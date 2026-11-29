@@ -25,16 +25,18 @@ main =
 results : List (Pair String Bool)
 -- 同文件声明了闭合 data 族，但 case 的显式分支匹配的是别的类型（这里一个构造子
 -- 也没有）：兜底不是「漏写族构造子」，不能拿族名硬套。
--- 显式分支只写了族里部分构造子时仍要报。
+-- 显式分支只写了族里部分构造子时仍要报（遍历形态要求 ≥2 个显式分支）。
+-- 只写一个显式分支 + 兜底是成对 / 单点匹配，不算遍历形态。
 -- 族来自 import 进来的模块：同文件没有 data 声明，仍要报缺的构造子。
 -- 同一个名字的族在两个模块里各有一份：名字无法区分，漏报而不是误报。
 results =
   [
     Pair "partial-case-reported" (memName "LN_ClosedAdtCatchAll" (codesOf partialCase)),
-    Pair "partial-case-missing" (contains "Green" (messagesOf partialCase)),
+    Pair "partial-case-missing" (contains "Blue" (messagesOf partialCase)),
     Pair "full-case-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf fullCase))),
     Pair "non-ctor-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf intCase))),
     Pair "unrelated-catch-all-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf unrelatedCase))),
+    Pair "pair-match-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf pairMatchCase))),
     Pair "partial-two-reported" (memName "LN_ClosedAdtCatchAll" (codesOf partialTwoCase)),
     Pair "partial-two-missing-blue" (contains "Blue" (messagesOf partialTwoCase)),
     Pair
@@ -102,6 +104,12 @@ closedAdtLintWith importedDecls source =
 
 partialCase : String
 partialCase =
+  "module Probe where\n\ndata Color : Type where\n  Red : Color\n  Green : Color\n  Blue : Color\n\npick : Color -> Int\npick c = case c of\n  Red => 1\n  Green => 2\n  _ => 0\n"
+
+-- 只写一个显式分支 + 兜底：成对 / 单点匹配（如 `sameValue` 的 `VInt` / `_ => False`），
+-- 兜底不是代替了族里没写的构造子。
+pairMatchCase : String
+pairMatchCase =
   "module Probe where\n\ndata Color : Type where\n  Red : Color\n  Green : Color\n  Blue : Color\n\npick : Color -> Int\npick c = case c of\n  Red => 1\n  _ => 0\n"
 
 fullCase : String
@@ -128,12 +136,12 @@ colorFamilyModule =
 
 colorFamilyModule2 : String
 colorFamilyModule2 =
-  "module Color2 where\n\nexport data Color : Type where\n  Red : Color\n  Yellow : Color\n"
+  "module Color2 where\n\nexport data Color : Type where\n  Red : Color\n  Green : Color\n  Yellow : Color\n"
 
 importedFamilyCase : String
 importedFamilyCase =
-  "module Probe where\n\nimport Color\n\npick : Color -> Int\npick c = case c of\n  Red => 1\n  _ => 0\n"
+  "module Probe where\n\nimport Color\n\npick : Color -> Int\npick c = case c of\n  Red => 1\n  Green => 2\n  _ => 0\n"
 
 ambiguousFamilyCase : String
 ambiguousFamilyCase =
-  "module Probe where\n\nimport Color\nimport Color2\n\npick : Color -> Int\npick c = case c of\n  Red => 1\n  _ => 0\n"
+  "module Probe where\n\nimport Color\nimport Color2\n\npick : Color -> Int\npick c = case c of\n  Red => 1\n  Green => 2\n  _ => 0\n"

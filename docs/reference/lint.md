@@ -171,7 +171,7 @@ let 值里的 if）需要上下文分发（case-of-case），会复制代码与�
 | `LN_NatLiteral` | `nat-literal` | 是 | 表达式/类型/模式位置的闭合 `Zero` / `Succ` 链（`Succ k` 等开放链不动） |
 | `LN_TodoMarker` | `todo-marker` | 否 | 注释里的 `TODO` / `FIXME` / `XXX`；默认关闭，`--select` / all 预设启用 |
 | `LN_RedundantIf` | `redundant-if` | 是 | `if True/False then a else b` 的常量条件；默认关闭，`--select` / all 预设启用 |
-| `LN_ClosedAdtCatchAll` | `closed-adt-catch-all` | 否 | case 的兜底分支代替了本文件 / 显式 import 闭包 `data` 族未写的构造子；默认关闭，`--select` / all 预设启用 |
+| `LN_ClosedAdtCatchAll` | `closed-adt-catch-all` | 否 | case 的兜底分支代替了本文件 / 显式 import 闭包 `data` 族未写的构造子（显式分支 ≥2 的遍历形态）；默认关闭，`--select` / all 预设启用 |
 
 dispatch 两条规则（`literal-if-chain` / `dispatch-lift`）共用同一套 lane 判定与 as-pattern
 渲染，区别只在 dispatch 源（if 链 vs case / let）。`list-literal` / `pair-sugar` / `nat-literal`
@@ -300,18 +300,21 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 ### 3.6 `closed-adt-catch-all`
 
-- **触发**：`case` 的显式 `PCon` 分支全属同一个 `data` 族、但仍缺构造子，并且存在兜底
-  分支（`_` 或裸变量）。finding 落在兜底分支上，消息列出缺失构造子。族的范围是
-  **同文件声明的 `data` + 本文件显式 import 闭包里各模块声明的 `data`**（跨文件的
+- **触发**：`case` 的显式 `PCon` 分支全属同一个 `data` 族、显式分支 ≥2、但仍缺构造子，
+  并且存在兜底分支（`_` 或裸变量）。finding 落在兜底分支上，消息列出缺失构造子。族的
+  范围是**同文件声明的 `data` + 本文件显式 import 闭包里各模块声明的 `data`**（跨文件的
   `export data` 也算；判定仍是名字级，不需要类型信息）。
 - **不触发**：显式分支覆盖全族（即使保留兜底）；分支里出现不同族的构造子；模式是
-  字面量 / record（没有 `PCon`）；**一个显式 `PCon` 分支都没有**（兜底此时匹配的是别的
-  类型，族名无从推断）；**同一个构造子集合能同时匹配两个族**（跨文件后可能出现同名族，
-  名字无从区分归属，宁可漏报也不误报——`List` / `Maybe` / `Bool` 这类标准库族因为
-  名字不唯一或没被 import，通常落在这一条）。
+  字面量 / record（没有 `PCon`）；**显式分支少于 2 个**——只写一个构造子 + 兜底是
+  **成对 / 单点匹配**（`sameValue` 里 `VInt i => …; _ => False` 这类外层已匹配了一个
+  构造子的比较），兜底不是「代替了族里没写的构造子」，也不是遍历形态；**同一个构造子
+  集合能同时匹配两个族**（跨文件后可能出现同名族，名字无从区分归属，宁可漏报也不误报——
+  `List` / `Maybe` / `Bool` 这类标准库族因为名字不唯一或没被 import，通常落在这一条）。
 - **为什么有用**：封闭 ADT 的遍历定义一旦用 `_` 兜底，新增构造子会静默降级；这条规则把
   「漏写构造子」变成可见 finding。默认关闭，遍历类代码用
-  `--select closed-adt-catch-all` 或 `[lint] preset = "all"` 启用。
+  `--select closed-adt-catch-all` 或 `[lint] preset = "all"` 启用。当前命中由
+  `nix/checks/lint-catch-all.sh` 按 `nix/checks/data/closed-adt-catch-all.allowlist`
+  做 ratchet（见 [testing-checks.md](testing-checks.md)），清零后才会进 `recommended`（gh#305）。
 - **不做自动修复**：每个缺失分支应写什么体无法安全生成。
 - **结构遍历**：走 `Frontend.AstWalk`（`foldExpr` / `foldDecl`），因此覆盖 trait 参数 kind、
   record update 字段与模板洞；族表来自 `FixityEnv.importedDeclsOf`（与 fixity 共用同一份
@@ -332,8 +335,9 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   以及开放链、`Nat.Zero`、裸 `Succ`、注释/跨行不误报）。
 
 `closed-adt-catch-all` 是 opt-in 规则，规则级回归在 `packages/toolchain/test/ClosedAdtCatchAll.vuna`
-（部分覆盖 / 全覆盖 / 非构造子匹配 / 零显式构造子的兜底 / 缺一个构造子）；CLI 面在
-`packages/cli/test/steps/39_lint_cli.steps`（`--select`、全覆盖零 finding、源码抑制）。
+（两个显式分支的部分覆盖 / 全覆盖 / 非构造子匹配 / 单分支成对匹配不报 / 缺一个构造子 /
+跨文件族 / 同名族歧义）；CLI 面在 `packages/cli/test/steps/39_lint_cli.steps`（`--select`、
+全覆盖零 finding、单分支不报、源码抑制）。
 - `packages/cli/test/corpus/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等（01–06 回归基线，
   07–15 覆盖 dispatch 两条规则与 let 解构；16–19 覆盖 Bool if 的 clause/alt/链提升、
   as-pattern 与模板字符串分支；20 覆盖 `list-literal`：表达式/类型位置、括号剥离、
@@ -382,8 +386,8 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   `dispatch-lift` 整段覆盖，`--select nat-literal` 下其中的模式 finding 可能被吞掉
   （`dedupFindings` 在配置过滤之前），默认推荐配置的多轮 `--fix` 会先提升再改写。
 - **`closed-adt-catch-all` 只认本文件与显式 import 闭包里的 `data` 族、且只认 `case` 形态**：
-  显式分支一个都没写的兜底不算命中（族名无从推断）；同名族歧义时漏报；函数多子句的
-  反射兜底（`f _ = …`）不在判据内；规则默认关闭，先用于遍历定义的定向检查。
+  显式分支少于 2 个的兜底不算命中（成对 / 单点匹配，或族名无从推断）；同名族歧义时漏报；
+  函数多子句的反射兜底（`f _ = …`）不在判据内；规则默认关闭，先用于遍历定义的定向检查。
 - **提升只在直接体**：嵌套 dispatch 需要上下文分发，lint 不做；保持原形。
 - **子句拆分只对单 clause 函数**：多 clause 函数里拆子句可能暴露 unreachable clause，
   因此 `if` / `case` 的 clause 拆分都要求 `countFunClauses == 1`；多 clause 函数的 Bool
