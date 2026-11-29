@@ -378,6 +378,29 @@ in
     script = ./native-codegen-growth.sh;
   };
 
+  # native 编译器的 IR payload 稳定性（gh#296 的回归探针）：同一份输入反复编排，
+  # payload 摘要必须唯一。缺陷只在特定分配形状下复现，所以必须走与门禁同一条
+  # `backend-check --scope parity` 命令、共享 store/pkg-state、逐轮递增输出目录名。
+  vuna-native-ir-stability = vunaCheck {
+    name = "vuna-native-ir-stability";
+    srcs = workspace ++ [
+      src.test
+      ../../wasm-host
+      ../../nix/tools/backend-check.sh
+      ../../nix/checks/native-ir-stability.sh
+    ];
+    env = {
+      VUNA_ALT_NATIVE = "${vuna-native}/bin/vuna-native";
+    };
+    nativeBuildInputs = e2eTools ++ [
+      vuna-native
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    script = ./native-ir-stability.sh;
+  };
+
   # native 自举 conformance 的 PR 档：逐成员 `selfhost` + `pure_cross` 对拍。
   # 改动落在 `packages/target-native` / `packages/ir` 时由 `pr-gates` 选进 PR 计划；
   # 完整 `--scope all`（含 900+ 夹具的 corpus）留在 `native` 组，定时 / 手动跑。
