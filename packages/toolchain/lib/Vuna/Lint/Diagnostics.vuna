@@ -123,7 +123,7 @@ lintDesc TodoMarker =
 lintDesc RedundantIf =
   "`if True` / `if False` 的常量条件可直接化简；默认关闭，all 预设或 --select 启用。"
 lintDesc ClosedAdtCatchAll =
-  "case 的兜底分支（`_` / 裸变量）代替了本地 `data` 族未写构造子；遍历定义应穷尽覆盖，默认关闭。"
+  "case 的兜底分支（`_` / 裸变量）代替了本地 `data` 族未写构造子（显式分支 ≥2 的遍历形态）；遍历定义应穷尽覆盖，默认关闭。"
 
 -- | 该规则是否可自动修复（可修复的规则会派生 `FX_` 修复码）。
 export lintFixable : LintRule -> Bool
