@@ -2796,7 +2796,7 @@ genLamValue fuel st bs body =
 -- data / record
 -- ---------------------------------------------------------------
 -- 对象布局（与 wasm 侧同一表示决策）：
---   * 变体 = 堆对象：`[obj+0]` = tag（i64），`[obj+8]` 起 = 运行时字段（i64，按最大 arity 补齐）；
+--   * 变体 = 堆对象：`[obj+0]` = tag（i64），`[obj+8]` 起 = 该构造子自己的运行时字段；
 --   * record = 堆对象：`[obj+0]` 起就是字段（没有 tag）。
 -- 分配走 bump 堆（`rt_alloc`）；对象只写后读，不做初始化。
 cat : List (List Instr) -> List Instr
@@ -2928,10 +2928,7 @@ storeSlotFields obj idx [] = []
 storeSlotFields obj idx (s :: rest) =
   append (setObjFromSlot obj (8 * idx) s) (storeSlotFields obj (idx + 1) rest)
 
-padObjZero : Int -> Int -> Int -> List Instr
-padObjZero obj idx maxIdx = concatMap (\i => setObjImm obj (8 * i) 0) (range idx maxIdx)
-
--- | 变体构造：分配 `1 + maxArity` 槽；写 tag，按实参顺序写字段，尾部补 0。
+-- | 变体构造：分配 `1 + arity` 槽；写 tag，按实参顺序写字段。
 genCtor : Int -> FGen -> String -> String -> List Ir -> NRes (List Instr, FGen)
 genCtor fuel st family ctor args =
   if fuel <= 0 then
@@ -2957,19 +2954,21 @@ genCtorGo fuel st ctors ctor args =
       Just tag =>
         case Layout.irCtorArityIn ctors ctor of
           Nothing => internal "unknown constructor in native codegen: ${ctor}"
-          Just n => if listLengthI args /= n then internal "constructor `${ctor}` applied to the wrong number of arguments" else nbind (genArgs (fuel - 1) st args) (\p => genCtorFinish n tag p ctors)
+          Just n => if listLengthI args /= n then internal "constructor `${ctor}` applied to the wrong number of arguments" else nbind (genArgs (fuel - 1) st args) (\p => genCtorFinish n tag p)
 
--- | 纯指令拼装（不再递归进 genExpr）：分配 + 写 tag + 写字段 + 补齐。
-genCtorFinish : Int -> Int -> (List Instr, List Int, FGen) -> List (String, List IrTy) -> NRes (List Instr, FGen)
-genCtorFinish n tag p ctors =
+-- | 纯指令拼装（不再递归进 genExpr）：分配 + 写 tag + 写字段。
+--   对象按**本构造子自己的 arity** 分配，不按族最大值补齐：`case` 臂按 binder 序
+--   （tag 之后从 1 起）读字段，与分配形状逐位一致；按族最大 arity 补齐会让每个构造子
+--   都付族里最长那一个的字节数。
+genCtorFinish : Int -> Int -> (List Instr, List Int, FGen) -> NRes (List Instr, FGen)
+genCtorFinish n tag p =
   let
     st = secondOf (secondOf p)
-    maxF = Layout.irMaxArityIn ctors
-    allocP = genAlloc st (1 + maxF)
+    allocP = genAlloc st (1 + n)
     obj = firstOf (secondOf allocP)
     body =
       cat
-        [firstOf p, firstOf allocP, setObjImm obj 0 tag, storeSlotFields obj 1 (firstOf (secondOf p)), padObjZero obj (1 + n) (1 + maxF), getLocal obj]
+        [firstOf p, firstOf allocP, setObjImm obj 0 tag, storeSlotFields obj 1 (firstOf (secondOf p)), getLocal obj]
   in NOk (body, secondOf (secondOf allocP))
 
 -- | record 构造：按运行时字段顺序求值后写入新对象。
