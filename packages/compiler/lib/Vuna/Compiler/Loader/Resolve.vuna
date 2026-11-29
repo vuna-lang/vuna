@@ -102,7 +102,10 @@ declValueNames d =
     DAxiom name ty sp => [name]
     DExtern name cName ty sp => [name]
     DInstance ctxE head methods sp => []
-    _ => []
+    -- data / record / trait 只登记在类型与构造子命名空间，不进值表。
+    DData _ _ _ _ _ _ _ _ _ => []
+    DRecord _ _ _ _ _ _ _ _ => []
+    DTrait _ _ _ _ _ => []
 
 -- 值命名空间：DFun / 签名 / 实例名。
 valueNamesOf : List Decl -> List String

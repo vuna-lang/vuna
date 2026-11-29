@@ -1132,7 +1132,10 @@ selectOk whole a m =
         OpReg _ => True
         OpMem _ _ => True
         OpImm _ => True
-        _ => False
+        -- 32 位 / rip 相对寻址 / 索引缩放形态不参与该选择。
+        OpMemX _ _ _ => False
+        OpMemS _ _ _ => False
+        OpRip _ => False
     )
     && labelRefCount m.smLabel whole
     == 1
@@ -1149,7 +1152,20 @@ selectEmit a m =
   in case m.smSlow of
     OpReg _ => append init (append middle (append cmp [ICmov m.smCc m.smDst m.smSlow]))
     OpMem _ _ => append init (append middle (append cmp [ICmov m.smCc m.smDst m.smSlow]))
-    _ =>
+    -- 立即数 / 32 位 / rip / 索引寻址不能用条件移动，改走 jcc 慢路径。
+    OpImm _ =>
+      append
+        init
+        (append middle (append cmp [IJcc m.smCc m.smLabel, IMov (OpReg m.smDst) m.smSlow, ILabel m.smLabel]))
+    OpMemX _ _ _ =>
+      append
+        init
+        (append middle (append cmp [IJcc m.smCc m.smLabel, IMov (OpReg m.smDst) m.smSlow, ILabel m.smLabel]))
+    OpMemS _ _ _ =>
+      append
+        init
+        (append middle (append cmp [IJcc m.smCc m.smLabel, IMov (OpReg m.smDst) m.smSlow, ILabel m.smLabel]))
+    OpRip _ =>
       append
         init
         (append middle (append cmp [IJcc m.smCc m.smLabel, IMov (OpReg m.smDst) m.smSlow, ILabel m.smLabel]))

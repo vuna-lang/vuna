@@ -65,7 +65,19 @@ exprRefsBF fuel bound e =
       ERecord rn fields sp => concatMap (\q => exprRefsBF (fuel - 1) bound (secondOf q)) fields
       ERecUpdate base fields sp => append (exprRefsBF (fuel - 1) bound base) (concatMap (\q => exprRefsBF (fuel - 1) bound (secondOf q)) fields)
       EDo stmts sp => refsOfStmtsF (fuel - 1) bound stmts
-      _ => []
+      -- 模板洞在 Resolve 之后才进 Elab；这里仍需下降（引用收集跑在 AST 上）。
+      EInterp parts sp => refsOfInterpF (fuel - 1) bound parts
+      EFloat _ _ => []
+
+refsOfInterpF : Int -> List String -> List InterpPart -> List String
+refsOfInterpF fuel bound [] = []
+refsOfInterpF fuel bound (p :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    case p of
+      IPText _ => refsOfInterpF (fuel - 1) bound rest
+      IPHole e => append (exprRefsBF (fuel - 1) bound e) (refsOfInterpF (fuel - 1) bound rest)
 
 exprRefsBindsF : Int -> List String -> List Binding -> List String
 exprRefsBindsF fuel bound [] = []

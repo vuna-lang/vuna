@@ -316,20 +316,26 @@ clauseCover table fuel rows qs =
             PInt _ _ => clauseCover table fuel2 (defaultRows rows) qsRest
             PStr _ _ => clauseCover table fuel2 (defaultRows rows) qsRest
             -- 变量 / 通配 / as-通配：这一列要整个族的并集覆盖。
-            _ =>
-              case ctorHeadsOf rows of
-                [] => clauseCover table fuel2 (defaultRows rows) qsRest
-                h :: _ =>
-                  case familyCtors table h of
-                    Nothing => CoverUnknown
-                    Just ctors =>
-                      clauseCoverCtorsGo
-                        table
-                        fuel2
-                        (orderedCtors ctors (ctorHeadsOf rows))
-                        rows
-                        qsRest
-                        CoverProved
+            PVar _ _ => coverVarColumn table fuel2 rows qsRest
+            PWild _ => coverVarColumn table fuel2 rows qsRest
+            PAs _ _ _ => coverVarColumn table fuel2 rows qsRest
+
+-- 通配列：这一列要整个族的并集覆盖（按行里出现的构造子头分族逐个尝试）。
+coverVarColumn : List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
+coverVarColumn table fuel rows qsRest =
+  case ctorHeadsOf rows of
+    [] => clauseCover table fuel (defaultRows rows) qsRest
+    h :: _ =>
+      case familyCtors table h of
+        Nothing => CoverUnknown
+        Just ctors =>
+          clauseCoverCtorsGo
+            table
+            fuel
+            (orderedCtors ctors (ctorHeadsOf rows))
+            rows
+            qsRest
+            CoverProved
 
 -- 逐个构造子尝试：任一支有缺口 ⇒ `CoverMissing`；否则只要有未知 ⇒ `CoverUnknown`；
 -- 全部分支都被覆盖才是 `CoverProved`。

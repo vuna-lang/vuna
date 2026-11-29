@@ -653,7 +653,10 @@ extendSizesStrict projs sizes scrut pat =
             PAs n inner asp => extendSizesStrict projs ((n, sz) :: sizes) scrut inner
             PCon c ps sp2 => append sizes (patsSizeStrict ps base path 0 [])
             PRecord rn fields sp2 => append sizes (fieldsSizeStrict fields base path 0 [])
-            _ => sizes
+            -- 字面量 / 通配模式不引入新的尺寸绑定。
+            PWild _ => sizes
+            PInt _ _ => sizes
+            PStr _ _ => sizes
     Nothing => sizes
 
 -- | 顺序绑定块：第 k 条的尺寸只对后面的绑定与 body 可见。

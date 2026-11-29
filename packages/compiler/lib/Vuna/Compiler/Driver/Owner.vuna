@@ -44,7 +44,9 @@ splitDeclNames (d :: rest) =
     DData name params kind ctors derivings viaField repr lin sp => name :: splitDeclNames rest
     DRecord name params fields derivings viaField repr lin sp => name :: splitDeclNames rest
     DTrait name params supers methods sp => name :: splitDeclNames rest
-    _ => splitDeclNames rest
+    -- axiom 不是归属表里的声明名（类型层条目），实例名由 `splitDataNames` 单独收。
+    DAxiom _ _ _ => splitDeclNames rest
+    DInstance _ _ _ _ => splitDeclNames rest
 
 splitDataNames : List Decl -> List String
 splitDataNames [] = []
@@ -52,7 +54,14 @@ splitDataNames (d :: rest) =
   case d of
     DData name params kind ctors derivings viaField repr lin sp => name :: splitDataNames rest
     DRecord name params fields derivings viaField repr lin sp => name :: splitDataNames rest
-    _ => splitDataNames rest
+    -- 其余声明都不是 data 族。
+    DData _ _ _ _ _ _ _ _ _ => splitDataNames rest
+    DAxiom _ _ _ => splitDataNames rest
+    DExtern _ _ _ _ => splitDataNames rest
+    DSig _ _ _ _ => splitDataNames rest
+    DFun _ _ _ _ => splitDataNames rest
+    DTrait _ _ _ _ _ => splitDataNames rest
+    DInstance _ _ _ _ => splitDataNames rest
 
 headClassName : Expr -> Maybe String
 headClassName (EApp fn args _) =

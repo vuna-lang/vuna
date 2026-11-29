@@ -33,7 +33,11 @@ allVarPats (p :: rest) =
     PWild _ => allVarPats rest
     -- as-pattern 引入绑定，必须走模式矩阵（multiToExpr）而不是 checkDef 快速路径。
     PAs _ _ _ => False
-    _ => False
+    -- 构造子 / 字面量 / record 模式都有结构，快速路径不适用。
+    PCon _ _ _ => False
+    PInt _ _ => False
+    PStr _ _ => False
+    PRecord _ _ _ => False
 
 -- 只拒绝「比首子句 arity 更多」的 clause；少模式的 catch-all（如 `floatPrim1 _`）
 -- 是 curry 后的合法降级，保持既有语义。
@@ -189,13 +193,21 @@ litPatMatches (PInt n sp) p =
     PInt m sp2 => n == m
     PVar nm psp => True
     PWild psp => True
-    _ => False
+    -- 结构模式 / 字符串字面量不匹配 Int 字面量。
+    PAs _ _ _ => False
+    PCon _ _ _ => False
+    PStr _ _ => False
+    PRecord _ _ _ => False
 litPatMatches (PStr s sp) p =
   case p of
     PStr t sp2 => s == t
     PVar nm psp => True
     PWild psp => True
-    _ => False
+    -- 结构模式 / Int 字面量不匹配字符串字面量。
+    PAs _ _ _ => False
+    PCon _ _ _ => False
+    PInt _ _ => False
+    PRecord _ _ _ => False
 litPatMatches _ p = False
 
 -- 把字面量模式还原成表达式（Int / String）。
@@ -647,7 +659,11 @@ clausesForCtor cname freshSubs pos (c :: rest) =
         PVar nm psp =>
           (append freshSubs ps, renameExpr nm pos body) :: clausesForCtor cname freshSubs pos rest
         PWild psp => (append freshSubs ps, body) :: clausesForCtor cname freshSubs pos rest
-        _ => clausesForCtor cname freshSubs pos rest
+        -- 字面量 / record 头不是该构造子，跳过；as-pattern 已在外层展开。
+        PInt _ _ => clausesForCtor cname freshSubs pos rest
+        PStr _ _ => clausesForCtor cname freshSubs pos rest
+        PRecord _ _ _ => clausesForCtor cname freshSubs pos rest
+        PAs _ _ _ => clausesForCtor cname freshSubs pos rest
     ([], body) => clausesForCtor cname freshSubs pos rest
 
 filterFallback : List (List Pat, Expr) -> List (List Pat, Expr)

@@ -491,7 +491,10 @@ inlGoF fuel comp als e =
       ERecUpdate base fields sp => ERecUpdate (inlGoF (fuel - 1) comp als base) (inlFieldsF (fuel - 1) comp als fields) sp
       EDo stmts sp => EDo (inlStmtsF (fuel - 1) comp als stmts) sp
       EInterp parts sp => EInterp (inlPartsF (fuel - 1) comp als parts) sp
-      _ => e
+      -- 叶子形态没有别名可内联，原样返回。
+      EInt _ _ => e
+      EStr _ _ => e
+      EFloat _ _ => e
 
 inlineAliases : List String -> Expr -> Expr
 inlineAliases comp e = inlGoF (exprBudget 32 e) comp [] e
