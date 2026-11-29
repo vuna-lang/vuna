@@ -388,11 +388,15 @@ gcCollectFn =
 -- | `rdi` = 被写的对象（payload 起点）。只标老代对象：年轻代对象会被年轻代回收扫到，
 --   老代对象不会，所以指向年轻代的引用必须由卡片表带出来。重复置脏是幂等的。
 --   只碰 caller-saved 寄存器，不分配、不触发 GC。
+--
+--   置脏范围是**块跨越的全部卡片**，不是块头所在的那一张：卡片 512 字节，块按尺寸类
+--   最大可到 64 MiB。只脏首卡时，落在其后卡片里的字段写入永远不会被年轻代回收扫到
+--   （卡片字节在第一次回收时就被清零，再脏也不扫）。
 gcWriteBarrierFn : NativeFunc
 gcWriteBarrierFn =
   rtRawFunc
     "write_barrier"
-    [IMov (OpReg R10) (OpMem Rdi (0 - 8)), IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm nativeOldFlag), ITest R11 R11, IJcc "jz" ".Lwb_done", IMov (OpReg R10) (OpReg Rdi), IBinReg "sub" Rdi (OpImm nativeBlockHeaderBytes), ICall (nativeRtLabel "seg_find"), ITest Rax Rax, IJcc "jz" ".Lwb_done", IMov (OpReg R9) (OpReg R10), IBinReg "sub" R9 (OpReg Rax), IBinReg "sub" R9 (OpImm nativeSegHeaderBytes), IBinReg "shr" R9 (OpImm nativeCardShift), IMov (OpReg R8) (OpMem Rax 32), IMovByteOp (OpMemX R8 R9 0) 1, ILabel ".Lwb_done", IRet]
+    [ITest Rdi Rdi, IJcc "jz" ".Lwb_done", IMov (OpReg R10) (OpMem Rdi (0 - 8)), IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm nativeOldFlag), ITest R11 R11, IJcc "jz" ".Lwb_done", IBinReg "and" R10 (OpImm (0 - 16)), IBinReg "sub" Rdi (OpImm nativeBlockHeaderBytes), ICall (nativeRtLabel "seg_find"), ITest Rax Rax, IJcc "jz" ".Lwb_done", IMov (OpReg R9) (OpReg Rdi), IBinReg "sub" R9 (OpReg Rax), IBinReg "sub" R9 (OpImm nativeSegHeaderBytes), IBinReg "shr" R9 (OpImm nativeCardShift), IMov (OpReg Rcx) (OpReg Rdi), IBinReg "add" Rcx (OpReg R10), IBinReg "sub" Rcx (OpImm 1), IBinReg "sub" Rcx (OpReg Rax), IBinReg "sub" Rcx (OpImm nativeSegHeaderBytes), IBinReg "shr" Rcx (OpImm nativeCardShift), IMov (OpReg R8) (OpMem Rax 32), ILabel ".Lwb_card", IMovByteOp (OpMemX R8 R9 0) 1, ICmp (OpReg R9) (OpReg Rcx), IJcc "jae" ".Lwb_done", IBinReg "add" R9 (OpImm 1), IJmp ".Lwb_card", ILabel ".Lwb_done", IRet]
 
 export nativeGcFuncs : List NativeFunc
 nativeGcFuncs =
