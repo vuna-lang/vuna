@@ -8,43 +8,60 @@
 
 `check packages/compiler`（12 核，全冷，`VUNA_NATIVE_GC_LOG=1`）：
 
-| 量 | 读数 |
-| --- | --- |
-| 墙钟 / GC 累计 | 48 s / **27 s（56%）** |
-| full 回收 | 36 次，**24.0 s（89% of GC）** |
-| minor 回收 | 101 次，1.3 s（5%） |
-| 单次 full 最大 | **3.4 s**（live 2.34 GB / mapped 4.6 GB） |
-| 末次 live / mapped / 对象数 | 2.34 GB / 4.6 GB / 46 M |
-| 平均对象 | 52 B |
+| 量 | 表示层修之前 | 修之后（当前） |
+| --- | --- | --- |
+| 墙钟 | 78 s | **32 s** |
+| GC 累计 | 27 s（56%） | **9.6 s（30%）** |
+| full / minor 次数 | 36 / 101 | 151 / 1204 |
+| 单次 full 最大 | 3.4 s（live 2.34 GB） | 0.48 s（live 282 MB） |
+| 末次 live / mapped / 对象数 | 2.34 GB / 4.6 GB / 46 M | **168 MB / 1.09 GB / 4.1 M** |
+| 平均对象 | 52 B | 41 B |
+| RSS | 4.9 GB | **890 MB** |
+| OCaml 后端同一命令 | 8.5 s / 296 MB | 7.5 s / 296 MB |
 
-36 个 full 回收点的回归（实测点，非估算）：
+同一个 binary 的 `check packages/compiler` 从 78 s 掉到 32 s，全部来自下面 §2.1 的
+表示层修正（GC 代码本身没动算法）。生成程序基准 `bench/programs`（`--check`）保持无劣化：
+`summary: ok=409 warn=14 fail=0`（warn 全是 artifact 尺寸，见 §6 L0c 的说明）。
+
+修之前的成本归因（36 个 full 回收点的回归，实测点、非估算）：
 
 ```
 cost ≈ 0.80 ms/MB(live) + 0.23 ms/MB(mapped)
      ⇒ 标记 ≈ 64%，清扫 ≈ 36%
 ```
 
-换算成字级：**每个 live 机器字 ≈ 10 ns**，每个对象 ≈ 74 ns。这个数不是指令太慢——
-是**访存**：46 M 个对象散在 4.6 GB 里，每个对象的块头读一次就是一次 cache miss。
-
-同一后端的生成程序基准（`bench/programs`）native vs vuna-OCaml 后端是 1.2–2.8×，
-自举链是 5.6–7.7×：差距不在算法常数，而在**编译器这个负载的 live 曲线**（见 §2.1）。
+换算成字级：每个 live 机器字 ≈ 10 ns。这不是指令太慢——是**访存**：46 M 个对象散在
+4.6 GB 里，每个对象的块头读一次就是一次 cache miss。所以第一位的杠杆是**把 live 与
+mapped 同时压下去**，而不是让每次回收更快（见 §2.1）。
 
 ## 2. 结论与取舍
 
-### 2.1 live 是真活，不是垃圾
+### 2.1 live 的大部分是「被表示层钉住的垃圾」，不是真活
 
-| `VUNA_NATIVE_GC_MIN` | 回收次数 | full 后 live 中位 | full 后 live 最大 |
-| --- | --- | --- | --- |
-| 1 MiB（缺省） | 137 | 161 MB | 2501 MB |
-| 8 MiB | 79 | 440 MB | 2557 MB |
-| 64 MiB | 43 | 1053 MB | 2788 MB |
+**这一节在表示层修之前写反了，结论已更正。** 当时的证据是「三个阈值下末次 live 都在
+2.5–2.8 GB」，据此判断 2.5 GB 是真活。那个推论只说明「调阈值压不下 live」，不能说明
+「live 都是需要的」：GC 的保守扫描会把**不属于任何活对象的机器字**当指针，而那些字一旦
+钉住一个块，那个块（连同它指向的整条链）就一直算活着，与阈值无关。
 
-三个阈值下**末次 live 都在 2.5–2.8 GB**。所以「回收太稀、垃圾被留住」不成立：末段的
-2.5 GB 在最后一次整堆回收后依然存活，是编译器的中间结构（接口表、解表、项重写缓存）。
+对照口径是 OCaml 后端跑同一条命令：`heap_words@exit` **211 MB**（顶层堆 308 MB）。
+`allocated_words` 只差 1.5×（15.3 GB vs 22.6 GB），所以差距不在分配量，在**留住的字节**：
+45 M 个对象、平均 52 B，而 OCaml 每一代晋升的总量才 845 MB。
 
-⇒ **调阈值不是答案**（实测三档墙钟都是 48–50 s）；要么降 live 体量（§5.3），要么让每次
-full 更快（§5.2）。
+拆开来是两个可验证的表示层缺陷：
+
+1. **变体按族最大 arity 分配**（`1 + irMaxArityIn ctors`，再补零）：同一个族里的短构造子
+   也要付最长那个的字节数。live 的尺寸类直方图（`VUNA_NATIVE_GC_LOG` 的 `hist=` 段）里
+   2.8 GB 有 **55% 是 32 B 块、17% 是 64 B 块、5% 是 512 B 块**；平均 52 B。
+2. **尺寸类尾部槽位复用时不清零**：尺寸类按 2 的幂取整，对象自己的槽位之后到块尾还留着
+   1 / 3 / 7 个槽（16 / 32 / 64 B 类）。复用空闲块时这些槽带着**上一任租户**的字段值，
+   保守扫描把它们当指针，于是早已死掉的上一任对象被钉住。这条把 live 放大到 13–19×
+   （`check packages/compiler` 不清时 3.2 GB / 4.9 GB RSS，清了 226 MB / 1.14 GB）。
+
+两条合起来（外加阈值见 §6 L0c）：末次 live 2.34 GB → **168 MB**，mapped 4.6 GB →
+**1.09 GB**，RSS 4.9 GB → **890 MB**，墙钟 78 s → 32 s。
+
+⇒ 顺序结论：**先修表示层，再谈 GC 算法**。live 压下去之后，`cost ∝ live` 的标记与
+`cost ∝ mapped` 的清扫同时缩小一个数量级，后面 L1 并行的绝对收益也随之变小。
 
 ### 2.2 保留的三个已验证取舍
 
@@ -170,7 +187,9 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-native sh nix/tools/native-ir-stability
 
 ### 5.1 L1：并行标记 + 并行清扫（核心）
 
-单线程是当前 27 s 的第一约束：机器 12 核，GC 只用一个。
+单线程是当前 9.6 s 的第一约束：机器 12 核，GC 只用一个（L0c 之前是 27 s，但 live 与
+mapped 各小一个数量级之后，绝对收益也随之变小 —— 这一阶段先做，是因为它的相对收益
+（单核 → 多核）仍然是最大的那一条）。
 
 - **标记**：N 个扫描线程，共享一个工作池式标记栈（原子 `or` 块头使重复入栈自然退化为
   「已标」），STW 期间所有 mutator 已停车（现有 `rt_gc_requested` / `safepoint` /
@@ -182,8 +201,14 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-native sh nix/tools/native-ir-stability
 - **不做**：并发标记（mutator 与标记并发）。当前 `full` 的单次最大停顿是 3.4 s，若并行后
   降到 300 ms 级，并发标记的收益（延迟）就不值它引入的三色不变式与灰波处理。
 
-预期：标记 64% × (1 - 有效并行度)，清扫 36% 同形 ⇒ GC 27 s → **5–7 s**，
-`check packages/compiler` 48 s → 28 s。
+预期：标记 64% × (1 - 有效并行度)，清扫 36% 同形 ⇒ GC 9.6 s → **3–4 s**，
+`check packages/compiler` 32 s → 26–28 s。
+
+次要杠杆（比并行小但确定性更高）是**让 minor 的清扫跟变更量走**：现在年轻代回收按
+`rt_segs` 走全部段（每段线性扫块头），而 `mapped` 是 live 的 6.5×（1.09 GB / 168 MB），
+所以 1204 次 minor 的 6.3 s 里大部分耗在扫「没有年轻对象」的段上。给段头加一个「本段
+自上次回收以来 bump 出的块数」，minor 只扫计数非 0 的段即可（§5.2 表里的段级年轻代回收）。
+注意复用的空闲块也必须计入（它不是老代，字段写入没有屏障覆盖过），否则会漏标记。
 
 约束（必须同时满足）：
 
@@ -197,6 +222,7 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-native sh nix/tools/native-ir-stability
 | --- | --- | --- |
 | 空块 run 合并 | sweep 阶段把相邻空块合成更大的块（按段内 run，不跨段） | 块数下降 ⇒ `mapped` 与卡片遍历下降 |
 | 段回收 | full 后无存活块的段 `madvise(MADV_DONTNEED)`（**保留映射**，安全）并摘出 `rt_segs` / `rt_seg_idx` | `mapped` 跟 live 走 |
+| 段级年轻代回收 | 段头加一个「本段自上次回收以来 bump 出的块数」，年轻代回收只扫计数非 0 的段（复用的空闲块也算年轻：它不是老代，字段写入没有屏障覆盖过） | minor 的清扫从 O(已映射) 降到 O(变更量) |
 | 尺寸类序号缓存进块头 | 死块回收不再用 `shl` 循环重算类序号 | sweep 常数 |
 | full 触发反馈 | 用「上次 full 后 live 是否下降」代替 `promoted × 2 > threshold` | full:minor 比从 35:100 降到 ~10:120 |
 
@@ -215,8 +241,13 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-native sh nix/tools/native-ir-stability
 | --- | --- | --- |
 | L0a ✅ | 构造中途晋升置脏整块 + 字段写入走屏障（§3.3） | 探针 32/32 × 6；parity 92/92；`compiler` A/B 48.3 s → 48.5 s |
 | L0b | 修 #297（`GC_STRESS` 下的独立漏根；L0a 只把它的耗时从 1 s 推到 300 s 以上） | `GC_STRESS` 下 `check packages/base` 退出 0 |
-| L1 | 并行标记 + 段分片清扫 + `GC_THREADS` | `compiler` 的 GC 27 s → ≤7 s；`bench/programs` 37 项不劣化（小程序自动单线程） |
-| L2 | 空块合并 / 段回收 / 类序号缓存 / full 触发反馈 | `mapped/live` ≤1.3×；`toolchain` 87 s → ≤55 s |
+| L0c ✅ | 表示层三处：变体按自身 arity 分配、分配点清零尺寸类尾部槽位、阈值统一 `max(GC_MIN, live, 栈跨度)`（§2.1） | 探针 32/32、parity 92/92、`bench/programs --check` 无劣化（`fail=0`）；`compiler` 78 s → 32 s、末次 live 2.34 GB → 168 MB、RSS 4.9 GB → 890 MB |
+| L1 | 并行标记 + 段分片清扫 + `GC_THREADS` | `compiler` 的 GC 9.6 s → ≤4 s；`bench/programs --check` 无劣化（小程序自动单线程） |
+| L2 | 空块合并 / 段回收 / 类序号缓存 / full 触发反馈 | `mapped/live` ≤1.3×（当前 1.09 GB / 168 MB ≈ 6.5×，见下）；`toolchain` ≤55 s |
+
+L0c 之后的 `mapped/live` 反而变大了（6.5×）：live 掉了 14×，而段的粒度仍是 1 MiB 起、
+空段不回收，所以 mapped 只掉了 4×。这正是 L2「段回收 + 空块合并」的靶子，顺序排在 L1
+之后（它不影响标记成本，只影响清扫的线性项）。
 
 每阶段独立 PR。L1 与 L2 的门禁：`checks.vuna-native-artifact`、`native-surface`、
 `vuna-tests-native`、`native-conformance-pr`、`bench/programs --check`。
