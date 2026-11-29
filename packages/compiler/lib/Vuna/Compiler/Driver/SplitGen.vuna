@@ -284,7 +284,11 @@ entryDeclIdentities (d :: rest) =
     DRecord name params fields derivings viaField repr lin sp =>
       (True, name) :: entryDeclIdentities rest
     DTrait name params supers methods sp => (True, name) :: entryDeclIdentities rest
-    _ => entryDeclIdentities rest
+    -- `DSig` 已经登记了值的身份，多 clause 的 `DFun` 是同一个名义重复登记。
+    DFun _ _ _ _ => entryDeclIdentities rest
+    -- axiom 与实例不产生入口标识：axiom 是类型层条目，实例由字典符号命名。
+    DAxiom _ _ _ => entryDeclIdentities rest
+    DInstance _ _ _ _ => entryDeclIdentities rest
 
 entryDeclKey : (Bool, String) -> String
 entryDeclKey (True, name) = "type\t${name}"
