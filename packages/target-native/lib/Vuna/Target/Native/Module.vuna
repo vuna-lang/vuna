@@ -2836,6 +2836,21 @@ inlineAllocClass : Int -> Maybe (Int, Int)
 inlineAllocClass payload =
   if payload <= 8 then Just (16, 0) else if payload <= 24 then Just (32, 1) else Nothing
 
+classOfPayload : Int -> Int
+classOfPayload payload =
+  classAtLeast (payload + nativeBlockHeaderBytes) nativeMinBlockBytes nativeClassCount
+
+classAtLeast : Int -> Int -> Int -> Int
+classAtLeast need cls n = if n <= 1 || cls >= need then cls else classAtLeast need (cls * 2) (n - 1)
+
+-- | 尺寸类按 2 的幂取整：对象自己的 `slots` 之后到块尾还剩几个槽位（偏移相对对象起点）。
+--   这些槽位不在本对象的写入范围内，而复用空闲块时会带着上一任租户的机器字 —— 保守
+--   扫描把这些字当指针，沿着早已死掉的对象继续标记（live 与 RSS 都由此放大一个数量级）。
+--   分配点知道槽数，所以这里发固定条数的 store，不需要运行时循环。
+tailZero : Int -> Int -> List Instr
+tailZero slots payload =
+  map (\i => IMov (OpMem Rax (8 * i)) (OpImm 0)) (range slots (classOfPayload payload / 8 - 1))
+
 -- | 分配 `slots` 个 8 字节槽的对象；返回 (分配指令, 对象槽)。
 --   尺寸类已知的小对象在调用点直接 bump；多线程 / GC 阈值 / 预算 / 空闲链 / 段满
 --   任一不成立都落回 `alloc_fast`（再落回 `alloc`）。
@@ -2850,11 +2865,9 @@ genAlloc st slots =
     Nothing =>
       let
         instrs =
-          [
-            IMov (OpReg Rdi) (OpImm payload),
-            ICall (nativeRtLabel "alloc_fast"),
-            IMov (OpMem Rbp (nativeSlotOff obj)) (OpReg Rax)
-          ]
+          append
+            [IMov (OpReg Rdi) (OpImm payload), ICall (nativeRtLabel "alloc_fast")]
+            (append (tailZero slots payload) [IMov (OpMem Rbp (nativeSlotOff obj)) (OpReg Rax)])
       in (instrs, obj, st1)
     Just (cls, idx) =>
       let
@@ -2917,11 +2930,11 @@ genAlloc st slots =
             IJmp lDone,
             ILabel lSlow,
             ICall (nativeRtLabel "alloc_fast"),
-            ILabel lDone,
-            IMov (OpMem Rbp (nativeSlotOff obj)) (OpReg Rax)
+            ILabel lDone
           ]
+        tail = tailZero slots payload
         st2 = { st1 | fgNextLabel = idx0 + 5 }
-      in (instrs, obj, st2)
+      in (append instrs (append tail [IMov (OpMem Rbp (nativeSlotOff obj)) (OpReg Rax)]), obj, st2)
 
 storeSlotFields : Int -> Int -> List Int -> List Instr
 storeSlotFields obj idx [] = []
