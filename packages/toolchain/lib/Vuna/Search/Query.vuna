@@ -465,7 +465,10 @@ unifyFlex fuel s a b =
             else
               Nothing
           TWild => Just s
-          _ => Nothing
+          -- 类型变量 / 构造子 / 箭头不匹配应用形状。
+          TVar _ => Nothing
+          TCon _ => Nothing
+          TArr _ _ => Nothing
       TArr x y =>
         case b of
           TArr c d =>
@@ -473,7 +476,10 @@ unifyFlex fuel s a b =
               Nothing => Nothing
               Just s2 => unifyFlex (fuel - 1) s2 y d
           TWild => Just s
-          _ => Nothing
+          -- 类型变量 / 构造子 / 应用不匹配箭头形状。
+          TVar _ => Nothing
+          TCon _ => Nothing
+          TApp _ _ => Nothing
 
 -- | 内部：成对匹配两个参数列表；长度不同给 `Nothing`，同为空时成功。
 unifyFlexList : Int -> Subst -> List Ty -> List Ty -> Maybe Subst

@@ -255,7 +255,10 @@ argBasesGoF fuel sizes locals e =
       ERecUpdate base fields sp => append (argBasesGoF (fuel - 1) sizes locals base) (argBasesFieldsF (fuel - 1) sizes locals fields)
       EDo stmts sp => argBasesStmtsF (fuel - 1) sizes locals stmts
       EInterp parts sp => argBasesPartsF (fuel - 1) sizes locals parts
-      _ => []
+      -- 字面量叶子不携带尺寸 base。
+      EInt _ _ => []
+      EStr _ _ => []
+      EFloat _ _ => []
 
 argBasesArgsF : Int -> List (String, Int, Int, List Int) -> List String -> List Expr -> List Int
 argBasesArgsF fuel sizes locals [] = []

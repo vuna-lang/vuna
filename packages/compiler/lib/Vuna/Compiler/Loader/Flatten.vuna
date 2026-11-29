@@ -195,7 +195,11 @@ findOwnFn name (d :: rest) =
     DSig n ctx ty sp => if n == name then Just name else findOwnFn name rest
     DAxiom n ty sp => if n == name then Just name else findOwnFn name rest
     DExtern n c ty sp => if n == name then Just name else findOwnFn name rest
-    _ => findOwnFn name rest
+    -- 其余声明不是可调用的函数条目。
+    DData _ _ _ _ _ _ _ _ _ => findOwnFn name rest
+    DRecord _ _ _ _ _ _ _ _ => findOwnFn name rest
+    DTrait _ _ _ _ _ => findOwnFn name rest
+    DInstance _ _ _ _ => findOwnFn name rest
 
 -- | 类型级 axiom：kind 以 `Type` 结尾（如 `Eff : Row -> Type -> Type`）。
 -- 这类名字在**类型位置**是类型构造子，导出条目必须记成 `"type"`（与 data/record

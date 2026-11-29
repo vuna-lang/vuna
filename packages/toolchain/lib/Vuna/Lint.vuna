@@ -826,7 +826,9 @@ finishLint opts outcomes =
       case opts.lintOptFormat of
         LintJson => printJsonOutcomes opts outcomes
         LintSarif => printSarifOutcomes opts outcomes
-        _ => printOutcomes opts outcomes
+        -- 文本与 GitHub 注解共用逐条打印（GitHub 只是换了一行前缀）。
+        LintText => printOutcomes opts outcomes
+        LintGithub => printOutcomes opts outcomes
     case outcomes of
       [] => pure 0
       _ =>

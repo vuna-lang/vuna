@@ -863,7 +863,11 @@ countPatFuel fuel name pat =
       PVar n _ => if n == name then 1 else 0
       PCon n args _ => countPatsFuel (fuel - 1) name args
       PRecord n fields _ => countFieldsFuel (fuel - 1) name fields
-      _ => 0
+      -- 其余模式形态都不含变量绑定。
+      PAs _ _ _ => 0
+      PWild _ => 0
+      PInt _ _ => 0
+      PStr _ _ => 0
 
 -- | 内部：record 模式字段里某变量名出现的次数。
 countFieldsFuel : Int -> String -> List (String, Pat) -> Int
@@ -889,7 +893,11 @@ patVarSpanFuel fuel name pat =
       PVar n sp => if n == name then Just (nodeRefSpan sp) else Nothing
       PCon n args _ => patVarSpanInPatsFuel (fuel - 1) name args
       PRecord n fields _ => patVarSpanInFieldsFuel (fuel - 1) name fields
-      _ => Nothing
+      -- 其余模式形态都不绑定名字。
+      PAs _ _ _ => Nothing
+      PWild _ => Nothing
+      PInt _ _ => Nothing
+      PStr _ _ => Nothing
 
 -- | 内部：模式列表里某变量名第一次出现的 span。
 patVarSpanInPats : String -> List Pat -> Maybe Span
@@ -2297,7 +2305,11 @@ walkPairPat emit fuel src pat =
               PAs name inner _ => walkPairPat emit (fuel - 1) src inner
               PCon name args _ => walkPairPats emit (fuel - 1) src args
               PRecord name fields _ => walkPairPatFields emit (fuel - 1) src fields
-              _ => []
+              -- 其余模式形态不产生 pair 糖 finding。
+              PVar _ _ => []
+              PWild _ => []
+              PInt _ _ => []
+              PStr _ _ => []
 
 -- | 内部：模式列表的字面量归一（nat-literal / pair-sugar）。
 walkPairPats : Bool -> Int -> LintSrc -> List Pat -> List Finding

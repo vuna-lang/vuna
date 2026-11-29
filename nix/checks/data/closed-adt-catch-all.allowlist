@@ -24,9 +24,6 @@
 ./packages/compiler/lib/Vuna/Compiler/Core/Eval.vuna:931	`Value`: VType, VPi, VLam, VMeta, VInt, VStr, VBool, VFloat	gh#305 批次 compiler 待定性（缺 8 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Core/Term.vuna:260	`Term`: TVar, TMeta, TType, TPi, TLam, TApp, TMk, TCase, TProj, TRecUpd, TInt, TStr, TBool, TIf, TFloat, TRecord	gh#305 批次 compiler 待定性（缺 16 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Driver/Dt.vuna:992	`Value`: VType, VPi, VLam, VNeutral, VMeta, VApp, VCase, VProj, VIf	gh#305 批次 compiler 待定性（缺 9 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Driver/Owner.vuna:47	`Decl`: DAxiom, DInstance	gh#305 批次 compiler 待定性（缺 2 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Driver/Owner.vuna:55	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Driver/SplitGen.vuna:287	`Decl`: DAxiom, DFun, DInstance	gh#305 批次 compiler 待定性（缺 3 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Case.vuna:100	`Value`: VType, VPi, VLam, VMeta, VCase, VProj, VInt, VStr, VBool, VIf, VFloat	gh#305 批次 compiler 待定性（缺 11 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Case.vuna:142	`Value`: VType, VPi, VLam, VMeta, VCase, VProj, VInt, VStr, VBool, VIf, VFloat	gh#305 批次 compiler 待定性（缺 11 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Case.vuna:255	`Value`: VPi, VLam, VMeta, VApp, VCase, VProj, VIf	gh#305 批次 compiler 待定性（缺 7 个构造子）
@@ -35,8 +32,7 @@
 ./packages/compiler/lib/Vuna/Compiler/Elab/Case.vuna:646	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Case.vuna:667	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Coverage.vuna:112	`Pat`: PAs, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 4 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Coverage.vuna:319	`Pat`: PVar, PAs, PWild	gh#305 批次 compiler 待定性（缺 3 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Coverage.vuna:383	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Coverage.vuna:389	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Coverage.vuna:87	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Data.vuna:233	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Data.vuna:377	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
@@ -51,13 +47,9 @@
 ./packages/compiler/lib/Vuna/Compiler/Elab/Driver.vuna:602	`Term`: TVar, TType, TPi, TMk, TCase, TProj, TRecUpd, TInt, TStr, TBool, TIf, TFloat, TRecord	gh#305 批次 compiler 待定性（缺 13 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Driver.vuna:896	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/InstName.vuna:102	`Expr`: ELam, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 10 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:159	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:192	`Pat`: PAs, PCon, PStr, PRecord	gh#305 批次 compiler 待定性（缺 4 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:198	`Pat`: PAs, PCon, PInt, PRecord	gh#305 批次 compiler 待定性（缺 4 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:36	`Pat`: PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 4 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:462	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:650	`Pat`: PAs, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 4 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:680	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:163	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:474	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Match.vuna:696	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Meta.vuna:1128	`Value`: VType, VPi, VLam, VMeta, VApp, VCase, VProj, VInt, VStr, VBool, VIf, VFloat	gh#305 批次 compiler 待定性（缺 12 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Meta.vuna:1221	`Value`: VLam, VNeutral, VMeta, VApp, VCon, VCase, VProj, VInt, VStr, VBool, VIf, VFloat	gh#305 批次 compiler 待定性（缺 12 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Meta.vuna:316	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
@@ -90,23 +82,19 @@
 ./packages/compiler/lib/Vuna/Compiler/Elab/Term/Impl.vuna:894	`Expr`: EInterp	gh#305 批次 compiler 待定性（缺 1 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/ElabInput.vuna:292	`Term`: TVar, TMeta, TGlobal, TType, TPi, TCon, TMk, TCase, TProj, TRecUpd, TInt, TStr, TBool, TIf, TFloat, TRecord	gh#305 批次 compiler 待定性（缺 16 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/ElabInput.vuna:330	`Term`: TMeta, TType, TPi, TLam, TApp	gh#305 批次 compiler 待定性（缺 5 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:1235	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:1238	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:135	`Decl`: DData, DAxiom, DExtern, DSig, DRecord, DTrait	gh#305 批次 compiler 待定性（缺 6 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:487	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:531	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:542	`Expr`: EVar, EInt, EStr, EFloat	gh#305 批次 compiler 待定性（缺 4 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:564	`Decl`: DData, DAxiom, DExtern, DSig, DRecord, DTrait	gh#305 批次 compiler 待定性（缺 6 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:600	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:656	`Pat`: PWild, PInt, PStr	gh#305 批次 compiler 待定性（缺 3 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:894	`Expr`: EStr, ELam, EApp, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:948	`Expr`: EInt, EStr, ELam, EApp, EPi, ELet, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Scc.vuna:258	`Expr`: EInt, EStr, EFloat	gh#305 批次 compiler 待定性（缺 3 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Scc.vuna:596	`Expr`: EVar, EInt, EStr, EApp, EPi, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 11 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Scc.vuna:714	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination.vuna:402	`Decl`: DData, DAxiom, DExtern, DSig, DRecord, DTrait	gh#305 批次 compiler 待定性（缺 6 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination.vuna:68	`Expr`: EInterp, EFloat	gh#305 批次 compiler 待定性（缺 2 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:897	`Expr`: EStr, ELam, EApp, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Measure.vuna:951	`Expr`: EInt, EStr, ELam, EApp, EPi, ELet, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Scc.vuna:599	`Expr`: EVar, EInt, EStr, EApp, EPi, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 11 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Scc.vuna:717	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Elab/Termination.vuna:414	`Decl`: DData, DAxiom, DExtern, DSig, DRecord, DTrait	gh#305 批次 compiler 待定性（缺 6 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Walk.vuna:329	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Elab/Termination/Walk.vuna:494	`Expr`: EInt, EStr, EFloat	gh#305 批次 compiler 待定性（缺 3 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Trait.vuna:1413	`Term`: TVar, TMeta, TGlobal, TType, TProj, TRecUpd, TInt, TStr, TBool, TFloat	gh#305 批次 compiler 待定性（缺 10 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Trait.vuna:1683	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Elab/Types.vuna:1090	`Value`: VType, VPi, VLam, VInt, VStr, VBool, VFloat	gh#305 批次 compiler 待定性（缺 7 个构造子）
@@ -115,15 +103,13 @@
 ./packages/compiler/lib/Vuna/Compiler/Frontend/Parser.vuna:2595	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 compiler 待定性（缺 5 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Loader/Expand.vuna:69	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 13 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Loader/Flatten.vuna:188	`Decl`: DAxiom, DExtern, DSig, DFun, DInstance	gh#305 批次 compiler 待定性（缺 5 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Loader/Flatten.vuna:198	`Decl`: DData, DRecord, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 4 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Loader/Flatten.vuna:246	`Decl`: DAxiom, DExtern, DSig, DFun, DInstance	gh#305 批次 compiler 待定性（缺 5 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Loader/Flatten.vuna:289	`Decl`: DAxiom, DExtern, DSig, DFun, DInstance	gh#305 批次 compiler 待定性（缺 5 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Loader/Flatten.vuna:406	`Decl`: DAxiom, DExtern, DSig, DFun, DInstance	gh#305 批次 compiler 待定性（缺 5 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Loader/Flatten.vuna:250	`Decl`: DAxiom, DExtern, DSig, DFun, DInstance	gh#305 批次 compiler 待定性（缺 5 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Loader/Flatten.vuna:293	`Decl`: DAxiom, DExtern, DSig, DFun, DInstance	gh#305 批次 compiler 待定性（缺 5 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Loader/Flatten.vuna:410	`Decl`: DAxiom, DExtern, DSig, DFun, DInstance	gh#305 批次 compiler 待定性（缺 5 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Loader/Modules.vuna:732	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Loader/Resolve.vuna:105	`Decl`: DData, DRecord, DTrait	gh#305 批次 compiler 待定性（缺 3 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Loader/Resolve.vuna:123	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Loader/Resolve.vuna:1358	`Expr`: ELam, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 10 个构造子）
-./packages/compiler/lib/Vuna/Compiler/Loader/Resolve.vuna:366	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Loader/Resolve.vuna:126	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Loader/Resolve.vuna:1361	`Expr`: ELam, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 compiler 待定性（缺 10 个构造子）
+./packages/compiler/lib/Vuna/Compiler/Loader/Resolve.vuna:369	`Decl`: DAxiom, DExtern, DSig, DFun, DTrait, DInstance	gh#305 批次 compiler 待定性（缺 6 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Lowering/Checks.vuna:40	`Term`: TVar, TMeta, TGlobal, TType, TPi, TLam, TApp, TCase, TProj, TRecUpd, TInt, TStr, TBool, TIf, TFloat, TRecord	gh#305 批次 compiler 待定性（缺 16 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Lowering/Env.vuna:285	`Value`: VType, VLam, VMeta, VApp, VCon, VCase, VProj, VInt, VStr, VBool, VIf, VFloat	gh#305 批次 compiler 待定性（缺 12 个构造子）
 ./packages/compiler/lib/Vuna/Compiler/Lowering/Program.vuna:1263	`Term`: TVar, TMeta, TGlobal, TType, TPi, TLam, TApp, TCase, TProj, TRecUpd, TInt, TStr, TBool, TIf, TFloat, TRecord	gh#305 批次 compiler 待定性（缺 16 个构造子）
@@ -152,12 +138,10 @@
 ./packages/target-native/lib/Vuna/Target/Native/Module.vuna:864	`Ir`: IrCtor, IrRecord, IrProj, IrRecUpd, IrRtApp, IrInt, IrStr, IrBool, IrFloatLit, IrLet, IrIf, IrCase, IrNatCase, IrConcatMany, IrEffThunk, IrEffBind	gh#305 批次 target-native 待定性（缺 16 个构造子）
 ./packages/target-native/lib/Vuna/Target/Native/Module.vuna:905	`Ir`: IrVar, IrCtor, IrRecord, IrProj, IrRecUpd, IrRtApp, IrCast, IrInt, IrStr, IrBool, IrFloatLit, IrLet, IrTail, IrIf, IrCase, IrNatCase, IrConcatMany, IrEffThunk, IrEffBind	gh#305 批次 target-native 待定性（缺 19 个构造子）
 ./packages/target-native/lib/Vuna/Target/Native/Params.vuna:120	`Ir`: IrVar, IrGlobal, IrCtor, IrRecord, IrProj, IrRecUpd, IrRt, IrRtApp, IrCast, IrInt, IrStr, IrBool, IrFloatLit, IrLet, IrLam, IrTail, IrCase, IrNatCase, IrConcatMany, IrEffThunk, IrEffBind	gh#305 批次 target-native 待定性（缺 21 个构造子）
-./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1135	`Operand`: OpMemX, OpMemS, OpRip	gh#305 批次 target-native 待定性（缺 3 个构造子）
-./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1152	`Operand`: OpImm, OpMemX, OpMemS, OpRip	gh#305 批次 target-native 待定性（缺 4 个构造子）
-./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1169	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmov, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, ILabel, IJmp, IJmpReg, IJcc, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem, IAlign	gh#305 批次 target-native 待定性（缺 60 个构造子）
-./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1245	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmov, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, ILabel, IJmp, IJmpReg, IJcc, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem, IAlign	gh#305 批次 target-native 待定性（缺 60 个构造子）
-./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1471	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmp, ICmov, ITest, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, IJmp, IJmpReg, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem, IAlign	gh#305 批次 target-native 待定性（缺 60 个构造子）
-./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1483	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmp, ICmov, ITest, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, IJmp, IJmpReg, IJcc, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem	gh#305 批次 target-native 待定性（缺 60 个构造子）
+./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1185	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmov, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, ILabel, IJmp, IJmpReg, IJcc, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem, IAlign	gh#305 批次 target-native 待定性（缺 60 个构造子）
+./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1261	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmov, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, ILabel, IJmp, IJmpReg, IJcc, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem, IAlign	gh#305 批次 target-native 待定性（缺 60 个构造子）
+./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1487	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmp, ICmov, ITest, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, IJmp, IJmpReg, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem, IAlign	gh#305 批次 target-native 待定性（缺 60 个构造子）
+./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:1499	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmp, ICmov, ITest, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, IJmp, IJmpReg, IJcc, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem	gh#305 批次 target-native 待定性（缺 60 个构造子）
 ./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:353	`Instr`: IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmp, ICmov, ITest, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, IJmp, IJmpReg, IJcc, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem, IAlign	gh#305 批次 target-native 待定性（缺 60 个构造子）
 ./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:560	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmp, ICmov, ITest, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, IJmpReg, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, IRet, ISyscall, IPush, IPop, INop, IQuadLabel, IJmpMem, IAlign	gh#305 批次 target-native 待定性（缺 59 个构造子）
 ./packages/target-native/lib/Vuna/Target/Native/Regs.vuna:809	`Instr`: IMov, IMov32, IMov32Mem, ICmp32, ILockCmpxchg32, ILockCmpxchg64, IXchg32, IXchg64, ILockInc32, ILockInc64, ILockDec64, IMovFsLoad, IMovFsStore, IMovByteOp, IMovByteRegOp, IMovzx, IMovzxAl, ILea, ILeaMem, ILeaScale, IBin, IBinReg, ICmp, ICmov, ITest, ISetcc, INeg, ICqo, IDiv, IDivUnsigned, IMulSigned, IRepMovsb, IRepeCmpsb, ILabel, IJcc, ICall, ICallReg, IXmmLoad, IXmmStore, IXmmFromInt, IXmmToInt, IXmmBin, IXmmUnop, IXmmCmp, IXmmCmpMask, IXmmCmpMaskMem, IXmmMaskBin, IXmmMov, IXmmBinMem, ITrunc32, IXmmToReg, IXmmFromReg, ISyscall, IPush, IPop, INop, IQuadLabel, IAlign	gh#305 批次 target-native 待定性（缺 58 个构造子）
@@ -179,13 +163,7 @@
 ./packages/toolchain/lib/Vuna/Fmt/Expr.vuna:185	`Expr`: EVar, EInt, EStr, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 toolchain 待定性（缺 13 个构造子）
 ./packages/toolchain/lib/Vuna/Fmt/Expr.vuna:731	`Expr`: EInt, ELam, EApp, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 toolchain 待定性（缺 13 个构造子）
 ./packages/toolchain/lib/Vuna/Fmt/Expr.vuna:821	`Expr`: EInterp	gh#305 批次 toolchain 待定性（缺 1 个构造子）
-./packages/toolchain/lib/Vuna/Lint/Rules.vuna:1099	`Expr`: EVar, ELam, EApp, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp	gh#305 批次 toolchain 待定性（缺 12 个构造子）
-./packages/toolchain/lib/Vuna/Lint/Rules.vuna:2233	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 toolchain 待定性（缺 13 个构造子）
-./packages/toolchain/lib/Vuna/Lint/Rules.vuna:2300	`Pat`: PVar, PWild, PInt, PStr	gh#305 批次 toolchain 待定性（缺 4 个构造子）
-./packages/toolchain/lib/Vuna/Lint/Rules.vuna:2504	`Decl`: DData, DExtern, DRecord, DTrait, DInstance	gh#305 批次 toolchain 待定性（缺 5 个构造子）
-./packages/toolchain/lib/Vuna/Lint/Rules.vuna:2602	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 toolchain 待定性（缺 5 个构造子）
-./packages/toolchain/lib/Vuna/Lint/Rules.vuna:866	`Pat`: PAs, PWild, PInt, PStr	gh#305 批次 toolchain 待定性（缺 4 个构造子）
-./packages/toolchain/lib/Vuna/Lint/Rules.vuna:892	`Pat`: PAs, PWild, PInt, PStr	gh#305 批次 toolchain 待定性（缺 4 个构造子）
-./packages/toolchain/lib/Vuna/Lint.vuna:829	`LintFormat`: LintText, LintGithub	gh#305 批次 toolchain 待定性（缺 2 个构造子）
-./packages/toolchain/lib/Vuna/Search/Query.vuna:468	`Ty`: TVar, TCon, TArr	gh#305 批次 toolchain 待定性（缺 3 个构造子）
-./packages/toolchain/lib/Vuna/Search/Query.vuna:476	`Ty`: TVar, TCon, TApp	gh#305 批次 toolchain 待定性（缺 3 个构造子）
+./packages/toolchain/lib/Vuna/Lint/Rules.vuna:1107	`Expr`: EVar, ELam, EApp, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp	gh#305 批次 toolchain 待定性（缺 12 个构造子）
+./packages/toolchain/lib/Vuna/Lint/Rules.vuna:2241	`Expr`: EInt, EStr, ELam, EPi, ELet, ECase, EIf, EField, ERecord, ERecUpdate, EDo, EInterp, EFloat	gh#305 批次 toolchain 待定性（缺 13 个构造子）
+./packages/toolchain/lib/Vuna/Lint/Rules.vuna:2516	`Decl`: DData, DExtern, DRecord, DTrait, DInstance	gh#305 批次 toolchain 待定性（缺 5 个构造子）
+./packages/toolchain/lib/Vuna/Lint/Rules.vuna:2614	`Pat`: PAs, PCon, PInt, PStr, PRecord	gh#305 批次 toolchain 待定性（缺 5 个构造子）
