@@ -6,12 +6,12 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 ## Nix checks 清单
 
-`nix flake check` 实测 **41 项**：3 个 package 构建（`vuna` / `vuna-compiler` /
-`vuna-seed`，同时暴露为 checks）+ 38 个 check 语义项（`context-budget`、
+`nix flake check` 实测 **42 项**：3 个 package 构建（`vuna` / `vuna-compiler` /
+`vuna-seed`，同时暴露为 checks）+ 39 个 check 语义项（`context-budget`、
 `seed-selfhost`、`vscode-ext`、`vuna-checks-inventory`、`vuna-compiler-growth`、
 `vuna-compiler-growth-ctor`、`vuna-compiler-growth-incremental`、`vuna-container-growth`、
 `vuna-diag`、`vuna-effect-machine-growth`、`vuna-fmt`、`vuna-frontend-growth`、`vuna-iface-selftest`、
-`vuna-lint`、`vuna-metrics`、`vuna-native-artifact`、`vuna-native-codegen-growth`、
+`vuna-lint`、`vuna-lint-catch-all`、`vuna-metrics`、`vuna-native-artifact`、`vuna-native-codegen-growth`、
 `vuna-native-surface`、
 `vuna-nix-fmt`、`vuna-obs-dwarf`、`vuna-obs-overhead`、
 `vuna-obs-schema`、`vuna-resolve-chain-growth`、`vuna-single-pass`、`vuna-static`、
@@ -28,7 +28,7 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
-| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` | main push、所有 PR（`pr / run`） |
+| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-lint-catch-all` / `vuna-typecheck` | main push、所有 PR（`pr / run`） |
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units` | 本地全量 / 未分片的单 derivation |
 | `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选；本地 `nix run .#ci -- slices` |
 | `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | 定时、手动、`deep` 标签 |
@@ -121,6 +121,14 @@ rules，否则上层会卡在合并框。层数因此直接放大总成本，仓
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / **suite 清单**）——
   `test/suite.toml` 的 driver 清单必须覆盖所有 `packages/*/test/suite.toml`，且每个 suite
   带 `owner` 与正的 `min_cases`。
+- `vuna-lint-catch-all`：`closed-adt-catch-all` 的基线 ratchet（gh#305）。该规则默认不在
+  `recommended` 里，所以 `vuna-lint` 那一遍看不到它；这条 check 用
+  `--select closed-adt-catch-all` 单独跑一遍，命中必须与
+  `nix/checks/data/closed-adt-catch-all.allowlist` 一致（基线外的新命中 → 失败；基线条目
+  失配 → 失败，需 `--update` 重建）：
+  ```console
+  sh nix/checks/lib/lint-catch-all.sh --update   # 重建基线（保留已有理由）
+  ```
 - `vuna-wasm-browser`：产物在**默认 wasm 特性**下必须 validate 通过——纯程序、内建宿主效应、
   宿主效应 + 用户 handler 三种形态都走显式效应机器，不含 `cont` / `$eff`，**都不需要 stack
   switching**（门禁按 `--features=-stack-switching` validate 三份产物）。Chromium 实跑那一档
