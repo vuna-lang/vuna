@@ -2818,7 +2818,9 @@ setObjFromSlot obj off fromSlot =
   [
     IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff fromSlot)),
     IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff obj)),
-    IMov (OpMem Rdx off) (OpReg Rax)
+    IMov (OpMem Rdx off) (OpReg Rax),
+    IMov (OpReg Rdi) (OpReg Rdx),
+    ICall (nativeRtLabel "write_barrier")
   ]
 
 setObjImm : Int -> Int -> Int -> List Instr
