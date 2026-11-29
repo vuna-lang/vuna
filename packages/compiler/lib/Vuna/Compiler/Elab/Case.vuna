@@ -522,9 +522,7 @@ reflectScrutinee ec depth refs ctorVal scrutVal =
 -- （子模式全是变量/通配），或同一字面量已经出现过。真正需要模式矩阵的重复
 -- （`Just (TStr s)` 之后的 `Just v`）不算重复：矩阵降级会让两条分支都可达。
 export patIrrefutable : Pat -> Bool
-patIrrefutable (PVar name sp) = True
-patIrrefutable (PWild sp) = True
-patIrrefutable _ = False
+patIrrefutable p = patIsBinder p
 
 export patsAllIrrefutable : List Pat -> Bool
 patsAllIrrefutable [] = True
