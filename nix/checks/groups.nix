@@ -15,6 +15,7 @@ let
   pr = [
     "check:vuna-fmt"
     "check:vuna-lint"
+    "check:vuna-lint-catch-all"
     "check:vuna-typecheck"
   ];
 in

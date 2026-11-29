@@ -588,6 +588,17 @@ in
     script = ./vuna-lint.sh;
   };
 
+  # `closed-adt-catch-all` 独立跑一遍：`lintRecommended = False` 时 `vuna-lint` 看不到它，
+  # 这条 check 把命中与 allowlist 对齐（ratchet，gh#305）。
+  vuna-lint-catch-all = vunaCheck {
+    name = "vuna-lint-catch-all";
+    srcs = workspace ++ [
+      ../../nix/checks/lib/lint-catch-all.sh
+      ../../nix/checks/data/closed-adt-catch-all.allowlist
+    ];
+    script = ./lint-catch-all.sh;
+  };
+
   vuna-fmt = vunaCheck {
     name = "vuna-fmt";
     srcs = workspace ++ [ src.examples ];
