@@ -442,9 +442,7 @@ bodyOfFirst ((pats, body) :: rest) = body
 bodyOfFirst [] = EInt 0 (detachedNodeRef (Span "" 0 0 0 0 0 0))
 
 isVarPatD : Pat -> Bool
-isVarPatD (PVar n sp) = True
-isVarPatD (PWild sp) = True
-isVarPatD _ = False
+isVarPatD p = patIsBinder p
 
 allVarHeads : List (List Pat, Expr) -> Bool
 allVarHeads [] = True
@@ -460,19 +458,28 @@ stripFirstCol (c :: rest) =
     ([], body) => c :: stripFirstCol rest
     (p :: ps, body) => (ps, body) :: stripFirstCol rest
 
--- | 整列都是变量：剥掉该列，并把**每个 clause 自己**的 head 变量改名成位置名。
+-- | 剥掉第一列，并把**每个 clause 自己**的 head 变量改名成位置名。
+--
+--   `dropHeadPat` 决定「头不是变量/通配」的 clause 怎么处理：
+--   * `True`：只剥掉头、保留余下列（整列都是变量时用，剩下的列还要继续建矩阵）；
+--   * `False`：整条 clause 原样保留（兜底分支用，它只收变量/通配头，
+--     剩下的行不该被剥列）。
+--
 --   只改本 clause 的体：把改名推迟到整个内层表达式建好之后会误捕获其它 clause 里
 --   同名的更深子模式（`n :: e :: r :: _` 与 `e :: r :: _` 两条分支会串位）。
-prepVarColumn : String -> List (List Pat, Expr) -> List (List Pat, Expr)
-prepVarColumn pos [] = []
-prepVarColumn pos (c :: rest) =
+prepColumn : Bool -> String -> List (List Pat, Expr) -> List (List Pat, Expr)
+prepColumn dropHeadPat pos [] = []
+prepColumn dropHeadPat pos (c :: rest) =
   case c of
     (p :: ps, body) =>
       case p of
-        PVar nm psp => (ps, renameExpr nm pos body) :: prepVarColumn pos rest
-        PWild psp => (ps, body) :: prepVarColumn pos rest
-        _ => (ps, body) :: prepVarColumn pos rest
-    ([], body) => c :: prepVarColumn pos rest
+        PVar nm psp => (ps, renameExpr nm pos body) :: prepColumn dropHeadPat pos rest
+        PWild psp => (ps, body) :: prepColumn dropHeadPat pos rest
+        _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+    ([], body) => c :: prepColumn dropHeadPat pos rest
+
+prepVarColumn : String -> List (List Pat, Expr) -> List (List Pat, Expr)
+prepVarColumn pos clauses = prepColumn True pos clauses
 
 renameExpr : String -> String -> Expr -> Expr
 renameExpr oldName newName e = renameExprF (exprBudget 32 e) oldName newName e
@@ -686,12 +693,4 @@ fallbackAltList table pos clauses restParams fbSp fuel =
       fbs => Vuna.Compiler.Base.Common.bind (buildColumnExpr table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC [Alt (PWild (detachedNodeRef (Span "" 0 0 0 0 0 0))) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))])
 
 prepFallbacks : String -> List (List Pat, Expr) -> List (List Pat, Expr)
-prepFallbacks pos [] = []
-prepFallbacks pos (c :: rest) =
-  case c of
-    (p :: ps, body) =>
-      case p of
-        PVar nm psp => (ps, renameExpr nm pos body) :: prepFallbacks pos rest
-        PWild psp => (ps, body) :: prepFallbacks pos rest
-        _ => c :: prepFallbacks pos rest
-    ([], body) => c :: prepFallbacks pos rest
+prepFallbacks pos clauses = prepColumn False pos clauses

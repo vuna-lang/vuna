@@ -405,7 +405,9 @@ computePosFactsWork names defTbl rgT fuel facts work =
 export checkTerminationDecls : List Decl -> Check Int
 checkTerminationDecls decls = checkTerminationDeclsWith (dfunNames decls) decls
 
-dfunNames : List Decl -> List String
+-- | 声明里带函数体的名字（`DFun` + 实例方法）。驱动与终止性分析共用这一份：
+--   `Elab.Driver` 的 delta 表键与 SCT 的 own 集合必须是同一批名字。
+export dfunNames : List Decl -> List String
 dfunNames [] = []
 dfunNames (d :: rest) =
   case d of

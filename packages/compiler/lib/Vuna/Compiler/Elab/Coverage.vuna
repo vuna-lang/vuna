@@ -78,13 +78,21 @@ headCtorName (p :: _) =
 ctorHeadsOf : List (List Pat) -> List String
 ctorHeadsOf rows = nubNames (mapMaybe headCtorName rows)
 
+-- | 纯 binder 模式（变量 / 通配）：不含任何结构，匹配必然成功。
+--   覆盖性（「这一行覆盖整列」）、重复分支判定（「子模式全是 binder 才算不可反驳」）
+--   与模式矩阵的兜底筛选共用这一份。
+export patIsBinder : Pat -> Bool
+patIsBinder (PVar _ _) = True
+patIsBinder (PWild _) = True
+patIsBinder (PAs _ _ _) = False
+patIsBinder (PCon _ _ _) = False
+patIsBinder (PInt _ _) = False
+patIsBinder (PStr _ _) = False
+patIsBinder (PRecord _ _ _) = False
+
 -- 通配头（变量/通配/as-通配）：该行覆盖整列。
 isWildHead : Pat -> Bool
-isWildHead p =
-  case patHead p of
-    PVar _ _ => True
-    PWild _ => True
-    _ => False
+isWildHead p = patIsBinder (patHead p)
 
 -- 默认矩阵：只保留通配头行，并丢掉该列。
 defaultRows : List (List Pat) -> List (List Pat)

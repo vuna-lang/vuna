@@ -357,13 +357,7 @@ defBodyPair d =
     Nothing => Nothing
 
 -- 之后会有定义体的 DFun 名（实例字典名由 `instHeads` 单独提供）。
-declFunNames : List Decl -> List String
-declFunNames [] = []
-declFunNames (d :: rest) =
-  case d of
-    DFun name pats body sp => name :: declFunNames rest
-    DInstance ctx head methods sp => append (declFunNames methods) (declFunNames rest)
-    _ => declFunNames rest
+-- 提取逻辑是 `Elab.Termination.dfunNames`：delta 表键与 SCT 的 own 集合必须同源。
 
 -- 单个 `DFun` 的正文：检查 → 声明的字典目标 → 自由字典目标提升 → 入 delta 表。
 elabOneDef : List Decl -> List (String, Term) -> String -> Term -> Span -> Ec -> Check (DtDef, Ec)
@@ -492,9 +486,9 @@ checkAllDefinedGo ((name, ctx, tyExpr, sigSpan) :: rest) globalsTbl funTbl axiom
       else
         ErrC (withFallbackSpan sigSpan (tcMsg (SignatureNoDef name) [name]))
 
--- DFun 名字集合（`declFunNames` 已在前面定义；表语义 = 集合）。
+-- DFun 名字集合（来源 `Elab.Termination.dfunNames`；表语义 = 集合）。
 funNamesTbl : List Decl -> HashMap String Bool
-funNamesTbl decls = HashMap.ofNames (declFunNames decls)
+funNamesTbl decls = HashMap.ofNames (dfunNames decls)
 
 -- `axiom` / `extern` 声明的名字 → span（保留**首个**声明的 span，与线性首匹配一致：
 -- `HashMap.fromList` 同键时先出现的元素覆盖后出现的）。
