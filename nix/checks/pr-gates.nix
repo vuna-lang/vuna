@@ -107,6 +107,7 @@ in
         "check:vuna-native-codegen-growth"
         "check:vuna-native-codegen-budget"
         "check:vuna-native-conformance-pr"
+        "check:vuna-native-ir-stability"
         "check:vuna-tests-native"
       ];
       perf = [
@@ -114,6 +115,7 @@ in
         "check:vuna-native-codegen-growth"
         "check:vuna-native-codegen-budget"
         "check:vuna-native-conformance-pr"
+        "check:vuna-native-ir-stability"
         "check:vuna-tests-native"
       ];
     };
