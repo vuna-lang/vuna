@@ -29,7 +29,9 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   计数都在函数内，多线程、GC 阈值、预算或段满时 `jmp alloc`）；编译器对 16 / 32 字节类
   的小对象在调用点直接内联 bump，其余分配走 `alloc_fast`；`alloc_leaf`（字符串 / Float）
   在块头上打 `leaf` 标志。变体对象
-  `[0]`=tag、`[8]` 起字段；record 对象 `[0]` 起就是字段；字段按最大 arity 补齐（补 0）。
+  `[0]`=tag、`[8]` 起 = 该构造子自己的运行时字段（按自身 arity 分配，不按族最大值补齐）；
+  record 对象 `[0]` 起就是字段。分配后 codegen 会把尺寸类末尾那几个不属于本对象的槽位
+  清 0（见下方「分配与 padding」）。
   `trap_impossible` 是 case 无匹配臂时的兜底 trap（与 OCaml 的 `DT: impossible branch` 同义）。
 - 效应叶子：`@vuna@prim_mrefNew` / `@vuna@prim_mrefRead` / `@vuna@prim_mrefWrite`
   （`@vuna@Cell`，单槽对象；运行时 `mref_new` / `mref_read` / `mref_write`）、
@@ -114,7 +116,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 | --- | --- | --- |
 | `VUNA_NATIVE_STACK_MB` | `512`（线程栈 `64`） | 自带栈容量（MiB）：启动时 mmap 的私有匿名区，与进程栈的 `RLIMIT_STACK` 无关；`MAP_NORESERVE`，RSS 只随实际递归深度增长。`0` = 不切换、沿用进程栈；mmap 失败也回落进程栈。子线程栈同一口径，下限 1 MiB |
 | `VUNA_NATIVE_MEM_LIMIT` | 自动：`max(1 GiB, 2 × live + 256 MiB)`，每次回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后 `live + 本次` 仍超限才 `memory limit exceeded` + exit 2。缺省只升不降——固定的 1 GiB 在 live 见顶后会让每次分配都触发一次整堆回收（死锁）；显式设置时是硬上限，`0` = 不限 |
-| `VUNA_NATIVE_GC_MIN` | `1048576`（1 MiB） | 回收阈值的下限（也是新堆段的最小尺寸）：年轻代回收后阈值 = `max(GC_MIN, live/8, 上次扫到的栈字节数)`，整堆回收后 = `max(GC_MIN, 2 × live, 上次扫到的栈字节数)` |
+| `VUNA_NATIVE_GC_MIN` | `1048576`（1 MiB） | 回收阈值的下限（也是新堆段的最小尺寸）：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`（年轻代与整堆同一口径） |
 | `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=<次数> live=<字节> alloc=<自上次 GC 起的分配字节> cards=<本次扫过的脏卡片数> gen=<minor 或 full> span=<本次扫的栈字节> segs=<段数> mapped=<段区总字节> objs=<live 对象数> gcus=<累计回收微秒>`（`objs` 由清扫顺带计数；`segs` / `mapped` 在诊断时遍历段表；`gcus` 含这一次 write） |
 | `VUNA_NATIVE_GC_STRESS` | 关 | 存在即每次分配前都做一次回收（年轻代 / 整堆按计数轮换；抓漏根与漏屏障的调试开关，不是运行模式） |
 | `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
@@ -157,6 +159,13 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 - **尺寸类**：块大小向上取整到 2 的幂（16 B … 64 MiB），清扫把死块挂回对应类的链表，
   分配先弹表再 bump。大于 64 MiB 的块单独占一个段，死块进 `rt_huge_free` 首次适配链。
   小对象的调用点内联版本同样先弹同尺寸类链表，表空才 bump；每轮把块数记进 `gc_since`。
+- **尺寸类尾部清零**：`payload + 块头` 向上取整到 2 的幂之后，对象自己的槽位到块尾还
+  留着几个槽（16 B 类 1 个、32 B 类 3 个、64 B 类 7 个）。它们不在本对象的写入范围内，
+  复用空闲块时会带着上一任租户的机器字；保守扫描会把这些字当指针，沿着已经死掉的旧
+  对象继续标记。所以**分配点**（`genAlloc` 的两条路径）在拿到对象后立刻把这些槽连同
+  内联路径的空闲链弹出后一起清 0；bump 出来的内存是 `mmap` 零页，本来就不必清。
+  `check packages/compiler` 实测：不清时末次 full 后 live 3.2 GB / RSS 4.9 GB，
+  清零后 live 226 MB / RSS 1.14 GB。
   内联点的前提检查（多线程 / GC 阈值 / 预算 / stress）任一失败就跳 `alloc_fast`，语义与
   慢路径一致；代价是分配密集程序的 `.s` 文本变大（hashmap / sorting 到 +26%）。
 - **根集**：
@@ -198,11 +207,12 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
     年轻代晋升量超过阈值一半时，下一次直接整堆。缺省的分配预算随 live 抬高
     （`max(1 GiB, 2 × live + 256 MiB)`，见 §1.1 的 env 表）。晋升压力触发的整堆在高存活率
     负载上会让大部分回收都是整堆：它重扫整个存活集，但能把「晋升后很快死掉」的对象
-    清出 live——否则这部分一直计入 live，而年轻代阈值是 `live/8`，后续每次回收都会被
-    一起放大。
-  - 阈值：年轻代回收后 `max(GC_MIN, live/8, 栈跨度)`；整堆回收后
-    `max(GC_MIN, 2 × live, 栈跨度)`（`live` 含老代；栈跨度 = `rt_stack_top - rsp`，
-    是孤岛扫栈成本的上界，深递归按它摊还）。非移动、不压缩。
+    清出 live——否则这部分一直计入 live，后续每次回收都会被一起放大。
+  - 阈值：回收后统一取 `max(GC_MIN, live, 栈跨度)`（`live` 含老代；栈跨度 =
+    `rt_stack_top - rsp`，是孤岛扫栈成本的上界，深递归按它摊还）。清扫成本是
+    O(已映射段) 而不是 O(live)，所以阈值不能小于 live：那会让每次回收只前进很少的分配量。
+    取 `live/8` 时代 `check packages/compiler` 有 2366 次回收、24.9 s；取 `live` 后 1330 次、
+    8.0 s。非移动、不压缩。
 - **写屏障与卡片**：年轻代回收不扫老代，所以「老代对象字段指向年轻代对象」的引用必须
   单独记录。`rt_write_barrier`（`rdi` = 被写对象）在老代对象被写时，找到它所在的段、
   把 `[对象 - 块区起点] >> 9` 那一格卡片置脏（按段 `mmap` 的字节表，写 1 是幂等的）。
@@ -381,8 +391,8 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 
 ## 5. 对象表示与 List 桥接
 
-List / record / 用户 `data` 共用同一套对象布局（`[tag]` + 8 字节字段，按该族最大 arity
-补齐）；桥接的四个符号没有专用表示，它们只是这套对象上的生产/消费函数：
+List / record / 用户 `data` 共用同一套对象布局（`[tag]` + 8 字节字段；变体按构造子自身
+arity 分配）；桥接的四个符号没有专用表示，它们只是这套对象上的生产/消费函数：
 
 - 四个符号在 IR 里是 `IrApp (IrRt sym) args`（`irInlineArity = 0`），arity 由
   `Native.Runtime.nativeRtValueArity` 给出、标签由 `nativeRtTarget` 映射。
