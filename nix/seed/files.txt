@@ -70,6 +70,7 @@ Core_dEval.ml
 Core_dTerm.ml
 Driver_dCache.ml
 Driver_dCompile.ml
+Driver_dCompile_dSemantics.ml
 Driver_dCompilerCli.ml
 Driver_dDt.ml
 Driver_dDt_dElabStart.ml
