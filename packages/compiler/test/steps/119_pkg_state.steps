@@ -32,3 +32,7 @@ run: sh -c 'P="$TMPDIR/meta-pkg"; out=$(VUNA_CACHE_TAG=probe-tag "$VUNA" build "
 exit: 0
 run: sh -c 'grep -q "\"compiler\":\"probe-tag\"" "$TMPDIR/meta-pkg/.output/build-meta.json"'
 exit: 0
+
+#      预暖后的第二次 check 不得把完整 iface 覆盖成增量载荷（gh#328）。
+run: sh -c 'P="$TMPDIR/iface-stable"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"iface-stable\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; "$VUNA" check "$P" || exit 1; D="${VUNA_PKG_STATE:-$P/.vuna}"; before=$(cd "$D/iface" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; "$VUNA" check "$P" || exit 1; after=$(cd "$D/iface" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; if [ "$before" != "$after" ]; then echo "FAIL: warm check rewrote iface"; exit 1; fi'
+exit: 0
