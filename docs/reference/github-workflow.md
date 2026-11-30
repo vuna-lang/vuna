@@ -1,8 +1,7 @@
 # Issue / PR / 门禁协作
 
 本页是仓库的 GitHub 工作流说明：issue 状态机、标签含义、PR 与 issue 的联动、
-按 `type + area` 选择的 PR 门禁、合并队列、stacked PR 的入队与级联，以及 main 红灯的
-认领流程。分支与提交整理见
+按 `type + area` 选择的 PR 门禁、合并队列与冲突归属，以及 main 红灯的认领流程。分支与提交整理见
 [CONTRIBUTING.md](../../CONTRIBUTING.md) 与技能 `vuna-pr`；门禁语义见
 [testing-checks.md](testing-checks.md)。
 
@@ -247,8 +246,15 @@ area。`detect` 失败或任一 shard 失败都会让它失败，不会因为 jo
 - `strict_required_status_checks_policy: false`（队列已经承担 up-to-date 验证）。
 
 因此 **`BEHIND` 不是失败信号**：不要为了追 `main` 反复 rebase。只有 GitHub 报
-`mergeable=CONFLICTING` 时才在分支上 `git rebase origin/main && git push --force-with-lease`。
+`mergeable=CONFLICTING` / `mergeStateStatus=DIRTY` 时才在分支上
+`git rebase origin/main && git push --force-with-lease`。
 PR 被队列移除时看原因：冲突才 rebase，检查失败就修，超时重新 arm。
+
+冲突有明确归属：**解冲突由创建该 PR 的作者（worker）在它的 worktree 里做**——按语义保留
+双方改动、跑 `fmt` + `check .` + 该 area 的 suite 后提交；**`push --force-with-lease`、重新
+arm、盯队列由 orchestrator 做**。作者已结束或 worktree 已 teardown 时，接手者按 PR 描述与
+冲突文件清单处理，不靠猜、不用 `-X ours` / `-X theirs`；`seed/` 冲突走重新 rotation，不手选
+冲突两侧。
 
 队列状态用 helper 查看（`gh` CLI 没有队列子命令，底层是 GraphQL）：
 
@@ -284,69 +290,6 @@ token 不适合当长期 secret。
 管理，required checks 是 `pr / run` 与 `gates / run`。没有 bypass；break-glass 流程见
 CONTRIBUTING.md。
 
-## Stacked PR 与合并队列
-
-大任务拆 phase、上层依赖下层代码时用 stacked PR：每层一个 PR，base 指向下一层，bottom 的
-base 是 `main`；stack 通过合并队列逐层推进，**不承诺整条原子落库**。排班与并发上限见技能
-`vuna-phase`，提交整理与 PR 操作见技能 `vuna-pr`。
-
-机制与实测：
-
-- GitHub 文档把 stack 描述为一个 merge group；但通过 REST `merge-async` 入队时，各层是独立
-  entry，队列按 FIFO / HEADGREEN 分组，可能把 bottom 与前序普通 PR 合成一组，其余层被
-  eject。2026-11 的 2 层 pilot 实测如此。
-- 下层合并后，剩余层会自动 retarget 到 `main`；`sweep` 会把它们重新入队。因此 stack 是
-  **有序流水线**，不是原子事务。
-- 每层按 **stack base（`main`）** 的 rules 与 required checks 评估，即使直接 base 是下层
-  分支；`pull_request` workflow 对每层都跑。
-- **每层都必须独立可合并**：seed 能编译该层源码、gates 在该层通过；不要假设“最终组合态
-  自洽就够了”。
-- 某层被移除 / 弹出队列，上方所有层一起被移除；hold 一层等于挡住上方所有层；修好后由
-  `sweep` 重新入队。
-- 失去线性历史（下层被改、`main` 前进）时用 `gh stack rebase` 或 PR 的 **Rebase stack**
-  恢复；bottom 合并后剩余层自动 retarget。
-- `merge_group` 侧每个入队组各跑一次完整门禁；层数越多，总 CI 成本越高。
-
-```console
-gh extension install github/gh-stack      # 一次性；要求 gh ≥2.0、git ≥2.36
-gh stack init --base main <b1> <b2>       # 建立本地追踪（bottom → top）
-gh stack add <b3>                         # 已有追踪时收养新分支
-gh stack push                             # 原子推所有层
-gh pr create --base <parent> ...          # 每层手动建 PR，标题 / 描述 / 标签自控
-gh stack link <pr1> <pr2>                 # 在 GitHub 上建立 stack（只追加，不移除）
-gh stack sync                             # fetch + 级联 rebase + push + 同步 PR
-gh stack rebase [--continue|--abort]      # 只做级联 rebase；冲突时交互解决
-gh stack unstack [--local]                # 解散 stack；--local 只清本地追踪
-nix/tools/merge-queue.sh sweep        # checks 绿后整条入队（stack 不依赖 auto-merge）
-# nix/tools/merge-queue.sh enqueue <top>  # 手动：所有 open 层 CLEAN 时
-```
-
-- stack **不依赖 auto-merge**：GitHub 可能在只想 rebase 的仓库上按默认 squash 校验
-  `includeStack` 并拒绝 arm；checks 绿后由 sweep 自动、或手动 `enqueue <top>` 走 REST
-  `merge-async` 整条入队。GraphQL
-  `enqueuePullRequest` 没有 stack 参数；stack 必须走 REST
-  `PUT /repos/{owner}/{repo}/pulls/{n}/merge-async`、`merge_action: merge_queue`（202 即接受，
-  脚本不阻塞轮询）。`gh pr merge` 没有 stack flag。
-- GraphQL 的 mutation 里只有 auto-merge 认 stack：`enablePullRequestAutoMerge(includeStack: true)` 与
-  `autoMergeRequest(includeStack: true)`（`disablePullRequestAutoMerge` 同名参数）。
-- `Closes #N` 只放 bottom；上层用 `Refs #N` 或 `no-issue`。否则上层合并时 issue 已经关闭。
-- 合并后用 `gh stack sync`（或 `gh stack rebase` + `gh stack push`）级联；整条 stack 完成后再
-  `gh stack sync --prune` / `gh stack unstack`，然后 teardown 各 phase worktree。
-- 远端写（push / PR / 标签 / arm / enqueue / merge / teardown）只由 orchestrator 执行；
-  phase agent 只改代码、跑验证、commit。
-
-限制与代价：
-
-- stack 要求所有分支在同一仓库，跨 fork 不支持。
-- 每 stack ≤3 层；全局 ≤4 个 open layer；队列 ≤3 entry；2 个 dev 槽（见技能 `vuna-phase`）。
-- CI 不为 stack 缩减检查：`pull_request` 每层都跑，`merge_group` 按入队组完整跑；单次耗时
-  按实测。层数是门禁成本的乘数。
-- **seed**：rotation 放在真正改变 codegen 的那一层；如果多层都改 codegen，每层各自带
-  rotation；上层不改 codegen 就不碰 `seed/`。每层都必须独立满足「当前 seed 编译当前源码」，
-  不能把 rotation 推到后续层。
-- hold 用 `blocked` / `needs-info` / draft；它挡住上方所有层，解除后由 sweep 直接入队，
-  不要逐层重试。
-
 ## main 红灯
 
 `main` 的 `ci` 失败时，[main-red.yml](../../.github/workflows/main-red.yml) 维护唯一的
@@ -374,8 +317,6 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 nix/tools/issue.sh show <n>
 gh pr view <n> --json autoMergeRequest,labels,isDraft
 gh pr checks <n>
-gh stack view --short
-gh stack view --json
 nix/tools/merge-queue.sh status
 ```
 
@@ -393,17 +334,8 @@ nix/tools/merge-queue.sh status
 - 队列一直等 check：确认 `ci.yml` / `gates.yml` 有 `merge_group` 触发器，且 `gates / run`
   在组合 head 上有结论；检查 `merge_group.head_ref` 是否能解析出 PR 号。
 - PR 被移出队列：看 PR 时间线的原因；冲突才 rebase，检查失败就修，超时重新 arm。
-- stack 的某层不能合并：确认它下方的所有层都满足 rules、且 stack 保持线性；合并框要求
-  **Rebase stack** 时先级联（`gh stack rebase`），不要单独重试该层。
-- stack 入队后只落了前几层：队列按组推进，剩余层留在后续组；某层被 eject 时上方一起移除，
-修根因后由 sweep 重新入队。
-- `gh stack link` 报 “has auto-merge enabled”：先对每层 `merge-queue.sh disarm <pr>`；或把 PR
-  先开成 draft，`link` 完再 `ready_for_review`，让 automerge 按 stack 整条处理。stack 入队
-  由 sweep 负责，不依赖 arm。
-- `gh stack` 不存在：`gh extension install github/gh-stack`；`gh stack` 与 `gh pr merge` 的
-  行为不同，合 stack 不要用后者。
-- `gh stack view` 报 “belongs to multiple stacks”：本地追踪同时存在多条 stack；用
-  `gh stack checkout <stack-number>` 选择，或对已完成的追踪 `gh stack unstack --local` 清理。
+- PR 冲突：解冲突由创建该 PR 的作者在它的 worktree 里做，`push --force-with-lease` 与重新
+  arm 由 orchestrator 做（见「合并队列」段）；作者不在时按 PR 描述与冲突文件清单接管。
 - `gh pr checks` 看不到队列：用 `nix/tools/merge-queue.sh status`；队列状态只在 GraphQL。
 - auto-merge 没打开：确认 PR 非 draft、同仓库、没有 hold 标签；队列启用后不再需要
   `strict up-to-date`。
