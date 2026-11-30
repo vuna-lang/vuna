@@ -45,6 +45,7 @@ import Vuna.Ir.Analysis
 import Vuna.Ir.Runtime
 import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Driver.Iface
+import Vuna.Compiler.Driver.Dt.Warn
 import Vuna.Compiler.Driver.Split
 import Vuna.Compiler.Driver.SplitGen
 import Base.Effect.Console as EffConsole
@@ -1973,112 +1974,16 @@ dtSplitProjectParts ctx entry printResult =
                       in OkC (files, CheckedPackage prog (secondOf parts) (firstOf parts) [] warns)
                 )
 
--- ---------------------------------------------------------------
--- UN_UnusedDefinition：入口检查完成后，未被任何定义体/类型引用的定义告警。
--- 只对入口路径启用（库包导出面未知，避免误报）；`main` / `_` 前缀 / `$` 内部名跳过。
--- ---------------------------------------------------------------
--- | 入口检查后收集未引用定义的 UN_UnusedDefinition 告警（返回值交给驱动层输出）。
-warnUnusedDefsIn : List DtDef -> List Diagnostic
-warnUnusedDefsIn defs = warnUnusedDefsKeeping (\_ => False) defs
-
--- | 同上，`keep name = True` 的定义豁免（库包按 `[export].modules` 豁免）。
--- 引用集合仍用**传入的全部 defs**：导出定义引用的内部 helper 不能被误报。
-warnUnusedDefsKeeping : (String -> Bool) -> List DtDef -> List Diagnostic
-warnUnusedDefsKeeping keep defs =
-  let
-    used = concatMap dtDefGlobalNames defs
-  in warnUnusedDefsTbl keep defs (HashMap.ofNames used)
-
--- 定义出现的外部名字（body + type；Maybe 为空则跳过）。
--- | 定义体/类型里引用的外部名字。
-dtDefGlobalNames : DtDef -> List String
-dtDefGlobalNames d = append (maybeTermGlobals (dtDefBody d)) (termGlobalNames (dtDefType d))
-
--- | Maybe 项的全局名集合（空则空集）。
-maybeTermGlobals : Maybe Term -> List String
-maybeTermGlobals Nothing = []
-maybeTermGlobals (Just t) = termGlobalNames t
-
--- | 未使用定义扫描实现（按定义顺序返回诊断）。
---
--- 判定是**集合成员**：`used` 只用来查「这个定义名是否被别人引用」。这里若用
--- `memName` 线性扫全表，`UN_UnusedDefinition` 一次几千条时是 O(n²)（合成 8000 定义
--- 实测尾部 ~800 ms）。入口建一次名字表 ⇒ 每项 O(1)，输出顺序不变。
-warnUnusedDefsTbl : (String -> Bool) -> List DtDef -> HashMap String Bool -> List Diagnostic
-warnUnusedDefsTbl keep [] usedTbl = []
-warnUnusedDefsTbl keep (d :: rest) usedTbl =
-  let
-    name = dtDefName d
-    skip = keep name || lastSeg name == "main" || startsWith "_" name || startsWith "$" name
-  in if skip then
-    warnUnusedDefsTbl keep rest usedTbl
-  else if HashMap.member name usedTbl then
-    warnUnusedDefsTbl keep rest usedTbl
-  else
-    case dtDefSpan d of
-      Just sp => (::) (warnDiagAtMod (\x => withSuggestion (Suggestion "remove unused definition `${name}`" MachineApplicable [DiagEdit sp ""]) x) sp (UnusedDefinition name) [name]) (warnUnusedDefsTbl keep rest usedTbl)
-      Nothing => warnUnusedDefsTbl keep rest usedTbl
-
--- ---------------------------------------------------------------
--- 按包面收敛未使用定义告警（库包按 `[export].modules` 豁免）
--- ---------------------------------------------------------------
--- | 本包在 `checkedModules` 里的模块名。
-ownModuleNamesOf : String -> List Module -> List String
-ownModuleNamesOf pkg mods = map moduleNameOf (filter (\m => modulePackageOf m == pkg) mods)
-
--- | 属于本包的定义：模块前缀在本包模块表里，或入口声明（前缀为空）。
-packageDefsOf : String -> List Module -> List DtDef -> List DtDef
-packageDefsOf pkg mods defs =
-  let
-    own = "" :: ownModuleNamesOf pkg mods
-  in filter (\d => memName (prefixOfName (dtDefName d)) own) defs
-
--- | 本包 `[export]` 的模块面；`Nothing` = 没有导出表（等于全部模块对外）。
-pkgExportedModulesOf : PackageContext -> Maybe (List String)
-pkgExportedModulesOf ctx =
-  case rootOfName (contextPackageName ctx) (contextRoots ctx) of
-    Nothing => Nothing
-    Just r => r.rootExports
-
--- | 本包的公开定义名：`[export].modules` 里各模块的导出条目（`target` = 定义处名）。
--- 没有 `[export]` 表时视为全部模块公开。
-pkgExportedNamesOf : PackageContext -> List Module -> List String
-pkgExportedNamesOf ctx mods =
-  let
-    publicMods =
-      case pkgExportedModulesOf ctx of
-        Nothing => map moduleNameOf mods
-        Just names => names
-    entries = concatMap moduleExportsOf (filter (\m => memName (moduleNameOf m) publicMods) mods)
-  in map exportTargetName entries
-
-exportTargetName : ExportEntry -> String
-exportTargetName e = e.target
-
 -- | 给检查结果追加未使用定义告警（纯后处理）。
-addUnusedWarnsPair : (List Module -> List DtDef -> List Diagnostic) -> (List Diagnostic, CheckedPackage) -> (List Diagnostic, CheckedPackage)
+export addUnusedWarnsPair : (List Module -> List DtDef -> List Diagnostic) -> (List Diagnostic, CheckedPackage) -> (List Diagnostic, CheckedPackage)
 addUnusedWarnsPair f p =
   let
     checked = secondOf p
     warns = append (firstOf p) (f checked.checkedModules (dtProgDefs checked.checkedProgram))
   in (warns, { checked | checkedWarnings = warns })
 
-addUnusedWarns : (List Module -> List DtDef -> List Diagnostic) -> Check (List Diagnostic, CheckedPackage) -> Check (List Diagnostic, CheckedPackage)
+export addUnusedWarns : (List Module -> List DtDef -> List Diagnostic) -> Check (List Diagnostic, CheckedPackage) -> Check (List Diagnostic, CheckedPackage)
 addUnusedWarns f r = Vuna.Compiler.Base.Common.bind r (\p => OkC (addUnusedWarnsPair f p))
-
--- | 入口包的未使用定义告警（只看本包定义）。
-unusedWarnsForPackage : PackageContext -> List Module -> List DtDef -> List Diagnostic
-unusedWarnsForPackage ctx mods defs =
-  warnUnusedDefsIn (packageDefsOf (contextPackageName ctx) mods defs)
-
--- | 库包的未使用定义告警：导出面（`[export].modules` 的导出条目）里的定义豁免；
--- 导出模块内部的私有 helper 仍然报。
-unusedWarnsForLibrary : PackageContext -> List Module -> List DtDef -> List Diagnostic
-unusedWarnsForLibrary ctx mods defs =
-  let
-    own = packageDefsOf (contextPackageName ctx) mods defs
-    pub = pkgExportedNamesOf ctx mods
-  in warnUnusedDefsKeeping (\n => memName n pub) own
 
 -- 恢复式检查（仅入口文件）：单遍精化，定义体/实例体的错误逐条收集（失败定义回滚后
 -- 跳过），不再重跑整程序。签名 / data / trait / 实例头阶段的错误仍是硬错误。
