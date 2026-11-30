@@ -191,34 +191,40 @@ compileToDirNormal inputs ctx entry printResult outDir =
 rebuildSplit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
 rebuildSplit inputs ctx entry printResult outDir =
   do
-    -- 同包干净模块的接口读一次：codegen 与写回都用这份表。
-    cleanR <- ownCleanInfoWith ctx inputs.siClosure
-    let
-      clean =
-        case cleanR of
+    clean <- cleanIfacesForBuild ctx inputs
+    summary <- summarySplitParts ctx inputs.siDepIfaces entry printResult
+    publishChecked ctx (Just inputs.siClosure) clean summary outDir
+
+-- | 落盘阶段共用：一次 split 的结果 → 规范化的 split 文件集 → 写接口 → 写编译产物。
+--
+-- 构建路径与审计路径的差别只在「结果从哪条路径来」；落盘这一步（`canonicalTopo`、
+-- 写接口、写产物）必须逐字相同，否则两条路径会产出不同顺序 / 不同字节。
+publishChecked : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Maybe (List ClosureMod) -> List ModuleIface -> Check (List SplitFile, CheckedPackage) -> String -> Eff r (Check (Int, List Diagnostic))
+publishChecked ctx pre clean (ErrC e) outDir = pure (ErrC e)
+publishChecked ctx pre clean (OkC (files, checked)) outDir =
+  do
+    shadow <- writeIfaceShadowWithClean ctx checked pre clean
+    case shadow of
+      ErrC e => pure (ErrC e)
+      OkC _ =>
+        do
+          n <- writeCompiledNormalized ctx outDir (canonicalTopo files)
+          pure (
+              case n of
+                ErrC e => ErrC e
+                OkC count => OkC (count, checked.checkedWarnings)
+            )
+
+-- | 同包干净模块的接口读一次：codegen 与写回都用这份表；没有就按空表处理（保守重算）。
+cleanIfacesForBuild : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> SplitInputs -> Eff r (List ModuleIface)
+cleanIfacesForBuild ctx inputs =
+  do
+    r <- ownCleanInfoWith ctx inputs.siClosure
+    pure (
+        case r of
           Just xs => xs
           Nothing => []
-    in do
-      summary <- summarySplitParts ctx inputs.siDepIfaces entry printResult
-      case summary of
-        ErrC e => pure (ErrC e)
-        OkC p =>
-          do
-            let
-              canon = canonicalTopo (firstOf p)
-              checked = secondOf p
-            in do
-              shadow <- writeIfaceShadowWithClean ctx checked (Just inputs.siClosure) clean
-              case shadow of
-                ErrC e => pure (ErrC e)
-                OkC _ =>
-                  do
-                    n <- writeCompiledNormalized ctx outDir canon
-                    pure (
-                        case n of
-                          ErrC e => ErrC e
-                          OkC count => OkC (count, checked.checkedWarnings)
-                      )
+      )
 
 -- 审计（`VUNA_IFACE_AUDIT=1`）：同一进程分别走摘要路径与全量路径，codegen 产物逐字节比较；
 -- 一致才落盘，不一致报 `iface-audit-mismatch` 且**不写任何缓存/接口**。
@@ -233,27 +239,9 @@ auditCompile inputs ctx entry printResult outDir =
       compared <- pure (auditCompare "compile" entry (splitSignatureOf summary) (splitSignatureOf full))
       case compared of
         ErrC e => pure (ErrC e)
-        OkC _ =>
-          case summary of
-            ErrC e => pure (ErrC e)
-            OkC p =>
-              do
-                let
-                  files = firstOf p
-                  checked = secondOf p
-                  canon = canonicalTopo files
-                in do
-                  shadow <- writeIfaceShadowWith ctx checked (Just inputs.siClosure)
-                  case shadow of
-                    ErrC e => pure (ErrC e)
-                    OkC _ =>
-                      do
-                        n <- writeCompiledNormalized ctx outDir canon
-                        pure (
-                            case n of
-                              ErrC e => ErrC e
-                              OkC count => OkC (count, checked.checkedWarnings)
-                          )
+        -- 一致性证明成立才落盘：落盘本身与构建路径共用 `publishChecked`（干净模块表为空，
+        -- 因为审计必须看两侧都从源码重算的结果）。
+        OkC _ => publishChecked ctx (Just inputs.siClosure) [] summary outDir
 
 -- 内容相同就不写：`build-id` 这类小文件反复重写会改 mtime，影响 `diff -r` 与增量判定。
 writeFileIfChanged : Member nFs FsOp r => String -> String -> Eff r Nat
