@@ -596,7 +596,21 @@ hasFuelGuardF fuel p0 e =
       ECase scrut alts sp => anyAltFuelGuardF (fuel - 1) p0 alts
       ELet binds body rec_ sp => hasFuelGuardF (fuel - 1) p0 body || anyBindFuelGuardF (fuel - 1) p0 binds
       ELam ns b sp => hasFuelGuardF (fuel - 1) p0 b
-      _ => False
+      EVar _ _ => False
+      EInt _ _ => False
+      EStr _ _ => False
+      ELam _ _ _ => False
+      EApp _ _ _ => False
+      EPi _ _ _ _ _ _ => False
+      ELet _ _ _ _ => False
+      ECase _ _ _ => False
+      EIf _ _ _ _ => False
+      EField _ _ _ => False
+      ERecord _ _ _ => False
+      ERecUpdate _ _ _ => False
+      EDo _ _ => False
+      EInterp _ _ => False
+      EFloat _ _ => False
 
 anyAltFuelGuardF : Int -> String -> List Alt -> Bool
 anyAltFuelGuardF fuel p0 [] = False
@@ -714,7 +728,21 @@ siteFuelStrict callerParams callerGuard (Just i) site =
                   _ => Nothing
               else
                 Nothing
-            _ => Nothing
+            EVar _ _ => Nothing
+            EInt _ _ => Nothing
+            EStr _ _ => Nothing
+            ELam _ _ _ => Nothing
+            EApp _ _ _ => Nothing
+            EPi _ _ _ _ _ _ => Nothing
+            ELet _ _ _ _ => Nothing
+            ECase _ _ _ => Nothing
+            EIf _ _ _ _ => Nothing
+            EField _ _ _ => Nothing
+            ERecord _ _ _ => Nothing
+            ERecUpdate _ _ _ => Nothing
+            EDo _ _ => Nothing
+            EInterp _ _ => Nothing
+            EFloat _ _ => Nothing
 
 fuelEdgesOf : List String -> HashMap String (List (List Pat, Expr)) -> List Site -> List (((String, String), Int), Span)
 fuelEdgesOf comp defTbl sites = fuelEdgesGo comp defTbl sites []

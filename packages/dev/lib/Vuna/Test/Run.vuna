@@ -2378,7 +2378,11 @@ defaultCost c =
     CRuntime _ _ _ => 500
     CGolden _ _ _ _ _ _ _ => 300
     CError _ _ _ _ _ => 300
-    _ => 100
+    CCheck _ _ _ => 100
+    CSessionCheck _ _ => 100
+    CLint _ _ => 100
+    CFix _ _ => 100
+    CBroken _ => 100
 
 -- | 内部：只有显式指定 tier 且不含 `e2e` 时才用 LPT（e2e 的冷隔离长 case 对顺序敏感）。
 useLpt : SuiteOpts -> Bool

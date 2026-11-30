@@ -132,7 +132,14 @@ funDeclsOf (d :: rest) =
     -- 实例方法体同样参与终止性分析：按方法短名分组建 SCC（同名方法在整个包内
     -- 共用一组，覆盖 trait dispatch 的任意实例选择；方向保守）。
     DInstance ctx head methods sp => append (funDeclsOf methods) (funDeclsOf rest)
-    _ => funDeclsOf rest
+    DData _ _ _ _ _ _ _ _ _ => funDeclsOf rest
+    DAxiom _ _ _ => funDeclsOf rest
+    DExtern _ _ _ _ => funDeclsOf rest
+    DSig _ _ _ _ => funDeclsOf rest
+    DFun _ _ _ _ => funDeclsOf rest
+    DRecord _ _ _ _ _ _ _ _ => funDeclsOf rest
+    DTrait _ _ _ _ _ => funDeclsOf rest
+    DInstance _ _ _ _ => funDeclsOf rest
 
 export lookupGroup : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))
 lookupGroup name [] = Nothing
@@ -484,7 +491,21 @@ fwdReduce fuel fwds headExpr spine sp =
               Just f => fwdReduceTaken (fuel - 1) fwds f (append (secondOf flat) spine) sp
               Nothing => EApp headExpr spine sp
           _ => EApp headExpr spine sp
-      _ => EApp headExpr spine sp
+      EVar _ _ => EApp headExpr spine sp
+      EInt _ _ => EApp headExpr spine sp
+      EStr _ _ => EApp headExpr spine sp
+      ELam _ _ _ => EApp headExpr spine sp
+      EApp _ _ _ => EApp headExpr spine sp
+      EPi _ _ _ _ _ _ => EApp headExpr spine sp
+      ELet _ _ _ _ => EApp headExpr spine sp
+      ECase _ _ _ => EApp headExpr spine sp
+      EIf _ _ _ _ => EApp headExpr spine sp
+      EField _ _ _ => EApp headExpr spine sp
+      ERecord _ _ _ => EApp headExpr spine sp
+      ERecUpdate _ _ _ => EApp headExpr spine sp
+      EDo _ _ => EApp headExpr spine sp
+      EInterp _ _ => EApp headExpr spine sp
+      EFloat _ _ => EApp headExpr spine sp
 
 -- 形参个数够了才归约：取前缀做实参替换，剩下的实参原样接在回调调用后面。
 fwdReduceTaken : Int -> List Forwarder -> Forwarder -> List Expr -> NodeRef -> Expr
@@ -528,7 +549,21 @@ fwExprF fuel fwds e =
                   Just f => fwdReduce (fuel - 1) fwds (EVar g gsp) (fwArgsF (fuel - 1) fwds (secondOf flat)) sp
                   Nothing => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
               _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
-          _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EVar _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EInt _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EStr _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          ELam _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EApp _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EPi _ _ _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          ELet _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          ECase _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EIf _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EField _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          ERecord _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          ERecUpdate _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EDo _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EInterp _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EFloat _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
       ELam ns body sp => ELam ns (fwExprF (fuel - 1) fwds body) sp
       ELet binds body rec_ sp => ELet (fwBindsF (fuel - 1) fwds binds) (fwExprF (fuel - 1) fwds body) rec_ sp
       ECase scrut alts sp => ECase (fwExprF (fuel - 1) fwds scrut) (fwAltsF (fuel - 1) fwds alts) sp
@@ -539,7 +574,21 @@ fwExprF fuel fwds e =
       EDo stmts sp => EDo (fwStmtsF (fuel - 1) fwds stmts) sp
       EPi n implicit qty dom cod sp => EPi n implicit qty (fwExprF (fuel - 1) fwds dom) (fwExprF (fuel - 1) fwds cod) sp
       EInterp parts sp => EInterp (fwPartsF (fuel - 1) fwds parts) sp
-      _ => e
+      EVar _ _ => e
+      EInt _ _ => e
+      EStr _ _ => e
+      ELam _ _ _ => e
+      EApp _ _ _ => e
+      EPi _ _ _ _ _ _ => e
+      ELet _ _ _ _ => e
+      ECase _ _ _ => e
+      EIf _ _ _ _ => e
+      EField _ _ _ => e
+      ERecord _ _ _ => e
+      ERecUpdate _ _ _ => e
+      EDo _ _ => e
+      EInterp _ _ => e
+      EFloat _ _ => e
 
 declFuel : Decl -> Int
 declFuel (DFun name pats body sp) = exprBudget 64 body
@@ -561,7 +610,14 @@ fwDeclF fuel fwds d =
     case d of
       DFun name pats body sp => DFun name pats (fwExprF (fuel - 1) fwds body) sp
       DInstance ctxE head methods sp => DInstance ctxE head (map (fwDeclF (fuel - 1) fwds) methods) sp
-      _ => d
+      DData _ _ _ _ _ _ _ _ _ => d
+      DAxiom _ _ _ => d
+      DExtern _ _ _ _ => d
+      DSig _ _ _ _ => d
+      DFun _ _ _ _ => d
+      DRecord _ _ _ _ _ _ _ _ => d
+      DTrait _ _ _ _ _ => d
+      DInstance _ _ _ _ => d
 
 -- | 把转发器调用 `g f a` 归约成 `f a`（只用于终止性分析；不改变精化/求值）。
 export expandForwarders : List Decl -> List Decl
@@ -597,7 +653,14 @@ ctorNamesOf (d :: rest) =
     DData name params kind ctors derivings viaField repr lin sp =>
       append (map ctorNameOf ctors) (ctorNamesOf rest)
     DRecord name params fields derivings viaField repr lin sp => name :: ctorNamesOf rest
-    _ => ctorNamesOf rest
+    DData _ _ _ _ _ _ _ _ _ => ctorNamesOf rest
+    DAxiom _ _ _ => ctorNamesOf rest
+    DExtern _ _ _ _ => ctorNamesOf rest
+    DSig _ _ _ _ => ctorNamesOf rest
+    DFun _ _ _ _ => ctorNamesOf rest
+    DRecord _ _ _ _ _ _ _ _ => ctorNamesOf rest
+    DTrait _ _ _ _ _ => ctorNamesOf rest
+    DInstance _ _ _ _ => ctorNamesOf rest
 
 export ctorNameOf : Ctor -> String
 ctorNameOf (Ctor name ty arity sp) = name
@@ -894,7 +957,21 @@ argPositive args i sizes caller facts region =
                 case sz of
                   (base, depth, path) => depth == 0 && posHasTbl caller base facts
               Nothing => False
-        _ => False
+        EVar _ _ => False
+        EInt _ _ => False
+        EStr _ _ => False
+        ELam _ _ _ => False
+        EApp _ _ _ => False
+        EPi _ _ _ _ _ _ => False
+        ELet _ _ _ _ => False
+        ECase _ _ _ => False
+        EIf _ _ _ _ => False
+        EField _ _ _ => False
+        ERecord _ _ _ => False
+        ERecUpdate _ _ _ => False
+        EDo _ _ => False
+        EInterp _ _ => False
+        EFloat _ _ => False
 
 -- 扫描一遍：收集「正规实参」与「非正实参」的 (callee, argIndex) 候选。
 -- 扫阶段的累积只做 O(1) 前插，**去重推迟到一轮扫描结束**（冷路径）：
@@ -948,7 +1025,21 @@ projectionOfDef d =
                   else
                     Nothing
                 _ => Nothing
-            _ => Nothing
+            EVar _ _ => Nothing
+            EInt _ _ => Nothing
+            EStr _ _ => Nothing
+            ELam _ _ _ => Nothing
+            EApp _ _ _ => Nothing
+            EPi _ _ _ _ _ _ => Nothing
+            ELet _ _ _ _ => Nothing
+            ECase _ _ _ => Nothing
+            EIf _ _ _ _ => Nothing
+            EField _ _ _ => Nothing
+            ERecord _ _ _ => Nothing
+            ERecUpdate _ _ _ => Nothing
+            EDo _ _ => Nothing
+            EInterp _ _ => Nothing
+            EFloat _ _ => Nothing
         _ => Nothing
     _ => Nothing
 
@@ -1235,7 +1326,21 @@ argRelHint p args sizes ctors =
           if isSubOpName (op) then
             hintArith p xs sizes relMissingGuard
           else if isAddOpName (op) then hintArith p xs sizes relAscending else Just relNoRelation
-        _ => Just relNoRelation
+        EVar _ _ => Just relNoRelation
+        EInt _ _ => Just relNoRelation
+        EStr _ _ => Just relNoRelation
+        ELam _ _ _ => Just relNoRelation
+        EApp _ _ _ => Just relNoRelation
+        EPi _ _ _ _ _ _ => Just relNoRelation
+        ELet _ _ _ _ => Just relNoRelation
+        ECase _ _ _ => Just relNoRelation
+        EIf _ _ _ _ => Just relNoRelation
+        EField _ _ _ => Just relNoRelation
+        ERecord _ _ _ => Just relNoRelation
+        ERecUpdate _ _ _ => Just relNoRelation
+        EDo _ _ => Just relNoRelation
+        EInterp _ _ => Just relNoRelation
+        EFloat _ _ => Just relNoRelation
 
 hintArith : Int -> List Expr -> List (String, Int, Int, List Int) -> Int -> Maybe Int
 hintArith p [EVar x xsp, EInt k ksp] sizes mode =

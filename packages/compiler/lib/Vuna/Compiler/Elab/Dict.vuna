@@ -636,7 +636,19 @@ labelScan fuel depth sols ec eF rF idx acc =
         else
           Nothing
       VNeutral _ => Just (reverse acc, False)
-      _ => Nothing
+      VType _ => Nothing
+      VPi _ _ _ _ _ => Nothing
+      VLam _ _ _ => Nothing
+      VMeta _ _ => Nothing
+      VApp _ _ => Nothing
+      VCon _ _ => Nothing
+      VCase _ _ => Nothing
+      VProj _ _ _ _ _ => Nothing
+      VInt _ => Nothing
+      VStr _ => Nothing
+      VBool _ => Nothing
+      VIf _ _ _ => Nothing
+      VFloat _ => Nothing
 
 memberProofAtLabel : Int -> Int -> Ec -> Value -> Value -> Int -> Check (Value, Ec)
 memberProofAtLabel fuel depth ec eF rF target =
@@ -1099,7 +1111,20 @@ valueHasRigidNVar ec fuel v =
       VApp f a => valueHasRigidNVar ec (fuel - 1) f || valueHasRigidNVar ec (fuel - 1) a
       VCase s alts => valueHasRigidNVar ec (fuel - 1) s
       VIf c t e => valueHasRigidNVar ec (fuel - 1) c || valueHasRigidNVar ec (fuel - 1) t || valueHasRigidNVar ec (fuel - 1) e
-      _ => False
+      VType _ => False
+      VPi _ _ _ _ _ => False
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
 
 anyValueHasRigidNVar : Ec -> Int -> List Value -> Bool
 anyValueHasRigidNVar ec fuel [] = False

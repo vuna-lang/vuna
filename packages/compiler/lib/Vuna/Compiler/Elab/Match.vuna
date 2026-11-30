@@ -160,7 +160,13 @@ litAltExprGo table clauses pos restParams fb fuel =
         case p of
           PVar pname psp => buildColumnExpr table (prepVarColumn pos clauses) restParams fb (fuel - 1)
           PWild psp => buildColumnExpr table (stripFirstCol clauses) restParams fb (fuel - 1)
-          _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PVar _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PAs _ _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PWild _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PCon _ _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PInt _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PStr _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PRecord _ _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
       -- 该字面量分支的子矩阵不只是「当前行 + 剩余列」——同一字面量的后续行与
       -- 变量/通配行也匹配这个字面量，必须一起进入子矩阵，否则内层列会缺分支
       -- （`TCon "a" [] => ...; TCon "b" _ => ...; TCon _ _ => ...` 报 missing Cons，
@@ -475,7 +481,13 @@ prepColumn dropHeadPat pos (c :: rest) =
       case p of
         PVar nm psp => (ps, renameExpr nm pos body) :: prepColumn dropHeadPat pos rest
         PWild psp => (ps, body) :: prepColumn dropHeadPat pos rest
-        _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PVar _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PAs _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PWild _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PCon _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PInt _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PStr _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PRecord _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
     ([], body) => c :: prepColumn dropHeadPat pos rest
 
 prepVarColumn : String -> List (List Pat, Expr) -> List (List Pat, Expr)

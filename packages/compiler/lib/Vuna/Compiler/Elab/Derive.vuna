@@ -103,7 +103,14 @@ collectDerivings all (d :: rest) =
         Vuna.Compiler.Base.Common.bind
           (recordDerivingsFor all name params fields derivings sp)
           (\insts => Vuna.Compiler.Base.Common.bind (collectDerivings all rest) (\more => OkC (append insts more)))
-    _ => collectDerivings all rest
+    DData _ _ _ _ _ _ _ _ _ => collectDerivings all rest
+    DAxiom _ _ _ => collectDerivings all rest
+    DExtern _ _ _ _ => collectDerivings all rest
+    DSig _ _ _ _ => collectDerivings all rest
+    DFun _ _ _ _ => collectDerivings all rest
+    DRecord _ _ _ _ _ _ _ _ => collectDerivings all rest
+    DTrait _ _ _ _ _ => collectDerivings all rest
+    DInstance _ _ _ _ => collectDerivings all rest
 
 -- | record 的派生骨架——字段箭头（不含族参数 Pi）+ 返回记录类型；构造子名 = record 名。
 recordCtorOf : String -> List String -> List Field -> NodeRef -> Ctor
