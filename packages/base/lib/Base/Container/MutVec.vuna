@@ -4,8 +4,8 @@
 -- 不返回新向量。分配与读写要求 `Member MutOp r`，`withMutVec` 在结束时关闭标记。
 -- 长度索引是 Rig0（运行时擦除），运行时长度来自种子 `Vec n a` 的构造子结构。
 --
--- 句柄是单构造子 data（不是 alias record）：`n` 不参与运行时字段，record 参数的 kind
--- 无法从字段反推；data 的显式 kind `Nat -> Type -> Type` 把它固定在类型层。
+-- 句柄是 newtype：`n` 不参与运行时字段，record 参数的 kind 无法从字段反推；
+-- 显式 kind `Nat -> Type -> Type` 把它固定在类型层，newtype 让表示就是字段本身。
 module Base.Container.MutVec where
 
 import Base.Effect.Core
@@ -17,7 +17,7 @@ import Base.Data.Fin
 import Base.Data.Vec
 
 -- | 向量句柄：唯一字段是隐藏的 `@vuna@MArray a`（普通数组），`n` 是擦除索引。
-export data MutVec : Nat -> Type -> Type where
+export newtype MutVec : Nat -> Type -> Type where
   MkMutVec : {n : Nat} -> {a : Type} -> @vuna@MArray a -> MutVec n a
 
 -- | 分配一个内容来自种子 `Vec n a` 的向量。

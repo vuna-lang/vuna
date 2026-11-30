@@ -458,7 +458,7 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 ```
 
 - **身份在值上**：句柄是普通值（`alias record` 包住隐藏表示，构造/投影是定义性恒等；
-  `MutVec n a` 是单构造子 data，用显式 kind 把 `n` 固定在类型层）。句柄可以存进 record、
+  `MutVec n a` 是 `newtype`，用显式 kind 把 `n` 固定在类型层）。句柄可以存进 record、
   从函数返回、被闭包捕获。
 - **`MutOp` 是标记**：空 data，无操作 / 无实例名 / 无 handler，与 `HostOp` 同构；`with*`
   用 `dropEffHead` 消掉它（标记消除，不是 handler 解释）。`Eff []` 里因此读不到任何句柄，
@@ -475,7 +475,7 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 | --- | --- | --- |
 | `MutRef a` | `@vuna@Cell a`（OCaml `ref`） | `new` / `read` / `write` / `modify` |
 | `MutArray a` | `@vuna@MArray a`（普通数组） | `new` / `get` / `set` / `size` |
-| `MutVec n a` | 单构造子 data，字段 `@vuna@MArray a`；`Fin n` 下标 | `new` / `get` / `set` / `size` |
+| `MutVec n a` | `newtype`，字段 `@vuna@MArray a`；`Fin n` 下标 | `new` / `get` / `set` / `size` |
 | `MutDynArray a` | `@vuna@MDynArray a`（`Obj.t ref`） | `new` / `get` / `set` / `push` / `size` / `clear` |
 | `MutBuffer` | `@vuna@MBuffer`（`Obj.t ref`，OCaml `Buffer.t` 装箱） | `new` / `append` / `appendChar` / `size` / `clear` / `toString` |
 
