@@ -18,6 +18,7 @@ modules = [
   "Vuna.Compiler.Core.Term",
   "Vuna.Compiler.Driver.Cache",
   "Vuna.Compiler.Driver.Compile",
+  "Vuna.Compiler.Driver.Compile.Semantics",
   "Vuna.Compiler.Driver.CompilerCli",
   "Vuna.Compiler.Driver.Dt",
   "Vuna.Compiler.Driver.Dt.Warn",
