@@ -29,6 +29,14 @@ run: sh -c 'VUNA_NATIVE_GC_STRESS=1 "$TMPDIR/gcstress-out/bin/gcstress" 2>&1'
 exit: 0
 out-equals: 156
 
+# 9y2) `VUNA_NATIVE_GC_STRESS=1024`（采样回收）：每 ~N 次分配抽查一次（间隔按 LCG
+#      抖动），输出与正常模式一致；诊断行条数远少于「每次分配都回收」，证明采样
+#      没有退化成全量（全量在这个夹具上要几十万次回收）。
+run: sh -c 'VUNA_NATIVE_GC_STRESS=1024 "$TMPDIR/gcgrow-out/bin/gcgrow" 2>&1'
+out-equals: 777784
+run: sh -c 'n=$(VUNA_NATIVE_GC_STRESS=1024 VUNA_NATIVE_GC_LOG=1 "$TMPDIR/gcgrow-out/bin/gcgrow" 2>&1 >/dev/null | grep -c "gc n="); echo "sampled=$n"; test "$n" -gt 0 && test "$n" -lt 1000'
+exit: 0
+
 # 9aa) GC 的 env 开关也不进 codegen：`GC_MIN` / `GC_LOG` / `GC_STRESS` 不影响产物。
 run: sh -c 'timeout 120 "$VUNA" compile "$TMPDIR/gcgrow/app/Main.vuna" "$TMPDIR/detgc-a" --target native; VUNA_NATIVE_GC_MIN=4096 VUNA_NATIVE_GC_LOG=1 VUNA_NATIVE_GC_STRESS=1 timeout 120 "$VUNA" compile "$TMPDIR/gcgrow/app/Main.vuna" "$TMPDIR/detgc-b" --target native; diff -r "$TMPDIR/detgc-a" "$TMPDIR/detgc-b"'
 exit: 0
