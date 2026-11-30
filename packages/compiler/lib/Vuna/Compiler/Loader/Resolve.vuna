@@ -1539,11 +1539,9 @@ exprLowerNames (EVar n _) = if isLowerIdent n then [n] else []
 exprLowerNames (EApp fn args _) = append (exprLowerNames fn) (concatMap exprLowerNames args)
 exprLowerNames _ = []
 
+-- 小写名判据与 `Elab.Sig` / `Elab.Trait` 共用 `Frontend.Name.isLowerName`。
 isLowerIdent : String -> Bool
-isLowerIdent n =
-  case strUnpack n of
-    [] => False
-    c :: rest => c >= 97 && c <= 122
+isLowerIdent n = isLowerName n
 
 scopeNamesOf : String -> List (String, List String) -> List String
 scopeNamesOf n [] = []

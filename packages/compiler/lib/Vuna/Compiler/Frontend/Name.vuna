@@ -1,4 +1,5 @@
--- | 名字身份：局部 / 全局 / 内建 / 宏 / 洞，以及唯一的字符串分类入口。
+-- | 名字身份：局部 / 全局 / 内建 / 宏 / 洞，唯一的字符串分类入口，以及内建名字在
+-- AST 形状里的识别（`Member` 约束）。
 module Vuna.Compiler.Frontend.Name where
 
 import Base.Data.List as List
@@ -67,6 +68,44 @@ isCompilerModulePrefix prefix =
     || startsWith "Base_d" prefix
     || startsWith "Vuna_d" prefix || prefix == "Obs" || startsWith "Obs." prefix
 
+-- ---------------------------------------------------------------
+-- `Member` 约束的表达式形状
+-- ---------------------------------------------------------------
+-- 这是 `Member` 形状的唯一识别点；`Elab.Sig`（量化域覆盖）与 `Elab.Driver`（挑出约束
+-- 走证明 binder）都从这里取，不再各写一份。
+export isMemberConstraintExpr : Expr -> Bool
+isMemberConstraintExpr (EApp (EVar g _) args _) =
+  g == effMemberFamilyName && (length args == 3 || length args == 2)
+isMemberConstraintExpr _ = False
+
+-- | 约束里的域覆盖：`Member (Named n e) r` 的 `n` 是 String、`r` 是 Row。
+--   2 参显式形与 3 参糖形都接受（`Named n e` 本身是单参数）；`n` / `r` 不是裸变量时
+--   那条不产生覆盖（返回空列表是该侧的正常结果，不是错误）。
+export memberDomainOverridesOf : Expr -> List (String, Expr)
+memberDomainOverridesOf (e@(EApp (EVar g _) args _)) =
+  if isMemberConstraintExpr e then
+    case args of
+      [nExpr, _] => overrideParts nExpr Nothing
+      [nExpr, _, rExpr] => overrideParts nExpr (Just rExpr)
+      _ => []
+  else
+    []
+memberDomainOverridesOf _ = []
+
+overrideParts : Expr -> Maybe Expr -> List (String, Expr)
+overrideParts nExpr rExpr =
+  let
+    nPart =
+      case nExpr of
+        EVar n nsp => [(n, EVar (strTypeName) nsp)]
+        _ => []
+    rPart =
+      case rExpr of
+        Just (EVar r rsp) => [(r, EVar (effRowFamilyName) rsp)]
+        Just _ => []
+        Nothing => []
+  in append nPart rPart
+
 -- | 已解析名字的字符串 → 身份。顺序即优先级：洞 / 宏 / 编译器内部名 / 内建 / 全局 / 局部。
 export classifyName : String -> RName
 classifyName name =
@@ -108,3 +147,16 @@ lastDotAt index (c :: rest) found = lastDotAt (index + 1) rest (if c == 46 then 
 isPreludeName : String -> Bool
 isPreludeName name =
   memName name (append ["Type", "->", "_"] (append preludeTypeNames preludeValueNames))
+
+-- | 小写名（首字符 `a`–`z`）：可能的隐式类型变量候选。
+export isLowerName : String -> Bool
+isLowerName name =
+  case strUnpack name of
+    [] => False
+    c :: rest => c >= 97 && c <= 122
+
+-- | 小写**变量**名：不含点号。带点的名字是类型位置的点号投影（`r.size`）或限定名，
+-- 由 Loader 拆成投影 / canonical 名；漏到这里的含点名不能当类型变量绑成隐式参数
+-- （否则拼错的 `r.nosuch` 会被静默接受）。
+export isLowerVarName : String -> Bool
+isLowerVarName name = isLowerName name && not (containsDot name)

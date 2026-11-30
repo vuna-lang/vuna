@@ -8,10 +8,7 @@ import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Core.Term
-import Vuna.Compiler.Core.Eval
-import Vuna.Compiler.Core.Conv
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Frontend.AstQuery
 
 -- ---------------------------------------------------------------------------
 -- 类参数 kind 推断（原 Elab/Kind.vuna）
@@ -96,22 +93,109 @@ quantify (n :: rest) e sp =
 -- 报 "too many arguments (not a function)"。规则与 trait 类参数（`Elab.Sig.classParamKind`）
 -- 同一套，只是作用在任意自由名上。
 quantifyTopKinds : List String -> Expr -> Expr -> Span -> Expr
-quantifyTopKinds names sigExpr e sp = quantifyTopKindsWith (\_ => Nothing) names [sigExpr] e sp
+quantifyTopKinds names sigExpr e sp =
+  let
+    scan = scanSigExprs [] [sigExpr]
+  in quantifyTopKindsWith (\_ => Nothing) names scan e sp
 
 -- 带域覆盖的量化：`Member n e r => ...` 里的 n 是 String、r 是 Row（不是按应用次数
--- 推出的 Type）。其余名字仍按「在 `scanExprs` 里的最大应用次数」定 kind。
---
+-- 推出的 Type）。其余名字仍按「签名表达式组里的最大应用次数」定 kind；次数来自调用方
+-- 那次单遍扫描（`scanSigExprs`），这里不重扫。
 -- 扫描目标是**一组表达式**（签名 ctx ++ 返回类型）：扫描函数直接收列表，不构造伪应用
 -- 把列表塞进单个 `Expr`。
-quantifyTopKindsWith : (String -> Maybe Expr) -> List String -> List Expr -> Expr -> Span -> Expr
-quantifyTopKindsWith domOf [] scanExprs e sp = e
-quantifyTopKindsWith domOf (n :: rest) scanExprs e sp =
+quantifyTopKindsWith : (String -> Maybe Expr) -> List String -> SigScanTbl -> Expr -> Span -> Expr
+quantifyTopKindsWith domOf [] scan e sp = e
+quantifyTopKindsWith domOf (n :: rest) scan e sp =
   let
     dom =
       case domOf n of
         Just d => d
-        Nothing => kindArrowExpr (exprMaxAppArityIn n scanExprs) sp
-  in EPi n True Nothing dom (quantifyTopKindsWith domOf rest scanExprs e sp) (detachedNodeRef sp)
+        Nothing => kindArrowExpr (sigArityOf scan n) sp
+  in EPi n True Nothing dom (quantifyTopKindsWith domOf rest scan e sp) (detachedNodeRef sp)
+
+-- 签名表达式组的**单遍扫描**。原来 `ctx ++ [ty]` 被扫了三遍（自由名、族实参 kind、
+-- 应用次数），每次各认一种节点形态；三个累积器现在是同一次 fold 的三个字段，
+-- 各对应一件事（不是一个策略开关）。
+record SigScan where
+  ssLower : List String
+  ssArityList : List (String, Int)
+  ssArgKindList : List (String, Expr)
+
+-- | 扫描结果上按名字查的入口。
+record SigScanTbl where
+  stLower : List String
+  stArity : HashMap String Int
+  stArgKind : HashMap String Expr
+
+scanSigExprs : List (String, List Expr) -> List Expr -> SigScanTbl
+scanSigExprs paramKinds exprs =
+  sigScanTblOf (foldExprList (scanSigOne paramKinds) emptySigScan exprs)
+
+foldExprList : (SigScan -> Expr -> SigScan) -> SigScan -> List Expr -> SigScan
+foldExprList f acc [] = acc
+foldExprList f acc (e :: rest) = foldExprList f (foldExpr f acc e) rest
+
+emptySigScan : SigScan
+emptySigScan = SigScan [] [] []
+
+scanSigOne : List (String, List Expr) -> SigScan -> Expr -> SigScan
+scanSigOne paramKinds acc (EVar n _) =
+  if isLowerVarName n then { acc | ssLower = n :: acc.ssLower } else acc
+scanSigOne paramKinds acc (EApp (EVar t _) args _) =
+  let
+    kinds = zipArgKinds (lookupParamKinds paramKinds t) args
+  in { acc
+    | ssArityList = (t, natToInt (length args)) :: acc.ssArityList,
+    ssArgKindList = append kinds acc.ssArgKindList
+  }
+scanSigOne paramKinds acc (EInt _ _) = acc
+scanSigOne paramKinds acc (EStr _ _) = acc
+scanSigOne paramKinds acc (EFloat _ _) = acc
+scanSigOne paramKinds acc (ELam _ _ _) = acc
+scanSigOne paramKinds acc (EPi _ _ _ _ _ _) = acc
+scanSigOne paramKinds acc (ELet _ _ _ _) = acc
+scanSigOne paramKinds acc (ECase _ _ _) = acc
+scanSigOne paramKinds acc (EIf _ _ _ _) = acc
+scanSigOne paramKinds acc (EField _ _ _) = acc
+scanSigOne paramKinds acc (ERecord _ _ _) = acc
+scanSigOne paramKinds acc (ERecUpdate _ _ _) = acc
+scanSigOne paramKinds acc (EDo _ _) = acc
+scanSigOne paramKinds acc (EInterp _ _) = acc
+scanSigOne paramKinds acc (EApp _ _ _) = acc
+
+-- 列表 → 表：应用次数取同键最大值；族实参 kind 取同键**首次出现**（与原
+-- `paramKindOf`「列表里第一个命中」一致；累积是逆序的，所以先 reverse 再建表）。
+sigScanTblOf : SigScan -> SigScanTbl
+sigScanTblOf scan =
+  SigScanTbl
+    (reverse scan.ssLower)
+    (maxArityTblOf scan.ssArityList)
+    (firstKindTblOf (reverse scan.ssArgKindList))
+
+maxArityTblOf : List (String, Int) -> HashMap String Int
+maxArityTblOf [] = HashMap.fromList []
+maxArityTblOf ((k, v) :: rest) =
+  let
+    tailTbl = maxArityTblOf rest
+  in case HashMap.lookup k tailTbl of
+    Just old => HashMap.insert k (if v >= old then v else old) tailTbl
+    Nothing => HashMap.insert k v tailTbl
+
+firstKindTblOf : List (String, Expr) -> HashMap String Expr
+firstKindTblOf [] = HashMap.fromList []
+firstKindTblOf ((k, v) :: rest) =
+  let
+    tailTbl = firstKindTblOf rest
+  in if HashMap.member k tailTbl then tailTbl else HashMap.insert k v tailTbl
+
+sigArityOf : SigScanTbl -> String -> Int
+sigArityOf tbl n =
+  case HashMap.lookup n tbl.stArity of
+    Just v => v
+    Nothing => 0
+
+sigArgKindOf : SigScanTbl -> String -> Maybe Expr
+sigArgKindOf tbl n = HashMap.lookup n tbl.stArgKind
 
 -- 签名约束里的 `Member n e r`：收集 n/r 的域覆盖（String/Row），供量化使用。
 -- 只有顶层签名 ctx 走这里；`Member` 本身仍是 Base.Effect.Core 的 data family，不是 trait。
@@ -163,7 +247,7 @@ exprLowerVars e = foldExpr addLowerName [] e
 -- （`r.size`）或限定名，由 Loader 拆成投影 / canonical 名；漏到这里的含点名不能
 -- 当类型变量绑成隐式参数（否则拼错的 `r.nosuch` 会被静默接受）。
 addLowerName : List String -> Expr -> List String
-addLowerName acc (EVar n _) = if isLowerIdent n && not (containsDot n) then n :: acc else acc
+addLowerName acc (EVar n _) = if isLowerVarName n then n :: acc else acc
 addLowerName acc (EInt _ _) = acc
 addLowerName acc (EStr _ _) = acc
 addLowerName acc (EFloat _ _) = acc
@@ -178,12 +262,6 @@ addLowerName acc (ERecord _ _ _) = acc
 addLowerName acc (ERecUpdate _ _ _) = acc
 addLowerName acc (EDo _ _) = acc
 addLowerName acc (EInterp _ _) = acc
-
-isLowerIdent : String -> Bool
-isLowerIdent n =
-  case strUnpack n of
-    [] => False
-    c :: rest => c >= 97 && c <= 122
 
 dropPiBound : List String -> List String -> List String
 dropPiBound names [] = names
@@ -226,32 +304,6 @@ kindDomains _ = []
 -- 签名里「自由名作为某个族的第 i 个实参」出现的位置 ⇒ 该位置的参数 kind。
 -- 只收集直接写出的 `T x1 … xk`（`EVar T` 应用）里的裸变量实参；实参本身是应用时
 -- 交给「按应用次数」的规则。
--- | `argParamKinds` 的一组表达式版本（签名 ctx ++ 返回类型）。
-export argParamKindsIn : List (String, List Expr) -> List Expr -> List (String, Expr)
-argParamKindsIn tbl exprs = concatMap (argParamKinds tbl) exprs
-
-export argParamKinds : List (String, List Expr) -> Expr -> List (String, Expr)
-argParamKinds tbl e = foldExpr (addArgKinds tbl) [] e
-
-addArgKinds : List (String, List Expr) -> List (String, Expr) -> Expr -> List (String, Expr)
-addArgKinds tbl acc (EApp (EVar t _) args _) =
-  append (zipArgKinds (lookupParamKinds tbl t) args) acc
-addArgKinds tbl acc (EVar _ _) = acc
-addArgKinds tbl acc (EInt _ _) = acc
-addArgKinds tbl acc (EStr _ _) = acc
-addArgKinds tbl acc (EFloat _ _) = acc
-addArgKinds tbl acc (ELam _ _ _) = acc
-addArgKinds tbl acc (EApp _ _ _) = acc
-addArgKinds tbl acc (EPi _ _ _ _ _ _) = acc
-addArgKinds tbl acc (ELet _ _ _ _) = acc
-addArgKinds tbl acc (ECase _ _ _) = acc
-addArgKinds tbl acc (EIf _ _ _ _) = acc
-addArgKinds tbl acc (EField _ _ _) = acc
-addArgKinds tbl acc (ERecord _ _ _) = acc
-addArgKinds tbl acc (ERecUpdate _ _ _) = acc
-addArgKinds tbl acc (EDo _ _) = acc
-addArgKinds tbl acc (EInterp _ _) = acc
-
 lookupParamKinds : List (String, List Expr) -> String -> Maybe (List Expr)
 lookupParamKinds [] name = Nothing
 lookupParamKinds ((n, ks) :: rest) name = if n == name then Just ks else lookupParamKinds rest name
@@ -329,34 +381,29 @@ quantifyTopSigCtxCached prefix banned preludeBanned ctx ty sp =
     -- 看不到 ctx 里的 binder，ty 自己的 binder 必须手动扣除，否则显式
     -- `{a : Type} -> a -> a` 里的 a 会被当成自由名再量化一次
     -- （签名变成 `{a : Type} -> {a : Type} -> a -> a`，推断位置留下无主元变量）。
-    scanExprs = append ctx [ty]
-    lower = nubNames (append (concatMap exprLowerVars ctx) (exprLowerVars ty))
+    scan = scanSigExprs [] (append ctx [ty])
+    lower = nubNames scan.stLower
     names = keepOutQualified prefix banned preludeBanned (dropPiBound lower (piBoundNames ty))
     overrides = memberDomainOverrides ctx
-  in quantifyTopKindsWith (memberDomainOf overrides) names scanExprs ty sp
+  in quantifyTopKindsWith (memberDomainOf overrides) names scan ty sp
 
 -- 与 `quantifyTopSigCtxCached` 同义，额外用 data 声明的参数 kind 给「作为类型构造子
 -- 实参的自由名」定 kind（优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数）。
 export quantifyTopSigCtxCachedKinds : String -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
 quantifyTopSigCtxCachedKinds prefix banned preludeBanned paramKinds ctx ty sp =
   let
-    scanExprs = append ctx [ty]
-    lower = nubNames (append (concatMap exprLowerVars ctx) (exprLowerVars ty))
+    scan = scanSigExprs paramKinds (append ctx [ty])
+    lower = nubNames scan.stLower
     names = keepOutQualified prefix banned preludeBanned (dropPiBound lower (piBoundNames ty))
     memberOverrides = memberDomainOverrides ctx
-    argOverrides = argParamKindsIn paramKinds scanExprs
-  in quantifyTopKindsWith (kindOverrideOf memberOverrides argOverrides) names scanExprs ty sp
+  in quantifyTopKindsWith (kindOverrideOf memberOverrides scan) names scan ty sp
 
 -- kind 来源优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数（后者由调用点兜底）。
-kindOverrideOf : List (String, Expr) -> List (String, Expr) -> String -> Maybe Expr
-kindOverrideOf memberOverrides argOverrides n =
+kindOverrideOf : List (String, Expr) -> SigScanTbl -> String -> Maybe Expr
+kindOverrideOf memberOverrides scan n =
   case memberDomainOf memberOverrides n of
     Just d => Just d
-    Nothing => paramKindOf argOverrides n
-
-paramKindOf : List (String, Expr) -> String -> Maybe Expr
-paramKindOf [] n = Nothing
-paramKindOf ((k, d) :: rest) n = if k == n then Just d else paramKindOf rest n
+    Nothing => sigArgKindOf scan n
 
 keepOutQualified : String -> HashMap String Bool -> HashMap String Bool -> List String -> List String
 keepOutQualified prefix banned preludeBanned [] = []
