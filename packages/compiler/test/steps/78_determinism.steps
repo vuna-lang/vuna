@@ -38,7 +38,8 @@ exit: 0
 run: sh -c 'set -eu; S="$TMPDIR/det"; H=$(dirname "$(dirname "$VUNA")"); own=$(cat "$H/build-id"); mkdir -p "$S/idpkg/lib/Vuna/Compiler/Loader" "$S/idpkg/app"; printf "[package]\nname = \"idpkg\"\n[export]\nmodules = [\"Vuna.Compiler.Loader.Fingerprint\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$S/idpkg/vuna.toml"; printf "module Vuna.Compiler.Loader.Fingerprint where\n\nexport marker : Int\nmarker = 1\n" > "$S/idpkg/lib/Vuna/Compiler/Loader/Fingerprint.vuna"; printf "main : Int\nmain = 1\n" > "$S/idpkg/app/Main.vuna"; "$VUNA" build --no-compile --out "$S/id1" "$S/idpkg" >/dev/null 2>&1; "$VUNA" build --no-compile --out "$S/id2" "$S/idpkg" >/dev/null 2>&1; a=$(cat "$S/id1/build-id"); b=$(cat "$S/id2/build-id"); test "$a" = "$b"; test "$a" != "$own"; "$VUNA" build --no-compile --out "$S/idp" "$S/a" >/dev/null 2>&1; test "$(cat "$S/idp/build-id")" = "$own"'
 exit: 0
 
-# 排障钩子 `VUNA_CACHE_TAG` 覆盖缓存身份：同源、不同 tag ⇒ 接口地址集合不同
-# （check 判定与 `pkgEnv`/iface 地址都按该身份定址）。
-run: sh -c 'set -eu; S="$TMPDIR/det"; VUNA_CACHE_TAG=k1 VUNA_PKG_STATE="$S/state-k1" "$VUNA" check "$S/a" >/dev/null 2>&1; VUNA_CACHE_TAG=k2 VUNA_PKG_STATE="$S/state-k2" "$VUNA" check "$S/a" >/dev/null 2>&1; find "$S/state-k1/iface" -type f | sed "s|$S/state-k1/iface/||" | sort > "$S/k1"; find "$S/state-k2/iface" -type f | sed "s|$S/state-k2/iface/||" | sort > "$S/k2"; test -s "$S/k1"; if diff -q "$S/k1" "$S/k2" >/dev/null; then echo "VUNA_CACHE_TAG 未改变接口地址"; exit 1; fi'
+# 排障钩子 `VUNA_CACHE_TAG` 覆盖的是**二进制**身份，接口地址只跟**源码**身份：
+# 同源、不同 tag ⇒ 接口地址集合**一致**（换二进制不该丢已有接口，gh#81）；build meta 的
+# `compiler` 字段仍随 tag 变（119_pkg_state 覆盖）。
+run: sh -c 'set -eu; S="$TMPDIR/det"; VUNA_CACHE_TAG=k1 VUNA_PKG_STATE="$S/state-k1" "$VUNA" check "$S/a" >/dev/null 2>&1; VUNA_CACHE_TAG=k2 VUNA_PKG_STATE="$S/state-k2" "$VUNA" check "$S/a" >/dev/null 2>&1; find "$S/state-k1/iface" -type f | sed "s|$S/state-k1/iface/||" | sort > "$S/k1"; find "$S/state-k2/iface" -type f | sed "s|$S/state-k2/iface/||" | sort > "$S/k2"; test -s "$S/k1"; diff -u "$S/k1" "$S/k2"'
 exit: 0
