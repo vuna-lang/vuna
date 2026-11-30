@@ -1,44 +1,37 @@
-# store-isolated: 断言缓存/对象库行为，使用 case 私有 store。
-# 70) 包对象 GC：`clean --packages --gc` 的引用集 = 当前工作区 manifest +
-#     **所有项目 roots**（fetch 登记）。共享 store 上，别的项目取过的对象不能被误删；
-#     只有谁都没登记的游离对象才回收。包对象族在 `objects/pkg/`。
+# store-isolated: 断言包对象行为，使用 case 私有项目目录。
+# 70) 项目内包对象 GC：`store clean --gc [DIR]` 的引用集 = 该项目 manifest 里的
+#     git / url 依赖摘要；只保留当前项目声明的对象，游离对象被回收。
 
-# 70a) 造两个 git 依赖包（greet / other），用 probe 的 mismatch 输出拿到各自摘要，
-#      写回 probe manifest 后 fetch 到同一个 store（objects/pkg 里两个对象 + 两份项目 roots）。
-run: sh -c 'rm -rf "$TMPDIR/g70"; mkdir -p "$TMPDIR/g70/greet/lib" "$TMPDIR/g70/other/lib" "$TMPDIR/g70/probe/app" "$TMPDIR/g70/probe2/app" "$TMPDIR/g70/app/app"; printf "[package]\nname = \"greet\"\n[export]\nmodules = [\"G\"]\n" > "$TMPDIR/g70/greet/vuna.toml"; printf "module G where\n\nexport g : Int\ng = 7\n" > "$TMPDIR/g70/greet/lib/G.vuna"; ( cd "$TMPDIR/g70/greet" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm init ); printf "[package]\nname = \"other\"\n[export]\nmodules = [\"O\"]\n" > "$TMPDIR/g70/other/vuna.toml"; printf "module O where\n\nexport o : Int\no = 9\n" > "$TMPDIR/g70/other/lib/O.vuna"; ( cd "$TMPDIR/g70/other" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm init )'
+# 70a) 造一个 git 依赖包（greet）与依赖方（app），用 mismatch 输出拿到摘要并写回。
+run: sh -c 'rm -rf "$TMPDIR/g70"; mkdir -p "$TMPDIR/g70/greet/lib" "$TMPDIR/g70/app/app"; printf "[package]\nname = \"greet\"\n[export]\nmodules = [\"G\"]\n" > "$TMPDIR/g70/greet/vuna.toml"; printf "module G where\n\nexport g : Int\ng = 7\n" > "$TMPDIR/g70/greet/lib/G.vuna"; ( cd "$TMPDIR/g70/greet" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm init ); rev=$( cd "$TMPDIR/g70/greet" && git rev-parse HEAD ); printf "[package]\nname = \"app\"\n\n[dependencies.greet]\ngit = \"file://%s\"\nrev = \"%s\"\nhash = \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"\n" "$TMPDIR/g70/greet" "$rev" > "$TMPDIR/g70/app/vuna.toml"; printf "import G\n\nmain : Int\nmain = g\n" > "$TMPDIR/g70/app/app/Main.vuna"'
 exit: 0
 
-run: sh -c 'r1=$( cd "$TMPDIR/g70/greet" && git rev-parse HEAD ); r2=$( cd "$TMPDIR/g70/other" && git rev-parse HEAD ); printf "[package]\nname = \"probe\"\n\n[dependencies.greet]\ngit = \"file://%s\"\nrev = \"%s\"\nhash = \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"\n" "$TMPDIR/g70/greet" "$r1" > "$TMPDIR/g70/probe/vuna.toml"; printf "import G\n\nmain : Int\nmain = g\n" > "$TMPDIR/g70/probe/app/Main.vuna"; printf "[package]\nname = \"probe2\"\n\n[dependencies.other]\ngit = \"file://%s\"\nrev = \"%s\"\nhash = \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"\n" "$TMPDIR/g70/other" "$r2" > "$TMPDIR/g70/probe2/vuna.toml"; printf "import O\n\nmain : Int\nmain = o\n" > "$TMPDIR/g70/probe2/app/Main.vuna"; a1=$(VUNA_STORE="$TMPDIR/g70/store" "$VUNA" deps fetch "$TMPDIR/g70/probe" 2>&1 | sed -n "s/.*actual \([0-9a-f][0-9a-f]*\).*/\1/p" | head -1); a2=$(VUNA_STORE="$TMPDIR/g70/store" "$VUNA" deps fetch "$TMPDIR/g70/probe2" 2>&1 | sed -n "s/.*actual \([0-9a-f][0-9a-f]*\).*/\1/p" | head -1); [ -n "$a1" ] && [ -n "$a2" ] || exit 1; sed -i "s|hash = \"sha256:0*\"|hash = \"sha256:$a1\"|" "$TMPDIR/g70/probe/vuna.toml"; sed -i "s|hash = \"sha256:0*\"|hash = \"sha256:$a2\"|" "$TMPDIR/g70/probe2/vuna.toml"; VUNA_STORE="$TMPDIR/g70/store" "$VUNA" deps fetch "$TMPDIR/g70/probe" >/dev/null 2>&1; VUNA_STORE="$TMPDIR/g70/store" "$VUNA" deps fetch "$TMPDIR/g70/probe2" >/dev/null 2>&1'
+run: sh -c 'actual=$("$VUNA" deps fetch "$TMPDIR/g70/app" 2>&1 | sed -n "s/.*actual \([0-9a-f][0-9a-f]*\).*/\1/p" | head -1); [ -n "$actual" ] || exit 1; sed -i "s|hash = \"sha256:0*\"|hash = \"sha256:$actual\"|" "$TMPDIR/g70/app/vuna.toml"; "$VUNA" deps fetch "$TMPDIR/g70/app" >/dev/null 2>&1'
 exit: 0
 
-run: sh -c 'n=$(find "$TMPDIR/g70/store/objects/pkg" -type f | wc -l | tr -d " "); [ "$n" = "2" ] && test -n "$(ls "$TMPDIR/g70/store/roots" 2>/dev/null)"'
+run: sh -c 'n=$(find "$TMPDIR/g70/app/.vuna/packages/objects/pkg" -type f | wc -l | tr -d " "); [ "$n" = "1" ]'
 exit: 0
 
-# 70b) app 只引用 greet；probe2 的 roots 仍引用 other ⇒ gc 不敢删（跨项目保护）。
-run: sh -c 'cp "$TMPDIR/g70/probe/vuna.toml" "$TMPDIR/g70/app/vuna.toml"; sed -i "s/^name = \"probe\"/name = \"app\"/" "$TMPDIR/g70/app/vuna.toml"; printf "import G\n\nmain : Int\nmain = g\n" > "$TMPDIR/g70/app/app/Main.vuna"'
+# 70b) 加一个游离对象；dry-run 报 1，实际 GC 只删它、保留声明对象。
+run: sh -c 'printf x > "$TMPDIR/g70/app/.vuna/packages/objects/pkg/deadbeef"; "$VUNA" store clean --gc --dry-run "$TMPDIR/g70/app" 2>&1'
+out-contains: clean-packages --gc: would remove 1
+run: sh -c '"$VUNA" store clean --gc "$TMPDIR/g70/app" 2>&1'
+out-contains: clean-packages --gc: removed 1
+run: sh -c 'test ! -f "$TMPDIR/g70/app/.vuna/packages/objects/pkg/deadbeef"; n=$(find "$TMPDIR/g70/app/.vuna/packages/objects/pkg" -type f | wc -l | tr -d " "); [ "$n" = "1" ]'
 exit: 0
 
-run: sh -c 'VUNA_STORE="$TMPDIR/g70/store" "$VUNA" store clean --packages --gc --dry-run "$TMPDIR/g70/app" 2>&1'
-out-contains: clean-packages --gc: would remove
-
-run: sh -c 'VUNA_STORE="$TMPDIR/g70/store" "$VUNA" store clean --packages --gc "$TMPDIR/g70/app" 2>&1'
-out-contains: clean-packages --gc: removed
-
-run: sh -c 'n=$(find "$TMPDIR/g70/store/objects/pkg" -type f | wc -l | tr -d " "); [ "$n" = "2" ]'
+# 70c) GC 不动包状态（`.vuna/iface`），git 依赖仍能从物化视图加载。
+run: sh -c '"$VUNA" check "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/iface" -type f | head -1)"; "$VUNA" store clean --gc "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/iface" -type f | head -1)"; "$VUNA" check "$TMPDIR/g70/app"'
 exit: 0
 
-# 70c) 谁都没登记的游离对象才会被回收；包对象族清完仍是 2 个。
-run: sh -c 'printf x >"$TMPDIR/g70/store/objects/pkg/deadbeef"; VUNA_STORE="$TMPDIR/g70/store" "$VUNA" store clean --packages --gc "$TMPDIR/g70/app" >/dev/null 2>&1; test ! -f "$TMPDIR/g70/store/objects/pkg/deadbeef"; n=$(find "$TMPDIR/g70/store/objects/pkg" -type f | wc -l | tr -d " "); [ "$n" = "2" ]'
-exit: 0
+# 70d) 整族清理（不带 --gc）仍可用；清理后 check 回到 PKG_NotMaterialized。
+run: sh -c '"$VUNA" store clean "$TMPDIR/g70/app" 2>&1'
+out-contains: clean-packages: removed
+run: sh -c '"$VUNA" check "$TMPDIR/g70/app" 2>&1'
+exit: 1
+out-contains: PKG_NotMaterialized
 
-# 70d) gc 只动取包对象族：包状态目录（`greet/.vuna/iface`）与遗留缓存族都不动；
-#      git 依赖仍能从物化视图加载。
-run: sh -c 'VUNA_STORE="$TMPDIR/g70/store" "$VUNA" check "$TMPDIR/g70/greet" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/greet/.vuna/iface" -type f | head -1)"; mkdir -p "$TMPDIR/g70/store/objects/module-iface"; printf x > "$TMPDIR/g70/store/objects/module-iface/legacy"; VUNA_STORE="$TMPDIR/g70/store" "$VUNA" store clean --packages --gc "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/greet/.vuna/iface" -type f | head -1)"; test -f "$TMPDIR/g70/store/objects/module-iface/legacy"'
+# 70e) `--gc` 可以单独使用（默认就是清包对象族）。
+run: sh -c '"$VUNA" deps fetch "$TMPDIR/g70/app" >/dev/null 2>&1; "$VUNA" store clean --gc "$TMPDIR/g70/app" 2>&1'
+out-contains: clean-packages --gc
 exit: 0
-run: sh -c 'VUNA_STORE="$TMPDIR/g70/store" "$VUNA" check "$TMPDIR/g70/app"'
-exit: 0
-
-# 70e) `--gc` 必须与 `--packages` 连用（用法错误）。
-run: sh -c 'VUNA_STORE="$TMPDIR/g70/store" "$VUNA" store clean --gc 2>&1'
-exit: 2
-out-contains: requires --packages
