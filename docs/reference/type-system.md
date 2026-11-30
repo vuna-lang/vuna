@@ -194,12 +194,13 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   元变量：已解按解判定，精化期仍未解的元变量在 binder 使用点按保守方向算不可表示
   （多插的 cast 对语义透明），声明位置的字段表示按 codegen 视角处理。细节与边界见
   [effects.md](effects.md) §5。
-- **零成本表示**：擦除后**恰好一个运行时字段**的单构造子族（`record` 或
-  `data`）在 OCaml 侧不再有包装变体，而是字段类型的类型别名（`type t_UserId = int`）。
-  判据只看构造子形状（`ctorKeepFlags`）：单构造子、单保留字段、字段类型可表示（函数 / Pi 与不透明 / 未知名字段保持装箱，避免 OCaml 值限制与不可命名）、候选间无递归环、排除 `Bool` / `Nat` / 内建特殊族；类型参数
-  个数无关。构造应用变成恒等，构造子 `case` 变成 `let` 绑定；不改变类型检查、`deriving`
-  或语义，只改运行时表示。多字段 / 多构造子类型仍是普通变体，二者可在同一 `and` 组共存。
-  用户视角与例子见 [records-traits.md](records-traits.md) §零成本表示。
+- **零成本表示**：`newtype`（或单字段透明 record）在 OCaml 侧没有包装变体，而是字段类型
+  的类型别名（`type t_UserId = int`）。判据只看构造子形状（`ctorKeepFlags`）：单构造子、
+  单保留字段、字段类型可表示（函数 / Pi 与不透明 / 未知名字段保持装箱，避免 OCaml 值限制
+  与不可命名）、候选间无递归环、排除 `Bool` / `Nat` / 内建特殊族；类型参数个数无关。
+  构造应用变成恒等，构造子 `case` 变成 `let` 绑定；不改变类型检查、`deriving`
+  或语义，只改运行时表示。普通 `data` 恒装箱；多字段 / 多构造子类型仍是普通变体，
+  二者可在同一 `and` 组共存。用户视角与例子见 [records-traits.md](records-traits.md) §零成本表示。
 - `axiom name : Ty` 是无运行时定义的擦除 / 类型层声明；运行时（非擦除位置）使用报
   `CG_AxiomAtRuntime`。
 - 擦除相关实现与 codegen 不变量（构造子字段形状 keep flags、作用域护栏、唯一名字）见

@@ -1,0 +1,23 @@
+# 61) newtype 的 codegen 形状：显式 alias 声明生成类型别名，不生成变体。
+
+run: mkdir -p "$TMPDIR/newtype-shape"; printf 'newtype UserId : Type where\n  MkUserId : Int -> UserId\n\nnewtype Box a : Type where\n  MkBox : a -> Box a\n\nnewtype Tag a : Type where\n  MkTag : Int -> Tag a\n\ndata Wrap : Type where\n  MkWrap : Int -> Wrap\n\ngetUser : UserId -> Int\ngetUser u = case u of\n  MkUserId n => n\n\ngetWrap : Wrap -> Int\ngetWrap w = case w of\n  MkWrap n => n\n\nmain : Int\nmain = getUser (MkUserId 40) + getWrap (MkWrap 2)\n' >"$TMPDIR/newtype-shape/Main.vuna"
+run: "$VUNA" compile --no-print "$TMPDIR/newtype-shape/Main.vuna" "$TMPDIR/newtype-shape/out" >/dev/null 2>&1
+file-exists: $TMPDIR/newtype-shape/out/Main.ml
+# 显式 newtype：类型别名；未使用的参数不进别名 arity。
+file-contains: $TMPDIR/newtype-shape/out/Main.ml type t_UserId = int
+file-contains: $TMPDIR/newtype-shape/out/Main.ml and 'a0 t_Box = 'a0
+file-contains: $TMPDIR/newtype-shape/out/Main.ml and t_Tag = int
+# 普通 data 仍是自己的变体。
+file-contains: $TMPDIR/newtype-shape/out/Main.ml C_Wrap_MkWrap of (int)
+
+read: $TMPDIR/newtype-shape/out/Main.ml
+out-not-contains: C_UserId
+out-not-contains: C_Tag_MkTag
+out-contains: C_Wrap_MkWrap
+
+# newtype 同样支持 `deriving via field`：实例体委托到底层字段（Core 求值不做表示委托，故只编译）。
+run: printf 'newtype UserId : Type where\n  MkUserId : Int -> UserId\nderiving via field (Show, Eq)\n\nu : UserId\nu = MkUserId 3\n\nmain : String\nmain = show u ++ (if u == u then "/eq" else "/ne")\n' >"$TMPDIR/newtype-shape/Deleg.vuna"
+run: "$VUNA" compile --no-print "$TMPDIR/newtype-shape/Deleg.vuna" "$TMPDIR/newtype-shape/deleg" >/dev/null 2>&1
+read: $TMPDIR/newtype-shape/deleg/Main.ml
+out-contains: B_dTrait_dShow.v_show B_dData_dInt.v_Show_u0077d73cf424e521_uInt
+out-contains: B_dTrait_dEq.v__x61__x61_ B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt

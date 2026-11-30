@@ -142,8 +142,9 @@
 | 形式 | 例子 | 说明 | 入口 |
 | --- | --- | --- | --- |
 | `data` | `data Vec : Nat -> Type -> Type where (::) : ...` | 参数是裸名字（不能写 kind 注解）；构造子逐行 `C : Ty`；Type-1 族合法 | `Elab.Data`、[type-system.md](type-system.md) |
+| `newtype` | `newtype UserId : Type where MkUserId : Int -> UserId` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造/模式恒等 | `Elab.Representation`、[records-traits.md](records-traits.md) |
 | `record` | `record Pair a b where first : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表 | `Elab.Records`、[records-traits.md](records-traits.md) |
-| 表示档位前缀 | `alias record R` / `boxed record R` / `linear record R` | 声明级表示选择，不改类型检查 | [records-traits.md](records-traits.md) |
+| 表示档位前缀 | `alias record R` / `boxed record R` / `linear record R` | 声明级表示选择，不改类型检查；`newtype` 是 `ReprAlias` 的位置写法 | [records-traits.md](records-traits.md) |
 | 派生 | `deriving (Show, Eq)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
 | `trait` / `instance` | `trait Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records-traits.md](records-traits.md) |
 | `axiom` | `axiom t : Type` | 无体 / 类型层；运行时使用报 `CG_AxiomAtRuntime` | `Elab.Data` |
@@ -153,7 +154,7 @@
 | 子句块 | `f 0 = ...` 紧接 `f n = ...` | 同名子句必须相邻成块（块内只有空行 / 注释）；零参定义只能一条；子句不得被前面的子句覆盖 | `Frontend.Parser`（`PS_ClauseNotAdjacent` / `PS_DefinitionDuplicate` / `PS_ClauseShadowed`）、`Elab.Match`（`TC_ClauseUnreachable`）、[language.md](language.md) |
 | fixity | `infixl 6 +` / `infixr 5 ::` / `infix 4 ==` | 声明位在 imports 之后、第一个声明之前；**不接受 `= target` 别名** | `Frontend.Parser.parseFixityDecl`、[operators.md](operators.md) |
 | 运算符定义 | `(<+>) : Int -> Int -> Int` + `(<+>) = add` | 符号名与标识符同等；声明位带括号 | `Frontend.Parser`、[operators.md](operators.md) |
-| **不支持** | `newtype` / `type` 关键字、`data T = A \| B`、`mutual`、`syntax` / `notation` 用户宏 | §11 | — |
+| **不支持** | `type` 关键字、`data T = A \| B`、`mutual`、`syntax` / `notation` 用户宏 | §11 | — |
 
 ## 6. 模块、导入与导出
 
@@ -257,7 +258,7 @@
 | `TypeApplications` `@T` | ✓ | `@{}` | — | `@` 已被实例名占用 | 不做（语义冲突） |
 | `MultiWayIf` / `ado` / unicode 语法 | 部分 | — | 部分 | 无 | 不做 |
 | 十六进制 / 下划线数字 / 指数 | ✓ | ✓ | ✓ | 无 | 不做 |
-| `newtype` / `type` 关键字 | ✓ | ✓ | ✓ | 刻意不做（`record` + `alias` 表达） | 不做 |
+| `newtype` / `type` 关键字 | ✓ | ✓ | ✓ | `newtype` 支持（位置透明包装）；`type` 仍不做 | `newtype` 已做；`type` 不做 |
 | 命名实例 / 默认方法 / 关联类型 | 部分 | ✓ | — | 刻意不做 | 不做 |
 | 用户宏 / `syntax` 规则 | — | ✓ | — | 只有内置 `name!` | 走宏 / DSL 轨道，不做一次性糖 |
 | 模块头导出列表 | ✓ | ✓ | ✓ | 括号列表逐项解析；与逐定义 `export` 互斥 | 已实现 |

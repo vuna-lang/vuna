@@ -121,14 +121,19 @@ bodyBlock header docs =
 derivingBlock : List Doc -> Doc
 derivingBlock docs = if isNilList docs then empty else appendDoc hard (vsep docs)
 
+-- | 内部：`data` 族前缀。`newtype` 的关键字已含表示，不再叠加 `alias `。
+dataDeclPrefix : ReprTier -> Bool -> String
+dataDeclPrefix ReprAlias lin = linearPrefix lin
+dataDeclPrefix tier lin = declPrefix tier lin
+
 -- | 内部：按声明种类分发到具体渲染。
 renderDeclBody : FmtDeclMods -> List FixityDecl -> FmtCtx -> Decl -> Doc
 renderDeclBody mods env at (DData name params kind ctors derivings viaField repr lin sp) =
   let
-    prefix = lookupText name mods.fdmPrefix ++ declPrefix repr lin
+    prefix = lookupText name mods.fdmPrefix ++ dataDeclPrefix repr lin
     members = membersSuffix (lookupMembersText name mods.fdmMembers)
     header =
-      "${prefix}data ${name}${joinSpace params}${members} : ${renderTypeExpr env at kind} where"
+      "${prefix}${dataKeywordOf repr} ${name}${joinSpace params}${members} : ${renderTypeExpr env at kind} where"
     ctorDocs = map (renderCtorDecl env at) ctors
     derivDocs = renderDerivings viaField derivings
     bodyDocs = ctorDocs

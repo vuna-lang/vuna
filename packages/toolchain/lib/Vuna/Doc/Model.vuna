@@ -434,8 +434,8 @@ itemsOfDecl table decls (DData name params kind ctors derivings viaField repr li
     [
       DocItem
         name
-        "data"
-        (dataSignature name params kind ctors derivings)
+        (dataKeywordOf repr)
+        (dataSignature (dataKeywordOf repr) name params kind ctors derivings)
         (docForDecl table name)
         (spanStartLine (nodeRefSpan sp))
         (ctorItems table name ctors)
@@ -538,12 +538,12 @@ derivingLines : List String -> List String
 derivingLines [] = []
 derivingLines derivings = ["deriving (${join ", " derivings})"]
 
--- | 内部：`data ... where` 签名块（构造子 + deriving）。
-dataSignature : String -> List String -> Expr -> List Ctor -> List String -> String
-dataSignature name params kind ctors derivings =
+-- | 内部：`data` / `newtype` 签名块（构造子 + deriving）。
+dataSignature : String -> String -> List String -> Expr -> List Ctor -> List String -> String
+dataSignature keyword name params kind ctors derivings =
   join
     "\n"
-    ("data ${name}${paramSuffix params} : ${renderType kind} where" :: append (map ctorLine ctors) (derivingLines derivings))
+    ("${keyword} ${name}${paramSuffix params} : ${renderType kind} where" :: append (map ctorLine ctors) (derivingLines derivings))
 
 -- | 内部：`record ... where` 签名块（字段 + deriving）。
 recordSignature : String -> List String -> List Field -> List String -> String

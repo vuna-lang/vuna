@@ -79,6 +79,8 @@ representIr shared (IrFloatLit raw) = IrFloatLit raw
 representIr shared (IrEffBind family ctor unitTy) = IrEffBind family ctor unitTy
 
 -- 单构造子去装箱族的 case → `let`：分支 binder 表就是完整 telescope，体的下标不变。
+-- catch-all 首分支（`case x of _ => e`）同样只需把 scrutinee 绑到分支 binder；
+-- 首个分支是去装箱族构造子但其余不是全 catch-all 时保留 `IrCase`。
 representCase : IrShared -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> Ir
 representCase shared caseTy resultTy scrut alts =
   let
@@ -94,7 +96,17 @@ representCase shared caseTy resultTy scrut alts =
               else
                 IrCase caseTy resultTy scrut2 (map (representAltIr shared) alts)
             Nothing => IrCase caseTy resultTy scrut2 (map (representAltIr shared) alts)
-        Nothing => IrCase caseTy resultTy scrut2 (map (representAltIr shared) alts)
+        Nothing =>
+          case caseTy of
+            Just (IrTyData family _) =>
+              case irSharedUnboxedOf family shared.irSharedUnboxed of
+                Just _ =>
+                  if allCatchAll rest then
+                    IrLet (irAltBindersOf alt) scrut2 (representIr shared (irAltBodyOf alt))
+                  else
+                    IrCase caseTy resultTy scrut2 (map (representAltIr shared) alts)
+                Nothing => IrCase caseTy resultTy scrut2 (map (representAltIr shared) alts)
+            _ => IrCase caseTy resultTy scrut2 (map (representAltIr shared) alts)
     [] => IrCase caseTy resultTy scrut2 []
 
 allCatchAll : List IrAlt -> Bool
