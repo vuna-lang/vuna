@@ -330,12 +330,6 @@ metaFileName = "build-meta.json"
 textHash : String -> Int
 textHash s = Vuna.Compiler.Base.Hash.contentKey s
 
--- 编译器身份（缓存 key 必须含它：check/codegen 语义随编译器变化）。口径与读取顺序见
--- `Vuna.Compiler.Loader.Fingerprint`（产物 `build-id` → `VUNA_COMPILER_TAG` → stat 兜底）。
--- env/stat 是宿主动作，显式 `Eff r`。
-compilerFingerprint : Member nFs FsOp r, Member nEnv EnvOp r => Eff r Int
-compilerFingerprint = compilerFingerprintEff
-
 -- 目录遍历（模块根内的 .vuna）。`.gitignore` 与包内容跳过名单同一份
 -- （`Packages.Source`），避免「什么算包内容」出现两套规则。
 collectVunaMeta : Member nFs FsOp r => String -> Eff r (List String)
@@ -694,7 +688,7 @@ isSelfModOf ctx m = m.cmPkg == contextPackageName ctx
 -- 这里不能用「按模块名排序逐个赋值、未赋值的依赖取 ext:」：按名字排序时，**无环**的
 -- 前向边（依赖名排在依赖方之后，例如 `Base.Common` → `Base.Source`）也会落在 `ext:` 上。
 -- 那样依赖内容变化时依赖方的
--- 接口地址不变，`ownCleanModules` 会按旧地址读到陈旧接口（跨 worktree 共享对象库时尤其
+-- 接口地址不变，`ownCleanInfo` 会按旧地址读到陈旧接口（跨 worktree 共享对象库时尤其
 -- 容易踩到）。改把每个 import 的 `pkgKey|源摘要` 编进地址：与遍历顺序/图规模无关，
 -- 依赖内容一变地址就变。传递变化（依赖的依赖改了导出面）由 `ownCleanInfo` 的
 -- 重导出链传播兜住。
@@ -793,7 +787,7 @@ rootEnvHashOf dir =
     tomlPath <- pure "${dir}/vuna.toml"
     exists <- fsFileExists tomlPath
     toml <- if exists then fsReadFile tomlPath else pure ""
-    tag <- ifaceCompilerTag
+    tag <- compilerTagEff
     pure (textHash "${textHash toml}|${tag}|")
 
 rootPkgTableEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> Eff r (List ClosurePkg)
@@ -1120,9 +1114,6 @@ depIfacePairsEffAt fuel ctx mods = goPkgsAt fuel ctx mods (distinctPkgs (depMods
 
 -- 把「本包依赖闭包的模块接口」暴露给工具链（不暴露内部实现）。
 -- 无包上下文/依赖接口不全时返回 Nothing，调用方退回全量。
-export depIfacesForCheck : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Maybe (List ModuleIface))
-depIfacesForCheck ctx = depIfacesOf ctx
-
 -- 工具链消费默认走接口（`VUNA_IFACE_TOOL=0` 关闭做 A/B/排障）。
 -- 一次性读全依赖闭包接口只用于调试入口；LSP/REPL 走下面的惰性闭包。
 -- 工具链**按需**读依赖接口。
@@ -1245,9 +1236,6 @@ export record ToolContext(..) where
   tcStats : List SourceInfo
 
 -- 内容哈希（与缓存 key / 接口源信息同一函数）：工具链侧比较 buffer 与磁盘内容用。
-export toolTextHash : String -> String
-toolTextHash = payloadDigest
-
 export sourceInfoForPath : Member nFs FsOp r => String -> Eff r SourceInfo
 sourceInfoForPath path =
   do
@@ -1485,9 +1473,6 @@ toolWriteModuleIfaceCold ctx checked name si =
             _ <- writeModuleIfaceGuarded ctx mi
             pure (OkC mi)
 
-export toolCompilerFingerprint : Member nFs FsOp r, Member nEnv EnvOp r => Eff r Int
-toolCompilerFingerprint = compilerFingerprint
-
 -- | 包级 check 入口：直接精化；`VUNA_ELAB_FULL=1` 强制全量。
 checkUncachedExeAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> String -> Eff r (Check (List Diagnostic, List ModuleIface))
 checkUncachedExeAt fuel wantWarnings ctx entry =
@@ -1628,7 +1613,7 @@ packageEnvHash ctx =
       own = textHash (manifestSemanticText ctx.contextPackage)
     in do
       deps <- depIdentitiesEff ctx
-      tag <- ifaceCompilerTag
+      tag <- compilerTagEff
       pure (textHash "${own}|${tag}|${joinLines (map pairText deps)}")
 
 -- ---------------------------------------------------------------
@@ -1643,7 +1628,7 @@ packageEnvHash ctx =
 --      传播（A→B→Z 逐轮）。普通 import 只影响已缓存的实现体（与旧路径一致地复用），
 --      不参与判脏，避免把「叶子模块改动 ⇒ 全体传递依赖重精化」的代价带回来。
 -- ---------------------------------------------------------------
--- 与 `ownCleanModules` 同一次读取，同时回报「已有整包接口是否可完整读回」（按模块跳过
+-- 与 `ownCleanInfo` 同一次读取，同时回报「已有整包接口是否可完整读回」（按模块跳过
 -- 的前提）：check/build 的写前校验已经解码过整包接口，写回时复用
 -- 这次结果，不必把同样的 65 个模块文件读 + decode 第二遍。
 readOneModIface : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ClosureMod -> Eff r (ClosureMod, Maybe ModuleIface)
@@ -1739,13 +1724,7 @@ explainContextEff ctx =
 export explainPackageEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> Eff r (List String)
 explainPackageEff pkg = explainContextEff (packageContext pkg)
 
-ownCleanModules : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Maybe (List ModuleIface))
-ownCleanModules ctx =
-  do
-    info <- ownCleanInfo ctx
-    pure info
-
--- | 同 `ownCleanModules`，闭包由调用方传入（复用摘要路径的那次扫描）。
+-- | 同 `ownCleanInfo`，闭包由调用方传入（复用摘要路径的那次扫描）。
 export ownCleanModulesWith : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleIface))
 ownCleanModulesWith ctx mods = ownCleanInfoWith ctx mods
 
@@ -1755,7 +1734,7 @@ ownCleanModulesWith ctx mods = ownCleanInfoWith ctx mods
 cleanIfacesOrEmpty : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (List ModuleIface)
 cleanIfacesOrEmpty ctx =
   do
-    clean <- ownCleanModules ctx
+    clean <- ownCleanInfo ctx
     pure (
         case clean of
           Just clean2 => clean2
@@ -1796,9 +1775,6 @@ cleanHashOf (m :: rest) name =
 -- | iface 分桶用**编译器源码身份**（`build-id`），不用二进制 `cache-tag`：
 -- 同一份编译器源码换安装路径 / 重新链接出的二进制，产出的接口语义相同，应当复用
 -- 已有 iface（LSP 换二进制后退化为全量的根因）。编译器源码变化时 `build-id` 会变。
-ifaceCompilerTag : Member nFs FsOp r, Member nEnv EnvOp r => Eff r String
-ifaceCompilerTag = compilerTagEff
-
 -- | iface 目录：默认与源码同布局（`<包目录>/lib/.../X.vuna` → 同目录 `X.iface`）；
 -- `VUNA_IFACE_DIR` 非空时整体镜像到该根（`<根>/<包绝对目录>/lib/.../X.iface`），便于
 -- 持久化/共享。相对值按进程 cwd 解析（启动时读取一次）。
