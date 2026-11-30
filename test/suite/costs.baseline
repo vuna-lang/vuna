@@ -154,7 +154,6 @@ cli/steps_native/68_pkg_fetch	1373
 cli/steps_native/69_pkg_registry	1983
 cli/steps_native/70_pkg_gc	913
 cli/steps_native/71_pkg_closure	608
-cli/steps_native/75_store_gc	309
 cli/steps_native/76_store_shared	5910
 cli/steps_native/77_store_concurrent	1529
 cli/steps_native/81_pkg_errors	305
@@ -331,7 +330,6 @@ compiler/dt_base/93_eff_named_row_handled	2800
 compiler/dt_base/94_eff_named_row_default_explicit	3048
 compiler/dt_base/95_hint_nat_literal	1674
 compiler/dt_base/96_eff_duplicate_marker	2929
-compiler/dt_compiler/01_store_root	3341
 compiler/dt_compiler/02_pi_binder_width	9961
 compiler/dt_compiler/03_toml_int_range	3061
 compiler/dt_compiler/04_cst_deep	9088

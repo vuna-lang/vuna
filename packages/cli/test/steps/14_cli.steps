@@ -86,7 +86,7 @@ out-contains: usage:
 out-contains: vuna deps add
 run: "$VUNA" store 2>&1
 exit: 2
-out-contains: vuna store gc
+out-contains: vuna store clean
 run: "$VUNA" dev 2>&1
 exit: 2
 out-contains: vuna dev suite

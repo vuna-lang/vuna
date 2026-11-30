@@ -19,7 +19,7 @@ esac
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/vuna-index-check.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT INT TERM
 export TMPDIR="$tmp/cache"
-export VUNA_STORE="${VUNA_STORE:-$TMPDIR/vuna-store}"
+export VUNA_PKG_STATE="${VUNA_PKG_STATE:-$TMPDIR/vuna-state}"
 mkdir -p "$TMPDIR"
 
 pass=0
