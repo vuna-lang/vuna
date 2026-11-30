@@ -1162,21 +1162,36 @@ lowerCaseFuel fuel env st outer scrut alts =
   else if natCaseApplies alts then
     lowerNatCaseFuel (fuel - 1) env st outer scrut alts
   else
-    case lowerUnboxedCaseAlt env alts of
-      Just alt => lowerUnboxedCaseFuel (fuel - 1) env st outer scrut alt
-      Nothing =>
-        Vuna.Compiler.Base.Common.bind (lowerTermFuel (fuel - 1) env st outer scrut) (
-            \p =>
-              case p of
-                (scrutIr, st1) =>
-                  let
-                    scrutTy = annotRunTyOf env outer scrut
-                  in Vuna.Compiler.Base.Common.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
-                      \q =>
-                        case q of
-                          (arms, resultTy, st2) => OkC (IrCase (justTy scrutTy) (justTy resultTy) scrutIr arms, st2)
-                    )
-          )
+    Vuna.Compiler.Base.Common.bind (lowerTermFuel (fuel - 1) env st outer scrut) (
+        \p =>
+          case p of
+            (scrutIr, st1) =>
+              let
+                scrutTy = annotRunTyOf env outer scrut
+              in case lowerUnboxedCaseAlt env alts of
+                Just alt => lowerUnboxedCaseFuel (fuel - 1) env st1 outer scrut alt
+                Nothing =>
+                  if isUnboxedScrutTy env scrutTy && allCatchAll alts then
+                    Vuna.Compiler.Base.Common.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
+                        \q =>
+                          case q of
+                            -- 去装箱族的纯 catch-all（`case u of _ => …`）：scrutinee 本身就是字段值，
+                            -- 没有 tag 可匹配，直接把它绑到分支 binder。
+                            (arm :: _, _, st2) => OkC (IrLet (irAltBindersOf arm) scrutIr (irAltBodyOf arm), st2)
+                            ([], _, st2) => OkC (IrLet [] scrutIr (IrInt 0), st2)
+                      )
+                  else
+                    Vuna.Compiler.Base.Common.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
+                        \q =>
+                          case q of
+                            (arms, resultTy, st2) => OkC (IrCase (justTy scrutTy) (justTy resultTy) scrutIr arms, st2)
+                      )
+      )
+
+-- | scrutinee 的运行时类型是不是去装箱族（它的值没有 tag，只能绑不能匹配）。
+isUnboxedScrutTy : LwEnv -> Maybe IrTy -> Bool
+isUnboxedScrutTy env (Just (IrTyData family _)) = HashMap.member family env.lwUnboxed
+isUnboxedScrutTy _ _ = False
 
 -- 非 record 族的投影按 `case` 形状展开（产物形状逐字节确定）。
 lowerProjAsCaseFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> String -> List (String, Rig) -> Int -> Int -> Check (Ir, LwSt)
