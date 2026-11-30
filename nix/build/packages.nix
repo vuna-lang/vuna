@@ -90,6 +90,8 @@ let
       throw "nix/build/packages.nix: storeDeps 与 vuna.toml 派生集合不一致：${
         builtins.toJSON { inherit storeOrder libDirs; }
       }";
+  # plugin-kit 的包状态由 `vuna-lib-plugin-kit` 提供，聚合派生里不再重复 check。
+  storeBuildDeps = builtins.filter (d: d != "plugin-kit") storeDeps;
 
   # 源码输入过滤：flake 的 `self` 是整棵树，`${../../packages/x}` 会让任何改动都失效。
   # 每个派生只拿「本包 + 传递依赖」的 lib / app / vuna.toml，各自得到独立的 store 路径：
@@ -174,10 +176,52 @@ let
     '';
   };
 
+  # 单个库包派生：对该包做一次 check，把包状态（接口 / 模块顺序 / 包身份）留在
+  # `$out/store`。包状态按地址寻址，下游派生把它拷进自己的 `$TMPDIR` 就能直接复用，
+  # 不需要额外身份；改一个库包只重建它自己的派生与依赖它的派生。
+  mkLib =
+    {
+      name,
+      pkg,
+      dir,
+      deps,
+      description,
+    }:
+    pkgs.runCommand name
+      {
+        nativeBuildInputs = ocamlTools;
+        allowSubstitutes = false;
+        meta = {
+          inherit description;
+          license = lib.licenses.mit;
+        };
+      }
+      ''
+        mkdir -p "$out"
+        cp -r ${srcFor pkg deps}/packages packages
+        chmod -R u+w packages
+        export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+        export VUNA_STORE="$TMPDIR/vuna-store"
+        mkdir -p "$VUNA_PKG_STATE"
+        ${vuna-compiler}/bin/vuna-compiler check "packages/${dir}"
+        cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
+        cp ${vuna-compiler}/cache-tag "$out/cache-tag"
+        if [ -f ${vuna-compiler}/build-id ]; then cp ${vuna-compiler}/build-id "$out/build-id"; fi
+      '';
+
+  vuna-lib-plugin-kit = mkLib {
+    name = "vuna-lib-plugin-kit-${version}";
+    pkg = "vuna-plugin-kit";
+    dir = "plugin-kit";
+    deps = pkgDeps.plugin-kit;
+    description = "vuna command-surface protocol (package state for plugin builds)";
+  };
+
   # 预热对象库：对「插件构建会当依赖读」的包逐个 check，写出接口 / 模块顺序 / 包身份。
   # 插件派生把这份包状态拷进自己的 $TMPDIR 再构建；没有预热时每个插件都会把同一份依赖
   # 闭包重新精化一遍（同机实测：toolchain 冷构建 71 s → 预热后 36 s）。接口按地址寻址，
   # 跨派生复用不需要额外身份；缺对象只影响命中率。
+  # plugin-kit 由 `vuna-lib-plugin-kit` 单独构建：这里拷它的包状态，跳过重复 check。
   vuna-store =
     pkgs.runCommand "vuna-store-${version}"
       {
@@ -193,8 +237,11 @@ let
         # 接口落盘在 `VUNA_PKG_STATE/iface/`；预热产物直接就是一份可拷贝的包状态目录。
         export VUNA_PKG_STATE="$out/store"
         export VUNA_STORE="$TMPDIR/vuna-store"
+        # 先接上 plugin-kit 派生写出的包状态，循环里不再 check 它。
+        cp -a --reflink=auto ${vuna-lib-plugin-kit}/store/. "$out/store/"
+        chmod -R u+w "$out/store"
         # 依赖在前：后面的 check 读得到前面的接口与模块顺序。
-        for pkg in ${lib.concatStringsSep " " storeDeps}; do
+        for pkg in ${lib.concatStringsSep " " storeBuildDeps}; do
           ${vuna-compiler}/bin/vuna-compiler check "packages/$pkg"
         done
       '';
@@ -800,6 +847,7 @@ in
   inherit
     vuna
     vuna-store
+    vuna-lib-plugin-kit
     vuna-cli
     vuna-toolchain
     vuna-dev
