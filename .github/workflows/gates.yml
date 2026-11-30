@@ -145,10 +145,9 @@ jobs:
             echo "- labels: \`$labels\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # PR 计划由 pr-gates.nix 唯一计算：让 HCL 只消费 JSON，不复制选择规则。
-      # 计划含完整 gate / e2e 时，它们换成对应 shard 组（gate-shard-* / e2e-shard-*），
-      # 每个 shard 是独立 matrix job（独立 runner），尾部长杆按耗时摊开。
-      # merge_group 上不按标签选 suite：固定跑 main 等价的完整 gate + units。
+      # PR 计划由 pr-gates.nix 唯一计算：area 切片、native 窄档与完整 gate / e2e 的
+      # shard 各占一个 matrix job，汇总 job 只跑剩下的轻量检查。
+      # merge_group 上固定跑 main 等价的完整 gate + units；切片用例已被 gate 覆盖。
       - name: plan
         id: plan
         env:
@@ -156,48 +155,48 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
+          read -r -a labels <<< "$LABELS"
           if [ "$EVENT" = "merge_group" ]; then
-            matrix='{"group":["gate-shard-0","gate-shard-1","gate-shard-2","gate-shard-3","units"]}'
+            plan=$(nix run .#ci -- plan-matrix --without-suite-covered "${labels[@]}")
+            matrix=$(printf '%s' "$plan" | jq -c '
+              {item: ([
+                "check:vuna-tests-gate-shard-0",
+                "check:vuna-tests-gate-shard-1",
+                "check:vuna-tests-gate-shard-2",
+                "check:vuna-tests-gate-shard-3",
+                "check:vuna-tests-units"
+              ] + .parallel)}')
             suite=true
-            {
-              echo ""
-              echo "## suite shards (merge group)"
-              echo
-              echo "合并组固定跑 main 等价的完整 suite："
-              echo "- gate-shard-0 … gate-shard-3"
-              echo "- units"
-            } >> "$GITHUB_STEP_SUMMARY"
           else
-            read -r -a labels <<< "$LABELS"
-            matrix=$(nix run .#ci -- plan-json "${labels[@]}" | jq -c '
-              def shard($g; $n): [range(0; $n) | "\($g)-shard-\(.)"];
-              .refs as $r
-              | {group: (
-                  (if ($r | index("check:vuna-tests-gate")) then shard("gate"; 4) else [] end)
-                  + (if ($r | index("check:vuna-tests-e2e")) then shard("e2e"; 8) else [] end)
-                )}')
-            suite=$(printf '%s' "$matrix" | jq '(.group | length) > 0')
-            {
-              echo ""
-              echo "## suite shards"
-              echo
-              if [ "$suite" = "true" ]; then
-                printf '%s' "$matrix" | jq -r '.group[]' | sed 's/^/- /'
-              else
-                echo "（计划里没有完整 gate / e2e）"
-              fi
-            } >> "$GITHUB_STEP_SUMMARY"
-            # 空 matrix 不进 `strategy`：计划里没有 suite 时矩阵给一个 `none` 占位，
+            plan=$(nix run .#ci -- plan-matrix "${labels[@]}")
+            matrix=$(printf '%s' "$plan" | jq -c '
+              def shard($g; $n): [range(0; $n) | "check:vuna-tests-\($g)-shard-\(.)"];
+              .core as $core
+              | {item: (
+                  (if ($core | index("check:vuna-tests-gate")) then shard("gate"; 4) else [] end)
+                  + (if ($core | index("check:vuna-tests-e2e")) then shard("e2e"; 8) else [] end)
+                  + .parallel)}')
+            suite=$(printf '%s' "$matrix" | jq '(.item | length) > 0')
+            # 空 matrix 不进 `strategy`：计划里没有重件时矩阵给一个 `none` 占位，
             # `suite` job 由下面的 `if` 跳过。
             if [ "$suite" != "true" ]; then
-              matrix='{"group":["none"]}'
+              matrix='{"item":["none"]}'
             fi
           fi
+          core=$(printf '%s' "$plan" | jq -r '[.core[] | select(test("^check:vuna-tests-(gate|e2e)$") | not)] | join(" ")')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          {
+            echo ""
+            echo "## 门禁切分"
+            echo
+            echo "- matrix: \`$matrix\`"
+            echo "- 汇总 job: \`${core:-（无）}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  # 计划里的 gate / e2e 换成 shard 组并行；没有 suite 时整个 job 跳过（不占 runner）。
-  # merge_group 上固定跑 gate-shard-0..3 + units，作为合并队列的完整验证。
+  # matrix：完整 gate / e2e 的 shard、area 切片、native 窄档各占一个 runner。
+  # 每项都是 `check:` 引用，`_check.yml` 用 `run-refs` 直接构建。
   suite:
     needs: detect
     if: needs.detect.outputs.suite == 'true'
@@ -206,13 +205,16 @@ jobs:
       matrix: ${{ fromJSON(needs.detect.outputs.matrix) }}
     uses: ./.github/workflows/_check.yml
     with:
-      group: ${{ matrix.group }}
+      group: ${{ matrix.item }}
+      refs: ${{ matrix.item }}
+      use-refs: true
+      prewarm: true
       timeout: 60
       jobs: 1
 
-  # 必需的汇总检查：跑 area 计划里剩下的部分，并把 suite 的结论一并收进来。
-  # PR 上是轻量切片；merge_group 上是完整 gate-shard + units + 非 suite 的 area 检查
-  # （切片用例已被 gate shard 覆盖，不再重复），即合并后的 main 基线。
+  # 必需的汇总检查：跑计划里剩下的轻量检查（growth / static / diag …），并把
+  # matrix 的结论一并收进来。merge_group 上 matrix 已覆盖完整 gate + units + native，
+  # 汇总只跑非 suite 的 area 检查。
   # `!cancelled()`：needs 失败也照常跑（用 precondition 报结论），但 concurrency
   # 取消这次运行时不留下一个失败 check。
   gates:
@@ -221,9 +223,8 @@ jobs:
     uses: ./.github/workflows/_check.yml
     with:
       group: gates
+      refs: ${{ needs.detect.outputs.core }}
+      use-refs: true
       timeout: 60
       jobs: 2
-      gate-labels: ${{ needs.detect.outputs.labels }}
-      plan-exclude-suite: true
-      plan-suite-covered: ${{ github.event_name == 'merge_group' }}
       precondition: ${{ (needs.detect.result == 'success' && (needs.suite.result == 'success' || needs.suite.result == 'skipped')) && 'success' || format('detect={0} suite={1}', needs.detect.result, needs.suite.result) }}

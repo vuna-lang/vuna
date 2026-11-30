@@ -234,6 +234,14 @@ in
     };
   };
 
+  # native 窄档：改 native / IR 的 PR 要跑，但比普通 area 检查重，
+  # 由 `ci --plan-matrix` 放进 matrix 与 area 切片并行。
+  nativePr = [
+    "check:vuna-native-conformance-pr"
+    "check:vuna-native-ir-stability"
+    "check:vuna-tests-native"
+  ];
+
   pkgs = {
     compiler = [
       "compiler-frontend"
