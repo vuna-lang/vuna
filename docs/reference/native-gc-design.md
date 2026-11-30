@@ -269,7 +269,8 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-native sh nix/tools/native-ir-stability
 | 改动 | 机制 | 预期 |
 | --- | --- | --- |
 | 空块 run 合并 | sweep 阶段把相邻空块合成更大的块（按段内 run，不跨段） | **实测：块合并本身不减少清扫的块数** —— run 内部「曾经的块起点」必须仍是合法块头（保守扫描会把旧指针指到它们，否则这些字节会被当块头解引用而把活对象标坏），而 sweep 仍要逐块头走一遍才能判断死活。它只减少**分配自由链的条数**（碎片），不减少 sweep 的线性项。收益实测为负（见下），已弃用 |
-| 段回收 | full 后无存活块的段 `madvise(MADV_DONTNEED)`（**保留映射**，安全）并摘出 `rt_segs` / `rt_seg_idx` | `mapped` 跟 live 走 |
+| 段回收（保守版，已落地） | 零存活段（非初始段、非当前 bump 段、非大块独占段）`madvise(MADV_DONTNEED)`：页还给内核，**仍留在 `rt_segs` / 索引 / 空闲链** | RSS 901 MB vs 964 MB（-6.5%）、peak live 334 vs 360 MB；`mapped` 与 sweep 耗时不变（页回来时换成零页，块头读成 0 ⇒ 下次 sweep 直接跳段尾） |
+| 段回收（摘链版，未通过） | 同上并摘出 `rt_segs` / `rt_seg_idx`，让 sweep 不再走它 | 默认阈值下 `check packages/base` 立刻崩（SIGSEGV / `impossible branch` / OCaml 侧 `Invalid_argument`）。崩点未收敛：摘掉段之后保守扫描从旧字指进去，`gc_try` 与 sweep 的判据不是同一套 |
 | 段级年轻代回收 | 段头加一个「本段自上次回收以来产出 / 复用的块数」（复用块按**它自己的段**计数），年轻代回收只扫计数非 0 的段 | 实测 -24% minor，总收益≈0（gh#312）；与段回收 / 空块合并合判 |
 | 尺寸类序号缓存进块头 | 死块回收不再用 `shl` 循环重算类序号 | sweep 常数 |
 | full 触发反馈 | 用「上次 full 后 live 是否下降」代替 `promoted × 2 > threshold` | full:minor 比从 35:100 降到 ~10:120 |
@@ -278,8 +279,22 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-native sh nix/tools/native-ir-stability
 从 34 s / 948 MB / live 358 MB 变成 **87 s / 13.4 GB / live 558 MB**（mapped 14 GB）。
 原因有两层：(1) 合并让一个「曾是块起点」的位置变成大块中段，保守扫描指到它的旧指针会被
 当成块头解引用，必须保留内部块头 —— 于是 sweep 的线性项一点没省；(2) 大块复用后跨块置脏
-的旧表示层问题回来，mapped 涨 12 倍。⇒ 清扫的线性项只能靠**段回收**（整段 `madvise` 并把
-空段摘出 `rt_segs` / 索引）来压，不能靠块合并。
+的旧表示层问题回来，mapped 涨 12 倍。⇒ 清扫的线性项只能靠**段回收**来压，不能靠块合并。
+
+**段回收的第一版（保守版）读数**（`check packages/compiler`，与 `ed86904` 交替三轮）：
+
+| 量 | 基线 | 保守版 |
+| --- | --- | --- |
+| 墙钟 | 36.8 / 35.4 / 45.6 s | 36.5 / 53.4 / 42.5 s |
+| maxrss | 964 MB | **901 MB** |
+| peak / last live | 360 MB | 334 MB |
+| 回收次数 | 1195 | 1297 |
+| GC 累计 | 13.9 s | 15.2 s |
+
+RSS 降 6.5%，但**GC 累计反而涨 1.3 s**：`madvise` 让页回来时换零页，下一次 sweep 触到那块
+内存是 major fault；而且零页上的块头读成 0，那些字节的「空闲链」指针也断了，下一次 sweep
+要重新挂。⇒ 保守版只值 RSS，不值时间；摘链版才可能把 sweep 的线性项压下来，但它在默认阈值
+下崩（见上表），需要先把「摘掉的段是否还被任何旧字引用」这条口径做干净。
 
 ### 5.3 不做（记入已否决）
 
