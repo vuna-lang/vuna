@@ -14,7 +14,7 @@ let rec v_findSelectorRecord = (fun (mc0 : string) (mc1 : t_SelectorRecord B_dDa
 # 58 "Vuna/Compiler/Loader/Selectors.vuna"
 let[@tail_mod_cons] rec v_selectorRecords = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2, dtb__3) -> (match dtb__2 with
-  | Frontend_dAst.C_Decl_DRecord (dtb__4, dtb__5, dtb__6, dtb__7, dtb__8, dtb__9, dtb__10, dtb__11) -> (B_dData_dList.C_List__x58__x58_ ({ f_SelectorRecord_srName = dtb__4; f_SelectorRecord_srParams = dtb__5; f_SelectorRecord_srFields = dtb__6; f_SelectorRecord_srClaim = ((B_dData_dList.v_memName v_selectorDerivingName) dtb__7); f_SelectorRecord_srLinear = dtb__10; f_SelectorRecord_srRef = dtb__11 }, (v_selectorRecords dtb__3)))
+  | Frontend_dAst.C_Decl_DRecord (dtb__4, dtb__5, dtb__6, dtb__7, dtb__8, dtb__9, dtb__10) -> (B_dData_dList.C_List__x58__x58_ ({ f_SelectorRecord_srName = dtb__4; f_SelectorRecord_srParams = dtb__5; f_SelectorRecord_srFields = dtb__6; f_SelectorRecord_srClaim = ((B_dData_dList.v_memName v_selectorDerivingName) dtb__7); f_SelectorRecord_srLinear = dtb__9; f_SelectorRecord_srRef = dtb__10 }, (v_selectorRecords dtb__3)))
   | _ -> (v_selectorRecords dtb__3)
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
@@ -23,9 +23,9 @@ let[@tail_mod_cons] rec v_selectorRecords = (fun (mc0 : Frontend_dAst.t_Decl B_d
 
 # 69 "Vuna/Compiler/Loader/Selectors.vuna"
 let rec v_checkDataSelectors = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__12, dtb__13) -> (match dtb__12 with
-  | Frontend_dAst.C_Decl_DData (dtb__14, dtb__15, dtb__16, dtb__17, dtb__18, dtb__19, dtb__20, dtb__21, dtb__22) -> (if ((B_dData_dList.v_memName v_selectorDerivingName) dtb__18) then (((Base_dDiagnostics_dRn.v_rnAt1 (Frontend_dAst.v_nodeRefSpan dtb__22)) (Base_dDiagnostics_dRn.C_RnErr_SelectorNotRecord (dtb__14))) dtb__14) else (v_checkDataSelectors dtb__13))
-  | _ -> (v_checkDataSelectors dtb__13)
+  | B_dData_dList.C_List__x58__x58_ (dtb__11, dtb__12) -> (match dtb__11 with
+  | Frontend_dAst.C_Decl_DData (dtb__13, dtb__14, dtb__15, dtb__16, dtb__17, dtb__18, dtb__19, dtb__20, dtb__21, dtb__22) -> (if ((B_dData_dList.v_memName v_selectorDerivingName) dtb__17) then (((Base_dDiagnostics_dRn.v_rnAt1 (Frontend_dAst.v_nodeRefSpan dtb__22)) (Base_dDiagnostics_dRn.C_RnErr_SelectorNotRecord (dtb__13))) dtb__13) else (v_checkDataSelectors dtb__12))
+  | _ -> (v_checkDataSelectors dtb__12)
 )
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
@@ -48,8 +48,8 @@ let[@tail_mod_cons] rec v_ctorNames = (fun (mc0 : Frontend_dAst.t_Ctor B_dData_d
 # 85 "Vuna/Compiler/Loader/Selectors.vuna"
 let v_declTopNames = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DInstance (dtb__27, dtb__28, dtb__29, dtb__30) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Decl_DData (dtb__31, dtb__32, dtb__33, dtb__34, dtb__35, dtb__36, dtb__37, dtb__38, dtb__39) -> (B_dData_dList.C_List__x58__x58_ (dtb__31, (v_ctorNames dtb__34)))
-  | Frontend_dAst.C_Decl_DRecord (dtb__40, dtb__41, dtb__42, dtb__43, dtb__44, dtb__45, dtb__46, dtb__47) -> (B_dData_dList.C_List__x58__x58_ (dtb__40, B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Decl_DData (dtb__31, dtb__32, dtb__33, dtb__34, dtb__35, dtb__36, dtb__37, dtb__38, dtb__39, dtb__40) -> (B_dData_dList.C_List__x58__x58_ (dtb__31, (v_ctorNames dtb__34)))
+  | Frontend_dAst.C_Decl_DRecord (dtb__41, dtb__42, dtb__43, dtb__44, dtb__45, dtb__46, dtb__47) -> (B_dData_dList.C_List__x58__x58_ (dtb__41, B_dData_dList.C_List_Nil))
   | Frontend_dAst.C_Decl_DTrait (dtb__48, dtb__49, dtb__50, dtb__51, dtb__52) -> (B_dData_dList.C_List__x58__x58_ (dtb__48, (v_traitMethodNames dtb__51)))
   | Frontend_dAst.C_Decl_DExtern (dtb__53, dtb__54, dtb__55, dtb__56) -> (B_dData_dList.C_List__x58__x58_ (dtb__53, B_dData_dList.C_List_Nil))
   | Frontend_dAst.C_Decl_DAxiom (dtb__57, dtb__58, dtb__59) -> (B_dData_dList.C_List__x58__x58_ (dtb__57, B_dData_dList.C_List_Nil))

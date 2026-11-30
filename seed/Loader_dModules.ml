@@ -444,7 +444,7 @@ let v_moduleDecls = (fun (modules : t_Module B_dData_dList.t_List) (name : strin
 # 322 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleCtors = (fun (modules : t_Module B_dData_dList.t_List) (name : string) -> ((Base_dCommon.v_bind ((v_moduleDecls modules) name)) (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.v_ctorsOf decls))))))
 
-# 735 "Vuna/Compiler/Loader/Modules.vuna"
+# 742 "Vuna/Compiler/Loader/Modules.vuna"
 let rec v_anyCtorNamed = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__153, dtb__154) -> (if ((Frontend_dAst.v_ctorName dtb__153) = mc0) then true else ((v_anyCtorNamed mc0) dtb__154))
   | B_dData_dList.C_List_Nil -> false
@@ -453,28 +453,34 @@ let rec v_anyCtorNamed = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor B_dData
 
 # 724 "Vuna/Compiler/Loader/Modules.vuna"
 let rec v_isCtorTargetInDecls = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3 : string) (mc4 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc4 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__155, dtb__156) -> (match dtb__155 with
-  | Frontend_dAst.C_Decl_DData (dtb__157, dtb__158, dtb__159, dtb__160, dtb__161, dtb__162, dtb__163, dtb__164, dtb__165) -> (if (if (((v_isMangled mc0) dtb__157) mc2) then ((v_anyCtorNamed mc3) dtb__160) else false) then true else (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156))
-  | Frontend_dAst.C_Decl_DRecord (dtb__166, dtb__167, dtb__168, dtb__169, dtb__170, dtb__171, dtb__172, dtb__173) -> (if (((v_isMangled mc0) dtb__166) mc1) then true else (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156))
-  | _ -> (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156)
-)
+  | B_dData_dList.C_List__x58__x58_ (dtb__155, dtb__156) -> (let nd_uscrut8 = dtb__155 in (match nd_uscrut8 with
+  | Frontend_dAst.C_Decl_DInstance (dtb__157, dtb__158, dtb__159, dtb__160) -> (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156)
+  | Frontend_dAst.C_Decl_DTrait (dtb__161, dtb__162, dtb__163, dtb__164, dtb__165) -> (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156)
+  | Frontend_dAst.C_Decl_DRecord (dtb__166, dtb__167, dtb__168, dtb__169, dtb__170, dtb__171, dtb__172) -> (if (((v_isMangled mc0) dtb__166) mc1) then true else (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156))
+  | Frontend_dAst.C_Decl_DFun (dtb__173, dtb__174, dtb__175, dtb__176) -> (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156)
+  | Frontend_dAst.C_Decl_DSig (dtb__177, dtb__178, dtb__179, dtb__180) -> (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156)
+  | Frontend_dAst.C_Decl_DExtern (dtb__181, dtb__182, dtb__183, dtb__184) -> (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156)
+  | Frontend_dAst.C_Decl_DAxiom (dtb__185, dtb__186, dtb__187) -> (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156)
+  | Frontend_dAst.C_Decl_DData (dtb__188, dtb__189, dtb__190, dtb__191, dtb__192, dtb__193, dtb__194, dtb__195, dtb__196, dtb__197) -> (if (if (((v_isMangled mc0) dtb__188) mc2) then ((v_anyCtorNamed mc3) dtb__191) else false) then true else (((((v_isCtorTargetInDecls mc0) mc1) mc2) mc3) dtb__156))
+  | _ -> failwith "DT: impossible branch"
+))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 746 "Vuna/Compiler/Loader/Modules.vuna"
+# 753 "Vuna/Compiler/Loader/Modules.vuna"
 let v_isCtorCanonical = (fun (mname : string) (dname : string) (cname : string) (target : string) -> (let lm = (String.length mname) in (let ld = (String.length dname) in (let lc = (String.length cname) in (let second = ((lm + 1) + ld) in (if (if (if (if (if ((String.length target) = ((second + 1) + lc)) then ((let b = target in let k = lm in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 46) else false) then ((let b = target in let k = second in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 46) else false) then (((((v_sliceEq 0) mname) 0) target) lm) else false) then (((((v_sliceEq 0) dname) (lm + 1)) target) ld) else false) then (((((v_sliceEq 0) cname) (second + 1)) target) lc) else false))))))
 
-# 740 "Vuna/Compiler/Loader/Modules.vuna"
+# 747 "Vuna/Compiler/Loader/Modules.vuna"
 let rec v_anyCtorTarget = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> (match mc3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__174, dtb__175) -> (if ((((v_isCtorCanonical mc0) mc1) (Frontend_dAst.v_ctorName dtb__174)) mc2) then true else ((((v_anyCtorTarget mc0) mc1) mc2) dtb__175))
+  | B_dData_dList.C_List__x58__x58_ (dtb__198, dtb__199) -> (if ((((v_isCtorCanonical mc0) mc1) (Frontend_dAst.v_ctorName dtb__198)) mc2) then true else ((((v_anyCtorTarget mc0) mc1) mc2) dtb__199))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 27 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleNameOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__176; f_Module_modulePackageOf = dtb__177; f_Module_moduleImportsOf = dtb__178; f_Module_moduleImplicitImportsOf = dtb__179; f_Module_moduleDeclsOf = dtb__180; f_Module_moduleExportsOf = dtb__181; f_Module_moduleFixitiesOf = dtb__182; f_Module_moduleReexportsOf = dtb__183; f_Module_moduleOpaqueOf = dtb__184; f_Module_moduleExportIndexOf = dtb__185; f_Module_moduleFixFactsOf = dtb__186 } -> dtb__176
+  | { f_Module_moduleNameOf = dtb__200; f_Module_modulePackageOf = dtb__201; f_Module_moduleImportsOf = dtb__202; f_Module_moduleImplicitImportsOf = dtb__203; f_Module_moduleDeclsOf = dtb__204; f_Module_moduleExportsOf = dtb__205; f_Module_moduleFixitiesOf = dtb__206; f_Module_moduleReexportsOf = dtb__207; f_Module_moduleOpaqueOf = dtb__208; f_Module_moduleExportIndexOf = dtb__209; f_Module_moduleFixFactsOf = dtb__210 } -> dtb__200
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -484,9 +490,9 @@ let v_moduleTblOf = (fun (modules : t_Module B_dData_dList.t_List) -> ((((B_dCon
 # 660 "Vuna/Compiler/Loader/Modules.vuna"
 let rec v_walkNamespaceIndexFuel = (fun (fuel : int) (modules : t_Module B_dData_dList.t_List) (m : string) (segs : string B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match ((v_findModule modules) m) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__187) -> (if ((B_dData_dList.v_length segs) <= 0) then (B_dData_dMaybe.C_Maybe_Just ((v_moduleNameOf dtb__187))) else (let nd_uscrut6 = (((v_longestIndexPrefix (v_moduleExportIndexOfOf dtb__187)) segs) (B_dData_dList.v_length segs)) in (match nd_uscrut6 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__188) -> (match dtb__188 with
-  | { B_dData_dPair.f_Pair_first = dtb__189; B_dData_dPair.f_Pair_second = dtb__190 } -> ((((v_walkNamespaceIndexFuel (fuel - 1)) modules) dtb__189) ((v_dropFirst dtb__190) segs))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__211) -> (if ((B_dData_dList.v_length segs) <= 0) then (B_dData_dMaybe.C_Maybe_Just ((v_moduleNameOf dtb__211))) else (let nd_uscrut6 = (((v_longestIndexPrefix (v_moduleExportIndexOfOf dtb__211)) segs) (B_dData_dList.v_length segs)) in (match nd_uscrut6 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__212) -> (match dtb__212 with
+  | { B_dData_dPair.f_Pair_first = dtb__213; B_dData_dPair.f_Pair_second = dtb__214 } -> ((((v_walkNamespaceIndexFuel (fuel - 1)) modules) dtb__213) ((v_dropFirst dtb__214) segs))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -500,35 +506,35 @@ let v_walkNamespaceIndex = (fun (modules : t_Module B_dData_dList.t_List) (m : s
 
 # 354 "Vuna/Compiler/Loader/Modules.vuna"
 let rec v_resolvePathModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (segs : string B_dData_dList.t_List) (n : int) -> (if (n < 1) then B_dData_dMaybe.C_Maybe_Nothing else (let joined = (Base_dSource.v_joinDots ((v_takeSegsLocal n) segs)) in (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) joined) tbl) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__191) -> (((v_walkNamespaceIndex ((B_dData_dList.v_map B_dData_dPair.v_secondOf) (B_dContainer_dHashMap.v_toList tbl))) joined) ((v_dropFirst n) segs))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__215) -> (((v_walkNamespaceIndex ((B_dData_dList.v_map B_dData_dPair.v_secondOf) (B_dContainer_dHashMap.v_toList tbl))) joined) ((v_dropFirst n) segs))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_resolvePathModuleIn tbl) segs) (n - 1))
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 345 "Vuna/Compiler/Loader/Modules.vuna"
 let v_resolveModuleNameIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) name) tbl) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__192) -> (B_dData_dMaybe.C_Maybe_Just (name))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__216) -> (B_dData_dMaybe.C_Maybe_Just (name))
   | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dSource.v_splitOnDot name) in (((v_resolvePathModuleIn tbl) segs) ((B_dData_dList.v_length segs) - 1)))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 365 "Vuna/Compiler/Loader/Modules.vuna"
 let rec v_resolvePathModule = (fun (modules : t_Module B_dData_dList.t_List) (segs : string B_dData_dList.t_List) (n : int) -> (if (n < 1) then B_dData_dMaybe.C_Maybe_Nothing else (let joined = (Base_dSource.v_joinDots ((v_takeSegsLocal n) segs)) in (match ((v_findModule modules) joined) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__193) -> (((v_walkNamespaceIndex modules) joined) ((v_dropFirst n) segs))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__217) -> (((v_walkNamespaceIndex modules) joined) ((v_dropFirst n) segs))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_resolvePathModule modules) segs) (n - 1))
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 328 "Vuna/Compiler/Loader/Modules.vuna"
 let v_resolveModuleName = (fun (modules : t_Module B_dData_dList.t_List) (name : string) -> (match ((v_findModule modules) name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__194) -> (B_dData_dMaybe.C_Maybe_Just (name))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__218) -> (B_dData_dMaybe.C_Maybe_Just (name))
   | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dSource.v_splitOnDot name) in (((v_resolvePathModule modules) segs) ((B_dData_dList.v_length segs) - 1)))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 382 "Vuna/Compiler/Loader/Modules.vuna"
 let v_resolvedName = (fun (modules : t_Module B_dData_dList.t_List) (name : string) -> (match ((v_resolveModuleName modules) name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__195) -> dtb__195
+  | B_dData_dMaybe.C_Maybe_Just (dtb__219) -> dtb__219
   | B_dData_dMaybe.C_Maybe_Nothing -> name
   | _ -> failwith "DT: impossible branch"
 ))
@@ -536,8 +542,8 @@ let v_resolvedName = (fun (modules : t_Module B_dData_dList.t_List) (name : stri
 # 376 "Vuna/Compiler/Loader/Modules.vuna"
 let v_exportsOf = (fun (modules : t_Module B_dData_dList.t_List) (name : string) -> (let nd_uscrut2 = ((v_findModule modules) ((v_resolvedName modules) name)) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule name)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__196) -> (match dtb__196 with
-  | { f_Module_moduleNameOf = dtb__197; f_Module_modulePackageOf = dtb__198; f_Module_moduleImportsOf = dtb__199; f_Module_moduleImplicitImportsOf = dtb__200; f_Module_moduleDeclsOf = dtb__201; f_Module_moduleExportsOf = dtb__202; f_Module_moduleFixitiesOf = dtb__203; f_Module_moduleReexportsOf = dtb__204; f_Module_moduleOpaqueOf = dtb__205; f_Module_moduleExportIndexOf = dtb__206; f_Module_moduleFixFactsOf = dtb__207 } -> (Base_dDiag.C_Check_OkC (dtb__202))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__220) -> (match dtb__220 with
+  | { f_Module_moduleNameOf = dtb__221; f_Module_modulePackageOf = dtb__222; f_Module_moduleImportsOf = dtb__223; f_Module_moduleImplicitImportsOf = dtb__224; f_Module_moduleDeclsOf = dtb__225; f_Module_moduleExportsOf = dtb__226; f_Module_moduleFixitiesOf = dtb__227; f_Module_moduleReexportsOf = dtb__228; f_Module_moduleOpaqueOf = dtb__229; f_Module_moduleExportIndexOf = dtb__230; f_Module_moduleFixFactsOf = dtb__231 } -> (Base_dDiag.C_Check_OkC (dtb__226))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -545,10 +551,10 @@ let v_exportsOf = (fun (modules : t_Module B_dData_dList.t_List) (name : string)
 
 # 391 "Vuna/Compiler/Loader/Modules.vuna"
 let[@tail_mod_cons] rec v_normalizeImports = (fun (mc0 : t_Module B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Import B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__208, dtb__209) -> (match dtb__208 with
-  | { Frontend_dAst.f_Import_importName = dtb__210; Frontend_dAst.f_Import_importIsQualified = dtb__211; Frontend_dAst.f_Import_importAlias = dtb__212; Frontend_dAst.f_Import_importRef = dtb__213 } -> (match ((v_resolveModuleName mc0) dtb__210) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Import_importName = dtb__210; Frontend_dAst.f_Import_importIsQualified = dtb__211; Frontend_dAst.f_Import_importAlias = dtb__212; Frontend_dAst.f_Import_importRef = dtb__213 }, ((v_normalizeImports mc0) dtb__209)))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__214) -> (if (dtb__214 = dtb__210) then (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Import_importName = dtb__210; Frontend_dAst.f_Import_importIsQualified = dtb__211; Frontend_dAst.f_Import_importAlias = dtb__212; Frontend_dAst.f_Import_importRef = dtb__213 }, ((v_normalizeImports mc0) dtb__209))) else (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Import_importName = dtb__214; Frontend_dAst.f_Import_importIsQualified = dtb__211; Frontend_dAst.f_Import_importAlias = dtb__212; Frontend_dAst.f_Import_importRef = dtb__213 }, ((v_normalizeImports mc0) dtb__209))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__232, dtb__233) -> (match dtb__232 with
+  | { Frontend_dAst.f_Import_importName = dtb__234; Frontend_dAst.f_Import_importIsQualified = dtb__235; Frontend_dAst.f_Import_importAlias = dtb__236; Frontend_dAst.f_Import_importRef = dtb__237 } -> (match ((v_resolveModuleName mc0) dtb__234) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Import_importName = dtb__234; Frontend_dAst.f_Import_importIsQualified = dtb__235; Frontend_dAst.f_Import_importAlias = dtb__236; Frontend_dAst.f_Import_importRef = dtb__237 }, ((v_normalizeImports mc0) dtb__233)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__238) -> (if (dtb__238 = dtb__234) then (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Import_importName = dtb__234; Frontend_dAst.f_Import_importIsQualified = dtb__235; Frontend_dAst.f_Import_importAlias = dtb__236; Frontend_dAst.f_Import_importRef = dtb__237 }, ((v_normalizeImports mc0) dtb__233))) else (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Import_importName = dtb__238; Frontend_dAst.f_Import_importIsQualified = dtb__235; Frontend_dAst.f_Import_importAlias = dtb__236; Frontend_dAst.f_Import_importRef = dtb__237 }, ((v_normalizeImports mc0) dtb__233))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -559,21 +565,21 @@ let[@tail_mod_cons] rec v_normalizeImports = (fun (mc0 : t_Module B_dData_dList.
 
 # 420 "Vuna/Compiler/Loader/Modules.vuna"
 let v_exportIndexOfModule = (fun (modules : t_Module B_dData_dList.t_List) (name : string) -> (match ((v_findModule modules) ((v_resolvedName modules) name)) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__215) -> (Base_dDiag.C_Check_OkC ((dtb__215).f_Module_moduleExportIndexOf))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__239) -> (Base_dDiag.C_Check_OkC ((dtb__239).f_Module_moduleExportIndexOf))
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule name)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 433 "Vuna/Compiler/Loader/Modules.vuna"
 let v_resolvedNameIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((v_resolveModuleNameIn tbl) name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__216) -> dtb__216
+  | B_dData_dMaybe.C_Maybe_Just (dtb__240) -> dtb__240
   | B_dData_dMaybe.C_Maybe_Nothing -> name
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 427 "Vuna/Compiler/Loader/Modules.vuna"
 let v_exportIndexOfModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((v_resolvedNameIn tbl) name)) tbl) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__217) -> (Base_dDiag.C_Check_OkC ((dtb__217).f_Module_moduleExportIndexOf))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__241) -> (Base_dDiag.C_Check_OkC ((dtb__241).f_Module_moduleExportIndexOf))
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule name)
   | _ -> failwith "DT: impossible branch"
 ))
@@ -598,38 +604,38 @@ let v_modulesExportingType = (fun (modules : t_Module B_dData_dList.t_List) (imp
 
 # 28 "Vuna/Compiler/Loader/Modules.vuna"
 let v_modulePackageOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__218; f_Module_modulePackageOf = dtb__219; f_Module_moduleImportsOf = dtb__220; f_Module_moduleImplicitImportsOf = dtb__221; f_Module_moduleDeclsOf = dtb__222; f_Module_moduleExportsOf = dtb__223; f_Module_moduleFixitiesOf = dtb__224; f_Module_moduleReexportsOf = dtb__225; f_Module_moduleOpaqueOf = dtb__226; f_Module_moduleExportIndexOf = dtb__227; f_Module_moduleFixFactsOf = dtb__228 } -> dtb__219
+  | { f_Module_moduleNameOf = dtb__242; f_Module_modulePackageOf = dtb__243; f_Module_moduleImportsOf = dtb__244; f_Module_moduleImplicitImportsOf = dtb__245; f_Module_moduleDeclsOf = dtb__246; f_Module_moduleExportsOf = dtb__247; f_Module_moduleFixitiesOf = dtb__248; f_Module_moduleReexportsOf = dtb__249; f_Module_moduleOpaqueOf = dtb__250; f_Module_moduleExportIndexOf = dtb__251; f_Module_moduleFixFactsOf = dtb__252 } -> dtb__243
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 602 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleVisibleTo = (fun (roots : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (importerPkg : string) (m : t_Module) -> (match ((v_rootOfName (v_modulePackageOf m)) roots) with
   | B_dData_dMaybe.C_Maybe_Nothing -> true
-  | B_dData_dMaybe.C_Maybe_Just (dtb__229) -> (((v_rootAllows importerPkg) dtb__229) (v_moduleNameOf m))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__253) -> (((v_rootAllows importerPkg) dtb__253) (v_moduleNameOf m))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 29 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleImportsOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__230; f_Module_modulePackageOf = dtb__231; f_Module_moduleImportsOf = dtb__232; f_Module_moduleImplicitImportsOf = dtb__233; f_Module_moduleDeclsOf = dtb__234; f_Module_moduleExportsOf = dtb__235; f_Module_moduleFixitiesOf = dtb__236; f_Module_moduleReexportsOf = dtb__237; f_Module_moduleOpaqueOf = dtb__238; f_Module_moduleExportIndexOf = dtb__239; f_Module_moduleFixFactsOf = dtb__240 } -> dtb__232
+  | { f_Module_moduleNameOf = dtb__254; f_Module_modulePackageOf = dtb__255; f_Module_moduleImportsOf = dtb__256; f_Module_moduleImplicitImportsOf = dtb__257; f_Module_moduleDeclsOf = dtb__258; f_Module_moduleExportsOf = dtb__259; f_Module_moduleFixitiesOf = dtb__260; f_Module_moduleReexportsOf = dtb__261; f_Module_moduleOpaqueOf = dtb__262; f_Module_moduleExportIndexOf = dtb__263; f_Module_moduleFixFactsOf = dtb__264 } -> dtb__256
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 30 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleImplicitImportsOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__241; f_Module_modulePackageOf = dtb__242; f_Module_moduleImportsOf = dtb__243; f_Module_moduleImplicitImportsOf = dtb__244; f_Module_moduleDeclsOf = dtb__245; f_Module_moduleExportsOf = dtb__246; f_Module_moduleFixitiesOf = dtb__247; f_Module_moduleReexportsOf = dtb__248; f_Module_moduleOpaqueOf = dtb__249; f_Module_moduleExportIndexOf = dtb__250; f_Module_moduleFixFactsOf = dtb__251 } -> dtb__244
+  | { f_Module_moduleNameOf = dtb__265; f_Module_modulePackageOf = dtb__266; f_Module_moduleImportsOf = dtb__267; f_Module_moduleImplicitImportsOf = dtb__268; f_Module_moduleDeclsOf = dtb__269; f_Module_moduleExportsOf = dtb__270; f_Module_moduleFixitiesOf = dtb__271; f_Module_moduleReexportsOf = dtb__272; f_Module_moduleOpaqueOf = dtb__273; f_Module_moduleExportIndexOf = dtb__274; f_Module_moduleFixFactsOf = dtb__275 } -> dtb__268
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 31 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleDeclsOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__252; f_Module_modulePackageOf = dtb__253; f_Module_moduleImportsOf = dtb__254; f_Module_moduleImplicitImportsOf = dtb__255; f_Module_moduleDeclsOf = dtb__256; f_Module_moduleExportsOf = dtb__257; f_Module_moduleFixitiesOf = dtb__258; f_Module_moduleReexportsOf = dtb__259; f_Module_moduleOpaqueOf = dtb__260; f_Module_moduleExportIndexOf = dtb__261; f_Module_moduleFixFactsOf = dtb__262 } -> dtb__256
+  | { f_Module_moduleNameOf = dtb__276; f_Module_modulePackageOf = dtb__277; f_Module_moduleImportsOf = dtb__278; f_Module_moduleImplicitImportsOf = dtb__279; f_Module_moduleDeclsOf = dtb__280; f_Module_moduleExportsOf = dtb__281; f_Module_moduleFixitiesOf = dtb__282; f_Module_moduleReexportsOf = dtb__283; f_Module_moduleOpaqueOf = dtb__284; f_Module_moduleExportIndexOf = dtb__285; f_Module_moduleFixFactsOf = dtb__286 } -> dtb__280
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 710 "Vuna/Compiler/Loader/Modules.vuna"
 let rec v_anyModuleCtorTarget = (fun (mc0 : t_Module B_dData_dList.t_List) (mc1 : string) (mc2 : string) (mc3 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__263, dtb__264) -> (let mname = (v_moduleNameOf dtb__263) in (if (B_dData_dBool.v_not ((B_dData_dString.v_startsWith mname) mc1)) then ((((v_anyModuleCtorTarget dtb__264) mc1) mc2) mc3) else (if (((((v_isCtorTargetInDecls mname) mc1) mc2) mc3) (v_moduleDeclsOf dtb__263)) then true else ((((v_anyModuleCtorTarget dtb__264) mc1) mc2) mc3))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__287, dtb__288) -> (let mname = (v_moduleNameOf dtb__287) in (if (B_dData_dBool.v_not ((B_dData_dString.v_startsWith mname) mc1)) then ((((v_anyModuleCtorTarget dtb__288) mc1) mc2) mc3) else (if (((((v_isCtorTargetInDecls mname) mc1) mc2) mc3) (v_moduleDeclsOf dtb__287)) then true else ((((v_anyModuleCtorTarget dtb__288) mc1) mc2) mc3))))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
@@ -639,186 +645,186 @@ let v_isDataOrRecordCtorTarget = (fun (modules : t_Module B_dData_dList.t_List) 
 
 # 32 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleExportsOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__265; f_Module_modulePackageOf = dtb__266; f_Module_moduleImportsOf = dtb__267; f_Module_moduleImplicitImportsOf = dtb__268; f_Module_moduleDeclsOf = dtb__269; f_Module_moduleExportsOf = dtb__270; f_Module_moduleFixitiesOf = dtb__271; f_Module_moduleReexportsOf = dtb__272; f_Module_moduleOpaqueOf = dtb__273; f_Module_moduleExportIndexOf = dtb__274; f_Module_moduleFixFactsOf = dtb__275 } -> dtb__270
+  | { f_Module_moduleNameOf = dtb__289; f_Module_modulePackageOf = dtb__290; f_Module_moduleImportsOf = dtb__291; f_Module_moduleImplicitImportsOf = dtb__292; f_Module_moduleDeclsOf = dtb__293; f_Module_moduleExportsOf = dtb__294; f_Module_moduleFixitiesOf = dtb__295; f_Module_moduleReexportsOf = dtb__296; f_Module_moduleOpaqueOf = dtb__297; f_Module_moduleExportIndexOf = dtb__298; f_Module_moduleFixFactsOf = dtb__299 } -> dtb__294
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 33 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleFixitiesOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__276; f_Module_modulePackageOf = dtb__277; f_Module_moduleImportsOf = dtb__278; f_Module_moduleImplicitImportsOf = dtb__279; f_Module_moduleDeclsOf = dtb__280; f_Module_moduleExportsOf = dtb__281; f_Module_moduleFixitiesOf = dtb__282; f_Module_moduleReexportsOf = dtb__283; f_Module_moduleOpaqueOf = dtb__284; f_Module_moduleExportIndexOf = dtb__285; f_Module_moduleFixFactsOf = dtb__286 } -> dtb__282
+  | { f_Module_moduleNameOf = dtb__300; f_Module_modulePackageOf = dtb__301; f_Module_moduleImportsOf = dtb__302; f_Module_moduleImplicitImportsOf = dtb__303; f_Module_moduleDeclsOf = dtb__304; f_Module_moduleExportsOf = dtb__305; f_Module_moduleFixitiesOf = dtb__306; f_Module_moduleReexportsOf = dtb__307; f_Module_moduleOpaqueOf = dtb__308; f_Module_moduleExportIndexOf = dtb__309; f_Module_moduleFixFactsOf = dtb__310 } -> dtb__306
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 37 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleReexportsOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__287; f_Module_modulePackageOf = dtb__288; f_Module_moduleImportsOf = dtb__289; f_Module_moduleImplicitImportsOf = dtb__290; f_Module_moduleDeclsOf = dtb__291; f_Module_moduleExportsOf = dtb__292; f_Module_moduleFixitiesOf = dtb__293; f_Module_moduleReexportsOf = dtb__294; f_Module_moduleOpaqueOf = dtb__295; f_Module_moduleExportIndexOf = dtb__296; f_Module_moduleFixFactsOf = dtb__297 } -> dtb__294
+  | { f_Module_moduleNameOf = dtb__311; f_Module_modulePackageOf = dtb__312; f_Module_moduleImportsOf = dtb__313; f_Module_moduleImplicitImportsOf = dtb__314; f_Module_moduleDeclsOf = dtb__315; f_Module_moduleExportsOf = dtb__316; f_Module_moduleFixitiesOf = dtb__317; f_Module_moduleReexportsOf = dtb__318; f_Module_moduleOpaqueOf = dtb__319; f_Module_moduleExportIndexOf = dtb__320; f_Module_moduleFixFactsOf = dtb__321 } -> dtb__318
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 39 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleOpaqueOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__298; f_Module_modulePackageOf = dtb__299; f_Module_moduleImportsOf = dtb__300; f_Module_moduleImplicitImportsOf = dtb__301; f_Module_moduleDeclsOf = dtb__302; f_Module_moduleExportsOf = dtb__303; f_Module_moduleFixitiesOf = dtb__304; f_Module_moduleReexportsOf = dtb__305; f_Module_moduleOpaqueOf = dtb__306; f_Module_moduleExportIndexOf = dtb__307; f_Module_moduleFixFactsOf = dtb__308 } -> dtb__306
+  | { f_Module_moduleNameOf = dtb__322; f_Module_modulePackageOf = dtb__323; f_Module_moduleImportsOf = dtb__324; f_Module_moduleImplicitImportsOf = dtb__325; f_Module_moduleDeclsOf = dtb__326; f_Module_moduleExportsOf = dtb__327; f_Module_moduleFixitiesOf = dtb__328; f_Module_moduleReexportsOf = dtb__329; f_Module_moduleOpaqueOf = dtb__330; f_Module_moduleExportIndexOf = dtb__331; f_Module_moduleFixFactsOf = dtb__332 } -> dtb__330
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 42 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleExportIndexOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__309; f_Module_modulePackageOf = dtb__310; f_Module_moduleImportsOf = dtb__311; f_Module_moduleImplicitImportsOf = dtb__312; f_Module_moduleDeclsOf = dtb__313; f_Module_moduleExportsOf = dtb__314; f_Module_moduleFixitiesOf = dtb__315; f_Module_moduleReexportsOf = dtb__316; f_Module_moduleOpaqueOf = dtb__317; f_Module_moduleExportIndexOf = dtb__318; f_Module_moduleFixFactsOf = dtb__319 } -> dtb__318
+  | { f_Module_moduleNameOf = dtb__333; f_Module_modulePackageOf = dtb__334; f_Module_moduleImportsOf = dtb__335; f_Module_moduleImplicitImportsOf = dtb__336; f_Module_moduleDeclsOf = dtb__337; f_Module_moduleExportsOf = dtb__338; f_Module_moduleFixitiesOf = dtb__339; f_Module_moduleReexportsOf = dtb__340; f_Module_moduleOpaqueOf = dtb__341; f_Module_moduleExportIndexOf = dtb__342; f_Module_moduleFixFactsOf = dtb__343 } -> dtb__342
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 45 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleFixFactsOf = (fun (p : t_Module) -> (match p with
-  | { f_Module_moduleNameOf = dtb__320; f_Module_modulePackageOf = dtb__321; f_Module_moduleImportsOf = dtb__322; f_Module_moduleImplicitImportsOf = dtb__323; f_Module_moduleDeclsOf = dtb__324; f_Module_moduleExportsOf = dtb__325; f_Module_moduleFixitiesOf = dtb__326; f_Module_moduleReexportsOf = dtb__327; f_Module_moduleOpaqueOf = dtb__328; f_Module_moduleExportIndexOf = dtb__329; f_Module_moduleFixFactsOf = dtb__330 } -> dtb__330
+  | { f_Module_moduleNameOf = dtb__344; f_Module_modulePackageOf = dtb__345; f_Module_moduleImportsOf = dtb__346; f_Module_moduleImplicitImportsOf = dtb__347; f_Module_moduleDeclsOf = dtb__348; f_Module_moduleExportsOf = dtb__349; f_Module_moduleFixitiesOf = dtb__350; f_Module_moduleReexportsOf = dtb__351; f_Module_moduleOpaqueOf = dtb__352; f_Module_moduleExportIndexOf = dtb__353; f_Module_moduleFixFactsOf = dtb__354 } -> dtb__354
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 51 "Vuna/Compiler/Loader/Modules.vuna"
 let v_projectEntryDecls = (fun (p : t_Project) -> (match p with
-  | { f_Project_projectEntryDecls = dtb__331; f_Project_projectEntryImports = dtb__332; f_Project_projectImplicitImports = dtb__333; f_Project_projectModules = dtb__334; f_Project_projectEntryPkg = dtb__335; f_Project_projectEntryFixities = dtb__336; f_Project_projectEntryName = dtb__337; f_Project_projectEntryFacts = dtb__338 } -> dtb__331
+  | { f_Project_projectEntryDecls = dtb__355; f_Project_projectEntryImports = dtb__356; f_Project_projectImplicitImports = dtb__357; f_Project_projectModules = dtb__358; f_Project_projectEntryPkg = dtb__359; f_Project_projectEntryFixities = dtb__360; f_Project_projectEntryName = dtb__361; f_Project_projectEntryFacts = dtb__362 } -> dtb__355
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 52 "Vuna/Compiler/Loader/Modules.vuna"
 let v_projectEntryImports = (fun (p : t_Project) -> (match p with
-  | { f_Project_projectEntryDecls = dtb__339; f_Project_projectEntryImports = dtb__340; f_Project_projectImplicitImports = dtb__341; f_Project_projectModules = dtb__342; f_Project_projectEntryPkg = dtb__343; f_Project_projectEntryFixities = dtb__344; f_Project_projectEntryName = dtb__345; f_Project_projectEntryFacts = dtb__346 } -> dtb__340
+  | { f_Project_projectEntryDecls = dtb__363; f_Project_projectEntryImports = dtb__364; f_Project_projectImplicitImports = dtb__365; f_Project_projectModules = dtb__366; f_Project_projectEntryPkg = dtb__367; f_Project_projectEntryFixities = dtb__368; f_Project_projectEntryName = dtb__369; f_Project_projectEntryFacts = dtb__370 } -> dtb__364
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 53 "Vuna/Compiler/Loader/Modules.vuna"
 let v_projectImplicitImports = (fun (p : t_Project) -> (match p with
-  | { f_Project_projectEntryDecls = dtb__347; f_Project_projectEntryImports = dtb__348; f_Project_projectImplicitImports = dtb__349; f_Project_projectModules = dtb__350; f_Project_projectEntryPkg = dtb__351; f_Project_projectEntryFixities = dtb__352; f_Project_projectEntryName = dtb__353; f_Project_projectEntryFacts = dtb__354 } -> dtb__349
+  | { f_Project_projectEntryDecls = dtb__371; f_Project_projectEntryImports = dtb__372; f_Project_projectImplicitImports = dtb__373; f_Project_projectModules = dtb__374; f_Project_projectEntryPkg = dtb__375; f_Project_projectEntryFixities = dtb__376; f_Project_projectEntryName = dtb__377; f_Project_projectEntryFacts = dtb__378 } -> dtb__373
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 54 "Vuna/Compiler/Loader/Modules.vuna"
 let v_projectModules = (fun (p : t_Project) -> (match p with
-  | { f_Project_projectEntryDecls = dtb__355; f_Project_projectEntryImports = dtb__356; f_Project_projectImplicitImports = dtb__357; f_Project_projectModules = dtb__358; f_Project_projectEntryPkg = dtb__359; f_Project_projectEntryFixities = dtb__360; f_Project_projectEntryName = dtb__361; f_Project_projectEntryFacts = dtb__362 } -> dtb__358
+  | { f_Project_projectEntryDecls = dtb__379; f_Project_projectEntryImports = dtb__380; f_Project_projectImplicitImports = dtb__381; f_Project_projectModules = dtb__382; f_Project_projectEntryPkg = dtb__383; f_Project_projectEntryFixities = dtb__384; f_Project_projectEntryName = dtb__385; f_Project_projectEntryFacts = dtb__386 } -> dtb__382
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 55 "Vuna/Compiler/Loader/Modules.vuna"
 let v_projectEntryPkg = (fun (p : t_Project) -> (match p with
-  | { f_Project_projectEntryDecls = dtb__363; f_Project_projectEntryImports = dtb__364; f_Project_projectImplicitImports = dtb__365; f_Project_projectModules = dtb__366; f_Project_projectEntryPkg = dtb__367; f_Project_projectEntryFixities = dtb__368; f_Project_projectEntryName = dtb__369; f_Project_projectEntryFacts = dtb__370 } -> dtb__367
+  | { f_Project_projectEntryDecls = dtb__387; f_Project_projectEntryImports = dtb__388; f_Project_projectImplicitImports = dtb__389; f_Project_projectModules = dtb__390; f_Project_projectEntryPkg = dtb__391; f_Project_projectEntryFixities = dtb__392; f_Project_projectEntryName = dtb__393; f_Project_projectEntryFacts = dtb__394 } -> dtb__391
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 56 "Vuna/Compiler/Loader/Modules.vuna"
 let v_projectEntryFixities = (fun (p : t_Project) -> (match p with
-  | { f_Project_projectEntryDecls = dtb__371; f_Project_projectEntryImports = dtb__372; f_Project_projectImplicitImports = dtb__373; f_Project_projectModules = dtb__374; f_Project_projectEntryPkg = dtb__375; f_Project_projectEntryFixities = dtb__376; f_Project_projectEntryName = dtb__377; f_Project_projectEntryFacts = dtb__378 } -> dtb__376
+  | { f_Project_projectEntryDecls = dtb__395; f_Project_projectEntryImports = dtb__396; f_Project_projectImplicitImports = dtb__397; f_Project_projectModules = dtb__398; f_Project_projectEntryPkg = dtb__399; f_Project_projectEntryFixities = dtb__400; f_Project_projectEntryName = dtb__401; f_Project_projectEntryFacts = dtb__402 } -> dtb__400
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 59 "Vuna/Compiler/Loader/Modules.vuna"
 let v_projectEntryName = (fun (p : t_Project) -> (match p with
-  | { f_Project_projectEntryDecls = dtb__379; f_Project_projectEntryImports = dtb__380; f_Project_projectImplicitImports = dtb__381; f_Project_projectModules = dtb__382; f_Project_projectEntryPkg = dtb__383; f_Project_projectEntryFixities = dtb__384; f_Project_projectEntryName = dtb__385; f_Project_projectEntryFacts = dtb__386 } -> dtb__385
+  | { f_Project_projectEntryDecls = dtb__403; f_Project_projectEntryImports = dtb__404; f_Project_projectImplicitImports = dtb__405; f_Project_projectModules = dtb__406; f_Project_projectEntryPkg = dtb__407; f_Project_projectEntryFixities = dtb__408; f_Project_projectEntryName = dtb__409; f_Project_projectEntryFacts = dtb__410 } -> dtb__409
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 61 "Vuna/Compiler/Loader/Modules.vuna"
 let v_projectEntryFacts = (fun (p : t_Project) -> (match p with
-  | { f_Project_projectEntryDecls = dtb__387; f_Project_projectEntryImports = dtb__388; f_Project_projectImplicitImports = dtb__389; f_Project_projectModules = dtb__390; f_Project_projectEntryPkg = dtb__391; f_Project_projectEntryFixities = dtb__392; f_Project_projectEntryName = dtb__393; f_Project_projectEntryFacts = dtb__394 } -> dtb__394
+  | { f_Project_projectEntryDecls = dtb__411; f_Project_projectEntryImports = dtb__412; f_Project_projectImplicitImports = dtb__413; f_Project_projectModules = dtb__414; f_Project_projectEntryPkg = dtb__415; f_Project_projectEntryFixities = dtb__416; f_Project_projectEntryName = dtb__417; f_Project_projectEntryFacts = dtb__418 } -> dtb__418
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 75 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsValues = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__395; f_Namespaces_nsCtors = dtb__396; f_Namespaces_nsTypes = dtb__397; f_Namespaces_nsValueSet = dtb__398; f_Namespaces_nsCtorSet = dtb__399; f_Namespaces_nsTypeSet = dtb__400; f_Namespaces_nsCtorCands = dtb__401; f_Namespaces_nsModuleTbl = dtb__402; f_Namespaces_nsOpenNames = dtb__403; f_Namespaces_nsRelease = dtb__404 } -> dtb__395
+  | { f_Namespaces_nsValues = dtb__419; f_Namespaces_nsCtors = dtb__420; f_Namespaces_nsTypes = dtb__421; f_Namespaces_nsValueSet = dtb__422; f_Namespaces_nsCtorSet = dtb__423; f_Namespaces_nsTypeSet = dtb__424; f_Namespaces_nsCtorCands = dtb__425; f_Namespaces_nsModuleTbl = dtb__426; f_Namespaces_nsOpenNames = dtb__427; f_Namespaces_nsRelease = dtb__428 } -> dtb__419
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 76 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsCtors = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__405; f_Namespaces_nsCtors = dtb__406; f_Namespaces_nsTypes = dtb__407; f_Namespaces_nsValueSet = dtb__408; f_Namespaces_nsCtorSet = dtb__409; f_Namespaces_nsTypeSet = dtb__410; f_Namespaces_nsCtorCands = dtb__411; f_Namespaces_nsModuleTbl = dtb__412; f_Namespaces_nsOpenNames = dtb__413; f_Namespaces_nsRelease = dtb__414 } -> dtb__406
+  | { f_Namespaces_nsValues = dtb__429; f_Namespaces_nsCtors = dtb__430; f_Namespaces_nsTypes = dtb__431; f_Namespaces_nsValueSet = dtb__432; f_Namespaces_nsCtorSet = dtb__433; f_Namespaces_nsTypeSet = dtb__434; f_Namespaces_nsCtorCands = dtb__435; f_Namespaces_nsModuleTbl = dtb__436; f_Namespaces_nsOpenNames = dtb__437; f_Namespaces_nsRelease = dtb__438 } -> dtb__430
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 77 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsTypes = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__415; f_Namespaces_nsCtors = dtb__416; f_Namespaces_nsTypes = dtb__417; f_Namespaces_nsValueSet = dtb__418; f_Namespaces_nsCtorSet = dtb__419; f_Namespaces_nsTypeSet = dtb__420; f_Namespaces_nsCtorCands = dtb__421; f_Namespaces_nsModuleTbl = dtb__422; f_Namespaces_nsOpenNames = dtb__423; f_Namespaces_nsRelease = dtb__424 } -> dtb__417
+  | { f_Namespaces_nsValues = dtb__439; f_Namespaces_nsCtors = dtb__440; f_Namespaces_nsTypes = dtb__441; f_Namespaces_nsValueSet = dtb__442; f_Namespaces_nsCtorSet = dtb__443; f_Namespaces_nsTypeSet = dtb__444; f_Namespaces_nsCtorCands = dtb__445; f_Namespaces_nsModuleTbl = dtb__446; f_Namespaces_nsOpenNames = dtb__447; f_Namespaces_nsRelease = dtb__448 } -> dtb__441
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 80 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsValueSet = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__425; f_Namespaces_nsCtors = dtb__426; f_Namespaces_nsTypes = dtb__427; f_Namespaces_nsValueSet = dtb__428; f_Namespaces_nsCtorSet = dtb__429; f_Namespaces_nsTypeSet = dtb__430; f_Namespaces_nsCtorCands = dtb__431; f_Namespaces_nsModuleTbl = dtb__432; f_Namespaces_nsOpenNames = dtb__433; f_Namespaces_nsRelease = dtb__434 } -> dtb__428
+  | { f_Namespaces_nsValues = dtb__449; f_Namespaces_nsCtors = dtb__450; f_Namespaces_nsTypes = dtb__451; f_Namespaces_nsValueSet = dtb__452; f_Namespaces_nsCtorSet = dtb__453; f_Namespaces_nsTypeSet = dtb__454; f_Namespaces_nsCtorCands = dtb__455; f_Namespaces_nsModuleTbl = dtb__456; f_Namespaces_nsOpenNames = dtb__457; f_Namespaces_nsRelease = dtb__458 } -> dtb__452
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 81 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsCtorSet = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__435; f_Namespaces_nsCtors = dtb__436; f_Namespaces_nsTypes = dtb__437; f_Namespaces_nsValueSet = dtb__438; f_Namespaces_nsCtorSet = dtb__439; f_Namespaces_nsTypeSet = dtb__440; f_Namespaces_nsCtorCands = dtb__441; f_Namespaces_nsModuleTbl = dtb__442; f_Namespaces_nsOpenNames = dtb__443; f_Namespaces_nsRelease = dtb__444 } -> dtb__439
+  | { f_Namespaces_nsValues = dtb__459; f_Namespaces_nsCtors = dtb__460; f_Namespaces_nsTypes = dtb__461; f_Namespaces_nsValueSet = dtb__462; f_Namespaces_nsCtorSet = dtb__463; f_Namespaces_nsTypeSet = dtb__464; f_Namespaces_nsCtorCands = dtb__465; f_Namespaces_nsModuleTbl = dtb__466; f_Namespaces_nsOpenNames = dtb__467; f_Namespaces_nsRelease = dtb__468 } -> dtb__463
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 82 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsTypeSet = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__445; f_Namespaces_nsCtors = dtb__446; f_Namespaces_nsTypes = dtb__447; f_Namespaces_nsValueSet = dtb__448; f_Namespaces_nsCtorSet = dtb__449; f_Namespaces_nsTypeSet = dtb__450; f_Namespaces_nsCtorCands = dtb__451; f_Namespaces_nsModuleTbl = dtb__452; f_Namespaces_nsOpenNames = dtb__453; f_Namespaces_nsRelease = dtb__454 } -> dtb__450
+  | { f_Namespaces_nsValues = dtb__469; f_Namespaces_nsCtors = dtb__470; f_Namespaces_nsTypes = dtb__471; f_Namespaces_nsValueSet = dtb__472; f_Namespaces_nsCtorSet = dtb__473; f_Namespaces_nsTypeSet = dtb__474; f_Namespaces_nsCtorCands = dtb__475; f_Namespaces_nsModuleTbl = dtb__476; f_Namespaces_nsOpenNames = dtb__477; f_Namespaces_nsRelease = dtb__478 } -> dtb__474
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 85 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsCtorCands = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__455; f_Namespaces_nsCtors = dtb__456; f_Namespaces_nsTypes = dtb__457; f_Namespaces_nsValueSet = dtb__458; f_Namespaces_nsCtorSet = dtb__459; f_Namespaces_nsTypeSet = dtb__460; f_Namespaces_nsCtorCands = dtb__461; f_Namespaces_nsModuleTbl = dtb__462; f_Namespaces_nsOpenNames = dtb__463; f_Namespaces_nsRelease = dtb__464 } -> dtb__461
+  | { f_Namespaces_nsValues = dtb__479; f_Namespaces_nsCtors = dtb__480; f_Namespaces_nsTypes = dtb__481; f_Namespaces_nsValueSet = dtb__482; f_Namespaces_nsCtorSet = dtb__483; f_Namespaces_nsTypeSet = dtb__484; f_Namespaces_nsCtorCands = dtb__485; f_Namespaces_nsModuleTbl = dtb__486; f_Namespaces_nsOpenNames = dtb__487; f_Namespaces_nsRelease = dtb__488 } -> dtb__485
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 87 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsModuleTbl = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__465; f_Namespaces_nsCtors = dtb__466; f_Namespaces_nsTypes = dtb__467; f_Namespaces_nsValueSet = dtb__468; f_Namespaces_nsCtorSet = dtb__469; f_Namespaces_nsTypeSet = dtb__470; f_Namespaces_nsCtorCands = dtb__471; f_Namespaces_nsModuleTbl = dtb__472; f_Namespaces_nsOpenNames = dtb__473; f_Namespaces_nsRelease = dtb__474 } -> dtb__472
+  | { f_Namespaces_nsValues = dtb__489; f_Namespaces_nsCtors = dtb__490; f_Namespaces_nsTypes = dtb__491; f_Namespaces_nsValueSet = dtb__492; f_Namespaces_nsCtorSet = dtb__493; f_Namespaces_nsTypeSet = dtb__494; f_Namespaces_nsCtorCands = dtb__495; f_Namespaces_nsModuleTbl = dtb__496; f_Namespaces_nsOpenNames = dtb__497; f_Namespaces_nsRelease = dtb__498 } -> dtb__496
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 90 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsOpenNames = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__475; f_Namespaces_nsCtors = dtb__476; f_Namespaces_nsTypes = dtb__477; f_Namespaces_nsValueSet = dtb__478; f_Namespaces_nsCtorSet = dtb__479; f_Namespaces_nsTypeSet = dtb__480; f_Namespaces_nsCtorCands = dtb__481; f_Namespaces_nsModuleTbl = dtb__482; f_Namespaces_nsOpenNames = dtb__483; f_Namespaces_nsRelease = dtb__484 } -> dtb__483
+  | { f_Namespaces_nsValues = dtb__499; f_Namespaces_nsCtors = dtb__500; f_Namespaces_nsTypes = dtb__501; f_Namespaces_nsValueSet = dtb__502; f_Namespaces_nsCtorSet = dtb__503; f_Namespaces_nsTypeSet = dtb__504; f_Namespaces_nsCtorCands = dtb__505; f_Namespaces_nsModuleTbl = dtb__506; f_Namespaces_nsOpenNames = dtb__507; f_Namespaces_nsRelease = dtb__508 } -> dtb__507
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 92 "Vuna/Compiler/Loader/Modules.vuna"
 let v_nsRelease = (fun (p : t_Namespaces) -> (match p with
-  | { f_Namespaces_nsValues = dtb__485; f_Namespaces_nsCtors = dtb__486; f_Namespaces_nsTypes = dtb__487; f_Namespaces_nsValueSet = dtb__488; f_Namespaces_nsCtorSet = dtb__489; f_Namespaces_nsTypeSet = dtb__490; f_Namespaces_nsCtorCands = dtb__491; f_Namespaces_nsModuleTbl = dtb__492; f_Namespaces_nsOpenNames = dtb__493; f_Namespaces_nsRelease = dtb__494 } -> dtb__494
+  | { f_Namespaces_nsValues = dtb__509; f_Namespaces_nsCtors = dtb__510; f_Namespaces_nsTypes = dtb__511; f_Namespaces_nsValueSet = dtb__512; f_Namespaces_nsCtorSet = dtb__513; f_Namespaces_nsTypeSet = dtb__514; f_Namespaces_nsCtorCands = dtb__515; f_Namespaces_nsModuleTbl = dtb__516; f_Namespaces_nsOpenNames = dtb__517; f_Namespaces_nsRelease = dtb__518 } -> dtb__518
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 100 "Vuna/Compiler/Loader/Modules.vuna"
 let v_kind = (fun (p : t_ExportEntry) -> (match p with
-  | { f_ExportEntry_kind = dtb__495; f_ExportEntry_public = dtb__496; f_ExportEntry_target = dtb__497; f_ExportEntry_parent = dtb__498 } -> dtb__495
+  | { f_ExportEntry_kind = dtb__519; f_ExportEntry_public = dtb__520; f_ExportEntry_target = dtb__521; f_ExportEntry_parent = dtb__522 } -> dtb__519
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 101 "Vuna/Compiler/Loader/Modules.vuna"
 let v_public = (fun (p : t_ExportEntry) -> (match p with
-  | { f_ExportEntry_kind = dtb__499; f_ExportEntry_public = dtb__500; f_ExportEntry_target = dtb__501; f_ExportEntry_parent = dtb__502 } -> dtb__500
+  | { f_ExportEntry_kind = dtb__523; f_ExportEntry_public = dtb__524; f_ExportEntry_target = dtb__525; f_ExportEntry_parent = dtb__526 } -> dtb__524
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 102 "Vuna/Compiler/Loader/Modules.vuna"
 let v_target = (fun (p : t_ExportEntry) -> (match p with
-  | { f_ExportEntry_kind = dtb__503; f_ExportEntry_public = dtb__504; f_ExportEntry_target = dtb__505; f_ExportEntry_parent = dtb__506 } -> dtb__505
+  | { f_ExportEntry_kind = dtb__527; f_ExportEntry_public = dtb__528; f_ExportEntry_target = dtb__529; f_ExportEntry_parent = dtb__530 } -> dtb__529
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 103 "Vuna/Compiler/Loader/Modules.vuna"
 let v_parent = (fun (p : t_ExportEntry) -> (match p with
-  | { f_ExportEntry_kind = dtb__507; f_ExportEntry_public = dtb__508; f_ExportEntry_target = dtb__509; f_ExportEntry_parent = dtb__510 } -> dtb__510
+  | { f_ExportEntry_kind = dtb__531; f_ExportEntry_public = dtb__532; f_ExportEntry_target = dtb__533; f_ExportEntry_parent = dtb__534 } -> dtb__534
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 107 "Vuna/Compiler/Loader/Modules.vuna"
 let v_refKind = (fun (p : t_ExportRef) -> (match p with
-  | { f_ExportRef_refKind = dtb__511; f_ExportRef_refTarget = dtb__512; f_ExportRef_refParent = dtb__513 } -> dtb__511
+  | { f_ExportRef_refKind = dtb__535; f_ExportRef_refTarget = dtb__536; f_ExportRef_refParent = dtb__537 } -> dtb__535
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 108 "Vuna/Compiler/Loader/Modules.vuna"
 let v_refTarget = (fun (p : t_ExportRef) -> (match p with
-  | { f_ExportRef_refKind = dtb__514; f_ExportRef_refTarget = dtb__515; f_ExportRef_refParent = dtb__516 } -> dtb__515
+  | { f_ExportRef_refKind = dtb__538; f_ExportRef_refTarget = dtb__539; f_ExportRef_refParent = dtb__540 } -> dtb__539
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 109 "Vuna/Compiler/Loader/Modules.vuna"
 let v_refParent = (fun (p : t_ExportRef) -> (match p with
-  | { f_ExportRef_refKind = dtb__517; f_ExportRef_refTarget = dtb__518; f_ExportRef_refParent = dtb__519 } -> dtb__519
+  | { f_ExportRef_refKind = dtb__541; f_ExportRef_refTarget = dtb__542; f_ExportRef_refParent = dtb__543 } -> dtb__543
   | _ -> failwith "DT: impossible branch"
 ))

@@ -21,33 +21,43 @@ let rec v_argSuffix = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> 
 and v_piName = (fun (dom : Frontend_dAst.t_Expr) (cod : Frontend_dAst.t_Expr) -> (String.concat "" ["Pi_"; (v_exprNameFor dom); "_"; (v_exprNameFor cod)]))
 # 87 "Vuna/Compiler/Elab/InstName.vuna"
 and v_exprNameFor = (fun (e : Frontend_dAst.t_Expr) -> (let nd_uscrut1 = e in (match nd_uscrut1 with
-  | Frontend_dAst.C_Expr_EApp (dtb__2, dtb__3, dtb__4) -> (match dtb__2 with
-  | Frontend_dAst.C_Expr_EVar (dtb__5, dtb__6) -> (if (dtb__5 = "->") then (let nd_uscrut7 = dtb__3 in (match nd_uscrut7 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__7, dtb__8) -> (match dtb__8 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> ((v_piName dtb__7) dtb__9)
+  | Frontend_dAst.C_Expr_EFloat (dtb__2, dtb__3) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_EInterp (dtb__4, dtb__5) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_EDo (dtb__6, dtb__7) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_ERecUpdate (dtb__8, dtb__9, dtb__10) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_ERecord (dtb__11, dtb__12, dtb__13) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_EField (dtb__14, dtb__15, dtb__16) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_EIf (dtb__17, dtb__18, dtb__19, dtb__20) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_ECase (dtb__21, dtb__22, dtb__23) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_ELet (dtb__24, dtb__25, dtb__26, dtb__27) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_EPi (dtb__28, dtb__29, dtb__30, dtb__31, dtb__32, dtb__33) -> ((v_piName dtb__31) dtb__32)
+  | Frontend_dAst.C_Expr_EApp (dtb__34, dtb__35, dtb__36) -> (match dtb__34 with
+  | Frontend_dAst.C_Expr_EVar (dtb__37, dtb__38) -> (if (dtb__37 = "->") then (let nd_uscrut7 = dtb__35 in (match nd_uscrut7 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__39, dtb__40) -> (match dtb__40 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__41, dtb__42) -> ((v_piName dtb__39) dtb__41)
   | _ -> ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) e))))
 )
   | _ -> ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) e))))
-)) else ((v_exprNameFor (Frontend_dAst.C_Expr_EVar (dtb__5, dtb__6))) ^ (v_argSuffix dtb__3)))
-  | _ -> ((v_exprNameFor dtb__2) ^ (v_argSuffix dtb__3))
+)) else ((v_exprNameFor (Frontend_dAst.C_Expr_EVar (dtb__37, dtb__38))) ^ (v_argSuffix dtb__35)))
+  | _ -> ((v_exprNameFor dtb__34) ^ (v_argSuffix dtb__35))
 )
-  | Frontend_dAst.C_Expr_EPi (dtb__11, dtb__12, dtb__13, dtb__14, dtb__15, dtb__16) -> ((v_piName dtb__14) dtb__15)
-  | Frontend_dAst.C_Expr_EStr (dtb__17, dtb__18) -> dtb__17
-  | Frontend_dAst.C_Expr_EInt (dtb__19, dtb__20) -> (string_of_int dtb__19)
-  | Frontend_dAst.C_Expr_EVar (dtb__21, dtb__22) -> dtb__21
-  | _ -> ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) nd_uscrut1))))
+  | Frontend_dAst.C_Expr_ELam (dtb__43, dtb__44, dtb__45) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dBytes.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
+  | Frontend_dAst.C_Expr_EStr (dtb__46, dtb__47) -> dtb__46
+  | Frontend_dAst.C_Expr_EInt (dtb__48, dtb__49) -> (string_of_int dtb__48)
+  | Frontend_dAst.C_Expr_EVar (dtb__50, dtb__51) -> dtb__50
+  | _ -> failwith "DT: impossible branch"
 )))
 
 # 67 "Vuna/Compiler/Elab/InstName.vuna"
 let v_argSuffixTail = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__23, dtb__24) -> ((v_exprNameFor dtb__23) ^ (v_argSuffix dtb__24))
+  | B_dData_dList.C_List__x58__x58_ (dtb__52, dtb__53) -> ((v_exprNameFor dtb__52) ^ (v_argSuffix dtb__53))
   | B_dData_dList.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 62 "Vuna/Compiler/Elab/InstName.vuna"
 let v_derivedInstName = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EApp (dtb__25, dtb__26, dtb__27) -> (v_argSuffixTail dtb__26)
+  | Frontend_dAst.C_Expr_EApp (dtb__54, dtb__55, dtb__56) -> (v_argSuffixTail dtb__55)
   | _ -> (v_exprNameFor mc0)
 ))
 

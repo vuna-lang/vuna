@@ -176,23 +176,23 @@ let v_exprPats = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
 let rec v_declExprs = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DInstance (dtb__148, dtb__149, dtb__150, dtb__151) -> ((B_dData_dList.v_append ((B_dData_dList.v_append dtb__148) (B_dData_dList.C_List__x58__x58_ (dtb__149, B_dData_dList.C_List_Nil)))) ((B_dData_dList.v_concatMap v_declExprs) dtb__150))
   | Frontend_dAst.C_Decl_DTrait (dtb__152, dtb__153, dtb__154, dtb__155, dtb__156) -> ((B_dData_dList.v_append ((B_dData_dList.v_append (v_paramKindExprs dtb__153)) dtb__154)) (v_traitMethodTypes dtb__155))
-  | Frontend_dAst.C_Decl_DRecord (dtb__157, dtb__158, dtb__159, dtb__160, dtb__161, dtb__162, dtb__163, dtb__164) -> (v_fieldTypes dtb__159)
-  | Frontend_dAst.C_Decl_DFun (dtb__165, dtb__166, dtb__167, dtb__168) -> (B_dData_dList.C_List__x58__x58_ (dtb__167, B_dData_dList.C_List_Nil))
-  | Frontend_dAst.C_Decl_DSig (dtb__169, dtb__170, dtb__171, dtb__172) -> ((B_dData_dList.v_append dtb__170) (B_dData_dList.C_List__x58__x58_ (dtb__171, B_dData_dList.C_List_Nil)))
-  | Frontend_dAst.C_Decl_DExtern (dtb__173, dtb__174, dtb__175, dtb__176) -> (B_dData_dList.C_List__x58__x58_ (dtb__175, B_dData_dList.C_List_Nil))
-  | Frontend_dAst.C_Decl_DAxiom (dtb__177, dtb__178, dtb__179) -> (B_dData_dList.C_List__x58__x58_ (dtb__178, B_dData_dList.C_List_Nil))
-  | Frontend_dAst.C_Decl_DData (dtb__180, dtb__181, dtb__182, dtb__183, dtb__184, dtb__185, dtb__186, dtb__187, dtb__188) -> (B_dData_dList.C_List__x58__x58_ (dtb__182, (v_ctorTypes dtb__183)))
+  | Frontend_dAst.C_Decl_DRecord (dtb__157, dtb__158, dtb__159, dtb__160, dtb__161, dtb__162, dtb__163) -> (v_fieldTypes dtb__159)
+  | Frontend_dAst.C_Decl_DFun (dtb__164, dtb__165, dtb__166, dtb__167) -> (B_dData_dList.C_List__x58__x58_ (dtb__166, B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Decl_DSig (dtb__168, dtb__169, dtb__170, dtb__171) -> ((B_dData_dList.v_append dtb__169) (B_dData_dList.C_List__x58__x58_ (dtb__170, B_dData_dList.C_List_Nil)))
+  | Frontend_dAst.C_Decl_DExtern (dtb__172, dtb__173, dtb__174, dtb__175) -> (B_dData_dList.C_List__x58__x58_ (dtb__174, B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Decl_DAxiom (dtb__176, dtb__177, dtb__178) -> (B_dData_dList.C_List__x58__x58_ (dtb__177, B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Decl_DData (dtb__179, dtb__180, dtb__181, dtb__182, dtb__183, dtb__184, dtb__185, dtb__186, dtb__187, dtb__188) -> (B_dData_dList.C_List__x58__x58_ (dtb__181, (v_ctorTypes dtb__182)))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 158 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_declPats = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DTrait (dtb__189, dtb__190, dtb__191, dtb__192, dtb__193) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Decl_DRecord (dtb__194, dtb__195, dtb__196, dtb__197, dtb__198, dtb__199, dtb__200, dtb__201) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Decl_DSig (dtb__202, dtb__203, dtb__204, dtb__205) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Decl_DExtern (dtb__206, dtb__207, dtb__208, dtb__209) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Decl_DAxiom (dtb__210, dtb__211, dtb__212) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Decl_DData (dtb__213, dtb__214, dtb__215, dtb__216, dtb__217, dtb__218, dtb__219, dtb__220, dtb__221) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Decl_DRecord (dtb__194, dtb__195, dtb__196, dtb__197, dtb__198, dtb__199, dtb__200) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Decl_DSig (dtb__201, dtb__202, dtb__203, dtb__204) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Decl_DExtern (dtb__205, dtb__206, dtb__207, dtb__208) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Decl_DAxiom (dtb__209, dtb__210, dtb__211) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Decl_DData (dtb__212, dtb__213, dtb__214, dtb__215, dtb__216, dtb__217, dtb__218, dtb__219, dtb__220, dtb__221) -> B_dData_dList.C_List_Nil
   | Frontend_dAst.C_Decl_DInstance (dtb__222, dtb__223, dtb__224, dtb__225) -> ((B_dData_dList.v_concatMap v_declPats) dtb__224)
   | Frontend_dAst.C_Decl_DFun (dtb__226, dtb__227, dtb__228, dtb__229) -> dtb__227
   | _ -> failwith "DT: impossible branch"
@@ -461,12 +461,12 @@ let rec v_mapDeclsWith = (fun (mc0 : (Frontend_dAst.t_Decl) -> Frontend_dAst.t_D
 let v_mapDeclWith = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiag.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiag.t_Check) (mc2 : (Frontend_dAst.t_Decl) -> Frontend_dAst.t_Decl Base_dDiag.t_Check) (mc3 : (Frontend_dAst.t_TraitParam) -> Frontend_dAst.t_TraitParam Base_dDiag.t_Check) (mc4 : Frontend_dAst.t_Decl) -> (match mc4 with
   | Frontend_dAst.C_Decl_DInstance (dtb__378, dtb__379, dtb__380, dtb__381) -> ((Base_dCommon.v_bind ((v_mapExprList mc0) dtb__378)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (mc0 dtb__379)) (fun (head2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((v_mapDeclsWith mc2) dtb__380)) (fun (methods2 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctx2, head2, methods2, dtb__381))))))))))
   | Frontend_dAst.C_Decl_DTrait (dtb__382, dtb__383, dtb__384, dtb__385, dtb__386) -> ((Base_dCommon.v_bind ((v_mapTraitParams mc3) dtb__383)) (fun (params2 : Frontend_dAst.t_TraitParam B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_mapExprList mc0) dtb__384)) (fun (supers2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_mapTraitMethods mc0) dtb__385)) (fun (methods2 : Frontend_dAst.t_TraitMethod B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DTrait (dtb__382, params2, supers2, methods2, dtb__386))))))))))
-  | Frontend_dAst.C_Decl_DRecord (dtb__387, dtb__388, dtb__389, dtb__390, dtb__391, dtb__392, dtb__393, dtb__394) -> ((Base_dCommon.v_bind ((v_mapFields mc0) dtb__389)) (fun (fields2 : Frontend_dAst.t_Field B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DRecord (dtb__387, dtb__388, fields2, dtb__390, dtb__391, dtb__392, dtb__393, dtb__394))))))
-  | Frontend_dAst.C_Decl_DFun (dtb__395, dtb__396, dtb__397, dtb__398) -> ((Base_dCommon.v_bind ((v_mapPatList mc1) dtb__396)) (fun (pats2 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> ((Base_dCommon.v_bind (mc0 dtb__397)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (dtb__395, pats2, body2, dtb__398))))))))
-  | Frontend_dAst.C_Decl_DSig (dtb__399, dtb__400, dtb__401, dtb__402) -> ((Base_dCommon.v_bind ((v_mapExprList mc0) dtb__400)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (mc0 dtb__401)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DSig (dtb__399, ctx2, ty2, dtb__402))))))))
-  | Frontend_dAst.C_Decl_DExtern (dtb__403, dtb__404, dtb__405, dtb__406) -> ((Base_dCommon.v_bind (mc0 dtb__405)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DExtern (dtb__403, dtb__404, ty2, dtb__406))))))
-  | Frontend_dAst.C_Decl_DAxiom (dtb__407, dtb__408, dtb__409) -> ((Base_dCommon.v_bind (mc0 dtb__408)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DAxiom (dtb__407, ty2, dtb__409))))))
-  | Frontend_dAst.C_Decl_DData (dtb__410, dtb__411, dtb__412, dtb__413, dtb__414, dtb__415, dtb__416, dtb__417, dtb__418) -> ((Base_dCommon.v_bind (mc0 dtb__412)) (fun (kind2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((v_mapCtors mc0) dtb__413)) (fun (ctors2 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DData (dtb__410, dtb__411, kind2, ctors2, dtb__414, dtb__415, dtb__416, dtb__417, dtb__418))))))))
+  | Frontend_dAst.C_Decl_DRecord (dtb__387, dtb__388, dtb__389, dtb__390, dtb__391, dtb__392, dtb__393) -> ((Base_dCommon.v_bind ((v_mapFields mc0) dtb__389)) (fun (fields2 : Frontend_dAst.t_Field B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DRecord (dtb__387, dtb__388, fields2, dtb__390, dtb__391, dtb__392, dtb__393))))))
+  | Frontend_dAst.C_Decl_DFun (dtb__394, dtb__395, dtb__396, dtb__397) -> ((Base_dCommon.v_bind ((v_mapPatList mc1) dtb__395)) (fun (pats2 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> ((Base_dCommon.v_bind (mc0 dtb__396)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (dtb__394, pats2, body2, dtb__397))))))))
+  | Frontend_dAst.C_Decl_DSig (dtb__398, dtb__399, dtb__400, dtb__401) -> ((Base_dCommon.v_bind ((v_mapExprList mc0) dtb__399)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (mc0 dtb__400)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DSig (dtb__398, ctx2, ty2, dtb__401))))))))
+  | Frontend_dAst.C_Decl_DExtern (dtb__402, dtb__403, dtb__404, dtb__405) -> ((Base_dCommon.v_bind (mc0 dtb__404)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DExtern (dtb__402, dtb__403, ty2, dtb__405))))))
+  | Frontend_dAst.C_Decl_DAxiom (dtb__406, dtb__407, dtb__408) -> ((Base_dCommon.v_bind (mc0 dtb__407)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DAxiom (dtb__406, ty2, dtb__408))))))
+  | Frontend_dAst.C_Decl_DData (dtb__409, dtb__410, dtb__411, dtb__412, dtb__413, dtb__414, dtb__415, dtb__416, dtb__417, dtb__418) -> ((Base_dCommon.v_bind (mc0 dtb__411)) (fun (kind2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((v_mapCtors mc0) dtb__412)) (fun (ctors2 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DData (dtb__409, dtb__410, kind2, ctors2, dtb__413, dtb__414, dtb__415, dtb__416, dtb__417, dtb__418))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
