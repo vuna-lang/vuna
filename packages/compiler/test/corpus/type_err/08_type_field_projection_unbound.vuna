@@ -1,0 +1,6 @@
+-- 类型位置的点号名不是类型变量：自由头的 `r.nosuch` 不再量化为 `{r.nosuch : Type}`，
+-- 而是按字段投影交给精化期判定（这里没有 record 约束，报无法解析字段）。
+data Tag : Type -> Type where
+  TagI : Tag Int
+
+axiom weird : Tag r.nosuch

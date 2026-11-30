@@ -1298,6 +1298,46 @@ resolveDottedTypeName modules label prefix ns imports name =
             )
     )
 
+-- 类型位置的点号名（`r.size` / `Sized.size` / `M.T`）。
+--
+-- 它不总是「模块限定名」：必须按**与值位置同一套字段投影语义**拆分，否则会被
+-- `resolveTypeName` 的小写退化当成类型变量原样放行，再被签名量化静默绑成隐式参数
+-- （`Vec r.size a` 于是拿到一个假索引，拼错字段也不报错）。
+--
+--   * 类型 Pi binder 开头的 `r.f`：字段投影（精化期产出 `VProj`，与值位置同一原语）；
+--   * 类型名开头的 `R.f`：一等字段选择器 `@vuna@select@R@f`（record 身份 / 字段存在性
+--     由 `Elab` 的字段表判定）；
+--   * 其余小写头（全局值 / 自由名）：按值命名空间取 canonical 名后投影，解析不到的头
+--     保留原名（精化期按上下文报「无法解析字段」，不再静默吞掉）；
+--   * 非小写头：先按限定类型名 / 构造子的既有路径解析（`M.T` / `Family.Ctor`），失败
+--     才回退到一等选择器。
+resolveDottedTypeExpr : List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> NodeRef -> Check Expr
+resolveDottedTypeExpr modules label prefix ns imports bound name sp =
+  case splitOnDot name of
+    [] => icInternal "empty dotted name"
+    head :: rest =>
+      if memName head bound then
+        OkC (foldFieldChain (EVar head sp) rest sp)
+      else if isLowerTypeName head then
+        case dottedFieldSelector prefix ns head rest sp of
+          Just sel => OkC sel
+          Nothing => OkC (foldFieldChain (EVar (typeProjectionBase modules label prefix ns imports bound head) sp) rest sp)
+      else
+        case resolveTypeName modules label prefix ns imports name of
+          OkC n => OkC (EVar n sp)
+          ErrC e =>
+            case dottedFieldSelector prefix ns head rest sp of
+              Just sel => OkC sel
+              Nothing => onErrDiag (withFallbackSpan (nodeRefSpan sp)) (ErrC e)
+
+-- | 投影基的值层 canonical 名：本模块值 / import 的值按值命名空间解析；解析不到时
+-- 保留原名（交给精化期报无法解析字段，而不是把它当类型变量量化）。
+typeProjectionBase : List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> String
+typeProjectionBase modules label prefix ns imports bound head =
+  case resolveGlobal modules label prefix ns imports bound head of
+    OkC n => n
+    ErrC _ => head
+
 -- 约束项（签名 ctx / 实例 ctx）的接口名单独报错。`C a` 的 `C` 未绑定时若直接走
 -- `resolveTypeExpr`，类型位置会退化成构造子解析并报 "unknown constructor C"——对约束语义
 -- 是误导。这里先解析头名，未绑定即报 `unknown interface`；头名合法时其余实参仍按类型解析。
@@ -1354,7 +1394,7 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       -- 其它字面量仍报 invalid type expression。
       EInt n _ => OkC ty
       EStr s _ => OkC ty
-      EVar name sp => if memName name bound then OkC ty else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then OkC ty else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
+      EVar name sp => if memName name bound then OkC ty else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then OkC ty else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
       EApp fn args sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound fn) (\fn2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\dtv => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dtv) args) (\args2 => OkC (EApp fn2 args2 sp)))
       -- 同上——只做结构递归，允许与否交给下游检查器。
       EPi name implicit qty dom cod sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
