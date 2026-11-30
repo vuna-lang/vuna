@@ -152,11 +152,7 @@ splitMemberCtx (e :: rest) =
     r = splitMemberCtx rest
   in if isMemberConstraintExpr e then (e :: firstOf r, secondOf r) else (firstOf r, e :: secondOf r)
 
-isMemberConstraintExpr : Expr -> Bool
-isMemberConstraintExpr (EApp (EVar g _) args _) =
-  g == effMemberFamilyName && (length args == 3 || length args == 2)
-isMemberConstraintExpr _ = False
-
+-- `Member` 约束的形状识别在 `Frontend.Name`（`Elab.Sig` 的域覆盖用同一份判定）。
 -- `Member n e r` 表面糖展开为 `Member (Named n e) r`。
 memberSugarExpr : Ec -> Expr -> Expr
 memberSugarExpr ec (e@(EApp (EVar g a) [n, x, r] sp)) =
