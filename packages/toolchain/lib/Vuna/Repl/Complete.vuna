@@ -16,6 +16,7 @@
 module Vuna.Repl.Complete where
 
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Walk
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes
 
@@ -67,24 +68,6 @@ argCompletions kind roots token =
       mods <- if kind == 2 then moduleCompletions roots token else if containsSlash token then pure [] else moduleCompletions roots token
       paths <- if kind == 2 then pure [] else pathCompletions token
       pure (dedupStrs (append mods paths))
-
--- | 内部：效果版 `map`（本模块自用）。
-mapEff : {r : Row} -> (a -> Eff r b) -> List a -> Eff r (List b)
-mapEff f [] = pure []
-mapEff f (x :: rest) =
-  do
-    y <- f x
-    ys <- mapEff f rest
-    pure (y :: ys)
-
--- | 内部：效果版 `concatMap`（本模块自用）。
-concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
-concatMapEff f [] = pure []
-concatMapEff f (x :: rest) =
-  do
-    xs <- f x
-    ys <- concatMapEff f rest
-    pure (append xs ys)
 
 -- | 内部：字符串是否含 `/`（含 `/` 的 token 只走文件路径补全）。
 containsSlash : String -> Bool

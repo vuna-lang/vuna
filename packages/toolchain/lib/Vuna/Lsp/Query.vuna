@@ -25,6 +25,7 @@
 module Vuna.Lsp.Query where
 
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Fixity
@@ -618,15 +619,6 @@ firstMaybeEff (x :: rest) =
     case v of
       Just found => pure (Just found)
       Nothing => firstMaybeEff rest
-
--- | 内部：顺序执行每个元素的效果并拼接结果（列表顺序与纯 `concatMap` 一致）。
-concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
-concatMapEff f [] = pure []
-concatMapEff f (x :: rest) =
-  do
-    xs <- f x
-    ys <- concatMapEff f rest
-    pure (append xs ys)
 
 -- | 内部：读模块源码并找可 split 的类型；源码缺失或解析失败时为 `Nothing`。
 moduleSplitIn : Member nFs FsOp r => List Root -> String -> String -> Eff r (Maybe SplitTy)

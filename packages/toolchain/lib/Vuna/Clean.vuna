@@ -12,6 +12,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Spec
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Packages.Source
@@ -225,15 +226,6 @@ walkFiles fuel dir =
           concatMapEff (walkGo (fuel - 1) dir) names
       else
         pure []
-
--- | 内部：对列表逐项做效应计算并按序拼接结果。
-concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
-concatMapEff f [] = pure []
-concatMapEff f (x :: rest) =
-  do
-    xs <- f x
-    ys <- concatMapEff f rest
-    pure (append xs ys)
 
 -- | 内部：处理目录项：跳过 `.` / `..` 与被跳过的目录名，目录递归、文件收进结果。
 walkGo : Member nFs FsOp r => Int -> String -> String -> Eff r (List String)
