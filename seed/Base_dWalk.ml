@@ -8,13 +8,13 @@ let v_pathExistsDir = (fun (dtb_u_u3 : string) (dtb_u_u6 : string) -> (Obj.repr 
 # 73 "Vuna/Compiler/Base/Walk.vuna"
 let v_pathExistsDir_u_udirect = (fun (nFs : string) (path : string) _u_ueffTok -> (let dtb_u_u14 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u14 then ((Obj.magic ((B_dEffect_dFs.v_fsIsDirectory nFs) path)) _u_ueffTok) else (let dtb_u_u16 = false in dtb_u_u16))))
 
-# 80 "Vuna/Compiler/Base/Walk.vuna"
+# 81 "Vuna/Compiler/Base/Walk.vuna"
 let rec v_concatMapEff = (fun dtb_u_u21 dtb_u_u22 -> (match dtb_u_u22 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u23, dtb_u_u24) -> (Obj.repr ((fun (dtb_u_u29 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u30 = Obj.obj ((dtb_u_u21 dtb_u_u23)) in (let dtb_u_u32 = (dtb_u_u30 dtb_u_u29) in (let dtb_u_u40 = (((v_concatMapEff_u_udirect dtb_u_u21) dtb_u_u24) dtb_u_u29) in (let dtb_u_u42 = ((B_dData_dList.v_append dtb_u_u32) dtb_u_u40) in dtb_u_u42)))))))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u45 = B_dData_dList.C_List_Nil in (Obj.repr ((fun (dtb_u_u46 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u45))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 80 "Vuna/Compiler/Base/Walk.vuna"
+# 81 "Vuna/Compiler/Base/Walk.vuna"
 and v_concatMapEff_u_udirect = (fun mc0 mc1 _u_ueffTok -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u23, dtb_u_u24) -> (let dtb_u_u30 = Obj.obj ((mc0 dtb_u_u23)) in (let dtb_u_u32 = (dtb_u_u30 _u_ueffTok) in (let dtb_u_u40 = (((v_concatMapEff_u_udirect mc0) dtb_u_u24) _u_ueffTok) in (let dtb_u_u42 = ((B_dData_dList.v_append dtb_u_u32) dtb_u_u40) in dtb_u_u42))))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u45 = B_dData_dList.C_List_Nil in dtb_u_u45)
@@ -35,3 +35,29 @@ let v_collectFilesEff = (fun (dtb_u_u116 : string) (dtb_u_u119 : (string) -> boo
 
 # 23 "Vuna/Compiler/Base/Walk.vuna"
 let v_collectFilesEff_u_udirect = (fun (nFs : string) (skipDir : (string) -> bool) (keep : (string) -> bool) (root : string) _u_ueffTok -> (let dtb_u_u129 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) root) _u_ueffTok) in (let dtb_u_u135 = Obj.obj ((if dtb_u_u129 then ((B_dEffect_dFs.v_fsIsDirectory nFs) root) else (let dtb_u_u138 = false in (Obj.repr ((fun (dtb_u_u139 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u138)))))) in (let dtb_u_u140 = (dtb_u_u135 _u_ueffTok) in (if (if dtb_u_u129 then dtb_u_u140 else false) then (let dtb_u_u148 = (((Base_dIgnore.v_ignoreContextEff_u_udirect nFs) root) _u_ueffTok) in ((Obj.magic (((((((v_collectGo nFs) skipDir) keep) 1048576) dtb_u_u148) root) "")) _u_ueffTok)) else (let dtb_u_u150 = B_dData_dList.C_List_Nil in dtb_u_u150))))))
+
+# 90 "Vuna/Compiler/Base/Walk.vuna"
+let v_mapEff = (fun dtb_u_u155 dtb_u_u156 -> ((v_concatMapEff (fun dtb_u_u157 -> (Obj.repr ((fun (dtb_u_u162 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u163 = Obj.obj ((dtb_u_u155 dtb_u_u157)) in (let dtb_u_u165 = (dtb_u_u163 dtb_u_u162) in (let dtb_u_u167 = (B_dData_dList.C_List__x58__x58_ (dtb_u_u165, B_dData_dList.C_List_Nil)) in dtb_u_u167)))))))) dtb_u_u156))
+
+# 90 "Vuna/Compiler/Base/Walk.vuna"
+let v_mapEff_u_udirect = (fun f xs _u_ueffTok -> ((Obj.magic ((v_concatMapEff (fun dtb_u_u157 -> (Obj.repr ((fun (dtb_u_u162 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u163 = Obj.obj ((f dtb_u_u157)) in (let dtb_u_u165 = (dtb_u_u163 dtb_u_u162) in (let dtb_u_u167 = (B_dData_dList.C_List__x58__x58_ (dtb_u_u165, B_dData_dList.C_List_Nil)) in dtb_u_u167)))))))) xs)) _u_ueffTok))
+
+# 97 "Vuna/Compiler/Base/Walk.vuna"
+let v_maybeToListEff = (fun dtb_u_u171 -> (match dtb_u_u171 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u172) -> (let dtb_u_u174 = (B_dData_dList.C_List__x58__x58_ (dtb_u_u172, B_dData_dList.C_List_Nil)) in (Obj.repr ((fun (dtb_u_u175 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u174))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u177 = B_dData_dList.C_List_Nil in (Obj.repr ((fun (dtb_u_u178 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u177))))
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 97 "Vuna/Compiler/Base/Walk.vuna"
+let v_maybeToListEff_u_udirect = (fun mc0 _u_ueffTok -> (match mc0 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u172) -> (let dtb_u_u174 = (B_dData_dList.C_List__x58__x58_ (dtb_u_u172, B_dData_dList.C_List_Nil)) in dtb_u_u174)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u177 = B_dData_dList.C_List_Nil in dtb_u_u177)
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 94 "Vuna/Compiler/Base/Walk.vuna"
+let v_mapMaybeEff = (fun dtb_u_u182 dtb_u_u183 -> ((v_concatMapEff (fun dtb_u_u184 -> (Obj.repr ((fun (dtb_u_u189 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u190 = Obj.obj ((dtb_u_u182 dtb_u_u184)) in ((Obj.magic (v_maybeToListEff (dtb_u_u190 dtb_u_u189))) dtb_u_u189))))))) dtb_u_u183))
+
+# 94 "Vuna/Compiler/Base/Walk.vuna"
+let v_mapMaybeEff_u_udirect = (fun f xs _u_ueffTok -> ((Obj.magic ((v_concatMapEff (fun dtb_u_u184 -> (Obj.repr ((fun (dtb_u_u189 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u190 = Obj.obj ((f dtb_u_u184)) in ((Obj.magic (v_maybeToListEff (dtb_u_u190 dtb_u_u189))) dtb_u_u189))))))) xs)) _u_ueffTok))

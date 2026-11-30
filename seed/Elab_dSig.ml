@@ -1,18 +1,21 @@
 open Vuna_runtime
-# 28 "Vuna/Compiler/Elab/Sig.vuna"
+type t_SigScan = { f_SigScan_ssLower : string B_dData_dList.t_List; f_SigScan_ssArityList : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List; f_SigScan_ssArgKindList : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List }
+and t_SigScanTbl = { f_SigScanTbl_stLower : string B_dData_dList.t_List; f_SigScanTbl_stArity : (string, int) B_dContainer_dHashMap.t_HashMap; f_SigScanTbl_stArgKind : (string, Frontend_dAst.t_Expr) B_dContainer_dHashMap.t_HashMap }
+
+# 25 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_arityFun = (fun (n : int) (res : Core_dTerm.t_Term) -> (if (n <= 0) then res else (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_Rig0, (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)), ((v_arityFun (n - 1)) res)))))
 
-# 35 "Vuna/Compiler/Elab/Sig.vuna"
+# 32 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_maxIntList = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (if (dtb__0 >= (v_maxIntList dtb__1)) then dtb__0 else (v_maxIntList dtb__1))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 65 "Vuna/Compiler/Elab/Sig.vuna"
+# 62 "Vuna/Compiler/Elab/Sig.vuna"
 let v_maxInt2 = (fun (a : int) (b : int) -> (if (a >= b) then a else b))
 
-# 46 "Vuna/Compiler/Elab/Sig.vuna"
+# 43 "Vuna/Compiler/Elab/Sig.vuna"
 let v_addMaxAppArity = (fun (mc0 : string) (mc1 : int) (mc2 : Frontend_dAst.t_Expr) -> (match mc2 with
   | Frontend_dAst.C_Expr_EInterp (dtb__2, dtb__3) -> mc1
   | Frontend_dAst.C_Expr_EDo (dtb__4, dtb__5) -> mc1
@@ -35,53 +38,100 @@ let v_addMaxAppArity = (fun (mc0 : string) (mc1 : int) (mc2 : Frontend_dAst.t_Ex
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 43 "Vuna/Compiler/Elab/Sig.vuna"
+# 40 "Vuna/Compiler/Elab/Sig.vuna"
 let v_exprMaxAppArity = (fun (pname : string) (e : Frontend_dAst.t_Expr) -> (((Frontend_dAstWalk.v_foldExpr (v_addMaxAppArity pname)) 0) e))
 
-# 31 "Vuna/Compiler/Elab/Sig.vuna"
+# 28 "Vuna/Compiler/Elab/Sig.vuna"
 let v_methodMaxAppArity = (fun (pname : string) (methods : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (v_maxIntList ((B_dData_dList.v_map (fun (m : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair) -> ((v_exprMaxAppArity pname) (B_dData_dPair.v_secondOf (Obj.magic m))))) methods)))
 
-# 22 "Vuna/Compiler/Elab/Sig.vuna"
+# 19 "Vuna/Compiler/Elab/Sig.vuna"
 let v_classParamKindOf = (fun (pname : string) (methods : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((v_arityFun ((v_methodMaxAppArity pname) methods)) (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero))))
 
-# 25 "Vuna/Compiler/Elab/Sig.vuna"
+# 22 "Vuna/Compiler/Elab/Sig.vuna"
 let v_classParamKind = (fun (pname : string) (methods : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((v_classParamKindOf pname) methods))
 
-# 40 "Vuna/Compiler/Elab/Sig.vuna"
+# 37 "Vuna/Compiler/Elab/Sig.vuna"
 let v_exprMaxAppArityIn = (fun (pname : string) (exprs : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (v_maxIntList ((B_dData_dList.v_map (v_exprMaxAppArity pname)) exprs)))
 
-# 70 "Vuna/Compiler/Elab/Sig.vuna"
+# 67 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_methodArgRigsOf = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TPi (dtb__48, dtb__49, dtb__50, dtb__51, dtb__52) -> (B_dData_dList.C_List__x58__x58_ (dtb__50, (v_methodArgRigsOf dtb__52)))
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 86 "Vuna/Compiler/Elab/Sig.vuna"
+# 83 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_keepOut = (fun (mc0 : (string) -> bool) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__53, dtb__54) -> (if (mc0 dtb__53) then ((v_keepOut mc0) dtb__54) else (B_dData_dList.C_List__x58__x58_ (dtb__53, ((v_keepOut mc0) dtb__54))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 90 "Vuna/Compiler/Elab/Sig.vuna"
+# 87 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_quantify = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr) (mc2 : Base_dSource.t_Span) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__55, dtb__56) -> (Frontend_dAst.C_Expr_EPi (dtb__55, true, B_dData_dMaybe.C_Maybe_Nothing, (Frontend_dAst.C_Expr_EVar ("Type", (Frontend_dAst.v_detachedNodeRef mc2))), (((v_quantify dtb__56) mc1) mc2), (Frontend_dAst.v_detachedNodeRef mc2)))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 123 "Vuna/Compiler/Elab/Sig.vuna"
+# 135 "Vuna/Compiler/Elab/Sig.vuna"
+let rec v_foldExprList = (fun (mc0 : (t_SigScan) -> (Frontend_dAst.t_Expr) -> t_SigScan) (mc1 : t_SigScan) (mc2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc2 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__57, dtb__58) -> (((v_foldExprList mc0) (((Frontend_dAstWalk.v_foldExpr mc0) mc1) dtb__57)) dtb__58)
+  | B_dData_dList.C_List_Nil -> mc1
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 139 "Vuna/Compiler/Elab/Sig.vuna"
+let v_emptySigScan = { f_SigScan_ssLower = B_dData_dList.C_List_Nil; f_SigScan_ssArityList = B_dData_dList.C_List_Nil; f_SigScan_ssArgKindList = B_dData_dList.C_List_Nil }
+
+# 176 "Vuna/Compiler/Elab/Sig.vuna"
+let rec v_maxArityTblOf = (fun (mc0 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__59, dtb__60) -> (match dtb__59 with
+  | { B_dData_dPair.f_Pair_first = dtb__61; B_dData_dPair.f_Pair_second = dtb__62 } -> (let tailTbl = (v_maxArityTblOf dtb__60) in (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__61) tailTbl) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__63) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__61) (if (dtb__62 >= dtb__63) then dtb__62 else dtb__63)) tailTbl)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__61) dtb__62) tailTbl)
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dList.C_List_Nil -> (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 185 "Vuna/Compiler/Elab/Sig.vuna"
+let rec v_firstKindTblOf = (fun (mc0 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__64, dtb__65) -> (match dtb__64 with
+  | { B_dData_dPair.f_Pair_first = dtb__66; B_dData_dPair.f_Pair_second = dtb__67 } -> (let tailTbl = (v_firstKindTblOf dtb__65) in (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__66) tailTbl) then tailTbl else (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__66) dtb__67) tailTbl)))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dList.C_List_Nil -> (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 169 "Vuna/Compiler/Elab/Sig.vuna"
+let v_sigScanTblOf = (fun (scan : t_SigScan) -> { f_SigScanTbl_stLower = (B_dData_dList.v_reverse (scan).f_SigScan_ssLower); f_SigScanTbl_stArity = (v_maxArityTblOf (scan).f_SigScan_ssArityList); f_SigScanTbl_stArgKind = (v_firstKindTblOf (B_dData_dList.v_reverse (scan).f_SigScan_ssArgKindList)) })
+
+# 192 "Vuna/Compiler/Elab/Sig.vuna"
+let v_sigArityOf = (fun (tbl : t_SigScanTbl) (n : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) n) (tbl).f_SigScanTbl_stArity) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__68) -> dtb__68
+  | B_dData_dMaybe.C_Maybe_Nothing -> 0
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 198 "Vuna/Compiler/Elab/Sig.vuna"
+let v_sigArgKindOf = (fun (tbl : t_SigScanTbl) (n : string) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) n) (tbl).f_SigScanTbl_stArgKind))
+
+# 207 "Vuna/Compiler/Elab/Sig.vuna"
 let v_memberDomainOverridesOne = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EApp (dtb__57, dtb__58, dtb__59) -> (match dtb__57 with
-  | Frontend_dAst.C_Expr_EVar (dtb__60, dtb__61) -> (match dtb__58 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__62, dtb__63) -> (match dtb__63 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__64, dtb__65) -> (match dtb__65 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__66, dtb__67) -> (match dtb__67 with
-  | B_dData_dList.C_List_Nil -> (if (dtb__60 = Base_dIntrinsics.v_effMemberFamilyName) then (let nPart = (match dtb__62 with
-  | Frontend_dAst.C_Expr_EVar (dtb__70, dtb__71) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__70; B_dData_dPair.f_Pair_second = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_strTypeName, dtb__71)) }, B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Expr_EApp (dtb__69, dtb__70, dtb__71) -> (match dtb__69 with
+  | Frontend_dAst.C_Expr_EVar (dtb__72, dtb__73) -> (match dtb__70 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__74, dtb__75) -> (match dtb__75 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__76, dtb__77) -> (match dtb__77 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__78, dtb__79) -> (match dtb__79 with
+  | B_dData_dList.C_List_Nil -> (if (dtb__72 = Base_dIntrinsics.v_effMemberFamilyName) then (let nPart = (match dtb__74 with
+  | Frontend_dAst.C_Expr_EVar (dtb__82, dtb__83) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__82; B_dData_dPair.f_Pair_second = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_strTypeName, dtb__83)) }, B_dData_dList.C_List_Nil))
   | _ -> B_dData_dList.C_List_Nil
-) in (let rPart = (match dtb__66 with
-  | Frontend_dAst.C_Expr_EVar (dtb__68, dtb__69) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__68; B_dData_dPair.f_Pair_second = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_effRowFamilyName, dtb__69)) }, B_dData_dList.C_List_Nil))
+) in (let rPart = (match dtb__78 with
+  | Frontend_dAst.C_Expr_EVar (dtb__80, dtb__81) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__80; B_dData_dPair.f_Pair_second = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_effRowFamilyName, dtb__81)) }, B_dData_dList.C_List_Nil))
   | _ -> B_dData_dList.C_List_Nil
 ) in ((B_dData_dList.v_append nPart) rPart))) else B_dData_dList.C_List_Nil)
   | _ -> B_dData_dList.C_List_Nil
@@ -97,141 +147,131 @@ let v_memberDomainOverridesOne = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 119 "Vuna/Compiler/Elab/Sig.vuna"
+# 203 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_memberDomainOverrides = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__72, dtb__73) -> ((B_dData_dList.v_append (v_memberDomainOverridesOne dtb__72)) (v_memberDomainOverrides dtb__73))
+  | B_dData_dList.C_List__x58__x58_ (dtb__84, dtb__85) -> ((B_dData_dList.v_append (v_memberDomainOverridesOne dtb__84)) (v_memberDomainOverrides dtb__85))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 140 "Vuna/Compiler/Elab/Sig.vuna"
+# 224 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_memberDomainOf = (fun (mc0 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__74, dtb__75) -> (match dtb__74 with
-  | { B_dData_dPair.f_Pair_first = dtb__76; B_dData_dPair.f_Pair_second = dtb__77 } -> (if (dtb__76 = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__77)) else ((v_memberDomainOf dtb__75) mc1))
+  | B_dData_dList.C_List__x58__x58_ (dtb__86, dtb__87) -> (match dtb__86 with
+  | { B_dData_dPair.f_Pair_first = dtb__88; B_dData_dPair.f_Pair_second = dtb__89 } -> (if (dtb__88 = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__89)) else ((v_memberDomainOf dtb__87) mc1))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 144 "Vuna/Compiler/Elab/Sig.vuna"
+# 228 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_kindArrowExpr = (fun (k : int) (sp : Base_dSource.t_Span) -> (let r = (Frontend_dAst.v_detachedNodeRef sp) in (if (k <= 0) then (Frontend_dAst.C_Expr_EVar ("Type", r)) else (Frontend_dAst.C_Expr_EPi ("_", false, B_dData_dMaybe.C_Maybe_Nothing, (Frontend_dAst.C_Expr_EVar ("Type", r)), ((v_kindArrowExpr (k - 1)) sp), r)))))
 
 # 107 "Vuna/Compiler/Elab/Sig.vuna"
-let rec v_quantifyTopKindsWith = (fun (mc0 : (string) -> Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) (mc1 : string B_dData_dList.t_List) (mc2 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Expr) (mc4 : Base_dSource.t_Span) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__78, dtb__79) -> (let dom = (match (mc0 dtb__78) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__80) -> dtb__80
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_kindArrowExpr ((v_exprMaxAppArityIn dtb__78) mc2)) mc4)
+let rec v_quantifyTopKindsWith = (fun (mc0 : (string) -> Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) (mc1 : string B_dData_dList.t_List) (mc2 : t_SigScanTbl) (mc3 : Frontend_dAst.t_Expr) (mc4 : Base_dSource.t_Span) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__90, dtb__91) -> (let dom = (match (mc0 dtb__90) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__92) -> dtb__92
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_kindArrowExpr ((v_sigArityOf mc2) dtb__90)) mc4)
   | _ -> failwith "DT: impossible branch"
-) in (Frontend_dAst.C_Expr_EPi (dtb__78, true, B_dData_dMaybe.C_Maybe_Nothing, dom, (((((v_quantifyTopKindsWith mc0) dtb__79) mc2) mc3) mc4), (Frontend_dAst.v_detachedNodeRef mc4))))
+) in (Frontend_dAst.C_Expr_EPi (dtb__90, true, B_dData_dMaybe.C_Maybe_Nothing, dom, (((((v_quantifyTopKindsWith mc0) dtb__91) mc2) mc3) mc4), (Frontend_dAst.v_detachedNodeRef mc4))))
   | B_dData_dList.C_List_Nil -> mc3
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 99 "Vuna/Compiler/Elab/Sig.vuna"
-let v_quantifyTopKinds = (fun (names : string B_dData_dList.t_List) (sigExpr : Frontend_dAst.t_Expr) (e : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> (((((v_quantifyTopKindsWith (fun (_u : string) -> B_dData_dMaybe.C_Maybe_Nothing)) names) (B_dData_dList.C_List__x58__x58_ (sigExpr, B_dData_dList.C_List_Nil))) e) sp))
-
-# 153 "Vuna/Compiler/Elab/Sig.vuna"
+# 237 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_piBoundNames = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EPi (dtb__81, dtb__82, dtb__83, dtb__84, dtb__85, dtb__86) -> (B_dData_dList.C_List__x58__x58_ (dtb__81, (v_piBoundNames dtb__85)))
+  | Frontend_dAst.C_Expr_EPi (dtb__93, dtb__94, dtb__95, dtb__96, dtb__97, dtb__98) -> (B_dData_dList.C_List__x58__x58_ (dtb__93, (v_piBoundNames dtb__97)))
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 183 "Vuna/Compiler/Elab/Sig.vuna"
-let v_isLowerIdent = (fun (n : string) -> (match (B_dData_dList.dtp_unpack n) with
-  | B_dData_dList.C_List_Nil -> false
-  | B_dData_dList.C_List__x58__x58_ (dtb__87, dtb__88) -> (if (dtb__87 >= 97) then (dtb__87 <= 122) else false)
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 166 "Vuna/Compiler/Elab/Sig.vuna"
+# 250 "Vuna/Compiler/Elab/Sig.vuna"
 let v_addLowerName = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr) -> (match mc1 with
-  | Frontend_dAst.C_Expr_EInterp (dtb__89, dtb__90) -> mc0
-  | Frontend_dAst.C_Expr_EDo (dtb__91, dtb__92) -> mc0
-  | Frontend_dAst.C_Expr_ERecUpdate (dtb__93, dtb__94, dtb__95) -> mc0
-  | Frontend_dAst.C_Expr_ERecord (dtb__96, dtb__97, dtb__98) -> mc0
-  | Frontend_dAst.C_Expr_EField (dtb__99, dtb__100, dtb__101) -> mc0
-  | Frontend_dAst.C_Expr_EIf (dtb__102, dtb__103, dtb__104, dtb__105) -> mc0
-  | Frontend_dAst.C_Expr_ECase (dtb__106, dtb__107, dtb__108) -> mc0
-  | Frontend_dAst.C_Expr_ELet (dtb__109, dtb__110, dtb__111, dtb__112) -> mc0
-  | Frontend_dAst.C_Expr_EPi (dtb__113, dtb__114, dtb__115, dtb__116, dtb__117, dtb__118) -> mc0
-  | Frontend_dAst.C_Expr_EApp (dtb__119, dtb__120, dtb__121) -> mc0
-  | Frontend_dAst.C_Expr_ELam (dtb__122, dtb__123, dtb__124) -> mc0
-  | Frontend_dAst.C_Expr_EFloat (dtb__125, dtb__126) -> mc0
-  | Frontend_dAst.C_Expr_EStr (dtb__127, dtb__128) -> mc0
-  | Frontend_dAst.C_Expr_EInt (dtb__129, dtb__130) -> mc0
-  | Frontend_dAst.C_Expr_EVar (dtb__131, dtb__132) -> (if (if (v_isLowerIdent dtb__131) then (B_dData_dBool.v_not (Base_dSource.v_containsDot dtb__131)) else false) then (B_dData_dList.C_List__x58__x58_ (dtb__131, mc0)) else mc0)
+  | Frontend_dAst.C_Expr_EInterp (dtb__99, dtb__100) -> mc0
+  | Frontend_dAst.C_Expr_EDo (dtb__101, dtb__102) -> mc0
+  | Frontend_dAst.C_Expr_ERecUpdate (dtb__103, dtb__104, dtb__105) -> mc0
+  | Frontend_dAst.C_Expr_ERecord (dtb__106, dtb__107, dtb__108) -> mc0
+  | Frontend_dAst.C_Expr_EField (dtb__109, dtb__110, dtb__111) -> mc0
+  | Frontend_dAst.C_Expr_EIf (dtb__112, dtb__113, dtb__114, dtb__115) -> mc0
+  | Frontend_dAst.C_Expr_ECase (dtb__116, dtb__117, dtb__118) -> mc0
+  | Frontend_dAst.C_Expr_ELet (dtb__119, dtb__120, dtb__121, dtb__122) -> mc0
+  | Frontend_dAst.C_Expr_EPi (dtb__123, dtb__124, dtb__125, dtb__126, dtb__127, dtb__128) -> mc0
+  | Frontend_dAst.C_Expr_EApp (dtb__129, dtb__130, dtb__131) -> mc0
+  | Frontend_dAst.C_Expr_ELam (dtb__132, dtb__133, dtb__134) -> mc0
+  | Frontend_dAst.C_Expr_EFloat (dtb__135, dtb__136) -> mc0
+  | Frontend_dAst.C_Expr_EStr (dtb__137, dtb__138) -> mc0
+  | Frontend_dAst.C_Expr_EInt (dtb__139, dtb__140) -> mc0
+  | Frontend_dAst.C_Expr_EVar (dtb__141, dtb__142) -> (if (Frontend_dName.v_isLowerVarName dtb__141) then (B_dData_dList.C_List__x58__x58_ (dtb__141, mc0)) else mc0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 160 "Vuna/Compiler/Elab/Sig.vuna"
+# 244 "Vuna/Compiler/Elab/Sig.vuna"
 let v_exprLowerVars = (fun (e : Frontend_dAst.t_Expr) -> (((Frontend_dAstWalk.v_foldExpr v_addLowerName) B_dData_dList.C_List_Nil) e))
 
-# 157 "Vuna/Compiler/Elab/Sig.vuna"
+# 241 "Vuna/Compiler/Elab/Sig.vuna"
 let v_lowerVarNames = (fun (e : Frontend_dAst.t_Expr) -> (B_dData_dList.v_nubNames (v_exprLowerVars e)))
 
-# 193 "Vuna/Compiler/Elab/Sig.vuna"
+# 271 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_dropName = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__133, dtb__134) -> (if (dtb__133 = mc0) then ((v_dropName mc0) dtb__134) else (B_dData_dList.C_List__x58__x58_ (dtb__133, ((v_dropName mc0) dtb__134))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__143, dtb__144) -> (if (dtb__143 = mc0) then ((v_dropName mc0) dtb__144) else (B_dData_dList.C_List__x58__x58_ (dtb__143, ((v_dropName mc0) dtb__144))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 189 "Vuna/Compiler/Elab/Sig.vuna"
+# 267 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_dropPiBound = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__135, dtb__136) -> ((v_dropPiBound ((v_dropName dtb__135) mc0)) dtb__136)
+  | B_dData_dList.C_List__x58__x58_ (dtb__145, dtb__146) -> ((v_dropPiBound ((v_dropName dtb__145) mc0)) dtb__146)
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 83 "Vuna/Compiler/Elab/Sig.vuna"
+# 80 "Vuna/Compiler/Elab/Sig.vuna"
 let v_freeNames = (fun (inScope : (string) -> bool) (ty : Frontend_dAst.t_Expr) -> ((v_keepOut inScope) ((v_dropPiBound (v_lowerVarNames ty)) (v_piBoundNames ty))))
 
-# 80 "Vuna/Compiler/Elab/Sig.vuna"
+# 77 "Vuna/Compiler/Elab/Sig.vuna"
 let v_quantifyTraitSig = (fun (inScope : (string) -> bool) (ty : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> (((v_quantify ((v_freeNames inScope) ty)) ty) sp))
 
-# 216 "Vuna/Compiler/Elab/Sig.vuna"
+# 294 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_kindDomains = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EApp (dtb__137, dtb__138, dtb__139) -> (let nd_uscrut4 = dtb__137 in (match nd_uscrut4 with
-  | Frontend_dAst.C_Expr_EVar (dtb__140, dtb__141) -> (if (dtb__140 = "->") then (let nd_uscrut7 = dtb__138 in (match nd_uscrut7 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__142, dtb__143) -> (match dtb__143 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__144, dtb__145) -> (B_dData_dList.C_List__x58__x58_ (dtb__142, (v_kindDomains dtb__144)))
+  | Frontend_dAst.C_Expr_EApp (dtb__147, dtb__148, dtb__149) -> (let nd_uscrut4 = dtb__147 in (match nd_uscrut4 with
+  | Frontend_dAst.C_Expr_EVar (dtb__150, dtb__151) -> (if (dtb__150 = "->") then (let nd_uscrut7 = dtb__148 in (match nd_uscrut7 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__152, dtb__153) -> (match dtb__153 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__154, dtb__155) -> (B_dData_dList.C_List__x58__x58_ (dtb__152, (v_kindDomains dtb__154)))
   | _ -> B_dData_dList.C_List_Nil
 )
   | _ -> B_dData_dList.C_List_Nil
 )) else B_dData_dList.C_List_Nil)
   | _ -> B_dData_dList.C_List_Nil
 ))
-  | Frontend_dAst.C_Expr_EPi (dtb__146, dtb__147, dtb__148, dtb__149, dtb__150, dtb__151) -> (B_dData_dList.C_List__x58__x58_ (dtb__149, (v_kindDomains dtb__150)))
+  | Frontend_dAst.C_Expr_EPi (dtb__156, dtb__157, dtb__158, dtb__159, dtb__160, dtb__161) -> (B_dData_dList.C_List__x58__x58_ (dtb__159, (v_kindDomains dtb__160)))
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 206 "Vuna/Compiler/Elab/Sig.vuna"
+# 284 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_dataParamKindTbl = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__152, dtb__153) -> (match dtb__152 with
-  | Frontend_dAst.C_Decl_DData (dtb__154, dtb__155, dtb__156, dtb__157, dtb__158, dtb__159, dtb__160, dtb__161, dtb__162, dtb__163) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__154; B_dData_dPair.f_Pair_second = (v_kindDomains dtb__156) }, (v_dataParamKindTbl dtb__153)))
-  | _ -> (v_dataParamKindTbl dtb__153)
+  | B_dData_dList.C_List__x58__x58_ (dtb__162, dtb__163) -> (match dtb__162 with
+  | Frontend_dAst.C_Decl_DData (dtb__164, dtb__165, dtb__166, dtb__167, dtb__168, dtb__169, dtb__170, dtb__171, dtb__172, dtb__173) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__164; B_dData_dPair.f_Pair_second = (v_kindDomains dtb__166) }, (v_dataParamKindTbl dtb__163)))
+  | _ -> (v_dataParamKindTbl dtb__163)
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 256 "Vuna/Compiler/Elab/Sig.vuna"
+# 308 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_lookupParamKinds = (fun (mc0 : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__164, dtb__165) -> (match dtb__164 with
-  | { B_dData_dPair.f_Pair_first = dtb__166; B_dData_dPair.f_Pair_second = dtb__167 } -> (if (dtb__166 = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__167)) else ((v_lookupParamKinds dtb__165) mc1))
+  | B_dData_dList.C_List__x58__x58_ (dtb__174, dtb__175) -> (match dtb__174 with
+  | { B_dData_dPair.f_Pair_first = dtb__176; B_dData_dPair.f_Pair_second = dtb__177 } -> (if (dtb__176 = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__177)) else ((v_lookupParamKinds dtb__175) mc1))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 264 "Vuna/Compiler/Elab/Sig.vuna"
+# 316 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_zipArgKindsGo = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__168, dtb__169) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__170, dtb__171) -> (match dtb__170 with
-  | Frontend_dAst.C_Expr_EVar (dtb__172, dtb__173) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__172; B_dData_dPair.f_Pair_second = dtb__168 }, ((v_zipArgKindsGo dtb__169) dtb__171)))
-  | _ -> ((v_zipArgKindsGo dtb__169) dtb__171)
+  | B_dData_dList.C_List__x58__x58_ (dtb__178, dtb__179) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__180, dtb__181) -> (match dtb__180 with
+  | Frontend_dAst.C_Expr_EVar (dtb__182, dtb__183) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__182; B_dData_dPair.f_Pair_second = dtb__178 }, ((v_zipArgKindsGo dtb__179) dtb__181)))
+  | _ -> ((v_zipArgKindsGo dtb__179) dtb__181)
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
@@ -240,126 +280,152 @@ let[@tail_mod_cons] rec v_zipArgKindsGo = (fun (mc0 : Frontend_dAst.t_Expr B_dDa
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 260 "Vuna/Compiler/Elab/Sig.vuna"
+# 312 "Vuna/Compiler/Elab/Sig.vuna"
 let v_zipArgKinds = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__174) -> ((v_zipArgKindsGo dtb__174) mc1)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__184) -> ((v_zipArgKindsGo dtb__184) mc1)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 237 "Vuna/Compiler/Elab/Sig.vuna"
-let v_addArgKinds = (fun (mc0 : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc2 : Frontend_dAst.t_Expr) -> (match mc2 with
-  | Frontend_dAst.C_Expr_EInterp (dtb__175, dtb__176) -> mc1
-  | Frontend_dAst.C_Expr_EDo (dtb__177, dtb__178) -> mc1
-  | Frontend_dAst.C_Expr_ERecUpdate (dtb__179, dtb__180, dtb__181) -> mc1
-  | Frontend_dAst.C_Expr_ERecord (dtb__182, dtb__183, dtb__184) -> mc1
-  | Frontend_dAst.C_Expr_EField (dtb__185, dtb__186, dtb__187) -> mc1
-  | Frontend_dAst.C_Expr_EIf (dtb__188, dtb__189, dtb__190, dtb__191) -> mc1
-  | Frontend_dAst.C_Expr_ECase (dtb__192, dtb__193, dtb__194) -> mc1
-  | Frontend_dAst.C_Expr_ELet (dtb__195, dtb__196, dtb__197, dtb__198) -> mc1
-  | Frontend_dAst.C_Expr_EPi (dtb__199, dtb__200, dtb__201, dtb__202, dtb__203, dtb__204) -> mc1
-  | Frontend_dAst.C_Expr_EApp (dtb__205, dtb__206, dtb__207) -> (match dtb__205 with
-  | Frontend_dAst.C_Expr_EVar (dtb__208, dtb__209) -> ((B_dData_dList.v_append ((v_zipArgKinds ((v_lookupParamKinds mc0) dtb__208)) dtb__206)) mc1)
+# 142 "Vuna/Compiler/Elab/Sig.vuna"
+let v_scanSigOne = (fun (mc0 : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : t_SigScan) (mc2 : Frontend_dAst.t_Expr) -> (match mc2 with
+  | Frontend_dAst.C_Expr_EApp (dtb__185, dtb__186, dtb__187) -> (match dtb__185 with
+  | Frontend_dAst.C_Expr_EVar (dtb__188, dtb__189) -> (let kinds = ((v_zipArgKinds ((v_lookupParamKinds mc0) dtb__188)) dtb__186) in { mc1 with f_SigScan_ssArityList = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__188; B_dData_dPair.f_Pair_second = (B_dData_dList.v_length dtb__186) }, (mc1).f_SigScan_ssArityList)); f_SigScan_ssArgKindList = ((B_dData_dList.v_append kinds) (mc1).f_SigScan_ssArgKindList) })
   | _ -> mc1
 )
-  | Frontend_dAst.C_Expr_ELam (dtb__210, dtb__211, dtb__212) -> mc1
-  | Frontend_dAst.C_Expr_EFloat (dtb__213, dtb__214) -> mc1
-  | Frontend_dAst.C_Expr_EStr (dtb__215, dtb__216) -> mc1
-  | Frontend_dAst.C_Expr_EInt (dtb__217, dtb__218) -> mc1
-  | Frontend_dAst.C_Expr_EVar (dtb__219, dtb__220) -> mc1
+  | Frontend_dAst.C_Expr_EInterp (dtb__190, dtb__191) -> mc1
+  | Frontend_dAst.C_Expr_EDo (dtb__192, dtb__193) -> mc1
+  | Frontend_dAst.C_Expr_ERecUpdate (dtb__194, dtb__195, dtb__196) -> mc1
+  | Frontend_dAst.C_Expr_ERecord (dtb__197, dtb__198, dtb__199) -> mc1
+  | Frontend_dAst.C_Expr_EField (dtb__200, dtb__201, dtb__202) -> mc1
+  | Frontend_dAst.C_Expr_EIf (dtb__203, dtb__204, dtb__205, dtb__206) -> mc1
+  | Frontend_dAst.C_Expr_ECase (dtb__207, dtb__208, dtb__209) -> mc1
+  | Frontend_dAst.C_Expr_ELet (dtb__210, dtb__211, dtb__212, dtb__213) -> mc1
+  | Frontend_dAst.C_Expr_EPi (dtb__214, dtb__215, dtb__216, dtb__217, dtb__218, dtb__219) -> mc1
+  | Frontend_dAst.C_Expr_ELam (dtb__220, dtb__221, dtb__222) -> mc1
+  | Frontend_dAst.C_Expr_EFloat (dtb__223, dtb__224) -> mc1
+  | Frontend_dAst.C_Expr_EStr (dtb__225, dtb__226) -> mc1
+  | Frontend_dAst.C_Expr_EInt (dtb__227, dtb__228) -> mc1
+  | Frontend_dAst.C_Expr_EVar (dtb__229, dtb__230) -> (if (Frontend_dName.v_isLowerVarName dtb__229) then { mc1 with f_SigScan_ssLower = (B_dData_dList.C_List__x58__x58_ (dtb__229, (mc1).f_SigScan_ssLower)) } else mc1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 234 "Vuna/Compiler/Elab/Sig.vuna"
-let v_argParamKinds = (fun (tbl : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) -> (((Frontend_dAstWalk.v_foldExpr (v_addArgKinds tbl)) B_dData_dList.C_List_Nil) e))
+# 131 "Vuna/Compiler/Elab/Sig.vuna"
+let v_scanSigExprs = (fun (paramKinds : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (exprs : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (v_sigScanTblOf (((v_foldExprList (v_scanSigOne paramKinds)) v_emptySigScan) exprs)))
 
-# 231 "Vuna/Compiler/Elab/Sig.vuna"
-let v_argParamKindsIn = (fun (tbl : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (exprs : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((B_dData_dList.v_concatMap (v_argParamKinds tbl)) exprs))
+# 96 "Vuna/Compiler/Elab/Sig.vuna"
+let v_quantifyTopKinds = (fun (names : string B_dData_dList.t_List) (sigExpr : Frontend_dAst.t_Expr) (e : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> (let scan = ((v_scanSigExprs B_dData_dList.C_List_Nil) (B_dData_dList.C_List__x58__x58_ (sigExpr, B_dData_dList.C_List_Nil))) in (((((v_quantifyTopKindsWith (fun (_u : string) -> B_dData_dMaybe.C_Maybe_Nothing)) names) scan) e) sp)))
 
-# 291 "Vuna/Compiler/Elab/Sig.vuna"
+# 343 "Vuna/Compiler/Elab/Sig.vuna"
 let v_modulePrefixOf = (fun (name : string) -> (match (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name)) with
-  | { B_dData_dPair.f_Pair_first = dtb__221; B_dData_dPair.f_Pair_second = dtb__222 } -> (Base_dSource.v_joinDots dtb__221)
+  | { B_dData_dPair.f_Pair_first = dtb__231; B_dData_dPair.f_Pair_second = dtb__232 } -> (Base_dSource.v_joinDots dtb__231)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 282 "Vuna/Compiler/Elab/Sig.vuna"
+# 334 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_filterNamesInModule = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__223, dtb__224) -> (if ((v_modulePrefixOf dtb__223) = (v_modulePrefixOf mc0)) then (B_dData_dList.C_List__x58__x58_ (dtb__223, ((v_filterNamesInModule mc0) dtb__224))) else ((v_filterNamesInModule mc0) dtb__224))
+  | B_dData_dList.C_List__x58__x58_ (dtb__233, dtb__234) -> (if ((v_modulePrefixOf dtb__233) = (v_modulePrefixOf mc0)) then (B_dData_dList.C_List__x58__x58_ (dtb__233, ((v_filterNamesInModule mc0) dtb__234))) else ((v_filterNamesInModule mc0) dtb__234))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 311 "Vuna/Compiler/Elab/Sig.vuna"
+# 363 "Vuna/Compiler/Elab/Sig.vuna"
 let v_qualifiedKey = (fun (prefix : string) (name : string) -> (String.concat "" [prefix; "\t"; name]))
 
-# 305 "Vuna/Compiler/Elab/Sig.vuna"
+# 357 "Vuna/Compiler/Elab/Sig.vuna"
 let v_qualifiedBannedTbl = (fun (defined : string B_dData_dList.t_List) -> ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = ((v_qualifiedKey (v_modulePrefixOf n)) n); B_dData_dPair.f_Pair_second = true })) defined)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)))
 
-# 358 "Vuna/Compiler/Elab/Sig.vuna"
-let rec v_paramKindOf = (fun (mc0 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__225, dtb__226) -> (match dtb__225 with
-  | { B_dData_dPair.f_Pair_first = dtb__227; B_dData_dPair.f_Pair_second = dtb__228 } -> (if (dtb__227 = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__228)) else ((v_paramKindOf dtb__226) mc1))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+# 403 "Vuna/Compiler/Elab/Sig.vuna"
+let v_kindOverrideOf = (fun (memberOverrides : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (scan : t_SigScanTbl) (n : string) -> (match ((v_memberDomainOf memberOverrides) n) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__235) -> (B_dData_dMaybe.C_Maybe_Just (dtb__235))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_sigArgKindOf scan) n)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 352 "Vuna/Compiler/Elab/Sig.vuna"
-let v_kindOverrideOf = (fun (memberOverrides : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (argOverrides : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (n : string) -> (match ((v_memberDomainOf memberOverrides) n) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__229) -> (B_dData_dMaybe.C_Maybe_Just (dtb__229))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_paramKindOf argOverrides) n)
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 362 "Vuna/Compiler/Elab/Sig.vuna"
+# 409 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_keepOutQualified = (fun (mc0 : string) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc3 : string B_dData_dList.t_List) -> (match mc3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__230, dtb__231) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__230) mc2) then ((((v_keepOutQualified mc0) mc1) mc2) dtb__231) else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((v_qualifiedKey mc0) dtb__230)) mc1) then ((((v_keepOutQualified mc0) mc1) mc2) dtb__231) else (B_dData_dList.C_List__x58__x58_ (dtb__230, ((((v_keepOutQualified mc0) mc1) mc2) dtb__231)))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__236, dtb__237) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__236) mc2) then ((((v_keepOutQualified mc0) mc1) mc2) dtb__237) else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((v_qualifiedKey mc0) dtb__236)) mc1) then ((((v_keepOutQualified mc0) mc1) mc2) dtb__237) else (B_dData_dList.C_List__x58__x58_ (dtb__236, ((((v_keepOutQualified mc0) mc1) mc2) dtb__237)))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 315 "Vuna/Compiler/Elab/Sig.vuna"
+# 367 "Vuna/Compiler/Elab/Sig.vuna"
 let v_quantifyTopSigCached = (fun (prefix : string) (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (preludeBanned : (string, bool) B_dContainer_dHashMap.t_HashMap) (ty : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> ((((v_quantifyTopKinds ((((v_keepOutQualified prefix) banned) preludeBanned) ((v_freeNames (fun (n : string) -> false)) ty))) ty) ty) sp))
 
-# 326 "Vuna/Compiler/Elab/Sig.vuna"
-let v_quantifyTopSigCtxCached = (fun (prefix : string) (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (preludeBanned : (string, bool) B_dContainer_dHashMap.t_HashMap) (ctx : Frontend_dAst.t_Expr B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> (let scanExprs = ((B_dData_dList.v_append ctx) (B_dData_dList.C_List__x58__x58_ (ty, B_dData_dList.C_List_Nil))) in (let lower = (B_dData_dList.v_nubNames ((B_dData_dList.v_append ((B_dData_dList.v_concatMap v_exprLowerVars) ctx)) (v_exprLowerVars ty))) in (let names = ((((v_keepOutQualified prefix) banned) preludeBanned) ((v_dropPiBound lower) (v_piBoundNames ty))) in (let overrides = (v_memberDomainOverrides ctx) in (((((v_quantifyTopKindsWith (v_memberDomainOf overrides)) names) scanExprs) ty) sp))))))
+# 378 "Vuna/Compiler/Elab/Sig.vuna"
+let v_quantifyTopSigCtxCached = (fun (prefix : string) (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (preludeBanned : (string, bool) B_dContainer_dHashMap.t_HashMap) (ctx : Frontend_dAst.t_Expr B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> (let scan = ((v_scanSigExprs B_dData_dList.C_List_Nil) ((B_dData_dList.v_append ctx) (B_dData_dList.C_List__x58__x58_ (ty, B_dData_dList.C_List_Nil)))) in (let lower = (B_dData_dList.v_nubNames (scan).f_SigScanTbl_stLower) in (let names = ((((v_keepOutQualified prefix) banned) preludeBanned) ((v_dropPiBound lower) (v_piBoundNames ty))) in (let overrides = (v_memberDomainOverrides ctx) in (((((v_quantifyTopKindsWith (v_memberDomainOf overrides)) names) scan) ty) sp))))))
 
-# 341 "Vuna/Compiler/Elab/Sig.vuna"
-let v_quantifyTopSigCtxCachedKinds = (fun (prefix : string) (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (preludeBanned : (string, bool) B_dContainer_dHashMap.t_HashMap) (paramKinds : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (ctx : Frontend_dAst.t_Expr B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> (let scanExprs = ((B_dData_dList.v_append ctx) (B_dData_dList.C_List__x58__x58_ (ty, B_dData_dList.C_List_Nil))) in (let lower = (B_dData_dList.v_nubNames ((B_dData_dList.v_append ((B_dData_dList.v_concatMap v_exprLowerVars) ctx)) (v_exprLowerVars ty))) in (let names = ((((v_keepOutQualified prefix) banned) preludeBanned) ((v_dropPiBound lower) (v_piBoundNames ty))) in (let memberOverrides = (v_memberDomainOverrides ctx) in (let argOverrides = ((v_argParamKindsIn paramKinds) scanExprs) in (((((v_quantifyTopKindsWith ((v_kindOverrideOf memberOverrides) argOverrides)) names) scanExprs) ty) sp)))))))
+# 393 "Vuna/Compiler/Elab/Sig.vuna"
+let v_quantifyTopSigCtxCachedKinds = (fun (prefix : string) (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (preludeBanned : (string, bool) B_dContainer_dHashMap.t_HashMap) (paramKinds : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (ctx : Frontend_dAst.t_Expr B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> (let scan = ((v_scanSigExprs paramKinds) ((B_dData_dList.v_append ctx) (B_dData_dList.C_List__x58__x58_ (ty, B_dData_dList.C_List_Nil)))) in (let lower = (B_dData_dList.v_nubNames (scan).f_SigScanTbl_stLower) in (let names = ((((v_keepOutQualified prefix) banned) preludeBanned) ((v_dropPiBound lower) (v_piBoundNames ty))) in (let memberOverrides = (v_memberDomainOverrides ctx) in (((((v_quantifyTopKindsWith ((v_kindOverrideOf memberOverrides) scan)) names) scan) ty) sp))))))
 
-# 372 "Vuna/Compiler/Elab/Sig.vuna"
+# 419 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_keepOutTbl = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__232, dtb__233) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__232) mc0) then ((v_keepOutTbl mc0) dtb__233) else (B_dData_dList.C_List__x58__x58_ (dtb__232, ((v_keepOutTbl mc0) dtb__233))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__238, dtb__239) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__238) mc0) then ((v_keepOutTbl mc0) dtb__239) else (B_dData_dList.C_List__x58__x58_ (dtb__238, ((v_keepOutTbl mc0) dtb__239))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 199 "Vuna/Compiler/Elab/Sig.vuna"
+# 277 "Vuna/Compiler/Elab/Sig.vuna"
 let v_quantifyTopSig = (fun (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (ty : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> ((((v_quantifyTopKinds ((v_keepOutTbl banned) ((v_freeNames (fun (n : string) -> false)) ty))) ty) ty) sp))
 
-# 377 "Vuna/Compiler/Elab/Sig.vuna"
+# 424 "Vuna/Compiler/Elab/Sig.vuna"
 let v_topPreludeNames = ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ("Type", (B_dData_dList.C_List__x58__x58_ ("->", (B_dData_dList.C_List__x58__x58_ ("_", B_dData_dList.C_List_Nil))))))) ((B_dData_dList.v_append Base_dIntrinsics.v_typeIntrinsicNames) Base_dIntrinsics.v_preludeValueNames))
 
-# 273 "Vuna/Compiler/Elab/Sig.vuna"
+# 325 "Vuna/Compiler/Elab/Sig.vuna"
 let v_topQuantBanned = (fun (defined : string B_dData_dList.t_List) -> (B_dContainer_dHashMap.v_ofNames ((B_dData_dList.v_append defined) v_topPreludeNames)))
 
-# 279 "Vuna/Compiler/Elab/Sig.vuna"
+# 331 "Vuna/Compiler/Elab/Sig.vuna"
 let v_bannedForModule = (fun (sigName : string) (defined : string B_dData_dList.t_List) -> (v_topQuantBanned ((v_filterNamesInModule sigName) defined)))
 
-# 381 "Vuna/Compiler/Elab/Sig.vuna"
+# 428 "Vuna/Compiler/Elab/Sig.vuna"
 let rec v_definedNames = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__234, dtb__235) -> (let nd_uscrut4 = dtb__234 in (match nd_uscrut4 with
-  | Frontend_dAst.C_Decl_DInstance (dtb__236, dtb__237, dtb__238, dtb__239) -> (v_definedNames dtb__235)
-  | Frontend_dAst.C_Decl_DTrait (dtb__240, dtb__241, dtb__242, dtb__243, dtb__244) -> (v_definedNames dtb__235)
-  | Frontend_dAst.C_Decl_DRecord (dtb__245, dtb__246, dtb__247, dtb__248, dtb__249, dtb__250, dtb__251) -> (v_definedNames dtb__235)
-  | Frontend_dAst.C_Decl_DFun (dtb__252, dtb__253, dtb__254, dtb__255) -> (B_dData_dList.C_List__x58__x58_ (dtb__252, (v_definedNames dtb__235)))
-  | Frontend_dAst.C_Decl_DSig (dtb__256, dtb__257, dtb__258, dtb__259) -> (v_definedNames dtb__235)
-  | Frontend_dAst.C_Decl_DExtern (dtb__260, dtb__261, dtb__262, dtb__263) -> (B_dData_dList.C_List__x58__x58_ (dtb__260, (v_definedNames dtb__235)))
-  | Frontend_dAst.C_Decl_DAxiom (dtb__264, dtb__265, dtb__266) -> (B_dData_dList.C_List__x58__x58_ (dtb__264, (v_definedNames dtb__235)))
-  | Frontend_dAst.C_Decl_DData (dtb__267, dtb__268, dtb__269, dtb__270, dtb__271, dtb__272, dtb__273, dtb__274, dtb__275, dtb__276) -> (v_definedNames dtb__235)
+  | B_dData_dList.C_List__x58__x58_ (dtb__240, dtb__241) -> (let nd_uscrut4 = dtb__240 in (match nd_uscrut4 with
+  | Frontend_dAst.C_Decl_DInstance (dtb__242, dtb__243, dtb__244, dtb__245) -> (v_definedNames dtb__241)
+  | Frontend_dAst.C_Decl_DTrait (dtb__246, dtb__247, dtb__248, dtb__249, dtb__250) -> (v_definedNames dtb__241)
+  | Frontend_dAst.C_Decl_DRecord (dtb__251, dtb__252, dtb__253, dtb__254, dtb__255, dtb__256, dtb__257) -> (v_definedNames dtb__241)
+  | Frontend_dAst.C_Decl_DFun (dtb__258, dtb__259, dtb__260, dtb__261) -> (B_dData_dList.C_List__x58__x58_ (dtb__258, (v_definedNames dtb__241)))
+  | Frontend_dAst.C_Decl_DSig (dtb__262, dtb__263, dtb__264, dtb__265) -> (v_definedNames dtb__241)
+  | Frontend_dAst.C_Decl_DExtern (dtb__266, dtb__267, dtb__268, dtb__269) -> (B_dData_dList.C_List__x58__x58_ (dtb__266, (v_definedNames dtb__241)))
+  | Frontend_dAst.C_Decl_DAxiom (dtb__270, dtb__271, dtb__272) -> (B_dData_dList.C_List__x58__x58_ (dtb__270, (v_definedNames dtb__241)))
+  | Frontend_dAst.C_Decl_DData (dtb__273, dtb__274, dtb__275, dtb__276, dtb__277, dtb__278, dtb__279, dtb__280, dtb__281, dtb__282) -> (v_definedNames dtb__241)
   | _ -> failwith "DT: impossible branch"
 ))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 120 "Vuna/Compiler/Elab/Sig.vuna"
+let v_ssLower = (fun (p : t_SigScan) -> (match p with
+  | { f_SigScan_ssLower = dtb__283; f_SigScan_ssArityList = dtb__284; f_SigScan_ssArgKindList = dtb__285 } -> dtb__283
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 121 "Vuna/Compiler/Elab/Sig.vuna"
+let v_ssArityList = (fun (p : t_SigScan) -> (match p with
+  | { f_SigScan_ssLower = dtb__286; f_SigScan_ssArityList = dtb__287; f_SigScan_ssArgKindList = dtb__288 } -> dtb__287
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 122 "Vuna/Compiler/Elab/Sig.vuna"
+let v_ssArgKindList = (fun (p : t_SigScan) -> (match p with
+  | { f_SigScan_ssLower = dtb__289; f_SigScan_ssArityList = dtb__290; f_SigScan_ssArgKindList = dtb__291 } -> dtb__291
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 126 "Vuna/Compiler/Elab/Sig.vuna"
+let v_stLower = (fun (p : t_SigScanTbl) -> (match p with
+  | { f_SigScanTbl_stLower = dtb__292; f_SigScanTbl_stArity = dtb__293; f_SigScanTbl_stArgKind = dtb__294 } -> dtb__292
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 127 "Vuna/Compiler/Elab/Sig.vuna"
+let v_stArity = (fun (p : t_SigScanTbl) -> (match p with
+  | { f_SigScanTbl_stLower = dtb__295; f_SigScanTbl_stArity = dtb__296; f_SigScanTbl_stArgKind = dtb__297 } -> dtb__296
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 128 "Vuna/Compiler/Elab/Sig.vuna"
+let v_stArgKind = (fun (p : t_SigScanTbl) -> (match p with
+  | { f_SigScanTbl_stLower = dtb__298; f_SigScanTbl_stArity = dtb__299; f_SigScanTbl_stArgKind = dtb__300 } -> dtb__300
   | _ -> failwith "DT: impossible branch"
 ))
