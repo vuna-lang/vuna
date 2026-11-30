@@ -65,7 +65,7 @@ mkProject imports =
     []
     []
     []
-    [Module "L.A.One" "p" (map mkImport imports) [] [] [] [] [] [] emptyIndex emptyFixityFacts]
+    [Module "L.A.One" "p" (map mkImport imports) [] [] [] [] [] [] emptyIndex emptyFixityFacts False]
     "p"
     []
     "main"
