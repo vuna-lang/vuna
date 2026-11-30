@@ -14,9 +14,12 @@ import Base.Trait.Ord
 import Base.Trait.Show
 
 -- | 有序持久集合；构造器不导出。
-export record TreeSet a where
-  -- | 底层有序映射；每个成员都映射到 `MkUnit`。
-  treeSetMap : TreeMap a Unit
+export newtype TreeSet a : Type where
+  TreeSet : TreeMap a Unit -> TreeSet a
+
+-- | 底层有序映射（恒等投影）。
+export treeSetMap : TreeSet a -> TreeMap a Unit
+treeSetMap (TreeSet m) = m
 
 -- | 空集合。
 export empty : TreeSet a
