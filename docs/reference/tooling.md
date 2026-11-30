@@ -10,7 +10,8 @@ flag 词汇、帮助与建议、退出码总表、`vuna dev` 边界）见 [cli.m
 ## 0. 树内开发循环（改工具链 / 插件时）
 
 改 `packages/{cli,toolchain,dev,target-native,target-wasm}` 有两条循环：Nix 侧每个插件一个
-派生 + 一份 `vuna-store` 接口预热（`nix build .#vuna` 只重建改动的插件与安装拷贝）；树内
+派生，库包各自一个派生并接成 store 链，`vuna-store` 把它们组装成插件构建用的接口快照
+（`nix build .#vuna` 只重建改动的插件与安装拷贝）；树内
 `nix/tools/dev-loop.sh` 则不经 Nix，直接用宿主对象库。后者用当前工作树源码构建出的 stage 1
 编译器增量构建指定包，再组装
 `VUNA_BASE` / `VUNA_EXEC_PATH`（以及 `VUNA_WASM_RUNNER`）把命令交给
@@ -56,7 +57,8 @@ Nix 侧（同一台机，`nix build .#vuna`，含安装拷贝；改的同样是�
 | 改 compiler（stage 1 + 预热 + 全部插件） | ~80 s |
 
 旧的整包派生是 ~105 s，且任何改动都整包重建；现在改一个插件只重建它的派生。冷全量变快
-来自两点：`vuna-store` 只算一次接口，插件派生彼此独立、可以并行构建。
+来自两点：库包的接口由各自的派生算一次、`vuna-store` 只做组装与 `compiler` / `web-cli`
+两条 check，插件派生彼此独立、可以并行构建。
 
 ## 1. `vuna goal`：洞目标与上下文
 

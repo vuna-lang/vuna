@@ -93,8 +93,9 @@ $VUNA_STORE/                       # 唯一根：VUNA_STORE → XDG → ~/.vuna/
 - 并发安全由既有机制承担：单文件对象用原子写，roots 只追加；
 - 代价：`vuna store clean --store` / `vuna store gc` 是**全局操作**，任一 worktree 执行都会影响
   所有使用者（只影响命中率，不影响正确性）。不要在别人构建时跑 `clean --store`。
-- Nix 里不共享可变 store：`packages.vuna-store` 先把依赖包 `check` 成只读快照，每个插件
-  派生把它拷进自己的 `$TMPDIR` 再构建——读到的对象跨派生复用，写只落在各自的副本上。
+- Nix 里不共享可变 store：每个库包派生把自己 `check` 成只读快照，`packages.vuna-store`
+  组装这些快照；每个插件派生把它拷进自己的 `$TMPDIR` 再构建——读到的对象跨派生复用，
+  写只落在各自的副本上。
 
 必须隔离的几类（理由都不是权限，而是判据/口径）：
 

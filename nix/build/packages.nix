@@ -90,8 +90,13 @@ let
       throw "nix/build/packages.nix: storeDeps 与 vuna.toml 派生集合不一致：${
         builtins.toJSON { inherit storeOrder libDirs; }
       }";
-  # plugin-kit 的包状态由 `vuna-lib-plugin-kit` 提供，聚合派生里不再重复 check。
-  storeBuildDeps = builtins.filter (d: d != "plugin-kit") storeDeps;
+  # 单独派生的库包（其余库包由 `vuna-store` 组装时 check）。
+  # `compiler` 的产物就是 stage1 自身，`web-cli` 依赖它，两者不做通用库派生。
+  aggregateDirs = [
+    "compiler"
+    "web-cli"
+  ];
+  libPkgDirs = builtins.filter (d: !(builtins.elem d aggregateDirs)) storeDeps;
 
   # 源码输入过滤：flake 的 `self` 是整棵树，`${../../packages/x}` 会让任何改动都失效。
   # 每个派生只拿「本包 + 传递依赖」的 lib / app / vuna.toml，各自得到独立的 store 路径：
@@ -176,15 +181,16 @@ let
     '';
   };
 
-  # 单个库包派生：对该包做一次 check，把包状态（接口 / 模块顺序 / 包身份）留在
-  # `$out/store`。包状态按地址寻址，下游派生把它拷进自己的 `$TMPDIR` 就能直接复用，
-  # 不需要额外身份；改一个库包只重建它自己的派生与依赖它的派生。
+  # 单个库包派生：先接上直接依赖的包状态，再对该包做一次 check，把完整包状态
+  # （接口 / 模块顺序 / 包身份）留在 `$out/store`。包状态按地址寻址，下游派生把它
+  # 拷进自己的 `$TMPDIR` 就能直接复用；改一个库包只重建它和依赖它的派生。
   mkLib =
     {
       name,
       pkg,
       dir,
       deps,
+      stores ? [ ],
       description,
     }:
     pkgs.runCommand name
@@ -203,25 +209,41 @@ let
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_STORE="$TMPDIR/vuna-store"
         mkdir -p "$VUNA_PKG_STATE"
+        ${lib.concatMapStringsSep "\n" (
+          s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
+        ) stores}
+        chmod -R u+w "$VUNA_PKG_STATE"
         ${vuna-compiler}/bin/vuna-compiler check "packages/${dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
         cp ${vuna-compiler}/cache-tag "$out/cache-tag"
         if [ -f ${vuna-compiler}/build-id ]; then cp ${vuna-compiler}/build-id "$out/build-id"; fi
       '';
 
-  vuna-lib-plugin-kit = mkLib {
-    name = "vuna-lib-plugin-kit-${version}";
-    pkg = "vuna-plugin-kit";
-    dir = "plugin-kit";
-    deps = pkgDeps.plugin-kit;
-    description = "vuna command-surface protocol (package state for plugin builds)";
-  };
+  # 库包派生图：store 输入取 manifest 的直接依赖（每个依赖派生已含自己的闭包）。
+  libPkgs = builtins.listToAttrs (
+    map (d: {
+      name = d;
+      value = mkLib {
+        name = "vuna-lib-${d}-${version}";
+        pkg = graph.nameOf.${d};
+        dir = d;
+        deps = pkgDeps.${d};
+        stores = map (x: libPkgs.${x}) (builtins.filter (x: builtins.elem x libPkgDirs) graph.direct.${d});
+        description = "vuna library ${graph.nameOf.${d}} (package state for plugin builds)";
+      };
+    }) libPkgDirs
+  );
+  libOutputs = builtins.listToAttrs (
+    map (d: {
+      name = "vuna-lib-${d}";
+      value = libPkgs.${d};
+    }) libPkgDirs
+  );
 
-  # 预热对象库：对「插件构建会当依赖读」的包逐个 check，写出接口 / 模块顺序 / 包身份。
-  # 插件派生把这份包状态拷进自己的 $TMPDIR 再构建；没有预热时每个插件都会把同一份依赖
-  # 闭包重新精化一遍（同机实测：toolchain 冷构建 71 s → 预热后 36 s）。接口按地址寻址，
-  # 跨派生复用不需要额外身份；缺对象只影响命中率。
-  # plugin-kit 由 `vuna-lib-plugin-kit` 单独构建：这里拷它的包状态，跳过重复 check。
+  # 预热对象库：接上全部库包派生的包状态，再 check stage1 身份相关的
+  # `compiler` / `web-cli`。插件派生把这份包状态拷进自己的 $TMPDIR 再构建；没有预热时
+  # 每个插件都会把同一份依赖闭包重新精化一遍（同机实测：toolchain 冷构建 71 s → 预热后 36 s）。
+  # 接口按地址寻址，跨派生复用不需要额外身份；缺对象只影响命中率。
   vuna-store =
     pkgs.runCommand "vuna-store-${version}"
       {
@@ -237,11 +259,13 @@ let
         # 接口落盘在 `VUNA_PKG_STATE/iface/`；预热产物直接就是一份可拷贝的包状态目录。
         export VUNA_PKG_STATE="$out/store"
         export VUNA_STORE="$TMPDIR/vuna-store"
-        # 先接上 plugin-kit 派生写出的包状态，循环里不再 check 它。
-        cp -a --reflink=auto ${vuna-lib-plugin-kit}/store/. "$out/store/"
+        # 接上每个库包派生的包状态；store 里的接口地址跨派生一致。
+        ${lib.concatMapStringsSep "\n" (
+          d: ''cp -a --reflink=auto --no-preserve=mode ${libPkgs.${d}}/store/. "$out/store/"''
+        ) libPkgDirs}
         chmod -R u+w "$out/store"
         # 依赖在前：后面的 check 读得到前面的接口与模块顺序。
-        for pkg in ${lib.concatStringsSep " " storeBuildDeps}; do
+        for pkg in ${lib.concatStringsSep " " aggregateDirs}; do
           ${vuna-compiler}/bin/vuna-compiler check "packages/$pkg"
         done
       '';
@@ -847,7 +871,6 @@ in
   inherit
     vuna
     vuna-store
-    vuna-lib-plugin-kit
     vuna-cli
     vuna-toolchain
     vuna-dev
@@ -868,3 +891,4 @@ in
     ci
     ;
 }
+// libOutputs
