@@ -12,8 +12,8 @@
 # 单个 2.6k 节点的定义被访问 2.4 亿次，codegen 从 12 s 涨到 648 s 而产物规模不变
 # （`docs/reference/native-selfhost.md`）。产物规模的漂移由 `native-artifact` 守。
 #
-# 每档独立空 `VUNA_STORE` + 独立 `VUNA_PKG_STATE`：宿主热库会把接口与 split 产物
-# 直接复用，读数变成缓存命中时间。`VUNA_CODEGEN_BUDGET_RATIO`（毫秒整数，默认 3000）
+# 每档独立空 `VUNA_PKG_STATE`：宿主热状态会把接口与 split 产物直接复用，读数变成缓存
+# 命中时间。`VUNA_CODEGEN_BUDGET_RATIO`（毫秒整数，默认 3000）
 # 与 `VUNA_CODEGEN_BUDGET_TIMEOUT`（秒，默认 300）可覆盖。
 set -eu
 out=${1:?usage: native-codegen-budget.sh OUT}
@@ -33,7 +33,7 @@ measure() { # bin target dest tag -> ms
   d=$(mktemp -d "$work/m.XXXXXX")
   t0=$(date +%s%3N)
   rc=0
-  VUNA_PKG_STATE="$d/pkg" VUNA_STORE="$d/store" TMPDIR="$d" timeout "$LIMIT" \
+  VUNA_PKG_STATE="$d/pkg" TMPDIR="$d" timeout "$LIMIT" \
     "$bin" build --no-compile --target "$target" --out "$dest" "$PKG" \
     >"$d/build.log" 2>&1 || rc=$?
   t1=$(date +%s%3N)

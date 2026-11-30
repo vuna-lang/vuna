@@ -25,7 +25,6 @@ import Vuna.Compiler.Base.Diag
 import qualified Vuna.Compiler.Base.Diag.Format
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Iface
-import Vuna.Compiler.Base.Store
 import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.InProc
@@ -472,9 +471,7 @@ withEnvIfaceAt : Env -> String -> List String -> List String
 withEnvIfaceAt env storeOverride argv =
   let
     store = if storeOverride == "" then env.envStore else storeOverride
-  in withEnv
-    env
-    (append ["env", "TMPDIR=${env.envTmp}", "VUNA_STORE=${store}", "VUNA_PKG_STATE=${store}/state"] argv)
+  in withEnv env (append ["env", "TMPDIR=${env.envTmp}", "VUNA_PKG_STATE=${store}/state"] argv)
 
 -- | 内部：steps case 的进程环境：TMPDIR / REPL 历史 / XDG 缓存按 case 隔离（同一 worker
 -- 内多个 steps case 顺序执行，共享 `envTmp` 会让 `$TMPDIR/ws1` 之类互相污染）；对象库
@@ -485,7 +482,7 @@ withStepsEnv env caseTmp isolated argv =
     store = if isolated then "${caseTmp}/store" else env.envStore
   in withEnv
     env
-    (append ["env", "TMPDIR=${caseTmp}", "VUNA_STORE=${store}", "VUNA_PKG_STATE=${store}/state", "VUNA_REPL_HISTORY=${caseTmp}/repl-history", "XDG_CACHE_HOME=${caseTmp}/cache"] argv)
+    (append ["env", "TMPDIR=${caseTmp}", "VUNA_PKG_STATE=${store}/state", "VUNA_REPL_HISTORY=${caseTmp}/repl-history", "XDG_CACHE_HOME=${caseTmp}/cache"] argv)
 
 -- | 内部：stdout 与 stderr 拼接（分离模式下 stdout 在前）。
 combinedOut : CmdResult -> String
@@ -557,8 +554,8 @@ finishCase id start assertions =
 -- ---------------------------------------------------------------
 -- golden / error case
 -- ---------------------------------------------------------------
--- | 预热依赖接口：`vuna check <base>` 把 base 的模块接口写进对象库
--- （`$VUNA_STORE/objects/module-iface`），worker 共用同一根，因此后续 check/interp 只精化自己的
+-- | 预热依赖接口：`vuna check <base>` 把 base 的模块接口写进包状态
+-- （`VUNA_PKG_STATE/iface`），worker 共用同一根，因此后续 check/interp 只精化自己的
 -- 入口。只在父进程跑一次；失败只降级（会话回退 CLI），不影响用例结果。返回退出码。
 warmIfaces : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> Eff r Int
 warmIfaces env =
@@ -3213,10 +3210,8 @@ runSuiteOnce sess opts suite =
     baseHash <- hashTree baseDir
     cacheExists <- pathExistsDir cacheDir
     _ <- if cacheExists then pure 0 else ensureDirPath cacheDir
-    -- 对象库根：父进程解析一次，worker/case 全部继承（不再每个 worker/case 新建）。
-    -- 默认由 devShell / nix run 包装 / CI 导出 `VUNA_STORE`；未设置时按 Store 的
-    -- `$XDG_DATA_HOME` / `~/.vuna/store` / `$TMPDIR/vuna-store` 回落。
-    store <- storeRootReadyEff
+    -- 包状态根：父进程解析一次，worker/case 全部继承（不再每个 worker/case 新建）。
+    let store = "${cacheDir}/state"
     vunaSelf <- envExecPath
     vuna <- envOr "VUNA" "${Vuna.Cli.Args.parentOf vunaSelf}/vuna"
     vunaSeed <- envOr "VUNA_SEED" "vuna-seed"

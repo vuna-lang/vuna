@@ -1,6 +1,6 @@
 -- | 持久包 store：内容寻址对象 + 可重建的物化视图。
 --
--- `$VUNA_STORE` 下的两类生命周期（一个根、两个族）：
+-- 项目根 `.vuna/packages` 下的两类生命周期（一个根、两个族）：
 --
 --   objects/pkg/<64hex>  不可变对象：`pkg-source 1` 规范编码，地址 = 内容摘要（SHA-256）。
 --                        对象是**唯一真源**；写入原子替换（`fsWriteFileAtomic`）。
@@ -28,10 +28,6 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes
 import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
-
--- | 持久 store 根（`VUNA_STORE` → XDG → `~/.vuna/store`）。
-export storeRootEff : Member nEnv EnvOp r => Eff r String
-storeRootEff = storeDataRootEff
 
 -- | 对象文件路径（包对象族：`objects/pkg/<digest>`）。
 export objectPathOf : String -> String -> String

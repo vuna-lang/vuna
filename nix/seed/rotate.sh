@@ -19,7 +19,7 @@ cd "$(dirname "$0")/../.."
 # 用法里写的是位置参数；漏赋值会让 `VUNA` 在 set -u 下报 unbound。
 # 优先级：位置参数 > 环境变量 > 默认产品 CLI。
 VUNA=${1:-${VUNA:-./result/bin/vuna}}
-# seed rotation 必须让两遍生成走**完全相同的路径**：用各自全新的对象库（VUNA_STORE 指向
+# seed rotation 必须让两遍生成走**完全相同的路径**：用各自全新的包状态目录（VUNA_PKG_STATE 指向
 # 本次 rotation 的临时根），第一遍由产品 CLI 生成，第二遍由新 seed 生成。共享缓存会让
 # runtime 位置表路径归一不同，触发 fixed point 假失败。
 export VUNA_ELAB_FULL=1
@@ -42,8 +42,8 @@ trap cleanup EXIT INT TERM
 
 # 从仓库根以包目录 "packages/compiler" 生成，保证嵌入的文件路径与提交后的 seed/ 一致。
 # 包级输出只有 split 一种模型；`--out` 只 codegen、不链接。
-# 两遍各自全新的对象库：即使 devShell 默认了共享 VUNA_STORE，rotation 也不受影响。
-export VUNA_STORE="$tmp/store-a"
+# 两遍各自全新的包状态目录：即使 devShell 默认了共享 VUNA_PKG_STATE，rotation 也不受影响。
+export VUNA_PKG_STATE="$tmp/store-a"
 "$VUNA" build --no-compile --out "$tmp/seed" packages/compiler
 
 # 种子必须只含 compiler 闭包：工具模块与旧 dynamic codegen 一旦出现都算错误。
@@ -53,7 +53,7 @@ sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
 # 并验证它能逐字节重生成同一文件集（fixed point）。
 cp -r "$tmp/seed" "$tmp/build-seed"
 sh "$tmp/build-seed/build.sh" "$tmp/vuna-seed"
-export VUNA_STORE="$tmp/store-b"
+export VUNA_PKG_STATE="$tmp/store-b"
 "$tmp/vuna-seed" build --no-compile --out "$tmp/regen" packages/compiler
 if ! diff -r "$tmp/seed" "$tmp/regen" >/dev/null 2>&1; then
   echo "seed-rotate: 错误：种子重生成的文件集与生成结果不一致" >&2

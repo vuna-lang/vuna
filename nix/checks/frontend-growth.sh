@@ -2,7 +2,7 @@
 # vuna-frontend-growth：前端（词法 / 语法分析 / trivia + 格式化）的**增长率**门槛。
 #
 # 合成「N 个同形定义」的单文件探针，每轮按档交错、各档用独立进程与独立空
-# `VUNA_STORE` 跑五次（见文末采样循环）：
+# `VUNA_PKG_STATE` 跑五次（见文末采样循环）：
 #   1. `vuna check` + `VUNA_OBS=1`：从 trace 里取 `vuna.parse.lex` / `vuna.parse.syntax`
 #      的 `totalUs`（`docs/reference/observability.md` §3.3 的插桩点）；
 #   2. `vuna fmt --check`：覆盖第二条词法通道（注释）与渲染，是工具侧真实路径。
@@ -80,7 +80,7 @@ one_us() { # file -> "lex syntax"（单次独立冷跑，span 折算成 CPU µs�
   dir="$cache/trace"
   stamp_times "$cache/times-before"
   t0=$(date +%s%3N)
-  VUNA_STORE="$cache/store" TMPDIR="$cache" VUNA_OBS=1 VUNA_OBS_DIR="$dir" \
+  VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" VUNA_OBS=1 VUNA_OBS_DIR="$dir" \
     "$VUNA" check "$f" >"$cache/check.out" 2>&1 || {
     echo "frontend-growth: check failed for $f" >&2
     cat "$cache/check.out" >&2
@@ -122,7 +122,7 @@ one_fmt_ms() { # file -> CPU ms（单次独立冷跑；fmt --check 只做「是�
   f=$1
   cache=$(mktemp -d "$work/cache.XXXXXX")
   stamp_times "$cache/times-before"
-  VUNA_STORE="$cache/store" TMPDIR="$cache" "$VUNA" fmt --check "$f" >"$cache/fmt.out" 2>&1 || {
+  VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA" fmt --check "$f" >"$cache/fmt.out" 2>&1 || {
     echo "frontend-growth: fmt --check failed for $f (probe should be canonical)" >&2
     cat "$cache/fmt.out" >&2
     exit 1

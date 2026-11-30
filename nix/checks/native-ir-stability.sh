@@ -8,7 +8,7 @@
 #
 #   * 走 `backend-check --scope parity`（与门禁同一条命令，含 `compile` + `cc`；
 #     单独 `compile` 一次不足以复现）；
-#   * **共享 `VUNA_STORE` / `VUNA_PKG_STATE`**：每轮独立空 store 时每轮都走完整冷路径，
+#   * **共享 `VUNA_PKG_STATE`**：每轮独立空状态时每轮都走完整冷路径，
 #     分配形状一致，失败率会掉到 0；共享时第 2 轮起走缓存，形状才和真实构建一样；
 #   * 每轮的输出目录名长度递增（payload 里嵌源码与输出路径，长度会改变字符串分配）。
 #
@@ -37,7 +37,6 @@ mkdir -p "$OUT"
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-ir-stability.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 
-export VUNA_STORE="$work/store"
 export VUNA_PKG_STATE="$work/state"
 export VUNA_NATIVE_GC_MIN="$GC_MIN"
 export VUNA_KEEP_PLUGIN_IR=1
@@ -52,7 +51,7 @@ while [ "$i" -le "$RUNS" ]; do
   out="$work/out/run-$pad"
   log="$work/log-$i"
   rc=0
-  VUNA_ALT_NATIVE="$VUNA_ALT_NATIVE" VUNA_PKG_STATE="$VUNA_PKG_STATE" VUNA_STORE="$VUNA_STORE" \
+  VUNA_ALT_NATIVE="$VUNA_ALT_NATIVE" VUNA_PKG_STATE="$VUNA_PKG_STATE" \
     bash "$repo/nix/tools/backend-check.sh" --compiler native --scope parity \
     --target native --filter "$FIXTURE" --keep >"$log" 2>&1 || rc=$?
   kept=$(sed -n 's/^backend-check: work dir kept at //p' "$log" | tail -1)
