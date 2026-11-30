@@ -217,7 +217,7 @@
       }
     },
     "data-declaration": {
-      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(?:(opaque|transparent)\\s+)?(?:(linear)\\s+)?(data)\\s+([A-Z][A-Za-z0-9_']*)",
+      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(?:(opaque|transparent)\\s+)?(?:(linear)\\s+)?(data|newtype)\\s+([A-Z][A-Za-z0-9_']*)",
       "beginCaptures": {
         "2": { "name": "keyword.declaration.modifier.vuna" },
         "3": { "name": "keyword.declaration.modifier.vuna" },
@@ -240,7 +240,7 @@
       ]
     },
     "record-declaration": {
-      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(?:(opaque|transparent|alias|boxed)\\s+)?(?:(linear)\\s+)?(record)\\s+([A-Z][A-Za-z0-9_']*)",
+      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(?:(opaque|transparent)\\s+)?(?:(linear)\\s+)?(record)\\s+([A-Z][A-Za-z0-9_']*)",
       "beginCaptures": {
         "2": { "name": "keyword.declaration.modifier.vuna" },
         "3": { "name": "keyword.declaration.modifier.vuna" },
@@ -358,12 +358,6 @@
           "captures": {
             "2": { "name": "keyword.declaration.modifier.vuna" }
           }
-        },
-        {
-          "match": "^(\\s*)(alias|boxed)(?=\\s+(?:linear\\s+)?record\\b)",
-          "captures": {
-            "2": { "name": "keyword.declaration.modifier.vuna" }
-          }
         }
       ]
     },
@@ -388,6 +382,10 @@
         {
           "match": "\\bdata\\b",
           "name": "keyword.declaration.data.vuna"
+        },
+        {
+          "match": "\\bnewtype\\b",
+          "name": "keyword.declaration.newtype.vuna"
         },
         {
           "match": "\\brecord\\b",

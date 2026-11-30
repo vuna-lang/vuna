@@ -96,25 +96,20 @@ export qtyIsZero : Qty -> Bool
 qtyIsZero Q0 = True
 qtyIsZero Q1 = False
 
--- | 记录表示三档声明（`alias record` / `record` / `boxed record`）。
--- `ReprAuto` = 未声明：回落到底层自动去装箱推断（只对 record）。
--- `ReprAlias` = 声明去装箱别名：`newtype` 用它；构造/投影定义性恒等，要求擦除后恰好一个运行时字段。
--- `ReprBoxed` = 声明强制装箱（FFI/ABI 稳定）。档位进 DtData 与 iface（D7：声明优先）。
-export data ReprTier(..) : Type where
-  ReprAuto : ReprTier
-  ReprAlias : ReprTier
-  ReprBoxed : ReprTier
+-- | `data` 族的表示：普通 `data` 恒装箱；`newtype` 是显式透明包装。
+export data DataKind(..) : Type where
+  DataPlain : DataKind
+  DataNewtype : DataKind
 
--- | 档位的源码前缀（Fmt 用；`ReprAuto` 无前缀）。
-export reprPrefix : ReprTier -> String
-reprPrefix ReprAuto = ""
-reprPrefix ReprAlias = "alias "
-reprPrefix ReprBoxed = "boxed "
+-- | `data` 族在源码里的书写形态：`where` 逐构造子 vs `= A | B` 紧凑。
+export data DataStyle(..) : Type where
+  DataFull : DataStyle
+  DataCompact : DataStyle
 
--- | `data` 族声明关键字：`ReprAlias` 的 data 族写成 `newtype`。
-export dataKeywordOf : ReprTier -> String
-dataKeywordOf ReprAlias = "newtype"
-dataKeywordOf _ = "data"
+-- | `data` 族的关键字（`newtype` / `data`）。
+export dataKindWord : DataKind -> String
+dataKindWord DataNewtype = "newtype"
+dataKindWord DataPlain = "data"
 
 -- | 局部函数子句：参数模式 + 体 + 该子句对应的 `binding` 树节点 + 子句头的函数名
 -- `pat` 节点。子句本身不是表达式节点；`lcRef` 只用于身份与注释挂载，`lcHead` 让每条
@@ -216,11 +211,9 @@ ctorSpan c = nodeRefSpan c.ctorRef
 
 export data Decl(..) : Type where
   -- `data Name params : kind where`；kind 是索引族的类型表达式（只接受 `Type`）。
+  -- `viaField` 后的 `DataKind` 是普通 data / newtype；`DataStyle` 记录 `where` 还是紧凑写法；
   -- 末位 `Bool` 是 `lin data` 标记。
-  -- `derivings` 后的 `Bool` 是 `deriving via field` 标记（仅 record 允许）。
-  -- `viaField` 后的 `ReprTier` 是表示档位（data 恒为 `ReprAuto`，record 由
-  -- `alias`/`boxed` 前缀给出）；降级与 DtData 都要携带它。
-  DData : String -> List String -> Expr -> List Ctor -> List String -> Bool -> ReprTier -> Bool -> NodeRef -> Decl
+  DData : String -> List String -> Expr -> List Ctor -> List String -> Bool -> DataKind -> DataStyle -> Bool -> NodeRef -> Decl
   -- `axiom name : Ty` —— 无体的可擦除/不透明顶层（D10）。
   -- 它是**类型层**定义：类型层引用合法，运行时使用由擦除检查报错。
   DAxiom : String -> Expr -> NodeRef -> Decl
@@ -232,8 +225,7 @@ export data Decl(..) : Type where
   DFun : String -> List Pat -> Expr -> NodeRef -> Decl
   -- 末位 `Bool` 是 `lin record` 标记（降级成 DData 时透传）。
   -- `derivings` 后的 `Bool` 是 `deriving via field` 标记。
-  -- `viaField` 后的 `ReprTier` 是表示档位（`alias`/`boxed` 前缀，缺省 `ReprAuto`）。
-  DRecord : String -> List String -> List Field -> List String -> Bool -> ReprTier -> Bool -> NodeRef -> Decl
+  DRecord : String -> List String -> List Field -> List String -> Bool -> Bool -> NodeRef -> Decl
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
   DTrait : String -> List TraitParam -> List Expr -> List TraitMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
@@ -447,12 +439,12 @@ doStmtRef (DLet binds r) = r
 
 -- | 声明的节点身份 + 区间。
 export declRef : Decl -> NodeRef
-declRef (DData name params kind ctors derivings viaField repr lin r) = r
+declRef (DData name params kind ctors derivings viaField dataKind style lin r) = r
 declRef (DAxiom name ty r) = r
 declRef (DExtern name cName ty r) = r
 declRef (DSig name ctx ty r) = r
 declRef (DFun name pats body r) = r
-declRef (DRecord name params fields derivings viaField repr lin r) = r
+declRef (DRecord name params fields derivings viaField lin r) = r
 declRef (DTrait name params supers methods r) = r
 declRef (DInstance ctxE head methods r) = r
 
@@ -536,11 +528,11 @@ export declCtorArity : String -> List Decl -> Maybe Int
 declCtorArity name [] = Nothing
 declCtorArity name (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField repr lin sp =>
+    DData dname params kind ctors derivings viaField dataKind style lin sp =>
       case lookupCtorArity name ctors of
         Just arity => Just arity
         Nothing => declCtorArity name rest
-    DRecord dname params fields derivings viaField repr lin sp =>
+    DRecord dname params fields derivings viaField lin sp =>
       if name == dname then Just (natToInt (length fields)) else declCtorArity name rest
     DAxiom name ty sp => declCtorArity name rest
     DExtern name cName ty sp => declCtorArity name rest
@@ -554,8 +546,9 @@ declNames (DFun name pats body _) = [name]
 declNames (DAxiom name ty _) = [name]
 declNames (DExtern name cName ty _) = [name]
 declNames (DSig name ctx ty _) = [name]
-declNames (DData dname params kind ctors derivings viaField repr lin _) = map ctorName ctors
-declNames (DRecord dname params fields derivings viaField repr lin _) = [dname]
+declNames (DData dname params kind ctors derivings viaField dataKind style lin _) =
+  map ctorName ctors
+declNames (DRecord dname params fields derivings viaField lin _) = [dname]
 declNames (DTrait tname params supers methods _) = map traitMethodName methods
 declNames (DInstance ctxE head methods _) = []
 
@@ -566,9 +559,9 @@ export topNames : List Decl -> List String
 topNames decls = concatMap declNames decls
 
 export declAllNames : Decl -> List String
-declAllNames (DData dname params kind ctors derivings viaField repr lin _) =
+declAllNames (DData dname params kind ctors derivings viaField dataKind style lin _) =
   dname :: map ctorName ctors
-declAllNames (DRecord dname params fields derivings viaField repr lin _) = [dname]
+declAllNames (DRecord dname params fields derivings viaField lin _) = [dname]
 declAllNames (DTrait tname params supers methods _) = tname :: map traitMethodName methods
 declAllNames (DFun name pats body _) = [name]
 declAllNames (DAxiom name ty _) = [name]
@@ -577,8 +570,9 @@ declAllNames (DSig name ctx ty _) = [name]
 declAllNames (DInstance ctxE head methods _) = []
 
 _declCtors : Decl -> List String
-_declCtors (DData dname params kind ctors derivings viaField repr lin _) = map ctorName ctors
-_declCtors (DRecord dname params fields derivings viaField repr lin _) = [dname]
+_declCtors (DData dname params kind ctors derivings viaField dataKind style lin _) =
+  map ctorName ctors
+_declCtors (DRecord dname params fields derivings viaField lin _) = [dname]
 _declCtors (DTrait tname params supers methods _) = map traitMethodName methods
 _declCtors (DFun name pats body _) = []
 _declCtors (DAxiom name ty _) = []
@@ -590,8 +584,8 @@ export ctorsOf : List Decl -> List String
 ctorsOf decls = concatMap _declCtors decls
 
 export declTypeNames : Decl -> List String
-declTypeNames (DData name params kind ctors derivings viaField repr lin _) = [name]
-declTypeNames (DRecord name params fields derivings viaField repr lin _) = [name]
+declTypeNames (DData name params kind ctors derivings viaField dataKind style lin _) = [name]
+declTypeNames (DRecord name params fields derivings viaField lin _) = [name]
 declTypeNames (DTrait name params supers methods _) = [name]
 declTypeNames (DFun name pats body _) = []
 declTypeNames (DAxiom name ty _) = []
@@ -603,8 +597,8 @@ export typeNamesOf : List Decl -> List String
 typeNamesOf decls = concatMap declTypeNames decls
 
 export declDerivings : Decl -> List String
-declDerivings (DData name params kind ctors derivings viaField repr lin _) = derivings
-declDerivings (DRecord name params fields derivings viaField repr lin _) = derivings
+declDerivings (DData name params kind ctors derivings viaField dataKind style lin _) = derivings
+declDerivings (DRecord name params fields derivings viaField lin _) = derivings
 declDerivings (DAxiom name ty _) = []
 declDerivings (DExtern name cName ty _) = []
 declDerivings (DSig name ctx ty _) = []

@@ -413,12 +413,12 @@ dfunNames (d :: rest) =
   case d of
     DFun name pats body sp => name :: dfunNames rest
     DInstance ctx head methods sp => append (dfunNames methods) (dfunNames rest)
-    DData _ _ _ _ _ _ _ _ _ => dfunNames rest
+    DData _ _ _ _ _ _ _ _ _ _ => dfunNames rest
     DAxiom _ _ _ => dfunNames rest
     DExtern _ _ _ _ => dfunNames rest
     DSig _ _ _ _ => dfunNames rest
     DFun _ _ _ _ => dfunNames rest
-    DRecord _ _ _ _ _ _ _ _ => dfunNames rest
+    DRecord _ _ _ _ _ _ _ => dfunNames rest
     DTrait _ _ _ _ _ => dfunNames rest
     DInstance _ _ _ _ => dfunNames rest
 

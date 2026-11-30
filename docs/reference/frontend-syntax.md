@@ -62,7 +62,7 @@
 | 运算符字符集 | `! $ % & * + - . / < = > ? @ \ ^ \| ~ :` 连续成一个符号 token | `Frontend.Lexer.isOpChar` |
 | 保留语法符号 | `->` `=` `\|` `,` `\` `=>` `:` `.` `` ` `` 与括号 / 方括号 / 花括号；不能当可定义名 | `Frontend.Parser.Support.isSyntaxSym` |
 | layout | offside：顶层声明、`data` 构造子块、`case` 分支、`let`/`where` 绑定按块列对齐；跨行表达式必须缩进超过所在块列 | `Frontend.Parser` |
-| 关键字 | 硬关键字表见 `Frontend.Lexer.isKeyword`；`alias` / `boxed` / `export` 是软关键字（只在声明位置特定上下文生效） | `Frontend.Lexer` |
+| 关键字 | 硬关键字表见 `Frontend.Lexer.isKeyword`；`export` / `abstract` 是软关键字（只在声明位置特定上下文生效） | `Frontend.Lexer` |
 | 私有构造子约定 | `_` 紧邻大写字母的标识符在模式里按构造子解析（`_C`）；单独 `_` 仍是通配，`_x` 是变量 | `Frontend.Parser.Support` |
 
 - **`case` 分支块的收尾**：分支之后比分支列更深的 token，只有「不属于表达式之后的收尾」
@@ -141,10 +141,9 @@
 
 | 形式 | 例子 | 说明 | 入口 |
 | --- | --- | --- | --- |
-| `data` | `data Vec : Nat -> Type -> Type where (::) : ...` | 参数是裸名字（不能写 kind 注解）；构造子逐行 `C : Ty`；Type-1 族合法 | `Elab.Data`、[type-system.md](type-system.md) |
-| `newtype` | `newtype UserId : Type where MkUserId : Int -> UserId` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造/模式恒等 | `Elab.Representation`、[records-traits.md](records-traits.md) |
-| `record` | `record Pair a b where first : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表 | `Elab.Records`、[records-traits.md](records-traits.md) |
-| 表示档位前缀 | `alias record R` / `boxed record R` / `linear record R` | 声明级表示选择，不改类型检查；`newtype` 是 `ReprAlias` 的位置写法 | [records-traits.md](records-traits.md) |
+| `data` | `data Vec : Nat -> Type -> Type where (::) : ...` / `data Color = Red \| Green` | 参数是裸名字（不能写 kind 注解）；完整体逐行 `C : Ty`，紧凑体用 `= A \| B`（参数只收类型原子，复杂类型加括号）；Type-1 族合法 | `Elab.Data`、[type-system.md](type-system.md) |
+| `newtype` | `newtype UserId = MkUserId Int` / `newtype UserId : Type where MkUserId : Int -> UserId` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造/模式恒等 | `Elab.Representation`、[records-traits.md](records-traits.md) |
+| `record` | `record Pair a b where first : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表；恒装箱 | `Elab.Records`、[records-traits.md](records-traits.md) |
 | 派生 | `deriving (Show, Eq)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
 | `trait` / `instance` | `trait Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records-traits.md](records-traits.md) |
 | `axiom` | `axiom t : Type` | 无体 / 类型层；运行时使用报 `CG_AxiomAtRuntime` | `Elab.Data` |
@@ -154,7 +153,7 @@
 | 子句块 | `f 0 = ...` 紧接 `f n = ...` | 同名子句必须相邻成块（块内只有空行 / 注释）；零参定义只能一条；子句不得被前面的子句覆盖 | `Frontend.Parser`（`PS_ClauseNotAdjacent` / `PS_DefinitionDuplicate` / `PS_ClauseShadowed`）、`Elab.Match`（`TC_ClauseUnreachable`）、[language.md](language.md) |
 | fixity | `infixl 6 +` / `infixr 5 ::` / `infix 4 ==` | 声明位在 imports 之后、第一个声明之前；**不接受 `= target` 别名** | `Frontend.Parser.parseFixityDecl`、[operators.md](operators.md) |
 | 运算符定义 | `(<+>) : Int -> Int -> Int` + `(<+>) = add` | 符号名与标识符同等；声明位带括号 | `Frontend.Parser`、[operators.md](operators.md) |
-| **不支持** | `type` 关键字、`data T = A \| B`、`mutual`、`syntax` / `notation` 用户宏 | §11 | — |
+| **不支持** | `type` 关键字、`mutual`、`syntax` / `notation` 用户宏 | §11 | — |
 
 ## 6. 模块、导入与导出
 

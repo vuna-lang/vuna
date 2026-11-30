@@ -746,13 +746,12 @@ exportMarkerFollows st =
     PTok (TKw "import") _ => True
     _ => False
 
--- `opaque` / `transparent` 在声明开头是定义归约修饰符；后跟 record/linear record 时
--- 不算修饰符（档位前缀写法只出现在 `export` 位置，声明位置给出明确诊断）。
+-- `opaque` / `transparent` 在声明开头是定义归约修饰符。
 opacityStart : PState -> Bool
 opacityStart st =
   case peekTok st of
-    PTok (TKw "opaque") _ => not (tierFollows st)
-    PTok (TKw "transparent") _ => not (tierFollows st)
+    PTok (TKw "opaque") _ => True
+    PTok (TKw "transparent") _ => True
     PTok (TIdent "abstract") _ => True
     _ => False
 
@@ -770,7 +769,7 @@ parseExportDeclBody : PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
 parseExportDeclBody st blockCol ds =
   Vuna.Compiler.Base.Common.step
     (expectIdent st)
-    (\_, st1 => if atKw st1 "opaque" && not (tierFollows st1) then Vuna.Compiler.Base.Common.bind (expectKw st1 "opaque") (\st2 => parseExportedValue (Just OpacityOpaque) st2 blockCol ds) else if atKw st1 "transparent" && not (tierFollows st1) then Vuna.Compiler.Base.Common.bind (expectKw st1 "transparent") (\st2 => parseExportedValue (Just OpacityTransparent) st2 blockCol ds) else if atIdentName st1 "abstract" then Vuna.Compiler.Base.Common.step (expectIdent st1) (\_, st2 => parseExportedValue (Just OpacityAbstract) st2 blockCol ds) else parseExportedPlain Nothing st1 blockCol ds)
+    (\_, st1 => if atKw st1 "opaque" then Vuna.Compiler.Base.Common.bind (expectKw st1 "opaque") (\st2 => parseExportedValue (Just OpacityOpaque) st2 blockCol ds) else if atKw st1 "transparent" then Vuna.Compiler.Base.Common.bind (expectKw st1 "transparent") (\st2 => parseExportedValue (Just OpacityTransparent) st2 blockCol ds) else if atIdentName st1 "abstract" then Vuna.Compiler.Base.Common.step (expectIdent st1) (\_, st2 => parseExportedValue (Just OpacityAbstract) st2 blockCol ds) else parseExportedPlain Nothing st1 blockCol ds)
 
 parseExportedPlain : Maybe Opacity -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
 parseExportedPlain op st blockCol ds =
@@ -794,7 +793,7 @@ parseExportedPlain op st blockCol ds =
       if opacityGiven op then
         ps1 st (ExpectedToken "value signature") "value signature"
       else
-        parseRecordExport False ReprAuto st blockCol ds
+        parseRecordExport False st blockCol ds
     PTok (TKw "trait") _ =>
       if opacityGiven op then
         ps1 st (ExpectedToken "value signature") "value signature"
@@ -802,24 +801,9 @@ parseExportedPlain op st blockCol ds =
         parseTraitExport st blockCol ds
     PTok (TKw "axiom") _ => parseAxiomExport op st blockCol ds
     PTok (TKw "extern") _ => parseExternExport op st blockCol ds
-    PTok (TKw "transparent") _ =>
-      if tierFollows st then
-        parseTieredExport ReprAlias st blockCol ds
-      else
-        ps1 st (ExpectedToken "value signature") "value signature"
-    PTok (TKw "opaque") _ =>
-      if tierFollows st then
-        parseTieredExport ReprBoxed st blockCol ds
-      else
-        ps1 st (ExpectedToken "value signature") "value signature"
-    PTok (TIdent name) _ =>
-      if (name == "alias" || name == "boxed") && tierFollows st then
-        if opacityGiven op then
-          ps1 st (ExpectedToken "value signature") "value signature"
-        else
-          parseTieredExport (if name == "alias" then ReprAlias else ReprBoxed) st blockCol ds
-      else
-        parseExportedValue op st blockCol ds
+    PTok (TKw "transparent") _ => ps1 st (ExpectedToken "value signature") "value signature"
+    PTok (TKw "opaque") _ => ps1 st (ExpectedToken "value signature") "value signature"
+    PTok (TIdent _) _ => parseExportedValue op st blockCol ds
     PTok (TSym _) _ => parseExportedValue op st blockCol ds
     _ => ps0 st ExpectedTopLevelDecl
 
@@ -892,7 +876,7 @@ parseLinearExport st blockCol ds =
         case peekTok st1 of
           PTok (TKw "data") _ => parseDataExport True st1 blockCol ds
           PTok (TKw "newtype") _ => parseNewtypeExport True st1 blockCol ds
-          PTok (TKw "record") _ => parseRecordExport True ReprAuto st1 blockCol ds
+          PTok (TKw "record") _ => parseRecordExport True st1 blockCol ds
           _ => ps1 st1 (ExpectedToken "data/record") "data/record"
     )
 
@@ -943,61 +927,21 @@ parseOpacityValue kind st blockCol ds =
         in if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 blockCol True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec sym kind (spanFromStart (fileOf st) ds.declStartPos st2))), st2)) else ps1 st (ExpectedToken "value signature") "value signature"
     _ => ps1 st (ExpectedToken "value signature") "value signature"
 
--- | `export alias record` / `export boxed record`。
-parseTieredExport : ReprTier -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
-parseTieredExport tier st blockCol ds =
-  case peekTok (advance st) of
-    PTok (TKw "linear") _ =>
-      case peekTok (advance (advance st)) of
-        PTok (TKw "record") _ => parseRecordExport True tier (advance (advance st)) blockCol ds
-        _ => ps1 (advance st) (ExpectedToken "record") "record"
-    PTok (TKw "record") _ => parseRecordExport False tier (advance st) blockCol ds
-    _ => ps1 (advance st) (ExpectedToken "record") "record"
-
 -- | 导出 `data`：名字/参数后允许成员列表 `(..)` / `(A, B)` / `()`。
 parseDataExport : Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
-parseDataExport lin st blockCol ds = parseDataExportLike "data" ReprAuto lin st blockCol ds
+parseDataExport lin st blockCol ds = parseDataExportLike "data" DataPlain lin st blockCol ds
 
 parseNewtypeExport : Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
-parseNewtypeExport lin st blockCol ds = parseDataExportLike "newtype" ReprAlias lin st blockCol ds
+parseNewtypeExport lin st blockCol ds = parseDataExportLike "newtype" DataNewtype lin st blockCol ds
 
-parseDataExportLike : String -> ReprTier -> Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
-parseDataExportLike kw repr lin st blockCol ds =
-  Vuna.Compiler.Base.Common.bind (expectKw st kw) (
-      \st1 =>
-        Vuna.Compiler.Base.Common.step (expectIdent st1) (
-            \name, st2 =>
-              Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (
-                  \params, st3 =>
-                    Vuna.Compiler.Base.Common.step (parseOptionalMembers st3) (
-                        \members, st3b =>
-                          Vuna.Compiler.Base.Common.bind (expectSym st3b ":") (
-                              \st4 =>
-                                Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st4) st4 blockCol) (
-                                    \ty, st5 =>
-                                      Vuna.Compiler.Base.Common.bind (expectKw st5 "where") (
-                                          \st6 =>
-                                            Vuna.Compiler.Base.Common.step (parseCtors st6 blockCol) (
-                                                \ctors, st7 =>
-                                                  Vuna.Compiler.Base.Common.step (parseDeriving st7) (
-                                                      \dv, st8 =>
-                                                        case dv of
-                                                          (derivings, via) =>
-                                                            let
-                                                              decl = DData name params ty ctors derivings via repr lin (declRefAt st ds st8)
-                                                            in OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing, st8)
-                                                    )
-                                              )
-                                        )
-                                  )
-                            )
-                      )
-                )
-          )
-    )
+parseDataExportLike : String -> DataKind -> Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
+parseDataExportLike kw kind lin st blockCol ds =
+  Vuna.Compiler.Base.Common.bind
+    (expectKw st kw)
+    (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (\params, st3 => Vuna.Compiler.Base.Common.step (parseOptionalMembers st3) (\members, st3b => Vuna.Compiler.Base.Common.step (parseDataDeclAfterHead kind lin name params st3b blockCol ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing, st4))))))
 
-parseRecordExport : Bool -> ReprTier -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
-parseRecordExport lin tier st blockCol ds =
+parseRecordExport : Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
+parseRecordExport lin st blockCol ds =
   Vuna.Compiler.Base.Common.bind (expectKw st "record") (
       \st1 =>
         Vuna.Compiler.Base.Common.step (expectIdent st1) (
@@ -1015,7 +959,7 @@ parseRecordExport lin tier st blockCol ds =
                                             case dv of
                                               (derivings, via) =>
                                                 let
-                                                  decl = DRecord name params fields derivings via tier lin (declRefAt st ds st6)
+                                                  decl = DRecord name params fields derivings via lin (declRefAt st ds st6)
                                                 in OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing, st6)
                                         )
                                   )
@@ -1208,7 +1152,7 @@ parseDeclBody st blockCol ds =
     -- `alias` / `boxed` 是软关键字（只在紧跟 record/linear record 时生效）。
     PTok (TKw "axiom") _ => parseAxiom st blockCol ds
     PTok (TKw "extern") _ => parseExtern st blockCol ds
-    PTok (TKw "record") _ => parseRecord False ReprAuto st blockCol ds
+    PTok (TKw "record") _ => parseRecord False st blockCol ds
     PTok (TKw "trait") _ => parseTrait st blockCol ds
     PTok (TKw "instance") _ => parseInstance st blockCol ds
     -- 声明位的运算符名：`(==) : ...` / `(<+>) x y = ...`（与 trait 方法 / instance 方法 /
@@ -1218,14 +1162,12 @@ parseDeclBody st blockCol ds =
         (expectDeclName st)
         (\name, st1 => if atSym st1 ":" then parseSignature st1 blockCol True name ds else parseClause st1 blockCol name ds)
     PTok (TIdent name) _ =>
-      if name == "alias" && tierFollows st then
-        parseTieredDecl ReprAlias st blockCol ds
-      else if name == "boxed" && tierFollows st then
-        parseTieredDecl ReprBoxed st blockCol ds
+      let
+        st1 = advance st
+      in if atSym st1 ":" then
+        parseSignature st1 blockCol True name ds
       else
-        let
-          st1 = advance st
-        in if atSym st1 ":" then parseSignature st1 blockCol True name ds else parseClause st1 blockCol name ds
+        parseClause st1 blockCol name ds
     -- 用户符号名函数（`<+> a b = a + b`）与签名（`<+> : ...`）。
     -- 保留符号（`->` / 反引号 / 语法符号）不是可定义名。
     PTok (TSym op) _ =>
@@ -1503,76 +1445,126 @@ parseLinearDecl st blockCol ds =
         case peekTok st1 of
           PTok (TKw "data") _ => parseData True st1 blockCol ds
           PTok (TKw "newtype") _ => parseNewtype True st1 blockCol ds
-          PTok (TKw "record") _ => parseRecord True ReprAuto st1 blockCol ds
+          PTok (TKw "record") _ => parseRecord True st1 blockCol ds
           _ => ps1 st1 (ExpectedToken "data/record") "data/record"
     )
 
--- | 软关键字 `alias` / `boxed`：后面必须跟 `record` 或 `linear record` 才按档位前缀解析；
--- 否则退化成普通标识符（现有源码里的 `alias` binder 就是靠这条保持可用）。
-tierFollows : PState -> Bool
-tierFollows st =
-  case peekTok (advance st) of
-    PTok (TKw "record") _ => True
-    PTok (TKw "linear") _ =>
-      case peekTok (advance (advance st)) of
-        PTok (TKw "record") _ => True
-        _ => False
-    _ => False
-
--- | `alias record ...` / `boxed record ...`（可再带 `lin`）。
--- 档位前缀的位置作为 `ds`，声明 span 从这里开始；档位只对 record 有意义（对 data 报错）。
-parseTieredDecl : ReprTier -> PState -> Int -> DeclStart -> Check (Decl, PState)
-parseTieredDecl tier st blockCol ds =
-  case peekTok (advance st) of
-    PTok (TKw "linear") _ =>
-      let
-        st1 = advance (advance st)
-      in case peekTok st1 of
-        PTok (TKw "record") _ => parseRecord True tier st1 blockCol ds
-        _ => ps1 st1 (ExpectedToken "record") "record"
-    PTok (TKw "record") _ => parseRecord False tier (advance st) blockCol ds
-    _ => ps1 (advance st) (ExpectedToken "record") "record"
-
 parseData : Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
-parseData lin st blockCol ds = parseDataLike "data" ReprAuto lin st blockCol ds
+parseData lin st blockCol ds = parseDataLike "data" DataPlain lin st blockCol ds
 
 parseNewtype : Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
-parseNewtype lin st blockCol ds = parseDataLike "newtype" ReprAlias lin st blockCol ds
+parseNewtype lin st blockCol ds = parseDataLike "newtype" DataNewtype lin st blockCol ds
 
--- `data` / `newtype` 共用位置体：唯一差别是关键字与表示档位。
-parseDataLike : String -> ReprTier -> Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
-parseDataLike kw repr lin st blockCol ds =
-  Vuna.Compiler.Base.Common.bind (expectKw st kw) (
-      \st1 =>
-        Vuna.Compiler.Base.Common.step (expectIdent st1) (
-            \name, st2 =>
-              Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (
-                  \params, st3 =>
-                    Vuna.Compiler.Base.Common.bind (expectSym st3 ":") (
-                        \st4 =>
-                          Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st4) st4 blockCol) (
-                              \ty, st5 =>
-                                Vuna.Compiler.Base.Common.bind (expectKw st5 "where") (
-                                    \st6 =>
-                                      Vuna.Compiler.Base.Common.step (parseCtors st6 blockCol) (
-                                          \ctors, st7 =>
-                                            Vuna.Compiler.Base.Common.step (parseDeriving st7) (
-                                                \dv, st8 =>
-                                                  case dv of
-                                                    (derivings, via) => OkC (DData name params ty ctors derivings via repr lin (declRefAt st ds st8), st8)
-                                              )
-                                        )
-                                  )
-                            )
-                      )
-                )
+-- `data` / `newtype` 共用头部与 `=` / `: kind where` 两种体。
+parseDataLike : String -> DataKind -> Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
+parseDataLike kw kind lin st blockCol ds =
+  Vuna.Compiler.Base.Common.bind
+    (expectKw st kw)
+    (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (\params, st3 => parseDataDeclAfterHead kind lin name params st3 blockCol ds)))
+
+parseDataDeclAfterHead : DataKind -> Bool -> String -> List String -> PState -> Int -> DeclStart -> Check (Decl, PState)
+parseDataDeclAfterHead kind lin name params st blockCol ds =
+  if atSym st "=" then
+    Vuna.Compiler.Base.Common.bind (expectSym st "=") (
+        \st1 =>
+          Vuna.Compiler.Base.Common.step (parseCompactCtors name params st1) (
+              \ctors, st2 =>
+                Vuna.Compiler.Base.Common.step (parseDeriving st2) (
+                    \dv, st3 =>
+                      case dv of
+                        (derivings, via) =>
+                          let
+                            ty = EVar "Type" (detachedNodeRef (spanOf st st1))
+                            decl = DData name params ty ctors derivings via kind DataCompact lin (declRefAt st ds st3)
+                          in OkC (decl, st3)
+                  )
+            )
+      )
+  else
+    Vuna.Compiler.Base.Common.bind (expectSym st ":") (
+        \st1 =>
+          Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st1) st1 blockCol) (
+              \ty, st2 =>
+                Vuna.Compiler.Base.Common.bind (expectKw st2 "where") (
+                    \st3 =>
+                      Vuna.Compiler.Base.Common.step (parseCtors st3 blockCol) (
+                          \ctors, st4 =>
+                            Vuna.Compiler.Base.Common.step (parseDeriving st4) (
+                                \dv, st5 =>
+                                  case dv of
+                                    (derivings, via) => OkC (DData name params ty ctors derivings via kind DataFull lin (declRefAt st ds st5), st5)
+                              )
+                        )
+                  )
+            )
+      )
+
+-- 紧凑构造子参数只收类型原子；复杂类型写括号（`C (List a)`）。
+compactAtomStarts : PState -> Bool
+compactAtomStarts st =
+  case peekTok st of
+    PTok (TIdent _) _ => True
+    PTok (TKw "Type") _ => True
+    PTok (TSym "(") _ => True
+    _ => False
+
+compactFamilyTy : String -> List String -> NodeRef -> Expr
+compactFamilyTy name [] ref = EVar name ref
+compactFamilyTy name params ref = EApp (EVar name ref) (map (\p => EVar p ref) params) ref
+
+compactArrow : NodeRef -> Expr -> Expr -> Expr
+compactArrow ref a b = EApp (EVar "->" ref) [a, b] ref
+
+compactCtorTy : NodeRef -> List Expr -> Expr -> Expr
+compactCtorTy ref [] acc = acc
+compactCtorTy ref (a :: rest) acc = compactArrow ref a (compactCtorTy ref rest acc)
+
+parseCompactCtorArgs : Int -> Int -> PState -> List Expr -> Check (List Expr, PState)
+parseCompactCtorArgs fuel startLine st acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if compactAtomStarts st && posLine (peekPos st) == startLine then
+    Vuna.Compiler.Base.Common.step
+      (parseAtomBase (fuel - 1) st 0)
+      (\a, st1 => parseCompactCtorArgs (fuel - 1) startLine st1 (a :: acc))
+  else
+    OkC (reverse acc, st)
+
+parseCompactCtor : String -> List String -> PState -> Check (Ctor, PState)
+parseCompactCtor family params st =
+  let
+    startLine = posLine (peekPos st)
+  in Vuna.Compiler.Base.Common.step (expectDeclName st) (
+      \name, st1 =>
+        Vuna.Compiler.Base.Common.step (parseCompactCtorArgs (stateFuel st1) startLine st1 []) (
+            \args, st2 =>
+              let
+                ref = detachedNodeRef (spanOf st st2)
+                ty = compactCtorTy ref args (compactFamilyTy family params ref)
+              in OkC (Ctor name ty (countArrows ty) ref, st2)
           )
     )
 
+parseCompactCtors : String -> List String -> PState -> Check (List Ctor, PState)
+parseCompactCtors family params st =
+  Vuna.Compiler.Base.Common.step
+    (parseCompactCtor family params st)
+    (\c, st1 => parseCompactCtorsRest (stateFuel st1) family params st1 [c])
+
+parseCompactCtorsRest : Int -> String -> List String -> PState -> List Ctor -> Check (List Ctor, PState)
+parseCompactCtorsRest fuel family params st acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if atSym st "|" then
+    Vuna.Compiler.Base.Common.step
+      (parseCompactCtor family params (advance st))
+      (\c, st1 => parseCompactCtorsRest (fuel - 1) family params st1 (c :: acc))
+  else
+    OkC (reverse acc, st)
+
 -- 记录声明：`record Name params where` + 缩进字段 `f : Ty`，可跟 deriving。
--- 第二参数是表示档位（`alias`/`boxed` 前缀给出，缺省 `ReprAuto`）。
-parseRecord : Bool -> ReprTier -> PState -> Int -> DeclStart -> Check (Decl, PState)
-parseRecord lin tier st blockCol ds =
+parseRecord : Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
+parseRecord lin st blockCol ds =
   Vuna.Compiler.Base.Common.bind (expectKw st "record") (
       \st1 =>
         Vuna.Compiler.Base.Common.step (expectIdent st1) (
@@ -1586,7 +1578,7 @@ parseRecord lin tier st blockCol ds =
                                 Vuna.Compiler.Base.Common.step (parseDeriving st5) (
                                     \dv, st6 =>
                                       case dv of
-                                        (derivings, via) => OkC (DRecord name params fields derivings via tier lin (declRefAt st ds st6), st6)
+                                        (derivings, via) => OkC (DRecord name params fields derivings via lin (declRefAt st ds st6), st6)
                                   )
                             )
                       )

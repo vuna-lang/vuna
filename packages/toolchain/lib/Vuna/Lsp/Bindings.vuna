@@ -334,8 +334,9 @@ hasMemberNamed (d :: rest) name =
 
 -- | 内部：一条声明贡献的成员名（data 的构造子 / record 的字段 / trait 的方法，其余为空）。
 memberNames : Decl -> List String
-memberNames (DData name params kind ctors derivings viaField repr lin sp) = map ctorName ctors
-memberNames (DRecord name params fields derivings viaField repr lin sp) = map fieldName fields
+memberNames (DData name params kind ctors derivings viaField dataKind style lin sp) =
+  map ctorName ctors
+memberNames (DRecord name params fields derivings viaField lin sp) = map fieldName fields
 memberNames (DTrait name params supers methods sp) = map traitMethodName methods
 memberNames d = []
 
@@ -346,8 +347,8 @@ hasDeclNamed (d :: rest) name = if declTopName d == name then True else hasDeclN
 
 -- | 内部：声明的顶层名字；`instance` 没有顶层名，返回 ""。
 declTopName : Decl -> String
-declTopName (DData name params kind ctors derivings viaField repr lin sp) = name
-declTopName (DRecord name params fields derivings viaField repr lin sp) = name
+declTopName (DData name params kind ctors derivings viaField dataKind style lin sp) = name
+declTopName (DRecord name params fields derivings viaField lin sp) = name
 declTopName (DTrait name params supers methods sp) = name
 declTopName (DSig name ctx ty sp) = name
 declTopName (DFun name pats body sp) = name

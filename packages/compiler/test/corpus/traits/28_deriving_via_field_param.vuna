@@ -1,10 +1,10 @@
--- 参数化单字段 record 的委托派生；ctx 由字段类型里的参数推导。
-record EitherStr a where
-  runEitherStr : a
+-- 参数化 newtype 的委托派生；ctx 由字段类型里的参数推导。
+newtype EitherStr a : Type where
+  MkEitherStr : a -> EitherStr a
 deriving via field (Show)
 
 mk : EitherStr Int
-mk = EitherStr { runEitherStr = 3 }
+mk = MkEitherStr 3
 
 main : String
 main = show mk

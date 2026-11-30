@@ -51,9 +51,9 @@ targetsOfDecls (d :: rest) = append (targetsOfDecl d) (targetsOfDecls rest)
 
 -- | 一个声明的目标：`data` / `record` / `trait` 连同成员，其余声明一个顶层目标，`instance` 不产生目标。
 targetsOfDecl : Decl -> List DocTarget
-targetsOfDecl (DData name params kind ctors derivings viaField repr lin sp) =
+targetsOfDecl (DData name params kind ctors derivings viaField dataKind style lin sp) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: ctorTargets name ctors
-targetsOfDecl (DRecord name params fields derivings viaField repr lin sp) =
+targetsOfDecl (DRecord name params fields derivings viaField lin sp) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: fieldTargets name fields
 targetsOfDecl (DTrait name params supers methods sp) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: methodTargets name methods

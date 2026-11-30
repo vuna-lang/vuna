@@ -21,7 +21,7 @@
 - **`record` 不降级成 `data`**：`Elab.Data` 直接精化 `DRecord`，内部保留合成位置构造子服务
   构造 / 模式 / 字段投影。详细语义、记录更新 / 模式与委托边界见
   [records-traits.md](records-traits.md)；
-- **自动去装箱**：单字段 record / 单构造器单运行时字段的 data 在 codegen 中表示为
+- **零成本表示**：`newtype`（单构造器单运行时字段）在 codegen 中表示为
   字段类型的 OCaml 类型别名（没有构造子、没有变体）；这是声明级表示选择，不改变类型检查
   与 `deriving` 语义。判据与边界见 [records-traits.md](records-traits.md) §零成本表示；
 - `main` 必须是零参数定义；展示由编译器钩子完成（`Int` / `Nat` → 十进制、`String` →
@@ -173,8 +173,8 @@ M = Int
   不可展开（seal）；`opaque` 只对下游隐藏，定义模块仍可展开。
 - 包 check/build（含增量路径）、单文件 `dtCheckSource`、REPL/表达式求值与 `dtEvalFile`
   均使用模块边界 seal；goal/tolerant 查询仍不复用模块过滤（只影响工具查询）。
-- 记录表示的档位前缀只有 `boxed record` / `alias record` / 裸 `record`；位置透明包装写
-  `newtype`（见 [records-traits.md](records-traits.md)）；没有 `opaque record` 前缀。
+- 没有表示档位前缀：`data` 带 tag、`record` 恒装箱、位置透明包装写 `newtype`（见
+  [records-traits.md](records-traits.md)）。
 
 ## 签名的 trait 约束
 

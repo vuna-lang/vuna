@@ -2541,12 +2541,12 @@ scanMethodDecls src (d :: rest) =
         (walkTypeSyntaxExprs lintFuel src ctx)
         (append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest))
     DAxiom name ty sp => append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest)
-    DData _ _ _ _ _ _ _ _ _ => scanMethodDecls src rest
+    DData _ _ _ _ _ _ _ _ _ _ => scanMethodDecls src rest
     DAxiom _ _ _ => scanMethodDecls src rest
     DExtern _ _ _ _ => scanMethodDecls src rest
     DSig _ _ _ _ => scanMethodDecls src rest
     DFun _ _ _ _ => scanMethodDecls src rest
-    DRecord _ _ _ _ _ _ _ _ => scanMethodDecls src rest
+    DRecord _ _ _ _ _ _ _ => scanMethodDecls src rest
     DTrait _ _ _ _ _ => scanMethodDecls src rest
     DInstance _ _ _ _ => scanMethodDecls src rest
 
@@ -2605,9 +2605,9 @@ declFindings src allDecls (DSig name ctx ty sp) rest =
   append (walkTypeSyntaxExprs lintFuel src ctx) (walkTypeSyntax lintFuel src ty)
 declFindings src allDecls (DAxiom name ty sp) rest = walkTypeSyntax lintFuel src ty
 declFindings src allDecls (DExtern name cName ty sp) rest = walkTypeSyntax lintFuel src ty
-declFindings src allDecls (DData name params kind ctors derivings viaField repr lin sp) rest =
+declFindings src allDecls (DData name params kind ctors derivings viaField dataKind style lin sp) rest =
   append (walkTypeSyntax lintFuel src kind) (walkTypeSyntaxExprs lintFuel src (ctorTypes ctors))
-declFindings src allDecls (DRecord name params fields derivings viaField repr lin sp) rest =
+declFindings src allDecls (DRecord name params fields derivings viaField lin sp) rest =
   walkTypeSyntaxExprs lintFuel src (fieldTypes fields)
 declFindings src allDecls (DTrait name params supers methods sp) rest =
   append
@@ -2625,13 +2625,13 @@ declFindings src allDecls (DInstance ctxE head methods sp) rest =
 -- 显式 `PCon` 分支全属同一族、族里仍有构造子没被显式覆盖、并且存在兜底分支。
 dataFamiliesOf : List Decl -> List (String, List String)
 dataFamiliesOf [] = []
-dataFamiliesOf ((DData name params kind ctors derivings viaField repr lin sp) :: rest) =
+dataFamiliesOf ((DData name params kind ctors derivings viaField dataKind style lin sp) :: rest) =
   (ctorShortName name, map ctorShortNameOfCtor ctors) :: dataFamiliesOf rest
 dataFamiliesOf ((DAxiom name ty sp) :: rest) = dataFamiliesOf rest
 dataFamiliesOf ((DExtern cname target ty sp) :: rest) = dataFamiliesOf rest
 dataFamiliesOf ((DSig name ctx ty sp) :: rest) = dataFamiliesOf rest
 dataFamiliesOf ((DFun name pats body sp) :: rest) = dataFamiliesOf rest
-dataFamiliesOf ((DRecord name params fields derivings viaField repr lin sp) :: rest) =
+dataFamiliesOf ((DRecord name params fields derivings viaField lin sp) :: rest) =
   dataFamiliesOf rest
 dataFamiliesOf ((DTrait name params supers methods sp) :: rest) = dataFamiliesOf rest
 dataFamiliesOf ((DInstance ctx head methods sp) :: rest) = dataFamiliesOf rest
