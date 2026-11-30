@@ -5,6 +5,7 @@
 module Vuna.EffectRun where
 
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.TargetBuild
@@ -137,18 +138,6 @@ cleanupDir dir result =
   do
     _ <- processRunIn "/" ["rm", "-rf", dir]
     pure result
-
--- ---------------------------------------------------------------
--- 合成包：从调用方上下文继承依赖（manifest 的 `[dependencies]`）
--- ---------------------------------------------------------------
--- | 内部：对列表逐项做效应计算并保持顺序。
-mapEff : {r : Row} -> (a -> Eff r b) -> List a -> Eff r (List b)
-mapEff f [] = pure []
-mapEff f (x :: rest) =
-  do
-    y <- f x
-    ys <- mapEff f rest
-    pure (y :: ys)
 
 -- | 内部：临时目录根：`$TMPDIR`（去尾部 `/`），没有就用 `/tmp`。
 export tempBase : Member nEnv EnvOp r => Int -> Eff r String

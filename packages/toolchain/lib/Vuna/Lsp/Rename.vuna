@@ -24,6 +24,7 @@
 module Vuna.Lsp.Rename where
 
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Index
@@ -111,15 +112,6 @@ firstJust (x :: rest) =
   case x of
     Just v => Just v
     Nothing => firstJust rest
-
--- | 内部：顺序执行每个元素的效果并拼接结果（顺序与纯 `concatMap` 一致）。
-concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
-concatMapEff f [] = pure []
-concatMapEff f (x :: rest) =
-  do
-    xs <- f x
-    ys <- concatMapEff f rest
-    pure (append xs ys)
 
 -- | 内部：按首次出现顺序去重。
 distinctStrings : List String -> List String

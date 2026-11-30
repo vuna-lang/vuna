@@ -13,6 +13,7 @@ import Vuna.Cli.Spec
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Base.Diagnostics.Frontend
 import Vuna.Compiler.Base.Diagnostics.Loader
@@ -215,15 +216,6 @@ hexPair c = strPack [hexDigit (c / 16), hexDigit (c - c / 16 * 16)]
 -- | 内部：0–15 → 十六进制位对应的字符码（`0`–`9` / `a`–`f`）。
 hexDigit : Int -> Int
 hexDigit n = if n < 10 then 48 + n else 87 + n
-
--- | 内部：对列表逐项做效应计算并保持顺序。
-mapEff : {r : Row} -> (a -> Eff r b) -> List a -> Eff r (List b)
-mapEff f [] = pure []
-mapEff f (x :: rest) =
-  do
-    y <- f x
-    ys <- mapEff f rest
-    pure (y :: ys)
 
 -- | 内部：`--list --json`：`{"codes":[...]}`，元素与 [Vuna.Explain.infoJson] 同一形状。
 listInfosJson : Member nFs FsOp r, Member nConsole ConsoleOp r => List Info -> String -> Eff r Int

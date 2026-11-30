@@ -594,7 +594,8 @@ rootAllows importerPkg root name =
     Nothing => True
     Just mods => rootName root == importerPkg || memName name mods
 
-rootOfName : String -> List Root -> Maybe Root
+-- | 按包名查 root（`Nothing` = 没有该包的 root）。`Compile` 与 `Dt` 都从这里取。
+export rootOfName : String -> List Root -> Maybe Root
 rootOfName _ [] = Nothing
 rootOfName n (root :: rest) = if rootName root == n then Just root else rootOfName n rest
 

@@ -55,27 +55,6 @@ dropPrefix prefix s =
     s
 
 -- ---------------------------------------------------------------
--- 效果列表遍历（本模块自用；顺序与纯 `map` / `concatMap` 一致）
--- ---------------------------------------------------------------
--- | 内部：在 `Eff r` 里逐项 map，结果顺序与纯 `map` 一致。
-mapEff : {r : Row} -> (a -> Eff r b) -> List a -> Eff r (List b)
-mapEff f [] = pure []
-mapEff f (x :: rest) =
-  do
-    y <- f x
-    ys <- mapEff f rest
-    pure (y :: ys)
-
--- | 内部：在 `Eff r` 里逐项 concatMap，结果顺序与纯 `concatMap` 一致。
-concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
-concatMapEff f [] = pure []
-concatMapEff f (x :: rest) =
-  do
-    xs <- f x
-    ys <- concatMapEff f rest
-    pure (append xs ys)
-
--- ---------------------------------------------------------------
 -- 目录遍历
 -- ---------------------------------------------------------------
 -- | 内部：目录名黑名单——版本库、构建产物、编辑器/插件缓存等不参与扫描的目录。

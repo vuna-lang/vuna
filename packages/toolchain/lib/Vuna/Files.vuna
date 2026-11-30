@@ -16,15 +16,6 @@ import Base.Effect.Fs as EffFs
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
 
--- | 内部：效果列表遍历（本模块自用；顺序与纯 `map` 一致）。
-mapEff : {r : Row} -> (a -> Eff r b) -> List a -> Eff r (List b)
-mapEff f [] = pure []
-mapEff f (x :: rest) =
-  do
-    y <- f x
-    ys <- mapEff f rest
-    pure (y :: ys)
-
 -- | 遍历时按条目名跳过的目录：生成物、本地缓存、工具产物与夹具目录。它们可能包含符号链接或
 -- 超大文件，既不该被格式化，也不该被 doc / test 扫描；`corpus` 下的 `.vuna` 大量是故意
 -- 不合法的源码（解析 / 缩进 / 类型错误用例），格式化器与文档生成器不应扫到。
