@@ -1562,7 +1562,7 @@ resolveEntry release modules entryPkg imports decls =
 
 resolveModules : Bool -> List Module -> Check (List Decl)
 resolveModules release [] = OkC []
-resolveModules release (modules@((Module name mpkg imports imps decls exports fx _ _ _ _) :: rest)) =
+resolveModules release (modules@((Module name mpkg imports imps decls exports fx _ _ _ _ _) :: rest)) =
   let
     allImps = append imports imps
   in Vuna.Compiler.Base.Common.bind

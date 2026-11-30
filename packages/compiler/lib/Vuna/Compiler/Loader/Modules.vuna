@@ -46,6 +46,8 @@ export record Module(..) where
   -- | 该模块的 fixity 事实（从树派生）：中缀重排用它判定括号边界。接口加载的模块
   -- 没有源码，是 `emptyFixityFacts`（这些模块的声明已重排过，不再走重排）。
   moduleFixFactsOf : FixityFacts
+  -- | 模块是否声明了实例。接口加载的模块没有源码 decls，unused-import 判定读这个布尔。
+  moduleHasInstances : Bool
 
 -- 已加载项目：入口声明/import + 依赖模块列表（保持 flatten 前的形态）。
 -- entryPkg 用于按包限制 effectful 内建（普通包只能经 Eff + handler 使用效果）。
@@ -64,7 +66,7 @@ export record Project(..) where
   projectEntryFacts : FixityFacts
 
 export moduleAllImportsOf : Module -> List Import
-moduleAllImportsOf (Module n p is imps ds es fx _ _ _ _) = append is imps
+moduleAllImportsOf (Module n p is imps ds es fx _ _ _ _ hasInst) = append is imps
 
 export projectEntryAllImports : Project -> List Import
 projectEntryAllImports (Project ds is imps ms pkg fx entryName surface) = append is imps
@@ -318,7 +320,7 @@ missingModule name =
 export moduleDecls : List Module -> String -> Check (List Decl)
 moduleDecls modules name =
   case findModule modules name of
-    Just (Module mname mpkg imports imps decls exports fx _ _ _ _) => OkC decls
+    Just (Module mname mpkg imports imps decls exports fx _ _ _ _ hasInst) => OkC decls
     Nothing => missingModule name
 
 moduleCtors : List Module -> String -> Check (List String)
@@ -378,7 +380,7 @@ resolvePathModule modules segs n =
 export exportsOf : List Module -> String -> Check (List ExportEntry)
 exportsOf modules name =
   case findModule modules (resolvedName modules name) of
-    Just (Module mname mpkg imports imps decls exports fx _ _ _ _) => OkC exports
+    Just (Module mname mpkg imports imps decls exports fx _ _ _ _ _) => OkC exports
     Nothing => missingModule name
 
 resolvedName : List Module -> String -> String
@@ -658,7 +660,7 @@ export walkNamespaceIndex : List Module -> String -> List String -> Maybe String
 walkNamespaceIndex modules m segs = walkNamespaceIndexFuel (1 + List.length segs) modules m segs
 
 export moduleExportIndexOfOf : Module -> HashMap String (List ExportEntry)
-moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ idx _) = idx
+moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ idx _ _) = idx
 
 walkNamespaceIndexFuel : Int -> List Module -> String -> List String -> Maybe String
 walkNamespaceIndexFuel fuel modules m segs =
@@ -694,9 +696,9 @@ dropFirst n (x :: rest) = if n <= 0 then (::) x rest else dropFirst (n - 1) rest
 
 export findModule : List Module -> String -> Maybe Module
 findModule [] name = Nothing
-findModule ((Module mname mpkg imports imps decls exports fx reexports opacity idx surface) :: rest) name =
+findModule ((Module mname mpkg imports imps decls exports fx reexports opacity idx surface hasInst) :: rest) name =
   if mname == name then
-    Just (Module mname mpkg imports imps decls exports fx reexports opacity idx surface)
+    Just (Module mname mpkg imports imps decls exports fx reexports opacity idx surface hasInst)
   else
     findModule rest name
 
@@ -718,8 +720,15 @@ anyModuleCtorTarget (m :: rest) target dprefix cname =
   in if not (startsWith mname target) then
     anyModuleCtorTarget rest target dprefix cname
   else
-    isCtorTargetInDecls mname target dprefix cname (moduleDeclsOf m)
+    isCtorTargetInEntries target (moduleExportsOf m)
       || anyModuleCtorTarget rest target dprefix cname
+
+-- | 导出表里是否存在 canonical 名为 target 的构造子条目。接口加载的模块没有源码
+-- decls，只能读导出表（`kind = "ctor"`，target 是 canonical 名）。
+isCtorTargetInEntries : String -> List ExportEntry -> Bool
+isCtorTargetInEntries _ [] = False
+isCtorTargetInEntries target (e :: rest) =
+  (e.kind == "ctor" && e.target == target) || isCtorTargetInEntries target rest
 
 -- | 单模块声明里是否存在 canonical 名为 target 的 data/record 构造子。
 -- 先按 canonical 的「数据前缀」筛一次族，再比构造子短名；不再为每个构造子拼一次

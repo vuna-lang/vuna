@@ -354,7 +354,7 @@ isRecordTarget modules decls prefix target =
         isRecordDecl base decls
       else
         case findModule modules m of
-          Just (Module mname mpkg mimports mimps dcs exports mfx _ _ _ _) => isRecordDecl base dcs
+          Just (Module mname mpkg mimports mimps dcs exports mfx _ _ _ _ _) => isRecordDecl base dcs
           Nothing => False
 
 isRecordDecl : String -> List Decl -> Bool
@@ -857,7 +857,7 @@ loadModule fuel roots importerPkg modules stack imp =
                                                 OkC exports =>
                                                   let
                                                     visible = fixities
-                                                  in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel exports visible (append (reexportedImportNamesOfHeader imports2 hdr) (reexportedImportNames imports2 reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface) modules2))
+                                                  in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel exports visible (append (reexportedImportNamesOfHeader imports2 hdr) (reexportedImportNames imports2 reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel)) modules2))
         else
           pure (onErrDiag (withImportSpan imp) (ldErr1 (InvalidModuleName name) name))
 
@@ -1046,7 +1046,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
                                   OkC exports =>
                                     let
                                       visible = fixities
-                                    in pure (withLayerCheck (contextRoots ctx) (Project [] imports2 implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface :: modules) (contextPackageName ctx) [] (contextPackageName ctx) emptyFixityFacts))
+                                    in pure (withLayerCheck (contextRoots ctx) (Project [] imports2 implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] (contextPackageName ctx) emptyFixityFacts))
 
 -- fmt 用的「本文件可见 fixity」——本文件的 `infix*` 声明 ++ 它自己的 import 闭包可见的
 -- 声明（`fixitiesVisibleFrom`；`Module` 只存各模块自己的声明）。只 parse + 加载模块图，
@@ -1151,9 +1151,9 @@ resolveModuleGo release m rest declsR =
   Vuna.Compiler.Base.Common.bind declsR (
       \decls3 =>
         let
-          modules2 = Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf decls3 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf :: rest
+          modules2 = Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf decls3 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances :: rest
           ns = obsPure "vuna.resolve.ns" (\_ => namespacesOfWith release modules2 decls3 (moduleAllImportsOf m))
-        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings modules2 m.moduleImportsOf d1 decls3 (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf, warns)))
+        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings modules2 m.moduleImportsOf d1 decls3 (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
     )
 
 -- ---------------------------------------------------------------
