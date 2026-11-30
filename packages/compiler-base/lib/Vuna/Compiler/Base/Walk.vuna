@@ -75,11 +75,24 @@ pathExistsDir path =
     exists <- fsFileExists path
     if exists then fsIsDirectory path else pure False
 
--- | 内部：效果列表映射并拼接（本模块自用；顺序与纯 `concatMap` 一致）。
-concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
+-- | 效果版的 `concatMap`：逐项执行、把各段列表按顺序拼起来（顺序与纯 `concatMap` 一致）。
+--   工具链里「扫若干根目录 / 若干模块，每个产出一段列表」都用它，不再各自重写一份。
+export concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
 concatMapEff f [] = pure []
 concatMapEff f (x :: rest) =
   do
     xs <- f x
     ys <- concatMapEff f rest
     pure (append xs ys)
+
+-- | 效果版 `map`：逐项执行并收集（求值顺序同纯 `map`，先第一项再余下）。
+export mapEff : {r : Row} -> (a -> Eff r b) -> List a -> Eff r (List b)
+mapEff f xs = concatMapEff (\x => f x >>= \y => pure [y]) xs
+
+-- | 效果版 `mapMaybe`：`Nothing` 的项跳过。
+export mapMaybeEff : {r : Row} -> (a -> Eff r (Maybe b)) -> List a -> Eff r (List b)
+mapMaybeEff f xs = concatMapEff (\x => f x >>= maybeToListEff) xs
+
+maybeToListEff : {r : Row} -> Maybe b -> Eff r (List b)
+maybeToListEff Nothing = pure []
+maybeToListEff (Just v) = pure [v]

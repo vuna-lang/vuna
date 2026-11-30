@@ -125,18 +125,6 @@ dtLoadModulesParts ctx names =
           _ <- obsMarkEff "vuna.resolve"
           pure (resolveProjectWith (contextRelease ctx) project)
 
--- 声明序列的 check 尾部（入口与库包同一条精化路径）。
--- | 从已加载声明跑完整检查。
-dtCheckDecls : {r : Row} -> Eff r (Check (List Decl, List Diagnostic)) -> Eff r (Check (List Diagnostic))
-dtCheckDecls loaded =
-  do
-    loadedR <- loaded
-    pure (
-        case loadedR of
-          ErrC e => ErrC e
-          OkC p => checkDeclsWithWarns (secondOf p) (firstOf p)
-      )
-
 checkDeclsWithWarns : List Diagnostic -> List Decl -> Check (List Diagnostic)
 checkDeclsWithWarns loaderWarns decls =
   let
@@ -421,20 +409,6 @@ dtCheckSourceWithIfaces ctx label source ifaces =
                 )
             else
               dtCheckSource ctx label source
-
--- REPL 程序（入口声明）在依赖接口之上精化，不再重精化依赖。
--- 三条约束：
---   ① **同包**源码模块（REPL 所在包里被 program import 的模块）不是依赖接口，必须与入口
---     声明一起精化，否则表达式引用同包定义会报假 `TC_UnknownName <模块>.<定义>`；
---   ② 组装结果必须补回依赖接口的 datas / defs（`elabProgramFullWithAux` 只返回本次新精化
---     的 datas，表达式求值 `dtEvalExprIn` 会从 DtProgram 重建 Ec；缺依赖 datas ⇒ 依赖包
---     构造子查不到，`[1, 2, 3]` 这类字面量在 REPL 里报 `TC_UnknownName (::)`）；
---   ③ termAux（依赖包 decls）跨表达式不变，record/deriving 预处理可复用。
-replCheckParts : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> Check (DtProgram, Expr)
-replCheckParts start pkgName deps parts =
-  Vuna.Compiler.Base.Common.bind
-    (replCheckPartsAux start pkgName deps parts [] Nothing)
-    (\r => OkC (firstOf r))
 
 -- `ifaces` 只用于缓存 key（与 termAux 的模块集合一一对应；为空时不共享缓存）。
 replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ModuleIface -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
@@ -1030,12 +1004,6 @@ mainActionKind (TApp (TApp fn row _) _ _) =
     _ => ""
 mainActionKind _ = ""
 
--- | `Base.Effect.Core.Row.Nil` 的语法形态（与 Elab/codegen 同形）。
-isNilRowTermDt : Term -> Bool
-isNilRowTermDt (TGlobal g) = g == effRowNilCtor
-isNilRowTermDt (TCon g []) = g == effRowNilCtor
-isNilRowTermDt _ = False
-
 findMainDef : List DtDef -> Maybe DtDef
 findMainDef [] = Nothing
 findMainDef (d :: rest) = if dtDefName d == "main" then Just d else findMainDef rest
@@ -1464,28 +1432,6 @@ dtGoalsIncrementalCore ctx resolved depIfaces cleanIfaces cache =
   Vuna.Compiler.Base.Common.bind
     (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache))
     (\s => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabGoalsWithPrepared s.dsStartEc s.dsStartGlobals (s.dsTermAux) (s.dsDecls))) (\gs => OkC (gs, s.dsNext)))
-
--- 需要整包产物（写接口 / build）：组装 DtProgram + 整包 codegen 检查。
-dtFinishPackage : List Diagnostic -> List CachedProgram -> List CachedProgram -> DtProgram -> (List Decl, List Module) -> Maybe AuxCache -> Check (Maybe CheckedPackage, Maybe AuxCache)
-dtFinishPackage loaderWarns depCps cleanCps prog parts next =
-  let
-    assembled =
-      DtProgram
-        (append (concatMap cachedDatas depCps) (append (concatMap cachedDatas cleanCps) (dtProgDatas prog)))
-        (append (concatMap cachedDefs depCps) (append (concatMap cachedDefs cleanCps) (dtProgDefs prog)))
-        (dtProgGoals prog)
-        (dtProgSols prog)
-        (dedupGlobals (append (concatMap cachedGlobals cleanCps) (dtProgGlobals prog)))
-        (dtProgInsts prog)
-        (dtProgClasses prog)
-        prog.dtProgNext
-        prog.dtProgDepths
-        (dtProgWarnings prog)
-    warns = append loaderWarns (dtProgWarnings prog)
-    checked = CheckedPackage assembled (secondOf parts) (firstOf parts) (cachedNamesOf depCps) warns
-  in Vuna.Compiler.Base.Common.bind
-    (checkDtProgramOf (dtProgDatas assembled) (dtProgDefs assembled) (dtProgGlobals assembled))
-    (\_ => OkC (Just checked, next))
 
 -- 增量路径的整包组装：产物照常组装（写 iface 需要 per-module 的 cp/parts），但
 -- codegen 检查只跑**本次新精化**的 datas/defs（`dtCheckScoped`）——干净模块在它们
@@ -1951,10 +1897,6 @@ dtSplitProjectWithIfaces ctx entry printResult ifaces =
             OkC deps => dtSplitPartsOursWith ctx entry (secondOf resolved) deps printResult []
     _ <- obsMarkEff "vuna.codegen.split"
     pure r
-
-dtSplitPartsOurs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> Bool -> Eff r (Check (List SplitFile, CheckedPackage))
-dtSplitPartsOurs ctx entry parts deps printResult =
-  dtSplitPartsOursWith ctx entry parts deps printResult []
 
 dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
 dtSplitPartsOursWith ctx entry parts deps printResult extraDefLocs =
