@@ -40,7 +40,6 @@ irDefAliasStep d =
           IrVar _ => Nothing
           IrGlobal _ => Nothing
           IrCtor _ _ _ _ => Nothing
-          IrRecord _ _ _ => Nothing
           IrProj _ _ _ _ => Nothing
           IrRecUpd _ _ _ _ => Nothing
           IrRt _ => Nothing

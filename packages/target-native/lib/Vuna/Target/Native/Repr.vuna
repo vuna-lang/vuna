@@ -353,7 +353,6 @@ nWalk decls defs env ir =
         IrVar _ => nEmptyWalk
         IrGlobal _ => nEmptyWalk
         IrCtor _ _ _ _ => nEmptyWalk
-        IrRecord _ _ _ => nEmptyWalk
         IrProj _ _ _ _ => nEmptyWalk
         IrRecUpd _ _ _ _ => nEmptyWalk
         IrRt _ => nEmptyWalk
@@ -387,7 +386,6 @@ nKids : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Ir -> NWalk
 nKids decls defs env (IrVar _) = nEmptyWalk
 nKids decls defs env (IrGlobal _) = nEmptyWalk
 nKids decls defs env (IrCtor _ _ _ args) = nWalkList decls defs env args
-nKids decls defs env (IrRecord _ _ fields) = nWalkFields decls defs env fields
 nKids decls defs env (IrProj base _ _ _) = nWalk decls defs env base
 nKids decls defs env (IrRecUpd base _ fields _) =
   nAddWalk (nWalk decls defs env base) (nWalkFields decls defs env fields)

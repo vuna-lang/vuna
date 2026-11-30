@@ -32,11 +32,6 @@ export irDeclCtorsOf : IrTyDecl -> List (String, List IrTy)
 irDeclCtorsOf (IrVariantDecl _ _ ctors) = ctors
 irDeclCtorsOf _ = []
 
--- | record 族的字段表 `(序号, 源码名)`（其它形状为空）。
-export irDeclRecordFieldsOf : IrTyDecl -> List (Int, String)
-irDeclRecordFieldsOf (IrRecordDecl _ _ fields _) = fields
-irDeclRecordFieldsOf _ = []
-
 -- | 构造子在族内的声明序 tag（不在表里返回 `Nothing`）。
 export irCtorTagIn : List (String, List IrTy) -> String -> Maybe Int
 irCtorTagIn ctors ctor = irCtorTagGo ctors ctor 0

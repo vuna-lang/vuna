@@ -10,8 +10,8 @@ module Vuna.Ir.Kinds where
 -- 三份各写一份必然漂移（跨层根因「多真源手工同步」），所以判据只留这里一份。
 --
 -- kind 是**目标中立**的：它只说「这是整数 / 浮点 / 布尔 / 字符串 / 堆引用」，
--- 不说「放寄存器还是 i64 槽」。各后端把 kind 映到自己的表示；`Ir.Represent` 仍只管
--- 族级擦除（三端共享），标量去箱化属各后端 codegen。
+-- 不说「放寄存器还是 i64 槽」。各后端把 kind 映到自己的表示；族级擦除已在 Lowering
+-- 落地（三端共享），标量去箱化属各后端 codegen。
 --
 -- 四个「不知道」互相独立，不能合并（合并会把「缺类型」误记成「不可命名」）：
 --   * `KOpaque`：类型是 `IrTyOpaque`——擦除后运行时不值可命名；
@@ -397,7 +397,6 @@ irKindOfValue decls defs env (IrVar b) =
     k => Just k
 irKindOfValue decls defs env (IrGlobal name) = Just (irKindOfTy decls (irDefTyNamed name defs))
 irKindOfValue decls defs env (IrCtor _ _ _ _) = Just KRef
-irKindOfValue decls defs env (IrRecord _ resTy _) = Just (irKindOfTy decls resTy)
 irKindOfValue decls defs env (IrRecUpd _ _ _ _) = Just KRef
 irKindOfValue decls defs env (IrProj _ _ _ resTy) = Just (irKindOfTy decls resTy)
 -- 运行时符号作为值（`IrRt sym`）是函数值 / 动作值，与它返回什么无关。

@@ -864,7 +864,6 @@ knownCalleeFuel fuel defs known ir =
       IrVar _ => Nothing
       IrGlobal _ => Nothing
       IrCtor _ _ _ _ => Nothing
-      IrRecord _ _ _ => Nothing
       IrProj _ _ _ _ => Nothing
       IrRecUpd _ _ _ _ => Nothing
       IrRt _ => Nothing
@@ -927,7 +926,6 @@ globalCallee fuel defs name =
                 IrVar _ => Nothing
                 IrGlobal _ => Nothing
                 IrCtor _ _ _ _ => Nothing
-                IrRecord _ _ _ => Nothing
                 IrProj _ _ _ _ => Nothing
                 IrRecUpd _ _ _ _ => Nothing
                 IrRt _ => Nothing
@@ -1178,7 +1176,6 @@ floatTree st (x :: rest) ir =
     IrVar _ => Nothing
     IrGlobal _ => Nothing
     IrCtor _ _ _ _ => Nothing
-    IrRecord _ _ _ => Nothing
     IrProj _ _ _ _ => Nothing
     IrRecUpd _ _ _ _ => Nothing
     IrRt _ => Nothing
@@ -2456,7 +2453,6 @@ genExprAt fuel st isTail ir =
                             )
                       )
       IrCtor family ctor _ args => genCtor (fuel - 1) st family ctor args
-      IrRecord family _ fields => genRecord (fuel - 1) st family fields
       IrProj base family field _ => genProj (fuel - 1) st base family field
       IrRecUpd base family fields _ => genRecUpd (fuel - 1) st base family fields
       IrCase caseTy _ scrut alts => genCase (fuel - 1) st isTail caseTy scrut alts
@@ -2571,10 +2567,6 @@ genApp fuel st isTail ir =
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrCtor _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
-              Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrRecord _ _ _ =>
             case knownCalleeOf st.fgDefs st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
@@ -2811,7 +2803,6 @@ maxInt2 a b = if a >= b then a else b
 
 binderRefsChildren : Ir -> List Int
 binderRefsChildren (IrCtor _ _ _ args) = binderRefsList args
-binderRefsChildren (IrRecord _ _ fields) = binderRefsFields fields
 binderRefsChildren (IrProj base _ _ _) = binderRefsOf base
 binderRefsChildren (IrRecUpd base _ fields _) = append (binderRefsOf base) (binderRefsFields fields)
 binderRefsChildren (IrRtApp _ args) = binderRefsList args
@@ -3109,7 +3100,8 @@ genCtor fuel st family ctor args =
     case Layout.irDeclOf family st.fgFams of
       Nothing => internal "unknown data family in native codegen: ${family}"
       Just (IrVariantDecl _ _ ctors) => genCtorGo fuel st ctors ctor args
-      _ => internal "constructor `${ctor}` does not belong to a variant family: ${family}"
+      Just (IrRecordDecl _ _ flds _) => genRecord fuel st family flds args
+      _ => internal "constructor `${ctor}` has no runtime family: ${family}"
 
 genCtorGo : Int -> FGen -> List (String, List IrTy) -> String -> List Ir -> NRes (List Instr, FGen)
 genCtorGo fuel st ctors ctor args =
@@ -3139,15 +3131,14 @@ genCtorFinish n tag p =
   in NOk (body, secondOf (secondOf allocP))
 
 -- | record 构造：按运行时字段顺序求值后写入新对象。
-genRecord : Int -> FGen -> String -> List (String, Ir) -> NRes (List Instr, FGen)
-genRecord fuel st family fields =
+genRecord : Int -> FGen -> String -> List (Int, String) -> List Ir -> NRes (List Instr, FGen)
+genRecord fuel st family flds args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
+  else if listLengthI args /= listLengthI flds then
+    internal "record `${family}` constructed with the wrong number of fields"
   else
-    case Layout.irDeclOf family st.fgFams of
-      Nothing => internal "unknown record family in native codegen: ${family}"
-      Just (IrRecordDecl _ _ flds _) => if listLengthI fields /= listLengthI flds then internal "record `${family}` constructed with the wrong number of fields" else nbind (genArgs (fuel - 1) st (map (\p => secondOf p) fields)) (\p => genRecordFinish p flds)
-      _ => internal "family `${family}` is not a record"
+    nbind (genArgs (fuel - 1) st args) (\p => genRecordFinish p flds)
 
 genRecordFinish : (List Instr, List Int, FGen) -> List (Int, String) -> NRes (List Instr, FGen)
 genRecordFinish p flds =
@@ -3575,8 +3566,6 @@ resolveAliasStep fuel defs (ir@(IrApp _ _ _)) =
     _ => Synthetic.applyAllIr head args
 resolveAliasStep fuel defs (IrCtor f c ty args) =
   IrCtor f c ty (map (resolveAliasIn fuel defs) args)
-resolveAliasStep fuel defs (IrRecord f ty fields) =
-  IrRecord f ty (map (\p => (firstOf p, resolveAliasIn fuel defs (secondOf p))) fields)
 resolveAliasStep fuel defs (IrProj base f fld ty) = IrProj (resolveAliasIn fuel defs base) f fld ty
 resolveAliasStep fuel defs (IrRecUpd base f fields ty) =
   IrRecUpd
@@ -3908,7 +3897,6 @@ rtMayAllocate sym =
 -- | 一个 IR 项是否会分配（`IrGlobal` 的传递性交给依赖闭包补，这里只看本项）。
 irMayAllocate : Ir -> Bool
 irMayAllocate (IrCtor _ _ _ _) = True
-irMayAllocate (IrRecord _ _ _) = True
 irMayAllocate (IrRecUpd _ _ _ _) = True
 irMayAllocate (IrConcatMany _) = True
 irMayAllocate (IrEffThunk _ _ _ _ _) = True

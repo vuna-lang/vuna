@@ -51,10 +51,11 @@ sampleBody =
 
 richIr : Ir
 richIr =
-  IrRecord
+  IrCtor
     "Rec"
-    (Just (IrTyData "Rec" [IrTyInt]))
-    [Pair "a" sampleIr, Pair "b" sampleBody, Pair "c" (IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt)), Pair "d" (IrRecUpd (IrGlobal "r") "Rec" [Pair "a" (IrInt 1)] (Just (IrTyData "Rec" []))), Pair "e" (IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4)), Pair "f" (IrRt "Base.Effect.Core.runPure"), Pair "g" (IrFloatLit "1.5"), Pair "h" (IrConcatMany [IrStr "a", IrStr "b"]), Pair "i" (IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp "bi_add_int" [IrInt 1, IrInt 2])), Pair "j" (IrEffBind "Eff" "BindEff" IrTyInt)]
+    "MkRec"
+    (Just [IrTyInt])
+    [sampleIr, sampleBody, IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt), IrRecUpd (IrGlobal "r") "Rec" [Pair "a" (IrInt 1)] (Just (IrTyData "Rec" [])), IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4), IrRt "Base.Effect.Core.runPure", IrFloatLit "1.5", IrConcatMany [IrStr "a", IrStr "b"], IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp "bi_add_int" [IrInt 1, IrInt 2]), IrEffBind "Eff" "BindEff" IrTyInt]
 
 sampleTyDecls : List IrTyDecl
 sampleTyDecls =
@@ -89,7 +90,6 @@ sampleShared =
     False
     True
     [Pair "main" (Pair "M.vuna" 3)]
-    [Pair "Wrap" (Pair "WrapCtor" 0)]
     [Pair "Some" (Pair "Opt" [True, False])]
     True
     True

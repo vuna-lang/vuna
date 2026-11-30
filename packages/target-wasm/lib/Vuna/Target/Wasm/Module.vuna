@@ -5,7 +5,7 @@ module Vuna.Target.Wasm.Module where
 -- 从 `main` 沿 `irDefDeps` 求可达闭包，只生成可达定义；支持 Int / Nat /
 -- String / Bool 纯值、`let` / `if`、顶层饱和调用、立即 lambda 应用、Nat 结构递归
 -- （`IrNatCase`）、`IrConcatMany`、内建饱和应用、入口打印，以及
--- `IrCtor` / `IrRecord` / `IrProj` / `IrRecUpd` / `IrCase`。
+-- `IrCtor` / `IrProj` / `IrRecUpd` / `IrCase`；record 族的构造走 `IrCtor`。
 -- 表示：统一 anyref；Int/Nat 装箱 i64；Bool i31；String `(array (mut i8))`；
 -- 变体 `(struct (field i32 tag) (field anyref...))`；record 纯字段 struct；
 -- 闭包 `{code,env}` 与数组类型留在类型表里（当前指令面还不用它们）。
@@ -308,7 +308,6 @@ genI64 fuel st ir =
       IrGlobal _ => genAppI64 (fuel - 1) st ir
       IrVar _ => unboxGenerated (genAnyrefFuel fuel st ir)
       IrCtor _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
-      IrRecord _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
       IrProj _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
       IrRecUpd _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
       IrRt _ => unboxGenerated (genAnyrefFuel fuel st ir)
@@ -420,7 +419,6 @@ genAnyref fuel st ir =
       IrNatCase scrut _fresh zero succ catch => genNatCase (fuel - 1) st scrut zero succ catch
       IrConcatMany parts => genConcatMany (fuel - 1) st parts
       IrCtor family ctor _ args => genCtor (fuel - 1) st family ctor args
-      IrRecord family _ fields => genRecord (fuel - 1) st family fields
       IrProj base family field _ => genProj (fuel - 1) st base family field
       IrRecUpd base family fields _ => genRecUpd (fuel - 1) st base family fields
       IrCase caseTy _ scrut alts => genCase (fuel - 1) st caseTy scrut alts
@@ -595,7 +593,6 @@ genApp fuel st ir =
           IrVar _ => genApplyValue (fuel - 1) st head args
           IrGlobal _ => genApplyValue (fuel - 1) st head args
           IrCtor _ _ _ _ => genApplyValue (fuel - 1) st head args
-          IrRecord _ _ _ => genApplyValue (fuel - 1) st head args
           IrProj _ _ _ _ => genApplyValue (fuel - 1) st head args
           IrRecUpd _ _ _ _ => genApplyValue (fuel - 1) st head args
           IrRt _ => genApplyValue (fuel - 1) st head args
@@ -996,35 +993,38 @@ genCtor fuel st family ctor args =
     case famOrFail st family of
       Err e => Err e
       Ok fam =>
-        case wasmCtorTagOf fam ctor of
-          Nothing => Err "unknown constructor in wasm codegen: `${ctor}`"
-          Just tag =>
-            case wasmCtorFieldCountOf fam ctor of
+        case fam.wasmFamKind of
+          FamRecord => genRecord fuel st family args
+          _ =>
+            case wasmCtorTagOf fam ctor of
               Nothing => Err "unknown constructor in wasm codegen: `${ctor}`"
-              Just n =>
-                if listLengthB args /= n then
-                  Err "constructor `${ctor}` applied to the wrong number of arguments"
-                else
-                  case genExprs (fuel - 1) st args of
-                    Err e => Err e
-                    Ok p =>
-                      let
-                        instrs = append (IConstI32 tag :: firstOf p) (append (refNullN (fam.wasmFamMaxFields - n)) [IStructNew (watFamName family)])
-                      in Ok (instrs, secondOf p)
+              Just tag =>
+                case wasmCtorFieldCountOf fam ctor of
+                  Nothing => Err "unknown constructor in wasm codegen: `${ctor}`"
+                  Just n =>
+                    if listLengthB args /= n then
+                      Err "constructor `${ctor}` applied to the wrong number of arguments"
+                    else
+                      case genExprs (fuel - 1) st args of
+                        Err e => Err e
+                        Ok p =>
+                          let
+                            instrs = append (IConstI32 tag :: firstOf p) (append (refNullN (fam.wasmFamMaxFields - n)) [IStructNew (watFamName family)])
+                          in Ok (instrs, secondOf p)
 
 -- | record 构造：字段按运行时字段表顺序求值后 `struct.new`。
-genRecord : Int -> GenState -> String -> List (String, Ir) -> Result (List Instr, GenState)
-genRecord fuel st family fields =
+genRecord : Int -> GenState -> String -> List Ir -> Result (List Instr, GenState)
+genRecord fuel st family args =
   if fuel <= 0 then
     Err "wasm codegen fuel exhausted"
   else
     case famOrFail st family of
       Err e => Err e
       Ok fam =>
-        if listLengthB fields /= listLengthB fam.wasmFamRecordFields then
+        if listLengthB args /= listLengthB fam.wasmFamRecordFields then
           Err "record `${family}` constructed with the wrong number of fields"
         else
-          case genExprs (fuel - 1) st (map (\p => secondOf p) fields) of
+          case genExprs (fuel - 1) st args of
             Err e => Err e
             Ok p => Ok (append (firstOf p) [IStructNew (watFamName family)], secondOf p)
 
@@ -1974,7 +1974,6 @@ irUsesSyms fuel syms ir =
       IrVar _ => False
       IrGlobal _ => False
       IrCtor _ _ _ args => anyIrSym fuel syms args
-      IrRecord _ _ fields => fieldSym fuel syms fields
       IrProj b _ _ _ => irUsesSyms (fuel - 1) syms b
       IrRecUpd b _ fields _ => if irUsesSyms (fuel - 1) syms b then True else fieldSym fuel syms fields
       IrRt name => memName name syms
@@ -2113,7 +2112,6 @@ abortSend textName op =
 -- | 一个节点：先改写子项，再把脊椎是 `sendCore` 的节点换成直连调用。
 rw : String -> Ir -> Ir
 rw n (IrCtor f c _ args) = rwSpine n (IrCtor f c Nothing (map (rw n) args))
-rw n (IrRecord f _ fields) = rwSpine n (IrRecord f Nothing (map (rwField n) fields))
 rw n (IrProj b f fd _) = rwSpine n (IrProj (rw n b) f fd Nothing)
 rw n (IrRecUpd b f fields _) = rwSpine n (IrRecUpd (rw n b) f (map (rwField n) fields) Nothing)
 rw n (IrRtApp sym args) = rwSpine n (IrRtApp sym (map (rw n) args))
