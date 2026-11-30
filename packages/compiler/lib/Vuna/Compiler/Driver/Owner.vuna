@@ -18,6 +18,7 @@ import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Elab.Derive
 import Vuna.Compiler.Elab.Driver
 import Vuna.Compiler.Elab.InstName
+import Vuna.Compiler.Elab.Termination.Measure
 import Vuna.Compiler.Elab.Term
 import Vuna.Compiler.Elab.Types
 
@@ -183,6 +184,27 @@ unitOwnersOfCached name cp =
         (append (map dtInstSym (cachedInsts cp)) (append (map dtClassName (cachedClasses cp)) (map firstOf (cachedGlobals cp))))
     dataNames = map dtDataName (cachedDatas cp)
   in UnitOwners name [] (map (\n => (n, name)) defNames) (map (\n => (n, name)) dataNames)
+
+-- | 终止性 SCT 的上下文裁剪：依赖方 / 干净模块的终止性已在它们自己的检查里验过，
+-- 这里只报告要检查的模块。import 图无环 ⇒ 调用图无跨模块环 ⇒「含本模块函数的 SCC」
+-- 只含本模块声明；因此上下文里的函数体对 size-change 判定没有贡献，SCT 只需要
+-- **构造子**（data / record 头）、trait 头与**投影**（单子句选择子）。裁掉其余函数后
+-- call-graph / 正事实不动点从 O(整包函数) 降到 O(投影)，判据等价。
+export terminationContext : List Decl -> List Decl
+terminationContext [] = []
+terminationContext (d :: rest) =
+  case d of
+    DFun n pats body sp =>
+      case projectionOfDef (n, [(map (\x => x) pats, body)]) of
+        Just _ => d :: terminationContext rest
+        Nothing => terminationContext rest
+    _ => d :: terminationContext rest
+
+-- | 模块接口里持久化的终止性上下文（`miPrepared`）：只用自己的声明 + 派生展开，
+-- 不需要依赖方的 records / decls。
+export moduleTerminationContext : List Decl -> Check (List Decl)
+moduleTerminationContext decls =
+  Vuna.Compiler.Base.Common.bind (expandDerivings decls) (\ds => OkC (terminationContext ds))
 
 export record SplitMeta(..) where
   smDefOwners : List (String, String)

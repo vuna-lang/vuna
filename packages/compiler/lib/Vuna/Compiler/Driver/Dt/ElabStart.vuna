@@ -197,7 +197,7 @@ moduleOfIface mi =
     (miPackageOf mi)
     (miImportsOf mi)
     (miImplicitImportsOf mi)
-    (miDeclsOf mi)
+    []
     (miExportsOf mi)
     (miFixitiesOf mi)
     []

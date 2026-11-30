@@ -407,23 +407,22 @@ dtCheckSourceWithIfaces ctx label source ifaces =
                       case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
                         ErrC e => ErrC e
                         OkC deps =>
-                          case dtCheckOursParts ctx resolved deps of
+                          case dtCheckOursParts ctx resolved deps ifaces of
                             ErrC e => ErrC e
                             OkC p => OkC (firstOf p)
                 )
             else
               dtCheckSource ctx label source
 
--- `ifaces` 只用于缓存 key（与 termAux 的模块集合一一对应；为空时不共享缓存）。
+-- `ifaces` 既是加载期的预置模块表，也是缓存 key 与 record / 终止性上下文的来源。
 replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ModuleIface -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
 replCheckPartsAux start pkgName deps parts ifaces cache =
   let
     modules = moduleTopoOrder (secondOf parts)
-    depsOnly = filter (\m => modulePackageOf m /= pkgName) modules
     oursOnly = filter (\m => modulePackageOf m == pkgName) modules
-    termAux = concatMap moduleDeclsOf depsOnly
+    termRecords = concatMap miRecordsOf ifaces
     ownDecls = concatMap moduleDeclsOf oursOnly
-    -- 依赖模块由 iface start 注入（termAux 只服务 record/终止性上下文）；
+    -- 依赖模块由 iface start 注入（records / prepared 只服务 record 与终止性上下文）；
     -- 同包模块按 dtProjectDecls 的顺序（依赖在前）与入口声明一起精化。
     sourceDecls = append ownDecls (firstOf parts)
     key = dtAuxKey pkgName ifaces []
@@ -432,12 +431,12 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
     prepared =
       case cachedDecls of
         Just c => OkC c.auxCacheDecls
-        Nothing => dtPrepareTermAux termAux
+        Nothing => OkC (concatMap miPreparedOf ifaces)
   in Vuna.Compiler.Base.Common.bind prepared (
       \preparedAux =>
         Vuna.Compiler.Base.Common.bind (splitReplExpr sourceDecls) (
             \p =>
-              Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) (recordsOfDecls termAux) preparedAux (firstOf p)) (
+              Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (firstOf p)) (
                   \prog =>
                     let
                       depDatas = concatMap cachedDatas deps
@@ -872,21 +871,21 @@ cachedNamesOne cp =
     (map dtDataName (cachedDatas cp))
     (append (concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)) (append (map dtDefName (cachedDefs cp)) (append (map firstOf (cachedGlobals cp)) (append (map dtInstSym (cachedInsts cp)) (map dtClassName (cachedClasses cp))))))
 
-dtCheckOursParts : PackageContext -> (List Diagnostic, List Decl, List Module) -> List CachedProgram -> Check (List Diagnostic, CheckedPackage)
-dtCheckOursParts ctx resolved deps =
+dtCheckOursParts : PackageContext -> (List Diagnostic, List Decl, List Module) -> List CachedProgram -> List ModuleIface -> Check (List Diagnostic, CheckedPackage)
+dtCheckOursParts ctx resolved deps ifaces =
   let
     parts = secondOf resolved
     loaderWarns = firstOf resolved
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
-    depsOnly = filter (\m => modulePackageOf m /= pkgName) modules
-    -- 本包声明：本包模块 + 入口声明；依赖模块只作为终止性分析上下文（不精化）。
+    -- 本包声明：本包模块 + 入口声明；依赖模块只作为 record / 终止性上下文（不精化）。
     decls = append (concatMap sealModule ours) (firstOf parts)
-    termAux = concatMap moduleDeclsOf depsOnly
+    termRecords = concatMap miRecordsOf ifaces
+    preparedAux = concatMap miPreparedOf ifaces
     start = depStartOf deps
   in Vuna.Compiler.Base.Common.bind
-    (elabProgramFullWithAux (firstOf start) (secondOf start) (termAux) (decls))
+    (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (decls))
     (
       \prog =>
         let
@@ -931,35 +930,6 @@ dtLoadPartsIncremental ctx entry depIfaces cleanIfaces =
               _ <- obsMarkEff "vuna.resolve"
               pure (resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered)
 
--- termAux 的 record 降级 / deriving 展开结果可跨请求复用。
---
--- `elabProgramFullWithAux` 每次都会对 termAux（依赖包 + 干净同包模块的**原始 decls**）
--- 重跑 `prepareDecls` + `expandDerivings`：工具链连续请求里 termAux 常常完全不变（只有
--- 当前模块在变），这一步在根包 / REPL 重场景里是固定开销。这里把预处理结果做成显式的
--- 可复用参数（语义与 `elabProgramFullWithAux` 逐项相同：startEc/startGlobals 不变，
--- termAux 原始 decls 仍传给 `prepareDeclsWith`，prepared 版本只服务 record 头解消与
--- 终止性 SCT 上下文）。
-export dtPrepareTermAux : List Decl -> Check (List Decl)
-dtPrepareTermAux aux =
-  Vuna.Compiler.Base.Common.bind
-    (prepareDecls (aux))
-    (\p => Vuna.Compiler.Base.Common.bind (expandDerivings (secondOf p)) (\ds => OkC (ds)))
-
--- 终止性 SCT 的 termAux 裁剪：依赖包 / 干净模块的终止性已在写它们自己的
--- 接口时验过，本路径只报告当前模块函数的失败。import 图无环 ⇒ 调用图无跨模块环 ⇒
--- 「含本模块函数的 SCC」只含本模块声明；因此 aux 的函数体对当前 SCC 的 size-change
--- 判定没有贡献，SCT 只需要 aux 的**构造子**（data / record 头）与**投影**（单子句选择子）。
--- 裁掉其余 aux 函数后 call-graph / 正事实不动点从 O(整包函数) 降到 O(投影)，判据等价。
-dtAuxForTermination : List Decl -> List Decl
-dtAuxForTermination [] = []
-dtAuxForTermination (d :: rest) =
-  case d of
-    DFun n pats body sp =>
-      case projectionOfDef (n, [(map (\x => x) pats, body)]) of
-        Just _ => d :: dtAuxForTermination rest
-        Nothing => dtAuxForTermination rest
-    _ => d :: dtAuxForTermination rest
-
 dtElabFullWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> List Decl -> Check DtProgram
 -- 与全量路径（`Elab.Driver.elabProgramFullWithAux`）对齐：记录字段的 `HasField`
 -- 自动实例也必须在增量路径上生成，否则 `getField` 在 LSP / 测试会话里会假报
@@ -970,11 +940,11 @@ dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
     (
       \p =>
         case p of
-          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records ((dtAuxForTermination preparedAux)) ds2)
+          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records (terminationContext preparedAux) ds2)
     )
 
 -- 工具链增量会话缓存：一次请求的**固定开销**按 iface 集合缓存。
---   - decls：termAux（依赖包 + 干净同包模块 decls）的 record / deriving 预处理结果；
+--   - decls：参与模块的终止性上下文（接口里的 `miPrepared`）；
 --   - start：依赖 / 干净模块产物构造的起始 Ec + globals（`depStartOfAt` + shift 很贵）；
 --   - depCps / cleanCps：shift 后的闭合产物（组装与收窄范围检查复用）。
 -- key = 包名 + 参与模块名 + 接口哈希；iface 集合一变即失配（保守但正确）。
@@ -1018,7 +988,6 @@ dtIncrementalChecked ctx resolved depIfaces cleanIfaces =
 record DtIncrSetup where
   dsStartEc : Ec
   dsStartGlobals : List (String, Term)
-  dsTermAux : List Decl
   dsTermRecords : List RecordMeta
   dsPrepared : List Decl
   dsDecls : List Decl
@@ -1035,7 +1004,6 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
-    depsOnly = filter (\m => modulePackageOf m /= pkgName) modules
     cleanNames = moduleNamesOf cleanIfaces
     dirtyOurs = filter (\m => memName (moduleNameOf m) cleanNames == False) ours
     decls = append (concatMap sealModule dirtyOurs) (firstOf parts)
@@ -1044,7 +1012,6 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
     _ = obsCounter "vuna.elab.incr.clean" (length cleanIfaces)
     _ = obsCounter "vuna.elab.incr.dirty" (length dirtyOurs)
     _ = obsCounter "vuna.elab.incr.decls" (length decls)
-    termAux = append (concatMap moduleDeclsOf depsOnly) (concatMap miDeclsOf cleanIfaces)
     termRecords = concatMap miRecordsOf (append depIfaces cleanIfaces)
     key = dtAuxKey pkgName depIfaces cleanIfaces
     cacheable = length depIfaces + length cleanIfaces > 0
@@ -1054,12 +1021,9 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
       case hit of
         Just c => OkC c.auxCacheDepCps
         Nothing => shiftedDepPrograms depIfaces
-    -- termAux 的 prepared 形态优先取接口里持久化的版本（每个模块自己一份，写侧算好）：
-    -- 「编辑一个模块」只让该模块脏，其余干净模块的 prepared 仍有效 ⇒ 不必对整表重跑
-    -- record 降级 / deriving 展开（这是编辑后重建的主要成本）。任一参与模块缺
-    -- prepared（缓存早于字段引入 / LSP 单模块写回）就整体回退 `dtPrepareTermAux`。
+    -- 终止性上下文优先取接口里持久化的版本（每个模块自己一份，写侧算好）：
+    -- 「编辑一个模块」只让该模块脏，其余干净模块的上下文仍有效 ⇒ 不必每次重算。
     ifacePrepared = concatMap miPreparedOf (append depIfaces cleanIfaces)
-    missingPrepared = filter (\mi => length (miPreparedOf mi) == 0) (append depIfaces cleanIfaces)
   in Vuna.Compiler.Base.Common.bind depCpsR (
       \depCps =>
         let
@@ -1074,12 +1038,12 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
           prepared =
             case hit of
               Just c => OkC c.auxCacheDecls
-              Nothing => if length ifacePrepared > 0 && length missingPrepared == 0 then OkC ifacePrepared else dtPrepareTermAux termAux
+              Nothing => OkC ifacePrepared
         in Vuna.Compiler.Base.Common.bind prepared (
             \preparedAux =>
               let
                 next = if cacheable then Just (AuxCache key preparedAux start depCps cleanCps) else Nothing
-              in OkC (DtIncrSetup (firstOf start) (secondOf start) termAux termRecords preparedAux decls loaderWarns depCps cleanCps next)
+              in OkC (DtIncrSetup (firstOf start) (secondOf start) termRecords preparedAux decls loaderWarns depCps cleanCps next)
           )
     )
 
@@ -1510,7 +1474,7 @@ dtCheckPackageWithIfacesParts ctx entry ifaces =
           OkC resolved =>
             case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
               ErrC e => ErrC e
-              OkC deps => Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps) (\p => OkC (addUnusedWarnsPair (unusedWarnsForPackage ctx) p))
+              OkC deps => Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair (unusedWarnsForPackage ctx) p))
       )
 
 dtLoadModulesPartsIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List String -> List ModuleIface -> List ModuleIface -> Eff r (Check (List Diagnostic, List Decl, List Module))
@@ -1553,7 +1517,7 @@ dtCheckLibraryPackageWithIfacesParts ctx names ifaces =
           OkC resolved =>
             case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
               ErrC e => ErrC e
-              OkC deps => Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps) (\p => OkC (addUnusedWarnsPair (unusedWarnsForLibrary ctx) p))
+              OkC deps => Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair (unusedWarnsForLibrary ctx) p))
       )
 
 -- 只精化本包声明、从接口合并依赖产物，再走同一条逐模块 split；返回 codegen 文件 +
@@ -1581,11 +1545,11 @@ dtSplitPartsOursWith ctx entry parts deps ifaces printResult extraDefLocs =
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
-    depsOnly = filter (\m => modulePackageOf m /= pkgName) modules
     allDecls = append (concatMap moduleDeclsOf ours) (firstOf parts)
-    termAux = concatMap moduleDeclsOf depsOnly
+    termRecords = concatMap miRecordsOf ifaces
+    preparedAux = concatMap miPreparedOf ifaces
     start = depStartOf deps
-  in case elabProgramFullWithAux (firstOf start) (secondOf start) (termAux) (allDecls) of
+  in case dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (allDecls) of
     ErrC e => pure (ErrC e)
     OkC prog =>
       let
