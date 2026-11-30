@@ -114,45 +114,40 @@ git -C <MAIN_ROOT> pull --ff-only
 - 合并用 rebase，保证 `chore(seed)` 独立落库；其他打开的 PR 不需要跟着 rebase，队列会在
   最新 `main` 上重新验证；只有 `seed/` 冲突时才按上面的流程处理。
 
-## 8. 大改动拆 phase（stacked PR）
+## 8. 大改动拆 phase（串行 PR）
 
-一个改动太大、要拆成多个 PR，且后一层依赖前一层的代码时，用 stacked PR。限制：
+一个改动太大、要拆成多个 PR 时，按 phase 推进：
 
-- 同时最多 2 个开发中的 agent（或人）；每 stack ≤3 层；全局 ≤4 个 open layer；队列里
-  同时最多 3 个 entry。
-- 同一线性 stack 同一时刻只有 1 个写者；第二个并行位给独立工作流或 review / 验证。
-- 只在有硬代码依赖时 stack；没有依赖就各自从 `main` 切分支、开独立 PR。
-
-每 phase 一个 worktree，branch base 是上一 phase 分支（bottom 为 `main`）：
+- 同时最多 2 个开发中的 agent（或人）。
+- **硬依赖串行**：后一 phase 直接改前一 phase 引入的代码时，等前一 phase 合并进 `main`，
+  再从 `origin/main` 切分支。
+- **无依赖并行**：各 phase 各自从 `origin/main` 切分支、开独立 PR。
+- 每 phase 一个 worktree、一个 PR，一律 `--base main`；分支之间没有 base 链。
 
 ```console
-gh extension install github/gh-stack           # 一次性
+git fetch origin
 git -C <worktree-phase-1> switch -c feat/123-phase-1 origin/main
-git -C <worktree-phase-2> switch -c feat/123-phase-2 feat/123-phase-1
-# …各层开发、整理提交…
-gh stack init --base main feat/123-phase-1 feat/123-phase-2
-gh stack push
-gh pr create --base main             --head feat/123-phase-1 ...
-gh pr create --base feat/123-phase-1 --head feat/123-phase-2 ...
-gh stack link <pr1> <pr2>
-# stack 不 arm；checks 绿后 sweep 自动整条入队
+git -C <worktree-phase-2> switch -c feat/123-phase-2 origin/main   # 有硬依赖时等 phase 1 合并后再切
+# …各 phase 开发、整理提交…
+git push -u origin feat/123-phase-1
+gh pr create --base main --head feat/123-phase-1 ...
+# 合并后主仓 pull --ff-only，再 teardown 该 phase 的 worktree
 ```
 
-- 下一 phase 在上一 phase **冻结**（提交整理完、push、PR 打开、base 正确）后开工，不等
-  合并；入队由 checks 变绿后 sweep 完成，不依赖 arm。
-- `Closes #N` 只放 bottom；上层用 `Refs #N` 或 `no-issue`。
-- 只 enqueue **top**（sweep 自动）；某层被 hold 或移出队列，上方所有层一起挡住，修好后
-  由 sweep 重新入队。
-- 合并后用 `gh stack sync` 级联；冲突用 `gh stack rebase` 解决，不要手写
-  `git rebase --onto`。整条 stack 完成后再 `gh stack sync --prune` / `gh stack unstack`
-  并清理 worktree。
-- seed rotation 跟随真正改变 codegen 的层，独立 `chore(seed): ...`；每层都要独立满足
-  「当前 seed 编译当前源码」，不把 rotation 推到后续层；上层不改 codegen 就不碰 `seed/`。
-- CI 对每层都跑完整检查，层数直接放大总耗时；3 层是上限，不是目标。
+- `Closes #N` 只放在真正关闭该 issue 的那个 PR；其余 phase 用 `Refs #N` 或 `no-issue`。
+- seed rotation 跟随真正改变 codegen 的 phase，独立 `chore(seed): ...`；每个 phase 都要独立
+  满足「当前 seed 编译当前源码」，不把 rotation 推到后续 phase。
+- 不要给 PR 建 stack：base 链不会被本仓库的合并队列正确处理。
 
-完整机制见 [docs/reference/github-workflow.md](docs/reference/github-workflow.md)
-「Stacked PR 与合并队列」，agent 的排班与交接见技能
-[`vuna-phase`](.agents/skills/vuna-phase/SKILL.md)。
+**冲突归属**：冲突由创建该 PR 的 worker 解决——在它的 worktree 里 `git rebase origin/main`，
+按语义保留双方改动，跑 `fmt` + `check .` + 该 area 的 suite，提交；`push --force-with-lease`
+/ 重新 arm / 盯队列由 orchestrator 做。worker 已结束或 worktree 已 teardown 时，接手者拿
+PR 描述 + 冲突文件清单处理，不要靠猜，不要 `-X ours` / `-X theirs`。`seed/` 冲突不参与语义
+合并：abort → 先 rebase 非 seed 提交 → 重新 `sh nix/seed/rotate.sh ./result/bin/vuna` → 独立
+`chore(seed):` 提交。`BEHIND` 不动分支。
+
+完整说明见 [docs/reference/github-workflow.md](docs/reference/github-workflow.md)「合并队列」，
+agent 的排班与交接见技能 [`vuna-phase`](.agents/skills/vuna-phase/SKILL.md)。
 
 ## 9. 分支保护与 break-glass
 
