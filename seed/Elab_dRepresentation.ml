@@ -107,8 +107,14 @@ let v_reprIsBoxed = (fun (mc0 : Frontend_dAst.t_ReprTier) -> (match mc0 with
   | _ -> false
 ))
 
-# 156 "Vuna/Compiler/Elab/Representation.vuna"
-let v_unboxedCandidateOfData = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (d : Elab_dTypes.t_DtData) -> (if (B_dData_dBool.v_not (Elab_dTypes.v_dtDataIsRecord d)) then B_dData_dList.C_List_Nil else (if (v_isSpecialUnboxFamily (Elab_dTypes.v_dtDataName d)) then B_dData_dList.C_List_Nil else (if (v_reprIsBoxed (Elab_dTypes.v_dtDataRepr d)) then B_dData_dList.C_List_Nil else (match (Elab_dTypes.v_dtDataCtors d) with
+# 153 "Vuna/Compiler/Elab/Representation.vuna"
+let v_reprIsAlias = (fun (mc0 : Frontend_dAst.t_ReprTier) -> (match mc0 with
+  | Frontend_dAst.C_ReprTier_ReprAlias -> true
+  | _ -> false
+))
+
+# 161 "Vuna/Compiler/Elab/Representation.vuna"
+let v_unboxedCandidateOfData = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (d : Elab_dTypes.t_DtData) -> (if (if (B_dData_dBool.v_not (Elab_dTypes.v_dtDataIsRecord d)) then (B_dData_dBool.v_not (v_reprIsAlias (Elab_dTypes.v_dtDataRepr d))) else false) then B_dData_dList.C_List_Nil else (if (v_isSpecialUnboxFamily (Elab_dTypes.v_dtDataName d)) then B_dData_dList.C_List_Nil else (if (v_reprIsBoxed (Elab_dTypes.v_dtDataRepr d)) then B_dData_dList.C_List_Nil else (match (Elab_dTypes.v_dtDataCtors d) with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__42, dtb__43) -> (match dtb__43 with
   | B_dData_dList.C_List_Nil -> (match (v_keptIndices (v_ctorKeepFlags dtb__42)) with
@@ -128,26 +134,26 @@ let v_unboxedCandidateOfData = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 185 "Vuna/Compiler/Elab/Representation.vuna"
+# 190 "Vuna/Compiler/Elab/Representation.vuna"
 let v_unboxedCandidates = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((B_dData_dList.v_concatMap (v_unboxedCandidateOfData datas)) datas))
 
-# 205 "Vuna/Compiler/Elab/Representation.vuna"
+# 210 "Vuna/Compiler/Elab/Representation.vuna"
 let rec v_lookupNeighbors = (fun (mc0 : string) (mc1 : (string, string B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__47, dtb__48) -> (if ((B_dData_dPair.v_firstOf dtb__47) = mc0) then (B_dData_dPair.v_secondOf dtb__47) else ((v_lookupNeighbors mc0) dtb__48))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 211 "Vuna/Compiler/Elab/Representation.vuna"
+# 216 "Vuna/Compiler/Elab/Representation.vuna"
 let rec v_reachesBackTo = (fun (fuel : int) (edges : (string, string B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (visited : string B_dData_dList.t_List) (target : string) (node : string) -> (if (fuel <= 0) then true else (((((v_anyReachBack (fuel - 1)) edges) visited) target) ((v_lookupNeighbors node) edges))))
-# 219 "Vuna/Compiler/Elab/Representation.vuna"
+# 224 "Vuna/Compiler/Elab/Representation.vuna"
 and v_anyReachBack = (fun (mc0 : int) (mc1 : (string, string B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) (mc3 : string) (mc4 : string B_dData_dList.t_List) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__49, dtb__50) -> (if (dtb__49 = mc3) then true else (if ((B_dData_dList.v_memName dtb__49) mc2) then (((((v_anyReachBack mc0) mc1) mc2) mc3) dtb__50) else (if (mc0 <= 0) then true else (if (((((v_reachesBackTo (mc0 - 1)) mc1) (B_dData_dList.C_List__x58__x58_ (dtb__49, mc2))) mc3) dtb__49) then true else (((((v_anyReachBack (mc0 - 1)) mc1) mc2) mc3) dtb__50)))))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 250 "Vuna/Compiler/Elab/Representation.vuna"
+# 255 "Vuna/Compiler/Elab/Representation.vuna"
 let rec v_lookupUnboxedInfo = (fun (mc0 : string) (mc1 : (string, (Elab_dTypes.t_DtCtor, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__51, dtb__52) -> (if ((B_dData_dPair.v_firstOf dtb__51) = mc0) then (B_dData_dMaybe.C_Maybe_Just ((B_dData_dPair.v_secondOf dtb__51))) else ((v_lookupUnboxedInfo mc0) dtb__52))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
@@ -160,7 +166,7 @@ let v_unboxedCandName = (fun (p : t_UnboxedCand) -> (match p with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 189 "Vuna/Compiler/Elab/Representation.vuna"
+# 194 "Vuna/Compiler/Elab/Representation.vuna"
 let v_candidateNames = (fun (cands : t_UnboxedCand B_dData_dList.t_List) -> ((B_dData_dList.v_map v_unboxedCandName) cands))
 
 # 20 "Vuna/Compiler/Elab/Representation.vuna"
@@ -175,18 +181,18 @@ let v_unboxedCandIndex = (fun (p : t_UnboxedCand) -> (match p with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 198 "Vuna/Compiler/Elab/Representation.vuna"
+# 203 "Vuna/Compiler/Elab/Representation.vuna"
 let v_candidateRefs = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (names : string B_dData_dList.t_List) (cand : t_UnboxedCand) -> (match ((v_ctorFieldDomainTerm (v_unboxedCandCtor cand)) (v_unboxedCandIndex cand)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__62) -> ((B_dData_dList.v_filter (fun (n : string) -> ((B_dData_dList.v_memName n) names))) (Core_dTerm.v_termGlobalNames dtb__62))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 193 "Vuna/Compiler/Elab/Representation.vuna"
+# 198 "Vuna/Compiler/Elab/Representation.vuna"
 let v_candidateEdges = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (names : string B_dData_dList.t_List) (cands : t_UnboxedCand B_dData_dList.t_List) -> ((B_dData_dList.v_map (fun (cand : t_UnboxedCand) -> { B_dData_dPair.f_Pair_first = (v_unboxedCandName cand); B_dData_dPair.f_Pair_second = (((v_candidateRefs datas) names) cand) })) cands))
 
-# 234 "Vuna/Compiler/Elab/Representation.vuna"
+# 239 "Vuna/Compiler/Elab/Representation.vuna"
 let v_unboxedInfoOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (let cands = (v_unboxedCandidates datas) in (let names = (v_candidateNames cands) in (let edges = (((v_candidateEdges datas) names) cands) in (let fuel = (bi_natAdd (B_dData_dList.v_length names) 2) in ((B_dData_dList.v_map (fun (cand : t_UnboxedCand) -> { B_dData_dPair.f_Pair_first = (v_unboxedCandName cand); B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = (v_unboxedCandCtor cand); B_dData_dPair.f_Pair_second = (v_unboxedCandIndex cand) } })) ((B_dData_dList.v_filter (fun (cand : t_UnboxedCand) -> (B_dData_dBool.v_not (((((v_reachesBackTo fuel) edges) (B_dData_dList.C_List__x58__x58_ ((v_unboxedCandName cand), B_dData_dList.C_List_Nil))) (v_unboxedCandName cand)) (v_unboxedCandName cand))))) cands)))))))
 
-# 246 "Vuna/Compiler/Elab/Representation.vuna"
+# 251 "Vuna/Compiler/Elab/Representation.vuna"
 let v_unboxedFamilySet = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((B_dData_dList.v_map B_dData_dPair.v_firstOf) (v_unboxedInfoOf datas)))

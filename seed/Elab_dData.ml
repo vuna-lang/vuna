@@ -249,6 +249,12 @@ let v_dtFieldsOfRecord = (fun (records : Elab_dRecords.t_RecordMeta B_dData_dLis
 # 382 "Vuna/Compiler/Elab/Data.vuna"
 let v_sameCtorSet = (fun (expected : string B_dData_dList.t_List) (actual : string B_dData_dList.t_List) -> (if ((B_dData_dList.v_length expected) = (B_dData_dList.v_length actual)) then ((B_dData_dList.v_allMem expected) actual) else false))
 
+# 428 "Vuna/Compiler/Elab/Data.vuna"
+let v_reprIsAlias = (fun (mc0 : Frontend_dAst.t_ReprTier) -> (match mc0 with
+  | Frontend_dAst.C_ReprTier_ReprAlias -> true
+  | _ -> false
+))
+
 # 305 "Vuna/Compiler/Elab/Data.vuna"
 let rec v_elabDataBodies = (fun (decls : (Frontend_dAst.t_Decl, Base_dSource.t_Span) B_dData_dPair.t_Pair B_dData_dList.t_List) (heads : Elab_dMeta.t_DataHead B_dData_dList.t_List) (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (ec : Elab_dTypes.t_Ec) (acc : Elab_dTypes.t_DtData B_dData_dList.t_List) (records : Elab_dRecords.t_RecordMeta B_dData_dList.t_List) -> (match decls with
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.v_reverse acc); B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = globals; B_dData_dPair.f_Pair_second = ec } }))
@@ -260,7 +266,7 @@ let rec v_elabDataBodies = (fun (decls : (Frontend_dAst.t_Decl, Base_dSource.t_S
   | B_dData_dMaybe.C_Maybe_Just (dtb__189) -> dtb__189
   | B_dData_dMaybe.C_Maybe_Nothing -> Core_dTerm.v_levelZero
   | _ -> failwith "DT: impossible branch"
-) in (if dtb__179 then ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__182)) Base_dDiagnostics_dTc.C_TcErr_DerivingViaOnlyRecord) else ((Base_dCommon.v_bind ((((((v_elabCtors globals) dtb__174) dtb__185) famLevel) ec) dtb__177)) (fun (q : (Elab_dTypes.t_DtCtor B_dData_dList.t_List, Elab_dTypes.t_Ec) B_dData_dPair.t_Pair) -> (match q with
+) in (if (if dtb__179 then (B_dData_dBool.v_not (v_reprIsAlias dtb__180)) else false) then ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__182)) Base_dDiagnostics_dTc.C_TcErr_DerivingViaOnlyRecord) else ((Base_dCommon.v_bind ((((((v_elabCtors globals) dtb__174) dtb__185) famLevel) ec) dtb__177)) (fun (q : (Elab_dTypes.t_DtCtor B_dData_dList.t_List, Elab_dTypes.t_Ec) B_dData_dPair.t_Pair) -> (match q with
   | { B_dData_dPair.f_Pair_first = dtb__186; B_dData_dPair.f_Pair_second = dtb__187 } -> ((Base_dCommon.v_bind ((((v_dtFieldsOfRecord records) dtb__174) (B_dData_dList.v_length tele)) dtb__186)) (fun (fields : Elab_dTypes.t_DtFieldMeta B_dData_dList.t_List) -> (let viaClasses = (if dtb__179 then dtb__178 else B_dData_dList.C_List_Nil) in (let dd = { Elab_dTypes.f_DtData_dtDataName = dtb__174; Elab_dTypes.f_DtData_dtDataParams = tele; Elab_dTypes.f_DtData_dtDataCtors = dtb__186; Elab_dTypes.f_DtData_dtDataKind = dtb__184; Elab_dTypes.f_DtData_dtDataViaClasses = viaClasses; Elab_dTypes.f_DtData_dtDataLinear = dtb__181; Elab_dTypes.f_DtData_dtDataRepr = dtb__180; Elab_dTypes.f_DtData_dtDataFields = fields; Elab_dTypes.f_DtData_dtDataIsRecord = false } in (match (Base_dIntrinsics.v_canonicalCtorsFor dtb__174) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__188) -> (if ((v_sameCtorSet dtb__188) ((B_dData_dList.v_map Elab_dTypes.v_dtCtorName) dtb__186)) then ((((((v_elabDataBodies dtb__171) heads) ((B_dData_dList.v_append globals) (Elab_dMeta.v_ctorGlobals dtb__186))) ((Elab_dTypes.v_ecAddData dtb__187) dd)) (B_dData_dList.C_List__x58__x58_ (dd, acc))) records) else (((Base_dDiagnostics_dTc.v_tcErr1 (Frontend_dAst.v_nodeRefSpan dtb__182)) (Base_dDiagnostics_dTc.C_TcErr_CannotRedefineBuiltin (dtb__174))) dtb__174))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_elabDataBodies dtb__171) heads) ((B_dData_dList.v_append globals) (Elab_dMeta.v_ctorGlobals dtb__186))) ((Elab_dTypes.v_ecAddData dtb__187) dd)) (B_dData_dList.C_List__x58__x58_ (dd, acc))) records)
@@ -299,13 +305,7 @@ let rec v_elabDataBodies = (fun (decls : (Frontend_dAst.t_Decl, Base_dSource.t_S
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 426 "Vuna/Compiler/Elab/Data.vuna"
-let v_reprIsAlias = (fun (mc0 : Frontend_dAst.t_ReprTier) -> (match mc0 with
-  | Frontend_dAst.C_ReprTier_ReprAlias -> true
-  | _ -> false
-))
-
-# 436 "Vuna/Compiler/Elab/Data.vuna"
+# 438 "Vuna/Compiler/Elab/Data.vuna"
 let v_viaShapeOkWith = (fun (dname : string) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (fams : string B_dData_dList.t_List) (info : (string, (Elab_dTypes.t_DtCtor, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if ((B_dData_dList.v_memName dname) fams) then (let nd_uscrut4 = ((Elab_dRepresentation.v_lookupUnboxedInfo dname) info) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | B_dData_dMaybe.C_Maybe_Just (dtb__205) -> (match dtb__205 with
@@ -319,7 +319,7 @@ let v_viaShapeOkWith = (fun (dname : string) (datas : Elab_dTypes.t_DtData B_dDa
   | _ -> failwith "DT: impossible branch"
 )) else false))
 
-# 420 "Vuna/Compiler/Elab/Data.vuna"
+# 422 "Vuna/Compiler/Elab/Data.vuna"
 let v_viaFieldOk = (fun (mc0 : Frontend_dAst.t_ReprTier) (mc1 : string) (mc2 : Elab_dTypes.t_DtData B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : (string, (Elab_dTypes.t_DtCtor, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_ReprTier_ReprBoxed -> false
   | Frontend_dAst.C_ReprTier_ReprAuto -> ((((v_viaShapeOkWith mc1) mc2) mc3) mc4)
@@ -331,7 +331,7 @@ let v_viaFieldOk = (fun (mc0 : Frontend_dAst.t_ReprTier) (mc1 : string) (mc2 : E
 let rec v_checkViaDataDeclsGo = (fun (mc0 : (Frontend_dAst.t_Decl, Base_dSource.t_Span) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : Elab_dTypes.t_DtData B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) (mc3 : (string, (Elab_dTypes.t_DtCtor, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__209, dtb__210) -> (match dtb__209 with
   | { B_dData_dPair.f_Pair_first = dtb__211; B_dData_dPair.f_Pair_second = dtb__212 } -> (match dtb__211 with
-  | Frontend_dAst.C_Decl_DData (dtb__213, dtb__214, dtb__215, dtb__216, dtb__217, dtb__218, dtb__219, dtb__220, dtb__221) -> (if dtb__218 then ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__221)) Base_dDiagnostics_dTc.C_TcErr_DerivingViaOnlyRecord) else (if (if (v_reprIsAlias dtb__219) then (B_dData_dBool.v_not ((B_dData_dList.v_memName dtb__213) mc2)) else false) then ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__221)) Base_dDiagnostics_dTc.C_TcErr_ReprAliasInvalid) else ((((v_checkViaDataDeclsGo dtb__210) mc1) mc2) mc3)))
+  | Frontend_dAst.C_Decl_DData (dtb__213, dtb__214, dtb__215, dtb__216, dtb__217, dtb__218, dtb__219, dtb__220, dtb__221) -> (if (if (v_reprIsAlias dtb__219) then (B_dData_dBool.v_not ((B_dData_dList.v_memName dtb__213) mc2)) else false) then ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__221)) Base_dDiagnostics_dTc.C_TcErr_ReprAliasInvalid) else (if (if dtb__218 then (B_dData_dBool.v_not (v_reprIsAlias dtb__219)) else false) then ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__221)) Base_dDiagnostics_dTc.C_TcErr_DerivingViaOnlyRecord) else (if (if dtb__218 then (B_dData_dBool.v_not (((((v_viaFieldOk dtb__219) dtb__213) mc1) mc2) mc3)) else false) then ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__221)) Base_dDiagnostics_dTc.C_TcErr_DerivingViaUnboxedRequired) else ((((v_checkViaDataDeclsGo dtb__210) mc1) mc2) mc3))))
   | Frontend_dAst.C_Decl_DRecord (dtb__222, dtb__223, dtb__224, dtb__225, dtb__226, dtb__227, dtb__228, dtb__229) -> (if (if (v_reprIsAlias dtb__227) then (B_dData_dBool.v_not ((B_dData_dList.v_memName dtb__222) mc2)) else false) then ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__229)) Base_dDiagnostics_dTc.C_TcErr_ReprAliasInvalid) else (if dtb__226 then (if (((((v_viaFieldOk dtb__227) dtb__222) mc1) mc2) mc3) then ((((v_checkViaDataDeclsGo dtb__210) mc1) mc2) mc3) else ((Base_dDiagnostics_dTc.v_tcErr0 (Frontend_dAst.v_nodeRefSpan dtb__229)) Base_dDiagnostics_dTc.C_TcErr_DerivingViaUnboxedRequired)) else ((((v_checkViaDataDeclsGo dtb__210) mc1) mc2) mc3)))
   | _ -> ((((v_checkViaDataDeclsGo dtb__210) mc1) mc2) mc3)
 )
@@ -344,10 +344,10 @@ let rec v_checkViaDataDeclsGo = (fun (mc0 : (Frontend_dAst.t_Decl, Base_dSource.
 # 389 "Vuna/Compiler/Elab/Data.vuna"
 let v_checkViaDataDecls = (fun (decls : (Frontend_dAst.t_Decl, Base_dSource.t_Span) B_dData_dPair.t_Pair B_dData_dList.t_List) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((((v_checkViaDataDeclsGo decls) datas) (Elab_dRepresentation.v_unboxedFamilySet datas)) (Elab_dRepresentation.v_unboxedInfoOf datas)))
 
-# 433 "Vuna/Compiler/Elab/Data.vuna"
+# 435 "Vuna/Compiler/Elab/Data.vuna"
 let v_viaShapeOk = (fun (dname : string) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((((v_viaShapeOkWith dname) datas) (Elab_dRepresentation.v_unboxedFamilySet datas)) (Elab_dRepresentation.v_unboxedInfoOf datas)))
 
-# 450 "Vuna/Compiler/Elab/Data.vuna"
+# 452 "Vuna/Compiler/Elab/Data.vuna"
 let v_elabDatas = (fun (decls : (Frontend_dAst.t_Decl, Base_dSource.t_Span) B_dData_dPair.t_Pair B_dData_dList.t_List) (records : Elab_dRecords.t_RecordMeta B_dData_dList.t_List) (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (ec : Elab_dTypes.t_Ec) -> ((Base_dCommon.v_bind ((((v_elabDataHeads decls) globals) ec) B_dData_dList.C_List_Nil)) (fun (p : (Elab_dMeta.t_DataHead B_dData_dList.t_List, ((string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List, Elab_dTypes.t_Ec) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) -> (let nd_uscrut5 = p in (match nd_uscrut5 with
   | { B_dData_dPair.f_Pair_first = dtb__230; B_dData_dPair.f_Pair_second = dtb__231 } -> (match dtb__231 with
   | { B_dData_dPair.f_Pair_first = dtb__232; B_dData_dPair.f_Pair_second = dtb__233 } -> ((Base_dCommon.v_bind ((((((v_elabDataBodies decls) dtb__230) dtb__232) dtb__233) B_dData_dList.C_List_Nil) records)) (fun (q : (Elab_dTypes.t_DtData B_dData_dList.t_List, ((string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List, Elab_dTypes.t_Ec) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) -> (match q with

@@ -53,33 +53,39 @@ let v_reprPrefix = (fun (mc0 : t_ReprTier) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 260 "Vuna/Compiler/Frontend/Ast.vuna"
+# 116 "Vuna/Compiler/Frontend/Ast.vuna"
+let v_dataKeywordOf = (fun (mc0 : t_ReprTier) -> (match mc0 with
+  | C_ReprTier_ReprAlias -> "newtype"
+  | _ -> "data"
+))
+
+# 265 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_exportSpecName = (fun (mc0 : t_ExportSpec) -> (match mc0 with
   | C_ExportSpec_ESType (dtb__0, dtb__1, dtb__2) -> dtb__0
   | C_ExportSpec_ESValue (dtb__3, dtb__4) -> dtb__3
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 264 "Vuna/Compiler/Frontend/Ast.vuna"
+# 269 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_exportSpecSpan = (fun (mc0 : t_ExportSpec) -> (match mc0 with
   | C_ExportSpec_ESType (dtb__5, dtb__6, dtb__7) -> dtb__7
   | C_ExportSpec_ESValue (dtb__8, dtb__9) -> dtb__9
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 279 "Vuna/Compiler/Frontend/Ast.vuna"
+# 284 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_opacitySpecName = (fun (mc0 : t_OpacitySpec) -> (match mc0 with
   | { f_OpacitySpec_opacityName = dtb__10; f_OpacitySpec_opacityKind = dtb__11; f_OpacitySpec_opacitySpan = dtb__12 } -> dtb__10
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 282 "Vuna/Compiler/Frontend/Ast.vuna"
+# 287 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_opacitySpecSpan = (fun (mc0 : t_OpacitySpec) -> (match mc0 with
   | { f_OpacitySpec_opacityName = dtb__13; f_OpacitySpec_opacityKind = dtb__14; f_OpacitySpec_opacitySpan = dtb__15 } -> dtb__15
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 326 "Vuna/Compiler/Frontend/Ast.vuna"
+# 331 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_withPatRef = (fun (mc0 : t_NodeRef) (mc1 : t_Pat) -> (match mc1 with
   | C_Pat_PRecord (dtb__16, dtb__17, dtb__18) -> (C_Pat_PRecord (dtb__16, dtb__17, mc0))
   | C_Pat_PStr (dtb__19, dtb__20) -> (C_Pat_PStr (dtb__19, mc0))
@@ -91,7 +97,7 @@ let v_withPatRef = (fun (mc0 : t_NodeRef) (mc1 : t_Pat) -> (match mc1 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 336 "Vuna/Compiler/Frontend/Ast.vuna"
+# 341 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_patRef = (fun (mc0 : t_Pat) -> (match mc0 with
   | C_Pat_PRecord (dtb__32, dtb__33, dtb__34) -> dtb__34
   | C_Pat_PStr (dtb__35, dtb__36) -> dtb__36
@@ -103,7 +109,7 @@ let v_patRef = (fun (mc0 : t_Pat) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 376 "Vuna/Compiler/Frontend/Ast.vuna"
+# 381 "Vuna/Compiler/Frontend/Ast.vuna"
 let rec v_fieldPatOf = (fun (mc0 : string) (mc1 : (string, t_Pat) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__48, dtb__49) -> (match dtb__48 with
   | { B_dData_dPair.f_Pair_first = dtb__50; B_dData_dPair.f_Pair_second = dtb__51 } -> (if (dtb__50 = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__51)) else ((v_fieldPatOf mc0) dtb__49))
@@ -113,7 +119,7 @@ let rec v_fieldPatOf = (fun (mc0 : string) (mc1 : (string, t_Pat) B_dData_dPair.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 349 "Vuna/Compiler/Frontend/Ast.vuna"
+# 354 "Vuna/Compiler/Frontend/Ast.vuna"
 let rec v_patSubsumes = (fun (mc0 : t_Pat) (mc1 : t_Pat) -> (match mc0 with
   | C_Pat_PRecord (dtb__52, dtb__53, dtb__54) -> (match mc1 with
   | C_Pat_PRecord (dtb__55, dtb__56, dtb__57) -> (if (dtb__52 = dtb__55) then ((v_subsumePatFields dtb__53) dtb__56) else false)
@@ -140,7 +146,7 @@ let rec v_patSubsumes = (fun (mc0 : t_Pat) (mc1 : t_Pat) -> (match mc0 with
   | C_Pat_PVar (dtb__88, dtb__89) -> true
   | _ -> failwith "DT: impossible branch"
 ))
-# 363 "Vuna/Compiler/Frontend/Ast.vuna"
+# 368 "Vuna/Compiler/Frontend/Ast.vuna"
 and v_subsumePatList = (fun (mc0 : t_Pat B_dData_dList.t_List) (mc1 : t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__90, dtb__91) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__92, dtb__93) -> (if ((v_patSubsumes dtb__90) dtb__92) then ((v_subsumePatList dtb__91) dtb__93) else false)
@@ -152,7 +158,7 @@ and v_subsumePatList = (fun (mc0 : t_Pat B_dData_dList.t_List) (mc1 : t_Pat B_dD
 )
   | _ -> failwith "DT: impossible branch"
 ))
-# 369 "Vuna/Compiler/Frontend/Ast.vuna"
+# 374 "Vuna/Compiler/Frontend/Ast.vuna"
 and v_subsumePatFields = (fun (mc0 : (string, t_Pat) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : (string, t_Pat) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__94, dtb__95) -> (match dtb__94 with
   | { B_dData_dPair.f_Pair_first = dtb__96; B_dData_dPair.f_Pair_second = dtb__97 } -> (match ((v_fieldPatOf dtb__96) mc1) with
@@ -166,10 +172,10 @@ and v_subsumePatFields = (fun (mc0 : (string, t_Pat) B_dData_dPair.t_Pair B_dDat
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 382 "Vuna/Compiler/Frontend/Ast.vuna"
+# 387 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_clauseSubsumedBy = (fun (ps : t_Pat B_dData_dList.t_List) (qs : t_Pat B_dData_dList.t_List) -> ((v_subsumePatList ps) qs))
 
-# 398 "Vuna/Compiler/Frontend/Ast.vuna"
+# 403 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_withExprRef = (fun (mc0 : t_NodeRef) (mc1 : t_Expr) -> (match mc1 with
   | C_Expr_EInterp (dtb__99, dtb__100) -> (C_Expr_EInterp (dtb__99, mc0))
   | C_Expr_EDo (dtb__101, dtb__102) -> (C_Expr_EDo (dtb__101, mc0))
@@ -189,7 +195,7 @@ let v_withExprRef = (fun (mc0 : t_NodeRef) (mc1 : t_Expr) -> (match mc1 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 416 "Vuna/Compiler/Frontend/Ast.vuna"
+# 421 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_exprRef = (fun (mc0 : t_Expr) -> (match mc0 with
   | C_Expr_EInterp (dtb__143, dtb__144) -> dtb__144
   | C_Expr_EDo (dtb__145, dtb__146) -> dtb__146
@@ -209,7 +215,7 @@ let v_exprRef = (fun (mc0 : t_Expr) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 439 "Vuna/Compiler/Frontend/Ast.vuna"
+# 444 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_doStmtRef = (fun (mc0 : t_DoStmt) -> (match mc0 with
   | C_DoStmt_DLet (dtb__187, dtb__188) -> dtb__188
   | C_DoStmt_DExpr (dtb__189, dtb__190) -> dtb__190
@@ -217,7 +223,7 @@ let v_doStmtRef = (fun (mc0 : t_DoStmt) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 445 "Vuna/Compiler/Frontend/Ast.vuna"
+# 450 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_declRef = (fun (mc0 : t_Decl) -> (match mc0 with
   | C_Decl_DInstance (dtb__194, dtb__195, dtb__196, dtb__197) -> dtb__197
   | C_Decl_DTrait (dtb__198, dtb__199, dtb__200, dtb__201, dtb__202) -> dtb__202
@@ -230,7 +236,7 @@ let v_declRef = (fun (mc0 : t_Decl) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 468 "Vuna/Compiler/Frontend/Ast.vuna"
+# 473 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_exportItemRef = (fun (mc0 : t_ExportItem) -> (match mc0 with
   | C_ExportItem_XNamespace (dtb__235, dtb__236, dtb__237) -> dtb__237
   | C_ExportItem_XModule (dtb__238, dtb__239) -> dtb__239
@@ -240,7 +246,7 @@ let v_exportItemRef = (fun (mc0 : t_ExportItem) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 477 "Vuna/Compiler/Frontend/Ast.vuna"
+# 482 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_withExportItemRef = (fun (mc0 : t_NodeRef) (mc1 : t_ExportItem) -> (match mc1 with
   | C_ExportItem_XNamespace (dtb__247, dtb__248, dtb__249) -> (C_ExportItem_XNamespace (dtb__247, dtb__248, mc0))
   | C_ExportItem_XModule (dtb__250, dtb__251) -> (C_ExportItem_XModule (dtb__250, mc0))
@@ -250,7 +256,7 @@ let v_withExportItemRef = (fun (mc0 : t_NodeRef) (mc1 : t_ExportItem) -> (match 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 487 "Vuna/Compiler/Frontend/Ast.vuna"
+# 492 "Vuna/Compiler/Frontend/Ast.vuna"
 let[@tail_mod_cons] rec v_collectClauses = (fun (mc0 : t_Decl B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__259, dtb__260) -> (match dtb__259 with
   | C_Decl_DFun (dtb__261, dtb__262, dtb__263, dtb__264) -> (if (dtb__261 = mc1) then (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__262; B_dData_dPair.f_Pair_second = dtb__263 }, ((v_collectClauses dtb__260) mc1))) else ((v_collectClauses dtb__260) mc1))
@@ -260,10 +266,10 @@ let[@tail_mod_cons] rec v_collectClauses = (fun (mc0 : t_Decl B_dData_dList.t_Li
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 495 "Vuna/Compiler/Frontend/Ast.vuna"
+# 500 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_clausesFor = (fun (decls : t_Decl B_dData_dList.t_List) (name : string) -> ((v_collectClauses decls) name))
 
-# 498 "Vuna/Compiler/Frontend/Ast.vuna"
+# 503 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_funArity = (fun (name : string) (decls : t_Decl B_dData_dList.t_List) -> (let nd_uscrut2 = ((v_clausesFor decls) name) in (match nd_uscrut2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__265, dtb__266) -> (match dtb__265 with
   | { B_dData_dPair.f_Pair_first = dtb__267; B_dData_dPair.f_Pair_second = dtb__268 } -> (B_dData_dMaybe.C_Maybe_Just ((B_dData_dList.v_length dtb__267)))
@@ -273,10 +279,10 @@ let v_funArity = (fun (name : string) (decls : t_Decl B_dData_dList.t_List) -> (
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 507 "Vuna/Compiler/Frontend/Ast.vuna"
+# 512 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_ctorShortName = (fun (name : string) -> (Base_dSource.v_lastSeg name))
 
-# 513 "Vuna/Compiler/Frontend/Ast.vuna"
+# 518 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_ctorDisplayName = (fun (name : string) -> (let nd_uscrut1 = (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name)) in (match nd_uscrut1 with
   | { B_dData_dPair.f_Pair_first = dtb__269; B_dData_dPair.f_Pair_second = dtb__270 } -> (match dtb__269 with
   | B_dData_dList.C_List_Nil -> dtb__270
@@ -289,7 +295,7 @@ let v_ctorDisplayName = (fun (name : string) -> (let nd_uscrut1 = (Base_dSource.
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 522 "Vuna/Compiler/Frontend/Ast.vuna"
+# 527 "Vuna/Compiler/Frontend/Ast.vuna"
 let rec v_typeArity = (fun (mc0 : t_Expr) -> (match mc0 with
   | C_Expr_EApp (dtb__273, dtb__274, dtb__275) -> (match dtb__273 with
   | C_Expr_EVar (dtb__276, dtb__277) -> (if (dtb__276 = "->") then (match dtb__274 with
@@ -307,7 +313,7 @@ let rec v_typeArity = (fun (mc0 : t_Expr) -> (match mc0 with
   | _ -> 0
 ))
 
-# 588 "Vuna/Compiler/Frontend/Ast.vuna"
+# 593 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_declTypeNames = (fun (mc0 : t_Decl) -> (match mc0 with
   | C_Decl_DInstance (dtb__282, dtb__283, dtb__284, dtb__285) -> B_dData_dList.C_List_Nil
   | C_Decl_DSig (dtb__286, dtb__287, dtb__288, dtb__289) -> B_dData_dList.C_List_Nil
@@ -320,10 +326,10 @@ let v_declTypeNames = (fun (mc0 : t_Decl) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 598 "Vuna/Compiler/Frontend/Ast.vuna"
+# 603 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_typeNamesOf = (fun (decls : t_Decl B_dData_dList.t_List) -> ((B_dData_dList.v_concatMap v_declTypeNames) decls))
 
-# 601 "Vuna/Compiler/Frontend/Ast.vuna"
+# 606 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_declDerivings = (fun (mc0 : t_Decl) -> (match mc0 with
   | C_Decl_DInstance (dtb__323, dtb__324, dtb__325, dtb__326) -> B_dData_dList.C_List_Nil
   | C_Decl_DTrait (dtb__327, dtb__328, dtb__329, dtb__330, dtb__331) -> B_dData_dList.C_List_Nil
@@ -360,16 +366,16 @@ let v_fieldSpan = (fun (f : t_Field) -> (v_nodeRefSpan (f).f_Field_fieldRef))
 # 68 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_traitMethodSpan = (fun (m : t_TraitMethod) -> (v_nodeRefSpan (m).f_TraitMethod_traitMethodRef))
 
-# 194 "Vuna/Compiler/Frontend/Ast.vuna"
+# 199 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_fixitySpan = (fun (d : t_FixityDecl) -> (v_nodeRefSpan (d).f_FixityDecl_fixityRef))
 
-# 210 "Vuna/Compiler/Frontend/Ast.vuna"
+# 215 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_ctorSpan = (fun (c : t_Ctor) -> (v_nodeRefSpan (c).f_Ctor_ctorRef))
 
-# 296 "Vuna/Compiler/Frontend/Ast.vuna"
+# 301 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_modDeclSpan = (fun (m : t_ModDecl) -> (v_nodeRefSpan (m).f_ModDecl_modDeclRef))
 
-# 311 "Vuna/Compiler/Frontend/Ast.vuna"
+# 316 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_patSpan = (fun (mc0 : t_Pat) -> (match mc0 with
   | C_Pat_PRecord (dtb__368, dtb__369, dtb__370) -> (v_nodeRefSpan dtb__370)
   | C_Pat_PStr (dtb__371, dtb__372) -> (v_nodeRefSpan dtb__372)
@@ -381,16 +387,16 @@ let v_patSpan = (fun (mc0 : t_Pat) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 322 "Vuna/Compiler/Frontend/Ast.vuna"
+# 327 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_withPatId = (fun (nid : int) (p : t_Pat) -> ((v_withPatRef { f_NodeRef_nodeRefId = nid; f_NodeRef_nodeRefSpan = (v_nodeRefSpan (v_patRef p)) }) p))
 
-# 386 "Vuna/Compiler/Frontend/Ast.vuna"
+# 391 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_exprSpan = (fun (e : t_Expr) -> (v_nodeRefSpan (v_exprRef e)))
 
-# 394 "Vuna/Compiler/Frontend/Ast.vuna"
+# 399 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_withExprId = (fun (nid : int) (e : t_Expr) -> ((v_withExprRef { f_NodeRef_nodeRefId = nid; f_NodeRef_nodeRefSpan = (v_nodeRefSpan (v_exprRef e)) }) e))
 
-# 433 "Vuna/Compiler/Frontend/Ast.vuna"
+# 438 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_doStmtSpan = (fun (mc0 : t_DoStmt) -> (match mc0 with
   | C_DoStmt_DLet (dtb__384, dtb__385) -> (v_nodeRefSpan dtb__385)
   | C_DoStmt_DExpr (dtb__386, dtb__387) -> (v_nodeRefSpan dtb__387)
@@ -398,13 +404,13 @@ let v_doStmtSpan = (fun (mc0 : t_DoStmt) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 455 "Vuna/Compiler/Frontend/Ast.vuna"
+# 460 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_declSpan = (fun (d : t_Decl) -> (v_nodeRefSpan (v_declRef d)))
 
-# 464 "Vuna/Compiler/Frontend/Ast.vuna"
+# 469 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_importSpan = (fun (i : t_Import) -> (v_nodeRefSpan (i).f_Import_importRef))
 
-# 484 "Vuna/Compiler/Frontend/Ast.vuna"
+# 489 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_exportItemSpan = (fun (item : t_ExportItem) -> (v_nodeRefSpan (v_exportItemRef item)))
 
 # 53 "Vuna/Compiler/Frontend/Ast.vuna"
@@ -455,122 +461,122 @@ let v_traitParamKind = (fun (p : t_TraitParam) -> (match p with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 118 "Vuna/Compiler/Frontend/Ast.vuna"
+# 123 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_lcPats = (fun (p : t_LocalClause) -> (match p with
   | { f_LocalClause_lcPats = dtb__413; f_LocalClause_lcBody = dtb__414; f_LocalClause_lcRef = dtb__415; f_LocalClause_lcHead = dtb__416 } -> dtb__413
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 119 "Vuna/Compiler/Frontend/Ast.vuna"
+# 124 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_lcBody = (fun (p : t_LocalClause) -> (match p with
   | { f_LocalClause_lcPats = dtb__417; f_LocalClause_lcBody = dtb__418; f_LocalClause_lcRef = dtb__419; f_LocalClause_lcHead = dtb__420 } -> dtb__418
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 120 "Vuna/Compiler/Frontend/Ast.vuna"
+# 125 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_lcRef = (fun (p : t_LocalClause) -> (match p with
   | { f_LocalClause_lcPats = dtb__421; f_LocalClause_lcBody = dtb__422; f_LocalClause_lcRef = dtb__423; f_LocalClause_lcHead = dtb__424 } -> dtb__423
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 121 "Vuna/Compiler/Frontend/Ast.vuna"
+# 126 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_lcHead = (fun (p : t_LocalClause) -> (match p with
   | { f_LocalClause_lcPats = dtb__425; f_LocalClause_lcBody = dtb__426; f_LocalClause_lcRef = dtb__427; f_LocalClause_lcHead = dtb__428 } -> dtb__428
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 126 "Vuna/Compiler/Frontend/Ast.vuna"
+# 131 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_altPat = (fun (p : t_Alt) -> (match p with
   | { f_Alt_altPat = dtb__429; f_Alt_altBody = dtb__430; f_Alt_altRef = dtb__431 } -> dtb__429
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 127 "Vuna/Compiler/Frontend/Ast.vuna"
+# 132 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_altBody = (fun (p : t_Alt) -> (match p with
   | { f_Alt_altPat = dtb__432; f_Alt_altBody = dtb__433; f_Alt_altRef = dtb__434 } -> dtb__433
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 128 "Vuna/Compiler/Frontend/Ast.vuna"
+# 133 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_altRef = (fun (p : t_Alt) -> (match p with
   | { f_Alt_altPat = dtb__435; f_Alt_altBody = dtb__436; f_Alt_altRef = dtb__437 } -> dtb__437
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 132 "Vuna/Compiler/Frontend/Ast.vuna"
+# 137 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sigType = (fun (p : t_BindingSig) -> (match p with
   | { f_BindingSig_sigType = dtb__438; f_BindingSig_sigRef = dtb__439 } -> dtb__438
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 133 "Vuna/Compiler/Frontend/Ast.vuna"
+# 138 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sigRef = (fun (p : t_BindingSig) -> (match p with
   | { f_BindingSig_sigType = dtb__440; f_BindingSig_sigRef = dtb__441 } -> dtb__441
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 144 "Vuna/Compiler/Frontend/Ast.vuna"
+# 149 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_bindPat = (fun (p : t_Binding) -> (match p with
   | { f_Binding_bindPat = dtb__442; f_Binding_bindValue = dtb__443; f_Binding_bindSig = dtb__444; f_Binding_bindRef = dtb__445 } -> dtb__442
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 145 "Vuna/Compiler/Frontend/Ast.vuna"
+# 150 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_bindValue = (fun (p : t_Binding) -> (match p with
   | { f_Binding_bindPat = dtb__446; f_Binding_bindValue = dtb__447; f_Binding_bindSig = dtb__448; f_Binding_bindRef = dtb__449 } -> dtb__447
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 146 "Vuna/Compiler/Frontend/Ast.vuna"
+# 151 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_bindSig = (fun (p : t_Binding) -> (match p with
   | { f_Binding_bindPat = dtb__450; f_Binding_bindValue = dtb__451; f_Binding_bindSig = dtb__452; f_Binding_bindRef = dtb__453 } -> dtb__452
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 147 "Vuna/Compiler/Frontend/Ast.vuna"
+# 152 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_bindRef = (fun (p : t_Binding) -> (match p with
   | { f_Binding_bindPat = dtb__454; f_Binding_bindValue = dtb__455; f_Binding_bindSig = dtb__456; f_Binding_bindRef = dtb__457 } -> dtb__457
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 188 "Vuna/Compiler/Frontend/Ast.vuna"
+# 193 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_fixityOp = (fun (p : t_FixityDecl) -> (match p with
   | { f_FixityDecl_fixityOp = dtb__458; f_FixityDecl_fixityLevel = dtb__459; f_FixityDecl_fixityAssoc = dtb__460; f_FixityDecl_fixityRef = dtb__461 } -> dtb__458
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 189 "Vuna/Compiler/Frontend/Ast.vuna"
+# 194 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_fixityLevel = (fun (p : t_FixityDecl) -> (match p with
   | { f_FixityDecl_fixityOp = dtb__462; f_FixityDecl_fixityLevel = dtb__463; f_FixityDecl_fixityAssoc = dtb__464; f_FixityDecl_fixityRef = dtb__465 } -> dtb__463
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 190 "Vuna/Compiler/Frontend/Ast.vuna"
+# 195 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_fixityAssoc = (fun (p : t_FixityDecl) -> (match p with
   | { f_FixityDecl_fixityOp = dtb__466; f_FixityDecl_fixityLevel = dtb__467; f_FixityDecl_fixityAssoc = dtb__468; f_FixityDecl_fixityRef = dtb__469 } -> dtb__468
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 191 "Vuna/Compiler/Frontend/Ast.vuna"
+# 196 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_fixityRef = (fun (p : t_FixityDecl) -> (match p with
   | { f_FixityDecl_fixityOp = dtb__470; f_FixityDecl_fixityLevel = dtb__471; f_FixityDecl_fixityAssoc = dtb__472; f_FixityDecl_fixityRef = dtb__473 } -> dtb__473
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 204 "Vuna/Compiler/Frontend/Ast.vuna"
+# 209 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_ctorName = (fun (p : t_Ctor) -> (match p with
   | { f_Ctor_ctorName = dtb__474; f_Ctor_ctorType = dtb__475; f_Ctor_ctorArity = dtb__476; f_Ctor_ctorRef = dtb__477 } -> dtb__474
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 526 "Vuna/Compiler/Frontend/Ast.vuna"
+# 531 "Vuna/Compiler/Frontend/Ast.vuna"
 let rec v_lookupCtorArity = (fun (mc0 : string) (mc1 : t_Ctor B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__478, dtb__479) -> (if ((v_ctorName dtb__478) = mc0) then (B_dData_dMaybe.C_Maybe_Just ((dtb__478).f_Ctor_ctorArity)) else ((v_lookupCtorArity mc0) dtb__479))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 531 "Vuna/Compiler/Frontend/Ast.vuna"
+# 536 "Vuna/Compiler/Frontend/Ast.vuna"
 let rec v_declCtorArity = (fun (mc0 : string) (mc1 : t_Decl B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__480, dtb__481) -> (match dtb__480 with
   | C_Decl_DData (dtb__482, dtb__483, dtb__484, dtb__485, dtb__486, dtb__487, dtb__488, dtb__489, dtb__490) -> (match ((v_lookupCtorArity mc0) dtb__485) with
@@ -591,7 +597,7 @@ let rec v_declCtorArity = (fun (mc0 : string) (mc1 : t_Decl B_dData_dList.t_List
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 548 "Vuna/Compiler/Frontend/Ast.vuna"
+# 553 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_declNames = (fun (mc0 : t_Decl) -> (match mc0 with
   | C_Decl_DInstance (dtb__524, dtb__525, dtb__526, dtb__527) -> B_dData_dList.C_List_Nil
   | C_Decl_DTrait (dtb__528, dtb__529, dtb__530, dtb__531, dtb__532) -> ((B_dData_dList.v_map v_traitMethodName) dtb__531)
@@ -604,10 +610,10 @@ let v_declNames = (fun (mc0 : t_Decl) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 561 "Vuna/Compiler/Frontend/Ast.vuna"
+# 566 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_topNames = (fun (decls : t_Decl B_dData_dList.t_List) -> ((B_dData_dList.v_concatMap v_declNames) decls))
 
-# 564 "Vuna/Compiler/Frontend/Ast.vuna"
+# 569 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_declAllNames = (fun (mc0 : t_Decl) -> (match mc0 with
   | C_Decl_DInstance (dtb__565, dtb__566, dtb__567, dtb__568) -> B_dData_dList.C_List_Nil
   | C_Decl_DSig (dtb__569, dtb__570, dtb__571, dtb__572) -> (B_dData_dList.C_List__x58__x58_ (dtb__569, B_dData_dList.C_List_Nil))
@@ -620,7 +626,7 @@ let v_declAllNames = (fun (mc0 : t_Decl) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 575 "Vuna/Compiler/Frontend/Ast.vuna"
+# 580 "Vuna/Compiler/Frontend/Ast.vuna"
 let v__udeclCtors = (fun (mc0 : t_Decl) -> (match mc0 with
   | C_Decl_DInstance (dtb__606, dtb__607, dtb__608, dtb__609) -> B_dData_dList.C_List_Nil
   | C_Decl_DSig (dtb__610, dtb__611, dtb__612, dtb__613) -> B_dData_dList.C_List_Nil
@@ -633,148 +639,148 @@ let v__udeclCtors = (fun (mc0 : t_Decl) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 585 "Vuna/Compiler/Frontend/Ast.vuna"
+# 590 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_ctorsOf = (fun (decls : t_Decl B_dData_dList.t_List) -> ((B_dData_dList.v_concatMap v__udeclCtors) decls))
 
-# 205 "Vuna/Compiler/Frontend/Ast.vuna"
+# 210 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_ctorType = (fun (p : t_Ctor) -> (match p with
   | { f_Ctor_ctorName = dtb__647; f_Ctor_ctorType = dtb__648; f_Ctor_ctorArity = dtb__649; f_Ctor_ctorRef = dtb__650 } -> dtb__648
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 206 "Vuna/Compiler/Frontend/Ast.vuna"
+# 211 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_ctorArity = (fun (p : t_Ctor) -> (match p with
   | { f_Ctor_ctorName = dtb__651; f_Ctor_ctorType = dtb__652; f_Ctor_ctorArity = dtb__653; f_Ctor_ctorRef = dtb__654 } -> dtb__653
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 207 "Vuna/Compiler/Frontend/Ast.vuna"
+# 212 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_ctorRef = (fun (p : t_Ctor) -> (match p with
   | { f_Ctor_ctorName = dtb__655; f_Ctor_ctorType = dtb__656; f_Ctor_ctorArity = dtb__657; f_Ctor_ctorRef = dtb__658 } -> dtb__658
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 274 "Vuna/Compiler/Frontend/Ast.vuna"
+# 279 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_opacityName = (fun (p : t_OpacitySpec) -> (match p with
   | { f_OpacitySpec_opacityName = dtb__659; f_OpacitySpec_opacityKind = dtb__660; f_OpacitySpec_opacitySpan = dtb__661 } -> dtb__659
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 275 "Vuna/Compiler/Frontend/Ast.vuna"
+# 280 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_opacityKind = (fun (p : t_OpacitySpec) -> (match p with
   | { f_OpacitySpec_opacityName = dtb__662; f_OpacitySpec_opacityKind = dtb__663; f_OpacitySpec_opacitySpan = dtb__664 } -> dtb__663
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 276 "Vuna/Compiler/Frontend/Ast.vuna"
+# 281 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_opacitySpan = (fun (p : t_OpacitySpec) -> (match p with
   | { f_OpacitySpec_opacityName = dtb__665; f_OpacitySpec_opacityKind = dtb__666; f_OpacitySpec_opacitySpan = dtb__667 } -> dtb__667
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 287 "Vuna/Compiler/Frontend/Ast.vuna"
+# 292 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_modDeclName = (fun (p : t_ModDecl) -> (match p with
   | { f_ModDecl_modDeclName = dtb__668; f_ModDecl_modDeclHasExportList = dtb__669; f_ModDecl_modDeclExportItems = dtb__670; f_ModDecl_modDeclExports = dtb__671; f_ModDecl_modDeclReexports = dtb__672; f_ModDecl_modDeclOpacity = dtb__673; f_ModDecl_modDeclRef = dtb__674 } -> dtb__668
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 288 "Vuna/Compiler/Frontend/Ast.vuna"
+# 293 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_modDeclHasExportList = (fun (p : t_ModDecl) -> (match p with
   | { f_ModDecl_modDeclName = dtb__675; f_ModDecl_modDeclHasExportList = dtb__676; f_ModDecl_modDeclExportItems = dtb__677; f_ModDecl_modDeclExports = dtb__678; f_ModDecl_modDeclReexports = dtb__679; f_ModDecl_modDeclOpacity = dtb__680; f_ModDecl_modDeclRef = dtb__681 } -> dtb__676
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 289 "Vuna/Compiler/Frontend/Ast.vuna"
+# 294 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_modDeclExportItems = (fun (p : t_ModDecl) -> (match p with
   | { f_ModDecl_modDeclName = dtb__682; f_ModDecl_modDeclHasExportList = dtb__683; f_ModDecl_modDeclExportItems = dtb__684; f_ModDecl_modDeclExports = dtb__685; f_ModDecl_modDeclReexports = dtb__686; f_ModDecl_modDeclOpacity = dtb__687; f_ModDecl_modDeclRef = dtb__688 } -> dtb__684
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 290 "Vuna/Compiler/Frontend/Ast.vuna"
+# 295 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_modDeclExports = (fun (p : t_ModDecl) -> (match p with
   | { f_ModDecl_modDeclName = dtb__689; f_ModDecl_modDeclHasExportList = dtb__690; f_ModDecl_modDeclExportItems = dtb__691; f_ModDecl_modDeclExports = dtb__692; f_ModDecl_modDeclReexports = dtb__693; f_ModDecl_modDeclOpacity = dtb__694; f_ModDecl_modDeclRef = dtb__695 } -> dtb__692
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 291 "Vuna/Compiler/Frontend/Ast.vuna"
+# 296 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_modDeclReexports = (fun (p : t_ModDecl) -> (match p with
   | { f_ModDecl_modDeclName = dtb__696; f_ModDecl_modDeclHasExportList = dtb__697; f_ModDecl_modDeclExportItems = dtb__698; f_ModDecl_modDeclExports = dtb__699; f_ModDecl_modDeclReexports = dtb__700; f_ModDecl_modDeclOpacity = dtb__701; f_ModDecl_modDeclRef = dtb__702 } -> dtb__700
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 292 "Vuna/Compiler/Frontend/Ast.vuna"
+# 297 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_modDeclOpacity = (fun (p : t_ModDecl) -> (match p with
   | { f_ModDecl_modDeclName = dtb__703; f_ModDecl_modDeclHasExportList = dtb__704; f_ModDecl_modDeclExportItems = dtb__705; f_ModDecl_modDeclExports = dtb__706; f_ModDecl_modDeclReexports = dtb__707; f_ModDecl_modDeclOpacity = dtb__708; f_ModDecl_modDeclRef = dtb__709 } -> dtb__708
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 293 "Vuna/Compiler/Frontend/Ast.vuna"
+# 298 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_modDeclRef = (fun (p : t_ModDecl) -> (match p with
   | { f_ModDecl_modDeclName = dtb__710; f_ModDecl_modDeclHasExportList = dtb__711; f_ModDecl_modDeclExportItems = dtb__712; f_ModDecl_modDeclExports = dtb__713; f_ModDecl_modDeclReexports = dtb__714; f_ModDecl_modDeclOpacity = dtb__715; f_ModDecl_modDeclRef = dtb__716 } -> dtb__716
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 300 "Vuna/Compiler/Frontend/Ast.vuna"
+# 305 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sourceFileModDecl = (fun (p : t_SourceFile) -> (match p with
   | { f_SourceFile_sourceFileModDecl = dtb__717; f_SourceFile_sourceFileImports = dtb__718; f_SourceFile_sourceFileFixities = dtb__719; f_SourceFile_sourceFileDecls = dtb__720; f_SourceFile_sourceFileExports = dtb__721; f_SourceFile_sourceFileReexports = dtb__722; f_SourceFile_sourceFileOpacity = dtb__723 } -> dtb__717
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 301 "Vuna/Compiler/Frontend/Ast.vuna"
+# 306 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sourceFileImports = (fun (p : t_SourceFile) -> (match p with
   | { f_SourceFile_sourceFileModDecl = dtb__724; f_SourceFile_sourceFileImports = dtb__725; f_SourceFile_sourceFileFixities = dtb__726; f_SourceFile_sourceFileDecls = dtb__727; f_SourceFile_sourceFileExports = dtb__728; f_SourceFile_sourceFileReexports = dtb__729; f_SourceFile_sourceFileOpacity = dtb__730 } -> dtb__725
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 302 "Vuna/Compiler/Frontend/Ast.vuna"
+# 307 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sourceFileFixities = (fun (p : t_SourceFile) -> (match p with
   | { f_SourceFile_sourceFileModDecl = dtb__731; f_SourceFile_sourceFileImports = dtb__732; f_SourceFile_sourceFileFixities = dtb__733; f_SourceFile_sourceFileDecls = dtb__734; f_SourceFile_sourceFileExports = dtb__735; f_SourceFile_sourceFileReexports = dtb__736; f_SourceFile_sourceFileOpacity = dtb__737 } -> dtb__733
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 303 "Vuna/Compiler/Frontend/Ast.vuna"
+# 308 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sourceFileDecls = (fun (p : t_SourceFile) -> (match p with
   | { f_SourceFile_sourceFileModDecl = dtb__738; f_SourceFile_sourceFileImports = dtb__739; f_SourceFile_sourceFileFixities = dtb__740; f_SourceFile_sourceFileDecls = dtb__741; f_SourceFile_sourceFileExports = dtb__742; f_SourceFile_sourceFileReexports = dtb__743; f_SourceFile_sourceFileOpacity = dtb__744 } -> dtb__741
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 305 "Vuna/Compiler/Frontend/Ast.vuna"
+# 310 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sourceFileExports = (fun (p : t_SourceFile) -> (match p with
   | { f_SourceFile_sourceFileModDecl = dtb__745; f_SourceFile_sourceFileImports = dtb__746; f_SourceFile_sourceFileFixities = dtb__747; f_SourceFile_sourceFileDecls = dtb__748; f_SourceFile_sourceFileExports = dtb__749; f_SourceFile_sourceFileReexports = dtb__750; f_SourceFile_sourceFileOpacity = dtb__751 } -> dtb__749
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 306 "Vuna/Compiler/Frontend/Ast.vuna"
+# 311 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sourceFileReexports = (fun (p : t_SourceFile) -> (match p with
   | { f_SourceFile_sourceFileModDecl = dtb__752; f_SourceFile_sourceFileImports = dtb__753; f_SourceFile_sourceFileFixities = dtb__754; f_SourceFile_sourceFileDecls = dtb__755; f_SourceFile_sourceFileExports = dtb__756; f_SourceFile_sourceFileReexports = dtb__757; f_SourceFile_sourceFileOpacity = dtb__758 } -> dtb__757
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 307 "Vuna/Compiler/Frontend/Ast.vuna"
+# 312 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_sourceFileOpacity = (fun (p : t_SourceFile) -> (match p with
   | { f_SourceFile_sourceFileModDecl = dtb__759; f_SourceFile_sourceFileImports = dtb__760; f_SourceFile_sourceFileFixities = dtb__761; f_SourceFile_sourceFileDecls = dtb__762; f_SourceFile_sourceFileExports = dtb__763; f_SourceFile_sourceFileReexports = dtb__764; f_SourceFile_sourceFileOpacity = dtb__765 } -> dtb__765
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 458 "Vuna/Compiler/Frontend/Ast.vuna"
+# 463 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_importName = (fun (p : t_Import) -> (match p with
   | { f_Import_importName = dtb__766; f_Import_importIsQualified = dtb__767; f_Import_importAlias = dtb__768; f_Import_importRef = dtb__769 } -> dtb__766
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 459 "Vuna/Compiler/Frontend/Ast.vuna"
+# 464 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_importIsQualified = (fun (p : t_Import) -> (match p with
   | { f_Import_importName = dtb__770; f_Import_importIsQualified = dtb__771; f_Import_importAlias = dtb__772; f_Import_importRef = dtb__773 } -> dtb__771
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 460 "Vuna/Compiler/Frontend/Ast.vuna"
+# 465 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_importAlias = (fun (p : t_Import) -> (match p with
   | { f_Import_importName = dtb__774; f_Import_importIsQualified = dtb__775; f_Import_importAlias = dtb__776; f_Import_importRef = dtb__777 } -> dtb__776
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 461 "Vuna/Compiler/Frontend/Ast.vuna"
+# 466 "Vuna/Compiler/Frontend/Ast.vuna"
 let v_importRef = (fun (p : t_Import) -> (match p with
   | { f_Import_importName = dtb__778; f_Import_importIsQualified = dtb__779; f_Import_importAlias = dtb__780; f_Import_importRef = dtb__781 } -> dtb__781
   | _ -> failwith "DT: impossible branch"
