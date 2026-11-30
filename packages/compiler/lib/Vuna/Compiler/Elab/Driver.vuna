@@ -1588,10 +1588,10 @@ goalsOfProgramTolerant decls =
 -- 容错洞查询的**注入环境**版本：起始 Ec / globals / termAux 由调用方给（增量路径把
 -- 依赖包与干净同包模块的产物预置进去），只对 `decls` 做容错精化并取洞目标。
 -- 与 `goalsOfProgramTolerant` 的差别只有环境来源，语义一致（未解洞不报错）。
-export elabGoalsWithPrepared : Ec -> List (String, Term) -> List Decl -> List Decl -> Check (List DtGoalInfo)
-elabGoalsWithPrepared startEc startGlobals termAux decls =
+export elabGoalsWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check (List DtGoalInfo)
+elabGoalsWithPrepared startEc startGlobals termRecords decls =
   Vuna.Compiler.Base.Common.bind
-    (prepareDeclsWith termAux (maybeAddHasFieldInstances startGlobals decls))
+    (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals decls))
     (
       \p =>
         case p of
