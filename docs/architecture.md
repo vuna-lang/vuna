@@ -210,9 +210,9 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 目录入口 `check/build <dir>` 直接 `loadPackage` 只认该目录 manifest（不向上找）；跨包只认
 依赖包 `[export]`，隐藏模块报错；依赖图 DAG、包名唯一；`[package]` 只接受 `name` 与可选
 `implicit-prelude`（默认 `true`；本仓库没有 `[capabilities]` / `[trust]` / `[privileged]` 段）。
-**依赖定位**：`path` 依赖 = 工作树目录（可变输入）；`git`/`url` 依赖 = 持久 store 的物化视图
-`$VUNA_STORE/pkgs/<内容摘要>`（`vuna deps fetch` 写入，check/build 只读）。摘要规则与 store
-布局见 [package-store.md](reference/package-store.md)，决策见 D12–D15。
+**依赖定位**：`path` 依赖 = 工作树目录（可变输入）；`git`/`url` 依赖 = 项目内物化视图
+`<项目根>/.vuna/packages/pkgs/<内容摘要>`（`vuna deps fetch` 写入，check/build 只读）。
+摘要规则与布局见 [package-store.md](reference/package-store.md)，决策见 D12–D15。
 测试：第 28–29、33、39 段 + steps §67/§68。
 
 ## 3. 产品 CLI 工具链（`packages/{cli,toolchain,plugin-kit}/`）与 TCB 边界
