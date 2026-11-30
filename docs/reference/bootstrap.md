@@ -32,10 +32,10 @@ runtime 模块、`Main.ml`、`build.sh` 与 `build-id`（编译器身份）；**
 
 Nix 侧的对应关系：`packages.vuna-seed`、`packages.vuna-compiler` 分别构建 stage 0 / stage 1；
 产品侧每个库包一个派生（`base` → `{obs, compiler-base, plugin-kit, http}` → `ir` →
-`target-ocaml` → `web`），每个派生接上直接依赖的包状态并只 check 自己；`packages.vuna-store`
-把这些 store 组装起来，再 check `compiler` / `web-cli`，随后让每个插件派生
-（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` / `vuna-plugin-web` / `vuna-dev`）只构建
-自己的包，`packages.vuna` 把产物拷进同一个 `bin/`；`checks.seed-selfhost` 守整条链。
+`target-ocaml` → `compiler` → `web` → `web-cli`），每个派生接上直接依赖的包状态并只 check
+自己；每个插件派生按 manifest 的直接依赖拷对应的库 store，只构建自己的包
+（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` / `vuna-plugin-web` / `vuna-dev`），
+`packages.vuna` 把产物拷进同一个 `bin/`；`checks.seed-selfhost` 守整条链。
 
 ## 种子策略
 

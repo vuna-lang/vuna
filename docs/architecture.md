@@ -293,9 +293,9 @@ sh s1/build.sh）→ stage1 →（build --no-compile --out s2 compiler）→ dif
  → vuna-compiler build . → .output/bin/vuna（同为逐模块输出）
 ```
 
-产品侧不是一次整包构建：每个库包一个派生，接上直接依赖的包状态后只 `check` 自己
-（写模块接口）；`vuna-store` 组装这些 store，再 `check` `compiler` / `web-cli`。每个插件
-派生拷这份 store 后只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` /
+产品侧不是一次整包构建：每个库包（含 `compiler` / `web-cli`）一个派生，接上直接依赖的
+包状态后只 `check` 自己（写模块接口）。每个插件派生按 manifest 的直接依赖拷对应的库 store，
+再只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` /
 `vuna-plugin-web` / `vuna-dev`），`vuna` 只把二进制拷进同一个 `bin/`——入口用可执行文件自身
 位置做插件发现，所以是拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag`
 随每个插件安装（见 [cache.md](reference/cache.md)「编译器身份」）。
