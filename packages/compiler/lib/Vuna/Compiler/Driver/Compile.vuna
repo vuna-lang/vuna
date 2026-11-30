@@ -32,6 +32,7 @@ import Vuna.Compiler.Frontend.Packages.State
 import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Graph
 import Vuna.Compiler.Driver.Cache
+import Vuna.Compiler.Driver.Compile.Semantics
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Base.Diag.Codec
 import Vuna.Compiler.Driver.Split
@@ -538,75 +539,6 @@ runBuildScript dir out name =
     code <- processRunIn dir ["sh", "build.sh", out]
     pure
       (if code == 0 then OkC 0 else err "build: ${name}: sh build.sh ${out} failed in ${dir} (exit ${code})")
-
--- ---------------------------------------------------------------
--- 清单的**语义**投影（缓存身份）
---
--- 只含影响检查/代码生成的字段：包名、导出面、依赖的 alias/source/hash。
--- `[diagnostics]`（纯显示配置：format/lang/max-errors/warnings）与 `[registry]`
--- （取包位置）**不进指纹**——改诊断格式不应该让整包与依赖方接口全部失效。
--- 这个投影用于 check/split 的 manifest 维度与 `packageEnvHash` / `buildMetaText`。
--- ---------------------------------------------------------------
-maybeSemanticText : Maybe String -> String
-maybeSemanticText Nothing = ""
-maybeSemanticText (Just s) = s
-
--- `depSourceText`（来源的出处文本）随 manifest 模型走：缓存指纹与 store 出处记录共用它。
-depSemanticText : Dependency -> String
-depSemanticText d =
-  "${d.depAlias}|${depSourceText d.depSource}|${maybeSemanticText d.depHash}|${maybeSemanticText d.depIdentity}"
-
-manifestSemanticText : Maybe Package -> String
-manifestSemanticText Nothing = ""
-manifestSemanticText (Just pkg) =
-  let
-    man = pkg.packageManifest
-    exportsText =
-      case man.manifestExports of
-        Nothing => ""
-        Just xs => join "," xs
-    preludeText = if man.manifestImplicitPrelude then "true" else "false"
-  in join
-    "\n"
-    ((::) "name:${maybeSemanticText man.manifestName}" ((::) "exports:${exportsText}" ((::) "implicit-prelude:${preludeText}" (map depSemanticText man.manifestDependencies))))
-
--- 依赖优先的 DFS 后序 + 按包名去重（与 `Packages.Pkg.dependencyRoots` 同规则）。
--- 直接依赖经单 clause 投影 `depPackagesOf` 取（SCT 认作结构子项），遍历本身是结构递归，
--- 不设 fuel：包图再深也不会截断成部分列表。
-collectDepPackages : List String -> List Package -> (List String, List Package)
-collectDepPackages seen [] = (seen, [])
-collectDepPackages seen (p :: rest) =
-  if memName (packageName p) seen then
-    collectDepPackages seen rest
-  else
-    case collectDepPackages (packageName p :: seen) (depPackagesOf p) of
-      (seen1, transitive) =>
-        case collectDepPackages seen1 rest of
-          (seen2, siblings) => (seen2, append transitive (p :: siblings))
-
--- | 直接依赖的投影：单 clause 构造子模式是结构子项，终止性判据直接认。
-depPackagesOf : Package -> List Package
-depPackagesOf (Package _ ds _) = ds
-
-allNamesIn : List String -> List String -> Bool
-allNamesIn [] _ = True
-allNamesIn (x :: rest) ys = memName x ys && allNamesIn rest ys
-
--- 依赖包接口哈希表：写本包接口时给 `miDepHashes` 用。
--- 依赖包**模块接口**加载（TTC 的 module 复用）。
---
--- 读每包的 `.vuna-iface`
--- 并逐项校验：schema/编译器指纹/包名 → 每个模块的源码哈希 → 依赖接口哈希链
--- （`miDepHashes`）→ 依赖包当前源码模块集合与接口模块集合一致。任一失败 ⇒ Nothing ⇒
--- 调用方回退全量（宁可慢，不静默用陈旧接口）。
-depPackageList : PackageContext -> List Package
-depPackageList ctx =
-  case ctx.contextPackage of
-    Nothing => []
-    Just pkg => secondOf (collectDepPackages [] pkg.packageDependencies)
-
-depPackageCount : PackageContext -> Int
-depPackageCount ctx = length (depPackageList ctx)
 
 -- ---------------------------------------------------------------
 -- 输入寻址的 iface 层
