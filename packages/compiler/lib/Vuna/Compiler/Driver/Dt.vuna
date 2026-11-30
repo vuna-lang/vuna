@@ -433,7 +433,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
       \preparedAux =>
         Vuna.Compiler.Base.Common.bind (splitReplExpr sourceDecls) (
             \p =>
-              Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termAux preparedAux (firstOf p)) (
+              Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) (recordsOfDecls termAux) preparedAux (firstOf p)) (
                   \prog =>
                     let
                       depDatas = concatMap cachedDatas deps
@@ -1284,13 +1284,13 @@ dtAuxForTermination (d :: rest) =
         Nothing => dtAuxForTermination rest
     _ => d :: dtAuxForTermination rest
 
-dtElabFullWithPrepared : Ec -> List (String, Term) -> List Decl -> List Decl -> List Decl -> Check DtProgram
+dtElabFullWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> List Decl -> Check DtProgram
 -- 与全量路径（`Elab.Driver.elabProgramFullWithAux`）对齐：记录字段的 `HasField`
 -- 自动实例也必须在增量路径上生成，否则 `getField` 在 LSP / 测试会话里会假报
 -- `TC_NoInstanceFound`（夹具 18/records_files/10_has_field 就是这条用例）。
-dtElabFullWithPrepared startEc startGlobals termAux preparedAux decls =
+dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
   Vuna.Compiler.Base.Common.bind
-    (prepareDeclsWith (termAux) (maybeAddHasFieldInstances startGlobals (decls)))
+    (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals (decls)))
     (
       \p =>
         case p of
@@ -1343,6 +1343,7 @@ record DtIncrSetup where
   dsStartEc : Ec
   dsStartGlobals : List (String, Term)
   dsTermAux : List Decl
+  dsTermRecords : List RecordMeta
   dsPrepared : List Decl
   dsDecls : List Decl
   dsWarns : List Diagnostic
@@ -1368,6 +1369,7 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
     _ = obsCounter "vuna.elab.incr.dirty" (length dirtyOurs)
     _ = obsCounter "vuna.elab.incr.decls" (length decls)
     termAux = append (concatMap moduleDeclsOf depsOnly) (concatMap miDeclsOf cleanIfaces)
+    termRecords = concatMap miRecordsOf (append depIfaces cleanIfaces)
     key = dtAuxKey pkgName depIfaces cleanIfaces
     cacheable = length depIfaces + length cleanIfaces > 0
     hit = if cacheable then dtAuxOfCache key cache else Nothing
@@ -1401,7 +1403,7 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
             \preparedAux =>
               let
                 next = if cacheable then Just (AuxCache key preparedAux start depCps cleanCps) else Nothing
-              in OkC (DtIncrSetup (firstOf start) (secondOf start) termAux preparedAux decls loaderWarns depCps cleanCps next)
+              in OkC (DtIncrSetup (firstOf start) (secondOf start) termAux termRecords preparedAux decls loaderWarns depCps cleanCps next)
           )
     )
 
@@ -1409,7 +1411,7 @@ dtIncrementalCheckedCore : PackageContext -> (List Diagnostic, List Decl, List M
 dtIncrementalCheckedCore ctx resolved depIfaces cleanIfaces cache needPackage unusedFile =
   Vuna.Compiler.Base.Common.bind (dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache) (
       \s =>
-        Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermAux s.dsPrepared s.dsDecls) (
+        Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared s.dsDecls) (
             \prog =>
               let
                 warns = append s.dsWarns (append (dtProgWarnings prog) (incrementalUnusedWarns unusedFile (dtProgDefs prog)))
@@ -1431,7 +1433,7 @@ dtGoalsIncrementalCore : PackageContext -> (List Diagnostic, List Decl, List Mod
 dtGoalsIncrementalCore ctx resolved depIfaces cleanIfaces cache =
   Vuna.Compiler.Base.Common.bind
     (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache))
-    (\s => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabGoalsWithPrepared s.dsStartEc s.dsStartGlobals (s.dsTermAux) (s.dsDecls))) (\gs => OkC (gs, s.dsNext)))
+    (\s => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabGoalsWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\gs => OkC (gs, s.dsNext)))
 
 -- 增量路径的整包组装：产物照常组装（写 iface 需要 per-module 的 cp/parts），但
 -- codegen 检查只跑**本次新精化**的 datas/defs（`dtCheckScoped`）——干净模块在它们
