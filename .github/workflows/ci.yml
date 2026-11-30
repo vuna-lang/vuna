@@ -49,6 +49,7 @@ jobs:
       timeout: 30
       jobs: 2
       eval: true
+      prewarm: true
       # main push 的写入者。merge_group / PR 只读：缓存内容与 commit 无关（只有跨
       # commit 稳定的 `.#ci-deps` 依赖闭包），所以 PR 上写它没有意义，还会和主分支
       # 的存档抢同一个键。
@@ -68,6 +69,7 @@ jobs:
       group: gate-shard-${{ matrix.shard }}
       timeout: 60
       jobs: 1
+      prewarm: true
       # 只读：store 缓存由 pr job 在 main push 上写一次（内容与 commit 无关），
       # 分片这里只有各自的 check 输出，写进去对下一次 run 没有价值。
 
@@ -115,6 +117,7 @@ jobs:
       group: e2e-shard-${{ matrix.shard }}
       timeout: 60
       jobs: 1
+      prewarm: true
 
   # 包内单测（vuna test packages/*）与 suite 解耦，独立并行。
   units:
@@ -124,6 +127,7 @@ jobs:
       group: units
       timeout: 45
       jobs: 1
+      prewarm: true
 
   browser:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

@@ -605,7 +605,9 @@ let
         echo "       ci --list" >&2
         echo "       ci --plan <type:... pkg:... area:...>" >&2
         echo "       ci --plan-json <type:... pkg:... area:...>" >&2
+        echo "       ci --plan-matrix [--without-suite-covered] <type:... pkg:... area:...>" >&2
         echo "       ci --run-plan [--without-suite|--without-suite-covered] <type:... pkg:... area:...>" >&2
+        echo "       ci --run-refs <check:name ...>" >&2
       }
 
       attr_of() {
@@ -676,6 +678,22 @@ let
         esac
       }
 
+      # 计划切分：area 切片与 native 窄档各占一个 matrix job，其余留在汇总 job。
+      # `--without-suite-covered` 先去掉完整 gate 已覆盖的 gate/e2e 与切片。
+      plan_matrix() {
+        mode=$1
+        shift
+        refs=$(select_refs "$mode" "$@")
+        printf '%s\n' "$refs" | jq -R -s -c --argjson group_defs "$group_defs_json" --argjson pr_gates "$pr_gates_json" '
+          ($group_defs.slices + $pr_gates.nativePr) as $heavy
+          | split("\n") | map(select(length > 0)) as $refs
+          | {
+              parallel: [$refs[] as $r | select(($heavy | index($r)) != null) | $r],
+              core: [$refs[] as $r | select(($heavy | index($r)) == null) | $r]
+            }
+        '
+      }
+
       build() {
         group=$1
         attrs=$2
@@ -740,6 +758,18 @@ let
           printf '%s\n' "$refs" | jq -R -s -c 'split("\n") | map(select(length > 0)) | {refs: .}'
           exit 0
           ;;
+        --plan-matrix|plan-matrix)
+          shift
+          mode=full
+          case "''${1:-}" in
+            --without-suite-covered)
+              mode=suite-covered
+              shift
+              ;;
+          esac
+          plan_matrix "$mode" "$@"
+          exit 0
+          ;;
         --run-plan|run-plan)
           shift
           mode=full
@@ -765,6 +795,22 @@ let
           echo "ci: selected checks:" >&2
           printf '%s\n' "$refs" | sed 's/^/  /' >&2
           build run-plan "$attrs"
+          exit 0
+          ;;
+        --run-refs|run-refs)
+          shift
+          refs="$*"
+          if [ -z "$refs" ]; then
+            echo "ci: no extra checks"
+            exit 0
+          fi
+          attrs=""
+          for ref in $refs; do
+            attrs="$attrs $(attr_of "$ref")"
+          done
+          echo "ci: selected checks:" >&2
+          for ref in $refs; do echo "  $ref" >&2; done
+          build run-refs "$attrs"
           exit 0
           ;;
         "")
