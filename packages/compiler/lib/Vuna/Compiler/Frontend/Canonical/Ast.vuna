@@ -1026,12 +1026,13 @@ decDeclsComplete s =
 -- span 不参与编码（`dec*` 只能还原 `noSpan`），与 hash 输入口径一致；因此它不能当
 -- 缓存载荷——命中时诊断位置会全变 `:0:0`。parse 一律从源文本 lex。
 --
--- | `ExportItem`：模块头/重导出的一条导出项（`XBare` / `XTypeAll` / `XTypeSome` / `XModule`）。
+-- | `ExportItem`：模块头/重导出的一条导出项（tag 按 `Frontend.Ast` 的构造子顺序 0..4：
+-- `XBare` / `XTypeAll` / `XTypeSome` / `XModule` / `XNamespace`）。
 export encExportItem : ExportItem -> List String -> List String
 encExportItem (XBare name _) acc = encTag 0 (encStr name acc)
 encExportItem (XTypeAll name _) acc = encTag 1 (encStr name acc)
-encExportItem (XTypeSome name members _) acc = encTag 3 (encStr name (encList encStr members acc))
-encExportItem (XModule name _) acc = encTag 2 (encStr name acc)
+encExportItem (XTypeSome name members _) acc = encTag 2 (encStr name (encList encStr members acc))
+encExportItem (XModule name _) acc = encTag 3 (encStr name acc)
 encExportItem (XNamespace name alias _) acc = encTag 4 (encStr name (encMaybe encStr alias acc))
 
 encExportMembers : ExportMembers -> List String -> List String
@@ -1064,19 +1065,22 @@ encSourceFile f acc =
   encMaybe
     encModDecl
     f.sourceFileModDecl
-    (encList encImportLike f.sourceFileImports (encList encFixityLike f.sourceFileFixities (encList encDecl f.sourceFileDecls (encList encExportSpec f.sourceFileExports (encList encExportItem f.sourceFileReexports (encList encOpacitySpec f.sourceFileOpacity acc))))))
+    (encList encImport f.sourceFileImports (encList encFixity f.sourceFileFixities (encList encDecl f.sourceFileDecls (encList encExportSpec f.sourceFileExports (encList encExportItem f.sourceFileReexports (encList encOpacitySpec f.sourceFileOpacity acc))))))
 
--- `Import` / `FixityDecl` 的编码也在 `Canonical.Elab`（iface 哈希输入）。这里不能
--- import `Canonical.Elab`（它会 import 本模块，成环），所以载荷层自带同格式编码器：
--- 两种口径必须逐字节一致，`examples/infra` 的 §64 断言两者输出相等。
-encImportLike : Import -> List String -> List String
-encImportLike i acc =
+-- `Import` / `FixityDecl` 的规范编码与解码也在这里（iface 哈希输入侧），是本仓库的
+-- 唯一实现；`Canonical.Elab` 侧的接口哈希直接复用这里的定义，所以本模块不能反过来
+-- import `Canonical.Elab`（会成环）。
+-- | `Import`：模块名 / 是否限定 / 别名（span 丢弃）。
+export encImport : Import -> List String -> List String
+encImport i acc =
   encStr i.importName (encBool i.importIsQualified (encMaybe encStr i.importAlias acc))
 
-encFixityLike : FixityDecl -> List String -> List String
-encFixityLike f acc = encStr f.fixityOp (encInt f.fixityLevel (encInt f.fixityAssoc acc))
+-- | `FixityDecl`：运算符 / 级别 / 结合性（span 丢弃）。
+export encFixity : FixityDecl -> List String -> List String
+encFixity f acc = encStr f.fixityOp (encInt f.fixityLevel (encInt f.fixityAssoc acc))
 
--- | 解析 `ExportItem`（tag 0/1/2/3/4）。
+-- | 解析 `ExportItem`（tag 按构造子声明顺序 0..4：`XBare` / `XTypeAll` / `XTypeSome` /
+-- `XModule` / `XNamespace`）。
 export decExportItem : Int -> Cur -> Maybe (ExportItem, Cur)
 decExportItem fuel c =
   if fuel <= 0 then
@@ -1087,8 +1091,8 @@ decExportItem fuel c =
           case tag of
             0 => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XBare n noNodeRef, b2))
             1 => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XTypeAll n noNodeRef, b2))
-            3 => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decList decStr (fuel - 1) b2) (\ms, b3 => Just (XTypeSome n ms noNodeRef, b3)))
-            2 => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XModule n noNodeRef, b2))
+            2 => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decList decStr (fuel - 1) b2) (\ms, b3 => Just (XTypeSome n ms noNodeRef, b3)))
+            3 => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XModule n noNodeRef, b2))
             4 => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decMaybe decStr (fuel - 1) b2) (\alias, b3 => Just (XNamespace n alias noNodeRef, b3)))
             _ => Nothing
       )
@@ -1147,14 +1151,16 @@ decModDecl fuel c =
     (decStr (fuel - 1) c)
     (\name, b1 => thenPair (decBool (fuel - 1) b1) (\hasList, b2 => thenPair (decList decExportItem (fuel - 1) b2) (\items, b3 => thenPair (decList decExportSpec (fuel - 1) b3) (\exports, b4 => thenPair (decList decExportItem (fuel - 1) b4) (\reexports, b5 => thenPair (decList decOpacitySpec (fuel - 1) b5) (\opacity, b6 => Just (ModDecl name hasList items exports reexports opacity noNodeRef, b6)))))))
 
-decImportLike : Int -> Cur -> Maybe (Import, Cur)
-decImportLike fuel c =
+-- | 解析 `Import`。
+export decImport : Int -> Cur -> Maybe (Import, Cur)
+decImport fuel c =
   thenPair
     (decStr (fuel - 1) c)
     (\name, b1 => thenPair (decBool (fuel - 1) b1) (\qual, b2 => thenPair (decMaybe decStr (fuel - 1) b2) (\alias, b3 => Just (Import name qual alias noNodeRef, b3))))
 
-decFixityLike : Int -> Cur -> Maybe (FixityDecl, Cur)
-decFixityLike fuel c =
+-- | 解析 `FixityDecl`。
+export decFixity : Int -> Cur -> Maybe (FixityDecl, Cur)
+decFixity fuel c =
   thenPair
     (decStr (fuel - 1) c)
     (\op, b1 => thenPair (decInt (fuel - 1) b1) (\level, b2 => thenPair (decInt (fuel - 1) b2) (\assoc, b3 => Just (FixityDecl op level assoc noNodeRef, b3))))
@@ -1170,4 +1176,4 @@ decSourceFileGo : Int -> Cur -> Maybe (SourceFile, Cur)
 decSourceFileGo fuel c =
   thenPair
     (decMaybe decModDecl (fuel - 1) c)
-    (\modDecl, b1 => thenPair (decList decImportLike (fuel - 1) b1) (\imports, b2 => thenPair (decList decFixityLike (fuel - 1) b2) (\fixities, b3 => thenPair (decList decDecl (fuel - 1) b3) (\decls, b4 => thenPair (decList decExportSpec (fuel - 1) b4) (\exports, b5 => thenPair (decList decExportItem (fuel - 1) b5) (\reexports, b6 => thenPair (decList decOpacitySpec (fuel - 1) b6) (\opacity, b7 => Just (SourceFile modDecl imports fixities decls exports reexports opacity, b7))))))))
+    (\modDecl, b1 => thenPair (decList decImport (fuel - 1) b1) (\imports, b2 => thenPair (decList decFixity (fuel - 1) b2) (\fixities, b3 => thenPair (decList decDecl (fuel - 1) b3) (\decls, b4 => thenPair (decList decExportSpec (fuel - 1) b4) (\exports, b5 => thenPair (decList decExportItem (fuel - 1) b5) (\reexports, b6 => thenPair (decList decOpacitySpec (fuel - 1) b6) (\opacity, b7 => Just (SourceFile modDecl imports fixities decls exports reexports opacity, b7))))))))
