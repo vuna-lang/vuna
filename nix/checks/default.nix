@@ -146,7 +146,10 @@ let
         cp -r ${sourceOf srcs}/. .
         chmod -R u+w .
         ${exportEnv env}
+        t0=$(date +%s%3N)
         sh ${script} "$out"
+        t1=$(date +%s%3N)
+        echo "=== check-timing name=${name} ms=$((t1 - t0))"
         touch "$out/ok"
       '';
 

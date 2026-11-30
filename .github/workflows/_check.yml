@@ -127,10 +127,13 @@ jobs:
       - name: 预热工具链
         if: startsWith(inputs.group, 'gate-shard-') || startsWith(inputs.group, 'e2e-shard-') || inputs.group == 'pr' || inputs.group == 'units' || (inputs.group == 'gates' && steps.plan.outputs.has_refs == 'true')
         run: |
+          t0=$(date +%s%3N)
           nix build --max-jobs 4 --cores 1 --no-link \
             .#vuna .#vuna-seed .#vuna-compiler .#vuna-cli .#vuna-toolchain \
             .#vuna-dev .#vuna-web-cli .#vuna-plugin-web \
             .#vuna-target-native .#vuna-target-wasm .#vuna-store
+          t1=$(date +%s%3N)
+          echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # save 前的 `nix store gc --max` 只保「根闭包」：这里只登记跨 commit 稳定的依赖，
       # 本 commit 的工具链 / check 输出于是被当成垃圾收走。存档因此收敛到依赖闭包
@@ -162,15 +165,20 @@ jobs:
             nix run .#ci -- ${{ inputs.group }}
           fi
 
-      # runner 实测的 suite 调度权重：`vuna-tests.sh` 末尾把它打进 derivation 日志，
-      # 成功的构建不会回显日志，这里按需把那段摘出来（其余 check 没有这段，输出为空）。
-      - name: 调度权重读数
+      # 每个 check 的脚本墙钟由 `mkCheck` 包装打一行 `=== check-timing name=<n> ms=<n>`，
+      # suite 另有 `=== suite-timing`。成功的构建不会回显日志，这里把这些行摘进 step
+      # summary；`suite-costs` 是逐 case 的大表，只留在步骤日志里。
+      - name: 门禁耗时读数
         if: always()
         run: |
           for p in .ci/result*; do
             [ -e "$p" ] || continue
-            nix log "$p" 2>/dev/null |
-              sed -n -e '/=== suite-timing/p' -e '/=== suite-costs begin/,/=== suite-costs end/p' || true
+            log=$(nix log "$p" 2>/dev/null || true)
+            printf '%s\n' "$log" |
+              sed -n -e '/=== check-timing/p' -e '/=== suite-timing/p' |
+              tee -a "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' "$log" |
+              sed -n -e '/=== suite-costs begin/,/=== suite-costs end/p' || true
           done
 
       # Nix 在 store 里留下 `<out>.lock`（root 0600），非 root 的 tar 打包会整体失败。
