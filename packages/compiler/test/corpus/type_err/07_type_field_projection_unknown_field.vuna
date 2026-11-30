@@ -1,0 +1,9 @@
+-- 类型位置的未知字段：`r.nosuch` 按 record 字段表判定并报错，不能当隐式参数吞掉。
+record Sized where
+  size : Int
+
+data Same : Int -> Int -> Type where
+  SameHere : (n : Int) -> Same n n
+
+bad : (r : Sized) -> Same r.nosuch r.nosuch
+bad r = SameHere r.nosuch

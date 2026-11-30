@@ -159,8 +159,11 @@ lowerVarNames e = nubNames (exprLowerVars e)
 export exprLowerVars : Expr -> List String
 exprLowerVars e = foldExpr addLowerName [] e
 
+-- 隐式量化的候选：小写名字里**不含点**的那些。含点的名字是类型位置的点号投影
+-- （`r.size`）或限定名，由 Loader 拆成投影 / canonical 名；漏到这里的含点名不能
+-- 当类型变量绑成隐式参数（否则拼错的 `r.nosuch` 会被静默接受）。
 addLowerName : List String -> Expr -> List String
-addLowerName acc (EVar n _) = if isLowerIdent n then n :: acc else acc
+addLowerName acc (EVar n _) = if isLowerIdent n && not (containsDot n) then n :: acc else acc
 addLowerName acc (EInt _ _) = acc
 addLowerName acc (EStr _ _) = acc
 addLowerName acc (EFloat _ _) = acc
