@@ -1,7 +1,7 @@
 # 自举链的构建产物与按需 / 开发用包装：
 #   seed/ → vuna-seed（stage 0）→ vuna-compiler（stage 1）
-#   → vuna-store（依赖包的接口预热）→ 每插件一个派生 → vuna（拷贝式安装）
-#   每个插件派生只构建自己的包，改哪个插件只重建哪个派生；vuna-native = stage 1 把编译器
+#   → 每库包一个派生（接口预热）→ 每插件一个派生 → vuna（拷贝式安装）
+#   每个派生只构建自己的包，按 manifest 的直接依赖接包状态；vuna-native = stage 1 把编译器
 #   源码编到 native 的自举产物（后端 conformance 用）
 #   vuna-web-cli / vuna-wasm-browser-smoke 按需构建；vuna-run-tests / vuna-bench /
 #   vuna-perf / vuna-artifacts / backend-check / vuna-native-conformance 是开发用包装
@@ -71,32 +71,8 @@ let
     "target-wasm"
   ];
   libDirs = builtins.filter (d: !(builtins.elem d pluginDirs)) graph.topo;
-  storeOrder = [
-    "base"
-    "obs"
-    "compiler-base"
-    "ir"
-    "target-ocaml"
-    "compiler"
-    "plugin-kit"
-    "http"
-    "web"
-    "web-cli"
-  ];
-  storeDeps =
-    if builtins.sort builtins.lessThan storeOrder == builtins.sort builtins.lessThan libDirs then
-      storeOrder
-    else
-      throw "nix/build/packages.nix: storeDeps 与 vuna.toml 派生集合不一致：${
-        builtins.toJSON { inherit storeOrder libDirs; }
-      }";
-  # 单独派生的库包（其余库包由 `vuna-store` 组装时 check）。
-  # `compiler` 的产物就是 stage1 自身，`web-cli` 依赖它，两者不做通用库派生。
-  aggregateDirs = [
-    "compiler"
-    "web-cli"
-  ];
-  libPkgDirs = builtins.filter (d: !(builtins.elem d aggregateDirs)) storeDeps;
+  # 每个库包一个派生，集合与顺序都由 manifest 派生（依赖在前）。
+  libPkgDirs = libDirs;
 
   # 源码输入过滤：flake 的 `self` 是整棵树，`${../../packages/x}` 会让任何改动都失效。
   # 每个派生只拿「本包 + 传递依赖」的 lib / app / vuna.toml，各自得到独立的 store 路径：
@@ -239,39 +215,12 @@ let
       value = libPkgs.${d};
     }) libPkgDirs
   );
+  # 一个包的构建只需直接依赖的库 store（每份 store 已含自己的闭包）。
+  libStoresFor =
+    dir: map (x: libPkgs.${x}) (builtins.filter (x: builtins.elem x libPkgDirs) graph.direct.${dir});
 
-  # 预热对象库：接上全部库包派生的包状态，再 check stage1 身份相关的
-  # `compiler` / `web-cli`。插件派生把这份包状态拷进自己的 $TMPDIR 再构建；没有预热时
-  # 每个插件都会把同一份依赖闭包重新精化一遍（同机实测：toolchain 冷构建 71 s → 预热后 36 s）。
-  # 接口按地址寻址，跨派生复用不需要额外身份；缺对象只影响命中率。
-  vuna-store =
-    pkgs.runCommand "vuna-store-${version}"
-      {
-        nativeBuildInputs = ocamlTools;
-        allowSubstitutes = false;
-        meta.description = "vuna object store prewarm (interfaces for plugin builds)";
-      }
-      ''
-        mkdir -p "$out"
-        cp -r ${srcFor "store" storeDeps}/packages packages
-        chmod -R u+w packages
-        mkdir -p "$out/store"
-        # 接口落盘在 `VUNA_PKG_STATE/iface/`；预热产物直接就是一份可拷贝的包状态目录。
-        export VUNA_PKG_STATE="$out/store"
-        export VUNA_STORE="$TMPDIR/vuna-store"
-        # 接上每个库包派生的包状态；store 里的接口地址跨派生一致。
-        ${lib.concatMapStringsSep "\n" (
-          d: ''cp -a --reflink=auto --no-preserve=mode ${libPkgs.${d}}/store/. "$out/store/"''
-        ) libPkgDirs}
-        chmod -R u+w "$out/store"
-        # 依赖在前：后面的 check 读得到前面的接口与模块顺序。
-        for pkg in ${lib.concatStringsSep " " aggregateDirs}; do
-          ${vuna-compiler}/bin/vuna-compiler check "packages/$pkg"
-        done
-      '';
-
-  # 单个插件派生：拷贝工作树 + 预热 store，只构建一个包，安装成 `$out/bin/<installAs>`。
-  # `propagateStore` 把构建后的包状态（预热 + 本包写的接口）留在 `$out/store`，供依赖它的
+  # 单个插件派生：拷贝工作树 + 直接依赖的库 store，只构建一个包，安装成
+  # `$out/bin/<installAs>`。`propagateStore` 把构建后的包状态留在 `$out/store`，供依赖它的
   # 插件派生复用（`extraStores`）。
   mkPlugin =
     {
@@ -281,7 +230,6 @@ let
       deps,
       installAs ? pkg,
       description,
-      store ? vuna-store,
       extraStores ? [ ],
       propagateStore ? false,
     }:
@@ -292,11 +240,10 @@ let
         mkdir -p "$out/bin"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
-        cp -a --reflink=auto ${store}/store "$TMPDIR/vuna-state"
-        chmod -R u+w "$TMPDIR/vuna-state"
+        mkdir -p "$TMPDIR/vuna-state"
         ${lib.concatMapStringsSep "\n" (
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$TMPDIR/vuna-state/"''
-        ) extraStores}
+        ) (libStoresFor dir ++ extraStores)}
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_STORE="$TMPDIR/vuna-store"
@@ -345,6 +292,7 @@ let
     dir = "target-wasm";
     deps = pkgDeps.target-wasm;
     description = "vuna wasm backend plugin";
+    propagateStore = true;
   };
 
   vuna-plugin-web = mkPlugin {
@@ -365,6 +313,7 @@ let
     extraStores = [
       vuna-toolchain
       vuna-target-native
+      vuna-target-wasm
     ];
   };
 
@@ -870,7 +819,6 @@ in
 
   inherit
     vuna
-    vuna-store
     vuna-cli
     vuna-toolchain
     vuna-dev
