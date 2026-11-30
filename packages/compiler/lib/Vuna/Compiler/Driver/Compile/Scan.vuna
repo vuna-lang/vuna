@@ -1,0 +1,121 @@
+module Vuna.Compiler.Driver.Compile.Scan where
+
+-- Vuna.Compiler.Driver.Compile.Scan：源目录扫描（目录遍历 + 读文件 + 摘要 + header import）。
+--
+-- 它是 `Compile` 里唯一的「扫描」实现：`ScanDigest` 只要源摘要（build meta / 编译器身份），
+-- `ScanImports` 额外 parse header 取 import 边（接口地址）。上层（源闭包身份 / 接口层）
+-- 都通过 `scanRootsEff` 走这一个入口，不再各自遍历目录。
+--
+-- 「什么算包内容」的判据与 `.gitignore` 同一份（`Packages.Source.skipSourceDir`），
+-- 避免出现两套规则。
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Hash
+import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Base.Walk
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Effect.Fs as EffFs
+import Base.Effect.Types as EffTypes
+import Vuna.Compiler.Loader.Addr
+import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Frontend.Ast
+import Vuna.Compiler.Frontend.Packages.Pkg
+import Vuna.Compiler.Frontend.Packages.Source
+
+-- | 内容哈希：SHA-256 的 63-bit 派生键。
+export textHash : String -> Int
+textHash s = contentKey s
+
+-- | 目录遍历（模块根内的 `.vuna`）。`.gitignore` 与包内容跳过名单同一份。
+export collectVunaMeta : Member nFs FsOp r => String -> Eff r (List String)
+collectVunaMeta dir = collectFilesEff skipSourceDir (\name => endsWith ".vuna" name) dir
+
+export dropPrefixMeta : String -> String -> String
+dropPrefixMeta prefix s =
+  if startsWith prefix s then
+    substring (byteLength prefix) (byteLength s - byteLength prefix) s
+  else
+    s
+
+slashesToDots : String -> String
+slashesToDots s = strPack (map slashToDot (strUnpack s))
+
+slashToDot : Int -> Int
+slashToDot c = if c == 47 then 46 else c
+
+-- | 源文件路径 → 模块名：相对 root 去 `.vuna`、`/` 换成 `.`。跨机器稳定。
+export moduleNameOfPath : String -> String -> String
+moduleNameOfPath rootPath path =
+  let
+    rel0 = dropPrefixMeta "${rootPath}/" path
+    rel = if endsWith ".vuna" rel0 then substring 0 (byteLength rel0 - 5) rel0 else rel0
+  in slashesToDots rel
+
+findClosurePkg : String -> List ClosurePkg -> Maybe ClosurePkg
+findClosurePkg _ [] = Nothing
+findClosurePkg n (e :: rest) = if e.peName == n then Just e else findClosurePkg n rest
+
+export findClosureMod : String -> List ClosureMod -> Maybe ClosureMod
+findClosureMod _ [] = Nothing
+findClosureMod n (m :: rest) = if m.cmName == n then Just m else findClosureMod n rest
+
+-- | 扫描模式：`ScanDigest` 只要源摘要（build meta / 编译器身份），不 parse；
+-- `ScanImports` 额外 parse header 取 import 边（接口地址）。
+export data ScanMode(..) : Type where
+  ScanDigest : ScanMode
+  ScanImports : ScanMode
+
+-- | 唯一的「目录遍历 + 读文件 + 摘要（+ header import）」实现。
+-- `ScanDigest` 忽略 `pkgs`（用 root 名占位，调用方只取名字/键）；`ScanImports` 只扫
+-- 在包表里有记录的 root（包表里没有的 root 静默跳过）。
+export scanRootsEff : Member nFs FsOp r => ScanMode -> List Root -> List ClosurePkg -> Eff r (List ClosureMod)
+scanRootsEff mode roots pkgs =
+  do
+    per <-
+      mapEff (
+          \r =>
+            case mode of
+              ScanDigest => scanRootEff ScanDigest (digestPkgFor r) r []
+              ScanImports =>
+                case findClosurePkg (rootName r) pkgs of
+                  Nothing => pure []
+                  Just pe => scanRootEff ScanImports pe r []
+        ) roots
+    pure (concatMap (\xs => xs) per)
+
+digestPkgFor : Root -> ClosurePkg
+digestPkgFor r = ClosurePkg (rootName r) (rootDir r) "" "" True
+
+scanRootEff : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> List ClosureMod -> Eff r (List ClosureMod)
+scanRootEff mode pe root acc =
+  do
+    paths <- collectVunaMeta (rootDir root)
+    mapEff (\p => scanModEff mode pe root p) paths
+
+scanModEff : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> String -> Eff r ClosureMod
+scanModEff mode pe root p =
+  do
+    raw <- fsReadFile p
+    let
+      name = moduleNameOfPath (rootDir root) p
+      src = contentAddress raw
+      key = textHash raw
+    in case mode of
+      ScanDigest => pure (ClosureMod pe.peName pe.peKey pe.peEnv name p src key [] "")
+      ScanImports =>
+        do
+          parsed <- parseFileWithPath p raw
+          let
+            imports =
+              case parsed of
+                ErrC _ => []
+                OkC parsedFile =>
+                  let
+                    hdr = headerOfSource "" (firstOf parsedFile)
+                  in hdr.mhImports
+          pure (ClosureMod pe.peName pe.peKey pe.peEnv name p src key imports "")
+
+-- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。
+export closureModsEff : Member nFs FsOp r => PackageContext -> List ClosurePkg -> Eff r (List ClosureMod)
+closureModsEff ctx pkgs = scanRootsEff ScanImports (contextRoots ctx) pkgs
