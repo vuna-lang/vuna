@@ -1657,7 +1657,8 @@ checkUncachedExeAt fuel wantWarnings ctx entry =
         else
           do
             summary <- summaryCheckExePartsAt fuel wantWarnings ctx mods entry
-            checkAndShadowWith ctx (Just mods) (pure summary)
+            clean <- cleanForWrite wantWarnings ctx mods
+            checkAndShadowWithClean ctx (Just mods) clean (pure summary)
 
 -- 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
 -- wantWarnings 时 clean 列表清空 ⇒ 本包模块全部重算（warning 不在缓存里）。
@@ -2185,17 +2186,37 @@ checkAndShadow : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r
 checkAndShadow ctx checked = checkAndShadowWith ctx Nothing checked
 
 checkAndShadowWith : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Maybe (List ClosureMod) -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ModuleIface))
-checkAndShadowWith ctx pre checked =
+checkAndShadowWith ctx pre checked = checkAndShadowWithClean ctx pre [] checked
+
+-- | `clean` 是本次检查实际复用（没有重新精化）的模块接口。写回时必须把它们排除：
+-- 增量检查的 `CheckedPackage` 只含脏模块的 Core / prepared 数据，按全量写回会用
+-- 空载荷覆盖同地址的完整 iface。`wantWarnings` 时调用方传空列表（这些模块被强制重算）。
+checkAndShadowWithClean : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Maybe (List ClosureMod) -> List ModuleIface -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ModuleIface))
+checkAndShadowWithClean ctx pre clean checked =
   do
     checkedR <- checked
     case checkedR of
       ErrC e => pure (ErrC e)
       OkC pr =>
         do
-          shadow <- writeIfaceShadowWith ctx (secondOf pr) pre
+          shadow <- writeIfaceShadowWithClean ctx (secondOf pr) pre clean
           case shadow of
             ErrC e => pure (ErrC e)
             OkC modules => pure (OkC (firstOf pr, modules))
+
+-- 检查路径写回前重新读出干净接口（与 summary 路径同一次 `ownCleanModulesWith` 口径）。
+cleanForWrite : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> PackageContext -> List ClosureMod -> Eff r (List ModuleIface)
+cleanForWrite wantWarnings ctx mods =
+  if wantWarnings then
+    pure []
+  else
+    do
+      clean <- ownCleanModulesWith ctx mods
+      pure (
+          case clean of
+            Just xs => xs
+            Nothing => []
+        )
 
 checkUncachedLibAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List String -> Eff r (Check (List Diagnostic, List ModuleIface))
 checkUncachedLibAt fuel wantWarnings ctx names =
@@ -2212,7 +2233,8 @@ checkUncachedLibAt fuel wantWarnings ctx names =
         else
           do
             summary <- summaryCheckLibPartsAt fuel wantWarnings ctx mods names
-            checkAndShadowWith ctx (Just mods) (pure summary)
+            clean <- cleanForWrite wantWarnings ctx mods
+            checkAndShadowWithClean ctx (Just mods) clean (pure summary)
 
 summaryCheckLibPartsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> List String -> Eff r (Check (List Diagnostic, CheckedPackage))
 summaryCheckLibPartsAt fuel wantWarnings ctx mods names =
