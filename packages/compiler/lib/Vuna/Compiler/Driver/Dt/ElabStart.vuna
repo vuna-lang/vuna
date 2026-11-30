@@ -1,0 +1,207 @@
+module Vuna.Compiler.Driver.Dt.ElabStart where
+
+-- Vuna.Compiler.Driver.Dt.ElabStart：从依赖接口拼出精化起始状态。
+--
+-- 纯 `Check` 层：吃 `List CachedProgram` / `List ModuleIface`，不加载、不读盘。
+-- `Dt` 的增量路径与 REPL/接口路径都从这里取 `Ec`；codegen 侧则只要「按模块名定段号」
+-- 这一条。
+--
+-- 两条硬约束（都有专门的回归）：
+--   1. **deftbl 只装定义体**。签名项（尤其 `Int ↦ Type` 这类内建类型 global）一旦进
+--      deftbl，`force` 的 delta 展开会把 primitive 类型归约成 `Type`，实例头随之同归约，
+--      报假的 `TC_AmbiguousInstance`。
+--   2. **元变量段号只由模块名升序后的名次决定**（C37）。用 iface 列表位置会让「依赖包
+--      DFS 序 + 每包模块序」换顺序就改段号、并让 payload 字节抖动；按名字排序后取名次，
+--      列表顺序变化不影响任何编号。重名意味着两个模块抢同一段，直接按内部错误拒绝。
+import Vuna.Compiler.Base.Common
+import Base.Container.HashMap as HashMap
+import Base.Data.List as List
+import Base.Data.Sort as Sort
+import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.Diagnostics.Cg
+import Vuna.Compiler.Core.Term
+import Vuna.Compiler.Elab.Types
+import Vuna.Compiler.Elab.Prelude
+import Vuna.Compiler.Elab.Driver
+import Vuna.Compiler.Elab.Meta
+import Vuna.Compiler.Loader.Modules
+import Vuna.Compiler.Frontend.Cst
+import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Driver.Cache
+import Vuna.Compiler.Driver.Iface
+
+-- ---------------------------------------------------------------
+-- 依赖接口 → 精化起始状态
+-- ---------------------------------------------------------------
+-- | 从依赖接口拼 `Ec` 与 globals 表。`next` 是本包 fresh 元变量的起点。
+export depStartOfAt : Int -> List CachedProgram -> (Ec, List (String, Term))
+depStartOfAt next progs =
+  let
+    datas = dedupDatas (concatMap cachedDatas progs)
+    dataKeys =
+      append (map dtDataName datas) (concatMap (\d => map dtCtorName (dtDataCtors d)) datas)
+    defGlobals =
+      filter
+        (\p => memName (firstOf p) dataKeys == False)
+        (dedupGlobals (append preludeGlobals (concatMap cachedGlobals progs)))
+    globals = append defGlobals (map (\d => (dtDataName d, dtDataKind d)) datas)
+    opaqueNames = map opaqueBaseName (concatMap cachedOpaqueOf progs)
+    bodies =
+      filter
+        (\p => not (memName (firstOf p) opaqueNames))
+        (dedupDefBodies (concatMap cachedDefs progs))
+    ec0 = ecEmpty
+    ec1 = addDatasEc ec0 datas
+    ec2 = addInstsEc ec1 (dedupInsts (concatMap cachedInsts progs))
+    ec3 = addClassesEc ec2 (dedupClasses (concatMap cachedClasses progs))
+    ec4 = ecPutNext ec3 next
+    ec5 = ecPutGlobalsTbl ec4 (HashMap.fromList globals)
+    ec6 = ecPutDefTbl ec5 (HashMap.fromList bodies)
+  in (ec6, globals)
+
+export depStartOf : List CachedProgram -> (Ec, List (String, Term))
+depStartOf progs = depStartOfAt 0 progs
+
+-- ---------------------------------------------------------------
+-- 元变量编号
+-- ---------------------------------------------------------------
+-- 干净模块的残 meta 不重编号（保持接口哈希稳定），新精化从它们之上编号。
+maxMetaList : Int -> List Int -> Int
+maxMetaList m [] = m
+maxMetaList m (x :: rest) = maxMetaList (if x > m then x else m) rest
+
+maxMetaDef : Int -> DtDef -> Int
+maxMetaDef m d =
+  case dtDefBody d of
+    Just body => maxMetaList m (termMetasAll body)
+    Nothing => m
+
+maxMetaCached : Int -> CachedProgram -> Int
+maxMetaCached m cp = foldl maxMetaDef m (cachedDefs cp)
+
+maxMetaCps : List CachedProgram -> Int
+maxMetaCps cps = foldl maxMetaCached (0 - 1) cps
+
+export cleanStartNext : List CachedProgram -> Int
+cleanStartNext cps =
+  let
+    m = maxMetaCps cps
+  in if m < 0 then 0 else m + 1
+
+-- ---------------------------------------------------------------
+-- 共享声明的去重（后出现者胜、保序）
+-- ---------------------------------------------------------------
+-- 对每个元素重建 `map key rest` 再线性扫是整表 O(n²)（增量 check/build 收尾的 globals
+-- 表可达上万项）。这里从右往左一次走完，用 `HashMap String Bool` 记已见名 ⇒ O(n)。
+-- 同名只保留**最后一次**出现，其余元素相对顺序不变。
+dedupKeepLast : (a -> String) -> List a -> List a
+dedupKeepLast key xs = dedupKeepLastGo key (reverse xs) (HashMap.fromList []) []
+
+dedupKeepLastGo : (a -> String) -> List a -> HashMap String Bool -> List a -> List a
+dedupKeepLastGo key [] seen acc = acc
+dedupKeepLastGo key (x :: rest) seen acc =
+  let
+    k = key x
+  in if HashMap.member k seen then
+    dedupKeepLastGo key rest seen acc
+  else
+    dedupKeepLastGo key rest (HashMap.insert k True seen) (x :: acc)
+
+-- 定义体表（delta 展开的唯一来源）：只取有体的 `DtDef`（axiom / extern 跳过）；
+-- 依赖包之间的共享声明按名字去重（后出现者胜，与 datas/insts/classes 一致）。
+dedupDefBodies : List DtDef -> List (String, Term)
+dedupDefBodies ds = bodyPairs (dedupDefs ds)
+
+dedupDefs : List DtDef -> List DtDef
+dedupDefs ds = dedupKeepLast dtDefName ds
+
+bodyPairs : List DtDef -> List (String, Term)
+bodyPairs [] = []
+bodyPairs (d :: rest) =
+  case dtDefBody d of
+    Just body => (dtDefName d, body) :: bodyPairs rest
+    Nothing => bodyPairs rest
+
+dedupDatas : List DtData -> List DtData
+dedupDatas ds = dedupKeepLast dtDataName ds
+
+dedupInsts : List DtInst -> List DtInst
+dedupInsts ds = dedupKeepLast dtInstKey ds
+
+dedupClasses : List DtClass -> List DtClass
+dedupClasses ds = dedupKeepLast dtClassName ds
+
+export dedupGlobals : List (String, Term) -> List (String, Term)
+dedupGlobals gs = dedupKeepLast (\g => firstOf g) gs
+
+-- ---------------------------------------------------------------
+-- 依赖模块的元变量段号（C37）
+-- ---------------------------------------------------------------
+-- | 依赖模块的元变量段号：只由**模块名升序后的名次**决定，输入列表顺序不影响任何编号；
+-- 重名意味着两个模块抢同一段，直接按内部错误拒绝。
+export depSlotsOf : List String -> Check (List (String, Int))
+depSlotsOf names0 =
+  let
+    names = dedupSortedNames (mergeSort names0)
+  in if length names /= length names0 then
+    icInternal "iface: duplicate dependency module name"
+  else
+    OkC (nameSlotTbl names 0)
+
+-- 排序后去重（重名意味着两个模块抢同一个段 ⇒ 静默撞号，调用方按内部错误拒绝）。
+-- 累加器版本：只在结构子项（列表尾）上递归，SCT 可证终止；比较「最后保留的那个名字」。
+dedupSortedNames : List String -> List String
+dedupSortedNames xs = reverse (dedupSortedGo xs [])
+
+dedupSortedGo : List String -> List String -> List String
+dedupSortedGo [] acc = acc
+dedupSortedGo (x :: rest) acc =
+  case acc of
+    [] => dedupSortedGo rest ((::) x acc)
+    y :: _ => if x == y then dedupSortedGo rest acc else dedupSortedGo rest ((::) x acc)
+
+nameSlotTbl : List String -> Int -> List (String, Int)
+nameSlotTbl [] _ = []
+nameSlotTbl (x :: rest) i = (::) (x, i) (nameSlotTbl rest (i + 1))
+
+-- | 依赖模块摘要按段号整体移位（段号下界 `summaryMetaSegment`，防与根包 fresh 撞号）。
+export shiftedDepPrograms : List ModuleIface -> Check (List CachedProgram)
+shiftedDepPrograms ifaces =
+  case depSlotsOf (map miNameOf ifaces) of
+    ErrC e => ErrC e
+    OkC tbl => shiftedDepProgramsGo tbl ifaces
+
+shiftedDepProgramsGo : List (String, Int) -> List ModuleIface -> Check (List CachedProgram)
+shiftedDepProgramsGo _ [] = OkC []
+shiftedDepProgramsGo tbl (m :: rest) =
+  case lookupPair (miNameOf m) tbl of
+    Nothing => icInternal "iface: dependency module missing from shift table: ${miNameOf m}"
+    Just slot =>
+      Vuna.Compiler.Base.Common.bind
+        (shiftCachedProgram ((slot + 1) * summaryMetaSegment) (miCachedOf m))
+        (\cp => Vuna.Compiler.Base.Common.bind (shiftedDepProgramsGo tbl rest) (\rest2 => OkC ((::) cp rest2)))
+
+-- ---------------------------------------------------------------
+-- 接口 → 预置模块
+-- ---------------------------------------------------------------
+-- | 接口转成「喂给 loader 的预置模块表」：**依赖者在前**（`loadAll` 的「新加载者前插」
+-- 约定），与模块顺序（`Loader.Modules.moduleTopoOrder`）是两件事。
+export modulesOfIfaces : List ModuleIface -> List Module
+modulesOfIfaces ifaces = reverse (map moduleOfIface ifaces)
+
+-- | 单个接口 → 模块（`modulesOfIfaces` 与调用方的 preloaded 拼接共用）。
+export moduleOfIface : ModuleIface -> Module
+moduleOfIface mi =
+  Module
+    (miNameOf mi)
+    (miPackageOf mi)
+    (miImportsOf mi)
+    (miImplicitImportsOf mi)
+    (miDeclsOf mi)
+    (miExportsOf mi)
+    (miFixitiesOf mi)
+    []
+    (cachedOpaqueOf (miCachedOf mi))
+    (exportIndexOf (miExportsOf mi))
+    emptyFixityFacts
+    (length (cachedInsts (miCachedOf mi)) > 0)
