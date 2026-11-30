@@ -196,7 +196,7 @@ typeOf name (d :: rest) =
 -- `DSig` 时只给裸名字），`data` / `record` / `trait` 给声明头，实例没有名字可显示，给空串。
 export declSigText : List Decl -> Decl -> String
 declSigText decls (DData name params kind ctors derivings viaField repr lin sp) =
-  "data ${name}${paramSuffix params}"
+  "${dataKeywordOf repr} ${name}${paramSuffix params}"
 declSigText decls (DRecord name params fields derivings viaField repr lin sp) =
   "record ${name}${paramSuffix params}"
 declSigText decls (DTrait name params supers methods sp) =
@@ -224,8 +224,15 @@ symbolsOfDecl sMod decls table d =
     col = declCol d
   in case d of
     DData name params kind ctors derivings viaField repr lin sp =>
-      Sym sMod name "data" "data ${name}${paramSuffix params}" "" (docForDecl table name) line col
-        :: ctorSymbols sMod name ctors table
+      Sym
+        sMod
+        name
+        "data"
+        "${dataKeywordOf repr} ${name}${paramSuffix params}"
+        ""
+        (docForDecl table name)
+        line
+        col :: ctorSymbols sMod name ctors table
     DRecord name params fields derivings viaField repr lin sp =>
       Sym
         sMod

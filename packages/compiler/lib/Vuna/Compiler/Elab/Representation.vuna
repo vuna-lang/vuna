@@ -148,13 +148,18 @@ reprIsBoxed : ReprTier -> Bool
 reprIsBoxed ReprBoxed = True
 reprIsBoxed _ = False
 
+-- | `ReprAlias` 判定（不引入 Eq 实例）。
+reprIsAlias : ReprTier -> Bool
+reprIsAlias ReprAlias = True
+reprIsAlias _ = False
+
 -- 声明档位优先。`ReprBoxed` 永不去装箱；`ReprAlias` 与 `ReprAuto` 共用同一形状判据
 -- （transparent 仍要求单保留字段 + 可表示；函数字段保守拒绝）。
--- | 判定单个数据族能否去装箱：特殊族、非 record、非单构造子、多保留字段、函数或
--- 未知名、递归候选都拒绝。自动去装箱只服务 `record`；普通 `data` 恒装箱。
+-- | 判定单个数据族能否去装箱：特殊族、非 record 且未声明 alias、非单构造子、多保留字段、函数或
+-- 未知名、递归候选都拒绝。自动去装箱只服务 `record`；`newtype`（`ReprAlias`）显式透明。
 unboxedCandidateOfData : List DtData -> DtData -> List UnboxedCand
 unboxedCandidateOfData datas d =
-  if not (dtDataIsRecord d) then
+  if not (dtDataIsRecord d) && not (reprIsAlias (dtDataRepr d)) then
     []
   else if isSpecialUnboxFamily (dtDataName d) then
     []

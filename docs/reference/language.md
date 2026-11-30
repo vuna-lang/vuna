@@ -173,8 +173,8 @@ M = Int
   不可展开（seal）；`opaque` 只对下游隐藏，定义模块仍可展开。
 - 包 check/build（含增量路径）、单文件 `dtCheckSource`、REPL/表达式求值与 `dtEvalFile`
   均使用模块边界 seal；goal/tolerant 查询仍不复用模块过滤（只影响工具查询）。
-- 记录表示的档位前缀只有 `boxed record` / `alias record` / 裸 `record`（见
-  [records-traits.md](records-traits.md)）；没有 `opaque record` 前缀。
+- 记录表示的档位前缀只有 `boxed record` / `alias record` / 裸 `record`；位置透明包装写
+  `newtype`（见 [records-traits.md](records-traits.md)）；没有 `opaque record` 前缀。
 
 ## 签名的 trait 约束
 

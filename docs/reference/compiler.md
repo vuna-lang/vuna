@@ -408,12 +408,12 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 `checkResolvedModules`、entryDecls 与归属校验、`Lowering.Program.ensureUniqueOcamlNamesIn`）见
 [core.md](core.md) §7。
 
-**零成本表示**：`Lowering.Program` 对单构造子单运行时字段的族产出 `IrUnboxedDecl`
-（后端渲染成 OCaml 类型别名而不是变体，如 `type t_UserId = int`、`and t_Wrap = int`；
-字段不透明 / 函数 / 未知名字段保持装箱，类型参数与别名实参按字段实际引用的参数渲染）。
-对应的构造子应用在 Lowering 里只保留单字段（物化为 `Ir` 的同一个节点，`MkWrap 1` → `1`），
-构造子 `case` 降成 `IrLet`（单构造子分支之后的 catch-all 分支不可达，直接丢弃）。`Bool` / `Nat` / 内建特殊族、
-多字段 / 多构造子族、递归候选仍走普通变体；判定在
+**零成本表示**：`Lowering.Ty` 对 `newtype`（以及自动去装箱的单字段 record）产出 `IrUnboxedDecl`
+（后端渲染成 OCaml 类型别名而不是变体，如 `type t_UserId = int`；字段不透明 / 函数 / 未知名字段
+保持装箱，类型参数与别名实参按字段实际引用的参数渲染）。Lowering 仍产出装箱形态的 `IrCtor` /
+`IrCase`，`Ir.Represent` 按 `IrShared.irSharedUnboxed` 改写：构造子应用只保留单字段
+（`MkWrap 1` → `1`），构造子 `case` 与 catch-all 首分支降成 `IrLet`。`Bool` / `Nat` / 内建特殊族、
+普通 `data`、多字段 / 多构造子族、递归候选仍走普通变体；判定在
 `Elab.Representation.unboxedInfoOf`，字段形状同源（`ctorKeepFlags`），详见
 [type-system.md](type-system.md) §擦除与运行时表示。`deriving via field` 的实例搜索
 委托见 [records-traits.md](records-traits.md) §`deriving via field`。

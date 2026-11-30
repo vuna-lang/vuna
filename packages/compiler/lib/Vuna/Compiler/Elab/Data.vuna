@@ -328,7 +328,7 @@ elabDataBodies decls heads globals ec acc records =
                       case kindResultLevel fullKind of
                         Just l => l
                         Nothing => levelZero
-                  in if viaField then
+                  in if viaField && not (reprIsAlias repr) then
                     tcErr0 (nodeRefSpan dsp2) DerivingViaOnlyRecord
                   else
                     Vuna.Compiler.Base.Common.bind (elabCtors globals dname arity famLevel ec ctors) (
@@ -395,8 +395,8 @@ elabDataBodies decls heads globals ec acc records =
 sameCtorSet : List String -> List String -> Bool
 sameCtorSet expected actual = length expected == length actual && allMem expected actual
 
--- via-field 必须落到自动去装箱的单字段包装上（data / record 同等）。
--- | 遍历 data 声明，校验带 `deriving via` 的声明确实是自动去装箱的单字段包装；
+-- via-field 必须落到显式透明的包装上（`newtype`，或满足形状的透明 record）。
+-- | 遍历 data 声明，校验带 `deriving via` 的声明确实是可去装箱的单字段包装；
 -- 违规报 `DerivingViaUnboxedRequired`。
 -- 去装箱判定（候选集 + 环检测）与 datas 相关但与具体声明无关：整趟只算一次。
 checkViaDataDecls : List (Decl, Span) -> List DtData -> Check Int
@@ -408,10 +408,12 @@ checkViaDataDeclsGo [] datas fams info = OkC 0
 checkViaDataDeclsGo ((d, sp) :: rest) datas fams info =
   case d of
     DData dname params kind ctors derivings viaField repr lin dsp2 =>
-      if viaField then
-        tcErr0 (nodeRefSpan dsp2) DerivingViaOnlyRecord
-      else if reprIsAlias repr && not (memName dname fams) then
+      if reprIsAlias repr && not (memName dname fams) then
         tcErr0 (nodeRefSpan dsp2) ReprAliasInvalid
+      else if viaField && not (reprIsAlias repr) then
+        tcErr0 (nodeRefSpan dsp2) DerivingViaOnlyRecord
+      else if viaField && not (viaFieldOk repr dname datas fams info) then
+        tcErr0 (nodeRefSpan dsp2) DerivingViaUnboxedRequired
       else
         checkViaDataDeclsGo rest datas fams info
     -- record 声明不再降级成 DData，via-field / transparent 的校验在本分支完成。

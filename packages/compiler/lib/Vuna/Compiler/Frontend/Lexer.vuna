@@ -156,6 +156,8 @@ isKeyword s =
   s
     == "data"
     || s
+    == "newtype"
+    || s
     == "axiom"
     || s
     == "extern"
