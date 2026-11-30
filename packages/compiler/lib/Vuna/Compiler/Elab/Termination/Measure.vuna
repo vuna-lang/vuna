@@ -132,12 +132,12 @@ funDeclsOf (d :: rest) =
     -- 实例方法体同样参与终止性分析：按方法短名分组建 SCC（同名方法在整个包内
     -- 共用一组，覆盖 trait dispatch 的任意实例选择；方向保守）。
     DInstance ctx head methods sp => append (funDeclsOf methods) (funDeclsOf rest)
-    DData _ _ _ _ _ _ _ _ _ => funDeclsOf rest
+    DData _ _ _ _ _ _ _ _ _ _ => funDeclsOf rest
     DAxiom _ _ _ => funDeclsOf rest
     DExtern _ _ _ _ => funDeclsOf rest
     DSig _ _ _ _ => funDeclsOf rest
     DFun _ _ _ _ => funDeclsOf rest
-    DRecord _ _ _ _ _ _ _ _ => funDeclsOf rest
+    DRecord _ _ _ _ _ _ _ => funDeclsOf rest
     DTrait _ _ _ _ _ => funDeclsOf rest
     DInstance _ _ _ _ => funDeclsOf rest
 
@@ -610,12 +610,12 @@ fwDeclF fuel fwds d =
     case d of
       DFun name pats body sp => DFun name pats (fwExprF (fuel - 1) fwds body) sp
       DInstance ctxE head methods sp => DInstance ctxE head (map (fwDeclF (fuel - 1) fwds) methods) sp
-      DData _ _ _ _ _ _ _ _ _ => d
+      DData _ _ _ _ _ _ _ _ _ _ => d
       DAxiom _ _ _ => d
       DExtern _ _ _ _ => d
       DSig _ _ _ _ => d
       DFun _ _ _ _ => d
-      DRecord _ _ _ _ _ _ _ _ => d
+      DRecord _ _ _ _ _ _ _ => d
       DTrait _ _ _ _ _ => d
       DInstance _ _ _ _ => d
 
@@ -650,15 +650,15 @@ export ctorNamesOf : List Decl -> List String
 ctorNamesOf [] = []
 ctorNamesOf (d :: rest) =
   case d of
-    DData name params kind ctors derivings viaField repr lin sp =>
+    DData name params kind ctors derivings viaField dataKind style lin sp =>
       append (map ctorNameOf ctors) (ctorNamesOf rest)
-    DRecord name params fields derivings viaField repr lin sp => name :: ctorNamesOf rest
-    DData _ _ _ _ _ _ _ _ _ => ctorNamesOf rest
+    DRecord name params fields derivings viaField lin sp => name :: ctorNamesOf rest
+    DData _ _ _ _ _ _ _ _ _ _ => ctorNamesOf rest
     DAxiom _ _ _ => ctorNamesOf rest
     DExtern _ _ _ _ => ctorNamesOf rest
     DSig _ _ _ _ => ctorNamesOf rest
     DFun _ _ _ _ => ctorNamesOf rest
-    DRecord _ _ _ _ _ _ _ _ => ctorNamesOf rest
+    DRecord _ _ _ _ _ _ _ => ctorNamesOf rest
     DTrait _ _ _ _ _ => ctorNamesOf rest
     DInstance _ _ _ _ => ctorNamesOf rest
 
@@ -691,8 +691,7 @@ export strSizeEntriesGo : List Pat -> Int -> List (String, Int, Int, List Int)
 strSizeEntriesGo [] i = []
 strSizeEntriesGo (p :: rest) i = append (patSizeStrict p i [] []) (strSizeEntriesGo rest (i + 1))
 
--- | 表达式携带的尺寸：变量直接查表；非 alias record 的字段投影按声明顺序下推一位。
--- alias record 的投影是恒等，不能在字段表里出现（`fieldProjectionsOf` 会剔除）。
+-- | 表达式携带的尺寸：变量直接查表；record 字段投影按声明顺序下推一位。
 export sizeOfExpr : List (String, List Int) -> List (String, Int, Int, List Int) -> Expr -> Maybe (Int, Int, List Int)
 sizeOfExpr projs sizes (EVar n sp) = sizeOfVarStrict (n) sizes
 sizeOfExpr projs sizes (EField base f sp) =
@@ -1051,8 +1050,8 @@ projectionsOf (d :: rest) =
     Nothing => projectionsOf rest
 
 -- ---------------------------------------------------------------
--- 记录字段投影：非 alias record 的字段按声明顺序编号，`r.f` 的尺寸 = `r` 的尺寸
--- 再下推一位。alias record 的投影是定义性恒等，必须排除；同名字段在不同记录里
+-- 记录字段投影：字段按声明顺序编号，`r.f` 的尺寸 = `r` 的尺寸再下推一位；
+-- 同名字段在不同记录里
 -- 下标不一致时也丢弃（拿不到确切下标就不给证据）。
 -- ---------------------------------------------------------------
 fieldProjPrefix : String
@@ -1077,16 +1076,9 @@ recordFieldEntries (d :: rest) =
   let
     prev = recordFieldEntries rest
   in case d of
-    DRecord name params fields derivings viaField repr lin sp =>
-      if reprAlias repr then
-        (firstOf prev, append (map fieldNameOfField fields) (secondOf prev))
-      else
-        (append (numberedFieldNames fields 0) (firstOf prev), secondOf prev)
+    DRecord name params fields derivings viaField lin sp =>
+      (append (numberedFieldNames fields 0) (firstOf prev), secondOf prev)
     _ => prev
-
-reprAlias : ReprTier -> Bool
-reprAlias ReprAlias = True
-reprAlias _ = False
 
 fieldIndexOfEntries : String -> List (String, Int) -> Maybe Int
 fieldIndexOfEntries name entries =

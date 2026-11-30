@@ -116,8 +116,11 @@ mergeDiff (x :: xs) (y :: ys) =
 -- ---------------------------------------------------------------
 -- | 一个基本块：第一项可以是 `ILabel`（块边界同时按标签切），最后一项是终止指令
 --   （或落到下一个块的尾部）。
-record Block where
-  blkInstrs : List Instr
+newtype Block : Type where
+  Block : List Instr -> Block
+
+blkInstrs : Block -> List Instr
+blkInstrs (Block xs) = xs
 
 isTerminator : Instr -> Bool
 isTerminator (IJmp _) = True
@@ -149,7 +152,7 @@ blockFrom acc (i :: rest) =
       _ => blockFrom (i :: acc) rest
 
 blockLast : Block -> Maybe Instr
-blockLast b = lastOf b.blkInstrs
+blockLast b = lastOf (blkInstrs b)
 
 lastOf : List a -> Maybe a
 lastOf [] = Nothing
@@ -172,7 +175,7 @@ labelIndexOf : (Int, Block) -> List (String, Int)
 labelIndexOf p =
   let
     b = secondOf p
-  in case b.blkInstrs of
+  in case (blkInstrs b) of
     (ILabel l) :: _ => [(l, firstOf p)]
     _ => []
 
@@ -185,7 +188,7 @@ tableTargetsOf blocks labels =
 
 blockTableTargets : HashMap String Int -> Block -> List Int
 blockTableTargets labels b =
-  foldl (\acc, i => mergeUnion acc (instrTableTarget labels i)) [] b.blkInstrs
+  foldl (\acc, i => mergeUnion acc (instrTableTarget labels i)) [] (blkInstrs b)
 
 instrTableTarget : HashMap String Int -> Instr -> List Int
 instrTableTarget labels (IQuadLabel l) = maybeToList (HashMap.lookup l labels)
@@ -219,10 +222,10 @@ hasBackwardEdge blocks labels =
 -- 活跃性
 -- ---------------------------------------------------------------
 blockUses : Block -> List Int
-blockUses b = foldl (\acc, i => mergeUnion acc (instrSlotReads i)) [] b.blkInstrs
+blockUses b = foldl (\acc, i => mergeUnion acc (instrSlotReads i)) [] (blkInstrs b)
 
 blockDefs : Block -> List Int
-blockDefs b = foldl (\acc, i => mergeUnion acc (instrSlotWrites i)) [] b.blkInstrs
+blockDefs b = foldl (\acc, i => mergeUnion acc (instrSlotWrites i)) [] (blkInstrs b)
 
 succLive : HashMap String Int -> List Int -> HashMap Int (List Int) -> Int -> Block -> List Int
 succLive labels tableSuccs live i b =
@@ -262,7 +265,7 @@ liveFix fuel labels tableSuccs blocks uses defs live =
 -- | 块内「先读后写」的槽：写在读之前的槽不算入口活（块级并集会把迭代内临时也高估成
 --   入口活，`loopCarriedSlots` 需要精确到指令顺序）。
 blockUsesBeforeDef : Block -> List Int
-blockUsesBeforeDef b = scanUsesBeforeDef [] b.blkInstrs
+blockUsesBeforeDef b = scanUsesBeforeDef [] (blkInstrs b)
 
 scanUsesBeforeDef : List Int -> List Instr -> List Int
 scanUsesBeforeDef seen [] = []
@@ -331,7 +334,7 @@ isApplyCall (ICall l) =
 isApplyCall _ = False
 
 blockHasApply : Block -> Bool
-blockHasApply b = foldl (\acc, i => if isApplyCall i then True else acc) False b.blkInstrs
+blockHasApply b = foldl (\acc, i => if isApplyCall i then True else acc) False (blkInstrs b)
 
 -- | 从块的**末尾**往回走（`instrs` 已经 reverse），`live` 是「该指令之后活着的槽」；
 --   返回正向顺序的 `(指令, 该指令之后就死了的槽)`（逐项前插）。
@@ -371,11 +374,11 @@ emitBlock ptr labels tableSuccs live p =
     i = firstOf p
     b = secondOf p
   in if blockHasApply b then
-    b.blkInstrs
+    (blkInstrs b)
   else
     let
       out = succLive labels tableSuccs live i b
-    in emitClears (dyingPoints ptr out (reverse b.blkInstrs) [])
+    in emitClears (dyingPoints ptr out (reverse (blkInstrs b)) [])
 
 -- ---------------------------------------------------------------
 -- 死存储（写了但整函数都不读的槽）

@@ -58,7 +58,7 @@ fixFieldMeta : HashMap Int Value -> DtFieldMeta -> DtFieldMeta
 fixFieldMeta tbl (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm tbl 0 fty)
 
 fixData : HashMap Int Value -> DtData -> DtData
-fixData tbl (DtData n ps ctors kind viaClasses lin repr fields isRec) =
+fixData tbl (DtData n ps ctors kind viaClasses lin isNewtype fields isRec) =
   DtData
     n
     ps
@@ -66,7 +66,7 @@ fixData tbl (DtData n ps ctors kind viaClasses lin repr fields isRec) =
     (fixTerm tbl 0 kind)
     viaClasses
     lin
-    repr
+    isNewtype
     (map (fixFieldMeta tbl) fields)
     isRec
 
@@ -441,10 +441,10 @@ shiftFieldMeta off (DtFieldMeta fn fi fty) =
   Vuna.Compiler.Base.Common.bind (shiftTerm off fty) (\fty2 => OkC (DtFieldMeta fn fi fty2))
 
 shiftData : Int -> DtData -> Check DtData
-shiftData off (DtData n ps ctors kind viaClasses lin repr fields isRec) =
+shiftData off (DtData n ps ctors kind viaClasses lin isNewtype fields isRec) =
   Vuna.Compiler.Base.Common.bind
     (Vuna.Compiler.Base.Common.traverse (shiftCtor off) ctors)
-    (\ctors2 => Vuna.Compiler.Base.Common.bind (shiftTerm off kind) (\kind2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftFieldMeta off) fields) (\fields2 => OkC (DtData n ps ctors2 kind2 viaClasses lin repr fields2 isRec))))
+    (\ctors2 => Vuna.Compiler.Base.Common.bind (shiftTerm off kind) (\kind2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftFieldMeta off) fields) (\fields2 => OkC (DtData n ps ctors2 kind2 viaClasses lin isNewtype fields2 isRec))))
 
 shiftTele : Int -> List (String, Term) -> Check (List (String, Term))
 shiftTele off [] = OkC []

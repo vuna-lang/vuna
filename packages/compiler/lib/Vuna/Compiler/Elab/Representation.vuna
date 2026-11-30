@@ -1,8 +1,7 @@
 module Vuna.Compiler.Elab.Representation where
 
--- Vuna.Compiler.Elab.Representation：表示判定的单一真源（声明优先，推断回落）。
--- `ReprBoxed` 强制装箱；`ReprAlias` 强制去装箱（仍要求单保留字段形状）；
--- `ReprAuto` 未声明，回落自动去装箱推断（推断仍保留：显式档位优先）。
+-- Vuna.Compiler.Elab.Representation：newtype 形状判定的单一真源。
+-- `newtype` 显式透明；普通 `data` / `record` 不参与去装箱。
 -- 这里只做结构与类型项判定，不依赖 Codegen：`Elab` 用它做 via-field 的表示校验，
 -- `Target.Ocaml.Decl` 用它生成类型别名 / 恒等构造 / case 绑定。判据见 `unboxedCandidateOfData`。
 import Vuna.Compiler.Base.Common
@@ -143,27 +142,13 @@ substFamArgsGo i j (a :: rest) dom = substFamArgsGo i (j + 1) rest (substVarAt (
 --   2. `ctorKeepFlags` 恰好 1 个 True，且位置 >= 族参数/索引个数；
 --   3. 字段类型可忠实命名（函数 / 未知名保守拒绝）；
 --   4. 自身/互递归候选拒绝。
--- | `ReprBoxed` 判定（不引入 Eq 实例）。
-reprIsBoxed : ReprTier -> Bool
-reprIsBoxed ReprBoxed = True
-reprIsBoxed _ = False
-
--- | `ReprAlias` 判定（不引入 Eq 实例）。
-reprIsAlias : ReprTier -> Bool
-reprIsAlias ReprAlias = True
-reprIsAlias _ = False
-
--- 声明档位优先。`ReprBoxed` 永不去装箱；`ReprAlias` 与 `ReprAuto` 共用同一形状判据
--- （transparent 仍要求单保留字段 + 可表示；函数字段保守拒绝）。
--- | 判定单个数据族能否去装箱：特殊族、非 record 且未声明 alias、非单构造子、多保留字段、函数或
--- 未知名、递归候选都拒绝。自动去装箱只服务 `record`；`newtype`（`ReprAlias`）显式透明。
+-- | 判定显式 `newtype` 的形状：特殊族、非单构造子、多保留字段、函数或未知名、
+-- 递归候选都拒绝。普通 `data` / `record` 不参与去装箱。
 unboxedCandidateOfData : List DtData -> DtData -> List UnboxedCand
 unboxedCandidateOfData datas d =
-  if not (dtDataIsRecord d) && not (reprIsAlias (dtDataRepr d)) then
+  if not d.dtDataNewtype then
     []
   else if isSpecialUnboxFamily (dtDataName d) then
-    []
-  else if reprIsBoxed (dtDataRepr d) then
     []
   else
     case dtDataCtors d of
@@ -185,7 +170,7 @@ unboxedCandidateOfData datas d =
                   _ => []
           _ => []
 
--- | 扫描全部数据族，收集所有可去装箱候选。
+-- | 扫描全部 `newtype` 族，收集所有可去装箱候选。
 unboxedCandidates : List DtData -> List UnboxedCand
 unboxedCandidates datas = concatMap (unboxedCandidateOfData datas) datas
 

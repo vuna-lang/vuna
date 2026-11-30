@@ -1,11 +1,11 @@
--- alias record 的投影是定义性恒等，不能当严格下降：`Wrap w.value` 就是 `w`。
+-- newtype 构造是恒等，不能当严格下降。
 import Prelude
 
-alias record Wrap where
-  value : Int
+newtype Wrap : Type where
+  MkWrap : Int -> Wrap
 
 bad : Wrap -> Int
-bad w = bad (Wrap w.value)
+bad w = bad (MkWrap (case w of MkWrap n => n))
 
 main : Int
-main = bad (Wrap 0)
+main = bad (MkWrap 0)

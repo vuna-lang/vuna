@@ -2,9 +2,9 @@
 trait Pretty a where
   pretty : a -> String
 
-record Tagged where
-  tag : Int
+newtype Tagged : Type where
+  MkTagged : Int -> Tagged
 deriving via field (Pretty)
 
 main : String
-main = pretty (Tagged { tag = 7 })
+main = pretty (MkTagged 7)

@@ -29,10 +29,6 @@ linearPrefix : Bool -> String
 linearPrefix True = "linear "
 linearPrefix False = ""
 
--- | 内部：声明前缀 = 表示档位前缀 + 线性前缀（如 `alias record`）。
-declPrefix : ReprTier -> Bool -> String
-declPrefix tier lin = reprPrefix tier ++ linearPrefix lin
-
 -- | 模块头带来的逐定义渲染修饰：`export` / opacity 前缀与导出成员规格，均按声明名索引。
 record FmtDeclMods where
   -- | 声明名 → 渲染前缀（`export ` / `export opaque ` 等；无前缀的声明不在表里）。
@@ -121,23 +117,54 @@ bodyBlock header docs =
 derivingBlock : List Doc -> Doc
 derivingBlock docs = if isNilList docs then empty else appendDoc hard (vsep docs)
 
--- | 内部：`data` 族前缀。`newtype` 的关键字已含表示，不再叠加 `alias `。
-dataDeclPrefix : ReprTier -> Bool -> String
-dataDeclPrefix ReprAlias lin = linearPrefix lin
-dataDeclPrefix tier lin = declPrefix tier lin
+-- | 内部：紧凑形式里构造子参数的渲染；复杂类型加括号（紧凑语法只收类型原子）。
+compactArgText : List FixityDecl -> FmtCtx -> Expr -> String
+compactArgText env at (EVar name ref) = renderTypeExpr env at (EVar name ref)
+compactArgText env at e = "(" ++ renderTypeExpr env at e ++ ")"
+
+-- | 内部：把 `a -> b -> N args` 拆成参数表与结果。
+compactCtorArgs : Expr -> (List Expr, Expr)
+compactCtorArgs (EApp (EVar "->" _) [a, rest] _) =
+  let
+    p = compactCtorArgs rest
+  in (a :: firstOf p, secondOf p)
+compactCtorArgs t = ([], t)
+
+compactCtorText : List FixityDecl -> FmtCtx -> Ctor -> String
+compactCtorText env at c =
+  let
+    p = compactCtorArgs (ctorType c)
+  in declNameText (ctorName c) ++ joinSpace (map (compactArgText env at) (firstOf p))
+
+joinBars : List String -> String
+joinBars [] = ""
+joinBars [x] = x
+joinBars (x :: rest) = "${x} | ${joinBars rest}"
+
+-- | 内部：`data` / `newtype` 声明头（完整或紧凑体）。
+renderDataHeader : List FixityDecl -> FmtCtx -> String -> String -> List String -> String -> Expr -> DataKind -> DataStyle -> List Ctor -> String
+renderDataHeader env at prefix name params members kind dataKind DataCompact ctors =
+  "${prefix}${dataKindWord dataKind} ${name}${joinSpace params}${members} = ${joinBars (map (compactCtorText env at) ctors)}"
+renderDataHeader env at prefix name params members kind dataKind DataFull _ =
+  "${prefix}${dataKindWord dataKind} ${name}${joinSpace params}${members} : ${renderTypeExpr env at kind} where"
 
 -- | 内部：按声明种类分发到具体渲染。
 renderDeclBody : FmtDeclMods -> List FixityDecl -> FmtCtx -> Decl -> Doc
-renderDeclBody mods env at (DData name params kind ctors derivings viaField repr lin sp) =
+renderDeclBody mods env at (DData name params kind ctors derivings viaField dataKind DataCompact lin sp) =
   let
-    prefix = lookupText name mods.fdmPrefix ++ dataDeclPrefix repr lin
+    prefix = lookupText name mods.fdmPrefix ++ linearPrefix lin
     members = membersSuffix (lookupMembersText name mods.fdmMembers)
-    header =
-      "${prefix}${dataKeywordOf repr} ${name}${joinSpace params}${members} : ${renderTypeExpr env at kind} where"
+    header = renderDataHeader env at prefix name params members kind dataKind DataCompact ctors
+    derivDocs = renderDerivings viaField derivings
+  in appendDoc (text header) (derivingBlock derivDocs)
+renderDeclBody mods env at (DData name params kind ctors derivings viaField dataKind DataFull lin sp) =
+  let
+    prefix = lookupText name mods.fdmPrefix ++ linearPrefix lin
+    members = membersSuffix (lookupMembersText name mods.fdmMembers)
+    header = renderDataHeader env at prefix name params members kind dataKind DataFull ctors
     ctorDocs = map (renderCtorDecl env at) ctors
     derivDocs = renderDerivings viaField derivings
-    bodyDocs = ctorDocs
-  in appendDoc (bodyBlock header bodyDocs) (derivingBlock derivDocs)
+  in appendDoc (bodyBlock header ctorDocs) (derivingBlock derivDocs)
 renderDeclBody mods env at (DAxiom name ty sp) =
   text
     (lookupText name mods.fdmPrefix ++ "axiom " ++ declNameText name ++ " : " ++ renderTypeExpr env at ty)
@@ -148,9 +175,9 @@ renderDeclBody mods env at (DSig name ctx ty sp) =
   text
     (lookupText name mods.fdmPrefix ++ declNameText name ++ " : " ++ renderInstanceCtx env at ctx ++ renderTypeExpr env at ty)
 renderDeclBody mods env at (DFun name pats body sp) = renderClause env at name pats body
-renderDeclBody mods env at (DRecord name params fields derivings viaField repr lin sp) =
+renderDeclBody mods env at (DRecord name params fields derivings viaField lin sp) =
   let
-    prefix = lookupText name mods.fdmPrefix ++ declPrefix repr lin
+    prefix = lookupText name mods.fdmPrefix ++ linearPrefix lin
     members = membersSuffix (lookupMembersText name mods.fdmMembers)
     header = "${prefix}record ${name}${joinSpace params}${members} where"
     fieldDocs = map (renderRecordField env at) fields

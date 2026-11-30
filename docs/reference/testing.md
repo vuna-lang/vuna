@@ -576,7 +576,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   留图）、`16_alias_equal`（别名解析后是相等而非下降）、`17_or_then`（`||` 真分支只算共有
   结论）、`18_and_else`（`&&` 假分支只算共有结论）、`19_local_map`（本地同名 `map` 不被信任）、
   `20_instance_rec`（实例方法自递归）、`21_instance_mutual`（同名方法互递归）、
-  `22_alias_proj`（alias record 的投影是恒等）、`23_forwarder_equal`（转发后仍是相等）、
+  `22_alias_proj`（newtype 的构造是恒等）、`23_forwarder_equal`（转发后仍是相等）、
   `24_forwarder_arg_equal`（回调用构造子包住形参）、`25_forwarder_partial_equal`（中转转发器
   拼平后仍是相等）与 `26_forwarder_blind`（`if` 一类非模板实参仍按盲调用计入）；
   错误码段（第 36 段）用 `vuna dev errors gen`（真源是诊断域枚举）检查 TC/CG/LN/FX

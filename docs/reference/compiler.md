@@ -119,7 +119,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | `Elab.Dict` | 字典编码的表示与实例搜索：字典类型/实例头识别、`conv` 头匹配、实例搜索（递归解 ctx / 约束实例）、`==`/比较运算符特化（Int/String 内建或 Eq/Ord 字典；无泛型结构比较兜底）；Eq / Ord / Num 的方法判定与 runtime 名都查同一张 `BuiltinOp` 表 | `searchInstance`、`dictFamilyNameOf`、`builtinOpOf`、`numMethodOpName`、`deferEqDict` |
 | `Elab.Term` | 项的双向检查（与 case 规则互递归的核心）：`inferE`/`checkE`/应用/隐式插入/类型检查 | `inferE`、`checkE`、`checkApp`、`checkType` |
 | `Elab.Data` | `data` 声明与构造子精化：`elabCtor`、`elabDataHead(s)`、`elabDataBodies`；校验 kind 结果层级、构造子字段 sort 与严格正性 | `elabDatas`、`checkCtorFieldSorts` |
-| `Elab.Representation` | 运行时表示判定：去装箱族候选（`unboxedInfoOf`）、构造子字段形状、字段可表示性 | `unboxedInfoOf`、`ctorKeepFlags`、`unboxedFamilySet` |
+| `Elab.Representation` | 运行时表示判定：newtype 形状判定（`unboxedInfoOf`）、构造子字段形状、字段可表示性 | `unboxedInfoOf`、`ctorKeepFlags`、`unboxedFamilySet` |
 | `Elab.Trait` | trait/instance 声明与实例体：类参数 kind、方法投影、实例头检查（重复/相干性；无命名实例、支持约束实例 ctx）、方法体精化；实例 ctx 与顶层签名 ctx 共用 `elabConstraintDomains`（含类参数 kind 校验），隐式字典 binder 按 RigΩ 绑定（运行时保留、可多次使用）；方法签名带 span，实例名=单类前缀+完整 head 名；刚性字典目标提升（`liftFreeDictGoals`）由 `DictPlan` 统一给出布局（binder 名 `#dict<组序号>`、最终 level、域、替代的元变量），签名/λ/自调用实参都从同一处读位置 | `checkInstanceHeads`、`elabInstanceBodies`、`elabConstraintDomains`、`liftFreeDictGoals`、`instanceName` |
 | `Elab.InstName` | 实例名生成规则（单类前缀 + 完整 head 名）的唯一实现 | `instanceName` |
 | `Elab.InstCoherence` | 实例相干性检查（重叠头判据） | `findInstanceClash`、`headsOverlap` |
@@ -141,7 +141,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | --- | --- | --- |
 | `Ir.Model` | IR 数据模型（纯数据，无 `Term`/`Value`/`DtDef`）：节点、binder、分支、类型声明、定义/分组、入口形态、共享元数据、内联 arity 表 | `Ir`、`IrBinder`、`IrTy`、`IrTyDecl`、`IrDef`、`IrShared`、`IrUnit`、`IrEntry` |
 | `Ir.Analysis` | SCC 分组（Kosaraju、依赖就绪排序、递归值形状护栏、覆盖自证）+ 入口可达性（native / wasm 共用） | `assembleGroups`、`assembleGroupNames`、`groupNames`、`reachableDefs` |
-| `Ir.Represent` | 表示选择 pass：按 `IrShared.irSharedUnboxed` / `irSharedCtorShapes` 把去装箱族的构造子应用改写为直接返回字段、单构造子 `IrCase` 改写为 `IrLet`；Lowering 对去装箱族只生成装箱形态，类型声明侧仍在 `Lowering.Ty` | `representUnit` |
+| `Ir.Represent` | 表示选择 pass：按 `IrShared.irSharedUnboxed` / `irSharedCtorShapes` 把 newtype 的构造子应用改写为直接返回字段、单构造子 `IrCase` 改写为 `IrLet`；Lowering 对 newtype 只生成装箱形态，类型声明侧仍在 `Lowering.Ty` | `representUnit` |
 | `Ir.Dispatch` | lowering 之后把 `sendCore` / `performCore` 等派发点改写成语义 id（native / wasm 共用） | 见 [ir.md](ir.md)「派发 id」 |
 | `Ir.Anf` | ANF 规范化（wasm 前置）：每条非简单表达式绑定到 `IrLet`，binder 名用单调 next 计数 | `anfProgramDefs` |
 | `Ir.Cps` | 效应 thunk 的 CPS lowering（native / wasm）：`MkEff` / `MkScoped` 的 lambda 加 continuation，`prim_effect*` 换成 `@ir@cps@*` 符号；纯代码保持直接风格 | `cpsDefsMachine` |
@@ -156,7 +156,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 
 | 模块 | 职责 | 关键入口 |
 | --- | --- | --- |
-| `Lowering.Program` | **Core → IR 的唯一入口**：擦除决策（binder 占位、实参/分支丢弃）、表示决策（record 字段表、去装箱族、构造子对齐与不透明 cast、Nat 折回与 Nat case 降级）、形态判定（内建内联、`++` 展平、分支 binder 形状）、入口分类（动作/值、展示函数、宿主 handler）。程序级检查（分区/擦除/axiom/作用域/名字单射/SCC 递归值形状）也在这里；不产文本 | `lowerTerm`、`lowerUnitOf`、`lowerProgramOf`、`lowerEntryOf`、`mkLwEnv`、`checkProgramOf` |
+| `Lowering.Program` | **Core → IR 的唯一入口**：擦除决策（binder 占位、实参/分支丢弃）、表示决策（record 字段表、newtype、构造子对齐与不透明 cast、Nat 折回与 Nat case 降级）、形态判定（内建内联、`++` 展平、分支 binder 形状）、入口分类（动作/值、展示函数、宿主 handler）。程序级检查（分区/擦除/axiom/作用域/名字单射/SCC 递归值形状）也在这里；不产文本 | `lowerTerm`、`lowerUnitOf`、`lowerProgramOf`、`lowerEntryOf`、`mkLwEnv`、`checkProgramOf` |
 | `Lowering.Env` | `LwEnv` / `LwSt`、表示判定、类型参数槽不动点、共享元数据、定义体使用事实（`termUseInto`） | `mkLwEnv`、`lwEnvWithUnit`、`termUseInto` |
 | `Lowering.Ty` | 类型表面：`IrTy` 渲染与类型声明（纯函数，不进项） | `irTyOf`、`irTyDeclsOf` |
 | `Lowering.Entry` | 入口形态：动作行 / 值入口分类、展示函数、宿主 handler 序列 | `lowerEntryOf`、`entryShapeOf` |
@@ -408,12 +408,12 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 `checkResolvedModules`、entryDecls 与归属校验、`Lowering.Program.ensureUniqueOcamlNamesIn`）见
 [core.md](core.md) §7。
 
-**零成本表示**：`Lowering.Ty` 对 `newtype`（以及自动去装箱的单字段 record）产出 `IrUnboxedDecl`
+**零成本表示**：`Lowering.Ty` 对 `newtype` 产出 `IrUnboxedDecl`
 （后端渲染成 OCaml 类型别名而不是变体，如 `type t_UserId = int`；字段不透明 / 函数 / 未知名字段
 保持装箱，类型参数与别名实参按字段实际引用的参数渲染）。Lowering 仍产出装箱形态的 `IrCtor` /
 `IrCase`，`Ir.Represent` 按 `IrShared.irSharedUnboxed` 改写：构造子应用只保留单字段
 （`MkWrap 1` → `1`），构造子 `case` 与 catch-all 首分支降成 `IrLet`。`Bool` / `Nat` / 内建特殊族、
-普通 `data`、多字段 / 多构造子族、递归候选仍走普通变体；判定在
+普通 `data` / `record`、多字段 / 多构造子族、递归候选仍走普通表示；判定在
 `Elab.Representation.unboxedInfoOf`，字段形状同源（`ctorKeepFlags`），详见
 [type-system.md](type-system.md) §擦除与运行时表示。`deriving via field` 的实例搜索
 委托见 [records-traits.md](records-traits.md) §`deriving via field`。

@@ -351,7 +351,8 @@ declFixtures =
       [Ctor "Red" (EVar "Color" (detachedNodeRef spA)) 0 (detachedNodeRef spA), Ctor "Green" (EVar "Color" (detachedNodeRef spA)) 0 (detachedNodeRef spB)]
       []
       False
-      ReprAuto
+      DataPlain
+      DataFull
       False
       (detachedNodeRef spA),
     DRecord
@@ -360,7 +361,6 @@ declFixtures =
       [Field "x" (EVar "Int" (detachedNodeRef spA)) (detachedNodeRef spA), Field "y" (EVar "Int" (detachedNodeRef spB)) (detachedNodeRef spB)]
       []
       False
-      ReprAuto
       False
       (detachedNodeRef spA),
     DTrait

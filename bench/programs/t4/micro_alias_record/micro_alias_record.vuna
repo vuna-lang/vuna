@@ -1,7 +1,9 @@
--- 零成本单字段 record：`alias` 与自动去装箱的构造 / 投影 / 更新都不分配。
+-- 零成本单字段 newtype：构造 / 投影都不分配。
 -- 手写 OCaml 对照见 micro_alias_record.ml（两者都退化成 int）。
-alias record UserId where
-  uid : Int
+newtype UserId = MkUserId Int
+
+uid : UserId -> Int
+uid (MkUserId n) = n
 
 record Wrap where
   w : Int
@@ -12,12 +14,12 @@ applySel f u = f u
 go : Int -> UserId -> Wrap -> Int
 go k userId wrap =
   if k <= 0 then
-    applySel UserId.uid userId + wrap.w
+    uid userId + wrap.w
   else
     let
-      u2 = UserId { uid = userId.uid + 1 }
+      u2 = MkUserId (uid userId + 1)
       w2 = Wrap { w = wrap.w + 2 }
     in go (k - 1) u2 w2
 
 main : Int
-main = go 1000000 (UserId { uid = 0 }) (Wrap { w = 0 })
+main = go 1000000 (MkUserId 0) (Wrap { w = 0 })

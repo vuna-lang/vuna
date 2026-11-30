@@ -279,9 +279,9 @@ collectSigsInto banned preludeBanned paramKinds seen acc (d :: rest) =
     DExtern name cName ty sp =>
       collectSigOne banned preludeBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
     DFun name pats body sp => collectSigsInto banned preludeBanned paramKinds seen acc rest
-    DData name params kind ctors derivings viaField repr lin sp =>
+    DData name params kind ctors derivings viaField dataKind style lin sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
-    DRecord name params fields derivings viaField repr lin sp =>
+    DRecord name params fields derivings viaField lin sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
     DTrait name params supers methods sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
@@ -308,17 +308,17 @@ export collectDataDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectDataDecls [] acc = reverse acc
 collectDataDecls (d :: rest) acc =
   case d of
-    DData dname params kind ctors derivings viaField repr lin sp =>
+    DData dname params kind ctors derivings viaField dataKind style lin sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
     -- record 声明直接进 `elabDatas` 精化（不再先降级成 DData）。
-    DRecord dname params fields derivings viaField repr lin sp =>
+    DRecord dname params fields derivings viaField lin sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
-    DData _ _ _ _ _ _ _ _ _ => collectDataDecls rest acc
+    DData _ _ _ _ _ _ _ _ _ _ => collectDataDecls rest acc
     DAxiom _ _ _ => collectDataDecls rest acc
     DExtern _ _ _ _ => collectDataDecls rest acc
     DSig _ _ _ _ => collectDataDecls rest acc
     DFun _ _ _ _ => collectDataDecls rest acc
-    DRecord _ _ _ _ _ _ _ _ => collectDataDecls rest acc
+    DRecord _ _ _ _ _ _ _ => collectDataDecls rest acc
     DTrait _ _ _ _ _ => collectDataDecls rest acc
     DInstance _ _ _ _ => collectDataDecls rest acc
 
@@ -327,14 +327,15 @@ export dataNamesOf : List Decl -> List String
 dataNamesOf [] = []
 dataNamesOf (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField repr lin sp => dname :: dataNamesOf rest
-    DRecord dname params fields derivings viaField repr lin sp => dname :: dataNamesOf rest
-    DData _ _ _ _ _ _ _ _ _ => dataNamesOf rest
+    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+      dname :: dataNamesOf rest
+    DRecord dname params fields derivings viaField lin sp => dname :: dataNamesOf rest
+    DData _ _ _ _ _ _ _ _ _ _ => dataNamesOf rest
     DAxiom _ _ _ => dataNamesOf rest
     DExtern _ _ _ _ => dataNamesOf rest
     DSig _ _ _ _ => dataNamesOf rest
     DFun _ _ _ _ => dataNamesOf rest
-    DRecord _ _ _ _ _ _ _ _ => dataNamesOf rest
+    DRecord _ _ _ _ _ _ _ => dataNamesOf rest
     DTrait _ _ _ _ _ => dataNamesOf rest
     DInstance _ _ _ _ => dataNamesOf rest
 

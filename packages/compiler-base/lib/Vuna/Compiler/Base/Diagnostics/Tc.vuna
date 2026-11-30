@@ -134,12 +134,12 @@ export data TcErr(..) : Nat -> Type where
   TypeMismatch : String -> String -> TcErr 2
   TypeMismatchCaseBranch : String -> String -> TcErr 2
   WhereNeedsSig : String -> String -> TcErr 2
-  -- `deriving via field` 只允许自动去装箱的单字段包装。
+  -- `deriving via field` 只允许显式透明的单字段包装。
   DerivingViaUnboxedRequired : TcErr 0
-  -- R4（records-v2）：`deriving via field` 只允许 `record`（`data` 已退役记录语义）。
-  DerivingViaOnlyRecord : TcErr 0
-  -- R1（records-v2）：`alias record` 声明不满足「擦除后恰好一个运行时字段」（含递归）。
-  ReprAliasInvalid : TcErr 0
+  -- `deriving via field` 只允许 `newtype`。
+  DerivingViaOnlyNewtype : TcErr 0
+  -- `newtype` 声明不满足「擦除后恰好一个运行时字段」（含递归）。
+  NewtypeInvalid : TcErr 0
   RecordDuplicateField : TcErr 0
   RecordMissingField : String -> TcErr 1
   RecordUnknownField : String -> TcErr 1
@@ -257,8 +257,8 @@ tcCode (TypeMismatch _ _) = "TC_TypeMismatch"
 tcCode (TypeMismatchCaseBranch _ _) = "TC_TypeMismatchCaseBranch"
 tcCode (WhereNeedsSig _ _) = "TC_WhereNeedsSig"
 tcCode DerivingViaUnboxedRequired = "TC_DerivingViaUnboxedRequired"
-tcCode DerivingViaOnlyRecord = "TC_DerivingViaOnlyRecord"
-tcCode ReprAliasInvalid = "TC_ReprAliasInvalid"
+tcCode DerivingViaOnlyNewtype = "TC_DerivingViaOnlyNewtype"
+tcCode NewtypeInvalid = "TC_NewtypeInvalid"
 tcCode RecordDuplicateField = "TC_RecordDuplicateField"
 tcCode (RecordMissingField _) = "TC_RecordMissingField"
 tcCode (RecordUnknownField _) = "TC_RecordUnknownField"
@@ -380,10 +380,9 @@ tcTemplate (TypeMismatchCaseBranch _ _) = "type mismatch: case branch <0> vs <1>
 tcTemplate (WhereNeedsSig _ _) =
   "where binding <0> needs a type signature (write <1> : <type> before the clause)"
 tcTemplate DerivingViaUnboxedRequired =
-  "deriving via field requires a zero-cost single-field wrapper (auto-unboxed)"
-tcTemplate DerivingViaOnlyRecord =
-  "deriving via field is only allowed on record declarations (data no longer has record semantics)"
-tcTemplate ReprAliasInvalid = "declared alias requires exactly one non-recursive runtime field"
+  "deriving via field requires a zero-cost single-field wrapper (newtype)"
+tcTemplate DerivingViaOnlyNewtype = "deriving via field is only allowed on newtype declarations"
+tcTemplate NewtypeInvalid = "newtype requires exactly one non-recursive runtime field"
 tcTemplate RecordDuplicateField = "duplicate field"
 tcTemplate (RecordMissingField _) = "missing field <0>"
 tcTemplate (RecordUnknownField _) = "unknown field <0>"
@@ -762,15 +761,15 @@ tcChunk10 =
     TcEntry
       (tcCode DerivingViaUnboxedRequired)
       (tcTemplate DerivingViaUnboxedRequired)
-      "deriving via field 需要自动去装箱的单字段包装",
+      "deriving via field 需要显式的单字段 newtype",
     TcEntry
-      (tcCode DerivingViaOnlyRecord)
-      (tcTemplate DerivingViaOnlyRecord)
-      "deriving via field 只允许 record 声明（data 不再具有记录语义）",
+      (tcCode DerivingViaOnlyNewtype)
+      (tcTemplate DerivingViaOnlyNewtype)
+      "deriving via field 只允许 newtype 声明",
     TcEntry
-      (tcCode ReprAliasInvalid)
-      (tcTemplate ReprAliasInvalid)
-      "alias record 要求擦除后恰好一个非递归运行时字段",
+      (tcCode NewtypeInvalid)
+      (tcTemplate NewtypeInvalid)
+      "newtype 要求擦除后恰好一个非递归运行时字段",
     TcEntry (tcCode RecordDuplicateField) (tcTemplate RecordDuplicateField) "record 字段重复",
     TcEntry
       (tcCode (RecordMissingField ""))

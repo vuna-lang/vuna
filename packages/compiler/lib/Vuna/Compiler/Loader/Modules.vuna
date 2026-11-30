@@ -724,17 +724,17 @@ isCtorTargetInDecls : String -> String -> String -> String -> List Decl -> Bool
 isCtorTargetInDecls mname target dprefix cname [] = False
 isCtorTargetInDecls mname target dprefix cname (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField repr lin sp =>
+    DData dname params kind ctors derivings viaField dataKind style lin sp =>
       isMangled mname dname dprefix
         && anyCtorNamed cname ctors || isCtorTargetInDecls mname target dprefix cname rest
-    DRecord dname params fields derivings viaField repr lin sp =>
+    DRecord dname params fields derivings viaField lin sp =>
       isMangled mname dname target || isCtorTargetInDecls mname target dprefix cname rest
-    DData _ _ _ _ _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DData _ _ _ _ _ _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DAxiom _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DExtern _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DSig _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DRecord _ _ _ _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DRecord _ _ _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DTrait _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DInstance _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
 

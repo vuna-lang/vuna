@@ -261,9 +261,9 @@ bufferTargetKind name decls = firstJust (map (declKindOfName name) decls)
 
 -- | 内部：一条声明里该名字的种类（`Nothing` = 该名字不是这条声明引入的）。
 declKindOfName : String -> Decl -> Maybe String
-declKindOfName name (DData n params kind ctors derivings viaField repr lin sp) =
+declKindOfName name (DData n params kind ctors derivings viaField dataKind style lin sp) =
   if n == name then Just "data" else if anyCtorNamed name ctors then Just "ctor" else Nothing
-declKindOfName name (DRecord n params fields derivings viaField repr lin sp) =
+declKindOfName name (DRecord n params fields derivings viaField lin sp) =
   if n == name then Just "record" else if anyFieldNamed name fields then Just "field" else Nothing
 declKindOfName name (DTrait n params supers methods sp) =
   if n == name then Just "trait" else if anyMethodNamed name methods then Just "method" else Nothing
@@ -393,11 +393,11 @@ methodPositions lines kind name m =
 
 -- | 内部：一条声明里目标名字的声明位置（类型名本身 + 其构造子 / 字段 / 方法）。
 declPositions : List String -> String -> String -> Decl -> List (Int, Int)
-declPositions lines kind name (DData n params k ctors derivings viaField repr lin sp) =
+declPositions lines kind name (DData n params k ctors derivings viaField dataKind style lin sp) =
   append
     (if kindMatches kind "data" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else [])
     (concatMap (ctorPositions lines kind name) ctors)
-declPositions lines kind name (DRecord n params fields derivings viaField repr lin sp) =
+declPositions lines kind name (DRecord n params fields derivings viaField lin sp) =
   append
     (if kindMatches kind "record" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else [])
     (concatMap (fieldPositions lines kind name) fields)
@@ -485,8 +485,8 @@ usesInDecl fuel ctx d =
     case d of
       DFun n pats body sp => append (concatMap (patUses (fuel - 1) ctx) pats) (usesInExpr (fuel - 1) ctx body)
       DSig n c ty sp => usesInExpr (fuel - 1) ctx ty
-      DData n params kind ctors derivings viaField repr lin sp => concatMap (ctorUses (fuel - 1) ctx) ctors
-      DRecord n params fields derivings viaField repr lin sp => concatMap (fieldUses (fuel - 1) ctx) fields
+      DData n params kind ctors derivings viaField dataKind style lin sp => concatMap (ctorUses (fuel - 1) ctx) ctors
+      DRecord n params fields derivings viaField lin sp => concatMap (fieldUses (fuel - 1) ctx) fields
       DTrait n params supers methods sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) supers) (concatMap (methodUses (fuel - 1) ctx) methods)
       DInstance ctxE head methods sp => append (usesInExpr (fuel - 1) ctx head) (usesInDecls (fuel - 1) ctx methods)
       DAxiom n ty sp => usesInExpr (fuel - 1) ctx ty
@@ -730,8 +730,7 @@ declHasName name d = memName name (append (typeNamesOf [d]) (declNames d)) || me
 
 -- | 内部：记录声明的字段里是否有该名字。
 memberNamed : String -> Decl -> Bool
-memberNamed name (DRecord n params fields derivings viaField repr lin sp) =
-  anyFieldNamed name fields
+memberNamed name (DRecord n params fields derivings viaField lin sp) = anyFieldNamed name fields
 memberNamed name d = False
 
 -- | 内部：在一个候选模块里取使用位置——只在该模块直接 import 目标模块、且未自行声明同名顶层

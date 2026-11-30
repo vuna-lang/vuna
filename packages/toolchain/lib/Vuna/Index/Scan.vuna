@@ -195,9 +195,9 @@ typeOf name (d :: rest) =
 -- `DSig` / `axiom` / `extern` / `fun` 给「名字 : 签名」（`fun` 从签名声明里取类型；没有同名
 -- `DSig` 时只给裸名字），`data` / `record` / `trait` 给声明头，实例没有名字可显示，给空串。
 export declSigText : List Decl -> Decl -> String
-declSigText decls (DData name params kind ctors derivings viaField repr lin sp) =
-  "${dataKeywordOf repr} ${name}${paramSuffix params}"
-declSigText decls (DRecord name params fields derivings viaField repr lin sp) =
+declSigText decls (DData name params kind ctors derivings viaField dataKind style lin sp) =
+  "${dataKindWord dataKind} ${name}${paramSuffix params}"
+declSigText decls (DRecord name params fields derivings viaField lin sp) =
   "record ${name}${paramSuffix params}"
 declSigText decls (DTrait name params supers methods sp) =
   "trait ${traitCtxText supers}${name}${traitParamSuffix params}"
@@ -223,17 +223,17 @@ symbolsOfDecl sMod decls table d =
     line = declLine d
     col = declCol d
   in case d of
-    DData name params kind ctors derivings viaField repr lin sp =>
+    DData name params kind ctors derivings viaField dataKind style lin sp =>
       Sym
         sMod
         name
         "data"
-        "${dataKeywordOf repr} ${name}${paramSuffix params}"
+        "${dataKindWord dataKind} ${name}${paramSuffix params}"
         ""
         (docForDecl table name)
         line
         col :: ctorSymbols sMod name ctors table
-    DRecord name params fields derivings viaField repr lin sp =>
+    DRecord name params fields derivings viaField lin sp =>
       Sym
         sMod
         name
@@ -373,9 +373,9 @@ refsInDecl sMod (DFun name pats body sp) acc = refsInExprGo sMod body acc
 refsInDecl sMod (DSig name ctx ty sp) acc = refsInExprGo sMod ty (refsInExprs sMod ctx acc)
 refsInDecl sMod (DAxiom name ty sp) acc = refsInExprGo sMod ty acc
 refsInDecl sMod (DExtern cname name ty sp) acc = refsInExprGo sMod ty acc
-refsInDecl sMod (DData name params kind ctors derivings viaField repr lin sp) acc =
+refsInDecl sMod (DData name params kind ctors derivings viaField dataKind style lin sp) acc =
   refsInCtors sMod ctors (refsInExprGo sMod kind acc)
-refsInDecl sMod (DRecord name params fields derivings viaField repr lin sp) acc =
+refsInDecl sMod (DRecord name params fields derivings viaField lin sp) acc =
   refsInFieldTypes sMod fields acc
 refsInDecl sMod (DTrait name params supers methods sp) acc =
   refsInMethods sMod methods (refsInExprs sMod supers (refsInParamKinds sMod params acc))

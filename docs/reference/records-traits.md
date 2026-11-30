@@ -73,7 +73,7 @@ onlyX p = case p of
 ### 字段表
 
 `record` 声明抽取成 `RecordMeta`（`Elab.Records`）：名字 / 参数 / 字段表
-（`RecordFieldMeta` = 名字 + 类型 + 声明序号）/ 派生 / 表示档位 / 构造子 / 线性标记。
+（`RecordFieldMeta` = 名字 + 类型 + 声明序号）/ 派生 / 构造子 / 线性标记。
 它进 `ModuleIface.miRecords`（接口 schema 由 `Driver.Iface.ifaceSchema` 版本化），并参与 `miIfaceHash`：字段重排、改名、
 序号变化都会让依赖者失效；字段类型由 `hashDatas`（`DtData` 的 Marshal）覆盖。
 
@@ -96,76 +96,68 @@ record 是一等声明：`Elab.Records.recordsOfDecls` 只收集 `RecordMeta`，
 （kind 固定 `{params} -> Type`，body 阶段合成位置构造子 + 字段表）；`Elab.Derive` 直接从
 字段表展开 `deriving`。`TRecord name args` 是 record 类型应用的前导（语义 = `TGlobal name`
 的应用脊，只在精化期存在，codegen 展开回 `TApp` 链，产物逐字节一致）。`data` 没有记录
-语义：`record` 的自动去装箱、`deriving via field`、自动 `HasField` 只服务 record；
-`newtype` 显式声明透明（`ReprAlias`）；普通 `data` 恒装箱。
+语义：`deriving via field` 与自动 `HasField` 只服务对应声明；`newtype` 显式声明透明；
+`record` 恒装箱；普通 `data` 恒带 tag。
 
 字段表随 `miCached.cachedDatas` 跨包流动（普通 `data` 为空表），所以抽象记录
 （`07_export_abstract`）也能字段访问 / 更新；工具面（`vuna api` / LSP hover）按
 `miRecords` 渲染，不依赖前缀约定。字段名只存在于字段表，`fieldBinderName` 前缀不存在。
 
-### 零成本表示（声明档位 + 推断回落）
+### 零成本表示（`newtype`）
 
-记录可以**声明**自己的运行时表示档位（三档）；位置包装用 `newtype`：
+运行时表示由**声明种类**决定，没有表示档位、没有自动推断：
 
-| 写法 | 档位 | 语义 |
-| --- | --- | --- |
-| `newtype N : Ty where Mk : Field -> N` | `ReprAlias` | 位置透明别名：构造 / 模式是定义性恒等；**要求擦除后恰好一个运行时字段**，否则 `[TC_ReprAliasInvalid]` |
-| `alias record R where ...` | `ReprAlias` | 命名透明别名：构造 / 投影是定义性恒等；同样要求单运行时字段 |
-| `record R where ...`（无前缀） | `ReprAuto` | 未声明：**仅 record** 回落到自动去装箱推断（`data` / `newtype` 不参与） |
-| `boxed record R where ...` | `ReprBoxed` | 强制装箱（FFI / ABI 稳定）：即使形状满足去装箱判据也保留运行时包装 |
+| 声明 | 运行时 |
+| --- | --- |
+| `data N = A \| B`（或 `data N : Ty where ...`） | tagged 变体 |
+| `record R where ...` | OCaml record（恒装箱） |
+| `newtype N = Mk T`（或 `newtype N : Ty where Mk : Tele -> N args`） | 字段类型的别名（构造 / 模式恒等） |
 
-档位进 `DtData` 与 iface（`recordHash` 参与失效判定），下游包与 codegen 看到的是
-**同一个**声明结论。`alias` / `boxed` 只适用于 `record`（`alias data` 是语法错误）；
-`newtype` 是 `ReprAlias` 的位置写法。`lin` 可与档位组合（`alias lin record` / `lin newtype`）。
-
-`ReprAuto` 的推断判据（`Elab.Representation.unboxedCandidateOfData`，由擦除后的
-构造子形状决定，`ctorKeepFlags`）**只对未声明档位的 record 生效**；普通 `data` 恒装箱，
-`newtype` 显式走同一形状判据：
+`newtype` 的合法性判据（`Elab.Representation.unboxedCandidateOfData`，由擦除后的
+构造子形状决定，`ctorKeepFlags`）：
 
 1. 恰好一个构造子；
 2. 恰好一个**运行时保留**的字段（索引位 = 数据参数之后；类型参数、隐式参数、
    `(0 _)` 参数不算）；
-3. 该字段类型可被 OCaml 表示；函数 / Pi 字段与不透明 / 未知名字段保持装箱（OCaml 值限制与可命名性）；
-4. 候选之间无递归环（单字段自引用包装仍装箱）；
+3. 该字段类型可被 OCaml 表示；函数 / Pi 字段与不透明 / 未知名字段拒绝（OCaml 值限制与可命名性）；
+4. 自身 / 互递归的 `newtype` 拒绝（循环类型别名）；
 5. `Bool` / `Nat` / 内建特殊族不参与。
 
+不满足报 `[TC_NewtypeInvalid]`，不会静默回退装箱。
+
 ```vuna
-newtype UserId : Type where
-  MkUserId : Int -> UserId
+newtype UserId = MkUserId Int
 
-alias record NamedId where
-  uid : Int
+newtype Box a : Type where
+  MkBox : a -> Box a
 
-record Wrap where
-  w : Int
-
-boxed record Handle where
+record Handle where
   h : Int
 
--- UserId / NamedId / Wrap 去装箱（Wrap 靠推断回落）：OCaml 里就是 int；
--- Handle 保持装箱（声明优先于推断）。
+data Wrap = MkWrap Int
+
+-- UserId / Box 透明（OCaml 里就是字段类型）；
+-- Handle 是 OCaml record；Wrap 是带 tag 的变体。
 getUser : UserId -> Int
 getUser (MkUserId n) = n
 ```
 
 类型参数个数不影响判定：`newtype Tag a : Type where MkTag : Int -> Tag a` 的别名不声明
-`a`（它只出现在擦除位置）；`record EitherStr a where runEitherStr : Result a`
-同样只保留 `Result a`。**多字段 record 生成真正的 OCaml record**
+`a`（它只出现在擦除位置）；`newtype Box a = MkBox a` 的别名保留 `a`。**多字段 record 生成
+真正的 OCaml record**
 （`type t_Point = { f_Point_x : int; f_Point_y : int }`，字段标签按 record 名前缀避免撞车），
 构造是 `{ f_Point_x = 1; f_Point_y = 2 }`、投影是 `p.f_Point_x`、更新是
 `{ p with f_Point_x = 40 }`、模式是 `{ f_Point_x = x; f_Point_y = y }`；跨单元时标签按
-`Unit.f_...` 限定。普通 `data` 仍是 OCaml 变体，两者可以共存；零运行时字段的 record
-沿用变体 / 类型别名。**`newtype` 是唯一的显式位置透明写法**；普通 `data` 即使形状是
-单构造子单保留字段，也生成自己的 OCaml 变体（`type t_W = C_W_MkWrap of int`），不是
-类型别名。
+`Unit.f_...` 限定。普通 `data` 即使形状是单构造子单保留字段，也生成自己的 OCaml 变体
+（`type t_W = C_W_MkWrap of int`），不是类型别名。单字段 `record` 同样恒装箱；想要
+零开销写 `newtype`。
 判定是**声明级**的，不改变语义、类型检查或 `deriving` 的结果；它只改变运行时表示。
 
 ### `deriving via field`
 
-`newtype` 和透明 `record` 可以写 `deriving via field (C1, C2, ...)`：合法性**只看表示**：
-`newtype` / `alias` 直接成立；未声明（`ReprAuto`）按自动去装箱推断判定；
-`boxed` 恒为装箱，直接拒绝。普通 `data` 没有透明表示，写 `via field` 报
-`[TC_DerivingViaOnlyRecord]`。实例不是逐方法生成的，而是在实例搜索期做 **字典委托**（GND）：
+只有 `newtype` 可以写 `deriving via field (C1, C2, ...)`：包装必须实际透明。
+普通 `data` / `record` 写 `via field` 报 `[TC_DerivingViaOnlyNewtype]`。
+实例不是逐方法生成的，而是在实例搜索期做 **字典委托**（GND）：
 
 ```text
 搜索 Dict_C Wrapper
@@ -178,12 +170,10 @@ getUser (MkUserId n) = n
 （`via field ()` 表示不委托任何类）。
 
 ```vuna
-record UserId where
-  uid : Int
+newtype UserId = MkUserId Int
 deriving via field (Show, Eq)
 
-record Wrap where
-  w : Int
+newtype Box a = MkBox a
 deriving via field (Show)
 
 trait Pretty a where
@@ -192,28 +182,26 @@ trait Pretty a where
 instance Pretty Int where
   pretty n = strFromInt n
 
-record Tagged where
-  tag : Int
+newtype Tagged = MkTagged Int
 deriving via field (Pretty)
 
 main : String
-main = show (UserId { uid = 3 }) ++ "/" ++ show (Wrap { w = 5 }) ++ "/" ++ pretty (Tagged { tag = 7 })
+main = show (MkUserId 3) ++ "/" ++ show (MkBox 5) ++ "/" ++ pretty (MkTagged 7)
 ```
 
-- **只允许透明包装**：`newtype`，或实际去装箱的 record（`alias` 声明，或未声明且形状满足
-  单字段判据），否则报 `[TC_DerivingViaUnboxedRequired]`（多字段、多构造子、函数 / Pi 字段、
-  递归包装、未知名 / 不透明字段、`boxed` 声明都不满足）。普通 `data` 写 `via field` 报
-  `[TC_DerivingViaOnlyRecord]`。
-- 委托是**表示级**的：只有 wrapper 与 field 运行时表示完全一致时才成立；当前这等价于
-  去装箱判据。因此函数 / Pi 字段包装（`Eff` / `Reader` / 续延）暂时不能用
-  `deriving via field`（它们保持装箱；这是委托表示级判据的直接后果）。
+- **只允许 `newtype`**：包装必须实际透明；普通 `data` / `record` 写 `via field` 报
+  `[TC_DerivingViaOnlyNewtype]`；`newtype` 形状不满足时报 `[TC_DerivingViaUnboxedRequired]`
+  （多字段、多构造子、函数 / Pi 字段、递归包装、未知名 / 不透明字段）。
+- 委托是**表示级**的：只有 wrapper 与 field 运行时表示完全一致时才成立。因此函数 / Pi
+  字段包装（`Eff` / `Reader` / 续延）不能用 `deriving via field`（它们装箱；这是委托
+  表示级判据的直接后果）。
 - 显式实例优先：如果 wrapper 自己声明了 `instance C Wrapper`，不会被委托覆盖。
 - 参数化包装的字段类型会代入 wrapper 的实参；多参数 class 中 wrapper 出现在任一参数位置
   时也可以委托。
 - 目前只处理 class 参数**头部**是 wrapper 的委托；`C (List (Wrapper a))` 这种嵌套在容器里的
   包装不会自动回溯到 `C (List (Field a))`（同上，委托只覆盖头部参数）。
-- `newtype` 提供位置透明包装，`record` + `alias` 提供命名透明包装；`deriving via field`
-  负责实例，结构 `deriving` 保持逐字段比较 / 展示。
+- `newtype` 提供位置透明包装；`deriving via field` 负责实例，结构 `deriving` 保持逐字段
+  比较 / 展示。
 - 实现：`Elab.Dict.searchInstFuel` 的 `tryViaDict` 在实例搜索期替换类参数；
   `Elab.Data.checkViaDataDecls` 校验表示条件。因为核心求值是纯 Core 求值器（不做
   codegen 去装箱），对依赖表示委托的 `show` 等程序不适用；这些夹具用

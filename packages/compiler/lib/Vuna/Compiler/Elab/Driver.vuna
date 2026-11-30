@@ -455,12 +455,12 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
                 doneDefs
                 (DtExtern name tyTerm cName (Just (nodeRefSpan sp)) :: acc)
                 ec
-    DData _ _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DData _ _ _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DAxiom _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DExtern _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DSig _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DFun _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
-    DRecord _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DRecord _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DTrait _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DInstance _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
 
@@ -508,12 +508,12 @@ axiomSpanPairs (d :: rest) =
   case d of
     DAxiom n ty sp => (n, nodeRefSpan sp) :: axiomSpanPairs rest
     DExtern n c ty sp => (n, nodeRefSpan sp) :: axiomSpanPairs rest
-    DData _ _ _ _ _ _ _ _ _ => axiomSpanPairs rest
+    DData _ _ _ _ _ _ _ _ _ _ => axiomSpanPairs rest
     DAxiom _ _ _ => axiomSpanPairs rest
     DExtern _ _ _ _ => axiomSpanPairs rest
     DSig _ _ _ _ => axiomSpanPairs rest
     DFun _ _ _ _ => axiomSpanPairs rest
-    DRecord _ _ _ _ _ _ _ _ => axiomSpanPairs rest
+    DRecord _ _ _ _ _ _ _ => axiomSpanPairs rest
     DTrait _ _ _ _ _ => axiomSpanPairs rest
     DInstance _ _ _ _ => axiomSpanPairs rest
 
@@ -531,12 +531,12 @@ axiomSpanOf name (d :: rest) =
   case d of
     DAxiom n ty sp => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
     DExtern n c ty sp => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
-    DData _ _ _ _ _ _ _ _ _ => axiomSpanOf name rest
+    DData _ _ _ _ _ _ _ _ _ _ => axiomSpanOf name rest
     DAxiom _ _ _ => axiomSpanOf name rest
     DExtern _ _ _ _ => axiomSpanOf name rest
     DSig _ _ _ _ => axiomSpanOf name rest
     DFun _ _ _ _ => axiomSpanOf name rest
-    DRecord _ _ _ _ _ _ _ _ => axiomSpanOf name rest
+    DRecord _ _ _ _ _ _ _ => axiomSpanOf name rest
     DTrait _ _ _ _ _ => axiomSpanOf name rest
     DInstance _ _ _ _ => axiomSpanOf name rest
 

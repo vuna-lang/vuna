@@ -194,12 +194,12 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   元变量：已解按解判定，精化期仍未解的元变量在 binder 使用点按保守方向算不可表示
   （多插的 cast 对语义透明），声明位置的字段表示按 codegen 视角处理。细节与边界见
   [effects.md](effects.md) §5。
-- **零成本表示**：`newtype`（或单字段透明 record）在 OCaml 侧没有包装变体，而是字段类型
-  的类型别名（`type t_UserId = int`）。判据只看构造子形状（`ctorKeepFlags`）：单构造子、
-  单保留字段、字段类型可表示（函数 / Pi 与不透明 / 未知名字段保持装箱，避免 OCaml 值限制
+- **零成本表示**：`newtype` 在 OCaml 侧没有包装变体，而是字段类型的类型别名
+  （`type t_UserId = int`）。判据只看构造子形状（`ctorKeepFlags`）：单构造子、
+  单保留字段、字段类型可表示（函数 / Pi 与不透明 / 未知名字段拒绝，避免 OCaml 值限制
   与不可命名）、候选间无递归环、排除 `Bool` / `Nat` / 内建特殊族；类型参数个数无关。
   构造应用变成恒等，构造子 `case` 变成 `let` 绑定；不改变类型检查、`deriving`
-  或语义，只改运行时表示。普通 `data` 恒装箱；多字段 / 多构造子类型仍是普通变体，
+  或语义，只改运行时表示。普通 `data` / `record` 恒装箱；多字段 / 多构造子类型仍是普通变体，
   二者可在同一 `and` 组共存。用户视角与例子见 [records-traits.md](records-traits.md) §零成本表示。
 - `axiom name : Ty` 是无运行时定义的擦除 / 类型层声明；运行时（非擦除位置）使用报
   `CG_AxiomAtRuntime`。
@@ -215,8 +215,8 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   body 的类型须与剩余 Pi **η 收缩**相容（不合成额外 λ）；多于签名报 `TC_DefMoreParams`。
 - **终止性**：递归（含互递归组内调用）必须在某个固定测度位置上递减。测度可以是形参的
   真子项（含嵌套构造子模式、`case` 分支、`let` / `do` 绑定的别名与解构、`f v` 形式的单
-  clause 投影 / accessor、非 alias record 的字段投影 `r.f`——`case r.f of` 的模式同样
-  继承该路径；alias record 的投影是恒等，不计下降，同名字段下标不一致时也保守丢弃），或
+  clause 投影 / accessor、非 newtype 的字段投影 `r.f`——`case r.f of` 的模式同样
+  继承该路径；newtype 的构造/模式是恒等，不计下降，同名字段下标不一致时也保守丢弃），或
   **带守卫的 Int**：`n - k`（k > 0）且能证明 `n > 0`——
   证据来自 `if n <= 0`（或 `n < 1`）的 else 区、`if n > 0` / `n >= 1`（或
   `0 < n` / `1 <= n`）的 then 区，或 SCC 入口假设；阈值不限于 0/1（`n <= k` 为假、
