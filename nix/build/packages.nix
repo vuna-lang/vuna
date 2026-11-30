@@ -16,6 +16,9 @@
 let
   inherit (pkgs) lib;
 
+  # 包依赖闭包由 vuna.toml 派生（`nix/build/graph.nix`）。
+  graph = import ./graph.nix { };
+
   # CI 门禁分组与 PR gate 计划。
   groups = import ../checks/groups.nix;
   prGates = import ../checks/pr-gates.nix;
@@ -53,125 +56,22 @@ let
       };
     } (build + stripBins);
 
-  # 每个包的传递依赖闭包（用于源码输入过滤）。构建走目录入口（`build packages/<pkg>`），
-  # 只认该目录的 manifest，不依赖 workspace 根。
-  pkgDeps = {
-    base = [ "base" ];
-    obs = [
-      "base"
-      "obs"
-    ];
-    compiler-base = [
-      "base"
-      "compiler-base"
-    ];
-    ir = [
-      "base"
-      "compiler-base"
-      "ir"
-    ];
-    target-ocaml = [
-      "base"
-      "compiler-base"
-      "ir"
-      "target-ocaml"
-    ];
-    compiler = [
-      "base"
-      "compiler-base"
-      "ir"
-      "target-ocaml"
-      "compiler"
-    ];
-    plugin-kit = [
-      "base"
-      "plugin-kit"
-    ];
-    http = [
-      "base"
-      "http"
-    ];
-    web = [
-      "base"
-      "http"
-      "web"
-    ];
-    web-cli = [
-      "base"
-      "http"
-      "web"
-      "compiler-base"
-      "ir"
-      "target-ocaml"
-      "compiler"
-      "web-cli"
-    ];
-    toolchain = [
-      "base"
-      "obs"
-      "http"
-      "plugin-kit"
-      "compiler-base"
-      "ir"
-      "target-ocaml"
-      "compiler"
-      "toolchain"
-    ];
-    cli = [
-      "base"
-      "obs"
-      "http"
-      "plugin-kit"
-      "compiler-base"
-      "ir"
-      "target-ocaml"
-      "compiler"
-      "cli"
-    ];
-    target-native = [
-      "base"
-      "obs"
-      "compiler-base"
-      "ir"
-      "target-native"
-    ];
-    target-wasm = [
-      "base"
-      "obs"
-      "compiler-base"
-      "ir"
-      "target-wasm"
-    ];
-    plugin-web = [
-      "base"
-      "http"
-      "plugin-kit"
-      "web"
-      "compiler-base"
-      "ir"
-      "target-ocaml"
-      "compiler"
-      "web-cli"
-      "plugin-web"
-    ];
-    dev = [
-      "base"
-      "obs"
-      "http"
-      "plugin-kit"
-      "compiler-base"
-      "ir"
-      "target-ocaml"
-      "compiler"
-      "target-native"
-      "target-wasm"
-      "toolchain"
-      "dev"
-    ];
-  };
+  # 包依赖闭包由 vuna.toml 派生（`nix/build/graph.nix`）；属性名保持 `<短目录名>`
+  # 的旧形状，供 `srcFor` 过滤源码输入。
+  pkgDeps = graph.closure;
 
   # 预热 store 覆盖的包：所有「插件构建会当依赖读、但不作为插件单独构建」的库包。
-  storeDeps = [
+  # 顺序是调度选择（依赖在前）；集合必须与 manifest 派生的库包一致。
+  pluginDirs = [
+    "cli"
+    "toolchain"
+    "dev"
+    "plugin-web"
+    "target-native"
+    "target-wasm"
+  ];
+  libDirs = builtins.filter (d: !(builtins.elem d pluginDirs)) graph.topo;
+  storeOrder = [
     "base"
     "obs"
     "compiler-base"
@@ -183,6 +83,13 @@ let
     "web"
     "web-cli"
   ];
+  storeDeps =
+    if builtins.sort builtins.lessThan storeOrder == builtins.sort builtins.lessThan libDirs then
+      storeOrder
+    else
+      throw "nix/build/packages.nix: storeDeps 与 vuna.toml 派生集合不一致：${
+        builtins.toJSON { inherit storeOrder libDirs; }
+      }";
 
   # 源码输入过滤：flake 的 `self` 是整棵树，`${../../packages/x}` 会让任何改动都失效。
   # 每个派生只拿「本包 + 传递依赖」的 lib / app / vuna.toml，各自得到独立的 store 路径：

@@ -74,6 +74,6 @@ in
 
   pkgsFor = system: nixpkgs.legacyPackages.${system};
 
-  # 版本号：包名与 meta 使用；vuna.toml 里的版本保持独立（不解析 TOML）。
+  # 版本号：包名与 meta 使用；版本不从 vuna.toml 读（包图解析见 nix/build/graph.nix）。
   version = "0.1.0";
 }
