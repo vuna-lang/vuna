@@ -1,0 +1,162 @@
+module Vuna.Compiler.Driver.Dt.Interp where
+
+-- Vuna.Compiler.Driver.Dt.Interp：`main` 的求值与类别判定。
+--
+-- 纯 `Check` 层：吃 `DtProgram` / `List DtDef`，不加载、不读盘。`Dt` 在 `eval` / `test`
+-- 路径上调用；`vuna test` 用 `mainInfoOfDefs` 决定执行方式（纯 main 走求值，动作 main
+-- 走编译 + 运行）。
+--
+-- interp 是**纯**的：只归约，不执行效果。动作 main（`Eff` 行）在这里一律报错，
+-- 而不是「尝试归约、卡住才报错」——后者会把效果静默丢弃（`do consolePrint "hi";
+-- pure 7` 也会算出一个值），对用户是误导。
+import Vuna.Compiler.Base.Common
+import Base.Container.HashMap as HashMap
+import Base.Data.List as List
+import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.Diagnostics.Cg
+import Vuna.Compiler.Base.Intrinsics
+import Vuna.Compiler.Core.Term
+import Vuna.Compiler.Core.Eval
+import Vuna.Compiler.Elab.Types
+import Vuna.Compiler.Frontend.Ast
+import Vuna.Compiler.Lowering.Entry
+
+-- ---------------------------------------------------------------
+-- main 的类别
+-- ---------------------------------------------------------------
+-- | `vuna test` 的 main 结果类型名（展示用）；其它类型归 `Other`。
+mainKindNames : List (String, String)
+mainKindNames =
+  [(intTypeName, "Int"), (natTypeName, "Nat"), (strTypeName, "String"), (boolTypeName, "Bool")]
+
+mainKindForName : String -> Check String
+mainKindForName g =
+  case lookupMainKind g mainKindNames of
+    Just k => OkC k
+    Nothing => OkC "Other"
+
+lookupMainKind : String -> List (String, String) -> Maybe String
+lookupMainKind g [] = Nothing
+lookupMainKind g (p :: rest) = if firstOf p == g then Just (secondOf p) else lookupMainKind g rest
+
+-- | main 的类别 + 行里的内建宿主标签（声明顺序；非 `Eff` main 为空表）。
+-- 标签来自入口 lowering 的同一份提取（`Lowering.Entry.mainRowTags`），与 entry 预装
+-- handler 的口径一致。
+export record MainInfo(..) where
+  miKind : String
+  miHostTags : List String
+
+mainInfoForName : String -> Check MainInfo
+mainInfoForName g =
+  case mainKindForName g of
+    ErrC e => ErrC e
+    OkC k => OkC (MainInfo k [])
+
+-- | 从已精化的定义表判 main 的类别。
+export mainInfoOfDefs : String -> List DtDef -> Check MainInfo
+mainInfoOfDefs entry defs =
+  case findMainDef defs of
+    Nothing => cgErr0At (Span entry 1 1 1 1 0 0) NoMain
+    Just mainDef =>
+      if mainActionKind (dtDefType mainDef) == "Eff" then
+        OkC (MainInfo "Eff" (mainRowTags (dtDefType mainDef)))
+      else
+        case force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel (eval [] (dtDefType mainDef)) of
+          VNeutral n =>
+            case n of
+              NGlobal g sp =>
+                case sp of
+                  [] => mainInfoForName g
+                  _ => OkC (MainInfo "Other" [])
+              _ => OkC (MainInfo "Other" [])
+          _ => OkC (MainInfo "Other" [])
+
+-- | 纯测试 main 的类别（结果值可直接比较）。
+export isPureTestKind : String -> Bool
+isPureTestKind kind = kind == "String" || kind == "Int" || kind == "Nat" || kind == "Bool"
+
+-- ---------------------------------------------------------------
+-- main 的求值
+-- ---------------------------------------------------------------
+-- | 纯 main 的求值：Int/String/Bool/Nat/Float 归约并展示；动作 main 报错。
+export evalDtMain : DtProgram -> Check String
+evalDtMain program = evalDtMainCore program
+
+-- 核心求值器对 `main` 的求值边界（含 Float）：
+--   - 纯 `main : Int/Nat/String/Bool/Float`：核心求值并展示值（Float 用
+--     `string_of_float` 规范文本，与产物一致）；
+--   - `main : Eff [] a`：**一律报错**。效果程序只走 compile + 运行。
+evalDtMainCore : DtProgram -> Check String
+evalDtMainCore program =
+  case findMainDef (dtProgDefs program) of
+    Nothing => cgErr0 NoMain
+    Just mainDef =>
+      let
+        table = defTableOf (dtProgDefs program)
+        sols = solsEmpty
+        mainVal =
+          normalize (HashMap.fromList table) sols normalizeFuelBound (VNeutral (NGlobal "main" []))
+      in if not (mainActionKind (dtDefType mainDef) == "") then
+        cgErr0 InterpCannotExecuteEffects
+      else
+        case mainVal of
+          VInt n => OkC (strFromInt n)
+          VStr s => OkC (showValue mainVal)
+          VBool b => OkC (showValue mainVal)
+          VFloat x => OkC (showFloatOf x)
+          VCon c args =>
+            case natValueToInt mainVal of
+              Just n => OkC (strFromInt n)
+              Nothing => interpMainShow table sols mainVal
+          VType _ => interpMainShow table sols mainVal
+          VPi _ _ _ _ _ => interpMainShow table sols mainVal
+          VLam _ _ _ => interpMainShow table sols mainVal
+          VNeutral _ => interpMainShow table sols mainVal
+          VMeta _ _ => interpMainShow table sols mainVal
+          VApp _ _ => interpMainShow table sols mainVal
+          VCon _ _ => interpMainShow table sols mainVal
+          VCase _ _ => interpMainShow table sols mainVal
+          VProj _ _ _ _ _ => interpMainShow table sols mainVal
+          VInt _ => interpMainShow table sols mainVal
+          VStr _ => interpMainShow table sols mainVal
+          VBool _ => interpMainShow table sols mainVal
+          VIf _ _ _ => interpMainShow table sols mainVal
+          VFloat _ => interpMainShow table sols mainVal
+
+-- 非内建 main 类型的展示。Elab 收尾已合成 `@vuna@main_show : T -> String`
+-- （`Elab.Driver.synthMainShow`），这里对 main 值应用它并打印结果字符串；与编译产物的
+-- main 钩子走同一展示（Show 字典投影）。
+interpMainShow : List (String, Term) -> Sols -> Value -> Check String
+interpMainShow table sols mainVal =
+  case normalize (HashMap.fromList table) sols normalizeFuelBound (VNeutral (NGlobal mainShowDefName [mainVal])) of
+    -- 与非内建 main 的编译路径一致：main 钩子直接 `print_endline (show T x)`（不加引号），
+    -- 所以 interp 也返回 raw 文本（内建 String main 仍走 dt_show_string 的加引号形态）。
+    VStr s => OkC s
+    _ => cgErr1 (MainNotValue "") (stuckText mainVal)
+
+-- | 卡住值的展示：只取前 300 字符。未归约项可能很深，诊断给能定位的头部即可。
+export stuckText : Value -> String
+stuckText v =
+  let
+    s = showValueAt 6 v
+  in if strLength s > 300 then substring 0 300 s ++ "…" else s
+
+-- | main 的动作层类别："Eff"（行已处理干净的 Eff 入口）/ ""（纯 main）。
+mainActionKind : Term -> String
+mainActionKind (TApp (TApp fn row _) _ _) =
+  case fn of
+    TGlobal g => if g == effTypeName then "Eff" else ""
+    _ => ""
+mainActionKind _ = ""
+
+findMainDef : List DtDef -> Maybe DtDef
+findMainDef [] = Nothing
+findMainDef (d :: rest) = if dtDefName d == "main" then Just d else findMainDef rest
+
+-- | 定义名 → 体（无体的定义不进表）。求值器与 `mainInfoOfDefs` 共用。
+export defTableOf : List DtDef -> List (String, Term)
+defTableOf [] = []
+defTableOf (d :: rest) =
+  case dtDefBody d of
+    Just body => (dtDefName d, body) :: defTableOf rest
+    Nothing => defTableOf rest
