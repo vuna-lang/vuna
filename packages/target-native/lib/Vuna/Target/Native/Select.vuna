@@ -300,7 +300,12 @@ peephole (i :: rest) =
               IBinReg op dst (OpReg src) => if sameReg src scratch && not (sameReg dst scratch) && regFreeAhead scratch more then IBinReg op dst (OpImm n) :: peephole more else i :: peephole rest
               IBin op (OpReg src) => if sameReg src scratch && regFreeAhead scratch more then IBin op (OpImm n) :: peephole more else i :: peephole rest
               ICmp left (OpReg src) => if sameReg src scratch && regFreeAhead scratch more then ICmp left (OpImm n) :: peephole more else i :: peephole rest
+              -- 窥孔内层：下一条不是「scratch 立即数可折叠」的三种形态就放弃折叠，
+              -- 其余指令原样保留。
+              -- vuna-lint: disable-next-line closed-adt-catch-all
               _ => i :: peephole rest
+        -- 窥孔外层：这条指令没有可折叠的前驱形态就原样保留。
+        -- vuna-lint: disable-next-line closed-adt-catch-all
         _ => i :: peephole rest
     [] => [i]
 
@@ -605,6 +610,8 @@ dropUnreachableGo dead targets (i :: rest) =
       else
         i :: dropUnreachableGo False targets rest
     IAlign _ => i :: dropUnreachableGo dead targets rest
+    -- 不可达删除：`ILabel` / `IAlign` 之外的指令在不可达态下直接丢弃。
+    -- vuna-lint: disable-next-line closed-adt-catch-all
     _ =>
       if dead then
         dropUnreachableGo True targets rest
@@ -613,6 +620,8 @@ dropUnreachableGo dead targets (i :: rest) =
           IJmp _ => i :: dropUnreachableGo True targets rest
           IJmpReg _ => i :: dropUnreachableGo True targets rest
           IRet => i :: dropUnreachableGo True targets rest
+          -- 不可达删除内层：只有 `IJmp` / `IJmpReg` / `IRet` 是终止点，其余指令继续直线执行。
+          -- vuna-lint: disable-next-line closed-adt-catch-all
           _ => i :: dropUnreachableGo False targets rest
 
 -- | 被引用的标签集合（`jmp` / `jcc` / `lea` / 跳转表项）。单趟左折建表：

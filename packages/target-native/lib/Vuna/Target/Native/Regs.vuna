@@ -350,6 +350,9 @@ argBindGo scalars acc (i :: rest) =
         argBindGo scalars ((off, r) :: acc) rest
       else
         argBindGo scalars acc rest
+    -- 参数装载筛选：只有 `mov rax, r` + 槽写、以及直接的 `mov [rbp+off], r` 两种形态参与绑定，
+    -- 其余指令本来就该跳过。`Instr` 有 62 个构造子，逐条展开等于把「不匹配」写 60 遍。
+    -- vuna-lint: disable-next-line closed-adt-catch-all
     _ => argBindGo scalars acc rest
 
 hasRepMov : List Instr -> Bool
@@ -557,6 +560,8 @@ backTargetsGo seen acc (i :: rest) =
     ILabel l => backTargetsGo (l :: seen) acc rest
     IJmp l => backTargetsGo seen (addBack l seen acc) rest
     IJcc _ l => backTargetsGo seen (addBack l seen acc) rest
+    -- 回边目标判定：只有 `ILabel` / `IJmp` / `IJcc` 参与，其余指令不改变标签可见集。
+    -- vuna-lint: disable-next-line closed-adt-catch-all
     _ => backTargetsGo seen acc rest
 
 addBack : String -> List String -> List String -> List String
@@ -806,6 +811,10 @@ splitTermGo acc (i :: rest) =
     IJmpReg _ => termAt acc i rest
     IRet => termAt acc i rest
     IJmpMem _ => termAt acc i rest
+    -- 终止指令判定：这里枚举的正是 `IJmp` / `IJmpReg` / `IRet` / `IJmpMem` 四种，
+    -- 其余指令都不是终止点。注意它与 `Live.isTerminator` 不同（那边把 `IJcc` 也算进块尾），
+    -- 所以不能合并成同一个谓词。
+    -- vuna-lint: disable-next-line closed-adt-catch-all
     _ => splitTermGo (i :: acc) rest
 
 -- | 终止指令之后的指令不可达，但如果它们中间有标签，别处仍可能跳进来 —— 那种块
@@ -1182,6 +1191,8 @@ guardThreshold g =
     case g.tgTest of
       ITest r1 r2 => if sameReg r1 r2 then Just (r1, 0) else Nothing
       ICmp (OpReg r) (OpImm k) => Just (r, k)
+      -- 守卫阈值：只认 `test r, r` 与 `cmp r, imm` 两种测试形态，其余指令没有「阈值」这个概念。
+      -- vuna-lint: disable-next-line closed-adt-catch-all
       _ => Nothing
   else
     Nothing
@@ -1258,6 +1269,8 @@ guardOutcome pre g =
       case constAt r pre of
         Just k => jccHoldsSigned g.tgCc k c
         Nothing => Nothing
+    -- 守卫去向：与 `guardThreshold` 同一判据，其余指令不产生可判定的分支去向。
+    -- vuna-lint: disable-next-line closed-adt-catch-all
     _ => Nothing
 
 jccHoldsSigned : String -> Int -> Int -> Maybe Bool
@@ -1484,6 +1497,9 @@ targetGo seen acc (i :: rest) =
         targetGo seen (l :: acc) rest
       else
         targetGo seen acc rest
+    -- 向后 `jcc` 目标：只有 `ILabel` / `IJcc` 参与；与 `backTargetsGo`（`jmp` + `jcc`）
+    -- 的差别是真实语义（这里不收 `jmp`），不是可以合并的重复。
+    -- vuna-lint: disable-next-line closed-adt-catch-all
     _ => targetGo seen acc rest
 
 alignGo : Bool -> List String -> List Instr -> List Instr
@@ -1496,6 +1512,8 @@ alignGo aligned targets (i :: rest) =
         IAlign 4 :: i :: alignGo True targets rest
       else
         i :: alignGo False targets rest
+    -- 循环对齐：只对齐 `ILabel`（`IAlign` 由前一臂吃掉），其余指令原序透传。
+    -- vuna-lint: disable-next-line closed-adt-catch-all
     _ => i :: alignGo False targets rest
 
 blockLength : List Instr -> Int

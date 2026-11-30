@@ -611,14 +611,11 @@ in
     script = ./vuna-lint.sh;
   };
 
-  # `closed-adt-catch-all` 独立跑一遍：`lintRecommended = False` 时 `vuna-lint` 看不到它，
-  # 这条 check 把命中与 allowlist 对齐（ratchet，gh#305）。
+  # `closed-adt-catch-all` 进了 recommended 之后，`vuna-lint` 已经覆盖它；这条 check 用
+  # `--select` 单独钉一遍「workspace 里没有被兜底吞掉的构造子」（gh#305 的收口条件）。
   vuna-lint-catch-all = vunaCheck {
     name = "vuna-lint-catch-all";
-    srcs = workspace ++ [
-      ../../nix/checks/lib/lint-catch-all.sh
-      ../../nix/checks/data/closed-adt-catch-all.allowlist
-    ];
+    srcs = workspace;
     script = ./lint-catch-all.sh;
   };
 

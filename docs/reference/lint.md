@@ -171,7 +171,7 @@ let 值里的 if）需要上下文分发（case-of-case），会复制代码与�
 | `LN_NatLiteral` | `nat-literal` | 是 | 表达式/类型/模式位置的闭合 `Zero` / `Succ` 链（`Succ k` 等开放链不动） |
 | `LN_TodoMarker` | `todo-marker` | 否 | 注释里的 `TODO` / `FIXME` / `XXX`；默认关闭，`--select` / all 预设启用 |
 | `LN_RedundantIf` | `redundant-if` | 是 | `if True/False then a else b` 的常量条件；默认关闭，`--select` / all 预设启用 |
-| `LN_ClosedAdtCatchAll` | `closed-adt-catch-all` | 否 | case 的兜底分支代替了本文件 / 显式 import 闭包 `data` 族未写的构造子（显式分支 ≥2 的遍历形态）；默认关闭，`--select` / all 预设启用 |
+| `LN_ClosedAdtCatchAll` | `closed-adt-catch-all` | 否 | case 的兜底分支代替了本文件 / 显式 import 闭包 `data` 族未写的构造子（显式分支 ≥2 的遍历形态）；在 recommended 里，有意保留的兜底写行级抑制 |
 
 dispatch 两条规则（`literal-if-chain` / `dispatch-lift`）共用同一套 lane 判定与 as-pattern
 渲染，区别只在 dispatch 源（if 链 vs case / let）。`list-literal` / `pair-sugar` / `nat-literal`
@@ -311,10 +311,13 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   集合能同时匹配两个族**（跨文件后可能出现同名族，名字无从区分归属，宁可漏报也不误报——
   `List` / `Maybe` / `Bool` 这类标准库族因为名字不唯一或没被 import，通常落在这一条）。
 - **为什么有用**：封闭 ADT 的遍历定义一旦用 `_` 兜底，新增构造子会静默降级；这条规则把
-  「漏写构造子」变成可见 finding。默认关闭，遍历类代码用
-  `--select closed-adt-catch-all` 或 `[lint] preset = "all"` 启用。当前命中由
-  `nix/checks/lint-catch-all.sh` 按 `nix/checks/data/closed-adt-catch-all.allowlist`
-  做 ratchet（见 [testing-checks.md](testing-checks.md)），清零后才会进 `recommended`（gh#305）。
+  「漏写构造子」变成可见 finding。**在 `recommended` 里**（gh#305 收口），`vuna-lint` 与
+  `nix/checks/lint-catch-all.sh` 都覆盖它。
+- **有意保留的兜底写行级抑制**：确实是「开放分类法」的站点（如 native 后端的 `Instr` 派发，
+  62 个构造子，兜底语义是「这条指令不参与本 pass 就透传」）用
+  `-- vuna-lint: disable-next-line closed-adt-catch-all` 加一句「为什么这里可以兜底」压住，
+  理由落在站点旁边，不再有单独的 allowlist 文件；新增构造子时抑制仍只作用于那一行，
+  别的站点照常报。
 - **不做自动修复**：每个缺失分支应写什么体无法安全生成。
 - **结构遍历**：走 `Frontend.AstWalk`（`foldExpr` / `foldDecl`），因此覆盖 trait 参数 kind、
   record update 字段与模板洞；族表来自 `FixityEnv.importedDeclsOf`（与 fixity 共用同一份
@@ -387,7 +390,7 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   （`dedupFindings` 在配置过滤之前），默认推荐配置的多轮 `--fix` 会先提升再改写。
 - **`closed-adt-catch-all` 只认本文件与显式 import 闭包里的 `data` 族、且只认 `case` 形态**：
   显式分支少于 2 个的兜底不算命中（成对 / 单点匹配，或族名无从推断）；同名族歧义时漏报；
-  函数多子句的反射兜底（`f _ = …`）不在判据内；规则默认关闭，先用于遍历定义的定向检查。
+  函数多子句的反射兜底（`f _ = …`）不在判据内，规则只覆盖 `case` 的分支形态。
 - **提升只在直接体**：嵌套 dispatch 需要上下文分发，lint 不做；保持原形。
 - **子句拆分只对单 clause 函数**：多 clause 函数里拆子句可能暴露 unreachable clause，
   因此 `if` / `case` 的 clause 拆分都要求 `countFunClauses == 1`；多 clause 函数的 Bool

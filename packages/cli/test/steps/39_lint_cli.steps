@@ -139,7 +139,7 @@ out-contains: A.vuna:4:7: [LN_LiteralIfChain]
 run: sh -c 'cd "$TMPDIR/lint-ws/a" && "$VUNA" lint lib/A.vuna 2>&1'
 exit: 0
 
-# closed-adt-catch-all：case 兜底代替本地 data 族未写构造子；默认关闭，--select 启用。
+# closed-adt-catch-all：case 兜底代替本地 data 族未写构造子（recommended 里，--select 也能单独跑）。
 # 判据只认「遍历形态」：显式分支 ≥2 且仍有构造子没写。
 run: sh -c 'printf "%s\n" "module Probe where" "" "data Color : Type where" "  Red : Color" "  Green : Color" "  Blue : Color" "" "pick : Color -> Int" "pick c = case c of" "  Red => 1" "  Green => 2" "  _ => 0" > "$TMPDIR/lint-pkg/lib/Probe.vuna"'
 exit: 0

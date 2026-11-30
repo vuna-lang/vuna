@@ -34,7 +34,7 @@ export data LintRule(..) : Type where
   TodoMarker : LintRule
   -- | `if True` / `if False` 常量条件（默认关闭，all 预设可选）。
   RedundantIf : LintRule
-  -- | case 的兜底分支代替了本地 `data` 族的未写构造子（默认关闭，遍历定义用）。
+  -- | case 的兜底分支代替了本地 `data` 族的未写构造子。
   ClosedAdtCatchAll : LintRule
 
 -- | 规则的稳定符号（`LN_` 前缀 + 驼峰），文档与索引按它引用规则。
@@ -123,7 +123,7 @@ lintDesc TodoMarker =
 lintDesc RedundantIf =
   "`if True` / `if False` 的常量条件可直接化简；默认关闭，all 预设或 --select 启用。"
 lintDesc ClosedAdtCatchAll =
-  "case 的兜底分支（`_` / 裸变量）代替了本地 `data` 族未写构造子（显式分支 ≥2 的遍历形态）；遍历定义应穷尽覆盖，默认关闭。"
+  "case 的兜底分支（`_` / 裸变量）代替了本地 `data` 族未写构造子（显式分支 ≥2 的遍历形态）；遍历定义应穷尽覆盖。"
 
 -- | 该规则是否可自动修复（可修复的规则会派生 `FX_` 修复码）。
 export lintFixable : LintRule -> Bool
@@ -209,7 +209,7 @@ lintRecommended PairSugar = True
 lintRecommended NatLiteral = True
 lintRecommended TodoMarker = False
 lintRecommended RedundantIf = False
-lintRecommended ClosedAdtCatchAll = False
+lintRecommended ClosedAdtCatchAll = True
 
 -- | 一条规则的文档条目：code、kebab 短名、说明、是否可修复与修复动作描述。
 export record LintEntry(..) where
