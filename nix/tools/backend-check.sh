@@ -151,7 +151,7 @@ matches_filter() {
 # selfhost：workspace 的每个成员包各跑一次机器格式 check
 # ---------------------------------------------------------------------------
 # 成员清单从 workspace 根的 `vuna.toml` 读（根只有 [workspace]，不是包）。成员共享调用方
-# 的对象库（VUNA_STORE），与文本格式按成员 spawn 同口径。逐成员而不是单进程：整仓单进程
+# 包状态目录（VUNA_PKG_STATE），与文本格式按成员 spawn 同口径。逐成员而不是单进程：整仓单进程
 # 会让所有成员的接口与中间态留在同一个堆里（native 侧 live 集到 10 GB 量级），见
 # docs/reference/native-selfhost.md §4.1。
 workspace_members() {

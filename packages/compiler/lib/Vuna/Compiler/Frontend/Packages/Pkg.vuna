@@ -120,6 +120,46 @@ joinPathsText [] = ""
 joinPathsText [path] = path
 joinPathsText (path :: rest) = "${path}, ${joinPathsText rest}"
 
+-- | 项目根：从目录向上找最近的 `[workspace]` 根；没有则用目录自身。
+-- 包对象（git / url 依赖）物化在 `<项目根>/.vuna/packages`，跨项目不共享。
+export projectRootEff : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r String
+projectRootEff start =
+  do
+    abs <- absolutePath start
+    projectRootAbsEff abs
+
+export projectRootAbsEff : Member nFs FsOp r => String -> Eff r String
+projectRootAbsEff start =
+  let
+    base = normalizePath start
+  in findWorkspaceUp (2 * strLength base + 4) base base
+
+findWorkspaceUp : Member nFs FsOp r => Int -> String -> String -> Eff r String
+findWorkspaceUp fuel dir start =
+  if fuel <= 0 then
+    pure start
+  else
+    do
+      exists <- fsFileExists "${dir}/vuna.toml"
+      if exists then
+        do
+          raw <- fsReadFile "${dir}/vuna.toml"
+          case parseManifest "${dir}/vuna.toml" raw of
+            OkC manifest => if manifest.manifestIsWorkspace then pure dir else workspaceUp fuel dir start
+            ErrC _ => workspaceUp fuel dir start
+      else
+        workspaceUp fuel dir start
+
+workspaceUp : Member nFs FsOp r => Int -> String -> String -> Eff r String
+workspaceUp fuel dir start =
+  let
+    parent = storeParentPathOf dir
+  in if parent == dir then pure start else findWorkspaceUp (fuel - 1) parent start
+
+-- | 项目内包对象根：`<项目根>/.vuna/packages`（`objects/pkg` + `pkgs` + `tmp`）。
+export pkgStoreRootOf : String -> String
+pkgStoreRootOf projectRoot = "${projectRoot}/.vuna/packages"
+
 -- ---------------------------------------------------------------- manifest
 -- path 是 vuna.toml 的路径；缺失时报 `pkg: missing vuna.toml in <目录>`。
 export loadManifestAt : Member nFs FsOp r => String -> Eff r (Check Manifest)
@@ -182,16 +222,15 @@ mismatchMessage (Just expected) actual =
 -- 不可变源依赖：定位 store 物化视图（`<store>/pkgs/<digest>`），校验 `.complete` 与出处
 -- 记录（`.origin`）后加载。
 -- 物化视图由 `vuna deps fetch` 写入；check/build 只读，缺失即 `PKG_NotMaterialized`。
-loadStoreDependency : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> Int -> List (String, String) -> Dependency -> Eff r (Check Package)
-loadStoreDependency memo fuel stack dep =
+loadStoreDependency : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Dependency -> Eff r (Check Package)
+loadStoreDependency memo storeRoot fuel stack dep =
   case depHashOf dep of
     Nothing => pure (pkgNoLoc1 (NotMaterialized (depAliasOf dep)) (depAliasOf dep))
     Just hash =>
       do
-        root <- storeDataRootEff
         let
           digest = normalizeHash hash
-          dir = "${root}/pkgs/${digest}"
+          dir = "${storeRoot}/pkgs/${digest}"
         in do
           exists <- fsFileExists "${dir}/.complete"
           if exists then
@@ -204,7 +243,7 @@ loadStoreDependency memo fuel stack dep =
                     ErrC e => pure (ErrC e)
                     OkC _ =>
                       do
-                        pkgR <- loadPackageWalk memo fuel stack (Just (depAliasOf dep)) dir
+                        pkgR <- loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir
                         case pkgR of
                           ErrC e => pure (ErrC e)
                           OkC pkg =>
@@ -318,8 +357,8 @@ verifyPathHashEff dep dir =
                   detail = "declared ${expected}, actual ${actual}"
                 in pure (pkgNoLoc (HashMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
-loadDependencyList : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> Int -> List (String, String) -> String -> List Dependency -> Eff r (Check (List Package))
-loadDependencyList memo fuel stack baseDir deps =
+loadDependencyList : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> List Dependency -> Eff r (Check (List Package))
+loadDependencyList memo storeRoot fuel stack baseDir deps =
   if fuel <= 0 then
     pure (icFuel "pkg")
   else
@@ -327,12 +366,12 @@ loadDependencyList memo fuel stack baseDir deps =
       [] => pure (OkC [])
       dep :: rest =>
         do
-          depR <- loadOneDependency memo (fuel - 1) stack baseDir dep
+          depR <- loadOneDependency memo storeRoot (fuel - 1) stack baseDir dep
           case depR of
             ErrC e => pure (ErrC e)
             OkC dependency =>
               do
-                restR <- loadDependencyList memo (fuel - 1) stack baseDir rest
+                restR <- loadDependencyList memo storeRoot (fuel - 1) stack baseDir rest
                 pure (
                     case restR of
                       ErrC e => ErrC e
@@ -340,15 +379,15 @@ loadDependencyList memo fuel stack baseDir deps =
                   )
 
 -- 单条依赖：path 定位工作树目录（显式摘要则校验）；git/url 定位 store 物化视图。
-loadOneDependency : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> Int -> List (String, String) -> String -> Dependency -> Eff r (Check Package)
-loadOneDependency memo fuel stack baseDir dep =
+loadOneDependency : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Dependency -> Eff r (Check Package)
+loadOneDependency memo storeRoot fuel stack baseDir dep =
   case depSourceOf dep of
     DepPath rel =>
       do
         let
           dir = joinPath baseDir rel
         in do
-          depR <- loadPackageWalk memo fuel stack (Just (depAliasOf dep)) dir
+          depR <- loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir
           case depR of
             ErrC e => pure (ErrC e)
             OkC dependency =>
@@ -362,8 +401,8 @@ loadOneDependency memo fuel stack baseDir dep =
                       case idR of
                         ErrC e => pure (ErrC e)
                         OkC _ => pure (OkC dependency)
-    DepGit url rev => loadStoreDependency memo fuel stack dep
-    DepUrl url => loadStoreDependency memo fuel stack dep
+    DepGit url rev => loadStoreDependency memo storeRoot fuel stack dep
+    DepUrl url => loadStoreDependency memo storeRoot fuel stack dep
 
 -- 依赖图展开的 memo：同一个目录（diamond 依赖 / 多个父包共享）只读一次 `vuna.toml`。
 -- 键是 `normalizePath` 后的目录；循环检测在查 memo **之前**（同一目录在不同 stack 下
@@ -383,8 +422,8 @@ memoInsert memo dir pkg =
     tbl <- MutRef.read memo
     MutRef.write memo (HashMap.insert dir pkg tbl)
 
-loadPackageWalk : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> Int -> List (String, String) -> Maybe String -> String -> Eff r (Check Package)
-loadPackageWalk memo fuel stack depName dir =
+loadPackageWalk : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String -> Eff r (Check Package)
+loadPackageWalk memo storeRoot fuel stack depName dir =
   if fuel <= 0 then
     pure (icFuel "pkg")
   else
@@ -410,7 +449,7 @@ loadPackageWalk memo fuel stack depName dir =
                         name = manifestNameString manifest
                       in if dependencyNameOk depName name then
                         do
-                          dependencyR <- loadDependencyList memo (fuel - 1) ((normalized, name) :: stack) normalized manifest.manifestDependencies
+                          dependencyR <- loadDependencyList memo storeRoot (fuel - 1) ((normalized, name) :: stack) normalized manifest.manifestDependencies
                           case dependencyR of
                             ErrC e => pure (ErrC e)
                             OkC dependencies =>
@@ -472,7 +511,9 @@ loadPackage dir =
   withMutRef emptyPackageMemo (
       \memo =>
         do
-          packageR <- loadPackageWalk memo pkgFuelBound [] Nothing dir
+          abs <- absolutePath dir
+          project <- projectRootAbsEff abs
+          packageR <- loadPackageWalk memo (pkgStoreRootOf project) pkgFuelBound [] Nothing abs
           pure (
               case packageR of
                 ErrC e => ErrC e

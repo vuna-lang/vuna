@@ -2,7 +2,7 @@
 # 树内开发循环：用同一个编译器（默认 stage 1）增量构建插件包，再把命令交给工作树里的 vuna 入口。
 #
 # 为什么不直接 `nix run .#vuna`：产品派生一次构建 7 个插件（十几秒到两分钟），而这里只重建
-# 你指定的包；对象库沿用宿主 `~/.vuna/store`（`VUNA_STORE` 可覆盖），所以依赖包走接口复用。
+# 你指定的包；包状态默认写包内 `.vuna`（`VUNA_PKG_STATE` 可覆盖），所以依赖包走接口复用。
 # 同机读数与口径见 docs/reference/tooling.md「树内开发循环」。
 #
 # 用法:
@@ -24,7 +24,7 @@
 #   eval "$(nix/tools/dev-loop.sh --print-env)"
 #
 # 构建与执行用同一个编译器（默认 stage 1，路径缓存在 .local/dev-loop/compiler）：
-# 两处用不同身份会让对象库互相 miss。要试刚构建出的工作树编译器，用
+# 两处用不同身份会让包状态互相 miss。要试刚构建出的工作树编译器，用
 # `--compiler packages/compiler/.output/bin/vuna-compiler`。
 set -euo pipefail
 

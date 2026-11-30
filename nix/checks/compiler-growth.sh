@@ -1,15 +1,15 @@
 #!/bin/sh
 # vuna-compiler-growth：编译器**增长率**门槛。
 #
-# 合成「N 个同形定义」的探针，分别用独立进程、**独立空 `VUNA_STORE`** 跑 `vuna check`；
+# 合成「N 个同形定义」的探针，分别用独立进程、**独立空 `VUNA_PKG_STATE`** 跑 `vuna check`；
 # 断言相邻档（N→2N）的墙钟比不超过阈值。绝对时间跨机器不可比，但**增长率**可比：
 # 线性路径的比值 ≈2；出现 n²/n³ 或逐档翻倍时会明显越界。这是对
 # `bench/compiler.sh --check`（同机绝对基线，软/硬阈值）的补充，进 `nix flake check`。
 #
-# 为什么显式隔离 `VUNA_STORE`：`TMPDIR` 只影响 AST 缓存，**接口对象在
-# `VUNA_STORE`**；devShell 里本地跑时 `VUNA_STORE` 是已预热的 `.local/store`，于是各档
+# 为什么显式隔离 `VUNA_PKG_STATE`：`TMPDIR` 只影响 AST 缓存，**接口对象在
+# `VUNA_PKG_STATE`**；devShell 里本地跑时 `VUNA_PKG_STATE` 是已预热的 `.local/store`，于是各档
 # 共享热 store，读数被磨平（同一二进制在 N=8000 上是 400 ms 还是 2.2 s 完全取决于这一点）。
-# CI 的 mkCheck 没有 `VUNA_STORE`、`HOME=/homeless-shelter`，天然落在
+# CI 的 mkCheck 没有 `VUNA_PKG_STATE`、`HOME=/homeless-shelter`，天然落在
 # `$TMPDIR/vuna-store`；本地必须显式喂空目录才能复现同一口径。
 #
 # 上限取 N=8000：n² 段（codegen 分组）在 4000 档还只是 2.3×，到 8000 才越过门槛
@@ -64,7 +64,7 @@ time_check() { # file -> ms (min of 2 independent cold runs)
     cache=$(mktemp -d "$work/cache.XXXXXX")
     t0=$(date +%s%3N)
     rc=0
-    VUNA_STORE="$cache/store" TMPDIR="$cache" timeout "${VUNA_GROWTH_TIMEOUT:-120}" "$VUNA" check "$f" >"$cache/check.log" 2>&1 || rc=$?
+    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" timeout "${VUNA_GROWTH_TIMEOUT:-120}" "$VUNA" check "$f" >"$cache/check.log" 2>&1 || rc=$?
     if [ "$rc" -ne 0 ]; then
       echo "compiler-growth: check failed for $f (rc=$rc, 超时上限 ${VUNA_GROWTH_TIMEOUT:-120}s)" >&2
       sed -n '1,20p' "$cache/check.log" >&2

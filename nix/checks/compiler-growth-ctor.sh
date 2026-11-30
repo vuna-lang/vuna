@@ -10,7 +10,7 @@
 # 阈值放宽到 3.5：这条路径上 elab / 前端占比高（codegen check 单次 <1 ms），
 # 500→1000→2000 实测相邻档 1.7–2.6×（机器负载敏感），它只作**粗粒度**回退护栏；
 # 精确的 codegen 读数走 `bench/compiler.sh` 与 docs/reference/performance.md。
-# 口径同 compiler-growth.sh：独立进程、独立空 `VUNA_STORE`、相邻档（N→2N）墙钟比
+# 口径同 compiler-growth.sh：独立进程、独立空 `VUNA_PKG_STATE`、相邻档（N→2N）墙钟比
 # 有上界；绝对时间跨机器不可比。可用 `VUNA_GROWTH_MAX_RATIO_MILLI` 临时覆盖阈值。
 set -eu
 out=${1:?usage: compiler-growth-ctor.sh OUT}
@@ -53,7 +53,7 @@ time_check() { # file -> ms (min of 2 independent cold runs)
   while [ "$k" -lt 2 ]; do
     cache=$(mktemp -d "$work/cache.XXXXXX")
     t0=$(date +%s%3N)
-    VUNA_STORE="$cache/store" TMPDIR="$cache" "$VUNA" check "$f" >/dev/null 2>&1 || {
+    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA" check "$f" >/dev/null 2>&1 || {
       echo "compiler-growth-ctor: check failed for $f" >&2
       exit 1
     }

@@ -11,8 +11,8 @@ OUT=${1:?usage: vuna-units.sh OUT}
 VUNA_BASE=$PWD/packages/base
 export VUNA_BASE VUNA_SEED
 
-VUNA_STORE=$(mktemp -d "${TMPDIR:-/tmp}/vuna-unit-store.XXXXXX")
-export VUNA_STORE
+VUNA_PKG_STATE=$(mktemp -d "${TMPDIR:-/tmp}/vuna-unit-store.XXXXXX")
+export VUNA_PKG_STATE
 
 JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 [ "$JOBS" -gt 0 ] 2>/dev/null || JOBS=1

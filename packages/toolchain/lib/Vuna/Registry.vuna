@@ -23,7 +23,6 @@ import Vuna.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Frontend.Packages.Source
-import Vuna.Compiler.Base.Store
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs
@@ -165,12 +164,13 @@ loadRegistryEntryEff indexRoot name =
     fileName = "${name}.toml"
   in if isHttpUrl root then
     do
-      base <- storeCacheBaseEff
+      tmpRoot <- envGetEnv "TMPDIR"
       let
-        tmp = "${base}/index-${name}.toml"
+        dir = if tmpRoot == "" then "/tmp" else tmpRoot
+        tmp = "${dir}/vuna-registry-${name}.toml"
       in do
-        _ <- ensureDirPath base
-        code <- processRunIn base ["curl", "-fsSL", "${root}/${fileName}", "-o", tmp]
+        _ <- ensureDirPath dir
+        code <- processRunIn dir ["curl", "-fsSL", "${root}/${fileName}", "-o", tmp]
         if code /= 0 then
           pure (pkgNoLoc1 (IndexMalformed "cannot fetch ${root}/${fileName}") fileName)
         else

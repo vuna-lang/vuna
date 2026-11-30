@@ -122,21 +122,14 @@ commands =
       "vuna deps pin [DIR]"
       []
       [],
-    topCmd ["store"] GDeps "缓存与包对象管理" "vuna store gc|clean ..." [] [],
-    subCmd
-      ["store", "gc"]
-      GDeps
-      "按 roots + 宽限 + 容量淘汰缓存族"
-      "vuna store gc [--dry-run] [--older-than SEC] [--max-size BYTES]"
-      [boolFlag "dry-run" "只统计不删除", valueFlag "older-than" "SEC" "宽限窗口（缺省 3600）", valueFlag "max-size" "BYTES" "容量上限（0 = 不限）"]
-      [],
+    topCmd ["store"] GDeps "项目内的包对象管理" "vuna store clean ..." [] [],
     subCmd
       ["store", "clean"]
       GDeps
-      "清空缓存族 / 包对象族"
-      "vuna store clean [--dry-run] [--store|--packages|--gc|--all]"
-      [boolFlag "dry-run" "只报数量", boolFlag "store" "清理缓存对象（objects/<kind>、.tmp；含旧 views）", boolFlag "packages" "清理包对象族（objects/pkg、pkgs、tmp）", boolFlag "gc" "配合 --packages：只删未被 roots 引用的对象", boolFlag "all" "等价 --store --packages"]
-      ["不带 flag 时只清缓存族。"],
+      "清理项目内的包对象族"
+      "vuna store clean [--gc] [--dry-run] [DIR]"
+      [boolFlag "dry-run" "只报数量", boolFlag "gc" "只删当前项目未引用的对象"]
+      [],
     topCmd ["repl"] GService "交互式 REPL" "vuna repl [FILE|DIR|MODULE]" [] [],
     subCmd
       ["repl", "serve"]
