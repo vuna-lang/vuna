@@ -197,7 +197,7 @@
 
 隐藏的可变容器类型（`@vuna@Cell a` / `@vuna@MArray a` / `@vuna@MDynArray a` /
 `@vuna@MBuffer`）同样在这张表里：它们是 `Base.Container.Mut*` 句柄的内部表示，
-由 `alias record` / 单构造子 data 包住（[effects.md](effects.md) §8.8）。
+由 `alias record` / `newtype` 包住（[effects.md](effects.md) §8.8）。
 
 这些是**类型层构造子**，不是 `data` 声明：没有构造子可模式匹配，只能经原语 / 库 API 使用。
 类型参数在签名里用隐式 `{a : Type}` 绑定（`Elab.Prelude.ityToTerm` 生成 de Bruijn）。
