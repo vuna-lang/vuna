@@ -4297,7 +4297,7 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
     callMain =
       append
         [IBinReg "and" Rsp (OpImm (0 - 16)), IMov (OpRip nativeStackTopLabel) (OpReg Rsp), ICall (nativeRtLabel tcbInit)]
-        (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) (append cafInit (append [ICall (nativeFuncLabel mainName)] (append handlerPart runPart))))
+        (append (if needs.inHeap then [ICall (nativeRtLabel "gc_workers_start")] else []) (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) (append cafInit (append [ICall (nativeFuncLabel mainName)] (append handlerPart runPart)))))
     printer =
       if printResult then
         case kind of
