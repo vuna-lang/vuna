@@ -102,6 +102,11 @@ main。main push 仍跑完整 gate 作为合并后兜底，定时 `suite` 继续
 `suite` / `browser` / `backends` / `native` 用 1，把 runner 的 4 核全给单个 derivation。
 `gates` 的计划非空时也会先按 4 并发预热工具链（计划为空则跳过，不为纯文档 / CI 改动付整条链）。
 
+每个 check 的脚本墙钟在构建日志里打一行 `=== check-timing name=<name> ms=<n>`（`mkCheck`
+在调脚本前后取时间），suite 另有 `=== suite-timing`；`_check.yml` 的「门禁耗时读数」步把
+两类行写进 step summary，`=== suite-costs` 的逐 case 大表只留在步骤日志。`预热工具链`
+也把自己的耗时写成 `=== prewarm ms=<n>`。这样不开构建日志也能看到每个 check 的实际成本。
+
 保存前还有一个 `Drop builder lock files` 步：Nix 在 store 里留下 `<out>.lock`
 （root 0600），非 root 的 tar 读不动会让整次保存失败。
 
