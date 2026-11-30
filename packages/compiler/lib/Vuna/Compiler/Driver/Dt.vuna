@@ -46,6 +46,7 @@ import Vuna.Ir.Runtime
 import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Dt.Warn
+import Vuna.Compiler.Driver.Dt.Interp
 import Vuna.Compiler.Driver.Split
 import Vuna.Compiler.Driver.SplitGen
 import Base.Effect.Console as EffConsole
@@ -838,82 +839,6 @@ dtGoalsSourceTolerant ctx label source =
               OkC resolved => goalsOfProgramTolerant ((dtProjectDecls (secondOf resolved)))
       )
 
--- `vuna test` 的 main 结果类型名（展示用）；其它类型归 `Other`。
-mainKindNames : List (String, String)
-mainKindNames =
-  [(intTypeName, "Int"), (natTypeName, "Nat"), (strTypeName, "String"), (boolTypeName, "Bool")]
-
-mainKindForName : String -> Check String
-mainKindForName g =
-  case lookupMainKind g mainKindNames of
-    Just k => OkC k
-    Nothing => OkC "Other"
-
-lookupMainKind : String -> List (String, String) -> Maybe String
-lookupMainKind g [] = Nothing
-lookupMainKind g (p :: rest) = if firstOf p == g then Just (secondOf p) else lookupMainKind g rest
-
--- | main 的类别 + 行里的内建宿主标签（声明顺序；非 `Eff` main 为空表）。
--- 标签来自入口 lowering 的同一份提取（`Lowering.Entry.mainRowTags`），与 entry 预装
--- handler 的口径一致。
-export record MainInfo(..) where
-  miKind : String
-  miHostTags : List String
-
-mainInfoForName : String -> Check MainInfo
-mainInfoForName g =
-  case mainKindForName g of
-    ErrC e => ErrC e
-    OkC k => OkC (MainInfo k [])
-
--- `vuna test`：main 的返回类别，决定执行路径。
---   "Eff"    —— 效果程序，走 compile + 运行（退出码判定）；
---   "String" —— 纯测试，空串通过；
---   "Int"    —— 0 通过；
---   "Bool"   —— True 通过；
---   "Other"  —— 明确拒绝（不是静默当失败）。
-export dtMainKind : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check String)
-dtMainKind ctx entry =
-  do
-    infoR <- dtMainInfo ctx entry
-    pure (
-        case infoR of
-          ErrC e => ErrC e
-          OkC i => OkC i.miKind
-      )
-
--- | main 的类别 + 行里的内建宿主标签（声明顺序；非 `Eff` main 为空表）。
-export dtMainInfo : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check MainInfo)
-dtMainInfo ctx entry =
-  do
-    declsR <- dtLoad ctx entry
-    pure (
-        case declsR of
-          ErrC e => ErrC e
-          OkC loaded =>
-            case elabProgram ((firstOf loaded)) of
-              ErrC e => ErrC e
-              OkC p => mainInfoOfDefs entry (secondOf p)
-      )
-
-mainInfoOfDefs : String -> List DtDef -> Check MainInfo
-mainInfoOfDefs entry defs =
-  case findMainDef defs of
-    Nothing => cgErr0At (Span entry 1 1 1 1 0 0) NoMain
-    Just mainDef =>
-      if mainActionKind (dtDefType mainDef) == "Eff" then
-        OkC (MainInfo "Eff" (mainRowTags (dtDefType mainDef)))
-      else
-        case force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel (eval [] (dtDefType mainDef)) of
-          VNeutral n =>
-            case n of
-              NGlobal g sp =>
-                case sp of
-                  [] => mainInfoForName g
-                  _ => OkC (MainInfo "Other" [])
-              _ => OkC (MainInfo "Other" [])
-          _ => OkC (MainInfo "Other" [])
-
 -- 合成定义的唯一名字：只在 `dtEvalExpr` 内部出现，摘除时按名字识别。
 replExprName : String
 replExprName = "vuna_repl_expr"
@@ -928,94 +853,6 @@ splitReplExpr decls =
       else
         icInternal "REPL expression definition is not last"
     _ => icInternal "REPL expression was not parsed as a definition"
-
--- 核心求值器支持浮点（`Float` 原语按 IEEE-754 double 归约，见 `Core/Eval`），
--- interp 因此不需要「程序用到浮点就拒绝」的 guard。
-evalDtMain : DtProgram -> Check String
-evalDtMain program = evalDtMainCore program
-
--- 核心求值器对 `main` 的求值边界（含 Float）：
---   - 纯 `main : Int/Nat/String/Bool/Float`：核心求值并展示值（Float 用
---     `string_of_float` 规范文本，与产物一致）；
---   - `main : Eff [] a`：**一律报错**。核心求值器是纯的、不执行效果；即使动作结果不依赖
---     效果（`do consolePrint "hi"; pure 7`），效果也会被静默丢弃——误导用户。所以不做
---     「尝试归约、卡住才报错」这种不可靠的判定。效果程序只走 compile + 运行
---     （夹具关闭 interp 阶段）。动作 main 的识别按精化后类型的动作层（`mainActionKind`）。
--- | 核心求值器对 `main` 的求值边界：纯 Int/String/Bool/Nat/Float 归约并展示，动作 main 一律报错。
-evalDtMainCore : DtProgram -> Check String
-evalDtMainCore program =
-  case findMainDef (dtProgDefs program) of
-    Nothing => cgErr0 NoMain
-    Just mainDef =>
-      let
-        table = defTableOf (dtProgDefs program)
-        sols = solsEmpty
-        mainVal =
-          normalize (HashMap.fromList table) sols normalizeFuelBound (VNeutral (NGlobal "main" []))
-      in if not (mainActionKind (dtDefType mainDef) == "") then
-        cgErr0 InterpCannotExecuteEffects
-      else
-        case mainVal of
-          VInt n => OkC (strFromInt n)
-          VStr s => OkC (showValue mainVal)
-          VBool b => OkC (showValue mainVal)
-          VFloat x => OkC (showFloatOf x)
-          VCon c args =>
-            case natValueToInt mainVal of
-              Just n => OkC (strFromInt n)
-              Nothing => interpMainShow table sols mainVal
-          VType _ => interpMainShow table sols mainVal
-          VPi _ _ _ _ _ => interpMainShow table sols mainVal
-          VLam _ _ _ => interpMainShow table sols mainVal
-          VNeutral _ => interpMainShow table sols mainVal
-          VMeta _ _ => interpMainShow table sols mainVal
-          VApp _ _ => interpMainShow table sols mainVal
-          VCon _ _ => interpMainShow table sols mainVal
-          VCase _ _ => interpMainShow table sols mainVal
-          VProj _ _ _ _ _ => interpMainShow table sols mainVal
-          VInt _ => interpMainShow table sols mainVal
-          VStr _ => interpMainShow table sols mainVal
-          VBool _ => interpMainShow table sols mainVal
-          VIf _ _ _ => interpMainShow table sols mainVal
-          VFloat _ => interpMainShow table sols mainVal
-
--- 非内建 main 类型的展示。Elab 收尾已合成 `@vuna@main_show : T -> String`
--- （`Elab.Driver.synthMainShow`），这里对 main 值应用它并打印结果字符串；与编译产物的
--- main 钩子走同一展示（Show 字典投影）。
-interpMainShow : List (String, Term) -> Sols -> Value -> Check String
-interpMainShow table sols mainVal =
-  case normalize (HashMap.fromList table) sols normalizeFuelBound (VNeutral (NGlobal mainShowDefName [mainVal])) of
-    -- 与非内建 main 的编译路径一致：main 钩子直接 `print_endline (show T x)`（不加引号），
-    -- 所以 interp 也返回 raw 文本（内建 String main 仍走 dt_show_string 的加引号形态）。
-    VStr s => OkC s
-    _ => cgErr1 (MainNotValue "") (stuckText mainVal)
-
--- | 卡住值的展示：只取前 300 字符。未归约项可能很深，诊断给能定位的头部即可。
-stuckText : Value -> String
-stuckText v =
-  let
-    s = showValueAt 6 v
-  in if strLength s > 300 then substring 0 300 s ++ "…" else s
-
--- main 的动作层类别："Eff"（行已处理干净的 Eff 入口）/ ""（纯 main）。
-mainActionKind : Term -> String
-mainActionKind (TApp (TApp fn row _) _ _) =
-  case fn of
-    TGlobal g => if g == effTypeName then "Eff" else ""
-    _ => ""
-mainActionKind _ = ""
-
-findMainDef : List DtDef -> Maybe DtDef
-findMainDef [] = Nothing
-findMainDef (d :: rest) = if dtDefName d == "main" then Just d else findMainDef rest
-
--- 有体定义（名字 → 体）：axiom 无体，不进核心求值器的 delta 表。
-defTableOf : List DtDef -> List (String, Term)
-defTableOf [] = []
-defTableOf (d :: rest) =
-  case dtDefBody d of
-    Just body => (dtDefName d, body) :: defTableOf rest
-    Nothing => defTableOf rest
 
 -- 唯一 codegen 入口 = 逐模块 split（`compile` / `build` / seed rotation 共用）。
 -- 与单文件路径共用同一次精化，生成器把 datas/defs 按声明归属切到各模块文件；
@@ -1738,9 +1575,6 @@ materializedOwn pkg parts ifaces =
   in filter (\mi => memName (miNameOf mi) ourNames) ifaces
 
 -- | `vuna test` 会对这些 `main` 类别求值并比较返回值；`Eff` 走编译运行，其余不执行。
-isPureTestKind : String -> Bool
-isPureTestKind kind = kind == "String" || kind == "Int" || kind == "Nat" || kind == "Bool"
-
 maybeIfaces : Maybe (List ModuleIface) -> List ModuleIface
 maybeIfaces mm = fromMaybe [] mm
 
