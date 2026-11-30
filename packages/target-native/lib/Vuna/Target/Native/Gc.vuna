@@ -46,8 +46,27 @@ gcMinLabel = "rt_gc_min"
 export gcCountLabel : String
 gcCountLabel = "rt_gc_count"
 
+-- | 采样 GC 的「周期」：`VUNA_NATIVE_GC_STRESS=N` 时置 N（缺省 / 非法值 / 只写变量名 = 1）。
+--   N = 1 是每次分配前都回收；N > 1 时按 `gcStressCount` 抽样，回收后把下一次的间隔
+--   重新取成 `[N - N/8, N]` 里的随机值（固定种子的 LCG，跑同一输入可复现）。
 export gcStressLabel : String
 gcStressLabel = "rt_gc_stress"
+
+-- | 采样模式：距上次采样回收的分配次数。
+export gcStressCountLabel : String
+gcStressCountLabel = "rt_gc_stress_count"
+
+-- | 采样模式：下一次采样回收的计数阈值（每次回收后按 LCG 抖动重算）。
+export gcStressNextLabel : String
+gcStressNextLabel = "rt_gc_stress_next"
+
+-- | 采样模式：间隔抖动的掩码 `(N / 8) - 1`（N < 8 时为 0）。
+export gcStressJitterLabel : String
+gcStressJitterLabel = "rt_gc_stress_jitter"
+
+-- | 采样模式：LCG 状态（固定种子，便于复现）。
+export gcStressRandLabel : String
+gcStressRandLabel = "rt_gc_stress_rand"
 
 -- | 诊断开关：置 1 时清扫**不回收任何块**（只标记/晋升）。用来判定「内存被错误释放」
 --   这类缺陷：泄漏模式下如果现象消失，就说明回收侧把活对象挂进了空闲链。
@@ -199,6 +218,10 @@ nativeGcBss =
     NativeBss gcMinLabel 8 8,
     NativeBss gcCountLabel 8 8,
     NativeBss gcStressLabel 8 8,
+    NativeBss gcStressCountLabel 8 8,
+    NativeBss gcStressNextLabel 8 8,
+    NativeBss gcStressJitterLabel 8 8,
+    NativeBss gcStressRandLabel 8 8,
     NativeBss gcNoFreeLabel 8 8,
     NativeBss gcCardsAllLabel 8 8,
     NativeBss gcNoPromoteLabel 8 8,
@@ -263,12 +286,13 @@ nativeGcRodata =
 -- 初始化：env 只影响运行时行为，不进 codegen
 -- ---------------------------------------------------------------
 -- | `VUNA_NATIVE_GC_MIN`（字节，缺省 1 MiB；同时是触发阈值下限）、
---   `VUNA_NATIVE_GC_LOG`（存在即开诊断行）、`VUNA_NATIVE_GC_STRESS`（每次分配都 GC）。
+--   `VUNA_NATIVE_GC_LOG`（存在即开诊断行）、`VUNA_NATIVE_GC_STRESS=N`（采样回收：
+--   N = 1 每次分配前都回收，N > 1 每 ~N 次分配抽查一次，间隔按 LCG 抖动）。
 initGcFn : NativeFunc
 initGcFn =
   rtRawFunc
     "init_gc"
-    [ILea Rdi (nativeDataLabel "env_gc_min"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_def", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jnz" ".Lgc_init_min", ILabel ".Lgc_init_def", IMov (OpReg Rax) (OpImm nativeGcMinDefaultBytes), ILabel ".Lgc_init_min", ICmp (OpReg Rax) (OpImm nativeMinBlockBytes), IJcc "jae" ".Lgc_init_min_ok", IMov (OpReg Rax) (OpImm nativeMinBlockBytes), ILabel ".Lgc_init_min_ok", IMov (OpRip gcMinLabel) (OpReg Rax), IMov (OpRip gcThresholdLabel) (OpReg Rax), ILea Rdi (nativeDataLabel "env_gc_log"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nolog", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcLogLabel) (OpReg Rcx), ILabel ".Lgc_init_nolog", ILea Rdi (nativeDataLabel "env_gc_stress"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcStressLabel) (OpReg Rcx), ILabel ".Lgc_init_nostress", ILea Rdi (nativeDataLabel "env_gc_nofree"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nonofree", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoFreeLabel) (OpReg Rcx), ILabel ".Lgc_init_nonofree", ILea Rdi (nativeDataLabel "env_gc_cards_all"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nocardsall", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcCardsAllLabel) (OpReg Rcx), ILabel ".Lgc_init_nocardsall", ILea Rdi (nativeDataLabel "env_gc_nopromote"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopromo", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoPromoteLabel) (OpReg Rcx), ILabel ".Lgc_init_nopromo", IRet]
+    [ILea Rdi (nativeDataLabel "env_gc_min"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_def", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jnz" ".Lgc_init_min", ILabel ".Lgc_init_def", IMov (OpReg Rax) (OpImm nativeGcMinDefaultBytes), ILabel ".Lgc_init_min", ICmp (OpReg Rax) (OpImm nativeMinBlockBytes), IJcc "jae" ".Lgc_init_min_ok", IMov (OpReg Rax) (OpImm nativeMinBlockBytes), ILabel ".Lgc_init_min_ok", IMov (OpRip gcMinLabel) (OpReg Rax), IMov (OpRip gcThresholdLabel) (OpReg Rax), ILea Rdi (nativeDataLabel "env_gc_log"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nolog", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcLogLabel) (OpReg Rcx), ILabel ".Lgc_init_nolog", ILea Rdi (nativeDataLabel "env_gc_stress"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_stress_default", ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IJmp ".Lgc_init_stress_set", ILabel ".Lgc_init_stress_default", IMov (OpReg Rax) (OpImm 1), ILabel ".Lgc_init_stress_set", IMov (OpRip gcStressLabel) (OpReg Rax), IMov (OpRip gcStressNextLabel) (OpReg Rax), IMov (OpReg Rcx) (OpReg Rax), IBinReg "shr" Rcx (OpImm 3), ITest Rcx Rcx, IJcc "jz" ".Lgc_init_stress_nojitter", IBinReg "sub" Rcx (OpImm 1), IJmp ".Lgc_init_stress_jitter", ILabel ".Lgc_init_stress_nojitter", IBinReg "xor" Rcx (OpReg Rcx), ILabel ".Lgc_init_stress_jitter", IMov (OpRip gcStressJitterLabel) (OpReg Rcx), IMov (OpReg Rcx) (OpImm 1000003), IMov (OpRip gcStressRandLabel) (OpReg Rcx), ILabel ".Lgc_init_nostress", ILea Rdi (nativeDataLabel "env_gc_nofree"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nonofree", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoFreeLabel) (OpReg Rcx), ILabel ".Lgc_init_nonofree", ILea Rdi (nativeDataLabel "env_gc_cards_all"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nocardsall", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcCardsAllLabel) (OpReg Rcx), ILabel ".Lgc_init_nocardsall", ILea Rdi (nativeDataLabel "env_gc_nopromote"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopromo", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoPromoteLabel) (OpReg Rcx), ILabel ".Lgc_init_nopromo", IRet]
 
 -- ---------------------------------------------------------------
 -- 标记栈
