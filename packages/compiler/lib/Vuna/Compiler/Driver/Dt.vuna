@@ -1200,7 +1200,7 @@ depSlotsOf names0 =
 -- 模块名排序（`Base.Data.Sort.sortBy`：已有序输入直接返回，稳定升序）。
 -- 字符串升序（稳定）：与 `Driver/Compile` 的同名函数收敛到 `Base.Data.Sort.sortBy`。
 sortNames : List String -> List String
-sortNames = sortBy (\a, b => a <= b)
+sortNames = mergeSort
 
 -- 排序后去重（重名意味着两个模块抢同一个段 ⇒ 静默撞号，调用方按内部错误拒绝）。
 -- 累加器版本：只在结构子项（列表尾）上递归，SCT 可证终止；比较「最后保留的那个名字」。
@@ -2036,13 +2036,9 @@ packageDefsOf pkg mods defs =
 -- | 本包 `[export]` 的模块面；`Nothing` = 没有导出表（等于全部模块对外）。
 pkgExportedModulesOf : PackageContext -> Maybe (List String)
 pkgExportedModulesOf ctx =
-  case findRootByName (contextPackageName ctx) (contextRoots ctx) of
+  case rootOfName (contextPackageName ctx) (contextRoots ctx) of
     Nothing => Nothing
     Just r => r.rootExports
-
-findRootByName : String -> List Root -> Maybe Root
-findRootByName _ [] = Nothing
-findRootByName n (r :: rest) = if rootName r == n then Just r else findRootByName n rest
 
 -- | 本包的公开定义名：`[export].modules` 里各模块的导出条目（`target` = 定义处名）。
 -- 没有 `[export]` 表时视为全部模块公开。

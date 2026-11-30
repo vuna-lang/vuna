@@ -10,6 +10,7 @@
 module Vuna.Test.Suite where
 
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Toml
 import Vuna.Files
 import Vuna.Cli.Args
@@ -172,18 +173,6 @@ export record Case(..) where
   caseTier : String
   -- | 后端矩阵分类（见 `Family.familyMatrix`）。
   caseMatrix : String
-
--- ---------------------------------------------------------------
--- 路径与读盘
--- ---------------------------------------------------------------
--- | 内部：按顺序对每个元素跑效果并拼接结果列表（discovery 唯一的读取路径）。
-concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
-concatMapEff f [] = pure []
-concatMapEff f (x :: rest) =
-  do
-    xs <- f x
-    ys <- concatMapEff f rest
-    pure (append xs ys)
 
 -- | 内部：读文本文件；文件不存在或是目录时返回 `ErrC`。
 readTextFile : Member nFs FsOp r => String -> Eff r (Check String)
