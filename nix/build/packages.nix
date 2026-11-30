@@ -605,7 +605,7 @@ let
         echo "       ci --list" >&2
         echo "       ci --plan <type:... pkg:... area:...>" >&2
         echo "       ci --plan-json <type:... pkg:... area:...>" >&2
-        echo "       ci --run-plan [--without-suite] <type:... pkg:... area:...>" >&2
+        echo "       ci --run-plan [--without-suite|--without-suite-covered] <type:... pkg:... area:...>" >&2
       }
 
       attr_of() {
@@ -651,21 +651,29 @@ let
       }
 
       # 未分片的 suite check：PR 上 gate / e2e 由 `gates.yml` 的 shard 矩阵承担，
-      # `gates / run` 只跑计划里其余的部分（`--without-suite`）。
+      # `gates / run` 只跑计划里其余的部分（`--without-suite`）。merge_group 上完整
+      # gate 已由 shard 跑过，area 切片的 case 也被它覆盖，`--without-suite-covered`
+      # 连切片一起去掉，避免同一批用例在同一个 run 里跑两遍。
       drop_suite_refs() {
         grep -Ev '^check:vuna-tests-(gate|e2e)$' || true
       }
 
-      # $1 = full | without-suite；其余是标签。输出计划里的引用。
+      drop_covered_refs() {
+        drop_suite_refs | jq -R -s -r --argjson group_defs "$group_defs_json" '
+          split("\n") | map(select(length > 0)) | . - $group_defs.slices | .[]
+        '
+      }
+
+      # $1 = full | without-suite | suite-covered；其余是标签。输出计划里的引用。
       select_refs() {
         mode=$1
         shift
         refs=$(plan_refs "$@")
-        if [ "$mode" = "without-suite" ]; then
-          printf '%s\n' "$refs" | drop_suite_refs
-        else
-          printf '%s\n' "$refs"
-        fi
+        case "$mode" in
+          without-suite) printf '%s\n' "$refs" | drop_suite_refs ;;
+          suite-covered) printf '%s\n' "$refs" | drop_covered_refs ;;
+          *) printf '%s\n' "$refs" ;;
+        esac
       }
 
       build() {
@@ -696,10 +704,16 @@ let
         --plan|plan)
           shift
           mode=full
-          if [ "''${1:-}" = "--without-suite" ]; then
-            mode=without-suite
-            shift
-          fi
+          case "''${1:-}" in
+            --without-suite)
+              mode=without-suite
+              shift
+              ;;
+            --without-suite-covered)
+              mode=suite-covered
+              shift
+              ;;
+          esac
           echo "ci: plan mode=$mode labels=$*" >&2
           refs=$(select_refs "$mode" "$@")
           if [ -z "$refs" ]; then
@@ -712,10 +726,16 @@ let
         --plan-json|plan-json)
           shift
           mode=full
-          if [ "''${1:-}" = "--without-suite" ]; then
-            mode=without-suite
-            shift
-          fi
+          case "''${1:-}" in
+            --without-suite)
+              mode=without-suite
+              shift
+              ;;
+            --without-suite-covered)
+              mode=suite-covered
+              shift
+              ;;
+          esac
           refs=$(select_refs "$mode" "$@")
           printf '%s\n' "$refs" | jq -R -s -c 'split("\n") | map(select(length > 0)) | {refs: .}'
           exit 0
@@ -723,10 +743,16 @@ let
         --run-plan|run-plan)
           shift
           mode=full
-          if [ "''${1:-}" = "--without-suite" ]; then
-            mode=without-suite
-            shift
-          fi
+          case "''${1:-}" in
+            --without-suite)
+              mode=without-suite
+              shift
+              ;;
+            --without-suite-covered)
+              mode=suite-covered
+              shift
+              ;;
+          esac
           refs=$(select_refs "$mode" "$@")
           if [ -z "$refs" ]; then
             echo "ci: no extra checks"
