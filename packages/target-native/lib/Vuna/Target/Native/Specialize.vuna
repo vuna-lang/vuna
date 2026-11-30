@@ -204,7 +204,29 @@ fnKeyOf defs ir =
             Nothing => Nothing
         _ => Nothing
     -- lambda 自己的形参是绑定的：自由变量要看体里引用了**外层**哪些 binder。
-    _ => Nothing
+    IrVar _ => Nothing
+    IrGlobal _ => Nothing
+    IrCtor _ _ _ _ => Nothing
+    IrRecord _ _ _ => Nothing
+    IrProj _ _ _ _ => Nothing
+    IrRecUpd _ _ _ _ => Nothing
+    IrRt _ => Nothing
+    IrRtApp _ _ => Nothing
+    IrCast _ _ _ => Nothing
+    IrInt _ => Nothing
+    IrStr _ => Nothing
+    IrBool _ => Nothing
+    IrFloatLit _ => Nothing
+    IrLet _ _ _ => Nothing
+    IrLam _ _ _ => Nothing
+    IrApp _ _ _ => Nothing
+    IrTail _ => Nothing
+    IrIf _ _ _ => Nothing
+    IrCase _ _ _ _ => Nothing
+    IrNatCase _ _ _ _ _ => Nothing
+    IrConcatMany _ => Nothing
+    IrEffThunk _ _ _ _ _ => Nothing
+    IrEffBind _ _ _ => Nothing
 
 -- | 顶层定义在 CPS 后的运行时 binder 数（部分应用判定用）。
 partialArity : String -> List IrDef -> Maybe Int
@@ -371,7 +393,29 @@ rewriteSelf fuel orig clone pos key ir =
       IrTail inner => IrTail (rewriteSelf (fuel - 1) orig clone pos key inner)
       IrConcatMany parts => IrConcatMany (map (\x => rewriteSelf (fuel - 1) orig clone pos key x) parts)
       IrEffThunk fam ctor ty arity prim => IrEffThunk fam ctor ty arity (rewriteSelf (fuel - 1) orig clone pos key prim)
-      _ => ir
+      IrVar _ => ir
+      IrGlobal _ => ir
+      IrCtor _ _ _ _ => ir
+      IrRecord _ _ _ => ir
+      IrProj _ _ _ _ => ir
+      IrRecUpd _ _ _ _ => ir
+      IrRt _ => ir
+      IrRtApp _ _ => ir
+      IrCast _ _ _ => ir
+      IrInt _ => ir
+      IrStr _ => ir
+      IrBool _ => ir
+      IrFloatLit _ => ir
+      IrLet _ _ _ => ir
+      IrLam _ _ _ => ir
+      IrApp _ _ _ => ir
+      IrTail _ => ir
+      IrIf _ _ _ => ir
+      IrCase _ _ _ _ => ir
+      IrNatCase _ _ _ _ _ => ir
+      IrConcatMany _ => ir
+      IrEffThunk _ _ _ _ _ => ir
+      IrEffBind _ _ _ => ir
 
 rewriteAlt : Int -> String -> String -> Int -> String -> IrAlt -> IrAlt
 rewriteAlt fuel orig clone pos key alt =
@@ -615,7 +659,29 @@ rwIr fuel st ir =
         let
           p = rwIr (fuel - 1) st prim
         in (IrEffThunk fam ctor ty arity (firstOf p), secondOf p)
-      _ => (ir, st)
+      IrVar _ => (ir, st)
+      IrGlobal _ => (ir, st)
+      IrCtor _ _ _ _ => (ir, st)
+      IrRecord _ _ _ => (ir, st)
+      IrProj _ _ _ _ => (ir, st)
+      IrRecUpd _ _ _ _ => (ir, st)
+      IrRt _ => (ir, st)
+      IrRtApp _ _ => (ir, st)
+      IrCast _ _ _ => (ir, st)
+      IrInt _ => (ir, st)
+      IrStr _ => (ir, st)
+      IrBool _ => (ir, st)
+      IrFloatLit _ => (ir, st)
+      IrLet _ _ _ => (ir, st)
+      IrLam _ _ _ => (ir, st)
+      IrApp _ _ _ => (ir, st)
+      IrTail _ => (ir, st)
+      IrIf _ _ _ => (ir, st)
+      IrCase _ _ _ _ => (ir, st)
+      IrNatCase _ _ _ _ _ => (ir, st)
+      IrConcatMany _ => (ir, st)
+      IrEffThunk _ _ _ _ _ => (ir, st)
+      IrEffBind _ _ _ => (ir, st)
 
 rwList : Int -> Sp -> List Ir -> (List Ir, Sp)
 rwList _ st [] = ([], st)

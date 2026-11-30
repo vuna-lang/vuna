@@ -306,7 +306,27 @@ genI64 fuel st ir =
       IrNatCase scrut fresh z s c => genNatCase (fuel - 1) st scrut z s c
       IrApp _ _ _ => genAppI64 (fuel - 1) st ir
       IrGlobal _ => genAppI64 (fuel - 1) st ir
-      _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrVar _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrCtor _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrRecord _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrProj _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrRecUpd _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrRt _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrRtApp _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrCast _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrInt _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrStr _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrBool _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrFloatLit _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrLet _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrLam _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrTail _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrIf _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrCase _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrNatCase _ _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrConcatMany _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrEffThunk _ _ _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
+      IrEffBind _ _ _ => unboxGenerated (genAnyrefFuel fuel st ir)
 
 genAnyrefFuel : Int -> GenState -> Ir -> Result (List Instr, GenState)
 genAnyrefFuel fuel st ir = genAnyref (fuel - 1) (noTail st) ir
@@ -572,7 +592,29 @@ genApp fuel st ir =
                 x :: rest => genExpr (fuel - 1) st (Synthetic.applyAllIr x rest)
             else
               genRtApp (fuel - 1) st s args
-          _ => genApplyValue (fuel - 1) st head args
+          IrVar _ => genApplyValue (fuel - 1) st head args
+          IrGlobal _ => genApplyValue (fuel - 1) st head args
+          IrCtor _ _ _ _ => genApplyValue (fuel - 1) st head args
+          IrRecord _ _ _ => genApplyValue (fuel - 1) st head args
+          IrProj _ _ _ _ => genApplyValue (fuel - 1) st head args
+          IrRecUpd _ _ _ _ => genApplyValue (fuel - 1) st head args
+          IrRt _ => genApplyValue (fuel - 1) st head args
+          IrRtApp _ _ => genApplyValue (fuel - 1) st head args
+          IrCast _ _ _ => genApplyValue (fuel - 1) st head args
+          IrInt _ => genApplyValue (fuel - 1) st head args
+          IrStr _ => genApplyValue (fuel - 1) st head args
+          IrBool _ => genApplyValue (fuel - 1) st head args
+          IrFloatLit _ => genApplyValue (fuel - 1) st head args
+          IrLet _ _ _ => genApplyValue (fuel - 1) st head args
+          IrLam _ _ _ => genApplyValue (fuel - 1) st head args
+          IrApp _ _ _ => genApplyValue (fuel - 1) st head args
+          IrTail _ => genApplyValue (fuel - 1) st head args
+          IrIf _ _ _ => genApplyValue (fuel - 1) st head args
+          IrCase _ _ _ _ => genApplyValue (fuel - 1) st head args
+          IrNatCase _ _ _ _ _ => genApplyValue (fuel - 1) st head args
+          IrConcatMany _ => genApplyValue (fuel - 1) st head args
+          IrEffThunk _ _ _ _ _ => genApplyValue (fuel - 1) st head args
+          IrEffBind _ _ _ => genApplyValue (fuel - 1) st head args
 
 -- | 别名叶子作为调用目标时的运行时 arity 与 WAT 函数名（非 `RtFunc` 时为 `Nothing` / 0）。
 aliasLeafArity : String -> Int

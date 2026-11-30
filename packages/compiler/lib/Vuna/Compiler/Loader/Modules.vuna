@@ -729,7 +729,14 @@ isCtorTargetInDecls mname target dprefix cname (d :: rest) =
         && anyCtorNamed cname ctors || isCtorTargetInDecls mname target dprefix cname rest
     DRecord dname params fields derivings viaField repr lin sp =>
       isMangled mname dname target || isCtorTargetInDecls mname target dprefix cname rest
-    _ => isCtorTargetInDecls mname target dprefix cname rest
+    DData _ _ _ _ _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DAxiom _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DExtern _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DSig _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DRecord _ _ _ _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DTrait _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DInstance _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
 
 anyCtorNamed : String -> List Ctor -> Bool
 anyCtorNamed cname [] = False

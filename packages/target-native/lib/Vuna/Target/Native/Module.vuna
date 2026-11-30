@@ -861,7 +861,29 @@ knownCalleeFuel fuel defs known ir =
       IrApp _ _ _ =>
         case flattenApp ir of
           (head, args) => partialCallee (knownCalleeFuel (fuel - 1) defs known head) (length args)
-      _ => Nothing
+      IrVar _ => Nothing
+      IrGlobal _ => Nothing
+      IrCtor _ _ _ _ => Nothing
+      IrRecord _ _ _ => Nothing
+      IrProj _ _ _ _ => Nothing
+      IrRecUpd _ _ _ _ => Nothing
+      IrRt _ => Nothing
+      IrRtApp _ _ => Nothing
+      IrCast _ _ _ => Nothing
+      IrInt _ => Nothing
+      IrStr _ => Nothing
+      IrBool _ => Nothing
+      IrFloatLit _ => Nothing
+      IrLet _ _ _ => Nothing
+      IrLam _ _ _ => Nothing
+      IrApp _ _ _ => Nothing
+      IrTail _ => Nothing
+      IrIf _ _ _ => Nothing
+      IrCase _ _ _ _ => Nothing
+      IrNatCase _ _ _ _ _ => Nothing
+      IrConcatMany _ => Nothing
+      IrEffThunk _ _ _ _ _ => Nothing
+      IrEffBind _ _ _ => Nothing
 
 lookupKnown : Int -> List (Int, KnownCallee) -> Maybe KnownCallee
 lookupKnown _ [] = Nothing
@@ -902,7 +924,29 @@ globalCallee fuel defs name =
                 IrApp _ _ _ =>
                   case flattenApp (stripTail b) of
                     (h, args) => partialCallee (knownCalleeFuel (fuel - 1) defs [] h) (length args)
-                _ => Nothing
+                IrVar _ => Nothing
+                IrGlobal _ => Nothing
+                IrCtor _ _ _ _ => Nothing
+                IrRecord _ _ _ => Nothing
+                IrProj _ _ _ _ => Nothing
+                IrRecUpd _ _ _ _ => Nothing
+                IrRt _ => Nothing
+                IrRtApp _ _ => Nothing
+                IrCast _ _ _ => Nothing
+                IrInt _ => Nothing
+                IrStr _ => Nothing
+                IrBool _ => Nothing
+                IrFloatLit _ => Nothing
+                IrLet _ _ _ => Nothing
+                IrLam _ _ _ => Nothing
+                IrApp _ _ _ => Nothing
+                IrTail _ => Nothing
+                IrIf _ _ _ => Nothing
+                IrCase _ _ _ _ => Nothing
+                IrNatCase _ _ _ _ _ => Nothing
+                IrConcatMany _ => Nothing
+                IrEffThunk _ _ _ _ _ => Nothing
+                IrEffBind _ _ _ => Nothing
 
 -- | 已知闭包被部分应用后的剩余 arity（与 `rt_apply` 的 shim 同口径）；不是部分应用时未知。
 partialCallee : Maybe KnownCallee -> Int -> Maybe KnownCallee
@@ -1131,7 +1175,29 @@ floatTree st (x :: rest) ir =
     IrRtApp sym args => if isFloatBin sym then floatTreeBin st (x :: rest) sym args else Nothing
     IrApp _ f a => floatTreeApp st (x :: rest) f a
     IrIf c t e => floatTreeCond st (x :: rest) c t e
-    _ => Nothing
+    IrVar _ => Nothing
+    IrGlobal _ => Nothing
+    IrCtor _ _ _ _ => Nothing
+    IrRecord _ _ _ => Nothing
+    IrProj _ _ _ _ => Nothing
+    IrRecUpd _ _ _ _ => Nothing
+    IrRt _ => Nothing
+    IrRtApp _ _ => Nothing
+    IrCast _ _ _ => Nothing
+    IrInt _ => Nothing
+    IrStr _ => Nothing
+    IrBool _ => Nothing
+    IrFloatLit _ => Nothing
+    IrLet _ _ _ => Nothing
+    IrLam _ _ _ => Nothing
+    IrApp _ _ _ => Nothing
+    IrTail _ => Nothing
+    IrIf _ _ _ => Nothing
+    IrCase _ _ _ _ => Nothing
+    IrNatCase _ _ _ _ _ => Nothing
+    IrConcatMany _ => Nothing
+    IrEffThunk _ _ _ _ _ => Nothing
+    IrEffBind _ _ _ => Nothing
 
 floatTreeBin : FGen -> List Int -> String -> List Ir -> Maybe (Int, List Instr, List Int)
 floatTreeBin st pool sym [a, b] =
@@ -2496,7 +2562,95 @@ genApp fuel st isTail ir =
               genRtValueCall (fuel - 1) st isTail s args
           -- 动态 head：构造点已知（lambda / 顶层函数 / 运行时叶子 / 它们的部分应用）时
           -- 直接调用；其余求值成闭包后交给 `rt_apply`（饱和 / 部分 / 过度统一处理）。
-          _ =>
+          IrVar _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrGlobal _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrCtor _ _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrRecord _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrProj _ _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrRecUpd _ _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrRt _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrRtApp _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrCast _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrInt _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrStr _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrBool _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrFloatLit _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrLet _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrLam _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrApp _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrTail _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrIf _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrCase _ _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrNatCase _ _ _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrConcatMany _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrEffThunk _ _ _ _ _ =>
+            case knownCalleeOf st.fgDefs st.fgKnown head of
+              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrEffBind _ _ _ =>
             case knownCalleeOf st.fgDefs st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args

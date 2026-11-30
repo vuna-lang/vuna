@@ -1410,7 +1410,24 @@ injectDictGoFuel fuel defName dName appPos depth t =
       TRecord name args => TRecord name (map (\p => (injectDictGoFuel (fuel - 1) defName dName appPos depth (firstOf p), secondOf p)) args)
       TCase scrut alts => TCase (injectDictGoFuel (fuel - 1) defName dName appPos depth scrut) (map (\alt => injectAltGoFuel (fuel - 1) defName dName appPos depth alt) alts)
       TIf c th el => TIf (injectDictGoFuel (fuel - 1) defName dName appPos depth c) (injectDictGoFuel (fuel - 1) defName dName appPos depth th) (injectDictGoFuel (fuel - 1) defName dName appPos depth el)
-      _ => t
+      TVar _ _ _ => t
+      TMeta _ => t
+      TGlobal _ => t
+      TType _ => t
+      TPi _ _ _ _ _ => t
+      TLam _ _ _ _ _ => t
+      TApp _ _ _ => t
+      TCon _ _ => t
+      TMk _ _ => t
+      TCase _ _ => t
+      TProj _ _ _ _ _ => t
+      TRecUpd _ _ _ _ _ => t
+      TInt _ => t
+      TStr _ => t
+      TBool _ => t
+      TIf _ _ _ => t
+      TFloat _ => t
+      TRecord _ _ => t
 
 export injectAltGo : String -> String -> Int -> Int -> CaseAlt -> CaseAlt
 injectAltGo defName dName appPos depth alt =
@@ -1680,7 +1697,13 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
           case pat of
             PVar pname psp => bindOnePatternFuel (fuel - 1) globals ctx ec rig pname rest body dom clo (spanAtName pname (nodeRefSpan psp)) sp
             PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ec rig "_" rest body dom clo (nodeRefSpan psp) sp
-            _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+            PVar _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+            PAs _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+            PWild _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+            PCon _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+            PInt _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+            PStr _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+            PRecord _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
       _ => tcErr0 sp DefMoreParams
 
 bindOnePatternFuel : Int -> List (String, Term) -> Ctx -> Ec -> Rig -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)

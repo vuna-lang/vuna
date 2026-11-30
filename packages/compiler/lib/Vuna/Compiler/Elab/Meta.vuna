@@ -313,7 +313,14 @@ collectDataDecls (d :: rest) acc =
     -- record 声明直接进 `elabDatas` 精化（不再先降级成 DData）。
     DRecord dname params fields derivings viaField repr lin sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
-    _ => collectDataDecls rest acc
+    DData _ _ _ _ _ _ _ _ _ => collectDataDecls rest acc
+    DAxiom _ _ _ => collectDataDecls rest acc
+    DExtern _ _ _ _ => collectDataDecls rest acc
+    DSig _ _ _ _ => collectDataDecls rest acc
+    DFun _ _ _ _ => collectDataDecls rest acc
+    DRecord _ _ _ _ _ _ _ _ => collectDataDecls rest acc
+    DTrait _ _ _ _ _ => collectDataDecls rest acc
+    DInstance _ _ _ _ => collectDataDecls rest acc
 
 -- 绑到实际族上。
 export dataNamesOf : List Decl -> List String
@@ -322,7 +329,14 @@ dataNamesOf (d :: rest) =
   case d of
     DData dname params kind ctors derivings viaField repr lin sp => dname :: dataNamesOf rest
     DRecord dname params fields derivings viaField repr lin sp => dname :: dataNamesOf rest
-    _ => dataNamesOf rest
+    DData _ _ _ _ _ _ _ _ _ => dataNamesOf rest
+    DAxiom _ _ _ => dataNamesOf rest
+    DExtern _ _ _ _ => dataNamesOf rest
+    DSig _ _ _ _ => dataNamesOf rest
+    DFun _ _ _ _ => dataNamesOf rest
+    DRecord _ _ _ _ _ _ _ _ => dataNamesOf rest
+    DTrait _ _ _ _ _ => dataNamesOf rest
+    DInstance _ _ _ _ => dataNamesOf rest
 
 export nonEmpty : List a -> Bool
 nonEmpty [] = False
@@ -444,7 +458,20 @@ expectedFamilyOfFuel fuel ec v =
     case forceVal ec v of
       VNeutral (NGlobal fam args) => Just fam
       VPi name implicit rig dom clo => expectedFamilyOfFuel (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_over" 0 [])))
-      _ => Nothing
+      VType _ => Nothing
+      VPi _ _ _ _ _ => Nothing
+      VLam _ _ _ => Nothing
+      VNeutral _ => Nothing
+      VMeta _ _ => Nothing
+      VApp _ _ => Nothing
+      VCon _ _ => Nothing
+      VCase _ _ => Nothing
+      VProj _ _ _ _ _ => Nothing
+      VInt _ => Nothing
+      VStr _ => Nothing
+      VBool _ => Nothing
+      VIf _ _ _ => Nothing
+      VFloat _ => Nothing
 
 -- | 重载构造子候选集拼成诊断文本（逗号分隔的显示名）。
 overCandidatesText : List String -> String
@@ -787,7 +814,20 @@ isImplicitDomain ctx ec dom =
       -- 高阶 kind 形态（`{p : a -> Type}`）：域本身是「类型构造子的 kind」也放行；
       -- 值层函数类型（`a -> b`，cod 不是宇宙）仍拒绝。
       VPi _ _ _ d clo => isKindWithCtx ctx ec (forceVal ec dom)
-      _ => False
+      VType _ => False
+      VPi _ _ _ _ _ => False
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
 
 -- 隐式 binder 的 rig：String 实例名是运行时值（RigOmega），其余隐式仍 Rig0。
 -- （`piBinderRig` 只用于显式 binder；隐式 binder 的 Pi rig 在 `inferPiFuel` 里由这里给出。）
@@ -836,7 +876,20 @@ isKindWithCtxFuel fuel ctx ec v =
     case forceVal ec v of
       VType l => True
       VPi _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure clo (VNeutral (NVar "kind" 0 [])))
-      _ => False
+      VType _ => False
+      VPi _ _ _ _ _ => False
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
 
 -- 值是不是「类型/类型构造子」（可以当 kind 的域）。
 -- 中性类型变量（`a : Type`）与类型构造子变量（`f : Type -> Type`）算；`n : Nat` 这类
@@ -858,7 +911,20 @@ isTypeLikeWithCtx fuel ctx ec v =
           NGlobal g sp => isDataHead (ecDatas ec) v
           _ => False
       VMeta m sp => True
-      _ => False
+      VType _ => False
+      VPi _ _ _ _ _ => False
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
 
 export ctxItemAt : Int -> List (String, Term) -> Maybe (String, Term)
 ctxItemAt i [] = Nothing
@@ -975,7 +1041,18 @@ valueOpaqueGo fuel forceV metaOpaque outerNVar headOpaque depth famLevels v =
         in valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels dom || valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque (depth + 1) fam2 (applyClosure clo (VNeutral (NVar name depth [])))
       -- 类型族展开后卡住的形态（VCase/VIf 悬挂在中性值上）、以及不可能出现在类型位置
       -- 的构造子/字面量：都不可命名。
-      _ => True
+      VPi _ _ _ _ _ => True
+      VLam _ _ _ => True
+      VNeutral _ => True
+      VApp _ _ => True
+      VCon _ _ => True
+      VCase _ _ => True
+      VProj _ _ _ _ _ => True
+      VInt _ => True
+      VStr _ => True
+      VBool _ => True
+      VIf _ _ _ => True
+      VFloat _ => True
 
 valueOpaqueTypeSpine : Int -> (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> List Value -> Bool
 valueOpaqueTypeSpine fuel forceV metaOpaque outerNVar headOpaque depth famLevels sp =
@@ -1125,7 +1202,20 @@ isLinearTypeFuel fuel ec v =
           NGlobal g sp => dataLinearName ec g
           NVar name lvl sp => False
       VCon c args => ctorLinearName ec c
-      _ => False
+      VType _ => False
+      VPi _ _ _ _ _ => False
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
 
 anyLinearVals : Int -> Ec -> List Value -> Bool
 anyLinearVals fuel ec [] = False
@@ -1218,7 +1308,20 @@ isTypeLayerValueFuel fuel v =
     case v of
       VType l => True
       VPi pname implicit rig dom clo => isTypeLayerValueFuel (fuel - 1) dom && isTypeLayerValueFuel (fuel - 1) (applyClosure clo (VNeutral (NVar pname 0 [])))
-      _ => False
+      VType _ => False
+      VPi _ _ _ _ _ => False
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
 
 export isDataHead : List DtData -> Value -> Bool
 isDataHead datas (VNeutral n) =

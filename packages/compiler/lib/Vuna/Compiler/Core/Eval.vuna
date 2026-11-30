@@ -151,7 +151,17 @@ applyValueFuel fuel f a =
       VNeutral (NGlobal g [x]) => if g == primEraseName then applyValueFuel (fuel - 1) x a else VNeutral (spineAppend (NGlobal g [x]) a)
       VNeutral n => VNeutral (spineAppend n a)
       VMeta m sp => VMeta m (append sp [a])
-      _ => VApp f a
+      VType _ => VApp f a
+      VPi _ _ _ _ _ => VApp f a
+      VApp _ _ => VApp f a
+      VCon _ _ => VApp f a
+      VCase _ _ => VApp f a
+      VProj _ _ _ _ _ => VApp f a
+      VInt _ => VApp f a
+      VStr _ => VApp f a
+      VBool _ => VApp f a
+      VIf _ _ _ => VApp f a
+      VFloat _ => VApp f a
 
 export applyClosure : Closure -> Value -> Value
 applyClosure (Closure env body) v = eval (v :: env) body
@@ -200,7 +210,17 @@ force defs sols fuel v =
           VLam name rig clo => force defs sols (fuel - 1) (applyClosure clo a)
           VMeta m sp => force defs sols (fuel - 1) (VMeta m (append sp [a]))
           VNeutral n => force defs sols (fuel - 1) (VNeutral (spineAppend n a))
-          _ => VApp f2 a
+          VType _ => VApp f2 a
+          VPi _ _ _ _ _ => VApp f2 a
+          VApp _ _ => VApp f2 a
+          VCon _ _ => VApp f2 a
+          VCase _ _ => VApp f2 a
+          VProj _ _ _ _ _ => VApp f2 a
+          VInt _ => VApp f2 a
+          VStr _ => VApp f2 a
+          VBool _ => VApp f2 a
+          VIf _ _ _ => VApp f2 a
+          VFloat _ => VApp f2 a
       VNeutral n =>
         case n of
           NGlobal g sp =>
@@ -214,7 +234,15 @@ force defs sols fuel v =
                   Just v2 => force defs sols (fuel - 1) v2
                   Nothing => v
           _ => v
-      _ => v
+      VType _ => v
+      VPi _ _ _ _ _ => v
+      VLam _ _ _ => v
+      VCon _ _ => v
+      VInt _ => v
+      VStr _ => v
+      VBool _ => v
+      VIf _ _ _ => v
+      VFloat _ => v
 
 -- ---------------------------------------------------------------
 export asInt : Value -> Maybe Int
@@ -594,7 +622,13 @@ valueEqFuel fuel a b =
         case b of
           VNeutral nb => neutralEqFuel (fuel - 1) na nb
           _ => Just False
-      _ => Nothing
+      VPi _ _ _ _ _ => Nothing
+      VLam _ _ _ => Nothing
+      VMeta _ _ => Nothing
+      VApp _ _ => Nothing
+      VCase _ _ => Nothing
+      VProj _ _ _ _ _ => Nothing
+      VIf _ _ _ => Nothing
 
 neutralEqFuel : Int -> Neutral -> Neutral -> Maybe Bool
 neutralEqFuel fuel (NGlobal ga spa) nb =
@@ -928,7 +962,14 @@ normalizeFuel fuel defs sols evalFuel v =
       VIf c th el => normalizeIfFuel (fuel - 1) defs sols evalFuel c th el
       VCase scrut alts => normalizeCaseFuel (fuel - 1) defs sols evalFuel scrut alts
       VProj base c tele i fi => normalizeProjFuel (fuel - 1) defs sols evalFuel base c tele i fi
-      other => other
+      other@(VType _) => other
+      other@(VPi _ _ _ _ _) => other
+      other@(VLam _ _ _) => other
+      other@(VMeta _ _) => other
+      other@(VInt _) => other
+      other@(VStr _) => other
+      other@(VBool _) => other
+      other@(VFloat _) => other
 
 -- case 正规化：scrutinee 归约到构造子就走该分支并继续正规化（分支体里可能还有
 -- case——嵌套模式展开出来的内层匹配就是这种形态）；否则只正规化 scrutinee、保持卡住。
@@ -1157,7 +1198,16 @@ showValueAt depth v =
       case natCtorInt c args of
         Just n => strFromInt n
         Nothing => showTerm (quote depth v)
-    _ => showTerm (quote depth v)
+    VPi _ _ _ _ _ => showTerm (quote depth v)
+    VLam _ _ _ => showTerm (quote depth v)
+    VApp _ _ => showTerm (quote depth v)
+    VCase _ _ => showTerm (quote depth v)
+    VProj _ _ _ _ _ => showTerm (quote depth v)
+    VInt _ => showTerm (quote depth v)
+    VStr _ => showTerm (quote depth v)
+    VBool _ => showTerm (quote depth v)
+    VIf _ _ _ => showTerm (quote depth v)
+    VFloat _ => showTerm (quote depth v)
 
 export showValue : Value -> String
 showValue v = showValueAt 0 v

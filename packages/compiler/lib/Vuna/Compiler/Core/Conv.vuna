@@ -63,7 +63,12 @@ fastSame a b =
       case b of
         VApp f2 x2 => if isNatLikeValue a && isNatLikeValue b then sameNatValue a b else False
         _ => False
-    _ => False
+    VPi _ _ _ _ _ => False
+    VLam _ _ _ => False
+    VMeta _ _ => False
+    VCase _ _ => False
+    VProj _ _ _ _ _ => False
+    VIf _ _ _ => False
 
 -- ---------------------------------------------------------------
 -- D24：Nat 字面量链的判等与 fuel 派生
@@ -102,7 +107,17 @@ natFoldGo fuel v =
           NGlobal c sp => natFoldArgs (fuel - 1) c sp
           _ => Nothing
       VApp f a => natFoldApplied (fuel - 1) f a
-      _ => Nothing
+      VType _ => Nothing
+      VPi _ _ _ _ _ => Nothing
+      VLam _ _ _ => Nothing
+      VMeta _ _ => Nothing
+      VCase _ _ => Nothing
+      VProj _ _ _ _ _ => Nothing
+      VInt _ => Nothing
+      VStr _ => Nothing
+      VBool _ => Nothing
+      VIf _ _ _ => Nothing
+      VFloat _ => Nothing
 
 natFoldArgs : Int -> String -> List Value -> Maybe Int
 natFoldArgs fuel c args =
@@ -186,7 +201,17 @@ natPrefixGo fuel v =
               0
           _ => 0
       VApp f a => if isNatLikeHead f then 1 + natPrefixGo (fuel - 1) a else 0
-      _ => 0
+      VType _ => 0
+      VPi _ _ _ _ _ => 0
+      VLam _ _ _ => 0
+      VMeta _ _ => 0
+      VCase _ _ => 0
+      VProj _ _ _ _ _ => 0
+      VInt _ => 0
+      VStr _ => 0
+      VBool _ => 0
+      VIf _ _ _ => 0
+      VFloat _ => 0
 
 -- ---------------------------------------------------------------
 -- conv fuel 派生
@@ -213,7 +238,17 @@ convNatNear v =
           NGlobal g sp => natPrefixMax sp
           NVar name lvl sp => natPrefixMax sp
       VApp f a => if isNatLikeValue a then natPrefixDepth a else 0
-      _ => 0
+      VType _ => 0
+      VPi _ _ _ _ _ => 0
+      VLam _ _ _ => 0
+      VMeta _ _ => 0
+      VCase _ _ => 0
+      VProj _ _ _ _ _ => 0
+      VInt _ => 0
+      VStr _ => 0
+      VBool _ => 0
+      VIf _ _ _ => 0
+      VFloat _ => 0
 
 natPrefixMax : List Value -> Int
 natPrefixMax [] = 0
@@ -384,7 +419,18 @@ convBothFuel fuel defs sols depth a b =
         case b of
           VNeutral n2 => if isNatLikeValue a && isNatLikeValue b then convNatNeutral fuel defs sols depth n n2 a b else convNeutralFuel (fuel - 1) defs sols depth n n2 a b
           VLam name2 rig2 clo2 => etaLeftFuel (fuel - 1) defs sols depth a name2 clo2
-          _ => mismatchAt depth a b
+          VType _ => mismatchAt depth a b
+          VPi _ _ _ _ _ => mismatchAt depth a b
+          VMeta _ _ => mismatchAt depth a b
+          VApp _ _ => mismatchAt depth a b
+          VCon _ _ => mismatchAt depth a b
+          VCase _ _ => mismatchAt depth a b
+          VProj _ _ _ _ _ => mismatchAt depth a b
+          VInt _ => mismatchAt depth a b
+          VStr _ => mismatchAt depth a b
+          VBool _ => mismatchAt depth a b
+          VIf _ _ _ => mismatchAt depth a b
+          VFloat _ => mismatchAt depth a b
       VInt n =>
         case b of
           VInt m => if n == m then OkC sols else mismatchAt depth a b
@@ -428,7 +474,7 @@ convBothFuel fuel defs sols depth a b =
         case b of
           VIf c2 th2 el2 => Vuna.Compiler.Base.Common.bind (convFuel (fuel - 1) defs sols depth c c2) (\sols2 => Vuna.Compiler.Base.Common.bind (convFuel (fuel - 1) defs sols2 depth th th2) (\sols3 => convFuel (fuel - 1) defs sols3 depth el el2))
           _ => mismatchAt depth a b
-      _ => mismatchAt depth a b
+      VMeta _ _ => mismatchAt depth a b
 
 etaLeftFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> Closure -> Check Sols
 etaLeftFuel fuel defs sols depth a name clo =
@@ -611,8 +657,63 @@ convBranchFuel fuel pairs defs sols depth a b =
         case b2 of
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           VCase scrut2 alts2 => convCasePairFuel (fuel - 1) (stuckPairCons depth sols a b pairs) defs sols depth scrut alts scrut2 alts2
-          _ => mismatchAt depth a2 b2
-      _ =>
+          VType _ => mismatchAt depth a2 b2
+          VPi _ _ _ _ _ => mismatchAt depth a2 b2
+          VLam _ _ _ => mismatchAt depth a2 b2
+          VNeutral _ => mismatchAt depth a2 b2
+          VApp _ _ => mismatchAt depth a2 b2
+          VCon _ _ => mismatchAt depth a2 b2
+          VProj _ _ _ _ _ => mismatchAt depth a2 b2
+          VInt _ => mismatchAt depth a2 b2
+          VStr _ => mismatchAt depth a2 b2
+          VBool _ => mismatchAt depth a2 b2
+          VIf _ _ _ => mismatchAt depth a2 b2
+          VFloat _ => mismatchAt depth a2 b2
+      VType _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VPi _ _ _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VLam _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VNeutral _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VApp _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VCon _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VProj _ _ _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VInt _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VStr _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VBool _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VIf _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VFloat _ =>
         case b2 of
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 b2
@@ -867,7 +968,18 @@ solveMetaHoLegacyFuel fuel defs sols depth m sp rhs =
           NGlobal g args => solveMetaHeadLegacyFuel (fuel - 1) defs sols depth m sp (VNeutral n) (VNeutral (NGlobal g [])) args
           NVar name level args => solveMetaHeadLegacyFuel (fuel - 1) defs sols depth m sp (VNeutral n) (VNeutral (NVar name level [])) args
           _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
-      _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VType _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VPi _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VLam _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VApp _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VCon _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VCase _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VProj _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VInt _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VStr _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VBool _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VIf _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VFloat _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
 
 solveMetaHeadLegacyFuel : Int -> HashMap String Term -> Sols -> Int -> Int -> List Value -> Value -> Value -> List Value -> Check Sols
 solveMetaHeadLegacyFuel fuel defs sols depth m sp whole headVal args =

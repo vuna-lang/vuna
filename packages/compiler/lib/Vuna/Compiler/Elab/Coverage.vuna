@@ -117,7 +117,11 @@ specializeRow ar cname (p :: ps) =
     PCon c subs _ => if c == cname then [append subs ps] else []
     PVar _ _ => [append (wilds ar) ps]
     PWild _ => [append (wilds ar) ps]
-    _ => []
+    PAs _ _ _ => []
+    PCon _ _ _ => []
+    PInt _ _ => []
+    PStr _ _ => []
+    PRecord _ _ _ => []
 
 hasNilRow : List (List Pat) -> Bool
 hasNilRow [] = False
@@ -394,7 +398,11 @@ clauseCoverWith (Just (ctors, reachable)) table fuel rows qs =
           case patHead q of
             PVar _ _ => clauseCoverRootReach ctors reachable table fuel2 rows qsRest
             PWild _ => clauseCoverRootReach ctors reachable table fuel2 rows qsRest
-            _ => clauseCover table fuel rows qs
+            PAs _ _ _ => clauseCover table fuel rows qs
+            PCon _ _ _ => clauseCover table fuel rows qs
+            PInt _ _ => clauseCover table fuel rows qs
+            PStr _ _ => clauseCover table fuel rows qs
+            PRecord _ _ _ => clauseCover table fuel rows qs
 
 -- 模式节点数（每个 `Pat` 节点计 1；构造子子模式 / record 字段递归）。
 patNodes : Pat -> Int
