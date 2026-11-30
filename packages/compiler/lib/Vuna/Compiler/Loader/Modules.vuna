@@ -9,8 +9,11 @@ import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Base.Diagnostics.Loader
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Rn
+import Vuna.Compiler.Base.Hash
+import Vuna.Compiler.Loader.Closure
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
+import Base.Data.Sort as Sort
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Lexer
 import Base.Trait.Eq as Eq
@@ -766,3 +769,32 @@ isCtorCanonical mname dname cname target =
     == 46
     && sliceEq 0 mname 0 target lm
     && sliceEq 0 dname (lm + 1) target ld && sliceEq 0 cname (second + 1) target lc
+
+-- ---------------------------------------------------------------
+-- 模块顺序（精化与 codegen 的唯一来源）
+-- ---------------------------------------------------------------
+-- 模块表在 Loader 里是「依赖者在前」的反序（`loadAll` 每加载完一个模块就前插）；
+-- 增量路径还会把预置模块（依赖包 / 干净的包内模块）留在尾部。两种形态合起来**不保证**
+-- 是拓扑序：干净模块可能排在它依赖的外部模块之前。所以模块顺序不能靠 reverse 列表，
+-- 只能按 import 图重算。
+--
+-- 同层（互不依赖、或同在环上）的先后必须与加载路径、缓存状态无关：先按 (内容键, 名字)
+-- 排成全序，再过一遍 DFS 后序。同一模块集合因此在任何缓存状态下得到同一份顺序，进而
+-- 同一份单元 key / split 串接顺序 / build.sh 分层。
+export moduleTopoDeps : Module -> List String
+moduleTopoDeps m = importModuleNames (moduleAllImportsOf m)
+
+export moduleOrderLess : Module -> Module -> Bool
+moduleOrderLess a b =
+  let
+    ka = contentKey (moduleNameOf a)
+    kb = contentKey (moduleNameOf b)
+  in if ka /= kb then ka < kb else moduleNameOf a <= moduleNameOf b
+
+-- | 依赖在前（外部依赖也在前，跨包/同包一视同仁）。
+export moduleTopoOrder : List Module -> List Module
+moduleTopoOrder mods = topoOrderBy moduleNameOf moduleTopoDeps (Sort.sortBy moduleOrderLess mods)
+
+-- | 模块顺序下逐模块拼接声明：依赖模块在前，入口声明放最后。DT 精化要求定义先于使用。
+export moduleTopoDecls : List Decl -> List Module -> List Decl
+moduleTopoDecls entryDecls mods = append (concatMap moduleDeclsOf (moduleTopoOrder mods)) entryDecls

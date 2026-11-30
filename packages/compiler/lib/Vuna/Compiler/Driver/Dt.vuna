@@ -70,11 +70,10 @@ export record CheckedPackage(..) where
   -- 本次检查产生的 warning（loader 的 unused-import + Elab 的 Ec.ecWarnings）。
   checkedWarnings : List Diagnostic
 
--- 项目声明的拼接顺序：Loader 的 modules 列表是「依赖在前」的**反序**（依赖者先
--- 出现，被依赖者靠后），DT 精化要求定义先于使用，因此先 reverse modules 再逐模块
--- 拼接，入口声明放最后。
+-- 项目声明的拼接顺序：模块按 `Loader.Modules.moduleTopoOrder`（import 图拓扑序）排，
+-- 入口声明放最后。DT 精化要求定义先于使用；模块顺序不随加载路径/缓存状态变化。
 dtProjectDecls : (List Decl, List Module) -> List Decl
-dtProjectDecls parts = append (concatMap moduleDeclsOf (reverse (secondOf parts))) (firstOf parts)
+dtProjectDecls parts = moduleTopoDecls (firstOf parts) (secondOf parts)
 
 -- 可执行包：入口文件 + 依赖模块（模块可见性由上下文的 roots 决定）。
 dtLoad : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List Decl, List Diagnostic))
@@ -203,7 +202,8 @@ dtCheckPartsWithProgram pkg loaded =
 -- 其 DFun 之后立即 seal（定义模块自身也不能展开）。seal 是内部 DAxiom，名字带
 -- `@seal@` 前缀，elabBodies 见到后从 deftbl 移除目标体；体仍留在 ecDefs 供 codegen。
 sealOpaqueDecls : List Module -> List Decl -> List Decl
-sealOpaqueDecls modules entryDecls = append (concatMap sealModule (reverse modules)) entryDecls
+sealOpaqueDecls modules entryDecls =
+  append (concatMap sealModule (moduleTopoOrder modules)) entryDecls
 
 sealModule : Module -> List Decl
 sealModule m =
@@ -440,7 +440,7 @@ replCheckParts start pkgName deps parts =
 replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ModuleIface -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
 replCheckPartsAux start pkgName deps parts ifaces cache =
   let
-    modules = reverse (secondOf parts)
+    modules = moduleTopoOrder (secondOf parts)
     depsOnly = filter (\m => modulePackageOf m /= pkgName) modules
     oursOnly = filter (\m => modulePackageOf m == pkgName) modules
     termAux = concatMap moduleDeclsOf depsOnly
@@ -1073,7 +1073,7 @@ dtCheckOursParts ctx resolved deps =
     parts = secondOf resolved
     loaderWarns = firstOf resolved
     pkgName = contextPackageName ctx
-    modules = reverse (secondOf parts)
+    modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
     depsOnly = filter (\m => modulePackageOf m /= pkgName) modules
     -- 本包声明：本包模块 + 入口声明；依赖模块只作为终止性分析上下文（不精化）。
@@ -1388,7 +1388,7 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
     parts = secondOf resolved
     loaderWarns = firstOf resolved
     pkgName = contextPackageName ctx
-    modules = reverse (secondOf parts)
+    modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
     depsOnly = filter (\m => modulePackageOf m /= pkgName) modules
     cleanNames = moduleNamesOf cleanIfaces
@@ -1670,36 +1670,10 @@ dtCheckPackageIncrementalParts ctx entry depIfaces cleanIfaces =
               OkC checked => OkC (addUnusedWarnsPair (unusedWarnsForPackage ctx) (checked.checkedWarnings, checked))
       )
 
--- codegen 的 split 层要求模块列表按依赖序（外部依赖在前）。增量路径的 loader 列表是
--- 「新加载者前插 + 预置模块在尾」，直接 reverse 会把干净模块排在它们依赖的外部模块
--- 之前；这里显式做一次 DFS 拓扑排序（只依赖 import 名，跨包/同包一视同仁）。
+-- 模块顺序的唯一来源是 `Loader.Modules.moduleTopoOrder`（content-key 起点 + import
+-- DAG 的 DFS 后序）；这里只剩一个 import 名投影给闭包遍历用。
 findModuleNameField : Import -> String
 findModuleNameField i = i.importName
-
-findModuleNamed : List Module -> String -> Maybe Module
-findModuleNamed [] _ = Nothing
-findModuleNamed (m :: rest) name =
-  if moduleNameOf m == name then Just m else findModuleNamed rest name
-
-topoDepsOf : Module -> List String
-topoDepsOf m = map findModuleNameField (append m.moduleImportsOf m.moduleImplicitImportsOf)
-
--- 起点顺序固定：`topoOrderBy` 按输入顺序推进，互不依赖（或同在环上）的模块先后随
--- 输入列表漂移。loader 的列表顺序不是输入的语义（新加载者前插、预置模块在尾），
--- 所以先按 (内容键, 名字) 做全序排序 —— 同一模块集合在任何缓存状态下得到同一份
--- 模块顺序，进而同一份单元 key / split 串接顺序 / build.sh 分层。
-moduleOrderLess : Module -> Module -> Bool
-moduleOrderLess a b =
-  let
-    ka = Vuna.Compiler.Base.Hash.contentKey (moduleNameOf a)
-    kb = Vuna.Compiler.Base.Hash.contentKey (moduleNameOf b)
-  in if ka /= kb then ka < kb else moduleNameOf a <= moduleNameOf b
-
-topoModules : List Module -> List Module
-topoModules mods =
-  let
-    sorted = sortBy moduleOrderLess mods
-  in topoOrderBy moduleNameOf topoDepsOf sorted
 
 -- | 逐模块生成 split 文件。同一输入命中 `views/bin` 时不会走到这里；未命中时整包重跑
 -- 生成，不做单元级复用。
@@ -1714,7 +1688,7 @@ splitGenerate ctx moduleParts entryDecls prog printResult extraDefLocs =
 dtGenerateIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> CheckedPackage -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
 dtGenerateIncremental ctx entry parts checked printResult extraDefLocs =
   let
-    modules = topoModules (secondOf parts)
+    modules = moduleTopoOrder (secondOf parts)
     moduleParts = map (\m => (moduleNameOf m, moduleDeclsOf m)) modules
   in do
     filesR <-
@@ -1784,7 +1758,7 @@ closureGo fuel mods visited (n :: rest) =
   else if memName n visited then
     closureGo fuel mods visited rest
   else
-    case findModuleNamed mods n of
+    case findModule mods n of
       Nothing => closureGo (fuel - 1) mods (n :: visited) rest
       Just m => closureGo (fuel - 1) mods (n :: visited) (append rest (importsOfModuleNames m))
 
@@ -1986,7 +1960,7 @@ dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nE
 dtSplitPartsOursWith ctx entry parts deps printResult extraDefLocs =
   let
     pkgName = contextPackageName ctx
-    modules = reverse (secondOf parts)
+    modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
     depsOnly = filter (\m => modulePackageOf m /= pkgName) modules
     allDecls = append (concatMap moduleDeclsOf ours) (firstOf parts)
@@ -2036,11 +2010,10 @@ dtSplitProjectParts ctx entry printResult =
         let
           parts = secondOf resolved
           loaderWarns = firstOf resolved
-          -- 与增量路径一致：用 import 图的拓扑序，而不是 loader 的加载序。
-          -- 加载序是「依赖者先出现」的反序；`reverse` 只在模块名恰好也按依赖排序时成立，
-          -- `Wasm.Module -> Wasm.Runtime` 这类「字母序逆着依赖」的模块会让 split 的
-          -- 依赖序校验失败。`topoModules` 直接吃 `moduleImports` 求 DAG 序。
-          modules = topoModules (secondOf parts)
+          -- 与增量路径一致：模块序只走 `Loader.Modules.moduleTopoOrder`（import 图的
+          -- DAG 后序），不用 loader 的加载序——加载序是「依赖者先出现」的反序，
+          -- `reverse` 只在模块名恰好也按依赖排序时成立。
+          modules = moduleTopoOrder (secondOf parts)
           allDecls = append (concatMap moduleDeclsOf modules) (firstOf parts)
         in case elabProgramFull (allDecls) of
           ErrC e => pure (ErrC e)
