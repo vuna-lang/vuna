@@ -574,18 +574,8 @@ closedTypeArgs (a :: rest) =
         Nothing => Nothing
         Just ts => Just ((t, Rig0) :: ts)
 
--- 单态实例判定：head 实参里没有自由小写名（`Color` / `Int` / `Box Int` 都算单态）。
-instanceMono : Expr -> Bool
-instanceMono e =
-  case exprFreeLower e of
-    [] => True
-    _ => False
-
 isLowerStart : String -> Bool
-isLowerStart n =
-  case strUnpack n of
-    [] => False
-    c :: rest => c >= 97 && c <= 122
+isLowerStart n = isLowerName n
 
 -- 实例 tele：裸变量位置先按类参数 kind 定位（seed），其余变量绑 kind 元变量等实参精化解出。
 -- tele 顺序是自由小写名按出现顺序去重，保留最后一次出现的位置。
