@@ -20,7 +20,7 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
 1. **不跑完整用例做定位**：全量最多留**一个**有上限的基线读数，是最后验收，不是定位手段。
    定位期间禁止「等 15 分钟看它能不能完」。
 2. **小→大**：先让几秒级的小输入跑通，再按 1×/2×/4×/8× 放大，记「规模 → 墙钟」。
-   每档独立进程 + **独立空 `VUNA_STORE`**（§0 第 2 条：只换 `TMPDIR` 不算冷）。
+   每档独立进程 + **独立空 `VUNA_PKG_STATE`**（§0 第 2 条：只换 `TMPDIR` 不算冷）。
 3. **只在能正常退出的 case 上做 profile / 二分**；跑不完的 case 没有读数。
 4. **定位后用同一探针从小到大验收**：每档都量，修前/修后用同一张表、同一窗口。
 5. **报告写清「没跑完 / 没跑」**；超时不是结论。相邻档时间比 ≈ 规模比 ⇒ 线性；
@@ -44,19 +44,16 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
    构建时间（缓存命中 ~10–15 s）不算进任何读数。
    下面所有读数片段都用固定二进制：**测量用固定二进制是对的**（`nix run` 会掺进 nix 求值），
    但要保持同一个二进制跨档比较；非测量的临时检查用 `nix run .#vuna -- <subcommand>` 即可。
-2. **冷 / 热由 `VUNA_STORE` 决定，不由 `TMPDIR` 决定**。devShell 会
-   使用默认根 `~/.vuna/store`（单一根，多 worktree 共享）且已预热；换新 `TMPDIR` 对命中率**没有影响**
-   （实测同一热 store 换 TMPDIR，`check packages/compiler` 仍 73–75 ms）。真冷写法：
+2. **冷 / 热由 `VUNA_PKG_STATE` 决定，不由 `TMPDIR` 决定**。默认状态在包内 `.vuna/`
+   （工作树反复跑过就是热的）；换新 `TMPDIR` 对命中率**没有影响**。真冷写法：
    ```console
-   d=$(mktemp -d /tmp/vp.XXXX); VUNA_STORE=$d/store TMPDIR=$d ./result/bin/vuna check packages/compiler
+   d=$(mktemp -d /tmp/vp.XXXX); VUNA_PKG_STATE=$d/store TMPDIR=$d ./result/bin/vuna check packages/compiler
    ```
-3. **`VUNA_STORE` 未设或为空串 ⇒ 回退 `~/.vuna/store`**（回退链
-   `VUNA_STORE → $XDG_DATA_HOME/vuna/store → ~/.vuna/store → $TMPDIR/vuna-store`）；模块接口在
-   包状态目录（默认包内 `.vuna/iface`，`VUNA_PKG_STATE` 可重定向），只读源码树 / 只读 HOME
-   下会直接 `Sys_error(".../iface/....tmp: Read-only file system")`，给可写的
-   `VUNA_PKG_STATE` 即可。**不要 `unset`、不要传空值**，一律显式给空目录。
+3. **`VUNA_PKG_STATE` 未设 ⇒ 写入包内 `.vuna/`**；`VUNA_PKG_STATE=<dir>` 整体重定向。
+   只读源码树 / 只读 HOME 下会直接 `Sys_error(".../iface/....tmp: Read-only file system")`，
+   给可写目录即可。量冷基准时**显式给一个空目录**，不要依赖包内状态是否已经热过。
 4. **入库的增长率门禁现在自己隔离 store，但「探针测的是不是你要守的那条路径」仍要自己验**。
-   `compiler-growth.sh` / `compiler-growth-pkg.sh` 每档用 `VUNA_STORE=$(mktemp -d)/store`
+   `compiler-growth.sh` / `compiler-growth-pkg.sh` 每档用 `VUNA_PKG_STATE=$(mktemp -d)/store`
    （只隔离 `TMPDIR` 不够：devShell 里会复用调用方的热 store）。
    **更隐蔽的坑**：pkg 门禁若计时「无改动的第二次 check」，子单元全命中，读数只有
    ~20 ms 且与 N 全无关（N=1000/2000/4000 都是 20 ms），门槛永远绿但什么也守不住；
@@ -64,7 +61,7 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
    （231/435/1115/3116 ms）。**读数与 N 无关就是探针失效的信号，先查它，别急着调阈值。**
    本地复现 CI 口径：
    ```console
-   VUNA=$PWD/result/bin/vuna VUNA_STORE=$(mktemp -d) sh nix/checks/compiler-growth.sh _scratch/out
+   VUNA=$PWD/result/bin/vuna VUNA_PKG_STATE=$(mktemp -d) sh nix/checks/compiler-growth.sh _scratch/out
    ```
 5. **`VUNA_LOG=debug` 的膨胀不是常数，负载比开关更响**。冷 `check packages/compiler` 同一窗口交替：
    clean 22.2 s / debug 45.3 s（`user+sys` 21.8 vs 37.7 s），下一轮却 42.5 s / 23.0 s
@@ -88,7 +85,7 @@ for n in 500 1000 2000 4000 8000; do
   while [ $i -le $n ]; do printf 'f%s : Int\nf%s = %s\n' $i $i $i >> $f; i=$((i+1)); done
   best=999999
   for k in 1 2; do d=$(mktemp -d /tmp/vp.XXXX)
-    s=$(date +%s%3N); VUNA_STORE=$d/store TMPDIR=$d ./result/bin/vuna check $f >/dev/null 2>&1
+    s=$(date +%s%3N); VUNA_PKG_STATE=$d/store TMPDIR=$d ./result/bin/vuna check $f >/dev/null 2>&1
     e=$(date +%s%3N); ms=$((e-s)); [ $ms -lt $best ] && best=$ms; rm -rf $d
   done; echo "N=$n $best ms"
 done
@@ -101,7 +98,7 @@ import 闭包；同 slug 读数可横向比，不同 slug 只看增量）。夹�
 mkdir -p _scratch/probe/<slug>/lib _scratch/probe/<slug>/app
 # vuna.toml：[package] name = "probe-<slug>"（只允许 a-z0-9-）
 #            [export] modules = ["<Target>"]；[dependencies] vuna = "../../.."
-VUNA_STORE=$(mktemp -d)/store ./result/bin/vuna check _scratch/probe/<slug>
+VUNA_PKG_STATE=$(mktemp -d)/store ./result/bin/vuna check _scratch/probe/<slug>
 ```
 
 - `[package] name` 非法字符 ⇒ `PKG_InvalidPackageName`（拼接路径进包名是最常见事故）；
@@ -113,7 +110,7 @@ VUNA_STORE=$(mktemp -d)/store ./result/bin/vuna check _scratch/probe/<slug>
 **c) 阶段切分**：`VUNA_OBS` 是当前唯一的结构化阶段通道；别再用临时插 `print` 的老办法。
 
 ```console
-VUNA_OBS=1 VUNA_OBS_DIR=$PWD/_scratch/trace VUNA_STORE=$(mktemp -d)/store ./result/bin/vuna check packages/compiler
+VUNA_OBS=1 VUNA_OBS_DIR=$PWD/_scratch/trace VUNA_PKG_STATE=$(mktemp -d)/store ./result/bin/vuna check packages/compiler
 ./result/bin/vuna dev obs summarize _scratch/trace/vuna-*.jsonl          # 阶段 span
 grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 才有逐定义
   | sed -E 's/.*"dur":([0-9]+).*"def":"([^"]+)".*/\1 \2/' | sort -nr | head -20
@@ -191,7 +188,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 - 探针 `rc=70` 是 `diagInternal`（内部错/不变式，例如 `IC_FuelExhausted`：实测 `case`
   分支 ≥150 触发），**不是**性能结论；别改探针规模「绕开」它。
 - 依赖包接口没落盘时包级探针会退回全量路径（测到的不是增量收尾）：先
-  `VUNA_STORE=... vuna check <dep>` 再测。
+  `VUNA_PKG_STATE=... vuna check <dep>` 再测。
 - **「同一份工作做两遍」的排查入口**：`iface-skip partial ... missing=<模块列表>` 一眼指出
   入口闭包少了哪些导出模块（`packages/compiler/app/Main.vuna` 与 `packages/compiler/vuna.toml` 的
   `[export].modules` 必须全覆盖）；修好后同一处会打印 `iface-write=N/N` +
@@ -202,15 +199,15 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
   `build --no-compile` 的 `diff -r`（本轮的四处改动两者都通过）。
 - `nix run .#vuna-run-tests` 默认用**测试专用根** `~/.vuna/test-store`（suite 会故意截断
   store 里的对象，不能与开发缓存共用）。要量冷读数就直接
-  `VUNA_STORE=$(mktemp -d) ./result/bin/vuna dev suite test/suite.toml`。
+  `VUNA_PKG_STATE=$(mktemp -d) ./result/bin/vuna dev suite test/suite.toml`。
 
 ## 反模式
 
 - 全量 15/40/60 分钟「看它能不能完」：没读数、没定位，只是把超时当时钟。
 - 只报一次「现在快/慢了」而不报增长率表：无法区分噪声、复杂度回退与规模差异。
-- **在 devShell 里不隔离 `VUNA_STORE` 就量冷基准**：量到的是热路径（§0 第 2/4 条）。
-- **只换 `TMPDIR` 就以为换了冷热**；或量「冷」时忘了显式给一个空 `VUNA_STORE`
-  （默认根 `~/.vuna/store` 是热的，那量到的是热路径）。
+- **在 devShell 里不隔离 `VUNA_PKG_STATE` 就量冷基准**：量到的是热路径（§0 第 2/4 条）。
+- **只换 `TMPDIR` 就以为换了冷热**；或量「冷」时忘了显式给一个空 `VUNA_PKG_STATE`
+  （包内 `.vuna` 可能已经热过，那量到的是热路径）。
 - **跨窗口比 clean vs debug 的墙钟**：负载比开关更响（§0 第 5 条）。
 - 用过期 `./result/bin/vuna` 的自检失败反推「源码坏了」：先重建二进制。
 - **拿「与规模无关」的读数当门槛通过**：探针失效（全命中/走错路径）时每档都一样快，

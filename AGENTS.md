@@ -133,8 +133,8 @@ nix run .#vuna-run-tests -- --area compiler-frontend --tier fast # 只跑一个 
 nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
 nix build .#vuna --out-link result        # 需要固定二进制时才构建（result 可能指向别的产物）
 sh nix/seed/rotate.sh ./result/bin/vuna   # 仅当需要轮换 seed；上面那条先跑过
-nix run .#vuna -- store gc --dry-run      # 缓存族 GC：先裁剪已消失的项目根，再按 roots+宽限淘汰
-                                          # 对象库是单一根（默认 ~/.vuna/store，VUNA_STORE 覆盖）
+nix run .#vuna -- store clean --gc          # 清项目内包对象（默认当前目录；--dry-run 只报数量）
+                                          # 编译器包状态在 <pkg>/.vuna，VUNA_PKG_STATE 可重定向
 nix run .#ci -- pr                        # push / PR 的最小门禁（fmt + lint + 自检）
 nix run .#ci -- deep                      # 本地完整便宜门禁（与 CI 的 deep 同一条命令）
 nix run .#ci -- --list                    # 门禁分组：pr / gate / units / gate-shard-* / e2e-shard-* / slices / deep / suite / backends / native / browser

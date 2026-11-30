@@ -19,11 +19,9 @@
 ## 存储布局
 
 ```
-$VUNA_STORE/                       # 唯一根：VUNA_STORE → XDG → ~/.vuna/store → $TMPDIR/vuna-store
+<项目根>/.vuna/packages/            # 项目根 = 最近 [workspace]，否则包目录自身
   objects/pkg/<64hex>               # 取包对象族（`pkg-source 1`，见 package-store.md）
   pkgs/<64hex>/                     # 包物化视图（可删可重建）
-  roots/<项目摘要>/.project         # 项目绝对目录（包 GC 据此清理已消失的项目根）
-  roots/<项目摘要>/<digest>         # fetch 登记的项目保留集合（跨项目 GC 保护）
   tmp/                              # 取包中转（可删）
 ```
 
@@ -84,26 +82,23 @@ $VUNA_STORE/                       # 唯一根：VUNA_STORE → XDG → ~/.vuna/
 它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed/build-id` 仍是源码身份）。
 代价是同一源码的两次字节不同构建会各自冷一次缓存；这是正确性优先的取舍。
 
-## 单一 store 根
+## 包状态与项目内包对象
 
-对象库是**用户级单一根**（默认 `~/.vuna/store`，`VUNA_STORE` 可覆盖），不按 worktree 分。
-多 worktree / 多进程共用一个根是设计内用法：
+两类缓存各有明确归属：
 
-- 模块接口按输入摘要寻址 → 另一目录 / 另一 worktree 的同一份输入直接命中；
-- 并发安全由既有机制承担：单文件对象用原子写，roots 只追加；
-- 代价：`vuna store clean --store` / `vuna store gc` 是**全局操作**，任一 worktree 执行都会影响
-  所有使用者（只影响命中率，不影响正确性）。不要在别人构建时跑 `clean --store`。
-- Nix 里不共享可变 store：每个库包派生把自己 `check` 成只读快照；每个插件派生只拷
-  直接依赖的快照进自己的 `$TMPDIR` 再构建——读到的对象跨派生复用，写只落在各自的副本上。
+- **模块接口 / 包状态**：`<pkg>/.vuna/iface/`（`VUNA_PKG_STATE=<dir>` 整体重定向）。按输入
+  摘要寻址，多 worktree 只有共享同一个 `VUNA_PKG_STATE` 时才互相命中。
+- **取包对象**：项目根 `.vuna/packages/`（见 [package-store.md](package-store.md)）。不跨项目
+  共享，删掉只是重新取包。
 
 必须隔离的几类（理由都不是权限，而是判据/口径）：
 
-| 场景 | 根 | 为什么 |
+| 场景 | 状态目录 | 为什么 |
 | --- | --- | --- |
-| seed rotation 两遍 | 各自全新的临时根 | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
-| growth / bench 探针 | 每档空根 | 预热根会把读数磨平 |
-| suite（`vuna-run-tests`） | `~/.vuna/test-store` | `52_cache_framing` 会故意截断接口对象；共用会打回所有开发缓存 |
-| nix 沙箱（checks / packages） | `$TMPDIR` | 宿主 store 不可见，`HOME=/homeless-shelter` 天然回落 |
+| seed rotation 两遍 | 各自全新的 `VUNA_PKG_STATE` | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
+| growth / bench 探针 | 每档空 `VUNA_PKG_STATE` | 预热状态会把读数磨平 |
+| suite（`vuna-run-tests`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断接口对象；共用会打回所有开发缓存 |
+| nix 沙箱（checks / packages） | `$TMPDIR/vuna-state` | 只读源码树不能写包内 `.vuna` |
 
 ## 哈希命名（定稿）
 
@@ -153,7 +148,7 @@ $VUNA_STORE/                       # 唯一根：VUNA_STORE → XDG → ~/.vuna/
   其余节点。源摘要与 pass 节点只有形状（`sourceNodesOf` / `passNodesOf`），服务计划、
   观测与测试，**不落盘、不被执行**；IR pass 链仍由 `Ir.Passes.passSpan` 直接跑。
 - 节点级持久化只有接口对象（`<pkg>/.vuna/iface/<addr>`）；没有统一会话索引，也不做
-  pass 结果快照。跨进程只共享对象库，不共享调度状态。
+  pass 结果快照。跨进程只共享包状态目录（同一 `VUNA_PKG_STATE` 时），不共享调度状态。
 - 闭包枚举只有 `Loader/Closure` 一处；文件枚举（`Packages.Source.packageFilesEff`）与
   loader 展开（`Flatten.loadAll`）是它的输入，不另起一套闭包扫描。
 - 干净判定只有 `Driver.Compile.cleanSelfOk` + `cleanFixpoint` 一套；LSP 复用同一
@@ -161,23 +156,6 @@ $VUNA_STORE/                       # 唯一根：VUNA_STORE → XDG → ~/.vuna/
   `workspace member dependency cycle`，没有「燃料耗尽就一次全起」的静默兜底。
 - 依赖元变量段号（C37）由 `Driver.Dt.depSlotsOf` 按模块名升序分配，与接口 / worker
   顺序无关（`test/DepSegments.vuna` 锁定）。
-
-## roots 与 GC
-
-- 每个项目一个目录 `roots/<项目摘要>/`：`<digest>` 空文件（项目摘要 = `projectIdAddrOf`：
-  `normalizePath` 归一后的绝对包目录——`a/../b`、尾 `/`、`//` 与 `.` 段都是同一个 id）
-  + 一个 `.project`（项目绝对目录，只写一次）。项目**只追加**，没有读-改-写，并发
-  fetch 不会丢 root。绝对化与符号链接解析在调用方的 IO 边界（`Pkg.absolutePath`：相对路径
-  按物理 cwd 折绝对后过 `envRealPath`），所以 `link -> real` 与 `real` 两条路径是同一个 id；
-  身份函数本身仍是纯函数，只看传入的字符串（gh#30）。
-- 登记时机：**只有 `vuna deps fetch`** 把取到的包摘要写进发起项目的 roots。check/build/test
-  不再登记 roots（缓存对象只靠 age/size 淘汰）。
-- `vuna store gc [--dry-run] [--older-than SEC] [--max-size BYTES]`：
-  - **先裁剪项目根**：`.project` 记录的目录已不存在（临时包、删掉的 worktree）或 legacy
-    布局没有 `.project` ⇒ 整个 `roots/<项目摘要>/` 丢掉；
-  - 候选 = 旧版 `objects/module-iface`（接口迁移前的遗留）里 mtime 早于宽限窗口（默认 3600s）的文件；
-  - `--max-size` 有值时按 mtime 从旧到新淘汰，直到降到上限以下；
-  - `objects/pkg/` 永不进入候选（源对象族归 `clean --packages`）。
 
 ## 观测
 

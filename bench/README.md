@@ -86,7 +86,7 @@
   抽象开销仍然逐次记录，靠基线 diff 而不是 CI 红绿来跟踪。
 - 采样顺序按轮交替（偶数轮先跑参照、奇数轮先跑被测）：参照与被测在同一次测量里交错，
   避免宿主负载的单调漂移系统性偏向先跑的一方。
-- **对象库默认隔离**：每次运行把 `VUNA_STORE` 指到 `$WORK/store` 的独立空库。热
+- **包状态默认隔离**：每次运行把 `VUNA_PKG_STATE` 指到 `$WORK/store` 的独立空库。热
   `~/.vuna/store` 可能留着旧编译器生成的模块接口 / split 产物，跨编译器改动后会被
   复用（runtime 文本、GC 参数都是旧的），读数不可比；要快速迭代用 `--shared-store`。
   `meta.store_mode` 记录本次口径。
@@ -159,7 +159,7 @@ nix run .#vuna-artifacts -- --json bench/baselines/artifacts.json   # 重标
 - 构建：`codegen_ms`（`vuna compile`）、`toolchain_ms`（ocamlopt / cc / `wasm-tools parse`）
   与 `postprocess_ms`（`wasm-opt`；非 wasm 目标为 0），各带 `*_cpu_ms`（user+sys），
   另有 `toolchain_warm_ms`（ocaml 走 build.sh 内容哈希、native 为重链、wasm 为
-  `build.sh` 的编译+优化两段）；每次构建用独立空 `VUNA_STORE`（`<dir>.store`），
+  `build.sh` 的编译+优化两段）；每次构建用独立空 `VUNA_PKG_STATE`（`<dir>.store`），
   codegen 冷热不随宿主缓存漂移；
 - 生成物不含绝对路径/时间戳，工具链由 flake 固定，所以**尺寸与二进制大小跨机器可比**
   （默认 5% WARN / 20% FAIL，FAIL 退出 1）；**时间只同机可比**，负载波动时看 CPU 口径

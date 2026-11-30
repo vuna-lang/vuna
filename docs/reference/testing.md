@@ -36,7 +36,7 @@ vuna dev suite --all --json               # 机器可读汇总（每个 suite �
 ### suite 归属
 
 每个包在自己的 `test/` 下拥有独立 suite；`vuna dev suite --all` 读 `test/suite.toml`
-的 driver 清单，**逐个调用**（共享 `VUNA_STORE`，预热由调用方做一次）：
+的 driver 清单，**逐个调用**（共享 `VUNA_PKG_STATE`，预热由调用方做一次）：
 
 | owner | suite 文件 | 内容 |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ case id = `<owner>/<family>/<相对路径>`；`--only dt` / `--only compiler/` �
 fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[family] dir`）。
 `--jobs N` 显式；未给出时用 `[suite].jobs`，再回落探测到的全部可用核（`VUNA_TEST_JOBS`
 可覆盖）；`--jobs auto` 强制自动探测。
-每个子进程仍有独立 `TMPDIR`；但 `VUNA_STORE` 由父进程解析一次、所有 worker/case 共享
+每个子进程仍有独立 `TMPDIR`；但 `VUNA_PKG_STATE` 由父进程解析一次、所有 worker/case 共享
 （对象库是输入寻址的，见「共享对象库」）。
 
 ### 阶段矩阵：期望文件后缀
@@ -136,7 +136,7 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 一个 `*.steps` 文件 = 一个 case，挂在 `kind = "steps"` 的 family 下
 （`[family.steps_native] dir = "suite/steps"`，当前 test 根是 `test/`）。行式指令，`#` 注释；
 `run:` / `read:` 开新步，其余指令挂到当前步。每个 case 有独立 `TMPDIR` /
-`TMPDIR` / `VUNA_REPL_HISTORY`，对象库共享（`VUNA_STORE`），可安全并行。
+`TMPDIR` / `VUNA_REPL_HISTORY`，对象库共享（`VUNA_PKG_STATE`），可安全并行。
 
 ```text
 run: sh -c 'printf "%s\n" "main : Int" "main = 1" > "$TMPDIR/pkg/Main.vuna"'
@@ -153,7 +153,7 @@ end:
 
 | 指令 | 语义 |
 | --- | --- |
-| `run:` | 新起一步：`sh -c <cmd>`，cwd = suite 的 test 根（当前 `test/`），注入 `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT`（仓库根）/ `VUNA_TEST_ROOT`（suite 的 test 根）/ `TMPDIR` / `VUNA_STORE` / `VUNA_REPL_HISTORY` / `XDG_CACHE_HOME` |
+| `run:` | 新起一步：`sh -c <cmd>`，cwd = suite 的 test 根（当前 `test/`），注入 `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT`（仓库根）/ `VUNA_TEST_ROOT`（suite 的 test 根）/ `TMPDIR` / `VUNA_PKG_STATE` / `VUNA_REPL_HISTORY` / `XDG_CACHE_HOME` |
 | `read:` | 读文件内容作为该步输出（不执行命令）；文件缺失即失败 |
 | `exit:` | `0` / `nonzero` / 具体值；缺省断言 0 |
 | `out-contains:` | 合并输出必须包含该片段（可多条） |
@@ -221,10 +221,10 @@ end:
 - 本地结果判定：没有。每次 suite 都真正执行 golden / error / steps，结果不落对象库，
   也没有 `(cached)` 行；`--cache-dir` 只决定构建桶与测试对象库的位置。
 
-### 共享对象库（`VUNA_STORE`）
+### 共享对象库（`VUNA_PKG_STATE`）
 
 - 默认根：**测试专用** `~/.vuna/test-store`（`nix run .#vuna-run-tests` 导出；
-  `VUNA_STORE` 可覆盖）。子进程的 `TMPDIR` 仍按 worker/case 隔离，但对象库共用。
+  `VUNA_PKG_STATE` 可覆盖）。子进程的 `TMPDIR` 仍按 worker/case 隔离，但对象库共用。
 - 父进程只预热一次 `vuna check packages/base`（需要时 `check .`），worker 不各自 warmIfaces。
 - 模块接口（`$VUNA_PKG_STATE/iface` 或各包 `.vuna/iface`）是输入寻址 + 原子写：
   同一输入同一路径、同一份字节，日常 `check`/`build` 与测试共用不会互相覆盖。
@@ -390,7 +390,7 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 
 实测（本机 12 核、热 store）：空桶首例 compile ≈0.9s（整棵依赖编译），同 helper 集合的
 后续 case ≈0.5s（只重编 `Vuna_deflocs` + 入口）；`vuna check packages/base` 7.25s → 13ms。
-`--cache-dir` 只放构建桶与测试临时根（对象库另在 `VUNA_STORE`，
+`--cache-dir` 只放构建桶与测试临时根（对象库另在 `VUNA_PKG_STATE`，
 [test-architecture.md](test-architecture.md)）。
 ### 包内测试（`packages/<pkg>/test/`）
 
