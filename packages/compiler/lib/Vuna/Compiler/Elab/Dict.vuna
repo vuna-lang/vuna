@@ -829,7 +829,7 @@ resolveDictGoalsFuel fuel globals ec0 =
                 let
                   forced = forceVal ec1 dom
                   kept = Constraint cid kind m (if isMemberDomain ec1 dom then dom else forced) cspan cdepth
-                  solsTried = length (ecSols ec1)
+                  solsTried = ecSolsCountOf ec1
                 in case tryResolveDictGoal globals ec1 c forced of
                   Just ec2 => resolveDictGoalsFuel (fuel - 1) globals ec2
                   Nothing =>
