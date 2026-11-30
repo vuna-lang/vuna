@@ -1286,94 +1286,6 @@ buildTargets noCompile multiOut outM (pkg :: rest) code o =
     in buildTargets noCompile multiOut outM rest next (secondOf r)
 
 -- 单包：可执行包 build；库包只 check（workspace 构建单元覆盖所有成员）。
--- | native 目标的 build：compile 产按模块切分的 `.s` 文件集，再调 `build.sh`（cc）链接。
-buildNativeOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildNativeOne noCompile multiOut outM pkg o =
-  let
-    name = packageName pkg
-    outDir =
-      case outM of
-        Just out => if multiOut then "${out}/${name}" else out
-        Nothing => "${packageDir pkg}/.output"
-    scriptPath = "${outDir}/build.sh"
-    binDir = "${outDir}/bin"
-    binPath = "${binDir}/${name}"
-  in do
-    r <-
-      compileBackend
-        (contextWithRelease o.optRelease (packageContext pkg))
-        "native"
-        (packageEntry pkg)
-        True
-        outDir
-    case r of
-      ErrC e => printDiag o e
-      OkC p =>
-        let
-          files = firstOf p
-        in do
-          _ <- fsWriteFile scriptPath (nativeBuildScript name files)
-          if noCompile then
-            do
-              _ <- consolePrint "wrote ${scriptPath}\n"
-              pure (0, o)
-          else
-            do
-              _ <- ensureDirPath binDir
-              code <- processRunIn outDir ["sh", "build.sh"]
-              if code == 0 then
-                do
-                  _ <- consolePrint "wrote ${binPath}\n"
-                  pure (0, o)
-              else
-                do
-                  _ <- consolePrint "native link failed: cc exited ${strFromInt code}\n"
-                  pure (1, o)
-
--- | wasm 目标的 build：产 main.wat（+ build.sh）；非 `--no-compile` 时跑 `build.sh`
--- （`wasm-tools parse` 汇编，`--wasm-opt N` > 0 时再经 `wasm-opt -ON`）。
--- 与 native 分支同构：外部工具是构建期依赖，缺失即明确失败（不静默产半成品）。
-buildWasmOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildWasmOne noCompile outM pkg o =
-  let
-    outDir =
-      case outM of
-        Just out => out
-        Nothing => "${packageDir pkg}/.output"
-    watPath = "${outDir}/main.wat"
-    wasmPath = "${outDir}/main.wasm"
-    script = wasmBuildScript o.optWasmOpt
-  in do
-    r <-
-      compileBackend
-        (contextWithRelease o.optRelease (packageContext pkg))
-        "wasm"
-        (packageEntry pkg)
-        True
-        outDir
-    case r of
-      ErrC e => printDiag o e
-      OkC p =>
-        do
-          _ <- fsWriteFile "${outDir}/build.sh" script
-          code <-
-            if noCompile then
-              do
-                _ <- consolePrint "wrote ${watPath}\n"
-                pure 0
-            else
-              do
-                c <- processRunIn outDir ["sh", "build.sh"]
-                if c == 0 then
-                  do
-                    _ <- consolePrint "wrote ${wasmPath}\n"
-                    pure 0
-                else
-                  do
-                    _ <- consolePrint "wasm assembly failed: build.sh exited ${strFromInt c}\n"
-                    pure 1
-          if code == 0 then finishWarningsDir (secondOf p) o outDir 0 else pure (1, o)
-
 -- | wasm 产物的 `build.sh`：`wasm-tools parse` 汇编；`optLevel > 0` 时再跑
 -- `wasm-opt -ON`（binaryen 的必需特性开关见 docs/reference/wasm.md §1）。
 -- 优化只作用于 `.wasm`，`main.wat` 仍是 canonical 产物。binaryen 对 name section 的
@@ -1392,6 +1304,105 @@ wasmBuildScript optLevel =
       optimize = "if ! wasm-opt ${features} -g -O${level} main.wasm -o main.wasm.tmp 2>opt.log; then\n  cat opt.log >&2\n  rm -f opt.log main.wasm.tmp\n  exit 1\nfi\nrm -f opt.log\nmv main.wasm.tmp main.wasm\n"
     in "#!/bin/sh\nset -eu\ncd \"$(dirname \"$0\")\"\n${assemble}${optimize}"
 
+-- | 所有 build 目标共用的输出目录布局。
+buildOutDir : Bool -> Maybe String -> Package -> String
+buildOutDir multiOut (Just out) pkg = if multiOut then "${out}/${packageName pkg}" else out
+buildOutDir _ Nothing pkg = "${packageDir pkg}/.output"
+
+-- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
+-- 时跑 build.sh 链接 / 汇编，再统一消费告警。
+buildBackendOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildBackendOne target noCompile multiOut outM pkg o =
+  let
+    name = packageName pkg
+    isNative = target == "native"
+    outDir = buildOutDir multiOut outM pkg
+    scriptPath = "${outDir}/build.sh"
+    writtenPath = if isNative then scriptPath else "${outDir}/main.wat"
+    artifactPath = if isNative then "${outDir}/bin/${name}" else "${outDir}/main.wasm"
+  in do
+    r <-
+      compileBackend
+        (contextWithRelease o.optRelease (packageContext pkg))
+        target
+        (packageEntry pkg)
+        True
+        outDir
+    case r of
+      ErrC e => printDiag o e
+      OkC p =>
+        let
+          files = firstOf p
+          scriptBytes = if isNative then nativeBuildScript name files else wasmBuildScript o.optWasmOpt
+        in do
+          _ <- fsWriteFile scriptPath scriptBytes
+          code <-
+            if noCompile then
+              do
+                _ <- consolePrint "wrote ${writtenPath}\n"
+                pure 0
+            else
+              do
+                _ <- if isNative then ensureDirPath "${outDir}/bin" else pure 0
+                c <- processRunIn outDir ["sh", "build.sh"]
+                if c == 0 then
+                  do
+                    _ <- consolePrint "wrote ${artifactPath}\n"
+                    pure 0
+                else
+                  do
+                    _ <- consolePrint (if isNative then "native link failed: cc exited ${strFromInt c}\n" else "wasm assembly failed: build.sh exited ${strFromInt c}\n")
+                    pure 1
+          if code == 0 then finishWarningsDir (secondOf p) o outDir 0 else pure (1, o)
+
+-- | OCaml 目标的 build：`--no-compile` 只 codegen；否则按 meta 判新后 codegen + 链接。
+buildOcamlOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOcamlOne noCompile multiOut outM pkg o =
+  let
+    name = packageName pkg
+    entry = packageEntry pkg
+  in do
+    exists <- fsFileExists entry
+    if exists then
+      let
+        ctx = contextWithRelease o.optRelease (packageContext pkg)
+        outDir = buildOutDir multiOut outM pkg
+      in if noCompile then
+        do
+          r <- compileToDir ctx entry True outDir
+          case r of
+            ErrC e => printDiag o e
+            OkC p => finishWarningsDir (secondOf p) o outDir 0
+      else
+        let
+          binPath = "${outDir}/bin/${name}"
+        in do
+          fresh <- metaUpToDate outDir ctx entry binPath
+          if fresh then
+            do
+              _ <- consolePrint "up to date: ${binPath}\n"
+              pure (0, o)
+          else
+            do
+              _ <- cleanOutDir outM outDir
+              r <- compileToDir ctx entry True outDir
+              case r of
+                ErrC e => printDiag o e
+                OkC p =>
+                  do
+                    linked <- buildLinked ctx entry outDir name o
+                    if firstOf linked == 0 then finishWarningsDir (secondOf p) (secondOf linked) outDir 0 else pure linked
+    else
+      do
+        r <- checkPackage o.optRelease False pkg
+        case r of
+          ErrC e => printDiag o e
+          OkC _ =>
+            do
+              _ <- consolePrint "skipped (library): ${name}\n"
+              pure (0, o)
+
+-- | 单包 build 入口：`--explain` 先打印包结构，再按 `--target` 分发。
 buildOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildOne noCompile multiOut outM pkg o =
   if o.optExplain then
@@ -1403,85 +1414,15 @@ buildOne noCompile multiOut outM pkg o =
 
 buildOneGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildOneGo noCompile multiOut outM pkg o =
-  if o.optTarget == "wasm" then
-    buildWasmOne noCompile outM pkg o
-  else if o.optTarget == "native" then
-    buildNativeOne noCompile multiOut outM pkg o
-  else
-    let
-      name = packageName pkg
-      entry = packageEntry pkg
-    in do
-      exists <- fsFileExists entry
-      if exists then
-        let
-          ctx = contextWithRelease o.optRelease (packageContext pkg)
-        in if noCompile then
-          case outM of
-            Just out => compileCodegen ctx entry (if multiOut then "${out}/${name}" else out) o
-            Nothing => compileCodegen ctx entry "${packageDir pkg}/.output" o
-        else
-          case outM of
-            Just out => buildExplicit out multiOut pkg ctx entry o
-            Nothing => buildDefault pkg ctx entry name o
-      else
-        do
-          r <- checkPackage o.optRelease False pkg
-          case r of
-            ErrC e => printDiag o e
-            OkC _ =>
-              do
-                _ <- consolePrint "skipped (library): ${name}\n"
-                pure (0, o)
+  case o.optTarget of
+    "wasm" => buildBackendOne "wasm" noCompile multiOut outM pkg o
+    "native" => buildBackendOne "native" noCompile multiOut outM pkg o
+    _ => buildOcamlOne noCompile multiOut outM pkg o
 
--- 默认输出：`<pkg>/.output` 真目录；没有 store 视图，也不做跨目录复用。
--- 旧版本留下的 `.output` 符号链接在未命中时先删掉，保证写进当前包目录。
-buildDefault : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> PackageContext -> String -> String -> CliOpts -> Eff r (Int, CliOpts)
-buildDefault pkg ctx entry name o =
-  let
-    outDir = "${packageDir pkg}/.output"
-    binPath = "${outDir}/bin/${name}"
-  in do
-    fresh <- metaUpToDate outDir ctx entry binPath
-    if fresh then
-      do
-        _ <- consolePrint "up to date: ${binPath}\n"
-        pure (0, o)
-    else
-      do
-        _ <- fsRemoveTree outDir
-        r <- compileToDir ctx entry True outDir
-        case r of
-          ErrC e => printDiag o e
-          OkC _ => buildLinked ctx entry outDir name o
-
--- 显式 `--out`：外部消费者要求真目录，保持直写；不发布 store 视图。
-buildExplicit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Package -> PackageContext -> String -> CliOpts -> Eff r (Int, CliOpts)
-buildExplicit out multiOut pkg ctx entry o =
-  let
-    name = packageName pkg
-    outDir = if multiOut then "${out}/${name}" else out
-    binPath = "${outDir}/bin/${name}"
-  in do
-    fresh <- metaUpToDate outDir ctx entry binPath
-    if fresh then
-      do
-        _ <- consolePrint "up to date: ${binPath}\n"
-        pure (0, o)
-    else
-      do
-        r <- compileToDir ctx entry True outDir
-        case r of
-          ErrC e => printDiag o e
-          OkC _ => buildLinked ctx entry outDir name o
-
-compileCodegen : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> CliOpts -> Eff r (Int, CliOpts)
-compileCodegen ctx entry outDir o =
-  do
-    r <- compileToDir ctx entry True outDir
-    case r of
-      ErrC e => printDiag o e
-      OkC _ => pure (0, o)
+-- | `--out` 指向的外部目录由调用方管理，只在默认 `.output` 上做失效清理。
+cleanOutDir : Member nFs FsOp r => Maybe String -> String -> Eff r Int
+cleanOutDir Nothing dir = fsRemoveTree dir
+cleanOutDir (Just _) _ = pure 0
 
 -- 链接：先建 bin/（build.sh 的 -o bin/<pkg> 需要父目录存在），再跑 build.sh；
 -- 链接成功后写 build-meta.json（同哈希跳过在 buildOne 入口判定）。
