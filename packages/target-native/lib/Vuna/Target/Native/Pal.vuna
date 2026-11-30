@@ -38,6 +38,7 @@ sysNr "fork" = 57
 sysNr "clone" = 56
 sysNr "execve" = 59
 sysNr "exit" = 60
+sysNr "exit_group" = 231
 sysNr "wait4" = 61
 sysNr "kill" = 62
 sysNr "getcwd" = 79
