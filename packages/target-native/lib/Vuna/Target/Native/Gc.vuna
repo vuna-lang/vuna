@@ -46,6 +46,41 @@ gcMinLabel = "rt_gc_min"
 export gcCountLabel : String
 gcCountLabel = "rt_gc_count"
 
+-- | 常驻 GC worker 的线程数：`1` = 串行（缺省，与改动前逐条相同）。
+--   并行清扫落地之前缺省保持 1；worker 起来后只做「等派活 → ack」的空转。
+export gcWorkerCountLabel : String
+gcWorkerCountLabel = "rt_gc_workers"
+
+-- | worker 是否已经启动过（入口里 `init_tcb` 之后起）。
+export gcWorkerStartedLabel : String
+gcWorkerStartedLabel = "rt_gc_workers_started"
+
+-- | 派活代数：主线程 `lock inc` 之后 worker 从 futex 醒来。
+gcWorkerGenLabel : String
+gcWorkerGenLabel = "rt_gc_worker_gen"
+
+-- | 本轮完成的 worker 数（含主线程自己那片）。
+gcWorkerDoneLabel : String
+gcWorkerDoneLabel = "rt_gc_worker_done"
+
+-- | 每个 worker 的局部累计（按 worker id 索引；并行清扫落地后由主线程汇总）。
+gcWorkerLiveLabel : String
+gcWorkerLiveLabel = "rt_gc_worker_live"
+
+gcWorkerPromotedLabel : String
+gcWorkerPromotedLabel = "rt_gc_worker_promoted"
+
+gcWorkerObjsLabel : String
+gcWorkerObjsLabel = "rt_gc_worker_objs"
+
+-- | GC worker 的栈字节数（最低页 `PROT_NONE` 作护栏）。
+gcWorkerStackBytes : Int
+gcWorkerStackBytes = 1048576
+
+-- | worker 数上限（三个 512 字节计数表按它索引）。
+gcWorkerMax : Int
+gcWorkerMax = 64
+
 -- | 采样 GC 的「周期」：`VUNA_NATIVE_GC_STRESS=N` 时置 N（缺省 / 非法值 / 只写变量名 = 1）。
 --   N = 1 是每次分配前都回收；N > 1 时按 `gcStressCount` 抽样，回收后把下一次的间隔
 --   重新取成 `[N - N/8, N]` 里的随机值（固定种子的 LCG，跑同一输入可复现）。
@@ -256,7 +291,14 @@ nativeGcBss =
     NativeBss segIdxLabel (16 * segIdxCapacity) 8,
     NativeBss gcPromotedLabel 8 8,
     NativeBss allocReqLabel 8 8,
-    NativeBss gcBufLabel 512 8
+    NativeBss gcBufLabel 512 8,
+    NativeBss gcWorkerGenLabel 8 8,
+    NativeBss gcWorkerDoneLabel 8 8,
+    NativeBss gcWorkerCountLabel 8 8,
+    NativeBss gcWorkerStartedLabel 8 8,
+    NativeBss gcWorkerLiveLabel 512 8,
+    NativeBss gcWorkerPromotedLabel 512 8,
+    NativeBss gcWorkerObjsLabel 512 8
   ]
 
 export nativeGcRodata : List NativeRodata
@@ -268,6 +310,7 @@ nativeGcRodata =
     NativeRodata (nativeDataLabel "env_gc_nofree") ("VUNA_NATIVE_GC_NOFREE" ++ strPack [0]),
     NativeRodata (nativeDataLabel "env_gc_cards_all") ("VUNA_NATIVE_GC_CARDS_ALL" ++ strPack [0]),
     NativeRodata (nativeDataLabel "env_gc_nopromote") ("VUNA_NATIVE_GC_NOPROMOTE" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "env_gc_workers") ("VUNA_NATIVE_GC_WORKERS" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_n") ("gc n=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_live") (" live=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_alloc") (" alloc=" ++ strPack [0]),
@@ -292,7 +335,7 @@ initGcFn : NativeFunc
 initGcFn =
   rtRawFunc
     "init_gc"
-    [ILea Rdi (nativeDataLabel "env_gc_min"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_def", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jnz" ".Lgc_init_min", ILabel ".Lgc_init_def", IMov (OpReg Rax) (OpImm nativeGcMinDefaultBytes), ILabel ".Lgc_init_min", ICmp (OpReg Rax) (OpImm nativeMinBlockBytes), IJcc "jae" ".Lgc_init_min_ok", IMov (OpReg Rax) (OpImm nativeMinBlockBytes), ILabel ".Lgc_init_min_ok", IMov (OpRip gcMinLabel) (OpReg Rax), IMov (OpRip gcThresholdLabel) (OpReg Rax), ILea Rdi (nativeDataLabel "env_gc_log"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nolog", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcLogLabel) (OpReg Rcx), ILabel ".Lgc_init_nolog", ILea Rdi (nativeDataLabel "env_gc_stress"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_stress_default", ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IJmp ".Lgc_init_stress_set", ILabel ".Lgc_init_stress_default", IMov (OpReg Rax) (OpImm 1), ILabel ".Lgc_init_stress_set", IMov (OpRip gcStressLabel) (OpReg Rax), IMov (OpRip gcStressNextLabel) (OpReg Rax), IMov (OpReg Rcx) (OpReg Rax), IBinReg "shr" Rcx (OpImm 3), ITest Rcx Rcx, IJcc "jz" ".Lgc_init_stress_nojitter", IBinReg "sub" Rcx (OpImm 1), IJmp ".Lgc_init_stress_jitter", ILabel ".Lgc_init_stress_nojitter", IBinReg "xor" Rcx (OpReg Rcx), ILabel ".Lgc_init_stress_jitter", IMov (OpRip gcStressJitterLabel) (OpReg Rcx), IMov (OpReg Rcx) (OpImm 1000003), IMov (OpRip gcStressRandLabel) (OpReg Rcx), ILabel ".Lgc_init_nostress", ILea Rdi (nativeDataLabel "env_gc_nofree"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nonofree", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoFreeLabel) (OpReg Rcx), ILabel ".Lgc_init_nonofree", ILea Rdi (nativeDataLabel "env_gc_cards_all"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nocardsall", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcCardsAllLabel) (OpReg Rcx), ILabel ".Lgc_init_nocardsall", ILea Rdi (nativeDataLabel "env_gc_nopromote"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopromo", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoPromoteLabel) (OpReg Rcx), ILabel ".Lgc_init_nopromo", IRet]
+    [ILea Rdi (nativeDataLabel "env_gc_min"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_def", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jnz" ".Lgc_init_min", ILabel ".Lgc_init_def", IMov (OpReg Rax) (OpImm nativeGcMinDefaultBytes), ILabel ".Lgc_init_min", ICmp (OpReg Rax) (OpImm nativeMinBlockBytes), IJcc "jae" ".Lgc_init_min_ok", IMov (OpReg Rax) (OpImm nativeMinBlockBytes), ILabel ".Lgc_init_min_ok", IMov (OpRip gcMinLabel) (OpReg Rax), IMov (OpRip gcThresholdLabel) (OpReg Rax), ILea Rdi (nativeDataLabel "env_gc_log"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nolog", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcLogLabel) (OpReg Rcx), ILabel ".Lgc_init_nolog", ILea Rdi (nativeDataLabel "env_gc_stress"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_stress_default", ITest Rax Rax, IJcc "jz" ".Lgc_init_nostress", IJmp ".Lgc_init_stress_set", ILabel ".Lgc_init_stress_default", IMov (OpReg Rax) (OpImm 1), ILabel ".Lgc_init_stress_set", IMov (OpRip gcStressLabel) (OpReg Rax), IMov (OpRip gcStressNextLabel) (OpReg Rax), IMov (OpReg Rcx) (OpReg Rax), IBinReg "shr" Rcx (OpImm 3), ITest Rcx Rcx, IJcc "jz" ".Lgc_init_stress_nojitter", IBinReg "sub" Rcx (OpImm 1), IJmp ".Lgc_init_stress_jitter", ILabel ".Lgc_init_stress_nojitter", IBinReg "xor" Rcx (OpReg Rcx), ILabel ".Lgc_init_stress_jitter", IMov (OpRip gcStressJitterLabel) (OpReg Rcx), IMov (OpReg Rcx) (OpImm 1000003), IMov (OpRip gcStressRandLabel) (OpReg Rcx), ILabel ".Lgc_init_nostress", ILea Rdi (nativeDataLabel "env_gc_nofree"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nonofree", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoFreeLabel) (OpReg Rcx), ILabel ".Lgc_init_nonofree", ILea Rdi (nativeDataLabel "env_gc_cards_all"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nocardsall", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcCardsAllLabel) (OpReg Rcx), ILabel ".Lgc_init_nocardsall", ILea Rdi (nativeDataLabel "env_gc_nopromote"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_nopromo", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip gcNoPromoteLabel) (OpReg Rcx), ILabel ".Lgc_init_nopromo", ILea Rdi (nativeDataLabel "env_gc_workers"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lgc_init_workers_one", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "parse_u64"), ITest Rdx Rdx, IJcc "jz" ".Lgc_init_workers_one", IMov (OpReg R8) (OpReg Rax), IJmp ".Lgc_init_workers_have", ILabel ".Lgc_init_workers_one", IMov (OpReg R8) (OpImm 1), ILabel ".Lgc_init_workers_have", ICmp (OpReg R8) (OpImm gcWorkerMax), IJcc "jbe" ".Lgc_init_workers_cap", IMov (OpReg R8) (OpImm gcWorkerMax), ILabel ".Lgc_init_workers_cap", IMov (OpRip gcWorkerCountLabel) (OpReg R8), IRet]
 
 -- ---------------------------------------------------------------
 -- 标记栈
@@ -359,6 +402,44 @@ gcScanWordsFn =
 -- ---------------------------------------------------------------
 -- 清扫：清标记、回收未标记块、累计 live
 -- ---------------------------------------------------------------
+-- ---------------------------------------------------------------
+-- 常驻 GC worker（并行清扫的调度底座）
+-- ---------------------------------------------------------------
+-- | `rdi` = 启动时的 worker 数。起 `n - 1` 个 worker，主线程自己承担 0 号分片。
+--   每个 worker 一条 `gcWorkerStackBytes` 的 mmap 栈（最低页 `PROT_NONE`），TCB 在
+--   `top - 256`、入口栈顶 `top - 512`，`CLONE_SETTLS` 指向 TCB（与 `thread_spawn` 同形）。
+--   worker **不进** `rt_thread_tab` / `rt_live_threads`：它们不持有 mutator 数据，
+--   也不需要被 STW 停车（回收器正是派活给它们的人）。
+--   任何一步失败都降级成串行（`rt_gc_workers = 1`），不留半启动状态。
+gcWorkersStartFn : NativeFunc
+gcWorkersStartFn =
+  rtRawFunc
+    "gc_workers_start"
+    [IPush R13, IPush R14, IPush R15, IMov (OpReg R8) (OpRip gcWorkerCountLabel), IMov (OpReg R9) (OpImm 1), ILabel ".Lgc_ws_loop", ICmp (OpReg R9) (OpReg R8), IJcc "jae" ".Lgc_ws_done", IPush R8, IPush R9, IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rsi) (OpImm gcWorkerStackBytes), IMov (OpReg Rdx) (OpImm mmapProtReadWrite), IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve), IMov (OpReg R8) (OpImm (0 - 1)), IBinReg "xor" R9 (OpReg R9), IMov (OpReg Rax) (OpImm (sysNr "mmap")), ISyscall, ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lgc_ws_fail_pop", IMov (OpReg R13) (OpReg Rax), IMov (OpReg Rdi) (OpReg Rax), IMov (OpReg Rsi) (OpImm 4096), IMov (OpReg Rdx) (OpImm protNone), IMov (OpReg Rax) (OpImm (sysNr "mprotect")), ISyscall, IMov (OpReg Rax) (OpReg R13), IBinReg "add" Rax (OpImm gcWorkerStackBytes), IBinReg "and" Rax (OpImm (0 - 16)), IMov (OpReg R14) (OpReg Rax), IBinReg "sub" R14 (OpImm 512), IMov (OpReg R15) (OpReg Rax), IBinReg "sub" R15 (OpImm 256), IMov (OpMem R15 nativeTcbSelfOff) (OpReg R15), IMov (OpReg Rcx) (OpImm nativeTcbMagic), IMov (OpMem R15 nativeTcbMagicOff) (OpReg Rcx), IPop R9, IPop R8, IPush R8, IPush R9, IMov (OpReg R9) (OpReg R15), IMov (OpReg Rsi) (OpReg R14), IMov (OpReg R8) (OpReg R15), IMov (OpReg Rdi) (OpImm cloneThreadFlags), IBinReg "xor" Rdx (OpReg Rdx), IBinReg "xor" R10 (OpReg R10), IMov (OpReg Rax) (OpImm (sysNr "clone")), ISyscall, IPop R9, IPop R8, ITest Rax Rax, IJcc "jz" ".Lgc_ws_child", ICmp (OpReg Rax) (OpImm 0), IJcc "jl" ".Lgc_ws_fail", IBinReg "add" R9 (OpImm 1), IJmp ".Lgc_ws_loop", ILabel ".Lgc_ws_child", IBinReg "xor" Rbp (OpReg Rbp), IBinReg "and" Rsp (OpImm (0 - 16)), IPush Rbp, IMov (OpReg Rbp) (OpReg Rsp), IBinReg "sub" Rsp (OpImm 24), IMov (OpMem Rbp (0 - 8)) (OpReg R9), ILea Rax (nativeRtLabel "gc_worker_entry"), IMov (OpReg Rdi) (OpMem Rbp (0 - 8)), ICallReg Rax, IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rax) (OpImm (sysNr "exit")), ISyscall, ILabel ".Lgc_ws_fail_pop", IPop R9, IPop R8, IJmp ".Lgc_ws_fail", ILabel ".Lgc_ws_fail", IMov (OpReg R9) (OpImm 1), IMov (OpRip gcWorkerCountLabel) (OpReg R9), ILabel ".Lgc_ws_done", IPop R15, IPop R14, IPop R13, IRet]
+
+-- | `rdi` = wid。循环：代数变了就干活，否则 `futex_wait`。
+--   本 PR 的 `gc_sweep_slice` 是空操作（只 ack），用来验证「起 + 派活 + join」这条链路；
+--   真正的段分片清扫在下一个 PR 里替换它。
+gcWorkerEntryFn : NativeFunc
+gcWorkerEntryFn =
+  rtRawFunc
+    "gc_worker_entry"
+    [IPush R12, IPush R13, IPush R14, IPush R15, IMov (OpReg R12) (OpReg Rdi), IBinReg "xor" R13 (OpReg R13), ILabel ".Lgc_we_loop", IMov (OpReg R14) (OpRip gcWorkerGenLabel), ICmp (OpReg R13) (OpReg R14), IJcc "jne" ".Lgc_we_work", ILea Rdi gcWorkerGenLabel, IMov (OpReg Rsi) (OpImm futexWaitPrivate), IMov (OpReg Rdx) (OpReg R14), IBinReg "xor" R10 (OpReg R10), IMov (OpReg Rax) (OpImm (sysNr "futex")), ISyscall, IJmp ".Lgc_we_loop", ILabel ".Lgc_we_work", IMov (OpReg R13) (OpReg R14), IMov (OpReg Rdi) (OpReg R12), IMov (OpReg Rsi) (OpRip gcWorkerCountLabel), ICall (nativeRtLabel "gc_sweep_slice"), ILockInc64 (OpRip gcWorkerDoneLabel), ILea Rdi gcWorkerDoneLabel, IMov (OpReg Rsi) (OpImm futexWakePrivate), IMov (OpReg Rdx) (OpImm 2147483647), IMov (OpReg Rax) (OpImm (sysNr "futex")), ISyscall, IJmp ".Lgc_we_loop"]
+
+-- | `rdi` = 任务号：唤醒全部 worker、跑自己那片、等齐。
+--   串行档（`rt_gc_workers <= 1`）直接返回，不动任何 `.bss`。
+gcWorkersRunFn : NativeFunc
+gcWorkersRunFn =
+  rtFunc
+    "gc_workers_run"
+    16
+    [IMov (OpReg R8) (OpRip gcWorkerCountLabel), ICmp (OpReg R8) (OpImm 1), IJcc "jbe" ".Lgc_wr_none", IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpReg R9) (OpRip gcWorkerDoneLabel), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg R9), ILockInc64 (OpRip gcWorkerGenLabel), ILea Rdi gcWorkerGenLabel, IMov (OpReg Rsi) (OpImm futexWakePrivate), IMov (OpReg Rdx) (OpImm 2147483647), IMov (OpReg Rax) (OpImm (sysNr "futex")), ISyscall, IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rsi) (OpReg R8), ICall (nativeRtLabel "gc_sweep_slice"), ILockInc64 (OpRip gcWorkerDoneLabel), IMov (OpReg R8) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg R9) (OpRip gcWorkerCountLabel), IBinReg "add" R8 (OpReg R9), ILabel ".Lgc_wr_wait", IMov (OpReg Rax) (OpRip gcWorkerDoneLabel), ICmp (OpReg Rax) (OpReg R8), IJcc "jb" ".Lgc_wr_park", IRet, ILabel ".Lgc_wr_park", ILea Rdi gcWorkerDoneLabel, IMov (OpReg Rsi) (OpImm futexWaitPrivate), IMov (OpReg Rdx) (OpReg Rax), IBinReg "xor" R10 (OpReg R10), IMov (OpReg Rax) (OpImm (sysNr "futex")), ISyscall, IJmp ".Lgc_wr_wait", ILabel ".Lgc_wr_none", IRet]
+
+-- | 段分片清扫的占位：本 PR 只验证调度链路，清扫仍走 `gc_sweep` 的串行体（行为与改动前
+--   逐条相同）。下一个 PR 换成 `segIdx % n == wid` 的真分片。
+gcSweepSliceFn : NativeFunc
+gcSweepSliceFn = rtFunc "gc_sweep_slice" 8 [IRet]
+
 gcSweepFn : NativeFunc
 gcSweepFn =
   rtFunc
@@ -427,6 +508,10 @@ nativeGcFuncs =
   [
     initGcFn,
     gcCollectFn,
+    gcWorkersStartFn,
+    gcWorkerEntryFn,
+    gcWorkersRunFn,
+    gcSweepSliceFn,
     gcTryFn,
     gcWriteBarrierFn,
     gcScanWordsFn,
