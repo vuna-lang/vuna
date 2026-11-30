@@ -180,7 +180,7 @@ let rec v_recordHasFieldInstances = (fun (mc0 : t_RecordMeta B_dData_dList.t_Lis
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 393 "Vuna/Compiler/Elab/Records.vuna"
+# 397 "Vuna/Compiler/Elab/Records.vuna"
 let v_ctorName = (fun (dname : string) -> dname)
 
 # 89 "Vuna/Compiler/Elab/Records.vuna"
@@ -193,13 +193,13 @@ let[@tail_mod_cons] rec v_recordsOfDecls = (fun (mc0 : Frontend_dAst.t_Decl B_dD
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 404 "Vuna/Compiler/Elab/Records.vuna"
+# 408 "Vuna/Compiler/Elab/Records.vuna"
 let rec v_expandCaseAsGo = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Frontend_dAst.t_Pat) (mc2 : Frontend_dAst.t_Expr) (mc3 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Frontend_dAst.C_Pat_PAs (dtb__68, dtb__69, dtb__70) -> ((((v_expandCaseAsGo mc0) dtb__69) (Frontend_dAst.C_Expr_ELet ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = (Frontend_dAst.C_Pat_PVar (dtb__68, dtb__70)); Frontend_dAst.f_Binding_bindValue = (Frontend_dAst.C_BindingValue_BVal (mc0)); Frontend_dAst.f_Binding_bindSig = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Binding_bindRef = dtb__70 }, B_dData_dList.C_List_Nil)), mc2, false, dtb__70))) mc3)
   | _ -> { Frontend_dAst.f_Alt_altPat = mc1; Frontend_dAst.f_Alt_altBody = mc2; Frontend_dAst.f_Alt_altRef = mc3 }
 ))
 
-# 401 "Vuna/Compiler/Elab/Records.vuna"
+# 405 "Vuna/Compiler/Elab/Records.vuna"
 let v_expandCaseAs = (fun (scrut : Frontend_dAst.t_Expr) (alt : Frontend_dAst.t_Alt) -> ((((v_expandCaseAsGo scrut) (alt).Frontend_dAst.f_Alt_altPat) (alt).Frontend_dAst.f_Alt_altBody) (alt).Frontend_dAst.f_Alt_altRef))
 
 # 203 "Vuna/Compiler/Elab/Records.vuna"
@@ -266,7 +266,7 @@ and v_desugarLocalClauseFuel = (fun (fuel : int) (records : t_RecordMeta B_dData
 # 306 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarAltFuel = (fun (fuel : int) (records : t_RecordMeta B_dData_dList.t_List) (alt : Frontend_dAst.t_Alt) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "record desugar") else ((Base_dCommon.v_bind (((v_desugarPatternFuel (fuel - 1)) records) (alt).Frontend_dAst.f_Alt_altPat)) (fun (p2 : Frontend_dAst.t_Pat) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) (alt).Frontend_dAst.f_Alt_altBody)) (fun (b2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ alt with Frontend_dAst.f_Alt_altPat = p2; Frontend_dAst.f_Alt_altBody = b2 }))))))))
 
-# 396 "Vuna/Compiler/Elab/Records.vuna"
+# 400 "Vuna/Compiler/Elab/Records.vuna"
 let v_desugarExpr = (fun (a1 : t_RecordMeta B_dData_dList.t_List) (a2 : Frontend_dAst.t_Expr) -> (((v_desugarExprFuel ((Frontend_dAstQuery.v_exprBudget 512) a2)) a1) a2))
 
 # 151 "Vuna/Compiler/Elab/Records.vuna"
@@ -285,8 +285,11 @@ let rec v_desugarRecordDecl = (fun (records : t_RecordMeta B_dData_dList.t_List)
 # 148 "Vuna/Compiler/Elab/Records.vuna"
 let v_desugarRecords = (fun (records : t_RecordMeta B_dData_dList.t_List) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_traverse (v_desugarRecordDecl records)) decls))
 
+# 387 "Vuna/Compiler/Elab/Records.vuna"
+let v_prepareDeclsWithRecords = (fun (auxRecords : t_RecordMeta B_dData_dList.t_List) (decls0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let records = ((B_dData_dList.v_append auxRecords) (v_recordsOfDecls decls0)) in ((Base_dCommon.v_bind ((v_desugarRecords records) decls0)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = records; B_dData_dPair.f_Pair_second = ds }))))))
+
 # 383 "Vuna/Compiler/Elab/Records.vuna"
-let v_prepareDeclsWith = (fun (auxDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (decls0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let records = ((B_dData_dList.v_append (v_recordsOfDecls auxDecls)) (v_recordsOfDecls decls0)) in ((Base_dCommon.v_bind ((v_desugarRecords records) decls0)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = records; B_dData_dPair.f_Pair_second = ds }))))))
+let v_prepareDeclsWith = (fun (auxDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (decls0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((v_prepareDeclsWithRecords (v_recordsOfDecls auxDecls)) decls0))
 
 # 378 "Vuna/Compiler/Elab/Records.vuna"
 let v_prepareDecls = (fun (decls0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((v_prepareDeclsWith B_dData_dList.C_List_Nil) decls0))

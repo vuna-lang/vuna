@@ -72,6 +72,9 @@ Driver_dCache.ml
 Driver_dCompile.ml
 Driver_dCompilerCli.ml
 Driver_dDt.ml
+Driver_dDt_dElabStart.ml
+Driver_dDt_dInterp.ml
+Driver_dDt_dWarn.ml
 Driver_dGraph.ml
 Driver_dIface.ml
 Driver_dOwner.ml
