@@ -223,8 +223,6 @@ export record ConstraintStore where
   -- 目标在 program-level 每轮被跳过（仍留在 pending 里，供定义收尾 lift 用）。
   -- 按 id 索引（Hash），否则记录随尝试次数增长后，每次 `ecTriedAt` 都要线性扫。
   csTried : HashMap Int Int
-  -- 解表条目数（O(1) 读）：epoch 判据要按它比较，不能每步 `length (ecSols …)`。
-  csSolsCount : Int
   -- 上一轮收敛结束时的 (id, 解表数)：两者都没变时整轮必然空转，直接跳过。
   csPassNext : Int
   csPassSols : Int
@@ -234,12 +232,14 @@ export record ConstraintStore where
 
 -- | 空约束存储：无待处理约束、id 从 0 开始、无已尝试记录。
 export csEmpty : ConstraintStore
-csEmpty = ConstraintStore Queue.empty 0 (HashMap.fromList []) 0 (0 - 1) (0 - 1) False
+csEmpty = ConstraintStore Queue.empty 0 (HashMap.fromList []) (0 - 1) (0 - 1) False
 
 -- 末尾两个字段是**可重建缓存**（真相始终是列表 / defTbl）：
 --   - `ecCtorTbl : HashMap String DtCtor`：构造子名 → DtCtor。`elabDatas` 之后建一次
 --     （`ctorTblOfDatas`），`ecAddData` 增量插入；查不到时 `dtCtorLookupEc` 回落
 --     `dtCtorLookup name (ecDatas ec)`，所以任何阶段的表不完整都只影响速度；
+-- 解表同样是「列表 + 索引」：`ecSols` 保留权威顺序，`ecSolTbl` 是它的 O(1) 索引。
+-- 两者只在 `ecPutSols` 一处原子更新；条目数直接取索引的 HashMap 计数，不另存一份。
 export record Ec(..) where
   ecNext : Int
   ecSols : List (Int, Value)
@@ -273,56 +273,10 @@ export record Ec(..) where
   ecErrors : List Diagnostic
 
 export ecPutNext : Ec -> Int -> Ec
-ecPutNext (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) n =
-  Ec
-    n
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecPutNext ec n = { ec | ecNext = n }
 
 export ecPutClausesTbl : Ec -> HashMap String (List (List Pat, Expr)) -> Ec
-ecPutClausesTbl (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) ctbl2 =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl2
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
@@ -334,59 +288,13 @@ ecDefs (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl so
 -- 全局签名（含构造子/族名）的哈希索引：正文类型检查的热路径用它替代线性扫 globals。
 -- 在 `elabBodies` 之前用当时的 globals 建一次；正文期间每精化一个定义就插入它的类型。
 export ecPutGlobalsTbl : Ec -> HashMap String Term -> Ec
-ecPutGlobalsTbl (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) gtbl2 =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl2
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecPutGlobalsTbl ec gtbl2 = { ec | ecGlobalsTbl = gtbl2 }
 
 -- 全局表是否已完整建立（bodies 阶段开始前由 elabProgramGo 置 True）。完整时
 -- globalsLookup 未命中即可返回 Nothing：省掉「线性扫全 globals」的回落
 -- （实测 16k 次/单次 check、每次扫 ~2500 项；未命中的都是数据族名）。
 export ecSetGlobalsComplete : Ec -> Bool -> Ec
-ecSetGlobalsComplete (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) g =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    g
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 
 -- 实例表的**族桶**读入口（精确匹配，`fam` 未知 = 空表）。
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
@@ -432,30 +340,7 @@ instNamesEq (a :: arest) [] = False
 instNamesEq (a :: arest) (b :: brest) = a == b && instNamesEq arest brest
 
 export ecAddGoal : Ec -> DtGoal -> Ec
-ecAddGoal (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) g =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    (append goals [g])
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecAddGoal ec g = { ec | ecGoals = append (ecGoals ec) [g] }
 
 export ecAddInst : Ec -> DtInst -> Ec
 ecAddInst ec i = if hasInstKey i.dtInstKey (ecInstList ec) then ec else ecAddInstRaw ec i
@@ -470,156 +355,87 @@ hasInstSym sym [] = False
 hasInstSym sym (i :: rest) = i.dtInstSym == sym || hasInstSym sym rest
 
 export ecAddInstRaw : Ec -> DtInst -> Ec
-ecAddInstRaw (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) i =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    (instStorePush insts i)
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecAddInstRaw ec i = { ec | ecInsts = instStorePush (ecInsts ec) i }
 
 export ecAddClass : Ec -> DtClass -> Ec
-ecAddClass (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) c =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    (append classes [c])
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecAddClass ec c = { ec | ecClasses = append (ecClasses ec) [c] }
 
 -- 约束存储读写（所有入口直接使用）。
 
 -- | 写回统一约束存储。
 export ecPutConstraints : Ec -> ConstraintStore -> Ec
-ecPutConstraints (Ec next sols defs datas depths goals insts classes cons deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) cons2 =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    cons2
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecPutConstraints ec cons2 = { ec | ecConstraints = cons2 }
 
 -- | 取待处理约束列表（按入队顺序；O(n)，只给需要整表扫描的调用点）。
 export ecPendingList : Ec -> List Constraint
 ecPendingList ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok => Queue.toList pending
+    ConstraintStore pending next tried passNext passSols ctorok => Queue.toList pending
 
 -- | 待处理约束个数（O(1)，求解器的 fuel 与空转判据使用）。
 export ecPendingCount : Ec -> Int
 ecPendingCount ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok => natToInt (Queue.size pending)
+    ConstraintStore pending next tried passNext passSols ctorok => natToInt (Queue.size pending)
 
 -- | 下一条约束的 id（单调递增；用于「只看本定义新产生的约束」）。
 export ecNextConstraintId : Ec -> Int
 ecNextConstraintId ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok => next
+    ConstraintStore pending next tried passNext passSols ctorok => next
 
 -- | 从队首取一条待处理约束（摊还 O(1)）。
 export ecPopPending : Ec -> Maybe (Constraint, Ec)
 ecPopPending ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok =>
+    ConstraintStore pending next tried passNext passSols ctorok =>
       case Queue.pop pending of
         Nothing => Nothing
         Just (c, q2) =>
-          Just (c, ecPutConstraints ec (ConstraintStore q2 next tried cnt passNext passSols ctorok))
+          Just (c, ecPutConstraints ec (ConstraintStore q2 next tried passNext passSols ctorok))
 
 -- | 追加一条约束到队尾（O(1)）。
 export ecPushPending : Ec -> Constraint -> Ec
 ecPushPending ec c =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok =>
+    ConstraintStore pending next tried passNext passSols ctorok =>
       ecPutConstraints
         ec
-        (ConstraintStore (Queue.push c pending) next tried cnt passNext passSols ctorok)
+        (ConstraintStore (Queue.push c pending) next tried passNext passSols ctorok)
 
 -- | 用列表替换待处理队列（保持列表顺序；O(n)）。
 export ecPutPending : Ec -> List Constraint -> Ec
 ecPutPending ec pending2 =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok =>
+    ConstraintStore pending next tried passNext passSols ctorok =>
       ecPutConstraints
         ec
-        (ConstraintStore (Queue.fromList pending2) next tried cnt passNext passSols ctorok)
+        (ConstraintStore (Queue.fromList pending2) next tried passNext passSols ctorok)
 
 -- | 分配新 id 并把一条约束追加到待处理队列末尾。
 export ecAddConstraint : Ec -> ConstraintKind -> Int -> Value -> Maybe Span -> Int -> Ec
 ecAddConstraint ec kind meta dom span depth =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok =>
+    ConstraintStore pending next tried passNext passSols ctorok =>
       ecPutConstraints
         ec
-        (ConstraintStore (Queue.push (Constraint next kind meta dom span depth) pending) (next + 1) tried cnt passNext passSols ctorok)
+        (ConstraintStore (Queue.push (Constraint next kind meta dom span depth) pending) (next + 1) tried passNext passSols ctorok)
 
 -- 已尝试记录（epoch = 解表长度）。
 -- | 查某个约束上次尝试时的 epoch（解表长度）；没试过返回 Nothing。
 export ecTriedAt : Ec -> Int -> Maybe Int
 ecTriedAt ec cid =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok => HashMap.lookup cid tried
+    ConstraintStore pending next tried passNext passSols ctorok => HashMap.lookup cid tried
 
 -- | 记录某个约束在给定 epoch 的尝试（epoch 通常是当时的解表长度）。
 export ecRecordTried : Ec -> Int -> Int -> Ec
 ecRecordTried ec cid epoch =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok =>
+    ConstraintStore pending next tried passNext passSols ctorok =>
       ecPutConstraints
         ec
-        (ConstraintStore pending next (HashMap.insert cid epoch tried) cnt passNext passSols ctorok)
+        (ConstraintStore pending next (HashMap.insert cid epoch tried) passNext passSols ctorok)
 
 export ecEmpty : Ec
 ecEmpty =
@@ -660,72 +476,38 @@ ecPutSols ec sols2 =
   let
     delta = solsDelta (ecSols ec) sols2
     soltbl2 = HashMap.insertAll delta (ecSolTbl ec)
-    ec2 = ecPutSolsRaw ec sols2 soltbl2
-  in ecPutSolsCount ec2 (ecSolsCountOf ec2 + length delta)
+  in { ec | ecSols = sols2, ecSolTbl = soltbl2 }
 
 -- | O(1) 读解表条目数（求解器的 epoch 判据）。
+-- 解表索引（`ecSolTbl`）的计数由 HashMap 自身 O(1) 维护；不再单独存一份计数。
 export ecSolsCountOf : Ec -> Int
-ecSolsCountOf ec =
-  case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok => cnt
-
-ecPutSolsCount : Ec -> Int -> Ec
-ecPutSolsCount ec cnt =
-  case ecConstraints ec of
-    ConstraintStore pending next tried old passNext passSols ctorok =>
-      ecPutConstraints ec (ConstraintStore pending next tried cnt passNext passSols ctorok)
-
-ecPutSolsRaw : Ec -> List (Int, Value) -> HashMap Int Value -> Ec
-ecPutSolsRaw (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) sols2 soltbl2 =
-  Ec
-    next
-    sols2
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl2
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecSolsCountOf ec = natToInt (HashMap.size (ecSolTbl ec))
 
 -- | 记录一轮求解结束时的 (id, 解表数)，供下一轮的空转判据。
 export ecPutPassMarker : Ec -> Ec
 ecPutPassMarker ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok =>
-      ecPutConstraints ec (ConstraintStore pending next tried cnt next cnt ctorok)
+    ConstraintStore pending next tried passNext passSols ctorok =>
+      ecPutConstraints ec (ConstraintStore pending next tried next (ecSolsCountOf ec) ctorok)
 
 -- | 构造子索引是否覆盖全部已加载 data。
 export ecCtorIndexComplete : Ec -> Bool
 ecCtorIndexComplete ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok => ctorok
+    ConstraintStore pending next tried passNext passSols ctorok => ctorok
 
 ecPutCtorIndexComplete : Ec -> Bool -> Ec
 ecPutCtorIndexComplete ec ok =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols _ =>
-      ecPutConstraints ec (ConstraintStore pending next tried cnt passNext passSols ok)
+    ConstraintStore pending next tried passNext passSols _ =>
+      ecPutConstraints ec (ConstraintStore pending next tried passNext passSols ok)
 
 -- | 自上次求解轮以来没有新约束、解表也没增长 ⇒ 这一轮必然全部跳过，可整体省掉。
 export ecDictPassIdle : Ec -> Bool
 ecDictPassIdle ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried cnt passNext passSols ctorok =>
-      passNext == next && passSols == cnt
+    ConstraintStore pending next tried passNext passSols ctorok =>
+      passNext == next && passSols == ecSolsCountOf ec
 
 -- 新解是前插的：旧表头编号之前的条目就是本次新增的解。
 solsDelta : List (Int, Value) -> List (Int, Value) -> List (Int, Value)
@@ -746,88 +528,30 @@ memDataNameIn name (d :: rest) = if dtDataName d == name then True else memDataN
 -- `TGlobal T`（类型位置，本应是族）delta 展开成值定义体，`T` 就退化成了值类型。
 -- 定义体仍进 `ecDefs`（codegen 照常产出 `v_T`），只是不做定义性展开。
 export ecAddDef : Ec -> (String, Term) -> Ec
-ecAddDef (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) d =
+ecAddDef ec d =
   let
     delta =
-      if memDataNameIn (firstOf d) datas then
-        deftbl
+      if memDataNameIn (firstOf d) (ecDatas ec) then
+        ecDefTbl ec
       else
-        HashMap.insert (firstOf d) (secondOf d) deftbl
-  in Ec
-    next
-    sols
-    (d :: defs)
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    delta
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+        HashMap.insert (firstOf d) (secondOf d) (ecDefTbl ec)
+  in { ec | ecDefsRev = d :: ecDefsRev ec, ecDefTbl = delta }
 
 export ecRemoveDefTbl : String -> Ec -> Ec
-ecRemoveDefTbl name (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    (HashMap.remove name deftbl)
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecRemoveDefTbl name ec =
+  let
+    t = HashMap.remove name (ecDefTbl ec)
+  in { ec | ecDefTbl = t }
 
 export ecAddData : Ec -> DtData -> Ec
-ecAddData (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) d =
-  Ec
-    next
-    sols
-    defs
-    (append datas [d])
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    (HashMap.insertAll (dataCtorPairs d) ctortbl)
-    (if dtDataLinear d then True else haslin)
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecAddData ec d =
+  let
+    ctortbl2 = HashMap.insertAll (dataCtorPairs d) (ecCtorTbl ec)
+  in { ec
+    | ecDatas = append (ecDatas ec) [d],
+    ecCtorTbl = ctortbl2,
+    ecHasLinear = if dtDataLinear d then True else ecHasLinear ec
+  }
 
 -- 构造子索引：名字 → DtCtor（唯一真相仍是 `ecDatas`；表只是可重建缓存）。
 export ctorTblOfDatas : List DtData -> HashMap String DtCtor
@@ -837,10 +561,7 @@ dataCtorPairs : DtData -> List (String, DtCtor)
 dataCtorPairs d = map (\c => (dtCtorName c, c)) (dtDataCtors d)
 
 export ecPutCtorTbl : Ec -> HashMap String DtCtor -> Ec
-ecPutCtorTbl (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) ctortbl2 =
-  ecPutCtorIndexComplete
-    (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl2 haslin mspans uspans warnings counters errors)
-    True
+ecPutCtorTbl ec ctortbl2 = ecPutCtorIndexComplete { ec | ecCtorTbl = ctortbl2 } True
 
 -- 定义体求值结果没有缓存：按定义记忆化的前置安全检查比命中收益更贵（A/B −2~3%，
 -- 见 docs/reference/performance.md），因此 `force` 每次 delta 展开都重新求值。
@@ -849,86 +570,17 @@ ecPutCtorTbl (Ec next sols defs datas depths goals insts classes dgoals deftbl g
 
 -- | 写回元变量创建点登记表。
 export ecPutMetaSpans : Ec -> List (Int, Span) -> Ec
-ecPutMetaSpans (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) mspans2 =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans2
-    uspans
-    warnings
-    counters
-    errors
+ecPutMetaSpans ec mspans2 = { ec | ecMetaSpans = mspans2 }
 
 -- | 写回 QTT 使用点登记表。
 export ecPutUseSpans : Ec -> List (String, Span) -> Ec
-ecPutUseSpans (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) uspans2 =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans2
-    warnings
-    counters
-    errors
+ecPutUseSpans ec uspans2 = { ec | ecUseSpans = uspans2 }
 
 -- warning 列表的读写（精化期就地追加；精化出口把最终列表挂到 DtProgram）。
 
 -- | 写回 warning 列表。
 export ecPutWarnings : Ec -> List Diagnostic -> Ec
-ecPutWarnings (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) warnings2 =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings2
-    counters
-    errors
+ecPutWarnings ec warnings2 = { ec | ecWarnings = warnings2 }
 
 -- | 追加一条 warning（保持发射顺序；warning 数量小，尾部 append 足够）。
 export ecAddWarning : Ec -> Diagnostic -> Ec
@@ -936,57 +588,11 @@ ecAddWarning ec d = ecPutWarnings ec (append (ecWarnings ec) [d])
 
 -- 诊断计数器：只在 `VUNA_LOG=debug` 的 elab dump 里读取，不参与语义。
 export ecBump : Ec -> String -> Ec
-ecBump (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) k =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    ((::) k counters)
-    errors
+ecBump ec k = { ec | ecCounters = (::) k (ecCounters ec) }
 
 -- 逐定义恢复时收集的诊断（前插顺序；出口 reverse 成源序）。
 export ecAddError : Ec -> Diagnostic -> Ec
-ecAddError (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) d =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    ((::) d errors)
+ecAddError ec d = { ec | ecErrors = (::) d (ecErrors ec) }
 
 export datasHaveLinear : List DtData -> Bool
 datasHaveLinear [] = False
@@ -1143,31 +749,13 @@ errAt sp msg = rawAt sp msg
 
 -- 新建元变量并记录创建深度（求解时的作用域检查用）。
 export newMeta : Ctx -> Ec -> (Term, Ec)
-newMeta ctx (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) =
-  (TMeta next,
-    Ec
-      (next + 1)
-      sols
-      defs
-      datas
-      ((next, ctxDepth ctx) :: depths)
-      goals
-      insts
-      classes
-      dgoals
-      deftbl
-      gtbl
-      soltbl
-      (HashMap.insert next (ctxDepth ctx) dptbl)
-      gcomp
-      ctbl
-      ctortbl
-      haslin
-      mspans
-      uspans
-      warnings
-      counters
-      errors)
+newMeta ctx ec =
+  let
+    n = ecNext ec
+    d = ctxDepth ctx
+    dptbl2 = HashMap.insert n d (ecDepthTbl ec)
+  in (TMeta n,
+    { ec | ecNext = n + 1, ecDepthOfMeta = (n, d) :: ecDepthOfMeta ec, ecDepthTbl = dptbl2 })
 
 export forceVal : Ec -> Value -> Value
 forceVal ec v = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
@@ -1194,27 +782,4 @@ export solsToTbl : List (Int, Value) -> HashMap Int Value
 solsToTbl sols = HashMap.insertAll sols (HashMap.fromList [])
 
 export ecPutDefTbl : Ec -> HashMap String Term -> Ec
-ecPutDefTbl (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) deftbl2 =
-  Ec
-    next
-    sols
-    defs
-    datas
-    depths
-    goals
-    insts
-    classes
-    dgoals
-    deftbl2
-    gtbl
-    soltbl
-    dptbl
-    gcomp
-    ctbl
-    ctortbl
-    haslin
-    mspans
-    uspans
-    warnings
-    counters
-    errors
+ecPutDefTbl ec deftbl2 = { ec | ecDefTbl = deftbl2 }
