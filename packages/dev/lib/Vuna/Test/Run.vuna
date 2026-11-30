@@ -79,7 +79,7 @@ record Env where
   envWorker : Bool
   -- | 本 run 的输入寻址对象库根（父进程解析一次，worker/case 共用；见 `runSuiteOnce`）。
   -- `store-isolated` 的 steps case 例外，仍用 case 私有 store。
-  envStore : String
+
   -- | 增量构建桶（跨 run 持久；见 `buildCacheDir`）。
   envBuildDir : String
   -- | 本次 run 选中的后端（`--backend`；空 = 只跑 ocaml）。
@@ -466,12 +466,14 @@ withEnv env argv =
 withEnvIface : Env -> List String -> List String
 withEnvIface env argv = withEnvIfaceAt env "" argv
 
--- | 内部：同上，但可显式覆盖对象库根（空串 = 用 `env.envStore`）。
+-- | 内部：同上，但可显式覆盖包状态目录；空串 = 继承父进程的 `VUNA_PKG_STATE`
+-- （与进程内会话读同一份接口）。
 withEnvIfaceAt : Env -> String -> List String -> List String
 withEnvIfaceAt env storeOverride argv =
-  let
-    store = if storeOverride == "" then env.envStore else storeOverride
-  in withEnv env (append ["env", "TMPDIR=${env.envTmp}", "VUNA_PKG_STATE=${store}/state"] argv)
+  if storeOverride == "" then
+    withEnv env (append ["env", "TMPDIR=${env.envTmp}"] argv)
+  else
+    withEnv env (append ["env", "TMPDIR=${env.envTmp}", "VUNA_PKG_STATE=${storeOverride}"] argv)
 
 -- | 内部：steps case 的进程环境：TMPDIR / REPL 历史 / XDG 缓存按 case 隔离（同一 worker
 -- 内多个 steps case 顺序执行，共享 `envTmp` 会让 `$TMPDIR/ws1` 之类互相污染）；对象库
@@ -479,10 +481,10 @@ withEnvIfaceAt env storeOverride argv =
 withStepsEnv : Env -> String -> Bool -> List String -> List String
 withStepsEnv env caseTmp isolated argv =
   let
-    store = if isolated then "${caseTmp}/store" else env.envStore
+    stateEnv = if isolated then ["VUNA_PKG_STATE=${caseTmp}/state"] else []
   in withEnv
     env
-    (append ["env", "TMPDIR=${caseTmp}", "VUNA_PKG_STATE=${store}/state", "VUNA_REPL_HISTORY=${caseTmp}/repl-history", "XDG_CACHE_HOME=${caseTmp}/cache"] argv)
+    (append ["env", "TMPDIR=${caseTmp}"] (append stateEnv (append ["VUNA_REPL_HISTORY=${caseTmp}/repl-history", "XDG_CACHE_HOME=${caseTmp}/cache"] argv)))
 
 -- | 内部：stdout 与 stderr 拼接（分离模式下 stdout 在前）。
 combinedOut : CmdResult -> String
@@ -3210,8 +3212,8 @@ runSuiteOnce sess opts suite =
     baseHash <- hashTree baseDir
     cacheExists <- pathExistsDir cacheDir
     _ <- if cacheExists then pure 0 else ensureDirPath cacheDir
-    -- 包状态根：父进程解析一次，worker/case 全部继承（不再每个 worker/case 新建）。
-    let store = "${cacheDir}/state"
+    -- 包状态目录由父进程环境决定（`VUNA_PKG_STATE`）；子进程默认继承同一份，
+    -- 未设置时各包写自己的 `.vuna`。
     vunaSelf <- envExecPath
     vuna <- envOr "VUNA" "${Vuna.Cli.Args.parentOf vunaSelf}/vuna"
     vunaSeed <- envOr "VUNA_SEED" "vuna-seed"
@@ -3229,7 +3231,7 @@ runSuiteOnce sess opts suite =
     let
       knownAreas = filter (\a => a /= "") (split " " areaText)
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag workerMode store buildDir opts.suiteBackends sess
+      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag workerMode buildDir opts.suiteBackends sess
       -- 三层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
       --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
       --   ② case 总数下限——整族从 suite.toml 消失时，①会连目录一起看不到；
