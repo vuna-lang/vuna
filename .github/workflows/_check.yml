@@ -33,6 +33,12 @@ on:
         required: false
         type: boolean
         default: false
+      # 计划里的 area 切片也已由完整 gate 覆盖时置 true（merge_group）：
+      # 本 job 只构建非 suite 的检查（`run-plan --without-suite-covered`）。
+      plan-suite-covered:
+        required: false
+        type: boolean
+        default: false
       # detect / policy job 的结果；失败时让必需检查保持失败，而不是跳过。
       precondition:
         required: false
@@ -92,9 +98,14 @@ jobs:
         env:
           GATE_LABELS: ${{ inputs.gate-labels }}
           PLAN_EXCLUDE_SUITE: ${{ inputs.plan-exclude-suite }}
+          PLAN_SUITE_COVERED: ${{ inputs.plan-suite-covered }}
         run: |
           extra=()
-          if [ "$PLAN_EXCLUDE_SUITE" = "true" ]; then extra+=(--without-suite); fi
+          if [ "$PLAN_SUITE_COVERED" = "true" ]; then
+            extra+=(--without-suite-covered)
+          elif [ "$PLAN_EXCLUDE_SUITE" = "true" ]; then
+            extra+=(--without-suite)
+          fi
           read -r -a labels <<< "$GATE_LABELS"
           nix run .#ci -- plan "${extra[@]}" "${labels[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -127,10 +138,15 @@ jobs:
           CI_JOBS: ${{ inputs.jobs }}
           GATE_LABELS: ${{ inputs.gate-labels }}
           PLAN_EXCLUDE_SUITE: ${{ inputs.plan-exclude-suite }}
+          PLAN_SUITE_COVERED: ${{ inputs.plan-suite-covered }}
         run: |
           if [ -n "${GATE_LABELS:-}" ]; then
             extra=()
-            if [ "$PLAN_EXCLUDE_SUITE" = "true" ]; then extra+=(--without-suite); fi
+            if [ "$PLAN_SUITE_COVERED" = "true" ]; then
+              extra+=(--without-suite-covered)
+            elif [ "$PLAN_EXCLUDE_SUITE" = "true" ]; then
+              extra+=(--without-suite)
+            fi
             read -r -a labels <<< "$GATE_LABELS"
             nix run .#ci -- run-plan "${extra[@]}" "${labels[@]}"
           else

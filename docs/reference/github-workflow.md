@@ -208,16 +208,18 @@ nix run .#ci -- run-plan type:docs area:docs
 
 `gates.yml` 同时服务 PR 与 `merge_group`：
 
-1. `detect`：PR 上从 diff 和 issue/PR 标签得到 type + pkg/area；`merge_group` 上从
-   `merge_group.base_sha...head_sha` 的完整 diff 取 area，从 `head_ref` 里的组头 PR 取
-   type / issue 信息。两条路径产出同一形状的 labels。
+1. `detect`：PR 上从 diff 派生 pkg/area，从标题前缀（缺失时用关联 issue 的 issue type）
+   得到 type；`merge_group` 上从 `merge_group.base_sha...head_sha` 的完整 diff 取 area，从
+   `head_ref` 里的组头 PR 取 type。两条路径产出同一形状的 labels；关联 issue 的 pkg/area
+   不参与。
 2. `suite`：PR 上用 `plan-json` 判断计划是否含完整 gate / e2e，含则起对应 shard matrix；
    `merge_group` 上固定起 `gate-shard-0..3 + units`，覆盖 main push 的完整 suite 基线。
 3. `gates`：用 `run-plan --without-suite` 按 labels 跑 area 检查，并汇总 `suite` 结论为
-   `gates / run`。
+   `gates / run`；`merge_group` 上用 `--without-suite-covered`，切片用例已由完整 gate
+   覆盖，不再重复。
 
 `gates / run` 是 required check：PR 上是轻量切片，`merge_group` 上是完整 gate + units +
-area。`detect` 失败或任一 shard 失败都会让它失败，不会因为 job 跳过而卡在 Expected。
+非 suite 的 area 检查。`detect` 失败或任一 shard 失败都会让它失败，不会因为 job 跳过而卡在 Expected。
 `pr / run` 与 `gates / run` 都绿后，PR 才能进入合并队列。
 
 ## 合并队列
