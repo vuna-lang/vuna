@@ -116,7 +116,6 @@ selfArgLists name (IrNatCase s _ z a b) =
     (append (selfArgListAltM name z) (append (selfArgListAltM name a) (selfArgListAltM name b)))
 selfArgLists name (IrConcatMany parts) = selfArgListMany name parts
 selfArgLists name (IrCtor _ _ _ args) = selfArgListMany name args
-selfArgLists name (IrRecord _ _ fields) = selfArgListFields name fields
 selfArgLists name (IrProj base _ _ _) = selfArgLists name base
 selfArgLists name (IrRecUpd base _ fields _) =
   append (selfArgLists name base) (selfArgListFields name fields)
@@ -180,7 +179,6 @@ guardIds name (IrNatCase scrut _ z s c) =
     (append (anyGuardAltM name z) (append (anyGuardAltM name s) (anyGuardAltM name c)))
 guardIds name (IrConcatMany parts) = anyGuardIds name parts
 guardIds name (IrCtor _ _ _ args) = anyGuardIds name args
-guardIds name (IrRecord _ _ fields) = anyGuardFields name fields
 guardIds name (IrProj base _ _ _) = guardIds name base
 guardIds name (IrRecUpd base _ fields _) = append (guardIds name base) (anyGuardFields name fields)
 guardIds name _ = []
@@ -215,7 +213,6 @@ containsSelf name (IrNatCase s _ z a b) =
   containsSelf name s || anySelfAltM name z || anySelfAltM name a || anySelfAltM name b
 containsSelf name (IrConcatMany parts) = anySelf name parts
 containsSelf name (IrCtor _ _ _ args) = anySelf name args
-containsSelf name (IrRecord _ _ fields) = anyFieldsSelf name fields
 containsSelf name (IrProj base _ _ _) = containsSelf name base
 containsSelf name (IrRecUpd base _ fields _) = containsSelf name base || anyFieldsSelf name fields
 containsSelf name _ = False

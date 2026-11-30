@@ -179,10 +179,9 @@ export data Ir(..) : Type where
   -- | 顶层运行时值定义引用（跨单元限定时由后端加前缀并记依赖）。
   IrGlobal : String -> Ir
   -- | 构造子应用：族名、构造子名、运行时类型实参（可选）、运行时实参
-  -- （已按 keep 形状对齐、不可命名字段已 cast）。
+  -- （已按 keep 形状对齐、不可命名字段已 cast）。record 族的构造也走这里：
+  -- 字段名与槽位顺序由族声明（`IrRecordDecl`）给出，节点只带值。
   IrCtor : String -> String -> Maybe (List IrTy) -> List Ir -> Ir
-  -- | record 构造：族名 + 结果运行时类型（可选）+ (字段源码名, 值)（按运行时字段顺序）。
-  IrRecord : String -> Maybe IrTy -> List (String, Ir) -> Ir
   -- | record 投影：base、族名、字段源码名、结果运行时类型（可选）。
   IrProj : Ir -> String -> String -> Maybe IrTy -> Ir
   -- | record 更新：base、族名、(字段源码名, 新值)、结果运行时类型（可选）。
@@ -243,7 +242,6 @@ irResultTyFuel fuel ir =
   else
     case ir of
       IrVar b => if b.irBinderErased then Nothing else b.irBinderTy
-      IrRecord _ resTy _ => resTy
       IrProj _ _ _ resTy => resTy
       IrRecUpd _ _ _ resTy => resTy
       IrCast _ to _ => to
@@ -405,7 +403,7 @@ export record IrListFam(..) where
 -- Lowering 内部的查表输入，不进 IR。
 export record IrShared(..) where
   -- | 用 OCaml record 表示的族 → 运行时字段表 `(字段序号, 字段源码名)`。
-  -- case 分支的 record pattern 需要它；构造 / 投影 / 更新节点自带字段名。
+  -- case 分支的 record pattern 与 record 构造的字段赋值都需要它（节点只带值）。
   irSharedRecordFields : List (String, List (Int, String))
   -- | canonical List 族（没有声明时 Nothing）。
   irSharedListFam : Maybe IrListFam
@@ -419,10 +417,8 @@ export record IrShared(..) where
   -- | 运行时定义的位置行：定义名 → (文件, 起始行)。只有带 span 的定义在这里；
   -- 跨单元的 `extraDefLocs` 由调用方与这里合并（顺序无关，落盘前统一排序）。
   irSharedDefLocs : List (String, String, Int)
-  -- | 去装箱族：族名 → (唯一构造子名, 保留字段序号)。表示选择 pass 的输入。
-  irSharedUnboxed : List (String, String, Int)
-  -- | 构造子形状：构造子名 → (族名, keep flags)。pass 把构造子应用/分支 pattern
-  -- 改写成去装箱形式时需要它；Lowering 仍在项生成期用它做擦除与实参对齐。
+  -- | 构造子形状：构造子名 → (族名, keep flags)。校验构造子应用的运行时实参个数用它
+  -- （跨单元时单元声明表只含本单元，查不到其它单元的构造子）。
   irSharedCtorShapes : List (String, String, List Bool)
   -- | 程序是否用到需要 `unix.cmxa` 的原语（宿主 IO / 进程 / 网络 / 时钟 / 线程）。
   -- 决定 `Vuna_runtime.ml` 是否追加 `dtHostRuntime`，以及产物是否链接 `unix.cmxa`。
@@ -434,11 +430,6 @@ export record IrShared(..) where
   -- 动作入口总会用到，由装配侧再并上；决定是否追加 `dtEffRuntime`（`Perform`
   -- 效应、cleanup 登记表、`Effect.Deep` 的 handler 壳）。
   irSharedUsesEff : Bool
-
-export irSharedUnboxedOf : String -> List (String, String, Int) -> Maybe (String, Int)
-irSharedUnboxedOf family [] = Nothing
-irSharedUnboxedOf family (p :: rest) =
-  if firstOf p == family then Just (secondOf p) else irSharedUnboxedOf family rest
 
 export irSharedCtorShapeOf : String -> List (String, String, List Bool) -> Maybe (String, List Bool)
 irSharedCtorShapeOf ctor [] = Nothing
@@ -553,7 +544,6 @@ irAltBodyOf (IrAlt ctor bs body) = body
 -- 节点类型补（`IrLet` / `IrLam` / case 臂的 binder 表）。
 export irChildren : Ir -> List Ir
 irChildren (IrCtor family ctor _ args) = args
-irChildren (IrRecord family _ fields) = map secondOf fields
 irChildren (IrProj base family field _) = [base]
 irChildren (IrRecUpd base family fields _) = base :: map secondOf fields
 irChildren (IrRtApp sym args) = args
@@ -629,7 +619,6 @@ irSize ir = 1 + irSizeChildren ir
 
 irSizeChildren : Ir -> Int
 irSizeChildren (IrCtor family ctor _ args) = irSizeList args
-irSizeChildren (IrRecord family _ fields) = irSizeFields fields
 irSizeChildren (IrProj base family field _) = irSize base
 irSizeChildren (IrRecUpd base family fields _) = irSize base + irSizeFields fields
 irSizeChildren (IrRtApp sym args) = irSizeList args

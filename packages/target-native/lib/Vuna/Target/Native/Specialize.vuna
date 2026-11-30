@@ -47,7 +47,6 @@ freeVarsIn env (IrNatCase scrut _ z s c) =
     (append (freeVarsAltMaybe env z) (append (freeVarsAltMaybe env s) (freeVarsAltMaybe env c)))
 freeVarsIn env (IrEffThunk _ _ _ _ prim) = freeVarsIn env prim
 freeVarsIn env (IrCtor _ _ _ args) = concatMap (freeVarsIn env) args
-freeVarsIn env (IrRecord _ _ fields) = concatMap (freeVarsField env) fields
 freeVarsIn env (IrProj base _ _ _) = freeVarsIn env base
 freeVarsIn env (IrRecUpd base _ fields _) =
   append (freeVarsIn env base) (concatMap (freeVarsField env) fields)
@@ -93,7 +92,6 @@ irKeyBody (IrVar b) = "v" ++ binderKey b
 irKeyBody (IrGlobal n) = "g" ++ wrapKey n
 irKeyBody (IrCtor fam ctor ty args) =
   "c" ++ wrapKey fam ++ wrapKey ctor ++ tyListKey ty ++ irsKey args
-irKeyBody (IrRecord fam ty fields) = "d" ++ wrapKey fam ++ tyKey ty ++ fieldsKey fields
 irKeyBody (IrProj base fam field ty) = "j" ++ irKey base ++ wrapKey fam ++ wrapKey field ++ tyKey ty
 irKeyBody (IrRecUpd base fam fields ty) =
   "u" ++ irKey base ++ wrapKey fam ++ fieldsKey fields ++ tyKey ty
@@ -207,7 +205,6 @@ fnKeyOf defs ir =
     IrVar _ => Nothing
     IrGlobal _ => Nothing
     IrCtor _ _ _ _ => Nothing
-    IrRecord _ _ _ => Nothing
     IrProj _ _ _ _ => Nothing
     IrRecUpd _ _ _ _ => Nothing
     IrRt _ => Nothing
@@ -337,8 +334,6 @@ substIr id repl (IrNatCase scrut f z s c) =
     (substAltMaybe id repl s)
     (substAltMaybe id repl c)
 substIr id repl (IrCtor fam ctor ty args) = IrCtor fam ctor ty (map (\x => substIr id repl x) args)
-substIr id repl (IrRecord fam ty fields) =
-  IrRecord fam ty (map (\p => (firstOf p, substIr id repl (secondOf p))) fields)
 substIr id repl (IrProj base fam field ty) = IrProj (substIr id repl base) fam field ty
 substIr id repl (IrRecUpd base fam fields ty) =
   IrRecUpd
@@ -385,7 +380,6 @@ rewriteSelf fuel orig clone pos key ir =
       IrCase ty k scrut alts => IrCase ty k (rewriteSelf (fuel - 1) orig clone pos key scrut) (map (rewriteAlt (fuel - 1) orig clone pos key) alts)
       IrNatCase scrut f z s c => IrNatCase (rewriteSelf (fuel - 1) orig clone pos key scrut) f (rewriteAltM (fuel - 1) orig clone pos key z) (rewriteAltM (fuel - 1) orig clone pos key s) (rewriteAltM (fuel - 1) orig clone pos key c)
       IrCtor fam ctor ty args => IrCtor fam ctor ty (map (\x => rewriteSelf (fuel - 1) orig clone pos key x) args)
-      IrRecord fam ty fields => IrRecord fam ty (map (\p => (firstOf p, rewriteSelf (fuel - 1) orig clone pos key (secondOf p))) fields)
       IrProj base fam field ty => IrProj (rewriteSelf (fuel - 1) orig clone pos key base) fam field ty
       IrRecUpd base fam fields ty => IrRecUpd (rewriteSelf (fuel - 1) orig clone pos key base) fam (map (\p => (firstOf p, rewriteSelf (fuel - 1) orig clone pos key (secondOf p))) fields) ty
       IrRtApp sym args => IrRtApp sym (map (\x => rewriteSelf (fuel - 1) orig clone pos key x) args)
@@ -396,7 +390,6 @@ rewriteSelf fuel orig clone pos key ir =
       IrVar _ => ir
       IrGlobal _ => ir
       IrCtor _ _ _ _ => ir
-      IrRecord _ _ _ => ir
       IrProj _ _ _ _ => ir
       IrRecUpd _ _ _ _ => ir
       IrRt _ => ir
@@ -626,10 +619,6 @@ rwIr fuel st ir =
         let
           p = rwList (fuel - 1) st args
         in (IrCtor fam ctor ty (firstOf p), secondOf p)
-      IrRecord fam ty fields =>
-        let
-          p = rwFields (fuel - 1) st fields
-        in (IrRecord fam ty (firstOf p), secondOf p)
       IrProj base fam field ty =>
         let
           p = rwIr (fuel - 1) st base
@@ -662,7 +651,6 @@ rwIr fuel st ir =
       IrVar _ => (ir, st)
       IrGlobal _ => (ir, st)
       IrCtor _ _ _ _ => (ir, st)
-      IrRecord _ _ _ => (ir, st)
       IrProj _ _ _ _ => (ir, st)
       IrRecUpd _ _ _ _ => (ir, st)
       IrRt _ => (ir, st)

@@ -141,7 +141,6 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | --- | --- | --- |
 | `Ir.Model` | IR 数据模型（纯数据，无 `Term`/`Value`/`DtDef`）：节点、binder、分支、类型声明、定义/分组、入口形态、共享元数据、内联 arity 表 | `Ir`、`IrBinder`、`IrTy`、`IrTyDecl`、`IrDef`、`IrShared`、`IrUnit`、`IrEntry` |
 | `Ir.Analysis` | SCC 分组（Kosaraju、依赖就绪排序、递归值形状护栏、覆盖自证）+ 入口可达性（native / wasm 共用） | `assembleGroups`、`assembleGroupNames`、`groupNames`、`reachableDefs` |
-| `Ir.Represent` | 表示选择 pass：按 `IrShared.irSharedUnboxed` / `irSharedCtorShapes` 把 newtype 的构造子应用改写为直接返回字段、单构造子 `IrCase` 改写为 `IrLet`；Lowering 对 newtype 只生成装箱形态，类型声明侧仍在 `Lowering.Ty` | `representUnit` |
 | `Ir.Dispatch` | lowering 之后把 `sendCore` / `performCore` 等派发点改写成语义 id（native / wasm 共用） | 见 [ir.md](ir.md)「派发 id」 |
 | `Ir.Anf` | ANF 规范化（wasm 前置）：每条非简单表达式绑定到 `IrLet`，binder 名用单调 next 计数 | `anfProgramDefs` |
 | `Ir.Cps` | 效应 thunk 的 CPS lowering（native / wasm）：`MkEff` / `MkScoped` 的 lambda 加 continuation，`prim_effect*` 换成 `@ir@cps@*` 符号；纯代码保持直接风格 | `cpsDefsMachine` |
@@ -410,9 +409,9 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 
 **零成本表示**：`Lowering.Ty` 对 `newtype` 产出 `IrUnboxedDecl`
 （后端渲染成 OCaml 类型别名而不是变体，如 `type t_UserId = int`；字段不透明 / 函数 / 未知名字段
-保持装箱，类型参数与别名实参按字段实际引用的参数渲染）。Lowering 仍产出装箱形态的 `IrCtor` /
-`IrCase`，`Ir.Represent` 按 `IrShared.irSharedUnboxed` 改写：构造子应用只保留单字段
-（`MkWrap 1` → `1`），构造子 `case` 与 catch-all 首分支降成 `IrLet`。`Bool` / `Nat` / 内建特殊族、
+保持装箱，类型参数与别名实参按字段实际引用的参数渲染）。构造子应用在 Lowering 就只保留单字段
+（`MkWrap 1` → `1`），构造子 `case` 与 catch-all 首分支降成 `IrLet`（判据是
+`LwEnv.lwUnboxed`，不再有 IR 表示 pass）。`Bool` / `Nat` / 内建特殊族、
 普通 `data` / `record`、多字段 / 多构造子族、递归候选仍走普通表示；判定在
 `Elab.Representation.unboxedInfoOf`，字段形状同源（`ctorKeepFlags`），详见
 [type-system.md](type-system.md) §擦除与运行时表示。`deriving via field` 的实例搜索

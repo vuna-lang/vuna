@@ -124,10 +124,6 @@ anf fuel next e =
         let
           p = anfList (fuel - 1) next args
         in mkAnf p.anfLets (IrCtor family ctor tys p.anfExprs) p.anfNext
-      IrRecord family resTy fields =>
-        let
-          p = anfFields (fuel - 1) next fields
-        in mkAnf p.anfLets (IrRecord family resTy p.anfValues) p.anfNext
       IrRecUpd base family fields resTy =>
         let
           b = anf (fuel - 1) next base
@@ -251,7 +247,6 @@ countAnfBinders fuel e =
       IrBool _ => 0
       IrFloatLit _ => 0
       IrCtor _ _ _ args => countAnfList (fuel - 1) args
-      IrRecord _ _ fs => countAnfFields (fuel - 1) fs
       IrProj b _ _ _ => countAnfBinders (fuel - 1) b
       IrRecUpd b _ fs _ => countAnfBinders (fuel - 1) b + countAnfFields (fuel - 1) fs
       IrRtApp _ args => countAnfList (fuel - 1) args

@@ -114,7 +114,6 @@ renderIr fuel e =
       IrVar b => "v:" ++ binderText b
       IrGlobal n => "g:" ++ n
       IrCtor fam ctor tys args => "(ctor " ++ fam ++ "." ++ ctor ++ " " ++ tyListText tys ++ " " ++ renderList (fuel - 1) args ++ ")"
-      IrRecord fam resTy fs => "(record " ++ fam ++ ":" ++ tyTextMaybe resTy ++ " " ++ renderFields (fuel - 1) fs ++ ")"
       IrProj b fam f resTy => "(proj " ++ renderIr (fuel - 1) b ++ " " ++ fam ++ "." ++ f ++ ":" ++ tyTextMaybe resTy ++ ")"
       IrRecUpd b fam fs resTy => "(upd " ++ renderIr (fuel - 1) b ++ " " ++ fam ++ ":" ++ tyTextMaybe resTy ++ " " ++ renderFields (fuel - 1) fs ++ ")"
       IrRt s => "rt:" ++ s

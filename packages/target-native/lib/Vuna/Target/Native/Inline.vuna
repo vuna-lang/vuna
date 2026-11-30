@@ -161,7 +161,6 @@ rwGo fuel defs ir st =
         IrVar _ => rwApp (fuel - 1) defs head args st
         IrGlobal _ => rwApp (fuel - 1) defs head args st
         IrCtor _ _ _ _ => rwApp (fuel - 1) defs head args st
-        IrRecord _ _ _ => rwApp (fuel - 1) defs head args st
         IrProj _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrRecUpd _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrRt _ => rwApp (fuel - 1) defs head args st
@@ -182,7 +181,6 @@ rwGo fuel defs ir st =
         IrEffThunk _ _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrEffBind _ _ _ => rwApp (fuel - 1) defs head args st
     IrCtor fam ctor ty args => mapList (fuel - 1) (IrCtor fam ctor ty) defs args st
-    IrRecord fam ty fields => mapFields (fuel - 1) (IrRecord fam ty) defs fields st
     IrProj base fam field ty =>
       let
         p = rw (fuel - 1) defs base st
@@ -249,7 +247,6 @@ rwGo fuel defs ir st =
     IrVar _ => (ir, st)
     IrGlobal _ => (ir, st)
     IrCtor _ _ _ _ => (ir, st)
-    IrRecord _ _ _ => (ir, st)
     IrProj _ _ _ _ => (ir, st)
     IrRecUpd _ _ _ _ => (ir, st)
     IrRt _ => (ir, st)
@@ -335,12 +332,6 @@ mapIrs fuel defs (x :: rest) st =
       pr = mapIrs (fuel - 1) defs rest (secondOf px)
     in (firstOf px :: firstOf pr, secondOf pr)
 
-mapFields : Int -> (List (String, Ir) -> Ir) -> List IrDef -> List (String, Ir) -> Inl -> (Ir, Inl)
-mapFields fuel build defs fields st =
-  let
-    p = mapFieldsKeep fuel defs fields st
-  in (build (firstOf p), secondOf p)
-
 mapFieldsKeep : Int -> List IrDef -> List (String, Ir) -> Inl -> (List (String, Ir), Inl)
 mapFieldsKeep _ _ [] st = ([], st)
 mapFieldsKeep fuel defs (p :: rest) st =
@@ -414,7 +405,6 @@ tryInline defs name args st =
 hasLam : Ir -> Bool
 hasLam (IrLam _ _ _) = True
 hasLam (IrCtor _ _ _ args) = anyHasLam args
-hasLam (IrRecord _ _ fields) = anyHasLamFields fields
 hasLam (IrProj base _ _ _) = hasLam base
 hasLam (IrRecUpd base _ fields _) = hasLam base || anyHasLamFields fields
 hasLam (IrRtApp _ args) = anyHasLam args
@@ -565,7 +555,6 @@ countBinderUses id (IrCase _ _ scrut alts) = countBinderUses id scrut + sumAltUs
 countBinderUses id (IrNatCase scrut _ z s c) =
   countBinderUses id scrut + (altUse id z + altUse id s + altUse id c)
 countBinderUses id (IrCtor _ _ _ args) = sumUses id args
-countBinderUses id (IrRecord _ _ fields) = sumFieldUses id fields
 countBinderUses id (IrProj base _ _ _) = countBinderUses id base
 countBinderUses id (IrRecUpd base _ fields _) = countBinderUses id base + sumFieldUses id fields
 countBinderUses id (IrRtApp _ args) = sumUses id args
@@ -648,8 +637,6 @@ inlineBody reps (IrCase ty k scrut alts) =
 inlineBody reps (IrNatCase scrut f z s c) =
   IrNatCase (inlineBody reps scrut) f (inlineAltM reps z) (inlineAltM reps s) (inlineAltM reps c)
 inlineBody reps (IrCtor fam ctor ty args) = IrCtor fam ctor ty (map (inlineBody reps) args)
-inlineBody reps (IrRecord fam ty fields) =
-  IrRecord fam ty (map (\p => (firstOf p, inlineBody reps (secondOf p))) fields)
 inlineBody reps (IrProj base fam field ty) = IrProj (inlineBody reps base) fam field ty
 inlineBody reps (IrRecUpd base fam fields ty) =
   IrRecUpd
@@ -790,7 +777,6 @@ tailRw fuel recNames order arities defs current meIdx ir st =
       IrVar _ => (ir, st)
       IrGlobal _ => (ir, st)
       IrCtor _ _ _ _ => (ir, st)
-      IrRecord _ _ _ => (ir, st)
       IrProj _ _ _ _ => (ir, st)
       IrRecUpd _ _ _ _ => (ir, st)
       IrRt _ => (ir, st)
@@ -964,7 +950,6 @@ lsrSubKs id (IrRtApp "-" [IrVar b, IrInt k]) =
   if b.irBinderId == id && k > 1 then [k] else lsrSubKsList id [IrVar b, IrInt k]
 lsrSubKs id (IrTail x) = lsrSubKs id x
 lsrSubKs id (IrCtor _ _ _ args) = lsrSubKsList id args
-lsrSubKs id (IrRecord _ _ fields) = lsrSubKsFields id fields
 lsrSubKs id (IrProj base _ _ _) = lsrSubKs id base
 lsrSubKs id (IrRecUpd base _ fields _) = append (lsrSubKs id base) (lsrSubKsFields id fields)
 lsrSubKs id (IrRtApp _ args) = lsrSubKsList id args
@@ -1002,7 +987,6 @@ lsrCountVar : Int -> Ir -> Int
 lsrCountVar id (IrVar b) = if b.irBinderId == id then 1 else 0
 lsrCountVar id (IrTail x) = lsrCountVar id x
 lsrCountVar id (IrCtor _ _ _ args) = lsrCountList id args
-lsrCountVar id (IrRecord _ _ fields) = lsrCountFields id fields
 lsrCountVar id (IrProj base _ _ _) = lsrCountVar id base
 lsrCountVar id (IrRecUpd base _ fields _) = lsrCountVar id base + lsrCountFields id fields
 lsrCountVar id (IrRtApp _ args) = lsrCountList id args
@@ -1022,7 +1006,6 @@ lsrCountGlobal : String -> Ir -> Int
 lsrCountGlobal name (IrGlobal g) = if g == name then 1 else 0
 lsrCountGlobal name (IrTail x) = lsrCountGlobal name x
 lsrCountGlobal name (IrCtor _ _ _ args) = lsrCountGlobalList name args
-lsrCountGlobal name (IrRecord _ _ fields) = lsrCountGlobalFields name fields
 lsrCountGlobal name (IrProj base _ _ _) = lsrCountGlobal name base
 lsrCountGlobal name (IrRecUpd base _ fields _) =
   lsrCountGlobal name base + lsrCountGlobalFields name fields
@@ -1116,7 +1099,6 @@ lsrFindCallArgs name ir = lsrFindChildCall name ir
 lsrFindChildCall : String -> Ir -> Maybe (List Ir)
 lsrFindChildCall name (IrTail x) = lsrFindCallArgs name x
 lsrFindChildCall name (IrCtor _ _ _ args) = lsrFindInList name args
-lsrFindChildCall name (IrRecord _ _ fields) = lsrFindInFields name fields
 lsrFindChildCall name (IrProj base _ _ _) = lsrFindCallArgs name base
 lsrFindChildCall name (IrRecUpd base _ fields _) =
   lsrFindEither name (lsrFindCallArgs name base) (lsrFindInFields name fields)
@@ -1208,7 +1190,6 @@ lsrRw fuel id k ir =
       IrRtApp "bi_le_int" [IrVar b, IrInt 0] => if b.irBinderId == id then IrRtApp "bi_le_int" [IrVar b, IrInt (0 - k)] else IrRtApp "bi_le_int" (map (\x => lsrRw (fuel - 1) id k x) [IrVar b, IrInt 0])
       IrTail x => IrTail (lsrRw (fuel - 1) id k x)
       IrCtor fam ctor ty args => IrCtor fam ctor ty (map (\x => lsrRw (fuel - 1) id k x) args)
-      IrRecord fam ty fields => IrRecord fam ty (map (\p => (firstOf p, lsrRw (fuel - 1) id k (secondOf p))) fields)
       IrProj base fam field ty => IrProj (lsrRw (fuel - 1) id k base) fam field ty
       IrRecUpd base fam fields ty => IrRecUpd (lsrRw (fuel - 1) id k base) fam (map (\p => (firstOf p, lsrRw (fuel - 1) id k (secondOf p))) fields) ty
       IrRtApp sym args => IrRtApp sym (map (\x => lsrRw (fuel - 1) id k x) args)
@@ -1224,7 +1205,6 @@ lsrRw fuel id k ir =
       IrVar _ => ir
       IrGlobal _ => ir
       IrCtor _ _ _ _ => ir
-      IrRecord _ _ _ => ir
       IrProj _ _ _ _ => ir
       IrRecUpd _ _ _ _ => ir
       IrRt _ => ir
@@ -1272,7 +1252,6 @@ lsrRewriteCaller fuel plan ir =
           _ => IrApp ty (lsrRewriteCaller (fuel - 1) plan f) (lsrRewriteCaller (fuel - 1) plan a)
       IrTail x => IrTail (lsrRewriteCaller (fuel - 1) plan x)
       IrCtor fam ctor ty args => IrCtor fam ctor ty (map (\x => lsrRewriteCaller (fuel - 1) plan x) args)
-      IrRecord fam ty fields => IrRecord fam ty (map (\p => (firstOf p, lsrRewriteCaller (fuel - 1) plan (secondOf p))) fields)
       IrProj base fam field ty => IrProj (lsrRewriteCaller (fuel - 1) plan base) fam field ty
       IrRecUpd base fam fields ty => IrRecUpd (lsrRewriteCaller (fuel - 1) plan base) fam (map (\p => (firstOf p, lsrRewriteCaller (fuel - 1) plan (secondOf p))) fields) ty
       IrRtApp sym args => IrRtApp sym (map (\x => lsrRewriteCaller (fuel - 1) plan x) args)
@@ -1287,7 +1266,6 @@ lsrRewriteCaller fuel plan ir =
       IrVar _ => ir
       IrGlobal _ => ir
       IrCtor _ _ _ _ => ir
-      IrRecord _ _ _ => ir
       IrProj _ _ _ _ => ir
       IrRecUpd _ _ _ _ => ir
       IrRt _ => ir
@@ -1468,8 +1446,6 @@ floatLetsIr (IrLet [b] scrut body) =
     IrLet [b] scrut2 body2
 floatLetsIr (IrLet bs scrut body) = IrLet bs (floatLetsIr scrut) (floatLetsIr body)
 floatLetsIr (IrCtor f c ty args) = IrCtor f c ty (map floatLetsIr args)
-floatLetsIr (IrRecord f ty fields) =
-  IrRecord f ty (map (\p => (firstOf p, floatLetsIr (secondOf p))) fields)
 floatLetsIr (IrProj base f fld ty) = IrProj (floatLetsIr base) f fld ty
 floatLetsIr (IrRecUpd base f fields ty) =
   IrRecUpd (floatLetsIr base) f (map (\p => (firstOf p, floatLetsIr (secondOf p))) fields) ty
@@ -1562,7 +1538,6 @@ isIntAtom _ = False
 usesAny : Int -> Ir -> Int
 usesAny id (IrVar b) = if b.irBinderId == id then 1 else 0
 usesAny id (IrCtor _ _ _ args) = usesAnyList id args
-usesAny id (IrRecord _ _ fields) = usesAnyList id (map secondOf fields)
 usesAny id (IrProj base _ _ _) = usesAny id base
 usesAny id (IrRecUpd base _ fields _) = usesAny id base + usesAnyList id (map secondOf fields)
 usesAny id (IrRtApp _ args) = usesAnyList id args
@@ -1598,7 +1573,6 @@ usesOutsideLams : Int -> Ir -> Int
 usesOutsideLams id (IrVar b) = if b.irBinderId == id then 1 else 0
 usesOutsideLams id (IrLam _ _ _) = 0
 usesOutsideLams id (IrCtor _ _ _ args) = usesOutsideList id args
-usesOutsideLams id (IrRecord _ _ fields) = usesOutsideList id (map secondOf fields)
 usesOutsideLams id (IrProj base _ _ _) = usesOutsideLams id base
 usesOutsideLams id (IrRecUpd base _ fields _) =
   usesOutsideLams id base + usesOutsideList id (map secondOf fields)
@@ -1769,7 +1743,6 @@ floatIr (IrCase ty k scrut alts) = IrCase ty k (floatIr scrut) (map floatAlt alt
 floatIr (IrNatCase scrut f z s c) =
   IrNatCase (floatIr scrut) f (floatAltM z) (floatAltM s) (floatAltM c)
 floatIr (IrCtor fam ctor ty args) = floatCtor fam ctor ty (floatArgsLift args)
-floatIr (IrRecord fam ty fields) = floatRecord fam ty (floatFieldsLift fields)
 floatIr (IrProj base fam field ty) = IrProj (floatIr base) fam field ty
 floatIr (IrRecUpd base fam fields ty) =
   IrRecUpd (floatIr base) fam (firstOf (floatFieldsLift fields)) ty
@@ -1835,9 +1808,6 @@ wrapLetsIr (p :: rest) ir = IrLet (firstOf p) (secondOf p) (wrapLetsIr rest ir)
 
 floatCtor : String -> String -> Maybe (List IrTy) -> (List Ir, List (List IrBinder, Ir)) -> Ir
 floatCtor fam ctor ty p = wrapLetsIr (secondOf p) (IrCtor fam ctor ty (firstOf p))
-
-floatRecord : String -> Maybe IrTy -> (List (String, Ir), List (List IrBinder, Ir)) -> Ir
-floatRecord fam ty p = wrapLetsIr (secondOf p) (IrRecord fam ty (firstOf p))
 
 floatArgsConcat : (List Ir, List (List IrBinder, Ir)) -> Ir
 floatArgsConcat p = wrapLetsIr (secondOf p) (IrConcatMany (firstOf p))
@@ -1923,7 +1893,6 @@ findCse params whole (IrNatCase scrut _ z s c) =
             Just hit => Just hit
             Nothing => findCseAltM params whole c
 findCse params whole (IrCtor _ _ _ args) = findCseList params whole args
-findCse params whole (IrRecord _ _ fields) = findCseFields params whole fields
 findCse params whole (IrProj base _ _ _) = findCse params whole base
 findCse params whole (IrRecUpd base _ fields _) =
   case findCse params whole base of
@@ -2055,7 +2024,6 @@ childrenOf (IrIf c t e) = [c, t, e]
 childrenOf (IrCase _ _ scrut alts) = scrut :: altBodiesOf alts
 childrenOf (IrNatCase scrut _ z s c) = scrut :: altBodies [z, s, c]
 childrenOf (IrCtor _ _ _ args) = args
-childrenOf (IrRecord _ _ fields) = fieldExprs fields
 childrenOf (IrProj base _ _ _) = [base]
 childrenOf (IrRecUpd base _ fields _) = base :: fieldExprs fields
 childrenOf (IrRtApp _ args) = args
@@ -2087,7 +2055,6 @@ replaceCse key b (IrNatCase scrut f z s c) =
     (replaceAltMCse key b s)
     (replaceAltMCse key b c)
 replaceCse key b (IrCtor fam ctor ty args) = IrCtor fam ctor ty (map (replaceCse key b) args)
-replaceCse key b (IrRecord fam ty fields) = IrRecord fam ty (replaceFieldsCse key b fields)
 replaceCse key b (IrProj base fam field ty) = IrProj (replaceCse key b base) fam field ty
 replaceCse key b (IrRecUpd base fam fields ty) =
   IrRecUpd (replaceCse key b base) fam (replaceFieldsCse key b fields) ty
