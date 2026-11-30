@@ -1877,8 +1877,11 @@ cleanHashOf (m :: rest) name =
 -- 切成每模块一份 `ModuleIface`，按地址写 `objects/module-iface/`（依赖侧的
 -- 接口加载与失效判定读它）；写失败/归属缺口只打 note（不影响 check 结果），缺口存在时
 -- **不写**（避免依赖方拿到不完整接口）。
+-- | iface 分桶用**编译器源码身份**（`build-id`），不用二进制 `cache-tag`：
+-- 同一份编译器源码换安装路径 / 重新链接出的二进制，产出的接口语义相同，应当复用
+-- 已有 iface（LSP 换二进制后退化为全量的根因）。编译器源码变化时 `build-id` 会变。
 ifaceCompilerTag : Member nFs FsOp r, Member nEnv EnvOp r => Eff r String
-ifaceCompilerTag = cacheTagEff
+ifaceCompilerTag = compilerTagEff
 
 -- | iface 目录：默认与源码同布局（`<包目录>/lib/.../X.vuna` → 同目录 `X.iface`）；
 -- `VUNA_IFACE_DIR` 非空时整体镜像到该根（`<根>/<包绝对目录>/lib/.../X.iface`），便于
