@@ -11,32 +11,35 @@ import Base.Data.Unit
 import Base.Data.Nat
 
 -- | 定长数组句柄：运行时表示是隐藏的 `@vuna@MArray a`（普通数组）。
-export alias record MutArray a where
-  raw : @vuna@MArray a
+export newtype MutArray a : Type where
+  MutArray : @vuna@MArray a -> MutArray a
+
+-- | 内部表示（恒等投影）。
+export raw : MutArray a -> @vuna@MArray a
+raw (MutArray r) = r
 
 -- | 分配长度为 `cap`、元素全为 `init` 的数组。
 export new : {r : Row} -> {w : Member MutOp r} -> Nat -> a -> Eff r (MutArray a)
-new cap init = pure (MutArray { raw = @vuna@prim_marrNew (natToInt cap) init })
+new cap init = pure (MutArray (@vuna@prim_marrNew (natToInt cap) init))
 
 -- | 按下标读元素。
 export get : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Nat -> Eff r a
-get m i = raise (@vuna@prim_marrGet m.raw (natToInt i))
+get m i = raise (@vuna@prim_marrGet (raw m) (natToInt i))
 
 -- | 按下标原地写元素。
 export set : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Nat -> a -> Eff r Unit
 set m i v =
   do
-    _ <- raise (@vuna@prim_marrSet m.raw (natToInt i) v)
+    _ <- raise (@vuna@prim_marrSet (raw m) (natToInt i) v)
     pure MkUnit
 
 -- | 数组长度（分配时给定的容量）。
 export size : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Eff r Nat
-size m = pure (natFromInt (@vuna@prim_marrLen m.raw))
+size m = pure (natFromInt (@vuna@prim_marrLen (raw m)))
 
 -- | 引入一个长度为 `cap`、元素全为 `init` 的作用域：结束时标记关闭、内容丢弃。
 export withMutArray : {a : Type} -> {b : Type} -> {r : Row} -> Nat -> a -> (MutArray a -> Eff (MutOp :: r) b) -> Eff r b
-withMutArray cap init body =
-  dropEffHead (body (MutArray { raw = @vuna@prim_marrNew (natToInt cap) init }))
+withMutArray cap init body = dropEffHead (body (MutArray (@vuna@prim_marrNew (natToInt cap) init)))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃数组。
 export withMutArrayPure : {a : Type} -> {b : Type} -> Nat -> a -> (MutArray a -> Eff (MutOp :: Nil) b) -> b

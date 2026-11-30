@@ -12,9 +12,12 @@ import Base.Data.Pair
 import Base.Trait.Show
 
 -- | 键泛型的集合，内部是键都映射到 `True` 的 `HashMap a Bool`；构造器不导出。
-export record HashSet a where
-  -- | 底层表；每个成员都映射到 `True`。
-  hashSetTable : HashMap a Bool
+export newtype HashSet a : Type where
+  HashSet : HashMap a Bool -> HashSet a
+
+-- | 底层表（恒等投影）。
+export hashSetTable : HashSet a -> HashMap a Bool
+hashSetTable (HashSet t) = t
 
 -- | 空集合（空表统一写 `HashMap.fromList []`）。
 export empty : HashSet a

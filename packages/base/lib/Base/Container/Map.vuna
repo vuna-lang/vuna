@@ -10,9 +10,12 @@ import Base.Trait.Eq
 import Base.Trait.Show
 
 -- | 基于 assoc list 的持久映射，内部就是 `List (Pair k v)`；构造器不导出，只能经本模块 API 使用（`k` 需 `Eq`）。`lookup` 命中第一个匹配键，`insert` 覆盖时保留原位置。
-export record Map k v where
-  -- | 内部关联表；元素顺序即插入顺序（覆盖不改位置，新键追加到末尾）。
-  toList : List (k, v)
+export newtype Map k v : Type where
+  Map : List (k, v) -> Map k v
+
+-- | 内部关联表（恒等投影）。
+export toList : Map k v -> List (k, v)
+toList (Map xs) = xs
 
 -- 辅助函数必须先于公开函数定义：`_insertPair` 的 `==` 会把 `Dict_Eq k` 提升成隐式参数，
 -- 调用点需要看到提升后的签名才能补字典实参。
