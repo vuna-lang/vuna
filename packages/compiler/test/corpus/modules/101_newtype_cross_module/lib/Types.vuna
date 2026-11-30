@@ -1,0 +1,13 @@
+module Types where
+
+-- 构造子不导出：下游只能经 API 使用，但表示仍是别名。
+export newtype UserId : Type where
+  MkUserId : Int -> UserId
+
+export mkUserId : Int -> UserId
+mkUserId n = MkUserId n
+
+export userId : UserId -> Int
+userId u =
+  case u of
+    MkUserId n => n

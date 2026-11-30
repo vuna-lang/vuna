@@ -97,8 +97,8 @@ qtyIsZero Q0 = True
 qtyIsZero Q1 = False
 
 -- | 记录表示三档声明（`alias record` / `record` / `boxed record`）。
--- `ReprAuto` = 未声明：回落到底层自动去装箱推断。
--- `ReprAlias` = 声明去装箱别名：构造/投影定义性恒等，要求擦除后恰好一个运行时字段。
+-- `ReprAuto` = 未声明：回落到底层自动去装箱推断（只对 record）。
+-- `ReprAlias` = 声明去装箱别名：`newtype` 用它；构造/投影定义性恒等，要求擦除后恰好一个运行时字段。
 -- `ReprBoxed` = 声明强制装箱（FFI/ABI 稳定）。档位进 DtData 与 iface（D7：声明优先）。
 export data ReprTier(..) : Type where
   ReprAuto : ReprTier
@@ -110,6 +110,11 @@ export reprPrefix : ReprTier -> String
 reprPrefix ReprAuto = ""
 reprPrefix ReprAlias = "alias "
 reprPrefix ReprBoxed = "boxed "
+
+-- | `data` 族声明关键字：`ReprAlias` 的 data 族写成 `newtype`。
+export dataKeywordOf : ReprTier -> String
+dataKeywordOf ReprAlias = "newtype"
+dataKeywordOf _ = "data"
 
 -- | 局部函数子句：参数模式 + 体 + 该子句对应的 `binding` 树节点 + 子句头的函数名
 -- `pat` 节点。子句本身不是表达式节点；`lcRef` 只用于身份与注释挂载，`lcHead` 让每条

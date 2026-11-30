@@ -735,6 +735,7 @@ exportMarkerFollows st =
     PTok (TIdent _) _ => True
     PTok (TSym _) _ => True
     PTok (TKw "data") _ => True
+    PTok (TKw "newtype") _ => True
     PTok (TKw "record") _ => True
     PTok (TKw "trait") _ => True
     PTok (TKw "axiom") _ => True
@@ -779,6 +780,11 @@ parseExportedPlain op st blockCol ds =
         ps1 st (ExpectedToken "value signature") "value signature"
       else
         parseDataExport False st blockCol ds
+    PTok (TKw "newtype") _ =>
+      if opacityGiven op then
+        ps1 st (ExpectedToken "value signature") "value signature"
+      else
+        parseNewtypeExport False st blockCol ds
     PTok (TKw "linear") _ =>
       if opacityGiven op then
         ps1 st (ExpectedToken "value signature") "value signature"
@@ -885,6 +891,7 @@ parseLinearExport st blockCol ds =
       \st1 =>
         case peekTok st1 of
           PTok (TKw "data") _ => parseDataExport True st1 blockCol ds
+          PTok (TKw "newtype") _ => parseNewtypeExport True st1 blockCol ds
           PTok (TKw "record") _ => parseRecordExport True ReprAuto st1 blockCol ds
           _ => ps1 st1 (ExpectedToken "data/record") "data/record"
     )
@@ -949,8 +956,14 @@ parseTieredExport tier st blockCol ds =
 
 -- | 导出 `data`：名字/参数后允许成员列表 `(..)` / `(A, B)` / `()`。
 parseDataExport : Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
-parseDataExport lin st blockCol ds =
-  Vuna.Compiler.Base.Common.bind (expectKw st "data") (
+parseDataExport lin st blockCol ds = parseDataExportLike "data" ReprAuto lin st blockCol ds
+
+parseNewtypeExport : Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
+parseNewtypeExport lin st blockCol ds = parseDataExportLike "newtype" ReprAlias lin st blockCol ds
+
+parseDataExportLike : String -> ReprTier -> Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
+parseDataExportLike kw repr lin st blockCol ds =
+  Vuna.Compiler.Base.Common.bind (expectKw st kw) (
       \st1 =>
         Vuna.Compiler.Base.Common.step (expectIdent st1) (
             \name, st2 =>
@@ -971,7 +984,7 @@ parseDataExport lin st blockCol ds =
                                                         case dv of
                                                           (derivings, via) =>
                                                             let
-                                                              decl = DData name params ty ctors derivings via ReprAuto lin (declRefAt st ds st8)
+                                                              decl = DData name params ty ctors derivings via repr lin (declRefAt st ds st8)
                                                             in OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing, st8)
                                                     )
                                               )
@@ -1189,6 +1202,7 @@ parseDeclBody : PState -> Int -> DeclStart -> Check (Decl, PState)
 parseDeclBody st blockCol ds =
   case peekTok st of
     PTok (TKw "data") _ => parseData False st blockCol ds
+    PTok (TKw "newtype") _ => parseNewtype False st blockCol ds
     PTok (TKw "linear") _ => parseLinearDecl st blockCol ds
     -- 表示档位前缀只允许 record（data 收归位置/求和类型）。
     -- `alias` / `boxed` 是软关键字（只在紧跟 record/linear record 时生效）。
@@ -1488,6 +1502,7 @@ parseLinearDecl st blockCol ds =
       \st1 =>
         case peekTok st1 of
           PTok (TKw "data") _ => parseData True st1 blockCol ds
+          PTok (TKw "newtype") _ => parseNewtype True st1 blockCol ds
           PTok (TKw "record") _ => parseRecord True ReprAuto st1 blockCol ds
           _ => ps1 st1 (ExpectedToken "data/record") "data/record"
     )
@@ -1519,8 +1534,15 @@ parseTieredDecl tier st blockCol ds =
     _ => ps1 (advance st) (ExpectedToken "record") "record"
 
 parseData : Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
-parseData lin st blockCol ds =
-  Vuna.Compiler.Base.Common.bind (expectKw st "data") (
+parseData lin st blockCol ds = parseDataLike "data" ReprAuto lin st blockCol ds
+
+parseNewtype : Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
+parseNewtype lin st blockCol ds = parseDataLike "newtype" ReprAlias lin st blockCol ds
+
+-- `data` / `newtype` 共用位置体：唯一差别是关键字与表示档位。
+parseDataLike : String -> ReprTier -> Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
+parseDataLike kw repr lin st blockCol ds =
+  Vuna.Compiler.Base.Common.bind (expectKw st kw) (
       \st1 =>
         Vuna.Compiler.Base.Common.step (expectIdent st1) (
             \name, st2 =>
@@ -1537,7 +1559,7 @@ parseData lin st blockCol ds =
                                             Vuna.Compiler.Base.Common.step (parseDeriving st7) (
                                                 \dv, st8 =>
                                                   case dv of
-                                                    (derivings, via) => OkC (DData name params ty ctors derivings via ReprAuto lin (declRefAt st ds st8), st8)
+                                                    (derivings, via) => OkC (DData name params ty ctors derivings via repr lin (declRefAt st ds st8), st8)
                                               )
                                         )
                                   )
