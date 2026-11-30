@@ -53,10 +53,11 @@ gh pr create --base main --title "<type(scope): 中文描述>" \
 
 ## 3. 门禁：自动计划，不手工选组
 
-PR 的必需检查是 `pr / run` 与 `gates / run`。`pr-triage` 会根据标题、路径与关联 issue
-自动维护 `type:*`、`pkg:*`、`area:*`；PR 上 `gates.yml` 用这些标签选出 area 切片
-（suite 侧是 `nix/checks/slices.nix`），`merge_group` 上同一个 `gates / run` 固定跑
-完整 `gate-shard-0..3 + units` + area 计划，作为合并队列的最终验证。不需要手工加
+PR 的必需检查是 `pr / run` 与 `gates / run`。`pr-triage` 会根据标题与路径自动维护
+`type:*`、`pkg:*`、`area:*`（`pkg` / `area` 只从改动路径派生，不复制关联 issue 的标签）；
+PR 上 `gates.yml` 用这些标签选出 area 切片（suite 侧是 `nix/checks/slices.nix`），
+`merge_group` 上同一个 `gates / run` 固定跑完整 `gate-shard-0..3 + units`，area 计划只跑
+非 suite 检查（切片用例已被 shard 覆盖），作为合并队列的最终验证。不需要手工加
 `deep` / `suite`；main push 仍跑完整 `gate` 作为合并后兜底。
 
 ```console

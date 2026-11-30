@@ -49,7 +49,9 @@ case；每片带 `VUNA_TEST_MIN_CASES` 下限（gate 150、e2e 12）挡住分片
 独立成 `units` job，不随 shard 重复。
 
 PR 的必需检查是 `pr / run` 与 `gates / run`。`gates.yml` 的 `detect` 从 PR 的
-`type:*` + `pkg:*` / `area:*` 计算检查子集；计划里出现完整 gate / e2e 时，`detect` 把它们
+`type:*` + `pkg:*` / `area:*` 计算检查子集；`pkg:*` / `area:*` 只由改动路径派生，关联
+issue 的包/area 标签不参与（issue 的 area 是问题面，不是本次改动面），需要扩大范围时
+手动给 PR 加 `area:*`。计划里出现完整 gate / e2e 时，`detect` 把它们
 换成同一批 `gate-shard-*` / `e2e-shard-*`（`nix run .#ci -- plan-json` 的结果再切分），由
 `suite` 矩阵并行跑，`gates / run` 只跑计划里剩下的检查并把 shard 结论一并收成 required
 check。`deep` / `suite` / `browser` 标签仍可手动强制整组。
