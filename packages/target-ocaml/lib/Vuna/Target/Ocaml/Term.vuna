@@ -2702,20 +2702,25 @@ genIrNode st (IrCtor family ctor _ args) =
           )
       _ => icInternal "Eff thunk must have exactly one argument"
   else
-    Vuna.Compiler.Base.Common.bind (genIrArgs st args) (
-        \p =>
-          case p of
-            (terms, st1) =>
-              let
-                r = genCtorRef st1 family ctor
-              in OkC (OCtorApp (firstOf r) terms, secondOf r)
-      )
-genIrNode st (IrRecord family _ fields) =
-  Vuna.Compiler.Base.Common.bind (genAssignedFields st family fields) (
-      \p =>
-        case p of
-          (fields, st1) => OkC (ORecordCon fields, gsDepOfFamily st1 family)
-    )
+    case irSharedRecordFieldsOf family st.gsShared.irSharedRecordFields of
+      [] =>
+        Vuna.Compiler.Base.Common.bind (genIrArgs st args) (
+            \p =>
+              case p of
+                (terms, st1) =>
+                  let
+                    r = genCtorRef st1 family ctor
+                  in OkC (OCtorApp (firstOf r) terms, secondOf r)
+          )
+      fields =>
+        Vuna.Compiler.Base.Common.bind (genIrArgs st args) (
+            \p =>
+              case p of
+                (terms, st1) =>
+                  case genRecordFields st1 family fields terms of
+                    Nothing => icInternal "record `${family}` constructed with the wrong number of fields"
+                    Just q => OkC (ORecordCon (firstOf q), gsDepOfFamily (secondOf q) family)
+          )
 genIrNode st (IrProj base family field _) =
   Vuna.Compiler.Base.Common.bind (genIr st base) (
       \p =>
@@ -2950,6 +2955,20 @@ genAssignedFields st family (f :: rest) =
                       in OkC ((label, term) :: fields, st3)
               )
     )
+
+-- record 构造：已生成的实参与族字段表按序配对成 OCaml 字段赋值（长度不等是内部对齐 bug）。
+genRecordFields : GenSt -> String -> List (Int, String) -> List OTerm -> Maybe (List (String, OTerm), GenSt)
+genRecordFields st family [] [] = Just ([], st)
+genRecordFields st family [] (_ :: _) = Nothing
+genRecordFields st family (_ :: _) [] = Nothing
+genRecordFields st family (f :: fs) (t :: ts) =
+  case genRecordFields st family fs ts of
+    Just p =>
+      let
+        st1 = gsDepOfFamily (secondOf p) family
+        label = recordLabelOf st1 family (recordFieldLabel family (secondOf f))
+      in Just ((label, t) :: firstOf p, st1)
+    Nothing => Nothing
 
 nonErasedBinderText : IrBinder -> String
 nonErasedBinderText (IrBinder _ nm True _) = ""

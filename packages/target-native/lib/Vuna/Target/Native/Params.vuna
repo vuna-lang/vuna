@@ -120,7 +120,6 @@ walkIr fuel env ir =
       IrVar _ => walkList (fuel - 1) env (irChildren ir)
       IrGlobal _ => walkList (fuel - 1) env (irChildren ir)
       IrCtor _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
-      IrRecord _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrProj _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrRecUpd _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrRt _ => walkList (fuel - 1) env (irChildren ir)

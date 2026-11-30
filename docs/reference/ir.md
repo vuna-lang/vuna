@@ -73,8 +73,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | --- | --- | --- |
 | `IrVar binder` | 运行时 binder 引用 | 携带 binder **身份**（Lowering 已解析 de Bruijn 下标）；擦除 binder 不进 IR |
 | `IrGlobal name` | 顶层运行时定义引用 | 跨单元限定时由后端加前缀并记依赖 |
-| `IrCtor family ctor typeArgs args` | 构造子应用 | `typeArgs` 是族的运行时类型实参（未知时 `Nothing`）；实参已按 keep 形状对齐；不可命名字段已包 `IrCast` |
-| `IrRecord family resultTy fields` | record 构造 | `resultTy` 是 record 族的运行时类型（未知时 `Nothing`）；`(源码字段名, 值)`，按运行时字段顺序 |
+| `IrCtor family ctor typeArgs args` | 构造子应用 | `typeArgs` 是族的运行时类型实参（未知时 `Nothing`）；实参已按 keep 形状对齐；不可命名字段已包 `IrCast`；record 族的构造也走这里，字段名与槽位顺序由族声明给出，节点只带值 |
 | `IrProj base family field resultTy` | record 投影 | `resultTy` 是字段的运行时类型（未知时 `Nothing`）；非 record 族的投影由 Lowering 降成 `IrCase` |
 | `IrRecUpd base family fields resultTy` | record 更新 | `resultTy` 是更新结果的运行时类型（未知时 `Nothing`）；只含被改字段 |
 | `IrRt sym` | 运行时符号引用 | 符号必须在 `Ir.Runtime` 契约里；目标文本由后端映射（不记依赖） |
@@ -195,13 +194,13 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 `Vuna.Target.Ocaml.Runtime`（OCaml 文本）。漏任一处会在下一次 `vuna check` 直接报内部错，不会静默
 生成坏代码。
 
-## 表示选择（`Vuna.Ir.Represent`）
+## 表示选择（族级擦除在 Lowering）
 
-去装箱族的**项形态**由单独的 pass 决定：`Lowering` 对它们只生成装箱形态（`IrCtor`、
-`IrCase`），`representUnit` 再按 `IrShared.irSharedUnboxed`（族 → 构造子 + 字段号）与
-`irSharedCtorShapes`（构造子 → 族 + keep flags）改写成「直接返回字段」/`IrLet`。
-类型声明侧仍在 `Lowering.Ty`（字段类型与 arity 需要 Elab 的 telescope 信息），
-因此这一步只动项、不碰声明；产物与 pass 之前逐字节一致。
+去装箱族（`newtype`）的**项形态**在 Lowering 就定下来：构造子应用直接返回唯一保留字段的
+值（不分配包装），单构造子 `case` 降级成 `IrLet`（分支 binder 表就是完整 telescope）。
+判据是 `LwEnv.lwUnboxed`（`Elab.Representation.unboxedInfoOf` 的结论），IR 里没有
+「表示选择」pass，也没有去装箱表；类型声明侧仍在 `Lowering.Ty`（字段类型与 arity 需要
+Elab 的 telescope 信息）。
 
 ## 运行时 kind（`Vuna.Ir.Kinds`）
 
@@ -305,11 +304,11 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
 
 ## 结构遍历的无 catch-all 约束
 
-`Ir.Model.irChildren` / `irSizeChildren` / `irResultTyFuel`、`Ir.Validate.scopedChildren`、
-`Ir.Represent.representIr` 与 `Ir.Analysis` 的三个收集器（`irStringsOf` / `irFloatLitsOf` /
-`irGlobalsOf`）是泛型遍历的地基：它们显式列出全部 `Ir` 构造子（叶子逐条写 `[]` / `0` /
-`Nothing` / 原样返回），不用 `_` 兜底。新增 `Ir` 构造子时这些定义会编译失败，必须一起
-决定它的子节点、规模、结果类型、作用域、表示改写与三张收集表。CPS 的整树重写
+`Ir.Model.irChildren` / `irSizeChildren` / `irResultTyFuel`、`Ir.Validate.scopedChildren`
+与 `Ir.Analysis` 的三个收集器（`irStringsOf` / `irFloatLitsOf` / `irGlobalsOf`）是泛型遍历的
+地基：它们显式列出全部 `Ir` 构造子（叶子逐条写 `[]` / `0` / `Nothing` / 原样返回），不用 `_`
+兜底。新增 `Ir` 构造子时这些定义会编译失败，必须一起决定它的子节点、规模、结果类型、
+作用域与三张收集表。CPS 的整树重写
 （`mHandlers` / `mSyms` / `mScopedCalls` / `mApplys` / `mMarked` / `mSteps` 与
 `collectHandlerGlobals`）也已显式列出全部构造子；`cpsExpr` / `cpsApp` 的默认分支是 CPS
 降级语义的一部分（直接风格 fallback），不属于结构遍历。

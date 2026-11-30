@@ -362,7 +362,6 @@ export irSymbolsOf : Ir -> List (String, Maybe Int)
 irSymbolsOf (IrVar _) = []
 irSymbolsOf (IrGlobal _) = []
 irSymbolsOf (IrCtor _ _ _ args) = concatMap irSymbolsOf args
-irSymbolsOf (IrRecord _ _ fields) = concatMap irSymbolsOfField fields
 irSymbolsOf (IrProj base _ _ _) = irSymbolsOf base
 irSymbolsOf (IrRecUpd base _ fields _) =
   append (irSymbolsOf base) (concatMap irSymbolsOfField fields)

@@ -98,7 +98,6 @@ dispatch fuel e =
       IrFloatLit _ => e
       IrEffBind _ _ _ => e
       IrCtor f c ty args => IrCtor f c ty (dispatchList (fuel - 1) args)
-      IrRecord f ty fields => IrRecord f ty (dispatchFields (fuel - 1) fields)
       IrProj base f field ty => IrProj (dispatch (fuel - 1) base) f field ty
       IrRecUpd base f fields ty => IrRecUpd (dispatch (fuel - 1) base) f (dispatchFields (fuel - 1) fields) ty
       IrApp ty f a =>

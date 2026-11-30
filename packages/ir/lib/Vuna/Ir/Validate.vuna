@@ -172,7 +172,6 @@ checkNodeBinderTys shared decls (IrCase caseTy resultTy _ alts) =
 checkNodeBinderTys shared decls (IrApp appTy _ _) = checkAppTy decls appTy
 checkNodeBinderTys shared decls (IrCtor family ctor tys args) =
   checkCtorTys shared decls family ctor tys (listLength args)
-checkNodeBinderTys shared decls (IrRecord _ resTy _) = checkNodeTy decls "record" resTy
 checkNodeBinderTys shared decls (IrProj _ _ _ resTy) = checkNodeTy decls "projection" resTy
 checkNodeBinderTys shared decls (IrRecUpd _ _ _ resTy) = checkNodeTy decls "update" resTy
 checkNodeBinderTys shared decls (IrNatCase scrut fresh zero succ catch) =
@@ -412,7 +411,6 @@ checkScopedWork fuel work =
 -- 子节点 + 它们的作用域：只有 `IrLam` / `IrLet` / `IrCase` / `IrNatCase` 引入 binder。
 scopedChildren : List IrBinder -> Ir -> List (List IrBinder, Ir)
 scopedChildren scope (IrCtor family ctor _ args) = map (\a => (scope, a)) args
-scopedChildren scope (IrRecord family _ fields) = map (\p => (scope, secondOf p)) fields
 scopedChildren scope (IrProj base family field _) = [(scope, base)]
 scopedChildren scope (IrRecUpd base family fields _) =
   (scope, base) :: map (\p => (scope, secondOf p)) fields

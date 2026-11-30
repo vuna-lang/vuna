@@ -352,8 +352,6 @@ encIrCases fuel (IrCtor fam ctor tys args) acc =
   B.encTag
     2
     (B.encStr fam (B.encStr ctor (B.encMaybe (encIrTys (fuel - 1)) tys (encIrs (fuel - 1) args acc))))
-encIrCases fuel (IrRecord fam resTy fields) acc =
-  B.encTag 3 (B.encStr fam (encIrTyM (fuel - 1) resTy (encFields (fuel - 1) fields acc)))
 encIrCases fuel (IrProj base fam field resTy) acc =
   B.encTag 4 (encIr (fuel - 1) base (B.encStr fam (B.encStr field (encIrTyM (fuel - 1) resTy acc))))
 encIrCases fuel (IrRecUpd base fam fields resTy) acc =
@@ -423,7 +421,6 @@ decIrTag : Int -> Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrTag 0 fuel c = decIrVar fuel c
 decIrTag 1 fuel c = decIrGlobal fuel c
 decIrTag 2 fuel c = decIrCtor fuel c
-decIrTag 3 fuel c = decIrRecord fuel c
 decIrTag 4 fuel c = decIrProj fuel c
 decIrTag 5 fuel c = decIrRecUpd fuel c
 decIrTag 6 fuel c = decIrRt fuel c
@@ -464,17 +461,6 @@ decIrCtor2 fuel c fam ctor =
 decIrCtor3 : Int -> B.Cur -> String -> String -> Maybe (List IrTy) -> Maybe (Ir, B.Cur)
 decIrCtor3 fuel c fam ctor tys =
   B.thenPair (decIrs fuel c) (\args, c1 => Just (IrCtor fam ctor tys args, c1))
-
-decIrRecord : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrRecord fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decIrRecord1 fuel c1 fam)
-
-decIrRecord1 : Int -> B.Cur -> String -> Maybe (Ir, B.Cur)
-decIrRecord1 fuel c fam =
-  B.thenPair (decIrTyM fuel c) (\resTy, c1 => decIrRecord2 fuel c1 fam resTy)
-
-decIrRecord2 : Int -> B.Cur -> String -> Maybe IrTy -> Maybe (Ir, B.Cur)
-decIrRecord2 fuel c fam resTy =
-  B.thenPair (decFields fuel c) (\fields, c1 => Just (IrRecord fam resTy fields, c1))
 
 decIrProj : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrProj fuel c = B.thenPair (decIr fuel c) (\base, c1 => decIrProj1 fuel c1 base)
@@ -881,7 +867,7 @@ encShared s acc =
   B.encList
     (B.encPair B.encStr (B.encList (B.encPair B.encInt B.encStr)))
     s.irSharedRecordFields
-    (B.encMaybe encListFam s.irSharedListFam (B.encBool s.irSharedUsesFloat (B.encBool s.irSharedUsesTrace (B.encBool s.irSharedUsesObs (B.encList (B.encPair B.encStr (B.encPair B.encStr B.encInt)) s.irSharedDefLocs (B.encList (B.encPair B.encStr (B.encPair B.encStr B.encInt)) s.irSharedUnboxed (B.encList (B.encPair B.encStr (B.encPair B.encStr encBools)) s.irSharedCtorShapes (B.encBool s.irSharedUsesHost (B.encBool s.irSharedUsesSched (B.encBool s.irSharedUsesEff acc))))))))))
+    (B.encMaybe encListFam s.irSharedListFam (B.encBool s.irSharedUsesFloat (B.encBool s.irSharedUsesTrace (B.encBool s.irSharedUsesObs (B.encList (B.encPair B.encStr (B.encPair B.encStr B.encInt)) s.irSharedDefLocs (B.encList (B.encPair B.encStr (B.encPair B.encStr encBools)) s.irSharedCtorShapes (B.encBool s.irSharedUsesHost (B.encBool s.irSharedUsesSched (B.encBool s.irSharedUsesEff acc)))))))))
 
 decShared : Int -> B.Cur -> Maybe (IrShared, B.Cur)
 decShared fuel c =
@@ -918,32 +904,26 @@ decShared5 fuel c recFields listFam usesFloat usesTrace usesObs =
 decShared6 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> Maybe (IrShared, B.Cur)
 decShared6 fuel c recFields listFam usesFloat usesTrace usesObs defLocs =
   B.thenPair
-    (decNamedInt fuel c)
-    (\unboxed, c1 => decShared7 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs unboxed)
-
-decShared7 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, Int) -> Maybe (IrShared, B.Cur)
-decShared7 fuel c recFields listFam usesFloat usesTrace usesObs defLocs unboxed =
-  B.thenPair
     (decCtorShapes fuel c)
-    (\ctorShapes, c1 => decShared8 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs unboxed ctorShapes)
+    (\ctorShapes, c1 => decShared7 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes)
 
-decShared8 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, Int) -> List (String, String, List Bool) -> Maybe (IrShared, B.Cur)
-decShared8 fuel c recFields listFam usesFloat usesTrace usesObs defLocs unboxed ctorShapes =
+decShared7 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, List Bool) -> Maybe (IrShared, B.Cur)
+decShared7 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes =
   B.thenPair
     (B.decBool fuel c)
-    (\usesHost, c1 => decShared9 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs unboxed ctorShapes usesHost)
+    (\usesHost, c1 => decShared8 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost)
 
-decShared9 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, Int) -> List (String, String, List Bool) -> Bool -> Maybe (IrShared, B.Cur)
-decShared9 fuel c recFields listFam usesFloat usesTrace usesObs defLocs unboxed ctorShapes usesHost =
+decShared8 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, List Bool) -> Bool -> Maybe (IrShared, B.Cur)
+decShared8 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost =
   B.thenPair
     (B.decBool fuel c)
-    (\usesSched, c1 => decShared10 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs unboxed ctorShapes usesHost usesSched)
+    (\usesSched, c1 => decShared9 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesSched)
 
-decShared10 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, Int) -> List (String, String, List Bool) -> Bool -> Bool -> Maybe (IrShared, B.Cur)
-decShared10 fuel c recFields listFam usesFloat usesTrace usesObs defLocs unboxed ctorShapes usesHost usesSched =
+decShared9 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, List Bool) -> Bool -> Bool -> Maybe (IrShared, B.Cur)
+decShared9 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesSched =
   B.thenPair
     (B.decBool fuel c)
-    (\usesEff, c1 => Just (IrShared recFields listFam usesFloat usesTrace usesObs defLocs unboxed ctorShapes usesHost usesSched usesEff, c1))
+    (\usesEff, c1 => Just (IrShared recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesSched usesEff, c1))
 
 -- ---------------------------------------------------------------
 -- IrUnit / IrProgram

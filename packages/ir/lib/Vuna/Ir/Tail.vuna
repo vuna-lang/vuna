@@ -65,7 +65,6 @@ stripTailAt fuel ir =
       IrVar _ => ir
       IrGlobal _ => ir
       IrCtor family ctor tys args => IrCtor family ctor tys (map (stripTailAt (fuel - 1)) args)
-      IrRecord family resTy fields => IrRecord family resTy (map (stripField (fuel - 1)) fields)
       IrProj base family field resTy => IrProj (stripTailAt (fuel - 1) base) family field resTy
       IrRecUpd base family fields resTy => IrRecUpd (stripTailAt (fuel - 1) base) family (map (stripField (fuel - 1)) fields) resTy
       IrRt _ => ir
@@ -110,7 +109,6 @@ annotateAt fuel arityOf tail ir =
         else
           IrGlobal name
       IrCtor family ctor tys args => IrCtor family ctor tys (map (annotateAt (fuel - 1) arityOf False) args)
-      IrRecord family resTy fields => IrRecord family resTy (map (annotateField (fuel - 1) arityOf) fields)
       IrProj base family field resTy => IrProj (annotateAt (fuel - 1) arityOf False base) family field resTy
       IrRecUpd base family fields resTy => IrRecUpd (annotateAt (fuel - 1) arityOf False base) family (map (annotateField (fuel - 1) arityOf) fields) resTy
       IrRt sym => if tail then IrTail (IrRt sym) else IrRt sym
@@ -196,7 +194,6 @@ tmcProbe fuel self tail dest ir =
       IrApp _ _ _ => tmcApp (fuel - 1) self tail dest ir
       IrCtor _ _ _ args => tmcCtorArgs (fuel - 1) self (tail || dest) args
       IrProj base _ _ _ => tmcProbe (fuel - 1) self False False base
-      IrRecord _ _ fields => tmcFields (fuel - 1) self (map (\f => secondOf f) fields)
       IrRecUpd base _ fields _ => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False base) (tmcFields (fuel - 1) self (map (\f => secondOf f) fields))
       IrRtApp _ args => tmcEach (fuel - 1) self (map (\a => tmcProbe (fuel - 1) self False False a) args)
       IrConcatMany parts => tmcEach (fuel - 1) self (map (\a => tmcProbe (fuel - 1) self False False a) parts)
