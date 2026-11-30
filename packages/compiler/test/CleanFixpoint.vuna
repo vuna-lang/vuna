@@ -76,6 +76,5 @@ iface name deps =
     []
     []
     []
-    []
     (CachedProgram [] [] [] [] [] [])
     []

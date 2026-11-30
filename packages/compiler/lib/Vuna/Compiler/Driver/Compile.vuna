@@ -1334,7 +1334,7 @@ toolWriteModuleIface ctx tool clean checked name si =
   do
     let
       norm = ifaceLocNorm ctx
-      miResult = ifaceOfModule (contextPackageName ctx) si tool.tcDepHashes checked.checkedInherited clean checked.checkedModules checked.checkedEntryDecls checked.checkedProgram norm name
+      miResult = ifaceOfModule (contextPackageName ctx) si tool.tcDepHashes checked.checkedInherited clean checked.checkedModules checked.checkedProgram norm name
     in do
       case miResult of
         ErrC e => pure (ErrC e)
@@ -1368,7 +1368,7 @@ toolWriteModuleIfaceCold ctx checked name si =
     depTbl <- depIfaceHashTable ctx
     let
       norm = ifaceLocNorm ctx
-      miResult = ifaceOfModule (contextPackageName ctx) si depTbl checked.checkedInherited clean checked.checkedModules checked.checkedEntryDecls checked.checkedProgram norm name
+      miResult = ifaceOfModule (contextPackageName ctx) si depTbl checked.checkedInherited clean checked.checkedModules checked.checkedProgram norm name
     in do
       case miResult of
         ErrC e => pure (ErrC e)
@@ -1797,7 +1797,7 @@ writeIfaceShadowGo ctx checked pre clean =
                 in do
                   -- **只写完整的导出面**：一次 check 若没覆盖包的某个导出模块（典型：入口没
                   -- import 它，且它不是入口闭包的一部分），就不写接口 —— 否则同一个地址会先后
-                  -- 被两份不同精化上下文（入口 vs 库）的载荷覆盖，`miPrepared`/`miDecls` 随写入
+                  -- 被两份不同精化上下文（入口 vs 库）的载荷覆盖，`miPrepared` 随写入
                   -- 顺序漂移，下游 codegen 对拍与实例可见性都会抖。
                   -- 可执行包 + `[export] modules` 时由 `checkPackage` 补的那遍 lib check 写全。
                   --
