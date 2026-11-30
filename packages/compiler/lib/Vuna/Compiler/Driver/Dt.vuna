@@ -859,9 +859,6 @@ splitReplExpr decls =
 -- 与单文件路径共用同一次精化，生成器把 datas/defs 按声明归属切到各模块文件；
 -- 模块列表按依赖序（Loader 的 modules 是依赖者在前的反序，这里 reverse）。
 -- 接口摘要：加载 + resolve 项目并保留模块归属（本包 decls 过滤用）。
-dtLoadParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List Diagnostic, List Decl, List Module))
-dtLoadParts ctx entry = dtLoadPartsForCheck ctx entry
-
 -- 只精化本包 decls（依赖 artifact 从接口合并）；调用方保证接口已校验。
 -- 依赖摘要携带的全部 artifact 名字：摘要路径下这些名字由依赖包提供，不属于本包接口，
 -- 写本包 iface 时不能要求「归属可推导 / 出现在本包模块里」。
@@ -1607,7 +1604,7 @@ dtSplitPartsOursWith ctx entry parts deps printResult extraDefLocs =
 export dtSplitProjectParts : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Eff r (Check (List SplitFile, CheckedPackage))
 dtSplitProjectParts ctx entry printResult =
   do
-    partsR <- dtLoadParts ctx entry
+    partsR <- dtLoadPartsForCheck ctx entry
     case partsR of
       ErrC e => pure (ErrC e)
       OkC resolved =>
