@@ -23,9 +23,15 @@ git switch -c <type>/<slug> origin/main   # 在副 worktree 内
 - **所有改动都在副 worktree 内完成**（`~/.local/share/opencode/worktree/…` /
   `.local/worktrees/…`），主工作区只读；**不要**再把提交 cherry-pick 回主仓。
 - 分支不必追着 `main` rebase：合并队列会在最新 `main` + 队列前序 PR 的组合 head 上
-  重新验证。只有 GitHub 报冲突（`mergeable=CONFLICTING`）或需要基于新 `main` 调试时
-  才 `git rebase origin/main`；冲突**按语义合并、双方改动都保留**，不要
-  `-X ours` / `-X theirs` 整片丢对方变更。
+  重新验证。只有 `mergeable=CONFLICTING` / `mergeStateStatus=DIRTY`，或需要基于新 `main`
+  调试时才 `git rebase origin/main`；**`BEHIND` 永远不 rebase**。冲突**按语义合并、双方改动
+  都保留**，不要 `-X ours` / `-X theirs` 整片丢对方变更。
+- **冲突归属**：解冲突是创建该 PR 的 worker 的事——在它的 worktree 里 `git rebase origin/main`、
+  按语义保留双方改动、跑 `fmt` + `check .` + 该 area 的 suite、commit；`push --force-with-lease`
+  / 重新 arm / 盯队列由 orchestrator 做。worker 已结束或 worktree 已 teardown 时，orchestrator
+  或新 subagent 拿 PR 描述 + 冲突文件清单接手；禁止靠猜、禁止 `-X ours` / `-X theirs`。
+- `seed/` 冲突不参与语义合并：abort → 先 rebase 非 seed 提交 → 重新
+  `sh nix/seed/rotate.sh ./result/bin/vuna` → 独立 `chore(seed):` 提交。
 - 开 PR 时可以 rebase 一次得到干净的历史；**PR 打开后不要因为其他 PR 合入就反复 rebase**，
   队列会处理顺序。
 - 历史必须**线性**：分支里不产生 merge 提交（`.githooks/pre-push` 会拒绝）。
@@ -100,6 +106,8 @@ git -C <MAIN_ROOT> pull --ff-only
   的组合 head 上重跑必需检查，绿后自动落 `main`。
 - **分支落后（`BEHIND`）不是失败，不要 rebase**；队列会把它排到最新 main 后面。只有冲突
   时才在分支上 `git rebase origin/main && git push --force-with-lease`。
+- 冲突处理按 §1 的归属：**worker 解冲突**（语义合并，双方改动都保留），**orchestrator
+  `push --force-with-lease` 并重新 arm**；worker 已不在时由接手者按 PR 描述与冲突文件清单处理。
 - 队列把 PR 移除时先看原因：冲突才 rebase；检查失败就修；超时重新 arm auto-merge。
   不要用 `gh pr merge --rebase` 手动绕过队列。
 - 合并后主仓 `git pull --ff-only`，再按技能 `worktree` 的 teardown 清掉副 worktree 与本地分支。
@@ -117,28 +125,24 @@ git -C <MAIN_ROOT> pull --ff-only
   加 `blocked` 并移出队列。
 - `main` 还没绿时，不要给无关 PR arm auto-merge；队列会在红灯基线上失败并反复踢出。
 
-## 7. 大任务拆 phase（stacked PR）
+## 7. 大任务拆 phase（串行 PR）
 
-跨多个 PR 的大改动按 phase 推进：phase N 还没合并就开工 phase N+1。完整排班与 subagent
-交接见技能 `vuna-phase`，机制、API 与 CI 口径见
-[github-workflow.md](../../docs/reference/github-workflow.md)「Stacked PR 与合并队列」。
+跨多个 PR 的大改动按 phase 推进：完整排班与 subagent 交接见技能 `vuna-phase`，分支、门禁与
+合并队列的口径见 [github-workflow.md](../../docs/reference/github-workflow.md)「合并队列」。
 
-- **并发**：2 个 dev 槽；每个 stack 最多 3 层；全局最多 4 个 open layer；队列最多 3 entry。
-  线性 stack 同一时刻只有 1 个写代码的 agent，第二个槽给独立工作流或 review / 验证。
-- **只在 phase N+1 对 phase N 有硬代码依赖时 stack**；无依赖的 phase 各自从 `origin/main`
-  切分支、开独立 PR 并行。
-- **一个 phase 一个 worktree**；branch 的 base 是上一 phase 分支，bottom 的 base 是 `main`。
-- **冻结**：提交整理完、push、PR 打开、base 正确；入队由 checks 变绿后 sweep 完成
-  （不依赖 arm）。下一 phase 在冻结后开工，不等 merged；冻结后该层不再接受代码改动。
-- **远端写只有 orchestrator 做**：push / PR / label / `gh stack` / `merge-queue.sh` /
-  teardown；phase agent 只改代码、跑验证、commit。
-- **stack 操作**：`gh stack init --base main <b1> <b2>`（已有追踪时 `gh stack add <bN>`）→
-  `gh stack push` → 每层 `gh pr create --base <parent>` → `gh stack link <pr...>`。只
-  enqueue top（sweep 自动），不逐层入队；合并后 `gh stack sync` 级联，不手写 `rebase --onto`。
-- `Closes #N` 只放 bottom，上层用 `Refs #N` 或 `no-issue`。
-- **seed**：rotation 跟随真正改变 codegen 的层，独立成 `chore(seed): ...`；每层都要独立满足
-  「当前 seed 编译当前源码」，不能推到后续层；不改 codegen 的层不碰 `seed/`。
-- 整条 stack 合并完再 `gh stack sync --prune` / `gh stack unstack`，然后 teardown 各 worktree。
+- **并发**：2 个 dev 槽（通用并发上限）。槽满就排队，不要压缩验证步骤来提速。
+- **硬依赖串行**：phase N+1 直接改 phase N 引入的模块、类型或接口时，等 phase N 合并进
+  `main`，再从 `origin/main` 切分支开 phase N+1。
+- **无依赖并行**：两 phase 只共享 issue 或主题、代码上互不依赖时，各自从 `origin/main` 切分支、
+  开独立 PR。
+- **一个 phase 一个 worktree、一个 PR，`--base main`**；分支之间没有 base 链。
+- **冻结** = 提交整理完 + push + PR 打开 + base 是 `main` + 已 arm。冻结后只等合并；要改代码
+  就重新整理、`push --force-with-lease` 并重新 arm。
+- **远端写只有 orchestrator 做**：push / PR / label / `merge-queue.sh` / teardown；phase agent
+  只改代码、跑验证、commit。
+- `Closes #N` 只放在真正关闭该 issue 的那个 PR，其余 phase 用 `Refs #N` 或 `no-issue`。
+- **seed**：rotation 跟随真正改变 codegen 的 phase，独立成 `chore(seed): ...`；每个 phase 都要
+  独立满足「当前 seed 编译当前源码」，不推到后续 phase；不改 codegen 的 phase 不碰 `seed/`。
 
 ## 不要做的事
 
@@ -151,6 +155,5 @@ git -C <MAIN_ROOT> pull --ff-only
 - 在提交信息 / PR 标题里写「update」「fix bug」这类无法回溯意图的描述。
 - 因为 `BEHIND` 就 rebase，或手动 `gh pr merge --rebase` 绕过合并队列。
 - 在 `main` 红灯时给无关 PR arm auto-merge，或无视已认领的 `main-red` issue 再开一个修复 PR。
-- 让 phase agent 做远端写操作（push / PR / label / `gh stack` / `merge-queue.sh`）。
-- 逐层 enqueue，或对 stack 用 `gh pr merge` / 同步 merge 端点。
-- 无依赖也硬叠 stack，或在 stack 中途 teardown 仍会被级联 rebase 的 worktree。
+- 让 phase agent 做远端写操作（push / PR / label / `merge-queue.sh`）。
+- 给 PR 建 stack / 用 `gh stack`：base 链不会被本仓库的合并队列正确处理。

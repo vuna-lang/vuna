@@ -91,8 +91,9 @@ vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，
   （`~/.local/share/opencode/worktree/…` 或 `.local/worktrees/…`）内完成，主工作区只用于读取与
   `git pull --ff-only`；收尾改为 push 分支 → 开 PR → 合并 → teardown，**不再 cherry-pick 回主仓**
   （[workflow.md](.agents/rules/workflow.md)）。
-- **大任务拆 phase 用 stacked PR**：2 dev 槽、每 stack ≤3 层、远端写归 orchestrator；
-  细节见技能 `vuna-phase`（冻结即开工下一层，不等 merged）。
+- **大任务拆 phase 用串行 PR**：2 dev 槽、远端写归 orchestrator；有硬代码依赖的 phase 等
+  上一层合并进 `main` 再从 `origin/main` 切分支，无依赖的 phase 并行；不要给 PR 建 stack。
+  细节见技能 `vuna-phase`。
 - **禁止手改 `seed/`**：只能 `sh nix/seed/rotate.sh ./result/bin/vuna` 轮换（先用
   `nix build .#vuna --out-link result` 固定二进制），且独立成
   `chore(seed): ...` 提交；含 seed 的 PR 加 `seed` 标签并优先合并
@@ -144,9 +145,8 @@ gh issue list --search 'status:todo'       # 可开工 issue；流程见技能 v
 gh pr create --base main --title ...      # 开 PR；描述含 Closes #N
 gh pr checks <n>                          # PR 自己的检查
 nix/tools/merge-queue.sh status           # 队列位置 / 状态 / ETA；wait <pr> 守候终态
-gh stack view --short                     # stack 层 / PR / 顺序（sync / arm 见技能 vuna-phase）
-nix/tools/merge-queue.sh sweep            # stack 绿后整条入队；普通 PR 由 automerge arm
-gh pr merge <n> --rebase                  # 仅 break-glass；不适用于 stack
+nix/tools/merge-queue.sh sweep            # 给已 arm 且 CLEAN 的 PR 补入队
+gh pr merge <n> --rebase                  # 仅 break-glass
 git pull --ff-only                        # 主仓同步
 nix/tools/github-branch-protection.sh     # 应用 main 的 ruleset（幂等；见技能 vuna-pr）
 nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / api
