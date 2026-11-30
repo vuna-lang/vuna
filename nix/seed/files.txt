@@ -72,6 +72,7 @@ Driver_dCache.ml
 Driver_dCompile.ml
 Driver_dCompilerCli.ml
 Driver_dDt.ml
+Driver_dGraph.ml
 Driver_dIface.ml
 Driver_dOwner.ml
 Driver_dSplit.ml
@@ -101,6 +102,7 @@ Elab_dTermination.ml
 Elab_dTermination_dElabInput.ml
 Elab_dTermination_dMeasure.ml
 Elab_dTermination_dScc.ml
+Elab_dTermination_dWalk.ml
 Elab_dTrait.ml
 Elab_dTypes.ml
 Elab_dUsage.ml
@@ -122,6 +124,7 @@ Frontend_dParser_dSupport.ml
 Frontend_dReserved.ml
 Frontend_dToml.ml
 Loader_dAddr.ml
+Loader_dClosure.ml
 Loader_dExpand.ml
 Loader_dFingerprint.ml
 Loader_dFixity.ml
@@ -142,6 +145,7 @@ Vuna_dIr_dCodec.ml
 Vuna_dIr_dDirect.ml
 Vuna_dIr_dDispatch.ml
 Vuna_dIr_dModel.ml
+Vuna_dIr_dPasses.ml
 Vuna_dIr_dRepresent.ml
 Vuna_dIr_dRuntime.ml
 Vuna_dIr_dTail.ml
