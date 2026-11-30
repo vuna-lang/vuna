@@ -55,7 +55,7 @@
 | `Base.Effect.Reader` | 标签 `ReaderOp s` + `Ask`（实例名并进标签，如 `Named "counter" (ReaderOp Int)`）：`ask`/`handleReader`/`handleReaderLin`/`local`（作用域问答） |
 | `Base.Effect.State` | 标签 `StateOp s` + `Get`/`Put`（实例名并进标签，如 `Named "counter" (StateOp Nat)`）：`get`/`put`/`handleState`（answer `s -> Pair a s` 线程状态） |
 | `Base.Effect.Mut` | 内部可变状态标记 `MutOp`（空 data，无操作 / 无实例名 / 无 handler）；`with*` 在作用域结束时关闭它。见 [effects.md](effects.md) §8.8 |
-| `Base.Container.MutRef` | 可变单元的值句柄：`new` / `read` / `write` / `modify`、`withMutRef` / `withMutRefPure`；句柄是 `alias record` 包住 `@vuna@Cell a`，可以逃逸；读写要求 `Member MutOp r`。见 [effects.md](effects.md) §8.8 |
+| `Base.Container.MutRef` | 可变单元的值句柄：`new` / `read` / `write` / `modify`、`withMutRef` / `withMutRefPure`；句柄是 `newtype` 包住 `@vuna@Cell a`，可以逃逸；读写要求 `Member MutOp r`。见 [effects.md](effects.md) §8.8 |
 | `Base.Container.MutArray` | 定长原地数组的值句柄：`new` / `get` / `set` / `size`、`withMutArray` / `withMutArrayPure`；表示是普通数组（只有原地写是新的原语），越界 trap。 |
 | `Base.Container.MutBuffer` | 变长字节缓冲的值句柄：`new` / `append` / `appendChar` / `size` / `clear` / `toString`、`withMutBuffer` / `withMutBufferPure`；追加原地进行、容量按倍数增长，`toString` 取快照。 |
 | `Base.Container.MutVec` | 类型层定长的原地向量：`new` / `get` / `set` / `size`（`Fin n` 下标，越界在类型层排除）、`withMutVec` / `withMutVecPure`（用 `Vec n a` 种子引入）；句柄是 `newtype`，字段复用 `MArray a`。 |

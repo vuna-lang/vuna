@@ -41,8 +41,9 @@ splitDeclNames (d :: rest) =
     DSig name ctx ty sp => name :: splitDeclNames rest
     DExtern name cName ty sp => name :: splitDeclNames rest
     DFun name pats body sp => name :: splitDeclNames rest
-    DData name params kind ctors derivings viaField repr lin sp => name :: splitDeclNames rest
-    DRecord name params fields derivings viaField repr lin sp => name :: splitDeclNames rest
+    DData name params kind ctors derivings viaField dataKind style lin sp =>
+      name :: splitDeclNames rest
+    DRecord name params fields derivings viaField lin sp => name :: splitDeclNames rest
     DTrait name params supers methods sp => name :: splitDeclNames rest
     -- axiom 不是归属表里的声明名（类型层条目），实例名由 `splitDataNames` 单独收。
     DAxiom _ _ _ => splitDeclNames rest
@@ -52,10 +53,11 @@ splitDataNames : List Decl -> List String
 splitDataNames [] = []
 splitDataNames (d :: rest) =
   case d of
-    DData name params kind ctors derivings viaField repr lin sp => name :: splitDataNames rest
-    DRecord name params fields derivings viaField repr lin sp => name :: splitDataNames rest
+    DData name params kind ctors derivings viaField dataKind style lin sp =>
+      name :: splitDataNames rest
+    DRecord name params fields derivings viaField lin sp => name :: splitDataNames rest
     -- 其余声明都不是 data 族。
-    DData _ _ _ _ _ _ _ _ _ => splitDataNames rest
+    DData _ _ _ _ _ _ _ _ _ _ => splitDataNames rest
     DAxiom _ _ _ => splitDataNames rest
     DExtern _ _ _ _ => splitDataNames rest
     DSig _ _ _ _ => splitDataNames rest
@@ -78,9 +80,9 @@ splitInstanceOwnerOf owner (DInstance ctxE headExpr methods sp) =
   case headClassName headExpr of
     Just c => [(instanceSymbol c (headExpr), owner)]
     Nothing => []
-splitInstanceOwnerOf owner (DData dname params kind ctors derivings viaField repr lin sp) =
+splitInstanceOwnerOf owner (DData dname params kind ctors derivings viaField dataKind style lin sp) =
   splitDerivedOwners owner dname params derivings
-splitInstanceOwnerOf owner (DRecord dname params fields derivings viaField repr lin sp) =
+splitInstanceOwnerOf owner (DRecord dname params fields derivings viaField lin sp) =
   append
     (splitDerivedOwners owner dname params derivings)
     (splitHasFieldOwners owner dname params fields)

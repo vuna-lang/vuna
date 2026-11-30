@@ -53,11 +53,15 @@ encQty : Qty -> List String -> List String
 encQty Q0 acc = encTag 0 acc
 encQty Q1 acc = encTag 1 acc
 
--- | 记录表示档位。
-encReprTier : ReprTier -> List String -> List String
-encReprTier ReprAuto acc = encTag 0 acc
-encReprTier ReprAlias acc = encTag 1 acc
-encReprTier ReprBoxed acc = encTag 2 acc
+-- | data 表示：普通 data / newtype。
+encDataKind : DataKind -> List String -> List String
+encDataKind DataPlain acc = encTag 0 acc
+encDataKind DataNewtype acc = encTag 1 acc
+
+-- | data 书写形态：完整 where / 紧凑 `= A | B`。
+encDataStyle : DataStyle -> List String -> List String
+encDataStyle DataFull acc = encTag 0 acc
+encDataStyle DataCompact acc = encTag 1 acc
 
 -- | 可选 quantity：`0` / `1<qty>`（前缀在值之前）。
 encMaybeQty : Maybe Qty -> List String -> List String
@@ -281,18 +285,18 @@ encTraitMethod (TraitMethod name ty _) acc = encTag 0 (encStr name (encExpr ty a
 
 -- | `Decl` 的规范编码：顶层声明：tag 与 `Frontend.Ast` 的声明顺序一致；`span` 丢弃。
 export encDecl : Decl -> List String -> List String
-encDecl (DData name params kind ctors derivings viaField repr lin _) acc =
+encDecl (DData name params kind ctors derivings viaField dataKind style lin _) acc =
   encTag
     0
-    (encStr name (encStrList params (encExpr kind (encCtorList ctors (encStrList derivings (encBool viaField (encReprTier repr (encBool lin acc))))))))
+    (encStr name (encStrList params (encExpr kind (encCtorList ctors (encStrList derivings (encBool viaField (encDataKind dataKind (encDataStyle style (encBool lin acc)))))))))
 encDecl (DAxiom name ty _) acc = encTag 1 (encStr name (encExpr ty acc))
 encDecl (DExtern name cName ty _) acc = encTag 2 (encStr name (encStr cName (encExpr ty acc)))
 encDecl (DSig name ctx ty _) acc = encTag 3 (encStr name (encExprList ctx (encExpr ty acc)))
 encDecl (DFun name pats body _) acc = encTag 4 (encStr name (encPatList pats (encExpr body acc)))
-encDecl (DRecord name params fields derivings viaField repr lin _) acc =
+encDecl (DRecord name params fields derivings viaField lin _) acc =
   encTag
     5
-    (encStr name (encStrList params (encFieldList fields (encStrList derivings (encBool viaField (encReprTier repr (encBool lin acc)))))))
+    (encStr name (encStrList params (encFieldList fields (encStrList derivings (encBool viaField (encBool lin acc))))))
 encDecl (DTrait name params supers methods _) acc =
   encTag
     6
@@ -317,9 +321,9 @@ decQty fuel bytes =
           1 => Just (Q1, b1)
           _ => Nothing
 
--- | 解析记录表示档位：tag 0/1/2。
-export decReprTier : Int -> Cur -> Maybe (ReprTier, Cur)
-decReprTier fuel bytes =
+-- | 解析 data 表示：tag 0/1。
+decDataKind : Int -> Cur -> Maybe (DataKind, Cur)
+decDataKind fuel bytes =
   if fuel <= 0 then
     Nothing
   else
@@ -327,9 +331,22 @@ decReprTier fuel bytes =
       Nothing => Nothing
       Just (tag, b1) =>
         case tag of
-          0 => Just (ReprAuto, b1)
-          1 => Just (ReprAlias, b1)
-          2 => Just (ReprBoxed, b1)
+          0 => Just (DataPlain, b1)
+          1 => Just (DataNewtype, b1)
+          _ => Nothing
+
+-- | 解析 data 书写形态：tag 0/1。
+decDataStyle : Int -> Cur -> Maybe (DataStyle, Cur)
+decDataStyle fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    case decTag fuel bytes of
+      Nothing => Nothing
+      Just (tag, b1) =>
+        case tag of
+          0 => Just (DataFull, b1)
+          1 => Just (DataCompact, b1)
           _ => Nothing
 
 -- | 解析可选 quantity。
@@ -655,12 +672,15 @@ decDecl fuel bytes =
                                 case decBool (fuel - 1) b6 of
                                   Nothing => Nothing
                                   Just (v6, b7) =>
-                                    case decReprTier (fuel - 1) b7 of
+                                    case decDataKind (fuel - 1) b7 of
                                       Nothing => Nothing
                                       Just (v7, b8) =>
-                                        case decBool (fuel - 1) b8 of
+                                        case decDataStyle (fuel - 1) b8 of
                                           Nothing => Nothing
-                                          Just (v8, b9) => Just (DData v1 v2 v3 v4 v5 v6 v7 v8 noNodeRef, b9)
+                                          Just (v8, b9) =>
+                                            case decBool (fuel - 1) b9 of
+                                              Nothing => Nothing
+                                              Just (v9, b10) => Just (DData v1 v2 v3 v4 v5 v6 v7 v8 v9 noNodeRef, b10)
           1 =>
             case decStr (fuel - 1) b1 of
               Nothing => Nothing
@@ -714,12 +734,9 @@ decDecl fuel bytes =
                             case decBool (fuel - 1) b5 of
                               Nothing => Nothing
                               Just (v5, b6) =>
-                                case decReprTier (fuel - 1) b6 of
+                                case decBool (fuel - 1) b6 of
                                   Nothing => Nothing
-                                  Just (v6, b7) =>
-                                    case decBool (fuel - 1) b7 of
-                                      Nothing => Nothing
-                                      Just (v7, b8) => Just (DRecord v1 v2 v3 v4 v5 v6 v7 noNodeRef, b8)
+                                  Just (v6, b7) => Just (DRecord v1 v2 v3 v4 v5 v6 noNodeRef, b7)
           6 =>
             case decStr (fuel - 1) b1 of
               Nothing => Nothing
@@ -960,13 +977,6 @@ decDeclComplete s =
 export decQtyComplete : String -> Maybe Qty
 decQtyComplete s =
   case decQty (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `ReprTier`：用串长当 fuel，并要求恰好消费完。
-export decReprTierComplete : String -> Maybe ReprTier
-decReprTierComplete s =
-  case decReprTier (strLength s) (curOf s) of
     Nothing => Nothing
     Just (v, rest) => if curAtEnd rest then Just v else Nothing
 

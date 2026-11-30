@@ -112,7 +112,7 @@ elabTraitFinal globals ec tname paramNames superParts methods methodsP pKinds fi
               dapp = dictAppTermOf dname paramNames
               ctorTy = foldParamPis paramsKinds (foldPiFieldTys fieldTys dapp)
               tele = teleOfType ctorTy
-              dd = DtData dname tele [DtCtor cname dname tele ctorTy Nothing] (foldParamPis paramsKinds (TType levelZero)) [] False ReprAuto [] False
+              dd = DtData dname tele [DtCtor cname dname tele ctorTy Nothing] (foldParamPis paramsKinds (TType levelZero)) [] False False [] False
               projs = methodProjections tname paramNames pKinds methodsP fieldTys
               projSpans = map (\m => (traitMethodName m, traitMethodSpan m)) methods
               -- 字段（方法类型）在运行时不可表示 ⇒ 该方法的投影体里字典字段的使用要包 cast。
@@ -282,8 +282,8 @@ projectionDefsGo ctor nParams methods fieldTys idx nFields =
 -- base / 用户扩展）。不做该检查时，实例可以散落到任意 import 双方的文件里，实例查找
 -- 与 coherence 的可解释性都会变差；文档一直按落点规则描述，现在由精化器强制。
 declTopName : Decl -> Maybe String
-declTopName (DData n ps kind ctors derivings viaField repr lin sp) = Just n
-declTopName (DRecord n ps fields derivings viaField repr lin sp) = Just n
+declTopName (DData n ps kind ctors derivings viaField dataKind style lin sp) = Just n
+declTopName (DRecord n ps fields derivings viaField lin sp) = Just n
 declTopName (DTrait n ps supers methods sp) = Just n
 declTopName _ = Nothing
 

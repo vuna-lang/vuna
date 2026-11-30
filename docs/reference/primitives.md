@@ -197,7 +197,7 @@
 
 隐藏的可变容器类型（`@vuna@Cell a` / `@vuna@MArray a` / `@vuna@MDynArray a` /
 `@vuna@MBuffer`）同样在这张表里：它们是 `Base.Container.Mut*` 句柄的内部表示，
-由 `alias record` / `newtype` 包住（[effects.md](effects.md) §8.8）。
+由 `newtype` 包住（[effects.md](effects.md) §8.8）。
 
 这些是**类型层构造子**，不是 `data` 声明：没有构造子可模式匹配，只能经原语 / 库 API 使用。
 类型参数在签名里用隐式 `{a : Type}` 绑定（`Elab.Prelude.ityToTerm` 生成 de Bruijn）。
@@ -216,7 +216,7 @@
 **可变数据原语**（`Eff []`；不触碰外部世界）：用户面是 `Base.Container.Mut*` 的值句柄，
 库函数直接调用隐藏原语 `@vuna@prim_mrefNew` / `@vuna@prim_mrefRead` /
 `@vuna@prim_mrefWrite`（数组 / 缓冲同族：`@vuna@prim_marr*` / `@vuna@prim_dyn*` /
-`@vuna@prim_mbuf*`）。句柄类型是 `alias record` 包住 `@vuna@Cell` 等隐藏表示；分配与读写
+`@vuna@prim_mbuf*`）。句柄类型是 `newtype` 包住 `@vuna@Cell` 等隐藏表示；分配与读写
 要求 `MutOp` 标记（[effects.md](effects.md) §8.8）。
 
 - 效果原语的 runtime 表达仍是「立即算完的 OCaml 表达式」，由 `effThunkText` 按 arity
@@ -373,7 +373,7 @@ OCaml 端不需要额外链接库（`Domain` / `Mutex` / `Condition` / `Atomic` 
 | `Base.Effect.Tty` | `TtyOp` | `ttyIsTty`（结果 `Bool`） | `@vuna@host@isTty`（wasm 恒 `False`） |
 | `Base.Effect.Exit` | `ExitOp` | `exitWith` | `@vuna@prim_eff_exit`（库路径）/ `@vuna@host@exitOp`（宿主行） |
 | `Base.Effect.Net` | `NetOp` | `netListen` / `netPort` / `netAccept` / `netRecv` / `netSend` / `netClose` / `netConnect`（含 `Within` 变体） | `@vuna@host@tryNet*` + `@vuna@prim_eff_hostStatus` |
-| （隐藏）`@vuna@Cell` | `Base.Container.MutRef` 句柄的内部表示 | — | `@vuna@prim_mrefNew` / `read` / `write`（由 `Base.Container.MutRef` 的 `alias record` 包住） |
+| （隐藏）`@vuna@Cell` | `Base.Container.MutRef` 句柄的内部表示 | — | `@vuna@prim_mrefNew` / `read` / `write`（由 `Base.Container.MutRef` 的 `newtype` 包住） |
 
 **执行与求值**：宿主原语是 `Eff [HostOp]` 动作叶子（`Base.Effect.Host` 的 `runHost` /
 `hostSync` 是唯一关闭器）；codegen 按 arity 包成 `MkEff`（零参原语是动作

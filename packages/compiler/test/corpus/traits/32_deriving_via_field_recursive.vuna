@@ -1,6 +1,6 @@
--- 字段直接提到包装类型自身时拒绝委托（否则实例自递归）。
-record Loop where
-  next : Loop
+-- newtype 字段直接提到包装类型自身时拒绝（循环类型别名）。
+newtype Loop : Type where
+  MkLoop : Loop -> Loop
 deriving via field (Show)
 
 main : Int

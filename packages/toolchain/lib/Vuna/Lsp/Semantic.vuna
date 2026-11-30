@@ -163,12 +163,12 @@ dottedPrefixesGo (seg :: rest) acc =
 
 -- | 内部：data 声明的构造子名（其他声明给 []）。
 declCtorsOf : Decl -> List String
-declCtorsOf (DData _ _ _ ctors _ _ _ _ _) = map ctorName ctors
+declCtorsOf (DData _ _ _ ctors _ _ _ _ _ _) = map ctorName ctors
 declCtorsOf _ = []
 
 -- | 内部：record 声明的字段名（其他声明给 []）。
 declFieldsOf : Decl -> List String
-declFieldsOf (DRecord _ _ fields _ _ _ _ _) = map fieldName fields
+declFieldsOf (DRecord _ _ fields _ _ _ _) = map fieldName fields
 declFieldsOf _ = []
 
 -- | 内部：顶层函数名（签名、定义、axiom、extern；其他声明给 []）。

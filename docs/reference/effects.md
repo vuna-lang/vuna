@@ -447,7 +447,7 @@ count =
 形状（以 `MutRef` 为例；其余四族同构）：
 
 ```vuna
-export alias record MutRef a where
+export newtype MutRef a : Type where
   cell : @vuna@Cell a
 
 new   : Member MutOp r => a -> Eff r (MutRef a)
@@ -457,7 +457,7 @@ withMutRef     : a -> (MutRef a -> Eff (MutOp :: r) b) -> Eff r b
 withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 ```
 
-- **身份在值上**：句柄是普通值（`alias record` 包住隐藏表示，构造/投影是定义性恒等；
+- **身份在值上**：句柄是普通值（`newtype` 包住隐藏表示，构造/投影是定义性恒等；
   `MutVec n a` 是 `newtype`，用显式 kind 把 `n` 固定在类型层）。句柄可以存进 record、
   从函数返回、被闭包捕获。
 - **`MutOp` 是标记**：空 data，无操作 / 无实例名 / 无 handler，与 `HostOp` 同构；`with*`

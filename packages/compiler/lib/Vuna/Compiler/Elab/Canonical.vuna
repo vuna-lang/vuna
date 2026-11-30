@@ -43,10 +43,10 @@ encDtFieldMeta (DtFieldMeta name idx ty) acc = encStr name (encInt idx (encTerm 
 
 -- | `DtData`：名字 / 参数 / 构造子 / kind / via 类 / 线性 / 表示档位 / 字段表 / 是否 record。
 export encDtData : DtData -> List String -> List String
-encDtData (DtData name params ctors kind viaClasses lin repr fields isRec) acc =
+encDtData (DtData name params ctors kind viaClasses lin isNewtype fields isRec) acc =
   encStr
     name
-    (encList encBinder params (encList encDtCtor ctors (encTerm kind (encList encStr viaClasses (encBool lin (encReprTier repr (encList encDtFieldMeta fields (encBool isRec acc))))))))
+    (encList encBinder params (encList encDtCtor ctors (encTerm kind (encList encStr viaClasses (encBool lin (encBool isNewtype (encList encDtFieldMeta fields (encBool isRec acc))))))))
 
 -- | `DtDef`：三类定义（有体 / axiom / extern），tag 0/1/2；span 丢弃。
 export encDtDef : DtDef -> List String -> List String
@@ -114,12 +114,6 @@ encBinder (n, r) acc = encStr n (encRig r acc)
 encMaybeTerm : Maybe Term -> List String -> List String
 encMaybeTerm m acc = encMaybe encTerm m acc
 
--- | 表示档位：`ReprAuto`/`ReprAlias`/`ReprBoxed` = tag 0/1/2。
-encReprTier : ReprTier -> List String -> List String
-encReprTier ReprAuto = encTag 0
-encReprTier ReprAlias = encTag 1
-encReprTier ReprBoxed = encTag 2
-
 -- ---------------------------------------------------------------
 -- 编码：接口元数据
 -- ---------------------------------------------------------------
@@ -141,7 +135,7 @@ export encRecordMeta : RecordMeta -> List String -> List String
 encRecordMeta r acc =
   encStr
     r.recordMetaName
-    (encList encStr r.recordMetaParams (encList encRecordFieldMeta r.recordMetaFields (encList encStr r.recordMetaDerivings (encBool r.recordMetaDerivingVia (encReprTier r.recordMetaRepr (encStr r.recordMetaCtor (encBool r.recordMetaLinear acc)))))))
+    (encList encStr r.recordMetaParams (encList encRecordFieldMeta r.recordMetaFields (encList encStr r.recordMetaDerivings (encBool r.recordMetaDerivingVia (encStr r.recordMetaCtor (encBool r.recordMetaLinear acc))))))
 
 -- | record 头表。
 export encRecordMetas : List RecordMeta -> List String -> List String
@@ -167,21 +161,6 @@ decTelePair fuel bytes =
     (decStr (fuel - 1) bytes)
     (\n, b1 => thenPair (decTerm (fuel - 1) b1) (\t, b2 => Just ((n, t), b2)))
 
--- | 解析表示档位 tag（0/1/2 = Auto/Transparent/Opaque）。
-decReprTier : Int -> Cur -> Maybe (ReprTier, Cur)
-decReprTier fuel bytes =
-  if fuel <= 0 then
-    Nothing
-  else
-    thenPair (decTag fuel bytes) (
-        \tag, b1 =>
-          case tag of
-            0 => Just (ReprAuto, b1)
-            1 => Just (ReprAlias, b1)
-            2 => Just (ReprBoxed, b1)
-            _ => Nothing
-      )
-
 -- | 解析 `DtCtor`。
 decDtCtor : Int -> Cur -> Maybe (DtCtor, Cur)
 decDtCtor fuel bytes =
@@ -201,7 +180,7 @@ export decDtData : Int -> Cur -> Maybe (DtData, Cur)
 decDtData fuel bytes =
   thenPair
     (decStr (fuel - 1) bytes)
-    (\name, b1 => thenPair (decList decBinder (fuel - 1) b1) (\params, b2 => thenPair (decList decDtCtor (fuel - 1) b2) (\ctors, b3 => thenPair (decTerm (fuel - 1) b3) (\kind, b4 => thenPair (decList decStr (fuel - 1) b4) (\viaClasses, b5 => thenPair (decBool (fuel - 1) b5) (\lin, b6 => thenPair (decReprTier (fuel - 1) b6) (\repr, b7 => thenPair (decList decDtFieldMeta (fuel - 1) b7) (\fields, b8 => thenPair (decBool (fuel - 1) b8) (\isRec, b9 => Just (DtData name params ctors kind viaClasses lin repr fields isRec, b9))))))))))
+    (\name, b1 => thenPair (decList decBinder (fuel - 1) b1) (\params, b2 => thenPair (decList decDtCtor (fuel - 1) b2) (\ctors, b3 => thenPair (decTerm (fuel - 1) b3) (\kind, b4 => thenPair (decList decStr (fuel - 1) b4) (\viaClasses, b5 => thenPair (decBool (fuel - 1) b5) (\lin, b6 => thenPair (decBool (fuel - 1) b6) (\isNewtype, b7 => thenPair (decList decDtFieldMeta (fuel - 1) b7) (\fields, b8 => thenPair (decBool (fuel - 1) b8) (\isRec, b9 => Just (DtData name params ctors kind viaClasses lin isNewtype fields isRec, b9))))))))))
 
 -- | 解析 `DtDef`（tag 0/1/2）。
 export decDtDef : Int -> Cur -> Maybe (DtDef, Cur)
@@ -259,7 +238,7 @@ export decRecordMeta : Int -> Cur -> Maybe (RecordMeta, Cur)
 decRecordMeta fuel bytes =
   thenPair
     (decStr (fuel - 1) bytes)
-    (\name, b1 => thenPair (decList decStr (fuel - 1) b1) (\params, b2 => thenPair (decList decRecordFieldMeta (fuel - 1) b2) (\fields, b3 => thenPair (decList decStr (fuel - 1) b3) (\derivings, b4 => thenPair (decBool (fuel - 1) b4) (\via, b5 => thenPair (decReprTier (fuel - 1) b5) (\repr, b6 => thenPair (decStr (fuel - 1) b6) (\ctor, b7 => thenPair (decBool (fuel - 1) b7) (\lin, b8 => Just (RecordMeta name params fields derivings via repr ctor lin, b8)))))))))
+    (\name, b1 => thenPair (decList decStr (fuel - 1) b1) (\params, b2 => thenPair (decList decRecordFieldMeta (fuel - 1) b2) (\fields, b3 => thenPair (decList decStr (fuel - 1) b3) (\derivings, b4 => thenPair (decBool (fuel - 1) b4) (\via, b5 => thenPair (decStr (fuel - 1) b5) (\ctor, b6 => thenPair (decBool (fuel - 1) b6) (\lin, b7 => Just (RecordMeta name params fields derivings via ctor lin, b7))))))))
 
 -- | 解析 record 头表。
 export decRecordMetas : Int -> Cur -> Maybe (List RecordMeta, Cur)

@@ -87,7 +87,8 @@ export record DtData(..) where
   dtDataViaClasses : List String
   -- `lin data` / `lin record` 声明；线性族的值必须由 quantity 1 的 binder 绑定。
   dtDataLinear : Bool
-  dtDataRepr : ReprTier
+  -- `newtype` 声明：显式透明包装（表示是唯一运行时字段的类型别名）。
+  dtDataNewtype : Bool
   -- record 字段表（名字 → 序号 → 外层字段类型）；普通 data 为空表。
   dtDataFields : List DtFieldMeta
   -- 该族是否由 `record` 声明。record 在 Core 仍带合成位置构造子

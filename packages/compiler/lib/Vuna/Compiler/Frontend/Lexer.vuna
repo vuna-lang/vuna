@@ -148,7 +148,7 @@ allOpChars (c :: rest) = isOpChar c && allOpChars rest
 
 -- 关键字表（含 `axiom`、`infixl` / `infixr` / `infix`）。
 export isKeyword : String -> Bool
--- 表示档位前缀（`alias record` / `boxed record`）与 `export` / `abstract` 是
+-- `export` / `abstract` 是
 -- **软关键字**：只在声明位置的特定上下文识别，不进入该表，避免与用户已有的同名
 -- 标识符（编译器源码里就有 `alias` 等 binder）冲突。
 -- `transparent` / `opaque` 是硬关键字（`export` 位置紧跟 record 时也作档位前缀）。

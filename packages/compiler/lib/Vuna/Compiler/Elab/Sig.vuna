@@ -206,7 +206,7 @@ export dataParamKindTbl : List Decl -> List (String, List Expr)
 dataParamKindTbl [] = []
 dataParamKindTbl (d :: rest) =
   case d of
-    DData name params kind ctors derivings viaField repr lin sp =>
+    DData name params kind ctors derivings viaField dataKind style lin sp =>
       (name, kindDomains kind) :: dataParamKindTbl rest
     _ => dataParamKindTbl rest
 
@@ -384,11 +384,11 @@ definedNames (d :: rest) =
     DFun n pats body sp => n :: definedNames rest
     DAxiom n ty sp => n :: definedNames rest
     DExtern n c ty sp => n :: definedNames rest
-    DData _ _ _ _ _ _ _ _ _ => definedNames rest
+    DData _ _ _ _ _ _ _ _ _ _ => definedNames rest
     DAxiom _ _ _ => definedNames rest
     DExtern _ _ _ _ => definedNames rest
     DSig _ _ _ _ => definedNames rest
     DFun _ _ _ _ => definedNames rest
-    DRecord _ _ _ _ _ _ _ _ => definedNames rest
+    DRecord _ _ _ _ _ _ _ => definedNames rest
     DTrait _ _ _ _ _ => definedNames rest
     DInstance _ _ _ _ => definedNames rest

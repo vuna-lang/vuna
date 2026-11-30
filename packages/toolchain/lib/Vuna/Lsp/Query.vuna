@@ -582,12 +582,12 @@ data SplitTy : Type where
 -- `axiom` / 类型变量 / trait / 函数类型没有可枚举的构造子，同样返回 `Nothing`。
 findSplitIn : List Decl -> String -> Maybe SplitTy
 findSplitIn [] name = Nothing
-findSplitIn ((DData dname params kind ctors derivings viaField repr lin sp) :: rest) name =
+findSplitIn ((DData dname params kind ctors derivings viaField dataKind style lin sp) :: rest) name =
   if dname == name then
     if dataKindIsType kind && not (isEmptyList ctors) then Just (SplitData ctors) else Nothing
   else
     findSplitIn rest name
-findSplitIn ((DRecord dname params fields derivings viaField repr lin sp) :: rest) name =
+findSplitIn ((DRecord dname params fields derivings viaField lin sp) :: rest) name =
   if dname == name then Just (SplitRecord dname (map fieldName fields)) else findSplitIn rest name
 findSplitIn (_ :: rest) name = findSplitIn rest name
 
@@ -993,20 +993,20 @@ dedupeNamesGo (x :: rest) seen acc =
 -- ---------------------------------------------------------------
 -- | 内部：声明的显示名（`instance` 固定写 `instance`）。
 declNameOf : Decl -> String
-declNameOf (DData name params kind ctors derivings viaField repr lin sp) = name
+declNameOf (DData name params kind ctors derivings viaField dataKind style lin sp) = name
 declNameOf (DAxiom name ty sp) = name
 declNameOf (DExtern name cName ty sp) = name
 declNameOf (DSig name ctx ty sp) = name
 declNameOf (DFun name pats body sp) = name
-declNameOf (DRecord name params fields derivings viaField repr lin sp) = name
+declNameOf (DRecord name params fields derivings viaField lin sp) = name
 declNameOf (DTrait name params supers methods sp) = name
 declNameOf (DInstance ctxE head methods sp) = "instance"
 
 -- | 内部：声明的 LSP SymbolKind（Function=12、Field=8、Interface=11、Constant=14、
 -- EnumMember=22、Struct=23、Method=6）。
 declSymbolKind : Decl -> Int
-declSymbolKind (DData name params kind ctors derivings viaField repr lin sp) = 23
-declSymbolKind (DRecord name params fields derivings viaField repr lin sp) = 23
+declSymbolKind (DData name params kind ctors derivings viaField dataKind style lin sp) = 23
+declSymbolKind (DRecord name params fields derivings viaField lin sp) = 23
 declSymbolKind (DTrait name params supers methods sp) = 11
 declSymbolKind (DAxiom name ty sp) = 14
 declSymbolKind (DExtern name cName ty sp) = 14
@@ -1057,9 +1057,9 @@ methodSymbolJson lines m =
 
 -- | 内部：声明的子节点（data → 构造子、record → 字段、trait → 方法，其余为空）。
 declChildrenJson : List String -> Decl -> List Json
-declChildrenJson lines (DData name params kind ctors derivings viaField repr lin sp) =
+declChildrenJson lines (DData name params kind ctors derivings viaField dataKind style lin sp) =
   map (ctorSymbolJson lines) ctors
-declChildrenJson lines (DRecord name params fields derivings viaField repr lin sp) =
+declChildrenJson lines (DRecord name params fields derivings viaField lin sp) =
   map (fieldSymbolJson lines) fields
 declChildrenJson lines (DTrait name params supers methods sp) = map (methodSymbolJson lines) methods
 declChildrenJson lines _ = []

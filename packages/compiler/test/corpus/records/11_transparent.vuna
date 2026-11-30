@@ -1,19 +1,16 @@
--- 表示档位声明：`alias` 透明、`boxed` 强制装箱。
--- `alias record`：声明透明别名（构造/投影定义性恒等；擦除后恰好一个运行时字段），
--- `deriving via field` 只看声明档位即可通过。
-alias record UserId where
-  uid : Int
+-- newtype 透明（构造/模式定义性恒等）；record 恒装箱。
+newtype UserId : Type where
+  MkUserId : Int -> UserId
 deriving via field (Show)
 
--- `boxed record`：强制装箱（FFI/ABI 稳定），即使形状满足去装箱判据。
-boxed record Handle where
+record Handle where
   h : Int
 
 u : UserId
-u = UserId { uid = 7 }
+u = MkUserId 7
 
 hd : Handle
 hd = Handle { h = 3 }
 
 main : Int
-main = u.uid * 10 + hd.h + 0
+main = (case u of MkUserId n => n) * 10 + hd.h

@@ -273,9 +273,12 @@ schemeOf names e = secondOf (normExpr names (NormState 0 []) e)
 -- 类型：匹配
 -- ---------------------------------------------------------------
 -- | 单方向匹配的替换表：变量编号到已匹配类型的映射（不做 occurs check）。
-record Subst where
-  -- | 已绑定的变量编号与类型（新绑定在前）。
-  substList : List (Int, Ty)
+newtype Subst : Type where
+  Subst : List (Int, Ty) -> Subst
+
+-- | 已绑定的变量编号与类型（恒等投影）。
+substList : Subst -> List (Int, Ty)
+substList (Subst xs) = xs
 
 -- | 内部：查变量已绑定的类型。
 lookupSubst : Int -> List (Int, Ty) -> Maybe Ty

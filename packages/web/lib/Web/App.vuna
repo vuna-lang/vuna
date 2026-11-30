@@ -5,9 +5,12 @@ import Base
 import Web.Route as Route
 
 -- | 一个全栈应用。
-export record App(..) where
-  -- | 路由表。
-  appRoutes : List Route.Route
+export newtype App(..) : Type where
+  App : List Route.Route -> App
+
+-- | 路由表（恒等投影）。
+export appRoutes : App -> List Route.Route
+appRoutes (App rs) = rs
 
 -- | 用路由表构造应用。
 export app : List Route.Route -> App

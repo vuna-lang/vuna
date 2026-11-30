@@ -57,9 +57,12 @@ export record DocModule(..) where
   moduleItems : List DocItem
 
 -- | 整份文档：按包与文件顺序排列的模块列表。
-export record DocBook(..) where
-  -- | 模块列表；顺序由构建时的 scope 与文件顺序决定。
-  bookModules : List DocModule
+export newtype DocBook(..) : Type where
+  DocBook : List DocModule -> DocBook
+
+-- | 模块列表（恒等投影）。
+export bookModules : DocBook -> List DocModule
+bookModules (DocBook ms) = ms
 
 -- ---------------------------------------------------------------
 -- 构建
@@ -87,8 +90,11 @@ record DocTarget where
   docTargetSize : Int
 
 -- | 内部：一个 worker 单元（同一包上下文的连续文件）。
-record DocUnit where
-  docUnitTargets : List DocTarget
+newtype DocUnit : Type where
+  DocUnit : List DocTarget -> DocUnit
+
+docUnitTargets : DocUnit -> List DocTarget
+docUnitTargets (DocUnit ts) = ts
 
 -- | 内部：一个 worker 的装载。
 record DocBin where
@@ -234,7 +240,7 @@ docChunkTargetsGo size fuel xs =
 
 -- | 内部：装箱权重 = 源字节数 + 每个上下文的固定开销。
 docUnitWeight : DocUnit -> Int
-docUnitWeight u = foldl (\n, t => n + docTargetWeight t) 0 u.docUnitTargets + docContextWeight
+docUnitWeight u = foldl (\n, t => n + docTargetWeight t) 0 (docUnitTargets u) + docContextWeight
 
 docTargetWeight : DocTarget -> Int
 docTargetWeight t = t.docTargetSize
@@ -284,11 +290,11 @@ docBin b = docBinGo b.docBinUnits emptyFixityEnv []
 docBinGo : List DocUnit -> FixityEnv -> List (Int, Int, Check DocModule) -> Eff [FsOp] (List (Int, Int, Check DocModule))
 docBinGo [] _ acc = pure (reverse acc)
 docBinGo (u :: rest) env acc =
-  case u.docUnitTargets of
+  case (docUnitTargets u) of
     [] => docBinGo rest env acc
     _ =>
       do
-        stepped <- docUnitGo u.docUnitTargets env acc
+        stepped <- docUnitGo (docUnitTargets u) env acc
         docBinGo rest (firstOf stepped) (secondOf stepped)
 
 docUnitGo : List DocTarget -> FixityEnv -> List (Int, Int, Check DocModule) -> Eff [FsOp] (FixityEnv, List (Int, Int, Check DocModule))
@@ -427,20 +433,20 @@ itemsOfDecl table decls (DFun name pats body sp) =
         (spanStartLine (nodeRefSpan sp))
         []
     ]
-itemsOfDecl table decls (DData name params kind ctors derivings viaField repr lin sp) =
+itemsOfDecl table decls (DData name params kind ctors derivings viaField dataKind style lin sp) =
   if isPrivate name then
     []
   else
     [
       DocItem
         name
-        (dataKeywordOf repr)
-        (dataSignature (dataKeywordOf repr) name params kind ctors derivings)
+        (dataKindWord dataKind)
+        (dataSignature (dataKindWord dataKind) name params kind ctors derivings)
         (docForDecl table name)
         (spanStartLine (nodeRefSpan sp))
         (ctorItems table name ctors)
     ]
-itemsOfDecl table decls (DRecord name params fields derivings viaField repr lin sp) =
+itemsOfDecl table decls (DRecord name params fields derivings viaField lin sp) =
   if isPrivate name then
     []
   else

@@ -103,8 +103,8 @@ declValueNames d =
     DExtern name cName ty sp => [name]
     DInstance ctxE head methods sp => []
     -- data / record / trait 只登记在类型与构造子命名空间，不进值表。
-    DData _ _ _ _ _ _ _ _ _ => []
-    DRecord _ _ _ _ _ _ _ _ => []
+    DData _ _ _ _ _ _ _ _ _ _ => []
+    DRecord _ _ _ _ _ _ _ => []
     DTrait _ _ _ _ _ => []
 
 -- 值命名空间：DFun / 签名 / 实例名。
@@ -120,15 +120,15 @@ ctorCandsOf : List Decl -> List (String, String)
 ctorCandsOf [] = []
 ctorCandsOf (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField repr lin sp =>
+    DData dname params kind ctors derivings viaField dataKind style lin sp =>
       append (map (\c => (ctorName c, "${dname}.${ctorName c}")) ctors) (ctorCandsOf rest)
-    DRecord dname params fields derivings viaField repr lin sp => (dname, dname) :: ctorCandsOf rest
-    DData _ _ _ _ _ _ _ _ _ => ctorCandsOf rest
+    DRecord dname params fields derivings viaField lin sp => (dname, dname) :: ctorCandsOf rest
+    DData _ _ _ _ _ _ _ _ _ _ => ctorCandsOf rest
     DAxiom _ _ _ => ctorCandsOf rest
     DExtern _ _ _ _ => ctorCandsOf rest
     DSig _ _ _ _ => ctorCandsOf rest
     DFun _ _ _ _ => ctorCandsOf rest
-    DRecord _ _ _ _ _ _ _ _ => ctorCandsOf rest
+    DRecord _ _ _ _ _ _ _ => ctorCandsOf rest
     DTrait _ _ _ _ _ => ctorCandsOf rest
     DInstance _ _ _ _ => ctorCandsOf rest
 
@@ -363,22 +363,22 @@ ctorTargetInDecls : String -> String -> String -> List Decl -> Maybe String
 ctorTargetInDecls mname famTarget base [] = Nothing
 ctorTargetInDecls mname famTarget base (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField repr lin sp =>
+    DData dname params kind ctors derivings viaField dataKind style lin sp =>
       if mangle mname dname == famTarget then
         if anyCtorNamed base ctors then Just (ctorCanonical mname dname base) else Nothing
       else
         ctorTargetInDecls mname famTarget base rest
-    DRecord dname params fields derivings viaField repr lin sp =>
+    DRecord dname params fields derivings viaField lin sp =>
       if mangle mname dname == famTarget && dname == base then
         Just (mangle mname dname)
       else
         ctorTargetInDecls mname famTarget base rest
-    DData _ _ _ _ _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DData _ _ _ _ _ _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DAxiom _ _ _ => ctorTargetInDecls mname famTarget base rest
     DExtern _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DSig _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DRecord _ _ _ _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DRecord _ _ _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DTrait _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DInstance _ _ _ _ => ctorTargetInDecls mname famTarget base rest
 
@@ -1442,14 +1442,14 @@ resolveCtorSpec modules label prefix ns imports dname (Ctor ctor ty arity r) =
 resolveDecl : List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDecl modules label prefix ns imports d =
   case d of
-    DData dname params kind ctors derivings viaField repr lin sp =>
+    DData dname params kind ctors derivings viaField dataKind style lin sp =>
       Vuna.Compiler.Base.Common.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (\dn => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports kind) (\kind2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveCtorSpec modules label prefix ns imports dname) ctors) (\ctors2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveDataDeriving modules label prefix ns imports dname) derivings) (\ds2 => OkC (DData dn params kind2 ctors2 ds2 viaField repr lin sp)))))
-    DRecord dname params fields derivings viaField repr lin sp =>
+        (\dn => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports kind) (\kind2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveCtorSpec modules label prefix ns imports dname) ctors) (\ctors2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveDataDeriving modules label prefix ns imports dname) derivings) (\ds2 => OkC (DData dn params kind2 ctors2 ds2 viaField dataKind style lin sp)))))
+    DRecord dname params fields derivings viaField lin sp =>
       Vuna.Compiler.Base.Common.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (\dn => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField repr lin sp))))
+        (\dn => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField lin sp))))
     DTrait tname params supers methods sp =>
       Vuna.Compiler.Base.Common.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix tname))

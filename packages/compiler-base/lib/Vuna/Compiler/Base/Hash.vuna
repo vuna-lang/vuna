@@ -17,8 +17,12 @@ import Base.Data.List as List
 import Base.Data.String as String
 
 -- | 8 个 32-bit 摘要字（大端序；即标准 SHA-256 的 64 位十六进制）。
-export record Digest(..) where
-  digestLanes : List Int
+export newtype Digest(..) : Type where
+  Digest : List Int -> Digest
+
+-- | 8 条 lane（恒等投影）。
+export digestLanes : Digest -> List Int
+digestLanes (Digest xs) = xs
 
 -- | 字节序列（每项 0..255）→ 摘要。
 export digestOfBytes : List Int -> Digest

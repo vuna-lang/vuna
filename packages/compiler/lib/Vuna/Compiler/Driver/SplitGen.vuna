@@ -279,10 +279,9 @@ entryDeclIdentities (d :: rest) =
   case d of
     DSig name ctx ty sp => (False, name) :: entryDeclIdentities rest
     DExtern name cName ty sp => (False, name) :: entryDeclIdentities rest
-    DData name params kind ctors derivings viaField repr lin sp =>
+    DData name params kind ctors derivings viaField dataKind style lin sp =>
       (True, name) :: entryDeclIdentities rest
-    DRecord name params fields derivings viaField repr lin sp =>
-      (True, name) :: entryDeclIdentities rest
+    DRecord name params fields derivings viaField lin sp => (True, name) :: entryDeclIdentities rest
     DTrait name params supers methods sp => (True, name) :: entryDeclIdentities rest
     -- `DSig` 已经登记了值的身份，多 clause 的 `DFun` 是同一个名义重复登记。
     DFun _ _ _ _ => entryDeclIdentities rest

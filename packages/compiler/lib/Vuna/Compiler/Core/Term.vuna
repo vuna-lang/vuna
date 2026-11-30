@@ -93,8 +93,12 @@ showRig RigOmega = "ω"
 -- 宇宙层级：不透明。`Level` 的表示（现在就是一个非负 Int）只有本模块可见；
 -- 其它模块只能经 levelZero / levelSucc / levelMax / levelToInt / levelEq / levelLt
 -- 与 `TType` / `VType` 触碰层级，**禁止**自己做 `Int` 算术或模式匹配。
-export record Level(..) where
-  levelToInt : Int
+export newtype Level(..) : Type where
+  Level : Int -> Level
+
+-- | 层级数值（恒等投影）。
+export levelToInt : Level -> Int
+levelToInt (Level n) = n
 
 export levelZero : Level
 levelZero = Level 0

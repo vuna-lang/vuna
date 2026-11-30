@@ -1,16 +1,16 @@
--- 单字段 record / data 自动去装箱；字段访问与 case 都按 identity 表示。
-record UserId where
-  uid : Int
+-- newtype 单字段透明；普通 data 保持装箱，两者语义一致。
+newtype UserId : Type where
+  UserId : Int -> UserId
 
 data Wrap : Type where
   MkWrap : Int -> Wrap
 
 getUser : UserId -> Int
-getUser u = u.uid
+getUser (UserId n) = n
 
 getWrap : Wrap -> Int
 getWrap w = case w of
   MkWrap n => n
 
 main : Int
-main = getUser UserId { uid = 40 } + getWrap (MkWrap 2)
+main = getUser (UserId 40) + getWrap (MkWrap 2)

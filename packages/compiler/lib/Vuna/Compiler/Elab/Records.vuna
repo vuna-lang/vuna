@@ -24,16 +24,14 @@ export record RecordFieldMeta(..) where
   recordFieldType : Expr
   recordFieldIndex : Int
 
--- | 一条 record 声明的结构化元数据（名字 / 参数 / 字段表 / 派生 / 表示档位 / 构造子 /
--- 线性标记）。进 iface 后工具与下游包按字段表查表，不再依赖前缀约定或重跑源码解析。
+-- | 一条 record 声明的结构化元数据（名字 / 参数 / 字段表 / 派生 / 构造子 / 线性标记）。
+-- 进 iface 后工具与下游包按字段表查表，不再依赖前缀约定或重跑源码解析。
 export record RecordMeta(..) where
   recordMetaName : String
   recordMetaParams : List String
   recordMetaFields : List RecordFieldMeta
   recordMetaDerivings : List String
   recordMetaDerivingVia : Bool
-  -- 表示档位（`transparent`/`opaque` 声明；`ReprAuto` = 未声明）。
-  recordMetaRepr : ReprTier
   recordMetaCtor : String
   recordMetaLinear : Bool
 
@@ -91,8 +89,8 @@ export recordsOfDecls : List Decl -> List RecordMeta
 recordsOfDecls [] = []
 recordsOfDecls (d :: rest) =
   case d of
-    DRecord dname params fields derivings viaField repr lin sp =>
-      RecordMeta dname params (recordFieldsOf fields 0) derivings viaField repr (ctorName dname) lin
+    DRecord dname params fields derivings viaField lin sp =>
+      RecordMeta dname params (recordFieldsOf fields 0) derivings viaField (ctorName dname) lin
         :: recordsOfDecls rest
     _ => recordsOfDecls rest
 
@@ -156,8 +154,8 @@ desugarRecordDecl records d =
       Vuna.Compiler.Base.Common.bind
         (Vuna.Compiler.Base.Common.traverse (desugarPattern records) pats)
         (\pats2 => Vuna.Compiler.Base.Common.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
-    DData name params kind ctors derivings viaField repr lin sp => OkC d
-    DRecord name params fields derivings viaField repr lin sp => OkC d
+    DData name params kind ctors derivings viaField dataKind style lin sp => OkC d
+    DRecord name params fields derivings viaField lin sp => OkC d
     DTrait name params supers methods sp => OkC d
     DInstance ctxE head methods sp =>
       Vuna.Compiler.Base.Common.bind

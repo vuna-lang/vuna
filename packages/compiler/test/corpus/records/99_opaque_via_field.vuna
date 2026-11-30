@@ -1,5 +1,5 @@
--- `boxed` 恒为装箱 ⇒ `deriving via field` 按声明档位拒绝。
-boxed record Tagged where
+-- 普通 record 恒装箱 ⇒ `deriving via field` 只允许 newtype。
+record Tagged where
   tag : Int
 deriving via field (Show)
 
