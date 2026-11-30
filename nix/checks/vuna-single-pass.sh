@@ -26,7 +26,7 @@ report() {
 
 for pkg in $PACKAGES; do
   work=$(mktemp -d "$OUT/single-pass.XXXXXX")
-  export VUNA_STORE="$work/store"
+  export VUNA_PKG_STATE="$work/store"
   export VUNA_PKG_STATE="$work/state"
   export TMPDIR="$work/tmp"
   mkdir -p "$TMPDIR"

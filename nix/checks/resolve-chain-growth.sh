@@ -48,7 +48,7 @@ best_us() { # file -> `vuna.resolve.warn` µs（两次独立冷跑取最小）
   while [ "$k" -lt 2 ]; do
     cache=$(mktemp -d "$work/cache.XXXXXX")
     dir="$cache/trace"
-    VUNA_STORE="$cache/store" TMPDIR="$cache" VUNA_OBS=1 VUNA_OBS_DIR="$dir" \
+    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" VUNA_OBS=1 VUNA_OBS_DIR="$dir" \
       "$VUNA" check "$f" >"$cache/check.out" 2>&1 || {
       echo "resolve-chain-growth: check failed for $f" >&2
       cat "$cache/check.out" >&2

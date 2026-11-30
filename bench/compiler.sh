@@ -108,9 +108,9 @@ if [ -n "$ONLY" ]; then
   NAMES=$ONLY
 fi
 
-# 与 `Store` 同规则：缓存根 = 对象库根。
+# 缓存根 = 包状态根（`VUNA_PKG_STATE`）。
 cache_root() {
-  printf '%s' "${VUNA_STORE:-${TMPDIR:-/tmp}/vuna-store}"
+  printf '%s' "${VUNA_PKG_STATE:-${TMPDIR:-/tmp}/vuna-store}"
 }
 
 # 冷基准统一清整个 query store（check / split / lex / 单元缓存同根）。

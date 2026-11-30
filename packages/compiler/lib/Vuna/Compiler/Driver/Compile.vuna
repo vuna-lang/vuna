@@ -388,11 +388,6 @@ textHash s = Vuna.Compiler.Base.Hash.contentKey s
 compilerFingerprint : Member nFs FsOp r, Member nEnv EnvOp r => Eff r Int
 compilerFingerprint = compilerFingerprintEff
 
--- 缓存根：与对象库同一棵树（`storeRootEff`）。split / unit / 会话索引都落在这里，
--- 这样 GC / roots 只需要认识一个根。
-cacheBase : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Eff r String
-cacheBase = storeRootReadyEff
-
 -- 目录遍历（模块根内的 .vuna）。`.gitignore` 与包内容跳过名单同一份
 -- （`Packages.Source`），避免「什么算包内容」出现两套规则。
 collectVunaMeta : Member nFs FsOp r => String -> Eff r (List String)

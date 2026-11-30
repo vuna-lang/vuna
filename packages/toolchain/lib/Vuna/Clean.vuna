@@ -1,44 +1,29 @@
--- | `vuna store clean [--store] [--packages] [--gc] [--all] [--dry-run] [DIR]`：清理 store 里的
--- 缓存族与取包对象族。
+-- | `vuna store clean [--gc] [--dry-run] [DIR]`：清理项目内的包对象族。
 --
--- 一个 store 根、两类生命周期：
+-- 包对象物化在 `<项目根>/.vuna/packages`：`objects/pkg/`（唯一真源）+
+-- `pkgs/`（物化视图）+ `tmp/`（取包中转）。`--gc` 只删当前项目依赖声明之外的
+-- 对象；视图可重建，删掉只造成一次重新取包，不影响正确性。
 --
--- - `--store`：**缓存族** —— `views/{bin,testbin}/`、`.tmp/` 与旧版
---   `objects/module-iface/`（接口已迁到各包 `.vuna/iface/`，这里只做遗留清理）。
---   保留 `objects/pkg/`、`pkgs/`、`roots/`、`tmp/`。
--- - `--packages`：**取包对象族** —— `objects/pkg/`、物化视图 `pkgs/`、取包中转 `tmp/`。
---   保留缓存族与 roots。
--- - `--gc`：与 `--packages` 连用，只删包对象族里**未被引用**的对象；引用集是当前包与
---   `[workspace].members`（递归）的 git / url 依赖摘要，加上所有项目 roots。
--- - `--all`：两者都清。
---
--- 不带 flag 时只清缓存族（默认不碰持久包对象）。`DIR` 只对 `--gc` 的引用集有用（默认 `.`）；
--- `--store` / `--packages` 不收目录。
---
--- 对象按内容寻址，删掉只会造成一次未命中、重算即可，所以清理不影响正确性。
+-- `DIR` 是项目内任意目录（默认 `.`），项目根由最近的 `[workspace]` 决定。
 module Vuna.Clean where
 
 import Vuna.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Spec
-import Base.Data.Maybe as Maybe
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Packages.Source
-import Vuna.Compiler.Base.Store
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Types as EffTypes
 import Base.Effect.Env as EffEnv
 
--- | `vuna store clean` 的入口：解析 flag 与位置参数，决定清哪一族。
--- `--gc` 必须与 `--packages` 连用；`--store` / `--packages` 不带 `--gc` 时不收目录。
+-- | `vuna store clean` 的入口：`--gc` 做引用集裁剪，否则整族清理。
 -- 用法错误打印 `error: ...` 并返回 2。
 export runClean : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 runClean args =
@@ -48,68 +33,29 @@ runClean args =
       let
         dry = flagSet parsed "dry-run"
         wantGc = flagSet parsed "gc"
-        anyFlag =
-          flagSet parsed "store"
-            || flagSet parsed "packages" || flagSet parsed "gc" || flagSet parsed "all"
-        wantStore = flagSet parsed "store" || flagSet parsed "all" || not anyFlag
-        wantPackages = flagSet parsed "packages" || flagSet parsed "all"
-      in if wantGc && not wantPackages then
-        cleanError "vuna store clean --gc requires --packages"
-      else
-        case parsed.positionals of
-          [] => cleanTargets wantStore wantPackages wantGc dry "."
-          [dir] => if (wantStore || wantPackages) && not wantGc then cleanError "vuna store clean --store/--packages takes no directory" else cleanTargets wantStore wantPackages wantGc dry dir
-          _ => cleanError "too many arguments; expected at most one directory"
+      in case parsed.positionals of
+        [] => cleanPackages wantGc "." dry
+        [dir] => cleanPackages wantGc dir dry
+        _ => cleanError "too many arguments; expected at most one directory"
 
--- | 内部：依次清理被选中的族：先清缓存族，成功后再清包对象族；前一步失败即返回其退出码。
--- 接口缓存在对象库（`$VUNA_STORE/objects/module-iface`），树内没有 `*.iface`，因此没有 `--iface`。
-cleanTargets : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Bool -> Bool -> String -> Eff r Int
-cleanTargets wantStore wantPackages wantGc dry dir =
-  do
-    storeCode <- if wantStore then cleanStore dry else pure 0
-    if storeCode /= 0 then
-      pure storeCode
-    else if wantPackages then cleanPackages wantGc dir dry else pure 0
-
--- | 内部：缓存族按 kind 分目录的对象子目录名（`objects/<kind>`）。
--- 接口迁到包内 `.vuna/iface` 后这里只剩遗留目录的清理。
-cacheKindNames : List String
-cacheKindNames = ["module-iface"]
-
--- | 内部：缓存族的清理作用域：各 kind 目录 + 两类视图产物 / `.tmp`。
--- 不碰包对象族（`objects/pkg`）、`pkgs` 与 `roots`。
-cacheScopesOf : String -> List String
-cacheScopesOf root =
-  append (map (\k => "${root}/objects/${k}") cacheKindNames) ["${root}/views", "${root}/.tmp"]
-
--- | 内部：清缓存族（`--store`）：作用域见 [Vuna.Clean.cacheScopesOf]，`dry` 时只统计不删。
-cleanStore : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Eff r Int
-cleanStore dry =
-  do
-    root <- storeRootEff
-    cleanScopes "clean-store" (cacheScopesOf root) dry
-
--- | 内部：清包对象族（`--packages`）：默认整族清理（`objects/pkg` + `pkgs` + `tmp`）；
--- `--gc` 只删未被引用的对象。
+-- | 内部：清项目包对象族：默认整族清理（`objects/pkg` + `pkgs` + `tmp`）；
+-- `--gc` 只删当前项目未引用的对象。
 cleanPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> String -> Bool -> Eff r Int
 cleanPackages wantGc dir dry =
   do
-    root <- storeDataRootEff
-    if wantGc then
-      cleanPackagesGc root dir dry
-    else
-      cleanScopes "clean-packages" ["${root}/objects/pkg", "${root}/pkgs", "${root}/tmp"] dry
+    project <- projectRootEff dir
+    let
+      root = pkgStoreRootOf project
+    in if wantGc then cleanPackagesGc root dir dry else cleanScopes "clean-packages" ["${root}/objects/pkg", "${root}/pkgs", "${root}/tmp"] dry
 
--- | 内部：包对象族的 GC：引用集 = `dir` 处项目树 + 所有项目 roots 的摘要，`objects/pkg` 与
--- `pkgs` 下引用集之外的路径都删。`dry` 时只打印将要删除的文件数。
+-- | 内部：项目内包对象族的 GC：引用集 = `dir` 处项目树（含 workspace 成员）的
+-- git / url 依赖摘要；`objects/pkg` 与 `pkgs` 下引用集之外的路径都删。
 cleanPackagesGc : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Bool -> Eff r Int
 cleanPackagesGc root dir dry =
   do
-    local <- collectRootDigests dir
-    global <- allRootDigests
+    roots <- collectRootDigests dir
     files <- concatMapEff filesUnder ["${root}/objects/pkg", "${root}/pkgs"]
     let
-      roots = append local global
       drop = filter (\p => not (isReferenced roots p)) files
       n = length drop
     in do
@@ -308,167 +254,3 @@ walkGo fuel dir name =
             exists <- fsFileExists path
             isDir <- fsIsDirectory path
             if exists && isDir then walkFiles (fuel - 1) path else pure [path]
-
--- ---------------------------------------------------------------
--- `vuna store gc`：按 roots + 宽限窗口 + 容量上限淘汰对象。
--- ---------------------------------------------------------------
--- | `vuna store gc` 的入口：先裁剪死项目根，再对缓存族做一次「roots + 宽限窗口 + 容量上限」
--- 的淘汰。输入寻址下删除对象不影响正确性（缺了就是一次未命中、重算即可），所以策略只有
--- 一条——常用的别删：roots（`store/roots/<项目摘要>`，项目只追加）是「常用」的声明，
--- 宽限窗口保护「刚写、root 还没写」的崩溃窗口。
--- 参数：`--dry-run` 只统计不删；`--older-than <秒>` 覆盖宽限窗口（默认 3600）；
--- `--max-size <字节>` 容量上限（0 = 不限）。
-export runStoreGc : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-runStoreGc args =
-  case parseCmdArgs ["store", "gc"] args of
-    ErrC e => cleanError (diagText e)
-    OkC parsed =>
-      do
-        root <- storeRootReadyEff
-        let
-          dry = flagSet parsed "dry-run"
-          graceSec =
-            case lookupPair "older-than" parsed.valuesOf of
-              Just v => strToIntOr v 3600
-              Nothing => 3600
-          maxBytes =
-            case lookupPair "max-size" parsed.valuesOf of
-              Just v => strToIntOr v 0
-              Nothing => 0
-        in do
-          pruned <- pruneProjectRoots dry
-          _ <- if pruned == 0 then pure 0 else fmap natToInt (consolePrint "store-gc: ${storeVerb dry} ${strFromInt pruned} dead project root(s)\n")
-          gcSweep root graceSec maxBytes dry
-
--- | 十进制非负整数解析：解析失败或负值返回默认值 `d`
--- （`--older-than` / `--max-size` 都是非负整数）。
-strToIntOr : String -> Int -> Int
-strToIntOr s d =
-  case String.parseInt s of
-    Just v => if v < 0 then d else v
-    Nothing => d
-
--- | 内部：裁剪死项目根 —— `.project` 缺失（legacy 布局）或记录的目录已不存在时整个 roots
--- 条目丢掉。只缩小保留集（其中的对象因此成为 GC 候选），不影响正确性。返回裁剪条数；
--- `dry` 时只统计不删。
-pruneProjectRoots : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Eff r Int
-pruneProjectRoots dry =
-  do
-    projects <- storeRootProjectListEff
-    pruneProjectsGo dry projects 0
-
--- | 内部：逐个检查项目根，删掉已死的条目（`dry` 时只计数）。
-pruneProjectsGo : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> List String -> Int -> Eff r Int
-pruneProjectsGo dry [] n = pure n
-pruneProjectsGo dry (p :: rest) n =
-  do
-    dead <- projectRootDead p
-    if dead then
-      do
-        _ <- if dry then pure 0 else storeRootRemoveEff p
-        pruneProjectsGo dry rest (n + 1)
-    else
-      pruneProjectsGo dry rest n
-
--- | 内部：项目根的存活判据 —— 记录的路径仍存在；读不出路径（legacy，无 `.project`）视为死。
-projectRootDead : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r Bool
-projectRootDead projectId =
-  do
-    path <- storeProjectPathEff projectId
-    case path of
-      Nothing => pure True
-      Just dir =>
-        do
-          exists <- fsFileExists dir
-          pure (not exists)
-
--- | 所有项目 roots 的摘要并集（GC 的「保留」集合）。
-allRootDigests : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Eff r (List String)
-allRootDigests =
-  do
-    projects <- storeRootProjectListEff
-    concatMapEff storeRootLoadEff projects
-
--- | 内部：缓存族里的全部文件：`objects/`（**排除包对象族 `objects/pkg/`**）。
-gcFilesOf : Member nFs FsOp r => String -> Eff r (List String)
-gcFilesOf root =
-  do
-    objs <- walkFiles 1048576 "${root}/objects"
-    let
-      excluded = ["${root}/objects/pkg/"]
-    in pure (filter (\p => not (anyLine (\pre => startsWith pre p) excluded)) objs)
-
--- | 内部：文件候选：名字（对象摘要）不在 roots 里，且 mtime 早于宽限窗口；带 size 便于容量判定。
-gcCandidates : Member nFs FsOp r => Int -> Int -> List String -> Eff r (List (Int, Int, String))
-gcCandidates _ _ [] = pure []
-gcCandidates now grace (p :: rest) =
-  do
-    more <- gcCandidates now grace rest
-    mtime <- fmap (fromMaybe 0) (fsFileMtime p)
-    if mtime + grace < now then
-      do
-        size <- fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize p)
-        pure ((mtime, size, p) :: more)
-    else
-      pure more
-
--- | 内部：按 mtime（外层 `Int`）升序排序，最旧的在前。
-sortByAge : List (Int, Int, String) -> List (Int, Int, String)
-sortByAge [] = []
-sortByAge (x :: rest) = insertByAge x (sortByAge rest)
-
--- | 内部：插入排序的一步（按 mtime 升序）。
-insertByAge : (Int, Int, String) -> List (Int, Int, String) -> List (Int, Int, String)
-insertByAge x [] = [x]
-insertByAge x ((k, v) :: rest) =
-  if firstOf x <= k then (::) x ((::) (k, v) rest) else (::) (k, v) (insertByAge x rest)
-
--- | 内部：容量压力下的挑选：候选已按最旧在前排序，从旧的开始删直到总量落到上限以下。
--- 上限 0 = 不限容量，候选全删。
-pickGo : Int -> Int -> List (Int, Int, String) -> List (Int, Int, String) -> List (Int, Int, String)
-pickGo _ _ [] acc = reverse acc
-pickGo total maxBytes (r :: rest) acc =
-  if total <= maxBytes then
-    reverse acc
-  else
-    pickGo (total - firstOf (secondOf r)) maxBytes rest (r :: acc)
-
--- | 内部：`(路径, 字节数)` 列表的字节数求和。
-sumSizes : List (String, Int) -> Int
-sumSizes [] = 0
-sumSizes (p :: rest) = secondOf p + sumSizes rest
-
--- | 内部：逐个查询文件大小，返回 `(路径, 字节数)`（查不到按 0 计）。
-sizesOf : Member nFs FsOp r => List String -> Eff r (List (String, Int))
-sizesOf [] = pure []
-sizesOf (p :: rest) =
-  do
-    more <- sizesOf rest
-    size <- fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize p)
-    pure ((p, size) :: more)
-
--- | 内部：一轮淘汰：按宽限窗口挑旧文件，容量上限只用于决定删多少；`dry` 时只报告。
-gcSweep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => String -> Int -> Int -> Bool -> Eff r Int
-gcSweep root grace maxBytes dry =
-  do
-    now <- currentSec
-    files <- gcFilesOf root
-    cands <- gcCandidates now grace files
-    sizes <- sizesOf files
-    let
-      total = sumSizes sizes
-      targets = pickGo total maxBytes (sortByAge cands) []
-      paths = map (\q => secondOf (secondOf q)) targets
-      n = length paths
-      _ = log! "debug" "store-gc candidates=${length cands} delete=${strFromInt n} total=${strFromInt total}"
-    in do
-      _ <- if dry then pure 0 else removeEachPath paths
-      _ <- consolePrint "store-gc: ${storeVerb dry} ${strFromInt n} object(s) under ${root} (grace ${strFromInt grace}s)\n"
-      pure 0
-
--- | 内部：当前 Unix 秒（GC 的宽限窗口判据）。
-currentSec : Member nClock ClockOp r => Eff r Int
-currentSec =
-  do
-    us <- clockNow
-    pure (us / 1000000)

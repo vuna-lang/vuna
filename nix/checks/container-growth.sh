@@ -200,7 +200,7 @@ build_probe() { # file dir
   f=$1
   dir=$2
   mkdir -p "$dir"
-  if ! VUNA_STORE="$STORE" "$VUNA" compile "$f" "$dir" --target ocaml >"$dir/codegen.log" 2>&1; then
+  if ! VUNA_PKG_STATE="$STORE" "$VUNA" compile "$f" "$dir" --target ocaml >"$dir/codegen.log" 2>&1; then
     echo "container-growth: codegen failed for $f" >&2
     sed -n '1,20p' "$dir/codegen.log" >&2
     exit 1

@@ -20,7 +20,7 @@
 #     所以字节/行数/文件数/二进制大小可跨机器比较；
 #   * 构建耗时只与同机（arch + nproc）基线比较，且是**软判定**：尺寸 FAIL 才影响退出码，
 #     耗时行只报告；基线 <100ms 的耗时行不判定（调度噪声与读数同量级）。每次构建都用
-#     独立空 `VUNA_STORE`（`<dir>.store`），codegen 冷热不随宿主缓存漂移。
+#     独立空 `VUNA_PKG_STATE`（`<dir>.store`），codegen 冷热不随宿主缓存漂移。
 #
 # 用法（仓库根目录）：
 #   sh bench/artifact.sh                          # 测全部用例 × 三端
@@ -382,8 +382,8 @@ for c in $CASES; do
       dir=$WORK/out/$c/$t/last
       if [ "$r" -lt "$RUNS" ]; then dir=$WORK/out/$c/$t/r$r; fi
       # 每次构建用独立空对象库：codegen 与工具链的冷热不随宿主缓存漂移，时间列才可比。
-      export VUNA_STORE="$dir.store"
-      rm -rf "$VUNA_STORE"
+      export VUNA_PKG_STATE="$dir.store"
+      rm -rf "$VUNA_PKG_STATE"
       if ! vuna_build_target "$src" "$t" "$dir" >&2; then
         note "  $c ($t): build failed (see $dir.codegen.log / $dir.toolchain.log)"
         die "build failed: $c ($t)"

@@ -8,7 +8,7 @@
 # `timeout` 内完成，超时即失败）与**增长率**（相邻档 `t(4N) <= 6*t(N) + 5s`；线性 ≈2×，
 # 给进程启动与固定加载留噪声余量）。绝对时间不通机器比，增长率可比。
 #
-# 每档用**独立空 `VUNA_STORE`**：宿主若已有热 store，读数会被缓存稀释，指数级也可能被
+# 每档用**独立空 `VUNA_PKG_STATE`**：宿主若已有热 store，读数会被缓存稀释，指数级也可能被
 # 磨平成常数（口径同 compiler-growth）。可用 `VUNA_NATIVE_GROWTH_TIMEOUT`（秒）覆盖上限。
 set -eu
 out=${1:?usage: native-codegen-growth.sh OUT}
@@ -56,7 +56,7 @@ measure() { # probe pkg dest -> 墙钟 ms 到 stdout
   cache=$(mktemp -d "$work/cache.XXXXXX")
   t0=$(date +%s%3N)
   rc=0
-  VUNA_STORE="$cache/store" TMPDIR="$cache" timeout "$LIMIT" \
+  VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" timeout "$LIMIT" \
     "$VUNA" build --target native --out "$dest" "$pkg" >"$cache/build.log" 2>&1 || rc=$?
   t1=$(date +%s%3N)
   if [ "$rc" -ne 0 ]; then

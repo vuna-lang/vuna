@@ -15,7 +15,7 @@ OUT=${1:?usage: vuna-iface-selftest.sh OUT}
 : "${VUNA:?VUNA 未设置}"
 
 work=$(mktemp -d "$OUT/iface-selftest.XXXXXX")
-export VUNA_STORE="$work/store"
+export VUNA_PKG_STATE="$work/store"
 export TMPDIR="$work/tmp"
 mkdir -p "$TMPDIR"
 

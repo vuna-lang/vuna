@@ -183,7 +183,6 @@ let
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-        export VUNA_STORE="$TMPDIR/vuna-store"
         mkdir -p "$VUNA_PKG_STATE"
         ${lib.concatMapStringsSep "\n" (
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
@@ -246,7 +245,6 @@ let
         ) (libStoresFor dir ++ extraStores)}
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-        export VUNA_STORE="$TMPDIR/vuna-store"
         ${vuna-compiler}/bin/vuna-compiler build "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
         # 插件进程里的工具链读可执行文件旁的编译器身份：与 stage 1 对齐，否则它写出的
@@ -408,7 +406,7 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "web-cli" pkgDeps.web-cli}/packages packages
       chmod -R u+w packages
-      export VUNA_STORE="$TMPDIR/vuna-store"
+      export VUNA_PKG_STATE="$TMPDIR/vuna-state"
       ${vuna-compiler}/bin/vuna-compiler build packages/web-cli --out "$TMPDIR/webcli"
       cp "$TMPDIR/webcli/bin/vuna-web-cli" "$out/bin/vuna-web-cli"
       cp -r ${baseSrc} "$out/base"
@@ -435,7 +433,7 @@ let
         srcFor "native" (pkgDeps.compiler ++ pkgDeps.target-native ++ pkgDeps.target-wasm)
       }/packages packages
       chmod -R u+w packages
-      export VUNA_STORE="$TMPDIR/vuna-store"
+      export VUNA_PKG_STATE="$TMPDIR/vuna-state"
       # 后端插件缺省 300 s 超时足够：编译器自身的 codegen 是秒级（`checks.vuna-native-codegen-budget`
       # 守住这个量级）。再慢就该失败，而不是靠关掉超时躲过去。
       # 后端插件先用 stage 1 编译器建好：parity / corpus 用 `vuna-native` 编到
@@ -481,8 +479,7 @@ let
         export HOME="$PWD/.home"
         export XDG_CONFIG_HOME="$HOME/.config"
         export XDG_CACHE_HOME="$HOME/.cache"
-        export VUNA_STORE="$PWD/.store"
-        mkdir -p "$TMPDIR" "$VUNA_STORE" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+        mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
         sh nix/checks/wasm-browser-smoke.sh "$PWD/out"
         touch "$out"
       '';

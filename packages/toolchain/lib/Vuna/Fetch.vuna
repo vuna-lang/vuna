@@ -56,8 +56,10 @@ export fetchAt : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv Env
 fetchAt dir locked =
   do
     abs <- absolutePath dir
-    root <- Vuna.PackageStore.storeRootEff
-    fetchAll fetchFuel root (projectIdAddrOf abs) abs locked [abs] []
+    project <- projectRootAbsEff abs
+    let
+      root = pkgStoreRootOf project
+    in fetchAll fetchFuel root locked [abs] []
 
 -- | 内部：依赖图的**访问预算**（不是语义深度限制）：`visited` 已防环，这里只挡失控 / 恶意图。
 -- 正常包图远小于此；超了说明输入不是有限 DAG，报可读错误而不是静默截断。
@@ -66,26 +68,26 @@ fetchFuel = 4096
 
 -- | 内部：按队列逐个取包；`visited` 跳过环（打印 `cycle skipped`），fuel 用完或队列空即停。
 -- 任一包失败即返回 1。
-fetchAll : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> String -> String -> String -> Bool -> List String -> List String -> Eff r Int
-fetchAll fuel root pid proj locked [] visited = pure 0
-fetchAll fuel root pid proj locked (dir :: rest) visited =
+fetchAll : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> String -> Bool -> List String -> List String -> Eff r Int
+fetchAll fuel root locked [] visited = pure 0
+fetchAll fuel root locked (dir :: rest) visited =
   if fuel <= 0 then
     fetchFailText "fetch: dependency graph exceeds ${strFromInt fetchFuel} package visits"
   else if memName dir visited then
     do
       _ <- consolePrint "fetch: ${dir} (cycle skipped)\n"
-      fetchAll (fuel - 1) root pid proj locked rest visited
+      fetchAll (fuel - 1) root locked rest visited
   else
     do
-      mdirs <- dirsOfPackage root pid proj locked dir
+      mdirs <- dirsOfPackage root locked dir
       case mdirs of
         Nothing => pure 1
-        Just dirs => fetchAll (fuel - 1) root pid proj locked (append dirs rest) (dir :: visited)
+        Just dirs => fetchAll (fuel - 1) root locked (append dirs rest) (dir :: visited)
 
 -- | 内部：读并校验一个包目录的 manifest，再逐个处理它的依赖（[Vuna.Fetch.dirsOfDeps]）。
 -- 缺 manifest 或 parse / 校验失败时打印诊断并返回 `Nothing`。
-dirsOfPackage : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> Bool -> String -> Eff r (Maybe (List String))
-dirsOfPackage root pid proj locked dir =
+dirsOfPackage : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> String -> Eff r (Maybe (List String))
+dirsOfPackage root locked dir =
   do
     let
       manifestPath = "${dir}/vuna.toml"
@@ -105,23 +107,23 @@ dirsOfPackage root pid proj locked dir =
                   do
                     _ <- printDiagEff e
                     pure Nothing
-                OkC valid => dirsOfDeps root pid proj locked dir valid.manifestDependencies
+                OkC valid => dirsOfDeps root locked dir valid.manifestDependencies
       else
         do
           _ <- fetchFailText "missing vuna.toml in ${dir}"
           pure Nothing
 
 -- | 内部：逐个依赖求其目录（[Vuna.Fetch.dirOfDep]），任一个失败即整体失败。
-dirsOfDeps : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> Bool -> String -> List Dependency -> Eff r (Maybe (List String))
-dirsOfDeps root pid proj locked baseDir [] = pure (Just [])
-dirsOfDeps root pid proj locked baseDir (dep :: rest) =
+dirsOfDeps : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> String -> List Dependency -> Eff r (Maybe (List String))
+dirsOfDeps root locked baseDir [] = pure (Just [])
+dirsOfDeps root locked baseDir (dep :: rest) =
   do
-    here <- dirOfDep root pid proj locked baseDir dep
+    here <- dirOfDep root locked baseDir dep
     case here of
       Nothing => pure Nothing
       Just d =>
         do
-          there <- dirsOfDeps root pid proj locked baseDir rest
+          there <- dirsOfDeps root locked baseDir rest
           case there of
             Nothing => pure Nothing
             Just ds => pure (Just (d :: ds))
@@ -129,8 +131,8 @@ dirsOfDeps root pid proj locked baseDir (dep :: rest) =
 -- | 内部：单个依赖 → 可递归的目录：path 依赖校验后返回工作树里的绝对路径；git / url 依赖
 -- 命中缓存或取包成功时返回物化目录，并把摘要追加到项目 root。失败（缺摘要、摘要 /
 -- 身份不符、`--locked` 下未物化、取包失败）打印诊断并返回 `Nothing`。
-dirOfDep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> Bool -> String -> Dependency -> Eff r (Maybe String)
-dirOfDep root pid proj locked baseDir dep =
+dirOfDep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> String -> Dependency -> Eff r (Maybe String)
+dirOfDep root locked baseDir dep =
   case depSourceOf dep of
     DepPath rel =>
       do
@@ -182,13 +184,13 @@ dirOfDep root pid proj locked baseDir dep =
             in do
               done <- isMaterializedEff root digest
               if done then
-                fetchOrRefetch root pid proj locked dep digest (fetchGit root dep url rev digest)
+                fetchOrRefetch root locked dep digest (fetchGit root dep url rev digest)
               else if locked then
                 do
                   _ <- fetchFail (NotMaterialized (depAliasOf dep)) (depAliasOf dep)
                   pure Nothing
               else
-                fetchedAndRegistered root pid proj (fetchGit root dep url rev digest)
+                fetchedMaterialized root (fetchGit root dep url rev digest)
     DepUrl u =>
       case depHashOf dep of
         Nothing =>
@@ -202,20 +204,20 @@ dirOfDep root pid proj locked baseDir dep =
             in do
               done <- isMaterializedEff root digest
               if done then
-                fetchOrRefetch root pid proj locked dep digest (fetchUrl root dep u digest)
+                fetchOrRefetch root locked dep digest (fetchUrl root dep u digest)
               else if locked then
                 do
                   _ <- fetchFail (NotMaterialized (depAliasOf dep)) (depAliasOf dep)
                   pure Nothing
               else
-                fetchedAndRegistered root pid proj (fetchUrl root dep u digest)
+                fetchedMaterialized root (fetchUrl root dep u digest)
 
 -- | 内部：缓存命中时的复用判定。身份（`identity`）与出处（`.origin` 里的来源文本）都要
 -- 复验：只比内容摘要不足以说明「这份内容来自声明的源」。出处没登记时，非 `--locked`
 -- 从声明的源重新取一次（摘要一致就登记出处），`--locked` 不联网 ⇒ 报
 -- `PKG_ProvenanceMismatch`。命中时返回物化目录。
-fetchOrRefetch : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> Bool -> Dependency -> String -> Eff r (Maybe String) -> Eff r (Maybe String)
-fetchOrRefetch root pid proj locked dep digest refetch =
+fetchOrRefetch : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Dependency -> String -> Eff r (Maybe String) -> Eff r (Maybe String)
+fetchOrRefetch root locked dep digest refetch =
   let
     recordPath = originRecordPath (materializedDir root digest)
   in do
@@ -226,7 +228,6 @@ fetchOrRefetch root pid proj locked dep digest refetch =
         if originRecorded dep originText then
           do
             _ <- consolePrint "fetch: ${depAliasOf dep} cached\n"
-            _ <- storeRootAppendEff pid proj [digest]
             pure (Just (materializedDir root digest))
         else if locked then
           do
@@ -235,21 +236,18 @@ fetchOrRefetch root pid proj locked dep digest refetch =
         else
           do
             _ <- consolePrint "fetch: ${depAliasOf dep} source not recorded, fetching\n"
-            fetchedAndRegistered root pid proj refetch
+            fetchedMaterialized root refetch
     else
       pure Nothing
 
--- | 内部：取包成功后登记项目 roots 并返回物化目录。
-fetchedAndRegistered : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> Eff r (Maybe String) -> Eff r (Maybe String)
-fetchedAndRegistered root pid proj fetched =
+-- | 内部：取包成功后返回物化目录。
+fetchedMaterialized : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Maybe String) -> Eff r (Maybe String)
+fetchedMaterialized root fetched =
   do
     got <- fetched
     case got of
       Nothing => pure Nothing
-      Just digest =>
-        do
-          _ <- storeRootAppendEff pid proj [digest]
-          pure (Just (materializedDir root digest))
+      Just digest => pure (Just (materializedDir root digest))
 
 -- | 内部：读出处记录（缺失 ⇒ 空串）。
 readOriginRecordEff : Member nFs FsOp r => String -> Eff r String
@@ -536,19 +534,22 @@ pinAt dir =
                 ErrC e => printDiagEff e
                 OkC valid =>
                   do
-                    root <- Vuna.PackageStore.storeRootEff
-                    pins <- collectPins root (manifestDir manifestPath) valid.manifestDependencies []
+                    project <- projectRootAbsEff abs
                     let
-                      updated = applyPins pins raw
-                    in if updated == raw then
-                      do
-                        _ <- consolePrint "pin: up to date\n"
-                        pure 0
-                    else
-                      do
-                        _ <- fsWriteFileAtomic manifestPath updated
-                        _ <- consolePrint "pin: updated ${strFromInt (listLen pins)} dependency hash(es)\n"
-                        pure 0
+                      root = pkgStoreRootOf project
+                    in do
+                      pins <- collectPins root (manifestDir manifestPath) valid.manifestDependencies []
+                      let
+                        updated = applyPins pins raw
+                      in if updated == raw then
+                        do
+                          _ <- consolePrint "pin: up to date\n"
+                          pure 0
+                      else
+                        do
+                          _ <- fsWriteFileAtomic manifestPath updated
+                          _ <- consolePrint "pin: updated ${strFromInt (listLen pins)} dependency hash(es)\n"
+                          pure 0
       else
         fetchFailText "missing vuna.toml in ${dir}"
 

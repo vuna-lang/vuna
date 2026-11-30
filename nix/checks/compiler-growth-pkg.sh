@@ -7,7 +7,7 @@
 # （1.58s vs 0.49s），而单文件探针完全看不出来。
 #
 # 口径：合成「可执行包」= lib/Mod.vuna（N 个同形 `fi : Int` 定义）+ app/Main.vuna。
-# 每档每轮：新建**独立空 `VUNA_STORE`** → 预热依赖接口（`vuna check base`）→ 冷跑一次探针包
+# 每档每轮：新建**独立空 `VUNA_PKG_STATE`** → 预热依赖接口（`vuna check base`）→ 冷跑一次探针包
 # → **改一个定义**（让本模块缓存失效）→ 计时这次 check。三次取小。
 #
 # 不能直接计时「无改动的第二次 check」：子单元全命中，读数只有 ~20 ms 且与 N 无关
@@ -22,9 +22,9 @@
 # （接口读取/写回、依赖摘要校验），N 小时比值噪声更大；O(n²) 回归在 N=8000 档
 # 会远超 3.3，仍会被挡住。可用 `VUNA_GROWTH_MAX_RATIO_MILLI`（千分比）临时覆盖。
 #
-# 为什么显式隔离 `VUNA_STORE`：`TMPDIR` 只影响 AST 族，接口与单元对象都在 `VUNA_STORE`；
+# 为什么显式隔离 `VUNA_PKG_STATE`：`TMPDIR` 只影响 AST 族，接口与单元对象都在 `VUNA_PKG_STATE`；
 # devShell 里本地跑时它是已预热的 `.local/store`，各档共享 ⇒ 读数被磨平。CI 的 mkCheck
-# 没有 `VUNA_STORE`、`HOME=/homeless-shelter`，天然落 `$TMPDIR/vuna-store`。
+# 没有 `VUNA_PKG_STATE`、`HOME=/homeless-shelter`，天然落 `$TMPDIR/vuna-store`。
 set -eu
 out=${1:?usage: compiler-growth-pkg.sh OUT}
 : "${VUNA:?VUNA 未设置}"
@@ -45,10 +45,10 @@ gen_mod() { # n file
 }
 
 # 依赖包（vuna-base）的接口必须先落盘：否则探针因「依赖接口缺失」走全量路径，
-# 测的就变成冷精化而不是增量收尾（本门槛要守的正是后者）。接口对象在 `VUNA_STORE`，
+# 测的就变成冷精化而不是增量收尾（本门槛要守的正是后者）。接口对象在 `VUNA_PKG_STATE`，
 # 所以这份预热**必须落在本次计时用的那个 store 里**。
 warm_dep() { # store dir
-  VUNA_STORE="$1" TMPDIR="$2" "$VUNA" check "$BASE" >/dev/null 2>&1 || {
+  VUNA_PKG_STATE="$1" TMPDIR="$2" "$VUNA" check "$BASE" >/dev/null 2>&1 || {
     echo "compiler-growth-pkg: dependency check failed for $BASE" >&2
     exit 1
   }
@@ -77,14 +77,14 @@ time_incremental() { # dir -> ms
     cache=$(mktemp -d "$work/cache.XXXXXX")
     warm_dep "$cache/store" "$cache"
     # 先冷跑一次：建立包对象 + 单元/接口缓存（下一次才是增量路径）。
-    VUNA_STORE="$cache/store" TMPDIR="$cache" "$VUNA" check "$dir" >/dev/null 2>&1 || {
+    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA" check "$dir" >/dev/null 2>&1 || {
       echo "compiler-growth-pkg: cold check failed for $dir" >&2
       exit 1
     }
     # 改一行 → 本模块缓存失效，计时的是「重精化本模块 + 收尾」，而不是全命中。
     touch_def "$dir" "$((k + 1))"
     t0=$(date +%s%3N)
-    VUNA_STORE="$cache/store" TMPDIR="$cache" "$VUNA" check "$dir" >/dev/null 2>&1 || {
+    VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" "$VUNA" check "$dir" >/dev/null 2>&1 || {
       echo "compiler-growth-pkg: incremental check failed for $dir" >&2
       exit 1
     }

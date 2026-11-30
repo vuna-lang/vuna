@@ -121,7 +121,7 @@ build_probe() { # target dir
   target=$1
   dir=$2
   mkdir -p "$dir"
-  if ! VUNA_STORE="$STORE" "$VUNA" build --target "$target" --out "$dir" "$pkg" >"$dir/build.log" 2>&1; then
+  if ! VUNA_PKG_STATE="$STORE" "$VUNA" build --target "$target" --out "$dir" "$pkg" >"$dir/build.log" 2>&1; then
     echo "effect-machine-growth: build[$target] failed" >&2
     sed -n '1,20p' "$dir/build.log" >&2
     exit 1
