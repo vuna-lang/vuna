@@ -14,6 +14,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Base.Intrinsics
 import Base.Container.HashMap as HashMap
+import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Elab.Derive
 import Vuna.Compiler.Elab.Driver
 import Vuna.Compiler.Elab.InstName
@@ -152,15 +153,36 @@ splitDataOwnerEntriesOf owner decls =
     (map (\n => (n, owner)) (splitDataNames decls))
     (concatMap (splitTraitDataOwnerOf owner) decls)
 
-export splitOwnerEntriesOfModules : List (String, List Decl) -> List (String, String)
-splitOwnerEntriesOfModules [] = []
-splitOwnerEntriesOfModules ((mname, decls) :: rest) =
-  append (splitOwnerEntriesOf mname decls) (splitOwnerEntriesOfModules rest)
+-- | 一个 codegen 单元（模块 / 入口）的归属表。归属来源只有两种：源码模块的已解析
+-- 声明，或接口模块的闭合产物。`unitOwnerDeclNames` 只服务「声明身份可归属」断言，
+-- 接口模块没有源码声明（空表，接口在写侧已经验过）。
+export record UnitOwners(..) where
+  unitOwnerName : String
+  unitOwnerDeclNames : List String
+  unitOwnerDefs : List (String, String)
+  unitOwnerDatas : List (String, String)
 
-export splitDataOwnerEntriesOfModules : List (String, List Decl) -> List (String, String)
-splitDataOwnerEntriesOfModules [] = []
-splitDataOwnerEntriesOfModules ((mname, decls) :: rest) =
-  append (splitDataOwnerEntriesOf mname decls) (splitDataOwnerEntriesOfModules rest)
+-- | 源码模块：归属从已解析声明推导（声明名 / 实例 / 方法投影 / 派生实例 / 字典类型）。
+export unitOwnersOfDecls : String -> List Decl -> UnitOwners
+unitOwnersOfDecls name decls =
+  UnitOwners
+    name
+    (splitDeclNames decls)
+    (splitOwnerEntriesOf name decls)
+    (splitDataOwnerEntriesOf name decls)
+
+-- | 接口模块：没有源码 decls，归属从接口载荷的闭合产物重建。名字集合与
+-- `splitOwnerEntriesOf` 对齐：defs / 实例 / 类名 / 全局签名进 def 表，data（含
+-- `Dict_` 字典类型）进 data 表。
+export unitOwnersOfCached : String -> CachedProgram -> UnitOwners
+unitOwnersOfCached name cp =
+  let
+    defNames =
+      append
+        (map dtDefName (cachedDefs cp))
+        (append (map dtInstSym (cachedInsts cp)) (append (map dtClassName (cachedClasses cp)) (map firstOf (cachedGlobals cp))))
+    dataNames = map dtDataName (cachedDatas cp)
+  in UnitOwners name [] (map (\n => (n, name)) defNames) (map (\n => (n, name)) dataNames)
 
 export record SplitMeta(..) where
   smDefOwners : List (String, String)
@@ -172,15 +194,15 @@ export record SplitMeta(..) where
   smDefOwnerT : HashMap String String
   smDataOwnerT : HashMap String String
 
-export splitMetaOf : List (String, List Decl) -> List Decl -> SplitMeta
-splitMetaOf modules entryDecls =
+export splitMetaOf : List UnitOwners -> List Decl -> SplitMeta
+splitMetaOf units entryDecls =
   let
-    knownModules = map (\p => firstOf p) modules
+    knownModules = map (\u => unitOwnerName u) units
     defOwners =
-      append (splitOwnerEntriesOfModules modules) (splitOwnerEntriesOf entryOwner entryDecls)
+      append (concatMap (\u => unitOwnerDefs u) units) (splitOwnerEntriesOf entryOwner entryDecls)
     dataOwners =
       append
-        (splitDataOwnerEntriesOfModules modules)
+        (concatMap (\u => unitOwnerDatas u) units)
         (splitDataOwnerEntriesOf entryOwner entryDecls)
   in SplitMeta
     defOwners

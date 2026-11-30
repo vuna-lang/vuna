@@ -44,6 +44,7 @@ import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.Runtime
 import Vuna.Compiler.Driver.Cache
+import Vuna.Compiler.Driver.Owner
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Dt.Warn
 import Vuna.Compiler.Driver.Dt.Interp
@@ -1298,9 +1299,25 @@ dtCheckPackageIncrementalParts ctx entry depIfaces cleanIfaces =
 findModuleNameField : Import -> String
 findModuleNameField i = i.importName
 
+-- 单元归属表：源码模块从已解析声明推导；接口预置的模块（没有源码 decls）从接口载荷的
+-- 闭合产物重建。`ifaces` 只需覆盖 `modules` 里由接口来的那些模块。
+findModuleIface : String -> List ModuleIface -> Maybe ModuleIface
+findModuleIface _ [] = Nothing
+findModuleIface name (mi :: rest) =
+  if miNameOf mi == name then Just mi else findModuleIface name rest
+
+ownersOfModule : List ModuleIface -> Module -> UnitOwners
+ownersOfModule ifaces m =
+  case findModuleIface (moduleNameOf m) ifaces of
+    Just mi => unitOwnersOfCached (moduleNameOf m) (miCachedOf mi)
+    Nothing => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)
+
+unitOwnersOfModules : List Module -> List ModuleIface -> List UnitOwners
+unitOwnersOfModules modules ifaces = map (ownersOfModule ifaces) modules
+
 -- | 逐模块生成 split 文件。同一输入命中 `views/bin` 时不会走到这里；未命中时整包重跑
 -- 生成，不做单元级复用。
-splitGenerate : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List (String, List Decl) -> List Decl -> DtProgram -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile))
+splitGenerate : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List UnitOwners -> List Decl -> DtProgram -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile))
 splitGenerate ctx moduleParts entryDecls prog printResult extraDefLocs =
   let
     roots = map rootDir (contextRoots ctx)
@@ -1308,11 +1325,11 @@ splitGenerate ctx moduleParts entryDecls prog printResult extraDefLocs =
     _ = log! "info" "cg-generate-start"
   in generateDtSplitProgram moduleParts entryDecls prog printResult roots cdir extraDefLocs
 
-dtGenerateIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> CheckedPackage -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
-dtGenerateIncremental ctx entry parts checked printResult extraDefLocs =
+dtGenerateIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List ModuleIface -> CheckedPackage -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
+dtGenerateIncremental ctx entry parts ifaces checked printResult extraDefLocs =
   let
     modules = moduleTopoOrder (secondOf parts)
-    moduleParts = map (\m => (moduleNameOf m, moduleDeclsOf m)) modules
+    moduleParts = unitOwnersOfModules modules ifaces
   in do
     filesR <-
       splitGenerate ctx moduleParts (firstOf parts) checked.checkedProgram printResult extraDefLocs
@@ -1338,7 +1355,7 @@ dtSplitProjectIncremental ctx entry printResult depIfaces cleanIfaces =
           depsOwn = materializedDeps pkgName parts (restoreDefLocsSpans depIfaces)
         in case dtIncrementalChecked ctx resolved depsOwn cleanOwn of
           ErrC e => pure (ErrC e)
-          OkC checked => dtGenerateIncremental ctx entry parts checked printResult []
+          OkC checked => dtGenerateIncremental ctx entry parts (append depIfaces cleanIfaces) checked printResult []
 
 -- ---------------------------------------------------------------
 -- 依赖可见性收敛。全量路径只加载 entry/本包模块的 **import 闭包**；
@@ -1553,12 +1570,13 @@ dtSplitProjectWithIfaces ctx entry printResult ifaces =
         OkC resolved =>
           case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
             ErrC e => pure (ErrC e)
-            OkC deps => dtSplitPartsOursWith ctx entry (secondOf resolved) deps printResult []
+            OkC deps =>
+              dtSplitPartsOursWith ctx entry (secondOf resolved) deps ifaces printResult []
     _ <- obsMarkEff "vuna.codegen.split"
     pure r
 
-dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
-dtSplitPartsOursWith ctx entry parts deps printResult extraDefLocs =
+dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> List ModuleIface -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
+dtSplitPartsOursWith ctx entry parts deps ifaces printResult extraDefLocs =
   let
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)
@@ -1583,7 +1601,7 @@ dtSplitPartsOursWith ctx entry parts deps printResult extraDefLocs =
             prog.dtProgNext
             prog.dtProgDepths
             (dtProgWarnings prog)
-        moduleParts = map (\m => (moduleNameOf m, moduleDeclsOf m)) modules
+        moduleParts = unitOwnersOfModules modules ifaces
         checked =
           CheckedPackage
             prog
@@ -1620,7 +1638,7 @@ dtSplitProjectParts ctx entry printResult =
           ErrC e => pure (ErrC e)
           OkC prog =>
             do
-              filesR <- splitGenerate ctx (map (\m => (moduleNameOf m, moduleDeclsOf m)) modules) (firstOf parts) prog printResult []
+              filesR <- splitGenerate ctx (unitOwnersOfModules modules []) (firstOf parts) prog printResult []
               pure (
                   case filesR of
                     ErrC e => ErrC e
