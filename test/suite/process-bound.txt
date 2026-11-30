@@ -85,6 +85,7 @@
 56_repl_server.steps	(indirect)	cli-contract
 59_clean.steps	check,clean	pkg-store;cli-text
 60_unbox_shape.steps	compile	cli-text
+61_newtype_shape.steps	compile	cli-text	60_unbox_shape.steps
 62_effect_labels.steps	build	build-link;cli-text
 63_debug_release.steps	check	cli-text
 64_infra.steps	check,run	artifact-exec;cli-text
