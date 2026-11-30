@@ -283,18 +283,9 @@ let v_recordFieldsOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) 
 # 412 "Vuna/Compiler/Lowering/Env.vuna"
 let v_floatRenderRefName = "Base.Data.Float.floatRender"
 
-# 451 "Vuna/Compiler/Lowering/Env.vuna"
-let v_unboxedRowOf = (fun (mc0 : (string, (Elab_dTypes.t_DtCtor, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__130; B_dData_dPair.f_Pair_second = dtb__131 } -> (match dtb__131 with
-  | { B_dData_dPair.f_Pair_first = dtb__132; B_dData_dPair.f_Pair_second = dtb__133 } -> { B_dData_dPair.f_Pair_first = dtb__130; B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtCtorName dtb__132); B_dData_dPair.f_Pair_second = dtb__133 } }
-  | _ -> failwith "DT: impossible branch"
-)
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 460 "Vuna/Compiler/Lowering/Env.vuna"
+# 455 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lookupFacts = (fun (facts : (string, Lowering_dChecks.t_TermUse) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) name) facts) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__134) -> dtb__134
+  | B_dData_dMaybe.C_Maybe_Just (dtb__130) -> dtb__130
   | B_dData_dMaybe.C_Maybe_Nothing -> { Lowering_dChecks.f_TermUse_termUseDeps = B_dData_dList.C_List_Nil; Lowering_dChecks.f_TermUse_termUseFlags = Lowering_dChecks.v_noUseFlags; Lowering_dChecks.f_TermUse_termUseFloatLit = false }
   | _ -> failwith "DT: impossible branch"
 ))
@@ -305,209 +296,209 @@ let v_factsOf = (fun (env : t_LwEnv) (name : string) -> ((v_lookupFacts (env).f_
 # 416 "Vuna/Compiler/Lowering/Env.vuna"
 let v_factsDepsOf = (fun (env : t_LwEnv) (name : string) -> ((B_dData_dList.v_map (fun (d : string) -> (if (d = "strFromFloat") then v_floatRenderRefName else d))) (((v_factsOf env) name)).Lowering_dChecks.f_TermUse_termUseDeps))
 
-# 455 "Vuna/Compiler/Lowering/Env.vuna"
+# 450 "Vuna/Compiler/Lowering/Env.vuna"
 let rec v_anyDefFlag = (fun (mc0 : (Lowering_dChecks.t_TermUse) -> bool) (mc1 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (mc2 : (string, Lowering_dChecks.t_TermUse) B_dContainer_dHashMap.t_HashMap) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__135, dtb__136) -> (if (mc0 ((v_lookupFacts mc2) (Elab_dTypes.v_dtDefName dtb__135))) then true else (((v_anyDefFlag mc0) dtb__136) mc2))
+  | B_dData_dList.C_List__x58__x58_ (dtb__131, dtb__132) -> (if (mc0 ((v_lookupFacts mc2) (Elab_dTypes.v_dtDefName dtb__131))) then true else (((v_anyDefFlag mc0) dtb__132) mc2))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 478 "Vuna/Compiler/Lowering/Env.vuna"
+# 473 "Vuna/Compiler/Lowering/Env.vuna"
 let rec v_findFamilyCtor = (fun (mc0 : Elab_dTypes.t_DtCtor B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__137, dtb__138) -> (if ((Elab_dTypes.v_dtCtorName dtb__137) = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__137)) else ((v_findFamilyCtor dtb__138) mc1))
+  | B_dData_dList.C_List__x58__x58_ (dtb__133, dtb__134) -> (if ((Elab_dTypes.v_dtCtorName dtb__133) = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__133)) else ((v_findFamilyCtor dtb__134) mc1))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 477 "Vuna/Compiler/Lowering/Env.vuna"
+let rec v_findListFamilyData = (fun (mc0 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__135, dtb__136) -> (if ((Elab_dTypes.v_dtDataName dtb__135) = Base_dIntrinsics.v_listFamilyName) then (B_dData_dMaybe.C_Maybe_Just (dtb__135)) else (v_findListFamilyData dtb__136))
+  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 461 "Vuna/Compiler/Lowering/Env.vuna"
+let v_listFamOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match (v_findListFamilyData datas) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | B_dData_dMaybe.C_Maybe_Just (dtb__137) -> (match ((v_findFamilyCtor (Elab_dTypes.v_dtDataCtors dtb__137)) Base_dIntrinsics.v_listNilCtor) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | B_dData_dMaybe.C_Maybe_Just (dtb__138) -> (match ((v_findFamilyCtor (Elab_dTypes.v_dtDataCtors dtb__137)) Base_dIntrinsics.v_listConsCtor) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | B_dData_dMaybe.C_Maybe_Just (dtb__139) -> (B_dData_dMaybe.C_Maybe_Just ({ Vuna_dIr_dModel.f_IrListFam_irListFamily = (Elab_dTypes.v_dtDataName dtb__137); Vuna_dIr_dModel.f_IrListFam_irListNil = (Elab_dTypes.v_dtCtorName dtb__138); Vuna_dIr_dModel.f_IrListFam_irListCons = (Elab_dTypes.v_dtCtorName dtb__139) }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | _ -> failwith "DT: impossible branch"
+)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 482 "Vuna/Compiler/Lowering/Env.vuna"
-let rec v_findListFamilyData = (fun (mc0 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__139, dtb__140) -> (if ((Elab_dTypes.v_dtDataName dtb__139) = Base_dIntrinsics.v_listFamilyName) then (B_dData_dMaybe.C_Maybe_Just (dtb__139)) else (v_findListFamilyData dtb__140))
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 466 "Vuna/Compiler/Lowering/Env.vuna"
-let v_listFamOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match (v_findListFamilyData datas) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__141) -> (match ((v_findFamilyCtor (Elab_dTypes.v_dtDataCtors dtb__141)) Base_dIntrinsics.v_listNilCtor) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__142) -> (match ((v_findFamilyCtor (Elab_dTypes.v_dtDataCtors dtb__141)) Base_dIntrinsics.v_listConsCtor) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__143) -> (B_dData_dMaybe.C_Maybe_Just ({ Vuna_dIr_dModel.f_IrListFam_irListFamily = (Elab_dTypes.v_dtDataName dtb__141); Vuna_dIr_dModel.f_IrListFam_irListNil = (Elab_dTypes.v_dtCtorName dtb__142); Vuna_dIr_dModel.f_IrListFam_irListCons = (Elab_dTypes.v_dtCtorName dtb__143) }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | _ -> failwith "DT: impossible branch"
-)
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 487 "Vuna/Compiler/Lowering/Env.vuna"
 let v_ctorTableOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((B_dData_dList.v_concatMap (fun (d : Elab_dTypes.t_DtData) -> ((B_dData_dList.v_map (fun (c : Elab_dTypes.t_DtCtor) -> { B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtCtorName c); B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtCtorFamily c); B_dData_dPair.f_Pair_second = (Elab_dRepresentation.v_ctorKeepFlags c) } })) (Elab_dTypes.v_dtDataCtors d)))) datas))
 
 # 426 "Vuna/Compiler/Lowering/Env.vuna"
-let v_lowerSharedOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (facts : (string, Lowering_dChecks.t_TermUse) B_dContainer_dHashMap.t_HashMap) -> (let runtime = (v_rtDatasOf datas) in (let locRows = ((v_mapSome v_locRowPair) defs) in (let usesTrace = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsTrace)) defs) facts) in (let usesObs = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsObs)) defs) facts) in (let usesHost = (if (if (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsHost)) defs) facts) then true else usesTrace) then true else usesObs) in (let usesSched = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsSched)) defs) facts) in (let usesEff = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsEff)) defs) facts) in { Vuna_dIr_dModel.f_IrShared_irSharedRecordFields = (v_recordFieldsOf runtime); Vuna_dIr_dModel.f_IrShared_irSharedListFam = (v_listFamOf runtime); Vuna_dIr_dModel.f_IrShared_irSharedUsesFloat = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> (if ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsFloat then true else (f).Lowering_dChecks.f_TermUse_termUseFloatLit))) defs) facts); Vuna_dIr_dModel.f_IrShared_irSharedUsesTrace = usesTrace; Vuna_dIr_dModel.f_IrShared_irSharedUsesObs = usesObs; Vuna_dIr_dModel.f_IrShared_irSharedDefLocs = locRows; Vuna_dIr_dModel.f_IrShared_irSharedUnboxed = ((B_dData_dList.v_map v_unboxedRowOf) (Elab_dRepresentation.v_unboxedInfoOf runtime)); Vuna_dIr_dModel.f_IrShared_irSharedCtorShapes = (v_ctorTableOf runtime); Vuna_dIr_dModel.f_IrShared_irSharedUsesHost = usesHost; Vuna_dIr_dModel.f_IrShared_irSharedUsesSched = usesSched; Vuna_dIr_dModel.f_IrShared_irSharedUsesEff = usesEff }))))))))
+let v_lowerSharedOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (facts : (string, Lowering_dChecks.t_TermUse) B_dContainer_dHashMap.t_HashMap) -> (let runtime = (v_rtDatasOf datas) in (let locRows = ((v_mapSome v_locRowPair) defs) in (let usesTrace = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsTrace)) defs) facts) in (let usesObs = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsObs)) defs) facts) in (let usesHost = (if (if (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsHost)) defs) facts) then true else usesTrace) then true else usesObs) in (let usesSched = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsSched)) defs) facts) in (let usesEff = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsEff)) defs) facts) in { Vuna_dIr_dModel.f_IrShared_irSharedRecordFields = (v_recordFieldsOf runtime); Vuna_dIr_dModel.f_IrShared_irSharedListFam = (v_listFamOf runtime); Vuna_dIr_dModel.f_IrShared_irSharedUsesFloat = (((v_anyDefFlag (fun (f : Lowering_dChecks.t_TermUse) -> (if ((f).Lowering_dChecks.f_TermUse_termUseFlags).Lowering_dChecks.f_UseFlags_useFlagsFloat then true else (f).Lowering_dChecks.f_TermUse_termUseFloatLit))) defs) facts); Vuna_dIr_dModel.f_IrShared_irSharedUsesTrace = usesTrace; Vuna_dIr_dModel.f_IrShared_irSharedUsesObs = usesObs; Vuna_dIr_dModel.f_IrShared_irSharedDefLocs = locRows; Vuna_dIr_dModel.f_IrShared_irSharedCtorShapes = (v_ctorTableOf runtime); Vuna_dIr_dModel.f_IrShared_irSharedUsesHost = usesHost; Vuna_dIr_dModel.f_IrShared_irSharedUsesSched = usesSched; Vuna_dIr_dModel.f_IrShared_irSharedUsesEff = usesEff }))))))))
 
-# 493 "Vuna/Compiler/Lowering/Env.vuna"
+# 488 "Vuna/Compiler/Lowering/Env.vuna"
 let v_ctorOpaqueTableOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((B_dData_dList.v_concatMap (fun (d : Elab_dTypes.t_DtData) -> ((B_dData_dList.v_map (fun (c : Elab_dTypes.t_DtCtor) -> { B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtCtorName c); B_dData_dPair.f_Pair_second = ((v_ctorOpaqueFlagsOf datas) c) })) (Elab_dTypes.v_dtDataCtors d)))) datas))
 
-# 513 "Vuna/Compiler/Lowering/Env.vuna"
+# 508 "Vuna/Compiler/Lowering/Env.vuna"
 let rec v_eraseDefsGo = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (mc2 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__144, dtb__145) -> (match dtb__144 with
-  | Elab_dTypes.C_DtDef_DtDef (dtb__146, dtb__147, dtb__148, dtb__149) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__146) mc0) then ((Base_dCommon.v_bind (Lowering_dErased.v_eraseTerm dtb__148)) (fun (body2 : Core_dTerm.t_Term) -> (((v_eraseDefsGo mc0) dtb__145) (B_dData_dList.C_List__x58__x58_ ((Elab_dTypes.C_DtDef_DtDef (dtb__146, dtb__147, body2, dtb__149)), mc2))))) else (((v_eraseDefsGo mc0) dtb__145) (B_dData_dList.C_List__x58__x58_ (dtb__144, mc2))))
-  | _ -> (((v_eraseDefsGo mc0) dtb__145) (B_dData_dList.C_List__x58__x58_ (dtb__144, mc2)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__140, dtb__141) -> (match dtb__140 with
+  | Elab_dTypes.C_DtDef_DtDef (dtb__142, dtb__143, dtb__144, dtb__145) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__142) mc0) then ((Base_dCommon.v_bind (Lowering_dErased.v_eraseTerm dtb__144)) (fun (body2 : Core_dTerm.t_Term) -> (((v_eraseDefsGo mc0) dtb__141) (B_dData_dList.C_List__x58__x58_ ((Elab_dTypes.C_DtDef_DtDef (dtb__142, dtb__143, body2, dtb__145)), mc2))))) else (((v_eraseDefsGo mc0) dtb__141) (B_dData_dList.C_List__x58__x58_ (dtb__140, mc2))))
+  | _ -> (((v_eraseDefsGo mc0) dtb__141) (B_dData_dList.C_List__x58__x58_ (dtb__140, mc2)))
 )
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dList.v_reverse mc2)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 506 "Vuna/Compiler/Lowering/Env.vuna"
+# 501 "Vuna/Compiler/Lowering/Env.vuna"
 let v_eraseDefs = (fun (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let runtimeNames = ((B_dData_dList.v_map Elab_dTypes.v_dtDefName) (B_dData_dPair.v_firstOf ((Lowering_dChecks.v_partitionDefs (Lowering_dChecks.v_defTable defs)) defs))) in (let runtimeTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = true })) runtimeNames)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)) in (((v_eraseDefsGo runtimeTbl) defs) B_dData_dList.C_List_Nil))))
 
-# 567 "Vuna/Compiler/Lowering/Env.vuna"
+# 562 "Vuna/Compiler/Lowering/Env.vuna"
 let v_intrinsicUseFlagsTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = { Lowering_dChecks.f_UseFlags_useFlagsFloat = true; Lowering_dChecks.f_UseFlags_useFlagsTrace = false; Lowering_dChecks.f_UseFlags_useFlagsObs = false; Lowering_dChecks.f_UseFlags_useFlagsHost = false; Lowering_dChecks.f_UseFlags_useFlagsSched = false; Lowering_dChecks.f_UseFlags_useFlagsEff = false } })) Base_dIntrinsics.v_floatIntrinsicNames)) ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = { Lowering_dChecks.f_UseFlags_useFlagsFloat = false; Lowering_dChecks.f_UseFlags_useFlagsTrace = true; Lowering_dChecks.f_UseFlags_useFlagsObs = false; Lowering_dChecks.f_UseFlags_useFlagsHost = false; Lowering_dChecks.f_UseFlags_useFlagsSched = false; Lowering_dChecks.f_UseFlags_useFlagsEff = false } })) Base_dIntrinsics.v_logIntrinsicNames)) ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = { Lowering_dChecks.f_UseFlags_useFlagsFloat = false; Lowering_dChecks.f_UseFlags_useFlagsTrace = false; Lowering_dChecks.f_UseFlags_useFlagsObs = true; Lowering_dChecks.f_UseFlags_useFlagsHost = false; Lowering_dChecks.f_UseFlags_useFlagsSched = false; Lowering_dChecks.f_UseFlags_useFlagsEff = false } })) Base_dIntrinsics.v_obsIntrinsicNames)) ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = { Lowering_dChecks.f_UseFlags_useFlagsFloat = false; Lowering_dChecks.f_UseFlags_useFlagsTrace = false; Lowering_dChecks.f_UseFlags_useFlagsObs = false; Lowering_dChecks.f_UseFlags_useFlagsHost = true; Lowering_dChecks.f_UseFlags_useFlagsSched = false; Lowering_dChecks.f_UseFlags_useFlagsEff = false } })) Base_dIntrinsics.v_hostIntrinsicNames)) ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = { Lowering_dChecks.f_UseFlags_useFlagsFloat = false; Lowering_dChecks.f_UseFlags_useFlagsTrace = false; Lowering_dChecks.f_UseFlags_useFlagsObs = false; Lowering_dChecks.f_UseFlags_useFlagsHost = false; Lowering_dChecks.f_UseFlags_useFlagsSched = true; Lowering_dChecks.f_UseFlags_useFlagsEff = false } })) Base_dIntrinsics.v_schedIntrinsicNames)) ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = { Lowering_dChecks.f_UseFlags_useFlagsFloat = false; Lowering_dChecks.f_UseFlags_useFlagsTrace = false; Lowering_dChecks.f_UseFlags_useFlagsObs = false; Lowering_dChecks.f_UseFlags_useFlagsHost = false; Lowering_dChecks.f_UseFlags_useFlagsSched = false; Lowering_dChecks.f_UseFlags_useFlagsEff = true } })) Base_dIntrinsics.v_effIntrinsicNames))))))) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil))
 
-# 573 "Vuna/Compiler/Lowering/Env.vuna"
+# 568 "Vuna/Compiler/Lowering/Env.vuna"
 let v_useFlagsOfName = (fun (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) name) v_intrinsicUseFlagsTbl) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__150) -> dtb__150
+  | B_dData_dMaybe.C_Maybe_Just (dtb__146) -> dtb__146
   | B_dData_dMaybe.C_Maybe_Nothing -> Lowering_dChecks.v_noUseFlags
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 560 "Vuna/Compiler/Lowering/Env.vuna"
+# 555 "Vuna/Compiler/Lowering/Env.vuna"
 let v_defFactsOf = (fun (names : (string, bool) B_dContainer_dHashMap.t_HashMap) (d : Elab_dTypes.t_DtDef) -> (match (Elab_dTypes.v_dtDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> { Lowering_dChecks.f_TermUse_termUseDeps = B_dData_dList.C_List_Nil; Lowering_dChecks.f_TermUse_termUseFlags = Lowering_dChecks.v_noUseFlags; Lowering_dChecks.f_TermUse_termUseFloatLit = false }
-  | B_dData_dMaybe.C_Maybe_Just (dtb__151) -> (((Lowering_dChecks.v_termUseInto names) v_useFlagsOfName) dtb__151)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__147) -> (((Lowering_dChecks.v_termUseInto names) v_useFlagsOfName) dtb__147)
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 575 "Vuna/Compiler/Lowering/Env.vuna"
+let rec v_defTblOf = (fun (mc0 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__148, dtb__149) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) (Elab_dTypes.v_dtDefName dtb__148)) dtb__148) (v_defTblOf dtb__149))
+  | B_dData_dList.C_List_Nil -> (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 580 "Vuna/Compiler/Lowering/Env.vuna"
-let rec v_defTblOf = (fun (mc0 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__152, dtb__153) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) (Elab_dTypes.v_dtDefName dtb__152)) dtb__152) (v_defTblOf dtb__153))
-  | B_dData_dList.C_List_Nil -> (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 585 "Vuna/Compiler/Lowering/Env.vuna"
 let v_strTblOf = (fun pairs -> ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) pairs) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)))
 
-# 589 "Vuna/Compiler/Lowering/Env.vuna"
+# 584 "Vuna/Compiler/Lowering/Env.vuna"
 let v_dataTblOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((B_dData_dList.v_map (fun (d : Elab_dTypes.t_DtData) -> { B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtDataName d); B_dData_dPair.f_Pair_second = d })) datas)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)))
 
-# 593 "Vuna/Compiler/Lowering/Env.vuna"
+# 588 "Vuna/Compiler/Lowering/Env.vuna"
 let rec v_hasDataNamed = (fun (mc0 : string) (mc1 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__154, dtb__155) -> (if ((Elab_dTypes.v_dtDataName dtb__154) = mc0) then true else ((v_hasDataNamed mc0) dtb__155))
+  | B_dData_dList.C_List__x58__x58_ (dtb__150, dtb__151) -> (if ((Elab_dTypes.v_dtDataName dtb__150) = mc0) then true else ((v_hasDataNamed mc0) dtb__151))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 597 "Vuna/Compiler/Lowering/Env.vuna"
+# 592 "Vuna/Compiler/Lowering/Env.vuna"
 let rec v_nameSetOf = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__156, dtb__157) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__156) true) (v_nameSetOf dtb__157))
+  | B_dData_dList.C_List__x58__x58_ (dtb__152, dtb__153) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__152) true) (v_nameSetOf dtb__153))
   | B_dData_dList.C_List_Nil -> (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 552 "Vuna/Compiler/Lowering/Env.vuna"
+# 547 "Vuna/Compiler/Lowering/Env.vuna"
 let v_defFactsTblOf = (fun (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let names = (v_nameSetOf (B_dData_dList.C_List__x58__x58_ ("strFromFloat", (Lowering_dChecks.v_runtimeNamesOf defs)))) in ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((B_dData_dList.v_map (fun (d : Elab_dTypes.t_DtDef) -> { B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtDefName d); B_dData_dPair.f_Pair_second = ((v_defFactsOf names) d) })) defs)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil))))
 
-# 527 "Vuna/Compiler/Lowering/Env.vuna"
+# 522 "Vuna/Compiler/Lowering/Env.vuna"
 let v_mkLwEnvFromErased = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (origDefs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (unit : string) -> (let facts = (v_defFactsTblOf defs) in (let shared = (((v_lowerSharedOf datas) defs) facts) in (let runtime = (v_rtDatasOf datas) in { f_LwEnv_lwShared = shared; f_LwEnv_lwDatas = runtime; f_LwEnv_lwDataTbl = (v_dataTblOf runtime); f_LwEnv_lwTyParams = (v_strTblOf (v_tyParamsOf runtime)); f_LwEnv_lwUnboxedInfo = (Elab_dRepresentation.v_unboxedInfoOf runtime); f_LwEnv_lwRecordFields = (v_strTblOf (shared).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields); f_LwEnv_lwCtors = (v_strTblOf (v_ctorTableOf runtime)); f_LwEnv_lwOpaques = (v_strTblOf (v_ctorOpaqueTableOf runtime)); f_LwEnv_lwUnboxed = (B_dContainer_dHashMap.v_ofNames (Elab_dRepresentation.v_unboxedFamilySet runtime)); f_LwEnv_lwHasListFamily = ((v_hasDataNamed Base_dIntrinsics.v_listFamilyName) datas); f_LwEnv_lwDefs = defs; f_LwEnv_lwOrigDefs = origDefs; f_LwEnv_lwDefTbl = (v_defTblOf defs); f_LwEnv_lwGlobals = (v_strTblOf globals); f_LwEnv_lwFacts = facts; f_LwEnv_lwUnit = unit }))))
 
-# 498 "Vuna/Compiler/Lowering/Env.vuna"
+# 493 "Vuna/Compiler/Lowering/Env.vuna"
 let v_mkLwEnv = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (unit : string) -> ((Base_dCommon.v_bind (v_eraseDefs defs)) (fun (defs2 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((((((v_mkLwEnvFromErased datas) defs2) defs) globals) unit))))))
 
 # 33 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwShared = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__158; f_LwEnv_lwDatas = dtb__159; f_LwEnv_lwDataTbl = dtb__160; f_LwEnv_lwTyParams = dtb__161; f_LwEnv_lwUnboxedInfo = dtb__162; f_LwEnv_lwRecordFields = dtb__163; f_LwEnv_lwCtors = dtb__164; f_LwEnv_lwOpaques = dtb__165; f_LwEnv_lwUnboxed = dtb__166; f_LwEnv_lwHasListFamily = dtb__167; f_LwEnv_lwDefs = dtb__168; f_LwEnv_lwOrigDefs = dtb__169; f_LwEnv_lwDefTbl = dtb__170; f_LwEnv_lwGlobals = dtb__171; f_LwEnv_lwFacts = dtb__172; f_LwEnv_lwUnit = dtb__173 } -> dtb__158
+  | { f_LwEnv_lwShared = dtb__154; f_LwEnv_lwDatas = dtb__155; f_LwEnv_lwDataTbl = dtb__156; f_LwEnv_lwTyParams = dtb__157; f_LwEnv_lwUnboxedInfo = dtb__158; f_LwEnv_lwRecordFields = dtb__159; f_LwEnv_lwCtors = dtb__160; f_LwEnv_lwOpaques = dtb__161; f_LwEnv_lwUnboxed = dtb__162; f_LwEnv_lwHasListFamily = dtb__163; f_LwEnv_lwDefs = dtb__164; f_LwEnv_lwOrigDefs = dtb__165; f_LwEnv_lwDefTbl = dtb__166; f_LwEnv_lwGlobals = dtb__167; f_LwEnv_lwFacts = dtb__168; f_LwEnv_lwUnit = dtb__169 } -> dtb__154
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 35 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwDatas = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__174; f_LwEnv_lwDatas = dtb__175; f_LwEnv_lwDataTbl = dtb__176; f_LwEnv_lwTyParams = dtb__177; f_LwEnv_lwUnboxedInfo = dtb__178; f_LwEnv_lwRecordFields = dtb__179; f_LwEnv_lwCtors = dtb__180; f_LwEnv_lwOpaques = dtb__181; f_LwEnv_lwUnboxed = dtb__182; f_LwEnv_lwHasListFamily = dtb__183; f_LwEnv_lwDefs = dtb__184; f_LwEnv_lwOrigDefs = dtb__185; f_LwEnv_lwDefTbl = dtb__186; f_LwEnv_lwGlobals = dtb__187; f_LwEnv_lwFacts = dtb__188; f_LwEnv_lwUnit = dtb__189 } -> dtb__175
+  | { f_LwEnv_lwShared = dtb__170; f_LwEnv_lwDatas = dtb__171; f_LwEnv_lwDataTbl = dtb__172; f_LwEnv_lwTyParams = dtb__173; f_LwEnv_lwUnboxedInfo = dtb__174; f_LwEnv_lwRecordFields = dtb__175; f_LwEnv_lwCtors = dtb__176; f_LwEnv_lwOpaques = dtb__177; f_LwEnv_lwUnboxed = dtb__178; f_LwEnv_lwHasListFamily = dtb__179; f_LwEnv_lwDefs = dtb__180; f_LwEnv_lwOrigDefs = dtb__181; f_LwEnv_lwDefTbl = dtb__182; f_LwEnv_lwGlobals = dtb__183; f_LwEnv_lwFacts = dtb__184; f_LwEnv_lwUnit = dtb__185 } -> dtb__171
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 38 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwDataTbl = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__190; f_LwEnv_lwDatas = dtb__191; f_LwEnv_lwDataTbl = dtb__192; f_LwEnv_lwTyParams = dtb__193; f_LwEnv_lwUnboxedInfo = dtb__194; f_LwEnv_lwRecordFields = dtb__195; f_LwEnv_lwCtors = dtb__196; f_LwEnv_lwOpaques = dtb__197; f_LwEnv_lwUnboxed = dtb__198; f_LwEnv_lwHasListFamily = dtb__199; f_LwEnv_lwDefs = dtb__200; f_LwEnv_lwOrigDefs = dtb__201; f_LwEnv_lwDefTbl = dtb__202; f_LwEnv_lwGlobals = dtb__203; f_LwEnv_lwFacts = dtb__204; f_LwEnv_lwUnit = dtb__205 } -> dtb__192
+  | { f_LwEnv_lwShared = dtb__186; f_LwEnv_lwDatas = dtb__187; f_LwEnv_lwDataTbl = dtb__188; f_LwEnv_lwTyParams = dtb__189; f_LwEnv_lwUnboxedInfo = dtb__190; f_LwEnv_lwRecordFields = dtb__191; f_LwEnv_lwCtors = dtb__192; f_LwEnv_lwOpaques = dtb__193; f_LwEnv_lwUnboxed = dtb__194; f_LwEnv_lwHasListFamily = dtb__195; f_LwEnv_lwDefs = dtb__196; f_LwEnv_lwOrigDefs = dtb__197; f_LwEnv_lwDefTbl = dtb__198; f_LwEnv_lwGlobals = dtb__199; f_LwEnv_lwFacts = dtb__200; f_LwEnv_lwUnit = dtb__201 } -> dtb__188
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 40 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwTyParams = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__206; f_LwEnv_lwDatas = dtb__207; f_LwEnv_lwDataTbl = dtb__208; f_LwEnv_lwTyParams = dtb__209; f_LwEnv_lwUnboxedInfo = dtb__210; f_LwEnv_lwRecordFields = dtb__211; f_LwEnv_lwCtors = dtb__212; f_LwEnv_lwOpaques = dtb__213; f_LwEnv_lwUnboxed = dtb__214; f_LwEnv_lwHasListFamily = dtb__215; f_LwEnv_lwDefs = dtb__216; f_LwEnv_lwOrigDefs = dtb__217; f_LwEnv_lwDefTbl = dtb__218; f_LwEnv_lwGlobals = dtb__219; f_LwEnv_lwFacts = dtb__220; f_LwEnv_lwUnit = dtb__221 } -> dtb__209
+  | { f_LwEnv_lwShared = dtb__202; f_LwEnv_lwDatas = dtb__203; f_LwEnv_lwDataTbl = dtb__204; f_LwEnv_lwTyParams = dtb__205; f_LwEnv_lwUnboxedInfo = dtb__206; f_LwEnv_lwRecordFields = dtb__207; f_LwEnv_lwCtors = dtb__208; f_LwEnv_lwOpaques = dtb__209; f_LwEnv_lwUnboxed = dtb__210; f_LwEnv_lwHasListFamily = dtb__211; f_LwEnv_lwDefs = dtb__212; f_LwEnv_lwOrigDefs = dtb__213; f_LwEnv_lwDefTbl = dtb__214; f_LwEnv_lwGlobals = dtb__215; f_LwEnv_lwFacts = dtb__216; f_LwEnv_lwUnit = dtb__217 } -> dtb__205
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 42 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwUnboxedInfo = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__222; f_LwEnv_lwDatas = dtb__223; f_LwEnv_lwDataTbl = dtb__224; f_LwEnv_lwTyParams = dtb__225; f_LwEnv_lwUnboxedInfo = dtb__226; f_LwEnv_lwRecordFields = dtb__227; f_LwEnv_lwCtors = dtb__228; f_LwEnv_lwOpaques = dtb__229; f_LwEnv_lwUnboxed = dtb__230; f_LwEnv_lwHasListFamily = dtb__231; f_LwEnv_lwDefs = dtb__232; f_LwEnv_lwOrigDefs = dtb__233; f_LwEnv_lwDefTbl = dtb__234; f_LwEnv_lwGlobals = dtb__235; f_LwEnv_lwFacts = dtb__236; f_LwEnv_lwUnit = dtb__237 } -> dtb__226
+  | { f_LwEnv_lwShared = dtb__218; f_LwEnv_lwDatas = dtb__219; f_LwEnv_lwDataTbl = dtb__220; f_LwEnv_lwTyParams = dtb__221; f_LwEnv_lwUnboxedInfo = dtb__222; f_LwEnv_lwRecordFields = dtb__223; f_LwEnv_lwCtors = dtb__224; f_LwEnv_lwOpaques = dtb__225; f_LwEnv_lwUnboxed = dtb__226; f_LwEnv_lwHasListFamily = dtb__227; f_LwEnv_lwDefs = dtb__228; f_LwEnv_lwOrigDefs = dtb__229; f_LwEnv_lwDefTbl = dtb__230; f_LwEnv_lwGlobals = dtb__231; f_LwEnv_lwFacts = dtb__232; f_LwEnv_lwUnit = dtb__233 } -> dtb__222
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 44 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwRecordFields = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__238; f_LwEnv_lwDatas = dtb__239; f_LwEnv_lwDataTbl = dtb__240; f_LwEnv_lwTyParams = dtb__241; f_LwEnv_lwUnboxedInfo = dtb__242; f_LwEnv_lwRecordFields = dtb__243; f_LwEnv_lwCtors = dtb__244; f_LwEnv_lwOpaques = dtb__245; f_LwEnv_lwUnboxed = dtb__246; f_LwEnv_lwHasListFamily = dtb__247; f_LwEnv_lwDefs = dtb__248; f_LwEnv_lwOrigDefs = dtb__249; f_LwEnv_lwDefTbl = dtb__250; f_LwEnv_lwGlobals = dtb__251; f_LwEnv_lwFacts = dtb__252; f_LwEnv_lwUnit = dtb__253 } -> dtb__243
+  | { f_LwEnv_lwShared = dtb__234; f_LwEnv_lwDatas = dtb__235; f_LwEnv_lwDataTbl = dtb__236; f_LwEnv_lwTyParams = dtb__237; f_LwEnv_lwUnboxedInfo = dtb__238; f_LwEnv_lwRecordFields = dtb__239; f_LwEnv_lwCtors = dtb__240; f_LwEnv_lwOpaques = dtb__241; f_LwEnv_lwUnboxed = dtb__242; f_LwEnv_lwHasListFamily = dtb__243; f_LwEnv_lwDefs = dtb__244; f_LwEnv_lwOrigDefs = dtb__245; f_LwEnv_lwDefTbl = dtb__246; f_LwEnv_lwGlobals = dtb__247; f_LwEnv_lwFacts = dtb__248; f_LwEnv_lwUnit = dtb__249 } -> dtb__239
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 46 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwCtors = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__254; f_LwEnv_lwDatas = dtb__255; f_LwEnv_lwDataTbl = dtb__256; f_LwEnv_lwTyParams = dtb__257; f_LwEnv_lwUnboxedInfo = dtb__258; f_LwEnv_lwRecordFields = dtb__259; f_LwEnv_lwCtors = dtb__260; f_LwEnv_lwOpaques = dtb__261; f_LwEnv_lwUnboxed = dtb__262; f_LwEnv_lwHasListFamily = dtb__263; f_LwEnv_lwDefs = dtb__264; f_LwEnv_lwOrigDefs = dtb__265; f_LwEnv_lwDefTbl = dtb__266; f_LwEnv_lwGlobals = dtb__267; f_LwEnv_lwFacts = dtb__268; f_LwEnv_lwUnit = dtb__269 } -> dtb__260
+  | { f_LwEnv_lwShared = dtb__250; f_LwEnv_lwDatas = dtb__251; f_LwEnv_lwDataTbl = dtb__252; f_LwEnv_lwTyParams = dtb__253; f_LwEnv_lwUnboxedInfo = dtb__254; f_LwEnv_lwRecordFields = dtb__255; f_LwEnv_lwCtors = dtb__256; f_LwEnv_lwOpaques = dtb__257; f_LwEnv_lwUnboxed = dtb__258; f_LwEnv_lwHasListFamily = dtb__259; f_LwEnv_lwDefs = dtb__260; f_LwEnv_lwOrigDefs = dtb__261; f_LwEnv_lwDefTbl = dtb__262; f_LwEnv_lwGlobals = dtb__263; f_LwEnv_lwFacts = dtb__264; f_LwEnv_lwUnit = dtb__265 } -> dtb__256
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 48 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwOpaques = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__270; f_LwEnv_lwDatas = dtb__271; f_LwEnv_lwDataTbl = dtb__272; f_LwEnv_lwTyParams = dtb__273; f_LwEnv_lwUnboxedInfo = dtb__274; f_LwEnv_lwRecordFields = dtb__275; f_LwEnv_lwCtors = dtb__276; f_LwEnv_lwOpaques = dtb__277; f_LwEnv_lwUnboxed = dtb__278; f_LwEnv_lwHasListFamily = dtb__279; f_LwEnv_lwDefs = dtb__280; f_LwEnv_lwOrigDefs = dtb__281; f_LwEnv_lwDefTbl = dtb__282; f_LwEnv_lwGlobals = dtb__283; f_LwEnv_lwFacts = dtb__284; f_LwEnv_lwUnit = dtb__285 } -> dtb__277
+  | { f_LwEnv_lwShared = dtb__266; f_LwEnv_lwDatas = dtb__267; f_LwEnv_lwDataTbl = dtb__268; f_LwEnv_lwTyParams = dtb__269; f_LwEnv_lwUnboxedInfo = dtb__270; f_LwEnv_lwRecordFields = dtb__271; f_LwEnv_lwCtors = dtb__272; f_LwEnv_lwOpaques = dtb__273; f_LwEnv_lwUnboxed = dtb__274; f_LwEnv_lwHasListFamily = dtb__275; f_LwEnv_lwDefs = dtb__276; f_LwEnv_lwOrigDefs = dtb__277; f_LwEnv_lwDefTbl = dtb__278; f_LwEnv_lwGlobals = dtb__279; f_LwEnv_lwFacts = dtb__280; f_LwEnv_lwUnit = dtb__281 } -> dtb__273
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 50 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwUnboxed = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__286; f_LwEnv_lwDatas = dtb__287; f_LwEnv_lwDataTbl = dtb__288; f_LwEnv_lwTyParams = dtb__289; f_LwEnv_lwUnboxedInfo = dtb__290; f_LwEnv_lwRecordFields = dtb__291; f_LwEnv_lwCtors = dtb__292; f_LwEnv_lwOpaques = dtb__293; f_LwEnv_lwUnboxed = dtb__294; f_LwEnv_lwHasListFamily = dtb__295; f_LwEnv_lwDefs = dtb__296; f_LwEnv_lwOrigDefs = dtb__297; f_LwEnv_lwDefTbl = dtb__298; f_LwEnv_lwGlobals = dtb__299; f_LwEnv_lwFacts = dtb__300; f_LwEnv_lwUnit = dtb__301 } -> dtb__294
+  | { f_LwEnv_lwShared = dtb__282; f_LwEnv_lwDatas = dtb__283; f_LwEnv_lwDataTbl = dtb__284; f_LwEnv_lwTyParams = dtb__285; f_LwEnv_lwUnboxedInfo = dtb__286; f_LwEnv_lwRecordFields = dtb__287; f_LwEnv_lwCtors = dtb__288; f_LwEnv_lwOpaques = dtb__289; f_LwEnv_lwUnboxed = dtb__290; f_LwEnv_lwHasListFamily = dtb__291; f_LwEnv_lwDefs = dtb__292; f_LwEnv_lwOrigDefs = dtb__293; f_LwEnv_lwDefTbl = dtb__294; f_LwEnv_lwGlobals = dtb__295; f_LwEnv_lwFacts = dtb__296; f_LwEnv_lwUnit = dtb__297 } -> dtb__290
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 52 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwHasListFamily = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__302; f_LwEnv_lwDatas = dtb__303; f_LwEnv_lwDataTbl = dtb__304; f_LwEnv_lwTyParams = dtb__305; f_LwEnv_lwUnboxedInfo = dtb__306; f_LwEnv_lwRecordFields = dtb__307; f_LwEnv_lwCtors = dtb__308; f_LwEnv_lwOpaques = dtb__309; f_LwEnv_lwUnboxed = dtb__310; f_LwEnv_lwHasListFamily = dtb__311; f_LwEnv_lwDefs = dtb__312; f_LwEnv_lwOrigDefs = dtb__313; f_LwEnv_lwDefTbl = dtb__314; f_LwEnv_lwGlobals = dtb__315; f_LwEnv_lwFacts = dtb__316; f_LwEnv_lwUnit = dtb__317 } -> dtb__311
+  | { f_LwEnv_lwShared = dtb__298; f_LwEnv_lwDatas = dtb__299; f_LwEnv_lwDataTbl = dtb__300; f_LwEnv_lwTyParams = dtb__301; f_LwEnv_lwUnboxedInfo = dtb__302; f_LwEnv_lwRecordFields = dtb__303; f_LwEnv_lwCtors = dtb__304; f_LwEnv_lwOpaques = dtb__305; f_LwEnv_lwUnboxed = dtb__306; f_LwEnv_lwHasListFamily = dtb__307; f_LwEnv_lwDefs = dtb__308; f_LwEnv_lwOrigDefs = dtb__309; f_LwEnv_lwDefTbl = dtb__310; f_LwEnv_lwGlobals = dtb__311; f_LwEnv_lwFacts = dtb__312; f_LwEnv_lwUnit = dtb__313 } -> dtb__307
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 54 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwDefs = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__318; f_LwEnv_lwDatas = dtb__319; f_LwEnv_lwDataTbl = dtb__320; f_LwEnv_lwTyParams = dtb__321; f_LwEnv_lwUnboxedInfo = dtb__322; f_LwEnv_lwRecordFields = dtb__323; f_LwEnv_lwCtors = dtb__324; f_LwEnv_lwOpaques = dtb__325; f_LwEnv_lwUnboxed = dtb__326; f_LwEnv_lwHasListFamily = dtb__327; f_LwEnv_lwDefs = dtb__328; f_LwEnv_lwOrigDefs = dtb__329; f_LwEnv_lwDefTbl = dtb__330; f_LwEnv_lwGlobals = dtb__331; f_LwEnv_lwFacts = dtb__332; f_LwEnv_lwUnit = dtb__333 } -> dtb__328
+  | { f_LwEnv_lwShared = dtb__314; f_LwEnv_lwDatas = dtb__315; f_LwEnv_lwDataTbl = dtb__316; f_LwEnv_lwTyParams = dtb__317; f_LwEnv_lwUnboxedInfo = dtb__318; f_LwEnv_lwRecordFields = dtb__319; f_LwEnv_lwCtors = dtb__320; f_LwEnv_lwOpaques = dtb__321; f_LwEnv_lwUnboxed = dtb__322; f_LwEnv_lwHasListFamily = dtb__323; f_LwEnv_lwDefs = dtb__324; f_LwEnv_lwOrigDefs = dtb__325; f_LwEnv_lwDefTbl = dtb__326; f_LwEnv_lwGlobals = dtb__327; f_LwEnv_lwFacts = dtb__328; f_LwEnv_lwUnit = dtb__329 } -> dtb__324
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 56 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwOrigDefs = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__334; f_LwEnv_lwDatas = dtb__335; f_LwEnv_lwDataTbl = dtb__336; f_LwEnv_lwTyParams = dtb__337; f_LwEnv_lwUnboxedInfo = dtb__338; f_LwEnv_lwRecordFields = dtb__339; f_LwEnv_lwCtors = dtb__340; f_LwEnv_lwOpaques = dtb__341; f_LwEnv_lwUnboxed = dtb__342; f_LwEnv_lwHasListFamily = dtb__343; f_LwEnv_lwDefs = dtb__344; f_LwEnv_lwOrigDefs = dtb__345; f_LwEnv_lwDefTbl = dtb__346; f_LwEnv_lwGlobals = dtb__347; f_LwEnv_lwFacts = dtb__348; f_LwEnv_lwUnit = dtb__349 } -> dtb__345
+  | { f_LwEnv_lwShared = dtb__330; f_LwEnv_lwDatas = dtb__331; f_LwEnv_lwDataTbl = dtb__332; f_LwEnv_lwTyParams = dtb__333; f_LwEnv_lwUnboxedInfo = dtb__334; f_LwEnv_lwRecordFields = dtb__335; f_LwEnv_lwCtors = dtb__336; f_LwEnv_lwOpaques = dtb__337; f_LwEnv_lwUnboxed = dtb__338; f_LwEnv_lwHasListFamily = dtb__339; f_LwEnv_lwDefs = dtb__340; f_LwEnv_lwOrigDefs = dtb__341; f_LwEnv_lwDefTbl = dtb__342; f_LwEnv_lwGlobals = dtb__343; f_LwEnv_lwFacts = dtb__344; f_LwEnv_lwUnit = dtb__345 } -> dtb__341
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 62 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwDefTbl = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__350; f_LwEnv_lwDatas = dtb__351; f_LwEnv_lwDataTbl = dtb__352; f_LwEnv_lwTyParams = dtb__353; f_LwEnv_lwUnboxedInfo = dtb__354; f_LwEnv_lwRecordFields = dtb__355; f_LwEnv_lwCtors = dtb__356; f_LwEnv_lwOpaques = dtb__357; f_LwEnv_lwUnboxed = dtb__358; f_LwEnv_lwHasListFamily = dtb__359; f_LwEnv_lwDefs = dtb__360; f_LwEnv_lwOrigDefs = dtb__361; f_LwEnv_lwDefTbl = dtb__362; f_LwEnv_lwGlobals = dtb__363; f_LwEnv_lwFacts = dtb__364; f_LwEnv_lwUnit = dtb__365 } -> dtb__362
+  | { f_LwEnv_lwShared = dtb__346; f_LwEnv_lwDatas = dtb__347; f_LwEnv_lwDataTbl = dtb__348; f_LwEnv_lwTyParams = dtb__349; f_LwEnv_lwUnboxedInfo = dtb__350; f_LwEnv_lwRecordFields = dtb__351; f_LwEnv_lwCtors = dtb__352; f_LwEnv_lwOpaques = dtb__353; f_LwEnv_lwUnboxed = dtb__354; f_LwEnv_lwHasListFamily = dtb__355; f_LwEnv_lwDefs = dtb__356; f_LwEnv_lwOrigDefs = dtb__357; f_LwEnv_lwDefTbl = dtb__358; f_LwEnv_lwGlobals = dtb__359; f_LwEnv_lwFacts = dtb__360; f_LwEnv_lwUnit = dtb__361 } -> dtb__358
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 65 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwGlobals = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__366; f_LwEnv_lwDatas = dtb__367; f_LwEnv_lwDataTbl = dtb__368; f_LwEnv_lwTyParams = dtb__369; f_LwEnv_lwUnboxedInfo = dtb__370; f_LwEnv_lwRecordFields = dtb__371; f_LwEnv_lwCtors = dtb__372; f_LwEnv_lwOpaques = dtb__373; f_LwEnv_lwUnboxed = dtb__374; f_LwEnv_lwHasListFamily = dtb__375; f_LwEnv_lwDefs = dtb__376; f_LwEnv_lwOrigDefs = dtb__377; f_LwEnv_lwDefTbl = dtb__378; f_LwEnv_lwGlobals = dtb__379; f_LwEnv_lwFacts = dtb__380; f_LwEnv_lwUnit = dtb__381 } -> dtb__379
+  | { f_LwEnv_lwShared = dtb__362; f_LwEnv_lwDatas = dtb__363; f_LwEnv_lwDataTbl = dtb__364; f_LwEnv_lwTyParams = dtb__365; f_LwEnv_lwUnboxedInfo = dtb__366; f_LwEnv_lwRecordFields = dtb__367; f_LwEnv_lwCtors = dtb__368; f_LwEnv_lwOpaques = dtb__369; f_LwEnv_lwUnboxed = dtb__370; f_LwEnv_lwHasListFamily = dtb__371; f_LwEnv_lwDefs = dtb__372; f_LwEnv_lwOrigDefs = dtb__373; f_LwEnv_lwDefTbl = dtb__374; f_LwEnv_lwGlobals = dtb__375; f_LwEnv_lwFacts = dtb__376; f_LwEnv_lwUnit = dtb__377 } -> dtb__375
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 67 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwFacts = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__382; f_LwEnv_lwDatas = dtb__383; f_LwEnv_lwDataTbl = dtb__384; f_LwEnv_lwTyParams = dtb__385; f_LwEnv_lwUnboxedInfo = dtb__386; f_LwEnv_lwRecordFields = dtb__387; f_LwEnv_lwCtors = dtb__388; f_LwEnv_lwOpaques = dtb__389; f_LwEnv_lwUnboxed = dtb__390; f_LwEnv_lwHasListFamily = dtb__391; f_LwEnv_lwDefs = dtb__392; f_LwEnv_lwOrigDefs = dtb__393; f_LwEnv_lwDefTbl = dtb__394; f_LwEnv_lwGlobals = dtb__395; f_LwEnv_lwFacts = dtb__396; f_LwEnv_lwUnit = dtb__397 } -> dtb__396
+  | { f_LwEnv_lwShared = dtb__378; f_LwEnv_lwDatas = dtb__379; f_LwEnv_lwDataTbl = dtb__380; f_LwEnv_lwTyParams = dtb__381; f_LwEnv_lwUnboxedInfo = dtb__382; f_LwEnv_lwRecordFields = dtb__383; f_LwEnv_lwCtors = dtb__384; f_LwEnv_lwOpaques = dtb__385; f_LwEnv_lwUnboxed = dtb__386; f_LwEnv_lwHasListFamily = dtb__387; f_LwEnv_lwDefs = dtb__388; f_LwEnv_lwOrigDefs = dtb__389; f_LwEnv_lwDefTbl = dtb__390; f_LwEnv_lwGlobals = dtb__391; f_LwEnv_lwFacts = dtb__392; f_LwEnv_lwUnit = dtb__393 } -> dtb__392
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 69 "Vuna/Compiler/Lowering/Env.vuna"
 let v_lwUnit = (fun (p : t_LwEnv) -> (match p with
-  | { f_LwEnv_lwShared = dtb__398; f_LwEnv_lwDatas = dtb__399; f_LwEnv_lwDataTbl = dtb__400; f_LwEnv_lwTyParams = dtb__401; f_LwEnv_lwUnboxedInfo = dtb__402; f_LwEnv_lwRecordFields = dtb__403; f_LwEnv_lwCtors = dtb__404; f_LwEnv_lwOpaques = dtb__405; f_LwEnv_lwUnboxed = dtb__406; f_LwEnv_lwHasListFamily = dtb__407; f_LwEnv_lwDefs = dtb__408; f_LwEnv_lwOrigDefs = dtb__409; f_LwEnv_lwDefTbl = dtb__410; f_LwEnv_lwGlobals = dtb__411; f_LwEnv_lwFacts = dtb__412; f_LwEnv_lwUnit = dtb__413 } -> dtb__413
+  | { f_LwEnv_lwShared = dtb__394; f_LwEnv_lwDatas = dtb__395; f_LwEnv_lwDataTbl = dtb__396; f_LwEnv_lwTyParams = dtb__397; f_LwEnv_lwUnboxedInfo = dtb__398; f_LwEnv_lwRecordFields = dtb__399; f_LwEnv_lwCtors = dtb__400; f_LwEnv_lwOpaques = dtb__401; f_LwEnv_lwUnboxed = dtb__402; f_LwEnv_lwHasListFamily = dtb__403; f_LwEnv_lwDefs = dtb__404; f_LwEnv_lwOrigDefs = dtb__405; f_LwEnv_lwDefTbl = dtb__406; f_LwEnv_lwGlobals = dtb__407; f_LwEnv_lwFacts = dtb__408; f_LwEnv_lwUnit = dtb__409 } -> dtb__409
   | _ -> failwith "DT: impossible branch"
 ))

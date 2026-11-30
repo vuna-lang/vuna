@@ -113,48 +113,47 @@ let rec v_irSymbolsOf = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrRt (dtb__50) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__50; B_dData_dPair.f_Pair_second = B_dData_dMaybe.C_Maybe_Nothing }, B_dData_dList.C_List_Nil))
   | Vuna_dIr_dModel.C_Ir_IrRecUpd (dtb__51, dtb__52, dtb__53, dtb__54) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__51)) ((B_dData_dList.v_concatMap v_irSymbolsOfField) dtb__53))
   | Vuna_dIr_dModel.C_Ir_IrProj (dtb__55, dtb__56, dtb__57, dtb__58) -> (v_irSymbolsOf dtb__55)
-  | Vuna_dIr_dModel.C_Ir_IrRecord (dtb__59, dtb__60, dtb__61) -> ((B_dData_dList.v_concatMap v_irSymbolsOfField) dtb__61)
-  | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__62, dtb__63, dtb__64, dtb__65) -> ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__65)
-  | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__66) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__67) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__59, dtb__60, dtb__61, dtb__62) -> ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__62)
+  | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__63) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__64) -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
-# 392 "Vuna/Ir/Runtime.vuna"
+# 391 "Vuna/Ir/Runtime.vuna"
 and v_irSymbolsOfField = (fun (p : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair) -> (v_irSymbolsOf (B_dData_dPair.v_secondOf p)))
-# 395 "Vuna/Ir/Runtime.vuna"
+# 394 "Vuna/Ir/Runtime.vuna"
 and v_irSymbolsOfAlt = (fun (alt : Vuna_dIr_dModel.t_IrAlt) -> (v_irSymbolsOf (Vuna_dIr_dModel.v_irAltBodyOf alt)))
-# 398 "Vuna/Ir/Runtime.vuna"
+# 397 "Vuna/Ir/Runtime.vuna"
 and v_irSymbolsOfAltMaybe = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc0 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__68) -> (v_irSymbolsOfAlt dtb__68)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__65) -> (v_irSymbolsOfAlt dtb__65)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 402 "Vuna/Ir/Runtime.vuna"
+# 401 "Vuna/Ir/Runtime.vuna"
 let v_irSymbolsOfDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
-  | B_dData_dMaybe.C_Maybe_Just (dtb__69) -> (v_irSymbolsOf dtb__69)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (v_irSymbolsOf dtb__66)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 415 "Vuna/Ir/Runtime.vuna"
+# 414 "Vuna/Ir/Runtime.vuna"
 let v_irSymbolsOfEntry = (fun (mc0 : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) -> (match mc0 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__70) -> (v_irSymbolsOf (Vuna_dIr_dModel.v_irEntryShowOf dtb__70))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (v_irSymbolsOf (Vuna_dIr_dModel.v_irEntryShowOf dtb__67))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 409 "Vuna/Ir/Runtime.vuna"
+# 408 "Vuna/Ir/Runtime.vuna"
 let v_irSymbolsOfUnit = (fun (u : Vuna_dIr_dModel.t_IrUnit) -> ((B_dData_dList.v_append ((B_dData_dList.v_concatMap v_irSymbolsOfDef) ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups))) (v_irSymbolsOfEntry (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry)))
 
 # 35 "Vuna/Ir/Runtime.vuna"
 let v_irRtSymName = (fun (p : t_IrRtSym) -> (match p with
-  | { f_IrRtSym_irRtSymName = dtb__71; f_IrRtSym_irRtSymBridgesList = dtb__72 } -> dtb__71
+  | { f_IrRtSym_irRtSymName = dtb__68; f_IrRtSym_irRtSymBridgesList = dtb__69 } -> dtb__68
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 36 "Vuna/Ir/Runtime.vuna"
 let v_irRtSymBridgesList = (fun (p : t_IrRtSym) -> (match p with
-  | { f_IrRtSym_irRtSymName = dtb__73; f_IrRtSym_irRtSymBridgesList = dtb__74 } -> dtb__74
+  | { f_IrRtSym_irRtSymName = dtb__70; f_IrRtSym_irRtSymBridgesList = dtb__71 } -> dtb__71
   | _ -> failwith "DT: impossible branch"
 ))
