@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# PR 侧的标签继承与 issue 状态流转。
+# PR 侧的标签维护与 issue 状态流转。
+#
+# `type:*` / milestone 可以从关联 issue 继承；`pkg:*` / `area:*` 只从改动路径派生，
+# 不从 issue 复制——issue 的 area 描述问题面，PR 的门禁按改动面选。
 #
 # 用法:
 #   nix/tools/pr-triage.sh <owner/repo> <pr-number> <action> [merged]
@@ -9,7 +12,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
@@ -70,13 +73,11 @@ type_from_issue_type() {
   esac
 }
 
-issue_labels=""
 issue_milestone=""
 issue_type_label=""
 for n in "${issues[@]}"; do
   [ -n "$n" ] || continue
   issue_json=$(gh api "repos/$repo/issues/$n")
-  issue_labels+=$'\n'$(jq -r '.labels[].name | select(test("^(pkg|area):"))' <<<"$issue_json")
   if [ -z "$issue_type_label" ]; then
     issue_type_label=$(type_from_issue_type "$(jq -r '.type.name // empty' <<<"$issue_json")")
   fi
@@ -106,8 +107,7 @@ while IFS= read -r label; do
   esac
 done <<<"$current_labels"
 
-issue_meta_labels=$(printf '%s\n' "$issue_labels" | grep -E '^(pkg|area):' || true)
-wanted_labels=$(printf '%s\n' "$path_labels" "$issue_meta_labels" "$type_label" | grep -v '^$' | sort -u)
+wanted_labels=$(printf '%s\n' "$path_labels" "$type_label" | grep -v '^$' | sort -u)
 while IFS= read -r label; do
   [ -n "$label" ] || continue
   if ! printf '%s\n' "$current_labels" | grep -Fqx "$label"; then

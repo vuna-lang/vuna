@@ -119,7 +119,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 `pkg:web`、`pkg:web-cli`、`pkg:obs`。
 
 `pkg:*` 表示“改到了哪个包”，由路径自动派生；主要用于筛选、归属和 fallback。
-一个 PR 可以有多个 `pkg:*`。
+一个 PR 可以有多个 `pkg:*`。关联 issue 的 `pkg:*` 不会复制到 PR。
 
 ### area（门禁选择）
 
@@ -129,7 +129,8 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 
 `area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `nix/checks/slices.nix` 的
 area 切片（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 组兜底）。没有 area 时用
-`pkg:*` 映射到默认 scope，两者都没有时用 `area:repo`。
+`pkg:*` 映射到默认 scope，两者都没有时用 `area:repo`。area 只从改动路径派生（或手动
+给 PR 加），不从关联 issue 继承。
 
 ### 控制
 
@@ -166,7 +167,8 @@ issue 可选：PR-only 改动加 `no-issue` 标签即可；需要关联时在描
 `pr-triage` 在 PR 打开/更新时自动：
 
 - 从标题的 Conventional Commits 前缀同步 `type:*`（标题缺失时用关联 issue 的 issue type）；
-- 从改动路径派生 `pkg:*` / `area:*`，并从关联 issue 补齐缺失的 `pkg` / `area`；
+- 从改动路径派生 `pkg:*` / `area:*`；关联 issue 的 `pkg` / `area` 不复制到 PR——
+  issue 的 area 是问题面，PR 的门禁只按本次改动面选，需要扩大范围时手动给 PR 加 `area:*`；
 - 从关联 issue 继承 milestone；
 - 按 PR 的 draft / ready 状态推进关联 issue 的原生 status（`Refs #N` 与 `Closes #N` 都覆盖）；
   PR 关闭但未合并时回到 Todo。

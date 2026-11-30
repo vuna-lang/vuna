@@ -76,17 +76,18 @@ jobs:
           current_labels=$(jq -r '.labels[].name' <<<"$pr_json")
           path_labels=$(printf '%s\n' "$files" | nix/tools/pr-labels.sh)
 
+          # 门禁只按改动面包：`pkg:*` / `area:*` 由 diff 派生，关联 issue 的
+          # `pkg:` / `area:` 不参与（issue 的 area 是问题面，不是本次改动面）。
+          # issue 元信息只用来补 `type`。
           issue_number=$(printf '%s\n' "$BODY" |
             grep -Eio '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?|references?)[[:space:]]+#[0-9]+' |
             grep -Eo '[0-9]+' | head -n 1 || true)
-          issue_labels=""
           issue_type=""
           if [ -n "$issue_number" ]; then
             issue_meta=$(gh api "repos/$REPO/issues/$issue_number" \
-              --jq '{type: .type.name, labels: [.labels[].name]}' 2>/dev/null || true)
+              --jq '{type: .type.name}' 2>/dev/null || true)
             [ -n "$issue_meta" ] || issue_meta='{}'
             issue_type=$(jq -r '.type // empty' <<<"$issue_meta")
-            issue_labels=$(jq -r '.labels[]? | select(test("^(pkg|area):"))' <<<"$issue_meta")
           fi
 
           type_label=""
@@ -129,7 +130,6 @@ jobs:
           labels=$(printf '%s\n' \
             "$current_labels" \
             "$path_labels" \
-            "$issue_labels" \
             "$type_label" |
             grep -v '^$' | sort -u | tr '\n' ' ')
           labels=${labels% }
