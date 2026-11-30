@@ -165,8 +165,26 @@ L0a + L0c 之后，小输入在 `GC_STRESS` 下是通过的：一个 `main = 42`
 所以回收时机跟着「第几次分配」走，而不是跟着堆增长走。固定种子让同一输入可复现；
 `GC_LOG` 的 `gc n=` 行数就是采样到的回收次数。
 
+验收读数（gh#312）：独立 `VUNA_STORE`、全冷，`VUNA_NATIVE_GC_STRESS=1024 result-native/bin/vuna-native
+check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次分配也仍是逐条旧语义，
+105d 的 9z / 9aa1 / 9aa15 / 9aa2 / 9ab 各步不变。
+
 「不崩」仍不算通过：任何无语义作用的栈扰动都曾让漏根窗口关上（§3.1 负结果表），
-所以探针的判据必须带负对照（§3.4）。
+所以探针的判据必须带负对照（见下）。
+
+**负对照（gh#312）。** 探针要能证明自己抓得到漏标记。两个负对照都是在同一份源码上删一处、重建
+`nix build .#vuna-native --out-link result-neg`、跑完立即还原：
+
+| 删除点 | 探针 | 读数 |
+| --- | --- | --- |
+| `alloc` 采样命中后的 `rt_gc_stress_count ← 0` | `VUNA_NATIVE_GC_STRESS=1024 … check packages/base`（`timeout 300`） | `rc=124`：300 s 未结束。计数永不清零 ⇒ 第一次采样后计数恒 ≥ 阈值，退化成每次分配都回收；105d 的采样条数断言同时变红（`sampled=118977`，上界 1000） |
+| `mref_write` 里的 `call rt_write_barrier` | 105d 的 9aa2（`VUNA_NATIVE_GC_MIN=1000 VUNA_NATIVE_GC_LOG=1` 跑 `gcrem`） | `grep "cards=[1-9]"` 失败（`72 checks, 1 failed`）：写单元不再弄脏卡片 |
+
+第二行有意的口径边界：**`packages/base` 的采样探针不会因删掉这条屏障而红**
+（实测 80 s、exit 0）。它只覆盖「不崩 / 退出 0」，覆盖不到「老代 → 年轻代」的卡片
+缺口——编译器跑 `check` 时没有跨回收的 `MutRef` 写入。写屏障的覆盖归 105d 的
+`gcrem` 卡片计数，两者合起来才是 L0b 的判据；不要用「`packages/base` 绿」单独
+证明没漏屏障。
 
 ## 4. 诊断开关（已落地）
 
@@ -254,7 +272,7 @@ mapped 各小一个数量级之后，绝对收益也随之变小 —— 这一�
 | 阶段 | 内容 | 验收 |
 | --- | --- | --- |
 | L0a ✅ | 构造中途晋升置脏整块 + 字段写入走屏障（§3.3） | 探针 32/32 × 6；parity 92/92；`compiler` A/B 48.3 s → 48.5 s |
-| L0b | 可跑可判的 GC 正确性探针（gh#312）：`GC_STRESS` 改采样回收 + 负对照；随后重估 #296 / #297 是否仍然复现 | 探针在 `check packages/base` 上 ≤5 min 跑完且 exit 0，且删掉一处 `write_barrier` 时**必须红** |
+| L0b ✅ | 可跑可判的 GC 正确性探针（gh#312）：`GC_STRESS` 改采样回收 + 负对照（§3.2） | `GC_STRESS=1024` 下 `check packages/base` 84–86 s exit 0（上界 5 min）；采样计数不清零 → `rc=124`（300 s），删掉 `mref_write` 的屏障 → 105d `cards=[1-9]` 红 |
 | L0c ✅ | 表示层三处：变体按自身 arity 分配、分配点清零尺寸类尾部槽位、阈值统一 `max(GC_MIN, live, 栈跨度)`（§2.1） | 探针 32/32、parity 92/92、`bench/programs --check` 无劣化（`fail=0`）；`compiler` 78 s → 32 s、末次 live 2.34 GB → 168 MB、RSS 4.9 GB → 890 MB |
 | L1 | 并行标记 + 段分片清扫 + `GC_THREADS` | `compiler` 的 GC 9.6 s → ≤4 s；`bench/programs --check` 无劣化（小程序自动单线程） |
 | L2 | 空块合并 / 段回收 / 段级年轻代回收 / 类序号缓存 / full 触发反馈 | `mapped/live` ≤1.3×（当前 1.09 GB / 168 MB ≈ 6.5×，见下）；`toolchain` ≤55 s |
