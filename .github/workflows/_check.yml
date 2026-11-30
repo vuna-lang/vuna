@@ -94,6 +94,7 @@ jobs:
           exit 1
 
       - name: plan
+        id: plan
         if: inputs.gate-labels != ''
         env:
           GATE_LABELS: ${{ inputs.gate-labels }}
@@ -107,16 +108,24 @@ jobs:
             extra+=(--without-suite)
           fi
           read -r -a labels <<< "$GATE_LABELS"
-          nix run .#ci -- plan "${extra[@]}" "${labels[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          refs_json=$(nix run .#ci -- plan-json "${extra[@]}" "${labels[@]}")
+          if [ "$(printf '%s' "$refs_json" | jq '.refs | length')" -gt 0 ]; then
+            printf '%s' "$refs_json" | jq -r '.refs[]' | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "has_refs=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "（计划里没有额外检查）" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "has_refs=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # 所有要跑 vuna 的组先把工具链并行建：默认 `--max-jobs 1` 会把 vuna-seed / 编译器 /
       # 各插件串行编两分钟（链：seed 15s → compiler 30s → toolchain 34s → dev 28s）。
-      # 这些包彼此独立、单包单线程，4 并发摊开建。
+      # 这些包彼此独立、单包单线程，4 并发摊开建。gates 只在计划非空时预热：
+      # 纯文档 / CI 改动的计划可能一项 vuna 检查都没有，不该为它付整条工具链。
       #
       # 建出来的产物**不登记 GC root**：它们由本 commit 的源码决定，下一个 commit 一定
       # 用不上。save 前只登记 `.#ci-deps`，让 gc 把它们连同 check 输出一起收走。
       - name: 预热工具链
-        if: startsWith(inputs.group, 'gate-shard-') || startsWith(inputs.group, 'e2e-shard-') || inputs.group == 'pr' || inputs.group == 'units'
+        if: startsWith(inputs.group, 'gate-shard-') || startsWith(inputs.group, 'e2e-shard-') || inputs.group == 'pr' || inputs.group == 'units' || (inputs.group == 'gates' && steps.plan.outputs.has_refs == 'true')
         run: |
           nix build --max-jobs 4 --cores 1 --no-link \
             .#vuna .#vuna-seed .#vuna-compiler .#vuna-cli .#vuna-toolchain \
