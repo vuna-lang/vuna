@@ -4,8 +4,8 @@ module Vuna.Compiler.Elab.Canonical where
 -- Vuna.Compiler.Elab.Canonical：`Driver/Iface` 接口哈希的输入域。
 --
 -- 覆盖：`DtDef` / `DtData` / `DtInst` / `DtClass`（`Elab.Types`）、`RecordMeta`
--- （`Elab.Records`）、`ExportEntry`（`Loader.Modules`）、`FixityDecl` / `Import`
--- （`Frontend.Ast`）。全部走 `Canonical.Bytes` 的原子文法。
+-- （`Elab.Records`）、`ExportEntry`（`Loader.Modules`）。`FixityDecl` / `Import`
+-- 的规范编码与解码只有一份，在 `Frontend.Canonical.Ast`；这里不重复实现。
 --
 -- 编码口径由 invariant「哈希必须覆盖读方消费的全部语义字段」决定：
 --   * **span / 路径不参与编码**：`DtCtor`/`DtInst` 的 span、`Import`/`FixityDecl` 的 span
@@ -131,23 +131,6 @@ encExportEntry e acc = encStr e.kind (encStr e.public (encStr e.target (encStr e
 export encExportEntries : List ExportEntry -> List String -> List String
 encExportEntries es acc = encList encExportEntry es acc
 
--- | `FixityDecl`：运算符 / 级别 / 结合性（span 丢弃）。
-export encFixity : FixityDecl -> List String -> List String
-encFixity f acc = encStr f.fixityOp (encInt f.fixityLevel (encInt f.fixityAssoc acc))
-
--- | fixity 表。
-export encFixities : List FixityDecl -> List String -> List String
-encFixities fs acc = encList encFixity fs acc
-
--- | `Import`：模块名 / 是否限定 / 别名（span 丢弃）。
-export encImport : Import -> List String -> List String
-encImport i acc =
-  encStr i.importName (encBool i.importIsQualified (encMaybe encStr i.importAlias acc))
-
--- | import 表。
-export encImports : List Import -> List String -> List String
-encImports is acc = encList encImport is acc
-
 -- | record 字段元数据：字段名 / 声明序号 / **字段类型表达式**。
 encRecordFieldMeta : RecordFieldMeta -> List String -> List String
 encRecordFieldMeta f acc =
@@ -263,28 +246,6 @@ decExportEntry fuel bytes =
 -- | 解析导出表。
 export decExportEntries : Int -> Cur -> Maybe (List ExportEntry, Cur)
 decExportEntries fuel bytes = if fuel <= 0 then Nothing else decList decExportEntry fuel bytes
-
--- | 解析 `FixityDecl`。
-export decFixity : Int -> Cur -> Maybe (FixityDecl, Cur)
-decFixity fuel bytes =
-  thenPair
-    (decStr (fuel - 1) bytes)
-    (\op, b1 => thenPair (decInt (fuel - 1) b1) (\level, b2 => thenPair (decInt (fuel - 1) b2) (\assoc, b3 => Just (FixityDecl op level assoc noNodeRef, b3))))
-
--- | 解析 fixity 表。
-export decFixities : Int -> Cur -> Maybe (List FixityDecl, Cur)
-decFixities fuel bytes = if fuel <= 0 then Nothing else decList decFixity fuel bytes
-
--- | 解析 `Import`。
-export decImport : Int -> Cur -> Maybe (Import, Cur)
-decImport fuel bytes =
-  thenPair
-    (decStr (fuel - 1) bytes)
-    (\name, b1 => thenPair (decBool (fuel - 1) b1) (\q, b2 => thenPair (decMaybe decStr (fuel - 1) b2) (\alias, b3 => Just (Import name q alias noNodeRef, b3))))
-
--- | 解析 import 表。
-export decImports : Int -> Cur -> Maybe (List Import, Cur)
-decImports fuel bytes = if fuel <= 0 then Nothing else decList decImport fuel bytes
 
 -- | 解析 record 字段元数据。
 decRecordFieldMeta : Int -> Cur -> Maybe (RecordFieldMeta, Cur)
