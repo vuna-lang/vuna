@@ -852,7 +852,7 @@ export ifaceOfPackage : String -> List (String, SourceInfo) -> List (String, Str
 ifaceOfPackage pkg sources knownDeps inherited clean modules entryDecls prog norm =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
-    declModules = map (\m => (moduleNameOf m, moduleDeclsOf m)) modules
+    declModules = map (\m => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)) modules
     meta = splitMetaOf declModules entryDecls
     oi = ownerIndexOf meta (dtProgDatas prog)
     parts = progPartsOf oi prog
@@ -903,7 +903,7 @@ export ifaceOfModule : String -> SourceInfo -> List (String, String) -> List Str
 ifaceOfModule pkg si knownDeps inherited clean modules entryDecls prog norm name =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
-    declModules = map (\m => (moduleNameOf m, moduleDeclsOf m)) modules
+    declModules = map (\m => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)) modules
     meta = splitMetaOf declModules entryDecls
     oi = ownerIndexOf meta (dtProgDatas prog)
     parts = progPartsOf oi prog
