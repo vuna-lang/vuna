@@ -22,6 +22,7 @@ modules = [
   "Vuna.Compiler.Driver.Dt",
   "Vuna.Compiler.Driver.Dt.Warn",
   "Vuna.Compiler.Driver.Dt.Interp",
+  "Vuna.Compiler.Driver.Dt.ElabStart",
   "Vuna.Compiler.Driver.Graph",
   "Vuna.Compiler.Driver.Iface",
   "Vuna.Compiler.Driver.Target",
