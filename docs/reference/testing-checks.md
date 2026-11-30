@@ -30,7 +30,7 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 | --- | --- | --- |
 | `pr` | `vuna-fmt` / `vuna-lint` / `vuna-lint-catch-all` / `vuna-typecheck` | main push、所有 PR（`pr / run`） |
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units` | 本地全量 / 未分片的单 derivation |
-| `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选；本地 `nix run .#ci -- slices` |
+| `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选，作为独立 matrix job；本地 `nix run .#ci -- slices` |
 | `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | 定时、手动、`deep` 标签 |
 | `suite` | `vuna-tests-gate` + `vuna-tests-units` + `vuna-tests-e2e`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
 | `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / 定时 / 手动，以及 PR 计划里含完整 gate 时（matrix 并行） |
@@ -51,15 +51,16 @@ case；每片带 `VUNA_TEST_MIN_CASES` 下限（gate 150、e2e 12）挡住分片
 PR 的必需检查是 `pr / run` 与 `gates / run`。`gates.yml` 的 `detect` 从 PR 的
 `type:*` + `pkg:*` / `area:*` 计算检查子集；`pkg:*` / `area:*` 只由改动路径派生，关联
 issue 的包/area 标签不参与（issue 的 area 是问题面，不是本次改动面），需要扩大范围时
-手动给 PR 加 `area:*`。计划里出现完整 gate / e2e 时，`detect` 把它们
-换成同一批 `gate-shard-*` / `e2e-shard-*`（`nix run .#ci -- plan-json` 的结果再切分），由
-`suite` 矩阵并行跑，`gates / run` 只跑计划里剩下的检查并把 shard 结论一并收成 required
+手动给 PR 加 `area:*`。`plan-matrix` 把重件切成 matrix：完整 gate / e2e 换成
+`gate-shard-*` / `e2e-shard-*`，命中的 area 切片与 native 窄档各自一个 job；`gates / run`
+只跑剩下的轻量检查（growth / static / diag …）并把 matrix 结论一并收成 required
 check。`deep` / `suite` / `browser` 标签仍可手动强制整组。
 
 **改 native / IR 就走 native 门禁**：`area:codegen-native`（`packages/target-native`）与
 `area:ir` 的计划里带 `vuna-native-conformance-pr` 与 `vuna-tests-native`，PR 上就会跑
 「逐成员 `vuna-native check` + `pure_cross` 三端对拍」与 native 后端矩阵；`codegen-native`
 另带 `vuna-native-surface` / `-artifact` / `-codegen-growth` / `-codegen-budget`。
+native 窄档由 `plan-matrix` 放进 PR 的 matrix 并行，不和 growth / 静态检查串在汇总 job。
 完整 `--scope all`（含 900+ 夹具的 `corpus`）留在 `native` 组，定时 / 手动跑；本地一次性
 跑全轮用 `nix run .#ci -- native`（见 [github-workflow.md](github-workflow.md)）。
 
@@ -87,9 +88,10 @@ check。`deep` / `suite` / `browser` 标签仍可手动强制整组。
 
 **合并队列与 main 基线**：auto-merge 负责 arm，`merge-queue-sweep.yml` 在 required checks
 变绿后补一次 enqueue（GitHub 回归 community#209348）；队列在最新 main + 队前 PR 的组合 head
-上重跑 `pr / run` 与 `gates / run`：`gate-shard-0..3` + `units` 跑完整 suite，area 计划
-只跑非 suite 检查（切片用例已由 shard 覆盖，不再重复），绿后 rebase 落
-main。main push 仍跑完整 gate 作为合并后兜底，定时 `suite` 继续覆盖 e2e。
+上重跑 `pr / run` 与 `gates / run`：matrix 固定跑 `gate-shard-0..3` + `units` + 命中的
+native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 在计划阶段去掉），
+汇总 job 只跑非 suite 检查，绿后 rebase 落 main。main push 仍跑完整 gate 作为合并后兜底，
+定时 `suite` 继续覆盖 e2e。
 `AUTOMERGE_TOKEN` 仍用于人工 / break-glass 推送触发 push 门禁。
 
 每组有独立的 Nix store cache 前缀（`nix-<group>-<os>-<sha>`），只恢复自己组（冷启动回退
@@ -100,7 +102,8 @@ main。main push 仍跑完整 gate 作为合并后兜底，定时 `suite` 继续
 
 `CI_JOBS` 控制 `nix build` 的并行度：`pr` / `deep` 用默认 2（`--cores` 为核数/2），
 `suite` / `browser` / `backends` / `native` 用 1，把 runner 的 4 核全给单个 derivation。
-`gates` 的计划非空时也会先按 4 并发预热工具链（计划为空则跳过，不为纯文档 / CI 改动付整条链）。
+`prewarm: true` 的 job（`pr` / shard / `units` / `gates` 的 matrix）先按 4 并发预热工具链；
+汇总 job 不预热——它的检查大多是静态 / growth，纯文档 / CI 改动不该为整条链付 2.6 分钟。
 
 每个 check 的脚本墙钟在构建日志里打一行 `=== check-timing name=<name> ms=<n>`（`mkCheck`
 在调脚本前后取时间），suite 另有 `=== suite-timing`；`_check.yml` 的「门禁耗时读数」步把

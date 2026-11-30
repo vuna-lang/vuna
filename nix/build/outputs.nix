@@ -39,8 +39,8 @@ let
       # `.github/workflows/ci.yml` 的 `with: group:` 原样传给 `nix run .#ci -- <group>`
       # （该文件不走 run-plan 分支），所以每个值都必须是 groups.nix 里的分组名；
       # matrix 生成的值（`gate-shard-${{ matrix.shard }}`）按去掉表达式后的前缀匹配。
-      # 其它 workflow 的 `group:` 有的是 concurrency 名、有的配套 `gate-labels` 走
-      # run-plan（如 `gates`），不属于这个约束，这里只读 ci.yml。
+      # 其它 workflow 的 `group:` 有的是 concurrency 名、有的配套 `refs` / `use-refs`
+      # 直接构建（如 `gates`），不属于这个约束，这里只读 ci.yml。
       ciWorkflowGroups = builtins.filter (m: m != null) (
         map (
           line:

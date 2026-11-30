@@ -21,21 +21,20 @@ on:
         required: false
         type: boolean
         default: false
-      # PR gate 计划器使用的标签串（type:/pkg:/area:）。非空时执行
-      # `nix run .#ci -- run-plan <labels>`，替代固定的 group。
-      gate-labels:
+      # 计划切出来的引用（`check:<name>`，空格分隔）。`use-refs` 为 true 时本 job
+      # 直接构建这些 ref，不按固定 group 展开；`gates.yml` 的 matrix 与汇总 job
+      # 都用它，避免在 workflow 里重算计划。
+      refs:
         required: false
         type: string
         default: ""
-      # 计划里的 gate / e2e 已由调用方按 shard 矩阵跑过时置 true：
-      # 本 job 只构建剩余检查（`run-plan --without-suite`）。
-      plan-exclude-suite:
+      use-refs:
         required: false
         type: boolean
         default: false
-      # 计划里的 area 切片也已由完整 gate 覆盖时置 true（merge_group）：
-      # 本 job 只构建非 suite 的检查（`run-plan --without-suite-covered`）。
-      plan-suite-covered:
+      # 是否先按 4 并发预热工具链。跑 suite / native 的 job 用；汇总 job 不用
+      # （它的检查大多是静态 / growth，预热会让只有静态检查的 PR 白付 2.6 分钟）。
+      prewarm:
         required: false
         type: boolean
         default: false
@@ -93,39 +92,15 @@ jobs:
           echo "precondition failed: ${{ inputs.precondition }}" >&2
           exit 1
 
-      - name: plan
-        id: plan
-        if: inputs.gate-labels != ''
-        env:
-          GATE_LABELS: ${{ inputs.gate-labels }}
-          PLAN_EXCLUDE_SUITE: ${{ inputs.plan-exclude-suite }}
-          PLAN_SUITE_COVERED: ${{ inputs.plan-suite-covered }}
-        run: |
-          extra=()
-          if [ "$PLAN_SUITE_COVERED" = "true" ]; then
-            extra+=(--without-suite-covered)
-          elif [ "$PLAN_EXCLUDE_SUITE" = "true" ]; then
-            extra+=(--without-suite)
-          fi
-          read -r -a labels <<< "$GATE_LABELS"
-          refs_json=$(nix run .#ci -- plan-json "${extra[@]}" "${labels[@]}")
-          if [ "$(printf '%s' "$refs_json" | jq '.refs | length')" -gt 0 ]; then
-            printf '%s' "$refs_json" | jq -r '.refs[]' | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "has_refs=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "（计划里没有额外检查）" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "has_refs=false" >> "$GITHUB_OUTPUT"
-          fi
-
       # 所有要跑 vuna 的组先把工具链并行建：默认 `--max-jobs 1` 会把 vuna-seed / 编译器 /
       # 各插件串行编两分钟（链：seed 15s → compiler 30s → toolchain 34s → dev 28s）。
-      # 这些包彼此独立、单包单线程，4 并发摊开建。gates 只在计划非空时预热：
-      # 纯文档 / CI 改动的计划可能一项 vuna 检查都没有，不该为它付整条工具链。
+      # 这些包彼此独立、单包单线程，4 并发摊开建。现在由调用方显式给 `prewarm: true`：
+      # 跑 suite / native 的 matrix job 预热；汇总 job 不预热（静态计划不该付整条链）。
       #
       # 建出来的产物**不登记 GC root**：它们由本 commit 的源码决定，下一个 commit 一定
       # 用不上。save 前只登记 `.#ci-deps`，让 gc 把它们连同 check 输出一起收走。
       - name: 预热工具链
-        if: startsWith(inputs.group, 'gate-shard-') || startsWith(inputs.group, 'e2e-shard-') || inputs.group == 'pr' || inputs.group == 'units' || (inputs.group == 'gates' && steps.plan.outputs.has_refs == 'true')
+        if: inputs.prewarm
         run: |
           t0=$(date +%s%3N)
           nix build --max-jobs 4 --cores 1 --no-link \
@@ -148,19 +123,11 @@ jobs:
       - name: ${{ inputs.group }}
         env:
           CI_JOBS: ${{ inputs.jobs }}
-          GATE_LABELS: ${{ inputs.gate-labels }}
-          PLAN_EXCLUDE_SUITE: ${{ inputs.plan-exclude-suite }}
-          PLAN_SUITE_COVERED: ${{ inputs.plan-suite-covered }}
+          REFS: ${{ inputs.refs }}
+          USE_REFS: ${{ inputs.use-refs }}
         run: |
-          if [ -n "${GATE_LABELS:-}" ]; then
-            extra=()
-            if [ "$PLAN_SUITE_COVERED" = "true" ]; then
-              extra+=(--without-suite-covered)
-            elif [ "$PLAN_EXCLUDE_SUITE" = "true" ]; then
-              extra+=(--without-suite)
-            fi
-            read -r -a labels <<< "$GATE_LABELS"
-            nix run .#ci -- run-plan "${extra[@]}" "${labels[@]}"
+          if [ "$USE_REFS" = "true" ]; then
+            nix run .#ci -- run-refs $REFS
           else
             nix run .#ci -- ${{ inputs.group }}
           fi
