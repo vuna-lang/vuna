@@ -380,9 +380,13 @@ prepareDecls decls0 = prepareDeclsWith [] decls0
 -- 接口摘要路径：本包的 record 语法降级需要**依赖包 record 头**参与字段访问/
 -- record 更新/模式降级的消解（依赖包只提供语法头，不精化）；auxDecls 是依赖模块的原始 decls。
 export prepareDeclsWith : List Decl -> List Decl -> Check (List RecordMeta, List Decl)
-prepareDeclsWith auxDecls decls0 =
+prepareDeclsWith auxDecls decls0 = prepareDeclsWithRecords (recordsOfDecls auxDecls) decls0
+
+-- | 只带记录元数据的版本：接口复用路径已经有 `miRecords`，不需要原始 decls。
+export prepareDeclsWithRecords : List RecordMeta -> List Decl -> Check (List RecordMeta, List Decl)
+prepareDeclsWithRecords auxRecords decls0 =
   let
-    records = append (recordsOfDecls auxDecls) (recordsOfDecls decls0)
+    records = append auxRecords (recordsOfDecls decls0)
   in Vuna.Compiler.Base.Common.bind (desugarRecords records decls0) (\ds => OkC (records, ds))
 
 -- 记录的构造子名：记录名本身。Elab 在值位置先查构造子表、类型位置走 globals
