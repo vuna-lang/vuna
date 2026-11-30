@@ -1,5 +1,5 @@
 open Vuna_runtime
-# 101 "Vuna/Ir/Represent.vuna"
+# 113 "Vuna/Ir/Represent.vuna"
 let rec v_allCatchAll = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (match (Vuna_dIr_dModel.v_irAltCtorOf dtb__0) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_allCatchAll dtb__1)
@@ -47,13 +47,23 @@ let rec v_representIr = (fun (mc0 : Vuna_dIr_dModel.t_IrShared) (mc1 : Vuna_dIr_
 ))
   | _ -> failwith "DT: impossible branch"
 ))
-# 83 "Vuna/Ir/Represent.vuna"
+# 85 "Vuna/Ir/Represent.vuna"
 and v_representCase = (fun (shared : Vuna_dIr_dModel.t_IrShared) (caseTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (resultTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (scrut : Vuna_dIr_dModel.t_Ir) (alts : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (let scrut2 = ((v_representIr shared) scrut) in (match alts with
   | B_dData_dList.C_List__x58__x58_ (dtb__64, dtb__65) -> (let nd_uscrut9 = (Vuna_dIr_dModel.v_irAltCtorOf dtb__64) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Vuna_dIr_dModel.C_Ir_IrCase (caseTy, resultTy, scrut2, ((B_dData_dList.v_map (v_representAltIr shared)) alts)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let nd_uscrut11 = caseTy in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (match dtb__66 with
-  | { B_dData_dPair.f_Pair_first = dtb__67; B_dData_dPair.f_Pair_second = dtb__68 } -> (match ((Vuna_dIr_dModel.v_irSharedUnboxedOf dtb__67) (shared).Vuna_dIr_dModel.f_IrShared_irSharedUnboxed) with
+  | Vuna_dIr_dModel.C_IrTy_IrTyData (dtb__67, dtb__68) -> (match ((Vuna_dIr_dModel.v_irSharedUnboxedOf dtb__67) (shared).Vuna_dIr_dModel.f_IrShared_irSharedUnboxed) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__69) -> (if (v_allCatchAll dtb__65) then (Vuna_dIr_dModel.C_Ir_IrLet ((Vuna_dIr_dModel.v_irAltBindersOf dtb__64), scrut2, ((v_representIr shared) (Vuna_dIr_dModel.v_irAltBodyOf dtb__64)))) else (Vuna_dIr_dModel.C_Ir_IrCase (caseTy, resultTy, scrut2, ((B_dData_dList.v_map (v_representAltIr shared)) alts))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Vuna_dIr_dModel.C_Ir_IrCase (caseTy, resultTy, scrut2, ((B_dData_dList.v_map (v_representAltIr shared)) alts)))
+  | _ -> failwith "DT: impossible branch"
+)
+  | _ -> (Vuna_dIr_dModel.C_Ir_IrCase (caseTy, resultTy, scrut2, ((B_dData_dList.v_map (v_representAltIr shared)) alts)))
+)
+  | _ -> (Vuna_dIr_dModel.C_Ir_IrCase (caseTy, resultTy, scrut2, ((B_dData_dList.v_map (v_representAltIr shared)) alts)))
+))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__70) -> (match dtb__70 with
+  | { B_dData_dPair.f_Pair_first = dtb__71; B_dData_dPair.f_Pair_second = dtb__72 } -> (match ((Vuna_dIr_dModel.v_irSharedUnboxedOf dtb__71) (shared).Vuna_dIr_dModel.f_IrShared_irSharedUnboxed) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__73) -> (if (v_allCatchAll dtb__65) then (Vuna_dIr_dModel.C_Ir_IrLet ((Vuna_dIr_dModel.v_irAltBindersOf dtb__64), scrut2, ((v_representIr shared) (Vuna_dIr_dModel.v_irAltBodyOf dtb__64)))) else (Vuna_dIr_dModel.C_Ir_IrCase (caseTy, resultTy, scrut2, ((B_dData_dList.v_map (v_representAltIr shared)) alts))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Vuna_dIr_dModel.C_Ir_IrCase (caseTy, resultTy, scrut2, ((B_dData_dList.v_map (v_representAltIr shared)) alts)))
   | _ -> failwith "DT: impossible branch"
 )
@@ -64,22 +74,22 @@ and v_representCase = (fun (shared : Vuna_dIr_dModel.t_IrShared) (caseTy : Vuna_
   | B_dData_dList.C_List_Nil -> (Vuna_dIr_dModel.C_Ir_IrCase (caseTy, resultTy, scrut2, B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 )))
-# 108 "Vuna/Ir/Represent.vuna"
+# 120 "Vuna/Ir/Represent.vuna"
 and v_representAlt = (fun (mc0 : Vuna_dIr_dModel.t_IrShared) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__70) -> (B_dData_dMaybe.C_Maybe_Just (((v_representAltIr mc0) dtb__70)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__74) -> (B_dData_dMaybe.C_Maybe_Just (((v_representAltIr mc0) dtb__74)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
-# 112 "Vuna/Ir/Represent.vuna"
+# 124 "Vuna/Ir/Represent.vuna"
 and v_representAltIr = (fun (mc0 : Vuna_dIr_dModel.t_IrShared) (mc1 : Vuna_dIr_dModel.t_IrAlt) -> (match mc1 with
-  | { Vuna_dIr_dModel.f_IrAlt_irAltCtor = dtb__71; Vuna_dIr_dModel.f_IrAlt_irAltBinders = dtb__72; Vuna_dIr_dModel.f_IrAlt_irAltBody = dtb__73 } -> { Vuna_dIr_dModel.f_IrAlt_irAltCtor = dtb__71; Vuna_dIr_dModel.f_IrAlt_irAltBinders = dtb__72; Vuna_dIr_dModel.f_IrAlt_irAltBody = ((v_representIr mc0) dtb__73) }
+  | { Vuna_dIr_dModel.f_IrAlt_irAltCtor = dtb__75; Vuna_dIr_dModel.f_IrAlt_irAltBinders = dtb__76; Vuna_dIr_dModel.f_IrAlt_irAltBody = dtb__77 } -> { Vuna_dIr_dModel.f_IrAlt_irAltCtor = dtb__75; Vuna_dIr_dModel.f_IrAlt_irAltBinders = dtb__76; Vuna_dIr_dModel.f_IrAlt_irAltBody = ((v_representIr mc0) dtb__77) }
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 27 "Vuna/Ir/Represent.vuna"
 let v_representDef = (fun (mc0 : Vuna_dIr_dModel.t_IrShared) (mc1 : Vuna_dIr_dModel.t_IrDef) -> (match mc1 with
-  | Vuna_dIr_dModel.C_IrDef_IrExternDef (dtb__74, dtb__75, dtb__76, dtb__77) -> mc1
-  | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__78, dtb__79, dtb__80, dtb__81, dtb__82, dtb__83, dtb__84, dtb__85) -> (Vuna_dIr_dModel.C_IrDef_IrDef (dtb__78, dtb__79, dtb__80, dtb__81, ((v_representIr mc0) dtb__82), dtb__83, dtb__84, dtb__85))
+  | Vuna_dIr_dModel.C_IrDef_IrExternDef (dtb__78, dtb__79, dtb__80, dtb__81) -> mc1
+  | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__82, dtb__83, dtb__84, dtb__85, dtb__86, dtb__87, dtb__88, dtb__89) -> (Vuna_dIr_dModel.C_IrDef_IrDef (dtb__82, dtb__83, dtb__84, dtb__85, ((v_representIr mc0) dtb__86), dtb__87, dtb__88, dtb__89))
   | _ -> failwith "DT: impossible branch"
 ))
 
