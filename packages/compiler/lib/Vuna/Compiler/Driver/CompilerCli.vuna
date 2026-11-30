@@ -16,6 +16,7 @@ import Vuna.Compiler.Loader.Closure
 import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Base.Diagnostics.Sink
 import Vuna.Compiler.Frontend.Packages.Pkg
+import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Target
 import Vuna.Compiler.Driver.TargetBuild
@@ -56,15 +57,7 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--targe
 compilerUsage : String -> String
 compilerUsage prog = "usage:\n${compilerUsageLines prog}"
 
--- 效果辅助：按顺序对每个元素执行动作（顺序与纯 `map` 一致，结果收集成 List）。
-mapEff : {r : Row} -> (a -> Eff r b) -> List a -> Eff r (List b)
-mapEff f [] = pure []
-mapEff f (x :: rest) =
-  do
-    y <- f x
-    ys <- mapEff f rest
-    pure (y :: ys)
-
+-- 效果辅助：`Base.Walk.mapEff`（工具链共用一份）。
 -- | CLI 辅助：runCompilerCli（参数/退出码约定见 tooling.md）。
 export runCompilerCli : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => List String -> Eff r Int
 runCompilerCli args = runCompilerCliFor "vuna" args

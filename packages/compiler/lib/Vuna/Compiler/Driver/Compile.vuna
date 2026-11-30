@@ -55,35 +55,10 @@ import Vuna.Compiler.Elab.Driver
 import Vuna.Compiler.Elab.Term
 
 -- ---------------------------------------------------------------
--- 效果辅助（本模块自用；顺序与纯 `map` / `concatMap` / `mapMaybe` 一致）
+-- 效果辅助
 -- ---------------------------------------------------------------
-mapEff : {r : Row} -> (a -> Eff r b) -> List a -> Eff r (List b)
-mapEff f [] = pure []
-mapEff f (x :: rest) =
-  do
-    y <- f x
-    ys <- mapEff f rest
-    pure (y :: ys)
-
-concatMapEff : {r : Row} -> (a -> Eff r (List b)) -> List a -> Eff r (List b)
-concatMapEff f [] = pure []
-concatMapEff f (x :: rest) =
-  do
-    xs <- f x
-    ys <- concatMapEff f rest
-    pure (append xs ys)
-
-mapMaybeEff : {r : Row} -> (a -> Eff r (Maybe b)) -> List a -> Eff r (List b)
-mapMaybeEff f [] = pure []
-mapMaybeEff f (x :: rest) =
-  do
-    y <- f x
-    ys <- mapMaybeEff f rest
-    pure (
-        case y of
-          Just v => v :: ys
-          Nothing => ys
-      )
+-- 「逐项执行并收集 / 拼接」是 `Base.Walk` 的三个 Eff 列表工具（`mapEff` / `mapMaybeEff` /
+-- `concatMapEff`）；这里不再各留一份同形实现。
 
 -- 包级 check：可执行包检查 app/Main.vuna；库包检查 [export].modules。
 -- `wantWarnings` = 调用方要 warning（`-W` / `--deny-warnings`）。干净模块复用会跳过精化、
@@ -348,22 +323,6 @@ copyFfiFiles ctxDir outDir =
       else
         pure []
 
--- loadPackage + compileToDir：给定包目录的代码生成（seed rotation / 测试用）。
-export buildSplit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (Check Int)
-buildSplit dir outDir =
-  do
-    pkgR <- loadPackage dir
-    case pkgR of
-      ErrC e => pure (ErrC e)
-      OkC pkg =>
-        do
-          r <- compileToDir (packageContext pkg) (packageEntry pkg) True outDir
-          pure (
-              case r of
-                ErrC e => ErrC e
-                OkC p => OkC (firstOf p)
-            )
-
 -- ---------------------------------------------------------------
 -- build meta（确定性、无绝对路径/时间戳）
 --
@@ -387,11 +346,6 @@ textHash s = Vuna.Compiler.Base.Hash.contentKey s
 -- env/stat 是宿主动作，显式 `Eff r`。
 compilerFingerprint : Member nFs FsOp r, Member nEnv EnvOp r => Eff r Int
 compilerFingerprint = compilerFingerprintEff
-
--- 缓存根：与对象库同一棵树（`storeRootEff`）。split / unit / 会话索引都落在这里，
--- 这样 GC / roots 只需要认识一个根。
-cacheBase : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Eff r String
-cacheBase = storeRootReadyEff
 
 -- 目录遍历（模块根内的 .vuna）。`.gitignore` 与包内容跳过名单同一份
 -- （`Packages.Source`），避免「什么算包内容」出现两套规则。
@@ -545,15 +499,6 @@ joinJsonList [] = ""
 joinJsonList [x] = x
 joinJsonList (x :: rest) = "${x},${joinJsonList rest}"
 
--- 路径最后一段（`splitPath` 按第一个 `/` 切，不适合取 basename）。
--- 输入是反向字符流；acc 里已是原顺序的最后一段字符，直接 strPack。
-lastSegmentRev : List Int -> List Int -> String
-lastSegmentRev [] acc = strPack acc
-lastSegmentRev (c :: rest) acc = if c == 47 then strPack acc else lastSegmentRev rest (c :: acc)
-
-lastSegment : String -> String
-lastSegment path = lastSegmentRev (reverse (strUnpack path)) []
-
 -- `compiler` 段是**二进制身份**（`cache-tag`）：同版本不同二进制必须换 meta，
 -- 否则长期保留的 `.output` 会被误判「新鲜」。`sources` / `dependencies` 已按名排序，
 -- 摘要与 JSON 都不依赖宿主目录枚举顺序。
@@ -565,7 +510,7 @@ buildMetaText ctx entry linked =
     compiler <- cacheTagEff
     let
       manifestHash = textHash (manifestSemanticText ctx.contextPackage)
-      entryName = lastSegment entry
+      entryName = baseName entry
       linkedText = if linked then "true" else "false"
     in do
       pure "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"linked\":${linkedText},\"closure\":${closureHashOf sources 0},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
@@ -605,13 +550,6 @@ runBuildScript dir out name =
     code <- processRunIn dir ["sh", "build.sh", out]
     pure
       (if code == 0 then OkC 0 else err "build: ${name}: sh build.sh ${out} failed in ${dir} (exit ${code})")
-
--- 项目身份：**规范化绝对包目录**的摘要。roots 按项目分目录，项目只追加自己关心的摘要。
-export projectIdOf : Member nEnv EnvOp r => PackageContext -> Eff r String
-projectIdOf ctx =
-  do
-    abs <- absolutePath (contextDir ctx)
-    pure (projectIdAddrOf abs)
 
 -- ---------------------------------------------------------------
 -- 清单的**语义**投影（缓存身份）
@@ -661,9 +599,6 @@ collectDepPackages seen (p :: rest) =
 -- | 直接依赖的投影：单 clause 构造子模式是结构子项，终止性判据直接认。
 depPackagesOf : Package -> List Package
 depPackagesOf (Package _ ds _) = ds
-
-sameNameSet : List String -> List String -> Bool
-sameNameSet a b = length a == length b && allNamesIn a b && allNamesIn b a
 
 allNamesIn : List String -> List String -> Bool
 allNamesIn [] _ = True
@@ -1146,10 +1081,6 @@ closureOrderLess a b =
     ka = contentKey (closureName a)
     kb = contentKey (closureName b)
   in if ka /= kb then ka < kb else closureName a <= closureName b
-
--- | 依赖模块接口的确定性顺序；不依赖加载/缓存路径。
-orderClosureMods : List ClosureMod -> List ClosureMod
-orderClosureMods mods = Sort.sortBy closureOrderLess mods
 
 closurePairLess : (ClosureMod, ModuleIface) -> (ClosureMod, ModuleIface) -> Bool
 closurePairLess a b = closureOrderLess (firstOf a) (firstOf b)
@@ -1964,17 +1895,6 @@ ownInfoOf m =
     mtime <- fmap (fromMaybe 0) (fsFileMtime abs)
     size <- fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize abs)
     pure (m.cmName, SourceInfo abs m.cmSrc mtime size)
-
--- | 干净模块的 `miSource` 来自磁盘接口记录（可能是上一次以相对/绝对不同写法 check 时写入的
--- 路径）。复用时必须换成本次上下文的路径，否则相对/绝对入口交替会算出空路径而整包跳过写。
-resyncCleanSources : List (String, SourceInfo) -> List ModuleIface -> List ModuleIface
-resyncCleanSources sources clean =
-  map (
-      \m =>
-        case lookupPair (miNameOf m) sources of
-          Just si => ModuleIface (miNameOf m) (miPackageOf m) si (miIfaceHashOf m) (miDepHashesOf m) (miImportsOf m) (miImplicitImportsOf m) (miExportsOf m) (miFixitiesOf m) (miDeclsOf m) (miRecordsOf m) (miPreparedOf m) (miCachedOf m) (miDefLocsOf m)
-          Nothing => m
-    ) clean
 
 -- 只有「声明了导出模块的包」才写接口对象。
 --
