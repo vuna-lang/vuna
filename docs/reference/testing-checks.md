@@ -100,6 +100,7 @@ main。main push 仍跑完整 gate 作为合并后兜底，定时 `suite` 继续
 
 `CI_JOBS` 控制 `nix build` 的并行度：`pr` / `deep` 用默认 2（`--cores` 为核数/2），
 `suite` / `browser` / `backends` / `native` 用 1，把 runner 的 4 核全给单个 derivation。
+`gates` 的计划非空时也会先按 4 并发预热工具链（计划为空则跳过，不为纯文档 / CI 改动付整条链）。
 
 保存前还有一个 `Drop builder lock files` 步：Nix 在 store 里留下 `<out>.lock`
 （root 0600），非 root 的 tar 读不动会让整次保存失败。
