@@ -4307,7 +4307,9 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
           _ => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_int")]
       else
         []
-    exitInstrs = [IMov (OpReg Rax) (OpImm 60), IMov (OpReg Rdi) (OpImm 0), ISyscall]
+    -- 退出用 `exit_group`（231），不是 `exit`（60）：后者只结束当前线程，
+    -- 有任何常驻线程（GC worker）时进程会挂住。OCaml 侧同一语义。
+    exitInstrs = [IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 0), ISyscall]
   in NativeFunc
     nativeEntryLabel
     0
