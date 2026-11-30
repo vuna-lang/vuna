@@ -267,7 +267,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 旧二进制或别的产物（例如 `vuna-wasm-browser`）：
 
 ```console
-d=$(mktemp -d); VUNA_STORE="$d/store" ./result/bin/vuna dev obs run --level 1 --sample cpu \
+d=$(mktemp -d); VUNA_PKG_STATE="$d/store" ./result/bin/vuna dev obs run --level 1 --sample cpu \
   --interval 500 --out "$d/tool.jsonl" -- ./result/bin/vuna check packages/compiler
 ./result/bin/vuna dev obs convert --to cpuprofile --out "$d/tool.cpuprofile" "$d/tool.jsonl"
 ```

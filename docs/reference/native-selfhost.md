@@ -91,7 +91,7 @@ CI 的 PR 增量档（`checks.vuna-native-conformance-pr`）设 `all`：在编�
 
 ## 4. 当前读数
 
-口径：12 核 / 27 GiB Linux，**全冷**（每项独立 `VUNA_STORE` + 独立 `VUNA_PKG_STATE`，
+口径：12 核 / 27 GiB Linux，**全冷**（每项独立 `VUNA_PKG_STATE` + 独立 `VUNA_PKG_STATE`，
 `VUNA_OBS=0`、`VUNA_LOG` 未设）；native 列取自 `.#vuna-native`（`vuna-native check <pkg>`），
 OCaml 列取自同源码的 `.#vuna`（`vuna check <pkg>`）。两列**同一窗口交替**测量，
 单独进程、无并行。绝对值随机器与源码规模变化，**跨机器只比 native / OCaml 比值**。

@@ -12,7 +12,7 @@ worker 与 case 共享；只有断言缓存布局 / GC / 冷命中的用例显�
 
 suite 按包拆成独立文件（`packages/<owner>/test/suite.toml`），`test/suite.toml` 只是 driver
 清单：`vuna dev suite --all` 逐份调用。**分批调用不改变 store 语义**——调用方（`vuna-run-tests`
-/ CI check）预热一次并导出同一个 `VUNA_STORE`，各 suite 只做本包的发现与调度；每个 suite
+/ CI check）预热一次并导出同一个 `VUNA_PKG_STATE`，各 suite 只做本包的发现与调度；每个 suite
 自己的 `min_cases` 兜住「整族消失」，driver 清单兜住「整个 suite 没被调用」。
 
 冷启动重复劳动的代价是为什么共享的根据：每个 worker 各跑一次 `vuna check packages/base`
@@ -22,30 +22,29 @@ suite 按包拆成独立文件（`packages/<owner>/test/suite.toml`），`test/s
 ## 2. 形态：Test-as-Store-Client
 
 ```text
-                    ~/.vuna/test-store（测试专用根；VUNA_STORE 可覆盖）
-   <pkg>/.vuna/iface      roots/<project>/<digest>
+        VUNA_PKG_STATE（一次 run 一个目录；默认 ~/.vuna/test-state）
+                          iface/<addr>
                               ▲
         ┌─────────────────────┴──────────────────────┐
-        │ test scheduler：父进程解析 store、预热一次  │
+        │ test scheduler：父进程解析状态、预热一次   │
         │ worker/case 共享；仅 tagged case 隔离      │
         └───────┬───────────────────────┬────────────┘
                 │                       │
    golden/error/check 语义 case      steps 工具/仓库 case
-   每次都真正执行，不落 verdict     共享 store；长 case 拆分/并行
-   共享 store（模块接口命中）       只有 store 语义用例用私有 store
+   每次都真正执行，不落 verdict     共享包状态；长 case 拆分/并行
+   共享包状态（模块接口命中）       只有状态语义用例用私有目录
 ```
 
 ### 2.1 共享规则
 
-1. **一次 run 一个 store root**：默认 `~/.vuna/test-store`（测试专用，不与开发缓存共用；`nix run .#vuna-run-tests` 导出，
-   `nix run .#vuna-run-tests`、CI check 各自导出；`VUNA_STORE` 可覆盖）。父进程解析一次，
-   所有 worker/case 继承同一路径。模块接口落在 `<pkg>/.vuna/iface`；runner 入口同时导出
-   `VUNA_PKG_STATE`（默认 `$VUNA_STORE/state`），让 warmup 子进程与父进程的进程内会话读同一份目录。
+1. **一次 run 一个包状态目录**：默认 `~/.vuna/test-state`（测试专用，不与开发缓存共用；
+   `nix run .#vuna-run-tests` 导出）。父进程解析一次，所有 worker/case 继承同一路径；
+   模块接口落在 `VUNA_PKG_STATE/iface`。
 2. **父进程只预热一次**：`vuna check packages/base`（需要时 `check .`）；worker 不各自 warmup。
-3. **默认共享，隔离显式**：steps 文件头写 `# store-isolated` 的 case 用 `${caseTmp}/store`；
+3. **默认共享，隔离显式**：steps 文件头写 `# store-isolated` 的 case 用 `${caseTmp}/state`；
    其余共享。断言缓存布局、GC、冷命中、只读语义的用例必须隔离。
 4. **没有结果判定缓存**：golden / error / steps 每次都真正执行；真正的冷跑仍用显式空
-   `VUNA_STORE`（对象库本身有模块接口缓存，不能靠它"假装冷"）。
+   `VUNA_PKG_STATE`（包状态本身有模块接口缓存，不能靠它"假装冷"）。
 
 ### 2.2 为什么可以共用
 
@@ -136,7 +135,7 @@ suite），长 case 的根因是冷编译而不是断言数量，所以拆 case 
 
 ## 6. CI
 
-- 每个 check 用私有对象库（`mktemp -d` 的 `VUNA_STORE`），父进程预热一次、worker/case 共享；
+- 每个 check 用私有包状态（`mktemp -d` 的 `VUNA_PKG_STATE`），父进程预热一次、worker/case 共享；
   Nix store cache 只负责第三方工具闭包。
 - store cache 只存「跨 commit 稳定」的第三方工具闭包（`.#ci-deps`，实测 1.3G nar / 149
   路径），不存本 commit 的 `vuna` 产物：Nix 是内容寻址的，改一行源码就换一批 store
@@ -173,7 +172,7 @@ suite），长 case 的根因是冷编译而不是断言数量，所以拆 case 
 
 - 同一 store 连续 `check packages/compiler`：第二次 `cache-path=summary`、`iface-write=0/N`、< 100 ms。
 - 单 dt golden case：< 2 s；单 suite 的 steps 层：< 60 s；全量 suite（4 分片）：< 2 min。
-- 测量必须在静默树上重录，记录 HEAD、CPU、`VUNA_STORE` 是否为空、`--cache-dir`。
+- 测量必须在静默树上重录，记录 HEAD、CPU、`VUNA_PKG_STATE` 是否为空、`--cache-dir`。
 
 ## 相关阅读
 

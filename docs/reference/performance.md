@@ -12,8 +12,8 @@
 进程；`vuna build` 读数**包含** `build.sh` 按直接依赖分层的层内并行，`check` / `compile`
 读数不含编译并行——workspace check 的成员并行见下文；读数随机器与版本变化）。
 
-下表是**热 store** 口径（默认根 `~/.vuna/store` 已预热，即日常迭代实际感知的耗时）；**空
-`VUNA_STORE` 的冷读数差一个数量级，见紧接着的小节**。当前读数（已含本节末尾的四处
+下表是**热状态** 口径（工作树包内 `.vuna` 已预热，即日常迭代实际感知的耗时）；**空
+`VUNA_PKG_STATE` 的冷读数差一个数量级，见紧接着的小节**。当前读数（已含本节末尾的四处
 修复）：
 
 | 命令 | 当前（热 store） |
@@ -187,8 +187,8 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 
 ### 冷 / 热必须分开报
 
-§1 的「典型值」是**热 store** 口径（默认根 `~/.vuna/store` 已预热），同一源码在**空
-`VUNA_STORE`** 上会差一个数量级。同机（16 核，`nix build .#vuna` 产物，单进程，
+§1 的「典型值」是**热状态** 口径（工作树包内 `.vuna` 已预热），同一源码在**空
+`VUNA_PKG_STATE`** 上会差一个数量级。同机（16 核，`nix build .#vuna` 产物，单进程，
 `VUNA_LOG=off`、`VUNA_OBS=0`）：
 
 | 命令 | 冷（空 store，修前） | 冷（空 store，修后） | 热（同 store 第二遍） |
@@ -274,7 +274,7 @@ vuna dev obs convert --to folded --out f.folded trace/*.jsonl   # 火焰图
 ### 5.1 单文件 `check`（全量精化路径）
 
 同一形状定义（`fi : Int` / `fi = i`，包上下文只依赖 `vuna-base`）随定义数 n 的墙钟。
-口径必须在**每档独立空 store**上量（`VUNA_STORE=$(mktemp -d)`；入库的
+口径必须在**每档独立空 store**上量（`VUNA_PKG_STATE=$(mktemp -d)`；入库的
 `compiler-growth.sh` 现已自己隔离 store，但本地手测仍要显式给，见 §1 的「冷 / 热必须分开报」）：
 
 | n | 修前（空 store，2 次取小） | 修后 | 修后 / 翻倍 |

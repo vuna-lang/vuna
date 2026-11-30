@@ -26,7 +26,7 @@ $ eval "$(nix/tools/dev-loop.sh --print-env)"       # 进子 shell 手工反复�
 ```
 
 - `-p/--pkg` 可重复；短名 `cli` / `toolchain` / `dev` / `web` / `native` / `wasm` / `compiler`。
-- 对象库沿用宿主 `~/.vuna/store`（`VUNA_STORE` 覆盖），依赖包按接口复用；`--no-build` 只组装环境。
+- 对象库沿用宿主 `~/.vuna/store`（`VUNA_PKG_STATE` 覆盖），依赖包按接口复用；`--no-build` 只组装环境。
 - 构建和执行固定用同一个 stage 1 编译器（路径缓存在 `.local/dev-loop/compiler`）；要试刚
   编出的工作树编译器，用 `--compiler packages/compiler/.output/bin/vuna-compiler`。
 - 换分支 / rebase 后旧编译器可能读不懂新源码：删 `.local/dev-loop/compiler` 重新取 stage 1。

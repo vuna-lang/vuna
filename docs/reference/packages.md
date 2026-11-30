@@ -87,17 +87,16 @@
   - `vuna doc [--check] [--package NAME] [DIR [OUT]]`：扫描 `lib/` 生成**单文件交互 HTML**
     API 文档（默认 `DIR/docs/api.html`，gitignored；workspace 根含所有成员包）；`--check`
     报告缺失 docstring 的顶层导出项；docstring / 搜索框 / 类型检索见 [api-docs.md](api-docs.md)；
-  - `vuna deps fetch [--locked] [DIR]`：把不可变源依赖（`git` + `rev`、`url`）取到持久 store；
+  - `vuna deps fetch [--locked] [DIR]`：把不可变源依赖（`git` + `rev`、`url`）物化到项目内 `.vuna/packages`；
     `path` 依赖只校验摘要。`--locked` 不联网、只校验已物化。`check`/`build` 永不取包，
     缺对象报 `PKG_NotMaterialized`。布局与失败模式见 [package-store.md](package-store.md)；
   - `vuna deps add <name>[@<version>] [DIR]`：查 `[registry].index`（目录 / `file://` / `http(s)://`），
     按版本解析出 `(源, hash)`，写回 `[dependencies]` 的内联表行并自动 fetch；
     `--dry-run` 只打印，`--no-fetch` 只改 manifest。索引是便利层，不是身份真源；
-  - `vuna store clean [--store] [--packages] [--gc] [--all] [--dry-run] [DIR]`：一个 store 根、
-    两类生命周期——`--store` 清遗留缓存族（旧 `objects/module-iface`，
-    并清掉遗留的 `views/`），`--packages` 清包对象族（`objects/pkg` + `pkgs` + `tmp`），`--gc` 只删未被
-    工作区/项目 roots 引用的包对象，`--all` 两者都清；不带 flag 时只清缓存族。没有树内
-    `*.iface`，也没有 `--iface`。见 [cache.md](cache.md) / [package-store.md](package-store.md)；
+  - `vuna store clean [--gc] [--dry-run] [DIR]`：清当前项目 `.vuna/packages` 的包对象族
+    （`objects/pkg` + `pkgs` + `tmp`）；`--gc` 只删当前 workspace 依赖声明之外的对象。
+    编译器包状态 `.vuna/iface` 不受影响。见 [cache.md](cache.md) /
+    [package-store.md](package-store.md)；
   - `vuna map` / `vuna map find <Module.name>` / `vuna map impact
     <Module.name>` / `vuna api <Module.name>`：`Vuna.Index` 的源码符号索引，用于定位定义、
     引用者与建议测试标签；索引每次调用在进程内重建（不落对象库），refs 带行 / 列位置，
@@ -148,7 +147,7 @@ path = "../greet"
 | 源 | 必填 | 语义 |
 | --- | --- | --- |
 | `path = "相对路径"` | 无 `hash`（可写，写了就校验） | 工作树共变的**可变输入**；不复制、不写 store |
-| `git = url` + `rev = commit` | `hash = "sha256:<64hex>"` | 不可变源；`vuna deps fetch` 取到持久 store |
+| `git = url` + `rev = commit` | `hash = "sha256:<64hex>"` | 不可变源；`vuna deps fetch` 物化到项目内 `.vuna/packages` |
 | `url = "..."` | `hash = ...` | URL 直指 `pkg-source 1` 对象文件（不是 tarball） |
 | 任意源 | 可选 `identity = "sha256:<64hex>"` | 语义身份（`identityHash`）；fetch/check 校验，不替代内容完整性 |
 | 任意源 | — | 出处：声明的源文本（`git:<url>@<rev>` / `url:<u>`）必须出现在 store 物化视图的 `.origin` 里，否则 `PKG_ProvenanceMismatch` |
@@ -272,9 +271,9 @@ modules = ["My.Lib", "My.Lib.Internal"]
 | `vuna search [--type|--name|--doc] ... <query...>` | 名称 / docstring / 类型检索（Hoogle 式打分；`--json`） |
 | `vuna map` / `vuna map find` / `vuna map impact` | 源码符号索引（parse 级、每次重建；定义、引用位置、建议测试） |
 | `vuna api <Module.name>` | 某模块的签名面（含 docstring 与行号） |
-| `vuna deps fetch [--locked] [DIR]` | 取不可变源依赖到持久 store；`--locked` 只校验不联网 |
+| `vuna deps fetch [--locked] [DIR]` | 取不可变源依赖到项目内 `.vuna/packages`；`--locked` 只校验不联网 |
 | `vuna deps add <name>[@<version>] [DIR]` | 查 `[registry].index` → 写回 `[dependencies]` 并取包（`--dry-run` / `--no-fetch`） |
-| `vuna store clean [--store] [--packages] [--gc] [--all] [--dry-run] [DIR]` | 清缓存族 / 包对象族（`--gc` 只删未引用包对象） |
+| `vuna store clean [--gc] [--dry-run] [DIR]` | 清项目包对象族（`--gc` 只删未引用对象） |
 | `vuna dev errors gen [ROOT]` | 生成错误码文档（默认 `docs/.generated/errors.md`） |
 | `vuna version`, `vuna --version` | 版本 |
 | `vuna help`, `vuna -h` | 用法 |

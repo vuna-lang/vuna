@@ -100,7 +100,7 @@ cost ≈ 0.80 ms/MB(live) + 0.23 ms/MB(mapped)
   `invalid IR payload`。二分：`48e7276` 10/10 通过 → `ed351eb`（终止性遍历收敛，改变
   分配形状）10/12 失败。
 - 复现口径（**两者缺一，失败率就掉到 0**）：走 `backend-check --scope parity`（含
-  `compile` + `cc`，与门禁同一条命令）、**共享 `VUNA_STORE` / `VUNA_PKG_STATE`**、
+  `compile` + `cc`，与门禁同一条命令）、**共享 `VUNA_PKG_STATE` / `VUNA_PKG_STATE`**、
   输出目录名逐轮递增长度。
 
 判决矩阵（每格 12–32 轮，`distinct=1 failed=0` 才算通过）：
@@ -180,7 +180,7 @@ L0a + L0c 之后，小输入在 `GC_STRESS` 下是通过的：一个 `main = 42`
 所以回收时机跟着「第几次分配」走，而不是跟着堆增长走。固定种子让同一输入可复现；
 `GC_LOG` 的 `gc n=` 行数就是采样到的回收次数。
 
-验收读数（gh#312）：独立 `VUNA_STORE`、全冷，`VUNA_NATIVE_GC_STRESS=1024 result-native/bin/vuna-native
+验收读数（gh#312）：独立 `VUNA_PKG_STATE`、全冷，`VUNA_NATIVE_GC_STRESS=1024 result-native/bin/vuna-native
 check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次分配也仍是逐条旧语义，
 105d 的 9z / 9aa1 / 9aa15 / 9aa2 / 9ab 各步不变。
 
