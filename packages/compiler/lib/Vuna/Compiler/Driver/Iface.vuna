@@ -851,7 +851,7 @@ coverageResult oi ourNames inherited ifaces prog =
 export ifaceOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ModuleIface -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ModuleIface)
 ifaceOfPackage pkg sources knownDeps inherited clean modules entryDecls prog norm =
   let
-    ourModules = reverse (filter (\m => modulePackageOf m == pkg) modules)
+    ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (\m => (moduleNameOf m, moduleDeclsOf m)) modules
     meta = splitMetaOf declModules entryDecls
     oi = ownerIndexOf meta (dtProgDatas prog)
@@ -902,7 +902,7 @@ allOwnedPresent oi inherited name (a :: rest) present =
 export ifaceOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ModuleIface -> List Module -> List Decl -> DtProgram -> (String -> String) -> String -> Check ModuleIface
 ifaceOfModule pkg si knownDeps inherited clean modules entryDecls prog norm name =
   let
-    ourModules = reverse (filter (\m => modulePackageOf m == pkg) modules)
+    ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (\m => (moduleNameOf m, moduleDeclsOf m)) modules
     meta = splitMetaOf declModules entryDecls
     oi = ownerIndexOf meta (dtProgDatas prog)
