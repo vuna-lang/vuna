@@ -37,7 +37,24 @@ flattenConApp t =
       case head of
         TCon c cargs => Just (c, append cargs args)
         TMk c cargs => Just (c, append cargs args)
-        _ => Nothing
+        TVar _ _ _ => Nothing
+        TMeta _ => Nothing
+        TGlobal _ => Nothing
+        TType _ => Nothing
+        TPi _ _ _ _ _ => Nothing
+        TLam _ _ _ _ _ => Nothing
+        TApp _ _ _ => Nothing
+        TCon _ _ => Nothing
+        TMk _ _ => Nothing
+        TCase _ _ => Nothing
+        TProj _ _ _ _ _ => Nothing
+        TRecUpd _ _ _ _ _ => Nothing
+        TInt _ => Nothing
+        TStr _ => Nothing
+        TBool _ => Nothing
+        TIf _ _ _ => Nothing
+        TFloat _ => Nothing
+        TRecord _ _ => Nothing
 
 -- | 应用脊展平：`TApp (TApp f a) b` → `(f, [a, b])`（一次线性累积，保持原序）。
 export flattenAppSpine : Term -> (Term, List (Term, Rig))

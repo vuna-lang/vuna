@@ -123,7 +123,14 @@ ctorCandsOf (d :: rest) =
     DData dname params kind ctors derivings viaField repr lin sp =>
       append (map (\c => (ctorName c, "${dname}.${ctorName c}")) ctors) (ctorCandsOf rest)
     DRecord dname params fields derivings viaField repr lin sp => (dname, dname) :: ctorCandsOf rest
-    _ => ctorCandsOf rest
+    DData _ _ _ _ _ _ _ _ _ => ctorCandsOf rest
+    DAxiom _ _ _ => ctorCandsOf rest
+    DExtern _ _ _ _ => ctorCandsOf rest
+    DSig _ _ _ _ => ctorCandsOf rest
+    DFun _ _ _ _ => ctorCandsOf rest
+    DRecord _ _ _ _ _ _ _ _ => ctorCandsOf rest
+    DTrait _ _ _ _ _ => ctorCandsOf rest
+    DInstance _ _ _ _ => ctorCandsOf rest
 
 -- | 解析期命名空间（`release` 决定 assert/todo 拒绝检查是否生效；
 -- `modules` 用来建「模块名 → 模块」表，解析每个引用时不再线性扫模块表；
@@ -366,7 +373,14 @@ ctorTargetInDecls mname famTarget base (d :: rest) =
         Just (mangle mname dname)
       else
         ctorTargetInDecls mname famTarget base rest
-    _ => ctorTargetInDecls mname famTarget base rest
+    DData _ _ _ _ _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DAxiom _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DExtern _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DSig _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DRecord _ _ _ _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DTrait _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DInstance _ _ _ _ => ctorTargetInDecls mname famTarget base rest
 
 -- | 构造子列表里是否有该短名。
 anyCtorNamed : String -> List Ctor -> Bool
@@ -1358,7 +1372,21 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       EApp fn args sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound fn) (\fn2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\dtv => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dtv) args) (\args2 => OkC (EApp fn2 args2 sp)))
       -- 同上——只做结构递归，允许与否交给下游检查器。
       EPi name implicit qty dom cod sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
-      _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EVar _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EInt _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EStr _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      ELam _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EApp _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EPi _ _ _ _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      ELet _ _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      ECase _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EIf _ _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EField _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      ERecord _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      ERecUpdate _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EDo _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EInterp _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      EFloat _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
 
 resolveTypeTopName : String -> String -> String -> Check String
 resolveTypeTopName label prefix name =

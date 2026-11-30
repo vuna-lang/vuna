@@ -97,7 +97,20 @@ idxNatDepthNear v =
           NGlobal g sp => idxNatDepthOfList sp
           NVar name lvl sp => idxNatDepthOfList sp
       VApp f a => if idxIsNatHead a then idxNatPrefixDepth a else 0
-      _ => 0
+      VType _ => 0
+      VPi _ _ _ _ _ => 0
+      VLam _ _ _ => 0
+      VNeutral _ => 0
+      VMeta _ _ => 0
+      VApp _ _ => 0
+      VCon _ _ => 0
+      VCase _ _ => 0
+      VProj _ _ _ _ _ => 0
+      VInt _ => 0
+      VStr _ => 0
+      VBool _ => 0
+      VIf _ _ _ => 0
+      VFloat _ => 0
 
 idxIsNatHead : Value -> Bool
 idxIsNatHead (VCon c _) = idxIsNatCtor c
@@ -139,7 +152,20 @@ idxNatPrefixGo fuel v =
               0
           _ => 0
       VApp f a => if idxIsNatSuccHead f then 1 + idxNatPrefixGo (fuel - 1) a else 0
-      _ => 0
+      VType _ => 0
+      VPi _ _ _ _ _ => 0
+      VLam _ _ _ => 0
+      VNeutral _ => 0
+      VMeta _ _ => 0
+      VApp _ _ => 0
+      VCon _ _ => 0
+      VCase _ _ => 0
+      VProj _ _ _ _ _ => 0
+      VInt _ => 0
+      VStr _ => 0
+      VBool _ => 0
+      VIf _ _ _ => 0
+      VFloat _ => 0
 
 idxIsNatSuccHead : Value -> Bool
 idxIsNatSuccHead (VCon c _) = c == natSuccCtor
@@ -252,7 +278,20 @@ unifyIdxRigid ec acc depth fuel a b =
         case b of
           VBool y => if x == y then OkC acc else unifyErr
           _ => unifyErr
-      _ => unifyIdxConv ec acc depth a b
+      VType _ => unifyIdxConv ec acc depth a b
+      VPi _ _ _ _ _ => unifyIdxConv ec acc depth a b
+      VLam _ _ _ => unifyIdxConv ec acc depth a b
+      VNeutral _ => unifyIdxConv ec acc depth a b
+      VMeta _ _ => unifyIdxConv ec acc depth a b
+      VApp _ _ => unifyIdxConv ec acc depth a b
+      VCon _ _ => unifyIdxConv ec acc depth a b
+      VCase _ _ => unifyIdxConv ec acc depth a b
+      VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
+      VInt _ => unifyIdxConv ec acc depth a b
+      VStr _ => unifyIdxConv ec acc depth a b
+      VBool _ => unifyIdxConv ec acc depth a b
+      VIf _ _ _ => unifyIdxConv ec acc depth a b
+      VFloat _ => unifyIdxConv ec acc depth a b
 
 -- conv 回落：只判定相等（索引里的 meta 求解读由 conv 的解表负责）。
 export unifyIdxConv : Ec -> List (Int, Value) -> Int -> Value -> Value -> Check (List (Int, Value))
@@ -442,7 +481,13 @@ bindCtorGo cname fields ctx ty subpats acc =
             case p of
               PVar pname psp => bindCtorField cname (drop 1 fields) ctx rig domVal cod pname (spanAtName pname (nodeRefSpan psp)) rest acc
               PWild psp => bindCtorField cname (drop 1 fields) ctx rig domVal cod "_" (nodeRefSpan psp) rest acc
-              _ => tcErr0 (patSpan p) NestedPatterns
+              PVar _ _ => tcErr0 (patSpan p) NestedPatterns
+              PAs _ _ _ => tcErr0 (patSpan p) NestedPatterns
+              PWild _ => tcErr0 (patSpan p) NestedPatterns
+              PCon _ _ _ => tcErr0 (patSpan p) NestedPatterns
+              PInt _ _ => tcErr0 (patSpan p) NestedPatterns
+              PStr _ _ => tcErr0 (patSpan p) NestedPatterns
+              PRecord _ _ _ => tcErr0 (patSpan p) NestedPatterns
     _ => OkC (ctx, reverse acc, subpats)
 
 -- | 构造子 telescope 的显式字段名（隐式 binder 不算模式实参）。
@@ -623,7 +668,13 @@ hasLitHead ((pat, body) :: rest) =
   case pat of
     PInt n psp => True
     PStr s psp => True
-    _ => hasLitHead rest
+    PVar _ _ => hasLitHead rest
+    PAs _ _ _ => hasLitHead rest
+    PWild _ => hasLitHead rest
+    PCon _ _ _ => hasLitHead rest
+    PInt _ _ => hasLitHead rest
+    PStr _ _ => hasLitHead rest
+    PRecord _ _ _ => hasLitHead rest
 
 -- ---------------------------------------------------------------
 -- 模式辅助（覆盖面 / 矩阵降级判定）
@@ -641,7 +692,13 @@ hasCatchAll ((pat, body) :: rest) =
   case pat of
     PVar name psp => True
     PWild psp => True
-    _ => hasCatchAll rest
+    PVar _ _ => hasCatchAll rest
+    PAs _ _ _ => hasCatchAll rest
+    PWild _ => hasCatchAll rest
+    PCon _ _ _ => hasCatchAll rest
+    PInt _ _ => hasCatchAll rest
+    PStr _ _ => hasCatchAll rest
+    PRecord _ _ _ => hasCatchAll rest
 
 -- 重复名判定统一用 `Base.Data.List.hasDupNames`（本模块曾有一份逐字相同的私有实现）。
 -- 带**嵌套模式**的 case（`[y]` = `Cons y Nil`）走 `Elab.Match` 的模式矩阵降级：
@@ -662,7 +719,13 @@ anyNestedArg (a :: rest) =
   case a of
     PVar n psp => anyNestedArg rest
     PWild psp => anyNestedArg rest
-    _ => True
+    PVar _ _ => True
+    PAs _ _ _ => True
+    PWild _ => True
+    PCon _ _ _ => True
+    PInt _ _ => True
+    PStr _ _ => True
+    PRecord _ _ _ => True
 
 -- ---------------------------------------------------------------
 -- 覆盖率

@@ -624,7 +624,31 @@ runGo fuel st c =
     case c of
       MkDone v => v
       MkSeed _ c1 => runGo (fuel - 1) st c1
-      _ =>
+      MkApply _ _ =>
+        case step fuel st c of
+          (st1, c1) => runGo (fuel - 1) st1 c1
+      MkPerform _ _ _ _ =>
+        case step fuel st c of
+          (st1, c1) => runGo (fuel - 1) st1 c1
+      MkHandle _ _ _ _ _ _ =>
+        case step fuel st c of
+          (st1, c1) => runGo (fuel - 1) st1 c1
+      MkSelf _ _ =>
+        case step fuel st c of
+          (st1, c1) => runGo (fuel - 1) st1 c1
+      MkPushCleanup _ _ =>
+        case step fuel st c of
+          (st1, c1) => runGo (fuel - 1) st1 c1
+      MkPopCleanup _ =>
+        case step fuel st c of
+          (st1, c1) => runGo (fuel - 1) st1 c1
+      MkReturn _ _ =>
+        case step fuel st c of
+          (st1, c1) => runGo (fuel - 1) st1 c1
+      MkKDone _ _ =>
+        case step fuel st c of
+          (st1, c1) => runGo (fuel - 1) st1 c1
+      MkResume _ _ _ _ _ _ =>
         case step fuel st c of
           (st1, c1) => runGo (fuel - 1) st1 c1
 

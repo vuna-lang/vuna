@@ -1087,7 +1087,20 @@ refineValue refs fuel v =
       VProj base c tele i fi => refineProj refs (fuel - 1) (refineValue refs (fuel - 1) base) c tele i fi
       VIf c th el => VIf (refineValue refs (fuel - 1) c) (refineValue refs (fuel - 1) th) (refineValue refs (fuel - 1) el)
       VMeta m sp => VMeta m (map (refineValue refs (fuel - 1)) sp)
-      _ => v
+      VType _ => v
+      VPi _ _ _ _ _ => v
+      VLam _ _ _ => v
+      VNeutral _ => v
+      VMeta _ _ => v
+      VApp _ _ => v
+      VCon _ _ => v
+      VCase _ _ => v
+      VProj _ _ _ _ _ => v
+      VInt _ => v
+      VStr _ => v
+      VBool _ => v
+      VIf _ _ _ => v
+      VFloat _ => v
 
 -- case 分支体的求值环境同样代入精化：分支体求值时直接读闭包环境（`applyCaseAlt` 把构造子
 -- 实参前插进去），不代入就会在归约后留下未精化的中性变量。

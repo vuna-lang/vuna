@@ -1064,7 +1064,14 @@ traitSupersFollowGo depth ((PTok tok p) :: rest) =
     TKw "where" => False
     TSym "(" => traitSupersFollowGo (depth + 1) rest
     TSym ")" => traitSupersFollowGo (if depth > 0 then depth - 1 else 0) rest
-    _ => traitSupersFollowGo depth rest
+    TIdent _ => traitSupersFollowGo depth rest
+    TKw _ => traitSupersFollowGo depth rest
+    TInt _ => traitSupersFollowGo depth rest
+    TStr _ => traitSupersFollowGo depth rest
+    TTmpl _ _ _ => traitSupersFollowGo depth rest
+    TSym _ => traitSupersFollowGo depth rest
+    TEof => traitSupersFollowGo depth rest
+    TFloat _ => traitSupersFollowGo depth rest
 
 parseTraitSupers : Int -> PState -> Check (List Expr, PState)
 parseTraitSupers fuel st =
@@ -2592,7 +2599,12 @@ parseHandleOpClauseBody fuel st clauseCol nid =
                         case last of
                           PVar kname _ => handleOpTail (fuel - 1) st st1 clauseCol cname (reverse revRest) psp nid kname
                           PWild _ => handleOpTail (fuel - 1) st st1 clauseCol cname (reverse revRest) psp nid "_"
-                          _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
+                          PVar _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
+                          PAs _ _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
+                          PCon _ _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
+                          PInt _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
+                          PStr _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
+                          PRecord _ _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
                   _ => ps0 st HandleClauseNeedsCtor
             )
       )

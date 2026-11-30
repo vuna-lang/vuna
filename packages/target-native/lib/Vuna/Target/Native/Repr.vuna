@@ -350,7 +350,29 @@ nWalk decls defs env ir =
           let
             bound = nBindAll decls bs (nValueCls decls defs env scrut) env
           in NWalk bound.nbCounts nZeroCounts 0 bound.nbMissing 0 0 0 0
-        _ => nEmptyWalk
+        IrVar _ => nEmptyWalk
+        IrGlobal _ => nEmptyWalk
+        IrCtor _ _ _ _ => nEmptyWalk
+        IrRecord _ _ _ => nEmptyWalk
+        IrProj _ _ _ _ => nEmptyWalk
+        IrRecUpd _ _ _ _ => nEmptyWalk
+        IrRt _ => nEmptyWalk
+        IrRtApp _ _ => nEmptyWalk
+        IrCast _ _ _ => nEmptyWalk
+        IrInt _ => nEmptyWalk
+        IrStr _ => nEmptyWalk
+        IrBool _ => nEmptyWalk
+        IrFloatLit _ => nEmptyWalk
+        IrLet _ _ _ => nEmptyWalk
+        IrLam _ _ _ => nEmptyWalk
+        IrApp _ _ _ => nEmptyWalk
+        IrTail _ => nEmptyWalk
+        IrIf _ _ _ => nEmptyWalk
+        IrCase _ _ _ _ => nEmptyWalk
+        IrNatCase _ _ _ _ _ => nEmptyWalk
+        IrConcatMany _ => nEmptyWalk
+        IrEffThunk _ _ _ _ _ => nEmptyWalk
+        IrEffBind _ _ _ => nEmptyWalk
     ownV =
       case nValueCls decls defs env ir of
         Just cls =>

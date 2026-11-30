@@ -257,7 +257,24 @@ natChainGo fuel t =
         case head of
           TCon c cargs => natChainArgs (fuel - 1) c (append cargs args)
           TGlobal c => natChainArgs (fuel - 1) c args
-          _ => Nothing
+          TVar _ _ _ => Nothing
+          TMeta _ => Nothing
+          TGlobal _ => Nothing
+          TType _ => Nothing
+          TPi _ _ _ _ _ => Nothing
+          TLam _ _ _ _ _ => Nothing
+          TApp _ _ _ => Nothing
+          TCon _ _ => Nothing
+          TMk _ _ => Nothing
+          TCase _ _ => Nothing
+          TProj _ _ _ _ _ => Nothing
+          TRecUpd _ _ _ _ _ => Nothing
+          TInt _ => Nothing
+          TStr _ => Nothing
+          TBool _ => Nothing
+          TIf _ _ _ => Nothing
+          TFloat _ => Nothing
+          TRecord _ _ => Nothing
 
 natChainArgs : Int -> String -> List (Term, Rig) -> Maybe Int
 natChainArgs fuel c args =

@@ -122,7 +122,13 @@ elabCaseAltsFuel fuel globals ctx ec scrutTy dd idxs scrutVal expected (alt :: r
               )
           PVar pname psp => elabCatchAllFuel (fuel - 1) globals ctx ec scrutTy dd idxs expected rest acc body pname (nodeRefSpan psp)
           PWild psp => elabCatchAllFuel (fuel - 1) globals ctx ec scrutTy dd idxs expected rest acc body "_" (nodeRefSpan psp)
-          _ => tcErr0 (patSpan pat) OnlyCtorPatterns
+          PVar _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
+          PAs _ _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
+          PWild _ => tcErr0 (patSpan pat) OnlyCtorPatterns
+          PCon _ _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
+          PInt _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
+          PStr _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
+          PRecord _ _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
 
 -- 兜底分支：只允许出现在最后；体在未精化的上下文里检查。
 -- 内部用空名字标记兜底分支（Core / codegen 按空名字识别）。
@@ -279,7 +285,13 @@ boolAltGoFuel fuel globals ctx ec (alt :: rest) target expected sp catchAll =
                   case p of
                     (bodyTerm, ec1) => boolAltGoFuel (fuel - 1) globals ctx ec1 rest target expected sp (Just bodyTerm)
               )
-          _ => tcErr0 (patSpan pat) BoolCaseRestriction
+          PVar _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
+          PAs _ _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
+          PWild _ => tcErr0 (patSpan pat) BoolCaseRestriction
+          PCon _ _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
+          PInt _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
+          PStr _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
+          PRecord _ _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
 
 -- Int / String 上的字面量模式降级成嵌套 if。
 -- `case n of 0 => a; 1 => b; x => c` 变成 `if n == 0 then a else if n == 1 then b else c`。
@@ -325,7 +337,13 @@ checkLitAltsFuel fuel globals ctx ec scrutTerm tyName (alt :: rest) expected sp 
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
               )
-          _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PVar _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PAs _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PWild _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PCon _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PInt _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PStr _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PRecord _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
 
 -- 字面量分支：`if n == lit then body else <rest>`（rest 提供 fallback）。
 export litAltStepFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> Term -> Expr -> List (Pat, Expr) -> Value -> Span -> Check (Term, Bool, Ec)
@@ -377,7 +395,13 @@ natLitCaseAlts ((pat, body) :: rest) =
     PInt n sp => natLitCaseAlts rest
     PVar n sp => natLitCaseAlts rest
     PWild sp => natLitCaseAlts rest
-    _ => False
+    PVar _ _ => False
+    PAs _ _ _ => False
+    PWild _ => False
+    PCon _ _ _ => False
+    PInt _ _ => False
+    PStr _ _ => False
+    PRecord _ _ _ => False
 
 natLitCaseHasCatchAll : List (Pat, Expr) -> Bool
 natLitCaseHasCatchAll [] = False
@@ -385,7 +409,13 @@ natLitCaseHasCatchAll ((pat, body) :: rest) =
   case pat of
     PVar n sp => True
     PWild sp => True
-    _ => natLitCaseHasCatchAll rest
+    PVar _ _ => natLitCaseHasCatchAll rest
+    PAs _ _ _ => natLitCaseHasCatchAll rest
+    PWild _ => natLitCaseHasCatchAll rest
+    PCon _ _ _ => natLitCaseHasCatchAll rest
+    PInt _ _ => natLitCaseHasCatchAll rest
+    PStr _ _ => natLitCaseHasCatchAll rest
+    PRecord _ _ _ => natLitCaseHasCatchAll rest
 
 checkNatLitCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Term -> Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 checkNatLitCaseFuel fuel globals ctx ec cmpTerm bindTerm binderTy alts expected sp =
@@ -424,7 +454,13 @@ checkNatLitAltsFuel fuel globals ctx ec cmpTerm bindTerm binderTy (alt :: rest) 
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
               )
-          _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PVar _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PAs _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PWild _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PCon _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PInt _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PStr _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
+          PRecord _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
 
 natLitAltStepFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Term -> Value -> Term -> Expr -> List (Pat, Expr) -> Value -> Span -> Check (Term, Bool, Ec)
 natLitAltStepFuel fuel globals ctx ec cmpTerm bindTerm binderTy litTerm body rest expected sp =
@@ -891,7 +927,21 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       ERecord rname fields sp => tcErr0 (nodeRefSpan sp) RecordsUnsupported
       ERecUpdate base fields sp => elabERecUpdateFuel (fuel - 1) globals ctx ec base fields (nodeRefSpan sp)
       EDo stmts sp => tcErr0 (nodeRefSpan sp) DoUnsupported
-      _ => icInternal "unreordered infix/paren in elaboration"
+      EVar _ _ => icInternal "unreordered infix/paren in elaboration"
+      EInt _ _ => icInternal "unreordered infix/paren in elaboration"
+      EStr _ _ => icInternal "unreordered infix/paren in elaboration"
+      ELam _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      EApp _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      EPi _ _ _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      ELet _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      ECase _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      EIf _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      EField _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      ERecord _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      ERecUpdate _ _ _ => icInternal "unreordered infix/paren in elaboration"
+      EDo _ _ => icInternal "unreordered infix/paren in elaboration"
+      EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
+      EFloat _ _ => icInternal "unreordered infix/paren in elaboration"
 
 -- ---------------------------------------------------------------
 -- 记录字段访问 / 更新（按结构化字段表查表）
@@ -2117,7 +2167,55 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
                 Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
                 Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VMeta _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-          _ =>
+          VType _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VPi _ _ _ _ _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VLam _ _ _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VNeutral _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VApp _ _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VCon _ _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VCase _ _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VProj _ _ _ _ _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VInt _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VStr _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VBool _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VIf _ _ _ =>
+            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VFloat _ =>
             case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -2131,7 +2229,55 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
                 Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
                 Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VMeta _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-          _ =>
+          VType _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VPi _ _ _ _ _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VLam _ _ _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VNeutral _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VApp _ _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VCon _ _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VCase _ _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VProj _ _ _ _ _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VInt _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VStr _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VBool _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VIf _ _ _ =>
+            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VFloat _ =>
             case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -2145,7 +2291,55 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
                 Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
                 Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VMeta _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-          _ =>
+          VType _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VPi _ _ _ _ _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VLam _ _ _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VNeutral _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VApp _ _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VCon _ _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VCase _ _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VProj _ _ _ _ _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VInt _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VStr _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VBool _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VIf _ _ _ =>
+            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VFloat _ =>
             case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -2199,7 +2393,21 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
           )
       ECase scrut alts csp => checkCaseFuel (fuel - 1) globals ctx ec scrut (altsToPairs alts) expected (nodeRefSpan csp)
       ELet binds body rec_ sp => checkLetFuel (fuel - 1) globals ctx ec binds body rec_ expected (nodeRefSpan sp)
-      _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EVar _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EInt _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EStr _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      ELam _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EApp _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EPi _ _ _ _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      ELet _ _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      ECase _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EIf _ _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EField _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      ERecord _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      ERecUpdate _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EDo _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EInterp _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      EFloat _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
 
 -- ---------------------------------------------------------------
 -- `let` 表达式
@@ -2270,7 +2478,21 @@ expandLocalFunsF fuel ec e =
       ERecord rname fields sp => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\fv => Vuna.Compiler.Base.Common.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields) (\fields2 => OkC (ERecord rname fields2 sp))
       ERecUpdate base fields sp => Vuna.Compiler.Base.Common.bind (expandLocalFunsF (fuel - 1) ec base) (\base2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\fv => Vuna.Compiler.Base.Common.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields) (\fields2 => OkC (ERecUpdate base2 fields2 sp)))
       EDo stmts sp => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (expandDoStmtF (fuel - 1) ec) stmts) (\stmts2 => OkC (EDo stmts2 sp))
-      _ => OkC e
+      EVar _ _ => OkC e
+      EInt _ _ => OkC e
+      EStr _ _ => OkC e
+      ELam _ _ _ => OkC e
+      EApp _ _ _ => OkC e
+      EPi _ _ _ _ _ _ => OkC e
+      ELet _ _ _ _ => OkC e
+      ECase _ _ _ => OkC e
+      EIf _ _ _ _ => OkC e
+      EField _ _ _ => OkC e
+      ERecord _ _ _ => OkC e
+      ERecUpdate _ _ _ => OkC e
+      EDo _ _ => OkC e
+      EInterp _ _ => OkC e
+      EFloat _ _ => OkC e
 
 expandBindingF : Int -> Ec -> Binding -> Check Binding
 expandBindingF fuel ec b =
@@ -2411,7 +2633,13 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
       -- let 模式解构（`let (MkPoint x y) = p in ...`）等价单分支 case：
       -- 模式只能绑定变量/通配以外的形态时，把绑定降级成 `case value of pat => rest`，
       -- 穷尽性交给既有的 case 精化（不可失败模式通过，`Just` 这类非穷尽模式报覆盖性错误）。
-      _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
+      PVar _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
+      PAs _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
+      PWild _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
+      PCon _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
+      PInt _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
+      PStr _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
+      PRecord _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
 
 -- 推断位的 `let`（嵌套 let 的 value 位置就是推断位）；入口见上方 `inferLetFuel`。
 export inferLetGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> Expr -> Bool -> Span -> Check (Term, Value, Ec)
@@ -2426,7 +2654,13 @@ inferLetGoFuel fuel globals ctx ec binds body rec_ sp =
           PVar name psp => inferLetBoundFuel (fuel - 1) globals ctx ec name value rest body rec_ (spanAtName name (nodeRefSpan psp)) sp
           PWild psp => inferLetIgnoredFuel (fuel - 1) globals ctx ec value rest body rec_ (nodeRefSpan psp) sp
           -- let 模式解构在推断位同样降级为单分支 case（见 checkLetOneFuel 的说明）。
-          _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
+          PVar _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
+          PAs _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
+          PWild _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
+          PCon _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
+          PInt _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
+          PStr _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
+          PRecord _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
 
 export inferLetBoundFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> List (Pat, Expr) -> Expr -> Bool -> Span -> Span -> Check (Term, Value, Ec)
 inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
@@ -2500,7 +2734,19 @@ isRigidHeadValue ec v =
     VNeutral (NGlobal _ _) => True
     VNeutral (NVar _ _ _) => True
     VCon _ _ => True
-    _ => False
+    VType _ => False
+    VPi _ _ _ _ _ => False
+    VLam _ _ _ => False
+    VNeutral _ => False
+    VMeta _ _ => False
+    VApp _ _ => False
+    VCase _ _ => False
+    VProj _ _ _ _ _ => False
+    VInt _ => False
+    VStr _ => False
+    VBool _ => False
+    VIf _ _ _ => False
+    VFloat _ => False
 
 -- | 剩余显式 Pi 的个数（隐式 binder 跳过；遇到非 Pi 停止）。hint 只在「剩余实参正好覆盖
 -- 这条 Pi 链」时可用：否则 strip 后的残余是中间结果的元变量，而期望类型对应的是整个应用
@@ -2919,7 +3165,20 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                 in case solveMeta (ecDefTbl ec2) (ecSolsP ec2) lvl m [] piVal of
                   OkC sols2 => checkLamFuel (fuel - 1) globals ctx (ecPutSols ec2 (solsList sols2)) ((name, nameSp) :: rest) body piVal sp
                   ErrC _ => tcErr0 sp LambdaTooManyParams
-      _ => tcErr0 sp LambdaTooManyParams
+      VType _ => tcErr0 sp LambdaTooManyParams
+      VPi _ _ _ _ _ => tcErr0 sp LambdaTooManyParams
+      VLam _ _ _ => tcErr0 sp LambdaTooManyParams
+      VNeutral _ => tcErr0 sp LambdaTooManyParams
+      VMeta _ _ => tcErr0 sp LambdaTooManyParams
+      VApp _ _ => tcErr0 sp LambdaTooManyParams
+      VCon _ _ => tcErr0 sp LambdaTooManyParams
+      VCase _ _ => tcErr0 sp LambdaTooManyParams
+      VProj _ _ _ _ _ => tcErr0 sp LambdaTooManyParams
+      VInt _ => tcErr0 sp LambdaTooManyParams
+      VStr _ => tcErr0 sp LambdaTooManyParams
+      VBool _ => tcErr0 sp LambdaTooManyParams
+      VIf _ _ _ => tcErr0 sp LambdaTooManyParams
+      VFloat _ => tcErr0 sp LambdaTooManyParams
 
 -- 类型位置的裸名字：与类型同名的零参构造子（`data T : Type where T : ...`）不能抢走
 -- 类型名——`inferVarRef` 在值位置优先构造子，所以 `T` 在类型位置若走推断会拿到构造子
@@ -2970,7 +3229,21 @@ checkTypeFuel fuel globals ctx ec expr =
                   OkC p => OkC p
               else
                 checkTypeInferFuel (fuel - 1) globals ctx ec expr
-      _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EVar _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EInt _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EStr _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      ELam _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EApp _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EPi _ _ _ _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      ELet _ _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      ECase _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EIf _ _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EField _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      ERecord _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      ERecUpdate _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EDo _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EInterp _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EFloat _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
 
 export checkTypeInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Level, Ec)
 checkTypeInferFuel fuel globals ctx ec expr =
@@ -3102,7 +3375,26 @@ checkTypeAtKind globals ctx ec expr expected sp =
                   )
           else
             onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EVar _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EInt _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EStr _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        ELam _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EApp _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EPi _ _ _ _ _ _ =>
+          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        ELet _ _ _ _ =>
+          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        ECase _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EIf _ _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EField _ _ _ =>
+          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        ERecord _ _ _ =>
+          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        ERecUpdate _ _ _ =>
+          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EDo _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EInterp _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+        EFloat _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
 
 -- `==` / `/=` 的饱和应用按实参类型特化。
 -- 返回 `Nothing` 表示「不是泛化比较运算符的饱和应用」，调用方走常规路径。
@@ -3422,7 +3714,13 @@ resolveOverPatFuel (Succ k) ec ctx expected pat =
             OkC (pat, ec)
         _ => OkC (pat, ec)
     PRecord name fields sp => OkC (pat, ec)
-    _ => OkC (pat, ec)
+    PVar _ _ => OkC (pat, ec)
+    PAs _ _ _ => OkC (pat, ec)
+    PWild _ => OkC (pat, ec)
+    PCon _ _ _ => OkC (pat, ec)
+    PInt _ _ => OkC (pat, ec)
+    PStr _ _ => OkC (pat, ec)
+    PRecord _ _ _ => OkC (pat, ec)
 
 -- | 构造子模式的解析：用构造子字段类型实例化后逐个解析实参模式。
 resolveCtorPatFuel : Nat -> Ec -> Ctx -> Value -> String -> List Pat -> Span -> Check (Pat, Ec)

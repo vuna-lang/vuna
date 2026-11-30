@@ -120,7 +120,21 @@ sectionAppParts at (EApp fn args _) =
       case sectionAppParts at fn of
         Just (shape, operand, first, rest) => Just (shape, operand, first, append rest args)
         Nothing => Nothing
-    _ => Nothing
+    EVar _ _ => Nothing
+    EInt _ _ => Nothing
+    EStr _ _ => Nothing
+    ELam _ _ _ => Nothing
+    EApp _ _ _ => Nothing
+    EPi _ _ _ _ _ _ => Nothing
+    ELet _ _ _ _ => Nothing
+    ECase _ _ _ => Nothing
+    EIf _ _ _ _ => Nothing
+    EField _ _ _ => Nothing
+    ERecord _ _ _ => Nothing
+    ERecUpdate _ _ _ => Nothing
+    EDo _ _ => Nothing
+    EInterp _ _ => Nothing
+    EFloat _ _ => Nothing
 sectionAppParts at _ = Nothing
 
 sectionHeadInline : Int -> List FixityDecl -> FmtCtx -> SectionShape -> Expr -> Maybe String
@@ -154,7 +168,21 @@ sectionInline fuel env at minPrec e =
                   Nothing => Nothing
                   Just argTexts => Just (wrapPrec (9 < minPrec) (headText ++ concatStrings (map (\a => " ${a}") argTexts)))
           Nothing => Nothing
-      _ => Nothing
+      EVar _ _ => Nothing
+      EInt _ _ => Nothing
+      EStr _ _ => Nothing
+      ELam _ _ _ => Nothing
+      EApp _ _ _ => Nothing
+      EPi _ _ _ _ _ _ => Nothing
+      ELet _ _ _ _ => Nothing
+      ECase _ _ _ => Nothing
+      EIf _ _ _ _ => Nothing
+      EField _ _ _ => Nothing
+      ERecord _ _ _ => Nothing
+      ERecUpdate _ _ _ => Nothing
+      EDo _ _ => Nothing
+      EInterp _ _ => Nothing
+      EFloat _ _ => Nothing
 
 sectionValueDoc : Int -> List FixityDecl -> FmtCtx -> SectionShape -> Expr -> Doc
 sectionValueDoc fuel env at (SectionLeft op) operand =
@@ -182,7 +210,21 @@ sectionDoc fuel env at e =
         case sectionAppParts at e of
           Just (shape, operand, first, rest) => Just (sectionAppDoc (fuel - 1) env at shape operand first rest)
           Nothing => Nothing
-      _ => Nothing
+      EVar _ _ => Nothing
+      EInt _ _ => Nothing
+      EStr _ _ => Nothing
+      ELam _ _ _ => Nothing
+      EApp _ _ _ => Nothing
+      EPi _ _ _ _ _ _ => Nothing
+      ELet _ _ _ _ => Nothing
+      ECase _ _ _ => Nothing
+      EIf _ _ _ _ => Nothing
+      EField _ _ _ => Nothing
+      ERecord _ _ _ => Nothing
+      ERecUpdate _ _ _ => Nothing
+      EDo _ _ => Nothing
+      EInterp _ _ => Nothing
+      EFloat _ _ => Nothing
 
 -- | 内部：实际要打印的括号层数。section 自带一对括号（`(+)` / `(+ e)` / `(e +)`），
 -- 表面形状记的那层已经由 section 自己打出来，不再重复。
@@ -728,7 +770,217 @@ inlineBareCore fuel env at minPrec e =
                     case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
                       Nothing => Nothing
                       Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ vn ++ ")" ++ joinSpace ss))
-                  _ =>
+                  EVar _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EInt _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EStr _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  ELam _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EApp _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EPi _ _ _ _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  ELet _ _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  ECase _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EIf _ _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EField _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  ERecord _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  ERecUpdate _ _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EDo _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EInterp _ _ =>
+                    if parenDepth at nm > 0 then
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
+                    else
+                      case inlineExprGo (fuel - 1) env at nm of
+                        Nothing => Nothing
+                        Just ns =>
+                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
+                            Nothing => Nothing
+                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
+                  EFloat _ _ =>
                     if parenDepth at nm > 0 then
                       case inlineExprGo (fuel - 1) env at nm of
                         Nothing => Nothing
@@ -818,7 +1070,21 @@ inlineBareCore fuel env at minPrec e =
                   [] => Just "{ ${b} }"
                   _ => Just "{ ${b} | ${joinComma ss} }"
       EDo stmts _ => Nothing
-      _ => Nothing
+      EVar _ _ => Nothing
+      EInt _ _ => Nothing
+      EStr _ _ => Nothing
+      ELam _ _ _ => Nothing
+      EApp _ _ _ => Nothing
+      EPi _ _ _ _ _ _ => Nothing
+      ELet _ _ _ _ => Nothing
+      ECase _ _ _ => Nothing
+      EIf _ _ _ _ => Nothing
+      EField _ _ _ => Nothing
+      ERecord _ _ _ => Nothing
+      ERecUpdate _ _ _ => Nothing
+      EDo _ _ => Nothing
+      EInterp _ _ => Nothing
+      EFloat _ _ => Nothing
 
 -- | 内部：`needParen` 为真时把文本包进一对括号。
 wrapPrec : Bool -> String -> String
@@ -1110,7 +1376,21 @@ exprDocCore fuel env at e =
       ERecUpdate base fields _ => recUpdateDoc (fuel - 1) env at base fields
       EDo stmts _ => appendDoc (text "do") (nest 2 (appendDoc hard (stmtsDoc (fuel - 1) env at stmts)))
       e@(EInterp parts _) => verbatim (interpText (fuel - 1) env at (interpMulti at e) parts)
-      _ => flatDoc env at e
+      EVar _ _ => flatDoc env at e
+      EInt _ _ => flatDoc env at e
+      EStr _ _ => flatDoc env at e
+      ELam _ _ _ => flatDoc env at e
+      EApp _ _ _ => flatDoc env at e
+      EPi _ _ _ _ _ _ => flatDoc env at e
+      ELet _ _ _ _ => flatDoc env at e
+      ECase _ _ _ => flatDoc env at e
+      EIf _ _ _ _ => flatDoc env at e
+      EField _ _ _ => flatDoc env at e
+      ERecord _ _ _ => flatDoc env at e
+      ERecUpdate _ _ _ => flatDoc env at e
+      EDo _ _ => flatDoc env at e
+      EInterp _ _ => flatDoc env at e
+      EFloat _ _ => flatDoc env at e
 
 -- | 内部：`case` 分支序列。
 altsDoc : Int -> List FixityDecl -> FmtCtx -> List Alt -> Doc
@@ -1334,7 +1614,63 @@ instanceSuffix env at nm =
     case nm of
       EStr s _ => Just ("@" ++ instanceNameText s)
       EVar vn _ => Just ("@(" ++ vn ++ ")")
-      _ =>
+      EVar _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EInt _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EStr _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      ELam _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EApp _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EPi _ _ _ _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      ELet _ _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      ECase _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EIf _ _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EField _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      ERecord _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      ERecUpdate _ _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EDo _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EInterp _ _ =>
+        case inlineExprGo formatFuelBound env at nm of
+          Just ns => Just ("@(" ++ ns ++ ")")
+          Nothing => Nothing
+      EFloat _ _ =>
         case inlineExprGo formatFuelBound env at nm of
           Just ns => Just ("@(" ++ ns ++ ")")
           Nothing => Nothing
@@ -1520,7 +1856,21 @@ handleCompDoc fuel env at comp =
       EInt n _ => verbatim (strFromInt n)
       EStr s _ => verbatim (renderStr s)
       EFloat raw _ => verbatim raw
-      _ => parenInlineOrBlock (fuel - 1) env at comp
+      EVar _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EInt _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EStr _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      ELam _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EApp _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EPi _ _ _ _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      ELet _ _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      ECase _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EIf _ _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EField _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      ERecord _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      ERecUpdate _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EDo _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EInterp _ _ => parenInlineOrBlock (fuel - 1) env at comp
+      EFloat _ _ => parenInlineOrBlock (fuel - 1) env at comp
 
 -- | 内部：`return x -> body` 子句（注释挂在子句的 `alt` 节点上）。
 handleRetDoc : Int -> List FixityDecl -> FmtCtx -> String -> Expr -> NodeRef -> Doc

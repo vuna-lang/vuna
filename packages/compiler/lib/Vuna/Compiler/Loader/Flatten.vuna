@@ -185,7 +185,14 @@ findOwnData name (d :: rest) =
       if dname == name then Just (dname, [dname]) else findOwnData name rest
     DTrait tname params supers methods sp =>
       if tname == name then Just (tname, map traitMethodName methods) else findOwnData name rest
-    _ => findOwnData name rest
+    DData _ _ _ _ _ _ _ _ _ => findOwnData name rest
+    DAxiom _ _ _ => findOwnData name rest
+    DExtern _ _ _ _ => findOwnData name rest
+    DSig _ _ _ _ => findOwnData name rest
+    DFun _ _ _ _ => findOwnData name rest
+    DRecord _ _ _ _ _ _ _ _ => findOwnData name rest
+    DTrait _ _ _ _ _ => findOwnData name rest
+    DInstance _ _ _ _ => findOwnData name rest
 
 findOwnFn : String -> List Decl -> Maybe String
 findOwnFn name [] = Nothing
@@ -247,7 +254,14 @@ findOwnCtorNames name (d :: rest) =
       append
         (map (\m => (tname, traitMethodName m)) (filter (\m => traitMethodName m == name) methods))
         (findOwnCtorNames name rest)
-    _ => findOwnCtorNames name rest
+    DData _ _ _ _ _ _ _ _ _ => findOwnCtorNames name rest
+    DAxiom _ _ _ => findOwnCtorNames name rest
+    DExtern _ _ _ _ => findOwnCtorNames name rest
+    DSig _ _ _ _ => findOwnCtorNames name rest
+    DFun _ _ _ _ => findOwnCtorNames name rest
+    DRecord _ _ _ _ _ _ _ _ => findOwnCtorNames name rest
+    DTrait _ _ _ _ _ => findOwnCtorNames name rest
+    DInstance _ _ _ _ => findOwnCtorNames name rest
 
 -- record / trait 的「构造子」条目：target = parent（构造子名 = 类型名 / 方法名）。
 ownCtorEntries : String -> String -> List String -> List ExportEntry
@@ -290,7 +304,14 @@ ownTypeEntries all prefix (d :: rest) name =
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map traitMethodName methods)))
       else
         ownTypeEntries all prefix rest name
-    _ => ownTypeEntries all prefix rest name
+    DData _ _ _ _ _ _ _ _ _ => ownTypeEntries all prefix rest name
+    DAxiom _ _ _ => ownTypeEntries all prefix rest name
+    DExtern _ _ _ _ => ownTypeEntries all prefix rest name
+    DSig _ _ _ _ => ownTypeEntries all prefix rest name
+    DFun _ _ _ _ => ownTypeEntries all prefix rest name
+    DRecord _ _ _ _ _ _ _ _ => ownTypeEntries all prefix rest name
+    DTrait _ _ _ _ _ => ownTypeEntries all prefix rest name
+    DInstance _ _ _ _ => ownTypeEntries all prefix rest name
 
 -- 选择器作为 record 类型接口的一部分导出：`kind = "val"`，`parent` 是记录的 canonical 名。
 ownSelectorEntries : String -> List Decl -> String -> List ExportEntry
@@ -407,7 +428,14 @@ ownCtorEntriesNamed prefix name (d :: rest) =
       append
         (ownCtorEntries prefix tname (map traitMethodName (filter (\m => traitMethodName m == name) methods)))
         (ownCtorEntriesNamed prefix name rest)
-    _ => ownCtorEntriesNamed prefix name rest
+    DData _ _ _ _ _ _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DAxiom _ _ _ => ownCtorEntriesNamed prefix name rest
+    DExtern _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DRecord _ _ _ _ _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DTrait _ _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
 
 -- 裸类型导出（`export R`）也要带上 R 生成的选择器：record 类型导出即导出它的字段接口。
 -- 非 record / 非本模块类型时 `ownSelectorEntries` 为空。

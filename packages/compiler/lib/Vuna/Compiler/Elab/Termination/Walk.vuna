@@ -326,7 +326,21 @@ walkEAppMap fuel cfg sizes region fn args acc =
         case cb of
           EApp (EVar g gsp) pargs cbsp => if memName g cfg.wcComp then walkMapPartialInline (fuel - 1) cfg sizes region g pargs lst (nodeRefSpan cbsp) acc else walkArgs (fuel - 1) cfg sizes region args acc
           EVar g gsp => if memName g cfg.wcComp then walkMapPartialInline (fuel - 1) cfg sizes region g [] lst (nodeRefSpan gsp) acc else walkArgs (fuel - 1) cfg sizes region args acc
-          _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EVar _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EInt _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EStr _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          ELam _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EApp _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EPi _ _ _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          ELet _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          ECase _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EIf _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EField _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          ERecord _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          ERecUpdate _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EDo _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EInterp _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EFloat _ _ => walkArgs (fuel - 1) cfg sizes region args acc
       _ => walkArgs (fuel - 1) cfg sizes region args acc
 
 walkMapPartialInline : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> List Expr -> Expr -> Span -> WalkAcc -> WalkAcc

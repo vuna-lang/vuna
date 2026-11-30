@@ -455,7 +455,14 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
                 doneDefs
                 (DtExtern name tyTerm cName (Just (nodeRefSpan sp)) :: acc)
                 ec
-    _ => elabBodies recover rest globals doneDefs acc ec
+    DData _ _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DAxiom _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DExtern _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DSig _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DFun _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DRecord _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DTrait _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DInstance _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
 
 -- 每个签名都必须有定义；`axiom`（DAxiom）是无体的可擦除顶层，不要求 DFun。
 -- 冷路径：decls/globals 的成员查询走一次性建表。逐签名线性扫全部 decls
@@ -501,7 +508,14 @@ axiomSpanPairs (d :: rest) =
   case d of
     DAxiom n ty sp => (n, nodeRefSpan sp) :: axiomSpanPairs rest
     DExtern n c ty sp => (n, nodeRefSpan sp) :: axiomSpanPairs rest
-    _ => axiomSpanPairs rest
+    DData _ _ _ _ _ _ _ _ _ => axiomSpanPairs rest
+    DAxiom _ _ _ => axiomSpanPairs rest
+    DExtern _ _ _ _ => axiomSpanPairs rest
+    DSig _ _ _ _ => axiomSpanPairs rest
+    DFun _ _ _ _ => axiomSpanPairs rest
+    DRecord _ _ _ _ _ _ _ _ => axiomSpanPairs rest
+    DTrait _ _ _ _ _ => axiomSpanPairs rest
+    DInstance _ _ _ _ => axiomSpanPairs rest
 
 export hasFunClause : String -> List Decl -> Bool
 hasFunClause name [] = False
@@ -517,7 +531,14 @@ axiomSpanOf name (d :: rest) =
   case d of
     DAxiom n ty sp => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
     DExtern n c ty sp => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
-    _ => axiomSpanOf name rest
+    DData _ _ _ _ _ _ _ _ _ => axiomSpanOf name rest
+    DAxiom _ _ _ => axiomSpanOf name rest
+    DExtern _ _ _ _ => axiomSpanOf name rest
+    DSig _ _ _ _ => axiomSpanOf name rest
+    DFun _ _ _ _ => axiomSpanOf name rest
+    DRecord _ _ _ _ _ _ _ _ => axiomSpanOf name rest
+    DTrait _ _ _ _ _ => axiomSpanOf name rest
+    DInstance _ _ _ _ => axiomSpanOf name rest
 
 -- ---------------------------------------------------------------
 -- 受限 FFI 类型检查。允许的类型：Int / String / Bool，以及 Array Int /
@@ -593,7 +614,24 @@ renderReplTerm fuel ctors t =
       TMeta m => "_"
       TGlobal g => replShortName g
       TApp f a r => renderReplApp (fuel - 1) ctors (TApp f a r)
-      _ => showTerm t
+      TVar _ _ _ => showTerm t
+      TMeta _ => showTerm t
+      TGlobal _ => showTerm t
+      TType _ => showTerm t
+      TPi _ _ _ _ _ => showTerm t
+      TLam _ _ _ _ _ => showTerm t
+      TApp _ _ _ => showTerm t
+      TCon _ _ => showTerm t
+      TMk _ _ => showTerm t
+      TCase _ _ => showTerm t
+      TProj _ _ _ _ _ => showTerm t
+      TRecUpd _ _ _ _ _ => showTerm t
+      TInt _ => showTerm t
+      TStr _ => showTerm t
+      TBool _ => showTerm t
+      TIf _ _ _ => showTerm t
+      TFloat _ => showTerm t
+      TRecord _ _ => showTerm t
 
 -- 中性应用：头是全局定义时显示短名 + 实参（`Zero`、`f 1`）；其它回退 showTerm。
 renderReplApp : Int -> List DtCtor -> Term -> String
@@ -887,7 +925,21 @@ hasExplicitHasFieldInstance (d :: rest) =
         EApp (EVar n _) _ _ =>
           if n == hasFieldTraitName then True else hasExplicitHasFieldInstance rest
         EVar n _ => if n == hasFieldTraitName then True else hasExplicitHasFieldInstance rest
-        _ => hasExplicitHasFieldInstance rest
+        EVar _ _ => hasExplicitHasFieldInstance rest
+        EInt _ _ => hasExplicitHasFieldInstance rest
+        EStr _ _ => hasExplicitHasFieldInstance rest
+        ELam _ _ _ => hasExplicitHasFieldInstance rest
+        EApp _ _ _ => hasExplicitHasFieldInstance rest
+        EPi _ _ _ _ _ _ => hasExplicitHasFieldInstance rest
+        ELet _ _ _ _ => hasExplicitHasFieldInstance rest
+        ECase _ _ _ => hasExplicitHasFieldInstance rest
+        EIf _ _ _ _ => hasExplicitHasFieldInstance rest
+        EField _ _ _ => hasExplicitHasFieldInstance rest
+        ERecord _ _ _ => hasExplicitHasFieldInstance rest
+        ERecUpdate _ _ _ => hasExplicitHasFieldInstance rest
+        EDo _ _ => hasExplicitHasFieldInstance rest
+        EInterp _ _ => hasExplicitHasFieldInstance rest
+        EFloat _ _ => hasExplicitHasFieldInstance rest
     _ => hasExplicitHasFieldInstance rest
 
 -- | 按需为当前模块的记录字段追加 `HasField` 实例：已有显式实例则跳过，`getField` 或 `HasField` 可见时才生成。

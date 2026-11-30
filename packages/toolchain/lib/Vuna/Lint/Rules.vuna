@@ -1104,7 +1104,21 @@ condShape src (EApp (EVar op _) args _) =
               EStr s _ => Just (name, spanText src (exprSpan rhs))
               EInt n _ => Just (name, spanText src (exprSpan rhs))
               EFloat raw _ => Just (name, spanText src (exprSpan rhs))
-              _ => Nothing
+              EVar _ _ => Nothing
+              EInt _ _ => Nothing
+              EStr _ _ => Nothing
+              ELam _ _ _ => Nothing
+              EApp _ _ _ => Nothing
+              EPi _ _ _ _ _ _ => Nothing
+              ELet _ _ _ _ => Nothing
+              ECase _ _ _ => Nothing
+              EIf _ _ _ _ => Nothing
+              EField _ _ _ => Nothing
+              ERecord _ _ _ => Nothing
+              ERecUpdate _ _ _ => Nothing
+              EDo _ _ => Nothing
+              EInterp _ _ => Nothing
+              EFloat _ _ => Nothing
           _ => Nothing
       _ => Nothing
   else
@@ -2238,7 +2252,21 @@ natChainCount fuel e =
             Nothing => Nothing
         else
           Nothing
-      _ => Nothing
+      EVar _ _ => Nothing
+      EInt _ _ => Nothing
+      EStr _ _ => Nothing
+      ELam _ _ _ => Nothing
+      EApp _ _ _ => Nothing
+      EPi _ _ _ _ _ _ => Nothing
+      ELet _ _ _ _ => Nothing
+      ECase _ _ _ => Nothing
+      EIf _ _ _ _ => Nothing
+      EField _ _ _ => Nothing
+      ERecord _ _ _ => Nothing
+      ERecUpdate _ _ _ => Nothing
+      EDo _ _ => Nothing
+      EInterp _ _ => Nothing
+      EFloat _ _ => Nothing
 
 -- | 内部：闭合 Nat 链表达式的 finding 与编辑（替换成十进制字面量）。
 natExprFindings : LintSrc -> Expr -> Int -> List Finding
@@ -2513,7 +2541,14 @@ scanMethodDecls src (d :: rest) =
         (walkTypeSyntaxExprs lintFuel src ctx)
         (append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest))
     DAxiom name ty sp => append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest)
-    _ => scanMethodDecls src rest
+    DData _ _ _ _ _ _ _ _ _ => scanMethodDecls src rest
+    DAxiom _ _ _ => scanMethodDecls src rest
+    DExtern _ _ _ _ => scanMethodDecls src rest
+    DSig _ _ _ _ => scanMethodDecls src rest
+    DFun _ _ _ _ => scanMethodDecls src rest
+    DRecord _ _ _ _ _ _ _ _ => scanMethodDecls src rest
+    DTrait _ _ _ _ _ => scanMethodDecls src rest
+    DInstance _ _ _ _ => scanMethodDecls src rest
 
 -- | 内部：record 各字段的类型表达式。
 fieldTypes : List Field -> List Expr
@@ -2611,7 +2646,11 @@ catchAllAltOf (alt :: rest) =
   case alt.altPat of
     PWild _ => Just alt
     PVar _ _ => Just alt
-    _ => catchAllAltOf rest
+    PAs _ _ _ => catchAllAltOf rest
+    PCon _ _ _ => catchAllAltOf rest
+    PInt _ _ => catchAllAltOf rest
+    PStr _ _ => catchAllAltOf rest
+    PRecord _ _ _ => catchAllAltOf rest
 
 -- 内部：显式 `PCon` 分支的构造子短名。
 explicitCtorsOf : List Alt -> List String

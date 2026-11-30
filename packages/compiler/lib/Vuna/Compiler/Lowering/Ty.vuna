@@ -300,7 +300,20 @@ annotTyOfFuel fuel dflt env binders t =
               case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) cod of
                 Nothing => Nothing
                 Just codTy => Just (IrTyFun domTy codTy)
-      _ => dflt
+      TVar _ _ _ => dflt
+      TMeta _ => dflt
+      TGlobal _ => dflt
+      TType _ => dflt
+      TPi _ _ _ _ _ => dflt
+      TLam _ _ _ _ _ => dflt
+      TApp _ _ _ => dflt
+      TCon _ _ => dflt
+      TMk _ _ => dflt
+      TCase _ _ => dflt
+      TProj _ _ _ _ _ => dflt
+      TRecUpd _ _ _ _ _ => dflt
+      TIf _ _ _ => dflt
+      TRecord _ _ => dflt
 
 annotConTy : Int -> Maybe IrTy -> LwEnv -> String -> List (Term, Rig) -> Maybe IrTy
 annotConTy fuel dflt env c args =

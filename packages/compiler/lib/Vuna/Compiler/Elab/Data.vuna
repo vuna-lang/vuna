@@ -230,7 +230,14 @@ elabDataHead globals ec ds =
               fullKind = prependParams params (TType levelZero)
               arity = length params
             in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, [(dname, fullKind)], ec)
-        _ => errAt dsp "DT: internal: expected a data declaration"
+        DData _ _ _ _ _ _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DAxiom _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DExtern _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DSig _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DFun _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DRecord _ _ _ _ _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DTrait _ _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DInstance _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
 
 export elabDataHeadsRound : List (Decl, Span) -> List (String, Term) -> Ec -> List DataHead -> List (Decl, Span) -> (List DataHead, List (String, Term), Ec, List (Decl, Span))
 elabDataHeadsRound [] globals ec heads failed = (heads, globals, ec, reverse failed)
@@ -374,7 +381,14 @@ elabDataBodies decls heads globals ec acc records =
                                     Nothing => elabDataBodies rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc) records
                               )
                     )
-            _ => elabDataBodies rest heads globals ec acc records
+            DData _ _ _ _ _ _ _ _ _ => elabDataBodies rest heads globals ec acc records
+            DAxiom _ _ _ => elabDataBodies rest heads globals ec acc records
+            DExtern _ _ _ _ => elabDataBodies rest heads globals ec acc records
+            DSig _ _ _ _ => elabDataBodies rest heads globals ec acc records
+            DFun _ _ _ _ => elabDataBodies rest heads globals ec acc records
+            DRecord _ _ _ _ _ _ _ _ => elabDataBodies rest heads globals ec acc records
+            DTrait _ _ _ _ _ => elabDataBodies rest heads globals ec acc records
+            DInstance _ _ _ _ => elabDataBodies rest heads globals ec acc records
 
 -- canonical 族（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`）只能以固定的
 -- 构造子集合声明：伪造同名族会让精化与 codegen 的 canonical 判定失配，所以必须拒。
@@ -412,7 +426,14 @@ checkViaDataDeclsGo ((d, sp) :: rest) datas fams info =
       else
         checkViaDataDeclsGo rest datas fams info
     -- `transparent` 是显式声明，必须可满足（单保留字段、无环；判据与 codegen 同源）。
-    _ => checkViaDataDeclsGo rest datas fams info
+    DData _ _ _ _ _ _ _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DAxiom _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DExtern _ _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DSig _ _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DFun _ _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DRecord _ _ _ _ _ _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DTrait _ _ _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DInstance _ _ _ _ => checkViaDataDeclsGo rest datas fams info
 
 -- | `deriving via field` 的合法性看声明档位：transparent/auto 看形状（auto 走自动推断），
 -- opaque 恒为装箱 ⇒ 直接拒绝。

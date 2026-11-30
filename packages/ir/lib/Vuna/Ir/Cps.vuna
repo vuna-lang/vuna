@@ -256,7 +256,28 @@ cpsExpr fuel env e k =
           kLet = IrLam [v] (Just IrTyOpaque) (IrLet bs (IrVar v) (cpsExpr (fuel - 1) env body k))
         in cpsExpr (fuel - 1) env scrut kLet
       IrCast cFrom cTo inner => IrCast cFrom cTo (cpsExpr (fuel - 1) env inner k)
-      _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrVar _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrGlobal _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrCtor _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrRecord _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrProj _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrRecUpd _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrRt _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrRtApp _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrCast _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrInt _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrStr _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrBool _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrFloatLit _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrLet _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrLam _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrTail _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrIf _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrCase _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrNatCase _ _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrConcatMany _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrEffThunk _ _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
+      IrEffBind _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
 
 cpsAlt : Int -> List IrBinder -> IrAlt -> Ir -> IrAlt
 cpsAlt fuel env alt k =
@@ -317,7 +338,29 @@ cpsApp fuel env e k =
           "prim_effectHandleId" => cpsThunkCall (fuel - 1) (IrRt irCpsHandleName) args k
           "prim_effectSelf" => cpsThunkCall (fuel - 1) (IrRt irCpsSelfName) args k
           _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
-      _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrVar _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrGlobal _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrCtor _ _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrRecord _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrProj _ _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrRecUpd _ _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrRt _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrRtApp _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrCast _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrInt _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrStr _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrBool _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrFloatLit _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrLet _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrLam _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrApp _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrTail _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrIf _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrCase _ _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrNatCase _ _ _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrConcatMany _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrEffThunk _ _ _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
+      IrEffBind _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
 
 -- ---------------------------------------------------------------
 -- 直接风格部分：只改写嵌套的 thunk 构造
@@ -450,7 +493,29 @@ selfBody fuel body name =
           Err msg => Err msg
           Ok alts1 => Ok (IrCase caseTy resTy scrut alts1)
       IrApp _ (IrRt sym) th => if sym == "prim_effectSelf" then Ok (applyAll (IrRt irCpsSelfName) [th, identityCont]) else Err ("CPS: unexpected handleScoped shape: " ++ name)
-      _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrVar _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrGlobal _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrCtor _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrRecord _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrProj _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrRecUpd _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrRt _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrRtApp _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrCast _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrInt _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrStr _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrBool _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrFloatLit _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrLet _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrLam _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrApp _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrTail _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrIf _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrCase _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrNatCase _ _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrConcatMany _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrEffThunk _ _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrEffBind _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
 
 transformDef : Int -> IrDef -> Result IrDef
 transformDef fuel d =
@@ -760,7 +825,29 @@ mCps fuel r k e =
         let
           p = flattenApp e
         in mCpsApply (fuel - 1) r k (append [firstOf p] (secondOf p))
-      _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrVar _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrGlobal _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrCtor _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrRecord _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrProj _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrRecUpd _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrRt _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrRtApp _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrCast _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrInt _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrStr _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrBool _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrFloatLit _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrLet _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrLam _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrApp _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrTail _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrIf _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrCase _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrNatCase _ _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrConcatMany _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrEffThunk _ _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
+      IrEffBind _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
 
 mHandlerLam : Int -> List IrBinder -> Ir -> Ir
 mHandlerLam fuel bs body =
@@ -832,7 +919,29 @@ mDetachedExpr fuel r kd e =
           IrNatCase scrut fr z su ca => IrNatCase (mDetachedExpr (fuel - 1) r kd scrut) fr (mDetAltM (fuel - 1) r kd z) (mDetAltM (fuel - 1) r kd su) (mDetAltM (fuel - 1) r kd ca)
           IrConcatMany parts => IrConcatMany (mDetList (fuel - 1) r kd parts)
           IrEffThunk fam ctor unitTy arity prim => IrEffThunk fam ctor unitTy arity (mDetachedExpr (fuel - 1) r kd prim)
-          _ => e
+          IrVar _ => e
+          IrGlobal _ => e
+          IrCtor _ _ _ _ => e
+          IrRecord _ _ _ => e
+          IrProj _ _ _ _ => e
+          IrRecUpd _ _ _ _ => e
+          IrRt _ => e
+          IrRtApp _ _ => e
+          IrCast _ _ _ => e
+          IrInt _ => e
+          IrStr _ => e
+          IrBool _ => e
+          IrFloatLit _ => e
+          IrLet _ _ _ => e
+          IrLam _ _ _ => e
+          IrApp _ _ _ => e
+          IrTail _ => e
+          IrIf _ _ _ => e
+          IrCase _ _ _ _ => e
+          IrNatCase _ _ _ _ _ => e
+          IrConcatMany _ => e
+          IrEffThunk _ _ _ _ _ => e
+          IrEffBind _ _ _ => e
 
 mDetList : Int -> IrBinder -> Ir -> List Ir -> List Ir
 mDetList fuel r kd xs =
