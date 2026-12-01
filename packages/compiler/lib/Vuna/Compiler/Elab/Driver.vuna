@@ -1063,7 +1063,7 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                               -- `Base.Trait.Eq.Eq` 找不到）。全量路径下两者相同。
                               classesAll = ecClasses ec1
                               _ = log! "info" "traits-done"
-                            in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.instheads" (\_ => checkInstanceHeads (collectInstDecls decls []) classesAll globals1 ec1)) (
+                            in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.instheads" (\_ => checkInstanceHeads (map (\d => (d, declSpan d)) decls) (collectInstDecls decls []) classesAll globals1 ec1)) (
                                 \pih =>
                                   case pih of
                                     (instHeads, ec1b) =>
