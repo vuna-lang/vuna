@@ -1,8 +1,8 @@
 # 由 nix/seed/rotate.sh 生成。记录 seed/ 对应（rotation 时）的源码状态。
 # 仅供审计与滞后报告；CI 不因 seed 落后于源码而失败。
-rotated_at=2026-12-01T04:40:09Z
-source_digest=sha256:f128e61ed675de93664470b29bbc12d3db21e1cdd97d6f098ce7e9579e89ae85
+rotated_at=2026-12-01T05:15:50Z
+source_digest=sha256:cd14f0c889c228fb3f30f6e4b01b02224bbef98a5e22b681d018836dd73463b7
 source_files=1303
 seed_ml=166
 seed_files=168
-git_commit=58974700934ac60ea21db8f14c733a39e1420910
+git_commit=0ccc4135cf2e7732897ea4f353ddef4dcbf789be
