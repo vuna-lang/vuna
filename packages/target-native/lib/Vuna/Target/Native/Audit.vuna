@@ -35,9 +35,16 @@ auditSymSupported sym =
   else if sym == irRtSymText irRtNatSucc then
     True
   else
-    case nativeRtTarget sym of
+    case nativeRtTargetOfName sym of
       Just _ => True
       Nothing => False
+
+-- 按文本查实现（Audit 的输入是名字：`auditSymSupported` 也被测试/诊断按名调用）。
+nativeRtTargetOfName : String -> Maybe String
+nativeRtTargetOfName name =
+  case irRtSymOfText name of
+    Just sym => nativeRtTarget sym
+    Nothing => Nothing
 
 -- | `IrRtApp`：arity 必须等于 `irInlineArity`，且符号必须在白名单里。
 auditRtAppKeys : String -> List Ir -> List String

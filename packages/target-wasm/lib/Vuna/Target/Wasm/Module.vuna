@@ -463,7 +463,7 @@ genRtValue fuel st sym =
   if fuel <= 0 then
     Err "wasm codegen fuel exhausted"
   else
-    case rtImplOf (irRtSymText sym) of
+    case rtImplOf sym of
       RtValue instrs => Ok (instrs, st)
       RtUnsupported => Err (rtUnsupportedMsg sym)
       RtFunc n _ =>
@@ -604,13 +604,13 @@ genApp fuel st ir =
           IrEffBind _ _ _ => genApplyValue (fuel - 1) st head args
 
 -- | 别名叶子作为调用目标时的运行时 arity 与 WAT 函数名（非 `RtFunc` 时为 `Nothing` / 0）。
-aliasLeafArity : String -> Int
+aliasLeafArity : IrRtSym -> Int
 aliasLeafArity sym =
   case rtImplOf sym of
     RtFunc n _ => n
     _ => 0
 
-aliasLeafName : String -> String
+aliasLeafName : IrRtSym -> String
 aliasLeafName sym =
   case rtImplOf sym of
     RtFunc _ name => name
@@ -639,10 +639,7 @@ genGlobalCall fuel st name args =
             -- 零参定义多半是 η-收缩后的别名（`plus = natAdd`）：沿别名链解析到运行时叶子
             -- 或有参定义，直接调用，不要走「读全局 + 逐参 rt_apply」。
             Just (Alias.IrAliasGlobal g) => genGlobalCall (fuel - 1) st g args
-            Just (Alias.IrAliasRt sym) =>
-              let
-                leaf = irRtSymText sym
-              in if aliasLeafArity leaf == argc then genArgsThen (fuel - 1) st args (if st.gsTail then IReturnCall (aliasLeafName leaf) else ICall (aliasLeafName leaf)) else fallbackGlobalRef (fuel - 1) st name args
+            Just (Alias.IrAliasRt sym) => if aliasLeafArity sym == argc then genArgsThen (fuel - 1) st args (if st.gsTail then IReturnCall (aliasLeafName sym) else ICall (aliasLeafName sym)) else fallbackGlobalRef (fuel - 1) st name args
             Nothing => fallbackGlobalRef (fuel - 1) st name args
         else if argc == arity then
           case defIntAbiOf st name of
@@ -829,7 +826,7 @@ genRtApp fuel st sym args =
       [] => Err "prim_erase needs an argument"
       x :: rest => genExpr (fuel - 1) st (Synthetic.applyAllIr x rest)
   else
-    case rtImplOf (irRtSymText sym) of
+    case rtImplOf sym of
       RtUnsupported => Err (rtUnsupportedMsg sym)
       RtValue instrs => if listLengthB args == 0 then Ok (instrs, st) else Err "wasm target: runtime value `${irRtSymText sym}` applied to arguments"
       RtFunc n name =>

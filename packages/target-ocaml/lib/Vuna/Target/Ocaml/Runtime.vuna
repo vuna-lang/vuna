@@ -5,9 +5,9 @@ module Vuna.Target.Ocaml.Runtime where
 -- 分工：
 --   * `Ir.Runtime`：契约（符号名 + 是否桥接），目标中立、唯一真源；
 --   * 本模块：契约符号 → OCaml 运行时表达式（对照 `Intrinsics` 的唯一真源），
---     以及 List 桥接 helper 名单。表必须对契约**全覆盖**（`rtTextGaps` 空），且不得有
---     契约之外的条目（`rtTextExtras` 空）；两者由 `Lower.checkRuntimeContract` 在每次
---     check/build 上断言。
+--     以及 List 桥接 helper 名单。`ocamlRtText` 对 `IrRtContractSym` 穷尽匹配，
+--     契约新增符号而这里没给文本时直接编译失败；`Lower.checkRuntimeContract` 只再核对
+--     `Intrinsics` ↔ 契约的名字集。
 --
 -- 生成代码里出现的名字（`bi_*` / `dtp_*` / `Obj.magic` / `Effect.*`）只在本模块与
 -- `Target.Ocaml.Term` 的运行时模板里；`Ir.*` / `Lowering` 不得出现（`checks.ir-boundary`）。
@@ -18,248 +18,220 @@ import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
-import Vuna.Ir.Runtime
 import Vuna.Ir.Sym
 
-ocamlRtTextTable : List (String, String)
-ocamlRtTextTable =
-  [
-    ("+", "bi_add"),
-    ("-", "bi_sub"),
-    ("*", "bi_mul"),
-    ("/", "bi_div"),
-    ("bitAnd", "bi_bitAnd"),
-    ("bitOr", "bi_bitOr"),
-    ("bitXor", "bi_bitXor"),
-    ("bitNot", "bi_bitNot"),
-    ("bitShl", "bi_bitShl"),
-    ("bitShr", "bi_bitShr"),
-    ("++", "bi_concat"),
-    ("&&", "bi_and"),
-    ("||", "bi_or"),
-    ("strFromInt", "bi_strFromInt"),
-    ("strUnpack", "dtp_unpack"),
-    ("strPack", "dtp_pack"),
-    ("strLength", "bi_strLength"),
-    ("strConcatMany", "dtp_concatMany"),
-    ("strSubstTemplate", "dtp_substTemplate"),
-    ("strHash", "dtp_strHash"),
-    ("strAt", "dtp_strAt"),
-    ("strSubstring", "dtp_substring"),
-    ("strShow", "dt_show_string"),
-    ("prim_erase", "Obj.magic"),
-    ("@vuna@prim@toObj", "Obj.repr"),
-    ("@vuna@prim@fromObj", "Obj.obj"),
-    ("natAdd", "bi_natAdd"),
-    ("natSub", "bi_natSub"),
-    ("natMul", "bi_natMul"),
-    ("natDiv", "bi_natDiv"),
-    ("natToInt", "bi_natToInt"),
-    ("natFromInt", "bi_natFromInt"),
-    ("arrayLength", "Array.length"),
-    ("arrayEmpty", "[||]"),
-    ("arrayGet", "Array.get"),
-    ("arraySet", "dtp_arraySet"),
-    ("arrayMake", "Array.make"),
-    ("arrayFromList", "(fun xs -> Array.of_list (dtp_ocamlOf xs))"),
-    ("arrayToList", "(fun a -> dtp_listOf (Array.to_list a))"),
-    ("prim_effectPerformId",
-      "(fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v))))"),
-    ("effectId", "dtp_effectId"),
-    ("prim_effectHandleId", "dtp_effect_handle_id"),
-    ("prim_effectSelf", "dtp_effect_self"),
-    ("prim_cleanupPush", "dtp_cleanup_push"),
-    ("prim_cleanupPop", "dtp_cleanup_pop"),
-    ("prim_schedNewScope", "(fun _ -> dtp_sched_new_scope ())"),
-    ("prim_schedFork", "(fun sc th -> dtp_sched_fork sc th)"),
-    ("prim_schedYield", "(fun _ -> dtp_sched_yield ())"),
-    ("prim_schedIsCancelled", "(fun _ -> dtp_sched_is_cancelled ())"),
-    ("prim_schedAwait", "dtp_sched_await"),
-    ("prim_schedTaskResult", "(fun id -> Obj.obj (dtp_sched_task_result id))"),
-    ("prim_schedTaskError", "dtp_sched_task_error"),
-    ("prim_schedCancelTask", "dtp_sched_cancel_task_prim"),
-    ("prim_schedCancelScope", "dtp_sched_cancel_scope"),
-    ("prim_schedScopeWait", "dtp_sched_scope_wait"),
-    ("prim_schedScopeWaitTimeout", "dtp_sched_scope_wait_timeout"),
-    ("prim_schedScopeError", "dtp_sched_scope_error"),
-    ("prim_schedScopeCount", "dtp_sched_scope_count"),
-    ("prim_fail", "(fun msg -> failwith msg)"),
-    ("assert", "(fun b msg x -> if b then x else failwith (\"assertion failed: \" ^ msg))"),
-    ("todo", "(fun msg -> failwith (\"TODO: \" ^ msg))"),
-    ("bi_eq_int", "bi_eq_int"),
-    ("bi_neq_int", "bi_neq_int"),
-    ("bi_eq_str", "bi_eq_str"),
-    ("bi_neq_str", "bi_neq_str"),
-    ("bi_lt_int", "bi_lt_int"),
-    ("bi_le_int", "bi_le_int"),
-    ("bi_gt_int", "bi_gt_int"),
-    ("bi_ge_int", "bi_ge_int"),
-    ("bi_lt_str", "bi_lt_str"),
-    ("bi_le_str", "bi_le_str"),
-    ("bi_gt_str", "bi_gt_str"),
-    ("bi_ge_str", "bi_ge_str"),
-    ("bi_lt_bool", "bi_lt_bool"),
-    ("bi_le_bool", "bi_le_bool"),
-    ("bi_gt_bool", "bi_gt_bool"),
-    ("bi_ge_bool", "bi_ge_bool"),
-    ("strFromFloat", "string_of_float"),
-    ("floatFromInt", "float_of_int"),
-    ("intFromFloat", "int_of_float"),
-    ("floatAbs", "abs_float"),
-    ("floatSqrt", "sqrt"),
-    ("bi_add_float", "bi_add_float"),
-    ("bi_sub_float", "bi_sub_float"),
-    ("bi_mul_float", "bi_mul_float"),
-    ("bi_div_float", "bi_div_float"),
-    ("bi_eq_float", "bi_eq_float"),
-    ("bi_neq_float", "bi_neq_float"),
-    ("bi_lt_float", "bi_lt_float"),
-    ("bi_le_float", "bi_le_float"),
-    ("bi_gt_float", "bi_gt_float"),
-    ("bi_ge_float", "bi_ge_float"),
-    ("effTimeUs", "(dtp_timeUs ())"),
-    ("@vuna@prim_eff_sleep", "dtp_sleep"),
-    ("@vuna@prim_mrefNew", "(fun x -> ref x)"),
-    ("@vuna@prim_mrefRead", "(fun r -> !r)"),
-    ("@vuna@prim_mrefWrite", "(fun r v -> r := v; 0)"),
-    ("@vuna@prim_marrNew", "Array.make"),
-    ("@vuna@prim_marrGet", "Array.get"),
-    ("@vuna@prim_marrLen", "Array.length"),
-    ("@vuna@prim_marrFromList", "(fun xs -> Array.of_list (dtp_ocamlOf xs))"),
-    ("@vuna@prim_marrSet", "(fun a i v -> Array.set a i v; 0)"),
-    ("@vuna@prim_mbufNew", "dtp_mbufNew"),
-    ("@vuna@prim_mbufAppend", "dtp_mbufAppend"),
-    ("@vuna@prim_mbufAppendChar", "dtp_mbufAppendChar"),
-    ("@vuna@prim_mbufLen", "dtp_mbufLen"),
-    ("@vuna@prim_mbufClear", "dtp_mbufClear"),
-    ("@vuna@prim_mbufToString", "dtp_mbufToString"),
-    ("@vuna@prim_dynNew", "dtp_dynNew"),
-    ("@vuna@prim_dynGet", "dtp_dynGet"),
-    ("@vuna@prim_dynSet", "dtp_dynSet"),
-    ("@vuna@prim_dynPush", "dtp_dynPush"),
-    ("@vuna@prim_dynLen", "dtp_dynLen"),
-    ("@vuna@prim_dynClear", "dtp_dynClear"),
-    ("@vuna@prim_eff_print", "dtp_print"),
-    ("@vuna@host@print", "dtp_print"),
-    ("@vuna@prim_eff_eprint", "dtp_eprint"),
-    ("@vuna@prim_eff_readLine", "(dtp_readLine ())"),
-    ("@vuna@prim_eff_readBytes", "dtp_readBytes"),
-    ("@vuna@prim_eff_getArgs", "(dtp_listOf (dtp_getArgs ()))"),
-    ("@vuna@host@fileExists", "dtp_fileExists"),
-    ("@vuna@host@fileMtime", "dtp_fileMtime"),
-    ("@vuna@host@fileSize", "dtp_fileSize"),
-    ("@vuna@prim_eff_hostStatus", "(dtp_hostStatus ())"),
-    ("@vuna@host@tryReadFile", "dtp_tryReadFile"),
-    ("@vuna@host@tryReadFileRange", "dtp_tryReadFileRange"),
-    ("@vuna@host@tryWriteFile", "dtp_tryWriteFile"),
-    ("@vuna@host@tryWriteFileAtomic", "dtp_tryWriteFileAtomic"),
-    ("@vuna@host@tryReadDir", "(fun p -> dtp_listOf (dtp_tryReadDir p))"),
-    ("@vuna@host@tryIsDirectory", "dtp_tryIsDirectory"),
-    ("@vuna@host@tryMakeDir", "dtp_tryMakeDir"),
-    ("@vuna@host@tryRemoveFile", "dtp_tryRemoveFile"),
-    ("@vuna@host@tryRemoveTree", "dtp_tryRemoveTree"),
-    ("@vuna@host@tryRename", "dtp_tryRename"),
-    ("@vuna@host@trySymlink", "dtp_trySymlink"),
-    ("@vuna@host@tryMakeDirExclusive", "dtp_tryMakeDirExclusive"),
-    ("@vuna@host@isTty", "(dtp_isTty ())"),
-    ("@vuna@prim_eff_exit", "dtp_exit"),
-    ("@vuna@prim_eff_runIn", "(fun dir args -> dtp_runIn dir (dtp_ocamlOf args))"),
-    ("effTimeUs_host", "(dtp_timeUs ())"),
-    ("@vuna@host@sleep", "dtp_sleep"),
-    ("@vuna@host@getenv", "dtp_getenv"),
-    ("@vuna@host@getcwd", "(dtp_getcwd ())"),
-    ("@vuna@host@execPath", "(dtp_execPath ())"),
-    ("@vuna@host@realPath", "dtp_realPath"),
-    ("@vuna@prim_eff_getArgs_process_host", "(dtp_listOf (dtp_getArgs ()))"),
-    ("@vuna@prim_eff_exit_process_host", "dtp_exit"),
-    ("@vuna@host@tryRunIn", "(fun dir args -> dtp_tryRunIn dir (dtp_ocamlOf args))"),
-    ("@vuna@host@exitOp", "dtp_exit"),
-    ("@vuna@host@readLine", "(dtp_readLine ())"),
-    ("@vuna@host@readBytes", "dtp_readBytes"),
-    ("@vuna@host@getArgs", "(dtp_listOf (dtp_getArgs ()))"),
-    ("@vuna@host@tryNetListen", "dtp_try_net_listen"),
-    ("@vuna@host@tryNetPort", "dtp_try_net_port"),
-    ("@vuna@host@tryNetAccept", "dtp_try_net_accept"),
-    ("@vuna@host@tryNetRecv", "dtp_try_net_recv"),
-    ("@vuna@host@tryNetSend", "dtp_try_net_send"),
-    ("@vuna@host@tryNetClose", "dtp_try_net_close"),
-    ("@vuna@host@tryNetConnect", "dtp_try_net_connect"),
-    ("@vuna@host@tryNetAcceptWithin", "dtp_try_net_accept_within"),
-    ("@vuna@host@tryNetRecvWithin", "dtp_try_net_recv_within"),
-    ("@vuna@host@tryNetSendWithin", "dtp_try_net_send_within"),
-    ("@vuna@prim_eff_spawn", "(fun args -> dtp_spawn (dtp_ocamlOf args))"),
-    ("@vuna@prim_eff_wait", "dtp_wait"),
-    ("@vuna@prim_eff_getenv", "dtp_getenv"),
-    ("@vuna@prim_eff_getcwd", "(dtp_getcwd ())"),
-    ("@vuna@prim_eff_execPath", "(dtp_execPath ())"),
-    ("@vuna@prim_eff_realPath", "dtp_realPath"),
-    ("@vuna@log@on", "dtp_log_on"),
-    ("@vuna@log@emit", "dtp_log_emit"),
-    ("@vuna@obs@level", "dtp_obs_level"),
-    ("@vuna@obs@span", "dtp_obs_span"),
-    ("@vuna@obs@spanLab", "dtp_obs_span_lab"),
-    ("@vuna@obs@counter", "dtp_obs_counter"),
-    ("@vuna@obs@mark", "dtp_obs_mark"),
-    ("@vuna@obs@spanBegin", "dtp_obs_span_begin"),
-    ("@vuna@obs@spanEnd", "dtp_obs_span_end"),
-    ("@vuna@obs@sampleStart", "dtp_obs_sample_start"),
-    ("@vuna@obs@sampleStop", "dtp_obs_sample_stop"),
-    ("@ir@natSucc", "bi_natSucc"),
-    ("@ir@showInt", "string_of_int"),
-    ("@ir@showNat", "string_of_int"),
-    ("@ir@showStr", "dt_show_string"),
-    ("@ir@showFloat", "string_of_float"),
-    ("@ir@showBool", "dt_show_bool"),
-    ("@vuna@prim_eff_threadSpawn", "dtp_thread_spawn"),
-    ("@vuna@prim_eff_threadJoin", "dtp_thread_join"),
-    ("@vuna@prim_eff_threadYield", "(dtp_thread_yield ())"),
-    ("@vuna@prim_eff_threadId", "(dtp_thread_id ())"),
-    ("@vuna@prim_eff_threadParallelism", "(dtp_thread_parallelism ())"),
-    ("@vuna@prim_eff_mutexNew", "(dtp_mutex_new ())"),
-    ("@vuna@prim_eff_mutexLock", "dtp_mutex_lock"),
-    ("@vuna@prim_eff_mutexTryLock", "dtp_mutex_try_lock"),
-    ("@vuna@prim_eff_mutexUnlock", "dtp_mutex_unlock"),
-    ("@vuna@prim_eff_condvarNew", "(dtp_condvar_new ())"),
-    ("@vuna@prim_eff_condvarWait", "dtp_condvar_wait"),
-    ("@vuna@prim_eff_condvarSignal", "dtp_condvar_signal"),
-    ("@vuna@prim_eff_condvarBroadcast", "dtp_condvar_broadcast"),
-    ("@vuna@prim_eff_atomicNew", "dtp_atomic_new"),
-    ("@vuna@prim_eff_atomicLoad", "dtp_atomic_load"),
-    ("@vuna@prim_eff_atomicStore", "dtp_atomic_store"),
-    ("@vuna@prim_eff_atomicFetchAdd", "dtp_atomic_fetch_add"),
-    ("@vuna@prim_eff_atomicExchange", "dtp_atomic_exchange"),
-    ("@vuna@prim_eff_atomicCompareExchange", "dtp_atomic_compare_exchange")
-  ]
-
 -- | 契约符号在 OCaml 端的运行时表达式（`IrRt` 作为值原样输出）。
-export ocamlRtText : String -> Maybe String
-ocamlRtText sym = lookupPair sym ocamlRtTextTable
-
--- | 按符号查 OCaml 文本（契约全覆盖由 `rtTextGaps` 在 `check` 期断言）。
-export ocamlRtTextOf : IrRtSym -> Maybe String
-ocamlRtTextOf sym = ocamlRtText (irRtSymText sym)
+--
+-- 穷尽匹配 `IrRtContractSym`：契约新增符号而这里没给文本时直接编译失败；
+-- 表外的死条目不可能存在（键是构造子，不是字符串）。
+export ocamlRtText : IrRtContractSym -> String
+ocamlRtText RtAdd = "bi_add"
+ocamlRtText RtSub = "bi_sub"
+ocamlRtText RtMul = "bi_mul"
+ocamlRtText RtDiv = "bi_div"
+ocamlRtText RtBitAnd = "bi_bitAnd"
+ocamlRtText RtBitOr = "bi_bitOr"
+ocamlRtText RtBitXor = "bi_bitXor"
+ocamlRtText RtBitNot = "bi_bitNot"
+ocamlRtText RtBitShl = "bi_bitShl"
+ocamlRtText RtBitShr = "bi_bitShr"
+ocamlRtText RtConcat = "bi_concat"
+ocamlRtText RtAndThen = "bi_and"
+ocamlRtText RtOrElse = "bi_or"
+ocamlRtText RtStrFromInt = "bi_strFromInt"
+ocamlRtText RtStrLength = "bi_strLength"
+ocamlRtText RtStrHash = "dtp_strHash"
+ocamlRtText RtEffectId = "dtp_effectId"
+ocamlRtText RtStrAt = "dtp_strAt"
+ocamlRtText RtStrSubstring = "dtp_substring"
+ocamlRtText RtStrShow = "dt_show_string"
+ocamlRtText RtErase = "Obj.magic"
+ocamlRtText RtPrimToObj = "Obj.repr"
+ocamlRtText RtPrimFromObj = "Obj.obj"
+ocamlRtText RtNatAdd = "bi_natAdd"
+ocamlRtText RtNatSub = "bi_natSub"
+ocamlRtText RtNatMul = "bi_natMul"
+ocamlRtText RtNatDiv = "bi_natDiv"
+ocamlRtText RtNatToInt = "bi_natToInt"
+ocamlRtText RtNatFromInt = "bi_natFromInt"
+ocamlRtText RtArrayLength = "Array.length"
+ocamlRtText RtArrayEmpty = "[||]"
+ocamlRtText RtArrayGet = "Array.get"
+ocamlRtText RtArraySet = "dtp_arraySet"
+ocamlRtText RtArrayMake = "Array.make"
+ocamlRtText RtEffectPerformId =
+  "(fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v))))"
+ocamlRtText RtEffectHandleId = "dtp_effect_handle_id"
+ocamlRtText RtEffectSelf = "dtp_effect_self"
+ocamlRtText RtCleanupPush = "dtp_cleanup_push"
+ocamlRtText RtCleanupPop = "dtp_cleanup_pop"
+ocamlRtText RtSchedNewScope = "(fun _ -> dtp_sched_new_scope ())"
+ocamlRtText RtSchedFork = "(fun sc th -> dtp_sched_fork sc th)"
+ocamlRtText RtSchedYield = "(fun _ -> dtp_sched_yield ())"
+ocamlRtText RtSchedIsCancelled = "(fun _ -> dtp_sched_is_cancelled ())"
+ocamlRtText RtSchedAwait = "dtp_sched_await"
+ocamlRtText RtSchedTaskResult = "(fun id -> Obj.obj (dtp_sched_task_result id))"
+ocamlRtText RtSchedTaskError = "dtp_sched_task_error"
+ocamlRtText RtSchedCancelTask = "dtp_sched_cancel_task_prim"
+ocamlRtText RtSchedCancelScope = "dtp_sched_cancel_scope"
+ocamlRtText RtSchedScopeWait = "dtp_sched_scope_wait"
+ocamlRtText RtSchedScopeWaitTimeout = "dtp_sched_scope_wait_timeout"
+ocamlRtText RtSchedScopeError = "dtp_sched_scope_error"
+ocamlRtText RtSchedScopeCount = "dtp_sched_scope_count"
+ocamlRtText RtFail = "(fun msg -> failwith msg)"
+ocamlRtText RtAssert = "(fun b msg x -> if b then x else failwith (\"assertion failed: \" ^ msg))"
+ocamlRtText RtTodo = "(fun msg -> failwith (\"TODO: \" ^ msg))"
+ocamlRtText RtEqInt = "bi_eq_int"
+ocamlRtText RtNeqInt = "bi_neq_int"
+ocamlRtText RtEqStr = "bi_eq_str"
+ocamlRtText RtNeqStr = "bi_neq_str"
+ocamlRtText RtLtInt = "bi_lt_int"
+ocamlRtText RtLeInt = "bi_le_int"
+ocamlRtText RtGtInt = "bi_gt_int"
+ocamlRtText RtGeInt = "bi_ge_int"
+ocamlRtText RtLtStr = "bi_lt_str"
+ocamlRtText RtLeStr = "bi_le_str"
+ocamlRtText RtGtStr = "bi_gt_str"
+ocamlRtText RtGeStr = "bi_ge_str"
+ocamlRtText RtLtBool = "bi_lt_bool"
+ocamlRtText RtLeBool = "bi_le_bool"
+ocamlRtText RtGtBool = "bi_gt_bool"
+ocamlRtText RtGeBool = "bi_ge_bool"
+ocamlRtText RtStrFromFloat = "string_of_float"
+ocamlRtText RtFloatFromInt = "float_of_int"
+ocamlRtText RtIntFromFloat = "int_of_float"
+ocamlRtText RtFloatAbs = "abs_float"
+ocamlRtText RtFloatSqrt = "sqrt"
+ocamlRtText RtAddFloat = "bi_add_float"
+ocamlRtText RtSubFloat = "bi_sub_float"
+ocamlRtText RtMulFloat = "bi_mul_float"
+ocamlRtText RtDivFloat = "bi_div_float"
+ocamlRtText RtEqFloat = "bi_eq_float"
+ocamlRtText RtNeqFloat = "bi_neq_float"
+ocamlRtText RtLtFloat = "bi_lt_float"
+ocamlRtText RtLeFloat = "bi_le_float"
+ocamlRtText RtGtFloat = "bi_gt_float"
+ocamlRtText RtGeFloat = "bi_ge_float"
+ocamlRtText RtEffTimeUs = "(dtp_timeUs ())"
+ocamlRtText RtPrimEffSleep = "dtp_sleep"
+ocamlRtText RtPrimMrefNew = "(fun x -> ref x)"
+ocamlRtText RtPrimMrefRead = "(fun r -> !r)"
+ocamlRtText RtPrimMrefWrite = "(fun r v -> r := v; 0)"
+ocamlRtText RtPrimMarrNew = "Array.make"
+ocamlRtText RtPrimMarrGet = "Array.get"
+ocamlRtText RtPrimMarrSet = "(fun a i v -> Array.set a i v; 0)"
+ocamlRtText RtPrimMarrLen = "Array.length"
+ocamlRtText RtPrimDynNew = "dtp_dynNew"
+ocamlRtText RtPrimDynGet = "dtp_dynGet"
+ocamlRtText RtPrimDynSet = "dtp_dynSet"
+ocamlRtText RtPrimDynPush = "dtp_dynPush"
+ocamlRtText RtPrimDynLen = "dtp_dynLen"
+ocamlRtText RtPrimDynClear = "dtp_dynClear"
+ocamlRtText RtPrimMbufNew = "dtp_mbufNew"
+ocamlRtText RtPrimMbufAppend = "dtp_mbufAppend"
+ocamlRtText RtPrimMbufAppendChar = "dtp_mbufAppendChar"
+ocamlRtText RtPrimMbufLen = "dtp_mbufLen"
+ocamlRtText RtPrimMbufClear = "dtp_mbufClear"
+ocamlRtText RtPrimMbufToString = "dtp_mbufToString"
+ocamlRtText RtPrimEffPrint = "dtp_print"
+ocamlRtText RtHostPrint = "dtp_print"
+ocamlRtText RtPrimEffEprint = "dtp_eprint"
+ocamlRtText RtPrimEffReadLine = "(dtp_readLine ())"
+ocamlRtText RtPrimEffReadBytes = "dtp_readBytes"
+ocamlRtText RtHostFileExists = "dtp_fileExists"
+ocamlRtText RtHostFileMtime = "dtp_fileMtime"
+ocamlRtText RtHostFileSize = "dtp_fileSize"
+ocamlRtText RtPrimEffHostStatus = "(dtp_hostStatus ())"
+ocamlRtText RtHostTryReadFile = "dtp_tryReadFile"
+ocamlRtText RtHostTryReadFileRange = "dtp_tryReadFileRange"
+ocamlRtText RtHostTryWriteFile = "dtp_tryWriteFile"
+ocamlRtText RtHostTryWriteFileAtomic = "dtp_tryWriteFileAtomic"
+ocamlRtText RtHostTryIsDirectory = "dtp_tryIsDirectory"
+ocamlRtText RtHostTryMakeDir = "dtp_tryMakeDir"
+ocamlRtText RtHostTryRemoveFile = "dtp_tryRemoveFile"
+ocamlRtText RtHostTryRemoveTree = "dtp_tryRemoveTree"
+ocamlRtText RtHostTryRename = "dtp_tryRename"
+ocamlRtText RtHostTrySymlink = "dtp_trySymlink"
+ocamlRtText RtHostTryMakeDirExclusive = "dtp_tryMakeDirExclusive"
+ocamlRtText RtHostIsTty = "(dtp_isTty ())"
+ocamlRtText RtPrimEffExit = "dtp_exit"
+ocamlRtText RtEffTimeUsHost = "(dtp_timeUs ())"
+ocamlRtText RtHostSleep = "dtp_sleep"
+ocamlRtText RtHostGetenv = "dtp_getenv"
+ocamlRtText RtHostGetcwd = "(dtp_getcwd ())"
+ocamlRtText RtHostExecPath = "(dtp_execPath ())"
+ocamlRtText RtHostRealPath = "dtp_realPath"
+ocamlRtText RtPrimEffExitProcessHost = "dtp_exit"
+ocamlRtText RtHostExitOp = "dtp_exit"
+ocamlRtText RtHostReadLine = "(dtp_readLine ())"
+ocamlRtText RtHostReadBytes = "dtp_readBytes"
+ocamlRtText RtPrimEffWait = "dtp_wait"
+ocamlRtText RtHostTryNetListen = "dtp_try_net_listen"
+ocamlRtText RtHostTryNetPort = "dtp_try_net_port"
+ocamlRtText RtHostTryNetAccept = "dtp_try_net_accept"
+ocamlRtText RtHostTryNetRecv = "dtp_try_net_recv"
+ocamlRtText RtHostTryNetSend = "dtp_try_net_send"
+ocamlRtText RtHostTryNetClose = "dtp_try_net_close"
+ocamlRtText RtHostTryNetConnect = "dtp_try_net_connect"
+ocamlRtText RtHostTryNetAcceptWithin = "dtp_try_net_accept_within"
+ocamlRtText RtHostTryNetRecvWithin = "dtp_try_net_recv_within"
+ocamlRtText RtHostTryNetSendWithin = "dtp_try_net_send_within"
+ocamlRtText RtPrimEffGetenv = "dtp_getenv"
+ocamlRtText RtPrimEffGetcwd = "(dtp_getcwd ())"
+ocamlRtText RtPrimEffExecPath = "(dtp_execPath ())"
+ocamlRtText RtPrimEffRealPath = "dtp_realPath"
+ocamlRtText RtLogOn = "dtp_log_on"
+ocamlRtText RtLogEmit = "dtp_log_emit"
+ocamlRtText RtObsLevel = "dtp_obs_level"
+ocamlRtText RtObsSpan = "dtp_obs_span"
+ocamlRtText RtObsCounter = "dtp_obs_counter"
+ocamlRtText RtObsMark = "dtp_obs_mark"
+ocamlRtText RtObsSpanBegin = "dtp_obs_span_begin"
+ocamlRtText RtObsSpanEnd = "dtp_obs_span_end"
+ocamlRtText RtObsSampleStart = "dtp_obs_sample_start"
+ocamlRtText RtObsSampleStop = "dtp_obs_sample_stop"
+ocamlRtText RtObsSpanLab = "dtp_obs_span_lab"
+ocamlRtText RtPrimEffThreadSpawn = "dtp_thread_spawn"
+ocamlRtText RtPrimEffThreadJoin = "dtp_thread_join"
+ocamlRtText RtPrimEffThreadYield = "(dtp_thread_yield ())"
+ocamlRtText RtPrimEffThreadId = "(dtp_thread_id ())"
+ocamlRtText RtPrimEffThreadParallelism = "(dtp_thread_parallelism ())"
+ocamlRtText RtPrimEffMutexNew = "(dtp_mutex_new ())"
+ocamlRtText RtPrimEffMutexLock = "dtp_mutex_lock"
+ocamlRtText RtPrimEffMutexTryLock = "dtp_mutex_try_lock"
+ocamlRtText RtPrimEffMutexUnlock = "dtp_mutex_unlock"
+ocamlRtText RtPrimEffCondvarNew = "(dtp_condvar_new ())"
+ocamlRtText RtPrimEffCondvarWait = "dtp_condvar_wait"
+ocamlRtText RtPrimEffCondvarSignal = "dtp_condvar_signal"
+ocamlRtText RtPrimEffCondvarBroadcast = "dtp_condvar_broadcast"
+ocamlRtText RtPrimEffAtomicNew = "dtp_atomic_new"
+ocamlRtText RtPrimEffAtomicLoad = "dtp_atomic_load"
+ocamlRtText RtPrimEffAtomicStore = "dtp_atomic_store"
+ocamlRtText RtPrimEffAtomicFetchAdd = "dtp_atomic_fetch_add"
+ocamlRtText RtPrimEffAtomicExchange = "dtp_atomic_exchange"
+ocamlRtText RtPrimEffAtomicCompareExchange = "dtp_atomic_compare_exchange"
+ocamlRtText RtStrUnpack = "dtp_unpack"
+ocamlRtText RtStrPack = "dtp_pack"
+ocamlRtText RtStrConcatMany = "dtp_concatMany"
+ocamlRtText RtStrSubstTemplate = "dtp_substTemplate"
+ocamlRtText RtArrayFromList = "(fun xs -> Array.of_list (dtp_ocamlOf xs))"
+ocamlRtText RtPrimMarrFromList = "(fun xs -> Array.of_list (dtp_ocamlOf xs))"
+ocamlRtText RtArrayToList = "(fun a -> dtp_listOf (Array.to_list a))"
+ocamlRtText RtPrimEffGetArgs = "(dtp_listOf (dtp_getArgs ()))"
+ocamlRtText RtHostTryReadDir = "(fun p -> dtp_listOf (dtp_tryReadDir p))"
+ocamlRtText RtHostTryRunIn = "(fun dir args -> dtp_tryRunIn dir (dtp_ocamlOf args))"
+ocamlRtText RtPrimEffRunIn = "(fun dir args -> dtp_runIn dir (dtp_ocamlOf args))"
+ocamlRtText RtPrimEffGetArgsProcessHost = "(dtp_listOf (dtp_getArgs ()))"
+ocamlRtText RtHostGetArgs = "(dtp_listOf (dtp_getArgs ()))"
+ocamlRtText RtPrimEffSpawn = "(fun args -> dtp_spawn (dtp_ocamlOf args))"
+ocamlRtText RtIrNatSucc = "bi_natSucc"
+ocamlRtText RtIrShowInt = "string_of_int"
+ocamlRtText RtIrShowNat = "string_of_int"
+ocamlRtText RtIrShowStr = "dt_show_string"
+ocamlRtText RtIrShowFloat = "string_of_float"
+ocamlRtText RtIrShowBool = "dt_show_bool"
 
 -- | List 桥接 helper 名；模板里引用它们的符号在跨单元使用时要按 List 族单元限定。
 export ocamlRtHelperNames : List String
 ocamlRtHelperNames =
   ["dtp_unpack", "dtp_pack", "dtp_listOf", "dtp_ocamlOf", "dtp_concatMany", "dtp_substTemplate"]
-
-rtTextMissing : IrRtSym -> Bool
-rtTextMissing s =
-  case ocamlRtTextOf s of
-    Just _ => False
-    Nothing => True
-
--- | 契约里没有 OCaml 文本的符号（空 = 后端完整）。
-export rtTextGaps : List String
-rtTextGaps = map irRtSymText (filter rtTextMissing irRtContract)
-
-rtTextExtra : (String, String) -> Bool
-rtTextExtra p =
-  case irRtSymOfText (firstOf p) of
-    Just _ => False
-    Nothing => True
-
--- | 表里多出来的、契约没有声明的符号（空 = 没有死表项）。
-export rtTextExtras : List String
-rtTextExtras = map (\p => firstOf p) (filter rtTextExtra ocamlRtTextTable)

@@ -175,8 +175,9 @@ OCaml 表达式在 `Vuna.Target.Ocaml.Runtime`（后端表）。这是「一份 
 
 后端义务（OCaml 是参考实现；wasm / native 按同一契约实现子集）：
 
-1. **全覆盖**：契约里每个符号都要有该目标的实现。OCaml 侧 `ocamlRtText` 必须 total
-   （`rtTextGaps` 空），且不得有契约外的条目（`rtTextExtras` 空）。
+1. **全覆盖**：契约里每个符号都要有该目标的实现。OCaml 侧 `ocamlRtText` 按
+   `IrRtContractSym` 穷尽匹配（漏一条编译失败），wasm 的 `rtImplOf` / native 的
+   `nativeRtTarget` 同样按 `IrRtSym` 穷尽（不支持写显式 `RtUnsupported` / `Nothing`）。
 2. **桥接**：`irRtBridgesList` 为真的符号，其模板里的 `dtp_*` helper 要按 List 族归属单元
    限定并把该单元记成直接依赖（机制在 `Vuna.Target.Ocaml.Term.genBridgeRef`）。非 OCaml 后端要在
    自己的对象表示上重建这套 helper（native 侧的设计约束见
