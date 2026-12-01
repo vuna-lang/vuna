@@ -43,6 +43,10 @@ ensurePkgStateDirEff pkgDir =
 export ifaceDirOf : String -> String
 ifaceDirOf stateDir = "${stateDir}/iface"
 
+-- | 模块 Core 对象 CAS 目录（闭合精化产物按输入地址平铺在这里）。
+export coreDirOf : String -> String
+coreDirOf stateDir = "${stateDir}/core"
+
 -- 内部：递归建目录（`fsMakeDir` 只建一层）；fuel 用路径长度上界守卫。
 ensureDirEff : Member nFs FsOp r => Int -> String -> Eff r Int
 ensureDirEff fuel path =

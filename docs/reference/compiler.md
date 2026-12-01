@@ -176,9 +176,9 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | --- | --- | --- |
 | `Driver.SplitGen` | **唯一** codegen 生成器：逐模块 split 的声明归属表与分文件装配（每单元经 `Lowering.Program` 出 `IrUnit`） | `generateDtSplitProgram` |
 | `Driver.Split` | 输出文件模型与构建脚本生成：`SplitFile`、依赖序、按内容哈希增量的 `build.sh` | `SplitFile`、`buildScript`、`writeSplitFiles`、`writeSplitFilesIfChanged` |
-| `Driver.Owner` | **声明归属表**（从 `Driver.SplitGen` 抽出）：声明名 / 实例名 / 派生实例名 / trait 投影名 / `Dict_` → 模块；codegen 与接口切分共用 | `splitMetaOf`、`splitOwnerEntriesOfModules`、`splitDefOwnerOf` |
+| `Driver.Owner` | **声明归属表**（从 `Driver.SplitGen` 抽出）：声明名 / 实例名 / 派生实例名 / trait 投影名 / `Dict_` → 模块。来源两类：源码模块从已解析声明推导，接口模块从 `miCached` 重建；codegen 与接口切分共用 | `unitOwnersOfDecls`、`unitOwnersOfCached`、`splitMetaOf`、`splitDefOwnerOf` |
 | `Driver.Cache` | 接口摘要载体（TTC 思路）：`CachedProgram` = 闭合 datas / defs（含 body）/ globals / insts / classes（**不含 sols/next**）；写侧按出现点深度 zonk（class 字段类型的深度 = 类参数个数，多参数 trait 不是固定 1），读侧 `cachedProgramValid` 校验（无 meta/负索引/自由变量；body 擦除位置的未解 meta 允许并按包段重编号） | `cachedOfProgram`、`cachedProgramValid`、`shiftCachedProgram`、`summaryMetaSegment` |
-| `Driver.Iface` | **模块级接口**（TTC 思路）：`ModuleIface`（闭合产物 + 已解析 decls + exports/fixities/imports + `miIfaceHash`/`miDepHashes`/`miSource`/`miDefLocs`），按地址写 `<pkg>/.vuna/iface/<addr>`（`Base.Store` framing、codec 见 `ifaceSchema`）；按归属把 `DtProgram` 切成每模块摘要 | `ifaceOfPackage`、`readIfaceAtEff`、`writeIfaceShadow` |
+| `Driver.Iface` | **模块级接口**（TTC 思路）：`ModuleIface`（闭合产物 + 终止性上下文 `miPrepared` + `miRecords` + exports/fixities/imports + `miIfaceHash`/`miDepHashes`/`miSource`/`miDefLocs`），按地址写 `<pkg>/.vuna/iface/<addr>`（`Base.Store` framing、codec 见 `ifaceSchema`）；按归属把 `DtProgram` 切成每模块摘要 | `ifaceOfPackage`、`readIfaceAtEff`、`writeIfaceShadow` |
 | `Driver.Dt` | DT 路径 facade（供 `Compile` / `CompilerCli` / `Interp` / LSP 使用）：单一 `PackageContext` 加载形状；内存源码检查/洞目标、`dtMainKind`、`dtEvalExprInfo`；接口摘要路径的起始 Ec 组装（`depStartOf`）与接口/预置模块入口 | `dtCheck`、`dtCheckWithProgramParts`、`dtCheckPackageWithIfacesParts`、`dtSplitProjectParts`、`dtSplitProjectWithIfaces`、`CheckedPackage` |
 | `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按地址读 `<包状态>/iface/<addr>`（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖接口按地址逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；接口影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
 | `Driver.Graph` | 查询图节点表：`GraphNode`（key = 输入地址、kind = 源摘要/接口/pass、deps、cost）与 `ifaceNodesOf` / `graphLayers` / `graphStats`。当前接模块接口 / 源摘要 / 优化 pass 节点（`ifaceGraphOf` / `passNodesOf`），闭包外依赖保留 `ext:` 哨兵；`planLayers` 按依赖层输出 `NodeHit` / `NodeRecompute`（`isHit` 由调用方给，图本身不做 I/O），`planSummary` 给命中/重算计数；有效性仍由对象库回答。生产路径只接模块接口节点：pass 节点不执行、不落盘，IR pass 链仍走 `Passes.passSpan` | `ifaceNodesOf`、`graphLayers`、`graphStats` |
@@ -250,6 +250,8 @@ elab 状态**（没有跨包 `sols` / `next` / dict goals）。
 - **模块级接口**：`Driver.Iface.ModuleIface`，每模块一个对象
   `<pkg>/.vuna/iface/<模块接口地址>`（Store framing，写侧只写内容变化的模块），依赖侧按地址
   装载、逐项校验；
+- **模块 Core 对象**：`CachedProgram` + 自带定义位置表，写 `<pkg>/.vuna/core/<Core 地址>`
+  （codec `vuna-core 1`）；写侧随接口写回产出，可用 `VUNA_CORE_WRITE=0` 关闭；
 - **依赖身份**：`manifest:<toml 摘要>:<根源闭包摘要>`，不落独立对象；依赖接口的
   覆盖性按地址探测导出面。依赖模块接口的顺序不在载荷里：由编译器按
   （内容键, 模块名）确定性排序。

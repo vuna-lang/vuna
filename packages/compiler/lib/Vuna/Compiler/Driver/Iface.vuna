@@ -914,16 +914,6 @@ decDepPair fuel c =
     (decStr (fuel - 1) c)
     (\n, b1 => thenPair (decStr (fuel - 1) b1) (\h, b2 => Just ((n, h), b2)))
 
--- | 定义位置表条目：vuna 全名 → (spanFile, spanStartLine)。
-encDefLoc : (String, String, Int) -> List String -> List String
-encDefLoc (name, file, line) acc = encStr name (encStr file (encInt line acc))
-
-decDefLoc : Int -> Cur -> Maybe ((String, String, Int), Cur)
-decDefLoc fuel c =
-  thenPair
-    (decStr (fuel - 1) c)
-    (\name, b1 => thenPair (decStr (fuel - 1) b1) (\file, b2 => thenPair (decInt (fuel - 1) b2) (\line, b3 => Just ((name, file, line), b3))))
-
 -- | `ModuleIface` 的规范编码（字段顺序 = record 声明顺序）。
 encModuleIfacePayload : ModuleIface -> List String -> List String
 encModuleIfacePayload m acc =
