@@ -501,12 +501,6 @@ depModsOf ctx mods = filter (isDepModOf ctx) mods
 export selfModsOf : PackageContext -> List ClosureMod -> List ClosureMod
 selfModsOf ctx mods = filter (isSelfModOf ctx) mods
 
-depIfacesOf : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Maybe (List ModuleIface))
-depIfacesOf ctx =
-  do
-    mods <- ifaceModsEff ctx
-    depIfacesOfWith ctx mods
-
 -- | 依赖接口 + 同一次闭包扫描。检查路径把它同时交给写 iface 影子，避免再跑一遍
 -- `ifaceModsEff`（整闭包源扫描 + header 解析）。
 export depIfacesOfWith : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleIface))
@@ -994,9 +988,6 @@ exportedOwnOf ctx own =
         Nothing => own
         Just names => filter (nameExportedBy names) own
 
-writeIfaceShadow : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckedPackage -> Eff r (Check (List ModuleIface))
-writeIfaceShadow ctx checked = writeIfaceShadowWith ctx checked Nothing
-
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
 -- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE=0` 关闭。
 ifaceWriteEnabled : Member nEnv EnvOp r => Eff r Bool
@@ -1004,11 +995,6 @@ ifaceWriteEnabled =
   do
     v <- envGetEnv "VUNA_IFACE_WRITE"
     pure (v /= "0")
-
--- | 写 iface 影子；`pre` 是调用方已经算好的闭包扫描（`ifaceModsEff`），给了就不再算。
--- 没有干净模块表时按全量重算（check 路径）。
-writeIfaceShadowWith : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> Eff r (Check (List ModuleIface))
-writeIfaceShadowWith ctx checked pre = writeIfaceShadowWithClean ctx checked pre []
 
 -- | `clean` = 调用方已读出的同包干净接口：记录直接复用，只在写回时编码脏模块。
 writeIfaceShadowWithClean : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ModuleIface -> Eff r (Check (List ModuleIface))

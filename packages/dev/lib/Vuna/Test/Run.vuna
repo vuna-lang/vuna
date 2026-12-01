@@ -500,10 +500,6 @@ assertAbsent name path =
     exists <- pathExistsFile path
     pure (Assertion name (not exists) "should not exist: ${path}")
 
--- | 断言输出为空串。
-assertSilent : String -> String -> Assertion
-assertSilent name out = Assertion name (out == "") "expected no output, got:\n${out}"
-
 -- | 内部：通过的断言数。
 countPass : List Assertion -> Int
 countPass [] = 0
@@ -1085,29 +1081,6 @@ hashTree dir =
     files <- collectVunaFiles dir
     hashFiles 0 files
 
--- | 内部：按夹具形态选哈希口径：路径含 `/app/` 的走目录树，其余走单文件。
-caseTreeHash : Member nFs FsOp r => Case -> String -> String -> Eff r Int
-caseTreeHash _c source expected =
-  if contains "/app/" source then appTreeHash source expected else fileTreeHash source expected
-
--- | 内部：目录型夹具：整棵包目录的 `.vuna` 树 + expected 内容。
-appTreeHash : Member nFs FsOp r => String -> String -> Eff r Int
-appTreeHash source expected =
-  do
-    treeHash <- hashTree (Vuna.Cli.Args.parentOf (Vuna.Cli.Args.parentOf source))
-    expectedText <- hashFileText expected
-    pure (treeHash * 1000003 + hashTextStrong expectedText)
-
--- | 内部：文件型夹具：source / expected 内容 + source 的 mtime 与大小。
-fileTreeHash : Member nFs FsOp r => String -> String -> Eff r Int
-fileTreeHash source expected =
-  do
-    stamp <- fmap (fromMaybe 0) (fsFileMtime source)
-    size <- fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize source)
-    sourceText <- hashFileText source
-    expectedText <- hashFileText expected
-    pure (hashTextStrong "${sourceText}|${expectedText}|${strOfInt stamp}|${strOfInt size}")
-
 -- ---------------------------------------------------------------
 -- --last-failed
 -- ---------------------------------------------------------------
@@ -1304,10 +1277,6 @@ lintCase env c source expected =
       expectedMatch = expectedText == trimNewlines rendered
     in finishCase c.caseId start [timeoutAssert c ((end - start) / 1000), Assertion "lint output" expectedMatch "expected:\n${expectedText}\nactual:\n${rendered}", Assertion "lint exit" (if expectedText == "" then rendered == "" else rendered /= "") "lint findings mismatch"]
 
--- | 内部：`--fix` 的工作副本路径（当前 `fixCase` 在内存里对源码跑两次 fix，不使用本函数）。
-fixWorkPath : Env -> Case -> String
-fixWorkPath env c = "${env.envTmp}/fix-${safeName c.caseId}.vuna"
-
 -- | 执行一个 `--fix` 用例：跑两遍进程内 fix，断言第一遍结果等于期望、第二遍无改动（幂等）。
 fixCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r => Env -> Case -> String -> String -> Eff r CaseResult
 fixCase _env c source expected =
@@ -1406,10 +1375,6 @@ record Step where
   stAbsent : List String
   -- | `file-contains:` 必须含指定片段的文件，逐项为 `(路径, 片段)`。
   stFileContains : List (String, String)
-
--- | 内部：全空的步骤模板。
-emptyStep : Step
-emptyStep = Step "" "" "" [] [] [] [] [] [] []
 
 -- | 内部：新建一个 `run:` 步。
 stepWithRun : String -> Step
@@ -3399,14 +3364,6 @@ dropNInts n xs =
     case xs of
       [] => []
       _ :: rest => dropNInts (n - 1) rest
-
--- | 内部：诊断文本里的环境路径归一化（本地工作树 vs nix 构建目录）：base 路径 → `<BASE>`，
--- 仓库根 → `<ROOT>`。
-normalizeDiagText : Env -> String -> String
-normalizeDiagText env text =
-  let
-    t1 = replaceAllText env.envBase "<BASE>" text
-  in replaceAllText env.envRoot "<ROOT>" t1
 
 -- | 内部：`--bless-diag` 的写盘文本：结构化诊断 → JSON；路径按夹具约定归一
 -- （夹具目录内 `./x`、`test/` 下 `corpus/x`、base 记 `<BASE>/`），环境路径用

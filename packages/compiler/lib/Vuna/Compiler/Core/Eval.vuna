@@ -48,7 +48,7 @@ evalFuel fuel env t =
       TType l => VType l
       TPi name implicit rig dom cod => VPi name implicit rig (evalFuel (fuel - 1) env dom) (Closure env cod)
       TLam name rig _ _ body => VLam name rig (Closure env body)
-      TApp f a rig => applyValueFuel (fuel - 1) (evalFuel (fuel - 1) env f) (evalFuel (fuel - 1) env a)
+      TApp f a _rig => applyValueFuel (fuel - 1) (evalFuel (fuel - 1) env f) (evalFuel (fuel - 1) env a)
       TCon c args => VCon c (evalArgTermsFuel (fuel - 1) env args)
       TMk c args => VCon c (evalArgTermsFuel (fuel - 1) env args)
       -- R4：record 类型应用按 `TGlobal name` 的应用脊求值（与 TApp 链归一）。
@@ -56,7 +56,7 @@ evalFuel fuel env t =
       TCase scrut alts => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env scrut) (evalAlts env alts)
       TProj base c tele i fi => evalProjFuel (fuel - 1) (evalFuel (fuel - 1) env base) c tele i fi
       -- R3：记录更新原语的语义 = 单分支 case。
-      TRecUpd base c tele idxs body => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env base) [evalAlt env (CaseAlt c (bindersOfPairs tele) body)]
+      TRecUpd base c tele _idxs body => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env base) [evalAlt env (CaseAlt c (bindersOfPairs tele) body)]
       TInt n => VInt n
       TStr s => VStr s
       -- 字面量文本只在这里解析一次；此后算术 / 比较都在 double 上做。
@@ -207,7 +207,7 @@ force defs sols fuel v =
         let
           f2 = force defs sols (fuel - 1) f
         in case f2 of
-          VLam name rig clo => force defs sols (fuel - 1) (applyClosure clo a)
+          VLam _name _rig clo => force defs sols (fuel - 1) (applyClosure clo a)
           VMeta m sp => force defs sols (fuel - 1) (VMeta m (append sp [a]))
           VNeutral n => force defs sols (fuel - 1) (VNeutral (spineAppend n a))
           VType _ => VApp f2 a
@@ -1191,7 +1191,7 @@ showValueAt depth v =
     VNeutral n1 =>
       case n1 of
         NGlobal g sp => if isNilList sp then g else showTerm (quote depth v)
-        NVar name lvl sp => if isNilList sp then name else showTerm (quote depth v)
+        NVar name _lvl sp => if isNilList sp then name else showTerm (quote depth v)
     VMeta m sp => if isNilList sp then "?${m}" else showTerm (quote depth v)
     -- canonical Nat 链显示成十进制（诊断/REPL 与产物 `main : Nat` 一致）。
     VCon c args =>

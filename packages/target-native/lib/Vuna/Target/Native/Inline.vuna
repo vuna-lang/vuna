@@ -160,7 +160,6 @@ rwGo fuel defs ir st =
                 Just hit => rw (fuel - 1) defs (firstOf hit) (secondOf hit)
                 Nothing => rwApp (fuel - 1) defs head args st
         IrVar _ => rwApp (fuel - 1) defs head args st
-        IrGlobal _ => rwApp (fuel - 1) defs head args st
         IrCtor _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrProj _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrRecUpd _ _ _ _ => rwApp (fuel - 1) defs head args st
@@ -172,10 +171,8 @@ rwGo fuel defs ir st =
         IrBool _ => rwApp (fuel - 1) defs head args st
         IrFloatLit _ => rwApp (fuel - 1) defs head args st
         IrLet _ _ _ => rwApp (fuel - 1) defs head args st
-        IrLam _ _ _ => rwApp (fuel - 1) defs head args st
         IrApp _ _ _ => rwApp (fuel - 1) defs head args st
         IrTail _ => rwApp (fuel - 1) defs head args st
-        IrIf _ _ _ => rwApp (fuel - 1) defs head args st
         IrCase _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrNatCase _ _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrConcatMany _ => rwApp (fuel - 1) defs head args st
@@ -247,25 +244,11 @@ rwGo fuel defs ir st =
       in (IrEffThunk fam ctor ty arity (firstOf p), secondOf p)
     IrVar _ => (ir, st)
     IrGlobal _ => (ir, st)
-    IrCtor _ _ _ _ => (ir, st)
-    IrProj _ _ _ _ => (ir, st)
-    IrRecUpd _ _ _ _ => (ir, st)
     IrRt _ => (ir, st)
-    IrRtApp _ _ => (ir, st)
-    IrCast _ _ _ => (ir, st)
     IrInt _ => (ir, st)
     IrStr _ => (ir, st)
     IrBool _ => (ir, st)
     IrFloatLit _ => (ir, st)
-    IrLet _ _ _ => (ir, st)
-    IrLam _ _ _ => (ir, st)
-    IrApp _ _ _ => (ir, st)
-    IrTail _ => (ir, st)
-    IrIf _ _ _ => (ir, st)
-    IrCase _ _ _ _ => (ir, st)
-    IrNatCase _ _ _ _ _ => (ir, st)
-    IrConcatMany _ => (ir, st)
-    IrEffThunk _ _ _ _ _ => (ir, st)
     IrEffBind _ _ _ => (ir, st)
 
 -- | 找第一个 `IrIf` 实参，返回 (前缀, 条件, then, else, 后缀)。
@@ -372,7 +355,7 @@ mapAlts fuel defs (a :: rest) st =
 -- 内联判定
 -- ---------------------------------------------------------------
 tryInline : List IrDef -> String -> List Ir -> Inl -> Maybe (Ir, Inl)
-tryInline defs name args st =
+tryInline _defs name args st =
   if memStr name st.inlRec then
     Nothing
   else if st.inlUsed >= inlineBudget then
@@ -783,18 +766,10 @@ tailRw fuel recNames order arities defs current meIdx ir st =
       IrRecUpd _ _ _ _ => (ir, st)
       IrRt _ => (ir, st)
       IrRtApp _ _ => (ir, st)
-      IrCast _ _ _ => (ir, st)
       IrInt _ => (ir, st)
       IrStr _ => (ir, st)
       IrBool _ => (ir, st)
       IrFloatLit _ => (ir, st)
-      IrLet _ _ _ => (ir, st)
-      IrLam _ _ _ => (ir, st)
-      IrApp _ _ _ => (ir, st)
-      IrTail _ => (ir, st)
-      IrIf _ _ _ => (ir, st)
-      IrCase _ _ _ _ => (ir, st)
-      IrNatCase _ _ _ _ _ => (ir, st)
       IrConcatMany _ => (ir, st)
       IrEffThunk _ _ _ _ _ => (ir, st)
       IrEffBind _ _ _ => (ir, st)
@@ -815,7 +790,7 @@ tailRwAlts fuel recNames order arities defs current meIdx (a :: rest) st =
   in (IrAlt a.irAltCtor a.irAltBinders (firstOf pa) :: firstOf pr, secondOf pr)
 
 tryTailInline : HashMap String Int -> List IrDef -> String -> String -> List Ir -> TInl -> Maybe (Ir, TInl)
-tryTailInline arities defs current name args st =
+tryTailInline arities defs _current name args st =
   if st.tiUsed >= tailInlineBudget then
     Nothing
   else
@@ -1206,25 +1181,11 @@ lsrRw fuel id k ir =
       IrEffThunk fam ctor ty ar prim => IrEffThunk fam ctor ty ar (lsrRw (fuel - 1) id k prim)
       IrVar _ => ir
       IrGlobal _ => ir
-      IrCtor _ _ _ _ => ir
-      IrProj _ _ _ _ => ir
-      IrRecUpd _ _ _ _ => ir
       IrRt _ => ir
-      IrRtApp _ _ => ir
-      IrCast _ _ _ => ir
       IrInt _ => ir
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrLet _ _ _ => ir
-      IrLam _ _ _ => ir
-      IrApp _ _ _ => ir
-      IrTail _ => ir
-      IrIf _ _ _ => ir
-      IrCase _ _ _ _ => ir
-      IrNatCase _ _ _ _ _ => ir
-      IrConcatMany _ => ir
-      IrEffThunk _ _ _ _ _ => ir
       IrEffBind _ _ _ => ir
 
 lsrRwAlt : Int -> Int -> Int -> IrAlt -> IrAlt
@@ -1267,25 +1228,11 @@ lsrRewriteCaller fuel plan ir =
       IrEffThunk fam ctor ty ar prim => IrEffThunk fam ctor ty ar (lsrRewriteCaller (fuel - 1) plan prim)
       IrVar _ => ir
       IrGlobal _ => ir
-      IrCtor _ _ _ _ => ir
-      IrProj _ _ _ _ => ir
-      IrRecUpd _ _ _ _ => ir
       IrRt _ => ir
-      IrRtApp _ _ => ir
-      IrCast _ _ _ => ir
       IrInt _ => ir
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrLet _ _ _ => ir
-      IrLam _ _ _ => ir
-      IrApp _ _ _ => ir
-      IrTail _ => ir
-      IrIf _ _ _ => ir
-      IrCase _ _ _ _ => ir
-      IrNatCase _ _ _ _ _ => ir
-      IrConcatMany _ => ir
-      IrEffThunk _ _ _ _ _ => ir
       IrEffBind _ _ _ => ir
 
 lsrCallerAlt : Int -> LsrPlan -> IrAlt -> IrAlt

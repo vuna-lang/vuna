@@ -110,10 +110,6 @@ encTelePair (n, t) acc = encStr n (encTerm t acc)
 encBinder : (String, Rig) -> List String -> List String
 encBinder (n, r) acc = encStr n (encRig r acc)
 
--- | `Maybe Term`：`0` / `1<term>`。
-encMaybeTerm : Maybe Term -> List String -> List String
-encMaybeTerm m acc = encMaybe encTerm m acc
-
 -- ---------------------------------------------------------------
 -- 编码：接口元数据
 -- ---------------------------------------------------------------

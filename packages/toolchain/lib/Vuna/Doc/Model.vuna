@@ -368,14 +368,14 @@ takeDocModules n (r :: rest) acc =
 
 -- | 内部：把已解析的源码转成 `DocModule`；fixity 重排失败带路径进 `ErrC`。
 buildModuleWith : String -> String -> String -> ParsedSource -> (FixityEnv, Check (List FixityDecl)) -> (FixityEnv, Check DocModule)
-buildModuleWith pkg path source parsed looked =
+buildModuleWith pkg path _source parsed looked =
   let
     env2 = firstOf looked
   in case secondOf looked of
     ErrC e => (env2, err "${path}: cannot load package fixity context: ${diagText e}")
     OkC programFixities =>
       case parsed.parsedFile of
-        SourceFile hdr imports fx decls0 _ _ _ =>
+        SourceFile hdr _imports fx decls0 _ _ _ =>
           case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
             ErrC e => (env2, err "${path}: ${diagText e}")
             OkC decls =>
@@ -508,7 +508,7 @@ hasSig : String -> List Decl -> Bool
 hasSig name [] = False
 hasSig name (d :: rest) =
   case d of
-    DSig n ctx ty sp => if n == name then True else hasSig name rest
+    DSig n _ctx _ty _sp => if n == name then True else hasSig name rest
     _ => hasSig name rest
 
 -- | 内部：按名字去重，保留首次出现。
@@ -528,7 +528,7 @@ dedupeItemsGo (i :: rest) seen =
 isPrivate : String -> Bool
 isPrivate name =
   case strUnpack name of
-    c :: rest => c == 95
+    c :: _rest => c == 95
     [] => False
 
 -- ---------------------------------------------------------------

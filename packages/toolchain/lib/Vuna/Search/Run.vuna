@@ -153,7 +153,7 @@ hitText h =
 firstDocLine : String -> String
 firstDocLine doc =
   case lines doc of
-    first :: rest => first
+    first :: _rest => first
     [] => ""
 
 -- | 内部：`--json` 的顶层对象（schema `vuna-search/1`）。

@@ -37,7 +37,7 @@ export data InstClash(..) : Type where
 
 export findInstanceClash : Ec -> String -> String -> String -> List (String, Term) -> Term -> List DtInst -> (Maybe InstClash, Ec)
 -- 符号是 codegen 的 dict 名：两个实例撞同一个符号仍然必须拒绝。
-findInstanceClash ec name sym key tele head seen =
+findInstanceClash ec _name sym key tele head seen =
   if hasInstKey key seen then
     (Just ClashDuplicate, ec)
   else if hasInstSym sym seen then
@@ -79,7 +79,7 @@ export headsAlphaEqual : Ec -> Int -> Term -> Term -> Bool
 headsAlphaEqual ec n a b =
   case conv (ecDefTbl ec) (ecSolsP ec) 0 (eval (teleAlphaEnv n) a) (eval (teleAlphaEnv n) b) of
     OkC _ => True
-    ErrC e => False
+    ErrC _e => False
 
 -- | 实例的稳定身份：完整类名 + 规范化的头。
 --
@@ -125,7 +125,7 @@ headsOverlapOne ec teleA hA teleB hB =
         envB = teleGlobalEnv (length teleB)
       in case conv (ecDefTbl ec1) (ecSolsP ec1) 0 (eval envA hA) (eval envB hB) of
         OkC sols2 => (True, ecPutSols ec1 (solsList sols2))
-        ErrC e => (False, ec1)
+        ErrC _e => (False, ec1)
 
 teleGlobalEnv : Int -> List Value
 teleGlobalEnv n = teleGlobalEnvGo n 0

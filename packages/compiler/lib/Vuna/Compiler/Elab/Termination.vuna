@@ -52,21 +52,21 @@ exprRefsBF fuel bound e =
     []
   else
     case e of
-      EVar n sp => if memName (n) bound then [] else [n]
-      EInt n sp => []
-      EStr s sp => []
-      ELam ns b sp => exprRefsBF (fuel - 1) (append (map firstOf ns) bound) b
-      EApp fn args sp => append (exprRefsBF (fuel - 1) bound fn) (concatMap (exprRefsBF (fuel - 1) bound) args)
-      EPi n implicit _ dom cod sp => append (exprRefsBF (fuel - 1) bound dom) (exprRefsBF (fuel - 1) (n :: bound) cod)
-      ELet binds b rec_ sp => append (exprRefsBindsF (fuel - 1) bound binds) (exprRefsBF (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b)
-      ECase scrut alts sp => append (exprRefsBF (fuel - 1) bound scrut) (concatMap (\alt => exprRefsBF (fuel - 1) (append (patBinders (altPatOf alt)) bound) (altBodyOf alt)) alts)
-      EIf c t el sp => append (exprRefsBF (fuel - 1) bound c) (append (exprRefsBF (fuel - 1) bound t) (exprRefsBF (fuel - 1) bound el))
-      EField base f sp => exprRefsBF (fuel - 1) bound base
-      ERecord rn fields sp => concatMap (\q => exprRefsBF (fuel - 1) bound (secondOf q)) fields
-      ERecUpdate base fields sp => append (exprRefsBF (fuel - 1) bound base) (concatMap (\q => exprRefsBF (fuel - 1) bound (secondOf q)) fields)
-      EDo stmts sp => refsOfStmtsF (fuel - 1) bound stmts
+      EVar n _sp => if memName (n) bound then [] else [n]
+      EInt _n _sp => []
+      EStr _s _sp => []
+      ELam ns b _sp => exprRefsBF (fuel - 1) (append (map firstOf ns) bound) b
+      EApp fn args _sp => append (exprRefsBF (fuel - 1) bound fn) (concatMap (exprRefsBF (fuel - 1) bound) args)
+      EPi n _implicit _ dom cod _sp => append (exprRefsBF (fuel - 1) bound dom) (exprRefsBF (fuel - 1) (n :: bound) cod)
+      ELet binds b _rec_ _sp => append (exprRefsBindsF (fuel - 1) bound binds) (exprRefsBF (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b)
+      ECase scrut alts _sp => append (exprRefsBF (fuel - 1) bound scrut) (concatMap (\alt => exprRefsBF (fuel - 1) (append (patBinders (altPatOf alt)) bound) (altBodyOf alt)) alts)
+      EIf c t el _sp => append (exprRefsBF (fuel - 1) bound c) (append (exprRefsBF (fuel - 1) bound t) (exprRefsBF (fuel - 1) bound el))
+      EField base _f _sp => exprRefsBF (fuel - 1) bound base
+      ERecord _rn fields _sp => concatMap (\q => exprRefsBF (fuel - 1) bound (secondOf q)) fields
+      ERecUpdate base fields _sp => append (exprRefsBF (fuel - 1) bound base) (concatMap (\q => exprRefsBF (fuel - 1) bound (secondOf q)) fields)
+      EDo stmts _sp => refsOfStmtsF (fuel - 1) bound stmts
       -- 模板洞在 Resolve 之后才进 Elab；这里仍需下降（引用收集跑在 AST 上）。
-      EInterp parts sp => refsOfInterpF (fuel - 1) bound parts
+      EInterp parts _sp => refsOfInterpF (fuel - 1) bound parts
       EFloat _ _ => []
 
 refsOfInterpF : Int -> List String -> List InterpPart -> List String
@@ -173,9 +173,6 @@ addEdges src (d :: ds) a = addEdges src ds (addEdge d src a)
 transposeGo : List (String, List String) -> List (String, List String) -> List (String, List String)
 transposeGo [] acc = acc
 transposeGo ((src, dsts) :: rest) acc = transposeGo rest (addEdges src dsts acc)
-
-transpose : List (String, List String) -> List (String, List String)
-transpose g = dedupTransposed (transposeGo g [])
 
 dedupTransposed : List (String, List String) -> List (String, List String)
 dedupTransposed [] = []
@@ -411,16 +408,14 @@ export dfunNames : List Decl -> List String
 dfunNames [] = []
 dfunNames (d :: rest) =
   case d of
-    DFun name pats body sp => name :: dfunNames rest
-    DInstance ctx head methods sp => append (dfunNames methods) (dfunNames rest)
+    DFun name _pats _body _sp => name :: dfunNames rest
+    DInstance _ctx _head methods _sp => append (dfunNames methods) (dfunNames rest)
     DData _ _ _ _ _ _ _ _ _ _ => dfunNames rest
     DAxiom _ _ _ => dfunNames rest
     DExtern _ _ _ _ => dfunNames rest
     DSig _ _ _ _ => dfunNames rest
-    DFun _ _ _ _ => dfunNames rest
     DRecord _ _ _ _ _ _ _ => dfunNames rest
     DTrait _ _ _ _ _ => dfunNames rest
-    DInstance _ _ _ _ => dfunNames rest
 
 export checkTerminationDeclsWith : List String -> List Decl -> Check Int
 checkTerminationDeclsWith own decls = checkTerminationGroups own decls [] decls

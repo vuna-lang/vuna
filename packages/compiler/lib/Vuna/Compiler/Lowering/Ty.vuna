@@ -16,15 +16,6 @@ import Vuna.Ir.Analysis
 import Vuna.Ir.Runtime
 import Vuna.Compiler.Lowering.Env
 
--- ---------------------------------------------------------------
--- 运行时类型渲染（Value → IrTy）
--- ---------------------------------------------------------------
---
--- `IrTy` 是签名级运行时类型。判据（哪些字段不透明、哪些族参数槽进声明）必须与
--- 构造子实参逐位对齐；文本渲染在后端。
-renderTyOf : List Int -> HashMap String (List Int) -> HashMap String DtData -> Value -> IrTy
-renderTyOf levels table dataTbl v = renderTyFuel 256 levels table dataTbl v
-
 renderTyFuel : Int -> List Int -> HashMap String (List Int) -> HashMap String DtData -> Value -> IrTy
 renderTyFuel fuel levels table dataTbl v =
   if fuel <= 0 then
@@ -33,7 +24,7 @@ renderTyFuel fuel levels table dataTbl v =
     case v of
       VNeutral n =>
         case n of
-          NVar name lvl sp =>
+          NVar _name lvl _sp =>
             case levelSlotIn levels lvl of
               Just s => IrTyVar s
               -- 命名不到的局部类型变量：不透明运行时值。
@@ -140,7 +131,7 @@ renderPiTyFuel fuel levels table dataTbl lvl v =
     renderTyFuel fuel levels table dataTbl v
   else
     case v of
-      VPi name implicit rig dom clo =>
+      VPi name _implicit rig dom clo =>
         let
           next = applyClosure clo (VNeutral (NVar name lvl []))
         in if rigIsErased rig then renderPiTyFuel (fuel - 1) levels table dataTbl (lvl + 1) next else IrTyFun (renderPiTyFuel (fuel - 1) levels table dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table dataTbl (lvl + 1) next)
@@ -157,7 +148,7 @@ renderFieldTy levels table dataTbl lvl (dom@(VPi name implicit rig d clo)) slot 
     OkC (renderPiTy levels table dataTbl lvl dom, slot)
 renderFieldTy levels table dataTbl lvl (VNeutral n) slot =
   case n of
-    NVar name lvl2 sp =>
+    NVar _name lvl2 _sp =>
       case levelSlotIn levels lvl2 of
         Just s => OkC (IrTyVar s, slot)
         Nothing =>
@@ -194,7 +185,7 @@ ctorFieldTys levels table dataTbl (_ :: _) [] (_ :: _) lvl v slot =
 ctorFieldTys levels table dataTbl (keep :: flags) (opq :: opqs) ((name, rig) :: rest) lvl v slot =
   if flagMatchesRigIn keep rig then
     case v of
-      VPi pname implicit _ dom clo =>
+      VPi pname _implicit _ dom clo =>
         let
           next = applyClosure clo (VNeutral (NVar pname lvl []))
         in if keep then
@@ -290,7 +281,7 @@ annotTyOfFuel fuel dflt env binders t =
       TBool _ => Just IrTyBool
       TFloat _ => Just IrTyFloat
       TIf _ t _ => annotTyOfFuel (fuel - 1) dflt env binders t
-      TPi name implicit rig dom cod =>
+      TPi name _implicit rig dom cod =>
         if rigIsErased rig then
           dflt
         else
@@ -300,20 +291,12 @@ annotTyOfFuel fuel dflt env binders t =
               case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) cod of
                 Nothing => Nothing
                 Just codTy => Just (IrTyFun domTy codTy)
-      TVar _ _ _ => dflt
       TMeta _ => dflt
-      TGlobal _ => dflt
       TType _ => dflt
-      TPi _ _ _ _ _ => dflt
       TLam _ _ _ _ _ => dflt
-      TApp _ _ _ => dflt
-      TCon _ _ => dflt
-      TMk _ _ => dflt
       TCase _ _ => dflt
       TProj _ _ _ _ _ => dflt
       TRecUpd _ _ _ _ _ => dflt
-      TIf _ _ _ => dflt
-      TRecord _ _ => dflt
 
 annotConTy : Int -> Maybe IrTy -> LwEnv -> String -> List (Term, Rig) -> Maybe IrTy
 annotConTy fuel dflt env c args =
@@ -522,7 +505,7 @@ peelPiArgsTy fuel env v args =
     Nothing
   else
     case v of
-      VPi name implicit rig dom clo =>
+      VPi name _implicit rig _dom clo =>
         if rigIsErased rig then
           case args of
             (arg, arig) :: rest => if rigIsErased arig then peelPiArgsTy (fuel - 1) env (applyClosure clo (eval [] arg)) rest else peelPiArgsTy (fuel - 1) env (applyClosure clo (VNeutral (NVar name 0 []))) args

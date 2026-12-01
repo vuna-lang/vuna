@@ -113,10 +113,6 @@ record DeclTable where
   -- | 顶层函数子句的模式绑定名。
   dtParams : List String
 
--- | 空表（parse 失败时的退化值）。
-emptyDeclTable : DeclTable
-emptyDeclTable = DeclTable [] [] [] [] [] [] []
-
 -- | 内部：从 parse 结果按类别收集声明名。
 declTableOf : SourceFile -> DeclTable
 declTableOf sf =

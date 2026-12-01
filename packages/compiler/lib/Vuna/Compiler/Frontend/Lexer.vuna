@@ -241,7 +241,7 @@ collectLineBody fuel cs acc endP =
 
 -- 块注释正文：深度从 1 开始，返回 `{-` 与 `-}` 之间的原文；endP 是 `}` 的位置。
 export collectBlockBody : Int -> Chars -> Int -> List Int -> Pos -> Check (String, Chars, Pos)
-collectBlockBody fuel cs depth acc endP =
+collectBlockBody fuel cs depth acc _endP =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then

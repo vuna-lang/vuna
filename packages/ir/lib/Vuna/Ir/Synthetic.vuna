@@ -78,25 +78,12 @@ effCaseToLet fuel e =
       IrEffThunk fam ctor u ar prim => IrEffThunk fam ctor u ar (effCaseToLet (fuel - 1) prim)
       IrVar _ => e
       IrGlobal _ => e
-      IrCtor _ _ _ _ => e
-      IrProj _ _ _ _ => e
-      IrRecUpd _ _ _ _ => e
       IrRt _ => e
       IrRtApp _ _ => e
-      IrCast _ _ _ => e
       IrInt _ => e
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrLet _ _ _ => e
-      IrLam _ _ _ => e
-      IrApp _ _ _ => e
-      IrTail _ => e
-      IrIf _ _ _ => e
-      IrCase _ _ _ _ => e
-      IrNatCase _ _ _ _ _ => e
-      IrConcatMany _ => e
-      IrEffThunk _ _ _ _ _ => e
       IrEffBind _ _ _ => e
 
 effCaseToLetList : Int -> List Ir -> List Ir

@@ -22,21 +22,6 @@ import Vuna.Compiler.Frontend.Lexer
 import Vuna.Fmt.Doc
 import Vuna.Fmt.Util
 
--- ---------------------------------------------------------------
--- 注释：渲染与「条目」定位
---
--- 注释行插入规则（保证幂等）：
--- - 前置注释在条目缩进处单独成行，条目原有内容不变；
--- - 行尾注释（仅单行注释）追加在该条目最后一行末尾；
--- - 多行块注释一律以「前置」形式插入（不挂在行尾）。
--- ---------------------------------------------------------------
--- | 内部：是否行注释（`--` 而非 `{- -}`）。
-isLineComment : Comment -> Bool
-isLineComment c =
-  case c.commentKind of
-    CLine => True
-    CBlock => False
-
 -- | 内部：注释文本是否含换行。
 containsNewline : String -> Bool
 containsNewline s = hasNewlineChar (strUnpack s)
@@ -245,7 +230,7 @@ closeBefore (r :: rest) line off =
 -- | 内部：前置注释的归属：下一条目；下一条目跳出最内层包含条目时改用包含条目
 -- （函数体末尾的注释回到该函数上方，而不是下一位函数上方）。
 leadTarget : List NodeRef -> List NodeRef -> Span -> Maybe NodeRef
-leadTarget future open csp =
+leadTarget future open _csp =
   let
     next =
       case future of

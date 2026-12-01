@@ -122,10 +122,7 @@ elabCaseAltsFuel fuel globals ctx ec scrutTy dd idxs scrutVal expected (alt :: r
               )
           PVar pname psp => elabCatchAllFuel (fuel - 1) globals ctx ec scrutTy dd idxs expected rest acc body pname (nodeRefSpan psp)
           PWild psp => elabCatchAllFuel (fuel - 1) globals ctx ec scrutTy dd idxs expected rest acc body "_" (nodeRefSpan psp)
-          PVar _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
           PAs _ _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
-          PWild _ => tcErr0 (patSpan pat) OnlyCtorPatterns
-          PCon _ _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
           PInt _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
           PStr _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
           PRecord _ _ _ => tcErr0 (patSpan pat) OnlyCtorPatterns
@@ -135,7 +132,7 @@ elabCaseAltsFuel fuel globals ctx ec scrutTy dd idxs scrutVal expected (alt :: r
 -- 变量兜底分支要把变量按 scrutinee 的**类型**绑进上下文
 -- （`case xs of [] => 0; ys => length ys`），否则分支体里的变量是未知名字。
 export elabCatchAllFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> DtData -> List Value -> Value -> List (Pat, Expr) -> List CaseAlt -> Expr -> String -> Span -> Check (List CaseAlt, Ec)
-elabCatchAllFuel fuel globals ctx ec scrutTy dd idxs expected rest acc body pname psp =
+elabCatchAllFuel fuel globals ctx ec scrutTy _dd _idxs expected rest acc body pname psp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -264,7 +261,7 @@ boolAltGoFuel fuel globals ctx ec (alt :: rest) target expected sp catchAll =
     case alt of
       (pat, body) =>
         case pat of
-          PCon cname args psp =>
+          PCon cname _args _psp =>
             if cname == target then
               Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                   \p =>
@@ -273,22 +270,19 @@ boolAltGoFuel fuel globals ctx ec (alt :: rest) target expected sp catchAll =
                 )
             else
               boolAltGoFuel (fuel - 1) globals ctx ec rest target expected sp catchAll
-          PVar pname psp =>
+          PVar _pname _psp =>
             Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => boolAltGoFuel (fuel - 1) globals ctx ec1 rest target expected sp (Just bodyTerm)
               )
-          PWild psp =>
+          PWild _psp =>
             Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => boolAltGoFuel (fuel - 1) globals ctx ec1 rest target expected sp (Just bodyTerm)
               )
-          PVar _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
           PAs _ _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
-          PWild _ => tcErr0 (patSpan pat) BoolCaseRestriction
-          PCon _ _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
           PInt _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
           PStr _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
           PRecord _ _ _ => tcErr0 (patSpan pat) BoolCaseRestriction
@@ -323,26 +317,22 @@ checkLitAltsFuel fuel globals ctx ec scrutTerm tyName (alt :: rest) expected sp 
     case alt of
       (pat, body) =>
         case pat of
-          PInt n psp => litAltStepFuel (fuel - 1) globals ctx ec scrutTerm tyName (TInt n) body rest expected sp
-          PStr s psp => litAltStepFuel (fuel - 1) globals ctx ec scrutTerm tyName (TStr s) body rest expected sp
+          PInt n _psp => litAltStepFuel (fuel - 1) globals ctx ec scrutTerm tyName (TInt n) body rest expected sp
+          PStr s _psp => litAltStepFuel (fuel - 1) globals ctx ec scrutTerm tyName (TStr s) body rest expected sp
           PVar pname psp =>
             Vuna.Compiler.Base.Common.bind (checkLitBoundVarFuel (fuel - 1) globals ctx ec scrutTerm tyName pname body expected (spanAtName pname (nodeRefSpan psp)) sp) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
               )
-          PWild psp =>
+          PWild _psp =>
             Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
               )
-          PVar _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
           PAs _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
-          PWild _ => tcErr0 (patSpan pat) IntStringCaseRestriction
           PCon _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
-          PInt _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
-          PStr _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
           PRecord _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
 
 -- 字面量分支：`if n == lit then body else <rest>`（rest 提供 fallback）。
@@ -364,7 +354,7 @@ litAltStepFuel fuel globals ctx ec scrutTerm tyName litTerm body rest expected s
 
 -- fallback 分支的体在「scrutinee 绑成该变量」的上下文里检查。
 export checkLitBoundVarFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> String -> Expr -> Value -> Span -> Span -> Check (Term, Ec)
-checkLitBoundVarFuel fuel globals ctx ec scrutTerm tyName name body expected binderSp sp =
+checkLitBoundVarFuel fuel globals ctx ec scrutTerm tyName name body expected binderSp _sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -392,14 +382,11 @@ natLitCaseAlts : List (Pat, Expr) -> Bool
 natLitCaseAlts [] = True
 natLitCaseAlts ((pat, body) :: rest) =
   case pat of
-    PInt n sp => natLitCaseAlts rest
-    PVar n sp => natLitCaseAlts rest
-    PWild sp => natLitCaseAlts rest
-    PVar _ _ => False
+    PInt _n _sp => natLitCaseAlts rest
+    PVar _n _sp => natLitCaseAlts rest
+    PWild _sp => natLitCaseAlts rest
     PAs _ _ _ => False
-    PWild _ => False
     PCon _ _ _ => False
-    PInt _ _ => False
     PStr _ _ => False
     PRecord _ _ _ => False
 
@@ -407,11 +394,9 @@ natLitCaseHasCatchAll : List (Pat, Expr) -> Bool
 natLitCaseHasCatchAll [] = False
 natLitCaseHasCatchAll ((pat, body) :: rest) =
   case pat of
-    PVar n sp => True
-    PWild sp => True
-    PVar _ _ => natLitCaseHasCatchAll rest
+    PVar _n _sp => True
+    PWild _sp => True
     PAs _ _ _ => natLitCaseHasCatchAll rest
-    PWild _ => natLitCaseHasCatchAll rest
     PCon _ _ _ => natLitCaseHasCatchAll rest
     PInt _ _ => natLitCaseHasCatchAll rest
     PStr _ _ => natLitCaseHasCatchAll rest
@@ -441,24 +426,21 @@ checkNatLitAltsFuel fuel globals ctx ec cmpTerm bindTerm binderTy (alt :: rest) 
     case alt of
       (pat, body) =>
         case pat of
-          PInt n psp => natLitAltStepFuel (fuel - 1) globals ctx ec cmpTerm bindTerm binderTy (TInt n) body rest expected sp
+          PInt n _psp => natLitAltStepFuel (fuel - 1) globals ctx ec cmpTerm bindTerm binderTy (TInt n) body rest expected sp
           PVar pname psp =>
             Vuna.Compiler.Base.Common.bind (checkNatLitBoundVarFuel (fuel - 1) globals ctx ec bindTerm binderTy pname body expected (spanAtName pname (nodeRefSpan psp)) sp) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
               )
-          PWild psp =>
+          PWild _psp =>
             Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
               )
-          PVar _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
           PAs _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
-          PWild _ => tcErr0 (patSpan pat) IntStringCaseRestriction
           PCon _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
-          PInt _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
           PStr _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
           PRecord _ _ _ => tcErr0 (patSpan pat) IntStringCaseRestriction
 
@@ -479,7 +461,7 @@ natLitAltStepFuel fuel globals ctx ec cmpTerm bindTerm binderTy litTerm body res
       )
 
 checkNatLitBoundVarFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> String -> Expr -> Value -> Span -> Span -> Check (Term, Ec)
-checkNatLitBoundVarFuel fuel globals ctx ec bindTerm binderTy name body expected binderSp sp =
+checkNatLitBoundVarFuel fuel globals ctx ec bindTerm binderTy name body expected binderSp _sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -927,21 +909,7 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       ERecord rname fields sp => tcErr0 (nodeRefSpan sp) RecordsUnsupported
       ERecUpdate base fields sp => elabERecUpdateFuel (fuel - 1) globals ctx ec base fields (nodeRefSpan sp)
       EDo stmts sp => tcErr0 (nodeRefSpan sp) DoUnsupported
-      EVar _ _ => icInternal "unreordered infix/paren in elaboration"
-      EInt _ _ => icInternal "unreordered infix/paren in elaboration"
-      EStr _ _ => icInternal "unreordered infix/paren in elaboration"
-      ELam _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EApp _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EPi _ _ _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      ELet _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      ECase _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EIf _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EField _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      ERecord _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      ERecUpdate _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EDo _ _ => icInternal "unreordered infix/paren in elaboration"
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
-      EFloat _ _ => icInternal "unreordered infix/paren in elaboration"
 
 -- ---------------------------------------------------------------
 -- 记录字段访问 / 更新（按结构化字段表查表）
@@ -1122,7 +1090,7 @@ ctxHasFieldDictGo ((name, ty) :: rest) idx ctx ec fname baseTy =
 -- 具体 record 走 RecordAccessPlan（零字典）；这里只处理刚性/未解类型。
 -- | base 非具体 record 时的字段访问：用上下文里的 HasField 约束字典投影字段。
 hasFieldAccessFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> String -> Span -> Check (Term, Value, Ec)
-hasFieldAccessFuel fuel globals ctx ec baseTerm baseTy fname sp =
+hasFieldAccessFuel _fuel _globals ctx ec baseTerm baseTy fname sp =
   case forceVal ec baseTy of
     VNeutral (NGlobal g sp2) => errAt sp "type ${g} is not a record"
     _ =>
@@ -1199,7 +1167,7 @@ elabERecUpdateFuel fuel globals ctx ec base fields sp =
 
 -- 先检查 ty 是合法类型，再把 value 按该类型 check；推导位返回 eval ty 作为类型。
 export inferAnnFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
-inferAnnFuel fuel globals ctx ec value ty sp =
+inferAnnFuel fuel globals ctx ec value ty _sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -1229,7 +1197,7 @@ inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
                 domVal = evalCtx ctx domTerm
                 isTypeDom = isTypeDomain domVal
                 isLinDom = isLinearType ec domVal
-                lvl = ctxDepth ctx
+                _lvl = ctxDepth ctx
                 ctx2 = ctxBind name domTerm ctx
                 badQty =
                   case qty of
@@ -1359,7 +1327,7 @@ inferAppGeneralFuel fuel globals ctx ec fn args sp hint =
     icFuel "inference"
   else
     case fn of
-      EVar name vsp =>
+      EVar name _vsp =>
         Vuna.Compiler.Base.Common.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
             \mspec =>
               case mspec of
@@ -1687,7 +1655,7 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
       _ =>
         case args of
           [] => OkC ([], forced, ec)
-          a :: rest => tcErr0 (exprSpan a) TooManyArgs
+          a :: _rest => tcErr0 (exprSpan a) TooManyArgs
 
 export deferDictBinderFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> Closure -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Ec)
 deferDictBinderFuel fuel globals ctx ec dom clo args sp hint =
@@ -1730,7 +1698,7 @@ constrainDictDomFuel fuel globals ec ctx dom args sp =
                           case solveMeta (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) a [] v of
                             -- `v` 来自 ctx 下的 probe 推断：按 ctx 深度 quote。
                             OkC sols2 => OkC (ecPutSols ec (solsList sols2))
-                            ErrC e => OkC ec
+                            ErrC _e => OkC ec
                         Nothing => OkC ec
                   )
               _ => constrainDictDomGoKFuel (fuel - 1) globals ec ctx argTy argKind args sp
@@ -1753,7 +1721,7 @@ constrainDictDomGoKFuel fuel globals ec ctx argTy argKind args sp =
             else if argHeadMatchesKind globals ec1 ctx forced argKind then
               case convEc ec1 (ctxDepth ctx) argTy (neutralHeadOrSelf forced) of
                 OkC ec2 => OkC ec2
-                ErrC e => constrainDictDomGoKFuel (fuel - 1) globals ec1 ctx argTy argKind rest sp
+                ErrC _e => constrainDictDomGoKFuel (fuel - 1) globals ec1 ctx argTy argKind rest sp
             else
               constrainDictDomGoKFuel (fuel - 1) globals ec1 ctx argTy argKind rest sp
 
@@ -1878,7 +1846,7 @@ specializeArithCheckFuel fuel globals ctx ec name args expected sp =
 
 -- | check 方向的算术特化（`op` 已是规范运算符名）：期望类型决定结果域。
 specializeArithCheckOpFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Value -> Span -> Check (Maybe (Term, Ec))
-specializeArithCheckOpFuel fuel globals ctx ec op args expected sp =
+specializeArithCheckOpFuel fuel globals ctx ec op args expected _sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -1934,7 +1902,7 @@ specializeArithAppFuel fuel globals ctx ec name args sp =
 
 -- | infer 方向的算术特化（`op` 已是规范运算符名）：按实参类型决定结果域与 Nat 提升。
 specializeArithAppOpFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
-specializeArithAppOpFuel fuel globals ctx ec op args sp =
+specializeArithAppOpFuel fuel globals ctx ec op args _sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -2393,21 +2361,11 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
           )
       ECase scrut alts csp => checkCaseFuel (fuel - 1) globals ctx ec scrut (altsToPairs alts) expected (nodeRefSpan csp)
       ELet binds body rec_ sp => checkLetFuel (fuel - 1) globals ctx ec binds body rec_ expected (nodeRefSpan sp)
-      EVar _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      EInt _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      EStr _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      ELam _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      EApp _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      EPi _ _ _ _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      ELet _ _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      ECase _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      EIf _ _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       EField _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       ERecord _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       ERecUpdate _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       EDo _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       EInterp _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      EFloat _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
 
 -- ---------------------------------------------------------------
 -- `let` 表达式
@@ -2454,10 +2412,6 @@ clausesHaveOverCtor : List (List Pat, Expr) -> Bool
 clausesHaveOverCtor [] = False
 clausesHaveOverCtor ((pats, body) :: rest) = anyPatHasOverCtor pats || clausesHaveOverCtor rest
 
--- | 把 where/let 的多 clause 局部函数展开成 lambda + case/if；含重载构造子时留给模式解析。
-expandLocalFuns : Ec -> Expr -> Check Expr
-expandLocalFuns ec e = expandLocalFunsF (exprBudget 64 e) ec e
-
 expandLocalFunsF : Int -> Ec -> Expr -> Check Expr
 expandLocalFunsF fuel ec e =
   if fuel <= 0 then
@@ -2478,21 +2432,7 @@ expandLocalFunsF fuel ec e =
       ERecord rname fields sp => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\fv => Vuna.Compiler.Base.Common.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields) (\fields2 => OkC (ERecord rname fields2 sp))
       ERecUpdate base fields sp => Vuna.Compiler.Base.Common.bind (expandLocalFunsF (fuel - 1) ec base) (\base2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\fv => Vuna.Compiler.Base.Common.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields) (\fields2 => OkC (ERecUpdate base2 fields2 sp)))
       EDo stmts sp => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (expandDoStmtF (fuel - 1) ec) stmts) (\stmts2 => OkC (EDo stmts2 sp))
-      EVar _ _ => OkC e
-      EInt _ _ => OkC e
-      EStr _ _ => OkC e
-      ELam _ _ _ => OkC e
-      EApp _ _ _ => OkC e
-      EPi _ _ _ _ _ _ => OkC e
-      ELet _ _ _ _ => OkC e
-      ECase _ _ _ => OkC e
-      EIf _ _ _ _ => OkC e
-      EField _ _ _ => OkC e
-      ERecord _ _ _ => OkC e
-      ERecUpdate _ _ _ => OkC e
-      EDo _ _ => OkC e
       EInterp _ _ => OkC e
-      EFloat _ _ => OkC e
 
 expandBindingF : Int -> Ec -> Binding -> Check Binding
 expandBindingF fuel ec b =
@@ -2633,9 +2573,7 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
       -- let 模式解构（`let (MkPoint x y) = p in ...`）等价单分支 case：
       -- 模式只能绑定变量/通配以外的形态时，把绑定降级成 `case value of pat => rest`，
       -- 穷尽性交给既有的 case 精化（不可失败模式通过，`Just` 这类非穷尽模式报覆盖性错误）。
-      PVar _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
       PAs _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
-      PWild _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
       PCon _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
       PInt _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
       PStr _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
@@ -2654,9 +2592,7 @@ inferLetGoFuel fuel globals ctx ec binds body rec_ sp =
           PVar name psp => inferLetBoundFuel (fuel - 1) globals ctx ec name value rest body rec_ (spanAtName name (nodeRefSpan psp)) sp
           PWild psp => inferLetIgnoredFuel (fuel - 1) globals ctx ec value rest body rec_ (nodeRefSpan psp) sp
           -- let 模式解构在推断位同样降级为单分支 case（见 checkLetOneFuel 的说明）。
-          PVar _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
           PAs _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
-          PWild _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
           PCon _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
           PInt _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
           PStr _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
@@ -3166,7 +3102,6 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                   OkC sols2 => checkLamFuel (fuel - 1) globals ctx (ecPutSols ec2 (solsList sols2)) ((name, nameSp) :: rest) body piVal sp
                   ErrC _ => tcErr0 sp LambdaTooManyParams
       VType _ => tcErr0 sp LambdaTooManyParams
-      VPi _ _ _ _ _ => tcErr0 sp LambdaTooManyParams
       VLam _ _ _ => tcErr0 sp LambdaTooManyParams
       VNeutral _ => tcErr0 sp LambdaTooManyParams
       VMeta _ _ => tcErr0 sp LambdaTooManyParams
@@ -3229,7 +3164,6 @@ checkTypeFuel fuel globals ctx ec expr =
                   OkC p => OkC p
               else
                 checkTypeInferFuel (fuel - 1) globals ctx ec expr
-      EVar _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
       EInt _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
       EStr _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
       ELam _ _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
@@ -3379,11 +3313,10 @@ checkTypeAtKind globals ctx ec expr expected sp =
                             (argTerms, resTy, ec1) =>
                               case convEc ec1 (ctxDepth ctx) expected resTy of
                                 OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
-                                ErrC e => tcTypeMismatch sp (showValue expected) (showValue resTy)
+                                ErrC _e => tcTypeMismatch sp (showValue expected) (showValue resTy)
                       )
               else
                 onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EVar _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
         EInt _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
         EStr _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
         ELam _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
@@ -3492,7 +3425,7 @@ specializeOpAppFuel fuel globals ctx ec name args sp =
 --   * Nat：blanket + `Show Nat` ⇒ `strFromInt (toInt e)`。
 -- 其它类型（用户 ADT 等）仍走正常字典路径，语义不变。
 specializeInterpPrimApp : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
-specializeInterpPrimApp fuel globals ctx ec name args sp =
+specializeInterpPrimApp fuel globals ctx ec _name args _sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -3558,7 +3491,7 @@ checkAppGeneralFuel fuel globals ctx ec fn args expected sp =
     icFuel "inference"
   else
     case fn of
-      EVar name vsp =>
+      EVar name _vsp =>
         Vuna.Compiler.Base.Common.bind (specializeArithCheckFuel (fuel - 1) globals ctx ec (name) args expected sp) (
             \arith =>
               case arith of
@@ -3662,7 +3595,7 @@ ctorFamilyArgsGo ec ty [] rigs depth acc = Just (reverse acc, ty, ec)
 ctorFamilyArgsGo ec ty (v :: vs) [] depth acc = Nothing
 ctorFamilyArgsGo ec ty (v :: vs) (r :: rs) depth acc =
   case forceVal ec ty of
-    VPi _ implicit _ dom clo =>
+    VPi _ implicit _ _dom clo =>
       if implicit then
         ctorFamilyArgsGo ec (applyClosure clo v) vs rs depth ((quote depth v, r) :: acc)
       else
@@ -3721,14 +3654,10 @@ resolveOverPatFuel (Succ k) ec ctx expected pat =
           else
             OkC (pat, ec)
         _ => OkC (pat, ec)
-    PRecord name fields sp => OkC (pat, ec)
+    PRecord _name _fields _sp => OkC (pat, ec)
     PVar _ _ => OkC (pat, ec)
-    PAs _ _ _ => OkC (pat, ec)
     PWild _ => OkC (pat, ec)
-    PCon _ _ _ => OkC (pat, ec)
-    PInt _ _ => OkC (pat, ec)
     PStr _ _ => OkC (pat, ec)
-    PRecord _ _ _ => OkC (pat, ec)
 
 -- | 构造子模式的解析：用构造子字段类型实例化后逐个解析实参模式。
 resolveCtorPatFuel : Nat -> Ec -> Ctx -> Value -> String -> List Pat -> Span -> Check (Pat, Ec)
@@ -3754,7 +3683,7 @@ resolvePatArgsFuel (Succ k) ec ctx ty args =
     [] => OkC ([], ec)
     a :: rest =>
       case forceVal ec ty of
-        VPi name implicit rig dom clo =>
+        VPi name implicit _rig dom clo =>
           let
             v = VNeutral (NVar name (ctxDepth ctx) [])
             ctx2 = ctxBindValue name dom ctx
@@ -3828,7 +3757,7 @@ resolveClausePatsFuel (Succ k) ec ctx ty pats =
     [] => OkC ([], ec)
     p :: rest =>
       case forceVal ec ty of
-        VPi name implicit rig dom clo =>
+        VPi name implicit _rig dom clo =>
           let
             v = VNeutral (NVar name (ctxDepth ctx) [])
             ctx2 = ctxBindValue name dom ctx
@@ -4101,7 +4030,7 @@ planDoBlock fuel globals ctx ec sp bindName headTerm bindTyTerm shape mVal aVal 
 -- | 组装 bind 应用：隐式 m/字典/a/b、显式 e/λ 的 rig 与 binder 名，
 -- 并对不透明运行时类型的 binder 做擦除包装。
 doBindAppTerm : Ec -> Ec -> Ctx -> Span -> Span -> DoPlan -> String -> Value -> Term -> Rig -> Rig -> Term -> Term
-doBindAppTerm ecLinear ecPaper ctx sp binderSp plan binder aVal eTerm argRig lamRig inner =
+doBindAppTerm ecLinear ecPaper ctx _sp binderSp plan binder aVal eTerm argRig lamRig inner =
   let
     depth = ctxDepth ctx
     ctx2 = ctxBindValue binder aVal ctx

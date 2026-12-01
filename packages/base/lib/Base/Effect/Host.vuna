@@ -13,7 +13,6 @@
 module Base.Effect.Host where
 
 import Base.Effect.Core
-import Base.Trait.Monad
 
 -- | 宿主能力标记：出现在行里表示「可能碰外部世界」。按行标签的统一形状声明为
 -- `Type -> Type`（结果类型索引）；没有操作、没有构造子，行条目只需要类型身份。

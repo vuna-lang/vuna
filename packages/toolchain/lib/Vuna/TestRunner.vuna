@@ -412,7 +412,7 @@ runOneTest ctx path name =
 
 -- | 内部：纯测试——入口精化后的核心求值结果与期望值逐字比较。
 pureTest : String -> String -> String -> TestOutcome
-pureTest name output expected =
+pureTest _name output expected =
   if output == expected then TestPassed else TestFailed "expected ${expected}, got ${output}"
 
 -- | 内部：效果测试——`timeout` 命令存在且超时未关闭时包外部超时，否则同一路径不加

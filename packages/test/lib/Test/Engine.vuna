@@ -205,9 +205,9 @@ testOpHWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> (i : Type) -> 
 testOpHWith host i AskEnv k = \env, b => k env env b
 testOpHWith host i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
 testOpHWith host i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
-testOpHWith host i (HardFail f) _ = \env, b => pure (addFailure f b, MkUnit)
+testOpHWith host i (HardFail f) _ = \_env, b => pure (addFailure f b, MkUnit)
 testOpHWith host i (ExitCase code) _ =
-  \env, b =>
+  \_env, b =>
     pure
       (addExpectation (expectTrue "exit" False "case exited with code ${strFromInt code}") (addEvent "exit" (strFromInt code) b), MkUnit)
 testOpHWith host i (HostCall op) k =

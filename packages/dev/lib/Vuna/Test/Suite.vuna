@@ -593,11 +593,6 @@ hasOpt : Maybe a -> Bool
 hasOpt (Just _) = True
 hasOpt Nothing = False
 
--- | 内部：两个 `Maybe` 取第一个有值的。
-orOpt : Maybe a -> Maybe a -> Maybe a
-orOpt (Just x) _ = Just x
-orOpt Nothing b = b
-
 -- | 内部：探测夹具 base 名下的全部期望文件。阶段限定后缀优先；裸 `.out` 是 interp +
 -- run 共享的 golden。
 parseWant : Member nFs FsOp r => String -> Eff r FixtureWant

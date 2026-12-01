@@ -41,7 +41,7 @@ export classFieldTysGo : List (String, Term) -> Ctx -> Ec -> List (String, Expr)
 classFieldTysGo globals ctx ec [] acc = OkC (reverse acc, ec)
 classFieldTysGo globals ctx ec (m :: rest) acc =
   case m of
-    (mname, mexpr) =>
+    (_mname, mexpr) =>
       Vuna.Compiler.Base.Common.bind
         (checkType globals ctx ec (quantifyTraitSig (\nm => isJust (ctxLookup nm ctx)) mexpr (exprSpan mexpr)))
         (
@@ -426,7 +426,7 @@ instanceHeadParts : Expr -> Maybe (String, List Expr)
 instanceHeadParts (EVar n sp) = Just (n, [])
 instanceHeadParts (EApp fn args sp) =
   case fn of
-    EVar n fsp => Just (n, args)
+    EVar n _fsp => Just (n, args)
     _ => Nothing
 instanceHeadParts _ = Nothing
 
@@ -441,7 +441,7 @@ constraintPartsOf sp (e :: rest) =
 instanceConstraintParts : Expr -> Maybe (String, List Expr)
 instanceConstraintParts (EApp fn args sp) =
   case fn of
-    EVar n fsp => Just (n, args)
+    EVar n _fsp => Just (n, args)
     _ => Nothing
 instanceConstraintParts (EVar n sp) = Just (n, [])
 instanceConstraintParts _ = Nothing
@@ -616,7 +616,7 @@ bareTeleSeeds : List Expr -> List Value -> List (String, Term)
 bareTeleSeeds [] kinds = []
 bareTeleSeeds (e :: rest) (k :: ks) =
   case e of
-    EVar n sp =>
+    EVar n _sp =>
       if isLowerStart (n) then
         (::) (n, quote 0 k) (bareTeleSeeds rest ks)
       else
@@ -803,7 +803,7 @@ export firstUnknownInstanceMethodGo : List String -> List Decl -> Maybe String
 firstUnknownInstanceMethodGo known [] = Nothing
 firstUnknownInstanceMethodGo known (d :: rest) =
   case d of
-    DFun n pats body sp =>
+    DFun n _pats _body _sp =>
       if anySameMethod (baseNameOf n) known then firstUnknownInstanceMethodGo known rest else Just n
     _ => firstUnknownInstanceMethodGo known rest
 
@@ -818,7 +818,7 @@ firstDuplicateInstanceMethodGo : List String -> List Decl -> List (String, Strin
 firstDuplicateInstanceMethodGo known [] seen = Nothing
 firstDuplicateInstanceMethodGo known (d :: rest) seen =
   case d of
-    DFun n pats body sp =>
+    DFun n _pats _body sp =>
       let
         short = baseNameOf n
       in if anySameMethod short known then
@@ -848,7 +848,7 @@ export hasMethodClauses : String -> List Decl -> Bool
 hasMethodClauses name [] = False
 hasMethodClauses name (d :: rest) =
   case d of
-    DFun n pats body sp => sameMethodShort n name || hasMethodClauses name rest
+    DFun n _pats _body _sp => sameMethodShort n name || hasMethodClauses name rest
     _ => hasMethodClauses name rest
 
 -- 实例缺方法时把诊断落到 trait 里的**方法签名行**——先按类全名找到
@@ -859,7 +859,7 @@ findTraitDecl : String -> List (Decl, Span) -> Maybe Decl
 findTraitDecl cname [] = Nothing
 findTraitDecl cname ((d, dsp) :: rest) =
   case d of
-    DTrait tname params supers methods _ =>
+    DTrait tname _params _supers _methods _ =>
       if tname == cname then Just d else findTraitDecl cname rest
     _ => findTraitDecl cname rest
 
@@ -998,7 +998,7 @@ export methodClausesGo : String -> List Decl -> List (List Pat, Expr) -> List (L
 methodClausesGo mname [] acc = reverse acc
 methodClausesGo mname (d :: rest) acc =
   case d of
-    DFun n pats body sp =>
+    DFun n pats body _sp =>
       if sameMethodShort n mname then
         methodClausesGo mname rest ((pats, body) :: acc)
       else
@@ -1023,7 +1023,7 @@ elabInstanceMethod globals ec mty clauses = elabInstanceMethodIn globals emptyCt
 -- 逐个消解：goal 域与第 i 个 ctx 字典 binder 的类型 conv 相等 ⇒ 该 goal 消解到
 -- `_ctx<nCtx-1-i>`（de Bruijn index = i）。返回 (meta, ctx 下标 k) 与已去掉这些 goal 的 Ec。
 solveCtxGoals : Ctx -> Int -> Int -> Ec -> List (Int, Int) -> (List (Int, Int), Ec)
-solveCtxGoals ctx nCtx nTele ec acc = solveCtxGoalsGo ctx nCtx ec (ecPendingList ec) [] acc
+solveCtxGoals ctx nCtx _nTele ec acc = solveCtxGoalsGo ctx nCtx ec (ecPendingList ec) [] acc
 
 solveCtxGoalsGo : Ctx -> Int -> Ec -> List Constraint -> List Constraint -> List (Int, Int) -> (List (Int, Int), Ec)
 solveCtxGoalsGo ctx nCtx ec [] kept acc = (reverse acc, ecPutPending ec (reverse kept))
@@ -1039,7 +1039,7 @@ solveCtxGoalsGo ctx nCtx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: res
           in case solveMeta (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) m [] (VNeutral (NVar (ctxDictName k) (ctxDepth ctx - nCtx + k) [])) of
             OkC sols2 =>
               solveCtxGoalsGo ctx nCtx (ecPutSols ec (solsList sols2)) rest kept ((m, k) :: acc)
-            ErrC e => solveCtxGoalsGo ctx nCtx ec rest kept acc
+            ErrC _e => solveCtxGoalsGo ctx nCtx ec rest kept acc
 
 matchCtxDictIdx : Ctx -> Int -> Value -> Ec -> Maybe Int
 matchCtxDictIdx ctx nCtx dom ec = matchCtxDictIdxGo ctx nCtx dom ec 0 ctx.ctxItems
@@ -1051,13 +1051,13 @@ matchCtxDictIdxGo ctx nCtx dom ec i (item :: rest) =
     Nothing
   else
     case item of
-      (name, ty) => if ctxDictDomEqual ec (ctxDepth ctx) (varTypeValue ctx i ty) dom then Just i else matchCtxDictIdxGo ctx nCtx dom ec (i + 1) rest
+      (_name, ty) => if ctxDictDomEqual ec (ctxDepth ctx) (varTypeValue ctx i ty) dom then Just i else matchCtxDictIdxGo ctx nCtx dom ec (i + 1) rest
 
 ctxDictDomEqual : Ec -> Int -> Value -> Value -> Bool
 ctxDictDomEqual ec depth a b =
   case conv (ecDefTbl ec) (ecSolsP ec) depth (forceVal ec a) (forceVal ec b) of
     OkC _ => True
-    ErrC e => False
+    ErrC _e => False
 
 -- 把 meta 出现替换成 ctx 字典变量：`_ctx{k}` 的 level = `nTele + k`（bodyCtx 里 tele 在外、
 -- ctx 字典 binder 依次在内），出现点（根下 depth 层 binder）的 index = depth - level - 1；
@@ -1089,7 +1089,7 @@ resolveRigidGoalsGo globals ctx sp minCid ((g@(Constraint cid kind m dom cspan c
           -- 解不进去就不许替换：acc 不变、goal 退回 kept（与 `solveCtxGoalsGo` /
           -- `Driver.solveDeclaredDictGoalsGo` 的失败分支同形）。残留的未解 ?m 会在收尾
           -- 报 `TC_UnsolvedMetavar`，比静默写入一个没过 occurs / 作用域检查的字典好。
-          ErrC e => resolveRigidGoalsGo globals ctx sp minCid rest (g :: kept) acc ec1
+          ErrC _e => resolveRigidGoalsGo globals ctx sp minCid rest (g :: kept) acc ec1
   else
     resolveRigidGoalsGo globals ctx sp minCid rest (g :: kept) acc ec
 
@@ -1183,7 +1183,7 @@ export freeDictGoalsGo : Int -> Ec -> List Constraint -> List DictGoalGroup -> L
 freeDictGoalsGo minCid ec [] acc = acc
 freeDictGoalsGo minCid ec (g :: rest) acc =
   case g of
-    Constraint cid kind m dom cspan cdepth =>
+    Constraint cid _kind m dom _cspan _cdepth =>
       if cid >= minCid && isRigidDictArg ec dom && liftableDictDomain ec dom then
         case metaLookup m (ecSolTbl ec) of
           -- 已提升过的目标不再重复提升（`solveLiftedMeta` 已把 ?m 解成 `d`）；否则后续每个
@@ -1206,7 +1206,7 @@ domainsEqual : Ec -> Value -> Value -> Bool
 domainsEqual ec a b =
   case conv (ecDefTbl ec) (ecSolsP ec) 0 a b of
     OkC _ => True
-    ErrC e => False
+    ErrC _e => False
 
 -- 签名 Term 的隐式 Pi 前缀长度（`{a} -> {b} -> ...` 的隐式 binder 数）。
 export leadingImplicitCount : Term -> Int
@@ -1220,7 +1220,7 @@ export solveLiftedMeta : Ec -> String -> Int -> Int -> Ec
 solveLiftedMeta ec name level m =
   case solveMeta (ecDefTbl ec) (ecSolsP ec) (level + 1) m [] (VNeutral (NVar name level [])) of
     OkC sols2 => ecPutSols ec (solsList sols2)
-    ErrC e => ec
+    ErrC _e => ec
 
 -- 同域的其余目标都解到同一只字典 binder（去重）。
 solveLiftedMetas : Ec -> String -> Int -> List Int -> Ec
@@ -1409,20 +1409,12 @@ injectDictGoFuel fuel defName dName appPos depth t =
       TMeta _ => t
       TGlobal _ => t
       TType _ => t
-      TPi _ _ _ _ _ => t
-      TLam _ _ _ _ _ => t
-      TApp _ _ _ => t
-      TCon _ _ => t
-      TMk _ _ => t
-      TCase _ _ => t
       TProj _ _ _ _ _ => t
       TRecUpd _ _ _ _ _ => t
       TInt _ => t
       TStr _ => t
       TBool _ => t
-      TIf _ _ _ => t
       TFloat _ => t
-      TRecord _ _ => t
 
 export injectAltGo : String -> String -> Int -> Int -> CaseAlt -> CaseAlt
 injectAltGo defName dName appPos depth alt =
@@ -1480,7 +1472,7 @@ checkInstanceHeadsGo allDecls [] classes globals ec acc insts seen =
   OkC (reverse acc, foldlAddInst ec (reverse insts))
 checkInstanceHeadsGo allDecls ((d@(decl, dsp)) :: rest) classes globals ec acc insts seen =
   case decl of
-    DInstance ctxE headExpr methods msp =>
+    DInstance ctxE headExpr _methods msp =>
       Vuna.Compiler.Base.Common.bind
         (elabInstanceSig classes globals allDecls ec (nodeRefSpan msp) headExpr ctxE)
         (
@@ -1541,7 +1533,7 @@ elabInstanceBodiesGo recover (d :: rest) allDecls classes datas globals ec acc =
 -- 每个名字都必须能查到类型与体：查不到是内部不变量被破坏（例如与 data 族同名的定义
 -- 不进 defTbl），不能伪造一个定义继续往下走。
 export instanceDefsOf : Ec -> Ec -> Maybe Span -> List (String, Term) -> Check (List DtDef)
-instanceDefsOf ecBefore ecAfter srcSpan gs =
+instanceDefsOf _ecBefore ecAfter srcSpan gs =
   instanceDefsGo ecAfter srcSpan (HashMap.fromList gs) (ecDefTbl ecAfter) gs []
 
 instanceDefsGo : Ec -> Maybe Span -> HashMap String Term -> HashMap String Term -> List (String, Term) -> List DtDef -> Check (List DtDef)
@@ -1589,7 +1581,7 @@ elabInstancesGo (d :: rest) classes datas globals ec acc =
 -- `srcSpans` 是「名字 → 最近声明 span」表（trait 投影用 trait 声明 span；
 -- 找不到的生成项给 `Nothing`，诊断保持无位置）。
 export extraDefsOf : List (String, Term) -> Ec -> List (String, Span) -> List DtDef -> Check (List DtDef)
-extraDefsOf globals ec srcSpans sourceDefs =
+extraDefsOf _globals ec srcSpans sourceDefs =
   extraDefsGo (ecGlobalsTbl ec) (HashMap.ofNames (map dtDefName sourceDefs)) srcSpans (ecDefs ec) []
 
 export extraDefsGo : HashMap String Term -> HashMap String Bool -> List (String, Span) -> List (String, Term) -> List DtDef -> Check (List DtDef)
@@ -1693,9 +1685,7 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
           case pat of
             PVar pname psp => bindOnePatternFuel (fuel - 1) globals ctx ec rig pname rest body dom clo (spanAtName pname (nodeRefSpan psp)) sp
             PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ec rig "_" rest body dom clo (nodeRefSpan psp) sp
-            PVar _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
             PAs _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
-            PWild _ => tcErr0 (patSpan pat) DefParamsMustBeVars
             PCon _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
             PInt _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
             PStr _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars

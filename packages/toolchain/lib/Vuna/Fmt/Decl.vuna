@@ -208,7 +208,7 @@ renderDeclBody mods env at (DInstance ctxE head methods sp) =
 declNameText : String -> String
 declNameText name =
   case strUnpack name of
-    c :: rest => if isNameStart c then name else "(${name})"
+    c :: _rest => if isNameStart c then name else "(${name})"
     [] => name
 
 -- | 内部：字符码能否作为标识符首字符（字母或下划线）。

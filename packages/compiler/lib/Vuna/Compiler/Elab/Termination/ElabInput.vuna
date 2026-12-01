@@ -294,8 +294,6 @@ convGo cc t acc =
     TGlobal _ => convLeaf cc t acc
     TType _ => convLeaf cc t acc
     TPi _ _ _ _ _ => convLeaf cc t acc
-    TLam _ _ _ _ _ => convLeaf cc t acc
-    TApp _ _ _ => convLeaf cc t acc
     TCon _ _ => convLeaf cc t acc
     TMk _ _ => convLeaf cc t acc
     TCase _ _ => convLeaf cc t acc
@@ -344,24 +342,11 @@ convLeaf cc t acc =
     TStr s => applyAcc cc (EStr s (detachedNodeRef cc.ccSpan)) acc
     TFloat raw => applyAcc cc (EStr raw (detachedNodeRef cc.ccSpan)) acc
     -- 类型 / 元变量 / 布尔字面量：分析视角下是惰性常量。
-    TVar _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TMeta _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TGlobal _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TType _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TPi _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TLam _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TApp _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TCon _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TMk _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TCase _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TProj _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TRecUpd _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TInt _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TStr _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TBool _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TIf _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TFloat _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TRecord _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
 
 convArgs : ConvCtx -> List (Term, Rig) -> List Expr
 convArgs cc [] = []

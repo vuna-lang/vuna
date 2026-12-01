@@ -513,7 +513,7 @@ ctorDisplayName name =
     (revPrefix, base) =>
       case reverse revPrefix of
         [] => base
-        fam :: rest => "${fam}.${base}"
+        fam :: _rest => "${fam}.${base}"
 
 export typeArity : Expr -> Int
 typeArity (EApp (EVar "->" _) [x, rest] _) = 1 + typeArity rest
@@ -528,18 +528,18 @@ export declCtorArity : String -> List Decl -> Maybe Int
 declCtorArity name [] = Nothing
 declCtorArity name (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData _dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       case lookupCtorArity name ctors of
         Just arity => Just arity
         Nothing => declCtorArity name rest
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord dname _params fields _derivings _viaField _lin _sp =>
       if name == dname then Just (natToInt (length fields)) else declCtorArity name rest
-    DAxiom name ty sp => declCtorArity name rest
-    DExtern name cName ty sp => declCtorArity name rest
-    DSig name ctx ty sp => declCtorArity name rest
-    DFun name pats body sp => declCtorArity name rest
-    DTrait tname params supers methods sp => declCtorArity name rest
-    DInstance ctxE head methods sp => declCtorArity name rest
+    DAxiom name _ty _sp => declCtorArity name rest
+    DExtern name _cName _ty _sp => declCtorArity name rest
+    DSig name _ctx _ty _sp => declCtorArity name rest
+    DFun name _pats _body _sp => declCtorArity name rest
+    DTrait _tname _params _supers _methods _sp => declCtorArity name rest
+    DInstance _ctxE _head _methods _sp => declCtorArity name rest
 
 export declNames : Decl -> List String
 declNames (DFun name pats body _) = [name]

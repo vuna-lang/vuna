@@ -201,7 +201,7 @@ tmcProbe fuel self tail dest ir =
       IrLam _ _ body => tmcProbe (fuel - 1) self False False body
       IrIf c t el => tmcAnd3 (fuel - 1) self (tmcProbe (fuel - 1) self False False c) (tmcProbe (fuel - 1) self tail dest t) (tmcProbe (fuel - 1) self tail dest el)
       IrCase _ _ scrut alts => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAlts (fuel - 1) self tail dest alts)
-      IrNatCase scrut fresh zero succ catch => tmcAnd3 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAltM (fuel - 1) self tail dest zero) (tmcAnd2 (fuel - 1) self (tmcAltM (fuel - 1) self tail dest succ) (tmcAltM (fuel - 1) self tail dest catch))
+      IrNatCase scrut _fresh zero succ catch => tmcAnd3 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAltM (fuel - 1) self tail dest zero) (tmcAnd2 (fuel - 1) self (tmcAltM (fuel - 1) self tail dest succ) (tmcAltM (fuel - 1) self tail dest catch))
       IrEffThunk _ _ _ _ prim => tmcProbe (fuel - 1) self False False prim
 
 -- 应用脊：`f a1 a2` 是 `IrApp (IrApp f a1) a2`；头是自引用时整条脊就是一次自调用。
@@ -260,7 +260,7 @@ tmcEach fuel self [] = (True, False)
 tmcEach fuel self (p :: rest) = tmcAnd2 fuel self p (tmcEach (fuel - 1) self rest)
 
 tmcAnd2 : Int -> String -> (Bool, Bool) -> (Bool, Bool) -> (Bool, Bool)
-tmcAnd2 fuel self a b = (firstOf a && firstOf b, secondOf a || secondOf b)
+tmcAnd2 _fuel _self a b = (firstOf a && firstOf b, secondOf a || secondOf b)
 
 tmcAnd3 : Int -> String -> (Bool, Bool) -> (Bool, Bool) -> (Bool, Bool) -> (Bool, Bool)
 tmcAnd3 fuel self a b c = tmcAnd2 fuel self (tmcAnd2 fuel self a b) c

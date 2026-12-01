@@ -568,11 +568,11 @@ collectPins : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess Pr
 collectPins root baseDir [] acc = pure (reverse acc)
 collectPins root baseDir (dep :: rest) acc =
   case depSourceOf dep of
-    DepPath rel =>
+    DepPath _rel =>
       do
         _ <- consolePrint "pin: ${depAliasOf dep} path (skipped)\n"
         collectPins root baseDir rest acc
-    DepUrl u =>
+    DepUrl _u =>
       do
         _ <-
           consolePrint "pin: ${depAliasOf dep} url (skipped: url objects carry their own address)\n"

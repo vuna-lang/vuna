@@ -23,9 +23,6 @@ ps0 st e = psErr0At (tokSpan st) e
 ps1 : PState -> PsDiag 1 -> String -> Check a
 ps1 st e a0 = psErr1At (tokSpan st) e a0
 
-psAt : PState -> {n : Nat} -> PsDiag n -> Vec.Vec n String -> Check a
-psAt st e args = psErrAt (tokSpan st) e args
-
 -- 恢复期诊断的**值**出口：`ps0` / `ps1` 直接短路成 `ErrC`，恢复路径要把同一形状的
 -- 诊断并进已收集的列表，所以单独构造（位置口径与 `ps0` 一致：当前 token 的 span）。
 psDiagAt : PState -> {n : Nat} -> PsDiag n -> Vec.Vec n String -> Diagnostic
@@ -144,9 +141,6 @@ record ParsedDecl where
   parsedExport : Maybe ExportSpec
   parsedOpacity : Maybe OpacitySpec
 
-emptyParsedDecl : ParsedDecl
-emptyParsedDecl = ParsedDecl Nothing Nothing Nothing Nothing
-
 -- | 一个声明构造的起点：节点 id（与建树事件同一个）+ 首 token 位置。
 record DeclStart where
   declStartId : Int
@@ -245,7 +239,7 @@ parseSourceFile recover st =
                     OkC ((SourceFile hdr imports [] [] [] reexports [], st2), [])
                   else
                     case peekPos st2 of
-                      Pos line col _ _ =>
+                      Pos _line col _ _ =>
                         Vuna.Compiler.Base.Common.step (parseDecls recover (stateFuel st2) st2 col emptyDeclAcc emptyDeclBlock) (
                             \p, rest =>
                               case rest of
@@ -578,7 +572,7 @@ parseDecls recover fuel st blockCol acc blocks =
     OkC (reverseDeclAcc acc, st, [])
   else
     case peekPos st of
-      Pos line col _ _ =>
+      Pos _line col _ _ =>
         if col == blockCol then
           case parseFixityOrDecl st blockCol of
             ErrC e =>
@@ -1082,7 +1076,7 @@ parseFixityDecl st blockCol assoc kwPos =
     (\st0 => parseFixityDeclBody st0 blockCol assoc kwPos st0.openNodeId)
 
 parseFixityDeclBody : PState -> Int -> Int -> Pos -> Int -> Check (FixityDecl, PState)
-parseFixityDeclBody st blockCol assoc kwPos nid =
+parseFixityDeclBody st _blockCol assoc kwPos nid =
   Vuna.Compiler.Base.Common.step
     (expectFixityLevel (advance st))
     (\level, st1 => Vuna.Compiler.Base.Common.step (expectOpName st1) (\op, st2 => OkC (FixityDecl op level assoc (NodeRef nid (spanFromStart (fileOf st) kwPos st2)), st2)))
@@ -1275,7 +1269,7 @@ parseWhereBindings st whereCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col > whereCol then Vuna.Compiler.Base.Common.step (parseBindingItemsAt (stateFuel st) st col) (\items, st1 => Vuna.Compiler.Base.Common.bind (bindingItemsToBinds items) (\binds => OkC (binds, st1))) else OkC ([], st)
+      Pos _line col _ _ => if col > whereCol then Vuna.Compiler.Base.Common.step (parseBindingItemsAt (stateFuel st) st col) (\items, st1 => Vuna.Compiler.Base.Common.bind (bindingItemsToBinds items) (\binds => OkC (binds, st1))) else OkC ([], st)
 
 -- 绑定块的条目：签名行或一条绑定（`pat = expr` / `name pats = expr`）。
 data BindingItem : Type where
@@ -1292,7 +1286,7 @@ parseBindingItemsAt fuel st bindCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col == bindCol then Vuna.Compiler.Base.Common.step (parseBindingItem (fuel - 1) st bindCol) (\item, st1 => Vuna.Compiler.Base.Common.step (parseBindingItemsAt (fuel - 1) st1 bindCol) (\rest, st2 => OkC ((::) item rest, st2))) else if col > bindCol then ps0 st UnexpectedIndentInBinding else OkC ([], st)
+      Pos _line col _ _ => if col == bindCol then Vuna.Compiler.Base.Common.step (parseBindingItem (fuel - 1) st bindCol) (\item, st1 => Vuna.Compiler.Base.Common.step (parseBindingItemsAt (fuel - 1) st1 bindCol) (\rest, st2 => OkC ((::) item rest, st2))) else if col > bindCol then ps0 st UnexpectedIndentInBinding else OkC ([], st)
 
 parseBindingItem : Int -> PState -> Int -> Check (BindingItem, PState)
 parseBindingItem fuel st bindCol =
@@ -1592,7 +1586,7 @@ parseFields st blockCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col > blockCol then parseFieldList (stateFuel st) st col else OkC ([], st)
+      Pos _line col _ _ => if col > blockCol then parseFieldList (stateFuel st) st col else OkC ([], st)
 
 parseFieldList : Int -> PState -> Int -> Check (List Field, PState)
 parseFieldList fuel st fieldCol =
@@ -1602,7 +1596,7 @@ parseFieldList fuel st fieldCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col == fieldCol then Vuna.Compiler.Base.Common.step (parseField st fieldCol) (\fld, st1 => Vuna.Compiler.Base.Common.step (parseFieldList (fuel - 1) st1 fieldCol) (\rest, st2 => OkC ((::) fld rest, st2))) else if col > fieldCol then ps0 st UnexpectedIndentInRecord else OkC ([], st)
+      Pos _line col _ _ => if col == fieldCol then Vuna.Compiler.Base.Common.step (parseField st fieldCol) (\fld, st1 => Vuna.Compiler.Base.Common.step (parseFieldList (fuel - 1) st1 fieldCol) (\rest, st2 => OkC ((::) fld rest, st2))) else if col > fieldCol then ps0 st UnexpectedIndentInRecord else OkC ([], st)
 
 -- | 一个记录字段（`name : Ty`）；单独成节点是因为注释可以挂在字段上。
 parseField : PState -> Int -> Check (Field, PState)
@@ -1687,7 +1681,7 @@ parseMethodSigs st blockCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col > blockCol then parseMethodSigList (stateFuel st) st col else OkC ([], st)
+      Pos _line col _ _ => if col > blockCol then parseMethodSigList (stateFuel st) st col else OkC ([], st)
 
 parseMethodSigList : Int -> PState -> Int -> Check (List TraitMethod, PState)
 parseMethodSigList fuel st methodCol =
@@ -1697,7 +1691,7 @@ parseMethodSigList fuel st methodCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col == methodCol then Vuna.Compiler.Base.Common.step (parseMethodSig st methodCol) (\m, st1 => Vuna.Compiler.Base.Common.step (parseMethodSigList (fuel - 1) st1 methodCol) (\rest, st2 => OkC ((::) m rest, st2))) else if col > methodCol then ps0 st UnexpectedIndentInTrait else OkC ([], st)
+      Pos _line col _ _ => if col == methodCol then Vuna.Compiler.Base.Common.step (parseMethodSig st methodCol) (\m, st1 => Vuna.Compiler.Base.Common.step (parseMethodSigList (fuel - 1) st1 methodCol) (\rest, st2 => OkC ((::) m rest, st2))) else if col > methodCol then ps0 st UnexpectedIndentInTrait else OkC ([], st)
 
 -- | 一条 trait 方法签名（`m : Ty`）；单独成节点是因为注释可以挂在方法上。
 parseMethodSig : PState -> Int -> Check (TraitMethod, PState)
@@ -1775,7 +1769,7 @@ parseInstanceBody st blockCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col > blockCol then parseInstanceDeclList (stateFuel st) st col else OkC ([], st)
+      Pos _line col _ _ => if col > blockCol then parseInstanceDeclList (stateFuel st) st col else OkC ([], st)
 
 parseInstanceDeclList : Int -> PState -> Int -> Check (List Decl, PState)
 parseInstanceDeclList fuel st declCol =
@@ -1785,7 +1779,7 @@ parseInstanceDeclList fuel st declCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col == declCol then Vuna.Compiler.Base.Common.step (parseInstanceDecl st declCol) (\decl, st1 => Vuna.Compiler.Base.Common.step (parseInstanceDeclList (fuel - 1) st1 declCol) (\rest, st2 => OkC ((::) decl rest, st2))) else if col > declCol then ps0 st UnexpectedIndentInInstance else OkC ([], st)
+      Pos _line col _ _ => if col == declCol then Vuna.Compiler.Base.Common.step (parseInstanceDecl st declCol) (\decl, st1 => Vuna.Compiler.Base.Common.step (parseInstanceDeclList (fuel - 1) st1 declCol) (\rest, st2 => OkC ((::) decl rest, st2))) else if col > declCol then ps0 st UnexpectedIndentInInstance else OkC ([], st)
 
 parseInstanceDecl : PState -> Int -> Check (Decl, PState)
 parseInstanceDecl st blockCol =
@@ -1837,7 +1831,7 @@ parseCtors st blockCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col > blockCol then parseCtorList (stateFuel st) st col else OkC ([], st)
+      Pos _line col _ _ => if col > blockCol then parseCtorList (stateFuel st) st col else OkC ([], st)
 
 parseCtorList : Int -> PState -> Int -> Check (List Ctor, PState)
 parseCtorList fuel st ctorCol =
@@ -1847,7 +1841,7 @@ parseCtorList fuel st ctorCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col == ctorCol then Vuna.Compiler.Base.Common.step (parseCtor st ctorCol) (\ctor, st1 => Vuna.Compiler.Base.Common.step (parseCtorList (fuel - 1) st1 ctorCol) (\rest, st2 => OkC ((::) ctor rest, st2))) else if col > ctorCol then ps0 st UnexpectedIndentInData else OkC ([], st)
+      Pos _line col _ _ => if col == ctorCol then Vuna.Compiler.Base.Common.step (parseCtor st ctorCol) (\ctor, st1 => Vuna.Compiler.Base.Common.step (parseCtorList (fuel - 1) st1 ctorCol) (\rest, st2 => OkC ((::) ctor rest, st2))) else if col > ctorCol then ps0 st UnexpectedIndentInData else OkC ([], st)
 
 -- | 一个构造器（`Name : Ty`）；单独成节点是因为注释可以挂在构造器上。
 parseCtor : PState -> Int -> Check (Ctor, PState)
@@ -2387,7 +2381,7 @@ parseLetBindings fuel st blockCol =
     ps0 st ExpectedLetBinding
   else
     case peekPos st of
-      Pos line col _ _ => if col <= blockCol then ps0 st LetBindingNotIndented else Vuna.Compiler.Base.Common.step (parseBindingItemsAt (fuel - 1) st col) (\items, st1 => Vuna.Compiler.Base.Common.bind (bindingItemsToBinds items) (\binds => OkC (binds, st1)))
+      Pos _line col _ _ => if col <= blockCol then ps0 st LetBindingNotIndented else Vuna.Compiler.Base.Common.step (parseBindingItemsAt (fuel - 1) st col) (\items, st1 => Vuna.Compiler.Base.Common.bind (bindingItemsToBinds items) (\binds => OkC (binds, st1)))
 
 parseCase : Int -> PState -> Int -> Check (Expr, PState)
 parseCase fuel st blockCol =
@@ -2406,7 +2400,7 @@ parseCaseAlts fuel st blockCol =
     ps0 st CaseNeedsAlternative
   else
     case peekPos st of
-      Pos line col _ _ =>
+      Pos _line col _ _ =>
         if col <= blockCol then
           ps0 st CaseAltNotIndented
         else
@@ -2428,7 +2422,7 @@ parseAltList fuel st altCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos line col _ _ => if col == altCol then Vuna.Compiler.Base.Common.step (parseAlt (fuel - 1) st altCol) (\alt, st1 => Vuna.Compiler.Base.Common.step (parseAltList (fuel - 1) st1 altCol) (\rest, st2 => OkC ((::) alt rest, st2))) else OkC ([], st)
+      Pos _line col _ _ => if col == altCol then Vuna.Compiler.Base.Common.step (parseAlt (fuel - 1) st altCol) (\alt, st1 => Vuna.Compiler.Base.Common.step (parseAltList (fuel - 1) st1 altCol) (\rest, st2 => OkC ((::) alt rest, st2))) else OkC ([], st)
 
 -- | 一条 case 分支（`pat => body`）；分支自身是 `alt` 节点（注释锚点）。
 parseAlt : Int -> PState -> Int -> Check (Alt, PState)
@@ -2524,7 +2518,7 @@ parseHandleBody fuel st handleCol =
     ps0 st HandleNeedsOpClause
   else
     case peekPos st of
-      Pos line col _ _ =>
+      Pos _line col _ _ =>
         if col <= handleCol then
           ps0 st HandleClauseNotIndented
         else
@@ -2552,7 +2546,7 @@ parseHandleClauses fuel st clauseCol retOpt acc =
     OkC ((retOpt, reverse acc), st)
   else
     case peekPos st of
-      Pos line col _ _ =>
+      Pos _line col _ _ =>
         if col == clauseCol then
           if isReturnClauseHead st then
             case retOpt of
@@ -2613,7 +2607,6 @@ parseHandleOpClauseBody fuel st clauseCol nid =
                         case last of
                           PVar kname _ => handleOpTail (fuel - 1) st st1 clauseCol cname (reverse revRest) psp nid kname
                           PWild _ => handleOpTail (fuel - 1) st st1 clauseCol cname (reverse revRest) psp nid "_"
-                          PVar _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
                           PAs _ _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
                           PCon _ _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
                           PInt _ _ => psErr0At (nodeRefSpan psp) HandleClauseNeedsCtor
@@ -2698,7 +2691,7 @@ parseDo fuel st blockCol =
             ps0 st1 DoBlockNeedsStatement
           else
             case peekPos st1 of
-              Pos line col _ _ =>
+              Pos _line col _ _ =>
                 if col <= blockCol then
                   ps0 st1 DoStatementNotIndented
                 else
@@ -2718,7 +2711,7 @@ parseDoStmts fuel st stmtCol acc =
     OkC (reverse acc, st)
   else
     case peekPos st of
-      Pos line col _ _ =>
+      Pos _line col _ _ =>
         if col < stmtCol then
           OkC (reverse acc, st)
         else if col > stmtCol then
@@ -2727,7 +2720,7 @@ parseDoStmts fuel st stmtCol acc =
           Vuna.Compiler.Base.Common.step (parseDoStmt (fuel - 1) st stmtCol) (
               \stmt, st1 =>
                 case peekPos st1 of
-                  Pos line2 col2 _ _ => if isEof st1 then OkC (reverse (stmt :: acc), st1) else if col2 < stmtCol then OkC (reverse (stmt :: acc), st1) else if col2 > stmtCol then ps0 st1 UnexpectedIndentInDo else parseDoStmts (fuel - 1) st1 stmtCol (stmt :: acc)
+                  Pos _line2 col2 _ _ => if isEof st1 then OkC (reverse (stmt :: acc), st1) else if col2 < stmtCol then OkC (reverse (stmt :: acc), st1) else if col2 > stmtCol then ps0 st1 UnexpectedIndentInDo else parseDoStmts (fuel - 1) st1 stmtCol (stmt :: acc)
             )
 
 -- | 一条 do 语句的建树节点。

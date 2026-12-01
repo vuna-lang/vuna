@@ -206,9 +206,6 @@ writeRights = 150994943
 emptyStrInstrs : List Instr
 emptyStrInstrs = [IConstI32 0, IArrayNewDefault "$str"]
 
-boxI64 : List Instr
-boxI64 = [IStructNew "$int"]
-
 -- | 路径复制（跳过开头的 `/`，WASI 的 dirfd 版本不接受绝对路径）。
 --   返回复制后的相对长度。目标缓冲容量由 `dst` 决定（`wasiPath1`→4096 字节，
 --   否则 `wasiPath2`→`wasiAux`）；超出即 trap，不覆盖相邻 scratch。
@@ -1512,9 +1509,6 @@ rtStrFromInt =
         [unboxInt 0, [ILocalSet "$n"], signPart, digitsPart, allocPart, signOut, fillPart, [ILocalGet "$out"]]
   in rtFunc "$rt_strFromInt" params [WvAnyRef] locals body
 
-rtShowInt : WatFunc
-rtShowInt = rtStrFromInt
-
 rtShowBool : RtConsts -> WatFunc
 rtShowBool c =
   let
@@ -2130,9 +2124,6 @@ rtBitShr =
 -- `$rt_resumeTwice` / `$rt_cpsUnhandled2` 由机器（mode 6）使用。
 rtResumeTwice : RtConsts -> WatFunc
 rtResumeTwice c = rtFunc "$rt_resumeTwice" [] [] [] (failWithConst c.rtcResumedOff c.rtcResumedLen)
-
-cpsParams : Int -> List (String, WatValTy)
-cpsParams n = map (\i => ("$p" ++ strFromInt i, WvAnyRef)) (range 0 n)
 
 -- | 没有匹配 handler 的 perform。
 rtCpsUnhandled : RtConsts -> WatFunc

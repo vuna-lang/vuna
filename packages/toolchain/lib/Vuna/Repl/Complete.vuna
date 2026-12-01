@@ -30,7 +30,7 @@ export argKindOf : List Int -> Int -> Int
 argKindOf buf cur =
   let
     text = trimLeft (strPack (take cur buf))
-    (word, rest) = splitFirstWord text
+    (word, _rest) = splitFirstWord text
   in if byteLength text <= byteLength word then
     0
   else

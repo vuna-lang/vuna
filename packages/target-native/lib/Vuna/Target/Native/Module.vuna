@@ -323,10 +323,6 @@ addLit : List (String, String) -> (Int -> String) -> String -> List (String, Str
 addLit pool labelOf s =
   if memStr s (map (\p => firstOf p) pool) then pool else append pool [(s, labelOf (length pool))]
 
-poolOfDefs : List IrDef -> List (String, String)
-poolOfDefs defs =
-  foldl (\pool, s => addLit pool nativeStrLitLabel s) [] (concatMap irStringsOfDef defs)
-
 -- | 模块 key（用 `.` 连接路径段；`modulePathOf` 的逆）。
 moduleKeyOf : String -> String
 moduleKeyOf name = join "." (modulePathOf name)
@@ -896,22 +892,15 @@ knownCalleeFuel fuel defs known ir =
       IrApp _ _ _ =>
         case flattenApp ir of
           (head, args) => partialCallee (knownCalleeFuel (fuel - 1) defs known head) (length args)
-      IrVar _ => Nothing
-      IrGlobal _ => Nothing
       IrCtor _ _ _ _ => Nothing
       IrProj _ _ _ _ => Nothing
       IrRecUpd _ _ _ _ => Nothing
-      IrRt _ => Nothing
       IrRtApp _ _ => Nothing
-      IrCast _ _ _ => Nothing
       IrInt _ => Nothing
       IrStr _ => Nothing
       IrBool _ => Nothing
       IrFloatLit _ => Nothing
       IrLet _ _ _ => Nothing
-      IrLam _ _ _ => Nothing
-      IrApp _ _ _ => Nothing
-      IrTail _ => Nothing
       IrIf _ _ _ => Nothing
       IrCase _ _ _ _ => Nothing
       IrNatCase _ _ _ _ _ => Nothing
@@ -959,11 +948,9 @@ globalCallee fuel defs name =
                   case flattenApp (stripTail b) of
                     (h, args) => partialCallee (knownCalleeFuel (fuel - 1) defs [] h) (length args)
                 IrVar _ => Nothing
-                IrGlobal _ => Nothing
                 IrCtor _ _ _ _ => Nothing
                 IrProj _ _ _ _ => Nothing
                 IrRecUpd _ _ _ _ => Nothing
-                IrRt _ => Nothing
                 IrRtApp _ _ => Nothing
                 IrCast _ _ _ => Nothing
                 IrInt _ => Nothing
@@ -971,8 +958,6 @@ globalCallee fuel defs name =
                 IrBool _ => Nothing
                 IrFloatLit _ => Nothing
                 IrLet _ _ _ => Nothing
-                IrLam _ _ _ => Nothing
-                IrApp _ _ _ => Nothing
                 IrTail _ => Nothing
                 IrIf _ _ _ => Nothing
                 IrCase _ _ _ _ => Nothing
@@ -1212,23 +1197,17 @@ floatTree st (x :: rest) ir =
         Nothing
     IrApp _ f a => floatTreeApp st (x :: rest) f a
     IrIf c t e => floatTreeCond st (x :: rest) c t e
-    IrVar _ => Nothing
     IrGlobal _ => Nothing
     IrCtor _ _ _ _ => Nothing
     IrProj _ _ _ _ => Nothing
     IrRecUpd _ _ _ _ => Nothing
     IrRt _ => Nothing
-    IrRtApp _ _ => Nothing
-    IrCast _ _ _ => Nothing
     IrInt _ => Nothing
     IrStr _ => Nothing
     IrBool _ => Nothing
-    IrFloatLit _ => Nothing
     IrLet _ _ _ => Nothing
     IrLam _ _ _ => Nothing
-    IrApp _ _ _ => Nothing
     IrTail _ => Nothing
-    IrIf _ _ _ => Nothing
     IrCase _ _ _ _ => Nothing
     IrNatCase _ _ _ _ _ => Nothing
     IrConcatMany _ => Nothing
@@ -1668,10 +1647,6 @@ genScalarIntoW bud wrap st pool (IrIf c t e) =
         Nothing => Nothing
     Nothing => Nothing
 genScalarIntoW _ _ _ _ _ = Nothing
-
--- | 白名单算子的寄存器选择；`ScalarCmp` 的结果固定在 rax（`setcc` + `movzx rax, al`）。
-genScalarOp : FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarOp st pool op args = genScalarOpW scalarRetryBudget True st pool op args
 
 genScalarOpW : Int -> Bool -> FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarOpW _ _ st pool (ScalarConst n) _ =
@@ -2431,7 +2406,7 @@ genExprAt fuel st isTail ir =
           Nothing => internal "string literal missing from native pool"
           Just label => NOk ([ILea Rax label], st)
       IrBool b => NOk ([IMov (OpReg Rax) (OpImm (if b then 1 else 0))], st)
-      IrCast cFrom cTo inner => genExprAt (fuel - 1) st isTail inner
+      IrCast _cFrom _cTo inner => genExprAt (fuel - 1) st isTail inner
       IrLet bs scrut body =>
         nbind (genExpr (fuel - 1) st scrut) (
             \p =>
@@ -2610,10 +2585,6 @@ genApp fuel st isTail ir =
             case knownCalleeOf st.fgDefs st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrGlobal _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
-              Nothing => genApplyHead (fuel - 1) st isTail head args
           IrCtor _ _ _ _ =>
             case knownCalleeOf st.fgDefs st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
@@ -2623,10 +2594,6 @@ genApp fuel st isTail ir =
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrRecUpd _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
-              Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrRt _ =>
             case knownCalleeOf st.fgDefs st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
@@ -2655,10 +2622,6 @@ genApp fuel st isTail ir =
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrLet _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
-              Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrLam _ _ _ =>
             case knownCalleeOf st.fgDefs st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
@@ -3383,7 +3346,7 @@ genRecordAlts fuel st isTail sc alts =
   else
     case alts of
       [] => genDefault (fuel - 1) st isTail sc []
-      alt :: rest =>
+      alt :: _rest =>
         case irAltCtorOf alt of
           Nothing => genDefault (fuel - 1) st isTail sc alts
           Just _ => nbind (bindFields st sc 0 (runtimeBinders (irAltBindersOf alt))) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
@@ -4437,7 +4400,7 @@ buildCmdFn d =
 
 -- | `tryRunIn` / `runIn`：`rdi` = dir、`rsi` = `List String` → rax = 退出码（-1 = 失败）。
 tryRunInFn : NListDesc -> NativeFunc
-tryRunInFn d =
+tryRunInFn _d =
   bridgeFnExits
     "tryRunIn"
     4
@@ -4510,7 +4473,7 @@ strConcatManyFn d =
 arrayFromListFn : NListDesc -> NativeFunc
 arrayFromListFn d =
   let
-    cell = nlistCellBytes d
+    _cell = nlistCellBytes d
     lst = nativeSlotOff 0
     cur = nativeSlotOff 1
     n = nativeSlotOff 2

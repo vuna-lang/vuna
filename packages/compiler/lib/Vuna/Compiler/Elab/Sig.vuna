@@ -275,7 +275,7 @@ dropName b (n :: rest) = if n == b then dropName b rest else n :: dropName b res
 -- 当类型变量）与内建 prelude 名。每个名字的 kind 按它在签名里的应用次数推断。
 export quantifyTopSig : HashMap String Bool -> Expr -> Span -> Expr
 quantifyTopSig banned ty sp =
-  quantifyTopKinds (keepOutTbl banned (freeNames (\n => False) ty)) ty ty sp
+  quantifyTopKinds (keepOutTbl banned (freeNames (\_n => False) ty)) ty ty sp
 
 -- data 声明里每个族的**参数 kind**（kind 的箭头域，源语法形态）。
 -- 自由名作为类型构造子实参时用它定 kind：`Box f` 里的 `f` 需要 `Type -> Type`，
@@ -284,7 +284,7 @@ export dataParamKindTbl : List Decl -> List (String, List Expr)
 dataParamKindTbl [] = []
 dataParamKindTbl (d :: rest) =
   case d of
-    DData name params kind ctors derivings viaField dataKind style lin sp =>
+    DData name _params kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
       (name, kindDomains kind) :: dataParamKindTbl rest
     _ => dataParamKindTbl rest
 
@@ -317,7 +317,7 @@ zipArgKindsGo [] args = []
 zipArgKindsGo doms [] = []
 zipArgKindsGo (dom :: drest) (a :: arest) =
   case a of
-    EVar n nsp => (n, dom) :: zipArgKindsGo drest arest
+    EVar n _nsp => (n, dom) :: zipArgKindsGo drest arest
     _ => zipArgKindsGo drest arest
 
 -- 顶层量化要排除的名字集合（本程序定义名 + 内建 prelude 名），哈希集合 O(1) 判定。
@@ -342,7 +342,7 @@ filterNamesInModule sigName (n :: rest) =
 export modulePrefixOf : String -> String
 modulePrefixOf name =
   case splitLastDot (splitOnDot name) of
-    (rev, base) => joinDots rev
+    (rev, _base) => joinDots rev
 
 -- ---------------------------------------------------------------
 -- 签名量化的**共享 banned 表**
@@ -366,7 +366,7 @@ qualifiedKey prefix name = "${prefix}\t${name}"
 export quantifyTopSigCached : String -> HashMap String Bool -> HashMap String Bool -> Expr -> Span -> Expr
 quantifyTopSigCached prefix banned preludeBanned ty sp =
   quantifyTopKinds
-    (keepOutQualified prefix banned preludeBanned (freeNames (\n => False) ty))
+    (keepOutQualified prefix banned preludeBanned (freeNames (\_n => False) ty))
     ty
     ty
     sp
@@ -428,14 +428,11 @@ export definedNames : List Decl -> List String
 definedNames [] = []
 definedNames (d :: rest) =
   case d of
-    DFun n pats body sp => n :: definedNames rest
-    DAxiom n ty sp => n :: definedNames rest
-    DExtern n c ty sp => n :: definedNames rest
+    DFun n _pats _body _sp => n :: definedNames rest
+    DAxiom n _ty _sp => n :: definedNames rest
+    DExtern n _c _ty _sp => n :: definedNames rest
     DData _ _ _ _ _ _ _ _ _ _ => definedNames rest
-    DAxiom _ _ _ => definedNames rest
-    DExtern _ _ _ _ => definedNames rest
     DSig _ _ _ _ => definedNames rest
-    DFun _ _ _ _ => definedNames rest
     DRecord _ _ _ _ _ _ _ => definedNames rest
     DTrait _ _ _ _ _ => definedNames rest
     DInstance _ _ _ _ => definedNames rest

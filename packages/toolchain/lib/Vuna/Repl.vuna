@@ -134,15 +134,6 @@ record ReplSettings where
   -- | 当前是否实际着色（由 `color` 模式、tty、`NO_COLOR` 与 `TERM` 共同决定）。
   settingColorOn : Bool
 
--- | 输出汇模式：`True` 时 `replEmit` / `replEmitErr` 的文本写进请求作用域里的
--- `MutBuffer`（server 模式，再作为一帧 JSON-RPC 响应的 output / error 回给客户端）；
--- `False` 时直接写 stdout。`Vuna.Repl` 内除 `replEmit` / `replEmitErr` 外不得直接 `consolePrint`。
-replOutCell : String
-replOutCell = "replOut"
-
-replErrCell : String
-replErrCell = "replErr"
-
 -- | 一次 `depIfacesForToolSourceDetailed` 的结果（依赖接口 + 校验面 + 闭包名单）。
 -- 内存会话按校验面判新鲜；依赖源码或 manifest 改动后重建。
 record ReplToolSession where
@@ -229,27 +220,6 @@ initialState ctx settings history histFile capture =
     capture
     Nothing
     Nothing
-
--- | 只替换包上下文。
-withCtx : ReplState -> PackageContext -> ReplState
-withCtx st ctx =
-  ReplState
-    ctx
-    st.stateImports
-    st.stateDefs
-    st.statePending
-    st.stateBlock
-    st.stateLoadKind
-    st.stateLoadTarget
-    st.stateBrowseIndex
-    st.stateSettings
-    st.stateHistory
-    st.stateHistoryFile
-    st.stateAuxCache
-    st.stateToolSession
-    st.stateCapture
-    st.stateOut
-    st.stateErr
 
 -- | 只替换本次请求的输出汇（server 模式每个请求一份）。
 export withSinks : ReplState -> Maybe MutBuffer -> Maybe MutBuffer -> ReplState
@@ -351,27 +321,6 @@ withImports st imports =
     st.stateHistory
     st.stateHistoryFile
     Nothing
-    st.stateToolSession
-    st.stateCapture
-    st.stateOut
-    st.stateErr
-
--- | 替换上次加载的类型与目标（`:reload` 用）。
-withLoad : ReplState -> Int -> String -> ReplState
-withLoad st kind target =
-  ReplState
-    st.stateCtx
-    st.stateImports
-    st.stateDefs
-    st.statePending
-    st.stateBlock
-    kind
-    target
-    st.stateBrowseIndex
-    st.stateSettings
-    st.stateHistory
-    st.stateHistoryFile
-    st.stateAuxCache
     st.stateToolSession
     st.stateCapture
     st.stateOut
@@ -757,7 +706,7 @@ funNamesOf : List Decl -> List String
 funNamesOf [] = []
 funNamesOf (d :: rest) =
   case d of
-    DFun n pats body sp => n :: funNamesOf rest
+    DFun n _pats _body _sp => n :: funNamesOf rest
     _ => funNamesOf rest
 
 -- | 内部：声明列表里的 DSig 名字（按出现顺序）。
@@ -765,7 +714,7 @@ sigNamesOf : List Decl -> List String
 sigNamesOf [] = []
 sigNamesOf (d :: rest) =
   case d of
-    DSig n ctx ty sp => n :: sigNamesOf rest
+    DSig n _ctx _ty _sp => n :: sigNamesOf rest
     _ => sigNamesOf rest
 
 -- | 块内全部名字（定义名 + 签名名）。
@@ -783,10 +732,6 @@ blockDefinesOf (ReplBlock text defines signs fromFile) = defines
 -- | 块内的 DSig 名字。
 blockSignsOf : ReplBlock -> List String
 blockSignsOf (ReplBlock text defines signs fromFile) = signs
-
--- | 块是否来自 `:load` 的文件。
-blockFromFileOf : ReplBlock -> Bool
-blockFromFileOf (ReplBlock text defines signs fromFile) = fromFile
 
 -- | 内部：把整段源码收成一个块；解析成功时从声明里取名字，失败则名字为空（错误留给后续求值报）。
 mkBlock : String -> Bool -> ReplBlock
@@ -843,7 +788,7 @@ historyEntriesOf path =
     textR <- readText path
     pure (
         case textR of
-          ErrC e => []
+          ErrC _e => []
           OkC s => parseHistoryFile s
       )
 
@@ -909,14 +854,14 @@ lastHistoryIs (x :: rest) u =
 promptPlain : ReplState -> String
 promptPlain st =
   case st.stateBlock of
-    Just block => replBlockPrompt
+    Just _block => replBlockPrompt
     Nothing => if st.statePending == "" then st.stateSettings.settingPrompt else replContinuePrompt
 
 -- | 着色后的提示符：主 / 块模式青色，续行压暗。
 promptRendered : ReplState -> String
 promptRendered st =
   case st.stateBlock of
-    Just block => c st "36" (promptPlain st)
+    Just _block => c st "36" (promptPlain st)
     Nothing =>
       if st.statePending == "" then c st "36" (promptPlain st) else c st "2" (promptPlain st)
 
@@ -1212,7 +1157,7 @@ submitText st text =
   case parseSource replTempFile "${bufferProgram st}${text}\n" of
     OkC (SourceFile hdr imp fx decls _ _ _) =>
       case hdr of
-        Just md => evalText st text
+        Just _md => evalText st text
         Nothing => appendDecls st text
     ErrC e => evalText st text
 
@@ -1987,7 +1932,7 @@ commandStepFuel fuel st cmd =
 unknownCommand : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> String -> Eff r ReplOutcome
 unknownCommand st cmd =
   let
-    (name, rest) = splitFirst cmd
+    (name, _rest) = splitFirst cmd
     hint = suggestCommand name
   in do
     _ <- printError st "未知命令 `${cmd}`（输入 :help 查看可用命令）${hint}"
@@ -2139,7 +2084,7 @@ abandonStep st =
           pure (ReplContinue st)
       else
         abandonNow st
-    Just block => abandonNow st
+    Just _block => abandonNow st
 
 -- | 内部：清空待续与块输入并提示已放弃。
 abandonNow : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> Eff r ReplOutcome
@@ -2349,7 +2294,7 @@ infoStep st name =
                 _ <- replEmit st "${c st "1" name} : ${c st "36" ty}${c st "2" "   -- REPL"}\n"
                 pure (ReplContinue st)
             Nothing => infoFromIndex st name
-        ErrC e => infoFromIndex st name
+        ErrC _e => infoFromIndex st name
 
 -- | 内部：`:info` 的索引进路——按名字查符号并逐条打印类型 / 文档 / 位置。
 infoFromIndex : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
@@ -2395,7 +2340,7 @@ docBlock s =
 modulePathOf : Index -> String -> String
 modulePathOf idx m =
   case filter (\mi => modName mi == m) (indexModules idx) of
-    mi :: rest => modPath mi
+    mi :: _rest => modPath mi
     [] => "?"
 
 -- | `:search`：解析可选模式后检索，最多打印 20 条；无结果时给提示。

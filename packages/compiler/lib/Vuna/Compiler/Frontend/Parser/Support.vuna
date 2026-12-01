@@ -299,7 +299,7 @@ stateFuel st = 128 * st.toksLeft + 1024
 export sameLineState : PState -> PState
 sameLineState st =
   case peekPos st of
-    Pos line col _ _ => { st | lastPos = Pos line 0 0 0 }
+    Pos line _col _ _ => { st | lastPos = Pos line 0 0 0 }
 
 export atSym : PState -> String -> Bool
 atSym st s =
@@ -380,7 +380,7 @@ canContinue st blockCol =
   case peekPos st of
     Pos line col _ _ =>
       case lastPos st of
-        Pos lastLine lastCol _ _ => line == lastLine || col > blockCol
+        Pos lastLine _lastCol _ _ => line == lastLine || col > blockCol
 
 -- | 在**一条 do 语句**内、括号深度 0 上扫描 token：`decide` 返回 `Just b` 即定论；
 -- 语句边界（深度 0 上换行、列 <= `stmtCol` 的 token，或 EOF）返回 False。
@@ -461,7 +461,7 @@ expectValueName st =
 export upperFirst : String -> Bool
 upperFirst s =
   case strUnpack s of
-    c :: rest => c >= 65 && c <= 90
+    c :: _rest => c >= 65 && c <= 90
     [] => False
 
 -- `_` 前缀私有构造器（如 `_C`）在模式里也要能当构造器用：`_` 开头的标识符
@@ -472,7 +472,7 @@ underscoreCtorName s =
     c :: rest =>
       if c == 95 then
         case rest of
-          c2 :: rest2 => c2 >= 65 && c2 <= 90
+          c2 :: _rest2 => c2 >= 65 && c2 <= 90
           [] => False
       else
         False
@@ -623,7 +623,7 @@ badCaseIndent st altCol =
     False
   else
     case peekPos st of
-      Pos line col _ _ => col > altCol && not (followsExpression (peekTok st))
+      Pos _line col _ _ => col > altCol && not (followsExpression (peekTok st))
 
 -- 是否属于「表达式之后的收尾 token」：闭括号（深度 1 上下降）、分隔符、收尾关键字。
 followsExpression : PTok -> Bool

@@ -277,12 +277,13 @@ entryDeclIdentities : List Decl -> List (Bool, String)
 entryDeclIdentities [] = []
 entryDeclIdentities (d :: rest) =
   case d of
-    DSig name ctx ty sp => (False, name) :: entryDeclIdentities rest
-    DExtern name cName ty sp => (False, name) :: entryDeclIdentities rest
-    DData name params kind ctors derivings viaField dataKind style lin sp =>
+    DSig name _ctx _ty _sp => (False, name) :: entryDeclIdentities rest
+    DExtern name _cName _ty _sp => (False, name) :: entryDeclIdentities rest
+    DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
       (True, name) :: entryDeclIdentities rest
-    DRecord name params fields derivings viaField lin sp => (True, name) :: entryDeclIdentities rest
-    DTrait name params supers methods sp => (True, name) :: entryDeclIdentities rest
+    DRecord name _params _fields _derivings _viaField _lin _sp =>
+      (True, name) :: entryDeclIdentities rest
+    DTrait name _params _supers _methods _sp => (True, name) :: entryDeclIdentities rest
     -- `DSig` 已经登记了值的身份，多 clause 的 `DFun` 是同一个名义重复登记。
     DFun _ _ _ _ => entryDeclIdentities rest
     -- axiom 与实例不产生入口标识：axiom 是类型层条目，实例由字典符号命名。
@@ -339,21 +340,6 @@ checkResolvedModules meta modules entryDecls runtime datas =
   Vuna.Compiler.Base.Common.bind
     (checkModuleDecls meta.smKnownModules modules)
     (\_ => Vuna.Compiler.Base.Common.bind (checkEntryDecls entryDecls) (\_ => Vuna.Compiler.Base.Common.bind (checkDefOwners meta runtime) (\_ => checkDataOwners meta datas)))
-
--- ---------------------------------------------------------------
--- 定义位置表（Vuna_runtime.ml 的 dt_def_locs）的路径归一
--- ---------------------------------------------------------------
--- 定义 span 里的路径是解析时的原样：模块文件是 `<rootDir>/<模块路径>.vuna` 的绝对
--- 路径，入口可能是绝对 `<contextDir>/app/Main.vuna` 或调用方给的相对路径。位置表按
--- 「模块根 → 包目录 → 前导 ./」顺序尽量剥成短路径；都不匹配则保留原样。
-splitStripPrefix : String -> String -> String
-splitStripPrefix = stripPathPrefix
-
-splitStripRoots : List String -> String -> String
-splitStripRoots = stripRootsPath
-
-splitStripDotSlash : String -> String
-splitStripDotSlash = stripDotSlashPath
 
 splitLocPath : List String -> String -> String -> String
 splitLocPath roots contextDir path = locationPathUnder roots contextDir path

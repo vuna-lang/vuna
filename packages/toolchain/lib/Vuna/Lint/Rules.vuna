@@ -257,7 +257,7 @@ dropChars n chars =
   else
     case chars of
       [] => []
-      c :: rest => dropChars (n - 1) rest
+      _c :: rest => dropChars (n - 1) rest
 
 -- | 内部：从 start 起取 count 个元素。
 sliceChars : Int -> Int -> List a -> List a
@@ -334,7 +334,7 @@ dropIndex n lines =
   else
     case lines of
       [] => []
-      x :: rest => dropIndex (n - 1) rest
+      _x :: rest => dropIndex (n - 1) rest
 
 -- | 内部：前 n 个元素（n <= 0 时为空）。
 takeIndex : Int -> List a -> List a
@@ -349,10 +349,6 @@ takeIndex n lines =
 -- | 内部：取 1 基闭区间 `[start, stop]` 的行。
 rangeLines : List String -> Int -> Int -> List String
 rangeLines lines start stop = takeIndex (stop - start + 1) (dropIndex (start - 1) lines)
-
--- | 内部：取行区间并统一去掉 n 个行首字符。
-dedentRange : List String -> Int -> Int -> Int -> List String
-dedentRange lines start stop n = map (\line => dropIndent n line) (rangeLines lines start stop)
 
 -- | 内部：行区间内没有注释、制表符与回车（自动修复的先行条件）。
 linesCleanRange : List String -> Int -> Int -> Bool
@@ -414,27 +410,11 @@ tokIsEof : PTok -> Bool
 tokIsEof (PTok TEof p) = True
 tokIsEof _ = False
 
--- | 内部：列表首元素（空列表为 `Nothing`）。
-headToken : List a -> Maybe a
-headToken [] = Nothing
-headToken (t :: rest) = Just t
-
 -- | 内部：按（行, 列）精确位置查 token（偏移不可用时的回落）。
 tokenAt : List PTok -> Int -> Int -> Maybe PTok
 tokenAt [] line col = Nothing
 tokenAt (t :: rest) line col =
   if tokLine t == line && tokCol t == col then Just t else tokenAt rest line col
-
--- | 内部：token 的源码长度（行列路径回落用）。
-tokLen : PTok -> Int
-tokLen (PTok (TSym s) p) = strLength s
-tokLen (PTok (TIdent s) p) = strLength s
-tokLen (PTok (TKw s) p) = strLength s
-tokLen (PTok (TInt n) p) = strLength (strFromInt n)
-tokLen (PTok (TFloat raw) p) = strLength raw
-tokLen (PTok (TStr s) p) = strLength s + 2
-tokLen (PTok (TTmpl multi parts endP) p) = 0
-tokLen (PTok TEof p) = 0
 
 -- | 内部：按 span 查 token；偏移缺失时回落到行列。
 tokenAtSpan : LintSrc -> Span -> Maybe PTok
@@ -508,19 +488,19 @@ startExpr fuel e =
     lintFuelExhausted "expression position"
   else
     case e of
-      EVar n sp => startFromSpan (nodeRefSpan sp)
-      EInt n sp => startFromSpan (nodeRefSpan sp)
-      EStr s sp => startFromSpan (nodeRefSpan sp)
-      EFloat raw sp => startFromSpan (nodeRefSpan sp)
-      EInterp parts sp => startFromSpan (nodeRefSpan sp)
-      ELam ps body sp => minPair (startFromSpan (nodeRefSpan sp)) (startExpr (fuel - 1) body)
+      EVar _n sp => startFromSpan (nodeRefSpan sp)
+      EInt _n sp => startFromSpan (nodeRefSpan sp)
+      EStr _s sp => startFromSpan (nodeRefSpan sp)
+      EFloat _raw sp => startFromSpan (nodeRefSpan sp)
+      EInterp _parts sp => startFromSpan (nodeRefSpan sp)
+      ELam _ps body sp => minPair (startFromSpan (nodeRefSpan sp)) (startExpr (fuel - 1) body)
       EApp fn args sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) fn) (startExprs (fuel - 1) args))
-      EPi n implicit _ dom cod sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) dom) (startExpr (fuel - 1) cod))
-      ELet binds body recFlag sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startBinds (fuel - 1) binds) (startExpr (fuel - 1) body))
+      EPi _n _implicit _ dom cod sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) dom) (startExpr (fuel - 1) cod))
+      ELet binds body _recFlag sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startBinds (fuel - 1) binds) (startExpr (fuel - 1) body))
       ECase scrut alts sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) scrut) (startAlts (fuel - 1) alts))
       EIf c t el sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) c) (minPair (startExpr (fuel - 1) t) (startExpr (fuel - 1) el)))
-      EField base f sp => minPair (startFromSpan (nodeRefSpan sp)) (startExpr (fuel - 1) base)
-      ERecord rn fields sp => minPair (startFromSpan (nodeRefSpan sp)) (startFields (fuel - 1) fields)
+      EField base _f sp => minPair (startFromSpan (nodeRefSpan sp)) (startExpr (fuel - 1) base)
+      ERecord _rn fields sp => minPair (startFromSpan (nodeRefSpan sp)) (startFields (fuel - 1) fields)
       ERecUpdate base fields sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) base) (startFields (fuel - 1) fields))
       EDo stmts sp => minPair (startFromSpan (nodeRefSpan sp)) (startStmts (fuel - 1) stmts)
 
@@ -607,21 +587,21 @@ startStmt fuel stmt =
     lintFuelExhausted "expression position"
   else
     case stmt of
-      DBind pat e sp => startExpr (fuel - 1) e
-      DExpr e sp => startExpr (fuel - 1) e
+      DBind _pat e _sp => startExpr (fuel - 1) e
+      DExpr e _sp => startExpr (fuel - 1) e
       DLet binds r => minPair (startFromSpan (nodeRefSpan r)) (startBinds (fuel - 1) binds)
 
 -- | 内部：表达式的真实起始行。
 exprStartLine : Expr -> Int
 exprStartLine e =
   case exprStartPos e of
-    (line, col) => line
+    (line, _col) => line
 
 -- | 内部：表达式的真实起始列。
 exprStartCol : Expr -> Int
 exprStartCol e =
   case exprStartPos e of
-    (line, col) => col
+    (_line, col) => col
 
 -- | 内部：表达式的真实单行性（起点用子树最小位置，覆盖中缀 span 起点偏后的情况）。
 exprSingleLine : Expr -> Bool
@@ -824,10 +804,10 @@ patVarFuel fuel pat =
       PVar name _ => [name]
       PAs name inner _ => name :: patVarFuel (fuel - 1) inner
       PWild _ => []
-      PCon name args _ => patVarsFuel (fuel - 1) args
-      PInt n _ => []
-      PStr s _ => []
-      PRecord name fields _ => patFieldVarsFuel (fuel - 1) fields
+      PCon _name args _ => patVarsFuel (fuel - 1) args
+      PInt _n _ => []
+      PStr _s _ => []
+      PRecord _name fields _ => patFieldVarsFuel (fuel - 1) fields
 
 -- | 内部：record 模式各字段绑定的变量名。
 patFieldVarsFuel : Int -> List (String, Pat) -> List String
@@ -861,8 +841,8 @@ countPatFuel fuel name pat =
   else
     case pat of
       PVar n _ => if n == name then 1 else 0
-      PCon n args _ => countPatsFuel (fuel - 1) name args
-      PRecord n fields _ => countFieldsFuel (fuel - 1) name fields
+      PCon _n args _ => countPatsFuel (fuel - 1) name args
+      PRecord _n fields _ => countFieldsFuel (fuel - 1) name fields
       -- 其余模式形态都不含变量绑定。
       PAs _ _ _ => 0
       PWild _ => 0
@@ -891,8 +871,8 @@ patVarSpanFuel fuel name pat =
   else
     case pat of
       PVar n sp => if n == name then Just (nodeRefSpan sp) else Nothing
-      PCon n args _ => patVarSpanInPatsFuel (fuel - 1) name args
-      PRecord n fields _ => patVarSpanInFieldsFuel (fuel - 1) name fields
+      PCon _n args _ => patVarSpanInPatsFuel (fuel - 1) name args
+      PRecord _n fields _ => patVarSpanInFieldsFuel (fuel - 1) name fields
       -- 其余模式形态都不绑定名字。
       PAs _ _ _ => Nothing
       PWild _ => Nothing
@@ -978,17 +958,17 @@ mentionsExpr fuel name e =
   else
     case e of
       EVar n _ => n == name
-      EInt n _ => False
-      EStr s _ => False
-      EFloat raw _ => False
-      ELam ps body _ => mentionsExpr (fuel - 1) name body
+      EInt _n _ => False
+      EStr _s _ => False
+      EFloat _raw _ => False
+      ELam _ps body _ => mentionsExpr (fuel - 1) name body
       EApp fn args _ => mentionsExpr (fuel - 1) name fn || mentionsExprs (fuel - 1) name args
-      EPi n implicit _ dom cod _ => mentionsExpr (fuel - 1) name dom || mentionsExpr (fuel - 1) name cod
-      ELet binds body recFlag _ => mentionsBinds (fuel - 1) name binds || mentionsExpr (fuel - 1) name body
+      EPi _n _implicit _ dom cod _ => mentionsExpr (fuel - 1) name dom || mentionsExpr (fuel - 1) name cod
+      ELet binds body _recFlag _ => mentionsBinds (fuel - 1) name binds || mentionsExpr (fuel - 1) name body
       ECase scrut alts _ => mentionsExpr (fuel - 1) name scrut || mentionsAlts (fuel - 1) name alts
       EIf cond yes no _ => mentionsExpr (fuel - 1) name cond || mentionsExpr (fuel - 1) name yes || mentionsExpr (fuel - 1) name no
-      EField base f _ => mentionsExpr (fuel - 1) name base
-      ERecord rname fields _ => mentionsFields (fuel - 1) name fields
+      EField base _f _ => mentionsExpr (fuel - 1) name base
+      ERecord _rname fields _ => mentionsFields (fuel - 1) name fields
       ERecUpdate base fields _ => mentionsExpr (fuel - 1) name base || mentionsFields (fuel - 1) name fields
       EDo stmts _ => mentionsStmts (fuel - 1) name stmts
       -- 模板字面量：洞内引用照常算 mention（否则 where 变量会被误报未使用）。
@@ -1084,9 +1064,9 @@ mentionsStmt fuel name stmt =
     lintFuelExhausted "mention scan"
   else
     case stmt of
-      DBind pat e sp => mentionsExpr (fuel - 1) name e
-      DExpr e sp => mentionsExpr (fuel - 1) name e
-      DLet binds sp => mentionsBinds (fuel - 1) name binds
+      DBind _pat e _sp => mentionsExpr (fuel - 1) name e
+      DExpr e _sp => mentionsExpr (fuel - 1) name e
+      DLet binds _sp => mentionsBinds (fuel - 1) name binds
 
 -- ---------------------------------------------------------------
 -- 规则 1：literal-if-chain
@@ -1101,12 +1081,10 @@ condShape src (EApp (EVar op _) args _) =
         case lhs of
           EVar name _ =>
             case rhs of
-              EStr s _ => Just (name, spanText src (exprSpan rhs))
-              EInt n _ => Just (name, spanText src (exprSpan rhs))
-              EFloat raw _ => Just (name, spanText src (exprSpan rhs))
+              EStr _s _ => Just (name, spanText src (exprSpan rhs))
+              EInt _n _ => Just (name, spanText src (exprSpan rhs))
+              EFloat _raw _ => Just (name, spanText src (exprSpan rhs))
               EVar _ _ => Nothing
-              EInt _ _ => Nothing
-              EStr _ _ => Nothing
               ELam _ _ _ => Nothing
               EApp _ _ _ => Nothing
               EPi _ _ _ _ _ _ => Nothing
@@ -1118,7 +1096,6 @@ condShape src (EApp (EVar op _) args _) =
               ERecUpdate _ _ _ => Nothing
               EDo _ _ => Nothing
               EInterp _ _ => Nothing
-              EFloat _ _ => Nothing
           _ => Nothing
       _ => Nothing
   else
@@ -1248,7 +1225,7 @@ substsApplicable src lane ((name, pat) :: rest) =
     Just sp =>
       case tokenAtSpan src sp of
         Nothing => False
-        Just tok => substsApplicable src lane rest
+        Just _tok => substsApplicable src lane rest
 
 -- | 内部：按列号降序排序替换对（同一行内从右往左替换，避免列偏移）。
 sortSubstDesc : List (PTok, String) -> List (PTok, String)
@@ -1500,11 +1477,6 @@ liftCaseOk src lane pat body name sp =
   else
     []
 
--- | 内部：外层上下文是否是顶层 clause。
-laneIsClause : Lane -> Bool
-laneIsClause (LClause line pats last single) = True
-laneIsClause (LAlt line pat last) = False
-
 -- | 内部：不需要保留绑定时，模式放进 clause 参数位置的形式（自带括号的元组不再包一层）。
 patReplacement : LintSrc -> Pat -> String
 patReplacement src pat = if patNeedsParen pat then "(${patText src pat})" else patText src pat
@@ -1741,7 +1713,7 @@ walkHandlePayload allow fuel src comp ret opH =
     let
       retFindings =
         case ret of
-          ELam ps body _ => walkExprGo allow (fuel - 1) src body
+          ELam _ps body _ => walkExprGo allow (fuel - 1) src body
           _ => []
       opFindings =
         case opH of
@@ -1776,10 +1748,10 @@ walkExprGo allow fuel src e =
   else
     case e of
       EVar name _ => if allow then zeroFindings src e name else []
-      EInt n _ => []
-      EStr s _ => []
-      EFloat raw _ => []
-      ELam ps body _ => walkExprGo allow (fuel - 1) src body
+      EInt _n _ => []
+      EStr _s _ => []
+      EFloat _raw _ => []
+      ELam _ps body _ => walkExprGo allow (fuel - 1) src body
       -- `handle` 标记的载荷是 parser 合成的 λ + case；合成 case
       -- 不能当 dispatch-lift 的 lane 来源，否则会给出改写子句头的错误建议。只遍历用户写的
       -- comp、return 体和各 op 子句体。
@@ -1787,12 +1759,12 @@ walkExprGo allow fuel src e =
         case handlePartsOf (EApp fn args sp) of
           Just (comp, ret, opH) => walkHandlePayload allow (fuel - 1) src comp ret opH
           Nothing => if allow then walkAppList allow (fuel - 1) src e else append (walkExprGo allow (fuel - 1) src fn) (walkExprs allow (fuel - 1) src args)
-      EPi name implicit _ dom cod _ => append (walkExprGo allow (fuel - 1) src dom) (walkExprGo allow (fuel - 1) src cod)
-      ELet binds body recFlag _ => append (walkBinds allow (fuel - 1) src binds) (walkExprGo allow (fuel - 1) src body)
+      EPi _name _implicit _ dom cod _ => append (walkExprGo allow (fuel - 1) src dom) (walkExprGo allow (fuel - 1) src cod)
+      ELet binds body _recFlag _ => append (walkBinds allow (fuel - 1) src binds) (walkExprGo allow (fuel - 1) src body)
       ECase scrut alts _ => append (walkExprGo allow (fuel - 1) src scrut) (walkAlts allow (fuel - 1) src alts)
       EIf cond yes no _ => append (constantIfFindings src e) (walkIf allow (fuel - 1) src e cond yes no)
-      EField base f _ => walkExprGo allow (fuel - 1) src base
-      ERecord rname fields _ => walkFields allow (fuel - 1) src fields
+      EField base _f _ => walkExprGo allow (fuel - 1) src base
+      ERecord _rname fields _ => walkFields allow (fuel - 1) src fields
       ERecUpdate base fields _ => append (walkExprGo allow (fuel - 1) src base) (walkFields allow (fuel - 1) src fields)
       EDo stmts _ => walkStmts allow (fuel - 1) src stmts
       -- section（keep 模式下保留原形）：结构递归，不静默丢子树。
@@ -1927,9 +1899,9 @@ walkStmt allow fuel src stmt =
     lintFuelExhausted "traversal"
   else
     case stmt of
-      DBind pat e sp => append (walkPairPat allow (fuel - 1) src pat) (walkExprGo allow (fuel - 1) src e)
-      DExpr e sp => walkExprGo allow (fuel - 1) src e
-      DLet binds sp => walkBinds allow (fuel - 1) src binds
+      DBind pat e _sp => append (walkPairPat allow (fuel - 1) src pat) (walkExprGo allow (fuel - 1) src e)
+      DExpr e _sp => walkExprGo allow (fuel - 1) src e
+      DLet binds _sp => walkBinds allow (fuel - 1) src binds
 
 -- ---------------------------------------------------------------
 -- 规则 4：list-literal（闭合 `::` 链 → 列表字面量）
@@ -1953,14 +1925,14 @@ dropLeadingSpace (c :: rest) = if isSpaceChar c then dropLeadingSpace rest else 
 firstChar : String -> Maybe Int
 firstChar s =
   case strUnpack s of
-    c :: rest => Just c
+    c :: _rest => Just c
     [] => Nothing
 
 -- | 内部：字符串最后一个字符码；空串为 `Nothing`。
 lastChar : String -> Maybe Int
 lastChar s =
   case reverse (strUnpack s) of
-    c :: rest => Just c
+    c :: _rest => Just c
     [] => Nothing
 
 -- | 内部：去掉最后一个字符。
@@ -2252,7 +2224,6 @@ natChainCount fuel e =
             Nothing => Nothing
         else
           Nothing
-      EVar _ _ => Nothing
       EInt _ _ => Nothing
       EStr _ _ => Nothing
       ELam _ _ _ => Nothing
@@ -2330,9 +2301,9 @@ walkPairPat emit fuel src pat =
           Just elems => if emit then append (pairPatFindings src pat elems) (walkPairPats emit (fuel - 1) src elems) else walkPairPats emit (fuel - 1) src elems
           Nothing =>
             case pat of
-              PAs name inner _ => walkPairPat emit (fuel - 1) src inner
-              PCon name args _ => walkPairPats emit (fuel - 1) src args
-              PRecord name fields _ => walkPairPatFields emit (fuel - 1) src fields
+              PAs _name inner _ => walkPairPat emit (fuel - 1) src inner
+              PCon _name args _ => walkPairPats emit (fuel - 1) src args
+              PRecord _name fields _ => walkPairPatFields emit (fuel - 1) src fields
               -- 其余模式形态不产生 pair 糖 finding。
               PVar _ _ => []
               PWild _ => []
@@ -2368,10 +2339,10 @@ walkTypeSyntax fuel src e =
   else
     case e of
       EVar name _ => zeroFindings src e name
-      EInt n _ => []
-      EStr s _ => []
-      EFloat raw _ => []
-      ELam ps body _ => walkTypeSyntax (fuel - 1) src body
+      EInt _n _ => []
+      EStr _s _ => []
+      EFloat _raw _ => []
+      ELam _ps body _ => walkTypeSyntax (fuel - 1) src body
       EApp fn args _ =>
         case natChainCount (fuel - 1) e of
           Just n => natExprFindings src e n
@@ -2385,16 +2356,16 @@ walkTypeSyntax fuel src e =
                       Just elems => append (consFindings src e elems) (walkTypeSyntaxExprs (fuel - 1) src elems)
                       Nothing => append (walkTypeSyntax (fuel - 1) src h) (walkTypeSyntax (fuel - 1) src t)
                   Nothing => append (walkTypeSyntax (fuel - 1) src fn) (walkTypeSyntaxExprs (fuel - 1) src args)
-      EPi name implicit qty dom cod _ => append (walkTypeSyntax (fuel - 1) src dom) (walkTypeSyntax (fuel - 1) src cod)
-      ELet binds body recFlag _ => append (walkTypeSyntaxBinds (fuel - 1) src binds) (walkTypeSyntax (fuel - 1) src body)
+      EPi _name _implicit _qty dom cod _ => append (walkTypeSyntax (fuel - 1) src dom) (walkTypeSyntax (fuel - 1) src cod)
+      ELet binds body _recFlag _ => append (walkTypeSyntaxBinds (fuel - 1) src binds) (walkTypeSyntax (fuel - 1) src body)
       ECase scrut alts _ => append (walkTypeSyntax (fuel - 1) src scrut) (walkTypeSyntaxAlts (fuel - 1) src alts)
       EIf cond yes no _ => append (walkTypeSyntax (fuel - 1) src cond) (append (walkTypeSyntax (fuel - 1) src yes) (walkTypeSyntax (fuel - 1) src no))
-      EField base f _ => walkTypeSyntax (fuel - 1) src base
-      ERecord rname fields _ => walkTypeSyntaxFields (fuel - 1) src fields
+      EField base _f _ => walkTypeSyntax (fuel - 1) src base
+      ERecord _rname fields _ => walkTypeSyntaxFields (fuel - 1) src fields
       ERecUpdate base fields _ => append (walkTypeSyntax (fuel - 1) src base) (walkTypeSyntaxFields (fuel - 1) src fields)
       EDo stmts _ => walkTypeSyntaxStmts (fuel - 1) src stmts
       -- 模板插值洞：token 切片不可靠，跳过（见本段头注释）。
-      EInterp parts _ => []
+      EInterp _parts _ => []
 
 -- | 内部：遍历一组表达式的类型位置语法归一。
 walkTypeSyntaxExprs : Int -> LintSrc -> List Expr -> List Finding
@@ -2478,9 +2449,9 @@ walkTypeSyntaxStmt fuel src stmt =
     lintFuelExhausted "type syntax traversal"
   else
     case stmt of
-      DBind pat e sp => walkTypeSyntax (fuel - 1) src e
-      DExpr e sp => walkTypeSyntax (fuel - 1) src e
-      DLet binds sp => walkTypeSyntaxBinds (fuel - 1) src binds
+      DBind _pat e _sp => walkTypeSyntax (fuel - 1) src e
+      DExpr e _sp => walkTypeSyntax (fuel - 1) src e
+      DLet binds _sp => walkTypeSyntaxBinds (fuel - 1) src binds
 
 -- ---------------------------------------------------------------
 -- 声明遍历与结果整理
@@ -2490,7 +2461,7 @@ laterHasFun : String -> List Decl -> Bool
 laterHasFun name [] = False
 laterHasFun name (d :: rest) =
   case d of
-    DFun n pats body sp => n == name || laterHasFun name rest
+    DFun n _pats _body _sp => n == name || laterHasFun name rest
     _ => laterHasFun name rest
 
 -- | 内部：类型里是否出现隐式 Pi（`{n : Nat} -> ...`）。
@@ -2508,7 +2479,7 @@ sigTyOf : String -> List Decl -> Maybe Expr
 sigTyOf name [] = Nothing
 sigTyOf name (d :: rest) =
   case d of
-    DSig n ctx ty sp => if n == name then Just ty else sigTyOf name rest
+    DSig n _ctx ty _sp => if n == name then Just ty else sigTyOf name rest
     _ => sigTyOf name rest
 
 -- | 内部：该函数的签名是否含隐式 Pi。
@@ -2523,7 +2494,7 @@ countFunClauses : String -> List Decl -> Int
 countFunClauses name [] = 0
 countFunClauses name (d :: rest) =
   case d of
-    DFun n pats body sp => (if n == name then 1 else 0) + countFunClauses name rest
+    DFun n _pats _body _sp => (if n == name then 1 else 0) + countFunClauses name rest
     _ => countFunClauses name rest
 
 -- | 内部：扫描 instance 方法：方法体走 dispatch 规则，模式走 pair-sugar，签名与类型位置走
@@ -2532,20 +2503,17 @@ scanMethodDecls : LintSrc -> List Decl -> List Finding
 scanMethodDecls src [] = []
 scanMethodDecls src (d :: rest) =
   case d of
-    DFun name pats body sp =>
+    DFun _name pats body _sp =>
       append
         (walkPairPats True lintFuel src pats)
         (append (walkExpr lintFuel src body) (scanMethodDecls src rest))
-    DSig name ctx ty sp =>
+    DSig _name ctx ty _sp =>
       append
         (walkTypeSyntaxExprs lintFuel src ctx)
         (append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest))
-    DAxiom name ty sp => append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest)
+    DAxiom _name ty _sp => append (walkTypeSyntax lintFuel src ty) (scanMethodDecls src rest)
     DData _ _ _ _ _ _ _ _ _ _ => scanMethodDecls src rest
-    DAxiom _ _ _ => scanMethodDecls src rest
     DExtern _ _ _ _ => scanMethodDecls src rest
-    DSig _ _ _ _ => scanMethodDecls src rest
-    DFun _ _ _ _ => scanMethodDecls src rest
     DRecord _ _ _ _ _ _ _ => scanMethodDecls src rest
     DTrait _ _ _ _ _ => scanMethodDecls src rest
     DInstance _ _ _ _ => scanMethodDecls src rest
@@ -2736,10 +2704,6 @@ addCaseFinding fams acc (ERecord _ _ _) = acc
 addCaseFinding fams acc (ERecUpdate _ _ _) = acc
 addCaseFinding fams acc (EDo _ _) = acc
 addCaseFinding fams acc (EInterp _ _) = acc
-
--- 表达式 / 声明结构下降走 `AstWalk`；这里只保留「case 的兜底分支是否漏构造子」的判据。
-catchAllExprFindings : List (String, List String) -> Expr -> List Finding
-catchAllExprFindings fams e = foldExpr (addCaseFinding fams) [] e
 
 -- | 内部：跨文件族判定用的族表；`imported` 是同文件可见 import 闭包里各模块的声明。
 --

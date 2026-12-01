@@ -620,11 +620,6 @@ pushLeaves nodes (f :: rest) =
 pushInto : CstNode -> NestFrame -> NestFrame
 pushInto node f = NestFrame f.nfKind f.nfId f.nfStart (node :: f.nfKids) f.nfSem
 
--- | 子节点并进栈顶帧。
-pushNode : CstNode -> List NestFrame -> List NestFrame
-pushNode node [] = []
-pushNode node (f :: rest) = pushInto node f :: rest
-
 -- | 给栈顶帧挂语义载荷（`EvSem` 在 `EvClose` 之前发出，栈顶就是刚解析完的节点）。
 attachSem : CstSem -> List NestFrame -> List NestFrame
 attachSem sem [] = []

@@ -59,9 +59,9 @@ fastSame a b =
             True
           else if isNatCtorName c1 && isNatCtorName c2 then sameNatValue a b else False
         _ => False
-    VApp f1 x1 =>
+    VApp _f1 _x1 =>
       case b of
-        VApp f2 x2 => if isNatLikeValue a && isNatLikeValue b then sameNatValue a b else False
+        VApp _f2 _x2 => if isNatLikeValue a && isNatLikeValue b then sameNatValue a b else False
         _ => False
     VPi _ _ _ _ _ => False
     VLam _ _ _ => False
@@ -232,12 +232,12 @@ convNatNear v =
     natPrefixDepth v
   else
     case v of
-      VCon c args => natPrefixMax args
+      VCon _c args => natPrefixMax args
       VNeutral n =>
         case n of
-          NGlobal g sp => natPrefixMax sp
-          NVar name lvl sp => natPrefixMax sp
-      VApp f a => if isNatLikeValue a then natPrefixDepth a else 0
+          NGlobal _g sp => natPrefixMax sp
+          NVar _name _lvl sp => natPrefixMax sp
+      VApp _f a => if isNatLikeValue a then natPrefixDepth a else 0
       VType _ => 0
       VPi _ _ _ _ _ => 0
       VLam _ _ _ => 0
@@ -395,9 +395,9 @@ convBothFuel fuel defs sols depth a b =
         case b of
           VType j => if levelEq i j then OkC sols else mismatchAt depth a b
           _ => mismatchAt depth a b
-      VPi name implicit rig dom cod =>
+      VPi name implicit _rig dom cod =>
         case b of
-          VPi name2 implicit2 rig2 dom2 cod2 =>
+          VPi _name2 implicit2 _rig2 dom2 cod2 =>
             if implicit == implicit2 then
               Vuna.Compiler.Base.Common.bind (convFuel (fuel - 1) defs sols depth dom dom2) (
                   \sols2 =>
@@ -408,9 +408,9 @@ convBothFuel fuel defs sols depth a b =
             else
               mismatchAt depth a b
           _ => mismatchAt depth a b
-      VLam name rig clo =>
+      VLam name _rig clo =>
         case b of
-          VLam name2 rig2 clo2 =>
+          VLam _name2 _rig2 clo2 =>
             let
               v = freshVar name depth
             in convFuel (fuel - 1) defs sols (depth + 1) (applyClosure clo v) (applyClosure clo2 v)
@@ -418,7 +418,7 @@ convBothFuel fuel defs sols depth a b =
       VNeutral n =>
         case b of
           VNeutral n2 => if isNatLikeValue a && isNatLikeValue b then convNatNeutral fuel defs sols depth n n2 a b else convNeutralFuel (fuel - 1) defs sols depth n n2 a b
-          VLam name2 rig2 clo2 => etaLeftFuel (fuel - 1) defs sols depth a name2 clo2
+          VLam name2 _rig2 clo2 => etaLeftFuel (fuel - 1) defs sols depth a name2 clo2
           VType _ => mismatchAt depth a b
           VPi _ _ _ _ _ => mismatchAt depth a b
           VMeta _ _ => mismatchAt depth a b
@@ -452,9 +452,9 @@ convBothFuel fuel defs sols depth a b =
           VCon c2 args2 => if c == c2 then if isNatCtorName c then convNatChains defs sols depth a b args args2 fuel else convValueListsFuel (fuel - 1) defs sols depth args args2 else mismatchAt depth a b
           -- R3：卡住的投影与构造子不判等（与卡住的 case 同等保守）。
           _ => mismatchAt depth a b
-      VProj base c tele i fi =>
+      VProj base c _tele i _fi =>
         case b of
-          VProj base2 c2 tele2 i2 fi2 => if c == c2 && i == i2 then convFuel (fuel - 1) defs sols depth base base2 else mismatchAt depth a b
+          VProj base2 c2 _tele2 i2 _fi2 => if c == c2 && i == i2 then convFuel (fuel - 1) defs sols depth base base2 else mismatchAt depth a b
           _ => mismatchAt depth a b
       VApp f x =>
         case b of
@@ -500,9 +500,9 @@ convNeutralFuel fuel defs sols depth n1 n2 v1 v2 =
     icFuel "conv"
   else
     case n1 of
-      NVar name level sp =>
+      NVar _name level sp =>
         case n2 of
-          NVar name2 level2 sp2 => if level == level2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt depth v1 v2
+          NVar _name2 level2 sp2 => if level == level2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt depth v1 v2
           _ => mismatchAt depth v1 v2
       NGlobal g sp =>
         case n2 of
@@ -1031,7 +1031,7 @@ solveMetaFuel fuel defs sols depth m sp rhs =
               _ => solveMetaPattern (fuel - 1) defs sols depth m sp rhs
 
 export solveMetaNew : HashMap String Term -> Sols -> Int -> Int -> Value -> Check Sols
-solveMetaNew defs sols depth m rhs = solveMetaEmpty sols depth m rhs
+solveMetaNew _defs sols depth m rhs = solveMetaEmpty sols depth m rhs
 
 export conv : HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
 conv a1 a2 a3 a4 a5 =

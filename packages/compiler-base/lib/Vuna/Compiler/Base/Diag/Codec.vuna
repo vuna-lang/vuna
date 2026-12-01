@@ -15,10 +15,6 @@ import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Base.Data.Pair as Pair
 
--- | 载荷 codec 版本（`Store` 的 codec 段；格式变更即 bump）。
-diagCodec : String
-diagCodec = "diagnostics 2"
-
 -- ---------------------------------------------------------------
 -- 枚举 tag
 -- ---------------------------------------------------------------

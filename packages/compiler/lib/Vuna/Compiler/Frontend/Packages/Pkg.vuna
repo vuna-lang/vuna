@@ -409,8 +409,8 @@ loadOneDependency memo storeRoot fuel stack baseDir dep =
                       case idR of
                         ErrC e => pure (ErrC e)
                         OkC _ => pure (OkC dependency)
-    DepGit url rev => loadStoreDependency memo storeRoot fuel stack dep
-    DepUrl url => loadStoreDependency memo storeRoot fuel stack dep
+    DepGit _url _rev => loadStoreDependency memo storeRoot fuel stack dep
+    DepUrl _url => loadStoreDependency memo storeRoot fuel stack dep
 
 -- 依赖图展开的 memo：同一个目录（diamond 依赖 / 多个父包共享）只读一次 `vuna.toml`。
 -- 键是 `normalizePath` 后的目录；循环检测在查 memo **之前**（同一目录在不同 stack 下
@@ -676,7 +676,7 @@ packageRoots package =
         (packageImplicitPrelude package)
         RootLib
   in case dependencyRoots [selfName] package.packageDependencies of
-    (seen, roots) => selfRoot :: roots
+    (_seen, roots) => selfRoot :: roots
 
 -- 包入口固定为 <dir>/app/Main.vuna。
 export packageEntry : Package -> String

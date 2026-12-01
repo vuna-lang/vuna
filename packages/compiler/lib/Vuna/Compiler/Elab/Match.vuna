@@ -158,11 +158,9 @@ litAltExprGo table clauses pos restParams fb fuel =
       [] => tcErr0 fb IntStringCaseNeedsFallback
       (p :: ps, body) :: rest =>
         case p of
-          PVar pname psp => buildColumnExpr table (prepVarColumn pos clauses) restParams fb (fuel - 1)
-          PWild psp => buildColumnExpr table (stripFirstCol clauses) restParams fb (fuel - 1)
-          PVar _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PVar _pname _psp => buildColumnExpr table (prepVarColumn pos clauses) restParams fb (fuel - 1)
+          PWild _psp => buildColumnExpr table (stripFirstCol clauses) restParams fb (fuel - 1)
           PAs _ _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PWild _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
           PCon _ _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
           PInt _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
           PStr _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
@@ -196,9 +194,9 @@ literalBranchBody pos _ body = body
 litPatMatches : Pat -> Pat -> Bool
 litPatMatches (PInt n sp) p =
   case p of
-    PInt m sp2 => n == m
-    PVar nm psp => True
-    PWild psp => True
+    PInt m _sp2 => n == m
+    PVar _nm _psp => True
+    PWild _psp => True
     -- 结构模式 / 字符串字面量不匹配 Int 字面量。
     PAs _ _ _ => False
     PCon _ _ _ => False
@@ -206,9 +204,9 @@ litPatMatches (PInt n sp) p =
     PRecord _ _ _ => False
 litPatMatches (PStr s sp) p =
   case p of
-    PStr t sp2 => s == t
-    PVar nm psp => True
-    PWild psp => True
+    PStr t _sp2 => s == t
+    PVar _nm _psp => True
+    PWild _psp => True
     -- 结构模式 / Int 字面量不匹配字符串字面量。
     PAs _ _ _ => False
     PCon _ _ _ => False
@@ -403,7 +401,7 @@ allCtorHeads (c :: rest) =
   case c of
     (p :: ps, body) =>
       case p of
-        PCon cname subpats psp => allCtorHeads rest
+        PCon _cname _subpats _psp => allCtorHeads rest
         _ => False
     ([], body) => False
 
@@ -479,11 +477,9 @@ prepColumn dropHeadPat pos (c :: rest) =
   case c of
     (p :: ps, body) =>
       case p of
-        PVar nm psp => (ps, renameExpr nm pos body) :: prepColumn dropHeadPat pos rest
-        PWild psp => (ps, body) :: prepColumn dropHeadPat pos rest
-        PVar _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PVar nm _psp => (ps, renameExpr nm pos body) :: prepColumn dropHeadPat pos rest
+        PWild _psp => (ps, body) :: prepColumn dropHeadPat pos rest
         PAs _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
-        PWild _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
         PCon _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
         PInt _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
         PStr _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
@@ -626,7 +622,7 @@ ctorSubPatCount (c :: rest) cname =
   case c of
     (p :: ps, body) =>
       case p of
-        PCon cn subpats psp => if cn == cname then length subpats else ctorSubPatCount rest cname
+        PCon cn subpats _psp => if cn == cname then length subpats else ctorSubPatCount rest cname
         _ => ctorSubPatCount rest cname
     ([], body) => ctorSubPatCount rest cname
 
@@ -652,7 +648,7 @@ ctorHeads (c :: rest) =
   case c of
     (p :: ps, body) =>
       case p of
-        PCon cname subpats psp => addNameDistinct (cname) (ctorHeads rest)
+        PCon cname _subpats _psp => addNameDistinct (cname) (ctorHeads rest)
         _ => ctorHeads rest
     ([], body) => ctorHeads rest
 
@@ -670,14 +666,14 @@ clausesForCtor cname freshSubs pos (c :: rest) =
   case c of
     (p :: ps, body) =>
       case p of
-        PCon cn subpats psp =>
+        PCon cn subpats _psp =>
           if cn == cname then
             (::) (append subpats ps, body) (clausesForCtor cname freshSubs pos rest)
           else
             clausesForCtor cname freshSubs pos rest
-        PVar nm psp =>
+        PVar nm _psp =>
           (append freshSubs ps, renameExpr nm pos body) :: clausesForCtor cname freshSubs pos rest
-        PWild psp => (append freshSubs ps, body) :: clausesForCtor cname freshSubs pos rest
+        PWild _psp => (append freshSubs ps, body) :: clausesForCtor cname freshSubs pos rest
         -- 字面量 / record 头不是该构造子，跳过；as-pattern 已在外层展开。
         PInt _ _ => clausesForCtor cname freshSubs pos rest
         PStr _ _ => clausesForCtor cname freshSubs pos rest

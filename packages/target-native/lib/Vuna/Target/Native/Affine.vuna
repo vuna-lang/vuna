@@ -512,7 +512,6 @@ natSumOf name arity params inner =
                                 Nothing => Nothing
                             _ => Nothing
                         Nothing => Nothing
-                    Nothing => Nothing
                 _ => Nothing
             Nothing => Nothing
     _ => Nothing
@@ -571,7 +570,7 @@ natGo all [] out names = (reverse out, names)
 natGo all (d :: rest) out names =
   case d of
     IrExternDef _ _ _ _ => natGo all rest (d :: out) names
-    IrDef name arity deps ty body recOk guard span =>
+    IrDef name arity _deps _ty body _recOk _guard _span =>
       case body of
         IrLam bs rt inner =>
           let

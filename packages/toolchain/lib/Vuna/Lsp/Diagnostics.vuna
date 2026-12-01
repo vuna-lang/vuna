@@ -58,14 +58,6 @@ import Obs as Obs
 import Vuna.Compiler.Elab.Driver
 import Vuna.Compiler.Elab.Term
 
--- | 错误级 severity 的 LSP 数值（`DiagnosticSeverity` 1）。
-severityError : Int
-severityError = 1
-
--- | 警告级 severity 的 LSP 数值（`DiagnosticSeverity` 2）。
-severityWarning : Int
-severityWarning = 2
-
 -- 诊断
 -- ---------------------------------------------------------------
 -- 编译器诊断直接以结构化值消费，不再从文本反解析位置。
@@ -432,11 +424,6 @@ sessionClosureOk c imports =
         reached = closureNamesOf allIfaces (startNamesOf imports)
       in if neededInClosure tool.tcNeeded reached then Just c else Nothing
 
--- | 内部：`Maybe` 模块名取值，`Nothing` 为空串。
-currentNameOf : Maybe String -> String
-currentNameOf Nothing = ""
-currentNameOf (Just n) = n
-
 -- ---------------------------------------------------------------
 -- 精化 + 写回
 -- ---------------------------------------------------------------
@@ -462,15 +449,10 @@ diskMatches label text =
 isCleanModule : DiagCache -> String -> Bool
 isCleanModule session name = memName name (map miNameOf session.dcClean)
 
--- | 内部：`Maybe` 哈希与给定哈希是否相等（`Nothing` 视为不相等）。
-entryHashMatches : Maybe String -> String -> Bool
-entryHashMatches Nothing _ = False
-entryHashMatches (Just h) x = h == x
-
 -- | 内部：单文件增量精化（会话可用）——依赖接口 + 本包干净模块预置，只精化当前 buffer；
 -- `applied = False` 表示安全阀判定不适用，调用方应回退全量。
 incrementalCheckedOf : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Bool -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
-incrementalCheckedOf session tool label text modName imports needPkg =
+incrementalCheckedOf session tool label text _modName imports needPkg =
   let
     cleanNeeded = cleanNeededOf session tool imports
   in dtCheckSourceIncremental
@@ -709,7 +691,7 @@ goalsForDoc allowFull allowBuild cache uri text =
 -- | 内部：增量装配路径下的洞目标（依赖接口 + 本包干净模块预置）；`applied = False` 表示
 -- 安全阀判定不适用，调用方应退到本地 / 全量路径。
 goalsIncrementalOf : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Eff r (Check (Bool, List DtGoalInfo, Maybe AuxCache))
-goalsIncrementalOf c tool label text modName imports =
+goalsIncrementalOf c tool label text _modName imports =
   let
     cleanNeeded = cleanNeededOf c tool imports
   in dtGoalsSourceIncremental c.dcCtx label text tool.tcDepIfaces cleanNeeded c.dcAux
@@ -751,7 +733,7 @@ goalsLocalOrFull allowFull cache ctx label text =
         gsR <- dtGoalsSourceTolerant ctx label text
         pure (
             (cache, case gsR of
-                ErrC e => (True, localGoals)
+                ErrC _e => (True, localGoals)
                 OkC gs => (True, gs))
           )
     else
@@ -761,7 +743,7 @@ goalsLocalOrFull allowFull cache ctx label text =
 localGoalsAt : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (List DtGoalInfo)
 localGoalsAt ctx label text =
   case parseSourceDetailed label text of
-    ErrC e => pure []
+    ErrC _e => pure []
     OkC parsed =>
       case parsed.parsedFile of
         SourceFile _ _ fx decls0 _ _ _ =>
@@ -772,10 +754,10 @@ localGoalsAt ctx label text =
                   ErrC e => []
                   OkC (_, programFixities) =>
                     case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
-                      ErrC e => []
+                      ErrC _e => []
                       OkC decls =>
                         case goalsOfProgramTolerant (decls) of
-                          ErrC e => []
+                          ErrC _e => []
                           OkC gs => gs
               )
 

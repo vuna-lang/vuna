@@ -83,7 +83,7 @@ ctorFieldDomainTermGo fuel i t =
     Nothing
   else
     case t of
-      TPi name implicit rig dom cod => if i <= 0 then Just dom else ctorFieldDomainTermGo (fuel - 1) (i - 1) cod
+      TPi _name _implicit _rig dom cod => if i <= 0 then Just dom else ctorFieldDomainTermGo (fuel - 1) (i - 1) cod
       _ => Nothing
 
 -- 函数 / Pi 字段保持装箱：OCaml 值限制会让零参顶层定义的别名函数类型出现弱类型变量。
@@ -185,7 +185,7 @@ candidateEdges datas names cands =
 
 -- | 候选保留字段类型里引用到的其它候选族名（用于递归检测）。
 candidateRefs : List DtData -> List String -> UnboxedCand -> List String
-candidateRefs datas names cand =
+candidateRefs _datas names cand =
   case ctorFieldDomainTerm (unboxedCandCtor cand) (unboxedCandIndex cand) of
     Just dom => filter (\n => memName n names) (termGlobalNames dom)
     Nothing => []

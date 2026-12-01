@@ -19,12 +19,6 @@ module Vuna.Ir.Direct where
 -- 边界：只 import `Ir.Model`，不 import 任何 target。
 import Vuna.Ir.Model
 
--- ---------------------------------------------------------------
--- 基础：使用计数 / 替换 / binder 名
--- ---------------------------------------------------------------
-usesOf : IrBinder -> Ir -> Int
-usesOf b ir = usesFuel (64 + 4 * irSize ir) b ir
-
 usesFuel : Int -> IrBinder -> Ir -> Int
 usesFuel fuel b ir =
   if fuel <= 0 then
@@ -46,27 +40,12 @@ usesFuel fuel b ir =
       IrNatCase sc _ z su ca => usesFuel (fuel - 1) b sc + usesAltM (fuel - 1) b z + usesAltM (fuel - 1) b su + usesAltM (fuel - 1) b ca
       IrConcatMany xs => usesList (fuel - 1) b xs
       IrEffThunk _ _ _ _ prim => usesFuel (fuel - 1) b prim
-      IrVar _ => 0
       IrGlobal _ => 0
-      IrCtor _ _ _ _ => 0
-      IrProj _ _ _ _ => 0
-      IrRecUpd _ _ _ _ => 0
       IrRt _ => 0
-      IrRtApp _ _ => 0
-      IrCast _ _ _ => 0
       IrInt _ => 0
       IrStr _ => 0
       IrBool _ => 0
       IrFloatLit _ => 0
-      IrLet _ _ _ => 0
-      IrLam _ _ _ => 0
-      IrApp _ _ _ => 0
-      IrTail _ => 0
-      IrIf _ _ _ => 0
-      IrCase _ _ _ _ => 0
-      IrNatCase _ _ _ _ _ => 0
-      IrConcatMany _ => 0
-      IrEffThunk _ _ _ _ _ => 0
       IrEffBind _ _ _ => 0
 
 usesList : Int -> IrBinder -> List Ir -> Int
@@ -129,27 +108,12 @@ substFuel fuel b arg ir =
       IrNatCase sc fr z su ca => IrNatCase (substFuel (fuel - 1) b arg sc) fr (substAltM (fuel - 1) b arg z) (substAltM (fuel - 1) b arg su) (substAltM (fuel - 1) b arg ca)
       IrConcatMany xs => IrConcatMany (substList (fuel - 1) b arg xs)
       IrEffThunk fam ctor u ar prim => IrEffThunk fam ctor u ar (substFuel (fuel - 1) b arg prim)
-      IrVar _ => ir
       IrGlobal _ => ir
-      IrCtor _ _ _ _ => ir
-      IrProj _ _ _ _ => ir
-      IrRecUpd _ _ _ _ => ir
       IrRt _ => ir
-      IrRtApp _ _ => ir
-      IrCast _ _ _ => ir
       IrInt _ => ir
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrLet _ _ _ => ir
-      IrLam _ _ _ => ir
-      IrApp _ _ _ => ir
-      IrTail _ => ir
-      IrIf _ _ _ => ir
-      IrCase _ _ _ _ => ir
-      IrNatCase _ _ _ _ _ => ir
-      IrConcatMany _ => ir
-      IrEffThunk _ _ _ _ _ => ir
       IrEffBind _ _ _ => ir
 
 substList : Int -> IrBinder -> Ir -> List Ir -> List Ir
@@ -198,10 +162,6 @@ binderSafeName b =
 safeBinder : IrBinder -> IrBinder
 safeBinder b = IrBinder b.irBinderId (IrBUser (binderSafeName b)) b.irBinderErased b.irBinderTy
 
-sameIr : IrBinder -> Ir -> Bool
-sameIr b (IrVar x) = sameBinderId b x
-sameIr b _ = False
-
 isEffThunk : String -> String -> Bool
 isEffThunk fam ctor = fam == irEffTypeName && ctor == irEffMkCtor
 
@@ -240,12 +200,6 @@ directCallOf eff action token =
             Nothing
         Nothing => Nothing
     _ => Nothing
-
-applyToken : (String -> Maybe Int) -> Ir -> Ir -> Ir
-applyToken eff action token =
-  case directCallOf eff action token of
-    Just direct => direct
-    Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
 
 runAction : (String -> Maybe Int) -> Int -> Ir -> Ir -> Ir
 runAction eff fuel action token =
@@ -291,10 +245,6 @@ runAction eff fuel action token =
         case matchBind eff fuel action of
           Just fused => runAction eff (fuel - 1) fused token
           Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
-      IrCast _ _ _ =>
-        case matchBind eff fuel action of
-          Just fused => runAction eff (fuel - 1) fused token
-          Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
       IrInt _ =>
         case matchBind eff fuel action of
           Just fused => runAction eff (fuel - 1) fused token
@@ -311,10 +261,6 @@ runAction eff fuel action token =
         case matchBind eff fuel action of
           Just fused => runAction eff (fuel - 1) fused token
           Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
-      IrLet _ _ _ =>
-        case matchBind eff fuel action of
-          Just fused => runAction eff (fuel - 1) fused token
-          Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
       IrLam _ _ _ =>
         case matchBind eff fuel action of
           Just fused => runAction eff (fuel - 1) fused token
@@ -324,18 +270,6 @@ runAction eff fuel action token =
           Just fused => runAction eff (fuel - 1) fused token
           Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
       IrTail _ =>
-        case matchBind eff fuel action of
-          Just fused => runAction eff (fuel - 1) fused token
-          Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
-      IrIf _ _ _ =>
-        case matchBind eff fuel action of
-          Just fused => runAction eff (fuel - 1) fused token
-          Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
-      IrCase _ _ _ _ =>
-        case matchBind eff fuel action of
-          Just fused => runAction eff (fuel - 1) fused token
-          Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
-      IrNatCase _ _ _ _ _ =>
         case matchBind eff fuel action of
           Just fused => runAction eff (fuel - 1) fused token
           Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
@@ -471,25 +405,11 @@ directChildren eff fuel ir =
       IrEffThunk fam ctor u ar prim => IrEffThunk fam ctor u ar (directIr eff (fuel - 1) prim)
       IrVar _ => ir
       IrGlobal _ => ir
-      IrCtor _ _ _ _ => ir
-      IrProj _ _ _ _ => ir
-      IrRecUpd _ _ _ _ => ir
       IrRt _ => ir
-      IrRtApp _ _ => ir
-      IrCast _ _ _ => ir
       IrInt _ => ir
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrLet _ _ _ => ir
-      IrLam _ _ _ => ir
-      IrApp _ _ _ => ir
-      IrTail _ => ir
-      IrIf _ _ _ => ir
-      IrCase _ _ _ _ => ir
-      IrNatCase _ _ _ _ _ => ir
-      IrConcatMany _ => ir
-      IrEffThunk _ _ _ _ _ => ir
       IrEffBind _ _ _ => ir
 
 directList : (String -> Maybe Int) -> Int -> List Ir -> List Ir
@@ -560,25 +480,12 @@ safeIr fuel ir =
       IrEffThunk fam ctor u ar prim => IrEffThunk fam ctor u ar (safeIr (fuel - 1) prim)
       IrVar _ => ir
       IrGlobal _ => ir
-      IrCtor _ _ _ _ => ir
-      IrProj _ _ _ _ => ir
-      IrRecUpd _ _ _ _ => ir
       IrRt _ => ir
       IrRtApp _ _ => ir
-      IrCast _ _ _ => ir
       IrInt _ => ir
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrLet _ _ _ => ir
-      IrLam _ _ _ => ir
-      IrApp _ _ _ => ir
-      IrTail _ => ir
-      IrIf _ _ _ => ir
-      IrCase _ _ _ _ => ir
-      IrNatCase _ _ _ _ _ => ir
-      IrConcatMany _ => ir
-      IrEffThunk _ _ _ _ _ => ir
       IrEffBind _ _ _ => ir
 
 renameAll : List IrBinder -> List IrBinder -> Ir -> Ir
@@ -749,24 +656,11 @@ hasEffNode fuel ir =
       IrConcatMany xs => anyHasEff (fuel - 1) xs
       IrVar _ => False
       IrGlobal _ => False
-      IrCtor _ _ _ _ => False
-      IrProj _ _ _ _ => False
-      IrRecUpd _ _ _ _ => False
       IrRt _ => False
-      IrRtApp _ _ => False
-      IrCast _ _ _ => False
       IrInt _ => False
       IrStr _ => False
       IrBool _ => False
       IrFloatLit _ => False
-      IrLet _ _ _ => False
-      IrLam _ _ _ => False
-      IrApp _ _ _ => False
-      IrTail _ => False
-      IrIf _ _ _ => False
-      IrCase _ _ _ _ => False
-      IrNatCase _ _ _ _ _ => False
-      IrConcatMany _ => False
 
 -- | 原定义（bind 融合后；只有含 Eff thunk 的体才做名字唯一化）。
 directOriginal : (String -> Maybe Int) -> IrDef -> IrDef

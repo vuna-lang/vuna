@@ -27,7 +27,7 @@ isDictDomain ec dom = isDictValue ec (forceVal ec dom)
 isDictValue : Ec -> Value -> Bool
 isDictValue ec (VNeutral n) =
   case n of
-    NGlobal g sp => isDictFamily ec g
+    NGlobal g _sp => isDictFamily ec g
     _ => False
 isDictValue ec _ = False
 
@@ -320,7 +320,7 @@ localDictLookupGo ctx i dom ec ((name, ty) :: rest) =
   in if isDictValue ec v then
     case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
       OkC sols2 => Just (TVar name i (Span "" 0 0 0 0 0 0), ecPutSols ec (solsList sols2))
-      ErrC e => localDictLookupGo ctx (i + 1) dom ec rest
+      ErrC _e => localDictLookupGo ctx (i + 1) dom ec rest
   else
     localDictLookupGo ctx (i + 1) dom ec rest
 
@@ -335,7 +335,7 @@ rigidSearchFast ec dom = isRigidDictArg ec dom && allInstancesMono (searchCandid
 export valueDictFamily : Value -> String
 valueDictFamily (VNeutral n) =
   case n of
-    NGlobal g sp => g
+    NGlobal g _sp => g
     _ => ""
 valueDictFamily _ = ""
 
@@ -433,7 +433,7 @@ tryMatchInst globals ctx fuel ec inst dom sp =
           _ = log! "debug" "inst-try: ${dtInstName inst} head=${showTerm inst.dtInstHead} tele=${length inst.dtInstTele}"
           hd = eval (map (\m => VMeta m []) metas) inst.dtInstHead
         in case conv (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) dom hd of
-          ErrC e =>
+          ErrC _e =>
             let
               _ = log! "debug" "inst-conv-err: ${dtInstName inst} dom=${showValue dom} hd=${showValue hd}"
             in InstMissed
@@ -503,19 +503,6 @@ data RowProofKind : Type where
   RowProofYes : RowProofKind
   RowProofNo : RowProofKind
   RowProofUnknown : RowProofKind
-
-rowMemDomName : String
-rowMemDomName = "Base.Effect.Core.rowMem"
-
-rowYesDomName : String
-rowYesDomName = "Base.Effect.Core.Yes"
-
-rowNoDomName : String
-rowNoDomName = "Base.Effect.Core.No"
-
--- | 行成员证明（`Member e r`）成立分支的构造子全名（`Base.Effect.Core.Yes.MkYes`）。
-rowYesCtorName : String
-rowYesCtorName = "Base.Effect.Core.Yes.MkYes"
 
 -- 行成员证明：`Member e r` 是 Type-1 归纳族；精化器按行结构
 -- 构造 `Here`/`There` 证明。只认 Base.Effect.Core 的族/构造子名
@@ -641,7 +628,6 @@ labelScan fuel depth sols ec eF rF idx acc =
       VLam _ _ _ => Nothing
       VMeta _ _ => Nothing
       VApp _ _ => Nothing
-      VCon _ _ => Nothing
       VCase _ _ => Nothing
       VProj _ _ _ _ _ => Nothing
       VInt _ => Nothing
@@ -766,7 +752,7 @@ resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)
               OkC (instTerm, ec1) =>
                 case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv ctx) instTerm) of
                   OkC sols2 => resolveRowGoalsCtxGo globals ctx sp rest (ecPutSols ec1 (solsList sols2)) kept
-                  ErrC e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
+                  ErrC _e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
               ErrC e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
 
 export resolveDictGoals : List (String, Term) -> Ec -> Ec
@@ -850,7 +836,7 @@ tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
       MemberFound proof ec2 =>
         case solveRowMeta ec2 cdepth m proof of
           OkC ec3 => Just ec3
-          ErrC e => Nothing
+          ErrC _e => Nothing
       MemberAbsent => Nothing
       MemberAmbiguous _ => Nothing
       MemberStuck => Nothing
@@ -867,7 +853,7 @@ tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
             OkC (instTerm, ec2) =>
               case solveMeta (ecDefTbl ec2) (ecSolsP ec2) cdepth m [] (eval [] instTerm) of
                 OkC sols2 => Just (ecPutSols ec2 (solsList sols2))
-                ErrC e => Nothing
+                ErrC _e => Nothing
             ErrC e => Nothing
 
 -- 字典解的 term 化要**保留 multiplicity**：参数化实例的字典项形如
@@ -966,11 +952,11 @@ renderDictTermAt fuel ec depth task =
               Nothing => quote depth v
           r =
             case rigs of
-              x :: xs => x
+              x :: _xs => x
               [] => RigOmega
           restRigs =
             case rigs of
-              x :: xs => xs
+              _x :: xs => xs
               [] => []
         in renderDictTermAt (fuel - 1) ec depth (DictTermSpine (TApp fn argTerm r) rest restRigs)
 
@@ -984,7 +970,7 @@ piRigsOfInstGo : String -> List DtInst -> Maybe (List Rig)
 piRigsOfInstGo g [] = Nothing
 piRigsOfInstGo g (i :: rest) =
   if dtInstSym i == g then
-    Just (append (map (\p => Rig0) i.dtInstTele) (map (\t => RigOmega) i.dtInstCtx))
+    Just (append (map (\_p => Rig0) i.dtInstTele) (map (\_t => RigOmega) i.dtInstCtx))
   else
     piRigsOfInstGo g rest
 
@@ -1033,7 +1019,7 @@ ctorParamKindsFuel fuel ec v lvl acc =
     reverse acc
   else
     case v of
-      VPi name implicit rig dom clo => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec (applyClosure clo (VNeutral (NVar name lvl [])))) (lvl + 1) (dom :: acc) else reverse acc
+      VPi name implicit _rig dom clo => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec (applyClosure clo (VNeutral (NVar name lvl [])))) (lvl + 1) (dom :: acc) else reverse acc
       _ => reverse acc
 
 -- 第一个类参数的 kind（单参数路径与诊断共用）。
@@ -1058,8 +1044,8 @@ argHeadMatchesKind globals ec ctx forced argKind =
       case typeHeadLookup globals ec g of
         Just dictSig =>
           case convEc ec (ctxDepth ctx) argKind (forceVal ec (eval [] dictSig)) of
-            OkC ec2 => True
-            ErrC e => False
+            OkC _ec2 => True
+            ErrC _e => False
         Nothing => True
     _ => False
 
@@ -1079,7 +1065,7 @@ dictClassArgs ec dom =
 export dictClassArg : Ec -> Value -> Maybe Value
 dictClassArg ec dom =
   case dictClassArgs ec dom of
-    arg :: rest => Just arg
+    arg :: _rest => Just arg
     [] => Nothing
 
 -- 字典域类参数是否依赖**刚性局部变量**（绑定于当前定义/实例 tele 的类型变量）。
@@ -1105,25 +1091,20 @@ valueHasRigidNVar ec fuel v =
     case forceVal ec v of
       VNeutral n =>
         case n of
-          NVar name lvl sp => True
-          NGlobal g sp => anyValueHasRigidNVar ec (fuel - 1) sp
-      VCon c args => anyValueHasRigidNVar ec (fuel - 1) args
+          NVar _name _lvl _sp => True
+          NGlobal _g sp => anyValueHasRigidNVar ec (fuel - 1) sp
+      VCon _c args => anyValueHasRigidNVar ec (fuel - 1) args
       VApp f a => valueHasRigidNVar ec (fuel - 1) f || valueHasRigidNVar ec (fuel - 1) a
-      VCase s alts => valueHasRigidNVar ec (fuel - 1) s
+      VCase s _alts => valueHasRigidNVar ec (fuel - 1) s
       VIf c t e => valueHasRigidNVar ec (fuel - 1) c || valueHasRigidNVar ec (fuel - 1) t || valueHasRigidNVar ec (fuel - 1) e
       VType _ => False
       VPi _ _ _ _ _ => False
       VLam _ _ _ => False
-      VNeutral _ => False
       VMeta _ _ => False
-      VApp _ _ => False
-      VCon _ _ => False
-      VCase _ _ => False
       VProj _ _ _ _ _ => False
       VInt _ => False
       VStr _ => False
       VBool _ => False
-      VIf _ _ _ => False
       VFloat _ => False
 
 anyValueHasRigidNVar : Ec -> Int -> List Value -> Bool
@@ -1297,7 +1278,7 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
 -- 刚性类参数（如 `mem` 的 `a`）没有可搜实例：延迟成裸元变量 + 记录自由字典目标，
 -- 等定义体精化完由 `liftFreeDictGoals` 提升成 `{d : Dict_Eq a}` 隐式参数。
 deferEqDict : List (String, Term) -> Ctx -> String -> Term -> Term -> Term -> Span -> Value -> Ec -> Check (Maybe (Term, Value, Ec))
-deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
+deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
   let
     m = ecNext ec
   in case newMetaAt sp ctx ec of

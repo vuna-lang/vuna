@@ -463,9 +463,6 @@ frameRet (MkFrame _ _ ret _ _ _ _ _ _) = ret
 frameOpH : Frame v -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v)
 frameOpH (MkFrame _ _ _ opH _ _ _ _ _) = opH
 
-frameComp : Frame v -> (v -> (v -> Control v) -> Control v)
-frameComp (MkFrame _ _ _ _ comp _ _ _ _) = comp
-
 frameKOuter : Frame v -> (v -> Control v)
 frameKOuter (MkFrame _ _ _ _ _ kOuter _ _ _) = kOuter
 

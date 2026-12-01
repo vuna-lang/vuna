@@ -422,11 +422,6 @@ canonMaybe : Maybe Term -> Maybe Term
 canonMaybe (Just t) = Just (canonTermTop t)
 canonMaybe Nothing = Nothing
 
--- 定义视图：名字 + 类型 + 体（`DtDef` 的 span 不参与；vuna 的精化会 delta 展开定义，
--- 所以导出体的变化必须使依赖者失效——与 Idris2 的 `hashit = Public` 同一规则）。
-defView : DtDef -> (String, Term, Maybe Term)
-defView d = (dtDefName d, canonTermTop (dtDefType d), canonMaybe (dtDefBody d))
-
 -- ---------------------------------------------------------------
 -- 接口哈希的各段（显式规范编码）
 -- ---------------------------------------------------------------
@@ -894,7 +889,7 @@ ifaceOfModule pkg si knownDeps inherited clean modules prog norm name =
     meta = splitMetaOf declModules []
     oi = ownerIndexOf meta (dtProgDatas prog)
     parts = progPartsOf oi prog
-    ourNames = map moduleNameOf ourModules
+    _ourNames = map moduleNameOf ourModules
   in case findNamedModule ourModules name of
     Nothing => icInternal "iface: module ${name} is not part of the checked package"
     Just m =>

@@ -157,51 +157,32 @@ fixityDeclKey d =
     sp = fixitySpan d
   in "${d.fixityOp}|${strFromInt d.fixityLevel}|${strFromInt d.fixityAssoc}|${spanFile sp}:${spanStartLine sp}:${spanStartCol sp}"
 
--- ---------------------------------------------------------------
--- 模块导出表计算
--- ---------------------------------------------------------------
-isPrivateName : String -> Bool
-isPrivateName name = startsWith "_" name
-
-privateExportMsg : String -> Span -> String -> Diagnostic
-privateExportMsg prefix sp name =
-  diagAt
-    sp
-    SevError
-    PhLoad
-    CatPackage
-    ""
-    "${prefix}: cannot export private name ${name} (names starting with _ are module-private)"
-
 -- 本模块里与导出相关的「数据类型」信息：类型名 + 公开构造器名列表。
 -- data / record / trait 都按同一套 T / T(..) 规则导出（trait 的方法是它的「构造器」）。
 findOwnData : String -> List Decl -> Maybe (String, List String)
 findOwnData name [] = Nothing
 findOwnData name (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       if dname == name then Just (dname, map ctorName ctors) else findOwnData name rest
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _sp =>
       if dname == name then Just (dname, [dname]) else findOwnData name rest
-    DTrait tname params supers methods sp =>
+    DTrait tname _params _supers methods _sp =>
       if tname == name then Just (tname, map traitMethodName methods) else findOwnData name rest
-    DData _ _ _ _ _ _ _ _ _ _ => findOwnData name rest
     DAxiom _ _ _ => findOwnData name rest
     DExtern _ _ _ _ => findOwnData name rest
     DSig _ _ _ _ => findOwnData name rest
     DFun _ _ _ _ => findOwnData name rest
-    DRecord _ _ _ _ _ _ _ => findOwnData name rest
-    DTrait _ _ _ _ _ => findOwnData name rest
     DInstance _ _ _ _ => findOwnData name rest
 
 findOwnFn : String -> List Decl -> Maybe String
 findOwnFn name [] = Nothing
 findOwnFn name (d :: rest) =
   case d of
-    DFun n pats body sp => if n == name then Just name else findOwnFn name rest
-    DSig n ctx ty sp => if n == name then Just name else findOwnFn name rest
-    DAxiom n ty sp => if n == name then Just name else findOwnFn name rest
-    DExtern n c ty sp => if n == name then Just name else findOwnFn name rest
+    DFun n _pats _body _sp => if n == name then Just name else findOwnFn name rest
+    DSig n _ctx _ty _sp => if n == name then Just name else findOwnFn name rest
+    DAxiom n _ty _sp => if n == name then Just name else findOwnFn name rest
+    DExtern n _c _ty _sp => if n == name then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
     DData _ _ _ _ _ _ _ _ _ _ => findOwnFn name rest
     DRecord _ _ _ _ _ _ _ => findOwnFn name rest
@@ -215,7 +196,7 @@ export typeKindAxiom : String -> List Decl -> Bool
 typeKindAxiom name [] = False
 typeKindAxiom name (d :: rest) =
   case d of
-    DAxiom n ty sp => if n == name then kindEndsInType ty else typeKindAxiom name rest
+    DAxiom n ty _sp => if n == name then kindEndsInType ty else typeKindAxiom name rest
     _ => typeKindAxiom name rest
 
 -- | 类型表达式（Pi 链）的最终 codomain 是否是 `Type`。
@@ -241,26 +222,23 @@ findOwnCtorNames : String -> List Decl -> List (String, String)
 findOwnCtorNames name [] = []
 findOwnCtorNames name (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       append
         (map (\c => (dname, ctorName c)) (filter (\c => ctorName c == name) ctors))
         (findOwnCtorNames name rest)
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _sp =>
       if dname == name then
         (::) (dname, dname) (findOwnCtorNames name rest)
       else
         findOwnCtorNames name rest
-    DTrait tname params supers methods sp =>
+    DTrait tname _params _supers methods _sp =>
       append
         (map (\m => (tname, traitMethodName m)) (filter (\m => traitMethodName m == name) methods))
         (findOwnCtorNames name rest)
-    DData _ _ _ _ _ _ _ _ _ _ => findOwnCtorNames name rest
     DAxiom _ _ _ => findOwnCtorNames name rest
     DExtern _ _ _ _ => findOwnCtorNames name rest
     DSig _ _ _ _ => findOwnCtorNames name rest
     DFun _ _ _ _ => findOwnCtorNames name rest
-    DRecord _ _ _ _ _ _ _ => findOwnCtorNames name rest
-    DTrait _ _ _ _ _ => findOwnCtorNames name rest
     DInstance _ _ _ _ => findOwnCtorNames name rest
 
 -- record / trait 的「构造子」条目：target = parent（构造子名 = 类型名 / 方法名）。
@@ -286,31 +264,28 @@ ownTypeEntries : List Decl -> String -> List Decl -> String -> Maybe (List Expor
 ownTypeEntries all prefix [] name = Nothing
 ownTypeEntries all prefix (d :: rest) name =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       if dname == name then
         Just
           ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (ownDataCtorEntries prefix dname (map ctorName ctors)))
       else
         ownTypeEntries all prefix rest name
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _sp =>
       if dname == name then
         Just
           ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (append (ownCtorEntries prefix dname [dname]) (ownSelectorEntries prefix all dname)))
       else
         ownTypeEntries all prefix rest name
-    DTrait tname params supers methods sp =>
+    DTrait tname _params _supers methods _sp =>
       if tname == name then
         Just
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map traitMethodName methods)))
       else
         ownTypeEntries all prefix rest name
-    DData _ _ _ _ _ _ _ _ _ _ => ownTypeEntries all prefix rest name
     DAxiom _ _ _ => ownTypeEntries all prefix rest name
     DExtern _ _ _ _ => ownTypeEntries all prefix rest name
     DSig _ _ _ _ => ownTypeEntries all prefix rest name
     DFun _ _ _ _ => ownTypeEntries all prefix rest name
-    DRecord _ _ _ _ _ _ _ => ownTypeEntries all prefix rest name
-    DTrait _ _ _ _ _ => ownTypeEntries all prefix rest name
     DInstance _ _ _ _ => ownTypeEntries all prefix rest name
 
 -- 选择器作为 record 类型接口的一部分导出：`kind = "val"`，`parent` 是记录的 canonical 名。
@@ -361,7 +336,8 @@ isRecordDecl : String -> List Decl -> Bool
 isRecordDecl dname [] = False
 isRecordDecl dname (d :: rest) =
   case d of
-    DRecord dn params fields derivings viaField lin sp => dn == dname || isRecordDecl dname rest
+    DRecord dn _params _fields _derivings _viaField _lin _sp =>
+      dn == dname || isRecordDecl dname rest
     _ => isRecordDecl dname rest
 
 refEntryList : String -> Maybe ExportRef -> List ExportEntry
@@ -414,26 +390,23 @@ ownCtorEntriesNamed : String -> String -> List Decl -> List ExportEntry
 ownCtorEntriesNamed prefix name [] = []
 ownCtorEntriesNamed prefix name (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       append
         (ownDataCtorEntries prefix dname (map ctorName (filter (\c => ctorName c == name) ctors)))
         (ownCtorEntriesNamed prefix name rest)
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _sp =>
       if dname == name then
         append (ownCtorEntries prefix dname [dname]) (ownCtorEntriesNamed prefix name rest)
       else
         ownCtorEntriesNamed prefix name rest
-    DTrait tname params supers methods sp =>
+    DTrait tname _params _supers methods _sp =>
       append
         (ownCtorEntries prefix tname (map traitMethodName (filter (\m => traitMethodName m == name) methods)))
         (ownCtorEntriesNamed prefix name rest)
-    DData _ _ _ _ _ _ _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DAxiom _ _ _ => ownCtorEntriesNamed prefix name rest
     DExtern _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
-    DRecord _ _ _ _ _ _ _ => ownCtorEntriesNamed prefix name rest
-    DTrait _ _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
 
 -- 裸类型导出（`export R`）也要带上 R 生成的选择器：record 类型导出即导出它的字段接口。
@@ -479,7 +452,7 @@ renameTypeEntry public e =
 
 -- | 从指定模块按短名选择性导出：同名多 target 的条目全部保留，使用点再判定。
 exportSelective : List Module -> String -> String -> String -> String -> Span -> Check (List ExportEntry)
-exportSelective modules prefix m base name sp =
+exportSelective modules _prefix m base name sp =
   Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
       \es =>
         let
@@ -832,7 +805,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
               ErrC e =>
                 case imp.importAlias of
                   Nothing => pure (ErrC e)
-                  Just alias =>
+                  Just _alias =>
                     do
                       prefixR <- pathPrefixOf roots importerPkg (splitOnDot name) (List.length (splitOnDot name) - 1)
                       case prefixR of
@@ -845,7 +818,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                               OkC modules1 =>
                                 case findModule modules1 prefix of
                                   Nothing => pure (ErrC e)
-                                  Just provider =>
+                                  Just _provider =>
                                     case walkNamespaceIndex modules1 prefix (nsDropLocal n (splitOnDot name)) of
                                       Nothing => pure (ErrC e)
                                       Just target => loadModule (fuel - 1) rset importerPkg allowApp modules1 stack (Import target True Nothing (detachedNodeRef (importSpan imp)))
@@ -917,7 +890,7 @@ loadProject ctx entry = loadProjectWithPreloaded ctx entry []
 entryScopeOf : String -> String -> String
 entryScopeOf pkg path =
   let
-    name = foldl (\acc, seg => seg) path (String.split "/" path)
+    name = foldl (\_acc, seg => seg) path (String.split "/" path)
   in if String.endsWith ".vuna" name then
     String.substring 0 (Nat.minus (String.byteLength name) 5) name
   else if name == "" then pkg else name
@@ -1424,11 +1397,3 @@ patRefStep acc (PCon name _ _) = name :: acc
 patRefStep acc (PInt _ _) = acc
 patRefStep acc (PStr _ _) = acc
 patRefStep acc (PRecord name _ _) = name :: acc
-
--- | 模式里的引用名（构造子 / record 名；binder 名不是引用）。
-patRefNames : Pat -> List String
-patRefNames p = foldPat patRefStep [] p
-
--- | 表达式里的引用名（值 / 构造子 / record 名）。
-exprRefNames : Expr -> List String
-exprRefNames e = foldExpr exprRefStep [] e

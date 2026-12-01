@@ -44,8 +44,6 @@ flattenConApp t =
         TPi _ _ _ _ _ => Nothing
         TLam _ _ _ _ _ => Nothing
         TApp _ _ _ => Nothing
-        TCon _ _ => Nothing
-        TMk _ _ => Nothing
         TCase _ _ => Nothing
         TProj _ _ _ _ _ => Nothing
         TRecUpd _ _ _ _ _ => Nothing
@@ -127,7 +125,7 @@ checkNoAxiomRuntimeGo axiomTbl (d :: rest) =
       case termDepsInto axiomTbl [] body of
         [] => checkNoAxiomRuntimeGo axiomTbl rest
         -- 带使用点定义的位置。
-        name :: more => cgErrDefAt (dtDefSpan d) (dtDefName d) (AxiomAtRuntime name) [name]
+        name :: _more => cgErrDefAt (dtDefSpan d) (dtDefName d) (AxiomAtRuntime name) [name]
 
 export checkAllErasure : List String -> List DtDef -> Check Int
 checkAllErasure typeNames [] = OkC 0
@@ -166,8 +164,8 @@ checkErasureNode fuel typeNames binders t =
           Just (n, rig) => if rigIsErased rig then cgErr1 (TypeLevelBindingRuntime name) name else OkC 0
           Nothing => icInternal "unbound runtime variable ${name} (index ${i}, binders ${length binders})"
       TGlobal name => if memName name typeNames then cgErr1 (TypeLevelNameRuntime name) name else OkC 0
-      TType l => cgErr0 TypeUsedAtRuntime
-      TPi name implicit rig dom cod => cgErr0 TypeUsedAtRuntime
+      TType _l => cgErr0 TypeUsedAtRuntime
+      TPi _name _implicit _rig _dom _cod => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
       TLam name rig _ _ body => checkErasureFuel (fuel - 1) typeNames ((name, rig) :: binders) body
       TApp f a rig =>
@@ -176,18 +174,18 @@ checkErasureNode fuel typeNames binders t =
           Just (c, args) => checkConArgsErasureFuel (fuel - 1) typeNames binders args
           Nothing => if rigIsErased rig then checkErasureFuel (fuel - 1) typeNames binders f else Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders f) (\_ => checkErasureFuel (fuel - 1) typeNames binders a)
       -- 构造子应用只看非擦除实参（擦除实参是族参数/索引，允许是类型项）。
-      TCon c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
-      TMk c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
+      TCon _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
+      TMk _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
       -- record 类型应用只出现在类型层，不参与运行时擦除检查。
-      TRecord name args => OkC 0
+      TRecord _name _args => OkC 0
       -- case 的分支把「完整 telescope（表面顺序）」压栈后再检查分支体。
-      TProj base c tele i fi => checkErasureFuel (fuel - 1) typeNames binders base
-      TRecUpd base c tele idxs body => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
+      TProj base _c _tele _i _fi => checkErasureFuel (fuel - 1) typeNames binders base
+      TRecUpd base c tele _idxs body => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
       TCase scrut alts => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders alts)
-      TInt n => OkC 0
-      TStr s => OkC 0
-      TFloat raw => OkC 0
-      TBool b => OkC 0
+      TInt _n => OkC 0
+      TStr _s => OkC 0
+      TFloat _raw => OkC 0
+      TBool _b => OkC 0
       TIf c th el => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders c) (\_ => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders th) (\_ => checkErasureFuel (fuel - 1) typeNames binders el))
 
 checkConArgsErasureFuel : Int -> List String -> List (String, Rig) -> List (Term, Rig) -> Check Int
@@ -225,26 +223,26 @@ termDepsIntoFuel fuel runtimeNames acc t =
   else
     case t of
       TGlobal name => if HashMap.member name runtimeNames then addName name acc else acc
-      TVar name i _ => acc
-      TMeta m => acc
-      TType l => acc
-      TPi name implicit rig dom cod => acc
-      TLam name rig _ _ body => termDepsIntoFuel (fuel - 1) runtimeNames acc body
+      TVar _name _i _ => acc
+      TMeta _m => acc
+      TType _l => acc
+      TPi _name _implicit _rig _dom _cod => acc
+      TLam _name _rig _ _ body => termDepsIntoFuel (fuel - 1) runtimeNames acc body
       TApp f a rig =>
         case flattenConApp t of
           Just (c, args) => termDepsArgsFuel (fuel - 1) runtimeNames acc args
           Nothing => if rigIsErased rig then termDepsIntoFuel (fuel - 1) runtimeNames acc f else termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc f) a
-      TCon c args => termDepsArgsFuel (fuel - 1) runtimeNames acc args
-      TMk c args => termDepsArgsFuel (fuel - 1) runtimeNames acc args
+      TCon _c args => termDepsArgsFuel (fuel - 1) runtimeNames acc args
+      TMk _c args => termDepsArgsFuel (fuel - 1) runtimeNames acc args
       -- 类型应用不产生运行时依赖。
-      TRecord name args => acc
-      TProj base c tele i fi => termDepsIntoFuel (fuel - 1) runtimeNames acc base
-      TRecUpd base c tele idxs body => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) [CaseAlt c (bindersOfPairs tele) body]
+      TRecord _name _args => acc
+      TProj base _c _tele _i _fi => termDepsIntoFuel (fuel - 1) runtimeNames acc base
+      TRecUpd base c tele _idxs body => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) [CaseAlt c (bindersOfPairs tele) body]
       TCase scrut alts => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc scrut) alts
-      TInt n => acc
-      TStr s => acc
-      TFloat raw => acc
-      TBool b => acc
+      TInt _n => acc
+      TStr _s => acc
+      TFloat _raw => acc
+      TBool _b => acc
       TIf c th el => termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc c) th) el
 
 termDepsArgsFuel : Int -> HashMap String Bool -> List String -> List (Term, Rig) -> List String
@@ -333,21 +331,21 @@ termUseFuel fuel names flagOf live acc t =
   else
     case t of
       TGlobal n => withFlags (flagOf n) (addRuntimeDep names live n acc)
-      TFloat raw => TermUse acc.termUseDeps acc.termUseFlags True
-      TVar n i sp => acc
-      TMeta m => acc
-      TType l => acc
-      TInt n => acc
-      TStr s => acc
-      TBool b => acc
-      TPi n implicit rig dom cod => termUseFuel (fuel - 1) names flagOf False (termUseFuel (fuel - 1) names flagOf False acc dom) cod
-      TLam n rig _ _ body => termUseFuel (fuel - 1) names flagOf live acc body
+      TFloat _raw => TermUse acc.termUseDeps acc.termUseFlags True
+      TVar _n _i _sp => acc
+      TMeta _m => acc
+      TType _l => acc
+      TInt _n => acc
+      TStr _s => acc
+      TBool _b => acc
+      TPi _n _implicit _rig dom cod => termUseFuel (fuel - 1) names flagOf False (termUseFuel (fuel - 1) names flagOf False acc dom) cod
+      TLam _n _rig _ _ body => termUseFuel (fuel - 1) names flagOf live acc body
       TApp f a rig => termUseFuel (fuel - 1) names flagOf (live && not (rigIsErased rig)) (termUseFuel (fuel - 1) names flagOf live acc f) a
-      TCon c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
-      TMk c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
-      TRecord c args => termUseArgsFuel (fuel - 1) names flagOf False acc args
-      TProj base c tele i fi => termUseFuel (fuel - 1) names flagOf live acc base
-      TRecUpd base c tele idxs body => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) body
+      TCon _c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
+      TMk _c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
+      TRecord _c args => termUseArgsFuel (fuel - 1) names flagOf False acc args
+      TProj base _c _tele _i _fi => termUseFuel (fuel - 1) names flagOf live acc base
+      TRecUpd base _c _tele _idxs body => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) body
       TCase scrut alts => termUseAltsFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc scrut) alts
       TIf c th el => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc c) th) el
 
@@ -459,16 +457,10 @@ checkAllDefScopes (d :: rest) =
     Just body =>
       case checkTermScopes 0 body of
         ErrC e => ErrC (defLocDiag d e)
-        OkC n => checkAllDefScopes rest
+        OkC _n => checkAllDefScopes rest
 
 export termDepsInto : HashMap String Bool -> List String -> Term -> List String
 termDepsInto a1 a2 a3 = termDepsIntoFuel (useBudgetFor (termSize a3)) a1 a2 a3
-
-termDepsArgs : HashMap String Bool -> List String -> List (Term, Rig) -> List String
-termDepsArgs a1 a2 a3 = termDepsArgsFuel 100000 a1 a2 a3
-
-termDepsAlts : HashMap String Bool -> List String -> List CaseAlt -> List String
-termDepsAlts a1 a2 a3 = termDepsAltsFuel 100000 a1 a2 a3
 
 checkErasure : List String -> List (String, Rig) -> Term -> Check Int
 checkErasure typeNames binders t =
@@ -502,13 +494,6 @@ erasureFuelForArgs ((a, _) :: rest) =
   let
     total = termSize a + erasureFuelForArgs rest
   in if total > erasureFuelMax then erasureFuelMax else total
-
-checkConArgsErasure : List String -> List (String, Rig) -> List (Term, Rig) -> Check Int
-checkConArgsErasure a1 a2 a3 =
-  checkConArgsErasureFuel (erasureFuelFor (erasureFuelForArgs a3)) a1 a2 a3
-
-checkAltErasure : List String -> List (String, Rig) -> List CaseAlt -> Check Int
-checkAltErasure a1 a2 a3 = checkAltErasureFuel (erasureFuelFor (erasureFuelForAlts a3)) a1 a2 a3
 
 erasureFuelForAlts : List CaseAlt -> Int
 erasureFuelForAlts [] = 0

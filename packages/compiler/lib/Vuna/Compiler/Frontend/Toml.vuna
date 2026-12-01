@@ -295,7 +295,7 @@ insertValue fuel path line pathSegs section value fields =
           Nothing => OkC (append fields [(name, NodeLeaf value line)])
           Just existing =>
             case existing of
-              NodeLeaf _ oldLine => failAt path line (duplicateKeyMsg name section)
+              NodeLeaf _ _oldLine => failAt path line (duplicateKeyMsg name section)
               _ => failAt path line "key \"${name}\" conflicts with a table"
       name :: rest =>
         case lookupField name fields of
@@ -428,7 +428,7 @@ parseBasicString : String -> TomlCursor -> Check (String, TomlCursor)
 parseBasicString path cs =
   case cs.cursorChars of
     [] => failAt path cs.cursorLine "unterminated basic string"
-    c :: rest => parseBasicChars (cursorFuel (advanceCursor cs)) path cs (advanceCursor cs) []
+    _c :: _rest => parseBasicChars (cursorFuel (advanceCursor cs)) path cs (advanceCursor cs) []
 
 parseBasicChars : Int -> String -> TomlCursor -> TomlCursor -> List Int -> Check (String, TomlCursor)
 parseBasicChars fuel path startCs cs acc =
@@ -437,7 +437,7 @@ parseBasicChars fuel path startCs cs acc =
   else
     case cs.cursorChars of
       [] => failAt path startCs.cursorLine "unterminated basic string"
-      c :: rest =>
+      c :: _rest =>
         case c of
           34 => OkC (strPack (reverse acc), advanceCursor cs)
           10 => failAt path startCs.cursorLine "unterminated basic string (newline in string)"
@@ -451,7 +451,7 @@ parseBasicEscape fuel path startCs cs acc =
   else
     case cs.cursorChars of
       [] => failAt path startCs.cursorLine "unterminated escape sequence"
-      c :: rest =>
+      c :: _rest =>
         case c of
           110 => parseBasicChars (fuel - 1) path startCs (advanceCursor cs) (10 :: acc)
           116 => parseBasicChars (fuel - 1) path startCs (advanceCursor cs) (9 :: acc)
@@ -483,14 +483,14 @@ parseHexCode fuel digits path cs count acc =
   else
     case cs.cursorChars of
       [] => failAt path cs.cursorLine "unterminated unicode escape"
-      c :: rest => if isHexDigit c then parseHexCode (fuel - 1) digits path (advanceCursor cs) (count + 1) (acc * 16 + hexValue c) else failAt path cs.cursorLine "invalid hex digit in unicode escape"
+      c :: _rest => if isHexDigit c then parseHexCode (fuel - 1) digits path (advanceCursor cs) (count + 1) (acc * 16 + hexValue c) else failAt path cs.cursorLine "invalid hex digit in unicode escape"
 
 -- literal string（单行）：`'...'`，不处理转义。
 parseLiteralString : String -> TomlCursor -> Check (String, TomlCursor)
 parseLiteralString path cs =
   case cs.cursorChars of
     [] => failAt path cs.cursorLine "unterminated literal string"
-    c :: rest => parseLiteralChars (cursorFuel (advanceCursor cs)) path cs (advanceCursor cs) []
+    _c :: _rest => parseLiteralChars (cursorFuel (advanceCursor cs)) path cs (advanceCursor cs) []
 
 parseLiteralChars : Int -> String -> TomlCursor -> TomlCursor -> List Int -> Check (String, TomlCursor)
 parseLiteralChars fuel path startCs cs acc =
@@ -499,7 +499,7 @@ parseLiteralChars fuel path startCs cs acc =
   else
     case cs.cursorChars of
       [] => failAt path startCs.cursorLine "unterminated literal string"
-      c :: rest =>
+      c :: _rest =>
         case c of
           39 => OkC (strPack (reverse acc), advanceCursor cs)
           10 => failAt path startCs.cursorLine "unterminated literal string (newline in string)"
@@ -590,7 +590,7 @@ parseBareKey : String -> TomlCursor -> Check (String, TomlCursor)
 parseBareKey path cs =
   case cs.cursorChars of
     [] => failAt path cs.cursorLine "expected a key"
-    c :: rest =>
+    c :: _rest =>
       if isBareKeyChar c then
         OkC (collectBareKey cs [])
       else
@@ -601,7 +601,7 @@ parseKeySegment : String -> TomlCursor -> Check (String, TomlCursor)
 parseKeySegment path cs =
   case cs.cursorChars of
     [] => failAt path cs.cursorLine "expected a key"
-    c :: rest =>
+    c :: _rest =>
       case c of
         34 =>
           case parseBasicString path cs of
@@ -641,7 +641,7 @@ parseValue fuel path cs =
   else
     case cs.cursorChars of
       [] => failAt path cs.cursorLine "expected a value"
-      c :: rest =>
+      c :: _rest =>
         if c == 34 then
           if startsWithTripleOf 34 cs.cursorChars then parseMultilineValue True path cs else parseSingleStringValue path cs
         else if c == 39 then
@@ -667,7 +667,7 @@ parseSingleStringValue : String -> TomlCursor -> Check (TomlValue, TomlCursor)
 parseSingleStringValue path cs =
   case cs.cursorChars of
     [] => failAt path cs.cursorLine "expected a string"
-    c :: rest =>
+    c :: _rest =>
       if c == 34 then
         case parseBasicString path cs of
           ErrC e => ErrC e
@@ -699,7 +699,7 @@ parseArrayValue fuel path cs =
   else
     case cs.cursorChars of
       [] => failAt path cs.cursorLine "unterminated array"
-      c :: rest => parseArrayItems (cursorFuel (advanceCursor cs)) path (advanceCursor cs) []
+      _c :: _rest => parseArrayItems (cursorFuel (advanceCursor cs)) path (advanceCursor cs) []
 
 parseArrayItems : Int -> String -> TomlCursor -> List TomlValue -> Check (TomlValue, TomlCursor)
 parseArrayItems fuel path cs acc =
@@ -710,7 +710,7 @@ parseArrayItems fuel path cs acc =
       TomlCursor chars line col =>
         case chars of
           [] => failAt path line "unterminated array"
-          c :: rest =>
+          c :: _rest =>
             if c == 93 then
               OkC (TArray (reverse acc), advanceCursor (TomlCursor chars line col))
             else
@@ -733,7 +733,7 @@ parseInlineTable fuel path cs =
   else
     case cs.cursorChars of
       [] => failAt path cs.cursorLine "unterminated inline table"
-      c :: rest => parseInlineFields (cursorFuel (advanceCursor cs)) path (advanceCursor cs) []
+      _c :: _rest => parseInlineFields (cursorFuel (advanceCursor cs)) path (advanceCursor cs) []
 
 parseInlineFields : Int -> String -> TomlCursor -> List (String, TomlNode) -> Check (TomlValue, TomlCursor)
 parseInlineFields fuel path cs fields =
@@ -744,7 +744,7 @@ parseInlineFields fuel path cs fields =
       TomlCursor chars line col =>
         case chars of
           [] => failAt path line "unterminated inline table"
-          c :: rest =>
+          c :: _rest =>
             if c == 125 then
               OkC (TTable (rootValue fuel fields), advanceCursor (TomlCursor chars line col))
             else
@@ -778,7 +778,7 @@ parseInteger : String -> TomlCursor -> Check (Int, TomlCursor)
 parseInteger path cs =
   case cs.cursorChars of
     [] => failAt path cs.cursorLine "expected an integer"
-    c :: rest =>
+    c :: _rest =>
       if c == 45 then
         parseIntegerDigits (cursorFuel cs) path cs (advanceCursor cs) 0 0 True
       else if isDigitChar c then
@@ -793,7 +793,7 @@ parseIntegerDigits fuel path startCs cs count acc negative =
   else
     case cs.cursorChars of
       [] => finishInteger path startCs cs count acc negative
-      c :: rest =>
+      c :: _rest =>
         if isDigitChar c then
           let
             d = c - 48
@@ -808,7 +808,7 @@ finishInteger path startCs cs count acc negative =
   else
     case cs.cursorChars of
       [] => OkC (makeInteger acc negative, cs)
-      c :: rest => if c == 46 then failAt path startCs.cursorLine "floating point numbers are not supported" else if isBareKeyChar c then failAt path startCs.cursorLine "invalid integer literal" else OkC (makeInteger acc negative, cs)
+      c :: _rest => if c == 46 then failAt path startCs.cursorLine "floating point numbers are not supported" else if isBareKeyChar c then failAt path startCs.cursorLine "invalid integer literal" else OkC (makeInteger acc negative, cs)
 
 makeInteger : Int -> Bool -> Int
 makeInteger acc True = 0 - acc
@@ -834,7 +834,7 @@ matchWord word cs =
     Just after =>
       case after.cursorChars of
         [] => Just after
-        c :: rest => if isBareKeyChar c then Nothing else Just after
+        c :: _rest => if isBareKeyChar c then Nothing else Just after
 
 -- ---------------------------------------------------------------- 行
 expectEol : String -> TomlCursor -> Check TomlCursor
@@ -863,7 +863,7 @@ expectEolAfterComment path cs =
 
 -- `[section]` 头：解析段路径，期望 `]`。
 parseSectionLine : Int -> String -> TomlCursor -> List String -> List (String, TomlNode) -> Check (List (String, TomlNode))
-parseSectionLine fuel path cs currentPath fields =
+parseSectionLine fuel path cs _currentPath fields =
   if fuel <= 0 then
     icFuel "toml"
   else
@@ -890,7 +890,7 @@ afterSingleBracket fuel path line col rest newSection fields =
 
 -- `[[table]]` 头：解析段路径，期望 `]]`。
 parseTableArrayLine : Int -> String -> TomlCursor -> List String -> List (String, TomlNode) -> Check (List (String, TomlNode))
-parseTableArrayLine fuel path cs currentPath fields =
+parseTableArrayLine fuel path cs _currentPath fields =
   if fuel <= 0 then
     icFuel "toml"
   else
@@ -966,7 +966,7 @@ parseTomlLoopAt fuel path cs currentPath fields =
   else
     case cs.cursorChars of
       [] => OkC fields
-      c :: rest => if c == 91 then parseBracketLine (fuel - 1) path cs currentPath fields else parseKeyLine (fuel - 1) path cs currentPath fields
+      c :: _rest => if c == 91 then parseBracketLine (fuel - 1) path cs currentPath fields else parseKeyLine (fuel - 1) path cs currentPath fields
 
 -- `[` 开头：第二个字符还是 `[` 就是表数组，否则是普通 section。
 parseBracketLine : Int -> String -> TomlCursor -> List String -> List (String, TomlNode) -> Check (List (String, TomlNode))
@@ -975,7 +975,7 @@ parseBracketLine fuel path cs currentPath fields =
     icFuel "toml"
   else
     case cs.cursorChars of
-      r1 :: r1rest =>
+      _r1 :: r1rest =>
         case r1rest of
           r2 :: _ => if r2 == 91 then parseTableArrayLine (fuel - 1) path cs currentPath fields else parseSectionLine (fuel - 1) path cs currentPath fields
           _ => parseSectionLine (fuel - 1) path cs currentPath fields

@@ -40,13 +40,13 @@ export splitDeclNames : List Decl -> List String
 splitDeclNames [] = []
 splitDeclNames (d :: rest) =
   case d of
-    DSig name ctx ty sp => name :: splitDeclNames rest
-    DExtern name cName ty sp => name :: splitDeclNames rest
-    DFun name pats body sp => name :: splitDeclNames rest
-    DData name params kind ctors derivings viaField dataKind style lin sp =>
+    DSig name _ctx _ty _sp => name :: splitDeclNames rest
+    DExtern name _cName _ty _sp => name :: splitDeclNames rest
+    DFun name _pats _body _sp => name :: splitDeclNames rest
+    DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
       name :: splitDeclNames rest
-    DRecord name params fields derivings viaField lin sp => name :: splitDeclNames rest
-    DTrait name params supers methods sp => name :: splitDeclNames rest
+    DRecord name _params _fields _derivings _viaField _lin _sp => name :: splitDeclNames rest
+    DTrait name _params _supers _methods _sp => name :: splitDeclNames rest
     -- axiom 不是归属表里的声明名（类型层条目），实例名由 `splitDataNames` 单独收。
     DAxiom _ _ _ => splitDeclNames rest
     DInstance _ _ _ _ => splitDeclNames rest
@@ -55,11 +55,10 @@ splitDataNames : List Decl -> List String
 splitDataNames [] = []
 splitDataNames (d :: rest) =
   case d of
-    DData name params kind ctors derivings viaField dataKind style lin sp =>
+    DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
       name :: splitDataNames rest
-    DRecord name params fields derivings viaField lin sp => name :: splitDataNames rest
+    DRecord name _params _fields _derivings _viaField _lin _sp => name :: splitDataNames rest
     -- 其余声明都不是 data 族。
-    DData _ _ _ _ _ _ _ _ _ _ => splitDataNames rest
     DAxiom _ _ _ => splitDataNames rest
     DExtern _ _ _ _ => splitDataNames rest
     DSig _ _ _ _ => splitDataNames rest
@@ -194,7 +193,7 @@ export terminationContext : List Decl -> List Decl
 terminationContext [] = []
 terminationContext (d :: rest) =
   case d of
-    DFun n pats body sp =>
+    DFun n pats body _sp =>
       case projectionOfDef (n, [(map (\x => x) pats, body)]) of
         Just _ => d :: terminationContext rest
         Nothing => terminationContext rest

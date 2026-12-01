@@ -276,22 +276,23 @@ collectSigsInto banned preludeBanned paramKinds seen acc (d :: rest) =
     -- axiom 与签名同一套类型检查/量化；区别只在 `checkAllDefined` 不要求它有体。
     DAxiom name ty sp =>
       collectSigOne banned preludeBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
-    DExtern name cName ty sp =>
+    DExtern name _cName ty sp =>
       collectSigOne banned preludeBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
     -- 无签名的 `def`：名字同样不能与 prelude / intrinsic 相撞（匿名入口是裸名；
     -- 模块与包入口已 mangle，不会命中）。
-    DFun name pats body sp =>
+    DFun name _pats _body sp =>
       if redeclareBannedName name then
         tcErr1 (nodeRefSpan sp) (CannotRedefineBuiltin name) name
       else
         collectSigsInto banned preludeBanned paramKinds seen acc rest
-    DData name params kind ctors derivings viaField dataKind style lin sp =>
+    DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
-    DRecord name params fields derivings viaField lin sp =>
+    DRecord _name _params _fields _derivings _viaField _lin _sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
-    DTrait name params supers methods sp =>
+    DTrait _name _params _supers _methods _sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
-    DInstance ctxE head methods sp => collectSigsInto banned preludeBanned paramKinds seen acc rest
+    DInstance _ctxE _head _methods _sp =>
+      collectSigsInto banned preludeBanned paramKinds seen acc rest
 
 collectSigOne : HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
 collectSigOne banned preludeBanned paramKinds seen acc name ctx ty sp rest =
@@ -314,17 +315,15 @@ export collectDataDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectDataDecls [] acc = reverse acc
 collectDataDecls (d :: rest) acc =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData _dname _params _kind _ctors _derivings _viaField _dataKind _style _lin sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
     -- record 声明直接进 `elabDatas` 精化（不再先降级成 DData）。
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord _dname _params _fields _derivings _viaField _lin sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
-    DData _ _ _ _ _ _ _ _ _ _ => collectDataDecls rest acc
     DAxiom _ _ _ => collectDataDecls rest acc
     DExtern _ _ _ _ => collectDataDecls rest acc
     DSig _ _ _ _ => collectDataDecls rest acc
     DFun _ _ _ _ => collectDataDecls rest acc
-    DRecord _ _ _ _ _ _ _ => collectDataDecls rest acc
     DTrait _ _ _ _ _ => collectDataDecls rest acc
     DInstance _ _ _ _ => collectDataDecls rest acc
 
@@ -333,15 +332,13 @@ export dataNamesOf : List Decl -> List String
 dataNamesOf [] = []
 dataNamesOf (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
       dname :: dataNamesOf rest
-    DRecord dname params fields derivings viaField lin sp => dname :: dataNamesOf rest
-    DData _ _ _ _ _ _ _ _ _ _ => dataNamesOf rest
+    DRecord dname _params _fields _derivings _viaField _lin _sp => dname :: dataNamesOf rest
     DAxiom _ _ _ => dataNamesOf rest
     DExtern _ _ _ _ => dataNamesOf rest
     DSig _ _ _ _ => dataNamesOf rest
     DFun _ _ _ _ => dataNamesOf rest
-    DRecord _ _ _ _ _ _ _ => dataNamesOf rest
     DTrait _ _ _ _ _ => dataNamesOf rest
     DInstance _ _ _ _ => dataNamesOf rest
 
@@ -440,7 +437,7 @@ typeNameOfDualCtor ec name =
     fam =>
       if dataShortNameOf fam == lastSeg name then
         case dtDataLookup fam (ecDatas ec) of
-          Just dd => Just fam
+          Just _dd => Just fam
           Nothing => Nothing
       else
         Nothing
@@ -466,7 +463,6 @@ expectedFamilyOfFuel fuel ec v =
       VNeutral (NGlobal fam args) => Just fam
       VPi name implicit rig dom clo => expectedFamilyOfFuel (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_over" 0 [])))
       VType _ => Nothing
-      VPi _ _ _ _ _ => Nothing
       VLam _ _ _ => Nothing
       VNeutral _ => Nothing
       VMeta _ _ => Nothing
@@ -640,7 +636,7 @@ hasOutOfScopeVarAlts alts = anyNegativeVarAlts alts
 export prependFamParams : Term -> Expr -> Span -> Expr
 prependFamParams (TPi n implicit rigB dom cod) tyExpr sp =
   case dom of
-    TType l =>
+    TType _l =>
       EPi
         n
         True
@@ -693,14 +689,14 @@ export collectTraitDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectTraitDecls [] acc = reverse acc
 collectTraitDecls (d :: rest) acc =
   case d of
-    DTrait tname params supers methods sp => collectTraitDecls rest ((d, nodeRefSpan sp) :: acc)
+    DTrait _tname _params _supers _methods sp => collectTraitDecls rest ((d, nodeRefSpan sp) :: acc)
     _ => collectTraitDecls rest acc
 
 export collectInstDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectInstDecls [] acc = reverse acc
 collectInstDecls (d :: rest) acc =
   case d of
-    DInstance ctxE head methods sp => collectInstDecls rest ((d, nodeRefSpan sp) :: acc)
+    DInstance _ctxE _head _methods sp => collectInstDecls rest ((d, nodeRefSpan sp) :: acc)
     _ => collectInstDecls rest acc
 
 -- 单参数接口的参数名（elabTrait 已校验 length params == 1）。
@@ -770,7 +766,7 @@ allTeleArgs : Int -> List (Term, Rig) -> Bool
 allTeleArgs n [] = True
 allTeleArgs n (arg :: rest) =
   case firstOf arg of
-    TVar vname i _ => i >= 0 && i < n && allTeleArgs n rest
+    TVar _vname i _ => i >= 0 && i < n && allTeleArgs n rest
     _ => False
 
 export isBlanketInst : DtInst -> Bool
@@ -780,7 +776,7 @@ isBlanketInst (DtInst name sym key tele ctx head sp) = isBlanketInstHead (length
 -- 字段类型是在 `{a : Type}` 之下检查的闭合项，所以类参数恒为 index 0；
 -- 这里按 **索引** 替换（不按名字），避免上游换名失效。
 export substClassParam : String -> Term -> Term -> Term
-substClassParam pname arg ty = substVarAt 0 arg ty
+substClassParam _pname arg ty = substVarAt 0 arg ty
 
 -- 字面量比较的运行时函数名（`==` 的跨类型特化；codegen 按名字映射）。
 export litEqName : String -> String
@@ -816,16 +812,13 @@ isImplicitDomain ctx ec dom =
       VMeta m sp => True
       VNeutral n =>
         case n of
-          NVar name lvl sp => neutralBinderIndexDomain ctx ec lvl
+          NVar _name lvl _sp => neutralBinderIndexDomain ctx ec lvl
           _ => False
       -- 高阶 kind 形态（`{p : a -> Type}`）：域本身是「类型构造子的 kind」也放行；
       -- 值层函数类型（`a -> b`，cod 不是宇宙）仍拒绝。
       VPi _ _ _ d clo => isKindWithCtx ctx ec (forceVal ec dom)
       VType _ => False
-      VPi _ _ _ _ _ => False
       VLam _ _ _ => False
-      VNeutral _ => False
-      VMeta _ _ => False
       VApp _ _ => False
       VCon _ _ => False
       VCase _ _ => False
@@ -857,7 +850,7 @@ neutralBinderIndexDomain ctx ec lvl =
 
 -- level 为 lvl 的 binder 的类型（在完整上下文里求值）。
 neutralBinderType : Ctx -> Ec -> Int -> Maybe Value
-neutralBinderType ctx ec lvl =
+neutralBinderType ctx _ec lvl =
   let
     d = ctxDepth ctx
     idx = d - lvl - 1
@@ -881,10 +874,8 @@ isKindWithCtxFuel fuel ctx ec v =
     False
   else
     case forceVal ec v of
-      VType l => True
+      VType _l => True
       VPi _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure clo (VNeutral (NVar "kind" 0 [])))
-      VType _ => False
-      VPi _ _ _ _ _ => False
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -907,22 +898,18 @@ isTypeLikeWithCtx fuel ctx ec v =
     False
   else
     case forceVal ec v of
-      VType l => True
-      VPi _ _ _ d clo => isTypeLikeWithCtx (fuel - 1) ctx ec (applyClosure clo (VNeutral (NVar "ty" 0 [])))
+      VType _l => True
+      VPi _ _ _ _d clo => isTypeLikeWithCtx (fuel - 1) ctx ec (applyClosure clo (VNeutral (NVar "ty" 0 [])))
       VNeutral n =>
         case n of
-          NVar name lvl sp =>
+          NVar _name lvl _sp =>
             case neutralBinderType ctx ec lvl of
               Just tyVal => isTypeDomain tyVal
               Nothing => False
-          NGlobal g sp => isDataHead (ecDatas ec) v
+          NGlobal _g _sp => isDataHead (ecDatas ec) v
           _ => False
-      VMeta m sp => True
-      VType _ => False
-      VPi _ _ _ _ _ => False
+      VMeta _m _sp => True
       VLam _ _ _ => False
-      VNeutral _ => False
-      VMeta _ _ => False
       VApp _ _ => False
       VCon _ _ => False
       VCase _ _ => False
@@ -995,7 +982,7 @@ isFamilyKindFuel fuel v =
     False
   else
     case v of
-      VPi name implicit rig dom clo => not (isUniverseValue dom) || isFamilyKindFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
+      VPi name _implicit _rig dom clo => not (isUniverseValue dom) || isFamilyKindFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
       _ => False
 
 isUniverseValue : Value -> Bool
@@ -1026,7 +1013,7 @@ valueHasImplicitPiFuel fuel v =
     False
   else
     case v of
-      VPi nm implicit rig dom clo => implicit || valueHasImplicitPiFuel (fuel - 1) (applyClosure clo (VNeutral (NVar nm 0 [])))
+      VPi nm implicit _rig _dom clo => implicit || valueHasImplicitPiFuel (fuel - 1) (applyClosure clo (VNeutral (NVar nm 0 [])))
       _ => False
 
 valueOpaqueGo : Int -> (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> Value -> Bool
@@ -1040,17 +1027,15 @@ valueOpaqueGo fuel forceV metaOpaque outerNVar headOpaque depth famLevels v =
       VMeta _ _ => metaOpaque
       VNeutral n =>
         case n of
-          NVar name lvl sp => if lvl < depth then outerNVar lvl else if memLevel lvl famLevels then True else False
+          NVar _name lvl _sp => if lvl < depth then outerNVar lvl else if memLevel lvl famLevels then True else False
           NGlobal g sp => headOpaque g || valueOpaqueTypeSpine fuel forceV metaOpaque outerNVar headOpaque depth famLevels sp
-      VPi name implicit rig dom clo =>
+      VPi name _implicit _rig dom clo =>
         let
           fam2 = if isFamilyKindValue (forceV dom) then (::) depth famLevels else famLevels
         in valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels dom || valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque (depth + 1) fam2 (applyClosure clo (VNeutral (NVar name depth [])))
       -- 类型族展开后卡住的形态（VCase/VIf 悬挂在中性值上）、以及不可能出现在类型位置
       -- 的构造子/字面量：都不可命名。
-      VPi _ _ _ _ _ => True
       VLam _ _ _ => True
-      VNeutral _ => True
       VApp _ _ => True
       VCon _ _ => True
       VCase _ _ => True
@@ -1206,16 +1191,14 @@ isLinearTypeFuel fuel ec v =
     case forceVal ec v of
       VNeutral n =>
         case n of
-          NGlobal g sp => dataLinearName ec g
-          NVar name lvl sp => False
-      VCon c args => ctorLinearName ec c
+          NGlobal g _sp => dataLinearName ec g
+          NVar _name _lvl _sp => False
+      VCon c _args => ctorLinearName ec c
       VType _ => False
       VPi _ _ _ _ _ => False
       VLam _ _ _ => False
-      VNeutral _ => False
       VMeta _ _ => False
       VApp _ _ => False
-      VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
       VInt _ => False
@@ -1313,10 +1296,8 @@ isTypeLayerValueFuel fuel v =
     False
   else
     case v of
-      VType l => True
-      VPi pname implicit rig dom clo => isTypeLayerValueFuel (fuel - 1) dom && isTypeLayerValueFuel (fuel - 1) (applyClosure clo (VNeutral (NVar pname 0 [])))
-      VType _ => False
-      VPi _ _ _ _ _ => False
+      VType _l => True
+      VPi pname _implicit _rig dom clo => isTypeLayerValueFuel (fuel - 1) dom && isTypeLayerValueFuel (fuel - 1) (applyClosure clo (VNeutral (NVar pname 0 [])))
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -1333,7 +1314,7 @@ isTypeLayerValueFuel fuel v =
 export isDataHead : List DtData -> Value -> Bool
 isDataHead datas (VNeutral n) =
   case n of
-    NGlobal g sp =>
+    NGlobal g _sp =>
       case dtDataLookup g datas of
         Just _ => True
         Nothing => False
@@ -1549,5 +1530,5 @@ export findCatchAllBody : List (Pat, Expr) -> Maybe Expr
 findCatchAllBody [] = Nothing
 findCatchAllBody ((pat, body) :: rest) =
   case pat of
-    PCon cname args psp => findCatchAllBody rest
+    PCon _cname _args _psp => findCatchAllBody rest
     _ => Just body

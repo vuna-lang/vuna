@@ -438,7 +438,7 @@ nextCharStart buf cur =
 nthByte : List Int -> Int -> Int
 nthByte buf i =
   case drop i buf of
-    b :: rest => b
+    b :: _rest => b
     [] => 0
 
 -- | 内部：在光标处插入一个字节并右移光标，同时把历史游标重置为 0（编辑后不再算历史条目）。
@@ -527,7 +527,7 @@ fromNewest n xs = if n <= 0 then Nothing else elemAt (lenInt xs - n) xs
 elemAt : Int -> List a -> Maybe a
 elemAt i xs =
   case drop i xs of
-    x :: rest => Just x
+    x :: _rest => Just x
     [] => Nothing
 
 -- | 内部：↑ 历史——换成再旧一条并把光标放末尾；第一次上移时把当前输入存进草稿，已在最旧

@@ -38,7 +38,7 @@ export renderApi : Index -> String -> Check String
 renderApi index modQuery =
   case filter (\m => modName m == modQuery) index.indexModules of
     [] => err "no such module: ${modQuery}"
-    mi :: rest =>
+    mi :: _rest =>
       let
         syms = filter (\s => symModule s == modQuery) index.indexSymbols
         docBlock =

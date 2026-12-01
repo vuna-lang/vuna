@@ -862,10 +862,6 @@ decListFam2 : Int -> B.Cur -> String -> String -> Maybe (IrListFam, B.Cur)
 decListFam2 fuel c fam nil =
   B.thenPair (B.decStr fuel c) (\cons, c1 => Just (IrListFam fam nil cons, c1))
 
--- | 内部：共享元数据的 `(字段序号, 字段源码名)` 表。
-decFieldOrder : Int -> B.Cur -> Maybe (List (Int, String), B.Cur)
-decFieldOrder fuel c = B.decList (B.decPair B.decInt B.decStr) fuel c
-
 -- | 内部：`(名字, 小整数)` 表（去装箱 / 定义位置）。
 decNamedInt : Int -> B.Cur -> Maybe (List (String, String, Int), B.Cur)
 decNamedInt fuel c = B.decList (B.decPair B.decStr (B.decPair B.decStr B.decInt)) fuel c

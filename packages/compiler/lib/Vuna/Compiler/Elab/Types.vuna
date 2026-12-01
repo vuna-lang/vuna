@@ -370,19 +370,20 @@ ecPutConstraints ec cons2 = { ec | ecConstraints = cons2 }
 export ecPendingList : Ec -> List Constraint
 ecPendingList ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok => Queue.toList pending
+    ConstraintStore pending _next _tried _passNext _passSols _ctorok => Queue.toList pending
 
 -- | 待处理约束个数（O(1)，求解器的 fuel 与空转判据使用）。
 export ecPendingCount : Ec -> Int
 ecPendingCount ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok => natToInt (Queue.size pending)
+    ConstraintStore pending _next _tried _passNext _passSols _ctorok =>
+      natToInt (Queue.size pending)
 
 -- | 下一条约束的 id（单调递增；用于「只看本定义新产生的约束」）。
 export ecNextConstraintId : Ec -> Int
 ecNextConstraintId ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok => next
+    ConstraintStore _pending next _tried _passNext _passSols _ctorok => next
 
 -- | 从队首取一条待处理约束（摊还 O(1)）。
 export ecPopPending : Ec -> Maybe (Constraint, Ec)
@@ -407,7 +408,7 @@ ecPushPending ec c =
 export ecPutPending : Ec -> List Constraint -> Ec
 ecPutPending ec pending2 =
   case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok =>
+    ConstraintStore _pending next tried passNext passSols ctorok =>
       ecPutConstraints
         ec
         (ConstraintStore (Queue.fromList pending2) next tried passNext passSols ctorok)
@@ -426,7 +427,7 @@ ecAddConstraint ec kind meta dom span depth =
 export ecTriedAt : Ec -> Int -> Maybe Int
 ecTriedAt ec cid =
   case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok => HashMap.lookup cid tried
+    ConstraintStore _pending _next tried _passNext _passSols _ctorok => HashMap.lookup cid tried
 
 -- | 记录某个约束在给定 epoch 的尝试（epoch 通常是当时的解表长度）。
 export ecRecordTried : Ec -> Int -> Int -> Ec
@@ -487,14 +488,14 @@ ecSolsCountOf ec = natToInt (HashMap.size (ecSolTbl ec))
 export ecPutPassMarker : Ec -> Ec
 ecPutPassMarker ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok =>
+    ConstraintStore pending next tried _passNext _passSols ctorok =>
       ecPutConstraints ec (ConstraintStore pending next tried next (ecSolsCountOf ec) ctorok)
 
 -- | 构造子索引是否覆盖全部已加载 data。
 export ecCtorIndexComplete : Ec -> Bool
 ecCtorIndexComplete ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok => ctorok
+    ConstraintStore _pending _next _tried _passNext _passSols ctorok => ctorok
 
 ecPutCtorIndexComplete : Ec -> Bool -> Ec
 ecPutCtorIndexComplete ec ok =
@@ -506,7 +507,7 @@ ecPutCtorIndexComplete ec ok =
 export ecDictPassIdle : Ec -> Bool
 ecDictPassIdle ec =
   case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok =>
+    ConstraintStore _pending next _tried passNext passSols _ctorok =>
       passNext == next && passSols == ecSolsCountOf ec
 
 -- 新解是前插的：旧表头编号之前的条目就是本次新增的解。
@@ -697,16 +698,9 @@ refineValue refs fuel v =
       VType _ => v
       VPi _ _ _ _ _ => v
       VLam _ _ _ => v
-      VNeutral _ => v
-      VMeta _ _ => v
-      VApp _ _ => v
-      VCon _ _ => v
-      VCase _ _ => v
-      VProj _ _ _ _ _ => v
       VInt _ => v
       VStr _ => v
       VBool _ => v
-      VIf _ _ _ => v
       VFloat _ => v
 
 -- case 分支体的求值环境同样代入精化：分支体求值时直接读闭包环境（`applyCaseAlt` 把构造子

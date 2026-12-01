@@ -114,7 +114,7 @@ record WalkEnv where
 export bindingHoverAt : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> Int -> String -> Eff r (Maybe Json)
 bindingHoverAt buffers uri line col text =
   case parseSource "<lsp>" text of
-    ErrC e => pure Nothing
+    ErrC _e => pure Nothing
     OkC sf =>
       case tokenAtCursor text line col of
         Nothing => pure Nothing
@@ -133,7 +133,7 @@ bindingHoverAt buffers uri line col text =
 export bindingDefinitionAt : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> Int -> String -> Eff r (Maybe Json)
 bindingDefinitionAt buffers uri line col text =
   case parseSource "<lsp>" text of
-    ErrC e => pure Nothing
+    ErrC _e => pure Nothing
     OkC sf =>
       case tokenAtCursor text line col of
         Nothing => pure Nothing
@@ -168,7 +168,7 @@ localBindingAtSf sf text line col =
 export bindingRenameOccurrences : Int -> Int -> String -> Maybe (List (Int, Int))
 bindingRenameOccurrences line col text =
   case parseSource "<lsp>" text of
-    ErrC e => Nothing
+    ErrC _e => Nothing
     OkC sf =>
       case tokenAtCursor text line col of
         Nothing => Nothing
@@ -284,7 +284,7 @@ moduleSourceIn roots name =
 moduleDocOf : SourceFile -> String -> String
 moduleDocOf sf text =
   case lexComments text of
-    ErrC e => ""
+    ErrC _e => ""
     OkC comments => docTableModuleDoc (docTableOf sf.sourceFileModDecl sf.sourceFileDecls comments)
 
 -- | 内部：module 头里模块名的起始位置；没有 `module` 头或找不到名字时为 (1, 1)。
@@ -393,14 +393,14 @@ docAndPosOf name source =
   let
     sf =
       case parseSource "<lsp>" source of
-        ErrC e => SourceFile Nothing [] [] [] [] [] []
+        ErrC _e => SourceFile Nothing [] [] [] [] [] []
         OkC parsed => parsed
   in (moduleDocOf sf source, moduleHeaderPos sf (split "\n" source) name)
 
 -- | 内部：组装一个模块引用的解析结果。当前文件自有模块（模块头名字 == 引用名）不探测路径，
 -- 直接用文档自身 uri；其余按包上下文模块根探测。
 mkModuleRef : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> String -> SourceFile -> String -> Eff r ModuleRef
-mkModuleRef buffers uri text sf name =
+mkModuleRef buffers uri _text sf name =
   let
     selfName = currentModuleNameOfSf sf
     isSelf = selfName /= "" && name == selfName
@@ -530,7 +530,7 @@ qualifiedRef buffers uri line col text sf tokStart token =
 -- 1-based，名字占列 `tokStart .. tokStart+len-1`）；落在名字外面（含紧跟其后的 `.`）不算命中，
 -- 否则 `Base.Data.List.map` 光标停在 `.` 上会误报 `module Base`，`Base.Data.Maybe Int` 的空格处也会误报。
 tryPrefix : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> Int -> String -> SourceFile -> Int -> String -> String -> Eff r (Maybe ModuleRef)
-tryPrefix buffers uri line col text sf tokStart token prefix =
+tryPrefix buffers uri _line col text sf tokStart _token prefix =
   if not (upperStart prefix) then
     pure Nothing
   else if col < tokStart || col > tokStart + strLength prefix - 1 then
@@ -623,7 +623,7 @@ posAbsGo [] off line = (1, 1)
 posAbsGo (start :: rest) off line =
   case rest of
     [] => (line, off - start + 1)
-    next :: more => if off < next then (line, off - start + 1) else posAbsGo rest off (line + 1)
+    next :: _more => if off < next then (line, off - start + 1) else posAbsGo rest off (line + 1)
 
 -- | 内部：字节偏移 → (行, 列)。
 posOfAbs : List Int -> Int -> (Int, Int)
@@ -819,7 +819,7 @@ signatureOfDecl : List Decl -> String -> Maybe (List Expr)
 signatureOfDecl [] name = Nothing
 signatureOfDecl (d :: rest) name =
   case d of
-    DSig n ctx ty sp => if n == name then Just (arrowDomains ty) else signatureOfDecl rest name
+    DSig n _ctx ty _sp => if n == name then Just (arrowDomains ty) else signatureOfDecl rest name
     _ => signatureOfDecl rest name
 
 -- | 内部：顶层函数的完整签名类型表达式（区别于 `signatureOfDecl` 的 `arrowDomains`——后者只取
@@ -830,7 +830,7 @@ declSigType : List Decl -> String -> Maybe Expr
 declSigType [] name = Nothing
 declSigType (d :: rest) name =
   case d of
-    DSig n ctx ty sp => if n == name then Just ty else declSigType rest name
+    DSig n _ctx ty _sp => if n == name then Just ty else declSigType rest name
     _ => declSigType rest name
 
 -- ---------------------------------------------------------------
@@ -1165,15 +1165,15 @@ walkExpr fuel env scope line col name e =
   else
     case e of
       EVar n sp => if evarCovers n (nodeRefSpan sp) line col then lookupScope scope name else Nothing
-      EInt n _ => Nothing
-      EStr s _ => Nothing
-      EFloat raw _ => Nothing
+      EInt _n _ => Nothing
+      EStr _s _ => Nothing
+      EFloat _raw _ => Nothing
       ELam params body sp => lambdaWalk fuel env scope line col name (nodeRefSpan sp) (map firstOf params) body
       EApp f args _ =>
         case walkExpr (fuel - 1) env scope line col name f of
           Just hit => Just hit
           Nothing => walkArgs (fuel - 1) env scope line col name args
-      EPi n implicit qty dom cod _ =>
+      EPi n _implicit _qty dom cod _ =>
         let
           -- Pi / 类型级 binder 可解析——光标落在 binder 名（domain 左侧隔着 ` : `）上时，把该
           -- binder 当局部绑定返回，类型 = domain 的语法类型（`renderType dom`）。否则按原样走
@@ -1206,8 +1206,8 @@ walkExpr fuel env scope line col name e =
             case walkExpr (fuel - 1) env scope line col name t of
               Just hit => Just hit
               Nothing => walkExpr (fuel - 1) env scope line col name f
-      EField base f _ => walkExpr (fuel - 1) env scope line col name base
-      ERecord rname fields _ => walkExprFields (fuel - 1) env scope line col name fields
+      EField base _f _ => walkExpr (fuel - 1) env scope line col name base
+      ERecord _rname fields _ => walkExprFields (fuel - 1) env scope line col name fields
       ERecUpdate base fields _ =>
         case walkExpr (fuel - 1) env scope line col name base of
           Just hit => Just hit

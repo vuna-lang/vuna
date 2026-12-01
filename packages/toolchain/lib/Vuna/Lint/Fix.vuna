@@ -42,7 +42,7 @@ dropList n lines =
   else
     case lines of
       [] => []
-      x :: rest => dropList (n - 1) rest
+      _x :: rest => dropList (n - 1) rest
 
 -- | 内部：把 1 基行区间 `[start, stop]` 替换成 newLines。
 replaceRange : Int -> Int -> List a -> List a -> List a
@@ -78,7 +78,7 @@ applyFixes source findings =
           newSource = joinLines newLines
         in case parseSource "<lint>" newSource of
           ErrC e => err "parse failed after fix: ${diagText e}"
-          OkC ignored => OkC (count, newSource)
+          OkC _ignored => OkC (count, newSource)
 
 -- | 最多跑 `passes` 轮修复：每轮应用编辑、重新 lint，直到没有可应用的编辑或轮数用尽；任一
 -- 环节解析失败即整体报错。返回累计修复条数与最终源码。
