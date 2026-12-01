@@ -91,7 +91,7 @@ let v_dropEffHead_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u94 = Obj.obj (
 let v_weakenRow = (fun (dtb_u_u96 : t_Row) dtb_u_u98 -> (Obj.repr ((fun (dtb_u_u99 : t_EffUnit) -> (let dtb_u_u100 = Obj.obj (dtb_u_u98) in (dtb_u_u100 dtb_u_u99))))))
 
 # 208 "Base/Effect/Core.vuna"
-let v_weakenRow_u_udirect = (fun (t : t_Row) e _u_ueffTok -> (let dtb_u_u100 = Obj.obj (e) in (dtb_u_u100 _u_ueffTok)))
+let v_weakenRow_u_udirect = (fun (_u : t_Row) e _u_ueffTok -> (let dtb_u_u100 = Obj.obj (e) in (dtb_u_u100 _u_ueffTok)))
 
 # 217 "Base/Effect/Core.vuna"
 let v_raise = (fun dtb_u_u103 -> (let dtb_u_u104 = Obj.obj (dtb_u_u103) in (Obj.repr (dtb_u_u104))))
@@ -103,7 +103,7 @@ let v_raise_u_udirect = (fun mc0 _u_ueffTok -> (let dtb_u_u104 = Obj.obj (mc0) i
 let v_raiseTo = (fun (dtb_u_u105 : t_Row) dtb_u_u107 -> (Obj.repr ((fun (dtb_u_u108 : t_EffUnit) -> (let dtb_u_u109 = Obj.obj (dtb_u_u107) in (dtb_u_u109 dtb_u_u108))))))
 
 # 222 "Base/Effect/Core.vuna"
-let v_raiseTo_u_udirect = (fun (r : t_Row) e _u_ueffTok -> (let dtb_u_u109 = Obj.obj (e) in (dtb_u_u109 _u_ueffTok)))
+let v_raiseTo_u_udirect = (fun (_u : t_Row) e _u_ueffTok -> (let dtb_u_u109 = Obj.obj (e) in (dtb_u_u109 _u_ueffTok)))
 
 # 235 "Base/Effect/Core.vuna"
 let v_sendCoreId = (fun (dtb_u_u114 : string) (dtb_u_u115 : string) (dtb_u_u116 : int) (dtb_u_u117 : int) dtb_u_u118 -> (Obj.repr ((fun (dtb_u_u119 : t_EffUnit) -> ((((((fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v)))) dtb_u_u114) dtb_u_u115) dtb_u_u116) dtb_u_u117) dtb_u_u118)))))

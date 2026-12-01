@@ -138,27 +138,30 @@ let v_selectorSigType = (fun (r : t_SelectorRecord) (f : Frontend_dAst.t_Field) 
 # 194 "Vuna/Compiler/Loader/Selectors.vuna"
 let v_selectorSigDecl = (fun (r : t_SelectorRecord) (f : Frontend_dAst.t_Field) -> (Frontend_dAst.C_Decl_DSig ((f).Frontend_dAst.f_Field_fieldName, B_dData_dList.C_List_Nil, ((v_selectorSigType r) f), (f).Frontend_dAst.f_Field_fieldRef)))
 
-# 230 "Vuna/Compiler/Loader/Selectors.vuna"
+# 241 "Vuna/Compiler/Loader/Selectors.vuna"
 let v_selectorArgName = (fun (i : int) -> ("s" ^ (string_of_int i)))
 
+# 244 "Vuna/Compiler/Loader/Selectors.vuna"
+let v_selectorWildName = (fun (i : int) -> ("_s" ^ (string_of_int i)))
+
+# 229 "Vuna/Compiler/Loader/Selectors.vuna"
+let[@tail_mod_cons] rec v_selectorArgPatsRev = (fun (n : int) (selected : int) (ref : Frontend_dAst.t_NodeRef) -> (if (n <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ ((if ((n - 1) = selected) then (Frontend_dAst.C_Pat_PVar ((v_selectorArgName (n - 1)), ref)) else (Frontend_dAst.C_Pat_PVar ((v_selectorWildName (n - 1)), ref))), (((v_selectorArgPatsRev (n - 1)) selected) ref)))))
+
 # 226 "Vuna/Compiler/Loader/Selectors.vuna"
-let[@tail_mod_cons] rec v_selectorArgPatsRev = (fun (n : int) (ref : Frontend_dAst.t_NodeRef) -> (if (n <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ((v_selectorArgName (n - 1)), ref)), ((v_selectorArgPatsRev (n - 1)) ref)))))
+let v_selectorArgPats = (fun (n : int) (selected : int) (ref : Frontend_dAst.t_NodeRef) -> (B_dData_dList.v_reverse (((v_selectorArgPatsRev n) selected) ref)))
 
-# 223 "Vuna/Compiler/Loader/Selectors.vuna"
-let v_selectorArgPats = (fun (n : int) (ref : Frontend_dAst.t_NodeRef) -> (B_dData_dList.v_reverse ((v_selectorArgPatsRev n) ref)))
-
-# 236 "Vuna/Compiler/Loader/Selectors.vuna"
+# 250 "Vuna/Compiler/Loader/Selectors.vuna"
 let rec v_fieldIndexOfGo = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Field B_dData_dList.t_List) (mc2 : int) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__84, dtb__85) -> (if ((dtb__84).Frontend_dAst.f_Field_fieldName = mc0) then mc2 else (((v_fieldIndexOfGo mc0) dtb__85) (mc2 + 1)))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 233 "Vuna/Compiler/Loader/Selectors.vuna"
+# 247 "Vuna/Compiler/Loader/Selectors.vuna"
 let v_fieldIndexOf = (fun (name : string) (fields : Frontend_dAst.t_Field B_dData_dList.t_List) -> (((v_fieldIndexOfGo name) fields) 0))
 
 # 214 "Vuna/Compiler/Loader/Selectors.vuna"
-let v_selectorFunDecl = (fun (r : t_SelectorRecord) (f : Frontend_dAst.t_Field) -> (Frontend_dAst.C_Decl_DFun ((f).Frontend_dAst.f_Field_fieldName, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("p", (f).Frontend_dAst.f_Field_fieldRef)), B_dData_dList.C_List_Nil)), (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar ("p", (f).Frontend_dAst.f_Field_fieldRef)), (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = (Frontend_dAst.C_Pat_PCon ((r).f_SelectorRecord_srName, ((v_selectorArgPats (B_dData_dList.v_length (r).f_SelectorRecord_srFields)) (f).Frontend_dAst.f_Field_fieldRef), (f).Frontend_dAst.f_Field_fieldRef)); Frontend_dAst.f_Alt_altBody = (Frontend_dAst.C_Expr_EVar ((v_selectorArgName ((v_fieldIndexOf (f).Frontend_dAst.f_Field_fieldName) (r).f_SelectorRecord_srFields)), (f).Frontend_dAst.f_Field_fieldRef)); Frontend_dAst.f_Alt_altRef = (f).Frontend_dAst.f_Field_fieldRef }, B_dData_dList.C_List_Nil)), (f).Frontend_dAst.f_Field_fieldRef)), (f).Frontend_dAst.f_Field_fieldRef)))
+let v_selectorFunDecl = (fun (r : t_SelectorRecord) (f : Frontend_dAst.t_Field) -> (let idx = ((v_fieldIndexOf (f).Frontend_dAst.f_Field_fieldName) (r).f_SelectorRecord_srFields) in (Frontend_dAst.C_Decl_DFun ((f).Frontend_dAst.f_Field_fieldName, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("p", (f).Frontend_dAst.f_Field_fieldRef)), B_dData_dList.C_List_Nil)), (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar ("p", (f).Frontend_dAst.f_Field_fieldRef)), (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = (Frontend_dAst.C_Pat_PCon ((r).f_SelectorRecord_srName, (((v_selectorArgPats (B_dData_dList.v_length (r).f_SelectorRecord_srFields)) idx) (f).Frontend_dAst.f_Field_fieldRef), (f).Frontend_dAst.f_Field_fieldRef)); Frontend_dAst.f_Alt_altBody = (Frontend_dAst.C_Expr_EVar ((v_selectorArgName idx), (f).Frontend_dAst.f_Field_fieldRef)); Frontend_dAst.f_Alt_altRef = (f).Frontend_dAst.f_Field_fieldRef }, B_dData_dList.C_List_Nil)), (f).Frontend_dAst.f_Field_fieldRef)), (f).Frontend_dAst.f_Field_fieldRef))))
 
 # 168 "Vuna/Compiler/Loader/Selectors.vuna"
 let v_checkOneField = (fun (all : t_SelectorRecord B_dData_dList.t_List) (r : t_SelectorRecord) (f : Frontend_dAst.t_Field) (topNames : string B_dData_dList.t_List) -> (let fieldName = (f).Frontend_dAst.f_Field_fieldName in (let owners = ((v_fieldOwnerCount all) fieldName) in (let claims = ((v_fieldClaimCount all) fieldName) in (if (claims > 1) then ((((Base_dDiagnostics_dRn.v_rnAt2 (Frontend_dAst.v_nodeRefSpan (r).f_SelectorRecord_srRef)) (Base_dDiagnostics_dRn.C_RnErr_SelectorConflict (fieldName, ((v_ownersText all) fieldName)))) fieldName) ((v_ownersText all) fieldName)) else (if (if (owners > 1) then (claims = 0) else false) then ((((Base_dDiagnostics_dRn.v_rnAt2 (Frontend_dAst.v_nodeRefSpan (r).f_SelectorRecord_srRef)) (Base_dDiagnostics_dRn.C_RnErr_SelectorShared (fieldName, ((v_ownersText all) fieldName)))) fieldName) ((v_ownersText all) fieldName)) else (if (B_dData_dBool.v_not (((v_fieldNameSelected all) r) fieldName)) then (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) else (if ((B_dData_dList.v_memName fieldName) topNames) then ((((Base_dDiagnostics_dRn.v_rnAt2 (Frontend_dAst.v_nodeRefSpan (r).f_SelectorRecord_srRef)) (Base_dDiagnostics_dRn.C_RnErr_SelectorNameTaken (fieldName, (r).f_SelectorRecord_srName))) fieldName) (r).f_SelectorRecord_srName) else (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (((v_selectorSigDecl r) f), (B_dData_dList.C_List__x58__x58_ (((v_selectorFunDecl r) f), B_dData_dList.C_List_Nil))))))))))))))

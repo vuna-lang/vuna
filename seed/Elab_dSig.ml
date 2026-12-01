@@ -394,38 +394,63 @@ let rec v_definedNames = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) 
   | _ -> failwith "DT: impossible branch"
 ))
 
+# 457 "Vuna/Compiler/Elab/Sig.vuna"
+let v_declDefinedName = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
+  | Frontend_dAst.C_Decl_DTrait (dtb__283, dtb__284, dtb__285, dtb__286, dtb__287) -> (B_dData_dMaybe.C_Maybe_Just (dtb__283))
+  | Frontend_dAst.C_Decl_DRecord (dtb__288, dtb__289, dtb__290, dtb__291, dtb__292, dtb__293, dtb__294) -> (B_dData_dMaybe.C_Maybe_Just (dtb__288))
+  | Frontend_dAst.C_Decl_DData (dtb__295, dtb__296, dtb__297, dtb__298, dtb__299, dtb__300, dtb__301, dtb__302, dtb__303, dtb__304) -> (B_dData_dMaybe.C_Maybe_Just (dtb__295))
+  | Frontend_dAst.C_Decl_DExtern (dtb__305, dtb__306, dtb__307, dtb__308) -> (B_dData_dMaybe.C_Maybe_Just (dtb__305))
+  | Frontend_dAst.C_Decl_DAxiom (dtb__309, dtb__310, dtb__311) -> (B_dData_dMaybe.C_Maybe_Just (dtb__309))
+  | Frontend_dAst.C_Decl_DFun (dtb__312, dtb__313, dtb__314, dtb__315) -> (B_dData_dMaybe.C_Maybe_Just (dtb__312))
+  | _ -> B_dData_dMaybe.C_Maybe_Nothing
+))
+
+# 447 "Vuna/Compiler/Elab/Sig.vuna"
+let[@tail_mod_cons] rec v_definedNamesInFile = (fun (mc0 : (Frontend_dAst.t_Decl, Base_dSource.t_Span) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__316, dtb__317) -> (match dtb__316 with
+  | { B_dData_dPair.f_Pair_first = dtb__318; B_dData_dPair.f_Pair_second = dtb__319 } -> (if ((dtb__319).Base_dSource.f_Span_spanFile = mc1) then (match (v_declDefinedName dtb__318) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__320) -> (B_dData_dList.C_List__x58__x58_ (dtb__320, ((v_definedNamesInFile dtb__317) mc1)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_definedNamesInFile dtb__317) mc1)
+  | _ -> failwith "DT: impossible branch"
+) else ((v_definedNamesInFile dtb__317) mc1))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+  | _ -> failwith "DT: impossible branch"
+))
+
 # 120 "Vuna/Compiler/Elab/Sig.vuna"
 let v_ssLower = (fun (p : t_SigScan) -> (match p with
-  | { f_SigScan_ssLower = dtb__283; f_SigScan_ssArityList = dtb__284; f_SigScan_ssArgKindList = dtb__285 } -> dtb__283
+  | { f_SigScan_ssLower = dtb__321; f_SigScan_ssArityList = dtb__322; f_SigScan_ssArgKindList = dtb__323 } -> dtb__321
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 121 "Vuna/Compiler/Elab/Sig.vuna"
 let v_ssArityList = (fun (p : t_SigScan) -> (match p with
-  | { f_SigScan_ssLower = dtb__286; f_SigScan_ssArityList = dtb__287; f_SigScan_ssArgKindList = dtb__288 } -> dtb__287
+  | { f_SigScan_ssLower = dtb__324; f_SigScan_ssArityList = dtb__325; f_SigScan_ssArgKindList = dtb__326 } -> dtb__325
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 122 "Vuna/Compiler/Elab/Sig.vuna"
 let v_ssArgKindList = (fun (p : t_SigScan) -> (match p with
-  | { f_SigScan_ssLower = dtb__289; f_SigScan_ssArityList = dtb__290; f_SigScan_ssArgKindList = dtb__291 } -> dtb__291
+  | { f_SigScan_ssLower = dtb__327; f_SigScan_ssArityList = dtb__328; f_SigScan_ssArgKindList = dtb__329 } -> dtb__329
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 126 "Vuna/Compiler/Elab/Sig.vuna"
 let v_stLower = (fun (p : t_SigScanTbl) -> (match p with
-  | { f_SigScanTbl_stLower = dtb__292; f_SigScanTbl_stArity = dtb__293; f_SigScanTbl_stArgKind = dtb__294 } -> dtb__292
+  | { f_SigScanTbl_stLower = dtb__330; f_SigScanTbl_stArity = dtb__331; f_SigScanTbl_stArgKind = dtb__332 } -> dtb__330
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 127 "Vuna/Compiler/Elab/Sig.vuna"
 let v_stArity = (fun (p : t_SigScanTbl) -> (match p with
-  | { f_SigScanTbl_stLower = dtb__295; f_SigScanTbl_stArity = dtb__296; f_SigScanTbl_stArgKind = dtb__297 } -> dtb__296
+  | { f_SigScanTbl_stLower = dtb__333; f_SigScanTbl_stArity = dtb__334; f_SigScanTbl_stArgKind = dtb__335 } -> dtb__334
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 128 "Vuna/Compiler/Elab/Sig.vuna"
 let v_stArgKind = (fun (p : t_SigScanTbl) -> (match p with
-  | { f_SigScanTbl_stLower = dtb__298; f_SigScanTbl_stArity = dtb__299; f_SigScanTbl_stArgKind = dtb__300 } -> dtb__300
+  | { f_SigScanTbl_stLower = dtb__336; f_SigScanTbl_stArity = dtb__337; f_SigScanTbl_stArgKind = dtb__338 } -> dtb__338
   | _ -> failwith "DT: impossible branch"
 ))
