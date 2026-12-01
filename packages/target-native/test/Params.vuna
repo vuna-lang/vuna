@@ -9,6 +9,7 @@ import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Exit
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Target.Native.Params
 import Vuna.Target.Native.Range as Range
@@ -35,13 +36,13 @@ nB = mkIrBinderTyped 62 "n" IrTyInt
 loopArgs : List Ir
 loopArgs =
   [
-    IrRtApp "+" [IrVar sumB, IrVar accB],
-    IrRtApp "/" [IrRtApp "-" [IrVar accB, IrVar nB], IrInt 8],
-    IrRtApp "-" [IrVar nB, IrInt 1]
+    IrRtApp (RtC RtAdd) [IrVar sumB, IrVar accB],
+    IrRtApp (RtC RtDiv) [IrRtApp (RtC RtSub) [IrVar accB, IrVar nB], IrInt 8],
+    IrRtApp (RtC RtSub) [IrVar nB, IrInt 1]
   ]
 
 guard : Ir
-guard = IrRtApp "bi_le_int" [IrVar nB, IrInt 0]
+guard = IrRtApp (RtC RtLeInt) [IrVar nB, IrInt 0]
 
 loopDef : IrDef
 loopDef =
@@ -87,7 +88,7 @@ accRange : (Int, Int)
 accRange = Range.rangeOf env (IrVar accB)
 
 diffRange : (Int, Int)
-diffRange = Range.rangeOf env (IrRtApp "-" [IrVar accB, IrVar nB])
+diffRange = Range.rangeOf env (IrRtApp (RtC RtSub) [IrVar accB, IrVar nB])
 
 problems : List String
 problems =

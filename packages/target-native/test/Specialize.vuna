@@ -9,6 +9,7 @@ import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Base.Effect.Core
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Target.Native.Specialize
 import Base.Effect.Console
 import Base.Effect.Exit
@@ -38,13 +39,13 @@ yBinder : IrBinder
 yBinder = mkIrBinderTyped 31 "y" IrTyInt
 
 dblBody : Ir
-dblBody = IrRtApp "+" (IrVar dblBinder :: IrVar dblBinder :: [])
+dblBody = IrRtApp (RtC RtAdd) (IrVar dblBinder :: IrVar dblBinder :: [])
 
 openLamBody : Ir
-openLamBody = IrRtApp "+" (IrVar yBinder :: IrVar zBinder :: [])
+openLamBody = IrRtApp (RtC RtAdd) (IrVar yBinder :: IrVar zBinder :: [])
 
 closedLamBody : Ir
-closedLamBody = IrRtApp "+" (IrVar yBinder :: IrVar yBinder :: [])
+closedLamBody = IrRtApp (RtC RtAdd) (IrVar yBinder :: IrVar yBinder :: [])
 
 -- twice f x = f (f x)
 twiceDef : IrDef
@@ -137,7 +138,7 @@ applyNDef =
     3
     []
     Nothing
-    (IrLam [applyNBinder, nBinder, xBinder] Nothing (IrIf (IrRtApp "bi_le_int" (IrVar nBinder :: IrInt 0 :: [])) (IrVar xBinder) (IrTail (IrApp Nothing (IrApp Nothing (IrApp Nothing (IrGlobal "applyN") (IrVar applyNBinder)) (IrRtApp "-" (IrVar nBinder :: IrInt 1 :: []))) (IrApp Nothing (IrVar applyNBinder) (IrVar xBinder))))))
+    (IrLam [applyNBinder, nBinder, xBinder] Nothing (IrIf (IrRtApp (RtC RtLeInt) (IrVar nBinder :: IrInt 0 :: [])) (IrVar xBinder) (IrTail (IrApp Nothing (IrApp Nothing (IrApp Nothing (IrGlobal "applyN") (IrVar applyNBinder)) (IrRtApp (RtC RtSub) (IrVar nBinder :: IrInt 1 :: []))) (IrApp Nothing (IrVar applyNBinder) (IrVar xBinder))))))
     True
     False
     Nothing

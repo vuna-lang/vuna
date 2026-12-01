@@ -21,6 +21,7 @@ import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
 import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.Tail as Tail
 
@@ -93,15 +94,15 @@ affTermsSubset keep a = foldl (\acc, t => acc && memBinder (firstOf t) keep) Tru
 affOf : List IrBinder -> Ir -> Maybe Aff
 affOf params (IrInt k) = Just (affConstant k)
 affOf params (IrVar b) = if memBinder b params then Just (Aff [(b, 1)] 0) else Nothing
-affOf params (IrRtApp "+" args) =
+affOf params (IrRtApp (RtC RtAdd) args) =
   case args of
     [x, y] => affBin affAdd params x y
     _ => Nothing
-affOf params (IrRtApp "-" args) =
+affOf params (IrRtApp (RtC RtSub) args) =
   case args of
     [x, y] => affBin affSub params x y
     _ => Nothing
-affOf params (IrRtApp "*" args) =
+affOf params (IrRtApp (RtC RtMul) args) =
   case args of
     [IrInt k, y] => fmap (affScale k) (affOf params y)
     [x, IrInt k] => fmap (affScale k) (affOf params x)
@@ -139,14 +140,17 @@ termOf p =
     c = secondOf p
   in if c == 1 then
     IrVar b
-  else if c == 0 - 1 then IrRtApp "-" [IrInt 0, IrVar b] else IrRtApp "*" [IrVar b, IrInt c]
+  else if c == 0 - 1 then
+    IrRtApp (RtC RtSub) [IrInt 0, IrVar b]
+  else
+    IrRtApp (RtC RtMul) [IrVar b, IrInt c]
 
 foldAdd : List Ir -> Ir
 foldAdd [] = IrInt 0
 foldAdd (x :: rest) =
   case rest of
     [] => x
-    _ => foldl (\acc, y => IrRtApp "+" [acc, y]) x rest
+    _ => foldl (\acc, y => IrRtApp (RtC RtAdd) [acc, y]) x rest
 
 -- ---------------------------------------------------------------
 -- 类型与索引
@@ -522,7 +526,7 @@ selfCallArgsOf name arity ir =
 sumArgsOk : List IrBinder -> Int -> Int -> IrBinder -> IrBinder -> List Ir -> Bool
 sumArgsOk params accIdx countIdx pred accB args =
   case nthIr accIdx args of
-    Just (IrRtApp "natAdd" [IrVar a, IrVar k]) =>
+    Just (IrRtApp (RtC RtNatAdd) [IrVar a, IrVar k]) =>
       if sameBinder a accB && sameBinder k pred then
         case nthIr countIdx args of
           Just (IrVar k2) => sameBinder k2 pred && restOk accIdx countIdx 0 params args
@@ -612,13 +616,13 @@ buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt
         arity
         deps
         ty
-        (IrLam (intifyBinders bs) rt (IrTail (Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp "-" [IrVar ns.nsAccB, IrVar countB], IrVar countB])))
+        (IrLam (intifyBinders bs) rt (IrTail (Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB])))
         recOk
         False
         span
     slowInner = variantInner name slowName params ns False
     slowDef = IrDef slowName arity deps ty (IrLam bs rt slowInner) recOk False span
-    cond = IrRtApp "bi_le_int" [IrVar countB, IrInt natSumLimit]
+    cond = IrRtApp (RtC RtLeInt) [IrVar countB, IrInt natSumLimit]
     fastCall = Synthetic.applyAllIr (IrGlobal fastName) (map (\b => IrVar b) params)
     slowCall = Synthetic.applyAllIr (IrGlobal slowName) (map (\b => IrVar b) params)
     wrapper =
@@ -637,11 +641,11 @@ buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt
 fastLoopBody : String -> IrBinder -> IrBinder -> Ir
 fastLoopBody target sB nB =
   let
-    sNext = IrRtApp "+" [IrVar sB, IrVar nB]
-    nNext = IrRtApp "-" [IrVar nB, IrInt 1]
+    sNext = IrRtApp (RtC RtAdd) [IrVar sB, IrVar nB]
+    nNext = IrRtApp (RtC RtSub) [IrVar nB, IrInt 1]
   in IrIf
-    (IrRtApp "bi_le_int" [IrVar nB, IrInt 0])
-    (IrTail (IrRtApp "+" [IrVar sB, IrVar nB]))
+    (IrRtApp (RtC RtLeInt) [IrVar nB, IrInt 0])
+    (IrTail (IrRtApp (RtC RtAdd) [IrVar sB, IrVar nB]))
     (IrTail (Synthetic.applyAllIr (IrGlobal target) [sNext, nNext]))
 
 variantInner : String -> String -> List IrBinder -> NatSum -> Bool -> Ir
@@ -675,7 +679,7 @@ rewriteCall name target params ns fast ir =
 rewriteArgs : Int -> List IrBinder -> NatSum -> Bool -> List Ir -> List Ir
 rewriteArgs _ _ _ _ [] = []
 rewriteArgs i params ns fast (a :: rest) =
-  (if fast && i == ns.nsAccIdx then IrRtApp "+" [IrVar ns.nsAccB, IrVar ns.nsPred] else a)
+  (if fast && i == ns.nsAccIdx then IrRtApp (RtC RtAdd) [IrVar ns.nsAccB, IrVar ns.nsPred] else a)
     :: rewriteArgs (i + 1) params ns fast rest
 
 nthBinderDflt : Int -> List IrBinder -> IrBinder

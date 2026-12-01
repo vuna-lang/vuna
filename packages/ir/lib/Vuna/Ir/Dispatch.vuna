@@ -16,6 +16,7 @@ import Base.Data.List as List
 import Base.Data.Pair as Pair
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 
 -- | 派发入口的旧 arity → 整数 id 版的入口名。命中时在路由对后面插入两个 id 实参：
 -- `f a b rest…` → `fId a b (idOf a) (idOf b) rest…`。
@@ -56,7 +57,7 @@ argCount (_ :: rest) = 1 + argCount rest
 -- | 路由值 → id 实参：字面量折成常量，其余留运行时 `effectId`。
 dispatchIdArg : Ir -> Ir
 dispatchIdArg (IrStr s) = IrInt (dispatchIdOf s)
-dispatchIdArg e = IrRtApp dispatchIdIntrinsicName [e]
+dispatchIdArg e = IrRtApp (RtC RtEffectId) [e]
 
 -- | 一个应用脊的派发改写：旧 arity 命中时在路由对后面插入两个 id 实参。
 -- 只在**最外层**调用：子前缀（`f a` / `f a b`）不是调用点，不能按旧 arity 改写。
@@ -116,12 +117,12 @@ dispatch fuel e =
       IrRtApp sym args =>
         let
           args1 = dispatchList (fuel - 1) args
-        in if sym == dispatchIdIntrinsicName then
-          case args1 of
-            [IrStr s] => IrInt (dispatchIdOf s)
-            _ => IrRtApp sym args1
-        else
-          IrRtApp sym args1
+        in case sym of
+          RtC RtEffectId =>
+            case args1 of
+              [IrStr s] => IrInt (dispatchIdOf s)
+              _ => IrRtApp sym args1
+          _ => IrRtApp sym args1
 
 dispatchList : Int -> List Ir -> List Ir
 dispatchList fuel xs =

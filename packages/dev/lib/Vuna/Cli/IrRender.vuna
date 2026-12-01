@@ -9,6 +9,7 @@ import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 
 bNameText : IrBName -> String
 bNameText (IrBUser s) = s
@@ -116,8 +117,8 @@ renderIr fuel e =
       IrCtor fam ctor tys args => "(ctor " ++ fam ++ "." ++ ctor ++ " " ++ tyListText tys ++ " " ++ renderList (fuel - 1) args ++ ")"
       IrProj b fam f resTy => "(proj " ++ renderIr (fuel - 1) b ++ " " ++ fam ++ "." ++ f ++ ":" ++ tyTextMaybe resTy ++ ")"
       IrRecUpd b fam fs resTy => "(upd " ++ renderIr (fuel - 1) b ++ " " ++ fam ++ ":" ++ tyTextMaybe resTy ++ " " ++ renderFields (fuel - 1) fs ++ ")"
-      IrRt s => "rt:" ++ s
-      IrRtApp s args => "(rtapp " ++ s ++ " " ++ renderList (fuel - 1) args ++ ")"
+      IrRt s => "rt:" ++ irRtSymText s
+      IrRtApp s args => "(rtapp " ++ irRtSymText s ++ " " ++ renderList (fuel - 1) args ++ ")"
       IrCast cFrom cTo x => "(cast " ++ tyTextMaybe cFrom ++ "->" ++ tyTextMaybe cTo ++ " " ++ renderIr (fuel - 1) x ++ ")"
       IrInt n => "i" ++ strFromInt n
       IrStr s => "s:" ++ s

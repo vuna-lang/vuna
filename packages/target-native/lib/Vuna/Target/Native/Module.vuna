@@ -28,6 +28,7 @@ import Base.Data.String as String
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Common
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Kinds as Kinds
 import Vuna.Ir.Passes
 import Vuna.Ir.Cps
@@ -63,7 +64,7 @@ export data NRes a(..) : Type where
 
 -- | 零参别名的解析目标：运行时叶子，或另一个（有 arity 的）顶级定义。
 data AliasTarget : Type where
-  AliasRt : String -> AliasTarget
+  AliasRt : IrRtSym -> AliasTarget
   AliasGlobal : String -> AliasTarget
 
 -- | 调用点静态已知的被调用者。`KDirect` 走标准 ABI 直调（不需要闭包值）；
@@ -884,7 +885,7 @@ knownCalleeFuel fuel defs known ir =
   else
     case ir of
       IrGlobal name => globalCallee (fuel - 1) defs name
-      IrRt sym => rtLeafCallee sym
+      IrRt sym => rtLeafCallee (irRtSymText sym)
       IrLam bs _ _ =>
         let
           n = length (runtimeBinders bs)
@@ -948,7 +949,7 @@ globalCallee fuel defs name =
             Nothing => Nothing
             Just b =>
               case stripTail b of
-                IrRt sym => rtLeafCallee sym
+                IrRt sym => rtLeafCallee (irRtSymText sym)
                 IrGlobal g => if g == name then Nothing else globalCallee (fuel - 1) defs g
                 IrLam bs _ _ =>
                   let
@@ -1096,7 +1097,7 @@ nonRaxIn (r :: rest) = if sameReg r Rax then nonRaxIn rest else Just r
 -- | 表达式树里有没有「需要 rax 的常数除法」（非 2 的幂）。
 needsRax : Ir -> Bool
 needsRax (IrRtApp sym args) =
-  if sym == "/" then
+  if irRtSymText sym == "/" then
     case args of
       [_dividend, IrInt d] =>
         case divPlanOf d of
@@ -1160,11 +1161,11 @@ strInline st sym args =
 --   运行时函数的帧与实参槽往返。装盒先做（此时实参指针都在槽里，`alloc` 触发的 GC 安全），
 --   然后新对象只留在 `r10` 里；**之后不再有 call**，所以 `xmm` / `r10` 不需要是根。
 -- | 浮点调用的树内联入口：`IrRtApp` 的二元算子与 `IrApp (IrRt …)` 的一元算子都先试整树。
-floatTreeOf : FGen -> String -> List Ir -> Maybe (List Instr)
+floatTreeOf : FGen -> IrRtSym -> List Ir -> Maybe (List Instr)
 floatTreeOf st sym args =
-  if isFloatBin sym then
+  if isFloatBin (irRtSymText sym) then
     floatTreeInline st (IrRtApp sym args)
-  else if sym == "floatSqrt" || sym == "floatAbs" || sym == "floatFromInt" then
+  else if irRtSymText sym == "floatSqrt" || irRtSymText sym == "floatAbs" || irRtSymText sym == "floatFromInt" then
     case args of
       [a] => floatTreeInline st (IrApp Nothing (IrRt sym) a)
       _ => Nothing
@@ -1204,7 +1205,11 @@ floatTree st (x :: rest) ir =
       case poolLabelOf raw st.fgFloats of
         Just label => Just (x, [IXmmLoad x (OpRip label)], rest)
         Nothing => Nothing
-    IrRtApp sym args => if isFloatBin sym then floatTreeBin st (x :: rest) sym args else Nothing
+    IrRtApp sym args =>
+      if isFloatBin (irRtSymText sym) then
+        floatTreeBin st (x :: rest) (irRtSymText sym) args
+      else
+        Nothing
     IrApp _ f a => floatTreeApp st (x :: rest) f a
     IrIf c t e => floatTreeCond st (x :: rest) c t e
     IrVar _ => Nothing
@@ -1269,10 +1274,10 @@ floatTreeApp st pool f a =
 
 -- | 一元运行时符号的解析：直接是 `IrRt`，或零参别名（`abs = rt:floatAbs`）。
 floatLeafSymOf : FGen -> Ir -> Maybe String
-floatLeafSymOf _ (IrRt sym) = Just sym
+floatLeafSymOf _ (IrRt sym) = Just (irRtSymText sym)
 floatLeafSymOf st (IrGlobal name) =
   case aliasTargetOf 8 st.fgDefs name of
-    Just (AliasRt sym) => Just sym
+    Just (AliasRt sym) => Just (irRtSymText sym)
     _ => Nothing
 floatLeafSymOf _ _ = Nothing
 
@@ -1296,7 +1301,7 @@ floatTreeLeafApp _ [] _ _ = Nothing
 floatNonNegative : FGen -> Ir -> Bool
 floatNonNegative st (IrCast _ _ inner) = floatNonNegative st inner
 floatNonNegative st (IrTail inner) = floatNonNegative st inner
-floatNonNegative st (IrRtApp sym args) = floatNonNegLeaf st sym args
+floatNonNegative st (IrRtApp sym args) = floatNonNegLeaf st (irRtSymText sym) args
 floatNonNegative st (IrApp _ f a) =
   case floatLeafSymOf st f of
     Just sym => floatNonNegLeaf st sym [a]
@@ -1476,11 +1481,11 @@ normOf st (IrVar b) =
     Just slot => not (memInt slot st.fgDirtySlots)
     Nothing => False
 normOf st (IrRtApp sym args) =
-  if sym == "+" || sym == "-" || sym == "*" then
+  if irRtSymText sym == "+" || irRtSymText sym == "-" || irRtSymText sym == "*" then
     case args of
-      [x, y] => overflowFree sym (rangeOf st.fgRanges x) (rangeOf st.fgRanges y) && normOf st x && normOf st y
+      [x, y] => overflowFree (irRtSymText sym) (rangeOf st.fgRanges x) (rangeOf st.fgRanges y) && normOf st x && normOf st y
       _ => False
-  else if sym == "/" || sym == "bitAnd" || sym == "bitOr" || sym == "bitXor" || sym == "bitNot" then True else False
+  else if irRtSymText sym == "/" || irRtSymText sym == "bitAnd" || irRtSymText sym == "bitOr" || irRtSymText sym == "bitXor" || irRtSymText sym == "bitNot" then True else False
 normOf _ _ = False
 
 lastInstrOf : List Instr -> Maybe Instr
@@ -1639,7 +1644,7 @@ genScalarIntoW bud wrap st pool (IrCast from to inner) =
 -- 实参槽往返）。除法的操作数必须已 wrap、结果天然在范围内。`d = 0` / `d = -1` 仍走
 -- `rt_div`（除零 trap 与 `min_int / -1` 语义）。
 genScalarIntoW bud wrap st pool (IrRtApp sym args) =
-  if sym == "/" then
+  if irRtSymText sym == "/" then
     case args of
       [a, IrInt d] =>
         case divPlanOf d of
@@ -1647,9 +1652,9 @@ genScalarIntoW bud wrap st pool (IrRtApp sym args) =
           Nothing => Nothing
       _ => Nothing
   else
-    case scalarPlanOf sym of
+    case scalarPlanOf (irRtSymText sym) of
       Nothing => Nothing
-      Just plan => if length args /= irInlineArity sym then Nothing else genScalarOpW bud wrap st pool (firstOf plan) args
+      Just plan => if length args /= irInlineArity (irRtSymText sym) then Nothing else genScalarOpW bud wrap st pool (firstOf plan) args
 -- `if b then 1 else 0` 就是 b（0/1）；作为标量实参时直接取值的计划，父算子继续内联。
 genScalarIntoW bud wrap st pool (IrIf c t e) =
   case boolSelectModeOf t e of
@@ -1749,7 +1754,7 @@ genScalarOpW bud wrap st pool op args = genScalarOpGeneric bud wrap st pool op a
 -- | Nat 常量实参：字面量，或尚未折掉的 `natFromInt <literal>`。
 natConstOf : Ir -> Maybe Int
 natConstOf (IrInt n) = Just n
-natConstOf (IrRtApp "natFromInt" [IrInt n]) = Just (if n < 0 then 0 else n)
+natConstOf (IrRtApp (RtC RtNatFromInt) [IrInt n]) = Just (if n < 0 then 0 else n)
 natConstOf _ = Nothing
 
 natMulSmall : Int -> FGen -> List Reg -> Int -> Ir -> Maybe (Reg, List Instr, List Reg)
@@ -1998,6 +2003,13 @@ natAddBranch st [a, b] =
           in Just (instrs, secondOf lP)
 natAddBranch _ _ = Nothing
 
+-- | 擦除包装：`prim_erase` / `toObj` / `fromObj` 都是恒等。
+isEraseSym : IrRtSym -> Bool
+isEraseSym (RtC RtErase) = True
+isEraseSym (RtC RtPrimToObj) = True
+isEraseSym (RtC RtPrimFromObj) = True
+isEraseSym _ = False
+
 -- | 零参常量桩（调试 / 可观测性叶子）的内联值。
 scalarConstOf : String -> Maybe Int
 scalarConstOf sym =
@@ -2008,73 +2020,73 @@ scalarConstOf sym =
         ScalarConst n => Just n
         _ => Nothing
 
-genRtApp : Int -> FGen -> Bool -> String -> List Ir -> NRes (List Instr, FGen)
+genRtApp : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
 genRtApp fuel st isTail sym args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case sym of
-      "&&" => genBoolChain (fuel - 1) st args True
-      "||" => genBoolChain (fuel - 1) st args False
+      RtC RtAndThen => genBoolChain (fuel - 1) st args True
+      RtC RtOrElse => genBoolChain (fuel - 1) st args False
       _ =>
         case floatTreeOf st sym args of
           Just instrs => NOk (instrs, st)
           Nothing =>
-            case floatInline st sym args of
+            case floatInline st (irRtSymText sym) args of
               Just instrs => NOk (instrs, st)
               Nothing =>
-                case floatCmpInline st sym args of
+                case floatCmpInline st (irRtSymText sym) args of
                   Just instrs => NOk (instrs, st)
                   Nothing =>
-                    case strInline st sym args of
+                    case strInline st (irRtSymText sym) args of
                       Just p => NOk p
                       Nothing =>
-                        case genInlineRt st sym args of
+                        case genInlineRt st (irRtSymText sym) args of
                           Just p => NOk (firstOf p, secondOf p)
                           Nothing =>
-                            case nativeRtTarget sym of
-                              Nothing => unsupported "native target: runtime symbol `${sym}` is not supported yet"
-                              Just label => if length args /= irInlineArity sym then internal "runtime symbol arity mismatch: ${sym}" else if isTail then genTailCall (fuel - 1) st label args else genSaturatedCall (fuel - 1) st label args
+                            case nativeRtTarget (irRtSymText sym) of
+                              Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
+                              Just label => if length args /= irInlineArity (irRtSymText sym) then internal "runtime symbol arity mismatch: ${irRtSymText sym}" else if isTail then genTailCall (fuel - 1) st label args else genSaturatedCall (fuel - 1) st label args
 
 -- | `IrApp (IrRt sym) args`：运行时常量函数值的应用（`irInlineArity = 0` 的那些）。
 --   标量叶子先走内联选择；其余饱和走直调，部分/过度应用先求值成闭包再交给 `rt_apply`。
-genRtValueCall : Int -> FGen -> Bool -> String -> List Ir -> NRes (List Instr, FGen)
+genRtValueCall : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
 genRtValueCall fuel st isTail sym args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
-  else if length args /= rtValueArityOf sym then
+  else if length args /= rtValueArityOf (irRtSymText sym) then
     genApplyHead (fuel - 1) st isTail (IrRt sym) args
   else
     case floatTreeOf st sym args of
       -- 部分 / 过度应用：统一走闭包 + `rt_apply`（内联要求饱和）。
       Just instrs => NOk (instrs, st)
       Nothing =>
-        case floatInline st sym args of
+        case floatInline st (irRtSymText sym) args of
           Just instrs => NOk (instrs, st)
           Nothing =>
-            case floatCmpInline st sym args of
+            case floatCmpInline st (irRtSymText sym) args of
               Just instrs => NOk (instrs, st)
               Nothing =>
-                case strInline st sym args of
+                case strInline st (irRtSymText sym) args of
                   Just p => NOk p
                   Nothing => genRtValueCallFallback (fuel - 1) st isTail sym args
 
 -- | 值形态的剩余路径：标量选择 → 直调 → 部分 / 过度应用。
-genRtValueCallFallback : Int -> FGen -> Bool -> String -> List Ir -> NRes (List Instr, FGen)
+genRtValueCallFallback : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
 genRtValueCallFallback fuel st isTail sym args =
-  case floatCmpInline st sym args of
+  case floatCmpInline st (irRtSymText sym) args of
     Just instrs => NOk (instrs, st)
     Nothing =>
-      case genInlineRt st sym args of
+      case genInlineRt st (irRtSymText sym) args of
         Just p => NOk (firstOf p, secondOf p)
         Nothing =>
           let
-            arity = rtValueArityOf sym
+            arity = rtValueArityOf (irRtSymText sym)
           in if arity <= 0 then
             unsupported "native target: runtime function values are not supported yet"
           else if length args == arity then
-            case nativeRtTarget sym of
-              Nothing => unsupported "native target: runtime symbol `${sym}` is not supported yet"
+            case nativeRtTarget (irRtSymText sym) of
+              Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
               Just label => if isTail then genTailCall fuel st label args else genSaturatedCall fuel st label args
           else
             genApplyHead fuel st isTail (IrRt sym) args
@@ -2190,8 +2202,8 @@ boolSelectInstrs (BoolStep a) r = [IBinReg "xor" r (OpImm 1), IBinReg "add" r (O
 --   (装载+`cmp` 指令, 反向 `jcc`)。实参只接受字面量 / 槽变量（求值无副作用，
 --   也不产生新的 GC 点）。
 condBranch : FGen -> Ir -> Maybe (List Instr, String)
-condBranch st (IrRtApp sym [IrRtApp "-" [a, IrInt c], IrInt 0]) =
-  case branchInverse sym of
+condBranch st (IrRtApp sym [IrRtApp (RtC RtSub) [a, IrInt c], IrInt 0]) =
+  case branchInverse (irRtSymText sym) of
     Just inv =>
       if c >= 0 && firstOf (rangeOf st.fgRanges a) >= c then
         case atomOperand st a of
@@ -2201,7 +2213,7 @@ condBranch st (IrRtApp sym [IrRtApp "-" [a, IrInt c], IrInt 0]) =
         Nothing
     Nothing => Nothing
 condBranch st (IrRtApp sym args) =
-  case branchInverse sym of
+  case branchInverse (irRtSymText sym) of
     Just inv =>
       case args of
         [a, b] =>
@@ -2213,7 +2225,7 @@ condBranch st (IrRtApp sym args) =
             Nothing => Nothing
         _ => Nothing
     Nothing =>
-      case floatCmpInline st sym args of
+      case floatCmpInline st (irRtSymText sym) args of
         -- 浮点比较：原子实参直接装进 xmm0/xmm1，物化 0/1 后 `test` + `je`；
         -- 不调用运行时、不装箱（NaN 语义在 `Native.Select` 的序列里）。
         Just instrs => Just (append instrs [ITest Rax Rax], "je")
@@ -2291,10 +2303,10 @@ floatTreeCond : FGen -> List Int -> Ir -> Ir -> Ir -> Maybe (Int, List Instr, Li
 floatTreeCond st (x :: rest) c t e =
   case c of
     IrRtApp sym args =>
-      case floatCondMasked st x sym args t e of
+      case floatCondMasked st x (irRtSymText sym) args t e of
         Just instrs => Just (x, instrs, rest)
         Nothing =>
-          case floatCompareInstrsAt 4 5 sym of
+          case floatCompareInstrsAt 4 5 (irRtSymText sym) of
             Just tail =>
               case args of
                 [a, b] =>
@@ -2497,16 +2509,16 @@ genExprAt fuel st isTail ir =
       IrLam bs _ body => genLamValue (fuel - 1) st bs body
       IrRt sym =>
         let
-          arity = rtValueArityOf sym
-        in case nativeRtTarget sym of
-          Nothing => unsupported "native target: runtime symbol `${sym}` is not supported yet"
+          arity = rtValueArityOf (irRtSymText sym)
+        in case nativeRtTarget (irRtSymText sym) of
+          Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
           Just label =>
             if arity <= 0 then
-              case scalarConstOf sym of
+              case scalarConstOf (irRtSymText sym) of
                 Just n => NOk ([IMov (OpReg Rax) (OpImm n)], st)
                 Nothing => if isTail then NOk (tailCallSlotsInstrs label [], st) else NOk ([ICall label], st)
             else
-              genValueClosure st nativeRuntimeModule (nativeRtValueLabel sym) arity label
+              genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity label
       IrFloatLit raw => genFloatLit st raw
       IrEffThunk _family _ctor _unitTy arity prim => genEffThunk (fuel - 1) st arity prim
       IrTail inner => genExprAt (fuel - 1) st True inner
@@ -2580,16 +2592,18 @@ genApp fuel st isTail ir =
               rbs = runtimeBinders bs
             in if length args > 0 && length rbs == length args then genLamApp (fuel - 1) st isTail rbs args body else genApplyHead (fuel - 1) st isTail head args
           IrRt s =>
-            if s == irRtNatSucc then
-              case args of
-                [a] => genNatSuccCall (fuel - 1) st isTail a
-                _ => internal "Nat Succ must have exactly one argument"
-            else if s == "prim_erase" || s == "@vuna@prim@toObj" || s == "@vuna@prim@fromObj" then
-              case args of
-                [] => internal "prim_erase needs an argument"
-                x :: rest => genExprAt (fuel - 1) st isTail (Synthetic.applyAllIr x rest)
-            else
-              genRtValueCall (fuel - 1) st isTail s args
+            case s of
+              RtC RtIrNatSucc =>
+                case args of
+                  [a] => genNatSuccCall (fuel - 1) st isTail a
+                  _ => internal "Nat Succ must have exactly one argument"
+              _ =>
+                if isEraseSym s then
+                  case args of
+                    [] => internal "prim_erase needs an argument"
+                    x :: rest => genExprAt (fuel - 1) st isTail (Synthetic.applyAllIr x rest)
+                else
+                  genRtValueCall (fuel - 1) st isTail s args
           -- 动态 head：构造点已知（lambda / 顶层函数 / 运行时叶子 / 它们的部分应用）时
           -- 直接调用；其余求值成闭包后交给 `rt_apply`（饱和 / 部分 / 过度统一处理）。
           IrVar _ =>
@@ -2715,8 +2729,8 @@ switchOf (IrIf c t e) =
 switchOf _ = Nothing
 
 eqTag : Ir -> Maybe (IrBinder, Int)
-eqTag (IrRtApp "bi_eq_int" [IrVar v, IrInt k]) = Just (v, k)
-eqTag (IrRtApp "bi_eq_int" [IrInt k, IrVar v]) = Just (v, k)
+eqTag (IrRtApp (RtC RtEqInt) [IrVar v, IrInt k]) = Just (v, k)
+eqTag (IrRtApp (RtC RtEqInt) [IrInt k, IrVar v]) = Just (v, k)
 eqTag _ = Nothing
 
 switchCollect : IrBinder -> List (Int, Ir) -> Ir -> (List (Int, Ir), Ir)
@@ -3563,7 +3577,7 @@ resolveAliasStep fuel defs (ir@(IrApp _ _ _)) =
     IrGlobal name =>
       case Alias.irAliasTargetOf 8 defs name of
         Just (Alias.IrAliasRt sym) =>
-          if length args == irInlineArity sym then
+          if length args == irInlineArity (irRtSymText sym) then
             IrRtApp sym args
           else
             Synthetic.applyAllIr head args
@@ -3704,7 +3718,8 @@ defUsesThread : IrDef -> Bool
 defUsesThread d =
   case irDefBody d of
     Nothing => False
-    Just b => foldl (\a, p => a || memName (firstOf p) irRtThreadNames) False (irSymbolsOf b)
+    Just b =>
+      foldl (\a, p => a || memName (irRtSymText (firstOf p)) irRtThreadNames) False (irSymbolsOf b)
 
 defsUseThread : List IrDef -> Bool
 defsUseThread defs = foldl (\a, d => a || defUsesThread d) False defs
@@ -3913,8 +3928,8 @@ irMayAllocate (IrConcatMany _) = True
 irMayAllocate (IrEffThunk _ _ _ _ _) = True
 irMayAllocate (IrEffBind _ _ _) = True
 irMayAllocate (IrLam _ _ _) = True
-irMayAllocate (IrRt sym) = rtMayAllocate sym
-irMayAllocate (IrRtApp sym args) = rtMayAllocate sym || anyMayAllocate args
+irMayAllocate (IrRt sym) = rtMayAllocate (irRtSymText sym)
+irMayAllocate (IrRtApp sym args) = rtMayAllocate (irRtSymText sym) || anyMayAllocate args
 irMayAllocate (IrApp _ head arg) = appMayAllocate head || irMayAllocate arg
 irMayAllocate (IrLet _ scrut body) = irMayAllocate scrut || irMayAllocate body
 irMayAllocate (IrIf c t e) = irMayAllocate c || irMayAllocate t || irMayAllocate e
@@ -3928,7 +3943,7 @@ irMayAllocate _ = False
 
 appMayAllocate : Ir -> Bool
 appMayAllocate (IrGlobal _) = False
-appMayAllocate (IrRt sym) = rtMayAllocate sym
+appMayAllocate (IrRt sym) = rtMayAllocate (irRtSymText sym)
 appMayAllocate _ = True
 
 anyMayAllocate : List Ir -> Bool
@@ -4216,14 +4231,11 @@ initNeeds funcs live =
 -- 入口
 -- -----------------------------------------------------------
 entryShowKind : Ir -> Maybe String
-entryShowKind (IrRt s) =
-  case s of
-    "@ir@showInt" => Just "int"
-    "@ir@showNat" => Just "int"
-    "@ir@showBool" => Just "bool"
-    "@ir@showStr" => Just "str"
-    "@ir@showFloat" => Just "float"
-    _ => Nothing
+entryShowKind (IrRt (RtC RtIrShowInt)) = Just "int"
+entryShowKind (IrRt (RtC RtIrShowNat)) = Just "int"
+entryShowKind (IrRt (RtC RtIrShowBool)) = Just "bool"
+entryShowKind (IrRt (RtC RtIrShowStr)) = Just "str"
+entryShowKind (IrRt (RtC RtIrShowFloat)) = Just "float"
 entryShowKind _ = Nothing
 
 startFunc : Bool -> String -> String -> Maybe String -> List String -> List String -> InitNeeds -> NativeFunc

@@ -26,6 +26,7 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Layout as Layout
 
 -- ---------------------------------------------------------------
@@ -401,7 +402,7 @@ irKindOfValue decls defs env (IrRecUpd _ _ _ _) = Just KRef
 irKindOfValue decls defs env (IrProj _ _ _ resTy) = Just (irKindOfTy decls resTy)
 -- 运行时符号作为值（`IrRt sym`）是函数值 / 动作值，与它返回什么无关。
 irKindOfValue decls defs env (IrRt _) = Just KRef
-irKindOfValue decls defs env (IrRtApp sym _) = Just (irRtKindToValue (irRtKind sym))
+irKindOfValue decls defs env (IrRtApp sym _) = Just (irRtKindToValue (irRtKind (irRtSymText sym)))
 irKindOfValue decls defs env (IrCast _ to _) = Just (irKindOfTy decls to)
 irKindOfValue decls defs env (IrInt _) = Just KInt
 irKindOfValue decls defs env (IrStr _) = Just KStr

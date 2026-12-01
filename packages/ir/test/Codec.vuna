@@ -2,6 +2,7 @@
 import Base
 import Base.Effect.Core
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Compiler.Base.Source
 import Vuna.Ir.Codec
 import Base.Data.List as List
@@ -42,7 +43,7 @@ sampleIr =
   IrLet
     [mkIrBinder 1 "x", mkIrBinderErased]
     (IrCtor "Fam" "Ctor" (Just [IrTyInt]) [IrInt 3, IrStr "hi"])
-    (IrCase (Just IrTyInt) (Just IrTyStr) (IrVar (mkIrBinderTyped 1 "x" IrTyInt)) [IrAlt (Just (Pair "Fam" "Some")) [mkIrBinderArm 2 1] (IrGlobal "y"), IrAlt Nothing [] (IrRtApp "+" [IrInt 1, IrInt 2])])
+    (IrCase (Just IrTyInt) (Just IrTyStr) (IrVar (mkIrBinderTyped 1 "x" IrTyInt)) [IrAlt (Just (Pair "Fam" "Some")) [mkIrBinderArm 2 1] (IrGlobal "y"), IrAlt Nothing [] (IrRtApp (RtC RtAdd) [IrInt 1, IrInt 2])])
 
 sampleBody : Ir
 sampleBody =
@@ -55,7 +56,7 @@ richIr =
     "Rec"
     "MkRec"
     (Just [IrTyInt])
-    [sampleIr, sampleBody, IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt), IrRecUpd (IrGlobal "r") "Rec" [Pair "a" (IrInt 1)] (Just (IrTyData "Rec" [])), IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4), IrRt "Base.Effect.Core.runPure", IrFloatLit "1.5", IrConcatMany [IrStr "a", IrStr "b"], IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp "bi_add_int" [IrInt 1, IrInt 2]), IrEffBind "Eff" "BindEff" IrTyInt]
+    [sampleIr, sampleBody, IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt), IrRecUpd (IrGlobal "r") "Rec" [Pair "a" (IrInt 1)] (Just (IrTyData "Rec" [])), IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4), IrRt (RtC RtEffectId), IrFloatLit "1.5", IrConcatMany [IrStr "a", IrStr "b"], IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp (RtC RtNatAdd) [IrInt 1, IrInt 2]), IrEffBind "Eff" "BindEff" IrTyInt]
 
 sampleTyDecls : List IrTyDecl
 sampleTyDecls =

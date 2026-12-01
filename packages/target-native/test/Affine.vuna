@@ -4,6 +4,7 @@ import Base
 import Base.Data.List as List
 import Base.Effect.Core
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Target.Native.Affine
 import Base.Effect.Console
@@ -26,10 +27,10 @@ binderOf : Int -> String -> IrBinder
 binderOf n nm = IrBinder n (IrBUser nm) False (Just IrTyInt)
 
 add : Ir -> Ir -> Ir
-add a b = IrRtApp "+" [a, b]
+add a b = IrRtApp (RtC RtAdd) [a, b]
 
 sub : Ir -> Ir -> Ir
-sub a b = IrRtApp "-" [a, b]
+sub a b = IrRtApp (RtC RtSub) [a, b]
 
 -- ---------------------------------------------------------------
 -- wide 形状：step a b c ... n = if n<=0 then a+…+h else step (a+1) … (h+n) (n-1)
@@ -57,7 +58,7 @@ wideArgs =
     [add (IrVar (nthBinder 7 wideParams)) (IrVar (nthBinder 8 wideParams)), sub (IrVar (nthBinder 8 wideParams)) (IrInt 1)]
 
 wideCond : Ir
-wideCond = IrRtApp "bi_le_int" [IrVar (nthBinder 8 wideParams), IrInt 0]
+wideCond = IrRtApp (RtC RtLeInt) [IrVar (nthBinder 8 wideParams), IrInt 0]
 
 wideDef : IrDef
 wideDef =
@@ -199,7 +200,7 @@ rotDef =
     4
     []
     Nothing
-    (IrLam rotParams Nothing (IrIf (IrRtApp "bi_le_int" [IrVar (nthBinder 3 rotParams), IrInt 0]) (IrTail rotExit) (IrTail (Synthetic.applyAllIr (IrGlobal "rot") rotArgs))))
+    (IrLam rotParams Nothing (IrIf (IrRtApp (RtC RtLeInt) [IrVar (nthBinder 3 rotParams), IrInt 0]) (IrTail rotExit) (IrTail (Synthetic.applyAllIr (IrGlobal "rot") rotArgs))))
     True
     False
     Nothing
@@ -241,7 +242,7 @@ sumDef =
     2
     []
     Nothing
-    (IrLam sumParams Nothing (IrIf (IrRtApp "bi_le_int" [IrVar (nthBinder 1 sumParams), IrInt 0]) (IrTail (IrVar (nthBinder 0 sumParams))) (IrTail (Synthetic.applyAllIr (IrGlobal "sum") [add (IrVar (nthBinder 0 sumParams)) (sub (IrVar (nthBinder 1 sumParams)) (IrInt 1)), sub (IrVar (nthBinder 1 sumParams)) (IrInt 1)]))))
+    (IrLam sumParams Nothing (IrIf (IrRtApp (RtC RtLeInt) [IrVar (nthBinder 1 sumParams), IrInt 0]) (IrTail (IrVar (nthBinder 0 sumParams))) (IrTail (Synthetic.applyAllIr (IrGlobal "sum") [add (IrVar (nthBinder 0 sumParams)) (sub (IrVar (nthBinder 1 sumParams)) (IrInt 1)), sub (IrVar (nthBinder 1 sumParams)) (IrInt 1)]))))
     True
     False
     Nothing
@@ -291,7 +292,7 @@ natSuccAlt =
   IrAlt
     Nothing
     [natKB]
-    (IrTail (Synthetic.applyAllIr (IrGlobal "nloop") [IrRtApp "natAdd" [IrVar natAccB, IrVar natKB], IrVar natKB]))
+    (IrTail (Synthetic.applyAllIr (IrGlobal "nloop") [IrRtApp (RtC RtNatAdd) [IrVar natAccB, IrVar natKB], IrVar natKB]))
 
 natZeroAlt : IrAlt
 natZeroAlt = IrAlt Nothing [] (IrTail (IrVar natAccB))

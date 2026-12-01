@@ -15,6 +15,7 @@ import Base.Container.HashMap as HashMap
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.Runtime
+import Vuna.Ir.Sym
 import Vuna.Compiler.Base.Common
 
 -- | 单元级校验：定义名唯一、分组自洽（每个依赖要么在更早的组、要么在同组）、
@@ -65,22 +66,19 @@ firstMissingDep nameTbl visible self (dep :: rest) =
   else
     firstMissingDep nameTbl visible self rest
 
--- | 每个运行时符号都必须在 `Ir.Runtime` 契约里；饱和应用还必须与 `irInlineArity` 一致。
+-- | 饱和应用的实参个数必须与 `irInlineArity` 一致；符号本身由 `IrRtSym` 类型保证闭合。
 -- 违反即编译器 bug（内部错），不是用户面诊断。
-checkSymbolRefs : List (String, Maybe Int) -> Check Int
+checkSymbolRefs : List (IrRtSym, Maybe Int) -> Check Int
 checkSymbolRefs [] = OkC 0
 checkSymbolRefs (p :: rest) =
-  case irRtLookup (firstOf p) of
-    Nothing => icInternal "IR references an undeclared runtime symbol: `${firstOf p}`"
-    Just _ =>
-      case secondOf p of
-        Nothing => checkSymbolRefs rest
-        Just n =>
-          if n > 0 && irInlineArity (firstOf p) == n then
-            checkSymbolRefs rest
-          else
-            icInternal
-              "IR saturated runtime symbol `${firstOf p}` has the wrong arity (${strFromInt n})"
+  case secondOf p of
+    Nothing => checkSymbolRefs rest
+    Just n =>
+      if n > 0 && irInlineArity (irRtSymText (firstOf p)) == n then
+        checkSymbolRefs rest
+      else
+        icInternal
+          "IR saturated runtime symbol `${irRtSymText (firstOf p)}` has the wrong arity (${strFromInt n})"
 
 -- | 程序级校验：单元级校验 + 入口引用的 main 必须在本单元定义里。
 export validateProgram : IrProgram -> Check Int

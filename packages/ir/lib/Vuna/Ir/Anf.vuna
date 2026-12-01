@@ -15,6 +15,7 @@ import Base.Data.Pair as Pair
 import Base.Data.Result as Result
 import Base.Data.String as String
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 
 record Anf where
   anfLets : List (IrBinder, Ir)
@@ -129,7 +130,7 @@ anf fuel next e =
           b = anf (fuel - 1) next base
           p = anfFields (fuel - 1) b.anfNext fields
         in mkAnf (append b.anfLets p.anfLets) (IrRecUpd b.anfExpr family p.anfValues resTy) p.anfNext
-      IrRtApp "prim_erase" args =>
+      IrRtApp (RtC RtErase) args =>
         case args of
           -- 擦除包装是恒等（首实参即被擦的值，其余照常应用）：直接透传，避免把尾位置的
           -- 调用绑成 let（否则机器自递归/续延转移拿不到 return_call）。
@@ -145,7 +146,7 @@ anf fuel next e =
           bScrut = bindSimple s.anfNext s.anfLets s.anfExpr
           b = anf (fuel - 1) bScrut.boundNext body
         in mkAnf bScrut.boundLets (IrLet bs bScrut.boundExpr (letsIn b.anfLets b.anfExpr)) b.anfNext
-      IrApp _ (IrRt "prim_erase") x => anf (fuel - 1) next x
+      IrApp _ (IrRt (RtC RtErase)) x => anf (fuel - 1) next x
       IrApp _ _ _ =>
         let
           p = spineOfIr e

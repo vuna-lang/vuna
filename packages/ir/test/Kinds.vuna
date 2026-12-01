@@ -11,6 +11,7 @@ import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Exit
 import Vuna.Ir.Kinds
+import Vuna.Ir.Sym
 import Vuna.Ir.Model
 
 main : Eff [ConsoleOp, ExitOp] String
@@ -96,7 +97,7 @@ rtChecks =
       KInt
       (Just (irRtKindToValue (irRtKind "@vuna@prim_eff_print"))),
     checkKind "rt unknown" KSymbol (Just (irRtKindToValue (irRtKind "no_such_symbol"))),
-    checkKind "rt value is ref" KRef (irKindOfValue [] [] [] (IrRt "natAdd"))
+    checkKind "rt value is ref" KRef (irKindOfValue [] [] [] (IrRt (RtC RtNatAdd)))
   ]
 
 valueChecks : List String

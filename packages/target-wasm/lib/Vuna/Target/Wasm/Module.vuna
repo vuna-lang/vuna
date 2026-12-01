@@ -20,6 +20,7 @@ import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Analysis
 import Vuna.Ir.Passes
 import Vuna.Ir.Cps
@@ -458,19 +459,21 @@ genGlobalRef fuel st name =
 -- | 运行时符号作为值：`RtValue` 直接内联；`RtFunc` eta 展开成闭包。
 -- | 运行时符号被拒绝时的文案：线程原语是**明确非目标**（wasm 没有 OS 线程/共享内存），
 -- 其余是当前尚未实现的缺口。
-rtUnsupportedMsg : String -> String
+rtUnsupportedMsg : IrRtSym -> String
 rtUnsupportedMsg sym =
-  if irRtSupports "wasm" sym then
-    "wasm target: runtime symbol `${sym}` is not supported yet"
+  let
+    name = irRtSymText sym
+  in if irRtSupports "wasm" sym then
+    "wasm target: runtime symbol `${name}` is not supported yet"
   else
-    "wasm target: runtime symbol `${sym}` is not supported by this target (multithreading is only available on ocaml and native)"
+    "wasm target: runtime symbol `${name}` is not supported by this target (multithreading is only available on ocaml and native)"
 
-genRtValue : Int -> GenState -> String -> Result (List Instr, GenState)
+genRtValue : Int -> GenState -> IrRtSym -> Result (List Instr, GenState)
 genRtValue fuel st sym =
   if fuel <= 0 then
     Err "wasm codegen fuel exhausted"
   else
-    case rtImplOf sym of
+    case rtImplOf (irRtSymText sym) of
       RtValue instrs => Ok (instrs, st)
       RtUnsupported => Err (rtUnsupportedMsg sym)
       RtFunc n _ =>
@@ -584,7 +587,7 @@ genApp fuel st ir =
                   _ => genApplyValue (fuel - 1) st head args
               _ => genApplyValue (fuel - 1) st head args
           IrRt s =>
-            if s == "prim_erase" then
+            if irRtSymText s == "prim_erase" then
               case args of
                 [] => Err "prim_erase needs an argument"
                 x :: rest => genExpr (fuel - 1) st (Synthetic.applyAllIr x rest)
@@ -649,7 +652,10 @@ genGlobalCall fuel st name args =
             -- 零参定义多半是 η-收缩后的别名（`plus = natAdd`）：沿别名链解析到运行时叶子
             -- 或有参定义，直接调用，不要走「读全局 + 逐参 rt_apply」。
             Just (Alias.IrAliasGlobal g) => genGlobalCall (fuel - 1) st g args
-            Just (Alias.IrAliasRt sym) => if aliasLeafArity sym == argc then genArgsThen (fuel - 1) st args (if st.gsTail then IReturnCall (aliasLeafName sym) else ICall (aliasLeafName sym)) else fallbackGlobalRef (fuel - 1) st name args
+            Just (Alias.IrAliasRt sym) =>
+              let
+                leaf = irRtSymText sym
+              in if aliasLeafArity leaf == argc then genArgsThen (fuel - 1) st args (if st.gsTail then IReturnCall (aliasLeafName leaf) else ICall (aliasLeafName leaf)) else fallbackGlobalRef (fuel - 1) st name args
             Nothing => fallbackGlobalRef (fuel - 1) st name args
         else if argc == arity then
           case defIntAbiOf st name of
@@ -825,20 +831,20 @@ genArgsThen fuel st (a :: rest) k =
           Err e => Err e
           Ok q => Ok (append (firstOf p) (firstOf q), secondOf q)
 
-genRtApp : Int -> GenState -> String -> List Ir -> Result (List Instr, GenState)
+genRtApp : Int -> GenState -> IrRtSym -> List Ir -> Result (List Instr, GenState)
 genRtApp fuel st sym args =
   if fuel <= 0 then
     Err "wasm codegen fuel exhausted"
-  else if sym == "prim_erase" then
+  else if irRtSymText sym == "prim_erase" then
     case args of
       -- 擦除包装是恒等：直接生成被包住的表达式，才能保留尾位置（否则会被当成
       -- 实参用 noTail 生成，机器自递归/续延转移就退化成普通调用）。
       [] => Err "prim_erase needs an argument"
       x :: rest => genExpr (fuel - 1) st (Synthetic.applyAllIr x rest)
   else
-    case rtImplOf sym of
+    case rtImplOf (irRtSymText sym) of
       RtUnsupported => Err (rtUnsupportedMsg sym)
-      RtValue instrs => if listLengthB args == 0 then Ok (instrs, st) else Err "wasm target: runtime value `${sym}` applied to arguments"
+      RtValue instrs => if listLengthB args == 0 then Ok (instrs, st) else Err "wasm target: runtime value `${irRtSymText sym}` applied to arguments"
       RtFunc n name =>
         let
           argc = listLengthB args
@@ -1801,14 +1807,11 @@ genDefsInits fuel st (d :: rest) =
           Ok q => Ok (append (firstOf p) (firstOf q), secondOf q)
 
 entryShowFunc : Ir -> Maybe String
-entryShowFunc (IrRt s) =
-  case s of
-    "@ir@showInt" => Just "$rt_strFromInt"
-    "@ir@showNat" => Just "$rt_strFromInt"
-    "@ir@showBool" => Just "$rt_showBool"
-    "@ir@showStr" => Just "$rt_showStr"
-    "@ir@showFloat" => Just (watFuncNameOf floatRenderName)
-    _ => Nothing
+entryShowFunc (IrRt (RtC RtIrShowInt)) = Just "$rt_strFromInt"
+entryShowFunc (IrRt (RtC RtIrShowNat)) = Just "$rt_strFromInt"
+entryShowFunc (IrRt (RtC RtIrShowBool)) = Just "$rt_showBool"
+entryShowFunc (IrRt (RtC RtIrShowStr)) = Just "$rt_showStr"
+entryShowFunc (IrRt (RtC RtIrShowFloat)) = Just (watFuncNameOf floatRenderName)
 entryShowFunc _ = Nothing
 
 genStartBody : Int -> GenState -> Maybe IrEntry -> List IrDef -> Bool -> Result (List Instr, GenState)
@@ -1972,8 +1975,8 @@ irUsesSyms fuel syms ir =
       IrCtor _ _ _ args => anyIrSym fuel syms args
       IrProj b _ _ _ => irUsesSyms (fuel - 1) syms b
       IrRecUpd b _ fields _ => if irUsesSyms (fuel - 1) syms b then True else fieldSym fuel syms fields
-      IrRt name => memName name syms
-      IrRtApp name args => if memName name syms then True else anyIrSym fuel syms args
+      IrRt name => memName (irRtSymText name) syms
+      IrRtApp name args => if memName (irRtSymText name) syms then True else anyIrSym fuel syms args
       IrCast _ _ e => irUsesSyms (fuel - 1) syms e
       IrInt _ => False
       IrStr _ => False
@@ -2097,8 +2100,8 @@ abortSend textName op =
     dead = mkIrBinder (Synthetic.backendBinderId 301) "hostDead"
     msg =
       IrConcatMany [IrStr "vuna: ", IrApp Nothing (IrGlobal textName) (opFieldOf op), IrStr "\n"]
-    eprinted = IrRtApp "@vuna@prim_eff_eprint" [msg]
-    exited = IrRtApp "@vuna@prim_eff_exit" [IrInt 1]
+    eprinted = IrRtApp (RtC RtPrimEffEprint) [msg]
+    exited = IrRtApp (RtC RtPrimEffExit) [IrInt 1]
   in IrCtor
     irEffTypeName
     irEffMkCtor
@@ -2321,7 +2324,7 @@ buildWith program printResult dump =
         handlerSeeds = irEntryHandlersOf e
         ordered =
           case irEntryShowOf e of
-            IrRt "@ir@showFloat" =>
+            IrRt (RtC RtIrShowFloat) =>
               reachableDefs
                 (append machineSeedRoots (append [irEntryMainOf e, floatRenderName] (append runSeeds handlerSeeds)))
                 defs
