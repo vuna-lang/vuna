@@ -211,6 +211,7 @@ check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次�
 | `VUNA_NATIVE_GC_NOPROMOTE=1` | 年轻代回收不晋升（存活块保持年轻代） | 判定缺陷是否依赖「老代 + 卡片覆盖」 |
 | `VUNA_NATIVE_GC_CARDS_ALL=1` | 年轻代回收把每段所有卡片区间都当根扫（minor 变 O(mapped)） | 判定卡片覆盖是否漏了区间 |
 | `VUNA_NATIVE_GC_MIN` / `_MEM_LIMIT` | 阈值 / 硬上限 | 形状对照 |
+| `VUNA_NATIVE_GC_PACE` | 年轻代节奏的移位量：阈值里 `mapped >> n` 那一档，缺省 1，`0` = 关 | 回收频率对照 |
 
 诊断开关的代价只在打开时付（都是回收路径上的一个 `.bss` 判读），默认关闭；三个「判决」
 开关的用途是分离症状来源，**不能**当成修好的证据（见 §3.1 的负结果表）。
@@ -276,8 +277,27 @@ L0c 之后 live 已经很小，标记占总 GC 的 38% 里大部分是 full 的�
 | 段回收（保守版，已落地） | 零存活段（非初始段、非当前 bump 段、非大块独占段）`madvise(MADV_DONTNEED)`：页还给内核，**仍留在 `rt_segs` / 索引 / 空闲链** | RSS 901 MB vs 964 MB（-6.5%）、peak live 334 vs 360 MB；`mapped` 与 sweep 耗时不变（页回来时换成零页，块头读成 0 ⇒ 下次 sweep 直接跳段尾） |
 | 段回收（摘链版，未通过） | 同上并摘出 `rt_segs` / `rt_seg_idx`，让 sweep 不再走它 | 默认阈值下 `check packages/base` 立刻崩（SIGSEGV / `impossible branch` / OCaml 侧 `Invalid_argument`）。崩点未收敛：摘掉段之后保守扫描从旧字指进去，`gc_try` 与 sweep 的判据不是同一套 |
 | 段级年轻代回收 | 段头加一个「本段自上次回收以来产出 / 复用的块数」（复用块按**它自己的段**计数），年轻代回收只扫计数非 0 的段 | 实测 -24% minor，总收益≈0（gh#312）；与段回收 / 空块合并合判 |
+| 回收节奏（已落地） | 年轻代阈值从 `live` 改成 `max(live, mapped / 2)`，`mapped / 2` 封顶 `nativeMemSlackBytes`（256 MiB） | 回收次数 1516 → **337**、GC 累计 13.1–14.3 s → **7.6–9.1 s**、墙钟 -20%、RSS +1.2%（见下） |
 | 尺寸类序号缓存进块头 | 死块回收不再用 `shl` 循环重算类序号 | sweep 常数 |
 | full 触发反馈 | 用「上次 full 后 live 是否下降」代替 `promoted × 2 > threshold` | full:minor 比从 35:100 降到 ~10:120 |
+
+**回收节奏已落地**（`VUNA_NATIVE_GC_PACE`，缺省 1）。minor 的清扫是 O(mapped)（逐块头走全堆，
+见 §1），而阈值只跟 `live` 走：`live` 在低谷掉到 30 MB 时，每分配 30 MB 就要把 300–900 MB 的
+块头走一遍，扫/分配比到 10× 以上。阈值改成 `max(live, mapped >> pace)`（`mapped >> pace`
+封顶 `nativeMemSlackBytes`）之后，扫/分配比落在 2–4×。读数（`check packages/compiler`，
+两个二进制同窗口交替三轮，宿主 loadavg 约 10，墙钟绝对值整体偏高）：
+
+| 量 | 只跟 `live`（改动前） | `max(live, mapped / 2)` |
+| --- | --- | --- |
+| 回收次数 | 1516（minor 1347 / full 169） | **337（minor 299 / full 38）** |
+| GC 累计 | 13.1–14.3 s | **7.6–9.1 s（约 -38%）** |
+| 墙钟 | 48.9–60.0 s | **39.5–46.4 s** |
+| CPU（user + sys） | 74.9–86.0 s | **54.2–62.0 s** |
+| maxrss | 880 MB | 891 MB（+1.2%） |
+
+为什么封顶在 256 MiB：再放大只是把垃圾留在堆里。同一条件下不封顶的 `mapped / 2`
+（`check packages/compiler`：mapped 900 MB 时阈值 450 MB）RSS 涨到 1.36 GB，GC 只再省 1 s。
+低于封顶时 `mapped / 2` 会跟着堆一起缩（20 MB 的堆 → 10 MB 间隔），所以小程序的 RSS 不变。
 
 **块合并已实测否决**（这一行留作负结果）：把相邻空块合成 2 的幂大块后，`check packages/compiler`
 从 34 s / 948 MB / live 358 MB 变成 **87 s / 13.4 GB / live 558 MB**（mapped 14 GB）。
@@ -318,6 +338,9 @@ RSS 降 6.5%，但**GC 累计反而涨 1.3 s**：`madvise` 让页回来时换零
 | L0c ✅ | 表示层三处：变体按自身 arity 分配、分配点清零尺寸类尾部槽位、阈值统一 `max(GC_MIN, live, 栈跨度)`（§2.1） | 探针 32/32、parity 92/92、`bench/programs --check` 无劣化（`fail=0`）；`compiler` 78 s → 32 s、末次 live 2.34 GB → 168 MB、RSS 4.9 GB → 890 MB |
 | L1 ✅ | 段分片并行清扫 + 常驻 worker（`GC_WORKERS`，缺省核数）+ 每 worker 私有按类空闲链 | `compiler` 的 GC 12.0 s → 6.8 s（-43%）、墙钟持平（并行只摊掉 1/3 的墙钟，见 §5.1）；`bench/programs --check` 无劣化（段数 < 2×worker 自动串行） |
 | L2 | **段回收优先**（空块合并已实测否决，见 §5.2）、段级年轻代回收 / 类序号缓存 / full 触发反馈 | `mapped/live` ≤1.3×（当前 107 MB / 16 MB ≈ 6.5×，见下）；`toolchain` ≤55 s |
+
+L2 的第一项先落成**回收节奏**（§5.2）：清扫是 O(mapped)，所以阈值必须跟着 `mapped`
+走而不是只跟 `live`，这一条把 GC 砍掉约四成、墙钟 -20%，代价是 RSS +1.2%。
 
 L1 的清扫并行已经落地（§5.1），但**它只是把清扫时间摊到多核，没有减少 `mapped`**：
 GC 6.8 s、墙钟基本不动、RSS 反而 +14%。第一位杠杆仍是 L2 的「段回收」——把空段整段摘出，

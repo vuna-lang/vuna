@@ -118,6 +118,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 | `VUNA_NATIVE_STACK_MB` | `512`（线程栈 `64`） | 自带栈容量（MiB）：启动时 mmap 的私有匿名区，与进程栈的 `RLIMIT_STACK` 无关；`MAP_NORESERVE`，RSS 只随实际递归深度增长。`0` = 不切换、沿用进程栈；mmap 失败也回落进程栈。子线程栈同一口径，下限 1 MiB |
 | `VUNA_NATIVE_MEM_LIMIT` | 自动：`max(1 GiB, 2 × live + 256 MiB)`，每次回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后 `live + 本次` 仍超限才 `memory limit exceeded` + exit 2。缺省只升不降——固定的 1 GiB 在 live 见顶后会让每次分配都触发一次整堆回收（死锁）；显式设置时是硬上限，`0` = 不限 |
 | `VUNA_NATIVE_GC_MIN` | `1048576`（1 MiB） | 回收阈值的下限（也是新堆段的最小尺寸）：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`（年轻代与整堆同一口径） |
+| `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关（只看 `live`） |
 | `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=<次数> live=<字节> alloc=<自上次 GC 起的分配字节> cards=<本次扫过的脏卡片数> gen=<minor 或 full> span=<本次扫的栈字节> segs=<段数> mapped=<段区总字节> objs=<live 对象数> gcus=<累计回收微秒>`（`objs` 由清扫顺带计数；`segs` / `mapped` 在诊断时遍历段表；`gcus` 含这一次 write） |
 | `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收（小夹具），`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 在 `[N-N/8, N]` 内抖动（大包探针），`0` = 关闭。采样模式停用阈值触发（只有采样点与显式 `MEM_LIMIT` 压线会回收）；年轻代 / 整堆仍按计数轮换。抓漏根与漏屏障的调试开关，不是运行模式 |
 | `VUNA_NATIVE_GC_WORKERS` | `sched_getaffinity` 的核数（上限 64） | 并行清扫的 worker 数（`1` = 串行，与改动前逐条相同）。worker 在入口 `init_tcb` 之后常驻，每个一条 1 MiB mmap 栈（最低页护栏）；回收时主线程是 0 号分片，其余按 `segIdx % n == wid` 分片扫段。段数 < 2×worker 时自动走串行（派发一次唤醒 + 逐格等待不划算）。`0`/非法值按 1 处理。
