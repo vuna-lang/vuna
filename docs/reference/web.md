@@ -112,7 +112,7 @@ myapp/.vuna-web/bin/myapp tcp:127.0.0.1:8080
 `packages/web-cli`（包名 `vuna-web-cli`，二进制同名）是生态层的编排工具，不属产品 CLI：
 
 - **职责**：读应用包上下文 → 生成适配包（`main = Web.Main.main App.app`）→ 调
-  `Driver.CompilerCli.runCompilerCliFor "vuna-web-cli" ["build", adapter, ...]`（与 `vuna build`
+  `Driver.CompilerCli.runCompilerCliFor "vuna-web-cli" ["build", adapter, ...]`（与 `vuna pack`
   同一条构建链）→ 把产物改名成应用名。
 - **不写第二套 codegen**：编译、split、缓存、目标选择全部复用编译器包；它只做编排。
 - **依赖来源**：适配包的 `vuna-base` / `vuna-web` 取**应用自己依赖图里的实例**（模块根名 →

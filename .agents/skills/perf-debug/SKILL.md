@@ -11,7 +11,7 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
 
 ## 什么时候用
 
-- `vuna check <pkg>` / `vuna build` / `vuna fmt --check` / 测试章节明显变慢或打超时；
+- `vuna check <pkg>` / `vuna pack` / `vuna fmt --check` / 测试章节明显变慢或打超时；
 - 迁移/精化器改动后，怀疑新路径引入 n² 或指数级重算；
 - 准备声明「性能已修好」之前（必须有增长率表，不能只给一次全量读数）。
 
@@ -135,7 +135,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
    （可执行包 + `[export]` 常见；实测入口漏 import 两个导出模块时冷 `check packages/compiler` 跑
    **两遍**、各约 11–12 s）；出现 `check-lib-skip covered=N` 说明第二遍已被省掉。
 2. **再区分精化 / 发射**：`check` = 精化 + codegen 自检（擦除/分组/文本生成后丢弃文本）；
-   `build --no-compile` = 完整 split 落盘；完整 `build` 才到 `ocamlopt`。
+   `pack --no-compile` = 完整 split 落盘；完整 `build` 才到 `ocamlopt`。
 3. **只在能完成的最大档**上二分：缩入口（更小包/更小 N），不要等大 case。
 4. 找死循环式重算，重点五类：
    1. **同一子表达式在 `case` 各分支各写一次**：精化逐分支展开 ⇒ 分支数相乘，指数
@@ -196,7 +196,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
   实测每轮 27–33 s 不收敛），这是**设计如此**，不是 bug。
 - **签名/告警不变式的验收方式**：这类「只改容器不改语义」的优化，除了增长率表，还要
   用 `check --warnings` 对比旧/新二进制的**逐字节输出**，以及整仓
-  `build --no-compile` 的 `diff -r`（本轮的四处改动两者都通过）。
+  `pack --no-compile` 的 `diff -r`（本轮的四处改动两者都通过）。
 - `nix run .#vuna-run-tests` 默认用**测试专用根** `~/.vuna/test-store`（suite 会故意截断
   store 里的对象，不能与开发缓存共用）。要量冷读数就直接
   `VUNA_PKG_STATE=$(mktemp -d) ./result/bin/vuna dev suite test/suite.toml`。

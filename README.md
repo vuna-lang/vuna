@@ -40,7 +40,7 @@ nix run .#vuna -- compile hello.vuna hello-out   # 逐模块 .ml + build.sh 写�
 sh hello-out/build.sh hello && ./hello-out/hello # -> 7
 
 # 包模式：入口 main : Eff [] a，构建产出 DIR/bin/<包名>
-nix run .#vuna -- build examples/multi         # 现成的多包示例（根包 + greet + base 依赖）
+nix run .#vuna -- pack examples/multi          # 现成的多包示例（根包 + greet + base 依赖）
 examples/multi/.output/bin/multi               # -> hi hi hi|n2 n1（--out 可覆盖输出目录）
 nix run .#vuna -- check examples/multi         # 包级类型检查
 nix run .#vuna -- test examples/multi          # 纯 String/Int/Bool 走核心求值；main : Eff [] ... 走 compile+运行
@@ -78,19 +78,20 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 | 工具 | 作用 |
 | --- | --- |
 | `vuna-seed` | stage 0：从多文件种子 `seed/`（`seed/build.sh` + ocamlopt）构建的种子编译器 |
-| `vuna-compiler` | stage 1 编译器（从 `packages/compiler/` 做 DT 逐模块 codegen + ocamlopt）：`compile/check/build` |
+| `vuna-compiler` | stage 1 编译器（从 `packages/compiler/` 做 DT 逐模块 codegen + ocamlopt）：`compile/check/build/pack` |
 | `vuna` | 产品 CLI：工具链 + 编译器命令（in-process 调用 compiler 库） |
 
-自举链：`seed/` →（`seed/build.sh` + ocamlopt）→ `vuna-seed` →（`build --no-compile --out s1 compiler`）
-→ stage1 →（`build --no-compile --out s2 compiler`）→ 两级文件集逐字节相等即 fixed point；
-stage1 的 `vuna-compiler build .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/bootstrap.md)。
+自举链：`seed/` →（`seed/build.sh` + ocamlopt）→ `vuna-seed` →（`pack --no-compile --out s1 compiler`）
+→ stage1 →（`pack --no-compile --out s2 compiler`）→ 两级文件集逐字节相等即 fixed point；
+stage1 的 `vuna-compiler pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/bootstrap.md)。
 
 命令一览（每个命令都必须显式书写，不再支持“无子命令 = compile”的旧式回退）：
 
 ```console
 vuna compile [--no-print] (<entry.vuna> | <package-dir>) OUTDIR  # 逐模块 codegen 到目录；成功静默
 vuna check (<entry.vuna> | <package-dir>)
-vuna build [--no-compile] [--out DIR] [PKG-DIR]  # 默认 `<PKG-DIR>/.output`；跑 build.sh → 输出目录/bin/<包名>
+vuna build [--release] [--continue-on-error] (<entry.vuna> | <package-dir>)  # 构建包的 Core 库（写接口 / Core 对象），不跑 codegen / 链接
+vuna pack [--no-compile] [--out DIR] [PKG-DIR]  # 默认 `<PKG-DIR>/.output`；跑 build.sh → 输出目录/bin/<包名>
 vuna lint [--fix] [--format text|json|github|sarif] [PATH]...
 vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 test/*.vuna（main : String 空串通过）
 vuna run [DIR] [--package NAME] [--no-build] [--release] [-- ARGS...]    # 增量 build + 执行 .output/bin/<包名>
@@ -106,7 +107,7 @@ vuna help, -h
 
 `vuna-compiler` 是同一套编译器命令的独立 CLI（seed 的来源），参数与 `vuna` 的同名命令一致。
 `vuna` 的编译命令直接调用 `Vuna.Compiler.Driver.CompilerCli` 的库实现（in-process 调库，不
-fork `vuna-compiler`）；`vuna build` 在 codegen 后执行生成的 `build.sh`（经受限进程执行内建
+fork `vuna-compiler`）；`vuna pack` 在 codegen 后执行生成的 `build.sh`（经受限进程执行内建
 `Process.runIn` → 内部 `@vuna@prim_eff_runIn` 调 `ocamlopt`）产出 `DIR/bin/<包名>`，无额外运行时依赖。
 
 **包上下文是唯一的加载语义**：每个源文件向上找最近的 `vuna.toml`（该包 + 依赖闭包解析

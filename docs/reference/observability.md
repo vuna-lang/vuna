@@ -229,7 +229,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 - `OUTDIR/vuna-symbols.json`：由 **`vuna dev obs symbols [--out FILE] [OUTDIR]`** 从 split 产物
   的 `.ml` **纯文本抽取**生成（不需要 DWARF、不需要编译）：
   `{schema:"vuna-symbols 1","defs":[{"ocaml","unit","file","line"}]}`，给无 DWARF 场景做
-  符号映射（`perf script` 后处理 / 外部采样器）。`compile` / `build` 本身**不写**这个文件
+  符号映射（`perf script` 后处理 / 外部采样器）。`compile` / `pack` 本身**不写**这个文件
   （产物目录里的 `.ml` 是唯一输入；抽取规则见 §7 `symbols`）。
 
 ## 6. 成本纪律
@@ -370,7 +370,7 @@ vuna dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
   - `pid` **保留原值**（不重编号）；`member` = 元数据 `exec` 的 basename（缺 `exec` 用 pid），
     非首份 trace 的每个事件加 `args.member`（同一值），pid 撞车（不同机器同 pid）也能区分；
   - `--out` 省略 → stdout；输出无时间戳、键序固定 ⇒ 同一组输入两次 merge 逐字节一致。
-- `symbols`：从 `OUTDIR`（缺省 `.output`，即 `vuna build` 默认产物目录；或 `--out DIR` 给的
+- `symbols`：从 `OUTDIR`（缺省 `.output`，即 `vuna pack` 默认产物目录；或 `--out DIR` 给的
   目录）的 split 产物 `.ml` **纯文本抽取**符号表，不依赖 DWARF、不需要编译。实现：
   `Vuna.Obs.Symbols`。抽取规则：
   - 只认**行首**的 `# <line> "<file>"` 指令，且只认**紧接其后**的第一条绑定行（中间隔了
@@ -471,7 +471,7 @@ vuna dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
   排布，不依赖输入行序。
 - **`merge` 不做逐事件混排**（上面 §7 已说明）：不同机器的 `ts` 基准不可比；合并产物是
   「合法 trace + 分组边界」，跨机器比较请分别 `summarize --json` 再比。
-- **`symbols` 不读 DWARF、不跑 `build --no-compile` 的编译步骤**：直接扫产物目录里的 `.ml`，
+- **`symbols` 不读 DWARF、不跑 `pack --no-compile` 的编译步骤**：直接扫产物目录里的 `.ml`，
   因此对任何能产出 split `.ml` 的目录都适用（含未知的旧产物）。
 - **`serve --cdp` 的 profile 与 `convert --to cpuprofile` 逐字节等价**：两者都走
   `Vuna.Obs.Convert.cpuProfileOf`（一个构造点，不写第二套）。`startTime`/`endTime` 来自
@@ -495,7 +495,7 @@ vuna dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 | `nix/checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `dtp_obs_counter/mark/span` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |
 | `checks.eff-boundary` | 新增探针全部走隐藏原语（`runPure` 基线仍为空） |
 | 手动（`obs serve --cdp` 原生 WS） | 起 `vuna dev obs serve --cdp tcp:127.0.0.1:0 TRACE`，用 WS 客户端连：`Runtime.getIsolateId` / `Profiler.enable` / `Profiler.start` / `Profiler.stop` 都有合法响应、`profile.samples` 数 == trace 的 `vuna.sample.cpu` 数、未知方法回 `-32601`、同一 trace 两次 stop 的 profile JSON 逐字节一致、无 cpu 采样的 trace 在 stop 上回 `-32000` 且进程退出码 1、参数错误退出码 2；`node packages/cli/test/corpus/obs-cdp/ws-client.mjs` 独立算 `Sec-WebSocket-Accept` 并断言 `/json/version`、`/json/list`、握手、`Profiler.*`、ping/pong。**不进 `nix flake check`**（需要 Node + 端口，沙箱不保证） |
-| 手动（本批，`obs convert/render/merge/symbols`） | 同一 trace 两次 `convert --to cpuprofile\|speedscope\|folded\|jsonl` 的 md5 相同；`--to jsonl` 产物过 `validate`；两次 `render --out` 的 HTML md5 相同且 `grep -c 'https?://'` = 0；`merge` 两份 trace 的产物过 `validate`；`symbols` 对 `build --no-compile --out` 的 compiler 产物抽出的 def 数 > 1000、两次运行 md5 相同。**不进 `nix flake check`**（需要 split 产物，成本高）；suite 覆盖见下一行 |
+| 手动（本批，`obs convert/render/merge/symbols`） | 同一 trace 两次 `convert --to cpuprofile\|speedscope\|folded\|jsonl` 的 md5 相同；`--to jsonl` 产物过 `validate`；两次 `render --out` 的 HTML md5 相同且 `grep -c 'https?://'` = 0；`merge` 两份 trace 的产物过 `validate`；`symbols` 对 `pack --no-compile --out` 的 compiler 产物抽出的 def 数 > 1000、两次运行 md5 相同。**不进 `nix flake check`**（需要 split 产物，成本高）；suite 覆盖见下一行 |
 | `checks.vuna-metrics` + `nix/checks/data/codegen.baseline` | `#line` 后按实测重标定（`bytes`/`lines`/`maxline`/`letrec` 精确基线） |
 | suite `107_observability.steps` | 关闭零输出、`log!` 文本行（`VUNA_LOG=debug`，带 scope）与 `mark!` 结构化事件各自独立、`validate` 拒绝倒挂、`#line` 包相对 + 产物可跑、DWARF 指向 `.vuna`、回栈落到 `.vuna` 行、`VUNA_OBS=3` 的 cpu/mem 采样、`summarize --json` 单行、非 OCaml 后端的桩与 thunk 透传、`convert`/`render` 的确定性 |
 | suite `108_obs_cdp.steps` | `vuna dev obs serve --cdp`：就绪行、六条 CDP 请求（WS 文本帧）、`getIsolateId`=trace pid、`profile.samples`==cpu 采样数、未知方法 `-32601`、跨进程 profile 逐字节一致、与 `convert --to cpuprofile` 逐字节等价、`-32000`+退出码 1、参数错误退出码 2、unix socket 清理；有 Node 时再验原生 WS 端点（独立算 `Sec-WebSocket-Accept`）+ `/json/version` `/json/list` + `Profiler.*` + ping/pong（无 Node 打印 SKIP） |

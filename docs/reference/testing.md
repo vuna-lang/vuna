@@ -109,7 +109,7 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 - `--matrix <分类>` 精确筛选，`--filter layer:pure|effect` 按层次筛选；每个 case 自动带
   `layer:<层次>` 与 `matrix:<分类>` 两个 tag。
 - 跨后端 golden：夹具写进 case 私有包目录（`app/Main.vuna` + 指向 base 的 `vuna.toml`），
-  对每个目标 `build --target` 后执行；wasm 走 `node wasm-host/run.mjs ... --dir <case-dir>`
+  对每个目标 `pack --target` 后执行；wasm 走 `node wasm-host/run.mjs ... --dir <case-dir>`
   （WASI preopen），native 直接跑静态产物，三者都以 case 私有目录为 cwd，FS 用例不污染源码树。
 - 期望文件按目标覆盖：`<base>.<backend>.out` 优先，否则共享 `<base>.out`——共享期望即三端
   差分。没有 `--backend` 时只跑 ocaml；`effect-*` 分类即使只跑 ocaml 也走私有包目录。
@@ -253,7 +253,7 @@ end:
 | §44n | `pmEnv` 包级环境指纹：改 `vuna.toml`（不进模块源哈希）⇒ `iface-reject=own-env`，重算后收敛 |
 | §44o | 镜像模式内容寻址 + 孤儿 GC：实现变化产生新 token 文件，过期 token 在 60s 窗口外被删 |
 | §44p | `meOrigin` 隔离：LSP 冷启动写回标 `tool`，命令行 check 拒绝（`iface-reject=tool-origin`），下一次整包写回归 `pkg` |
-| §44q | 闭合判定的 binder 深度口径：含 record-update（`TRecUpd.body` 在 `tele` 之下）的最小包，冷/热缓存的 check audit 都必须 exit 0；`build --no-compile` 另断言 `iface-audit subject=compile`（摘要 codegen vs 全量 codegen） |
+| §44q | 闭合判定的 binder 深度口径：含 record-update（`TRecUpd.body` 在 `tele` 之下）的最小包，冷/热缓存的 check audit 都必须 exit 0；`pack --no-compile` 另断言 `iface-audit subject=compile`（摘要 codegen vs 全量 codegen） |
 
 基础开关：`VUNA_IFACE_AUDIT=1`（同一进程跑摘要 + 全量、逐字节比较、不一致即失败且不落盘）、
 `VUNA_IFACE_SELFTEST=1`（写侧载荷自证：写前逐个模块重算 `hashOfIface` 并与记录值比对，

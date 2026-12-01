@@ -173,7 +173,7 @@ Content-Length: <字节数>\r\n
   干净模块；枚举顺序不保证拓扑序，单遍会连锁误判）。缺一个模块的接口只跳过它自己，不让整组
   作废。每个请求还会对本包干净模块做 stat/内容校验，外部改同包模块后同一进程下次请求即失效。
 - **会话要求 iface 与当前编译器 tag 匹配**：换了编译器二进制后旧 iface 失配，`vuna check <pkg>`
-  / `vuna build` 用同一个二进制跑一次即可恢复；失配时观测里能看到
+  / `vuna pack` 用同一个二进制跑一次即可恢复；失配时观测里能看到
   `vuna.tool.iface.miss.<模块>` 与 `vuna.lsp.session.unavailable`。
 - **取消**：`$/cancelRequest` 记 id（上限 64），派发前发现已取消就直接回 `-32800`
   （RequestCancelled），不执行。阻塞式读 stdin 下无法打断**已开始**的精化。
