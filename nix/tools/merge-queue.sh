@@ -5,7 +5,7 @@
 #   nix/tools/merge-queue.sh status [branch]
 #   nix/tools/merge-queue.sh enqueue <pr> [--jump]
 #   nix/tools/merge-queue.sh dequeue <pr>
-#   nix/tools/merge-queue.sh wait <pr> [timeout-seconds] [interval-seconds]
+#   nix/tools/merge-queue.sh wait [<pr|branch>] [timeout-seconds] [interval-seconds]
 #   nix/tools/merge-queue.sh arm <pr>
 #   nix/tools/merge-queue.sh disarm <pr>
 #   nix/tools/merge-queue.sh sweep [--dry-run] [<pr>...]
@@ -18,7 +18,9 @@
 # wait 只读轮询，遇到**无法自行推进**的状态立即退出，避免后台守候永不结束：
 #   0 已合并 / 1 关闭未合并 / 2 冲突 / 3 检查失败 / 4 changes requested
 #   5 被移出合并队列 / 6 draft / 7 未 arm（宽限期后）/ 8 hold 标签 / 124 超时
-# 不 rebase、不 force push、不改分支；BEHIND 与 pending checks 继续等。
+# 不 rebase、不 force push、不改分支；BEHIND 与 pending checks 继续等；
+# 被取消 / 跳过的检查视为等待重跑，只有真实失败才以 3 退出。
+# 目标省略时取当前分支，也可以直接给分支名（内部解析成 PR 号）。
 # agent 用它在后台守候，不要另写 sleep 循环。
 # shellcheck disable=SC2016
 set -euo pipefail
@@ -30,8 +32,8 @@ usage: merge-queue.sh <command> [args]
   status [branch]            查看队列（默认 main）
   enqueue <pr> [--jump]      手动入队；--jump 插到队首（会重建后面的组）
   dequeue <pr>               移出队列
-  wait <pr> [timeout] [interval]
-                             守候到合并或无法推进的状态；默认 1800 秒、10 秒轮询
+  wait [<pr|branch>] [timeout] [interval]
+                             守候到合并或无法推进的状态；默认当前分支、1800 秒、10 秒轮询
                              退出码 0/1/2/3/4/5/6/7/8/124（见文件头）
   arm <pr>                   arm auto-merge
   disarm <pr>                关闭 auto-merge
@@ -77,13 +79,49 @@ pr_state() {
           mergeable
           reviewDecision
           mergeCommit { oid }
-          commits(last:1) { nodes { commit { statusCheckRollup { state } } } }
+          commits(last:1) {
+            nodes {
+              commit {
+                statusCheckRollup {
+                  state
+                  contexts(first:100) {
+                    nodes {
+                      __typename
+                      ... on CheckRun { name conclusion status }
+                      ... on StatusContext { context state }
+                    }
+                  }
+                }
+              }
+            }
+          }
           labels(first:50) { nodes { name } }
           autoMergeRequest { mergeMethod }
           mergeQueueEntry { position state estimatedTimeToMerge }
         }
       }
     }'
+}
+
+# 把 wait 的目标归一成 PR 号：纯数字原样返回；否则当分支名解析，省略时取当前分支。
+resolve_pr() {
+  local ref="${1:-}" number
+  if [ -z "$ref" ]; then
+    ref=$(git branch --show-current 2>/dev/null || true)
+    [ -n "$ref" ] || { echo "merge-queue: 当前是 detached HEAD，请显式给出 PR 号或分支" >&2; exit 1; }
+  fi
+  case "$ref" in
+    '' | *[!0-9]*) ;;
+    *) echo "$ref"; return 0 ;;
+  esac
+  number=$(gh pr view "$ref" --repo "$repo" --json number --jq .number 2>/dev/null || true)
+  case "$number" in
+    '' | *[!0-9]*)
+      echo "merge-queue: 分支 $ref 没有对应的 open PR" >&2
+      exit 1
+      ;;
+  esac
+  echo "$number"
 }
 
 # 把 PR 加入队列；成功输出 position / state。已在队列视为成功。
@@ -243,11 +281,12 @@ case "$cmd" in
     ;;
 
   wait)
-    pr="${1:-}"
-    require_number "$pr"
-    timeout="${2:-1800}"
+    target="${1:-}"
+    if [ $# -gt 0 ]; then shift; fi
+    pr=$(resolve_pr "$target")
+    timeout="${1:-1800}"
     require_number "$timeout"
-    interval="${3:-10}"
+    interval="${2:-10}"
     require_number "$interval"
     arm_grace="${PR_WATCH_ARM_GRACE:-60}"
     require_number "$arm_grace"
@@ -286,6 +325,17 @@ case "$cmd" in
       mergeable=$(jq -r '.data.repository.pullRequest.mergeable // "UNKNOWN"' <<<"$json")
       review=$(jq -r '.data.repository.pullRequest.reviewDecision // "NONE"' <<<"$json")
       checks=$(jq -r '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.state // "NONE"' <<<"$json")
+      failed=$(jq -r '
+        [ .data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[]?
+          | if .__typename == "CheckRun"
+            then select(.conclusion != null and .conclusion != "SUCCESS"
+                        and .conclusion != "NEUTRAL" and .conclusion != "SKIPPED"
+                        and .conclusion != "CANCELLED")
+                 | "\(.name)=\(.conclusion)"
+            else select(.state != "SUCCESS" and .state != "PENDING")
+                 | "\(.context)=\(.state)"
+            end
+        ] | join(", ")' <<<"$json")
       in_queue=$(jq -r '.data.repository.pullRequest.isInMergeQueue // false' <<<"$json")
       armed=$(jq -r 'if .data.repository.pullRequest.autoMergeRequest == null then "false" else "true" end' <<<"$json")
       draft=$(jq -r '.data.repository.pullRequest.isDraft // false' <<<"$json")
@@ -297,12 +347,19 @@ case "$cmd" in
         "$(date -u +%H:%M:%S)" "$pr" "$state" "$merge_state" "$checks" "$review" "$armed" "$in_queue" "$pos" "$eta"
 
       # 无法自行推进的状态：立即退出，让调用方（agent）能继续。
+      transient_checks=false
       [ -n "$holds" ] && finish 8 "PR #$pr 带 hold 标签（${holds}）：解除后再守候"
       [ "$draft" = "true" ] && finish 6 "PR #$pr 是 draft：转 ready for review 后再守候"
-      [ "$mergeable" = "CONFLICTING" ] && finish 2 "PR #$pr 与 main 冲突：需要人工 rebase"
-      [ "$merge_state" = "DIRTY" ] && finish 2 "PR #$pr 与 main 冲突（DIRTY）：需要人工 rebase"
+      [ "$mergeable" = "CONFLICTING" ] && finish 2 "PR #$pr 与 main 冲突：git fetch origin && git rebase origin/main 解冲突后 push --force-with-lease"
+      [ "$merge_state" = "DIRTY" ] && finish 2 "PR #$pr 与 main 冲突（DIRTY）：git fetch origin && git rebase origin/main 解冲突后 push --force-with-lease"
       case "$checks" in
-        FAILURE | ERROR) finish 3 "PR #$pr 有检查失败：修好后重新 arm" ;;
+        FAILURE | ERROR)
+          if [ -n "$failed" ]; then
+            finish 3 "PR #$pr 有检查失败（${failed}）：修好后重新 arm"
+          fi
+          # 取消/跳过通常是被新事件取代，等重跑；真实失败才退出。
+          transient_checks=true
+          ;;
       esac
       [ "$review" = "CHANGES_REQUESTED" ] && finish 4 "PR #$pr 被要求修改：处理后重新 arm"
       if [ "$was_queued" = "true" ] && [ "$in_queue" != "true" ]; then
@@ -320,7 +377,9 @@ case "$cmd" in
         arm_deadline=""
       fi
 
-      if [ "$merge_state" = "BEHIND" ]; then
+      if [ "$transient_checks" = true ]; then
+        note "检查失败但都是取消/跳过：等待重跑"
+      elif [ "$merge_state" = "BEHIND" ]; then
         note "落后 main：合并队列会在最新 main 上重跑，不需要 rebase"
       elif [ "$merge_state" = "UNSTABLE" ]; then
         note "有非必需检查未通过：等待必需检查结果"
