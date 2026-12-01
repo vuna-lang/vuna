@@ -152,10 +152,10 @@ CLI 开关：`--error-format=short|human|json|sarif|github`、`--with-sources`�
 stdout 恰好输出一份文档（成员子进程不各打一份）；成员 manifest 的 `[diagnostics]`
 不能覆盖命令行显式格式。
 
-`vuna check <file.vuna>` 支持两类文件：无 `module` 头的入口文件（按入口语义，含
-`--continue-on-error` 恢复）；带 `module` 头的库模块（按 `Pkg.contextForFile` 的包上下文
-单模块精化，与编辑器打开该文件同一条链，告警只报本文件；包入口文件仍按入口报
-`LD_ModuleHeaderInEntryFile`，与包级 check 一致）。
+`vuna check <file.vuna>` 支持两类文件：入口文件（包入口路径 `<pkg>/app/Main.vuna`，
+或没有 `module` 头的文件；按入口语义，含 `--continue-on-error` 恢复；包入口允许
+`module Main where`，名字必须匹配）；带 `module` 头的库模块（按 `Pkg.contextForFile` 的
+包上下文单模块精化，与编辑器打开该文件同一条链，告警只报本文件）。
 
 JSON 字段是机器契约：`code/severity/phase/category/message/labels[]/fields[]`；
 `fields` 当前包含 `expected`/`found`（类型不匹配/解析期望）、`name`/`candidates`（覆盖性缺失构造子）、`effect`（未处理效应）、`note`（洞目标/元变量归属）、`call`/`quantity`/

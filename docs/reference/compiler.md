@@ -217,8 +217,9 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 - `Pkg.contextForFile` / `contextForDir` 给出唯一 `PackageContext`（最近 manifest + 依赖
   闭包；无 manifest 为 base-only）；
 - `Loader.Flatten.loadProject` / `loadProjectModules` / `loadProjectSource` 解析 import 图并
-  flatten（内部名字带模块前缀；ad-hoc 单文件自动注入 `Prelude`，包内模块按该包 manifest 的
-  `implicit-prelude` 决定），随后 `Loader.Expand`
+  flatten（内部名字带模块前缀；包入口按路径得到 `Main`、`main` 保持裸名，匿名 ad-hoc 单文件
+  没有前缀；自动注入 `Prelude`，包内模块按该包 manifest 的 `implicit-prelude` 决定），随后
+  `Loader.Expand`
   在名字解析前展开内置宏；
 - `Loader.Resolve` 的内建 arity / prelude 放行、`Elab.Prelude` 的签名全部来自
   `Vuna.Compiler.Base.Intrinsics`；没有 manifest 能力/特权/信任检查；

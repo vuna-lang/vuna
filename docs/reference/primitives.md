@@ -62,7 +62,8 @@
   `Base.Data.List`，所以裸名可用）。类型位置按 `resolveTypeName` 判定：`Int` / `String` /
   `Type` / `->` 等是内建，其余（含 `Bool`）查导出表。
 - 用户写的 `data Bool` / `data List` 是**普通 data**、不与 canonical 冲突：模块内名字被
-  mangle 成 `<Module>.Bool`；入口文件（不做 mangle）里声明 `data Bool` 时族名就是
+  mangle 成 `<Module>.Bool`（包入口是 `Main.Bool`）；匿名 ad-hoc 入口（不做 mangle）里
+  声明 `data Bool` 时族名才是
   `Bool`，与 `Base.Data.Bool.Bool` 是两个族。`if` / 字面量 `case` 等只认 canonical。
 
 ## 3. Int
