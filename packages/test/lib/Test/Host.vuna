@@ -1,10 +1,73 @@
--- | 宿主调用策略：case 体里的 console / fs / process / env 等操作交给谁解释。
+-- | 宿主调用：case 体经 `TestEnv` 发出的一阶请求，以及 mock / real 两套解释。
 --
--- `Mock` 用内存实现并记录调用（断言「做了什么」而不是「打印了什么」）；`Real` 走
--- `Base.Effect.*` 的真实 handler。执行侧安装与沙箱语义在 vuna 适配层。
+-- 引擎不直接碰外部世界：`Test.Engine.runProjectWith` 接受一个解释器
+-- `(i : Type) -> HostOp i -> Eff r i`。`Mock` 在 `MutRef HostMock` 上解释并记录调用；
+-- `Real` 由适配层用 `Base.Effect.{Console,Fs,Process,Env,Clock}` 实现。
+--
+-- 操作全部是**全函数**（读不到给 `Nothing`、进程结果带退出码），失败判定留给断言层，
+-- 这样 mock 与 real 可以用同一份输入对拍。
 module Test.Host where
 
+import Base.Container.MutRef as MutRef
 import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.Pair
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Clock
+import Base.Effect.Core
+import Base.Effect.Mut
+
+-- | 子进程请求：argv、工作目录、超时（秒；`0` = 不限）与是否把 stderr 并入 stdout。
+export record ProcRequest where
+  -- | 命令与参数。
+  procArgv : List String
+  -- | 工作目录。
+  procCwd : String
+  -- | 超时预算（秒；`0` = 不限）。
+  procTimeoutSecs : Int
+  -- | `True` 时 stderr 并入 stdout（`procStderr` 为空）。
+  procMerge : Bool
+
+-- | 子进程结果：退出码、捕获输出与超时标记。
+export record ProcResult where
+  -- | 退出码（启动失败由适配层映射成非零码或断言）。
+  procExit : Int
+  -- | 捕获的 stdout。
+  procStdout : String
+  -- | 捕获的 stderr（`procMerge` 时为空）。
+  procStderr : String
+  -- | 是否因超时被收尾（`procExit` 由适配层决定，通常 124/137）。
+  procTimedOut : Bool
+
+-- | 成功退出的子进程结果。
+export procOk : String -> ProcResult
+procOk out = ProcResult 0 out "" False
+
+-- | 宿主请求：case 体只描述「要 host 做什么」，由解释器决定真实还是 mock。
+export data HostOp(..) : Type -> Type where
+  -- | 写 stdout。
+  HostPrint : String -> HostOp Unit
+  -- | 写 stderr。
+  HostEprint : String -> HostOp Unit
+  -- | 读文件；不存在给 `Nothing`。
+  HostReadFile : String -> HostOp (Maybe String)
+  -- | 写文件（覆盖）。
+  HostWriteFile : String -> String -> HostOp Unit
+  -- | 路径是否存在（文件或目录）。
+  HostFileExists : String -> HostOp Bool
+  -- | 递归删除（缺失也算成功）。
+  HostRemoveTree : String -> HostOp Unit
+  -- | 跑一个子进程并捕获输出。
+  HostRun : ProcRequest -> HostOp ProcResult
+  -- | 读时钟（微秒）。
+  HostClockNow : HostOp Int
+  -- | 读环境变量；未设置给 `Nothing`。
+  HostGetEnv : String -> HostOp (Maybe String)
+  -- | 取参数表（不含 argv[0]）。
+  HostGetArgs : HostOp (List String)
 
 -- | 宿主实现的选择。
 export data HostMode(..) : Type where
@@ -27,3 +90,132 @@ defaultHostPolicy = HostPolicy Real False
 -- | mock 模式 + 记录调用。
 export mockHostPolicy : HostPolicy
 mockHostPolicy = HostPolicy Mock True
+
+-- | mock 宿主的初始状态：文件 / 环境 / 参数 / 固定时钟 / 子进程应答 / 调用记录。
+export record HostMock where
+  -- | 内存文件表（路径 → 内容）。
+  hmFiles : List (String, String)
+  -- | 环境变量表。
+  hmEnv : List (String, String)
+  -- | 参数表。
+  hmArgs : List String
+  -- | 固定时钟读数（微秒）。
+  hmNow : Int
+  -- | 累积 stdout。
+  hmStdout : String
+  -- | 累积 stderr。
+  hmStderr : String
+  -- | 子进程剧本：argv 命中时返回对应结果。
+  hmProcs : List (List String, ProcResult)
+  -- | 没有命中剧本时的默认结果。
+  hmDefaultProc : ProcResult
+  -- | 按调用顺序记录的交互（`print:` / `read:` / `write:` / `run:` / `clock` / `env:` / `args`）。
+  hmCalls : List String
+
+-- | 空 mock：无文件 / 环境 / 参数，时钟从 0 开始，子进程默认成功。
+export emptyHostMock : HostMock
+emptyHostMock = HostMock [] [] [] 0 "" "" [] (ProcResult 0 "" "" False) []
+
+-- | 只提供时钟的宿主解释器（`Test.Engine` 的兼容入口用）；其余操作直接拒绝。
+export runHostClock : Member n ClockOp r => (i : Type) -> HostOp i -> Eff r i
+runHostClock i HostClockNow = clockNow
+runHostClock i _ = prim_fail "test engine: host operation requires a host runner"
+
+-- | mock 宿主解释器：每次调用先记录，再按内存表应答。
+export runHostMock : {r : Row} -> MutRef HostMock -> (i : Type) -> HostOp i -> Eff (MutOp :: r) i
+runHostMock ref i op = mockOp ref i op (\v => pure v)
+
+-- | 内部：mock 的 op 解释；answer 由调用方给定（`runHostMock` 用恒等）。
+mockOp : {r : Row} -> {a : Type} -> MutRef HostMock -> (i : Type) -> (o : HostOp i) -> (resIdx i o -> Eff (MutOp :: r) a) -> Eff (MutOp :: r) a
+mockOp ref i op k =
+  do
+    st <- MutRef.read ref
+    case op of
+      HostPrint s =>
+        do
+          _ <- MutRef.write ref (mockPrint s st)
+          k MkUnit
+      HostEprint s =>
+        do
+          _ <- MutRef.write ref (mockEprint s st)
+          k MkUnit
+      HostReadFile path =>
+        do
+          _ <- MutRef.write ref (recordCall ("read:" ++ path) st)
+          k (lookupPair path st.hmFiles)
+      HostWriteFile path content =>
+        do
+          _ <- MutRef.write ref (mockWriteFile path content st)
+          k MkUnit
+      HostFileExists path =>
+        do
+          _ <- MutRef.write ref (recordCall ("stat:" ++ path) st)
+          k (isJust (lookupPair path st.hmFiles))
+      HostRemoveTree path =>
+        do
+          _ <- MutRef.write ref { st | hmFiles = removeUnder path st.hmFiles, hmCalls = append st.hmCalls ["remove:" ++ path] }
+          k MkUnit
+      HostRun req =>
+        do
+          _ <- MutRef.write ref (recordCall ("run:" ++ join " " req.procArgv) st)
+          k (fromMaybe st.hmDefaultProc (lookupProc st.hmProcs req.procArgv))
+      HostClockNow =>
+        do
+          _ <- MutRef.write ref (recordCall "clock" st)
+          k st.hmNow
+      HostGetEnv name =>
+        do
+          _ <- MutRef.write ref (recordCall ("env:" ++ name) st)
+          k (lookupPair name st.hmEnv)
+      HostGetArgs =>
+        do
+          _ <- MutRef.write ref (recordCall "args" st)
+          k st.hmArgs
+
+-- | 在 mock 宿主下运行一段动作，结束后返回最终状态（含调用记录）。
+export withMockHost : {r : Row} -> {b : Type} -> HostMock -> (MutRef HostMock -> Eff (MutOp :: r) b) -> Eff r (b, HostMock)
+withMockHost init body = MutRef.withMutRef init (\ref => finishMock body ref)
+
+-- | 内部：跑完 body 后取回最终 mock 状态。
+finishMock : {r : Row} -> {b : Type} -> (MutRef HostMock -> Eff (MutOp :: r) b) -> MutRef HostMock -> Eff (MutOp :: r) (b, HostMock)
+finishMock body ref =
+  do
+    v <- body ref
+    st <- MutRef.read ref
+    pure (v, st)
+
+-- | 内部：追加一条调用记录。
+recordCall : String -> HostMock -> HostMock
+recordCall call st = { st | hmCalls = append st.hmCalls [call] }
+
+-- | 内部：mock 的 `print`。
+mockPrint : String -> HostMock -> HostMock
+mockPrint s st = { (recordCall ("print:" ++ s) st) | hmStdout = st.hmStdout ++ s }
+
+-- | 内部：mock 的 `eprint`。
+mockEprint : String -> HostMock -> HostMock
+mockEprint s st = { (recordCall ("eprint:" ++ s) st) | hmStderr = st.hmStderr ++ s }
+
+-- | 内部：mock 的写文件（覆盖同路径）。
+mockWriteFile : String -> String -> HostMock -> HostMock
+mockWriteFile path content st =
+  { (recordCall ("write:" ++ path) st) | hmFiles = setPair path content st.hmFiles }
+
+-- | 内部：剧本查找。
+lookupProc : List (List String, ProcResult) -> List String -> Maybe ProcResult
+lookupProc [] argv = Nothing
+lookupProc ((want, res) :: rest) argv = if want == argv then Just res else lookupProc rest argv
+
+-- | 内部：插入或覆盖键值。
+setPair : String -> v -> List (String, v) -> List (String, v)
+setPair k v [] = [(k, v)]
+setPair k v ((k2, v2) :: rest) = if k == k2 then (k, v) :: rest else (k2, v2) :: setPair k v rest
+
+-- | 内部：删掉路径本身与它下面的条目。
+removeUnder : String -> List (String, String) -> List (String, String)
+removeUnder path [] = []
+removeUnder path ((k, v) :: rest) =
+  if k == path || startsWith (path ++ "/") k then
+    removeUnder path rest
+  else
+    (k, v) :: removeUnder path rest

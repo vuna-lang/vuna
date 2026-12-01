@@ -1,8 +1,10 @@
 -- | 引擎：选择、执行、汇总与失败聚合的唯一解释器。
 --
--- 执行口径：case 体的 `TestEnv` 由纯 handler 解释（环境快照 + bundle 累加），因此没有
--- 隐藏的宿主调用；耗时来自 `ClockOp`，超时按「跑完后判预算」的协作式语义处理（硬超时与
--- 崩溃隔离属于 `Lane=Process` 的传输层）。结果按输入顺序返回，失败在结果里聚合。
+-- 执行口径：case 体的 `TestEnv` 由 handler 解释（环境快照 + bundle 累加）；宿主请求
+-- （`HostCall`）交给调用方提供的宿主解释器（`runProjectWith`），兼容入口 `runProject`
+-- 只装时钟、拒绝其它宿主操作。耗时来自解释器提供的时钟，超时按「跑完后判预算」的协作式
+-- 语义处理（硬超时与崩溃隔离属于 `Lane=Process` 的传输层）。结果按输入顺序返回，失败在
+-- 结果里聚合。
 module Test.Engine where
 
 import Base.Data.Bool
@@ -18,6 +20,7 @@ import Test.Bundle
 import Test.Case
 import Test.Env
 import Test.Expect
+import Test.Host
 import Test.Project
 import Test.Report
 import Test.Schedule
@@ -102,22 +105,26 @@ belongsTo : Int -> Int -> Int -> Bool
 belongsTo i index count = if count <= 0 then False else i - i / count * count == index
 
 -- | 执行一个 case：`Broken` / `Skipped` 直接产出终态，`Ready` 跑体并检查超时。
-export runCase : Member n EffClock.ClockOp r => Env -> Case -> Eff r CaseResult
-runCase env c =
+export runCaseWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Case -> Eff r CaseResult
+runCaseWith host env c =
   case c.caseState of
     Broken msg =>
       pure
         (CaseResult c.caseId Failed (addExpectation (expectTrue "discovery" False msg) emptyBundle) 0)
     Skipped why => pure (CaseResult c.caseId Skipped (addEvent "skip" why emptyBundle) 0)
-    Ready => runReady env c
+    Ready => runReadyWith host env c
 
--- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果。
-runReady : Member n EffClock.ClockOp r => Env -> Case -> Eff r CaseResult
-runReady env c =
+-- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
+export runCase : Member n EffClock.ClockOp r => Env -> Case -> Eff r CaseResult
+runCase env c = runCaseWith runHostClock env c
+
+-- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果；时钟走宿主解释器。
+runReadyWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Case -> Eff r CaseResult
+runReadyWith host env c =
   do
-    start <- EffClock.clockNow
-    bundle <- pure (runBody env c.caseBody)
-    end <- EffClock.clockNow
+    start <- host Int HostClockNow
+    bundle <- runBodyWith host env c.caseBody
+    end <- host Int HostClockNow
     pure
       (applyTimeout (timeoutOf c) (CaseResult c.caseId (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)))
 
@@ -136,19 +143,23 @@ applyTimeout budget r =
     }
 
 -- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
+export runProjectWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> EngineOpts -> Env -> Project -> Eff r (List CaseResult)
+runProjectWith host opts env p = runCasesWith host opts env (casesOf (selectProject opts p)) []
+
+-- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
 export runProject : Member n EffClock.ClockOp r => EngineOpts -> Env -> Project -> Eff r (List CaseResult)
-runProject opts env p = runCases opts env (casesOf (selectProject opts p)) []
+runProject opts env p = runProjectWith runHostClock opts env p
 
 -- | 内部：顺序执行递归体。
-runCases : Member n EffClock.ClockOp r => EngineOpts -> Env -> List Case -> List CaseResult -> Eff r (List CaseResult)
-runCases opts env [] acc = pure (reverse acc)
-runCases opts env (c :: rest) acc =
+runCasesWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> EngineOpts -> Env -> List Case -> List CaseResult -> Eff r (List CaseResult)
+runCasesWith host opts env [] acc = pure (reverse acc)
+runCasesWith host opts env (c :: rest) acc =
   if opts.optsFailFast && anyFailedResult acc then
-    runCases opts env rest (CaseResult c.caseId Skipped (addEvent "skip" "fail-fast" emptyBundle) 0 :: acc)
+    runCasesWith host opts env rest (CaseResult c.caseId Skipped (addEvent "skip" "fail-fast" emptyBundle) 0 :: acc)
   else
     do
-      r <- runCase env c
-      runCases opts env rest (r :: acc)
+      r <- runCaseWith host env c
+      runCasesWith host opts env rest (r :: acc)
 
 -- | 内部：已收集结果里是否有失败。
 anyFailedResult : List CaseResult -> Bool
@@ -162,30 +173,36 @@ exitCode opts results =
     s = summarize results
   in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
 
--- | 执行 case 体：纯 handler 解释 `TestEnv`，返回累积的 bundle。
-runBody : Env -> Eff [TestEnv] Unit -> Bundle
-runBody env body =
-  let
-    handled = handleCore (Named "default" TestEnv) "test" "default" testRet testOpH body
-    run = runPure handled
-  in firstOf (run env emptyBundle)
+-- | 执行 case 体：`TestEnv` handler 把 `HostCall` 交给调用方的宿主解释器，返回累积的 bundle。
+runBodyWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Eff [TestEnv] Unit -> Eff r Bundle
+runBodyWith host env body =
+  do
+    pair <-
+      runPure
+        (handleCoreAt (Named "default" TestEnv) "test" "default" bodyRet (testOpHWith host) body)
+        env
+        emptyBundle
+    pure (firstOf pair)
 
 -- | 内部：handler 的正常返回：保留环境与 bundle，返回单元。
-testRet : Unit -> Env -> Bundle -> (Bundle, Unit)
-testRet u _ b = (b, u)
+bodyRet : {r : Row} -> Unit -> Env -> Bundle -> Eff r (Bundle, Unit)
+bodyRet u _ b = pure (b, u)
 
--- | 内部：`TestEnv` 的 op 解释；状态是 `(env, bundle)` 经续延传递。
-testOpH : (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Env -> Bundle -> (Bundle, Unit)) -> Env -> Bundle -> (Bundle, Unit)
-testOpH i AskEnv k = \env, b => k env env b
-testOpH i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
-testOpH i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
-testOpH i (HardFail f) _ = \env, b => (addFailure f b, MkUnit)
-testOpH i (ExitCase code) _ =
+-- | 内部：`TestEnv` 的 op 解释；状态是 `(env, bundle)` 经续延传递，`HostCall` 走宿主解释器。
+testOpHWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Env -> Bundle -> Eff r (Bundle, Unit)) -> Env -> Bundle -> Eff r (Bundle, Unit)
+testOpHWith host i AskEnv k = \env, b => k env env b
+testOpHWith host i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
+testOpHWith host i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
+testOpHWith host i (HardFail f) _ = \env, b => pure (addFailure f b, MkUnit)
+testOpHWith host i (ExitCase code) _ =
   \env, b =>
-    (addExpectation
-        (expectTrue "exit" False "case exited with code ${strFromInt code}")
-        (addEvent "exit" (strFromInt code) b),
-      MkUnit)
+    pure
+      (addExpectation (expectTrue "exit" False "case exited with code ${strFromInt code}") (addEvent "exit" (strFromInt code) b), MkUnit)
+testOpHWith host i (HostCall op) k =
+  \env, b =>
+    do
+      v <- host i op
+      k v env b
 
 -- | 内部：项目的 case 列表（显式投影）。
 casesOf : Project -> List Case
