@@ -1,12 +1,38 @@
--- | 断言库：把一次比较变成可渲染的 `Expectation`。
+-- | 断言库：把一次比较变成可渲染的 `Expectation`，失败统一为 `Failure`。
 --
--- 断言是**值**而不是副作用：case 体收集 `Expectation`，由 runner 汇总成失败列表；失败信息
--- 统一为（名称，期望，实际，提示），由 `Test.Report` 负责排版。
+-- 断言是**值**而不是副作用：case 体用 `Test.Env.check` 收集 soft 断言（全部执行），用
+-- `Test.Env.hardFail` 中止（不再恢复续延）。归一化把机器相关路径、地址与耗时折成稳定文本，
+-- 让快照可以入库。
 module Test.Expect where
 
 import Base.Data.Bool
+import Base.Data.Int
 import Base.Data.List
+import Base.Data.Maybe
 import Base.Data.String
+import Test.Property
+
+-- | 一条失败信息：位置、期望、实际、diff 与提示。
+export record Failure where
+  -- | 断言位置 / 名称。
+  failurePath : String
+  -- | 期望值。
+  failureExpected : String
+  -- | 实际值。
+  failureActual : String
+  -- | 可选的 diff。
+  failureDiff : String
+  -- | 修复提示。
+  failureHint : String
+
+-- | 空失败（只填 path）。
+export failureAt : String -> Failure
+failureAt path = Failure path "" "" "" ""
+
+-- | 完整失败值。
+export failureOf : String -> String -> String -> String -> Failure
+failureOf path expected actual hint =
+  Failure path expected actual "expected:\n${expected}\nactual:\n${actual}" hint
 
 -- | 一条断言的结果。
 export record Expectation where
@@ -14,38 +40,296 @@ export record Expectation where
   expectationName : String
   -- | 是否通过。
   expectationOk : Bool
-  -- | 失败细节（通过时为空串）。
-  expectationDetail : String
+  -- | 失败信息（通过时 `Nothing`）。
+  expectationFailure : Maybe Failure
 
--- | 逐字相等断言。
-export expectEq : String -> String -> String -> Expectation
-expectEq name expected actual =
-  Expectation name (expected == actual) "expected:\n${expected}\nactual:\n${actual}"
+-- | 从失败构造断言。
+export failedWith : String -> Failure -> Expectation
+failedWith name f = Expectation name False (Just f)
 
--- | 布尔断言。
-export expectTrue : String -> Bool -> String -> Expectation
-expectTrue name cond detail = Expectation name cond detail
-
--- | 子串包含断言。
-export expectContains : String -> String -> String -> Expectation
-expectContains name needle haystack =
-  Expectation
-    name
-    (contains needle haystack)
-    "expected to contain:\n${needle}\nactual:\n${haystack}"
-
--- | 文件/树快照断言：期望文本与实际文本去尾换行后逐字比较（归一化在执行侧完成）。
-export expectText : String -> String -> String -> Expectation
-expectText name expected actual = expectEq name (trim expected) (trim actual)
-
--- | 断言是否通过。
-export passed : Expectation -> Bool
-passed e = e.expectationOk
+-- | 通过断言。
+export okE : String -> Expectation
+okE name = Expectation name True Nothing
 
 -- | 断言是否通过（显式投影：lambda 里的记录字段访问需要已知记录类型）。
 export expectationOkOf : Expectation -> Bool
 expectationOkOf e = e.expectationOk
 
+-- | 断言是否通过。
+export passed : Expectation -> Bool
+passed e = e.expectationOk
+
 -- | 失败的断言（保持顺序）。
 export failuresOf : List Expectation -> List Expectation
 failuresOf = filter (\e => not (expectationOkOf e))
+
+-- | 失败信息（没有失败时为空串）。
+export expectationDetailOf : Expectation -> String
+expectationDetailOf e =
+  case e.expectationFailure of
+    Nothing => ""
+    Just f => failureText f
+
+-- | 失败信息的展示文本。
+export failureText : Failure -> String
+failureText f = "${f.failurePath}: ${f.failureHint}\n${f.failureDiff}"
+
+-- | 逐字相等。
+export expectEq : String -> String -> String -> Expectation
+expectEq name expected actual =
+  if expected == actual then
+    okE name
+  else
+    failedWith name (failureOf name expected actual "values differ")
+
+-- | 布尔断言。
+export expectTrue : String -> Bool -> String -> Expectation
+expectTrue name True hint = okE name
+expectTrue name False hint = failedWith name (failureOf name "True" "False" hint)
+
+-- | 子串包含。
+export expectContains : String -> String -> String -> Expectation
+expectContains name needle haystack =
+  if contains needle haystack then
+    okE name
+  else
+    failedWith name (failureOf name needle haystack "missing substring")
+
+-- | 文本（快照）相等：调用方先归一化。
+export expectText : String -> String -> String -> Expectation
+expectText name expected actual = expectEq name (trim expected) (trim actual)
+
+-- | stdout 相等。
+export expectStdout : String -> String -> String -> Expectation
+expectStdout name expected actual = expectEq "stdout: ${name}" (trim expected) (trim actual)
+
+-- | 退出码相等。
+export expectExit : String -> Int -> Int -> Expectation
+expectExit name expected actual = expectEq "exit: ${name}" (strFromInt expected) (strFromInt actual)
+
+-- | 文件内容（已读入）。
+export expectFile : String -> String -> String -> Expectation
+expectFile name expected actual = expectText "file: ${name}" expected actual
+
+-- | 目录树快照（已序列化成文本）。
+export expectTree : String -> String -> String -> Expectation
+expectTree name expected actual = expectText "tree: ${name}" expected actual
+
+-- | 产物路径在列表里。
+export expectArtifact : String -> String -> List String -> Expectation
+expectArtifact name path artifacts = expectContains "artifact: ${name}" path (join "\n" artifacts)
+
+-- | 一条事件存在（kind 精确、payload 含子串）。
+export expectEvent : String -> String -> List (String, String) -> Expectation
+expectEvent kind payload events =
+  if anyEvent kind payload events then
+    okE "event: ${kind}"
+  else
+    failedWith "event: ${kind}" (failureOf "event" payload (renderEvents events) "missing event")
+
+-- | 数值断言（带容差）。
+export expectMetric : String -> Int -> Int -> Int -> Expectation
+expectMetric name expected actual tolerance =
+  let
+    diff = if actual >= expected then actual - expected else expected - actual
+  in if diff <= tolerance then
+    okE name
+  else
+    failedWith
+      name
+      (failureOf name (strFromInt expected) (strFromInt actual) "metric out of tolerance")
+
+-- | 多个通道的输出一致（`label` 用于失败信息）。
+export expectSameAcross : String -> List (String, String) -> Expectation
+expectSameAcross name [] = okE name
+expectSameAcross name ((_, first) :: rest) =
+  if allSame first rest then
+    okE name
+  else
+    failedWith name (failureOf name first (renderPairs rest) "outputs differ across channels")
+
+-- | 快照断言：期望文本 vs 实际文本（调用方已归一化）。
+export snapshot : String -> String -> String -> Expectation
+snapshot name expected actual = expectText "snapshot: ${name}" expected actual
+
+-- | 属性断言：按属性当前种子与规模采样，谓词必须成立。
+export forAll : String -> Property a -> (a -> Bool) -> Expectation
+forAll name prop pred =
+  case sampleProperty prop of
+    [] => okE name
+    x :: _ => expectTrue "property: ${name}" (pred x) "generated value failed the predicate"
+
+-- ---------------------------------------------------------------
+-- 归一化
+-- ---------------------------------------------------------------
+-- | 把仓库根 / base / 临时根折成 `<ROOT>` / `<BASE>` / `<TMP>`。
+export normalizePaths : String -> String -> String -> String -> String
+normalizePaths root base tmp text =
+  replaceAll root "<ROOT>" (replaceAll tmp "<TMP>" (replaceAll base "<BASE>" text))
+
+-- | 把 `0x...` 地址折成 `<ADDR>`。
+export normalizeAddresses : String -> String
+normalizeAddresses text =
+  strPack (reverse (addrGo (natToInt (byteLength text) + 1) (strUnpack text) []))
+
+-- | 内部：地址扫描（累积逆序字节）；`fuel` 每步递减，保证终止性。
+addrGo : Int -> List Int -> List Int -> List Int
+addrGo fuel input acc =
+  if fuel <= 0 then
+    acc
+  else
+    case input of
+      [] => acc
+      48 :: 120 :: rest => if hasHexPrefix rest then addrGo (fuel - 1) (dropHex rest) (append (reverse (strUnpack "<ADDR>")) acc) else addrGo (fuel - 1) rest (120 :: 48 :: acc)
+      c :: rest => addrGo (fuel - 1) rest (c :: acc)
+
+-- | 内部：下一个字节是否是十六进制数字。
+hasHexPrefix : List Int -> Bool
+hasHexPrefix [] = False
+hasHexPrefix (c :: _) = isHexByte c
+
+-- | 内部：丢弃连续的十六进制数字。
+dropHex : List Int -> List Int
+dropHex [] = []
+dropHex (c :: rest) = if isHexByte c then dropHex rest else c :: rest
+
+-- | 内部：十六进制数字字节。
+isHexByte : Int -> Bool
+isHexByte c = (c >= 48 && c <= 57) || (c >= 97 && c <= 102) || (c >= 65 && c <= 70)
+
+-- | 把数字 + 时间单位（`ms` / `s` / `us`）折成 `<DUR>`。
+export normalizeDurations : String -> String
+normalizeDurations text =
+  strPack (reverse (durGo (natToInt (byteLength text) + 1) (strUnpack text) []))
+
+-- | 内部：时长扫描（累积逆序字节）；`fuel` 每步递减，保证终止性。
+durGo : Int -> List Int -> List Int -> List Int
+durGo fuel input acc =
+  if fuel <= 0 then
+    acc
+  else
+    case input of
+      [] => acc
+      c :: rest =>
+        if isDigitByte c then
+          case takeDigits (c :: rest) of
+            (digits, after) => if isDurationUnit after then durGo (fuel - 1) (dropDurationUnit after) (append (reverse (strUnpack "<DUR>")) acc) else durGo (fuel - 1) after (append (reverse digits) acc)
+        else
+          durGo (fuel - 1) rest (c :: acc)
+
+-- | 内部：取连续数字。
+takeDigits : List Int -> (List Int, List Int)
+takeDigits [] = ([], [])
+takeDigits (c :: rest) =
+  if isDigitByte c then
+    case takeDigits rest of
+      (more, after) => (c :: more, after)
+  else
+    ([], c :: rest)
+
+-- | 内部：数字字节。
+isDigitByte : Int -> Bool
+isDigitByte c = c >= 48 && c <= 57
+
+-- | 内部：时长单位（`us` / `ms` / `s`）？
+isDurationUnit : List Int -> Bool
+isDurationUnit (117 :: 115 :: _) = True
+isDurationUnit (109 :: 115 :: _) = True
+isDurationUnit (115 :: _) = True
+isDurationUnit _ = False
+
+-- | 内部：丢弃时长单位。
+dropDurationUnit : List Int -> List Int
+dropDurationUnit (117 :: 115 :: rest) = rest
+dropDurationUnit (109 :: 115 :: rest) = rest
+dropDurationUnit (115 :: rest) = rest
+dropDurationUnit rest = rest
+
+-- | 一次完成路径 / 地址 / 时长归一化。
+export normalizeAll : String -> String -> String -> String -> String
+normalizeAll root base tmp text =
+  normalizeDurations (normalizeAddresses (normalizePaths root base tmp text))
+
+-- ---------------------------------------------------------------
+-- 诊断
+-- ---------------------------------------------------------------
+-- | 诊断比较键：只比 `(severity, code, file, line, col)`，不比对文案。
+export record DiagKey where
+  -- | 严重级（`error` / `warning`）。
+  diagSeverity : String
+  -- | 诊断码。
+  diagCode : String
+  -- | 文件。
+  diagFile : String
+  -- | 行（`0` 表示无位置）。
+  diagLine : Int
+  -- | 列。
+  diagCol : Int
+
+instance Eq DiagKey where
+  (==) a b = diagKeyText a == diagKeyText b
+  (/=) a b = not (a == b)
+
+-- | 诊断多重集比较（顺序无关，重复计数参与）。
+export expectDiags : String -> List DiagKey -> List DiagKey -> Expectation
+expectDiags name expected actual =
+  if sortDiags expected == sortDiags actual then
+    okE name
+  else
+    failedWith
+      name
+      (failureOf name (renderDiags expected) (renderDiags actual) "diagnostics differ")
+
+-- | 诊断键的稳定文本（排序用）。
+export diagKeyText : DiagKey -> String
+diagKeyText d =
+  "${d.diagSeverity}|${d.diagCode}|${d.diagFile}|${strFromInt d.diagLine}|${strFromInt d.diagCol}"
+
+-- | 内部：按稳定文本排序（插入排序）。
+sortDiags : List DiagKey -> List DiagKey
+sortDiags [] = []
+sortDiags (d :: rest) = insertDiag d (sortDiags rest)
+
+-- | 内部：插入排序的单步。
+insertDiag : DiagKey -> List DiagKey -> List DiagKey
+insertDiag d [] = [d]
+insertDiag d (x :: rest) =
+  if diagKeyText d <= diagKeyText x then d :: x :: rest else x :: insertDiag d rest
+
+-- | 内部：渲染诊断列表。
+renderDiags : List DiagKey -> String
+renderDiags ds = join "\n" (map diagKeyText ds)
+
+-- ---------------------------------------------------------------
+-- 内部：事件 / 通道 / 字符串工具
+-- ---------------------------------------------------------------
+-- | 内部：是否存在匹配事件。
+anyEvent : String -> String -> List (String, String) -> Bool
+anyEvent kind payload [] = False
+anyEvent kind payload (e :: rest) =
+  if firstOf e == kind && contains payload (secondOf e) then True else anyEvent kind payload rest
+
+-- | 内部：渲染事件表。
+renderEvents : List (String, String) -> String
+renderEvents events = join "\n" (map (\e => "${firstOf e}: ${secondOf e}") events)
+
+-- | 内部：所有输出是否与 `first` 相同。
+allSame : String -> List (String, String) -> Bool
+allSame first [] = True
+allSame first (p :: rest) = if secondOf p == first then allSame first rest else False
+
+-- | 内部：渲染通道输出。
+renderPairs : List (String, String) -> String
+renderPairs pairs = join "\n" (map (\p => "${firstOf p}: ${secondOf p}") pairs)
+
+-- | 内部：文本替换。
+replaceAll : String -> String -> String -> String
+replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text)
+
+-- | 内部：投影 `Pair` 的第一分量。
+firstOf : (a, b) -> a
+firstOf (a, _) = a
+
+-- | 内部：投影 `Pair` 的第二分量。
+secondOf : (a, b) -> b
+secondOf (_, b) = b

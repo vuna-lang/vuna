@@ -179,6 +179,7 @@ testOpH : (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Env -> Bundle ->
 testOpH i AskEnv k = \env, b => k env env b
 testOpH i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
 testOpH i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
+testOpH i (HardFail f) _ = \env, b => (addFailure f b, MkUnit)
 
 -- | 内部：项目的 case 列表（显式投影）。
 casesOf : Project -> List Case

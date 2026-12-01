@@ -161,10 +161,6 @@ caseIdOf c = c.caseId
 expectationNameOf : Expectation -> String
 expectationNameOf e = e.expectationName
 
--- | 内部：断言细节（显式投影）。
-expectationDetailOf : Expectation -> String
-expectationDetailOf e = e.expectationDetail
-
 -- | 内部：JSON 字符串转义。
 jsonEscape : String -> String
 jsonEscape s =

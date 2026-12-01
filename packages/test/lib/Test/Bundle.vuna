@@ -45,6 +45,10 @@ addEvent kind payload b = { b | bundleEvents = append b.bundleEvents [Event kind
 export addExpectation : Expectation -> Bundle -> Bundle
 addExpectation e b = { b | bundleExpectations = append b.bundleExpectations [e] }
 
+-- | 追加一条硬失败。
+export addFailure : Failure -> Bundle -> Bundle
+addFailure f b = addExpectation (failedWith "hard" f) b
+
 -- | 追加一个产物路径。
 export addArtifact : String -> Bundle -> Bundle
 addArtifact path b = { b | bundleArtifacts = append b.bundleArtifacts [path] }
