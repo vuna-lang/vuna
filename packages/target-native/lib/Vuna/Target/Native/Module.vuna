@@ -692,9 +692,9 @@ genValueClosure st modPath label arity target =
   in NOk (body, st2)
 
 -- | 运行时符号作为值时的 arity：`nativeRtValueArity` 优先，其次内建饱和应用 arity。
-rtValueArityOf : String -> Int
+rtValueArityOf : IrRtSym -> Int
 rtValueArityOf sym =
-  if nativeRtValueArity sym > 0 then nativeRtValueArity sym else irInlineArity sym
+  if nativeRtValueArity sym > 0 then nativeRtValueArity sym else irInlineArity (irRtSymText sym)
 
 -- | 饱和闭包调用（闭包 ABI：`rdi` = 闭包、实参从 `rsi` 起，第 6 个起压栈）。
 closureCallSlotsInstrs : Int -> List Int -> List Instr
@@ -918,7 +918,7 @@ rtLeafCallee sym =
     Nothing => Nothing
     Just label =>
       let
-        a = rtValueArityOf (irRtSymText sym)
+        a = rtValueArityOf sym
       in if a > 0 then Just (KDirect label a) else Nothing
 
 globalCallee : Int -> List IrDef -> String -> Maybe KnownCallee
@@ -1623,17 +1623,22 @@ genScalarIntoW bud wrap st pool (IrCast from to inner) =
 -- 实参槽往返）。除法的操作数必须已 wrap、结果天然在范围内。`d = 0` / `d = -1` 仍走
 -- `rt_div`（除零 trap 与 `min_int / -1` 语义）。
 genScalarIntoW bud wrap st pool (IrRtApp sym args) =
-  if irRtSymText sym == "/" then
-    case args of
-      [a, IrInt d] =>
-        case divPlanOf d of
-          Just plan => genDivInto bud st pool a plan
-          Nothing => Nothing
-      _ => Nothing
-  else
-    case scalarPlanOf (irRtSymText sym) of
-      Nothing => Nothing
-      Just plan => if length args /= irInlineArity (irRtSymText sym) then Nothing else genScalarOpW bud wrap st pool (firstOf plan) args
+  case sym of
+    RtC RtDiv =>
+      case args of
+        [a, IrInt d] =>
+          case divPlanOf d of
+            Just plan => genDivInto bud st pool a plan
+            Nothing => Nothing
+        _ => Nothing
+    _ =>
+      case scalarPlanOf sym of
+        Nothing => Nothing
+        Just plan =>
+          if length args /= irInlineArity (irRtSymText sym) then
+            Nothing
+          else
+            genScalarOpW bud wrap st pool (firstOf plan) args
 -- `if b then 1 else 0` 就是 b（0/1）；作为标量实参时直接取值的计划，父算子继续内联。
 genScalarIntoW bud wrap st pool (IrIf c t e) =
   case boolSelectModeOf t e of
@@ -1914,38 +1919,37 @@ genScalarBinInto bud wrapA wrapB st pool a b mk =
     Nothing => Nothing
 
 -- | `IrRtApp` 的标量选择：命中返回以 rax 收尾的指令序列，否则 Nothing（调用方回退）。
-genInlineRt : FGen -> String -> List Ir -> Maybe (List Instr, FGen)
-genInlineRt st sym args =
-  if sym == "natAdd" then
-    natAddBranch st args
-  else if sym == "/" then
-    case args of
-      [a, IrInt d] =>
-        case divPlanOf d of
-          Just plan =>
-            case genDivInto scalarRetryBudget st scalarRegs a plan of
-              Just p =>
-                let
-                  r = firstOf p
-                  instrs = firstOf (secondOf p)
-                in Just (if sameReg r Rax then instrs else append instrs [IMov (OpReg Rax) (OpReg r)], st)
-              Nothing => Nothing
-          Nothing => Nothing
-      _ => Nothing
-  else
-    case scalarPlanOf sym of
-      Nothing => Nothing
-      Just plan =>
-        if length args /= irInlineArity sym then
-          Nothing
-        else
-          case genScalarOpW scalarRetryBudget (not st.fgAllowDirty) st scalarRegs (firstOf plan) args of
-            Nothing => Nothing
+genInlineRt : FGen -> IrRtSym -> List Ir -> Maybe (List Instr, FGen)
+genInlineRt st (RtC RtNatAdd) args = natAddBranch st args
+genInlineRt st (RtC RtDiv) args =
+  case args of
+    [a, IrInt d] =>
+      case divPlanOf d of
+        Just plan =>
+          case genDivInto scalarRetryBudget st scalarRegs a plan of
             Just p =>
               let
                 r = firstOf p
                 instrs = firstOf (secondOf p)
-              in Just (if sameReg r Rax then instrs else append instrs [IMov (OpReg Rax) (OpReg r)], st)
+              in Just
+                (if sameReg r Rax then instrs else append instrs [IMov (OpReg Rax) (OpReg r)], st)
+            Nothing => Nothing
+        Nothing => Nothing
+    _ => Nothing
+genInlineRt st sym args =
+  case scalarPlanOf sym of
+    Nothing => Nothing
+    Just plan =>
+      if length args /= irInlineArity (irRtSymText sym) then
+        Nothing
+      else
+        case genScalarOpW scalarRetryBudget (not st.fgAllowDirty) st scalarRegs (firstOf plan) args of
+          Nothing => Nothing
+          Just p =>
+            let
+              r = firstOf p
+              instrs = firstOf (secondOf p)
+            in Just (if sameReg r Rax then instrs else append instrs [IMov (OpReg Rax) (OpReg r)], st)
 
 -- | 饱和加法用分支而不是 `cmov`：饱和是异常路径，分支预测命中时循环携带链只剩一次
 --   `add`；`cmp` / `cmov` 版本把三次操作（add → cmp → cmov）串进累加器的关键路径。
@@ -1986,7 +1990,7 @@ isEraseSym (RtC RtPrimFromObj) = True
 isEraseSym _ = False
 
 -- | 零参常量桩（调试 / 可观测性叶子）的内联值。
-scalarConstOf : String -> Maybe Int
+scalarConstOf : IrRtSym -> Maybe Int
 scalarConstOf sym =
   case scalarPlanOf sym of
     Nothing => Nothing
@@ -2016,7 +2020,7 @@ genRtApp fuel st isTail sym args =
                     case strInline st (irRtSymText sym) args of
                       Just p => NOk p
                       Nothing =>
-                        case genInlineRt st (irRtSymText sym) args of
+                        case genInlineRt st sym args of
                           Just p => NOk (firstOf p, secondOf p)
                           Nothing =>
                             case nativeRtTarget sym of
@@ -2029,7 +2033,7 @@ genRtValueCall : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, 
 genRtValueCall fuel st isTail sym args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
-  else if length args /= rtValueArityOf (irRtSymText sym) then
+  else if length args /= rtValueArityOf sym then
     genApplyHead (fuel - 1) st isTail (IrRt sym) args
   else
     case floatTreeOf st sym args of
@@ -2052,11 +2056,11 @@ genRtValueCallFallback fuel st isTail sym args =
   case floatCmpInline st (irRtSymText sym) args of
     Just instrs => NOk (instrs, st)
     Nothing =>
-      case genInlineRt st (irRtSymText sym) args of
+      case genInlineRt st sym args of
         Just p => NOk (firstOf p, secondOf p)
         Nothing =>
           let
-            arity = rtValueArityOf (irRtSymText sym)
+            arity = rtValueArityOf sym
           in if arity <= 0 then
             unsupported "native target: runtime function values are not supported yet"
           else if length args == arity then
@@ -2484,12 +2488,12 @@ genExprAt fuel st isTail ir =
       IrLam bs _ body => genLamValue (fuel - 1) st bs body
       IrRt sym =>
         let
-          arity = rtValueArityOf (irRtSymText sym)
+          arity = rtValueArityOf sym
         in case nativeRtTarget sym of
           Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
           Just label =>
             if arity <= 0 then
-              case scalarConstOf (irRtSymText sym) of
+              case scalarConstOf sym of
                 Just n => NOk ([IMov (OpReg Rax) (OpImm n)], st)
                 Nothing => if isTail then NOk (tailCallSlotsInstrs label [], st) else NOk ([ICall label], st)
             else

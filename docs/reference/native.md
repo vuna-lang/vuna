@@ -140,7 +140,7 @@
   压栈后调用；不足 → 分配部分应用闭包（`rt_apply_shim` 在真正饱和时把「已捕获 + 收到」
   拼成实参数组）；过多 → 先吃掉前 arity 个实参，再把返回值当闭包继续应用剩余实参。
   顶层函数 / 运行时符号**当值**时生成静态 wrapper（闭包 ABI → 标准 ABI）作为 code，
-  arity 取定义参数个数 / `nativeRtValueArity` / `irInlineArity`。
+  arity 取定义参数个数 / `nativeRtValueArity`（按 `IrRtSym` 穷尽） / `irInlineArity`。
   回归基准按路径拆开：`micro_apply` 锁特化后的直调；`micro_apply_dyn` 锁饱和动态应用；
   `micro_partial` / `micro_overapply` 分别锁部分应用 shim 与过度应用；`micro_capture`
   锁捕获闭包的分配与 env 读；`micro_closure8` 锁闭包 ABI 的栈实参（第 6~8 个）；
@@ -521,8 +521,8 @@ effect bind、extern），每类给计数与最多三个例子，避免「一次
 - **两种调用形态**都要覆盖：内建饱和应用走 `IrRtApp sym args`（`irInlineArity`）；
   `strAt` / `strSubstring` / `assert` / `todo` / `prim_fail` 这类**多参函数值**在 IR 里是
   `IrApp (IrRt sym) args`（`irInlineArity = 0`），由
-  `Native.Runtime.nativeRtValueArity` 给出 arity；饱和直调，部分/过度应用与作为值都
-  生成 wrapper 闭包。
+  `Native.Runtime.nativeRtValueArity`（按 `IrRtSym` 穷尽）给出 arity；饱和直调，
+  部分/过度应用与作为值都生成 wrapper 闭包。
 - 位运算是 `IrRtApp`（`irInlineArity` 用内建名 `bitAnd`…，与 `+` 同一形态决策）；63-bit
   语义与 `Target.Ocaml.Term.bi_bit*` 一致（`bitShr` 是保留 bit 62 的逻辑右移）。
 - 运行时错误报告统一为 `vuna: runtime error: <msg>\n`（stderr，exit 2），与 OCaml
@@ -534,8 +534,9 @@ effect bind、extern），每类给计数与最多三个例子，避免「一次
 - **指令选择**（`Native.Select`）：白名单里无分配、无 GC 的标量叶子在调用点展开成寄存器
   序列，不走 `call rt_*`：`+ - *`、`bitAnd` / `bitOr` / `bitXor` / `bitNot`、
   `bi_*_int` / `bi_*_bool`、`natAdd` / `natSub` / `natFromInt` / `natToInt` 与
-  调试 / 可观测性零参桩。符号词表只有一份（`scalarPlanOf`），`RuntimeTable` 单测校验
-  它与 `nativeRtTarget` 指向同一实现。
+  调试 / 可观测性零参桩。符号词表只有一份（`scalarPlanOf : IrRtSym -> Maybe ...`，
+  按符号穷尽，没有计划的显式 `Nothing`），`RuntimeTable` 单测校验它与 `nativeRtTarget`
+  指向同一实现。
   - 63-bit wrap 仍是 `shl 1 / sar 1`；Nat 饱和 / 夹取用 `cmov`；比较结果固定在 `rax`
     （先 `xor rax, rax` 清零再 `cmp` + `setcc`，省掉 `movzx`，也切断 `setcc al` 对上一轮
     `rax` 的部分寄存器依赖）。除零、移位计数越界与 `natDiv` 仍走运行时；`natMul` 用
