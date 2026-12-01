@@ -191,7 +191,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/packages.md](docs/reference/packages.md) | `vuna.toml` 包格式（含依赖声明）、workspace / 依赖 DAG、工具链命令一览 |
 | [docs/reference/http.md](docs/reference/http.md) | 中立库 `vuna-http`：HTTP/1.1 消息模型、严格解析规则（走私防御/上限）、渲染与 duplex 传输接缝 |
 | [docs/reference/web.md](docs/reference/web.md) | 生态层 `vuna-web`：HTML 视图（默认转义/void/属性过滤）、路由（静态段 + `:param`、405 的 `Allow`、HEAD）、串行服务驱动与并发限制 |
-| [docs/reference/package-store.md](docs/reference/package-store.md) | 持久包 store、`vuna deps fetch` / `store clean --packages`、内容摘要与语义身份 |
+| [docs/reference/package-store.md](docs/reference/package-store.md) | 项目内包 store、`vuna deps fetch` / `deps clean` / `deps prune`、内容摘要与语义身份 |
 | [docs/reference/core.md](docs/reference/core.md) | Core TT / NbE / 合一 / 精化器 / 擦除 / codegen 护栏的实现参考 |
 | [docs/reference/api-docs.md](docs/reference/api-docs.md) | API 文档：docstring、单文件 HTML、`vuna search` / 类型检索 |
 | [docs/reference/logging.md](docs/reference/logging.md) | 文本日志（语言层，任何 vuna 应用可用）：`log! "level" msg` 宏与编译期级别校验、scope = 模块名、`VUNA_LOG` 阈值 / `VUNA_LOG_SCOPE` 过滤 / `VUNA_LOG_FORMAT=text\|jsonl` / `VUNA_LOG_FILE`、关闭路径成本、`Base.Data.Log` 库层、与结构化观测的分工 |
@@ -205,7 +205,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/native.md](docs/reference/native.md) | native 后端（x86-64 汇编）：产物与工具链、值表示（含字符串对象与 bump 堆）、ABI 与栈帧、IR 支持面 |
 | [docs/reference/native-runtime.md](docs/reference/native-runtime.md) | native 运行时：符号表与宿主原语、资源限制（栈/内存/核数/超时）、两代 GC、模块布局与确定性、验证、已知边界、插件形态 |
 | [docs/reference/native-selfhost.md](docs/reference/native-selfhost.md) | native 自举：`vuna-compiler-native` 的产物与平台前提、三个 conformance scope 的当前读数与逐包耗时、单进程整仓检查的成本形状、门禁地位与已知边界 |
-| [docs/reference/cache.md](docs/reference/cache.md) | 输入寻址对象库：对象族、命名（contentHash/ifaceHash/identityHash）、命中判据、roots 与 store gc、观测标签、已知边界 |
+| [docs/reference/cache.md](docs/reference/cache.md) | 输入寻址对象库：包对象族与模块接口、命名（contentHash/ifaceHash/identityHash）、命中判据、裁剪、观测标签、已知边界 |
 | [docs/reference/bootstrap.md](docs/reference/bootstrap.md) | 种子策略、rotation 流程、fixed point、TCB 边界 |
 | [docs/reference/performance.md](docs/reference/performance.md) | 性能工程：怎么量（`log!` / `VUNA_OBS` 探针设施与纪律）、当前读数（冷 / 热 / 产物规模）、增长率与阶段构成 |
 | [docs/reference/performance-hotspots.md](docs/reference/performance-hotspots.md) | 性能热点：查找表（`HashMap` 与 `Ec` 索引）、冷 `check` / `build` 各阶段仍存在的开销与已否决的优化 |

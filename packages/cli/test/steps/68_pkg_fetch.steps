@@ -1,6 +1,6 @@
 # store-isolated: 断言缓存/对象库行为，使用 case 私有 store。
 # 68) 包获取：`vuna deps fetch` 把 git 依赖取到持久 store，check/build 只读。
-#     git 用本地仓库（file://），无需网络；`--locked` 不联网只校验；`clean --packages`
+#     git 用本地仓库（file://），无需网络；`--locked` 不联网只校验；`deps clean` 清整族；
 #     清持久 store 后 check 回到 PKG_NotMaterialized。最后覆盖**出处**：store 的 `.origin`
 #     必须记着声明的源（同 hash 换仓库 / 缺记录 / rev 前进但 hash 没更新都不复用缓存）。
 
@@ -38,11 +38,11 @@ run: sh -c '"$VUNA" deps fetch --locked "$TMPDIR/f68/empty" 2>&1'
 exit: 1
 out-contains: PKG_NotMaterialized
 
-# 68h) clean --packages --dry-run 只报数量；实际清理后 check 回到 NotMaterialized。
-run: sh -c '"$VUNA" store clean --dry-run "$TMPDIR/f68/app" 2>&1'
-out-contains: clean-packages: would remove
-run: sh -c '"$VUNA" store clean "$TMPDIR/f68/app" 2>&1'
-out-contains: clean-packages: removed
+# 68h) deps clean --dry-run 只报数量；实际清理后 check 回到 NotMaterialized。
+run: sh -c '"$VUNA" deps clean --dry-run "$TMPDIR/f68/app" 2>&1'
+out-contains: deps clean: would remove
+run: sh -c '"$VUNA" deps clean "$TMPDIR/f68/app" 2>&1'
+out-contains: deps clean: removed
 run: sh -c '"$VUNA" check "$TMPDIR/f68/app" 2>&1'
 exit: 1
 out-contains: PKG_NotMaterialized

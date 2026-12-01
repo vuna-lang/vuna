@@ -228,9 +228,9 @@ end:
 - 父进程只预热一次 `vuna check packages/base`（需要时 `check .`），worker 不各自 warmIfaces。
 - 模块接口（`$VUNA_PKG_STATE/iface` 或各包 `.vuna/iface`）是输入寻址 + 原子写：
   同一输入同一路径、同一份字节，日常 `check`/`build` 与测试共用不会互相覆盖。
-- 对象库的写入（原子写）与 `roots/` 只追加见 [cache.md](cache.md)；断言缓存布局/GC/
-  冷命中的 steps 在文件头写 `# store-isolated`，用 `${caseTmp}/store` 私有库。
-- `vuna store gc` 只清理旧版 `objects/module-iface` 遗留；包内接口按包清理。
+- 包对象的写入（原子写）与布局见 [cache.md](cache.md) / [package-store.md](package-store.md)；
+  断言缓存布局/裁剪/冷命中的 steps 在文件头写 `# store-isolated`，用 `${caseTmp}/store` 私有库。
+- `vuna deps prune` 只按当前 workspace 的依赖声明裁包对象；包内接口按包清理。
 - **warning 不持久化**：共享 store 命中会跳过精化。fixture 负例走进程内全量精化
   （`InProc.checkFile`），warning 必然重算，不需要 `-W` / 私有 store；`warning`
   的「让退出码变 1」语义由 steps 的 `--deny-warnings` 覆盖。

@@ -8,7 +8,7 @@
 
 | 域 | 内容 | 生命周期 |
 | --- | --- | --- |
-| `pkg` | 取来的包源码（`pkg-source 1`，见 [package-store.md](package-store.md)） | 显式 fetch；`clean --packages` 管理 |
+| `pkg` | 取来的包源码（`pkg-source 1`，见 [package-store.md](package-store.md)） | 显式 fetch；`deps clean` / `deps prune` 管理 |
 
 编译产生的模块接口不再进对象库，按包落在 `<pkg>/.vuna/iface/<模块接口地址>`（见下）。
 
