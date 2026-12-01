@@ -486,39 +486,11 @@ shadowClosureMods ctx =
       mods <- ifaceModsEff ctx
       pure (Just mods)
 
--- | 只有 roots、没有包记录的上下文（单文件夹具 / base-only 会话）：按 root 名建表。
--- env 与 `packageEnvHash` 在「无依赖」时同口径（`<toml 内容哈希>|<tag>|`）。
-rootEnvHashOf : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r Int
-rootEnvHashOf dir =
-  do
-    tomlPath <- pure "${dir}/vuna.toml"
-    exists <- fsFileExists tomlPath
-    toml <- if exists then fsReadFile tomlPath else pure ""
-    tag <- compilerTagEff
-    pure (textHash "${textHash toml}|${tag}|")
-
-rootPkgTableEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> Eff r (List ClosurePkg)
-rootPkgTableEff ctx =
-  mapEff (
-      \r =>
-        do
-          env <- rootEnvHashOf (rootDir r)
-          pure (ClosurePkg (rootName r) (rootDir r) (pkgKeyOf (rootName r)) (strFromInt env) (rootImplicitPrelude r))
-    ) (contextRoots ctx)
-
 -- | 某上下文的整个模块闭包接口（工具 / 单文件 / 测试会话用）。
 export ifacesForContextEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Maybe (List ModuleIface))
 ifacesForContextEff ctx =
   do
     mods <- ifaceModsEff ctx
-    readIfaceListInEff ctx mods
-
--- | 同上，但上下文只有 roots（无包记录）：按 root 名建身份表。
-export ifacesForRootsEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Maybe (List ModuleIface))
-ifacesForRootsEff ctx =
-  do
-    pkgs <- rootPkgTableEff ctx
-    mods <- ifaceModsWithEff ctx pkgs
     readIfaceListInEff ctx mods
 
 depModsOf : PackageContext -> List ClosureMod -> List ClosureMod
@@ -767,37 +739,18 @@ depIfacesForToolSource ctx label source =
 export depIfacesForToolProgram : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Maybe (List ModuleIface))
 depIfacesForToolProgram ctx program = depIfacesForToolSource ctx "<repl>" program
 
-export depIfacesForTool : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Maybe (List ModuleIface))
-depIfacesForTool ctx =
-  do
-    enabled <- toolEnabled
-    if enabled then depIfacesOf ctx else pure Nothing
-
--- base-only 上下文（无 manifest 的单文件夹具）的依赖接口 = base 包的模块接口。
--- `depIfacesOf` 需要 `ctx.contextPackage`（有 manifest 才有），单文件夹具拿不到；
--- 这里直接读 roots 里 base 包的接口，供会话化工具（test runner 等）注入。
--- 接口缺失 / schema / 编译器 tag 不符 ⇒ Nothing（调用方回退全量精化）。
-export baseDepIfacesOf : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Maybe (List ModuleIface))
-baseDepIfacesOf ctx =
-  case ctx.contextPackage of
-    Just _ => pure Nothing
-    Nothing => ifacesForRootsEff ctx
-
 -- ---------------------------------------------------------------
 -- 工具链（LSP / REPL）会话上下文
 --
--- 一次工具请求需要的「依赖包接口 + 依赖接口哈希表 + 本包 manifest + 本次 buffer 的 import
--- 闭包 + 校验面」。全部由 manifest（小文件）算出来，模块接口按闭包惰性读；会话层把它按
+-- 一次工具请求需要的「依赖包接口 + 依赖接口哈希表 + 本次 buffer 的 import 闭包 + 校验面」。
+-- 全部由 manifest（小文件）算出来，模块接口按闭包惰性读；会话层把它按
 -- 「编译器指纹 + 包名 + manifest 内容 + 闭包源文件 stat」缓存，失效时重建。
 -- ---------------------------------------------------------------
 -- `tcDepIfaces`：import 闭包里需要的依赖包模块接口（惰性读取的子集）；
 -- `tcDepHashes`：依赖闭包**全部**模块的接口哈希（来自 manifest，不读模块文件；写本包接口
 -- 时填 `miDepHashes` 用）；
--- `tcOwnManifest`：本包 manifest（干净同包模块 / 单模块写回的合并基）；
 -- `tcNeeded`：本次 buffer 的 import 闭包（含本包模块名）——buffer 引入新依赖时据此失效；
--- `tcStats`：校验面（依赖/本包模块源文件 + manifest 文件的 (路径, 内容哈希, mtime, size)）；
--- `tcDepTable`：依赖模块名 → (接口目录, manifest 条目)，buffer 改 import 时重算闭包用；
--- `tcOwnDir`：本包接口目录（建会话时在 Eff 上取好；`toolNeededOfImports` 仍是纯函数）。
+-- `tcStats`：校验面（依赖模块源文件的 (路径, 内容哈希, mtime, size)）。
 export record ToolContext(..) where
   tcDepIfaces : List ModuleIface
   tcDepHashes : List (String, String)
@@ -855,14 +808,6 @@ toolSessionFresh builtSec (si :: rest) =
   do
     fresh <- sourceFresh builtSec si
     if fresh then toolSessionFresh builtSec rest else pure False
-
--- import 名 → 闭包；buffer 每次变化都按当前 imports 重算。
-export toolNeededOfImports : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ToolContext -> String -> List Import -> Eff r (List String)
-toolNeededOfImports ctx tool currentName imports =
-  do
-    mods <- ifaceModsEff ctx
-    importNames <- toolImportNamesOf ctx currentName imports
-    pure (importClosureOf mods importNames)
 
 -- 惰性工具接口 + 会话上下文：与 `depIfacesForToolSource` 同一套校验，
 -- 额外返回依赖哈希表 / 本包 manifest / 闭包 / 校验面。
@@ -1558,10 +1503,6 @@ ifaceSelfTestRequested =
   do
     v <- envGetEnv "VUNA_IFACE_SELFTEST"
     pure (v == "1")
-
--- 成功收尾：写接口影子。
-checkAndShadow : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ModuleIface))
-checkAndShadow ctx checked = checkAndShadowWith ctx Nothing checked
 
 checkAndShadowWith : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Maybe (List ClosureMod) -> Eff r (Check (List Diagnostic, CheckedPackage)) -> Eff r (Check (List Diagnostic, List ModuleIface))
 checkAndShadowWith ctx pre checked = checkAndShadowWithClean ctx pre [] checked
