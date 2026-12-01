@@ -383,6 +383,19 @@ in
     script = ./native-artifact.sh;
   };
 
+  # native 分配点的边际文本成本：同一夹具跑 8 / 264 个分配点，字节斜率必须留在
+  # 共享运行时叶子（`call rt_alloc16/32`）的范围内，挡「每个调用点再展开一遍
+  # 检查 + 空闲链 + bump」的回归。
+  vuna-native-alloc-size = vunaCheck {
+    name = "vuna-native-alloc-size";
+    srcs = [ src.base ];
+    nativeBuildInputs = [
+      pkgs.coreutils
+      pkgs.findutils
+    ];
+    script = ./native-alloc-size.sh;
+  };
+
   # native codegen 的增长率门槛：右深标量链与多顶层闭包各 100/400/800 档，
   # 每档在硬上限内完成且相邻档墙钟 ≤6×+5s（挡这两类形状的指数级回溯）。
   vuna-native-codegen-growth = vunaCheck {
