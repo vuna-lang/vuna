@@ -1120,7 +1120,12 @@ auditCheckExeAt fuel wantWarnings ctx mods entry =
       compared <- pure (auditCompare "check" entry (checkSignatureOf summary) (checkSignatureOf full))
       case compared of
         ErrC e => pure (ErrC e)
-        OkC _ => checkAndShadowWith ctx (Just mods) (pure summary)
+        OkC _ =>
+          do
+            -- 审计只对拍诊断；写回仍跳过本次复用的干净模块（它们的接口没重算，
+            -- 用增量载荷覆盖会把 miRecords / miPrepared 写空）。
+            clean <- cleanForWrite wantWarnings ctx mods
+            checkAndShadowWithClean ctx (Just mods) clean (pure summary)
 
 -- `VUNA_ELAB_FULL=1`：强制全量精化（接口摘要路径的排障开关；默认关闭）。
 elabFullRequested : Member nEnv EnvOp r => Eff r Bool
@@ -1656,7 +1661,10 @@ auditCheckLibAt fuel wantWarnings ctx mods names =
       compared <- pure (auditCompare "check-lib" subject (checkSignatureOf summary) (checkSignatureOf full))
       case compared of
         ErrC e => pure (ErrC e)
-        OkC _ => checkAndShadow ctx (pure summary)
+        OkC _ =>
+          do
+            clean <- cleanForWrite wantWarnings ctx mods
+            checkAndShadowWithClean ctx (Just mods) clean (pure summary)
 
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
 export record SplitInputs(..) where
