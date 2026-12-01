@@ -158,7 +158,11 @@ runOnlyFile opts pkg name =
     if hasTest then
       do
         t0 <- clockNow
-        outcome <- if isTypedName name then runTypedTest (packageTestContext pkg) "${packageDir pkg}/test" name else runOneTest (packageTestContext pkg) "${packageDir pkg}/test/${name}" name
+        ctxR <- packageTestContext pkg
+        outcome <-
+          case ctxR of
+            ErrC e => pure (TestFailed (diagText e))
+            OkC ctx => if isTypedName name then runTypedTest ctx "${packageDir pkg}/test" name else runOneTest ctx "${packageDir pkg}/test/${name}" name
         us <- clockNow
         _ <- printOutcome opts name outcome (us - t0)
         case outcome of
@@ -173,10 +177,14 @@ runOnlyFile opts pkg name =
 -- jobs > 1 用进程级并行。两个调用点（单包 / workspace 成员）共用这一处选择。
 runPackageTestGroup : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => TestOpts -> Package -> String -> List String -> Eff r Tally
 runPackageTestGroup opts pkg testDir files =
-  if opts.testJobs > 1 then
-    runTestFilesParallel opts (packageDir pkg) testDir files
-  else
-    runTestFiles opts (packageTestContext pkg) testDir files 0 0
+  do
+    ctxR <- packageTestContext pkg
+    case ctxR of
+      ErrC e =>
+        do
+          _ <- consolePrint "error: ${diagText e}\n"
+          pure (Tally 0 1 False)
+      OkC ctx => if opts.testJobs > 1 then runTestFilesParallel opts (packageDir pkg) testDir files else runTestFiles opts ctx testDir files 0 0
 
 -- ---------------------------------------------------------------
 -- workspace 聚合
