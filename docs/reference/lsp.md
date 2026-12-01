@@ -38,16 +38,16 @@ Content-Length: <字节数>\r\n
 | `textDocument/didOpen` / `didChange` / `didClose` | 内存维护打开文档表（Full 同步）；声明 pull 能力的客户端只更新文档表，不触发 push |
 | `textDocument/publishDiagnostics` | 包上下文解析 / DT 精化 / 覆盖性诊断 + lint 诊断（**仅**未声明 pull 能力的客户端；声明了 pull 的客户端只走 `textDocument/diagnostic`，否则客户端 push/pull 两个诊断集合会让同一条诊断显示两遍） |
 | `textDocument/diagnostic` | **pull diagnostics**（LSP 3.17）：`{kind:"full", items:[...]}`，与 push 同一条诊断链与 JSON 字段；不额外发通知。pull 客户端（`initialize.params.capabilities.textDocument.diagnostic` 为对象）的唯一诊断通道 |
-| `textDocument/hover` | 洞（`_` / `?name`）的目标类型与上下文（容错查询；文本里没有洞 token 时跳过精化）→ 模块引用（`import` / 导出项 `module B` / 模块头 / 限定名前缀；带模块 docstring）→ 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 模式；语法级类型与值）→ 标识符签名 + `-- |` docstring（多行保留）。普通注释不进入 hover。`range` 落在**光标 token** 上（不是符号定义位置）——客户端用它判断 hover 何时失效 |
+| `textDocument/hover` | 洞（`_` / `?name`）的目标类型与上下文（容错查询；文本里没有洞 token 时跳过精化）→ 模块引用（`import` / 导出项 `module B` / 模块头 / 限定名前缀；带模块 docstring）→ 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 模式；语法级类型与值）→ 标识符签名 + `-- |` docstring（多行保留；内建原语给 primitive 签名）。普通注释不进入 hover。`range` 落在**光标 token** 上（不是符号定义位置）——客户端用它判断 hover 何时失效 |
 | `textDocument/formatting` | `Vuna.Fmt.formatSourceWith` 全文替换 TextEdit（fixity 取程序级可见闭包）（解析失败返回空） |
 | `textDocument/documentSymbol` | AST 声明树（data/record/trait 带子节点）；每个节点带 `detail`（与 `vuna api` 同源的签名文本，如 `fn : Int -> Int` / `data Wrap a`，成员节点是自己的类型），客户端大纲/面包屑据此显示签名 |
 | `textDocument/semanticTokens/full` | 语义 token（delta 编码 `[deltaLine, deltaStartChar, length, tokenType, modifiers]`）：`Vuna.Lsp.Semantic` 用 `parseSourceDetailed` **一次**词法 + 语法得到的 `parsedToks`（建树时已组装好的 CST 词法流，不再重组）+ 当前文件**声明表**（data/record/trait 名 → type、构造子 → enumMember、record 字段 → property、函数/axiom/extern → function、trait 方法 → method、顶层子句参数 → parameter、模块前缀 → namespace、`name!` → macro、`?name` → variable + `hole` modifier）。字符串、注释与运算符**不产出**语义 token（会覆盖 TextMate 的插值/转义分层）。结果按 `(uri, 内容哈希)` 缓存在 `DocCache.dcTokens` |
 | `textDocument/documentHighlight` | 光标符号的当前文件出现位置（`{range, kind:1}`）：局部绑定复用 `Bindings.bindingRenameOccurrences`（作用域精确，与 rename/hover 同源）；顶层符号退化为同名 `ident` token（CST 流，跳过注释/字符串）；关键字 / `_` / 软关键字回空数组 |
 | `textDocument/foldingRange` | 按行首缩进的 offside 块（`Vuna.Lsp.Folding`）：缩进变深开块、回到同级/更浅关闭；空行不参与、不计入块尾；只发 ≥2 行的块（`kind: "region"`） |
-| `textDocument/definition` | 模块引用 → 目标模块文件的 `module` 头名字；局部绑定 → 当前缓冲 binder 名字；否则 Index 符号 → 同文件兜底 |
-| `textDocument/references` | Index：token → 符号；references 用 `Ref` 的精确行 / 列 |
-| `textDocument/prepareRename` | 光标 token 的 range + placeholder；关键字 / base 标准库（`Int` 等）/ 未知符号 / 洞 / 非法新名 → `result: null`，不崩溃 |
-| `textDocument/rename` | 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 记录字段 binder，当前文档）+ 顶层符号（函数/类型/构造子/记录字段/trait 方法/axiom/extern，含导出列表）；跨文件按 Index refs 跟进直接 import 目标模块的候选模块；返回 `WorkspaceEdit {changes}`，去重、cap 1000。边界：运算符/deriving/fixity/模块名不改，类型名在其它模块**签名**里的跨文件使用不跟进 |
+| `textDocument/definition` | 模块引用 → 目标模块文件的 `module` 头名字；局部绑定 → 当前缓冲 binder 名字；否则当前文件可见符号（当前模块 → 内建原语 → open import 的导出表；见「符号解析与可见性」）→ 同文件兜底 |
+| `textDocument/references` | Index：token → 当前文件可见符号；references 用 `Ref` 的精确行 / 列（内建原语 / 不可见符号回空） |
+| `textDocument/prepareRename` | 光标 token 的 range + placeholder；关键字 / 内建原语 / base 标准库（`Int` 等）/ 当前文件不可见的符号 / 洞 / 非法新名 → `result: null`，不崩溃 |
+| `textDocument/rename` | 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 记录字段 binder，当前文档）+ 顶层符号（函数/类型/构造子/记录字段/trait 方法/axiom/extern，含导出列表；只认当前文件可见的符号，见「符号解析与可见性」）；跨文件按 Index refs 跟进直接 import 目标模块的候选模块；返回 `WorkspaceEdit {changes}`，去重、cap 1000。边界：运算符/deriving/fixity/模块名不改，类型名在其它模块**签名**里的跨文件使用不跟进 |
 | `textDocument/completion` | 关键字 + 当前缓冲顶层符号 + Index 符号；`.` 后按模块过滤；Index 项带 `detail`（签名）与 `documentation`（Markdown docstring，文本来源与 hover 一致：打开中的缓冲 > 磁盘），`label` 去重时 Index 优先 |
 | `textDocument/codeAction` | 两类动作（cap 20，case split 在前、fix all 占最后一格）：<br>(1) lint finding 的 **quick fix**：只对可自动修复（`findingEdit`）且行范围与请求 range 相交的 finding 生成 `{title:"fix: <rule>", kind:"quickfix", diagnostics:[<diagnostic>], edit:{changes}}`；内嵌诊断复用 `Vuna.Lsp.Diagnostics` 的 finding→diagnostic 转换（与 `publishDiagnostics` 同一条 JSON：`range` / `severity` / `source` / `code` / `message`），客户端可按 `code` 关联到已有诊断；另给 `fix all lint findings`（**`Command` 形式**：`{kind:"quickfix", command:{command:"vuna.fixAllLint", arguments:[uri]}}`，不内嵌 edit）。<br>(2) **case split**（核心）：光标在洞（`_` / `?name`）上时，对洞上下文里**类型头可解析到非索引 data / record** 的每个 binder 生成 `{title:"case split on <name>", kind:"refactor.rewrite", edit}`：非索引 data 的 newText 为 `case <name> of` + 每构造子一行 `<Ctor> _... => _`（构造子参数用 `_` 占位；隐式构造子参数不进模式）；record 是单构造器（构造器名 = 类型名），只生成**一条** record 模式分支 `<Type> { <field> = _, ... } => _`（字段写全）。分支缩进 = 洞所在行行首缩进 + 2。构造子来源是 parse 级：当前缓冲 AST + 按包上下文模块根读依赖模块（`import qualified` 时写限定名 `Mod.Ctor` / `Mod.Type`，open import / 经 Prelude 重导出的 base 类型写短名）；类型头的应用文本按精化器 show 的左结合全括号递归剥括号（多参数 data 的 `((Base.Data.Pair.Pair Int) Bool)` 也能解析）。<br>`context.only`：quickfix 只在未限制或含 `quickfix` 时给；case split 只在未限制或含 `refactor` / `refactor.rewrite` 时给；不含对应 kind → 空数组。 |
 | `workspace/executeCommand` | `vuna.fixAllLint`（arguments = `[uri]`）：按当前缓冲重算 lint + `Lint.Fix.fixLoop`，回 `result: null` 并发一条**服务器 → 客户端**的 `workspace/applyEdit` 请求（整文档替换 `WorkspaceEdit`；客户端应用，服务器不写文件、不等响应）。无改动时只回 null；未知 command → `-32602`。 |
@@ -93,6 +93,30 @@ Content-Length: <字节数>\r\n
 - **`references` 识别局部名**：光标落在局部绑定上时，返回该 binder 在当前文档作用域内的
   全部出现位置（定义 + 使用，遮蔽同源，复用 rename 的 `bindingRenameOccurrences`），而不是按
   名字全局匹配（那会把同名顶层符号 / 其它作用域的同名局部混进来）；局部未命中才回落 Index refs。
+
+### 符号解析与可见性
+
+`hover` / `definition` / `references` / `rename` 的顶层符号解析与编译器的
+`Loader.Resolve.resolveGlobal` 同序（实现集中在 [Vuna.Lsp.Scope]）：
+
+1. **当前模块顶层**（值 / 构造子 / 类型）——跳本文件；
+2. **内建原语**（`Vuna.Compiler.Base.Intrinsics` 的用户可见值 + primitive 类型名）——primitive：
+   `definition` 不跳转，`hover` 显示内建签名（`strAt : String -> Int -> Int` / `Int : Type`），
+   `prepareRename` / `rename` 拒绝；
+3. **open import 的导出表**——`modulesExportingValueIn`（值 / 构造子）→ `modulesExportingTypeIn`；
+   条目 target 指向**定义模块**的 canonical 名，所以 `export module` / `export B.x` 的重导出
+   跳到真正定义处；
+4. 都未命中 ⇒ `definition` 回同文件缓冲兜底，`hover` 回 `null`。
+
+候选不再是「全 workspace 同名符号的第一个」：模块私有的名字与未 `import` 的模块不参与。
+限定名（`Base.Data.Maybe.Nothing` / `Maybe.Nothing` / `Base.Data.Maybe.Maybe.Ctor`）按最长
+可解析模块前缀（import alias → 模块表）定位。
+
+作用域按当前文件的 import 闭包构造：模块图缓存在 `LspState.stateFixityEnv`（按包目录复用），
+有效 import = 显式 import + `export module` 合成项 + 隐式 `Prelude`
+（`Vuna.FixityEnv.effectiveImportsOf`）。包上下文加载失败时退化为「当前模块 + 原语」，跨模块
+解析暂时为空——不会回落到无关的同名符号。`completion` 与 `workspace/symbol` 仍是全索引
+（那是候选面，不是解析）。
 
 ### 诊断的来源与边界
 
