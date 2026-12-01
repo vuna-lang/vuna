@@ -35,3 +35,5 @@ export module Base.Trait.FromString
 export module Base.Trait.FromString as FromString
 export module Base.Trait.Convert
 export module Base.Trait.Convert as Convert
+export module Base.Trait.Enumerate
+export module Base.Trait.Enumerate as Enumerate

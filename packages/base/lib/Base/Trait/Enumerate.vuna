@@ -1,0 +1,13 @@
+-- | 有限类型枚举 trait：`allValues` 按声明顺序列出全部取值。
+--
+-- `deriving (Enumerate)` 由编译器按 data 的构造子骨架生成实例：只接受**无类型参数**且
+-- **全部构造子无字段**的 data（带字段或带参数的类型不是有限可枚举的），顺序与声明一致。
+-- 需要穷尽某个闭合符号集时用它替代手写清单。
+module Base.Trait.Enumerate where
+
+import Base.Data.List
+
+-- | 有限类型：`allValues` 是全部取值，顺序为构造子声明顺序。
+export trait Enumerate a(..) where
+  -- | 按声明顺序列出全部构造子。
+  allValues : List a
