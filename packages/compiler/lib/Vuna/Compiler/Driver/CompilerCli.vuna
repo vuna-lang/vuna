@@ -91,29 +91,6 @@ record CliOpts where
   -- | `check --fix`：消费可安全应用的 warning suggestion（当前只放行 `UN_UnusedImport`）。
   optFix : Bool
 
-defaultCliOpts : CliOpts
-defaultCliOpts =
-  CliOpts
-    "short"
-    "en"
-    False
-    False
-    False
-    False
-    False
-    False
-    20
-    False
-    []
-    False
-    False
-    False
-    False
-    "ocaml"
-    3
-    False
-    False
-
 -- | 在已有 opts 上打开 release 模式（`--release`）。
 markRelease : CliOpts -> CliOpts
 markRelease o = { o | optRelease = True }
@@ -656,7 +633,7 @@ unknownCommand prog arg =
     pure 2
 
 removedCommand : Member nConsole ConsoleOp r => String -> String -> String -> Eff r Int
-removedCommand prog cmd hint =
+removedCommand _prog cmd hint =
   do
     _ <- consolePrint "error: ${cmd} has been removed; ${hint}\n"
     pure 2
@@ -1007,7 +984,7 @@ checkPackagesSpawn pkgs code o =
     let
       members = filter (\p => not (isWorkspaceRoot p)) pkgs
       roots = filter isWorkspaceRoot pkgs
-      memberNames = map packageName members
+      _memberNames = map packageName members
     in do
       r1 <- checkRootsSeq roots code o
       checkMemberLayers members (firstOf r1) (secondOf r1)
@@ -1395,12 +1372,12 @@ checkFileEntry path o =
 isModuleFileEntry : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r Bool
 -- 包入口按路径约定判定（`<pkg>/app/Main.vuna`）：即使写了 `module Main where` 也走
 -- 入口语义；其它带头的文件按库模块检查。
-isModuleFileEntry ctx path =
+isModuleFileEntry _ctx path =
   if isEntryModulePath path then pure False else dtFileHasModuleHeader path
 
 -- | 单文件 check 的 warning 收尾：`--fix` 时仍显示剩余 warning。
 finishFileWarnings : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
-finishFileWarnings path ws o =
+finishFileWarnings _path ws o =
   let
     shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else []
     failed = if o.optDenyWarnings && length ws > 0 then 1 else 0
@@ -1780,17 +1757,6 @@ ownedByPackage pkg d =
     prefix = if dir == "." || dir == "" then "" else "${dir}/"
   in startsWith "${prefix}lib/" file
     || startsWith "${prefix}app/" file || startsWith "${prefix}test/" file
-
--- compile/build 成功路径的 warning 消费（默认静默；-W 显示；--deny-warnings 提升退出码）。
--- | 诊断/告警实现：finishWarnings（详见 diagnostics.md）。
-finishWarnings : Member nFs FsOp r, Member nConsole ConsoleOp r => List Diagnostic -> Int -> CliOpts -> Eff r (Int, CliOpts)
-finishWarnings warns code o =
-  let
-    ws = dedupeWarnings warns
-    shown = if o.optShowWarnings || o.optDenyWarnings then ws else []
-  in do
-    r <- printDiagList o "" shown
-    pure (if o.optDenyWarnings && length ws > 0 then 1 else code, secondOf r)
 
 -- 与 finishWarnings 相同，但失败时删除已生成的输出目录（编译失败不留产物）。
 -- | 诊断/告警实现：finishWarningsDir（详见 diagnostics.md）。

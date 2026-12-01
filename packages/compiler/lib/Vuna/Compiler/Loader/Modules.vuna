@@ -243,7 +243,7 @@ notEmptyList (_ :: _) = True
 -- | 校验 alias 语法（单个合法大写段）；重复 alias / 与模块名冲突不再在 import 期报错，
 -- 由使用点的限定名候选集判定。
 export validateImports : String -> List Import -> Check (List a)
-validateImports label imports = checkImportAliasSyntax imports
+validateImports _label imports = checkImportAliasSyntax imports
 
 checkImportAliasSyntax : List Import -> Check (List a)
 checkImportAliasSyntax [] = OkC []
@@ -354,10 +354,6 @@ moduleDecls modules name =
   case findModule modules name of
     Just (Module mname mpkg imports imps decls exports fx _ _ _ _ hasInst) => OkC decls
     Nothing => missingModule name
-
-moduleCtors : List Module -> String -> Check (List String)
-moduleCtors modules name =
-  Vuna.Compiler.Base.Common.bind (moduleDecls modules name) (\decls => OkC (ctorsOf decls))
 
 -- | 把 import/限定名里的路径解析成真实模块名：先查直接模块；不是真实模块时按
 -- 「最长已加载模块前缀 + 命名空间路径」解析。供 `exportsOf` / 索引查询使用。
@@ -684,7 +680,7 @@ findModuleFile roots name importerPkg importerSpan =
           [] =>
             case hidden of
               [] => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotFound name (joinRootDirs roots)) name (joinRootDirs roots))
-              pkgs => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotExported name (_joinNames hidden)) name (_joinNames hidden))
+              _pkgs => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotExported name (_joinNames hidden)) name (_joinNames hidden))
           [only] => OkC only
           candidates => onErrDiag (withImporterSpan importerSpan) (rnNoLoc2 (AmbiguousModule name (_joinNames (map candidateDir allowed))) name (_joinNames (map candidateDir allowed)))
       )
@@ -772,17 +768,15 @@ isCtorTargetInDecls : String -> String -> String -> String -> List Decl -> Bool
 isCtorTargetInDecls mname target dprefix cname [] = False
 isCtorTargetInDecls mname target dprefix cname (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       isMangled mname dname dprefix
         && anyCtorNamed cname ctors || isCtorTargetInDecls mname target dprefix cname rest
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _sp =>
       isMangled mname dname target || isCtorTargetInDecls mname target dprefix cname rest
-    DData _ _ _ _ _ _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DAxiom _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DExtern _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DSig _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DRecord _ _ _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DTrait _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DInstance _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
 

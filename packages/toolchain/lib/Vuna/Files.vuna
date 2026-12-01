@@ -202,7 +202,7 @@ corpusRelPath path =
     substring 5 (byteLength path - 5) path
   else
     case split "/test/" path of
-      before :: rest =>
+      _before :: rest =>
         case rest of
           after :: _ => after
           [] => path

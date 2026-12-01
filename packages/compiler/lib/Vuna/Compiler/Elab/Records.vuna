@@ -89,7 +89,7 @@ export recordsOfDecls : List Decl -> List RecordMeta
 recordsOfDecls [] = []
 recordsOfDecls (d :: rest) =
   case d of
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord dname params fields derivings viaField lin _sp =>
       RecordMeta dname params (recordFieldsOf fields 0) derivings viaField (ctorName dname) lin
         :: recordsOfDecls rest
     _ => recordsOfDecls rest
@@ -154,18 +154,18 @@ desugarRecordDecl records d =
       Vuna.Compiler.Base.Common.bind
         (Vuna.Compiler.Base.Common.traverse (desugarPattern records) pats)
         (\pats2 => Vuna.Compiler.Base.Common.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
-    DData name params kind ctors derivings viaField dataKind style lin sp => OkC d
-    DRecord name params fields derivings viaField lin sp => OkC d
-    DTrait name params supers methods sp => OkC d
+    DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp => OkC d
+    DRecord _name _params _fields _derivings _viaField _lin _sp => OkC d
+    DTrait _name _params _supers _methods _sp => OkC d
     DInstance ctxE head methods sp =>
       Vuna.Compiler.Base.Common.bind
         (Vuna.Compiler.Base.Common.traverse (desugarRecordDecl records) methods)
         (\ms => OkC (DInstance ctxE head ms sp))
-    DSig name ctx ty sp => OkC d
+    DSig _name _ctx _ty _sp => OkC d
     -- axiom 的类型表达式里可能有 record 语法吗？类型位置不走 record 降级
     -- （record 是值层记法），原样返回。
-    DAxiom name ty sp => OkC d
-    DExtern name cName ty sp => OkC d
+    DAxiom _name _ty _sp => OkC d
+    DExtern _name _cName _ty _sp => OkC d
 
 desugarPattern : List RecordMeta -> Pat -> Check Pat
 desugarPattern records pat = desugarPatternFuel (patBudget 64 pat) records pat
@@ -205,10 +205,10 @@ desugarExprFuel fuel records e =
     icFuel "record desugar"
   else
     case e of
-      EVar n sp => OkC e
-      EInt n sp => OkC e
-      EStr s sp => OkC e
-      EFloat raw sp => OkC e
+      EVar _n _sp => OkC e
+      EInt _n _sp => OkC e
+      EStr _s _sp => OkC e
+      EFloat _raw _sp => OkC e
       ELam ps b sp => Vuna.Compiler.Base.Common.bind (desugarExprFuel (fuel - 1) records b) (\b2 => OkC (ELam ps b2 sp))
       EApp f args sp => Vuna.Compiler.Base.Common.bind (desugarExprFuel (fuel - 1) records f) (\f2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (desugarExprFuel (fuel - 1) records) args) (\a2 => OkC (EApp f2 a2 sp)))
       ELet binds body rec_ sp => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (desugarBindFuel (fuel - 1) records) binds) (\b2 => Vuna.Compiler.Base.Common.bind (desugarExprFuel (fuel - 1) records body) (\body2 => OkC (ELet b2 body2 rec_ sp)))
@@ -224,21 +224,7 @@ desugarExprFuel fuel records e =
       EDo stmts sp => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (desugarDoStmtFuel (fuel - 1) records) stmts) (\s2 => OkC (EDo s2 sp))
       -- EPi 的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。
       EPi name implicit qty dom cod sp => Vuna.Compiler.Base.Common.bind (desugarExprFuel (fuel - 1) records dom) (\d2 => Vuna.Compiler.Base.Common.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EPi name implicit qty d2 c2 sp)))
-      EVar _ _ => icInternal "unreordered infix/paren in elaboration"
-      EInt _ _ => icInternal "unreordered infix/paren in elaboration"
-      EStr _ _ => icInternal "unreordered infix/paren in elaboration"
-      ELam _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EApp _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EPi _ _ _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      ELet _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      ECase _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EIf _ _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EField _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      ERecord _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      ERecUpdate _ _ _ => icInternal "unreordered infix/paren in elaboration"
-      EDo _ _ => icInternal "unreordered infix/paren in elaboration"
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
-      EFloat _ _ => icInternal "unreordered infix/paren in elaboration"
 
 desugarDoStmtFuel : Int -> List RecordMeta -> DoStmt -> Check DoStmt
 desugarDoStmtFuel fuel records stmt =

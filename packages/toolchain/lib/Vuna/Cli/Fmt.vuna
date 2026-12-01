@@ -41,8 +41,8 @@ fmtRun check [] =
       OkC paths =>
         do
           expanded <- expandPaths paths
-          let targets = dedupePaths (filter fmtScanKeep expanded)
-          fmtFiles check (length targets) targets 0 0
+          let deduped = dedupePaths (filter fmtScanKeep expanded)
+          fmtFiles check (length deduped) deduped 0 0
 fmtRun check paths =
   do
     missing <- firstMissingPath paths

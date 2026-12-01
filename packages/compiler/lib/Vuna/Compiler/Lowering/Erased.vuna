@@ -165,8 +165,8 @@ validateErasedIn ctx t =
       Vuna.Compiler.Base.Common.bind
         (validateErasedIn ctx f)
         (\_ => if rigIsErased rig then OkC 0 else validateErasedIn ctx a)
-    TCon c args => validateErasedArgs ctx args
-    TMk c args => validateErasedArgs ctx args
+    TCon _c args => validateErasedArgs ctx args
+    TMk _c args => validateErasedArgs ctx args
     TRecord _ args => validateErasedArgs ctx args
     TProj base _ _ _ _ => validateErasedIn ctx base
     TRecUpd base _ _ _ _ => validateErasedIn ctx base

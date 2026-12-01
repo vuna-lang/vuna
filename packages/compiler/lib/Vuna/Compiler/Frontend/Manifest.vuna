@@ -165,28 +165,16 @@ isUpperAlphaChar c = c >= 65 && c <= 90
 isLowerAlphaChar : Int -> Bool
 isLowerAlphaChar c = c >= 97 && c <= 122
 
-atLine : String -> Int -> String -> String
-atLine path line msg = if path == "" then "line ${line}: ${msg}" else "${path}:${line}: ${msg}"
-
-manifestErr : String -> String -> String
-manifestErr path msg = if path == "" then msg else "${path}: ${msg}"
-
 sameSection : Eq a => List a -> List a -> Bool
 sameSection [] [] = True
 sameSection (x :: xs) (y :: ys) = x == y && sameSection xs ys
 sameSection _ _ = False
 
 fieldLine : String -> List String -> String -> List TomlEntry -> Int
-fieldLine path section key entries =
+fieldLine _path section key entries =
   case lookupEntryLine section key entries of
     Just line => line
     Nothing => 1
-
-fieldLoc : String -> List String -> String -> List TomlEntry -> String
-fieldLoc path section key entries =
-  case lookupEntryLine section key entries of
-    Just line => if path == "" then "line ${line}: " else "${path}:${line}: "
-    Nothing => if path == "" then "" else "${path}: "
 
 rawStringField : String -> List String -> String -> List TomlEntry -> Check (Maybe String)
 rawStringField path section key entries =
@@ -352,11 +340,6 @@ validateLayerTargets path (t :: rest) =
   else
     pkgPath1 path (LayerInvalidTarget t) t
 
--- | `Maybe Bool` 的缺省取值：`Nothing` 视为 `False`。
-orFalse : Maybe Bool -> Bool
-orFalse Nothing = False
-orFalse (Just b) = b
-
 -- 依赖表 section：`[dependencies.<alias>]`（长度恰为 2，首段固定）。
 isDepTableSection : List String -> Bool
 isDepTableSection [first, second] = first == "dependencies"
@@ -412,7 +395,7 @@ checkEntries path [] = OkC 0
 checkEntries path (entry :: rest) =
   case checkOneEntry path entry of
     ErrC e => ErrC e
-    OkC ok => checkEntries path rest
+    OkC _ok => checkEntries path rest
 
 -- ---------------------------------------------------------------- 依赖收集
 -- 分组辅助：按别名累积（保持首次出现顺序）。
@@ -583,11 +566,11 @@ validateDependency path (Dependency alias source hashArg identityArg) =
           DepGit url rev =>
             case hashArg of
               Nothing => pkgPath1 path (MissingHash alias) alias
-              Just h => if url == "" then pkgPath1 path (DependencySourceMissing alias) alias else if rev == "" then pkgPath1 path (GitRevRequired alias) alias else checkHashForm path alias hashArg
+              Just _h => if url == "" then pkgPath1 path (DependencySourceMissing alias) alias else if rev == "" then pkgPath1 path (GitRevRequired alias) alias else checkHashForm path alias hashArg
           DepUrl u =>
             case hashArg of
               Nothing => pkgPath1 path (MissingHash alias) alias
-              Just h => if u == "" then pkgPath1 path (DependencySourceMissing alias) alias else checkHashForm path alias hashArg
+              Just _h => if u == "" then pkgPath1 path (DependencySourceMissing alias) alias else checkHashForm path alias hashArg
 
 validateDepsSeen : String -> List String -> List Dependency -> Check Int
 validateDepsSeen path seen [] = OkC 0
@@ -597,7 +580,7 @@ validateDepsSeen path seen (dep :: rest) =
   else
     case validateDependency path dep of
       ErrC e => ErrC e
-      OkC ok => validateDepsSeen path (depAliasOf dep :: seen) rest
+      OkC _ok => validateDepsSeen path (depAliasOf dep :: seen) rest
 
 validateDependencies : String -> List Dependency -> Check Int
 validateDependencies path deps = validateDepsSeen path [] deps

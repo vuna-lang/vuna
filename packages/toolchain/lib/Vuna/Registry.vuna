@@ -76,7 +76,7 @@ stringEntry path section key entries =
 
 -- | 内部：取可选字符串键；缺失或类型不对都当 `Nothing`（由调用方决定是缺省还是报错）。
 maybeStringEntry : String -> List String -> String -> List TomlEntry -> Maybe String
-maybeStringEntry path section key entries =
+maybeStringEntry _path section key entries =
   case lookupEntry section key entries of
     Just (TStr s) => Just s
     _ => Nothing

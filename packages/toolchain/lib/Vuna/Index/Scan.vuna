@@ -113,13 +113,13 @@ packageDirs repo =
   do
     found <- findManifestDir repo
     case found of
-      ErrC e => pure [(repo, "")]
+      ErrC _e => pure [(repo, "")]
       OkC dir =>
         do
           pkgsR <- workspacePackages dir
           pure (
               case pkgsR of
-                ErrC e => [(dir, "")]
+                ErrC _e => [(dir, "")]
                 OkC pkgs => map (\p => (packageDir p, packageName p)) pkgs
             )
 
@@ -159,7 +159,7 @@ signatureOf : String -> List Decl -> String
 signatureOf name [] = ""
 signatureOf name (d :: rest) =
   case d of
-    DSig n ctx ty sp => if n == name then renderTypeInCtx ctx ty else signatureOf name rest
+    DSig n ctx ty _sp => if n == name then renderTypeInCtx ctx ty else signatureOf name rest
     _ => signatureOf name rest
 
 -- | 内部：同 `signatureOf`，但只渲染类型本体（不带类型上下文），即 `symType` 的取值。
@@ -167,7 +167,7 @@ typeOf : String -> List Decl -> String
 typeOf name [] = ""
 typeOf name (d :: rest) =
   case d of
-    DSig n ctx ty sp => if n == name then renderType ty else typeOf name rest
+    DSig n _ctx ty _sp => if n == name then renderType ty else typeOf name rest
     _ => typeOf name rest
 
 -- | 声明的一行显示文本（`vuna api` 的行与 LSP `documentSymbol.detail` 共用）。
@@ -203,7 +203,7 @@ symbolsOfDecl sMod decls table d =
     line = declLine d
     col = declCol d
   in case d of
-    DData name params kind ctors derivings viaField dataKind style lin sp =>
+    DData name params _kind ctors _derivings _viaField dataKind _style _lin _sp =>
       Sym
         sMod
         name
@@ -213,7 +213,7 @@ symbolsOfDecl sMod decls table d =
         (docForDecl table name)
         line
         col :: ctorSymbols sMod name ctors table
-    DRecord name params fields derivings viaField lin sp =>
+    DRecord name params fields _derivings _viaField _lin _sp =>
       Sym
         sMod
         name
@@ -223,7 +223,7 @@ symbolsOfDecl sMod decls table d =
         (docForDecl table name)
         line
         col :: fieldSymbols sMod name fields table
-    DTrait name params supers methods sp =>
+    DTrait name params supers methods _sp =>
       Sym
         sMod
         name
@@ -233,8 +233,8 @@ symbolsOfDecl sMod decls table d =
         (docForDecl table name)
         line
         col :: methodSymbols sMod name methods table
-    DSig name ctx ty sp => []
-    DAxiom name ty sp =>
+    DSig _name _ctx _ty _sp => []
+    DAxiom name ty _sp =>
       [
         Sym
           sMod
@@ -246,7 +246,7 @@ symbolsOfDecl sMod decls table d =
           line
           col
       ]
-    DExtern name cName ty sp =>
+    DExtern name _cName ty _sp =>
       [
         Sym
           sMod
@@ -258,7 +258,7 @@ symbolsOfDecl sMod decls table d =
           line
           col
       ]
-    DFun name pats body sp =>
+    DFun name _pats _body _sp =>
       [
         Sym
           sMod
@@ -270,7 +270,7 @@ symbolsOfDecl sMod decls table d =
           line
           col
       ]
-    DInstance ctxE head methods sp => []
+    DInstance _ctxE _head _methods _sp => []
 
 -- | 内部：`data` 的构造子符号（种类 `ctor`，行/列取构造子自身位置）。
 ctorSymbols : String -> String -> List Ctor -> DocTable -> List Sym
@@ -435,15 +435,9 @@ refsInDoStmts : String -> List DoStmt -> List Ref -> List Ref
 refsInDoStmts sMod [] acc = acc
 refsInDoStmts sMod (s :: rest) acc =
   case s of
-    DBind p x tsp => refsInDoStmts sMod rest (refsInExprGo sMod x acc)
-    DExpr x tsp => refsInDoStmts sMod rest (refsInExprGo sMod x acc)
-    DLet binds tsp => refsInDoStmts sMod rest (refsInBinds sMod binds acc)
-
--- 累积器版本（difference list 语义）：每节点 O(1) cons，最后 reverse 一次；若逐分支左结合
--- append 子树引用列表，在应用 spine / 嵌套表达式上会呈 O(n²)。输出顺序仍是源码顺序。
--- | 内部：单条表达式里的引用。
-refsInExpr : String -> Expr -> List Ref
-refsInExpr sMod e = reverse (refsInExprGo sMod e [])
+    DBind _p x _tsp => refsInDoStmts sMod rest (refsInExprGo sMod x acc)
+    DExpr x _tsp => refsInDoStmts sMod rest (refsInExprGo sMod x acc)
+    DLet binds _tsp => refsInDoStmts sMod rest (refsInBinds sMod binds acc)
 
 -- | 内部：`refsInExpr` 的累积器版本（逆序收集，`refsInExpr` 负责还原顺序）。
 refsInExprGo : String -> Expr -> List Ref -> List Ref
@@ -456,19 +450,19 @@ refsInExprGo sMod e acc =
         acc
       else
         Ref sMod n (spanStartLine (nodeRefSpan sp)) (spanStartCol (nodeRefSpan sp)) :: acc
-    EInt n _ => acc
-    EStr s _ => acc
-    EFloat raw _ => acc
+    EInt _n _ => acc
+    EStr _s _ => acc
+    EFloat _raw _ => acc
     -- 模板字面量：洞内表达式的引用照常收集（find-references 需要）。
     EInterp parts _ => refsInInterpParts sMod parts acc
-    ELam ps body _ => refsInExprGo sMod body acc
+    ELam _ps body _ => refsInExprGo sMod body acc
     EApp f args _ => refsInArgs sMod args (refsInExprGo sMod f acc)
-    EPi n i _ dom cod _ => refsInExprGo sMod cod (refsInExprGo sMod dom acc)
-    ELet binds body isRec _ => refsInBinds sMod binds (refsInExprGo sMod body acc)
+    EPi _n _i _ dom cod _ => refsInExprGo sMod cod (refsInExprGo sMod dom acc)
+    ELet binds body _isRec _ => refsInBinds sMod binds (refsInExprGo sMod body acc)
     ECase scrut alts _ => refsInAlts sMod alts (refsInExprGo sMod scrut acc)
     EIf c t e2 _ => refsInExprGo sMod c (refsInExprGo sMod t (refsInExprGo sMod e2 acc))
-    EField r fname _ => refsInExprGo sMod r acc
-    ERecord tn fields _ => refsInFields sMod fields acc
+    EField r _fname _ => refsInExprGo sMod r acc
+    ERecord _tn fields _ => refsInFields sMod fields acc
     ERecUpdate r fields _ => refsInExprGo sMod r (refsInFields sMod fields acc)
     EDo stmts _ => refsInDoStmts sMod stmts acc
 
@@ -529,7 +523,7 @@ indexOneExisting env dir pkgName path ctxR =
                     -- 必须按**程序级** fixity 重排（本文件声明 ++ import 闭包，
                     -- 本地优先）。只用本地声明会让用到 `+`/`==`/`::` 的文件报 unknown fixity，
                     -- 然后被当错误跳过 → `vuna map` 静默漏模块。
-                    SourceFile srcHdr imports fx decls0 _ _ _ =>
+                    SourceFile srcHdr _imports fx decls0 _ _ _ =>
                       case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
                         ErrC e => pure (env2, err "${path}: ${diagText e}")
                         OkC decls =>

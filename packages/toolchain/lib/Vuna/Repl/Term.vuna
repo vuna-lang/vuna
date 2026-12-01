@@ -80,7 +80,7 @@ termRestoreState path =
     let
       saved =
         case textR of
-          ErrC e => ""
+          ErrC _e => ""
           OkC s => trim s
     in do
       code <- if saved == "" then pure 1 else processRunIn "." ["stty", saved]
@@ -111,7 +111,7 @@ termReadByte _ =
           Just bytes =>
             case strUnpack bytes of
               [] => 0 - 1
-              b :: rest => b
+              b :: _rest => b
       )
 
 -- | 终端列数：`stty size` 的第二列；查询失败、非数字或非正数时给缺省值 80。
@@ -127,7 +127,7 @@ termWidth _ =
       let
         text =
           case textR of
-            ErrC e => ""
+            ErrC _e => ""
             OkC s => trim s
         parts = filter (\p => p /= "") (split " " text)
       in do

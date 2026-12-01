@@ -143,19 +143,19 @@ walk fuel cfg sizes region e acc =
   else
     case e of
       EApp fn args sp => walkCall (fuel - 1) cfg sizes region fn args (nodeRefSpan sp) acc
-      ECase scrut alts sp => walkAlts (fuel - 1) cfg sizes region scrut alts (walk (fuel - 1) cfg sizes region scrut acc)
-      EIf c t el sp =>
+      ECase scrut alts _sp => walkAlts (fuel - 1) cfg sizes region scrut alts (walk (fuel - 1) cfg sizes region scrut acc)
+      EIf c t el _sp =>
         let
           acc1 = walk (fuel - 1) cfg sizes region c acc
           acc2 = walk (fuel - 1) cfg sizes (append (guardThenPosVars c) region) t acc1
         in walk (fuel - 1) cfg sizes (append (guardElsePosVars c) region) el acc2
-      ELam ns b sp => walk (fuel - 1) cfg sizes region b acc
-      ELet binds body rec_ sp => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
-      EPi n implicit _ dom cod sp => walk (fuel - 1) cfg sizes region cod (walk (fuel - 1) cfg sizes region dom acc)
-      EField base f sp => walk (fuel - 1) cfg sizes region base acc
-      ERecord rn fields sp => walkFields (fuel - 1) cfg sizes region fields acc
-      ERecUpdate base fields sp => walkFields (fuel - 1) cfg sizes region fields (walk (fuel - 1) cfg sizes region base acc)
-      EDo stmts sp => walkStmts (fuel - 1) cfg sizes region stmts acc
+      ELam _ns b _sp => walk (fuel - 1) cfg sizes region b acc
+      ELet binds body _rec_ _sp => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
+      EPi _n _implicit _ dom cod _sp => walk (fuel - 1) cfg sizes region cod (walk (fuel - 1) cfg sizes region dom acc)
+      EField base _f _sp => walk (fuel - 1) cfg sizes region base acc
+      ERecord _rn fields _sp => walkFields (fuel - 1) cfg sizes region fields acc
+      ERecUpdate base fields _sp => walkFields (fuel - 1) cfg sizes region fields (walk (fuel - 1) cfg sizes region base acc)
+      EDo stmts _sp => walkStmts (fuel - 1) cfg sizes region stmts acc
       EVar n sp => walkVar cfg sizes region n sp acc
       EInt _ _ => acc
       EStr _ _ => acc
@@ -239,9 +239,9 @@ walkStmts fuel cfg sizes region (s :: rest) acc =
     exhausted cfg sizes region acc
   else
     case s of
-      DBind pat e sp => walkStmts (fuel - 1) cfg (sizesAfterDoBind cfg sizes e pat) region rest (walk (fuel - 1) cfg sizes region e acc)
-      DExpr e sp => walkStmts (fuel - 1) cfg sizes region rest (walk (fuel - 1) cfg sizes region e acc)
-      DLet binds sp => walkStmts (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region rest (walkBinds (fuel - 1) cfg sizes region binds acc)
+      DBind pat e _sp => walkStmts (fuel - 1) cfg (sizesAfterDoBind cfg sizes e pat) region rest (walk (fuel - 1) cfg sizes region e acc)
+      DExpr e _sp => walkStmts (fuel - 1) cfg sizes region rest (walk (fuel - 1) cfg sizes region e acc)
+      DLet binds _sp => walkStmts (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region rest (walkBinds (fuel - 1) cfg sizes region binds acc)
 
 -- 应用：三种模式的入口分派。`WalkPos` 只按名字表标记形参正性，不认 HOF。
 walkCall : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Expr -> Span -> WalkAcc -> WalkAcc
@@ -271,7 +271,7 @@ walkGroupOrHof fuel cfg sizes region fn args sp acc =
     Just callee => walkGroupCall fuel cfg sizes region callee fn args sp acc
     Nothing =>
       case fn of
-        EVar nm nsp =>
+        EVar nm _nsp =>
           case hofSpecOf nm of
             Just spec =>
               case hofLambdaCall spec args of
@@ -317,7 +317,7 @@ walkPlainApp fuel cfg sizes region fn args acc =
     walkArgs (fuel - 1) cfg sizes region args (walk (fuel - 1) cfg sizes region fn acc)
 
 walkEAppMap : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Expr -> WalkAcc -> WalkAcc
-walkEAppMap fuel cfg sizes region fn args acc =
+walkEAppMap fuel cfg sizes region _fn args acc =
   if fuel <= 0 then
     exhausted cfg sizes region acc
   else
@@ -326,7 +326,6 @@ walkEAppMap fuel cfg sizes region fn args acc =
         case cb of
           EApp (EVar g gsp) pargs cbsp => if memName g cfg.wcComp then walkMapPartialInline (fuel - 1) cfg sizes region g pargs lst (nodeRefSpan cbsp) acc else walkArgs (fuel - 1) cfg sizes region args acc
           EVar g gsp => if memName g cfg.wcComp then walkMapPartialInline (fuel - 1) cfg sizes region g [] lst (nodeRefSpan gsp) acc else walkArgs (fuel - 1) cfg sizes region args acc
-          EVar _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EInt _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EStr _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ELam _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
@@ -401,7 +400,7 @@ dropAliases (n :: rest) als = dropAliases rest (filter (\p => aliasNameOf p /= n
 aliasOf : List String -> (Pat, Expr) -> Maybe (String, String)
 aliasOf comp (PVar g gsp, val) =
   case val of
-    EVar n nsp => if memName (n) comp then Just (g, n) else Nothing
+    EVar n _nsp => if memName (n) comp then Just (g, n) else Nothing
     _ => Nothing
 aliasOf comp (_, val) = Nothing
 
@@ -438,7 +437,7 @@ inlBindsF fuel comp als (b :: rest) =
           let
             restP = inlBindsF (fuel - 1) comp (dropAliases (patBinders b2.bindPat) als) rest
           in (b2 :: firstOf restP, secondOf restP)
-    BClauses cs =>
+    BClauses _cs =>
       let
         restP = inlBindsF (fuel - 1) comp (dropAliases (patBinders b2.bindPat) als) rest
       in (b2 :: firstOf restP, secondOf restP)

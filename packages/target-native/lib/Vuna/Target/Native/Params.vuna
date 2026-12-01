@@ -131,9 +131,7 @@ walkIr fuel env ir =
       IrFloatLit _ => walkList (fuel - 1) env (irChildren ir)
       IrLet _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrLam _ _ _ => walkList (fuel - 1) env (irChildren ir)
-      IrApp _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrTail _ => walkList (fuel - 1) env (irChildren ir)
-      IrIf _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrCase _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrNatCase _ _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrConcatMany _ => walkList (fuel - 1) env (irChildren ir)
@@ -254,12 +252,12 @@ paramFactsOf defs =
     scan = scanDefs defs
     decls = map declOf defs
   in if secondOf scan then
-    map (\d => []) decls
+    map (\_d => []) decls
   else
     solve defs decls (firstOf scan) (initFacts decls (firstOf scan)) factRounds
 
 solve : List IrDef -> List (String, List IrBinder) -> List (String, List Ir) -> List (List (Int, Int, Int)) -> Int -> List (List (Int, Int, Int))
-solve defs decls calls facts fuel = go defs decls facts [] fuel
+solve defs decls _calls facts fuel = go defs decls facts [] fuel
 
 go : List IrDef -> List (String, List IrBinder) -> List (List (Int, Int, Int)) -> List (Int, Int) -> Int -> List (List (Int, Int, Int))
 go defs decls facts counts fuel =
@@ -279,7 +277,7 @@ go defs decls facts counts fuel =
     in go defs decls (firstOf widened) (secondOf widened) (fuel - 1)
 
 emptyGroups : List (List (Int, Int, Int)) -> List (List (Int, Int, Int))
-emptyGroups facts = map (\g => []) facts
+emptyGroups facts = map (\_g => []) facts
 
 initFacts : List (String, List IrBinder) -> List (String, List Ir) -> List (List (Int, Int, Int))
 initFacts [] calls = []

@@ -101,10 +101,10 @@ evalDtMainCore program =
       else
         case mainVal of
           VInt n => OkC (strFromInt n)
-          VStr s => OkC (showValue mainVal)
-          VBool b => OkC (showValue mainVal)
+          VStr _s => OkC (showValue mainVal)
+          VBool _b => OkC (showValue mainVal)
           VFloat x => OkC (showFloatOf x)
-          VCon c args =>
+          VCon _c _args =>
             case natValueToInt mainVal of
               Just n => OkC (strFromInt n)
               Nothing => interpMainShow table sols mainVal
@@ -114,14 +114,9 @@ evalDtMainCore program =
           VNeutral _ => interpMainShow table sols mainVal
           VMeta _ _ => interpMainShow table sols mainVal
           VApp _ _ => interpMainShow table sols mainVal
-          VCon _ _ => interpMainShow table sols mainVal
           VCase _ _ => interpMainShow table sols mainVal
           VProj _ _ _ _ _ => interpMainShow table sols mainVal
-          VInt _ => interpMainShow table sols mainVal
-          VStr _ => interpMainShow table sols mainVal
-          VBool _ => interpMainShow table sols mainVal
           VIf _ _ _ => interpMainShow table sols mainVal
-          VFloat _ => interpMainShow table sols mainVal
 
 -- 非内建 main 类型的展示。Elab 收尾已合成 `@vuna@main_show : T -> String`
 -- （`Elab.Driver.synthMainShow`），这里对 main 值应用它并打印结果字符串；与编译产物的

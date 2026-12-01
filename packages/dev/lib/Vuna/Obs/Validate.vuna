@@ -271,25 +271,6 @@ countErrors report = countSeverity SevError report
 export countWarnings : ValidateReport -> Int
 countWarnings report = countSeverity SevWarning report
 
--- | 内部：问题的行号。
-issueLineOf : ValidateIssue -> Int
-issueLineOf i = i.issueLine
-
--- | 内部：问题的消息正文。
-issueBody : ValidateIssue -> String
-issueBody i = i.issueText
-
--- | 内部：严重级别的展示文本（`error` / `warning` / `note` / `help`）。
-severityText : Severity -> String
-severityText SevError = "error"
-severityText SevWarning = "warning"
-severityText SevNote = "note"
-severityText SevHelp = "help"
-
--- | 内部：行号前缀；0 或负数表示与具体行无关，返回空串。
-positionText : Int -> String
-positionText line = if line <= 0 then "" else "line ${strFromInt line}: "
-
 -- | 通过时的摘要行（`N events, M spans, K counters, J instants verified (W warning(s))`）。
 export verifySummary : ValidateReport -> String
 verifySummary report =

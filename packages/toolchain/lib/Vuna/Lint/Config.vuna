@@ -212,10 +212,6 @@ lintEntriesOf (e :: rest) =
     "lint" :: _ => e :: lintEntriesOf rest
     _ => lintEntriesOf rest
 
--- | 内部：`TomlEntry` 的 section 投影（字段名只在 Toml 里定义一次）。
-sectionOfEntry : TomlEntry -> List String
-sectionOfEntry (TomlEntry section key value line) = section
-
 -- | 内部：校验并构造配置。
 parseLintEntries : String -> List TomlEntry -> Check (Maybe LintConfig)
 parseLintEntries path entries =

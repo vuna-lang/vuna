@@ -125,7 +125,7 @@ instantiateAllImplicitFuel fuel ctx ec head ty acc =
     (foldAppTerms head (reverse acc), ty, ec)
   else
     case forceVal ec ty of
-      VPi name implicit rig dom clo =>
+      VPi _name implicit rig _dom clo =>
         if implicit then
           let
             m = ecNext ec
@@ -146,7 +146,7 @@ export checkWhereSigs : List Binding -> Check Int
 checkWhereSigs [] = OkC 0
 checkWhereSigs (b :: rest) =
   case b.bindSig of
-    Just sig => checkWhereSigs rest
+    Just _sig => checkWhereSigs rest
     Nothing =>
       let
         name = whereBindingName b.bindPat

@@ -263,12 +263,10 @@ natChainGo fuel t =
           TGlobal c => natChainArgs (fuel - 1) c args
           TVar _ _ _ => Nothing
           TMeta _ => Nothing
-          TGlobal _ => Nothing
           TType _ => Nothing
           TPi _ _ _ _ _ => Nothing
           TLam _ _ _ _ _ => Nothing
           TApp _ _ _ => Nothing
-          TCon _ _ => Nothing
           TMk _ _ => Nothing
           TCase _ _ => Nothing
           TProj _ _ _ _ _ => Nothing
@@ -482,28 +480,28 @@ termHasUnsolvedMetaFuel fuel sols t =
         case solsLookup m sols of
           Just _ => False
           Nothing => True
-      TVar name i sp => False
-      TGlobal g => False
-      TType l => False
-      TPi name implicit rig dom cod => termHasUnsolvedMetaFuel (fuel - 1) sols dom || termHasUnsolvedMetaFuel (fuel - 1) sols cod
-      TLam name rig slot _ body =>
+      TVar _name _i _sp => False
+      TGlobal _g => False
+      TType _l => False
+      TPi _name _implicit _rig dom cod => termHasUnsolvedMetaFuel (fuel - 1) sols dom || termHasUnsolvedMetaFuel (fuel - 1) sols cod
+      TLam _name _rig slot _ body =>
         let
           tys =
             case slot of
               Nothing => False
               Just (_, binderTy, resultTy) => termHasUnsolvedMetaMaybeFuel (fuel - 1) sols binderTy || termHasUnsolvedMetaMaybeFuel (fuel - 1) sols resultTy
         in tys || termHasUnsolvedMetaFuel (fuel - 1) sols body
-      TApp f a rig => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
-      TCon c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
-      TMk c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
-      TRecord c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
-      TProj base c tele i fi => termHasUnsolvedMetaFuel (fuel - 1) sols base
-      TRecUpd base c tele idxs body => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols body
+      TApp f a _rig => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
+      TCon _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
+      TMk _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
+      TRecord _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
+      TProj base _c _tele _i _fi => termHasUnsolvedMetaFuel (fuel - 1) sols base
+      TRecUpd base _c _tele _idxs body => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols body
       TCase scrut alts => termHasUnsolvedMetaFuel (fuel - 1) sols scrut || termHasUnsolvedMetaAltsFuel (fuel - 1) sols alts
-      TInt n => False
-      TStr s => False
-      TFloat raw => False
-      TBool b => False
+      TInt _n => False
+      TStr _s => False
+      TFloat _raw => False
+      TBool _b => False
       TIf c th el => termHasUnsolvedMetaFuel (fuel - 1) sols c || termHasUnsolvedMetaFuel (fuel - 1) sols th || termHasUnsolvedMetaFuel (fuel - 1) sols el
 
 termHasUnsolvedMetaMaybeFuel : Int -> Sols -> Maybe Term -> Bool
@@ -816,13 +814,13 @@ substMetasFuel fuel resolve depth t =
       TRecUpd base c tele idxs body => TRecUpd (substMetasFuel (fuel - 1) resolve depth base) c tele idxs (substMetasFuel (fuel - 1) resolve (depth + length tele) body)
       TCase s alts => TCase (substMetasFuel (fuel - 1) resolve depth s) (map (substMetasAlt (fuel - 1) resolve depth) alts)
       TIf c th el => TIf (substMetasFuel (fuel - 1) resolve depth c) (substMetasFuel (fuel - 1) resolve depth th) (substMetasFuel (fuel - 1) resolve depth el)
-      TInt n => t
-      TStr s => t
-      TBool b => t
-      TFloat raw => t
-      TVar n i sp => t
-      TGlobal g => t
-      TType l => t
+      TInt _n => t
+      TStr _s => t
+      TBool _b => t
+      TFloat _raw => t
+      TVar _n _i _sp => t
+      TGlobal _g => t
+      TType _l => t
 
 substMetasArgs : Int -> (Int -> Int -> Maybe Term) -> Int -> List (Term, Rig) -> List (Term, Rig)
 substMetasArgs fuel resolve depth [] = []
@@ -953,28 +951,28 @@ hasUnsolvedMetaValueFuel fuel sols v =
     True
   else
     case v of
-      VMeta m sp =>
+      VMeta m _sp =>
         case solsLookup m sols of
           Just solved => hasUnsolvedMetaValueFuel (fuel - 1) sols solved
           Nothing => True
       VNeutral n =>
         case n of
-          NVar name lvl sp => hasUnsolvedMetaListFuel (fuel - 1) sols sp
-          NGlobal g sp => hasUnsolvedMetaListFuel (fuel - 1) sols sp
-      VPi name implicit rig dom clo => hasUnsolvedMetaValueFuel (fuel - 1) sols dom || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
-      VLam name rig clo => hasUnsolvedMetaCloFuel (fuel - 1) sols clo
-      VCon c args => hasUnsolvedMetaListFuel (fuel - 1) sols args
+          NVar _name _lvl sp => hasUnsolvedMetaListFuel (fuel - 1) sols sp
+          NGlobal _g sp => hasUnsolvedMetaListFuel (fuel - 1) sols sp
+      VPi _name _implicit _rig dom clo => hasUnsolvedMetaValueFuel (fuel - 1) sols dom || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
+      VLam _name _rig clo => hasUnsolvedMetaCloFuel (fuel - 1) sols clo
+      VCon _c args => hasUnsolvedMetaListFuel (fuel - 1) sols args
       VApp f a => hasUnsolvedMetaValueFuel (fuel - 1) sols f || hasUnsolvedMetaValueFuel (fuel - 1) sols a
       -- 分支闭包必须一起扫：scrutinee 干净但分支体里的未解 meta 仍是真实残留。
       VCase scrut alts => hasUnsolvedMetaValueFuel (fuel - 1) sols scrut || hasUnsolvedMetaCaseAltsFuel (fuel - 1) sols alts
       -- tele 只有字段名 / multiplicity，不携带值；底座的 lambda 闭包体由值扫描下钻。
-      VProj base c i fi n => hasUnsolvedMetaValueFuel (fuel - 1) sols base
+      VProj base _c _i _fi _n => hasUnsolvedMetaValueFuel (fuel - 1) sols base
       VIf c th el => hasUnsolvedMetaValueFuel (fuel - 1) sols c || hasUnsolvedMetaValueFuel (fuel - 1) sols th || hasUnsolvedMetaValueFuel (fuel - 1) sols el
-      VType l => False
-      VInt n => False
-      VStr s => False
-      VBool b => False
-      VFloat d => False
+      VType _l => False
+      VInt _n => False
+      VStr _s => False
+      VBool _b => False
+      VFloat _d => False
 
 export hasUnsolvedMetaList : Sols -> List Value -> Bool
 hasUnsolvedMetaList sols vs = hasUnsolvedMetaListFuel metaScanBound sols vs
@@ -1027,8 +1025,8 @@ typeLevelOf _ = Nothing
 export levelEscapes : Int -> Int -> Value -> Bool
 levelEscapes limit depth (VNeutral n) =
   case n of
-    NVar name lvl sp => lvl >= limit || levelEscapesList limit sp
-    NGlobal g sp => levelEscapesList limit sp
+    NVar _name lvl sp => lvl >= limit || levelEscapesList limit sp
+    NGlobal _g sp => levelEscapesList limit sp
 levelEscapes limit depth (VPi name implicit rig dom clo) =
   levelEscapes limit depth dom || levelEscapesClo limit clo
 levelEscapes limit depth (VLam name rig clo) = levelEscapesClo limit clo

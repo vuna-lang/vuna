@@ -240,21 +240,21 @@ argBasesGoF fuel sizes locals e =
     []
   else
     case e of
-      EVar n sp =>
+      EVar n _sp =>
         case sizeOfVarStrict n sizes of
           Just (base, pr) => [base]
           Nothing => if memName n locals then basesUpTo (maxBaseOf sizes) else []
-      ELam ns body sp => argBasesGoF (fuel - 1) sizes (append (map firstOf ns) locals) body
-      EApp fn args sp => append (argBasesGoF (fuel - 1) sizes locals fn) (argBasesArgsF (fuel - 1) sizes locals args)
-      EPi n implicit qty dom cod sp => append (argBasesGoF (fuel - 1) sizes locals dom) (argBasesGoF (fuel - 1) sizes locals cod)
-      ELet binds body rec_ sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) body)
-      ECase scrut alts sp => append (argBasesGoF (fuel - 1) sizes locals scrut) (argBasesAltsF (fuel - 1) sizes locals alts)
-      EIf c t el sp => append (argBasesGoF (fuel - 1) sizes locals c) (append (argBasesGoF (fuel - 1) sizes locals t) (argBasesGoF (fuel - 1) sizes locals el))
-      EField base f sp => argBasesGoF (fuel - 1) sizes locals base
-      ERecord rn fields sp => argBasesFieldsF (fuel - 1) sizes locals fields
-      ERecUpdate base fields sp => append (argBasesGoF (fuel - 1) sizes locals base) (argBasesFieldsF (fuel - 1) sizes locals fields)
-      EDo stmts sp => argBasesStmtsF (fuel - 1) sizes locals stmts
-      EInterp parts sp => argBasesPartsF (fuel - 1) sizes locals parts
+      ELam ns body _sp => argBasesGoF (fuel - 1) sizes (append (map firstOf ns) locals) body
+      EApp fn args _sp => append (argBasesGoF (fuel - 1) sizes locals fn) (argBasesArgsF (fuel - 1) sizes locals args)
+      EPi _n _implicit _qty dom cod _sp => append (argBasesGoF (fuel - 1) sizes locals dom) (argBasesGoF (fuel - 1) sizes locals cod)
+      ELet binds body _rec_ _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) body)
+      ECase scrut alts _sp => append (argBasesGoF (fuel - 1) sizes locals scrut) (argBasesAltsF (fuel - 1) sizes locals alts)
+      EIf c t el _sp => append (argBasesGoF (fuel - 1) sizes locals c) (append (argBasesGoF (fuel - 1) sizes locals t) (argBasesGoF (fuel - 1) sizes locals el))
+      EField base _f _sp => argBasesGoF (fuel - 1) sizes locals base
+      ERecord _rn fields _sp => argBasesFieldsF (fuel - 1) sizes locals fields
+      ERecUpdate base fields _sp => append (argBasesGoF (fuel - 1) sizes locals base) (argBasesFieldsF (fuel - 1) sizes locals fields)
+      EDo stmts _sp => argBasesStmtsF (fuel - 1) sizes locals stmts
+      EInterp parts _sp => argBasesPartsF (fuel - 1) sizes locals parts
       -- 字面量叶子不携带尺寸 base。
       EInt _ _ => []
       EStr _ _ => []
@@ -327,9 +327,9 @@ argBasesStmtsF fuel sizes locals (s :: rest) =
     []
   else
     case s of
-      DBind pat e sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes (append (patBinders pat) locals) rest)
-      DExpr e sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes locals rest)
-      DLet binds sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesStmtsF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) rest)
+      DBind pat e _sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes (append (patBinders pat) locals) rest)
+      DExpr e _sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes locals rest)
+      DLet binds _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesStmtsF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) rest)
 
 argBasesPartsF : Int -> List (String, Int, Int, List Int) -> List String -> List InterpPart -> List Int
 argBasesPartsF fuel sizes locals [] = []
@@ -338,7 +338,7 @@ argBasesPartsF fuel sizes locals (p :: rest) =
     []
   else
     case p of
-      IPText t => argBasesPartsF (fuel - 1) sizes locals rest
+      IPText _t => argBasesPartsF (fuel - 1) sizes locals rest
       IPHole e => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesPartsF (fuel - 1) sizes locals rest)
 
 -- 盲站点（callee 以值传递 / 遍历预算耗尽）：caller 全形参位 × callee arity 全弱边。
@@ -566,14 +566,14 @@ paramNamesOf : List Pat -> List String
 paramNamesOf [] = []
 paramNamesOf (p :: rest) =
   case p of
-    PVar n sp => n :: paramNamesOf rest
+    PVar n _sp => n :: paramNamesOf rest
     _ => paramNamesOf rest
 
 paramIndexGo : List Pat -> String -> Int -> Maybe Int
 paramIndexGo [] name i = Nothing
 paramIndexGo (p :: rest) name i =
   case p of
-    PVar n sp => if n == name then Just i else paramIndexGo rest name (i + 1)
+    PVar n _sp => if n == name then Just i else paramIndexGo rest name (i + 1)
     _ => paramIndexGo rest name (i + 1)
 
 -- | `p0` 是否在体里被某个 `if p0 <= 0` 守卫。
@@ -589,22 +589,18 @@ hasFuelGuardF fuel p0 e =
     False
   else
     case e of
-      EIf c t el sp =>
+      EIf c t el _sp =>
         case guardPosVar c of
           Just v => v == p0
           Nothing => hasFuelGuardF (fuel - 1) p0 t || hasFuelGuardF (fuel - 1) p0 el
-      ECase scrut alts sp => anyAltFuelGuardF (fuel - 1) p0 alts
-      ELet binds body rec_ sp => hasFuelGuardF (fuel - 1) p0 body || anyBindFuelGuardF (fuel - 1) p0 binds
-      ELam ns b sp => hasFuelGuardF (fuel - 1) p0 b
+      ECase _scrut alts _sp => anyAltFuelGuardF (fuel - 1) p0 alts
+      ELet binds body _rec_ _sp => hasFuelGuardF (fuel - 1) p0 body || anyBindFuelGuardF (fuel - 1) p0 binds
+      ELam _ns b _sp => hasFuelGuardF (fuel - 1) p0 b
       EVar _ _ => False
       EInt _ _ => False
       EStr _ _ => False
-      ELam _ _ _ => False
       EApp _ _ _ => False
       EPi _ _ _ _ _ _ => False
-      ELet _ _ _ _ => False
-      ECase _ _ _ => False
-      EIf _ _ _ _ => False
       EField _ _ _ => False
       ERecord _ _ _ => False
       ERecUpdate _ _ _ => False
@@ -662,7 +658,7 @@ fuelParamNameOf : String -> HashMap String (List (List Pat, Expr)) -> Maybe Stri
 fuelParamNameOf name defTbl =
   case clausesOfDefTbl name defTbl of
     [] => Nothing
-    cl :: rest => guardParamGo (paramNamesOf (firstOf cl)) (secondOf cl)
+    cl :: _rest => guardParamGo (paramNamesOf (firstOf cl)) (secondOf cl)
 
 -- | callee 的 fuel 实参位置：有守卫时取守卫形参；否则按「与 caller 的 fuel 同名」的
 -- 形参定位（同一组里命名通常一致），都没有则退回第 0 个参数。
@@ -670,7 +666,7 @@ fuelParamIndexOf : String -> String -> HashMap String (List (List Pat, Expr)) ->
 fuelParamIndexOf callee callerFuel defTbl =
   case clausesOfDefTbl callee defTbl of
     [] => Just 0
-    cl :: rest =>
+    cl :: _rest =>
       let
         pats = firstOf cl
       in case fuelParamNameOf callee defTbl of
@@ -687,16 +683,16 @@ callerFuelName name defTbl =
     Nothing =>
       case clausesOfDefTbl name defTbl of
         [] => ""
-        cl :: rest =>
+        cl :: _rest =>
           case paramNamesOf (firstOf cl) of
             [] => ""
-            n :: rest2 => n
+            n :: _rest2 => n
 
 paramsOf : String -> HashMap String (List (List Pat, Expr)) -> List String
 paramsOf name defTbl =
   case clausesOfDefTbl name defTbl of
     [] => []
-    cl :: rest => paramNamesOf (firstOf cl)
+    cl :: _rest => paramNamesOf (firstOf cl)
 
 -- 单个调用点：callee 的 fuel 实参是否 = caller 的 fuel（False）或 fuel-k（True）。
 -- caller 有守卫时按守卫变量名匹配；没有守卫时按「实参是 caller 的某个形参 / 形参减 k」
@@ -728,7 +724,6 @@ siteFuelStrict callerParams callerGuard (Just i) site =
                   _ => Nothing
               else
                 Nothing
-            EVar _ _ => Nothing
             EInt _ _ => Nothing
             EStr _ _ => Nothing
             ELam _ _ _ => Nothing

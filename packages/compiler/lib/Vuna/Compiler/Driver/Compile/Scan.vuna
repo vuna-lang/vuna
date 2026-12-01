@@ -88,7 +88,7 @@ digestPkgFor : Root -> ClosurePkg
 digestPkgFor r = ClosurePkg (rootName r) (rootDir r) "" "" True
 
 scanRootEff : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> List ClosureMod -> Eff r (List ClosureMod)
-scanRootEff mode pe root acc =
+scanRootEff mode pe root _acc =
   do
     paths <- collectVunaMeta (rootDir root)
     mapEff (\p => scanModEff mode pe root p) paths

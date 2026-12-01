@@ -5,7 +5,6 @@
 module Vuna.Cli.Test where
 
 import Vuna.Cli.Args
-import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Err
 import Vuna.Cli.Parse

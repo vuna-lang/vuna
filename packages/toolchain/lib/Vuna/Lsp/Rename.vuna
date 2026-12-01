@@ -219,7 +219,7 @@ currentModuleNameOf sf =
 moduleNameOfText : String -> String
 moduleNameOfText text =
   case parseSource "<lsp>" text of
-    ErrC e => ""
+    ErrC _e => ""
     OkC sf => currentModuleNameOf sf
 
 -- | 内部：光标 token 左侧紧邻 `?` ⇒ 命名洞，不参与改名。
@@ -238,7 +238,7 @@ namedHoleBefore text line tokStart =
 moduleInfoOf : Index -> String -> Maybe ModuleInfo
 moduleInfoOf idx name =
   case filter (\mi => modName mi == name) idx.indexModules of
-    mi :: rest => Just mi
+    mi :: _rest => Just mi
     [] => Nothing
 
 -- | 内部：该模块是否属于 `vuna-base`（内建语义，不参与改名）。
@@ -296,7 +296,7 @@ loadIndexTarget uri bufText bufSf idx sym tokInfo =
             do
               source <- fsReadFile (modPath mi)
               case parseSource (modPath mi) source of
-                ErrC e => pure Nothing
+                ErrC _e => pure Nothing
                 OkC sf2 => pure (Just (RenameTarget (symName sym) (symKind sym) (symModule sym) (pathToUri (modPath mi)) source sf2, tokInfo))
           else
             pure Nothing
@@ -308,7 +308,7 @@ loadIndexTarget uri bufText bufSf idx sym tokInfo =
 resolveTarget : Member nFs FsOp r => String -> Int -> Int -> String -> Maybe Index -> Scope -> Eff r (Maybe (RenameTarget, Int, String))
 resolveTarget uri line col text midx scope =
   case parseSource "<lsp>" text of
-    ErrC e => pure Nothing
+    ErrC _e => pure Nothing
     OkC sf =>
       case tokenAtCursor text line col of
         Nothing => pure Nothing
@@ -322,7 +322,7 @@ resolveTarget uri line col text midx scope =
               curModule = currentModuleNameOf sf
               tokInfo = (nameStart, name)
             in case localBindingAtSf sf text line col of
-              Just binder => pure (Just (RenameTarget name "local" curModule uri text sf, tokInfo))
+              Just _binder => pure (Just (RenameTarget name "local" curModule uri text sf, tokInfo))
               Nothing =>
                 case bufferTargetKind name sf.sourceFileDecls of
                   Just kind => pure (Just (RenameTarget name kind curModule uri text sf, tokInfo))
@@ -461,14 +461,14 @@ usesInDecl fuel ctx d =
     []
   else
     case d of
-      DFun n pats body sp => append (concatMap (patUses (fuel - 1) ctx) pats) (usesInExpr (fuel - 1) ctx body)
-      DSig n c ty sp => usesInExpr (fuel - 1) ctx ty
-      DData n params kind ctors derivings viaField dataKind style lin sp => concatMap (ctorUses (fuel - 1) ctx) ctors
-      DRecord n params fields derivings viaField lin sp => concatMap (fieldUses (fuel - 1) ctx) fields
-      DTrait n params supers methods sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) supers) (concatMap (methodUses (fuel - 1) ctx) methods)
-      DInstance ctxE head methods sp => append (usesInExpr (fuel - 1) ctx head) (usesInDecls (fuel - 1) ctx methods)
-      DAxiom n ty sp => usesInExpr (fuel - 1) ctx ty
-      DExtern n cName ty sp => usesInExpr (fuel - 1) ctx ty
+      DFun _n pats body _sp => append (concatMap (patUses (fuel - 1) ctx) pats) (usesInExpr (fuel - 1) ctx body)
+      DSig _n _c ty _sp => usesInExpr (fuel - 1) ctx ty
+      DData _n _params _kind ctors _derivings _viaField _dataKind _style _lin _sp => concatMap (ctorUses (fuel - 1) ctx) ctors
+      DRecord _n _params fields _derivings _viaField _lin _sp => concatMap (fieldUses (fuel - 1) ctx) fields
+      DTrait _n _params supers methods _sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) supers) (concatMap (methodUses (fuel - 1) ctx) methods)
+      DInstance _ctxE head methods _sp => append (usesInExpr (fuel - 1) ctx head) (usesInDecls (fuel - 1) ctx methods)
+      DAxiom _n ty _sp => usesInExpr (fuel - 1) ctx ty
+      DExtern _n _cName ty _sp => usesInExpr (fuel - 1) ctx ty
 
 -- | 内部：构造子类型里的使用位置。
 ctorUses : Int -> UseCtx -> Ctor -> List (Int, Int)
@@ -485,7 +485,7 @@ methodUses fuel ctx m =
     []
   else
     case m of
-      TraitMethod name ty sp => usesInExpr (fuel - 1) ctx ty
+      TraitMethod _name ty _sp => usesInExpr (fuel - 1) ctx ty
 
 -- | 内部：字符串插值里的使用位置（`IPText` 不产位置）。
 interpUses : Int -> UseCtx -> InterpPart -> List (Int, Int)
@@ -494,7 +494,7 @@ interpUses fuel ctx part =
     []
   else
     case part of
-      IPText s => []
+      IPText _s => []
       IPHole e => usesInExpr (fuel - 1) ctx e
 
 -- | 内部：记录字段值里的使用位置（标签本身由 `recordLabelUses` 处理）。
@@ -545,9 +545,9 @@ stmtUses fuel ctx stmt =
     []
   else
     case stmt of
-      DBind pat value sp => append (patUses (fuel - 1) ctx pat) (usesInExpr (fuel - 1) ctx value)
-      DExpr value sp => usesInExpr (fuel - 1) ctx value
-      DLet binds sp => concatMap (bindUses (fuel - 1) ctx) binds
+      DBind pat value _sp => append (patUses (fuel - 1) ctx pat) (usesInExpr (fuel - 1) ctx value)
+      DExpr value _sp => usesInExpr (fuel - 1) ctx value
+      DLet binds _sp => concatMap (bindUses (fuel - 1) ctx) binds
 
 -- | 内部：记录字面量 / 更新（`R { f = v }` / `{ r | f = v }`）里的字段标签位置——标签是
 -- value 之前**最近**一次整词出现。
@@ -610,7 +610,7 @@ lastSegmentPos start full last = (firstOf start, secondOf start + strLength full
 moduleQualified : String -> Bool
 moduleQualified n =
   case splitOnDot n of
-    seg :: rest => upperStart seg
+    seg :: _rest => upperStart seg
     [] => False
 
 -- | 内部：表达式里的使用位置。名字不等于目标时为空；目标为记录字段时只取 `x.f` 的 `f` 段
@@ -627,14 +627,14 @@ usesInExpr fuel ctx e =
           last = lastSegment n
           start = spanStart (exprSpan e)
         in if last /= ctx.ucName then [] else if useFieldKind ctx then if containsDot n then [lastSegmentPos start n last] else [] else if containsDot n then if moduleQualified n then [lastSegmentPos start n last] else [] else [start]
-      EInt n _ => []
-      EStr s _ => []
-      EFloat raw _ => []
+      EInt _n _ => []
+      EStr _s _ => []
+      EFloat _raw _ => []
       EInterp parts _ => concatMap (interpUses (fuel - 1) ctx) parts
-      ELam ps body _ => usesInExpr (fuel - 1) ctx body
+      ELam _ps body _ => usesInExpr (fuel - 1) ctx body
       EApp f args _ => append (usesInExpr (fuel - 1) ctx f) (concatMap (usesInExpr (fuel - 1) ctx) args)
-      EPi n implicit qty dom cod _ => append (usesInExpr (fuel - 1) ctx dom) (usesInExpr (fuel - 1) ctx cod)
-      ELet binds body isRec _ => append (concatMap (bindUses (fuel - 1) ctx) binds) (usesInExpr (fuel - 1) ctx body)
+      EPi _n _implicit _qty dom cod _ => append (usesInExpr (fuel - 1) ctx dom) (usesInExpr (fuel - 1) ctx cod)
+      ELet binds body _isRec _ => append (concatMap (bindUses (fuel - 1) ctx) binds) (usesInExpr (fuel - 1) ctx body)
       ECase scrut alts _ => append (usesInExpr (fuel - 1) ctx scrut) (concatMap (altUses (fuel - 1) ctx) alts)
       EIf c t f _ => append (usesInExpr (fuel - 1) ctx c) (append (usesInExpr (fuel - 1) ctx t) (usesInExpr (fuel - 1) ctx f))
       EField base fname sp => append (efieldNamePos ctx base (nodeRefSpan sp) fname) (usesInExpr (fuel - 1) ctx base)
@@ -659,12 +659,12 @@ patUses fuel ctx pat =
     []
   else
     case pat of
-      PVar n _ => []
-      PAs n inner _ => patUses (fuel - 1) ctx inner
+      PVar _n _ => []
+      PAs _n inner _ => patUses (fuel - 1) ctx inner
       PWild _ => []
       PCon n args _ => append (if not (useFieldKind ctx) && n == ctx.ucName then [spanStart (patSpan pat)] else []) (concatMap (patUses (fuel - 1) ctx) args)
-      PInt n _ => []
-      PStr s _ => []
+      PInt _n _ => []
+      PStr _s _ => []
       PRecord rname fields _ =>
         let
           start = spanStart (patSpan pat)
@@ -677,7 +677,7 @@ notLocalUse : SourceFile -> String -> (Int, Int) -> Bool
 notLocalUse sf text pos =
   case localBindingAtSf sf text (firstOf pos) (secondOf pos) of
     Nothing => True
-    Just binder => False
+    Just _binder => False
 
 -- | 内部：一个文档里的全部使用位置（已过滤同名局部遮蔽）→ 编辑列表。
 useRefs : String -> String -> SourceFile -> String -> String -> List EditRef
@@ -727,14 +727,14 @@ crossModuleUseRefs idx target modName =
             do
               source <- fsReadFile (modPath mi)
               case parseSource (modPath mi) source of
-                ErrC e => pure []
+                ErrC _e => pure []
                 OkC sf => if not (importsModule target.rtModule sf) then pure [] else if declaresName target.rtName sf.sourceFileDecls then pure [] else pure (useRefs (pathToUri (modPath mi)) source sf target.rtName target.rtKind)
           else
             pure []
 
 -- | 内部：跨文件候选模块（refs 里出现的模块，去掉目标模块与当前模块）逐个取使用位置。
 crossModuleRefs : Member nFs FsOp r => Index -> RenameTarget -> String -> String -> Eff r (List EditRef)
-crossModuleRefs idx target curUri curText =
+crossModuleRefs idx target _curUri curText =
   if target.rtModule == "" then
     pure []
   else
@@ -910,5 +910,5 @@ symbolEdits uri curText target midx =
 currentUseRefs : String -> String -> RenameTarget -> List EditRef
 currentUseRefs uri text target =
   case parseSource "<lsp>" text of
-    ErrC e => []
+    ErrC _e => []
     OkC sf => useRefs uri text sf target.rtName target.rtKind
