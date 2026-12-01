@@ -30,7 +30,7 @@ specEnv : Env
 specEnv = Env "tmp" "store" "base" "repo"
 
 -- | 内部：硬失败之后不再执行后续断言。
-hardBody : Eff [TestEnv] Unit
+hardBody : Eff [TestActionOp, TestEnv] Unit
 hardBody =
   do
     _ <- hardFail (failureOf "hard" "expected" "actual" "stop here")

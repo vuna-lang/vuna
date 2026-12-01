@@ -1,0 +1,74 @@
+-- scoped action：case 体在引擎的 TestEnv handler 之外运行一段外层效应的子计算。
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Engine
+import Test.Env
+import Test.Expect
+import Test.Host
+import Test.Project
+import Test.Report
+import Base.Data.String
+import Base.Effect.Clock
+import Base.Effect.Console
+import Base.Effect.Core
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp, ClockOp] String
+main =
+  do
+    results <-
+      handleProbe (runProjectWith noHost defaultOpts specEnv (Project "scoped" [scopedCase]))
+    if sameStatuses ["pass"] results then
+      pure ""
+    else
+      do
+        _ <- consolePrint "scoped smoke failed\n"
+        _ <- exitWith 1
+        pure ""
+
+-- | 内部：运行环境（本例不使用真实路径）。
+specEnv : Env
+specEnv = Env "tmp" "store" "base" "repo"
+
+-- | 探针效应：只返回一个常量，用来确认外层 handler 在 case 体里可见。
+data ProbeOp : Type -> Type where
+  -- | 读探针值。
+  ProbeAsk : ProbeOp Int
+
+-- | 发一次探针请求。
+probeAsk : Member n ProbeOp r => Eff r Int
+probeAsk = sendCore (Named n ProbeOp) "probe" n ProbeAsk
+
+-- | 探针的固定行（`scope` 需要一行具体形状）。
+probeComp : Eff [ProbeOp] Int
+probeComp = probeAsk
+
+-- | 探针 handler：`ProbeAsk` 返回 7。
+handleProbe : {a : Type} -> {r : Row} -> Eff (Named "default" ProbeOp :: r) a -> Eff r a
+handleProbe comp = handleCoreAt (Named "default" ProbeOp) "probe" "default" (\a => a) probeOpH comp
+
+-- | 内部：探针的 op 解释。
+probeOpH : {a : Type} -> (i : Type) -> (o : ProbeOp i) -> (resIdx i o -> a) -> a
+probeOpH i ProbeAsk k = k 7
+
+-- | 内部：宿主解释器（本例只用引擎时钟；其它宿主操作按错误拒绝）。
+noHost : (i : Type) -> HostOp i -> Eff [ProbeOp, ConsoleOp, ExitOp, ClockOp] i
+noHost i HostClockNow = clockNow
+noHost i op = prim_fail "scoped smoke: unexpected host operation"
+
+-- | 内部：case 体在 scoped action 里读探针。
+scopedBody : Eff [TestActionOp, TestEnv] Unit
+scopedBody =
+  do
+    v <- runScoped (scope probeComp)
+    _ <- check (expectEq "scoped" "7" (strFromInt v))
+    pure MkUnit
+
+-- | 内部：scoped case。
+scopedCase : Case
+scopedCase = Case "scoped" defaultMeta Ready scopedBody
+
+-- | 内部：结果状态序列是否与期望一致。
+sameStatuses : List String -> List CaseResult -> Bool
+sameStatuses expected results = map statusText (map statusOf results) == expected

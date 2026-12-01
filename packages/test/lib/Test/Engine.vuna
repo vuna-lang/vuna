@@ -173,16 +173,28 @@ exitCode opts results =
     s = summarize results
   in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
 
--- | 执行 case 体：`TestEnv` handler 把 `HostCall` 交给调用方的宿主解释器，返回累积的 bundle。
-runBodyWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Eff [TestEnv] Unit -> Eff r Bundle
+-- | 执行 case 体：先装 `TestEnv` handler（`HostCall` 交给调用方的宿主解释器），再装
+-- `TestActionOp` handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
+runBodyWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Eff [TestActionOp, TestEnv] Unit -> Eff r Bundle
 runBodyWith host env body =
   do
-    pair <-
-      runPure
-        (handleCoreAt (Named "default" TestEnv) "test" "default" bodyRet (testOpHWith host) body)
-        env
-        emptyBundle
+    pair <- runPure (handleTest host (handleAction body)) env emptyBundle
     pure (firstOf pair)
+
+-- | 内部：装 `TestEnv` handler，把行收成 `[]` 并产出 bundle。
+handleTest : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Eff [TestEnv] Unit -> Eff Nil (Env -> Bundle -> Eff r (Bundle, Unit))
+handleTest host body =
+  handleCoreAt (Named "default" TestEnv) "test" "default" bodyRet (testOpHWith host) body
+
+-- | 内部：装 `TestActionOp` handler（`ret` 恒等），行里剩 `TestEnv`。
+-- `TestActionOp` 必须在运行时位于 DLS 栈顶：`handleScoped` 取栈顶帧的 `ret`，只有它才是恒等。
+handleAction : Eff [TestActionOp, TestEnv] Unit -> Eff [TestEnv] Unit
+handleAction comp =
+  handleCoreAt (Named "default" TestActionOp) "action" "default" (\x => x) actionOpH comp
+
+-- | 内部：`RunAction` 在当前帧下运行子计算；其余效应由外层 handler 链解释。
+actionOpH : {b : Type} -> (i : Type) -> (o : TestActionOp i) -> (resIdx i o -> b) -> b
+actionOpH i (RunAction sub) k = k (handleScoped sub)
 
 -- | 内部：handler 的正常返回：保留环境与 bundle，返回单元。
 bodyRet : {r : Row} -> Unit -> Env -> Bundle -> Eff r (Bundle, Unit)

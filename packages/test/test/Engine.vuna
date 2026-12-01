@@ -50,7 +50,7 @@ brokenCase : Case
 brokenCase = Case "broken" defaultMeta (Broken "missing expectation") (pure MkUnit)
 
 -- | 内部：case 内 exit 的体（exit 之后的断言不应执行）。
-exitBody : Eff [TestEnv] Unit
+exitBody : Eff [TestActionOp, TestEnv] Unit
 exitBody =
   do
     _ <- exitCase 7

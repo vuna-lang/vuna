@@ -14,9 +14,9 @@ export record Fixture where
   -- | 夹具名（出现在失败信息与 bundle 里）。
   fixtureName : String
   -- | 建立动作。
-  fixtureSetup : Eff [TestEnv] Unit
+  fixtureSetup : Eff [TestActionOp, TestEnv] Unit
   -- | 清理动作；setup 或用例失败时也要执行。
-  fixtureTeardown : Eff [TestEnv] Unit
+  fixtureTeardown : Eff [TestActionOp, TestEnv] Unit
 
 -- | 空夹具：什么都不做，用于把 case 体直接包成 `Fixture`。
 export noFixture : Fixture
