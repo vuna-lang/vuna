@@ -1,0 +1,27 @@
+-- | 夹具：围绕一个 case 的建立 / 清理动作。
+--
+-- setup 与 teardown 都在 case 的 `TestEnv` 里执行；清理必须走 `finally` 语义，abort 路径也要
+-- 跑到（执行侧在 `Test.Engine` 安装）。
+module Test.Fixture where
+
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env
+
+-- | 一个有名字的夹具。
+export record Fixture where
+  -- | 夹具名（出现在失败信息与 bundle 里）。
+  fixtureName : String
+  -- | 建立动作。
+  fixtureSetup : Eff [TestEnv] Unit
+  -- | 清理动作；setup 或用例失败时也要执行。
+  fixtureTeardown : Eff [TestEnv] Unit
+
+-- | 空夹具：什么都不做，用于把 case 体直接包成 `Fixture`。
+export noFixture : Fixture
+noFixture = Fixture "none" (pure unit) (pure unit)
+
+-- | 内部：`Unit` 的构造值。
+unit : Unit
+unit = MkUnit

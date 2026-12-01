@@ -1,0 +1,68 @@
+-- | 调度：把带权重的 job 分到 `k` 个桶（LPT：重 job 优先进当前最轻的桶）。
+--
+-- 结果只由输入决定（权重降序 + 稳定插入），同一份输入在任意并行度下得到同一组桶。
+module Test.Schedule where
+
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Pair
+import Test.Case
+
+-- | 一个待调度单元：case + 预估耗时（毫秒）。
+export record Job where
+  -- | 被调度的 case。
+  jobCase : Case
+  -- | 预估耗时（毫秒；`0` 视为 1，避免除零语义）。
+  jobCostMs : Int
+
+-- | 有效权重。
+export costOf : Job -> Int
+costOf j = if j.jobCostMs <= 0 then 1 else j.jobCostMs
+
+-- | LPT 分桶：`k <= 0` 时返回空列表；桶内保持「先放的在前」。
+export lpt : Int -> List Job -> List (List Job)
+lpt k jobs =
+  if k <= 0 then [] else map (\pair => firstOf pair) (assignAll (sortJobs jobs) (repeatBins k))
+
+-- | 内部：`n` 份 `(空桶, 0)`。
+repeatBins : Int -> List (List Job, Int)
+repeatBins n = if n <= 0 then [] else ([], 0) :: repeatBins (n - 1)
+
+-- | 内部：按权重降序排序（插入排序；相等时保持原顺序）。
+sortJobs : List Job -> List Job
+sortJobs [] = []
+sortJobs (j :: rest) = insertJob j (sortJobs rest)
+
+-- | 内部：把一个 job 插到已降序列表的正确位置。
+insertJob : Job -> List Job -> List Job
+insertJob j [] = [j]
+insertJob j (x :: rest) = if costOf j >= costOf x then j :: x :: rest else x :: insertJob j rest
+
+-- | 内部：逐个放进当前负载最小的桶。
+assignAll : List Job -> List (List Job, Int) -> List (List Job, Int)
+assignAll [] bins = bins
+assignAll (j :: rest) bins = assignAll rest (addAt (lightestIndex (loadsOf bins)) j bins)
+
+-- | 内部：各桶当前负载。
+loadsOf : List (List Job, Int) -> List Int
+loadsOf [] = []
+loadsOf (b :: rest) = secondOf b :: loadsOf rest
+
+-- | 内部：负载最小的桶下标（并列取靠前者）。
+lightestIndex : List Int -> Int
+lightestIndex loads = lightestGo loads 0 999999999 0
+
+-- | 内部：`lightestIndex` 的递归体。
+lightestGo : List Int -> Int -> Int -> Int -> Int
+lightestGo [] _ _ bestIdx = bestIdx
+lightestGo (x :: rest) i best bestIdx =
+  if x < best then lightestGo rest (i + 1) x i else lightestGo rest (i + 1) best bestIdx
+
+-- | 内部：把 `idx` 桶加上 job。
+addAt : Int -> Job -> List (List Job, Int) -> List (List Job, Int)
+addAt idx j [] = []
+addAt idx j (b :: rest) =
+  if idx <= 0 then
+    (append (firstOf b) [j], secondOf b + costOf j) :: rest
+  else
+    b :: addAt (idx - 1) j rest

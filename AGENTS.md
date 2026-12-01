@@ -180,7 +180,8 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 标准库 `vuna-base`（`Base.*` + `Prelude`，**进 seed**；跨包可见全部 `Base.*` 模块，
 门面 `Base` / `Base.Data` / `Base.Trait` / `Base.Container` / `Base.Effect(.Core/.Pure)` /
 `Prelude` 是推荐入口）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，
-**不进 seed**，显式依赖后使用）；`packages/cli/` = 产品 CLI 包
+**不进 seed**，显式依赖后使用）；`packages/test/` = 测试引擎通用层 `vuna-test`（模块 `Test.*`：Case / Expect /
+Fixture / Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 base，**不进 seed**）；`packages/cli/` = 产品 CLI 包
 `vuna`（工具链 Cli/Interp/Files/Fmt/Lint/Repl/Run/Doc/Index/Lsp/TestRunner 在 `packages/toolchain/lib/`，
 入口 `packages/cli/app/Main.vuna`；**不进 seed**，二进制 `vuna` 只做发现与路由）；
 `packages/toolchain/` = 产品工具链实现与命令接线表（二进制 `vuna-toolchain`）；

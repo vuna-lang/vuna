@@ -50,6 +50,7 @@ let
     dev = at "packages/dev";
     base = at "packages/base";
     obs = at "packages/obs";
+    testPkg = at "packages/test";
     pluginKit = at "packages/plugin-kit";
     toolchain = at "packages/toolchain";
     cli = at "packages/cli";
@@ -78,6 +79,7 @@ let
   workspace = [
     src.base
     src.obs
+    src.testPkg
     src.compiler
     src.compilerBase
     src.ir
@@ -222,6 +224,7 @@ let
       src.dev
       src.base
       src.obs
+      src.testPkg
       src.cli
       src.pluginKit
       src.toolchain
@@ -439,6 +442,7 @@ in
     srcs = [
       src.base
       src.obs
+      src.testPkg
       src.compiler
       src.compilerBase
       src.ir
@@ -488,6 +492,7 @@ in
       src.dev
       src.pluginWeb
       src.obs
+      src.testPkg
       src.pluginKit
       src.toolchain
       src.cli
@@ -605,6 +610,7 @@ in
       src.dev
       src.base
       src.obs
+      src.testPkg
       src.pluginKit
       src.toolchain
       src.http
@@ -627,6 +633,7 @@ in
       src.dev
       src.base
       src.obs
+      src.testPkg
       src.pluginKit
       src.toolchain
       src.http

@@ -1,0 +1,32 @@
+-- | 属性测试的生成器形状：确定性、可复现（种子 + 规模 → 值）。
+--
+-- 生成器的收缩与多轮采样由调用方组合；这里只固定「同一输入同一输出」的口径。
+module Test.Property where
+
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.String
+
+-- | 确定性生成器：`genRun seed size` 给出一个值。
+export record Gen a where
+  -- | 生成函数。
+  genRun : Int -> Int -> a
+
+-- | 一条属性：名称 + 生成器 + 本次种子与规模。
+export record Property a where
+  -- | 属性名（失败信息里展示）。
+  propertyName : String
+  -- | 值生成器。
+  propertyGen : Gen a
+  -- | 本次运行的种子。
+  propertySeed : Int
+  -- | 本次运行的规模。
+  propertySize : Int
+
+-- | 按当前种子与规模采样一次。
+export sampleProperty : Property a -> List a
+sampleProperty p = [p.propertyGen.genRun p.propertySeed p.propertySize]
+
+-- | 换种子（同一属性的可复现重跑）。
+export reseed : Int -> Property a -> Property a
+reseed seed p = { p | propertySeed = seed }

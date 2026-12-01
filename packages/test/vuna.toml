@@ -1,0 +1,24 @@
+# vuna-test：测试引擎的通用层（只依赖 vuna-base）。
+#
+# 提供 Case / Expect / Fixture / Host / Schedule / Engine / Report / Bundle / Project /
+# Property 的数据模型与纯函数；vuna 自己的 corpus / steps / 矩阵适配在 packages/dev。
+[package]
+name = "vuna-test"
+
+[dependencies]
+vuna-base = "../base"
+
+[export]
+modules = [
+  "Test.Bundle",
+  "Test.Case",
+  "Test.Engine",
+  "Test.Env",
+  "Test.Expect",
+  "Test.Fixture",
+  "Test.Host",
+  "Test.Project",
+  "Test.Property",
+  "Test.Report",
+  "Test.Schedule"
+]

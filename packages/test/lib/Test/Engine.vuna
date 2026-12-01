@@ -1,0 +1,44 @@
+-- | 引擎：过滤、分桶与结果汇总的纯片段。
+--
+-- 执行（lane 分派、host 安装、超时与 bundle 收集）在 vuna 适配层与后续引擎实现里；这里只
+-- 提供与执行无关、可单测的选择与调度计算。
+module Test.Engine where
+
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.String
+import Test.Case
+import Test.Project
+import Test.Schedule
+
+-- | 一次运行的选择条件。
+export record EngineOpts where
+  -- | 只跑这些 id（空 = 不过滤）。
+  optsIds : List String
+  -- | 只跑带这些 tag 的 case（空 = 不过滤）。
+  optsTags : List String
+  -- | 并行度（`<= 0` 表示不并行）。
+  optsJobs : Int
+
+-- | 内部：并行度（显式投影）。
+jobsOf : EngineOpts -> Int
+jobsOf o = o.optsJobs
+
+-- | 内部：项目里的 case（显式投影）。
+casesOf : Project -> List Case
+casesOf p = p.projectCases
+
+-- | 默认条件：全跑、并行度 1。
+export defaultOpts : EngineOpts
+defaultOpts = EngineOpts [] [] 1
+
+-- | 按条件选择 case。
+export selectProject : EngineOpts -> Project -> Project
+selectProject opts p = (selectTags opts.optsTags (selectIds opts.optsIds p))
+
+-- | 把选中的 case 分成 `optsJobs` 个桶（权重暂定 1；耗时表接入后由调用方填 `Job`）。
+export planJobs : EngineOpts -> Project -> List (List Job)
+planJobs opts p =
+  let
+    selected = selectProject opts p
+  in lpt (jobsOf opts) (map (\c => Job c 1) (casesOf selected))

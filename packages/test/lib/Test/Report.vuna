@@ -1,0 +1,94 @@
+-- | 报告：把 `CaseResult` 渲染成状态行与汇总。
+--
+-- 只做纯渲染；写哪个通道（stdout / jsonl / JUnit）由调用方决定。状态词固定为
+-- `pass` / `fail` / `skip`，与 runner 的退出码语义一致。
+module Test.Report where
+
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Nat
+import Base.Data.String
+import Test.Bundle
+
+-- | 一个 case 的终态。
+export data Status(..) : Type where
+  -- | 全部断言通过。
+  Passed : Status
+  -- | 至少一条断言失败。
+  Failed : Status
+  -- | 环境不满足或显式跳过。
+  Skipped : Status
+
+-- | 一个 case 的结果。
+export record CaseResult where
+  -- | case id。
+  resultId : String
+  -- | 终态。
+  resultStatus : Status
+  -- | 观测产物。
+  resultBundle : Bundle
+  -- | 耗时（毫秒）。
+  resultMs : Int
+
+-- | 一次运行的汇总。
+export record Summary where
+  -- | case 总数。
+  summaryTotal : Int
+  -- | 失败数。
+  summaryFailed : Int
+  -- | 跳过数。
+  summarySkipped : Int
+
+-- | 状态词。
+export statusText : Status -> String
+statusText Passed = "pass"
+statusText Failed = "fail"
+statusText Skipped = "skip"
+
+-- | 状态词是否是失败。
+export isFailure : Status -> Bool
+isFailure Failed = True
+isFailure _ = False
+
+-- | 状态词是否是跳过。
+export isSkip : Status -> Bool
+isSkip Skipped = True
+isSkip _ = False
+
+-- | 汇总一组结果。
+export summarize : List CaseResult -> Summary
+summarize results =
+  Summary (natToInt (length results)) (countStatus Failed results) (countStatus Skipped results)
+
+-- | 内部：某个终态的 case 数。
+countStatus : Status -> List CaseResult -> Int
+countStatus status results =
+  natToInt (length (filter (\r => sameStatus status (statusOf r)) results))
+
+-- | 内部：结果的状态（显式投影）。
+statusOf : CaseResult -> Status
+statusOf r = r.resultStatus
+
+-- | 内部：两个终态是否相同（构造子只有一个，穷尽匹配）。
+sameStatus : Status -> Status -> Bool
+sameStatus Passed Passed = True
+sameStatus Failed Failed = True
+sameStatus Skipped Skipped = True
+sameStatus _ _ = False
+
+-- | 一行状态文本：`<status> <id> (<ms>ms)`。
+export renderLine : CaseResult -> String
+renderLine r = "${statusText (statusOf r)} ${resultIdOf r} (${strFromInt (resultMsOf r)}ms)"
+
+-- | 内部：结果的 id（显式投影）。
+resultIdOf : CaseResult -> String
+resultIdOf r = r.resultId
+
+-- | 内部：结果的耗时（显式投影）。
+resultMsOf : CaseResult -> Int
+resultMsOf r = r.resultMs
+
+-- | 汇总文本。
+export renderSummary : Summary -> String
+renderSummary s =
+  "${strFromInt s.summaryTotal} case(s), ${strFromInt s.summaryFailed} failed, ${strFromInt s.summarySkipped} skipped"

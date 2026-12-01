@@ -1,0 +1,74 @@
+-- | 用例模型：`Spec × Pipeline × Environment → Expectations` 的 Case。
+--
+-- Case 只描述「跑什么、怎么跑、超时多久」，不关心执行通道与断言渲染；执行与报告见
+-- `Test.Engine` / `Test.Report`。
+module Test.Case where
+
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env
+
+-- | 用例的隔离级别。
+export data Isolation(..) : Type where
+  -- | 与同一 worker 的其它 case 共享对象库。
+  Shared : Isolation
+  -- | 用 case 私有对象库（断言缓存布局 / GC / 冷命中时）。
+  Private : Isolation
+
+-- | 用例的执行通道。
+export data Lane(..) : Type where
+  -- | 进程内执行：函数级、可并行、协作式截止时间。
+  InProc : Lane
+  -- | 子进程执行：硬超时、崩溃隔离、PTY / stdio / 产物执行。
+  Process : Lane
+
+-- | 用例元数据：过滤、调度与执行策略都从这里读。
+export record Meta where
+  -- | 过滤用的 tag（`area:*` / `matrix:*` / 自定义）。
+  metaTags : List String
+  -- | 执行通道。
+  metaLane : Lane
+  -- | 隔离级别。
+  metaIsolation : Isolation
+  -- | 超时预算（秒；`0` 表示沿用 suite 默认）。
+  metaTimeoutSecs : Int
+
+-- | 默认元数据：进程内、共享对象库、无 tag、沿用 suite 超时。
+export defaultMeta : Meta
+defaultMeta = Meta [] InProc Shared 0
+
+-- | 带一组 tag 的元数据（沿用其它默认值）。
+export metaWithTags : List String -> Meta
+metaWithTags tags = Meta tags InProc Shared 0
+
+-- | 一个测试用例。
+export record Case where
+  -- | 全局唯一的 case id（`<owner>/<family>/<name>`）。
+  caseId : String
+  -- | 元数据。
+  caseMeta : Meta
+  -- | 用例体：在测试环境里执行；断言经 `Test.Expect` 记录进 bundle。
+  caseBody : Eff [TestEnv] Unit
+
+-- | 换元数据。
+export withMeta : Meta -> Case -> Case
+withMeta m c = { c | caseMeta = m }
+
+-- | 追加 tag（重复的不再加）。
+export tagCase : String -> Case -> Case
+tagCase tag c =
+  if memName tag c.caseMeta.metaTags then
+    c
+  else
+    withMeta (metaWithTags (append c.caseMeta.metaTags [tag])) c
+
+-- | 换执行通道。
+export withLane : Lane -> Case -> Case
+withLane lane c = withMeta { c.caseMeta | metaLane = lane } c
+
+-- | 换隔离级别。
+export withIsolation : Isolation -> Case -> Case
+withIsolation iso c = withMeta { c.caseMeta | metaIsolation = iso } c

@@ -264,6 +264,7 @@ in
     web = [ "web" ];
     web-cli = [ "web" ];
     obs = [ "obs" ];
+    test = [ "tests" ];
   };
 
   fallback = "repo";

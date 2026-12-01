@@ -1,0 +1,56 @@
+-- | 一个 case 的观测产物：结构化事件、stdout/stderr、断言、产物路径与 trace 引用。
+--
+-- bundle 是断言与报告的**唯一数据源**：报告不重新执行 case，只读 bundle。
+module Test.Bundle where
+
+import Base.Data.Bool
+import Base.Data.List
+import Base.Data.String
+import Test.Expect
+
+-- | 一条结构化事件（`kind` 由事件词汇表决定，`payload` 是字符串化内容）。
+export record Event where
+  -- | 事件种类（例如 `stdout` / `diag` / `artifact`）。
+  eventKind : String
+  -- | 事件内容。
+  eventData : String
+
+-- | 一个 case 的完整观测。
+export record Bundle where
+  -- | 结构化事件，按产生顺序。
+  bundleEvents : List Event
+  -- | 合并后的标准输出。
+  bundleStdout : String
+  -- | 标准错误。
+  bundleStderr : String
+  -- | 断言结果，按产生顺序。
+  bundleExpectations : List Expectation
+  -- | 产物路径（相对于 case 临时根）。
+  bundleArtifacts : List String
+  -- | trace / 日志文件引用。
+  bundleTrace : List String
+
+-- | 空 bundle。
+export emptyBundle : Bundle
+emptyBundle = Bundle [] "" "" [] [] []
+
+-- | 追加一条事件。
+export addEvent : String -> String -> Bundle -> Bundle
+addEvent kind payload b = { b | bundleEvents = append b.bundleEvents [Event kind payload] }
+
+-- | 追加一条断言。
+export addExpectation : Expectation -> Bundle -> Bundle
+addExpectation e b = { b | bundleExpectations = append b.bundleExpectations [e] }
+
+-- | 追加一个产物路径。
+export addArtifact : String -> Bundle -> Bundle
+addArtifact path b = { b | bundleArtifacts = append b.bundleArtifacts [path] }
+
+-- | 是否有失败断言。
+export bundleFailed : Bundle -> Bool
+bundleFailed b = anyFailed b.bundleExpectations
+
+-- | 内部：断言列表里是否有失败项。
+anyFailed : List Expectation -> Bool
+anyFailed [] = False
+anyFailed (e :: rest) = if expectationOkOf e then anyFailed rest else True

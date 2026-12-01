@@ -1,0 +1,51 @@
+-- | 断言库：把一次比较变成可渲染的 `Expectation`。
+--
+-- 断言是**值**而不是副作用：case 体收集 `Expectation`，由 runner 汇总成失败列表；失败信息
+-- 统一为（名称，期望，实际，提示），由 `Test.Report` 负责排版。
+module Test.Expect where
+
+import Base.Data.Bool
+import Base.Data.List
+import Base.Data.String
+
+-- | 一条断言的结果。
+export record Expectation where
+  -- | 断言名（失败信息里展示）。
+  expectationName : String
+  -- | 是否通过。
+  expectationOk : Bool
+  -- | 失败细节（通过时为空串）。
+  expectationDetail : String
+
+-- | 逐字相等断言。
+export expectEq : String -> String -> String -> Expectation
+expectEq name expected actual =
+  Expectation name (expected == actual) "expected:\n${expected}\nactual:\n${actual}"
+
+-- | 布尔断言。
+export expectTrue : String -> Bool -> String -> Expectation
+expectTrue name cond detail = Expectation name cond detail
+
+-- | 子串包含断言。
+export expectContains : String -> String -> String -> Expectation
+expectContains name needle haystack =
+  Expectation
+    name
+    (contains needle haystack)
+    "expected to contain:\n${needle}\nactual:\n${haystack}"
+
+-- | 文件/树快照断言：期望文本与实际文本去尾换行后逐字比较（归一化在执行侧完成）。
+export expectText : String -> String -> String -> Expectation
+expectText name expected actual = expectEq name (trim expected) (trim actual)
+
+-- | 断言是否通过。
+export passed : Expectation -> Bool
+passed e = e.expectationOk
+
+-- | 断言是否通过（显式投影：lambda 里的记录字段访问需要已知记录类型）。
+export expectationOkOf : Expectation -> Bool
+expectationOkOf e = e.expectationOk
+
+-- | 失败的断言（保持顺序）。
+export failuresOf : List Expectation -> List Expectation
+failuresOf = filter (\e => not (expectationOkOf e))

@@ -1,0 +1,69 @@
+-- vuna-test 的冒烟测试：纯数据模型与选择/调度/汇总的可执行示例。
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Engine
+import Test.Expect
+import Test.Project
+import Test.Property
+import Test.Report
+import Test.Schedule
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case filter (\p => not (secondOf p)) results of
+    [] => pure ""
+    bad =>
+      do
+        _ <- consolePrint ("test smoke failed: " ++ join "; " (map firstOf bad) ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+-- | 内部：构造一个空体的 case。
+caseOf : String -> List String -> Case
+caseOf id tags = Case id (metaWithTags tags) (pure MkUnit)
+
+-- | 内部：一个只有断言的 bundle。
+bundleOf : Bool -> Bundle
+bundleOf ok = addExpectation (expectTrue "smoke" ok "") emptyBundle
+
+-- | 内部：一个测试项目。
+smokeProject : Project
+smokeProject = Project "smoke" [caseOf "one" ["area:tests"], caseOf "two" ["area:ci"]]
+
+results : List (Pair String Bool)
+results =
+  [
+    Pair "expect-pass" (passed (expectEq "eq" "a" "a")),
+    Pair "expect-fail" (not (passed (expectEq "eq" "a" "b"))),
+    Pair "bundle-failed" (bundleFailed (bundleOf False) && not (bundleFailed (bundleOf True))),
+    Pair "lpt-balance" (
+        let
+          bins = lpt 2 [Job (caseOf "a" []) 10, Job (caseOf "b" []) 1, Job (caseOf "c" []) 1]
+        in natToInt (length bins) == 2
+      ),
+    Pair
+      "project-select"
+      (natToInt (length (selectTags ["area:tests"] smokeProject).projectCases) == 1),
+    Pair
+      "engine-select"
+      (natToInt (length (selectProject { defaultOpts | optsTags = ["area:ci"] } smokeProject).projectCases) == 1),
+    Pair
+      "engine-plan"
+      (natToInt (length (planJobs { defaultOpts | optsJobs = 2 } smokeProject)) == 2),
+    Pair "summary-counts" (
+        let
+          s = summarize [CaseResult "a" Failed emptyBundle 3, CaseResult "b" Skipped emptyBundle 0]
+        in s.summaryTotal == 2 && s.summaryFailed == 1 && s.summarySkipped == 1
+      ),
+    Pair "render-line" (renderLine (CaseResult "a" Passed emptyBundle 7) == "pass a (7ms)"),
+    Pair "property-deterministic" (
+        let
+          gen = Gen (\seed, size => seed + size)
+          p = Property "sum" gen 1 2
+        in sampleProperty p == sampleProperty (reseed 1 p)
+      )
+  ]
