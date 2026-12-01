@@ -338,11 +338,15 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
 - 入口文件按路径得到模块名：包入口固定是 `app/Main.vuna` ⇒ 模块 `Main`
   （`module Main where` 可写、名字必须匹配；带导出面 / 重导出 / opacity 的头仍报
   `LD_ModuleHeaderInEntryFile`）。入口**不属于模块图**：不能被 import、不写接口、不参与
-  `[layers]`；顶层名 mangle 成 `Main.*`，但 `main` 是程序入口绑定，保持裸名。其它文件入口
+  `[layers]`；顶层名 mangle 成 `Main.*`，但 `main` 是程序入口绑定，保持裸名。可执行包里
+  `Main` **保留给入口**：其它模块不能叫 `Main`（`LD_ReservedEntryModule`）。其它文件入口
   （ad-hoc 单文件、`compile <file>`）没有模块名，等价匿名入口。目录入口
   （`check/build <dir>`）只认该目录自己的 `vuna.toml`，**不向上找**；
 - 包模式下模块根由 `vuna.toml` 解析：本包 `lib/` + 依赖包 `lib/`（按依赖 DAG 排序，
-  跨包只看得见依赖包 `[export]` 里的模块）；`app/` 是入口目录，不是模块根；
+  跨包只看得见依赖包 `[export]` 里的模块）。`app/` 是**本包模块根**：只对本包入口与 app
+  模块的 import 可见（依赖方与 `lib/` 模块都看不见它；`lib/` → `app/` 的 import 报
+  `LD_ModuleNotFound`，消息只列库根），`app/Main.vuna` 是入口、不可 import；app 其它文件
+  按路径得到模块名，`module` 头可选（写了必须匹配）。
   包内每个模块（入口文件除外）**自动导入 `Prelude`**（依赖包 `base` 的顶层模块；包 manifest
   设 `implicit-prelude = false` 时关闭本包全部模块的注入，入口文件同样关闭），
   显式 `import Prelude` 时不重复注入，Prelude 自身不注入；

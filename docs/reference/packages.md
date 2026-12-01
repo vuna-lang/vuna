@@ -33,14 +33,16 @@
   `packages/compiler`），不要求是根目录的直接子目录。本仓库的成员统一放在 `packages/`
   下（`packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,base,obs,cli,http,web,web-cli}`）；新增包 = 在 `packages/` 下建目录并在
   `[workspace].members` 加一行。
-- 每包固定三目录：`lib/`（模块根）、`app/`（入口，恒为 `app/Main.vuna`）、`test/`
-  （测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；依赖包之间是
-  DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守 `.gitignore`，
+- 每包固定三目录：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
+  `test/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
+  `lib/` 不能 import 本包 `app/`（`LD_ModuleNotFound`，消息只列库根）；可执行包里模块名
+  `Main` 保留给入口（`LD_ReservedEntryModule`）；依赖包之间是 DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守 `.gitignore`，
   并跳过生成物目录（`.output`、`.vuna`、`node_modules` 等）：被忽略的源文件不进入包内容，
   生成物与包状态不会改变包摘要。
 - **包名 ≠ 模块命名空间**：模块名仍由路径决定（`packages/base/lib/Base/List.vuna` ⇔ `Base.Data.List`）；
   每个源文件按**包上下文**解析 import——向上找最近的 `vuna.toml`，可用模块根 = 本包 `lib/`
-  + 依赖闭包的 `lib/`（DFS 后序、按包名去重），跨包只认依赖包 `[export]` 列表，隐藏模块报
+  + 依赖闭包的 `lib/`（DFS 后序、按包名去重；入口与 `app/` 模块另外加上本包 `app/`），
+  跨包只认依赖包 `[export]` 列表，隐藏模块报
   `is not exported by package ...`。无 manifest 的文件只有 base 上下文（`VUNA_BASE` 覆盖，
   否则按可执行文件相对布局探测），这类 ad-hoc 单文件恒**自动注入 `Prelude`**；包内模块的
   注入可由该包 `[package]` 的 `implicit-prelude = false` 关闭（见 [stdlib.md](stdlib.md)）。

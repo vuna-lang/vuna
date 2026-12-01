@@ -1,0 +1,4 @@
+import Util
+
+main : Int
+main = value

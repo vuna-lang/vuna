@@ -1,0 +1,7 @@
+-- 入口可以 import 同包 app/ 下的模块（app/ 是本包模块根，只对入口与 app 模块可见）。
+import AppMath
+import LibBase
+import Unheaded
+
+main : Int
+main = Unheaded.bump (AppMath.twice LibBase.seed)
