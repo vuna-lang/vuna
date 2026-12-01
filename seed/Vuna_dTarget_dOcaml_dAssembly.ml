@@ -30,7 +30,7 @@ let rec v_checkGroupsForBuild = (fun (mc0 : Vuna_dIr_dModel.t_IrGroup B_dData_dL
 ))
 
 # 71 "Vuna/Target/Ocaml/Assembly.vuna"
-let v_checkUnitParts = (fun (shared : Vuna_dIr_dModel.t_IrShared) (unitIr : Vuna_dIr_dModel.t_IrUnit) -> (v_checkGroupsForBuild (unitIr).Vuna_dIr_dModel.f_IrUnit_irUnitGroups))
+let v_checkUnitParts = (fun (_ushared : Vuna_dIr_dModel.t_IrShared) (unitIr : Vuna_dIr_dModel.t_IrUnit) -> (v_checkGroupsForBuild (unitIr).Vuna_dIr_dModel.f_IrUnit_irUnitGroups))
 
 # 93 "Vuna/Target/Ocaml/Assembly.vuna"
 let v_genTypePart = (fun (qc : Vuna_dTarget_dOcaml_dDecl.t_QualCtx) (unitIr : Vuna_dIr_dModel.t_IrUnit) -> (Base_dDiag.C_Check_OkC (((Vuna_dTarget_dOcaml_dDecl.v_irTypeDeclsText qc) (unitIr).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls))))

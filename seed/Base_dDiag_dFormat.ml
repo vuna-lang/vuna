@@ -369,7 +369,7 @@ let v_sarifRegion = (fun (sp : Base_dSource.t_Span) -> (String.concat "" ["{\"st
 let v_sarifLocation = (fun (file : string) (sp : Base_dSource.t_Span) -> (String.concat "" ["{\"physicalLocation\":{\"artifactLocation\":{\"uri\":"; (v_jsonStr file); "},\"region\":"; (v_sarifRegion sp); "}}"]))
 
 # 467 "Vuna/Compiler/Base/Diag/Format.vuna"
-let v_sarifRelated = (fun (file : string) (l : Base_dDiag.t_Label) -> (match (l).Base_dDiag.f_Label_labelSpan with
+let v_sarifRelated = (fun (_ufile : string) (l : Base_dDiag.t_Label) -> (match (l).Base_dDiag.f_Label_labelSpan with
   | B_dData_dMaybe.C_Maybe_Nothing -> (String.concat "" ["{\"message\":{\"text\":"; (v_jsonStr (l).Base_dDiag.f_Label_labelText); "}}"])
   | B_dData_dMaybe.C_Maybe_Just (dtb__65) -> (String.concat "" ["{\"message\":{\"text\":"; (v_jsonStr (l).Base_dDiag.f_Label_labelText); "},\"physicalLocation\":{\"artifactLocation\":{\"uri\":"; (v_jsonStr (Base_dSource.v_spanFile dtb__65)); "},\"region\":"; (v_sarifRegion dtb__65); "}}"])
   | _ -> failwith "DT: impossible branch"
@@ -415,7 +415,7 @@ let v_sarifRules = (fun (ds : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> (
 let v_renderSarif = (fun (ds : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> (String.concat "" ["{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"vuna\",\"version\":"; (v_jsonStr Base_dVersion.v_vunaVersion); ",\"rules\":["; (v_sarifRules ds); "]}},\"results\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_sarifResult) ds)); "]}]}"]))
 
 # 541 "Vuna/Compiler/Base/Diag/Format.vuna"
-let v_diagDescLine = (fun (d : Base_dDiag.t_Diagnostic) -> "")
+let v_diagDescLine = (fun (_ud : Base_dDiag.t_Diagnostic) -> "")
 
 # 573 "Vuna/Compiler/Base/Diag/Format.vuna"
 let[@tail_mod_cons] rec v_callFieldsOf = (fun (mc0 : Base_dDiag.t_DiagField B_dData_dList.t_List) -> (match mc0 with
