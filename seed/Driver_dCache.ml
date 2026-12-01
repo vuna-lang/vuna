@@ -380,7 +380,31 @@ let v_encGlobalPair = (fun (mc0 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pa
 # 488 "Vuna/Compiler/Driver/Cache.vuna"
 let v_encCachedProgram = (fun (cp : t_CachedProgram) (acc : string B_dData_dList.t_List) -> (((Base_dBytes.v_encList Elab_dCanonical.v_encDtData) (cp).f_CachedProgram_cachedDatas) (((Base_dBytes.v_encList Elab_dCanonical.v_encDtDef) (cp).f_CachedProgram_cachedDefs) (((Base_dBytes.v_encList v_encGlobalPair) (cp).f_CachedProgram_cachedGlobals) (((Base_dBytes.v_encList Elab_dCanonical.v_encDtInst) (cp).f_CachedProgram_cachedInsts) (((Base_dBytes.v_encList Elab_dCanonical.v_encDtClass) (cp).f_CachedProgram_cachedClasses) (((Base_dBytes.v_encList Base_dBytes.v_encStr) (cp).f_CachedProgram_cachedOpaque) acc)))))))
 
-# 511 "Vuna/Compiler/Driver/Cache.vuna"
+# 513 "Vuna/Compiler/Driver/Cache.vuna"
+let v_encDefLoc = (fun (mc0 : (string, (string, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+  | { B_dData_dPair.f_Pair_first = dtb__225; B_dData_dPair.f_Pair_second = dtb__226 } -> (match dtb__226 with
+  | { B_dData_dPair.f_Pair_first = dtb__227; B_dData_dPair.f_Pair_second = dtb__228 } -> ((Base_dBytes.v_encStr dtb__225) ((Base_dBytes.v_encStr dtb__227) ((Base_dBytes.v_encInt dtb__228) mc1)))
+  | _ -> failwith "DT: impossible branch"
+)
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 516 "Vuna/Compiler/Driver/Cache.vuna"
+let v_decDefLoc = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (file : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decInt (fuel - 1)) b2)) (fun (line : int) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = name; B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = file; B_dData_dPair.f_Pair_second = line } }; B_dData_dPair.f_Pair_second = b3 })))))))))
+
+# 524 "Vuna/Compiler/Driver/Cache.vuna"
+let v_coreObjectCodec = "vuna-core 1"
+
+# 527 "Vuna/Compiler/Driver/Cache.vuna"
+let v_coreObjectPayload = (fun (mc0 : (t_CachedProgram, (string, (string, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+  | { B_dData_dPair.f_Pair_first = dtb__229; B_dData_dPair.f_Pair_second = dtb__230 } -> ((v_encCachedProgram dtb__229) (((Base_dBytes.v_encList v_encDefLoc) dtb__230) mc1))
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 531 "Vuna/Compiler/Driver/Cache.vuna"
+let v_encCoreObject = (fun (cp : t_CachedProgram) (locs : (string, (string, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((Base_dBytes.v_encTop v_coreObjectPayload) { B_dData_dPair.f_Pair_first = cp; B_dData_dPair.f_Pair_second = locs }))
+
+# 546 "Vuna/Compiler/Driver/Cache.vuna"
 let v_decGlobalPair = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) c)) (fun (n : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b1)) (fun (t : Core_dTerm.t_Term) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = n; B_dData_dPair.f_Pair_second = t }; B_dData_dPair.f_Pair_second = b2 })))))))
 
 # 505 "Vuna/Compiler/Driver/Cache.vuna"
@@ -388,46 +412,63 @@ let v_decCachedProgram = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBy
 
 # 499 "Vuna/Compiler/Driver/Cache.vuna"
 let v_decCachedProgramComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decCachedProgram (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__225) -> (match dtb__225 with
-  | { B_dData_dPair.f_Pair_first = dtb__226; B_dData_dPair.f_Pair_second = dtb__227 } -> (if (Base_dBytes.v_curAtEnd dtb__227) then (B_dData_dMaybe.C_Maybe_Just (dtb__226)) else B_dData_dMaybe.C_Maybe_Nothing)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__231) -> (match dtb__231 with
+  | { B_dData_dPair.f_Pair_first = dtb__232; B_dData_dPair.f_Pair_second = dtb__233 } -> (if (Base_dBytes.v_curAtEnd dtb__233) then (B_dData_dMaybe.C_Maybe_Just (dtb__232)) else B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )))
 
+# 535 "Vuna/Compiler/Driver/Cache.vuna"
+let v_decCoreObjectComplete = (fun (s : string) -> (let fuel = (String.length s) in (let nd_uscrut2 = ((v_decCachedProgram fuel) (Base_dBytes.v_curOf s)) in (match nd_uscrut2 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__234) -> (match dtb__234 with
+  | { B_dData_dPair.f_Pair_first = dtb__235; B_dData_dPair.f_Pair_second = dtb__236 } -> (let nd_uscrut9 = (((Base_dBytes.v_decList v_decDefLoc) fuel) dtb__236) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__237) -> (match dtb__237 with
+  | { B_dData_dPair.f_Pair_first = dtb__238; B_dData_dPair.f_Pair_second = dtb__239 } -> (if (Base_dBytes.v_curAtEnd dtb__239) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = dtb__235; B_dData_dPair.f_Pair_second = dtb__238 })) else B_dData_dMaybe.C_Maybe_Nothing)
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))))
+
 # 29 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedDatas = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__228; f_CachedProgram_cachedDefs = dtb__229; f_CachedProgram_cachedGlobals = dtb__230; f_CachedProgram_cachedInsts = dtb__231; f_CachedProgram_cachedClasses = dtb__232; f_CachedProgram_cachedOpaque = dtb__233 } -> dtb__228
+  | { f_CachedProgram_cachedDatas = dtb__240; f_CachedProgram_cachedDefs = dtb__241; f_CachedProgram_cachedGlobals = dtb__242; f_CachedProgram_cachedInsts = dtb__243; f_CachedProgram_cachedClasses = dtb__244; f_CachedProgram_cachedOpaque = dtb__245 } -> dtb__240
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 30 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedDefs = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__234; f_CachedProgram_cachedDefs = dtb__235; f_CachedProgram_cachedGlobals = dtb__236; f_CachedProgram_cachedInsts = dtb__237; f_CachedProgram_cachedClasses = dtb__238; f_CachedProgram_cachedOpaque = dtb__239 } -> dtb__235
+  | { f_CachedProgram_cachedDatas = dtb__246; f_CachedProgram_cachedDefs = dtb__247; f_CachedProgram_cachedGlobals = dtb__248; f_CachedProgram_cachedInsts = dtb__249; f_CachedProgram_cachedClasses = dtb__250; f_CachedProgram_cachedOpaque = dtb__251 } -> dtb__247
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 31 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedGlobals = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__240; f_CachedProgram_cachedDefs = dtb__241; f_CachedProgram_cachedGlobals = dtb__242; f_CachedProgram_cachedInsts = dtb__243; f_CachedProgram_cachedClasses = dtb__244; f_CachedProgram_cachedOpaque = dtb__245 } -> dtb__242
+  | { f_CachedProgram_cachedDatas = dtb__252; f_CachedProgram_cachedDefs = dtb__253; f_CachedProgram_cachedGlobals = dtb__254; f_CachedProgram_cachedInsts = dtb__255; f_CachedProgram_cachedClasses = dtb__256; f_CachedProgram_cachedOpaque = dtb__257 } -> dtb__254
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 32 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedInsts = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__246; f_CachedProgram_cachedDefs = dtb__247; f_CachedProgram_cachedGlobals = dtb__248; f_CachedProgram_cachedInsts = dtb__249; f_CachedProgram_cachedClasses = dtb__250; f_CachedProgram_cachedOpaque = dtb__251 } -> dtb__249
+  | { f_CachedProgram_cachedDatas = dtb__258; f_CachedProgram_cachedDefs = dtb__259; f_CachedProgram_cachedGlobals = dtb__260; f_CachedProgram_cachedInsts = dtb__261; f_CachedProgram_cachedClasses = dtb__262; f_CachedProgram_cachedOpaque = dtb__263 } -> dtb__261
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 33 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedClasses = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__252; f_CachedProgram_cachedDefs = dtb__253; f_CachedProgram_cachedGlobals = dtb__254; f_CachedProgram_cachedInsts = dtb__255; f_CachedProgram_cachedClasses = dtb__256; f_CachedProgram_cachedOpaque = dtb__257 } -> dtb__256
+  | { f_CachedProgram_cachedDatas = dtb__264; f_CachedProgram_cachedDefs = dtb__265; f_CachedProgram_cachedGlobals = dtb__266; f_CachedProgram_cachedInsts = dtb__267; f_CachedProgram_cachedClasses = dtb__268; f_CachedProgram_cachedOpaque = dtb__269 } -> dtb__268
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 34 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedOpaque = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__258; f_CachedProgram_cachedDefs = dtb__259; f_CachedProgram_cachedGlobals = dtb__260; f_CachedProgram_cachedInsts = dtb__261; f_CachedProgram_cachedClasses = dtb__262; f_CachedProgram_cachedOpaque = dtb__263 } -> dtb__263
+  | { f_CachedProgram_cachedDatas = dtb__270; f_CachedProgram_cachedDefs = dtb__271; f_CachedProgram_cachedGlobals = dtb__272; f_CachedProgram_cachedInsts = dtb__273; f_CachedProgram_cachedClasses = dtb__274; f_CachedProgram_cachedOpaque = dtb__275 } -> dtb__275
   | _ -> failwith "DT: impossible branch"
 ))
