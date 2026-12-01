@@ -141,8 +141,8 @@ nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
 nix build .#vuna-compiler-ocaml --out-link result-compiler  # 构建用编译器（宿主 ocaml）
 sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 仅当需要轮换 seed；上面那条先跑过
-nix run .#vuna -- store clean --gc          # 清项目内包对象（默认当前目录；--dry-run 只报数量）
-                                          # 编译器包状态在 <pkg>/.vuna，VUNA_PKG_STATE 可重定向
+nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对象（不带 --dry-run 才真删）
+                                          # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
 nix run .#ci -- pr                        # push / PR 的最小门禁（fmt + lint + 自检）
 nix run .#ci -- deep                      # 本地完整便宜门禁（与 CI 的 deep 同一条命令）
 nix run .#ci -- --list                    # 门禁分组：pr / gate / units / gate-shard-* / e2e-shard-* / slices / deep / suite / backends / native / browser

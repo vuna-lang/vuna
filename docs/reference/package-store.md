@@ -44,7 +44,7 @@ roundtrip 自检：`examples/infra` 的 `pkg-canon-rt` / `pkg-identity-rt`。
 - **物化视图可丢弃**：读前校验 `.complete`，缺失/不符就重建；并发重复物化幂等。
 - framing 复用 `Vuna.Compiler.Base.Store`，但 tag **不含编译器指纹**（`pkg-source/1`）：
   包对象只是源码字节，跨编译器版本复用。
-- `.vuna/packages` 与编译器包状态 `.vuna/iface` 同级但互不影响：`store clean` 只清
+- `.vuna/packages` 与编译器包状态 `.vuna/iface` 同级但互不影响：`deps clean` 只清
   `packages/`，从不碰接口状态。
 
 ## 3. 获取（`vuna deps fetch`）
@@ -96,13 +96,14 @@ DepGit/DepUrl    → <项目根>/.vuna/packages/pkgs/<normalizeHash hash>   （�
 ## 5. 清理
 
 ```console
-vuna store clean [--dry-run] [DIR]        # 清当前项目的包对象族（objects/pkg + pkgs + tmp）
-vuna store clean --gc [DIR]               # 只删当前项目依赖声明之外的包对象
+vuna deps clean [--dry-run] [DIR]        # 清当前项目的包对象族（objects/pkg + pkgs + tmp）
+vuna deps prune [--dry-run] [DIR]        # 只删当前 workspace 依赖声明之外的包对象
 ```
 
-`DIR` 是项目内任意目录（默认 `.`）；项目根按 §4 的规则确定。`--gc` 的引用集是当前
-workspace（含成员）的 git / url 依赖摘要，没有跨项目 roots。删掉对象只造成一次重新取包，
-不影响正确性。编译器包状态（`.vuna/iface`）不在清理范围内。
+`DIR` 默认 `.`，须是包根（有 `vuna.toml`）或 workspace 根；项目根按 §4 的规则确定。
+`prune` 从项目根（含成员）收集引用集，manifest 缺失或解析失败直接报错退出，不把空
+引用集当成「没有依赖」；没有跨项目 roots。删掉对象只造成一次重新取包，不影响正确性。
+编译器包状态（`.vuna/iface`）不在清理范围内。
 
 ## 6. 静态索引与 `vuna deps add`
 
@@ -161,12 +162,13 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 - `90/steps_native/67_pkg_deps`：依赖声明三路写法、摘要规则、结构错误码、改依赖源码
   不动 manifest 的回归。
 - `90/steps_native/68_pkg_fetch`：本地 git 仓库取包、摘要/身份不符、`--locked`、离线 check、
-  `store clean`、`pin`（写 hash + identity；缓存命中复验身份）、出处（同 hash 换仓库 /
+  `deps clean`、`pin`（写 hash + identity；缓存命中复验身份）、出处（同 hash 换仓库 /
   缺 `.origin` / rev 前进但 hash 没更新都不得复用缓存）、项目内物化位置。
 - `90/steps_native/69_pkg_registry`：本地静态索引、`add` 的 dry-run/写回/自动 fetch/幂等、
   版本不存在、`--no-fetch`、`[registry]` 未知 key、索引 `identity` 写回。
-- `90/steps_native/70_pkg_gc`：项目内 `store clean --gc` 保留当前 workspace 声明的对象、
-  删除游离对象，不跨项目共享。
+- `90/steps_native/70_pkg_gc`：项目内 `deps prune` 保留当前 workspace 声明的对象、
+  删除游离对象，不跨项目共享；在成员/源码子目录下裁剪不误删兄弟成员对象，
+  manifest 读不出来时 fail-closed。
 - `90/steps_native/81_pkg_errors`：`PKG_FetchFailed` / `PKG_HashMismatch` /
   `PKG_IdentityMismatch` / `PKG_IdentityMalformed` / `PKG_IndexMalformed` /
   `PKG_ProvenanceMismatch` 的结构化覆盖
