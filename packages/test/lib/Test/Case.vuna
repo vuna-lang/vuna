@@ -66,7 +66,7 @@ export record Case where
   -- | 终态来源：可执行 / 跳过 / 发现失败。
   caseState : CaseState
   -- | 用例体：在测试环境里执行；断言经 `Test.Expect` 记录进 bundle。
-  caseBody : Eff [TestEnv] Unit
+  caseBody : Eff [TestActionOp, TestEnv] Unit
 
 -- | 换元数据。
 export withMeta : Meta -> Case -> Case

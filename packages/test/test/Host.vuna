@@ -47,7 +47,7 @@ mockSeed =
   }
 
 -- | 内部：覆盖全部宿主操作的 case。
-ioBody : Eff [TestEnv] Unit
+ioBody : Eff [TestActionOp, TestEnv] Unit
 ioBody =
   do
     _ <- hostPrint "start\n"
@@ -72,7 +72,7 @@ ioBody =
     pure MkUnit
 
 -- | 内部：读不到文件给 `Nothing`，不算宿主失败。
-missingBody : Eff [TestEnv] Unit
+missingBody : Eff [TestActionOp, TestEnv] Unit
 missingBody =
   do
     content <- hostReadFile "/nope.txt"
