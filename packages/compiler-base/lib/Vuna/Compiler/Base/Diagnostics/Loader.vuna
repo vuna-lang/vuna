@@ -9,6 +9,8 @@ module Vuna.Compiler.Base.Diagnostics.Loader where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Common
 import qualified Base.Data.Vec as Vec
+import Base.Trait.Enumerate
+import Base.Trait.Show
 -- 只重导出除 `Base.Data.Vec` 外的数据模块：Vec 的 `(::)` 与 List 的 `::` 同名，
 -- 重导出会让推断位的 `(::)` 变成 `TC_AmbiguousCtor`；需要 Vec 的模块显式 import。
 export module Base.Data.Pair
@@ -61,65 +63,87 @@ export data LdDiag(..) : Nat -> Type where
   -- arity 4
   LayerViolation : LdDiag 4
 
-export ldCode : {n : Nat} -> LdDiag n -> String
-ldCode (EntryFileNotFound _) = "LD_EntryFileNotFound"
-ldCode (ImportCycle _) = "LD_ImportCycle"
-ldCode (InvalidModuleName _) = "LD_InvalidModuleName"
-ldCode (ModuleHeaderInEntryFile _) = "LD_ModuleHeaderInEntryFile"
-ldCode (ModuleHeaderInEntrySource _) = "LD_ModuleHeaderInEntrySource"
-ldCode (ReservedEntryModule _) = "LD_ReservedEntryModule"
-ldCode (ModuleNotFound _ _) = "LD_ModuleNotFound"
-ldCode (ModuleNotExported _ _) = "LD_ModuleNotExported"
-ldCode LayerViolation = "LD_LayerViolation"
+-- ---------------------------------------------------------------
+-- 码集：与 `LdDiag` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data LdCode : Type where
+  LD_EntryFileNotFound : LdCode
+  LD_ImportCycle : LdCode
+  LD_InvalidModuleName : LdCode
+  LD_ModuleHeaderInEntryFile : LdCode
+  LD_ModuleHeaderInEntrySource : LdCode
+  LD_ReservedEntryModule : LdCode
+  LD_ModuleNotFound : LdCode
+  LD_ModuleNotExported : LdCode
+  LD_LayerViolation : LdCode
+deriving (Show, Enumerate)
 
-export ldTemplate : {n : Nat} -> LdDiag n -> String
-ldTemplate (EntryFileNotFound _) = "entry file not found: <0>"
-ldTemplate (ImportCycle _) = "import cycle: <0>"
-ldTemplate (InvalidModuleName _) = "invalid module name: <0>"
-ldTemplate (ModuleHeaderInEntryFile _) = "module header is not supported in the entry file (<0>)"
-ldTemplate (ModuleHeaderInEntrySource _) =
-  "module header is not supported in the entry source (<0>)"
-ldTemplate (ReservedEntryModule _) = "module name <0> is reserved for the package entry"
-ldTemplate (ModuleNotFound _ _) = "cannot find module <0> (roots: <1>)"
-ldTemplate (ModuleNotExported _ _) = "module <0> is not exported by package <1>"
-ldTemplate LayerViolation = "module <0> (layer <2>) cannot import <1> (layer <3>)"
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+ldCodeText : LdCode -> String
+ldCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+ldCodeOf : {n : Nat} -> LdDiag n -> LdCode
+ldCodeOf (EntryFileNotFound _) = LD_EntryFileNotFound
+ldCodeOf (ImportCycle _) = LD_ImportCycle
+ldCodeOf (InvalidModuleName _) = LD_InvalidModuleName
+ldCodeOf (ModuleHeaderInEntryFile _) = LD_ModuleHeaderInEntryFile
+ldCodeOf (ModuleHeaderInEntrySource _) = LD_ModuleHeaderInEntrySource
+ldCodeOf (ReservedEntryModule _) = LD_ReservedEntryModule
+ldCodeOf (ModuleNotFound _ _) = LD_ModuleNotFound
+ldCodeOf (ModuleNotExported _ _) = LD_ModuleNotExported
+ldCodeOf LayerViolation = LD_LayerViolation
+
+-- | 诊断码派生：ldCode。
+export ldCode : {n : Nat} -> LdDiag n -> String
+ldCode e = ldCodeText (ldCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+ldTemplate : LdCode -> String
+ldTemplate LD_EntryFileNotFound = "entry file not found: <0>"
+ldTemplate LD_ImportCycle = "import cycle: <0>"
+ldTemplate LD_InvalidModuleName = "invalid module name: <0>"
+ldTemplate LD_ModuleHeaderInEntryFile = "module header is not supported in the entry file (<0>)"
+ldTemplate LD_ModuleHeaderInEntrySource = "module header is not supported in the entry source (<0>)"
+ldTemplate LD_ReservedEntryModule = "module name <0> is reserved for the package entry"
+ldTemplate LD_ModuleNotFound = "cannot find module <0> (roots: <1>)"
+ldTemplate LD_ModuleNotExported = "module <0> is not exported by package <1>"
+ldTemplate LD_LayerViolation = "module <0> (layer <2>) cannot import <1> (layer <3>)"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+ldDesc : LdCode -> String
+ldDesc LD_EntryFileNotFound = "入口文件不存在"
+ldDesc LD_ImportCycle = "导入循环"
+ldDesc LD_InvalidModuleName = "非法模块名"
+ldDesc LD_ModuleHeaderInEntryFile = "入口文件不允许这种模块头"
+ldDesc LD_ModuleHeaderInEntrySource = "入口源码不允许模块头"
+ldDesc LD_ReservedEntryModule = "入口模块名保留给入口"
+ldDesc LD_ModuleNotFound = "模块未找到"
+ldDesc LD_ModuleNotExported = "模块未被包导出"
+ldDesc LD_LayerViolation = "跨层导入"
 
 export record LdEntry(..) where
   ldEntryCode : String
   ldEntryTemplate : String
   ldEntryDesc : String
 
+allLdCodes : List LdCode
+allLdCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
 export ldAll : List LdEntry
-ldAll =
-  [
-    LdEntry
-      (ldCode (EntryFileNotFound ""))
-      (ldTemplate (EntryFileNotFound ""))
-      "入口文件不存在",
-    LdEntry (ldCode (ImportCycle "")) (ldTemplate (ImportCycle "")) "导入循环",
-    LdEntry (ldCode (InvalidModuleName "")) (ldTemplate (InvalidModuleName "")) "非法模块名",
-    LdEntry
-      (ldCode (ModuleHeaderInEntryFile ""))
-      (ldTemplate (ModuleHeaderInEntryFile ""))
-      "入口文件不允许这种模块头",
-    LdEntry
-      (ldCode (ModuleHeaderInEntrySource ""))
-      (ldTemplate (ModuleHeaderInEntrySource ""))
-      "入口源码不允许模块头",
-    LdEntry
-      (ldCode (ReservedEntryModule ""))
-      (ldTemplate (ReservedEntryModule ""))
-      "入口模块名保留给入口",
-    LdEntry (ldCode (ModuleNotFound "" "")) (ldTemplate (ModuleNotFound "" "")) "模块未找到",
-    LdEntry
-      (ldCode (ModuleNotExported "" ""))
-      (ldTemplate (ModuleNotExported "" ""))
-      "模块未被包导出",
-    LdEntry (ldCode LayerViolation) (ldTemplate LayerViolation) "跨层导入"
-  ]
+ldAll = map (\c => LdEntry (ldCodeText c) (ldTemplate c) (ldDesc c)) allLdCodes
 
 export ldMsg : {n : Nat} -> LdDiag n -> Vec.Vec n String -> Diagnostic
-ldMsg e args = mkDiag SevError PhLoad CatPackage (ldCode e) (diagBody (ldTemplate e) args)
+ldMsg e args =
+  let
+    c = ldCodeOf e
+  in mkDiag SevError PhLoad CatPackage (ldCodeText c) (diagBody (ldTemplate c) args)
 
 export ldErr : {n : Nat} -> LdDiag n -> Vec.Vec n String -> Check a
 ldErr e args = ErrC (ldMsg e args)
