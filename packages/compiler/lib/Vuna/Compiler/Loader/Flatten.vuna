@@ -531,7 +531,10 @@ exportTypeAll modules prefix decls imports name sp =
 
 -- | `export module C [as X]` 对应的 import：已 import 过 C 就复用，否则合成
 -- `import C [as X]`（保持 import 区的 open 语义；不写进 AST，Fmt 仍按 `export module` 渲染）。
-namespaceImportsOf : List Import -> List ExportItem -> List Import
+--
+-- 工具侧（LSP 的名字解析）用它取「一处源码实际参与名字解析的 import」；显式 import 的
+-- 顺序不变，合成的 import 追加在末尾。
+export namespaceImportsOf : List Import -> List ExportItem -> List Import
 namespaceImportsOf imports items = append imports (reverse (namespaceImportsGo imports items []))
 
 namespaceImportsGo : List Import -> List ExportItem -> List Import -> List Import

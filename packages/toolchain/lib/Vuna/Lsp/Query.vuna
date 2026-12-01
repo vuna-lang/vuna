@@ -41,6 +41,7 @@ import Vuna.Lint.Rules
 import Vuna.Lsp.Bindings
 import Vuna.Lsp.Diagnostics
 import Vuna.Lsp.Protocol
+import Vuna.Lsp.Scope
 import Vuna.Sig
 import Base.Effect.Types as EffTypes
 import Base.Effect.Args as EffArgs
@@ -230,18 +231,30 @@ holeJoinNext (c :: rest) = holeJoinCode c
 hasHole : String -> Bool
 hasHole text = holeScan (strUnpack text) (0 - 1)
 
--- | hover 的第二段：光标标识符的签名 / 注释（Index；不可用或未命中 → `JNull`）。
+-- | hover 的第二段：光标标识符的签名 / 注释（Index + 当前文件可见的导出表；不可用或未命中
+-- → 内建原语签名或 `JNull`）。
 -- `buffers` 覆盖 Index 的 docstring：Index 是磁盘快照，打开着的文件以缓冲为准，否则同一个符号
 -- 在模块 hover 与符号 hover 两处会显示成不同版本。
-export symbolHoverResult : List (String, String) -> String -> Int -> Int -> String -> Maybe Index -> Json
-symbolHoverResult buffers uri line col text Nothing = JNull
-symbolHoverResult buffers uri line col text (Just idx) =
+export symbolHoverResult : List (String, String) -> String -> Int -> Int -> String -> Maybe Index -> Scope -> Json
+symbolHoverResult buffers uri line col text midx scope =
   case tokenAtCursor text line col of
     Nothing => JNull
     Just (startCol, token) =>
-      case bestSymbol idx (currentModuleNameOf text) token of
-        Nothing => JNull
-        Just sym => symbolHoverJson (bufferDocOf buffers idx sym) line startCol token
+      case midx of
+        Nothing => preludeHoverJson token line startCol
+        Just idx =>
+          case bestSymbol idx scope (currentModuleNameOf text) token of
+            Nothing => preludeHoverJson token line startCol
+            Just sym => symbolHoverJson (bufferDocOf buffers idx sym) line startCol token
+
+-- | 内部：内建原语（值 / primitive 类型）的 hover；非内建名返回 `JNull`。
+preludeHoverJson : String -> Int -> Int -> Json
+preludeHoverJson token line startCol =
+  case preludeInfo token of
+    Nothing => JNull
+    Just (sig, note) =>
+      JObj
+        [("contents", JObj [("kind", JStr "markdown"), ("value", JStr "```vuna\n${sig}\n```\n\n${note}")]), ("range", lspRange line startCol line (startCol + strLength token))]
 
 -- | 内部：把符号的 docstring 换成打开中的缓冲里的版本（未打开或缓冲里没有这个名字时保留
 -- Index 的）。
@@ -263,15 +276,15 @@ bufferDocOf buffers idx s =
             (symLine s)
             (symCol s)
 
--- | definition：光标 token → Index 符号 → Location；Index 不可用或未命中时在同文件缓冲里找。
-export definitionResult : String -> Int -> Int -> String -> Maybe Index -> Json
-definitionResult uri line col text Nothing =
+-- | definition：光标 token → 当前文件可见符号 → 同文件缓冲兜底。
+export definitionResult : String -> Int -> Int -> String -> Maybe Index -> Scope -> Json
+definitionResult uri line col text Nothing _ =
   bufferDefinition uri text (fromMaybe "" (fmap secondOf (tokenAtCursor text line col)))
-definitionResult uri line col text (Just idx) =
+definitionResult uri line col text (Just idx) scope =
   case tokenAtCursor text line col of
     Nothing => JNull
     Just (startCol, token) =>
-      case bestSymbol idx (currentModuleNameOf text) token of
+      case bestSymbol idx scope (currentModuleNameOf text) token of
         Nothing => bufferDefinition uri text token
         Just sym =>
           case symLocation idx sym of
@@ -282,8 +295,8 @@ definitionResult uri line col text (Just idx) =
 -- （定义 + 使用，遮蔽同源，复用 `Vuna.Lsp.Bindings.bindingRenameOccurrences`），不按名字全局
 -- 匹配（那会把同名顶层符号 / 其它作用域的同名局部混进来）。
 -- 局部未命中（顶层符号 / 模块名 / 洞 / 关键字）才回落 Index refs。返回扁平 Location 列表。
-export referencesResult : String -> Int -> Int -> String -> Maybe Index -> List Json
-referencesResult uri line col text midx =
+export referencesResult : String -> Int -> Int -> String -> Maybe Index -> Scope -> List Json
+referencesResult uri line col text midx scope =
   let
     localHits = localRefLocations uri line col text
   in case localHits of
@@ -294,7 +307,7 @@ referencesResult uri line col text midx =
         Just (startCol, token) =>
           case midx of
             Nothing => []
-            Just idx => referencesFor idx (currentModuleNameOf text) token
+            Just idx => referencesFor idx scope (currentModuleNameOf text) token
 
 -- | 内部：局部绑定的引用位置（scope-aware，最多 `maxReferences` 条）；光标不在局部绑定上返回 []。
 localRefLocations : String -> Int -> Int -> String -> List Json
@@ -937,22 +950,10 @@ symLocation idx s =
       Just
         (JObj [("uri", JStr (pathToUri path)), ("range", lspRange (symLine s) (symCol s) (symLine s) (symCol s + strLength (symName s)))])
 
--- | 内部：光标名字的最佳符号：优先当前模块，否则取第一个候选。
-pickBestSymbol : String -> List Sym -> Maybe Sym
-pickBestSymbol curMod syms =
-  case filter (\s => symModule s == curMod) syms of
-    s :: rest => Just s
-    [] =>
-      case syms of
-        s :: rest => Just s
-        [] => Nothing
-
--- | 内部：索引里按名字查候选符号，再按当前模块择优。
-bestSymbol : Index -> String -> String -> Maybe Sym
-bestSymbol idx curMod token =
-  case findSymbol idx token of
-    OkC syms => pickBestSymbol curMod syms
-    ErrC e => Nothing
+-- | 内部：光标名字 → 符号。顺序见 [Vuna.Lsp.Scope.resolveSymbol]：当前模块 → 内建原语 →
+-- open import 的导出表；不再按裸名取 Index 的第一个候选。
+bestSymbol : Index -> Scope -> String -> String -> Maybe Sym
+bestSymbol idx scope curMod token = resolveSymbol idx scope curMod token
 
 -- | 内部：当前文档的模块名（无 module 头 → ""）。
 currentModuleName : List Decl -> Maybe ModDecl -> String
@@ -1126,9 +1127,9 @@ refLocation idx r =
 
 -- | 内部：Index 路径的 references：定义位置在前，随后是 `findReferences` 的出现位置
 -- （最多 `maxReferences` 条）；未命中符号时为 []。
-referencesFor : Index -> String -> String -> List Json
-referencesFor idx curMod token =
-  case bestSymbol idx curMod token of
+referencesFor : Index -> Scope -> String -> String -> List Json
+referencesFor idx scope curMod token =
+  case bestSymbol idx scope curMod token of
     Nothing => []
     Just sym =>
       let
