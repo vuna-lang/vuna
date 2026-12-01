@@ -125,8 +125,9 @@ runReadyWith host env c =
     start <- host Int HostClockNow
     bundle <- runBodyWith host env c.caseBody
     end <- host Int HostClockNow
-    pure
-      (applyTimeout (timeoutOf c) (CaseResult c.caseId (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)))
+    case bundle.bundleSkip of
+      Just why => pure (CaseResult c.caseId Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
+      Nothing => pure (applyTimeout (timeoutOf c) (CaseResult c.caseId (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)))
 
 -- | 跑完后的超时判定：预算 `<= 0` 或未超时原样返回；超时把结果记成失败并附原因。
 export applyTimeout : Int -> CaseResult -> CaseResult
@@ -206,6 +207,7 @@ testOpHWith host i AskEnv k = \env, b => k env env b
 testOpHWith host i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
 testOpHWith host i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
 testOpHWith host i (HardFail f) _ = \_env, b => pure (addFailure f b, MkUnit)
+testOpHWith host i (Skip why) _ = \_env, b => pure ({ b | bundleSkip = Just why }, MkUnit)
 testOpHWith host i (ExitCase code) _ =
   \_env, b =>
     pure

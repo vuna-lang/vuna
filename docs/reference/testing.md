@@ -19,7 +19,8 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
   `Test.Engine` 是唯一解释器：`TestEnv` handler 负责环境快照 + bundle 累加与宿主请求转发，
   提供 id/tag/tier/矩阵/子串过滤、`i/N` 分片、顺序执行与失败聚合；报告有 pretty / JSONL /
-  JUnit / `--list` 渲染，超时按「跑完后判预算」的协作式语义处理。
+  JUnit / `--list` 渲染，超时按「跑完后判预算」的协作式语义处理；运行时跳过用 `skipCase`
+  记录原因并中止当前 case，引擎记 `Skipped`（`--strict-skips` 时计为失败）。
   `Test.Host` 定义 case 体可见的宿主操作（console / fs / process / clock / env / args）与两套
   解释：`runHostMock` 在内存表上执行并记录调用，`Vuna.Test.HostReal`（`packages/dev`）用
   `Base.Effect.*` 实现 real 解释（子进程经捕获 helper 落到 `procOutDir`）；

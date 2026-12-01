@@ -16,12 +16,13 @@ main : Eff [ConsoleOp, ExitOp, ClockOp] String
 main =
   do
     plain <- runProject defaultOpts specEnv sample
-    skipped <- runProject defaultOpts specEnv (Project "skip" [skipCase])
+    skipped <- runProject defaultOpts specEnv (Project "skip" [staticSkipCase])
     broken <- runProject defaultOpts specEnv (Project "broken" [brokenCase])
     fast <-
       runProject { defaultOpts | optsFailFast = True } specEnv (Project "fast" [failCase, passCase])
     exits <- runProject defaultOpts specEnv (Project "exits" [exitCaseC, passCase])
-    if checks plain skipped broken fast exits then
+    dyn <- runProject defaultOpts specEnv (Project "dyn" [dynSkipCase, passCase])
+    if checks plain skipped broken fast exits dyn then
       pure ""
     else
       do
@@ -42,8 +43,8 @@ failCase : Case
 failCase = Case "fail" defaultMeta Ready (check (expectEq "eq" "a" "b"))
 
 -- | 内部：显式跳过的 case。
-skipCase : Case
-skipCase = Case "skip" defaultMeta (Skipped "no tool") (pure MkUnit)
+staticSkipCase : Case
+staticSkipCase = Case "skip" defaultMeta (Skipped "no tool") (pure MkUnit)
 
 -- | 内部：发现失败的 case。
 brokenCase : Case
@@ -61,19 +62,33 @@ exitBody =
 exitCaseC : Case
 exitCaseC = Case "exit" defaultMeta Ready exitBody
 
+-- | 内部：运行时跳过的体（skip 之后的断言不应执行）。
+dynSkipBody : Eff [TestActionOp, TestEnv] Unit
+dynSkipBody =
+  do
+    _ <- skipCase "requires node"
+    _ <- check (expectTrue "after-skip" False "must not run")
+    pure MkUnit
+
+-- | 内部：运行时跳过用例。
+dynSkipCase : Case
+dynSkipCase = Case "dyn-skip" defaultMeta Ready dynSkipBody
+
 -- | 内部：样例项目。
 sample : Project
 sample = Project "sample" [passCase, failCase]
 
 -- | 内部：全部断言。
-checks : List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> Bool
-checks plain skipped broken fast exits =
+checks : List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> Bool
+checks plain skipped broken fast exits dyn =
   sameStatuses ["pass", "fail"] plain
     && sameStatuses ["skip"] skipped
     && sameStatuses ["fail"] broken
     && sameStatuses ["fail", "skip"] fast
     && sameStatuses ["fail", "pass"] exits
     && contains "exited with code 7" (failureTexts exits)
+    && sameStatuses ["skip", "pass"] dyn
+    && contains "requires node" (skipReasons dyn)
     && summarize plain
     == Summary 2 1 0
     && exitCode defaultOpts skipped
@@ -89,6 +104,17 @@ checks plain skipped broken fast exits =
 -- | 内部：结果 bundle（显式投影）。
 resultBundleOf : CaseResult -> Bundle
 resultBundleOf r = r.resultBundle
+
+-- | 内部：所有运行时跳过原因。
+skipReasons : List CaseResult -> String
+skipReasons results = join "\n" (map reasonOf results)
+
+-- | 内部：单个结果的跳过原因。
+reasonOf : CaseResult -> String
+reasonOf r =
+  case (r.resultBundle).bundleSkip of
+    Nothing => ""
+    Just why => why
 
 -- | 内部：所有失败断言的文本。
 failureTexts : List CaseResult -> String
