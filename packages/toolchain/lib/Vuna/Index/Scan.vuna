@@ -80,9 +80,10 @@ skipDir name =
     == "_scratch"
     || name == ".dsh-plugins" || name == "result" || name == "node_modules" || name == ".vscode"
 
--- | 内部：递归收集目录下的 `.vuna` 文件（`.gitignore` 生效，跳过 `skipDir`）。
+-- | 内部：递归收集目录下的 `.vuna` 文件（`.gitignore` 生效，跳过 `skipDir`）。根目录先
+-- lexical 归一，尾 `/` / `./` 不会拼出 `//`。
 collectVuna : Member nFs FsOp r => String -> Eff r (List String)
-collectVuna dir = collectFilesEff skipDir (\name => endsWith ".vuna" name) dir
+collectVuna dir = collectFilesEff skipDir (\name => endsWith ".vuna" name) (normalizePath dir)
 
 -- | 内部：路径存在且是目录（`fsIsDirectory` 对不存在的路径会抛异常，故先判存在）。
 dirExists : Member nFs FsOp r => String -> Eff r Bool

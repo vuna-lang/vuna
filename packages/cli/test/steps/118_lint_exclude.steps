@@ -1,0 +1,45 @@
+# 118) lint exclude：候选路径 lexical 归一 + pattern 相对 manifest 目录；显式文件绕过。
+
+# 夹具：workspace 根 [lint].exclude 覆盖 pkg/test/**。
+run: sh -c 'w="$TMPDIR/ws"; mkdir -p "$w/pkg/lib" "$w/pkg/test"; printf "[workspace]\nmembers = [\"pkg\"]\n\n[lint]\npreset = \"recommended\"\nexclude = [\"pkg/test/**\"]\n" > "$w/vuna.toml"; printf "[package]\nname = \"excl\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$w/pkg/vuna.toml"; printf "%s\n" "module Case where" "" "probe : Int -> Int" "probe x = if x == 1 then 1 else if x == 2 then 2 else 3" > "$w/pkg/test/Case.vuna"'
+exit: 0
+
+# 目录展开：尾斜杠 / 无斜杠 / 多斜杠都按 manifest 相对命中 exclude。
+run: sh -c 'cd "$TMPDIR/ws" && "$VUNA" lint pkg/'
+exit: 0
+out-equals:
+run: sh -c 'cd "$TMPDIR/ws" && "$VUNA" lint pkg'
+exit: 0
+out-equals:
+run: sh -c 'cd "$TMPDIR/ws" && "$VUNA" lint ./pkg//test'
+exit: 0
+out-equals:
+
+# 从包内运行 / 绝对目录：匹配不依赖调用时的路径拼法。
+run: sh -c 'cd "$TMPDIR/ws/pkg" && "$VUNA" lint test/'
+exit: 0
+out-equals:
+run: sh -c '"$VUNA" lint "$TMPDIR/ws/pkg/"'
+exit: 0
+out-equals:
+
+# 显式点名的文件绕过 exclude（./ 与 // 写法同样命中）。
+run: sh -c 'cd "$TMPDIR/ws" && "$VUNA" lint pkg/test/Case.vuna'
+exit: 1
+out-contains: Case.vuna:4:11
+out-contains: LN_LiteralIfChain
+run: sh -c 'cd "$TMPDIR/ws" && "$VUNA" lint ./pkg//test/Case.vuna'
+exit: 1
+out-contains: Case.vuna:4:11
+
+# 目录 + 显式同一文件：按显式处理，且只 lint 一次。
+run: sh -c 'cd "$TMPDIR/ws" && "$VUNA" lint pkg/test/ pkg/test/Case.vuna 2>&1 | grep -c "Case.vuna:4:11"'
+exit: 0
+out-equals: 1
+
+# 未排除的目录仍正常报，且输出路径不出现双斜杠。
+run: sh -c 'printf "%s\n" "module Lib where" "" "probe : Int -> Int" "probe x = if x == 1 then 1 else if x == 2 then 2 else 3" > "$TMPDIR/ws/pkg/lib/Lib.vuna"'
+exit: 0
+run: sh -c 'cd "$TMPDIR/ws" && "$VUNA" lint pkg//lib/'
+exit: 1
+out-contains: pkg/lib/Lib.vuna:4:11

@@ -379,7 +379,8 @@ codeActionsFor mgoals suggestions uri text reqStart reqStartCol reqEnd reqEndCol
 codeActionsForCtx : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe (List DtGoalInfo) -> List ((Int, Int), List Json) -> String -> String -> PackageContext -> String -> Int -> Int -> Int -> Int -> Maybe (List String) -> Eff r (List Json)
 codeActionsForCtx mgoals suggestions uri label ctx text reqStart reqStartCol reqEnd reqEndCol only =
   do
-    cfgR <- loadLintConfigForFile label
+    cwd <- envGetCwd
+    cfgR <- loadLintConfigForFile cwd label
     cfg <-
       pure (
           case cfgR of
@@ -519,7 +520,8 @@ fixAllLintWorkspaceEdit uri text =
       ErrC e => pure Nothing
       OkC (label, ctx) =>
         do
-          cfgR <- loadLintConfigForFile label
+          cwd <- envGetCwd
+          cfgR <- loadLintConfigForFile cwd label
           cfg <-
             pure (
                 case cfgR of

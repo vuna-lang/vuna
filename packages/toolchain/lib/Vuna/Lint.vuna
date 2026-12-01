@@ -84,13 +84,15 @@ record FileOutcome where
   -- | `--fix --diff` 的（原文, 修复后）；由父线程按文件顺序打印。
   fileOutcomeDiff : Maybe (String, String)
 
--- | 一次 lint 运行内跨文件复用的上下文：fixity 模块图与配置缓存。
+-- | 一次 lint 运行内跨文件复用的上下文：fixity 模块图、配置缓存与进程 cwd
+-- （worker 不能读 env，cwd 由父线程传入，用于绝对化配置/排除路径）。
 record LintRunEnv where
   lintRunFixity : FixityEnv
   lintRunConfig : LintConfigEnv
+  lintRunCwd : String
 
-emptyLintRunEnv : LintRunEnv
-emptyLintRunEnv = LintRunEnv emptyFixityEnv emptyLintConfigEnv
+emptyLintRunEnv : String -> LintRunEnv
+emptyLintRunEnv cwd = LintRunEnv emptyFixityEnv emptyLintConfigEnv cwd
 
 -- ---------------------------------------------------------------
 -- finding 渲染 / 打印
@@ -176,15 +178,19 @@ visibleFinding False f = True
 -- ---------------------------------------------------------------
 -- 目标展开
 -- ---------------------------------------------------------------
--- | 内部：展开一个位置参数：目录递归收集 `.vuna`，文件原样保留。
-expandLintPath : Member nFs FsOp r => String -> Eff r (List String)
+-- | 内部：展开一个位置参数：目录递归收集 `.vuna`（`explicit = False`，参与 exclude），
+-- 文件原样保留（`explicit = True`，不受 exclude 影响）。
+expandLintPath : Member nFs FsOp r => String -> Eff r (List (String, Bool))
 expandLintPath path =
   do
     isDir <- pathExistsDir path
-    if isDir then collectVunaFiles path else pure [path]
+    if isDir then
+      fmap (\files => map (\f => (f, False)) files) (collectVunaFiles path)
+    else
+      pure [(path, True)]
 
 -- | 内部：按用户顺序展开路径。
-expandLintPaths : Member nFs FsOp r => List String -> Eff r (List String)
+expandLintPaths : Member nFs FsOp r => List String -> Eff r (List (String, Bool))
 expandLintPaths [] = pure []
 expandLintPaths (path :: rest) =
   do
@@ -192,18 +198,22 @@ expandLintPaths (path :: rest) =
     there <- expandLintPaths rest
     pure (append here there)
 
--- | 内部：去重并保持首次出现顺序。
-dedupePaths : List String -> List String
-dedupePaths [] = []
-dedupePaths (path :: rest) =
-  if memName path rest then dedupePaths rest else path :: dedupePaths rest
+-- | 内部：把一条目标并入累积表；同路径合并显式标记（`explicit` 取或）。
+addTarget : List (String, Bool) -> (String, Bool) -> List (String, Bool)
+addTarget [] t = [t]
+addTarget ((p, e) :: rest) (path, explicit) =
+  if p == path then (p, e || explicit) :: rest else (p, e) :: addTarget rest (path, explicit)
+
+-- | 内部：去重并保持首次出现顺序；`explicit` 取或（目录与显式文件同时命中时按显式处理）。
+dedupeTargets : List (String, Bool) -> List (String, Bool)
+dedupeTargets targets = foldl addTarget [] targets
 
 -- | 内部：包的源码目标（默认不扫 test，避免把故意不干净的夹具当门禁）。
 packageLintTargets : Package -> List String
 packageLintTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/app"]
 
 -- | 内部：workspace 默认目标：各包的 lib/app 中真实存在的目录。
-defaultLintTargets : Member nFs FsOp r, Member nEnv EnvOp r => Eff r (Check (List String))
+defaultLintTargets : Member nFs FsOp r, Member nEnv EnvOp r => Eff r (Check (List (String, Bool)))
 defaultLintTargets =
   do
     found <- findManifestDirMaybe "."
@@ -218,7 +228,7 @@ defaultLintTargets =
               do
                 targets <- existingDirs (concatMap packageLintTargets pkgs) []
                 files <- expandLintPaths targets
-                pure (OkC (dedupePaths files))
+                pure (OkC (dedupeTargets files))
 
 -- | 内部：保留真实存在的目录。
 existingDirs : Member nFs FsOp r => List String -> List String -> Eff r (List String)
@@ -232,8 +242,8 @@ existingDirs (path :: rest) acc =
 -- 配置
 -- ---------------------------------------------------------------
 -- | 内部：配置的来源（显式文件 / 默认 / 就近 manifest），走目录级缓存。
-configForFile : Member nFs FsOp r => LintOpts -> LintConfigEnv -> String -> Eff r (LintConfigEnv, Check LintConfig)
-configForFile opts cfgEnv path =
+configForFile : Member nFs FsOp r => LintOpts -> String -> LintConfigEnv -> String -> Eff r (LintConfigEnv, Check LintConfig)
+configForFile opts cwd cfgEnv path =
   case opts.lintOptConfigPath of
     Just p =>
       do
@@ -243,12 +253,12 @@ configForFile opts cfgEnv path =
       if opts.lintOptNoConfig then
         pure (cfgEnv, OkC defaultLintConfig)
       else
-        lintConfigForFileCached cfgEnv path
+        lintConfigForFileCached cfgEnv cwd path
 
 -- | 内部：整次运行的配置（`max-warnings` 的阈值来源）。取运行根（cwd）的 manifest 链；
 -- 每个文件的配置只决定该文件的规则严重度与 exclude。
-configForRun : Member nFs FsOp r => LintOpts -> LintConfigEnv -> Eff r (LintConfigEnv, Check LintConfig)
-configForRun opts cfgEnv =
+configForRun : Member nFs FsOp r => LintOpts -> String -> LintConfigEnv -> Eff r (LintConfigEnv, Check LintConfig)
+configForRun opts cwd cfgEnv =
   case opts.lintOptConfigPath of
     Just p =>
       do
@@ -258,7 +268,7 @@ configForRun opts cfgEnv =
       if opts.lintOptNoConfig then
         pure (cfgEnv, OkC defaultLintConfig)
       else
-        lintConfigForDirCached cfgEnv "."
+        lintConfigForDirCached cfgEnv cwd "."
 
 -- | 内部：命令行覆盖（select / ignore / max-warnings）。
 applyOpts : LintOpts -> LintConfig -> Check LintConfig
@@ -299,6 +309,12 @@ readStdinGo fuel acc =
 -- ---------------------------------------------------------------
 -- 调度：目标 / 分组 / 装箱
 -- ---------------------------------------------------------------
+-- | 内部：展开后的一个待处理目标；`explicit` 表示用户显式点名（不查 `[lint] exclude`）。
+record LintTargetSpec where
+  lintSpecIndex : Int
+  lintSpecPath : String
+  lintSpecExplicit : Bool
+
 -- | 内部：一个 lint 目标。`index` 是它在输入里的位置，父线程按它恢复输出顺序。
 record LintTarget where
   lintTargetIndex : Int
@@ -309,6 +325,8 @@ record LintTarget where
   lintTargetContext : Check PackageContext
   -- | 源字节数；装箱权重（大文件近似更贵）。
   lintTargetSize : Int
+  -- | 用户显式点名；为真时跳过 `[lint] exclude`。
+  lintTargetExplicit : Bool
 
 -- | 内部：同一分组键下的一组目标。
 record LintGroup where
@@ -336,25 +354,26 @@ lintMaxWorkers : Int
 lintMaxWorkers = 8
 
 -- | 内部：按输入位置枚举目标。
-enumerateTargets : List String -> List (Int, String)
+enumerateTargets : List (String, Bool) -> List LintTargetSpec
 enumerateTargets paths = enumerateTargetsGo 0 paths
 
-enumerateTargetsGo : Int -> List String -> List (Int, String)
+enumerateTargetsGo : Int -> List (String, Bool) -> List LintTargetSpec
 enumerateTargetsGo _ [] = []
-enumerateTargetsGo i (path :: rest) = (i, path) :: enumerateTargetsGo (i + 1) rest
+enumerateTargetsGo i ((path, explicit) :: rest) =
+  LintTargetSpec i path explicit :: enumerateTargetsGo (i + 1) rest
 
-isStdinTarget : (Int, String) -> Bool
-isStdinTarget t = secondOf t == "-"
+isStdinTarget : LintTargetSpec -> Bool
+isStdinTarget t = t.lintSpecPath == "-"
 
 -- | 内部：按目录缓存 `contextForFile`（键与 `FixityEnv` 的 `dirKey` 一致）。
-resolveTargets : Member nFs FsOp r, Member nEnv EnvOp r => List (Int, String) -> Eff r (List LintTarget)
+resolveTargets : Member nFs FsOp r, Member nEnv EnvOp r => List LintTargetSpec -> Eff r (List LintTarget)
 resolveTargets targets = resolveTargetsGo targets [] []
 
-resolveTargetsGo : Member nFs FsOp r, Member nEnv EnvOp r => List (Int, String) -> List (String, Check PackageContext) -> List LintTarget -> Eff r (List LintTarget)
+resolveTargetsGo : Member nFs FsOp r, Member nEnv EnvOp r => List LintTargetSpec -> List (String, Check PackageContext) -> List LintTarget -> Eff r (List LintTarget)
 resolveTargetsGo [] _ acc = pure (reverse acc)
 resolveTargetsGo (t :: rest) cache acc =
   let
-    path = secondOf t
+    path = t.lintSpecPath
     dir = parentOf path
   in case lookupContext dir cache of
     Just ctxR =>
@@ -382,14 +401,14 @@ lookupContext : String -> List (String, Check PackageContext) -> Maybe (Check Pa
 lookupContext _ [] = Nothing
 lookupContext key ((k, v) :: rest) = if k == key then Just v else lookupContext key rest
 
-mkTarget : (Int, String) -> String -> Check PackageContext -> Int -> LintTarget
+mkTarget : LintTargetSpec -> String -> Check PackageContext -> Int -> LintTarget
 mkTarget t dir ctxR size =
   let
     key =
       case ctxR of
         OkC ctx => "ctx:${contextDir ctx}"
         ErrC _ => "dir:${dir}"
-  in LintTarget (firstOf t) (secondOf t) key ctxR size
+  in LintTarget t.lintSpecIndex t.lintSpecPath key ctxR size t.lintSpecExplicit
 
 -- | 内部：按分组键聚合（保持首次出现顺序与组内输入顺序）。
 groupTargets : List LintTarget -> List LintGroup
@@ -481,10 +500,11 @@ assignUnits jobs units =
 -- 单文件
 -- ---------------------------------------------------------------
 -- | 内部：对一份已知源码做 lint；上下文由调用方按目录预解析，fixity 阶段才收口。
-lintText : Member nFs FsOp r => LintOpts -> LintRunEnv -> Check PackageContext -> String -> String -> String -> Eff r (LintRunEnv, FileOutcome)
-lintText opts env ctxR displayPath configPath source =
+-- `explicit` 为真（用户显式点名的文件）时跳过 `[lint] exclude`。
+lintText : Member nFs FsOp r => LintOpts -> LintRunEnv -> Check PackageContext -> Bool -> String -> String -> String -> Eff r (LintRunEnv, FileOutcome)
+lintText opts env ctxR explicit displayPath configPath source =
   do
-    cfgR <- configForFile opts env.lintRunConfig configPath
+    cfgR <- configForFile opts env.lintRunCwd env.lintRunConfig configPath
     let env1 = { env | lintRunConfig = firstOf cfgR }
     case secondOf cfgR of
       ErrC e => pure (env1, FileOutcome displayPath [] 0 (Just (diagText e)) Nothing)
@@ -492,7 +512,7 @@ lintText opts env ctxR displayPath configPath source =
         case applyOpts opts cfg0 of
           ErrC e => pure (env1, FileOutcome displayPath [] 0 (Just (diagText e)) Nothing)
           OkC cfg =>
-            if lintExcluded displayPath cfg then
+            if not explicit && lintExcluded env.lintRunCwd displayPath cfg then
               pure (env1, FileOutcome displayPath [] 0 Nothing Nothing)
             else
               case parseSourceDetailed configPath source of
@@ -527,14 +547,14 @@ lintTargetFile opts env t =
     textR <- readText t.lintTargetPath
     case textR of
       ErrC e => pure (env, FileOutcome t.lintTargetPath [] 0 (Just (diagText e)) Nothing)
-      OkC source => lintText opts env t.lintTargetContext t.lintTargetPath t.lintTargetPath source
+      OkC source => lintText opts env t.lintTargetContext t.lintTargetExplicit t.lintTargetPath t.lintTargetPath source
 
 -- | 内部：lint stdin（配置路径按 `stdin.vuna` 解析）。
 lintStdinTarget : Member nStdin StdinOp r, Member nFs FsOp r => LintOpts -> LintRunEnv -> Check PackageContext -> Eff r (LintRunEnv, FileOutcome)
 lintStdinTarget opts env ctxR =
   do
     source <- readStdinAll
-    lintText opts env ctxR "<stdin>" "stdin.vuna" source
+    lintText opts env ctxR True "<stdin>" "stdin.vuna" source
 
 -- | 内部：打印 `--diff`（外部 `diff -u`；只用于人读，不影响退出码）。
 printDiff : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> String -> Eff r Int
@@ -596,8 +616,9 @@ lintUnitGo opts env (t :: rest) acc =
     lintUnitGo opts (firstOf stepped) rest ((t.lintTargetIndex, secondOf stepped) :: acc)
 
 -- | 内部：worker 里 lint 一个 bin（unit 间共享 fixity 模块图 / 配置缓存）。
-lintBin : Member nFs FsOp r => LintOpts -> LintBin -> Eff r (List (Int, FileOutcome))
-lintBin opts b = lintBinGo opts emptyLintRunEnv b.lintBinUnits []
+-- `cwd` 由父线程传入（worker 不能读 env）。
+lintBin : Member nFs FsOp r => LintOpts -> String -> LintBin -> Eff r (List (Int, FileOutcome))
+lintBin opts cwd b = lintBinGo opts (emptyLintRunEnv cwd) b.lintBinUnits []
 
 lintBinGo : Member nFs FsOp r => LintOpts -> LintRunEnv -> List LintUnit -> List (Int, FileOutcome) -> Eff r (List (Int, FileOutcome))
 lintBinGo _ _ [] acc = pure (reverse acc)
@@ -607,16 +628,16 @@ lintBinGo opts env (u :: rest) acc =
     lintBinGo opts (firstOf stepped) rest (append (secondOf stepped) acc)
 
 -- | 内部：父线程处理 stdin（`-`；`--fix` 直接拒绝）。
-lintStdinMaybe : Member nStdin StdinOp r, Member nFs FsOp r, Member nEnv EnvOp r => LintOpts -> List (Int, String) -> Eff r (List (Int, FileOutcome))
-lintStdinMaybe _ [] = pure []
-lintStdinMaybe opts (t :: _) =
+lintStdinMaybe : Member nStdin StdinOp r, Member nFs FsOp r, Member nEnv EnvOp r => LintOpts -> String -> List LintTargetSpec -> Eff r (List (Int, FileOutcome))
+lintStdinMaybe _ _ [] = pure []
+lintStdinMaybe opts cwd (t :: _) =
   if opts.lintOptFix then
-    pure [(firstOf t, FileOutcome "<stdin>" [] 0 (Just "--fix does not support stdin") Nothing)]
+    pure [(t.lintSpecIndex, FileOutcome "<stdin>" [] 0 (Just "--fix does not support stdin") Nothing)]
   else
     do
       ctxR <- contextForFile "stdin.vuna"
-      stepped <- lintStdinTarget opts emptyLintRunEnv ctxR
-      pure [(firstOf t, secondOf stepped)]
+      stepped <- lintStdinTarget opts (emptyLintRunEnv cwd) ctxR
+      pure [(t.lintSpecIndex, secondOf stepped)]
 
 -- | 内部：收集 worker 结果；chunk 级宿主失败（写盘等）汇总成工具错误。
 collectBins : List (Result (List (Int, FileOutcome))) -> List (Int, FileOutcome) -> List String -> (List (Int, FileOutcome), List String)
@@ -632,16 +653,17 @@ orderOutcomes pairs = map secondOf (Sort.sortBy (\a, b => firstOf a <= firstOf b
 
 -- | 内部：并行 lint——父线程解析上下文、按包分组并装箱，worker 只装 fs 行。
 -- 返回（按输入顺序的结果, worker 级宿主错误）。
-lintFiles : Member nFs FsOp r, Member nEnv EnvOp r, Member nStdin StdinOp r => LintOpts -> List String -> Eff r (List FileOutcome, List String)
+lintFiles : Member nFs FsOp r, Member nEnv EnvOp r, Member nStdin StdinOp r => LintOpts -> List (String, Bool) -> Eff r (List FileOutcome, List String)
 lintFiles opts paths =
   do
+    cwd <- envGetCwd
     par <- Thread.parallelism
     let
       jobsCap = if par > lintMaxWorkers then lintMaxWorkers else par
       indexed = enumerateTargets paths
       files = filter (\t => not (isStdinTarget t)) indexed
       stdinTargets = filter isStdinTarget indexed
-    stdinOutcomes <- lintStdinMaybe opts stdinTargets
+    stdinOutcomes <- lintStdinMaybe opts cwd stdinTargets
     resolved <- resolveTargets files
     let
       groups = groupTargets resolved
@@ -650,7 +672,7 @@ lintFiles opts paths =
       unitCount = natToInt (length units)
       jobCount = if jobs > unitCount then unitCount else jobs
       bins = assignUnits jobCount units
-    ran <- Par.parMapEffWith jobs runFsResult (lintBin opts) bins
+    ran <- Par.parMapEffWith jobs runFsResult (lintBin opts cwd) bins
     let collected = collectBins ran stdinOutcomes []
     pure (orderOutcomes (firstOf collected), secondOf collected)
 
@@ -833,7 +855,8 @@ finishLint opts outcomes =
       [] => pure 0
       _ =>
         do
-          cfgR <- configForRun opts emptyLintConfigEnv
+          cwd <- envGetCwd
+          cfgR <- configForRun opts cwd emptyLintConfigEnv
           case secondOf cfgR of
             ErrC e =>
               do
@@ -984,13 +1007,13 @@ runLint args =
                         _ <- consoleEprint "error: ${diagText e}\n"
                         pure 2
                     OkC targets =>
-                      if length (dedupePaths targets) == 0 then
+                      if length (dedupeTargets targets) == 0 then
                         do
                           _ <- consoleEprint "error: no vuna sources found\n"
                           pure 2
                       else
                         do
-                          ran <- lintFiles opts (dedupePaths targets)
+                          ran <- lintFiles opts (dedupeTargets targets)
                           _ <- printToolErrors (secondOf ran)
                           code <- finishLint opts (firstOf ran)
                           pure (if length (secondOf ran) > 0 then 2 else code)

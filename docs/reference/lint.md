@@ -28,6 +28,9 @@ vuna lint --list | --explain <RULE>
 - 退出码：0 = 无 error 且 warning 未超 `max-warnings`；1 = 有 error / warning 超限；2 = 用法、
   配置、读盘、解析或 fixity 上下文错误。error/warning 由规则配置决定。
 - 目录会递归收集 `.vuna`（遵守 `.gitignore`，并跳过生成物 / corpus）；重复路径去重，顺序保持用户/目录顺序。
+- `exclude` 只在**目录展开**时生效：pattern 相对声明它的 manifest 目录，候选路径先 lexical
+  归一（`./`、`//`、`a/../b`、尾 `/` 不影响结果）；显式点名的文件总是 lint，不受 `exclude`
+  影响（`--fix` 同理）。
 - `--fix` 原子写盘，只应用可安全修复的 finding（被替换行含注释 / tab / CR 时跳过），每轮
   复验后余下的 finding 照常报告。
 
@@ -53,9 +56,10 @@ redundant-if = "off"             # 默认关闭；all 预设可开
 ```
 
 配置从文件所在目录向上收集 manifest：外层（workspace 根）先应用，内层覆盖；命令行
-`--select` / `--ignore` / `--max-warnings` 最后覆盖。每个文件的配置只决定该文件的规则严重度
-与 `exclude`；`max-warnings` 是**整次运行**的阈值，取运行根（cwd）的 manifest 链，不随文件
-顺序或首个文件所在包变化。`--config PATH` 读显式文件的 `[lint]`，`--no-config` 使用默认
+`--select` / `--ignore` / `--max-warnings` 最后覆盖。`exclude` 按声明它的 manifest 目录解析、
+只在目录展开时生效；显式文件不受它影响。每个文件的配置只决定该文件的规则严重度；
+`max-warnings` 是**整次运行**的阈值，取运行根（cwd）的 manifest 链，不随文件顺序或首个文件
+所在包变化。`--config PATH` 读显式文件的 `[lint]`，`--no-config` 使用默认
 （recommended、全部 error）。改 `[lint]` 不改变 check/build 缓存（`manifestSemanticText`
 不含它）。
 

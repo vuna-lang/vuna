@@ -26,8 +26,9 @@ export record LintConfig(..) where
   lintCfgRules : List (LintRule, LintSeverity)
   -- | `max-warnings`；`Nothing` = 沿用上层/默认（默认 0：warning 也失败）。
   lintCfgMaxWarnings : Maybe Int
-  -- | 排除路径模式（相对 manifest 目录；CLI 目标展开时使用）。
-  lintCfgExclude : List String
+  -- | 排除路径模式：`(manifest 目录, pattern)`。只在**目录展开**时生效；显式点名的文件
+  -- 不查 exclude。候选路径匹配前先 lexical 归一，pattern 相对各自的 manifest 目录。
+  lintCfgExclude : List (String, String)
   -- | 配置来源（诊断用；空串 = 默认配置）。
   lintCfgSource : String
 
@@ -74,17 +75,39 @@ lintMaxWarnings cfg =
     Just n => n
     Nothing => -1
 
--- | 路径是否被配置排除（当前支持目录/文件前缀与 `*` 通配；模式相对 manifest 目录）。
-export lintExcluded : String -> LintConfig -> Bool
-lintExcluded path cfg =
-  let
-    p = if startsWith "./" path then substring 2 (byteLength path - 2) path else path
-  in anyPattern p cfg.lintCfgExclude || anyPattern path cfg.lintCfgExclude
+-- | 路径是否被配置排除（`cwd` 用于把相对路径 / 相对 manifest 根绝对化；候选与根都
+-- lexical 归一后再比较）。只用于目录展开；显式点名的文件由调用方跳过这条判断。
+export lintExcluded : String -> String -> LintConfig -> Bool
+lintExcluded cwd path cfg = anyExclude cwd cfg.lintCfgExclude (joinPath cwd path)
 
--- | 内部：任一模式命中。
-anyPattern : String -> List String -> Bool
-anyPattern path [] = False
-anyPattern path (p :: rest) = matchPattern p path || anyPattern path rest
+-- | 内部：任一 `(manifest 根, pattern)` 命中。绝对 pattern 直接匹配归一后的完整路径，
+-- 相对 pattern 先相对 manifest 根取子路径。
+anyExclude : String -> List (String, String) -> String -> Bool
+anyExclude cwd [] _ = False
+anyExclude cwd ((root, pat) :: rest) normPath =
+  let
+    p = normalizePath pat
+  in if startsWith "/" p then
+    matchPattern p normPath || anyExclude cwd rest normPath
+  else
+    case relativeTo (joinPath cwd root) normPath of
+      Just rel => matchPattern p rel || anyExclude cwd rest normPath
+      Nothing => anyExclude cwd rest normPath
+
+-- | 内部：`path` 相对 `root` 的子路径；两侧都已 lexical 归一，不解析符号链接。
+-- 不在 root 下返回 `Nothing`。
+relativeTo : String -> String -> Maybe String
+relativeTo root path =
+  if root == path then
+    Just ""
+  else if root == "." then
+    Just path
+  else if root == "/" then
+    if startsWith "/" path then Just (substring 1 (byteLength path - 1) path) else Nothing
+  else
+    let
+      prefix = "${root}/"
+    in if startsWith prefix path then Just (substring (byteLength prefix) (byteLength path - byteLength prefix) path) else Nothing
 
 -- | 内部：极简 glob：`*` 匹配一段（不跨 `/`），`**` 匹配任意段。
 export matchPattern : String -> String -> Bool
@@ -281,13 +304,14 @@ setRule [] rule sev = [(rule, sev)]
 setRule ((r, old) :: rest) rule sev =
   if sameRule r rule then (r, sev) :: rest else (r, old) :: setRule rest rule sev
 
--- | 内部：预设 + 覆盖 → 最终配置。
+-- | 内部：预设 + 覆盖 → 最终配置。exclude 记成 `(manifest 目录, pattern)`，
+-- 匹配时相对各自的 manifest 根。
 finishAcc : String -> LintAcc -> LintConfig
 finishAcc path acc =
   LintConfig
     (foldl (\rules, p => setRule rules (firstOf p) (secondOf p)) (presetRules acc.lintAccPreset) acc.lintAccRules)
     acc.lintAccMaxWarnings
-    acc.lintAccExclude
+    (map (\p => (parentOf path, p)) acc.lintAccExclude)
     path
 
 -- | 内部：配置错误带 `路径:行`。
@@ -347,10 +371,12 @@ loadLintConfigAt path =
       )
 
 -- | 读一个文件的有效 lint 配置：外层 manifest 先应用，内层覆盖；没有配置时用默认。
-export loadLintConfigForFile : Member nFs FsOp r => String -> Eff r (Check LintConfig)
-loadLintConfigForFile path =
+-- `cwd` 用来把起始目录绝对化，manifest 链能一直上溯到文件系统根（从包内运行时
+-- workspace 根的 `[lint]` 仍然生效）。
+export loadLintConfigForFile : Member nFs FsOp r => String -> String -> Eff r (Check LintConfig)
+loadLintConfigForFile cwd path =
   do
-    ran <- lintConfigForFileCached emptyLintConfigEnv path
+    ran <- lintConfigForFileCached emptyLintConfigEnv cwd path
     pure (secondOf ran)
 
 -- ---------------------------------------------------------------
@@ -382,24 +408,27 @@ cfgCachePut : String -> a -> List (String, a) -> List (String, a)
 cfgCachePut key value entries = (key, value) :: cfgCacheForget key entries
 
 -- | 带缓存地取一个文件的有效配置；返回推进后的缓存（读取失败也保留已解析的 manifest）。
-export lintConfigForFileCached : Member nFs FsOp r => LintConfigEnv -> String -> Eff r (LintConfigEnv, Check LintConfig)
-lintConfigForFileCached env path = lintConfigForDirCached env (parentOf path)
+export lintConfigForFileCached : Member nFs FsOp r => LintConfigEnv -> String -> String -> Eff r (LintConfigEnv, Check LintConfig)
+lintConfigForFileCached env cwd path = lintConfigForDirCached env cwd (parentOf path)
 
 -- | 带缓存地取一个目录的有效配置（`max-warnings` 的整次运行阈值也从这里取）。
-export lintConfigForDirCached : Member nFs FsOp r => LintConfigEnv -> String -> Eff r (LintConfigEnv, Check LintConfig)
-lintConfigForDirCached env dir =
-  case cfgCacheLookup dir env.lintCfgEnvDirs of
+-- 起始目录先按 `cwd` 绝对化：manifest 链按绝对路径上溯，缓存键也是绝对目录。
+export lintConfigForDirCached : Member nFs FsOp r => LintConfigEnv -> String -> String -> Eff r (LintConfigEnv, Check LintConfig)
+lintConfigForDirCached env cwd dir =
+  let
+    key = joinPath cwd dir
+  in case cfgCacheLookup key env.lintCfgEnvDirs of
     Just cfg => pure (env, OkC cfg)
     Nothing =>
       do
-        dirs <- manifestDirsUp (strLength dir + 8) dir []
+        dirs <- manifestDirsUp (strLength key + 8) key []
         merged <- mergeManifestsCached env (reverse dirs) defaultLintConfig
         case secondOf merged of
           ErrC e => pure (firstOf merged, ErrC e)
           OkC cfg =>
             let
               env2 = firstOf merged
-            in pure ({ env2 | lintCfgEnvDirs = cfgCachePut dir cfg env2.lintCfgEnvDirs }, OkC cfg)
+            in pure ({ env2 | lintCfgEnvDirs = cfgCachePut key cfg env2.lintCfgEnvDirs }, OkC cfg)
 
 -- | 内部：按外层→内层顺序合并 manifest 配置（manifest 读取走缓存）。
 mergeManifestsCached : Member nFs FsOp r => LintConfigEnv -> List String -> LintConfig -> Eff r (LintConfigEnv, Check LintConfig)
