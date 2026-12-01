@@ -32,10 +32,12 @@ export record Bundle where
   bundleArtifacts : List String
   -- | trace / 日志文件引用。
   bundleTrace : List String
+  -- | 运行时跳过原因（`Test.Env.Skip`；`Nothing` = 正常执行）。
+  bundleSkip : Maybe String
 
 -- | 空 bundle。
 export emptyBundle : Bundle
-emptyBundle = Bundle [] "" "" [] [] []
+emptyBundle = Bundle [] "" "" [] [] [] Nothing
 
 -- | 追加一条事件。
 export addEvent : String -> String -> Bundle -> Bundle
