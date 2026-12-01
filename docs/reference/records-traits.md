@@ -356,6 +356,11 @@ main = pretty Red ++ "/" ++ show Red
 - **参数化 `deriving (Show, Eq, Ord, Hashable)`**：按 data 的每个类型参数生成 ctx（形态是约束
   实例 `instance Eq a => Eq (F a)`）；`Show` 要求字段可 show。`mem (Box 1) [...]`
   这类需要 `Dict_Eq (Box Int)` 的用法因此可用。
+- **`deriving (Enumerate)`**：只接受**无类型参数、全部构造子无字段**的 data，否则报
+  `[TC_DeriveNotEnumerable]`；生成 `instance Enumerate T where allValues = [C1, ..]`，
+  顺序 = 构造子声明顺序。`Enumerate` 声明在 `Base.Trait.Enumerate`（方法
+  `allValues : List a`，经 `Prelude` 可见）。闭合符号集（运行时契约、诊断码目录这类
+  「全构造子」清单）用它替代手写列表。
 - **顶层函数签名也可以写约束**：`f : Eq a, Show a => a -> String`。约束是定义体的
   字典假设（隐式字典参数，`Rig` 是 `RigOmega`，运行时保留），body 的方法调用优先命中
   它；调用点仍按实例搜索补字典。
