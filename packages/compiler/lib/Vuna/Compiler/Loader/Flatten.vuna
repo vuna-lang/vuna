@@ -1323,12 +1323,7 @@ declRefNames d = append (foldDecl exprRefStep patRefStep [] d) (declExtraNames d
 declExtraNames : Decl -> List String
 declExtraNames (DData _ _ _ _ derivings _ _ _ _ _) = derivings
 declExtraNames (DRecord _ _ _ derivings _ _ _) = derivings
-declExtraNames (DAxiom _ _ _) = []
-declExtraNames (DExtern _ _ _ _) = []
-declExtraNames (DSig _ _ _ _) = []
-declExtraNames (DFun _ _ _ _) = []
-declExtraNames (DTrait _ _ _ _ _) = []
-declExtraNames (DInstance _ _ _ _) = []
+declExtraNames _ = []
 
 exprRefStep : List String -> Expr -> List String
 exprRefStep acc (EVar name _) = name :: acc
