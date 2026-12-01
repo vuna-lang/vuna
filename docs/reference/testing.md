@@ -14,7 +14,8 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   case id 是 `<owner>/<family>/<相对路径>`；
 - `<test 根>/steps/*.steps`（当前 `packages/*/test/steps`）：声明式步进用例（一套行式 DSL，见下）；
 - 执行器在 `packages/dev/lib/Vuna/Test/{Suite,Run}.vuna`（插件 `vuna-dev`）；`vuna test` 的单元测试
-  入口仍由工具链的 `Vuna.Cli.testArgs` 分派；
+  入口仍由工具链的 `Vuna.Cli.testArgs` 分派；corpus 的 `Test.Case` 适配在
+  `Vuna.Dev.Test.Corpus`（`--engine next` 当前只接 `--list`，id 与 legacy 逐行一致）；
 - 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect / Fixture /
   Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
   `Test.Engine` 是唯一解释器：`TestEnv` handler 负责环境快照 + bundle 累加与宿主请求转发，
@@ -34,6 +35,7 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
 ```console
 vuna dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
 vuna dev suite --all --list               # 列出所有 case（id 带 owner 前缀）
+vuna dev suite --all --list --engine next # 用 Test.Case 模型渲染同一批 id（执行面随后接入）
 vuna dev suite packages/compiler/test/suite.toml --only dt   # 只跑一个 suite 的 owner/family/id 子串
 vuna dev suite --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
 vuna dev suite --all --tier fast          # 只跑 fast 层（golden/error/lint/fix）
