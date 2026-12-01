@@ -1396,6 +1396,14 @@ resolveTypeExprScoped fuel modules label prefix ns imports bound ty =
       Just normalized => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound normalized
       Nothing => resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty
 
+-- 类型位置上的非类型表达式统一报 `InvalidTypeExpression`：位置取表达式 span（不回落到外层），
+-- 消息取 `tyShape` 的形状名。
+invalidTypeExpr : Expr -> Check Expr
+invalidTypeExpr ty =
+  onErrDiag
+    (withFallbackSpan (exprSpan ty))
+    (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+
 resolveTypeExprScopedRaw : Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> Check Expr
 resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
   if fuel <= 0 then
@@ -1405,28 +1413,17 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       -- DT 的层级（`Type 1`）与洞（`_`）在这里只做结构放行，语义由下游检查器决定。
       EApp (EVar "Type" _) args _ => OkC ty
       -- 类型表达式里的字面量：Int / String 都放行（`Vec 3 a` / `Reader "books" Int`）；
-      -- 其它字面量仍报 invalid type expression。
+      -- 其它表达式仍报 invalid type expression。
       EInt n _ => OkC ty
       EStr s _ => OkC ty
       EVar name sp => if memName name bound then OkC ty else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then OkC ty else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
       EApp fn args sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound fn) (\fn2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\dtv => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dtv) args) (\args2 => OkC (EApp fn2 args2 sp)))
       -- 同上——只做结构递归，允许与否交给下游检查器。
       EPi name implicit qty dom cod sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
-      EVar _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EInt _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EStr _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      ELam _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EApp _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EPi _ _ _ _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      ELet _ _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      ECase _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EIf _ _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EField _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      ERecord _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      ERecUpdate _ _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EDo _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EInterp _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
-      EFloat _ _ => onErrDiag (withFallbackSpan (exprSpan ty)) (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
+      -- 兜底只产生统一诊断，不按构造子分派（抛错形状见 `invalidTypeExpr`）：新增构造子
+      -- 默认仍报同一 `InvalidTypeExpression`，不需要在这里补分支。
+      -- vuna-lint: disable-next-line closed-adt-catch-all
+      _ => invalidTypeExpr ty
 
 resolveTypeTopName : String -> String -> String -> Check String
 resolveTypeTopName label prefix name =
