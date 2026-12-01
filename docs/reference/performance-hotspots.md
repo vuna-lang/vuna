@@ -410,3 +410,57 @@ import 调 `exportIndexOfModule` → `resolvedName` → `resolveModuleName` → 
     - 试过又撤掉：**Obs 逐行解析的并行**。17 MB / 12 万行 trace 的 `dev obs summarize --json`
       墙钟不变而 user 上升（1.08–1.15 s → 1.08–1.15 s；user 0.82–0.91 → 2.64–2.93，每 Domain
       2 MB minor heap 的并行 GC 代价）。要降得先降单线程成本（换 JSON 解析），不是并行。
+
+### 2.4 native 后端与 OCaml 后端的阶段对照
+
+同一份编译器源码、同一个输入（`check packages/compiler`，空 store），两个后端各建一遍。
+native 侧的读数靠一条**临时**的时间线拿到：native 的 obs 原语按 [observability.md](observability.md)
+O12 是 no-op 桩，本地把它接成「span 开始/结束各读一次时钟、把 `name dur` 打到 stderr」，
+跑 `VUNA_OBS=1` 之后按名字聚合；OCaml 侧直接用它内建的 trace（`VUNA_OBS_FILE`）。探针本身
+每 span 约 15 µs，只影响绝对值、不影响同一后端内部的分布。
+
+span 总和 native **61.5 s** / OCaml **18.4 s** ⇒ **3.35×**（wall 36.2 s / 13.3 s ≈ 2.7×）：
+
+| span | native | OCaml | 比值 |
+| --- | --- | --- | --- |
+| `vuna.elab.tail` | 9624 ms | 2662 ms | 3.62 |
+| `vuna.elab.bodies` | 8081 ms | 2477 ms | 3.26 |
+| `vuna.elab.term`（14594 次） | 6110 ms | 1955 ms | 3.12 |
+| `vuna.term` | 5538 ms | 1673 ms | 3.31 |
+| `vuna.term.sct`（80 次） | 4088 ms | 1137 ms | 3.60 |
+| `vuna.codegen.lower` | 3764 ms | 1397 ms | 2.69 |
+| `vuna.parse.syntax`（1176 次） | 2729 ms | 523 ms | **5.22** |
+| `vuna.codegen.unit` | 2328 ms | 962 ms | 2.42 |
+| `vuna.resolve.module`（298 次） | 2297 ms | 847 ms | 2.71 |
+| `vuna.parse.lex`（1176 次） | 2055 ms | 466 ms | **4.41** |
+| `vuna.resolve.warn`（304 次） | 1765 → **793 ms** | 452 ms | 3.91 |
+
+两点读数结论：
+
+1. **差距是均匀的**（2.4–5.2×），说明大头是 native lowering 的普遍常数，不是某一段算法坏掉；
+   唯一在阶段表里直接显形的算法问题已经处置（`vuna.resolve.warn`：`visibleFixityOps` 原来
+   对每个 import 各做一次闭包 DFS，改成对 import 集合一次 DFS，1765 → 793 ms）。
+2. **解析的比值明显高于平均**（词法 4.41×、语法 5.22×）。生成码里能看到两处原因：
+   - 游标 `Chars` 每消费**一个字符**就分配两次：`advanceChar` 造一个 `Pos`（4 字段，落在
+     64 B 类，且分配点还要清 3 个尾部槽），`charsStep` 再造一个 `Chars`；再加上
+     `rt_add` / `advanceChar` / `str_at` 三次调用。OCaml 那边这两步是一次 bump 分配、
+     flambda 还会把 `advanceChar` 整个内联掉；
+   - lowering 把每个中间值都落到栈槽（`charsPeek` 只读两个字段 + 转一次叶子调用，就用掉 48 B
+     帧、4 次 spill + 4 次重载），所以「小函数」在 native 上的常数远大于 OCaml。
+
+**试过又撤掉**：调大内联器预算（`Inline.vuna` 的 `inlineSize` 16→32 / `inlineBudget`
+400→4000）。二进制 +16~23%，`check packages/compiler` 的墙钟 -1~3%（在负载噪声内），
+代码量换来的收益不成比例，不做。要动内联得先解决「实参必须可重复求值」这条限制
+（否则只能内联 `advanceChar` 这类纯小函数的一小部分），属于 lowering 结构改动。
+
+**已处置**：游标不再每字符分配 `Pos` —— `line` / `col` 并进 `Chars`，`Pos` 只在产 token /
+诊断时用 `charsPos` 构造，一个字符从「两次分配 + 一次 `advanceChar` 调用」降到一次分配。
+`check packages/compiler`（native，同机交替三轮）：每次回收的分配量 **303 → 256 MB**、
+CPU **57.8–60.3 s → 52.7–57.5 s**、编译器二进制 5067 → 5030 KB。
+
+剩下的候选（按「比值 × 绝对值」排）：
+
+1. **`vuna.term.sct`（4.1 s / 80 个 SCC，51 ms 一个）**：绝对值大、与前后端无关，可独立优化；
+2. **`vuna.elab.term`（6.1 s / 14594 个定义）**：类型推断本体，改动面最大；
+3. **`vuna.parse.syntax`（2.7 s，5.22×）**：比值仍是全场最高，游标侧的分配已经处理掉，
+   剩下的要看 token/AST 的构造与遍历。
