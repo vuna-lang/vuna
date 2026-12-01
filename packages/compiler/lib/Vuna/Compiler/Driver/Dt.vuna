@@ -92,11 +92,12 @@ export targetSubjectKind : CheckTarget -> String
 targetSubjectKind (TargetEntry _) = "check"
 targetSubjectKind (TargetModules _) = "check-lib"
 
--- 未使用定义的豁免口径：入口包看全部定义；库包按 `[export].modules` 的导出面豁免
--- （导出函数不是「未使用」）。
-unusedWarnsOfTarget : PackageContext -> CheckTarget -> (List Module -> List DtDef -> List Diagnostic)
-unusedWarnsOfTarget ctx (TargetEntry _) = unusedWarnsForPackage ctx
-unusedWarnsOfTarget ctx (TargetModules _) = unusedWarnsForLibrary ctx
+-- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
+-- 「未使用」；入口包里同样会声明导出模块（插件包既是可执行包又导出库模块）。
+
+-- 本次精化产出的实例字典符号（生成项；不能被「名字引用」判定覆盖）。
+instSymsOf : DtProgram -> List String
+instSymsOf program = map dtInstSym (dtProgInsts program)
 
 -- 项目声明的拼接顺序：模块按 `Loader.Modules.moduleTopoOrder`（import 图拓扑序）排，
 -- 入口声明放最后。DT 精化要求定义先于使用；模块顺序不随加载路径/缓存状态变化。
@@ -144,8 +145,8 @@ dtLoadParts ctx target =
           _ <- obsMarkEff "vuna.resolve"
           pure (resolveProjectWith (contextRelease ctx) project)
 
-checkDeclsWithWarns : List Diagnostic -> List Decl -> Check (List Diagnostic)
-checkDeclsWithWarns loaderWarns decls =
+checkDeclsWithWarns : PackageContext -> List Module -> List Diagnostic -> List Decl -> Check (List Diagnostic)
+checkDeclsWithWarns ctx modules loaderWarns decls =
   let
     _ = log! "info" "decls-ready"
   in case obsCheck "vuna.elab" (\_ => elabProgramFull (obsPure "vuna.elab.rast" (\_ => decls))) of
@@ -160,7 +161,7 @@ checkDeclsWithWarns loaderWarns decls =
               OkC _ =>
                 let
                   _ = log! "info" "codegen-check-done"
-                in OkC (append loaderWarns (append (dtProgWarnings program) (warnUnusedDefsIn (dtProgDefs program))))
+                in OkC (append loaderWarns (append (dtProgWarnings program) (unusedWarns ctx modules (instSymsOf program) (dtProgDatas program) (dtProgDefs program))))
         )
 
 -- 与 dtCheck 同一条精化路径，但把 DtProgram / 模块表 / 入口声明一并返回
@@ -169,7 +170,7 @@ export dtCheckTargetParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProc
 dtCheckTargetParts ctx target =
   do
     r <- dtCheckPartsWithProgram (contextPackageName ctx) (dtLoadParts ctx target)
-    pure (addUnusedWarns (unusedWarnsOfTarget ctx target) r)
+    pure (addUnusedWarns ctx r)
 
 dtCheckPartsWithProgram : {r : Row} -> String -> Eff r (Check (List Diagnostic, List Decl, List Module)) -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckPartsWithProgram pkg loaded =
@@ -260,14 +261,14 @@ dtCheck ctx entry =
               parts = secondOf resolved
               modules = secondOf parts
               decls = sealOpaqueDecls modules (firstOf parts)
-            in checkDeclsWithWarns (firstOf resolved) decls
+            in checkDeclsWithWarns ctx modules (firstOf resolved) decls
       )
 
 -- 单文件检查的两个入口（`vuna check <file.vuna>`）。
 --
 -- 带 `module` 头的文件按**库模块**语义检查：与 LSP 打开同包库文件走同一条
 -- `loadModuleSource` + `elabProgramFull` + `checkDtProgramOf` 链（含用量/遮蔽告警），
--- 但**不**跑 `warnUnusedDefsIn`（库包导出面未知，会把导出函数全报成未使用），
+-- 但**不**跑未使用定义扫描（单模块文件的包导出面未知，会把导出函数全报成未使用），
 -- 也不写 iface / check 缓存。无头文件仍走入口语义（`dtCheck`）。
 export dtFileHasModuleHeader : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r Bool
 dtFileHasModuleHeader path =
@@ -1067,19 +1068,19 @@ dtIncrementalCheckedCore ctx resolved depIfaces cleanIfaces cache needPackage un
         Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared s.dsDecls) (
             \prog =>
               let
-                warns = append s.dsWarns (append (dtProgWarnings prog) (incrementalUnusedWarns unusedFile (dtProgDefs prog)))
+                warns = append s.dsWarns (append (dtProgWarnings prog) (incrementalUnusedWarns ctx (secondOf (secondOf resolved)) (instSymsOf prog) (dtProgDatas prog) unusedFile (dtProgDefs prog)))
               in Vuna.Compiler.Base.Common.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (secondOf resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, r))
           )
     )
 
--- | 增量路径的未使用定义告警（与全量入口同一 `warnUnusedDefsIn` 判定）。
+-- | 增量路径的未使用定义告警（与全量入口同一 `unusedWarns` 判定）。
 -- `Nothing` = 不扫描（库模块 / 调用方没有入口语义）；`Just file` = 入口语义，只保留
 -- span 落在该文件上的条目——增量结果里可能还有同包其他模块的定义，而全量入口的
 -- 单文件 path 也按文件归属裁剪，两者口径必须一致。
-incrementalUnusedWarns : Maybe String -> List DtDef -> List Diagnostic
-incrementalUnusedWarns Nothing _ = []
-incrementalUnusedWarns (Just file) defs =
-  filter (\d => diagFileOf d == file) (warnUnusedDefsIn defs)
+incrementalUnusedWarns : PackageContext -> List Module -> List String -> List DtData -> Maybe String -> List DtDef -> List Diagnostic
+incrementalUnusedWarns _ _ _ _ Nothing _ = []
+incrementalUnusedWarns ctx modules instSyms datas (Just file) defs =
+  filter (\d => diagFileOf d == file) (unusedWarns ctx modules instSyms datas defs)
 
 -- 洞查询的增量收尾：不跑 codegen 检查、不组装整包，只取容错精化的 goals。
 dtGoalsIncrementalCore : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Check (List DtGoalInfo, Maybe AuxCache)
@@ -1158,7 +1159,7 @@ dtCheckSourceIncremental ctx label source depIfaces cleanIfaces cache needPackag
   dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPackage Nothing
 
 -- | 入口语义的单文件增量 check（无 `module` 头的文件）：在增量结果尾部补上
--- `warnUnusedDefsIn`（同一判定，只保留该文件上的条目）。库模块文件走
+-- 未使用定义告警（同一判定，只保留该文件上的条目）。库模块文件走
 -- `dtCheckSourceIncremental`：导出面未知，报未使用会把导出函数全误报。
 export dtCheckEntrySourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckEntrySourceIncremental ctx label source depIfaces cleanIfaces cache =
@@ -1268,7 +1269,7 @@ dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
           OkC resolved =>
             case dtIncrementalChecked ctx resolved (materializedDeps (contextPackageName ctx) (secondOf resolved) depIfaces) (materializedOwn (contextPackageName ctx) (secondOf resolved) cleanIfaces) of
               ErrC e => ErrC e
-              OkC checked => OkC (addUnusedWarnsPair (unusedWarnsOfTarget ctx target) (checked.checkedWarnings, checked))
+              OkC checked => OkC (addUnusedWarnsPair ctx (checked.checkedWarnings, checked))
       )
 
 -- 模块顺序的唯一来源是 `Loader.Modules.moduleTopoOrder`（content-key 起点 + import
@@ -1478,7 +1479,7 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
           OkC resolved =>
             case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
               ErrC e => ErrC e
-              OkC deps => Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair (unusedWarnsOfTarget ctx target) p))
+              OkC deps => Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
       )
 
 -- 只精化本包声明、从接口合并依赖产物，再走同一条逐模块 split；返回 codegen 文件 +
@@ -1574,15 +1575,19 @@ dtSplitProjectParts ctx entry printResult =
                 )
 
 -- | 给检查结果追加未使用定义告警（纯后处理）。
-export addUnusedWarnsPair : (List Module -> List DtDef -> List Diagnostic) -> (List Diagnostic, CheckedPackage) -> (List Diagnostic, CheckedPackage)
-addUnusedWarnsPair f p =
+export addUnusedWarnsPair : PackageContext -> (List Diagnostic, CheckedPackage) -> (List Diagnostic, CheckedPackage)
+addUnusedWarnsPair ctx p =
   let
     checked = secondOf p
-    warns = append (firstOf p) (f checked.checkedModules (dtProgDefs checked.checkedProgram))
+    prog = checked.checkedProgram
+    warns =
+      append
+        (firstOf p)
+        (unusedWarns ctx checked.checkedModules (instSymsOf prog) (dtProgDatas prog) (dtProgDefs prog))
   in (warns, { checked | checkedWarnings = warns })
 
-export addUnusedWarns : (List Module -> List DtDef -> List Diagnostic) -> Check (List Diagnostic, CheckedPackage) -> Check (List Diagnostic, CheckedPackage)
-addUnusedWarns f r = Vuna.Compiler.Base.Common.bind r (\p => OkC (addUnusedWarnsPair f p))
+export addUnusedWarns : PackageContext -> Check (List Diagnostic, CheckedPackage) -> Check (List Diagnostic, CheckedPackage)
+addUnusedWarns ctx r = Vuna.Compiler.Base.Common.bind r (\p => OkC (addUnusedWarnsPair ctx p))
 
 -- 恢复式检查（仅入口文件）：单遍精化，定义体/实例体的错误逐条收集（失败定义回滚后
 -- 跳过），不再重跑整程序。签名 / data / trait / 实例头阶段的错误仍是硬错误。

@@ -183,6 +183,24 @@ record BuiltinEffect where
   -- | 失败收口 handler 的接入方式。
   beErrorHost : HostClass
 
+-- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
+-- `init` / 入口 `main : Eff r a` 的展开走 `Base.Effect.Core.runMain`；handler 实现名
+-- 来自 `builtinEffects` 表。`UN_UnusedDefinition` 用这份名单豁免（删掉它们会让
+-- 可执行包在运行期找不到入口）。
+export runtimeContractNames : List String
+runtimeContractNames = "Base.Effect.Core.runMain" :: concatMap effectRuntimeNames builtinEffects
+
+effectRuntimeNames : BuiltinEffect -> List String
+effectRuntimeNames e =
+  append
+    (filter (\n => n /= "") [e.beImpl, e.beErrorImpl])
+    (append (hostClassRuntimeNames e.beHost) (hostClassRuntimeNames e.beErrorHost))
+
+hostClassRuntimeNames : HostClass -> List String
+hostClassRuntimeNames HostHandled = []
+hostClassRuntimeNames (HostDirect key impl) = [key, impl]
+hostClassRuntimeNames (HostAbort key impl) = [key, impl]
+
 -- | 全部内建宿主效应（标签 + runXHost + 直连分类）。未实现的条目先占位，entry 只对
 -- 已实现的表项自动预装；用户自定义效应仍须自己 handle 成 Nil。
 export builtinEffects : List BuiltinEffect

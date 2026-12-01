@@ -1,0 +1,10 @@
+-- 记录字段只经 `.` 访问时精化成不带名字的 `TProj`：它仍算字段选择器被使用。
+record Pair2 where
+  first : Int
+  second : Int
+
+getSum : Pair2 -> Int
+getSum p = p.first + p.second
+
+main : Int
+main = getSum (Pair2 1 2)

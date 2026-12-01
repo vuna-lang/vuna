@@ -1,0 +1,11 @@
+-- 实例字典靠求解器可达、不按名字引用：本单元内没人用到也不报 UN_UnusedDefinition。
+data Colour : Type where
+  Red : Colour
+  Green : Colour
+
+instance Show Colour where
+  show Red = "red"
+  show Green = "green"
+
+main : Int
+main = 0

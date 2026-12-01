@@ -6,13 +6,15 @@ module Vuna.Compiler.Driver.Dt.Warn where
 -- 不精化、不读盘，也不被 `Dt` 之外的模块依赖（`Dt` 在检查收尾处调用）。
 --
 -- 判定是**集合成员**：先按「本包定义」收敛范围，再按命名约定（`main` / `_` / `$` 前缀）
--- 跳过不应报的定义，最后查一次名字表。库包额外按 `[export].modules` 的导出条目豁免。
+-- 跳过不应报的定义，最后查一次名字表。`[export].modules` 导出条目里的定义豁免；
+-- 实例字典与记录字段投影这类生成项不按名字引用，另按「生成项 + 投影即使用」处理。
 import Vuna.Compiler.Frontend.Cst
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Diagnostics.Warning
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Modules
@@ -20,26 +22,58 @@ import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Types
 
--- | 入口检查后收集未引用定义的告警（返回值交给驱动层输出）。
-export warnUnusedDefsIn : List DtDef -> List Diagnostic
-warnUnusedDefsIn defs = warnUnusedDefsKeeping (\_ => False) defs
-
--- | 同上，`keep name = True` 的定义豁免（库包按 `[export].modules` 豁免）。
--- 引用集合仍用**传入的全部 defs**：导出定义引用的内部 helper 不能被误报。
-export warnUnusedDefsKeeping : (String -> Bool) -> List DtDef -> List Diagnostic
-warnUnusedDefsKeeping keep defs =
+-- | 未使用定义扫描。`fieldTbl` 是「record 构造子名 → 字段名表」（`TProj` 的 telescope
+-- 只有位置名，字段身份在 `DtData.dtDataFields`）；`keep name = True` 的定义豁免
+-- （导出面 / 生成项）。引用集合仍用**传入的全部 defs**：导出定义引用的内部 helper
+-- 不能被误报。
+export warnUnusedDefsKeeping : HashMap String (List String) -> (String -> Bool) -> List DtDef -> List Diagnostic
+warnUnusedDefsKeeping fieldTbl keep defs =
   let
-    used = concatMap dtDefGlobalNames defs
+    used = concatMap (dtDefUsedNames fieldTbl) defs
   in warnUnusedDefsTbl keep defs (HashMap.ofNames used)
 
--- | 定义体/类型里引用的外部名字。
-dtDefGlobalNames : DtDef -> List String
-dtDefGlobalNames d = append (maybeTermGlobals (dtDefBody d)) (termGlobalNames (dtDefType d))
+-- | 定义体/类型里「用到」的外部名字：全局引用 + 记录字段投影。
+dtDefUsedNames : HashMap String (List String) -> DtDef -> List String
+dtDefUsedNames fieldTbl d =
+  append
+    (append (maybeTermGlobals (dtDefBody d)) (termGlobalNames (dtDefType d)))
+    (maybeTermProjectedFields fieldTbl (dtDefBody d))
 
 -- | Maybe 项的全局名集合（空则空集）。
 maybeTermGlobals : Maybe Term -> List String
 maybeTermGlobals Nothing = []
 maybeTermGlobals (Just t) = termGlobalNames t
+
+-- | 记录字段投影（`TProj`）算作对其 selector 定义的使用：`p.x` 精化成不带名字的
+-- 投影原语，字段名只能从记录身份 + 字段序号还原成 `module.field`。
+maybeTermProjectedFields : HashMap String (List String) -> Maybe Term -> List String
+maybeTermProjectedFields _ Nothing = []
+maybeTermProjectedFields fieldTbl (Just t) = termProjectedFields fieldTbl t
+
+termProjectedFields : HashMap String (List String) -> Term -> List String
+termProjectedFields fieldTbl t = foldTermPlain (projectedFieldAt fieldTbl) [] t
+
+projectedFieldAt : HashMap String (List String) -> List String -> Term -> List String
+projectedFieldAt fieldTbl acc (TProj _ ctor _ _ fieldIdx) =
+  case HashMap.lookup ctor fieldTbl of
+    Nothing => acc
+    Just fields =>
+      case fieldNameAt fields fieldIdx of
+        Just f => append acc [selectorNameOf ctor f]
+        Nothing => acc
+projectedFieldAt _ acc _ = acc
+
+-- | 字段选择器的定义名：`module.field`（入口/ad-hoc 的单段记录名没有模块前缀）。
+selectorNameOf : String -> String -> String
+selectorNameOf ctor field =
+  case prefixOfName ctor of
+    "" => field
+    p => p ++ "." ++ field
+
+-- | 字段名表的第 `idx` 个名字（越界 = Nothing）。
+fieldNameAt : List String -> Int -> Maybe String
+fieldNameAt [] _ = Nothing
+fieldNameAt (f :: rest) idx = if idx <= 0 then Just f else fieldNameAt rest (idx - 1)
 
 -- | 未使用定义扫描实现（按定义顺序返回诊断）。
 --
@@ -97,16 +131,27 @@ pkgExportedNamesOf ctx mods =
 exportTargetName : ExportEntry -> String
 exportTargetName e = e.target
 
--- | 入口包的未使用定义告警（只看本包定义）。
-export unusedWarnsForPackage : PackageContext -> List Module -> List DtDef -> List Diagnostic
-unusedWarnsForPackage ctx mods defs =
-  warnUnusedDefsIn (packageDefsOf (contextPackageName ctx) mods defs)
-
--- | 库包的未使用定义告警：导出面（`[export].modules` 的导出条目）里的定义豁免；
--- 导出模块内部的私有 helper 仍然报。
-export unusedWarnsForLibrary : PackageContext -> List Module -> List DtDef -> List Diagnostic
-unusedWarnsForLibrary ctx mods defs =
+-- | 本包未使用定义的告警：导出面（`[export].modules` 的导出条目）里的定义豁免，
+-- 导出模块内部的私有 helper 仍然报。两类生成/契约项按名不可达、必须豁免：
+-- 实例字典符号（求解器可达）与运行时契约名（entry/后端按字符串引用）。
+export unusedWarns : PackageContext -> List Module -> List String -> List DtData -> List DtDef -> List Diagnostic
+unusedWarns ctx mods instSyms datas defs =
   let
     own = packageDefsOf (contextPackageName ctx) mods defs
     pub = pkgExportedNamesOf ctx mods
-  in warnUnusedDefsKeeping (\n => memName n pub) own
+    fieldTbl = HashMap.fromList (map recordFieldNamesOf datas)
+    selectors = concatMap selectorNamesOf datas
+  in warnUnusedDefsKeeping
+    fieldTbl
+    (\n => memName n pub || memName n instSyms || memName n runtimeContractNames || memName n selectors)
+    own
+
+-- | 一条 data 的「构造子名 → 字段名表」；非 record 的字段表为空。
+recordFieldNamesOf : DtData -> (String, List String)
+recordFieldNamesOf dd = (dtDataName dd, map dtFieldName (dtDataFields dd))
+
+-- | record 字段的生成 selector 名（`module.field`）：它们是编译器生成的访问器，
+-- 「字段没人读」不属于未使用定义（selector 总在 record 声明处生成）。
+selectorNamesOf : DtData -> List String
+selectorNamesOf dd =
+  map (\f => selectorNameOf (dtDataName dd) f) (map dtFieldName (dtDataFields dd))
