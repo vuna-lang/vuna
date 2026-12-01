@@ -30,11 +30,16 @@
 包目录里还有两类按包存放的状态：
 
 - `<pkg>/.output/`：构建产物（见 [packages.md](packages.md)）；
-- `<pkg>/.vuna/`：包状态。模块接口落在 `<pkg>/.vuna/iface/<模块接口地址>`（codec
-  `module-iface 6`；入口包也写，模块面 = 入口闭包）。`VUNA_PKG_STATE=<dir>` 整体重定向
-  （此时所有包共享同一个平铺 CAS；地址含包身份）。只读源码树（Nix store / 共享只读快照）
-  拿不到可写目录时显式报错，不回退共享 store。该目录已进包内容 / 工具遍历的跳过名单，
-  不进入 `contentHash` 与包摘要。
+- `<pkg>/.vuna/`：包状态。两类按模块寻址的对象：
+  - `iface/<模块接口地址>`：模块接口（codec `module-iface 6`；入口包也写，模块面 =
+    入口闭包）；
+  - `core/<Core 地址>`：模块 Core 对象（codec `vuna-core 1`；载荷 = `CachedProgram` +
+    自带定义位置表），写侧开关 `VUNA_CORE_WRITE=0` 可关闭，`VUNA_CORE_SELFTEST=1` 写前
+    做编码→解码→再编码自证。
+
+  `VUNA_PKG_STATE=<dir>` 整体重定向（此时所有包共享同一个平铺 CAS；地址含包身份）。
+  只读源码树（Nix store / 共享只读快照）拿不到可写目录时显式报错，不回退共享 store。
+  该目录已进包内容 / 工具遍历的跳过名单，不进入 `contentHash` 与包摘要。
 
 ## 命中判定
 
@@ -86,8 +91,9 @@
 
 两类缓存各有明确归属：
 
-- **模块接口 / 包状态**：`<pkg>/.vuna/iface/`（`VUNA_PKG_STATE=<dir>` 整体重定向）。按输入
-  摘要寻址，多 worktree 只有共享同一个 `VUNA_PKG_STATE` 时才互相命中。
+- **模块接口 / Core / 包状态**：`<pkg>/.vuna/iface/` 与 `<pkg>/.vuna/core/`
+  （`VUNA_PKG_STATE=<dir>` 整体重定向）。按输入摘要寻址，多 worktree 只有共享同一个
+  `VUNA_PKG_STATE` 时才互相命中。
 - **取包对象**：项目根 `.vuna/packages/`（见 [package-store.md](package-store.md)）。不跨项目
   共享，删掉只是重新取包。
 

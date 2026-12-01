@@ -1,0 +1,59 @@
+-- 模块 Core 对象（`<包状态>/core/<地址>`）的载荷必须无损往返：`CachedProgram` +
+-- 自带定义位置表。写侧按输入摘要寻址，读侧只认能完整解码的载荷。
+import Base
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Core.Term
+import Vuna.Compiler.Elab.Types
+import Vuna.Compiler.Driver.Cache
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case bad of
+    [] => pure ""
+    xs =>
+      do
+        _ <- consolePrint ("core object roundtrip failed: " ++ join ", " xs ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+bad : List String
+bad = map firstOf (filter (\p => not (secondOf p)) results)
+
+results : List (Pair String Bool)
+results =
+  [
+    Pair "roundtrip" roundtrip,
+    Pair "truncated-rejected" truncatedRejected,
+    Pair "garbage-rejected" garbageRejected
+  ]
+
+sample : CachedProgram
+sample = CachedProgram [] [DtDef "M.f" (TInt 0) (TInt 7) Nothing] [("M.g", TInt 1)] [] [] ["M.h"]
+
+locs : List (String, String, Int)
+locs = [("M.f", "lib/M.vuna", 3), ("M.g", "lib/M.vuna", 5)]
+
+payload : String
+payload = encCoreObject sample locs
+
+roundtrip : Bool
+roundtrip =
+  case decCoreObjectComplete payload of
+    Nothing => False
+    Just p => encCoreObject (firstOf p) (secondOf p) == payload
+
+-- 截断必须被拒：自定界编码吃不完整串时 `dec` 返回 `Nothing`。
+truncatedRejected : Bool
+truncatedRejected =
+  case decCoreObjectComplete (curSlice (curOf payload) 0 (strLength payload - 1)) of
+    Nothing => True
+    Just _ => False
+
+garbageRejected : Bool
+garbageRejected =
+  case decCoreObjectComplete "not-a-core-object" of
+    Nothing => True
+    Just _ => False

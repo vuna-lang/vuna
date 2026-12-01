@@ -751,6 +751,65 @@ ownIfaceDirEff ctx =
       _ <- fsMakeDir dir
       pure dir
 
+-- | 本包的 Core 目录（写路径：确保存在）。
+ownCoreDirEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> Eff r String
+ownCoreDirEff ctx =
+  do
+    state <- ensurePkgStateDirEff (contextDir ctx)
+    let
+      dir = coreDirOf state
+    in do
+      _ <- fsMakeDir dir
+      pure dir
+
+-- | 模块 Core 对象地址：模块接口地址已覆盖包身份 / 源 / 依赖 / 包环境，再加 Core
+-- 载荷版本。与 iface 地址分开，Core 载荷换代不会误命中旧对象。
+coreAddrOf : ClosureMod -> String
+coreAddrOf m = addrOf ["core", coreObjectCodec, m.cmAddr]
+
+-- Core 对象写侧开关：默认开；`VUNA_CORE_WRITE=0` 关闭（一次性对象库里没有读侧）。
+coreWriteEnabled : Member nEnv EnvOp r => Eff r Bool
+coreWriteEnabled =
+  do
+    v <- envGetEnv "VUNA_CORE_WRITE"
+    pure (v /= "0")
+
+-- `VUNA_CORE_SELFTEST=1`：写前做编码→解码→再编码自证（写侧把布局漂移变成会红的事实）。
+coreSelfTestRequested : Member nEnv EnvOp r => Eff r Bool
+coreSelfTestRequested =
+  do
+    v <- envGetEnv "VUNA_CORE_SELFTEST"
+    pure (v == "1")
+
+-- 一个 Core 载荷能否无损往返：解码后再编码必须逐字节一致。
+coreRoundtripOk : String -> Bool
+coreRoundtripOk payload =
+  case decCoreObjectComplete payload of
+    Nothing => False
+    Just p => encCoreObject (firstOf p) (secondOf p) == payload
+
+-- 写一个模块的 Core 对象（同一地址重复写幂等；内容不变返回 0）。
+writeCoreObjectEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> ModuleIface -> Eff r Int
+writeCoreObjectEff ctx m mi =
+  do
+    enabled <- coreWriteEnabled
+    if not enabled then
+      pure 0
+    else
+      do
+        self <- coreSelfTestRequested
+        let
+          payload = encCoreObject (miCachedOf mi) (miDefLocsOf mi)
+          ok = if self then coreRoundtripOk payload else True
+          _ = if ok then 0 else log! "debug" "core-selftest=mismatch ${miNameOf mi}"
+          _ = if ok then 0 else obsCounter "vuna.counter.core.selftest.mismatch" 1
+        in if not ok then
+          pure 0
+        else
+          do
+            dir <- ownCoreDirEff ctx
+            obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff (storeObjectTag "core") coreObjectCodec "${dir}/${coreAddrOf m}" payload)
+
 -- | 按目录 + 地址读一个模块接口（载荷自证：解码失败即 `Nothing`）。
 readIfaceInEff : Member nFs FsOp r => String -> String -> Eff r (Maybe ModuleIface)
 readIfaceInEff dir a =
@@ -1357,6 +1416,7 @@ writeModuleIfaceGuarded ctx mi =
           do
             dir <- ownIfaceDirEff ctx
             _ <- obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff (storeObjectTag "module-iface") ifaceObjectCodec "${dir}/${m.cmAddr}" (encModuleIface mi))
+            _ <- writeCoreObjectEff ctx m mi
             pure 0
 
 -- 冷启动（没有工具会话）：依赖哈希从磁盘接口汇总，干净模块按现有判定重算；
@@ -1885,6 +1945,7 @@ writeIfaceObjects ctx mods (mi :: rest) =
             "vuna.cache.write"
             "vuna.cache"
             (storeWriteIfChangedEff (storeObjectTag "module-iface") ifaceObjectCodec "${dir}/${m.cmAddr}" (encModuleIface mi2))
+        _ <- writeCoreObjectEff ctx m mi2
         n <- writeIfaceObjects ctx mods rest
         pure (if bytes > 0 then n + 1 else n)
 
