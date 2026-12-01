@@ -262,323 +262,317 @@ let v_frameOpH = (fun mc0 -> (match mc0 with
 ))
 
 # 467 "Base/Effect/Core.vuna"
-let v_frameComp = (fun mc0 -> (match mc0 with
-  | C_Frame_MkFrame (dtb__69, dtb__70, dtb__71, dtb__72, dtb__73, dtb__74, dtb__75, dtb__76, dtb__77) -> dtb__73
+let v_frameKOuter = (fun mc0 -> (match mc0 with
+  | C_Frame_MkFrame (dtb__69, dtb__70, dtb__71, dtb__72, dtb__73, dtb__74, dtb__75, dtb__76, dtb__77) -> dtb__74
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 470 "Base/Effect/Core.vuna"
-let v_frameKOuter = (fun mc0 -> (match mc0 with
-  | C_Frame_MkFrame (dtb__78, dtb__79, dtb__80, dtb__81, dtb__82, dtb__83, dtb__84, dtb__85, dtb__86) -> dtb__83
+let v_framePrev = (fun mc0 -> (match mc0 with
+  | C_Frame_MkFrame (dtb__78, dtb__79, dtb__80, dtb__81, dtb__82, dtb__83, dtb__84, dtb__85, dtb__86) -> dtb__84
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 473 "Base/Effect/Core.vuna"
-let v_framePrev = (fun mc0 -> (match mc0 with
-  | C_Frame_MkFrame (dtb__87, dtb__88, dtb__89, dtb__90, dtb__91, dtb__92, dtb__93, dtb__94, dtb__95) -> dtb__93
+let v_frameCleanDepth = (fun mc0 -> (match mc0 with
+  | C_Frame_MkFrame (dtb__87, dtb__88, dtb__89, dtb__90, dtb__91, dtb__92, dtb__93, dtb__94, dtb__95) -> dtb__94
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 476 "Base/Effect/Core.vuna"
-let v_frameCleanDepth = (fun mc0 -> (match mc0 with
-  | C_Frame_MkFrame (dtb__96, dtb__97, dtb__98, dtb__99, dtb__100, dtb__101, dtb__102, dtb__103, dtb__104) -> dtb__103
+let v_frameIdOf = (fun mc0 -> (match mc0 with
+  | C_Frame_MkFrame (dtb__96, dtb__97, dtb__98, dtb__99, dtb__100, dtb__101, dtb__102, dtb__103, dtb__104) -> dtb__104
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 479 "Base/Effect/Core.vuna"
-let v_frameIdOf = (fun mc0 -> (match mc0 with
-  | C_Frame_MkFrame (dtb__105, dtb__106, dtb__107, dtb__108, dtb__109, dtb__110, dtb__111, dtb__112, dtb__113) -> dtb__113
+let v_ctxPrompt = (fun mc0 -> (match mc0 with
+  | C_Ctx_MkCtx (dtb__105, dtb__106, dtb__107, dtb__108) -> dtb__105
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 482 "Base/Effect/Core.vuna"
-let v_ctxPrompt = (fun mc0 -> (match mc0 with
-  | C_Ctx_MkCtx (dtb__114, dtb__115, dtb__116, dtb__117) -> dtb__114
+let v_ctxKRest = (fun mc0 -> (match mc0 with
+  | C_Ctx_MkCtx (dtb__109, dtb__110, dtb__111, dtb__112) -> dtb__110
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 485 "Base/Effect/Core.vuna"
-let v_ctxKRest = (fun mc0 -> (match mc0 with
-  | C_Ctx_MkCtx (dtb__118, dtb__119, dtb__120, dtb__121) -> dtb__119
+let v_ctxPrev = (fun mc0 -> (match mc0 with
+  | C_Ctx_MkCtx (dtb__113, dtb__114, dtb__115, dtb__116) -> dtb__115
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 488 "Base/Effect/Core.vuna"
-let v_ctxPrev = (fun mc0 -> (match mc0 with
-  | C_Ctx_MkCtx (dtb__122, dtb__123, dtb__124, dtb__125) -> dtb__124
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 491 "Base/Effect/Core.vuna"
 let v_ctxSlot = (fun mc0 -> (match mc0 with
-  | C_Ctx_MkCtx (dtb__126, dtb__127, dtb__128, dtb__129) -> dtb__129
+  | C_Ctx_MkCtx (dtb__117, dtb__118, dtb__119, dtb__120) -> dtb__120
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 508 "Base/Effect/Core.vuna"
+# 505 "Base/Effect/Core.vuna"
 let rec v_usedEpochSmall = (fun (fuel : int) (slot : int) (epoch : int) (xs : (int, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then false else (let nd_uscrut4 = xs in (match nd_uscrut4 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__130, dtb__131) -> (match dtb__130 with
-  | { B_dData_dPair.f_Pair_first = dtb__132; B_dData_dPair.f_Pair_second = dtb__133 } -> (if (dtb__132 = slot) then (epoch <= dtb__133) else ((((v_usedEpochSmall (fuel - 1)) slot) epoch) dtb__131))
+  | B_dData_dList.C_List__x58__x58_ (dtb__121, dtb__122) -> (match dtb__121 with
+  | { B_dData_dPair.f_Pair_first = dtb__123; B_dData_dPair.f_Pair_second = dtb__124 } -> (if (dtb__123 = slot) then (epoch <= dtb__124) else ((((v_usedEpochSmall (fuel - 1)) slot) epoch) dtb__122))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 496 "Base/Effect/Core.vuna"
+# 493 "Base/Effect/Core.vuna"
 let v_usedEpoch = (fun (fuel : int) (slot : int) (epoch : int) (used : t_Used) -> (if (fuel <= 0) then false else (match used with
-  | C_Used_MkUsedSmall (dtb__134) -> ((((v_usedEpochSmall (fuel - 1)) slot) epoch) dtb__134)
-  | C_Used_MkUsedBig (dtb__135) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_ue4b0f10b020a5e82_uInt) B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt) slot) dtb__135) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__136) -> (epoch <= dtb__136)
+  | C_Used_MkUsedSmall (dtb__125) -> ((((v_usedEpochSmall (fuel - 1)) slot) epoch) dtb__125)
+  | C_Used_MkUsedBig (dtb__126) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_ue4b0f10b020a5e82_uInt) B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt) slot) dtb__126) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__127) -> (epoch <= dtb__127)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 518 "Base/Effect/Core.vuna"
+# 515 "Base/Effect/Core.vuna"
 let v_tailSlot = (-1)
 
-# 534 "Base/Effect/Core.vuna"
+# 531 "Base/Effect/Core.vuna"
 let rec v_markUsedSmall = (fun (fuel : int) (slot : int) (epoch : int) (xs : (int, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = slot; B_dData_dPair.f_Pair_second = epoch }, B_dData_dList.C_List_Nil)) else (let nd_uscrut4 = xs in (match nd_uscrut4 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__137, dtb__138) -> (match dtb__137 with
-  | { B_dData_dPair.f_Pair_first = dtb__139; B_dData_dPair.f_Pair_second = dtb__140 } -> (if (dtb__139 = slot) then (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = slot; B_dData_dPair.f_Pair_second = epoch }, dtb__138)) else (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__139; B_dData_dPair.f_Pair_second = dtb__140 }, ((((v_markUsedSmall (fuel - 1)) slot) epoch) dtb__138))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__128, dtb__129) -> (match dtb__128 with
+  | { B_dData_dPair.f_Pair_first = dtb__130; B_dData_dPair.f_Pair_second = dtb__131 } -> (if (dtb__130 = slot) then (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = slot; B_dData_dPair.f_Pair_second = epoch }, dtb__129)) else (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__130; B_dData_dPair.f_Pair_second = dtb__131 }, ((((v_markUsedSmall (fuel - 1)) slot) epoch) dtb__129))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = slot; B_dData_dPair.f_Pair_second = epoch }, B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 543 "Base/Effect/Core.vuna"
+# 540 "Base/Effect/Core.vuna"
 let rec v_usedLen = (fun (fuel : int) (xs : (int, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then 0 else (match xs with
   | B_dData_dList.C_List_Nil -> 0
-  | B_dData_dList.C_List__x58__x58_ (dtb__141, dtb__142) -> (1 + ((v_usedLen (fuel - 1)) dtb__142))
+  | B_dData_dList.C_List__x58__x58_ (dtb__132, dtb__133) -> (1 + ((v_usedLen (fuel - 1)) dtb__133))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 522 "Base/Effect/Core.vuna"
+# 519 "Base/Effect/Core.vuna"
 let v_markUsed = (fun (fuel : int) (slot : int) (epoch : int) (used : t_Used) -> (if (fuel <= 0) then (C_Used_MkUsedSmall ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = slot; B_dData_dPair.f_Pair_second = epoch }, B_dData_dList.C_List_Nil)))) else (match used with
-  | C_Used_MkUsedSmall (dtb__143) -> (let xs1 = ((((v_markUsedSmall (fuel - 1)) slot) epoch) dtb__143) in (if (((v_usedLen (fuel - 1)) xs1) > v_usedSmallLimit) then (C_Used_MkUsedBig ((((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_ue4b0f10b020a5e82_uInt) B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt) xs1))) else (C_Used_MkUsedSmall (xs1))))
-  | C_Used_MkUsedBig (dtb__144) -> (C_Used_MkUsedBig ((((((B_dContainer_dHashMap.v_insert B_dData_dInt.v_Hashable_ue4b0f10b020a5e82_uInt) B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt) slot) epoch) dtb__144)))
+  | C_Used_MkUsedSmall (dtb__134) -> (let xs1 = ((((v_markUsedSmall (fuel - 1)) slot) epoch) dtb__134) in (if (((v_usedLen (fuel - 1)) xs1) > v_usedSmallLimit) then (C_Used_MkUsedBig ((((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_ue4b0f10b020a5e82_uInt) B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt) xs1))) else (C_Used_MkUsedSmall (xs1))))
+  | C_Used_MkUsedBig (dtb__135) -> (C_Used_MkUsedBig ((((((B_dContainer_dHashMap.v_insert B_dData_dInt.v_Hashable_ue4b0f10b020a5e82_uInt) B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt) slot) epoch) dtb__135)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 553 "Base/Effect/Core.vuna"
+# 550 "Base/Effect/Core.vuna"
 let v_prependFree = (fun (slot : int) (free : int B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ (slot, free)))
 
-# 556 "Base/Effect/Core.vuna"
+# 553 "Base/Effect/Core.vuna"
 let v_samePrompt = (fun a b -> ((v_frameIdOf a) = (v_frameIdOf b)))
 
-# 559 "Base/Effect/Core.vuna"
+# 556 "Base/Effect/Core.vuna"
 let rec v_depth = (fun (n : int) chain -> (if (n <= 0) then 0 else (match chain with
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
-  | B_dData_dMaybe.C_Maybe_Just (dtb__145) -> (1 + ((v_depth (n - 1)) (v_framePrev dtb__145)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__136) -> (1 + ((v_depth (n - 1)) (v_framePrev dtb__136)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 568 "Base/Effect/Core.vuna"
+# 565 "Base/Effect/Core.vuna"
 let rec v_inChain = (fun (fuel : int) f chain -> (if (fuel <= 0) then false else (match chain with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
-  | B_dData_dMaybe.C_Maybe_Just (dtb__146) -> (if ((v_samePrompt f) dtb__146) then true else (((v_inChain (fuel - 1)) f) (v_framePrev dtb__146)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__137) -> (if ((v_samePrompt f) dtb__137) then true else (((v_inChain (fuel - 1)) f) (v_framePrev dtb__137)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 578 "Base/Effect/Core.vuna"
+# 575 "Base/Effect/Core.vuna"
 let v_reinstall = (fun mc0 mc1 -> (match mc0 with
-  | C_Frame_MkFrame (dtb__147, dtb__148, dtb__149, dtb__150, dtb__151, dtb__152, dtb__153, dtb__154, dtb__155) -> (C_Frame_MkFrame (dtb__147, dtb__148, dtb__149, dtb__150, dtb__151, dtb__152, mc1, dtb__154, dtb__155))
+  | C_Frame_MkFrame (dtb__138, dtb__139, dtb__140, dtb__141, dtb__142, dtb__143, dtb__144, dtb__145, dtb__146) -> (C_Frame_MkFrame (dtb__138, dtb__139, dtb__140, dtb__141, dtb__142, dtb__143, mc1, dtb__145, dtb__146))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 582 "Base/Effect/Core.vuna"
+# 579 "Base/Effect/Core.vuna"
 let v_reinstallIfMissing = (fun (fuel : int) f chain -> (if (((v_inChain fuel) f) chain) then chain else (B_dData_dMaybe.C_Maybe_Just (((v_reinstall f) chain)))))
 
-# 585 "Base/Effect/Core.vuna"
+# 582 "Base/Effect/Core.vuna"
 let rec v_findFrame = (fun (fuel : int) (key : int) (name : int) chain -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match chain with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__156) -> (if (if ((v_frameKey dtb__156) = key) then ((v_frameName dtb__156) = name) else false) then (B_dData_dMaybe.C_Maybe_Just (dtb__156)) else ((((v_findFrame (fuel - 1)) key) name) (v_framePrev dtb__156)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__147) -> (if (if ((v_frameKey dtb__147) = key) then ((v_frameName dtb__147) = name) else false) then (B_dData_dMaybe.C_Maybe_Just (dtb__147)) else ((((v_findFrame (fuel - 1)) key) name) (v_framePrev dtb__147)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 797 "Base/Effect/Core.vuna"
+# 794 "Base/Effect/Core.vuna"
 let rec v_removeFrame = (fun (fuel : int) f chain -> (if (fuel <= 0) then chain else (match chain with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__157) -> (if ((v_samePrompt dtb__157) f) then (v_framePrev dtb__157) else (match dtb__157 with
-  | C_Frame_MkFrame (dtb__158, dtb__159, dtb__160, dtb__161, dtb__162, dtb__163, dtb__164, dtb__165, dtb__166) -> (B_dData_dMaybe.C_Maybe_Just ((C_Frame_MkFrame (dtb__158, dtb__159, dtb__160, dtb__161, dtb__162, dtb__163, (((v_removeFrame (fuel - 1)) f) (v_framePrev dtb__157)), dtb__165, dtb__166))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__148) -> (if ((v_samePrompt dtb__148) f) then (v_framePrev dtb__148) else (match dtb__148 with
+  | C_Frame_MkFrame (dtb__149, dtb__150, dtb__151, dtb__152, dtb__153, dtb__154, dtb__155, dtb__156, dtb__157) -> (B_dData_dMaybe.C_Maybe_Just ((C_Frame_MkFrame (dtb__149, dtb__150, dtb__151, dtb__152, dtb__153, dtb__154, (((v_removeFrame (fuel - 1)) f) (v_framePrev dtb__148)), dtb__156, dtb__157))))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 826 "Base/Effect/Core.vuna"
+# 823 "Base/Effect/Core.vuna"
 let v_cleanupRun = (fun (mc0 : t_Cleanup) -> (match mc0 with
-  | C_Cleanup_MkCleanup (dtb__167) -> (dtb__167 0)
+  | C_Cleanup_MkCleanup (dtb__158) -> (dtb__158 0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 830 "Base/Effect/Core.vuna"
+# 827 "Base/Effect/Core.vuna"
 let rec v_dropCleanups = (fun (fuel : int) (depth : int) (cs : t_Cleanup B_dData_dList.t_List) (d : int) -> (if (fuel <= 0) then { B_dData_dPair.f_Pair_first = cs; B_dData_dPair.f_Pair_second = d } else (if (d <= depth) then { B_dData_dPair.f_Pair_first = cs; B_dData_dPair.f_Pair_second = d } else (match cs with
   | B_dData_dList.C_List_Nil -> { B_dData_dPair.f_Pair_first = cs; B_dData_dPair.f_Pair_second = d }
-  | B_dData_dList.C_List__x58__x58_ (dtb__168, dtb__169) -> (let _u = (v_cleanupRun dtb__168) in ((((v_dropCleanups (fuel - 1)) depth) dtb__169) (d - 1)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__159, dtb__160) -> (let _u = (v_cleanupRun dtb__159) in ((((v_dropCleanups (fuel - 1)) depth) dtb__160) (d - 1)))
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 811 "Base/Effect/Core.vuna"
+# 808 "Base/Effect/Core.vuna"
 let v_finish = (fun (fuel : int) st frame r -> (match ((((v_dropCleanups fuel) (v_frameCleanDepth (Obj.magic frame))) ((Obj.magic st)).f_MSt_msCleanups) ((Obj.magic st)).f_MSt_msCleanDepth) with
-  | { B_dData_dPair.f_Pair_first = dtb__170; B_dData_dPair.f_Pair_second = dtb__171 } -> (Obj.magic { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (((v_removeFrame fuel) (Obj.magic frame)) ((Obj.magic st)).f_MSt_msFrames); f_MSt_msCtx = ((Obj.magic st)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic st)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic st)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic st)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic st)).f_MSt_msEpoch; f_MSt_msCleanups = dtb__170; f_MSt_msCleanDepth = dtb__171 }; B_dData_dPair.f_Pair_second = ((v_frameKOuter (Obj.magic frame)) (Obj.magic r)) })
+  | { B_dData_dPair.f_Pair_first = dtb__161; B_dData_dPair.f_Pair_second = dtb__162 } -> (Obj.magic { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (((v_removeFrame fuel) (Obj.magic frame)) ((Obj.magic st)).f_MSt_msFrames); f_MSt_msCtx = ((Obj.magic st)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic st)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic st)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic st)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic st)).f_MSt_msEpoch; f_MSt_msCleanups = dtb__161; f_MSt_msCleanDepth = dtb__162 }; B_dData_dPair.f_Pair_second = ((v_frameKOuter (Obj.magic frame)) (Obj.magic r)) })
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 776 "Base/Effect/Core.vuna"
+# 773 "Base/Effect/Core.vuna"
 let v_unwind = (fun (fuel : int) st frame r -> (match ((Obj.magic st)).f_MSt_msCtx with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__172) -> (Obj.magic (if ((v_samePrompt (v_ctxPrompt dtb__172)) (Obj.magic frame)) then { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = ((Obj.magic st)).f_MSt_msFrames; f_MSt_msCtx = (v_ctxPrev dtb__172); f_MSt_msUsed = ((Obj.magic st)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic st)).f_MSt_msNext; f_MSt_msFree = ((v_prependFree (v_ctxSlot dtb__172)) ((Obj.magic st)).f_MSt_msFree); f_MSt_msEpoch = ((Obj.magic st)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic st)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic st)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = ((v_ctxKRest dtb__172) (Obj.magic r)) } else ((((v_finish fuel) (Obj.magic st)) (Obj.magic frame)) (Obj.magic r))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__163) -> (Obj.magic (if ((v_samePrompt (v_ctxPrompt dtb__163)) (Obj.magic frame)) then { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = ((Obj.magic st)).f_MSt_msFrames; f_MSt_msCtx = (v_ctxPrev dtb__163); f_MSt_msUsed = ((Obj.magic st)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic st)).f_MSt_msNext; f_MSt_msFree = ((v_prependFree (v_ctxSlot dtb__163)) ((Obj.magic st)).f_MSt_msFree); f_MSt_msEpoch = ((Obj.magic st)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic st)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic st)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = ((v_ctxKRest dtb__163) (Obj.magic r)) } else ((((v_finish fuel) (Obj.magic st)) (Obj.magic frame)) (Obj.magic r))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic ((((v_finish fuel) (Obj.magic st)) (Obj.magic frame)) (Obj.magic r)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 598 "Base/Effect/Core.vuna"
+# 595 "Base/Effect/Core.vuna"
 let rec v_machineScoped = (fun (mc0 : int) mc1 mc2 mc3 -> (match (Obj.magic mc3) with
-  | C_Scoped_MkScoped (dtb__173) -> (Obj.magic (let frame = (C_Frame_MkFrame ((v_frameKey (Obj.magic mc2)), (v_frameName (Obj.magic mc2)), (v_frameRet (Obj.magic mc2)), (v_frameOpH (Obj.magic mc2)), (fun _u -> (dtb__173 0)), (fun x -> (C_Control_MkDone ((Obj.magic x)))), (B_dData_dMaybe.C_Maybe_Just ((Obj.magic mc2))), ((Obj.magic mc1)).f_MSt_msCleanDepth, ((Obj.magic mc1)).f_MSt_msNext)) in (((v_runGo (mc0 - 1)) { f_MSt_msFrames = (B_dData_dMaybe.C_Maybe_Just ((Obj.magic frame))); f_MSt_msCtx = B_dData_dMaybe.C_Maybe_Nothing; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = (((Obj.magic mc1)).f_MSt_msNext + 1); f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }) ((dtb__173 0) (fun x -> (C_Control_MkReturn ((Obj.magic frame), (Obj.magic x))))))))
+  | C_Scoped_MkScoped (dtb__164) -> (Obj.magic (let frame = (C_Frame_MkFrame ((v_frameKey (Obj.magic mc2)), (v_frameName (Obj.magic mc2)), (v_frameRet (Obj.magic mc2)), (v_frameOpH (Obj.magic mc2)), (fun _u -> (dtb__164 0)), (fun x -> (C_Control_MkDone ((Obj.magic x)))), (B_dData_dMaybe.C_Maybe_Just ((Obj.magic mc2))), ((Obj.magic mc1)).f_MSt_msCleanDepth, ((Obj.magic mc1)).f_MSt_msNext)) in (((v_runGo (mc0 - 1)) { f_MSt_msFrames = (B_dData_dMaybe.C_Maybe_Just ((Obj.magic frame))); f_MSt_msCtx = B_dData_dMaybe.C_Maybe_Nothing; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = (((Obj.magic mc1)).f_MSt_msNext + 1); f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }) ((dtb__164 0) (fun x -> (C_Control_MkReturn ((Obj.magic frame), (Obj.magic x))))))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 620 "Base/Effect/Core.vuna"
+# 617 "Base/Effect/Core.vuna"
 and v_runGo = (fun (fuel : int) st c -> (if (fuel <= 0) then ((fun msg -> failwith msg) "effect machine: fuel exhausted") else (match (Obj.magic c) with
-  | C_Control_MkDone (dtb__174) -> (Obj.magic dtb__174)
-  | C_Control_MkSeed (dtb__175, dtb__176) -> (Obj.magic (((v_runGo (fuel - 1)) (Obj.magic st)) dtb__176))
-  | C_Control_MkApply (dtb__177, dtb__178) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__179; B_dData_dPair.f_Pair_second = dtb__180 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__179) dtb__180))
+  | C_Control_MkDone (dtb__165) -> (Obj.magic dtb__165)
+  | C_Control_MkSeed (dtb__166, dtb__167) -> (Obj.magic (((v_runGo (fuel - 1)) (Obj.magic st)) dtb__167))
+  | C_Control_MkApply (dtb__168, dtb__169) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__170; B_dData_dPair.f_Pair_second = dtb__171 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__170) dtb__171))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkPerform (dtb__181, dtb__182, dtb__183, dtb__184) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__185; B_dData_dPair.f_Pair_second = dtb__186 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__185) dtb__186))
+  | C_Control_MkPerform (dtb__172, dtb__173, dtb__174, dtb__175) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__176; B_dData_dPair.f_Pair_second = dtb__177 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__176) dtb__177))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkHandle (dtb__187, dtb__188, dtb__189, dtb__190, dtb__191, dtb__192) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__193; B_dData_dPair.f_Pair_second = dtb__194 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__193) dtb__194))
+  | C_Control_MkHandle (dtb__178, dtb__179, dtb__180, dtb__181, dtb__182, dtb__183) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__184; B_dData_dPair.f_Pair_second = dtb__185 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__184) dtb__185))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkSelf (dtb__195, dtb__196) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__197; B_dData_dPair.f_Pair_second = dtb__198 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__197) dtb__198))
+  | C_Control_MkSelf (dtb__186, dtb__187) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__188; B_dData_dPair.f_Pair_second = dtb__189 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__188) dtb__189))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkPushCleanup (dtb__199, dtb__200) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__201; B_dData_dPair.f_Pair_second = dtb__202 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__201) dtb__202))
+  | C_Control_MkPushCleanup (dtb__190, dtb__191) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__192; B_dData_dPair.f_Pair_second = dtb__193 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__192) dtb__193))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkPopCleanup (dtb__203) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__204; B_dData_dPair.f_Pair_second = dtb__205 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__204) dtb__205))
+  | C_Control_MkPopCleanup (dtb__194) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__195; B_dData_dPair.f_Pair_second = dtb__196 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__195) dtb__196))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkReturn (dtb__206, dtb__207) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__208; B_dData_dPair.f_Pair_second = dtb__209 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__208) dtb__209))
+  | C_Control_MkReturn (dtb__197, dtb__198) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__199; B_dData_dPair.f_Pair_second = dtb__200 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__199) dtb__200))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkKDone (dtb__210, dtb__211) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__212; B_dData_dPair.f_Pair_second = dtb__213 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__212) dtb__213))
+  | C_Control_MkKDone (dtb__201, dtb__202) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__203; B_dData_dPair.f_Pair_second = dtb__204 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__203) dtb__204))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkResume (dtb__214, dtb__215, dtb__216, dtb__217, dtb__218, dtb__219) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
-  | { B_dData_dPair.f_Pair_first = dtb__220; B_dData_dPair.f_Pair_second = dtb__221 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__220) dtb__221))
+  | C_Control_MkResume (dtb__205, dtb__206, dtb__207, dtb__208, dtb__209, dtb__210) -> (Obj.magic (match (((v_step fuel) (Obj.magic st)) (Obj.magic c)) with
+  | { B_dData_dPair.f_Pair_first = dtb__211; B_dData_dPair.f_Pair_second = dtb__212 } -> (Obj.magic (((v_runGo (fuel - 1)) dtb__211) dtb__212))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
 )))
-# 656 "Base/Effect/Core.vuna"
+# 653 "Base/Effect/Core.vuna"
 and v_step = (fun (mc0 : int) mc1 mc2 -> (match (Obj.magic mc2) with
-  | C_Control_MkHandle (dtb__222, dtb__223, dtb__224, dtb__225, dtb__226, dtb__227) -> (Obj.magic (let frame = (C_Frame_MkFrame (dtb__222, dtb__223, dtb__224, dtb__225, dtb__226, dtb__227, ((Obj.magic mc1)).f_MSt_msFrames, ((Obj.magic mc1)).f_MSt_msCleanDepth, ((Obj.magic mc1)).f_MSt_msNext)) in { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (B_dData_dMaybe.C_Maybe_Just ((Obj.magic frame))); f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = (((Obj.magic mc1)).f_MSt_msNext + 1); f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = ((dtb__226 (v_toObj 0)) (fun x -> (C_Control_MkReturn ((Obj.magic frame), (Obj.magic x))))) }))
-  | C_Control_MkSelf (dtb__228, dtb__229) -> (Obj.magic (match ((Obj.magic mc1)).f_MSt_msFrames with
+  | C_Control_MkHandle (dtb__213, dtb__214, dtb__215, dtb__216, dtb__217, dtb__218) -> (Obj.magic (let frame = (C_Frame_MkFrame (dtb__213, dtb__214, dtb__215, dtb__216, dtb__217, dtb__218, ((Obj.magic mc1)).f_MSt_msFrames, ((Obj.magic mc1)).f_MSt_msCleanDepth, ((Obj.magic mc1)).f_MSt_msNext)) in { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (B_dData_dMaybe.C_Maybe_Just ((Obj.magic frame))); f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = (((Obj.magic mc1)).f_MSt_msNext + 1); f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = ((dtb__217 (v_toObj 0)) (fun x -> (C_Control_MkReturn ((Obj.magic frame), (Obj.magic x))))) }))
+  | C_Control_MkSelf (dtb__219, dtb__220) -> (Obj.magic (match ((Obj.magic mc1)).f_MSt_msFrames with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic ((fun msg -> failwith msg) "handleScoped outside handler"))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__230) -> (Obj.magic (let frame = (C_Frame_MkFrame ((v_frameKey dtb__230), (v_frameName dtb__230), (v_frameRet dtb__230), (v_frameOpH dtb__230), dtb__228, dtb__229, ((Obj.magic mc1)).f_MSt_msFrames, ((Obj.magic mc1)).f_MSt_msCleanDepth, ((Obj.magic mc1)).f_MSt_msNext)) in { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (B_dData_dMaybe.C_Maybe_Just ((Obj.magic frame))); f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = (((Obj.magic mc1)).f_MSt_msNext + 1); f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = ((dtb__228 (v_toObj 0)) (fun x -> (C_Control_MkReturn ((Obj.magic frame), (Obj.magic x))))) }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__221) -> (Obj.magic (let frame = (C_Frame_MkFrame ((v_frameKey dtb__221), (v_frameName dtb__221), (v_frameRet dtb__221), (v_frameOpH dtb__221), dtb__219, dtb__220, ((Obj.magic mc1)).f_MSt_msFrames, ((Obj.magic mc1)).f_MSt_msCleanDepth, ((Obj.magic mc1)).f_MSt_msNext)) in { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (B_dData_dMaybe.C_Maybe_Just ((Obj.magic frame))); f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = (((Obj.magic mc1)).f_MSt_msNext + 1); f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = ((dtb__219 (v_toObj 0)) (fun x -> (C_Control_MkReturn ((Obj.magic frame), (Obj.magic x))))) }))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkPerform (dtb__231, dtb__232, dtb__233, dtb__234) -> (Obj.magic (match ((((v_findFrame (mc0 - 1)) dtb__231) dtb__232) ((Obj.magic mc1)).f_MSt_msFrames) with
+  | C_Control_MkPerform (dtb__222, dtb__223, dtb__224, dtb__225) -> (Obj.magic (match ((((v_findFrame (mc0 - 1)) dtb__222) dtb__223) ((Obj.magic mc1)).f_MSt_msFrames) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic ((fun msg -> failwith msg) "unhandled effect"))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__235) -> (Obj.magic (let slot = (match ((Obj.magic mc1)).f_MSt_msFree with
-  | B_dData_dList.C_List__x58__x58_ (dtb__240, dtb__241) -> dtb__240
+  | B_dData_dMaybe.C_Maybe_Just (dtb__226) -> (Obj.magic (let slot = (match ((Obj.magic mc1)).f_MSt_msFree with
+  | B_dData_dList.C_List__x58__x58_ (dtb__231, dtb__232) -> dtb__231
   | B_dData_dList.C_List_Nil -> ((Obj.magic mc1)).f_MSt_msNext
   | _ -> failwith "DT: impossible branch"
 ) in (let free = (match ((Obj.magic mc1)).f_MSt_msFree with
-  | B_dData_dList.C_List__x58__x58_ (dtb__238, dtb__239) -> dtb__239
+  | B_dData_dList.C_List__x58__x58_ (dtb__229, dtb__230) -> dtb__230
   | B_dData_dList.C_List_Nil -> ((Obj.magic mc1)).f_MSt_msFree
   | _ -> failwith "DT: impossible branch"
 ) in (let next = (match ((Obj.magic mc1)).f_MSt_msFree with
-  | B_dData_dList.C_List__x58__x58_ (dtb__236, dtb__237) -> ((Obj.magic mc1)).f_MSt_msNext
+  | B_dData_dList.C_List__x58__x58_ (dtb__227, dtb__228) -> ((Obj.magic mc1)).f_MSt_msNext
   | B_dData_dList.C_List_Nil -> (((Obj.magic mc1)).f_MSt_msNext + 1)
   | _ -> failwith "DT: impossible branch"
-) in (let epoch = (((Obj.magic mc1)).f_MSt_msEpoch + 1) in (let st1 = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = next; f_MSt_msFree = free; f_MSt_msEpoch = epoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth } in { B_dData_dPair.f_Pair_first = (Obj.magic st1); B_dData_dPair.f_Pair_second = (((((v_frameOpH dtb__235) dtb__233) (fun v rest -> (C_Control_MkSeed ((Obj.magic st1), (C_Control_MkResume (dtb__235, dtb__234, slot, epoch, (Obj.magic v), (Obj.magic rest))))))) (fun r -> (C_Control_MkKDone (dtb__235, (Obj.magic r))))) (fun th -> ((((v_machineScoped (mc0 - 1)) (Obj.magic mc1)) dtb__235) (Obj.magic th)))) }))))))
+) in (let epoch = (((Obj.magic mc1)).f_MSt_msEpoch + 1) in (let st1 = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = next; f_MSt_msFree = free; f_MSt_msEpoch = epoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth } in { B_dData_dPair.f_Pair_first = (Obj.magic st1); B_dData_dPair.f_Pair_second = (((((v_frameOpH dtb__226) dtb__224) (fun v rest -> (C_Control_MkSeed ((Obj.magic st1), (C_Control_MkResume (dtb__226, dtb__225, slot, epoch, (Obj.magic v), (Obj.magic rest))))))) (fun r -> (C_Control_MkKDone (dtb__226, (Obj.magic r))))) (fun th -> ((((v_machineScoped (mc0 - 1)) (Obj.magic mc1)) dtb__226) (Obj.magic th)))) }))))))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkResume (dtb__242, dtb__243, dtb__244, dtb__245, dtb__246, dtb__247) -> (Obj.magic (match dtb__247 with
-  | C_Rest_MkRestTail -> (Obj.magic (if ((((v_usedEpoch (mc0 - 1)) v_tailSlot) dtb__245) ((Obj.magic mc1)).f_MSt_msUsed) then ((fun msg -> failwith msg) "continuation already resumed") else { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (((v_reinstallIfMissing (mc0 - 1)) dtb__242) ((Obj.magic mc1)).f_MSt_msFrames); f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((((v_markUsed (mc0 - 1)) v_tailSlot) dtb__245) ((Obj.magic mc1)).f_MSt_msUsed); f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = (dtb__243 dtb__246) }))
-  | C_Rest_MkRestCont (dtb__248) -> (Obj.magic (if ((((v_usedEpoch (mc0 - 1)) dtb__244) dtb__245) ((Obj.magic mc1)).f_MSt_msUsed) then ((fun msg -> failwith msg) "continuation already resumed") else { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (((v_reinstallIfMissing (mc0 - 1)) dtb__242) ((Obj.magic mc1)).f_MSt_msFrames); f_MSt_msCtx = (B_dData_dMaybe.C_Maybe_Just ((C_Ctx_MkCtx (dtb__242, dtb__248, ((Obj.magic mc1)).f_MSt_msCtx, dtb__244)))); f_MSt_msUsed = ((((v_markUsed (mc0 - 1)) dtb__244) dtb__245) ((Obj.magic mc1)).f_MSt_msUsed); f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = (dtb__243 dtb__246) }))
+  | C_Control_MkResume (dtb__233, dtb__234, dtb__235, dtb__236, dtb__237, dtb__238) -> (Obj.magic (match dtb__238 with
+  | C_Rest_MkRestTail -> (Obj.magic (if ((((v_usedEpoch (mc0 - 1)) v_tailSlot) dtb__236) ((Obj.magic mc1)).f_MSt_msUsed) then ((fun msg -> failwith msg) "continuation already resumed") else { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (((v_reinstallIfMissing (mc0 - 1)) dtb__233) ((Obj.magic mc1)).f_MSt_msFrames); f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((((v_markUsed (mc0 - 1)) v_tailSlot) dtb__236) ((Obj.magic mc1)).f_MSt_msUsed); f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = (dtb__234 dtb__237) }))
+  | C_Rest_MkRestCont (dtb__239) -> (Obj.magic (if ((((v_usedEpoch (mc0 - 1)) dtb__235) dtb__236) ((Obj.magic mc1)).f_MSt_msUsed) then ((fun msg -> failwith msg) "continuation already resumed") else { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = (((v_reinstallIfMissing (mc0 - 1)) dtb__233) ((Obj.magic mc1)).f_MSt_msFrames); f_MSt_msCtx = (B_dData_dMaybe.C_Maybe_Just ((C_Ctx_MkCtx (dtb__233, dtb__239, ((Obj.magic mc1)).f_MSt_msCtx, dtb__235)))); f_MSt_msUsed = ((((v_markUsed (mc0 - 1)) dtb__235) dtb__236) ((Obj.magic mc1)).f_MSt_msUsed); f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth }; B_dData_dPair.f_Pair_second = (dtb__234 dtb__237) }))
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkReturn (dtb__249, dtb__250) -> (Obj.magic ((((v_unwind mc0) (Obj.magic mc1)) dtb__249) ((v_frameRet dtb__249) dtb__250)))
-  | C_Control_MkKDone (dtb__251, dtb__252) -> (Obj.magic ((((v_unwind mc0) (Obj.magic mc1)) dtb__251) dtb__252))
-  | C_Control_MkPopCleanup (dtb__253) -> (Obj.magic (match ((Obj.magic mc1)).f_MSt_msCleanups with
-  | B_dData_dList.C_List_Nil -> (Obj.magic { B_dData_dPair.f_Pair_first = (Obj.magic mc1); B_dData_dPair.f_Pair_second = (dtb__253 (v_toObj 0)) })
-  | B_dData_dList.C_List__x58__x58_ (dtb__254, dtb__255) -> (Obj.magic { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = dtb__255; f_MSt_msCleanDepth = (((Obj.magic mc1)).f_MSt_msCleanDepth - 1) }; B_dData_dPair.f_Pair_second = (dtb__253 (v_toObj 0)) })
+  | C_Control_MkReturn (dtb__240, dtb__241) -> (Obj.magic ((((v_unwind mc0) (Obj.magic mc1)) dtb__240) ((v_frameRet dtb__240) dtb__241)))
+  | C_Control_MkKDone (dtb__242, dtb__243) -> (Obj.magic ((((v_unwind mc0) (Obj.magic mc1)) dtb__242) dtb__243))
+  | C_Control_MkPopCleanup (dtb__244) -> (Obj.magic (match ((Obj.magic mc1)).f_MSt_msCleanups with
+  | B_dData_dList.C_List_Nil -> (Obj.magic { B_dData_dPair.f_Pair_first = (Obj.magic mc1); B_dData_dPair.f_Pair_second = (dtb__244 (v_toObj 0)) })
+  | B_dData_dList.C_List__x58__x58_ (dtb__245, dtb__246) -> (Obj.magic { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = dtb__246; f_MSt_msCleanDepth = (((Obj.magic mc1)).f_MSt_msCleanDepth - 1) }; B_dData_dPair.f_Pair_second = (dtb__244 (v_toObj 0)) })
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkPushCleanup (dtb__256, dtb__257) -> (Obj.magic { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = (B_dData_dList.C_List__x58__x58_ (dtb__256, ((Obj.magic mc1)).f_MSt_msCleanups)); f_MSt_msCleanDepth = (((Obj.magic mc1)).f_MSt_msCleanDepth + 1) }; B_dData_dPair.f_Pair_second = (dtb__257 (v_toObj 0)) })
-  | C_Control_MkApply (dtb__258, dtb__259) -> (Obj.magic { B_dData_dPair.f_Pair_first = (Obj.magic mc1); B_dData_dPair.f_Pair_second = (dtb__258 dtb__259) })
-  | C_Control_MkSeed (dtb__260, dtb__261) -> (Obj.magic { B_dData_dPair.f_Pair_first = (Obj.magic mc1); B_dData_dPair.f_Pair_second = dtb__261 })
-  | C_Control_MkDone (dtb__262) -> (Obj.magic { B_dData_dPair.f_Pair_first = (Obj.magic mc1); B_dData_dPair.f_Pair_second = (C_Control_MkDone (dtb__262)) })
+  | C_Control_MkPushCleanup (dtb__247, dtb__248) -> (Obj.magic { B_dData_dPair.f_Pair_first = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = (B_dData_dList.C_List__x58__x58_ (dtb__247, ((Obj.magic mc1)).f_MSt_msCleanups)); f_MSt_msCleanDepth = (((Obj.magic mc1)).f_MSt_msCleanDepth + 1) }; B_dData_dPair.f_Pair_second = (dtb__248 (v_toObj 0)) })
+  | C_Control_MkApply (dtb__249, dtb__250) -> (Obj.magic { B_dData_dPair.f_Pair_first = (Obj.magic mc1); B_dData_dPair.f_Pair_second = (dtb__249 dtb__250) })
+  | C_Control_MkSeed (dtb__251, dtb__252) -> (Obj.magic { B_dData_dPair.f_Pair_first = (Obj.magic mc1); B_dData_dPair.f_Pair_second = dtb__252 })
+  | C_Control_MkDone (dtb__253) -> (Obj.magic { B_dData_dPair.f_Pair_first = (Obj.magic mc1); B_dData_dPair.f_Pair_second = (C_Control_MkDone (dtb__253)) })
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 845 "Base/Effect/Core.vuna"
+# 842 "Base/Effect/Core.vuna"
 let v_machineRun = (fun c -> (((v_runGo 1000000000) v_emptySt) (Obj.magic c)))
 
-# 852 "Base/Effect/Core.vuna"
+# 849 "Base/Effect/Core.vuna"
 let v_runDetached = (fun mc0 -> (match (Obj.magic mc0) with
-  | C_Control_MkSeed (dtb__263, dtb__264) -> (Obj.magic (((v_runGo 1000000000) { f_MSt_msFrames = (dtb__263).f_MSt_msFrames; f_MSt_msCtx = B_dData_dMaybe.C_Maybe_Nothing; f_MSt_msUsed = (dtb__263).f_MSt_msUsed; f_MSt_msNext = (dtb__263).f_MSt_msNext; f_MSt_msFree = (dtb__263).f_MSt_msFree; f_MSt_msEpoch = (dtb__263).f_MSt_msEpoch; f_MSt_msCleanups = (dtb__263).f_MSt_msCleanups; f_MSt_msCleanDepth = (dtb__263).f_MSt_msCleanDepth }) dtb__264))
+  | C_Control_MkSeed (dtb__254, dtb__255) -> (Obj.magic (((v_runGo 1000000000) { f_MSt_msFrames = (dtb__254).f_MSt_msFrames; f_MSt_msCtx = B_dData_dMaybe.C_Maybe_Nothing; f_MSt_msUsed = (dtb__254).f_MSt_msUsed; f_MSt_msNext = (dtb__254).f_MSt_msNext; f_MSt_msFree = (dtb__254).f_MSt_msFree; f_MSt_msEpoch = (dtb__254).f_MSt_msEpoch; f_MSt_msCleanups = (dtb__254).f_MSt_msCleanups; f_MSt_msCleanDepth = (dtb__254).f_MSt_msCleanDepth }) dtb__255))
   | _ -> (Obj.magic (v_machineRun (Obj.magic mc0)))
 ))
 
 # 442 "Base/Effect/Core.vuna"
 let v_msFrames = (fun p -> (match p with
-  | { f_MSt_msFrames = dtb__265; f_MSt_msCtx = dtb__266; f_MSt_msUsed = dtb__267; f_MSt_msNext = dtb__268; f_MSt_msFree = dtb__269; f_MSt_msEpoch = dtb__270; f_MSt_msCleanups = dtb__271; f_MSt_msCleanDepth = dtb__272 } -> dtb__265
+  | { f_MSt_msFrames = dtb__256; f_MSt_msCtx = dtb__257; f_MSt_msUsed = dtb__258; f_MSt_msNext = dtb__259; f_MSt_msFree = dtb__260; f_MSt_msEpoch = dtb__261; f_MSt_msCleanups = dtb__262; f_MSt_msCleanDepth = dtb__263 } -> dtb__256
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 443 "Base/Effect/Core.vuna"
 let v_msCtx = (fun p -> (match p with
-  | { f_MSt_msFrames = dtb__273; f_MSt_msCtx = dtb__274; f_MSt_msUsed = dtb__275; f_MSt_msNext = dtb__276; f_MSt_msFree = dtb__277; f_MSt_msEpoch = dtb__278; f_MSt_msCleanups = dtb__279; f_MSt_msCleanDepth = dtb__280 } -> dtb__274
+  | { f_MSt_msFrames = dtb__264; f_MSt_msCtx = dtb__265; f_MSt_msUsed = dtb__266; f_MSt_msNext = dtb__267; f_MSt_msFree = dtb__268; f_MSt_msEpoch = dtb__269; f_MSt_msCleanups = dtb__270; f_MSt_msCleanDepth = dtb__271 } -> dtb__265
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 444 "Base/Effect/Core.vuna"
 let v_msUsed = (fun p -> (match p with
-  | { f_MSt_msFrames = dtb__281; f_MSt_msCtx = dtb__282; f_MSt_msUsed = dtb__283; f_MSt_msNext = dtb__284; f_MSt_msFree = dtb__285; f_MSt_msEpoch = dtb__286; f_MSt_msCleanups = dtb__287; f_MSt_msCleanDepth = dtb__288 } -> dtb__283
+  | { f_MSt_msFrames = dtb__272; f_MSt_msCtx = dtb__273; f_MSt_msUsed = dtb__274; f_MSt_msNext = dtb__275; f_MSt_msFree = dtb__276; f_MSt_msEpoch = dtb__277; f_MSt_msCleanups = dtb__278; f_MSt_msCleanDepth = dtb__279 } -> dtb__274
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 445 "Base/Effect/Core.vuna"
 let v_msNext = (fun p -> (match p with
-  | { f_MSt_msFrames = dtb__289; f_MSt_msCtx = dtb__290; f_MSt_msUsed = dtb__291; f_MSt_msNext = dtb__292; f_MSt_msFree = dtb__293; f_MSt_msEpoch = dtb__294; f_MSt_msCleanups = dtb__295; f_MSt_msCleanDepth = dtb__296 } -> dtb__292
+  | { f_MSt_msFrames = dtb__280; f_MSt_msCtx = dtb__281; f_MSt_msUsed = dtb__282; f_MSt_msNext = dtb__283; f_MSt_msFree = dtb__284; f_MSt_msEpoch = dtb__285; f_MSt_msCleanups = dtb__286; f_MSt_msCleanDepth = dtb__287 } -> dtb__283
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 446 "Base/Effect/Core.vuna"
 let v_msFree = (fun p -> (match p with
-  | { f_MSt_msFrames = dtb__297; f_MSt_msCtx = dtb__298; f_MSt_msUsed = dtb__299; f_MSt_msNext = dtb__300; f_MSt_msFree = dtb__301; f_MSt_msEpoch = dtb__302; f_MSt_msCleanups = dtb__303; f_MSt_msCleanDepth = dtb__304 } -> dtb__301
+  | { f_MSt_msFrames = dtb__288; f_MSt_msCtx = dtb__289; f_MSt_msUsed = dtb__290; f_MSt_msNext = dtb__291; f_MSt_msFree = dtb__292; f_MSt_msEpoch = dtb__293; f_MSt_msCleanups = dtb__294; f_MSt_msCleanDepth = dtb__295 } -> dtb__292
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 447 "Base/Effect/Core.vuna"
 let v_msEpoch = (fun p -> (match p with
-  | { f_MSt_msFrames = dtb__305; f_MSt_msCtx = dtb__306; f_MSt_msUsed = dtb__307; f_MSt_msNext = dtb__308; f_MSt_msFree = dtb__309; f_MSt_msEpoch = dtb__310; f_MSt_msCleanups = dtb__311; f_MSt_msCleanDepth = dtb__312 } -> dtb__310
+  | { f_MSt_msFrames = dtb__296; f_MSt_msCtx = dtb__297; f_MSt_msUsed = dtb__298; f_MSt_msNext = dtb__299; f_MSt_msFree = dtb__300; f_MSt_msEpoch = dtb__301; f_MSt_msCleanups = dtb__302; f_MSt_msCleanDepth = dtb__303 } -> dtb__301
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 448 "Base/Effect/Core.vuna"
 let v_msCleanups = (fun p -> (match p with
-  | { f_MSt_msFrames = dtb__313; f_MSt_msCtx = dtb__314; f_MSt_msUsed = dtb__315; f_MSt_msNext = dtb__316; f_MSt_msFree = dtb__317; f_MSt_msEpoch = dtb__318; f_MSt_msCleanups = dtb__319; f_MSt_msCleanDepth = dtb__320 } -> dtb__319
+  | { f_MSt_msFrames = dtb__304; f_MSt_msCtx = dtb__305; f_MSt_msUsed = dtb__306; f_MSt_msNext = dtb__307; f_MSt_msFree = dtb__308; f_MSt_msEpoch = dtb__309; f_MSt_msCleanups = dtb__310; f_MSt_msCleanDepth = dtb__311 } -> dtb__310
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 449 "Base/Effect/Core.vuna"
 let v_msCleanDepth = (fun p -> (match p with
-  | { f_MSt_msFrames = dtb__321; f_MSt_msCtx = dtb__322; f_MSt_msUsed = dtb__323; f_MSt_msNext = dtb__324; f_MSt_msFree = dtb__325; f_MSt_msEpoch = dtb__326; f_MSt_msCleanups = dtb__327; f_MSt_msCleanDepth = dtb__328 } -> dtb__328
+  | { f_MSt_msFrames = dtb__312; f_MSt_msCtx = dtb__313; f_MSt_msUsed = dtb__314; f_MSt_msNext = dtb__315; f_MSt_msFree = dtb__316; f_MSt_msEpoch = dtb__317; f_MSt_msCleanups = dtb__318; f_MSt_msCleanDepth = dtb__319 } -> dtb__319
   | _ -> failwith "DT: impossible branch"
 ))

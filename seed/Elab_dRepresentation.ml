@@ -170,7 +170,7 @@ let v_unboxedCandIndex = (fun (p : t_UnboxedCand) -> (match p with
 ))
 
 # 188 "Vuna/Compiler/Elab/Representation.vuna"
-let v_candidateRefs = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (names : string B_dData_dList.t_List) (cand : t_UnboxedCand) -> (match ((v_ctorFieldDomainTerm (v_unboxedCandCtor cand)) (v_unboxedCandIndex cand)) with
+let v_candidateRefs = (fun (_udatas : Elab_dTypes.t_DtData B_dData_dList.t_List) (names : string B_dData_dList.t_List) (cand : t_UnboxedCand) -> (match ((v_ctorFieldDomainTerm (v_unboxedCandCtor cand)) (v_unboxedCandIndex cand)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__62) -> ((B_dData_dList.v_filter (fun (n : string) -> ((B_dData_dList.v_memName n) names))) (Core_dTerm.v_termGlobalNames dtb__62))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"

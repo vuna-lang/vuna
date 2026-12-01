@@ -73,67 +73,64 @@ let v_encDtData = (fun (mc0 : Elab_dTypes.t_DtData) (mc1 : string B_dData_dList.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 115 "Vuna/Compiler/Elab/Canonical.vuna"
-let v_encMaybeTerm = (fun (m : Core_dTerm.t_Term B_dData_dMaybe.t_Maybe) (acc : string B_dData_dList.t_List) -> (((Base_dBytes.v_encMaybe Core_dCanonical.v_encTerm) m) acc))
-
-# 122 "Vuna/Compiler/Elab/Canonical.vuna"
+# 118 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_encExportEntry = (fun (e : Loader_dModules.t_ExportEntry) (acc : string B_dData_dList.t_List) -> ((Base_dBytes.v_encStr (e).Loader_dModules.f_ExportEntry_kind) ((Base_dBytes.v_encStr (e).Loader_dModules.f_ExportEntry_public) ((Base_dBytes.v_encStr (e).Loader_dModules.f_ExportEntry_target) ((Base_dBytes.v_encStr (e).Loader_dModules.f_ExportEntry_parent) acc)))))
 
-# 126 "Vuna/Compiler/Elab/Canonical.vuna"
+# 122 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_encExportEntries = (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (((Base_dBytes.v_encList v_encExportEntry) es) acc))
 
-# 130 "Vuna/Compiler/Elab/Canonical.vuna"
+# 126 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_encRecordFieldMeta = (fun (f : Elab_dRecords.t_RecordFieldMeta) (acc : string B_dData_dList.t_List) -> ((Base_dBytes.v_encStr (f).Elab_dRecords.f_RecordFieldMeta_recordFieldName) ((Base_dBytes.v_encInt (f).Elab_dRecords.f_RecordFieldMeta_recordFieldIndex) ((Frontend_dCanonical_dAst.v_encExpr (f).Elab_dRecords.f_RecordFieldMeta_recordFieldType) acc))))
 
-# 135 "Vuna/Compiler/Elab/Canonical.vuna"
+# 131 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_encRecordMeta = (fun (r : Elab_dRecords.t_RecordMeta) (acc : string B_dData_dList.t_List) -> ((Base_dBytes.v_encStr (r).Elab_dRecords.f_RecordMeta_recordMetaName) (((Base_dBytes.v_encList Base_dBytes.v_encStr) (r).Elab_dRecords.f_RecordMeta_recordMetaParams) (((Base_dBytes.v_encList v_encRecordFieldMeta) (r).Elab_dRecords.f_RecordMeta_recordMetaFields) (((Base_dBytes.v_encList Base_dBytes.v_encStr) (r).Elab_dRecords.f_RecordMeta_recordMetaDerivings) ((Base_dBytes.v_encBool (r).Elab_dRecords.f_RecordMeta_recordMetaDerivingVia) ((Base_dBytes.v_encStr (r).Elab_dRecords.f_RecordMeta_recordMetaCtor) ((Base_dBytes.v_encBool (r).Elab_dRecords.f_RecordMeta_recordMetaLinear) acc))))))))
 
-# 142 "Vuna/Compiler/Elab/Canonical.vuna"
+# 138 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_encRecordMetas = (fun (rs : Elab_dRecords.t_RecordMeta B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (((Base_dBytes.v_encList v_encRecordMeta) rs) acc))
 
-# 149 "Vuna/Compiler/Elab/Canonical.vuna"
+# 145 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decBinder = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (n : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decRig (fuel - 1)) b1)) (fun (r : Core_dTerm.t_Rig) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = n; B_dData_dPair.f_Pair_second = r }; B_dData_dPair.f_Pair_second = b2 }))))))))
 
-# 159 "Vuna/Compiler/Elab/Canonical.vuna"
+# 155 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decTelePair = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (n : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b1)) (fun (t : Core_dTerm.t_Term) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = n; B_dData_dPair.f_Pair_second = t }; B_dData_dPair.f_Pair_second = b2 })))))))
 
-# 166 "Vuna/Compiler/Elab/Canonical.vuna"
+# 162 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decDtCtor = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (family : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decBinder) (fuel - 1)) b2)) (fun (tele : (string, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b3)) (fun (ty : Core_dTerm.t_Term) (b4 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Elab_dTypes.f_DtCtor_dtCtorName = name; Elab_dTypes.f_DtCtor_dtCtorFamily = family; Elab_dTypes.f_DtCtor_dtCtorTelescope = tele; Elab_dTypes.f_DtCtor_dtCtorType = ty; Elab_dTypes.f_DtCtor_dtCtorSpan = B_dData_dMaybe.C_Maybe_Nothing }; B_dData_dPair.f_Pair_second = b4 })))))))))))
 
-# 173 "Vuna/Compiler/Elab/Canonical.vuna"
+# 169 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decDtFieldMeta = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decInt (fuel - 1)) b1)) (fun (idx : int) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b2)) (fun (ty : Core_dTerm.t_Term) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Elab_dTypes.f_DtFieldMeta_dtFieldName = name; Elab_dTypes.f_DtFieldMeta_dtFieldIndex = idx; Elab_dTypes.f_DtFieldMeta_dtFieldType = ty }; B_dData_dPair.f_Pair_second = b3 })))))))))
 
-# 180 "Vuna/Compiler/Elab/Canonical.vuna"
+# 176 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decDtData = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decBinder) (fuel - 1)) b1)) (fun (params : (string, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decDtCtor) (fuel - 1)) b2)) (fun (ctors : Elab_dTypes.t_DtCtor B_dData_dList.t_List) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b3)) (fun (kind : Core_dTerm.t_Term) (b4 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Base_dBytes.v_decStr) (fuel - 1)) b4)) (fun (viaClasses : string B_dData_dList.t_List) (b5 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decBool (fuel - 1)) b5)) (fun (lin : bool) (b6 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decBool (fuel - 1)) b6)) (fun (isNewtype : bool) (b7 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decDtFieldMeta) (fuel - 1)) b7)) (fun (fields : Elab_dTypes.t_DtFieldMeta B_dData_dList.t_List) (b8 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decBool (fuel - 1)) b8)) (fun (isRec : bool) (b9 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Elab_dTypes.f_DtData_dtDataName = name; Elab_dTypes.f_DtData_dtDataParams = params; Elab_dTypes.f_DtData_dtDataCtors = ctors; Elab_dTypes.f_DtData_dtDataKind = kind; Elab_dTypes.f_DtData_dtDataViaClasses = viaClasses; Elab_dTypes.f_DtData_dtDataLinear = lin; Elab_dTypes.f_DtData_dtDataNewtype = isNewtype; Elab_dTypes.f_DtData_dtDataFields = fields; Elab_dTypes.f_DtData_dtDataIsRecord = isRec }; B_dData_dPair.f_Pair_second = b9 })))))))))))))))))))))
 
-# 187 "Vuna/Compiler/Elab/Canonical.vuna"
+# 183 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decDtDef = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dBytes.v_thenPair ((Base_dBytes.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dBytes.t_Cur) -> (if (tag = 0) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (name : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b2)) (fun (ty : Core_dTerm.t_Term) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b3)) (fun (body : Core_dTerm.t_Term) (b4 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Elab_dTypes.C_DtDef_DtDef (name, ty, body, B_dData_dMaybe.C_Maybe_Nothing)); B_dData_dPair.f_Pair_second = b4 })))))))) else (if (tag = 1) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (name : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b2)) (fun (ty : Core_dTerm.t_Term) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Elab_dTypes.C_DtDef_DtAxiom (name, ty, B_dData_dMaybe.C_Maybe_Nothing)); B_dData_dPair.f_Pair_second = b3 })))))) else (if (tag = 2) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (name : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b2)) (fun (ty : Core_dTerm.t_Term) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b3)) (fun (cName : string) (b4 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Elab_dTypes.C_DtDef_DtExtern (name, ty, cName, B_dData_dMaybe.C_Maybe_Nothing)); B_dData_dPair.f_Pair_second = b4 })))))))) else B_dData_dMaybe.C_Maybe_Nothing)))))))
 
-# 202 "Vuna/Compiler/Elab/Canonical.vuna"
+# 198 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decDtDefs = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (((Base_dBytes.v_decList v_decDtDef) fuel) bytes)))
 
-# 206 "Vuna/Compiler/Elab/Canonical.vuna"
+# 202 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decDtInst = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (sym : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b2)) (fun (key : string) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decTelePair) (fuel - 1)) b3)) (fun (tele : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (b4 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Core_dCanonical.v_decTerm) (fuel - 1)) b4)) (fun (ctxE : Core_dTerm.t_Term B_dData_dList.t_List) (b5 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b5)) (fun (head : Core_dTerm.t_Term) (b6 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decMaybe v_decSpan) (fuel - 1)) b6)) (fun (sp : Base_dSource.t_Span B_dData_dMaybe.t_Maybe) (b7 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Elab_dTypes.f_DtInst_dtInstName = name; Elab_dTypes.f_DtInst_dtInstSym = sym; Elab_dTypes.f_DtInst_dtInstKey = key; Elab_dTypes.f_DtInst_dtInstTele = tele; Elab_dTypes.f_DtInst_dtInstCtx = ctxE; Elab_dTypes.f_DtInst_dtInstHead = head; Elab_dTypes.f_DtInst_dtInstSpan = sp }; B_dData_dPair.f_Pair_second = b7 })))))))))))))))))
 
-# 213 "Vuna/Compiler/Elab/Canonical.vuna"
+# 209 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decDtClass = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Base_dBytes.v_decStr) (fuel - 1)) b1)) (fun (params : string B_dData_dList.t_List) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Core_dCanonical.v_decTerm) (fuel - 1)) b2)) (fun (supers : Core_dTerm.t_Term B_dData_dList.t_List) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decTelePair) (fuel - 1)) b3)) (fun (projs : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (b4 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Core_dCanonical.v_decTerm) (fuel - 1)) b4)) (fun (fieldTys : Core_dTerm.t_Term B_dData_dList.t_List) (b5 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList ((Base_dBytes.v_decPair Base_dBytes.v_decStr) v_decSpan)) (fuel - 1)) b5)) (fun (spans : (string, Base_dSource.t_Span) B_dData_dPair.t_Pair B_dData_dList.t_List) (b6 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Elab_dTypes.f_DtClass_dtClassName = name; Elab_dTypes.f_DtClass_dtClassParams = params; Elab_dTypes.f_DtClass_dtClassSupers = supers; Elab_dTypes.f_DtClass_dtClassMethods = projs; Elab_dTypes.f_DtClass_dtClassFieldTys = fieldTys; Elab_dTypes.f_DtClass_dtClassMethodSpans = spans }; B_dData_dPair.f_Pair_second = b6 })))))))))))))))
 
-# 220 "Vuna/Compiler/Elab/Canonical.vuna"
+# 216 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decExportEntry = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (kind : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (public : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b2)) (fun (target : string) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b3)) (fun (parent : string) (b4 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Loader_dModules.f_ExportEntry_kind = kind; Loader_dModules.f_ExportEntry_public = public; Loader_dModules.f_ExportEntry_target = target; Loader_dModules.f_ExportEntry_parent = parent }; B_dData_dPair.f_Pair_second = b4 })))))))))))
 
-# 227 "Vuna/Compiler/Elab/Canonical.vuna"
+# 223 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decExportEntries = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (((Base_dBytes.v_decList v_decExportEntry) fuel) bytes)))
 
-# 231 "Vuna/Compiler/Elab/Canonical.vuna"
+# 227 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decRecordFieldMeta = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decInt (fuel - 1)) b1)) (fun (idx : int) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Frontend_dCanonical_dAst.v_decExpr (fuel - 1)) b2)) (fun (ty : Frontend_dAst.t_Expr) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Elab_dRecords.f_RecordFieldMeta_recordFieldName = name; Elab_dRecords.f_RecordFieldMeta_recordFieldType = ty; Elab_dRecords.f_RecordFieldMeta_recordFieldIndex = idx }; B_dData_dPair.f_Pair_second = b3 })))))))))
 
-# 238 "Vuna/Compiler/Elab/Canonical.vuna"
+# 234 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decRecordMeta = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) bytes)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Base_dBytes.v_decStr) (fuel - 1)) b1)) (fun (params : string B_dData_dList.t_List) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decRecordFieldMeta) (fuel - 1)) b2)) (fun (fields : Elab_dRecords.t_RecordFieldMeta B_dData_dList.t_List) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Base_dBytes.v_decStr) (fuel - 1)) b3)) (fun (derivings : string B_dData_dList.t_List) (b4 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decBool (fuel - 1)) b4)) (fun (via : bool) (b5 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b5)) (fun (ctor : string) (b6 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decBool (fuel - 1)) b6)) (fun (lin : bool) (b7 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Elab_dRecords.f_RecordMeta_recordMetaName = name; Elab_dRecords.f_RecordMeta_recordMetaParams = params; Elab_dRecords.f_RecordMeta_recordMetaFields = fields; Elab_dRecords.f_RecordMeta_recordMetaDerivings = derivings; Elab_dRecords.f_RecordMeta_recordMetaDerivingVia = via; Elab_dRecords.f_RecordMeta_recordMetaCtor = ctor; Elab_dRecords.f_RecordMeta_recordMetaLinear = lin }; B_dData_dPair.f_Pair_second = b7 })))))))))))))))))
 
-# 245 "Vuna/Compiler/Elab/Canonical.vuna"
+# 241 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decRecordMetas = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (((Base_dBytes.v_decList v_decRecordMeta) fuel) bytes)))
 
-# 249 "Vuna/Compiler/Elab/Canonical.vuna"
+# 245 "Vuna/Compiler/Elab/Canonical.vuna"
 let v_decDtDefsComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDtDefs (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__58) -> (match dtb__58 with
   | { B_dData_dPair.f_Pair_first = dtb__59; B_dData_dPair.f_Pair_second = dtb__60 } -> (if (Base_dBytes.v_curAtEnd dtb__60) then (B_dData_dMaybe.C_Maybe_Just (dtb__59)) else B_dData_dMaybe.C_Maybe_Nothing)

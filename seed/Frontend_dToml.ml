@@ -780,7 +780,7 @@ let v_expectEol = (fun (path : string) (cs : t_TomlCursor) -> (match (v_skipBlan
 ))
 
 # 866 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseSectionLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) (v_advanceCursor cs)) in (match nd_uscrut5 with
+let rec v_parseSectionLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (_ucurrentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) (v_advanceCursor cs)) in (match nd_uscrut5 with
   | Base_dDiag.C_Check_OkC (dtb__307) -> (match dtb__307 with
   | { B_dData_dPair.f_Pair_first = dtb__308; B_dData_dPair.f_Pair_second = dtb__309 } -> (match (v_skipBlank dtb__309) with
   | { f_TomlCursor_cursorChars = dtb__310; f_TomlCursor_cursorLine = dtb__311; f_TomlCursor_cursorCol = dtb__312 } -> (match dtb__310 with
@@ -806,7 +806,7 @@ and v_afterSingleBracket = (fun (fuel : int) (path : string) (line : int) (col :
   | _ -> failwith "DT: impossible branch"
 )))
 # 893 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseTableArrayLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) (v_advanceCursor (v_advanceCursor cs))) in (match nd_uscrut5 with
+and v_parseTableArrayLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (_ucurrentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) (v_advanceCursor (v_advanceCursor cs))) in (match nd_uscrut5 with
   | Base_dDiag.C_Check_OkC (dtb__320) -> (match dtb__320 with
   | { B_dData_dPair.f_Pair_first = dtb__321; B_dData_dPair.f_Pair_second = dtb__322 } -> (match (v_skipBlank dtb__322) with
   | { f_TomlCursor_cursorChars = dtb__323; f_TomlCursor_cursorLine = dtb__324; f_TomlCursor_cursorCol = dtb__325 } -> (match dtb__323 with

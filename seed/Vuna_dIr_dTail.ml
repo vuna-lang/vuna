@@ -124,7 +124,7 @@ let rec v_spineOf = (fun (fuel : int) (ir : Vuna_dIr_dModel.t_Ir) (acc : Vuna_dI
 )))
 
 # 263 "Vuna/Ir/Tail.vuna"
-let v_tmcAnd2 = (fun (fuel : int) (self : string) (a : (bool, bool) B_dData_dPair.t_Pair) (b : (bool, bool) B_dData_dPair.t_Pair) -> { B_dData_dPair.f_Pair_first = (if (B_dData_dPair.v_firstOf a) then (B_dData_dPair.v_firstOf b) else false); B_dData_dPair.f_Pair_second = (if (B_dData_dPair.v_secondOf a) then true else (B_dData_dPair.v_secondOf b)) })
+let v_tmcAnd2 = (fun (_ufuel : int) (_uself : string) (a : (bool, bool) B_dData_dPair.t_Pair) (b : (bool, bool) B_dData_dPair.t_Pair) -> { B_dData_dPair.f_Pair_first = (if (B_dData_dPair.v_firstOf a) then (B_dData_dPair.v_firstOf b) else false); B_dData_dPair.f_Pair_second = (if (B_dData_dPair.v_secondOf a) then true else (B_dData_dPair.v_secondOf b)) })
 
 # 259 "Vuna/Ir/Tail.vuna"
 let rec v_tmcEach = (fun (mc0 : int) (mc1 : string) (mc2 : (bool, bool) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc2 with

@@ -20,7 +20,7 @@ let rec v_depsReadyGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B
 ))
 
 # 96 "Vuna/Compiler/Loader/Closure.vuna"
-let v_depsReady = (fun nameOf depsOf (names : string B_dData_dList.t_List) (done_ : string B_dData_dList.t_List) n -> (((v_depsReadyGo names) done_) (depsOf n)))
+let v_depsReady = (fun _unameOf depsOf (names : string B_dData_dList.t_List) (done_ : string B_dData_dList.t_List) n -> (((v_depsReadyGo names) done_) (depsOf n)))
 
 # 80 "Vuna/Compiler/Loader/Closure.vuna"
 let rec v_topoLayersGo = (fun (mc0 : int) mc1 mc2 (mc3 : string B_dData_dList.t_List) mc4 mc5 -> (match mc4 with

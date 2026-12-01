@@ -297,23 +297,20 @@ let v_decDataStyle = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel 
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 354 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
-let v_decMaybeQty = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (((Base_dBytes.v_decMaybe v_decQty) fuel) bytes))
-
-# 876 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 868 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_decListDigits = (fun (fuel : int) (acc : int) (c : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match (Base_dBytes.v_curChar c) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__170) -> (if (dtb__170 = 58) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = acc; B_dData_dPair.f_Pair_second = (Base_dBytes.v_curSkip c) })) else (if (if (dtb__170 >= 48) then (dtb__170 <= 57) else false) then (((v_decListDigits (fuel - 1)) ((acc * 10) + (dtb__170 - 48))) (Base_dBytes.v_curSkip c)) else B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 866 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 858 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decListHead = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = (Base_dBytes.v_curChar c) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__171) -> (if (dtb__171 = 91) then (((v_decListDigits (fuel - 1)) 0) (Base_dBytes.v_curSkip c)) else B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))))
 
-# 382 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 374 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_decPat = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__172) -> (match dtb__172 with
   | { B_dData_dPair.f_Pair_first = dtb__173; B_dData_dPair.f_Pair_second = dtb__174 } -> (if (dtb__173 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__174) in (match nd_uscrut9 with
@@ -385,7 +382,7 @@ let rec v_decPat = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <=
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 852 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 844 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decStrPat = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decStr (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__202) -> (match dtb__202 with
   | { B_dData_dPair.f_Pair_first = dtb__203; B_dData_dPair.f_Pair_second = dtb__204 } -> (let nd_uscrut9 = ((v_decPat (fuel - 1)) dtb__204) in (match nd_uscrut9 with
@@ -401,7 +398,7 @@ and v_decStrPat = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 913 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 905 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decPatList = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decListHead fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__208) -> (match dtb__208 with
   | { B_dData_dPair.f_Pair_first = dtb__209; B_dData_dPair.f_Pair_second = dtb__210 } -> ((((v_decPatListItems (fuel - 1)) dtb__209) dtb__210) B_dData_dList.C_List_Nil)
@@ -410,7 +407,7 @@ and v_decPatList = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <=
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 923 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 915 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decPatListItems = (fun (fuel : int) (n : int) (bytes : Base_dBytes.t_Cur) (acc : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (B_dData_dList.v_reverse acc); B_dData_dPair.f_Pair_second = bytes })) else (let nd_uscrut4 = ((v_decPat (fuel - 1)) bytes) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__211) -> (match dtb__211 with
   | { B_dData_dPair.f_Pair_first = dtb__212; B_dData_dPair.f_Pair_second = dtb__213 } -> ((((v_decPatListItems (fuel - 1)) (n - 1)) dtb__213) (B_dData_dList.C_List__x58__x58_ (dtb__212, acc)))
@@ -420,7 +417,7 @@ and v_decPatListItems = (fun (fuel : int) (n : int) (bytes : Base_dBytes.t_Cur) 
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 362 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 354 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_decInterpPart = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__214) -> (match dtb__214 with
   | { B_dData_dPair.f_Pair_first = dtb__215; B_dData_dPair.f_Pair_second = dtb__216 } -> (if (dtb__215 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__216) in (match nd_uscrut9 with
@@ -443,7 +440,7 @@ let rec v_decInterpPart = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 428 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 420 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decDoStmt = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__223) -> (match dtb__223 with
   | { B_dData_dPair.f_Pair_first = dtb__224; B_dData_dPair.f_Pair_second = dtb__225 } -> (if (dtb__224 = 0) then (let nd_uscrut9 = ((v_decPat (fuel - 1)) dtb__225) in (match nd_uscrut9 with
@@ -480,7 +477,7 @@ and v_decDoStmt = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 455 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 447 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decExpr = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__238) -> (match dtb__238 with
   | { B_dData_dPair.f_Pair_first = dtb__239; B_dData_dPair.f_Pair_second = dtb__240 } -> (if (dtb__239 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__240) in (match nd_uscrut9 with
@@ -692,7 +689,7 @@ and v_decExpr = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 767 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 759 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decBinding = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decPat (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__328) -> (match dtb__328 with
   | { B_dData_dPair.f_Pair_first = dtb__329; B_dData_dPair.f_Pair_second = dtb__330 } -> (let nd_uscrut9 = ((Base_dBytes.v_decTag fuel) dtb__330) in (match nd_uscrut9 with
@@ -729,7 +726,7 @@ and v_decBinding = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <=
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 793 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 785 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decBindingValue = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__343) -> (match dtb__343 with
   | { B_dData_dPair.f_Pair_first = dtb__344; B_dData_dPair.f_Pair_second = dtb__345 } -> (if (dtb__344 = 0) then (let nd_uscrut9 = ((v_decExpr (fuel - 1)) dtb__345) in (match nd_uscrut9 with
@@ -752,7 +749,7 @@ and v_decBindingValue = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fu
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 813 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 805 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decAlt = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decPat (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__352) -> (match dtb__352 with
   | { B_dData_dPair.f_Pair_first = dtb__353; B_dData_dPair.f_Pair_second = dtb__354 } -> (let nd_uscrut9 = ((v_decExpr (fuel - 1)) dtb__354) in (match nd_uscrut9 with
@@ -768,7 +765,7 @@ and v_decAlt = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 826 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 818 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decClause = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decPatList (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__358) -> (match dtb__358 with
   | { B_dData_dPair.f_Pair_first = dtb__359; B_dData_dPair.f_Pair_second = dtb__360 } -> (let nd_uscrut9 = ((v_decExpr (fuel - 1)) dtb__360) in (match nd_uscrut9 with
@@ -784,7 +781,7 @@ and v_decClause = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 839 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 831 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decStrExpr = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decStr (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__364) -> (match dtb__364 with
   | { B_dData_dPair.f_Pair_first = dtb__365; B_dData_dPair.f_Pair_second = dtb__366 } -> (let nd_uscrut9 = ((v_decExpr (fuel - 1)) dtb__366) in (match nd_uscrut9 with
@@ -800,7 +797,7 @@ and v_decStrExpr = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <=
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 891 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 883 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decExprList = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decListHead fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__370) -> (match dtb__370 with
   | { B_dData_dPair.f_Pair_first = dtb__371; B_dData_dPair.f_Pair_second = dtb__372 } -> ((((v_decExprListItems (fuel - 1)) dtb__371) dtb__372) B_dData_dList.C_List_Nil)
@@ -809,7 +806,7 @@ and v_decExprList = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 901 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 893 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decExprListItems = (fun (fuel : int) (n : int) (bytes : Base_dBytes.t_Cur) (acc : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (B_dData_dList.v_reverse acc); B_dData_dPair.f_Pair_second = bytes })) else (let nd_uscrut4 = ((v_decExpr (fuel - 1)) bytes) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__373) -> (match dtb__373 with
   | { B_dData_dPair.f_Pair_first = dtb__374; B_dData_dPair.f_Pair_second = dtb__375 } -> ((((v_decExprListItems (fuel - 1)) (n - 1)) dtb__375) (B_dData_dList.C_List__x58__x58_ (dtb__374, acc)))
@@ -819,10 +816,7 @@ and v_decExprListItems = (fun (fuel : int) (n : int) (bytes : Base_dBytes.t_Cur)
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 358 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
-let v_decMaybeExpr = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (((Base_dBytes.v_decMaybe v_decExpr) fuel) bytes))
-
-# 569 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 561 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decCtor = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__376) -> (match dtb__376 with
   | { B_dData_dPair.f_Pair_first = dtb__377; B_dData_dPair.f_Pair_second = dtb__378 } -> (if (dtb__377 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__378) in (match nd_uscrut9 with
@@ -853,7 +847,7 @@ let v_decCtor = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0)
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 591 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 583 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decField = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__388) -> (match dtb__388 with
   | { B_dData_dPair.f_Pair_first = dtb__389; B_dData_dPair.f_Pair_second = dtb__390 } -> (if (dtb__389 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__390) in (match nd_uscrut9 with
@@ -877,7 +871,7 @@ let v_decField = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 610 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 602 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decTraitParam = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__397) -> (match dtb__397 with
   | { B_dData_dPair.f_Pair_first = dtb__398; B_dData_dPair.f_Pair_second = dtb__399 } -> (if (dtb__398 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__399) in (match nd_uscrut9 with
@@ -901,7 +895,7 @@ let v_decTraitParam = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 629 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 621 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decTraitMethod = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__406) -> (match dtb__406 with
   | { B_dData_dPair.f_Pair_first = dtb__407; B_dData_dPair.f_Pair_second = dtb__408 } -> (if (dtb__407 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__408) in (match nd_uscrut9 with
@@ -925,7 +919,7 @@ let v_decTraitMethod = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fue
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 648 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 640 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_decDecl = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__415) -> (match dtb__415 with
   | { B_dData_dPair.f_Pair_first = dtb__416; B_dData_dPair.f_Pair_second = dtb__417 } -> (if (dtb__416 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__417) in (match nd_uscrut9 with
@@ -1165,7 +1159,7 @@ let rec v_decDecl = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 935 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 927 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decDecls = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decListHead fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__517) -> (match dtb__517 with
   | { B_dData_dPair.f_Pair_first = dtb__518; B_dData_dPair.f_Pair_second = dtb__519 } -> ((((v_decDeclsItems (fuel - 1)) dtb__518) dtb__519) B_dData_dList.C_List_Nil)
@@ -1174,7 +1168,7 @@ and v_decDecls = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 945 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 937 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decDeclsItems = (fun (fuel : int) (n : int) (bytes : Base_dBytes.t_Cur) (acc : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (B_dData_dList.v_reverse acc); B_dData_dPair.f_Pair_second = bytes })) else (let nd_uscrut4 = ((v_decDecl (fuel - 1)) bytes) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__520) -> (match dtb__520 with
   | { B_dData_dPair.f_Pair_first = dtb__521; B_dData_dPair.f_Pair_second = dtb__522 } -> ((((v_decDeclsItems (fuel - 1)) (n - 1)) dtb__522) (B_dData_dList.C_List__x58__x58_ (dtb__521, acc)))
@@ -1184,7 +1178,7 @@ and v_decDeclsItems = (fun (fuel : int) (n : int) (bytes : Base_dBytes.t_Cur) (a
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 957 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 949 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decPatComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decPat (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__523) -> (match dtb__523 with
   | { B_dData_dPair.f_Pair_first = dtb__524; B_dData_dPair.f_Pair_second = dtb__525 } -> (if (Base_dBytes.v_curAtEnd dtb__525) then (B_dData_dMaybe.C_Maybe_Just (dtb__524)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1194,7 +1188,7 @@ let v_decPatComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decPat (String
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 964 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 956 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decExprComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decExpr (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__526) -> (match dtb__526 with
   | { B_dData_dPair.f_Pair_first = dtb__527; B_dData_dPair.f_Pair_second = dtb__528 } -> (if (Base_dBytes.v_curAtEnd dtb__528) then (B_dData_dMaybe.C_Maybe_Just (dtb__527)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1204,7 +1198,7 @@ let v_decExprComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decExpr (Stri
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 971 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 963 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decDeclComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDecl (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__529) -> (match dtb__529 with
   | { B_dData_dPair.f_Pair_first = dtb__530; B_dData_dPair.f_Pair_second = dtb__531 } -> (if (Base_dBytes.v_curAtEnd dtb__531) then (B_dData_dMaybe.C_Maybe_Just (dtb__530)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1214,7 +1208,7 @@ let v_decDeclComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDecl (Stri
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 978 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 970 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decQtyComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decQty (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__532) -> (match dtb__532 with
   | { B_dData_dPair.f_Pair_first = dtb__533; B_dData_dPair.f_Pair_second = dtb__534 } -> (if (Base_dBytes.v_curAtEnd dtb__534) then (B_dData_dMaybe.C_Maybe_Just (dtb__533)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1224,7 +1218,7 @@ let v_decQtyComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decQty (String
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 985 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 977 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decInterpPartComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decInterpPart (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__535) -> (match dtb__535 with
   | { B_dData_dPair.f_Pair_first = dtb__536; B_dData_dPair.f_Pair_second = dtb__537 } -> (if (Base_dBytes.v_curAtEnd dtb__537) then (B_dData_dMaybe.C_Maybe_Just (dtb__536)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1234,7 +1228,7 @@ let v_decInterpPartComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decInte
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 992 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 984 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decDoStmtComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDoStmt (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__538) -> (match dtb__538 with
   | { B_dData_dPair.f_Pair_first = dtb__539; B_dData_dPair.f_Pair_second = dtb__540 } -> (if (Base_dBytes.v_curAtEnd dtb__540) then (B_dData_dMaybe.C_Maybe_Just (dtb__539)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1244,7 +1238,7 @@ let v_decDoStmtComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDoStmt (
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 999 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 991 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decCtorComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decCtor (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__541) -> (match dtb__541 with
   | { B_dData_dPair.f_Pair_first = dtb__542; B_dData_dPair.f_Pair_second = dtb__543 } -> (if (Base_dBytes.v_curAtEnd dtb__543) then (B_dData_dMaybe.C_Maybe_Just (dtb__542)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1254,7 +1248,7 @@ let v_decCtorComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decCtor (Stri
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1006 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 998 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decFieldComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decField (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__544) -> (match dtb__544 with
   | { B_dData_dPair.f_Pair_first = dtb__545; B_dData_dPair.f_Pair_second = dtb__546 } -> (if (Base_dBytes.v_curAtEnd dtb__546) then (B_dData_dMaybe.C_Maybe_Just (dtb__545)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1264,7 +1258,7 @@ let v_decFieldComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decField (St
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1013 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1005 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decTraitParamComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decTraitParam (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__547) -> (match dtb__547 with
   | { B_dData_dPair.f_Pair_first = dtb__548; B_dData_dPair.f_Pair_second = dtb__549 } -> (if (Base_dBytes.v_curAtEnd dtb__549) then (B_dData_dMaybe.C_Maybe_Just (dtb__548)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1274,7 +1268,7 @@ let v_decTraitParamComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decTrai
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1020 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1012 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decTraitMethodComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decTraitMethod (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__550) -> (match dtb__550 with
   | { B_dData_dPair.f_Pair_first = dtb__551; B_dData_dPair.f_Pair_second = dtb__552 } -> (if (Base_dBytes.v_curAtEnd dtb__552) then (B_dData_dMaybe.C_Maybe_Just (dtb__551)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1284,7 +1278,7 @@ let v_decTraitMethodComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decTra
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1027 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1019 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decDeclsComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDecls (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__553) -> (match dtb__553 with
   | { B_dData_dPair.f_Pair_first = dtb__554; B_dData_dPair.f_Pair_second = dtb__555 } -> (if (Base_dBytes.v_curAtEnd dtb__555) then (B_dData_dMaybe.C_Maybe_Just (dtb__554)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1294,7 +1288,7 @@ let v_decDeclsComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDecls (St
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1042 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1034 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encExportItem = (fun (mc0 : Frontend_dAst.t_ExportItem) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_ExportItem_XNamespace (dtb__556, dtb__557, dtb__558) -> ((Base_dBytes.v_encTag 4) ((Base_dBytes.v_encStr dtb__556) (((Base_dBytes.v_encMaybe Base_dBytes.v_encStr) dtb__557) mc1)))
   | Frontend_dAst.C_ExportItem_XModule (dtb__559, dtb__560) -> ((Base_dBytes.v_encTag 3) ((Base_dBytes.v_encStr dtb__559) mc1))
@@ -1304,7 +1298,7 @@ let v_encExportItem = (fun (mc0 : Frontend_dAst.t_ExportItem) (mc1 : string B_dD
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1049 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1041 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encExportMembers = (fun (mc0 : Frontend_dAst.t_ExportMembers) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_ExportMembers_EMOnly (dtb__568) -> ((Base_dBytes.v_encTag 2) (((Base_dBytes.v_encList Base_dBytes.v_encStr) dtb__568) mc1))
   | Frontend_dAst.C_ExportMembers_EMAll -> ((Base_dBytes.v_encTag 1) mc1)
@@ -1312,14 +1306,14 @@ let v_encExportMembers = (fun (mc0 : Frontend_dAst.t_ExportMembers) (mc1 : strin
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1054 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1046 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encExportSpec = (fun (mc0 : Frontend_dAst.t_ExportSpec) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_ExportSpec_ESType (dtb__569, dtb__570, dtb__571) -> ((Base_dBytes.v_encTag 1) ((Base_dBytes.v_encStr dtb__569) ((v_encExportMembers dtb__570) mc1)))
   | Frontend_dAst.C_ExportSpec_ESValue (dtb__572, dtb__573) -> ((Base_dBytes.v_encTag 0) ((Base_dBytes.v_encStr dtb__572) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1058 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1050 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encOpacity = (fun (mc0 : Frontend_dAst.t_Opacity) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_Opacity_OpacityAbstract -> ((Base_dBytes.v_encTag 2) mc1)
   | Frontend_dAst.C_Opacity_OpacityTransparent -> ((Base_dBytes.v_encTag 1) mc1)
@@ -1327,49 +1321,49 @@ let v_encOpacity = (fun (mc0 : Frontend_dAst.t_Opacity) (mc1 : string B_dData_dL
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1063 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1055 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encOpacitySpec = (fun (o : Frontend_dAst.t_OpacitySpec) (acc : string B_dData_dList.t_List) -> ((Base_dBytes.v_encStr (o).Frontend_dAst.f_OpacitySpec_opacityName) ((v_encOpacity (o).Frontend_dAst.f_OpacitySpec_opacityKind) acc)))
 
-# 1067 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1059 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encModDecl = (fun (m : Frontend_dAst.t_ModDecl) (acc : string B_dData_dList.t_List) -> ((Base_dBytes.v_encStr (m).Frontend_dAst.f_ModDecl_modDeclName) ((Base_dBytes.v_encBool (m).Frontend_dAst.f_ModDecl_modDeclHasExportList) (((Base_dBytes.v_encList v_encExportItem) (m).Frontend_dAst.f_ModDecl_modDeclExportItems) (((Base_dBytes.v_encList v_encExportSpec) (m).Frontend_dAst.f_ModDecl_modDeclExports) (((Base_dBytes.v_encList v_encExportItem) (m).Frontend_dAst.f_ModDecl_modDeclReexports) (((Base_dBytes.v_encList v_encOpacitySpec) (m).Frontend_dAst.f_ModDecl_modDeclOpacity) acc)))))))
 
-# 1085 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1077 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encImport = (fun (i : Frontend_dAst.t_Import) (acc : string B_dData_dList.t_List) -> ((Base_dBytes.v_encStr (i).Frontend_dAst.f_Import_importName) ((Base_dBytes.v_encBool (i).Frontend_dAst.f_Import_importIsQualified) (((Base_dBytes.v_encMaybe Base_dBytes.v_encStr) (i).Frontend_dAst.f_Import_importAlias) acc))))
 
-# 1090 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1082 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encFixity = (fun (f : Frontend_dAst.t_FixityDecl) (acc : string B_dData_dList.t_List) -> ((Base_dBytes.v_encStr (f).Frontend_dAst.f_FixityDecl_fixityOp) ((Base_dBytes.v_encInt (f).Frontend_dAst.f_FixityDecl_fixityLevel) ((Base_dBytes.v_encInt (f).Frontend_dAst.f_FixityDecl_fixityAssoc) acc))))
 
-# 1074 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1066 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encSourceFile = (fun (f : Frontend_dAst.t_SourceFile) (acc : string B_dData_dList.t_List) -> (((Base_dBytes.v_encMaybe v_encModDecl) (f).Frontend_dAst.f_SourceFile_sourceFileModDecl) (((Base_dBytes.v_encList v_encImport) (f).Frontend_dAst.f_SourceFile_sourceFileImports) (((Base_dBytes.v_encList v_encFixity) (f).Frontend_dAst.f_SourceFile_sourceFileFixities) (((Base_dBytes.v_encList v_encDecl) (f).Frontend_dAst.f_SourceFile_sourceFileDecls) (((Base_dBytes.v_encList v_encExportSpec) (f).Frontend_dAst.f_SourceFile_sourceFileExports) (((Base_dBytes.v_encList v_encExportItem) (f).Frontend_dAst.f_SourceFile_sourceFileReexports) (((Base_dBytes.v_encList v_encOpacitySpec) (f).Frontend_dAst.f_SourceFile_sourceFileOpacity) acc))))))))
 
-# 1095 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1087 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decExportItem = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dBytes.v_thenPair ((Base_dBytes.v_decTag fuel) c)) (fun (tag : int) (b1 : Base_dBytes.t_Cur) -> (if (tag = 0) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_ExportItem_XBare (n, Frontend_dAst.v_noNodeRef)); B_dData_dPair.f_Pair_second = b2 })))) else (if (tag = 1) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_ExportItem_XTypeAll (n, Frontend_dAst.v_noNodeRef)); B_dData_dPair.f_Pair_second = b2 })))) else (if (tag = 2) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Base_dBytes.v_decStr) (fuel - 1)) b2)) (fun (ms : string B_dData_dList.t_List) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_ExportItem_XTypeSome (n, ms, Frontend_dAst.v_noNodeRef)); B_dData_dPair.f_Pair_second = b3 })))))) else (if (tag = 3) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_ExportItem_XModule (n, Frontend_dAst.v_noNodeRef)); B_dData_dPair.f_Pair_second = b2 })))) else (if (tag = 4) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decMaybe Base_dBytes.v_decStr) (fuel - 1)) b2)) (fun (alias : string B_dData_dMaybe.t_Maybe) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_ExportItem_XNamespace (n, alias, Frontend_dAst.v_noNodeRef)); B_dData_dPair.f_Pair_second = b3 })))))) else B_dData_dMaybe.C_Maybe_Nothing)))))))))
 
-# 1111 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1103 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decExportMembers = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dBytes.v_thenPair ((Base_dBytes.v_decTag fuel) c)) (fun (tag : int) (b1 : Base_dBytes.t_Cur) -> (if (tag = 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Frontend_dAst.C_ExportMembers_EMNone; B_dData_dPair.f_Pair_second = b1 })) else (if (tag = 1) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Frontend_dAst.C_ExportMembers_EMAll; B_dData_dPair.f_Pair_second = b1 })) else (if (tag = 2) then ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Base_dBytes.v_decStr) (fuel - 1)) b1)) (fun (ms : string B_dData_dList.t_List) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_ExportMembers_EMOnly (ms)); B_dData_dPair.f_Pair_second = b2 })))) else B_dData_dMaybe.C_Maybe_Nothing)))))))
 
-# 1125 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1117 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decExportSpec = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dBytes.v_thenPair ((Base_dBytes.v_decTag fuel) c)) (fun (tag : int) (b1 : Base_dBytes.t_Cur) -> (if (tag = 0) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_ExportSpec_ESValue (n, v_noSpan)); B_dData_dPair.f_Pair_second = b2 })))) else (if (tag = 1) then ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((v_decExportMembers (fuel - 1)) b2)) (fun (ms : Frontend_dAst.t_ExportMembers) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_ExportSpec_ESType (n, ms, v_noSpan)); B_dData_dPair.f_Pair_second = b3 })))))) else B_dData_dMaybe.C_Maybe_Nothing))))))
 
-# 1138 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1130 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decOpacity = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dBytes.v_thenPair ((Base_dBytes.v_decTag fuel) c)) (fun (tag : int) (b1 : Base_dBytes.t_Cur) -> (if (tag = 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Frontend_dAst.C_Opacity_OpacityOpaque; B_dData_dPair.f_Pair_second = b1 })) else (if (tag = 1) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Frontend_dAst.C_Opacity_OpacityTransparent; B_dData_dPair.f_Pair_second = b1 })) else (if (tag = 2) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Frontend_dAst.C_Opacity_OpacityAbstract; B_dData_dPair.f_Pair_second = b1 })) else B_dData_dMaybe.C_Maybe_Nothing)))))))
 
-# 1152 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1144 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decOpacitySpec = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((v_decOpacity (fuel - 1)) b1)) (fun (kind : Frontend_dAst.t_Opacity) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Frontend_dAst.f_OpacitySpec_opacityName = name; Frontend_dAst.f_OpacitySpec_opacityKind = kind; Frontend_dAst.f_OpacitySpec_opacitySpan = v_noSpan }; B_dData_dPair.f_Pair_second = b2 })))))))
 
-# 1159 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1151 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decModDecl = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decBool (fuel - 1)) b1)) (fun (hasList : bool) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decExportItem) (fuel - 1)) b2)) (fun (items : Frontend_dAst.t_ExportItem B_dData_dList.t_List) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decExportSpec) (fuel - 1)) b3)) (fun (exports : Frontend_dAst.t_ExportSpec B_dData_dList.t_List) (b4 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decExportItem) (fuel - 1)) b4)) (fun (reexports : Frontend_dAst.t_ExportItem B_dData_dList.t_List) (b5 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decOpacitySpec) (fuel - 1)) b5)) (fun (opacity : Frontend_dAst.t_OpacitySpec B_dData_dList.t_List) (b6 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Frontend_dAst.f_ModDecl_modDeclName = name; Frontend_dAst.f_ModDecl_modDeclHasExportList = hasList; Frontend_dAst.f_ModDecl_modDeclExportItems = items; Frontend_dAst.f_ModDecl_modDeclExports = exports; Frontend_dAst.f_ModDecl_modDeclReexports = reexports; Frontend_dAst.f_ModDecl_modDeclOpacity = opacity; Frontend_dAst.f_ModDecl_modDeclRef = Frontend_dAst.v_noNodeRef }; B_dData_dPair.f_Pair_second = b6 })))))))))))))))
 
-# 1166 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1158 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decImport = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decBool (fuel - 1)) b1)) (fun (qual : bool) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decMaybe Base_dBytes.v_decStr) (fuel - 1)) b2)) (fun (alias : string B_dData_dMaybe.t_Maybe) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Frontend_dAst.f_Import_importName = name; Frontend_dAst.f_Import_importIsQualified = qual; Frontend_dAst.f_Import_importAlias = alias; Frontend_dAst.f_Import_importRef = Frontend_dAst.v_noNodeRef }; B_dData_dPair.f_Pair_second = b3 })))))))))
 
-# 1173 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1165 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decFixity = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) c)) (fun (op : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decInt (fuel - 1)) b1)) (fun (level : int) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decInt (fuel - 1)) b2)) (fun (assoc : int) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Frontend_dAst.f_FixityDecl_fixityOp = op; Frontend_dAst.f_FixityDecl_fixityLevel = level; Frontend_dAst.f_FixityDecl_fixityAssoc = assoc; Frontend_dAst.f_FixityDecl_fixityRef = Frontend_dAst.v_noNodeRef }; B_dData_dPair.f_Pair_second = b3 })))))))))
 
-# 1186 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1178 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decSourceFileGo = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decMaybe v_decModDecl) (fuel - 1)) c)) (fun (modDecl : Frontend_dAst.t_ModDecl B_dData_dMaybe.t_Maybe) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decImport) (fuel - 1)) b1)) (fun (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decFixity) (fuel - 1)) b2)) (fun (fixities : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decDecl) (fuel - 1)) b3)) (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) (b4 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decExportSpec) (fuel - 1)) b4)) (fun (exports : Frontend_dAst.t_ExportSpec B_dData_dList.t_List) (b5 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decExportItem) (fuel - 1)) b5)) (fun (reexports : Frontend_dAst.t_ExportItem B_dData_dList.t_List) (b6 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decOpacitySpec) (fuel - 1)) b6)) (fun (opacity : Frontend_dAst.t_OpacitySpec B_dData_dList.t_List) (b7 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Frontend_dAst.f_SourceFile_sourceFileModDecl = modDecl; Frontend_dAst.f_SourceFile_sourceFileImports = imports; Frontend_dAst.f_SourceFile_sourceFileFixities = fixities; Frontend_dAst.f_SourceFile_sourceFileDecls = decls; Frontend_dAst.f_SourceFile_sourceFileExports = exports; Frontend_dAst.f_SourceFile_sourceFileReexports = reexports; Frontend_dAst.f_SourceFile_sourceFileOpacity = opacity }; B_dData_dPair.f_Pair_second = b7 })))))))))))))))))
 
-# 1180 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1172 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decSourceFileComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decSourceFileGo (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__574) -> (match dtb__574 with
   | { B_dData_dPair.f_Pair_first = dtb__575; B_dData_dPair.f_Pair_second = dtb__576 } -> (if (Base_dBytes.v_curAtEnd dtb__576) then (B_dData_dMaybe.C_Maybe_Just (dtb__575)) else B_dData_dMaybe.C_Maybe_Nothing)

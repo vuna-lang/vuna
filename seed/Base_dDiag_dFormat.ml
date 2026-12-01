@@ -228,28 +228,28 @@ let v_localizedMessage = (fun (lang : string) (d : Base_dDiag.t_Diagnostic) -> (
 # 267 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_headerOf = (fun (lang : string) (d : Base_dDiag.t_Diagnostic) -> (let msg = ((v_localizedMessage lang) d) in (if ((d).Base_dDiag.f_Diagnostic_diagCode = "") then (String.concat "" [(v_severityName (d).Base_dDiag.f_Diagnostic_diagSeverity); ": "; msg]) else (String.concat "" [(v_severityName (d).Base_dDiag.f_Diagnostic_diagSeverity); "["; (d).Base_dDiag.f_Diagnostic_diagCode; "]: "; msg]))))
 
-# 317 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 318 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_hexDigit = (fun (n : int) -> (if (n < 10) then (((B_dData_dString.v_substring (bi_natFromInt n)) 1) "0123456789abcdef") else (((B_dData_dString.v_substring (bi_natFromInt n)) 1) "0123456789abcdef")))
 
-# 310 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 311 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_hex2 = (fun (n : int) -> (let hi = (if 16 = 0 then failwith "division by zero" else n / 16) in (let lo = (n - (hi * 16)) in ((v_hexDigit hi) ^ (v_hexDigit lo)))))
 
-# 302 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 303 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonEscapeChar = (fun (mc0 : int) -> (if (mc0 = 34) then "\\\"" else (if (mc0 = 92) then "\\\\" else (if (mc0 = 10) then "\\n" else (if (mc0 = 13) then "\\r" else (if (mc0 = 9) then "\\t" else (if (mc0 < 32) then ("\\u00" ^ (v_hex2 mc0)) else (B_dData_dList.dtp_pack (B_dData_dList.C_List__x58__x58_ (mc0, B_dData_dList.C_List_Nil))))))))))
 
-# 324 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 325 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonEscape = (fun (s : string) -> ((B_dData_dString.v_join "") ((B_dData_dList.v_map v_jsonEscapeChar) (B_dData_dList.dtp_unpack s))))
 
-# 327 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 328 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonStr = (fun (s : string) -> (String.concat "" ["\""; (v_jsonEscape s); "\""]))
 
-# 330 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 331 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonPos = (fun (line : int) (col : int) -> (String.concat "" ["{\"line\":"; (string_of_int line); ",\"column\":"; (string_of_int col); "}"]))
 
-# 333 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 334 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonSpan = (fun (sp : Base_dSource.t_Span) -> (String.concat "" ["{\"file\":"; (v_jsonStr (sp).Base_dSource.f_Span_spanFile); ",\"start\":"; ((v_jsonPos (sp).Base_dSource.f_Span_spanStartLine) (sp).Base_dSource.f_Span_spanStartCol); ",\"end\":"; ((v_jsonPos (sp).Base_dSource.f_Span_spanEndLine) (sp).Base_dSource.f_Span_spanEndCol); "}"]))
 
-# 341 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 342 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_styleName = (fun (mc0 : Base_dDiag.t_LabelStyle) -> (match mc0 with
   | Base_dDiag.C_LabelStyle_LabelContext -> "context"
   | Base_dDiag.C_LabelStyle_LabelSecondary -> "secondary"
@@ -257,30 +257,30 @@ let v_styleName = (fun (mc0 : Base_dDiag.t_LabelStyle) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 346 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 347 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_maybeJsonSpan = (fun (mc0 : Base_dSource.t_Span B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__42) -> (v_jsonSpan dtb__42)
   | B_dData_dMaybe.C_Maybe_Nothing -> "null"
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 337 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 338 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonLabel = (fun (mc0 : Base_dDiag.t_Label) -> (match mc0 with
   | { Base_dDiag.f_Label_labelSpan = dtb__43; Base_dDiag.f_Label_labelText = dtb__44; Base_dDiag.f_Label_labelStyle = dtb__45; Base_dDiag.f_Label_labelProvenance = dtb__46 } -> (String.concat "" ["{\"span\":"; (v_maybeJsonSpan dtb__43); ",\"style\":"; (v_jsonStr (v_styleName dtb__45)); ",\"text\":"; (v_jsonStr dtb__44); ",\"provenance\":"; (v_maybeJsonSpan dtb__46); "}"])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 354 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 355 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_maybeJsonString = (fun (mc0 : string B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__47) -> (v_jsonStr dtb__47)
   | B_dData_dMaybe.C_Maybe_Nothing -> "null"
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 350 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 351 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonCandidate = (fun (c : Base_dDiag.t_Candidate) -> (String.concat "" ["{\"text\":"; (v_jsonStr (c).Base_dDiag.f_Candidate_candidateText); ",\"span\":"; (v_maybeJsonSpan (c).Base_dDiag.f_Candidate_candidateSpan); ",\"reason\":"; (v_maybeJsonString (c).Base_dDiag.f_Candidate_candidateReason); "}"]))
 
-# 358 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 359 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonField = (fun (mc0 : Base_dDiag.t_DiagField) -> (match mc0 with
   | Base_dDiag.C_DiagField_FieldNote (dtb__48) -> (String.concat "" ["{\"kind\":\"note\",\"value\":"; (v_jsonStr dtb__48); "}"])
   | Base_dDiag.C_DiagField_FieldSpan (dtb__49, dtb__50) -> (String.concat "" ["{\"kind\":\"span\",\"name\":"; (v_jsonStr dtb__49); ",\"value\":"; (v_jsonSpan dtb__50); "}"])
@@ -295,43 +295,43 @@ let v_jsonField = (fun (mc0 : Base_dDiag.t_DiagField) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 374 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 375 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonDiagEdit = (fun (e : Base_dDiag.t_DiagEdit) -> (String.concat "" ["{\"span\":"; (v_jsonSpan (e).Base_dDiag.f_DiagEdit_editSpan); ",\"newText\":"; (v_jsonStr (e).Base_dDiag.f_DiagEdit_editNewText); "}"]))
 
-# 377 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 378 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonSuggestion = (fun (s : Base_dDiag.t_Suggestion) -> (String.concat "" ["{\"title\":"; (v_jsonStr (s).Base_dDiag.f_Suggestion_suggestionTitle); ",\"applicability\":"; (v_jsonStr (v_applicabilityName (s).Base_dDiag.f_Suggestion_suggestionApplicability)); ",\"edits\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_jsonDiagEdit) (s).Base_dDiag.f_Suggestion_suggestionEdits)); "]}"]))
 
-# 384 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 385 "Vuna/Compiler/Base/Diag/Format.vuna"
 let rec v_jsonTraceFuel = (fun (fuel : int) (t : Base_dDiag.t_TraceFrame) -> (if (fuel <= 0) then "{\"phase\":\"truncated\"}" else (String.concat "" ["{\"phase\":"; (v_jsonStr (v_phaseName (t).Base_dDiag.f_TraceFrame_tracePhase)); ",\"text\":"; (v_jsonStr (t).Base_dDiag.f_TraceFrame_traceText); ",\"span\":"; (v_maybeJsonSpan (t).Base_dDiag.f_TraceFrame_traceSpan); ",\"children\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map (v_jsonTraceFuel (fuel - 1))) (t).Base_dDiag.f_TraceFrame_traceChildren)); "]}"])))
 
-# 381 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 382 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonTrace = (fun (t : Base_dDiag.t_TraceFrame) -> ((v_jsonTraceFuel 64) t))
 
-# 391 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 392 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonIce = (fun (i : Base_dDiag.t_IceInfo) -> (String.concat "" ["{\"phase\":"; (v_jsonStr (v_phaseName (i).Base_dDiag.f_IceInfo_icePhase)); ",\"function\":"; (v_jsonStr (i).Base_dDiag.f_IceInfo_iceFunction); ",\"invariant\":"; (v_jsonStr (i).Base_dDiag.f_IceInfo_iceInvariant); ",\"fingerprint\":"; (v_jsonStr (i).Base_dDiag.f_IceInfo_iceFingerprint); ",\"hint\":"; (v_jsonStr (i).Base_dDiag.f_IceInfo_iceHint); "}"]))
 
-# 395 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 396 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_maybeJsonIce = (fun (mc0 : Base_dDiag.t_IceInfo B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__61) -> (v_jsonIce dtb__61)
   | B_dData_dMaybe.C_Maybe_Nothing -> "null"
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 403 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 404 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_maybeParent = (fun (mc0 : int B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__62) -> (string_of_int dtb__62)
   | B_dData_dMaybe.C_Maybe_Nothing -> "null"
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 399 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 400 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_originJson = (fun (mc0 : Base_dDiag.t_Origin) -> (match mc0 with
   | Base_dDiag.C_Origin_OriginCascade (dtb__63) -> (String.concat "" ["{\"kind\":\"cascade\",\"parent\":"; (v_maybeParent dtb__63); "}"])
   | Base_dDiag.C_Origin_OriginDirect -> "{\"kind\":\"direct\"}"
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 408 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 409 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_absentName = (fun (mc0 : Base_dDiag.t_NoSourceReason) -> (match mc0 with
   | Base_dDiag.C_NoSourceReason_NsInternal -> "internal"
   | Base_dDiag.C_NoSourceReason_NsPackageGraph -> "package-graph"
@@ -340,17 +340,17 @@ let v_absentName = (fun (mc0 : Base_dDiag.t_NoSourceReason) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 414 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 415 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonAbsent = (fun (mc0 : Base_dDiag.t_NoSourceReason B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__64) -> (",\"absent\":" ^ (v_jsonStr (v_absentName dtb__64)))
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 439 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 440 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonSource = (fun (s : t_SourceRef) -> (String.concat "" ["{\"file\":"; (v_jsonStr (s).f_SourceRef_srcFile); ",\"package\":"; (v_jsonStr (s).f_SourceRef_srcPackage); ",\"module\":"; (v_jsonStr (s).f_SourceRef_srcModule); ",\"relPath\":"; (v_jsonStr (s).f_SourceRef_srcRelPath); ",\"digest\":"; (v_jsonStr (s).f_SourceRef_srcDigest); "}"]))
 
-# 450 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 451 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_sarifLevel = (fun (mc0 : Base_dDiag.t_Severity) -> (match mc0 with
   | Base_dDiag.C_Severity_SevHelp -> "note"
   | Base_dDiag.C_Severity_SevNote -> "note"
@@ -359,65 +359,65 @@ let v_sarifLevel = (fun (mc0 : Base_dDiag.t_Severity) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 456 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 457 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_sarifRuleId = (fun (d : Base_dDiag.t_Diagnostic) -> (if ((d).Base_dDiag.f_Diagnostic_diagCode = "") then "vuna" else (d).Base_dDiag.f_Diagnostic_diagCode))
 
-# 459 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 460 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_sarifRegion = (fun (sp : Base_dSource.t_Span) -> (String.concat "" ["{\"startLine\":"; (string_of_int (Base_dSource.v_spanStartLine sp)); ",\"startColumn\":"; (string_of_int (Base_dSource.v_spanStartCol sp)); ",\"endLine\":"; (string_of_int (Base_dSource.v_spanEndLine sp)); ",\"endColumn\":"; (string_of_int (Base_dSource.v_spanEndCol sp)); "}"]))
 
-# 463 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 464 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_sarifLocation = (fun (file : string) (sp : Base_dSource.t_Span) -> (String.concat "" ["{\"physicalLocation\":{\"artifactLocation\":{\"uri\":"; (v_jsonStr file); "},\"region\":"; (v_sarifRegion sp); "}}"]))
 
-# 467 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 468 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_sarifRelated = (fun (_ufile : string) (l : Base_dDiag.t_Label) -> (match (l).Base_dDiag.f_Label_labelSpan with
   | B_dData_dMaybe.C_Maybe_Nothing -> (String.concat "" ["{\"message\":{\"text\":"; (v_jsonStr (l).Base_dDiag.f_Label_labelText); "}}"])
   | B_dData_dMaybe.C_Maybe_Just (dtb__65) -> (String.concat "" ["{\"message\":{\"text\":"; (v_jsonStr (l).Base_dDiag.f_Label_labelText); "},\"physicalLocation\":{\"artifactLocation\":{\"uri\":"; (v_jsonStr (Base_dSource.v_spanFile dtb__65)); "},\"region\":"; (v_sarifRegion dtb__65); "}}"])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 491 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 492 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_isPrimaryLabel = (fun (l : Base_dDiag.t_Label) -> (match (l).Base_dDiag.f_Label_labelStyle with
   | Base_dDiag.C_LabelStyle_LabelPrimary -> true
   | _ -> false
 ))
 
-# 474 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 475 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_sarifResult = (fun (d : Base_dDiag.t_Diagnostic) -> (let primary = (match (v_primarySpan (d).Base_dDiag.f_Diagnostic_diagLabels) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (String.concat "" [",\"locations\":["; ((v_sarifLocation (Base_dSource.v_spanFile dtb__66)) dtb__66); "]"])
   | _ -> failwith "DT: impossible branch"
 ) in (let related = ((B_dData_dList.v_filter (fun (l : Base_dDiag.t_Label) -> (B_dData_dBool.v_not (v_isPrimaryLabel l)))) (d).Base_dDiag.f_Diagnostic_diagLabels) in (let relJson = (if ((B_dData_dList.v_length related) = 0) then "" else (String.concat "" [",\"relatedLocations\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map (v_sarifRelated (Base_dDiag.v_diagFileOf d))) related)); "]"])) in (let notesText = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map (fun (n : string) -> ("note: " ^ ((B_dTrait_dInterp.v_interp B_dTrait_dInterp.v_Interp_uc9feaa570847b590_uString) (Obj.magic n))))) (d).Base_dDiag.f_Diagnostic_diagNotes)) in (let msg = (if (notesText = "") then (d).Base_dDiag.f_Diagnostic_diagMessage else (String.concat "" [(d).Base_dDiag.f_Diagnostic_diagMessage; "\n"; notesText])) in (String.concat "" ["{\"ruleId\":"; (v_jsonStr (v_sarifRuleId d)); ",\"level\":"; (v_jsonStr (v_sarifLevel (d).Base_dDiag.f_Diagnostic_diagSeverity)); ",\"message\":{\"text\":"; (v_jsonStr msg); "}"; primary; relJson; ",\"properties\":{\"vuna.origin\":"; (v_jsonStr (v_originName (d).Base_dDiag.f_Diagnostic_diagOrigin)); "}}"])))))))
 
-# 508 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 509 "Vuna/Compiler/Base/Diag/Format.vuna"
 let rec v_memCode = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__67, dtb__68) -> (if (mc0 = dtb__67) then true else ((v_memCode mc0) dtb__68))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 501 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 502 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_uniqueCodes = (fun (ds : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> (((B_dData_dList.v_foldl (fun (acc : string B_dData_dList.t_List) (d : Base_dDiag.t_Diagnostic) -> (if ((v_memCode (v_sarifRuleId d)) acc) then acc else ((B_dData_dList.v_append acc) (B_dData_dList.C_List__x58__x58_ ((v_sarifRuleId d), B_dData_dList.C_List_Nil)))))) B_dData_dList.C_List_Nil) ds))
 
-# 527 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 528 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_sarifLevelName = (fun (mc0 : string) -> (if (mc0 = "error") then "error" else (if (mc0 = "warning") then "warning" else "note")))
 
-# 512 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 513 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_ruleJson = (fun (code : string) -> (let desc = (match (Base_dDiagnostics.v_diagDescOf code) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__69) -> dtb__69
   | B_dData_dMaybe.C_Maybe_Nothing -> code
   | _ -> failwith "DT: impossible branch"
 ) in (let sev = (Base_dDiagnostics.v_diagSeverityOf (Base_dDiagnostics.v_codeDomain code)) in (let phase = (Base_dDiagnostics.v_diagPhaseOf (Base_dDiagnostics.v_codeDomain code)) in (let cat = (Base_dDiagnostics.v_diagCategoryOf (Base_dDiagnostics.v_codeDomain code)) in (String.concat "" ["{\"id\":"; (v_jsonStr code); ",\"shortDescription\":{\"text\":"; (v_jsonStr desc); "},\"help\":{\"text\":"; (v_jsonStr desc); "},\"defaultConfiguration\":{\"level\":"; (v_jsonStr (v_sarifLevelName sev)); "},\"properties\":{\"tags\":["; (v_jsonStr phase); ","; (v_jsonStr cat); "]}}"]))))))
 
-# 498 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 499 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_sarifRules = (fun (ds : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_ruleJson) (v_uniqueCodes ds))))
 
-# 533 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 534 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_renderSarif = (fun (ds : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> (String.concat "" ["{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"vuna\",\"version\":"; (v_jsonStr Base_dVersion.v_vunaVersion); ",\"rules\":["; (v_sarifRules ds); "]}},\"results\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_sarifResult) ds)); "]}]}"]))
 
-# 541 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 542 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_diagDescLine = (fun (_ud : Base_dDiag.t_Diagnostic) -> "")
 
-# 573 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 574 "Vuna/Compiler/Base/Diag/Format.vuna"
 let[@tail_mod_cons] rec v_callFieldsOf = (fun (mc0 : Base_dDiag.t_DiagField B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__70, dtb__71) -> (match dtb__70 with
   | Base_dDiag.C_DiagField_FieldCall (dtb__72) -> (B_dData_dList.C_List__x58__x58_ (dtb__70, (v_callFieldsOf dtb__71)))
@@ -427,33 +427,33 @@ let[@tail_mod_cons] rec v_callFieldsOf = (fun (mc0 : Base_dDiag.t_DiagField B_dD
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 580 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 581 "Vuna/Compiler/Base/Diag/Format.vuna"
 let rec v_traceLines = (fun (mc0 : int) (mc1 : Base_dDiag.t_TraceFrame B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__73, dtb__74) -> ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["  = trace["; (v_phaseName (dtb__73).Base_dDiag.f_TraceFrame_tracePhase); "]: "; (dtb__73).Base_dDiag.f_TraceFrame_traceText]), B_dData_dList.C_List_Nil))) ((v_traceLines mc0) dtb__74))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 585 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 586 "Vuna/Compiler/Base/Diag/Format.vuna"
 let rec v_indent = (fun (n : int) -> (if (n <= 0) then "" else ("  " ^ (v_indent (n - 1)))))
 
-# 588 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 589 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_suggestionLine = (fun (s : Base_dDiag.t_Suggestion) -> (String.concat "" ["  = help: "; (s).Base_dDiag.f_Suggestion_suggestionTitle; " ("; (v_applicabilityName (s).Base_dDiag.f_Suggestion_suggestionApplicability); ")"]))
 
-# 591 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 592 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_showInt = (fun (n : int) -> (string_of_int n))
 
-# 594 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 595 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_candidateTextOf = (fun (c : Base_dDiag.t_Candidate) -> (c).Base_dDiag.f_Candidate_candidateText)
 
-# 598 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 599 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_callSpanSuffix = (fun (mc0 : Base_dSource.t_Span B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__75) -> (String.concat "" [" at "; (dtb__75).Base_dSource.f_Span_spanFile; ":"; (string_of_int (dtb__75).Base_dSource.f_Span_spanStartLine)])
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 547 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 548 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_fieldLine = (fun (mc0 : Base_dDiag.t_DiagField) -> (match mc0 with
   | Base_dDiag.C_DiagField_FieldNote (dtb__76) -> ("  = note: " ^ dtb__76)
   | Base_dDiag.C_DiagField_FieldSpan (dtb__77, dtb__78) -> (String.concat "" ["  = span: "; dtb__77; " at "; (Base_dSource.v_showSpanLoc dtb__78)])
@@ -473,64 +473,64 @@ let v_renderHuman = (fun (dtb_u_u308 : string) (dtb_u_u311 : string) (dtb_u_u312
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u322) -> ((v_renderSnippet dtb_u_u308) dtb_u_u322)
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u324 = "" in (Obj.repr ((fun (dtb_u_u325 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u324))))
   | _ -> failwith "DT: impossible branch"
-)) in (let dtb_u_u326 = (dtb_u_u320 dtb_u_u319) in (let dtb_u_u334 = ((((v_renderRelated_u_udirect dtb_u_u308) dtb_u_u313) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagLabels) dtb_u_u319) in (let dtb_u_u335 = (if (dtb_u_u314 = "") then "" else ("  = note: " ^ dtb_u_u314)) in (let dtb_u_u336 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map (fun (dtb_u_u346 : string) -> ("  = note: " ^ ((B_dTrait_dInterp.v_interp B_dTrait_dInterp.v_Interp_uc9feaa570847b590_uString) (Obj.magic dtb_u_u346))))) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagNotes)) in (let dtb_u_u337 = (v_diagDescLine dtb_u_u312) in (let dtb_u_u338 = (if (((v_localizedMessage dtb_u_u311) dtb_u_u312) = (dtb_u_u312).Base_dDiag.f_Diagnostic_diagMessage) then "" else ("  = message: " ^ (dtb_u_u312).Base_dDiag.f_Diagnostic_diagMessage)) in (let dtb_u_u339 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_fieldLine) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagFields)) in (let dtb_u_u340 = ((B_dData_dString.v_join "\n") ((v_traceLines 0) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagTrace)) in (let dtb_u_u341 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_suggestionLine) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagSuggestions)) in (let dtb_u_u342 = ((B_dData_dString.v_join "\n") (B_dData_dList.C_List__x58__x58_ (((v_headerOf dtb_u_u311) dtb_u_u312), (B_dData_dList.C_List__x58__x58_ (dtb_u_u326, (B_dData_dList.C_List__x58__x58_ (dtb_u_u334, (B_dData_dList.C_List__x58__x58_ (dtb_u_u335, (B_dData_dList.C_List__x58__x58_ (dtb_u_u338, (B_dData_dList.C_List__x58__x58_ (dtb_u_u336, (B_dData_dList.C_List__x58__x58_ (dtb_u_u339, (B_dData_dList.C_List__x58__x58_ (dtb_u_u340, (B_dData_dList.C_List__x58__x58_ (dtb_u_u341, (B_dData_dList.C_List__x58__x58_ (dtb_u_u337, B_dData_dList.C_List_Nil))))))))))))))))))))) in (let dtb_u_u344 = (B_dData_dString.v_trim dtb_u_u342) in dtb_u_u344))))))))))))))))))
+)) in (let dtb_u_u326 = (dtb_u_u320 dtb_u_u319) in (let dtb_u_u334 = ((((v_renderRelated_u_udirect dtb_u_u308) dtb_u_u313) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagLabels) dtb_u_u319) in (let dtb_u_u335 = (if (dtb_u_u314 = "") then "" else ("  = note: " ^ dtb_u_u314)) in (let dtb_u_u336 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map (fun (dtb_u_u347 : string) -> ("  = note: " ^ ((B_dTrait_dInterp.v_interp B_dTrait_dInterp.v_Interp_uc9feaa570847b590_uString) (Obj.magic dtb_u_u347))))) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagNotes)) in (let dtb_u_u337 = (v_diagDescLine dtb_u_u312) in (let dtb_u_u338 = (if (((v_localizedMessage dtb_u_u311) dtb_u_u312) = (dtb_u_u312).Base_dDiag.f_Diagnostic_diagMessage) then "" else ("  = message: " ^ (dtb_u_u312).Base_dDiag.f_Diagnostic_diagMessage)) in (let dtb_u_u339 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_fieldLine) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagFields)) in (let dtb_u_u340 = ((B_dData_dString.v_join "\n") ((v_traceLines 0) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagTrace)) in (let dtb_u_u341 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_suggestionLine) (dtb_u_u312).Base_dDiag.f_Diagnostic_diagSuggestions)) in (let dtb_u_u342 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_filter (fun (dtb_u_u346 : string) -> (dtb_u_u346 <> ""))) (B_dData_dList.C_List__x58__x58_ (((v_headerOf dtb_u_u311) dtb_u_u312), (B_dData_dList.C_List__x58__x58_ (dtb_u_u326, (B_dData_dList.C_List__x58__x58_ (dtb_u_u334, (B_dData_dList.C_List__x58__x58_ (dtb_u_u335, (B_dData_dList.C_List__x58__x58_ (dtb_u_u338, (B_dData_dList.C_List__x58__x58_ (dtb_u_u336, (B_dData_dList.C_List__x58__x58_ (dtb_u_u339, (B_dData_dList.C_List__x58__x58_ (dtb_u_u340, (B_dData_dList.C_List__x58__x58_ (dtb_u_u341, (B_dData_dList.C_List__x58__x58_ (dtb_u_u337, B_dData_dList.C_List_Nil)))))))))))))))))))))) in (let dtb_u_u344 = (B_dData_dString.v_trim dtb_u_u342) in dtb_u_u344))))))))))))))))))
 
 # 277 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_renderHuman_u_udirect = (fun (nFs : string) (lang : string) (d : Base_dDiag.t_Diagnostic) _u_ueffTok -> (let dtb_u_u313 = (v_primarySpan (d).Base_dDiag.f_Diagnostic_diagLabels) in (let dtb_u_u314 = (v_primaryText (d).Base_dDiag.f_Diagnostic_diagLabels) in (let dtb_u_u320 = Obj.obj ((match dtb_u_u313 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u322) -> ((v_renderSnippet nFs) dtb_u_u322)
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u324 = "" in (Obj.repr ((fun (dtb_u_u325 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u324))))
   | _ -> failwith "DT: impossible branch"
-)) in (let dtb_u_u326 = (dtb_u_u320 _u_ueffTok) in (let dtb_u_u334 = ((((v_renderRelated_u_udirect nFs) dtb_u_u313) (d).Base_dDiag.f_Diagnostic_diagLabels) _u_ueffTok) in (let dtb_u_u335 = (if (dtb_u_u314 = "") then "" else ("  = note: " ^ dtb_u_u314)) in (let dtb_u_u336 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map (fun (dtb_u_u346 : string) -> ("  = note: " ^ ((B_dTrait_dInterp.v_interp B_dTrait_dInterp.v_Interp_uc9feaa570847b590_uString) (Obj.magic dtb_u_u346))))) (d).Base_dDiag.f_Diagnostic_diagNotes)) in (let dtb_u_u337 = (v_diagDescLine d) in (let dtb_u_u338 = (if (((v_localizedMessage lang) d) = (d).Base_dDiag.f_Diagnostic_diagMessage) then "" else ("  = message: " ^ (d).Base_dDiag.f_Diagnostic_diagMessage)) in (let dtb_u_u339 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_fieldLine) (d).Base_dDiag.f_Diagnostic_diagFields)) in (let dtb_u_u340 = ((B_dData_dString.v_join "\n") ((v_traceLines 0) (d).Base_dDiag.f_Diagnostic_diagTrace)) in (let dtb_u_u341 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_suggestionLine) (d).Base_dDiag.f_Diagnostic_diagSuggestions)) in (let dtb_u_u342 = ((B_dData_dString.v_join "\n") (B_dData_dList.C_List__x58__x58_ (((v_headerOf lang) d), (B_dData_dList.C_List__x58__x58_ (dtb_u_u326, (B_dData_dList.C_List__x58__x58_ (dtb_u_u334, (B_dData_dList.C_List__x58__x58_ (dtb_u_u335, (B_dData_dList.C_List__x58__x58_ (dtb_u_u338, (B_dData_dList.C_List__x58__x58_ (dtb_u_u336, (B_dData_dList.C_List__x58__x58_ (dtb_u_u339, (B_dData_dList.C_List__x58__x58_ (dtb_u_u340, (B_dData_dList.C_List__x58__x58_ (dtb_u_u341, (B_dData_dList.C_List__x58__x58_ (dtb_u_u337, B_dData_dList.C_List_Nil))))))))))))))))))))) in (let dtb_u_u344 = (B_dData_dString.v_trim dtb_u_u342) in dtb_u_u344)))))))))))))))
+)) in (let dtb_u_u326 = (dtb_u_u320 _u_ueffTok) in (let dtb_u_u334 = ((((v_renderRelated_u_udirect nFs) dtb_u_u313) (d).Base_dDiag.f_Diagnostic_diagLabels) _u_ueffTok) in (let dtb_u_u335 = (if (dtb_u_u314 = "") then "" else ("  = note: " ^ dtb_u_u314)) in (let dtb_u_u336 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map (fun (dtb_u_u347 : string) -> ("  = note: " ^ ((B_dTrait_dInterp.v_interp B_dTrait_dInterp.v_Interp_uc9feaa570847b590_uString) (Obj.magic dtb_u_u347))))) (d).Base_dDiag.f_Diagnostic_diagNotes)) in (let dtb_u_u337 = (v_diagDescLine d) in (let dtb_u_u338 = (if (((v_localizedMessage lang) d) = (d).Base_dDiag.f_Diagnostic_diagMessage) then "" else ("  = message: " ^ (d).Base_dDiag.f_Diagnostic_diagMessage)) in (let dtb_u_u339 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_fieldLine) (d).Base_dDiag.f_Diagnostic_diagFields)) in (let dtb_u_u340 = ((B_dData_dString.v_join "\n") ((v_traceLines 0) (d).Base_dDiag.f_Diagnostic_diagTrace)) in (let dtb_u_u341 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_suggestionLine) (d).Base_dDiag.f_Diagnostic_diagSuggestions)) in (let dtb_u_u342 = ((B_dData_dString.v_join "\n") ((B_dData_dList.v_filter (fun (dtb_u_u346 : string) -> (dtb_u_u346 <> ""))) (B_dData_dList.C_List__x58__x58_ (((v_headerOf lang) d), (B_dData_dList.C_List__x58__x58_ (dtb_u_u326, (B_dData_dList.C_List__x58__x58_ (dtb_u_u334, (B_dData_dList.C_List__x58__x58_ (dtb_u_u335, (B_dData_dList.C_List__x58__x58_ (dtb_u_u338, (B_dData_dList.C_List__x58__x58_ (dtb_u_u336, (B_dData_dList.C_List__x58__x58_ (dtb_u_u339, (B_dData_dList.C_List__x58__x58_ (dtb_u_u340, (B_dData_dList.C_List__x58__x58_ (dtb_u_u341, (B_dData_dList.C_List__x58__x58_ (dtb_u_u337, B_dData_dList.C_List_Nil)))))))))))))))))))))) in (let dtb_u_u344 = (B_dData_dString.v_trim dtb_u_u342) in dtb_u_u344)))))))))))))))
 
-# 563 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 564 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_callFieldBlock = (fun (ds : Base_dDiag.t_DiagField B_dData_dList.t_List) -> ((B_dData_dString.v_join "\n") ((B_dData_dList.v_map v_fieldLine) (v_callFieldsOf ds))))
 
-# 567 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 568 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_callFieldSuffix = (fun (ds : Base_dDiag.t_DiagField B_dData_dList.t_List) -> (match (v_callFieldsOf ds) with
   | B_dData_dList.C_List_Nil -> ""
   | _ -> ("\n" ^ (v_callFieldBlock ds))
 ))
 
-# 602 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 603 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_localizedJsonField = (fun (lang : string) (d : Base_dDiag.t_Diagnostic) -> (let lm = ((v_localizedMessage lang) d) in (if (lm = (d).Base_dDiag.f_Diagnostic_diagMessage) then "" else (",\"localizedMessage\":" ^ (v_jsonStr lm)))))
 
-# 418 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 419 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonDiag = (fun (lang : string) (d : Base_dDiag.t_Diagnostic) -> ((B_dData_dString.v_join "") (B_dData_dList.C_List__x58__x58_ (("{\"code\":" ^ (v_jsonStr (d).Base_dDiag.f_Diagnostic_diagCode)), (B_dData_dList.C_List__x58__x58_ ((",\"severity\":" ^ (v_jsonStr (v_severityName (d).Base_dDiag.f_Diagnostic_diagSeverity))), (B_dData_dList.C_List__x58__x58_ ((",\"phase\":" ^ (v_jsonStr (v_phaseName (d).Base_dDiag.f_Diagnostic_diagPhase))), (B_dData_dList.C_List__x58__x58_ ((",\"category\":" ^ (v_jsonStr (v_categoryName (d).Base_dDiag.f_Diagnostic_diagCategory))), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [",\"message\":"; (v_jsonStr (d).Base_dDiag.f_Diagnostic_diagMessage); ((v_localizedJsonField lang) d)]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [",\"labels\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_jsonLabel) (d).Base_dDiag.f_Diagnostic_diagLabels)); "]"]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [",\"fields\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_jsonField) (d).Base_dDiag.f_Diagnostic_diagFields)); "]"]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [",\"trace\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_jsonTrace) (d).Base_dDiag.f_Diagnostic_diagTrace)); "]"]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [",\"notes\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_jsonStr) (d).Base_dDiag.f_Diagnostic_diagNotes)); "]"]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [",\"suggestions\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_jsonSuggestion) (d).Base_dDiag.f_Diagnostic_diagSuggestions)); "]"]), (B_dData_dList.C_List__x58__x58_ ((",\"origin\":" ^ (v_originJson (d).Base_dDiag.f_Diagnostic_diagOrigin)), (B_dData_dList.C_List__x58__x58_ ((",\"internal\":" ^ (if (d).Base_dDiag.f_Diagnostic_diagInternal then "true" else "false")), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [",\"ice\":"; (v_maybeJsonIce (d).Base_dDiag.f_Diagnostic_diagIce); (v_jsonAbsent (d).Base_dDiag.f_Diagnostic_diagAbsent); "}"]), B_dData_dList.C_List_Nil))))))))))))))))))))))))))))
 
-# 424 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 425 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_renderJson = (fun (lang : string) (d : Base_dDiag.t_Diagnostic) -> ((v_jsonDiag lang) d))
 
-# 427 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 428 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_renderJsonList = (fun (lang : string) (ds : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> (String.concat "" ["{\"version\":1,\"tool\":\"vuna\",\"diagnostics\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map (v_jsonDiag lang)) ds)); "]}"]))
 
-# 443 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 444 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_renderJsonListWithSources = (fun (lang : string) (ds : Base_dDiag.t_Diagnostic B_dData_dList.t_List) (sources : t_SourceRef B_dData_dList.t_List) -> (String.concat "" ["{\"version\":1,\"tool\":\"vuna\",\"sources\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map v_jsonSource) sources)); "],\"diagnostics\":["; ((B_dData_dString.v_join ",") ((B_dData_dList.v_map (v_jsonDiag lang)) ds)); "]}"]))
 
-# 432 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 433 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_srcFile = (fun (p : t_SourceRef) -> (match p with
   | { f_SourceRef_srcFile = dtb__94; f_SourceRef_srcDigest = dtb__95; f_SourceRef_srcPackage = dtb__96; f_SourceRef_srcModule = dtb__97; f_SourceRef_srcRelPath = dtb__98 } -> dtb__94
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 433 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 434 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_srcDigest = (fun (p : t_SourceRef) -> (match p with
   | { f_SourceRef_srcFile = dtb__99; f_SourceRef_srcDigest = dtb__100; f_SourceRef_srcPackage = dtb__101; f_SourceRef_srcModule = dtb__102; f_SourceRef_srcRelPath = dtb__103 } -> dtb__100
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 434 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 435 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_srcPackage = (fun (p : t_SourceRef) -> (match p with
   | { f_SourceRef_srcFile = dtb__104; f_SourceRef_srcDigest = dtb__105; f_SourceRef_srcPackage = dtb__106; f_SourceRef_srcModule = dtb__107; f_SourceRef_srcRelPath = dtb__108 } -> dtb__106
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 435 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 436 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_srcModule = (fun (p : t_SourceRef) -> (match p with
   | { f_SourceRef_srcFile = dtb__109; f_SourceRef_srcDigest = dtb__110; f_SourceRef_srcPackage = dtb__111; f_SourceRef_srcModule = dtb__112; f_SourceRef_srcRelPath = dtb__113 } -> dtb__112
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 436 "Vuna/Compiler/Base/Diag/Format.vuna"
+# 437 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_srcRelPath = (fun (p : t_SourceRef) -> (match p with
   | { f_SourceRef_srcFile = dtb__114; f_SourceRef_srcDigest = dtb__115; f_SourceRef_srcPackage = dtb__116; f_SourceRef_srcModule = dtb__117; f_SourceRef_srcRelPath = dtb__118 } -> dtb__118
   | _ -> failwith "DT: impossible branch"

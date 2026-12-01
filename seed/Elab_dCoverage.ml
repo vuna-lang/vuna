@@ -66,16 +66,16 @@ let rec v_concatMapRow = (fun (mc0 : (Frontend_dAst.t_Pat B_dData_dList.t_List) 
 
 # 114 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_specializeRow = (fun (mc0 : int) (mc1 : string) (mc2 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__30, dtb__31) -> (let nd_uscrut6 = (v_patHead dtb__30) in (match nd_uscrut6 with
-  | Frontend_dAst.C_Pat_PRecord (dtb__32, dtb__33, dtb__34) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Pat_PStr (dtb__35, dtb__36) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Pat_PInt (dtb__37, dtb__38) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Pat_PCon (dtb__39, dtb__40, dtb__41) -> (if (dtb__39 = mc1) then (B_dData_dList.C_List__x58__x58_ (((B_dData_dList.v_append dtb__40) dtb__31), B_dData_dList.C_List_Nil)) else B_dData_dList.C_List_Nil)
-  | Frontend_dAst.C_Pat_PAs (dtb__42, dtb__43, dtb__44) -> B_dData_dList.C_List_Nil
-  | Frontend_dAst.C_Pat_PWild (dtb__45) -> (B_dData_dList.C_List__x58__x58_ (((B_dData_dList.v_append (v_wilds mc0)) dtb__31), B_dData_dList.C_List_Nil))
-  | Frontend_dAst.C_Pat_PVar (dtb__46, dtb__47) -> (B_dData_dList.C_List__x58__x58_ (((B_dData_dList.v_append (v_wilds mc0)) dtb__31), B_dData_dList.C_List_Nil))
+  | B_dData_dList.C_List__x58__x58_ (dtb__30, dtb__31) -> (match (v_patHead dtb__30) with
+  | Frontend_dAst.C_Pat_PCon (dtb__32, dtb__33, dtb__34) -> (if (dtb__32 = mc1) then (B_dData_dList.C_List__x58__x58_ (((B_dData_dList.v_append dtb__33) dtb__31), B_dData_dList.C_List_Nil)) else B_dData_dList.C_List_Nil)
+  | Frontend_dAst.C_Pat_PVar (dtb__35, dtb__36) -> (B_dData_dList.C_List__x58__x58_ (((B_dData_dList.v_append (v_wilds mc0)) dtb__31), B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Pat_PWild (dtb__37) -> (B_dData_dList.C_List__x58__x58_ (((B_dData_dList.v_append (v_wilds mc0)) dtb__31), B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Pat_PAs (dtb__38, dtb__39, dtb__40) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Pat_PInt (dtb__41, dtb__42) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Pat_PStr (dtb__43, dtb__44) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Pat_PRecord (dtb__45, dtb__46, dtb__47) -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
-))
+)
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
@@ -83,7 +83,7 @@ let v_specializeRow = (fun (mc0 : int) (mc1 : string) (mc2 : Frontend_dAst.t_Pat
 # 107 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_specializeCtor = (fun (ar : int) (cname : string) (rows : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) -> ((v_concatMapRow ((v_specializeRow ar) cname)) rows))
 
-# 127 "Vuna/Compiler/Elab/Coverage.vuna"
+# 126 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_hasNilRow = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__48, dtb__49) -> (match dtb__48 with
   | B_dData_dList.C_List_Nil -> true
@@ -93,7 +93,7 @@ let rec v_hasNilRow = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dDa
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 134 "Vuna/Compiler/Elab/Coverage.vuna"
+# 133 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_lookupEntry = (fun (mc0 : string) (mc1 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__50, dtb__51) -> (match dtb__50 with
   | { B_dData_dPair.f_Pair_first = dtb__52; B_dData_dPair.f_Pair_second = dtb__53 } -> (if (dtb__52 = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__53)) else ((v_lookupEntry mc0) dtb__51))
@@ -103,7 +103,7 @@ let rec v_lookupEntry = (fun (mc0 : string) (mc1 : (string, int) B_dData_dPair.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 147 "Vuna/Compiler/Elab/Coverage.vuna"
+# 146 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_ctorFamily = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (cname : string) -> (let nd_uscrut2 = ((B_dData_dList.v_filter (fun (e : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) -> (((B_dTrait_dEq.v__x47__x61_ (B_dData_dMaybe.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_ua B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt)) ((v_lookupEntry cname) (B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf (Obj.magic e))))) B_dData_dMaybe.C_Maybe_Nothing))) table) in (match nd_uscrut2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__54, dtb__55) -> (match dtb__55 with
   | B_dData_dList.C_List_Nil -> (if (B_dData_dPair.v_firstOf (B_dData_dPair.v_secondOf dtb__54)) then (C_CtorFamily_CtorFamilyJudgeable ((B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf dtb__54)))) else (C_CtorFamily_CtorFamilyIndexed ((B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf dtb__54)))))
@@ -112,19 +112,19 @@ let v_ctorFamily = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_P
   | _ -> C_CtorFamily_CtorFamilyUnknown
 )))
 
-# 158 "Vuna/Compiler/Elab/Coverage.vuna"
+# 157 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_ctorNeedsReachOracle = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (cname : string) -> (match ((v_ctorFamily table) cname) with
   | C_CtorFamily_CtorFamilyJudgeable (dtb__56) -> false
   | _ -> true
 ))
 
-# 164 "Vuna/Compiler/Elab/Coverage.vuna"
+# 163 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_familyCtors = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (cname : string) -> (match ((v_ctorFamily table) cname) with
   | C_CtorFamily_CtorFamilyJudgeable (dtb__57) -> (B_dData_dMaybe.C_Maybe_Just (dtb__57))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 183 "Vuna/Compiler/Elab/Coverage.vuna"
+# 182 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_hasShortCtor = (fun (mc0 : string) (mc1 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__58, dtb__59) -> (match dtb__58 with
   | { B_dData_dPair.f_Pair_first = dtb__60; B_dData_dPair.f_Pair_second = dtb__61 } -> (if ((Frontend_dAst.v_ctorShortName dtb__60) = mc0) then true else ((v_hasShortCtor mc0) dtb__59))
@@ -134,14 +134,14 @@ let rec v_hasShortCtor = (fun (mc0 : string) (mc1 : (string, int) B_dData_dPair.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 179 "Vuna/Compiler/Elab/Coverage.vuna"
+# 178 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_anyShortCtor = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__62, dtb__63) -> (if ((v_hasShortCtor dtb__62) mc1) then true else ((v_anyShortCtor dtb__63) mc1))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 173 "Vuna/Compiler/Elab/Coverage.vuna"
+# 172 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_familyOfShortCtors = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (shorts : string B_dData_dList.t_List) -> (let nd_uscrut2 = ((B_dData_dList.v_filter (fun (e : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) -> ((v_anyShortCtor shorts) (B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf (Obj.magic e)))))) table) in (match nd_uscrut2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__64, dtb__65) -> (match dtb__65 with
   | B_dData_dList.C_List_Nil -> (if (B_dData_dPair.v_firstOf (B_dData_dPair.v_secondOf dtb__64)) then (B_dData_dMaybe.C_Maybe_Just ((B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf dtb__64)))) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -150,14 +150,14 @@ let v_familyOfShortCtors = (fun (table : (string, (bool, (string, int) B_dData_d
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )))
 
-# 195 "Vuna/Compiler/Elab/Coverage.vuna"
+# 194 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_findShortCtor = (fun (mc0 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__66, dtb__67) -> (if ((B_dData_dList.v_memName (Frontend_dAst.v_ctorShortName (B_dData_dPair.v_firstOf dtb__66))) mc1) then (B_dData_dMaybe.C_Maybe_Just ((B_dData_dPair.v_firstOf dtb__66))) else ((v_findShortCtor dtb__67) mc1))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 188 "Vuna/Compiler/Elab/Coverage.vuna"
+# 187 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_sentinelCtorIn = (fun (ctors : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (h : string) -> (let nd_uscrut2 = (Frontend_dReserved.v_classify h) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__68) -> (match dtb__68 with
   | Frontend_dReserved.C_Reserved_RsListCons -> ((v_findShortCtor ctors) (B_dData_dList.C_List__x58__x58_ ("::", (B_dData_dList.C_List__x58__x58_ ("Cons", B_dData_dList.C_List_Nil)))))
@@ -167,24 +167,24 @@ let v_sentinelCtorIn = (fun (ctors : (string, int) B_dData_dPair.t_Pair B_dData_
   | _ -> (B_dData_dMaybe.C_Maybe_Just (h))
 )))
 
-# 201 "Vuna/Compiler/Elab/Coverage.vuna"
+# 200 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_orderedCtors = (fun (ctors : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (heads : string B_dData_dList.t_List) -> ((B_dData_dList.v_append ((B_dData_dList.v_filter (fun (e : (string, int) B_dData_dPair.t_Pair) -> (B_dData_dBool.v_not ((B_dData_dList.v_memName (B_dData_dPair.v_firstOf (Obj.magic e))) heads)))) ctors)) ((B_dData_dList.v_filter (fun (e : (string, int) B_dData_dPair.t_Pair) -> ((B_dData_dList.v_memName (B_dData_dPair.v_firstOf (Obj.magic e))) heads))) ctors)))
 
-# 207 "Vuna/Compiler/Elab/Coverage.vuna"
+# 206 "Vuna/Compiler/Elab/Coverage.vuna"
 let[@tail_mod_cons] rec v_takePats = (fun (n : int) (xs : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (if (n <= 0) then B_dData_dList.C_List_Nil else (match xs with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__69, dtb__70) -> (B_dData_dList.C_List__x58__x58_ (dtb__69, ((v_takePats (n - 1)) dtb__70)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 216 "Vuna/Compiler/Elab/Coverage.vuna"
+# 215 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_dropPats = (fun (n : int) (xs : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (if (n <= 0) then xs else (match xs with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__71, dtb__72) -> ((v_dropPats (n - 1)) dtb__72)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 239 "Vuna/Compiler/Elab/Coverage.vuna"
+# 238 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_coverageWitness = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (fuel : int) (pending : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (rows : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (qs : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (let dtnat__73 = fuel in (if (dtnat__73 = 0) then C_Witness_WitnessUnknown else (let dtb__74 = (dtnat__73 - 1) in (match pending with
   | B_dData_dMaybe.C_Maybe_Just (dtb__75) -> ((((((v_coverageCtorTries table) dtb__74) dtb__75) rows) qs) false)
   | B_dData_dMaybe.C_Maybe_Nothing -> (match qs with
@@ -205,7 +205,7 @@ let rec v_coverageWitness = (fun (table : (string, (bool, (string, int) B_dData_
 )
   | _ -> failwith "DT: impossible branch"
 )))))
-# 270 "Vuna/Compiler/Elab/Coverage.vuna"
+# 269 "Vuna/Compiler/Elab/Coverage.vuna"
 and v_coverageCtorTries = (fun (mc0 : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : int) (mc2 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Pat B_dData_dList.t_List) (mc5 : bool) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__83, dtb__84) -> (let ar = (B_dData_dPair.v_secondOf dtb__83) in (let deeper = (((((v_coverageWitness mc0) mc1) B_dData_dMaybe.C_Maybe_Nothing) (((v_specializeCtor ar) (B_dData_dPair.v_firstOf dtb__83)) mc3)) ((B_dData_dList.v_append (v_wilds ar)) mc4)) in (match deeper with
   | C_Witness_WitnessMissing (dtb__85) -> (C_Witness_WitnessMissing ((B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PCon ((B_dData_dPair.v_firstOf dtb__83), ((v_takePats ar) dtb__85), (Frontend_dAst.v_detachedNodeRef v_emptyPatSpan))), ((v_dropPats ar) dtb__85)))))
@@ -217,7 +217,7 @@ and v_coverageCtorTries = (fun (mc0 : (string, (bool, (string, int) B_dData_dPai
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 309 "Vuna/Compiler/Elab/Coverage.vuna"
+# 308 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_clauseCover = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (fuel : int) (rows : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (qs : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (let dtnat__86 = fuel in (if (dtnat__86 = 0) then C_CoverVerdict_CoverUnknown else (let dtb__87 = (dtnat__86 - 1) in (match qs with
   | B_dData_dList.C_List_Nil -> (if (v_hasNilRow rows) then C_CoverVerdict_CoverProved else C_CoverVerdict_CoverMissing)
   | B_dData_dList.C_List__x58__x58_ (dtb__88, dtb__89) -> (match (v_patHead dtb__88) with
@@ -232,7 +232,7 @@ let rec v_clauseCover = (fun (table : (string, (bool, (string, int) B_dData_dPai
 )
   | _ -> failwith "DT: impossible branch"
 )))))
-# 337 "Vuna/Compiler/Elab/Coverage.vuna"
+# 336 "Vuna/Compiler/Elab/Coverage.vuna"
 and v_coverVarColumn = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (fuel : int) (rows : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (qsRest : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match (v_ctorHeadsOf rows) with
   | B_dData_dList.C_List_Nil -> ((((v_clauseCover table) fuel) (v_defaultRows rows)) qsRest)
   | B_dData_dList.C_List__x58__x58_ (dtb__106, dtb__107) -> (match ((v_familyCtors table) dtb__106) with
@@ -242,7 +242,7 @@ and v_coverVarColumn = (fun (table : (string, (bool, (string, int) B_dData_dPair
 )
   | _ -> failwith "DT: impossible branch"
 ))
-# 355 "Vuna/Compiler/Elab/Coverage.vuna"
+# 354 "Vuna/Compiler/Elab/Coverage.vuna"
 and v_clauseCoverCtorsGo = (fun (mc0 : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : int) (mc2 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Pat B_dData_dList.t_List) (mc5 : t_CoverVerdict) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__109, dtb__110) -> (let ar = (B_dData_dPair.v_secondOf dtb__109) in (match ((((v_clauseCover mc0) mc1) (((v_specializeCtor ar) (B_dData_dPair.v_firstOf dtb__109)) mc3)) ((B_dData_dList.v_append (v_wilds ar)) mc4)) with
   | C_CoverVerdict_CoverMissing -> C_CoverVerdict_CoverMissing
@@ -254,14 +254,14 @@ and v_clauseCoverCtorsGo = (fun (mc0 : (string, (bool, (string, int) B_dData_dPa
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 382 "Vuna/Compiler/Elab/Coverage.vuna"
+# 381 "Vuna/Compiler/Elab/Coverage.vuna"
 let[@tail_mod_cons] rec v_filterReachable = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__111, dtb__112) -> (if ((B_dData_dList.v_memName (B_dData_dPair.v_firstOf dtb__111)) mc0) then (B_dData_dList.C_List__x58__x58_ (dtb__111, ((v_filterReachable mc0) dtb__112))) else ((v_filterReachable mc0) dtb__112))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 372 "Vuna/Compiler/Elab/Coverage.vuna"
+# 371 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_clauseCoverRootReach = (fun (ctors : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (reachable : string B_dData_dList.t_List) (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (fuel : int) (rows : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (qsRest : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match (v_ctorHeadsOf rows) with
   | B_dData_dList.C_List_Nil -> ((((v_clauseCover table) fuel) (v_defaultRows rows)) qsRest)
   | dtb__113 -> (match ((v_filterReachable reachable) ctors) with
@@ -270,7 +270,7 @@ let v_clauseCoverRootReach = (fun (ctors : (string, int) B_dData_dPair.t_Pair B_
 )
 ))
 
-# 390 "Vuna/Compiler/Elab/Coverage.vuna"
+# 389 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_clauseCoverWith = (fun (mc0 : ((string, int) B_dData_dPair.t_Pair B_dData_dList.t_List, string B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dMaybe.t_Maybe) (mc1 : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc2 : int) (mc3 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__115) -> (match dtb__115 with
   | { B_dData_dPair.f_Pair_first = dtb__116; B_dData_dPair.f_Pair_second = dtb__117 } -> (let dtnat__118 = mc2 in (if (dtnat__118 = 0) then C_CoverVerdict_CoverUnknown else (let dtb__119 = (dtnat__118 - 1) in (match mc4 with
@@ -293,20 +293,20 @@ let v_clauseCoverWith = (fun (mc0 : ((string, int) B_dData_dPair.t_Pair B_dData_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 409 "Vuna/Compiler/Elab/Coverage.vuna"
+# 408 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_patNodes = (fun (mc0 : Frontend_dAst.t_Pat) -> (match mc0 with
   | Frontend_dAst.C_Pat_PRecord (dtb__138, dtb__139, dtb__140) -> (1 + (v_patNodesFields dtb__139))
   | Frontend_dAst.C_Pat_PAs (dtb__141, dtb__142, dtb__143) -> (1 + (v_patNodes dtb__142))
   | Frontend_dAst.C_Pat_PCon (dtb__144, dtb__145, dtb__146) -> (1 + (v_patNodesList dtb__145))
   | _ -> 1
 ))
-# 415 "Vuna/Compiler/Elab/Coverage.vuna"
+# 414 "Vuna/Compiler/Elab/Coverage.vuna"
 and v_patNodesList = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__147, dtb__148) -> ((v_patNodes dtb__147) + (v_patNodesList dtb__148))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
-# 419 "Vuna/Compiler/Elab/Coverage.vuna"
+# 418 "Vuna/Compiler/Elab/Coverage.vuna"
 and v_patNodesFields = (fun (mc0 : (string, Frontend_dAst.t_Pat) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__149, dtb__150) -> (match dtb__149 with
   | { B_dData_dPair.f_Pair_first = dtb__151; B_dData_dPair.f_Pair_second = dtb__152 } -> ((v_patNodes dtb__152) + (v_patNodesFields dtb__150))
@@ -316,44 +316,44 @@ and v_patNodesFields = (fun (mc0 : (string, Frontend_dAst.t_Pat) B_dData_dPair.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 423 "Vuna/Compiler/Elab/Coverage.vuna"
+# 422 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_matrixNodes = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__153, dtb__154) -> ((v_patNodesList dtb__153) + (v_matrixNodes dtb__154))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 434 "Vuna/Compiler/Elab/Coverage.vuna"
+# 433 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_coverageFuelMax = 1000000
 
-# 428 "Vuna/Compiler/Elab/Coverage.vuna"
+# 427 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_coverageFuelFor = (fun (clauses : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) -> (let scaled = (256 + (4 * (v_matrixNodes clauses))) in (if (scaled > v_coverageFuelMax) then v_coverageFuelMax else scaled)))
 
-# 442 "Vuna/Compiler/Elab/Coverage.vuna"
+# 441 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_allSameLen = (fun (mc0 : int) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__155, dtb__156) -> (if ((B_dData_dList.v_length dtb__155) = mc0) then ((v_allSameLen mc0) dtb__156) else false)
   | B_dData_dList.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 438 "Vuna/Compiler/Elab/Coverage.vuna"
+# 437 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_uniformArity = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__157, dtb__158) -> ((v_allSameLen (B_dData_dList.v_length dtb__157)) dtb__158)
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 446 "Vuna/Compiler/Elab/Coverage.vuna"
+# 445 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_matrixArity = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__159, dtb__160) -> (B_dData_dList.v_length dtb__159)
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 291 "Vuna/Compiler/Elab/Coverage.vuna"
+# 290 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_matrixWitness = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (clauses : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) -> (if (v_uniformArity clauses) then (((((v_coverageWitness table) (bi_natFromInt (v_coverageFuelFor clauses))) B_dData_dMaybe.C_Maybe_Nothing) clauses) (v_wilds (v_matrixArity clauses))) else C_Witness_WitnessUnknown))
 
-# 479 "Vuna/Compiler/Elab/Coverage.vuna"
+# 478 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_witnessNamesCtor = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__161, dtb__162) -> (match (v_patHead dtb__161) with
   | Frontend_dAst.C_Pat_PCon (dtb__163, dtb__164, dtb__165) -> true
@@ -363,7 +363,7 @@ let v_witnessNamesCtor = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List) -
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 491 "Vuna/Compiler/Elab/Coverage.vuna"
+# 490 "Vuna/Compiler/Elab/Coverage.vuna"
 let rec v_renderPatIn = (fun (fuel : int) (paren : bool) (p : Frontend_dAst.t_Pat) -> (if (fuel <= 0) then "_" else (match (v_patHead p) with
   | Frontend_dAst.C_Pat_PCon (dtb__166, dtb__167, dtb__168) -> (if ((B_dData_dList.v_length dtb__167) = 0) then dtb__166 else (let body = (String.concat "" [dtb__166; " "; ((B_dData_dString.v_join " ") ((B_dData_dList.v_map ((v_renderPatIn (fuel - 1)) true)) dtb__167))]) in (if paren then (String.concat "" ["("; body; ")"]) else body)))
   | Frontend_dAst.C_Pat_PVar (dtb__169, dtb__170) -> "_"
@@ -375,19 +375,19 @@ let rec v_renderPatIn = (fun (fuel : int) (paren : bool) (p : Frontend_dAst.t_Pa
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 488 "Vuna/Compiler/Elab/Coverage.vuna"
+# 487 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_renderPat = (fun (p : Frontend_dAst.t_Pat) -> (((v_renderPatIn 64) false) p))
 
-# 511 "Vuna/Compiler/Elab/Coverage.vuna"
+# 510 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_renderWitness = (fun (ws : Frontend_dAst.t_Pat B_dData_dList.t_List) -> ((B_dData_dString.v_join " ") ((B_dData_dList.v_map ((v_renderPatIn 64) true)) ws)))
 
-# 462 "Vuna/Compiler/Elab/Coverage.vuna"
+# 461 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_improveDiag = (fun (table : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (clauses : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (sp : Base_dSource.t_Span) (d : Base_dDiag.t_Diagnostic) -> (if ((d).Base_dDiag.f_Diagnostic_diagCode <> "TC_NotExhaustive") then d else (match ((v_matrixWitness table) clauses) with
   | C_Witness_WitnessMissing (dtb__182) -> (if (v_witnessNamesCtor dtb__182) then (let rx = (v_renderWitness dtb__182) in ((Base_dDiag.v_withFallbackSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg (Base_dDiagnostics_dTc.C_TcErr_NotExhaustive (rx))) (B_dData_dVec.C_Vec__x58__x58_ (rx, B_dData_dVec.C_Vec_Nil))))) else d)
   | _ -> d
 )))
 
-# 458 "Vuna/Compiler/Elab/Coverage.vuna"
+# 457 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_improveExhaustive = (fun (mc0 : (string, (bool, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : (int) -> Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (mc2 : Base_dSource.t_Span) mc3 -> (match mc3 with
   | Base_dDiag.C_Check_ErrC (dtb__183) -> (Base_dDiag.C_Check_ErrC (((((v_improveDiag mc0) (mc1 0)) mc2) dtb__183)))
   | Base_dDiag.C_Check_OkC (dtb__184) -> (Base_dDiag.C_Check_OkC (dtb__184))
