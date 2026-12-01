@@ -439,3 +439,25 @@ definedNames (d :: rest) =
     DRecord _ _ _ _ _ _ _ => definedNames rest
     DTrait _ _ _ _ _ => definedNames rest
     DInstance _ _ _ _ => definedNames rest
+
+-- 与某文件同源的顶层定义名（`Span` 的文件相同）。入口文件的顶层名没有模块前缀，
+-- 实例 head 里的同名裸小写名因此按全局解析、不当作 tele 变量；模块文件的顶层名
+-- 已被 resolve 限定，不会与裸名 tele 候选同名。
+export definedNamesInFile : List (Decl, Span) -> String -> List String
+definedNamesInFile [] file = []
+definedNamesInFile ((d, sp) :: rest) file =
+  if sp.spanFile == file then
+    case declDefinedName d of
+      Just n => n :: definedNamesInFile rest file
+      Nothing => definedNamesInFile rest file
+  else
+    definedNamesInFile rest file
+
+declDefinedName : Decl -> Maybe String
+declDefinedName (DFun n _ _ _) = Just n
+declDefinedName (DAxiom n _ _) = Just n
+declDefinedName (DExtern n _ _ _) = Just n
+declDefinedName (DData n _ _ _ _ _ _ _ _ _) = Just n
+declDefinedName (DRecord n _ _ _ _ _ _) = Just n
+declDefinedName (DTrait n _ _ _ _) = Just n
+declDefinedName _ = Nothing
