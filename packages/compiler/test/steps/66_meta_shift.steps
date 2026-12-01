@@ -8,7 +8,7 @@
 # A② dep 段号与 iface 列表顺序无关：
 #     夹具 dep 有两个**互不 import** 的模块（A/B），翻转 `[export].modules` 顺序会改变
 #     dep manifest 的模块序（已验证）⇒ 段号不得随模块序变化。这里对同一
-#     app 做两次 `build --no-compile`（dep 模块序 A,B vs B,A，均先 check dep 写接口），
+#     app 做两次 `pack --no-compile`（dep 模块序 A,B vs B,A，均先 check dep 写接口），
 #     codegen 产物目录必须逐字节一致。
 #
 # 夹具包按真实依赖布局构造（compiler / base 作为依赖包），只用 $VUNA / $VUNA_BASE / $TMPDIR。

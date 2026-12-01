@@ -34,9 +34,9 @@ run: sh -c 'cmp -s "$TMPDIR/warn-core.log" "$TMPDIR/warn-iface.log" && grep -q "
 exit: 0
 
 # split 产物对拍：Core 读取与回退两种模式各自的 codegen 目录逐字节一致。
-run: sh -c 'P="$TMPDIR/p"; "$VUNA" build --no-compile --out "$TMPDIR/split-core" "$P" > "$TMPDIR/split-core.log" 2>&1'
+run: sh -c 'P="$TMPDIR/p"; "$VUNA" pack --no-compile --out "$TMPDIR/split-core" "$P" > "$TMPDIR/split-core.log" 2>&1'
 exit: 0
-run: sh -c 'P="$TMPDIR/p"; VUNA_CORE_READ=0 "$VUNA" build --no-compile --out "$TMPDIR/split-iface" "$P" > "$TMPDIR/split-iface.log" 2>&1'
+run: sh -c 'P="$TMPDIR/p"; VUNA_CORE_READ=0 "$VUNA" pack --no-compile --out "$TMPDIR/split-iface" "$P" > "$TMPDIR/split-iface.log" 2>&1'
 exit: 0
 run: sh -c 'diff -r "$TMPDIR/split-core" "$TMPDIR/split-iface"'
 exit: 0
