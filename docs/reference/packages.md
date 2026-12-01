@@ -61,7 +61,9 @@
     做**单库模块检查**（与编辑器打开该文件同一条链，告警只报本文件；包入口 `app/Main.vuna`
     仍按入口报 `LD_ModuleHeaderInEntryFile`），无头时按入口文件检查（`--continue-on-error`
     的恢复只支持入口）；
-  - `vuna build [--no-compile] [--out DIR] [--package NAME] [PKG-DIR]`：默认输出到
+  - `vuna build (<file.vuna> | <package-dir>)`：构建包的 **Core 库**（检查 + 写
+    `<pkg>/.vuna/iface` 与 `<pkg>/.vuna/core`），不跑 codegen / 链接；库包与可执行包都可用；
+  - `vuna pack [--no-compile] [--out DIR] [--package NAME] [PKG-DIR]`：默认输出到
     `<PKG-DIR>/.output`（PKG-DIR 缺省 `.`，`--out` 覆盖）；目录是 workspace 根时构建所有
     **可执行**成员（库成员只检查并打印 `skipped (library)`），`--out DIR` 时按
     `DIR/<包名>` 分目录；`--package NAME` 只构建指定包（Nix 构建产品包用）；`--no-compile`
@@ -104,9 +106,9 @@
   - `vuna version` / `vuna --version`：打印 `vuna <版本>`；版本唯一真源是
     `packages/compiler/lib/Vuna/Compiler/Base/Version.vuna`。
 - 示例：`examples/multi/` 是多包 workspace（根包 + 成员包 `greet` + `base` 路径依赖），
-  本地用 `vuna build examples/multi` / `vuna test examples/multi` 验证包管理路径；
+  本地用 `vuna pack examples/multi` / `vuna test examples/multi` 验证包管理路径；
   CI 侧由 `cli/steps_native/41_workspace_build` 覆盖它的 build / run / test / fmt / doc。
-- 可执行入口：`vuna build` 要求入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，
+- 可执行入口：`vuna pack` 要求入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，
   自定义效应必须先 handle 成 `Nil`；退出码用 `exitWith` / `Base.Effect.Exit`）。
   没有 manifest 级能力/特权/信任门控：`prim_*`（纯原语）对任何包（用户包、ad-hoc 文件）
   都可见（直接调用即可）；效果原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（源码写不出）。
@@ -237,10 +239,10 @@ modules = ["My.Lib", "My.Lib.Internal"]
 ## 构建确定性与增量
 
 - **确定性**：同一源码 + 同一编译器产出的 `.ml` / `build.sh` / `build-id` /
-  `build-meta.json` 逐字节一致，产物不含绝对路径或时间戳（测试对两次 `build --out` 做逐字节
+  `build-meta.json` 逐字节一致，产物不含绝对路径或时间戳（测试对两次 `pack --out` 做逐字节
   diff）。
 - **build meta**：`build` 链接成功后写 `<out>/build-meta.json`（`compile` 与
-  `build --no-compile` 不写，避免污染 seed rotation 与快照）。字段：`schema`、`compiler`、
+  `pack --no-compile` 不写，避免污染 seed rotation 与快照）。字段：`schema`、`compiler`、
   `package`、`entry`、`linked`、`closure`、`manifest`、`sources`（模块名 → 内容哈希）、
   `dependencies`（依赖包名 → 闭包哈希）。`compiler` 是**二进制身份**（`cache-tag`，见
   [cache.md](cache.md#编译器身份)），同版本不同二进制不会判新鲜；`sources` / `dependencies`
@@ -252,7 +254,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
   mtime，所以 checkout / 复制不会造成全量重编；改一个单元只重编它的直接 / 传递依赖者。
   脚本只需 POSIX sh + `sha256sum` + `ocamlopt`（Nix stdenv 与常规 coreutils 环境都有）。
 - **hermetic 边界**：确定性 / 哈希 / 增量由 vuna 保证；**完全 hermetic 的固定工具链由 Nix
-  构建承担**。本地 `vuna build` 仍调用宿主 `ocamlopt`；`--no-compile` 只产源码。
+  构建承担**。本地 `vuna pack` 仍调用宿主 `ocamlopt`；`--no-compile` 只产源码。
 - **workspace 单元**：`check` 是所有成员的检查单元；`build` 是全部可执行成员的构建单元
   （库成员 check + skip），`--package` 可只建一个包。
 
@@ -262,7 +264,8 @@ modules = ["My.Lib", "My.Lib.Internal"]
 | --- | --- |
 | `vuna compile [--no-print] (<entry.vuna> \| <package-dir>) OUTDIR` | 逐模块 codegen 写到目录（唯一输出模型；成功静默） |
 | `vuna check (<file.vuna> \| <package-dir>)` | 类型检查（workspace 根检查所有成员；单文件带 `module` 头 = 库模块检查；不生成代码） |
-| `vuna build [--no-compile] [--out DIR] [--package NAME] [PKG-DIR]` | 逐模块 codegen（默认 `<PKG-DIR>/.output`）+ 执行 `build.sh` → `DIR/bin/<包名>`；workspace 根建所有可执行成员 |
+| `vuna build (<file.vuna> \| <package-dir>)` | 构建包的 Core 库：检查 + 写 `<pkg>/.vuna/iface` 与 `core`（不跑 codegen / 链接） |
+| `vuna pack [--no-compile] [--out DIR] [--package NAME] [PKG-DIR]` | 逐模块 codegen（默认 `<PKG-DIR>/.output`）+ 执行 `build.sh` → `DIR/bin/<包名>`；workspace 根建所有可执行成员 |
 | `vuna lint [--fix] <file.vuna>...` | 风格检查与自动修复 |
 | `vuna test [DIR]` | 纯测试走核心求值；`main : Eff ...` 走 compile+运行（退出码 0 通过） |
 | `vuna fmt [--check] [PATH]...` | 格式化 |
@@ -281,7 +284,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 每个命令都必须显式书写（没有「无子命令 = compile」的回退）。没有可选的检查器开关：
 所有编译命令都走 DT 精化 + 擦除 codegen，纯测试求值总是 DT 精化 + 核心求值。包目录
 入口直接作为入口文件交给 `compile` / `check`；`compile`/`build` 的产物统一是逐模块目录
-（`--out` 指定 build 的输出目录），seed rotation 用 `build --no-compile --out` +
+（`--out` 指定 build 的输出目录），seed rotation 用 `pack --no-compile --out` +
 `nix/seed/rotate.sh`。工具命令的退出码约定：0 成功、1 运行期错误、2 用法 / 参数错误；
 不存在路径 / 非 workspace / 非包目录给可读错误，不泄漏宿主异常。详见
 [bootstrap.md](bootstrap.md)。

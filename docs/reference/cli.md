@@ -42,7 +42,7 @@
 | 插件 | 域 | 提供 |
 | --- | --- | --- |
 | `vuna-toolchain` | `toolchain` | run / test / fmt / lint / doc / search / map / api / goal / errors / deps / store / repl / lsp |
-| `vuna-compiler` | `compiler` | check / build / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
+| `vuna-compiler` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
 | `vuna-dev` | `dev` | 仓库专用的 `vuna dev …`（suite / obs / errors gen / ir dump）；独立包 `packages/dev`，默认随产品安装 |
 | `vuna-target-native` | `target-native` | `--target native` 的后端：读 IR 编码、写 x86-64 汇编文件集 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
@@ -59,7 +59,8 @@ describe v1 是行式 TAB 分隔文本（见 `Vuna.Plugin.Describe`）：首行 
 ## 1. 命令树
 
 ```text
-vuna check|build|compile ...        编译器命令（flag 由编译器包解析）
+vuna check|build|compile ...        检查 / 构建 Core 库 / 编译到目录（flag 由编译器包解析）
+vuna pack ...                       构建可执行产物（codegen + build.sh + 链接）
 vuna run [DIR] [-- ARG]...          构建并运行包入口
 vuna test [DIR]                     包内 test/*.vuna
 vuna fmt [--check] [PATH]...
@@ -117,8 +118,8 @@ family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`dev suite`；CI 并行分片） |
 | `--filter` / `--select` / `--ignore` / `--only` / `--tier` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
 | `--release` | 发布构建；只对构建类命令合法 |
-| `--explain` | 逐模块输出 `hit` / `stale:<原因>`（`check` / `build`；文本格式） |
-| `--wasm-opt 0..3` | wasm 产物的 binaryen 优化级别（只对 `build` 合法；默认 3，`0` = 只汇编不优化） |
+| `--explain` | 逐模块输出 `hit` / `stale:<原因>`（`check` / `build` / `pack`；文本格式） |
+| `--wasm-opt 0..3` | wasm 产物的 binaryen 优化级别（只对 `pack` 合法；默认 3，`0` = 只汇编不优化） |
 
 **没有第二条全局旗标通路**：每条命令在命令表里声明自己接受的 flag；不属于该命令的
 flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观测开关（`--obs` /
@@ -144,7 +145,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 | 退出码 | 含义 | 典型来源 |
 | --- | --- | --- |
 | 0 | 成功 | 命令完成；`--check` 无差异；lint 无 finding；测试全过 |
-| 1 | 源码 / 诊断错误或查询未命中 | `check` / `build` / `compile` 失败；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败；`search` 无命中；`map find` 无命中或多候选（多候选为 2） |
+| 1 | 源码 / 诊断错误或查询未命中 | `check` / `build` / `pack` / `compile` 失败；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败；`search` 无命中；`map find` 无命中或多候选（多候选为 2） |
 | 2 | 用法 / 工具错误 | 未知命令或 flag、缺值、参数个数不对；输入路径不存在、不是 workspace、配置非法、未知子命令；`map find` 多候选 |
 | 70 | 内部编译器错误（ICE） | 不变量破坏 / fuel 耗尽，见 [diagnostics.md](diagnostics.md) |
 
@@ -156,7 +157,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
   （Codegen 无位置时省略 `行:列:`），由 `Base.Diagnostics.Format` 渲染。
 - `--json` 是逐命令的稳定形状（`search` 的结果数组、`errors` 的条目对象、lint 的
   findings、`dev suite` 的汇总、`dev obs summarize` 的 summary）。不是「所有命令都有
-  JSON」——`check` / `build` / `run` 的机器接口是退出码与结构化诊断通道（见
+  JSON」——`check` / `build` / `pack` / `run` 的机器接口是退出码与结构化诊断通道（见
   [diagnostics.md](diagnostics.md)）。
 - 无颜色输出（当前不写 ANSI），因此没有 `--color` / `--no-color`。
 
@@ -183,7 +184,7 @@ vuna-target-<t> --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 发现规则与命令插件相同（`<exeDir>` → `$VUNA_EXEC_PATH`）：缺插件时 `--target <t>`
 报 `target backend plugin ... is not installed`，不静默回落到 OCaml。
 
-产物不缓存：每次 `compile` / `build` 都启动插件，IR 只经临时文件传给子进程，不落对象库；
+产物不缓存：每次 `compile` / `pack` 都启动插件，IR 只经临时文件传给子进程，不落对象库；
 插件写出的文件表与诊断直接消费。见 [cache.md](cache.md) 的域表。
 
 插件调用有超时：默认 300s（`VUNA_PLUGIN_TIMEOUT` 覆盖，允许小数、`0` = 关闭；负数 / 非数字

@@ -330,7 +330,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   （64 槽、一把 futex 锁；`sigalrm` 不拿锁读一次计数；槽满时收掉新子进程并报
   `ProcessTooManyChildren`）。边界：worker 体内用 `runFsHost` + `runFsError` 显式装
   handler 后并行 fs 可用；**没有 detach**——未 join 的线程不回收（gh#54）。
-- **自举运行**：`vuna build packages/compiler --target native` 产出可链接的 `bin/vuna-compiler`
+- **自举运行**：`vuna pack packages/compiler --target native` 产出可链接的 `bin/vuna-compiler`
   （`version` / 帮助可用）；成员包 `processSpawn` 按 argv 边界逐项传参（105 的 9u5），GC 逐帧
   保守扫根，入口自带栈（105 的 9u7）：深递归不再依赖 `ulimit -s`，40 万层非尾递归由 9u7 锁定。
   整仓 `check .` 的成本与 selfhost / parity / corpus 读数见 [native-selfhost.md](native-selfhost.md)：

@@ -500,7 +500,7 @@ main = case (MkEmail "x@y") of MkEmail s => s
   `@vuna@prim_eff_getArgs : Eff [] (List String)`、`@vuna@prim_eff_print : String -> Eff [] Int`）。
   `prim_*`（纯原语）对任何包可见：源码里可直接调用（没有 manifest 能力声明，见
   [primitives.md](primitives.md)）。
-- 可执行包 / `vuna build` 要求 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，
+- 可执行包 / `vuna pack` 要求 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，
   自定义效应必须先 handle 成 `Nil`）；核心求值路径（`vuna test` 纯测试 / REPL 的纯表达式）是
   纯核心求值，任何 `main : Eff ...` 一律报错。`vuna test` 的纯 `String` / `Int` / `Bool` 测试走核心求值，
   `main : Eff ...` 走 compile + 运行；REPL 的 `Eff r a` 表达式在私有临时目录编译成可执行文件

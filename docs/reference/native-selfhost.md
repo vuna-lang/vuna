@@ -36,12 +36,12 @@
   | 指标 | 读数（12 核，冷对象库） |
   | --- | --- |
   | `.s` 文件集 | 142 个文件 / 42.66 MB（含 `build.sh` 与对象目录）/ 1,905,169 行 |
-  | codegen（`build --no-compile`） | 15.7 s；同机 OCaml 目标 8.9 s ⇒ **1.77×** |
+  | codegen（`pack --no-compile`） | 15.7 s；同机 OCaml 目标 8.9 s ⇒ **1.77×** |
   | `cc` 工具链 | 1.6 s |
 
   codegen 的判据是**同机比值**而不是绝对秒数：`checks.vuna-native-codegen-budget` 在同一个
   driver 二进制下各跑一次 `--target native` / `--target ocaml`，比值 ≤3 才算通过。
-  逐段的 pass 读数用 `VUNA_OBS=1 vuna build --no-compile --target native packages/compiler`
+  逐段的 pass 读数用 `VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler`
   ＋ `vuna dev obs summarize`：`native.emit` 2.3 s、`native.init` 1.2 s、`native.specialize`
   0.64 s、两遍 `native.inline` 各 0.39 s，其余各段 <0.2 s。插件的 pass 链也可以脱离整条
   编译命令单独重跑（`VUNA_KEEP_PLUGIN_IR=1` 保留载荷后直接调 `vuna-target-native`）。
@@ -70,7 +70,7 @@ codegen（后端插件）的读数不必每次重建整条链：`VUNA_KEEP_PLUGI
 `<out>/.vuna-ir-<target>` 载荷，之后直接跑插件就能复现插件侧的全部耗时与产物：
 
 ```console
-VUNA_KEEP_PLUGIN_IR=1 vuna build --no-compile --target native packages/compiler --out OUT
+VUNA_KEEP_PLUGIN_IR=1 vuna pack --no-compile --target native packages/compiler --out OUT
 VUNA_OBS=1 vuna-target-native --ir OUT/.vuna-ir-native --out OUT2 --print
 vuna dev obs summarize <VUNA_OBS_DIR>/vuna-*.jsonl
 ```
