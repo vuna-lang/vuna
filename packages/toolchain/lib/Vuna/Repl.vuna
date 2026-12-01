@@ -35,6 +35,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Compile
+import Vuna.Compiler.Driver.Compile.ToolSession
 import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Frontend.Ast

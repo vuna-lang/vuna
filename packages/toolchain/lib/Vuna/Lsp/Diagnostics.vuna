@@ -29,6 +29,7 @@ module Vuna.Lsp.Diagnostics where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Sink
 import Vuna.Compiler.Driver.Compile
+import Vuna.Compiler.Driver.Compile.ToolSession
 import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Loader.Fingerprint
