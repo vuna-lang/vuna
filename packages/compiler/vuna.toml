@@ -21,6 +21,7 @@ modules = [
   "Vuna.Compiler.Driver.Compile.Semantics",
   "Vuna.Compiler.Driver.Compile.Scan",
   "Vuna.Compiler.Driver.Compile.Meta",
+  "Vuna.Compiler.Driver.Compile.IfaceStore",
   "Vuna.Compiler.Driver.CompilerCli",
   "Vuna.Compiler.Driver.Dt",
   "Vuna.Compiler.Driver.Dt.Warn",
