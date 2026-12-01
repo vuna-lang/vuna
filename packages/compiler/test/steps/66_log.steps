@@ -8,7 +8,7 @@
 run: mkdir -p "$TMPDIR/lvl/app"
 run: printf '[package]\nname = "lvl"\n\n[dependencies]\nvuna-base = "%s"\n' "$VUNA_BASE" > "$TMPDIR/lvl/vuna.toml"
 run: printf 'main : Int\nmain =\n  let\n    _ = log! "trace" "trace-line"\n    _ = log! "debug" "debug-line"\n    _ = log! "info" "info-line"\n    _ = log! "warn" "warn-line"\n    _ = log! "error" "error-line"\n  in 42\n' > "$TMPDIR/lvl/app/Main.vuna"
-run: sh -c '"$VUNA" build --out "$TMPDIR/lvl-out" "$TMPDIR/lvl"'
+run: sh -c '"$VUNA" pack --out "$TMPDIR/lvl-out" "$TMPDIR/lvl"'
 exit: 0
 
 # ---------------------------------------------------------------- 1) 级别阈值
@@ -49,7 +49,7 @@ run: printf 'module Helper where\n\nexport bump : Int -> Int\nbump n =\n  let _ 
 run: printf 'module Lib.A where\n\nexport tagA : Int -> Int\ntagA n =\n  let _ = log! "info" "a-line"\n  in n\n' > "$TMPDIR/scope/lib/Lib/A.vuna"
 run: printf 'module Lib.AB where\n\nexport tagAB : Int -> Int\ntagAB n =\n  let _ = log! "info" "ab-line"\n  in n\n' > "$TMPDIR/scope/lib/Lib/AB.vuna"
 run: printf 'import Helper\nimport Lib.A\nimport Lib.AB\n\nmain : Int\nmain =\n  let\n    _ = log! "info" "main-line"\n    x = bump 41\n    _ = tagA 0\n    _ = tagAB 0\n  in x\n' > "$TMPDIR/scope/app/Main.vuna"
-run: sh -c '"$VUNA" build --out "$TMPDIR/scope-out" "$TMPDIR/scope"'
+run: sh -c '"$VUNA" pack --out "$TMPDIR/scope-out" "$TMPDIR/scope"'
 exit: 0
 # 精确模块名。
 run: sh -c 'VUNA_LOG=trace VUNA_LOG_SCOPE=Helper "$TMPDIR/scope-out/bin/scope" 2>&1 >/dev/null | sed -E "s/^[0-9]+ //"'
@@ -80,7 +80,7 @@ out-equals:
 run: mkdir -p "$TMPDIR/eager/app"
 run: printf '[package]\nname = "eager"\n\n[dependencies]\nvuna-base = "%s"\n' "$VUNA_BASE" > "$TMPDIR/eager/vuna.toml"
 run: printf 'main : Int\nmain = let _ = log! "trace" (prim_fail "eager") in 7\n' > "$TMPDIR/eager/app/Main.vuna"
-run: sh -c '"$VUNA" build --out "$TMPDIR/eager-out" "$TMPDIR/eager"'
+run: sh -c '"$VUNA" pack --out "$TMPDIR/eager-out" "$TMPDIR/eager"'
 run: sh -c 'VUNA_LOG=warn "$TMPDIR/eager-out/bin/eager"'
 out-equals: 7
 run: sh -c 'VUNA_LOG=warn VUNA_LOG_SCOPE=Nope "$TMPDIR/eager-out/bin/eager"'

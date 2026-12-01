@@ -66,7 +66,7 @@ build_pkg() {
   mkdir -p "$d/app" || return 1
   printf '[package]\nname = "%s"\n\n[dependencies]\nvuna-base = "%s"\n' "$2" "$VUNA_BASE" >"$d/vuna.toml"
   printf '%s' "$3" >"$d/app/Main.vuna"
-  (cd "$d" && "$VUNA" build --target wasm --out "$d/out" . >"$d/build.log" 2>&1)
+  (cd "$d" && "$VUNA" pack --target wasm --out "$d/out" . >"$d/build.log" 2>&1)
 }
 
 build_pkg "$tmp/pure" "pure" 'main : Int

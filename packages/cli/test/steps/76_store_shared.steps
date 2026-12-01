@@ -18,7 +18,7 @@ run: sh -c 'S="$TMPDIR/uni"; VUNA_PKG_STATE="$S/state" "$VUNA" check "$S/a" >/de
 exit: 0
 
 # 默认 build 写入当前包目录的 `.output`（真目录，不是共享视图）。
-run: sh -c 'S="$TMPDIR/uni"; VUNA_PKG_STATE="$S/state" "$VUNA" build "$S/a" >/dev/null 2>&1; test -x "$S/a/.output/bin/uni"; test ! -L "$S/a/.output"'
+run: sh -c 'S="$TMPDIR/uni"; VUNA_PKG_STATE="$S/state" "$VUNA" pack "$S/a" >/dev/null 2>&1; test -x "$S/a/.output/bin/uni"; test ! -L "$S/a/.output"'
 exit: 0
-run: sh -c 'S="$TMPDIR/uni"; VUNA_PKG_STATE="$S/state" "$VUNA" build "$S/a" 2>&1 | grep -q "up to date"'
+run: sh -c 'S="$TMPDIR/uni"; VUNA_PKG_STATE="$S/state" "$VUNA" pack "$S/a" 2>&1 | grep -q "up to date"'
 exit: 0

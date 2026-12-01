@@ -16,7 +16,7 @@ build_pkg() {
   mkdir -p "$d/app"
   printf '[package]\nname = "%s"\n\n[dependencies]\nvuna-base = "%s"\n' "$2" "${VUNA_BASE:-$PWD/packages/base}" >"$d/vuna.toml"
   printf '%s' "$3" >"$d/app/Main.vuna"
-  (cd "$d" && "$VUNA" build --target wasm --out "$d/out" . >/dev/null)
+  (cd "$d" && "$VUNA" pack --target wasm --out "$d/out" . >/dev/null)
 }
 
 # 1) 三份产物
