@@ -22,6 +22,12 @@ import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Base.Diagnostics.Warning
+import Vuna.Compiler.Frontend.Reserved
+
+-- | 编译器生成 / 内部约定的 binder 名（`_` 前缀或 `@vuna@` 保留命名空间）：
+-- 不参与 UN_UnusedBinder / UN_ShadowedBinder 告警。
+isInternalBinderName : String -> Bool
+isInternalBinderName name = startsWith "_" name || isInternalSyntaxName name
 
 -- 类型级定义的判据：定义**类型** force 后以宇宙收尾（`Type` 或 `... -> Type` 的 Pi 链）。
 -- 用量检查与 codegen 分区共用这一判据（唯一真源在本模块）。
@@ -129,7 +135,7 @@ checkLamBinder ec sp mEdit name rig [] = icInternal "usage vector lost lambda bi
 checkLamBinder ec sp mEdit name rig (used :: rest) =
   let
     ec1 =
-      if isRigZero used && not (startsWith "_" name) then
+      if isRigZero used && not (isInternalBinderName name) then
         case rig of
           RigOmega => warnUnusedBinder ec sp mEdit name
           _ => ec
@@ -167,12 +173,12 @@ checkAltBindersGo ec sp (b :: rest) us =
     used :: more =>
       let
         ec1 =
-          if name /= "_" && shadowedByRuntime name restRuntime then
+          if not (isInternalBinderName name) && shadowedByRuntime name restRuntime then
             warnAt1 ec bsp (ShadowedBinder name) name
           else
             ec
         ec2 =
-          if isRigZero used && not (startsWith "_" name) then
+          if isRigZero used && not (isInternalBinderName name) then
             case rig of
               RigOmega => warnUnusedBinder ec1 bsp mEdit name
               _ => ec1
@@ -202,7 +208,7 @@ checkTerm ec sp env t =
         bsp = resolvedBinderSpan binderSp sp
         mEdit = binderEditSpan name binderSp
         ecW =
-          if name /= "_" && shadowedByRuntime name env then
+          if not (isInternalBinderName name) && shadowedByRuntime name env then
             warnAt1 ec bsp (ShadowedBinder name) name
           else
             ec

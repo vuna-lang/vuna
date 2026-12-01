@@ -93,7 +93,9 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 由精化器在体前插成擦除 λ，源码里没有用户可见的外层 binder，因此 `f a = a`、`Applicative`
 实例的 `\a => \b =>` 不误报；显式 `0 x` binder 与它们同等对待。`UN_UnusedDefinition`
 只在入口路径检查（库包导出面未知，避免误报）。编译器生成的内部 binder（do 忽略 binder
-命名 `_`、trait 字典字段 `_f<n>`）同样不参与 `UN_UnusedBinder` / `UN_ShadowedBinder`。
+命名 `_`、trait 字典字段 `_f<n>`、record 选择器的未投影字段 `_s<n>`）与 `@vuna@` 保留
+命名空间的合成 binder（record 更新投影 `@vuna@record@proj<n>` 等）同样不参与
+`UN_UnusedBinder` / `UN_ShadowedBinder`。
 `UN_UnusedImport` 的判据是「这个 import 对本次检查单元有可见贡献」，任一条成立即算使用：
 解析结果里实际引用的 canonical target（含重载构造子候选、do 链的 bind 目标）、重导出
 （模块头 `module X` / `export module`，以及 `export import B (x, T(..))` 这类带 `B.` 前缀的

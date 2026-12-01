@@ -3,7 +3,8 @@
 #      真正未使用的 import 仍然报。
 #   B) warning 不持久化 —— 热缓存（check 结果缓存 + 干净模块复用）下 `-W` 仍必须
 #      完整报 warning，`--deny-warnings` 仍必须把退出码提升为 1；普通 check 仍走缓存。
-#   C) 编译器生成的内部 binder（do 忽略 binder、字典字段 binder）不参与 UN_ 告警。
+#   C) 编译器生成的内部 binder（do 忽略 binder、字典字段 binder、字段选择器的未投影字段）
+#      不参与 UN_ 告警。
 
 # ---- A) 重导出 import 追踪 ----
 run: mkdir -p "$TMPDIR/warn-reexp/lib"
@@ -20,24 +21,27 @@ out-not-contains: lib/Direct.vuna
 
 # ---- B) 热缓存下 warning 不丢 ----
 run: mkdir -p "$TMPDIR/warn-cache/lib"
-run: printf '[package]\nname = "warn-cache"\n[export]\nmodules = ["A", "DoOk", "TraitTwo", "UserWarn"]\n\n[dependencies]\nvuna-base = "%s"\n' "$VUNA_BASE" > "$TMPDIR/warn-cache/vuna.toml"
+run: printf '[package]\nname = "warn-cache"\n[export]\nmodules = ["A", "DoOk", "Sel", "TraitTwo", "UserWarn"]\n\n[dependencies]\nvuna-base = "%s"\n' "$VUNA_BASE" > "$TMPDIR/warn-cache/vuna.toml"
 run: printf 'module A where\n\na : Int -> Int\na x = let\n  x = 1\n  in x\n' > "$TMPDIR/warn-cache/lib/A.vuna"
 run: printf 'module DoOk where\n\nimport Base.Effect.Core as Eff\nimport Base.Trait.Monad as Monad\n\ngen : Eff [] Int\ngen = do\n  _ <- pure 1\n  pure 2\n' > "$TMPDIR/warn-cache/lib/DoOk.vuna"
 run: printf 'module TraitTwo where\n\ntrait Two f where\n  m1 : a -> f a\n  m2 : a -> f a\n' > "$TMPDIR/warn-cache/lib/TraitTwo.vuna"
+run: printf 'module Sel where\n\nexport record Two where\n  left : Int\n  right : Int\n\nexport updateTwo : Two -> Two\nupdateTwo t = { t | left = 1 }\n' > "$TMPDIR/warn-cache/lib/Sel.vuna"
 run: printf 'module UserWarn where\n\nu : Int -> Int\nu x = 1\n' > "$TMPDIR/warn-cache/lib/UserWarn.vuna"
 # 冷跑：建 check 缓存 + 模块接口。
 run: "$VUNA" check -W "$TMPDIR/warn-cache" 2>&1
 out-contains: [UN_ShadowedBinder]
 out-contains: binder x is never used
-# 生成 binder 不参与告警：do 忽略 binder / 字典字段 binder。
+# 生成 binder 不参与告警：do 忽略 binder / 字典字段 binder / 字段选择器的未投影字段。
 out-not-contains: vuna_do_ignore
 out-not-contains: binder f0
 out-not-contains: binder _f0
+out-not-contains: Sel.vuna
 # 热跑：同一份冷跑结果缓存/干净模块都在，warning 仍必须完整出现。
 run: "$VUNA" check -W "$TMPDIR/warn-cache" 2>&1
 out-contains: [UN_ShadowedBinder]
 out-contains: binder x is never used
 out-not-contains: vuna_do_ignore
+out-not-contains: Sel.vuna
 # --deny-warnings 在热缓存下仍把退出码提升为 1。
 run: "$VUNA" check --deny-warnings "$TMPDIR/warn-cache" 2>&1
 exit: 1
