@@ -99,6 +99,7 @@ checks plain skipped broken fast exits dyn =
     && not (isFailure (statusOf (applyTimeout 2 (CaseResult "ok" Passed emptyBundle 1500))))
     && shardUnion 2 5
     && contains "\"id\":\"pass\"" (renderJsonl plain)
+    && contains "\"checks\":1" (renderJsonl plain)
     && contains "<testsuite" (renderJUnit plain) && renderList [passCase] == "pass"
 
 -- | 内部：结果 bundle（显式投影）。

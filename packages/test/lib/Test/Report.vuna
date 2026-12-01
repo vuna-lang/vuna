@@ -98,7 +98,7 @@ renderJsonl results = join "\n" (map renderJsonLine results)
 -- | 内部：单行 JSON。
 renderJsonLine : CaseResult -> String
 renderJsonLine r =
-  "{\"id\":\"${jsonEscape (resultIdOf r)}\",\"status\":\"${statusText (statusOf r)}\",\"failures\":${strFromInt (failureCount (resultBundleOf r))},\"ms\":${strFromInt (resultMsOf r)}}"
+  "{\"id\":\"${jsonEscape (resultIdOf r)}\",\"status\":\"${statusText (statusOf r)}\",\"checks\":${strFromInt (expectationCount (resultBundleOf r))},\"failures\":${strFromInt (failureCount (resultBundleOf r))},\"ms\":${strFromInt (resultMsOf r)}}"
 
 -- | JUnit：一个 testsuite，每个 case 一个 testcase，失败带 message。
 export renderJUnit : List CaseResult -> String
