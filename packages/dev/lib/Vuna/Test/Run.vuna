@@ -31,6 +31,13 @@ import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.InProc
 import Vuna.Test.Session
+import qualified Test.Case as TCase
+import qualified Test.Env as TEnv
+import qualified Test.Engine as TEngine
+import qualified Test.Expect as TExpect
+import qualified Test.Host as THost
+import qualified Test.Project as TProject
+import qualified Test.Report as TReport
 import Vuna.Dev.Test.Corpus
 import Vuna.Test.Suite
 import Vuna.Files
@@ -38,6 +45,7 @@ import Vuna.Json
 import Vuna.Lint
 import Base.Container.MutRef as MutRef
 import Base.Effect.Mut
+import Base.Effect.Core as EffCore
 import Base.Effect.Types as EffTypes
 import Base.Effect.Fs as EffFs
 import Base.Effect.Console as EffConsole
@@ -2984,6 +2992,47 @@ listSuite env cases =
     _ <- printCompiler env
     printList cases
 
+-- | 内部：`--engine next` 的执行：case 体复用 legacy `runCase`，断言 / 报告交给 `Test.Engine`。
+runNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List Case -> Eff r Int
+runNext env opts suite cases =
+  do
+    store <- envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
+    let
+      tenv = TEnv.Env env.envTmp store env.envBase env.envRoot
+      project = TProject.Project suite.suiteName (map (nextCaseOf env) cases)
+      baseOpts = TEngine.defaultOpts
+      eopts =
+        { baseOpts | optsFailFast = opts.suiteFailFast, optsStrictSkips = opts.suiteStrictSkips }
+    results <- TEngine.runProjectWith (\i, op => THost.runHostClock i op) eopts tenv project
+    _ <-
+      if opts.suiteJSON then
+        printLine (TReport.renderJsonl results)
+      else if opts.suiteQuiet then pure 0 else printLine (TReport.renderPretty results)
+    pure (TEngine.exitCode eopts results)
+
+-- | 内部：legacy case → `Test.Case`，体里跑 legacy pipeline。
+nextCaseOf : Env -> Case -> TCase.Case
+nextCaseOf env c =
+  let
+    base = Corpus.testCaseOf c
+  in { base | caseBody = nextBody env c }
+
+-- | 内部：case 体：在 `TestActionOp` 下跑 legacy `runCase`，结果映射成断言 / 跳过。
+nextBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+nextBody env c = TEnv.runScoped (scope (nextAction env c))
+
+-- | 内部：legacy pipeline 的动作（行里是 case 体实际会碰到的效应）。
+nextAction : Env -> Case -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
+nextAction env c =
+  do
+    res <- runCase env c
+    _ <- TEnv.emit "legacy.status" res.resStatus
+    _ <- TEnv.emit "legacy.ms" (strOfInt res.resMs)
+    case res.resStatus of
+      "skip" => TEnv.skipCase (join "; " res.resMessages)
+      "fail" => TEnv.hardFail (TExpect.failureOf "legacy" "" (join "\n" res.resMessages) "legacy case failed")
+      _ => TEnv.check (TExpect.expectTrue "legacy" True "")
+
 -- | 内部：`--engine next --list`：id 由 `Test.Case` 渲染（与 legacy 逐行一致）。
 listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> List Case -> Eff r Int
 listSuiteNext env cases =
@@ -3301,9 +3350,12 @@ runSuiteOnce sess opts suite =
         if opts.suiteListOnly then
           if opts.suiteEngine == "next" then listSuiteNext env sharded else listSuite env sharded
         else if opts.suiteEngine == "next" then
-          do
-            _ <- consoleEprint "vuna dev suite: --engine next 目前只支持 --list（执行面随下一片接入）\n"
-            pure 2
+          case opts.suiteWorker of
+            Just _ =>
+              do
+                _ <- consoleEprint "vuna dev suite: --engine next 暂不支持 worker 模式\n"
+                pure 2
+            Nothing => runNext env opts suite sharded
         else
           case opts.suiteWorker of
             Just (index, count) => runWorker env opts sharded index count
