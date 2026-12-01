@@ -1,0 +1,16 @@
+import Prelude
+
+data Color : Type where
+  Red : Color
+  Green : Color
+  Blue : Color
+deriving (Enumerate)
+
+colors : List Color
+colors = allValues
+
+main : Int
+main =
+  case colors of
+    [Red, Green, Blue] => 1
+    _ => 0
