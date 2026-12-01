@@ -1,159 +1,116 @@
 open Vuna_runtime
-type t_IrRtSym = { f_IrRtSym_irRtSymName : string; f_IrRtSym_irRtSymBridgesList : bool }
+# 31 "Vuna/Ir/Runtime.vuna"
+let v_irRtNatSucc = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrNatSucc))
+
+# 34 "Vuna/Ir/Runtime.vuna"
+let v_irRtShowInt = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowInt))
+
+# 37 "Vuna/Ir/Runtime.vuna"
+let v_irRtShowNat = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowNat))
 
 # 40 "Vuna/Ir/Runtime.vuna"
-let v_irRtSymNameOf = (fun (mc0 : t_IrRtSym) -> (match mc0 with
-  | { f_IrRtSym_irRtSymName = dtb__0; f_IrRtSym_irRtSymBridgesList = dtb__1 } -> dtb__0
-  | _ -> failwith "DT: impossible branch"
-))
+let v_irRtShowStr = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowStr))
 
-# 44 "Vuna/Ir/Runtime.vuna"
-let v_irRtSymBridgesOf = (fun (mc0 : t_IrRtSym) -> (match mc0 with
-  | { f_IrRtSym_irRtSymName = dtb__2; f_IrRtSym_irRtSymBridgesList = dtb__3 } -> dtb__3
-  | _ -> failwith "DT: impossible branch"
-))
+# 43 "Vuna/Ir/Runtime.vuna"
+let v_irRtShowFloat = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowFloat))
 
-# 49 "Vuna/Ir/Runtime.vuna"
-let v_irRtNatSucc = "@ir@natSucc"
+# 46 "Vuna/Ir/Runtime.vuna"
+let v_irRtShowBool = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowBool))
 
-# 52 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowInt = "@ir@showInt"
+# 50 "Vuna/Ir/Runtime.vuna"
+let v_irRtSyntheticNames = ((B_dData_dList.v_map Vuna_dIr_dSym.v_irRtSymText) (B_dData_dList.C_List__x58__x58_ (v_irRtNatSucc, (B_dData_dList.C_List__x58__x58_ (v_irRtShowInt, (B_dData_dList.C_List__x58__x58_ (v_irRtShowNat, (B_dData_dList.C_List__x58__x58_ (v_irRtShowStr, (B_dData_dList.C_List__x58__x58_ (v_irRtShowFloat, (B_dData_dList.C_List__x58__x58_ (v_irRtShowBool, B_dData_dList.C_List_Nil)))))))))))))
 
 # 55 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowNat = "@ir@showNat"
-
-# 58 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowStr = "@ir@showStr"
-
-# 61 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowFloat = "@ir@showFloat"
-
-# 64 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowBool = "@ir@showBool"
-
-# 68 "Vuna/Ir/Runtime.vuna"
-let v_irRtSyntheticNames = (B_dData_dList.C_List__x58__x58_ (v_irRtNatSucc, (B_dData_dList.C_List__x58__x58_ (v_irRtShowInt, (B_dData_dList.C_List__x58__x58_ (v_irRtShowNat, (B_dData_dList.C_List__x58__x58_ (v_irRtShowStr, (B_dData_dList.C_List__x58__x58_ (v_irRtShowFloat, (B_dData_dList.C_List__x58__x58_ (v_irRtShowBool, B_dData_dList.C_List_Nil))))))))))))
-
-# 73 "Vuna/Ir/Runtime.vuna"
-let v_irRtPlainNames = (B_dData_dList.C_List__x58__x58_ ("+", (B_dData_dList.C_List__x58__x58_ ("-", (B_dData_dList.C_List__x58__x58_ ("*", (B_dData_dList.C_List__x58__x58_ ("/", (B_dData_dList.C_List__x58__x58_ ("bitAnd", (B_dData_dList.C_List__x58__x58_ ("bitOr", (B_dData_dList.C_List__x58__x58_ ("bitXor", (B_dData_dList.C_List__x58__x58_ ("bitNot", (B_dData_dList.C_List__x58__x58_ ("bitShl", (B_dData_dList.C_List__x58__x58_ ("bitShr", (B_dData_dList.C_List__x58__x58_ ("++", (B_dData_dList.C_List__x58__x58_ ("&&", (B_dData_dList.C_List__x58__x58_ ("||", (B_dData_dList.C_List__x58__x58_ ("strFromInt", (B_dData_dList.C_List__x58__x58_ ("strLength", (B_dData_dList.C_List__x58__x58_ ("strHash", (B_dData_dList.C_List__x58__x58_ ("effectId", (B_dData_dList.C_List__x58__x58_ ("strAt", (B_dData_dList.C_List__x58__x58_ ("strSubstring", (B_dData_dList.C_List__x58__x58_ ("strShow", (B_dData_dList.C_List__x58__x58_ ("prim_erase", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim@toObj", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim@fromObj", (B_dData_dList.C_List__x58__x58_ ("natAdd", (B_dData_dList.C_List__x58__x58_ ("natSub", (B_dData_dList.C_List__x58__x58_ ("natMul", (B_dData_dList.C_List__x58__x58_ ("natDiv", (B_dData_dList.C_List__x58__x58_ ("natToInt", (B_dData_dList.C_List__x58__x58_ ("natFromInt", (B_dData_dList.C_List__x58__x58_ ("arrayLength", (B_dData_dList.C_List__x58__x58_ ("arrayEmpty", (B_dData_dList.C_List__x58__x58_ ("arrayGet", (B_dData_dList.C_List__x58__x58_ ("arraySet", (B_dData_dList.C_List__x58__x58_ ("arrayMake", (B_dData_dList.C_List__x58__x58_ ("prim_effectPerformId", (B_dData_dList.C_List__x58__x58_ ("prim_effectHandleId", (B_dData_dList.C_List__x58__x58_ ("prim_effectSelf", (B_dData_dList.C_List__x58__x58_ ("prim_cleanupPush", (B_dData_dList.C_List__x58__x58_ ("prim_cleanupPop", (B_dData_dList.C_List__x58__x58_ ("prim_schedNewScope", (B_dData_dList.C_List__x58__x58_ ("prim_schedFork", (B_dData_dList.C_List__x58__x58_ ("prim_schedYield", (B_dData_dList.C_List__x58__x58_ ("prim_schedIsCancelled", (B_dData_dList.C_List__x58__x58_ ("prim_schedAwait", (B_dData_dList.C_List__x58__x58_ ("prim_schedTaskResult", (B_dData_dList.C_List__x58__x58_ ("prim_schedTaskError", (B_dData_dList.C_List__x58__x58_ ("prim_schedCancelTask", (B_dData_dList.C_List__x58__x58_ ("prim_schedCancelScope", (B_dData_dList.C_List__x58__x58_ ("prim_schedScopeWait", (B_dData_dList.C_List__x58__x58_ ("prim_schedScopeWaitTimeout", (B_dData_dList.C_List__x58__x58_ ("prim_schedScopeError", (B_dData_dList.C_List__x58__x58_ ("prim_schedScopeCount", (B_dData_dList.C_List__x58__x58_ ("prim_fail", (B_dData_dList.C_List__x58__x58_ ("assert", (B_dData_dList.C_List__x58__x58_ ("todo", (B_dData_dList.C_List__x58__x58_ ("bi_eq_int", (B_dData_dList.C_List__x58__x58_ ("bi_neq_int", (B_dData_dList.C_List__x58__x58_ ("bi_eq_str", (B_dData_dList.C_List__x58__x58_ ("bi_neq_str", (B_dData_dList.C_List__x58__x58_ ("bi_lt_int", (B_dData_dList.C_List__x58__x58_ ("bi_le_int", (B_dData_dList.C_List__x58__x58_ ("bi_gt_int", (B_dData_dList.C_List__x58__x58_ ("bi_ge_int", (B_dData_dList.C_List__x58__x58_ ("bi_lt_str", (B_dData_dList.C_List__x58__x58_ ("bi_le_str", (B_dData_dList.C_List__x58__x58_ ("bi_gt_str", (B_dData_dList.C_List__x58__x58_ ("bi_ge_str", (B_dData_dList.C_List__x58__x58_ ("bi_lt_bool", (B_dData_dList.C_List__x58__x58_ ("bi_le_bool", (B_dData_dList.C_List__x58__x58_ ("bi_gt_bool", (B_dData_dList.C_List__x58__x58_ ("bi_ge_bool", (B_dData_dList.C_List__x58__x58_ ("strFromFloat", (B_dData_dList.C_List__x58__x58_ ("floatFromInt", (B_dData_dList.C_List__x58__x58_ ("intFromFloat", (B_dData_dList.C_List__x58__x58_ ("floatAbs", (B_dData_dList.C_List__x58__x58_ ("floatSqrt", (B_dData_dList.C_List__x58__x58_ ("bi_add_float", (B_dData_dList.C_List__x58__x58_ ("bi_sub_float", (B_dData_dList.C_List__x58__x58_ ("bi_mul_float", (B_dData_dList.C_List__x58__x58_ ("bi_div_float", (B_dData_dList.C_List__x58__x58_ ("bi_eq_float", (B_dData_dList.C_List__x58__x58_ ("bi_neq_float", (B_dData_dList.C_List__x58__x58_ ("bi_lt_float", (B_dData_dList.C_List__x58__x58_ ("bi_le_float", (B_dData_dList.C_List__x58__x58_ ("bi_gt_float", (B_dData_dList.C_List__x58__x58_ ("bi_ge_float", (B_dData_dList.C_List__x58__x58_ ("effTimeUs", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_sleep", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mrefNew", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mrefRead", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mrefWrite", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_marrNew", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_marrGet", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_marrSet", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_marrLen", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_dynNew", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_dynGet", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_dynSet", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_dynPush", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_dynLen", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_dynClear", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mbufNew", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mbufAppend", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mbufAppendChar", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mbufLen", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mbufClear", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_mbufToString", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_print", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@print", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_eprint", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_readLine", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_readBytes", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@fileExists", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@fileMtime", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@fileSize", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_hostStatus", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryReadFile", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryReadFileRange", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryWriteFile", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryWriteFileAtomic", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryIsDirectory", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryMakeDir", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryRemoveFile", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryRemoveTree", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryRename", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@trySymlink", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryMakeDirExclusive", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@isTty", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_exit", (B_dData_dList.C_List__x58__x58_ ("effTimeUs_host", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@sleep", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@getenv", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@getcwd", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@execPath", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@realPath", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_exit_process_host", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@exitOp", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@readLine", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@readBytes", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_wait", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetListen", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetPort", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetAccept", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetRecv", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetSend", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetClose", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetConnect", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetAcceptWithin", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetRecvWithin", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryNetSendWithin", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_getenv", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_getcwd", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_execPath", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_realPath", (B_dData_dList.C_List__x58__x58_ ("@vuna@log@on", (B_dData_dList.C_List__x58__x58_ ("@vuna@log@emit", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@level", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@span", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@counter", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@mark", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@spanBegin", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@spanEnd", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@sampleStart", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@sampleStop", (B_dData_dList.C_List__x58__x58_ ("@vuna@obs@spanLab", B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
-
-# 244 "Vuna/Ir/Runtime.vuna"
-let v_irRtBridgedNames = (B_dData_dList.C_List__x58__x58_ ("strUnpack", (B_dData_dList.C_List__x58__x58_ ("strPack", (B_dData_dList.C_List__x58__x58_ ("strConcatMany", (B_dData_dList.C_List__x58__x58_ ("strSubstTemplate", (B_dData_dList.C_List__x58__x58_ ("arrayFromList", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_marrFromList", (B_dData_dList.C_List__x58__x58_ ("arrayToList", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_getArgs", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryReadDir", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryRunIn", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_runIn", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_getArgs_process_host", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@getArgs", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_spawn", B_dData_dList.C_List_Nil))))))))))))))))))))))))))))
-
-# 264 "Vuna/Ir/Runtime.vuna"
 let v_irRtThreadNames = (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadSpawn", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadJoin", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadYield", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadId", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadParallelism", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_mutexNew", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_mutexLock", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_mutexTryLock", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_mutexUnlock", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_condvarNew", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_condvarWait", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_condvarSignal", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_condvarBroadcast", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_atomicNew", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_atomicLoad", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_atomicStore", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_atomicFetchAdd", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_atomicExchange", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_atomicCompareExchange", B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))
 
-# 290 "Vuna/Ir/Runtime.vuna"
+# 81 "Vuna/Ir/Runtime.vuna"
 let v_irRtWasmSeqThreadNames = (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadSpawn", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadJoin", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadYield", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadId", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_threadParallelism", B_dData_dList.C_List_Nil))))))))))
 
-# 301 "Vuna/Ir/Runtime.vuna"
+# 92 "Vuna/Ir/Runtime.vuna"
+let v_irRtBridgedNames = (B_dData_dList.C_List__x58__x58_ ("strUnpack", (B_dData_dList.C_List__x58__x58_ ("strPack", (B_dData_dList.C_List__x58__x58_ ("strConcatMany", (B_dData_dList.C_List__x58__x58_ ("strSubstTemplate", (B_dData_dList.C_List__x58__x58_ ("arrayFromList", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_marrFromList", (B_dData_dList.C_List__x58__x58_ ("arrayToList", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_getArgs", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryReadDir", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@tryRunIn", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_runIn", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_getArgs_process_host", (B_dData_dList.C_List__x58__x58_ ("@vuna@host@getArgs", (B_dData_dList.C_List__x58__x58_ ("@vuna@prim_eff_spawn", B_dData_dList.C_List_Nil))))))))))))))))))))))))))))
+
+# 112 "Vuna/Ir/Runtime.vuna"
 let v_irRtAllTargets = (B_dData_dList.C_List__x58__x58_ ("ocaml", (B_dData_dList.C_List__x58__x58_ ("native", (B_dData_dList.C_List__x58__x58_ ("wasm", B_dData_dList.C_List_Nil))))))
 
-# 306 "Vuna/Ir/Runtime.vuna"
-let v_irRtTargets = (fun (sym : string) -> (if ((B_dData_dList.v_memName sym) v_irRtWasmSeqThreadNames) then v_irRtAllTargets else (if ((B_dData_dList.v_memName sym) v_irRtThreadNames) then (B_dData_dList.C_List__x58__x58_ ("ocaml", (B_dData_dList.C_List__x58__x58_ ("native", B_dData_dList.C_List_Nil)))) else v_irRtAllTargets)))
+# 117 "Vuna/Ir/Runtime.vuna"
+let v_irRtTargets = (fun (sym : Vuna_dIr_dSym.t_IrRtSym) -> (let name = (Vuna_dIr_dSym.v_irRtSymText sym) in (if ((B_dData_dList.v_memName name) v_irRtWasmSeqThreadNames) then v_irRtAllTargets else (if ((B_dData_dList.v_memName name) v_irRtThreadNames) then (B_dData_dList.C_List__x58__x58_ ("ocaml", (B_dData_dList.C_List__x58__x58_ ("native", B_dData_dList.C_List_Nil)))) else v_irRtAllTargets))))
 
-# 313 "Vuna/Ir/Runtime.vuna"
-let v_irRtSupports = (fun (target : string) (sym : string) -> ((B_dData_dList.v_memName target) (v_irRtTargets sym)))
+# 126 "Vuna/Ir/Runtime.vuna"
+let v_irRtSupports = (fun (target : string) (sym : Vuna_dIr_dSym.t_IrRtSym) -> ((B_dData_dList.v_memName target) (v_irRtTargets sym)))
 
-# 317 "Vuna/Ir/Runtime.vuna"
-let v_irRtNames = ((B_dData_dList.v_append v_irRtPlainNames) ((B_dData_dList.v_append v_irRtThreadNames) ((B_dData_dList.v_append v_irRtBridgedNames) v_irRtSyntheticNames)))
+# 130 "Vuna/Ir/Runtime.vuna"
+let v_irRtBridgesList = (fun (sym : Vuna_dIr_dSym.t_IrRtSym) -> ((B_dData_dList.v_memName (Vuna_dIr_dSym.v_irRtSymText sym)) v_irRtBridgedNames))
 
-# 322 "Vuna/Ir/Runtime.vuna"
-let v_irRtContract = ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { f_IrRtSym_irRtSymName = n; f_IrRtSym_irRtSymBridgesList = false })) ((B_dData_dList.v_append v_irRtPlainNames) v_irRtThreadNames))) ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { f_IrRtSym_irRtSymName = n; f_IrRtSym_irRtSymBridgesList = true })) v_irRtBridgedNames)) ((B_dData_dList.v_map (fun (n : string) -> { f_IrRtSym_irRtSymName = n; f_IrRtSym_irRtSymBridgesList = false })) v_irRtSyntheticNames)))
+# 134 "Vuna/Ir/Runtime.vuna"
+let v_irRtContract = Vuna_dIr_dSym.v_irRtContractSyms
 
-# 328 "Vuna/Ir/Runtime.vuna"
-let rec v_irRtLookupGo = (fun (mc0 : string) (mc1 : t_IrRtSym B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__4, dtb__5) -> (if ((v_irRtSymNameOf dtb__4) = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__4)) else ((v_irRtLookupGo mc0) dtb__5))
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
+# 138 "Vuna/Ir/Runtime.vuna"
+let v_irRtNames = ((B_dData_dList.v_map Vuna_dIr_dSym.v_irRtSymText) Vuna_dIr_dSym.v_irRtContractSyms)
 
-# 333 "Vuna/Ir/Runtime.vuna"
-let v_irRtLookup = (fun (name : string) -> ((v_irRtLookupGo name) v_irRtContract))
-
-# 337 "Vuna/Ir/Runtime.vuna"
-let v_irRtIsKnown = (fun (name : string) -> (match (v_irRtLookup name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__6) -> true
+# 142 "Vuna/Ir/Runtime.vuna"
+let v_irRtIsKnown = (fun (name : string) -> (match (Vuna_dIr_dSym.v_irRtSymOfText name) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__0) -> (Vuna_dIr_dSym.v_irRtIsContractSym dtb__0)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 344 "Vuna/Ir/Runtime.vuna"
-let v_irRtBridgesList = (fun (name : string) -> (match (v_irRtLookup name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__7) -> (v_irRtSymBridgesOf dtb__7)
-  | B_dData_dMaybe.C_Maybe_Nothing -> false
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 357 "Vuna/Ir/Runtime.vuna"
+# 155 "Vuna/Ir/Runtime.vuna"
 let rec v_irListLength = (fun mc0 -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__8, dtb__9) -> (1 + (v_irListLength dtb__9))
+  | B_dData_dList.C_List__x58__x58_ (dtb__1, dtb__2) -> (1 + (v_irListLength dtb__2))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 362 "Vuna/Ir/Runtime.vuna"
+# 160 "Vuna/Ir/Runtime.vuna"
 let rec v_irSymbolsOf = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
-  | Vuna_dIr_dModel.C_Ir_IrEffBind (dtb__10, dtb__11, dtb__12) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__13, dtb__14, dtb__15, dtb__16, dtb__17) -> (v_irSymbolsOf dtb__17)
-  | Vuna_dIr_dModel.C_Ir_IrConcatMany (dtb__18) -> ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__18)
-  | Vuna_dIr_dModel.C_Ir_IrNatCase (dtb__19, dtb__20, dtb__21, dtb__22, dtb__23) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__19)) ((B_dData_dList.v_append (v_irSymbolsOfAltMaybe dtb__21)) ((B_dData_dList.v_append (v_irSymbolsOfAltMaybe dtb__22)) (v_irSymbolsOfAltMaybe dtb__23))))
-  | Vuna_dIr_dModel.C_Ir_IrCase (dtb__24, dtb__25, dtb__26, dtb__27) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__26)) ((B_dData_dList.v_concatMap v_irSymbolsOfAlt) dtb__27))
-  | Vuna_dIr_dModel.C_Ir_IrIf (dtb__28, dtb__29, dtb__30) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__28)) ((B_dData_dList.v_append (v_irSymbolsOf dtb__29)) (v_irSymbolsOf dtb__30)))
-  | Vuna_dIr_dModel.C_Ir_IrTail (dtb__31) -> (v_irSymbolsOf dtb__31)
-  | Vuna_dIr_dModel.C_Ir_IrApp (dtb__32, dtb__33, dtb__34) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__33)) (v_irSymbolsOf dtb__34))
-  | Vuna_dIr_dModel.C_Ir_IrLam (dtb__35, dtb__36, dtb__37) -> (v_irSymbolsOf dtb__37)
-  | Vuna_dIr_dModel.C_Ir_IrLet (dtb__38, dtb__39, dtb__40) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__39)) (v_irSymbolsOf dtb__40))
-  | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__41) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrBool (dtb__42) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrStr (dtb__43) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrInt (dtb__44) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrCast (dtb__45, dtb__46, dtb__47) -> (v_irSymbolsOf dtb__47)
-  | Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__48, dtb__49) -> ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__48; B_dData_dPair.f_Pair_second = (B_dData_dMaybe.C_Maybe_Just ((v_irListLength dtb__49))) }, B_dData_dList.C_List_Nil))) ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__49))
-  | Vuna_dIr_dModel.C_Ir_IrRt (dtb__50) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__50; B_dData_dPair.f_Pair_second = B_dData_dMaybe.C_Maybe_Nothing }, B_dData_dList.C_List_Nil))
-  | Vuna_dIr_dModel.C_Ir_IrRecUpd (dtb__51, dtb__52, dtb__53, dtb__54) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__51)) ((B_dData_dList.v_concatMap v_irSymbolsOfField) dtb__53))
-  | Vuna_dIr_dModel.C_Ir_IrProj (dtb__55, dtb__56, dtb__57, dtb__58) -> (v_irSymbolsOf dtb__55)
-  | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__59, dtb__60, dtb__61, dtb__62) -> ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__62)
-  | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__63) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__64) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrEffBind (dtb__3, dtb__4, dtb__5) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__6, dtb__7, dtb__8, dtb__9, dtb__10) -> (v_irSymbolsOf dtb__10)
+  | Vuna_dIr_dModel.C_Ir_IrConcatMany (dtb__11) -> ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__11)
+  | Vuna_dIr_dModel.C_Ir_IrNatCase (dtb__12, dtb__13, dtb__14, dtb__15, dtb__16) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__12)) ((B_dData_dList.v_append (v_irSymbolsOfAltMaybe dtb__14)) ((B_dData_dList.v_append (v_irSymbolsOfAltMaybe dtb__15)) (v_irSymbolsOfAltMaybe dtb__16))))
+  | Vuna_dIr_dModel.C_Ir_IrCase (dtb__17, dtb__18, dtb__19, dtb__20) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__19)) ((B_dData_dList.v_concatMap v_irSymbolsOfAlt) dtb__20))
+  | Vuna_dIr_dModel.C_Ir_IrIf (dtb__21, dtb__22, dtb__23) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__21)) ((B_dData_dList.v_append (v_irSymbolsOf dtb__22)) (v_irSymbolsOf dtb__23)))
+  | Vuna_dIr_dModel.C_Ir_IrTail (dtb__24) -> (v_irSymbolsOf dtb__24)
+  | Vuna_dIr_dModel.C_Ir_IrApp (dtb__25, dtb__26, dtb__27) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__26)) (v_irSymbolsOf dtb__27))
+  | Vuna_dIr_dModel.C_Ir_IrLam (dtb__28, dtb__29, dtb__30) -> (v_irSymbolsOf dtb__30)
+  | Vuna_dIr_dModel.C_Ir_IrLet (dtb__31, dtb__32, dtb__33) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__32)) (v_irSymbolsOf dtb__33))
+  | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__34) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrBool (dtb__35) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrStr (dtb__36) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrInt (dtb__37) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrCast (dtb__38, dtb__39, dtb__40) -> (v_irSymbolsOf dtb__40)
+  | Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__41, dtb__42) -> ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__41; B_dData_dPair.f_Pair_second = (B_dData_dMaybe.C_Maybe_Just ((v_irListLength dtb__42))) }, B_dData_dList.C_List_Nil))) ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__42))
+  | Vuna_dIr_dModel.C_Ir_IrRt (dtb__43) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__43; B_dData_dPair.f_Pair_second = B_dData_dMaybe.C_Maybe_Nothing }, B_dData_dList.C_List_Nil))
+  | Vuna_dIr_dModel.C_Ir_IrRecUpd (dtb__44, dtb__45, dtb__46, dtb__47) -> ((B_dData_dList.v_append (v_irSymbolsOf dtb__44)) ((B_dData_dList.v_concatMap v_irSymbolsOfField) dtb__46))
+  | Vuna_dIr_dModel.C_Ir_IrProj (dtb__48, dtb__49, dtb__50, dtb__51) -> (v_irSymbolsOf dtb__48)
+  | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__52, dtb__53, dtb__54, dtb__55) -> ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__55)
+  | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__56) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__57) -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
-# 391 "Vuna/Ir/Runtime.vuna"
+# 189 "Vuna/Ir/Runtime.vuna"
 and v_irSymbolsOfField = (fun (p : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair) -> (v_irSymbolsOf (B_dData_dPair.v_secondOf p)))
-# 394 "Vuna/Ir/Runtime.vuna"
+# 192 "Vuna/Ir/Runtime.vuna"
 and v_irSymbolsOfAlt = (fun (alt : Vuna_dIr_dModel.t_IrAlt) -> (v_irSymbolsOf (Vuna_dIr_dModel.v_irAltBodyOf alt)))
-# 397 "Vuna/Ir/Runtime.vuna"
+# 195 "Vuna/Ir/Runtime.vuna"
 and v_irSymbolsOfAltMaybe = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc0 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__65) -> (v_irSymbolsOfAlt dtb__65)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__58) -> (v_irSymbolsOfAlt dtb__58)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 401 "Vuna/Ir/Runtime.vuna"
+# 199 "Vuna/Ir/Runtime.vuna"
 let v_irSymbolsOfDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
-  | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (v_irSymbolsOf dtb__66)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__59) -> (v_irSymbolsOf dtb__59)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 414 "Vuna/Ir/Runtime.vuna"
+# 212 "Vuna/Ir/Runtime.vuna"
 let v_irSymbolsOfEntry = (fun (mc0 : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) -> (match mc0 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (v_irSymbolsOf (Vuna_dIr_dModel.v_irEntryShowOf dtb__67))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__60) -> (v_irSymbolsOf (Vuna_dIr_dModel.v_irEntryShowOf dtb__60))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 408 "Vuna/Ir/Runtime.vuna"
+# 206 "Vuna/Ir/Runtime.vuna"
 let v_irSymbolsOfUnit = (fun (u : Vuna_dIr_dModel.t_IrUnit) -> ((B_dData_dList.v_append ((B_dData_dList.v_concatMap v_irSymbolsOfDef) ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups))) (v_irSymbolsOfEntry (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry)))
-
-# 35 "Vuna/Ir/Runtime.vuna"
-let v_irRtSymName = (fun (p : t_IrRtSym) -> (match p with
-  | { f_IrRtSym_irRtSymName = dtb__68; f_IrRtSym_irRtSymBridgesList = dtb__69 } -> dtb__68
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 36 "Vuna/Ir/Runtime.vuna"
-let v_irRtSymBridgesList = (fun (p : t_IrRtSym) -> (match p with
-  | { f_IrRtSym_irRtSymName = dtb__70; f_IrRtSym_irRtSymBridgesList = dtb__71 } -> dtb__71
-  | _ -> failwith "DT: impossible branch"
-))

@@ -92,39 +92,45 @@ let v_internalValueGlobals = ((B_dData_dList.v_map (fun (i : Base_dIntrinsics.t_
 # 151 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_preludeGlobals = ((B_dData_dList.v_append v_preludeTypeGlobals) ((B_dData_dList.v_append v_preludeValueGlobals) v_internalValueGlobals))
 
-# 156 "Vuna/Compiler/Elab/Prelude.vuna"
+# 157 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_preludeNames = ((B_dData_dList.v_append Base_dIntrinsics.v_preludeTypeNames) Base_dIntrinsics.v_preludeValueNames)
 
-# 160 "Vuna/Compiler/Elab/Prelude.vuna"
+# 165 "Vuna/Compiler/Elab/Prelude.vuna"
+let v_intrinsicNamesOfAll = ((B_dData_dList.v_map Base_dIntrinsics.v_intrinsicName) Base_dIntrinsics.v_allIntrinsics)
+
+# 169 "Vuna/Compiler/Elab/Prelude.vuna"
+let v_redeclareBannedName = (fun (name : string) -> (if ((B_dData_dList.v_memName name) v_preludeNames) then true else ((B_dData_dList.v_memName name) v_intrinsicNamesOfAll)))
+
+# 173 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_builtinEqTyName = (fun (v : Core_dTerm.t_Value) -> (match (v_builtinTyName v) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__22) -> (if (dtb__22 = Base_dIntrinsics.v_intTypeName) then (B_dData_dMaybe.C_Maybe_Just (Base_dIntrinsics.v_intTypeName)) else (if (dtb__22 = Base_dIntrinsics.v_strTypeName) then (B_dData_dMaybe.C_Maybe_Just (Base_dIntrinsics.v_strTypeName)) else (if (dtb__22 = Base_dIntrinsics.v_floatTypeName) then (B_dData_dMaybe.C_Maybe_Just (Base_dIntrinsics.v_floatTypeName)) else B_dData_dMaybe.C_Maybe_Nothing)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 173 "Vuna/Compiler/Elab/Prelude.vuna"
+# 186 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_cmpBuiltinTyName = (fun (v : Core_dTerm.t_Value) -> (match (v_builtinTyName v) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__23) -> (if ((B_dData_dList.v_memName dtb__23) Base_dIntrinsics.v_cmpSpecializedTyNames) then (B_dData_dMaybe.C_Maybe_Just (dtb__23)) else B_dData_dMaybe.C_Maybe_Nothing)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 181 "Vuna/Compiler/Elab/Prelude.vuna"
+# 194 "Vuna/Compiler/Elab/Prelude.vuna"
 let[@tail_mod_cons] rec v_prependParams = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Core_dTerm.t_Term) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__24, dtb__25) -> (Core_dTerm.C_Term_TPi (dtb__24, false, Core_dTerm.C_Rig_Rig0, (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)), ((v_prependParams dtb__25) mc1)))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 189 "Vuna/Compiler/Elab/Prelude.vuna"
+# 202 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_baseNameOf = (fun (name : string) -> (Base_dSource.v_lastSeg name))
 
-# 196 "Vuna/Compiler/Elab/Prelude.vuna"
+# 209 "Vuna/Compiler/Elab/Prelude.vuna"
 let rec v_classMethodProjectionGo = (fun (mc0 : string) (mc1 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc2 : string) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__26, dtb__27) -> (if ((v_baseNameOf (B_dData_dPair.v_firstOf dtb__26)) = mc0) then (B_dData_dPair.v_firstOf dtb__26) else (((v_classMethodProjectionGo mc0) dtb__27) mc2))
   | B_dData_dList.C_List_Nil -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 193 "Vuna/Compiler/Elab/Prelude.vuna"
+# 206 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_classMethodProjection = (fun (methods : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (short : string) -> (((v_classMethodProjectionGo short) methods) short))

@@ -148,19 +148,19 @@ and v_desugarRecordPatternFieldsFuel = (fun (fuel : int) (records : t_RecordMeta
 # 171 "Vuna/Compiler/Elab/Records.vuna"
 let v_desugarPattern = (fun (records : t_RecordMeta B_dData_dList.t_List) (pat : Frontend_dAst.t_Pat) -> (((v_desugarPatternFuel ((Frontend_dAstQuery.v_patBudget 64) pat)) records) pat))
 
-# 345 "Vuna/Compiler/Elab/Records.vuna"
+# 331 "Vuna/Compiler/Elab/Records.vuna"
 let[@tail_mod_cons] rec v_recordInstancePatsFrom = (fun (i : int) (remaining : int) (sp : Base_dSource.t_Span) -> (if (remaining <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ((Frontend_dReserved.v_recordHiddenFieldBinderName i), (Frontend_dAst.v_detachedNodeRef sp))), (((v_recordInstancePatsFrom (i + 1)) (remaining - 1)) sp)))))
 
-# 341 "Vuna/Compiler/Elab/Records.vuna"
+# 327 "Vuna/Compiler/Elab/Records.vuna"
 let v_recordInstancePats = (fun (n : int) (sp : Base_dSource.t_Span) -> (((v_recordInstancePatsFrom 0) n) sp))
 
-# 354 "Vuna/Compiler/Elab/Records.vuna"
+# 340 "Vuna/Compiler/Elab/Records.vuna"
 let v_hasFieldInstanceDecl = (fun (rname : string) (params : string B_dData_dList.t_List) (ctor : string) (n : int) (fi : int) (fname : string) (fty : Frontend_dAst.t_Expr) -> (let fsp = (Frontend_dAst.v_exprSpan fty) in (let fref = (Frontend_dAst.v_detachedNodeRef fsp) in (let recType = (match params with
   | B_dData_dList.C_List_Nil -> (Frontend_dAst.C_Expr_EVar (rname, fref))
   | _ -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (rname, fref)), ((B_dData_dList.v_map (fun (p : string) -> (Frontend_dAst.C_Expr_EVar (p, fref)))) params), fref))
 ) in (let label = (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_hasFieldLabelName, fref)), (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr (fname, fref)), B_dData_dList.C_List_Nil)), fref)) in (let head = (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_hasFieldTraitName, fref)), (B_dData_dList.C_List__x58__x58_ (label, (B_dData_dList.C_List__x58__x58_ (recType, (B_dData_dList.C_List__x58__x58_ (fty, B_dData_dList.C_List_Nil)))))), fref)) in (let pats = ((v_recordInstancePats n) fsp) in (let body = (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar ("p", fref)), (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = (Frontend_dAst.C_Pat_PCon (ctor, pats, fref)); Frontend_dAst.f_Alt_altBody = (Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_recordHiddenFieldBinderName fi), fref)); Frontend_dAst.f_Alt_altRef = fref }, B_dData_dList.C_List_Nil)), fref)) in (let meth = (Frontend_dAst.C_Decl_DFun (Base_dIntrinsics.v_hasFieldMethodName, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("p", fref)), B_dData_dList.C_List_Nil)), body, fref)) in (Frontend_dAst.C_Decl_DInstance (B_dData_dList.C_List_Nil, head, (B_dData_dList.C_List__x58__x58_ (meth, B_dData_dList.C_List_Nil)), fref)))))))))))
 
-# 334 "Vuna/Compiler/Elab/Records.vuna"
+# 320 "Vuna/Compiler/Elab/Records.vuna"
 let[@tail_mod_cons] rec v_recordHasFieldInstancesGo = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) (mc2 : string) (mc3 : int) (mc4 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc5 : int) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__53, dtb__54) -> (match dtb__53 with
   | { B_dData_dPair.f_Pair_first = dtb__55; B_dData_dPair.f_Pair_second = dtb__56 } -> (B_dData_dList.C_List__x58__x58_ ((((((((v_hasFieldInstanceDecl mc0) mc1) mc2) mc3) mc5) dtb__55) dtb__56), ((((((v_recordHasFieldInstancesGo mc0) mc1) mc2) mc3) dtb__54) (mc5 + 1))))
@@ -170,17 +170,17 @@ let[@tail_mod_cons] rec v_recordHasFieldInstancesGo = (fun (mc0 : string) (mc1 :
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 323 "Vuna/Compiler/Elab/Records.vuna"
+# 309 "Vuna/Compiler/Elab/Records.vuna"
 let v_recordHasFieldInstancesOf = (fun (r : t_RecordMeta) -> ((((((v_recordHasFieldInstancesGo (r).f_RecordMeta_recordMetaName) (r).f_RecordMeta_recordMetaParams) (r).f_RecordMeta_recordMetaCtor) (B_dData_dList.v_length (r).f_RecordMeta_recordMetaFields)) (v_recordFieldPairs (r).f_RecordMeta_recordMetaFields)) 0))
 
-# 317 "Vuna/Compiler/Elab/Records.vuna"
+# 303 "Vuna/Compiler/Elab/Records.vuna"
 let rec v_recordHasFieldInstances = (fun (mc0 : t_RecordMeta B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__57, dtb__58) -> ((B_dData_dList.v_append (v_recordHasFieldInstancesOf dtb__57)) (v_recordHasFieldInstances dtb__58))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 397 "Vuna/Compiler/Elab/Records.vuna"
+# 383 "Vuna/Compiler/Elab/Records.vuna"
 let v_ctorName = (fun (dname : string) -> dname)
 
 # 89 "Vuna/Compiler/Elab/Records.vuna"
@@ -193,46 +193,46 @@ let[@tail_mod_cons] rec v_recordsOfDecls = (fun (mc0 : Frontend_dAst.t_Decl B_dD
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 408 "Vuna/Compiler/Elab/Records.vuna"
+# 394 "Vuna/Compiler/Elab/Records.vuna"
 let rec v_expandCaseAsGo = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Frontend_dAst.t_Pat) (mc2 : Frontend_dAst.t_Expr) (mc3 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Frontend_dAst.C_Pat_PAs (dtb__68, dtb__69, dtb__70) -> ((((v_expandCaseAsGo mc0) dtb__69) (Frontend_dAst.C_Expr_ELet ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = (Frontend_dAst.C_Pat_PVar (dtb__68, dtb__70)); Frontend_dAst.f_Binding_bindValue = (Frontend_dAst.C_BindingValue_BVal (mc0)); Frontend_dAst.f_Binding_bindSig = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Binding_bindRef = dtb__70 }, B_dData_dList.C_List_Nil)), mc2, false, dtb__70))) mc3)
   | _ -> { Frontend_dAst.f_Alt_altPat = mc1; Frontend_dAst.f_Alt_altBody = mc2; Frontend_dAst.f_Alt_altRef = mc3 }
 ))
 
-# 405 "Vuna/Compiler/Elab/Records.vuna"
+# 391 "Vuna/Compiler/Elab/Records.vuna"
 let v_expandCaseAs = (fun (scrut : Frontend_dAst.t_Expr) (alt : Frontend_dAst.t_Alt) -> ((((v_expandCaseAsGo scrut) (alt).Frontend_dAst.f_Alt_altPat) (alt).Frontend_dAst.f_Alt_altBody) (alt).Frontend_dAst.f_Alt_altRef))
 
 # 203 "Vuna/Compiler/Elab/Records.vuna"
-let rec v_desugarExprFuel = (fun (fuel : int) (records : t_RecordMeta B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "record desugar") else (let nd_uscrut3 = e in (match nd_uscrut3 with
-  | Frontend_dAst.C_Expr_EFloat (dtb__71, dtb__72) -> (Base_dDiag.C_Check_OkC (e))
-  | Frontend_dAst.C_Expr_EInterp (dtb__73, dtb__74) -> (Base_dDiag.v_icInternal "unreordered infix/paren in elaboration")
-  | Frontend_dAst.C_Expr_EDo (dtb__75, dtb__76) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarDoStmtFuel (fuel - 1)) records)) dtb__75)) (fun (s2 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EDo (s2, dtb__76))))))
-  | Frontend_dAst.C_Expr_ERecUpdate (dtb__77, dtb__78, dtb__79) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__77)) (fun (b : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarFieldValueFuel (fuel - 1)) records)) dtb__78)) (fun (fs : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ERecUpdate (b, fs, dtb__79))))))))
-  | Frontend_dAst.C_Expr_ERecord (dtb__80, dtb__81, dtb__82) -> (match ((v_lookupRecord dtb__80) records) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dDiagnostics_dTc.v_tcErr1 (Frontend_dAst.v_nodeRefSpan dtb__82)) (Base_dDiagnostics_dTc.C_TcErr_UnknownRecord (dtb__80))) dtb__80)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__83) -> (if (v_hasDuplicateFieldNames dtb__81) then (Base_dDiag.C_Check_ErrC ((v_duplicateFieldMsg (Frontend_dAst.v_nodeRefSpan dtb__82)))) else (if ((v_hasUnknownFields (v_recordFieldNames (dtb__83).f_RecordMeta_recordMetaFields)) dtb__81) then (Base_dDiag.C_Check_ErrC ((((v_firstUnknownFieldMsg (Frontend_dAst.v_nodeRefSpan dtb__82)) (v_recordFieldNames (dtb__83).f_RecordMeta_recordMetaFields)) dtb__81))) else ((Base_dCommon.v_bind (((((v_desugarRecordValuesFuel (fuel - 1)) records) (dtb__83).f_RecordMeta_recordMetaFields) dtb__81) (Frontend_dAst.v_nodeRefSpan dtb__82))) (fun (vs : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((dtb__83).f_RecordMeta_recordMetaCtor, dtb__82)), vs, dtb__82))))))))
+let rec v_desugarExprFuel = (fun (fuel : int) (records : t_RecordMeta B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "record desugar") else (match e with
+  | Frontend_dAst.C_Expr_EVar (dtb__71, dtb__72) -> (Base_dDiag.C_Check_OkC (e))
+  | Frontend_dAst.C_Expr_EInt (dtb__73, dtb__74) -> (Base_dDiag.C_Check_OkC (e))
+  | Frontend_dAst.C_Expr_EStr (dtb__75, dtb__76) -> (Base_dDiag.C_Check_OkC (e))
+  | Frontend_dAst.C_Expr_EFloat (dtb__77, dtb__78) -> (Base_dDiag.C_Check_OkC (e))
+  | Frontend_dAst.C_Expr_ELam (dtb__79, dtb__80, dtb__81) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__80)) (fun (b2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELam (dtb__79, b2, dtb__81))))))
+  | Frontend_dAst.C_Expr_EApp (dtb__82, dtb__83, dtb__84) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__82)) (fun (f2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarExprFuel (fuel - 1)) records)) dtb__83)) (fun (a2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp (f2, a2, dtb__84))))))))
+  | Frontend_dAst.C_Expr_ELet (dtb__85, dtb__86, dtb__87, dtb__88) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarBindFuel (fuel - 1)) records)) dtb__85)) (fun (b2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__86)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELet (b2, body2, dtb__87, dtb__88))))))))
+  | Frontend_dAst.C_Expr_ECase (dtb__89, dtb__90, dtb__91) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__89)) (fun (s2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarAltFuel (fuel - 1)) records)) dtb__90)) (fun (a2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ECase (s2, ((B_dData_dList.v_map (v_expandCaseAs s2)) a2), dtb__91))))))))
+  | Frontend_dAst.C_Expr_EIf (dtb__92, dtb__93, dtb__94, dtb__95) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__92)) (fun (c2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__93)) (fun (t2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__94)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EIf (c2, t2, e2, dtb__95))))))))))
+  | Frontend_dAst.C_Expr_EField (dtb__96, dtb__97, dtb__98) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__96)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EField (b, dtb__97, dtb__98))))))
+  | Frontend_dAst.C_Expr_ERecord (dtb__99, dtb__100, dtb__101) -> (match ((v_lookupRecord dtb__99) records) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dDiagnostics_dTc.v_tcErr1 (Frontend_dAst.v_nodeRefSpan dtb__101)) (Base_dDiagnostics_dTc.C_TcErr_UnknownRecord (dtb__99))) dtb__99)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__102) -> (if (v_hasDuplicateFieldNames dtb__100) then (Base_dDiag.C_Check_ErrC ((v_duplicateFieldMsg (Frontend_dAst.v_nodeRefSpan dtb__101)))) else (if ((v_hasUnknownFields (v_recordFieldNames (dtb__102).f_RecordMeta_recordMetaFields)) dtb__100) then (Base_dDiag.C_Check_ErrC ((((v_firstUnknownFieldMsg (Frontend_dAst.v_nodeRefSpan dtb__101)) (v_recordFieldNames (dtb__102).f_RecordMeta_recordMetaFields)) dtb__100))) else ((Base_dCommon.v_bind (((((v_desugarRecordValuesFuel (fuel - 1)) records) (dtb__102).f_RecordMeta_recordMetaFields) dtb__100) (Frontend_dAst.v_nodeRefSpan dtb__101))) (fun (vs : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((dtb__102).f_RecordMeta_recordMetaCtor, dtb__101)), vs, dtb__101))))))))
   | _ -> failwith "DT: impossible branch"
 )
-  | Frontend_dAst.C_Expr_EField (dtb__84, dtb__85, dtb__86) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__84)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EField (b, dtb__85, dtb__86))))))
-  | Frontend_dAst.C_Expr_EIf (dtb__87, dtb__88, dtb__89, dtb__90) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__87)) (fun (c2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__88)) (fun (t2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__89)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EIf (c2, t2, e2, dtb__90))))))))))
-  | Frontend_dAst.C_Expr_ECase (dtb__91, dtb__92, dtb__93) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__91)) (fun (s2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarAltFuel (fuel - 1)) records)) dtb__92)) (fun (a2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ECase (s2, ((B_dData_dList.v_map (v_expandCaseAs s2)) a2), dtb__93))))))))
-  | Frontend_dAst.C_Expr_ELet (dtb__94, dtb__95, dtb__96, dtb__97) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarBindFuel (fuel - 1)) records)) dtb__94)) (fun (b2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__95)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELet (b2, body2, dtb__96, dtb__97))))))))
-  | Frontend_dAst.C_Expr_EPi (dtb__98, dtb__99, dtb__100, dtb__101, dtb__102, dtb__103) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__101)) (fun (d2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__102)) (fun (c2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EPi (dtb__98, dtb__99, dtb__100, d2, c2, dtb__103))))))))
-  | Frontend_dAst.C_Expr_EApp (dtb__104, dtb__105, dtb__106) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__104)) (fun (f2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarExprFuel (fuel - 1)) records)) dtb__105)) (fun (a2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp (f2, a2, dtb__106))))))))
-  | Frontend_dAst.C_Expr_ELam (dtb__107, dtb__108, dtb__109) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__108)) (fun (b2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELam (dtb__107, b2, dtb__109))))))
-  | Frontend_dAst.C_Expr_EStr (dtb__110, dtb__111) -> (Base_dDiag.C_Check_OkC (e))
-  | Frontend_dAst.C_Expr_EInt (dtb__112, dtb__113) -> (Base_dDiag.C_Check_OkC (e))
-  | Frontend_dAst.C_Expr_EVar (dtb__114, dtb__115) -> (Base_dDiag.C_Check_OkC (e))
+  | Frontend_dAst.C_Expr_ERecUpdate (dtb__103, dtb__104, dtb__105) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__103)) (fun (b : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarFieldValueFuel (fuel - 1)) records)) dtb__104)) (fun (fs : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ERecUpdate (b, fs, dtb__105))))))))
+  | Frontend_dAst.C_Expr_EDo (dtb__106, dtb__107) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarDoStmtFuel (fuel - 1)) records)) dtb__106)) (fun (s2 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EDo (s2, dtb__107))))))
+  | Frontend_dAst.C_Expr_EPi (dtb__108, dtb__109, dtb__110, dtb__111, dtb__112, dtb__113) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__111)) (fun (d2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__112)) (fun (c2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EPi (dtb__108, dtb__109, dtb__110, d2, c2, dtb__113))))))))
+  | Frontend_dAst.C_Expr_EInterp (dtb__114, dtb__115) -> (Base_dDiag.v_icInternal "unreordered infix/paren in elaboration")
   | _ -> failwith "DT: impossible branch"
-))))
-# 244 "Vuna/Compiler/Elab/Records.vuna"
+)))
+# 230 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarDoStmtFuel = (fun (fuel : int) (records : t_RecordMeta B_dData_dList.t_List) (stmt : Frontend_dAst.t_DoStmt) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "record desugar") else (match stmt with
   | Frontend_dAst.C_DoStmt_DBind (dtb__116, dtb__117, dtb__118) -> ((Base_dCommon.v_bind (((v_desugarPatternFuel (fuel - 1)) records) dtb__116)) (fun (p2 : Frontend_dAst.t_Pat) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__117)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_DoStmt_DBind (p2, e2, dtb__118))))))))
   | Frontend_dAst.C_DoStmt_DExpr (dtb__119, dtb__120) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) dtb__119)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_DoStmt_DExpr (e2, dtb__120))))))
   | Frontend_dAst.C_DoStmt_DLet (dtb__121, dtb__122) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarBindFuel (fuel - 1)) records)) dtb__121)) (fun (b2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_DoStmt_DLet (b2, dtb__122))))))
   | _ -> failwith "DT: impossible branch"
 )))
-# 254 "Vuna/Compiler/Elab/Records.vuna"
+# 240 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarRecordValuesFuel = (fun (mc0 : int) (mc1 : t_RecordMeta B_dData_dList.t_List) (mc2 : t_RecordFieldMeta B_dData_dList.t_List) (mc3 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc4 : Base_dSource.t_Span) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__123, dtb__124) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "record desugar") else (match ((v_lookupProvided (dtb__123).f_RecordFieldMeta_recordFieldName) mc3) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_ErrC (((v_missingFieldMsg mc4) (dtb__123).f_RecordFieldMeta_recordFieldName)))
@@ -242,31 +242,31 @@ and v_desugarRecordValuesFuel = (fun (mc0 : int) (mc1 : t_RecordMeta B_dData_dLi
   | B_dData_dList.C_List_Nil -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "record desugar") else (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)))
   | _ -> failwith "DT: impossible branch"
 ))
-# 265 "Vuna/Compiler/Elab/Records.vuna"
+# 251 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarFieldValueFuel = (fun (mc0 : int) (mc1 : t_RecordMeta B_dData_dList.t_List) (mc2 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair) -> (match mc2 with
   | { B_dData_dPair.f_Pair_first = dtb__126; B_dData_dPair.f_Pair_second = dtb__127 } -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "record desugar") else ((Base_dCommon.v_bind (((v_desugarExprFuel (mc0 - 1)) mc1) dtb__127)) (fun (v2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = dtb__126; B_dData_dPair.f_Pair_second = v2 })))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 272 "Vuna/Compiler/Elab/Records.vuna"
+# 258 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarBindFuel = (fun (fuel : int) (records : t_RecordMeta B_dData_dList.t_List) (b : Frontend_dAst.t_Binding) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "record desugar") else ((Base_dCommon.v_bind (((v_desugarPatternFuel (fuel - 1)) records) (b).Frontend_dAst.f_Binding_bindPat)) (fun (p2 : Frontend_dAst.t_Pat) -> ((Base_dCommon.v_bind (((v_desugarBindingValueFuel (fuel - 1)) records) (b).Frontend_dAst.f_Binding_bindValue)) (fun (v2 : Frontend_dAst.t_BindingValue) -> ((Base_dCommon.v_bind (((v_desugarBindingSigFuel (fuel - 1)) records) (b).Frontend_dAst.f_Binding_bindSig)) (fun (s2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (Base_dDiag.C_Check_OkC ({ b with Frontend_dAst.f_Binding_bindPat = p2; Frontend_dAst.f_Binding_bindValue = v2; Frontend_dAst.f_Binding_bindSig = s2 }))))))))))
-# 281 "Vuna/Compiler/Elab/Records.vuna"
+# 267 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarBindingValueFuel = (fun (mc0 : int) (mc1 : t_RecordMeta B_dData_dList.t_List) (mc2 : Frontend_dAst.t_BindingValue) -> (match mc2 with
   | Frontend_dAst.C_BindingValue_BClauses (dtb__128) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarLocalClauseFuel mc0) mc1)) dtb__128)) (fun (c2 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_BindingValue_BClauses (c2))))))
   | Frontend_dAst.C_BindingValue_BVal (dtb__129) -> ((Base_dCommon.v_bind (((v_desugarExprFuel mc0) mc1) dtb__129)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_BindingValue_BVal (e2))))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 289 "Vuna/Compiler/Elab/Records.vuna"
+# 275 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarBindingSigFuel = (fun (mc0 : int) (mc1 : t_RecordMeta B_dData_dList.t_List) (mc2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (match mc2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__130) -> ((Base_dCommon.v_bind (((v_desugarExprFuel mc0) mc1) (dtb__130).Frontend_dAst.f_BindingSig_sigType)) (fun (t2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ dtb__130 with Frontend_dAst.f_BindingSig_sigType = t2 }))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))
-# 297 "Vuna/Compiler/Elab/Records.vuna"
+# 283 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarLocalClauseFuel = (fun (fuel : int) (records : t_RecordMeta B_dData_dList.t_List) (clause : Frontend_dAst.t_LocalClause) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "record desugar") else ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((v_desugarPatternFuel (fuel - 1)) records)) (clause).Frontend_dAst.f_LocalClause_lcPats)) (fun (p2 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) (clause).Frontend_dAst.f_LocalClause_lcBody)) (fun (b2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ clause with Frontend_dAst.f_LocalClause_lcPats = p2; Frontend_dAst.f_LocalClause_lcBody = b2 }))))))))
-# 306 "Vuna/Compiler/Elab/Records.vuna"
+# 292 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarAltFuel = (fun (fuel : int) (records : t_RecordMeta B_dData_dList.t_List) (alt : Frontend_dAst.t_Alt) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "record desugar") else ((Base_dCommon.v_bind (((v_desugarPatternFuel (fuel - 1)) records) (alt).Frontend_dAst.f_Alt_altPat)) (fun (p2 : Frontend_dAst.t_Pat) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) (alt).Frontend_dAst.f_Alt_altBody)) (fun (b2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ alt with Frontend_dAst.f_Alt_altPat = p2; Frontend_dAst.f_Alt_altBody = b2 }))))))))
 
-# 400 "Vuna/Compiler/Elab/Records.vuna"
+# 386 "Vuna/Compiler/Elab/Records.vuna"
 let v_desugarExpr = (fun (a1 : t_RecordMeta B_dData_dList.t_List) (a2 : Frontend_dAst.t_Expr) -> (((v_desugarExprFuel ((Frontend_dAstQuery.v_exprBudget 512) a2)) a1) a2))
 
 # 151 "Vuna/Compiler/Elab/Records.vuna"
@@ -285,13 +285,13 @@ let rec v_desugarRecordDecl = (fun (records : t_RecordMeta B_dData_dList.t_List)
 # 148 "Vuna/Compiler/Elab/Records.vuna"
 let v_desugarRecords = (fun (records : t_RecordMeta B_dData_dList.t_List) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_traverse (v_desugarRecordDecl records)) decls))
 
-# 387 "Vuna/Compiler/Elab/Records.vuna"
+# 373 "Vuna/Compiler/Elab/Records.vuna"
 let v_prepareDeclsWithRecords = (fun (auxRecords : t_RecordMeta B_dData_dList.t_List) (decls0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let records = ((B_dData_dList.v_append auxRecords) (v_recordsOfDecls decls0)) in ((Base_dCommon.v_bind ((v_desugarRecords records) decls0)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = records; B_dData_dPair.f_Pair_second = ds }))))))
 
-# 383 "Vuna/Compiler/Elab/Records.vuna"
+# 369 "Vuna/Compiler/Elab/Records.vuna"
 let v_prepareDeclsWith = (fun (auxDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (decls0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((v_prepareDeclsWithRecords (v_recordsOfDecls auxDecls)) decls0))
 
-# 378 "Vuna/Compiler/Elab/Records.vuna"
+# 364 "Vuna/Compiler/Elab/Records.vuna"
 let v_prepareDecls = (fun (decls0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((v_prepareDeclsWith B_dData_dList.C_List_Nil) decls0))
 
 # 23 "Vuna/Compiler/Elab/Records.vuna"
