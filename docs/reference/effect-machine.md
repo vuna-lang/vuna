@@ -400,7 +400,7 @@ effdepth 的 2000 次顺序 perform 在引擎默认栈下输出 2000。
 native 侧已经具备切换所需的两块支撑（已入库）：`@ir@m@runEff` 的运行时实现
 （`rt_m_run_eff`：thunk 应用 unit 再交 k）与 `irInlineArity` 条目。
 
-试切（`build` 里对 `ordered` 调 `cpsDefsMachine`、seeds 加 `machineRun`）的结果：
+试切（`pack` 里对 `ordered` 调 `cpsDefsMachine`、seeds 加 `machineRun`）的结果：
 `--backend native` 448 checks 里 5 个失败。其中 27/28/30/52/53 在**未切**的当前
 main 上同样失败（`git stash` 复核过），属于既有问题；切换后新增的失败只剩
 "多重入口 handler 的帧链"一类，可用最小复现：

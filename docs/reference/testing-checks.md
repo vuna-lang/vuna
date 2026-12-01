@@ -295,7 +295,7 @@ bytes/lines/最长行/行尾空白、codegen 健康度计数（`let rec`、`Stri
 产物写入临时目录（`TMPDIR` 可覆盖），不写入仓库。基线在空闲机器上重跑：
 `nix run .#vuna-bench -- --quick --json bench/baselines/bootstrap.json`（或默认 runs=3 更稳）。
 
-所有构建口径都是逐模块 split（`compile`/`build`/seed 同一种产物），没有「单文件
+所有构建口径都是逐模块 split（`compile`/`pack`/seed 同一种产物），没有「单文件
 `main.ml` vs 多模块」两种读数需要区分。
 
 产物本身另有一份基线：`nix run .#vuna-artifacts`（`bench/artifact.sh`）测三端的
