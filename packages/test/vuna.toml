@@ -17,6 +17,7 @@ modules = [
   "Test.Expect",
   "Test.Fixture",
   "Test.Host",
+  "Test.HostReal",
   "Test.Project",
   "Test.Property",
   "Test.Report",

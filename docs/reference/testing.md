@@ -25,7 +25,7 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   JUnit / `--list` 渲染，超时按「跑完后判预算」的协作式语义处理；运行时跳过用 `skipCase`
   记录原因并中止当前 case，引擎记 `Skipped`（`--strict-skips` 时计为失败）。
   `Test.Host` 定义 case 体可见的宿主操作（console / fs / process / clock / env / args）与两套
-  解释：`runHostMock` 在内存表上执行并记录调用，`Vuna.Test.HostReal`（`packages/dev`）用
+  解释：`runHostMock` 在内存表上执行并记录调用，`Test.HostReal`（`packages/test`）用
   `Base.Effect.*` 实现 real 解释（子进程经捕获 helper 落到 `procOutDir`）；
   `runProjectWith` 接受解释器，`runProject` 是只装时钟的兼容入口。
   case 体行里另有 `TestActionOp`：适配层把进程内 action（check / interp / compile …）`scope`

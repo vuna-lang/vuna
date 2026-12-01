@@ -41,6 +41,5 @@ modules = [
   "Vuna.Obs.Types",
   "Vuna.Obs.Validate",
   "Vuna.Test.Run",
-  "Vuna.Test.HostReal",
   "Vuna.Test.Suite",
 ]

@@ -4,7 +4,7 @@
 -- 子进程输出经捕获 helper 落到 `procOutDir`（stdout / stderr 两个文件）再读回，因此
 -- `HostRun` 的返回值是「退出码 + 捕获输出 + 超时标记」，与 mock 解释器同形。
 -- 适配层把它作为 `Test.Engine.runProjectWith` 的解释器；纯测试用 `Test.Host.runHostMock`。
-module Vuna.Test.HostReal where
+module Test.HostReal where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -20,7 +20,6 @@ import Base.Effect.Fs
 import Base.Effect.Process
 import Base.Trait.Monad
 import Test.Host
-import Vuna.Files
 
 -- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。
 export runHostReal : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => (i : Type) -> HostOp i -> Eff r i
@@ -40,11 +39,16 @@ hostRealOp i op k =
         k MkUnit
     HostReadFile path =>
       do
-        exists <- pathExistsFile path
+        exists <- fsFileExists path
         if exists then
           do
-            content <- fsReadFile path
-            k (Just content)
+            isDir <- fsIsDirectory path
+            if isDir then
+              k Nothing
+            else
+              do
+                content <- fsReadFile path
+                k (Just content)
         else
           k Nothing
     HostWriteFile path content =>
@@ -99,8 +103,13 @@ runCaptured req =
 readMaybeFile : Member nFs FsOp r => String -> Eff r String
 readMaybeFile path =
   do
-    exists <- pathExistsFile path
-    if exists then fsReadFile path else pure ""
+    exists <- fsFileExists path
+    if exists then
+      do
+        isDir <- fsIsDirectory path
+        if isDir then pure "" else fsReadFile path
+    else
+      pure ""
 
 -- | 捕获 helper：`$1` 超时秒数、`$2`/`$3` 输出文件、`$4` stdin 文件（`-` = 不重定向）、
 -- `$5` 合并标志，其余为命令 argv；`timeout` 的退出码原样透传。

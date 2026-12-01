@@ -4,7 +4,7 @@
 -- args（测试入口无参数）、console（写空串）与 clock（非负）；不在两边比较具体时钟值。
 import Base
 import Test.Host
-import Vuna.Test.HostReal
+import Test.HostReal
 import Vuna.Files
 import Base.Data.List
 import Base.Data.Maybe
