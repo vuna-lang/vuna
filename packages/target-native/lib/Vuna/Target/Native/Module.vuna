@@ -3996,6 +3996,7 @@ instrLabelRefs (ILockCmpxchg32 op _) = operandLabelRefs op
 instrLabelRefs (ILockCmpxchg64 op _) = operandLabelRefs op
 instrLabelRefs (IXchg32 op _) = operandLabelRefs op
 instrLabelRefs (IXchg64 op _) = operandLabelRefs op
+instrLabelRefs (ILockBts op _) = operandLabelRefs op
 instrLabelRefs (ILockInc32 op) = operandLabelRefs op
 instrLabelRefs (ILockInc64 op) = operandLabelRefs op
 instrLabelRefs (ILockDec64 op) = operandLabelRefs op

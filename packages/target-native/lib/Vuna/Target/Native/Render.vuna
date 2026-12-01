@@ -110,6 +110,7 @@ renderInstr (ILockCmpxchg32 op r) = "lock cmpxchg dword ptr ${renderOperand op},
 renderInstr (ILockCmpxchg64 op r) = "lock cmpxchg qword ptr ${renderOperand op}, ${regText r}"
 renderInstr (IXchg32 op r) = "xchg dword ptr ${renderOperand op}, ${reg32Text r}"
 renderInstr (IXchg64 op r) = "xchg qword ptr ${renderOperand op}, ${regText r}"
+renderInstr (ILockBts op bit) = "lock bts qword ptr ${renderOperand op}, ${strFromInt bit}"
 renderInstr (ILockInc32 op) = "lock inc dword ptr ${renderOperand op}"
 renderInstr (ILockInc64 op) = "lock inc qword ptr ${renderOperand op}"
 renderInstr (ILockDec64 op) = "lock dec qword ptr ${renderOperand op}"
