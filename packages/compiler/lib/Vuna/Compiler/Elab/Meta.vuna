@@ -278,7 +278,13 @@ collectSigsInto banned preludeBanned paramKinds seen acc (d :: rest) =
       collectSigOne banned preludeBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
     DExtern name cName ty sp =>
       collectSigOne banned preludeBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
-    DFun name pats body sp => collectSigsInto banned preludeBanned paramKinds seen acc rest
+    -- 无签名的 `def`：名字同样不能与 prelude / intrinsic 相撞（匿名入口是裸名；
+    -- 模块与包入口已 mangle，不会命中）。
+    DFun name pats body sp =>
+      if redeclareBannedName name then
+        tcErr1 (nodeRefSpan sp) (CannotRedefineBuiltin name) name
+      else
+        collectSigsInto banned preludeBanned paramKinds seen acc rest
     DData name params kind ctors derivings viaField dataKind style lin sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
     DRecord name params fields derivings viaField lin sp =>
@@ -289,7 +295,7 @@ collectSigsInto banned preludeBanned paramKinds seen acc (d :: rest) =
 
 collectSigOne : HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
 collectSigOne banned preludeBanned paramKinds seen acc name ctx ty sp rest =
-  if memName name preludeNames then
+  if redeclareBannedName name then
     tcErr1 sp (CannotRedefineBuiltin name) name
   else if HashMap.member name seen then
     tcErr1 sp (DuplicateSignature name) name
