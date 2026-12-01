@@ -102,6 +102,10 @@ while IFS= read -r file; do
     packages/obs/*)
       add pkg:obs
       ;;
+    packages/test/*)
+      add pkg:test
+      add area:tests
+      ;;
     packages/http/*)
       add pkg:http
       add area:runtime

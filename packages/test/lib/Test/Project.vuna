@@ -1,0 +1,51 @@
+-- | 测试项目：一组 case 加上运行默认值；过滤与选择是纯函数。
+module Test.Project where
+
+import Base.Data.List
+import Base.Data.String
+import Test.Case
+
+-- | 一个测试项目。
+export record Project where
+  -- | 项目名（出现在报告与 bundle 路径里）。
+  projectName : String
+  -- | 全部 case，按发现顺序。
+  projectCases : List Case
+
+-- | 空项目。
+export emptyProject : String -> Project
+emptyProject name = Project name []
+
+-- | 按 id 精确选择（空列表 = 不过滤）。
+export selectIds : List String -> Project -> Project
+selectIds ids p =
+  if listEmpty ids then
+    p
+  else
+    { p | projectCases = filter (\c => memName (caseIdOf c) ids) p.projectCases }
+
+-- | 按 tag 精确选择（空列表 = 不过滤）。
+export selectTags : List String -> Project -> Project
+selectTags tags p =
+  if listEmpty tags then
+    p
+  else
+    { p | projectCases = filter (\c => hasAnyTag tags (caseTagsOf c)) p.projectCases }
+
+-- | 内部：case 的 id（显式投影）。
+caseIdOf : Case -> String
+caseIdOf c = c.caseId
+
+-- | 内部：case 的 tag 表（显式投影）。
+caseTagsOf : Case -> List String
+caseTagsOf c = c.caseMeta.metaTags
+
+-- | 内部：列表是否为空。
+listEmpty : List a -> Bool
+listEmpty [] = True
+listEmpty _ = False
+
+-- | 内部：case 是否有任一 tag。
+hasAnyTag : List String -> List String -> Bool
+hasAnyTag [] _ = False
+hasAnyTag (t :: rest) caseTags = if memName t caseTags then True else hasAnyTag rest caseTags
