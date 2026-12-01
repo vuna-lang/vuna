@@ -28,6 +28,7 @@ B_dEffect_dProcess.ml
 B_dEffect_dTty.ml
 B_dTrait_dApplicative.ml
 B_dTrait_dConvert.ml
+B_dTrait_dEnumerate.ml
 B_dTrait_dEq.ml
 B_dTrait_dFoldable.ml
 B_dTrait_dFunctor.ml
@@ -154,6 +155,7 @@ Vuna_dIr_dDispatch.ml
 Vuna_dIr_dModel.ml
 Vuna_dIr_dPasses.ml
 Vuna_dIr_dRuntime.ml
+Vuna_dIr_dSym.ml
 Vuna_dIr_dTail.ml
 Vuna_dIr_dValidate.ml
 Vuna_dTarget_dOcaml_dAssembly.ml
