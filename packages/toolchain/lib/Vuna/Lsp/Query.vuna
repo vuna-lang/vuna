@@ -1330,7 +1330,7 @@ workspaceSymbols (Just idx) query =
 export suggestionsForDoc : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, List ((Int, Int), List Json))
 suggestionsForDoc session uri text =
   do
-    result <- diagnosticsForSuggestions session uri text
+    result <- diagnosticsForCached session uri text
     let
       diags = secondOf (secondOf result)
     in pure (firstOf result, mapMaybe (suggestionEntry uri) diags)

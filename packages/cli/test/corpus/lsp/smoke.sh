@@ -1362,6 +1362,85 @@ check_contains "documentHighlight 在关键字上回空数组" "$sm4" '"result":
 check_contains "foldingRange 折叠 let 块" "$sm5" '"startLine":13,"endLine":15'
 check_contains "foldingRange 折叠顶层函数体" "$sm5" '"startLine":12,"endLine":16'
 
+# ---- 22) unused import：发布链路 + 增量使用集新鲜度 ----
+# 单独一次 LSP 会话，避免改动上面按帧号定位的断言。
+cat >"$pkg/lib/UnusedImport.vuna" <<'VUNA'
+module UnusedImport where
+
+import Dep
+
+value : Int
+value = 1
+VUNA
+cat >"$pkg/lib/OpenImport.vuna" <<'VUNA'
+module OpenImport where
+
+import Dep
+
+use : Int
+use = depHelper 1
+VUNA
+cat >"$pkg/lib/InstanceImport.vuna" <<'VUNA'
+module InstanceImport where
+
+import Base.Data.Int
+
+value : Int
+value = 1
+VUNA
+cat >"$pkg/lib/IncrementalImport.vuna" <<'VUNA'
+module IncrementalImport where
+
+import Dep
+
+use : Int
+use = depHelper 1
+VUNA
+
+unused_uri="file://$pkg/lib/UnusedImport.vuna"
+open_uri="file://$pkg/lib/OpenImport.vuna"
+inst_uri="file://$pkg/lib/InstanceImport.vuna"
+incr_uri="file://$pkg/lib/IncrementalImport.vuna"
+unused_text='module UnusedImport where\n\nimport Dep\n\nvalue : Int\nvalue = 1\n'
+open_text='module OpenImport where\n\nimport Dep\n\nuse : Int\nuse = depHelper 1\n'
+inst_text='module InstanceImport where\n\nimport Base.Data.Int\n\nvalue : Int\nvalue = 1\n'
+incr_used='module IncrementalImport where\n\nimport Dep\n\nuse : Int\nuse = depHelper 1\n'
+incr_unused='module IncrementalImport where\n\nimport Dep\n\nuse : Int\nuse = 1\n'
+
+{
+  frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$unused_uri"'","languageId":"vuna","version":1,"text":"'"$unused_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$open_uri"'","languageId":"vuna","version":1,"text":"'"$open_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$inst_uri"'","languageId":"vuna","version":1,"text":"'"$inst_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$incr_uri"'","languageId":"vuna","version":1,"text":"'"$incr_used"'"}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"'"$incr_uri"'","version":2},"contentChanges":[{"text":"'"$incr_unused"'"}]}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"'"$incr_uri"'","version":3},"contentChanges":[{"text":"'"$incr_used"'"}]}}'
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"shutdown","params":null}'
+  frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
+} | "$VUNA" lsp >"$tmp/unused.out" 2>/dev/null
+unused_exit=$?
+check_eq "unused import 会话退出码 0" "0" "$unused_exit"
+
+pub_frames() { # file uri
+  tr -d '\r' <"$1" | sed 's/Content-Length: /\nContent-Length: /g' | grep -F 'textDocument/publishDiagnostics' | grep -F "\"uri\":\"$2\""
+}
+
+unused_pub=$(pub_frames "$tmp/unused.out" "$unused_uri" | head -n 1)
+check_contains "未使用 import 发布 UN_UnusedImport" "$unused_pub" 'UN_UnusedImport'
+check_contains "未使用 import severity=2（Warning）" "$unused_pub" '"severity":2'
+open_pub=$(pub_frames "$tmp/unused.out" "$open_uri" | head -n 1)
+check_not_contains "open import 使用裸名不报 unused" "$open_pub" 'UN_UnusedImport'
+inst_pub=$(pub_frames "$tmp/unused.out" "$inst_uri" | head -n 1)
+check_not_contains "只提供实例的 import 不报 unused" "$inst_pub" 'UN_UnusedImport'
+
+# 增量路径：使用集必须按当前 buffer 重算，而不是复用旧结论。
+incr1=$(pub_frames "$tmp/unused.out" "$incr_uri" | sed -n '1p')
+incr2=$(pub_frames "$tmp/unused.out" "$incr_uri" | sed -n '2p')
+incr3=$(pub_frames "$tmp/unused.out" "$incr_uri" | sed -n '3p')
+check_not_contains "增量：import 被使用时无告警" "$incr1" 'UN_UnusedImport'
+check_contains "增量：改成未使用后出现告警" "$incr2" 'UN_UnusedImport'
+check_not_contains "增量：改回使用后告警消失" "$incr3" 'UN_UnusedImport'
+
 printf 'lsp: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] && echo "lsp smoke passed"
 [ "$fail" -eq 0 ]
