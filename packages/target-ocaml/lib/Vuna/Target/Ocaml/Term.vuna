@@ -2733,16 +2733,17 @@ genIrNode st (IrRecUpd base family fields _) =
                     (fields, st2) => OkC (ORecordUpd baseTerm fields, gsDepOfFamily st2 family)
               )
     )
-genIrNode st (IrRt sym) =
-  case ocamlRtTextOf sym of
-    Nothing => icInternal "no OCaml runtime text for IR symbol `${irRtSymText sym}`"
-    Just text =>
-      if irRtBridgesList sym then
-        let
-          p = genBridgeRef st text
-        in OkC (ORaw (firstOf p), secondOf p)
-      else
-        OkC (ORaw text, st)
+genIrNode st (IrRt (RtC s)) =
+  let
+    text = ocamlRtText s
+  in if irRtBridgesList (RtC s) then
+    let
+      p = genBridgeRef st text
+    in OkC (ORaw (firstOf p), secondOf p)
+  else
+    OkC (ORaw text, st)
+genIrNode st (IrRt (RtM s)) =
+  icInternal "OCaml backend received machine symbol `${irRtSymText (RtM s)}`"
 genIrNode st (IrCast cFrom cTo inner) =
   Vuna.Compiler.Base.Common.bind (genIr st inner) (
       \p =>

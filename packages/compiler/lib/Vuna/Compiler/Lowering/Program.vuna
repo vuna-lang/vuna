@@ -35,7 +35,6 @@ import Vuna.Ir.Sym
 import Vuna.Ir.Validate
 import Vuna.Compiler.Lowering.Checks
 import Vuna.Target.Ocaml.Decl
-import Vuna.Target.Ocaml.Runtime
 import Base.Effect.Types as EffTypes
 export module Vuna.Compiler.Lowering.Env
 export module Vuna.Compiler.Lowering.Ty
@@ -1618,7 +1617,8 @@ intrinsicWithUnboundIvar is =
 
 -- | 运行时契约一致性：`Intrinsics` ↔ `Ir.Runtime` ↔ OCaml 后端符号表。
 --
--- 三处任何一处漂移都是编译器 bug（内部错），不是用户面诊断；用户面诊断码不变。
+-- 契约与 OCaml 文本表都由类型保证与符号集一一对应（`IrRtSym` 闭合、`ocamlRtText` 穷尽），
+-- 这里只剩 `Intrinsics` ↔ 契约的名字比对。漂移是编译器 bug（内部错），用户面诊断码不变。
 checkRuntimeContract : Check Int
 checkRuntimeContract =
   let
@@ -1639,10 +1639,6 @@ checkRuntimeContract =
     icInternal "runtime contract misses intrinsic `${firstOfList missingFromContract}`"
   else if listLength extrasInContract > 0 then
     icInternal "runtime contract declares unknown symbol `${firstOfList extrasInContract}`"
-  else if listLength rtTextGaps > 0 then
-    icInternal "OCaml runtime table misses contract symbol `${firstOfList rtTextGaps}`"
-  else if listLength rtTextExtras > 0 then
-    icInternal "OCaml runtime table has symbol outside the contract: `${firstOfList rtTextExtras}`"
   else
     OkC 0
 

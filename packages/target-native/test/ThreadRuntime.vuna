@@ -118,6 +118,12 @@ supportsByName target name =
     Just sym => irRtSupports target sym
     Nothing => False
 
+targetByName : String -> Maybe String
+targetByName name =
+  case irRtSymOfText name of
+    Just sym => nativeRtTarget sym
+    Nothing => Nothing
+
 wasmExpectation : String -> Bool
 wasmExpectation name =
   if memName name irRtWasmSeqThreadNames then
@@ -133,4 +139,4 @@ expectationProblems e =
     label = secondOf (secondOf e)
   in append
     (problem (name ++ " known") (irRtIsKnown name))
-    (append (problem (name ++ " native") (supportsByName "native" name)) (append (problem (name ++ " ocaml") (supportsByName "ocaml" name)) (append (problem (name ++ " wasm") (wasmExpectation name)) (append (problem (name ++ " label") (nativeRtTarget name == Just label)) (problem (name ++ " arity") (nativeRtValueArity name == arity))))))
+    (append (problem (name ++ " native") (supportsByName "native" name)) (append (problem (name ++ " ocaml") (supportsByName "ocaml" name)) (append (problem (name ++ " wasm") (wasmExpectation name)) (append (problem (name ++ " label") (targetByName name == Just label)) (problem (name ++ " arity") (nativeRtValueArity name == arity))))))

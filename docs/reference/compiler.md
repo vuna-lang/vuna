@@ -148,7 +148,8 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | `Ir.Kinds` | IR 值的**运行时 kind** 单一真源：native 的 GC 槽 kind、wasm 的 local 值类型、`vuna dev ir dump` 的槽分布都读同一份判据 | `irKindOf*` |
 | `Ir.Layout` / `Ir.Alias` / `Ir.Synthetic` | 表示布局、类型别名、合成符号（`@ir@*`）的共享约定 | 见 [ir.md](ir.md) |
 | `Ir.Codec` | 跨进程边界的规范编码（编译器 → 后端插件），`encode` / `decode` 必须往返 | `encodeProgram`、`decodeProgram` |
-| `Ir.Runtime` | **IR ↔ 运行时契约**（唯一真源）：符号清单（普通内建名/桥接内建名/`@ir@*` 合成符号）+ 桥接标记 + `Ir` 项符号遍历；IR 节点里没有目标文本 | `irRtContract`、`irRtNames`、`irRtLookup`、`irRtBridgesList`、`irSymbolsOfUnit` |
+| `Ir.Sym` | **运行时符号集**（唯一真源）：`IrRtContractSym`（204）/ `IrRtMachineSym`（10）空构造子枚举 + `IrRtSym`，`deriving (Enumerate)` 生成 `allValues`；名字文本只在 `irRtSymText` | `IrRtSym`、`irRtSymText`、`irRtSymOfText`、`irRtAllSyms` |
+| `Ir.Runtime` | **IR ↔ 运行时契约**：线程 / 桥接能力子集、按符号的能力查询、`Ir` 项符号遍历；IR 节点里没有目标文本 | `irRtContract`、`irRtSupports`、`irRtBridgesList`、`irSymbolsOfUnit` |
 | `Ir.Validate` | 单元 / 程序级校验：定义名唯一、分组自洽、入口 `main` 存在、符号已声明且 arity 一致、每个 `IrVar` 在作用域内且不引用擦除占位 | `validateUnit`、`validateProgram`、`checkScopedUnit` |
 
 ### Lowering / 三个后端（`packages/target-*`）
@@ -165,7 +166,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | `Target.Ocaml.Model` | OCaml 后端模型：类型面 `OTy` / `OCtor` / `ODecl`，项面 `OPat` / `OTerm` / `ODef`。**不含目标文本**（运行时模板与内联内建展开是显式的 `ORaw`）；名字编码、限定与括号在渲染侧 | `OTy`、`OTerm`、`OPat`、`ODef` |
 | `Target.Ocaml.Render` | 后端模型的文本渲染：参数槽、构造子/字段布局、`type ... and ...` 块、模式的 `C (p1, p2)` 形态、表达式的括号策略 | `renderTy`、`renderDecls`、`renderTerm`、`renderPat` |
 | `Target.Ocaml.Term` | IR → 后端模型（`OTerm` / `ODef`）+ DT 运行时模板（`bi_*`、`dtp_*`、宿主原语桥接）+ 定义位置表/异常报告器 + main 钩子模板；`IrRt` 的文本从 `Target.Ocaml.Runtime` 查表；**不感知 Core** | `dtRuntime`、`dtRuntimeWith`、`dtObsRuntime`、`dtDefLocTable`、`genIr`、`genGroups`、`genEntryHook`、`lineDirectiveOf`（`#line` 注入） |
-| `Target.Ocaml.Runtime` | **契约的 OCaml 实现**：符号 → OCaml 运行时表达式（`ocamlRtText`）+ List 桥接 helper 名单；对 `Ir.Runtime` 契约双向全覆盖（gaps/extras），由 `Lowering.Program.checkRuntimeContract` 在 check 路径上断言 | `ocamlRtText`、`ocamlRtHelperNames`、`rtTextGaps`、`rtTextExtras` |
+| `Target.Ocaml.Runtime` | **契约的 OCaml 实现**：符号 → OCaml 运行时表达式（`ocamlRtText`，按 `IrRtContractSym` 穷尽匹配）+ List 桥接 helper 名单 | `ocamlRtText`、`ocamlRtHelperNames` |
 | `Target.Ocaml.Assembly` | `IrUnit` 装配：open 头 + 类型声明 + List 桥接 + 分组正文 + 直接依赖表 | `genUnitParts`、`genUnitText`、`unitPartsDeps` |
 | `Target.Native.*`（独立包 `vuna-target-native`） | native 插件：`IrProgram` → `NativeProgram` → x86-64 汇编文本；入口 `Plugin.runPlugin`，支持面 / ABI / GC 见 [native.md](native.md) | `Module.build`、`Render.renderModule` |
 | `Target.Wasm.*`（独立包 `vuna-target-wasm`） | wasm 插件：`IrProgram` → `WasmModule` → WAT；入口 `Plugin.runPlugin`，WasmGC 表示 / 布局 / 能力上限见 [wasm.md](wasm.md) | `Module.build`、`Render.renderModule` |
