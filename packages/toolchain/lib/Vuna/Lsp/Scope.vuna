@@ -1,0 +1,291 @@
+-- | LSP 的符号解析作用域：把光标 token 按**编译器的名字解析顺序**映射到 Index 符号。
+--
+-- 顺序与 [Vuna.Compiler.Loader.Resolve.resolveGlobal] 一致（那里是语义真源）：
+--
+--   1. 当前模块的顶层声明（值 / 构造子 / 类型）；
+--   2. 内建原语（`Loader.Resolve.isDtPreludeName` 的放行面）：primitive，没有源码定义；
+--   3. open import 的导出表：值 / 构造子 → 类型；
+--   4. 都未命中 ⇒ `Nothing`（definition 走同文件缓冲兜底，hover 回 null）。
+--
+-- 导出表查询走加载器的 `modulesExportingValueIn` / `modulesExportingTypeIn`：重导出的条目
+-- target 指向定义模块的 canonical 名，所以跳转落在真正定义处；模块私有（未 `export`）的名字
+-- 不会被导出表命中，未 import 的模块也不会进入候选。
+--
+-- 作用域按当前文件的 import 闭包构造：模块池来自 [Vuna.FixityEnv]（按包缓存的重用池），
+-- 有效 import 由 [Vuna.FixityEnv.effectiveImportsOf] 给出（显式 import + 隐式 Prelude）。
+module Vuna.Lsp.Scope where
+
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Intrinsics
+import Vuna.Compiler.Frontend.Ast
+import Vuna.Compiler.Frontend.Parser
+import Vuna.Compiler.Loader.Modules
+import Vuna.FixityEnv
+import Vuna.Index
+import Vuna.Lsp.Protocol
+import Base.Container.HashMap as HashMap
+import Base.Effect.Types as EffTypes
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+
+-- | 一次查询的解析作用域。
+export record Scope where
+  -- | 本文件 import 闭包加载到的模块池（名字解析 / 导出表查询用；可能为空）。
+  scopeModules : List Module
+  -- | 本文件实际参与名字解析的 import（显式 import + `export module` 合成 + 隐式 Prelude）。
+  scopeImports : List Import
+  -- | 当前文件路径（无模块头时按路径匹配 Index 里的模块名）。
+  scopePath : String
+
+-- | 空作用域：解析退化为「只认当前模块 + 内建原语」。
+export emptyScope : String -> Scope
+emptyScope path = Scope [] [] path
+
+-- | 为一处文档构造作用域：解析源码 → 推进 [Vuna.FixityEnv] 的模块图缓存 → 取模块池与有效 import。
+--
+-- 解析或包上下文加载失败时给空模块池（不报错）：名字解析退化为当前模块 + 原语，而不是
+-- 回落到全 workspace 的同名候选。
+export scopeForDoc : Member nFs FsOp r, Member nEnv EnvOp r => FixityEnv -> String -> String -> Eff r (FixityEnv, Scope)
+scopeForDoc env uri text =
+  let
+    path = decodeUri uri
+  in if path == "" then
+    pure (env, emptyScope path)
+  else
+    case parseSource path text of
+      ErrC _ => pure (env, emptyScope path)
+      OkC sf =>
+        do
+          looked <- fixitiesForParsed env path sf
+          let
+            env2 = firstOf looked
+          in do
+            imports <- effectiveImportsOf env2 path sf
+            pure (env2, Scope (fixityEnvModulesOf path env2) imports path)
+
+-- ---------------------------------------------------------------
+-- 名字 → Index 符号
+-- ---------------------------------------------------------------
+-- | 光标 token → Index 符号。`curMod` 是当前文件的模块名（无模块头 = 空串）。
+export resolveSymbol : Index -> Scope -> String -> String -> Maybe Sym
+resolveSymbol idx scope curMod token =
+  if token == "" then
+    Nothing
+  else if containsDot token then
+    resolveQualified idx scope token
+  else
+    case currentModuleSymbol idx scope curMod token of
+      Just sym => Just sym
+      Nothing => if isPreludeName token then Nothing else resolveImported idx scope token
+
+-- | 内部：当前模块里的同名顶层声明（值 / 构造子 / 类型）。`curMod` 为空（无模块头）时
+-- 按路径匹配 Index 里扫描到的模块名。
+currentModuleSymbol : Index -> Scope -> String -> String -> Maybe Sym
+currentModuleSymbol idx scope curMod name =
+  case currentModuleNameOfIndex idx curMod scope.scopePath of
+    Nothing => Nothing
+    Just modName => lookupFullName idx "${modName}.${name}"
+
+-- | 内部：本文件在 Index 里的模块名——有模块头用头名，无头时按路径匹配扫描到的模块。
+currentModuleNameOfIndex : Index -> String -> String -> Maybe String
+currentModuleNameOfIndex idx curMod path =
+  if curMod /= "" then Just curMod else moduleNameAtPath (indexModules idx) path
+
+-- | 内部：路径完全相同的模块名（Index 的扫描路径与 URI 解码后的绝对路径同形）。
+moduleNameAtPath : List ModuleInfo -> String -> Maybe String
+moduleNameAtPath [] path = Nothing
+moduleNameAtPath (mi :: rest) path =
+  if modPath mi == path then Just (modName mi) else moduleNameAtPath rest path
+
+-- | 内部：是否属于内建原语的放行面（值为 `isIntrinsicName`，类型为 `isIntrinsicTypeName`）。
+isPreludeName : String -> Bool
+isPreludeName name = isIntrinsicName name || isIntrinsicTypeName name
+
+-- | 内部：open import 导出表里的名字 → 定义模块的 Index 符号。
+--
+-- 值 / 构造子优先，没有时再看类型（与 `resolveGlobal` 的先后一致）。模块池为空（上下文
+-- 没加载起来）时退化为「只在直接 open import 的模块里按裸名找」。
+resolveImported : Index -> Scope -> String -> Maybe Sym
+resolveImported idx scope name =
+  if isEmptyList scope.scopeModules then
+    resolveByOpenModules idx scope name
+  else
+    let
+      tbl = moduleTblOf scope.scopeModules
+      opens = openModuleNames scope.scopeImports
+    in case exportedTargets tbl opens name of
+      [] => Nothing
+      target :: _ => indexSymbolOfTarget idx scope.scopeModules target
+
+-- | 内部：名字在 open import 导出表里的 canonical target 列表。
+exportedTargets : HashMap String Module -> List String -> String -> List String
+exportedTargets tbl opens name =
+  case modulesExportingValueIn tbl opens name of
+    OkC pairs =>
+      if isEmptyList pairs then typeTargets tbl opens name else map exportTargetOfPair pairs
+    ErrC _ => typeTargets tbl opens name
+
+-- | 内部：类型导出条目的 canonical target 列表。
+typeTargets : HashMap String Module -> List String -> String -> List String
+typeTargets tbl opens name =
+  case modulesExportingTypeIn tbl opens name of
+    OkC pairs => map exportTargetOfPair pairs
+    ErrC _ => []
+
+-- | 内部：`(导出模块, 导出条目)` → 条目的 canonical target。
+exportTargetOfPair : (String, ExportEntry) -> String
+exportTargetOfPair p = (secondOf p).target
+
+-- | 内部：退化路径（模块池为空）——候选只限当前文件 open import 的模块。
+resolveByOpenModules : Index -> Scope -> String -> Maybe Sym
+resolveByOpenModules idx scope name =
+  let
+    opens = openModuleNames scope.scopeImports
+  in case findSymbol idx name of
+    OkC syms => firstJust (map (\s => if memName (symModule s) opens then Just s else Nothing) syms)
+    ErrC _ => Nothing
+
+-- | 内部：canonical target → Index 符号。
+--
+-- target 是 `<模块>.名字`（值 / 字段 / 选择器）或 `<模块>.<类型>.<构造子>` /
+-- `<模块>.<trait>.<方法>`（构造子 / trait 方法）；Index 的构造子 / 方法符号是
+-- `<模块>.名字`，所以取 target 的最长模块名前缀 + 末段。
+indexSymbolOfTarget : Index -> List Module -> String -> Maybe Sym
+indexSymbolOfTarget idx modules target = lookupFullName idx (indexNameOfTarget modules target)
+
+-- | 内部：target + 模块池 → Index 全名。
+indexNameOfTarget : List Module -> String -> String
+indexNameOfTarget modules target =
+  case longestModulePrefix modules target "" 0 of
+    "" => target
+    m => "${m}.${lastSegment target}"
+
+-- | 内部：模块池里能作为 target 前缀的最长模块名（`""` = 没有）。
+longestModulePrefix : List Module -> String -> String -> Int -> String
+longestModulePrefix [] _ best _ = best
+longestModulePrefix (m :: rest) target best bestLen =
+  let
+    name = moduleNameOf m
+    len = strLength name
+  in if len > bestLen && startsWith "${name}." target then
+    longestModulePrefix rest target name len
+  else
+    longestModulePrefix rest target best bestLen
+
+-- ---------------------------------------------------------------
+-- 限定名
+-- ---------------------------------------------------------------
+-- | 内部：`Mod.name` / `Mod.Type.name` / `alias.name` → Index 符号。
+--
+-- 前缀从长到短试：能解析成 import 名 / 模块名的那一段 + 末段就是目标；都解析不到时按
+-- 完整 token 精确查（完整模块名本身是唯一的）。
+resolveQualified : Index -> Scope -> String -> Maybe Sym
+resolveQualified idx scope token =
+  let
+    name = lastSegment token
+    segs = dropLastSegs (splitOnDot token)
+  in case resolveQualifierFrom idx scope segs name of
+    Just sym => Just sym
+    Nothing => lookupFullName idx token
+
+-- | 内部：限定名的模块前缀（从长到短）→ 定义符号。显式 fuel：前缀逐段缩短不是结构递归。
+resolveQualifierFrom : Index -> Scope -> List String -> String -> Maybe Sym
+resolveQualifierFrom idx scope segs name =
+  resolveQualifierGo idx scope (natToInt (length segs)) segs name
+
+-- | 内部：`resolveQualifierFrom` 的燃料循环。
+resolveQualifierGo : Index -> Scope -> Int -> List String -> String -> Maybe Sym
+resolveQualifierGo idx scope fuel segs name =
+  if fuel <= 0 || isEmptyList segs then
+    Nothing
+  else
+    case qualifiedModuleOf scope (joinDots segs) of
+      Just real =>
+        case lookupFullName idx "${real}.${name}" of
+          Just sym => Just sym
+          Nothing => resolveQualifierGo idx scope (fuel - 1) (dropLastSegs segs) name
+      Nothing => resolveQualifierGo idx scope (fuel - 1) (dropLastSegs segs) name
+
+-- | 内部：限定名前缀 → 真实模块名（import 名 / alias，或模块表里的全名）。
+qualifiedModuleOf : Scope -> String -> Maybe String
+qualifiedModuleOf scope prefix =
+  case findImportModule scope.scopeImports prefix of
+    Just real => Just real
+    Nothing => resolveModuleNameIn (moduleTblOf scope.scopeModules) prefix
+
+-- | 内部：去掉列表末元素。
+dropLastSegs : List String -> List String
+dropLastSegs [] = []
+dropLastSegs [_] = []
+dropLastSegs (x :: rest) = x :: dropLastSegs rest
+
+-- | 内部：按 Index 全名精确取第一个符号。
+lookupFullName : Index -> String -> Maybe Sym
+lookupFullName idx fullName =
+  case findSymbol idx fullName of
+    OkC (s :: _) => Just s
+    _ => Nothing
+
+-- ---------------------------------------------------------------
+-- 内建原语：签名文本
+-- ---------------------------------------------------------------
+-- | 内建原语名 → (签名文本, hover 说明)。非内建名返回 `Nothing`。
+export preludeInfo : String -> Maybe (String, String)
+preludeInfo name =
+  if isIntrinsicName name then
+    case findIntrinsic name of
+      Just i => Just ("${name} : ${ityText (intrinsicSignature i)}", preludeNote)
+      Nothing => Nothing
+  else if isIntrinsicTypeName name then Just ("${name} : ${kindText name}", preludeNote) else Nothing
+
+-- | 内建原语的 hover 说明。
+preludeNote : String
+preludeNote = "内建原语（primitive），没有源码定义。"
+
+-- | 内部：类型名的 kind 文本（primitive 类型是 `Type`，内建构造子按 arity 展开箭头）。
+kindText : String -> String
+kindText name =
+  if memName name typeIntrinsicNames then "Type" else arrowKindText (typeIntrinsicArityOf name)
+
+-- | 内部：`n` 个 `Type ->` 前缀。
+arrowKindText : Int -> String
+arrowKindText n = if n <= 0 then "Type" else "Type -> ${arrowKindText (n - 1)}"
+
+-- | 内部：`IType` → 源码风格的签名文本。
+ityText : IType -> String
+ityText ty = ityTextAt False ty
+
+-- | 内部：`ityText` 的原子位置（函数 / Pi 作为域时加括号）。
+ityAtom : IType -> String
+ityAtom ty = ityTextAt True ty
+
+-- | 内部：`ityText` / `ityAtom` 的共同实现；`paren` = 作为函数域时加括号。
+ityTextAt : Bool -> IType -> String
+ityTextAt _ ITy = "Type"
+ityTextAt _ IInt = "Int"
+ityTextAt _ IStr = "String"
+ityTextAt _ IBool = "Bool"
+ityTextAt _ INat = "Nat"
+ityTextAt _ IFloat = "Float"
+ityTextAt _ (IVar name) = name
+ityTextAt _ (IGlobal name) = name
+ityTextAt _ (IList a) = "List ${ityAtom a}"
+ityTextAt _ (IArray a) = "Array ${ityAtom a}"
+ityTextAt _ (IThread a) = "Thread ${ityAtom a}"
+ityTextAt _ (ICell a) = "@vuna@Cell ${ityAtom a}"
+ityTextAt _ (IMArray a) = "@vuna@MArray ${ityAtom a}"
+ityTextAt _ (IMDynArray a) = "@vuna@MDynArray ${ityAtom a}"
+ityTextAt _ IMBuffer = "@vuna@MBuffer"
+ityTextAt _ IMutex = "Mutex"
+ityTextAt _ ICondvar = "Condvar"
+ityTextAt _ IAtomic = "Atomic"
+ityTextAt _ (IEff a) = "Eff r ${ityAtom a}"
+ityTextAt _ (IEffHost a) = "Eff [HostOp] ${ityAtom a}"
+ityTextAt paren (IPi name body) = wrapParen paren "{${name} : Type} -> ${ityText body}"
+ityTextAt paren (IFun a b) = wrapParen paren "${ityAtom a} -> ${ityText b}"
+ityTextAt paren (IFun1 a b) = wrapParen paren "${ityAtom a} -> ${ityText b}"
+
+-- | 内部：`paren` 为真时加括号。
+wrapParen : Bool -> String -> String
+wrapParen True text = "(${text})"
+wrapParen False text = text

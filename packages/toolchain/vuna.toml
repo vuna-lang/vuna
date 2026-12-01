@@ -72,6 +72,7 @@ modules = [
   "Vuna.Lsp.Protocol",
   "Vuna.Lsp.Query",
   "Vuna.Lsp.Rename",
+  "Vuna.Lsp.Scope",
   "Vuna.Lsp.Semantic",
   "Vuna.PackageStore",
   "Vuna.Registry",

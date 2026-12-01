@@ -6,10 +6,12 @@
 -- （Full 同步，kind = 1）、capabilities 与 method → handler 分发。`runLsp` / `runLspTool`
 -- 是 CLI 入口（由 Vuna.Cli 插入分发）。
 --
--- 查询管线：hover 走洞目标 → Bindings（模块引用 / 局部绑定）→ Index 符号；definition 走
--- Bindings → Index 符号 → 同文件缓冲兜底。Bindings 是 parse 级的，不触发索引构建；模块引用
--- 与符号的 docstring 以打开中的缓冲为准（`bufferTexts`），未打开的目标才读盘，因此同一模块
--- 不会出现两个版本的文档字符串。rename / prepareRename 在 [Vuna.Lsp.Rename]；codeAction 除
+-- 查询管线：hover 走洞目标 → Bindings（模块引用 / 局部绑定）→ 当前文件可见符号 / 内建原语；
+-- definition 走 Bindings → 当前文件可见符号 → 同文件缓冲兜底。可见性由 [Vuna.Lsp.Scope] 按
+-- 编译器的解析顺序给出（当前模块 → 内建原语 → open import 的导出表）：模块私有名字与未
+-- import 的模块不参与，内建原语没有源码定义（hover 只给内建签名）。Bindings 是 parse 级的，
+-- 不触发索引构建；模块引用与符号的 docstring 以打开中的缓冲为准（`bufferTexts`），未打开的
+-- 目标才读盘，因此同一模块不会出现两个版本的文档字符串。rename / prepareRename 在 [Vuna.Lsp.Rename]；codeAction 除
 -- lint quick fix 外还有洞的 case split（`refactor.rewrite`，构造子解析在 Query）与
 -- `vuna.fixAllLint` command（`workspace/executeCommand` → 服务器发 `workspace/applyEdit`）。
 -- semanticTokens/full 在 [Vuna.Lsp.Semantic]，documentHighlight 在 [Vuna.Lsp.Highlight]，
@@ -21,7 +23,8 @@
 -- 退 0，否则（EOF / 未 shutdown）退 1。
 --
 -- 缓存：打开的文档表、惰性 Index（一次构建并缓存）、日志缓冲、按内容寻址的单文件分析缓存
--- （`DocCache`：洞目标 / 诊断 suggestion / semanticTokens 结果）与诊断帧缓存。洞精化只在光标
+-- （`DocCache`：洞目标 / 诊断 suggestion / semanticTokens 结果）、诊断帧缓存与名字解析的
+-- fixity / 模块图池（`stateFixityEnv`，按包目录复用）。洞精化只在光标
 -- 所在行有 `_` / `?name` 时触发，洞目标与 suggestion 按 (uri, 内容哈希) 复用，同一 buffer 的
 -- 重复 hover / codeAction 不会每个请求重跑精化。
 --
@@ -41,6 +44,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Index
 import Vuna.Json
 import Vuna.Json.Server
+import Vuna.FixityEnv
 import Vuna.Lsp.Bindings
 import Vuna.Lsp.Diagnostics
 import Vuna.Lsp.Folding
@@ -48,6 +52,7 @@ import Vuna.Lsp.Highlight
 import Vuna.Lsp.Protocol
 import Vuna.Lsp.Query
 import Vuna.Lsp.Rename
+import Vuna.Lsp.Scope
 import Vuna.Lsp.Semantic
 import Base.Effect.Console as EffConsole
 import Base.Effect.Types as EffTypes
@@ -133,6 +138,8 @@ record LspState where
   stateDocCache : List (Int, DocCache)
   -- | 已收到 `$/cancelRequest` 的请求 id：串行循环里取消只意味着「不再开始」。
   stateCanceled : List Int
+  -- | 名字解析用的 fixity / 模块图缓存（跨请求复用；按包目录缓存已加载模块）。
+  stateFixityEnv : FixityEnv
 
 -- | 同一份 buffer 内容的分析结果（惰性填充：没算过的项是 `Nothing`）。
 record DocCache where
@@ -145,60 +152,65 @@ record DocCache where
 
 -- | 内部：替换打开的文档表。
 setDocs : List Doc -> LspState -> LspState
-setDocs docs (LspState _ s pull idx tried hint logs dc dsess gs canc) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setDocs docs (LspState _ s pull idx tried hint logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：设置 shutdown 标志。
 setShutdown : Bool -> LspState -> LspState
-setShutdown s (LspState docs _ pull idx tried hint logs dc dsess gs canc) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setShutdown s (LspState docs _ pull idx tried hint logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：记录客户端的 pull 诊断能力。
 setClientPull : Bool -> LspState -> LspState
-setClientPull pull (LspState docs s _ idx tried hint logs dc dsess gs canc) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setClientPull pull (LspState docs s _ idx tried hint logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：写入索引。
 setIndex : Maybe Index -> LspState -> LspState
-setIndex idx (LspState docs s pull _ tried hint logs dc dsess gs canc) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setIndex idx (LspState docs s pull _ tried hint logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：记录是否已尝试构建索引。
 setIndexTried : Bool -> LspState -> LspState
-setIndexTried tried (LspState docs s pull idx _ hint logs dc dsess gs canc) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setIndexTried tried (LspState docs s pull idx _ hint logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：仅在还没有根线索时写入。
 setRootHintIfEmpty : String -> LspState -> LspState
-setRootHintIfEmpty hint (LspState docs s pull idx tried (existing@(Just prev)) logs dc dsess gs canc) =
-  LspState docs s pull idx tried existing logs dc dsess gs canc
-setRootHintIfEmpty hint (LspState docs s pull idx tried Nothing logs dc dsess gs canc) =
-  LspState docs s pull idx tried (Just hint) logs dc dsess gs canc
+setRootHintIfEmpty hint (LspState docs s pull idx tried (existing@(Just prev)) logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried existing logs dc dsess gs canc fe
+setRootHintIfEmpty hint (LspState docs s pull idx tried Nothing logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried (Just hint) logs dc dsess gs canc fe
 
 -- | 内部：替换诊断帧缓存。
 setDiagCache : List (Int, Json) -> LspState -> LspState
-setDiagCache dc (LspState docs s pull idx tried hint logs _ dsess gs canc) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setDiagCache dc (LspState docs s pull idx tried hint logs _ dsess gs canc fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：替换诊断会话对象。
 setDiagSession : Maybe DiagCache -> LspState -> LspState
-setDiagSession dsess (LspState docs s pull idx tried hint logs dc _ gs canc) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setDiagSession dsess (LspState docs s pull idx tried hint logs dc _ gs canc fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：替换单文件分析缓存。
 setDocCache : List (Int, DocCache) -> LspState -> LspState
-setDocCache gs (LspState docs s pull idx tried hint logs dc dsess _ canc) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setDocCache gs (LspState docs s pull idx tried hint logs dc dsess _ canc fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：替换取消集合。
 setCanceled : List Int -> LspState -> LspState
-setCanceled canc (LspState docs s pull idx tried hint logs dc dsess gs _) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc
+setCanceled canc (LspState docs s pull idx tried hint logs dc dsess gs _ fe) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
+
+-- | 内部：替换名字解析缓存。
+setFixityEnv : FixityEnv -> LspState -> LspState
+setFixityEnv fe (LspState docs s pull idx tried hint logs dc dsess gs canc _) =
+  LspState docs s pull idx tried hint logs dc dsess gs canc fe
 
 -- | 内部：前插一条诊断帧（上限 32 条）。
 pushDiag : Int -> Json -> LspState -> LspState
-pushDiag key frame (LspState docs s pull idx tried hint logs dc dsess gs canc) =
-  LspState docs s pull idx tried hint logs (truncateCache 32 ((key, frame) :: dc)) dsess gs canc
+pushDiag key frame (LspState docs s pull idx tried hint logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried hint logs (truncateCache 32 ((key, frame) :: dc)) dsess gs canc fe
 
 -- | 内部：缓存 key，uri 与文本内容的哈希组合（诊断帧与洞目标共用同一口径）。
 contentKeyOf : String -> String -> Int
@@ -252,8 +264,8 @@ truncateCache n (x :: rest) = if n <= 0 then [] else x :: truncateCache (n - 1) 
 
 -- | 内部：前插一行日志。
 logTo : String -> LspState -> LspState
-logTo line (LspState docs s pull idx tried hint logs dc dsess gs canc) =
-  LspState docs s pull idx tried hint (line :: logs) dc dsess gs canc
+logTo line (LspState docs s pull idx tried hint logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried hint (line :: logs) dc dsess gs canc fe
 
 -- | 内部：退出时一次写出内存累积的日志（[Vuna.Lsp.Protocol] 的 `flushLogLines`）。
 flushLogs : Member nConsole ConsoleOp r => LspState -> Eff r Int
@@ -287,6 +299,13 @@ textForUri uri st =
   case docLookup uri st.stateDocs of
     Nothing => ""
     Just d => d.docText
+
+-- | 内部：按当前文档推进名字解析缓存（FixityEnv 的模块图池），返回 (新状态, 作用域)。
+docScope : Member nFs FsOp r, Member nEnv EnvOp r => LspState -> String -> String -> Eff r (LspState, Scope)
+docScope st uri text =
+  do
+    scoped <- scopeForDoc st.stateFixityEnv uri text
+    pure (setFixityEnv (firstOf scoped) st, secondOf scoped)
 
 -- | 内部：打开中的文档 → (路径, 文本)。模块 hover / definition 用它判断模块的最新文本，避免同一
 -- 模块的 docstring 在它自己的文件与引用它的文件里显示成不同版本。
@@ -532,7 +551,9 @@ handleHoverFallback msg state uri line col text =
           let
             state1 = firstOf indexPair
             midx = secondOf indexPair
-          in pure (False, state1, [responseOk (idOf msg) (symbolHoverResult (bufferTexts state) uri line col text midx)])
+          in do
+            scoped <- docScope state1 uri text
+            pure (False, firstOf scoped, [responseOk (idOf msg) (symbolHoverResult (bufferTexts state1) uri line col text midx (secondOf scoped))])
 
 -- | formatting：`formatSourceWith` 成功且内容有变化 ⇒ 全文 `TextEdit`，否则空数组；
 -- 格式化不需要 fixity 闭包（中缀按源码顺序打印），失败时返回空 edits。
@@ -683,7 +704,7 @@ handleFoldingRange msg state =
     text = textForUri uri state
   in pure (False, state, [responseOk (idOf msg) (JArr (foldingRangesJson text))])
 
--- | definition：模块引用 / 局部绑定（parse 级）→ Index 符号 → 同文件缓冲兜底。
+-- | definition：模块引用 / 局部绑定（parse 级）→ 可见符号 → 同文件缓冲兜底。
 handleDefinition : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleDefinition msg state =
   let
@@ -702,7 +723,9 @@ handleDefinition msg state =
           let
             state1 = firstOf indexPair
             midx = secondOf indexPair
-          in pure (False, state1, [responseOk (idOf msg) (definitionResult uri line col text midx)])
+          in do
+            scoped <- docScope state1 uri text
+            pure (False, firstOf scoped, [responseOk (idOf msg) (definitionResult uri line col text midx (secondOf scoped))])
 
 -- | references：定义位置 + Index 记录的出现位置。
 handleReferences : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
@@ -718,7 +741,9 @@ handleReferences msg state =
     let
       state1 = firstOf indexPair
       midx = secondOf indexPair
-    in pure (False, state1, [responseOk (idOf msg) (JArr (referencesResult uri line col text midx))])
+    in do
+      scoped <- docScope state1 uri text
+      pure (False, firstOf scoped, [responseOk (idOf msg) (JArr (referencesResult uri line col text midx (secondOf scoped)))])
 
 -- | prepareRename：光标 token 的范围 + 占位名（无法改名 → null）。
 handlePrepareRename : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
@@ -735,8 +760,9 @@ handlePrepareRename msg state =
       state1 = firstOf indexPair
       midx = secondOf indexPair
     in do
-      json <- prepareRenameAt uri line col text midx
-      pure (False, state1, [responseOk (idOf msg) json])
+      scoped <- docScope state1 uri text
+      json <- prepareRenameAt uri line col text midx (secondOf scoped)
+      pure (False, firstOf scoped, [responseOk (idOf msg) json])
 
 -- | rename：局部绑定只改当前文档；顶层符号额外改目标模块与 import 它的模块。
 handleRename : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
@@ -754,8 +780,9 @@ handleRename msg state =
       state1 = firstOf indexPair
       midx = secondOf indexPair
     in do
-      json <- renameAt uri line col text newName midx
-      pure (False, state1, [responseOk (idOf msg) json])
+      scoped <- docScope state1 uri text
+      json <- renameAt uri line col text newName midx (secondOf scoped)
+      pure (False, firstOf scoped, [responseOk (idOf msg) json])
 
 -- | completion：关键字 + 当前缓冲顶层名 + Index 符号；`.` 后按模块过滤。
 handleCompletion : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
@@ -900,7 +927,7 @@ runLsp _ =
         writeStdout
         (\m => \s => pure (lspWarn m s))
         (\m => \s => handleFrame m s)
-        (logTo "starting" (LspState [] False False Nothing False Nothing [] [] Nothing [] []))
+        (logTo "starting" (LspState [] False False Nothing False Nothing [] [] Nothing [] [] emptyFixityEnv))
     let
       exitM = firstOf outcome
       state = secondOf outcome

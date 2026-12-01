@@ -63,6 +63,8 @@
 #  35. documentSymbol 节点带 `detail`（函数 / 类型头 / ctor / field 各自的签名文本）；
 #      成员（ctor/field）hover 的 docstring 不被缓冲覆盖清空。
 #  36. completion 项带 `documentation`（Markdown docstring，缓冲优先）与 `detail` 签名。
+#  37. 符号解析：内建原语（strAt / Int）不落到同名源码符号、hover 给内建签名；Index 候选
+#      只认当前文件可见的导出（未 import 的模块 / 模块私有符号 / 原语都不跳）。
 #
 # 只依赖 POSIX sh / awk / sed 与传入的 vuna 可执行文件。
 set -u
@@ -1440,6 +1442,107 @@ incr3=$(pub_frames "$tmp/unused.out" "$incr_uri" | sed -n '3p')
 check_not_contains "增量：import 被使用时无告警" "$incr1" 'UN_UnusedImport'
 check_contains "增量：改成未使用后出现告警" "$incr2" 'UN_UnusedImport'
 check_not_contains "增量：改回使用后告警消失" "$incr3" 'UN_UnusedImport'
+
+# ---- 37) 符号解析：内建原语 + 当前文件可见的导出 ----
+# 回归点：`strAt` 是内建原语，workspace 里另一个模块也有同名私有函数；修复前 definition /
+# hover 都会落到那个无关模块。原语现在按 primitive 解析（definition 空、hover 给内建签名）。
+# 另外 Index 候选只认当前文件可见的导出：未 import 的模块、模块私有符号都不参与。
+mkdir -p "$tmp/scopews/lib"
+printf '[package]\nname = "scopews"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' "$repo" >"$tmp/scopews/vuna.toml"
+cat >"$tmp/scopews/lib/ScopeDep.vuna" <<'VEOF'
+module ScopeDep where
+
+export depHelper : Int -> Int
+depHelper n = n
+
+hiddenHelper : Int -> Int
+hiddenHelper n = n + 1
+
+strAt : Int -> String
+strAt n = strFromInt n
+
+selfUse : Int -> String
+selfUse = strAt
+VEOF
+cat >"$tmp/scopews/lib/ScopeUse.vuna" <<'VEOF'
+module ScopeUse where
+
+import ScopeDep
+
+local : Int
+local = depHelper 1
+
+prim : String -> Int -> Int
+prim = \s, i => strAt s i
+VEOF
+cat >"$tmp/scopews/lib/ScopePrivate.vuna" <<'VEOF'
+module ScopePrivate where
+
+import ScopeDep
+
+priv : Int
+priv = hiddenHelper 1
+VEOF
+cat >"$tmp/scopews/lib/ScopeOpen.vuna" <<'VEOF'
+module ScopeOpen where
+
+noimp : Int
+noimp = depHelper 1
+VEOF
+scope_dep_uri="file://$tmp/scopews/lib/ScopeDep.vuna"
+scope_use_uri="file://$tmp/scopews/lib/ScopeUse.vuna"
+scope_priv_uri="file://$tmp/scopews/lib/ScopePrivate.vuna"
+scope_open_uri="file://$tmp/scopews/lib/ScopeOpen.vuna"
+scope_use_text='module ScopeUse where\n\nimport ScopeDep\n\nlocal : Int\nlocal = depHelper 1\n\nprim : String -> Int -> Int\nprim = \\s, i => strAt s i\n'
+scope_priv_text='module ScopePrivate where\n\nimport ScopeDep\n\npriv : Int\npriv = hiddenHelper 1\n'
+scope_open_text='module ScopeOpen where\n\nnoimp : Int\nnoimp = depHelper 1\n'
+scope_dep_text='module ScopeDep where\n\nexport depHelper : Int -> Int\ndepHelper n = n\n\nhiddenHelper : Int -> Int\nhiddenHelper n = n + 1\n\nstrAt : Int -> String\nstrAt n = strFromInt n\n\nselfUse : Int -> String\nselfUse = strAt\n'
+{
+  frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$scope_dep_uri"'","languageId":"vuna","version":1,"text":"'"$scope_dep_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$scope_use_uri"'","languageId":"vuna","version":1,"text":"'"$scope_use_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$scope_priv_uri"'","languageId":"vuna","version":1,"text":"'"$scope_priv_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$scope_open_uri"'","languageId":"vuna","version":1,"text":"'"$scope_open_text"'"}}}'
+  # line5 char8 = ScopeUse 里 import 进来的 depHelper
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/definition","params":{"textDocument":{"uri":"'"$scope_use_uri"'"},"position":{"line":5,"character":8}}}'
+  # line8 char16 = 内建原语 strAt（ScopeDep 里另有同名私有函数）
+  frame_line '{"jsonrpc":"2.0","id":3,"method":"textDocument/definition","params":{"textDocument":{"uri":"'"$scope_use_uri"'"},"position":{"line":8,"character":16}}}'
+  frame_line '{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$scope_use_uri"'"},"position":{"line":8,"character":16}}}'
+  # line7 char17 = 签名里的 Int
+  frame_line '{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$scope_use_uri"'"},"position":{"line":7,"character":17}}}'
+  # line5 char7 = import 了 ScopeDep，但 hiddenHelper 没有 export
+  frame_line '{"jsonrpc":"2.0","id":6,"method":"textDocument/definition","params":{"textDocument":{"uri":"'"$scope_priv_uri"'"},"position":{"line":5,"character":7}}}'
+  # line3 char8 = 没 import ScopeDep，depHelper 不可见
+  frame_line '{"jsonrpc":"2.0","id":7,"method":"textDocument/definition","params":{"textDocument":{"uri":"'"$scope_open_uri"'"},"position":{"line":3,"character":8}}}'
+  frame_line '{"jsonrpc":"2.0","id":8,"method":"textDocument/prepareRename","params":{"textDocument":{"uri":"'"$scope_use_uri"'"},"position":{"line":8,"character":16}}}'
+  frame_line '{"jsonrpc":"2.0","id":9,"method":"textDocument/prepareRename","params":{"textDocument":{"uri":"'"$scope_use_uri"'"},"position":{"line":5,"character":8}}}'
+  # line12 char10 = 同一个模块自己的顶层 strAt（本地定义遮蔽内建原语）
+  frame_line '{"jsonrpc":"2.0","id":10,"method":"textDocument/definition","params":{"textDocument":{"uri":"'"$scope_dep_uri"'"},"position":{"line":12,"character":10}}}'
+  frame_line '{"jsonrpc":"2.0","id":11,"method":"shutdown","params":null}'
+  frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
+} | "$VUNA" lsp >"$tmp/scope.out" 2>/dev/null
+scope_exit=$?
+check_eq "符号解析会话退出码 0" "0" "$scope_exit"
+s2=$(lsp_frame_id "$tmp/scope.out" 2)
+s3=$(lsp_frame_id "$tmp/scope.out" 3)
+s4=$(lsp_frame_id "$tmp/scope.out" 4)
+s5=$(lsp_frame_id "$tmp/scope.out" 5)
+s6=$(lsp_frame_id "$tmp/scope.out" 6)
+s7=$(lsp_frame_id "$tmp/scope.out" 7)
+s8=$(lsp_frame_id "$tmp/scope.out" 8)
+s9=$(lsp_frame_id "$tmp/scope.out" 9)
+s10=$(lsp_frame_id "$tmp/scope.out" 10)
+check_contains "import 的导出 definition 跳到定义模块" "$s2" "\"uri\":\"$scope_dep_uri\""
+check_contains "内建原语 definition 不跳转" "$s3" '"result":null'
+check_contains "内建原语 hover 给内建签名" "$s4" 'strAt : String -> Int -> Int'
+check_contains "内建原语 hover 标注 primitive" "$s4" '内建原语'
+check_not_contains "原语 hover 不含同名源码符号的签名" "$s4" 'strAt : Int -> String'
+check_contains "primitive 类型名 hover 给 Type" "$s5" 'Int : Type'
+check_contains "模块私有符号不参与解析" "$s6" '"result":null'
+check_contains "未 import 的模块不参与解析" "$s7" '"result":null'
+check_contains "原语不参与改名" "$s8" '"result":null'
+check_contains "可见的顶层符号仍可改名" "$s9" '"placeholder":"depHelper"'
+check_contains "模块自己的同名定义优先于内建原语" "$s10" "\"uri\":\"$scope_dep_uri\""
 
 printf 'lsp: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] && echo "lsp smoke passed"
