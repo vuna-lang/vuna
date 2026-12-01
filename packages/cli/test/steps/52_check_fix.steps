@@ -1,0 +1,37 @@
+# 52) check --fix：消费 machine-applicable suggestion（当前只放行 UN_UnusedImport）。
+#     覆盖包 / 单文件模块、独占一行连行删除、同行 import、实例 import、错误文件不写盘、幂等。
+run: sh -c 'p="$TMPDIR/check-fix"; rm -rf "$p"; mkdir -p "$p/app" "$p/lib"; printf "[package]\nname = \"check-fix\"\n\n[export]\nmodules = [\"Mod\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$p/vuna.toml"; printf "import Base.Data.Bits as Bits\nimport Base.Data.List as List\n\nmain : Int\nmain = List.length [1, 2]\n" > "$p/app/Main.vuna"; printf "module Mod where\n\nimport Base.Data.Bits as Bits\nimport Base.Data.Int\n\nexport used : Int\nused = 1\n" > "$p/lib/Mod.vuna"; printf "module Two where\n\nimport Base.Data.Bits import Base.Data.Sha1\n\nvalue : Int\nvalue = 0\n" > "$p/lib/Two.vuna"; printf "module Bad where\n\nimport Base.Data.Bits as Bits\n\nexport bad : Int\nbad = \"x\"\n" > "$p/lib/Bad.vuna"'
+exit: 0
+run: "$VUNA" check -W --fix "$TMPDIR/check-fix" 2>&1
+exit: 0
+file-contains: $TMPDIR/check-fix/app/Main.vuna import Base.Data.List as List
+file-contains: $TMPDIR/check-fix/lib/Mod.vuna import Base.Data.Int
+# 只带实例的 import 不能删；真正未使用的 import 必须删掉。
+run: grep -q 'Base.Data.Bits' "$TMPDIR/check-fix/app/Main.vuna"
+exit: nonzero
+run: grep -q 'Base.Data.Bits' "$TMPDIR/check-fix/lib/Mod.vuna"
+exit: nonzero
+# 独占一行的 import 连行删除，不留行首空行。
+run: grep -q '^$' "$TMPDIR/check-fix/app/Main.vuna"
+exit: 0
+run: "$VUNA" check -W "$TMPDIR/check-fix" 2>&1
+exit: 0
+out-not-contains: UN_UnusedImport
+# 同行 import：两条各自删 span（不合成整行区间），剩余空白仍可 parse / check。
+run: "$VUNA" check -W --fix "$TMPDIR/check-fix/lib/Two.vuna" 2>&1
+exit: 0
+run: grep -q 'Base.Data.Bits\|Base.Data.Sha1' "$TMPDIR/check-fix/lib/Two.vuna"
+exit: nonzero
+# 错误文件不写盘：类型错误优先，import 保持原样。
+run: "$VUNA" check -W --fix "$TMPDIR/check-fix/lib/Bad.vuna" 2>&1
+exit: 1
+file-contains: $TMPDIR/check-fix/lib/Bad.vuna import Base.Data.Bits as Bits
+# 幂等：第二次 --fix 不改文件。
+run: cp "$TMPDIR/check-fix/app/Main.vuna" "$TMPDIR/check-fix/app/Main.before"
+run: "$VUNA" check --fix "$TMPDIR/check-fix" 2>&1
+exit: 0
+run: diff -u "$TMPDIR/check-fix/app/Main.before" "$TMPDIR/check-fix/app/Main.vuna"
+exit: 0
+# --fix 与 --deny-warnings 同用：修完没有剩余 warning，退出 0。
+run: "$VUNA" check --fix --deny-warnings "$TMPDIR/check-fix" 2>&1
+exit: 0

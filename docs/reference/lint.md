@@ -419,3 +419,6 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
 - `dispatch-lift` 只处理顶层 DFun 的 clause 与 case alt 的直接体；instance 方法、
   `where` 绑定不参与 clause 级提升（局部函数组 `BClauses` 与 `Binding.bindSig` 只做遍历）。
 - 规则不做类型 / 语义推理，只做语法可证的改写。
+- **未使用 import 不是 lint 规则**：`UN_UnusedImport` 由 loader 判定（需要 exports / fixity
+  闭包 / 实例 / 重导出），修复走 `vuna check --fix` 或 LSP quick fix；lint 不重复判定，
+  避免第二套使用集与 check 结论漂移。
