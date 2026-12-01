@@ -546,7 +546,8 @@ checkFullWith cache ctx label text modName =
 lintWithEnv : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => DiagCache -> String -> String -> ParsedSource -> Eff r (DiagCache, List Diagnostic)
 lintWithEnv c label text parsed =
   do
-    cfgR <- lintConfigForFileCached c.dcLintCfg label
+    cwd <- envGetCwd
+    cfgR <- lintConfigForFileCached c.dcLintCfg cwd label
     let
       c1 = { c | dcLintCfg = firstOf cfgR }
       cfg =

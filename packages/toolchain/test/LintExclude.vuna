@@ -1,0 +1,60 @@
+-- lint exclude 的路径口径回归：候选路径 lexical 归一 + pattern 相对 manifest 目录。
+-- 只测纯函数 `lintExcluded`，不经过 CLI。
+import Base
+import Base.Effect.Core
+import Base.Data.List as List
+import Base.Data.String as String
+import Vuna.Compiler.Base.Common
+import Vuna.Lint.Config
+import Base.Effect.Console
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case filter (\p => not (secondOf p)) results of
+    [] => pure ""
+    bad =>
+      do
+        _ <- consolePrint ("lint-exclude failed: " ++ join "; " (map firstOf bad) ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+results : List (Pair String Bool)
+results =
+  [
+    Pair "root-relative" (excluded "packages/test/test/Smoke.vuna" rootEx),
+    Pair "leading-dot" (excluded "./packages/test/test/Smoke.vuna" rootEx),
+    Pair "duplicate-slash" (excluded "packages/test//test/Smoke.vuna" rootEx),
+    Pair "dot-segment" (excluded "packages/./test/test/Smoke.vuna" rootEx),
+    Pair "dotdot-segment" (excluded "packages/x/../test/test/Smoke.vuna" rootEx),
+    Pair "nested-file" (excluded "packages/test/test/deep/x.vuna" rootEx),
+    Pair "lib-not-excluded" (not (excluded "packages/test/lib/x.vuna" rootEx)),
+    Pair "sibling-not-excluded" (not (excluded "packages/testish/lib/x.vuna" rootEx)),
+    Pair "nested-manifest" (excluded "packages/test/test/x.vuna" [("packages/test", "test/**")]),
+    Pair
+      "nested-manifest-deep"
+      (excluded "packages/test/test/a/b.vuna" [("packages/test", "test/**")]),
+    Pair
+      "nested-manifest-outside"
+      (not (excluded "packages/test/lib/x.vuna" [("packages/test", "test/**")])),
+    Pair
+      "absolute-root"
+      (excluded "/repo/packages/test/test/x.vuna" [("/repo", "packages/*/test/**")]),
+    Pair
+      "absolute-outside-root"
+      (not (excluded "/other/packages/test/test/x.vuna" [("/repo", "packages/*/test/**")])),
+    Pair
+      "absolute-pattern"
+      (excluded "/repo/packages/test/test/x.vuna" [(".", "/repo/packages/*/test/**")]),
+    Pair "dot-pattern" (excluded "packages/test/test/x.vuna" [(".", "./packages/*/test/**")]),
+    Pair
+      "trailing-slash-pattern"
+      (excluded "packages/test/test/x.vuna" [(".", "packages/*/test/**/")]),
+    Pair "no-excludes" (not (excluded "packages/test/test/x.vuna" []))
+  ]
+
+rootEx : List (String, String)
+rootEx = [(".", "packages/*/test/**")]
+
+excluded : String -> List (String, String) -> Bool
+excluded path excludes = lintExcluded "." path ({ defaultLintConfig | lintCfgExclude = excludes })

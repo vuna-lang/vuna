@@ -38,14 +38,16 @@ skipGenerated name =
     || name == "_scratch" || name == ".dsh-plugins" || name == "result" || name == "corpus"
 
 -- | 递归收集目录下所有 `.vuna` 文件（跳过 `.git`、`.gitignore` 命中项与 `skipGenerated`
--- 命中的目录；目录不存在返回空列表）。
+-- 命中的目录；目录不存在返回空列表）。根目录先 lexical 归一：尾 `/`、`./`、`a/../b`
+-- 都不会让遍历拼出 `//` 或重复路径。
 export collectVunaFiles : Member n FsOp r => String -> Eff r (List String)
-collectVunaFiles dir = collectFilesEff skipGenerated (\name => endsWith ".vuna" name) dir
+collectVunaFiles dir =
+  collectFilesEff skipGenerated (\name => endsWith ".vuna" name) (normalizePath dir)
 
 -- | 递归收集目录下所有非隐藏项（文件与目录，同样跳过 `.gitignore` 命中项与
 -- `skipGenerated`）；用于不按后缀筛选的通用遍历。目录不存在返回空列表。
 export collectSourceFiles : Member n FsOp r => String -> Eff r (List String)
-collectSourceFiles dir = collectFilesEff skipGenerated (\_ => True) dir
+collectSourceFiles dir = collectFilesEff skipGenerated (\_ => True) (normalizePath dir)
 
 -- | 安全的目录判定：不存在返回 `False`，而不是抛异常（`fsIsDirectory` 的前置守卫）。
 export pathExistsDir : Member n FsOp r => String -> Eff r Bool
