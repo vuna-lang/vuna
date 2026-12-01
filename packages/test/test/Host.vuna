@@ -1,0 +1,108 @@
+-- | 宿主桥接：mock 的 fs / 进程 / console / clock / env / args 与 case 结果。
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Engine
+import Test.Env
+import Test.Expect
+import Test.Host
+import Test.Project
+import Test.Report
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Clock
+import Base.Effect.Console
+import Base.Effect.Core
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp, ClockOp] String
+main =
+  do
+    (results, mock) <-
+      withMockHost
+        mockSeed
+        (\ref => runProjectWith (runHostMock ref) defaultOpts specEnv (Project "host" [ioCase, missingCase]))
+    if checks results mock then
+      pure ""
+    else
+      do
+        _ <- consolePrint "host smoke failed\n"
+        _ <- exitWith 1
+        pure ""
+
+-- | 内部：运行环境（本例不使用真实路径）。
+specEnv : Env
+specEnv = Env "tmp" "store" "base" "repo"
+
+-- | 内部：mock 初值：一个文件、一个环境变量、一组参数、固定时钟与一条进程剧本。
+mockSeed : HostMock
+mockSeed =
+  { emptyHostMock
+    | hmFiles = [("/in.txt", "hello")],
+    hmEnv = [("MODE", "test")],
+    hmArgs = ["--flag"],
+    hmNow = 4200,
+    hmProcs = [(["./tool", "run"], ProcResult 0 "tool ok" "" False)]
+  }
+
+-- | 内部：覆盖全部宿主操作的 case。
+ioBody : Eff [TestEnv] Unit
+ioBody =
+  do
+    _ <- hostPrint "start\n"
+    _ <- hostEprint "warn\n"
+    content <- hostReadFile "/in.txt"
+    _ <- check (expectEq "read" "hello" (fromMaybe "<missing>" content))
+    _ <- hostWriteFile "/out.txt" "written"
+    exists <- hostFileExists "/out.txt"
+    _ <- check (expectTrue "write-visible" exists "write should create the file")
+    res <- hostRun (ProcRequest ["./tool", "run"] "tmp" 0 False)
+    _ <- check (expectExit "proc-exit" 0 res.procExit)
+    _ <- check (expectEq "proc-stdout" "tool ok" res.procStdout)
+    mode <- hostGetEnv "MODE"
+    _ <- check (expectEq "env" "test" (fromMaybe "<unset>" mode))
+    args <- hostGetArgs
+    _ <- check (expectTrue "args" (natToInt (length args) == 1) "argv should have one entry")
+    now <- hostClockNow
+    _ <- check (expectEq "clock" "4200" (strFromInt now))
+    _ <- hostRemoveTree "/out.txt"
+    gone <- hostFileExists "/out.txt"
+    _ <- check (expectTrue "removed" (not gone) "removeTree should drop the file")
+    pure MkUnit
+
+-- | 内部：读不到文件给 `Nothing`，不算宿主失败。
+missingBody : Eff [TestEnv] Unit
+missingBody =
+  do
+    content <- hostReadFile "/nope.txt"
+    _ <- check (expectEq "missing" "<missing>" (fromMaybe "<missing>" content))
+    pure MkUnit
+
+-- | 内部：io case。
+ioCase : Case
+ioCase = Case "io" defaultMeta Ready ioBody
+
+-- | 内部：缺文件 case。
+missingCase : Case
+missingCase = Case "missing" defaultMeta Ready missingBody
+
+-- | 内部：结果与 mock 状态。
+checks : List CaseResult -> HostMock -> Bool
+checks results mock =
+  sameStatuses ["pass", "pass"] results
+    && mock.hmStdout
+    == "start\n"
+    && mock.hmStderr
+    == "warn\n"
+    && isNothing (lookupPair "/out.txt" mock.hmFiles)
+    && isJust (lookupPair "/in.txt" mock.hmFiles)
+    && memName "print:start\n" mock.hmCalls
+    && memName "eprint:warn\n" mock.hmCalls
+    && memName "run:./tool run" mock.hmCalls
+    && memName "clock" mock.hmCalls
+    && memName "env:MODE" mock.hmCalls && memName "args" mock.hmCalls
+
+-- | 内部：结果状态序列是否与期望一致。
+sameStatuses : List String -> List CaseResult -> Bool
+sameStatuses expected results = map statusText (map statusOf results) == expected

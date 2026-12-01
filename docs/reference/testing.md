@@ -17,9 +17,12 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   入口仍由工具链的 `Vuna.Cli.testArgs` 分派；
 - 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect / Fixture /
   Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
-  `Test.Engine` 是唯一解释器：`TestEnv` 由纯 handler 解释（环境快照 + bundle 累加），提供
-  id/tag/tier/矩阵/子串过滤、`i/N` 分片、顺序执行与失败聚合；报告有 pretty / JSONL / JUnit /
-  `--list` 渲染，超时按「跑完后判预算」的协作式语义处理。
+  `Test.Engine` 是唯一解释器：`TestEnv` handler 负责环境快照 + bundle 累加与宿主请求转发，
+  提供 id/tag/tier/矩阵/子串过滤、`i/N` 分片、顺序执行与失败聚合；报告有 pretty / JSONL /
+  JUnit / `--list` 渲染，超时按「跑完后判预算」的协作式语义处理。
+  `Test.Host` 定义 case 体可见的宿主操作（console / fs / process / clock / env / args）与两套
+  解释：`runHostMock` 在内存表上执行并记录调用，适配层用 `Base.Effect.*` 提供 real 解释；
+  `runProjectWith` 接受解释器，`runProject` 是只装时钟的兼容入口。
   `Test.Expect` 统一失败结构（path / expected / actual / diff / hint），soft 断言全收集、
   `hardFail` 中止；诊断只比 `(severity, code, file, line, col)` 多重集；归一化覆盖路径
   （`<ROOT>` / `<BASE>` / `<TMP>`）、`0x...` 地址与 `us`/`ms`/`s` 时长。
