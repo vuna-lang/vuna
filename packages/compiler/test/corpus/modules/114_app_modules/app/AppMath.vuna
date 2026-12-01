@@ -1,0 +1,4 @@
+module AppMath where
+
+export twice : Int -> Int
+twice x = x + x + 1

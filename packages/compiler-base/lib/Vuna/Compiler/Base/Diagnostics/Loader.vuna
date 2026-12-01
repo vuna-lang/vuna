@@ -54,6 +54,7 @@ export data LdDiag(..) : Nat -> Type where
   InvalidModuleName : String -> LdDiag 1
   ModuleHeaderInEntryFile : String -> LdDiag 1
   ModuleHeaderInEntrySource : String -> LdDiag 1
+  ReservedEntryModule : String -> LdDiag 1
   -- arity 2
   ModuleNotFound : String -> String -> LdDiag 2
   ModuleNotExported : String -> String -> LdDiag 2
@@ -66,6 +67,7 @@ ldCode (ImportCycle _) = "LD_ImportCycle"
 ldCode (InvalidModuleName _) = "LD_InvalidModuleName"
 ldCode (ModuleHeaderInEntryFile _) = "LD_ModuleHeaderInEntryFile"
 ldCode (ModuleHeaderInEntrySource _) = "LD_ModuleHeaderInEntrySource"
+ldCode (ReservedEntryModule _) = "LD_ReservedEntryModule"
 ldCode (ModuleNotFound _ _) = "LD_ModuleNotFound"
 ldCode (ModuleNotExported _ _) = "LD_ModuleNotExported"
 ldCode LayerViolation = "LD_LayerViolation"
@@ -77,6 +79,7 @@ ldTemplate (InvalidModuleName _) = "invalid module name: <0>"
 ldTemplate (ModuleHeaderInEntryFile _) = "module header is not supported in the entry file (<0>)"
 ldTemplate (ModuleHeaderInEntrySource _) =
   "module header is not supported in the entry source (<0>)"
+ldTemplate (ReservedEntryModule _) = "module name <0> is reserved for the package entry"
 ldTemplate (ModuleNotFound _ _) = "cannot find module <0> (roots: <1>)"
 ldTemplate (ModuleNotExported _ _) = "module <0> is not exported by package <1>"
 ldTemplate LayerViolation = "module <0> (layer <2>) cannot import <1> (layer <3>)"
@@ -103,6 +106,10 @@ ldAll =
       (ldCode (ModuleHeaderInEntrySource ""))
       (ldTemplate (ModuleHeaderInEntrySource ""))
       "入口源码不允许模块头",
+    LdEntry
+      (ldCode (ReservedEntryModule ""))
+      (ldTemplate (ReservedEntryModule ""))
+      "入口模块名保留给入口",
     LdEntry (ldCode (ModuleNotFound "" "")) (ldTemplate (ModuleNotFound "" "")) "模块未找到",
     LdEntry
       (ldCode (ModuleNotExported "" ""))

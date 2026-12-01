@@ -152,7 +152,8 @@ Schedule / Engine / Report / Bundle / Project / Property，只依赖 base）与
 `vuna-plugin-kit`（模块根 `packages/plugin-kit/lib/`）、`vuna-toolchain`（模块根 `packages/toolchain/lib/`，二进制 `vuna-toolchain`）、`vuna-http`（模块根 `packages/http/lib/`，中立 HTTP/1.1 库）、`vuna-web`（模块根
 `packages/web/lib/`，生态层：视图 + 路由 + 服务驱动）与 `vuna-web-cli`（模块根
 `packages/web-cli/lib/`，编排工具：生成适配包并复用编译器构建）。九者都是
-vuna 模块根，不是 OCaml 库目录；`packages/cli/app/`、`packages/compiler/app/` 是纯入口目录。仓库里没有任何
+vuna 模块根，不是 OCaml 库目录；`packages/cli/app/`、`packages/compiler/app/` 是入口目录
+（`app/` 是本包模块根，入口恒为 `app/Main.vuna`）。仓库里没有任何
 dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 
 ## 硬约束（改坏了 CI 会失败）

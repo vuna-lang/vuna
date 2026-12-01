@@ -1,0 +1,4 @@
+module LibBase where
+
+export seed : Int
+seed = 2
