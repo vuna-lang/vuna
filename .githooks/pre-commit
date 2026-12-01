@@ -21,7 +21,7 @@ report_failure() {
   echo "pre-commit 未通过：全仓库 fmt/lint/check 有失败项（exit $status）。" >&2
   echo "  修复：nix run .#vuna -- fmt" >&2
   echo "        nix run .#vuna -- lint --fix" >&2
-  echo "        nix run .#vuna -- check ." >&2
+  echo "        nix run .#vuna -- check . --deny-warnings" >&2
   echo "  改完 git add 再提交；确需跳过用 git commit --no-verify。" >&2
   exit "$status"
 }
@@ -31,4 +31,4 @@ echo "pre-commit: 全仓库 fmt/lint/check（源码有改动时会先重建 vuna
 nix run .#vuna -- fmt --check
 nix run .#vuna -- fmt --check examples
 nix run .#vuna -- lint --max-warnings 0
-nix run .#vuna -- check .
+nix run .#vuna -- check . --deny-warnings
