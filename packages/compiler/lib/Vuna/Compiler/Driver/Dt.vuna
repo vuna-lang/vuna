@@ -173,7 +173,7 @@ dtCheckTargetParts ctx target =
     pure (addUnusedWarns ctx r)
 
 dtCheckPartsWithProgram : {r : Row} -> String -> Eff r (Check (List Diagnostic, List Decl, List Module)) -> Eff r (Check (List Diagnostic, CheckedPackage))
-dtCheckPartsWithProgram pkg loaded =
+dtCheckPartsWithProgram _pkg loaded =
   do
     loadedR <- loaded
     pure (
@@ -222,7 +222,7 @@ sealAbstractAfter : List Decl -> List String -> List Decl
 sealAbstractAfter [] names = []
 sealAbstractAfter (d :: rest) names =
   case d of
-    DFun n pats body sp =>
+    DFun n _pats _body _sp =>
       if memName n names then
         (::) d ((::) (sealDeclOf (d :: rest) n) (sealAbstractAfter rest names))
       else
@@ -245,7 +245,7 @@ opaqueSigType : String -> List Decl -> Maybe Expr
 opaqueSigType name [] = Nothing
 opaqueSigType name (d :: rest) =
   case d of
-    DSig n ctx ty sp => if n == name then Just ty else opaqueSigType name rest
+    DSig n _ctx ty _sp => if n == name then Just ty else opaqueSigType name rest
     _ => opaqueSigType name rest
 
 -- | 入口文件检查。
@@ -1237,7 +1237,7 @@ dtEvalSourceIncremental ctx label source depIfaces cache =
           ErrC e => ErrC e
           OkC r =>
             case secondOf r of
-              (warns, rest) =>
+              (_warns, rest) =>
                 case firstOf rest of
                   Just checked =>
                     case evalDtMain checked.checkedProgram of
@@ -1304,7 +1304,7 @@ splitGenerate ctx moduleParts entryDecls prog printResult extraDefLocs =
   in generateDtSplitProgram moduleParts entryDecls prog printResult roots cdir extraDefLocs
 
 dtGenerateIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List ModuleIface -> CheckedPackage -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
-dtGenerateIncremental ctx entry parts ifaces checked printResult extraDefLocs =
+dtGenerateIncremental ctx _entry parts ifaces checked printResult extraDefLocs =
   let
     modules = moduleTopoOrder (secondOf parts)
     moduleParts = unitOwnersOfModules modules ifaces
@@ -1502,7 +1502,7 @@ dtSplitProjectWithIfaces ctx entry printResult ifaces =
     pure r
 
 dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> List ModuleIface -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
-dtSplitPartsOursWith ctx entry parts deps ifaces printResult extraDefLocs =
+dtSplitPartsOursWith ctx _entry parts deps ifaces printResult extraDefLocs =
   let
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)

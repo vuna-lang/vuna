@@ -82,7 +82,7 @@ lowerTermFuel fuel env st binders t =
     icFuel "ir-lower"
   else
     case t of
-      TVar name i sp =>
+      TVar name i _sp =>
         case runtimeBinderAt i binders of
           Just b => if binderErasedOf b then icInternal "erased binder ${name}: runtime idx ${strFromInt i} of ${strFromInt (listLength binders)} binders" else OkC (IrVar b, st)
           Nothing => icInternal "unbound runtime variable"
@@ -141,8 +141,8 @@ lowerTermFuel fuel env st binders t =
                     )
               )
           Nothing => lowerProjAsCaseFuel (fuel - 1) env st binders base c tele i fi
-      TPi name implicit rig dom cod => cgErr0 TypeUsedAtRuntime
-      TType l => cgErr0 TypeUsedAtRuntime
+      TPi _name _implicit _rig _dom _cod => cgErr0 TypeUsedAtRuntime
+      TType _l => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
 
 -- | 运行时注解必填：未知就落 `IrTyOpaque`（OCaml 侧不会写不透明注解，产物不变）。
@@ -581,7 +581,7 @@ appTyFrom env binders f irF =
     Nothing => appTyOfIr irF
 
 lowerAppFallbackFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Check (Ir, LwSt)
-lowerAppFallbackFuel fuel env st binders f a rig =
+lowerAppFallbackFuel fuel env st binders f a _rig =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
@@ -1222,7 +1222,7 @@ isUnboxedScrutTy _ _ = False
 
 -- 非 record 族的投影按 `case` 形状展开（产物形状逐字节确定）。
 lowerProjAsCaseFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> String -> List (String, Rig) -> Int -> Int -> Check (Ir, LwSt)
-lowerProjAsCaseFuel fuel env st outer base c tele i fi =
+lowerProjAsCaseFuel fuel env st outer base c tele _i fi =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
@@ -1272,7 +1272,7 @@ recordAltBindersIn : List (String, Rig) -> List IrBinder -> List IrBinder
 recordAltBindersIn tele binders = append (reverse (map eraseTele tele)) binders
 
 eraseTele : (String, Rig) -> IrBinder
-eraseTele b = mkIrBinderErased
+eraseTele _b = mkIrBinderErased
 
 lowerRecordUpdateFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> String -> List (String, Rig) -> List (Int, String) -> List Int -> Term -> Check (Ir, LwSt)
 lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
@@ -1286,8 +1286,8 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
               let
                 baseTy = annotRunTyOf env outer base
               in case body of
-                TMk c2 args => lowerRecordUpdateArgsFuel (fuel - 1) env st1 (recordAltBindersIn tele outer) baseIr baseTy c fields idxs args
-                TCon c2 args => lowerRecordUpdateArgsFuel (fuel - 1) env st1 (recordAltBindersIn tele outer) baseIr baseTy c fields idxs args
+                TMk _c2 args => lowerRecordUpdateArgsFuel (fuel - 1) env st1 (recordAltBindersIn tele outer) baseIr baseTy c fields idxs args
+                TCon _c2 args => lowerRecordUpdateArgsFuel (fuel - 1) env st1 (recordAltBindersIn tele outer) baseIr baseTy c fields idxs args
                 TVar _ _ _ => icInternal "record update body is not a constructor application"
                 TMeta _ => icInternal "record update body is not a constructor application"
                 TGlobal _ => icInternal "record update body is not a constructor application"
@@ -1295,8 +1295,6 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
                 TPi _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TLam _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TApp _ _ _ => icInternal "record update body is not a constructor application"
-                TCon _ _ => icInternal "record update body is not a constructor application"
-                TMk _ _ => icInternal "record update body is not a constructor application"
                 TCase _ _ => icInternal "record update body is not a constructor application"
                 TProj _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TRecUpd _ _ _ _ _ => icInternal "record update body is not a constructor application"
@@ -1731,4 +1729,4 @@ lowerProgramCheckedOf datas defs globals =
 export partitionRuntimeDefs : List DtDef -> List DtDef
 partitionRuntimeDefs defs =
   case partitionDefs (defTable defs) defs of
-    (runtime, typeNames) => runtime
+    (runtime, _typeNames) => runtime

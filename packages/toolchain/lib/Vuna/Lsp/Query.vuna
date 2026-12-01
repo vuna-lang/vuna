@@ -236,7 +236,7 @@ hasHole text = holeScan (strUnpack text) (0 - 1)
 -- `buffers` 覆盖 Index 的 docstring：Index 是磁盘快照，打开着的文件以缓冲为准，否则同一个符号
 -- 在模块 hover 与符号 hover 两处会显示成不同版本。
 export symbolHoverResult : List (String, String) -> String -> Int -> Int -> String -> Maybe Index -> Scope -> Json
-symbolHoverResult buffers uri line col text midx scope =
+symbolHoverResult buffers _uri line col text midx scope =
   case tokenAtCursor text line col of
     Nothing => JNull
     Just (startCol, token) =>
@@ -300,7 +300,7 @@ referencesResult uri line col text midx scope =
   let
     localHits = localRefLocations uri line col text
   in case localHits of
-    hit :: _ => localHits
+    _hit :: _ => localHits
     [] =>
       case tokenAtCursor text line col of
         Nothing => []
@@ -333,10 +333,10 @@ localRefLocation uri text line col =
 -- 格式化按源码顺序打印中缀与括号，不需要 fixity 闭包；解析失败 ⇒ 返回空 edits，
 -- 不让 LSP 请求失败。
 export formattingEdits : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (List Json)
-formattingEdits uri text =
+formattingEdits _uri text =
   pure (
       case formatSourceWith text of
-        ErrC e => []
+        ErrC _e => []
         OkC formatted => if formatted == text then [] else [JObj [("range", fullRange text), ("newText", JStr formatted)]]
     )
 
@@ -388,7 +388,7 @@ codeActionsForCtx mgoals suggestions uri label ctx text reqStart reqStartCol req
             ErrC _ => defaultLintConfig
         )
     case parseSourceDetailed label text of
-      ErrC e => pure []
+      ErrC _e => pure []
       OkC parsed =>
         do
           opt <- fixitiesAndImportsFor label parsed
@@ -396,7 +396,7 @@ codeActionsForCtx mgoals suggestions uri label ctx text reqStart reqStartCol req
             Nothing => pure []
             Just (programFixities, importedDecls) =>
               case lintParsedWithImports cfg programFixities importedDecls text parsed of
-                ErrC e => pure []
+                ErrC _e => pure []
                 OkC findings =>
                   do
                     rawSplits <- if refactorAllowed only then caseSplitActions uri label ctx mgoals text reqStart reqStartCol reqEnd reqEndCol else pure []
@@ -422,7 +422,7 @@ fixitiesAndImportsFor label parsed =
     let env1 = firstOf looked
     pure (
         case secondOf looked of
-          ErrC e => Nothing
+          ErrC _e => Nothing
           OkC fx => Just (fx, importedDeclsOf env1 label parsed.parsedFile)
       )
 
@@ -508,7 +508,7 @@ fixAllActions : String -> LintConfig -> List FixityDecl -> List Decl -> String -
 fixAllActions uri cfg programFixities importedDecls text findings =
   case fixAllLintEdit cfg programFixities importedDecls text findings of
     Nothing => []
-    Just newText => [fixAllActionJson uri]
+    Just _newText => [fixAllActionJson uri]
 
 -- | `workspace/executeCommand` 的 `vuna.fixAllLint`：按当前缓冲重算 lint + fixLoop，返回
 -- WorkspaceEdit（changes 按 uri 分组，整文档替换）；无改动或上下文不可用时返回 `Nothing`。
@@ -529,7 +529,7 @@ fixAllLintWorkspaceEdit uri text =
                   ErrC _ => defaultLintConfig
               )
           case parseSourceDetailed label text of
-            ErrC e => pure Nothing
+            ErrC _e => pure Nothing
             OkC parsed =>
               do
                 opt <- fixitiesAndImportsFor label parsed
@@ -538,7 +538,7 @@ fixAllLintWorkspaceEdit uri text =
                       Nothing => Nothing
                       Just (programFixities, importedDecls) =>
                         case lintParsedWithImports cfg programFixities importedDecls text parsed of
-                          ErrC e => Nothing
+                          ErrC _e => Nothing
                           OkC findings =>
                             case fixAllLintEdit cfg programFixities importedDecls text findings of
                               Nothing => Nothing
@@ -557,7 +557,7 @@ fixAllLintWorkspaceEdit uri text =
 -- | 内部：请求 range 的行文本里是否有洞 token（文本级门控：没有就不跑整模块 DT 精化）。
 -- 只按行判、不比较列：同行的洞在 `goalAtRange` 里按 span 精确判定，误报只多一次精化。
 rangeTouchesHole : String -> Int -> Int -> Int -> Int -> Bool
-rangeTouchesHole text sl sc el ec = hasHole (join "\n" (map (lineText text) (range sl (el + 1))))
+rangeTouchesHole text sl _sc el _ec = hasHole (join "\n" (map (lineText text) (range sl (el + 1))))
 
 -- | 内部：(行, 列) 位置比较（1-based）。
 posBeforeOrEq : (Int, Int) -> (Int, Int) -> Bool
@@ -644,14 +644,8 @@ moduleSplitIn roots modName tyName =
       Nothing => pure Nothing
       Just source =>
         case parseSource "<case-split>" source of
-          ErrC e => pure Nothing
+          ErrC _e => pure Nothing
           OkC dep => pure (findSplitIn dep.sourceFileDecls tyName)
-
--- | 内部：单个整模块重导出项（`export module B` / 旧式 `module B`）是否提供该类型。
-exportedSplit : Member nFs FsOp r => List Root -> String -> ExportItem -> Eff r (Maybe SplitTy)
-exportedSplit roots tyName (XModule name sp) = moduleSplitIn roots name tyName
-exportedSplit roots tyName (XNamespace name Nothing sp) = moduleSplitIn roots name tyName
-exportedSplit roots tyName item = pure Nothing
 
 -- | 内部：在 Prelude 的整模块重导出面里找该类型。
 preludeSplit : Member nFs FsOp r => List Root -> String -> Eff r (Maybe SplitTy)
@@ -662,7 +656,7 @@ preludeSplit roots tyName =
       Nothing => pure Nothing
       Just source =>
         case parseSource "<prelude>" source of
-          ErrC e => pure Nothing
+          ErrC _e => pure Nothing
           OkC sf => firstMaybeEff (map (\m => moduleSplitIn roots m tyName) (preludeReexportModuleNames sf))
 
 -- | 内部：整模块重导出项贡献的模块名；其余导出项为空。
@@ -722,7 +716,7 @@ tagSplit modName Nothing = Nothing
 resolveTypeSplit : Member nFs FsOp r => SourceFile -> List Root -> String -> String -> Eff r (Maybe (String, SplitTy))
 resolveTypeSplit sf roots curMod tyText =
   case parseExpressionSource tyText of
-    ErrC e => pure Nothing
+    ErrC _e => pure Nothing
     OkC ty =>
       case typeHeadName ty of
         Nothing => pure Nothing
@@ -780,7 +774,7 @@ preludeReexportModules roots =
       Nothing => pure []
       Just source =>
         case parseSource "<prelude>" source of
-          ErrC e => pure []
+          ErrC _e => pure []
           OkC sf =>
             let
               newNames = mapMaybe exportModuleName sf.sourceFileReexports
@@ -876,7 +870,7 @@ ctxSplitActions uri text sf roots preludeModules g =
 -- | 内部：case split 的入口：请求 range → 洞 → 上下文里的可分裂 binder；不命中返回 []。
 -- `mgoals` 由服务器按 (uri, text) 记忆化后传入，`Nothing` = 本次不需要或没拿到目标。
 caseSplitActions : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> PackageContext -> Maybe (List DtGoalInfo) -> String -> Int -> Int -> Int -> Int -> Eff r (List Json)
-caseSplitActions uri label ctx mgoals text sl sc el ec =
+caseSplitActions uri _label ctx mgoals text sl sc el ec =
   if not (rangeTouchesHole text sl sc el ec) then
     pure []
   else
@@ -887,7 +881,7 @@ caseSplitActions uri label ctx mgoals text sl sc el ec =
           Nothing => pure []
           Just g =>
             case parseSource "<lsp>" text of
-              ErrC e => pure []
+              ErrC _e => pure []
               OkC sf =>
                 do
                   preludeModules <- preludeReexportModules (contextRoots ctx)
@@ -940,7 +934,7 @@ workspaceRoot uri =
 modulePathOf : Index -> String -> Maybe String
 modulePathOf idx modNameQuery =
   case filter (\mi => modName mi == modNameQuery) (indexModules idx) of
-    mi :: rest => Just (modPath mi)
+    mi :: _rest => Just (modPath mi)
     [] => Nothing
 
 -- | 内部：符号定义位置 → LSP Location；索引里找不到它所属的模块时为 `Nothing`。
@@ -1078,7 +1072,7 @@ declSymbolJson lines decls d =
 export documentSymbols : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (List Json)
 documentSymbols uri text =
   case parseSourceDetailed uri text of
-    ErrC e => pure []
+    ErrC _e => pure []
     OkC parsed =>
       case parsed.parsedFile of
         SourceFile _ _ fx decls0 _ _ _ =>
@@ -1089,7 +1083,7 @@ documentSymbols uri text =
                   ErrC _ => []
                   OkC programFixities =>
                     case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
-                      ErrC e => []
+                      ErrC _e => []
                       OkC decls => map (declSymbolJson (split "\n" text) decls) decls
               )
 
@@ -1138,7 +1132,7 @@ referencesFor idx scope curMod token =
         refs =
           case findReferences idx (symName sym) of
             OkC rs => take maxReferences rs
-            ErrC e => []
+            ErrC _e => []
         refLocs = mapMaybe (refLocation idx) refs
         defLocs =
           case symLocation idx sym of
@@ -1303,7 +1297,7 @@ matchingSymbols : Index -> String -> List Sym
 matchingSymbols idx query =
   case findSymbol idx query of
     OkC syms => syms
-    ErrC e =>
+    ErrC _e =>
       filter (\s => contains query (symName s) || contains query (symFullName s)) idx.indexSymbols
 
 -- | 内部：WorkspaceSymbol JSON（name / kind / location，模块名作为 containerName）；符号无法

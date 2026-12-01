@@ -23,7 +23,3 @@ export record SearchHit(..) where
   hitScore : Int
   -- | 命中来源标签，用于输出时展示。
   hitMatch : String
-
--- | 内部：`模块名.裸名` 形式的全名。
-hitFullName : SearchHit -> String
-hitFullName h = "${hitModule h}.${hitName h}"

@@ -53,11 +53,6 @@ data LintFormat : Type where
   -- | SARIF 2.1.0（CI 代码扫描）。
   LintSarif : LintFormat
 
--- | 内部：是否 JSON 输出（避免为格式枚举引入 Eq）。
-isJsonFormat : LintFormat -> Bool
-isJsonFormat LintJson = True
-isJsonFormat _ = False
-
 -- | 一次 CLI 运行的选项。
 record LintOpts where
   lintOptFix : Bool
@@ -71,9 +66,6 @@ record LintOpts where
   lintOptIgnore : List String
   lintOptMaxWarnings : Maybe Int
   lintOptDiff : Bool
-
-defaultLintOpts : LintOpts
-defaultLintOpts = LintOpts False False False LintText 8 False Nothing [] [] Nothing False
 
 -- | 单个文件的结果。
 record FileOutcome where
@@ -159,9 +151,6 @@ countErrors outcomes = foldl (\n, o => n + countSeverity LintError (fileFindings
 
 countWarnings : List FileOutcome -> Int
 countWarnings outcomes = foldl (\n, o => n + countSeverity LintWarn (fileFindings o)) 0 outcomes
-
-countFindings : List FileOutcome -> Int
-countFindings outcomes = foldl (\n, o => n + length (fileFindings o)) 0 outcomes
 
 countFixed : List FileOutcome -> Int
 countFixed outcomes = foldl (\n, o => n + fileFixed o) 0 outcomes
@@ -900,34 +889,6 @@ printRuleExplain name =
         _ <- consolePrint "  fixable: ${if lintFixable rule then "yes" else "no"}\n"
         _ <- consolePrint "  edit: ${lintEdit rule}\n"
         pure 0
-
--- ---------------------------------------------------------------
--- 参数
--- ---------------------------------------------------------------
--- | 内部：`vuna lint` 的用法文本。
-lintUsage : String
-lintUsage = """usage: vuna lint [OPTIONS] [PATH]...
-  PATH 可为文件或目录，`-` 表示 stdin；省略时扫 workspace 各包的 lib/ 与 app/
-  --fix                 应用可自动修复的 finding（原子写）
-  --dry-run             与 --fix 同用：只报告会修复多少条，不写盘
-  --diff                与 --fix 同用：打印 unified diff，不写盘
-  --format FORMAT       text（默认）| json | github | sarif
-  --max-warnings N      warning 超过 N 条时 exit 1（-1 = 不限）
-  --quiet               只打印 error finding
-  --select RULE         只启用给定规则（可重复）
-  --ignore RULE         关闭给定规则（可重复）
-  --config PATH         使用显式 vuna.toml 的 [lint]
-  --no-config           不读 vuna.toml，使用默认配置
-  --max-passes N        --fix 最多迭代 N 轮（默认 8）
-  --list                列出规则
-  --explain RULE        解释单条规则
-"""
-
-lintUsageError : Member nConsole ConsoleOp r => Int -> Eff r Int
-lintUsageError _ =
-  do
-    _ <- consoleEprint lintUsage
-    pure 2
 
 -- | 内部：解析非负/`-1` 整数。
 parseIntArg : String -> Maybe Int

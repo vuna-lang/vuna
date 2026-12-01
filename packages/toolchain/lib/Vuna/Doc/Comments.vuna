@@ -34,10 +34,6 @@ record DocTarget where
   -- | 成员所属的类型名；非成员为空串。
   targetParent : String
 
--- | 内部：目标的文本键（种类、父名、名字、行、列用制表符连接）。
-targetKey : DocTarget -> String
-targetKey t = "${targetKind t}\t${targetParent t}\t${targetName t}\t${targetLine t}\t${targetCol t}"
-
 -- | 模块头目标；没有模块声明时为空表。
 moduleTargets : Maybe ModDecl -> List DocTarget
 moduleTargets Nothing = []
@@ -197,7 +193,7 @@ stripOneSpace s =
 dropFirstChar : String -> String
 dropFirstChar s =
   case strUnpack s of
-    c :: rest => strPack rest
+    _c :: rest => strPack rest
     [] => s
 
 -- | 内部：识别块注释的 `|` / `^` 标记，返回（标记, dedent 后的正文）。
@@ -366,7 +362,7 @@ assignTrailBlocksGo comments targets (b :: rest) acc =
 
 -- | 内部：选最近的合格尾随目标（同一行、列在目标右侧）。
 pickTrailTarget : List Comment -> List (Int, DocTarget) -> List Int -> DocBlock -> Maybe (Int, DocTarget)
-pickTrailTarget comments targets used b = pickTrailTargetGo used b targets Nothing
+pickTrailTarget _comments targets used b = pickTrailTargetGo used b targets Nothing
 
 -- | 内部：`pickTrailTarget` 的扫描实现，`best` 保存当前最近的目标。
 pickTrailTargetGo : List Int -> DocBlock -> List (Int, DocTarget) -> Maybe (Int, DocTarget) -> Maybe (Int, DocTarget)

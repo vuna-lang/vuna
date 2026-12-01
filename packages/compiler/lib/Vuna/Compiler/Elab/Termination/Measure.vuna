@@ -128,18 +128,16 @@ export funDeclsOf : List Decl -> List (String, List Pat, Expr)
 funDeclsOf [] = []
 funDeclsOf (d :: rest) =
   case d of
-    DFun name pats body sp => (name, pats, body) :: funDeclsOf rest
+    DFun name pats body _sp => (name, pats, body) :: funDeclsOf rest
     -- 实例方法体同样参与终止性分析：按方法短名分组建 SCC（同名方法在整个包内
     -- 共用一组，覆盖 trait dispatch 的任意实例选择；方向保守）。
-    DInstance ctx head methods sp => append (funDeclsOf methods) (funDeclsOf rest)
+    DInstance _ctx _head methods _sp => append (funDeclsOf methods) (funDeclsOf rest)
     DData _ _ _ _ _ _ _ _ _ _ => funDeclsOf rest
     DAxiom _ _ _ => funDeclsOf rest
     DExtern _ _ _ _ => funDeclsOf rest
     DSig _ _ _ _ => funDeclsOf rest
-    DFun _ _ _ _ => funDeclsOf rest
     DRecord _ _ _ _ _ _ _ => funDeclsOf rest
     DTrait _ _ _ _ _ => funDeclsOf rest
-    DInstance _ _ _ _ => funDeclsOf rest
 
 export lookupGroup : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))
 lookupGroup name [] = Nothing
@@ -205,7 +203,7 @@ pvarParamsOf : List Pat -> List String
 pvarParamsOf [] = []
 pvarParamsOf (p :: rest) =
   case p of
-    PVar n sp => n :: pvarParamsOf rest
+    PVar n _sp => n :: pvarParamsOf rest
     _ => []
 
 paramPositionOf : String -> List String -> Maybe Int
@@ -309,7 +307,7 @@ sameFwdVar pa n pb m =
         Nothing => False
     Nothing =>
       case paramPositionOf (m) pb of
-        Just k => False
+        Just _k => False
         Nothing => n == m
 
 sameFwdArgs : Int -> List String -> List Expr -> List String -> List Expr -> Bool
@@ -414,9 +412,6 @@ dropArgs : Int -> List Expr -> List Expr
 dropArgs n [] = []
 dropArgs n (a :: rest) = if n <= 0 then a :: rest else dropArgs (n - 1) rest
 
-fwFields : List Forwarder -> List (String, Expr) -> List (String, Expr)
-fwFields fwds fields = fwFieldsF (exprBudget 32 (ERecord "" fields noNodeRef)) fwds fields
-
 fwFieldsF : Int -> List Forwarder -> List (String, Expr) -> List (String, Expr)
 fwFieldsF fuel fwds [] = []
 fwFieldsF fuel fwds ((fn, fe) :: rest) =
@@ -486,16 +481,14 @@ fwdReduce fuel fwds headExpr spine sp =
           flat = spineOf headExpr
           innerHead = firstOf flat
         in case innerHead of
-          EVar g gsp =>
+          EVar g _gsp =>
             case lookupForwarder (g) fwds of
               Just f => fwdReduceTaken (fuel - 1) fwds f (append (secondOf flat) spine) sp
               Nothing => EApp headExpr spine sp
           _ => EApp headExpr spine sp
-      EVar _ _ => EApp headExpr spine sp
       EInt _ _ => EApp headExpr spine sp
       EStr _ _ => EApp headExpr spine sp
       ELam _ _ _ => EApp headExpr spine sp
-      EApp _ _ _ => EApp headExpr spine sp
       EPi _ _ _ _ _ _ => EApp headExpr spine sp
       ELet _ _ _ _ => EApp headExpr spine sp
       ECase _ _ _ => EApp headExpr spine sp
@@ -537,7 +530,7 @@ fwExprF fuel fwds e =
         in case fn of
           EVar g gsp =>
             case lookupForwarder (g) fwds of
-              Just f => fwdReduce (fuel - 1) fwds (EVar g gsp) args2 sp
+              Just _f => fwdReduce (fuel - 1) fwds (EVar g gsp) args2 sp
               Nothing => EApp (EVar g gsp) args2 sp
           -- 头部本身是应用（`(g a) b`）：先拼平脊椎，再看拼平后的头部是不是转发器。
           EApp _ _ _ =>
@@ -546,14 +539,12 @@ fwExprF fuel fwds e =
             in case firstOf flat of
               EVar g gsp =>
                 case lookupForwarder (g) fwds of
-                  Just f => fwdReduce (fuel - 1) fwds (EVar g gsp) (fwArgsF (fuel - 1) fwds (secondOf flat)) sp
+                  Just _f => fwdReduce (fuel - 1) fwds (EVar g gsp) (fwArgsF (fuel - 1) fwds (secondOf flat)) sp
                   Nothing => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
               _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
-          EVar _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EInt _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EStr _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ELam _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
-          EApp _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EPi _ _ _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ELet _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ECase _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
@@ -577,17 +568,6 @@ fwExprF fuel fwds e =
       EVar _ _ => e
       EInt _ _ => e
       EStr _ _ => e
-      ELam _ _ _ => e
-      EApp _ _ _ => e
-      EPi _ _ _ _ _ _ => e
-      ELet _ _ _ _ => e
-      ECase _ _ _ => e
-      EIf _ _ _ _ => e
-      EField _ _ _ => e
-      ERecord _ _ _ => e
-      ERecUpdate _ _ _ => e
-      EDo _ _ => e
-      EInterp _ _ => e
       EFloat _ _ => e
 
 declFuel : Decl -> Int
@@ -614,10 +594,8 @@ fwDeclF fuel fwds d =
       DAxiom _ _ _ => d
       DExtern _ _ _ _ => d
       DSig _ _ _ _ => d
-      DFun _ _ _ _ => d
       DRecord _ _ _ _ _ _ _ => d
       DTrait _ _ _ _ _ => d
-      DInstance _ _ _ _ => d
 
 -- | 把转发器调用 `g f a` 归约成 `f a`（只用于终止性分析；不改变精化/求值）。
 export expandForwarders : List Decl -> List Decl
@@ -650,15 +628,13 @@ export ctorNamesOf : List Decl -> List String
 ctorNamesOf [] = []
 ctorNamesOf (d :: rest) =
   case d of
-    DData name params kind ctors derivings viaField dataKind style lin sp =>
+    DData _name _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       append (map ctorNameOf ctors) (ctorNamesOf rest)
-    DRecord name params fields derivings viaField lin sp => name :: ctorNamesOf rest
-    DData _ _ _ _ _ _ _ _ _ _ => ctorNamesOf rest
+    DRecord name _params _fields _derivings _viaField _lin _sp => name :: ctorNamesOf rest
     DAxiom _ _ _ => ctorNamesOf rest
     DExtern _ _ _ _ => ctorNamesOf rest
     DSig _ _ _ _ => ctorNamesOf rest
     DFun _ _ _ _ => ctorNamesOf rest
-    DRecord _ _ _ _ _ _ _ => ctorNamesOf rest
     DTrait _ _ _ _ _ => ctorNamesOf rest
     DInstance _ _ _ _ => ctorNamesOf rest
 
@@ -711,10 +687,10 @@ extendSizesStrict projs sizes scrut pat =
         (base, depth, path) =>
           case pat of
             -- `let ys = xs` / `do ys <- xs`：别名继承被绑定变量的尺寸。
-            PVar n nsp => (n, sz) :: sizes
-            PAs n inner asp => extendSizesStrict projs ((n, sz) :: sizes) scrut inner
-            PCon c ps sp2 => append sizes (patsSizeStrict ps base path 0 [])
-            PRecord rn fields sp2 => append sizes (fieldsSizeStrict fields base path 0 [])
+            PVar n _nsp => (n, sz) :: sizes
+            PAs n inner _asp => extendSizesStrict projs ((n, sz) :: sizes) scrut inner
+            PCon _c ps _sp2 => append sizes (patsSizeStrict ps base path 0 [])
+            PRecord _rn fields _sp2 => append sizes (fieldsSizeStrict fields base path 0 [])
             -- 字面量 / 通配模式不引入新的尺寸绑定。
             PWild _ => sizes
             PInt _ _ => sizes
@@ -791,7 +767,7 @@ guardLE args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case rhs of
-        EInt k ksp => if k == 0 then varOfExpr lhs else Nothing
+        EInt k _ksp => if k == 0 then varOfExpr lhs else Nothing
         _ => Nothing
     Nothing => Nothing
 
@@ -800,7 +776,7 @@ guardGE args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case lhs of
-        EInt k ksp => if k == 0 then varOfExpr rhs else Nothing
+        EInt k _ksp => if k == 0 then varOfExpr rhs else Nothing
         _ => Nothing
     Nothing => Nothing
 
@@ -809,7 +785,7 @@ guardLT args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case rhs of
-        EInt k ksp => if k == 1 then varOfExpr lhs else Nothing
+        EInt k _ksp => if k == 1 then varOfExpr lhs else Nothing
         _ => Nothing
     Nothing => Nothing
 
@@ -840,7 +816,7 @@ guardThenPosAtom op args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case rhs of
-        EInt k ksp =>
+        EInt k _ksp =>
           if op == "gt" || op == ">" then
             if k >= 0 then varOfExpr lhs else Nothing
           else if op == "ge" || op == ">=" then
@@ -849,7 +825,7 @@ guardThenPosAtom op args =
             Nothing
         _ =>
           case lhs of
-            EInt k ksp =>
+            EInt k _ksp =>
               if op == "lt" || op == "<" then
                 if k >= 0 then varOfExpr rhs else Nothing
               else if op == "le" || op == "<=" then
@@ -866,7 +842,7 @@ guardElsePosAtom op args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case rhs of
-        EInt k ksp =>
+        EInt k _ksp =>
           if op == "le" || op == "<=" then
             if k >= 0 then varOfExpr lhs else Nothing
           else if op == "lt" || op == "<" then
@@ -875,7 +851,7 @@ guardElsePosAtom op args =
             Nothing
         _ =>
           case lhs of
-            EInt k ksp =>
+            EInt k _ksp =>
               if op == "ge" || op == ">=" then
                 if k >= 0 then varOfExpr rhs else Nothing
               else if op == "gt" || op == ">" then
@@ -946,8 +922,8 @@ argPositive args i sizes caller facts region =
     Nothing => False
     Just a =>
       case a of
-        EInt k sp => k > 0
-        EVar n sp =>
+        EInt k _sp => k > 0
+        EVar n _sp =>
           if memName (n) region then
             True
           else
@@ -956,8 +932,6 @@ argPositive args i sizes caller facts region =
                 case sz of
                   (base, depth, path) => depth == 0 && posHasTbl caller base facts
               Nothing => False
-        EVar _ _ => False
-        EInt _ _ => False
         EStr _ _ => False
         ELam _ _ _ => False
         EApp _ _ _ => False
@@ -1004,19 +978,19 @@ projectionOfDef d =
       case firstOf cl of
         [pat] =>
           case secondOf cl of
-            EVar v vsp =>
+            EVar v _vsp =>
               case pathInPat (v) pat [] of
                 Just path => if notEmpty path then Just (firstOf d, path) else Nothing
                 Nothing => Nothing
             -- 精化后的单构造子投影：`\p => case p of C .. v .. => v`。
             -- 与源码层的 `f (C .. v ..) = v` 是同一个定义，字段下标取**运行时位置**
             -- （擦除 binder 已在翻译时剔除）。
-            ECase scrut alts csp =>
+            ECase scrut alts _csp =>
               case (pat, scrut, alts) of
                 (PVar pn psp, EVar sn ssp, [alt]) =>
                   if pn == sn then
                     case alt.altBody of
-                      EVar v vsp2 =>
+                      EVar v _vsp2 =>
                         case pathInPat (v) alt.altPat [] of
                           Just path => if notEmpty path then Just (firstOf d, path) else Nothing
                           Nothing => Nothing
@@ -1024,14 +998,12 @@ projectionOfDef d =
                   else
                     Nothing
                 _ => Nothing
-            EVar _ _ => Nothing
             EInt _ _ => Nothing
             EStr _ _ => Nothing
             ELam _ _ _ => Nothing
             EApp _ _ _ => Nothing
             EPi _ _ _ _ _ _ => Nothing
             ELet _ _ _ _ => Nothing
-            ECase _ _ _ => Nothing
             EIf _ _ _ _ => Nothing
             EField _ _ _ => Nothing
             ERecord _ _ _ => Nothing
@@ -1076,7 +1048,7 @@ recordFieldEntries (d :: rest) =
   let
     prev = recordFieldEntries rest
   in case d of
-    DRecord name params fields derivings viaField lin sp =>
+    DRecord _name _params fields _derivings _viaField _lin _sp =>
       (append (numberedFieldNames fields 0) (firstOf prev), secondOf prev)
     _ => prev
 
@@ -1131,7 +1103,7 @@ sameCtorGo : Int -> List Expr -> List (String, Int, Int, List Int) -> Int -> Boo
 sameCtorGo p [] sizes k = k > 0
 sameCtorGo p (a :: rest) sizes k =
   case a of
-    EVar n sp =>
+    EVar n _sp =>
       case sizeOfVarStrict (n) sizes of
         Just sz =>
           case sz of
@@ -1158,7 +1130,7 @@ export findWrapField : Int -> List Expr -> List (String, Int, Int, List Int) -> 
 findWrapField p [] sizes k = Nothing
 findWrapField p (a :: rest) sizes k =
   case a of
-    EVar n sp =>
+    EVar n _sp =>
       case sizeOfVarStrict (n) sizes of
         Just sz =>
           case sz of
@@ -1253,7 +1225,7 @@ projRel p args sizes =
   case lastOf args of
     Just v =>
       case v of
-        EVar x xsp =>
+        EVar x _xsp =>
           case sizeOfVarStrict (x) sizes of
             Just sz =>
               case sz of
@@ -1282,7 +1254,7 @@ relOfArg p (EField base f sp) sizes ctors projs caller facts region =
     Nothing => Nothing
 relOfArg p (a@(EApp fn cargs sp)) sizes ctors projs caller facts region =
   case fn of
-    EVar c csp =>
+    EVar c _csp =>
       if memName (c) ctors then
         case findWrapField p cargs sizes 0 of
           Just m => Just m
@@ -1318,7 +1290,6 @@ argRelHint p args sizes ctors =
           if isSubOpName (op) then
             hintArith p xs sizes relMissingGuard
           else if isAddOpName (op) then hintArith p xs sizes relAscending else Just relNoRelation
-        EVar _ _ => Just relNoRelation
         EInt _ _ => Just relNoRelation
         EStr _ _ => Just relNoRelation
         ELam _ _ _ => Just relNoRelation
@@ -1408,7 +1379,7 @@ peelLam n e =
     Just ([], e)
   else
     case e of
-      ELam ns body sp =>
+      ELam ns body _sp =>
         if length ns > n then
           Nothing
         else

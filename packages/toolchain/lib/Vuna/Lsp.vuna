@@ -182,11 +182,6 @@ setRootHintIfEmpty hint (LspState docs s pull idx tried (existing@(Just prev)) l
 setRootHintIfEmpty hint (LspState docs s pull idx tried Nothing logs dc dsess gs canc fe) =
   LspState docs s pull idx tried (Just hint) logs dc dsess gs canc fe
 
--- | 内部：替换诊断帧缓存。
-setDiagCache : List (Int, Json) -> LspState -> LspState
-setDiagCache dc (LspState docs s pull idx tried hint logs _ dsess gs canc fe) =
-  LspState docs s pull idx tried hint logs dc dsess gs canc fe
-
 -- | 内部：替换诊断会话对象。
 setDiagSession : Maybe DiagCache -> LspState -> LspState
 setDiagSession dsess (LspState docs s pull idx tried hint logs dc _ gs canc fe) =

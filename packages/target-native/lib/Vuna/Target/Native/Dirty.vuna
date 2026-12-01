@@ -96,13 +96,6 @@ isCmpSym sym =
     sym
     ["bi_eq_int", "bi_neq_int", "bi_lt_int", "bi_le_int", "bi_gt_int", "bi_ge_int", "bi_eq_bool", "bi_neq_bool", "bi_lt_bool", "bi_le_bool", "bi_gt_bool", "bi_ge_bool", "bi_eq_str", "bi_neq_str"]
 
-isNatSym : String -> Bool
-isNatSym sym =
-  sym
-    == "natAdd"
-    || sym
-    == "natSub" || sym == "natMul" || sym == "natDiv" || sym == "natToInt" || sym == "natFromInt"
-
 selfArgLists : String -> Ir -> List (List Ir)
 selfArgLists name (ir@(IrApp _ f a)) =
   if selfHead name f then [appArgs ir] else append (selfArgLists name f) (selfArgLists name a)
@@ -154,12 +147,6 @@ appArgs _ = []
 
 binderIdOf : IrBinder -> Int
 binderIdOf b = b.irBinderId
-
-isIntBinder : IrBinder -> Bool
-isIntBinder b =
-  case b.irBinderTy of
-    Just IrTyInt => True
-    _ => False
 
 -- | 尾递归循环的守卫：`if c then ... else <含自调用>` 且两支只有一支含自调用时，
 --   `c` 里出现的 binder 就是每轮都要比较的计数器。

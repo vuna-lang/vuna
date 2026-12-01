@@ -118,7 +118,6 @@ specializeRow ar cname (p :: ps) =
     PVar _ _ => [append (wilds ar) ps]
     PWild _ => [append (wilds ar) ps]
     PAs _ _ _ => []
-    PCon _ _ _ => []
     PInt _ _ => []
     PStr _ _ => []
     PRecord _ _ _ => []
@@ -504,7 +503,7 @@ renderPatIn fuel paren p =
       PWild _ => "_"
       PInt n _ => strFromInt n
       PStr s _ => "\"${s}\""
-      PRecord rn fields _ => "{ ${rn} }"
+      PRecord rn _fields _ => "{ ${rn} }"
       PAs _ inner _ => renderPatIn (fuel - 1) paren inner
 
 export renderWitness : List Pat -> String

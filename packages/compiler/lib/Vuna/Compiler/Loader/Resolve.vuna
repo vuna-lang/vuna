@@ -51,7 +51,7 @@ builtinArity name =
 isBuiltinName : String -> Bool
 isBuiltinName name =
   case builtinArity name of
-    Just arity => True
+    Just _arity => True
     Nothing => False
 
 -- DT prelude 里在 Loader 阶段必须放行的名字。
@@ -96,12 +96,12 @@ traitImportHint _ = ""
 declValueNames : Decl -> List String
 declValueNames d =
   case d of
-    DFun name pats body sp => [name]
-    DSig name ctx ty sp => [name]
+    DFun name _pats _body _sp => [name]
+    DSig name _ctx _ty _sp => [name]
     -- axiom 是无体的值命名空间条目（类型层使用；运行时使用由 Elab/Codegen 拒绝）。
-    DAxiom name ty sp => [name]
-    DExtern name cName ty sp => [name]
-    DInstance ctxE head methods sp => []
+    DAxiom name _ty _sp => [name]
+    DExtern name _cName _ty _sp => [name]
+    DInstance _ctxE _head _methods _sp => []
     -- data / record / trait 只登记在类型与构造子命名空间，不进值表。
     DData _ _ _ _ _ _ _ _ _ _ => []
     DRecord _ _ _ _ _ _ _ => []
@@ -120,15 +120,14 @@ ctorCandsOf : List Decl -> List (String, String)
 ctorCandsOf [] = []
 ctorCandsOf (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       append (map (\c => (ctorName c, "${dname}.${ctorName c}")) ctors) (ctorCandsOf rest)
-    DRecord dname params fields derivings viaField lin sp => (dname, dname) :: ctorCandsOf rest
-    DData _ _ _ _ _ _ _ _ _ _ => ctorCandsOf rest
+    DRecord dname _params _fields _derivings _viaField _lin _sp =>
+      (dname, dname) :: ctorCandsOf rest
     DAxiom _ _ _ => ctorCandsOf rest
     DExtern _ _ _ _ => ctorCandsOf rest
     DSig _ _ _ _ => ctorCandsOf rest
     DFun _ _ _ _ => ctorCandsOf rest
-    DRecord _ _ _ _ _ _ _ => ctorCandsOf rest
     DTrait _ _ _ _ _ => ctorCandsOf rest
     DInstance _ _ _ _ => ctorCandsOf rest
 
@@ -161,13 +160,6 @@ localCtorTargets : String -> Namespaces -> String -> List String
 localCtorTargets prefix ns name =
   map (\p => mangle prefix (secondOf p)) (filter (\p => firstOf p == name) ns.nsCtorCands)
 
--- | 本模块里短名的唯一构造子 target；0 个或多于 1 个都返回 `Nothing`。
-localCtorTarget : String -> Namespaces -> String -> Maybe String
-localCtorTarget prefix ns name =
-  case localCtorTargets prefix ns name of
-    [t] => Just t
-    _ => Nothing
-
 -- 构造子候选 = 本模块 data/record 构造子 ∪ 所有 open import 里的
 -- data/record 构造子（trait method 不参与；本地不再无条件遮蔽 import）。
 -- 候选按出现顺序去重（`Base.nubNames`）。
@@ -191,7 +183,7 @@ importedCtorTargets modules tbl openNames name =
 ctorCandidates : List Module -> String -> Namespaces -> List Import -> String -> Check (List String)
 -- 与本地**类型名**同名的构造子（record 构造子 / `data Pair where Pair` 的双命名空间）
 -- 保持词法遮蔽：本地优先，不并入 import 候选。纯构造子名（`Nil` 等）才做 union。
-ctorCandidates modules prefix ns imports name =
+ctorCandidates modules prefix ns _imports name =
   Vuna.Compiler.Base.Common.bind (importedCtorTargets modules ns.nsModuleTbl ns.nsOpenNames name) (
       \imp =>
         let
@@ -323,12 +315,6 @@ entryHits pick modules ((m, rest) :: more) base =
         entryHits pick modules more base
     _ => entryHits pick modules more base
 
-pickValueEntry : List ExportEntry -> String -> Maybe ExportEntry
-pickValueEntry es base =
-  case findExportValue es base of
-    Just e => Just e
-    Nothing => findExportType es base
-
 pickValueEntries : List ExportEntry -> String -> List ExportEntry
 pickValueEntries es base =
   case findExportValues es base of
@@ -363,22 +349,20 @@ ctorTargetInDecls : String -> String -> String -> List Decl -> Maybe String
 ctorTargetInDecls mname famTarget base [] = Nothing
 ctorTargetInDecls mname famTarget base (d :: rest) =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin sp =>
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       if mangle mname dname == famTarget then
         if anyCtorNamed base ctors then Just (ctorCanonical mname dname base) else Nothing
       else
         ctorTargetInDecls mname famTarget base rest
-    DRecord dname params fields derivings viaField lin sp =>
+    DRecord dname _params _fields _derivings _viaField _lin _sp =>
       if mangle mname dname == famTarget && dname == base then
         Just (mangle mname dname)
       else
         ctorTargetInDecls mname famTarget base rest
-    DData _ _ _ _ _ _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DAxiom _ _ _ => ctorTargetInDecls mname famTarget base rest
     DExtern _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DSig _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DRecord _ _ _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DTrait _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DInstance _ _ _ _ => ctorTargetInDecls mname famTarget base rest
 
@@ -399,7 +383,7 @@ findFamilyCtorInModules (m :: rest) famTarget base =
 ctorRelFamily : String -> String -> String
 ctorRelFamily prefix rel =
   case splitLastDot (splitOnDot rel) of
-    (revFam, ctor) => mangle prefix (joinDots revFam)
+    (revFam, _ctor) => mangle prefix (joinDots revFam)
 
 -- | 族 `famTarget` 下短名 `base` 的 canonical target（本地候选优先，再查已加载模块）。
 ctorTargetInFamily : List Module -> String -> Namespaces -> String -> String -> Maybe String
@@ -651,7 +635,7 @@ uniqPathTargets (p :: rest) =
   if memPathKey (pathKey p) rest then uniqPathTargets rest else (::) p (uniqPathTargets rest)
 
 resolveQualifiedPath : List Module -> String -> List Import -> List String -> Int -> NodeRef -> Check (Maybe Expr)
-resolveQualifiedPath modules label imports segs n sp =
+resolveQualifiedPath modules _label imports segs n sp =
   Vuna.Compiler.Base.Common.bind (resolvePathPrefixes modules imports (takeSegs n segs)) (
       \ps =>
         if isEmptyPaths ps then
@@ -693,7 +677,7 @@ resolveGlobal modules label prefix ns imports scope name =
     OkC (mangleEntryValue prefix name)
   else
     case localCtorTargets prefix ns name of
-      t :: rest => Vuna.Compiler.Base.Common.bind (ctorCandidates modules prefix ns imports name) (\cands => OkC (pickCtorOrOver name cands))
+      _t :: _rest => Vuna.Compiler.Base.Common.bind (ctorCandidates modules prefix ns imports name) (\cands => OkC (pickCtorOrOver name cands))
       [] =>
         if HashMap.member name ns.nsCtorSet then
           OkC (mangle prefix name)
@@ -778,11 +762,11 @@ resolveCtor modules label prefix ns imports name =
       )
 
 checkBinder : String -> String -> Check String
-checkBinder label name =
+checkBinder _label name =
   if containsDot name then rnNoLoc1 (InvalidVariableName name) name else OkC name
 
 checkTopName : String -> String -> Check String
-checkTopName label name =
+checkTopName _label name =
   if name == "_" then
     rnNoLoc1 (InvalidTopLevelName "_") "_"
   else if containsDot name then rnNoLoc1 (InvalidTopLevelName name) name else OkC name
@@ -811,7 +795,7 @@ resolvePattern fuel modules label prefix ns imports pat =
     foldPatAlg (resolvePatAlg fuel modules label prefix ns imports) pat
 
 resolvePatAlg : Int -> List Module -> String -> String -> Namespaces -> List Import -> PatAlg
-resolvePatAlg fuel modules label prefix ns imports =
+resolvePatAlg _fuel modules label prefix ns imports =
   PatAlg
     (\name => \sp => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkBinder label name)) (\_ => OkC (PVar name sp, [name])))
     (\sp => OkC (PWild sp, []))
@@ -1189,13 +1173,13 @@ isLowerTypeName : String -> Bool
 isLowerTypeName name =
   case strUnpack name of
     [] => False
-    c :: rest => isLowerChar c
+    c :: _rest => isLowerChar c
 
 startsUpperName : String -> Bool
 startsUpperName name =
   case strUnpack name of
     [] => False
-    c :: rest => c >= 65 && c <= 90
+    c :: _rest => c >= 65 && c <= 90
 
 -- 类型名解析（本模块声明的类型名**优先于**内建名；只查类型命名空间）。
 --
@@ -1242,7 +1226,7 @@ resolveTypeName modules label prefix ns imports name =
 -- 本地构造子（索引）候选：0 = 继续按导入面找；1 = 命中；>1 = 同名不同族，必须限定。
 -- | 本地构造子（索引）候选：`Nothing` = 继续按导入面找；`Just` = 命中；多个直接报歧义。
 localCtorResult : String -> String -> Namespaces -> String -> Check (Maybe String)
-localCtorResult label prefix ns name =
+localCtorResult _label prefix ns name =
   case localCtorTargets prefix ns name of
     [t] => OkC (Just t)
     [] => OkC Nothing
@@ -1250,7 +1234,7 @@ localCtorResult label prefix ns name =
 
 -- | 小写名的类型位置解析（隐式量化的类型变量 / 值定义 / 构造子 / 导入类型）。
 resolveLowerTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
-resolveLowerTypeName modules label prefix ns imports name =
+resolveLowerTypeName _modules label prefix ns _imports name =
   if HashMap.member name ns.nsValueSet then
     OkC (mangle prefix name)
   else
@@ -1525,7 +1509,7 @@ implicitScopeTable : List Decl -> List (String, List String)
 implicitScopeTable [] = []
 implicitScopeTable (d :: rest) =
   case d of
-    DSig name ctx ty sp =>
+    DSig name ctx ty _sp =>
       let
         names = nubNames (append (leadingImplicitNames ty) (concatMap exprLowerNames ctx))
       in case names of
@@ -1566,7 +1550,7 @@ resolveDeclWithImplicitScopes scopes modules label prefix ns imports d =
 
 -- entry 文件的构造子也按族限定（`Data.Ctor`），同名构造子互不覆盖。
 export resolveEntry : Bool -> List Module -> String -> String -> List Import -> List Decl -> Check (List Decl)
-resolveEntry release modules entryPkg entryModule imports decls =
+resolveEntry release modules _entryPkg entryModule imports decls =
   resolveProgram
     modules
     "<entry>"

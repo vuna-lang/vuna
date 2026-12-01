@@ -58,7 +58,7 @@ selectorRecords : List Decl -> List SelectorRecord
 selectorRecords [] = []
 selectorRecords (d :: rest) =
   case d of
-    DRecord name params fields derivings viaField lin ref =>
+    DRecord name params fields derivings _viaField lin ref =>
       (::)
         (SelectorRecord name params fields (memName selectorDerivingName derivings) lin ref)
         (selectorRecords rest)
@@ -69,7 +69,7 @@ checkDataSelectors : List Decl -> Check Int
 checkDataSelectors [] = OkC 0
 checkDataSelectors (d :: rest) =
   case d of
-    DData name params kind ctors derivings viaField dataKind style lin ref =>
+    DData name _params _kind _ctors derivings _viaField _dataKind _style _lin ref =>
       if memName selectorDerivingName derivings then
         rnAt1 (nodeRefSpan ref) (SelectorNotRecord name) name
       else

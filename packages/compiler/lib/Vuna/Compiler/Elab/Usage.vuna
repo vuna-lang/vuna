@@ -40,10 +40,8 @@ isTypeFormingFuel fuel v =
     False
   else
     case v of
-      VType l => True
-      VPi name implicit rig dom clo => isTypeFormingFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
-      VType _ => False
-      VPi _ _ _ _ _ => False
+      VType _l => True
+      VPi name _implicit _rig _dom clo => isTypeFormingFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -204,11 +202,11 @@ checkTerm ec sp env t =
       let
         ec2 = if usp.spanStartLine == 0 then ec else recordUseSpan ec name usp
       in OkC (uVarAt (natToInt (length env)) i, ec2)
-    TMeta m => OkC (uZeroOf (natToInt (length env)), ec)
-    TGlobal g => OkC (uZeroOf (natToInt (length env)), ec)
-    TType l => OkC (uZeroOf (natToInt (length env)), ec)
+    TMeta _m => OkC (uZeroOf (natToInt (length env)), ec)
+    TGlobal _g => OkC (uZeroOf (natToInt (length env)), ec)
+    TType _l => OkC (uZeroOf (natToInt (length env)), ec)
     -- 类型：0-fragment，里面的 binder 不产生运行时用量。
-    TPi name implicit rig dom cod => OkC (uZeroOf (natToInt (length env)), ec)
+    TPi _name _implicit _rig _dom _cod => OkC (uZeroOf (natToInt (length env)), ec)
     TLam name rig _ binderSp body =>
       let
         bsp = resolvedBinderSpan binderSp sp
@@ -226,11 +224,11 @@ checkTerm ec sp env t =
       Vuna.Compiler.Base.Common.step
         (checkTerm ec sp env f)
         (\uf => \ec1 => if isRigZero rig then OkC (uf, ec1) else Vuna.Compiler.Base.Common.step (checkTerm ec1 sp env a) (\ua => \ec2 => OkC (uAdd uf (uScale rig ua), ec2)))
-    TCon c args => checkArgs ec sp env args
-    TMk c args => checkArgs ec sp env args
-    TRecord c args => checkArgs ec sp env args
-    TProj base c tele i fi => checkTerm ec sp env base
-    TRecUpd base c tele idxs body =>
+    TCon _c args => checkArgs ec sp env args
+    TMk _c args => checkArgs ec sp env args
+    TRecord _c args => checkArgs ec sp env args
+    TProj base _c _tele _i _fi => checkTerm ec sp env base
+    TRecUpd base _c tele _idxs body =>
       Vuna.Compiler.Base.Common.step
         (checkTerm ec sp env base)
         (\ub => \ec1 => Vuna.Compiler.Base.Common.step (checkTerm ec1 sp (append (reverse tele) env) body) (\ua => \ec2 => Vuna.Compiler.Base.Common.step (checkAltBinders ec2 sp (bindersOfPairs tele) ua) (\outer => \ec3 => OkC (uAdd ub outer, ec3))))
@@ -242,10 +240,10 @@ checkTerm ec sp env t =
       Vuna.Compiler.Base.Common.step
         (checkTerm ec sp env c)
         (\uc => \ec1 => Vuna.Compiler.Base.Common.step (checkTerm ec1 sp env th) (\ut => \ec2 => Vuna.Compiler.Base.Common.step (checkTerm ec2 sp env el) (\ue => \ec3 => OkC (uAdd uc (uJoin ut ue), ec3))))
-    TInt n => OkC (uZeroOf (natToInt (length env)), ec)
-    TStr s => OkC (uZeroOf (natToInt (length env)), ec)
-    TFloat raw => OkC (uZeroOf (natToInt (length env)), ec)
-    TBool b => OkC (uZeroOf (natToInt (length env)), ec)
+    TInt _n => OkC (uZeroOf (natToInt (length env)), ec)
+    TStr _s => OkC (uZeroOf (natToInt (length env)), ec)
+    TFloat _raw => OkC (uZeroOf (natToInt (length env)), ec)
+    TBool _b => OkC (uZeroOf (natToInt (length env)), ec)
 
 checkArgs : Ec -> Span -> List (String, Rig) -> List (Term, Rig) -> Check (List Rig, Ec)
 checkArgs ec sp env args = checkArgsGo ec sp env args (uZeroOf (natToInt (length env)))
@@ -271,7 +269,7 @@ checkAltsGo ec sp env [] acc =
 checkAltsGo ec sp env ((CaseAlt cname binders body) :: rest) acc =
   let
     env2 = append (reverse (binderPairs binders)) env
-    k = natToInt (length binders)
+    _k = natToInt (length binders)
   in Vuna.Compiler.Base.Common.step (checkTerm ec sp env2 body) (
       \u =>
         \ec1 =>
@@ -296,7 +294,7 @@ isRigZero _ = False
 -- 顶层入口：body 是闭项；遍历后应无残留用量（有残留说明存在未绑定变量，作用域护栏会
 -- 在 codegen 侧再查；这里只保证不静默）。进入前清空使用点登记（每个定义体一份）。
 export checkDefUsage : Ec -> Maybe Span -> String -> Term -> Check Ec
-checkDefUsage ec msp name body =
+checkDefUsage ec msp _name body =
   let
     sp =
       case msp of
@@ -339,17 +337,17 @@ capCheckFuel fuel ec sp t allowed =
     tcErr0 sp CaptureFuel
   else
     case t of
-      TVar name i _ => OkC 0
-      TGlobal g => OkC 0
-      TInt n => OkC 0
-      TStr s => OkC 0
-      TFloat raw => OkC 0
-      TBool b => OkC 0
-      TMeta m => OkC 0
-      TType l => OkC 0
+      TVar _name _i _ => OkC 0
+      TGlobal _g => OkC 0
+      TInt _n => OkC 0
+      TStr _s => OkC 0
+      TFloat _raw => OkC 0
+      TBool _b => OkC 0
+      TMeta _m => OkC 0
+      TType _l => OkC 0
       -- 类型层项不产生运行时闭包（λ 只在值层出现）。
-      TPi name implicit rig dom cod => OkC 0
-      TLam name rig slot _ body =>
+      TPi _name _implicit _rig _dom _cod => OkC 0
+      TLam name _rig slot _ body =>
         case lamMarkOf slot of
           LamLinearClosure => if allowed then capCheckFuel (fuel - 1) ec sp body False else tcErr1 sp (LinearCaptureEscapes name) name
           LamPlain => capCheckFuel (fuel - 1) ec sp body False
@@ -358,8 +356,8 @@ capCheckFuel fuel ec sp t allowed =
       TMk c args => capArgsFuel fuel ec sp c args
       TRecord c args => capArgsFuel fuel ec sp c args
       TIf c th el => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp c True) (\_ => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp th allowed) (\_ => capCheckFuel (fuel - 1) ec sp el allowed))
-      TProj base c tele i fi => capCheckFuel (fuel - 1) ec sp base True
-      TRecUpd base c tele idxs body => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp body allowed)
+      TProj base _c _tele _i _fi => capCheckFuel (fuel - 1) ec sp base True
+      TRecUpd base _c _tele _idxs body => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp body allowed)
       TCase scrut alts => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp scrut True) (\_ => capAltsFuel fuel ec sp allowed alts)
 
 capArgsFuel : Int -> Ec -> Span -> String -> List (Term, Rig) -> Check Int

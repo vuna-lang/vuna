@@ -349,14 +349,6 @@ decDataStyle fuel bytes =
           1 => Just (DataCompact, b1)
           _ => Nothing
 
--- | 解析可选 quantity。
-decMaybeQty : Int -> Cur -> Maybe (Maybe Qty, Cur)
-decMaybeQty fuel bytes = decMaybe decQty fuel bytes
-
--- | 解析可选表达式。
-decMaybeExpr : Int -> Cur -> Maybe (Maybe Expr, Cur)
-decMaybeExpr fuel bytes = decMaybe decExpr fuel bytes
-
 -- | 解析 `InterpPart`：tag 必须与 `encInterpPart` 一致。
 export decInterpPart : Int -> Cur -> Maybe (InterpPart, Cur)
 decInterpPart fuel bytes =

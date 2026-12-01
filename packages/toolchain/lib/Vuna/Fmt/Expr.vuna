@@ -120,11 +120,9 @@ sectionAppParts at (EApp fn args _) =
       case sectionAppParts at fn of
         Just (shape, operand, first, rest) => Just (shape, operand, first, append rest args)
         Nothing => Nothing
-    EVar _ _ => Nothing
     EInt _ _ => Nothing
     EStr _ _ => Nothing
     ELam _ _ _ => Nothing
-    EApp _ _ _ => Nothing
     EPi _ _ _ _ _ _ => Nothing
     ELet _ _ _ _ => Nothing
     ECase _ _ _ => Nothing
@@ -171,8 +169,6 @@ sectionInline fuel env at minPrec e =
       EVar _ _ => Nothing
       EInt _ _ => Nothing
       EStr _ _ => Nothing
-      ELam _ _ _ => Nothing
-      EApp _ _ _ => Nothing
       EPi _ _ _ _ _ _ => Nothing
       ELet _ _ _ _ => Nothing
       ECase _ _ _ => Nothing
@@ -213,8 +209,6 @@ sectionDoc fuel env at e =
       EVar _ _ => Nothing
       EInt _ _ => Nothing
       EStr _ _ => Nothing
-      ELam _ _ _ => Nothing
-      EApp _ _ _ => Nothing
       EPi _ _ _ _ _ _ => Nothing
       ELet _ _ _ _ => Nothing
       ECase _ _ _ => Nothing
@@ -252,18 +246,6 @@ anyMultiline (e :: rest) = multilineExpr e || anyMultiline rest
 anyMultilineFields : List (String, Expr) -> Bool
 anyMultilineFields [] = False
 anyMultilineFields ((name, value) :: rest) = multilineExpr value || anyMultilineFields rest
-
--- ---------------------------------------------------------------
--- 字符串字面量：按 lexer 支持的转义重新编码
--- ---------------------------------------------------------------
--- | 内部：单个字符的转义（`"`、反斜杠、换行、制表、回车）。
-escapeChar : Int -> String
-escapeChar 34 = strPack [92, 34]
-escapeChar 92 = strPack [92, 92]
-escapeChar 10 = strPack [92, 110]
-escapeChar 9 = strPack [92, 116]
-escapeChar 13 = strPack [92, 114]
-escapeChar c = strPack [c]
 
 -- | 内部：单行字符串字面量（加双引号并按 lexer 支持的转义重新编码）。
 renderStr : String -> String
@@ -569,10 +551,6 @@ infixPrec env op =
     Just fx => fx
     Nothing => (9, 0)
 
--- | 内部：反引号中缀的运算符标签 `` `name` ``。
-backtickLabel : String -> String
-backtickLabel name = "`${name}`"
-
 -- | 内部：`perform <op>` 的保留名编码还原出 `<op>`（不是该形态则为 `Nothing`）。
 performOperand : Expr -> Maybe Expr
 performOperand (EApp (EVar name _) [op] _) =
@@ -741,9 +719,9 @@ inlineBareCore fuel env at minPrec e =
       EStr s _ => Just (renderStr s)
       EFloat raw _ => Just raw
       -- 模板字面量。文本块转义；洞优先单行内联，洞需要块布局时放弃（交给块渲染）。
-      e@(EInterp parts _) =>
+      inner@(EInterp parts _) =>
         let
-          multi = interpMulti at e
+          multi = interpMulti at inner
         in case interpPiecesInline (fuel - 1) env at multi parts of
           Nothing => Nothing
           Just pieces =>
@@ -770,37 +748,7 @@ inlineBareCore fuel env at minPrec e =
                     case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
                       Nothing => Nothing
                       Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ vn ++ ")" ++ joinSpace ss))
-                  EVar _ _ =>
-                    if parenDepth at nm > 0 then
-                      case inlineExprGo (fuel - 1) env at nm of
-                        Nothing => Nothing
-                        Just ns =>
-                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
-                            Nothing => Nothing
-                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
-                    else
-                      case inlineExprGo (fuel - 1) env at nm of
-                        Nothing => Nothing
-                        Just ns =>
-                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
-                            Nothing => Nothing
-                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
                   EInt _ _ =>
-                    if parenDepth at nm > 0 then
-                      case inlineExprGo (fuel - 1) env at nm of
-                        Nothing => Nothing
-                        Just ns =>
-                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
-                            Nothing => Nothing
-                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@" ++ ns ++ joinSpace ss))
-                    else
-                      case inlineExprGo (fuel - 1) env at nm of
-                        Nothing => Nothing
-                        Just ns =>
-                          case mapMaybeStrings (\x => inlineExprGo (fuel - 1) env at x) rest of
-                            Nothing => Nothing
-                            Just ss => Just (wrapPrec (minPrec > 0) (fs ++ "@(" ++ ns ++ ")" ++ joinSpace ss))
-                  EStr _ _ =>
                     if parenDepth at nm > 0 then
                       case inlineExprGo (fuel - 1) env at nm of
                         Nothing => Nothing
@@ -1036,8 +984,8 @@ inlineBareCore fuel env at minPrec e =
                                           Just ts => Just "(${vs} : ${ts})"
                                   Nothing => inlineAppGo (fuel - 1) env at minPrec (EApp fn args sp) fn args
       EPi name implicit qty dom cod _ => inlinePiGo (fuel - 1) env at minPrec qty name implicit dom cod
-      ELet binds body rec_ _ => Nothing
-      ECase scrut alts _ => Nothing
+      ELet _binds _body _rec_ _ => Nothing
+      ECase _scrut _alts _ => Nothing
       EIf c t el _ =>
         case inlinePrecGo (fuel - 1) env at 0 c of
           Nothing => Nothing
@@ -1069,22 +1017,7 @@ inlineBareCore fuel env at minPrec e =
                 case fields of
                   [] => Just "{ ${b} }"
                   _ => Just "{ ${b} | ${joinComma ss} }"
-      EDo stmts _ => Nothing
-      EVar _ _ => Nothing
-      EInt _ _ => Nothing
-      EStr _ _ => Nothing
-      ELam _ _ _ => Nothing
-      EApp _ _ _ => Nothing
-      EPi _ _ _ _ _ _ => Nothing
-      ELet _ _ _ _ => Nothing
-      ECase _ _ _ => Nothing
-      EIf _ _ _ _ => Nothing
-      EField _ _ _ => Nothing
-      ERecord _ _ _ => Nothing
-      ERecUpdate _ _ _ => Nothing
-      EDo _ _ => Nothing
-      EInterp _ _ => Nothing
-      EFloat _ _ => Nothing
+      EDo _stmts _ => Nothing
 
 -- | 内部：`needParen` 为真时把文本包进一对括号。
 wrapPrec : Bool -> String -> String
@@ -1221,7 +1154,7 @@ atomFormCore (ERecord name fields _) = True
 atomFormCore (ERecUpdate base fields _) = True
 atomFormCore (EApp fn args sp) =
   case listExprElems (EApp fn args sp) of
-    Just elems => True
+    Just _elems => True
     Nothing =>
       case tupleExprElems (EApp fn args sp) of
         Just _ => True
@@ -1360,7 +1293,7 @@ exprDocCore fuel env at e =
   else
     case e of
       ECase scrut alts _ => appendDoc (text "case ") (appendDoc (scrutDoc (fuel - 1) env at scrut) (appendDoc (text " of") (nest 2 (appendDoc hard (altsDoc (fuel - 1) env at alts)))))
-      ELet binds body recFlag _ => letDoc (fuel - 1) env at binds body
+      ELet binds body _recFlag _ => letDoc (fuel - 1) env at binds body
       EIf c t el _ => ifDoc (fuel - 1) env at c t el
       EApp fn args sp =>
         case tupleExprElems (EApp fn args sp) of
@@ -1375,21 +1308,10 @@ exprDocCore fuel env at e =
       ERecord name fields _ => recordDoc (fuel - 1) env at name fields
       ERecUpdate base fields _ => recUpdateDoc (fuel - 1) env at base fields
       EDo stmts _ => appendDoc (text "do") (nest 2 (appendDoc hard (stmtsDoc (fuel - 1) env at stmts)))
-      e@(EInterp parts _) => verbatim (interpText (fuel - 1) env at (interpMulti at e) parts)
+      inner@(EInterp parts _) => verbatim (interpText (fuel - 1) env at (interpMulti at inner) parts)
       EVar _ _ => flatDoc env at e
       EInt _ _ => flatDoc env at e
       EStr _ _ => flatDoc env at e
-      ELam _ _ _ => flatDoc env at e
-      EApp _ _ _ => flatDoc env at e
-      EPi _ _ _ _ _ _ => flatDoc env at e
-      ELet _ _ _ _ => flatDoc env at e
-      ECase _ _ _ => flatDoc env at e
-      EIf _ _ _ _ => flatDoc env at e
-      EField _ _ _ => flatDoc env at e
-      ERecord _ _ _ => flatDoc env at e
-      ERecUpdate _ _ _ => flatDoc env at e
-      EDo _ _ => flatDoc env at e
-      EInterp _ _ => flatDoc env at e
       EFloat _ _ => flatDoc env at e
 
 -- | 内部：`case` 分支序列。
@@ -1436,7 +1358,7 @@ elsePartDoc blocky fuel env at el =
     empty
   else
     case el of
-      EIf c t el2 _ => appendDoc (text "else ") (exprDoc (fuel - 1) env at el)
+      EIf _c _t _el2 _ => appendDoc (text "else ") (exprDoc (fuel - 1) env at el)
       _ => appendDoc (text "else") (nest 2 (appendDoc (if blocky then hard else bodySep el) (exprDoc (fuel - 1) env at el)))
 
 -- | 内部：应用 / 语法糖 / 中缀的分发。
@@ -1614,15 +1536,7 @@ instanceSuffix env at nm =
     case nm of
       EStr s _ => Just ("@" ++ instanceNameText s)
       EVar vn _ => Just ("@(" ++ vn ++ ")")
-      EVar _ _ =>
-        case inlineExprGo formatFuelBound env at nm of
-          Just ns => Just ("@(" ++ ns ++ ")")
-          Nothing => Nothing
       EInt _ _ =>
-        case inlineExprGo formatFuelBound env at nm of
-          Just ns => Just ("@(" ++ ns ++ ")")
-          Nothing => Nothing
-      EStr _ _ =>
         case inlineExprGo formatFuelBound env at nm of
           Just ns => Just ("@(" ++ ns ++ ")")
           Nothing => Nothing
@@ -1856,9 +1770,6 @@ handleCompDoc fuel env at comp =
       EInt n _ => verbatim (strFromInt n)
       EStr s _ => verbatim (renderStr s)
       EFloat raw _ => verbatim raw
-      EVar _ _ => parenInlineOrBlock (fuel - 1) env at comp
-      EInt _ _ => parenInlineOrBlock (fuel - 1) env at comp
-      EStr _ _ => parenInlineOrBlock (fuel - 1) env at comp
       ELam _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
       EApp _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
       EPi _ _ _ _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
@@ -1870,7 +1781,6 @@ handleCompDoc fuel env at comp =
       ERecUpdate _ _ _ => parenInlineOrBlock (fuel - 1) env at comp
       EDo _ _ => parenInlineOrBlock (fuel - 1) env at comp
       EInterp _ _ => parenInlineOrBlock (fuel - 1) env at comp
-      EFloat _ _ => parenInlineOrBlock (fuel - 1) env at comp
 
 -- | 内部：`return x -> body` 子句（注释挂在子句的 `alt` 节点上）。
 handleRetDoc : Int -> List FixityDecl -> FmtCtx -> String -> Expr -> NodeRef -> Doc

@@ -41,12 +41,6 @@ reverseAdjTbl : List (String, List String) -> HashMap String (List String)
 reverseAdjTbl [] = HashMap.fromList []
 reverseAdjTbl ((n, ns) :: rest) = addDependents n ns (reverseAdjTbl rest)
 
--- ---------------------------------------------------------------
--- 完成序（正向图 DFS 后序）
--- ---------------------------------------------------------------
-foldNeighborsPost : HashMap String (List String) -> List String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
-foldNeighborsPost adjT ms visited order = foldNeighborsPostFuel 100000 adjT ms visited order
-
 foldNeighborsPostFuel : Int -> HashMap String (List String) -> List String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
 foldNeighborsPostFuel fuel adjT ms visited order =
   if fuel <= 0 then
@@ -80,12 +74,6 @@ postOrder adjT (n :: rest) visited order =
   else
     case dfsPost adjT n (HashMap.insert n True visited) order of
       (visited2, order2) => postOrder adjT rest visited2 order2
-
--- ---------------------------------------------------------------
--- 反向图收集分量
--- ---------------------------------------------------------------
-foldNeighborsCollect : HashMap String (List String) -> List String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
-foldNeighborsCollect adjT ms visited comp = foldNeighborsCollectFuel 100000 adjT ms visited comp
 
 foldNeighborsCollectFuel : Int -> HashMap String (List String) -> List String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
 foldNeighborsCollectFuel fuel adjT ms visited comp =
@@ -157,9 +145,6 @@ filterNames : (String -> Bool) -> List String -> List String
 filterNames pred [] = []
 filterNames pred (n :: rest) =
   if pred n then (::) n (filterNames pred rest) else filterNames pred rest
-
-notIn : String -> List String -> Bool
-notIn name names = not (memName name names)
 
 -- ---------------------------------------------------------------
 -- 拓扑排序（Kahn；与「每轮挑最小下标的就绪组」逐项等价）

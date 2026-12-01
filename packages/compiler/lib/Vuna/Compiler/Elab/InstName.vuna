@@ -99,12 +99,7 @@ exprNameFor e =
         exprNameFor (EVar n nsp) ++ argSuffix args
     -- 参数化实例名要能区分 `Box a` / `Pair a b`（一律取同一个占位名会让 `Eq_X` 撞名）。
     EApp fn args sp => exprNameFor fn ++ argSuffix args
-    other@(EVar _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EInt _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EStr _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(ELam _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EApp _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EPi _ _ _ _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(ELet _ _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(ECase _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(EIf _ _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))

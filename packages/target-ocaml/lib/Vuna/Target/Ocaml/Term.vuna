@@ -2633,16 +2633,6 @@ genBridgeRef st text =
     unit = bridgeUnitOf st
   in (qualifyBridgeText unit text, gsAddDep st unit)
 
--- `EffUnit` 族的运行时类型文本 + 依赖（族名与 `IrTyData` 里带的一致）。
-effUnitTyPair : GenSt -> (String, GenSt)
-effUnitTyPair st =
-  let
-    p = qualTypeText st.gsQual effUnitTypeNameIr
-  in (firstOf p, gsAddDep st (secondOf p))
-
-effUnitTypeNameIr : String
-effUnitTypeNameIr = "Base.Effect.Core.EffUnit"
-
 -- ---------------------------------------------------------------
 -- IR 节点 → 后端模型
 -- ---------------------------------------------------------------
@@ -3158,7 +3148,7 @@ genGroup st group =
             case irGroupDefs group of
               [d] =>
                 case irDefExtern d of
-                  Just _ => OkC (joinWith "\n" (map (\p => renderDefOf (secondOf p)) defs), st1)
+                  Just _ => OkC (joinWith "\n" (map (\pd => renderDefOf (secondOf pd)) defs), st1)
                   Nothing => OkC (bindGroupOf st1 group defs, st1)
               _ => OkC (bindGroupOf st1 group defs, st1)
     )

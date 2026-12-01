@@ -185,7 +185,7 @@ lookupName name ((k, v) :: rest) = if k == name then Just v else lookupName name
 isVarName : String -> Bool
 isVarName name =
   case strUnpack name of
-    c :: rest => c >= 97 && c <= 122
+    c :: _rest => c >= 97 && c <= 122
     [] => False
 
 -- | 内部：把 parse 出的表达式归一化成 `Ty`，同时累积变量编号状态；
@@ -398,7 +398,7 @@ parseQuery query =
 parseSymType : List (String, String) -> Sym -> Maybe Ty
 parseSymType names s =
   case parseExpressionSource (symType s) of
-    ErrC e => Nothing
+    ErrC _e => Nothing
     OkC e => schemeOf names e
 
 -- | 类型检索：把查询解析成 `Ty`，给每个有 `symType` 且非私有的符号打分，丢掉 0 分后排序。
