@@ -292,7 +292,8 @@ renderHuman lang d =
       fieldBlock = join "\n" (map fieldLine d.diagFields)
       traceBlock = join "\n" (traceLines 0 d.diagTrace)
       helpBlock = join "\n" (map suggestionLine d.diagSuggestions)
-      block = join "\n" [headerOf lang d, snippet, related, labelNote, origLine, notes, fieldBlock, traceBlock, helpBlock, descLine]
+      -- 空段不占行：`join` 对空串也会插入分隔符，整块先滤掉空段。
+      block = join "\n" (filter (\x => x /= "") [headerOf lang d, snippet, related, labelNote, origLine, notes, fieldBlock, traceBlock, helpBlock, descLine])
     in pure (trim block)
 
 -- ---------------------------------------------------------------
