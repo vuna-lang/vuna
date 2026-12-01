@@ -13,3 +13,15 @@ run: "$VUNA" check -W --json "$TMPDIR/m51-one-import" 2>&1
 out-contains: UN_UnusedImport
 out-contains: machine-applicable
 out-contains: "start":{"line":1,"column":1},"end":{"line":1,"column":22}
+# 单文件库模块 check：模块自己的 import 由 Module 解析，不能被当成「没有声明的合成入口
+# import」重复判 unused（open import / 只带实例的 import 都不能误报）。
+run: sh -c 'd="$TMPDIR/m51-module-import"; rm -rf "$d"; mkdir -p "$d/lib"; printf "[package]\nname = \"m51-module-import\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "module M where\n\nexport helper : Int\nhelper = 1\n" > "$d/lib/M.vuna"; printf "module Use where\n\nimport M\n\nuse : Int\nuse = helper\n" > "$d/lib/Use.vuna"; printf "module Instance where\n\nimport Base.Data.Int\n\nvalue : Int\nvalue = 1\n" > "$d/lib/Instance.vuna"; printf "module Unused where\n\nimport M\n\nvalue : Int\nvalue = 1\n" > "$d/lib/Unused.vuna"'
+run: "$VUNA" check -W "$TMPDIR/m51-module-import/lib/Use.vuna" 2>&1
+exit: 0
+out-not-contains: UN_UnusedImport
+run: "$VUNA" check -W "$TMPDIR/m51-module-import/lib/Instance.vuna" 2>&1
+exit: 0
+out-not-contains: UN_UnusedImport
+run: "$VUNA" check -W "$TMPDIR/m51-module-import/lib/Unused.vuna" 2>&1
+exit: 0
+out-contains: UN_UnusedImport
