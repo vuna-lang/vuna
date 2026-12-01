@@ -21,6 +21,7 @@ module Vuna.Ir.Model where
 -- 边界：本模块只 import Base 的纯数据结构与 `Vuna.Compiler.Base.Source` 的 `Span`，
 -- 不下钻 Core / Elab / Intrinsics / Codegen。
 import Vuna.Compiler.Base.Source
+import Vuna.Ir.Sym
 
 -- ---------------------------------------------------------------
 -- 签名级运行时类型表面
@@ -186,11 +187,11 @@ export data Ir(..) : Type where
   IrProj : Ir -> String -> String -> Maybe IrTy -> Ir
   -- | record 更新：base、族名、(字段源码名, 新值)、结果运行时类型（可选）。
   IrRecUpd : Ir -> String -> List (String, Ir) -> Maybe IrTy -> Ir
-  -- | 运行时符号引用（目标中立；名字必须在 `Ir.Runtime` 的契约里声明）。
-  -- 目标文本由后端按契约映射，IR 里不出现 `bi_*` / `dtp_*` / OCaml 表达式。
-  IrRt : String -> Ir
-  -- | 运行时符号的饱和应用（内建名 + 实参；模板在后端，arity 由 `irInlineArity` 定）。
-  IrRtApp : String -> List Ir -> Ir
+  -- | 运行时符号引用（目标中立，符号集见 `Ir.Sym`）。
+  -- 目标文本由后端按符号映射，IR 里不出现 `bi_*` / `dtp_*` / OCaml 表达式。
+  IrRt : IrRtSym -> Ir
+  -- | 运行时符号的饱和应用（符号 + 实参；模板在后端，arity 由 `irInlineArity` 定）。
+  IrRtApp : IrRtSym -> List Ir -> Ir
   -- | 表现层转换（表示改变、运行时不产生操作；后端渲染成自己的转换形式）。
   -- 两个 `Maybe IrTy` 是源/目标运行时类型（未知时 `Nothing`）。
   IrCast : Maybe IrTy -> Maybe IrTy -> Ir -> Ir

@@ -9,6 +9,7 @@ import Base.Data.List as List
 import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Module
 import Base.Effect.Console
@@ -85,7 +86,7 @@ calleeDefs : List IrDef
 calleeDefs =
   [
     IrDef "f" 2 [] Nothing (IrLam [] Nothing (IrInt 0)) False False Nothing,
-    IrDef "aliasRt" 0 [] Nothing (IrTail (IrRt "natAdd")) False False Nothing,
+    IrDef "aliasRt" 0 [] Nothing (IrTail (IrRt (RtC RtNatAdd))) False False Nothing,
     IrDef "aliasG" 0 [] Nothing (IrGlobal "f") False False Nothing,
     IrDef "cafLam" 0 [] Nothing (IrLam [inner] Nothing (IrInt 0)) False False Nothing,
     IrDef "cafPartial" 0 [] Nothing (IrApp Nothing (IrGlobal "f") (IrInt 1)) False False Nothing

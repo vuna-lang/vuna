@@ -10,11 +10,12 @@ module Vuna.Ir.Alias where
 --
 -- 边界：本模块只 import `Ir.Model` 与 `Ir.Tail`；不 import Core/Elab/Intrinsics 与任何后端。
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Tail
 
 -- | 别名目标：运行时叶子，或另一个**有参**顶层定义（可以直接按 ABI 调用）。
 export data IrRtAlias(..) : Type where
-  IrAliasRt : String -> IrRtAlias
+  IrAliasRt : IrRtSym -> IrRtAlias
   IrAliasGlobal : String -> IrRtAlias
 
 -- | 按名字查定义（程序顺序）。

@@ -24,6 +24,7 @@ import Base.Container.HashMap as HashMap
 import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Kinds as Kinds
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.Tail as Tail
 import Vuna.Compiler.Base.Obs as Obs
@@ -196,7 +197,7 @@ rwGo fuel defs ir st =
         args1 = firstOf p
       in case splitIfArgs args1 of
         Just (pre, c, t, e, post) =>
-          if memStr sym scalarArgSyms && smallOtherArgs pre post then
+          if memStr (irRtSymText sym) scalarArgSyms && smallOtherArgs pre post then
             let
               tApp = IrRtApp sym (append pre (append [t] post))
               eApp = IrRtApp sym (append pre (append [e] post))
@@ -443,7 +444,8 @@ allInlinableArg tbl (a :: rest) = if inlinableArg tbl a then allInlinableArg tbl
 
 inlinableArg : HashMap String Int -> Ir -> Bool
 inlinableArg tbl (IrRtApp sym args) =
-  (memStr sym scalarArgSyms || (isDivLike sym && divisorSafe args)) && allInlinableArg tbl args
+  (memStr (irRtSymText sym) scalarArgSyms || (isDivLike (irRtSymText sym) && divisorSafe args))
+    && allInlinableArg tbl args
 inlinableArg tbl (IrApp _ f a) =
   case appHeadGlobal f of
     Just n =>
@@ -536,7 +538,7 @@ scalarOnly (IrVar _) = True
 scalarOnly (IrInt _) = True
 scalarOnly (IrBool _) = True
 scalarOnly (IrFloatLit _) = True
-scalarOnly (IrRtApp sym args) = memStr sym scalarArgSyms && allScalar args
+scalarOnly (IrRtApp sym args) = memStr (irRtSymText sym) scalarArgSyms && allScalar args
 scalarOnly (IrCast _ _ inner) = scalarOnly inner
 scalarOnly (IrTail inner) = scalarOnly inner
 scalarOnly _ = False
@@ -891,7 +893,7 @@ lsrPlanOf (IrDef name arity _ _ body _ _ _) =
   case body of
     IrLam bs _ inner =>
       case inner of
-        IrIf (IrRtApp "bi_le_int" [IrVar n, IrInt 0]) _ rest =>
+        IrIf (IrRtApp (RtC RtLeInt) [IrVar n, IrInt 0]) _ rest =>
           case lsrSelfArgs name rest of
             Just args =>
               let
@@ -930,7 +932,7 @@ lsrCounterIdx _ [] _ = Nothing
 lsrCounterIdx [] _ _ = Nothing
 lsrCounterIdx (b :: brest) (a :: arest) i =
   case a of
-    IrRtApp "-" [IrVar x, IrInt 1] =>
+    IrRtApp (RtC RtSub) [IrVar x, IrInt 1] =>
       if x.irBinderId == b.irBinderId then Just i else lsrCounterIdx brest arest (i + 1)
     _ => lsrCounterIdx brest arest (i + 1)
 
@@ -946,7 +948,7 @@ lsrNthBinder i bs =
       _ :: rest => lsrNthBinder (i - 1) rest
 
 lsrSubKs : Int -> Ir -> List Int
-lsrSubKs id (IrRtApp "-" [IrVar b, IrInt k]) =
+lsrSubKs id (IrRtApp (RtC RtSub) [IrVar b, IrInt k]) =
   if b.irBinderId == id && k > 1 then [k] else lsrSubKsList id [IrVar b, IrInt k]
 lsrSubKs id (IrTail x) = lsrSubKs id x
 lsrSubKs id (IrCtor _ _ _ args) = lsrSubKsList id args
@@ -1186,8 +1188,8 @@ lsrRw fuel id k ir =
     ir
   else
     case ir of
-      IrRtApp "-" [IrVar b, IrInt c] => if b.irBinderId == id && c == k then IrVar b else IrRtApp "-" (map (\x => lsrRw (fuel - 1) id k x) [IrVar b, IrInt c])
-      IrRtApp "bi_le_int" [IrVar b, IrInt 0] => if b.irBinderId == id then IrRtApp "bi_le_int" [IrVar b, IrInt (0 - k)] else IrRtApp "bi_le_int" (map (\x => lsrRw (fuel - 1) id k x) [IrVar b, IrInt 0])
+      IrRtApp (RtC RtSub) [IrVar b, IrInt c] => if b.irBinderId == id && c == k then IrVar b else IrRtApp (RtC RtSub) (map (\x => lsrRw (fuel - 1) id k x) [IrVar b, IrInt c])
+      IrRtApp (RtC RtLeInt) [IrVar b, IrInt 0] => if b.irBinderId == id then IrRtApp (RtC RtLeInt) [IrVar b, IrInt (0 - k)] else IrRtApp (RtC RtLeInt) (map (\x => lsrRw (fuel - 1) id k x) [IrVar b, IrInt 0])
       IrTail x => IrTail (lsrRw (fuel - 1) id k x)
       IrCtor fam ctor ty args => IrCtor fam ctor ty (map (\x => lsrRw (fuel - 1) id k x) args)
       IrProj base fam field ty => IrProj (lsrRw (fuel - 1) id k base) fam field ty
@@ -1245,7 +1247,7 @@ lsrRewriteCaller fuel plan ir =
           IrGlobal g =>
             if g == plan.lsrName then
               case lsrArgAt plan.lsrIdx (secondOf flat) of
-                Just (IrInt n0) => Synthetic.applyAllIr (IrGlobal plan.lsrName) (lsrReplaceAt plan.lsrIdx (IrRtApp "-" [IrInt n0, IrInt plan.lsrK]) (secondOf flat))
+                Just (IrInt n0) => Synthetic.applyAllIr (IrGlobal plan.lsrName) (lsrReplaceAt plan.lsrIdx (IrRtApp (RtC RtSub) [IrInt n0, IrInt plan.lsrK]) (secondOf flat))
                 _ => ir
             else
               IrApp ty (lsrRewriteCaller (fuel - 1) plan f) (lsrRewriteCaller (fuel - 1) plan a)
@@ -1345,11 +1347,11 @@ simplifyIr (IrCase ty k scrut alts) = IrCase ty k (simplifyIr scrut) (map simpli
 simplifyIr (IrNatCase scrut f z s c) =
   IrNatCase (simplifyIr scrut) f (simplifyAltM z) (simplifyAltM s) (simplifyAltM c)
 simplifyIr (IrApp ty f a) = IrApp ty (simplifyIr f) (simplifyIr a)
-simplifyIr (IrRtApp "natFromInt" [IrInt n]) = IrInt (if n < 0 then 0 else n)
-simplifyIr (IrRtApp "natToInt" [IrInt n]) = IrInt n
-simplifyIr (IrRtApp "+" [a, b]) = foldAdd (simplifyIr a) (simplifyIr b)
-simplifyIr (IrRtApp "-" [a, b]) = foldSub (simplifyIr a) (simplifyIr b)
-simplifyIr (IrRtApp "*" [a, b]) = foldMul (simplifyIr a) (simplifyIr b)
+simplifyIr (IrRtApp (RtC RtNatFromInt) [IrInt n]) = IrInt (if n < 0 then 0 else n)
+simplifyIr (IrRtApp (RtC RtNatToInt) [IrInt n]) = IrInt n
+simplifyIr (IrRtApp (RtC RtAdd) [a, b]) = foldAdd (simplifyIr a) (simplifyIr b)
+simplifyIr (IrRtApp (RtC RtSub) [a, b]) = foldSub (simplifyIr a) (simplifyIr b)
+simplifyIr (IrRtApp (RtC RtMul) [a, b]) = foldMul (simplifyIr a) (simplifyIr b)
 simplifyIr (IrRtApp sym args) = IrRtApp sym (map simplifyIr args)
 simplifyIr (IrConcatMany parts) = IrConcatMany (map simplifyIr parts)
 simplifyIr ir = ir
@@ -1357,21 +1359,21 @@ simplifyIr ir = ir
 -- | 常量折叠加结合：`(x + a) + b -> x + (a+b)`，`(x - a) - b -> x - (a+b)`；
 --   字面量对直接算。三者在 63-bit 模语义下等价；用于把尾内联带进来的常量链压成一条。
 foldAdd : Ir -> Ir -> Ir
-foldAdd (IrRtApp "+" [x, IrInt a]) (IrInt b) = IrRtApp "+" [x, IrInt (a + b)]
+foldAdd (IrRtApp (RtC RtAdd) [x, IrInt a]) (IrInt b) = IrRtApp (RtC RtAdd) [x, IrInt (a + b)]
 foldAdd (IrInt a) (IrInt b) = IrInt (a + b)
-foldAdd a b = IrRtApp "+" [a, b]
+foldAdd a b = IrRtApp (RtC RtAdd) [a, b]
 
 foldSub : Ir -> Ir -> Ir
-foldSub (IrRtApp "-" [x, IrInt a]) (IrInt b) = IrRtApp "-" [x, IrInt (a + b)]
+foldSub (IrRtApp (RtC RtSub) [x, IrInt a]) (IrInt b) = IrRtApp (RtC RtSub) [x, IrInt (a + b)]
 foldSub (IrInt a) (IrInt b) = IrInt (a - b)
 foldSub a (IrInt 0) = a
-foldSub a b = IrRtApp "-" [a, b]
+foldSub a b = IrRtApp (RtC RtSub) [a, b]
 
 foldMul : Ir -> Ir -> Ir
-foldMul (IrRtApp "*" [x, IrInt a]) (IrInt b) = IrRtApp "*" [x, IrInt (a * b)]
+foldMul (IrRtApp (RtC RtMul) [x, IrInt a]) (IrInt b) = IrRtApp (RtC RtMul) [x, IrInt (a * b)]
 foldMul (IrInt a) (IrInt b) = IrInt (a * b)
 foldMul a (IrInt 1) = a
-foldMul a b = IrRtApp "*" [a, b]
+foldMul a b = IrRtApp (RtC RtMul) [a, b]
 
 mergeIf : Ir -> Ir -> Ir -> Ir
 mergeIf c t (e@(IrIf c2 _ b)) = if sameCond c c2 then IrIf c t b else mergeThen c t e
@@ -1401,7 +1403,8 @@ pureCond : Ir -> Bool
 pureCond (IrVar _) = True
 pureCond (IrInt _) = True
 pureCond (IrBool _) = True
-pureCond (IrRtApp sym args) = memStr sym scalarArgSyms && not (isDivLike sym) && allPure args
+pureCond (IrRtApp sym args) =
+  memStr (irRtSymText sym) scalarArgSyms && not (isDivLike (irRtSymText sym)) && allPure args
 pureCond _ = False
 
 allPure : List Ir -> Bool
@@ -1412,9 +1415,10 @@ sameCond : Ir -> Ir -> Bool
 sameCond (IrVar a) (IrVar b) = sameBinderId a b
 sameCond (IrInt a) (IrInt b) = a == b
 sameCond (IrBool a) (IrBool b) = a == b
-sameCond (IrRtApp s1 [a1, b1]) (IrRtApp s2 [a2, b2]) = s1 == s2 && sameCond a1 a2 && sameCond b1 b2
-sameCond (IrRtApp s1 [a1]) (IrRtApp s2 [a2]) = s1 == s2 && sameCond a1 a2
-sameCond (IrRtApp s1 []) (IrRtApp s2 []) = s1 == s2
+sameCond (IrRtApp s1 [a1, b1]) (IrRtApp s2 [a2, b2]) =
+  irRtSymText s1 == irRtSymText s2 && sameCond a1 a2 && sameCond b1 b2
+sameCond (IrRtApp s1 [a1]) (IrRtApp s2 [a2]) = irRtSymText s1 == irRtSymText s2 && sameCond a1 a2
+sameCond (IrRtApp s1 []) (IrRtApp s2 []) = irRtSymText s1 == irRtSymText s2
 sameCond _ _ = False
 
 -- ---------------------------------------------------------------
@@ -1496,7 +1500,7 @@ isTotalFloat : Ir -> Bool
 isTotalFloat (IrVar b) = isFloatBinder b
 isTotalFloat (IrFloatLit _) = True
 isTotalFloat (IrCast _ _ inner) = isTotalFloat inner
-isTotalFloat (IrRtApp sym args) = isTotalFloatApp sym args
+isTotalFloat (IrRtApp sym args) = isTotalFloatApp (irRtSymText sym) args
 isTotalFloat (IrApp _ (IrGlobal name) a) = isTotalFloatGlobal name a
 isTotalFloat _ = False
 
@@ -1694,7 +1698,7 @@ mergeArgsGo _ _ _ _ _ _ = Nothing
 -- | 差异实参：`x op a` vs `x op b`（op ∈ {+,-}），生成 `x op sel` 与 `sel` 的绑定。
 factorArg : Ir -> Ir -> Ir -> Int -> Maybe ((IrBinder, Ir), Ir, Int)
 factorArg c (IrRtApp op [x, IrInt ka]) (IrRtApp op2 [y, IrInt kb]) k =
-  if op == op2 && (op == "+" || op == "-") && sameArg x y then
+  if irRtSymText op == irRtSymText op2 && (irRtSymText op == "+" || irRtSymText op == "-") && sameArg x y then
     let
       sel = IrBinder (Synthetic.backendBinderId (700 + k)) (IrBUser "sel") False (Just IrTyInt)
     in Just ((sel, IrIf c (IrInt ka) (IrInt kb)), IrRtApp op [x, IrVar sel], k + 1)
@@ -1708,9 +1712,9 @@ sameArg (IrInt a) (IrInt b) = a == b
 sameArg (IrBool a) (IrBool b) = a == b
 sameArg (IrStr a) (IrStr b) = a == b
 sameArg (IrFloatLit a) (IrFloatLit b) = a == b
-sameArg (IrRt a) (IrRt b) = a == b
+sameArg (IrRt a) (IrRt b) = irRtSymText a == irRtSymText b
 sameArg (IrGlobal a) (IrGlobal b) = a == b
-sameArg (IrRtApp s1 a1) (IrRtApp s2 a2) = s1 == s2 && sameArgs a1 a2
+sameArg (IrRtApp s1 a1) (IrRtApp s2 a2) = irRtSymText s1 == irRtSymText s2 && sameArgs a1 a2
 sameArg (IrCast _ _ a) (IrCast _ _ b) = sameArg a b
 sameArg (IrIf c1 t1 e1) (IrIf c2 t2 e2) = sameArg c1 c2 && sameArg t1 t2 && sameArg e1 e2
 sameArg _ _ = False
@@ -1764,10 +1768,10 @@ floatAltM : Maybe IrAlt -> Maybe IrAlt
 floatAltM Nothing = Nothing
 floatAltM (Just alt) = Just (floatAlt alt)
 
-floatRtApp : String -> List Ir -> Ir
+floatRtApp : IrRtSym -> List Ir -> Ir
 floatRtApp sym args = floatRtGo (irSizeList args + 1) sym args
 
-floatRtGo : Int -> String -> List Ir -> Ir
+floatRtGo : Int -> IrRtSym -> List Ir -> Ir
 floatRtGo fuel sym args =
   if fuel <= 0 then
     IrRtApp sym args
@@ -1956,10 +1960,10 @@ allVarsInList params (x :: rest) = if allVarsIn params x then allVarsInList para
 
 totalScalar : Ir -> Bool
 totalScalar (IrRtApp sym args) =
-  if isDivLike sym then
+  if isDivLike (irRtSymText sym) then
     divisorSafe args && allTotal args
   else
-    memStr sym scalarArgSyms && allTotal args
+    memStr (irRtSymText sym) scalarArgSyms && allTotal args
 totalScalar (IrCast _ _ inner) = totalScalar inner
 totalScalar _ = False
 
@@ -1993,7 +1997,7 @@ exprKey (IrInt n) = Just ("i" ++ strFromInt n)
 exprKey (IrBool b) = Just (if b then "b1" else "b0")
 exprKey (IrRtApp sym args) =
   case allKeys args of
-    Just ks => Just ("o" ++ sym ++ "(" ++ join "," ks ++ ")")
+    Just ks => Just ("o" ++ irRtSymText sym ++ "(" ++ join "," ks ++ ")")
     Nothing => Nothing
 exprKey _ = Nothing
 

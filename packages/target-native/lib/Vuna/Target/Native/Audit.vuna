@@ -15,6 +15,7 @@ import Base.Data.List as List
 import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Runtime
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Runtime
@@ -31,7 +32,7 @@ auditSymSupported : String -> Bool
 auditSymSupported sym =
   if sym == "&&" || sym == "||" then
     True
-  else if sym == irRtNatSucc then
+  else if sym == irRtSymText irRtNatSucc then
     True
   else
     case nativeRtTarget sym of
@@ -79,8 +80,9 @@ auditKeys defs (IrLam _ _ body) = auditKeys defs body
 auditKeys defs (IrApp _ f a) = append (auditKeys defs f) (auditKeys defs a)
 auditKeys defs (IrTail inner) = auditKeys defs inner
 auditKeys defs (IrRtApp sym args) =
-  append (auditRtAppKeys sym args) (concatMap (auditKeys defs) args)
-auditKeys defs (IrRt sym) = if auditSymSupported sym then [] else ["symbol " ++ sym]
+  append (auditRtAppKeys (irRtSymText sym) args) (concatMap (auditKeys defs) args)
+auditKeys defs (IrRt sym) =
+  if auditSymSupported (irRtSymText sym) then [] else ["symbol " ++ irRtSymText sym]
 auditKeys defs (IrEffThunk _ _ _ _ prim) = auditKeys defs prim
 auditKeys defs (IrEffBind _ _ _) = ["effect-bind"]
 

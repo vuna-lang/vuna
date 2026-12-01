@@ -7,6 +7,7 @@ import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Exit
 import Vuna.Ir.Runtime
+import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Runtime
@@ -110,12 +111,19 @@ expectations =
   ]
 
 -- wasm 能力：调度子集支持（顺序退化），同步原语拒绝。
+-- 按文本能力查询：契约名 → `IrRtSym`，未登记的文本视为不支持。
+supportsByName : String -> String -> Bool
+supportsByName target name =
+  case irRtSymOfText name of
+    Just sym => irRtSupports target sym
+    Nothing => False
+
 wasmExpectation : String -> Bool
 wasmExpectation name =
   if memName name irRtWasmSeqThreadNames then
-    irRtSupports "wasm" name
+    supportsByName "wasm" name
   else
-    not (irRtSupports "wasm" name)
+    not (supportsByName "wasm" name)
 
 expectationProblems : (String, Int, String) -> List String
 expectationProblems e =
@@ -125,4 +133,4 @@ expectationProblems e =
     label = secondOf (secondOf e)
   in append
     (problem (name ++ " known") (irRtIsKnown name))
-    (append (problem (name ++ " native") (irRtSupports "native" name)) (append (problem (name ++ " ocaml") (irRtSupports "ocaml" name)) (append (problem (name ++ " wasm") (wasmExpectation name)) (append (problem (name ++ " label") (nativeRtTarget name == Just label)) (problem (name ++ " arity") (nativeRtValueArity name == arity))))))
+    (append (problem (name ++ " native") (supportsByName "native" name)) (append (problem (name ++ " ocaml") (supportsByName "ocaml" name)) (append (problem (name ++ " wasm") (wasmExpectation name)) (append (problem (name ++ " label") (nativeRtTarget name == Just label)) (problem (name ++ " arity") (nativeRtValueArity name == arity))))))

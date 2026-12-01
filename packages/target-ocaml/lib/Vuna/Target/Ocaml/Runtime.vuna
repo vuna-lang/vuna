@@ -21,6 +21,7 @@ import Base.Data.Pair as Pair
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.Runtime
+import Vuna.Ir.Sym
 
 ocamlRtTextTable : List (String, String)
 ocamlRtTextTable =
@@ -236,6 +237,10 @@ ocamlRtTextTable =
 export ocamlRtText : String -> Maybe String
 ocamlRtText sym = lookupPair sym ocamlRtTextTable
 
+-- | 按符号查 OCaml 文本（契约全覆盖由 `rtTextGaps` 在 `check` 期断言）。
+export ocamlRtTextOf : IrRtSym -> Maybe String
+ocamlRtTextOf sym = ocamlRtText (irRtSymText sym)
+
 -- | List 桥接 helper 名；模板里引用它们的符号在跨单元使用时要按 List 族单元限定。
 export ocamlRtHelperNames : List String
 ocamlRtHelperNames =
@@ -243,17 +248,17 @@ ocamlRtHelperNames =
 
 rtTextMissing : IrRtSym -> Bool
 rtTextMissing s =
-  case ocamlRtText (irRtSymNameOf s) of
+  case ocamlRtTextOf s of
     Just _ => False
     Nothing => True
 
 -- | 契约里没有 OCaml 文本的符号（空 = 后端完整）。
 export rtTextGaps : List String
-rtTextGaps = map irRtSymNameOf (filter rtTextMissing irRtContract)
+rtTextGaps = map irRtSymText (filter rtTextMissing irRtContract)
 
 rtTextExtra : (String, String) -> Bool
 rtTextExtra p =
-  case irRtLookup (firstOf p) of
+  case irRtSymOfText (firstOf p) of
     Just _ => False
     Nothing => True
 

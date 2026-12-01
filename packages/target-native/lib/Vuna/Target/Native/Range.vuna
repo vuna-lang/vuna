@@ -20,6 +20,7 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 
 -- | 区间 = `(lo, hi)`，不变式 `lo <= hi`；全域 = 整个 `Int`。
@@ -162,7 +163,7 @@ rangeOf _ (IrInt n) = (n, n)
 rangeOf env (IrVar b) = lookupRange b.irBinderId env
 rangeOf env (IrCast _ _ inner) = rangeOf env inner
 rangeOf env (IrTail inner) = rangeOf env inner
-rangeOf env (IrRtApp sym args) = rangeOfRt env sym args
+rangeOf env (IrRtApp sym args) = rangeOfRt env (irRtSymText sym) args
 rangeOf _ _ = fullRange
 
 -- ---------------------------------------------------------------
@@ -220,7 +221,7 @@ narrow env binderId new =
 
 export factsThen : List (Int, Int, Int) -> Ir -> List (Int, Int, Int)
 factsThen env (IrRtApp sym [a, b]) =
-  case cmpShape sym a b of
+  case cmpShape (irRtSymText sym) a b of
     Nothing => []
     Just p =>
       let
@@ -233,7 +234,7 @@ factsThen _ _ = []
 
 export factsElse : List (Int, Int, Int) -> Ir -> List (Int, Int, Int)
 factsElse env (IrRtApp sym [a, b]) =
-  case cmpShape sym a b of
+  case cmpShape (irRtSymText sym) a b of
     Nothing => []
     Just p =>
       let

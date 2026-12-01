@@ -19,6 +19,7 @@ import Vuna.Compiler.Base.Diagnostics
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.Runtime
+import Vuna.Ir.Sym
 import Vuna.Ir.Tail
 import Vuna.Target.Ocaml.Decl
 import Vuna.Target.Ocaml.Model
@@ -2743,8 +2744,8 @@ genIrNode st (IrRecUpd base family fields _) =
               )
     )
 genIrNode st (IrRt sym) =
-  case ocamlRtText sym of
-    Nothing => icInternal "no OCaml runtime text for IR symbol `${sym}`"
+  case ocamlRtTextOf sym of
+    Nothing => icInternal "no OCaml runtime text for IR symbol `${irRtSymText sym}`"
     Just text =>
       if irRtBridgesList sym then
         let
@@ -2870,9 +2871,9 @@ genIrNode st (IrRtApp name args) =
       \p =>
         case p of
           (terms, st1) =>
-            case inlineText name (map renderTerm terms) of
+            case inlineText (irRtSymText name) (map renderTerm terms) of
               Just text => OkC (ORaw text, st1)
-              Nothing => icInternal "no inline text for builtin `${name}`"
+              Nothing => icInternal "no inline text for builtin `${irRtSymText name}`"
     )
 genIrNode st (IrConcatMany parts) =
   Vuna.Compiler.Base.Common.bind (genIrArgs st parts) (
