@@ -58,6 +58,8 @@ export record Root where
 export record Package(..) where
   packageManifest : Manifest
   packageDependencies : List Package
+  -- | `[test-dependencies]` 的原始声明：只在 `vuna test` 的测试上下文加载。
+  packageTestDependencies : List Dependency
   packageDir : String
 
 -- 文件/目录的包上下文（抽象：record 裸导出隐藏构造子，只能经 `contextForFile` /
@@ -87,20 +89,22 @@ export contextPackageOf : PackageContext -> Maybe Package
 contextPackageOf ctx = ctx.contextPackage
 
 -- | 测试上下文：正常包上下文 + `<pkg>/test` 模块根（typed case 的 `Typed.X` 从这里来）。
-export packageTestContext : Package -> PackageContext
+export packageTestContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)
 packageTestContext pkg =
-  let
-    ctx = packageContext pkg
-    testRoot =
-      Root
-        "${packageDir pkg}/test"
-        (packageDir pkg)
-        (packageName pkg)
-        Nothing
-        (packageLayers pkg)
-        False
-        RootLib
-  in { ctx | contextRoots = append ctx.contextRoots [testRoot] }
+  MutRef.withMutRef emptyPackageMemo (
+      \memo =>
+        do
+          project <- projectRootEff (packageDir pkg)
+          depsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageTestDependencies
+          case depsR of
+            ErrC e => pure (ErrC e)
+            OkC deps =>
+              let
+                testPkg = { pkg | packageDependencies = append pkg.packageDependencies deps }
+                ctx = packageContext testPkg
+                testRoot = Root "${packageDir pkg}/test" (packageDir pkg) (packageName pkg) Nothing (packageLayers pkg) False RootLib
+              in pure (OkC { ctx | contextRoots = append ctx.contextRoots [testRoot] })
+    )
 
 -- | 在已有上下文上设置 release 模式（CLI 构造上下文后调用）。
 export contextWithRelease : Bool -> PackageContext -> PackageContext
@@ -478,7 +482,7 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
                             ErrC e => pure (ErrC e)
                             OkC dependencies =>
                               do
-                                let pkg = Package manifest dependencies normalized
+                                let pkg = Package manifest dependencies manifest.manifestTestDependencies normalized
                                 _ <- memoInsert memo normalized pkg
                                 pure (OkC pkg)
                       else

@@ -55,8 +55,16 @@ cases = [Case "smoke/eq" defaultMeta Ready (check (expectEq "eq" "a" "a"))]
 
 `vuna test` 会为每个 typed 模块生成 wrapper 入口：用 `Test.Engine.runProjectWith
 Test.HostReal` 执行 `cases`，失败时打印 pretty 报告并 `exit 1`；`--list` 显示
-`Typed/<Name>.vuna`。模块需要能 import `Test.*`：当前要求包已依赖 `vuna-test`
-（如 `packages/dev`）；test-only 依赖仍待 #379 的 loader 支持。
+`Typed/<Name>.vuna`。模块要 import `Test.*` 时在包 manifest 里声明 test-only 依赖：
+
+```toml
+[test-dependencies]
+vuna-test = "../test"
+```
+
+`[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
+`packages/obs/test/Typed/Smoke.vuna`。进 seed 的包（compiler / base）要先用新编译器 rotate
+seed 之后才能写这个 section。
 
 ```console
 ```console

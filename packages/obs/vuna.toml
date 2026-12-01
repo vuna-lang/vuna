@@ -9,3 +9,5 @@ vuna-base = "../base"
 modules = [
   "Obs"
 ]
+[test-dependencies]
+vuna-test = "../test"
