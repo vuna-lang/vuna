@@ -128,6 +128,12 @@ binderEditSpan name binderSp =
     width = spanEndOffset binderSp - spanStartOffset binderSp
   in if isSpanEmpty binderSp || width /= strLength name then Nothing else Just binderSp
 
+-- 只有「有改名编辑位置」的 binder 才报未使用：合成 binder（签名约束自动绑定、
+-- 编译器生成的字典/lambda 包装）没有源码位置，用户既看不到也改不了。
+hasEditSpan : Maybe Span -> Bool
+hasEditSpan Nothing = False
+hasEditSpan (Just _) = True
+
 -- 进入一个 binder：body usage 的头部就是它；检查后 drop（返回更新后的 Ec）。
 -- `sp` 是已解析的诊断位置（binder 名 span，或回落到定义 span）。
 checkLamBinder : Ec -> Span -> Maybe Span -> String -> Rig -> List Rig -> Check (List Rig, Ec)
@@ -135,7 +141,7 @@ checkLamBinder ec sp mEdit name rig [] = icInternal "usage vector lost lambda bi
 checkLamBinder ec sp mEdit name rig (used :: rest) =
   let
     ec1 =
-      if isRigZero used && not (isInternalBinderName name) then
+      if isRigZero used && not (isInternalBinderName name) && hasEditSpan mEdit then
         case rig of
           RigOmega => warnUnusedBinder ec sp mEdit name
           _ => ec
@@ -178,7 +184,7 @@ checkAltBindersGo ec sp (b :: rest) us =
           else
             ec
         ec2 =
-          if isRigZero used && not (isInternalBinderName name) then
+          if isRigZero used && not (isInternalBinderName name) && hasEditSpan mEdit then
             case rig of
               RigOmega => warnUnusedBinder ec1 bsp mEdit name
               _ => ec1
