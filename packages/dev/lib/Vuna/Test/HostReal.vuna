@@ -1,0 +1,109 @@
+-- | `Test.Host` 的真实解释器：把宿主请求翻译成 `Base.Effect.*` 的 console / fs / process /
+-- env / clock 操作。
+--
+-- 子进程输出经捕获 helper 落到 `procOutDir`（stdout / stderr 两个文件）再读回，因此
+-- `HostRun` 的返回值是「退出码 + 捕获输出 + 超时标记」，与 mock 解释器同形。
+-- 适配层把它作为 `Test.Engine.runProjectWith` 的解释器；纯测试用 `Test.Host.runHostMock`。
+module Vuna.Test.HostReal where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Clock
+import Base.Effect.Console
+import Base.Effect.Core
+import Base.Effect.Env
+import Base.Effect.Fs
+import Base.Effect.Process
+import Base.Trait.Monad
+import Test.Host
+import Vuna.Files
+
+-- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。
+export runHostReal : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => (i : Type) -> HostOp i -> Eff r i
+runHostReal i op = hostRealOp i op (\v => pure v)
+
+-- | 内部：真实解释器的 op 解释；answer 由调用方给定（`runHostReal` 用恒等）。
+hostRealOp : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => {a : Type} -> (i : Type) -> (o : HostOp i) -> (resIdx i o -> Eff r a) -> Eff r a
+hostRealOp i op k =
+  case op of
+    HostPrint s =>
+      do
+        _ <- consolePrint s
+        k MkUnit
+    HostEprint s =>
+      do
+        _ <- consoleEprint s
+        k MkUnit
+    HostReadFile path =>
+      do
+        exists <- pathExistsFile path
+        if exists then
+          do
+            content <- fsReadFile path
+            k (Just content)
+        else
+          k Nothing
+    HostWriteFile path content =>
+      do
+        _ <- fsWriteFile path content
+        k MkUnit
+    HostFileExists path =>
+      do
+        exists <- fsFileExists path
+        k exists
+    HostRemoveTree path =>
+      do
+        _ <- fsRemoveTree path
+        k MkUnit
+    HostRun req =>
+      do
+        res <- runCaptured req
+        k res
+    HostClockNow =>
+      do
+        now <- clockNow
+        k now
+    HostGetEnv name =>
+      do
+        v <- envGetEnvNonEmpty name
+        k v
+    HostGetArgs =>
+      do
+        args <- processArgs
+        k args
+
+-- | 内部：跑子进程并捕获输出；124/137 记为超时。
+runCaptured : Member nFs FsOp r, Member nProcess ProcessOp r => ProcRequest -> Eff r ProcResult
+runCaptured req =
+  let
+    outPath = "${req.procOutDir}/stdout"
+    errPath = "${req.procOutDir}/stderr"
+    helper = "${req.procOutDir}/run-capture.sh"
+    mergeFlag = if req.procMerge then "1" else "0"
+    fullArgv =
+      append
+        ["sh", helper, strFromInt req.procTimeoutSecs, outPath, errPath, "-", mergeFlag]
+        req.procArgv
+  in do
+    _ <- fsWriteFile helper captureHelper
+    code <- processRunIn req.procCwd fullArgv
+    out <- readMaybeFile outPath
+    err <- if req.procMerge then pure "" else readMaybeFile errPath
+    pure (ProcResult code out err (code == 124 || code == 137))
+
+-- | 内部：读文件；不存在给空串。
+readMaybeFile : Member nFs FsOp r => String -> Eff r String
+readMaybeFile path =
+  do
+    exists <- pathExistsFile path
+    if exists then fsReadFile path else pure ""
+
+-- | 捕获 helper：`$1` 超时秒数、`$2`/`$3` 输出文件、`$4` stdin 文件（`-` = 不重定向）、
+-- `$5` 合并标志，其余为命令 argv；`timeout` 的退出码原样透传。
+captureHelper : String
+captureHelper =
+  "#!/bin/sh\nsecs=$1\nout=$2\nerr=$3\ninp=$4\nmerge=$5\nshift 5\nif [ \"$secs\" -gt 0 ] && command -v timeout >/dev/null 2>&1; then\n  if [ \"$merge\" = \"1\" ]; then\n    if [ \"$inp\" = \"-\" ]; then\n      timeout -s TERM -k 10 \"$secs\" \"$@\" >\"$out\" 2>&1\n    else\n      timeout -s TERM -k 10 \"$secs\" \"$@\" <\"$inp\" >\"$out\" 2>&1\n    fi\n  else\n    if [ \"$inp\" = \"-\" ]; then\n      timeout -s TERM -k 10 \"$secs\" \"$@\" >\"$out\" 2>\"$err\"\n    else\n      timeout -s TERM -k 10 \"$secs\" \"$@\" <\"$inp\" >\"$out\" 2>\"$err\"\n    fi\n  fi\n  rc=$?\nelse\n  if [ \"$merge\" = \"1\" ]; then\n    if [ \"$inp\" = \"-\" ]; then\n      \"$@\" >\"$out\" 2>&1\n    else\n      \"$@\" <\"$inp\" >\"$out\" 2>&1\n    fi\n  else\n    if [ \"$inp\" = \"-\" ]; then\n      \"$@\" >\"$out\" 2>\"$err\"\n    else\n      \"$@\" <\"$inp\" >\"$out\" 2>\"$err\"\n    fi\n  fi\n  rc=$?\nfi\nexit $rc\n"

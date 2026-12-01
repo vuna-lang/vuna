@@ -57,7 +57,7 @@ ioBody =
     _ <- hostWriteFile "/out.txt" "written"
     exists <- hostFileExists "/out.txt"
     _ <- check (expectTrue "write-visible" exists "write should create the file")
-    res <- hostRun (ProcRequest ["./tool", "run"] "tmp" 0 False)
+    res <- hostRun (ProcRequest ["./tool", "run"] "tmp" 0 False "tmp")
     _ <- check (expectExit "proc-exit" 0 res.procExit)
     _ <- check (expectEq "proc-stdout" "tool ok" res.procStdout)
     mode <- hostGetEnv "MODE"

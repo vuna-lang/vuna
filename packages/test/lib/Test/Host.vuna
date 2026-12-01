@@ -30,6 +30,8 @@ export record ProcRequest where
   procTimeoutSecs : Int
   -- | `True` 时 stderr 并入 stdout（`procStderr` 为空）。
   procMerge : Bool
+  -- | 捕获目录：real 解释器把 stdout / stderr 写到这里再读回；mock 忽略。
+  procOutDir : String
 
 -- | 子进程结果：退出码、捕获输出与超时标记。
 export record ProcResult where

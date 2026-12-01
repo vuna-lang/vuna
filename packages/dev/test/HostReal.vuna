@@ -1,0 +1,89 @@
+-- 宿主真解释器与 mock 解释器的 conformance：同一串宿主操作在两边产生同样的观测。
+--
+-- 覆盖 fs（写 / 读 / 存在 / 删除 / 缺失）、process（捕获 stdout + 退出码）、env（未设置）、
+-- args（测试入口无参数）、console（写空串）与 clock（非负）；不在两边比较具体时钟值。
+import Base
+import Test.Host
+import Vuna.Test.HostReal
+import Vuna.Files
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.Pair
+import Base.Data.String
+import Base.Effect.Clock
+import Base.Effect.Console
+import Base.Effect.Core
+import Base.Effect.Env
+import Base.Effect.Exit
+import Base.Effect.Fs
+import Base.Effect.Process
+
+main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String
+main =
+  do
+    root <- freshRoot
+    _ <- fsMakeDir root
+    procOut <- pure "${root}/proc"
+    _ <- fsMakeDir procOut
+    (mockObs, mockState) <-
+      withMockHost mockSeed (\ref => runSeq (\i, op => runHostMock ref i op) root procOut)
+    realObs <- runSeq (\i, op => runHostReal i op) root procOut
+    _ <- fsRemoveTree root
+    case filter (\p => not (secondOf p)) (observations mockObs realObs mockState) of
+      [] => pure ""
+      bad =>
+        do
+          _ <- consolePrint ("host conformance failed: " ++ join "; " (map firstOf bad) ++ "\n")
+          _ <- exitWith 1
+          pure ""
+
+-- | 内部：两边观测的对照项。
+observations : List (String, Bool) -> List (String, Bool) -> HostMock -> List (String, Bool)
+observations mockObs realObs mockState =
+  ("same-observations", mockObs == realObs)
+    :: ("mock-recorded", not (listEmpty mockState.hmCalls)) :: mockObs
+
+-- | 内部：测试根（TMPDIR 下按微秒时间戳隔离）。
+freshRoot : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r => Eff r String
+freshRoot =
+  do
+    base <- envGetEnv "TMPDIR"
+    now <- clockNow
+    pure ("${if base == "" then "/tmp" else base}/vuna-hostreal-${strFromInt now}")
+
+-- | 内部：mock 剧本：默认子进程成功，时钟固定。
+mockSeed : HostMock
+mockSeed = { emptyHostMock | hmNow = 1000, hmProcs = [(toolArgv, ProcResult 0 "tool ok" "" False)] }
+
+-- | 内部：两边共用的操作序列，返回可比较的观测。
+runSeq : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> String -> String -> Eff r (List (String, Bool))
+runSeq host root procOut =
+  let
+    outPath = "${root}/out.txt"
+    missingPath = "${root}/missing.txt"
+    req = ProcRequest toolArgv root 0 False procOut
+    envName = "VUNA_TEST_HOSTREAL_UNSET"
+  in do
+    _ <- host Unit (HostPrint "")
+    _ <- host Unit (HostEprint "")
+    _ <- host Unit (HostWriteFile outPath "written")
+    content <- host (Maybe String) (HostReadFile outPath)
+    exists <- host Bool (HostFileExists outPath)
+    res <- host ProcResult (HostRun req)
+    missing <- host (Maybe String) (HostReadFile missingPath)
+    _ <- host Unit (HostRemoveTree outPath)
+    gone <- host Bool (HostFileExists outPath)
+    unset <- host (Maybe String) (HostGetEnv envName)
+    args <- host (List String) HostGetArgs
+    now <- host Int HostClockNow
+    pure
+      [("write-read", fromMaybe "" content == "written"), ("write-exists", exists), ("proc-exit", res.procExit == 0), ("proc-stdout", res.procStdout == "tool ok"), ("proc-stderr", res.procStderr == ""), ("proc-timeout", not res.procTimedOut), ("missing-read", isNothing missing), ("removed", not gone), ("env-unset", isNothing unset), ("args-empty", listEmpty args), ("clock-nonneg", now >= 0)]
+
+-- | 内部：conformance 用的命令与 mock 剧本键。
+toolArgv : List String
+toolArgv = ["sh", "-c", "printf 'tool ok'"]
+
+-- | 内部：列表是否为空。
+listEmpty : List a -> Bool
+listEmpty [] = True
+listEmpty _ = False
