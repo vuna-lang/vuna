@@ -21,6 +21,7 @@ import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 
 -- ---------------------------------------------------------------
@@ -95,8 +96,8 @@ irKeyBody (IrCtor fam ctor ty args) =
 irKeyBody (IrProj base fam field ty) = "j" ++ irKey base ++ wrapKey fam ++ wrapKey field ++ tyKey ty
 irKeyBody (IrRecUpd base fam fields ty) =
   "u" ++ irKey base ++ wrapKey fam ++ fieldsKey fields ++ tyKey ty
-irKeyBody (IrRt s) = "t" ++ wrapKey s
-irKeyBody (IrRtApp s args) = "T" ++ wrapKey s ++ irsKey args
+irKeyBody (IrRt s) = "t" ++ wrapKey (irRtSymText s)
+irKeyBody (IrRtApp s args) = "T" ++ wrapKey (irRtSymText s) ++ irsKey args
 irKeyBody (IrCast from to inner) = "C" ++ tyKey from ++ tyKey to ++ irKey inner
 irKeyBody (IrInt n) = "i" ++ wrapKey (strFromInt n)
 irKeyBody (IrStr s) = "s" ++ wrapKey s
@@ -246,10 +247,10 @@ simpleArg (IrStr _) = True
 simpleArg (IrBool _) = True
 simpleArg (IrFloatLit _) = True
 simpleArg (IrRtApp sym args) =
-  if isDivLike sym then
+  if isDivLike (irRtSymText sym) then
     divisorSafe args && allSimpleArg args
   else
-    memStr sym scalarArgSyms && allSimpleArg args
+    memStr (irRtSymText sym) scalarArgSyms && allSimpleArg args
 simpleArg _ = False
 
 -- | 可重复求值的标量运行时符号（与 `Inline` 的实参判据同口径）。

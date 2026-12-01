@@ -22,6 +22,7 @@ import Base.Data.Pair as Pair
 import Base.Data.Result as Result
 import Base.Data.String as String
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.Passes
 import Vuna.Compiler.Base.Common
@@ -33,37 +34,37 @@ import Vuna.Ir.Analysis
 -- ---------------------------------------------------------------
 -- | CPS 版 perform / handle / self。只有本模块产生；不在 `Ir.Runtime` 契约里，
 -- 因为它们是后端 lowering 的内部约定，不是用户面内建。
-export irCpsPerformName : String
-irCpsPerformName = "@ir@cps@perform"
+export irCpsPerformName : IrRtSym
+irCpsPerformName = RtM RtIrCpsPerform
 
-export irCpsHandleName : String
-irCpsHandleName = "@ir@cps@handle"
+export irCpsHandleName : IrRtSym
+irCpsHandleName = RtM RtIrCpsHandle
 
-export irCpsSelfName : String
-irCpsSelfName = "@ir@cps@self"
+export irCpsSelfName : IrRtSym
+irCpsSelfName = RtM RtIrCpsSelf
 
-export irMPerformName : String
-irMPerformName = "@ir@m@perform"
+export irMPerformName : IrRtSym
+irMPerformName = RtM RtIrMPerform
 
-export irMHandleName : String
-irMHandleName = "@ir@m@handle"
+export irMHandleName : IrRtSym
+irMHandleName = RtM RtIrMHandle
 
-export irMSelfName : String
-irMSelfName = "@ir@m@self"
+export irMSelfName : IrRtSym
+irMSelfName = RtM RtIrMSelf
 
 -- | 机器转移：mode 6 里 continuation 调用一律 `@ir@m@apply`（返回 Control），
 -- 由机器循环单层派发；这是「续延不返回值」的唯一形态。
-export irMApplyName : String
-irMApplyName = "@ir@m@apply"
+export irMApplyName : IrRtSym
+irMApplyName = RtM RtIrMApply
 
-export irMRunEffName : String
-irMRunEffName = "@ir@m@runEff"
+export irMRunEffName : IrRtSym
+irMRunEffName = RtM RtIrMRunEff
 
-export irMRunName : String
-irMRunName = "@ir@m@run"
+export irMRunName : IrRtSym
+irMRunName = RtM RtIrMRun
 
-export irMDoneName : String
-irMDoneName = "@ir@m@done"
+export irMDoneName : IrRtSym
+irMDoneName = RtM RtIrMDone
 
 -- | `Scoped` 的运行时类型 / 构造子名（`Base.Effect.Core.Scoped`）。
 export irScopedTypeName : String
@@ -333,9 +334,9 @@ cpsApp fuel env e k =
       IrGlobal name => if name == runThunkName then cpsThunkCall (fuel - 1) head args k else cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
       IrRt sym =>
         case sym of
-          "prim_effectPerformId" => cpsThunkCall (fuel - 1) (IrRt irCpsPerformName) args k
-          "prim_effectHandleId" => cpsThunkCall (fuel - 1) (IrRt irCpsHandleName) args k
-          "prim_effectSelf" => cpsThunkCall (fuel - 1) (IrRt irCpsSelfName) args k
+          RtC RtEffectPerformId => cpsThunkCall (fuel - 1) (IrRt irCpsPerformName) args k
+          RtC RtEffectHandleId => cpsThunkCall (fuel - 1) (IrRt irCpsHandleName) args k
+          RtC RtEffectSelf => cpsThunkCall (fuel - 1) (IrRt irCpsSelfName) args k
           _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
       IrVar _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
       IrGlobal _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
@@ -489,7 +490,10 @@ selfBody fuel body name =
         case selfAlts (fuel - 1) alts name of
           Err msg => Err msg
           Ok alts1 => Ok (IrCase caseTy resTy scrut alts1)
-      IrApp _ (IrRt sym) th => if sym == "prim_effectSelf" then Ok (applyAll (IrRt irCpsSelfName) [th, identityCont]) else Err ("CPS: unexpected handleScoped shape: " ++ name)
+      IrApp _ (IrRt sym) th =>
+        case sym of
+          RtC RtEffectSelf => Ok (applyAll (IrRt irCpsSelfName) [th, identityCont])
+          _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
       IrVar _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
       IrGlobal _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
       IrCtor _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
@@ -600,7 +604,10 @@ mResumeGo (b :: rest) =
     mResumeGo rest
 
 mEraseHead : Ir -> Ir
-mEraseHead (e@(IrApp _ (IrRt s) x)) = if s == "prim_erase" then mEraseHead x else e
+mEraseHead (e@(IrApp _ (IrRt s) x)) =
+  case s of
+    RtC RtErase => mEraseHead x
+    _ => e
 mEraseHead (IrCast cFrom cTo x) = mEraseHead x
 mEraseHead e = e
 
@@ -609,7 +616,9 @@ mEraseHead e = e
 mStripErase : Ir -> Ir
 mStripErase (IrCast cFrom cTo x) = mStripErase x
 mStripErase (IrApp _ (IrRt s) x) =
-  if s == "prim_erase" then mStripErase x else IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt s) x
+  case s of
+    RtC RtErase => mStripErase x
+    _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt s) x
 mStripErase x = x
 
 mIsResumeApp : IrBinder -> Ir -> Bool
@@ -641,7 +650,7 @@ mResumeSplit r e0 =
     h = firstOf p
     args = secondOf p
   in case h of
-    IrRt "prim_erase" =>
+    IrRt (RtC RtErase) =>
       case args of
         x0 :: rest =>
           if mIsVarOf r x0 then
@@ -738,7 +747,7 @@ mIsControl _ = False
 
 -- | 逐个 CPS 实参，最后把运行时符号应用交给 k。
 -- 预算耗尽时保留**全部**实参、只放弃继续 CPS：不能丢掉剩余实参，否则产物是少参数的调用。
-mCpsArgs : Int -> IrBinder -> Ir -> String -> List Ir -> List Ir -> Ir
+mCpsArgs : Int -> IrBinder -> Ir -> IrRtSym -> List Ir -> List Ir -> Ir
 mCpsArgs fuel r k sym args acc =
   if fuel <= 0 then
     IrApp (Just (IrTyOpaque, IrTyOpaque)) k (IrRtApp sym (append (reverse acc) args))
@@ -1037,11 +1046,11 @@ mHandlersAltM fuel m =
       Nothing => Nothing
       Just a => Just (IrAlt a.irAltCtor a.irAltBinders (mHandlers (fuel - 1) a.irAltBody))
 
-mSym : String -> String
-mSym x =
-  if x == irCpsPerformName then
-    irMPerformName
-  else if x == irCpsHandleName then irMHandleName else if x == irCpsSelfName then irMSelfName else x
+mSym : IrRtSym -> IrRtSym
+mSym (RtM RtIrCpsPerform) = irMPerformName
+mSym (RtM RtIrCpsHandle) = irMHandleName
+mSym (RtM RtIrCpsSelf) = irMSelfName
+mSym x = x
 
 mSyms : Int -> Ir -> Ir
 mSyms fuel e =
@@ -1642,7 +1651,7 @@ mMarked fuel e =
     case e of
       IrLam bs rt body => if isEffContLambda rt && not (isEffThunkBody body) then mEffContLambda (fuel - 1) mNoResumption bs rt body else IrLam bs rt (mMarked (fuel - 1) body)
       -- `handleScoped`：`self th id` 的值语义边界 => `run (self th doneCont)`
-      IrApp _ (IrApp _ (IrRt "@ir@m@self") th) (IrLam [_] _ _) => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt irMRunName) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt "@ir@m@self") (mMarked (fuel - 1) th)) mDoneCont)
+      IrApp _ (IrApp _ (IrRt (RtM RtIrMSelf)) th) (IrLam [_] _ _) => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt irMRunName) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtM RtIrMSelf)) (mMarked (fuel - 1) th)) mDoneCont)
       IrRtApp sym args => IrRtApp sym (mMarkedList (fuel - 1) args)
       IrCtor fam ctor _ args => IrCtor fam ctor Nothing (mMarkedList (fuel - 1) args)
       IrProj b fam x _ => IrProj (mMarked (fuel - 1) b) fam x (Just IrTyOpaque)
@@ -1721,35 +1730,26 @@ mApplysDef d = d
 machineCtl : String
 machineCtl = "Base.Effect.Core.Control"
 
-machineCtorOf : String -> Maybe String
-machineCtorOf sym =
-  if sym == irMDoneName then
-    Just "MkDone"
-  else if sym == irMApplyName then
-    Just "MkApply"
-  else if sym == irMPerformName then
-    Just "MkPerform"
-  else if sym == irMHandleName then
-    Just "MkHandle"
-  else if sym == irMSelfName then Just "MkSelf" else Nothing
+machineCtorOf : IrRtSym -> Maybe String
+machineCtorOf (RtM RtIrMDone) = Just "MkDone"
+machineCtorOf (RtM RtIrMApply) = Just "MkApply"
+machineCtorOf (RtM RtIrMPerform) = Just "MkPerform"
+machineCtorOf (RtM RtIrMHandle) = Just "MkHandle"
+machineCtorOf (RtM RtIrMSelf) = Just "MkSelf"
+machineCtorOf _ = Nothing
 
 -- | 机器步骤的实参裁剪：
 --   * `@ir@m@handle` 的原语实参是 key,name,keyId,nameId,ret,opH,comp,unit[,kOuter]；
 --     机器要 keyId,nameId,ret,opH,comp[,kOuter]（丢掉展示名与 unit）。
 --   * `@ir@m@perform` 的原语实参是 key,name,keyId,nameId,op[,k]；机器要
 --     keyId,nameId,op[,k]（丢掉展示名）。
-machineArgsOf : String -> List Ir -> List Ir
-machineArgsOf sym args =
-  if sym == irMHandleName then
-    case args of
-      _ :: _ :: c :: d :: e :: f :: g :: _ :: rest => append [c, d, e, f, g] rest
-      _ => args
-  else if sym == irMPerformName then
-    case args of
-      _ :: _ :: c :: d :: e :: rest => append [c, d, e] rest
-      _ => args
-  else
-    args
+machineArgsOf : IrRtSym -> List Ir -> List Ir
+machineArgsOf (RtM RtIrMHandle) (_ :: _ :: c :: d :: e :: f :: g :: _ :: rest) =
+  append [c, d, e, f, g] rest
+machineArgsOf (RtM RtIrMHandle) args = args
+machineArgsOf (RtM RtIrMPerform) (_ :: _ :: c :: d :: e :: rest) = append [c, d, e] rest
+machineArgsOf (RtM RtIrMPerform) args = args
+machineArgsOf _ args = args
 
 mSteps : Int -> Ir -> Ir
 mSteps fuel e =
@@ -1761,12 +1761,12 @@ mSteps fuel e =
         case machineCtorOf sym of
           Just ctor => IrCtor machineCtl (machineCtl ++ "." ++ ctor) Nothing (mStepsList (fuel - 1) (machineArgsOf sym args))
           Nothing =>
-            if sym == irMRunName then
-              case args of
-                [a] => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal "Base.Effect.Core.machineRun") (mSteps (fuel - 1) a)
-                _ => IrRtApp sym (mStepsList (fuel - 1) args)
-            else
-              IrRtApp sym (mStepsList (fuel - 1) args)
+            case sym of
+              RtM RtIrMRun =>
+                case args of
+                  [a] => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal "Base.Effect.Core.machineRun") (mSteps (fuel - 1) a)
+                  _ => IrRtApp sym (mStepsList (fuel - 1) args)
+              _ => IrRtApp sym (mStepsList (fuel - 1) args)
       IrApp _ _ _ =>
         let
           p = flattenApp e
@@ -1777,12 +1777,12 @@ mSteps fuel e =
             case machineCtorOf sym of
               Just ctor => IrCtor machineCtl (machineCtl ++ "." ++ ctor) Nothing (mStepsList (fuel - 1) (machineArgsOf sym args))
               Nothing =>
-                if sym == irMRunName then
-                  case args of
-                    [a] => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal "Base.Effect.Core.machineRun") (mSteps (fuel - 1) a)
-                    _ => foldAppMap (fuel - 1) (mSteps (fuel - 1) head) args
-                else
-                  foldAppMap (fuel - 1) (mSteps (fuel - 1) head) args
+                case sym of
+                  RtM RtIrMRun =>
+                    case args of
+                      [a] => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal "Base.Effect.Core.machineRun") (mSteps (fuel - 1) a)
+                      _ => foldAppMap (fuel - 1) (mSteps (fuel - 1) head) args
+                  _ => foldAppMap (fuel - 1) (mSteps (fuel - 1) head) args
           _ => foldAppMap (fuel - 1) (mSteps (fuel - 1) head) args
       IrCtor fam ctor _ args => IrCtor fam ctor Nothing (mStepsList (fuel - 1) args)
       IrProj b fam x _ => IrProj (mSteps (fuel - 1) b) fam x (Just IrTyOpaque)
@@ -1902,20 +1902,10 @@ mentionsMachine (IrConcatMany parts) = anyMachine parts
 mentionsMachine (IrEffThunk _ _ _ _ prim) = mentionsMachine prim
 mentionsMachine _ = False
 
-isMachineProtocolName : String -> Bool
-isMachineProtocolName n =
-  n
-    == irCpsPerformName
-    || n
-    == irCpsHandleName
-    || n
-    == irCpsSelfName
-    || n
-    == irMPerformName
-    || n
-    == irMHandleName
-    || n
-    == irMSelfName || n == irMApplyName || n == irMRunName || n == irMRunEffName || n == irMDoneName
+-- 机器符号组（`RtM`）就是 CPS 协议名；契约符号不是。
+isMachineProtocolName : IrRtSym -> Bool
+isMachineProtocolName (RtM _) = True
+isMachineProtocolName (RtC _) = False
 
 anyMachine : List Ir -> Bool
 anyMachine [] = False

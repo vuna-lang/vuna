@@ -1,263 +1,54 @@
 module Vuna.Ir.Runtime where
 
--- Vuna.Ir.Runtime：IR ↔ 运行时的**契约**（Track A 第二步）。
+-- Vuna.Ir.Runtime：IR ↔ 运行时的**契约**。
 --
 -- 定位：`Core --Lower--> IR --后端--> 目标文本`。IR 节点里只有**符号**，没有目标文本：
--- `IrRt sym` / `IrRtApp sym args` 的 `sym` 必须在本模块的契约里声明，后端（当前是
--- `Target.Ocaml.Runtime` 的 OCaml 表）对契约**全覆盖**才能渲染。
---
--- 为什么需要这一层：迁移后的 IR 仍携带 `Intrinsics.intrinsicRuntime` 的 OCaml 表达式
--- （`bi_add`、`(fun key name v -> Effect.perform ...)` 之类），第二个后端拿不到可实现的
--- 契约。现在符号名 = 内建名（编译器词汇，不是目标文本），目标文本只留在后端。
+-- `IrRt sym` / `IrRtApp sym args` 的 `sym` 是 `Ir.Sym` 里声明的 `IrRtSym`（闭合集），
+-- 后端对它能见到的符号**穷尽映射**才能渲染。
 --
 -- 谁能做什么：
---   * `Lower`：产生符号；用 `irRtBridgesList` 决定 List 桥接护栏；在 program-level check
---     上做 `Intrinsics` ↔ 契约 ↔ 后端表的一致性检查（`checkRuntimeContract`）；
---   * `Ir.validateUnit`：校验 IR 里每个符号已声明、饱和应用 arity 与 `irInlineArity` 一致；
---   * 后端：对契约实现「符号 → 目标文本/目标代码」，不得自己猜名字。
+--   * `Lower`：产生契约符号（`RtC`）；用 `irRtBridgesList` 决定 List 桥接护栏；在
+--     program-level check 上做 `Intrinsics` ↔ 符号表的一致性检查（`checkRuntimeContract`）；
+--   * `Ir.validateUnit`：校验饱和应用 arity 与 `irInlineArity` 一致；
+--   * IR pass（Cps）：产生机器符号（`RtM`）；
+--   * 后端：对符号实现「符号 → 目标文本/目标代码」，不得自己猜名字。
 --
--- 桥接（`irRtBridgesList = True`）：该符号的运行时模板引用 canonical `Base.Data.List.List`
--- 族的 `dtp_*` helper；只有程序声明了该族时才能使用（诊断 `CG_ListBridgeRequired`），
--- 且渲染时 helper 名要按 List 族的归属单元限定（机制在 OCaml 后端）。
+-- 符号文本（`@vuna@host@…` / `@ir@…`）只在 `Ir.Sym` 里出现一次；本模块只保留
+-- 「能力子集」（线程 / 桥接）这类按文本维护的元数据。
 --
--- 合成符号 `@ir@*`：入口展示函数与 Nat 后继，不对应任何内建（见 `irRtSyntheticNames`）。
---
--- 边界：本模块只 import `Ir.Model` 与 Base 的纯数据结构；不 import Core/Elab/Intrinsics
--- 与任何后端（`checks.ir-boundary` 守护）。
+-- 边界：本模块只 import `Ir.Model` / `Ir.Sym` 与 Base 的纯数据结构；不 import
+-- Core/Elab/Intrinsics 与任何后端（`checks.ir-boundary` 守护）。
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
 import Vuna.Ir.Model
-
--- | 契约里的一条运行时符号：名字 + 是否需要 canonical List 族桥接。
-export record IrRtSym(..) where
-  irRtSymName : String
-  irRtSymBridgesList : Bool
-
--- | 符号名。
-export irRtSymNameOf : IrRtSym -> String
-irRtSymNameOf (IrRtSym name bridges) = name
-
--- | 是否桥接。
-export irRtSymBridgesOf : IrRtSym -> Bool
-irRtSymBridgesOf (IrRtSym name bridges) = bridges
+import Vuna.Ir.Sym
 
 -- 合成符号：入口展示（五种内建类型）与 Nat 后继；不对应任何内建。
 -- Lowering 用这些常量发节点，避免名字散落。
-export irRtNatSucc : String
-irRtNatSucc = "@ir@natSucc"
+export irRtNatSucc : IrRtSym
+irRtNatSucc = RtC RtIrNatSucc
 
-export irRtShowInt : String
-irRtShowInt = "@ir@showInt"
+export irRtShowInt : IrRtSym
+irRtShowInt = RtC RtIrShowInt
 
-export irRtShowNat : String
-irRtShowNat = "@ir@showNat"
+export irRtShowNat : IrRtSym
+irRtShowNat = RtC RtIrShowNat
 
-export irRtShowStr : String
-irRtShowStr = "@ir@showStr"
+export irRtShowStr : IrRtSym
+irRtShowStr = RtC RtIrShowStr
 
-export irRtShowFloat : String
-irRtShowFloat = "@ir@showFloat"
+export irRtShowFloat : IrRtSym
+irRtShowFloat = RtC RtIrShowFloat
 
-export irRtShowBool : String
-irRtShowBool = "@ir@showBool"
+export irRtShowBool : IrRtSym
+irRtShowBool = RtC RtIrShowBool
 
--- | 合成符号清单（契约一部分；与上面的常量必须同步）。
+-- | 合成符号清单（契约一部分）。
 export irRtSyntheticNames : List String
 irRtSyntheticNames =
-  [irRtNatSucc, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool]
-
--- | 普通内建名符号（不需要 List 桥接）。
-irRtPlainNames : List String
-irRtPlainNames =
-  [
-    "+",
-    "-",
-    "*",
-    "/",
-    "bitAnd",
-    "bitOr",
-    "bitXor",
-    "bitNot",
-    "bitShl",
-    "bitShr",
-    "++",
-    "&&",
-    "||",
-    "strFromInt",
-    "strLength",
-    "strHash",
-    "effectId",
-    "strAt",
-    "strSubstring",
-    "strShow",
-    "prim_erase",
-    "@vuna@prim@toObj",
-    "@vuna@prim@fromObj",
-    "natAdd",
-    "natSub",
-    "natMul",
-    "natDiv",
-    "natToInt",
-    "natFromInt",
-    "arrayLength",
-    "arrayEmpty",
-    "arrayGet",
-    "arraySet",
-    "arrayMake",
-    "prim_effectPerformId",
-    "prim_effectHandleId",
-    "prim_effectSelf",
-    "prim_cleanupPush",
-    "prim_cleanupPop",
-    "prim_schedNewScope",
-    "prim_schedFork",
-    "prim_schedYield",
-    "prim_schedIsCancelled",
-    "prim_schedAwait",
-    "prim_schedTaskResult",
-    "prim_schedTaskError",
-    "prim_schedCancelTask",
-    "prim_schedCancelScope",
-    "prim_schedScopeWait",
-    "prim_schedScopeWaitTimeout",
-    "prim_schedScopeError",
-    "prim_schedScopeCount",
-    "prim_fail",
-    "assert",
-    "todo",
-    "bi_eq_int",
-    "bi_neq_int",
-    "bi_eq_str",
-    "bi_neq_str",
-    "bi_lt_int",
-    "bi_le_int",
-    "bi_gt_int",
-    "bi_ge_int",
-    "bi_lt_str",
-    "bi_le_str",
-    "bi_gt_str",
-    "bi_ge_str",
-    "bi_lt_bool",
-    "bi_le_bool",
-    "bi_gt_bool",
-    "bi_ge_bool",
-    "strFromFloat",
-    "floatFromInt",
-    "intFromFloat",
-    "floatAbs",
-    "floatSqrt",
-    "bi_add_float",
-    "bi_sub_float",
-    "bi_mul_float",
-    "bi_div_float",
-    "bi_eq_float",
-    "bi_neq_float",
-    "bi_lt_float",
-    "bi_le_float",
-    "bi_gt_float",
-    "bi_ge_float",
-    "effTimeUs",
-    "@vuna@prim_eff_sleep",
-    "@vuna@prim_mrefNew",
-    "@vuna@prim_mrefRead",
-    "@vuna@prim_mrefWrite",
-    "@vuna@prim_marrNew",
-    "@vuna@prim_marrGet",
-    "@vuna@prim_marrSet",
-    "@vuna@prim_marrLen",
-    "@vuna@prim_dynNew",
-    "@vuna@prim_dynGet",
-    "@vuna@prim_dynSet",
-    "@vuna@prim_dynPush",
-    "@vuna@prim_dynLen",
-    "@vuna@prim_dynClear",
-    "@vuna@prim_mbufNew",
-    "@vuna@prim_mbufAppend",
-    "@vuna@prim_mbufAppendChar",
-    "@vuna@prim_mbufLen",
-    "@vuna@prim_mbufClear",
-    "@vuna@prim_mbufToString",
-    "@vuna@prim_eff_print",
-    "@vuna@host@print",
-    "@vuna@prim_eff_eprint",
-    "@vuna@prim_eff_readLine",
-    "@vuna@prim_eff_readBytes",
-    "@vuna@host@fileExists",
-    "@vuna@host@fileMtime",
-    "@vuna@host@fileSize",
-    "@vuna@prim_eff_hostStatus",
-    "@vuna@host@tryReadFile",
-    "@vuna@host@tryReadFileRange",
-    "@vuna@host@tryWriteFile",
-    "@vuna@host@tryWriteFileAtomic",
-    "@vuna@host@tryIsDirectory",
-    "@vuna@host@tryMakeDir",
-    "@vuna@host@tryRemoveFile",
-    "@vuna@host@tryRemoveTree",
-    "@vuna@host@tryRename",
-    "@vuna@host@trySymlink",
-    "@vuna@host@tryMakeDirExclusive",
-    "@vuna@host@isTty",
-    "@vuna@prim_eff_exit",
-    "effTimeUs_host",
-    "@vuna@host@sleep",
-    "@vuna@host@getenv",
-    "@vuna@host@getcwd",
-    "@vuna@host@execPath",
-    "@vuna@host@realPath",
-    "@vuna@prim_eff_exit_process_host",
-    "@vuna@host@exitOp",
-    "@vuna@host@readLine",
-    "@vuna@host@readBytes",
-    "@vuna@prim_eff_wait",
-    "@vuna@host@tryNetListen",
-    "@vuna@host@tryNetPort",
-    "@vuna@host@tryNetAccept",
-    "@vuna@host@tryNetRecv",
-    "@vuna@host@tryNetSend",
-    "@vuna@host@tryNetClose",
-    "@vuna@host@tryNetConnect",
-    "@vuna@host@tryNetAcceptWithin",
-    "@vuna@host@tryNetRecvWithin",
-    "@vuna@host@tryNetSendWithin",
-    "@vuna@prim_eff_getenv",
-    "@vuna@prim_eff_getcwd",
-    "@vuna@prim_eff_execPath",
-    "@vuna@prim_eff_realPath",
-    "@vuna@log@on",
-    "@vuna@log@emit",
-    "@vuna@obs@level",
-    "@vuna@obs@span",
-    "@vuna@obs@counter",
-    "@vuna@obs@mark",
-    "@vuna@obs@spanBegin",
-    "@vuna@obs@spanEnd",
-    "@vuna@obs@sampleStart",
-    "@vuna@obs@sampleStop",
-    "@vuna@obs@spanLab"
-  ]
-
--- | 需要 canonical `Base.Data.List.List` 族桥接 helper 的内建名符号。
-export irRtBridgedNames : List String
-irRtBridgedNames =
-  [
-    "strUnpack",
-    "strPack",
-    "strConcatMany",
-    "strSubstTemplate",
-    "arrayFromList",
-    "@vuna@prim_marrFromList",
-    "arrayToList",
-    "@vuna@prim_eff_getArgs",
-    "@vuna@host@tryReadDir",
-    "@vuna@host@tryRunIn",
-    "@vuna@prim_eff_runIn",
-    "@vuna@prim_eff_getArgs_process_host",
-    "@vuna@host@getArgs",
-    "@vuna@prim_eff_spawn"
-  ]
+  map irRtSymText [irRtNatSucc, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool]
 
 -- | 多线程原语的契约符号（OCaml / native 实现；wasm 只实现调度子集的顺序退化）。
 export irRtThreadNames : List String
@@ -296,54 +87,61 @@ irRtWasmSeqThreadNames =
     "@vuna@prim_eff_threadParallelism"
   ]
 
+-- | 需要 canonical `Base.Data.List.List` 族桥接 helper 的符号（文本）。
+export irRtBridgedNames : List String
+irRtBridgedNames =
+  [
+    "strUnpack",
+    "strPack",
+    "strConcatMany",
+    "strSubstTemplate",
+    "arrayFromList",
+    "@vuna@prim_marrFromList",
+    "arrayToList",
+    "@vuna@prim_eff_getArgs",
+    "@vuna@host@tryReadDir",
+    "@vuna@host@tryRunIn",
+    "@vuna@prim_eff_runIn",
+    "@vuna@prim_eff_getArgs_process_host",
+    "@vuna@host@getArgs",
+    "@vuna@prim_eff_spawn"
+  ]
+
 -- | 全部 target 名（能力查询的缺省值）。
 export irRtAllTargets : List String
 irRtAllTargets = ["ocaml", "native", "wasm"]
 
 -- | 一个符号支持的 target 列表。缺省 = 全部；wasm 只有调度子集（顺序退化），
 -- 其余线程符号（同步原语）只支持 ocaml / native。
-export irRtTargets : String -> List String
+export irRtTargets : IrRtSym -> List String
 irRtTargets sym =
-  if memName sym irRtWasmSeqThreadNames then
+  let
+    name = irRtSymText sym
+  in if memName name irRtWasmSeqThreadNames then
     irRtAllTargets
-  else if memName sym irRtThreadNames then ["ocaml", "native"] else irRtAllTargets
+  else if memName name irRtThreadNames then ["ocaml", "native"] else irRtAllTargets
 
 -- | 某个 target 是否支持该符号（后端拒绝与文档能力矩阵的唯一判据）。
-export irRtSupports : String -> String -> Bool
+export irRtSupports : String -> IrRtSym -> Bool
 irRtSupports target sym = memName target (irRtTargets sym)
 
--- | 全部契约符号名（无重复；查找用 `irRtLookup`）。
-export irRtNames : List String
-irRtNames =
-  append irRtPlainNames (append irRtThreadNames (append irRtBridgedNames irRtSyntheticNames))
+-- | 该符号是否需要 List 族桥接。
+export irRtBridgesList : IrRtSym -> Bool
+irRtBridgesList sym = memName (irRtSymText sym) irRtBridgedNames
 
--- | 契约本体：普通内建 + 线程 + 桥接内建 + 合成符号。
+-- | 契约本体（Lowering 允许产出的符号；顺序 = `Ir.Sym` 声明顺序）。
 export irRtContract : List IrRtSym
-irRtContract =
-  append
-    (map (\n => IrRtSym n False) (append irRtPlainNames irRtThreadNames))
-    (append (map (\n => IrRtSym n True) irRtBridgedNames) (map (\n => IrRtSym n False) irRtSyntheticNames))
+irRtContract = irRtContractSyms
 
-irRtLookupGo : String -> List IrRtSym -> Maybe IrRtSym
-irRtLookupGo name [] = Nothing
-irRtLookupGo name (s :: rest) = if irRtSymNameOf s == name then Just s else irRtLookupGo name rest
+-- | 全部契约符号名（文档 / 测试 / 旧的按名表用）。
+export irRtNames : List String
+irRtNames = map irRtSymText irRtContractSyms
 
--- | 按名字查契约条目。
-export irRtLookup : String -> Maybe IrRtSym
-irRtLookup name = irRtLookupGo name irRtContract
-
--- | 名字是否是契约符号。
+-- | 名字是否是契约符号（测试与按名输入用）。
 export irRtIsKnown : String -> Bool
 irRtIsKnown name =
-  case irRtLookup name of
-    Just _ => True
-    Nothing => False
-
--- | 该符号是否需要 List 族桥接（未声明的名字返回 False）。
-export irRtBridgesList : String -> Bool
-irRtBridgesList name =
-  case irRtLookup name of
-    Just s => irRtSymBridgesOf s
+  case irRtSymOfText name of
+    Just s => irRtIsContractSym s
     Nothing => False
 
 -- ---------------------------------------------------------------
@@ -358,7 +156,7 @@ irListLength [] = 0
 irListLength (x :: rest) = 1 + irListLength rest
 
 -- | 一个 IR 项引用到的运行时符号（`Nothing` = 作为值引用，`Just n` = 饱和应用 n 个实参）。
-export irSymbolsOf : Ir -> List (String, Maybe Int)
+export irSymbolsOf : Ir -> List (IrRtSym, Maybe Int)
 irSymbolsOf (IrVar _) = []
 irSymbolsOf (IrGlobal _) = []
 irSymbolsOf (IrCtor _ _ _ args) = concatMap irSymbolsOf args
@@ -387,29 +185,29 @@ irSymbolsOf (IrConcatMany parts) = concatMap irSymbolsOf parts
 irSymbolsOf (IrEffThunk _ _ _ _ prim) = irSymbolsOf prim
 irSymbolsOf (IrEffBind _ _ _) = []
 
-irSymbolsOfField : (String, Ir) -> List (String, Maybe Int)
+irSymbolsOfField : (String, Ir) -> List (IrRtSym, Maybe Int)
 irSymbolsOfField p = irSymbolsOf (secondOf p)
 
-irSymbolsOfAlt : IrAlt -> List (String, Maybe Int)
+irSymbolsOfAlt : IrAlt -> List (IrRtSym, Maybe Int)
 irSymbolsOfAlt alt = irSymbolsOf (irAltBodyOf alt)
 
-irSymbolsOfAltMaybe : Maybe IrAlt -> List (String, Maybe Int)
+irSymbolsOfAltMaybe : Maybe IrAlt -> List (IrRtSym, Maybe Int)
 irSymbolsOfAltMaybe Nothing = []
 irSymbolsOfAltMaybe (Just alt) = irSymbolsOfAlt alt
 
-irSymbolsOfDef : IrDef -> List (String, Maybe Int)
+irSymbolsOfDef : IrDef -> List (IrRtSym, Maybe Int)
 irSymbolsOfDef d =
   case irDefBody d of
     Nothing => []
     Just b => irSymbolsOf b
 
 -- | 一个单元的符号引用（全部定义体 + 入口展示节点）。
-export irSymbolsOfUnit : IrUnit -> List (String, Maybe Int)
+export irSymbolsOfUnit : IrUnit -> List (IrRtSym, Maybe Int)
 irSymbolsOfUnit u =
   append
     (concatMap irSymbolsOfDef (concatMap irGroupDefs u.irUnitGroups))
     (irSymbolsOfEntry u.irUnitEntry)
 
-irSymbolsOfEntry : Maybe IrEntry -> List (String, Maybe Int)
+irSymbolsOfEntry : Maybe IrEntry -> List (IrRtSym, Maybe Int)
 irSymbolsOfEntry Nothing = []
 irSymbolsOfEntry (Just e) = irSymbolsOf (irEntryShowOf e)

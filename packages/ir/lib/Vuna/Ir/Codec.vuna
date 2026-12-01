@@ -14,6 +14,7 @@
 module Vuna.Ir.Codec where
 
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Compiler.Base.Bytes as B
 import Vuna.Compiler.Base.Source
 import Base.Data.List as List
@@ -358,8 +359,9 @@ encIrCases fuel (IrRecUpd base fam fields resTy) acc =
   B.encTag
     5
     (encIr (fuel - 1) base (B.encStr fam (encFields (fuel - 1) fields (encIrTyM (fuel - 1) resTy acc))))
-encIrCases fuel (IrRt sym) acc = B.encTag 6 (B.encStr sym acc)
-encIrCases fuel (IrRtApp sym args) acc = B.encTag 7 (B.encStr sym (encIrs (fuel - 1) args acc))
+encIrCases fuel (IrRt sym) acc = B.encTag 6 (B.encStr (irRtSymText sym) acc)
+encIrCases fuel (IrRtApp sym args) acc =
+  B.encTag 7 (B.encStr (irRtSymText sym) (encIrs (fuel - 1) args acc))
 encIrCases fuel (IrCast from to inner) acc =
   B.encTag 8 (encIrTyM (fuel - 1) from (encIrTyM (fuel - 1) to (encIr (fuel - 1) inner acc)))
 encIrCases fuel (IrInt n) acc = B.encTag 9 (B.encInt n acc)
@@ -491,13 +493,23 @@ decIrRecUpd3 fuel c base fam fields =
   B.thenPair (decIrTyM fuel c) (\resTy, c1 => Just (IrRecUpd base fam fields resTy, c1))
 
 decIrRt : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrRt fuel c = B.thenPair (B.decStr fuel c) (\sym, c1 => Just (IrRt sym, c1))
+decIrRt fuel c = B.thenPair (B.decStr fuel c) (\text, c1 => decIrRt1 c1 text)
+
+-- 未知符号是解码错误：新旧编译器/插件混跑时给出明确失败，而不是静默生成错代码。
+decIrRt1 : B.Cur -> String -> Maybe (Ir, B.Cur)
+decIrRt1 c text =
+  case irRtSymOfText text of
+    Just sym => Just (IrRt sym, c)
+    Nothing => Nothing
 
 decIrRtApp : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrRtApp fuel c = B.thenPair (B.decStr fuel c) (\sym, c1 => decIrRtApp1 fuel c1 sym)
+decIrRtApp fuel c = B.thenPair (B.decStr fuel c) (\text, c1 => decIrRtApp1 fuel c1 text)
 
 decIrRtApp1 : Int -> B.Cur -> String -> Maybe (Ir, B.Cur)
-decIrRtApp1 fuel c sym = B.thenPair (decIrs fuel c) (\args, c1 => Just (IrRtApp sym args, c1))
+decIrRtApp1 fuel c text =
+  case irRtSymOfText text of
+    Just sym => B.thenPair (decIrs fuel c) (\args, c1 => Just (IrRtApp sym args, c1))
+    Nothing => Nothing
 
 decIrCast : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrCast fuel c = B.thenPair (decIrTyM fuel c) (\from, c1 => decIrCast1 fuel c1 from)

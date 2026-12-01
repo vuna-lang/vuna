@@ -11,6 +11,7 @@ import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Exit
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Target.Native.Dirty
 
 main : Eff [ConsoleOp, ExitOp] String
@@ -39,9 +40,9 @@ bB = mkIrBinderTyped 13 "b" IrTyBool
 loopBody : Ir
 loopBody =
   IrIf
-    (IrRtApp "bi_le_int" (IrVar nB :: IrInt 0 :: []))
+    (IrRtApp (RtC RtLeInt) (IrVar nB :: IrInt 0 :: []))
     (IrVar accB)
-    (IrTail (IrApp Nothing (IrApp Nothing (IrGlobal "loop") (IrRtApp "+" (IrVar accB :: IrApp Nothing (IrVar fB) (IrVar accB) :: []))) (IrRtApp "-" (IrVar nB :: IrInt 1 :: []))))
+    (IrTail (IrApp Nothing (IrApp Nothing (IrGlobal "loop") (IrRtApp (RtC RtAdd) (IrVar accB :: IrApp Nothing (IrVar fB) (IrVar accB) :: []))) (IrRtApp (RtC RtSub) (IrVar nB :: IrInt 1 :: []))))
 
 problems : List String
 problems = append dirtyProblems safetyProblems
@@ -58,7 +59,7 @@ safetyProblems : List String
 safetyProblems =
   filter
     (\s => s /= "")
-    [expectSafe "add const" (IrRtApp "+" (IrVar accB :: IrInt 1 :: [])), expectSafe "mul self" (IrRtApp "*" (IrVar accB :: IrVar accB :: [])), expectSafe "band" (IrRtApp "bitAnd" (IrVar accB :: IrInt 255 :: [])), expectSafe "div const" (IrRtApp "/" (IrVar accB :: IrInt 3 :: [])), expectSafe "cast" (IrCast (Just IrTyInt) (Just IrTyInt) (IrVar accB)), expectSafe "cmp" (IrRtApp "bi_lt_int" [IrVar accB, IrInt 0]), expectSafe "bool if" (IrIf (IrVar bB) (IrInt 1) (IrInt 0)), expectUnsafe "div var" (IrRtApp "/" (IrVar accB :: IrVar nB :: [])), expectUnsafe "nested call" (IrRtApp "+" (IrVar accB :: IrApp Nothing (IrVar fB) (IrVar accB) :: [])), expectUnsafe "ctor" (IrCtor "Pair" "Pair" Nothing [IrVar accB, IrVar accB]), expectUnsafe "if" (IrIf (IrVar accB) (IrInt 1) (IrInt 2)), expectUnsafe "proj" (IrProj (IrVar accB) "Point" "x" (Just IrTyInt))]
+    [expectSafe "add const" (IrRtApp (RtC RtAdd) (IrVar accB :: IrInt 1 :: [])), expectSafe "mul self" (IrRtApp (RtC RtMul) (IrVar accB :: IrVar accB :: [])), expectSafe "band" (IrRtApp (RtC RtBitAnd) (IrVar accB :: IrInt 255 :: [])), expectSafe "div const" (IrRtApp (RtC RtDiv) (IrVar accB :: IrInt 3 :: [])), expectSafe "cast" (IrCast (Just IrTyInt) (Just IrTyInt) (IrVar accB)), expectSafe "cmp" (IrRtApp (RtC RtLtInt) [IrVar accB, IrInt 0]), expectSafe "bool if" (IrIf (IrVar bB) (IrInt 1) (IrInt 0)), expectUnsafe "div var" (IrRtApp (RtC RtDiv) (IrVar accB :: IrVar nB :: [])), expectUnsafe "nested call" (IrRtApp (RtC RtAdd) (IrVar accB :: IrApp Nothing (IrVar fB) (IrVar accB) :: [])), expectUnsafe "ctor" (IrCtor "Pair" "Pair" Nothing [IrVar accB, IrVar accB]), expectUnsafe "if" (IrIf (IrVar accB) (IrInt 1) (IrInt 2)), expectUnsafe "proj" (IrProj (IrVar accB) "Point" "x" (Just IrTyInt))]
 
 expectSafe : String -> Ir -> String
 expectSafe label ir = if dirtySafeArg ir then "" else label ++ ": expected safe"

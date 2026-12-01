@@ -11,6 +11,7 @@ import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Base.Effect.Core
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.Codec
 import Vuna.Target.Native.Inline
 import Vuna.Target.Native.Module
@@ -41,7 +42,7 @@ incDef =
     1
     []
     (Just (IrTyFun IrTyInt IrTyInt))
-    (IrLam [xBinder] Nothing (IrTail (IrRtApp "+" (IrVar xBinder :: IrInt 1 :: []))))
+    (IrLam [xBinder] Nothing (IrTail (IrRtApp (RtC RtAdd) (IrVar xBinder :: IrInt 1 :: []))))
     True
     False
     Nothing
@@ -54,7 +55,7 @@ useIncDef =
     1
     []
     Nothing
-    (IrLam [nBinder] Nothing (IrTail (IrRtApp "+" (IrApp Nothing (IrGlobal "inc") (IrVar nBinder) :: IrInt 0 :: []))))
+    (IrLam [nBinder] Nothing (IrTail (IrRtApp (RtC RtAdd) (IrApp Nothing (IrGlobal "inc") (IrVar nBinder) :: IrInt 0 :: []))))
     True
     False
     Nothing
@@ -70,7 +71,7 @@ loopDef =
     2
     []
     Nothing
-    (IrLam [nBinder, xBinder] Nothing (IrIf (IrRtApp "bi_le_int" (IrVar nBinder :: IrInt 0 :: [])) (IrVar xBinder) (IrTail (IrApp Nothing (IrApp Nothing (IrGlobal "loop") (IrRtApp "-" (IrVar nBinder :: IrInt 1 :: []))) (IrVar xBinder)))))
+    (IrLam [nBinder, xBinder] Nothing (IrIf (IrRtApp (RtC RtLeInt) (IrVar nBinder :: IrInt 0 :: [])) (IrVar xBinder) (IrTail (IrApp Nothing (IrApp Nothing (IrGlobal "loop") (IrRtApp (RtC RtSub) (IrVar nBinder :: IrInt 1 :: []))) (IrVar xBinder)))))
     True
     False
     Nothing
@@ -114,7 +115,7 @@ cheapArgDef =
     1
     []
     Nothing
-    (IrLam [nBinder] Nothing (IrTail (IrApp Nothing (IrGlobal "inc") (IrRtApp "+" (IrVar nBinder :: IrInt 1 :: [])))))
+    (IrLam [nBinder] Nothing (IrTail (IrApp Nothing (IrGlobal "inc") (IrRtApp (RtC RtAdd) (IrVar nBinder :: IrInt 1 :: [])))))
     True
     False
     Nothing
@@ -126,7 +127,7 @@ divArgDef =
     1
     []
     Nothing
-    (IrLam [nBinder] Nothing (IrTail (IrApp Nothing (IrGlobal "inc") (IrRtApp "/" (IrVar nBinder :: IrInt 2 :: [])))))
+    (IrLam [nBinder] Nothing (IrTail (IrApp Nothing (IrGlobal "inc") (IrRtApp (RtC RtDiv) (IrVar nBinder :: IrInt 2 :: [])))))
     True
     False
     Nothing
@@ -138,7 +139,7 @@ zeroDivArgDef =
     1
     []
     Nothing
-    (IrLam [nBinder] Nothing (IrTail (IrApp Nothing (IrGlobal "inc") (IrRtApp "/" (IrVar nBinder :: IrInt 0 :: [])))))
+    (IrLam [nBinder] Nothing (IrTail (IrApp Nothing (IrGlobal "inc") (IrRtApp (RtC RtDiv) (IrVar nBinder :: IrInt 0 :: [])))))
     True
     False
     Nothing
@@ -204,7 +205,7 @@ fBinder : IrBinder
 fBinder = mkIrBinderTyped 50 "f" IrTyFloat
 
 floatExpr : Ir
-floatExpr = IrRtApp "bi_mul_float" (IrFloatLit "2.0" :: IrFloatLit "0.5" :: [])
+floatExpr = IrRtApp (RtC RtMulFloat) (IrFloatLit "2.0" :: IrFloatLit "0.5" :: [])
 
 floatOnceDef : IrDef
 floatOnceDef =
@@ -213,7 +214,7 @@ floatOnceDef =
     0
     []
     Nothing
-    (IrApp Nothing (IrLam [fBinder] Nothing (IrTail (IrRtApp "bi_add_float" (IrVar fBinder :: IrFloatLit "1.0" :: [])))) floatExpr)
+    (IrApp Nothing (IrLam [fBinder] Nothing (IrTail (IrRtApp (RtC RtAddFloat) (IrVar fBinder :: IrFloatLit "1.0" :: [])))) floatExpr)
     True
     False
     Nothing
@@ -225,7 +226,7 @@ floatTwiceDef =
     0
     []
     Nothing
-    (IrApp Nothing (IrLam [fBinder] Nothing (IrTail (IrRtApp "bi_add_float" (IrVar fBinder :: IrVar fBinder :: [])))) floatExpr)
+    (IrApp Nothing (IrLam [fBinder] Nothing (IrTail (IrRtApp (RtC RtAddFloat) (IrVar fBinder :: IrVar fBinder :: [])))) floatExpr)
     True
     False
     Nothing
@@ -249,7 +250,7 @@ floatIntDef =
     0
     []
     Nothing
-    (IrApp Nothing (IrLam [nBinder] Nothing (IrTail (IrRtApp "+" (IrVar nBinder :: IrInt 1 :: [])))) (IrInt 3))
+    (IrApp Nothing (IrLam [nBinder] Nothing (IrTail (IrRtApp (RtC RtAdd) (IrVar nBinder :: IrInt 1 :: [])))) (IrInt 3))
     True
     False
     Nothing
@@ -311,7 +312,7 @@ mentionsBinderList id xs = foldl (\acc, x => acc || mentionsBinder id x) False x
 mentionsRtApp : String -> Ir -> Bool
 mentionsRtApp sym ir =
   case ir of
-    IrRtApp s args => s == sym || mentionsRtAppList sym args
+    IrRtApp s args => irRtSymText s == sym || mentionsRtAppList sym args
     IrApp _ f a => mentionsRtApp sym f || mentionsRtApp sym a
     IrTail inner => mentionsRtApp sym inner
     IrLet _ s b => mentionsRtApp sym s || mentionsRtApp sym b
@@ -348,10 +349,10 @@ check label want got = if want == got then "" else label ++ ": drifted"
 -- mergeTailIfs：同目标、实参只差标量常量的两个尾调用合成一次调用 + 值选择
 -- ---------------------------------------------------------------
 mergeCond : Ir
-mergeCond = IrRtApp "bi_gt_int" [IrVar nBinder, IrInt 0]
+mergeCond = IrRtApp (RtC RtGtInt) [IrVar nBinder, IrInt 0]
 
 mergeStep : Ir
-mergeStep = IrRtApp "-" [IrVar nBinder, IrInt 1]
+mergeStep = IrRtApp (RtC RtSub) [IrVar nBinder, IrInt 1]
 
 mergeCall : Ir -> Ir
 mergeCall a = IrTail (IrApp Nothing (IrApp Nothing (IrGlobal "guard") a) mergeStep)
@@ -363,7 +364,7 @@ mergeDef =
     2
     []
     Nothing
-    (IrLam [xBinder, nBinder] Nothing (IrIf (IrRtApp "bi_le_int" [IrVar nBinder, IrInt 0]) (IrVar xBinder) (IrIf mergeCond (mergeCall (IrRtApp "+" [IrVar xBinder, IrInt 1])) (mergeCall (IrRtApp "+" [IrVar xBinder, IrInt 2])))))
+    (IrLam [xBinder, nBinder] Nothing (IrIf (IrRtApp (RtC RtLeInt) [IrVar nBinder, IrInt 0]) (IrVar xBinder) (IrIf mergeCond (mergeCall (IrRtApp (RtC RtAdd) [IrVar xBinder, IrInt 1])) (mergeCall (IrRtApp (RtC RtAdd) [IrVar xBinder, IrInt 2])))))
     True
     False
     Nothing
@@ -394,7 +395,7 @@ mergeOk =
 -- ---------------------------------------------------------------
 -- `Nat.plus = natAdd` 的形状：零参定义体是运行时叶子 `IrRt`。
 aliasTargetDef : IrDef
-aliasTargetDef = IrDef "natAddAlias" 0 [] Nothing (IrRt "natAdd") False False Nothing
+aliasTargetDef = IrDef "natAddAlias" 0 [] Nothing (IrRt (RtC RtNatAdd)) False False Nothing
 
 -- 应用位置上的别名：`f x = natAddAlias x x`。
 aliasUseDef : IrDef

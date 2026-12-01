@@ -9,6 +9,7 @@ import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Range
 import Base.Effect.Console
@@ -32,7 +33,7 @@ varX : Ir
 varX = IrVar xBinder
 
 -- | 便捷：`x <op> k` / `k <op> x`。
-cmp : String -> Ir -> Ir -> Ir
+cmp : IrRtSym -> Ir -> Ir -> Ir
 cmp sym a b = IrRtApp sym [a, b]
 
 problems : List String
@@ -98,23 +99,26 @@ rangeProblems =
     rangeCheck "unknown var" (rangeOf [] varX) fullRange,
     rangeCheck
       "add saturates"
-      (rangeOf [] (IrRtApp "+" [varX, IrInt 1]))
+      (rangeOf [] (IrRtApp (RtC RtAdd) [varX, IrInt 1]))
       (Pair (nativeMinInt + 1) nativeMaxInt),
-    rangeCheck "mask" (rangeOf [] (IrRtApp "bitAnd" [varX, IrInt 255])) (Pair 0 255),
+    rangeCheck "mask" (rangeOf [] (IrRtApp (RtC RtBitAnd) [varX, IrInt 255])) (Pair 0 255),
     rangeCheck
       "div nonneg"
-      (rangeOf [Pair 10 (Pair 4 40)] (IrRtApp "/" [varX, IrInt 2]))
+      (rangeOf [Pair 10 (Pair 4 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 2]))
       (Pair 2 20),
     rangeCheck
       "div unknown"
-      (rangeOf [] (IrRtApp "/" [varX, IrInt 2]))
+      (rangeOf [] (IrRtApp (RtC RtDiv) [varX, IrInt 2]))
       (Pair (0 - 2305843009213693952) 2305843009213693952),
     rangeCheck
       "div negative side"
-      (rangeOf [Pair 10 (Pair (0 - 40) 40)] (IrRtApp "/" [varX, IrInt 8]))
+      (rangeOf [Pair 10 (Pair (0 - 40) 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 8]))
       (Pair (0 - 6) 6),
-    rangeCheck "natFromInt clamps" (rangeOf [] (IrRtApp "natFromInt" [IrInt (0 - 5)])) (Pair 0 0),
-    rangeCheck "natSub floors" (rangeOf [] (IrRtApp "natSub" [IrInt 3, IrInt 10])) (Pair 0 0)
+    rangeCheck
+      "natFromInt clamps"
+      (rangeOf [] (IrRtApp (RtC RtNatFromInt) [IrInt (0 - 5)]))
+      (Pair 0 0),
+    rangeCheck "natSub floors" (rangeOf [] (IrRtApp (RtC RtNatSub) [IrInt 3, IrInt 10])) (Pair 0 0)
   ]
 
 rangeCheck : String -> Pair Int Int -> Pair Int Int -> String
@@ -130,21 +134,21 @@ rangeCheck label got want =
 factProblems : List String
 factProblems =
   [
-    factCheck "n <= 0 then" (factsThen [] (cmp "bi_le_int" varX (IrInt 0))) (Pair nativeMinInt 0),
-    factCheck "n <= 0 else" (factsElse [] (cmp "bi_le_int" varX (IrInt 0))) (Pair 1 nativeMaxInt),
-    factCheck "0 >= n then" (factsThen [] (cmp "bi_ge_int" (IrInt 0) varX)) (Pair nativeMinInt 0),
-    factCheck "0 >= n else" (factsElse [] (cmp "bi_ge_int" (IrInt 0) varX)) (Pair 1 nativeMaxInt),
-    factCheck "n < k then" (factsThen [] (cmp "bi_lt_int" varX (IrInt 5))) (Pair nativeMinInt 4),
-    factCheck "n >= k else" (factsElse [] (cmp "bi_ge_int" varX (IrInt 5))) (Pair nativeMinInt 4),
+    factCheck "n <= 0 then" (factsThen [] (cmp (RtC RtLeInt) varX (IrInt 0))) (Pair nativeMinInt 0),
+    factCheck "n <= 0 else" (factsElse [] (cmp (RtC RtLeInt) varX (IrInt 0))) (Pair 1 nativeMaxInt),
+    factCheck "0 >= n then" (factsThen [] (cmp (RtC RtGeInt) (IrInt 0) varX)) (Pair nativeMinInt 0),
+    factCheck "0 >= n else" (factsElse [] (cmp (RtC RtGeInt) (IrInt 0) varX)) (Pair 1 nativeMaxInt),
+    factCheck "n < k then" (factsThen [] (cmp (RtC RtLtInt) varX (IrInt 5))) (Pair nativeMinInt 4),
+    factCheck "n >= k else" (factsElse [] (cmp (RtC RtGeInt) varX (IrInt 5))) (Pair nativeMinInt 4),
     factCheck
       "intersect keeps env"
-      (factsThen [Pair 10 (Pair 0 10)] (cmp "bi_le_int" varX (IrInt 5)))
+      (factsThen [Pair 10 (Pair 0 10)] (cmp (RtC RtLeInt) varX (IrInt 5)))
       (Pair 0 5),
-    factCheck "eq narrows" (factsThen [] (cmp "bi_eq_int" varX (IrInt 3))) (Pair 3 3),
-    emptyCheck "min edge has no then" (factsThen [] (cmp "bi_lt_int" varX (IrInt nativeMinInt))),
+    factCheck "eq narrows" (factsThen [] (cmp (RtC RtEqInt) varX (IrInt 3))) (Pair 3 3),
+    emptyCheck "min edge has no then" (factsThen [] (cmp (RtC RtLtInt) varX (IrInt nativeMinInt))),
     emptyCheck
       "empty intersection"
-      (factsElse [Pair 10 (Pair 0 10)] (cmp "bi_le_int" varX (IrInt 15))),
+      (factsElse [Pair 10 (Pair 0 10)] (cmp (RtC RtLeInt) varX (IrInt 15))),
     emptyCheck "non-comparison" (factsThen [] varX)
   ]
 

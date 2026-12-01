@@ -25,6 +25,7 @@ modules = [
   "Vuna.Ir.Model",
   "Vuna.Ir.Passes",
   "Vuna.Ir.Runtime",
+  "Vuna.Ir.Sym",
   "Vuna.Ir.Synthetic",
   "Vuna.Ir.Tail",
   "Vuna.Ir.Validate",
