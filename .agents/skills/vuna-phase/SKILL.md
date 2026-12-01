@@ -57,9 +57,9 @@ git -C <worktree-1> switch -c feat/123-phase-1 origin/main
 git -C <worktree-2> switch -c feat/123-phase-2 origin/main
 
 # 2) phase agent 返回 SHA：审 diff、git rebase -i 整理提交，确认验收命令
-# 3) 代码冻结：push、开 PR（base 是 main）、交给 auto-merge
+# 3) 代码冻结：开 PR（base 是 main）、arm、守候
 git -C <worktree-1> push -u origin feat/123-phase-1
-gh pr create --base main --head feat/123-phase-1 --title ... --body-file ...
+nix/tools/pr.sh open --body-file <body>        # 在 phase-1 worktree 内执行；默认守候
 
 # 4) 合并后收尾：主仓 pull --ff-only，再 teardown 该 phase 的 worktree
 ```
