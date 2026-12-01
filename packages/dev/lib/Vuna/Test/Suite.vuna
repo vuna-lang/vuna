@@ -560,9 +560,11 @@ buildFamiliesWith suite entries (name :: rest) =
 stripVuna : String -> String
 stripVuna name = if endsWith ".vuna" name then substring 0 (byteLength name - 5) name else name
 
--- | 内部：夹具文件名——以 `.vuna` 结尾且不以 `_` 开头。
+-- | 内部：夹具文件名——以 `.vuna` 结尾、不以 `_` / `.` 开头。
+-- 隐藏项排掉包状态目录 `.vuna`：它同样以 `.vuna` 结尾，被当成夹具会在下次 discovery 里
+-- 报 `__missing__`，也会让 orphan 审计误报。
 isFixtureName : String -> Bool
-isFixtureName name = endsWith ".vuna" name && not (startsWith "_" name)
+isFixtureName name = endsWith ".vuna" name && not (startsWith "_" name) && not (startsWith "." name)
 
 -- ---------------------------------------------------------------
 -- 期望文件：`<base>.diag.json`（负例）与 `<base>.out` 系列（正例）
