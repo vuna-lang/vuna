@@ -134,6 +134,8 @@ record CaseResult where
   resMs : Int
   -- | 失败消息，每行一条（`名称: 细节`）。
   resMessages : List String
+  -- | 逐条断言（`nextAction` 映射成 `Test.Expect` 用）。
+  resAssertions : List Assertion
 
 -- ---------------------------------------------------------------
 -- 小工具
@@ -538,7 +540,7 @@ finishCase id start assertions =
   in do
     now <- clockNow
     pure
-      (CaseResult id (if failed == 0 then "pass" else "fail") passed failed (passed + failed) ((now - start) / 1000) (failMessages assertions))
+      (CaseResult id (if failed == 0 then "pass" else "fail") passed failed (passed + failed) ((now - start) / 1000) (failMessages assertions) assertions)
 
 -- ---------------------------------------------------------------
 -- golden / error case
@@ -822,7 +824,7 @@ goldenCase env c source expected wantInterp wantCheck wantCompile wantRun wantCo
     if env.envBless && base.resFail > 0 then
       do
         _ <- fsWriteFile expected "${if runOk then gr.grRunText else interpTextOf gr.grInterp}\n"
-        pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expected}"])
+        pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expected}"] base.resAssertions)
     else
       pure base
 
@@ -1016,7 +1018,7 @@ errorCase env c source diagPath wantInterp wantCheck wantCompile =
         _ =>
           do
             _ <- fsWriteFile diagPath "${blessDiagText env diagPath (diagsOfCheck actualR)}\n"
-            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"])
+            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"] base.resAssertions)
     else
       pure base
 
@@ -1169,7 +1171,7 @@ checkCase env c source expectPass expectedErr =
           ds =>
             do
               _ <- fsWriteFile expectedErr "${blessDiagText env expectedErr ds}\n"
-              pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expectedErr}"])
+              pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expectedErr}"] base.resAssertions)
     else
       pure base
 
@@ -1226,7 +1228,7 @@ sessionCheckCase env c source diagPath =
         ds =>
           do
             _ <- fsWriteFile diagPath "${blessDiagText env diagPath ds}\n"
-            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"])
+            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"] base.resAssertions)
     else
       pure base
 
@@ -1507,7 +1509,7 @@ finishSkip : Member nClock ClockOp r => String -> Int -> List String -> Eff r Ca
 finishSkip id start missing =
   do
     now <- clockNow
-    pure (CaseResult id "skip" 0 0 0 ((now - start) / 1000) (map (\m => "skip: ${m}") missing))
+    pure (CaseResult id "skip" 0 0 0 ((now - start) / 1000) (map (\m => "skip: ${m}") missing) [])
 
 -- | 内部：空行或 `#` 注释行。
 isBlankOrComment : String -> Bool
@@ -2339,7 +2341,7 @@ runCasesIndexedGo env verbose failFast quiet resultsDir [] acc stopped = pure (r
 runCasesIndexedGo env verbose failFast quiet resultsDir ((index, c) :: rest) acc stopped =
   if stopped then
     do
-      skip <- pure (CaseResult c.caseId "skip" 0 0 0 0 [])
+      skip <- pure (CaseResult c.caseId "skip" 0 0 0 0 [] [])
       _ <- writeResultFile resultsDir index skip
       runCasesIndexedGo env verbose failFast quiet resultsDir rest (skip :: acc) True
   else
@@ -2647,7 +2649,7 @@ readResultFile dir index =
         text <- fsReadFile path
         pure (
             case split "\t" (trimNewlines text) of
-              [id, status, pass, fail, checks, ms] => Just (CaseResult id status (fromMaybe 0 (parseLeadingInt pass)) (fromMaybe 0 (parseLeadingInt fail)) (fromMaybe 0 (parseLeadingInt checks)) (fromMaybe 0 (parseLeadingInt ms)) [])
+              [id, status, pass, fail, checks, ms] => Just (CaseResult id status (fromMaybe 0 (parseLeadingInt pass)) (fromMaybe 0 (parseLeadingInt fail)) (fromMaybe 0 (parseLeadingInt checks)) (fromMaybe 0 (parseLeadingInt ms)) [] [])
               _ => Nothing
           )
 
@@ -2674,7 +2676,7 @@ collectResultsGo fuel dir count index indexed acc =
       found <- readResultFile dir index
       case found of
         Just r => collectResultsGo (fuel - 1) dir count (index + 1) indexed (r :: acc)
-        Nothing => collectResultsGo (fuel - 1) dir count (index + 1) indexed (CaseResult "${caseIdAt index indexed} (no result)" "fail" 0 1 0 0 [] :: acc)
+        Nothing => collectResultsGo (fuel - 1) dir count (index + 1) indexed (CaseResult "${caseIdAt index indexed} (no result)" "fail" 0 1 0 0 [] [] :: acc)
 
 -- | 打印 `--json` 输出：suite / total / failed / checks / cases。
 printJSON : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
@@ -3021,6 +3023,11 @@ nextCaseOf env c =
 nextBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 nextBody env c = TEnv.runScoped (scope (nextAction env c))
 
+-- | 内部：legacy 断言 → `Test.Expect`（与 `nextAction` 同一行）。
+legacyAssertionEff : Assertion -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
+legacyAssertionEff a =
+  TEnv.check (TExpect.expectTrue a.assertionName a.assertionOk a.assertionDetail)
+
 -- | 内部：legacy pipeline 的动作（行里是 case 体实际会碰到的效应）。
 nextAction : Env -> Case -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
 nextAction env c =
@@ -3028,10 +3035,11 @@ nextAction env c =
     res <- runCase env c
     _ <- TEnv.emit "legacy.status" res.resStatus
     _ <- TEnv.emit "legacy.ms" (strOfInt res.resMs)
+    _ <- mapM legacyAssertionEff res.resAssertions
     case res.resStatus of
       "skip" => TEnv.skipCase (join "; " res.resMessages)
-      "fail" => TEnv.hardFail (TExpect.failureOf "legacy" "" (join "\n" res.resMessages) "legacy case failed")
-      _ => TEnv.check (TExpect.expectTrue "legacy" True "")
+      "fail" => if res.resFail > 0 then pure MkUnit else TEnv.hardFail (TExpect.failureOf "legacy" "" (join "\n" res.resMessages) "legacy case failed")
+      _ => pure MkUnit
 
 -- | 内部：`--engine next --list`：id 由 `Test.Case` 渲染（与 legacy 逐行一致）。
 listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> List Case -> Eff r Int

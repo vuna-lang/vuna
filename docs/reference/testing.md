@@ -16,7 +16,8 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
 - 执行器在 `packages/dev/lib/Vuna/Test/{Suite,Run}.vuna`（插件 `vuna-dev`）；`vuna test` 的单元测试
   入口仍由工具链的 `Vuna.Cli.testArgs` 分派；corpus 的 `Test.Case` 适配在
   `Vuna.Dev.Test.Corpus`（`--engine next` 用 `Test.Case` 承载同一份 corpus：case 体复用 legacy
-  `runCase`，断言 / 报告走 `Test.Engine`；worker 模式暂不支持）；
+  `runCase` 的逐条断言映射成 `Test.Expect`，报告走 `Test.Engine`（checks 计数与 legacy 一致）；
+  worker 模式暂不支持）；
 - 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect / Fixture /
   Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
   `Test.Engine` 是唯一解释器：`TestEnv` handler 负责环境快照 + bundle 累加与宿主请求转发，
