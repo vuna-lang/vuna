@@ -151,9 +151,22 @@ export preludeGlobals : List (String, Term)
 preludeGlobals = append preludeTypeGlobals (append preludeValueGlobals internalValueGlobals)
 
 -- 「禁止重定义」名单：primitive 类型名 + 内建类型构造子 + 全部用户可见内建值名。
--- 只在入口（ad-hoc）文件里可能命中——模块内声明会被 mangle 成 `<Module>.name`。
+-- 只在**匿名入口**（ad-hoc / REPL 源码）里可能命中——模块与包入口的声明会被
+-- mangle 成 `<Module>.name`，不会与 prelude 裸名相撞。
 export preludeNames : List String
 preludeNames = append preludeTypeNames preludeValueNames
+
+-- | 全部 intrinsic 名字（含 `visible = False` 的 `bi_*` / `prim_erase`）。
+--
+-- lowering 按**精确名字**把全局引用映射成运行时契约符号（`Lowering.lowerGlobalRef`），
+-- 所以匿名入口里声明一个与隐藏 intrinsic 同名的顶层定义，会在类型检查后被静默降级成
+-- 内建（函数体被丢弃）。重定义检查必须覆盖整张表，不能只看用户可见名。
+intrinsicNamesOfAll : List String
+intrinsicNamesOfAll = map intrinsicName allIntrinsics
+
+-- | 匿名入口禁止重定义的顶层名（类型名 + 内建值名 + 全部 intrinsic）。
+export redeclareBannedName : String -> Bool
+redeclareBannedName name = memName name preludeNames || memName name intrinsicNamesOfAll
 
 -- 只认内建可特化类型（`Int` / `String`）；其它类型在 DT 里走 `Eq` 实例。
 export builtinEqTyName : Value -> Maybe String
