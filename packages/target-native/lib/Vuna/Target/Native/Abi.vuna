@@ -460,6 +460,11 @@ nativeGlobalValueLabel name = "vuna_gv_${nativeName name}"
 export nativeRtValueLabel : String -> String
 nativeRtValueLabel sym = "rt_gv_${nativeName sym}"
 
+-- | 固定尺寸类的专用分配叶子（`alloc16` / `alloc32`）：调用点只发 `call`，
+--   尺寸类选择、空闲链与 bump 都在叶子内完成。
+export nativeAllocClassLabel : Int -> String
+nativeAllocClassLabel cls = nativeRtLabel ("alloc" ++ strFromInt cls)
+
 -- | 程序入口标签（固定）。
 export nativeEntryLabel : String
 nativeEntryLabel = "_start"
