@@ -1,0 +1,91 @@
+-- 测试引擎的 fake-case 冒烟：pass / fail / skip / broken / timeout 与选择、分片、报告的口径。
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Env
+import Test.Engine
+import Test.Expect
+import Test.Project
+import Test.Report
+import Base.Effect.Clock
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp, ClockOp] String
+main =
+  do
+    plain <- runProject defaultOpts specEnv sample
+    skipped <- runProject defaultOpts specEnv (Project "skip" [skipCase])
+    broken <- runProject defaultOpts specEnv (Project "broken" [brokenCase])
+    fast <-
+      runProject { defaultOpts | optsFailFast = True } specEnv (Project "fast" [failCase, passCase])
+    if checks plain skipped broken fast then
+      pure ""
+    else
+      do
+        _ <- consolePrint "engine smoke failed\n"
+        _ <- exitWith 1
+        pure ""
+
+-- | 内部：运行环境（本例不使用真实路径）。
+specEnv : Env
+specEnv = Env "tmp" "store" "base" "repo"
+
+-- | 内部：通过的 case。
+passCase : Case
+passCase = Case "pass" defaultMeta Ready (check (expectEq "eq" "a" "a"))
+
+-- | 内部：失败的 case。
+failCase : Case
+failCase = Case "fail" defaultMeta Ready (check (expectEq "eq" "a" "b"))
+
+-- | 内部：显式跳过的 case。
+skipCase : Case
+skipCase = Case "skip" defaultMeta (Skipped "no tool") (pure MkUnit)
+
+-- | 内部：发现失败的 case。
+brokenCase : Case
+brokenCase = Case "broken" defaultMeta (Broken "missing expectation") (pure MkUnit)
+
+-- | 内部：样例项目。
+sample : Project
+sample = Project "sample" [passCase, failCase]
+
+-- | 内部：全部断言。
+checks : List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> Bool
+checks plain skipped broken fast =
+  sameStatuses ["pass", "fail"] plain
+    && sameStatuses ["skip"] skipped
+    && sameStatuses ["fail"] broken
+    && sameStatuses ["fail", "skip"] fast
+    && summarize plain
+    == Summary 2 1 0
+    && exitCode defaultOpts skipped
+    == 0
+    && exitCode { defaultOpts | optsStrictSkips = True } skipped
+    == 1
+    && isFailure (statusOf (applyTimeout 1 (CaseResult "slow" Passed emptyBundle 1500)))
+    && not (isFailure (statusOf (applyTimeout 2 (CaseResult "ok" Passed emptyBundle 1500))))
+    && shardUnion 2 5
+    && contains "\"id\":\"pass\"" (renderJsonl plain)
+    && contains "<testsuite" (renderJUnit plain) && renderList [passCase] == "pass"
+
+-- | 内部：结果状态序列是否与期望一致。
+sameStatuses : List String -> List CaseResult -> Bool
+sameStatuses expected results = map statusText (map statusOf results) == expected
+
+-- | 内部：`i/2` 分片的 union 覆盖全部 case，且两片都非空。
+shardUnion : Int -> Int -> Bool
+shardUnion count total =
+  let
+    cases = sampleCases total
+    left = shard 0 count cases
+    right = shard 1 count cases
+  in natToInt (length left)
+    > 0 && natToInt (length right) > 0 && natToInt (length left) + natToInt (length right) == total
+
+-- | 内部：`n` 个占位 case。
+sampleCases : Int -> List Case
+sampleCases n =
+  if n <= 0 then [] else Case (strFromInt n) defaultMeta Ready (pure MkUnit) :: sampleCases (n - 1)

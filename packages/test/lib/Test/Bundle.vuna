@@ -4,8 +4,11 @@
 module Test.Bundle where
 
 import Base.Data.Bool
+import Base.Data.Int
 import Base.Data.List
+import Base.Data.Maybe
 import Base.Data.String
+import Base.Data.Unit
 import Test.Expect
 
 -- | 一条结构化事件（`kind` 由事件词汇表决定，`payload` 是字符串化内容）。
@@ -50,7 +53,24 @@ addArtifact path b = { b | bundleArtifacts = append b.bundleArtifacts [path] }
 export bundleFailed : Bundle -> Bool
 bundleFailed b = anyFailed b.bundleExpectations
 
+-- | 失败断言数。
+export failureCount : Bundle -> Int
+failureCount b = natToInt (length (filter (\e => not (expectationOkOf e)) b.bundleExpectations))
+
+-- | 断言总数。
+export expectationCount : Bundle -> Int
+expectationCount b = natToInt (length b.bundleExpectations)
+
+-- | 第一条失败断言（没有失败时 `Nothing`）。
+export firstFailure : Bundle -> Maybe Expectation
+firstFailure b = firstFailed b.bundleExpectations
+
 -- | 内部：断言列表里是否有失败项。
 anyFailed : List Expectation -> Bool
 anyFailed [] = False
 anyFailed (e :: rest) = if expectationOkOf e then anyFailed rest else True
+
+-- | 内部：第一条失败断言。
+firstFailed : List Expectation -> Maybe Expectation
+firstFailed [] = Nothing
+firstFailed (e :: rest) = if expectationOkOf e then firstFailed rest else Just e
