@@ -140,6 +140,8 @@ export data Instr(..) : Type where
   IXchg32 : Operand -> Reg -> Instr
   -- | `xchg qword ptr <op>, <reg>`（隐式 lock，seq_cst store）。
   IXchg64 : Operand -> Reg -> Instr
+  -- | `lock bts qword ptr <op>, imm`（原子置位，CF = 原来的那一位）。
+  ILockBts : Operand -> Int -> Instr
   -- | `lock inc dword ptr <op>` / `lock dec qword ptr <op>`。
   ILockInc32 : Operand -> Instr
   ILockInc64 : Operand -> Instr
