@@ -9,8 +9,8 @@
 --                        读前校验 `.complete`，不符就重建。出处写在提交点之前，所以完整
 --                        的视图一定带出处。
 --
--- 包对象放在 `objects/pkg/` 这个 kind 目录下，而不是 `objects/<hex>`：缓存族按
--- `objects/<kind>/` 分目录，`clean --store` / `store gc` 才能按族作用域，不会误删包对象。
+-- 包对象放在 `objects/pkg/` 这个 kind 目录下，而不是 `objects/<hex>`：按族分目录，
+-- 清理才能只作用在包对象族上，不会误删其它状态。
 -- 对象 framing 复用 [Vuna.Compiler.Base.Store]（同样的 magic / codec / 长度 / 内容地址校验），
 -- 但 tag 不含编译器指纹：包对象跨编译器版本复用（它们只是源码字节）。本模块只做读写与
 -- 物化；**取包**（git / url）在 [Vuna.Fetch]，两者都不进 seed。
@@ -87,7 +87,7 @@ isMaterializedEff root digest =
         pure False
 
 -- | 物化：逐文件写盘，写**出处记录**，最后写 `.complete`（提交点）；并发重复物化是幂等的。
--- `source` 是 `depSourceText`（声明的源文本）：只追加到 `.origin`，共享 store 上同一摘要
+-- `source` 是 `depSourceText`（声明的源文本）：只追加到 `.origin`，项目 store 内同一摘要
 -- 可以有多个等价来源。出处写在提交点之前，因此「视图完整 ⇒ 出处已记录」。
 export materializeEff : Member nFs FsOp r, Member nProcess ProcessOp r => String -> String -> String -> List PackageFile -> Eff r Int
 materializeEff root digest source files =

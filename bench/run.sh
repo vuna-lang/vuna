@@ -83,7 +83,7 @@ options:
   --tier T               只跑某个机制层（如 t1；可重复）
   --c-ref MODE           手写 C 对照：auto（有 <name>.c 就跑，默认）/ on / off
   --isolate-store        每次运行用 $WORK/store 的独立空对象库（默认；避免复用旧编译器产物）
-  --shared-store         复用调用方的 VUNA_PKG_STATE / ~/.vuna/store（快，但跨编译器改动会读到旧产物）
+  --shared-store         复用调用方的 VUNA_PKG_STATE（快，但跨编译器改动会读到旧产物）
   --timeout-x N          golden 校验超时 = N × 参照实现耗时（默认按 tier：t5/t6/t10 为 5，其余 3）
   --timeout-min-ms N     超时下限（默认 1000）
   --timeout-max-ms N     超时上限（默认 30000）

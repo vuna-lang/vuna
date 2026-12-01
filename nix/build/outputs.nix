@@ -184,7 +184,7 @@ let
         devShells = {
           default = pkgs.mkShell {
             packages = e2eTools;
-            # 单一 store 根：不再按 worktree 分 `.local/store`（默认 `~/.vuna/store`）。
+            # 单一包状态口径：默认包内 `.vuna`（`VUNA_PKG_STATE` 可整体重定向）。
             # 测试用独立根（`nix/build/run-tests.nix`），因为 suite 会故意破坏对象。
             shellHook = ''
               # 仓库内（含副 worktree）把 hooks 路径指向 .githooks：pre-commit 跑全仓库 fmt/lint/check。
