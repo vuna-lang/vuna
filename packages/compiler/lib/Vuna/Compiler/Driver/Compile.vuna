@@ -97,6 +97,8 @@ checkPackageAt fuel release wantWarnings pkg =
                   -- 写成功后才存在，所以「覆盖集包含 names」等价于 iface 也已写全。
                   -- `VUNA_ELAB_FULL=1` 的语义是「每条路径都全量」，必须照跑第二遍（也会重新
                   -- 读写 lex 对象；截断恢复的用例依赖它）。
+                  -- warning 口径跟随 `wantWarnings`：入口闭包之外还有导出模块面，第二遍
+                  -- 是这些模块唯一的告警来源（重复条目由驱动层 dedupe）。
                   full <- elabFullRequested
                   let
                     covered = allNamesIn names (map miNameOf written)
@@ -107,7 +109,7 @@ checkPackageAt fuel release wantWarnings pkg =
                       in pure (OkC ds)
                   else
                     do
-                      libR <- checkUncachedAt fuel False ctx (TargetModules names)
+                      libR <- checkUncachedAt fuel wantWarnings ctx (TargetModules names)
                       case libR of
                         ErrC e => pure (ErrC e)
                         OkC (ds2, _) => pure (OkC (append ds ds2))

@@ -1,5 +1,6 @@
-# 52) check --fix：消费 machine-applicable suggestion（当前只放行 UN_UnusedImport）。
-#     覆盖包 / 单文件模块、独占一行连行删除、同行 import、实例 import、错误文件不写盘、幂等。
+# 52) check --fix：消费 machine-applicable suggestion（UN_UnusedImport、UN_UnusedBinder 改名、
+#     冗余/不可达分支删除）。覆盖包 / 单文件模块、独占一行连行删除、同行 import、实例 import、
+#     错误文件不写盘、幂等。
 run: sh -c 'p="$TMPDIR/check-fix"; rm -rf "$p"; mkdir -p "$p/app" "$p/lib"; printf "[package]\nname = \"check-fix\"\n\n[export]\nmodules = [\"Mod\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$p/vuna.toml"; printf "import Base.Data.Bits as Bits\nimport Base.Data.List as List\n\nmain : Int\nmain = List.length [1, 2]\n" > "$p/app/Main.vuna"; printf "module Mod where\n\nimport Base.Data.Bits as Bits\nimport Base.Data.Int\n\nexport used : Int\nused = 1\n" > "$p/lib/Mod.vuna"; printf "module Two where\n\nimport Base.Data.Bits import Base.Data.Sha1\n\nvalue : Int\nvalue = 0\n" > "$p/lib/Two.vuna"; printf "module Bad where\n\nimport Base.Data.Bits as Bits\n\nexport bad : Int\nbad = \"x\"\n" > "$p/lib/Bad.vuna"'
 exit: 0
 run: "$VUNA" check -W --fix "$TMPDIR/check-fix" 2>&1
@@ -35,3 +36,13 @@ exit: 0
 # --fix 与 --deny-warnings 同用：修完没有剩余 warning，退出 0。
 run: "$VUNA" check --fix --deny-warnings "$TMPDIR/check-fix" 2>&1
 exit: 0
+
+# binder 改名（`x` → `_x`）与冗余构造子分支删除同样由 --fix 落盘。
+run: sh -c 'printf "data E2 : Type where\n  EA : E2\n  EB : E2\n\ng : E2 -> Int\ng e = case e of\n  EA => 1\n  EA => 2\n  EB => 3\n\nf : Int -> Int\nf x = 1\n\nmain : Int\nmain = f (g EA)\n" > "$TMPDIR/m52-fix2.vuna"'
+run: "$VUNA" check --fix "$TMPDIR/m52-fix2.vuna" 2>&1
+exit: 0
+file-contains: $TMPDIR/m52-fix2.vuna f _x = 1
+run: grep -c "EA => 2" "$TMPDIR/m52-fix2.vuna"
+exit: nonzero
+run: "$VUNA" check -W "$TMPDIR/m52-fix2.vuna" 2>&1
+out-not-contains: UN_RedundantCtorBranch
