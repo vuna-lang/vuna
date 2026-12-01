@@ -110,10 +110,10 @@ resolve_compiler() {
       return 0
     fi
   fi
-  log 'resolving .#vuna-compiler (stage 1)'
+  log 'resolving .#vuna-compiler-ocaml (stage 1)'
   local out
-  out=$(nix build --no-link --print-out-paths "$ROOT#vuna-compiler" | tail -n 1)
-  [ -n "$out" ] || die 'nix build .#vuna-compiler 没有返回产物路径'
+  out=$(nix build --no-link --print-out-paths "$ROOT#vuna-compiler-ocaml" | tail -n 1)
+  [ -n "$out" ] || die 'nix build .#vuna-compiler-ocaml 没有返回产物路径'
   mkdir -p "$(dirname -- "$memo")"
   printf '%s/bin/vuna-compiler\n' "$out" >"$memo"
   printf '%s/bin/vuna-compiler\n' "$out"

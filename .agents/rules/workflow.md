@@ -31,7 +31,7 @@ git switch -c <type>/<slug> origin/main   # 在副 worktree 内
   / 重新 arm / 盯队列由 orchestrator 做。worker 已结束或 worktree 已 teardown 时，orchestrator
   或新 subagent 拿 PR 描述 + 冲突文件清单接手；禁止靠猜、禁止 `-X ours` / `-X theirs`。
 - `seed/` 冲突不参与语义合并：abort → 先 rebase 非 seed 提交 → 重新
-  `sh nix/seed/rotate.sh ./result/bin/vuna` → 独立 `chore(seed):` 提交。
+  `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` → 独立 `chore(seed):` 提交。
 - 开 PR 时可以 rebase 一次得到干净的历史；**PR 打开后不要因为其他 PR 合入就反复 rebase**，
   队列会处理顺序。
 - 历史必须**线性**：分支里不产生 merge 提交（`.githooks/pre-push` 会拒绝）。
@@ -66,8 +66,8 @@ nix run .#ci -- pr
   别用 `--no-verify` 掩盖真正失败。
 - 提交前检查 `git status --short`：不应出现 `result`、`.output`、`_scratch/`、`.local/`、
   `docs/api.html`、`docs/.generated/` 等生成物。
-- **禁止手改 `seed/`**：它只能由 `sh nix/seed/rotate.sh ./result/bin/vuna` 轮换（先
-  `nix build .#vuna --out-link result` 固定二进制）。
+- **禁止手改 `seed/`**：它只能由 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` 轮换（先
+  `nix build .#vuna-compiler-ocaml --out-link result-compiler` 固定二进制）。
 
 ## 4. 推送与 PR
 

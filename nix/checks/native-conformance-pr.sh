@@ -5,7 +5,7 @@
 # 只在定时 / 手动跑。PR 上要的是「改了 native 后端就立刻知道自举还成立」，所以这一档只跑
 # 两个能直接抓到后端回归的 scope：
 #
-#   selfhost  `vuna-native check <member> --error-format json`，逐成员一个进程
+#   selfhost  宿主 native 的编译器 `check <member> --error-format json`，逐成员一个进程
 #   parity    `corpus/pure_cross/*.vuna` 在 ocaml / native 两个目标上对拍（ocaml 是 oracle）
 #
 # `corpus`（900+ 夹具的诊断对拍）留在 `native` 组：它主要守编译器前端，与后端改动弱相关，

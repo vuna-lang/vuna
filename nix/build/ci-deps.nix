@@ -1,6 +1,6 @@
 # CI store 缓存的锚点：只装「跨 commit 稳定」的第三方工具闭包。
 #
-# 为什么单独一个派生：Nix 是内容寻址的，本仓库的 vuna-seed / vuna-compiler / 插件
+# 为什么单独一个派生：Nix 是内容寻址的，本仓库的 vuna-seed / vuna-compiler-* / 插件
 # 全部由源码过滤后的 `build.sh` 现场编译，改一行就换一批 store path，上一代产物对
 # 新 commit 一定是垃圾。而 ocaml / gcc / binutils / node 这些第三方闭包只由
 # flake.lock 与 common.nix 的工具集决定，跨 commit 完全不变 —— 它们是唯一值得缓存

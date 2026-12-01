@@ -2,8 +2,10 @@
 # seed rotation：用当前编译器从 compiler 包生成 seed/ 多文件文件集。
 #
 # 前提：当前 seed 能编译当前源码（nix flake check 通过）。
-# 用法: sh nix/seed/rotate.sh [VUNA]
-#   VUNA  当前 stage 1 产品 CLI（vuna），默认 ./result/bin/vuna
+# 用法: sh nix/seed/rotate.sh [COMPILER]
+#   COMPILER  当前 stage 1 编译器（`pack --no-compile` 兼容），
+#             默认 ./result-compiler/bin/vuna-compiler
+#             （`nix build .#vuna-compiler-ocaml --out-link result-compiler` 的产物）
 #
 # seed 只覆盖编译器入口闭包（packages/compiler/app/Main.vuna 的 import 闭包，
 # 含它依赖的 packages/ir 与 packages/compiler-base 模块），
@@ -18,7 +20,7 @@ cd "$(dirname "$0")/../.."
 
 # 用法里写的是位置参数；漏赋值会让 `VUNA` 在 set -u 下报 unbound。
 # 优先级：位置参数 > 环境变量 > 默认产品 CLI。
-VUNA=${1:-${VUNA:-./result/bin/vuna}}
+VUNA=${1:-${VUNA:-./result-compiler/bin/vuna-compiler}}
 # seed rotation 必须让两遍生成走**完全相同的路径**：用各自全新的包状态目录（VUNA_PKG_STATE 指向
 # 本次 rotation 的临时根），第一遍由产品 CLI 生成，第二遍由新 seed 生成。共享缓存会让
 # runtime 位置表路径归一不同，触发 fixed point 假失败。

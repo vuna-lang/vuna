@@ -1,6 +1,6 @@
 # native 自举（native selfhost）
 
-本页是 native 自举的**可执行口径与读数**：`vuna-native`（把编译器自身编到 native 的产物）怎么产生、
+本页是 native 自举的**可执行口径与读数**：`vuna-compiler-native`（把编译器自身编到 native 的产物）怎么产生、
 它现在通过哪些检查、成本落在哪里。门禁清单与 scope 语义在
 [testing-checks.md](testing-checks.md)「后端自举 conformance」；信任锚点与 rotation 在
 [bootstrap.md](bootstrap.md)；后端实现与运行时见 [native.md](native.md) / [native-runtime.md](native-runtime.md)。
@@ -9,7 +9,7 @@
 
 | 层次 | 判据 | 入口 |
 | --- | --- | --- |
-| 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vuna-native` |
+| 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vuna-compiler-native` |
 | conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与 OCaml 编译器给出相同结果 | `nix run .#backend-check -- --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的工作」。
@@ -22,11 +22,13 @@
 
 ## 2. 产物与平台前提
 
-- `vuna-native` 派生（`nix/build/packages.nix`）：stage 1 先用 OCaml 编译器建后端插件
-  `vuna-target-native` / `vuna-target-wasm`，再把 `packages/compiler` 编到 native，产出
-  `bin/vuna-native` 加两个插件。源码输入取 `pkgDeps.compiler ++ pkgDeps.target-native ++
-  pkgDeps.target-wasm`：插件的路径依赖（如 `vuna-obs`）必须随输入一起拷进去。
-  `build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要。
+- `vuna-compiler-native` 派生（`nix/build/packages.nix`）：用 `vuna-compiler-ocaml-with-native`
+  （ocaml 宿主编译器 + native 插件）把 `packages/compiler` 编到 native，产出
+  `bin/vuna-compiler`。它只装二进制与身份文件；需要同目录带 native 插件时用组装产物
+  `vuna-compiler-native-with-native`，多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的
+  wasm 侧）。`build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要。
+- 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
+  面向最终用户的 `vuna` 才按可执行文件相对布局安装 `base/`。
 - 平台是 x86-64 Linux（SysV AMD64），静态链接、无 libc。构建期只需要 `cc` / `as` / `ld`；
   它们与 wasm 侧的 `wasm-tools` / `wasm-opt` 同属**构建期外部工具，不进 TCB、不进 seed**。
 - 同一 IR 的 `.s` 文件集逐字节确定；ELF 字节只保证行为（依赖链接工具版本）。
@@ -49,7 +51,7 @@
 ## 3. 复现
 
 ```console
-nix build .#vuna-native --out-link result-native
+nix build .#vuna-compiler-native-with-native --out-link result-native
 nix run .#backend-check -- --compiler native --scope selfhost
 nix run .#backend-check -- --compiler native --scope selfhost-stress
 nix run .#backend-check -- --compiler native --scope parity --target ocaml,native --jobs 8
@@ -63,7 +65,9 @@ nix run .#backend-check -- --compiler native --scope corpus --jobs 8
 已有二进制时可以直接跑 runner，不必经 `nix run`：
 
 ```console
-VUNA_ALT_NATIVE=<out>/bin/vuna-native bash nix/tools/backend-check.sh --compiler native --scope selfhost
+VUNA_ALT_NATIVE=<out>/bin/vuna-compiler \
+  VUNA_EXEC_PATH=<wasm 插件目录> \
+  bash nix/tools/backend-check.sh --compiler native --scope selfhost
 ```
 
 codegen（后端插件）的读数不必每次重建整条链：`VUNA_KEEP_PLUGIN_IR=1` 让编译器保留
@@ -91,9 +95,10 @@ CI 的 PR 增量档（`checks.vuna-native-conformance-pr`）设 `all`：在编�
 
 ## 4. 当前读数
 
-口径：12 核 / 27 GiB Linux，**全冷**（每项独立 `VUNA_PKG_STATE` + 独立 `VUNA_PKG_STATE`，
-`VUNA_OBS=0`、`VUNA_LOG` 未设）；native 列取自 `.#vuna-native`（`vuna-native check <pkg>`），
-OCaml 列取自同源码的 `.#vuna`（`vuna check <pkg>`）。两列**同一窗口交替**测量，
+口径：12 核 / 27 GiB Linux，**全冷**（每项独立 `VUNA_PKG_STATE`，
+`VUNA_OBS=0`、`VUNA_LOG` 未设）；native 列取自 `.#vuna-compiler-native`
+（`vuna-compiler check <pkg>`），OCaml 列取自同源码的 `.#vuna-compiler-ocaml`
+（`vuna-compiler check <pkg>`）。两列**同一窗口交替**测量，
 单独进程、无并行。绝对值随机器与源码规模变化，**跨机器只比 native / OCaml 比值**。
 
 `VUNA_PKG_STATE` 不隔离时读数会低一大截：包内的 `.vuna/iface` 留着依赖包的接口，
@@ -101,8 +106,6 @@ OCaml 列取自同源码的 `.#vuna`（`vuna check <pkg>`）。两列**同一窗
 
 **读数必须绑定当轮二进制。** `result-native` 是共享 out-link，可能指向上游旧产物：
 本轮开工时它已经跑不动当前源码（`Base/Thread/Par.vuna` 报 `RN_UnknownConstructor`）。
-`.#vuna-native` 的源码输入还要带上后端插件的依赖闭包（`target-native` / `target-wasm` 的
-`vuna-obs` 这类路径依赖），否则插件找不到自己的依赖。
 
 ### 4.1 整仓
 
@@ -111,7 +114,7 @@ OCaml 列取自同源码的 `.#vuna`（`vuna check <pkg>`）。两列**同一窗
 | 运行 | 结果 | 成员合计 | 最慢成员 |
 | --- | --- | --- | --- |
 | native `check <member> --error-format json` | 16/16 通过，0 error | **296 s** | `plugin-web` 101 s（`dev` 71 s、`compiler` 56 s 次之） |
-| OCaml 同命令（同源码、`.#vuna`） | 通过，0 error | 约 115 s（16 成员逐包之和） | — |
+| OCaml 同命令（同源码、`.#vuna-compiler-ocaml`） | 通过，0 error | 约 115 s（16 成员逐包之和） | — |
 
 单进程整仓（`selfhost-stress`）仍是**单堆规模**问题：所有成员的接口与中间态留在同一个堆里，
 后段 live 到 10 GB 量级（237 M 个对象，约 48 B/个），每次整堆回收都要重扫这张堆。所以门禁的

@@ -59,8 +59,8 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 
 ## 跨后端变更（原语 / 运行时）
 
-- **顺序**：OCaml 驱动 → 需要时 `sh nix/seed/rotate.sh ./result/bin/vuna`（先用 `nix build
-  .#vuna --out-link result` 固定二进制；独立
+- **顺序**：OCaml 驱动 → 需要时 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler`（先用 `nix build
+  .#vuna-compiler-ocaml --out-link result-compiler` 固定二进制；独立
   `chore(seed)`）→ WASM → Native。OCaml 落地后才能用新原语改 `packages/base/`（seed 闭包）。
 - **验收**：三个后端各自的 effect/run 章节 + 对应 native/wasm 对拍；只落一个后端不算完成。
 - 原语登记点：`Base/Intrinsics.vuna`、`Ir/Runtime.vuna`、`Wasm/Runtime.vuna`
