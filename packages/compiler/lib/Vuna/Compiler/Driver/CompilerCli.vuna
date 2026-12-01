@@ -199,7 +199,7 @@ diagExitFor d =
 flushSarif : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Int -> CliOpts -> Eff r Int
 flushSarif code o =
   let
-    shown = takeDiags o.optMaxErrors o.optSarifItems
+    shown = takeErrorDiags o.optMaxErrors o.optSarifItems
   in if o.optDiagFormat == "sarif" then
     do
       _ <- consolePrint (renderSarif shown ++ "\n")
@@ -296,6 +296,25 @@ takeDiags n ds = if n <= 0 then ds else takeDiagsGo n ds
 takeDiagsGo : Int -> List Diagnostic -> List Diagnostic
 takeDiagsGo n [] = []
 takeDiagsGo n (d :: rest) = if n <= 0 then [] else (::) d (takeDiagsGo (n - 1) rest)
+
+-- | `--max-errors` 只约束 error：warning 全量输出（截断 warning 会让告警面静默丢失）。
+takeErrorDiags : Int -> List Diagnostic -> List Diagnostic
+takeErrorDiags n ds = if n <= 0 then ds else takeErrorDiagsGo n ds
+
+-- | `takeErrorDiags` 实现：error 配额用尽后只丢弃后续 error，warning 照常保留。
+takeErrorDiagsGo : Int -> List Diagnostic -> List Diagnostic
+takeErrorDiagsGo n [] = []
+takeErrorDiagsGo n (d :: rest) =
+  if isErrorDiag d then
+    if n <= 0 then takeErrorDiagsGo 0 rest else (::) d (takeErrorDiagsGo (n - 1) rest)
+  else
+    (::) d (takeErrorDiagsGo n rest)
+
+isErrorDiag : Diagnostic -> Bool
+isErrorDiag d =
+  case d.diagSeverity of
+    SevError => True
+    _ => False
 
 -- | 诊断/告警实现：stripDenyWarnings（详见 diagnostics.md）。
 stripDenyWarnings : List String -> List String
@@ -738,7 +757,7 @@ printDiagWithPrefix o extra d =
     [] => emitDiag o extra d
     _ =>
       let
-        shown = takeDiags (maxErrorsOf o) (d :: visibleDiags o d.diagChildren)
+        shown = takeErrorDiags (maxErrorsOf o) (d :: visibleDiags o d.diagChildren)
       in do
         o1 <- emitDiagRevSeq o extra shown
         pure (diagExitFor d, o1)
@@ -755,7 +774,7 @@ printErr e = printErrText "error: ${e}\n"
 printDiagList : Member nFs FsOp r, Member nConsole ConsoleOp r => CliOpts -> String -> List Diagnostic -> Eff r (Int, CliOpts)
 printDiagList o extra ds =
   let
-    shown = takeDiags (maxErrorsOf o) (visibleDiags o ds)
+    shown = takeErrorDiags (maxErrorsOf o) (visibleDiags o ds)
   in do
     o1 <- emitDiagRevSeq o extra shown
     pure (0, o1)
@@ -1084,16 +1103,30 @@ printExplainEff pkg =
 -- ---------------------------------------------------------------
 -- check --fix：消费 machine-applicable warning suggestion
 -- ---------------------------------------------------------------
--- 白名单是产品口径：只有「删除未使用 import」这种局部、可复验的编辑才自动落盘；
--- `UN_UnusedBinder` 改名、`UN_UnusedDefinition` 删除定义等以后逐码评估。
-unusedImportCode : String
-unusedImportCode = warnCode (UnusedImport "")
+-- 白名单是产品口径：只放行「局部、可复验、语义不变」的编辑——
+-- 删除未使用 import、未使用 binder 改名加 `_`、删除被前面分支完全覆盖的冗余分支。
+-- 删除未使用定义（`UN_UnusedDefinition`）会改动公开面，不自动落盘。
+fixableWarningCodes : List String
+fixableWarningCodes =
+  [
+    warnCode (UnusedImport ""),
+    warnCode (UnusedBinder ""),
+    warnCode (WarnRedundantCtorBranch ""),
+    warnCode (WarnRedundantLiteralBranch ""),
+    warnCode WarnBranchAfterCatchAll
+  ]
 
 fixableWarning : Diagnostic -> Bool
 fixableWarning d =
   case d.diagSeverity of
-    SevWarning => d.diagCode == unusedImportCode
+    SevWarning =>
+      case d.diagCode of
+        c => memCodeOf c fixableWarningCodes
     _ => False
+
+memCodeOf : String -> List String -> Bool
+memCodeOf c [] = False
+memCodeOf c (x :: rest) = if c == x then True else memCodeOf c rest
 
 applicableEdits : Suggestion -> List DiagEdit
 applicableEdits s =
@@ -1157,25 +1190,54 @@ lineEndAfterGo [] i _ = i
 lineEndAfterGo (c :: rest) i off =
   if i >= off && c == 10 then i else lineEndAfterGo rest (i + 1) off
 
+-- | (line, col) → 0-based 字节偏移；列是 1-based UTF-8 字节列（与 `Span` 一致）。
+offsetAtLineCol : String -> Int -> Int -> Int
+offsetAtLineCol text line col = offsetAtLineColGo (strUnpack text) 1 1 line col 0
+
+offsetAtLineColGo : List Int -> Int -> Int -> Int -> Int -> Int -> Int
+offsetAtLineColGo [] _ _ _ _ acc = acc
+offsetAtLineColGo (c :: rest) l c0 tl tc acc =
+  if l == tl && c0 == tc then
+    acc
+  else if c == 10 then
+    offsetAtLineColGo rest (l + 1) 1 tl tc (acc + 1)
+  else
+    offsetAtLineColGo rest l (c0 + 1) tl tc (acc + 1)
+
+-- | 编辑区间的起点/终点偏移：有源码行列时按 (line, col) 从文本换算（AST 节点的
+-- `spanOffset` 与行列可能不同步），行列缺失的合成 span 才回落到自带 offset。
+editStartOffset : String -> Span -> Int
+editStartOffset text sp =
+  if sp.spanStartLine > 0 then
+    offsetAtLineCol text sp.spanStartLine sp.spanStartCol
+  else
+    sp.spanStartOffset
+
+editEndOffset : String -> Span -> Int
+editEndOffset text sp =
+  if sp.spanEndLine > 0 then offsetAtLineCol text sp.spanEndLine sp.spanEndCol else sp.spanEndOffset
+
 -- | 删除独占一行的 import 时，把区间扩到整行（含换行）；行内还有其它内容时保持原区间。
 rangeEditOf : String -> DiagEdit -> RangeEdit
 rangeEditOf text e =
   let
     sp = e.editSpan
-  in if e.editNewText == "" && sp.spanStartLine == sp.spanEndLine && sp.spanStartOffset >= 0 && sp.spanEndOffset >= sp.spanStartOffset && sp.spanEndOffset <= strLength text then
+    start = editStartOffset text sp
+    end = editEndOffset text sp
+  in if e.editNewText == "" && start >= 0 && end >= start && end <= strLength text then
     let
-      lineStart = lineStartBefore text sp.spanStartOffset
-      lineEnd = lineEndAfter text sp.spanEndOffset
-      before = strSubstring lineStart (sp.spanStartOffset - lineStart) text
-      after = strSubstring sp.spanEndOffset (lineEnd - sp.spanEndOffset) text
+      lineStart = lineStartBefore text start
+      lineEnd = lineEndAfter text end
+      before = strSubstring lineStart (start - lineStart) text
+      after = strSubstring end (lineEnd - end) text
     in if allLineSpace before && allLineSpace after then
       let
         stop = if lineEnd < strLength text && strSubstring lineEnd 1 text == "\n" then lineEnd + 1 else lineEnd
       in RangeEdit lineStart stop ""
     else
-      RangeEdit sp.spanStartOffset sp.spanEndOffset e.editNewText
+      RangeEdit start end e.editNewText
   else
-    RangeEdit sp.spanStartOffset sp.spanEndOffset e.editNewText
+    RangeEdit start end e.editNewText
 
 sortRangesDesc : List RangeEdit -> List RangeEdit
 sortRangesDesc [] = []
