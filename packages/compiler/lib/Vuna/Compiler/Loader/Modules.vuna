@@ -159,6 +159,18 @@ isEntryModulePath path =
 export entryModuleOfPath : String -> String
 entryModuleOfPath path = if isEntryModulePath path then entryModuleName else ""
 
+-- | 该模块根是否本包的 `app/` 根（入口目录）。
+export isAppRoot : Root -> Bool
+isAppRoot root =
+  case rootKind root of
+    RootApp => True
+    RootLib => False
+
+-- | 源码路径是否在包的 `app/` 目录下（入口或 app 模块）。`app/` 根只对这些文件的
+-- import 可见：库模块看不到 app 模块（方向是 app → lib）。
+export isAppSourcePath : String -> Bool
+isAppSourcePath path = memName "app" (splitOnChar 47 path)
+
 export mangle : String -> String -> String
 mangle prefix name = if prefix == "" then name else "${prefix}.${name}"
 
@@ -606,7 +618,7 @@ unifyEntryPairs label kindLabel name (p :: rest) =
       mods = _joinNames (map firstOf (p :: rest))
     in rnNoLoc3 (AmbiguousName kindLabel name mods) kindLabel name mods
 
-modulePath : Root -> String -> String
+export modulePath : Root -> String -> String
 modulePath root name = "${rootDir root}/${joinSlashes (splitOnDot name)}.vuna"
 
 -- 当前导入方所在包能否看到该 root 中的模块：同包永远可见；跨包只认 [export] 列表。
@@ -639,16 +651,19 @@ collectModuleFiles (root :: rest) name importerPkg allowed hidden =
     path = modulePath root name
   in do
     exists <- fsFileExists path
+    -- `app/Main.vuna` 是程序入口，不是可 import 的模块。
     if exists then
-      if rootAllows importerPkg root name then
+      if isAppRoot root && name == entryModuleName then
+        collectModuleFiles rest name importerPkg allowed hidden
+      else if rootAllows importerPkg root name then
         collectModuleFiles rest name importerPkg ((path, root) :: allowed) hidden
       else
         collectModuleFiles rest name importerPkg allowed (rootName root :: hidden)
     else
       collectModuleFiles rest name importerPkg allowed hidden
 
-_joinRootDirs : List Root -> String
-_joinRootDirs roots = _joinNames (map rootDir roots)
+export joinRootDirs : List Root -> String
+joinRootDirs roots = _joinNames (map rootDir roots)
 
 candidateDir : (String, Root) -> String
 candidateDir candidate = rootDir (secondOf candidate)
@@ -668,7 +683,7 @@ findModuleFile roots name importerPkg importerSpan =
         case allowed of
           [] =>
             case hidden of
-              [] => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotFound name (_joinRootDirs roots)) name (_joinRootDirs roots))
+              [] => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotFound name (joinRootDirs roots)) name (joinRootDirs roots))
               pkgs => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotExported name (_joinNames hidden)) name (_joinNames hidden))
           [only] => OkC only
           candidates => onErrDiag (withImporterSpan importerSpan) (rnNoLoc2 (AmbiguousModule name (_joinNames (map candidateDir allowed))) name (_joinNames (map candidateDir allowed)))

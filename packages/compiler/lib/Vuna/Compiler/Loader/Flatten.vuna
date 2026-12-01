@@ -742,8 +742,30 @@ withImportSpan imp e =
 loaderFuel : Int
 loaderFuel = 1048576
 
-loadAll : Member nFs FsOp r => Int -> List Root -> String -> List Module -> List String -> List Import -> Eff r (Check (List Module))
-loadAll fuel roots importerPkg modules stack imports =
+-- | 一次加载可见的两组模块根。`rootsEntry` = 库根 + 本包 `app/`（只给入口与 app
+-- 模块用）；`rootsLib` = 库根（库模块与库包看不见 app）。
+record RootSet where
+  rootsLib : List Root
+  rootsEntry : List Root
+  -- | 本项目的入口模块名（空串 = 无命名入口）。`Main` 在可执行包里保留给入口：
+  -- 依赖模块不能也叫 `Main`（否则入口与模块的编译单元/全局名会相撞）。
+  rsEntryModule : String
+
+visibleRootsOf : RootSet -> Bool -> List Root
+visibleRootsOf rset True = rset.rootsEntry
+visibleRootsOf rset False = rset.rootsLib
+
+-- | 包上下文 → 两组根。无包上下文（ad-hoc / base-only）没有 app 根。
+rootSetFor : PackageContext -> RootSet
+rootSetFor ctx =
+  let
+    lib = contextRoots ctx
+  in case contextPackageOf ctx of
+    Just pkg => RootSet lib (append lib [packageAppRoot pkg]) ""
+    Nothing => RootSet lib lib ""
+
+loadAll : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
+loadAll fuel rset importerPkg allowApp modules stack imports =
   if fuel <= 0 then
     pure (icFuel "loader")
   else
@@ -751,10 +773,10 @@ loadAll fuel roots importerPkg modules stack imports =
       [] => pure (OkC modules)
       imp :: rest =>
         do
-          modulesR <- loadModule (fuel - 1) roots importerPkg modules stack imp
+          modulesR <- loadModule (fuel - 1) rset importerPkg allowApp modules stack imp
           case modulesR of
             ErrC e => pure (ErrC e)
-            OkC modules2 => loadAll (fuel - 1) roots importerPkg modules2 stack rest
+            OkC modules2 => loadAll (fuel - 1) rset importerPkg allowApp modules2 stack rest
 
 pathPrefixOf : Member nFs FsOp r => List Root -> String -> List String -> Int -> Eff r (Maybe (String, Int))
 pathPrefixOf roots importerPkg segs n =
@@ -773,15 +795,33 @@ nsDropLocal : Int -> List String -> List String
 nsDropLocal n [] = []
 nsDropLocal n (x :: rest) = if n <= 0 then (::) x rest else nsDropLocal (n - 1) rest
 
-loadModule : Member nFs FsOp r => Int -> List Root -> String -> List Module -> List String -> Import -> Eff r (Check (List Module))
-loadModule fuel roots importerPkg modules stack imp =
+-- | 该名字是否本包 app 根里的模块（含已加载的）：库模块看不见它们。
+appModuleExists : Member nFs FsOp r => RootSet -> String -> Eff r Bool
+appModuleExists rset name = appModuleExistsIn (filter isAppRoot rset.rootsEntry) name
+
+appModuleExistsIn : Member nFs FsOp r => List Root -> String -> Eff r Bool
+appModuleExistsIn [] n = pure False
+appModuleExistsIn (r :: rest) n =
+  do
+    exists <- fsFileExists (modulePath r n)
+    if exists then pure True else appModuleExistsIn rest n
+
+loadModule : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> Import -> Eff r (Check (List Module))
+loadModule fuel rset importerPkg allowApp modules stack imp =
   let
     name = importName imp
+    roots = visibleRootsOf rset allowApp
   in if fuel <= 0 then
     pure (icFuel "loader")
+  else if rset.rsEntryModule /= "" && name == rset.rsEntryModule then
+    pure (onErrDiag (withImportSpan imp) (ldErr1 (ReservedEntryModule name) name))
   else
     case findModule modules name of
-      Just m => if moduleVisibleTo roots importerPkg m then pure (OkC modules) else pure (onErrDiag (withImportSpan imp) (ldErr2 (ModuleNotExported name (modulePackageOf m)) name (modulePackageOf m)))
+      Just m =>
+        do
+          -- 已加载的 app 模块对库模块同样不可见（方向是 app → lib）。
+          blockedByApp <- if allowApp then pure False else appModuleExists rset name
+          if blockedByApp then pure (onErrDiag (withImportSpan imp) (ldErr2 (ModuleNotFound name (joinRootDirs roots)) name (joinRootDirs roots))) else if moduleVisibleTo roots importerPkg m then pure (OkC modules) else pure (onErrDiag (withImportSpan imp) (ldErr2 (ModuleNotExported name (modulePackageOf m)) name (modulePackageOf m)))
       Nothing =>
         if memName name stack then
           pure (onErrDiag (withImportSpan imp) (ldErr1 (ImportCycle (showCycle name stack)) (showCycle name stack)))
@@ -799,7 +839,7 @@ loadModule fuel roots importerPkg modules stack imp =
                         Nothing => pure (ErrC e)
                         Just (prefix, n) =>
                           do
-                            modsR <- loadModule (fuel - 1) roots importerPkg modules stack (Import prefix False Nothing (detachedNodeRef (importSpan imp)))
+                            modsR <- loadModule (fuel - 1) rset importerPkg allowApp modules stack (Import prefix False Nothing (detachedNodeRef (importSpan imp)))
                             case modsR of
                               ErrC e2 => pure (ErrC e2)
                               OkC modules1 =>
@@ -808,11 +848,12 @@ loadModule fuel roots importerPkg modules stack imp =
                                   Just provider =>
                                     case walkNamespaceIndex modules1 prefix (nsDropLocal n (splitOnDot name)) of
                                       Nothing => pure (ErrC e)
-                                      Just target => loadModule (fuel - 1) roots importerPkg modules1 stack (Import target True Nothing (detachedNodeRef (importSpan imp)))
+                                      Just target => loadModule (fuel - 1) rset importerPkg allowApp modules1 stack (Import target True Nothing (detachedNodeRef (importSpan imp)))
               OkC found =>
                 let
                   path = firstOf found
                   root = secondOf found
+                  fromApp = isAppRoot root
                   -- `compiler/steps_native/44f_incremental` 用这行断言「只 parse 脏模块」。
                   _ = log! "debug" "parse-module=${name}"
                 in do
@@ -839,12 +880,12 @@ loadModule fuel roots importerPkg modules stack imp =
                             ErrC e => pure (ErrC e)
                             OkC _ =>
                               do
-                                implicitR <- implicitPrelude roots (rootName root) name imports
+                                implicitR <- implicitPrelude rset.rootsLib (rootName root) name imports
                                 case implicitR of
                                   ErrC e => pure (ErrC e)
                                   OkC implicit =>
                                     do
-                                      modulesR <- loadAll (fuel - 1) roots (rootName root) modules (name :: stack) (append imports implicit)
+                                      modulesR <- loadAll (fuel - 1) rset (rootName root) fromApp modules (name :: stack) (append imports implicit)
                                       case modulesR of
                                         ErrC e => pure (ErrC e)
                                         OkC modules2 =>
@@ -923,6 +964,7 @@ loadProjectWithPreloaded ctx entry preloaded =
               fixities = sf.sourceFileFixities
               decls = sf.sourceFileDecls
               entryModule = entryModuleOfPath entry
+              rset = { (rootSetFor ctx) | rsEntryModule = entryModule }
             in case checkEntryHeader (\sp => onErrDiag (withFallbackSpan sp) (ldErr1 (ModuleHeaderInEntryFile entry) entry)) entryModule hdr of
               ErrC e => pure (ErrC e)
               OkC _ =>
@@ -935,7 +977,7 @@ loadProjectWithPreloaded ctx entry preloaded =
                         ErrC e => pure (ErrC e)
                         OkC implicit =>
                           do
-                            modulesR <- loadAll loaderFuel (contextRoots ctx) (contextPackageName ctx) preloaded [] (append imports implicit)
+                            modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath entry) preloaded [] (append imports implicit)
                             pure (
                                 case modulesR of
                                   ErrC e => ErrC e
@@ -957,9 +999,9 @@ export loadProjectModulesWithPreloaded : Member nFs FsOp r => PackageContext -> 
 loadProjectModulesWithPreloaded ctx names preloaded =
   let
     entryImports = map (\n => Import n False Nothing noNodeRef) names
+    rset = rootSetFor ctx
   in do
-    modulesR <-
-      loadAll loaderFuel (contextRoots ctx) (contextPackageName ctx) preloaded [] entryImports
+    modulesR <- loadAll loaderFuel rset (contextPackageName ctx) False preloaded [] entryImports
     pure (
         case modulesR of
           ErrC e => ErrC e
@@ -987,6 +1029,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
           fixities = sf.sourceFileFixities
           decls = sf.sourceFileDecls
           entryModule = entryModuleOfPath label
+          rset = { (rootSetFor ctx) | rsEntryModule = entryModule }
         in case checkEntryHeader (\_ => ldErr1 (ModuleHeaderInEntrySource label) label) entryModule hdr of
           ErrC e => pure (ErrC e)
           OkC _ =>
@@ -999,7 +1042,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
                     ErrC e => pure (ErrC e)
                     OkC implicit =>
                       do
-                        modulesR <- loadAll loaderFuel (contextRoots ctx) (contextPackageName ctx) preloaded [] (append imports implicit)
+                        modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath label) preloaded [] (append imports implicit)
                         pure (
                             case modulesR of
                               ErrC e => ErrC e
@@ -1044,6 +1087,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
             exports = sf.sourceFileExports
             reexports = sf.sourceFileReexports
             opacity = sf.sourceFileOpacity
+            rset = rootSetFor ctx
           in case hdr of
             Nothing => loadProjectSourceWithPreloaded ctx label source preloaded
             Just (ModDecl name hasList items _ _ _ sp) =>
@@ -1058,7 +1102,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
                       ErrC e => pure (ErrC e)
                       OkC implicit =>
                         do
-                          modulesR <- loadAll loaderFuel (contextRoots ctx) (contextPackageName ctx) preloaded [] (append imports implicit)
+                          modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath label) preloaded [] (append imports implicit)
                           case modulesR of
                             ErrC e => pure (ErrC e)
                             OkC modules =>
@@ -1106,6 +1150,7 @@ fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities decls ex
         Just (ModDecl name _ _ _ _ _ _) => (name, name)
     diagLabel = firstOf headerNames
     currentName = secondOf headerNames
+    rset = rootSetFor ctx
   in case validateImports diagLabel imports of
     ErrC e => pure (ErrC e)
     OkC _ =>
@@ -1115,7 +1160,7 @@ fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities decls ex
           ErrC e => pure (ErrC e)
           OkC implicit =>
             do
-              modulesR <- loadAll loaderFuel (contextRoots ctx) (contextPackageName ctx) modules0 [] (append imports implicit)
+              modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath label) modules0 [] (append imports implicit)
               pure (
                   case modulesR of
                     ErrC e => ErrC e

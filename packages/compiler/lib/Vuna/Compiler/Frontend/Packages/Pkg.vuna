@@ -35,6 +35,12 @@ import Base.Effect.Types as EffTypes
 -- mods 里的模块可被跨包 import。
 -- `rootPkgDir` 是该根所属包的目录（模块根通常是 `<包目录>/lib`）：包状态目录
 -- `<包目录>/.vuna` 由它给出，不能从 `rootDir` 反推（lib 布局只是约定，不是定义）。
+-- 模块根的角色：`lib/` 是包的库面（依赖方按 `[export]` 可见）；`app/` 是本包
+-- 入口目录，只对本包入口与 app 模块可见，永远不进依赖方根。
+export data RootKind(..) : Type where
+  RootLib : RootKind
+  RootApp : RootKind
+
 -- 抽象性：导出表只写 `Root`（不含 `(..)`）——record 的裸导出隐藏构造子，
 -- 外部只能读字段、不能构造。
 export record Root where
@@ -45,6 +51,8 @@ export record Root where
   rootLayerRules : List Layer
   -- | 本根对应包的模块是否自动注入 `Prelude`（来自 `[package] implicit-prelude`）。
   rootImplicitPrelude : Bool
+  -- | 本根是库面还是入口目录。
+  rootKind : RootKind
 
 -- 已解析的包：manifest、直接依赖（顺序同 [dependencies]）、包目录（已规范化）。
 export record Package(..) where
@@ -68,7 +76,7 @@ export record PackageContext where
   contextRelease : Bool
 
 export rootLayers : Root -> List Layer
-rootLayers (Root dir pkgDir name exports layers _) = layers
+rootLayers (Root dir pkgDir name exports layers _ _) = layers
 
 -- rootName 的别名（Loader/CLI 侧更常用的叫法）。
 export rootPackage : Root -> String
@@ -635,6 +643,7 @@ dependencyRootOf package =
     (packageExports package)
     (packageLayers package)
     (packageImplicitPrelude package)
+    RootLib
 
 -- DFS 后序：先深依赖、再直接依赖本体；按包名去重（首次出现保留）。
 -- 包名唯一性由 `checkUniquePackageNames` 在加载期保证（同名 ⇒ 同目录），所以
@@ -665,12 +674,26 @@ packageRoots package =
         Nothing
         (packageLayers package)
         (packageImplicitPrelude package)
+        RootLib
   in case dependencyRoots [selfName] package.packageDependencies of
     (seen, roots) => selfRoot :: roots
 
 -- 包入口固定为 <dir>/app/Main.vuna。
 export packageEntry : Package -> String
 packageEntry package = "${packageDir package}/app/Main.vuna"
+
+-- | 本包的 `app/` 模块根：**只**对本包入口与 app 模块的 import 可见，不进
+-- `packageRoots`（依赖方 / 库模块都看不到它），也不参与扫描 / 接口闭包。
+export packageAppRoot : Package -> Root
+packageAppRoot package =
+  Root
+    "${packageDir package}/app"
+    (packageDir package)
+    (packageName package)
+    Nothing
+    (packageLayers package)
+    (packageImplicitPrelude package)
+    RootApp
 
 -- 已知 Package 的上下文（调用方已有包对象时不必重新读盘）。
 export packageContext : Package -> PackageContext
