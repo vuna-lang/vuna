@@ -20,7 +20,7 @@ exit: nonzero
 out-contains: /nonexistent
 run: "$VUNA" check $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_ad_hoc/Main.vuna 2>&1
 exit: 0
-run: "$VUNA" build "$TMPDIR/cross/b" 2>&1
+run: "$VUNA" pack "$TMPDIR/cross/b" 2>&1
 exit: nonzero
 out-contains: cannot find module A
 run: "$VUNA" check "$TMPDIR/cross/b" 2>&1
@@ -29,7 +29,7 @@ out-contains: cannot find module A
 run: "$VUNA" compile "$TMPDIR/cross/b" "$TMPDIR/cross-out" 2>&1
 exit: nonzero
 out-contains: cannot find module A
-run: "$VUNA" build "$TMPDIR/cross/a" 2>&1
+run: "$VUNA" pack "$TMPDIR/cross/a" 2>&1
 exit: 0
 file-exists: $TMPDIR/cross/a/.output/bin/consumer-a
 run: "$TMPDIR/cross/a/.output/bin/consumer-a" 2>&1

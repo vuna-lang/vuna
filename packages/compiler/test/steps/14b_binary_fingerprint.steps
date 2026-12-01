@@ -4,7 +4,7 @@
 #      `vuna build pkg`，必须正常构建并运行（身份取自可执行文件旁 `build-id`，回退 stat）。
 #      夹具是 $TMPDIR 里的临时包。
 run: sh -c 'mkdir -p "$TMPDIR/fp/build/keep" "$TMPDIR/fp/pkg/app"; printf "[package]\nname = \"fp-probe\"\n" >"$TMPDIR/fp/pkg/vuna.toml"; printf "main : Int\nmain = 7\n" >"$TMPDIR/fp/pkg/app/Main.vuna"'
-run: sh -c 'cd "$TMPDIR/fp" && "$VUNA" build pkg 2>&1'
+run: sh -c 'cd "$TMPDIR/fp" && "$VUNA" pack pkg 2>&1'
 out-contains: built
 run: "$TMPDIR/fp/pkg/.output/bin/fp-probe" 2>&1
 out-equals: 7

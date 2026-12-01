@@ -245,7 +245,7 @@ let
         ) (libStoresFor dir ++ extraStores)}
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-        ${vuna-compiler}/bin/vuna-compiler build "packages/${dir}" --out "$TMPDIR/vuna-out"
+        ${vuna-compiler}/bin/vuna-compiler pack "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
         # 插件进程里的工具链读可执行文件旁的编译器身份：与 stage 1 对齐，否则它写出的
         # 接口/产物与编译器插件各命中一套 key。
@@ -407,7 +407,7 @@ let
       cp -r ${srcFor "web-cli" pkgDeps.web-cli}/packages packages
       chmod -R u+w packages
       export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-      ${vuna-compiler}/bin/vuna-compiler build packages/web-cli --out "$TMPDIR/webcli"
+      ${vuna-compiler}/bin/vuna-compiler pack packages/web-cli --out "$TMPDIR/webcli"
       cp "$TMPDIR/webcli/bin/vuna-web-cli" "$out/bin/vuna-web-cli"
       cp -r ${baseSrc} "$out/base"
       cp -r ${httpSrc} "$out/http"
@@ -438,13 +438,13 @@ let
       # 守住这个量级）。再慢就该失败，而不是靠关掉超时躲过去。
       # 后端插件先用 stage 1 编译器建好：parity / corpus 用 `vuna-native` 编到
       # native 与 wasm，插件必须与它同目录（`<exeDir>` 优先于 `$VUNA_EXEC_PATH`）。
-      ${vuna-compiler}/bin/vuna-compiler build packages/target-native --out "$TMPDIR/tnative"
+      ${vuna-compiler}/bin/vuna-compiler pack packages/target-native --out "$TMPDIR/tnative"
       cp "$TMPDIR/tnative/bin/vuna-target-native" "$out/bin/vuna-target-native"
-      ${vuna-compiler}/bin/vuna-compiler build packages/target-wasm --out "$TMPDIR/twasm"
+      ${vuna-compiler}/bin/vuna-compiler pack packages/target-wasm --out "$TMPDIR/twasm"
       cp "$TMPDIR/twasm/bin/vuna-target-wasm" "$out/bin/vuna-target-wasm"
       # 自举这一步本身就经插件边界：把刚建好的插件目录交给 stage 1 编译器。
       export VUNA_EXEC_PATH="$out/bin"
-      ${vuna-compiler}/bin/vuna-compiler build packages/compiler --target native --out "$TMPDIR/native"
+      ${vuna-compiler}/bin/vuna-compiler pack packages/compiler --target native --out "$TMPDIR/native"
       cp "$TMPDIR/native/bin/vuna-compiler" "$out/bin/vuna-native"
       # 身份分工与其它 stage 一致：`build-id` = 编译器源码闭包（与 stage 1 同一个
       # `packages/compiler` 闭包，目标后端不参与身份），`cache-tag` = 二进制摘要

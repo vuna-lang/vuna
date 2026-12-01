@@ -37,7 +37,7 @@ out-contains: removed
 run: "$VUNA" compile --split "$TMPDIR/removed-2" $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/01_exec 2>&1
 exit: 2
 out-contains: removed
-run: "$VUNA" build --split "$TMPDIR/removed-3" $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/01_exec 2>&1
+run: "$VUNA" pack --split "$TMPDIR/removed-3" $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/01_exec 2>&1
 exit: 2
 out-contains: removed
 run: "$VUNA" seed "$TMPDIR/removed-4" $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/01_exec 2>&1

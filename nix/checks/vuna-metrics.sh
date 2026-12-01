@@ -13,7 +13,7 @@ OUT=${1:?usage: vuna-metrics.sh OUT}
 
 FIXTURE=packages/compiler/test/corpus/codegen
 
-"$VUNA" build --no-compile --out "$OUT/fixture" "$FIXTURE"
+"$VUNA" pack --no-compile --out "$OUT/fixture" "$FIXTURE"
 
 mkdir -p "$OUT/measure"
 count=0

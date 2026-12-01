@@ -2,24 +2,24 @@
 run: "$VUNA" check $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_member_error 2>&1
 exit: nonzero
 out-contains: [bad]
-run: "$VUNA" build --out "$TMPDIR/ws1" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build 2>&1
+run: "$VUNA" pack --out "$TMPDIR/ws1" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build 2>&1
 exit: 0
 out-contains: skipped (library): member
 run: "$TMPDIR/ws1/ws-build/bin/ws-build" 2>&1
 exit: 0
 out-equals: "hello from member"
-run: "$VUNA" build --out "$TMPDIR/ws1" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build 2>&1
+run: "$VUNA" pack --out "$TMPDIR/ws1" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build 2>&1
 out-contains: up to date:
-run: "$VUNA" build --package member --out "$TMPDIR/ws-pkg" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build 2>&1
+run: "$VUNA" pack --package member --out "$TMPDIR/ws-pkg" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build 2>&1
 exit: 0
 out-contains: skipped (library): member
-run: sh -c '"$VUNA" build --out "$TMPDIR/ws2" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build >/dev/null 2>&1 && for f in "$TMPDIR/ws1/ws-build"/*.ml "$TMPDIR/ws1/ws-build/build.sh" "$TMPDIR/ws1/ws-build/build-meta.json"; do cmp -s "$f" "$TMPDIR/ws2/ws-build/$(basename "$f")" || exit 1; done'
+run: sh -c '"$VUNA" pack --out "$TMPDIR/ws2" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build >/dev/null 2>&1 && for f in "$TMPDIR/ws1/ws-build"/*.ml "$TMPDIR/ws1/ws-build/build.sh" "$TMPDIR/ws1/ws-build/build-meta.json"; do cmp -s "$f" "$TMPDIR/ws2/ws-build/$(basename "$f")" || exit 1; done'
 exit: 0
 # examples/multi：多包 workspace（根包 + 成员库 + base 路径依赖）的 build/test/fmt/doc 冒烟。
 # 复制到 case 私有目录并重写 vuna-base 绝对路径，避免往仓库工作树写 .output。
 run: rm -rf "$TMPDIR/multi"; cp -R $VUNA_SUITE_ROOT/examples/multi "$TMPDIR/multi"; find "$TMPDIR/multi" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
 exit: 0
-run: "$VUNA" build "$TMPDIR/multi" 2>&1
+run: "$VUNA" pack "$TMPDIR/multi" 2>&1
 exit: 0
 run: "$TMPDIR/multi/.output/bin/multi" 2>&1
 exit: 0
@@ -41,7 +41,7 @@ exit: 0
 run: "$VUNA" check "$TMPDIR/vws" 2>&1
 exit: 0
 out-not-contains: [PKG_
-run: "$VUNA" build --out "$TMPDIR/vws-out" "$TMPDIR/vws" 2>&1
+run: "$VUNA" pack --out "$TMPDIR/vws-out" "$TMPDIR/vws" 2>&1
 exit: 0
 out-contains: skipped (library): wmlib
 run: "$TMPDIR/vws-out/wmapp/bin/wmapp" 2>&1

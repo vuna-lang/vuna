@@ -5,13 +5,13 @@
 #      夹具 $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/01_exec 复制到 $TMPDIR 后构建，避免写仓库工作树。
 run: dst="$TMPDIR/dt-build-pkg"; rm -rf "$dst"; cp -R $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/01_exec "$dst"; rm -rf "$dst/.output"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
 exit: 0
-run: "$VUNA" build "$TMPDIR/dt-build-pkg" 2>&1
+run: "$VUNA" pack "$TMPDIR/dt-build-pkg" 2>&1
 exit: 0
 file-exists: $TMPDIR/dt-build-pkg/.output/bin/dtpkg-exec
 run: "$TMPDIR/dt-build-pkg/.output/bin/dtpkg-exec" 2>&1
 exit: 0
 out-equals-file: $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/01_exec/expected.out
-run: rm -rf "$TMPDIR/dt-build-pkg/.output"; "$VUNA" build --no-compile "$TMPDIR/dt-build-pkg" 2>&1
+run: rm -rf "$TMPDIR/dt-build-pkg/.output"; "$VUNA" pack --no-compile "$TMPDIR/dt-build-pkg" 2>&1
 exit: 0
 file-exists: $TMPDIR/dt-build-pkg/.output/Main.ml
 file-exists: $TMPDIR/dt-build-pkg/.output/build.sh
@@ -19,7 +19,7 @@ file-absent: $TMPDIR/dt-build-pkg/.output/bin
 # 第二次 --no-compile：另换输出目录重建，产物必须逐字节一致
 # （split 串接顺序稳定；产物按规范拓扑序生成）。
 run: sh -c 'cd "$TMPDIR/dt-build-pkg/.output" && sha256sum *.ml build.sh | sort > "$TMPDIR/split-a.sha"'
-run: "$VUNA" build --no-compile --out "$TMPDIR/dt-build-b" "$TMPDIR/dt-build-pkg" 2>&1
+run: "$VUNA" pack --no-compile --out "$TMPDIR/dt-build-b" "$TMPDIR/dt-build-pkg" 2>&1
 exit: 0
 run: sh -c 'cd "$TMPDIR/dt-build-b" && sha256sum *.ml build.sh | sort | diff -u "$TMPDIR/split-a.sha" -'
 exit: 0
@@ -34,7 +34,7 @@ run: "$TMPDIR/dt-split/prog" 2>&1
 exit: 0
 out-equals-file: $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/01_exec/expected.out
 # 库包 build 也必须清晰报错（非崩溃）。
-run: "$VUNA" build $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/02_lib 2>&1
+run: "$VUNA" pack $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_pkg/02_lib 2>&1
 exit: nonzero
 out-contains: library package
 # DT fmt round-trip：自己准备包上下文（相对依赖会因 $TMPDIR 失效，用绝对 $VUNA_BASE）。

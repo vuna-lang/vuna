@@ -58,7 +58,7 @@ fail() {
   exit 1
 }
 
-"$VUNA" build --out "$OUT/out" "$pkg" >"$OUT/build.out" 2>&1 || {
+"$VUNA" pack --out "$OUT/out" "$pkg" >"$OUT/build.out" 2>&1 || {
   cat "$OUT/build.out" >&2
   fail "build failed"
 }

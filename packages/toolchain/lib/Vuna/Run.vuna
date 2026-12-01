@@ -13,7 +13,7 @@
 -- 3. 否则恰好一个可执行成员 → 用它（虚拟根与单成员 workspace 走这条）；
 -- 4. 否则列出候选并 exit 2（不猜）。
 --
--- 构建走 in-process `runCompilerCliFor "vuna" (["build", DIR] ++ 包选择)`（`--no-build`
+-- 构建走 in-process `runCompilerCliFor "vuna" (["pack", DIR] ++ 包选择)`（`--no-build`
 -- 跳过）；执行走 `processRunIn <包目录> <.output/bin/<包名> :: 透传参数>`，子进程退出码
 -- 原样返回。`--target wasm` 用仓库自带的 JS 宿主跑 `<OUT>/main.wasm`
 -- （`wasm-host/run.mjs`，Node/V8；preopen 根 = 包目录），`--target native` 与 ocaml 一样
@@ -348,7 +348,7 @@ runTarget parsed passthrough dir target =
           execTarget prefix (targetNameOf parsed) passthrough target (flagValue parsed "out")
         else
           do
-            buildCode <- runCompilerCliFor "vuna" (append ["build", dir] (append targetArgs (append releaseFlag (append pkgFlag outFlag))))
+            buildCode <- runCompilerCliFor "vuna" (append ["pack", dir] (append targetArgs (append releaseFlag (append pkgFlag outFlag))))
             if buildCode /= 0 then pure buildCode else execTarget prefix (targetNameOf parsed) passthrough target (flagValue parsed "out")
 
 -- | 内部：`--target` 的值，缺省为 `ocaml`。

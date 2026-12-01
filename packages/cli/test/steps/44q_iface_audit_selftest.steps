@@ -20,7 +20,7 @@ out-not-contains: iface-audit-mismatch
 run: sh -c 'rm -rf "$TMPDIR/c49/cache"; TMPDIR="$TMPDIR/c49/cache" "$VUNA" check "$TMPDIR/c49/pkg"'
 exit: 0
 # 构建/编译路径的审计（`subject=compile`）：摘要 codegen 与全量 codegen 逐字节一致。
-run: sh -c 'rm -rf "$TMPDIR/c49/out" "$TMPDIR/c49/cache"; TMPDIR="$TMPDIR/c49/cache" VUNA_IFACE_AUDIT=1 VUNA_LOG=debug "$VUNA" build --no-compile --out "$TMPDIR/c49/out" "$TMPDIR/c49/pkg" 2>&1'
+run: sh -c 'rm -rf "$TMPDIR/c49/out" "$TMPDIR/c49/cache"; TMPDIR="$TMPDIR/c49/cache" VUNA_IFACE_AUDIT=1 VUNA_LOG=debug "$VUNA" pack --no-compile --out "$TMPDIR/c49/out" "$TMPDIR/c49/pkg" 2>&1'
 exit: 0
 out-contains: iface-audit subject=compile
 out-not-contains: iface-audit-mismatch
