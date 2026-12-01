@@ -1,40 +1,80 @@
--- | 引擎：过滤、分桶与结果汇总的纯片段。
+-- | 引擎：选择、执行、汇总与失败聚合的唯一解释器。
 --
--- 执行（lane 分派、host 安装、超时与 bundle 收集）在 vuna 适配层与后续引擎实现里；这里只
--- 提供与执行无关、可单测的选择与调度计算。
+-- 执行口径：case 体的 `TestEnv` 由纯 handler 解释（环境快照 + bundle 累加），因此没有
+-- 隐藏的宿主调用；耗时来自 `ClockOp`，超时按「跑完后判预算」的协作式语义处理（硬超时与
+-- 崩溃隔离属于 `Lane=Process` 的传输层）。结果按输入顺序返回，失败在结果里聚合。
 module Test.Engine where
 
+import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.Nat
 import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Clock as EffClock
+import Base.Effect.Core
+import Test.Bundle
 import Test.Case
+import Test.Env
+import Test.Expect
 import Test.Project
+import Test.Report
 import Test.Schedule
 
--- | 一次运行的选择条件。
+-- | 一次运行的选择条件与执行开关。
 export record EngineOpts where
   -- | 只跑这些 id（空 = 不过滤）。
   optsIds : List String
+  -- | 只跑 id / tag 含这些子串的 case（空 = 不过滤）。
+  optsFilters : List String
   -- | 只跑带这些 tag 的 case（空 = 不过滤）。
   optsTags : List String
-  -- | 并行度（`<= 0` 表示不并行）。
+  -- | 只跑这些 tier（空 = 不过滤）。
+  optsTiers : List String
+  -- | 只跑这些矩阵分类（空 = 不过滤）。
+  optsMatrices : List String
+  -- | 并行度（`<= 0` 表示不并行；调度只在这里用于分桶，执行仍是顺序的）。
   optsJobs : Int
+  -- | 首个失败后把剩余 case 记为 skip。
+  optsFailFast : Bool
+  -- | skip 计为失败（`--strict-skips`）。
+  optsStrictSkips : Bool
 
--- | 内部：并行度（显式投影）。
-jobsOf : EngineOpts -> Int
-jobsOf o = o.optsJobs
-
--- | 内部：项目里的 case（显式投影）。
-casesOf : Project -> List Case
-casesOf p = p.projectCases
-
--- | 默认条件：全跑、并行度 1。
+-- | 默认条件：全跑、顺序执行、skip 不算失败。
 export defaultOpts : EngineOpts
-defaultOpts = EngineOpts [] [] 1
+defaultOpts = EngineOpts [] [] [] [] [] 1 False False
 
--- | 按条件选择 case。
+-- | 按 tier 选择。
+export selectTiers : List String -> Project -> Project
+selectTiers tiers p =
+  if listEmpty tiers then
+    p
+  else
+    { p | projectCases = filter (\c => memName (caseTierOf c) tiers) p.projectCases }
+
+-- | 按矩阵分类选择。
+export selectMatrices : List String -> Project -> Project
+selectMatrices ms p =
+  if listEmpty ms then
+    p
+  else
+    { p | projectCases = filter (\c => memName (caseMatrixOf c) ms) p.projectCases }
+
+-- | 按子串过滤（id 或任一 tag 含子串）。
+export selectFilters : List String -> Project -> Project
+selectFilters pats p =
+  if listEmpty pats then
+    p
+  else
+    { p | projectCases = filter (\c => matchesAny (caseIdOf c) (caseTagsOf c) pats) p.projectCases }
+
+-- | 按条件选择 case（过滤顺序：id → tag → tier → 矩阵 → 子串）。
 export selectProject : EngineOpts -> Project -> Project
-selectProject opts p = (selectTags opts.optsTags (selectIds opts.optsIds p))
+selectProject opts p =
+  selectFilters
+    opts.optsFilters
+    (selectMatrices opts.optsMatrices (selectTiers opts.optsTiers (selectTags opts.optsTags (selectIds opts.optsIds p))))
 
 -- | 把选中的 case 分成 `optsJobs` 个桶（权重暂定 1；耗时表接入后由调用方填 `Job`）。
 export planJobs : EngineOpts -> Project -> List (List Job)
@@ -42,3 +82,157 @@ planJobs opts p =
   let
     selected = selectProject opts p
   in lpt (jobsOf opts) (map (\c => Job c 1) (casesOf selected))
+
+-- | 分片：`i/N`（`0 <= i < N`），按下标取模；union 覆盖全部 case 且每片非空（当 N ≤ 总数）。
+export shard : Int -> Int -> List Case -> List Case
+shard index count cases =
+  if count <= 0 then
+    []
+  else
+    map
+      secondOf
+      (filter (\pair => belongsTo (pairIndex pair) index count) (zip (range 0 (natToInt (length cases))) cases))
+
+-- | 内部：`(下标, case)` 的下标（显式投影）。
+pairIndex : (Int, Case) -> Int
+pairIndex pair = firstOf pair
+
+-- | 内部：下标是否属于第 `index` 片。
+belongsTo : Int -> Int -> Int -> Bool
+belongsTo i index count = if count <= 0 then False else i - i / count * count == index
+
+-- | 执行一个 case：`Broken` / `Skipped` 直接产出终态，`Ready` 跑体并检查超时。
+export runCase : Member n EffClock.ClockOp r => Env -> Case -> Eff r CaseResult
+runCase env c =
+  case c.caseState of
+    Broken msg =>
+      pure
+        (CaseResult c.caseId Failed (addExpectation (expectTrue "discovery" False msg) emptyBundle) 0)
+    Skipped why => pure (CaseResult c.caseId Skipped (addEvent "skip" why emptyBundle) 0)
+    Ready => runReady env c
+
+-- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果。
+runReady : Member n EffClock.ClockOp r => Env -> Case -> Eff r CaseResult
+runReady env c =
+  do
+    start <- EffClock.clockNow
+    bundle <- pure (runBody env c.caseBody)
+    end <- EffClock.clockNow
+    pure
+      (applyTimeout (timeoutOf c) (CaseResult c.caseId (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)))
+
+-- | 跑完后的超时判定：预算 `<= 0` 或未超时原样返回；超时把结果记成失败并附原因。
+export applyTimeout : Int -> CaseResult -> CaseResult
+applyTimeout budget r =
+  if budget <= 0 || resultMsOf r <= budget * 1000 then
+    r
+  else
+    { r
+      | resultStatus = Failed,
+      resultBundle =
+        addExpectation
+          (expectTrue "timeout" False "case took ${strFromInt (resultMsOf r)}ms, over ${strFromInt budget}s budget")
+          r.resultBundle
+    }
+
+-- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
+export runProject : Member n EffClock.ClockOp r => EngineOpts -> Env -> Project -> Eff r (List CaseResult)
+runProject opts env p = runCases opts env (casesOf (selectProject opts p)) []
+
+-- | 内部：顺序执行递归体。
+runCases : Member n EffClock.ClockOp r => EngineOpts -> Env -> List Case -> List CaseResult -> Eff r (List CaseResult)
+runCases opts env [] acc = pure (reverse acc)
+runCases opts env (c :: rest) acc =
+  if opts.optsFailFast && anyFailedResult acc then
+    runCases opts env rest (CaseResult c.caseId Skipped (addEvent "skip" "fail-fast" emptyBundle) 0 :: acc)
+  else
+    do
+      r <- runCase env c
+      runCases opts env rest (r :: acc)
+
+-- | 内部：已收集结果里是否有失败。
+anyFailedResult : List CaseResult -> Bool
+anyFailedResult [] = False
+anyFailedResult (r :: rest) = if isFailure (statusOfResult r) then True else anyFailedResult rest
+
+-- | 退出码：失败（以及 `--strict-skips` 下的 skip）非零。
+export exitCode : EngineOpts -> List CaseResult -> Int
+exitCode opts results =
+  let
+    s = summarize results
+  in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
+
+-- | 执行 case 体：纯 handler 解释 `TestEnv`，返回累积的 bundle。
+runBody : Env -> Eff [TestEnv] Unit -> Bundle
+runBody env body =
+  let
+    handled = handleCore (Named "default" TestEnv) "test" "default" testRet testOpH body
+    run = runPure handled
+  in firstOf (run env emptyBundle)
+
+-- | 内部：handler 的正常返回：保留环境与 bundle，返回单元。
+testRet : Unit -> Env -> Bundle -> (Bundle, Unit)
+testRet u _ b = (b, u)
+
+-- | 内部：`TestEnv` 的 op 解释；状态是 `(env, bundle)` 经续延传递。
+testOpH : (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Env -> Bundle -> (Bundle, Unit)) -> Env -> Bundle -> (Bundle, Unit)
+testOpH i AskEnv k = \env, b => k env env b
+testOpH i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
+testOpH i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
+
+-- | 内部：项目的 case 列表（显式投影）。
+casesOf : Project -> List Case
+casesOf p = p.projectCases
+
+-- | 内部：并行度（显式投影）。
+jobsOf : EngineOpts -> Int
+jobsOf o = o.optsJobs
+
+-- | 内部：case id（显式投影）。
+caseIdOf : Case -> String
+caseIdOf c = c.caseId
+
+-- | 内部：case tag 表（显式投影）。
+caseTagsOf : Case -> List String
+caseTagsOf c = c.caseMeta.metaTags
+
+-- | 内部：case tier（显式投影）。
+caseTierOf : Case -> String
+caseTierOf c = c.caseMeta.metaTier
+
+-- | 内部：case 矩阵分类（显式投影）。
+caseMatrixOf : Case -> String
+caseMatrixOf c = c.caseMeta.metaMatrix
+
+-- | 内部：case 超时预算（显式投影）。
+timeoutOf : Case -> Int
+timeoutOf c = c.caseMeta.metaTimeoutSecs
+
+-- | 内部：结果状态（显式投影）。
+statusOfResult : CaseResult -> Status
+statusOfResult r = r.resultStatus
+
+-- | 内部：结果耗时（显式投影）。
+resultMsOf : CaseResult -> Int
+resultMsOf r = r.resultMs
+
+-- | 内部：列表是否为空。
+listEmpty : List a -> Bool
+listEmpty [] = True
+listEmpty _ = False
+
+-- | 内部：任一 tag 命中。
+hasAnyTag : List String -> List String -> Bool
+hasAnyTag [] _ = False
+hasAnyTag (t :: rest) tags = if memName t tags then True else hasAnyTag rest tags
+
+-- | 内部：id 或 tag 命中任一子串。
+matchesAny : String -> List String -> List String -> Bool
+matchesAny id tags [] = False
+matchesAny id tags (pat :: rest) =
+  if contains pat id then True else if anyContains pat tags then True else matchesAny id tags rest
+
+-- | 内部：任一 tag 含子串。
+anyContains : String -> List String -> Bool
+anyContains _ [] = False
+anyContains pat (t :: rest) = if contains pat t then True else anyContains pat rest

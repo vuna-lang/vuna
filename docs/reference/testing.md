@@ -17,6 +17,9 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   入口仍由工具链的 `Vuna.Cli.testArgs` 分派；
 - 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect / Fixture /
   Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
+  `Test.Engine` 是唯一解释器：`TestEnv` 由纯 handler 解释（环境快照 + bundle 累加），提供
+  id/tag/tier/矩阵/子串过滤、`i/N` 分片、顺序执行与失败聚合；报告有 pretty / JSONL / JUnit /
+  `--list` 渲染，超时按「跑完后判预算」的协作式语义处理。
 
 ```console
 vuna dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
