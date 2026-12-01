@@ -1233,8 +1233,13 @@ unusedImportWarnings modules imports decls sourceDecls reexports =
     )
 
 -- | 当前检查单元里所有 import 的可见闭包里声明过的 fixity 运算符（去重前的集合源）。
+--
+--   并集只需**一次**闭包 DFS：`fixityClosureModules` 对 import 列表的闭包就是逐个 import
+--   闭包的并（单调），逐个 import 各走一遍等于把同一张图扫 N 遍（304 模块的编译器上实测
+--   0.95 s）。
 visibleFixityOps : List Module -> List Import -> List String
-visibleFixityOps modules imports = concatMap (\imp => importFixityOps modules imp) imports
+visibleFixityOps modules imports =
+  concatMap (\m => fixityOpsOf (moduleFixitiesOf m)) (fixityClosureModules modules imports)
 
 -- | 单个 import 能带进作用域的 fixity 运算符：它的闭包里所有模块自己声明过的运算符。
 -- 与重排用的是同一条可见性规则（import 闭包），不再只看直接模块。
