@@ -2,6 +2,7 @@
 # 105e) native 后端：尾调用、闭包与标量代码生成。
 #     尾位置内联、自递归循环、高阶参数特化、闭包静态化、范围信息、浮点树与标量内联。
 # 9ab) 尾调用：互递归（even/odd）400 万层在默认 8 MiB 栈上跑完（不尾调用会栈溢出）。
+# requires: cc
 run: sh -c 'd="$TMPDIR/tcomutual"; mkdir -p "$d/app"; printf "[package]\nname = \"tcomutual\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "even : Int -> Bool\neven n = if n <= 0 then True else odd (n - 1)\n\nodd : Int -> Bool\nodd n = if n <= 0 then False else even (n - 1)\n\nmain : Int\nmain = if even 4000000 then 1 else 0\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/tcomutual-out" "$d"'
 exit: 0
 run: "$TMPDIR/tcomutual-out/bin/tcomutual" 2>&1

@@ -7,6 +7,12 @@
 # convert（cpuprofile/folded/speedscope）与 render 的确定性；summarize --json / --baseline；
 # 非 OCaml 后端：叶子原语 no-op 桩；wasm / native 的 obsSpan 直接应用 thunk 并返回值。
 
+# requires: readelf
+# requires: node
+# requires: wasm-tools
+# requires: wasm-opt
+# requires: cc
+# requires-env: VUNA_OBS_PKG
 run: command -v readelf
 exit: 0
 

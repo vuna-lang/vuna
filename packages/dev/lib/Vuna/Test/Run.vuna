@@ -1455,6 +1455,86 @@ data StepsParse : Type where
   -- | 解析失败，给错误消息。
   SpErr : String -> StepsParse
 
+-- ---------------------------------------------------------------
+-- case 级环境需求（`# requires:` / `# requires-env:`）
+-- ---------------------------------------------------------------
+-- 一个 steps 文件依赖的外部工具与环境变量写在注释行里声明；缺任何一项时整条 case 记
+-- `skip`（带原因），而不是让后续步报 127 或断言空输出。e2e 的工具集（`nix/build/common.nix`
+-- 的 `e2eTools`）提供 CI 需要的全部依赖，所以 `--strict-skips` 在 CI 上不会静默放过覆盖：
+-- 缺工具只影响本地读数。
+-- | 一个 case 的环境需求。
+record StepRequires where
+  -- | 必须在 `PATH` 上的命令。
+  srTools : List String
+  -- | 必须非空的环境变量。
+  srEnv : List String
+
+-- | 内部：空需求。
+emptyRequires : StepRequires
+emptyRequires = StepRequires [] []
+
+-- | 内部：`# requires:` 行的正文 → 词表（逗号分隔，去空白与空项）。
+splitRequires : String -> List String
+splitRequires raw = filter (\x => x /= "") (map trim (split "," raw))
+
+-- | 内部：扫描全文累积需求行；同名字段多次声明按文件顺序累加。
+requiresOf : List String -> StepRequires -> StepRequires
+requiresOf [] acc = acc
+requiresOf (line :: rest) acc =
+  let
+    t = trim line
+    n = byteLength t
+  in if startsWith "# requires-env:" t then
+    let
+      extra = splitRequires (trim (substring 16 (n - 16) t))
+    in requiresOf rest (StepRequires acc.srTools (append acc.srEnv extra))
+  else if startsWith "# requires:" t then
+    let
+      extra = splitRequires (trim (substring 12 (n - 12) t))
+    in requiresOf rest (StepRequires (append acc.srTools extra) acc.srEnv)
+  else
+    requiresOf rest acc
+
+-- | 内部：`command -v` 探针；工具不在 `PATH` 上时给 True。
+toolMissing : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Eff r Bool
+toolMissing env tool =
+  do
+    r <-
+      runCmdMerged
+        env
+        "probe-${safeName tool}"
+        "/"
+        60
+        ["sh", "-c", "command -v ${tool} >/dev/null 2>&1"]
+    pure (r.cmdCode /= 0)
+
+-- | 内部：环境变量未设置（或为空串）时给 True。
+varMissing : Member nEnv EnvOp r => String -> Eff r Bool
+varMissing name = fmap (\v => v == "") (envVar name)
+
+-- | 解析 steps 文本里的环境需求：`(必须在 PATH 上的命令, 必须非空的环境变量)`。
+-- 纯函数，单测入口；执行路径用 [missingRequires] 把它变成 skip。
+export caseRequiresOf : String -> (List String, List String)
+caseRequiresOf text =
+  let
+    req = requiresOf (linesOf text) emptyRequires
+  in (req.srTools, req.srEnv)
+
+-- | 内部：逐项探针，返回人类可读的缺失项（空列表 = 需求满足）。
+missingRequires : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> StepRequires -> Eff r (List String)
+missingRequires env req =
+  do
+    tools <- filterEff (toolMissing env) req.srTools
+    vars <- filterEff varMissing req.srEnv
+    pure (append (map (\t => "missing tool `${t}`") tools) (map (\v => "missing env `${v}`") vars))
+
+-- | 内部：环境需求不满足时整条 case 记 `skip`；原因进消息列表（`--strict-skips` 下算失败）。
+finishSkip : Member nClock ClockOp r => String -> Int -> List String -> Eff r CaseResult
+finishSkip id start missing =
+  do
+    now <- clockNow
+    pure (CaseResult id "skip" 0 0 0 ((now - start) / 1000) (map (\m => "skip: ${m}") missing))
+
 -- | 内部：空行或 `#` 注释行。
 isBlankOrComment : String -> Bool
 isBlankOrComment line =
@@ -1943,7 +2023,8 @@ stepsTmpDir env c = "${env.envTmp}/c-${strOfInt (hashTextStrong c.caseId)}"
 
 -- | 执行一个 `*.steps` case：建 case 私有临时根、解析文件、逐组跑步骤，最后要求至少有一条
 -- `run:` / `read:`。文件里出现 `store-isolated` 时该 case 用私有对象库。
-stepsCase : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> Case -> String -> Eff r CaseResult
+-- 文件头声明的 `# requires:` / `# requires-env:` 不满足时整条 case 记 `skip`。
+stepsCase : Member nFs FsOp r, Member nEnv EnvOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> Case -> String -> Eff r CaseResult
 stepsCase env c path =
   let
     caseTmp = stepsTmpDir env c
@@ -1952,18 +2033,23 @@ stepsCase env c path =
     _ <- ensureDirPath caseTmp
     hasPath <- pathExistsFile path
     text <- if hasPath then fsReadFile path else pure ""
-    -- 文件里出现 `store-isolated` 标记：该 case 断言缓存布局/GC/冷命中，必须用私有 store；
-    -- 其余 steps 默认与 suite 共用对象库。
-    let
-      isolated = contains "store-isolated" text
-    in case parseStepsV2 text of
-      SpErr msg => finishCase c.caseId start [Assertion "steps" False "parse error in ${path}: ${msg}"]
-      SpOk groups =>
-        do
-          assertions <- concatMapEff (stepGroupAsserts env caseTmp c.caseTimeout isolated) groups
-          let
-            hasWork = countStepGroups groups > 0
-          in finishCase c.caseId start (Assertion "steps" hasWork "no run:/read: directive in ${path}" :: assertions)
+    missing <- missingRequires env (requiresOf (linesOf text) emptyRequires)
+    if listLength missing > 0 then
+      finishSkip c.caseId start missing
+    else
+      do
+        -- 文件里出现 `store-isolated` 标记：该 case 断言缓存布局/GC/冷命中，必须用私有 store；
+        -- 其余 steps 默认与 suite 共用对象库。
+        let
+          isolated = contains "store-isolated" text
+        in case parseStepsV2 text of
+          SpErr msg => finishCase c.caseId start [Assertion "steps" False "parse error in ${path}: ${msg}"]
+          SpOk groups =>
+            do
+              assertions <- concatMapEff (stepGroupAsserts env caseTmp c.caseTimeout isolated) groups
+              let
+                hasWork = countStepGroups groups > 0
+              in finishCase c.caseId start (Assertion "steps" hasWork "no run:/read: directive in ${path}" :: assertions)
 
 -- | 执行一个 seed 用例：用 seed 编译器（`env.envSeed`）编译源码、跑 `build.sh`、执行产物，
 -- 再把输出与期望文本逐字比对。编译前清空输出目录与私有接口目录。
@@ -2182,12 +2268,16 @@ caseIdOf c = c.caseId
 printLine : Member nConsole ConsoleOp r => String -> Eff r Int
 printLine s = fmap natToInt (consolePrint "${s}\n")
 
--- | 内部：一行状态文本：`ok  ` / `FAIL` + case id + 耗时（`cached` 单独标注；非 verbose
--- 时省略耗时）。
+-- | 内部：一行状态文本：`ok  ` / `FAIL` / `skip` + case id + 耗时（`cached` 单独标注；
+-- 非 verbose 时省略耗时）。
 statusLine : Bool -> CaseResult -> String
 statusLine verbose r =
   let
-    tag = if r.resStatus == "fail" then "FAIL" else "ok  "
+    tag =
+      case r.resStatus of
+        "fail" => "FAIL"
+        "skip" => "skip"
+        _ => "ok  "
     timing =
       if r.resStatus == "cached" then
         " (cached)"
@@ -2229,7 +2319,7 @@ isSkipped r = r.resStatus == "skip"
 isAllowed : CaseResult -> Bool
 isAllowed r = r.resStatus == "allow"
 
--- | 汇总一行：全通过时给 checks 总数，否则给 checks 数 + 失败 case 列表。
+-- | 汇总一行：全通过时给 checks 总数（有跳过时补一句），否则给 checks 数 + 失败 case 列表。
 summarize : List CaseResult -> String
 summarize results =
   let
@@ -2237,8 +2327,10 @@ summarize results =
     failed = sumInts (map resFailOf results)
     bad = filter isFailed results
     badCases = listLength bad
+    skips = listLength (filter isSkipped results)
+    skipNote = if skips == 0 then "" else " (${strOfInt skips} skipped)"
   in if failed == 0 && badCases == 0 then
-    "vuna tests passed (${strOfInt checks} checks)"
+    "vuna tests passed (${strOfInt checks} checks)${skipNote}"
   else
     "${strOfInt checks} checks, ${strOfInt badCases} failed case(s): ${join ", " (map resIdOf bad)}"
 
@@ -2441,9 +2533,9 @@ nthBin : Int -> List (List (Int, Case)) -> List (Int, Case)
 nthBin _ [] = []
 nthBin n (b :: rest) = if n <= 0 then b else nthBin (n - 1) rest
 
--- | 内部：是否参与写耗时表（非 `cached` 且有正耗时）。
+-- | 内部：是否参与写耗时表（非 `cached` / `skip` 且有正耗时）。
 isCostRow : CaseResult -> Bool
-isCostRow r = r.resStatus /= "cached" && r.resMs > 0
+isCostRow r = r.resStatus /= "cached" && r.resStatus /= "skip" && r.resMs > 0
 
 -- | 内部：把本次实测耗时**合并**写回耗时表（同 id 覆盖、其余保留）；没有可写的行时不动文件，
 -- 返回写入字节数。
@@ -3014,11 +3106,12 @@ takeFirst n xs =
       [] => []
       x :: rest => x :: takeFirst (n - 1) rest
 
--- 文件型夹具 = 顶层 `*.vuna`（跳过 `_` 辅助模块）；目录型夹具 = 每个子目录的 entry。
+-- 文件型夹具 = 顶层 `*.vuna`（跳过 `_` 辅助模块与 `.` 开头的隐藏项——包状态目录
+-- `.vuna` 同样以 `.vuna` 结尾，算成夹具会报孤儿）。
 -- section 专属目录（dt_pkg / dt_ad_hoc 等）不在 family 里，不参与精确审计。
 -- | 内部：是否算 family 的顶层夹具文件。
 isFixtureFile : String -> Bool
-isFixtureFile name = endsWith ".vuna" name && not (startsWith "_" name)
+isFixtureFile name = endsWith ".vuna" name && not (startsWith "_" name) && not (startsWith "." name)
 
 -- | 内部：文件型夹具的相对路径。
 fixtureTopOf : String -> String -> List String

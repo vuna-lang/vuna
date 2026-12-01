@@ -163,10 +163,16 @@ end:
 | `file-exists:` / `file-absent:` | 路径存在 / 不存在 |
 | `file-contains:` | 文件存在且包含片段：`<path> <fragment>` 在首个空格处切分（路径不能含空格） |
 | `for-each:` … `end:` | 按 shell 词列表（可 glob）逐项重复块内步骤；`{item}` = 匹配项（去尾 `/`）、`{name}` = basename、`{stem}` = 去掉结尾 `.vuna` 的匹配项；匹配为空 = 显式失败；不支持嵌套 |
+| `# requires: a, b` | 文件头声明：整条 case 需要 `PATH` 上的命令 a、b；缺任一项时记 `skip`（原因写进结果） |
+| `# requires-env: NAME` | 同上，环境变量必须非空；与 `# requires:` 一起判，缺任一项整条 case `skip` |
 
 路径解析：`$TMPDIR` 展开成该 case 的私有临时根；相对路径按 suite 的 test 根解析（当前写
 `corpus/...`，不是 `test/corpus/...`）。每步额外断言没有被 timeout（超时取 case/family
 `timeout`），解析错误（未闭合 loop、指令出现在任何步骤之前等）让 case 显式失败。
+
+环境需求只在 runner 侧探针（`command -v` / 环境变量非空），不写进 case 断言：本地缺
+`node` / `wasm-tools` / `wasm-opt` 这类外部工具时该 case 记 skip 而不是失败；CI 的 e2e 工具集
+（`nix/build/common.nix` 的 `e2eTools`）提供全部依赖，`--strict-skips` 于是不会让覆盖面静默缩小。
 
 断言走统一计数器，失败信息带步骤与 item 名。
 
@@ -280,7 +286,7 @@ vuna dev suite --all --watch          # 改文件后自动重跑
 vuna dev suite --all --audit          # 孤儿 fixture 审计
 vuna dev suite --all --timings        # 最慢 10 个 case
 vuna dev suite --all --shard 0/4      # 只跑按耗时均衡切出的第 0 片（CI 并行）
-vuna dev suite --all --strict-skips   # fail-fast 产生的 skip 也算失败
+vuna dev suite --all --strict-skips   # 任何 skip（fail-fast / 环境需求缺失）都算失败
 vuna dev suite --all --cache-dir DIR   # 覆盖测试对象库与构建桶根
 ```
 
@@ -297,13 +303,15 @@ vuna dev suite --all --cache-dir DIR   # 覆盖测试对象库与构建桶根
   `nix/checks/data/diag-coverage.min`）；`nix/checks/lib/diag-style.sh` 查消息列文案规范（句号/大小写/空白/占位符，例外在 `nix/checks/data/diag-style-allow.txt`）；LSP quick fix 集成在 `corpus/lsp/quickfix.sh`。
 - `--watch`：首次跑完后每 500ms 比较 suite/corpus/工具链源码 mtime，变化即重跑。
 - `--cache-dir DIR`：覆盖 `.local/test-cache`（构建桶 / last-failed）。
-- `--strict-skips`：`--fail-fast` 跳过的 case 计为失败（CI 使用）。
+- `--strict-skips`：任何 `skip` 计为失败（`--fail-fast` 跳过与 `# requires:` / `# requires-env:`
+  缺失都算；CI 使用）。
 - `--audit`：扫描 suite 的 test 根下 `corpus/`（当前 `packages/*/test/corpus`）的 `.vuna`，未被 family case 或 steps 文件文本引用的夹具列出
   并 exit 1；`corpus/codegen` 是 metrics 固定输入，显式排除。
 
 family discovery 对目录里每个夹具要求一个期望文件（阶段限定后缀或兼容裸后缀；目录型是
 `expected.*`）；缺期望文件或矛盾组合生成 `CBroken` case 并失败（防改名/放错目录静默
-漏跑）。
+漏跑）。以 `.` 开头的隐藏项不算夹具：包状态目录 `.vuna` 同样以 `.vuna` 结尾，漏掉这条
+规则会在下次 discovery 里报 `__missing__`，也会让孤儿审计误报。
 
 **默认护栏**（不依赖 `--audit` 手动开关，跑 suite 就生效）：
 

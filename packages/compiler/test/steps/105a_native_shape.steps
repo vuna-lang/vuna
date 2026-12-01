@@ -8,6 +8,7 @@
 #     每个 native 构建带 `timeout`：后端挂死时快速失败，而不是吃满 case 预算。
 
 # 0) 工具链探针：缺 cc 时给出明确失败，而不是让后续链接报 127。
+# requires: cc
 run: command -v cc
 exit: 0
 

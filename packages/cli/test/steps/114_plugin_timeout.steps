@@ -2,6 +2,7 @@
 #      `0` 关闭超时；超时值允许小数，`0.001` 保证小包的原生 codegen 也会被截断），
 #      以及路由层被 kill 时插件子进程必须一起退出（issue #36）。
 
+# requires: cc
 run: sh -c 'd="$TMPDIR/pt/pkg"; mkdir -p "$d/app"; printf "[package]\nname = \"pt\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "main : Int\nmain = 1\n" > "$d/app/Main.vuna"'
 exit: 0
 
