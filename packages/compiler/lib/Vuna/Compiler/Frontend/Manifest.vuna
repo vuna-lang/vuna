@@ -1,17 +1,17 @@
 module Vuna.Compiler.Frontend.Manifest where
 
 -- Vuna.Compiler.Frontend.Manifest：vuna.toml 的语义模型（包管理基础件）。
--- 表约定：
---   [package]     name（包目录必填；workspace 根可省略形成虚拟根）/ implicit-prelude（可选，默认 true）
---   [workspace]   members = ["stdlib", "app"]（可选）
---   [export]      modules = ["Base.Data.List"]（可选；值必须是字符串数组）
---   [diagnostics] format / warnings / max-errors / lang / deny-warnings（可选）
---   [dependencies] 两种等价写法（可混用，但同一别名只能一种）：
---       greet = "../greet"                                  -- 字符串 = path 简写
---       greet = { path = "../greet", hash = "sha256:..." }  -- 内联表
---       [dependencies.greet]                                -- 子表
---       path = "../greet"
---       hash = "sha256:..."
+--
+-- 简单字段（section / key / 值类型）的真源是本文件的 `manifestSchema`；白名单判定、
+-- 取值与依赖来源表的写入都查这一张表，改字段只需要改表里的一行。`[dependencies]`
+-- 简写、`[layers]` 与 `[lint]` 各有自己的函数处理，不在表里。
+--
+-- `[dependencies]` 两种等价写法（可混用，但同一别名只能一种）：
+--     greet = "../greet"                                  -- 字符串 = path 简写
+--     greet = { path = "../greet", hash = "sha256:..." }  -- 内联表
+--     [dependencies.greet]                                -- 子表
+--     path = "../greet"
+--     hash = "sha256:..."
 --
 -- 摘要规则（D12）：`path` 依赖是**可变输入**，不写摘要（工作树共变；新鲜度由
 -- iface 的 miDepHashes 链判定）；`git`（必须带 `rev`）与 `url` 是不可变源，必须带
@@ -87,6 +87,60 @@ export record Manifest(..) where
   -- | `[layers]`：层依赖约束（层 = 模块前缀；值 = 该层允许直接依赖的层）。
   manifestLayers : List Layer
 
+-- ---------------------------------------------------------------- schema
+-- vuna.toml 字段的真源：
+--   * 简单字段（section / key / 值类型）只在 `manifestSchema` 里声明一次：白名单判定
+--     （`checkOneEntry`）与取值（`readField` → `stringField` 等）都查这张表；
+--   * 依赖表的来源键只在 `manifestSchema` 里声明一次：白名单（`checkOneEntry`）与
+--     `DepAcc` 写入（`applyDepEntry`）都查同一行；
+--   * `[dependencies]` / `[layers]` / `[lint]` 等段的行为各自集中在对应函数里。
+data FieldKind : Type where
+  FkString : FieldKind
+  FkStringList : FieldKind
+  FkInt : FieldKind
+  FkBool : FieldKind
+
+data FieldValue : Type where
+  FvString : String -> FieldValue
+  FvStringList : List String -> FieldValue
+  FvInt : Int -> FieldValue
+  FvBool : Bool -> FieldValue
+
+record Field where
+  fieldSection : List String
+  fieldKey : String
+  fieldKind : FieldKind
+
+-- | 依赖表的来源键 + 写进 `DepAcc` 的动作（值统一按字符串读，见 `applyDepEntry`）。
+record DepSourceField where
+  depSourceFieldKey : String
+  depSourceFieldSet : String -> DepAcc -> DepAcc
+
+record ManifestSchema where
+  schemaFields : List Field
+  schemaDepKeys : List DepSourceField
+
+manifestSchema : ManifestSchema
+manifestSchema =
+  ManifestSchema
+    [Field ["package"] "name" FkString, Field ["package"] "implicit-prelude" FkBool, Field ["workspace"] "members" FkStringList, Field ["export"] "modules" FkStringList, Field ["diagnostics"] "format" FkString, Field ["diagnostics"] "warnings" FkBool, Field ["diagnostics"] "max-errors" FkInt, Field ["diagnostics"] "lang" FkString, Field ["diagnostics"] "deny-warnings" FkBool, Field ["registry"] "index" FkString]
+    [DepSourceField "path" setAccPath, DepSourceField "git" setAccGit, DepSourceField "rev" setAccRev, DepSourceField "url" setAccUrl, DepSourceField "hash" setAccHash, DepSourceField "identity" setAccIdentity]
+
+-- | 按 section + key 查简单字段（section 必须整段相等）。
+lookupFieldIn : List String -> String -> List Field -> Maybe Field
+lookupFieldIn section key [] = Nothing
+lookupFieldIn section key (f :: rest) =
+  if sameSection f.fieldSection section && f.fieldKey == key then
+    Just f
+  else
+    lookupFieldIn section key rest
+
+-- | 按 key 查依赖来源字段。
+lookupDepSourceField : String -> List DepSourceField -> Maybe DepSourceField
+lookupDepSourceField key [] = Nothing
+lookupDepSourceField key (f :: rest) =
+  if f.depSourceFieldKey == key then Just f else lookupDepSourceField key rest
+
 -- 依赖表的累积状态（字符串简写单独收集，见 collectDependencies）。
 record DepAcc where
   depAccAlias : String
@@ -134,15 +188,15 @@ fieldLoc path section key entries =
     Just line => if path == "" then "line ${line}: " else "${path}:${line}: "
     Nothing => if path == "" then "" else "${path}: "
 
-stringField : String -> List String -> String -> List TomlEntry -> Check (Maybe String)
-stringField path section key entries =
+rawStringField : String -> List String -> String -> List TomlEntry -> Check (Maybe String)
+rawStringField path section key entries =
   case lookupEntry section key entries of
     Nothing => OkC Nothing
     Just (TStr s) => OkC (Just s)
     Just value => pkgAt1 path (fieldLine path section key entries) (ExpectedString key) key
 
-stringListField : String -> List String -> String -> List TomlEntry -> Check (Maybe (List String))
-stringListField path section key entries =
+rawStringListField : String -> List String -> String -> List TomlEntry -> Check (Maybe (List String))
+rawStringListField path section key entries =
   case lookupEntry section key entries of
     Nothing => OkC Nothing
     Just (TArray xs) =>
@@ -151,20 +205,67 @@ stringListField path section key entries =
         Just ys => OkC (Just ys)
     Just value => pkgAt1 path (fieldLine path section key entries) (ExpectedStringArray key) key
 
--- | 读 `[section] key` 的布尔值：缺省返回 `Nothing`，类型不符报带位置的行号错误。
-intField : String -> List String -> String -> List TomlEntry -> Check (Maybe Int)
-intField path section key entries =
+rawIntField : String -> List String -> String -> List TomlEntry -> Check (Maybe Int)
+rawIntField path section key entries =
   case lookupEntry section key entries of
     Nothing => OkC Nothing
     Just (TInt n) => OkC (Just n)
     Just value => pkgAt1 path (fieldLine path section key entries) (ExpectedInt key) key
 
-boolField : String -> List String -> String -> List TomlEntry -> Check (Maybe Bool)
-boolField path section key entries =
+rawBoolField : String -> List String -> String -> List TomlEntry -> Check (Maybe Bool)
+rawBoolField path section key entries =
   case lookupEntry section key entries of
     Nothing => OkC Nothing
     Just (TBool b) => OkC (Just b)
     Just value => pkgAt1 path (fieldLine path section key entries) (ExpectedBool key) key
+
+-- | 按 `manifestSchema` 里声明的值类型读 `[section] key`：缺省 / 类型不符都原样透传
+-- 对应 kind 的错误码（`ExpectedString` 等），调用方只拿得到 `FieldValue`。
+readField : String -> List String -> String -> List TomlEntry -> Check (Maybe FieldValue)
+readField path section key entries =
+  case lookupFieldIn section key manifestSchema.schemaFields of
+    Just f =>
+      case f.fieldKind of
+        FkString => bind (rawStringField path section key entries) (\v => OkC (fmap FvString v))
+        FkStringList =>
+          bind (rawStringListField path section key entries) (\v => OkC (fmap FvStringList v))
+        FkInt => bind (rawIntField path section key entries) (\v => OkC (fmap FvInt v))
+        FkBool => bind (rawBoolField path section key entries) (\v => OkC (fmap FvBool v))
+    Nothing =>
+      icInternal "manifest field ${joinDots (append section [key])} is not in the schema table"
+
+fvString : FieldValue -> Maybe String
+fvString (FvString s) = Just s
+fvString _ = Nothing
+
+fvStringList : FieldValue -> Maybe (List String)
+fvStringList (FvStringList xs) = Just xs
+fvStringList _ = Nothing
+
+fvInt : FieldValue -> Maybe Int
+fvInt (FvInt n) = Just n
+fvInt _ = Nothing
+
+fvBool : FieldValue -> Maybe Bool
+fvBool (FvBool b) = Just b
+fvBool _ = Nothing
+
+stringField : String -> List String -> String -> List TomlEntry -> Check (Maybe String)
+stringField path section key entries =
+  bind (readField path section key entries) (\v => OkC (maybe Nothing fvString v))
+
+stringListField : String -> List String -> String -> List TomlEntry -> Check (Maybe (List String))
+stringListField path section key entries =
+  bind (readField path section key entries) (\v => OkC (maybe Nothing fvStringList v))
+
+-- | 读 `[section] key` 的整数：缺省返回 `Nothing`，类型不符报带位置的行号错误。
+intField : String -> List String -> String -> List TomlEntry -> Check (Maybe Int)
+intField path section key entries =
+  bind (readField path section key entries) (\v => OkC (maybe Nothing fvInt v))
+
+boolField : String -> List String -> String -> List TomlEntry -> Check (Maybe Bool)
+boolField path section key entries =
+  bind (readField path section key entries) (\v => OkC (maybe Nothing fvBool v))
 
 orEmptyList : Maybe (List a) -> List a
 orEmptyList Nothing = []
@@ -271,29 +372,40 @@ depAliasOfSection : List String -> String
 depAliasOfSection [first, second] = second
 depAliasOfSection _ = ""
 
-isDepSourceKey : String -> Bool
-isDepSourceKey key =
-  key
-    == "path" || key == "git" || key == "rev" || key == "url" || key == "hash" || key == "identity"
+-- | 某个 section 是否在 `manifestSchema` 里声明过简单字段。
+schemaSectionKnown : List String -> Bool
+schemaSectionKnown section = sectionHasField section manifestSchema.schemaFields
+
+sectionHasField : List String -> List Field -> Bool
+sectionHasField section [] = False
+sectionHasField section (f :: rest) =
+  sameSection f.fieldSection section || sectionHasField section rest
 
 -- 只接受约定表；未知表 / 未知 key 报带行号的错误（防止字段拼写错误被静默忽略）。
 checkOneEntry : String -> TomlEntry -> Check Int
 checkOneEntry path (TomlEntry section key value line) =
   if sameSection section [] then
     pkgAt1 path line (UnexpectedTopLevelKey key) key
-  else if sameSection section ["package"] then
-    if key == "name" || key == "implicit-prelude" then OkC 0 else pkgAt2 path line (UnknownKey key "package") key "package"
-  else if sameSection section ["workspace"] then
-    if key == "members" then OkC 0 else pkgAt2 path line (UnknownKey key "workspace") key "workspace"
-  else if sameSection section ["export"] then
-    if key == "modules" then OkC 0 else pkgAt2 path line (UnknownKey key "export") key "export"
-  else if sameSection section ["diagnostics"] then
-    if key == "format" || key == "warnings" || key == "max-errors" || key == "lang" || key == "deny-warnings" then OkC 0 else pkgAt2 path line (UnknownKey key "diagnostics") key "diagnostics"
   else if sameSection section ["layers"] then
     case value of
       TArray _ => OkC 0
       _ => pkgAt1 path line (ExpectedStringArray key) key
-  else if isLayersSection section then pkgAt1 path line (LayerKeyMustBeQuoted (joinDots (append section [key]))) (joinDots (append section [key])) else if sameSection section ["dependencies"] then OkC 0 else if sameSection section ["registry"] then if key == "index" then OkC 0 else pkgAt2 path line (UnknownKey key "registry") key "registry" else if isDepTableSection section then if isDepSourceKey key then OkC 0 else pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section) else if isLintSection section then OkC 0 else pkgAt1 path line (UnknownSection (joinDots section)) (joinDots section)
+  else if isLayersSection section then
+    pkgAt1 path line (LayerKeyMustBeQuoted (joinDots (append section [key]))) (joinDots (append section [key]))
+  else if isDepTableSection section then
+    case lookupDepSourceField key manifestSchema.schemaDepKeys of
+      Just _ => OkC 0
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
+  else if sameSection section ["dependencies"] then
+    OkC 0
+  else if isLintSection section then
+    OkC 0
+  else if schemaSectionKnown section then
+    case lookupFieldIn section key manifestSchema.schemaFields of
+      Just _ => OkC 0
+      Nothing => pkgAt2 path line (UnknownKey key (joinDots section)) key (joinDots section)
+  else
+    pkgAt1 path line (UnknownSection (joinDots section)) (joinDots section)
 
 checkEntries : String -> List TomlEntry -> Check Int
 checkEntries path [] = OkC 0
@@ -338,36 +450,18 @@ stringValueOf : String -> String -> TomlValue -> Int -> Check String
 stringValueOf path key (TStr s) line = OkC s
 stringValueOf path key _ line = pkgAt1 path line (ExpectedString key) key
 
--- | 把一条依赖表字段写进累积状态（未知 key 已由 checkOneEntry 拒绝）。
+-- | 把一条依赖表字段写进累积状态；来源键来自 `manifestSchema.schemaDepKeys`
+-- （未知 key 已由 checkOneEntry 拒绝）。
 applyDepEntry : String -> String -> String -> TomlValue -> Int -> List DepAcc -> Check (List DepAcc)
 applyDepEntry path alias key value line acc =
   let
     ensured = ensureAcc alias line acc
-  in case key of
-    "path" =>
-      case stringValueOf path key value line of
-        ErrC e => ErrC e
-        OkC s => OkC (mapAcc alias (setAccPath s) ensured)
-    "git" =>
-      case stringValueOf path key value line of
-        ErrC e => ErrC e
-        OkC s => OkC (mapAcc alias (setAccGit s) ensured)
-    "rev" =>
-      case stringValueOf path key value line of
-        ErrC e => ErrC e
-        OkC s => OkC (mapAcc alias (setAccRev s) ensured)
-    "url" =>
-      case stringValueOf path key value line of
-        ErrC e => ErrC e
-        OkC s => OkC (mapAcc alias (setAccUrl s) ensured)
-    "hash" =>
-      case stringValueOf path key value line of
-        ErrC e => ErrC e
-        OkC s => OkC (mapAcc alias (setAccHash s) ensured)
-    _ =>
-      case stringValueOf path key value line of
-        ErrC e => ErrC e
-        OkC s => OkC (mapAcc alias (setAccIdentity s) ensured)
+  in case lookupDepSourceField key manifestSchema.schemaDepKeys of
+    Just f =>
+      bind
+        (stringValueOf path key value line)
+        (\s => OkC (mapAcc alias (f.depSourceFieldSet s) ensured))
+    Nothing => icInternal "dependency source key ${key} is not in the schema table"
 
 collectTables : String -> List TomlEntry -> List DepAcc -> Check (List DepAcc)
 collectTables path [] acc = OkC acc
