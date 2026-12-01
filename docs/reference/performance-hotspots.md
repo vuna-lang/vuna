@@ -407,8 +407,6 @@ import 调 `exportIndexOfModule` → `resolvedName` → `resolveModuleName` → 
       （输出长度平方级；`scriptSafe` 作用在整段内嵌 JSON 上），`linkMap` 还按模块重算一次。
       改单遍拼接后 `doc packages/toolchain`（74 模块 / 2.2 MB）**60.6 s → 0.9 s**（user），
       整仓 `doc .`（349 模块 / 10 MB）从 15 分钟级降到 **~4 s**；book 不变时产物逐字节一致。
-    - 残留：`store gc` 对 `objects/module-iface` 的每个候选各 `stat` 一次（age 判定与
-      `sizesOf` 各走一遍），`sortByAge` 仍是插入排序。
     - 试过又撤掉：**Obs 逐行解析的并行**。17 MB / 12 万行 trace 的 `dev obs summarize --json`
       墙钟不变而 user 上升（1.08–1.15 s → 1.08–1.15 s；user 0.82–0.91 → 2.64–2.93，每 Domain
       2 MB minor heap 的并行 GC 代价）。要降得先降单线程成本（换 JSON 解析），不是并行。

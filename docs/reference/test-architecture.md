@@ -6,8 +6,8 @@
 
 ## 1. 原则：测试是对象库的普通客户端
 
-对象库是仓库唯一的缓存形态（输入寻址、存在即命中、删除只影响命中率；`roots/` 只服务包对象 GC）。
-测试 runner 因此不维护第二套缓存：**一次 run 只有一个 store root**，父进程预热一次，
+对象库是仓库唯一的缓存形态（输入寻址、存在即命中、删除只影响命中率）。
+测试 runner 因此不维护第二套缓存：**一次 run 只有一个包状态根**，父进程预热一次，
 worker 与 case 共享；只有断言缓存布局 / GC / 冷命中的用例显式隔离。
 
 suite 按包拆成独立文件（`packages/<owner>/test/suite.toml`），`test/suite.toml` 只是 driver
@@ -58,7 +58,7 @@ suite 按包拆成独立文件（`packages/<owner>/test/suite.toml`），`test/s
 
 | 位置 | 现状 | 影响 |
 | --- | --- | --- |
-| `roots/<project>/<digest>` | 逐摘要文件，无读-改-写 | 并发追加不丢 root |
+| `objects/pkg/<digest>` / `pkgs/<digest>/` | 内容寻址、原子写；视图以 `.complete` 为提交点 | 并发重复物化幂等，读不到半成品 |
 
 ### 2.4 进程内执行层（fixture 用例）
 

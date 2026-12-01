@@ -86,10 +86,10 @@
   抽象开销仍然逐次记录，靠基线 diff 而不是 CI 红绿来跟踪。
 - 采样顺序按轮交替（偶数轮先跑参照、奇数轮先跑被测）：参照与被测在同一次测量里交错，
   避免宿主负载的单调漂移系统性偏向先跑的一方。
-- **包状态默认隔离**：每次运行把 `VUNA_PKG_STATE` 指到 `$WORK/store` 的独立空库。热
-  `~/.vuna/store` 可能留着旧编译器生成的模块接口 / split 产物，跨编译器改动后会被
-  复用（runtime 文本、GC 参数都是旧的），读数不可比；要快速迭代用 `--shared-store`。
-  `meta.store_mode` 记录本次口径。
+- **包状态默认隔离**：每次运行把 `VUNA_PKG_STATE` 指到 `$WORK/store/state` 的独立空库。热的
+  包状态（包内 `.vuna`，或调用方给的 `VUNA_PKG_STATE`）可能留着旧编译器生成的模块接口，
+  跨编译器改动后会被复用（runtime 文本、GC 参数都是旧的），读数不可比；要快速迭代用
+  `--shared-store`。`meta.store_mode` 记录本次口径。
 - 编译器侧基准（`check compiler` / `check .` / `compile .`）与 runtime 基准共用同一脚本与
   JSON 结构；当前先由 `bench/bootstrap.sh` 记录编译墙钟，`bench/run.sh` 的 runtime 段不重复测量
   编译（含 `VN_PERF_STATS` 的分配/GC 读数）。
