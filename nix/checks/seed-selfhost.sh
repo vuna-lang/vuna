@@ -63,7 +63,7 @@ cp -r s1 b1
 ( cd b1 && sh build.sh ../vuna-stage1 )
 
 # stage1 再生成 → stage2 源码集；两者逐字节一致。
-./vuna-stage1 build --no-compile --out s2 packages/compiler
+./vuna-stage1 pack --no-compile --out s2 packages/compiler
 diff -r s1 s2
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt s2
 

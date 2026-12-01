@@ -8,7 +8,7 @@
 for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/[01][0-9]_*/
   run: mkdir -p "$TMPDIR/pkgs"; dst="$TMPDIR/pkgs/{name}"; rm -rf "$dst"; cp -R "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/{name}" "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
   exit: 0
-  run: "$VUNA" build "$TMPDIR/pkgs/{name}" 2>&1
+  run: "$VUNA" pack "$TMPDIR/pkgs/{name}" 2>&1
   exit: 0
   file-exists: $TMPDIR/pkgs/{name}/.output/Main.ml
   file-exists: $TMPDIR/pkgs/{name}/.output/build.sh

@@ -57,7 +57,7 @@ measure() { # probe pkg dest -> 墙钟 ms 到 stdout
   t0=$(date +%s%3N)
   rc=0
   VUNA_PKG_STATE="$cache/store" TMPDIR="$cache" timeout "$LIMIT" \
-    "$VUNA" build --target native --out "$dest" "$pkg" >"$cache/build.log" 2>&1 || rc=$?
+    "$VUNA" pack --target native --out "$dest" "$pkg" >"$cache/build.log" 2>&1 || rc=$?
   t1=$(date +%s%3N)
   if [ "$rc" -ne 0 ]; then
     if [ "$rc" -eq 124 ]; then

@@ -47,6 +47,7 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--targe
   ${prog} check [--release] [--continue-on-error] (<file.vuna> | <package-dir>)
   <file.vuna>            带 module 头时按库模块检查（包上下文），否则按入口文件
   ${prog} build [--release] [--no-compile] [--out DIR] [--package NAME] [--target ocaml|wasm|native] [--wasm-opt N] [DIR]
+  ${prog} pack [--release] [--no-compile] [--out DIR] [--package NAME] [--target ocaml|wasm|native] [--wasm-opt N] [DIR]
   --no-print             编译生成的程序不打印 main 结果（默认打印）
   --release              发布构建：拒绝 assert / todo 等调试专用构造
   --wasm-opt N           wasm 产物的 binaryen 优化级别（0–3，默认 3；0 = 不优化）
@@ -577,6 +578,7 @@ runCompilerCliFor1 prog args o =
         "compile" => compileArgs prog rest o
         "check" => checkArgs prog rest o
         "build" => buildArgs prog rest o
+        "pack" => buildArgs prog rest o
         "version" => withOpts o (printVersion 0)
         "--version" => withOpts o (printVersion 0)
         "seed" =>

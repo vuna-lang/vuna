@@ -5,7 +5,7 @@
 #     拒绝 ⇒ 回退重算、不崩，且缓存文件被重写成合法 framing。
 #     夹具 $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary 复制到 $TMPDIR（不改工作树），副本内所有
 #     vuna.toml 的 `vuna-base =` 行重写为 $VUNA_BASE。
-run: sh -c 'rm -rf "$TMPDIR/c32-pkg" "$TMPDIR/c32-cache" "$TMPDIR/c32-clean" "$TMPDIR/c32-out2"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary "$TMPDIR/c32-pkg"; for mf in "$TMPDIR/c32-pkg"/*/vuna.toml; do sed -i "s|^vuna-base = .*|vuna-base = \"$VUNA_BASE\"|" "$mf"; done; TMPDIR="$TMPDIR/c32-cache" "$VUNA" build --no-compile --out "$TMPDIR/c32-clean" "$TMPDIR/c32-pkg/root" >/dev/null 2>&1'
+run: sh -c 'rm -rf "$TMPDIR/c32-pkg" "$TMPDIR/c32-cache" "$TMPDIR/c32-clean" "$TMPDIR/c32-out2"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary "$TMPDIR/c32-pkg"; for mf in "$TMPDIR/c32-pkg"/*/vuna.toml; do sed -i "s|^vuna-base = .*|vuna-base = \"$VUNA_BASE\"|" "$mf"; done; TMPDIR="$TMPDIR/c32-cache" "$VUNA" pack --no-compile --out "$TMPDIR/c32-clean" "$TMPDIR/c32-pkg/root" >/dev/null 2>&1'
 # 编译缓存只剩包状态：项目里没有全局 `objects/` / `views/`。
 run: sh -c 'test ! -d "$TMPDIR/c32-pkg/.vuna/packages/objects/module-header" && test ! -d "$TMPDIR/c32-pkg/.vuna/packages/views"'
 exit: 0

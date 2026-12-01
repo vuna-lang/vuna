@@ -883,7 +883,7 @@ runCrossTarget env c dir backend expected =
         buildTag
         dir
         c.caseTimeout
-        (withStepsEnv env dir False [env.envVuna, "build", "--target", backend, "--out", out, dir])
+        (withStepsEnv env dir False [env.envVuna, "pack", "--target", backend, "--out", out, dir])
     if build.cmdCode /= 0 then
       pure [Assertion "build[${backend}]" False "exit ${strOfInt build.cmdCode}:\n${combinedOut build}"]
     else

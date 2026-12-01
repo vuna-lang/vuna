@@ -25,7 +25,7 @@ printf '[package]\nname = "native-artifact"\n\n[dependencies]\nvuna-base = "%s"\
   "$(pwd)/packages/base" > "$pkg/vuna.toml"
 printf 'main : Int\nmain = 42\n' > "$pkg/app/Main.vuna"
 
-"$VUNA" build --no-compile --target native --out "$OUT/s" "$pkg" > "$OUT/build.log" 2>&1 || {
+"$VUNA" pack --no-compile --target native --out "$OUT/s" "$pkg" > "$OUT/build.log" 2>&1 || {
   cat "$OUT/build.log" >&2
   echo "native-artifact: 构建失败" >&2
   exit 1

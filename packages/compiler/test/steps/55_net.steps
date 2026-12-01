@@ -4,7 +4,7 @@
 #     说明：TCP loopback 在部分 Nix 沙箱不可用（用 unix socket 覆盖协议面），此时打印 SKIP。
 #     夹具 $VUNA_SUITE_ROOT/packages/compiler/test/corpus/net/01_echo 会写 .output：复制到 $TMPDIR 并重写 vuna.toml 的 base 行。
 run: sh -c 'cp -R $VUNA_SUITE_ROOT/packages/compiler/test/corpus/net/01_echo "$TMPDIR/net-fixture"; find "$TMPDIR/net-fixture" -name vuna.toml -exec sed -i "s|^vuna-base = .*|vuna-base = \"$VUNA_BASE\"|" {} +'
-run: "$VUNA" build "$TMPDIR/net-fixture" >/dev/null 2>&1
+run: "$VUNA" pack "$TMPDIR/net-fixture" >/dev/null 2>&1
 run: B="$TMPDIR/net-fixture/.output/bin/net-echo"; S="$TMPDIR/net-echo.sock"; L="$TMPDIR/net-serve.log"; rm -f "$S"; : >"$L"; "$B" serve "unix:$S" >"$L" 2>&1 & srv=$!; i=0; while ! grep -q '^ready' "$L" 2>/dev/null && [ "$i" -lt 100 ]; do i=$((i+1)); sleep 0.1; done; out=$("$B" client "unix:$S" 2>&1); rc=$?; if [ "$rc" -ne 0 ]; then kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null; printf '%s\nclient-exit:%s\n' "$out" "$rc"; exit 1; fi; printf '%s\n' "$out"; wait "$srv"; printf 'server-exit:%s\n' "$?"
 out-contains: echo:ping
 out-contains: server-exit:0

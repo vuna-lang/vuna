@@ -174,7 +174,7 @@ adapterSource =
 compilerArgs : Layout -> BuildOpts -> List String
 compilerArgs l opts =
   append
-    ["build", l.adapterDir, "--out", l.buildDir, "--target", opts.target]
+    ["pack", l.adapterDir, "--out", l.buildDir, "--target", opts.target]
     (if opts.release then ["--release"] else [])
 
 -- | 把适配包产物改名成应用名，并打印可交付路径。

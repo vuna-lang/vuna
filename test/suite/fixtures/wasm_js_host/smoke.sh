@@ -57,7 +57,7 @@ build_pkg() {
   mkdir -p "$1/app" || return 1
   printf '[package]\nname = "%s"\n\n[dependencies]\nvuna-base = "%s"\n' "$2" "$VUNA_BASE" >"$1/vuna.toml"
   printf '%s' "$3" >"$1/app/Main.vuna"
-  (cd "$1" && "$VUNA" build --target wasm --out "$1/out" . >"$1/build.log" 2>&1)
+  (cd "$1" && "$VUNA" pack --target wasm --out "$1/out" . >"$1/build.log" 2>&1)
 }
 
 if ! command -v node >/dev/null 2>&1; then
