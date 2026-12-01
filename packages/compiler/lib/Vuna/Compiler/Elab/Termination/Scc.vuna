@@ -105,18 +105,28 @@ graphsOK [] = True
 graphsOK (g :: rest) = graphOK g && graphsOK rest
 
 -- ---------------------------------------------------------------
--- 表：pair -> 图集合
+-- 表：caller -> (callee -> 图集合)
 -- ---------------------------------------------------------------
+-- 原先是扁平的 `List ((String, String), List (List ScEdge))`：每次读表线性扫过全部
+-- pair（按函数名比较）。闭包一轮对每个 (f,g) 的每张图 × 每个 (g,h) 的每张图都要查一次
+-- 表，54 个函数的 SCC 上是 10^6 量级的查表 —— 两层 HashMap 把查表降到 O(1)。
 tableGraphCap : Int
 tableGraphCap = 512
 
-tableLookup : (String, String) -> List ((String, String), List (List ScEdge)) -> Maybe (List (List ScEdge))
-tableLookup k [] = Nothing
-tableLookup k ((k2, gs) :: rest) =
-  if firstOf k == firstOf k2 then
-    if secondOf k == secondOf k2 then Just gs else tableLookup k rest
-  else
-    tableLookup k rest
+tableLookup : String -> String -> HashMap String (HashMap String (List (List ScEdge))) -> Maybe (List (List ScEdge))
+tableLookup f g tbl =
+  case HashMap.lookup f tbl of
+    Nothing => Nothing
+    Just inner => HashMap.lookup g inner
+
+tableInsertPair : String -> String -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge)))
+tableInsertPair f g gs tbl =
+  let
+    inner =
+      case HashMap.lookup f tbl of
+        Nothing => HashMap.fromList []
+        Just m => m
+  in HashMap.insert f (HashMap.insert g gs inner) tbl
 
 graphListHas : List ScEdge -> List (List ScEdge) -> Bool
 graphListHas g [] = False
@@ -126,17 +136,18 @@ graphListSubset : List (List ScEdge) -> List (List ScEdge) -> Bool
 graphListSubset [] b = True
 graphListSubset (g :: rest) b = graphListHas g b && graphListSubset rest b
 
-tableAddPair : String -> String -> List ScEdge -> List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge))
-tableAddPair f g edges [] = [((f, g), [edges])]
-tableAddPair f g edges (((f2, g2), gs) :: rest) =
-  if f == f2 then
-    if g == g2 then ((f, g), edges :: gs) :: rest else ((f2, g2), gs) :: tableAddPair f g edges rest
-  else
-    ((f2, g2), gs) :: tableAddPair f g edges rest
+tableAddPair : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge)))
+tableAddPair f g edges tbl =
+  let
+    gs =
+      case tableLookup f g tbl of
+        Nothing => []
+        Just xs => xs
+  in tableInsertPair f g (edges :: gs) tbl
 
-tableAdd : String -> String -> List ScEdge -> List ((String, String), List (List ScEdge)) -> (List ((String, String), List (List ScEdge)), Bool)
+tableAdd : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
 tableAdd f g edges table =
-  case tableLookup (f, g) table of
+  case tableLookup f g table of
     Nothing => (tableAddPair f g edges table, True)
     Just gs =>
       if graphListHas edges gs then
@@ -146,57 +157,76 @@ tableAdd f g edges table =
       else
         (tableAddPair f g edges table, True)
 
+-- | 表里的所有 (caller, callee, 图集合) 条目（顺序由 HashMap 决定，确定）。
+tableEntries : HashMap String (HashMap String (List (List ScEdge))) -> List ((String, String), List (List ScEdge))
+tableEntries tbl = tableEntriesGo (HashMap.toList tbl)
+
+tableEntriesGo : List (String, HashMap String (List (List ScEdge))) -> List ((String, String), List (List ScEdge))
+tableEntriesGo [] = []
+tableEntriesGo ((f, inner) :: rest) =
+  append (innerEntries f (HashMap.toList inner)) (tableEntriesGo rest)
+
+innerEntries : String -> List (String, List (List ScEdge)) -> List ((String, String), List (List ScEdge))
+innerEntries f [] = []
+innerEntries f ((g, gs) :: xs) = ((f, g), gs) :: innerEntries f xs
+
+tableSize : HashMap String (HashMap String (List (List ScEdge))) -> Int
+tableSize tbl = foldl (\n, p => n + length (secondOf p)) 0 (tableEntries tbl)
+
 -- ---------------------------------------------------------------
 -- 传递闭包（每轮：对表中每张图 a:(f,g) 与每张图 b:(g,h) 合成加入 (f,h)）
 -- ---------------------------------------------------------------
-closureStepHs : String -> String -> List ScEdge -> List (List ScEdge) -> List ((String, String), List (List ScEdge)) -> (List ((String, String), List (List ScEdge)), Bool)
-closureStepHs f h a [] acc = (acc, True)
-closureStepHs f h a (b :: bs) acc =
-  case tableAdd f h (composeEdges a b) acc of
-    (acc2, True) => closureStepHs f h a bs acc2
+-- `(h, hs)` 是右图的条目：合成落到 `(f, h)`，不是 `(f, g)`。
+closureStepHs : String -> List ScEdge -> List (String, List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepHs f a [] acc = (acc, True)
+closureStepHs f a ((h, bs) :: rest) acc =
+  case closureStepHsGraphs f h a bs acc of
+    (acc2, True) => closureStepHs f a rest acc2
     (acc2, False) => (acc2, False)
 
-closureStepOne : String -> String -> List ScEdge -> List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge)) -> (List ((String, String), List (List ScEdge)), Bool)
-closureStepOne f g a table acc = closureStepOneGo f g a table acc True
+closureStepHsGraphs : String -> String -> List ScEdge -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepHsGraphs f h a [] acc = (acc, True)
+closureStepHsGraphs f h a (b :: bs) acc =
+  case tableAdd f h (composeEdges a b) acc of
+    (acc2, True) => closureStepHsGraphs f h a bs acc2
+    (acc2, False) => (acc2, False)
 
-closureStepOneGo : String -> String -> List ScEdge -> List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge)) -> Bool -> (List ((String, String), List (List ScEdge)), Bool)
-closureStepOneGo f g a [] acc ok = (acc, ok)
-closureStepOneGo f g a (((g2, h), hs) :: rest) acc ok =
-  if g2 == g then
-    case closureStepHs f h a hs acc of
-      (acc2, ok2@True) => closureStepOneGo f g a rest acc2 ok2
-      (acc2, False) => (acc2, False)
-  else
-    closureStepOneGo f g a rest acc ok
+closureStepOne : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepOne f g a table acc =
+  case HashMap.lookup g table of
+    Nothing => (acc, True)
+    Just inner => closureStepHs f a (HashMap.toList inner) acc
 
-closureStepGraphs : String -> String -> List (List ScEdge) -> List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge)) -> (List ((String, String), List (List ScEdge)), Bool)
+closureStepGraphs : String -> String -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
 closureStepGraphs f g [] table acc = (acc, True)
 closureStepGraphs f g (a :: arest) table acc =
   case closureStepOne f g a table acc of
     (acc2, True) => closureStepGraphs f g arest table acc2
     (acc2, False) => (acc2, False)
 
-closureStepGo : List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge)) -> (List ((String, String), List (List ScEdge)), Bool)
+closureStepGo : List ((String, String), List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
 closureStepGo [] table acc = (acc, True)
 closureStepGo (((f, g), gs) :: rest) table acc =
   case closureStepGraphs f g gs table acc of
     (acc2, True) => closureStepGo rest table acc2
     (acc2, False) => (acc2, False)
 
-closureStep : List ((String, String), List (List ScEdge)) -> (List ((String, String), List (List ScEdge)), Bool)
-closureStep table = closureStepGo table table table
+closureStep : HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStep table = closureStepGo (tableEntries table) table table
 
-tableSame : List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge)) -> Bool
-tableSame a b = length a == length b && tableSubset a b
+-- 收敛判据与扁平版一致：**pair 数**不再长 && a ⊆ b。不要改成「图总数不变」——
+-- 那会多跑几轮、把幂等但没有严格边的图也并进闭包，判定结果随之变化。
+tableSame : HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool
+tableSame a b = length (tableEntries a) == length (tableEntries b) && tableSubset (tableEntries a) b
 
-tableSubset : List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge)) -> Bool
+tableSubset : List ((String, String), List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool
 tableSubset [] b = True
-tableSubset ((k, gs) :: rest) b =
-  case tableLookup k b of
+tableSubset (((f, g), gs) :: rest) b =
+  case tableLookup f g b of
     Nothing => False
     Just gs2 => graphListSubset gs gs2 && tableSubset rest b
 
-closureLoop : List ((String, String), List (List ScEdge)) -> Int -> (List ((String, String), List (List ScEdge)), Bool, Int)
+closureLoop : HashMap String (HashMap String (List (List ScEdge))) -> Int -> (HashMap String (HashMap String (List (List ScEdge))), Bool, Int)
 closureLoop table fuel =
   if fuel <= 0 then
     (table, False, fuel)
@@ -398,10 +428,11 @@ siteEdgesOf defTbl ctors projs facts s =
   else
     siteEdgesI (maxBaseOf s.siteSizes) (map (argBases s.siteSizes) s.siteArgs) s ctors projs facts
 
-initialTable : HashMap String (List (List Pat, Expr)) -> List Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> (List ((String, String), List (List ScEdge)), Bool)
-initialTable defTbl sites ctors projs facts = initialTableGo defTbl sites ctors projs facts [] True
+initialTable : HashMap String (List (List Pat, Expr)) -> List Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+initialTable defTbl sites ctors projs facts =
+  initialTableGo defTbl sites ctors projs facts (HashMap.fromList []) True
 
-initialTableGo : HashMap String (List (List Pat, Expr)) -> List Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> List ((String, String), List (List ScEdge)) -> Bool -> (List ((String, String), List (List ScEdge)), Bool)
+initialTableGo : HashMap String (List (List Pat, Expr)) -> List Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
 initialTableGo defTbl [] ctors projs facts acc ok = (acc, ok)
 initialTableGo defTbl (s :: rest) ctors projs facts acc ok =
   if ok then
@@ -418,19 +449,13 @@ sctClosureFuel : Int
 sctClosureFuel = 240
 
 -- 幂等图的起点必然等于终点（幂等即自合成），所以只检查 `f == g` 的配对。
-sctCheckTable : List ((String, String), List (List ScEdge)) -> Bool
-sctCheckTable [] = True
-sctCheckTable (((f, g), gs) :: rest) =
-  if f == g then if graphsOK gs then sctCheckTable rest else False else sctCheckTable rest
+sctCheckTable : HashMap String (HashMap String (List (List ScEdge))) -> Bool
+sctCheckTable tbl = sctCheckEntries (tableEntries tbl)
 
-sctBadGraphs : String -> List (List ScEdge) -> List String
-sctBadGraphs f [] = []
-sctBadGraphs f (g :: rest) = if graphOK g then sctBadGraphs f rest else f :: sctBadGraphs f rest
-
-sctBadPairs : List ((String, String), List (List ScEdge)) -> List String
-sctBadPairs [] = []
-sctBadPairs (((f, g), gs) :: rest) =
-  if f == g then append (sctBadGraphs f gs) (sctBadPairs rest) else sctBadPairs rest
+sctCheckEntries : List ((String, String), List (List ScEdge)) -> Bool
+sctCheckEntries [] = True
+sctCheckEntries (((f, g), gs) :: rest) =
+  if f == g then if graphsOK gs then sctCheckEntries rest else False else sctCheckEntries rest
 
 edgeText : ScEdge -> String
 edgeText e = if e.scStrictEdge then strictEdgeText e else weakEdgeText e
@@ -451,12 +476,15 @@ badGraphText f [] = []
 badGraphText f (g :: rest) =
   if graphOK g then badGraphText f rest else "${f}{${edgesText g}}" :: badGraphText f rest
 
-sctBadText : List ((String, String), List (List ScEdge)) -> List String
-sctBadText [] = []
-sctBadText (((f, g), gs) :: rest) =
-  if f == g then append (badGraphText f gs) (sctBadText rest) else sctBadText rest
+sctBadText : HashMap String (HashMap String (List (List ScEdge))) -> List String
+sctBadText tbl = sctBadTextGo (tableEntries tbl)
 
-sctDiag : List ((String, String), List (List ScEdge)) -> String
+sctBadTextGo : List ((String, String), List (List ScEdge)) -> List String
+sctBadTextGo [] = []
+sctBadTextGo (((f, g), gs) :: rest) =
+  if f == g then append (badGraphText f gs) (sctBadTextGo rest) else sctBadTextGo rest
+
+sctDiag : HashMap String (HashMap String (List (List ScEdge))) -> String
 sctDiag table = joinComma (dedup (sctBadText table))
 
 -- 盲调用（callee 以值传递 / 遍历预算耗尽）只按弱边计入；单独点名，避免与
@@ -518,9 +546,8 @@ sctCheck comp defTbl ctors projs facts msg =
   obsCheck "vuna.term.sct" (\_ => sctCheckGo comp defTbl ctors projs facts msg)
 
 -- | 表内图总数（SCT 规模读数）。
-countGraphs : List ((String, String), List (List ScEdge)) -> Int
-countGraphs [] = 0
-countGraphs ((k, gs) :: rest) = length gs + countGraphs rest
+countGraphs : HashMap String (HashMap String (List (List ScEdge))) -> Int
+countGraphs = tableSize
 
 sctCheckGo : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Diagnostic -> Check Int
 sctCheckGo comp defTbl ctors projs facts msg =
