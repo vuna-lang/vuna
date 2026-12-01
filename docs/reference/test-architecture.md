@@ -66,7 +66,7 @@ fixture 用例（`CGolden` / `CError` / `CCheck` / `CLint` / `CFix`）**不 spaw
 runner 直接调用编译器/工具链的导出函数并断言返回值（细节见
 [testing.md](testing.md) 的「进程内断言」）。
 
-- **路径选择只在进程内**：增量会话（`Vuna.Test.Session`，`packages/dev/lib/Vuna/Test/Session.vuna`，依赖接口 + `AuxCache`）优先，
+- **路径选择只在进程内**：增量会话（`Vuna.Dev.Test.Session`，`packages/dev/lib/Vuna/Dev/Test/Session.vuna`，依赖接口 + `AuxCache`）优先，
   不可用时同进程退回全量精化。没有「回退子进程」这一步——那会把断言退回字符串匹配。
   会话与全量的诊断面一致：入口语义（无 `module` 头）在会话尾部也跑未使用定义扫描，
   库模块用全量 `dtCheckModuleFile` 的同一口径；负例仍走全量。

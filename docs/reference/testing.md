@@ -372,7 +372,7 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 四种写法；`Expect.projFile` 把两侧都压到「相对 `test/`」或 `packages/base/`，夹具不需要改写。
 无源位置的诊断投影成 `||0|0!<absent 理由>`，与 `nix/checks/lib/diag-located.sh` 同源。
 
-**没有子进程回退**：进程内只有两条路径——增量会话（`packages/dev/lib/Vuna/Test/Session.vuna`，依赖
+**没有子进程回退**：进程内只有两条路径——增量会话（`packages/dev/lib/Vuna/Dev/Test/Session.vuna`，依赖
 接口 + `AuxCache`）优先，不可用时**在同一进程内**退回全量精化；两条都不可用即用例失败
 （`ErrC`）。没有子进程、也没有绕过缓存的开关：`VUNA_ELAB_FULL=1` 是 CLI 语义，只出现在
 steps 里，用于「摘要路径 vs 全量路径逐字节一致」的对拍。
