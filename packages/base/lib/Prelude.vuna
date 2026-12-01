@@ -21,6 +21,7 @@ export module Base.Data.Float
 export module Base.Trait.FromInt
 export module Base.Trait.FromString
 export module Base.Trait.Hashable
+export module Base.Trait.Enumerate
 export module Base.Data.List
 export module Base.Trait.Monoid
 export module Base.Trait.Neg

@@ -76,6 +76,7 @@ modules = [
   "Base.Trait",
   "Base.Trait.Applicative",
   "Base.Trait.Convert",
+  "Base.Trait.Enumerate",
   "Base.Trait.Eq",
   "Base.Trait.Field",
   "Base.Trait.Foldable",
