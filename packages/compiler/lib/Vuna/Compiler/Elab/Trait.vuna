@@ -406,10 +406,10 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
 --   字典值   = `λ tele(Rig0). λ ctx(Rig1). TCon MkDict <fields>`；
 --   方法体里对 tele 变量的字典需求先在**声明的 ctx** 里消解，消不掉且仍是刚性 ⇒
 --   `TC_InstanceContextMissing`（ctx 不足）；具体类型的临时需求留给程序级字典搜索。
-export elabInstance : List (Decl, Span) -> List (Decl, Span) -> List (String, Term) -> List DtClass -> List DtData -> Ec -> (Decl, Span) -> Check (List (String, Term), Ec)
-elabInstance instDecls allDecls globals classes datas ec (DInstance ctxE headExpr methods msp, dsp) =
+export elabInstance : List (Decl, Span) -> List (String, Term) -> List DtClass -> List DtData -> Ec -> (Decl, Span) -> Check (List (String, Term), Ec)
+elabInstance allDecls globals classes datas ec (DInstance ctxE headExpr methods msp, dsp) =
   Vuna.Compiler.Base.Common.bind
-    (onErrDiag (withFallbackSpan (nodeRefSpan msp)) (elabInstanceSig classes globals (definedNames (map firstOf instDecls)) ec (nodeRefSpan msp) headExpr ctxE))
+    (onErrDiag (withFallbackSpan (nodeRefSpan msp)) (elabInstanceSig classes globals allDecls ec (nodeRefSpan msp) headExpr ctxE))
     (
       \p =>
         case p of
@@ -418,7 +418,7 @@ elabInstance instDecls allDecls globals classes datas ec (DInstance ctxE headExp
               Nothing => tcErr0 (nodeRefSpan msp) InstanceHeadNotApp
               Just cls => if instanceLandingOk allDecls (nodeRefSpan msp) cls headExpr then elabInstanceWithClass globals allDecls cls info ec0 headExpr methods (nodeRefSpan msp) else tcErr0 (nodeRefSpan msp) OrphanInstance
     )
-elabInstance instDecls allDecls globals classes datas ec (d, dsp) =
+elabInstance allDecls globals classes datas ec (d, dsp) =
   errAt dsp "DT: internal: expected an instance declaration"
 
 -- 实例头/上下文的语法拆分：头是 `C arg`，约束是 `C arg`。
@@ -459,8 +459,8 @@ record InstSigInfo where
 --   2. 单态实例（tele=[] 且 ctx=[]）走 `closedTypeTerms`（纯语法到核心项的机械转换）；
 --   3. 参数化实例在 teleCtx 下按每个类参数的 kind 检查头实参，ctx 项同法得到字典域。
 -- 实例头的实参个数必须等于 trait 声明的参数个数（N>=1）。
-elabInstanceSig : List DtClass -> List (String, Term) -> List String -> Ec -> Span -> Expr -> List Expr -> Check (InstSigInfo, Ec)
-elabInstanceSig classes globals defined ec0 sp headExpr ctxE =
+elabInstanceSig : List DtClass -> List (String, Term) -> List (Decl, Span) -> Ec -> Span -> Expr -> List Expr -> Check (InstSigInfo, Ec)
+elabInstanceSig classes globals allDecls ec0 sp headExpr ctxE =
   case instanceHeadParts headExpr of
     Nothing => tcErr0 sp InstanceHeadNotApp
     Just parts =>
@@ -474,7 +474,7 @@ elabInstanceSig classes globals defined ec0 sp headExpr ctxE =
               else
                 Vuna.Compiler.Base.Common.bind
                   (constraintPartsOf sp ctxE)
-                  (\ctxParts => elabInstanceConstrained classes globals defined ec0 sp cls argExprs ctxParts)
+                  (\ctxParts => elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts)
 
 -- 参数化/带 ctx 实例的 head 类型化（在 teleCtx 下按**类参数 kind** 检查头实参与 ctx 实参）。
 -- head 实参不要求「必须是类型」：`Monad (State s)` / `Monad (ST r)` 这类类参数 kind 为
@@ -490,11 +490,16 @@ elabInstanceSig classes globals defined ec0 sp headExpr ctxE =
 --      （`instance Member e (Cons e r)` 的 `r` 从 `Cons` 第二个参数解成 `Row`）；
 --   ③ 仍解不出（元变量自由 / 解里含自由变量）⇒ 回退「应用次数」启发式，
 --      单参数 trait（Functor/Monad/Eq/Ord/MonadIO）走这条。
-elabInstanceConstrained : List DtClass -> List (String, Term) -> List String -> Ec -> Span -> DtClass -> List Expr -> List (String, List Expr) -> Check (InstSigInfo, Ec)
-elabInstanceConstrained classes globals defined ec0 sp cls argExprs ctxParts =
+elabInstanceConstrained : List DtClass -> List (String, Term) -> List (Decl, Span) -> Ec -> Span -> DtClass -> List Expr -> List (String, List Expr) -> Check (InstSigInfo, Ec)
+elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
   let
     ctxArgs = concatMap (\p => secondOf p) ctxParts
-    banned = topQuantBanned defined
+    -- 与实例**同文件**、且已在类型命名空间里的顶层定义不参与 tele：入口文件的顶层名
+    -- 没有模块前缀，裸小写名因此优先解析成该模块的全局；模块文件的顶层名已被 resolve
+    -- 限定，不会与裸名 tele 候选同名。尚未精化签名的同文件定义（实例头阶段）仍按 tele 处理。
+    banned =
+      topQuantBanned
+        (filter (\n => isTypeName globals ec0 n) (definedNamesInFile allDecls sp.spanFile))
     -- kind 回退（按应用次数）的扫描目标：头实参 + ctx 实参。是一组表达式，不是伪应用。
     scanExprs = append argExprs ctxArgs
     kindMaybe = dictArgKinds ec0 (VNeutral (NGlobal (dictTypeName (dtClassName cls)) []))
@@ -1466,17 +1471,18 @@ foldlAddInst ec (i :: rest) = foldlAddInst (ecAddInst ec i) rest
 -- 同一个 head 只允许注册一次——`deriving` 生成的实例与手写实例、两个模块各自的
 -- 默认实例都会撞上；按**名字**去重会把它们静默丢弃，重复实例被无声接受。这里按 head
 -- 定义性相等判定并报 "duplicate instance"。
-export checkInstanceHeads : List (Decl, Span) -> List DtClass -> List (String, Term) -> Ec -> Check (List (String, Term), Ec)
-checkInstanceHeads decls classes globals ec = checkInstanceHeadsGo decls classes globals ec [] [] []
+export checkInstanceHeads : List (Decl, Span) -> List (Decl, Span) -> List DtClass -> List (String, Term) -> Ec -> Check (List (String, Term), Ec)
+checkInstanceHeads allDecls decls classes globals ec =
+  checkInstanceHeadsGo allDecls decls classes globals ec [] [] []
 
-export checkInstanceHeadsGo : List (Decl, Span) -> List DtClass -> List (String, Term) -> Ec -> List (String, Term) -> List DtInst -> List DtInst -> Check (List (String, Term), Ec)
-checkInstanceHeadsGo [] classes globals ec acc insts seen =
+export checkInstanceHeadsGo : List (Decl, Span) -> List (Decl, Span) -> List DtClass -> List (String, Term) -> Ec -> List (String, Term) -> List DtInst -> List DtInst -> Check (List (String, Term), Ec)
+checkInstanceHeadsGo allDecls [] classes globals ec acc insts seen =
   OkC (reverse acc, foldlAddInst ec (reverse insts))
-checkInstanceHeadsGo ((d@(decl, dsp)) :: rest) classes globals ec acc insts seen =
+checkInstanceHeadsGo allDecls ((d@(decl, dsp)) :: rest) classes globals ec acc insts seen =
   case decl of
     DInstance ctxE headExpr methods msp =>
       Vuna.Compiler.Base.Common.bind
-        (elabInstanceSig classes globals (definedNames (map firstOf (d :: rest))) ec (nodeRefSpan msp) headExpr ctxE)
+        (elabInstanceSig classes globals allDecls ec (nodeRefSpan msp) headExpr ctxE)
         (
           \p =>
             case p of
@@ -1490,9 +1496,9 @@ checkInstanceHeadsGo ((d@(decl, dsp)) :: rest) classes globals ec acc insts seen
                 in case findInstanceClash ec1 iname isym ikey (instSigTele info) (instSigHead info) (append (ecInstList ec1) seen) of
                   (Just ClashDuplicate, ec2) => tcErr1 (nodeRefSpan msp) (DuplicateInstance iname) iname
                   (Just ClashOverlap, ec2) => tcErr1 (nodeRefSpan msp) (OverlappingInstances iname) iname
-                  (Nothing, ec2) => checkInstanceHeadsGo rest classes globals ec2 ((isym, ty) :: acc) (inst :: insts) (inst :: seen)
+                  (Nothing, ec2) => checkInstanceHeadsGo allDecls rest classes globals ec2 ((isym, ty) :: acc) (inst :: insts) (inst :: seen)
         )
-    _ => checkInstanceHeadsGo rest classes globals ec acc insts seen
+    _ => checkInstanceHeadsGo allDecls rest classes globals ec acc insts seen
 
 -- 实例方法体（在顶层定义之后精化）。
 -- 入口收**全量已 resolve 声明**（Driver 传入，`List Decl`），内部自己筛出
@@ -1512,7 +1518,7 @@ elabInstanceBodies recover allDecls classes datas globals ec =
 export elabInstanceBodiesGo : Bool -> List (Decl, Span) -> List (Decl, Span) -> List DtClass -> List DtData -> List (String, Term) -> Ec -> List DtDef -> Check (List DtDef, Ec)
 elabInstanceBodiesGo recover [] allDecls classes datas globals ec acc = OkC (reverse acc, ec)
 elabInstanceBodiesGo recover (d :: rest) allDecls classes datas globals ec acc =
-  case elabInstance (d :: rest) allDecls globals classes datas ec d of
+  case elabInstance allDecls globals classes datas ec d of
     -- 逐实例恢复：失败时记录诊断、回滚到实例之前的状态，继续下一个实例。
     ErrC e =>
       if recover then
@@ -1572,7 +1578,7 @@ export elabInstancesGo : List (Decl, Span) -> List DtClass -> List DtData -> Lis
 elabInstancesGo [] classes datas globals ec acc = OkC (reverse acc, ec)
 -- 无全量声明的批量入口：方法级 span 不可用，生成的实例定义不带来源位置。
 elabInstancesGo (d :: rest) classes datas globals ec acc =
-  Vuna.Compiler.Base.Common.bind (elabInstance (d :: rest) [] globals classes datas ec d) (
+  Vuna.Compiler.Base.Common.bind (elabInstance [] globals classes datas ec d) (
       \p =>
         case p of
           (gs, ec1) => elabInstancesGo rest classes datas (append globals gs) ec1 (append gs acc)

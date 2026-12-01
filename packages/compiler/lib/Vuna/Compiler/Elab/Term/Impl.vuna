@@ -3354,27 +3354,35 @@ checkTypeAtKind globals ctx ec expr expected sp =
     _ =>
       case expr of
         EVar name _ =>
-          if isTypeName globals ec (name) then
-            case typeHeadLookup globals ec (name) of
-              Nothing => tcErr1 sp (UnknownName (name)) (name)
-              Just kindTerm => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan sp) (convEc ec (ctxDepth ctx) expected (eval [] kindTerm))) (\ec1 => OkC (typeHeadTerm ec1 (name), ec1))
-          else
-            onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+          case ctxLookup (name) ctx of
+            -- 局部 binder 先于全局类型命名空间：实例头的 tele 变量与类型层全局同名时
+            -- （`instance Applicative f => Traversable Maybe f` 的 `f`），不能被全局抢走。
+            Just _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+            Nothing =>
+              if isTypeName globals ec (name) then
+                case typeHeadLookup globals ec (name) of
+                  Nothing => tcErr1 sp (UnknownName (name)) (name)
+                  Just kindTerm => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan sp) (convEc ec (ctxDepth ctx) expected (eval [] kindTerm))) (\ec1 => OkC (typeHeadTerm ec1 (name), ec1))
+              else
+                onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
         EApp (EVar name _) args _ =>
-          if isTypeName globals ec (name) then
-            case typeHeadLookup globals ec (name) of
-              Nothing => tcErr1 sp (UnknownName (name)) (name)
-              Just kindTerm =>
-                Vuna.Compiler.Base.Common.bind (inferArgsFuel 256 globals ctx ec (eval [] kindTerm) args sp Nothing) (
-                    \pa =>
-                      case pa of
-                        (argTerms, resTy, ec1) =>
-                          case convEc ec1 (ctxDepth ctx) expected resTy of
-                            OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
-                            ErrC e => tcTypeMismatch sp (showValue expected) (showValue resTy)
-                  )
-          else
-            onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+          case ctxLookup (name) ctx of
+            Just _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+            Nothing =>
+              if isTypeName globals ec (name) then
+                case typeHeadLookup globals ec (name) of
+                  Nothing => tcErr1 sp (UnknownName (name)) (name)
+                  Just kindTerm =>
+                    Vuna.Compiler.Base.Common.bind (inferArgsFuel 256 globals ctx ec (eval [] kindTerm) args sp Nothing) (
+                        \pa =>
+                          case pa of
+                            (argTerms, resTy, ec1) =>
+                              case convEc ec1 (ctxDepth ctx) expected resTy of
+                                OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
+                                ErrC e => tcTypeMismatch sp (showValue expected) (showValue resTy)
+                      )
+              else
+                onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
         EVar _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
         EInt _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
         EStr _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
