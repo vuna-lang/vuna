@@ -30,7 +30,8 @@ seed 与 `compile` / `pack` 的目录产物都由**同一个** DT split codegen 
 runtime 模块、`Main.ml`、`build.sh` 与 `build-id`（编译器身份）；**不生成 `.mli`**。
 没有第二套输出模型或 `--split` 开关。
 
-Nix 侧的对应关系：`packages.vuna-seed`、`packages.vuna-compiler` 分别构建 stage 0 / stage 1；
+Nix 侧的对应关系：`packages.vuna-seed`、`packages.vuna-compiler-ocaml` 分别构建 stage 0 / stage 1
+（宿主 native 的编译器是 `packages.vuna-compiler-native`）；
 产品侧每个库包一个派生（`base` → `{obs, compiler-base, plugin-kit, http}` → `ir` →
 `target-ocaml` → `compiler` → `web` → `web-cli`），每个派生接上直接依赖的包状态并只 check
 自己；每个插件派生按 manifest 的直接依赖拷对应的库 store，只构建自己的包
@@ -56,7 +57,7 @@ rotation 是**按需**事件；`seed-selfhost` 在 seed 落后时只输出滞后
 
 按需 rotation 的触发条件：
 
-- **旧 seed 编不动当前源码**：新语法、新内建、种子闭包内新增依赖等。此时 `nix build .#vuna`
+- **旧 seed 编不动当前源码**：新语法、新内建、种子闭包内新增依赖等。此时 `nix build .#vuna-compiler-ocaml`
   本身就会失败；必须先按下面的「旧种子能编译新源码」规则把特性落成旧语法可编译的形式，
   rotate 后再使用新语法；
 - **生成产物形状改变**：codegen 输出、模块划分或 `build.sh` 结构变化会让 `stage1 != stage2`
@@ -102,8 +103,8 @@ rebase。`seed/` 冲突不手选两侧：abort 后先 rebase 非 seed 提交，�
 
 ```console
 # 前提：当前 seed 能编译当前源码（否则先按「旧种子能编译新源码」规则把源码落到旧语法）
-nix build .#vuna --out-link result         # 固定二进制：result 是共享 out-link，可能指向旧二进制或别的产物
-sh nix/seed/rotate.sh ./result/bin/vuna   # 生成 → TCB + fixed point 校验 → 替换 seed/ 并写元数据
+nix build .#vuna-compiler-ocaml --out-link result-compiler  # 固定二进制：out-link 可能指向旧产物
+sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 生成 → TCB + fixed point 校验 → 替换 seed/ 并写元数据
 nix flake check                           # seed-selfhost 等全部通过
 git diff seed/                            # 确认变化可解释（文件集 + 路径/代码变化）
 git add seed/ nix/seed/files.txt nix/seed/rotation.txt && git commit

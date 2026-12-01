@@ -283,7 +283,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 - `Vuna.Index`：parse 级索引 v3（`vuna map` / `vuna api`，`symDoc` / `symType`）；每次调用在
   进程内重建（不落对象库）；`Vuna.Search` 消费它做名称/doc/类型检索。
 
-## 5. 自举链：seed → vuna-seed → vuna-compiler → vuna
+## 5. 自举链：seed → vuna-seed → vuna-compiler-ocaml → 组装产物
 
 **何时该看这里**：改 `packages/compiler/` 后怀疑种子失效、要 rotate seed、改 Nix 构建图。
 
@@ -296,9 +296,12 @@ sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff
 产品侧不是一次整包构建：每个库包（含 `compiler` / `web-cli`）一个派生，接上直接依赖的
 包状态后只 `check` 自己（写模块接口）。每个插件派生按 manifest 的直接依赖拷对应的库 store，
 再只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` /
-`vuna-plugin-web` / `vuna-dev`），`vuna` 只把二进制拷进同一个 `bin/`——入口用可执行文件自身
-位置做插件发现，所以是拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag`
-随每个插件安装（见 [cache.md](reference/cache.md)「编译器身份」）。
+`vuna-plugin-web` / `vuna-dev`）。编译器按宿主拆成 `vuna-compiler-ocaml` /
+`vuna-compiler-native`，`vuna-compiler-<host>-with-<backend>` 只把选定的后端插件拷进同一个
+`bin/`（`ocaml` 后端在进程内，所以 `-with-ocaml` 没有额外插件）；native 宿主由
+`vuna-compiler-ocaml-with-native` 编出。`vuna` 是面向最终用户的完整捆绑包，Nix 生态与自动化
+不依赖它。入口用可执行文件自身位置做插件发现，所以安装是拷贝而不是链接。改一个插件只重建
+它的派生；编译器身份 `cache-tag` 随每个产物安装（见 [cache.md](reference/cache.md)「编译器身份」）。
 
 命令 / 入口：`pack --no-compile --out`（`compileToDir` → `dtSplitProjectParts` / `dtSplitProjectWithIfaces` →
 `generateDtSplitProgram`）、`nix/seed/rotate.sh`、`checks.seed-selfhost`。**硬不变量**：
@@ -322,4 +325,4 @@ stage1 == stage2；seed 只含 compiler 包入口闭包。
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | 第 40、42、47–49 段 + `corpus/lsp/smoke.sh` + `vuna check .` |
 | 工具链 / 插件自身（fmt/lint/dev/后端） | `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（只重建改动的包；[tooling.md](reference/tooling.md) §0） |
 | split 输出 / `vuna.toml` | 第 28–29、33–34、38–39 段 |
-| Nix | `nix flake check` + `nix build .#vuna` |
+| Nix | `nix flake check` + `nix build .#vuna-compiler-ocaml`（捆绑包 `.#vuna` 只在用户安装时构建） |

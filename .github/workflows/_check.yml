@@ -104,9 +104,9 @@ jobs:
         run: |
           t0=$(date +%s%3N)
           nix build --max-jobs 4 --cores 1 --no-link \
-            .#vuna .#vuna-seed .#vuna-compiler .#vuna-cli .#vuna-toolchain \
+            .#vuna-seed .#vuna-compiler-ocaml .#vuna-cli .#vuna-toolchain \
             .#vuna-dev .#vuna-web-cli .#vuna-plugin-web \
-            .#vuna-target-native .#vuna-target-wasm
+            .#vuna-compiler-ocaml-with-native .#vuna-target-wasm
           t1=$(date +%s%3N)
           echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
 

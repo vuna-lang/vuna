@@ -40,8 +40,14 @@ vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用
    `nix/tools/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling.md)。
 
-`vuna-seed`（stage 0）来自 `nix build .#vuna-seed`，stage 1 是 `nix build .#vuna-compiler`；
-测试需要 PATH 里有 `ocamlopt`（`nix develop` 提供）。
+`vuna-seed`（stage 0）来自 `nix build .#vuna-seed`，stage 1（宿主 ocaml）是
+`nix build .#vuna-compiler-ocaml`；native 宿主是 `nix build .#vuna-compiler-native`，
+需要同目录带后端插件时用 `vuna-compiler-<host>-with-<backend>`。测试需要 PATH 里有
+`ocamlopt`（`nix develop` 提供）。
+
+Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户的完整安装）：构建 Vuna 代码用
+`vuna-compiler-ocaml*`，跑 CLI 命令用 `vuna-cli` + `VUNA_EXEC_PATH`（组合见
+`nix/build/packages.nix` 的 `automationPlugins`）。
 
 ## 硬不变量（改坏了必须自己发现）
 
@@ -94,8 +100,8 @@ vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，
 - **大任务拆 phase 用串行 PR**：2 dev 槽、远端写归 orchestrator；有硬代码依赖的 phase 等
   上一层合并进 `main` 再从 `origin/main` 切分支，无依赖的 phase 并行；不要给 PR 建 stack。
   细节见技能 `vuna-phase`。
-- **禁止手改 `seed/`**：只能 `sh nix/seed/rotate.sh ./result/bin/vuna` 轮换（先用
-  `nix build .#vuna --out-link result` 固定二进制），且独立成
+- **禁止手改 `seed/`**：只能 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` 轮换（先用
+  `nix build .#vuna-compiler-ocaml --out-link result-compiler` 固定二进制），且独立成
   `chore(seed): ...` 提交；含 seed 的 PR 加 `seed` 标签并优先合并
   （[workflow.md](.agents/rules/workflow.md)）。
 - **改完代码跑 `nix run .#vuna -- fmt <改动的文件/目录>`**；验证按改动面选，别为自测跑全量
@@ -131,8 +137,9 @@ nix/tools/dev-loop.sh -p toolchain -- fmt --check . # 树内增量循环（改�
 nix run .#vuna-run-tests -- --only <owner/family> # 按 owner/family 跑 suite（--list 看 id；用 ~/.vuna/test-store）
 nix run .#vuna-run-tests -- --area compiler-frontend --tier fast # 只跑一个 area 影响面（PR 切片同口径）
 nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
-nix build .#vuna --out-link result        # 需要固定二进制时才构建（result 可能指向别的产物）
-sh nix/seed/rotate.sh ./result/bin/vuna   # 仅当需要轮换 seed；上面那条先跑过
+nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
+nix build .#vuna-compiler-ocaml --out-link result-compiler  # 构建用编译器（宿主 ocaml）
+sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 仅当需要轮换 seed；上面那条先跑过
 nix run .#vuna -- store clean --gc          # 清项目内包对象（默认当前目录；--dry-run 只报数量）
                                           # 编译器包状态在 <pkg>/.vuna，VUNA_PKG_STATE 可重定向
 nix run .#ci -- pr                        # push / PR 的最小门禁（fmt + lint + 自检）
