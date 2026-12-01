@@ -59,7 +59,6 @@ handlers =
     Handler ["goal"] (\rest => goalArgs rest),
     Handler ["errors"] (\rest => errorsArgs rest),
     Handler ["deps"] (\rest => depsArgs rest),
-    Handler ["store"] (\rest => storeArgs rest),
     Handler ["repl"] (\rest => replArgs rest),
     Handler ["lsp"] (\rest => Vuna.Lsp.runLspTool rest)
   ]
@@ -160,11 +159,7 @@ depsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, 
 depsArgs ("add" :: more) = Vuna.Add.runAdd more
 depsArgs ("fetch" :: more) = Vuna.Fetch.runFetch more
 depsArgs ("pin" :: more) = Vuna.Fetch.runPin more
+depsArgs ("clean" :: more) = Vuna.Clean.runDepsClean more
+depsArgs ("prune" :: more) = Vuna.Clean.runDepsPrune more
 depsArgs [] = usageErrorFor ["deps"]
-depsArgs (bad :: _) = unknownSubcommand ["deps"] bad ["add", "fetch", "pin"]
-
--- | 内部：`vuna store` 子命令。
-storeArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-storeArgs ("clean" :: more) = Vuna.Clean.runClean more
-storeArgs [] = usageErrorFor ["store"]
-storeArgs (bad :: _) = unknownSubcommand ["store"] bad ["clean"]
+depsArgs (bad :: _) = unknownSubcommand ["deps"] bad ["add", "fetch", "pin", "clean", "prune"]

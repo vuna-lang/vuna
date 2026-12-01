@@ -79,8 +79,8 @@ vuna errors explain <CODE>
 vuna deps add <name>[@<version>] [DIR]
 vuna deps fetch [--locked] [DIR]
 vuna deps pin [DIR]
-vuna store gc [--dry-run] [--older-than SEC] [--max-size BYTES]
-vuna store clean [--dry-run] [--store|--packages|--gc|--all]
+vuna deps clean [--dry-run] [DIR]
+vuna deps prune [--dry-run] [DIR]
 
 vuna repl [FILE|DIR|MODULE]
 vuna repl serve --listen ADDR [FILE|DIR|MODULE]

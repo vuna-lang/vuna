@@ -193,7 +193,9 @@ removedHint name =
     Just "run `vuna deps add <name>[@<version>] [DIR]`"
   else if name == "pin" then
     Just "run `vuna deps pin [DIR]`"
-  else if name == "clean" then Just "run `vuna store clean`" else Nothing
+  else if name == "store" then
+    Just "run `vuna deps prune` or `vuna deps clean`"
+  else if name == "clean" then Just "run `vuna deps clean`" else Nothing
 
 -- | 内部：未知命令文案（附最近候选）。
 unknownCommandText : List Cmd -> String -> String

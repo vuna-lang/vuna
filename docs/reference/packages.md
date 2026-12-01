@@ -95,10 +95,10 @@
   - `vuna deps add <name>[@<version>] [DIR]`：查 `[registry].index`（目录 / `file://` / `http(s)://`），
     按版本解析出 `(源, hash)`，写回 `[dependencies]` 的内联表行并自动 fetch；
     `--dry-run` 只打印，`--no-fetch` 只改 manifest。索引是便利层，不是身份真源；
-  - `vuna store clean [--gc] [--dry-run] [DIR]`：清当前项目 `.vuna/packages` 的包对象族
-    （`objects/pkg` + `pkgs` + `tmp`）；`--gc` 只删当前 workspace 依赖声明之外的对象。
-    编译器包状态 `.vuna/iface` 不受影响。见 [cache.md](cache.md) /
-    [package-store.md](package-store.md)；
+  - `vuna deps clean [--dry-run] [DIR]`：清空当前项目 `.vuna/packages` 的包对象族
+    （`objects/pkg` + `pkgs` + `tmp`）；`vuna deps prune [--dry-run] [DIR]` 只删当前
+    workspace 依赖声明之外的对象。编译器包状态 `.vuna/iface` 不受影响。见
+    [cache.md](cache.md) / [package-store.md](package-store.md)；
   - `vuna map` / `vuna map find <Module.name>` / `vuna map impact
     <Module.name>` / `vuna api <Module.name>`：`Vuna.Index` 的源码符号索引，用于定位定义、
     引用者与建议测试标签；索引每次调用在进程内重建（不落对象库），refs 带行 / 列位置，
@@ -276,7 +276,8 @@ modules = ["My.Lib", "My.Lib.Internal"]
 | `vuna api <Module.name>` | 某模块的签名面（含 docstring 与行号） |
 | `vuna deps fetch [--locked] [DIR]` | 取不可变源依赖到项目内 `.vuna/packages`；`--locked` 只校验不联网 |
 | `vuna deps add <name>[@<version>] [DIR]` | 查 `[registry].index` → 写回 `[dependencies]` 并取包（`--dry-run` / `--no-fetch`） |
-| `vuna store clean [--gc] [--dry-run] [DIR]` | 清项目包对象族（`--gc` 只删未引用对象） |
+| `vuna deps clean [--dry-run] [DIR]` | 清空项目包对象族（`objects/pkg` + `pkgs` + `tmp`） |
+| `vuna deps prune [--dry-run] [DIR]` | 只删 workspace 未引用的包对象 |
 | `vuna dev errors gen [ROOT]` | 生成错误码文档（默认 `docs/.generated/errors.md`） |
 | `vuna version`, `vuna --version` | 版本 |
 | `vuna help`, `vuna -h` | 用法 |

@@ -100,7 +100,7 @@ commands =
       "vuna errors explain <CODE>"
       [boolFlag "json" "输出单行 JSON"]
       [],
-    topCmd ["deps"] GDeps "管理依赖" "vuna deps add|fetch|pin ..." [] [],
+    topCmd ["deps"] GDeps "管理依赖" "vuna deps add|fetch|pin|clean|prune ..." [] [],
     subCmd
       ["deps", "add"]
       GDeps
@@ -111,7 +111,7 @@ commands =
     subCmd
       ["deps", "fetch"]
       GDeps
-      "取依赖闭包到持久 store"
+      "取依赖到项目内包对象 store"
       "vuna deps fetch [--locked] [DIR]"
       [boolFlag "locked" "只校验不联网"]
       [],
@@ -122,13 +122,19 @@ commands =
       "vuna deps pin [DIR]"
       []
       [],
-    topCmd ["store"] GDeps "项目内的包对象管理" "vuna store clean ..." [] [],
     subCmd
-      ["store", "clean"]
+      ["deps", "clean"]
       GDeps
-      "清理项目内的包对象族"
-      "vuna store clean [--gc] [--dry-run] [DIR]"
-      [boolFlag "dry-run" "只报数量", boolFlag "gc" "只删当前项目未引用的对象"]
+      "清空项目内的包对象族（需重新 fetch）"
+      "vuna deps clean [--dry-run] [DIR]"
+      [boolFlag "dry-run" "只报数量"]
+      [],
+    subCmd
+      ["deps", "prune"]
+      GDeps
+      "删掉当前 workspace 未引用的包对象"
+      "vuna deps prune [--dry-run] [DIR]"
+      [boolFlag "dry-run" "只报数量"]
       [],
     topCmd ["repl"] GService "交互式 REPL" "vuna repl [FILE|DIR|MODULE]" [] [],
     subCmd

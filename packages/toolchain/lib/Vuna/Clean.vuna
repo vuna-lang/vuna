@@ -1,10 +1,11 @@
--- | `vuna store clean [--gc] [--dry-run] [DIR]`：清理项目内的包对象族。
+-- | `vuna deps clean` / `vuna deps prune`：清理项目内的包对象族。
 --
 -- 包对象物化在 `<项目根>/.vuna/packages`：`objects/pkg/`（唯一真源）+
--- `pkgs/`（物化视图）+ `tmp/`（取包中转）。`--gc` 只删当前项目依赖声明之外的
--- 对象；视图可重建，删掉只造成一次重新取包，不影响正确性。
+-- `pkgs/`（物化视图）+ `tmp/`（取包中转）。`clean` 清整族，`prune` 只删当前
+-- workspace 依赖声明之外的对象；视图可重建，删掉只造成一次重新取包。
 --
--- `DIR` 是项目内任意目录（默认 `.`），项目根由最近的 `[workspace]` 决定。
+-- `DIR` 默认 `.`，须是包根（有 `vuna.toml`）或 workspace 根；项目根由最近的
+-- `[workspace]` 决定。
 module Vuna.Clean where
 
 import Vuna.Cli.Args
@@ -24,45 +25,60 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Types as EffTypes
 import Base.Effect.Env as EffEnv
 
--- | `vuna store clean` 的入口：`--gc` 做引用集裁剪，否则整族清理。
+-- | `vuna deps clean` 的入口：清空项目内包对象族（`objects/pkg` + `pkgs` + `tmp`）。
 -- 用法错误打印 `error: ...` 并返回 2。
-export runClean : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-runClean args =
-  case parseCmdArgs ["store", "clean"] args of
+export runDepsClean : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+runDepsClean args =
+  case parseCmdArgs ["deps", "clean"] args of
     ErrC e => cleanError (diagText e)
     OkC parsed =>
-      let
-        dry = flagSet parsed "dry-run"
-        wantGc = flagSet parsed "gc"
-      in case parsed.positionals of
-        [] => cleanPackages wantGc "." dry
-        [dir] => cleanPackages wantGc dir dry
+      case parsed.positionals of
+        [] => cleanProject "." (flagSet parsed "dry-run")
+        [dir] => cleanProject dir (flagSet parsed "dry-run")
         _ => cleanError "too many arguments; expected at most one directory"
 
--- | 内部：清项目包对象族：默认整族清理（`objects/pkg` + `pkgs` + `tmp`）；
--- `--gc` 只删当前项目未引用的对象。
-cleanPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> String -> Bool -> Eff r Int
-cleanPackages wantGc dir dry =
+-- | `vuna deps prune` 的入口：只删当前 workspace 未引用的包对象。
+-- 用法错误打印 `error: ...` 并返回 2。
+export runDepsPrune : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+runDepsPrune args =
+  case parseCmdArgs ["deps", "prune"] args of
+    ErrC e => cleanError (diagText e)
+    OkC parsed =>
+      case parsed.positionals of
+        [] => pruneProject "." (flagSet parsed "dry-run")
+        [dir] => pruneProject dir (flagSet parsed "dry-run")
+        _ => cleanError "too many arguments; expected at most one directory"
+
+-- | 内部：清项目包对象族：整族清理 `objects/pkg` + `pkgs` + `tmp`。
+cleanProject : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Eff r Int
+cleanProject dir dry =
   do
     project <- projectRootEff dir
     let
       root = pkgStoreRootOf project
-    in if wantGc then cleanPackagesGc root dir dry else cleanScopes "clean-packages" ["${root}/objects/pkg", "${root}/pkgs", "${root}/tmp"] dry
+    in cleanScopes "deps clean" ["${root}/objects/pkg", "${root}/pkgs", "${root}/tmp"] dry
 
--- | 内部：项目内包对象族的 GC：引用集 = `dir` 处项目树（含 workspace 成员）的
--- git / url 依赖摘要；`objects/pkg` 与 `pkgs` 下引用集之外的路径都删。
-cleanPackagesGc : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Bool -> Eff r Int
-cleanPackagesGc root dir dry =
+-- | 内部：项目内包对象族的裁剪：引用集 = 项目根（含 workspace 成员）manifest 的
+-- git / url 依赖摘要；`objects/pkg` 与 `pkgs` 下引用集之外的路径都删。manifest
+-- 读不出来就报错退出，绝不把空引用集当成「没有依赖」。
+pruneProject : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Eff r Int
+pruneProject dir dry =
   do
-    roots <- collectRootDigests dir
-    files <- concatMapEff filesUnder ["${root}/objects/pkg", "${root}/pkgs"]
-    let
-      drop = filter (\p => not (isReferenced roots p)) files
-      n = length drop
-    in do
-      _ <- if dry then pure 0 else removeEach drop
-      _ <- consolePrint "clean-packages --gc: ${storeVerb dry} ${strFromInt n} unreferenced file(s) under ${root}\n"
-      pure 0
+    project <- projectRootEff dir
+    roots <- collectRootDigests project
+    case roots of
+      ErrC e => cleanError (diagText e)
+      OkC digests =>
+        do
+          let root = pkgStoreRootOf project
+          files <- concatMapEff filesUnder ["${root}/objects/pkg", "${root}/pkgs"]
+          let
+            drop = filter (\p => not (isReferenced digests p)) files
+            n = length drop
+          in do
+            _ <- if dry then pure 0 else removeEach drop
+            _ <- consolePrint "deps prune: ${cleanVerb dry} ${strFromInt n} unreferenced file(s) under ${root}\n"
+            pure 0
 
 -- | 内部：路径是否属于被引用对象 —— `objects/pkg/<digest>` 或 `pkgs/<digest>/...` 命中
 -- 任一摘要即算被引用。
@@ -75,24 +91,24 @@ anyLine : (a -> Bool) -> List a -> Bool
 anyLine f [] = False
 anyLine f (x :: rest) = if f x then True else anyLine f rest
 
--- | 内部：收集 `dir` 处包树的引用摘要：当前包与 `[workspace].members`（**递归嵌套**）的
+-- | 内部：收集项目根的引用摘要：项目根与 `[workspace].members`（**递归嵌套**）的
 -- git / url 依赖摘要；path 依赖不参与。工作队列 + seen + fuel：结构递归在队列上，
--- fuel 只防 members 环 / 失控。
-collectRootDigests : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (List String)
+-- fuel 只防 members 环 / 失控。manifest 缺失或坏掉直接给 `ErrC`。
+collectRootDigests : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check (List String))
 collectRootDigests dir =
   do
     abs <- absolutePath dir
     walkMemberDirs 4096 [abs] []
 
 -- | 内部：按队列遍历成员目录，累加每个 manifest 的 git / url 依赖摘要；`seen` 防重访，
--- `fuel` 耗尽或队列空即停止。
-walkMemberDirs : Member nFs FsOp r => Int -> List String -> List String -> Eff r (List String)
+-- 队列空即停止，fuel 耗尽报错（不能静默当空引用集）。
+walkMemberDirs : Member nFs FsOp r => Int -> List String -> List String -> Eff r (Check (List String))
 walkMemberDirs fuel queue seen =
   if fuel <= 0 then
-    pure []
+    pure (rawNoLoc "workspace member walk exceeded its fuel bound")
   else
     case queue of
-      [] => pure []
+      [] => pure (OkC [])
       d :: rest =>
         if memName d seen then
           walkMemberDirs (fuel - 1) rest seen
@@ -100,29 +116,35 @@ walkMemberDirs fuel queue seen =
           do
             info <- manifestInfoEff (joinPath d "vuna.toml")
             case info of
-              Nothing => walkMemberDirs (fuel - 1) rest (d :: seen)
-              Just (hashes, members) =>
+              ErrC e => pure (ErrC e)
+              OkC (hashes, members) =>
                 do
                   more <- walkMemberDirs (fuel - 1) (append (map (\rel => joinPath d rel) members) rest) (d :: seen)
-                  pure (append hashes more)
+                  pure (
+                      case more of
+                        ErrC e => ErrC e
+                        OkC moreHashes => OkC (append hashes moreHashes)
+                    )
 
 -- | 内部：读并校验 manifest，返回 `(依赖摘要, members 相对路径)`；文件缺失或
--- parse / 校验失败时返回 `Nothing`（调用方当作无信息跳过）。
-manifestInfoEff : Member nFs FsOp r => String -> Eff r (Maybe (List String, List String))
+-- parse / 校验失败时返回 `ErrC`（裁剪必须 fail-closed）。
+manifestInfoEff : Member nFs FsOp r => String -> Eff r (Check (List String, List String))
 manifestInfoEff path =
   do
     exists <- fsFileExists path
     if exists then
       do
         raw <- fsReadFile path
-        case parseManifest path raw of
-          ErrC _ => pure Nothing
-          OkC manifest =>
-            case validateManifest manifest of
-              ErrC _ => pure Nothing
-              OkC valid => pure (Just (depHashesOf valid.manifestDependencies, valid.manifestMembers))
+        pure (
+            case parseManifest path raw of
+              ErrC e => ErrC e
+              OkC manifest =>
+                case validateManifest manifest of
+                  ErrC e => ErrC e
+                  OkC valid => OkC (depHashesOf valid.manifestDependencies, valid.manifestMembers)
+          )
     else
-      pure Nothing
+      pure (rawNoLoc "cannot read ${path}; DIR must be a package or workspace root")
 
 -- | 内部：依赖列表里 git / url 源的摘要（归一化后）；path 依赖与无摘要的依赖跳过。
 depHashesOf : List Dependency -> List String
@@ -142,7 +164,7 @@ cleanScopes label paths dry =
       n = length files
     in do
       _ <- if dry then pure 0 else removeEachPath paths
-      _ <- consolePrint "${label}: ${storeVerb dry} ${strFromInt n} file(s)\n"
+      _ <- consolePrint "${label}: ${cleanVerb dry} ${strFromInt n} file(s)\n"
       pure 0
 
 -- | 内部：路径下的全部文件：不存在给空列表；文件给自身；目录递归遍历（跳过
@@ -173,9 +195,9 @@ removeEachPath (path :: rest) =
         removeEachPath rest
 
 -- | 内部：输出用动词：`dry` 时为 `would remove`，否则 `removed`。
-storeVerb : Bool -> String
-storeVerb True = "would remove"
-storeVerb False = "removed"
+cleanVerb : Bool -> String
+cleanVerb True = "would remove"
+cleanVerb False = "removed"
 
 -- | 内部：逐个删除文件（不检查是否存在）。
 removeEach : Member nFs FsOp r => List String -> Eff r Int

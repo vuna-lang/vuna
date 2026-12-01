@@ -1,6 +1,6 @@
 # store-isolated: 断言包对象行为，使用 case 私有项目目录。
-# 70) 项目内包对象 GC：`store clean --gc [DIR]` 的引用集 = 该项目 manifest 里的
-#     git / url 依赖摘要；只保留当前项目声明的对象，游离对象被回收。
+# 70) 项目内包对象裁剪：`deps prune [DIR]` 的引用集 = 项目根（含 workspace 成员）
+#     manifest 里的 git / url 依赖摘要；只保留声明过的对象，游离对象被回收。
 
 # 70a) 造一个 git 依赖包（greet）与依赖方（app），用 mismatch 输出拿到摘要并写回。
 run: sh -c 'rm -rf "$TMPDIR/g70"; mkdir -p "$TMPDIR/g70/greet/lib" "$TMPDIR/g70/app/app"; printf "[package]\nname = \"greet\"\n[export]\nmodules = [\"G\"]\n" > "$TMPDIR/g70/greet/vuna.toml"; printf "module G where\n\nexport g : Int\ng = 7\n" > "$TMPDIR/g70/greet/lib/G.vuna"; ( cd "$TMPDIR/g70/greet" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm init ); rev=$( cd "$TMPDIR/g70/greet" && git rev-parse HEAD ); printf "[package]\nname = \"app\"\n\n[dependencies.greet]\ngit = \"file://%s\"\nrev = \"%s\"\nhash = \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"\n" "$TMPDIR/g70/greet" "$rev" > "$TMPDIR/g70/app/vuna.toml"; printf "import G\n\nmain : Int\nmain = g\n" > "$TMPDIR/g70/app/app/Main.vuna"'
@@ -12,26 +12,45 @@ exit: 0
 run: sh -c 'n=$(find "$TMPDIR/g70/app/.vuna/packages/objects/pkg" -type f | wc -l | tr -d " "); [ "$n" = "1" ]'
 exit: 0
 
-# 70b) 加一个游离对象；dry-run 报 1，实际 GC 只删它、保留声明对象。
-run: sh -c 'printf x > "$TMPDIR/g70/app/.vuna/packages/objects/pkg/deadbeef"; "$VUNA" store clean --gc --dry-run "$TMPDIR/g70/app" 2>&1'
-out-contains: clean-packages --gc: would remove 1
-run: sh -c '"$VUNA" store clean --gc "$TMPDIR/g70/app" 2>&1'
-out-contains: clean-packages --gc: removed 1
+# 70b) 加一个游离对象；dry-run 报 1，实际裁剪只删它、保留声明对象。
+run: sh -c 'printf x > "$TMPDIR/g70/app/.vuna/packages/objects/pkg/deadbeef"; "$VUNA" deps prune --dry-run "$TMPDIR/g70/app" 2>&1'
+out-contains: deps prune: would remove 1
+run: sh -c '"$VUNA" deps prune "$TMPDIR/g70/app" 2>&1'
+out-contains: deps prune: removed 1
 run: sh -c 'test ! -f "$TMPDIR/g70/app/.vuna/packages/objects/pkg/deadbeef"; n=$(find "$TMPDIR/g70/app/.vuna/packages/objects/pkg" -type f | wc -l | tr -d " "); [ "$n" = "1" ]'
 exit: 0
 
-# 70c) GC 不动包状态（`.vuna/iface`），git 依赖仍能从物化视图加载。
-run: sh -c '"$VUNA" check "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/iface" -type f | head -1)"; "$VUNA" store clean --gc "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/iface" -type f | head -1)"; "$VUNA" check "$TMPDIR/g70/app"'
+# 70c) prune 不动包状态（`.vuna/iface`），git 依赖仍能从物化视图加载。
+run: sh -c '"$VUNA" check "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/iface" -type f | head -1)"; "$VUNA" deps prune "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/iface" -type f | head -1)"; "$VUNA" check "$TMPDIR/g70/app"'
 exit: 0
 
-# 70d) 整族清理（不带 --gc）仍可用；清理后 check 回到 PKG_NotMaterialized。
-run: sh -c '"$VUNA" store clean "$TMPDIR/g70/app" 2>&1'
-out-contains: clean-packages: removed
+# 70d) 整族清理（`deps clean`）；清理后 check 回到 PKG_NotMaterialized。
+run: sh -c '"$VUNA" deps clean "$TMPDIR/g70/app" 2>&1'
+out-contains: deps clean: removed
 run: sh -c '"$VUNA" check "$TMPDIR/g70/app" 2>&1'
 exit: 1
 out-contains: PKG_NotMaterialized
 
-# 70e) `--gc` 可以单独使用（默认就是清包对象族）。
-run: sh -c '"$VUNA" deps fetch "$TMPDIR/g70/app" >/dev/null 2>&1; "$VUNA" store clean --gc "$TMPDIR/g70/app" 2>&1'
-out-contains: clean-packages --gc
+# 70e) prune 可以单独使用（默认就是裁包对象族）。
+run: sh -c '"$VUNA" deps fetch "$TMPDIR/g70/app" >/dev/null 2>&1; "$VUNA" deps prune "$TMPDIR/g70/app" 2>&1'
+out-contains: deps prune
 exit: 0
+
+# 70f) 引用集从项目根算：在成员或源码子目录下 prune 不会删兄弟成员的对象；
+#      manifest 读不出来时 fail-closed（报错退出，不清空）。
+run: sh -c 'rm -rf "$TMPDIR/g70ws" "$TMPDIR/g70ws-empty"; mkdir -p "$TMPDIR/g70ws/a/src" "$TMPDIR/g70ws/b" "$TMPDIR/g70ws/.vuna/packages/objects/pkg" "$TMPDIR/g70ws-empty/.vuna/packages/objects/pkg"; H1=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; H2=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; printf "[package]\nname = \"ws\"\n\n[workspace]\nmembers = [\"a\", \"b\"]\n" > "$TMPDIR/g70ws/vuna.toml"; printf "[package]\nname = \"a\"\n\n[dependencies.dep]\ngit = \"file:///src/dep\"\nrev = \"1111111\"\nhash = \"sha256:%s\"\n" "$H1" > "$TMPDIR/g70ws/a/vuna.toml"; printf "[package]\nname = \"b\"\n\n[dependencies.dep]\ngit = \"file:///src/dep\"\nrev = \"1111111\"\nhash = \"sha256:%s\"\n" "$H2" > "$TMPDIR/g70ws/b/vuna.toml"; printf x > "$TMPDIR/g70ws/.vuna/packages/objects/pkg/$H1"; printf x > "$TMPDIR/g70ws/.vuna/packages/objects/pkg/$H2"; printf x > "$TMPDIR/g70ws-empty/.vuna/packages/objects/pkg/$H1"'
+exit: 0
+
+run: sh -c '"$VUNA" deps prune --dry-run "$TMPDIR/g70ws" 2>&1'
+out-contains: deps prune: would remove 0
+run: sh -c '"$VUNA" deps prune --dry-run "$TMPDIR/g70ws/a" 2>&1'
+out-contains: deps prune: would remove 0
+run: sh -c '"$VUNA" deps prune --dry-run "$TMPDIR/g70ws/a/src" 2>&1'
+out-contains: deps prune: would remove 0
+run: sh -c '"$VUNA" deps prune "$TMPDIR/g70ws/a" >/dev/null 2>&1; test -f "$TMPDIR/g70ws/.vuna/packages/objects/pkg/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"; echo kept-b'
+out-contains: kept-b
+run: sh -c '"$VUNA" deps prune "$TMPDIR/g70ws-empty" 2>&1'
+exit: 2
+out-contains: vuna.toml
+run: sh -c 'test -f "$TMPDIR/g70ws-empty/.vuna/packages/objects/pkg/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"; echo kept'
+out-contains: kept
