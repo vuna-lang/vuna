@@ -627,6 +627,70 @@ writeCoreObjectEff ctx m mi =
             dir <- ownCoreDirEff ctx
             obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff (storeObjectTag "core") coreObjectCodec "${dir}/${coreAddrOf m}" payload)
 
+-- | 模块 Core 对象目录（读路径，不创建）。
+moduleCoreDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+moduleCoreDirEff ctx m =
+  do
+    state <- moduleStateDirEff ctx m
+    pure (coreDirOf state)
+
+-- | 依赖侧读 Core 对象：缺失 / 损坏 / codec 不符都当没有（回退接口内嵌载荷）。
+readCoreOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe (CachedProgram, List (String, String, Int)))
+readCoreOfModEff ctx m =
+  do
+    dir <- moduleCoreDirEff ctx m
+    payload <- storeReadEff (storeObjectTag "core") coreObjectCodec "${dir}/${coreAddrOf m}"
+    pure (
+        case payload of
+          Nothing => Nothing
+          Just s => decCoreObjectComplete s
+      )
+
+-- 依赖侧 Core 读取开关：默认开；`VUNA_CORE_READ=0` 回退接口内嵌载荷（A/B 排障）。
+coreReadEnabled : Member nEnv EnvOp r => Eff r Bool
+coreReadEnabled =
+  do
+    v <- envGetEnv "VUNA_CORE_READ"
+    pure (v /= "0")
+
+-- `VUNA_CORE_AUDIT=1`：Core 载荷与接口内嵌载荷对拍，不一致时不复用该依赖接口
+-- （fail-closed：落回全量重算）。
+coreAuditRequested : Member nEnv EnvOp r => Eff r Bool
+coreAuditRequested =
+  do
+    v <- envGetEnv "VUNA_CORE_AUDIT"
+    pure (v == "1")
+
+-- 载荷签名：闭合产物 + 位置表的规范编码（同一输入逐字节稳定）。
+corePayloadSignature : CachedProgram -> List (String, String, Int) -> String
+corePayloadSignature cp locs = encTop encCachedProgram cp ++ "\n" ++ encTop (encList encDefLoc) locs
+
+-- | 接口载荷 → Core 载荷。有 Core 对象且审计通过时用它（同一份闭合产物），否则保留接口载荷。
+withCorePayloadEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> ModuleIface -> Eff r (Maybe ModuleIface)
+withCorePayloadEff ctx m mi =
+  do
+    enabled <- coreReadEnabled
+    if not enabled then
+      pure (Just mi)
+    else
+      do
+        coreM <- readCoreOfModEff ctx m
+        case coreM of
+          Nothing =>
+            do
+              _ <- obsCountEff "vuna.counter.core.miss" 1
+              pure (Just mi)
+          Just (cp, locs) =>
+            do
+              _ <- obsCountEff "vuna.counter.core.hit" 1
+              audit <- coreAuditRequested
+              let
+                same = corePayloadSignature cp locs == corePayloadSignature (miCachedOf mi) (miDefLocsOf mi)
+                _ = log! "debug" "core-read=hit ${m.cmName}"
+                _ = if audit then log! "debug" "core-audit payload=${if same then "same" else "mismatch"} ${m.cmName}" else 0
+                _ = if audit && not same then obsCounter "vuna.counter.core.audit.mismatch" 1 else 0
+              in if audit && not same then pure Nothing else pure (Just (withCachedPayload cp locs mi))
+
 -- | 按目录 + 地址读一个模块接口（载荷自证：解码失败即 `Nothing`）。
 readIfaceInEff : Member nFs FsOp r => String -> String -> Eff r (Maybe ModuleIface)
 readIfaceInEff dir a =
@@ -644,7 +708,10 @@ readIfaceOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> 
 readIfaceOfModEff ctx m =
   do
     dir <- moduleIfaceDirEff ctx m
-    readIfaceInEff dir m.cmAddr
+    mi <- readIfaceInEff dir m.cmAddr
+    case mi of
+      Nothing => pure Nothing
+      Just x => withCorePayloadEff ctx m x
 
 -- 逐地址读接口，**跳过缺失项**：本包干净模块是纯优化，缺一个模块的接口不应该让整组
 -- 干净模块作废（依赖它的模块会被 `moduleDepsOk` 一并拒掉，安全性不变）。
@@ -1337,13 +1404,14 @@ elabFullRequested =
     v <- envGetEnv "VUNA_ELAB_FULL"
     pure (v == "1")
 
--- `VUNA_IFACE_AUDIT=1`：排障/CI 开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
--- 诊断/产物；不一致即失败且不写缓存。默认关闭（双倍精化，不适合热路径）。
+-- `VUNA_IFACE_AUDIT=1` / `VUNA_CORE_AUDIT=1`：排障/CI 开关——摘要路径与全量路径在同一进程
+-- 各跑一次并逐字节比较诊断/产物；不一致即失败且不写缓存。默认关闭（双倍精化，不适合热路径）。
 ifaceAuditRequested : Member nEnv EnvOp r => Eff r Bool
 ifaceAuditRequested =
   do
+    core <- coreAuditRequested
     v <- envGetEnv "VUNA_IFACE_AUDIT"
-    pure (v == "1")
+    pure (v == "1" || core)
 
 -- 诊断签名：`Ok`/`Err` 都参与比较（顺序敏感，逐字节）。
 -- 直接按构造子在 clause 头分派（dispatch-lift），避免再嵌一层 case。

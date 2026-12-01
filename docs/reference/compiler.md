@@ -251,7 +251,8 @@ elab 状态**（没有跨包 `sols` / `next` / dict goals）。
   `<pkg>/.vuna/iface/<模块接口地址>`（Store framing，写侧只写内容变化的模块），依赖侧按地址
   装载、逐项校验；
 - **模块 Core 对象**：`CachedProgram` + 自带定义位置表，写 `<pkg>/.vuna/core/<Core 地址>`
-  （codec `vuna-core 1`）；写侧随接口写回产出，可用 `VUNA_CORE_WRITE=0` 关闭；
+  （codec `vuna-core 1`）；写侧随接口写回产出，可用 `VUNA_CORE_WRITE=0` 关闭；依赖 /
+  干净模块默认读它，缺失或审计不一致时回退接口内嵌载荷（`VUNA_CORE_READ=0` 强制回退）；
 - **依赖身份**：`manifest:<toml 摘要>:<根源闭包摘要>`，不落独立对象；依赖接口的
   覆盖性按地址探测导出面。依赖模块接口的顺序不在载荷里：由编译器按
   （内容键, 模块名）确定性排序。

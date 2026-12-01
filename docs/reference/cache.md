@@ -34,8 +34,11 @@
   - `iface/<模块接口地址>`：模块接口（codec `module-iface 6`；入口包也写，模块面 =
     入口闭包）；
   - `core/<Core 地址>`：模块 Core 对象（codec `vuna-core 1`；载荷 = `CachedProgram` +
-    自带定义位置表），写侧开关 `VUNA_CORE_WRITE=0` 可关闭，`VUNA_CORE_SELFTEST=1` 写前
-    做编码→解码→再编码自证。
+    自带定义位置表）。写侧随接口写回产出，`VUNA_CORE_WRITE=0` 可关闭，
+    `VUNA_CORE_SELFTEST=1` 写前做编码→解码→再编码自证；读侧（依赖 / 干净模块）默认用
+    Core 载荷，缺失或解码失败就回退接口内嵌载荷，`VUNA_CORE_READ=0` 强制回退。
+    `VUNA_CORE_AUDIT=1` 时 Core 载荷与接口载荷逐字节对拍，并让摘要路径与全量路径对拍；
+    载荷不一致的那个模块不复用（fail-closed，落回全量重算）。
 
   `VUNA_PKG_STATE=<dir>` 整体重定向（此时所有包共享同一个平铺 CAS；地址含包身份）。
   只读源码树（Nix store / 共享只读快照）拿不到可写目录时显式报错，不回退共享 store。
@@ -49,6 +52,7 @@
 | 包级 `build` | 没有产物缓存：每次都精化脏模块 → codegen → 链接 | 冷构建的完整成本 |
 | 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `ocamlopt` |
 | 依赖身份 | 不读缓存：`manifest:<toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算） | —（依赖源码变化即换地址） |
+| 依赖 / 干净模块载荷 | 读 `<包状态>/core/<Core 地址>`；缺失 / 损坏 / 审计不一致 ⇒ 回退接口内嵌载荷 | 回退后按接口载荷复用 |
 | 依赖模块顺序 | 不读缓存：按（内容键, 模块名）确定性排序 | —（同一输入恒得同一顺序） |
 
 `buildViewKey` / `checkIn` 已随 `views` / `check-outcome` 删除；包的构建输入由

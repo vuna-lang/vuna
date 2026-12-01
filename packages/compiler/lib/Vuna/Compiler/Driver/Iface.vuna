@@ -237,6 +237,24 @@ setPrepared prepared mi =
     mi.miCached
     mi.miDefLocs
 
+-- | 用 Core 对象载荷替换接口内嵌的闭合产物与位置表（读侧按 Core 对象取产物时用）。
+export withCachedPayload : CachedProgram -> List (String, String, Int) -> ModuleIface -> ModuleIface
+withCachedPayload cp locs mi =
+  ModuleIface
+    mi.miName
+    mi.miPackage
+    mi.miSource
+    mi.miIfaceHash
+    mi.miDepHashes
+    mi.miImports
+    mi.miImplicitImports
+    mi.miExports
+    mi.miFixities
+    mi.miRecords
+    mi.miPrepared
+    cp
+    locs
+
 -- | 换位置表（`setPrepared` 的同族：只改一个字段，其余原样）。
 export setDefLocs : List (String, String, Int) -> ModuleIface -> ModuleIface
 setDefLocs locs mi =
