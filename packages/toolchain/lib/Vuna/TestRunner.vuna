@@ -14,7 +14,8 @@
 -- 没有 `timeout` 命令时同一路径不加外部超时。纯测试在入口精化后直接核心求值，
 -- 终止性由核心求值器的 fuel 守卫保证。
 --
--- 入口是 `Package`，内部用 `Pkg.packageContext` 构造包上下文；测试模块与包内模块走
+-- 入口是 `Package`，内部用 `Pkg.packageTestContext`（正常上下文 + `<pkg>/test` 根）构造
+-- 测试上下文；测试模块与包内模块走
 -- 同一套模块可见性规则。`vuna test <workspace-root>` 对 workspace 里每个包各跑自己
 -- 的 `test/`，按包名分组汇总，任一失败总退出码 1；单包行为不变。
 --
@@ -30,6 +31,7 @@ import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Compile
 import Vuna.EffectRun
+import Vuna.Cli.Args as CliArgs
 import Vuna.Files
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -156,7 +158,7 @@ runOnlyFile opts pkg name =
     if hasTest then
       do
         t0 <- clockNow
-        outcome <- runOneTest (packageContext pkg) "${packageDir pkg}/test/${name}" name
+        outcome <- if isTypedName name then runTypedTest (packageTestContext pkg) "${packageDir pkg}/test" name else runOneTest (packageTestContext pkg) "${packageDir pkg}/test/${name}" name
         us <- clockNow
         _ <- printOutcome opts name outcome (us - t0)
         case outcome of
@@ -174,7 +176,7 @@ runPackageTestGroup opts pkg testDir files =
   if opts.testJobs > 1 then
     runTestFilesParallel opts (packageDir pkg) testDir files
   else
-    runTestFiles opts (packageContext pkg) testDir files 0 0
+    runTestFiles opts (packageTestContext pkg) testDir files 0 0
 
 -- ---------------------------------------------------------------
 -- workspace 聚合
@@ -256,6 +258,45 @@ testFiles : List String -> List String
 testFiles [] = []
 testFiles (name :: rest) = if endsWith ".vuna" name then name :: testFiles rest else testFiles rest
 
+-- | 内部：typed case（`test/Typed/<Name>.vuna`）的路径判定。
+isTypedName : String -> Bool
+isTypedName name = startsWith "Typed/" name
+
+-- | 内部：typed case 的模块名（`Typed/Foo.vuna` → `Typed.Foo`）。
+typedModuleOf : String -> String
+typedModuleOf name =
+  let
+    noExt =
+      if endsWith ".vuna" name then
+        substring (natFromInt 0) (natFromInt (strLength name - 5)) name
+      else
+        name
+  in join "." (split "/" noExt)
+
+-- | 内部：临时目录用的安全名字（`Typed/Foo.vuna` → `Typed_Foo.vuna`）。
+typedSafeName : String -> String
+typedSafeName name = join "_" (split "/" name)
+
+-- | 内部：typed case 的 wrapper 入口源码。
+typedWrapperSource : String -> String
+typedWrapperSource name =
+  join
+    ""
+    ["import ${typedModuleOf name} as TypedCase\n", "import Base\n", "import Test.Engine\n", "import Test.Env\n", "import Test.HostReal\n", "import Test.Project\n", "import Test.Report\n", "import Base.Data.List\n", "import Base.Effect.Clock\n", "import Base.Effect.Console\n", "import Base.Effect.Core\n", "import Base.Effect.Env\n", "import Base.Effect.Exit\n", "import Base.Effect.Fs\n", "import Base.Effect.Process\n\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  do\n", "    results <- runProjectWith (\\i, op => runHostReal i op) defaultOpts (mkEnv \".\" \".\" \".\" \".\") (Project \"typed\" TypedCase.cases)\n", "    case filter (\\r => isFailure (statusOf r)) results of\n", "      [] => pure \"\"\n", "      _ =>\n", "        do\n", "          _ <- consoleEprint (renderPretty results ++ \"\\n\")\n", "          _ <- exitWith 1\n", "          pure \"\"\n"]
+
+-- | 内部：typed case 的执行：生成 wrapper 入口，用与效果测试相同的编译 / 运行路径。
+runTypedTest : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r TestOutcome
+runTypedTest ctx _dir name =
+  do
+    now <- clockNow
+    base <- tempBase 0
+    wdir <- freshTempDir 1000 "${base}/vuna-typed-${strFromInt now}"
+    _ <- CliArgs.ensureDirPath wdir
+    let wrapper = "${wdir}/Main.vuna"
+    _ <- fsWriteFile wrapper (typedWrapperSource name)
+    inputs <- splitInputsOf ctx
+    runIOTest inputs ctx wrapper (typedSafeName name)
+
 -- ---------------------------------------------------------------
 -- 过滤（--filter PAT，可重复；对 `<包名>/<文件名>` 与 `<文件名>` 做子串匹配）
 -- ---------------------------------------------------------------
@@ -271,7 +312,16 @@ filteredTestFiles : Member nFs FsOp r => TestOpts -> String -> String -> Eff r (
 filteredTestFiles opts pkgName dir =
   do
     names <- fsReadDir dir
-    pure (filter (\file => matchesFilter opts.testFilter pkgName file) (testFiles names))
+    hasTyped <- pathExistsDir "${dir}/Typed"
+    typed <-
+      if hasTyped then
+        do
+          typedNames <- fsReadDir "${dir}/Typed"
+          pure (map (\n => "Typed/${n}") (testFiles typedNames))
+      else
+        pure []
+    pure
+      (filter (\file => matchesFilter opts.testFilter pkgName file) (append (testFiles names) typed))
 
 -- | 内部：多值 OR——无过滤时全部匹配。「无过滤」与「OR 的终止」必须是两个不同的基例。
 matchesFilter : List String -> String -> String -> Bool
@@ -298,7 +348,8 @@ runTestFiles opts ctx dir [] pass fail =
 runTestFiles opts ctx dir (name :: rest) pass fail =
   do
     t0 <- clockNow
-    outcome <- runOneTest ctx "${dir}/${name}" name
+    outcome <-
+      if isTypedName name then runTypedTest ctx dir name else runOneTest ctx "${dir}/${name}" name
     us <- clockNow
     _ <- printOutcome opts name outcome (us - t0)
     case outcome of

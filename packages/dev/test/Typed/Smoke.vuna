@@ -1,0 +1,29 @@
+-- typed frontend 冒烟：模块导出 `cases : List Case`，由 `vuna test` 的 harness 执行。
+module Typed.Smoke where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Base.Effect.Core
+
+-- | 两个纯用例：布尔与相等。
+export cases : List Case
+cases =
+  [
+    Case "typed/smoke/pass" defaultMeta Ready passBody,
+    Case "typed/smoke/eq" defaultMeta Ready eqBody,
+    Case "typed/smoke/list" defaultMeta Ready listBody
+  ]
+
+-- | 布尔断言。
+passBody : Eff [TestActionOp, TestEnv] Unit
+passBody = check (expectTrue "ok" True "")
+
+-- | 相等断言。
+eqBody : Eff [TestActionOp, TestEnv] Unit
+eqBody = check (expectEq "eq" "a" "a")
+
+-- | 列表长度断言（验证 typed case 里可以直接写普通 Vuna 表达式）。
+listBody : Eff [TestActionOp, TestEnv] Unit
+listBody = check (expectEq "len" "2" (strFromInt (natToInt (length [1, 2]))))

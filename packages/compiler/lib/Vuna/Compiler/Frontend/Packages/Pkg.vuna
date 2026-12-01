@@ -86,6 +86,22 @@ rootPackage root = rootName root
 export contextPackageOf : PackageContext -> Maybe Package
 contextPackageOf ctx = ctx.contextPackage
 
+-- | 测试上下文：正常包上下文 + `<pkg>/test` 模块根（typed case 的 `Typed.X` 从这里来）。
+export packageTestContext : Package -> PackageContext
+packageTestContext pkg =
+  let
+    ctx = packageContext pkg
+    testRoot =
+      Root
+        "${packageDir pkg}/test"
+        (packageDir pkg)
+        (packageName pkg)
+        Nothing
+        (packageLayers pkg)
+        False
+        RootLib
+  in { ctx | contextRoots = append ctx.contextRoots [testRoot] }
+
 -- | 在已有上下文上设置 release 模式（CLI 构造上下文后调用）。
 export contextWithRelease : Bool -> PackageContext -> PackageContext
 contextWithRelease release ctx = { ctx | contextRelease = release }

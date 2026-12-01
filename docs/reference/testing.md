@@ -37,6 +37,28 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   `hardFail` 中止；诊断只比 `(severity, code, file, line, col)` 多重集；归一化覆盖路径
   （`<ROOT>` / `<BASE>` / `<TMP>`）、`0x...` 地址与 `us`/`ms`/`s` 时长。
 
+### typed frontend（`test/Typed/*.vuna`）
+
+包内 `test/Typed/<Name>.vuna` 是一个普通模块（`module Typed.<Name> where`），导出
+`cases : List Test.Case.Case`：
+
+```vuna
+module Typed.Smoke where
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+
+export cases : List Case
+cases = [Case "smoke/eq" defaultMeta Ready (check (expectEq "eq" "a" "a"))]
+```
+
+`vuna test` 会为每个 typed 模块生成 wrapper 入口：用 `Test.Engine.runProjectWith
+Test.HostReal` 执行 `cases`，失败时打印 pretty 报告并 `exit 1`；`--list` 显示
+`Typed/<Name>.vuna`。模块需要能 import `Test.*`：当前要求包已依赖 `vuna-test`
+（如 `packages/dev`）；test-only 依赖仍待 #379 的 loader 支持。
+
+```console
 ```console
 vuna dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
 vuna dev suite --all --list               # 列出所有 case（id 带 owner 前缀）
