@@ -10,6 +10,8 @@ module Vuna.Compiler.Base.Diagnostics.Frontend where
 -- 说明：`DT: internal:` 的 fuel 耗尽等内部不变量**不占符号**，仍走裸字符串。
 import Vuna.Compiler.Base.Diagnostics.Common
 import qualified Base.Data.Vec as Vec
+import Base.Trait.Enumerate
+import Base.Trait.Show
 export module Vuna.Compiler.Base.Common
 -- 只重导出除 `Base.Data.Vec` 外的数据模块：Vec 的 `(::)` 与 List 的 `::` 同名，
 -- 重导出会让推断位的 `(::)` 变成 `TC_AmbiguousCtor`；需要 Vec 的模块显式 import。
@@ -63,21 +65,58 @@ export data LexDiag(..) : Nat -> Type where
   -- 不再按 `acc * 10 + d` 静默回绕。
   IntLiteralOutOfRange : LexDiag 0
 
-export lexCode : {n : Nat} -> LexDiag n -> String
-lexCode UnterminatedBlockComment = "LX_UnterminatedBlockComment"
-lexCode UnterminatedString = "LX_UnterminatedString"
-lexCode UnterminatedInterpolation = "LX_UnterminatedInterpolation"
-lexCode UnknownEscape = "LX_UnknownEscape"
-lexCode UnexpectedCharacter = "LX_UnexpectedCharacter"
-lexCode IntLiteralOutOfRange = "LX_IntLiteralOutOfRange"
+-- ---------------------------------------------------------------
+-- 码集：与 `LexDiag` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data LexCode : Type where
+  LX_UnterminatedBlockComment : LexCode
+  LX_UnterminatedString : LexCode
+  LX_UnterminatedInterpolation : LexCode
+  LX_UnknownEscape : LexCode
+  LX_UnexpectedCharacter : LexCode
+  LX_IntLiteralOutOfRange : LexCode
+deriving (Show, Enumerate)
 
-export lexTemplate : {n : Nat} -> LexDiag n -> String
-lexTemplate UnterminatedBlockComment = "unterminated block comment"
-lexTemplate UnterminatedString = "unterminated string literal"
-lexTemplate UnterminatedInterpolation = "unterminated string interpolation (missing closing brace)"
-lexTemplate UnknownEscape = "unknown escape sequence"
-lexTemplate UnexpectedCharacter = "unexpected character"
-lexTemplate IntLiteralOutOfRange = "integer literal is out of range (max is 4611686018427387903)"
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+lexCodeText : LexCode -> String
+lexCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+lexCodeOf : {n : Nat} -> LexDiag n -> LexCode
+lexCodeOf UnterminatedBlockComment = LX_UnterminatedBlockComment
+lexCodeOf UnterminatedString = LX_UnterminatedString
+lexCodeOf UnterminatedInterpolation = LX_UnterminatedInterpolation
+lexCodeOf UnknownEscape = LX_UnknownEscape
+lexCodeOf UnexpectedCharacter = LX_UnexpectedCharacter
+lexCodeOf IntLiteralOutOfRange = LX_IntLiteralOutOfRange
+
+-- | 诊断码派生：lexCode。
+export lexCode : {n : Nat} -> LexDiag n -> String
+lexCode e = lexCodeText (lexCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+lexTemplate : LexCode -> String
+lexTemplate LX_UnterminatedBlockComment = "unterminated block comment"
+lexTemplate LX_UnterminatedString = "unterminated string literal"
+lexTemplate LX_UnterminatedInterpolation =
+  "unterminated string interpolation (missing closing brace)"
+lexTemplate LX_UnknownEscape = "unknown escape sequence"
+lexTemplate LX_UnexpectedCharacter = "unexpected character"
+lexTemplate LX_IntLiteralOutOfRange = "integer literal is out of range (max is 4611686018427387903)"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+lexDesc : LexCode -> String
+lexDesc LX_UnterminatedBlockComment = "块注释未闭合"
+lexDesc LX_UnterminatedString = "字符串字面量未闭合"
+lexDesc LX_UnterminatedInterpolation = "字符串插值洞未闭合"
+lexDesc LX_UnknownEscape = "未知转义序列"
+lexDesc LX_UnexpectedCharacter = "无法识别的字符"
+lexDesc LX_IntLiteralOutOfRange = "整数字面量超出范围"
 
 -- ---------------------------------------------------------------
 -- PS_：语法诊断
@@ -146,110 +185,229 @@ export data PsDiag(..) : Nat -> Type where
   -- 子句被前面的同名子句完全覆盖（语法蕴含）。
   ClauseShadowed : String -> PsDiag 1
 
-export psCode : {n : Nat} -> PsDiag n -> String
-psCode CaseAltNotIndented = "PS_CaseAltNotIndented"
-psCode CaseNeedsAlternative = "PS_CaseNeedsAlternative"
-psCode DoBlockMustEndWithExpr = "PS_DoBlockMustEndWithExpr"
-psCode DoBlockNeedsStatement = "PS_DoBlockNeedsStatement"
-psCode DoStatementNotIndented = "PS_DoStatementNotIndented"
-psCode ExpectedCommaOrBracket = "PS_ExpectedCommaOrBracket"
-psCode ExpectedEndOfInput = "PS_ExpectedEndOfInput"
-psCode ExpectedEndOfExpr = "PS_ExpectedEndOfExpr"
-psCode ExpectedExportItem = "PS_ExpectedExportItem"
-psCode ExpectedExpression = "PS_ExpectedExpression"
-psCode ExpectedIdentifier = "PS_ExpectedIdentifier"
-psCode ExpectedInstanceMethod = "PS_ExpectedInstanceMethod"
-psCode ExpectedLetBinding = "PS_ExpectedLetBinding"
-psCode ExpectedPattern = "PS_ExpectedPattern"
-psCode ExpectedRecordFieldPattern = "PS_ExpectedRecordFieldPattern"
-psCode ExpectedTopLevelDecl = "PS_ExpectedTopLevelDecl"
-psCode RepeatedPatternBinder = "PS_RepeatedPatternBinder"
-psCode TemplateHoleEmpty = "PS_TemplateHoleEmpty"
-psCode TemplateInPattern = "PS_TemplateInPattern"
-psCode ExprNotIndented = "PS_ExprNotIndented"
-psCode LetBindingNotIndented = "PS_LetBindingNotIndented"
-psCode PiBinderNameNotSimple = "PS_PiBinderNameNotSimple"
-psCode UnexpectedEndOfInput = "PS_UnexpectedEndOfInput"
-psCode UnexpectedIndentAfterCaseAlt = "PS_UnexpectedIndentAfterCaseAlt"
-psCode UnexpectedIndentInData = "PS_UnexpectedIndentInData"
-psCode UnexpectedIndentInDo = "PS_UnexpectedIndentInDo"
-psCode UnexpectedIndentInInstance = "PS_UnexpectedIndentInInstance"
-psCode UnexpectedIndentInRecord = "PS_UnexpectedIndentInRecord"
-psCode UnexpectedIndentInTrait = "PS_UnexpectedIndentInTrait"
-psCode UnexpectedIndentInBinding = "PS_UnexpectedIndentInBinding"
-psCode ExpectedFixityLevel = "PS_ExpectedFixityLevel"
-psCode FixityLevelRange = "PS_FixityLevelRange"
-psCode ConstraintUnsupportedHere = "PS_ConstraintUnsupportedHere"
-psCode HandleClauseNeedsCtor = "PS_HandleClauseNeedsCtor"
-psCode HandleClauseNotIndented = "PS_HandleClauseNotIndented"
-psCode HandleNeedsOpClause = "PS_HandleNeedsOpClause"
-psCode HandleReturnMisplaced = "PS_HandleReturnMisplaced"
-psCode (HandleContinuationNameMismatch _ _) = "PS_HandleContinuationNameMismatch"
-psCode (ExpectedDeclAtColumn _) = "PS_ExpectedDeclAtColumn"
-psCode (ExpectedToken _) = "PS_ExpectedToken"
-psCode (ClauseNotAdjacent _) = "PS_ClauseNotAdjacent"
-psCode (DefinitionDuplicate _) = "PS_DefinitionDuplicate"
-psCode (ClauseShadowed _) = "PS_ClauseShadowed"
-psCode (WhereSigBeforeClause _) = "PS_WhereSigBeforeClause"
-psCode (WhereSigDuplicate _) = "PS_WhereSigDuplicate"
-psCode (WhereSigMultiClause _) = "PS_WhereSigMultiClause"
-psCode (WhereSigNoDef _) = "PS_WhereSigNoDef"
+-- ---------------------------------------------------------------
+-- 码集：与 `PsDiag` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data PsCode : Type where
+  PS_CaseAltNotIndented : PsCode
+  PS_CaseNeedsAlternative : PsCode
+  PS_DoBlockMustEndWithExpr : PsCode
+  PS_DoBlockNeedsStatement : PsCode
+  PS_DoStatementNotIndented : PsCode
+  PS_ExpectedCommaOrBracket : PsCode
+  PS_ExpectedEndOfInput : PsCode
+  PS_ExpectedEndOfExpr : PsCode
+  PS_ExpectedExportItem : PsCode
+  PS_ExpectedExpression : PsCode
+  PS_ExpectedIdentifier : PsCode
+  PS_ExpectedInstanceMethod : PsCode
+  PS_ExpectedLetBinding : PsCode
+  PS_ExpectedPattern : PsCode
+  PS_ExpectedRecordFieldPattern : PsCode
+  PS_ExpectedTopLevelDecl : PsCode
+  PS_RepeatedPatternBinder : PsCode
+  PS_TemplateHoleEmpty : PsCode
+  PS_TemplateInPattern : PsCode
+  PS_ExprNotIndented : PsCode
+  PS_LetBindingNotIndented : PsCode
+  PS_PiBinderNameNotSimple : PsCode
+  PS_UnexpectedEndOfInput : PsCode
+  PS_UnexpectedIndentAfterCaseAlt : PsCode
+  PS_UnexpectedIndentInData : PsCode
+  PS_UnexpectedIndentInDo : PsCode
+  PS_UnexpectedIndentInInstance : PsCode
+  PS_UnexpectedIndentInRecord : PsCode
+  PS_UnexpectedIndentInTrait : PsCode
+  PS_UnexpectedIndentInBinding : PsCode
+  PS_ExpectedFixityLevel : PsCode
+  PS_FixityLevelRange : PsCode
+  PS_ConstraintUnsupportedHere : PsCode
+  PS_HandleClauseNeedsCtor : PsCode
+  PS_HandleClauseNotIndented : PsCode
+  PS_HandleNeedsOpClause : PsCode
+  PS_HandleReturnMisplaced : PsCode
+  PS_HandleContinuationNameMismatch : PsCode
+  PS_WhereSigBeforeClause : PsCode
+  PS_WhereSigDuplicate : PsCode
+  PS_WhereSigMultiClause : PsCode
+  PS_WhereSigNoDef : PsCode
+  PS_ExpectedDeclAtColumn : PsCode
+  PS_ExpectedToken : PsCode
+  PS_ClauseNotAdjacent : PsCode
+  PS_DefinitionDuplicate : PsCode
+  PS_ClauseShadowed : PsCode
+deriving (Show, Enumerate)
 
-export psTemplate : {n : Nat} -> PsDiag n -> String
-psTemplate CaseAltNotIndented = "case alternative is not indented enough"
-psTemplate CaseNeedsAlternative = "case expression must have an alternative"
-psTemplate DoBlockMustEndWithExpr = "do block must end with an expression"
-psTemplate DoBlockNeedsStatement = "do block must contain at least one statement"
-psTemplate DoStatementNotIndented = "do block statement is not indented enough"
-psTemplate ExpectedCommaOrBracket = "expected a comma or closing bracket"
-psTemplate ExpectedEndOfInput = "expected end of input"
-psTemplate ExpectedEndOfExpr = "expected end of expression"
-psTemplate ExpectedExportItem = "expected an export item"
-psTemplate ExpectedExpression = "expected an expression"
-psTemplate ExpectedIdentifier = "expected an identifier"
-psTemplate ExpectedInstanceMethod = "expected an instance method"
-psTemplate ExpectedLetBinding = "expected a let binding"
-psTemplate ExpectedPattern = "expected a pattern"
-psTemplate ExpectedRecordFieldPattern = "expected a record field pattern"
-psTemplate ExpectedTopLevelDecl = "expected a top-level declaration"
-psTemplate RepeatedPatternBinder =
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+psCodeText : PsCode -> String
+psCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+psCodeOf : {n : Nat} -> PsDiag n -> PsCode
+psCodeOf CaseAltNotIndented = PS_CaseAltNotIndented
+psCodeOf CaseNeedsAlternative = PS_CaseNeedsAlternative
+psCodeOf DoBlockMustEndWithExpr = PS_DoBlockMustEndWithExpr
+psCodeOf DoBlockNeedsStatement = PS_DoBlockNeedsStatement
+psCodeOf DoStatementNotIndented = PS_DoStatementNotIndented
+psCodeOf ExpectedCommaOrBracket = PS_ExpectedCommaOrBracket
+psCodeOf ExpectedEndOfInput = PS_ExpectedEndOfInput
+psCodeOf ExpectedEndOfExpr = PS_ExpectedEndOfExpr
+psCodeOf ExpectedExportItem = PS_ExpectedExportItem
+psCodeOf ExpectedExpression = PS_ExpectedExpression
+psCodeOf ExpectedIdentifier = PS_ExpectedIdentifier
+psCodeOf ExpectedInstanceMethod = PS_ExpectedInstanceMethod
+psCodeOf ExpectedLetBinding = PS_ExpectedLetBinding
+psCodeOf ExpectedPattern = PS_ExpectedPattern
+psCodeOf ExpectedRecordFieldPattern = PS_ExpectedRecordFieldPattern
+psCodeOf ExpectedTopLevelDecl = PS_ExpectedTopLevelDecl
+psCodeOf RepeatedPatternBinder = PS_RepeatedPatternBinder
+psCodeOf TemplateHoleEmpty = PS_TemplateHoleEmpty
+psCodeOf TemplateInPattern = PS_TemplateInPattern
+psCodeOf ExprNotIndented = PS_ExprNotIndented
+psCodeOf LetBindingNotIndented = PS_LetBindingNotIndented
+psCodeOf PiBinderNameNotSimple = PS_PiBinderNameNotSimple
+psCodeOf UnexpectedEndOfInput = PS_UnexpectedEndOfInput
+psCodeOf UnexpectedIndentAfterCaseAlt = PS_UnexpectedIndentAfterCaseAlt
+psCodeOf UnexpectedIndentInData = PS_UnexpectedIndentInData
+psCodeOf UnexpectedIndentInDo = PS_UnexpectedIndentInDo
+psCodeOf UnexpectedIndentInInstance = PS_UnexpectedIndentInInstance
+psCodeOf UnexpectedIndentInRecord = PS_UnexpectedIndentInRecord
+psCodeOf UnexpectedIndentInTrait = PS_UnexpectedIndentInTrait
+psCodeOf UnexpectedIndentInBinding = PS_UnexpectedIndentInBinding
+psCodeOf ExpectedFixityLevel = PS_ExpectedFixityLevel
+psCodeOf FixityLevelRange = PS_FixityLevelRange
+psCodeOf ConstraintUnsupportedHere = PS_ConstraintUnsupportedHere
+psCodeOf HandleClauseNeedsCtor = PS_HandleClauseNeedsCtor
+psCodeOf HandleClauseNotIndented = PS_HandleClauseNotIndented
+psCodeOf HandleNeedsOpClause = PS_HandleNeedsOpClause
+psCodeOf HandleReturnMisplaced = PS_HandleReturnMisplaced
+psCodeOf (HandleContinuationNameMismatch _ _) = PS_HandleContinuationNameMismatch
+psCodeOf (WhereSigBeforeClause _) = PS_WhereSigBeforeClause
+psCodeOf (WhereSigDuplicate _) = PS_WhereSigDuplicate
+psCodeOf (WhereSigMultiClause _) = PS_WhereSigMultiClause
+psCodeOf (WhereSigNoDef _) = PS_WhereSigNoDef
+psCodeOf (ExpectedDeclAtColumn _) = PS_ExpectedDeclAtColumn
+psCodeOf (ExpectedToken _) = PS_ExpectedToken
+psCodeOf (ClauseNotAdjacent _) = PS_ClauseNotAdjacent
+psCodeOf (DefinitionDuplicate _) = PS_DefinitionDuplicate
+psCodeOf (ClauseShadowed _) = PS_ClauseShadowed
+
+-- | 诊断码派生：psCode。
+export psCode : {n : Nat} -> PsDiag n -> String
+psCode e = psCodeText (psCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+psTemplate : PsCode -> String
+psTemplate PS_CaseAltNotIndented = "case alternative is not indented enough"
+psTemplate PS_CaseNeedsAlternative = "case expression must have an alternative"
+psTemplate PS_DoBlockMustEndWithExpr = "do block must end with an expression"
+psTemplate PS_DoBlockNeedsStatement = "do block must contain at least one statement"
+psTemplate PS_DoStatementNotIndented = "do block statement is not indented enough"
+psTemplate PS_ExpectedCommaOrBracket = "expected a comma or closing bracket"
+psTemplate PS_ExpectedEndOfInput = "expected end of input"
+psTemplate PS_ExpectedEndOfExpr = "expected end of expression"
+psTemplate PS_ExpectedExportItem = "expected an export item"
+psTemplate PS_ExpectedExpression = "expected an expression"
+psTemplate PS_ExpectedIdentifier = "expected an identifier"
+psTemplate PS_ExpectedInstanceMethod = "expected an instance method"
+psTemplate PS_ExpectedLetBinding = "expected a let binding"
+psTemplate PS_ExpectedPattern = "expected a pattern"
+psTemplate PS_ExpectedRecordFieldPattern = "expected a record field pattern"
+psTemplate PS_ExpectedTopLevelDecl = "expected a top-level declaration"
+psTemplate PS_RepeatedPatternBinder =
   "pattern binds the same name more than once (non-linear patterns are not supported)"
-psTemplate TemplateHoleEmpty = "string interpolation \${...} must contain an expression"
-psTemplate TemplateInPattern = "string interpolation is not supported in patterns"
-psTemplate ExprNotIndented = "expression is not indented enough"
-psTemplate LetBindingNotIndented = "let binding is not indented enough"
-psTemplate PiBinderNameNotSimple = "pi binder name must be a simple identifier"
-psTemplate UnexpectedEndOfInput = "unexpected end of input"
-psTemplate UnexpectedIndentAfterCaseAlt = "unexpected indentation after case alternative"
-psTemplate UnexpectedIndentInData = "unexpected indentation in data block"
-psTemplate UnexpectedIndentInDo = "unexpected indentation in do block"
-psTemplate UnexpectedIndentInInstance = "unexpected indentation in instance block"
-psTemplate UnexpectedIndentInRecord = "unexpected indentation in record block"
-psTemplate UnexpectedIndentInTrait = "unexpected indentation in trait block"
-psTemplate UnexpectedIndentInBinding = "unexpected indentation in a let/where binding block"
-psTemplate ExpectedFixityLevel = "expected a fixity level (0-9)"
-psTemplate FixityLevelRange = "fixity level must be between 0 and 9"
-psTemplate ConstraintUnsupportedHere =
+psTemplate PS_TemplateHoleEmpty = "string interpolation \${...} must contain an expression"
+psTemplate PS_TemplateInPattern = "string interpolation is not supported in patterns"
+psTemplate PS_ExprNotIndented = "expression is not indented enough"
+psTemplate PS_LetBindingNotIndented = "let binding is not indented enough"
+psTemplate PS_PiBinderNameNotSimple = "pi binder name must be a simple identifier"
+psTemplate PS_UnexpectedEndOfInput = "unexpected end of input"
+psTemplate PS_UnexpectedIndentAfterCaseAlt = "unexpected indentation after case alternative"
+psTemplate PS_UnexpectedIndentInData = "unexpected indentation in data block"
+psTemplate PS_UnexpectedIndentInDo = "unexpected indentation in do block"
+psTemplate PS_UnexpectedIndentInInstance = "unexpected indentation in instance block"
+psTemplate PS_UnexpectedIndentInRecord = "unexpected indentation in record block"
+psTemplate PS_UnexpectedIndentInTrait = "unexpected indentation in trait block"
+psTemplate PS_UnexpectedIndentInBinding = "unexpected indentation in a let/where binding block"
+psTemplate PS_ExpectedFixityLevel = "expected a fixity level (0-9)"
+psTemplate PS_FixityLevelRange = "fixity level must be between 0 and 9"
+psTemplate PS_ConstraintUnsupportedHere =
   "trait constraints are not supported here (only on top-level signatures and trait heads)"
-psTemplate HandleClauseNeedsCtor =
+psTemplate PS_HandleClauseNeedsCtor =
   "handle operation clause must be a constructor pattern followed by the continuation binder"
-psTemplate HandleClauseNotIndented = "handle clause is not indented enough"
-psTemplate HandleNeedsOpClause = "handle block must contain at least one operation clause"
-psTemplate HandleReturnMisplaced = "handle return clause must be first and appear at most once"
-psTemplate (HandleContinuationNameMismatch _ _) =
+psTemplate PS_HandleClauseNotIndented = "handle clause is not indented enough"
+psTemplate PS_HandleNeedsOpClause = "handle block must contain at least one operation clause"
+psTemplate PS_HandleReturnMisplaced = "handle return clause must be first and appear at most once"
+psTemplate PS_HandleContinuationNameMismatch =
   "all handle operation clauses must use the same continuation binder name (expected <0>, got <1>)"
-psTemplate (ExpectedDeclAtColumn _) = "expected a declaration at column <0>"
-psTemplate (ExpectedToken _) = "expected <0>"
-psTemplate (WhereSigBeforeClause _) = "binding signature for <0> must come before its clause"
-psTemplate (WhereSigDuplicate _) = "duplicate binding signature for <0>"
-psTemplate (WhereSigMultiClause _) =
+psTemplate PS_ExpectedDeclAtColumn = "expected a declaration at column <0>"
+psTemplate PS_ExpectedToken = "expected <0>"
+psTemplate PS_WhereSigBeforeClause = "binding signature for <0> must come before its clause"
+psTemplate PS_WhereSigDuplicate = "duplicate binding signature for <0>"
+psTemplate PS_WhereSigMultiClause =
   "binding <0> has more than one clause (a signature can annotate only one)"
-psTemplate (WhereSigNoDef _) = "binding signature for <0> has no definition"
-psTemplate (ClauseNotAdjacent _) =
+psTemplate PS_WhereSigNoDef = "binding signature for <0> has no definition"
+psTemplate PS_ClauseNotAdjacent =
   "clauses of <0> must be contiguous (no other declaration, signature or fixity line in between)"
-psTemplate (DefinitionDuplicate _) =
+psTemplate PS_DefinitionDuplicate =
   "definition <0> has no parameters, so only one clause is allowed"
-psTemplate (ClauseShadowed _) = "clause of <0> is shadowed by an earlier clause and can never match"
+psTemplate PS_ClauseShadowed = "clause of <0> is shadowed by an earlier clause and can never match"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+psDesc : PsCode -> String
+psDesc PS_CaseAltNotIndented = "case 分支缩进不足"
+psDesc PS_CaseNeedsAlternative = "case 缺少分支"
+psDesc PS_DoBlockMustEndWithExpr = "do 块必须以表达式结尾"
+psDesc PS_DoBlockNeedsStatement = "do 块至少需要一条语句"
+psDesc PS_DoStatementNotIndented = "do 语句缩进不足"
+psDesc PS_ExpectedCommaOrBracket = "期望逗号或右方括号"
+psDesc PS_ExpectedEndOfInput = "输入后有多余内容"
+psDesc PS_ExpectedEndOfExpr = "表达式后有多余内容"
+psDesc PS_ExpectedExportItem = "期望导出项"
+psDesc PS_ExpectedExpression = "期望表达式"
+psDesc PS_ExpectedIdentifier = "期望标识符"
+psDesc PS_ExpectedInstanceMethod = "期望 instance 方法"
+psDesc PS_ExpectedLetBinding = "期望 let 绑定"
+psDesc PS_ExpectedPattern = "期望模式"
+psDesc PS_ExpectedRecordFieldPattern = "期望 record 字段模式"
+psDesc PS_ExpectedTopLevelDecl = "期望顶层声明"
+psDesc PS_RepeatedPatternBinder = "模式内重复绑定同名（不支持非线性格）"
+psDesc PS_TemplateHoleEmpty = "插值洞缺少表达式"
+psDesc PS_TemplateInPattern = "模式里不支持字符串插值"
+psDesc PS_ExprNotIndented = "表达式缩进不足"
+psDesc PS_LetBindingNotIndented = "let 绑定缩进不足"
+psDesc PS_PiBinderNameNotSimple = "pi 绑定名必须是简单标识符"
+psDesc PS_UnexpectedEndOfInput = "输入意外结束"
+psDesc PS_UnexpectedIndentAfterCaseAlt = "case 分支后出现意外缩进"
+psDesc PS_UnexpectedIndentInData = "data 块内出现意外缩进"
+psDesc PS_UnexpectedIndentInDo = "do 块内出现意外缩进"
+psDesc PS_UnexpectedIndentInInstance = "instance 块内出现意外缩进"
+psDesc PS_UnexpectedIndentInRecord = "record 块内出现意外缩进"
+psDesc PS_UnexpectedIndentInTrait = "trait 块内出现意外缩进"
+psDesc PS_UnexpectedIndentInBinding = "let/where 绑定块内出现意外缩进"
+psDesc PS_ExpectedFixityLevel = "fixity 声明缺少优先级"
+psDesc PS_FixityLevelRange = "fixity 优先级必须在 0 到 9 之间"
+psDesc PS_ConstraintUnsupportedHere = "trait 约束只支持在顶层签名与 trait 头上"
+psDesc PS_HandleClauseNeedsCtor = "handle 操作子句必须是构造子模式后接续延绑定"
+psDesc PS_HandleClauseNotIndented = "handle 子句缩进不足"
+psDesc PS_HandleNeedsOpClause = "handle 块至少需要一个操作子句"
+psDesc PS_HandleReturnMisplaced = "handle return 子句必须在最前且只出现一次"
+psDesc PS_HandleContinuationNameMismatch = "handle 各操作子句的续延绑定名必须一致"
+psDesc PS_WhereSigBeforeClause = "绑定签名必须写在对应子句之前"
+psDesc PS_WhereSigDuplicate = "重复的绑定签名"
+psDesc PS_WhereSigMultiClause = "绑定有多个子句，签名只能标注一个"
+psDesc PS_WhereSigNoDef = "绑定签名无对应定义"
+psDesc PS_ExpectedDeclAtColumn = "期望在该列出现一个声明"
+psDesc PS_ExpectedToken = "期望指定符号或关键字"
+psDesc PS_ClauseNotAdjacent =
+  "顶层同名子句必须连续（中间不能有别的声明 / 签名 / fixity）"
+psDesc PS_DefinitionDuplicate = "零参定义只能有一条子句"
+psDesc PS_ClauseShadowed = "子句被前面的子句完全覆盖"
 
 -- ---------------------------------------------------------------
 -- 文档遍历源
@@ -259,187 +417,24 @@ export record LexEntry(..) where
   lexEntryTemplate : String
   lexEntryDesc : String
 
+allLexDiagCodes : List LexCode
+allLexDiagCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
+export lexAll : List LexEntry
+lexAll = map (\c => LexEntry (lexCodeText c) (lexTemplate c) (lexDesc c)) allLexDiagCodes
+
 export record PsEntry(..) where
   psEntryCode : String
   psEntryTemplate : String
   psEntryDesc : String
 
-export lexAll : List LexEntry
-lexAll =
-  [
-    LexEntry
-      (lexCode UnterminatedBlockComment)
-      (lexTemplate UnterminatedBlockComment)
-      "块注释未闭合",
-    LexEntry
-      (lexCode UnterminatedString)
-      (lexTemplate UnterminatedString)
-      "字符串字面量未闭合",
-    LexEntry
-      (lexCode UnterminatedInterpolation)
-      (lexTemplate UnterminatedInterpolation)
-      "字符串插值洞未闭合",
-    LexEntry (lexCode UnknownEscape) (lexTemplate UnknownEscape) "未知转义序列",
-    LexEntry (lexCode UnexpectedCharacter) (lexTemplate UnexpectedCharacter) "无法识别的字符",
-    LexEntry
-      (lexCode IntLiteralOutOfRange)
-      (lexTemplate IntLiteralOutOfRange)
-      "整数字面量超出范围"
-  ]
+allPsDiagCodes : List PsCode
+allPsDiagCodes = allValues
 
+-- | 目录：由码集推导，码与模板/说明一一对应。
 export psAll : List PsEntry
-psAll =
-  [
-    PsEntry (psCode CaseAltNotIndented) (psTemplate CaseAltNotIndented) "case 分支缩进不足",
-    PsEntry (psCode CaseNeedsAlternative) (psTemplate CaseNeedsAlternative) "case 缺少分支",
-    PsEntry
-      (psCode DoBlockMustEndWithExpr)
-      (psTemplate DoBlockMustEndWithExpr)
-      "do 块必须以表达式结尾",
-    PsEntry
-      (psCode DoBlockNeedsStatement)
-      (psTemplate DoBlockNeedsStatement)
-      "do 块至少需要一条语句",
-    PsEntry
-      (psCode DoStatementNotIndented)
-      (psTemplate DoStatementNotIndented)
-      "do 语句缩进不足",
-    PsEntry
-      (psCode ExpectedCommaOrBracket)
-      (psTemplate ExpectedCommaOrBracket)
-      "期望逗号或右方括号",
-    PsEntry (psCode ExpectedEndOfInput) (psTemplate ExpectedEndOfInput) "输入后有多余内容",
-    PsEntry (psCode ExpectedEndOfExpr) (psTemplate ExpectedEndOfExpr) "表达式后有多余内容",
-    PsEntry (psCode ExpectedExportItem) (psTemplate ExpectedExportItem) "期望导出项",
-    PsEntry (psCode ExpectedExpression) (psTemplate ExpectedExpression) "期望表达式",
-    PsEntry (psCode ExpectedIdentifier) (psTemplate ExpectedIdentifier) "期望标识符",
-    PsEntry
-      (psCode ExpectedInstanceMethod)
-      (psTemplate ExpectedInstanceMethod)
-      "期望 instance 方法",
-    PsEntry (psCode ExpectedLetBinding) (psTemplate ExpectedLetBinding) "期望 let 绑定",
-    PsEntry (psCode ExpectedPattern) (psTemplate ExpectedPattern) "期望模式",
-    PsEntry
-      (psCode ExpectedRecordFieldPattern)
-      (psTemplate ExpectedRecordFieldPattern)
-      "期望 record 字段模式",
-    PsEntry (psCode ExpectedTopLevelDecl) (psTemplate ExpectedTopLevelDecl) "期望顶层声明",
-    PsEntry
-      (psCode RepeatedPatternBinder)
-      (psTemplate RepeatedPatternBinder)
-      "模式内重复绑定同名（不支持非线性格）",
-    PsEntry (psCode TemplateHoleEmpty) (psTemplate TemplateHoleEmpty) "插值洞缺少表达式",
-    PsEntry
-      (psCode TemplateInPattern)
-      (psTemplate TemplateInPattern)
-      "模式里不支持字符串插值",
-    PsEntry (psCode ExprNotIndented) (psTemplate ExprNotIndented) "表达式缩进不足",
-    PsEntry
-      (psCode LetBindingNotIndented)
-      (psTemplate LetBindingNotIndented)
-      "let 绑定缩进不足",
-    PsEntry
-      (psCode PiBinderNameNotSimple)
-      (psTemplate PiBinderNameNotSimple)
-      "pi 绑定名必须是简单标识符",
-    PsEntry (psCode UnexpectedEndOfInput) (psTemplate UnexpectedEndOfInput) "输入意外结束",
-    PsEntry
-      (psCode UnexpectedIndentAfterCaseAlt)
-      (psTemplate UnexpectedIndentAfterCaseAlt)
-      "case 分支后出现意外缩进",
-    PsEntry
-      (psCode UnexpectedIndentInData)
-      (psTemplate UnexpectedIndentInData)
-      "data 块内出现意外缩进",
-    PsEntry
-      (psCode UnexpectedIndentInDo)
-      (psTemplate UnexpectedIndentInDo)
-      "do 块内出现意外缩进",
-    PsEntry
-      (psCode UnexpectedIndentInInstance)
-      (psTemplate UnexpectedIndentInInstance)
-      "instance 块内出现意外缩进",
-    PsEntry
-      (psCode UnexpectedIndentInRecord)
-      (psTemplate UnexpectedIndentInRecord)
-      "record 块内出现意外缩进",
-    PsEntry
-      (psCode UnexpectedIndentInTrait)
-      (psTemplate UnexpectedIndentInTrait)
-      "trait 块内出现意外缩进",
-    PsEntry
-      (psCode UnexpectedIndentInBinding)
-      (psTemplate UnexpectedIndentInBinding)
-      "let/where 绑定块内出现意外缩进",
-    PsEntry
-      (psCode (ExpectedDeclAtColumn ""))
-      (psTemplate (ExpectedDeclAtColumn ""))
-      "期望在该列出现一个声明",
-    PsEntry
-      (psCode (ExpectedToken ""))
-      (psTemplate (ExpectedToken ""))
-      "期望指定符号或关键字",
-    PsEntry
-      (psCode (WhereSigBeforeClause ""))
-      (psTemplate (WhereSigBeforeClause ""))
-      "绑定签名必须写在对应子句之前",
-    PsEntry
-      (psCode (WhereSigDuplicate ""))
-      (psTemplate (WhereSigDuplicate ""))
-      "重复的绑定签名",
-    PsEntry
-      (psCode (WhereSigMultiClause ""))
-      (psTemplate (WhereSigMultiClause ""))
-      "绑定有多个子句，签名只能标注一个",
-    PsEntry
-      (psCode (WhereSigNoDef ""))
-      (psTemplate (WhereSigNoDef ""))
-      "绑定签名无对应定义",
-    PsEntry
-      (psCode ExpectedFixityLevel)
-      (psTemplate ExpectedFixityLevel)
-      "fixity 声明缺少优先级",
-    PsEntry
-      (psCode FixityLevelRange)
-      (psTemplate FixityLevelRange)
-      "fixity 优先级必须在 0 到 9 之间",
-    PsEntry
-      (psCode ConstraintUnsupportedHere)
-      (psTemplate ConstraintUnsupportedHere)
-      "trait 约束只支持在顶层签名与 trait 头上",
-    PsEntry
-      (psCode HandleClauseNeedsCtor)
-      (psTemplate HandleClauseNeedsCtor)
-      "handle 操作子句必须是构造子模式后接续延绑定",
-    PsEntry
-      (psCode HandleClauseNotIndented)
-      (psTemplate HandleClauseNotIndented)
-      "handle 子句缩进不足",
-    PsEntry
-      (psCode HandleNeedsOpClause)
-      (psTemplate HandleNeedsOpClause)
-      "handle 块至少需要一个操作子句",
-    PsEntry
-      (psCode HandleReturnMisplaced)
-      (psTemplate HandleReturnMisplaced)
-      "handle return 子句必须在最前且只出现一次",
-    PsEntry
-      (psCode (HandleContinuationNameMismatch "" ""))
-      (psTemplate (HandleContinuationNameMismatch "" ""))
-      "handle 各操作子句的续延绑定名必须一致",
-    PsEntry
-      (psCode (ClauseNotAdjacent ""))
-      (psTemplate (ClauseNotAdjacent ""))
-      "顶层同名子句必须连续（中间不能有别的声明 / 签名 / fixity）",
-    PsEntry
-      (psCode (DefinitionDuplicate ""))
-      (psTemplate (DefinitionDuplicate ""))
-      "零参定义只能有一条子句",
-    PsEntry
-      (psCode (ClauseShadowed ""))
-      (psTemplate (ClauseShadowed ""))
-      "子句被前面的子句完全覆盖"
-  ]
+psAll = map (\c => PsEntry (psCodeText c) (psTemplate c) (psDesc c)) allPsDiagCodes
 
 -- ---------------------------------------------------------------
 -- throw：构造结构化诊断。**必须给位置**：词法错误用字符游标处的 span（文件名由
@@ -447,10 +442,16 @@ psAll =
 -- 的 span。这里只有带位置的出口。
 -- ---------------------------------------------------------------
 export lexMsg : {n : Nat} -> LexDiag n -> Vec.Vec n String -> Diagnostic
-lexMsg e args = mkDiag SevError PhLex CatSyntax (lexCode e) (diagBody (lexTemplate e) args)
+lexMsg e args =
+  let
+    c = lexCodeOf e
+  in mkDiag SevError PhLex CatSyntax (lexCodeText c) (diagBody (lexTemplate c) args)
 
 export psMsg : {n : Nat} -> PsDiag n -> Vec.Vec n String -> Diagnostic
-psMsg e args = mkDiag SevError PhParse CatSyntax (psCode e) (diagBody (psTemplate e) args)
+psMsg e args =
+  let
+    c = psCodeOf e
+  in mkDiag SevError PhParse CatSyntax (psCodeText c) (diagBody (psTemplate c) args)
 
 -- | 带位置的词法诊断：span 的 `file` 可以为空（由入口注入）。
 export lexErrAt : Span -> {n : Nat} -> LexDiag n -> Vec.Vec n String -> Check a

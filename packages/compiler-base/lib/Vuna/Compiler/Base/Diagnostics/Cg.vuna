@@ -9,6 +9,8 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Common
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
+import Base.Trait.Enumerate
+import Base.Trait.Show
 
 -- ---------------------------------------------------------------
 -- CG_：codegen / 驱动诊断（Codegen / Driver；无位置）
@@ -28,90 +30,102 @@ export data CgErr(..) : Nat -> Type where
   TypeLevelNameRuntime : String -> CgErr 1
   UnsolvedMetavarRuntime : String -> CgErr 1
 
-export cgCode : {n : Nat} -> CgErr n -> String
-cgCode DependencyCycle = "CG_DependencyCycle"
-cgCode InterpCannotExecuteEffects = "CG_InterpCannotExecuteEffects"
-cgCode (MainNotValue _) = "CG_MainNotValue"
-cgCode NoMain = "CG_NoMain"
-cgCode TypeUsedAtRuntime = "CG_TypeUsedAtRuntime"
-cgCode (AxiomAtRuntime _) = "CG_AxiomAtRuntime"
-cgCode (ListBridgeRequired _) = "CG_ListBridgeRequired"
-cgCode (RecursiveValueDefinition _) = "CG_RecursiveValueDefinition"
-cgCode (TypeLevelBindingRuntime _) = "CG_TypeLevelBindingRuntime"
-cgCode (TypeLevelNameRuntime _) = "CG_TypeLevelNameRuntime"
-cgCode (UnsolvedMetavarRuntime _) = "CG_UnsolvedMetavarRuntime"
+-- ---------------------------------------------------------------
+-- 码集：与 `CgErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data CgCode : Type where
+  CG_DependencyCycle : CgCode
+  CG_InterpCannotExecuteEffects : CgCode
+  CG_NoMain : CgCode
+  CG_TypeUsedAtRuntime : CgCode
+  CG_AxiomAtRuntime : CgCode
+  CG_ListBridgeRequired : CgCode
+  CG_MainNotValue : CgCode
+  CG_RecursiveValueDefinition : CgCode
+  CG_TypeLevelBindingRuntime : CgCode
+  CG_TypeLevelNameRuntime : CgCode
+  CG_UnsolvedMetavarRuntime : CgCode
+deriving (Show, Enumerate)
 
-export cgTemplate : {n : Nat} -> CgErr n -> String
-cgTemplate DependencyCycle = "dependency cycle between runtime definitions"
-cgTemplate InterpCannotExecuteEffects =
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+cgCodeText : CgCode -> String
+cgCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+cgCodeOf : {n : Nat} -> CgErr n -> CgCode
+cgCodeOf DependencyCycle = CG_DependencyCycle
+cgCodeOf InterpCannotExecuteEffects = CG_InterpCannotExecuteEffects
+cgCodeOf NoMain = CG_NoMain
+cgCodeOf TypeUsedAtRuntime = CG_TypeUsedAtRuntime
+cgCodeOf (AxiomAtRuntime _) = CG_AxiomAtRuntime
+cgCodeOf (ListBridgeRequired _) = CG_ListBridgeRequired
+cgCodeOf (MainNotValue _) = CG_MainNotValue
+cgCodeOf (RecursiveValueDefinition _) = CG_RecursiveValueDefinition
+cgCodeOf (TypeLevelBindingRuntime _) = CG_TypeLevelBindingRuntime
+cgCodeOf (TypeLevelNameRuntime _) = CG_TypeLevelNameRuntime
+cgCodeOf (UnsolvedMetavarRuntime _) = CG_UnsolvedMetavarRuntime
+
+-- | 诊断码派生：cgCode。
+export cgCode : {n : Nat} -> CgErr n -> String
+cgCode e = cgCodeText (cgCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+cgTemplate : CgCode -> String
+cgTemplate CG_DependencyCycle = "dependency cycle between runtime definitions"
+cgTemplate CG_InterpCannotExecuteEffects =
   "interp cannot execute effects (main : Eff [] a), so compile and run the program instead"
-cgTemplate (MainNotValue _) = "main does not reduce to a value (stuck at <0>)"
-cgTemplate NoMain = "no main definition"
-cgTemplate TypeUsedAtRuntime = "a type is used at runtime"
-cgTemplate (AxiomAtRuntime _) = "axiom <0> cannot be used at runtime (it has no runtime definition)"
-cgTemplate (ListBridgeRequired _) =
+cgTemplate CG_MainNotValue = "main does not reduce to a value (stuck at <0>)"
+cgTemplate CG_NoMain = "no main definition"
+cgTemplate CG_TypeUsedAtRuntime = "a type is used at runtime"
+cgTemplate CG_AxiomAtRuntime = "axiom <0> cannot be used at runtime (it has no runtime definition)"
+cgTemplate CG_ListBridgeRequired =
   "builtin <0> requires the canonical Base.Data.List.List declaration from vuna-base (no base dependency in this package)"
-cgTemplate (RecursiveValueDefinition _) =
+cgTemplate CG_RecursiveValueDefinition =
   "top-level value definition <0> cannot be recursive, so make it a function or remove the cycle"
-cgTemplate (TypeLevelBindingRuntime _) = "type-level binding <0> is used at runtime"
-cgTemplate (TypeLevelNameRuntime _) = "type-level name <0> is used at runtime"
-cgTemplate (UnsolvedMetavarRuntime _) = "unsolved metavariable in runtime code<0>"
+cgTemplate CG_TypeLevelBindingRuntime = "type-level binding <0> is used at runtime"
+cgTemplate CG_TypeLevelNameRuntime = "type-level name <0> is used at runtime"
+cgTemplate CG_UnsolvedMetavarRuntime = "unsolved metavariable in runtime code<0>"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+cgDesc : CgCode -> String
+cgDesc CG_DependencyCycle = "运行时定义间依赖成环"
+cgDesc CG_InterpCannotExecuteEffects = "interp 不能执行效应"
+cgDesc CG_NoMain = "入口缺少 main 定义"
+cgDesc CG_TypeUsedAtRuntime = "类型出现在运行时"
+cgDesc CG_AxiomAtRuntime = "axiom 出现在运行时（它没有运行时定义）"
+cgDesc CG_ListBridgeRequired =
+  "内建需要 vuna-base 的 Base.Data.List.List 声明才能桥接，但包内没有 base 依赖"
+cgDesc CG_MainNotValue = "main 未归约为值"
+cgDesc CG_RecursiveValueDefinition = "递归组中的零参值定义无法安全生成"
+cgDesc CG_TypeLevelBindingRuntime = "类型级绑定出现在运行时"
+cgDesc CG_TypeLevelNameRuntime = "类型级名字出现在运行时"
+cgDesc CG_UnsolvedMetavarRuntime = "运行时代码中存在未解元变量"
 
 export record CgEntry(..) where
   cgEntryCode : String
   cgEntryTemplate : String
   cgEntryDesc : String
 
+allCgCodes : List CgCode
+allCgCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
 export cgAll : List CgEntry
-cgAll = concatLists [cgChunk0, cgChunk1]
-
-cgChunk0 : List CgEntry
-cgChunk0 =
-  [
-    CgEntry (cgCode DependencyCycle) (cgTemplate DependencyCycle) "运行时定义间依赖成环",
-    CgEntry
-      (cgCode InterpCannotExecuteEffects)
-      (cgTemplate InterpCannotExecuteEffects)
-      "interp 不能执行效应",
-    CgEntry (cgCode (MainNotValue "")) (cgTemplate (MainNotValue "")) "main 未归约为值",
-    CgEntry (cgCode NoMain) (cgTemplate NoMain) "入口缺少 main 定义",
-    CgEntry (cgCode TypeUsedAtRuntime) (cgTemplate TypeUsedAtRuntime) "类型出现在运行时",
-    CgEntry
-      (cgCode (AxiomAtRuntime ""))
-      (cgTemplate (AxiomAtRuntime ""))
-      "axiom 出现在运行时（它没有运行时定义）",
-    CgEntry
-      (cgCode (ListBridgeRequired ""))
-      (cgTemplate (ListBridgeRequired ""))
-      "内建需要 vuna-base 的 Base.Data.List.List 声明才能桥接，但包内没有 base 依赖"
-  ]
-
-cgChunk1 : List CgEntry
-cgChunk1 =
-  [
-    CgEntry
-      (cgCode (RecursiveValueDefinition ""))
-      (cgTemplate (RecursiveValueDefinition ""))
-      "递归组中的零参值定义无法安全生成",
-    CgEntry
-      (cgCode (TypeLevelBindingRuntime ""))
-      (cgTemplate (TypeLevelBindingRuntime ""))
-      "类型级绑定出现在运行时",
-    CgEntry
-      (cgCode (TypeLevelNameRuntime ""))
-      (cgTemplate (TypeLevelNameRuntime ""))
-      "类型级名字出现在运行时",
-    CgEntry
-      (cgCode (UnsolvedMetavarRuntime ""))
-      (cgTemplate (UnsolvedMetavarRuntime ""))
-      "运行时代码中存在未解元变量"
-  ]
+cgAll = map (\c => CgEntry (cgCodeText c) (cgTemplate c) (cgDesc c)) allCgCodes
 
 -- ---------------------------------------------------------------
 -- throw：构造结构化诊断（CG 无位置；定义级由 cgErrDefAt 补上下文）
 -- ---------------------------------------------------------------
 export cgMsg : {n : Nat} -> CgErr n -> Vec n String -> Diagnostic
-cgMsg e args = mkDiag SevError PhCodegen CatCodegen (cgCode e) (diagBody (cgTemplate e) args)
+cgMsg e args =
+  let
+    c = cgCodeOf e
+  in mkDiag SevError PhCodegen CatCodegen (cgCodeText c) (diagBody (cgTemplate c) args)
 
 export cgErr : {n : Nat} -> CgErr n -> Vec n String -> Check a
 cgErr e args = ErrC (cgMsg e args)

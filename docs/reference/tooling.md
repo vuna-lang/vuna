@@ -147,9 +147,10 @@ $ vuna search --type "a -> a"
 （`no such symbol` / `file not found` / `json: ...` 等，不属编译器诊断）。
 
 **真源是域枚举**：`Base.Diagnostics.Tc` / `Base.Diagnostics.Cg` 的 `TcErr` / `CgErr` 是 `Nat` 索引
-族，构造子携带消息模板（`<0>` / `<1>` 为插值），**arity 由类型索引在编译期锁定**；
-`tcAll` / `cgAll` 是文档遍历源。报错点统一用 `tcErr0/1/2`、`cgErr0/1`、`lexErr0`、
-`psErr0/1` 抛出。
+族（构造子 payload 是诊断的实际值），**arity 由类型索引在编译期锁定**；每个域另有闭合码枚举
+（`TcCode` / `CgCode` …，`deriving (Show, Enumerate)`，构造子名就是码文本），模板与说明按码
+穷尽匹配，`tcAll` / `cgAll` 由 `allValues` 推导。报错点统一用 `tcErr0/1/2`、`cgErr0/1`、
+`lexErr0`、`psErr0/1` 抛出。
 
 **完整清单**由 `vuna dev errors gen [ROOT]` 遍历上述枚举表生成到
 `ROOT/docs/.generated/errors.md` 与同源目录 JSON `ROOT/docs/.generated/errors.json`

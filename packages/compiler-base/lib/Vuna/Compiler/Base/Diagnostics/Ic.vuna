@@ -6,35 +6,59 @@ module Vuna.Compiler.Base.Diagnostics.Ic where
 -- 渲染时阶段 = Internal，`diagInternal = True`；渲染器输出 internal compiler error，
 -- 退出码 2。
 import Base.Data.Nat as Nat
+import Base.Trait.Enumerate
+import Base.Trait.Show
 
 export data IcErr(..) : Nat -> Type where
   -- arity 1：`<0>` = 阶段/子系统（"inference"/"parser"/"codegen"…）
   FuelExhausted : String -> IcErr 1
   InvariantViolated : String -> IcErr 1
 
-export icCode : {n : Nat} -> IcErr n -> String
-icCode (FuelExhausted _) = "IC_FuelExhausted"
-icCode (InvariantViolated _) = "IC_InvariantViolated"
+-- ---------------------------------------------------------------
+-- 码集：与 `IcErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data IcCode : Type where
+  IC_FuelExhausted : IcCode
+  IC_InvariantViolated : IcCode
+deriving (Show, Enumerate)
 
-export icTemplate : {n : Nat} -> IcErr n -> String
-icTemplate (FuelExhausted _) =
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+icCodeText : IcCode -> String
+icCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+icCodeOf : {n : Nat} -> IcErr n -> IcCode
+icCodeOf (FuelExhausted _) = IC_FuelExhausted
+icCodeOf (InvariantViolated _) = IC_InvariantViolated
+
+-- | 诊断码派生：icCode。
+export icCode : {n : Nat} -> IcErr n -> String
+icCode e = icCodeText (icCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+icTemplate : IcCode -> String
+icTemplate IC_FuelExhausted =
   "<0> ran out of fuel (compiler invariant: the phase must make progress)"
-icTemplate (InvariantViolated _) = "internal invariant violated: <0>"
+icTemplate IC_InvariantViolated = "internal invariant violated: <0>"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+icDesc : IcCode -> String
+icDesc IC_FuelExhausted = "阶段燃料耗尽（编译器不变量：阶段必须推进）"
+icDesc IC_InvariantViolated = "编译器内部不变量被破坏"
 
 export record IcEntry(..) where
   icEntryCode : String
   icEntryTemplate : String
   icEntryDesc : String
 
+allIcCodes : List IcCode
+allIcCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
 export icAll : List IcEntry
-icAll =
-  [
-    IcEntry
-      (icCode (FuelExhausted ""))
-      (icTemplate (FuelExhausted ""))
-      "阶段燃料耗尽（编译器不变量：阶段必须推进）",
-    IcEntry
-      (icCode (InvariantViolated ""))
-      (icTemplate (InvariantViolated ""))
-      "编译器内部不变量被破坏"
-  ]
+icAll = map (\c => IcEntry (icCodeText c) (icTemplate c) (icDesc c)) allIcCodes

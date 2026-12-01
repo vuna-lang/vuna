@@ -5,13 +5,16 @@ module Vuna.Compiler.Base.Diagnostics.Tc where
 -- 对外名字集合不变，门面仍是 `Vuna.Compiler.Base.Diagnostics`（选择性重导出，调用点零改动）。
 -- arity 由 `TcErr : Nat -> Type` 的构造子索引在编译期锁定（`UnknownName : String ->
 -- TcErr 1`），throw 点给 `Vec n String`——arity 拼错**编译失败**。
--- 模板/说明/码的派生都在本模块；`tcAll` 是 `gen-errors` 的文档遍历源。
+-- 码集是闭合枚举 `TcCode`（`deriving (Enumerate)`）：模板/说明按码穷尽匹配，`tcAll` 由
+-- `allValues` 生成，新增错误构造子若没接上码/模板/说明就**编译失败**。
 --
 -- 约定：符号语义稳定、只增不删；一个码只承载一种语义；占位符 `<k>` 每个只出现一次。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Common
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
+import Base.Trait.Enumerate
+import Base.Trait.Show
 
 -- ---------------------------------------------------------------
 -- TC_：精化 / 终止性 / 覆盖性诊断（Elab）
@@ -154,733 +157,540 @@ export data TcErr(..) : Nat -> Type where
   EntryInstanceNotDefault : String -> TcErr 1
 
 -- ---------------------------------------------------------------
+-- 码集：与 `TcErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data TcCode : Type where
+  TC_BoolCaseRestriction : TcCode
+  TC_CaseBranchTooFewArgs : TcCode
+  TC_CaptureFuel : TcCode
+  TC_CatchAllNotLast : TcCode
+  TC_ClauseTooManyPatterns : TcCode
+  TC_ClauseUnreachable : TcCode
+  TC_DataKindArrows : TcCode
+  TC_DefMoreParams : TcCode
+  TC_DefParamsMustBeVars : TcCode
+  TC_DoUnsupported : TcCode
+  TC_FunctionNoClauses : TcCode
+  TC_HoleNoExpectedType : TcCode
+  TC_ImplicitParamKind : TcCode
+  TC_ImpossibleBranchEmptyCtx : TcCode
+  TC_ImpossibleBranchIndex : TcCode
+  TC_IndexFuel : TcCode
+  TC_InstanceHeadNotApp : TcCode
+  TC_ConstraintNotDict : TcCode
+  TC_InstanceMissingMethod : TcCode
+  TC_OrphanInstance : TcCode
+  TC_InterfaceNoParam : TcCode
+  TC_NoInstParam : TcCode
+  TC_IntStringCaseNeedsFallback : TcCode
+  TC_IntStringCaseRestriction : TcCode
+  TC_InvalidArrowType : TcCode
+  TC_LambdaNoSignature : TcCode
+  TC_LambdaTooManyParams : TcCode
+  TC_NestedPatterns : TcCode
+  TC_NatLiteralOutOfRange : TcCode
+  TC_NotInductiveFamily : TcCode
+  TC_OnlyCtorPatterns : TcCode
+  TC_PatternFuel : TcCode
+  TC_RecordsUnsupported : TcCode
+  TC_TooManyArgs : TcCode
+  TC_TypeLevelArg : TcCode
+  TC_TypeMismatchCaseCount : TcCode
+  TC_TypeMismatchCtorArity : TcCode
+  TC_UniverseLevelNonNegative : TcCode
+  TC_AxiomWithDefinition : TcCode
+  TC_BranchTooManyArgs : TcCode
+  TC_CannotProveTermination : TcCode
+  TC_TerminationBudgetExhausted : TcCode
+  TC_CannotRedefineBuiltin : TcCode
+  TC_CannotSolveMetavar : TcCode
+  TC_CannotSolveHigherOrder : TcCode
+  TC_CannotSolveOccurs : TcCode
+  TC_TypeMismatchCaseVars : TcCode
+  TC_DuplicateInstance : TcCode
+  TC_InstanceContextMissing : TcCode
+  TC_SuperclassNotSatisfied : TcCode
+  TC_OverlappingInstances : TcCode
+  TC_DuplicateSignature : TcCode
+  TC_ExpectedSignature : TcCode
+  TC_ExpectedType : TcCode
+  TC_FfiTypeUnsupported : TcCode
+  TC_EqRequiresEvidence : TcCode
+  TC_InstanceUnknownMethod : TcCode
+  TC_InstanceDuplicateMethod : TcCode
+  TC_NeedsTwoArgs : TcCode
+  TC_NoInstanceFound : TcCode
+  TC_InstanceSearchExhausted : TcCode
+  TC_InterpNoInstance : TcCode
+  TC_NotExhaustive : TcCode
+  TC_SignatureNoDef : TcCode
+  TC_UnknownInterface : TcCode
+  TC_UnknownName : TcCode
+  TC_UnsolvedHole : TcCode
+  TC_UnsolvedMetavarInfer : TcCode
+  TC_LinearUnused : TcCode
+  TC_LinearOverused : TcCode
+  TC_ErasedBinderUsed : TcCode
+  TC_MultiplicityImplicit : TcCode
+  TC_MultiplicityTypeDomain : TcCode
+  TC_LinearTypeNeedsOne : TcCode
+  TC_LinearValueNeedsLinearBinder : TcCode
+  TC_LinearTopLevel : TcCode
+  TC_LinearCaptureEscapes : TcCode
+  TC_UnhandledEffects : TcCode
+  TC_DebugConstructInRelease : TcCode
+  TC_MainArity : TcCode
+  TC_EffResFamilyMissing : TcCode
+  TC_HandleFamilyUnsupported : TcCode
+  TC_AmbiguousCtor : TcCode
+  TC_AmbiguousName : TcCode
+  TC_AmbiguousInstance : TcCode
+  TC_HandleClauseFamilyMismatch : TcCode
+  TC_AppliedNotType : TcCode
+  TC_CtorDoesNotReturn : TcCode
+  TC_CtorError : TcCode
+  TC_CtorWrongIndices : TcCode
+  TC_CtorNotStrictlyPositive : TcCode
+  TC_NotTraitMethod : TcCode
+  TC_OpNotDefinedFor : TcCode
+  TC_OpOnlyIntString : TcCode
+  TC_UnknownConstructorInCase : TcCode
+  TC_UnsolvedMetavar : TcCode
+  TC_TypeMismatch : TcCode
+  TC_TypeMismatchCaseBranch : TcCode
+  TC_WhereNeedsSig : TcCode
+  TC_DerivingViaUnboxedRequired : TcCode
+  TC_DerivingViaOnlyNewtype : TcCode
+  TC_NewtypeInvalid : TcCode
+  TC_RecordDuplicateField : TcCode
+  TC_RecordMissingField : TcCode
+  TC_RecordUnknownField : TcCode
+  TC_UnknownRecord : TcCode
+  TC_DeriveCtorFieldCount : TcCode
+  TC_DeriveFieldType : TcCode
+  TC_DeriveSingleCtor : TcCode
+  TC_DeriveUnsupportedKind : TcCode
+  TC_DeriveNotEnumerable : TcCode
+  TC_EntryInstanceNotDefault : TcCode
+deriving (Show, Enumerate)
+
+-- ---------------------------------------------------------------
 -- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
 -- ---------------------------------------------------------------
+tcCodeText : TcCode -> String
+tcCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+tcCodeOf : {n : Nat} -> TcErr n -> TcCode
+tcCodeOf BoolCaseRestriction = TC_BoolCaseRestriction
+tcCodeOf (CaseBranchTooFewArgs _ _) = TC_CaseBranchTooFewArgs
+tcCodeOf CaptureFuel = TC_CaptureFuel
+tcCodeOf CatchAllNotLast = TC_CatchAllNotLast
+tcCodeOf ClauseTooManyPatterns = TC_ClauseTooManyPatterns
+tcCodeOf ClauseUnreachable = TC_ClauseUnreachable
+tcCodeOf DataKindArrows = TC_DataKindArrows
+tcCodeOf DefMoreParams = TC_DefMoreParams
+tcCodeOf DefParamsMustBeVars = TC_DefParamsMustBeVars
+tcCodeOf DoUnsupported = TC_DoUnsupported
+tcCodeOf FunctionNoClauses = TC_FunctionNoClauses
+tcCodeOf HoleNoExpectedType = TC_HoleNoExpectedType
+tcCodeOf ImplicitParamKind = TC_ImplicitParamKind
+tcCodeOf ImpossibleBranchEmptyCtx = TC_ImpossibleBranchEmptyCtx
+tcCodeOf ImpossibleBranchIndex = TC_ImpossibleBranchIndex
+tcCodeOf IndexFuel = TC_IndexFuel
+tcCodeOf InstanceHeadNotApp = TC_InstanceHeadNotApp
+tcCodeOf ConstraintNotDict = TC_ConstraintNotDict
+tcCodeOf InstanceMissingMethod = TC_InstanceMissingMethod
+tcCodeOf OrphanInstance = TC_OrphanInstance
+tcCodeOf InterfaceNoParam = TC_InterfaceNoParam
+tcCodeOf NoInstParam = TC_NoInstParam
+tcCodeOf IntStringCaseNeedsFallback = TC_IntStringCaseNeedsFallback
+tcCodeOf IntStringCaseRestriction = TC_IntStringCaseRestriction
+tcCodeOf InvalidArrowType = TC_InvalidArrowType
+tcCodeOf LambdaNoSignature = TC_LambdaNoSignature
+tcCodeOf LambdaTooManyParams = TC_LambdaTooManyParams
+tcCodeOf NestedPatterns = TC_NestedPatterns
+tcCodeOf NatLiteralOutOfRange = TC_NatLiteralOutOfRange
+tcCodeOf NotInductiveFamily = TC_NotInductiveFamily
+tcCodeOf OnlyCtorPatterns = TC_OnlyCtorPatterns
+tcCodeOf PatternFuel = TC_PatternFuel
+tcCodeOf RecordsUnsupported = TC_RecordsUnsupported
+tcCodeOf TooManyArgs = TC_TooManyArgs
+tcCodeOf TypeLevelArg = TC_TypeLevelArg
+tcCodeOf TypeMismatchCaseCount = TC_TypeMismatchCaseCount
+tcCodeOf TypeMismatchCtorArity = TC_TypeMismatchCtorArity
+tcCodeOf UniverseLevelNonNegative = TC_UniverseLevelNonNegative
+tcCodeOf (AxiomWithDefinition _) = TC_AxiomWithDefinition
+tcCodeOf (BranchTooManyArgs _) = TC_BranchTooManyArgs
+tcCodeOf (CannotProveTermination _) = TC_CannotProveTermination
+tcCodeOf (TerminationBudgetExhausted _) = TC_TerminationBudgetExhausted
+tcCodeOf (CannotRedefineBuiltin _) = TC_CannotRedefineBuiltin
+tcCodeOf (CannotSolveMetavar _) = TC_CannotSolveMetavar
+tcCodeOf (CannotSolveHigherOrder _) = TC_CannotSolveHigherOrder
+tcCodeOf (CannotSolveOccurs _) = TC_CannotSolveOccurs
+tcCodeOf (TypeMismatchCaseVars _) = TC_TypeMismatchCaseVars
+tcCodeOf (DuplicateInstance _) = TC_DuplicateInstance
+tcCodeOf (InstanceContextMissing _) = TC_InstanceContextMissing
+tcCodeOf (SuperclassNotSatisfied _ _) = TC_SuperclassNotSatisfied
+tcCodeOf (OverlappingInstances _) = TC_OverlappingInstances
+tcCodeOf (DuplicateSignature _) = TC_DuplicateSignature
+tcCodeOf (ExpectedSignature _) = TC_ExpectedSignature
+tcCodeOf (ExpectedType _) = TC_ExpectedType
+tcCodeOf (FfiTypeUnsupported _) = TC_FfiTypeUnsupported
+tcCodeOf (EqRequiresEvidence _) = TC_EqRequiresEvidence
+tcCodeOf (InstanceUnknownMethod _) = TC_InstanceUnknownMethod
+tcCodeOf (InstanceDuplicateMethod _) = TC_InstanceDuplicateMethod
+tcCodeOf (NeedsTwoArgs _) = TC_NeedsTwoArgs
+tcCodeOf (NoInstanceFound _) = TC_NoInstanceFound
+tcCodeOf (InstanceSearchExhausted _) = TC_InstanceSearchExhausted
+tcCodeOf (InterpNoInstance _) = TC_InterpNoInstance
+tcCodeOf (NotExhaustive _) = TC_NotExhaustive
+tcCodeOf (SignatureNoDef _) = TC_SignatureNoDef
+tcCodeOf (UnknownInterface _) = TC_UnknownInterface
+tcCodeOf (UnknownName _) = TC_UnknownName
+tcCodeOf (UnsolvedHole _) = TC_UnsolvedHole
+tcCodeOf (UnsolvedMetavarInfer _) = TC_UnsolvedMetavarInfer
+tcCodeOf (LinearUnused _) = TC_LinearUnused
+tcCodeOf (LinearOverused _) = TC_LinearOverused
+tcCodeOf (ErasedBinderUsed _) = TC_ErasedBinderUsed
+tcCodeOf (MultiplicityImplicit _) = TC_MultiplicityImplicit
+tcCodeOf (MultiplicityTypeDomain _) = TC_MultiplicityTypeDomain
+tcCodeOf (LinearTypeNeedsOne _) = TC_LinearTypeNeedsOne
+tcCodeOf (LinearValueNeedsLinearBinder _) = TC_LinearValueNeedsLinearBinder
+tcCodeOf (LinearTopLevel _) = TC_LinearTopLevel
+tcCodeOf (LinearCaptureEscapes _) = TC_LinearCaptureEscapes
+tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
+tcCodeOf (DebugConstructInRelease _) = TC_DebugConstructInRelease
+tcCodeOf (MainArity _) = TC_MainArity
+tcCodeOf (EffResFamilyMissing _) = TC_EffResFamilyMissing
+tcCodeOf (HandleFamilyUnsupported _) = TC_HandleFamilyUnsupported
+tcCodeOf (AmbiguousCtor _ _) = TC_AmbiguousCtor
+tcCodeOf (AmbiguousName _ _) = TC_AmbiguousName
+tcCodeOf (AmbiguousInstance _ _) = TC_AmbiguousInstance
+tcCodeOf (HandleClauseFamilyMismatch _ _) = TC_HandleClauseFamilyMismatch
+tcCodeOf (AppliedNotType _) = TC_AppliedNotType
+tcCodeOf (CtorDoesNotReturn _ _) = TC_CtorDoesNotReturn
+tcCodeOf (CtorError _ _) = TC_CtorError
+tcCodeOf (CtorWrongIndices _ _) = TC_CtorWrongIndices
+tcCodeOf (CtorNotStrictlyPositive _ _) = TC_CtorNotStrictlyPositive
+tcCodeOf (NotTraitMethod _ _) = TC_NotTraitMethod
+tcCodeOf (OpNotDefinedFor _ _) = TC_OpNotDefinedFor
+tcCodeOf (OpOnlyIntString _ _) = TC_OpOnlyIntString
+tcCodeOf (UnknownConstructorInCase _ _) = TC_UnknownConstructorInCase
+tcCodeOf (UnsolvedMetavar _ _) = TC_UnsolvedMetavar
+tcCodeOf (TypeMismatch _ _) = TC_TypeMismatch
+tcCodeOf (TypeMismatchCaseBranch _ _) = TC_TypeMismatchCaseBranch
+tcCodeOf (WhereNeedsSig _ _) = TC_WhereNeedsSig
+tcCodeOf DerivingViaUnboxedRequired = TC_DerivingViaUnboxedRequired
+tcCodeOf DerivingViaOnlyNewtype = TC_DerivingViaOnlyNewtype
+tcCodeOf NewtypeInvalid = TC_NewtypeInvalid
+tcCodeOf RecordDuplicateField = TC_RecordDuplicateField
+tcCodeOf (RecordMissingField _) = TC_RecordMissingField
+tcCodeOf (RecordUnknownField _) = TC_RecordUnknownField
+tcCodeOf (UnknownRecord _) = TC_UnknownRecord
+tcCodeOf (DeriveCtorFieldCount _) = TC_DeriveCtorFieldCount
+tcCodeOf (DeriveFieldType _ _ _) = TC_DeriveFieldType
+tcCodeOf (DeriveSingleCtor _) = TC_DeriveSingleCtor
+tcCodeOf (DeriveUnsupportedKind _) = TC_DeriveUnsupportedKind
+tcCodeOf (DeriveNotEnumerable _) = TC_DeriveNotEnumerable
+tcCodeOf (EntryInstanceNotDefault _) = TC_EntryInstanceNotDefault
+
 -- | 诊断码派生：tcCode。
 export tcCode : {n : Nat} -> TcErr n -> String
-tcCode BoolCaseRestriction = "TC_BoolCaseRestriction"
-tcCode (CaseBranchTooFewArgs _ _) = "TC_CaseBranchTooFewArgs"
-tcCode CaptureFuel = "TC_CaptureFuel"
-tcCode CatchAllNotLast = "TC_CatchAllNotLast"
-tcCode ClauseTooManyPatterns = "TC_ClauseTooManyPatterns"
-tcCode DataKindArrows = "TC_DataKindArrows"
-tcCode DefMoreParams = "TC_DefMoreParams"
-tcCode DefParamsMustBeVars = "TC_DefParamsMustBeVars"
-tcCode DoUnsupported = "TC_DoUnsupported"
-tcCode FunctionNoClauses = "TC_FunctionNoClauses"
-tcCode HoleNoExpectedType = "TC_HoleNoExpectedType"
-tcCode ImplicitParamKind = "TC_ImplicitParamKind"
-tcCode ImpossibleBranchEmptyCtx = "TC_ImpossibleBranchEmptyCtx"
-tcCode ImpossibleBranchIndex = "TC_ImpossibleBranchIndex"
-tcCode IndexFuel = "TC_IndexFuel"
-tcCode InstanceHeadNotApp = "TC_InstanceHeadNotApp"
-tcCode ConstraintNotDict = "TC_ConstraintNotDict"
-tcCode InstanceMissingMethod = "TC_InstanceMissingMethod"
-tcCode OrphanInstance = "TC_OrphanInstance"
-tcCode InterfaceNoParam = "TC_InterfaceNoParam"
-tcCode NoInstParam = "TC_NoInstParam"
-tcCode IntStringCaseNeedsFallback = "TC_IntStringCaseNeedsFallback"
-tcCode IntStringCaseRestriction = "TC_IntStringCaseRestriction"
-tcCode InvalidArrowType = "TC_InvalidArrowType"
-tcCode LambdaNoSignature = "TC_LambdaNoSignature"
-tcCode LambdaTooManyParams = "TC_LambdaTooManyParams"
-tcCode NestedPatterns = "TC_NestedPatterns"
-tcCode NatLiteralOutOfRange = "TC_NatLiteralOutOfRange"
-tcCode NotInductiveFamily = "TC_NotInductiveFamily"
-tcCode OnlyCtorPatterns = "TC_OnlyCtorPatterns"
-tcCode PatternFuel = "TC_PatternFuel"
-tcCode RecordsUnsupported = "TC_RecordsUnsupported"
-tcCode TooManyArgs = "TC_TooManyArgs"
-tcCode TypeLevelArg = "TC_TypeLevelArg"
-tcCode TypeMismatchCaseCount = "TC_TypeMismatchCaseCount"
-tcCode TypeMismatchCtorArity = "TC_TypeMismatchCtorArity"
-tcCode UniverseLevelNonNegative = "TC_UniverseLevelNonNegative"
-tcCode (AxiomWithDefinition _) = "TC_AxiomWithDefinition"
-tcCode (BranchTooManyArgs _) = "TC_BranchTooManyArgs"
-tcCode ClauseUnreachable = "TC_ClauseUnreachable"
-tcCode (CannotProveTermination _) = "TC_CannotProveTermination"
-tcCode (TerminationBudgetExhausted _) = "TC_TerminationBudgetExhausted"
-tcCode (CannotRedefineBuiltin _) = "TC_CannotRedefineBuiltin"
-tcCode (CannotSolveMetavar _) = "TC_CannotSolveMetavar"
-tcCode (CannotSolveHigherOrder _) = "TC_CannotSolveHigherOrder"
-tcCode (CannotSolveOccurs _) = "TC_CannotSolveOccurs"
-tcCode (LinearUnused _) = "TC_LinearUnused"
-tcCode (LinearOverused _) = "TC_LinearOverused"
-tcCode (ErasedBinderUsed _) = "TC_ErasedBinderUsed"
-tcCode (MultiplicityImplicit _) = "TC_MultiplicityImplicit"
-tcCode (MultiplicityTypeDomain _) = "TC_MultiplicityTypeDomain"
-tcCode (LinearTypeNeedsOne _) = "TC_LinearTypeNeedsOne"
-tcCode (LinearValueNeedsLinearBinder _) = "TC_LinearValueNeedsLinearBinder"
-tcCode (LinearTopLevel _) = "TC_LinearTopLevel"
-tcCode (LinearCaptureEscapes _) = "TC_LinearCaptureEscapes"
-tcCode (UnhandledEffects _) = "TC_UnhandledEffects"
-tcCode (DebugConstructInRelease _) = "TC_DebugConstructInRelease"
-tcCode (MainArity _) = "TC_MainArity"
-tcCode (EntryInstanceNotDefault _) = "TC_EntryInstanceNotDefault"
-tcCode (TypeMismatchCaseVars _) = "TC_TypeMismatchCaseVars"
-tcCode (DuplicateInstance _) = "TC_DuplicateInstance"
-tcCode (InstanceContextMissing _) = "TC_InstanceContextMissing"
-tcCode (SuperclassNotSatisfied _ _) = "TC_SuperclassNotSatisfied"
-tcCode (OverlappingInstances _) = "TC_OverlappingInstances"
-tcCode (DuplicateSignature _) = "TC_DuplicateSignature"
-tcCode (ExpectedSignature _) = "TC_ExpectedSignature"
-tcCode (ExpectedType _) = "TC_ExpectedType"
-tcCode (FfiTypeUnsupported _) = "TC_FfiTypeUnsupported"
-tcCode (EqRequiresEvidence _) = "TC_EqRequiresEvidence"
-tcCode (InstanceUnknownMethod _) = "TC_InstanceUnknownMethod"
-tcCode (InstanceDuplicateMethod _) = "TC_InstanceDuplicateMethod"
-tcCode (NeedsTwoArgs _) = "TC_NeedsTwoArgs"
-tcCode (NoInstanceFound _) = "TC_NoInstanceFound"
-tcCode (InstanceSearchExhausted _) = "TC_InstanceSearchExhausted"
-tcCode (InterpNoInstance _) = "TC_InterpNoInstance"
-tcCode (NotExhaustive _) = "TC_NotExhaustive"
-tcCode (SignatureNoDef _) = "TC_SignatureNoDef"
-tcCode (UnknownInterface _) = "TC_UnknownInterface"
-tcCode (UnknownName _) = "TC_UnknownName"
-tcCode (UnsolvedHole _) = "TC_UnsolvedHole"
-tcCode (UnsolvedMetavarInfer _) = "TC_UnsolvedMetavarInfer"
-tcCode (EffResFamilyMissing _) = "TC_EffResFamilyMissing"
-tcCode (HandleFamilyUnsupported _) = "TC_HandleFamilyUnsupported"
-tcCode (AmbiguousCtor _ _) = "TC_AmbiguousCtor"
-tcCode (AmbiguousName _ _) = "TC_AmbiguousName"
-tcCode (AmbiguousInstance _ _) = "TC_AmbiguousInstance"
-tcCode (HandleClauseFamilyMismatch _ _) = "TC_HandleClauseFamilyMismatch"
-tcCode (AppliedNotType _) = "TC_AppliedNotType"
-tcCode (CtorDoesNotReturn _ _) = "TC_CtorDoesNotReturn"
-tcCode (CtorError _ _) = "TC_CtorError"
-tcCode (CtorWrongIndices _ _) = "TC_CtorWrongIndices"
-tcCode (CtorNotStrictlyPositive _ _) = "TC_CtorNotStrictlyPositive"
-tcCode (NotTraitMethod _ _) = "TC_NotTraitMethod"
-tcCode (OpNotDefinedFor _ _) = "TC_OpNotDefinedFor"
-tcCode (OpOnlyIntString _ _) = "TC_OpOnlyIntString"
-tcCode (UnknownConstructorInCase _ _) = "TC_UnknownConstructorInCase"
-tcCode (UnsolvedMetavar _ _) = "TC_UnsolvedMetavar"
-tcCode (TypeMismatch _ _) = "TC_TypeMismatch"
-tcCode (TypeMismatchCaseBranch _ _) = "TC_TypeMismatchCaseBranch"
-tcCode (WhereNeedsSig _ _) = "TC_WhereNeedsSig"
-tcCode DerivingViaUnboxedRequired = "TC_DerivingViaUnboxedRequired"
-tcCode DerivingViaOnlyNewtype = "TC_DerivingViaOnlyNewtype"
-tcCode NewtypeInvalid = "TC_NewtypeInvalid"
-tcCode RecordDuplicateField = "TC_RecordDuplicateField"
-tcCode (RecordMissingField _) = "TC_RecordMissingField"
-tcCode (RecordUnknownField _) = "TC_RecordUnknownField"
-tcCode (UnknownRecord _) = "TC_UnknownRecord"
-tcCode (DeriveCtorFieldCount _) = "TC_DeriveCtorFieldCount"
-tcCode (DeriveFieldType _ _ _) = "TC_DeriveFieldType"
-tcCode (DeriveSingleCtor _) = "TC_DeriveSingleCtor"
-tcCode (DeriveUnsupportedKind _) = "TC_DeriveUnsupportedKind"
-tcCode (DeriveNotEnumerable _) = "TC_DeriveNotEnumerable"
+tcCode e = tcCodeText (tcCodeOf e)
 
 -- ---------------------------------------------------------------
--- 模板（构造子 payload，占位符 `<0>`/`<1>`）
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
 -- ---------------------------------------------------------------
--- | 消息模板：tcTemplate。
-export tcTemplate : {n : Nat} -> TcErr n -> String
-tcTemplate BoolCaseRestriction = "case on Bool accepts only True, False, or variable patterns"
-tcTemplate (CaseBranchTooFewArgs _ _) = "case branch for constructor <0> is missing fields: <1>"
-tcTemplate CaptureFuel =
+tcTemplate : TcCode -> String
+tcTemplate TC_BoolCaseRestriction = "case on Bool accepts only True, False, or variable patterns"
+tcTemplate TC_CaseBranchTooFewArgs = "case branch for constructor <0> is missing fields: <1>"
+tcTemplate TC_CaptureFuel =
   "linear capture check ran out of reduction fuel (program rejected conservatively)"
-tcTemplate CatchAllNotLast = "catch-all branch must come last"
-tcTemplate ClauseTooManyPatterns = "clause has more patterns than the function arity"
-tcTemplate DataKindArrows = "data declaration kind must be a chain of arrows ending in Type"
-tcTemplate DefMoreParams = "definition has more parameters than its signature"
-tcTemplate DefParamsMustBeVars = "definition parameters must be variables"
-tcTemplate DoUnsupported = "do block must be lowered to bind applications before elaboration"
-tcTemplate FunctionNoClauses = "function has no clauses"
-tcTemplate HoleNoExpectedType = "cannot infer the type of a hole without an expected type"
-tcTemplate ImplicitParamKind = "implicit parameters must be types or inductive families"
-tcTemplate ImpossibleBranchEmptyCtx =
+tcTemplate TC_CatchAllNotLast = "catch-all branch must come last"
+tcTemplate TC_ClauseTooManyPatterns = "clause has more patterns than the function arity"
+tcTemplate TC_DataKindArrows = "data declaration kind must be a chain of arrows ending in Type"
+tcTemplate TC_DefMoreParams = "definition has more parameters than its signature"
+tcTemplate TC_DefParamsMustBeVars = "definition parameters must be variables"
+tcTemplate TC_DoUnsupported = "do block must be lowered to bind applications before elaboration"
+tcTemplate TC_FunctionNoClauses = "function has no clauses"
+tcTemplate TC_HoleNoExpectedType = "cannot infer the type of a hole without an expected type"
+tcTemplate TC_ImplicitParamKind = "implicit parameters must be types or inductive families"
+tcTemplate TC_ImpossibleBranchEmptyCtx =
   "branch is impossible (its context contains an empty inductive family)"
-tcTemplate ImpossibleBranchIndex = "branch is impossible (index constraints are unsatisfiable)"
-tcTemplate IndexFuel = "index unification ran out of reduction fuel"
-tcTemplate InstanceHeadNotApp = "instance head must be an interface application (e.g. Show Int)"
-tcTemplate ConstraintNotDict =
+tcTemplate TC_ImpossibleBranchIndex = "branch is impossible (index constraints are unsatisfiable)"
+tcTemplate TC_IndexFuel = "index unification ran out of reduction fuel"
+tcTemplate TC_InstanceHeadNotApp = "instance head must be an interface application (e.g. Show Int)"
+tcTemplate TC_ConstraintNotDict =
   "constraint must be an interface application (e.g. Eq a, Convert a b)"
-tcTemplate InstanceMissingMethod = "instance is missing an interface method implementation"
-tcTemplate OrphanInstance = "orphan instance: declare it in the trait or head type module"
-tcTemplate InterfaceNoParam = "interfaces must have at least one parameter"
-tcTemplate NoInstParam = "the @ override requires an implicit String instance parameter"
-tcTemplate IntStringCaseNeedsFallback =
+tcTemplate TC_InstanceMissingMethod = "instance is missing an interface method implementation"
+tcTemplate TC_OrphanInstance = "orphan instance: declare it in the trait or head type module"
+tcTemplate TC_InterfaceNoParam = "interfaces must have at least one parameter"
+tcTemplate TC_NoInstParam = "the @ override requires an implicit String instance parameter"
+tcTemplate TC_IntStringCaseNeedsFallback =
   "case on Int / String needs a variable or wildcard fallback branch"
-tcTemplate IntStringCaseRestriction =
+tcTemplate TC_IntStringCaseRestriction =
   "case on Int / String accepts only literal or variable patterns"
-tcTemplate InvalidArrowType = "invalid arrow type"
-tcTemplate LambdaNoSignature = "cannot infer the type of a lambda without a signature"
-tcTemplate LambdaTooManyParams = "lambda has more parameters than the expected function type"
-tcTemplate NestedPatterns = "nested patterns must be constructor patterns"
-tcTemplate NatLiteralOutOfRange = "Nat literal is out of range (max is 4611686018427387903)"
-tcTemplate NotInductiveFamily = "case scrutinee is not an inductive family"
-tcTemplate OnlyCtorPatterns = "case supports only constructor patterns"
-tcTemplate PatternFuel = "pattern matrix recursion ran out of fuel"
-tcTemplate RecordsUnsupported =
+tcTemplate TC_InvalidArrowType = "invalid arrow type"
+tcTemplate TC_LambdaNoSignature = "cannot infer the type of a lambda without a signature"
+tcTemplate TC_LambdaTooManyParams = "lambda has more parameters than the expected function type"
+tcTemplate TC_NestedPatterns = "nested patterns must be constructor patterns"
+tcTemplate TC_NatLiteralOutOfRange = "Nat literal is out of range (max is 4611686018427387903)"
+tcTemplate TC_NotInductiveFamily = "case scrutinee is not an inductive family"
+tcTemplate TC_OnlyCtorPatterns = "case supports only constructor patterns"
+tcTemplate TC_PatternFuel = "pattern matrix recursion ran out of fuel"
+tcTemplate TC_RecordsUnsupported =
   "record literal reached elaboration without being lowered to its constructor"
-tcTemplate TooManyArgs = "too many arguments (not a function)"
-tcTemplate TypeLevelArg = "Type needs exactly one non-negative level (or none)"
-tcTemplate TypeMismatchCaseCount = "type mismatch: case branches differ in number"
-tcTemplate TypeMismatchCtorArity = "type mismatch: constructor arguments differ in length"
-tcTemplate UniverseLevelNonNegative = "universe level must be non-negative"
-tcTemplate (AxiomWithDefinition _) = "axiom <0> cannot have a definition"
-tcTemplate (BranchTooManyArgs _) = "branch for constructor <0> has too many arguments"
-tcTemplate ClauseUnreachable =
+tcTemplate TC_TooManyArgs = "too many arguments (not a function)"
+tcTemplate TC_TypeLevelArg = "Type needs exactly one non-negative level (or none)"
+tcTemplate TC_TypeMismatchCaseCount = "type mismatch: case branches differ in number"
+tcTemplate TC_TypeMismatchCtorArity = "type mismatch: constructor arguments differ in length"
+tcTemplate TC_UniverseLevelNonNegative = "universe level must be non-negative"
+tcTemplate TC_AxiomWithDefinition = "axiom <0> cannot have a definition"
+tcTemplate TC_BranchTooManyArgs = "branch for constructor <0> has too many arguments"
+tcTemplate TC_ClauseUnreachable =
   "clause is unreachable: the earlier clauses already match every value it matches"
-tcTemplate (CannotProveTermination _) = "cannot prove termination of <0>"
-tcTemplate (TerminationBudgetExhausted _) =
+tcTemplate TC_CannotProveTermination = "cannot prove termination of <0>"
+tcTemplate TC_TerminationBudgetExhausted =
   "termination analysis gave up on <0>: budget exhausted (not a proof of non-termination)"
-tcTemplate (CannotRedefineBuiltin _) = "cannot redefine builtin <0>"
-tcTemplate (CannotSolveMetavar _) =
+tcTemplate TC_CannotRedefineBuiltin = "cannot redefine builtin <0>"
+tcTemplate TC_CannotSolveMetavar =
   "cannot solve metavariable ?<0> (solution would escape its scope)"
-tcTemplate (CannotSolveHigherOrder _) = "cannot solve higher-order metavariable ?<0>"
-tcTemplate (CannotSolveOccurs _) = "cannot solve metavariable ?<0> (occurs check)"
-tcTemplate (TypeMismatchCaseVars _) =
+tcTemplate TC_CannotSolveHigherOrder = "cannot solve higher-order metavariable ?<0>"
+tcTemplate TC_CannotSolveOccurs = "cannot solve metavariable ?<0> (occurs check)"
+tcTemplate TC_TypeMismatchCaseVars =
   "type mismatch: case branch <0> binds a different number of variables"
-tcTemplate (DuplicateInstance _) = "duplicate instance <0>"
-tcTemplate (InstanceContextMissing _) = "instance context cannot be satisfied: <0>"
-tcTemplate (SuperclassNotSatisfied _ _) = "instance <0> requires superclass instance <1>"
-tcTemplate (OverlappingInstances _) = "overlapping instance <0>"
-tcTemplate (DuplicateSignature _) = "duplicate signature for <0>"
-tcTemplate (ExpectedSignature _) = "expected a type signature for <0>"
-tcTemplate (ExpectedType _) = "expected a type (got <0>)"
-tcTemplate (FfiTypeUnsupported _) = "extern type is outside the supported FFI subset: <0>"
-tcTemplate (EqRequiresEvidence _) =
+tcTemplate TC_DuplicateInstance = "duplicate instance <0>"
+tcTemplate TC_InstanceContextMissing = "instance context cannot be satisfied: <0>"
+tcTemplate TC_SuperclassNotSatisfied = "instance <0> requires superclass instance <1>"
+tcTemplate TC_OverlappingInstances = "overlapping instance <0>"
+tcTemplate TC_DuplicateSignature = "duplicate signature for <0>"
+tcTemplate TC_ExpectedSignature = "expected a type signature for <0>"
+tcTemplate TC_ExpectedType = "expected a type (got <0>)"
+tcTemplate TC_FfiTypeUnsupported = "extern type is outside the supported FFI subset: <0>"
+tcTemplate TC_EqRequiresEvidence =
   "cannot use == or /= on values of type <0> without an Eq instance (derive Eq or bring the Eq trait into scope)"
-tcTemplate (InstanceUnknownMethod _) = "instance has unknown method <0>"
-tcTemplate (InstanceDuplicateMethod _) =
+tcTemplate TC_InstanceUnknownMethod = "instance has unknown method <0>"
+tcTemplate TC_InstanceDuplicateMethod =
   "instance declares method <0> more than once (same method, two spellings)"
-tcTemplate (NeedsTwoArgs _) = "<0> needs exactly two arguments"
-tcTemplate (NoInstanceFound _) = "no instance found for <0>"
-tcTemplate (InstanceSearchExhausted _) =
+tcTemplate TC_NeedsTwoArgs = "<0> needs exactly two arguments"
+tcTemplate TC_NoInstanceFound = "no instance found for <0>"
+tcTemplate TC_InstanceSearchExhausted =
   "instance search gave up on <0>: recursion budget exhausted (not a missing instance)"
-tcTemplate (InterpNoInstance _) =
+tcTemplate TC_InterpNoInstance =
   "template interpolation needs an Interp or Show instance for <0> (derive Show, define instance Interp <0>, or convert with show / strFromInt)"
-tcTemplate (NotExhaustive _) = "case is not exhaustive: missing <0>"
-tcTemplate (SignatureNoDef _) = "signature for <0> has no definition"
-tcTemplate (UnknownInterface _) = "unknown interface <0> in instance head or constraint"
-tcTemplate (UnknownName _) = "unknown name <0>"
-tcTemplate (UnsolvedHole _) = "unsolved hole <0>"
-tcTemplate (UnsolvedMetavarInfer _) =
+tcTemplate TC_NotExhaustive = "case is not exhaustive: missing <0>"
+tcTemplate TC_SignatureNoDef = "signature for <0> has no definition"
+tcTemplate TC_UnknownInterface = "unknown interface <0> in instance head or constraint"
+tcTemplate TC_UnknownName = "unknown name <0>"
+tcTemplate TC_UnsolvedHole = "unsolved hole <0>"
+tcTemplate TC_UnsolvedMetavarInfer =
   "cannot infer a type for this expression without an annotation (unsolved metavariable ?<0>)"
-tcTemplate (EffResFamilyMissing _) =
+tcTemplate TC_EffResFamilyMissing =
   "cannot find the op family for <0> (expected <Op> : params -> Type -> Type)"
-tcTemplate (HandleFamilyUnsupported _) =
+tcTemplate TC_HandleFamilyUnsupported =
   "effect syntax (perform / handle) supports only op families indexed by their result type (<Op> : params -> Type -> Type with type-valued params); got <0>"
-tcTemplate (AmbiguousCtor _ _) = "ambiguous constructor <0> (candidates: <1>)"
-tcTemplate (AmbiguousName _ _) = "ambiguous name <0> (candidates: <1>)"
-tcTemplate (AmbiguousInstance _ _) = "ambiguous instance for <0> (candidates: <1>)"
-tcTemplate (HandleClauseFamilyMismatch _ _) =
+tcTemplate TC_AmbiguousCtor = "ambiguous constructor <0> (candidates: <1>)"
+tcTemplate TC_AmbiguousName = "ambiguous name <0> (candidates: <1>)"
+tcTemplate TC_AmbiguousInstance = "ambiguous instance for <0> (candidates: <1>)"
+tcTemplate TC_HandleClauseFamilyMismatch =
   "all handle clauses must use constructors of the same operation family (got <0> and <1>)"
-tcTemplate (AppliedNotType _) = "expected a type (got <0> applied to these arguments)"
-tcTemplate (CtorDoesNotReturn _ _) = "constructor <0> does not return <1>"
-tcTemplate (CtorError _ _) = "constructor <0>: <1>"
-tcTemplate (CtorWrongIndices _ _) = "constructor <0> has the wrong number of indices for <1>"
-tcTemplate (CtorNotStrictlyPositive _ _) = "constructor <0> is not strictly positive: <1>"
-tcTemplate (NotTraitMethod _ _) = "<0> is not a method of trait <1>"
-tcTemplate (OpNotDefinedFor _ _) = "<0> is not defined for <1> (Ord instance required)"
-tcTemplate (OpOnlyIntString _ _) = "<0> is only defined for Int and String (found <1>)"
-tcTemplate (UnknownConstructorInCase _ _) = "unknown constructor <0> in case <1>"
-tcTemplate (UnsolvedMetavar _ _) = "unsolved metavariable ?<0><1>"
-tcTemplate (TypeMismatch _ _) = "type mismatch: expected <0>, got <1>"
-tcTemplate (TypeMismatchCaseBranch _ _) = "type mismatch: case branch <0> vs <1>"
-tcTemplate (WhereNeedsSig _ _) =
+tcTemplate TC_AppliedNotType = "expected a type (got <0> applied to these arguments)"
+tcTemplate TC_CtorDoesNotReturn = "constructor <0> does not return <1>"
+tcTemplate TC_CtorError = "constructor <0>: <1>"
+tcTemplate TC_CtorWrongIndices = "constructor <0> has the wrong number of indices for <1>"
+tcTemplate TC_CtorNotStrictlyPositive = "constructor <0> is not strictly positive: <1>"
+tcTemplate TC_NotTraitMethod = "<0> is not a method of trait <1>"
+tcTemplate TC_OpNotDefinedFor = "<0> is not defined for <1> (Ord instance required)"
+tcTemplate TC_OpOnlyIntString = "<0> is only defined for Int and String (found <1>)"
+tcTemplate TC_UnknownConstructorInCase = "unknown constructor <0> in case <1>"
+tcTemplate TC_UnsolvedMetavar = "unsolved metavariable ?<0><1>"
+tcTemplate TC_TypeMismatch = "type mismatch: expected <0>, got <1>"
+tcTemplate TC_TypeMismatchCaseBranch = "type mismatch: case branch <0> vs <1>"
+tcTemplate TC_WhereNeedsSig =
   "where binding <0> needs a type signature (write <1> : <type> before the clause)"
-tcTemplate DerivingViaUnboxedRequired =
+tcTemplate TC_DerivingViaUnboxedRequired =
   "deriving via field requires a zero-cost single-field wrapper (newtype)"
-tcTemplate DerivingViaOnlyNewtype = "deriving via field is only allowed on newtype declarations"
-tcTemplate NewtypeInvalid = "newtype requires exactly one non-recursive runtime field"
-tcTemplate RecordDuplicateField = "duplicate field"
-tcTemplate (RecordMissingField _) = "missing field <0>"
-tcTemplate (RecordUnknownField _) = "unknown field <0>"
-tcTemplate (UnknownRecord _) = "unknown record: <0>"
-tcTemplate (DeriveCtorFieldCount _) = "cannot derive <0>: constructor must have exactly one field"
-tcTemplate (DeriveFieldType _ _ _) = "cannot derive <0>: field type must be <1> (got <2>)"
-tcTemplate (DeriveSingleCtor _) = "cannot derive <0>: type must have exactly one constructor"
-tcTemplate (DeriveUnsupportedKind _) =
+tcTemplate TC_DerivingViaOnlyNewtype = "deriving via field is only allowed on newtype declarations"
+tcTemplate TC_NewtypeInvalid = "newtype requires exactly one non-recursive runtime field"
+tcTemplate TC_RecordDuplicateField = "duplicate field"
+tcTemplate TC_RecordMissingField = "missing field <0>"
+tcTemplate TC_RecordUnknownField = "unknown field <0>"
+tcTemplate TC_UnknownRecord = "unknown record: <0>"
+tcTemplate TC_DeriveCtorFieldCount = "cannot derive <0>: constructor must have exactly one field"
+tcTemplate TC_DeriveFieldType = "cannot derive <0>: field type must be <1> (got <2>)"
+tcTemplate TC_DeriveSingleCtor = "cannot derive <0>: type must have exactly one constructor"
+tcTemplate TC_DeriveUnsupportedKind =
   "cannot derive <0> (supported: Show, Eq, Ord, Hashable, FromString, FromInt, FromFloat, Enumerate)"
-tcTemplate (DeriveNotEnumerable _) =
+tcTemplate TC_DeriveNotEnumerable =
   "cannot derive <0>: type must have no type parameters and only nullary constructors"
-tcTemplate (LinearUnused _) =
+tcTemplate TC_LinearUnused =
   "linear binder <0> must be used exactly once at runtime (it is never used)"
-tcTemplate (LinearOverused _) =
+tcTemplate TC_LinearOverused =
   "linear binder <0> must be used exactly once at runtime (it is used more than once)"
-tcTemplate (ErasedBinderUsed _) = "binder <0> has multiplicity 0 (it is used at runtime)"
-tcTemplate (MultiplicityImplicit _) = "implicit binder <0> must have multiplicity 0"
-tcTemplate (MultiplicityTypeDomain _) =
+tcTemplate TC_ErasedBinderUsed = "binder <0> has multiplicity 0 (it is used at runtime)"
+tcTemplate TC_MultiplicityImplicit = "implicit binder <0> must have multiplicity 0"
+tcTemplate TC_MultiplicityTypeDomain =
   "binder <0> has a type-level domain, so its multiplicity must be 0"
-tcTemplate (LinearTypeNeedsOne _) = "binder <0> has a linear type (its multiplicity must be 1)"
-tcTemplate (LinearValueNeedsLinearBinder _) =
+tcTemplate TC_LinearTypeNeedsOne = "binder <0> has a linear type (its multiplicity must be 1)"
+tcTemplate TC_LinearValueNeedsLinearBinder =
   "linear value <0> can be bound or passed only at multiplicity 1"
-tcTemplate (LinearTopLevel _) = "top-level <0> has a linear type (linear values cannot be global)"
-tcTemplate (LinearCaptureEscapes _) = "lambda <0> captures a linear value that may escape"
-tcTemplate (UnhandledEffects _) =
+tcTemplate TC_LinearTopLevel = "top-level <0> has a linear type (linear values cannot be global)"
+tcTemplate TC_LinearCaptureEscapes = "lambda <0> captures a linear value that may escape"
+tcTemplate TC_UnhandledEffects =
   "row must be Nil here (the action still has unhandled effects: <0>)"
-tcTemplate (DebugConstructInRelease _) =
+tcTemplate TC_DebugConstructInRelease =
   "<0> is only available in debug builds (remove it before a release build)"
-tcTemplate (MainArity _) = "main must not take parameters (got <0>)"
-tcTemplate (EntryInstanceNotDefault _) =
+tcTemplate TC_MainArity = "main must not take parameters (got <0>)"
+tcTemplate TC_EntryInstanceNotDefault =
   "a builtin effect in main's row may only use the default instance (got <0>)"
 
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+tcDesc : TcCode -> String
+tcDesc TC_BoolCaseRestriction = "Bool 的 case 只接受 True、False 或变量模式"
+tcDesc TC_CaseBranchTooFewArgs = "case 分支的实参少于构造子字段"
+tcDesc TC_CaptureFuel = "线性捕获检查耗尽归约燃料（保守拒绝）"
+tcDesc TC_CatchAllNotLast = "兜底分支必须在最后"
+tcDesc TC_ClauseTooManyPatterns = "子句的模式多于函数元数"
+tcDesc TC_ClauseUnreachable = "子句被前面的子句完全覆盖（不可达）"
+tcDesc TC_DataKindArrows = "data 声明的 kind 必须是以 Type 结尾的箭头链"
+tcDesc TC_DefMoreParams = "定义的形参多于签名"
+tcDesc TC_DefParamsMustBeVars = "定义的形参必须是变量"
+tcDesc TC_DoUnsupported = "do 块未降级为 bind 应用就进入精化（内部不变量）"
+tcDesc TC_FunctionNoClauses = "函数没有子句"
+tcDesc TC_HoleNoExpectedType = "洞缺少期望类型"
+tcDesc TC_ImplicitParamKind = "隐式形参必须是类型或归纳族"
+tcDesc TC_ImpossibleBranchEmptyCtx = "分支不可达（上下文含空归纳族）"
+tcDesc TC_ImpossibleBranchIndex = "分支不可达（索引约束不可满足）"
+tcDesc TC_IndexFuel = "索引归一化耗尽归约燃料"
+tcDesc TC_InstanceHeadNotApp = "instance 头必须是接口应用"
+tcDesc TC_ConstraintNotDict = "约束必须是接口应用"
+tcDesc TC_InstanceMissingMethod = "instance 缺少接口方法实现"
+tcDesc TC_OrphanInstance = "实例应声明在 trait 或 head 类型的定义模块"
+tcDesc TC_InterfaceNoParam = "接口至少需要一个参数"
+tcDesc TC_NoInstParam = "@ 覆盖需要隐式 String 实例参数"
+tcDesc TC_IntStringCaseNeedsFallback =
+  "Int、String、Nat 的 case 需要变量或通配符兜底分支"
+tcDesc TC_IntStringCaseRestriction = "Int、String、Nat 的 case 只接受字面量或变量模式"
+tcDesc TC_InvalidArrowType = "箭头类型不合法"
+tcDesc TC_LambdaNoSignature = "lambda 缺少类型签名"
+tcDesc TC_LambdaTooManyParams = "lambda 的形参多于期望的函数类型"
+tcDesc TC_NestedPatterns = "嵌套模式必须是构造子模式"
+tcDesc TC_NatLiteralOutOfRange = "Nat 字面量超出范围"
+tcDesc TC_NotInductiveFamily = "case 的检查项不是归纳族"
+tcDesc TC_OnlyCtorPatterns = "case 只支持构造子模式"
+tcDesc TC_PatternFuel = "模式矩阵递归耗尽燃料"
+tcDesc TC_RecordsUnsupported =
+  "record 字面量未降级为构造子就进入精化（内部不变量）"
+tcDesc TC_TooManyArgs = "实参过多（不是函数）"
+tcDesc TC_TypeLevelArg = "Type 需要恰好一个非负层级或不带层级"
+tcDesc TC_TypeMismatchCaseCount = "类型不匹配：case 分支数量不同"
+tcDesc TC_TypeMismatchCtorArity = "类型不匹配：构造子实参个数不同"
+tcDesc TC_UniverseLevelNonNegative = "宇宙层级必须非负"
+tcDesc TC_AxiomWithDefinition = "axiom 不能带定义体"
+tcDesc TC_BranchTooManyArgs = "分支的实参多于构造子字段"
+tcDesc TC_CannotProveTermination = "无法证明终止性"
+tcDesc TC_TerminationBudgetExhausted =
+  "终止性分析预算耗尽（大小变化图闭包未收敛），不是证明不终止"
+tcDesc TC_CannotRedefineBuiltin = "不能重定义内建名"
+tcDesc TC_CannotSolveMetavar = "元变量的解会逃逸其作用域"
+tcDesc TC_CannotSolveHigherOrder = "高阶元变量无法求解"
+tcDesc TC_CannotSolveOccurs = "解中出现自身（occurs check）"
+tcDesc TC_TypeMismatchCaseVars = "类型不匹配：case 分支绑定的变量数不同"
+tcDesc TC_DuplicateInstance = "重复的实例"
+tcDesc TC_InstanceContextMissing = "实例上下文无法满足"
+tcDesc TC_SuperclassNotSatisfied = "实例缺少所需的父类实例"
+tcDesc TC_OverlappingInstances = "重叠的实例"
+tcDesc TC_DuplicateSignature = "重复的签名"
+tcDesc TC_ExpectedSignature = "缺少类型签名"
+tcDesc TC_ExpectedType = "需要类型（该表达式不是类型）"
+tcDesc TC_FfiTypeUnsupported = "extern 类型超出受限的 FFI 子集"
+tcDesc TC_EqRequiresEvidence = "相等比较需要 Eq 实例（没有泛型兜底）"
+tcDesc TC_InstanceUnknownMethod = "instance 含未知的接口方法"
+tcDesc TC_InstanceDuplicateMethod = "instance 重复声明同一接口方法（两种写法）"
+tcDesc TC_NeedsTwoArgs = "需要恰好两个实参"
+tcDesc TC_NoInstanceFound = "找不到实例"
+tcDesc TC_InstanceSearchExhausted = "实例搜索递归预算耗尽，不是缺实例"
+tcDesc TC_InterpNoInstance = "插值缺少 Interp 或 Show 实例"
+tcDesc TC_NotExhaustive = "case 覆盖性不足：缺少分支"
+tcDesc TC_SignatureNoDef = "签名没有对应的定义"
+tcDesc TC_UnknownInterface = "未知接口"
+tcDesc TC_UnknownName = "引用了未绑定的名字"
+tcDesc TC_UnsolvedHole = "未填写的洞"
+tcDesc TC_UnsolvedMetavarInfer = "无法推断类型（存在未求解的元变量）"
+tcDesc TC_LinearUnused = "用量为 1 的 binder 在运行时未使用"
+tcDesc TC_LinearOverused = "用量为 1 的 binder 在运行时使用多于一次"
+tcDesc TC_ErasedBinderUsed = "用量为 0 的 binder 在运行时被使用"
+tcDesc TC_MultiplicityImplicit = "隐式 binder 的用量必须为 0"
+tcDesc TC_MultiplicityTypeDomain = "类型层 binder 的用量必须为 0"
+tcDesc TC_LinearTypeNeedsOne = "线性类型的 binder 用量必须为 1"
+tcDesc TC_LinearValueNeedsLinearBinder =
+  "线性值只能在用量为 1 的 binder 处绑定或传递"
+tcDesc TC_LinearTopLevel = "顶层定义不能是线性类型"
+tcDesc TC_LinearCaptureEscapes = "lambda 捕获线性值且可能逃逸"
+tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
+tcDesc TC_DebugConstructInRelease = "release 构建里使用 assert、todo 等 debug-only 构造"
+tcDesc TC_MainArity = "main 带形参（入口必须零参）"
+tcDesc TC_EffResFamilyMissing = "找不到效应结果族"
+tcDesc TC_HandleFamilyUnsupported = "handle 语法不支持该 op 族形状"
+tcDesc TC_AmbiguousCtor = "构造子歧义：存在多个候选"
+tcDesc TC_AmbiguousName = "名字歧义：存在多个候选"
+tcDesc TC_AmbiguousInstance = "实例歧义：存在多个候选"
+tcDesc TC_HandleClauseFamilyMismatch = "handle 子句的构造子跨 op 族"
+tcDesc TC_AppliedNotType = "应用结果不是类型"
+tcDesc TC_CtorDoesNotReturn = "构造子没有返回所声明的族"
+tcDesc TC_CtorError = "构造子应用形态不合法"
+tcDesc TC_CtorWrongIndices = "构造子索引个数不符"
+tcDesc TC_CtorNotStrictlyPositive =
+  "构造子字段在负位置引用本族（不满足严格正性）"
+tcDesc TC_NotTraitMethod = "名字不是该 trait 的方法"
+tcDesc TC_OpNotDefinedFor = "运算符未对该类型定义"
+tcDesc TC_OpOnlyIntString = "运算符只对 Int 和 String 定义"
+tcDesc TC_UnknownConstructorInCase = "分支的构造子不属于该族"
+tcDesc TC_UnsolvedMetavar = "未求解的元变量"
+tcDesc TC_TypeMismatch = "类型不匹配"
+tcDesc TC_TypeMismatchCaseBranch = "类型不匹配：case 分支之间不一致"
+tcDesc TC_WhereNeedsSig = "where 绑定缺少类型签名"
+tcDesc TC_DerivingViaUnboxedRequired = "deriving via field 需要显式的单字段 newtype"
+tcDesc TC_DerivingViaOnlyNewtype = "deriving via field 只允许 newtype 声明"
+tcDesc TC_NewtypeInvalid = "newtype 要求擦除后恰好一个非递归运行时字段"
+tcDesc TC_RecordDuplicateField = "record 字段重复"
+tcDesc TC_RecordMissingField = "record 缺少字段"
+tcDesc TC_RecordUnknownField = "record 有未知字段"
+tcDesc TC_UnknownRecord = "未知的 record"
+tcDesc TC_DeriveCtorFieldCount = "deriving 需要单字段构造子"
+tcDesc TC_DeriveFieldType = "deriving 的字段类型不符"
+tcDesc TC_DeriveSingleCtor = "deriving 需要单构造子"
+tcDesc TC_DeriveUnsupportedKind = "不支持该 deriving 类型"
+tcDesc TC_DeriveNotEnumerable = "Enumerate 只接受无参数、全空构造子的 data"
+tcDesc TC_EntryInstanceNotDefault =
+  "入口行里的内建宿主效应用了非 default 的实例名（entry 只预装默认实例）"
+
 -- ---------------------------------------------------------------
--- 文档遍历源（同构 List；`gen-errors` 遍历渲染；不承载 arity——arity 在构造子类型里）
+-- 文档遍历源（`gen-errors` 遍历渲染；不承载 arity——arity 在构造子类型里）
 -- ---------------------------------------------------------------
 export record TcEntry(..) where
   tcEntryCode : String
   tcEntryTemplate : String
   tcEntryDesc : String
 
--- ---------------------------------------------------------------
--- 文档遍历源：**按 ≤8 项分块**。split codegen 会把单个列表字面量打成一行，分块
--- 把每行宽度控制在可读范围；块内顺序 = 文档顺序，拼接保持元素顺序与内容不变。
--- 新增构造子必须登记到对应块末尾。
--- ---------------------------------------------------------------
-tcChunk0 : List TcEntry
-tcChunk0 =
-  [
-    TcEntry
-      (tcCode BoolCaseRestriction)
-      (tcTemplate BoolCaseRestriction)
-      "Bool 的 case 只接受 True、False 或变量模式",
-    TcEntry
-      (tcCode (AxiomWithDefinition ""))
-      (tcTemplate (AxiomWithDefinition ""))
-      "axiom 不能带定义体",
-    TcEntry
-      (tcCode (CaseBranchTooFewArgs "" ""))
-      (tcTemplate (CaseBranchTooFewArgs "" ""))
-      "case 分支的实参少于构造子字段",
-    TcEntry
-      (tcCode CaptureFuel)
-      (tcTemplate CaptureFuel)
-      "线性捕获检查耗尽归约燃料（保守拒绝）",
-    TcEntry (tcCode CatchAllNotLast) (tcTemplate CatchAllNotLast) "兜底分支必须在最后",
-    TcEntry
-      (tcCode ClauseTooManyPatterns)
-      (tcTemplate ClauseTooManyPatterns)
-      "子句的模式多于函数元数",
-    TcEntry
-      (tcCode DataKindArrows)
-      (tcTemplate DataKindArrows)
-      "data 声明的 kind 必须是以 Type 结尾的箭头链"
-  ]
+allTcCodes : List TcCode
+allTcCodes = allValues
 
-tcChunk1 : List TcEntry
-tcChunk1 =
-  [
-    TcEntry (tcCode DefMoreParams) (tcTemplate DefMoreParams) "定义的形参多于签名",
-    TcEntry
-      (tcCode DefParamsMustBeVars)
-      (tcTemplate DefParamsMustBeVars)
-      "定义的形参必须是变量",
-    TcEntry
-      (tcCode DoUnsupported)
-      (tcTemplate DoUnsupported)
-      "do 块未降级为 bind 应用就进入精化（内部不变量）",
-    TcEntry (tcCode FunctionNoClauses) (tcTemplate FunctionNoClauses) "函数没有子句",
-    TcEntry (tcCode HoleNoExpectedType) (tcTemplate HoleNoExpectedType) "洞缺少期望类型",
-    TcEntry
-      (tcCode ImplicitParamKind)
-      (tcTemplate ImplicitParamKind)
-      "隐式形参必须是类型或归纳族",
-    TcEntry
-      (tcCode ImpossibleBranchEmptyCtx)
-      (tcTemplate ImpossibleBranchEmptyCtx)
-      "分支不可达（上下文含空归纳族）"
-  ]
-
-tcChunk2 : List TcEntry
-tcChunk2 =
-  [
-    TcEntry
-      (tcCode ImpossibleBranchIndex)
-      (tcTemplate ImpossibleBranchIndex)
-      "分支不可达（索引约束不可满足）",
-    TcEntry (tcCode IndexFuel) (tcTemplate IndexFuel) "索引归一化耗尽归约燃料",
-    TcEntry
-      (tcCode InstanceHeadNotApp)
-      (tcTemplate InstanceHeadNotApp)
-      "instance 头必须是接口应用",
-    TcEntry (tcCode ConstraintNotDict) (tcTemplate ConstraintNotDict) "约束必须是接口应用",
-    TcEntry
-      (tcCode InstanceMissingMethod)
-      (tcTemplate InstanceMissingMethod)
-      "instance 缺少接口方法实现",
-    TcEntry
-      (tcCode OrphanInstance)
-      (tcTemplate OrphanInstance)
-      "实例应声明在 trait 或 head 类型的定义模块",
-    TcEntry (tcCode InterfaceNoParam) (tcTemplate InterfaceNoParam) "接口至少需要一个参数",
-    TcEntry (tcCode NoInstParam) (tcTemplate NoInstParam) "@ 覆盖需要隐式 String 实例参数",
-    TcEntry
-      (tcCode IntStringCaseNeedsFallback)
-      (tcTemplate IntStringCaseNeedsFallback)
-      "Int、String、Nat 的 case 需要变量或通配符兜底分支"
-  ]
-
-tcChunk3 : List TcEntry
-tcChunk3 =
-  [
-    TcEntry
-      (tcCode IntStringCaseRestriction)
-      (tcTemplate IntStringCaseRestriction)
-      "Int、String、Nat 的 case 只接受字面量或变量模式",
-    TcEntry (tcCode InvalidArrowType) (tcTemplate InvalidArrowType) "箭头类型不合法",
-    TcEntry (tcCode LambdaNoSignature) (tcTemplate LambdaNoSignature) "lambda 缺少类型签名",
-    TcEntry
-      (tcCode LambdaTooManyParams)
-      (tcTemplate LambdaTooManyParams)
-      "lambda 的形参多于期望的函数类型",
-    TcEntry
-      (tcCode NatLiteralOutOfRange)
-      (tcTemplate NatLiteralOutOfRange)
-      "Nat 字面量超出范围",
-    TcEntry
-      (tcCode NestedPatterns)
-      (tcTemplate NestedPatterns)
-      "嵌套模式必须是构造子模式",
-    TcEntry
-      (tcCode NotInductiveFamily)
-      (tcTemplate NotInductiveFamily)
-      "case 的检查项不是归纳族",
-    TcEntry (tcCode OnlyCtorPatterns) (tcTemplate OnlyCtorPatterns) "case 只支持构造子模式"
-  ]
-
-tcChunk4 : List TcEntry
-tcChunk4 =
-  [
-    TcEntry (tcCode PatternFuel) (tcTemplate PatternFuel) "模式矩阵递归耗尽燃料",
-    TcEntry
-      (tcCode RecordsUnsupported)
-      (tcTemplate RecordsUnsupported)
-      "record 字面量未降级为构造子就进入精化（内部不变量）",
-    TcEntry (tcCode TooManyArgs) (tcTemplate TooManyArgs) "实参过多（不是函数）",
-    TcEntry
-      (tcCode TypeLevelArg)
-      (tcTemplate TypeLevelArg)
-      "Type 需要恰好一个非负层级或不带层级",
-    TcEntry
-      (tcCode TypeMismatchCaseCount)
-      (tcTemplate TypeMismatchCaseCount)
-      "类型不匹配：case 分支数量不同",
-    TcEntry
-      (tcCode TypeMismatchCtorArity)
-      (tcTemplate TypeMismatchCtorArity)
-      "类型不匹配：构造子实参个数不同"
-  ]
-
-tcChunk5 : List TcEntry
-tcChunk5 =
-  [
-    TcEntry
-      (tcCode UniverseLevelNonNegative)
-      (tcTemplate UniverseLevelNonNegative)
-      "宇宙层级必须非负",
-    TcEntry
-      (tcCode (BranchTooManyArgs ""))
-      (tcTemplate (BranchTooManyArgs ""))
-      "分支的实参多于构造子字段",
-    TcEntry
-      (tcCode ClauseUnreachable)
-      (tcTemplate ClauseUnreachable)
-      "子句被前面的子句完全覆盖（不可达）",
-    TcEntry
-      (tcCode (CannotProveTermination ""))
-      (tcTemplate (CannotProveTermination ""))
-      "无法证明终止性",
-    TcEntry
-      (tcCode (TerminationBudgetExhausted ""))
-      (tcTemplate (TerminationBudgetExhausted ""))
-      "终止性分析预算耗尽（大小变化图闭包未收敛），不是证明不终止",
-    TcEntry
-      (tcCode (CannotRedefineBuiltin ""))
-      (tcTemplate (CannotRedefineBuiltin ""))
-      "不能重定义内建名",
-    TcEntry
-      (tcCode (CannotSolveMetavar ""))
-      (tcTemplate (CannotSolveMetavar ""))
-      "元变量的解会逃逸其作用域",
-    TcEntry
-      (tcCode (CannotSolveHigherOrder ""))
-      (tcTemplate (CannotSolveHigherOrder ""))
-      "高阶元变量无法求解",
-    TcEntry
-      (tcCode (CannotSolveOccurs ""))
-      (tcTemplate (CannotSolveOccurs ""))
-      "解中出现自身（occurs check）",
-    TcEntry
-      (tcCode (TypeMismatchCaseVars ""))
-      (tcTemplate (TypeMismatchCaseVars ""))
-      "类型不匹配：case 分支绑定的变量数不同"
-  ]
-
-tcChunk6 : List TcEntry
-tcChunk6 =
-  [
-    TcEntry (tcCode (DuplicateInstance "")) (tcTemplate (DuplicateInstance "")) "重复的实例",
-    TcEntry
-      (tcCode (InstanceContextMissing ""))
-      (tcTemplate (InstanceContextMissing ""))
-      "实例上下文无法满足",
-    TcEntry
-      (tcCode (SuperclassNotSatisfied "" ""))
-      (tcTemplate (SuperclassNotSatisfied "" ""))
-      "实例缺少所需的父类实例",
-    TcEntry
-      (tcCode (OverlappingInstances ""))
-      (tcTemplate (OverlappingInstances ""))
-      "重叠的实例",
-    TcEntry (tcCode (DuplicateSignature "")) (tcTemplate (DuplicateSignature "")) "重复的签名",
-    TcEntry (tcCode (ExpectedSignature "")) (tcTemplate (ExpectedSignature "")) "缺少类型签名",
-    TcEntry
-      (tcCode (ExpectedType ""))
-      (tcTemplate (ExpectedType ""))
-      "需要类型（该表达式不是类型）",
-    TcEntry
-      (tcCode (FfiTypeUnsupported ""))
-      (tcTemplate (FfiTypeUnsupported ""))
-      "extern 类型超出受限的 FFI 子集",
-    TcEntry
-      (tcCode (EqRequiresEvidence ""))
-      (tcTemplate (EqRequiresEvidence ""))
-      "相等比较需要 Eq 实例（没有泛型兜底）"
-  ]
-
-tcChunk7 : List TcEntry
-tcChunk7 =
-  [
-    TcEntry
-      (tcCode (InstanceUnknownMethod ""))
-      (tcTemplate (InstanceUnknownMethod ""))
-      "instance 含未知的接口方法",
-    TcEntry
-      (tcCode (InstanceDuplicateMethod ""))
-      (tcTemplate (InstanceDuplicateMethod ""))
-      "instance 重复声明同一接口方法（两种写法）",
-    TcEntry (tcCode (NeedsTwoArgs "")) (tcTemplate (NeedsTwoArgs "")) "需要恰好两个实参",
-    TcEntry (tcCode (NoInstanceFound "")) (tcTemplate (NoInstanceFound "")) "找不到实例",
-    TcEntry
-      (tcCode (InstanceSearchExhausted ""))
-      (tcTemplate (InstanceSearchExhausted ""))
-      "实例搜索递归预算耗尽，不是缺实例",
-    TcEntry
-      (tcCode (InterpNoInstance ""))
-      (tcTemplate (InterpNoInstance ""))
-      "插值缺少 Interp 或 Show 实例",
-    TcEntry
-      (tcCode (NotExhaustive ""))
-      (tcTemplate (NotExhaustive ""))
-      "case 覆盖性不足：缺少分支",
-    TcEntry
-      (tcCode (SignatureNoDef ""))
-      (tcTemplate (SignatureNoDef ""))
-      "签名没有对应的定义",
-    TcEntry (tcCode (UnknownInterface "")) (tcTemplate (UnknownInterface "")) "未知接口"
-  ]
-
-tcChunk8 : List TcEntry
-tcChunk8 =
-  [
-    TcEntry (tcCode (UnknownName "")) (tcTemplate (UnknownName "")) "引用了未绑定的名字",
-    TcEntry (tcCode (UnsolvedHole "")) (tcTemplate (UnsolvedHole "")) "未填写的洞",
-    TcEntry
-      (tcCode (UnsolvedMetavarInfer ""))
-      (tcTemplate (UnsolvedMetavarInfer ""))
-      "无法推断类型（存在未求解的元变量）",
-    TcEntry
-      (tcCode (EffResFamilyMissing ""))
-      (tcTemplate (EffResFamilyMissing ""))
-      "找不到效应结果族",
-    TcEntry
-      (tcCode (HandleFamilyUnsupported ""))
-      (tcTemplate (HandleFamilyUnsupported ""))
-      "handle 语法不支持该 op 族形状",
-    TcEntry
-      (tcCode (AmbiguousCtor "" ""))
-      (tcTemplate (AmbiguousCtor "" ""))
-      "构造子歧义：存在多个候选",
-    TcEntry
-      (tcCode (AmbiguousName "" ""))
-      (tcTemplate (AmbiguousName "" ""))
-      "名字歧义：存在多个候选",
-    TcEntry
-      (tcCode (AmbiguousInstance "" ""))
-      (tcTemplate (AmbiguousInstance "" ""))
-      "实例歧义：存在多个候选",
-    TcEntry
-      (tcCode (HandleClauseFamilyMismatch "" ""))
-      (tcTemplate (HandleClauseFamilyMismatch "" ""))
-      "handle 子句的构造子跨 op 族",
-    TcEntry (tcCode (AppliedNotType "")) (tcTemplate (AppliedNotType "")) "应用结果不是类型",
-    TcEntry
-      (tcCode (CtorDoesNotReturn "" ""))
-      (tcTemplate (CtorDoesNotReturn "" ""))
-      "构造子没有返回所声明的族",
-    TcEntry
-      (tcCode (CtorError "" ""))
-      (tcTemplate (CtorError "" ""))
-      "构造子应用形态不合法"
-  ]
-
-tcChunk9 : List TcEntry
-tcChunk9 =
-  [
-    TcEntry
-      (tcCode (CtorWrongIndices "" ""))
-      (tcTemplate (CtorWrongIndices "" ""))
-      "构造子索引个数不符",
-    TcEntry
-      (tcCode (CtorNotStrictlyPositive "" ""))
-      (tcTemplate (CtorNotStrictlyPositive "" ""))
-      "构造子字段在负位置引用本族（不满足严格正性）",
-    TcEntry
-      (tcCode (NotTraitMethod "" ""))
-      (tcTemplate (NotTraitMethod "" ""))
-      "名字不是该 trait 的方法",
-    TcEntry
-      (tcCode (OpNotDefinedFor "" ""))
-      (tcTemplate (OpNotDefinedFor "" ""))
-      "运算符未对该类型定义",
-    TcEntry
-      (tcCode (OpOnlyIntString "" ""))
-      (tcTemplate (OpOnlyIntString "" ""))
-      "运算符只对 Int 和 String 定义",
-    TcEntry
-      (tcCode (UnknownConstructorInCase "" ""))
-      (tcTemplate (UnknownConstructorInCase "" ""))
-      "分支的构造子不属于该族",
-    TcEntry
-      (tcCode (UnsolvedMetavar "" ""))
-      (tcTemplate (UnsolvedMetavar "" ""))
-      "未求解的元变量",
-    TcEntry (tcCode (TypeMismatch "" "")) (tcTemplate (TypeMismatch "" "")) "类型不匹配",
-    TcEntry
-      (tcCode (TypeMismatchCaseBranch "" ""))
-      (tcTemplate (TypeMismatchCaseBranch "" ""))
-      "类型不匹配：case 分支之间不一致"
-  ]
-
-tcChunk10 : List TcEntry
-tcChunk10 =
-  [
-    TcEntry
-      (tcCode (WhereNeedsSig "" ""))
-      (tcTemplate (WhereNeedsSig "" ""))
-      "where 绑定缺少类型签名",
-    TcEntry
-      (tcCode DerivingViaUnboxedRequired)
-      (tcTemplate DerivingViaUnboxedRequired)
-      "deriving via field 需要显式的单字段 newtype",
-    TcEntry
-      (tcCode DerivingViaOnlyNewtype)
-      (tcTemplate DerivingViaOnlyNewtype)
-      "deriving via field 只允许 newtype 声明",
-    TcEntry
-      (tcCode NewtypeInvalid)
-      (tcTemplate NewtypeInvalid)
-      "newtype 要求擦除后恰好一个非递归运行时字段",
-    TcEntry (tcCode RecordDuplicateField) (tcTemplate RecordDuplicateField) "record 字段重复",
-    TcEntry
-      (tcCode (RecordMissingField ""))
-      (tcTemplate (RecordMissingField ""))
-      "record 缺少字段",
-    TcEntry
-      (tcCode (RecordUnknownField ""))
-      (tcTemplate (RecordUnknownField ""))
-      "record 有未知字段",
-    TcEntry (tcCode (UnknownRecord "")) (tcTemplate (UnknownRecord "")) "未知的 record",
-    TcEntry
-      (tcCode (DeriveCtorFieldCount ""))
-      (tcTemplate (DeriveCtorFieldCount ""))
-      "deriving 需要单字段构造子",
-    TcEntry
-      (tcCode (DeriveFieldType "" "" ""))
-      (tcTemplate (DeriveFieldType "" "" ""))
-      "deriving 的字段类型不符",
-    TcEntry
-      (tcCode (DeriveSingleCtor ""))
-      (tcTemplate (DeriveSingleCtor ""))
-      "deriving 需要单构造子",
-    TcEntry
-      (tcCode (DeriveUnsupportedKind ""))
-      (tcTemplate (DeriveUnsupportedKind ""))
-      "不支持该 deriving 类型",
-    TcEntry
-      (tcCode (DeriveNotEnumerable ""))
-      (tcTemplate (DeriveNotEnumerable ""))
-      "Enumerate 只接受无参数、全空构造子的 data"
-  ]
-
-tcChunk11 : List TcEntry
-tcChunk11 =
-  [
-    TcEntry
-      (tcCode (LinearUnused ""))
-      (tcTemplate (LinearUnused ""))
-      "用量为 1 的 binder 在运行时未使用",
-    TcEntry
-      (tcCode (LinearOverused ""))
-      (tcTemplate (LinearOverused ""))
-      "用量为 1 的 binder 在运行时使用多于一次",
-    TcEntry
-      (tcCode (ErasedBinderUsed ""))
-      (tcTemplate (ErasedBinderUsed ""))
-      "用量为 0 的 binder 在运行时被使用",
-    TcEntry
-      (tcCode (MultiplicityImplicit ""))
-      (tcTemplate (MultiplicityImplicit ""))
-      "隐式 binder 的用量必须为 0",
-    TcEntry
-      (tcCode (MultiplicityTypeDomain ""))
-      (tcTemplate (MultiplicityTypeDomain ""))
-      "类型层 binder 的用量必须为 0",
-    TcEntry
-      (tcCode (LinearTypeNeedsOne ""))
-      (tcTemplate (LinearTypeNeedsOne ""))
-      "线性类型的 binder 用量必须为 1",
-    TcEntry
-      (tcCode (LinearValueNeedsLinearBinder ""))
-      (tcTemplate (LinearValueNeedsLinearBinder ""))
-      "线性值只能在用量为 1 的 binder 处绑定或传递",
-    TcEntry
-      (tcCode (LinearTopLevel ""))
-      (tcTemplate (LinearTopLevel ""))
-      "顶层定义不能是线性类型",
-    TcEntry
-      (tcCode (LinearCaptureEscapes ""))
-      (tcTemplate (LinearCaptureEscapes ""))
-      "lambda 捕获线性值且可能逃逸"
-  ]
-
--- | 效果与调试构造相关的诊断条目（效果行未处理、release 里的 debug-only 构造）。
-tcChunk12 : List TcEntry
-tcChunk12 =
-  [
-    TcEntry
-      (tcCode (UnhandledEffects ""))
-      (tcTemplate (UnhandledEffects ""))
-      "效果运行入口仍有未处理效应（行必须为 Nil）",
-    TcEntry
-      (tcCode (DebugConstructInRelease ""))
-      (tcTemplate (DebugConstructInRelease ""))
-      "release 构建里使用 assert、todo 等 debug-only 构造",
-    TcEntry
-      (tcCode (MainArity ""))
-      (tcTemplate (MainArity ""))
-      "main 带形参（入口必须零参）",
-    TcEntry
-      (tcCode (EntryInstanceNotDefault ""))
-      (tcTemplate (EntryInstanceNotDefault ""))
-      "入口行里的内建宿主效应用了非 default 的实例名（entry 只预装默认实例）"
-  ]
-
+-- | 目录：由码集推导，码与模板/说明一一对应。
 export tcAll : List TcEntry
-tcAll =
-  concatLists
-    [tcChunk0, tcChunk1, tcChunk2, tcChunk3, tcChunk4, tcChunk5, tcChunk6, tcChunk7, tcChunk8, tcChunk9, tcChunk10, tcChunk11, tcChunk12]
+tcAll = map (\c => TcEntry (tcCodeText c) (tcTemplate c) (tcDesc c)) allTcCodes
 
 -- ---------------------------------------------------------------
 -- throw：构造结构化诊断（code/template 仍由本域枚举唯一持有）
 -- ---------------------------------------------------------------
 -- | 模板消息构造函数。
 export tcMsg : {n : Nat} -> TcErr n -> Vec n String -> Diagnostic
-tcMsg e args = mkDiag SevError PhElab CatTypes (tcCode e) (diagBody (tcTemplate e) args)
+tcMsg e args =
+  let
+    c = tcCodeOf e
+  in mkDiag SevError PhElab CatTypes (tcCodeText c) (diagBody (tcTemplate c) args)
 
 -- TC 诊断带位置（渲染器负责 `文件:行:列: [CODE] 消息`）。
 export tcErr : {n : Nat} -> Span -> TcErr n -> Vec n String -> Check a

@@ -85,8 +85,13 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 
 约定：符号语义稳定；一个码一种语义。**没有「诊断码只增不删」的约定**：vuna 未发布、
 无兼容义务，删改码允许（同步目录、`explain` 与夹具）。`vuna errors explain CODE` 与
-`vuna dev errors gen` 都从这些
-枚举条目读取（不维护第二份列表）。
+`vuna dev errors gen` 都从这些枚举条目读取（不维护第二份列表）。
+
+每个域另有一个**闭合码枚举**（`TcCode` / `RnCode` / `PkgCode` / `LdCode` / `LexCode` /
+`PsCode` / `CgCode` / `IcCode` / `WarnCode`），`deriving (Show, Enumerate)`：构造子名就是
+码文本，`allValues` 就是码集；`xxxCode` 由错误构造子映射到码，模板/说明按码穷尽匹配，
+`xxxAll` 由 `allValues` 推导。新增错误构造子时漏接码、模板或说明都会**编译失败**，目录不会
+静默缺项。
 
 告警语义：`UN_ShadowedBinder` 只比较**运行时** binder（`Rig ≠ 0`）。`Rig0` 的隐式类型 /
 索引 binder（`f : a -> a` 里自动量化的 `a`、实例方法签名里的 `a`/`b`/`c`、`{n : Nat}`）
@@ -225,7 +230,7 @@ JSON 字段是机器契约：`code/severity/phase/category/message/labels[]/fiel
 | `Diagnostic` 全字段 | severity/phase/category/label/field/trace/ICE 全在模型里 |
 | 位置契约（end span、UTF-16、显式 NoLoc） | Core `TVar` 带源 span 供 QTT 使用点；合成/内部项无源位置时显式 NoLoc |
 | 码域（RN_/PKG_ 独立域、无死码） | `RN_` / `PKG_` 各自独立域；无发射点的死码已清理；码数以枚举真源与 `gen-errors` 产物为准 |
-| 目录单一真源 + 生成枚举/文档 | 枚举构造子锁定码/arity；描述/中文/示例表与枚举同模块维护并由 `gen-errors` 生成 `errors.md`+`errors.json`（含 example）；`explain` 同源；LSP data 附 `catalog` 提示 |
+| 目录单一真源 + 生成枚举/文档 | 错误构造子锁定 arity；闭合码枚举（`deriving (Show, Enumerate)`）锁定码集，模板/说明按码穷尽匹配，目录由 `allValues` 推导；`gen-errors` 生成 `errors.md`+`errors.json`（含 example）；`explain` 同源；LSP data 附 `catalog` 提示 |
 | 渲染/LSP/CLI | short/human/JSON/SARIF + LSP push/pull + `[diagnostics]` 配置；human 视图展示 fields/trace/suggestions（与 JSON 同源）；SARIF rules 带目录 shortDescription/help/defaultConfiguration/tags；i18n（`--lang zh` 与 `[diagnostics] lang` 的 human 消息本地化 + `= message:` 英文原文；机器 JSON 保留英文 `message` 并附 `localizedMessage`） |
 | 多错误 + Cascade | error 默认上限 20（`--max-errors`；warning 不受该上限约束，全量输出）；级联默认折叠，`--show-cascade` 显示；parser 顶层 resync；elab `--continue-on-error`：单遍精化，失败的定义体/实例体回滚后跳过（丢弃它创建的元变量与解），错误按源序收集、条数只受 `--max-errors` 约束；不再重跑整程序，也不再有「移除声明后的级联」；`--max-errors` 同时约束恢复结果 |
 | warnings（未使用/冗余/不可达/跨目标能力） | `UN_UnusedBinder`/`UN_ShadowedBinder`/`UN_RedundantCtorBranch`/`UN_RedundantLiteralBranch`/`UN_BranchAfterCatchAll`/`UN_UnusedImport`（限定/别名/open import/`module X` 重导出统一追踪）/`UN_UnusedDefinition`；`-W`/`--deny-warnings` 已接且绕过 check 缓存/干净模块复用以保证不漏报。`UN_TargetEffectUnavailable` 在 `pack`/`compile` 的入口行检查里发出（目标不实现该内建效应，执行到叶子会 trap；见 [wasm.md](wasm.md) §8） |
