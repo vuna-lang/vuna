@@ -59,7 +59,8 @@ describe v1 是行式 TAB 分隔文本（见 `Vuna.Plugin.Describe`）：首行 
 ## 1. 命令树
 
 ```text
-vuna check|build|compile ...        检查 / 构建 Core 库 / 编译到目录（flag 由编译器包解析）
+vuna check [--fix] ...              检查（--fix 应用可安全自动修复的 warning suggestion）
+vuna build|compile ...              构建 Core 库 / 编译到目录（flag 由编译器包解析）
 vuna pack ...                       构建可执行产物（codegen + build.sh + 链接）
 vuna run [DIR] [-- ARG]...          构建并运行包入口
 vuna test [DIR]                     包内 test/*.vuna
@@ -110,7 +111,7 @@ family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | 词汇 | 含义 |
 | --- | --- |
 | `--check` | 只报告不改盘（`fmt` / `doc`） |
-| `--fix` + `--dry-run` | 应用 / 预览自动修复（`lint`） |
+| `--fix` + `--dry-run` | 应用 / 预览自动修复（`lint`）；`check --fix` 只应用 warning 的 machine-applicable suggestion（当前：未使用 import） |
 | `--json` | 单行 JSON 输出（`lint --format json`、`search`、`errors`、`dev suite`、`dev obs summarize`） |
 | `--format text\|json\|github\|sarif` | 诊断渲染格式（`lint`） |
 | `--jobs auto\|N` | 并行度（`test` / `dev suite`；`dev suite` 未给出时用 `[suite].jobs`，`auto` 强制探测） |

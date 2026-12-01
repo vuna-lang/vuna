@@ -15,7 +15,9 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Loader.Closure
 import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Base.Diagnostics.Sink
+import Vuna.Compiler.Base.Diagnostics.Warning
 import Vuna.Compiler.Frontend.Packages.Pkg
+import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Compile.Meta
@@ -44,8 +46,9 @@ import Base.Effect.Tty as EffTty
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
 compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--target ocaml|wasm|native] (<entry.vuna> | <package-dir>) <out-dir>
-  ${prog} check [--release] [--continue-on-error] (<file.vuna> | <package-dir>)
+  ${prog} check [--release] [--continue-on-error] [--fix] (<file.vuna> | <package-dir>)
   <file.vuna>            带 module 头时按库模块检查（包上下文），否则按入口文件
+  --fix                  应用可安全自动修复的 warning suggestion（当前：未使用 import）
   ${prog} build [--release] [--continue-on-error] (<file.vuna> | <package-dir>)
   ${prog} pack [--release] [--no-compile] [--out DIR] [--package NAME] [--target ocaml|wasm|native] [--wasm-opt N] [DIR]
   --no-print             编译生成的程序不打印 main 结果（默认打印）
@@ -84,6 +87,8 @@ record CliOpts where
   optTarget : String
   optWasmOpt : Int
   optExplain : Bool
+  -- | `check --fix`：消费可安全应用的 warning suggestion（当前只放行 `UN_UnusedImport`）。
+  optFix : Bool
 
 defaultCliOpts : CliOpts
 defaultCliOpts =
@@ -106,6 +111,7 @@ defaultCliOpts =
     "ocaml"
     3
     False
+    False
 
 -- | 在已有 opts 上打开 release 模式（`--release`）。
 markRelease : CliOpts -> CliOpts
@@ -114,6 +120,10 @@ markRelease o = { o | optRelease = True }
 -- | 打开逐模块增量原因报告（`--explain`）。
 markExplain : CliOpts -> CliOpts
 markExplain o = { o | optExplain = True }
+
+-- | `check --fix`：应用可安全自动修复的 warning suggestion。
+markFix : CliOpts -> CliOpts
+markFix o = { o | optFix = True }
 
 -- | 设置 wasm 产物的 binaryen 优化级别（`--wasm-opt N`，0 表示不优化）。
 markWasmOpt : Int -> CliOpts -> CliOpts
@@ -141,6 +151,7 @@ markTarget t o =
     t
     o.optWasmOpt
     o.optExplain
+    o.optFix
 
 -- | 强制「格式由命令行显式给出」（机器格式的单文档契约用；成员 manifest 不得改格式）。
 -- 位构造而非记录更新：记录更新在该位置触发当前精化器的 erased binder 问题。
@@ -165,6 +176,7 @@ markFormatExplicit o =
     o.optTarget
     o.optWasmOpt
     o.optExplain
+    o.optFix
 
 -- 显式 state 辅助：把不改 opts 的动作结果带回（退出码 + 当前 CliOpts）。
 withOpts : {r : Row} -> CliOpts -> Eff r Int -> Eff r (Int, CliOpts)
@@ -269,6 +281,7 @@ applyManifestOpts (Just pkg) o =
     o.optTarget
     o.optWasmOpt
     o.optExplain
+    o.optFix
 
 -- --fail-fast：只显示首条诊断（与 --max-errors 取较小者语义）。
 maxErrorsOf : CliOpts -> Int
@@ -520,7 +533,7 @@ runCompilerCliFor prog args =
         case secondOf stripped of
           Just f => f
           Nothing => if detectedLang == "en" then if tty then "human" else "short" else "human"
-      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] (envRel == "1") (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 False
+      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] (envRel == "1") (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 False False
     in if anyHelp (firstOf strippedContinue) then
       helpFor prog
     else
@@ -884,6 +897,7 @@ checkArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockO
 checkArgs prog [] o = withOpts o (usageErr prog)
 checkArgs prog ("--release" :: rest) o = checkArgs prog rest (markRelease o)
 checkArgs prog ("--explain" :: rest) o = checkArgs prog rest (markExplain o)
+checkArgs prog ("--fix" :: rest) o = checkArgs prog rest (markFix o)
 checkArgs prog (arg :: rest) o =
   if startsWith "-" arg then
     withOpts o (removedFlag prog arg)
@@ -923,11 +937,12 @@ checkSpawnArgs : CliOpts -> String -> List String
 checkSpawnArgs o dir =
   let
     head0 = if o.optRelease then ["check", "--release"] else ["check"]
+    head1 = if o.optFix then append head0 ["--fix"] else head0
     base =
       if o.optDiagFormat == "short" then
-        append head0 [dir]
+        append head1 [dir]
       else
-        append head0 ["--error-format", o.optDiagFormat, dir]
+        append head1 ["--error-format", o.optDiagFormat, dir]
     base2 = if o.optShowWarnings then append base ["--warnings"] else base
     base3 = if o.optDenyWarnings then append base2 ["--deny-warnings"] else base2
     -- 诊断显示选项必须透传，否则成员包的输出与根包口径不一致（i18n / 上限）。
@@ -1045,9 +1060,9 @@ checkPackageSeq : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock 
 checkPackageSeq pkg code o =
   let
     o1 = applyDiagConfig (Just pkg) o
-    -- warning 需要本包模块重新精化（warning 不持久化）；-W / --deny-warnings 时
+    -- warning 需要本包模块重新精化（warning 不持久化）；-W / --deny-warnings / --fix 时
     -- 跳过 check 缓存与干净模块复用（依赖仍走接口摘要）。
-    wantWarnings = o1.optShowWarnings || o1.optDenyWarnings
+    wantWarnings = o1.optShowWarnings || o1.optDenyWarnings || o1.optFix
   in do
     r <- checkPackageCode pkg wantWarnings o1
     pure (if firstOf r > code then firstOf r else code, secondOf r)
@@ -1065,22 +1080,234 @@ printExplainEff pkg =
     lines <- explainPackageEff pkg
     printExplainLines lines
 
-checkPackageCode : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
-checkPackageCode pkg wantWarnings o =
+-- ---------------------------------------------------------------
+-- check --fix：消费 machine-applicable warning suggestion
+-- ---------------------------------------------------------------
+-- 白名单是产品口径：只有「删除未使用 import」这种局部、可复验的编辑才自动落盘；
+-- `UN_UnusedBinder` 改名、`UN_UnusedDefinition` 删除定义等以后逐码评估。
+unusedImportCode : String
+unusedImportCode = warnCode (UnusedImport "")
+
+fixableWarning : Diagnostic -> Bool
+fixableWarning d =
+  case d.diagSeverity of
+    SevWarning => d.diagCode == unusedImportCode
+    _ => False
+
+applicableEdits : Suggestion -> List DiagEdit
+applicableEdits s =
+  case s.suggestionApplicability of
+    MachineApplicable => s.suggestionEdits
+    _ => []
+
+fixableEditsOf : Diagnostic -> List DiagEdit
+fixableEditsOf d = if fixableWarning d then concatMap applicableEdits d.diagSuggestions else []
+
+collectFixableEdits : List Diagnostic -> List DiagEdit
+collectFixableEdits [] = []
+collectFixableEdits (d :: rest) = append (fixableEditsOf d) (collectFixableEdits rest)
+
+groupEditsByFile : List DiagEdit -> List (String, List DiagEdit)
+groupEditsByFile [] = []
+groupEditsByFile (e :: rest) = addEditByFile e.editSpan.spanFile e (groupEditsByFile rest)
+
+addEditByFile : String -> DiagEdit -> List (String, List DiagEdit) -> List (String, List DiagEdit)
+addEditByFile file e [] = [(file, [e])]
+addEditByFile file e ((k, es) :: rest) =
+  if k == file then (k, e :: es) :: rest else (k, es) :: addEditByFile file e rest
+
+-- | 实际落盘的编辑区间：与 `DiagEdit` 相同，只是删除型编辑在独占一行时扩展到整行
+-- （含换行），避免 `check --fix` 留下空行或行首空白。
+record RangeEdit where
+  reStart : Int
+  reEnd : Int
+  reText : String
+
+isLineSpace : Int -> Bool
+isLineSpace c = c == 32 || c == 9
+
+allLineSpaceChars : List Int -> Bool
+allLineSpaceChars [] = True
+allLineSpaceChars (c :: rest) = isLineSpace c && allLineSpaceChars rest
+
+allLineSpace : String -> Bool
+allLineSpace s = allLineSpaceChars (strUnpack s)
+
+-- | 从 `off` 往前找当前行行首（返回行首字节偏移）。
+lineStartBefore : String -> Int -> Int
+lineStartBefore text off = lineStartBeforeGo (strUnpack text) 0 0 off
+
+lineStartBeforeGo : List Int -> Int -> Int -> Int -> Int
+lineStartBeforeGo [] _ start _ = start
+lineStartBeforeGo (c :: rest) i start off =
+  if i >= off then
+    start
+  else if c == 10 then
+    lineStartBeforeGo rest (i + 1) (i + 1) off
+  else
+    lineStartBeforeGo rest (i + 1) start off
+
+-- | 从 `off` 往后找当前行行尾（返回 `\n` 的字节偏移；没有则返回长度）。
+lineEndAfter : String -> Int -> Int
+lineEndAfter text off = lineEndAfterGo (strUnpack text) 0 off
+
+lineEndAfterGo : List Int -> Int -> Int -> Int
+lineEndAfterGo [] i _ = i
+lineEndAfterGo (c :: rest) i off =
+  if i >= off && c == 10 then i else lineEndAfterGo rest (i + 1) off
+
+-- | 删除独占一行的 import 时，把区间扩到整行（含换行）；行内还有其它内容时保持原区间。
+rangeEditOf : String -> DiagEdit -> RangeEdit
+rangeEditOf text e =
+  let
+    sp = e.editSpan
+  in if e.editNewText == "" && sp.spanStartLine == sp.spanEndLine && sp.spanStartOffset >= 0 && sp.spanEndOffset >= sp.spanStartOffset && sp.spanEndOffset <= strLength text then
+    let
+      lineStart = lineStartBefore text sp.spanStartOffset
+      lineEnd = lineEndAfter text sp.spanEndOffset
+      before = strSubstring lineStart (sp.spanStartOffset - lineStart) text
+      after = strSubstring sp.spanEndOffset (lineEnd - sp.spanEndOffset) text
+    in if allLineSpace before && allLineSpace after then
+      let
+        stop = if lineEnd < strLength text && strSubstring lineEnd 1 text == "\n" then lineEnd + 1 else lineEnd
+      in RangeEdit lineStart stop ""
+    else
+      RangeEdit sp.spanStartOffset sp.spanEndOffset e.editNewText
+  else
+    RangeEdit sp.spanStartOffset sp.spanEndOffset e.editNewText
+
+sortRangesDesc : List RangeEdit -> List RangeEdit
+sortRangesDesc [] = []
+sortRangesDesc (e :: rest) = insertRangeDesc e (sortRangesDesc rest)
+
+insertRangeDesc : RangeEdit -> List RangeEdit -> List RangeEdit
+insertRangeDesc e [] = [e]
+insertRangeDesc e (f :: rest) =
+  if e.reStart > f.reStart then e :: f :: rest else f :: insertRangeDesc e rest
+
+-- | 在原文上应用一组不重叠的编辑。`size` 是原文长度；`limit` 是已应用编辑的起点，
+-- 用于跳过与右侧编辑重叠的条目。
+applyEditsText : String -> List DiagEdit -> (Int, String)
+applyEditsText text edits =
+  let
+    ranges = sortRangesDesc (map (rangeEditOf text) edits)
+  in applyRangesGo (strLength text) text ranges (strLength text) 0
+
+applyRangesGo : Int -> String -> List RangeEdit -> Int -> Int -> (Int, String)
+applyRangesGo size text [] limit count = (count, text)
+applyRangesGo size text (e :: rest) limit count =
+  if e.reStart < 0 || e.reEnd < e.reStart || e.reEnd > limit || e.reEnd > size then
+    applyRangesGo size text rest limit count
+  else
+    let
+      prefix = strSubstring 0 e.reStart text
+      suffix = strSubstring e.reEnd (strLength text - e.reEnd) text
+    in applyRangesGo size (prefix ++ e.reText ++ suffix) rest e.reStart (count + 1)
+
+record PreparedFix where
+  pfPath : String
+  pfText : String
+  pfCount : Int
+
+preparedPath : PreparedFix -> String
+preparedPath p = p.pfPath
+
+prepareFileFix : Member nFs FsOp r => String -> List DiagEdit -> Eff r (Check (List PreparedFix))
+prepareFileFix path edits =
+  if path == "" then
+    pure (OkC [])
+  else
+    do
+      text <- fsReadFile path
+      case applyEditsText text edits of
+        (0, _) => pure (OkC [])
+        (count, newText) =>
+          case parseSource path newText of
+            ErrC e => pure (ErrC e)
+            OkC _ => pure (OkC [PreparedFix path newText count])
+
+prepareGroups : Member nFs FsOp r => List (String, List DiagEdit) -> List PreparedFix -> Eff r (Check (List PreparedFix))
+prepareGroups [] acc = pure (OkC acc)
+prepareGroups ((path, edits) :: rest) acc =
   do
-    _ <-
-      if o.optExplain && not (isMachineFormat o.optDiagFormat) then printExplainEff pkg else pure 0
-    r <- checkPackage o.optRelease wantWarnings pkg
+    r <- prepareFileFix path edits
+    case r of
+      ErrC e => pure (ErrC e)
+      OkC ps => prepareGroups rest (append acc ps)
+
+writePrepared : Member nFs FsOp r => List PreparedFix -> Int -> Eff r (Check Int)
+writePrepared [] total = pure (OkC total)
+writePrepared (p :: rest) total =
+  do
+    _ <- fsWriteFileAtomic p.pfPath p.pfText
+    writePrepared rest (total + p.pfCount)
+
+-- | 应用本批 warning 的可修复编辑；返回（编辑条数, 写入的文件）。
+-- 先读完并逐文件复验语法，再统一写盘：任一文件解析失败就整批不写。
+applyFixableWarnings : Member nFs FsOp r => List Diagnostic -> Eff r (Check (Int, List String))
+applyFixableWarnings ws =
+  case collectFixableEdits ws of
+    [] => pure (OkC (0, []))
+    edits =>
+      do
+        preparedR <- prepareGroups (groupEditsByFile edits) []
+        case preparedR of
+          ErrC e => pure (ErrC e)
+          OkC prepared =>
+            do
+              written <- writePrepared prepared 0
+              pure (
+                  case written of
+                    ErrC e => ErrC e
+                    OkC count => OkC (count, map preparedPath prepared)
+                )
+
+-- | 一次 check 后的 warning 收尾：`--fix` 时仍显示剩余 warning。
+finishPackageWarnings : Member nFs FsOp r, Member nConsole ConsoleOp r => Package -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+finishPackageWarnings pkg ws o =
+  let
+    shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else []
+    failed = if o.optDenyWarnings && length ws > 0 then 1 else 0
+  in do
+    r1 <- printDiagList o "[${packageName pkg}] " shown
+    pure (failed, secondOf r1)
+
+-- | `check --fix` 的包级循环：应用 warning suggestion，重新 check，直到没有可修复项。
+-- 每轮最多 8 次（与 lint 的多轮修复同量级；同一 import 只会被删一次）。
+checkFixPasses : Int
+checkFixPasses = 8
+
+checkPackageWithFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Bool -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkPackageWithFixes pkg wantWarnings o passes =
+  do
+    r <- checkPackage o.optRelease (wantWarnings || o.optFix) pkg
     case r of
       ErrC e => checkPackageErr pkg e o
       OkC ws0 =>
         let
           ws = filter (ownedByPackage pkg) (dedupeWarnings ws0)
-          shown = if o.optShowWarnings || o.optDenyWarnings then ws else []
-          failed = if o.optDenyWarnings && length ws > 0 then 1 else 0
-        in do
-          r1 <- printDiagList o "[${packageName pkg}] " shown
-          pure (failed, secondOf r1)
+        in if passes <= 0 then
+          finishPackageWarnings pkg ws o
+        else
+          do
+            fixed <- applyFixableWarnings ws
+            case fixed of
+              ErrC e => printDiag o e
+              OkC (count, _) => if count == 0 then finishPackageWarnings pkg ws o else checkPackageWithFixes pkg wantWarnings o (passes - 1)
+
+checkPackageCode : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageCode pkg wantWarnings o =
+  do
+    _ <-
+      if o.optExplain && not (isMachineFormat o.optDiagFormat) then printExplainEff pkg else pure 0
+    if o.optFix then
+      checkPackageWithFixes pkg wantWarnings o checkFixPasses
+    else
+      do
+        r <- checkPackage o.optRelease wantWarnings pkg
+        case r of
+          ErrC e => checkPackageErr pkg e o
+          OkC ws0 => finishPackageWarnings pkg (filter (ownedByPackage pkg) (dedupeWarnings ws0)) o
 
 countFailures : Int -> List Int -> Int
 countFailures acc [] = acc
@@ -1117,10 +1344,31 @@ isPackageEntryPath ctx path =
         abs <- absolutePath path
         pure (stripDotSlash abs == stripDotSlash (packageEntry pkg))
 
+-- | 单文件 check 的 warning 收尾：`--fix` 时仍显示剩余 warning。
+finishFileWarnings : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+finishFileWarnings path ws o =
+  let
+    shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else []
+    failed = if o.optDenyWarnings && length ws > 0 then 1 else 0
+  in do
+    r <- printDiagList o "" shown
+    pure (failed, secondOf r)
+
 -- 单文件库模块检查：错误直接上报（`--continue-on-error` 的恢复只支持入口文件）；
 -- 成功时只打印/统计本文件的告警（依赖模块不刷屏）。
 checkModuleFileEntry : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Eff r (Int, CliOpts)
 checkModuleFileEntry ctx path o =
+  if o.optFix then
+    checkModuleFileFixes ctx path o checkFixPasses
+  else
+    do
+      checked <- dtCheckModuleFile ctx path
+      case checked of
+        ErrC e => printDiag o e
+        OkC ws0 => finishFileWarnings path (filter (ownedByFile path) (dedupeWarnings ws0)) o
+
+checkModuleFileFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkModuleFileFixes ctx path o passes =
   do
     checked <- dtCheckModuleFile ctx path
     case checked of
@@ -1128,38 +1376,60 @@ checkModuleFileEntry ctx path o =
       OkC ws0 =>
         let
           ws = filter (ownedByFile path) (dedupeWarnings ws0)
-          shown = if o.optShowWarnings || o.optDenyWarnings then ws else []
-        in do
-          r <- printDiagList o "" shown
-          pure (if o.optDenyWarnings && length ws > 0 then 1 else 0, secondOf r)
+        in if passes <= 0 then
+          finishFileWarnings path ws o
+        else
+          do
+            fixed <- applyFixableWarnings ws
+            case fixed of
+              ErrC e => printDiag o e
+              OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkModuleFileFixes ctx path o (passes - 1)
 
 -- 入口文件检查（无 module 头；唯一支持 `--continue-on-error` 恢复的路径）。
 checkEntryFile : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Eff r (Int, CliOpts)
 checkEntryFile ctx path o =
+  if o.optFix then
+    checkEntryFileFixes ctx path o checkFixPasses
+  else
+    do
+      checked <- dtCheck ctx path
+      case checked of
+        ErrC e => handleEntryCheckError ctx path o e
+        OkC ws0 => finishFileWarnings path (filter (ownedByFile path) (dedupeWarnings ws0)) o
+
+checkEntryFileFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkEntryFileFixes ctx path o passes =
   do
     checked <- dtCheck ctx path
     case checked of
-      ErrC e =>
-        if o.optContinueOnError then
-          do
-            recovered <- dtCheckRecovering ctx path
-            case recovered of
-              OkC ds =>
-                let
-                  shown = takeDiags o.optMaxErrors ds
-                in do
-                  r <- printDiagList o "" shown
-                  if length shown == 0 then printDiag (secondOf r) e else pure (1, secondOf r)
-              ErrC e2 => printDiag o e
-        else
-          printDiag o e
+      ErrC e => handleEntryCheckError ctx path o e
       OkC ws0 =>
         let
           ws = filter (ownedByFile path) (dedupeWarnings ws0)
-          shown = if o.optShowWarnings || o.optDenyWarnings then ws else []
-        in do
-          r <- printDiagList o "" shown
-          pure (if o.optDenyWarnings && length ws > 0 then 1 else 0, secondOf r)
+        in if passes <= 0 then
+          finishFileWarnings path ws o
+        else
+          do
+            fixed <- applyFixableWarnings ws
+            case fixed of
+              ErrC e => printDiag o e
+              OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkEntryFileFixes ctx path o (passes - 1)
+
+handleEntryCheckError : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Diagnostic -> Eff r (Int, CliOpts)
+handleEntryCheckError ctx path o e =
+  if o.optContinueOnError then
+    do
+      recovered <- dtCheckRecovering ctx path
+      case recovered of
+        OkC ds =>
+          let
+            shown = takeDiags o.optMaxErrors ds
+          in do
+            r <- printDiagList o "" shown
+            if length shown == 0 then printDiag (secondOf r) e else pure (1, secondOf r)
+        ErrC _ => printDiag o e
+  else
+    printDiag o e
 
 -- ---------------------------------------------------------------
 -- build：包级逐模块 codegen 到 DIR（默认 <PKG-DIR>/.output），再跑 build.sh 链接到
