@@ -91,6 +91,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
   复杂工作再按技能 `vuna-issue` 建/领）；`git fetch origin` → 从 `origin/main` 切
   `<type>/<slug>` 分支；开 PR 前用
   `git rebase -i origin/main` 整理提交；`main` 只接受 **rebase merge**，默认全绿后进合并队列。
+  守候 PR 用 `nix/tools/pr.sh open`（默认守候）/ `pr.sh wait`，**不要**手写 `sleep` + `gh pr view` 循环。
   禁止直推 `main` / `master`，禁止对 `main` force push
   （[workflow.md](.agents/rules/workflow.md)、技能 `vuna-pr`）。
 - **改动只在副 worktree 进行**：所有源码 / 文档改动都在独立 worktree
@@ -149,9 +150,10 @@ nix flake check                           # 本地全量兜底（CI 不再用；
 git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（devShell/direnv 自动设置）
 git switch -c <type>/<slug> origin/main   # 从 main 切分支（副 worktree 内）
 gh issue list --search 'status:todo'       # 可开工 issue；流程见技能 vuna-issue
-gh pr create --base main --title ...      # 开 PR；描述含 Closes #N
-gh pr checks <n>                          # PR 自己的检查
-nix/tools/merge-queue.sh status           # 队列位置 / 状态 / ETA；wait <pr> 守候终态
+nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
+                                          # 校验 → push → 建 PR → arm → 守候到终态
+nix/tools/pr.sh wait [<pr|branch>]         # 单独守候已有 PR（省略 = 当前分支）
+nix/tools/merge-queue.sh status           # 队列位置 / 状态 / ETA
 nix/tools/merge-queue.sh sweep            # 给已 arm 且 CLEAN 的 PR 补入队
 gh pr merge <n> --rebase                  # 仅 break-glass
 git pull --ff-only                        # 主仓同步

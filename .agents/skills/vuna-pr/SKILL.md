@@ -40,16 +40,16 @@ nix run .#ci -- pr
 ## 2. 推送并创建 PR
 
 ```console
-git push -u origin HEAD
-gh pr create --base main --title "<type(scope): 中文描述>" \
-  --body-file /tmp/opencode/pr-body.md
+nix/tools/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no-issue]
 ```
 
-- 能自动生成标题与描述时优先用全局技能 `github-pr-create`；标题用主提交的
-  Conventional Commits 标题。
+- 标题默认取主提交的 Conventional Commits 标题，`--title` 覆盖；正文可以用全局技能
+  `github-pr-create` 生成。
+- `open` 校验副 worktree / 线性历史 / WIP 后执行 push、`gh pr create`、arm auto-merge；
+  **默认守候到终态**（退出码见 §5）。交互时 `--no-wait`，只要结果用 `--no-wait --json`。
 - 描述必须包含 `.github/pull_request_template.md` 的「跑过 / 没跑」、seed 与后端影响；
   有关联 issue 时写 `Closes #N` 或 `Refs #N`，PR-only 改动加 `no-issue` 标签。
-- 需要草稿时加 `--draft`；草稿会跑 `pr` 与 `gates`，但 auto-merge 关闭。
+- 需要草稿时加 `--draft`；draft 不 arm 也不守候，ready 后用 `nix/tools/pr.sh wait <branch>`。
 
 ## 3. 门禁：自动计划，不手工选组
 
@@ -122,11 +122,13 @@ gh pr view <n> --json autoMergeRequest,labels,isDraft
 - 不要手动 merge 绕过 required checks；手动 `gh pr merge <n> --rebase` 只用于 break-glass
   或用户明确要求。
 - 用 `nix/tools/merge-queue.sh dequeue <n>` 手动移出队列。
-- 要阻塞等结果时用 `nix/tools/merge-queue.sh wait <n> [timeout] [interval]`：
+- 要阻塞等结果时用 `nix/tools/pr.sh wait [<pr|branch>] [timeout] [interval]`
+  （省略目标 = 当前分支，`merge-queue.sh wait` 是同一个实现）：
   只读轮询（默认 10 秒），不 rebase、不改分支。它在**无法自行推进**的状态立即退出
   （冲突 2、检查失败 3、changes requested 4、被移出队列 5、draft 6、未 arm 7、
   hold 标签 8、超时 124），后台会话因此能继续；`BEHIND` / pending checks 才继续等。
-  不要在会话里临时写 `sleep` / `gh pr view` 循环，也不要让守候脚本替你重写分支。
+  退出码 3 会带上失败的 check 名。不要在会话里临时写 `sleep` / `gh pr view` 循环，
+  也不要让守候脚本替你重写分支。
 
 ## 6. 阶段流水线（串行 PR）
 
@@ -149,8 +151,7 @@ gh pr view <n> --json autoMergeRequest,labels,isDraft
 git fetch origin
 git switch -c feat/123-phase-1 origin/main     # 每个 phase 都从 origin/main 切
 # …开发、整理提交…
-git push -u origin feat/123-phase-1
-gh pr create --base main --head feat/123-phase-1 --title ... --body-file ...
+nix/tools/pr.sh open --body-file <body>        # 在 phase worktree 内执行；默认守候到终态
 ```
 
 ## 7. seed 轮换 PR

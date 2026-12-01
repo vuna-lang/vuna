@@ -72,10 +72,13 @@ nix run .#ci -- pr
 ## 4. 推送与 PR
 
 ```console
-git push -u origin HEAD
-gh pr create --base main --title "<type(scope): 中文描述>" --body-file <file>
+nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
 
+- `open` 校验副 worktree / 线性历史 / WIP，然后 push、建 PR、arm auto-merge，并**默认守候**
+  到合并或需要人工处理的状态；交互时加 `--no-wait`，只要结果用 `--no-wait --json`。
+- 单独守候已有 PR 用 `nix/tools/pr.sh wait [<pr|branch>]`（省略 = 当前分支）。退出码与诊断见
+  [tooling.md §9](../../docs/reference/tooling.md)；**不要**另写 `sleep` + `gh pr view` 循环。
 - PR 标题与主提交一致（Conventional Commits）；描述按
   [`.github/pull_request_template.md`](../../.github/pull_request_template.md) 写清
   「跑过 / 没跑」、seed 与后端影响。有关联 issue 时描述含 `Closes #N` 或 `Refs #N`；
@@ -93,6 +96,7 @@ gh pr create --base main --title "<type(scope): 中文描述>" --body-file <file
 ## 5. 合并与收尾
 
 ```console
+nix/tools/pr.sh wait <pr>              # 守候到合并或失败；失败时带失败 check 名
 nix/tools/merge-queue.sh status        # 队列位置 / 状态 / ETA
 gh pr checks <n>                       # PR 自己的检查（不是队列状态）
 git -C <MAIN_ROOT> pull --ff-only
