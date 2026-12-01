@@ -33,7 +33,7 @@ fi
 
 # 种子对 compiler 包分离编译 → stage1 源码集。
 # 与 nix/seed/rotate.sh 用同一入口（只 codegen、不链接），保证 seed/ 与 s1 可比。
-"$VUNA_SEED" build --no-compile --out s1 packages/compiler
+"$VUNA_SEED" pack --no-compile --out s1 packages/compiler
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt s1
 
 # rotation 按需：seed 与当前源码的生成结果可以不同（信任锚点允许滞后）。
