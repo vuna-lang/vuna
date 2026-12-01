@@ -79,7 +79,7 @@ checkPackageAt fuel release wantWarnings pkg =
     exists <- fsFileExists (packageEntry pkg)
     if exists then
       do
-        exeR <- checkUncachedExeAt fuel wantWarnings ctx (packageEntry pkg)
+        exeR <- checkUncachedAt fuel wantWarnings ctx (TargetEntry (packageEntry pkg))
         case exeR of
           ErrC e => pure (ErrC e)
           OkC (ds, written) =>
@@ -107,7 +107,7 @@ checkPackageAt fuel release wantWarnings pkg =
                       in pure (OkC ds)
                   else
                     do
-                      libR <- checkUncachedLibAt fuel False ctx names
+                      libR <- checkUncachedAt fuel False ctx (TargetModules names)
                       case libR of
                         ErrC e => pure (ErrC e)
                         OkC (ds2, _) => pure (OkC (append ds ds2))
@@ -116,7 +116,7 @@ checkPackageAt fuel release wantWarnings pkg =
         Nothing => pure (pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) (packageName pkg))
         Just names =>
           do
-            libR <- checkUncachedLibAt fuel wantWarnings ctx names
+            libR <- checkUncachedAt fuel wantWarnings ctx (TargetModules names)
             case libR of
               ErrC e => pure (ErrC e)
               OkC (ds, _) => pure (OkC ds)
@@ -1047,28 +1047,30 @@ toolWriteModuleIfaceCold ctx checked name si =
             pure (OkC mi)
 
 -- | 包级 check 入口：直接精化；`VUNA_ELAB_FULL=1` 强制全量。
-checkUncachedExeAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> String -> Eff r (Check (List Diagnostic, List ModuleIface))
-checkUncachedExeAt fuel wantWarnings ctx entry =
+--
+-- 可执行包与库包只差「检查什么」（`CheckTarget`）；加载、摘要、审计、写回全在同一份。
+checkUncachedAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
+checkUncachedAt fuel wantWarnings ctx target =
   do
     full <- elabFullRequested
     if full then
-      fullCheckExe ctx entry
+      fullCheckTarget ctx target
     else
       do
         mods <- summaryClosureMods ctx
         audit <- ifaceAuditRequested
         if audit then
-          auditCheckExeAt fuel wantWarnings ctx mods entry
+          auditCheckAt fuel wantWarnings ctx mods target
         else
           do
-            summary <- summaryCheckExePartsAt fuel wantWarnings ctx mods entry
+            summary <- summaryCheckPartsAt fuel wantWarnings ctx mods target
             clean <- cleanForWrite wantWarnings ctx mods
             checkAndShadowWithClean ctx (Just mods) clean (pure summary)
 
 -- 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
 -- wantWarnings 时 clean 列表清空 ⇒ 本包模块全部重算（warning 不在缓存里）。
-summaryCheckExePartsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> String -> Eff r (Check (List Diagnostic, CheckedPackage))
-summaryCheckExePartsAt fuel wantWarnings ctx mods entry =
+summaryCheckPartsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, CheckedPackage))
+summaryCheckPartsAt fuel wantWarnings ctx mods target =
   do
     depIfaces <- depIfacesOfWithAt fuel ctx mods
     case depIfaces of
@@ -1077,7 +1079,7 @@ summaryCheckExePartsAt fuel wantWarnings ctx mods entry =
           let
             _ = log! "debug" "cache-path=full"
           in do
-            dtCheckWithProgramParts ctx entry
+            dtCheckTargetParts ctx target
       Just ifaces =>
         do
           -- `ownCleanInfo` 只需要包上下文；此前这里传 `depIfaceHashTable ctx`，那个函数内部
@@ -1091,33 +1093,35 @@ summaryCheckExePartsAt fuel wantWarnings ctx mods entry =
                   _ = log! "debug" "cache-path=summary deps=${depPackageCount ctx}"
                   _ = log! "debug" "cache-own-clean=${length cleanReal}"
                 in do
-                  dtCheckPackageIncrementalParts ctx entry ifaces cleanReal
+                  dtCheckTargetIncrementalParts ctx target ifaces cleanReal
             Nothing =>
               do
                 let
                   _ = log! "debug" "cache-path=summary deps=${depPackageCount ctx}"
                 in do
-                  dtCheckPackageWithIfacesParts ctx entry ifaces
+                  dtCheckTargetWithIfacesParts ctx target ifaces
 
-fullCheckExe : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List Diagnostic, List ModuleIface))
-fullCheckExe ctx entry =
+fullCheckTarget : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
+fullCheckTarget ctx target =
   let
     _ = log! "debug" "cache-path=full"
   in do
     mods <- shadowClosureMods ctx
-    checkAndShadowWith ctx mods (dtCheckWithProgramParts ctx entry)
+    checkAndShadowWith ctx mods (dtCheckTargetParts ctx target)
 
 -- 审计（`VUNA_IFACE_AUDIT=1`）：摘要路径 vs 全量路径的诊断逐字节对拍。一致才按摘要结果
 -- 落盘；不一致报 `iface-audit-mismatch` 并**不写缓存/接口**。
-auditCheckExeAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> String -> Eff r (Check (List Diagnostic, List ModuleIface))
-auditCheckExeAt fuel wantWarnings ctx mods entry =
-  do
-    summary <- summaryCheckExePartsAt fuel wantWarnings ctx mods entry
-    full <- dtCheckWithProgramParts ctx entry
-    let
-      _ = log! "info" "iface-audit subject=check entry=${entry}"
-    in do
-      compared <- pure (auditCompare "check" entry (checkSignatureOf summary) (checkSignatureOf full))
+auditCheckAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
+auditCheckAt fuel wantWarnings ctx mods target =
+  let
+    subject = targetSubject target
+    kind = targetSubjectKind target
+    _ = log! "info" "iface-audit subject=${kind} entry=${subject}"
+  in do
+    summary <- summaryCheckPartsAt fuel wantWarnings ctx mods target
+    full <- dtCheckTargetParts ctx target
+    do
+      compared <- pure (auditCompare kind subject (checkSignatureOf summary) (checkSignatureOf full))
       case compared of
         ErrC e => pure (ErrC e)
         OkC _ =>
@@ -1591,80 +1595,6 @@ cleanForWrite wantWarnings ctx mods =
             Just xs => xs
             Nothing => []
         )
-
-checkUncachedLibAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List String -> Eff r (Check (List Diagnostic, List ModuleIface))
-checkUncachedLibAt fuel wantWarnings ctx names =
-  do
-    full <- elabFullRequested
-    if full then
-      fullCheckLib ctx names
-    else
-      do
-        mods <- summaryClosureMods ctx
-        audit <- ifaceAuditRequested
-        if audit then
-          auditCheckLibAt fuel wantWarnings ctx mods names
-        else
-          do
-            summary <- summaryCheckLibPartsAt fuel wantWarnings ctx mods names
-            clean <- cleanForWrite wantWarnings ctx mods
-            checkAndShadowWithClean ctx (Just mods) clean (pure summary)
-
-summaryCheckLibPartsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> List String -> Eff r (Check (List Diagnostic, CheckedPackage))
-summaryCheckLibPartsAt fuel wantWarnings ctx mods names =
-  do
-    depIfaces <- depIfacesOfWithAt fuel ctx mods
-    case depIfaces of
-      Nothing =>
-        do
-          let
-            _ = log! "debug" "cache-path=full"
-          in do
-            dtCheckLibraryWithProgramParts ctx names
-      Just ifaces =>
-        do
-          -- 同 `summarySplitParts`：依赖表参数不被消费，传 `[]` 免一次 `ifaceModsEff`。
-          clean <- ownCleanModulesWith ctx mods
-          case clean of
-            Just clean2 =>
-              do
-                let
-                  cleanReal = if wantWarnings then [] else clean2
-                  _ = log! "debug" "cache-path=summary deps=${depPackageCount ctx}"
-                  _ = log! "debug" "cache-own-clean=${length cleanReal}"
-                in do
-                  dtCheckLibraryPackageIncrementalParts ctx names ifaces cleanReal
-            Nothing =>
-              do
-                let
-                  _ = log! "debug" "cache-path=summary deps=${depPackageCount ctx}"
-                in do
-                  dtCheckLibraryPackageWithIfacesParts ctx names ifaces
-
-fullCheckLib : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List String -> Eff r (Check (List Diagnostic, List ModuleIface))
-fullCheckLib ctx names =
-  let
-    _ = log! "debug" "cache-path=full"
-  in do
-    mods <- shadowClosureMods ctx
-    checkAndShadowWith ctx mods (dtCheckLibraryWithProgramParts ctx names)
-
-auditCheckLibAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> List String -> Eff r (Check (List Diagnostic, List ModuleIface))
-auditCheckLibAt fuel wantWarnings ctx mods names =
-  do
-    summary <- summaryCheckLibPartsAt fuel wantWarnings ctx mods names
-    full <- dtCheckLibraryWithProgramParts ctx names
-    let
-      subject = joinLines names
-      _ = log! "info" "iface-audit subject=check-lib entry=${subject}"
-    in do
-      compared <- pure (auditCompare "check-lib" subject (checkSignatureOf summary) (checkSignatureOf full))
-      case compared of
-        ErrC e => pure (ErrC e)
-        OkC _ =>
-          do
-            clean <- cleanForWrite wantWarnings ctx mods
-            checkAndShadowWithClean ctx (Just mods) clean (pure summary)
 
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
 export record SplitInputs(..) where
