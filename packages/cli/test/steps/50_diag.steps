@@ -296,3 +296,14 @@ run: "$VUNA" check -W "$TMPDIR/m46-human.vuna" --error-format human 2>&1
 out-contains: = help: remove unused definition
 run: sh -c 'n=$("$VUNA" check -W "$TMPDIR/m46-human.vuna" --error-format human 2>&1 | grep -c "^$"); [ "$n" -eq 0 ]'
 exit: 0
+
+# UN_UnusedDefinition 的口径：模块在 `[export].modules` 里、定义 `export` 过就是公开面，
+# 入口包（同时有 app 与导出模块）与库包一致；实例字典与只经 `.` 访问的字段也不算未使用。
+run: sh -c 'd="$TMPDIR/m46-unused"; rm -rf "$d"; mkdir -p "$d/app" "$d/lib"; printf "[package]\nname = \"m46-unused\"\n\n[dependencies]\nvuna-base = \"%s\"\n\n[export]\nmodules = [\"M\"]\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "module M where\n\nexport helper : Int\nhelper = 1\n\nexport unusedExport : Int\nunusedExport = 2\n\ndata Colour : Type where\n  Red : Colour\n\ninstance Show Colour where\n  show Red = \"red\"\n" > "$d/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = helper\n" > "$d/app/Main.vuna"'
+run: "$VUNA" check -W "$TMPDIR/m46-unused" 2>&1
+out-not-contains: UN_UnusedDefinition
+out-not-contains: UN_UnusedImport
+# 对照：模块不导出（`[export].modules` 不含 N）时，N 里未被引用的定义仍然报。
+run: sh -c 'd="$TMPDIR/m46-unused"; printf "module N where\n\nunusedPrivate : Int\nunusedPrivate = 3\n" > "$d/lib/N.vuna"; printf "module M where\n\nimport N\n\nexport helper : Int\nhelper = 1\n" > "$d/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = helper\n" > "$d/app/Main.vuna"'
+run: "$VUNA" check -W "$TMPDIR/m46-unused" 2>&1
+out-contains: [UN_UnusedDefinition] definition N.unusedPrivate is never used

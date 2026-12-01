@@ -92,7 +92,10 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 索引 binder（`f : a -> a` 里自动量化的 `a`、实例方法签名里的 `a`/`b`/`c`、`{n : Nat}`）
 由精化器在体前插成擦除 λ，源码里没有用户可见的外层 binder，因此 `f a = a`、`Applicative`
 实例的 `\a => \b =>` 不误报；显式 `0 x` binder 与它们同等对待。`UN_UnusedDefinition`
-只在入口路径检查（库包导出面未知，避免误报）。编译器生成的内部 binder（do 忽略 binder
+的口径是「本包定义里既不在导出面、也没有任何引用」：导出面 = `[export].modules` 里各模块
+导出条目（入口包与库包同一条规则；单模块文件的包导出面未知，因此不跑这条告警）；实例字典
+（哈希符号，靠求解器可达、不按名字引用）整体豁免；记录字段的 selector 在字段被 `.` 投影
+（`TProj`，带记录名 + 字段号）时算已使用。编译器生成的内部 binder（do 忽略 binder
 命名 `_`、trait 字典字段 `_f<n>`、record 选择器的未投影字段 `_s<n>`）与 `@vuna@` 保留
 命名空间的合成 binder（record 更新投影 `@vuna@record@proj<n>` 等）同样不参与
 `UN_UnusedBinder` / `UN_ShadowedBinder`。
