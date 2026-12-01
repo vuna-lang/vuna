@@ -1,0 +1,62 @@
+-- 并行调度：k=1 与 k>1 的分桶结果按全局下标稳定合并，顺序与输入一致。
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Schedule
+import Base.Data.List
+import Base.Data.Pair
+import Base.Data.String
+import Base.Effect.Console
+import Base.Effect.Core
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  do
+    one <- runPar 1 jobs (runBucketOf jobs)
+    four <- runPar 4 jobs (runBucketOf jobs)
+    empty <- runPar 4 [] (runBucketOf [])
+    if one == expected && four == expected && empty == [] then
+      pure ""
+    else
+      do
+        _ <- consolePrint ("schedule smoke failed: " ++ join "," one ++ " | " ++ join "," four ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+-- | 内部：十个 job，权重覆盖不同桶。
+jobs : List Job
+jobs =
+  [
+    Job (Case "j0" defaultMeta Ready (pure MkUnit)) 5,
+    Job (Case "j1" defaultMeta Ready (pure MkUnit)) 4,
+    Job (Case "j2" defaultMeta Ready (pure MkUnit)) 4,
+    Job (Case "j3" defaultMeta Ready (pure MkUnit)) 3,
+    Job (Case "j4" defaultMeta Ready (pure MkUnit)) 3,
+    Job (Case "j5" defaultMeta Ready (pure MkUnit)) 2,
+    Job (Case "j6" defaultMeta Ready (pure MkUnit)) 2,
+    Job (Case "j7" defaultMeta Ready (pure MkUnit)) 1,
+    Job (Case "j8" defaultMeta Ready (pure MkUnit)) 1,
+    Job (Case "j9" defaultMeta Ready (pure MkUnit)) 1
+  ]
+
+-- | 内部：期望的输出顺序（输入顺序）。
+expected : List String
+expected = ["j0", "j1", "j2", "j3", "j4", "j5", "j6", "j7", "j8", "j9"]
+
+-- | 内部：桶执行器：返回全局下标 + case id（模拟每桶独立跑完）。
+runBucketOf : List Job -> Int -> List Job -> Eff [] (List (Int, String))
+runBucketOf all _ bucket = pure (map (\j => (indexOf all (jobIdOf j), jobIdOf j)) bucket)
+
+-- | 内部：job 的 case id。
+jobIdOf : Job -> String
+jobIdOf j = j.jobCase.caseId
+
+-- | 内部：全局下标。
+indexOf : List Job -> String -> Int
+indexOf all id = indexOfGo all id 0
+
+-- | 内部：下标扫描。
+indexOfGo : List Job -> String -> Int -> Int
+indexOfGo [] id i = 0
+indexOfGo (j :: rest) id i = if jobIdOf j == id then i else indexOfGo rest id (i + 1)

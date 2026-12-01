@@ -1,11 +1,15 @@
--- | 调度：把带权重的 job 分到 `k` 个桶（LPT：重 job 优先进当前最轻的桶）。
+-- | 调度：把带权重的 job 分到 `k` 个桶（LPT：重 job 优先进当前最轻的桶），并按桶并行执行。
 --
--- 结果只由输入决定（权重降序 + 稳定插入），同一份输入在任意并行度下得到同一组桶。
+-- 分桶结果只由输入决定（权重降序 + 稳定插入），同一份输入在任意并行度下得到同一组桶；
+-- `runPar` 把桶交给 `parMapEffWith`，worker 结果按全局下标稳定合并回输入顺序。
 module Test.Schedule where
 
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Pair
+import Base.Data.Sort
+import Base.Effect.Core
+import Base.Thread.Par as Par
 import Test.Case
 
 -- | 一个待调度单元：case + 预估耗时（毫秒）。
@@ -66,3 +70,28 @@ addAt idx j (b :: rest) =
     (append (firstOf b) [j], secondOf b + costOf j) :: rest
   else
     b :: addAt (idx - 1) j rest
+
+-- | 按 `lpt` 分桶后并行执行：`k <= 1` 在调用线程顺序执行，否则每桶一个 worker。
+--
+-- `runBucket` 收到桶下标与桶内 job，返回「全局下标 + 结果」；结果按全局下标稳定排序。
+-- worker 行是 `Eff []`：每桶的 Session / tmp / handler 由 `runBucket` 自己建立。
+export runPar : {r : Row} -> {b : Type} -> Int -> List Job -> (Int -> List Job -> Eff [] (List (Int, b))) -> Eff r (List b)
+runPar k jobs runBucket =
+  let
+    buckets = lpt (if k <= 0 then 1 else k) jobs
+    indexed = zip (range 0 (natToInt (length buckets))) buckets
+  in if k <= 1 then
+    pure (sortIndexed (flatten (map (\pair => runPure (runBucket (firstOf pair) (secondOf pair))) indexed)))
+  else
+    do
+      parts <- Par.parMapEffWith k (\comp => comp) (\pair => runBucket (firstOf pair) (secondOf pair)) indexed
+      pure (sortIndexed (flatten parts))
+
+-- | 内部：拍平列表。
+flatten : List (List a) -> List a
+flatten [] = []
+flatten (xs :: rest) = append xs (flatten rest)
+
+-- | 内部：按全局下标稳定排序后丢掉下标。
+sortIndexed : List (Int, a) -> List a
+sortIndexed pairs = map secondOf (sortBy (\a, b => firstOf a <= firstOf b) pairs)
