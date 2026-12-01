@@ -30,7 +30,7 @@ import Vuna.Compiler.Driver.Iface
 import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.InProc
-import Vuna.Test.Session
+import Vuna.Dev.Test.Session
 import qualified Test.Case as TCase
 import qualified Test.Env as TEnv
 import qualified Test.Engine as TEngine
