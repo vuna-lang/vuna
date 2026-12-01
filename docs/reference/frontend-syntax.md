@@ -144,7 +144,7 @@
 | `data` | `data Vec : Nat -> Type -> Type where (::) : ...` / `data Color = Red \| Green` | 参数是裸名字（不能写 kind 注解）；完整体逐行 `C : Ty`，紧凑体用 `= A \| B`（参数只收类型原子，复杂类型加括号）；Type-1 族合法 | `Elab.Data`、[type-system.md](type-system.md) |
 | `newtype` | `newtype UserId = MkUserId Int` / `newtype UserId : Type where MkUserId : Int -> UserId` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造/模式恒等 | `Elab.Representation`、[records-traits.md](records-traits.md) |
 | `record` | `record Pair a b where first : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表；恒装箱 | `Elab.Records`、[records-traits.md](records-traits.md) |
-| 派生 | `deriving (Show, Eq)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
+| 派生 | `deriving (Show, Eq)` / `deriving (Enumerate)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
 | `trait` / `instance` | `trait Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records-traits.md](records-traits.md) |
 | `axiom` | `axiom t : Type` | 无体 / 类型层；运行时使用报 `CG_AxiomAtRuntime` | `Elab.Data` |
 | `extern` | `extern f "c_name" : T` | 绑定宿主符号 | `Elab.Data` |

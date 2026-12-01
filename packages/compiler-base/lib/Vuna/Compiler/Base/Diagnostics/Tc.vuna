@@ -148,6 +148,8 @@ export data TcErr(..) : Nat -> Type where
   DeriveFieldType : String -> String -> String -> TcErr 3
   DeriveSingleCtor : String -> TcErr 1
   DeriveUnsupportedKind : String -> TcErr 1
+  -- `deriving (Enumerate)` 只接受无类型参数、全部构造子无字段的 data。
+  DeriveNotEnumerable : String -> TcErr 1
   -- 入口行的内建宿主效应用了非 `default` 的显式实例名：entry 只预装默认实例。
   EntryInstanceNotDefault : String -> TcErr 1
 
@@ -267,6 +269,7 @@ tcCode (DeriveCtorFieldCount _) = "TC_DeriveCtorFieldCount"
 tcCode (DeriveFieldType _ _ _) = "TC_DeriveFieldType"
 tcCode (DeriveSingleCtor _) = "TC_DeriveSingleCtor"
 tcCode (DeriveUnsupportedKind _) = "TC_DeriveUnsupportedKind"
+tcCode (DeriveNotEnumerable _) = "TC_DeriveNotEnumerable"
 
 -- ---------------------------------------------------------------
 -- 模板（构造子 payload，占位符 `<0>`/`<1>`）
@@ -391,7 +394,9 @@ tcTemplate (DeriveCtorFieldCount _) = "cannot derive <0>: constructor must have 
 tcTemplate (DeriveFieldType _ _ _) = "cannot derive <0>: field type must be <1> (got <2>)"
 tcTemplate (DeriveSingleCtor _) = "cannot derive <0>: type must have exactly one constructor"
 tcTemplate (DeriveUnsupportedKind _) =
-  "cannot derive <0> (supported: Show, Eq, Ord, Hashable, FromString, FromInt, FromFloat)"
+  "cannot derive <0> (supported: Show, Eq, Ord, Hashable, FromString, FromInt, FromFloat, Enumerate)"
+tcTemplate (DeriveNotEnumerable _) =
+  "cannot derive <0>: type must have no type parameters and only nullary constructors"
 tcTemplate (LinearUnused _) =
   "linear binder <0> must be used exactly once at runtime (it is never used)"
 tcTemplate (LinearOverused _) =
@@ -795,7 +800,11 @@ tcChunk10 =
     TcEntry
       (tcCode (DeriveUnsupportedKind ""))
       (tcTemplate (DeriveUnsupportedKind ""))
-      "不支持该 deriving 类型"
+      "不支持该 deriving 类型",
+    TcEntry
+      (tcCode (DeriveNotEnumerable ""))
+      (tcTemplate (DeriveNotEnumerable ""))
+      "Enumerate 只接受无参数、全空构造子的 data"
   ]
 
 tcChunk11 : List TcEntry

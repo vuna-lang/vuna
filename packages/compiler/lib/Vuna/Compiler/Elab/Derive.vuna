@@ -213,6 +213,7 @@ deriveInstance all dname params ctors tn sp =
     "Base.Trait.FromString.FromString" => deriveWrapper tn "fromString" "String" ctors hd sp
     "Base.Trait.FromInt.FromInt" => deriveWrapper tn "fromInt" "Int" ctors hd sp
     "Base.Data.Float.FromFloat" => deriveWrapper tn "fromFloat" "Float" ctors hd sp
+    "Base.Trait.Enumerate.Enumerate" => deriveEnumerate tn params ctors hd sp
     kind => tcErr1 (nodeRefSpan sp) (DeriveUnsupportedKind kind) kind
 
 -- 字面量转换派生（FromString / FromInt / FromFloat）：只接受「一个构造子、一个字段、
@@ -243,6 +244,34 @@ deriveWrapperCtor tn methodName wantTy (Ctor cn ty ar cnsp) hd sp =
       [] => tcErr1 (nodeRefSpan sp) (DeriveCtorFieldCount (traitShortName tn)) (traitShortName tn)
   else
     tcErr1 (nodeRefSpan sp) (DeriveCtorFieldCount (traitShortName tn)) (traitShortName tn)
+
+-- ---------------------------------------------------------------
+-- Enumerate
+-- ---------------------------------------------------------------
+-- | `deriving (Enumerate)`：列表顺序 = 声明顺序。只接受无类型参数、全部构造子无字段的
+-- data——这两种形状之外没有有限枚举（带字段要提供字段值，带参数是类型族的每个实例）。
+deriveEnumerate : String -> List String -> List Ctor -> Expr -> NodeRef -> Check Decl
+deriveEnumerate tn [] ctors hd sp =
+  if anyCtorNonNullary ctors then
+    enumErr tn sp
+  else
+    OkC (DInstance [] hd [DFun "allValues" [] (ctorEnumList ctors sp) sp] sp)
+deriveEnumerate tn (_ :: _) ctors hd sp = enumErr tn sp
+
+enumErr : String -> NodeRef -> Check a
+enumErr tn sp =
+  tcErr1 (nodeRefSpan sp) (DeriveNotEnumerable (traitShortName tn)) (traitShortName tn)
+
+anyCtorNonNullary : List Ctor -> Bool
+anyCtorNonNullary [] = False
+anyCtorNonNullary ((Ctor _ _ ar _) :: rest) = ar > 0 || anyCtorNonNullary rest
+
+-- 列表字面量沿用 parser 的保留名编码（`@vuna@list@nil` / `@vuna@list@cons`），由 Elab
+-- 按期望族展开成对应族的 `Nil` / cons；不硬编码 `Base.Data.List` 的构造子。
+ctorEnumList : List Ctor -> NodeRef -> Expr
+ctorEnumList [] sp = EVar (reservedText RsListNil) sp
+ctorEnumList ((Ctor cn _ _ _) :: rest) sp =
+  EApp (EVar (reservedText RsListCons) sp) [EVar cn sp, ctorEnumList rest sp] sp
 
 -- | 把箭头链（`EApp (EVar "->")` 或 `EPi`）拆成字段类型列表：依次取出域类型。
 deriveFieldTypes : Expr -> List Expr
