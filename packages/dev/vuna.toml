@@ -23,6 +23,7 @@ modules = [
   "Vuna.Cli.IrRender",
   "Vuna.Cli.Macro",
   "Vuna.Cli.Suite",
+  "Vuna.Dev.Test.Corpus",
   "Vuna.Dev.Registry",
   "Vuna.Dev.Spec",
   "Vuna.GenErrors",

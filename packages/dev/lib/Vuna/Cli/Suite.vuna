@@ -98,17 +98,20 @@ suiteRunShifted parsed suitePath k =
               case suiteShardOf parsed of
                 ErrC e => toolError (diagText e)
                 OkC rawShard =>
-                  let
-                    shard = fmap (shiftShard k) rawShard
-                  in do
-                    loaded <- parseSuiteFile suitePath
-                    case loaded of
-                      ErrC e => toolError (diagText e)
-                      OkC suite => runSuite (suiteOptsOf parsed jobs timeout worker shard suitePath) suite
+                  case suiteEngineOf parsed of
+                    ErrC e => toolError (diagText e)
+                    OkC engine =>
+                      let
+                        shard = fmap (shiftShard k) rawShard
+                      in do
+                        loaded <- parseSuiteFile suitePath
+                        case loaded of
+                          ErrC e => toolError (diagText e)
+                          OkC suite => runSuite (suiteOptsOf parsed jobs timeout worker shard suitePath engine) suite
 
 -- | 内部：把解析结果摊平成 suite 运行选项。
-suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (Int, Int) -> String -> SuiteOpts
-suiteOptsOf parsed jobs timeout worker shard suitePath =
+suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (Int, Int) -> String -> String -> SuiteOpts
+suiteOptsOf parsed jobs timeout worker shard suitePath engine =
   SuiteOpts
     suitePath
     jobs
@@ -136,6 +139,16 @@ suiteOptsOf parsed jobs timeout worker shard suitePath =
     (flagValues parsed "matrix")
     (flagValues parsed "backend")
     (flagValues parsed "area")
+    engine
+
+-- | 内部：`--engine legacy|next`（缺省 legacy）。
+suiteEngineOf : Parsed -> Check String
+suiteEngineOf parsed =
+  case flagValue parsed "engine" of
+    Nothing => OkC "legacy"
+    Just "legacy" => OkC "legacy"
+    Just "next" => OkC "next"
+    Just text => err "--engine requires `legacy` or `next`, got `${text}`"
 
 -- | 内部：suite 的 `--jobs`——缺省 0（未给出，用 `[suite].jobs`）；`auto` = -1（强制自动探测）。
 suiteJobsOf : Parsed -> Check Int

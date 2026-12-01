@@ -31,6 +31,7 @@ import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.InProc
 import Vuna.Test.Session
+import Vuna.Dev.Test.Corpus
 import Vuna.Test.Suite
 import Vuna.Files
 import Vuna.Json
@@ -2983,6 +2984,14 @@ listSuite env cases =
     _ <- printCompiler env
     printList cases
 
+-- | 内部：`--engine next --list`：id 由 `Test.Case` 渲染（与 legacy 逐行一致）。
+listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> List Case -> Eff r Int
+listSuiteNext env cases =
+  do
+    _ <- printCompiler env
+    _ <- printLine (Corpus.renderList cases)
+    pure 0
+
 -- ---------------------------------------------------------------
 -- --audit / --watch
 -- ---------------------------------------------------------------
@@ -3290,7 +3299,11 @@ runSuiteOnce sess opts suite =
       sharded <- applyShard env opts cases
       result <-
         if opts.suiteListOnly then
-          listSuite env sharded
+          if opts.suiteEngine == "next" then listSuiteNext env sharded else listSuite env sharded
+        else if opts.suiteEngine == "next" then
+          do
+            _ <- consoleEprint "vuna dev suite: --engine next 目前只支持 --list（执行面随下一片接入）\n"
+            pure 2
         else
           case opts.suiteWorker of
             Just (index, count) => runWorker env opts sharded index count
