@@ -402,7 +402,7 @@ List / record / 用户 `data` 共用同一套对象布局（`[tag]` + 8 字节�
 arity 分配）；桥接的四个符号没有专用表示，它们只是这套对象上的生产/消费函数：
 
 - 四个符号在 IR 里是 `IrApp (IrRt sym) args`（`irInlineArity = 0`），arity 由
-  `Native.Runtime.nativeRtValueArity` 给出、标签由 `nativeRtTarget` 映射。
+  `Native.Runtime.nativeRtValueArity`（按 `IrRtSym` 穷尽）给出、标签由 `nativeRtTarget` 映射。
 - `strUnpack` 每个字符一个 cons cell，`split` / `lines` 反复调用会快速消耗堆；因此堆是
   可增长 arena（越界 `mmap` 新段，旧段不回收，回收策略属于独立的 RC 设计）。
 - 门禁在 Lowering（`CG_ListBridgeRequired`）：没有 canonical `List` 族的程序根本走不到

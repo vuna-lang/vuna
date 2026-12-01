@@ -50,7 +50,7 @@ arityProblems sym =
       Nothing => ["arity " ++ name ++ ": not implemented"]
       Just _ =>
         let
-          v = nativeRtValueArity name
+          v = nativeRtValueArity sym
         in if v > 0 && v /= a then ["arity " ++ name ++ ": table " ++ strFromInt v ++ ", contract " ++ strFromInt a] else []
 
 -- 内联计划里的运行时标签必须与 `nativeRtTarget` 选中的实现一致；两边任一漂移都会
@@ -59,7 +59,7 @@ inlineProblem : IrRtSym -> List String
 inlineProblem sym =
   let
     name = irRtSymText sym
-  in case scalarPlanOf name of
+  in case scalarPlanOf sym of
     Nothing => []
     Just plan =>
       let

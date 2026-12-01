@@ -9,7 +9,7 @@ module Vuna.Target.Native.Select where
 -- 词表只有这里一份；`RuntimeTable` 单测用 [scalarPlanOf] 第二项与
 -- `Runtime.nativeRtTarget` 交叉校验。
 --
--- 边界：只 import Base 与 `Native.{Abi,Model}`；不依赖 IR。
+-- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Abi,Model}`。
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
@@ -18,6 +18,7 @@ import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
+import Vuna.Ir.Sym
 
 -- | 一个可内联的标量叶子。
 export data ScalarOp(..) : Type where
@@ -43,39 +44,223 @@ export data ScalarOp(..) : Type where
   ScalarConst : Int -> ScalarOp
 
 -- | IR 符号 -> 内联计划 + 对应运行时标签（后者只用于一致性测试）。
-export scalarPlanOf : String -> Maybe (ScalarOp, String)
-scalarPlanOf "+" = Just (ScalarWrap "add", nativeRtLabel "add")
-scalarPlanOf "-" = Just (ScalarWrap "sub", nativeRtLabel "sub")
-scalarPlanOf "*" = Just (ScalarWrap "imul", nativeRtLabel "mul")
-scalarPlanOf "bitAnd" = Just (ScalarBitOp "and", nativeRtLabel "bit_and")
-scalarPlanOf "bitOr" = Just (ScalarBitOp "or", nativeRtLabel "bit_or")
-scalarPlanOf "bitXor" = Just (ScalarBitOp "xor", nativeRtLabel "bit_xor")
-scalarPlanOf "bitNot" = Just (ScalarBitNot, nativeRtLabel "bit_not")
-scalarPlanOf "bi_eq_int" = Just (ScalarCmp "sete", nativeRtLabel "eq_int")
-scalarPlanOf "bi_neq_int" = Just (ScalarCmp "setne", nativeRtLabel "neq_int")
-scalarPlanOf "bi_lt_int" = Just (ScalarCmp "setl", nativeRtLabel "lt_int")
-scalarPlanOf "bi_le_int" = Just (ScalarCmp "setle", nativeRtLabel "le_int")
-scalarPlanOf "bi_gt_int" = Just (ScalarCmp "setg", nativeRtLabel "gt_int")
-scalarPlanOf "bi_ge_int" = Just (ScalarCmp "setge", nativeRtLabel "ge_int")
-scalarPlanOf "bi_lt_bool" = Just (ScalarCmp "setl", nativeRtLabel "lt_int")
-scalarPlanOf "bi_le_bool" = Just (ScalarCmp "setle", nativeRtLabel "le_int")
-scalarPlanOf "bi_gt_bool" = Just (ScalarCmp "setg", nativeRtLabel "gt_int")
-scalarPlanOf "bi_ge_bool" = Just (ScalarCmp "setge", nativeRtLabel "ge_int")
-scalarPlanOf "natToInt" = Just (ScalarNatToInt, nativeRtLabel "nat_to_int")
-scalarPlanOf "natFromInt" = Just (ScalarNatFromInt, nativeRtLabel "nat_from_int")
-scalarPlanOf "natAdd" = Just (ScalarNatAdd, nativeRtLabel "nat_add")
-scalarPlanOf "natMul" = Just (ScalarNatMul, nativeRtLabel "nat_mul")
-scalarPlanOf "natSub" = Just (ScalarNatSub, nativeRtLabel "nat_sub")
-scalarPlanOf "@vuna@log@on" = Just (ScalarConst 0, nativeRtLabel "log_on")
-scalarPlanOf "@vuna@log@emit" = Just (ScalarConst 0, nativeRtLabel "log_emit")
-scalarPlanOf "@vuna@obs@level" = Just (ScalarConst 0, nativeRtLabel "obs_level")
-scalarPlanOf "@vuna@obs@counter" = Just (ScalarConst 0, nativeRtLabel "obs_counter")
-scalarPlanOf "@vuna@obs@mark" = Just (ScalarConst 0, nativeRtLabel "obs_mark")
-scalarPlanOf "@vuna@obs@spanBegin" = Just (ScalarConst 0, nativeRtLabel "obs_span_begin")
-scalarPlanOf "@vuna@obs@spanEnd" = Just (ScalarConst 0, nativeRtLabel "obs_span_end")
-scalarPlanOf "@vuna@obs@sampleStart" = Just (ScalarConst 0, nativeRtLabel "obs_sample_start")
-scalarPlanOf "@vuna@obs@sampleStop" = Just (ScalarConst 0, nativeRtLabel "obs_sample_stop")
-scalarPlanOf _ = Nothing
+-- | IR 符号 -> 内联计划 + 对应运行时标签（后者只用于一致性测试）：按 `IrRtSym` 穷尽匹配，
+--   没有标量计划的符号显式 `Nothing`（回退到运行时调用）。
+export scalarPlanOf : IrRtSym -> Maybe (ScalarOp, String)
+scalarPlanOf (RtC RtAdd) = Just (ScalarWrap "add", nativeRtLabel "add")
+scalarPlanOf (RtC RtSub) = Just (ScalarWrap "sub", nativeRtLabel "sub")
+scalarPlanOf (RtC RtMul) = Just (ScalarWrap "imul", nativeRtLabel "mul")
+scalarPlanOf (RtC RtDiv) = Nothing
+scalarPlanOf (RtC RtBitAnd) = Just (ScalarBitOp "and", nativeRtLabel "bit_and")
+scalarPlanOf (RtC RtBitOr) = Just (ScalarBitOp "or", nativeRtLabel "bit_or")
+scalarPlanOf (RtC RtBitXor) = Just (ScalarBitOp "xor", nativeRtLabel "bit_xor")
+scalarPlanOf (RtC RtBitNot) = Just (ScalarBitNot, nativeRtLabel "bit_not")
+scalarPlanOf (RtC RtBitShl) = Nothing
+scalarPlanOf (RtC RtBitShr) = Nothing
+scalarPlanOf (RtC RtConcat) = Nothing
+scalarPlanOf (RtC RtAndThen) = Nothing
+scalarPlanOf (RtC RtOrElse) = Nothing
+scalarPlanOf (RtC RtStrFromInt) = Nothing
+scalarPlanOf (RtC RtStrLength) = Nothing
+scalarPlanOf (RtC RtStrHash) = Nothing
+scalarPlanOf (RtC RtEffectId) = Nothing
+scalarPlanOf (RtC RtStrAt) = Nothing
+scalarPlanOf (RtC RtStrSubstring) = Nothing
+scalarPlanOf (RtC RtStrShow) = Nothing
+scalarPlanOf (RtC RtErase) = Nothing
+scalarPlanOf (RtC RtPrimToObj) = Nothing
+scalarPlanOf (RtC RtPrimFromObj) = Nothing
+scalarPlanOf (RtC RtNatAdd) = Just (ScalarNatAdd, nativeRtLabel "nat_add")
+scalarPlanOf (RtC RtNatSub) = Just (ScalarNatSub, nativeRtLabel "nat_sub")
+scalarPlanOf (RtC RtNatMul) = Just (ScalarNatMul, nativeRtLabel "nat_mul")
+scalarPlanOf (RtC RtNatDiv) = Nothing
+scalarPlanOf (RtC RtNatToInt) = Just (ScalarNatToInt, nativeRtLabel "nat_to_int")
+scalarPlanOf (RtC RtNatFromInt) = Just (ScalarNatFromInt, nativeRtLabel "nat_from_int")
+scalarPlanOf (RtC RtArrayLength) = Nothing
+scalarPlanOf (RtC RtArrayEmpty) = Nothing
+scalarPlanOf (RtC RtArrayGet) = Nothing
+scalarPlanOf (RtC RtArraySet) = Nothing
+scalarPlanOf (RtC RtArrayMake) = Nothing
+scalarPlanOf (RtC RtEffectPerformId) = Nothing
+scalarPlanOf (RtC RtEffectHandleId) = Nothing
+scalarPlanOf (RtC RtEffectSelf) = Nothing
+scalarPlanOf (RtC RtCleanupPush) = Nothing
+scalarPlanOf (RtC RtCleanupPop) = Nothing
+scalarPlanOf (RtC RtSchedNewScope) = Nothing
+scalarPlanOf (RtC RtSchedFork) = Nothing
+scalarPlanOf (RtC RtSchedYield) = Nothing
+scalarPlanOf (RtC RtSchedIsCancelled) = Nothing
+scalarPlanOf (RtC RtSchedAwait) = Nothing
+scalarPlanOf (RtC RtSchedTaskResult) = Nothing
+scalarPlanOf (RtC RtSchedTaskError) = Nothing
+scalarPlanOf (RtC RtSchedCancelTask) = Nothing
+scalarPlanOf (RtC RtSchedCancelScope) = Nothing
+scalarPlanOf (RtC RtSchedScopeWait) = Nothing
+scalarPlanOf (RtC RtSchedScopeWaitTimeout) = Nothing
+scalarPlanOf (RtC RtSchedScopeError) = Nothing
+scalarPlanOf (RtC RtSchedScopeCount) = Nothing
+scalarPlanOf (RtC RtFail) = Nothing
+scalarPlanOf (RtC RtAssert) = Nothing
+scalarPlanOf (RtC RtTodo) = Nothing
+scalarPlanOf (RtC RtEqInt) = Just (ScalarCmp "sete", nativeRtLabel "eq_int")
+scalarPlanOf (RtC RtNeqInt) = Just (ScalarCmp "setne", nativeRtLabel "neq_int")
+scalarPlanOf (RtC RtEqStr) = Nothing
+scalarPlanOf (RtC RtNeqStr) = Nothing
+scalarPlanOf (RtC RtLtInt) = Just (ScalarCmp "setl", nativeRtLabel "lt_int")
+scalarPlanOf (RtC RtLeInt) = Just (ScalarCmp "setle", nativeRtLabel "le_int")
+scalarPlanOf (RtC RtGtInt) = Just (ScalarCmp "setg", nativeRtLabel "gt_int")
+scalarPlanOf (RtC RtGeInt) = Just (ScalarCmp "setge", nativeRtLabel "ge_int")
+scalarPlanOf (RtC RtLtStr) = Nothing
+scalarPlanOf (RtC RtLeStr) = Nothing
+scalarPlanOf (RtC RtGtStr) = Nothing
+scalarPlanOf (RtC RtGeStr) = Nothing
+scalarPlanOf (RtC RtLtBool) = Just (ScalarCmp "setl", nativeRtLabel "lt_int")
+scalarPlanOf (RtC RtLeBool) = Just (ScalarCmp "setle", nativeRtLabel "le_int")
+scalarPlanOf (RtC RtGtBool) = Just (ScalarCmp "setg", nativeRtLabel "gt_int")
+scalarPlanOf (RtC RtGeBool) = Just (ScalarCmp "setge", nativeRtLabel "ge_int")
+scalarPlanOf (RtC RtStrFromFloat) = Nothing
+scalarPlanOf (RtC RtFloatFromInt) = Nothing
+scalarPlanOf (RtC RtIntFromFloat) = Nothing
+scalarPlanOf (RtC RtFloatAbs) = Nothing
+scalarPlanOf (RtC RtFloatSqrt) = Nothing
+scalarPlanOf (RtC RtAddFloat) = Nothing
+scalarPlanOf (RtC RtSubFloat) = Nothing
+scalarPlanOf (RtC RtMulFloat) = Nothing
+scalarPlanOf (RtC RtDivFloat) = Nothing
+scalarPlanOf (RtC RtEqFloat) = Nothing
+scalarPlanOf (RtC RtNeqFloat) = Nothing
+scalarPlanOf (RtC RtLtFloat) = Nothing
+scalarPlanOf (RtC RtLeFloat) = Nothing
+scalarPlanOf (RtC RtGtFloat) = Nothing
+scalarPlanOf (RtC RtGeFloat) = Nothing
+scalarPlanOf (RtC RtEffTimeUs) = Nothing
+scalarPlanOf (RtC RtPrimEffSleep) = Nothing
+scalarPlanOf (RtC RtPrimMrefNew) = Nothing
+scalarPlanOf (RtC RtPrimMrefRead) = Nothing
+scalarPlanOf (RtC RtPrimMrefWrite) = Nothing
+scalarPlanOf (RtC RtPrimMarrNew) = Nothing
+scalarPlanOf (RtC RtPrimMarrGet) = Nothing
+scalarPlanOf (RtC RtPrimMarrSet) = Nothing
+scalarPlanOf (RtC RtPrimMarrLen) = Nothing
+scalarPlanOf (RtC RtPrimDynNew) = Nothing
+scalarPlanOf (RtC RtPrimDynGet) = Nothing
+scalarPlanOf (RtC RtPrimDynSet) = Nothing
+scalarPlanOf (RtC RtPrimDynPush) = Nothing
+scalarPlanOf (RtC RtPrimDynLen) = Nothing
+scalarPlanOf (RtC RtPrimDynClear) = Nothing
+scalarPlanOf (RtC RtPrimMbufNew) = Nothing
+scalarPlanOf (RtC RtPrimMbufAppend) = Nothing
+scalarPlanOf (RtC RtPrimMbufAppendChar) = Nothing
+scalarPlanOf (RtC RtPrimMbufLen) = Nothing
+scalarPlanOf (RtC RtPrimMbufClear) = Nothing
+scalarPlanOf (RtC RtPrimMbufToString) = Nothing
+scalarPlanOf (RtC RtPrimEffPrint) = Nothing
+scalarPlanOf (RtC RtHostPrint) = Nothing
+scalarPlanOf (RtC RtPrimEffEprint) = Nothing
+scalarPlanOf (RtC RtPrimEffReadLine) = Nothing
+scalarPlanOf (RtC RtPrimEffReadBytes) = Nothing
+scalarPlanOf (RtC RtHostFileExists) = Nothing
+scalarPlanOf (RtC RtHostFileMtime) = Nothing
+scalarPlanOf (RtC RtHostFileSize) = Nothing
+scalarPlanOf (RtC RtPrimEffHostStatus) = Nothing
+scalarPlanOf (RtC RtHostTryReadFile) = Nothing
+scalarPlanOf (RtC RtHostTryReadFileRange) = Nothing
+scalarPlanOf (RtC RtHostTryWriteFile) = Nothing
+scalarPlanOf (RtC RtHostTryWriteFileAtomic) = Nothing
+scalarPlanOf (RtC RtHostTryIsDirectory) = Nothing
+scalarPlanOf (RtC RtHostTryMakeDir) = Nothing
+scalarPlanOf (RtC RtHostTryRemoveFile) = Nothing
+scalarPlanOf (RtC RtHostTryRemoveTree) = Nothing
+scalarPlanOf (RtC RtHostTryRename) = Nothing
+scalarPlanOf (RtC RtHostTrySymlink) = Nothing
+scalarPlanOf (RtC RtHostTryMakeDirExclusive) = Nothing
+scalarPlanOf (RtC RtHostIsTty) = Nothing
+scalarPlanOf (RtC RtPrimEffExit) = Nothing
+scalarPlanOf (RtC RtEffTimeUsHost) = Nothing
+scalarPlanOf (RtC RtHostSleep) = Nothing
+scalarPlanOf (RtC RtHostGetenv) = Nothing
+scalarPlanOf (RtC RtHostGetcwd) = Nothing
+scalarPlanOf (RtC RtHostExecPath) = Nothing
+scalarPlanOf (RtC RtHostRealPath) = Nothing
+scalarPlanOf (RtC RtPrimEffExitProcessHost) = Nothing
+scalarPlanOf (RtC RtHostExitOp) = Nothing
+scalarPlanOf (RtC RtHostReadLine) = Nothing
+scalarPlanOf (RtC RtHostReadBytes) = Nothing
+scalarPlanOf (RtC RtPrimEffWait) = Nothing
+scalarPlanOf (RtC RtHostTryNetListen) = Nothing
+scalarPlanOf (RtC RtHostTryNetPort) = Nothing
+scalarPlanOf (RtC RtHostTryNetAccept) = Nothing
+scalarPlanOf (RtC RtHostTryNetRecv) = Nothing
+scalarPlanOf (RtC RtHostTryNetSend) = Nothing
+scalarPlanOf (RtC RtHostTryNetClose) = Nothing
+scalarPlanOf (RtC RtHostTryNetConnect) = Nothing
+scalarPlanOf (RtC RtHostTryNetAcceptWithin) = Nothing
+scalarPlanOf (RtC RtHostTryNetRecvWithin) = Nothing
+scalarPlanOf (RtC RtHostTryNetSendWithin) = Nothing
+scalarPlanOf (RtC RtPrimEffGetenv) = Nothing
+scalarPlanOf (RtC RtPrimEffGetcwd) = Nothing
+scalarPlanOf (RtC RtPrimEffExecPath) = Nothing
+scalarPlanOf (RtC RtPrimEffRealPath) = Nothing
+scalarPlanOf (RtC RtLogOn) = Just (ScalarConst 0, nativeRtLabel "log_on")
+scalarPlanOf (RtC RtLogEmit) = Just (ScalarConst 0, nativeRtLabel "log_emit")
+scalarPlanOf (RtC RtObsLevel) = Just (ScalarConst 0, nativeRtLabel "obs_level")
+scalarPlanOf (RtC RtObsSpan) = Nothing
+scalarPlanOf (RtC RtObsCounter) = Just (ScalarConst 0, nativeRtLabel "obs_counter")
+scalarPlanOf (RtC RtObsMark) = Just (ScalarConst 0, nativeRtLabel "obs_mark")
+scalarPlanOf (RtC RtObsSpanBegin) = Just (ScalarConst 0, nativeRtLabel "obs_span_begin")
+scalarPlanOf (RtC RtObsSpanEnd) = Just (ScalarConst 0, nativeRtLabel "obs_span_end")
+scalarPlanOf (RtC RtObsSampleStart) = Just (ScalarConst 0, nativeRtLabel "obs_sample_start")
+scalarPlanOf (RtC RtObsSampleStop) = Just (ScalarConst 0, nativeRtLabel "obs_sample_stop")
+scalarPlanOf (RtC RtObsSpanLab) = Nothing
+scalarPlanOf (RtC RtPrimEffThreadSpawn) = Nothing
+scalarPlanOf (RtC RtPrimEffThreadJoin) = Nothing
+scalarPlanOf (RtC RtPrimEffThreadYield) = Nothing
+scalarPlanOf (RtC RtPrimEffThreadId) = Nothing
+scalarPlanOf (RtC RtPrimEffThreadParallelism) = Nothing
+scalarPlanOf (RtC RtPrimEffMutexNew) = Nothing
+scalarPlanOf (RtC RtPrimEffMutexLock) = Nothing
+scalarPlanOf (RtC RtPrimEffMutexTryLock) = Nothing
+scalarPlanOf (RtC RtPrimEffMutexUnlock) = Nothing
+scalarPlanOf (RtC RtPrimEffCondvarNew) = Nothing
+scalarPlanOf (RtC RtPrimEffCondvarWait) = Nothing
+scalarPlanOf (RtC RtPrimEffCondvarSignal) = Nothing
+scalarPlanOf (RtC RtPrimEffCondvarBroadcast) = Nothing
+scalarPlanOf (RtC RtPrimEffAtomicNew) = Nothing
+scalarPlanOf (RtC RtPrimEffAtomicLoad) = Nothing
+scalarPlanOf (RtC RtPrimEffAtomicStore) = Nothing
+scalarPlanOf (RtC RtPrimEffAtomicFetchAdd) = Nothing
+scalarPlanOf (RtC RtPrimEffAtomicExchange) = Nothing
+scalarPlanOf (RtC RtPrimEffAtomicCompareExchange) = Nothing
+scalarPlanOf (RtC RtStrUnpack) = Nothing
+scalarPlanOf (RtC RtStrPack) = Nothing
+scalarPlanOf (RtC RtStrConcatMany) = Nothing
+scalarPlanOf (RtC RtStrSubstTemplate) = Nothing
+scalarPlanOf (RtC RtArrayFromList) = Nothing
+scalarPlanOf (RtC RtPrimMarrFromList) = Nothing
+scalarPlanOf (RtC RtArrayToList) = Nothing
+scalarPlanOf (RtC RtPrimEffGetArgs) = Nothing
+scalarPlanOf (RtC RtHostTryReadDir) = Nothing
+scalarPlanOf (RtC RtHostTryRunIn) = Nothing
+scalarPlanOf (RtC RtPrimEffRunIn) = Nothing
+scalarPlanOf (RtC RtPrimEffGetArgsProcessHost) = Nothing
+scalarPlanOf (RtC RtHostGetArgs) = Nothing
+scalarPlanOf (RtC RtPrimEffSpawn) = Nothing
+scalarPlanOf (RtC RtIrNatSucc) = Nothing
+scalarPlanOf (RtC RtIrShowInt) = Nothing
+scalarPlanOf (RtC RtIrShowNat) = Nothing
+scalarPlanOf (RtC RtIrShowStr) = Nothing
+scalarPlanOf (RtC RtIrShowFloat) = Nothing
+scalarPlanOf (RtC RtIrShowBool) = Nothing
+scalarPlanOf (RtM RtIrCpsPerform) = Nothing
+scalarPlanOf (RtM RtIrCpsHandle) = Nothing
+scalarPlanOf (RtM RtIrCpsSelf) = Nothing
+scalarPlanOf (RtM RtIrMPerform) = Nothing
+scalarPlanOf (RtM RtIrMHandle) = Nothing
+scalarPlanOf (RtM RtIrMSelf) = Nothing
+scalarPlanOf (RtM RtIrMApply) = Nothing
+scalarPlanOf (RtM RtIrMRunEff) = Nothing
+scalarPlanOf (RtM RtIrMRun) = Nothing
+scalarPlanOf (RtM RtIrMDone) = Nothing
 
 -- | 展开序列：`a` / `b` 是实参寄存器（一元 / 零元的 `b` 只作 scratch），返回结果
 --   寄存器与指令。可能改写两个实参寄存器，调用方把两者都当临时寄存器回收。
