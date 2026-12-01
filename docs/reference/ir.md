@@ -59,8 +59,8 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | 边界 | 规则 | 守护 |
 | --- | --- | --- |
 | 依赖方向 | `Vuna.Ir.*` 是独立包 `vuna-ir`，只依赖 `vuna-base` 与 `vuna-compiler-base`（位置 / 诊断 / 内建符号表）；跨包可见性由 `[export]` 管，包内没有 web 式层表。`packages/target-ocaml` 只吃 IR；上游的唯一消费者是 `Lowering.Program`（Core → IR）与 `Lowering.Checks`（Core 侧检查）。声明归属切分与分文件装配在 `Driver.SplitGen`（Driver 层，允许 import `Elab` 的声明表，但必须路由到 `Lowering.Program`、不得自己消费 `Core` / `Intrinsics`） | `checks.ir-boundary`（正向断言与 IR 形状） + `packages/ir/vuna.toml` 的 `[dependencies]` |
-| 名字 | IR 节点里只有**源码名**与**契约里的运行时符号**（`IrRt` / `IrRtApp`；节点里没有目标文本）；`v_` / `t_` / `C_` / `f_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 | 同上 + review |
-| 数据 | IR 只有确定性纯数据（`String` / `Int` / `Bool` / `List` / `Pair` / `Maybe` / `Span`）：不含闭包、`HashMap`、`Value`、`Term` | `Vuna.Ir.Model` 的 import 面 |
+| 名字 | IR 节点里只有**源码名**与**闭合的运行时符号**（`IrRt` / `IrRtApp`；符号是 `Ir.Sym.IrRtSym`，节点里没有目标文本）；`v_` / `t_` / `C_` / `f_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 | 同上 + review |
+| 数据 | IR 只有确定性纯数据（`String` / `Int` / `Bool` / `List` / `Pair` / `Maybe` / `Span` 与闭合符号枚举 `IrRtSym`）：不含闭包、`HashMap`、`Value`、`Term` | `Vuna.Ir.Model` 的 import 面 |
 | 编码 | 跨进程边界只用 `Vuna.Ir.Codec`（`Vuna.Compiler.Base.Bytes` 的规范字节文法）；`encode`/`decode` 必须往返（`packages/ir/test/Codec.vuna`） | `vuna test packages/ir` |
 
 ## 数据模型（`Vuna.Ir.Model`）
@@ -76,8 +76,8 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | `IrCtor family ctor typeArgs args` | 构造子应用 | `typeArgs` 是族的运行时类型实参（未知时 `Nothing`）；实参已按 keep 形状对齐；不可命名字段已包 `IrCast`；record 族的构造也走这里，字段名与槽位顺序由族声明给出，节点只带值 |
 | `IrProj base family field resultTy` | record 投影 | `resultTy` 是字段的运行时类型（未知时 `Nothing`）；非 record 族的投影由 Lowering 降成 `IrCase` |
 | `IrRecUpd base family fields resultTy` | record 更新 | `resultTy` 是更新结果的运行时类型（未知时 `Nothing`）；只含被改字段 |
-| `IrRt sym` | 运行时符号引用 | 符号必须在 `Ir.Runtime` 契约里；目标文本由后端映射（不记依赖） |
-| `IrRtApp sym args` | 运行时符号的饱和应用 | 内建名 + 实参；OCaml 运算符模板在后端；arity 由 `irInlineArity` 定 |
+| `IrRt sym` | 运行时符号引用 | `sym : IrRtSym`（`Ir.Sym` 的闭合集：契约符号 `RtC` / 机器符号 `RtM`）；目标文本由后端映射（不记依赖） |
+| `IrRtApp sym args` | 运行时符号的饱和应用 | 符号 + 实参；OCaml 运算符模板在后端；arity 由 `irInlineArity` 定 |
 | `IrCast from to ir` | 表现层转换 | 表示改变、运行时不产生操作；`from` / `to` 是可选运行时类型（未知时 `Nothing`），后端渲染成自己的转换形式 |
 | `IrInt` / `IrStr` / `IrBool` / `IrFloatLit` | 字面量 | `IrInt` 也承载折叠后的 Nat 字面量；`IrStr` 未转义 |
 | `IrLet binders e body` | `let` | unboxed case 降级用；binder 表是完整 telescope（含擦除占位） |
@@ -150,18 +150,24 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 
 ## 运行时契约（`Vuna.Ir.Runtime`）
 
-**IR 里没有目标文本**：`IrRt sym` / `IrRtApp sym args` 只引用符号名，符号必须在本契约里
-声明；OCaml 表达式在 `Vuna.Target.Ocaml.Runtime`（后端表）。这是「一份 IR 驱动所有
+**IR 里没有目标文本**：`IrRt sym` / `IrRtApp sym args` 只引用符号，符号集由 `Vuna.Ir.Sym`
+闭合声明（`IrRtSym = RtC 契约符号 | RtM 机器符号`），名字文本只在 `Ir.Sym` 里出现一次；
+OCaml 表达式在 `Vuna.Target.Ocaml.Runtime`（后端表）。这是「一份 IR 驱动所有
 后端，后端之间只差运行时契约」（[architecture-target.md](../architecture-target.md) 不变量 6）
 的可检查形式，也是 wasm / native 后端开工前的唯一前置。
 
-`irRtContract` 的组成（254 条，`Ir.Runtime` 是唯一真源）：
+`irRtContract` 的组成（204 条，`Ir.Sym` 的 `IrRtContractSym` 是唯一真源，声明顺序即契约顺序）：
 
 | 类别 | 条数 | 说明 |
 | --- | --- | --- |
-| 普通内建名 | 223 | 名字 = `Base.Intrinsics.intrinsicName`；`@vuna@prim_eff_bind1` 除外（走 `IrEffBind` 专用节点） |
-| 桥接内建名 | 25 | 运行时模板引用 canonical List 族的 `dtp_*` helper：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtSymBridgesList = True` |
+| 普通内建名 | 165 | 名字 = `Base.Intrinsics.intrinsicName`；`@vuna@prim_eff_bind1` 除外（走 `IrEffBind` 专用节点） |
+| 线程 / 同步原语 | 19 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
+| 桥接内建名 | 14 | 运行时模板引用 canonical List 族的 `dtp_*` helper：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
 | 合成符号 | 6 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`（入口展示 / Nat 后继，不对应内建） |
+
+另有 10 条机器符号（`@ir@cps@*` / `@ir@m@*`，`IrRtMachineSym`）：只有 IR pass（Cps）产出，
+不在 `irRtContract` 里；`allValues`（`deriving (Enumerate)`）让覆盖检查与 codec 解码表都不再
+手写清单。
 
 契约里的名字就是 IR 实际携带的符号名：宿主效应面是 `@vuna@prim_eff_*` / `@vuna@host@*`
 隐藏名（只在内建模块里可引用——模块前缀 `Base.` / `Vuna.`；普通包源码写不出；`effTimeUs`
@@ -181,8 +187,8 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 
 校验（不是文档约定；`Ir.Validate` 只在 build 路径跑，见「校验入口」）：
 
-- `Ir.Validate.validateUnit` / `validateProgram`：IR 里每个符号必须已声明；`IrRtApp` 的实参个数必须
-  等于 `irInlineArity`（违反即 `IC_InvariantViolated`）。
+- `Ir.Validate.validateUnit` / `validateProgram`：符号的闭合性由 `IrRtSym` 类型保证；`IrRtApp` 的
+  实参个数必须等于 `irInlineArity`（违反即 `IC_InvariantViolated`）。
 - `Lowering.Program.checkRuntimeContract`（挂在 `checkProgramOf`）：`Base.Intrinsics` ↔ 契约名字集
   相等 + 后端表对契约双向全覆盖。三处任一漂移都是内部错，不新增用户诊断码。
 - `checks.ir-boundary`：方向由包依赖（`vuna-ir` 只依赖 base / compiler-base）保证；脚本只留形状断言——规则 6（`IrRuntime` / `IrBridge`
