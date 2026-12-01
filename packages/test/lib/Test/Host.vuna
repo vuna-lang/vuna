@@ -1,0 +1,29 @@
+-- | 宿主调用策略：case 体里的 console / fs / process / env 等操作交给谁解释。
+--
+-- `Mock` 用内存实现并记录调用（断言「做了什么」而不是「打印了什么」）；`Real` 走
+-- `Base.Effect.*` 的真实 handler。执行侧安装与沙箱语义在 vuna 适配层。
+module Test.Host where
+
+import Base.Data.Bool
+
+-- | 宿主实现的选择。
+export data HostMode(..) : Type where
+  -- | 内存 mock：调用被记录，可对拍。
+  Mock : HostMode
+  -- | 真实宿主：console / fs / process 直连。
+  Real : HostMode
+
+-- | 宿主策略。
+export record HostPolicy where
+  -- | 用哪套实现。
+  hostMode : HostMode
+  -- | mock 模式下是否记录调用（`Mock` 且为 True 时 `Test.Bundle` 才能对拍）。
+  hostRecordCalls : Bool
+
+-- | 默认策略：真实宿主、不记录调用。
+export defaultHostPolicy : HostPolicy
+defaultHostPolicy = HostPolicy Real False
+
+-- | mock 模式 + 记录调用。
+export mockHostPolicy : HostPolicy
+mockHostPolicy = HostPolicy Mock True

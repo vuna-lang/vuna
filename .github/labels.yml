@@ -81,6 +81,9 @@
 - name: "pkg:obs"
   color: "006b75"
   description: "包：packages/obs"
+- name: "pkg:test"
+  color: "006b75"
+  description: "包：packages/test"
 
 - name: "area:compiler-frontend"
   color: "2db726"

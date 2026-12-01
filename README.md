@@ -139,14 +139,16 @@ manifest，不向上找。命令语义与包格式
 ├── vscode/    # VSCode 扩展（语法高亮 + LSP 客户端 + lint/fmt/check/build；提交 dist/）
 ├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ seed 工具 + 开发工具
 ├── docs/      # 分层文档（见 AGENTS.md 导航）
-├── vuna.toml  # workspace 根（只有 [workspace] + [lint]）；members: packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,base,cli,http,web,web-cli}
+├── vuna.toml  # workspace 根（只有 [workspace] + [lint]）；members: packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,base,cli,http,web,web-cli,obs,test}
 └── flake.nix  # 输入与 outputs 委托（构建图在 nix/）
 ```
 
 逐模块职责见 [docs/architecture.md](docs/architecture.md)。仓库本身是一个 workspace
 （虚拟根：根目录只有 `[workspace]`，不是包）：成员包 `vuna`（模块根 `packages/cli/lib/`）、
 `vuna-compiler`（模块根 `packages/compiler/lib/`）、`vuna-base`（模块根 `packages/base/lib/`）、
-`vuna-obs`（模块根 `packages/obs/lib/`，应用面观测库）与
+`vuna-obs`（模块根 `packages/obs/lib/`，应用面观测库）、
+`vuna-test`（模块根 `packages/test/lib/`，测试引擎的通用层：Case / Expect / Fixture / Host /
+Schedule / Engine / Report / Bundle / Project / Property，只依赖 base）与
 `vuna-plugin-kit`（模块根 `packages/plugin-kit/lib/`）、`vuna-toolchain`（模块根 `packages/toolchain/lib/`，二进制 `vuna-toolchain`）、`vuna-http`（模块根 `packages/http/lib/`，中立 HTTP/1.1 库）、`vuna-web`（模块根
 `packages/web/lib/`，生态层：视图 + 路由 + 服务驱动）与 `vuna-web-cli`（模块根
 `packages/web-cli/lib/`，编排工具：生成适配包并复用编译器构建）。九者都是
