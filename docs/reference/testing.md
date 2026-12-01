@@ -24,6 +24,9 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   解释：`runHostMock` 在内存表上执行并记录调用，`Vuna.Test.HostReal`（`packages/dev`）用
   `Base.Effect.*` 实现 real 解释（子进程经捕获 helper 落到 `procOutDir`）；
   `runProjectWith` 接受解释器，`runProject` 是只装时钟的兼容入口。
+  case 体行里另有 `TestActionOp`：适配层把进程内 action（check / interp / compile …）`scope`
+  成子计算后经 `runScoped` 交给它，子计算的其余效应由引擎之外的外层 handler 链解释
+  （`TestActionOp` 在运行时必须先于 `TestEnv` 安装，`handleScoped` 取栈顶帧的恒等 `ret`）。
   `Test.Expect` 统一失败结构（path / expected / actual / diff / hint），soft 断言全收集、
   `hardFail` 中止；诊断只比 `(severity, code, file, line, col)` 多重集；归一化覆盖路径
   （`<ROOT>` / `<BASE>` / `<TMP>`）、`0x...` 地址与 `us`/`ms`/`s` 时长。
