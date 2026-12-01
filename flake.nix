@@ -12,6 +12,6 @@
   #   seed/    —— seed rotation 与 TCB 断言
   #   tools/   —— 独立开发工具（metrics / context-budget / obs）
   outputs =
-    { nixpkgs, ... }:
-    import ./nix/build/outputs.nix { inherit nixpkgs; };
+    { self, nixpkgs, ... }:
+    import ./nix/build/outputs.nix { inherit nixpkgs self; };
 }

@@ -180,7 +180,7 @@ L0a + L0c 之后，小输入在 `GC_STRESS` 下是通过的：一个 `main = 42`
 所以回收时机跟着「第几次分配」走，而不是跟着堆增长走。固定种子让同一输入可复现；
 `GC_LOG` 的 `gc n=` 行数就是采样到的回收次数。
 
-验收读数（gh#312）：独立 `VUNA_PKG_STATE`、全冷，`VUNA_NATIVE_GC_STRESS=1024 result-native/bin/vuna-native
+验收读数（gh#312）：独立 `VUNA_PKG_STATE`、全冷，`VUNA_NATIVE_GC_STRESS=1024 result-native/bin/vuna-compiler
 check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次分配也仍是逐条旧语义，
 105d 的 9z / 9aa1 / 9aa15 / 9aa2 / 9ab 各步不变。
 
@@ -188,7 +188,7 @@ check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次�
 所以探针的判据必须带负对照（见下）。
 
 **负对照（gh#312）。** 探针要能证明自己抓得到漏标记。两个负对照都是在同一份源码上删一处、重建
-`nix build .#vuna-native --out-link result-neg`、跑完立即还原：
+`nix build .#vuna-compiler-native-with-native --out-link result-neg`、跑完立即还原：
 
 | 删除点 | 探针 | 读数 |
 | --- | --- | --- |
@@ -219,7 +219,7 @@ check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次�
 要求每轮都成功且 payload 摘要唯一。用法：
 
 ```console
-VUNA_ALT_NATIVE=./result-native/bin/vuna-native sh nix/tools/native-ir-stability.sh /tmp/ir
+VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh nix/tools/native-ir-stability.sh /tmp/ir
 ```
 
 它现在是**红**的（在 `main` 上就红），所以先不进 CI 门禁；#296 修好后再登记为

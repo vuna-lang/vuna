@@ -83,10 +83,10 @@ fi
 
 if selected native; then
   echo "== native =="
-  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vuna-native}" ]; then
+  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vuna-compiler}" ]; then
     bash bench/native.sh --full --json bench/baselines/native.json
   else
-    echo "skip native: 先 nix build .#vuna-native --out-link result-native"
+    echo "skip native: 先 nix build .#vuna-compiler-native-with-native --out-link result-native"
   fi
 fi
 

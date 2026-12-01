@@ -1,8 +1,11 @@
 # 按系统组装 flake outputs；flake.nix 只负责输入与委托。
-{ nixpkgs }:
+{ nixpkgs, self }:
 let
   common = import ./common.nix { inherit nixpkgs; };
   inherit (common) systems forAllSystems pkgsFor;
+  # 源输入统一取 flake 的 git 源：未跟踪 / 被 .gitignore 忽略的文件不进派生。
+  srcRoot = self.outPath;
+  inherit (nixpkgs) lib;
   # CI store 缓存的根（`.#ci-deps`）：只含跨 commit 稳定的第三方工具闭包。
   ciDeps = import ./ci-deps.nix { inherit nixpkgs; };
 
@@ -15,10 +18,21 @@ let
       wasmTools = common.wasmTools pkgs;
       e2eTools = common.e2eTools pkgs;
       packages = import ./packages.nix {
-        inherit pkgs ocamlTools;
+        inherit pkgs ocamlTools srcRoot;
         shellTools = common.shellTools pkgs;
         e2eTools = common.e2eTools pkgs;
         inherit (common) version;
+      };
+      # 自动化工具面：CLI + 插件目录，用 VUNA_EXEC_PATH 组合；不依赖产品捆绑包 `vuna`。
+      automationPlugins = [
+        packages.vuna-toolchain
+        packages.vuna-dev
+        packages.vuna-compiler-ocaml-with-native
+        packages.vuna-target-wasm
+      ];
+      automation = {
+        cli = packages.vuna-cli;
+        execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
       checks = import ../checks {
         inherit
@@ -26,12 +40,14 @@ let
           packages
           ocamlTools
           e2eTools
+          automation
+          srcRoot
           ;
       };
 
       # 门禁分组覆盖（nix/checks/groups.nix）：分组引用必须存在，每个 check 至少进
       # 一个门禁分组，`.github/workflows/ci.yml` 的 group 输入必须是分组名；
-      # `vuna` / `vuna-seed` / `vuna-compiler` 是构建产物，不要求分组。
+      # `vuna-seed` / `vuna-compiler-ocaml` 是构建产物，不要求分组。
       groups = import ../checks/groups.nix;
       groupNames = builtins.attrNames groups;
       prGates = import ../checks/pr-gates.nix;
@@ -119,9 +135,8 @@ let
       gateChecks = builtins.filter (
         n:
         !(builtins.elem n [
-          "vuna"
           "vuna-seed"
-          "vuna-compiler"
+          "vuna-compiler-ocaml"
         ])
       ) (builtins.attrNames checks);
       missing = builtins.filter (n: !(builtins.elem n checkRefs)) gateChecks;
@@ -163,17 +178,22 @@ let
         };
         inherit checks;
 
-        # default 是全量开发环境；ocaml 只含工具链，不依赖仓库源码，
-        # 种子重建/坏掉时仍可进入（direnv 默认用 default）。
+        # default 是全量开发环境；ocaml 只含工具链，不依赖仓库源码。
+        # 默认环境不带 vuna-seed：内部编译器一律通过 `VUNA_BASE` 找 base；
+        # 需要种子时显式 `nix shell .#vuna-seed`。
         devShells = {
           default = pkgs.mkShell {
-            packages = e2eTools ++ [ packages.vuna-seed ];
+            packages = e2eTools;
             # 单一 store 根：不再按 worktree 分 `.local/store`（默认 `~/.vuna/store`）。
             # 测试用独立根（`nix/build/run-tests.nix`），因为 suite 会故意破坏对象。
             shellHook = ''
               # 仓库内（含副 worktree）把 hooks 路径指向 .githooks：pre-commit 跑全仓库 fmt/lint/check。
               if git rev-parse --git-dir >/dev/null 2>&1 && [ "$(git config --get core.hooksPath || true)" != ".githooks" ]; then
                 git config core.hooksPath .githooks
+              fi
+              # 无 manifest 的单文件编译只认 base：指向当前仓库，而不是安装布局。
+              if root=$(git rev-parse --show-toplevel 2>/dev/null); then
+                export VUNA_BASE="$root/packages/base"
               fi
               # 横幅只在交互式终端出现：`nix develop --command` 之类调用（含 NIX_DEVSHELL_QUIET=1）保持静默。
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
@@ -186,7 +206,7 @@ let
             packages = ocamlTools ++ wasmTools;
             shellHook = ''
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vuna-seed；需要时用 nix develop .#default）"
+                echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vuna-seed；需要时用 nix shell .#vuna-seed）"
               fi
             '';
           };

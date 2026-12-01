@@ -8,19 +8,28 @@
   packages,
   ocamlTools,
   e2eTools,
+  # 源的 git 根（flake `self.outPath`）：与包派生同一份，未跟踪 / 被忽略的文件不进 check。
+  srcRoot,
+  # 自动化工具面：CLI + 插件目录（`${automation.cli}` / `$VUNA_EXEC_PATH`）。
+  automation,
 }:
 let
   inherit (pkgs) lib;
 
   inherit (packages)
-    vuna
     vuna-seed
-    vuna-compiler
-    vuna-native
+    vuna-compiler-ocaml
+    vuna-compiler-native-with-native
     vuna-web-cli
     ;
 
-  repo = ../..;
+  repo = /. + srcRootStr;
+  # 仓库内某个路径的 store 路径：所有 check 源都从 git 源取，避免本地 `.vuna` /
+  # `.output` 等生成物把派生打散。
+  at = rel: /. + "${srcRootStr}/${rel}";
+
+  # `srcRoot` 是带 store 引用的字符串，不能直接与路径拼接；复制出来的子树才是依赖。
+  srcRootStr = builtins.unsafeDiscardStringContext srcRoot;
 
   # PR 增量 suite 切片（area → 选择器）；area 词表以 pr-gates 的 area 名为准，
   # 注入给 suite runner 做 `audit/areas` 一致性检查。
@@ -30,40 +39,40 @@ let
 
   # 可复用的源集合；check 处只组合，不重复写路径。
   src = {
-    seed = ../../seed;
-    compiler = ../../packages/compiler;
-    compilerBase = ../../packages/compiler-base;
-    ir = ../../packages/ir;
-    targetOcaml = ../../packages/target-ocaml;
-    targetNative = ../../packages/target-native;
-    targetWasm = ../../packages/target-wasm;
-    pluginWeb = ../../packages/plugin-web;
-    dev = ../../packages/dev;
-    base = ../../packages/base;
-    obs = ../../packages/obs;
-    pluginKit = ../../packages/plugin-kit;
-    toolchain = ../../packages/toolchain;
-    cli = ../../packages/cli;
-    http = ../../packages/http;
-    web = ../../packages/web;
-    webCli = ../../packages/web-cli;
-    test = ../../test;
-    examples = ../../examples;
-    docs = ../../docs;
-    corpus = ../../packages/compiler/test/corpus;
-    corpusBase = ../../packages/base/test/corpus;
-    corpusCli = ../../packages/cli/test/corpus;
-    corpusWebCli = ../../packages/web-cli/test/corpus;
-    codegenCorpus = ../../packages/compiler/test/corpus/codegen;
-    stepsCli = ../../packages/cli/test/steps;
-    stepsCompiler = ../../packages/compiler/test/steps;
-    stepsWebCli = ../../packages/web-cli/test/steps;
-    processBound = ../../test/suite/process-bound.txt;
-    manifest = ../../vuna.toml;
-    agents = ../../AGENTS.md;
-    readme = ../../README.md;
-    seedFiles = ../../nix/seed/files.txt;
-    seedRotation = ../../nix/seed/rotation.txt;
+    seed = at "seed";
+    compiler = at "packages/compiler";
+    compilerBase = at "packages/compiler-base";
+    ir = at "packages/ir";
+    targetOcaml = at "packages/target-ocaml";
+    targetNative = at "packages/target-native";
+    targetWasm = at "packages/target-wasm";
+    pluginWeb = at "packages/plugin-web";
+    dev = at "packages/dev";
+    base = at "packages/base";
+    obs = at "packages/obs";
+    pluginKit = at "packages/plugin-kit";
+    toolchain = at "packages/toolchain";
+    cli = at "packages/cli";
+    http = at "packages/http";
+    web = at "packages/web";
+    webCli = at "packages/web-cli";
+    test = at "test";
+    examples = at "examples";
+    docs = at "docs";
+    corpus = at "packages/compiler/test/corpus";
+    corpusBase = at "packages/base/test/corpus";
+    corpusCli = at "packages/cli/test/corpus";
+    corpusWebCli = at "packages/web-cli/test/corpus";
+    codegenCorpus = at "packages/compiler/test/corpus/codegen";
+    stepsCli = at "packages/cli/test/steps";
+    stepsCompiler = at "packages/compiler/test/steps";
+    stepsWebCli = at "packages/web-cli/test/steps";
+    processBound = at "test/suite/process-bound.txt";
+    manifest = at "vuna.toml";
+    agents = at "AGENTS.md";
+    readme = at "README.md";
+    seedFiles = at "nix/seed/files.txt";
+    seedRotation = at "nix/seed/rotation.txt";
   };
 
   workspace = [
@@ -90,28 +99,28 @@ let
     src.test
     src.examples
     # wasm 后端的执行宿主（跨后端 matrix 与 steps 通过 `$VUNA_SUITE_ROOT/wasm-host` 调用）。
-    ../../wasm-host
+    (at "wasm-host")
     # 83_vscode_grammar 的 keyword/soft-keyword 同源对拍需要这两份源文件
     # （steps 的 cwd 是 test/，路径走 $VUNA_SUITE_ROOT）。
-    ../../vscode/scripts
-    ../../vscode/syntaxes
+    (at "vscode/scripts")
+    (at "vscode/syntaxes")
   ];
 
   vscodeSrcs = [
-    ../../vscode/package.json
-    ../../vscode/package-lock.json
-    ../../vscode/tsconfig.json
-    ../../vscode/src
-    ../../vscode/scripts
-    ../../vscode/dist
-    ../../vscode/syntaxes
-    ../../vscode/language-configuration.json
-    ../../vscode/snippets
-    ../../vscode/README.md
-    ../../vscode/LICENSE
-    ../../vscode/.vscodeignore
-    ../../vscode/check.sh
-    ../../vscode/dev
+    (at "vscode/package.json")
+    (at "vscode/package-lock.json")
+    (at "vscode/tsconfig.json")
+    (at "vscode/src")
+    (at "vscode/scripts")
+    (at "vscode/dist")
+    (at "vscode/syntaxes")
+    (at "vscode/language-configuration.json")
+    (at "vscode/snippets")
+    (at "vscode/README.md")
+    (at "vscode/LICENSE")
+    (at "vscode/.vscodeignore")
+    (at "vscode/check.sh")
+    (at "vscode/dev")
   ];
 
   sourceOf =
@@ -153,7 +162,7 @@ let
         touch "$out/ok"
       '';
 
-  # 需要 vuna 二进制的 check：默认注入 $VUNA，其余环境按需追加。
+  # 需要 vuna 二进制的 check：默认注入 CLI + 插件目录（`VUNA_EXEC_PATH`），其余环境按需追加。
   vunaCheck =
     {
       name,
@@ -170,7 +179,10 @@ let
         nativeBuildInputs
         ;
       env = {
-        VUNA = "${vuna}/bin/vuna";
+        VUNA = "${automation.cli}/bin/vuna";
+        VUNA_EXEC_PATH = automation.execPath;
+        # 自动化没有产品捆绑包的 `<exe>/../share/vuna/wasm-host` 布局：显式给宿主路径。
+        VUNA_WASM_RUNNER = "${at "wasm-host/run.mjs"}";
       }
       // env;
     };
@@ -218,11 +230,11 @@ let
       src.web
       src.webCli
       src.manifest
-      ../../packages/compiler/test/corpus/run/12_fact.vuna
-      ../../packages/compiler/test/corpus/dt/01_id.vuna
-      ../../nix/seed/tcb-check.sh
-      ../../nix/seed/tcb-allowlist.sh
-      ../../nix/seed/forbidden.txt
+      (at "packages/compiler/test/corpus/run/12_fact.vuna")
+      (at "packages/compiler/test/corpus/dt/01_id.vuna")
+      (at "nix/seed/tcb-check.sh")
+      (at "nix/seed/tcb-allowlist.sh")
+      (at "nix/seed/forbidden.txt")
       src.seedFiles
       src.seedRotation
     ];
@@ -234,11 +246,11 @@ let
   };
 in
 {
-  # packages 同时暴露为 checks：`nix flake check` 会显式构建它们。
+  # 构建产物同时暴露为 checks：`nix flake check` 会显式构建它们。
+  # 产品捆绑包 `vuna` 不在这里：自动化不为它付费，只在用户安装时构建。
   inherit
-    vuna
     vuna-seed
-    vuna-compiler
+    vuna-compiler-ocaml
     ;
 
   inherit seed-selfhost;
@@ -313,7 +325,9 @@ in
     name = "vuna-wasm-browser";
     srcs = testTree;
     env = {
-      VUNA = "${vuna}/bin/vuna";
+      VUNA = "${automation.cli}/bin/vuna";
+      VUNA_EXEC_PATH = automation.execPath;
+      VUNA_WASM_RUNNER = "${at "wasm-host/run.mjs"}";
     };
     nativeBuildInputs = e2eTools;
     script = ./wasm-browser-smoke.sh;
@@ -337,8 +351,8 @@ in
     srcs = [
       src.codegenCorpus
       src.base
-      ../../nix/tools/metrics.sh
-      ../../nix/checks/data/codegen.baseline
+      (at "nix/tools/metrics.sh")
+      (at "nix/checks/data/codegen.baseline")
     ];
     script = ./vuna-metrics.sh;
   };
@@ -349,7 +363,7 @@ in
     name = "vuna-native-surface";
     srcs = [
       src.targetNative
-      ../../nix/checks/data/native-surface.baseline
+      (at "nix/checks/data/native-surface.baseline")
     ];
     nativeBuildInputs = [
       pkgs.gawk
@@ -364,7 +378,7 @@ in
     name = "vuna-native-artifact";
     srcs = [
       src.base
-      ../../nix/checks/data/native-artifact.sha
+      (at "nix/checks/data/native-artifact.sha")
     ];
     script = ./native-artifact.sh;
   };
@@ -388,15 +402,15 @@ in
     name = "vuna-native-ir-stability";
     srcs = workspace ++ [
       src.test
-      ../../wasm-host
-      ../../nix/tools/backend-check.sh
-      ../../nix/checks/native-ir-stability.sh
+      (at "wasm-host")
+      (at "nix/tools/backend-check.sh")
+      (at "nix/checks/native-ir-stability.sh")
     ];
     env = {
-      VUNA_ALT_NATIVE = "${vuna-native}/bin/vuna-native";
+      VUNA_ALT_NATIVE = "${vuna-compiler-native-with-native}/bin/vuna-compiler";
     };
     nativeBuildInputs = e2eTools ++ [
-      vuna-native
+      vuna-compiler-native-with-native
       pkgs.bash
       pkgs.coreutils
       pkgs.jq
@@ -429,15 +443,15 @@ in
       src.test
       src.examples
       src.manifest
-      ../../wasm-host
-      ../../nix/tools/backend-check.sh
-      ../../nix/checks/native-conformance-pr.sh
+      (at "wasm-host")
+      (at "nix/tools/backend-check.sh")
+      (at "nix/checks/native-conformance-pr.sh")
     ];
     env = {
-      VUNA_ALT_NATIVE = "${vuna-native}/bin/vuna-native";
+      VUNA_ALT_NATIVE = "${vuna-compiler-native-with-native}/bin/vuna-compiler";
     };
     nativeBuildInputs = e2eTools ++ [
-      vuna-native
+      vuna-compiler-native-with-native
       pkgs.bash
       pkgs.coreutils
       pkgs.jq
@@ -634,8 +648,8 @@ in
       src.docs
       src.agents
       src.readme
-      ../../nix/tools/context-budget.sh
-      ../../nix/checks/data/context.budget
+      (at "nix/tools/context-budget.sh")
+      (at "nix/checks/data/context.budget")
     ];
     script = ./context-budget.sh;
   };
@@ -661,11 +675,11 @@ in
       src.stepsCompiler
       src.stepsWebCli
       ./lib
-      ../../nix/checks/data/diag-coverage-allow.txt
-      ../../nix/checks/data/diag-coverage.min
-      ../../nix/checks/data/diag-unreachable.txt
-      ../../nix/checks/data/diag-located.allow
-      ../../nix/checks/data/diag-style-allow.txt
+      (at "nix/checks/data/diag-coverage-allow.txt")
+      (at "nix/checks/data/diag-coverage.min")
+      (at "nix/checks/data/diag-unreachable.txt")
+      (at "nix/checks/data/diag-located.allow")
+      (at "nix/checks/data/diag-style-allow.txt")
     ];
     nativeBuildInputs = [
       pkgs.findutils
@@ -696,15 +710,15 @@ in
       src.stepsCompiler
       src.stepsWebCli
       src.processBound
-      ../../test/suite.toml
-      ../../packages/compiler/test/suite.toml
-      ../../packages/base/test/suite.toml
-      ../../packages/cli/test/suite.toml
-      ../../packages/web-cli/test/suite.toml
+      (at "test/suite.toml")
+      (at "packages/compiler/test/suite.toml")
+      (at "packages/base/test/suite.toml")
+      (at "packages/cli/test/suite.toml")
+      (at "packages/web-cli/test/suite.toml")
       ./lib
-      ../../nix/checks/data/eff-boundary.allowlist
-      ../../nix/checks/data/steps-inproc.max
-      ../../nix/checks/data/store-domains.txt
+      (at "nix/checks/data/eff-boundary.allowlist")
+      (at "nix/checks/data/steps-inproc.max")
+      (at "nix/checks/data/store-domains.txt")
     ];
     nativeBuildInputs = [
       pkgs.gnugrep
@@ -781,8 +795,8 @@ in
   vuna-nix-fmt = mkCheck {
     name = "vuna-nix-fmt";
     srcs = [
-      ../../flake.nix
-      ../../nix
+      (at "flake.nix")
+      (at "nix")
     ];
     nativeBuildInputs = [ pkgs.nixfmt ];
     script = ./nix-fmt.sh;
