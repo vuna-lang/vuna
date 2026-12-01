@@ -71,6 +71,24 @@ PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行�
 
 **已量化否决的候选**（数据见 git 与 `_scratch` 探针，不要重复开题）：
 
+- **剩余字符串分派类型化（`irInlineArity`）与 `HashMap` 查找优化**：`#415/#418/#423`
+  之后按文本匹配的表只剩 `irInlineArity`（50 个名字 + 兜底）与 OCaml 后端的
+  `inlineText`。用 `_scratch/lookup-probe`（OCaml 后端，每项 10M–50M 次，`clockNow` 计时，
+  5 轮取中位）量：遍历基线 0.5 ns/op；`irInlineArity` **39 ns**、`irRtSymOfText`（214 臂）
+  30 ns、同构构造子分派 2 ns、`HashMap<String,Int>`（52 键）25 ns、`HashMap<Int,Int>`
+  （1024 密集键）12 ns、`HashMap<String,Int>`（4096 键）59 ns。调用量：`vuna dev ir dump
+  packages/compiler` 的 IR 有 36,250 个应用 / 8,912 个 `rtapp`；`flattenIntrinsicAppIn` /
+  `inlineArityMatchesIn` 对每个全局头应用各查 1–2 次，加 `Validate` 每个 `rtapp` 一次，
+  整包构建约 6–9×10⁴ 次 × 39 ns ≈ **2–3.5 ms**，对 `build-all` 8.7 s（wall）是 ≤0.04%；
+  `check` 路径不做 lowering，调用为 0。更有决定性的是调用点手里是 `Term` 的全局名
+  `String`：要「类型化」必须先 `irRtSymOfText`（30 ns）再分派（2 ns），合计 32 ns，与现状
+  39 ns 基本同级——微基准里的 2 ns 构造子分派在真实调用点拿不到。HashMap 侧，冷
+  `check packages/compiler`（空 store，`VUNA_OBS=3`）计数为 reduce 3.71e6 / conv 3.69e5 /
+  delta 3.17e4 / meta.solve 6.2e3 / zonk 1.68e4；命中表的主要是 delta 与元变量表，
+  上限 ~10⁵–10⁶ 次 × 12–25 ns，对冷 check 的 ≈12 s CPU（user+sys）是 ≤0.2%。结论：两项都不做；
+  `bench/programs/hashmap` 的 3.38× 是用户程序里的容器实现问题，另立目标，
+  不混进编译器热路径（[performance-hotspots.md](performance-hotspots.md) §1 记录容器形状与单次成本）。
+
 - **增量摘要 / 分片哈希（`sha256OfParts`）与编码分片合并**：采样里 iface 阶段仍剩
   `String.concat` ~6%，看起来像"整包载荷 concat 太贵"，但微基准（200 MB、`time` 外壳）证伪：
   `strConcatMany` 200 MB 只要 **0.02 s user**（原生 memcpy），`prehashOfString` 200 MB =
