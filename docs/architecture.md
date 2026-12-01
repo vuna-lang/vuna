@@ -288,9 +288,9 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 **何时该看这里**：改 `packages/compiler/` 后怀疑种子失效、要 rotate seed、改 Nix 构建图。
 
 ```text
-seed/ →（seed/build.sh + ocamlopt）→ vuna-seed →（build --no-compile --out s1 compiler；
-sh s1/build.sh）→ stage1 →（build --no-compile --out s2 compiler）→ diff -r s1 s2
- → vuna-compiler build . → .output/bin/vuna（同为逐模块输出）
+seed/ →（seed/build.sh + ocamlopt）→ vuna-seed →（pack --no-compile --out s1 compiler；
+sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff -r s1 s2
+ → vuna-compiler pack . → .output/bin/vuna（同为逐模块输出）
 ```
 
 产品侧不是一次整包构建：每个库包（含 `compiler` / `web-cli`）一个派生，接上直接依赖的
@@ -300,7 +300,7 @@ sh s1/build.sh）→ stage1 →（build --no-compile --out s2 compiler）→ dif
 位置做插件发现，所以是拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag`
 随每个插件安装（见 [cache.md](reference/cache.md)「编译器身份」）。
 
-命令 / 入口：`build --no-compile --out`（`compileToDir` → `dtSplitProjectParts` / `dtSplitProjectWithIfaces` →
+命令 / 入口：`pack --no-compile --out`（`compileToDir` → `dtSplitProjectParts` / `dtSplitProjectWithIfaces` →
 `generateDtSplitProgram`）、`nix/seed/rotate.sh`、`checks.seed-selfhost`。**硬不变量**：
 旧 seed 能编译新源码；rotation 按需（见 [bootstrap.md](reference/bootstrap.md)）；之后
 stage1 == stage2；seed 只含 compiler 包入口闭包。

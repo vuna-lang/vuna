@@ -182,7 +182,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | `Driver.Dt` | DT 路径 facade（供 `Compile` / `CompilerCli` / `Interp` / LSP 使用）：单一 `PackageContext` 加载形状；内存源码检查/洞目标、`dtMainKind`、`dtEvalExprInfo`；接口摘要路径的起始 Ec 组装（`depStartOf`）与接口/预置模块入口 | `dtCheck`、`dtCheckWithProgramParts`、`dtCheckPackageWithIfacesParts`、`dtSplitProjectParts`、`dtSplitProjectWithIfaces`、`CheckedPackage` |
 | `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按地址读 `<包状态>/iface/<addr>`（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖接口按地址逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；接口影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
 | `Driver.Graph` | 查询图节点表：`GraphNode`（key = 输入地址、kind = 源摘要/接口/pass、deps、cost）与 `ifaceNodesOf` / `graphLayers` / `graphStats`。当前接模块接口 / 源摘要 / 优化 pass 节点（`ifaceGraphOf` / `passNodesOf`），闭包外依赖保留 `ext:` 哨兵；`planLayers` 按依赖层输出 `NodeHit` / `NodeRecompute`（`isHit` 由调用方给，图本身不做 I/O），`planSummary` 给命中/重算计数；有效性仍由对象库回答。生产路径只接模块接口节点：pass 节点不执行、不落盘，IR pass 链仍走 `Passes.passSpan` | `ifaceNodesOf`、`graphLayers`、`graphStats` |
-| `Driver.CompilerCli` | 编译器自己的 CLI（`vuna-compiler`）；含受限进程执行入口 `runIn`；workspace check/build 单元、`build --package`、`version` | `runCompilerCli`、`compilerUsageLines`、`runIn` |
+| `Driver.CompilerCli` | 编译器自己的 CLI（`vuna-compiler`）；含受限进程执行入口 `runIn`；workspace check/build 单元、`pack --package`、`version` | `runCompilerCli`、`compilerUsageLines`、`runIn` |
 | `Driver.Target` | 非 OCaml 目标的后端驱动：检查 + lowering，把 `IrProgram` 编码后经临时文件交独立进程 `vuna-target-<t>`（`--ir` / `--out` / `--print` / `--diag`）；产物不缓存，每次启动插件；不 import 任何后端实现 | `compileBackend`、`dispatch` |
 
 `packages/compiler/vuna.toml` 的 `[export]` 列出全部 71 个模块（模块即公开面，没有内部模块；
@@ -362,7 +362,7 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
   `Vuna_runtime.ml` + 各源码模块 + `Main.ml`（**不生成 `.mli`**）。
 
 编译产物为 OCaml 源码后由 `ocamlopt` 编译链接：`vuna compile` 只产源码目录，由调用方执行
-生成的 `build.sh` 编译；`vuna build` 在 codegen 后直接执行 `build.sh`
+生成的 `build.sh` 编译；`vuna pack` 在 codegen 后直接执行 `build.sh`
 （`Driver.Split.buildScript`，flags `-g -w -a+39 -warn-error +39`），按直接依赖分层构建
 （层内并行）、每模块精确增量并链接出 `DIR/bin/<包名>`。
 
@@ -388,7 +388,7 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 3. `Main.ml`：entry decls 的 datas + defs + `main` 钩子（入口文件里的 `data` 也必须发进来）；
    首行是 `Printexc.record_backtrace` 序言，钩子在 `try` 内执行入口动作；
 4. `build.sh`：不在生成器内，由 `Driver.Compile.compileToDir` 用 `Driver.Split.buildScript`
-   写盘；`vuna build` 随后执行它。
+   写盘；`vuna pack` 随后执行它。
 
 `build.sh` 的内部只有一份单元表（`@` 分隔并行层，其余行 `单元 直接依赖...`，拓扑序），
 编译调用、stamp 与链接顺序都从它派生。干净构建（无 `.cmx`）在 `JOBS<=1` 时一次 `ocamlopt`
@@ -398,7 +398,7 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 （依赖在前）。依赖图是精确 DAG（没有「全序 open 链 / 文件顺序即依赖顺序」模型）。
 
 命令边界：`compile` 成功静默（不写 `build-meta.json`、不调 `ocamlopt`）；`build` 默认输出到
-`<PKG-DIR>/.output`（`--out DIR` 覆盖），codegen 后执行 `build.sh` 链接，`build --no-compile`
+`<PKG-DIR>/.output`（`--out DIR` 覆盖），codegen 后执行 `build.sh` 链接，`pack --no-compile`
 只产源码。workspace 根是多包时 `--out DIR` 落在 `DIR/<包名>`，最终二进制是
 `DIR/<包名>/bin/<包名>`（无 `--out` 时各成员仍写自己的 `<包目录>/.output`）。包根有
 `ffi/*.c` 时 `compileToDir` 会把 C 源复制到 `<OUTDIR>/ffi/` 并写进 `build.sh` 参与编译链接；
@@ -425,7 +425,7 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 codegen 健康由**固定夹具**度量：`packages/compiler/test/corpus/codegen/` 是冻结的包（data/多构造子、case、
 record、trait/instance/deriving、as-pattern、where/let 多 clause、List 结构递归、Int 相等、
 零参定义、动作/do、`prim_*` 的 `Eff` 包装、跨模块 split）。`checks.vuna-metrics` 用
-`vuna build --no-compile` 生成它，剔除 `B_d*.ml` / `Prelude.ml` / `Vuna_runtime.ml` 后，
+`vuna pack --no-compile` 生成它，剔除 `B_d*.ml` / `Prelude.ml` / `Vuna_runtime.ml` 后，
 用 `nix/tools/metrics.sh` 与 `nix/checks/data/codegen.baseline` 做**精确基线**比较
 （`<metric> =<expected>`，不等即失败）。
 

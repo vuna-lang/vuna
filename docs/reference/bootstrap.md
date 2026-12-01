@@ -10,19 +10,19 @@ seed/（提交入库的多文件 OCaml 信任锚点：**compiler 包**入口的�
   │  seed/build.sh + ocamlopt（ocamlopt -c 逐模块 + 链接）
   ▼
 vuna-seed（stage 0 编译器）
-  │  vuna-seed build --no-compile --out s1 compiler   （DT 逐模块 codegen：.ml + build.sh）
+  │  vuna-seed pack --no-compile --out s1 compiler   （DT 逐模块 codegen：.ml + build.sh）
   │  sh s1/build.sh ./vuna-stage1                     （ocamlopt 链接 stage 1）
   ▼
 stage 1 编译器
-  │  ./vuna-stage1 build --no-compile --out s2 compiler   （再生成一级文件集）
+  │  ./vuna-stage1 pack --no-compile --out s2 compiler   （再生成一级文件集）
   ▼
 s1 == s2（文件集合逐字节）即 fixed point
-  └ 另外：vuna-compiler build .   （同一种逐模块 codegen → .output/，
+  └ 另外：vuna-compiler pack .   （同一种逐模块 codegen → .output/，
                                   ──build.sh/ocamlopt──▶ .output/bin/vuna，产品 CLI）
 ```
 
 `nix/seed/rotate.sh` 用当前产品 CLI 生成临时种子后，也会用该种子构建出的编译器重新
-`build --no-compile --out` 并与种子 `diff -r`，同样要求逐字节一致后才替换 `seed/`。
+`pack --no-compile --out` 并与种子 `diff -r`，同样要求逐字节一致后才替换 `seed/`。
 
 seed 与 `compile` / `build` 的目录产物都由**同一个** DT split codegen 生成
 （`Driver.SplitGen.generateDtSplitProgram`，入口 `Driver.Dt.dtSplitProjectParts`（接口路径 `dtSplitProjectWithIfaces`）；输出模型是
@@ -109,7 +109,7 @@ git diff seed/                            # 确认变化可解释（文件集 + 
 git add seed/ nix/seed/files.txt nix/seed/rotation.txt && git commit
 ```
 
-`nix/seed/rotate.sh` 在临时目录完成全部生成与校验：`vuna build --no-compile --out
+`nix/seed/rotate.sh` 在临时目录完成全部生成与校验：`vuna pack --no-compile --out
 "$tmp/seed" compiler` → 按 `nix/seed/forbidden.txt` 断言 TCB → 用该种子构建并验证自生成
 fixed point → 全部通过后才替换 `seed/` 并写入 `nix/seed/rotation.txt`，因此中间失败不会破坏
 当前信任锚点。TCB 黑名单只有 `nix/seed/forbidden.txt` 一份（由 `nix/seed/tcb-check.sh` 断言），
@@ -123,7 +123,7 @@ fixed point → 全部通过后才替换 `seed/` 并写入 `nix/seed/rotation.tx
 ## 锚点演进（中远期）
 
 OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，用 native 后端的产物
-（`vuna build --no-compile --target native` 写出的 `.s` 文件集）承担下一段信任链；OCaml
+（`vuna pack --no-compile --target native` 写出的 `.s` 文件集）承担下一段信任链；OCaml
 后端在 native 自举稳定后可以作为远期退役目标。两者都不是当前行为，切换前必须先满足下面
 的前提，并把代价写清楚。
 
@@ -192,7 +192,7 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 
 ## 种子文件集（当前）
 
-`seed/` 由 `vuna build --no-compile --out <tmp>/seed compiler`（`nix/seed/rotate.sh` 在临时
+`seed/` 由 `vuna pack --no-compile --out <tmp>/seed compiler`（`nix/seed/rotate.sh` 在临时
 目录执行，校验通过后替换 `seed/`）产出，文件集按依赖序排列，`seed/build.sh` 的单元表
 列出全部编译单元。最终清单与数量以 `seed/` 实际内容与 `nix/seed/files.txt` 为准：
 

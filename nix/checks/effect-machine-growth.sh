@@ -12,7 +12,7 @@
 #     handler 的答案本身是 `Eff`（answer row）——每轮多一次派发。这条路径的退化只在
 #     native 上可见（OCaml 后端同一程序快两个数量级），所以单独在 native 上卡绝对上限。
 #
-# 口径：只测**运行**墙钟（`vuna build` 的编译时间不计），预热一次后取 best-of-N。
+# 口径：只测**运行**墙钟（`vuna pack` 的编译时间不计），预热一次后取 best-of-N。
 #
 # 判据：
 #   - frames：三档 100k/200k/400k，每档在 30s 内完成（`VUNA_EFFECT_GROWTH_TIMEOUT`），

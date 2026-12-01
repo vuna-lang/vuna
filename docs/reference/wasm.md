@@ -16,7 +16,7 @@
   `wasm-tools parse main.wat -o main.wasm` 汇编，再由 `wasm-opt`（binaryen）优化
   （两个工具的版本都由 Nix 固定）。
 - `vuna compile <ENTRY|PKG-DIR> <OUT> --target wasm` → `<OUT>/main.wat`。
-- `vuna build <PKG-DIR> --target wasm --out <OUT>`：写 `<OUT>/main.wat` + `<OUT>/build.sh`，
+- `vuna pack <PKG-DIR> --target wasm --out <OUT>`：写 `<OUT>/main.wat` + `<OUT>/build.sh`，
   并跑 `build.sh`（`wasm-tools parse` 汇编 → `wasm-opt` 优化）产出 `<OUT>/main.wasm`
   （工具缺失/失败即 exit 1，不静默留半成品）；`--no-compile` 只写 WAT + `build.sh`
   （脚本本身仍包含汇编与优化两步，需自己去跑）。
@@ -55,7 +55,7 @@
   直接失败（`Data segment operations require bulk memory`）。
 - `-g` 保留 name section，`node --cpu-prof` 仍能解析 `$f_*` 符号；去掉 `-g` 会让 binaryen
   剥掉所有 custom section。
-- `--wasm-opt N`（0..3，默认 3）：`0` 只汇编不优化；`build` 的用法文本
+- `--wasm-opt N`（0..3，默认 3）：`0` 只汇编不优化；`pack` 的用法文本
   （`compilerUsageLines`）与 CLI 的 flag 表同源。
 - **额外 pass 没有可测收益**：`--gufa`、`--closed-world`、`--type-ssa --type-refining-gufa`
   与单独 `-O3` 的读数在噪声内（12 个 benchmark × 5 次，差异 ≤3 ms，而 node 启动地板
@@ -428,7 +428,7 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 | `FsOp.Symlink` / `FsOp.FileMtime` / `FsOp.ReadFileRange` | 降级 | symlink 与 readFileRange trap；mtime 得 `Nothing` |
 | 网络宿主原语 / extern / FFI | 不支持 | 生成期拒绝（exit 1） |
 
-入口行的能力检查在构建期给出：`vuna build --target wasm -W` 显示
+入口行的能力检查在构建期给出：`vuna pack --target wasm -W` 显示
 `UN_TargetEffectUnavailable`，`--deny-warnings` 提升为失败（不留产物）。产物本身仍然
 生成——**声明了不可用效应但从不执行**的程序可以正常跑；执行到对应叶子时以
 `vuna: runtime error: wasm host operation is not implemented` 退出（exit 2），不返回

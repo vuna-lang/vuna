@@ -264,7 +264,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   包名跳过检查。
 - **零参顶层定义求值一次**：生成 `let v_x = body`；递归组里的零参非构造子 RHS 报
   `CG_RecursiveValueDefinition`。
-- **`main`**：`check` 不要求 `main`，`compile` / `build` 要求；`main` 可为
+- **`main`**：`check` 不要求 `main`，`compile` / `pack` 要求；`main` 可为
   `Int` / `Nat` / `String` / `Bool` 或 `Eff [] a`（`Eff` 是 `Base.Effect.Core` 的动作类型）。
   核心求值路径（`vuna test` 纯测试 / REPL）是纯核心求值，只展示 `Int` / `Nat` /
   `String` / `Bool`，任何 `main : Eff [] a` 一律明确报错。

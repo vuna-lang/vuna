@@ -144,7 +144,7 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
   注意构建里必须给可写的 `HOME` / `XDG_*`：浏览器崩溃上报器（crashpad）没有 database 目录会
   `SIGTRAP`。本地单跑一条产物：
   ```console
-  VUNA_PLAYWRIGHT=$(nix build --impure --no-link --print-out-paths \
+  VUNA_PLAYWRIGHT=$(nix pack --impure --no-link --print-out-paths \
     --expr 'let f = builtins.getFlake (toString ./.); in f.inputs.nixpkgs.legacyPackages.x86_64-linux.playwright')
   VUNA_CHROMIUM=$(nix build nixpkgs#playwright-driver.browsers-chromium --no-link --print-out-paths)/chromium-*/chrome-linux64/chrome
   VUNA_PLAYWRIGHT=$VUNA_PLAYWRIGHT VUNA_CHROMIUM=$VUNA_CHROMIUM \
@@ -220,7 +220,7 @@ runner 是 `nix run .#backend-check -- --compiler native`，四个 scope：
 | --- | --- |
 | `selfhost` | workspace 的每个成员包各跑一次 `check <member> --error-format json`：零 error 诊断且 exit 0。成员清单取根 `vuna.toml` 的 `members`；每个成员独立进程，默认串行（native 单包峰值 RSS 5–6 GiB；`VUNA_BACKEND_SELFHOST_JOBS` 可调大） |
 | `selfhost-stress` | 整仓单进程 `check . --error-format json`：**成本读数**。报错算失败；超时 / 无 json 记 skip，不阻塞（整仓单堆的形状见 [native-selfhost.md](native-selfhost.md) §4.1） |
-| `parity` | `corpus/pure_cross/*.vuna` 每个夹具在 `ocaml` / `wasm` / `native` 三个输出目标上 `build --target` + 宿主执行，输出与 `.out`（或仅 run 的 `.run.out`）逐字相等（与 suite 的 `pure-cross` 分类同源） |
+| `parity` | `corpus/pure_cross/*.vuna` 每个夹具在 `ocaml` / `wasm` / `native` 三个输出目标上 `pack --target` + 宿主执行，输出与 `.out`（或仅 run 的 `.run.out`）逐字相等（与 suite 的 `pure-cross` 分类同源） |
 | `corpus` | `test/corpus` 的每个夹具各一条断言：有 `*.diag.json`（目录夹具是 `expected.diag.json`）的比 `(severity, code, file, line, col)` 多重集（`file` 只比 basename）；其余有 `.out` / `.run.out` / `expected.out` 的要求零 error 诊断；无期望文件的不计入。工具链家族（`fmt` / `lint` / `fix` / `doc` / `cli` / `repl` / `search` / `lsp` / `codegen` / `cst`）的 `.out` 是工具输出、`packages` 是多包/workspace 语义，这两类跳过并计数 |
 
 `--scope all` = `selfhost,parity,corpus`（不含 `selfhost-stress`），默认 `selfhost,parity`
@@ -271,12 +271,12 @@ VUNA=$PWD/result-vuna/bin/vuna VUNA_SEED=$PWD/result-seed/bin/vuna-seed \
 ```
 
 **`result*` 可能过期**：out-link 只是手工指到某次构建，源码 / seed 变了不会自动更新。需要
-确定的产物路径时用 `nix build --print-out-paths --no-link .#vuna`（不建软链），或先重建对应的
+确定的产物路径时用 `nix pack --print-out-paths --no-link .#vuna`（不建软链），或先重建对应的
 `nix build ... --out-link`（见下方「Nix 命令与本地开发」）。
 
 `devShells.default` = `ocaml`/`ocamlopt` + `vuna-seed`；`devShells.ocaml` 只有工具链，种子
 重建或损坏时用它。stage 1 的 `vuna` 不进任何 devShell，避免种子失效时连 shell 都进不去；
-`VUNA_SEED` 只需要一个能 `build --no-compile --out`（或 `compile`）的编译器。
+`VUNA_SEED` 只需要一个能 `pack --no-compile --out`（或 `compile`）的编译器。
 
 ## 性能基准（手动）
 

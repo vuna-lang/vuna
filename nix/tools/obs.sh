@@ -103,7 +103,7 @@ case "$mode" in
     if [ -z "$bins" ]; then
       # `--no-compile` 只产出检查产物（无可执行文件）：退化成检查产物里的 `#line` 指令。
       mls=$(find "$outdir" -maxdepth 1 -name '*.ml' -type f | head -20)
-      [ -n "$mls" ] || { echo "obs: no executable or .ml under $outdir (run 'vuna build' first)" >&2; exit 2; }
+      [ -n "$mls" ] || { echo "obs: no executable or .ml under $outdir (run 'vuna pack' first)" >&2; exit 2; }
       grep -hE '^# [0-9]+ "' $mls | head -20
       echo "obs: no executable found; showing #line directives instead (build without --no-compile for DWARF)"
       exit 0

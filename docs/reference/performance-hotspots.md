@@ -44,7 +44,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    同包干净模块（`cmAddr` 上已有接口）现在记录原样复用、只编码脏模块：单模块增量
    `compute` 410 → 53 ms、`write` 366 → 26 ms（68 个模块里 67 个干净）。自举 / CI 的每级
    一次性对象库里接口写完之后不会再被读，`VUNA_IFACE_WRITE=0` 直接跳过：冷
-   `build --no-compile packages/compiler` user 4.49–4.54 s → 3.70–3.74 s。接口哈希的
+   `pack --no-compile packages/compiler` user 4.49–4.54 s → 3.70–3.74 s。接口哈希的
    「排序规范化」已改为混合归并（O(d log d)），单模块数千项时不再二次退化
    （[performance.md](performance.md) §5.2 的 8000 档 3116 → 1067 ms）。
 2. **load/parse 前缀 ~4.0 s（冷 store，含 iface 摘要读取）**：`check packages/compiler` 的闭包要
@@ -52,7 +52,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    下可单独归因：冷 `check packages/compiler` = `vuna.parse.lex` 335 次 / **212 ms** +
    `vuna.parse.syntax` 335 次 / **105 ms**（≈0.32 s，见 [performance.md](performance.md) §6.1）。剩下的前缀耗时在 iface
    摘要、地址计算与 flatten，不在词法/语法。
-3. **冷 build 的 elab bodies**：`build --package vuna .` 的 6159 def 约 3.1 s
+3. **冷 build 的 elab bodies**：`pack --package vuna .` 的 6159 def 约 3.1 s
    （`VUNA_LOG=debug` 口径），集中在 `conv`/`force`/`infer` 的项重算与分配
    （`Term/Impl`、`Core/Eval|Conv`）。每 def 的定义值记忆化已否决（安全前置检查比命中收益
    更贵，A/B -2~3%）；更深的共享需要参数相关记忆化，未做。
@@ -63,7 +63,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    数据族判定走 `LwEnv.lwDataTbl`（按名 O(1)），不再对全部运行时族线性扫（采样为
    ~52 万次判定：`renderTyGlobal` 37 万、`annotHeadTy` 5.6 万、`annotCalleeTy` 4.6 万、
    `annotGlobalTy` 2 万、字段渲染 2.1 万；lowering 588 → 514 ms）。   同机 A/B（空 store、同窗口交替，取最小，基线 = 本轮改动前的主干二进制）：
-   冷 `build --no-compile packages/compiler` user **4.49–4.54 s → 3.70–3.74 s**（含
+   冷 `pack --no-compile packages/compiler` user **4.49–4.54 s → 3.70–3.74 s**（含
    `VUNA_IFACE_WRITE=0`）；接口缓存开启的单模块增量构建 user **4.27–4.36 s → 3.88–3.93 s**
    （接口 compute/write 见第 1 条）。`groupRuntimeDefs` 已表化，`dtDefLocTable` 的右嵌套
    `++` 已改 `strConcatMany`。
@@ -154,7 +154,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    **19.8 s → 10.8 s（-45%）**、`collectSigs-done` 2 → 1、`iface-write=118/118`；冷 `check .`
    CPU **55.3 s → 39.3 s**（wall 22.8 s → 16.5 s）。处置：两个模块搬进 cli 包
    （`Vuna.Cli.IrDump` / `Vuna.Cli.IrRender`，seed 不变），门禁 `checks.vuna-single-pass`。
-   注：`build` 不走这条 lib 补做路径，读数不变（`build . --no-compile` 仍 ~41 s）。
+   注：`build` 不走这条 lib 补做路径，读数不变（`pack . --no-compile` 仍 ~41 s）。
 10. **workspace 成员一次全起 ⇒ 依赖包被重复精化（已修）**：`check .` 的成员子进程过去同时
     spawn，`cli` 成员的 `depIfacesOf` 缺兄弟包（`vuna-http` 等）接口 ⇒ `cache-path=full`，
     把 compiler 闭包又精化一遍（`bodies-done defs=10744` = compiler 7157 + cli 3587）。

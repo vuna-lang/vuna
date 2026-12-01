@@ -9,7 +9,7 @@
 ## 1. 现状读数
 
 `nix build .#vuna` 产物，16 核开发机，单次冷启动、机器空闲口径（同一时刻只跑一个测量
-进程；`vuna build` 读数**包含** `build.sh` 按直接依赖分层的层内并行，`check` / `compile`
+进程；`vuna pack` 读数**包含** `build.sh` 按直接依赖分层的层内并行，`check` / `compile`
 读数不含编译并行——workspace check 的成员并行见下文；读数随机器与版本变化）。
 
 下表是**热状态** 口径（工作树包内 `.vuna` 已预热，即日常迭代实际感知的耗时）；**空
@@ -21,8 +21,8 @@
 | `check packages/base` | ~19 ms |
 | `check packages/compiler` | ~36 ms |
 | `check .` | ~58 ms（workspace 检查所有成员） |
-| `build --no-compile`（workspace） | ~5.2 s |
-| `build .`（含链接） | ~7 s（其中 ocamlopt/链接 ~28 s CPU，16 路并行） |
+| `pack --no-compile`（workspace） | ~5.2 s |
+| `pack .`（含链接） | ~7 s（其中 ocamlopt/链接 ~28 s CPU，16 路并行） |
 | `fmt --check`（各包 + examples） | ~1.4 s |
 | `map`（整仓索引每次重建） | 2.9–3.2 s（索引按包分块并行；12 核） |
 | `lint`（workspace，365 文件） | ~1.8–2.0 s（8 worker；无结果缓存） |
@@ -196,7 +196,7 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 | `check packages/base` | ~0.40 s | ~0.40 s | ~19 ms |
 | `check packages/compiler` | **21.6–23.6 s** | **11.4–13.4 s** | ~51 ms |
 | `check .` | 冷 21.8 s → 0.23 s（两段收敛） | 同左 | 58 ms |
-| `build --no-compile compiler` | ~12–28 s（见下） | ~13 s | ~150 ms |
+| `pack --no-compile compiler` | ~12–28 s（见下） | ~13 s | ~150 ms |
 
 空 store 复核（导出面判据 + 去两处死扫描 + 阶段探针）：同机空 store 冷
 `check packages/compiler` 13.0–14.2 s、热 47 ms；`collectSigs-done` = 1、`iface-write=107/107`、
@@ -209,7 +209,7 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 冷 `check packages/compiler` 降到 ~12 s；后又修了同一类的第二处（`IrDump` / `Ir.Render`
 搬进 cli 包），当前 ~10.8 s，门禁 `checks.vuna-single-pass`。
 
-冷 `build --no-compile compiler` 的墙钟**极不稳定**（同机同源码实测 12.5–38.1 s：按直接依赖
+冷 `pack --no-compile compiler` 的墙钟**极不稳定**（同机同源码实测 12.5–38.1 s：按直接依赖
 分层并行，且 `TMPDIR` 里的临时候选产物会让同一 `--out` 的第二次调用假快）：只报 user+sys，或同时报 loadavg。
 
 ### 重复工作与按名线性扫表（已消除）
@@ -240,7 +240,7 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 
 ```console
 VUNA_OBS=2 VUNA_OBS_DIR=$PWD/trace vuna check packages/compiler      # 阶段跨度 + 逐定义
-VUNA_OBS=3 vuna build --no-compile --out OUT compiler       # + CPU/内存采样
+VUNA_OBS=3 vuna pack --no-compile --out OUT compiler       # + CPU/内存采样
 vuna dev obs summarize trace/vuna-*.jsonl                       # 阶段自用/总用时表
 vuna dev obs run --level 2 -- vuna check packages/compiler                # 一步到位
 vuna dev obs convert --to folded --out f.folded trace/*.jsonl   # 火焰图
@@ -337,7 +337,7 @@ O(n²) 已去掉（§1）。门槛脚本的上限已提到 N=8000，因此这一
 
 ### 5.4 效应机器深度（handler 帧 / answer row 的运行墙钟）
 
-两个探针，分别对应两条会被「活续延数」拖垮的路径。口径一致：`vuna build --target …`
+两个探针，分别对应两条会被「活续延数」拖垮的路径。口径一致：`vuna pack --target …`
 生成产物（**编译时间不计**），一次预热后 best-of-N 只测运行。
 
 **`frames`（OCaml）**：每层装一个 handler、内层返回后在本层非尾 `perform`

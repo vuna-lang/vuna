@@ -13,7 +13,7 @@
 编译产生的模块接口不再进对象库，按包落在 `<pkg>/.vuna/iface/<模块接口地址>`（见下）。
 
 `views/`、`check-outcome`、`tool-context`、`target-out`、`module-header`、`units`、`blobs`、
-`splitptr` 都已删除。默认 `vuna build` 直接写 `<pkg>/.output`；effect 测试与 REPL 动作在
+`splitptr` 都已删除。默认 `vuna pack` 直接写 `<pkg>/.output`；effect 测试与 REPL 动作在
 私有临时目录编译运行；LSP/REPL 的 `ToolContext` 只在内存保留。
 
 ## 存储布局
@@ -67,7 +67,7 @@
   按名排序）+ 依赖身份摘要（源码闭包 + manifest）+ `vuna-compiler-id 1`（`Fingerprint.compilerIdOf`）；
 - 其他包的身份 = 构建它的编译器的身份（继承）。
 
-`vuna build` / `vuna compile` 把身份写进产物目录的 `build-id`（与 `build.sh` 同级）；
+`vuna pack` / `vuna compile` 把身份写进产物目录的 `build-id`（与 `build.sh` 同级）；
 `build-meta.json` 的 `compiler` 段记录的是**二进制身份** `cache-tag`（不是 `vunaVersion`），
 所以同版本不同二进制不会命中旧产物。
 `nix/build/packages.nix` 装到 `$out/build-id`；`seed/build-id` 由 rotation 一起生成、随信任锚点
@@ -185,7 +185,7 @@
 `VUNA_LOG=debug` 打开。
 
 结构化观测里递归构建发 `vuna.iface.dep-build` 标记。`vuna check --explain` /
-`vuna build --explain` 逐模块打印 `explain <包> <模块> hit|stale:<原因>`
+`vuna pack --explain` 逐模块打印 `explain <包> <模块> hit|stale:<原因>`
 （`no-iface` / `reexport-dirty`）。
 
 **结构化观测**（`VUNA_OBS>=1`）走另一条通道：`Driver/Compile` 与 `Driver/Dt` 的阶段跨度
