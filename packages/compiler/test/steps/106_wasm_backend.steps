@@ -5,6 +5,9 @@
 # `109_backend_parity.steps` 对拍三端；这里只保留 wasm 特有的机制性用例：产物形状、
 # WAT 确定性 + 行宽、`elem declare`、trap、拒绝面与 `--target` 校验。依赖 PATH 里的
 # wasm-tools / node（devShell 与 e2e 的 nativeBuildInputs 已提供）。
+# requires: wasm-tools
+# requires: wasm-opt
+# requires: node
 
 # 0) 工具链探针：缺工具时明确失败，而不是让后续步报 127。
 run: command -v wasm-tools
