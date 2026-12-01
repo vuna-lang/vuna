@@ -69,4 +69,5 @@ mkProject imports =
     "p"
     []
     "main"
+    ""
     emptyFixityFacts

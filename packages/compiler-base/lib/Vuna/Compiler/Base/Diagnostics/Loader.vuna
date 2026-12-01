@@ -98,7 +98,7 @@ ldAll =
     LdEntry
       (ldCode (ModuleHeaderInEntryFile ""))
       (ldTemplate (ModuleHeaderInEntryFile ""))
-      "入口文件不允许模块头",
+      "入口文件不允许这种模块头",
     LdEntry
       (ldCode (ModuleHeaderInEntrySource ""))
       (ldTemplate (ModuleHeaderInEntrySource ""))

@@ -569,7 +569,7 @@ resolveDottedExpr modules label prefix ns imports scope name sp =
                 Just e => OkC e
                 Nothing =>
                   if HashMap.member head ns.nsValueSet then
-                    OkC (foldFieldChain (EVar (mangle prefix head) sp) rest sp)
+                    OkC (foldFieldChain (EVar (mangleEntryValue prefix head) sp) rest sp)
                   else if isBuiltinName head then
                     OkC (foldFieldChain (EVar head sp) rest sp)
                   else if startsUpperName head then
@@ -690,7 +690,7 @@ resolveGlobal modules label prefix ns imports scope name =
   if memName name scope then
     OkC name
   else if HashMap.member name ns.nsValueSet then
-    OkC (mangle prefix name)
+    OkC (mangleEntryValue prefix name)
   else
     case localCtorTargets prefix ns name of
       t :: rest => Vuna.Compiler.Base.Common.bind (ctorCandidates modules prefix ns imports name) (\cands => OkC (pickCtorOrOver name cands))
@@ -790,6 +790,18 @@ checkTopName label name =
 resolveTopName : String -> String -> String -> Check String
 resolveTopName label prefix name =
   Vuna.Compiler.Base.Common.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
+
+-- | 入口模块的顶层**值**名：`main` 是程序入口绑定，不进模块命名空间（保持裸名），
+-- 其余名字按入口模块名 mangle。模块里的 `main` 是普通名字，不受影响。
+mangleEntryValue : String -> String -> String
+mangleEntryValue prefix name =
+  if prefix == entryModuleName && name == "main" then name else mangle prefix name
+
+resolveTopValueName : String -> String -> String -> Check String
+resolveTopValueName label prefix name =
+  Vuna.Compiler.Base.Common.bind
+    (checkTopName label name)
+    (\_ => OkC (mangleEntryValue prefix name))
 
 resolvePattern : Int -> List Module -> String -> String -> Namespaces -> List Import -> Pat -> Check (Pat, List String)
 resolvePattern fuel modules label prefix ns imports pat =
@@ -1457,20 +1469,20 @@ resolveDecl modules label prefix ns imports d =
         (\ctx2 => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports head) (\head2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveInstanceMethod modules label prefix ns imports) methods) (\ms => OkC (DInstance ctx2 head2 ms sp))))
     DSig name ctx ty sp =>
       Vuna.Compiler.Base.Common.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopName label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctx) (\ctx2 => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig n ctx2 ty2 sp))))
     -- axiom 与签名一样解析类型表达式；名字按顶层名 mangle。
     DAxiom name ty sp =>
       Vuna.Compiler.Base.Common.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopName label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 sp)))
     DExtern name cName ty sp =>
       Vuna.Compiler.Base.Common.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopName label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DExtern n cName ty2 sp)))
     DFun name pats body sp =>
       Vuna.Compiler.Base.Common.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopName label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vuna.Compiler.Base.Common.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 
 resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> Field -> Check Field
@@ -1547,15 +1559,21 @@ scopeNamesOf n ((k, v) :: rest) = if k == n then v else scopeNamesOf n rest
 resolveDeclWithImplicitScopes : List (String, List String) -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDeclWithImplicitScopes scopes modules label prefix ns imports (DFun name pats body sp) =
   Vuna.Compiler.Base.Common.bind
-    (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopName label prefix name))
+    (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
     (\n => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vuna.Compiler.Base.Common.bind (resolveExpr resolveFuelBound modules label prefix ns imports (append (concatMap secondOf parts) (scopeNamesOf name scopes)) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 resolveDeclWithImplicitScopes scopes modules label prefix ns imports d =
   resolveDecl modules label prefix ns imports d
 
 -- entry 文件的构造子也按族限定（`Data.Ctor`），同名构造子互不覆盖。
-export resolveEntry : Bool -> List Module -> String -> List Import -> List Decl -> Check (List Decl)
-resolveEntry release modules entryPkg imports decls =
-  resolveProgram modules "<entry>" "" (namespacesOfWith release modules decls imports) imports decls
+export resolveEntry : Bool -> List Module -> String -> String -> List Import -> List Decl -> Check (List Decl)
+resolveEntry release modules entryPkg entryModule imports decls =
+  resolveProgram
+    modules
+    "<entry>"
+    entryModule
+    (namespacesOfWith release modules decls imports)
+    imports
+    decls
 
 resolveModules : Bool -> List Module -> Check (List Decl)
 resolveModules release [] = OkC []

@@ -335,10 +335,14 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   （显式 `import` 仍可用）；
 - 模块按可用根查找；同名模块出现在多个根时是硬错误（不静默覆盖）；
 - 路径段必须匹配 `[A-Z][A-Za-z0-9_]*`，路径 / 文件名与模块名**精确一致**，没有大小写映射；
-- 入口文件可以在模块根外（如 `app/Main.vuna`），它本身不是模块，不能写模块头；目录入口
+- 入口文件按路径得到模块名：包入口固定是 `app/Main.vuna` ⇒ 模块 `Main`
+  （`module Main where` 可写、名字必须匹配；带导出面 / 重导出 / opacity 的头仍报
+  `LD_ModuleHeaderInEntryFile`）。入口**不属于模块图**：不能被 import、不写接口、不参与
+  `[layers]`；顶层名 mangle 成 `Main.*`，但 `main` 是程序入口绑定，保持裸名。其它文件入口
+  （ad-hoc 单文件、`compile <file>`）没有模块名，等价匿名入口。目录入口
   （`check/build <dir>`）只认该目录自己的 `vuna.toml`，**不向上找**；
 - 包模式下模块根由 `vuna.toml` 解析：本包 `lib/` + 依赖包 `lib/`（按依赖 DAG 排序，
-  跨包只看得见依赖包 `[export]` 里的模块）；`app/` 是纯入口目录，不是模块根；
+  跨包只看得见依赖包 `[export]` 里的模块）；`app/` 是入口目录，不是模块根；
   包内每个模块（入口文件除外）**自动导入 `Prelude`**（依赖包 `base` 的顶层模块；包 manifest
   设 `implicit-prelude = false` 时关闭本包全部模块的注入，入口文件同样关闭），
   显式 `import Prelude` 时不重复注入，Prelude 自身不注入；
@@ -409,8 +413,8 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   导出不算歧义，例如原模块与它的门面重导出）；写全名或 alias 即可消歧；import 只提供
   目标模块**导出集**中的名字（模块头导出列表或逐定义 `export`）；
 - **构造子身份是「数据类型 + 构造子」**：data 构造子的 canonical 名是
-  `Module.Data.Ctor`（entry 文件里是 `Data.Ctor`），record / trait 保持
-  `Module.Name`。因此不同数据类型可以有同名构造子（`List.Nil` 与 `Vec.Nil`）；
+  `Module.Data.Ctor`（包入口是 `Main.Data.Ctor`，匿名 ad-hoc 入口是 `Data.Ctor`），
+  record / trait 保持 `Module.Name`。因此不同数据类型可以有同名构造子（`List.Nil` 与 `Vec.Nil`）；
   codegen 按族限定生成 OCaml 名，诊断显示族短名（`Vec.Nil`）。
 - **构造子名重载**：裸构造子名在解析期收集候选（本模块 data/record 构造子 + 所有
   open import 的 data/record 构造子），多于一个候选时不立即报歧义，而是交给精化器按

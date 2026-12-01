@@ -120,8 +120,9 @@ Content-Length: <字节数>\r\n
 
 ### 诊断的来源与边界
 
-- **走与 CLI 相同的包上下文**（`Pkg.contextForFile`）：有 `module` 头的文件用
-  `Loader.loadModuleSource`（模块按库模块加载），无头的入口文件用 `loadProjectSource`；
+- **走与 CLI 相同的包上下文**（`Pkg.contextForFile`）：包入口路径
+  （`<pkg>/app/Main.vuna`）按入口加载（即使写了 `module Main where`），其它有 `module` 头的
+  文件用 `Loader.loadModuleSource`（模块按库模块加载），无头文件用 `loadProjectSource`；
   随后 `Dt.dtCheckSourceIncremental`（会话/接口可用时）或 `Dt.dtCheckSourceChecked`
   做精化与 codegen 检查。**含 `import` 的文件同样做类型检查**。
 - **push / pull 按客户端能力二选一**：`initialize` 里客户端声明

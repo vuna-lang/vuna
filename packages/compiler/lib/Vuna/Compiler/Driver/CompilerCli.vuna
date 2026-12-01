@@ -13,6 +13,7 @@ module Vuna.Compiler.Driver.CompilerCli where
 -- （`Pair Int CliOpts`）。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Base.Diagnostics.Sink
 import Vuna.Compiler.Base.Diagnostics.Warning
@@ -1330,19 +1331,10 @@ checkFileEntry path o =
 -- 带 `module` 头、且**不是**当前包入口的文件按库模块检查。包入口保持入口语义
 -- （它的 module 头仍报 `LD_ModuleHeaderInEntryFile`，与包级 check 一致）；无头文件走入口。
 isModuleFileEntry : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r Bool
+-- 包入口按路径约定判定（`<pkg>/app/Main.vuna`）：即使写了 `module Main where` 也走
+-- 入口语义；其它带头的文件按库模块检查。
 isModuleFileEntry ctx path =
-  do
-    pkgEntry <- isPackageEntryPath ctx path
-    if pkgEntry then pure False else dtFileHasModuleHeader path
-
-isPackageEntryPath : Member nEnv EnvOp r => PackageContext -> String -> Eff r Bool
-isPackageEntryPath ctx path =
-  case contextPackageOf ctx of
-    Nothing => pure False
-    Just pkg =>
-      do
-        abs <- absolutePath path
-        pure (stripDotSlash abs == stripDotSlash (packageEntry pkg))
+  if isEntryModulePath path then pure False else dtFileHasModuleHeader path
 
 -- | 单文件 check 的 warning 收尾：`--fix` 时仍显示剩余 warning。
 finishFileWarnings : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)

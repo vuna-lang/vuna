@@ -57,10 +57,10 @@
     OCaml，**逐模块**写到 OUTDIR（`Vuna_runtime.ml` + `Vuna_deflocs.ml` + 各模块 +
     `Main.ml` + `build.sh`），成功静默；OUTDIR 必填；
   - `vuna check (<file.vuna> | <package-dir>)`：类型检查（不生成代码）；目录是 workspace
-    根时**逐个检查所有成员**（成员错误不再被根 check 忽略）；文件带 `module` 头时按包上下文
-    做**单库模块检查**（与编辑器打开该文件同一条链，告警只报本文件；包入口 `app/Main.vuna`
-    仍按入口报 `LD_ModuleHeaderInEntryFile`），无头时按入口文件检查（`--continue-on-error`
-    的恢复只支持入口）；
+    根时**逐个检查所有成员**（成员错误不再被根 check 忽略）；包入口（路径
+    `<pkg>/app/Main.vuna`）按入口检查（`module Main where` 可写、必须匹配）；其它带
+    `module` 头的文件按包上下文做**单库模块检查**（与编辑器打开该文件同一条链，告警只报
+    本文件），无头时按入口文件检查（`--continue-on-error` 的恢复只支持入口）；
   - `vuna build (<file.vuna> | <package-dir>)`：构建包的 **Core 库**（检查 + 写
     `<pkg>/.vuna/iface` 与 `<pkg>/.vuna/core`），不跑 codegen / 链接；库包与可执行包都可用；
   - `vuna pack [--no-compile] [--out DIR] [--package NAME] [PKG-DIR]`：默认输出到
@@ -228,7 +228,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
   `t` 落在 `L` 自己的子树，或落在 `closure(L.uses)` 中某个层的子树。
 - **未写的层不约束**；不存在恒允许的特殊层。
 - **依赖包的模块恒放行**：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
-- 只看**直接 import 边**；入口文件（`app/Main.vuna`）没有模块名，不参与检查。
+- 只看**直接 import 边**；入口（`app/Main.vuna`）不进 `modules` 图，不参与检查。
 - 错误：manifest 侧 `PKG_LayerInvalidName`（层名不是合法模块前缀）、
   `PKG_LayerInvalidTarget`（值里的层名不是合法模块前缀）、`PKG_LayerKeyMustBeQuoted`、
   `PKG_LayerCycle`（层依赖成环）；import 越层报 `LD_LayerViolation`

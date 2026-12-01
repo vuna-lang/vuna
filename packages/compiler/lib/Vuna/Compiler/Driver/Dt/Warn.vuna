@@ -68,11 +68,11 @@ warnUnusedDefsTbl keep (d :: rest) usedTbl =
 ownModuleNamesOf : String -> List Module -> List String
 ownModuleNamesOf pkg mods = map moduleNameOf (filter (\m => modulePackageOf m == pkg) mods)
 
--- | 属于本包的定义：模块前缀在本包模块表里，或入口声明（前缀为空）。
+-- | 属于本包的定义：模块前缀在本包模块表里，或入口声明（`Main.` 前缀 / 匿名裸名）。
 packageDefsOf : String -> List Module -> List DtDef -> List DtDef
 packageDefsOf pkg mods defs =
   let
-    own = "" :: ownModuleNamesOf pkg mods
+    own = entryModuleName :: "" :: ownModuleNamesOf pkg mods
   in filter (\d => memName (prefixOfName (dtDefName d)) own) defs
 
 -- | 本包 `[export]` 的模块面；`Nothing` = 没有导出表（等于全部模块对外）。
