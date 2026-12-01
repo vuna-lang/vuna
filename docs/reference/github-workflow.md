@@ -164,6 +164,10 @@ Priority 字段不在标签表里。
 issue 可选：PR-only 改动加 `no-issue` 标签即可；需要关联时在描述里写 `Closes #N` 或
 `Refs #N`（`gates / run` 检查）。文档里的 issue 引用写 `gh#N`，不写裸 `#N`。
 
+开 PR 用 `nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]`：它校验副
+worktree / 线性历史 / WIP，push 后建 PR 并 arm auto-merge，默认守候到合并或需要人工
+处理的状态；`--no-wait` 只开到 PR。单独守候已有 PR 用 `nix/tools/pr.sh wait [<pr|branch>]`。
+
 `pr-triage` 在 PR 打开/更新时自动：
 
 - 从标题的 Conventional Commits 前缀同步 `type:*`（标题缺失时用关联 issue 的 issue type）；
@@ -265,17 +269,19 @@ arm、盯队列由 orchestrator 做**。作者已结束或 worktree 已 teardown
 队列状态用 helper 查看（`gh` CLI 没有队列子命令，底层是 GraphQL）：
 
 ```console
+nix/tools/pr.sh wait [<n|branch>] [timeout] [interval]
 nix/tools/merge-queue.sh status
-nix/tools/merge-queue.sh wait <n> [timeout] [interval]
 nix/tools/merge-queue.sh dequeue <n>
 nix/tools/merge-queue.sh sweep [--dry-run]
 ```
 
-`wait` 只读轮询（默认 10 秒），**遇到无法自行推进的状态立即退出**，后台会话才不会
+`wait`（`pr.sh wait` 与 `merge-queue.sh wait` 是同一个实现，省略目标 = 当前分支）只读轮询
+（默认 10 秒），**遇到无法自行推进的状态立即退出**，后台会话才不会
 永久挂住：`0` 已合并、`1` 关闭未合并、`2` 冲突、`3` 检查失败、`4` changes requested、
 `5` 被移出合并队列、`6` draft、`7` 未 arm（宽限期 60 秒，`PR_WATCH_ARM_GRACE` 可调）、
 `8` 带 `blocked`/`needs-info`/`wontfix` 标签、`124` 超时。`BEHIND` 与 pending checks
-继续等；脚本不 rebase、不改分支。后台守候 PR 用它，不要另写 `sleep` 循环。
+继续等；脚本不 rebase、不改分支，退出码 `3` 会带上失败的 check 名，`2` 给出解冲突命令；
+被取消 / 跳过的检查视为等待重跑。后台守候 PR 用它，不要另写 `sleep` 循环。
 
 需要 hold 时加 `blocked` / `needs-info` 或转 draft；只 `--disable-auto` 不会把已经在队列里的
 PR 拿掉。手动 `gh pr merge --rebase` 只用于 break-glass。
@@ -323,6 +329,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 nix/tools/issue.sh show <n>
 gh pr view <n> --json autoMergeRequest,labels,isDraft
 gh pr checks <n>
+nix/tools/pr.sh wait <n>
 nix/tools/merge-queue.sh status
 ```
 

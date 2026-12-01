@@ -2,7 +2,7 @@
 
 本文覆盖 DT 路径的**工具链**：洞目标显示、LSP server、`vuna doc`、`vuna fmt`，以及
 `vuna run` / REPL 的命令语义、诊断错误码与 CLI 退出码；开发循环见 §0，仓库协作脚本
-（`merge-queue.sh`）见 §9。命令面（命令树、
+（`pr.sh` / `merge-queue.sh`）见 §9。命令面（命令树、
 flag 词汇、帮助与建议、退出码总表、`vuna dev` 边界）见 [cli.md](cli.md)。
 语言语义见 [language.md](language.md) / [type-system.md](type-system.md)，实现边界见
 [core.md](core.md)，模块与 TCB 边界见 [architecture.md](../architecture.md)。
@@ -498,10 +498,33 @@ dedent，开引号后的首个换行由 lexer 丢弃、渲染时按需补回）�
 | `vuna dev obs symbols [--out FILE] [OUTDIR]` | 从 split 产物的 `#line` 指令抽 `vuna-symbols.json`（OCaml 符号 → `.vuna` 位置） |
 | `vuna dev obs serve --cdp ADDR [--allow-slow] [TRACE...]` | CDP Profiler 子集（自带 HTTP 发现端点 + WebSocket 传输，经中立库 `vuna-http`；串行 accept，连接间空闲即退出；**离线**：`Profiler.stop` 由 TRACE 的 cpu 采样换算，非 live 采样；退出码 0/1/2） |
 
-## 9. 仓库协作脚本（`merge-queue.sh`）
+## 9. 仓库协作脚本（`pr.sh` / `merge-queue.sh`）
 
-`gh` 没有合并队列子命令，也没有查看队列位置的命令；仓库脚本把这两类远端操作封装起来。
+`gh` 没有合并队列子命令，也没有查看队列位置的命令；仓库脚本把开 PR 与队列操作封装起来。
 依赖 `gh`（已登录，`pull-requests: write`）与 `jq`（`nix develop` 提供）。
+
+开 PR 的主路径是一条命令，默认守候到终态：
+
+```console
+nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
+nix/tools/pr.sh open --dry-run                   # 只校验并打印计划，不触网
+nix/tools/pr.sh wait [<pr|branch>] [timeout] [interval]   # 省略目标 = 当前分支
+nix/tools/pr.sh status [branch]                  # 队列位置 / 状态 / ETA
+```
+
+- `open` 依次校验副 worktree / 非 `main` / 干净工作区 / 线性历史 / 无 WIP 提交，然后
+  `git push -u origin HEAD`、`gh pr create`、`merge-queue.sh arm`，最后守候；已有同 head 的
+  open PR 时复用，不重复创建。`--no-wait` 只开到 PR，`--json`（需配 `--no-wait`）输出单行结果。
+- `open` 的前置失败码是 `10`–`17`：`10` 不在副 worktree / 在 `main` / detached、`11` 工作区脏、
+  `12` 有 merge commit 或 WIP/fixup!/squash!、`13` 相对 `origin/main` 无提交、`14` push 失败、
+  `15` 创建失败、`16` `main` 红灯（`--allow-main-red` 绕过）、`17` 标题/正文不符合规范；
+  守候阶段沿用下表的 `0`–`8` / `124`。
+- `wait` 只读轮询，遇到无法推进的状态（冲突、检查失败、changes requested、被移出队列、
+  draft、未 arm、hold 标签）立即以非 0 退出，不 rebase、不改分支；退出码 `3` 会列出失败的
+  check 名，`2` 会给出解冲突命令。被取消 / 跳过的检查视为等待重跑，不单独判失败。
+- 远端写只由 orchestrator 执行；phase agent 不跑（技能 `vuna-phase`）。
+
+队列侧（`merge-queue.sh` 仍是唯一实现）：
 
 ```console
 nix/tools/merge-queue.sh status [branch]        # 队列位置 / 状态 / ETA
@@ -509,16 +532,13 @@ nix/tools/merge-queue.sh arm <pr>               # 打开 auto-merge
 nix/tools/merge-queue.sh disarm <pr>            # 关闭 auto-merge
 nix/tools/merge-queue.sh enqueue <pr> [--jump]  # 手动入队
 nix/tools/merge-queue.sh dequeue <pr>           # 移出队列
-nix/tools/merge-queue.sh wait <pr> [timeout] [interval]
+nix/tools/merge-queue.sh wait [<pr|branch>] [timeout] [interval]
                                                 # 守候到合并/关闭/冲突/检查失败等；只读，不 rebase
 nix/tools/merge-queue.sh sweep [--dry-run]      # 扫已 arm 且 CLEAN 的 PR 补 enqueue
 ```
 
 - 正常合并靠 auto-merge 的 arm；`sweep` 在 checks 绿后补 enqueue，兜底 GitHub 回归
   （community#209348），`dequeue` / `wait` 用于人工干预。
-- `wait` 只读轮询，遇到无法推进的状态（冲突、检查失败、changes requested、被移出队列、
-  draft、未 arm、hold 标签）立即以非 0 退出，不 rebase、不改分支。
-- 远端写只由 orchestrator 执行；phase agent 不跑（技能 `vuna-phase`）。
 
 ## 10. 尚未实现（工具链自身缺口）
 

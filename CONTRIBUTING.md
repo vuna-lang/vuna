@@ -59,9 +59,12 @@ nix run .#ci -- pr
 ## 4. 开 PR
 
 ```console
-git push -u origin HEAD
-gh pr create --base main --title "<type(scope): 中文描述>" --body-file <file>
+nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
+
+`open` 会校验副 worktree / 线性历史 / WIP，然后 push、建 PR、arm auto-merge，并默认守候到
+合并或需要人工处理的状态；交互时加 `--no-wait`。单独守候已有 PR 用
+`nix/tools/pr.sh wait [<pr|branch>]`，不要手写 `sleep` 循环。
 
 描述按 [`.github/pull_request_template.md`](.github/pull_request_template.md) 填写，必须写清
 `Closes #N` / `Refs #N`、「跑过什么 / 没跑什么」、seed 与后端影响。
@@ -75,6 +78,7 @@ gh pr create --base main --title "<type(scope): 中文描述>" --body-file <file
 ```console
 nix run .#ci -- plan type:bug pkg:compiler   # 预览本 PR 会跑哪些检查
 gh pr checks <n>                             # PR 自己的检查
+nix/tools/pr.sh wait <n>                     # 守候到合并或失败；失败时带 check 名
 nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
 ```
 
@@ -130,7 +134,7 @@ git -C <worktree-phase-1> switch -c feat/123-phase-1 origin/main
 git -C <worktree-phase-2> switch -c feat/123-phase-2 origin/main   # 有硬依赖时等 phase 1 合并后再切
 # …各 phase 开发、整理提交…
 git push -u origin feat/123-phase-1
-gh pr create --base main --head feat/123-phase-1 ...
+nix/tools/pr.sh open --body-file <body>          # 在 phase-1 worktree 内执行；默认守候
 # 合并后主仓 pull --ff-only，再 teardown 该 phase 的 worktree
 ```
 
