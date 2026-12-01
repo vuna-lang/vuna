@@ -24,7 +24,7 @@ main =
 
 -- | 内部：构造一个空体的 case。
 caseOf : String -> List String -> Case
-caseOf id tags = Case id (metaWithTags tags) (pure MkUnit)
+caseOf id tags = Case id (metaWithTags tags) Ready (pure MkUnit)
 
 -- | 内部：一个只有断言的 bundle。
 bundleOf : Bool -> Bundle

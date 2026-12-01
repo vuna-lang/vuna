@@ -1,14 +1,17 @@
--- | 报告：把 `CaseResult` 渲染成状态行与汇总。
+-- | 报告：把 `CaseResult` 渲染成 pretty / JSONL / JUnit 与 `--list` 输出。
 --
--- 只做纯渲染；写哪个通道（stdout / jsonl / JUnit）由调用方决定。状态词固定为
--- `pass` / `fail` / `skip`，与 runner 的退出码语义一致。
+-- 报告只读 bundle 与结果，不重新执行 case；转义在这里统一处理（JSON 字符串 / XML 文本）。
 module Test.Report where
 
+import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
+import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.String
 import Test.Bundle
+import Test.Case
+import Test.Expect
 
 -- | 一个 case 的终态。
 export data Status(..) : Type where
@@ -65,11 +68,7 @@ countStatus : Status -> List CaseResult -> Int
 countStatus status results =
   natToInt (length (filter (\r => sameStatus status (statusOf r)) results))
 
--- | 内部：结果的状态（显式投影）。
-statusOf : CaseResult -> Status
-statusOf r = r.resultStatus
-
--- | 内部：两个终态是否相同（构造子只有一个，穷尽匹配）。
+-- | 内部：两个终态是否相同。
 sameStatus : Status -> Status -> Bool
 sameStatus Passed Passed = True
 sameStatus Failed Failed = True
@@ -80,6 +79,64 @@ sameStatus _ _ = False
 export renderLine : CaseResult -> String
 renderLine r = "${statusText (statusOf r)} ${resultIdOf r} (${strFromInt (resultMsOf r)}ms)"
 
+-- | pretty：逐行结果 + 失败细节 + 汇总。
+export renderPretty : List CaseResult -> String
+renderPretty results =
+  join "\n" (append (map renderDetail results) [renderSummary (summarize results)])
+
+-- | 内部：一行结果加上失败断言细节。
+renderDetail : CaseResult -> String
+renderDetail r =
+  case firstFailure (resultBundleOf r) of
+    Nothing => renderLine r
+    Just e => "${renderLine r}\n    ${expectationNameOf e}: ${expectationDetailOf e}"
+
+-- | JSONL：一行一个结果对象。
+export renderJsonl : List CaseResult -> String
+renderJsonl results = join "\n" (map renderJsonLine results)
+
+-- | 内部：单行 JSON。
+renderJsonLine : CaseResult -> String
+renderJsonLine r =
+  "{\"id\":\"${jsonEscape (resultIdOf r)}\",\"status\":\"${statusText (statusOf r)}\",\"failures\":${strFromInt (failureCount (resultBundleOf r))},\"ms\":${strFromInt (resultMsOf r)}}"
+
+-- | JUnit：一个 testsuite，每个 case 一个 testcase，失败带 message。
+export renderJUnit : List CaseResult -> String
+renderJUnit results =
+  let
+    s = summarize results
+    header =
+      "<testsuite name=\"vuna\" tests=\"${strFromInt s.summaryTotal}\" failures=\"${strFromInt s.summaryFailed}\" skipped=\"${strFromInt s.summarySkipped}\">"
+    body = join "\n" (map renderTestCase results)
+  in "${header}\n${body}\n</testsuite>"
+
+-- | 内部：单个 testcase。
+renderTestCase : CaseResult -> String
+renderTestCase r =
+  let
+    open = "  <testcase name=\"${xmlEscape (resultIdOf r)}\" time=\"${strFromInt (resultMsOf r)}\">"
+  in case r.resultStatus of
+    Passed =>
+      "  <testcase name=\"${xmlEscape (resultIdOf r)}\" time=\"${strFromInt (resultMsOf r)}\"/>"
+    Skipped =>
+      "  <testcase name=\"${xmlEscape (resultIdOf r)}\" time=\"${strFromInt (resultMsOf r)}\"><skipped/></testcase>"
+    Failed =>
+      let
+        msg =
+          case firstFailure (resultBundleOf r) of
+            Nothing => "failed"
+            Just e => "${expectationNameOf e}: ${expectationDetailOf e}"
+      in "${open}<failure message=\"${xmlEscape msg}\"/></testcase>"
+
+-- | `--list`：按输入顺序输出 case id，一行一个。
+export renderList : List Case -> String
+renderList cases = join "\n" (map caseIdOf cases)
+
+-- | 汇总文本。
+export renderSummary : Summary -> String
+renderSummary s =
+  "${strFromInt s.summaryTotal} case(s), ${strFromInt s.summaryFailed} failed, ${strFromInt s.summarySkipped} skipped"
+
 -- | 内部：结果的 id（显式投影）。
 resultIdOf : CaseResult -> String
 resultIdOf r = r.resultId
@@ -88,7 +145,50 @@ resultIdOf r = r.resultId
 resultMsOf : CaseResult -> Int
 resultMsOf r = r.resultMs
 
--- | 汇总文本。
-export renderSummary : Summary -> String
-renderSummary s =
-  "${strFromInt s.summaryTotal} case(s), ${strFromInt s.summaryFailed} failed, ${strFromInt s.summarySkipped} skipped"
+-- | 内部：结果的 bundle（显式投影）。
+resultBundleOf : CaseResult -> Bundle
+resultBundleOf r = r.resultBundle
+
+-- | 结果的状态（显式投影）。
+export statusOf : CaseResult -> Status
+statusOf r = r.resultStatus
+
+-- | 内部：case id（显式投影）。
+caseIdOf : Case -> String
+caseIdOf c = c.caseId
+
+-- | 内部：断言名（显式投影）。
+expectationNameOf : Expectation -> String
+expectationNameOf e = e.expectationName
+
+-- | 内部：断言细节（显式投影）。
+expectationDetailOf : Expectation -> String
+expectationDetailOf e = e.expectationDetail
+
+-- | 内部：JSON 字符串转义。
+jsonEscape : String -> String
+jsonEscape s =
+  replaceText
+    "\\"
+    "\\\\"
+    (replaceText "\"" "\\\"" (replaceText "\n" "\\n" (replaceText "\r" "\\r" (replaceText "\t" "\\t" s))))
+
+-- | 内部：XML 文本转义。
+xmlEscape : String -> String
+xmlEscape s =
+  replaceText
+    "&"
+    "&amp;"
+    (replaceText "<" "&lt;" (replaceText ">" "&gt;" (replaceText "\"" "&quot;" s)))
+
+-- | 内部：文本替换（`split` + `join`，空 needle 原样返回）。
+replaceText : String -> String -> String -> String
+replaceText needle repl text =
+  if byteLength needle == 0 then text else join repl (split needle text)
+
+instance Eq Summary where
+  (==) a b =
+    a.summaryTotal
+      == b.summaryTotal
+      && a.summaryFailed == b.summaryFailed && a.summarySkipped == b.summarySkipped
+  (/=) a b = not (a == b)

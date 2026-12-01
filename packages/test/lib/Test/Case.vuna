@@ -25,24 +25,37 @@ export data Lane(..) : Type where
   -- | 子进程执行：硬超时、崩溃隔离、PTY / stdio / 产物执行。
   Process : Lane
 
+-- | 用例的终态来源：可执行、显式跳过、发现失败。
+export data CaseState(..) : Type where
+  -- | 可执行。
+  Ready : CaseState
+  -- | 显式跳过（环境不满足 / 调用方选择），携带原因。
+  Skipped : String -> CaseState
+  -- | 发现失败（缺期望文件、矛盾组合等），携带原因。
+  Broken : String -> CaseState
+
 -- | 用例元数据：过滤、调度与执行策略都从这里读。
 export record Meta where
   -- | 过滤用的 tag（`area:*` / `matrix:*` / 自定义）。
   metaTags : List String
+  -- | 分层（`fast` / `integration` / `e2e` / `tools`）。
+  metaTier : String
+  -- | 后端矩阵分类（`pure` / `effect-wasm` / …）。
+  metaMatrix : String
   -- | 执行通道。
   metaLane : Lane
   -- | 隔离级别。
   metaIsolation : Isolation
-  -- | 超时预算（秒；`0` 表示沿用 suite 默认）。
+  -- | 超时预算（秒；`0` 表示沿用调用方默认）。
   metaTimeoutSecs : Int
 
--- | 默认元数据：进程内、共享对象库、无 tag、沿用 suite 超时。
+-- | 默认元数据：进程内、共享对象库、无 tag、沿用调用方超时。
 export defaultMeta : Meta
-defaultMeta = Meta [] InProc Shared 0
+defaultMeta = Meta [] "fast" "pure" InProc Shared 0
 
 -- | 带一组 tag 的元数据（沿用其它默认值）。
 export metaWithTags : List String -> Meta
-metaWithTags tags = Meta tags InProc Shared 0
+metaWithTags tags = { defaultMeta | metaTags = tags }
 
 -- | 一个测试用例。
 export record Case where
@@ -50,6 +63,8 @@ export record Case where
   caseId : String
   -- | 元数据。
   caseMeta : Meta
+  -- | 终态来源：可执行 / 跳过 / 发现失败。
+  caseState : CaseState
   -- | 用例体：在测试环境里执行；断言经 `Test.Expect` 记录进 bundle。
   caseBody : Eff [TestEnv] Unit
 
