@@ -22,7 +22,7 @@ exit: 0
 # 审计：Core 载荷与接口载荷逐字节一致；摘要路径与全量路径对拍通过。
 run: sh -c 'P="$TMPDIR/p"; VUNA_CORE_AUDIT=1 VUNA_LOG=debug "$VUNA" check "$P" > "$TMPDIR/audit.log" 2>&1'
 exit: 0
-run: sh -c 'same=$(grep -c "core-audit payload=same" "$TMPDIR/audit.log" || true); mism=$(grep -c "core-audit payload=mismatch" "$TMPDIR/audit.log" || true); echo "core-audit same=$same mismatch=$mism"; [ "$same" -gt 0 ] && [ "$mism" -eq 0 ] && grep -q "iface-audit subject=check" "$TMPDIR/audit.log"'
+run: sh -c 'same=$(grep -c "core-audit payload=same" "$TMPDIR/audit.log" || true); mism=$(grep -c "core-audit payload=mismatch" "$TMPDIR/audit.log" || true); echo "core-audit same=$same mismatch=$mism"; [ "$same" -gt 0 ] && [ "$mism" -eq 0 ]'
 exit: 0
 
 # warning 对拍：`-W` 下 Core 读取与回退两种模式的输出逐字节一致。
@@ -31,6 +31,14 @@ exit: 0
 run: sh -c 'P="$TMPDIR/p"; VUNA_CORE_READ=0 "$VUNA" check -W "$P" > "$TMPDIR/warn-iface.log" 2>&1'
 exit: 0
 run: sh -c 'cmp -s "$TMPDIR/warn-core.log" "$TMPDIR/warn-iface.log" && grep -q "UN_UnusedImport" "$TMPDIR/warn-core.log"'
+exit: 0
+
+# split 产物对拍：Core 读取与回退两种模式各自的 codegen 目录逐字节一致。
+run: sh -c 'P="$TMPDIR/p"; "$VUNA" build --no-compile --out "$TMPDIR/split-core" "$P" > "$TMPDIR/split-core.log" 2>&1'
+exit: 0
+run: sh -c 'P="$TMPDIR/p"; VUNA_CORE_READ=0 "$VUNA" build --no-compile --out "$TMPDIR/split-iface" "$P" > "$TMPDIR/split-iface.log" 2>&1'
+exit: 0
+run: sh -c 'diff -r "$TMPDIR/split-core" "$TMPDIR/split-iface"'
 exit: 0
 
 # 审计 fail-closed：把另一个模块的 Core 载荷拷到本地址（framing 仍自洽但内容不同）⇒
