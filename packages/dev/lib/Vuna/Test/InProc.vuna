@@ -107,7 +107,7 @@ checkFile path =
 
 -- | 包目录 check：`vuna check <dir>` 的单包路径（workspace 展开由调用方决定）。
 -- `wantWarnings = True`：warning 不持久化，负例断言必须看到它们，绕开一切缓存判定。
-export checkPackageAt : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> Eff r (Check (List Diagnostic))
+export checkPackageAt : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> Eff r (Check (List Diagnostic))
 checkPackageAt dir =
   do
     pkgR <- loadPackage dir
@@ -241,7 +241,7 @@ compilePackageAt dir outDir =
 -- lint / fix
 -- ---------------------------------------------------------------
 -- | `vuna lint <file>` 的进程内形态：返回 findings（顺序与 CLI 打印一致）。
-export lintFile : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Check (List Finding))
+export lintFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check (List Finding))
 lintFile path =
   do
     textR <- fsReadFile path
@@ -263,7 +263,7 @@ lintFile path =
 --
 -- 必须先取本文件可见 fixity（`fixitiesForParsed`）：`fixLoop` 每轮都用 fixities 重新 lint
 -- 结果源码，空表会让已知运算符退化成 unknown fixity，第二轮起直接放弃修复。
-export fixFile : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (Check (Int, String))
+export fixFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> String -> Eff r (Check (Int, String))
 fixFile path text =
   do
     case parseSourceDetailed path text of

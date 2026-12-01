@@ -24,13 +24,13 @@ errorRet a = Ok a
 
 -- | 内部：默认 `opH`——`Throw s` 直接变成 `Err s`（不恢复续延）。
 errorOpH : {a : Type} -> (i : Type) -> (o : ErrorOp i) -> (Base.Effect.Core.resIdx i o -> Result a) -> Result a
-errorOpH i op k =
+errorOpH i op _k =
   case op of
     Throw s => Err s
 
 -- | 内部：`catch` 的续段——`Ok a` 原样返回，`Err s` 交给 fallback。
 catchResult : (n : String) -> {a : Type} -> {r : Row} -> (String -> Eff (Named n ErrorOp :: r) a) -> Result a -> Eff (Named n ErrorOp :: r) a
-catchResult n fallback res =
+catchResult _n fallback res =
   case res of
     Ok a => pure a
     Err s => fallback s

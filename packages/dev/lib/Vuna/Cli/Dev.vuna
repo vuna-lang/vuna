@@ -95,7 +95,7 @@ runDump out after onlys dir =
                     pure 0
 
 -- | 内部：`vuna dev errors gen [ROOT]`——ROOT 默认 `.`。
-genErrorsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List String -> Eff r Int
+genErrorsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 genErrorsArgs rest =
   case parseCmdArgsIn DevSpec.commands ["dev", "errors", "gen"] rest of
     ErrC e => toolError (diagText e)

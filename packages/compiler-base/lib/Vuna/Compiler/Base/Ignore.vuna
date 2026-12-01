@@ -231,7 +231,7 @@ matchSegmentGo fuel [] seg = False
 matchSegmentGo fuel (42 :: rest) seg = matchSegmentStar (fuel - 1) rest seg
 matchSegmentGo fuel (63 :: rest) seg =
   case seg of
-    c :: cret => matchSegmentChars (fuel - 1) rest cret
+    _ :: cret => matchSegmentChars (fuel - 1) rest cret
     [] => False
 matchSegmentGo fuel (p :: rest) seg =
   case seg of
@@ -246,6 +246,6 @@ matchSegmentStar fuel rest seg =
   else
     matchSegmentChars fuel rest seg || (
         case seg of
-          c :: cret => matchSegmentStar (fuel - 1) rest cret
+          _ :: cret => matchSegmentStar (fuel - 1) rest cret
           [] => False
       )
