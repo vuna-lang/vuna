@@ -59,6 +59,7 @@ in
     "check:vuna-metrics"
     "check:vuna-native-surface"
     "check:vuna-native-artifact"
+    "check:vuna-native-alloc-size"
     "check:vuna-native-codegen-growth"
     "check:vuna-native-codegen-budget"
     "check:vuna-native-conformance-pr"

@@ -12,7 +12,8 @@
 #
 # 用例的两端：`minimal` 是**最小可执行程序**（纯 Int，runtime + 最小 base 闭包，绝对地板），
 # `hello` 是**最小效应程序**（多一层 `Base.Effect.Core` 的 handler 面）；两者一起说明产物
-# 大小由闭包决定，不随源码行数走。
+# 大小由闭包决定，不随源码行数走。`alloc-200` 是分配点斜率用例：每个定义恰好一个 32 字节
+# 尺寸类的构造，`--check` 的字节差直接反映「每个分配点在 `.s` 里摊到多少文本」。
 #
 # 可比性：
 #   * 生成物不含绝对路径/时间戳；build.sh 进入产物目录、用相对模块名编译，因此
@@ -59,7 +60,7 @@ options:
   --runs N                  每用例构建重复次数（默认 1；尺寸取最后一次，时间取中位）
   --target T                ocaml / native / wasm / both / all（默认 all）
   --only CASE               只跑一个用例（可重复）：minimal / hello / defs-10 /
-                            defs-100 / defs-1000 / mods-10 / mods-100 / self
+                            defs-100 / defs-1000 / alloc-200 / mods-10 / mods-100 / self
   --quick                   等价于跳过 self（最慢的一项）
   --list                    列出用例与目标，不测量
   --compiler PATH           被测 vuna（默认 PATH 里的 vuna / $VUNA）
@@ -198,7 +199,7 @@ json_escape() {
 }
 
 # ---------------------------------------------------------------- 用例
-ALL_CASES="minimal hello defs-10 defs-100 defs-1000 mods-10 mods-100 self"
+ALL_CASES="minimal hello defs-10 defs-100 defs-1000 alloc-200 mods-10 mods-100 self"
 [ "$QUICK" = 1 ] && ALL_CASES=${ALL_CASES% self}
 CASES=""
 case_selected() {
@@ -252,6 +253,24 @@ gen_defs() { # n out
   } >"$out"
 }
 
+# 分配点斜率：每个 `bN` 恰好一个 16 字节 payload 的构造（32 字节尺寸类），
+# 与运行时/闭包固定成本无关，只看「每多一个分配点，`.s` 涨多少」。
+gen_allocs() { # n out
+  local n=$1 out=$2 i
+  local -a terms=()
+  {
+    printf '%s\n' '-- 由 bench/artifact.sh 生成：N 个分配点（16 字节 payload / 32 字节尺寸类）。'
+    printf '%s\n' 'data Box = Box Int'
+    printf '\n%s\n' 'get : Box -> Int'
+    printf '%s\n' 'get (Box x) = x'
+    for ((i = 0; i < n; i++)); do
+      printf '\nb%s : Int -> Int\nb%s x = get (Box x)\n' "$i" "$i"
+      terms+=("b$i 0")
+    done
+    printf '\nmain : Int\nmain = %s\n' "$(sum_chain "${terms[@]}")"
+  } >"$out"
+}
+
 gen_mods() { # n dir
   local n=$1 dir=$2 i
   local -a terms=()
@@ -281,6 +300,11 @@ prepare_case() { # case → 输入路径
       gen_defs "$n" "$WORK/src/$c.vuna"
       printf '%s' "$WORK/src/$c.vuna"
       ;;
+    alloc-*)
+      n=${c#alloc-}
+      gen_allocs "$n" "$WORK/src/$c.vuna"
+      printf '%s' "$WORK/src/$c.vuna"
+      ;;
     mods-*)
       n=${c#mods-}
       mkdir -p "$WORK/src/pkgs"
@@ -301,6 +325,7 @@ expected_output() { # case → 期望 stdout（空 = 不校验）
       n=${c#defs-}
       printf '%s\n' $((n * (n - 1) / 2))
       ;;
+    alloc-*) printf '%s\n' 0 ;;
     mods-*)
       n=${c#mods-}
       printf '%s\n' $((n * (n - 1) / 2))
