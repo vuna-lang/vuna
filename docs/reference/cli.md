@@ -137,7 +137,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 - 已改名的旧入口给迁移提示而不是静默失败：`explain` / `gen-errors` / `fetch` / `add` /
   `pin` / `clean` / `seed`，以及旧的模式 flag（`test --suite`、`map --find`、
   `map --impact`、`map --modules`、`repl --listen`、`repl --client`）。
-- 编译器命令（`check` / `build` / `compile`）的详细 flag 帮助转发编译器用法文本
+- 编译器命令（`check` / `build` / `pack` / `compile`）的详细 flag 帮助转发编译器用法文本
   （`Vuna.Compiler.Driver.CompilerCli.compilerUsageLines`），不在 CLI 层重复一份。
 
 ## 4. 退出码

@@ -501,7 +501,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   `corpus/fmt/check.sh` 覆盖格式化 golden、注释保留、行宽折行、模块头导出列表排序、
   `where` 签名行与幂等；`run/`、`typed/` 另比对「格式化前后运行输出一致」与「格式化前后
   lowering 的 IR 逐字节一致」（锁住可解析但换了树的语义漂移）；
-- `corpus/packages/`：`build` / `test` 的 workspace 正例与缺依赖、依赖环、隐藏模块错误例；
+- `corpus/packages/`：`pack` / `test` 的 workspace 正例与缺依赖、依赖环、隐藏模块错误例；
   包构建走 DT，`vuna test` 走 DT 核心求值；`03_reexport` 覆盖 facade 重导出；
   `05_entry_data` 覆盖「入口文件里声明 data」的 codegen 回归（并直接断言 `Main.ml` 含入口
   data 的 OCaml 构造子名）；`06_entry_trait` 覆盖入口 trait 的归属与产物；
@@ -584,7 +584,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 - **第 39 段：包上下文回归**。覆盖语义边界：无 manifest 的文件只可见 base
   （`VUNA_BASE` 生效、找不到 base 明确报错）；目录入口只认该目录自己的 manifest、不向上
   找；ad-hoc 单文件自动注入 Prelude；依赖方向（`95_cross_dep`：依赖包不能 import 消费包
-  模块）在所有入口上下文都被拒（`build` / `check` / `compile` 三入口）；removed-hint 非 0
+  模块）在所有入口上下文都被拒（`pack` / `check` / `compile` 三入口）；removed-hint 非 0
   退出 + 可操作提示，且 `vuna help` 不宣传不存在的路径；无 manifest 的 ad-hoc 文件直接调用
   effectful 原语也通过（`effect.vuna`；没有 `requires capability` 断言）。
 

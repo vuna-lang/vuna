@@ -135,7 +135,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
    （可执行包 + `[export]` 常见；实测入口漏 import 两个导出模块时冷 `check packages/compiler` 跑
    **两遍**、各约 11–12 s）；出现 `check-lib-skip covered=N` 说明第二遍已被省掉。
 2. **再区分精化 / 发射**：`check` = 精化 + codegen 自检（擦除/分组/文本生成后丢弃文本）；
-   `pack --no-compile` = 完整 split 落盘；完整 `build` 才到 `ocamlopt`。
+   `pack --no-compile` = 完整 split 落盘；完整 `pack` 才到 `ocamlopt`。
 3. **只在能完成的最大档**上二分：缩入口（更小包/更小 N），不要等大 case。
 4. 找死循环式重算，重点五类：
    1. **同一子表达式在 `case` 各分支各写一次**：精化逐分支展开 ⇒ 分支数相乘，指数

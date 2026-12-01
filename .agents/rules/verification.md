@@ -28,7 +28,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   独立 store，是可靠口径。
 - 测试别为验证一处改动跑全量：先 `--only <owner/family>`，必要时再 `--filter PAT`。
 - 只有纯 `Int`/`String`/`Bool` 的夹具能走核心求值（进程内 interp 阶段）；`main : Eff [] a` 走
-  `compile`/`build` + 运行产物。
+  `compile`/`pack` + 运行产物。
 
 ## 按改动面选验证
 
