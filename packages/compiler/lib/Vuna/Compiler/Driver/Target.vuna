@@ -72,7 +72,7 @@ export compileBackend : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess 
 compileBackend ctx target entry printResult outDir =
   do
     _ <- ensureDirPath outDir
-    checked <- dtCheckWithProgramParts ctx entry
+    checked <- dtCheckTargetParts ctx (TargetEntry entry)
     case checked of
       ErrC e => pure (ErrC e)
       OkC pair =>

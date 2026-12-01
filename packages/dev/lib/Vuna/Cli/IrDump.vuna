@@ -26,7 +26,7 @@ import Base.Effect.Process as EffProcess
 export dumpIr : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> String -> PackageContext -> String -> Eff r (Check String)
 dumpIr onlys after ctx entry =
   do
-    checked <- dtCheckWithProgramParts ctx entry
+    checked <- dtCheckTargetParts ctx (TargetEntry entry)
     pure (
         case checked of
           ErrC e => ErrC e
