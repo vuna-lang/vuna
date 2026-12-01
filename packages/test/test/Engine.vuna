@@ -20,7 +20,8 @@ main =
     broken <- runProject defaultOpts specEnv (Project "broken" [brokenCase])
     fast <-
       runProject { defaultOpts | optsFailFast = True } specEnv (Project "fast" [failCase, passCase])
-    if checks plain skipped broken fast then
+    exits <- runProject defaultOpts specEnv (Project "exits" [exitCaseC, passCase])
+    if checks plain skipped broken fast exits then
       pure ""
     else
       do
@@ -48,17 +49,31 @@ skipCase = Case "skip" defaultMeta (Skipped "no tool") (pure MkUnit)
 brokenCase : Case
 brokenCase = Case "broken" defaultMeta (Broken "missing expectation") (pure MkUnit)
 
+-- | 内部：case 内 exit 的体（exit 之后的断言不应执行）。
+exitBody : Eff [TestEnv] Unit
+exitBody =
+  do
+    _ <- exitCase 7
+    _ <- check (expectTrue "after-exit" False "must not run")
+    pure MkUnit
+
+-- | 内部：case 内 exit 用例。
+exitCaseC : Case
+exitCaseC = Case "exit" defaultMeta Ready exitBody
+
 -- | 内部：样例项目。
 sample : Project
 sample = Project "sample" [passCase, failCase]
 
 -- | 内部：全部断言。
-checks : List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> Bool
-checks plain skipped broken fast =
+checks : List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> Bool
+checks plain skipped broken fast exits =
   sameStatuses ["pass", "fail"] plain
     && sameStatuses ["skip"] skipped
     && sameStatuses ["fail"] broken
     && sameStatuses ["fail", "skip"] fast
+    && sameStatuses ["fail", "pass"] exits
+    && contains "exited with code 7" (failureTexts exits)
     && summarize plain
     == Summary 2 1 0
     && exitCode defaultOpts skipped
@@ -70,6 +85,21 @@ checks plain skipped broken fast =
     && shardUnion 2 5
     && contains "\"id\":\"pass\"" (renderJsonl plain)
     && contains "<testsuite" (renderJUnit plain) && renderList [passCase] == "pass"
+
+-- | 内部：结果 bundle（显式投影）。
+resultBundleOf : CaseResult -> Bundle
+resultBundleOf r = r.resultBundle
+
+-- | 内部：所有失败断言的文本。
+failureTexts : List CaseResult -> String
+failureTexts results = join "\n" (map failureOfResult results)
+
+-- | 内部：单个结果的失败文本。
+failureOfResult : CaseResult -> String
+failureOfResult r =
+  case firstFailure (resultBundleOf r) of
+    Nothing => ""
+    Just e => expectationDetailOf e
 
 -- | 内部：结果状态序列是否与期望一致。
 sameStatuses : List String -> List CaseResult -> Bool
