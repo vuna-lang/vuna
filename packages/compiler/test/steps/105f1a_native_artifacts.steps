@@ -5,6 +5,7 @@
 #     模块切分后的文件集、build.sh 增量、深目录删除、非 try 宿主符号失败、大文件读取、
 #     浮点字面量与浮点比较、标量选择/常量除法/零参别名、循环体旋转。
 # 11) 文件集按模块切分：改一个模块只重写该模块的 `.s`，其它模块与 runtime 逐字节不变。
+# requires: cc
 run: sh -c 'd="$TMPDIR/loc"; mkdir -p "$d/app" "$d/lib"; printf "[package]\nname = \"loc\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "module Util where\n\nexport answer : Int\nanswer = 41\n" > "$d/lib/Util.vuna"; printf "import Util\n\nmain : Int\nmain = answer + 1\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --no-compile --out "$TMPDIR/loc-a" "$d"'
 exit: 0
 file-exists: $TMPDIR/loc-a/Util.s

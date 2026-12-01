@@ -3,6 +3,7 @@
 #     入口处 `main : Eff [...] a` 由宿主 handler 跑完；续延恢复、abort、one-shot trap、
 #     嵌套 handler 与深 perform 都由库机器（`Base.Effect.Core`）推进。
 # 9) 动作入口：`main : Eff [ConsoleOp] a` 在入口处跑，纯返回 1。
+# requires: cc
 run: sh -c 'd="$TMPDIR/effpure"; mkdir -p "$d/app"; printf "[package]\nname = \"effpure\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Console as EffConsole\n\nmain : Eff [ConsoleOp] Int\nmain = pure 1\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/effpure-out" "$d"'
 exit: 0
 run: "$TMPDIR/effpure-out/bin/effpure" 2>&1

@@ -3,6 +3,7 @@
 #      `$VUNA_PKG_STATE/iface/<输入摘要>`，随后命令行 check 直接复用（零重写、无 miss）。
 #      对象地址由输入决定，谁写的都一样（LSP 与整包写共用同一地址）。
 #      夹具 $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_iface_audit 复制到 $TMPDIR，vuna.toml 的 base 改到本仓库。
+# requires: jq
 run: sh -c 'rm -rf "$TMPDIR/org-pkg" "$TMPDIR/org-store" "$TMPDIR/org-state" "$TMPDIR/org-cache"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_iface_audit "$TMPDIR/org-pkg"'
 run: sh -c 'for mf in "$TMPDIR/org-pkg"/*/vuna.toml; do sed "s|vuna-base = \"[^\"]*\"|vuna-base = \"$VUNA_BASE\"|" "$mf" > "$mf.tmp" && mv "$mf.tmp" "$mf"; done'
 # 预热依赖：base 与 dep 的接口先落到 case 私有状态目录（消费者只读依赖接口，不代写）。
