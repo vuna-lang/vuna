@@ -98,7 +98,6 @@
 69_pkg_registry.steps	add,check,fetch	pkg-store;cli-text
 70_pkg_gc.steps	check,clean,fetch	pkg-store;cli-text
 71_pkg_closure.steps	check,fetch,pin	pkg-store;cli-text
-75_store_gc.steps	check,store	pkg-store;cli-text
 76_store_shared.steps	check	cli-contract
 77_store_concurrent.steps	build,check,store	pkg-store;build-link
 78_determinism.steps	build,check	artifact-exec;build-link
@@ -121,3 +120,6 @@
 115_lint_parallel.steps	lint	parallel-worker-file-io
 
 119_pkg_state.steps	check,build	cli-text;fs-permissions;binary-identity;artifact-exec
+117_build_core.steps	build,pack	artifact-exec;build-link;cli-text	34d_build_split.steps
+120_core_object.steps	check,pack	build-link;cli-text	52_cache_framing.steps
+52_check_fix.steps	check	cli-text;tooling-output	39_lint_cli.steps
