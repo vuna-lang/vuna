@@ -12,6 +12,8 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Common
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
+import Base.Trait.Enumerate
+import Base.Trait.Show
 
 -- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.WarnErr（目录/模板见 diagnostics.md）。
 export data WarnErr(..) : Nat -> Type where
@@ -27,35 +29,75 @@ export data WarnErr(..) : Nat -> Type where
   -- arity 2
   TargetEffectUnavailable : String -> String -> WarnErr 2
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.warnCode（目录/模板见 diagnostics.md）。
-export warnCode : {n : Nat} -> WarnErr n -> String
-warnCode WarnBranchAfterCatchAll = "UN_BranchAfterCatchAll"
-warnCode (WarnRedundantCtorBranch _) = "UN_RedundantCtorBranch"
-warnCode (WarnRedundantLiteralBranch _) = "UN_RedundantLiteralBranch"
-warnCode (UnusedBinder _) = "UN_UnusedBinder"
-warnCode (UnusedDefinition _) = "UN_UnusedDefinition"
-warnCode (UnusedImport _) = "UN_UnusedImport"
-warnCode (ShadowedBinder _) = "UN_ShadowedBinder"
-warnCode (TargetEffectUnavailable _ _) = "UN_TargetEffectUnavailable"
+-- ---------------------------------------------------------------
+-- 码集：与 `WarnErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data WarnCode : Type where
+  UN_BranchAfterCatchAll : WarnCode
+  UN_RedundantCtorBranch : WarnCode
+  UN_RedundantLiteralBranch : WarnCode
+  UN_UnusedBinder : WarnCode
+  UN_UnusedDefinition : WarnCode
+  UN_UnusedImport : WarnCode
+  UN_ShadowedBinder : WarnCode
+  UN_TargetEffectUnavailable : WarnCode
+deriving (Show, Enumerate)
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.warnTemplate（目录/模板见 diagnostics.md）。
-export warnTemplate : {n : Nat} -> WarnErr n -> String
-warnTemplate WarnBranchAfterCatchAll = "unreachable branch: a catch-all precedes it"
-warnTemplate (WarnRedundantCtorBranch _) =
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+warnCodeText : WarnCode -> String
+warnCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+warnCodeOf : {n : Nat} -> WarnErr n -> WarnCode
+warnCodeOf WarnBranchAfterCatchAll = UN_BranchAfterCatchAll
+warnCodeOf (WarnRedundantCtorBranch _) = UN_RedundantCtorBranch
+warnCodeOf (WarnRedundantLiteralBranch _) = UN_RedundantLiteralBranch
+warnCodeOf (UnusedBinder _) = UN_UnusedBinder
+warnCodeOf (UnusedDefinition _) = UN_UnusedDefinition
+warnCodeOf (UnusedImport _) = UN_UnusedImport
+warnCodeOf (ShadowedBinder _) = UN_ShadowedBinder
+warnCodeOf (TargetEffectUnavailable _ _) = UN_TargetEffectUnavailable
+
+-- | 诊断码派生：warnCode。
+export warnCode : {n : Nat} -> WarnErr n -> String
+warnCode e = warnCodeText (warnCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+warnTemplate : WarnCode -> String
+warnTemplate UN_BranchAfterCatchAll = "unreachable branch: a catch-all precedes it"
+warnTemplate UN_RedundantCtorBranch =
   "redundant constructor branch: <0> is already covered by an earlier branch"
-warnTemplate (WarnRedundantLiteralBranch _) =
+warnTemplate UN_RedundantLiteralBranch =
   "redundant literal branch: <0> is already covered by an earlier branch"
-warnTemplate (UnusedBinder _) = "binder <0> is never used"
-warnTemplate (UnusedDefinition _) = "definition <0> is never used"
-warnTemplate (UnusedImport _) = "module <0> is imported but never used"
-warnTemplate (ShadowedBinder _) = "binder <0> shadows an outer binder"
-warnTemplate (TargetEffectUnavailable _ _) =
+warnTemplate UN_UnusedBinder = "binder <0> is never used"
+warnTemplate UN_UnusedDefinition = "definition <0> is never used"
+warnTemplate UN_UnusedImport = "module <0> is imported but never used"
+warnTemplate UN_ShadowedBinder = "binder <0> shadows an outer binder"
+warnTemplate UN_TargetEffectUnavailable =
   "target <0> does not fully implement effect <1>: unsupported operations trap at runtime"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+warnDesc : WarnCode -> String
+warnDesc UN_BranchAfterCatchAll = "兜底分支之后的分支不可达"
+warnDesc UN_RedundantCtorBranch = "冗余构造子分支"
+warnDesc UN_RedundantLiteralBranch = "冗余字面量分支"
+warnDesc UN_UnusedBinder = "未使用的 binder"
+warnDesc UN_UnusedDefinition = "未使用的定义"
+warnDesc UN_UnusedImport = "未使用的导入"
+warnDesc UN_ShadowedBinder = "遮蔽外层同名 binder"
+warnDesc UN_TargetEffectUnavailable = "目标不实现入口行声明的内建效应"
 
 -- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.warnMsg（目录/模板见 diagnostics.md）。
 export warnMsg : {n : Nat} -> WarnErr n -> Vec n String -> Diagnostic
 warnMsg e args =
-  diagNoLoc SevWarning PhUsage CatQuantity (warnCode e) (diagBody (warnTemplate e) args)
+  let
+    c = warnCodeOf e
+  in diagNoLoc SevWarning PhUsage CatQuantity (warnCodeText c) (diagBody (warnTemplate c) args)
 
 -- | 在 span 上构造一条 warning（纯函数；无 Ec 的调用方直接把它返回给驱动层）。
 export warnDiagAt : Span -> {n : Nat} -> WarnErr n -> Vec n String -> Diagnostic
@@ -74,7 +116,7 @@ targetEffectWarn target tag =
     PhCodegen
     CatCodegen
     (warnCode (TargetEffectUnavailable target tag))
-    (diagBody (warnTemplate (TargetEffectUnavailable target tag)) [target, tag])
+    (diagBody (warnTemplate (warnCodeOf (TargetEffectUnavailable target tag))) [target, tag])
 
 -- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.WarnEntry（目录/模板见 diagnostics.md）。
 export record WarnEntry(..) where
@@ -82,34 +124,9 @@ export record WarnEntry(..) where
   warnEntryTemplate : String
   warnEntryDesc : String
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.warnAll（目录/模板见 diagnostics.md）。
+allWarnCodes : List WarnCode
+allWarnCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
 export warnAll : List WarnEntry
-warnAll =
-  [
-    WarnEntry
-      (warnCode WarnBranchAfterCatchAll)
-      (warnTemplate WarnBranchAfterCatchAll)
-      "兜底分支之后的分支不可达",
-    WarnEntry
-      (warnCode (WarnRedundantCtorBranch ""))
-      (warnTemplate (WarnRedundantCtorBranch ""))
-      "冗余构造子分支",
-    WarnEntry
-      (warnCode (WarnRedundantLiteralBranch ""))
-      (warnTemplate (WarnRedundantLiteralBranch ""))
-      "冗余字面量分支",
-    WarnEntry (warnCode (UnusedBinder "")) (warnTemplate (UnusedBinder "")) "未使用的 binder",
-    WarnEntry
-      (warnCode (UnusedDefinition ""))
-      (warnTemplate (UnusedDefinition ""))
-      "未使用的定义",
-    WarnEntry (warnCode (UnusedImport "")) (warnTemplate (UnusedImport "")) "未使用的导入",
-    WarnEntry
-      (warnCode (ShadowedBinder ""))
-      (warnTemplate (ShadowedBinder ""))
-      "遮蔽外层同名 binder",
-    WarnEntry
-      (warnCode (TargetEffectUnavailable "" ""))
-      (warnTemplate (TargetEffectUnavailable "" ""))
-      "目标不实现入口行声明的内建效应"
-  ]
+warnAll = map (\c => WarnEntry (warnCodeText c) (warnTemplate c) (warnDesc c)) allWarnCodes

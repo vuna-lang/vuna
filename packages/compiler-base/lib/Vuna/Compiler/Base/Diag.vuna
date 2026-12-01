@@ -13,6 +13,7 @@ module Vuna.Compiler.Base.Diag where
 --
 -- 本模块不 import `Common`（避免 Common -> Diag -> Common 成环）：Span 来自 `Source`。
 import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Diagnostics.Ic
 import Base.Trait.Monad as Monad
 import Base.Data.List as List
 import Base.Data.Pair as Pair
@@ -638,13 +639,13 @@ markInternal fn invariant d =
 export icFuel : String -> Check a
 icFuel phase =
   ErrC
-    (markInternal "fuel" phase (diagNoLoc SevError PhInternal CatInternal "IC_FuelExhausted" "${phase} ran out of fuel (compiler invariant: the phase must make progress)"))
+    (markInternal "fuel" phase (diagNoLoc SevError PhInternal CatInternal (icCode (FuelExhausted phase)) "${phase} ran out of fuel (compiler invariant: the phase must make progress)"))
 
 -- | 内部：不变量违例。
 export icInternal : String -> Check a
 icInternal what =
   ErrC
-    (markInternal "invariant" what (diagNoLoc SevError PhInternal CatInternal "IC_InvariantViolated" "internal invariant violated: ${what}"))
+    (markInternal "invariant" what (diagNoLoc SevError PhInternal CatInternal (icCode (InvariantViolated what)) "internal invariant violated: ${what}"))
 
 -- | 在 `Check` 的 ErrC 载荷上做变换（保留 OkC 与错误语义）。
 export onErrDiag : (Diagnostic -> Diagnostic) -> Check a -> Check a

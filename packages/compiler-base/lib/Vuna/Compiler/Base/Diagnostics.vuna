@@ -8,10 +8,11 @@ module Vuna.Compiler.Base.Diagnostics where
 -- 1. **arity 编译期锁定**（路 A）：`TcErr : Nat -> Type`，构造子的索引即模板插值个数
 --    （`UnknownName : String -> TcErr 1` = arity 1）。throw 点给 `Vec n String`，
 --    长度由类型 unify 锁定——arity 拼错**编译失败**。`n` 隐式（Rig0），运行时零开销。
--- 2. **构造子 = 唯一真源**：每个构造子携带自己的模板（String payload，占位符 `<0>` `<1>`…）
---    + arity（类型索引）+ code（`tcCode` 派生）。模板/arity/code 一处声明，永不漂移。
---    渲染用 `Base.Data.Vec.substTemplate`。
--- 3. **`tcAll`/`cgAll` = 文档遍历源**：同构 `List TcEntry`/`CgEntry`（code + 模板 + 说明），
+-- 2. **码集 = 闭合枚举**：每个域各有一个空构造子的码枚举（`TcCode` / `RnCode` …），
+--    `deriving (Show, Enumerate)` 让构造子名就是码文本、`allValues` 就是码集；模板与说明按码
+--    穷尽匹配，新增错误构造子若没接上码/模板/说明就**编译失败**。
+--    arity 仍由 `TcErr : Nat -> Type` 的构造子索引锁定；渲染用 `Base.Data.Vec.substTemplate`。
+-- 3. **`tcAll`/`cgAll` = 文档遍历源**：由 `allValues` 推导（code + 模板 + 说明），
 --    `gen-errors` 遍历它渲染 `docs/.generated/errors.md`，不再扫 `-- @code` 注释。
 --
 -- 约定：
