@@ -16,8 +16,9 @@ module Vuna.Target.Native.Runtime where
 --   * 入口打印格式与 OCaml 的 `print_endline (show main)` 一致（String 走 `show`，
 --     即带引号与转义的调试形态）。
 --
--- 边界：只 import Base 与 `Native.{Model,Abi,Gc}`。
+-- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Model,Abi,Gc}`。
 import Base.Data.Bool as Bool
+import Vuna.Ir.Sym
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -1864,194 +1865,224 @@ nativeRtFuncs =
     [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, obsZeroFn "obs_level", obsZero2Fn "obs_counter", obsZeroFn "obs_mark", obsZero2Fn "obs_span_begin", obsZeroFn "obs_span_end", obsZero2Fn "obs_sample_start", obsZeroFn "obs_sample_stop", obsSpanFn, obsSpanLabFn, logOnFn, logEmitFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, hostStatusFn, cleanupPushFn, cleanupPopFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, tryIsDirFn, tryReadFileFn, tryReadFileRangeFn, tryWriteFileFn, tryWriteFileAtomicFn, tryMakeDirFn, tryMakeDirExclusiveFn, tryRemoveFileFn, tryRenameFn, trySymlinkFn, removeTreeFn, tryRemoveTreeFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, waitPidFn, exitWithFn, trapImpossibleFn, trapDivZeroFn, trapArrayOobFn, trapOomFn, trapPathLongFn, trapThreadLimitFn, trapThreadTableFn, trapMemLimitFn, initStackFn, initMemFn, initCpusFn, initTimeoutFn, envLookupFn, parseU64Fn, cgroupCpusFn, envFilterFn, sigreturnStubFn, sigalrmFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, arraySetFn, arrayMakeFn, marrSetFn, mbufNewFn, mbufGrowFn, mbufAppendFn, mbufAppendCharFn, mbufLenFn, mbufClearFn, mbufToStringFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, trapRmtreeDeepFn, mRunEffFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
     (append [heapLockFn, heapUnlockFn, childLockFn, childUnlockFn, initTcbFn, initTcbScratchFn, initThreadsFn, safepointFn, blockBeginFn, blockEndFn, blockBeginIfThreadedFn, blockEndIfThreadedFn, threadRegisterFn, threadSpawnFn, threadJoinFn, threadYieldFn, threadIdFn, threadParallelismFn, mutexNewFn, mutexLockFn, mutexTryLockFn, mutexUnlockFn, condvarNewFn, condvarWaitFn, condvarSignalFn, condvarBroadcastFn, atomicNewFn, atomicLoadFn, atomicStoreFn, atomicFetchAddFn, atomicExchangeFn, atomicCasFn] nativeGcFuncs)
 
--- | IR 符号 -> 运行时函数标签。白名单之外返回 Nothing（Module 报 NativeUnsupported）。
---   `&&` / `||` 由 Module 生成短路控制流；`@ir@natSucc` 与入口 show 由 Module 特化。
-export nativeRtTargetBase : String -> Maybe String
-nativeRtTargetBase "+" = Just (nativeRtLabel "add")
-nativeRtTargetBase "-" = Just (nativeRtLabel "sub")
-nativeRtTargetBase "*" = Just (nativeRtLabel "mul")
-nativeRtTargetBase "/" = Just (nativeRtLabel "div")
-nativeRtTargetBase "bitAnd" = Just (nativeRtLabel "bit_and")
-nativeRtTargetBase "bitOr" = Just (nativeRtLabel "bit_or")
-nativeRtTargetBase "bitXor" = Just (nativeRtLabel "bit_xor")
-nativeRtTargetBase "bitNot" = Just (nativeRtLabel "bit_not")
-nativeRtTargetBase "bitShl" = Just (nativeRtLabel "bit_shl")
-nativeRtTargetBase "bitShr" = Just (nativeRtLabel "bit_shr")
-nativeRtTargetBase "++" = Just (nativeRtLabel "str_concat")
-nativeRtTargetBase "assert" = Just (nativeRtLabel "assert")
-nativeRtTargetBase "prim_fail" = Just (nativeRtLabel "prim_fail")
-nativeRtTargetBase "todo" = Just (nativeRtLabel "todo")
-nativeRtTargetBase "bi_eq_int" = Just (nativeRtLabel "eq_int")
-nativeRtTargetBase "bi_neq_int" = Just (nativeRtLabel "neq_int")
-nativeRtTargetBase "bi_lt_int" = Just (nativeRtLabel "lt_int")
-nativeRtTargetBase "bi_le_int" = Just (nativeRtLabel "le_int")
-nativeRtTargetBase "bi_gt_int" = Just (nativeRtLabel "gt_int")
-nativeRtTargetBase "bi_ge_int" = Just (nativeRtLabel "ge_int")
-nativeRtTargetBase "bi_eq_str" = Just (nativeRtLabel "str_eq")
-nativeRtTargetBase "bi_neq_str" = Just (nativeRtLabel "str_neq")
-nativeRtTargetBase "bi_lt_str" = Just (nativeRtLabel "str_lt")
-nativeRtTargetBase "bi_le_str" = Just (nativeRtLabel "str_le")
-nativeRtTargetBase "bi_gt_str" = Just (nativeRtLabel "str_gt")
-nativeRtTargetBase "bi_ge_str" = Just (nativeRtLabel "str_ge")
--- `Bool` 的值是 0/1，比较直接复用 Int 的比较模板。
-nativeRtTargetBase "bi_lt_bool" = Just (nativeRtLabel "lt_int")
-nativeRtTargetBase "bi_le_bool" = Just (nativeRtLabel "le_int")
-nativeRtTargetBase "bi_gt_bool" = Just (nativeRtLabel "gt_int")
-nativeRtTargetBase "bi_ge_bool" = Just (nativeRtLabel "ge_int")
-nativeRtTargetBase "strFromInt" = Just (nativeRtLabel "str_from_int")
-nativeRtTargetBase "strLength" = Just (nativeRtLabel "str_length")
-nativeRtTargetBase "strAt" = Just (nativeRtLabel "str_at")
-nativeRtTargetBase "strSubstring" = Just (nativeRtLabel "str_substring")
-nativeRtTargetBase "strHash" = Just (nativeRtLabel "str_hash")
-nativeRtTargetBase "effectId" = Just (nativeRtLabel "effect_id")
-nativeRtTargetBase "@ir@m@runEff" = Just (nativeRtLabel "m_run_eff")
-nativeRtTargetBase "prim_erase" = Just (nativeRtLabel "prim_erase")
-nativeRtTargetBase "@vuna@prim@toObj" = Just (nativeRtLabel "prim_erase")
-nativeRtTargetBase "@vuna@prim@fromObj" = Just (nativeRtLabel "prim_erase")
-nativeRtTargetBase "floatFromInt" = Just (nativeRtLabel "float_from_int")
-nativeRtTargetBase "intFromFloat" = Just (nativeRtLabel "int_from_float")
-nativeRtTargetBase "floatAbs" = Just (nativeRtLabel "float_abs")
-nativeRtTargetBase "floatSqrt" = Just (nativeRtLabel "float_sqrt")
-nativeRtTargetBase "bi_add_float" = Just (nativeRtLabel "float_add")
-nativeRtTargetBase "bi_sub_float" = Just (nativeRtLabel "float_sub")
-nativeRtTargetBase "bi_mul_float" = Just (nativeRtLabel "float_mul")
-nativeRtTargetBase "bi_div_float" = Just (nativeRtLabel "float_div")
-nativeRtTargetBase "bi_eq_float" = Just (nativeRtLabel "float_eq")
-nativeRtTargetBase "bi_neq_float" = Just (nativeRtLabel "float_neq")
-nativeRtTargetBase "bi_lt_float" = Just (nativeRtLabel "float_lt")
-nativeRtTargetBase "bi_le_float" = Just (nativeRtLabel "float_le")
-nativeRtTargetBase "bi_gt_float" = Just (nativeRtLabel "float_gt")
-nativeRtTargetBase "bi_ge_float" = Just (nativeRtLabel "float_ge")
-nativeRtTargetBase "arrayEmpty" = Just (nativeRtLabel "array_empty")
-nativeRtTargetBase "arrayLength" = Just (nativeRtLabel "array_length")
-nativeRtTargetBase "arrayGet" = Just (nativeRtLabel "array_get")
-nativeRtTargetBase "arraySet" = Just (nativeRtLabel "array_set")
-nativeRtTargetBase "arrayMake" = Just (nativeRtLabel "array_make")
-nativeRtTargetBase "@vuna@prim_marrNew" = Just (nativeRtLabel "array_make")
-nativeRtTargetBase "@vuna@prim_marrGet" = Just (nativeRtLabel "array_get")
-nativeRtTargetBase "@vuna@prim_marrSet" = Just (nativeRtLabel "marr_set")
-nativeRtTargetBase "@vuna@prim_marrLen" = Just (nativeRtLabel "array_length")
-nativeRtTargetBase "@vuna@prim_marrFromList" = Just (nativeRtLabel "arrayFromList")
-nativeRtTargetBase "@vuna@prim_mbufNew" = Just (nativeRtLabel "mbuf_new")
-nativeRtTargetBase "@vuna@prim_mbufAppend" = Just (nativeRtLabel "mbuf_append")
-nativeRtTargetBase "@vuna@prim_mbufAppendChar" = Just (nativeRtLabel "mbuf_append_char")
-nativeRtTargetBase "@vuna@prim_mbufLen" = Just (nativeRtLabel "mbuf_len")
-nativeRtTargetBase "@vuna@prim_mbufClear" = Just (nativeRtLabel "mbuf_clear")
-nativeRtTargetBase "@vuna@prim_mbufToString" = Just (nativeRtLabel "mbuf_to_string")
-nativeRtTargetBase "@vuna@prim_dynNew" = Just (nativeRtLabel "dyn_new")
-nativeRtTargetBase "@vuna@prim_dynGet" = Just (nativeRtLabel "dyn_get")
-nativeRtTargetBase "@vuna@prim_dynSet" = Just (nativeRtLabel "dyn_set")
-nativeRtTargetBase "@vuna@prim_dynPush" = Just (nativeRtLabel "dyn_push")
-nativeRtTargetBase "@vuna@prim_dynLen" = Just (nativeRtLabel "dyn_len")
-nativeRtTargetBase "@vuna@prim_dynClear" = Just (nativeRtLabel "dyn_clear")
-nativeRtTargetBase "arrayFromList" = Just (nativeRtLabel "arrayFromList")
-nativeRtTargetBase "arrayToList" = Just (nativeRtLabel "arrayToList")
--- List 桥接（M3b）：函数体在 `Native.Module`（需要 List 族的 tag）。
-nativeRtTargetBase "strUnpack" = Just (nativeRtLabel "strUnpack")
-nativeRtTargetBase "strPack" = Just (nativeRtLabel "strPack")
-nativeRtTargetBase "strConcatMany" = Just (nativeRtLabel "strConcatMany")
-nativeRtTargetBase "strSubstTemplate" = Just (nativeRtLabel "strSubstTemplate")
-nativeRtTargetBase "strShow" = Just (nativeRtLabel "show_str")
-nativeRtTargetBase "natAdd" = Just (nativeRtLabel "nat_add")
-nativeRtTargetBase "natSub" = Just (nativeRtLabel "nat_sub")
-nativeRtTargetBase "natMul" = Just (nativeRtLabel "nat_mul")
-nativeRtTargetBase "natDiv" = Just (nativeRtLabel "nat_div")
-nativeRtTargetBase "natToInt" = Just (nativeRtLabel "nat_to_int")
-nativeRtTargetBase "natFromInt" = Just (nativeRtLabel "nat_from_int")
--- 可观测性叶子原语：no-op 桩（返回 0）；`@vuna@obs@span` / `spanLab` 走高阶
--- `obs_span_run` / `obs_span_lab_run`，应用 thunk 后返回结果。
-nativeRtTargetBase "@vuna@obs@level" = Just (nativeRtLabel "obs_level")
-nativeRtTargetBase "@vuna@obs@counter" = Just (nativeRtLabel "obs_counter")
-nativeRtTargetBase "@vuna@obs@mark" = Just (nativeRtLabel "obs_mark")
-nativeRtTargetBase "@vuna@obs@spanBegin" = Just (nativeRtLabel "obs_span_begin")
-nativeRtTargetBase "@vuna@obs@spanEnd" = Just (nativeRtLabel "obs_span_end")
-nativeRtTargetBase "@vuna@obs@sampleStart" = Just (nativeRtLabel "obs_sample_start")
-nativeRtTargetBase "@vuna@obs@sampleStop" = Just (nativeRtLabel "obs_sample_stop")
-nativeRtTargetBase "@vuna@obs@span" = Just (nativeRtLabel "obs_span_run")
-nativeRtTargetBase "@vuna@obs@spanLab" = Just (nativeRtLabel "obs_span_lab_run")
-nativeRtTargetBase "@vuna@log@on" = Just (nativeRtLabel "log_on")
-nativeRtTargetBase "@vuna@log@emit" = Just (nativeRtLabel "log_emit")
-nativeRtTargetBase "@vuna@prim_eff_threadSpawn" = Just (nativeRtLabel "thread_spawn")
-nativeRtTargetBase "@vuna@prim_eff_threadJoin" = Just (nativeRtLabel "thread_join")
-nativeRtTargetBase "@vuna@prim_eff_threadYield" = Just (nativeRtLabel "thread_yield")
-nativeRtTargetBase "@vuna@prim_eff_threadId" = Just (nativeRtLabel "thread_id")
-nativeRtTargetBase "@vuna@prim_eff_threadParallelism" = Just (nativeRtLabel "thread_parallelism")
-nativeRtTargetBase "@vuna@prim_eff_mutexNew" = Just (nativeRtLabel "mutex_new")
-nativeRtTargetBase "@vuna@prim_eff_mutexLock" = Just (nativeRtLabel "mutex_lock")
-nativeRtTargetBase "@vuna@prim_eff_mutexTryLock" = Just (nativeRtLabel "mutex_try_lock")
-nativeRtTargetBase "@vuna@prim_eff_mutexUnlock" = Just (nativeRtLabel "mutex_unlock")
-nativeRtTargetBase "@vuna@prim_eff_condvarNew" = Just (nativeRtLabel "condvar_new")
-nativeRtTargetBase "@vuna@prim_eff_condvarWait" = Just (nativeRtLabel "condvar_wait")
-nativeRtTargetBase "@vuna@prim_eff_condvarSignal" = Just (nativeRtLabel "condvar_signal")
-nativeRtTargetBase "@vuna@prim_eff_condvarBroadcast" = Just (nativeRtLabel "condvar_broadcast")
-nativeRtTargetBase "@vuna@prim_eff_atomicNew" = Just (nativeRtLabel "atomic_new")
-nativeRtTargetBase "@vuna@prim_eff_atomicLoad" = Just (nativeRtLabel "atomic_load")
-nativeRtTargetBase "@vuna@prim_eff_atomicStore" = Just (nativeRtLabel "atomic_store")
-nativeRtTargetBase "@vuna@prim_eff_atomicFetchAdd" = Just (nativeRtLabel "atomic_fetch_add")
-nativeRtTargetBase "@vuna@prim_eff_atomicExchange" = Just (nativeRtLabel "atomic_exchange")
-nativeRtTargetBase "@vuna@prim_eff_atomicCompareExchange" = Just (nativeRtLabel "atomic_cas")
-nativeRtTargetBase _ = Nothing
-
--- | 宿主叶子：一个实现标签 + 它在内建 / IR 里的全部名字（同一实现按名字去重）。
-hostLeafGroups : List (String, List String)
-hostLeafGroups =
-  [
-    ("cleanup_pop", ["prim_cleanupPop"]),
-    ("cleanup_push", ["prim_cleanupPush"]),
-    ("exec_path", ["@vuna@prim_eff_execPath", "@vuna@host@execPath"]),
-    ("exit_with", ["@vuna@prim_eff_exit_process_host"]),
-    ("file_exists", ["@vuna@host@fileExists"]),
-    ("file_mtime", ["@vuna@host@fileMtime"]),
-    ("file_size", ["@vuna@host@fileSize"]),
-    ("getArgs",
-      ["@vuna@prim_eff_getArgs", "@vuna@host@getArgs", "@vuna@prim_eff_getArgs_process_host"]),
-    ("getcwd", ["@vuna@prim_eff_getcwd", "@vuna@host@getcwd"]),
-    ("getenv", ["@vuna@prim_eff_getenv", "@vuna@host@getenv"]),
-    ("real_path", ["@vuna@prim_eff_realPath", "@vuna@host@realPath"]),
-    ("host_status_get", ["@vuna@prim_eff_hostStatus"]),
-    ("is_tty", ["@vuna@host@isTty"]),
-    ("now_us", ["effTimeUs", "effTimeUs_host"]),
-    ("prim_eff_eprint", ["@vuna@prim_eff_eprint"]),
-    ("prim_eff_exit", ["@vuna@host@exitOp", "@vuna@prim_eff_exit"]),
-    ("mref_new", ["@vuna@prim_mrefNew"]),
-    ("prim_eff_print", ["@vuna@host@print", "@vuna@prim_eff_print"]),
-    ("mref_read", ["@vuna@prim_mrefRead"]),
-    ("mref_write", ["@vuna@prim_mrefWrite"]),
-    ("sleep_us", ["@vuna@prim_eff_sleep", "@vuna@host@sleep"]),
-    ("spawn_self", ["@vuna@prim_eff_spawn"]),
-    ("tryReadDir", ["@vuna@host@tryReadDir"]),
-    ("tryRunIn", ["@vuna@host@tryRunIn", "@vuna@prim_eff_runIn"]),
-    ("try_is_dir", ["@vuna@host@tryIsDirectory"]),
-    ("try_make_dir", ["@vuna@host@tryMakeDir"]),
-    ("try_make_dir_excl", ["@vuna@host@tryMakeDirExclusive"]),
-    ("try_read_file", ["@vuna@host@tryReadFile"]),
-    ("try_read_file_range", ["@vuna@host@tryReadFileRange"]),
-    ("try_remove_file", ["@vuna@host@tryRemoveFile"]),
-    ("try_remove_tree", ["@vuna@host@tryRemoveTree"]),
-    ("try_rename", ["@vuna@host@tryRename"]),
-    ("try_symlink", ["@vuna@host@trySymlink"]),
-    ("try_write_file", ["@vuna@host@tryWriteFile"]),
-    ("try_write_file_atomic", ["@vuna@host@tryWriteFileAtomic"]),
-    ("wait_pid", ["@vuna@prim_eff_wait"])
-  ]
-
-nameInGroup : String -> List String -> Bool
-nameInGroup _ [] = False
-nameInGroup name (n :: rest) = if n == name then True else nameInGroup name rest
-
-hostLeafTarget : List (String, List String) -> String -> Maybe String
-hostLeafTarget [] _ = Nothing
-hostLeafTarget (g :: rest) sym =
-  if nameInGroup sym (secondOf g) then Just (nativeRtLabel (firstOf g)) else hostLeafTarget rest sym
-
-nativeRtTargetHost : String -> Maybe String
-nativeRtTargetHost sym = hostLeafTarget hostLeafGroups sym
-
-export nativeRtTarget : String -> Maybe String
-nativeRtTarget sym =
-  case nativeRtTargetHost sym of
-    Just label => Just label
-    Nothing => nativeRtTargetBase sym
+-- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
+--   白名单之外显式 `Nothing`（Module 报 NativeUnsupported）；`&&` / `||` 由 Module 生成
+--   短路控制流，`@ir@natSucc` 与入口 show 由 Module 特化。
+export nativeRtTarget : IrRtSym -> Maybe String
+nativeRtTarget (RtC RtAdd) = Just (nativeRtLabel "add")
+nativeRtTarget (RtC RtSub) = Just (nativeRtLabel "sub")
+nativeRtTarget (RtC RtMul) = Just (nativeRtLabel "mul")
+nativeRtTarget (RtC RtDiv) = Just (nativeRtLabel "div")
+nativeRtTarget (RtC RtBitAnd) = Just (nativeRtLabel "bit_and")
+nativeRtTarget (RtC RtBitOr) = Just (nativeRtLabel "bit_or")
+nativeRtTarget (RtC RtBitXor) = Just (nativeRtLabel "bit_xor")
+nativeRtTarget (RtC RtBitNot) = Just (nativeRtLabel "bit_not")
+nativeRtTarget (RtC RtBitShl) = Just (nativeRtLabel "bit_shl")
+nativeRtTarget (RtC RtBitShr) = Just (nativeRtLabel "bit_shr")
+nativeRtTarget (RtC RtConcat) = Just (nativeRtLabel "str_concat")
+nativeRtTarget (RtC RtAndThen) = Nothing
+nativeRtTarget (RtC RtOrElse) = Nothing
+nativeRtTarget (RtC RtStrFromInt) = Just (nativeRtLabel "str_from_int")
+nativeRtTarget (RtC RtStrLength) = Just (nativeRtLabel "str_length")
+nativeRtTarget (RtC RtStrHash) = Just (nativeRtLabel "str_hash")
+nativeRtTarget (RtC RtEffectId) = Just (nativeRtLabel "effect_id")
+nativeRtTarget (RtC RtStrAt) = Just (nativeRtLabel "str_at")
+nativeRtTarget (RtC RtStrSubstring) = Just (nativeRtLabel "str_substring")
+nativeRtTarget (RtC RtStrShow) = Just (nativeRtLabel "show_str")
+nativeRtTarget (RtC RtErase) = Just (nativeRtLabel "prim_erase")
+nativeRtTarget (RtC RtPrimToObj) = Just (nativeRtLabel "prim_erase")
+nativeRtTarget (RtC RtPrimFromObj) = Just (nativeRtLabel "prim_erase")
+nativeRtTarget (RtC RtNatAdd) = Just (nativeRtLabel "nat_add")
+nativeRtTarget (RtC RtNatSub) = Just (nativeRtLabel "nat_sub")
+nativeRtTarget (RtC RtNatMul) = Just (nativeRtLabel "nat_mul")
+nativeRtTarget (RtC RtNatDiv) = Just (nativeRtLabel "nat_div")
+nativeRtTarget (RtC RtNatToInt) = Just (nativeRtLabel "nat_to_int")
+nativeRtTarget (RtC RtNatFromInt) = Just (nativeRtLabel "nat_from_int")
+nativeRtTarget (RtC RtArrayLength) = Just (nativeRtLabel "array_length")
+nativeRtTarget (RtC RtArrayEmpty) = Just (nativeRtLabel "array_empty")
+nativeRtTarget (RtC RtArrayGet) = Just (nativeRtLabel "array_get")
+nativeRtTarget (RtC RtArraySet) = Just (nativeRtLabel "array_set")
+nativeRtTarget (RtC RtArrayMake) = Just (nativeRtLabel "array_make")
+nativeRtTarget (RtC RtEffectPerformId) = Nothing
+nativeRtTarget (RtC RtEffectHandleId) = Nothing
+nativeRtTarget (RtC RtEffectSelf) = Nothing
+nativeRtTarget (RtC RtCleanupPush) = Just (nativeRtLabel "cleanup_push")
+nativeRtTarget (RtC RtCleanupPop) = Just (nativeRtLabel "cleanup_pop")
+nativeRtTarget (RtC RtSchedNewScope) = Nothing
+nativeRtTarget (RtC RtSchedFork) = Nothing
+nativeRtTarget (RtC RtSchedYield) = Nothing
+nativeRtTarget (RtC RtSchedIsCancelled) = Nothing
+nativeRtTarget (RtC RtSchedAwait) = Nothing
+nativeRtTarget (RtC RtSchedTaskResult) = Nothing
+nativeRtTarget (RtC RtSchedTaskError) = Nothing
+nativeRtTarget (RtC RtSchedCancelTask) = Nothing
+nativeRtTarget (RtC RtSchedCancelScope) = Nothing
+nativeRtTarget (RtC RtSchedScopeWait) = Nothing
+nativeRtTarget (RtC RtSchedScopeWaitTimeout) = Nothing
+nativeRtTarget (RtC RtSchedScopeError) = Nothing
+nativeRtTarget (RtC RtSchedScopeCount) = Nothing
+nativeRtTarget (RtC RtFail) = Just (nativeRtLabel "prim_fail")
+nativeRtTarget (RtC RtAssert) = Just (nativeRtLabel "assert")
+nativeRtTarget (RtC RtTodo) = Just (nativeRtLabel "todo")
+nativeRtTarget (RtC RtEqInt) = Just (nativeRtLabel "eq_int")
+nativeRtTarget (RtC RtNeqInt) = Just (nativeRtLabel "neq_int")
+nativeRtTarget (RtC RtEqStr) = Just (nativeRtLabel "str_eq")
+nativeRtTarget (RtC RtNeqStr) = Just (nativeRtLabel "str_neq")
+nativeRtTarget (RtC RtLtInt) = Just (nativeRtLabel "lt_int")
+nativeRtTarget (RtC RtLeInt) = Just (nativeRtLabel "le_int")
+nativeRtTarget (RtC RtGtInt) = Just (nativeRtLabel "gt_int")
+nativeRtTarget (RtC RtGeInt) = Just (nativeRtLabel "ge_int")
+nativeRtTarget (RtC RtLtStr) = Just (nativeRtLabel "str_lt")
+nativeRtTarget (RtC RtLeStr) = Just (nativeRtLabel "str_le")
+nativeRtTarget (RtC RtGtStr) = Just (nativeRtLabel "str_gt")
+nativeRtTarget (RtC RtGeStr) = Just (nativeRtLabel "str_ge")
+nativeRtTarget (RtC RtLtBool) = Just (nativeRtLabel "lt_int")
+nativeRtTarget (RtC RtLeBool) = Just (nativeRtLabel "le_int")
+nativeRtTarget (RtC RtGtBool) = Just (nativeRtLabel "gt_int")
+nativeRtTarget (RtC RtGeBool) = Just (nativeRtLabel "ge_int")
+nativeRtTarget (RtC RtStrFromFloat) = Nothing
+nativeRtTarget (RtC RtFloatFromInt) = Just (nativeRtLabel "float_from_int")
+nativeRtTarget (RtC RtIntFromFloat) = Just (nativeRtLabel "int_from_float")
+nativeRtTarget (RtC RtFloatAbs) = Just (nativeRtLabel "float_abs")
+nativeRtTarget (RtC RtFloatSqrt) = Just (nativeRtLabel "float_sqrt")
+nativeRtTarget (RtC RtAddFloat) = Just (nativeRtLabel "float_add")
+nativeRtTarget (RtC RtSubFloat) = Just (nativeRtLabel "float_sub")
+nativeRtTarget (RtC RtMulFloat) = Just (nativeRtLabel "float_mul")
+nativeRtTarget (RtC RtDivFloat) = Just (nativeRtLabel "float_div")
+nativeRtTarget (RtC RtEqFloat) = Just (nativeRtLabel "float_eq")
+nativeRtTarget (RtC RtNeqFloat) = Just (nativeRtLabel "float_neq")
+nativeRtTarget (RtC RtLtFloat) = Just (nativeRtLabel "float_lt")
+nativeRtTarget (RtC RtLeFloat) = Just (nativeRtLabel "float_le")
+nativeRtTarget (RtC RtGtFloat) = Just (nativeRtLabel "float_gt")
+nativeRtTarget (RtC RtGeFloat) = Just (nativeRtLabel "float_ge")
+nativeRtTarget (RtC RtEffTimeUs) = Just (nativeRtLabel "now_us")
+nativeRtTarget (RtC RtPrimEffSleep) = Just (nativeRtLabel "sleep_us")
+nativeRtTarget (RtC RtPrimMrefNew) = Just (nativeRtLabel "mref_new")
+nativeRtTarget (RtC RtPrimMrefRead) = Just (nativeRtLabel "mref_read")
+nativeRtTarget (RtC RtPrimMrefWrite) = Just (nativeRtLabel "mref_write")
+nativeRtTarget (RtC RtPrimMarrNew) = Just (nativeRtLabel "array_make")
+nativeRtTarget (RtC RtPrimMarrGet) = Just (nativeRtLabel "array_get")
+nativeRtTarget (RtC RtPrimMarrSet) = Just (nativeRtLabel "marr_set")
+nativeRtTarget (RtC RtPrimMarrLen) = Just (nativeRtLabel "array_length")
+nativeRtTarget (RtC RtPrimDynNew) = Just (nativeRtLabel "dyn_new")
+nativeRtTarget (RtC RtPrimDynGet) = Just (nativeRtLabel "dyn_get")
+nativeRtTarget (RtC RtPrimDynSet) = Just (nativeRtLabel "dyn_set")
+nativeRtTarget (RtC RtPrimDynPush) = Just (nativeRtLabel "dyn_push")
+nativeRtTarget (RtC RtPrimDynLen) = Just (nativeRtLabel "dyn_len")
+nativeRtTarget (RtC RtPrimDynClear) = Just (nativeRtLabel "dyn_clear")
+nativeRtTarget (RtC RtPrimMbufNew) = Just (nativeRtLabel "mbuf_new")
+nativeRtTarget (RtC RtPrimMbufAppend) = Just (nativeRtLabel "mbuf_append")
+nativeRtTarget (RtC RtPrimMbufAppendChar) = Just (nativeRtLabel "mbuf_append_char")
+nativeRtTarget (RtC RtPrimMbufLen) = Just (nativeRtLabel "mbuf_len")
+nativeRtTarget (RtC RtPrimMbufClear) = Just (nativeRtLabel "mbuf_clear")
+nativeRtTarget (RtC RtPrimMbufToString) = Just (nativeRtLabel "mbuf_to_string")
+nativeRtTarget (RtC RtPrimEffPrint) = Just (nativeRtLabel "prim_eff_print")
+nativeRtTarget (RtC RtHostPrint) = Just (nativeRtLabel "prim_eff_print")
+nativeRtTarget (RtC RtPrimEffEprint) = Just (nativeRtLabel "prim_eff_eprint")
+nativeRtTarget (RtC RtPrimEffReadLine) = Nothing
+nativeRtTarget (RtC RtPrimEffReadBytes) = Nothing
+nativeRtTarget (RtC RtHostFileExists) = Just (nativeRtLabel "file_exists")
+nativeRtTarget (RtC RtHostFileMtime) = Just (nativeRtLabel "file_mtime")
+nativeRtTarget (RtC RtHostFileSize) = Just (nativeRtLabel "file_size")
+nativeRtTarget (RtC RtPrimEffHostStatus) = Just (nativeRtLabel "host_status_get")
+nativeRtTarget (RtC RtHostTryReadFile) = Just (nativeRtLabel "try_read_file")
+nativeRtTarget (RtC RtHostTryReadFileRange) = Just (nativeRtLabel "try_read_file_range")
+nativeRtTarget (RtC RtHostTryWriteFile) = Just (nativeRtLabel "try_write_file")
+nativeRtTarget (RtC RtHostTryWriteFileAtomic) = Just (nativeRtLabel "try_write_file_atomic")
+nativeRtTarget (RtC RtHostTryIsDirectory) = Just (nativeRtLabel "try_is_dir")
+nativeRtTarget (RtC RtHostTryMakeDir) = Just (nativeRtLabel "try_make_dir")
+nativeRtTarget (RtC RtHostTryRemoveFile) = Just (nativeRtLabel "try_remove_file")
+nativeRtTarget (RtC RtHostTryRemoveTree) = Just (nativeRtLabel "try_remove_tree")
+nativeRtTarget (RtC RtHostTryRename) = Just (nativeRtLabel "try_rename")
+nativeRtTarget (RtC RtHostTrySymlink) = Just (nativeRtLabel "try_symlink")
+nativeRtTarget (RtC RtHostTryMakeDirExclusive) = Just (nativeRtLabel "try_make_dir_excl")
+nativeRtTarget (RtC RtHostIsTty) = Just (nativeRtLabel "is_tty")
+nativeRtTarget (RtC RtPrimEffExit) = Just (nativeRtLabel "prim_eff_exit")
+nativeRtTarget (RtC RtEffTimeUsHost) = Just (nativeRtLabel "now_us")
+nativeRtTarget (RtC RtHostSleep) = Just (nativeRtLabel "sleep_us")
+nativeRtTarget (RtC RtHostGetenv) = Just (nativeRtLabel "getenv")
+nativeRtTarget (RtC RtHostGetcwd) = Just (nativeRtLabel "getcwd")
+nativeRtTarget (RtC RtHostExecPath) = Just (nativeRtLabel "exec_path")
+nativeRtTarget (RtC RtHostRealPath) = Just (nativeRtLabel "real_path")
+nativeRtTarget (RtC RtPrimEffExitProcessHost) = Just (nativeRtLabel "exit_with")
+nativeRtTarget (RtC RtHostExitOp) = Just (nativeRtLabel "prim_eff_exit")
+nativeRtTarget (RtC RtHostReadLine) = Nothing
+nativeRtTarget (RtC RtHostReadBytes) = Nothing
+nativeRtTarget (RtC RtPrimEffWait) = Just (nativeRtLabel "wait_pid")
+nativeRtTarget (RtC RtHostTryNetListen) = Nothing
+nativeRtTarget (RtC RtHostTryNetPort) = Nothing
+nativeRtTarget (RtC RtHostTryNetAccept) = Nothing
+nativeRtTarget (RtC RtHostTryNetRecv) = Nothing
+nativeRtTarget (RtC RtHostTryNetSend) = Nothing
+nativeRtTarget (RtC RtHostTryNetClose) = Nothing
+nativeRtTarget (RtC RtHostTryNetConnect) = Nothing
+nativeRtTarget (RtC RtHostTryNetAcceptWithin) = Nothing
+nativeRtTarget (RtC RtHostTryNetRecvWithin) = Nothing
+nativeRtTarget (RtC RtHostTryNetSendWithin) = Nothing
+nativeRtTarget (RtC RtPrimEffGetenv) = Just (nativeRtLabel "getenv")
+nativeRtTarget (RtC RtPrimEffGetcwd) = Just (nativeRtLabel "getcwd")
+nativeRtTarget (RtC RtPrimEffExecPath) = Just (nativeRtLabel "exec_path")
+nativeRtTarget (RtC RtPrimEffRealPath) = Just (nativeRtLabel "real_path")
+nativeRtTarget (RtC RtLogOn) = Just (nativeRtLabel "log_on")
+nativeRtTarget (RtC RtLogEmit) = Just (nativeRtLabel "log_emit")
+nativeRtTarget (RtC RtObsLevel) = Just (nativeRtLabel "obs_level")
+nativeRtTarget (RtC RtObsSpan) = Just (nativeRtLabel "obs_span_run")
+nativeRtTarget (RtC RtObsCounter) = Just (nativeRtLabel "obs_counter")
+nativeRtTarget (RtC RtObsMark) = Just (nativeRtLabel "obs_mark")
+nativeRtTarget (RtC RtObsSpanBegin) = Just (nativeRtLabel "obs_span_begin")
+nativeRtTarget (RtC RtObsSpanEnd) = Just (nativeRtLabel "obs_span_end")
+nativeRtTarget (RtC RtObsSampleStart) = Just (nativeRtLabel "obs_sample_start")
+nativeRtTarget (RtC RtObsSampleStop) = Just (nativeRtLabel "obs_sample_stop")
+nativeRtTarget (RtC RtObsSpanLab) = Just (nativeRtLabel "obs_span_lab_run")
+nativeRtTarget (RtC RtPrimEffThreadSpawn) = Just (nativeRtLabel "thread_spawn")
+nativeRtTarget (RtC RtPrimEffThreadJoin) = Just (nativeRtLabel "thread_join")
+nativeRtTarget (RtC RtPrimEffThreadYield) = Just (nativeRtLabel "thread_yield")
+nativeRtTarget (RtC RtPrimEffThreadId) = Just (nativeRtLabel "thread_id")
+nativeRtTarget (RtC RtPrimEffThreadParallelism) = Just (nativeRtLabel "thread_parallelism")
+nativeRtTarget (RtC RtPrimEffMutexNew) = Just (nativeRtLabel "mutex_new")
+nativeRtTarget (RtC RtPrimEffMutexLock) = Just (nativeRtLabel "mutex_lock")
+nativeRtTarget (RtC RtPrimEffMutexTryLock) = Just (nativeRtLabel "mutex_try_lock")
+nativeRtTarget (RtC RtPrimEffMutexUnlock) = Just (nativeRtLabel "mutex_unlock")
+nativeRtTarget (RtC RtPrimEffCondvarNew) = Just (nativeRtLabel "condvar_new")
+nativeRtTarget (RtC RtPrimEffCondvarWait) = Just (nativeRtLabel "condvar_wait")
+nativeRtTarget (RtC RtPrimEffCondvarSignal) = Just (nativeRtLabel "condvar_signal")
+nativeRtTarget (RtC RtPrimEffCondvarBroadcast) = Just (nativeRtLabel "condvar_broadcast")
+nativeRtTarget (RtC RtPrimEffAtomicNew) = Just (nativeRtLabel "atomic_new")
+nativeRtTarget (RtC RtPrimEffAtomicLoad) = Just (nativeRtLabel "atomic_load")
+nativeRtTarget (RtC RtPrimEffAtomicStore) = Just (nativeRtLabel "atomic_store")
+nativeRtTarget (RtC RtPrimEffAtomicFetchAdd) = Just (nativeRtLabel "atomic_fetch_add")
+nativeRtTarget (RtC RtPrimEffAtomicExchange) = Just (nativeRtLabel "atomic_exchange")
+nativeRtTarget (RtC RtPrimEffAtomicCompareExchange) = Just (nativeRtLabel "atomic_cas")
+nativeRtTarget (RtC RtStrUnpack) = Just (nativeRtLabel "strUnpack")
+nativeRtTarget (RtC RtStrPack) = Just (nativeRtLabel "strPack")
+nativeRtTarget (RtC RtStrConcatMany) = Just (nativeRtLabel "strConcatMany")
+nativeRtTarget (RtC RtStrSubstTemplate) = Just (nativeRtLabel "strSubstTemplate")
+nativeRtTarget (RtC RtArrayFromList) = Just (nativeRtLabel "arrayFromList")
+nativeRtTarget (RtC RtPrimMarrFromList) = Just (nativeRtLabel "arrayFromList")
+nativeRtTarget (RtC RtArrayToList) = Just (nativeRtLabel "arrayToList")
+nativeRtTarget (RtC RtPrimEffGetArgs) = Just (nativeRtLabel "getArgs")
+nativeRtTarget (RtC RtHostTryReadDir) = Just (nativeRtLabel "tryReadDir")
+nativeRtTarget (RtC RtHostTryRunIn) = Just (nativeRtLabel "tryRunIn")
+nativeRtTarget (RtC RtPrimEffRunIn) = Just (nativeRtLabel "tryRunIn")
+nativeRtTarget (RtC RtPrimEffGetArgsProcessHost) = Just (nativeRtLabel "getArgs")
+nativeRtTarget (RtC RtHostGetArgs) = Just (nativeRtLabel "getArgs")
+nativeRtTarget (RtC RtPrimEffSpawn) = Just (nativeRtLabel "spawn_self")
+nativeRtTarget (RtC RtIrNatSucc) = Nothing
+nativeRtTarget (RtC RtIrShowInt) = Nothing
+nativeRtTarget (RtC RtIrShowNat) = Nothing
+nativeRtTarget (RtC RtIrShowStr) = Nothing
+nativeRtTarget (RtC RtIrShowFloat) = Nothing
+nativeRtTarget (RtC RtIrShowBool) = Nothing
+nativeRtTarget (RtM RtIrCpsPerform) = Nothing
+nativeRtTarget (RtM RtIrCpsHandle) = Nothing
+nativeRtTarget (RtM RtIrCpsSelf) = Nothing
+nativeRtTarget (RtM RtIrMPerform) = Nothing
+nativeRtTarget (RtM RtIrMHandle) = Nothing
+nativeRtTarget (RtM RtIrMSelf) = Nothing
+nativeRtTarget (RtM RtIrMApply) = Nothing
+nativeRtTarget (RtM RtIrMRunEff) = Just (nativeRtLabel "m_run_eff")
+nativeRtTarget (RtM RtIrMRun) = Nothing
+nativeRtTarget (RtM RtIrMDone) = Nothing
 
 -- | 以**运行时值**（非 `IrRtApp`）出现的符号的 arity（`irInlineArity` 为 0 的那些）。
 --   `IrApp (IrRt sym) args` 只有饱和到这个 arity 才生成调用；部分应用仍拒绝。

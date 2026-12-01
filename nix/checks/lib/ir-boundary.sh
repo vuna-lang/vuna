@@ -117,7 +117,8 @@ then
   fail=$((fail + 1))
 fi
 
-# 规则 8（正向断言）：契约与 OCaml 符号表存在，且 Lowering 用后端表做一致性检查。
+# 规则 8（正向断言）：契约与 OCaml 符号表存在；OCaml 表按契约枚举取键（编译期穷尽），
+# Lowering 仍跑 Intrinsics ↔ 契约的一致性检查。
 for f in packages/ir/lib/Vuna/Ir/Runtime.vuna packages/target-ocaml/lib/Vuna/Target/Ocaml/Runtime.vuna; do
   if [ ! -f "$f" ]; then
     echo "ir-boundary: missing $f (IR runtime contract)"
@@ -129,8 +130,8 @@ if [ -f "$TABLE" ] && ! imports_of "$TABLE" | grep -qE '^Vuna\.Ir(\.|$)'; then
   echo "ir-boundary: $TABLE does not import Vuna.Ir (table must be keyed by the contract)"
   fail=$((fail + 1))
 fi
-if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Target\.Ocaml\.Runtime$'; then
-  echo "ir-boundary: $LOWER does not import Codegen.Runtime (contract conformance check must run)"
+if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(Runtime|Sym)$'; then
+  echo "ir-boundary: $LOWER does not import Vuna.Ir.Runtime/Sym (contract conformance check must run)"
   fail=$((fail + 1))
 fi
 

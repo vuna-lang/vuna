@@ -881,7 +881,7 @@ knownCalleeFuel fuel defs known ir =
   else
     case ir of
       IrGlobal name => globalCallee (fuel - 1) defs name
-      IrRt sym => rtLeafCallee (irRtSymText sym)
+      IrRt sym => rtLeafCallee sym
       IrLam bs _ _ =>
         let
           n = length (runtimeBinders bs)
@@ -912,13 +912,13 @@ lookupKnown : Int -> List (Int, KnownCallee) -> Maybe KnownCallee
 lookupKnown _ [] = Nothing
 lookupKnown id (p :: rest) = if firstOf p == id then Just (secondOf p) else lookupKnown id rest
 
-rtLeafCallee : String -> Maybe KnownCallee
+rtLeafCallee : IrRtSym -> Maybe KnownCallee
 rtLeafCallee sym =
   case nativeRtTarget sym of
     Nothing => Nothing
     Just label =>
       let
-        a = rtValueArityOf sym
+        a = rtValueArityOf (irRtSymText sym)
       in if a > 0 then Just (KDirect label a) else Nothing
 
 globalCallee : Int -> List IrDef -> String -> Maybe KnownCallee
@@ -938,7 +938,7 @@ globalCallee fuel defs name =
             Nothing => Nothing
             Just b =>
               case stripTail b of
-                IrRt sym => rtLeafCallee (irRtSymText sym)
+                IrRt sym => rtLeafCallee sym
                 IrGlobal g => if g == name then Nothing else globalCallee (fuel - 1) defs g
                 IrLam bs _ _ =>
                   let
@@ -2019,7 +2019,7 @@ genRtApp fuel st isTail sym args =
                         case genInlineRt st (irRtSymText sym) args of
                           Just p => NOk (firstOf p, secondOf p)
                           Nothing =>
-                            case nativeRtTarget (irRtSymText sym) of
+                            case nativeRtTarget sym of
                               Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
                               Just label => if length args /= irInlineArity (irRtSymText sym) then internal "runtime symbol arity mismatch: ${irRtSymText sym}" else if isTail then genTailCall (fuel - 1) st label args else genSaturatedCall (fuel - 1) st label args
 
@@ -2060,7 +2060,7 @@ genRtValueCallFallback fuel st isTail sym args =
           in if arity <= 0 then
             unsupported "native target: runtime function values are not supported yet"
           else if length args == arity then
-            case nativeRtTarget (irRtSymText sym) of
+            case nativeRtTarget sym of
               Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
               Just label => if isTail then genTailCall fuel st label args else genSaturatedCall fuel st label args
           else
@@ -2485,7 +2485,7 @@ genExprAt fuel st isTail ir =
       IrRt sym =>
         let
           arity = rtValueArityOf (irRtSymText sym)
-        in case nativeRtTarget (irRtSymText sym) of
+        in case nativeRtTarget sym of
           Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
           Just label =>
             if arity <= 0 then
@@ -3877,9 +3877,9 @@ pureRtLabels =
     nativeRtLabel "trap_mem_limit"
   ]
 
-rtMayAllocate : String -> Bool
+rtMayAllocate : IrRtSym -> Bool
 rtMayAllocate sym =
-  case nativeRtTargetBase sym of
+  case nativeRtTarget sym of
     Just label => not (memStr label pureRtLabels)
     Nothing => True
 
@@ -3891,8 +3891,8 @@ irMayAllocate (IrConcatMany _) = True
 irMayAllocate (IrEffThunk _ _ _ _ _) = True
 irMayAllocate (IrEffBind _ _ _) = True
 irMayAllocate (IrLam _ _ _) = True
-irMayAllocate (IrRt sym) = rtMayAllocate (irRtSymText sym)
-irMayAllocate (IrRtApp sym args) = rtMayAllocate (irRtSymText sym) || anyMayAllocate args
+irMayAllocate (IrRt sym) = rtMayAllocate sym
+irMayAllocate (IrRtApp sym args) = rtMayAllocate sym || anyMayAllocate args
 irMayAllocate (IrApp _ head arg) = appMayAllocate head || irMayAllocate arg
 irMayAllocate (IrLet _ scrut body) = irMayAllocate scrut || irMayAllocate body
 irMayAllocate (IrIf c t e) = irMayAllocate c || irMayAllocate t || irMayAllocate e
@@ -3906,7 +3906,7 @@ irMayAllocate _ = False
 
 appMayAllocate : Ir -> Bool
 appMayAllocate (IrGlobal _) = False
-appMayAllocate (IrRt sym) = rtMayAllocate (irRtSymText sym)
+appMayAllocate (IrRt sym) = rtMayAllocate sym
 appMayAllocate _ = True
 
 anyMayAllocate : List Ir -> Bool
