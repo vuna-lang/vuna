@@ -2387,6 +2387,10 @@ readCostFile path =
         text <- fsReadFile path
         pure (mapMaybe parseCostLine (lines text))
 
+-- | 内部：只保留本次 discovery 仍存在的 case（删掉的 case 不再留在耗时表里）。
+pruneCosts : List String -> List (String, Int) -> List (String, Int)
+pruneCosts known = filter (\p => memName (firstOf p) known)
+
 -- | 内部：合并两份耗时表；`new` 里的同 id 行覆盖 `old`。
 mergeCosts : List (String, Int) -> List (String, Int) -> List (String, Int)
 mergeCosts old new =
@@ -2515,8 +2519,8 @@ isCostRow r = r.resStatus /= "cached" && r.resStatus /= "skip" && r.resMs > 0
 
 -- | 内部：把本次实测耗时**合并**写回耗时表（同 id 覆盖、其余保留）；没有可写的行时不动文件，
 -- 返回写入字节数。
-recordCosts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List CaseResult -> Eff r Int
-recordCosts env results =
+recordCosts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List String -> List CaseResult -> Eff r Int
+recordCosts env knownIds results =
   let
     rows = filter isCostRow results
   in if listLength rows == 0 then
@@ -2525,7 +2529,8 @@ recordCosts env results =
     do
       old <- readCostFile (costsPath env)
       let
-        merged = mergeCosts old (map costPairOf rows)
+        kept = pruneCosts knownIds old
+        merged = mergeCosts kept (map costPairOf rows)
         text = join "\n" (map costPairText merged)
       in do
         _ <- ensureDirPath "${env.envRoot}/.local/test-suite"
@@ -2767,8 +2772,8 @@ anyMatch : List String -> String -> Bool
 anyMatch [] rid = False
 anyMatch (id :: rest) rid = if id /= "" && containsText id rid then True else anyMatch rest rid
 
-finishResults : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> SuiteOpts -> List CaseResult -> Eff r Int
-finishResults env opts rawResults =
+finishResults : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> SuiteOpts -> List String -> List CaseResult -> Eff r Int
+finishResults env opts knownIds rawResults =
   do
     allowIds <- allowFailIds env
     let
@@ -2780,7 +2785,7 @@ finishResults env opts rawResults =
     in do
       _ <- if strictBad > 0 then printLine "strict-skips: ${strOfInt skipped} skipped case(s)" else pure 0
       _ <- if allowed > 0 then printLine "allowed-fail: ${strOfInt allowed} case(s)（参考通道独有）" else pure 0
-      _ <- recordCosts env results
+      _ <- recordCosts env knownIds results
       _ <- recordLastFailed env results
       _ <- if opts.suiteTimings then printTimings results else pure 0
       _ <- if opts.suiteJSON then printJSON results else printLine (summarize results)
@@ -2788,8 +2793,8 @@ finishResults env opts rawResults =
 
 -- | 父进程主路径：解析并发数（不超过 case 数）；单 worker 时顺序执行，否则 spawn worker、
 -- 等它们退出后按全局下标收集结果，最后交给 `finishResults`。
-runParent : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List Case -> Eff r Int
-runParent env opts suite cases =
+runParent : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff r Int
+runParent env opts suite allIds cases =
   do
     jobs <- resolveJobs env opts suite
     let
@@ -2805,14 +2810,14 @@ runParent env opts suite cases =
         do
           _ <- ensureDirPath resultsDir
           results <- runCasesIndexed env opts.suiteVerbose opts.suiteFailFast opts.suiteJSON resultsDir indexed
-          finishResults env opts results
+          finishResults env opts allIds results
       False =>
         do
           _ <- ensureDirPath resultsDir
           pids <- spawnWorkers env opts resultsDir effective (effective + 1) 0 []
           _ <- waitPids pids
           results <- collectResults resultsDir n indexed
-          finishResults env opts results
+          finishResults env opts allIds results
 
 -- | 内部：`--shard i/N` 的筛选——按耗时把选中 case 切成 N 个均衡桶，取第 i 桶。
 -- 每个 suite 独立分桶（`--all` 逐份调用），各 shard 拿到的同名桶在 suite 内均衡，
@@ -3367,7 +3372,7 @@ runSuiteOnce sess opts suite =
         else
           case opts.suiteWorker of
             Just (index, count) => runWorker env opts sharded index count
-            Nothing => runParent env opts suite sharded
+            Nothing => runParent env opts suite (map caseIdOf discovered) sharded
       _ <- processRunIn "/" ["rm", "-rf", tmp]
       pure result
 
