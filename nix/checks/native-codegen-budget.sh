@@ -27,14 +27,14 @@ mkdir -p "$out"
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-native-budget.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 
-# 一次 `build --no-compile <target> <pkg>` 的墙钟（毫秒）；独立 store 与 pkg state。
+# 一次 `pack --no-compile --target <t>` 的墙钟（毫秒）；独立 store 与 pkg state。
 measure() { # bin target dest tag -> ms
   bin=$1 target=$2 dest=$3 tag=$4
   d=$(mktemp -d "$work/m.XXXXXX")
   t0=$(date +%s%3N)
   rc=0
   VUNA_PKG_STATE="$d/pkg" TMPDIR="$d" timeout "$LIMIT" \
-    "$bin" build --no-compile --target "$target" --out "$dest" "$PKG" \
+    "$bin" pack --no-compile --target "$target" --out "$dest" "$PKG" \
     >"$d/build.log" 2>&1 || rc=$?
   t1=$(date +%s%3N)
   if [ "$rc" -ne 0 ]; then
