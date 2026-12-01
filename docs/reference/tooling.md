@@ -163,7 +163,7 @@ CLI 统一使用 0 / 1 / 2 三档：
 | 退出码 | 含义 | 典型来源 |
 | --- | --- | --- |
 | 0 | 成功 | 命令完成；`--check` 无差异；lint 无 finding；测试全过 |
-| 1 | 源码 / 诊断错误 | `check` / `compile` / `build` 的一切失败（解析、精化、覆盖性、终止性、codegen，以及入口路径不存在；**解析错误也是 1**）；`lint` 有 error finding 或 warning 超过 `max-warnings`；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败 |
+| 1 | 源码 / 诊断错误 | `check` / `build` / `pack` / `compile` 的一切失败（解析、精化、覆盖性、终止性、codegen，以及入口路径不存在；**解析错误也是 1**）；`lint` 有 error finding 或 warning 超过 `max-warnings`；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败 |
 | 2 | 用法 / 工具错误 | 未知命令或 flag、缺值、参数个数不对；工具命令的宿主操作 / 上下文错误（`lint` / `fmt` / `test` / `goal` / `doc` 的路径不存在、配置非法、非 workspace、包或依赖加载失败） |
 
 `vuna check --explain` / `vuna pack --explain` 在文本输出前逐模块打印一行
