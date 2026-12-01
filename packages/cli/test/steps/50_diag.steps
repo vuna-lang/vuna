@@ -289,3 +289,10 @@ out-not-contains: LD_ModuleHeaderInEntryFile
 # --fail-fast：多错误恢复只输出首条（与 --max-errors 取小）。
 run: sh -c 'printf "b : Int\nb = \"y\"\n\nc : Int\nc = \"z\"\n\nmain : Int\nmain = 0\n" > "$TMPDIR/mff.vuna"; n=$("$VUNA" check "$TMPDIR/mff.vuna" --continue-on-error --error-format human 2>&1 | grep -c "^error"); m=$("$VUNA" check "$TMPDIR/mff.vuna" --continue-on-error --error-format human --fail-fast 2>&1 | grep -c "^error"); [ "$n" -eq 2 ] && [ "$m" -eq 1 ]'
 exit: 0
+
+# human 视图：片段与 `= help:` 之间不留空段（空段不占行）。
+run: sh -c 'printf "unused : Int\nunused = 1\n\nmain : Int\nmain = 0\n" > "$TMPDIR/m46-human.vuna"'
+run: "$VUNA" check -W "$TMPDIR/m46-human.vuna" --error-format human 2>&1
+out-contains: = help: remove unused definition
+run: sh -c 'n=$("$VUNA" check -W "$TMPDIR/m46-human.vuna" --error-format human 2>&1 | grep -c "^$"); [ "$n" -eq 0 ]'
+exit: 0
