@@ -1,0 +1,34 @@
+-- | corpus 适配层（第一片）：把 legacy `Vuna.Test.Suite.Case` 的发现结果翻译成 `Test.Case`。
+--
+-- 本片只做元数据映射与 `--list` 渲染；case 体的执行（复用 legacy `Run.runCase`）在下一片接入，
+-- 因此 `--engine next` 目前只允许 `--list`，避免空体被误跑成「通过」。
+module Vuna.Dev.Test.Corpus where
+
+import Test.Case as TCase
+import Test.Report as TestReport
+import Vuna.Test.Suite as Suite
+
+-- | 一个 legacy case 的元数据投影。
+export testCaseOf : Suite.Case -> TCase.Case
+testCaseOf c =
+  let
+    meta =
+      TCase.Meta c.caseTags c.caseTier c.caseMatrix (laneOf c.caseKind) TCase.Shared c.caseTimeout
+    state =
+      case c.caseKind of
+        Suite.CBroken msg => TCase.Broken msg
+        _ => TCase.Ready
+  in TCase.Case c.caseId meta state (pure MkUnit)
+
+-- | 一批 case 的翻译（保持输入顺序）。
+export toTestCases : List Suite.Case -> List TCase.Case
+toTestCases = map testCaseOf
+
+-- | `--list` 的渲染：id 与 legacy 的 `printList` 逐行一致。
+export renderList : List Suite.Case -> String
+renderList cases = TestReport.renderList (toTestCases cases)
+
+-- | 内部：lane 映射：声明式 steps 走 Process（硬超时 / 崩溃隔离），其余走 InProc。
+laneOf : Suite.CaseKind -> TCase.Lane
+laneOf (Suite.CSteps _) = TCase.Process
+laneOf _ = TCase.InProc

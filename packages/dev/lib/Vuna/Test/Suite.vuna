@@ -75,6 +75,8 @@ export record SuiteOpts(..) where
   suiteBackends : List String
   -- | 可重复的 `--area`：按 case 的 `area:<名>` tag **精确**筛选（空 = 全部）。
   suiteAreas : List String
+  -- | 执行引擎：`legacy`（缺省）或 `next`（`Test.Engine`；目前只支持 `--list`）。
+  suiteEngine : String
 
 -- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑，但 `.interp.out` 分支例外——它强制 interp）。
 export record Family(..) where
