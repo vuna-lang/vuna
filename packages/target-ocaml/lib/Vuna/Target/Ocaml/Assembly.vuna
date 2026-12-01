@@ -68,7 +68,7 @@ genUnitPartsWith norm qc shared unitIr =
 -- 不拼任何文本。文本生成是纯渲染（`Target.Ocaml.Term` 只有这一处 `ErrC`），
 -- 因此跳过它不削弱「能 check 就能 build」。
 export checkUnitParts : IrShared -> IrUnit -> Check Int
-checkUnitParts shared unitIr = checkGroupsForBuild unitIr.irUnitGroups
+checkUnitParts _shared unitIr = checkGroupsForBuild unitIr.irUnitGroups
 
 checkGroupsForBuild : List IrGroup -> Check Int
 checkGroupsForBuild [] = OkC 0

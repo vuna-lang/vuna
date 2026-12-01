@@ -355,7 +355,7 @@ markerAliveScript pid =
     ++ strOfInt pid ++ "/stat 2>/dev/null | cut -c1); [ -n \"$s\" ] && [ \"$s\" != Z ]"
 
 -- | 内部：收掉挂在某个死根上的进程（`TMPDIR` 指向该根），再删目录。
-reclaimRunRoot : Member nFs FsOp r, Member nProcess ProcessOp r => String -> Eff r Int
+reclaimRunRoot : Member nProcess ProcessOp r => String -> Eff r Int
 reclaimRunRoot root =
   do
     _ <- processRunIn "/" ["sh", "-c", reclaimScript root]
@@ -623,15 +623,15 @@ probeInterpIn env source = interpFileSessioned env.envSession env.envBase source
 -- check 用例（后者断言会话自己的告警面）。
 -- | 内部：进程内的全量 check（负例用）。仍然零子进程。
 probeCheckInFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> String -> Eff r (Check (List Diagnostic))
-probeCheckInFull env source = checkFile source
+probeCheckInFull _env source = checkFile source
 
 -- | 内部：进程内的全量 interp（负例用）。
 probeInterpInFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Check String)
 probeInterpInFull source = interpFile source
 
 -- | 内部：进程内检查一个包目录（目录型 `.diag.json` 夹具用）。
-probePackageIn : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Env -> String -> Eff r (Check (List Diagnostic))
-probePackageIn env dir = checkPackageAt dir
+probePackageIn : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> String -> Eff r (Check (List Diagnostic))
+probePackageIn _env dir = checkPackageAt dir
 
 -- | 内部：`Check` 是否成功。
 checkPassed : Check a -> Bool
@@ -736,7 +736,7 @@ buildCodeOf gr = gr.grBuildCode
 -- | 内部：按 `want*` 开关组装 golden 断言：超时、interp 文本、check / compile 退出码、
 -- cache sync、build 退出码、产物文本，以及 `wantCompare` 时的 interp == run 一致性。
 goldenAssertions : Case -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> GoldenRun -> List Assertion
-goldenAssertions c expectedText wantInterp wantCheck wantCompile wantRun wantCompare gr =
+goldenAssertions c expectedText wantInterp wantCheck wantCompile _wantRun wantCompare gr =
   let
     interpA = if wantInterp then [assertEq "interp" expectedText (interpTextOf gr.grInterp)] else []
     checkA =
@@ -893,7 +893,7 @@ runCrossTarget env c dir backend expected =
 
 -- | 执行跨后端 golden：同一份夹具在声明的每个目标上构建并运行，逐个比对期望
 -- （`<base>.<backend>.out` 优先，否则共享 `<base>.out`，因此共享期望即三端差分）。
-goldenCrossCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> List String -> Eff r CaseResult
+goldenCrossCase : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> List String -> Eff r CaseResult
 goldenCrossCase env c source expected targets =
   do
     start <- clockNow
@@ -974,7 +974,7 @@ errorAssertions env diagPath wantInterp wantCompile c er =
 -- | 执行一个 error case：从 `.diag.json` 取期望；按 family 开关与夹具形态选实际诊断的
 -- 来源（目录型走包检查、`wantCheck` 走全量 check、只声明 compile 时取 compile 的诊断），
 -- 再汇总断言。`wantCompile` 时额外断言 compile 没有产出输出目录。
-errorCase : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Env -> Case -> String -> String -> Bool -> Bool -> Bool -> Eff r CaseResult
+errorCase : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> Bool -> Bool -> Bool -> Eff r CaseResult
 errorCase env c source diagPath wantInterp wantCheck wantCompile =
   do
     start <- clockNow
@@ -1087,7 +1087,7 @@ hashTree dir =
 
 -- | 内部：按夹具形态选哈希口径：路径含 `/app/` 的走目录树，其余走单文件。
 caseTreeHash : Member nFs FsOp r => Case -> String -> String -> Eff r Int
-caseTreeHash c source expected =
+caseTreeHash _c source expected =
   if contains "/app/" source then appTreeHash source expected else fileTreeHash source expected
 
 -- | 内部：目录型夹具：整棵包目录的 `.vuna` 树 + expected 内容。
@@ -1287,7 +1287,7 @@ relativeTestPath env source =
 
 -- | 执行一个 lint 用例：进程内 lint，把 findings 渲染成文本与期望逐字比对；期望为空表示
 -- 不应有任何 finding。
-lintCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> Eff r CaseResult
+lintCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r => Env -> Case -> String -> String -> Eff r CaseResult
 lintCase env c source expected =
   do
     start <- clockNow
@@ -1309,8 +1309,8 @@ fixWorkPath : Env -> Case -> String
 fixWorkPath env c = "${env.envTmp}/fix-${safeName c.caseId}.vuna"
 
 -- | 执行一个 `--fix` 用例：跑两遍进程内 fix，断言第一遍结果等于期望、第二遍无改动（幂等）。
-fixCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> Eff r CaseResult
-fixCase env c source expected =
+fixCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r => Env -> Case -> String -> String -> Eff r CaseResult
+fixCase _env c source expected =
   do
     start <- clockNow
     expectedText <- fmap trimNewlines (fsReadFile expected)
@@ -1325,7 +1325,7 @@ fixCase env c source expected =
     in finishCase c.caseId start [timeoutAssert c ((end - start) / 1000), fixA, idemA]
 
 -- | 内部：跑一次进程内 `lint --fix`，返回 `(新源码, 错误文本)`；无改动时新源码与输入相同。
-fixPass : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (String, String)
+fixPass : Member nFs FsOp r, Member nEnv EnvOp r => String -> String -> Eff r (String, String)
 fixPass source text =
   do
     fixed <- fixFile source text
@@ -2631,7 +2631,7 @@ resultJson r =
 -- | 「允许失败」清单（`VUNA_TEST_ALLOW_FAIL` 指向的文件，一行一条、`#` 注释）：
 -- 命中且失败的结果按 `skip` 计。用于把参考通道独有用例从浏览器可跑面门禁里排除。
 allowFailIds : Member nFs FsOp r, Member nEnv EnvOp r => Env -> Eff r (List String)
-allowFailIds env =
+allowFailIds _env =
   do
     path <- envVar "VUNA_TEST_ALLOW_FAIL"
     if path == "" then
@@ -3087,7 +3087,7 @@ auditCases paths =
 
 -- | `--audit`：列出未认领的夹具，返回退出码（有孤儿即 1）。
 auditSuite : Member nFs FsOp r, Member nConsole ConsoleOp r => SuiteOpts -> Suite -> Eff r Int
-auditSuite opts suite =
+auditSuite _opts suite =
   do
     unclaimed <- auditOrphans suite
     _ <- printOrphans (map (\path => relativeTo suite.suiteRoot path) unclaimed)
