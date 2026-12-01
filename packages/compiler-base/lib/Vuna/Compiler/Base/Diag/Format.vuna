@@ -464,7 +464,7 @@ sarifLocation file sp =
   "{\"physicalLocation\":{\"artifactLocation\":{\"uri\":${jsonStr file}},\"region\":${sarifRegion sp}}}"
 
 sarifRelated : String -> Label -> String
-sarifRelated file l =
+sarifRelated _file l =
   case l.labelSpan of
     Nothing => "{\"message\":{\"text\":${jsonStr l.labelText}}}"
     Just sp =>
@@ -538,7 +538,7 @@ renderSarif ds =
 -- ---------------------------------------------------------------
 -- | human 中文说明行。
 diagDescLine : Diagnostic -> String
-diagDescLine d = ""
+diagDescLine _d = ""
 
 -- ---------------------------------------------------------------
 -- human 视图的语义字段/轨迹/建议（与 JSON 同源，不反解析）
@@ -573,7 +573,7 @@ callFieldsOf : List DiagField -> List DiagField
 callFieldsOf [] = []
 callFieldsOf (d :: rest) =
   case d of
-    FieldCall c => d :: callFieldsOf rest
+    FieldCall _ => d :: callFieldsOf rest
     _ => callFieldsOf rest
 
 traceLines : Int -> List TraceFrame -> List String

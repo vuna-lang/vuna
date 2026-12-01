@@ -20,20 +20,20 @@ export data Vec(..) : Nat -> Type -> Type where
 export vhead : {n : Nat} -> Vec (Succ n) a -> a
 vhead xs =
   case xs of
-    y :: ys => y
+    y :: _ => y
 
 -- | 去掉首元素，结果长度为 `n`；同样只对非空向量定义，无需运行期空检查。
 export vtail : {n : Nat} -> Vec (Succ n) a -> Vec n a
 vtail xs =
   case xs of
-    y :: ys => ys
+    _ :: ys => ys
 
 -- | 返回向量长度（运行时线性递归计数；`n` 是 Rig0 索引，运行时擦除）。
 export vlen : {n : Nat} -> Vec n a -> Nat
 vlen xs =
   case xs of
     [] => 0
-    y :: ys => 1 + vlen ys
+    _ :: ys => 1 + vlen ys
 
 -- | 按 `Fin n` 取元素：下标类型保证 `0 <= i < n`，`Nil` 分支在类型层被排除，无需运行期越界检查。
 export get : {n : Nat} -> Vec n a -> Fin n -> a

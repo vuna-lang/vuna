@@ -21,7 +21,7 @@ instance Monad (Reader e) where
   (>>=) r k = Reader (\e => (k (r.readerRun e)).readerRun e)
 
 instance Applicative (Reader e) where
-  pure a = Reader (\e => a)
+  pure a = Reader (\_ => a)
   ap mf mx = Reader (\e => (mf.readerRun e) (mx.readerRun e))
   liftA2 f ra rb = Reader (\e => f (ra.readerRun e) (rb.readerRun e))
 

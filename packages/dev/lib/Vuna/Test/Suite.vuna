@@ -678,7 +678,6 @@ wantCaseWith family source id want exitCode =
     let
       diagPath = fromMaybe "" want.fwDiag
       interpOn = family.familyInterp
-      compileOn = family.familyCompile
     in OkC (Case id family.familyTags (CError source diagPath interpOn family.familyCheck family.familyCompile) family.familyTimeout "fast" family.familyMatrix)
   else if hasOpt want.fwRunOut then if not family.familyCompile || not family.familyRun then err "family does not allow compile+run" else OkC (Case id family.familyTags (CGolden source (fromMaybe "" want.fwRunOut) False family.familyCheck True True False) family.familyTimeout "fast" family.familyMatrix) else if hasOpt want.fwSharedOut then OkC (Case id family.familyTags (CGolden source (fromMaybe "" want.fwSharedOut) family.familyInterp family.familyCheck family.familyCompile family.familyRun family.familyCompareInterp) family.familyTimeout "fast" family.familyMatrix) else if hasOpt want.fwInterpOut then OkC (Case id family.familyTags (CGolden source (fromMaybe "" want.fwInterpOut) True family.familyCheck False False False) family.familyTimeout "fast" family.familyMatrix) else err "no expect file (need `.out` / `.interp.out` / `.run.out` / `.diag.json`)"
 

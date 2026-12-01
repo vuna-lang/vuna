@@ -2901,7 +2901,7 @@ genIrNode st (IrEffBind family ctor unitTy) =
 -- Eff 原语：运行时仍是 eager 函数，但结果必须是装箱的 `MkEff`（Eff 是 base data）。
 -- 生成 `MkEff (fun (_ : EffUnit) -> rt args)`。
 effThunkText : String -> String -> String -> Int -> String
-effThunkText ctor unitTy rt arity =
+effThunkText _ctor unitTy rt arity =
   let
     argText = joinWith " " (takeNames arity ioParamNames)
   in if arity == 0 then
@@ -3045,7 +3045,7 @@ genArm st alt =
                   pat =
                     case envPats of
                       [] => OPWild
-                      p2 :: rest => OPVar p2
+                      p2 :: _ => OPVar p2
                 in OkC ((pat, bodyTerm), st1)
               Just (family, ctor) =>
                 case irSharedRecordFieldsOf family st1.gsShared.irSharedRecordFields of

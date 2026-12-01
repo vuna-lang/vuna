@@ -300,7 +300,7 @@ wsStep d buf fuel st =
             WsDone exit st2 => pure (exit, st2)
 
 -- | 内部：处理一条已解析的帧（不递归）。
-frameAction : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r => HttpConn.Duplex r -> String -> ServeState -> Ws.Frame -> Eff r WsStep
+frameAction : Member nConsole ConsoleOp r, Member nClock ClockOp r => HttpConn.Duplex r -> String -> ServeState -> Ws.Frame -> Eff r WsStep
 frameAction d rest st (Ws.FrameClose code reason) =
   do
     _ <- HttpConn.writeAllOf d (Ws.renderFrame (Ws.FrameClose code reason))
@@ -391,7 +391,7 @@ listeningText addr h =
       (if endsWith ":0" addr then "${substring 0 (natFromInt (strLength addr - 1)) addr}${strFromInt port}" else addr)
 
 -- | 内部：传输告警——stderr 一行诊断 + 回 `-32700`，让客户端不会空等。
-cdpWarn : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> ServeState -> Eff r (ServeState, List Json)
+cdpWarn : Member nConsole ConsoleOp r => String -> ServeState -> Eff r (ServeState, List Json)
 cdpWarn m st =
   do
     _ <- consoleEprint "[vuna-obs-cdp] ${m}\n"
@@ -402,7 +402,7 @@ cdpWarn m st =
 -- ---------------------------------------------------------------
 -- | 内部：按方法名分发一帧。未知名回 `-32601`（不结束进程）；本子命令没有「请求退出」的帧，
 -- 客户端断开或传输层致命错误才结束。
-handleCdp : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r => Json -> ServeState -> Eff r (Bool, ServeState, List Json)
+handleCdp : Member nConsole ConsoleOp r, Member nClock ClockOp r => Json -> ServeState -> Eff r (Bool, ServeState, List Json)
 handleCdp msg st =
   case methodOf msg of
     Nothing => pure (False, st, [responseErr (idOf msg) errInvalidRequest "missing method"])
@@ -424,7 +424,7 @@ resetStart : ServeState -> ServeState
 resetStart st = { st | serveStarted = False }
 
 -- | 内部：只记 `startTimestamp`——离线语义，不附加、不采样正在运行的进程。
-profilerStart : Member nFs FsOp r, Member nClock ClockOp r => Json -> ServeState -> Eff r (Bool, ServeState, List Json)
+profilerStart : Member nClock ClockOp r => Json -> ServeState -> Eff r (Bool, ServeState, List Json)
 profilerStart msg st =
   do
     now <- clockNow
@@ -434,7 +434,7 @@ profilerStart msg st =
 
 -- | 内部：整份 trace 的 CPU 采样换算成 CDP Profile（`Convert.cpuProfileOf`）；没 start 就
 -- stop、或 trace 里没有 CPU 采样 = 内容性失败。
-profilerStop : Member nFs FsOp r, Member nConsole ConsoleOp r => Json -> ServeState -> Eff r (Bool, ServeState, List Json)
+profilerStop : Member nConsole ConsoleOp r => Json -> ServeState -> Eff r (Bool, ServeState, List Json)
 profilerStop msg st =
   if not st.serveStarted then
     stopError msg st "Profiler.start was not called on this connection before Profiler.stop"
@@ -448,7 +448,7 @@ profilerStop msg st =
 
 -- | 内部：内容性失败的统一出口——stderr 诊断 + `-32000` + 计数（退出码 1 的来源），并清掉
 -- start 标记（重试需要重新 start）。
-stopError : Member nFs FsOp r, Member nConsole ConsoleOp r => Json -> ServeState -> String -> Eff r (Bool, ServeState, List Json)
+stopError : Member nConsole ConsoleOp r => Json -> ServeState -> String -> Eff r (Bool, ServeState, List Json)
 stopError msg st m =
   do
     _ <- consoleEprint "[vuna-obs-cdp] ${m}\n"

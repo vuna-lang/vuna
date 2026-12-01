@@ -189,7 +189,7 @@ runDirPath tmp stamp =
 
 -- | 内部：前置 `env VAR=VAL ...` 参数（`processRunIn` 经 shell 执行，子进程继承）。
 envArgsOf : {r : Row} -> RunOpts -> String -> (Maybe String, String) -> Eff r (List String)
-envArgsOf opts cwd target =
+envArgsOf opts _cwd target =
   do
     vars <- envVarsOf opts target
     pure (append ["env"] (map envPairText vars))

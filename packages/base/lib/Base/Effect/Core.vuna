@@ -205,7 +205,7 @@ dropEffHead comp =
 -- | 行扩展：`Eff r a` 在行尾接上 `t`（`rowAppend r t`，运行时恒等）。
 -- 用于把单效应动作（`Eff [FsOp]`）提升到更宽的行。
 export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Eff r a -> Eff (rowAppend r t) a
-weakenRow t e =
+weakenRow _ e =
   MkEff (
       \u =>
         case e of
@@ -219,7 +219,7 @@ raise (MkEff f) = MkEff f
 -- | 显式行提升：`raise` 的 r 由上下文推断；这里由显式行值给出，避免 do 绑定里
 -- r 未解。运行时恒等。
 export raiseTo : (r : Row) -> {a : Type} -> Eff [] a -> Eff r a
-raiseTo r e =
+raiseTo _ e =
   MkEff (
       \u =>
         case e of

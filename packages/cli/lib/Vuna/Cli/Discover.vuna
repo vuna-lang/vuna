@@ -209,7 +209,7 @@ readDescribe domain bin file =
 
 -- | 内部：解析 describe 文本；域以插件自己的声明为准（不一致时也接受二进制名）。
 parsedPlugin : String -> String -> String -> Maybe Plugin
-parsedPlugin domain bin text =
+parsedPlugin _domain bin text =
   case parseSpec text of
     Just spec => Just (Plugin spec.specDomain spec.specRequires bin spec.specCommands)
     Nothing => Nothing

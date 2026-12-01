@@ -411,7 +411,7 @@ genAnyref fuel st ir =
       IrInt n => Ok ([IConstI64 n, IStructNew "$int"], st)
       IrBool b => Ok (boolI31 b, st)
       IrStr s => genStr st s
-      IrCast cFrom cTo inner => genExpr (fuel - 1) st inner
+      IrCast _ _ inner => genExpr (fuel - 1) st inner
       IrLet bs scrut body => genLet (fuel - 1) st bs scrut body
       IrIf c th el => genIf (fuel - 1) st c th el
       IrRtApp sym args => genRtApp (fuel - 1) st sym args
@@ -1195,7 +1195,7 @@ genVariantCase fuel st scLocal family fam alts =
 
 -- 变体分支：catch-all 绑 scrutinee；构造子分支按 keep 形状绑字段（tag 占 index 0）。
 genAltBody : Int -> GenState -> String -> String -> WasmFam -> IrAlt -> Result (List Instr, GenState)
-genAltBody fuel st scLocal family fam alt =
+genAltBody fuel st scLocal family _fam alt =
   if fuel <= 0 then
     Err "wasm codegen fuel exhausted"
   else
@@ -1222,7 +1222,7 @@ bindFields fuel st scLocal ty (b :: rest) idx =
           Ok q => Ok (append [ILocalGet scLocal, IRefCast ty, IStructGet ty idx, ILocalSet local] (firstOf q), secondOf q)
 
 genRecordCase : Int -> GenState -> String -> String -> WasmFam -> List IrAlt -> Result (List Instr, GenState)
-genRecordCase fuel st scLocal family fam alts =
+genRecordCase fuel st scLocal family _fam alts =
   if fuel <= 0 then
     Err "wasm codegen fuel exhausted"
   else
@@ -1821,10 +1821,6 @@ genStartBody fuel st entry ordered printResult =
       Just e =>
         let
           st1 = beginFuncScope st
-          runSeeds =
-            case irEntryRunMainOf e of
-              Just rm => if irEntryIsActionOf e then [rm] else []
-              Nothing => []
           handlerSeeds = irEntryHandlersOf e
           runInstrs =
             case irEntryRunMainOf e of
@@ -1978,7 +1974,7 @@ irUsesSyms fuel syms ir =
       IrRecUpd b _ fields _ => if irUsesSyms (fuel - 1) syms b then True else fieldSym fuel syms fields
       IrRt name => memName name syms
       IrRtApp name args => if memName name syms then True else anyIrSym fuel syms args
-      IrCast cFrom cTo e => irUsesSyms (fuel - 1) syms e
+      IrCast _ _ e => irUsesSyms (fuel - 1) syms e
       IrInt _ => False
       IrStr _ => False
       IrBool _ => False
@@ -1987,10 +1983,10 @@ irUsesSyms fuel syms ir =
       IrLam _ _ body => irUsesSyms (fuel - 1) syms body
       IrApp _ f a => if irUsesSyms (fuel - 1) syms f then True else irUsesSyms (fuel - 1) syms a
       IrIf c t e => if irUsesSyms (fuel - 1) syms c then True else if irUsesSyms (fuel - 1) syms t then True else irUsesSyms (fuel - 1) syms e
-      IrCase caseTy _ s alts => if irUsesSyms (fuel - 1) syms s then True else anyAltSym fuel syms alts
+      IrCase _ _ s alts => if irUsesSyms (fuel - 1) syms s then True else anyAltSym fuel syms alts
       IrNatCase s _ z su c => if irUsesSyms (fuel - 1) syms s then True else if altMaybeSym fuel syms z then True else if altMaybeSym fuel syms su then True else altMaybeSym fuel syms c
       IrConcatMany xs => anyIrSym fuel syms xs
-      IrEffThunk _ _ _ _ e => False
+      IrEffThunk _ _ _ _ _ => False
       IrTail inner => irUsesSyms (fuel - 1) syms inner
       IrEffBind _ _ _ => False
 
@@ -2282,7 +2278,6 @@ buildWith program printResult dump =
       ]
     users = concatMap irStringsOfDef defs
     offsets = poolOf (append statics users)
-    defsAll = append defs [pureKDef]
     famTbl = HashMap.fromList (map (\f => (famNameOf f, f)) fams)
     poolTbl = HashMap.fromList offsets
     consts = mkConsts poolTbl
@@ -2291,7 +2286,6 @@ buildWith program printResult dump =
       let
         dt = HashMap.fromList (map (\d => (irDefName d, d)) ds)
       in GenState fams famTbl ds dt offsets poolTbl [] [] 0 [] consts [] False False 0
-    st0 = mkSt defsAll
     buildAnf : List IrDef -> Maybe IrEntry -> Maybe WasmListFam -> WasmBuildResult
     buildAnf ds entry0 lf =
       case Passes.passSpan Passes.wasmAnf (\_ => anfProgramDefs ds) of
