@@ -157,9 +157,10 @@ let
     '';
   };
 
-  # 单个库包派生：先接上直接依赖的包状态，再对该包做一次 check，把完整包状态
-  # （接口 / 模块顺序 / 包身份）留在 `$out/store`。包状态按地址寻址，下游派生把它
-  # 拷进自己的 `$TMPDIR` 就能直接复用；改一个库包只重建它和依赖它的派生。
+  # 单个库包派生：先接上直接依赖的包状态，再对该包做一次 build（Core 库：接口 +
+  # Core 对象），把完整包状态（接口 / 模块顺序 / 包身份）留在 `$out/store`。包状态按
+  # 地址寻址，下游派生把它拷进自己的 `$TMPDIR` 就能直接复用；改一个库包只重建它和
+  # 依赖它的派生。
   mkLib =
     {
       name,
@@ -188,7 +189,7 @@ let
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
         ) stores}
         chmod -R u+w "$VUNA_PKG_STATE"
-        ${vuna-compiler}/bin/vuna-compiler check "packages/${dir}"
+        ${vuna-compiler}/bin/vuna-compiler build "packages/${dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
         cp ${vuna-compiler}/cache-tag "$out/cache-tag"
         if [ -f ${vuna-compiler}/build-id ]; then cp ${vuna-compiler}/build-id "$out/build-id"; fi
