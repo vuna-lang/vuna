@@ -28,7 +28,7 @@ problems : List String
 problems =
   filter
     (\s => s /= "")
-    (append tyChecks (append rtChecks (append valueChecks (append binderChecks predicateChecks))))
+    (append tyChecks (append rtChecks (append valueChecks (append binderChecks (append predicateChecks enumChecks)))))
 
 checkKind : String -> IrKind -> Maybe IrKind -> String
 checkKind label want got =
@@ -179,6 +179,38 @@ binderChecks =
       (irAltBinderKindFallback optDecls caseTy (Just (Pair "Option" "Some")) 5),
     checkKind "alt catch-all" KRef (irAltBinderKindFallback optDecls caseTy Nothing 0)
   ]
+
+-- `IrRtKind` 的 `deriving (Enumerate)`：枚举本身要覆盖全部构造子，文本两两不同。
+allRtKinds : List IrRtKind
+allRtKinds = allValues
+
+enumChecks : List String
+enumChecks =
+  [
+    checkBool "IrRtKind allValues count" True (length allRtKinds == 7),
+    checkBool "IrRtKind text unique" True (listHasNoDup (map irRtKindText allRtKinds)),
+    checkBool
+      "IrRtKind unknown present"
+      True
+      (anyRtKind (\k => irRtKindText k == "unknown:symbol") allRtKinds),
+    checkBool "contract symbol kind" True (irRtKindText (irRtKindOf (RtC RtAdd)) == "int"),
+    checkBool
+      "unknown name stays unknown"
+      True
+      (irRtKindText (irRtKind "no_such_symbol") == "unknown:symbol")
+  ]
+
+anyRtKind : (IrRtKind -> Bool) -> List IrRtKind -> Bool
+anyRtKind _ [] = False
+anyRtKind p (k :: rest) = if p k then True else anyRtKind p rest
+
+listHasNoDup : List String -> Bool
+listHasNoDup [] = True
+listHasNoDup (x :: rest) = if anyStr (\y => y == x) rest then False else listHasNoDup rest
+
+anyStr : (String -> Bool) -> List String -> Bool
+anyStr _ [] = False
+anyStr p (x :: rest) = if p x then True else anyStr p rest
 
 predicateChecks : List String
 -- Float 不在共享标量判据里：native 装箱、wasm 用 f64，是后端各自的决策。
