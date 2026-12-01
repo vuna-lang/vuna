@@ -180,6 +180,12 @@ testOpH i AskEnv k = \env, b => k env env b
 testOpH i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
 testOpH i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
 testOpH i (HardFail f) _ = \env, b => (addFailure f b, MkUnit)
+testOpH i (ExitCase code) _ =
+  \env, b =>
+    (addExpectation
+        (expectTrue "exit" False "case exited with code ${strFromInt code}")
+        (addEvent "exit" (strFromInt code) b),
+      MkUnit)
 
 -- | 内部：项目的 case 列表（显式投影）。
 casesOf : Project -> List Case
