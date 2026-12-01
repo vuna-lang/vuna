@@ -37,8 +37,9 @@
     自带定义位置表）。写侧随接口写回产出，`VUNA_CORE_WRITE=0` 可关闭，
     `VUNA_CORE_SELFTEST=1` 写前做编码→解码→再编码自证；读侧（依赖 / 干净模块）默认用
     Core 载荷，缺失或解码失败就回退接口内嵌载荷，`VUNA_CORE_READ=0` 强制回退。
-    `VUNA_CORE_AUDIT=1` 时 Core 载荷与接口载荷逐字节对拍，并让摘要路径与全量路径对拍；
-    载荷不一致的那个模块不复用（fail-closed，落回全量重算）。
+    `VUNA_CORE_AUDIT=1` 时 Core 载荷与接口载荷逐字节对拍，载荷不一致的那个模块不复用
+    （fail-closed，落回全量重算）；check / split / warning 的可见结果由 `core-read` 与
+    `VUNA_CORE_READ=0` 两种模式的输出对拍保证。
 
   `VUNA_PKG_STATE=<dir>` 整体重定向（此时所有包共享同一个平铺 CAS；地址含包身份）。
   只读源码树（Nix store / 共享只读快照）拿不到可写目录时显式报错，不回退共享 store。

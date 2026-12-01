@@ -1404,14 +1404,15 @@ elabFullRequested =
     v <- envGetEnv "VUNA_ELAB_FULL"
     pure (v == "1")
 
--- `VUNA_IFACE_AUDIT=1` / `VUNA_CORE_AUDIT=1`：排障/CI 开关——摘要路径与全量路径在同一进程
--- 各跑一次并逐字节比较诊断/产物；不一致即失败且不写缓存。默认关闭（双倍精化，不适合热路径）。
+-- `VUNA_IFACE_AUDIT=1`：排障/CI 开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
+-- 诊断/产物；不一致即失败且不写缓存。默认关闭（双倍精化，不适合热路径）。
+-- Core 审计（`VUNA_CORE_AUDIT`）不对拍摘要/全量路径：它的判据是载荷逐字节相等，且不对
+-- 干净模块写回做额外动作。
 ifaceAuditRequested : Member nEnv EnvOp r => Eff r Bool
 ifaceAuditRequested =
   do
-    core <- coreAuditRequested
     v <- envGetEnv "VUNA_IFACE_AUDIT"
-    pure (v == "1" || core)
+    pure (v == "1")
 
 -- 诊断签名：`Ok`/`Err` 都参与比较（顺序敏感，逐字节）。
 -- 直接按构造子在 clause 头分派（dispatch-lift），避免再嵌一层 case。
