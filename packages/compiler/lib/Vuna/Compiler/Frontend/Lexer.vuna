@@ -45,7 +45,13 @@ export record PTok(..) where
 export record Chars(..) where
   charsSource : String
   charsOffset : Int
-  charsPos : Pos
+  charsLine : Int
+  charsCol : Int
+
+-- | 游标当前位置的 `Pos`（结束偏移 = 起点，点位置）。只在产 token / 诊断时构造：
+--   游标本身不存 `Pos`，否则每个字符都要多分配一个 4 字段记录。
+export charsPos : Chars -> Pos
+charsPos cs = Pos cs.charsLine cs.charsCol cs.charsOffset cs.charsOffset
 
 -- 游标原语：全部 O(1)。`strAt` 越界返回 -1，正好当 EOF 哨兵。
 export charsEmpty : Chars -> Bool
@@ -59,7 +65,11 @@ charsPeekAt k cs = strAt cs.charsSource (cs.charsOffset + k)
 
 -- 消费一个**已知**字符 `c`（当前位置上的那个）。
 export charsStep : Int -> Chars -> Chars
-charsStep c cs = Chars cs.charsSource (cs.charsOffset + 1) (advanceChar c cs.charsPos)
+charsStep c cs =
+  if c == 10 then
+    Chars cs.charsSource (cs.charsOffset + 1) (cs.charsLine + 1) 1
+  else
+    Chars cs.charsSource (cs.charsOffset + 1) cs.charsLine (cs.charsCol + 1)
 
 -- 消费当前位置的字符（读一次再推进）。
 export charsNext : Chars -> Chars
@@ -71,7 +81,7 @@ charsNext2 cs = charsNext (charsNext cs)
 
 -- 第二个字符的位置（消费第一个字符之后）。
 export charsPos2 : Chars -> Pos
-charsPos2 cs = advanceChar (charsPeek cs) cs.charsPos
+charsPos2 cs = advanceChar (charsPeek cs) (charsPos cs)
 
 -- | 词法诊断的 span：字符游标当前位置的**点 span**。Lexer 不知道文件名
 -- （`Chars` 只有字符与 Pos），入口 `Loader.Flatten` 用 `withSpanFileIfEmpty` 注入。
@@ -696,10 +706,10 @@ lexCharsRev fuel acc cs =
 -- | 一次扫描的产物：token 流 + 注释表（源码顺序）。注释侧消费者（CST、
 -- `parseSourceWithComments`、`lexComments`）用这一份，避免第二次全量词法。
 export lexSourceWithComments : String -> Check (List PTok, List Comment)
-lexSourceWithComments source = lexCharsWith (sourceFuel source) [] (Chars source 0 (Pos 1 1 0 0))
+lexSourceWithComments source = lexCharsWith (sourceFuel source) [] (Chars source 0 1 1)
 
 export lexSource : String -> Check (List PTok)
-lexSource source = lexChars (sourceFuel source) (Chars source 0 (Pos 1 1 0 0))
+lexSource source = lexChars (sourceFuel source) (Chars source 0 1 1)
 
 export lexComments : String -> Check (List Comment)
 lexComments source =
