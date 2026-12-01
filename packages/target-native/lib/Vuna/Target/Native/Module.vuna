@@ -415,6 +415,37 @@ genArgs fuel st (a :: rest) =
             )
       )
 
+-- | 实参是不产生指令的可直读原子（字面量 / 干净标量槽 / CAF 单元）时，直接装进
+--   参数寄存器：省掉「求值到临时槽 → 再读回」。原子没有副作用，装载顺序不影响求值序。
+directArgOperand : FGen -> Ir -> Maybe Operand
+directArgOperand _ (IrInt n) =
+  if n < 0 - 4611686018427387903 - 1 || n > 4611686018427387903 then Nothing else Just (OpImm n)
+directArgOperand st (IrCast _ _ inner) = directArgOperand st inner
+directArgOperand st (IrVar b) =
+  if isFloatBindBinder st b then
+    Nothing
+  else
+    case lookupBinder b st.fgSlots of
+      Just slot => if memInt slot st.fgDirtySlots then Nothing else Just (OpMem Rbp (nativeSlotOff slot))
+      Nothing => Nothing
+directArgOperand st (IrGlobal name) =
+  case findDef name st.fgDefs of
+    Just d => if isCafDef d then Just (OpRip (nativeCafCellLabel name)) else Nothing
+    Nothing => Nothing
+directArgOperand _ _ = Nothing
+
+directArgLoads : FGen -> List Reg -> List Ir -> Maybe (List Instr)
+directArgLoads _ [] [] = Just []
+directArgLoads _ [] (_ :: _) = Nothing
+directArgLoads _ (_ :: _) [] = Just []
+directArgLoads st (r :: regs) (a :: args) =
+  case directArgOperand st a of
+    Nothing => Nothing
+    Just op =>
+      case directArgLoads st regs args of
+        Nothing => Nothing
+        Just more => Just (IMov (OpReg r) op :: more)
+
 -- | 饱和调用：实参左→右求值到槽；前 6 个装参数寄存器，其余逆序压栈（SysV AMD64）。
 --   调用前 `rsp` 必须 16 字节对齐：栈参数个数为奇数时先 `sub rsp, 8` 补空洞
 --   （空洞在参数**上方**，被调用方忽略）；返回后一次性 `add rsp, 8*k + pad`。
@@ -423,13 +454,16 @@ genSaturatedCall fuel st label args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    nbind (genArgs (fuel - 1) st args) (
-        \p =>
-          let
-            slots = firstOf (secondOf p)
-            st1 = secondOf (secondOf p)
-          in NOk (append (firstOf p) (callSlotsInstrs label slots), st1)
-      )
+    case directArgLoads st nativeArgRegs args of
+      Just loads => NOk (append loads [ICall label], st)
+      Nothing =>
+        nbind (genArgs (fuel - 1) st args) (
+            \p =>
+              let
+                slots = firstOf (secondOf p)
+                st1 = secondOf (secondOf p)
+              in NOk (append (firstOf p) (callSlotsInstrs label slots), st1)
+          )
 
 -- | 尾位置的饱和直调：实参求值到槽后写回来参区、拆帧并 `jmp`（不返回）。
 genTailCall : Int -> FGen -> String -> List Ir -> NRes (List Instr, FGen)
@@ -437,9 +471,9 @@ genTailCall fuel st label args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    nbind
-      (genArgs (fuel - 1) st args)
-      (\p => NOk (append (firstOf p) (tailCallSlotsInstrs label (firstOf (secondOf p))), secondOf (secondOf p)))
+    case directArgLoads st nativeArgRegs args of
+      Just loads => NOk (append loads [IMov (OpReg Rsp) (OpReg Rbp), IPop Rbp, IJmp label], st)
+      Nothing => nbind (genArgs (fuel - 1) st args) (\p => NOk (append (firstOf p) (tailCallSlotsInstrs label (firstOf (secondOf p))), secondOf (secondOf p)))
 
 -- | 以**已求值到槽**的实参调用：前 6 个装参数寄存器，其余逆序压栈（SysV AMD64）。
 --   调用前 `rsp` 必须 16 字节对齐：栈参数个数为奇数时先 `sub rsp, 8` 补空洞
@@ -2877,7 +2911,7 @@ storeCloArity obj n =
 storeCapsAt : Int -> Int -> List (IrBinder, Int) -> List Instr
 storeCapsAt obj i [] = []
 storeCapsAt obj i (p :: rest) =
-  append (setObjFromSlot obj (16 + 8 * i) (secondOf p)) (storeCapsAt obj (i + 1) rest)
+  append (setObjFromSlotFresh obj (16 + 8 * i) (secondOf p)) (storeCapsAt obj (i + 1) rest)
 
 -- | `IrLam` 作为值：生成闭包函数体并构造闭包对象。body 的尾位置由 `IrTail` 标记。
 --   只捕获 body 真正引用的 binder：无捕获时闭包是只读常量（`vuna_static_*`），不分配。
@@ -2951,13 +2985,33 @@ listLengthI : List a -> Int
 listLengthI [] = 0
 listLengthI (_ :: rest) = 1 + listLengthI rest
 
+-- | 最后一条指令是否已经终止（`ret` / `jmp` / `jmp reg`）。
+lastIsTerminal : List Instr -> Bool
+lastIsTerminal [] = False
+lastIsTerminal (IRet :: rest) = listLengthI rest == 0
+lastIsTerminal ((IJmp _) :: rest) = listLengthI rest == 0
+lastIsTerminal ((IJmpReg _) :: rest) = listLengthI rest == 0
+lastIsTerminal (_ :: rest) = lastIsTerminal rest
+
+-- | 体内是否有 `call` / `syscall`：无帧函数不能在这些指令前保证 `rsp` 对齐。
+hasCallInstr : List Instr -> Bool
+hasCallInstr [] = False
+hasCallInstr ((ICall _) :: _) = True
+hasCallInstr ((ICallReg _) :: _) = True
+hasCallInstr (ISyscall :: _) = True
+hasCallInstr ((IPush _) :: _) = True
+hasCallInstr ((IPop _) :: _) = True
+hasCallInstr ((IJmpReg _) :: _) = True
+hasCallInstr (_ :: rest) = hasCallInstr rest
+
 setLocal : Int -> List Instr
 setLocal slot = [IMov (OpMem Rbp (nativeSlotOff slot)) (OpReg Rax)]
 
 getLocal : Int -> List Instr
 getLocal slot = [IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff slot))]
 
--- | 写对象字段：rax ← 槽 `fromSlot`，rdx ← 对象基址，`[rdx+off]` ← rax。
+-- | 写对象字段（目标可能是老代）：rax ← 槽 `fromSlot`，rdx ← 对象基址，
+--   `[rdx+off]` ← rax，然后记一次写屏障。
 setObjFromSlot : Int -> Int -> Int -> List Instr
 setObjFromSlot obj off fromSlot =
   [
@@ -2966,6 +3020,16 @@ setObjFromSlot obj off fromSlot =
     IMov (OpMem Rdx off) (OpReg Rax),
     IMov (OpReg Rdi) (OpReg Rdx),
     ICall (nativeRtLabel "write_barrier")
+  ]
+
+-- | 写**刚分配对象**的字段：分配之后到写字段之间没有分配点，对象必为年轻代，
+--   卡片记脏由 minor GC 的年轻代扫描覆盖，不需要写屏障。
+setObjFromSlotFresh : Int -> Int -> Int -> List Instr
+setObjFromSlotFresh obj off fromSlot =
+  [
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff fromSlot)),
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff obj)),
+    IMov (OpMem Rdx off) (OpReg Rax)
   ]
 
 setObjImm : Int -> Int -> Int -> List Instr
@@ -3025,7 +3089,7 @@ genAlloc st slots =
 storeSlotFields : Int -> Int -> List Int -> List Instr
 storeSlotFields obj idx [] = []
 storeSlotFields obj idx (s :: rest) =
-  append (setObjFromSlot obj (8 * idx) s) (storeSlotFields obj (idx + 1) rest)
+  append (setObjFromSlotFresh obj (8 * idx) s) (storeSlotFields obj (idx + 1) rest)
 
 -- | 变体构造：分配 `1 + arity` 槽；写 tag，按实参顺序写字段。
 genCtor : Int -> FGen -> String -> String -> List Ir -> NRes (List Instr, FGen)
@@ -3693,9 +3757,15 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts (IrD
             st1 = secondOf p
             frame = nativeFrameBytes st1.fgNextSlot
             promo = Regs.promoteLoops st1.fgSlotCls (clearDeadSlots st1.fgReenter st1.fgSlotCls (peephole (firstOf p)))
-            instrs = Regs.optimizeDispatch (cleanup (append (Regs.retargetSetccPass (Regs.foldSlotRoundTrips (Regs.hoistLoopConsts (cleanup promo.rpBody)))) (Regs.epilogueOf promo.rpSaved)))
+            raw = Regs.retargetSetccPass (Regs.foldSlotRoundTrips (Regs.hoistLoopConsts (cleanup promo.rpBody)))
+            instrs = Regs.optimizeDispatch (cleanup (append raw (Regs.epilogueOf promo.rpSaved)))
+            -- 零槽、无调用 / syscall 的叶子函数不建帧：GC 在分配点才发生，这种函数
+            -- 既无栈根也没有需要扫描的帧。
+            frameless = st1.fgNextSlot == 0 && listLengthI promo.rpSaved == 0 && not (hasCallInstr promo.rpBody)
+            cleanBody = Regs.optimizeDispatch (cleanup raw)
             holes = if memStr name allocs && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
-            mainF = NativeFunc (nativeFuncLabel name) frame (append (Regs.prologueOf promo.rpSaved) (append (nativePrologueOf frame holes) instrs)) modPath
+            mainBody = if frameless then (if lastIsTerminal cleanBody then cleanBody else append cleanBody [IRet]) else append (Regs.prologueOf promo.rpSaved) (append (nativePrologueOf frame holes) instrs)
+            mainF = NativeFunc (nativeFuncLabel name) (if frameless then 0 else frame) mainBody modPath
           in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
       )
   else
