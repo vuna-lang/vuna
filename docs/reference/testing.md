@@ -20,6 +20,9 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   `Test.Engine` 是唯一解释器：`TestEnv` 由纯 handler 解释（环境快照 + bundle 累加），提供
   id/tag/tier/矩阵/子串过滤、`i/N` 分片、顺序执行与失败聚合；报告有 pretty / JSONL / JUnit /
   `--list` 渲染，超时按「跑完后判预算」的协作式语义处理。
+  `Test.Expect` 统一失败结构（path / expected / actual / diff / hint），soft 断言全收集、
+  `hardFail` 中止；诊断只比 `(severity, code, file, line, col)` 多重集；归一化覆盖路径
+  （`<ROOT>` / `<BASE>` / `<TMP>`）、`0x...` 地址与 `us`/`ms`/`s` 时长。
 
 ```console
 vuna dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）

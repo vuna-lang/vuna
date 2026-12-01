@@ -1,0 +1,102 @@
+-- 断言库冒烟：失败结构、soft/hard、诊断多重集、归一化与属性。
+import Base
+import Test.Bundle
+import Test.Case
+import Test.Engine
+import Test.Expect
+import Test.Env
+import Test.Project
+import Test.Property
+import Test.Report
+import Base.Effect.Clock
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp, ClockOp] String
+main =
+  do
+    hard <- runProject defaultOpts specEnv (Project "hard" [hardCase])
+    case filter (\p => not (secondOf p)) (checks hard) of
+      [] => pure ""
+      bad =>
+        do
+          _ <- consolePrint ("expect smoke failed: " ++ join "; " (map firstOf bad) ++ "\n")
+          _ <- exitWith 1
+          pure ""
+
+-- | 内部：运行环境（本例不使用真实路径）。
+specEnv : Env
+specEnv = Env "tmp" "store" "base" "repo"
+
+-- | 内部：硬失败之后不再执行后续断言。
+hardBody : Eff [TestEnv] Unit
+hardBody =
+  do
+    _ <- hardFail (failureOf "hard" "expected" "actual" "stop here")
+    _ <- check (expectTrue "after-hard" False "must not run")
+    pure MkUnit
+
+-- | 内部：硬失败用例。
+hardCase : Case
+hardCase = Case "hard" defaultMeta Ready hardBody
+
+-- | 内部：全部断言。
+checks : List CaseResult -> List (Pair String Bool)
+checks hard =
+  [
+    Pair "eq-pass" (passed (expectEq "eq" "a" "a")),
+    Pair "eq-fail" (not (passed (expectEq "eq" "a" "b"))),
+    Pair "fail-detail" (not (expectationDetailOf (expectEq "eq" "a" "b") == "")),
+    Pair "exit-pass" (passed (expectExit "exit" 2 2)),
+    Pair "exit-fail" (not (passed (expectExit "exit" 2 3))),
+    Pair "metric-tolerance" (passed (expectMetric "metric" 100 103 5)),
+    Pair "metric-out" (not (passed (expectMetric "metric" 100 110 5))),
+    Pair "event-pass" (passed (expectEvent "build" "started" [("build", "started ok")])),
+    Pair "event-fail" (not (passed (expectEvent "event" "started" [("build", "done")]))),
+    Pair "same-across" (passed (expectSameAcross "same" [("ocaml", "42"), ("wasm", "42")])),
+    Pair "same-diff" (not (passed (expectSameAcross "same" [("ocaml", "42"), ("wasm", "41")]))),
+    Pair "diags-order" (passed (expectDiags "diags" diags diagsReversed)),
+    Pair "diags-extra" (not (passed (expectDiags "diags" diags diagsExtra))),
+    Pair
+      "paths"
+      (normalizePaths "/repo" "/repo/base" "/tmp/x" "/repo/base/lib/M.vuna: /tmp/x/a" == "<BASE>/lib/M.vuna: <TMP>/a"),
+    Pair "addresses" (normalizeAddresses "at 0xdead and 0x1f" == "at <ADDR> and <ADDR>"),
+    Pair
+      "durations"
+      (normalizeDurations "took 12ms and 3s and 7us" == "took <DUR> and <DUR> and <DUR>"),
+    Pair
+      "normalize-all"
+      (normalizeAll "/repo" "/repo/base" "/tmp/x" "/repo/base/M.vuna 0xdead 12ms" == "<BASE>/M.vuna <ADDR> <DUR>"),
+    Pair
+      "for-all"
+      (passed (forAll "prop" (Property "sum" (Gen (\seed, size => seed + size)) 1 2) (\x => x == 3))),
+    Pair
+      "for-all-fail"
+      (not (passed (forAll "prop" (Property "sum" (Gen (\seed, size => seed + size)) 1 2) (\x => x == 4)))),
+    Pair
+      "hard-only-one"
+      (natToInt (length (resultBundleOf (firstResult hard)).bundleExpectations) == 1),
+    Pair "hard-failed" (bundleFailed (resultBundleOf (firstResult hard)))
+  ]
+
+-- | 内部：诊断样例。
+diags : List DiagKey
+diags = [DiagKey "error" "E1" "a.vuna" 3 5, DiagKey "warning" "W2" "b.vuna" 0 0]
+
+-- | 内部：同一多重集的逆序。
+diagsReversed : List DiagKey
+diagsReversed = [DiagKey "warning" "W2" "b.vuna" 0 0, DiagKey "error" "E1" "a.vuna" 3 5]
+
+-- | 内部：多一条。
+diagsExtra : List DiagKey
+diagsExtra = DiagKey "error" "E1" "a.vuna" 3 5 :: diags
+
+-- | 内部：第一个结果（空列表给占位）。
+firstResult : List CaseResult -> CaseResult
+firstResult (r :: _) = r
+firstResult [] = CaseResult "missing" Skipped emptyBundle 0
+
+-- | 内部：结果 bundle（显式投影）。
+resultBundleOf : CaseResult -> Bundle
+resultBundleOf r = r.resultBundle
