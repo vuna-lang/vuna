@@ -62,6 +62,9 @@ export record Project(..) where
   -- | 入口文件名（文件入口取 basename 去掉 `.vuna`；纯库包没有入口文件，取包名）。
   -- 内置宏展开用它当 `log!` 的模块 scope。
   projectEntryName : String
+  -- | 入口模块名：包入口 `app/Main.vuna` 按路径得到 `Main`；ad-hoc / REPL 入口没有
+  -- 模块名（空串）。入口声明按它 mangle；入口不进模块图（不可 import、不写接口）。
+  projectEntryModule : String
   -- | 入口文件的 fixity 事实（从树派生）：入口声明重排用它判定括号边界。
   projectEntryFacts : FixityFacts
 
@@ -69,7 +72,7 @@ export moduleAllImportsOf : Module -> List Import
 moduleAllImportsOf (Module n p is imps ds es fx _ _ _ _ hasInst) = append is imps
 
 export projectEntryAllImports : Project -> List Import
-projectEntryAllImports (Project ds is imps ms pkg fx entryName surface) = append is imps
+projectEntryAllImports (Project ds is imps ms pkg fx entryName entryModule surface) = append is imps
 
 -- 解析期的三个命名空间，与导出表 kind 一一对应，**不拍平**。
 --   values = 值命名空间（DFun / 签名 / 实例名；导出 kind "val"）
@@ -138,6 +141,23 @@ validModuleName name =
   case splitOnDot name of
     [] => False
     segs => allSegmentsValid segs
+
+-- | 程序入口的模块名。包入口固定是 `app/Main.vuna`，模块名因此恒为 `Main`；
+-- ad-hoc / REPL 入口没有模块名（空串）。
+export entryModuleName : String
+entryModuleName = "Main"
+
+-- | 是否是包入口路径（`<dir>/app/Main.vuna`）。命名与入口判定都只看这条路径约定，
+-- 与 header 是否书写无关。
+export isEntryModulePath : String -> Bool
+isEntryModulePath path =
+  case List.reverse (splitOnChar 47 path) of
+    "Main.vuna" :: "app" :: _ => True
+    _ => False
+
+-- | 入口路径对应的模块名（非入口路径给空串 = 匿名入口）。
+export entryModuleOfPath : String -> String
+entryModuleOfPath path = if isEntryModulePath path then entryModuleName else ""
 
 export mangle : String -> String -> String
 mangle prefix name = if prefix == "" then name else "${prefix}.${name}"

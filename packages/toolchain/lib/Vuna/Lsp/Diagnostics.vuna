@@ -36,6 +36,7 @@ import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Packages.Pkg
+import Vuna.Compiler.Loader.Modules
 import Vuna.Files
 import Vuna.FixityEnv
 import Vuna.Compiler.Loader.Fixity
@@ -628,10 +629,15 @@ diagnosticsForCached cache uri text =
             case parsed.parsedFile of
               SourceFile hdr imports _ _ _ _ _ =>
                 let
+                  -- 包入口路径（`<pkg>/app/Main.vuna`）按入口语义检查：即使写了
+                  -- `module Main where`，也不当库模块（入口不参与模块图、不写接口）。
                   modName =
-                    case hdr of
-                      Just (ModDecl n hasList items _ _ _ sp) => Just n
-                      Nothing => Nothing
+                    if isEntryModulePath label then
+                      Nothing
+                    else
+                      case hdr of
+                        Just (ModDecl n hasList items _ _ _ sp) => Just n
+                        Nothing => Nothing
                 in do
                   checked <- checkDiagnostics cache label ctx text modName imports
                   let

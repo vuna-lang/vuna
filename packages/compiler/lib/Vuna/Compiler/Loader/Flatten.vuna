@@ -871,7 +871,8 @@ export loadProject : Member nFs FsOp r => PackageContext -> String -> Eff r (Che
 loadProject ctx entry = loadProjectWithPreloaded ctx entry []
 
 -- | 入口文件的内置宏 scope（`log!`）：basename 去掉 `.vuna`，取不到时退回包名。
--- 模块文件的 scope 由 `moduleNameOf` 给出；入口不是模块，只能从路径取。
+-- 模块文件的 scope 由 `moduleNameOf` 给出；入口的 scope 从路径取（模块名固定、
+-- 与 basename 一致，但宏展开发生在入口名解析之前）。
 entryScopeOf : String -> String -> String
 entryScopeOf pkg path =
   let
@@ -879,6 +880,25 @@ entryScopeOf pkg path =
   in if String.endsWith ".vuna" name then
     String.substring 0 (Nat.minus (String.byteLength name) 5) name
   else if name == "" then pkg else name
+
+-- | 入口头只允许 `module Main where`（名字按路径固定、导出面对入口没有意义）。
+-- 匿名入口（模块名为空）继续拒绝模块头；`headerError` 是「入口不允许这种头」的诊断
+-- （文件入口 `LD_ModuleHeaderInEntryFile` / 内存入口 `LD_ModuleHeaderInEntrySource`）。
+checkEntryHeader : (Span -> Check Unit) -> String -> Maybe ModDecl -> Check Unit
+checkEntryHeader headerError entryModule Nothing = OkC MkUnit
+checkEntryHeader headerError entryModule (Just (ModDecl dname hasList items exports reexports opacity sp)) =
+  if entryModule == "" then
+    headerError (nodeRefSpan sp)
+  else if dname /= entryModule then
+    rnAt1 (nodeRefSpan sp) (ModuleNameMismatch dname) dname
+  else if hasList || notEmptyList items || notEmptyList exports || notEmptyList reexports || notEmptyList opacity then
+    headerError (nodeRefSpan sp)
+  else
+    OkC MkUnit
+
+notEmptyList : List a -> Bool
+notEmptyList [] = False
+notEmptyList (_ :: _) = True
 
 -- 接口模式加载。`preloaded` 是依赖包里**已解析**的模块（来自模块接口），
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
@@ -902,12 +922,10 @@ loadProjectWithPreloaded ctx entry preloaded =
               imports = sf.sourceFileImports
               fixities = sf.sourceFileFixities
               decls = sf.sourceFileDecls
-              exports = sf.sourceFileExports
-              reexports = sf.sourceFileReexports
-              opacity = sf.sourceFileOpacity
-            in case hdr of
-              Just (ModDecl dname hasList items _ _ _ sp) => pure (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (ldErr1 (ModuleHeaderInEntryFile entry) entry))
-              Nothing =>
+              entryModule = entryModuleOfPath entry
+            in case checkEntryHeader (\sp => onErrDiag (withFallbackSpan sp) (ldErr1 (ModuleHeaderInEntryFile entry) entry)) entryModule hdr of
+              ErrC e => pure (ErrC e)
+              OkC _ =>
                 case validateImports "<entry>" imports of
                   ErrC e => pure (ErrC e)
                   OkC _ =>
@@ -926,7 +944,7 @@ loadProjectWithPreloaded ctx entry preloaded =
                                       imports2 = normalizeImports modules imports
                                     in case withSelectors decls of
                                       ErrC e => ErrC e
-                                      OkC declsSel => withLayerCheck (contextRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) entry) surface)
+                                      OkC declsSel => withLayerCheck (contextRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) entry) entryModule surface)
                               )
     else
       pure (ldErr1 (EntryFileNotFound entry) entry)
@@ -945,7 +963,7 @@ loadProjectModulesWithPreloaded ctx names preloaded =
     pure (
         case modulesR of
           ErrC e => ErrC e
-          OkC modules => withLayerCheck (contextRoots ctx) (Project [] [] [] modules (contextPackageName ctx) [] (contextPackageName ctx) emptyFixityFacts)
+          OkC modules => withLayerCheck (contextRoots ctx) (Project [] [] [] modules (contextPackageName ctx) [] (contextPackageName ctx) "" emptyFixityFacts)
       )
 
 -- 入口以**源码字符串**给出（REPL 的表达式求值）：入口不落盘（import 仍按上下文的
@@ -968,17 +986,15 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
           imports = sf.sourceFileImports
           fixities = sf.sourceFileFixities
           decls = sf.sourceFileDecls
-          exports = sf.sourceFileExports
-          reexports = sf.sourceFileReexports
-          opacity = sf.sourceFileOpacity
-        in case hdr of
-          Just (ModDecl dname hasList items _ _ _ sp) => pure (ldErr1 (ModuleHeaderInEntrySource label) label)
-          Nothing =>
+          entryModule = entryModuleOfPath label
+        in case checkEntryHeader (\_ => ldErr1 (ModuleHeaderInEntrySource label) label) entryModule hdr of
+          ErrC e => pure (ErrC e)
+          OkC _ =>
             case validateImports "<entry>" imports of
               ErrC e => pure (ErrC e)
               OkC _ =>
                 do
-                  implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) "" imports
+                  implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) entryModule imports
                   case implicitR of
                     ErrC e => pure (ErrC e)
                     OkC implicit =>
@@ -992,7 +1008,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
                                   imports2 = normalizeImports modules imports
                                 in case withSelectors decls of
                                   ErrC e => ErrC e
-                                  OkC declsSel => withLayerCheck (contextRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) label) surface)
+                                  OkC declsSel => withLayerCheck (contextRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) label) entryModule surface)
                           )
 
 -- 以**源码字符串**给出一个**库模块**：源码允许带 `module ... where`
@@ -1008,50 +1024,55 @@ loadModuleSource ctx label source = loadModuleSourceWithPreloaded ctx label sour
 -- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。
 export loadModuleSourceWithPreloaded : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadModuleSourceWithPreloaded ctx label source preloaded =
-  do
-    parsed <- parseFileWithPathMode PmTool label source
-    case parsed of
-      ErrC e => pure (ErrC e)
-      OkC parsed =>
-        let
-          sf = firstOf parsed
-          surface = secondOf parsed
-          hdr = sf.sourceFileModDecl
-          imports0 = sf.sourceFileImports
-          fixities = sf.sourceFileFixities
-          decls = sf.sourceFileDecls
-          exports = sf.sourceFileExports
-          reexports = sf.sourceFileReexports
-          opacity = sf.sourceFileOpacity
-        in case hdr of
-          Nothing => loadProjectSourceWithPreloaded ctx label source preloaded
-          Just (ModDecl name hasList items _ _ _ sp) =>
-            let
-              imports = namespaceImportsOf imports0 reexports
-            in case validateImports name imports of
-              ErrC e => pure (ErrC e)
-              OkC _ =>
-                do
-                  implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) name imports
-                  case implicitR of
-                    ErrC e => pure (ErrC e)
-                    OkC implicit =>
-                      do
-                        modulesR <- loadAll loaderFuel (contextRoots ctx) (contextPackageName ctx) preloaded [] (append imports implicit)
-                        case modulesR of
-                          ErrC e => pure (ErrC e)
-                          OkC modules =>
-                            let
-                              imports2 = normalizeImports modules imports
-                            in case withSelectors decls of
-                              ErrC e => pure (ErrC e)
-                              OkC declsSel =>
-                                case computeExports modules name hdr imports2 decls exports reexports of
-                                  ErrC e => pure (ErrC e)
-                                  OkC exports =>
-                                    let
-                                      visible = fixities
-                                    in pure (withLayerCheck (contextRoots ctx) (Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] (contextPackageName ctx) emptyFixityFacts))
+  if isEntryModulePath label then
+    loadProjectSourceWithPreloaded ctx label source preloaded
+  else
+    do
+      -- 包入口路径（`<pkg>/app/Main.vuna`）按入口语义加载（即使写了 `module Main where`）：
+      -- 入口不是模块，不参与模块图，也不写接口。
+      parsed <- parseFileWithPathMode PmTool label source
+      case parsed of
+        ErrC e => pure (ErrC e)
+        OkC parsed =>
+          let
+            sf = firstOf parsed
+            surface = secondOf parsed
+            hdr = sf.sourceFileModDecl
+            imports0 = sf.sourceFileImports
+            fixities = sf.sourceFileFixities
+            decls = sf.sourceFileDecls
+            exports = sf.sourceFileExports
+            reexports = sf.sourceFileReexports
+            opacity = sf.sourceFileOpacity
+          in case hdr of
+            Nothing => loadProjectSourceWithPreloaded ctx label source preloaded
+            Just (ModDecl name hasList items _ _ _ sp) =>
+              let
+                imports = namespaceImportsOf imports0 reexports
+              in case validateImports name imports of
+                ErrC e => pure (ErrC e)
+                OkC _ =>
+                  do
+                    implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) name imports
+                    case implicitR of
+                      ErrC e => pure (ErrC e)
+                      OkC implicit =>
+                        do
+                          modulesR <- loadAll loaderFuel (contextRoots ctx) (contextPackageName ctx) preloaded [] (append imports implicit)
+                          case modulesR of
+                            ErrC e => pure (ErrC e)
+                            OkC modules =>
+                              let
+                                imports2 = normalizeImports modules imports
+                              in case withSelectors decls of
+                                ErrC e => pure (ErrC e)
+                                OkC declsSel =>
+                                  case computeExports modules name hdr imports2 decls exports reexports of
+                                    ErrC e => pure (ErrC e)
+                                    OkC exports =>
+                                      let
+                                        visible = fixities
+                                      in pure (withLayerCheck (contextRoots ctx) (Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] (contextPackageName ctx) "" emptyFixityFacts))
 
 -- fmt 用的「本文件可见 fixity」——本文件的 `infix*` 声明 ++ 它自己的 import 闭包可见的
 -- 声明（`fixitiesVisibleFrom`；`Module` 只存各模块自己的声明）。只 parse + 加载模块图，
@@ -1127,7 +1148,7 @@ resolveProjectWith release project = resolveProjectKeeping release [] project
 -- 逐模块的四段在 `resolveModulesKeep`（同名跨度，按次聚合）。名字解析本身没有内部的
 -- 结构化子阶段，`vuna.resolve` 标记到这组跨度之间只剩 `checkUniqueFixities` 与函数分派。
 export resolveProjectKeeping : Bool -> List String -> Project -> Check (List Diagnostic, List Decl, List Module)
-resolveProjectKeeping release keep (Project decls imports implicit modules entryPkg entryFixes entryName entryFacts) =
+resolveProjectKeeping release keep (Project decls imports implicit modules entryPkg entryFixes entryName entryModule entryFacts) =
   let
     -- 唯一性的判据仍是整个加载闭包：同一运算符在程序里只能有一处声明。
     projectFixities = dedupeFixitiesOf modules entryFixes
@@ -1135,7 +1156,7 @@ resolveProjectKeeping release keep (Project decls imports implicit modules entry
     entryVisible = fixitiesVisibleFrom modules (append imports implicit) entryFixes
   in Vuna.Compiler.Base.Common.bind
     (checkUniqueFixities projectFixities)
-    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls entryName decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings modules imports entryDecls decls3 [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep modules) (\p2 => OkC (append entryWarns (secondOf p2), entryDecls, firstOf p2)))))))
+    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls entryName decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings modules imports entryDecls decls3 [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep modules) (\p2 => OkC (append entryWarns (secondOf p2), entryDecls, firstOf p2)))))))
 
 resolveModulesKeep : Bool -> List String -> List Module -> Check (List Module, List Diagnostic)
 resolveModulesKeep release keep [] = OkC ([], [])

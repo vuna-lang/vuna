@@ -492,7 +492,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   私有构造器在定义模块内匹配；`31_type_as_term` 覆盖导入模块的类型名在值位置作为显式
   类型实参（含隐式 Prelude 的 `Maybe`）；
 - `corpus/modules/` 70–99 反例：`_` 隐私、隐藏构造器跨模块构造 / 匹配、重导出抽象性与同名
-  冲突、空导出集、入口文件模块头、非法 / 重复 / 未知名导出、缺失模块、跨根歧义、循环
+  冲突、空导出集、入口头名字不匹配、非法 / 重复 / 未知名导出、缺失模块、跨根歧义、循环
   导入、非法模块名、别名冲突、import 不传递；`interp` 与 `compile` 都要求错误片段、非 0
   退出、不写输出文件；歧义模块场景在 `corpus/packages/94_ambiguous_module`（必须在包
   上下文里判定）；

@@ -294,6 +294,8 @@ entryDeclKey (True, name) = "type\t${name}"
 entryDeclKey (False, name) = "value\t${name}"
 
 checkEntryDeclName : List String -> (Bool, String) -> Check Int
+-- 包入口是模块 `Main`（按路径固定）；入口声明带这个前缀是正常形态。
+-- `main` 本身是程序入口绑定，保持裸名。
 checkEntryDeclName seen identity =
   let
     name = secondOf identity
@@ -301,8 +303,11 @@ checkEntryDeclName seen identity =
   in if name == "" then
     icInternal "entry declaration has an empty name"
   else if containsDot name then
-    icInternal
-      "entry declaration `${name}` must not contain a module prefix (codegen requires Loader-resolved decls)"
+    if modulePrefixOfName name == entryOwner then
+      if memName key seen then icInternal "duplicate entry declaration `${name}`" else OkC 0
+    else
+      icInternal
+        "entry declaration `${name}` is neither bare nor under the entry module `${entryOwner}` (codegen requires Loader-resolved decls)"
   else if memName key seen then icInternal "duplicate entry declaration `${name}`" else OkC 0
 
 checkEntryDeclsGo : List String -> List (Bool, String) -> Check Int
