@@ -507,6 +507,41 @@ decCachedProgram fuel c =
     (decList decDtData (fuel - 1) c)
     (\datas, b1 => thenPair (decList decDtDef (fuel - 1) b1) (\defs, b2 => thenPair (decList decGlobalPair (fuel - 1) b2) (\globals, b3 => thenPair (decList decDtInst (fuel - 1) b3) (\insts, b4 => thenPair (decList decDtClass (fuel - 1) b4) (\classes, b5 => thenPair (decList decStr (fuel - 1) b5) (\names, b6 => Just (CachedProgram datas defs globals insts classes names, b6)))))))
 
+-- | 定义位置表条目：vuna 全名 → (spanFile, spanStartLine)。Core 对象自带这张表
+-- （`#line` / 运行时回溯不依赖 iface 外壳）。
+export encDefLoc : (String, String, Int) -> List String -> List String
+encDefLoc (name, file, line) acc = encStr name (encStr file (encInt line acc))
+
+export decDefLoc : Int -> Cur -> Maybe ((String, String, Int), Cur)
+decDefLoc fuel c =
+  thenPair
+    (decStr (fuel - 1) c)
+    (\name, b1 => thenPair (decStr (fuel - 1) b1) (\file, b2 => thenPair (decInt (fuel - 1) b2) (\line, b3 => Just ((name, file, line), b3))))
+
+-- | 模块 Core 对象（`<包状态>/core/<地址>`）的载荷版本：载荷布局变化必须 bump，
+-- 读侧按 framing 的 codec 拒绝旧载荷。
+export coreObjectCodec : String
+coreObjectCodec = "vuna-core 1"
+
+coreObjectPayload : (CachedProgram, List (String, String, Int)) -> List String -> List String
+coreObjectPayload (cp, locs) acc = encCachedProgram cp (encList encDefLoc locs acc)
+
+-- | 模块 Core 对象载荷：闭合精化产物 + 自带定义位置表。
+export encCoreObject : CachedProgram -> List (String, String, Int) -> String
+encCoreObject cp locs = encTop coreObjectPayload (cp, locs)
+
+-- | Core 载荷解析（整串入口：要求恰好消费完）。
+export decCoreObjectComplete : String -> Maybe (CachedProgram, List (String, String, Int))
+decCoreObjectComplete s =
+  let
+    fuel = strLength s
+  in case decCachedProgram fuel (curOf s) of
+    Nothing => Nothing
+    Just (cp, rest) =>
+      case decList decDefLoc fuel rest of
+        Nothing => Nothing
+        Just (locs, rest2) => if curAtEnd rest2 then Just (cp, locs) else Nothing
+
 decGlobalPair : Int -> Cur -> Maybe ((String, Term), Cur)
 decGlobalPair fuel c =
   thenPair
