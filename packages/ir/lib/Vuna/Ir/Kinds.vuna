@@ -175,6 +175,7 @@ export data IrRtKind(..) : Type where
   RtKDependent : IrRtKind
   -- | 没有登记结果 kind。
   RtKUnknown : IrRtKind
+deriving (Enumerate)
 
 export irRtKindText : IrRtKind -> String
 irRtKindText RtKInt = "int"
@@ -195,175 +196,235 @@ irRtKindToValue RtKRef = KRef
 irRtKindToValue RtKDependent = KVar
 irRtKindToValue RtKUnknown = KSymbol
 
--- | 符号名 → 结果 kind。未登记的名字落 `RtKUnknown`（契约表要补那一列）。
+-- | 符号名 → 结果 kind（按文本查询的薄壳：未登记的文本落 `RtKUnknown`）。
 export irRtKind : String -> IrRtKind
-irRtKind sym =
-  if rtKindIsInt sym then
-    RtKInt
-  else if rtKindIsBool sym then
-    RtKBool
-  else if rtKindIsFloat sym then
-    RtKFloat
-  else if rtKindIsUnit sym then
-    RtKUnit
-  else if rtKindIsRef sym then
-    RtKRef
-  else if rtKindIsDependent sym then RtKDependent else RtKUnknown
+irRtKind name =
+  case irRtSymOfText name of
+    Just s => irRtKindOf s
+    Nothing => RtKUnknown
 
--- 结果是整数（含 Nat 与可观测性计数）。
-rtKindIsInt : String -> Bool
-rtKindIsInt "+" = True
-rtKindIsInt "-" = True
-rtKindIsInt "*" = True
-rtKindIsInt "/" = True
-rtKindIsInt "bitAnd" = True
-rtKindIsInt "bitOr" = True
-rtKindIsInt "bitXor" = True
-rtKindIsInt "bitNot" = True
-rtKindIsInt "bitShl" = True
-rtKindIsInt "bitShr" = True
-rtKindIsInt "strLength" = True
-rtKindIsInt "strAt" = True
-rtKindIsInt "strHash" = True
-rtKindIsInt "effectId" = True
-rtKindIsInt "effTimeUs" = True
-rtKindIsInt "effTimeUs_host" = True
-rtKindIsInt "intFromFloat" = True
-rtKindIsInt "arrayLength" = True
-rtKindIsInt "natAdd" = True
-rtKindIsInt "natSub" = True
-rtKindIsInt "natMul" = True
-rtKindIsInt "natDiv" = True
-rtKindIsInt "natToInt" = True
-rtKindIsInt "natFromInt" = True
-rtKindIsInt "@ir@natSucc" = True
-rtKindIsInt "@vuna@log@emit" = True
-rtKindIsInt "@vuna@obs@level" = True
-rtKindIsInt "@vuna@obs@counter" = True
-rtKindIsInt "@vuna@obs@mark" = True
-rtKindIsInt "@vuna@obs@spanBegin" = True
-rtKindIsInt "@vuna@obs@spanEnd" = True
-rtKindIsInt "@vuna@obs@sampleStart" = True
-rtKindIsInt "@vuna@obs@sampleStop" = True
-rtKindIsInt _ = False
+-- | 运行时符号 → 结果 kind：穷尽匹配，新增符号必须给出决策（哪怕显式 `RtKUnknown`）。
+export irRtKindOf : IrRtSym -> IrRtKind
+irRtKindOf (RtC s) = irRtKindOfContract s
+irRtKindOf (RtM s) = irRtKindOfMachine s
 
--- 比较类内建：返回布尔（宿主表示是 0/1）。
-rtKindIsBool : String -> Bool
-rtKindIsBool "bi_eq_int" = True
-rtKindIsBool "bi_neq_int" = True
-rtKindIsBool "bi_lt_int" = True
-rtKindIsBool "bi_le_int" = True
-rtKindIsBool "bi_gt_int" = True
-rtKindIsBool "bi_ge_int" = True
-rtKindIsBool "bi_eq_str" = True
-rtKindIsBool "bi_neq_str" = True
-rtKindIsBool "bi_lt_str" = True
-rtKindIsBool "bi_le_str" = True
-rtKindIsBool "bi_gt_str" = True
-rtKindIsBool "bi_ge_str" = True
-rtKindIsBool "bi_lt_bool" = True
-rtKindIsBool "bi_le_bool" = True
-rtKindIsBool "bi_gt_bool" = True
-rtKindIsBool "bi_ge_bool" = True
-rtKindIsBool "bi_eq_float" = True
-rtKindIsBool "bi_neq_float" = True
-rtKindIsBool "bi_lt_float" = True
-rtKindIsBool "bi_le_float" = True
-rtKindIsBool "bi_gt_float" = True
-rtKindIsBool "bi_ge_float" = True
-rtKindIsBool "&&" = True
-rtKindIsBool "||" = True
-rtKindIsBool "@vuna@log@on" = True
-rtKindIsBool _ = False
+irRtKindOfContract : IrRtContractSym -> IrRtKind
+irRtKindOfContract RtAdd = RtKInt
+irRtKindOfContract RtSub = RtKInt
+irRtKindOfContract RtMul = RtKInt
+irRtKindOfContract RtDiv = RtKInt
+irRtKindOfContract RtBitAnd = RtKInt
+irRtKindOfContract RtBitOr = RtKInt
+irRtKindOfContract RtBitXor = RtKInt
+irRtKindOfContract RtBitNot = RtKInt
+irRtKindOfContract RtBitShl = RtKInt
+irRtKindOfContract RtBitShr = RtKInt
+irRtKindOfContract RtConcat = RtKRef
+irRtKindOfContract RtAndThen = RtKBool
+irRtKindOfContract RtOrElse = RtKBool
+irRtKindOfContract RtStrFromInt = RtKRef
+irRtKindOfContract RtStrLength = RtKInt
+irRtKindOfContract RtStrHash = RtKInt
+irRtKindOfContract RtEffectId = RtKInt
+irRtKindOfContract RtStrAt = RtKInt
+irRtKindOfContract RtStrSubstring = RtKRef
+irRtKindOfContract RtStrShow = RtKRef
+irRtKindOfContract RtErase = RtKDependent
+irRtKindOfContract RtPrimToObj = RtKDependent
+irRtKindOfContract RtPrimFromObj = RtKDependent
+irRtKindOfContract RtNatAdd = RtKInt
+irRtKindOfContract RtNatSub = RtKInt
+irRtKindOfContract RtNatMul = RtKInt
+irRtKindOfContract RtNatDiv = RtKInt
+irRtKindOfContract RtNatToInt = RtKInt
+irRtKindOfContract RtNatFromInt = RtKInt
+irRtKindOfContract RtArrayLength = RtKInt
+irRtKindOfContract RtArrayEmpty = RtKRef
+irRtKindOfContract RtArrayGet = RtKDependent
+irRtKindOfContract RtArraySet = RtKRef
+irRtKindOfContract RtArrayMake = RtKRef
+irRtKindOfContract RtEffectPerformId = RtKUnknown
+irRtKindOfContract RtEffectHandleId = RtKUnknown
+irRtKindOfContract RtEffectSelf = RtKUnknown
+irRtKindOfContract RtCleanupPush = RtKUnknown
+irRtKindOfContract RtCleanupPop = RtKUnknown
+irRtKindOfContract RtSchedNewScope = RtKUnknown
+irRtKindOfContract RtSchedFork = RtKUnknown
+irRtKindOfContract RtSchedYield = RtKUnknown
+irRtKindOfContract RtSchedIsCancelled = RtKUnknown
+irRtKindOfContract RtSchedAwait = RtKUnknown
+irRtKindOfContract RtSchedTaskResult = RtKUnknown
+irRtKindOfContract RtSchedTaskError = RtKUnknown
+irRtKindOfContract RtSchedCancelTask = RtKUnknown
+irRtKindOfContract RtSchedCancelScope = RtKUnknown
+irRtKindOfContract RtSchedScopeWait = RtKUnknown
+irRtKindOfContract RtSchedScopeWaitTimeout = RtKUnknown
+irRtKindOfContract RtSchedScopeError = RtKUnknown
+irRtKindOfContract RtSchedScopeCount = RtKUnknown
+irRtKindOfContract RtFail = RtKDependent
+irRtKindOfContract RtAssert = RtKDependent
+irRtKindOfContract RtTodo = RtKDependent
+irRtKindOfContract RtEqInt = RtKBool
+irRtKindOfContract RtNeqInt = RtKBool
+irRtKindOfContract RtEqStr = RtKBool
+irRtKindOfContract RtNeqStr = RtKBool
+irRtKindOfContract RtLtInt = RtKBool
+irRtKindOfContract RtLeInt = RtKBool
+irRtKindOfContract RtGtInt = RtKBool
+irRtKindOfContract RtGeInt = RtKBool
+irRtKindOfContract RtLtStr = RtKBool
+irRtKindOfContract RtLeStr = RtKBool
+irRtKindOfContract RtGtStr = RtKBool
+irRtKindOfContract RtGeStr = RtKBool
+irRtKindOfContract RtLtBool = RtKBool
+irRtKindOfContract RtLeBool = RtKBool
+irRtKindOfContract RtGtBool = RtKBool
+irRtKindOfContract RtGeBool = RtKBool
+irRtKindOfContract RtStrFromFloat = RtKRef
+irRtKindOfContract RtFloatFromInt = RtKFloat
+irRtKindOfContract RtIntFromFloat = RtKInt
+irRtKindOfContract RtFloatAbs = RtKFloat
+irRtKindOfContract RtFloatSqrt = RtKFloat
+irRtKindOfContract RtAddFloat = RtKFloat
+irRtKindOfContract RtSubFloat = RtKFloat
+irRtKindOfContract RtMulFloat = RtKFloat
+irRtKindOfContract RtDivFloat = RtKFloat
+irRtKindOfContract RtEqFloat = RtKBool
+irRtKindOfContract RtNeqFloat = RtKBool
+irRtKindOfContract RtLtFloat = RtKBool
+irRtKindOfContract RtLeFloat = RtKBool
+irRtKindOfContract RtGtFloat = RtKBool
+irRtKindOfContract RtGeFloat = RtKBool
+irRtKindOfContract RtEffTimeUs = RtKInt
+irRtKindOfContract RtPrimEffSleep = RtKUnit
+irRtKindOfContract RtPrimMrefNew = RtKRef
+irRtKindOfContract RtPrimMrefRead = RtKDependent
+irRtKindOfContract RtPrimMrefWrite = RtKUnit
+irRtKindOfContract RtPrimMarrNew = RtKRef
+irRtKindOfContract RtPrimMarrGet = RtKDependent
+irRtKindOfContract RtPrimMarrSet = RtKUnit
+irRtKindOfContract RtPrimMarrLen = RtKUnknown
+irRtKindOfContract RtPrimDynNew = RtKRef
+irRtKindOfContract RtPrimDynGet = RtKDependent
+irRtKindOfContract RtPrimDynSet = RtKUnit
+irRtKindOfContract RtPrimDynPush = RtKUnit
+irRtKindOfContract RtPrimDynLen = RtKUnknown
+irRtKindOfContract RtPrimDynClear = RtKUnit
+irRtKindOfContract RtPrimMbufNew = RtKRef
+irRtKindOfContract RtPrimMbufAppend = RtKUnit
+irRtKindOfContract RtPrimMbufAppendChar = RtKUnit
+irRtKindOfContract RtPrimMbufLen = RtKUnknown
+irRtKindOfContract RtPrimMbufClear = RtKUnit
+irRtKindOfContract RtPrimMbufToString = RtKRef
+irRtKindOfContract RtPrimEffPrint = RtKUnit
+irRtKindOfContract RtHostPrint = RtKUnknown
+irRtKindOfContract RtPrimEffEprint = RtKUnit
+irRtKindOfContract RtPrimEffReadLine = RtKRef
+irRtKindOfContract RtPrimEffReadBytes = RtKRef
+irRtKindOfContract RtHostFileExists = RtKUnknown
+irRtKindOfContract RtHostFileMtime = RtKUnknown
+irRtKindOfContract RtHostFileSize = RtKUnknown
+irRtKindOfContract RtPrimEffHostStatus = RtKUnknown
+irRtKindOfContract RtHostTryReadFile = RtKUnknown
+irRtKindOfContract RtHostTryReadFileRange = RtKUnknown
+irRtKindOfContract RtHostTryWriteFile = RtKUnknown
+irRtKindOfContract RtHostTryWriteFileAtomic = RtKUnknown
+irRtKindOfContract RtHostTryIsDirectory = RtKUnknown
+irRtKindOfContract RtHostTryMakeDir = RtKUnknown
+irRtKindOfContract RtHostTryRemoveFile = RtKUnknown
+irRtKindOfContract RtHostTryRemoveTree = RtKUnknown
+irRtKindOfContract RtHostTryRename = RtKUnknown
+irRtKindOfContract RtHostTrySymlink = RtKUnknown
+irRtKindOfContract RtHostTryMakeDirExclusive = RtKUnknown
+irRtKindOfContract RtHostIsTty = RtKUnknown
+irRtKindOfContract RtPrimEffExit = RtKUnit
+irRtKindOfContract RtEffTimeUsHost = RtKInt
+irRtKindOfContract RtHostSleep = RtKUnknown
+irRtKindOfContract RtHostGetenv = RtKRef
+irRtKindOfContract RtHostGetcwd = RtKRef
+irRtKindOfContract RtHostExecPath = RtKRef
+irRtKindOfContract RtHostRealPath = RtKRef
+irRtKindOfContract RtPrimEffExitProcessHost = RtKUnknown
+irRtKindOfContract RtHostExitOp = RtKUnknown
+irRtKindOfContract RtHostReadLine = RtKRef
+irRtKindOfContract RtHostReadBytes = RtKRef
+irRtKindOfContract RtPrimEffWait = RtKUnit
+irRtKindOfContract RtHostTryNetListen = RtKUnknown
+irRtKindOfContract RtHostTryNetPort = RtKUnknown
+irRtKindOfContract RtHostTryNetAccept = RtKUnknown
+irRtKindOfContract RtHostTryNetRecv = RtKUnknown
+irRtKindOfContract RtHostTryNetSend = RtKUnknown
+irRtKindOfContract RtHostTryNetClose = RtKUnknown
+irRtKindOfContract RtHostTryNetConnect = RtKUnknown
+irRtKindOfContract RtHostTryNetAcceptWithin = RtKUnknown
+irRtKindOfContract RtHostTryNetRecvWithin = RtKUnknown
+irRtKindOfContract RtHostTryNetSendWithin = RtKUnknown
+irRtKindOfContract RtPrimEffGetenv = RtKRef
+irRtKindOfContract RtPrimEffGetcwd = RtKRef
+irRtKindOfContract RtPrimEffExecPath = RtKRef
+irRtKindOfContract RtPrimEffRealPath = RtKRef
+irRtKindOfContract RtLogOn = RtKBool
+irRtKindOfContract RtLogEmit = RtKInt
+irRtKindOfContract RtObsLevel = RtKInt
+irRtKindOfContract RtObsSpan = RtKDependent
+irRtKindOfContract RtObsCounter = RtKInt
+irRtKindOfContract RtObsMark = RtKInt
+irRtKindOfContract RtObsSpanBegin = RtKInt
+irRtKindOfContract RtObsSpanEnd = RtKInt
+irRtKindOfContract RtObsSampleStart = RtKInt
+irRtKindOfContract RtObsSampleStop = RtKInt
+irRtKindOfContract RtObsSpanLab = RtKDependent
+irRtKindOfContract RtPrimEffThreadSpawn = RtKUnknown
+irRtKindOfContract RtPrimEffThreadJoin = RtKUnknown
+irRtKindOfContract RtPrimEffThreadYield = RtKUnknown
+irRtKindOfContract RtPrimEffThreadId = RtKUnknown
+irRtKindOfContract RtPrimEffThreadParallelism = RtKUnknown
+irRtKindOfContract RtPrimEffMutexNew = RtKUnknown
+irRtKindOfContract RtPrimEffMutexLock = RtKUnknown
+irRtKindOfContract RtPrimEffMutexTryLock = RtKUnknown
+irRtKindOfContract RtPrimEffMutexUnlock = RtKUnknown
+irRtKindOfContract RtPrimEffCondvarNew = RtKUnknown
+irRtKindOfContract RtPrimEffCondvarWait = RtKUnknown
+irRtKindOfContract RtPrimEffCondvarSignal = RtKUnknown
+irRtKindOfContract RtPrimEffCondvarBroadcast = RtKUnknown
+irRtKindOfContract RtPrimEffAtomicNew = RtKUnknown
+irRtKindOfContract RtPrimEffAtomicLoad = RtKUnknown
+irRtKindOfContract RtPrimEffAtomicStore = RtKUnknown
+irRtKindOfContract RtPrimEffAtomicFetchAdd = RtKUnknown
+irRtKindOfContract RtPrimEffAtomicExchange = RtKUnknown
+irRtKindOfContract RtPrimEffAtomicCompareExchange = RtKUnknown
+irRtKindOfContract RtStrUnpack = RtKRef
+irRtKindOfContract RtStrPack = RtKRef
+irRtKindOfContract RtStrConcatMany = RtKRef
+irRtKindOfContract RtStrSubstTemplate = RtKRef
+irRtKindOfContract RtArrayFromList = RtKRef
+irRtKindOfContract RtPrimMarrFromList = RtKRef
+irRtKindOfContract RtArrayToList = RtKRef
+irRtKindOfContract RtPrimEffGetArgs = RtKRef
+irRtKindOfContract RtHostTryReadDir = RtKUnknown
+irRtKindOfContract RtHostTryRunIn = RtKUnknown
+irRtKindOfContract RtPrimEffRunIn = RtKUnit
+irRtKindOfContract RtPrimEffGetArgsProcessHost = RtKUnknown
+irRtKindOfContract RtHostGetArgs = RtKRef
+irRtKindOfContract RtPrimEffSpawn = RtKUnit
+irRtKindOfContract RtIrNatSucc = RtKInt
+irRtKindOfContract RtIrShowInt = RtKUnknown
+irRtKindOfContract RtIrShowNat = RtKUnknown
+irRtKindOfContract RtIrShowStr = RtKUnknown
+irRtKindOfContract RtIrShowFloat = RtKRef
+irRtKindOfContract RtIrShowBool = RtKRef
 
--- 结果是原始浮点（不是堆上的 Float 叶子）。
-rtKindIsFloat : String -> Bool
-rtKindIsFloat "floatFromInt" = True
-rtKindIsFloat "floatAbs" = True
-rtKindIsFloat "floatSqrt" = True
-rtKindIsFloat "bi_add_float" = True
-rtKindIsFloat "bi_sub_float" = True
-rtKindIsFloat "bi_mul_float" = True
-rtKindIsFloat "bi_div_float" = True
-rtKindIsFloat _ = False
-
--- 效应原语的状态 / unit 返回。
-rtKindIsUnit : String -> Bool
-rtKindIsUnit "@vuna@prim_eff_print" = True
-rtKindIsUnit "@vuna@prim_eff_eprint" = True
-rtKindIsUnit "@vuna@prim_eff_exit" = True
-rtKindIsUnit "@vuna@prim_eff_sleep" = True
-rtKindIsUnit "@vuna@prim_eff_runIn" = True
-rtKindIsUnit "@vuna@prim_eff_spawn" = True
-rtKindIsUnit "@vuna@prim_eff_wait" = True
-rtKindIsUnit "@vuna@prim_mrefWrite" = True
-rtKindIsUnit "@vuna@prim_marrSet" = True
-rtKindIsUnit "@vuna@prim_mbufAppend" = True
-rtKindIsUnit "@vuna@prim_mbufAppendChar" = True
-rtKindIsUnit "@vuna@prim_mbufClear" = True
-rtKindIsUnit "@vuna@prim_dynSet" = True
-rtKindIsUnit "@vuna@prim_dynPush" = True
-rtKindIsUnit "@vuna@prim_dynClear" = True
-rtKindIsUnit _ = False
-
--- 结果是堆值。
-rtKindIsRef : String -> Bool
-rtKindIsRef "++" = True
-rtKindIsRef "strFromInt" = True
-rtKindIsRef "strFromFloat" = True
-rtKindIsRef "strSubstring" = True
-rtKindIsRef "strShow" = True
-rtKindIsRef "strConcatMany" = True
-rtKindIsRef "strPack" = True
-rtKindIsRef "strSubstTemplate" = True
-rtKindIsRef "strUnpack" = True
-rtKindIsRef "@ir@showBool" = True
-rtKindIsRef "@ir@showFloat" = True
-rtKindIsRef "arrayEmpty" = True
-rtKindIsRef "arrayMake" = True
-rtKindIsRef "arraySet" = True
-rtKindIsRef "arrayFromList" = True
-rtKindIsRef "arrayToList" = True
-rtKindIsRef "@vuna@prim_mrefNew" = True
-rtKindIsRef "@vuna@prim_marrNew" = True
-rtKindIsRef "@vuna@prim_marrFromList" = True
-rtKindIsRef "@vuna@prim_dynNew" = True
-rtKindIsRef "@vuna@prim_mbufNew" = True
-rtKindIsRef "@vuna@prim_mbufToString" = True
-rtKindIsRef "@vuna@prim_eff_getenv" = True
-rtKindIsRef "@vuna@prim_eff_getcwd" = True
-rtKindIsRef "@vuna@prim_eff_execPath" = True
-rtKindIsRef "@vuna@prim_eff_realPath" = True
-rtKindIsRef "@vuna@prim_eff_getArgs" = True
-rtKindIsRef "@vuna@prim_eff_readLine" = True
-rtKindIsRef "@vuna@prim_eff_readBytes" = True
-rtKindIsRef "@vuna@host@getenv" = True
-rtKindIsRef "@vuna@host@getcwd" = True
-rtKindIsRef "@vuna@host@execPath" = True
-rtKindIsRef "@vuna@host@realPath" = True
-rtKindIsRef "@vuna@host@getArgs" = True
-rtKindIsRef "@vuna@host@readLine" = True
-rtKindIsRef "@vuna@host@readBytes" = True
-rtKindIsRef "@ir@m@runEff" = True
-rtKindIsRef _ = False
-
--- 结果 kind 随实参 / 元素类型而定。
-rtKindIsDependent : String -> Bool
-rtKindIsDependent "assert" = True
-rtKindIsDependent "todo" = True
-rtKindIsDependent "prim_fail" = True
-rtKindIsDependent "prim_erase" = True
-rtKindIsDependent "@vuna@prim@toObj" = True
-rtKindIsDependent "@vuna@prim@fromObj" = True
-rtKindIsDependent "arrayGet" = True
-rtKindIsDependent "@vuna@prim_mrefRead" = True
-rtKindIsDependent "@vuna@prim_marrGet" = True
-rtKindIsDependent "@vuna@prim_dynGet" = True
-rtKindIsDependent "@vuna@prim@readRef" = True
-rtKindIsDependent "@vuna@prim@readRef_host" = True
-rtKindIsDependent "@vuna@obs@span" = True
-rtKindIsDependent "@vuna@obs@spanLab" = True
-rtKindIsDependent _ = False
+irRtKindOfMachine : IrRtMachineSym -> IrRtKind
+irRtKindOfMachine RtIrCpsPerform = RtKUnknown
+irRtKindOfMachine RtIrCpsHandle = RtKUnknown
+irRtKindOfMachine RtIrCpsSelf = RtKUnknown
+irRtKindOfMachine RtIrMPerform = RtKUnknown
+irRtKindOfMachine RtIrMHandle = RtKUnknown
+irRtKindOfMachine RtIrMSelf = RtKUnknown
+irRtKindOfMachine RtIrMApply = RtKUnknown
+irRtKindOfMachine RtIrMRunEff = RtKRef
+irRtKindOfMachine RtIrMRun = RtKUnknown
+irRtKindOfMachine RtIrMDone = RtKUnknown
 
 -- ---------------------------------------------------------------
 -- binder / 值位置的 kind

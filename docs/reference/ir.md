@@ -216,7 +216,7 @@ IR 的类型槽是选择性填充的，因此「这条 binder / 这个值位置�
 | 判据 | 入口 | 说明 |
 | --- | --- | --- |
 | 运行时类型 → kind | `irKindOfTy` | 走 `IrTy`；`IrTyData` 落在去装箱族时按保留字段继续递归 |
-| 运行时符号 → 结果 kind | `irRtKind` / `irRtKindToValue` | 符号名只说「调什么」，这张表补「回什么」（契约缺的那一列） |
+| 运行时符号 → 结果 kind | `irRtKindOf`（按 `IrRtSym` 穷尽）/ `irRtKind`（文本薄壳）/ `irRtKindToValue` | 符号只说「调什么」，这张表补「回什么」；`IrRtKind` 同样 `deriving (Enumerate)`，新增符号必须显式给出决策（含 `RtKUnknown`） |
 | 值位置 → kind | `irKindOfValue` | 读节点自带类型槽；`IrVar` 缺类型时回落到 binder 环境 |
 | binder → kind | `irBinderKind` | 声明类型优先，缺类型时用绑定点的推断值 |
 | case 分支 binder → kind | `irAltBinderKindFallback` | 按构造子字段类型（代入 scrutinee 的运行时类型实参） |
