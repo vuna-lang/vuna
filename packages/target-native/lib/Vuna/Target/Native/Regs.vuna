@@ -471,57 +471,79 @@ findSlotLoad _ [] = Nothing
 touchesReg : Reg -> List Instr -> Bool
 touchesReg r instrs = foldl (\acc, i => acc || instrReadsReg r i || instrWritesReg r i) False instrs
 
-pickSpillTmp : Reg -> Reg -> List Instr -> Maybe Reg
-pickSpillTmp src dst between = pickSpillTmpFrom [R11, R10, Rax] src dst between
+-- | 已经折叠出来的 spill 临时寄存器的活跃区间（指令下标，含两端）。
+--   折叠把 `mov [slot], rS … mov rD, [slot]` 换成 `mov t, rS … mov rD, t`，
+--   `t` 从存放点一直活到读回点。区间互相嵌套时不能再选同一个 `t`，否则后一次
+--   折叠的存放会覆盖前一次还没读回的值。
+record SpillSpan where
+  ssReg : Reg
+  ssStart : Int
+  ssEnd : Int
 
-pickSpillTmpFrom : List Reg -> Reg -> Reg -> List Instr -> Maybe Reg
-pickSpillTmpFrom [] _ _ _ = Nothing
-pickSpillTmpFrom (t :: rest) src dst between =
-  if sameReg t src || sameReg t dst || touchesReg t between then
-    pickSpillTmpFrom rest src dst between
+pickSpillTmp : Reg -> Reg -> List Instr -> List SpillSpan -> Int -> Int -> Maybe Reg
+pickSpillTmp src dst between live start end =
+  pickSpillTmpFrom [R11, R10, Rax] src dst between live start end
+
+pickSpillTmpFrom : List Reg -> Reg -> Reg -> List Instr -> List SpillSpan -> Int -> Int -> Maybe Reg
+pickSpillTmpFrom [] _ _ _ _ _ _ = Nothing
+pickSpillTmpFrom (t :: rest) src dst between live start end =
+  if sameReg t src || sameReg t dst || touchesReg t between || overlapsLive t live start end then
+    pickSpillTmpFrom rest src dst between live start end
   else
     Just t
+
+-- | 候选临时寄存器的这次活跃区间是否和已折叠的区间相交。
+overlapsLive : Reg -> List SpillSpan -> Int -> Int -> Bool
+overlapsLive _ [] _ _ = False
+overlapsLive t (s :: rest) start end =
+  if sameReg t s.ssReg && start <= s.ssEnd && s.ssStart <= end then
+    True
+  else
+    overlapsLive t rest start end
 
 -- | 只在两点之间是直线段时折叠：跳进区间的路径会读到未初始化的 scratch。
 straightBetween : List Instr -> Bool
 straightBetween instrs = foldl (\acc, i => acc && not (blockBoundary i)) True instrs
 
 export foldSlotRoundTrips : List Instr -> List Instr
-foldSlotRoundTrips instrs = foldSlotFuel (length instrs + 1) instrs
+foldSlotRoundTrips instrs = foldSlotFuel (length instrs + 1) [] instrs
 
-foldSlotFuel : Int -> List Instr -> List Instr
-foldSlotFuel fuel instrs =
+foldSlotFuel : Int -> List SpillSpan -> List Instr -> List Instr
+foldSlotFuel fuel live instrs =
   if fuel <= 0 then
     instrs
   else
-    case foldSlotOnce instrs instrs of
+    case foldSlotOnce 0 live instrs instrs of
       Nothing => instrs
-      Just ys => foldSlotFuel (fuel - 1) ys
+      Just p => foldSlotFuel (fuel - 1) (secondOf p :: live) (firstOf p)
 
 -- | 找第一处可折叠的 `mov [slot], rS … mov rD, [slot]`；返回 Nothing 表示没有。
 --   标量槽（`NClsScalar`）的值不会是 GC 根，所以来源可以是任意寄存器；指针槽不折。
-foldSlotOnce : List Instr -> List Instr -> Maybe (List Instr)
-foldSlotOnce _ [] = Nothing
-foldSlotOnce whole (i :: rest) =
+--   `idx` 是当前指令在整段里的下标（折叠不改变指令数，所以下标跨轮稳定）。
+foldSlotOnce : Int -> List SpillSpan -> List Instr -> List Instr -> Maybe (List Instr, SpillSpan)
+foldSlotOnce _ _ _ [] = Nothing
+foldSlotOnce idx live whole (i :: rest) =
   case i of
     IMov (OpMem Rbp off) (OpReg src) =>
       if off < 0 && isPromotedReg src && slotAccessCount off whole == 2 then
         case findSlotLoad off rest of
           Just p =>
             if straightBetween (firstOf p) then
-              case pickSpillTmp src (firstOf (secondOf p)) (firstOf p) of
-                Just t => Just (IMov (OpReg t) (OpReg src) :: replaceSlotLoad off t rest)
-                Nothing => foldSlotLift i (foldSlotOnce whole rest)
+              let
+                loadIdx = idx + 1 + length (firstOf p)
+              in case pickSpillTmp src (firstOf (secondOf p)) (firstOf p) live idx loadIdx of
+                Just t => Just (IMov (OpReg t) (OpReg src) :: replaceSlotLoad off t rest, SpillSpan t idx loadIdx)
+                Nothing => foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
             else
-              foldSlotLift i (foldSlotOnce whole rest)
-          Nothing => foldSlotLift i (foldSlotOnce whole rest)
+              foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
+          Nothing => foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
       else
-        foldSlotLift i (foldSlotOnce whole rest)
-    _ => foldSlotLift i (foldSlotOnce whole rest)
+        foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
+    _ => foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
 
-foldSlotLift : Instr -> Maybe (List Instr) -> Maybe (List Instr)
+foldSlotLift : Instr -> Maybe (List Instr, SpillSpan) -> Maybe (List Instr, SpillSpan)
 foldSlotLift _ Nothing = Nothing
-foldSlotLift i (Just ys) = Just (i :: ys)
+foldSlotLift i (Just p) = Just (i :: firstOf p, secondOf p)
 
 -- | 把第一处 `mov rD, [slot]` 换成 `mov rD, t`（该槽只出现两次，另一处就是它）。
 replaceSlotLoad : Int -> Reg -> List Instr -> List Instr
