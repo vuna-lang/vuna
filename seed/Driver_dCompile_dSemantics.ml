@@ -22,15 +22,15 @@ let v_manifestSemanticText = (fun (mc0 : Frontend_dPackages_dPkg.t_Package B_dDa
 
 # 55 "Vuna/Compiler/Driver/Compile/Semantics.vuna"
 let v_depPackagesOf = (fun (mc0 : Frontend_dPackages_dPkg.t_Package) -> (match mc0 with
-  | { Frontend_dPackages_dPkg.f_Package_packageManifest = dtb__3; Frontend_dPackages_dPkg.f_Package_packageDependencies = dtb__4; Frontend_dPackages_dPkg.f_Package_packageDir = dtb__5 } -> dtb__4
+  | { Frontend_dPackages_dPkg.f_Package_packageManifest = dtb__3; Frontend_dPackages_dPkg.f_Package_packageDependencies = dtb__4; Frontend_dPackages_dPkg.f_Package_packageTestDependencies = dtb__5; Frontend_dPackages_dPkg.f_Package_packageDir = dtb__6 } -> dtb__4
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 43 "Vuna/Compiler/Driver/Compile/Semantics.vuna"
 let rec v_collectDepPackages = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dPackages_dPkg.t_Package B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__6, dtb__7) -> (if ((B_dData_dList.v_memName (Frontend_dPackages_dPkg.v_packageName dtb__6)) mc0) then ((v_collectDepPackages mc0) dtb__7) else (match ((v_collectDepPackages (B_dData_dList.C_List__x58__x58_ ((Frontend_dPackages_dPkg.v_packageName dtb__6), mc0))) (v_depPackagesOf dtb__6)) with
-  | { B_dData_dPair.f_Pair_first = dtb__8; B_dData_dPair.f_Pair_second = dtb__9 } -> (match ((v_collectDepPackages dtb__8) dtb__7) with
-  | { B_dData_dPair.f_Pair_first = dtb__10; B_dData_dPair.f_Pair_second = dtb__11 } -> { B_dData_dPair.f_Pair_first = dtb__10; B_dData_dPair.f_Pair_second = ((B_dData_dList.v_append dtb__9) (B_dData_dList.C_List__x58__x58_ (dtb__6, dtb__11))) }
+  | B_dData_dList.C_List__x58__x58_ (dtb__7, dtb__8) -> (if ((B_dData_dList.v_memName (Frontend_dPackages_dPkg.v_packageName dtb__7)) mc0) then ((v_collectDepPackages mc0) dtb__8) else (match ((v_collectDepPackages (B_dData_dList.C_List__x58__x58_ ((Frontend_dPackages_dPkg.v_packageName dtb__7), mc0))) (v_depPackagesOf dtb__7)) with
+  | { B_dData_dPair.f_Pair_first = dtb__9; B_dData_dPair.f_Pair_second = dtb__10 } -> (match ((v_collectDepPackages dtb__9) dtb__8) with
+  | { B_dData_dPair.f_Pair_first = dtb__11; B_dData_dPair.f_Pair_second = dtb__12 } -> { B_dData_dPair.f_Pair_first = dtb__11; B_dData_dPair.f_Pair_second = ((B_dData_dList.v_append dtb__10) (B_dData_dList.C_List__x58__x58_ (dtb__7, dtb__12))) }
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -41,7 +41,7 @@ let rec v_collectDepPackages = (fun (mc0 : string B_dData_dList.t_List) (mc1 : F
 
 # 58 "Vuna/Compiler/Driver/Compile/Semantics.vuna"
 let rec v_allNamesIn = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__12, dtb__13) -> (if ((B_dData_dList.v_memName dtb__12) mc1) then ((v_allNamesIn dtb__13) mc1) else false)
+  | B_dData_dList.C_List__x58__x58_ (dtb__13, dtb__14) -> (if ((B_dData_dList.v_memName dtb__13) mc1) then ((v_allNamesIn dtb__14) mc1) else false)
   | B_dData_dList.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
@@ -49,7 +49,7 @@ let rec v_allNamesIn = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_
 # 63 "Vuna/Compiler/Driver/Compile/Semantics.vuna"
 let v_depPackageList = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> (match (ctx).Frontend_dPackages_dPkg.f_PackageContext_contextPackage with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
-  | B_dData_dMaybe.C_Maybe_Just (dtb__14) -> (B_dData_dPair.v_secondOf ((v_collectDepPackages B_dData_dList.C_List_Nil) (dtb__14).Frontend_dPackages_dPkg.f_Package_packageDependencies))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__15) -> (B_dData_dPair.v_secondOf ((v_collectDepPackages B_dData_dList.C_List_Nil) (dtb__15).Frontend_dPackages_dPkg.f_Package_packageDependencies))
   | _ -> failwith "DT: impossible branch"
 ))
 
