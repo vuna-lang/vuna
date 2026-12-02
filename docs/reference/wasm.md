@@ -338,9 +338,8 @@ Component Model 的运行链路，而产物是核心模块，且测试宿主需�
 没有对应开关，所以非尾深递归的生成程序在浏览器路径上按默认值以
 `Maximum call stack size exceeded` 收口；尾调用（`return_call`）的形状不受影响。这个上限
 **不受 `wasm-opt` 影响**：`closures` / `list_recursion` / `sorting` / `gc_pressure` /
-`gc_array_churn` 这 6 个非尾深程序在优化后仍然 trap——那是栈深问题，不是性能问题，
-优化器不修它；`array` / `text_scan` / `gc_low_live` 已改为尾递归 / 有界构造，回到
-三端可跑面。生成程序在浏览器路径上的读数与判定见 [benchmarks.md](benchmarks.md) §1.3。
+`gc_array_churn` / `gc_low_live` 这 6 个非尾深程序在优化后仍然 trap——那是栈深问题，
+不是性能问题，优化器不修它；`array` / `text_scan` 已回到三端可跑面。生成程序在浏览器路径上的读数与判定见 [benchmarks.md](benchmarks.md) §1.3。
 
 ### 8.1 浏览器 wasm 能力矩阵
 
