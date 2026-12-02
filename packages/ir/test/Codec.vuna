@@ -6,19 +6,27 @@ import Vuna.Ir.Sym
 import Vuna.Compiler.Base.Source
 import Vuna.Ir.Codec
 import Base.Data.List as List
+import Base.Data.Maybe
 import Base.Data.String as String
 import Base.Effect.Console
 import Base.Effect.Exit
 
 main : Eff [ConsoleOp, ExitOp] String
 main =
-  case filter (\p => not (secondOf p)) results of
-    [] => pure ""
-    bad =>
+  case generatedFailure of
+    Just msg =>
       do
-        _ <- consolePrint ("ir codec failed: " ++ join "; " (map firstOf bad) ++ "\n")
+        _ <- consolePrint ("ir codec generated roundtrip failed: " ++ msg ++ "\n")
         _ <- exitWith 1
         pure ""
+    Nothing =>
+      case filter (\p => not (secondOf p)) results of
+        [] => pure ""
+        bad =>
+          do
+            _ <- consolePrint ("ir codec failed: " ++ join "; " (map firstOf bad) ++ "\n")
+            _ <- exitWith 1
+            pure ""
 
 results : List (Pair String Bool)
 results =
@@ -26,7 +34,8 @@ results =
     Pair "program-roundtrip" programRoundtrip,
     Pair "unit-roundtrip" unitRoundtrip,
     Pair "truncated-rejected" truncatedRejected,
-    Pair "empty-rejected" emptyRejected
+    Pair "empty-rejected" emptyRejected,
+    Pair "generated-roundtrip" generatedOk
   ]
 
 -- ---------------------------------------------------------------
@@ -130,5 +139,80 @@ truncatedRejected =
 emptyRejected : Bool
 emptyRejected =
   case decodeProgram 100000 "" of
+    Nothing => True
+    Just _ => False
+
+-- ---------------------------------------------------------------
+-- 生成式 roundtrip：60 个确定性种子（seed 由序号推导）
+-- ---------------------------------------------------------------
+nonNegMod : Int -> Int -> Int
+nonNegMod x m =
+  if m <= 0 then
+    0
+  else
+    let
+      n = if x < 0 then 0 - x else x
+    in n - (n / m) * m
+
+pick : Int -> Int -> Int -> Int
+pick seed salt n = nonNegMod (seed + salt * 131) n
+
+genAtom : Int -> Ir
+genAtom seed =
+  case pick seed 1 7 of
+    0 => IrInt 0
+    1 => IrInt 7
+    2 => IrStr "s"
+    3 => IrBool True
+    4 => IrGlobal "g"
+    5 => IrVar (mkIrBinder 1 "x")
+    _ => IrFloatLit "1.5"
+
+genIrAt : Int -> Int -> Ir
+genIrAt seed size =
+  case pick (seed + size) 3 12 of
+    0 => IrInt 0
+    1 => IrInt (1 + nonNegMod seed 9)
+    2 => IrStr "s"
+    3 => IrBool True
+    4 => IrGlobal "g"
+    5 => IrVar (mkIrBinder 1 "x")
+    6 => IrFloatLit "1.5"
+    7 => IrCtor "Fam" "Ctor" Nothing [IrInt 1]
+    8 => IrConcatMany [IrStr "a", IrStr "b"]
+    9 => IrProj (IrGlobal "r") "Rec" "a" Nothing
+    10 => IrTail (IrInt 1)
+    _ => IrCast Nothing Nothing (IrInt 1)
+
+mkGenUnit : Ir -> IrUnit
+mkGenUnit ir =
+  IrUnit [] [IrGroup True [IrDef "main" 0 [] Nothing ir False True Nothing]] False [] Nothing
+
+irCheckAt : Int -> Int -> Bool
+irCheckAt seed size =
+  let
+    unit = mkGenUnit (genIrAt seed size)
+    bytes = encodeUnit unit
+  in case decodeUnit 100000 bytes of
+    Nothing => False
+    Just u2 => encodeUnit u2 == bytes
+
+generatedFailure : Maybe String
+generatedFailure = generatedFailureAt 60
+
+generatedFailureAt : Int -> Maybe String
+generatedFailureAt remaining =
+  if remaining <= 0 then
+    Nothing
+  else
+    let
+      i = 60 - remaining
+      seed = i * 7919
+      size = 1 + nonNegMod i 8
+    in if irCheckAt seed size then generatedFailureAt (remaining - 1) else Just ("seed=${strFromInt seed} size=${strFromInt size}")
+
+generatedOk : Bool
+generatedOk =
+  case generatedFailure of
     Nothing => True
     Just _ => False
