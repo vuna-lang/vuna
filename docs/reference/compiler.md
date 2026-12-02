@@ -40,7 +40,7 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 | `Base.Version` | 版本号唯一真源；产品 CLI / `vuna-compiler` / build meta / VSCode 探测共用 | `vunaVersion` |
 | `Base.Store` | **唯一**缓存载荷落盘层：`vuna-cache-frame 2\|<tag>\|<codec>\|<len>\|<内容地址>\n<payload>` 的编解码（纯）、读侧三层校验（framing → 头内内容地址 → 调用方语义自证）、原子写、去抖写、缓存根探测、对象族读写（`objects/<kind>/`）与 roots 登记 | `storeEncode`、`storeDecode`、`storeReadEff`、`storeReadAsEff`、`storeWriteEff`、`storeWriteIfChangedEff`、`storeObjectWriteEff`、`storeRootAppendEff`、`storeCacheBaseEff` |
 | `Vuna.Compiler.Base.Obs` | 编译器观测插桩层（`obsCheck` / `obsDefCheck` / `obsMarkEff`；直接包隐藏原语，规范见 [observability.md](observability.md)） | `obsCheck`、`obsDefCheck`、`obsMarkEff` |
-| `Base.Intrinsics` | **内建语义唯一真源**：运行时目标（`IntrinsicTarget`，闭合 `IrRtContractSym` 或 `TargetEffBind`）/签名形状（`IType`）/arity/归约标签（`IntrinsicOp`）/用户可见性（没有 `Capability` 能力位）；运行时文本不在本模块（`Ir.Runtime` 契约 + `Target.Ocaml.Runtime` 实现）；内置身份按声明 symbol（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`） | `findIntrinsic`、`intrinsicTarget`、`intrinsicName`、`intrinsicArity` |
+| `Base.Intrinsics` | **内建语义唯一真源**：运行时符号（`intrinsicSym : IrRtContractSym`，闭合类型）/签名形状（`IType`）/arity/归约标签（`IntrinsicOp`）/用户可见性（没有 `Capability` 能力位）；运行时文本不在本模块（`Ir.Runtime` 契约 + `Target.Ocaml.Runtime` 实现）；内置身份按声明 symbol（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`） | `findIntrinsic`、`intrinsicSym`、`intrinsicName`、`intrinsicArity` |
 
 ### Frontend（词法、语法、manifest、包图、规范编码）
 
