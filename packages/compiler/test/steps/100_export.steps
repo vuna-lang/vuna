@@ -5,20 +5,20 @@ run: sh -c 'rm -rf "$TMPDIR/export-pkg"; mkdir -p "$TMPDIR/export-pkg/lib"'
 run: sh -c 'printf "%s\n" "[package]" "name = \"export-pkg\"" "" "[export]" "modules = [\"P\", \"Q\"]" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" > "$TMPDIR/export-pkg/vuna.toml"'
 run: sh -c 'printf "%s\n" "module P where" "" "export data T(A, B) : Type where" "  A : T" "  B : T" "" "export record R(..) where" "  x : Int" "" "export newtype AR : Type where" "  AR : Int -> AR" "" "export record BR where" "  bx : Int" "" "export f : T" "f = A" "" "opaque g : T" "g = B" "" "abstract h : T" "h = B" > "$TMPDIR/export-pkg/lib/P.vuna"'
 run: sh -c 'printf "%s\n" "module Q where" "import P" "" "export v : T" "v = f" "" "export r : Int" "r = (R { x = 7 }).x" > "$TMPDIR/export-pkg/lib/Q.vuna"'
-run: "$VUNA" check "$TMPDIR/export-pkg"
+cli: check "$TMPDIR/export-pkg"
 exit: 0
 # 选择性子集：B 未导出 ⇒ 另一模块使用 B 必须失败（默认 private / 子集语义）。
 run: sh -c 'mkdir -p "$TMPDIR/export-neg/lib"; printf "%s\n" "[package]" "name = \"export-neg\"" "" "[export]" "modules = [\"P\", \"R\"]" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" > "$TMPDIR/export-neg/vuna.toml"; printf "%s\n" "module P where" "" "export data T(A) : Type where" "  A : T" "  B : T" > "$TMPDIR/export-neg/lib/P.vuna"; printf "%s\n" "module R where" "import P" "" "bad : T" "bad = B" > "$TMPDIR/export-neg/lib/R.vuna"'
-run: "$VUNA" check "$TMPDIR/export-neg"
+cli: check "$TMPDIR/export-neg"
 exit: 1
 out-contains: unbound variable B
 # 选择性重导出：Q 只 re-export A/f，R 通过 Q 看不到 B（同样失败）。
 run: sh -c 'rm -rf "$TMPDIR/export-reexp"; mkdir -p "$TMPDIR/export-reexp/lib"; printf "%s\n" "[package]" "name = \"export-reexp\"" "" "[export]" "modules = [\"P\", \"Q\", \"R\"]" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" > "$TMPDIR/export-reexp/vuna.toml"; printf "%s\n" "module P where" "" "export data T(A, B) : Type where" "  A : T" "  B : T" "" "export f : T" "f = A" > "$TMPDIR/export-reexp/lib/P.vuna"; printf "%s\n" "module Q where" "export import P (T(..), f)" > "$TMPDIR/export-reexp/lib/Q.vuna"; printf "%s\n" "module R where" "import Q" "" "export ok : T" "ok = f" > "$TMPDIR/export-reexp/lib/R.vuna"'
-run: "$VUNA" check "$TMPDIR/export-reexp"
+cli: check "$TMPDIR/export-reexp"
 exit: 0
 # 类型级 axiom 的 kind 以 `Type` 结尾（`Eff : Row -> Type -> Type`）：重导出后它仍按
 # **类型构造子**解析。它原来只以 `"val"` 条目导出，import 方在类型位置会报
 # RN_UnknownConstructor。`rowRem : Type -> Row -> Row` 这类返回 Row 的仍是值。
 run: sh -c 'rm -rf "$TMPDIR/export-axiom"; mkdir -p "$TMPDIR/export-axiom/lib" "$TMPDIR/export-axiom/app"; printf "%s\n" "[package]" "name = \"export-axiom\"" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" > "$TMPDIR/export-axiom/vuna.toml"; printf "%s\n" "module P where" "" "export data R(..) : Type 1 where" "  RNil : R" "" "export axiom F : R -> Type -> Type" > "$TMPDIR/export-axiom/lib/P.vuna"; printf "%s\n" "module Q where" "import P" "" "export import P (F, R(..))" > "$TMPDIR/export-axiom/lib/Q.vuna"; printf "%s\n" "import Q" "" "export idF : {a : Type} -> F RNil a -> F RNil a" "idF x = x" "" "main : Int" "main = 1" > "$TMPDIR/export-axiom/app/Main.vuna"'
-run: "$VUNA" check "$TMPDIR/export-axiom"
+cli: check "$TMPDIR/export-axiom"
 exit: 0

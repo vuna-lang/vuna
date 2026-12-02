@@ -6,32 +6,29 @@
 # 判据：这里只登记「构造上不可进程内」的步骤；能进程内断状态的都在 runner 里做掉了。
 # 数量由 checks/data/steps-inproc.max 做 ratchet（只允许下降，迁移走一个就删一行并下调上限）。
 
-100_export.steps	check	cli-text
-101_opaque.steps	check	cli-text
-102_abstract.steps	check	cli-text
 103_ir_lowering.steps	check,compile,dump	artifact-exec;cli-text
 104_ir_runtime_contract.steps	check,compile	artifact-exec;cli-text
-105a_native_shape.steps	build,compile,run	artifact-exec;build-link;cli-text
-105b_native_effects.steps	build,compile,run	artifact-exec;build-link;cli-text
-105c1a_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	105c_native_host
-105c1b_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	105c_native_host
-105c2_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	105c_native_host
-105c3a_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	105c_native_host
-105c3b_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	105c_native_host
-105d_native_gc.steps	build,compile,run	artifact-exec;build-link;cli-text
-105e_native_tco.steps	build,compile,run	artifact-exec;build-link;cli-text
-105f1a_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	105f_native_artifacts
-105f1b_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	105f_native_artifacts
-105f2_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	105f_native_artifacts
-105f3a_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	105f_native_artifacts
-105f3b_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	105f_native_artifacts
-106_wasm_backend.steps	build,compile,run	artifact-exec;build-link;cli-text
+105a_native_shape.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105b_native_effects.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105c1a_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105c1b_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105c2_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105c3a_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105c3b_native_host.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105d_native_gc.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105e_native_tco.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105f1a_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105f1b_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105f2_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105f3a_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+105f3b_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	native
+106_wasm_backend.steps	build,compile,run	artifact-exec;build-link;cli-text	wasm-runtime
 107_observability.steps	build,compile,obs	artifact-exec;build-link;cli-render;cli-text;obs-transport
 108_obs_cdp.steps	(indirect)	cli-text
 111_host_error.steps	run	artifact-exec;build-link;cli-text
 112_stdin_eof.steps	run	artifact-exec;stdin-eof
-113_effect_target.steps	repl	repl-session;cli-text;artifact-exec
-113_net_timeout.steps	build	artifact-exec;build-link
+113_effect_target.steps	repl	repl-session;cli-text;artifact-exec	repl
+113_net_timeout.steps	build	artifact-exec;build-link	net
 114_plugin_timeout.steps	build	cli-text;artifact-exec
 14_cli.steps	build,check,compile,corpus,help,lint,seed,--typed	seed-binary;build-link;cli-text;tooling-output;corpus-selfcheck
 14b_binary_fingerprint.steps	build	build-link;cli-text
@@ -39,91 +36,79 @@
 28_packages.steps	build,check,test	artifact-exec;build-link;cli-text
 28_packages_b.steps	build,check,test	artifact-exec;build-link;cli-text	28_packages.steps
 29_package_errors.steps	build	build-link
-30_fmt_roundtrip.steps	check,fmt	cli-text;fmt-text
-119_class_alias.steps	check,fmt	cli-text;fmt-text	30_fmt_roundtrip.steps
-31_doc_repl_smoke.steps	doc,repl	repl-session;cli-text;tooling-output
+31_doc_repl_smoke.steps	doc,repl	repl-session;cli-text;tooling-output	repl
 33_package_split.steps	compile	artifact-exec;cli-text
-34a_repr.steps	compile	cli-text
 34b_ffi.steps	build	artifact-exec;build-link;cli-text
 34c_dt_pkg.steps	check,compile,help	artifact-exec;cli-text;tooling-output
 34d_build_split.steps	build,compile,fmt	artifact-exec;build-link;cli-text;fmt-text
-35_goal_lsp.steps	check,fmt,goal,lint	cli-text;fmt-text;goal-session
+35_goal_lsp.steps	check,fmt,goal,lint	cli-text;fmt-text;goal-session	lsp
 36_gen_errors.steps	gen-errors	tooling-output
 39_lint_cli.steps	lint	cli-text;tooling-output
 116_lint_fixity_scope.steps	lint,check	cli-text;tooling-output	39_lint_cli
 39_context.steps	build,check,compile,help	build-link;cli-text;tooling-output
 40_toolchain_m30.steps	doc	tooling-output
 41_workspace_build.steps	build,check,test,fmt,doc,lint,compile	artifact-exec;build-link;cli-text;tooling-output
-42_repl_test_ws.steps	repl,test	repl-session;artifact-exec;cli-text
-42_repl_multi.steps	repl,test	repl-session;artifact-exec;cli-text	42_repl_test_ws.steps
-44a_summary.steps	check	cli-text
-44b_summary_root.steps	check	cli-contract
-44c2_codegen_parity.steps	check,compile	cli-contract
-44d_negative.steps	check	cli-text
-44f_incremental.steps	check	cli-text
-44g_tool_iface.steps	check,repl	repl-session;cli-text
+42_repl_test_ws.steps	repl,test	repl-session;artifact-exec;cli-text	repl
+42_repl_multi.steps	repl,test	repl-session;artifact-exec;cli-text	repl
+44a_summary.steps	check	cli-text	store-cache
+44b_summary_root.steps	check	cli-contract	store-cache
+44d_negative.steps	check	cli-text	store-cache
+44f_incremental.steps	check	cli-text	store-cache
+44g_tool_iface.steps	check,repl	repl-session;cli-text	lsp
 44i_visibility.steps	build,check	build-link;cli-text
-44k_tool_closure.steps	check,repl	repl-session;cli-text
-44l1_lsp_inc.steps	check,lsp	lsp-stdio;cli-text
-44l2_lsp_big_repl.steps	check,lsp,repl	repl-session;lsp-stdio;cli-text
-44m_export_flip.steps	check	cli-text
-44n_env_fingerprint.steps	check	cli-text
-44o_iface_gc.steps	check	cli-text
-44p_tool_origin.steps	check,lsp	lsp-stdio;cli-text
-44q_iface_audit_selftest.steps	check	cli-text
+44k_tool_closure.steps	check,repl	repl-session;cli-text	repl
+44l1_lsp_inc.steps	check,lsp	lsp-stdio;cli-text	lsp
+44l2_lsp_big_repl.steps	check,lsp,repl	repl-session;lsp-stdio;cli-text	lsp
+44m_export_flip.steps	check	cli-text	store-cache
+44n_env_fingerprint.steps	check	cli-text	store-cache
+44o_iface_gc.steps	check	cli-text	store-cache
+44p_tool_origin.steps	check,lsp	lsp-stdio;cli-text	lsp
+44q_iface_audit_selftest.steps	check	cli-text	store-cache
 45_runtime_report.steps	build	build-link;cli-text
 46_debug_constructs.steps	build	build-link;cli-text
-47_test_options.steps	test	artifact-exec;cli-text
-47b_test_timeout.steps	test	artifact-exec;cli-text
-47c_test_jobs.steps	test	artifact-exec;cli-text
+47_test_options.steps	test	artifact-exec;cli-text	runner
+47b_test_timeout.steps	test	artifact-exec;cli-text	runner
+47c_test_jobs.steps	test	artifact-exec;cli-text	runner
 48_run_cmd.steps	build,run	artifact-exec;build-link;cli-text
-49_repl_debug.steps	repl	repl-session;cli-text
+49_repl_debug.steps	repl	repl-session;cli-text	repl
 50_diag.steps	check,explain	cli-render;cli-text
-51_mtime_window.steps	check	cli-text
-52_cache_framing.steps	build,check	build-link;cli-text
-54_repl_core.steps	repl	repl-session;cli-text
-54_repl_load.steps	repl	repl-session;cli-text
-54b_repl_v2_gaps.steps	(indirect)	repl-session
-55_net.steps	build	build-link;cli-text
-56_repl_server.steps	(indirect)	cli-contract
-59_clean.steps	check,clean	pkg-store;cli-text
-60_unbox_shape.steps	compile	cli-text
-61_newtype_shape.steps	compile	cli-text	60_unbox_shape.steps
+51_mtime_window.steps	check	cli-text	store-cache
+52_cache_framing.steps	build,check	build-link;cli-text	store-cache
+54_repl_core.steps	repl	repl-session;cli-text	repl
+54_repl_load.steps	repl	repl-session;cli-text	repl
+54b_repl_v2_gaps.steps	(indirect)	repl-session	repl
+55_net.steps	build	build-link;cli-text	net
+56_repl_server.steps	(indirect)	cli-contract	repl
+59_clean.steps	check,clean	pkg-store;cli-text	pkg-manager
 62_effect_labels.steps	build	build-link;cli-text
 63_debug_release.steps	check	cli-text
 64_infra.steps	check,run	artifact-exec;cli-text
-64_lsp_pull.steps	check,lsp	lsp-stdio;cli-text
+64_lsp_pull.steps	check,lsp	lsp-stdio;cli-text	lsp
 65_macros.steps	build,check,fmt	build-link;cli-text;fmt-text
-65_warn_cache_reexport.steps	check	cli-render;cli-text
 66_meta_shift.steps	build,check,run	artifact-exec;build-link;cli-text
 67_pkg_deps.steps	check	cli-text
-68_pkg_fetch.steps	check,clean,fetch,pin	pkg-store;cli-text
-69_pkg_registry.steps	add,check,fetch	pkg-store;cli-text
-70_pkg_gc.steps	check,clean,fetch	pkg-store;cli-text
-71_pkg_closure.steps	check,fetch,pin	pkg-store;cli-text
-76_store_shared.steps	check	cli-contract
-77_store_concurrent.steps	build,check,store	pkg-store;build-link
+68_pkg_fetch.steps	check,clean,fetch,pin	pkg-store;cli-text	pkg-manager
+69_pkg_registry.steps	add,check,fetch	pkg-store;cli-text	pkg-manager
+70_pkg_gc.steps	check,clean,fetch	pkg-store;cli-text	pkg-manager
+71_pkg_closure.steps	check,fetch,pin	pkg-store;cli-text	pkg-manager
+76_store_shared.steps	check	cli-contract	store-cache
+77_store_concurrent.steps	build,check,store	pkg-store;build-link	pkg-manager
 78_determinism.steps	build,check	artifact-exec;build-link
-79_dep_identity.steps	check	cli-text
-82_layers.steps	check,fmt	cli-text
-81_pkg_errors.steps	add,check,fetch	pkg-store;cli-text
-114_wasm_engine_probe.steps	(indirect)	artifact-exec;build-link
-115_wasm_js_host.steps	(indirect)	artifact-exec;build-link
+79_dep_identity.steps	check	cli-text	store-cache
+81_pkg_errors.steps	add,check,fetch	pkg-store;cli-text	pkg-manager
+114_wasm_engine_probe.steps	(indirect)	artifact-exec;build-link	wasm-runtime
+115_wasm_js_host.steps	(indirect)	artifact-exec;build-link	wasm-runtime
 110_plugin_requires.steps	help,fake	cli-text
-51_import_fix_span.steps	check	cli-text
 66_log.steps	build	artifact-exec;build-link;cli-text
 67_term_size_cap.steps	run	artifact-exec;cli-text
-68_step_timeout_kill.steps	suite	runner-process-semantics
-69_cli_timeout.steps	suite	runner-process-semantics
-70_run_sweep.steps	suite	runner-process-semantics
-71_suite_jobs.steps	suite	runner-process-semantics
-116_fixity_global.steps	check	pkg-store;cli-text
-118_derived_bool_literal.steps	compile	cli-text
+68_step_timeout_kill.steps	suite	runner-process-semantics	runner
+69_cli_timeout.steps	suite	runner-process-semantics	runner
+70_run_sweep.steps	suite	runner-process-semantics	runner
+71_suite_jobs.steps	suite	runner-process-semantics	runner
 31_fmt_parallel.steps	fmt	parallel-worker-file-io
 115_lint_parallel.steps	lint	parallel-worker-file-io
 
-119_pkg_state.steps	check,build	cli-text;fs-permissions;binary-identity;artifact-exec
+119_pkg_state.steps	check,build	cli-text;fs-permissions;binary-identity;artifact-exec	pkg-manager
 117_build_core.steps	build,pack	artifact-exec;build-link;cli-text	34d_build_split.steps
 
-52_check_fix.steps	check	cli-text;tooling-output	39_lint_cli.steps
 118_lint_exclude.steps	lint	cli-text;tooling-output	39_lint_cli

@@ -72,7 +72,7 @@
 | `CLint` / `CFix` | lint 输出 / fix 后源码 | 进程内 lint / fix |
 | `CRuntime` | compile+build+run 的退出码 / stderr | 子进程 |
 | `CSeed` | seed 编译器冒烟 | 子进程（私有接口目录） |
-| `CSteps` | 声明式 steps | 每步 `sh -c` 子进程 |
+| `CSteps` | 声明式 steps | `run:` 步 `sh -c` 子进程；`cli:` 步进程内分派产品命令；`read:` 步读文件 |
 | `CBroken` | 发现失败 | 直接失败 |
 
 发现规则：

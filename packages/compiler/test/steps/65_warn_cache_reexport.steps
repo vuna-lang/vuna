@@ -13,7 +13,7 @@ run: printf 'module App where\n\nexport thing : Int\nthing = 41\n' > "$TMPDIR/wa
 run: printf 'module Facade where\n\nexport module App as A\n' > "$TMPDIR/warn-reexp/lib/Facade.vuna"
 run: printf 'module Direct where\n\nexport module App\n' > "$TMPDIR/warn-reexp/lib/Direct.vuna"
 run: printf 'module Other where\n\nimport Base.Data.Bits as Bits\nexport module App\n\nother : Int\nother = 1\n' > "$TMPDIR/warn-reexp/lib/Other.vuna"
-run: "$VUNA" check -W "$TMPDIR/warn-reexp" 2>&1
+cli: check -W "$TMPDIR/warn-reexp"
 out-contains: lib/Other.vuna:3:1
 out-contains: [UN_UnusedImport]
 out-not-contains: lib/Facade.vuna
@@ -28,7 +28,7 @@ run: printf 'module ClassTwo where\n\nclass Two f where\n  m1 : a -> f a\n  m2 :
 run: printf 'module Sel where\n\nexport record Two where\n  left : Int\n  right : Int\n\nexport updateTwo : Two -> Two\nupdateTwo t = { t | left = 1 }\n' > "$TMPDIR/warn-cache/lib/Sel.vuna"
 run: printf 'module UserWarn where\n\nu : Int -> Int\nu x = 1\n' > "$TMPDIR/warn-cache/lib/UserWarn.vuna"
 # 冷跑：建 check 缓存 + 模块接口。
-run: "$VUNA" check -W "$TMPDIR/warn-cache" 2>&1
+cli: check -W "$TMPDIR/warn-cache"
 out-contains: [UN_ShadowedBinder]
 out-contains: binder x is never used
 # 生成 binder 不参与告警：do 忽略 binder / 字典字段 binder / 字段选择器的未投影字段。
@@ -37,16 +37,16 @@ out-not-contains: binder f0
 out-not-contains: binder _f0
 out-not-contains: Sel.vuna
 # 热跑：同一份冷跑结果缓存/干净模块都在，warning 仍必须完整出现。
-run: "$VUNA" check -W "$TMPDIR/warn-cache" 2>&1
+cli: check -W "$TMPDIR/warn-cache"
 out-contains: [UN_ShadowedBinder]
 out-contains: binder x is never used
 out-not-contains: vuna_do_ignore
 out-not-contains: Sel.vuna
 # --deny-warnings 在热缓存下仍把退出码提升为 1。
-run: "$VUNA" check --deny-warnings "$TMPDIR/warn-cache" 2>&1
+cli: check --deny-warnings "$TMPDIR/warn-cache"
 exit: 1
 out-contains: [UN_ShadowedBinder]
 # 普通 check 仍可命中缓存并成功（warning 不显示、退出 0）。
-run: "$VUNA" check "$TMPDIR/warn-cache" 2>&1
+cli: check "$TMPDIR/warn-cache"
 exit: 0
 out-not-contains: UN_
