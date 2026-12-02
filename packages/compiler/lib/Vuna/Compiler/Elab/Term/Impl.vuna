@@ -78,7 +78,7 @@ elabConAltFuel fuel globals ctx ec dd idxs scrutVal expected cname args psp body
                   if nonEmpty leftover then
                     tcErr1 psp (BranchTooManyArgs (ctorDisplayName cname)) (ctorDisplayName cname)
                   else
-                    Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan psp) (unifyIdxListSized ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) (map (\v => refineValue [] defaultFuel v) idxs))) (
+                    Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan psp) (unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) (map (\v => refineValue [] defaultFuel v) idxs))) (
                         \refsIdx =>
                           case branchAfterUnify ec branchCtx refsIdx of
                             BranchImpossibleIndex => tcErr0 psp ImpossibleBranchIndex
