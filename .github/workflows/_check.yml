@@ -1,6 +1,6 @@
 name: check
 
-# 单个门禁分组的可复用 job：checkout → restore → `nix run .#ci -- <group>` → save。
+# 单个门禁分组的可复用 job：checkout → Cachix 配置 → restore → `nix run .#ci -- <group>` → save。
 # 分组本身来自 nix/checks/groups.nix；本文件只负责运行环境与 cache 生命周期。
 on:
   workflow_call:
@@ -49,6 +49,15 @@ on:
         required: false
         type: boolean
         default: false
+      # 是否把本 commit 的工具链产物推到 Cachix。与 `save` 一样每个事件只留一个写入者；
+      # 只推 `packages.*`，不推 `checks.*`（check 产物允许被 substitute 会跳过实跑）。
+      push:
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -64,11 +73,25 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+            connect-timeout = 10
+            extra-substituters = https://vuna-lang.cachix.org
+            extra-trusted-public-keys = vuna-lang.cachix.org-1:ev2NdpUc0g168HjFRXL5l3+7bAxULY94mHrjJt2/pb4=
+
+      # substituter 与公钥直接写在上面（不依赖 action 现取）；这里只为写入者装 cachix
+      # 并注入 token，推送走下面的显式步骤，不用 daemon 的 post-build hook。
+      - uses: cachix/cachix-action@v17
+        with:
+          name: vuna-lang
+          authToken: ${{ inputs.push && secrets.CACHIX_AUTH_TOKEN || '' }}
+          skipPush: true
+          skipAddingSubstituter: true
 
       # store 缓存里只放「跨 commit 稳定」的第三方工具闭包（`.#ci-deps`，实测
       # 1.3G nar / 149 路径），不放本 commit 的 vuna 产物：Nix 是内容寻址的，改一行
       # 源码就换一批 store path，上一代产物对新 commit 全是垃圾，却要为它们付整份
       # 解压（实测 1.4G 存档里 `tar -x` 占 62s，而能复用的只有 ~0.9G 依赖）。
+      # 本 commit 的 vuna 产物走 Cachix（只推 `packages.*`），两份缓存的分工见
+      # docs/reference/github-workflow.md「二进制缓存」。
       #
       # 键取「决定依赖闭包的那几个文件」而不是 `github.sha`：内容没变就必定命中
       # primary-key，于是下面的 save 自动跳过（`hit-primary-key == 'true'`），缓存不再
@@ -109,6 +132,22 @@ jobs:
             .#vuna-compiler-ocaml-with-native .#vuna-target-wasm
           t1=$(date +%s%3N)
           echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 只推工具链包：它们跨 target / 跨 job 复用；`checks.*` 与 `.#ci-deps` 不推
+      # （前者不能被 substitute，后者由 GHA store 缓存承担）。
+      - name: Cachix push
+        if: inputs.push
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          set -- .#vuna-seed .#vuna-compiler-ocaml .#vuna-cli .#vuna-toolchain \
+            .#vuna-dev .#vuna-web-cli .#vuna-plugin-web \
+            .#vuna-compiler-ocaml-with-native .#vuna-target-wasm .#vuna
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            set -- "$@" .#vuna-compiler-native
+          fi
+          paths=$(nix build --no-link --print-out-paths "$@")
+          cachix push vuna-lang $paths
 
       # save 前的 `nix store gc --max` 只保「根闭包」：这里只登记跨 commit 稳定的依赖，
       # 本 commit 的工具链 / check 输出于是被当成垃圾收走。存档因此收敛到依赖闭包

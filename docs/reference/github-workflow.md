@@ -228,6 +228,23 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
 不会因为 job 跳过而卡在 Expected。
 `pr / run` 与 `gates / run` 都绿后，PR 才能进入合并队列。
 
+## 二进制缓存
+
+公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
+工具链产物，与 GHA 的 store 缓存分工：
+
+| 缓存 | 内容 | 写入者 |
+| --- | --- | --- |
+| Cachix `vuna-lang` | `packages.*`：seed、编译器、各插件、`vuna` 捆绑包；定时构建还推 native 编译器 | `pr` job（main push、同仓 PR）；`native` job（定时 / 手动） |
+| `cache-nix-action` | `.#ci-deps` 的第三方工具闭包（跨 commit 稳定） | `pr` job（main push）；`deep` job（定时 / 手动） |
+
+- 每个事件只有一个 Cachix 写入者；fork PR 拿不到 secret，只读。
+- `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
+  store path；main push 也能复用 PR 已推的产物。
+- **`checks.*` 不进缓存**：`nix/checks/default.nix` 与两个重检查派生保持
+  `allowSubstitutes = false`，避免同树命中跳过实跑、掩盖抖动。
+- 本地：`cachix use vuna-lang`（公开只读，无需 token）。
+
 ## 合并队列
 
 `automerge.yml` 对非 draft、同仓库分支、没有 `blocked` / `needs-info` / `wontfix`
