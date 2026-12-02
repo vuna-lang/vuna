@@ -35,7 +35,7 @@ cachix use vuna-lang                  # 可选：从公共二进制缓存取工�
 nix run .#vuna -- check .
 nix run .#vuna -- fmt <改动的文件/目录>
 nix run .#vuna-run-tests -- --only <owner/family>
-nix run .#ci -- pr
+nix develop .#check -c vuna-dev checks run --group pr
 ```
 
 按改动面选测试，矩阵见 [`docs/architecture.md`](docs/architecture.md) 的「改一处 → 跑什么」与
@@ -50,7 +50,7 @@ nix run .#ci -- pr
 git fetch origin
 git rebase origin/main
 git rebase -i origin/main
-nix run .#ci -- pr
+nix develop .#check -c vuna-dev checks run --group pr
 ```
 
 用 squash / fixup 合并 WIP，reword 写清意图；**PR 分支里不允许 `fixup!` / `squash!` / `WIP`
@@ -89,7 +89,7 @@ nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
 ```
 
 需要强制整组时再加 `deep` / `suite` / `browser`。`backends` / `native` 不进 PR 门禁，
-只在定时 / 手动跑；改后端时本地先跑 `nix run .#ci -- backends|native`，并在 PR 描述里写清
+只在定时 / 手动跑；改后端时本地先跑 `nix develop .#check -c vuna-dev checks run --group backends` / `nix run .#ci -- native`，并在 PR 描述里写清
 跑过哪些。
 分组与清单见 [`docs/reference/testing-checks.md`](docs/reference/testing-checks.md)，
 选择规则见 [`docs/reference/github-workflow.md`](docs/reference/github-workflow.md)。

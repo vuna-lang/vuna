@@ -1,8 +1,8 @@
 -- | 仓库门禁登记表（`checks/registry.toml`）的解析与查询。
 --
 -- 登记项只描述「逻辑 check」：名字、脚本、门禁分组、需要的环境能力、固定参数。
--- Nix 派生细节（源集合 / 工具 / sandbox env）仍在 `checks/default.nix`；两边名字
--- 由 `nix/build/outputs.nix` 与 `vuna-dev checks validate` 双向校验。
+-- 执行环境由 `devShells.check` / `check-native` 提供；分组与 PR 计划由
+-- `nix/build/outputs.nix` 在求值期校验，脚本一致性由 `vuna-dev checks validate` 校验。
 module Vuna.Checks.Registry where
 
 import Vuna.Compiler.Base.Common

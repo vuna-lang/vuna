@@ -2,7 +2,7 @@ name: check
 
 # 单个门禁分组的可复用 job：checkout → Cachix 配置 → `nix run .#ci -- <group>`
 # （`runner: true` 时改跑 `nix develop .#check -c vuna-dev checks run`）。
-# 分组本身来自 checks/registry.toml（派生细节在 checks/default.nix）；本文件只负责运行环境与 cache 生命周期。
+# 分组本身来自 checks/registry.toml（执行环境由 devShell 提供）；本文件只负责运行环境与 cache 生命周期。
 on:
   workflow_call:
     inputs:
@@ -123,18 +123,13 @@ jobs:
           GROUP: ${{ inputs.group }}
         run: |
           if [ "$RUNNER" = "true" ]; then
-            # native 自举窄档要 stage1 native 编译器（`VUNA_ALT_NATIVE`），暂留 Nix 派生。
+            # native 自举窄档需要 `VUNA_ALT_NATIVE`，用 check-native。
             devshell="$DEVSHELL"
-            native=false
             for r in $REFS; do
               case "$r" in
-                check:vuna-native-conformance-pr|check:vuna-native-ir-stability) native=true ;;
+                check:vuna-native-conformance-pr|check:vuna-native-ir-stability) devshell=.#check-native ;;
               esac
             done
-            if [ "$native" = "true" ]; then
-              nix run .#ci -- run-refs $REFS
-              exit $?
-            fi
             set -o pipefail
             mkdir -p .ci
             set --
@@ -152,7 +147,8 @@ jobs:
             grep -E '^(ok|FAIL) |^checks: ' .ci/runner.log >> "$GITHUB_STEP_SUMMARY" || true
             exit "$rc"
           elif [ "$USE_REFS" = "true" ]; then
-            nix run .#ci -- run-refs $REFS
+            echo "runner: use-refs 只支持 runner" >&2
+            exit 2
           else
             nix run .#ci -- "$GROUP"
           fi

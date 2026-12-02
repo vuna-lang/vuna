@@ -12,7 +12,7 @@
 #   5. check 的 trace 不含 `vuna.codegen.lower` / `.unit` / `.entry`（gh#80：check
 #      不 lowering、不装配 IR，这三段只属于 build / `dev ir`）。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，$1 是输出目录，
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNA 由 Nix 注入。
 set -eu
 

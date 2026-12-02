@@ -15,7 +15,7 @@
 #     台阶拉成假超线性。4x 窗口里线性 ≈4、n² ≈16，仍能稳定区分。
 # 可用 `VUNA_FRONTEND_MAX_RATIO_MILLI` / `VUNA_FRONTEND_MAX_OVERALL_MILLI` 覆盖。
 #
-# 计时口径是 **CPU**，不是墙钟：trace 里的 `totalUs` 是墙钟，`nix flake check` 并发构建
+# 计时口径是 **CPU**，不是墙钟：trace 里的 `totalUs` 是墙钟，`checks` 门禁 并发构建
 # 其他 check 时会把它拉长（越大越长的探针越容易撞上，产生假回归）。这里用同一进程窗口的
 # `times` 子进程 CPU / 墙钟比例把 span 折算成 CPU 时间，`fmt --check` 也直接取 CPU 时间；
 # CPU 只随真实工作量增长，增长率仍可比。

@@ -2,7 +2,7 @@
 # checks.vuna-typecheck：用当前产品 CLI 类型检查自身源码（`vuna check .`）。
 # warning 与 error 同级把关：`--deny-warnings` 显示全部 `UN_` 告警并让退出码变 1。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，
 # $1 是输出目录，$VUNA 由 Nix 注入。
 set -eu
 

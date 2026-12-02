@@ -4,7 +4,7 @@
 #
 # 输入固定，所以任何指标漂移都是 codegen 输出变化；剔除 base/Prelude/runtime，
 # 避免库/运行时增长重新引入「移动靶」（种子尺寸不设门槛，只由 bench 报告）。
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，$1 是输出目录，
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNA 由 Nix 注入。
 set -eu
 

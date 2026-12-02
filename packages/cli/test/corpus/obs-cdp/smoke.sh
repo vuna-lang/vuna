@@ -22,7 +22,7 @@
 # 停 server 直接 `kill` 路由层 `vuna`：它把终止信号转发给它起的插件子进程（`vuna-dev`），
 # 插件随路由层一起退出；不需要 `timeout` / 进程组包装。
 #
-# 为什么不进 `nix flake check`：需要 Node + 端口（沙箱不保证）；serve 本身无外部依赖，
+# 为什么不进 `checks` 门禁：需要 Node + 端口（沙箱不保证）；serve 本身无外部依赖，
 # 由 suite 的 e2e tier 覆盖。
 set -u
 

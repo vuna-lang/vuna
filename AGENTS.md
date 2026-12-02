@@ -112,7 +112,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
   `chore(seed): ...` 提交；含 seed 的 PR 加 `seed` 标签并优先合并
   （[workflow.md](.agents/rules/workflow.md)）。
 - **改完代码跑 `nix run .#vuna -- fmt <改动的文件/目录>`**；验证按改动面选，别为自测跑全量
-  `nix build` / `nix flake check`（[verification.md](.agents/rules/verification.md)）。
+  `nix build` / `checks` 门禁（[verification.md](.agents/rules/verification.md)）。
 - **改 `packages/compiler/` 后先验证「旧种子能编译新源码」**（`nix build .#vuna-ocaml-seed` 或 CI 的
   `checks.seed-selfhost`）；要用的新语法先以旧语法落地 → rotate → 再用新语法
   （[verification.md](.agents/rules/verification.md)）。
@@ -150,10 +150,10 @@ sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 仅当需要轮换
 sh nix/seed/rotate-native.sh ./result-compiler/bin/vuna-compiler  # 轮换 seed-native（需要带 native 插件的编译器）
 nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
-nix run .#ci -- pr                        # push / PR 的最小门禁（fmt + lint + 自检）
-nix run .#ci -- deep                      # 本地完整便宜门禁（与 CI 的 deep 同一条命令）
-nix run .#ci -- --list                    # 门禁分组：pr / gate / units / gate-shard-* / e2e-shard-* / slices / deep / suite / backends / native / browser
-nix flake check                           # 本地全量兜底（CI 不再用；清单见 testing-checks.md）
+nix develop .#check -c vuna-dev checks run --group pr  # push / PR 的最小门禁（fmt + lint + 自检）
+nix develop .#check-native -c vuna-dev checks run --group deep  # 本地完整便宜门禁（含 native 自举）
+nix run .#vuna-dev -- checks list         # 门禁登记：名字 / 脚本 / 分组
+nix develop .#check -c vuna-dev checks validate        # 登记表 ↔ 脚本 ↔ 分组一致性
 git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（devShell/direnv 自动设置）
 git switch -c <type>/<slug> origin/main   # 从 main 切分支（副 worktree 内）
 gh issue list --search 'status:todo'       # 可开工 issue；流程见技能 vuna-issue

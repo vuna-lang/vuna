@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.vuna-fmt：源码必须与 `vuna fmt` 输出一致（workspace 全包 + examples）。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，
 # $1 是输出目录，$VUNA 由 Nix 注入。
 set -eu
 

@@ -8,7 +8,7 @@
 #
 # `Main.s` 用固定的最小程序单独守 `_start` 的形状（入口 / 栈对齐 / 自带栈 / 退出）。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，$1 是输出目录；
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录；
 # `--no-compile` 不需要 cc。基线更新必须与改动同提交（`--no-compile` 保证只比文本）。
 set -eu
 

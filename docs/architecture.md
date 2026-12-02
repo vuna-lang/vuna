@@ -330,4 +330,4 @@ stage1 == stage2；seed 只含 compiler 包入口闭包。
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | 第 40、42、47–49 段 + `corpus/lsp/smoke.sh` + `vuna check .` |
 | 工具链 / 插件自身（fmt/lint/dev/后端） | `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（只重建改动的包；[tooling.md](reference/tooling.md) §0） |
 | split 输出 / `vuna.toml` | 第 28–29、33–34、38–39 段 |
-| Nix | `nix flake check` + `nix build .#vuna-ocaml-compiler`（捆绑包 `.#vuna` 只在用户安装时构建） |
+| Nix | `checks` 门禁 + `nix build .#vuna-ocaml-compiler`（捆绑包 `.#vuna` 只在用户安装时构建） |

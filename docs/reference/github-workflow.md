@@ -142,7 +142,7 @@ area 切片（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
 - `deep` / `suite` / `browser`：手动强制跑整组门禁。
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
-  `nix run .#ci -- backends|native`。
+  `nix develop .#check -c vuna-dev checks run --group backends` / `nix run .#ci -- native`。
 - `seed`：seed 轮换，优先合并。
 
 ### 债务
@@ -207,7 +207,7 @@ PR 的增量检查由 [checks/pr-gates.nix](../../checks/pr-gates.nix) 计算，
 ```console
 nix run .#ci -- plan type:perf area:base
 nix run .#ci -- plan type:bug pkg:compiler
-nix run .#ci -- run-plan type:docs area:docs
+nix run .#ci -- plan type:docs area:docs | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
 ```
 
 `gates.yml` 同时服务 PR 与 `merge_group`：
@@ -244,8 +244,8 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
   手动更新分支用 `nix/tools/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
-- **`checks.*` 不进缓存**：`checks/default.nix` 与两个重检查派生保持
-  `allowSubstitutes = false`，避免同树命中跳过实跑、掩盖抖动。
+- **check 不再是派生**：门禁由 `vuna-dev checks run` 实跑脚本，缓存里只有工具链与包派生；
+  同树不会 substitute 出「已通过」的 check 结果。
 - 本地：`cachix use vuna-lang`（公开只读，无需 token）。
 
 ## 合并队列

@@ -28,7 +28,7 @@ git status --short                     # 应为干净；脏就先提交或放 _s
 git fetch origin
 git rebase origin/main      # 可选：只为整理历史；不要求追上最新 main
 git rebase -i origin/main
-nix run .#ci -- pr
+nix develop .#check -c vuna-dev checks run --group pr
 ```
 
 - 用 `squash` / `fixup` 合并 WIP，`reword` 写清意图，按逻辑重排。
@@ -76,7 +76,7 @@ nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
 | `deep` | 跑完整便宜门禁 |
 | `suite` | 跑 tests-gate + tests-e2e |
 | `browser` | 跑浏览器 smoke |
-| `backend` | 提示先本地跑 `nix run .#ci -- backends|native`（矩阵本身只在定时 / 手动跑） |
+| `backend` | 提示先本地跑 `nix develop .#check -c vuna-dev checks run --group backends` / `nix run .#ci -- native`（矩阵本身只在定时 / 手动跑） |
 
 `backend` / `native` 不进 PR 门禁，只在定时 / 手动跑；改后端时在 PR 里写清本地跑过哪些。
 标签加错可以 `gh pr edit <n> --remove-label <name>`；`gates` 的 concurrency 会取消旧运行。

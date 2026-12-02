@@ -4,7 +4,7 @@
 #
 # 背景：suite 拆到 packages/*/test 后，某个 suite 没被 driver 收录、或整份文件丢失，
 # 都表现为「其余 suite 全绿」。这里不跑 case，只校验清单与最低限度的自描述字段。
-# `areas` 是 PR 增量切片（checks/slices.nix）的选择依据；缺了只有 nightly 全量
+# `areas` 是 PR 增量切片（checks/registry.toml 的 [slices]）的选择依据；缺了只有 nightly 全量
 # 能跑到，PR 上会静默漏掉。
 set -eu
 

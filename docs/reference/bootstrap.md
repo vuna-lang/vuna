@@ -66,7 +66,7 @@ rotation 是**按需**事件；`seed-selfhost` 在 seed 落后时只输出滞后
   自然失败，从而强制 rotation（fixed point 是安全网，不另设同步检查）；
 - **修改现有语义**：旧 seed 会按旧语义翻译新编译器，可能产生语义偏差；先以旧语义可正确
   编译的形式落地 → rotation → 再让源码依赖新语义；
-- **发布前**：发布流程必须 rotation 并跑完整 `nix flake check`；
+- **发布前**：发布流程必须 rotation 并跑完整 `checks` 门禁；
 - 日常新增 / 修改功能、只改 `packages/cli/`、`test/` 等工具链 / 夹具时，都不需要 rotation。
 
 取舍：信任锚点因此可能落后于源码。这是明确接受的代价，换来的是不再为每次 `packages/compiler/`
@@ -108,7 +108,7 @@ rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提�
 nix build .#vuna-ocaml-compiler-with-native --out-link result-compiler
 sh nix/seed/rotate-native.sh ./result-compiler/bin/vuna-compiler
 # 脚本会跑 TCB + 更新 nix/seed/files-native.txt / rotation-native.txt
-nix build .#checks.x86_64-linux.seed-native-selfhost
+nix develop .#check-native -c vuna-dev checks run seed-native-selfhost
 git diff seed-native/   # 逐文件确认 native 产物变化
 ```
 
@@ -121,7 +121,7 @@ rotation 本身只负责生成与 TCB，不运行 seed 二进制。
 # 前提：当前 seed 能编译当前源码（否则先按「旧种子能编译新源码」规则把源码落到旧语法）
 nix build .#vuna-ocaml-compiler --out-link result-compiler  # 固定二进制：out-link 可能指向旧产物
 sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 生成 → TCB + fixed point 校验 → 替换 seed-ocaml/ 并写元数据
-nix flake check                           # seed-selfhost 等全部通过
+nix develop .#check -c vuna-dev checks run seed-selfhost  # fixed point 通过
 git diff seed-ocaml/                            # 确认变化可解释（文件集 + 路径/代码变化）
 git add seed-ocaml/ nix/seed/files.txt nix/seed/rotation.txt && git commit
 ```

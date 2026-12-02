@@ -5,7 +5,7 @@
 #     错误分层（-32000 + 退出码 1、参数 2）/ Unix socket 清理 /
 #     原生 WS 端点 + Profiler.* + ping/pong（无 Node 时该段打印 SKIP）。
 #
-# suite 的 e2e tier 跑它（Node 与端口在 e2e 环境里可用；不进 nix flake check）。
+# suite 的 e2e tier 跑它（Node 与端口在 e2e 环境里可用；不进 checks 门禁）。
 run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/obs-cdp/smoke.sh "$VUNA"
 exit: 0
 out-contains: passed, 0 failed
