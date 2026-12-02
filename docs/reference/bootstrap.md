@@ -1,13 +1,13 @@
 # 自举与种子（bootstrap）
 
-本文覆盖信任锚点 `seed/`、自举链、seed rotation 流程与 fixed point 的含义。编译器模块职责
+本文覆盖信任锚点 `seed-ocaml/`、自举链、seed rotation 流程与 fixed point 的含义。编译器模块职责
 见 [compiler.md](compiler.md)，测试与 CI 门槛见 [testing.md](testing.md) / [testing-checks.md](testing-checks.md)。
 
 ## 自举链
 
 ```text
-seed/（提交入库的多文件 OCaml 信任锚点：**compiler 包**入口的闭包，不含工具链）
-  │  seed/build.sh + ocamlopt（ocamlopt -c 逐模块 + 链接）
+seed-ocaml/（提交入库的多文件 OCaml 信任锚点：**compiler 包**入口的闭包，不含工具链）
+  │  seed-ocaml/build.sh + ocamlopt（ocamlopt -c 逐模块 + 链接）
   ▼
 vuna-seed（stage 0 编译器）
   │  vuna-seed pack --no-compile --out s1 compiler   （DT 逐模块 codegen：.ml + build.sh）
@@ -22,7 +22,7 @@ s1 == s2（文件集合逐字节）即 fixed point
 ```
 
 `nix/seed/rotate.sh` 用当前产品 CLI 生成临时种子后，也会用该种子构建出的编译器重新
-`pack --no-compile --out` 并与种子 `diff -r`，同样要求逐字节一致后才替换 `seed/`。
+`pack --no-compile --out` 并与种子 `diff -r`，同样要求逐字节一致后才替换 `seed-ocaml/`。
 
 seed 与 `compile` / `pack` 的目录产物都由**同一个** DT split codegen 生成
 （`Driver.SplitGen.generateDtSplitProgram`，入口 `Driver.Dt.dtSplitProjectParts`（接口路径 `dtSplitProjectWithIfaces`）；输出模型是
@@ -40,11 +40,11 @@ Nix 侧的对应关系：`packages.vuna-seed`、`packages.vuna-compiler-ocaml` �
 
 ## 种子策略
 
-种子（`seed/`）**提交入库**，是构建输入而不是构建产物。种子是**多文件文件集**：每个 vuna
+种子（`seed-ocaml/`）**提交入库**，是构建输入而不是构建产物。种子是**多文件文件集**：每个 vuna
 模块对应一个 OCaml 模块（`.ml`），外加共享 runtime 模块、`build.sh` 与 `build-id`（编译器身份，
 见 [cache.md](cache.md)「编译器身份」）。种子**只覆盖 compiler 包**
 （`packages/compiler/app/Main.vuna` 的 import 闭包）：工具链（fmt/lint/repl/doc/test/lsp）由
-编译器编译出来，不在信任锚点里。当前闭包规模以 `seed/` 实际内容与 `nix/seed/files.txt` 为准。
+编译器编译出来，不在信任锚点里。当前闭包规模以 `seed-ocaml/` 实际内容与 `nix/seed/files.txt` 为准。
 
 唯一的硬性不变量：
 
@@ -72,23 +72,23 @@ rotation 是**按需**事件；`seed-selfhost` 在 seed 落后时只输出滞后
 仍保证当前编译器自洽；发布前由 rotation 收敛。滞后程度由 CI 报告与
 `nix/seed/rotation.txt` 元数据可见。
 
-走 PR 流程时，含 `seed/` 的轮换 PR 加 `seed` 标签并优先合并；其他打开的 PR 在它合并后
-rebase。`seed/` 冲突不手选两侧：abort 后先 rebase 非 seed 提交，再重新 rotation。
+走 PR 流程时，含 `seed-ocaml/` 的轮换 PR 加 `seed` 标签并优先合并；其他打开的 PR 在它合并后
+rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提交，再重新 rotation。
 
 - 种子只通过 **seed rotation** 更新：用当前产品 CLI 对 compiler 包做 DT split codegen，
-  在临时目录完成 TCB、完整 allowlist、闭包数量与 fixed point 校验后才替换 `seed/`，并写入
+  在临时目录完成 TCB、完整 allowlist、闭包数量与 fixed point 校验后才替换 `seed-ocaml/`，并写入
   `nix/seed/rotation.txt`（`nix/seed/rotate.sh`，失败不破坏工作树）；
 - 接口缓存放在包状态目录（`<pkg>/.vuna/iface` 或 `VUNA_PKG_STATE`），两遍编译共用
   对象库，位置表路径由包上下文归一，fixed point 比较的是生成文件集；
-- CI 用 `checks.seed-selfhost` 守不变量 1/2：`seed/` 由 `packages.vuna-seed` 构建；种子对
+- CI 用 `checks.seed-selfhost` 守不变量 1/2：`seed-ocaml/` 由 `packages.vuna-seed` 构建；种子对
   **compiler 包**做 DT split 得到 stage1 文件集并构建；stage1 再生成 stage2 文件集，
   `diff -r` 逐字节一致；同时报告 seed 与当前源码生成结果的滞后规模（不失败），按
-  `nix/seed/tcb-check.sh` / `nix/seed/forbidden.txt` 断言 seed/stage1/stage2 都不含工具模块，按
+  `nix/seed/tcb-check.sh` / `nix/seed/forbidden.txt` 断言 seed-ocaml/stage1/stage2 都不含工具模块，按
   `nix/seed/tcb-allowlist.sh` / `nix/seed/files.txt` 断言 seed 文件集逐项一致，按
   `nix/seed/files.txt` 断言闭包清单与 `.ml` 数量，并检查增量构建与行为抽查；
 - 如果新特性会让源码超出旧种子能编译的语法子集，必须先把特性实现成旧语法可编译的形式，
   rotate 种子后再在编译器源码里使用；
-- `seed/` 下所有文件都是生成物，禁止手改。
+- `seed-ocaml/` 下所有文件都是生成物，禁止手改。
 
 ### 滞后报告与元数据
 
@@ -104,18 +104,18 @@ rebase。`seed/` 冲突不手选两侧：abort 后先 rebase 非 seed 提交，�
 ```console
 # 前提：当前 seed 能编译当前源码（否则先按「旧种子能编译新源码」规则把源码落到旧语法）
 nix build .#vuna-compiler-ocaml --out-link result-compiler  # 固定二进制：out-link 可能指向旧产物
-sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 生成 → TCB + fixed point 校验 → 替换 seed/ 并写元数据
+sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 生成 → TCB + fixed point 校验 → 替换 seed-ocaml/ 并写元数据
 nix flake check                           # seed-selfhost 等全部通过
-git diff seed/                            # 确认变化可解释（文件集 + 路径/代码变化）
-git add seed/ nix/seed/files.txt nix/seed/rotation.txt && git commit
+git diff seed-ocaml/                            # 确认变化可解释（文件集 + 路径/代码变化）
+git add seed-ocaml/ nix/seed/files.txt nix/seed/rotation.txt && git commit
 ```
 
 `nix/seed/rotate.sh` 在临时目录完成全部生成与校验：`vuna pack --no-compile --out
 "$tmp/seed" compiler` → 按 `nix/seed/forbidden.txt` 断言 TCB → 用该种子构建并验证自生成
-fixed point → 全部通过后才替换 `seed/` 并写入 `nix/seed/rotation.txt`，因此中间失败不会破坏
+fixed point → 全部通过后才替换 `seed-ocaml/` 并写入 `nix/seed/rotation.txt`，因此中间失败不会破坏
 当前信任锚点。TCB 黑名单只有 `nix/seed/forbidden.txt` 一份（由 `nix/seed/tcb-check.sh` 断言），
 新增工具模块时追加到那里。替换步骤先把新种子复制到同目录临时路径，再用 rename 换入，
-失败时保留原 `seed/`。
+失败时保留原 `seed-ocaml/`。
 
 注意：种子必须从仓库根、以 `compiler` 为包目录生成（脚本已固定这一点），这样产物里嵌入的
 源码路径保持一致。如果改的是**现有语法的语义**（而非新增语法），种子会按旧语义编译新
@@ -151,14 +151,14 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 
 **OCaml 后退的收尾。** 最后一份 OCaml 种子归档到 tag / release（对应
 [architecture-target.md](../architecture-target.md) 不变量 8 的「历史源码级信任根保留归档」），
-工作树里的 `seed/` 由 `.s` 文件集替代；`seed/` 的 TCB 黑名单、闭包断言与 rotation 脚本
+工作树里的 `seed-ocaml/` 由 `.s` 文件集替代；`seed-ocaml/` 的 TCB 黑名单、闭包断言与 rotation 脚本
 随之改成对 `.s` 文件集的检查。
 
 ## 硬不变量
 
 1. **当前 seed 必须能编译当前源码**——`checks.seed-selfhost` 守；不要求与源码逐字节同步；
 2. **stage1 == stage2**（文件集逐字节），即 fixed point；每次 CI 与 rotation 后都检查；
-3. **`seed/` 只含 compiler 包入口闭包**：工具链（fmt/lint/repl/doc/test/lsp/index）与
+3. **`seed-ocaml/` 只含 compiler 包入口闭包**：工具链（fmt/lint/repl/doc/test/lsp/index）与
    package manager 都不进 TCB。**导出面 ⊆ 入口闭包**是同一件事的另一面：`[export].modules`
    里的模块必须在 `app/Main.vuna` 的 import 闭包里，否则写侧判 `iface-skip partial`、
    check 静默精化两遍；因此只服务工具链的模块一律放 `packages/cli/`（例：`Vuna.Cli.IrDump`），
@@ -170,7 +170,7 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 
 ## 效应边界（无 manifest 门控）
 
-`seed/` 里没有工具链模块，但编译器自身需要文件读写。这条边界**不由 manifest 门控**：
+`seed-ocaml/` 里没有工具链模块，但编译器自身需要文件读写。这条边界**不由 manifest 门控**：
 没有 `[capabilities]` / `[trust]` / `[privileged]`，也没有宿主模块 import 门控；宿主原语的
 可见性由 `@vuna@` 内部名规则给出（源码写不出），同样不是 manifest 门控。
 
@@ -193,40 +193,43 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 
 ## 种子文件集（当前）
 
-`seed/` 由 `vuna pack --no-compile --out <tmp>/seed compiler`（`nix/seed/rotate.sh` 在临时
-目录执行，校验通过后替换 `seed/`）产出，文件集按依赖序排列，`seed/build.sh` 的单元表
-列出全部编译单元。最终清单与数量以 `seed/` 实际内容与 `nix/seed/files.txt` 为准：
+`seed-ocaml/` 由 `vuna pack --no-compile --out <tmp>/seed compiler`（`nix/seed/rotate.sh` 在临时
+目录执行，校验通过后替换 `seed-ocaml/`）产出，文件按包内模块路径放在子目录，`seed-ocaml/build.sh`
+的单元表列出全部编译单元。最终清单与数量以 `seed-ocaml/` 实际内容与 `nix/seed/files.txt` 为准：
 
 ```text
-Vuna_runtime
-Vuna_deflocs                                      （程序定义位置表；初始化时写进 runtime）
-B_dData_dPair ... B_dData_dString                 （vuna-base 模块，依赖序）
-Prelude
-Base_dCommon ... Base_dIntrinsics ...              （编译器内置层）
-  ... Elab_dTerm ... Driver_dCompilerCli           （编译器模块，依赖序；点转 _d）
-Main
+Vuna_runtime.ml                                   （运行时）
+Vuna_deflocs.ml                                   （程序定义位置表；初始化时写进 runtime）
+Base/Data/Pair.ml ... Base/Data/String.ml         （vuna-base 模块，依赖序）
+Vuna/Compiler/Base/Intrinsics.ml                  （编译器内置层）
+Vuna/Compiler/Elab/Prelude.ml
+  ... Vuna/Compiler/Elab/Term.ml ...
+  ... Vuna/Compiler/Driver/CompilerCli.ml         （编译器模块，依赖序）
+Main.ml
 ```
 
 - `Vuna_runtime`：`Target.Ocaml.Term.dtRuntime`（`bi_*` / `dtp_*` 等运行时），只留位置表的
   空引用与 `dt_set_locs`；`Vuna_deflocs`：`Target.Ocaml.Term.dtDefLocsUnit`（程序自己的
   位置表，初始化时调用 `Vuna_runtime.dt_set_locs`）。两者分开，程序的表变化不会改变
   runtime 的 `.cmx`。
-- 每个源码模块一个 `<Unit>.ml`（依赖序；OCaml 编译单元名 = 模块路径去掉包前缀后点转 `_d`，
-  如 `Vuna.Compiler.Base.Intrinsics` → `Base_dIntrinsics.ml`、`Base.Data.List` →
-  `B_dData_dList.ml`），文件头
-  **只** `open Vuna_runtime`（没有 open 链），跨单元引用写成 OCaml 限定名 `Unit.name`
-  （值 / 构造子 / 类型一致，名字只编码本地段）；`List` 桥接（`dtp_unpack/pack`）放在声明 `List` 族的模块
-  文件里；`Base_dIntrinsics.ml` 是内建声明的唯一真源。
+- 每个源码模块一个 `.ml` 文件，路径是**完整模块名**（`Base.Data.List` → `Base/Data/List.ml`，
+  `Vuna.Compiler.Base.Intrinsics` → `Vuna/Compiler/Base/Intrinsics.ml`）；OCaml 编译单元名仍是
+  去掉包前缀后点转 `_d` 的扁平名（`B_dData_dList` / `Base_dIntrinsics`），跨单元引用写
+  `Unit.name`。文件头**只** `open Vuna_runtime`（没有 open 链）。
+  `List` 桥接（`dtp_unpack/pack`）放在声明 `List` 族的模块文件里；
+  `Vuna/Compiler/Base/Intrinsics.ml` 是内建声明的唯一真源。
 - `Main.ml`：entry decls 的 datas + defs 与 `main` 钩子（入口文件里声明的 `data` 也必须发进
   `Main.ml`）。**不生成 `.mli`**。
 - 没有只为形状稳定而保留的空编译单元。
 
-`seed/build.sh` 由 codegen 生成，内部只有一份单元表（`@` 分隔并行层，其余行
-`单元 直接依赖...`）：干净构建一次 `ocamlopt` 编译全部 `.ml` 并链接；增量构建
-按内容哈希**按直接依赖分层**重编（层内并行，每模块 stamp 只含直接依赖的 `.stamp`）。编译
-flag 统一为 `-g -w -a+39 -warn-error +39`（warning 39 = unused rec，设 warn-error），并
-链接 `unix.cmxa`——runtime 仍无条件依赖 Unix
-（`Unix.stat` / `gettimeofday` / `readlink` 等；语义与分类见 [primitives.md](primitives.md)）。
+`seed-ocaml/build.sh` 由 codegen 生成，内部只有一份单元表（`@` 分隔并行层，其余行
+`单元 源路径 直接依赖...`）。构建时先把源路径映射到 `.vuna-build/<单元>.ml`（`.vuna-build`
+是 gitignore 的构建 scratch），再在映射目录里编译/链接；因此调试信息与回溯里的文件名仍是
+单元名。干净构建一次 `ocamlopt` 编译全部 `.ml` 并链接；增量构建按内容哈希**按直接依赖分层**
+重编（层内并行，每模块 stamp 只含直接依赖的 `.stamp`）。编译 flag 统一为
+`-g -w -a+39 -warn-error +39`（warning 39 = unused rec，设 warn-error），并链接 `unix.cmxa`
+——runtime 仍无条件依赖 Unix（`Unix.stat` / `gettimeofday` / `readlink` 等；语义与分类见
+[primitives.md](primitives.md)）。
 
 ## 相关阅读
 

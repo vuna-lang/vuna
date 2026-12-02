@@ -54,7 +54,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   （`test/corpus/` 夹具跳过）。
 - **层方向**：`packages/compiler/vuna.toml` 的 `[layers]` 由 loader 在 `vuna check .` 时强制（越层报
   `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言与 IR 形状断言。
-- **TCB 边界**：`seed/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
+- **TCB 边界**：`seed-ocaml/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
   黑名单见 `nix/seed/forbidden.txt`。
 
 ## 跨后端变更（原语 / 运行时）

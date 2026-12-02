@@ -282,7 +282,7 @@ PR 被队列移除时看原因：冲突才 rebase，检查失败就修，超时�
 冲突有明确归属：**解冲突由创建该 PR 的作者（worker）在它的 worktree 里做**——按语义保留
 双方改动、跑 `fmt` + `check .` + 该 area 的 suite 后提交；**`push --force-with-lease`、重新
 arm、盯队列由 orchestrator 做**。作者已结束或 worktree 已 teardown 时，接手者按 PR 描述与
-冲突文件清单处理，不靠猜、不用 `-X ours` / `-X theirs`；`seed/` 冲突走重新 rotation，不手选
+冲突文件清单处理，不靠猜、不用 `-X ours` / `-X theirs`；`seed-ocaml/` 冲突走重新 rotation，不手选
 冲突两侧。
 
 队列状态用 helper 查看（`gh` CLI 没有队列子命令，底层是 GraphQL）：

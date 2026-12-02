@@ -157,11 +157,11 @@ nix/tools/pr.sh open --body-file <body>        # 在 phase worktree 内执行；
 ## 7. seed 轮换 PR
 
 - 轮换放在同一个 PR，独立 `chore(seed): ...` 提交；PR 加 `seed` 标签。
-- rebase 到最新 `origin/main` 时如果 `seed/` 冲突：abort，先 rebase 非 seed 提交，再重新
+- rebase 到最新 `origin/main` 时如果 `seed-ocaml/` 冲突：abort，先 rebase 非 seed 提交，再重新
   `nix build .#vuna --out-link result && sh nix/seed/rotate.sh ./result/bin/vuna`。
-  **不要**手选 `seed/` 冲突两侧。
+  **不要**手选 `seed-ocaml/` 冲突两侧。
 - 合并用 rebase，保证 `chore(seed)` 独立落库；其他打开的 PR 不需要跟着 rebase，队列会在
-  最新 `main` 上重新验证；只有 `seed/` 冲突时才按上面的流程处理。
+  最新 `main` 上重新验证；只有 `seed-ocaml/` 冲突时才按上面的流程处理。
 
 ## 8. break-glass
 

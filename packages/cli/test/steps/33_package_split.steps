@@ -1,5 +1,5 @@
 # 33) 包级 split：`vuna compile <pkg> OUTDIR` 走 DT 逐模块 codegen
-#     → OUTDIR/<Module>.ml... + Main.ml + build.sh；build.sh 增量编译（无改动不重编；
+#     → OUTDIR/<模块路径>.ml...（如 Base/Data/List.ml）+ 根 Main.ml + build.sh；build.sh 增量编译（无改动不重编；
 #     改内容只重编受影响者）。入口 data 也在产物 Main.ml 里。
 #     每单元只 `open Vuna_runtime`（无 open 链），跨单元引用全限定（`Unit.name`）；
 #     build.sh 末尾的 `VUNA_UNIT_TABLE` 每行只列直接依赖与并行层（`@`），层内并行、
@@ -12,7 +12,7 @@ for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/[01][0-9]_*/
   exit: 0
   file-exists: $TMPDIR/split-{name}/Main.ml
   file-exists: $TMPDIR/split-{name}/build.sh
-  run: bad=$(for ml in "$TMPDIR/split-{name}"/*.ml; do case "$(basename "$ml")" in Vuna_runtime.ml) continue ;; esac; grep -H '^open ' "$ml" 2>/dev/null | grep -v 'open Vuna_runtime$'; done | sed -n '1,3p'); [ -z "$bad" ] || { printf '%s\n' "$bad"; exit 1; }
+  run: bad=$(find "$TMPDIR/split-{name}" -path "$TMPDIR/split-{name}/.vuna-build" -prune -o -type f -name '*.ml' -print | while IFS= read -r ml; do case "$(basename "$ml")" in Vuna_runtime.ml) continue ;; esac; grep -H '^open ' "$ml" 2>/dev/null | grep -v 'open Vuna_runtime$'; done | sed -n '1,3p'); [ -z "$bad" ] || { printf '%s\n' "$bad"; exit 1; }
   exit: 0
   run: cd "$TMPDIR/split-{name}" && mkdir -p bin && sh build.sh bin/prog 2>&1
   exit: 0
@@ -30,7 +30,7 @@ end:
 run: cd "$TMPDIR/split-01_workspace" && sh build.sh bin/prog 2>&1
 exit: 0
 out-not-contains: compile
-run: printf '\n(* incremental probe *)\n' >>"$TMPDIR/split-01_workspace/Vuna_dHello.ml"
+run: printf '\n(* incremental probe *)\n' >>"$TMPDIR/split-01_workspace/Vuna/Hello.ml"
 exit: 0
 run: cd "$TMPDIR/split-01_workspace" && sh build.sh bin/prog 2>&1
 exit: 0
@@ -45,7 +45,7 @@ out-contains: Vuna_dHello.v_hello
 out-contains: Dep.v_depText
 out-contains: Dep.C_DepTag_DepTagA
 out-contains: dtp_sched_main
-run: grep -hoE '[A-Z][A-Za-z0-9_]*\.C_[A-Za-z0-9_]+' "$TMPDIR/split-01_workspace"/*.ml | sed -n '1,3p'
+run: find "$TMPDIR/split-01_workspace" -path "$TMPDIR/split-01_workspace/.vuna-build" -prune -o -type f -name '*.ml' -exec grep -hoE '[A-Z][A-Za-z0-9_]*\.C_[A-Za-z0-9_]+' {} + | sed -n '1,3p'
 out-contains: .C_
 run: sh -c '! grep -qE "(^|[^A-Za-z0-9_.])v_hello" "$TMPDIR/split-01_workspace/Main.ml"'
 exit: 0
@@ -53,8 +53,8 @@ run: sh -c '! grep -qE "(^|[^A-Za-z0-9_.])C_DepTag_DepTagA" "$TMPDIR/split-01_wo
 exit: 0
 # build.sh 的单元表只列直接依赖（Vuna_dHello 只列 Vuna_runtime）。
 run: grep -E '^Vuna_dHello( |$)' "$TMPDIR/split-01_workspace/build.sh"
-out-equals: Vuna_dHello Vuna_runtime
-run: ml=$(ls "$TMPDIR/split-01_workspace"/*.ml | wc -l); u=$(awk '/done <<.VUNA_UNIT_TABLE.$/{t=1;next} /^VUNA_UNIT_TABLE$/{t=0} t&&!/^@$/{n++} END{print n+0}' "$TMPDIR/split-01_workspace/build.sh"); [ "$ml" = "$u" ]
+out-equals: Vuna_dHello Vuna/Hello.ml Vuna_runtime
+run: ml=$(find "$TMPDIR/split-01_workspace" -path "$TMPDIR/split-01_workspace/.vuna-build" -prune -o -type f -name '*.ml' -print | wc -l); u=$(awk '/done <<.VUNA_UNIT_TABLE.$/{t=1;next} /^VUNA_UNIT_TABLE$/{t=0} t&&!/^@$/{n++} END{print n+0}' "$TMPDIR/split-01_workspace/build.sh"); [ "$ml" = "$u" ]
 exit: 0
 # 单元表由 each_unit 逐层驱动：层内 `&`，层末逐个 wait。
 read: $TMPDIR/split-01_workspace/build.sh

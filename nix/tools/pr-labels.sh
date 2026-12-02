@@ -31,7 +31,7 @@ while IFS= read -r file; do
     .github/*|.githooks/*|nix/*|flake.nix|flake.lock|vuna.toml)
       add area:ci
       ;;
-    seed/*)
+    seed-ocaml/*)
       add area:seed
       add seed
       ;;

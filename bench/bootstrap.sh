@@ -154,7 +154,7 @@ esac
 [ "$STRICT" = 1 ] && CHECK=1
 
 REPO=$PWD
-[ -f "$REPO/seed/build.sh" ] || die "run from the repo root (seed/build.sh not found)"
+[ -f "$REPO/seed-ocaml/build.sh" ] || die "run from the repo root (seed-ocaml/build.sh not found)"
 [ -f "$REPO/packages/cli/app/Main.vuna" ] || die "run from the repo root (cli/app/Main.vuna not found)"
 [ -d "$REPO/packages/compiler/lib/Vuna/Compiler" ] || die "run from the repo root (compiler/lib/Vuna/Compiler not found)"
 [ -d "$REPO/packages/cli/lib/Vuna" ] || die "run from the repo root (cli/lib/Vuna not found)"
@@ -208,7 +208,7 @@ NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')
 OCAMLOPT_VERSION=$(ocamlopt -version 2>/dev/null || printf 'unknown')
 FLAMBDA=$(ocamlopt -config 2>/dev/null | awk -F': *' '$1 == "flambda" { print $2 }' || true)
 [ -n "$FLAMBDA" ] || FLAMBDA=unknown
-SEED_SHA=$(find seed -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{ print $1 }')
+SEED_SHA=$(find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -print | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{ print $1 }')
 SRC_FILES=$(find packages/compiler/lib/Vuna/Compiler packages/cli/lib/Vuna packages/cli/app -type f -name '*.vuna' | sort)
 SRC_LINES=$(cat $SRC_FILES | wc -l | tr -d ' ')
 SRC_BYTES=$(cat $SRC_FILES | wc -c | tr -d ' ')
@@ -237,7 +237,8 @@ fi
 
 # ---- 工作副本 ------------------------------------------------------------
 mkdir -p "$WORK/src"
-cp -r packages seed vuna.toml "$WORK/src/"
+cp -r packages seed-ocaml vuna.toml "$WORK/src/"
+rm -rf "$WORK/src/seed-ocaml/.vuna-build"
 if [ "$WITH_TESTS" = 1 ]; then
   cp -r test "$WORK/src/"
 else
@@ -314,7 +315,7 @@ VUNA_BIN=$WORK/vuna
 SELF_OUT_SRC=$WORK/selfsrc
 SELF_COMPILER_SRC=$WORK/selfcompilersrc
 
-measure seed_build sh seed/build.sh "$SEED_BIN"
+measure seed_build sh "$WORK/src/seed-ocaml/build.sh" "$SEED_BIN"
 measure seed_compile "$SEED_BIN" compile packages/compiler "$STAGE1_SRC"
 cp -r "$STAGE1_SRC" "$STAGE1_BUILD"
 measure stage1_build sh "$STAGE1_BUILD/build.sh" "$VUNA_COMPILER_BIN"
@@ -330,9 +331,9 @@ fi
 
 measure compiler_self_compile "$SELF_BIN" compile packages/cli "$SELF_OUT_SRC"
 measure compiler_closure_compile "$SELF_BIN" compile packages/compiler "$SELF_COMPILER_SRC"
-cat "$SELF_OUT_SRC"/*.ml >"$WORK/self_concat.ml"
-cat "$STAGE1_SRC"/*.ml >"$WORK/stage1_concat.ml"
-cat seed/*.ml >"$WORK/seed_concat.ml"
+find "$SELF_OUT_SRC" -path "$SELF_OUT_SRC/.vuna-build" -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/self_concat.ml"
+find "$STAGE1_SRC" -path "$STAGE1_SRC/.vuna-build" -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/stage1_concat.ml"
+find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/seed_concat.ml"
 
 printf 'main : Int\nmain = 40 + 2\n' >tiny.vuna
 measure tiny_compile "$SELF_BIN" compile --no-print tiny.vuna "$WORK/tinyout"
@@ -393,7 +394,7 @@ collect_stats() {
   COUNT["${key}_rec_zero_arg"]=$(grep -cE '^let rec [A-Za-z0-9_]+ = fun \(\) ->' "$f" || true)
 }
 
-cat "$WORK/tinyout"/*.ml >"$WORK/tiny_concat.ml"
+find "$WORK/tinyout" -path "$WORK/tinyout/.vuna-build" -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/tiny_concat.ml"
 collect_stats seed "$WORK/seed_concat.ml"
 collect_stats stage1 "$WORK/stage1_concat.ml"
 collect_stats self "$WORK/self_concat.ml"
@@ -410,7 +411,7 @@ if [ "$COMPILER" = vuna ]; then
   fi
 fi
 SEED_MATCHES=false
-if diff -r -x "*.cmi" -x "*.cmx" -x "*.o" -x "vuna-seed" -x "build.log" -x "build.sh" "$REPO/seed" "$STAGE1_SRC" >/dev/null 2>&1; then SEED_MATCHES=true; fi
+if diff -r -x "*.cmi" -x "*.cmx" -x "*.o" -x ".vuna-build" -x "vuna-seed" -x "build.log" -x "build.sh" "$REPO/seed-ocaml" "$STAGE1_SRC" >/dev/null 2>&1; then SEED_MATCHES=true; fi
 
 TESTS=skipped
 TESTS_SUMMARY=""
