@@ -248,6 +248,8 @@ end:
 | `file-contains:` | 文件存在且包含片段：`<path> <fragment>` 在首个空格处切分（路径不能含空格） |
 | `for-each:` … `end:` | 按 shell 词列表（可 glob）逐项重复块内步骤；`{item}` = 匹配项（去尾 `/`）、`{name}` = basename、`{stem}` = 去掉结尾 `.vuna` 的匹配项；匹配为空 = 显式失败；不支持嵌套 |
 | `parallel:` … `end:` | 每个 `run:` / `read:` 是一个独立分支，分支并发执行（上限 `Thread.parallelism`）；断言按分支收集，失败仍带该步命令 / 输出；分支共享 case `TMPDIR`，写文件的步骤要用互不相同的路径；不能与 `for-each:` 嵌套 |
+| `build-group: <name>` … `end:` | 命名构建组：组内步骤在 run 级共享目录（`build/<compiler>-<base>/groups/<name>`，`$TMPDIR` 指向该目录）只执行一次；成功后写 `.complete` / `.spec`，后续同名同 spec 的 case 直接跳过。不同 spec 复用同名会失败（提示换名字） |
+| `use-build: <name>` | 声明使用一个构建组：检查 `.complete` 存在，并把 `VUNA_BUILD_<NAME>`（名字大写、非字母数字转 `_`）注入该 case 的所有步骤；组名在本 run 内全局，可跨 case 复用 |
 | `# requires: a, b` | 文件头声明：整条 case 需要 `PATH` 上的命令 a、b；缺任一项时记 `skip`（原因写进结果） |
 | `# requires-env: NAME` | 同上，环境变量必须非空；与 `# requires:` 一起判，缺任一项整条 case `skip` |
 

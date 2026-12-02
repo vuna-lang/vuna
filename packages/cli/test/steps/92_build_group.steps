@@ -1,0 +1,9 @@
+# areas: toolchain
+# 92) build group：命名构建只做一次，后续步骤通过 VUNA_BUILD_<NAME> 复用。
+build-group: app
+run: sh -c 'mkdir -p "$TMPDIR/bin"; printf "#!/bin/sh\necho built\n" > "$TMPDIR/bin/prog"; chmod +x "$TMPDIR/bin/prog"'
+file-exists: $TMPDIR/bin/prog
+end:
+use-build: app
+run: sh -c '"$VUNA_BUILD_APP/bin/prog"'
+out-contains: built
