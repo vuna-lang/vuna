@@ -1,0 +1,112 @@
+-- typed property：CST 解析/打印往返与检查器确定性。
+module Typed.Property where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+import Test.Property
+import Base.Effect.Core
+import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diag.Codec
+import Vuna.Compiler.Frontend.Cst
+import Support.CompilerKit
+
+export cases : List Case
+cases =
+  [
+    caseOf "typed/property/cst-roundtrip" cstRoundtripBody,
+    caseOf "typed/property/checker-determinism" checkerDeterminismBody
+  ]
+
+-- ---------------------------------------------------------------
+-- CST：token 流逐字节往返
+-- ---------------------------------------------------------------
+cstVocab : List String
+cstVocab =
+  [
+    "module",
+    "where",
+    "import",
+    "let",
+    "in",
+    "data",
+    "case",
+    "of",
+    "x",
+    "foo",
+    "Bar",
+    "0",
+    "42",
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ":",
+    "=",
+    "->",
+    "+",
+    "*",
+    ".",
+    "-- c",
+    "\n"
+  ]
+
+cstTokenGen : Gen String
+cstTokenGen = oneOfGen "" (map genConst cstVocab)
+
+cstGen : Gen String
+cstGen = mapGen (join " ") (genList 10 cstTokenGen)
+
+cstProp : Property String
+cstProp = withRuns 60 (mkProperty "cst-roundtrip" cstGen noShrink (\s => s))
+
+cstRoundtripBody : Eff [TestActionOp, TestEnv] Unit
+cstRoundtripBody = check (forAll "cst-roundtrip" cstProp roundtripOk)
+
+-- ---------------------------------------------------------------
+-- checker determinism：同一源码两次 check 的规范编码一致
+-- ---------------------------------------------------------------
+declTemplates : List String
+declTemplates =
+  [
+    "v : Int\nv = 1",
+    "v : Int\nv = \"x\"",
+    "v : Int\nv = missing",
+    "v : Bool\nv = True",
+    "v : Int\nv = if True then 1 else 2",
+    "v : Int\nv = 1 + 2",
+    "v : String\nv = \"s\"",
+    "v : Int -> Int\nv x = x + 1",
+    "v : Int -> Int\nv x = x",
+    "v : Int\nv = if 1 then 1 else 2"
+  ]
+
+declGen : Gen String
+declGen = oneOfGen "" (map genConst declTemplates)
+
+srcGen : Gen String
+srcGen = mapGen (\ds => "module M where\n\n" ++ join "\n\n" ds) (genList 4 declGen)
+
+checkerProp : Property String
+checkerProp = withRuns 20 (mkProperty "checker-determinism" srcGen noShrink (\s => s))
+
+checkerDeterminismBody : Eff [TestActionOp, TestEnv] Unit
+checkerDeterminismBody = forAllEff "checker-determinism" checkerProp checkTwice
+
+checkTwice : String -> Eff [TestActionOp, TestEnv] Bool
+checkTwice src =
+  do
+    a <- checkSource "det.vuna" src
+    b <- checkSource "det.vuna" src
+    pure (diagBytes a == diagBytes b)
+
+diagBytes : Check (List Diagnostic) -> String
+diagBytes r =
+  case r of
+    ErrC e => encDiagnostics [e]
+    OkC ds => encDiagnostics ds
