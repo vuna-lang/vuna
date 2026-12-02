@@ -179,10 +179,17 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
                       case q of
                         (alts2, ec2) =>
                           let
-                            -- Nat 字面量模式在 resolveOverAlts 里展开成深层构造子链；后续降级/矩阵的
-                            -- 燃料按**展开后**的模式规模给，避免长字面量（`300` / `1000`）撞固定预算。
+                            -- Nat 字面量模式与构造子混用时走矩阵；矩阵按 `Zero` / `Succ` 视图消费字面量，
+                            -- 不再为长字面量构造深层模式链。
                             caseFuel = max (fuel - 1) (coverageFuelFor (map (\alt => [firstOf alt]) alts2))
-                          in Vuna.Compiler.Base.Common.step (checkCaseAltsFlat ec2 alts2) (\_, ec3 => if needsMatrixCase alts2 then checkCaseMatrixFuel caseFuel globals ctx ec3 scrut alts2 expected sp else checkCaseFamFuel caseFuel globals ctx ec3 scrutTerm scrutTy alts2 expected sp)
+                          in Vuna.Compiler.Base.Common.step (checkCaseAltsFlat ec2 alts2) (
+                              \_, ec3 =>
+                                if isNatTy ec3 scrutTy && allPIntAlts alts2 then
+                                  let
+                                    missing = if hasPIntZero alts2 then natSuccCtor else natZeroCtor
+                                  in tcErr1 sp (NotExhaustive (ctorDisplayName missing)) (ctorDisplayName missing)
+                                else if needsMatrixCase alts2 || (isNatTy ec3 scrutTy && hasPIntPat alts2) then checkCaseMatrixFuel caseFuel globals ctx ec3 scrut alts2 expected sp else checkCaseFamFuel caseFuel globals ctx ec3 scrutTerm scrutTy alts2 expected sp
+                            )
                   )
       )
 
@@ -190,6 +197,71 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
 -- （`Just (TStr s)` 之后的 `Just v`：第二条不是不可达，矩阵会让两条都可达）。
 needsMatrixCase : List (Pat, Expr) -> Bool
 needsMatrixCase alts = anyNestedPat alts || hasDupNames (altNames alts)
+
+-- Nat 列里的字面量模式（`0` / `n`）与构造子模式混用时，先降级成模式矩阵：
+-- 矩阵按 `Zero` / `Succ` 视图消费字面量，不需要把字面量展开成构造子链。
+hasPIntPat : List (Pat, Expr) -> Bool
+hasPIntPat [] = False
+hasPIntPat ((pat, body) :: rest) =
+  case pat of
+    PInt _ _ => True
+    PAs _ inner _ =>
+      case inner of
+        PInt _ _ => True
+        PVar _ _ => hasPIntPat rest
+        PWild _ => hasPIntPat rest
+        PCon _ _ _ => hasPIntPat rest
+        PStr _ _ => hasPIntPat rest
+        PRecord _ _ _ => hasPIntPat rest
+        PAs _ _ _ => hasPIntPat rest
+    PVar _ _ => hasPIntPat rest
+    PWild _ => hasPIntPat rest
+    PCon _ _ _ => hasPIntPat rest
+    PStr _ _ => hasPIntPat rest
+    PRecord _ _ _ => hasPIntPat rest
+
+-- 只有字面量分支、没有构造子/兜底：Nat 的有限字面量必然不穷尽。这里保留
+-- `TC_NotExhaustive` 诊断，不把字面量列送进 `litAltExpr`（那会报成 Int/String 的
+-- 「需要兜底」）。
+allPIntAlts : List (Pat, Expr) -> Bool
+allPIntAlts [] = True
+allPIntAlts ((pat, body) :: rest) =
+  case pat of
+    PInt _ _ => allPIntAlts rest
+    PAs _ inner _ =>
+      case inner of
+        PInt _ _ => allPIntAlts rest
+        PVar _ _ => False
+        PWild _ => False
+        PCon _ _ _ => False
+        PStr _ _ => False
+        PRecord _ _ _ => False
+        PAs _ _ _ => False
+    PVar _ _ => False
+    PWild _ => False
+    PCon _ _ _ => False
+    PStr _ _ => False
+    PRecord _ _ _ => False
+
+hasPIntZero : List (Pat, Expr) -> Bool
+hasPIntZero [] = False
+hasPIntZero ((pat, body) :: rest) =
+  case pat of
+    PInt n _ => n == 0 || hasPIntZero rest
+    PAs _ inner _ =>
+      case inner of
+        PInt n _ => n == 0 || hasPIntZero rest
+        PVar _ _ => hasPIntZero rest
+        PWild _ => hasPIntZero rest
+        PCon _ _ _ => hasPIntZero rest
+        PStr _ _ => hasPIntZero rest
+        PRecord _ _ _ => hasPIntZero rest
+        PAs _ _ _ => hasPIntZero rest
+    PVar _ _ => hasPIntZero rest
+    PWild _ => hasPIntZero rest
+    PCon _ _ _ => hasPIntZero rest
+    PStr _ _ => hasPIntZero rest
+    PRecord _ _ _ => hasPIntZero rest
 
 -- 去重/嵌套降级：let 绑定 scrutinee（只求值一次）→ 模式矩阵表达式 → 按规范形重新精化。
 -- 位置名带**上下文深度**（`nd_scrut<depth>`）。矩阵生成的新鲜绑定名以位置名为前缀，
@@ -3618,18 +3690,6 @@ ctorFamilyArgsGo ec ty (v :: vs) (r :: rs) depth acc =
 -- ---------------------------------------------------------------
 -- 把 `PCon` 头里的候选集（Loader 的 @vuna@ctor@... 编码）按期望类型/scrutinee 族
 -- 解析成 canonical 构造子，并递归解析嵌套模式（用 ctorFamilyArgs 实例化字段类型）。
--- | Nat 字面量模式展开成 `Zero` / `Succ` 构造子模式（模式矩阵仍是构造子形状）。
-natPatOf : Int -> Span -> Check Pat
-natPatOf n sp = if n < 0 then tcErr0 sp NatLiteralOutOfRange else OkC (natPatGo n sp)
-
--- | `natPatOf` 的链构造。
-natPatGo : Int -> Span -> Pat
-natPatGo n sp =
-  if n <= 0 then
-    PCon (natZeroCtor) [] (detachedNodeRef sp)
-  else
-    PCon (natSuccCtor) [natPatGo (n - 1) sp] (detachedNodeRef sp)
-
 -- | 按期望类型/scrutinee 族解析模式头里的重载构造子与列表字面量，并递归解析嵌套模式。
 resolveOverPatFuel : Nat -> Ec -> Ctx -> Value -> Pat -> Check (Pat, Ec)
 resolveOverPatFuel 0 ec ctx expected pat = icFuel "pattern resolve"
@@ -3650,21 +3710,8 @@ resolveOverPatFuel (Succ k) ec ctx expected pat =
             (resolveOverCtor ec (nodeRefSpan sp) (Just expected) short targets)
             (\target => resolveCtorPatFuel k ec ctx expected target args (nodeRefSpan sp))
         _ => resolveCtorPatFuel k ec ctx expected (name) args (nodeRefSpan sp)
-    PInt n sp =>
-      if isNatTy ec expected then
-        Vuna.Compiler.Base.Common.bind (natPatOf n (nodeRefSpan sp)) (\p => OkC (p, ec))
-      else
-        OkC (pat, ec)
-    PAs name inner sp =>
-      case inner of
-        PInt n isp =>
-          if isNatTy ec expected then
-            Vuna.Compiler.Base.Common.bind
-              (natPatOf n (nodeRefSpan isp))
-              (\p => OkC (PAs name p sp, ec))
-          else
-            OkC (pat, ec)
-        _ => OkC (pat, ec)
+    PInt _ _ => OkC (pat, ec)
+    PAs _ _ _ => OkC (pat, ec)
     PRecord _name _fields _sp => OkC (pat, ec)
     PVar _ _ => OkC (pat, ec)
     PWild _ => OkC (pat, ec)

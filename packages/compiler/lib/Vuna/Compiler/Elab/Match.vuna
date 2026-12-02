@@ -22,6 +22,7 @@ import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Frontend.AstQuery
+import Vuna.Compiler.Base.Intrinsics
 
 -- 单 clause 的参数全是变量（或通配）时可直接 `checkDef` 绑定；否则需要 `multiToExpr`
 -- 合成 case（如 `firstOf (Pair a b) = a`——参数是构造子模式）。
@@ -296,7 +297,7 @@ ctorColumn table clauses pos restParams fbSp fuel =
         \alts =>
           let
             caseSp = firstPatSpan clauses
-          in case familyCoverVerdict table (ctorHeads clauses) of
+          in case familyCoverVerdict table (matrixHeads clauses) of
             CoverProved => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) alts (detachedNodeRef caseSp))
             _ => Vuna.Compiler.Base.Common.bind (fallbackAltList table pos clauses restParams fbSp (fuel - 1)) (\fbAlts => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) (append alts fbAlts) (detachedNodeRef caseSp)))
       )
@@ -580,12 +581,37 @@ renameAltF fuel oldName newName alt =
 -- **分支 pattern 的子模式一律用新鲜变量**（`_sc<i>`）：规范形的精化器只接受变量/通配
 -- 子模式（`bindCtorTele`），位置名与 body 里的引用完全可控；子模式的真实形态交给内层
 -- `buildColumnExpr` 用 case 表达。
+-- Nat 字面量模式在混合列里贡献 `Zero` / `Succ` 视图头：`0` 进 `Zero`，`n+1` 进
+-- `Succ`。只在列里已经出现 canonical Nat 构造子时启用，避免把 Int/String 字面量列
+-- 误当成构造子列。
+natPatHeadName : Pat -> Maybe String
+natPatHeadName (PInt n _) = Just (if n == 0 then natZeroCtor else natSuccCtor)
+natPatHeadName (PAs _ inner _) = natPatHeadName inner
+natPatHeadName _ = Nothing
+
+natPatHeads : List (List Pat, Expr) -> List String
+natPatHeads [] = []
+natPatHeads ((p :: _ps, _body) :: rest) =
+  case natPatHeadName p of
+    Just n => addNameDistinct n (natPatHeads rest)
+    Nothing => natPatHeads rest
+natPatHeads (([], _body) :: rest) = natPatHeads rest
+
+matrixHeads : List (List Pat, Expr) -> List String
+matrixHeads clauses =
+  let
+    heads = ctorHeads clauses
+  in if memName natZeroCtor heads || memName natSuccCtor heads then
+    nubNames (append heads (natPatHeads clauses))
+  else
+    heads
+
 ctorAltList : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check (List Alt)
 ctorAltList table clauses pos restParams fbSp fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
-    ctorAltListGo table clauses (ctorHeads clauses) pos restParams fbSp fuel
+    ctorAltListGo table clauses (matrixHeads clauses) pos restParams fbSp fuel
 
 ctorAltListGo : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> List String -> String -> List String -> Span -> Int -> Check (List Alt)
 ctorAltListGo table clauses [] pos restParams fbSp fuel =
@@ -612,7 +638,16 @@ ctorHeadSpan (c :: rest) cname fb =
     (p :: ps, body) =>
       case p of
         PCon cn _ psp => if cn == cname then nodeRefSpan psp else ctorHeadSpan rest cname fb
-        _ => ctorHeadSpan rest cname fb
+        PInt n psp =>
+          if (cname == natZeroCtor && n == 0) || (cname == natSuccCtor && n > 0) then
+            nodeRefSpan psp
+          else
+            ctorHeadSpan rest cname fb
+        PVar _ _ => ctorHeadSpan rest cname fb
+        PWild _ => ctorHeadSpan rest cname fb
+        PAs _ _ _ => ctorHeadSpan rest cname fb
+        PStr _ _ => ctorHeadSpan rest cname fb
+        PRecord _ _ _ => ctorHeadSpan rest cname fb
     ([], body) => ctorHeadSpan rest cname fb
 
 -- 该构造子在本列各 clause 里的子模式个数（取第一个匹配 clause 的长度）。
@@ -623,7 +658,18 @@ ctorSubPatCount (c :: rest) cname =
     (p :: ps, body) =>
       case p of
         PCon cn subpats _psp => if cn == cname then length subpats else ctorSubPatCount rest cname
-        _ => ctorSubPatCount rest cname
+        PInt n _psp =>
+          if cname == natZeroCtor then
+            if n == 0 then 0 else ctorSubPatCount rest cname
+          else if cname == natSuccCtor then
+            if n > 0 then 1 else ctorSubPatCount rest cname
+          else
+            ctorSubPatCount rest cname
+        PVar _ _ => ctorSubPatCount rest cname
+        PWild _ => ctorSubPatCount rest cname
+        PAs _ _ _ => ctorSubPatCount rest cname
+        PStr _ _ => ctorSubPatCount rest cname
+        PRecord _ _ _ => ctorSubPatCount rest cname
     ([], body) => ctorSubPatCount rest cname
 
 -- 新鲜子模式名必须带**所在列的**位置名：不同层 `ctorAltList` 递归会各自生成 `_sc0/_sc1`，
@@ -674,8 +720,21 @@ clausesForCtor cname freshSubs pos (c :: rest) =
         PVar nm _psp =>
           (append freshSubs ps, renameExpr nm pos body) :: clausesForCtor cname freshSubs pos rest
         PWild _psp => (append freshSubs ps, body) :: clausesForCtor cname freshSubs pos rest
-        -- 字面量 / record 头不是该构造子，跳过；as-pattern 已在外层展开。
-        PInt _ _ => clausesForCtor cname freshSubs pos rest
+        -- canonical Nat 的字面量模式按构造子视图参与：`0` 进 `Zero` 分支，
+        -- `n+1` 进 `Succ` 分支并把 `n` 作为残余字面量模式下推。
+        PInt n psp =>
+          if cname == natZeroCtor then
+            if n == 0 then
+              (ps, body) :: clausesForCtor cname freshSubs pos rest
+            else
+              clausesForCtor cname freshSubs pos rest
+          else if cname == natSuccCtor then
+            if n > 0 then
+              (PInt (n - 1) psp :: ps, body) :: clausesForCtor cname freshSubs pos rest
+            else
+              clausesForCtor cname freshSubs pos rest
+          else
+            clausesForCtor cname freshSubs pos rest
         PStr _ _ => clausesForCtor cname freshSubs pos rest
         PRecord _ _ _ => clausesForCtor cname freshSubs pos rest
         PAs _ _ _ => clausesForCtor cname freshSubs pos rest

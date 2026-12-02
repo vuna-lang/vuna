@@ -23,12 +23,14 @@ module Vuna.Compiler.Elab.Coverage where
 -- 判据与降级一致：
 --   * 构造子列：族的全部构造子逐个尝试（**没出现的先试**，见证更具体）；通配行同时参与
 --     特化，所以「有构造子没出现」不等于不穷尽（`Cons _ _ ; _ _` 是穷尽的）；
---   * 字面量列：无限域，只有通配行覆盖；
+--   * 字面量列：Int / String 是无限域，只有通配行覆盖；Nat 字面量在已知 Nat 族时
+--     按 `Zero` / `Succ` 视图特化；
 --   * 索引族 / 未知族 / 重载构造子：给不出见证（`WitnessUnknown`），**不当成已覆盖**；
 --     索引族的可达集合由 `Elab.Case` 的同一套判据提供，矩阵只在根列消费它；
 --   * 各行必须等长：`where` / `let` 允许不同 arity 的方程，矩阵算法不适用于那种组。
 --
 -- 参数个数用**显式** Pi binder 数（模式只写显式子模式，隐式族参数由精化器插入）。
+import Vuna.Compiler.Base.Intrinsics
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Base.Data.Pair as Pair
@@ -78,6 +80,14 @@ headCtorName (p :: _) =
 ctorHeadsOf : List (List Pat) -> List String
 ctorHeadsOf rows = nubNames (mapMaybe headCtorName rows)
 
+-- 该列的构造子头是否属于 canonical Nat。Nat 字面量模式在矩阵/覆盖率里按
+-- `Zero` / `Succ` 视图参与，不需要先展开成构造子链。
+hasNatCtorHead : List (List Pat) -> Bool
+hasNatCtorHead rows =
+  case ctorHeadsOf rows of
+    [] => False
+    h :: _ => h == natZeroCtor || h == natSuccCtor
+
 -- | 纯 binder 模式（变量 / 通配）：不含任何结构，匹配必然成功。
 --   覆盖性（「这一行覆盖整列」）、重复分支判定（「子模式全是 binder 才算不可反驳」）
 --   与模式矩阵的兜底筛选共用这一份。
@@ -118,7 +128,10 @@ specializeRow ar cname (p :: ps) =
     PVar _ _ => [append (wilds ar) ps]
     PWild _ => [append (wilds ar) ps]
     PAs _ _ _ => []
-    PInt _ _ => []
+    PInt n psp =>
+      if cname == natZeroCtor then
+        if n == 0 then [ps] else []
+      else if cname == natSuccCtor then if n > 0 then [PInt (n - 1) psp :: ps] else [] else []
     PStr _ _ => []
     PRecord _ _ _ => []
 
@@ -322,9 +335,16 @@ clauseCover table fuel rows qs =
                 (append subs qsRest)
             -- record 模式：字段匹配的覆盖性判据不在这一层，按未知处理（不报错）。
             PRecord _ _ _ => CoverUnknown
-            -- 查询头是字面量：只有该列的通配行能覆盖这个具体值
-            -- （同值字面量的重复子句由语法层 `PS_ClauseShadowed` 挡掉）。
-            PInt _ _ => clauseCover table fuel2 (defaultRows rows) qsRest
+            -- 查询头是字面量：Nat 列按 `Zero` / `Succ` 视图继续下降；Int/String 列
+            -- 只有通配行能覆盖这个具体值（同值字面量的重复子句由语法层挡掉）。
+            PInt n sp =>
+              if hasNatCtorHead rows then
+                if n == 0 then
+                  clauseCover table fuel2 rows (PCon natZeroCtor [] sp :: qsRest)
+                else
+                  clauseCover table fuel2 rows (PCon natSuccCtor [PInt (n - 1) sp] sp :: qsRest)
+              else
+                clauseCover table fuel2 (defaultRows rows) qsRest
             PStr _ _ => clauseCover table fuel2 (defaultRows rows) qsRest
             -- 变量 / 通配 / as-通配：这一列要整个族的并集覆盖。
             PVar _ _ => coverVarColumn table fuel2 rows qsRest
