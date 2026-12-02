@@ -1,0 +1,93 @@
+-- 混合执行：纯 InProc case 并行、其余 case 交给宿主解释器顺序执行，结果按输入顺序合并。
+import Base
+import Test.Case
+import Test.Engine
+import Test.Env
+import Test.Expect
+import Test.Host
+import Test.Project
+import Test.Report
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Clock
+import Base.Effect.Console
+import Base.Effect.Core
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp, ClockOp] String
+main =
+  do
+    (one, oneMock) <-
+      withMockHost
+        mockSeed
+        (\ref => runProjectMixed (runHostMock ref) { defaultOpts | optsJobs = 1 } specEnv project)
+    (four, fourMock) <-
+      withMockHost
+        mockSeed
+        (\ref => runProjectMixed (runHostMock ref) { defaultOpts | optsJobs = 4 } specEnv project)
+    if keys one == expected && keys four == expected && mockOk oneMock && mockOk fourMock then
+      pure ""
+    else
+      do
+        _ <- consolePrint ("mixed smoke failed: " ++ join "," (keys four) ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+-- | 内部：运行环境（本例不使用真实路径）。
+specEnv : Env
+specEnv = Env "tmp" "store" "base" "repo"
+
+-- | 内部：mock 初值：一个文件。
+mockSeed : HostMock
+mockSeed = { emptyHostMock | hmFiles = [("/in.txt", "hello")] }
+
+-- | 内部：五个 case：三个纯、一个宿主读、一个宿主写。
+project : Project
+project = Project "mixed" [pureCase "m0", hostReadCase, pureCase "m1", hostWriteCase, pureCase "m2"]
+
+-- | 内部：纯 InProc case（默认元数据）。
+pureCase : String -> Case
+pureCase id = Case id defaultMeta Ready (check (expectEq "eq" "a" "a"))
+
+-- | 内部：宿主读 case：标记为非纯，由宿主解释器顺序执行。
+hostReadCase : Case
+hostReadCase = Case "host-read" { defaultMeta | metaMatrix = "effect" } Ready hostReadBody
+
+-- | 内部：宿主写 case：Process lane 也不进纯并行组。
+hostWriteCase : Case
+hostWriteCase =
+  Case "host-write" { defaultMeta | metaMatrix = "effect", metaLane = Process } Ready hostWriteBody
+
+-- | 内部：读 mock 文件。
+hostReadBody : Eff [TestActionOp, TestEnv] Unit
+hostReadBody =
+  do
+    content <- hostReadFile "/in.txt"
+    _ <- check (expectEq "read" "hello" (fromMaybe "<missing>" content))
+    pure MkUnit
+
+-- | 内部：写 mock 文件。
+hostWriteBody : Eff [TestActionOp, TestEnv] Unit
+hostWriteBody =
+  do
+    _ <- hostWriteFile "/out.txt" "written"
+    pure MkUnit
+
+-- | 内部：期望的 id + 状态序列（输入顺序）。
+expected : List String
+expected = ["m0:pass", "host-read:pass", "m1:pass", "host-write:pass", "m2:pass"]
+
+-- | 内部：结果的 id + 状态。
+keys : List CaseResult -> List String
+keys results = map keyOf results
+
+-- | 内部：单个结果的 id + 状态。
+keyOf : CaseResult -> String
+keyOf r = "${r.resultId}:${statusText (statusOf r)}"
+
+-- | 内部：宿主组的两个 case 都真的经过 mock。
+mockOk : HostMock -> Bool
+mockOk mock =
+  memName "read:/in.txt" mock.hmCalls
+    && memName "write:/out.txt" mock.hmCalls && isJust (lookupPair "/out.txt" mock.hmFiles)
