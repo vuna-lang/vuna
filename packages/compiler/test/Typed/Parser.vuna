@@ -5,17 +5,14 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
+import Test.Kit
 import Base.Effect.Core
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Frontend.Parser
 
 export cases : List Case
-cases =
-  [
-    Case "typed/parser/ok" defaultMeta Ready okBody,
-    Case "typed/parser/error" defaultMeta Ready errBody
-  ]
+cases = [caseOf "typed/parser/ok" okBody, caseOf "typed/parser/error" errBody]
 
 -- | 合法源码解析成功。
 okBody : Eff [TestActionOp, TestEnv] Unit
