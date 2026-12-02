@@ -103,6 +103,7 @@ out-contains: wasm-par=4 [1][2][3][4]
 run: sh -c 'd="$TMPDIR/rej-atomic"; mkdir -p "$d/app"; printf "[package]\nname = \"rejatomic\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core\nimport Base.Thread as Thread\n\nmain : Eff [] Int\nmain =\n  do\n    _ <- Thread.newAtomic 0\n    pure 0\n" > "$d/app/Main.vuna"; "$VUNA" pack --target wasm --out "$TMPDIR/rej-atomic-out" "$d" 2>&1'
 exit: 1
 out-contains: is not supported by this target
+out-contains: CG_RuntimeSymbolUnsupported
 file-absent: $TMPDIR/rej-atomic-out/main.wasm
 
 # 8) 运行时错误文本：assert / prim_fail / todo 与 native 逐字一致。
