@@ -128,6 +128,7 @@ let
   httpSrc = dirSrc "vuna-http-src" "packages/http";
   webSrc = dirSrc "vuna-web-src" "packages/web";
   seedSrc = dirSrc "vuna-ocaml-seed-src" "seed-ocaml";
+  nativeSeedSrc = dirSrc "vuna-native-seed-src" "seed-native";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
   # stage 0：提交入库的多文件信任锚点种子，用 seed-ocaml/build.sh 构建。
@@ -144,6 +145,24 @@ let
       sh build.sh "$out/bin/vuna-seed"
       sha256sum "$out/bin/vuna-seed" | cut -d' ' -f1 > "$out/cache-tag"
       # 编译器身份随产物安装（`Fingerprint` 读 `$out/build-id`）。
+      if [ -f build-id ]; then cp build-id "$out/build-id"; fi
+    '';
+  };
+
+  # stage 0（native）：提交入库的 .s 文件集，用 seed-native/build.sh（cc）构建。
+  # 产物只依赖 `seed-native/`；它不经过 ocaml 宿主编译器。
+  vuna-native-seed = mkStage {
+    name = "vuna-native-seed-${version}";
+    description = "vuna native seed compiler (stage 0, .s file set)";
+    mainProgram = "vuna-seed";
+    build = ''
+      mkdir -p "$out/bin"
+      cp -r ${nativeSeedSrc} seed
+      chmod -R u+w seed
+      cd seed
+      sh build.sh
+      cp bin/vuna-compiler "$out/bin/vuna-seed"
+      sha256sum "$out/bin/vuna-seed" | cut -d' ' -f1 > "$out/cache-tag"
       if [ -f build-id ]; then cp build-id "$out/build-id"; fi
     '';
   };
@@ -453,7 +472,7 @@ let
     '';
   };
 
-  # 自举后端编译器：由 ocaml 宿主编译器（带 native 插件）把编译器源码编到 native。
+  # native 宿主编译器：由 `seed-native`（stage 0）把当前编译器源码编到 native。
   # 它是开发 / CI 产物（不进 seed、不进 TCB），口径见 docs/reference/native-selfhost.md。
   #
   # 只装二进制和身份文件：native 插件在 `vuna-native-compiler-with-native` 里，
@@ -475,7 +494,8 @@ let
       cp -a --reflink=auto --no-preserve=mode ${libPkgs.compiler}/store/. "$VUNA_PKG_STATE/"
       chmod -R u+w "$VUNA_PKG_STATE"
       # 编译这一步经插件边界交给 native 后端；插件由 ocaml 宿主编译器构建。
-      ${vuna-ocaml-compiler-with-native}/bin/vuna-compiler pack packages/compiler --target native --out "$TMPDIR/native"
+      export VUNA_EXEC_PATH="${vuna-target-native}/bin"
+      ${vuna-native-seed}/bin/vuna-seed pack packages/compiler --target native --out "$TMPDIR/native"
       cp "$TMPDIR/native/bin/vuna-compiler" "$out/bin/vuna-compiler"
       if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
       sha256sum "$out/bin/vuna-compiler" | cut -d' ' -f1 > "$out/cache-tag"
@@ -904,6 +924,7 @@ let
     mkdir -p "$out"
     ${lib.concatMapStringsSep "\n" (p: ''ln -s ${p} "$out"/${p.name}'') [
       vuna-ocaml-seed
+      vuna-native-seed
       vuna-ocaml-compiler
       vuna-cli
       vuna-toolchain
@@ -928,6 +949,7 @@ in
     vuna-target-wasm
     vuna-plugin-web
     vuna-ocaml-seed
+    vuna-native-seed
     vuna-ocaml-compiler
     vuna-native-compiler
     vuna-ocaml-compiler-with-ocaml
