@@ -183,6 +183,50 @@ runProjectWith host opts env p = runCasesWith host opts env (casesOf (selectProj
 export runProject : Member n EffClock.ClockOp r => EngineOpts -> Env -> Project -> Eff r (List CaseResult)
 runProject opts env p = runProjectWith runHostClock opts env p
 
+-- | 混合执行：纯 `InProc` case 走并行（`runProjectParPure`），其余用调用方的宿主解释器
+-- 顺序执行；结果按选中顺序合并。`optsJobs <= 1` 全部走顺序路径。
+--
+-- fail-fast 只作用于各自分组内部：纯组并行执行完才可能看到失败，宿主组按顺序判定。
+export runProjectMixed : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> EngineOpts -> Env -> Project -> Eff r (List CaseResult)
+runProjectMixed host opts env p =
+  let
+    selected = casesOf (selectProject opts p)
+  in if opts.optsJobs <= 1 then
+    runProjectWith host opts env p
+  else
+    do
+      let pureCases = filter isPureInProc selected
+      let hostCases = filter (\c => not (isPureInProc c)) selected
+      parResults <- raise (runProjectParPure opts env (Project p.projectName pureCases))
+      hostResults <- runProjectWith host opts env (Project p.projectName hostCases)
+      pure (mergeMixed selected parResults hostResults)
+
+-- | 内部：纯 `InProc` case 只依赖计算，不触发宿主操作。
+isPureInProc : Case -> Bool
+isPureInProc c = c.caseMeta.metaMatrix == "pure" && isInProcLane c.caseMeta.metaLane
+
+-- | 内部：执行通道是否为进程内。
+isInProcLane : Lane -> Bool
+isInProcLane InProc = True
+isInProcLane _ = False
+
+-- | 内部：按选中顺序合并两组结果（两组各自保持输入顺序）。
+mergeMixed : List Case -> List CaseResult -> List CaseResult -> List CaseResult
+mergeMixed selected pures hosts = mergeMixedGo selected pures hosts
+
+-- | 内部：合并递归体。
+mergeMixedGo : List Case -> List CaseResult -> List CaseResult -> List CaseResult
+mergeMixedGo [] _ _ = []
+mergeMixedGo (c :: rest) pures hosts =
+  if isPureInProc c then
+    case pures of
+      [] => mergeMixedGo rest [] hosts
+      r :: pureRest => r :: mergeMixedGo rest pureRest hosts
+  else
+    case hosts of
+      [] => mergeMixedGo rest pures []
+      r :: hostRest => r :: mergeMixedGo rest pures hostRest
+
 -- | 内部：顺序执行递归体。
 runCasesWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> EngineOpts -> Env -> List Case -> List CaseResult -> Eff r (List CaseResult)
 runCasesWith host opts env [] acc = pure (reverse acc)
