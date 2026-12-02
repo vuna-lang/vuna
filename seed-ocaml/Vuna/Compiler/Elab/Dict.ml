@@ -478,7 +478,7 @@ let[@tail_mod_cons] rec v_piRigs = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 
 # 978 "Vuna/Compiler/Elab/Dict.vuna"
 let v_piRigsOfGlobal = (fun (ec : Elab_dTypes.t_Ec) (g : string) -> (match ((v_piRigsOfInst ec) g) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__169) -> dtb__169
-  | B_dData_dMaybe.C_Maybe_Nothing -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) g) (Elab_dTypes.v_ecGlobalsTbl ec)) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) g) (Elab_dTypes.v_ecGlobalsTbl ec)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__170) -> (v_piRigs dtb__170)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
@@ -750,13 +750,13 @@ let v_isRigidDictArg = (fun (ec : Elab_dTypes.t_Ec) (dom : Core_dTerm.t_Value) -
 let v_rigidSearchFast = (fun (ec : Elab_dTypes.t_Ec) (dom : Core_dTerm.t_Value) -> (if ((v_isRigidDictArg ec) dom) then (v_allInstancesMono ((v_searchCandidates ec) dom)) else false))
 
 # 1117 "Vuna/Compiler/Elab/Dict.vuna"
-let v_eqClassName = "Base.Trait.Eq.Eq"
+let v_eqClassName = "Base.Class.Eq.Eq"
 
 # 1120 "Vuna/Compiler/Elab/Dict.vuna"
-let v_ordClassName = "Base.Trait.Ord.Ord"
+let v_ordClassName = "Base.Class.Ord.Ord"
 
 # 1123 "Vuna/Compiler/Elab/Dict.vuna"
-let v_numClassName = "Base.Trait.Num.Num"
+let v_numClassName = "Base.Class.Num.Num"
 
 # 1129 "Vuna/Compiler/Elab/Dict.vuna"
 let v_classHasProjection = (fun (fullClassName : string) (short : string) (name : string) (ec : Elab_dTypes.t_Ec) -> (match ((v_findClass fullClassName) (Elab_dTypes.v_ecClasses ec)) with

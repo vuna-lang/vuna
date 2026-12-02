@@ -223,7 +223,7 @@ and v_unifyIdxRigid = (fun (ec : Elab_dTypes.t_Ec) (acc : (int, Core_dTerm.t_Val
   | Core_dTerm.C_Value_VLam (dtb__168, dtb__169, dtb__170) -> (((((v_unifyIdxConv ec) acc) depth) a) b)
   | Core_dTerm.C_Value_VPi (dtb__171, dtb__172, dtb__173, dtb__174, dtb__175) -> (((((v_unifyIdxConv ec) acc) depth) a) b)
   | Core_dTerm.C_Value_VBool (dtb__176) -> (match b with
-  | Core_dTerm.C_Value_VBool (dtb__177) -> (if (((B_dTrait_dEq.v__x61__x61_ B_dTrait_dEq.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__176) dtb__177) then (Base_dDiag.C_Check_OkC (acc)) else v_unifyErr)
+  | Core_dTerm.C_Value_VBool (dtb__177) -> (if (((B_dClass_dEq.v__x61__x61_ B_dClass_dEq.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__176) dtb__177) then (Base_dDiag.C_Check_OkC (acc)) else v_unifyErr)
   | _ -> v_unifyErr
 )
   | Core_dTerm.C_Value_VFloat (dtb__178) -> (match b with

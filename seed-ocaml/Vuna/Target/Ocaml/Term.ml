@@ -504,7 +504,7 @@ let v_dtListBridge = (fun (mc0 : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Ma
 ))
 
 # 2540 "Vuna/Target/Ocaml/Term.vuna"
-let v_sortLocRows = (fun (rows : string B_dData_dList.t_List) -> ((B_dData_dSort.v_sortBy (fun (a : string) (b : string) -> (((B_dTrait_dOrd.v__x60__x61_ B_dData_dString.v_Ord_u5afb3bbeddafcb50_uString) (Obj.magic a)) (Obj.magic b)))) rows))
+let v_sortLocRows = (fun (rows : string B_dData_dList.t_List) -> ((B_dData_dSort.v_sortBy (fun (a : string) (b : string) -> (((B_dClass_dOrd.v__x60__x61_ B_dData_dString.v_Ord_u771918f7a616b309_uString) (Obj.magic a)) (Obj.magic b)))) rows))
 
 # 2543 "Vuna/Target/Ocaml/Term.vuna"
 let v_locRowOf = (fun (norm : (string) -> string) (unitOf : (string) -> string) (row : (string, (string, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) -> (let name = (B_dData_dPair.v_firstOf row) in (let file = (B_dData_dPair.v_firstOf (B_dData_dPair.v_secondOf row)) in (let line = (B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf row)) in (String.concat "" [(unitOf name); "."; (Vuna_dTarget_dOcaml_dDecl.v_valueName name); "\n"; name; "\n"; (norm file); ":"; (string_of_int line); "\n"])))))

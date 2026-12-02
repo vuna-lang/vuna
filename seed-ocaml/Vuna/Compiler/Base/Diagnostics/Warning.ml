@@ -4,7 +4,7 @@ and t_WarnCode = C_WarnCode_UN_uBranchAfterCatchAll | C_WarnCode_UN_uRedundantCt
 and t_WarnEntry = { f_WarnEntry_warnEntryCode : string; f_WarnEntry_warnEntryTemplate : string; f_WarnEntry_warnEntryDesc : string }
 
 # 36 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
-let v_Show_u0077d73cf424e521_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode = (B_dTrait_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
   | C_WarnCode_UN_uBranchAfterCatchAll -> "UN_BranchAfterCatchAll"
   | C_WarnCode_UN_uRedundantCtorBranch -> "UN_RedundantCtorBranch"
   | C_WarnCode_UN_uRedundantLiteralBranch -> "UN_RedundantLiteralBranch"
@@ -17,10 +17,10 @@ let v_Show_u0077d73cf424e521_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
 ))))
 
 # 36 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
-let v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode = (B_dTrait_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uBranchAfterCatchAll, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uRedundantCtorBranch, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uRedundantLiteralBranch, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedBinder, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedDefinition, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedImport, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uShadowedBinder, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uTargetEffectUnavailable, B_dData_dList.C_List_Nil))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uBranchAfterCatchAll, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uRedundantCtorBranch, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uRedundantLiteralBranch, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedBinder, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedDefinition, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedImport, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uShadowedBinder, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uTargetEffectUnavailable, B_dData_dList.C_List_Nil))))))))))))))))))
 
 # 51 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
-let v_warnCodeText = (fun (c : t_WarnCode) -> ((B_dTrait_dShow.v_show v_Show_u0077d73cf424e521_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode) c))
+let v_warnCodeText = (fun (c : t_WarnCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode) c))
 
 # 55 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
 let v_warnCodeOf = (fun (mc0 : t_WarnErr) -> (match mc0 with
@@ -77,7 +77,7 @@ let v_warnDiagAtMod = (fun (f : (Base_dDiag.t_Diagnostic) -> Base_dDiag.t_Diagno
 let v_targetEffectWarn = (fun (target : string) (tag : string) -> (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevWarning) Base_dDiag.C_Phase_PhCodegen) Base_dDiag.C_Category_CatCodegen) (v_warnCode (C_WarnErr_TargetEffectUnavailable (target, tag)))) ((Base_dDiagnostics_dCommon.v_diagBody (v_warnTemplate (v_warnCodeOf (C_WarnErr_TargetEffectUnavailable (target, tag))))) (B_dData_dVec.C_Vec__x58__x58_ (target, (B_dData_dVec.C_Vec__x58__x58_ (tag, B_dData_dVec.C_Vec_Nil)))))))
 
 # 128 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
-let v_allWarnCodes = (B_dTrait_dEnumerate.v_allValues v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode)
+let v_allWarnCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode)
 
 # 132 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
 let v_warnAll = ((B_dData_dList.v_map (fun (c : t_WarnCode) -> { f_WarnEntry_warnEntryCode = (v_warnCodeText c); f_WarnEntry_warnEntryTemplate = (v_warnTemplate c); f_WarnEntry_warnEntryDesc = (v_warnDesc c) })) v_allWarnCodes)

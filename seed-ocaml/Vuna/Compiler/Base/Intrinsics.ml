@@ -11,7 +11,7 @@ and t_FamilyRepr = C_FamilyRepr_FamReprBool | C_FamilyRepr_FamReprNat | C_Family
 and t_CanonicalFamily = { f_CanonicalFamily_cfName : string; f_CanonicalFamily_cfCtors : string B_dData_dList.t_List; f_CanonicalFamily_cfRepr : t_FamilyRepr }
 
 # 190 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind = (B_dTrait_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkConsole, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkFs, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkClock, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkEnv, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkProcess, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkExit, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkStdin, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkArgs, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkTty, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkNet, B_dData_dList.C_List_Nil))))))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkConsole, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkFs, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkClock, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkEnv, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkProcess, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkExit, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkStdin, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkArgs, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkTty, (B_dData_dList.C_List__x58__x58_ (C_BuiltinEffectKind_BkNet, B_dData_dList.C_List_Nil))))))))))))))))))))))
 
 # 73 "Vuna/Compiler/Base/Intrinsics.vuna"
 let rec v_arityOfType = (fun (mc0 : t_IType) -> (match mc0 with
@@ -77,7 +77,7 @@ let rec v_builtinKindOfTagRest = (fun (mc0 : string) (mc1 : t_BuiltinEffectKind 
 ))
 
 # 277 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_builtinKindOfTag = (fun (tag : string) -> ((v_builtinKindOfTagRest tag) (B_dTrait_dEnumerate.v_allValues v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind)))
+let v_builtinKindOfTag = (fun (tag : string) -> ((v_builtinKindOfTagRest tag) (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind)))
 
 # 298 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_hostClassRuntimeNames = (fun (mc0 : t_HostClass) -> (match mc0 with
@@ -91,13 +91,13 @@ let v_hostClassRuntimeNames = (fun (mc0 : t_HostClass) -> (match mc0 with
 let v_effectRuntimeNames = (fun (e : t_BuiltinEffect) -> ((B_dData_dList.v_append ((B_dData_dList.v_filter (fun (n : string) -> (n <> ""))) (B_dData_dList.C_List__x58__x58_ ((e).f_BuiltinEffect_beImpl, (B_dData_dList.C_List__x58__x58_ ((e).f_BuiltinEffect_beErrorImpl, B_dData_dList.C_List_Nil)))))) ((B_dData_dList.v_append (v_hostClassRuntimeNames (e).f_BuiltinEffect_beHost)) (v_hostClassRuntimeNames (e).f_BuiltinEffect_beErrorHost))))
 
 # 306 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_builtinEffects = ((B_dData_dList.v_map v_builtinEffectOf) (B_dTrait_dEnumerate.v_allValues v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind))
+let v_builtinEffects = ((B_dData_dList.v_map v_builtinEffectOf) (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind))
 
 # 289 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_runtimeContractNames = (B_dData_dList.C_List__x58__x58_ ("Base.Effect.Core.runMain", ((B_dData_dList.v_concatMap v_effectRuntimeNames) v_builtinEffects)))
 
 # 310 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_builtinEffectTags = ((B_dData_dList.v_map v_builtinEffectTag) (B_dTrait_dEnumerate.v_allValues v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind))
+let v_builtinEffectTags = ((B_dData_dList.v_map v_builtinEffectTag) (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind))
 
 # 317 "Vuna/Compiler/Base/Intrinsics.vuna"
 let rec v_builtinEffectImplOfRest = (fun (mc0 : string) (mc1 : t_BuiltinEffect B_dData_dList.t_List) -> (match mc1 with
@@ -375,13 +375,13 @@ let v_listNilCtor = "Base.Data.List.List.Nil"
 let v_listConsCtor = "Base.Data.List.List.::"
 
 # 852 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_hasFieldLabelName = "Base.Trait.Field.Field"
+let v_hasFieldLabelName = "Base.Class.Field.Field"
 
 # 856 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_hasFieldTraitName = "Base.Trait.Record.HasField"
+let v_hasFieldClassName = "Base.Class.Record.HasField"
 
 # 860 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_hasFieldGetFieldName = "Base.Trait.Record.getField"
+let v_hasFieldGetFieldName = "Base.Class.Record.getField"
 
 # 864 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_hasFieldMethodName = "getField"
@@ -399,22 +399,22 @@ let v_ffiScalarNames = (B_dData_dList.C_List__x58__x58_ (v_intTypeName, (B_dData
 let v_isFfiScalarName = (fun (name : string) -> ((B_dData_dList.v_memName name) v_ffiScalarNames))
 
 # 940 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_interpTypeName = "Base.Trait.Interp.Interp"
+let v_interpTypeName = "Base.Class.Interp.Interp"
 
 # 944 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_interpMethodName = "Base.Trait.Interp.interp"
+let v_interpMethodName = "Base.Class.Interp.interp"
 
 # 949 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_fromStringTypeName = "Base.Trait.FromString.FromString"
+let v_fromStringTypeName = "Base.Class.FromString.FromString"
 
 # 953 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_fromStringMethodName = "Base.Trait.FromString.fromString"
+let v_fromStringMethodName = "Base.Class.FromString.fromString"
 
 # 957 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_fromIntTypeName = "Base.Trait.FromInt.FromInt"
+let v_fromIntTypeName = "Base.Class.FromInt.FromInt"
 
 # 961 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_fromIntMethodName = "Base.Trait.FromInt.fromInt"
+let v_fromIntMethodName = "Base.Class.FromInt.fromInt"
 
 # 965 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_fromFloatTypeName = "Base.Data.Float.FromFloat"
@@ -599,10 +599,10 @@ let v_internalIntrinsicNames = ((B_dData_dList.v_map v_intrinsicName) v_internal
 let v_allIntrinsics = ((B_dData_dList.v_append v_baseIntrinsics) ((B_dData_dList.v_append v_floatIntrinsics) ((B_dData_dList.v_append v_effIntrinsics) v_internalIntrinsics)))
 
 # 1413 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_intrinsicTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((B_dData_dList.v_map (fun (i : t_Intrinsic) -> { B_dData_dPair.f_Pair_first = (v_intrinsicName i); B_dData_dPair.f_Pair_second = i })) v_allIntrinsics)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil))
+let v_intrinsicTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((B_dData_dList.v_map (fun (i : t_Intrinsic) -> { B_dData_dPair.f_Pair_first = (v_intrinsicName i); B_dData_dPair.f_Pair_second = i })) v_allIntrinsics)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil))
 
 # 1418 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_findIntrinsic = (fun (name : string) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) name) v_intrinsicTbl))
+let v_findIntrinsic = (fun (name : string) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) v_intrinsicTbl))
 
 # 1422 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_isIntrinsicName = (fun (name : string) -> (match (v_findIntrinsic name) with

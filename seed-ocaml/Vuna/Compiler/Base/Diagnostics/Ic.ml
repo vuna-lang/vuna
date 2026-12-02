@@ -4,17 +4,17 @@ and t_IcCode = C_IcCode_IC_uFuelExhausted | C_IcCode_IC_uInvariantViolated
 and t_IcEntry = { f_IcEntry_icEntryCode : string; f_IcEntry_icEntryTemplate : string; f_IcEntry_icEntryDesc : string }
 
 # 21 "Vuna/Compiler/Base/Diagnostics/Ic.vuna"
-let v_Show_u0077d73cf424e521_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Ic_x36_46_x36_IcCode = (B_dTrait_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Ic_x36_46_x36_IcCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
   | C_IcCode_IC_uFuelExhausted -> "IC_FuelExhausted"
   | C_IcCode_IC_uInvariantViolated -> "IC_InvariantViolated"
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 21 "Vuna/Compiler/Base/Diagnostics/Ic.vuna"
-let v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Ic_x36_46_x36_IcCode = (B_dTrait_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_IcCode_IC_uFuelExhausted, (B_dData_dList.C_List__x58__x58_ (C_IcCode_IC_uInvariantViolated, B_dData_dList.C_List_Nil))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Ic_x36_46_x36_IcCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_IcCode_IC_uFuelExhausted, (B_dData_dList.C_List__x58__x58_ (C_IcCode_IC_uInvariantViolated, B_dData_dList.C_List_Nil))))))
 
 # 30 "Vuna/Compiler/Base/Diagnostics/Ic.vuna"
-let v_icCodeText = (fun (c : t_IcCode) -> ((B_dTrait_dShow.v_show v_Show_u0077d73cf424e521_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Ic_x36_46_x36_IcCode) c))
+let v_icCodeText = (fun (c : t_IcCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Ic_x36_46_x36_IcCode) c))
 
 # 34 "Vuna/Compiler/Base/Diagnostics/Ic.vuna"
 let v_icCodeOf = (fun (mc0 : t_IcErr) -> (match mc0 with
@@ -41,7 +41,7 @@ let v_icDesc = (fun (mc0 : t_IcCode) -> (match mc0 with
 ))
 
 # 60 "Vuna/Compiler/Base/Diagnostics/Ic.vuna"
-let v_allIcCodes = (B_dTrait_dEnumerate.v_allValues v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Ic_x36_46_x36_IcCode)
+let v_allIcCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Ic_x36_46_x36_IcCode)
 
 # 64 "Vuna/Compiler/Base/Diagnostics/Ic.vuna"
 let v_icAll = ((B_dData_dList.v_map (fun (c : t_IcCode) -> { f_IcEntry_icEntryCode = (v_icCodeText c); f_IcEntry_icEntryTemplate = (v_icTemplate c); f_IcEntry_icEntryDesc = (v_icDesc c) })) v_allIcCodes)

@@ -87,15 +87,15 @@ let[@tail_mod_cons] rec v_fieldTypes = (fun (mc0 : Frontend_dAst.t_Field B_dData
 ))
 
 # 84 "Vuna/Compiler/Frontend/AstWalk.vuna"
-let[@tail_mod_cons] rec v_traitMethodTypes = (fun (mc0 : Frontend_dAst.t_TraitMethod B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__68, dtb__69) -> (B_dData_dList.C_List__x58__x58_ ((dtb__68).Frontend_dAst.f_TraitMethod_traitMethodType, (v_traitMethodTypes dtb__69)))
+let[@tail_mod_cons] rec v_classMethodTypes = (fun (mc0 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__68, dtb__69) -> (B_dData_dList.C_List__x58__x58_ ((dtb__68).Frontend_dAst.f_ClassMethod_classMethodType, (v_classMethodTypes dtb__69)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 88 "Vuna/Compiler/Frontend/AstWalk.vuna"
-let[@tail_mod_cons] rec v_paramKindExprs = (fun (mc0 : Frontend_dAst.t_TraitParam B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__70, dtb__71) -> (match (dtb__70).Frontend_dAst.f_TraitParam_traitParamKind with
+let[@tail_mod_cons] rec v_paramKindExprs = (fun (mc0 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__70, dtb__71) -> (match (dtb__70).Frontend_dAst.f_ClassParam_classParamKind with
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_paramKindExprs dtb__71)
   | B_dData_dMaybe.C_Maybe_Just (dtb__72) -> (B_dData_dList.C_List__x58__x58_ (dtb__72, (v_paramKindExprs dtb__71)))
   | _ -> failwith "DT: impossible branch"
@@ -175,7 +175,7 @@ let v_exprPats = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
 # 146 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_declExprs = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DInstance (dtb__148, dtb__149, dtb__150, dtb__151) -> ((B_dData_dList.v_append ((B_dData_dList.v_append dtb__148) (B_dData_dList.C_List__x58__x58_ (dtb__149, B_dData_dList.C_List_Nil)))) ((B_dData_dList.v_concatMap v_declExprs) dtb__150))
-  | Frontend_dAst.C_Decl_DTrait (dtb__152, dtb__153, dtb__154, dtb__155, dtb__156) -> ((B_dData_dList.v_append ((B_dData_dList.v_append (v_paramKindExprs dtb__153)) dtb__154)) (v_traitMethodTypes dtb__155))
+  | Frontend_dAst.C_Decl_DClass (dtb__152, dtb__153, dtb__154, dtb__155, dtb__156) -> ((B_dData_dList.v_append ((B_dData_dList.v_append (v_paramKindExprs dtb__153)) dtb__154)) (v_classMethodTypes dtb__155))
   | Frontend_dAst.C_Decl_DRecord (dtb__157, dtb__158, dtb__159, dtb__160, dtb__161, dtb__162, dtb__163) -> (v_fieldTypes dtb__159)
   | Frontend_dAst.C_Decl_DFun (dtb__164, dtb__165, dtb__166, dtb__167) -> (B_dData_dList.C_List__x58__x58_ (dtb__166, B_dData_dList.C_List_Nil))
   | Frontend_dAst.C_Decl_DSig (dtb__168, dtb__169, dtb__170, dtb__171) -> ((B_dData_dList.v_append dtb__169) (B_dData_dList.C_List__x58__x58_ (dtb__170, B_dData_dList.C_List_Nil)))
@@ -187,7 +187,7 @@ let rec v_declExprs = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
 
 # 158 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_declPats = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
-  | Frontend_dAst.C_Decl_DTrait (dtb__189, dtb__190, dtb__191, dtb__192, dtb__193) -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Decl_DClass (dtb__189, dtb__190, dtb__191, dtb__192, dtb__193) -> B_dData_dList.C_List_Nil
   | Frontend_dAst.C_Decl_DRecord (dtb__194, dtb__195, dtb__196, dtb__197, dtb__198, dtb__199, dtb__200) -> B_dData_dList.C_List_Nil
   | Frontend_dAst.C_Decl_DSig (dtb__201, dtb__202, dtb__203, dtb__204) -> B_dData_dList.C_List_Nil
   | Frontend_dAst.C_Decl_DExtern (dtb__205, dtb__206, dtb__207, dtb__208) -> B_dData_dList.C_List_Nil
@@ -437,15 +437,15 @@ let rec v_mapFields = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr
 ))
 
 # 501 "Vuna/Compiler/Frontend/AstWalk.vuna"
-let rec v_mapTraitMethods = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiag.t_Check) (mc1 : Frontend_dAst.t_TraitMethod B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__372, dtb__373) -> ((Base_dCommon.v_bind (mc0 (dtb__372).Frontend_dAst.f_TraitMethod_traitMethodType)) (fun (ty2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((v_mapTraitMethods mc0) dtb__373)) (fun (rest2 : Frontend_dAst.t_TraitMethod B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_TraitMethod_traitMethodName = (dtb__372).Frontend_dAst.f_TraitMethod_traitMethodName; Frontend_dAst.f_TraitMethod_traitMethodType = ty2; Frontend_dAst.f_TraitMethod_traitMethodRef = (dtb__372).Frontend_dAst.f_TraitMethod_traitMethodRef }, rest2))))))))
+let rec v_mapClassMethods = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiag.t_Check) (mc1 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__372, dtb__373) -> ((Base_dCommon.v_bind (mc0 (dtb__372).Frontend_dAst.f_ClassMethod_classMethodType)) (fun (ty2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((v_mapClassMethods mc0) dtb__373)) (fun (rest2 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_ClassMethod_classMethodName = (dtb__372).Frontend_dAst.f_ClassMethod_classMethodName; Frontend_dAst.f_ClassMethod_classMethodType = ty2; Frontend_dAst.f_ClassMethod_classMethodRef = (dtb__372).Frontend_dAst.f_ClassMethod_classMethodRef }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 508 "Vuna/Compiler/Frontend/AstWalk.vuna"
-let rec v_mapTraitParams = (fun (mc0 : (Frontend_dAst.t_TraitParam) -> Frontend_dAst.t_TraitParam Base_dDiag.t_Check) (mc1 : Frontend_dAst.t_TraitParam B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__374, dtb__375) -> ((Base_dCommon.v_bind (mc0 dtb__374)) (fun (p2 : Frontend_dAst.t_TraitParam) -> ((Base_dCommon.v_bind ((v_mapTraitParams mc0) dtb__375)) (fun (rest2 : Frontend_dAst.t_TraitParam B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (p2, rest2))))))))
+let rec v_mapClassParams = (fun (mc0 : (Frontend_dAst.t_ClassParam) -> Frontend_dAst.t_ClassParam Base_dDiag.t_Check) (mc1 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__374, dtb__375) -> ((Base_dCommon.v_bind (mc0 dtb__374)) (fun (p2 : Frontend_dAst.t_ClassParam) -> ((Base_dCommon.v_bind ((v_mapClassParams mc0) dtb__375)) (fun (rest2 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (p2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -458,9 +458,9 @@ let rec v_mapDeclsWith = (fun (mc0 : (Frontend_dAst.t_Decl) -> Frontend_dAst.t_D
 ))
 
 # 457 "Vuna/Compiler/Frontend/AstWalk.vuna"
-let v_mapDeclWith = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiag.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiag.t_Check) (mc2 : (Frontend_dAst.t_Decl) -> Frontend_dAst.t_Decl Base_dDiag.t_Check) (mc3 : (Frontend_dAst.t_TraitParam) -> Frontend_dAst.t_TraitParam Base_dDiag.t_Check) (mc4 : Frontend_dAst.t_Decl) -> (match mc4 with
+let v_mapDeclWith = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiag.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiag.t_Check) (mc2 : (Frontend_dAst.t_Decl) -> Frontend_dAst.t_Decl Base_dDiag.t_Check) (mc3 : (Frontend_dAst.t_ClassParam) -> Frontend_dAst.t_ClassParam Base_dDiag.t_Check) (mc4 : Frontend_dAst.t_Decl) -> (match mc4 with
   | Frontend_dAst.C_Decl_DInstance (dtb__378, dtb__379, dtb__380, dtb__381) -> ((Base_dCommon.v_bind ((v_mapExprList mc0) dtb__378)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (mc0 dtb__379)) (fun (head2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((v_mapDeclsWith mc2) dtb__380)) (fun (methods2 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctx2, head2, methods2, dtb__381))))))))))
-  | Frontend_dAst.C_Decl_DTrait (dtb__382, dtb__383, dtb__384, dtb__385, dtb__386) -> ((Base_dCommon.v_bind ((v_mapTraitParams mc3) dtb__383)) (fun (params2 : Frontend_dAst.t_TraitParam B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_mapExprList mc0) dtb__384)) (fun (supers2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_mapTraitMethods mc0) dtb__385)) (fun (methods2 : Frontend_dAst.t_TraitMethod B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DTrait (dtb__382, params2, supers2, methods2, dtb__386))))))))))
+  | Frontend_dAst.C_Decl_DClass (dtb__382, dtb__383, dtb__384, dtb__385, dtb__386) -> ((Base_dCommon.v_bind ((v_mapClassParams mc3) dtb__383)) (fun (params2 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_mapExprList mc0) dtb__384)) (fun (supers2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_mapClassMethods mc0) dtb__385)) (fun (methods2 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DClass (dtb__382, params2, supers2, methods2, dtb__386))))))))))
   | Frontend_dAst.C_Decl_DRecord (dtb__387, dtb__388, dtb__389, dtb__390, dtb__391, dtb__392, dtb__393) -> ((Base_dCommon.v_bind ((v_mapFields mc0) dtb__389)) (fun (fields2 : Frontend_dAst.t_Field B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DRecord (dtb__387, dtb__388, fields2, dtb__390, dtb__391, dtb__392, dtb__393))))))
   | Frontend_dAst.C_Decl_DFun (dtb__394, dtb__395, dtb__396, dtb__397) -> ((Base_dCommon.v_bind ((v_mapPatList mc1) dtb__395)) (fun (pats2 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> ((Base_dCommon.v_bind (mc0 dtb__396)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (dtb__394, pats2, body2, dtb__397))))))))
   | Frontend_dAst.C_Decl_DSig (dtb__398, dtb__399, dtb__400, dtb__401) -> ((Base_dCommon.v_bind ((v_mapExprList mc0) dtb__399)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (mc0 dtb__400)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DSig (dtb__398, ctx2, ty2, dtb__401))))))))

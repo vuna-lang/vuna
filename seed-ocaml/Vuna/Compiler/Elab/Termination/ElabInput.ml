@@ -28,8 +28,8 @@ let v_ctorPair = (fun (c : Elab_dTypes.t_DtClass) -> { B_dData_dPair.f_Pair_firs
 
 # 135 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
 let rec v_tblOfPairs = (fun mc0 -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) (B_dData_dPair.v_firstOf dtb__0)) (B_dData_dPair.v_secondOf dtb__0)) (v_tblOfPairs dtb__1))
-  | B_dData_dList.C_List_Nil -> (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)
+  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (B_dData_dPair.v_firstOf dtb__0)) (B_dData_dPair.v_secondOf dtb__0)) (v_tblOfPairs dtb__1))
+  | B_dData_dList.C_List_Nil -> (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -44,7 +44,7 @@ let rec v_lookupCtorClass = (fun (mc0 : Elab_dTypes.t_DtClass B_dData_dList.t_Li
 ))
 
 # 231 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
-let v_lookupDictClass = (fun (cc : t_ConvCtx) (sym : string) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) sym) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctDicts))
+let v_lookupDictClass = (fun (cc : t_ConvCtx) (sym : string) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) sym) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctDicts))
 
 # 249 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
 let rec v_shapeGo = (fun (mc0 : Core_dTerm.t_Term) (mc1 : int) (mc2 : int) -> (match mc0 with
@@ -124,7 +124,7 @@ let rec v_peelLams = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
 
 # 171 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
 let v_dictFieldsOf = (fun (cc : t_ConvCtx) (body : Core_dTerm.t_Term) -> (match (v_peelLams body) with
-  | Core_dTerm.C_Term_TCon (dtb__35, dtb__36) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__35) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctCtors) with
+  | Core_dTerm.C_Term_TCon (dtb__35, dtb__36) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__35) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctCtors) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__37) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = dtb__35; B_dData_dPair.f_Pair_second = dtb__36 }))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
@@ -167,7 +167,7 @@ let v_teleName = (fun (tele : (string, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_
 )))
 
 # 472 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
-let v_fieldNameAt = (fun (cc : t_ConvCtx) (ctor : string) (i : int) (tele : (string, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ctor) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctFields) with
+let v_fieldNameAt = (fun (cc : t_ConvCtx) (ctor : string) (i : int) (tele : (string, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ctor) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctFields) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__47) -> (match ((v_nthAt dtb__47) i) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__48) -> (B_dData_dMaybe.C_Maybe_Just (dtb__48))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_teleName tele) i)
@@ -198,7 +198,7 @@ let rec v_dropGo = (fun (mc0 : int) mc1 -> (match mc1 with
 let v_dropCount = (fun (n : int) xs -> (if (n <= 0) then xs else ((v_dropGo n) xs)))
 
 # 431 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
-let v_applyNamed = (fun (cc : t_ConvCtx) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) name) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctShapes) with
+let v_applyNamed = (fun (cc : t_ConvCtx) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctShapes) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__53) -> (let valueArgs = ((v_dropCount (dtb__53).f_DefShape_dsPrefix) args) in (let head = (Frontend_dAst.C_Expr_EVar (name, (Frontend_dAst.v_detachedNodeRef (cc).f_ConvCtx_ccSpan))) in (match valueArgs with
   | B_dData_dList.C_List_Nil -> head
   | _ -> (((v_nestApp cc) (Frontend_dAst.C_Expr_EApp (head, ((v_takeCount (dtb__53).f_DefShape_dsArity) valueArgs), (Frontend_dAst.v_detachedNodeRef (cc).f_ConvCtx_ccSpan)))) ((v_dropCount (dtb__53).f_DefShape_dsArity) valueArgs))
@@ -208,11 +208,11 @@ let v_applyNamed = (fun (cc : t_ConvCtx) (name : string) (args : Frontend_dAst.t
 ))
 
 # 404 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
-let v_appGlobal = (fun (cc : t_ConvCtx) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) name) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctProjs) with
+let v_appGlobal = (fun (cc : t_ConvCtx) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctProjs) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__54) -> (match args with
   | B_dData_dList.C_List__x58__x58_ (dtb__55, dtb__56) -> (match dtb__55 with
   | Frontend_dAst.C_Expr_EVar (dtb__57, dtb__58) -> (match ((v_lookupDictClass cc) dtb__57) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__59) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dtb__59) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctClasses) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__59) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__59) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctClasses) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__60) -> (let nd_uscrut14 = ((v_nthAt (dtb__60).Elab_dTypes.f_DtClass_dtClassMethods) (dtb__54).f_ProjEntry_peField) in (match nd_uscrut14 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_applyNamed cc) name) args)
   | B_dData_dMaybe.C_Maybe_Just (dtb__61) -> (match dtb__61 with
@@ -327,7 +327,7 @@ and v_convAlts = (fun (mc0 : t_ConvCtx) (mc1 : Core_dTerm.t_CaseAlt B_dData_dLis
 # 183 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
 let rec v_dictFieldGroupsGo = (fun (mc0 : t_ConvCtx) (mc1 : string) (mc2 : string) (mc3 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc4 : int) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__169, dtb__170) -> (match dtb__169 with
-  | { B_dData_dPair.f_Pair_first = dtb__171; B_dData_dPair.f_Pair_second = dtb__172 } -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) mc2) ((mc0).f_ConvCtx_ccTbl).f_ConvTables_ctCtors) with
+  | { B_dData_dPair.f_Pair_first = dtb__171; B_dData_dPair.f_Pair_second = dtb__172 } -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) mc2) ((mc0).f_ConvCtx_ccTbl).f_ConvTables_ctCtors) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_dictFieldGroupsGo mc0) mc1) mc2) dtb__170) (mc4 + 1))
   | B_dData_dMaybe.C_Maybe_Just (dtb__173) -> (match ((v_nthAt (dtb__173).Elab_dTypes.f_DtClass_dtClassMethods) mc4) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_dictFieldGroupsGo mc0) mc1) mc2) dtb__170) (mc4 + 1))
@@ -352,7 +352,7 @@ let v_dictFieldGroups = (fun (cc : t_ConvCtx) (dictSym : string) (dictCtor : str
 # 154 "Vuna/Compiler/Elab/Termination/ElabInput.vuna"
 let v_groupsOfDefGo = (fun (cc : t_ConvCtx) (d : Elab_dTypes.t_DtDef) -> (match (Elab_dTypes.v_dtDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
-  | B_dData_dMaybe.C_Maybe_Just (dtb__176) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) (Elab_dTypes.v_dtDefName d)) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctProjNames) then B_dData_dList.C_List_Nil else (let nd_uscrut4 = ((v_dictFieldsOf cc) dtb__176) in (match nd_uscrut4 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__176) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Elab_dTypes.v_dtDefName d)) ((cc).f_ConvCtx_ccTbl).f_ConvTables_ctProjNames) then B_dData_dList.C_List_Nil else (let nd_uscrut4 = ((v_dictFieldsOf cc) dtb__176) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let stripped = ((v_stripLeading (Elab_dTypes.v_dtDefType d)) dtb__176) in (B_dData_dList.C_List__x58__x58_ ({ f_Group_grName = (Elab_dTypes.v_dtDefName d); f_Group_grParams = (B_dData_dPair.v_firstOf stripped); f_Group_grBody = ((v_convExpr cc) (B_dData_dPair.v_secondOf stripped)); f_Group_grSpan = (cc).f_ConvCtx_ccSpan }, B_dData_dList.C_List_Nil)))
   | B_dData_dMaybe.C_Maybe_Just (dtb__177) -> (match dtb__177 with
   | { B_dData_dPair.f_Pair_first = dtb__178; B_dData_dPair.f_Pair_second = dtb__179 } -> ((((v_dictFieldGroups cc) (Elab_dTypes.v_dtDefName d)) dtb__178) dtb__179)

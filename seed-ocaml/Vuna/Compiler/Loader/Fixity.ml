@@ -28,9 +28,9 @@ let v_withFixitySpan = (fun (sp : Base_dSource.t_Span) (e : Base_dDiag.t_Diagnos
 
 # 66 "Vuna/Compiler/Loader/Fixity.vuna"
 let rec v_checkUniqueFixitiesGo = (fun (mc0 : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) (mc1 : (string, int) B_dContainer_dHashMap.t_HashMap) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (let sp = (Frontend_dAst.v_fixitySpan dtb__0) in (if ((B_dData_dList.v_memName (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp) v_builtinFixityOps) then ((Base_dDiag.v_onErrDiag (v_withFixitySpan sp)) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_BuiltinFixity ((dtb__0).Frontend_dAst.f_FixityDecl_fixityOp))) (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp)) else (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp) mc1) with
+  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (let sp = (Frontend_dAst.v_fixitySpan dtb__0) in (if ((B_dData_dList.v_memName (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp) v_builtinFixityOps) then ((Base_dDiag.v_onErrDiag (v_withFixitySpan sp)) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_BuiltinFixity ((dtb__0).Frontend_dAst.f_FixityDecl_fixityOp))) (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp)) else (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp) mc1) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> ((Base_dDiag.v_onErrDiag (v_withFixitySpan sp)) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_DuplicateFixity ((dtb__0).Frontend_dAst.f_FixityDecl_fixityOp))) (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCommon.v_bind ((v_checkUniqueFixitiesGo dtb__1) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp) 1) mc1))) (fun (tailDecls : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (dtb__0, tailDecls))))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCommon.v_bind ((v_checkUniqueFixitiesGo dtb__1) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (dtb__0).Frontend_dAst.f_FixityDecl_fixityOp) 1) mc1))) (fun (tailDecls : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (dtb__0, tailDecls))))))
   | _ -> failwith "DT: impossible branch"
 )))
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
@@ -38,7 +38,7 @@ let rec v_checkUniqueFixitiesGo = (fun (mc0 : Frontend_dAst.t_FixityDecl B_dData
 ))
 
 # 63 "Vuna/Compiler/Loader/Fixity.vuna"
-let v_checkUniqueFixities = (fun (ds : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) -> ((v_checkUniqueFixitiesGo ds) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)))
+let v_checkUniqueFixities = (fun (ds : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) -> ((v_checkUniqueFixitiesGo ds) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)))
 
 # 83 "Vuna/Compiler/Loader/Fixity.vuna"
 let rec v_lookupDecl = (fun (mc0 : string) (mc1 : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) -> (match mc1 with
@@ -246,21 +246,21 @@ and v_reorderExprF = (fun (mc0 : int) (mc1 : t_FixityTable) (mc2 : Frontend_dAst
 let v_reorderExpr = (fun (t : t_FixityTable) (e : Frontend_dAst.t_Expr) -> (((v_reorderExprF v_fixityFuel) t) e))
 
 # 337 "Vuna/Compiler/Loader/Fixity.vuna"
-let v_reorderTraitParamF = (fun (fuel : int) (t : t_FixityTable) (p : Frontend_dAst.t_TraitParam) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "infix reorder") else (match (p).Frontend_dAst.f_TraitParam_traitParamKind with
+let v_reorderClassParamF = (fun (fuel : int) (t : t_FixityTable) (p : Frontend_dAst.t_ClassParam) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "infix reorder") else (match (p).Frontend_dAst.f_ClassParam_classParamKind with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (p))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__82) -> ((Base_dCommon.v_bind (((v_reorderExprF (fuel - 1)) t) dtb__82)) (fun (k2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_TraitParam_traitParamName = (p).Frontend_dAst.f_TraitParam_traitParamName; Frontend_dAst.f_TraitParam_traitParamKind = (B_dData_dMaybe.C_Maybe_Just (k2)) }))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__82) -> ((Base_dCommon.v_bind (((v_reorderExprF (fuel - 1)) t) dtb__82)) (fun (k2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_ClassParam_classParamName = (p).Frontend_dAst.f_ClassParam_classParamName; Frontend_dAst.f_ClassParam_classParamKind = (B_dData_dMaybe.C_Maybe_Just (k2)) }))))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 346 "Vuna/Compiler/Loader/Fixity.vuna"
 let v_reorderInstanceMethodDeclF = (fun (mc0 : int) (mc1 : t_FixityTable) (mc2 : Frontend_dAst.t_Decl) -> (match mc2 with
-  | Frontend_dAst.C_Decl_DFun (dtb__83, dtb__84, dtb__85, dtb__86) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "infix reorder") else (((((Frontend_dAstWalk.v_mapDeclWith ((v_reorderExprF (mc0 - 1)) mc1)) ((v_reorderPatternF (mc0 - 1)) mc1)) (fun (d : Frontend_dAst.t_Decl) -> (Base_dDiag.C_Check_OkC (d)))) ((v_reorderTraitParamF (mc0 - 1)) mc1)) (Frontend_dAst.C_Decl_DFun (dtb__83, dtb__84, dtb__85, dtb__86))))
-  | Frontend_dAst.C_Decl_DSig (dtb__87, dtb__88, dtb__89, dtb__90) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "infix reorder") else (((((Frontend_dAstWalk.v_mapDeclWith ((v_reorderExprF (mc0 - 1)) mc1)) ((v_reorderPatternF (mc0 - 1)) mc1)) (fun (d : Frontend_dAst.t_Decl) -> (Base_dDiag.C_Check_OkC (d)))) ((v_reorderTraitParamF (mc0 - 1)) mc1)) (Frontend_dAst.C_Decl_DSig (dtb__87, dtb__88, dtb__89, dtb__90))))
+  | Frontend_dAst.C_Decl_DFun (dtb__83, dtb__84, dtb__85, dtb__86) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "infix reorder") else (((((Frontend_dAstWalk.v_mapDeclWith ((v_reorderExprF (mc0 - 1)) mc1)) ((v_reorderPatternF (mc0 - 1)) mc1)) (fun (d : Frontend_dAst.t_Decl) -> (Base_dDiag.C_Check_OkC (d)))) ((v_reorderClassParamF (mc0 - 1)) mc1)) (Frontend_dAst.C_Decl_DFun (dtb__83, dtb__84, dtb__85, dtb__86))))
+  | Frontend_dAst.C_Decl_DSig (dtb__87, dtb__88, dtb__89, dtb__90) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "infix reorder") else (((((Frontend_dAstWalk.v_mapDeclWith ((v_reorderExprF (mc0 - 1)) mc1)) ((v_reorderPatternF (mc0 - 1)) mc1)) (fun (d : Frontend_dAst.t_Decl) -> (Base_dDiag.C_Check_OkC (d)))) ((v_reorderClassParamF (mc0 - 1)) mc1)) (Frontend_dAst.C_Decl_DSig (dtb__87, dtb__88, dtb__89, dtb__90))))
   | _ -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_declSpan mc2))) (Base_dDiag.v_icInternal "instance body has a declaration that is neither a signature nor a function"))
 ))
 
 # 324 "Vuna/Compiler/Loader/Fixity.vuna"
-let v_reorderDeclF = (fun (fuel : int) (t : t_FixityTable) (d : Frontend_dAst.t_Decl) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "infix reorder") else (((((Frontend_dAstWalk.v_mapDeclWith ((v_reorderExprF (fuel - 1)) t)) ((v_reorderPatternF (fuel - 1)) t)) ((v_reorderInstanceMethodDeclF (fuel - 1)) t)) ((v_reorderTraitParamF (fuel - 1)) t)) d)))
+let v_reorderDeclF = (fun (fuel : int) (t : t_FixityTable) (d : Frontend_dAst.t_Decl) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "infix reorder") else (((((Frontend_dAstWalk.v_mapDeclWith ((v_reorderExprF (fuel - 1)) t)) ((v_reorderPatternF (fuel - 1)) t)) ((v_reorderInstanceMethodDeclF (fuel - 1)) t)) ((v_reorderClassParamF (fuel - 1)) t)) d)))
 
 # 374 "Vuna/Compiler/Loader/Fixity.vuna"
 let v_reorderProgram = (fun (t : t_FixityTable) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Frontend_dAstWalk.v_mapDeclsWith ((v_reorderDeclF v_fixityFuel) t)) decls))
