@@ -406,9 +406,10 @@ corpus_one() {
 # corpus 里只跑「程序语义」夹具：工具链家族（fmt/lint/fix/doc/cli/repl/search/codegen/cst）
 # 的 `.out` 是工具输出而非程序输出；pkg_err / packages 是包诊断与多包/workspace 语义，
 # 期望路径与运行方式由 suite 的包上下文夹具专门覆盖（runner 侧也无法派生进程）。
+# `pure_cross` 已由 parity scope 做三端对拍，`--scope all` 里不再用 corpus 重复跑一遍。
 corpus_skip_family() {
   case $1 in
-    fmt|lint|fix|doc|cli|repl|search|lsp|codegen|cst|packages) return 0 ;;
+    fmt|lint|fix|doc|cli|repl|search|lsp|codegen|cst|packages|pure_cross) return 0 ;;
   esac
   return 1
 }
