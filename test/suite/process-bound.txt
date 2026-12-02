@@ -37,8 +37,10 @@
 14b_binary_fingerprint.steps	build	build-link;cli-text
 17_diagnostics.steps	check,compile	cli-render;cli-text
 28_packages.steps	build,check,test	artifact-exec;build-link;cli-text
+28_packages_b.steps	build,check,test	artifact-exec;build-link;cli-text	28_packages.steps
 29_package_errors.steps	build	build-link
 30_fmt_roundtrip.steps	check,fmt	cli-text;fmt-text
+119_class_alias.steps	check,fmt	cli-text;fmt-text	30_fmt_roundtrip.steps
 31_doc_repl_smoke.steps	doc,repl	repl-session;cli-text;tooling-output
 33_package_split.steps	compile	artifact-exec;cli-text
 34a_repr.steps	compile	cli-text
@@ -53,6 +55,7 @@
 40_toolchain_m30.steps	doc	tooling-output
 41_workspace_build.steps	build,check,test,fmt,doc,lint,compile	artifact-exec;build-link;cli-text;tooling-output
 42_repl_test_ws.steps	repl,test	repl-session;artifact-exec;cli-text
+42_repl_multi.steps	repl,test	repl-session;artifact-exec;cli-text	42_repl_test_ws.steps
 44a_summary.steps	check	cli-text
 44b_summary_root.steps	check	cli-contract
 44c2_codegen_parity.steps	check,compile	cli-contract
