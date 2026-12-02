@@ -316,7 +316,10 @@ let
       VUNA_SEED = "${vuna-native-seed}/bin/vuna-seed";
       VUNA_TARGET_NATIVE = "${vuna-target-native}/bin";
     };
-    nativeBuildInputs = [ pkgs.stdenv.cc pkgs.binutils ];
+    nativeBuildInputs = [
+      pkgs.stdenv.cc
+      pkgs.binutils
+    ];
     script = ./seed-native-selfhost.sh;
   };
 in
