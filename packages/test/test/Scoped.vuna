@@ -18,8 +18,9 @@ main : Eff [ConsoleOp, ExitOp, ClockOp] String
 main =
   do
     results <-
-      handleProbe (runProjectWith noHost defaultOpts specEnv (Project "scoped" [scopedCase]))
-    if sameStatuses ["pass"] results then
+      handleProbe
+        (runProjectWith noHost defaultOpts specEnv (Project "scoped" [scopedCase, textCase]))
+    if sameStatuses ["pass", "pass"] results then
       pure ""
     else
       do
@@ -35,6 +36,8 @@ specEnv = Env "tmp" "store" "base" "repo"
 data ProbeOp : Type -> Type where
   -- | 读探针值。
   ProbeAsk : ProbeOp Int
+  -- | 读文本探针（boxed 结果）。
+  ProbeText : ProbeOp String
 
 -- | 发一次探针请求。
 probeAsk : Member n ProbeOp r => Eff r Int
@@ -44,6 +47,10 @@ probeAsk = sendCore (Named n ProbeOp) "probe" n ProbeAsk
 probeComp : Eff [ProbeOp] Int
 probeComp = probeAsk
 
+-- | 文本探针的固定行。
+textComp : Eff [ProbeOp] String
+textComp = sendCore (Named "default" ProbeOp) "probe" "default" ProbeText
+
 -- | 探针 handler：`ProbeAsk` 返回 7。
 handleProbe : {a : Type} -> {r : Row} -> Eff (Named "default" ProbeOp :: r) a -> Eff r a
 handleProbe comp = handleCoreAt (Named "default" ProbeOp) "probe" "default" (\a => a) probeOpH comp
@@ -51,6 +58,7 @@ handleProbe comp = handleCoreAt (Named "default" ProbeOp) "probe" "default" (\a 
 -- | 内部：探针的 op 解释。
 probeOpH : {a : Type} -> (i : Type) -> (o : ProbeOp i) -> (resIdx i o -> a) -> a
 probeOpH i ProbeAsk k = k 7
+probeOpH i ProbeText k = k "seven"
 
 -- | 内部：宿主解释器（本例只用引擎时钟；其它宿主操作按错误拒绝）。
 noHost : (i : Type) -> HostOp i -> Eff [ProbeOp, ConsoleOp, ExitOp, ClockOp] i
@@ -68,6 +76,17 @@ scopedBody =
 -- | 内部：scoped case。
 scopedCase : Case
 scopedCase = Case "scoped" defaultMeta Ready scopedBody
+
+-- | 文本结果（boxed）的 case 体。
+textBody : Eff [TestActionOp, TestEnv] Unit
+textBody =
+  do
+    v <- runScoped (scope textComp)
+    check (expectEq "scoped-text" "seven" v)
+
+-- | 文本 scoped case。
+textCase : Case
+textCase = Case "scoped-text" defaultMeta Ready textBody
 
 -- | 内部：结果状态序列是否与期望一致。
 sameStatuses : List String -> List CaseResult -> Bool
