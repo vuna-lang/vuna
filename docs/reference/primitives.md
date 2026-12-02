@@ -106,7 +106,7 @@
   `Succ (Succ (Succ Zero))` 定义性相等，`Zero` / `Succ` 是它的构造子视图），codegen 直接
   得到整数字面量；推断位置仍默认 `Int`。超出 63 位可表示范围的字面量在词法期
   报 `LX_IntLiteralOutOfRange`（不再回绕；`TC_NatLiteralOutOfRange` 仅作内部防御）。Nat 字面量
-  模式（`case n of 0 => ...; 1 => ...`）在模式解析时展开成 `Zero` / `Succ` 构造子模式，与
+  模式（`case n of 0 => ...; 1 => ...`）在矩阵/覆盖率里按 `Zero` / `Succ` 视图消费，与
   构造子模式混用合法，穷尽性由模式矩阵判定（`0` + `Succ k` 即穷尽），不要求兜底；`Int` / `String`
   字面量模式仍降成 `if` 链并要求兜底。
 - **纯 intrinsic**：`natAdd` / `natSub` / `natMul` / `natDiv`（饱和、减截断到 0、除零与 Int
