@@ -41,6 +41,41 @@ hardBody =
 hardCase : Case
 hardCase = Case "hard" defaultMeta Ready hardBody
 
+-- | 单轮属性：seed=2、首轮 size=1、`gen = seed + size` → 3。
+sumProp : Property Int
+sumProp =
+  withRuns
+    1
+    (withSize 1 (withSeed 2 (mkProperty "sum" (Gen (\seed, size => seed + size)) noShrink (\x => strFromInt x))))
+
+-- | 50 不满足 `x < 5`；`shrinkInt` 收到最小反例 5。
+forAllShrinksToFive : Bool
+forAllShrinksToFive =
+  let
+    p =
+      withRuns
+        1
+        (withSize 1 (withSeed 1 (mkProperty "shrink" (Gen (\_, _ => 50)) shrinkInt (\x => strFromInt x))))
+    e = forAll "shrink" p (\x => x < 5)
+  in not (passed e) && contains "shrunk=5" (expectationDetailOf e)
+
+-- | 同一 seed 的失败反例可复现（原值、收缩值、seed 都相同）。
+forAllReproducible : Bool
+forAllReproducible =
+  let
+    p =
+      withRuns
+        1
+        (withSize 1 (withSeed 7 (mkProperty "repro" (Gen (\seed, size => seed + size)) shrinkInt (\x => strFromInt x))))
+    a = runProperty p (\x => x < 0)
+    b = runProperty p (\x => x < 0)
+  in case a.prFailure of
+    Nothing => False
+    Just ca =>
+      case b.prFailure of
+        Nothing => False
+        Just cb => ca.ceValue == cb.ceValue && ca.ceShrunk == cb.ceShrunk && ca.ceSeed == cb.ceSeed
+
 -- | 内部：全部断言。
 checks : List CaseResult -> List (Pair String Bool)
 checks hard =
@@ -68,12 +103,10 @@ checks hard =
     Pair
       "normalize-all"
       (normalizeAll "/repo" "/repo/base" "/tmp/x" "/repo/base/M.vuna 0xdead 12ms" == "<BASE>/M.vuna <ADDR> <DUR>"),
-    Pair
-      "for-all"
-      (passed (forAll "prop" (Property "sum" (Gen (\seed, size => seed + size)) 1 2) (\x => x == 3))),
-    Pair
-      "for-all-fail"
-      (not (passed (forAll "prop" (Property "sum" (Gen (\seed, size => seed + size)) 1 2) (\x => x == 4)))),
+    Pair "for-all" (passed (forAll "prop" sumProp (\x => x == 3))),
+    Pair "for-all-fail" (not (passed (forAll "prop" sumProp (\x => x == 4)))),
+    Pair "for-all-shrink" (forAllShrinksToFive),
+    Pair "for-all-reproducible" (forAllReproducible),
     Pair
       "hard-only-one"
       (natToInt (length (resultBundleOf (firstResult hard)).bundleExpectations) == 1),

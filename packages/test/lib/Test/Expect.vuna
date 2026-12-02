@@ -152,12 +152,17 @@ expectSameAcross name ((_, first) :: rest) =
 export snapshot : String -> String -> String -> Expectation
 snapshot name expected actual = expectText "snapshot: ${name}" expected actual
 
--- | 属性断言：按属性当前种子与规模采样，谓词必须成立。
+-- | 属性断言：按 `propertyRuns` 采样，首个失败点自动收缩；失败文本带 seed / 规模 / 反例。
 export forAll : String -> Property a -> (a -> Bool) -> Expectation
 forAll name prop pred =
-  case sampleProperty prop of
-    [] => okE name
-    x :: _ => expectTrue "property: ${name}" (pred x) "generated value failed the predicate"
+  let
+    r = runProperty prop pred
+  in if r.prPassed then
+    okE name
+  else
+    case r.prFailure of
+      Nothing => failedWith name (failureOf name "pass" "fail" "property failed")
+      Just ce => failedWith name (failureOf ("property: " ++ name) (prop.propertyRender ce.ceShrunk) (prop.propertyRender ce.ceValue) (counterexampleText prop ce))
 
 -- ---------------------------------------------------------------
 -- 归一化
