@@ -23,7 +23,7 @@
 # `VUNA_SUITE_AREAS` 由 runner 从 `[meta].areas` 统一注入，不逐条重复。
 
 [meta]
-# suite runner 的 area 词表（与 pr-gates.nix 的 area 名一致；`audit/areas` 用它检查）。
+# suite runner 的 area 词表（必须与 [plan.areas] 的键一致；`checks validate` 校验）。
 areas = [
   "compiler-frontend",
   "compiler-core",
@@ -43,6 +43,207 @@ areas = [
   "tests",
   "repo",
 ]
+
+# ---------------------------------------------------------------- PR 计划
+#
+# 按 type / area / pkg 标签选检查（原 `checks/pr-gates.nix`）。`vuna-dev checks plan`
+# 是唯一实现；`[meta].areas` 必须与 `[plan.areas]` 的键一致。
+
+[plan]
+fallback = "repo"
+nativePr = [
+  "check:vuna-native-conformance-pr",
+  "check:vuna-native-ir-stability",
+  "check:vuna-tests-native",
+]
+
+# 不可从 registry 分组派生的 package 组（构建即运行）。
+[plan.packageGroups]
+browser = ["package:vuna-wasm-browser-smoke"]
+
+[plan.types]
+bug = ["check:vuna-tests-gate"]
+feature = []
+refactor = ["check:vuna-static", "check:vuna-iface-selftest"]
+perf = []
+test = ["check:vuna-tests-gate", "check:vuna-tests-e2e"]
+docs = ["check:context-budget"]
+chore = []
+epic = []
+
+[plan.areas.compiler-frontend]
+default = [
+  "check:vuna-frontend-growth",
+  "check:vuna-resolve-chain-growth",
+  "check:vuna-tests-frontend",
+  "check:vuna-tests-smoke-frontend",
+]
+perf = [
+  "check:vuna-frontend-growth",
+  "check:vuna-resolve-chain-growth",
+]
+
+[plan.areas.compiler-core]
+default = [
+  "check:vuna-iface-selftest",
+  "check:vuna-compiler-growth",
+  "check:vuna-compiler-growth-ctor",
+  "check:vuna-compiler-growth-incremental",
+  "check:vuna-tests-core",
+  "check:vuna-tests-smoke-core",
+]
+perf = [
+  "check:vuna-compiler-growth",
+  "check:vuna-compiler-growth-ctor",
+  "check:vuna-compiler-growth-incremental",
+]
+
+[plan.areas.ir]
+default = [
+  "check:vuna-static",
+  "check:vuna-iface-selftest",
+  "check:vuna-tests-ir",
+  "check:vuna-tests-smoke-ir",
+  "check:vuna-native-conformance-pr",
+]
+perf = [
+  "check:vuna-iface-selftest",
+  "check:vuna-native-conformance-pr",
+]
+
+[plan.areas.codegen-ocaml]
+default = [
+  "check:vuna-metrics",
+  "check:vuna-tests-ocaml",
+  "check:vuna-tests-smoke-ocaml",
+]
+perf = ["check:vuna-metrics"]
+
+[plan.areas.codegen-native]
+default = [
+  "check:vuna-native-surface",
+  "check:vuna-native-artifact",
+  "check:vuna-native-alloc-size",
+  "check:vuna-native-codegen-growth",
+  "check:vuna-native-codegen-budget",
+  "check:vuna-native-conformance-pr",
+  "check:vuna-native-ir-stability",
+  "check:vuna-tests-native",
+]
+perf = [
+  "check:vuna-native-artifact",
+  "check:vuna-native-alloc-size",
+  "check:vuna-native-codegen-growth",
+  "check:vuna-native-codegen-budget",
+  "check:vuna-native-conformance-pr",
+  "check:vuna-native-ir-stability",
+  "check:vuna-tests-native",
+]
+
+[plan.areas.codegen-wasm]
+default = ["check:vuna-wasm-browser"]
+perf = ["check:vuna-wasm-browser"]
+
+[plan.areas.base]
+default = [
+  "check:vuna-container-growth",
+  "check:vuna-effect-machine-growth",
+  "check:vuna-tests-base",
+  "check:vuna-tests-smoke-base",
+]
+perf = [
+  "check:vuna-container-growth",
+  "check:vuna-effect-machine-growth",
+]
+
+[plan.areas.runtime]
+default = [
+  "check:vuna-effect-machine-growth",
+  "check:vuna-tests-runtime",
+  "check:vuna-tests-smoke-runtime",
+]
+perf = ["check:vuna-effect-machine-growth"]
+
+[plan.areas.toolchain]
+default = [
+  "check:vuna-tests-toolchain",
+  "check:vuna-tests-smoke-toolchain",
+]
+perf = ["check:vuna-tests-toolchain"]
+
+[plan.areas.obs]
+default = [
+  "check:vuna-obs-schema",
+  "check:vuna-obs-dwarf",
+  "check:vuna-obs-overhead",
+]
+perf = ["check:vuna-obs-overhead"]
+
+[plan.areas.editor]
+default = ["check:vscode-ext"]
+perf = ["check:vscode-ext"]
+
+[plan.areas.ci]
+default = [
+  "check:vuna-nix-fmt",
+  "check:vuna-checks-inventory",
+]
+perf = [
+  "check:vuna-nix-fmt",
+  "check:vuna-checks-inventory",
+]
+
+[plan.areas.docs]
+default = ["check:context-budget"]
+perf = ["check:context-budget"]
+
+[plan.areas.seed]
+default = ["check:seed-selfhost"]
+perf = ["check:seed-selfhost"]
+
+[plan.areas.web]
+default = ["check:vuna-wasm-browser"]
+perf = ["check:vuna-wasm-browser"]
+
+[plan.areas.tests]
+default = [
+  "check:vuna-static",
+  "check:vuna-tests-gate",
+]
+perf = ["check:vuna-tests-gate"]
+
+[plan.areas.repo]
+default = [
+  "check:vuna-static",
+  "check:vuna-nix-fmt",
+  "check:vuna-checks-inventory",
+  "check:context-budget",
+]
+perf = [
+  "check:vuna-static",
+  "check:vuna-nix-fmt",
+  "check:vuna-checks-inventory",
+  "check:context-budget",
+]
+
+[plan.pkgs]
+compiler = ["compiler-frontend", "compiler-core"]
+compiler-base = ["compiler-core"]
+ir = ["ir"]
+target-ocaml = ["codegen-ocaml"]
+target-native = ["codegen-native"]
+target-wasm = ["codegen-wasm"]
+plugin-web = ["web"]
+dev = ["toolchain"]
+base = ["base"]
+plugin-kit = ["toolchain"]
+toolchain = ["toolchain"]
+cli = ["toolchain"]
+http = ["runtime"]
+web = ["web"]
+web-cli = ["web"]
+obs = ["obs"]
+test = ["tests"]
 
 # ---------------------------------------------------------------- 基础门禁
 

@@ -64,7 +64,7 @@ units`，切片用例已被 shard 覆盖，作为合并队列的最终验证。�
 `deep` / `suite`；main push 仍跑完整 `gate` 作为合并后兜底。
 
 ```console
-nix run .#ci -- plan type:bug pkg:compiler   # 本地预览将跑哪些检查
+nix run .#vuna-dev -- checks plan type:bug pkg:compiler   # 本地预览将跑哪些检查
 gh pr checks <n>                             # PR 自己的检查
 nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
 ```

@@ -82,7 +82,7 @@ nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
 会自动维护 type / pkg / area 标签，不需要手工加 `deep` / `suite`：
 
 ```console
-nix run .#ci -- plan type:bug pkg:compiler   # 预览本 PR 会跑哪些检查
+nix run .#vuna-dev -- checks plan type:bug pkg:compiler   # 预览本 PR 会跑哪些检查
 gh pr checks <n>                             # PR 自己的检查
 nix/tools/pr.sh wait <n>                     # 守候到合并或失败；失败时带 check 名
 nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA

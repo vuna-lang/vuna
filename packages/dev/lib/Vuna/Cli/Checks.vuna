@@ -83,7 +83,7 @@ validateArgs more =
                 let referenced = nubNames (map specScript reg.registryChecks)
                 dir <- fsReadDir "${reg.registryRoot}/checks"
                 let orphans = filter (\f => endsWith ".sh" f && not (memName f referenced)) dir
-                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) (append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) (append (map (\n => "登记项 ${n} 没有门禁分组") noGroupNames) (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans)))
+                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) (append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) (append (map (\n => "登记项 ${n} 没有门禁分组") noGroupNames) (append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) (planProblems reg))))
                 if problems == [] then
                   do
                     _ <- consolePrint "validate: ok (${strOfInt (length reg.registryChecks)} checks, ${strOfInt (length referenced)} scripts)\n"
@@ -92,6 +92,45 @@ validateArgs more =
                   do
                     _ <- consolePrint (join "\n" problems ++ "\n")
                     pure 1
+
+-- | 内部：PR 计划数据的一致性（area 词表、引用存在、pkg → area、fallback）。
+planProblems : Registry -> List String
+planProblems reg =
+  let
+    plan = reg.registryPlan
+    areaNames = map firstOf plan.planAreas
+    missingAreas = filter (\a => not (memName a areaNames)) reg.registryAreas
+    extraAreas = filter (\a => not (memName a reg.registryAreas)) areaNames
+    areaRefs = concatMap planAreaRefs plan.planAreas
+    pkgRefs = concatMap planPairRefs plan.planPkgs
+    allRefs =
+      append
+        (concatMap planPairRefs plan.planTypes)
+        (append areaRefs (append plan.planNativePr (concatMap planPairRefs plan.planPackageGroups)))
+    badRefs = filter (badPlanRef reg) allRefs
+    badPkgAreas = filter (\a => not (memName a areaNames)) pkgRefs
+    fallbackBad = not (memName plan.planFallback areaNames)
+  in append
+    (map (\a => "[plan.areas] 缺少 [meta].areas 的 ${a}") missingAreas)
+    (append (map (\a => "[plan.areas.${a}] 不在 [meta].areas") extraAreas) (append (map (\r => "plan 引用了不存在的 check：${r}") (nubNames badRefs)) (append (map (\a => "plan.pkgs 映射到不存在的 area：${a}") (nubNames badPkgAreas)) (if fallbackBad then ["plan.fallback 不是已存在的 area：${plan.planFallback}"] else []))))
+
+checkRefName : String -> Maybe String
+checkRefName ref =
+  case split ":" ref of
+    ["check", name] => Just name
+    _ => Nothing
+
+badPlanRef : Registry -> String -> Bool
+badPlanRef reg ref =
+  case checkRefName ref of
+    Just name => isNothing (findCheck reg name)
+    Nothing => False
+
+planAreaRefs : (String, PlanArea) -> List String
+planAreaRefs (_, area) = append area.planAreaDefault area.planAreaPerf
+
+planPairRefs : (String, List String) -> List String
+planPairRefs (_, refs) = refs
 
 -- | 内部：登记了但文件不存在的脚本。
 missingScripts : Member nFs FsOp r => Registry -> Eff r (List String)
@@ -121,7 +160,7 @@ specHasNoGroups spec = spec.checkGroups == []
 specUnknownNeeds : CheckSpec -> List String
 specUnknownNeeds spec = filter (\n => not (memName n knownNeeds)) spec.checkNeeds
 
--- | `checks plan [--group NAME]... [--all]`：打印 `check:<name>` 引用。
+-- | `checks plan`：分组展开，或按 `type:` / `area:` / `pkg:` 标签计算 PR 计划。
 planArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => List String -> Eff r Int
 planArgs more =
   case parseCmdArgsIn DevSpec.commands ["checks", "plan"] more of
@@ -134,13 +173,113 @@ planArgs more =
           OkC reg =>
             let
               groups = flagValues parsed "group"
-              names = if flagSet parsed "all" then allNames reg else nubNames (concatMap (groupMembers reg) groups)
-            in if names == [] then
-              toolError "checks plan 需要 --group NAME 或 --all"
+              useAll = flagSet parsed "all"
+              asJson = flagSet parsed "json"
+              asMatrix = flagSet parsed "matrix"
+              mode = if flagSet parsed "without-suite-covered" then "suite-covered" else if flagSet parsed "without-suite" then "without-suite" else "full"
+            in if groups /= [] || useAll then
+              let
+                names = if useAll then allNames reg else nubNames (concatMap (groupMembers reg) groups)
+              in if names == [] then
+                toolError "checks plan 需要 --group NAME 或 --all"
+              else
+                do
+                  _ <- consolePrint (planText reg (map (\n => "check:${n}") names) mode asJson asMatrix)
+                  pure 0
             else
-              do
-                _ <- consolePrint (join "\n" (map (\n => "check:${n}") names) ++ "\n")
-                pure 0
+              case planRefs reg parsed.positionals of
+                ErrC e => toolError (diagText e)
+                OkC refs =>
+                  do
+                    _ <- consolePrint (planText reg refs mode asJson asMatrix)
+                    pure 0
+
+-- | 标签计划：area 优先，其次 pkg → area，最后 fallback；`type:perf` 走 area 的 perf 面。
+planRefs : Registry -> List String -> Check (List String)
+planRefs reg labels =
+  let
+    plan = reg.registryPlan
+    types = nubNames (mapMaybe (labelValue "type") labels)
+    areaLabels = nubNames (mapMaybe (labelValue "area") labels)
+    pkgLabels = nubNames (mapMaybe (labelValue "pkg") labels)
+    areas0 =
+      if areaLabels /= [] then
+        areaLabels
+      else if pkgLabels /= [] then
+        nubNames (concatMap (\p => fromMaybe [] (lookupName p plan.planPkgs)) pkgLabels)
+      else
+        [plan.planFallback]
+    areas = if areas0 == [] then [plan.planFallback] else areas0
+    badAreas = filter (\a => isNothing (lookupName a plan.planAreas)) areas
+    badTypes = filter (\t => isNothing (lookupName t plan.planTypes)) types
+    typeRefs = concatMap (\t => fromMaybe [] (lookupName t plan.planTypes)) types
+    wantPerf = memName "perf" types
+    areaRefs =
+      concatMap (
+          \a =>
+            case lookupName a plan.planAreas of
+              Just pa => if wantPerf then pa.planAreaPerf else pa.planAreaDefault
+              Nothing => []
+        ) areas
+    forced = filter (\l => l == "deep" || l == "suite" || l == "browser") labels
+    forcedRefs =
+      concatMap
+        (\g => if g == "browser" then fromMaybe [] (lookupName g plan.planPackageGroups) else map (\n => "check:${n}") (groupMembers reg g))
+        (nubNames forced)
+  in if types == [] then
+    err "checks plan 需要至少一个 type:* 标签"
+  else if badAreas /= [] then
+    err "未知 area: ${join "," badAreas}"
+  else if badTypes /= [] then
+    err "未知 type: ${join "," badTypes}"
+  else
+    let
+      refs0 = nubNames (append areaRefs (append typeRefs forcedRefs))
+      sliceRefs = map (\n => "check:${n}") (groupMembers reg "slices")
+      smokeRefs = map (\n => "check:${n}") (groupMembers reg "smoke")
+      noSlices = if memName "check:vuna-tests-gate" refs0 then filter (\r => not (memName r sliceRefs)) refs0 else refs0
+      noSmoke = if memName "check:vuna-tests-e2e" noSlices then filter (\r => not (memName r smokeRefs)) noSlices else noSlices
+    in OkC noSmoke
+
+labelValue : String -> String -> Maybe String
+labelValue key label =
+  case split ":" label of
+    [k, v] => if k == key then Just v else Nothing
+    _ => Nothing
+
+-- | 输出：plain（一行一个引用）/ `--json` / `--matrix`。
+planText : Registry -> List String -> String -> Bool -> Bool -> String
+planText reg refs mode asJson asMatrix =
+  let
+    selected = applyPlanMode reg mode refs
+    heavy = heavyRefs reg
+    parallel = filter (\r => memName r heavy) selected
+    core = filter (\r => not (memName r heavy)) selected
+  in if asMatrix then
+    "{\"parallel\":${jsonStrings parallel},\"core\":${jsonStrings core}}\n"
+  else if asJson then
+    "{\"refs\":${jsonStrings selected}}\n"
+  else if selected == [] then "(no extra checks)\n" else join "\n" selected ++ "\n"
+
+applyPlanMode : Registry -> String -> List String -> List String
+applyPlanMode _ "without-suite" refs = dropSuiteRefs refs
+applyPlanMode reg "suite-covered" refs =
+  let
+    slices = map (\n => "check:${n}") (groupMembers reg "slices")
+  in filter (\r => not (memName r slices)) (dropSuiteRefs refs)
+applyPlanMode _ _ refs = refs
+
+dropSuiteRefs : List String -> List String
+dropSuiteRefs refs = filter (\r => r /= "check:vuna-tests-gate" && r /= "check:vuna-tests-e2e") refs
+
+heavyRefs : Registry -> List String
+heavyRefs reg =
+  append
+    (map (\n => "check:${n}") (append (groupMembers reg "slices") (groupMembers reg "smoke")))
+    reg.registryPlan.planNativePr
+
+jsonStrings : List String -> String
+jsonStrings xs = "[" ++ join "," (map (\s => "\"${s}\"") xs) ++ "]"
 
 -- | `checks run [--group NAME]... [--jobs N] [--timeout SECS] [--keep-going] [--verbose] [NAME]...`。
 runArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
