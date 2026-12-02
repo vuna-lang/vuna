@@ -301,7 +301,9 @@ wasm 产物由仓库自带的宿主执行（`wasm-host/run.mjs`，Node/V8；与�
 | state_machine | 45.4 | 4.9 | 10.1 | 5.9 | 4.01x | 0.84x |
 | treemap | 106.1 | 41.9 | 25.4 | 8.8 | 9.52x | 4.74x |
 | gc_retain | 382.6 | 185.0 | 85.9 | 41.2 | 8.76x | 4.49x |
-| array / closures / list_recursion / sorting / text_scan / gc_pressure / gc_array_churn / gc_low_live | `run_ok=false` | 20.5 / 19.4 / 25.3 / 38.5 / 3.5 / 41.3 / 161.0 / 247.2 | 13.9 / 8.9 / 9.2 / 19.1 / 4.1 / 32.9 / 214.6 / 335.2 | 14.8 / 7.1 / 13.9 / 15.7 / 2.4 / 26.5 / 134.8 / 408.8 | — | — |
+| array | 81.6 | 14.1 | 16.2 | 2.5 | 24.23x | 5.62x |
+| text_scan | 36.8 | 1.6 | 2.3 | 1.5 | 10.51x | 1.07x |
+| gc_low_live / closures / list_recursion / sorting / gc_pressure / gc_array_churn | `run_ok=false`（`targets=ocaml,native`） | 186.6 / 18.0 / 22.6 / 34.7 / 30.6 / 149.5 | 288.9 / 4.7 / 7.3 / 11.6 / 25.1 / 145.5 | 137.7 / 1.1 / 8.7 / 29.9 / 7.3 / 114.8 | — | — |
 
 
 口径（读数前先看）：
@@ -311,8 +313,9 @@ wasm 产物由仓库自带的宿主执行（`wasm-host/run.mjs`，Node/V8；与�
   `start_ms` 是程序本体（`_start` 到退出），其余是固定成本。
 - **V8 默认的 wasm 栈约 1 MB**：Node 下 `--stack-size` 会按比例放大这个上限（`sorting` 在
   默认栈 trap，`--stack-size=5000` 跑过），但浏览器没有对应开关，所以基线按默认上限采集。
-  上表八个非尾深递归程序以 `Maximum call stack size exceeded` 收口，JSON 记
-  `"run_ok": false, "skip_reason": "run"`。`wasm-opt` 不改变这一点——优化后这 8 项仍然 trap
+  上表六个非尾深递归程序在 `.bench` 里显式声明 `targets=ocaml,native`，JSON 记
+  `"run_ok": false, "skip_reason": "excluded"`；它们在默认栈上仍以
+  `Maximum call stack size exceeded` 收口。`wasm-opt` 不改变这一点——优化后这 6 项仍然 trap
   （栈深问题，不是性能问题）。这是浏览器路径的实际执行边界，不是测量设施的限制。
 - **RSS 口径**：wasm 先减空 node 进程的固定地板（`meta.node_rss_kb`，JSON `net_rss_kb`），
   减完才是与 OCaml「GC 高水位」、native「栈页 + live 堆」可比的量；wasm 线性内存
