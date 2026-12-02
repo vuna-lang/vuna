@@ -111,6 +111,9 @@ worker 协议是 `--worker i/N`：每个 worker 在同一个队列上**动态领
 已领走，继续试下一个；worker 仍按 case 的全局下标写 `<index>.tsv`，父进程收集顺序不变。
 `--fail-fast` 退回静态 LPT 分片：失败后要为本分片剩余 case 写 skip，动态领号无法安全补齐。
 分片（`--shard i/N`）仍先做分片前的均衡，片内再动态领号。
+长 case（耗时 ≥ 3s）另有并发 token：同时最多 `worker 数 / 4`（至少 1）个长 case 在跑，
+其余 worker 先领后面的轻 case；token 抢不到时最多轮询 30s，之后降级为不持 token 运行，
+避免 worker 崩溃留下的 token 永久卡住整轮。
 耗时表只影响调度、不影响判定；`--shard` 是部分样本，不写回本机耗时表（否则同一 suite
 连跑多片时均衡结果会漂移、union 不再稳定）。用例集合大改后手动重录一次（跑一轮 `--all`，
 把 `.local/test-suite/costs.tsv` 覆盖到 `test/suite/costs.baseline`）。
