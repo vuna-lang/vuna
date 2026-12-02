@@ -32,31 +32,15 @@ export addrOf : List String -> String
 addrOf parts = hashHex (encTop (encList encStr) (addrSchema :: parts))
 
 -- ---------------------------------------------------------------
--- 模块头（header）
+-- 模块头（header）的依赖边
 --
--- import 名单与 fixity 表是 parse 的产物。抽取口径只有 `headerOfSource` 一处。
--- 载荷与模块名无关（名字来自路径），所以同一份字节在不同包/路径下得到同一份头。
+-- import 名单是 parse 的产物。抽取口径只有 `importNamesOfHeader` 一处：闭包扫描走
+-- header-only 解析，加载路径走全量解析，两者都从这里取边。
 --
 -- 隐式导入（Prelude）不进 header：它依赖包上下文，同一份源文件在两个包里应得到不同的
 -- 依赖边。依赖方在算输入摘要时**无条件**并入 `Prelude` 的输入摘要（过近似，
 -- 只多失效不漏失效）。
 -- ---------------------------------------------------------------
-export record FixRow(..) where
-  frOp : String
-  frLevel : Int
-  frAssoc : Int
-
-export record ModHeader(..) where
-  mhName : String
-  mhImports : List String
-  mhFixities : List FixRow
-
--- ---------------------------------------------------------------
--- 从 parse 产物抽出 header
--- ---------------------------------------------------------------
-export fixRowOf : FixityDecl -> FixRow
-fixRowOf f = FixRow f.fixityOp f.fixityLevel f.fixityAssoc
-
 importNameOf : Import -> String
 importNameOf (Import n _ _ _) = n
 
@@ -72,11 +56,7 @@ dedupNames : List String -> List String
 dedupNames [] = []
 dedupNames (x :: rest) = if memName x rest then dedupNames rest else (::) x (dedupNames rest)
 
--- | 模块名 + 显式 import 名单（含 `export module` 合成的 import）+ fixity 表。
--- 隐式导入由调用方在算摘要时并入（见模块头）。
-export headerOfSource : String -> SourceFile -> ModHeader
-headerOfSource name (SourceFile _ imports fixities _ _ reexports _) =
-  ModHeader
-    name
-    (dedupNames (append (map importNameOf imports) (concatMap exportItemDep reexports)))
-    (map fixRowOf fixities)
+-- | 模块头的依赖边：显式 import（含 `export module` 合成的 import）+ 去重。
+export importNamesOfHeader : List Import -> List ExportItem -> List String
+importNamesOfHeader imports reexports =
+  dedupNames (append (map importNameOf imports) (concatMap exportItemDep reexports))

@@ -112,8 +112,8 @@ scanModEff mode pe root p =
                 ErrC _ => []
                 OkC parsedFile =>
                   let
-                    hdr = headerOfSource "" (firstOf parsedFile)
-                  in hdr.mhImports
+                    sf = firstOf parsedFile
+                  in importNamesOfHeader sf.sourceFileImports sf.sourceFileReexports
           pure (ClosureMod pe.peName pe.peKey pe.peEnv name p src key imports "")
 
 -- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。
