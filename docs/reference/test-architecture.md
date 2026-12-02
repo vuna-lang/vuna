@@ -105,11 +105,15 @@ LSP/REPL/包管理器/seed 是 ocaml 宿主的工具链面，不跨目标。
 
 调度：LPT 用于全部 tier（含 e2e；gate 切片 `fast integration`）——父/worker 读耗时表（入库基线
 `test/suite/costs.baseline` + 本机 `.local/test-suite/costs.tsv`，后者按 case id 合并覆盖，
-只保留本次 discovery 仍存在的 case（删掉的 case 不再累积）），
-按成本降序把重 case 放到当前负载最小的 worker；worker 确定性重算同一组 bins，再取自己的 bin。
-全量（空 tier）与 e2e tier 按发现顺序，避免冷隔离长 case 同时开跑。worker 协议是 `--worker i/N`。
-耗时表只影响调度、不影响判定；用例集合大改后手动重录一次（跑一轮 `--all`，把
-`.local/test-suite/costs.tsv` 覆盖到 `test/suite/costs.baseline`）。
+只保留本次 discovery 仍存在的 case（删掉的 case 不再累积）），按成本降序排列。
+worker 协议是 `--worker i/N`：每个 worker 在同一个队列上**动态领号**——从队首向后尝试
+`fsMakeDirExclusive resultsDir/claim-<pos>`，占位成功即领到该 case，失败说明别的 worker
+已领走，继续试下一个；worker 仍按 case 的全局下标写 `<index>.tsv`，父进程收集顺序不变。
+`--fail-fast` 退回静态 LPT 分片：失败后要为本分片剩余 case 写 skip，动态领号无法安全补齐。
+分片（`--shard i/N`）仍先做分片前的均衡，片内再动态领号。
+耗时表只影响调度、不影响判定；`--shard` 是部分样本，不写回本机耗时表（否则同一 suite
+连跑多片时均衡结果会漂移、union 不再稳定）。用例集合大改后手动重录一次（跑一轮 `--all`，
+把 `.local/test-suite/costs.tsv` 覆盖到 `test/suite/costs.baseline`）。
 
 CI 分片是调度之上的一层：`--shard i/N` 先把**选中 case**按同一套耗时权重均分成 N 桶
 （每个 suite 独立分桶），只跑第 i 桶，桶内再按 `--worker` 并行；union 覆盖全部 case。
