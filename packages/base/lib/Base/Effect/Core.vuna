@@ -150,6 +150,12 @@ handleScoped (MkScoped th) = prim_effectSelf th
 export handleSelf : {e : Type} -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (e :: r) a -> b
 handleSelf comp = handleScoped (scope comp)
 
+-- | 直接运行子计算（handler 的 `ret` 恒等时用）：不重装 handler、不应用 `ret`，
+-- 子计算发出的其它效应继续由当前 handler 链解释。动作适配层用 `TestActionOp` 时
+-- `ret` 是恒等，走这条路径可避免在 handler clause 内再嵌套一层 `Effect.Deep`。
+export handleScopedDirect : {a : Type} -> Scoped a -> a
+handleScopedDirect (MkScoped th) = th 0
+
 -- codegen 的 main 钩子引用这个名字；不导出，用户源码拿不到。
 -- | 入口执行：执行任意行（内建族 handler 折叠后行里带 `HostOp`；`Eff []` 的 main 走 `runPure`），
 -- 运行时直接走 thunk。
