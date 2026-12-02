@@ -699,6 +699,7 @@ refineValue refs fuel v =
       VPi _ _ _ _ _ => v
       VLam _ _ _ => v
       VInt _ => v
+      VNat _ => v
       VStr _ => v
       VBool _ => v
       VFloat _ => v

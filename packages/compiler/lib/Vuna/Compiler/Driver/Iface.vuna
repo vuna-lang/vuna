@@ -276,7 +276,7 @@ mergeDefLocsFrom (Just old) mi =
 -- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
 -- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
 ifaceHashVersion : String
-ifaceHashVersion = "vuna-iface-hash 15 (drop source decls)"
+ifaceHashVersion = "vuna-iface-hash 16 (canonical Nat literal)"
 
 -- ---------------------------------------------------------------
 -- 哈希：接口哈希必须比 `strHash`（10 bit）强得多

@@ -1,0 +1,34 @@
+-- canonical Nat 字面量值：`natValueMaybe` 不再物化 `Succ` 链，也不再有构造子上限；
+-- 大整数与 max_int 量级都能直接往返。
+import Base
+import Vuna.Compiler.Core.Eval
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case filter (\p => not (secondOf p)) results of
+    [] => pure ""
+    bad =>
+      do
+        _ <- consolePrint ("nat literal value failed: " ++ join "; " (map firstOf bad) ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+results : List (Pair String Bool)
+results =
+  [
+    Pair "roundtrip-1024" (roundtrip 1024),
+    Pair "roundtrip-100000" (roundtrip 100000),
+    Pair "roundtrip-max-int" (roundtrip 4611686018427387903)
+  ]
+
+roundtrip : Int -> Bool
+roundtrip n =
+  case natValueMaybe n of
+    Just v =>
+      case natValueToInt v of
+        Just m => m == n
+        Nothing => False
+    Nothing => False

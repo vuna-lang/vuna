@@ -1,0 +1,5 @@
+-- interp 的大 Nat 结果：不再按 `Succ` 链物化，也没有 65536 的构造子上限。
+import Base.Data.Nat as Nat
+
+main : Nat
+main = Nat.fromIntClamp 100000

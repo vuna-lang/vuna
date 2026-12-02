@@ -79,7 +79,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | `IrRt sym` | 运行时符号引用 | `sym : IrRtSym`（`Ir.Sym` 的闭合集：契约符号 `RtC` / 机器符号 `RtM`）；目标文本由后端映射（不记依赖） |
 | `IrRtApp sym args` | 运行时符号的饱和应用 | 符号 + 实参；OCaml 运算符模板在后端；arity 由 `irInlineArity` 定 |
 | `IrCast from to ir` | 表现层转换 | 表示改变、运行时不产生操作；`from` / `to` 是可选运行时类型（未知时 `Nothing`），后端渲染成自己的转换形式 |
-| `IrInt` / `IrStr` / `IrBool` / `IrFloatLit` | 字面量 | `IrInt` 也承载折叠后的 Nat 字面量；`IrStr` 未转义 |
+| `IrInt` / `IrStr` / `IrBool` / `IrFloatLit` | 字面量 | `IrInt` 也承载 canonical Nat 字面量与折叠后的开放链；`IrStr` 未转义 |
 | `IrLet binders e body` | `let` | unboxed case 降级用；binder 表是完整 telescope（含擦除占位） |
 | `IrLam binders resultTy body` | lambda 链 | 擦除 binder 占位不渲染；无运行时 binder 时退化成体；`resultTy` 是体的运行时类型（未知时 `Nothing`） |
 | `IrApp ty f a` | 应用 | `ty` 是函数类型与结果类型（`Pair`；未知时 `Nothing`）；擦除实参已丢弃 |
@@ -281,7 +281,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
 | --- | --- |
 | 只有运行时定义进 IR；类型级定义 / axiom 分区 | Lowering（复用 Core 侧分区与擦除检查） |
 | 擦除（binder / 实参 / 分支 binder）、de Bruijn 槽位占位 | Lowering |
-| Nat 链折叠、Nat case 降级 | Lowering（`IrInt` / `IrNatCase`） |
+| Nat 字面量 / 开放链折叠、Nat case 降级 | Lowering（`IrInt` / `IrNatCase`） |
 | record 表示 / 构造 / 投影 / 更新 / pattern | Lowering（决策） + 后端（record 语法文本） |
 | 构造子实参对齐、不透明 cast | Lowering |
 | 内建饱和内联、`++` 链展平 | Lowering 判定（`IrRtApp` / `IrConcatMany`），模板文本在后端 |

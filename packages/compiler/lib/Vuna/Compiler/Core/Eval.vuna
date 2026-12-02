@@ -11,6 +11,7 @@ module Vuna.Compiler.Core.Eval where
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
+import Vuna.Compiler.Core.Nat
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Obs
 
@@ -49,8 +50,8 @@ evalFuel fuel env t =
       TPi name implicit rig dom cod => VPi name implicit rig (evalFuel (fuel - 1) env dom) (Closure env cod)
       TLam name rig _ _ body => VLam name rig (Closure env body)
       TApp f a _rig => applyValueFuel (fuel - 1) (evalFuel (fuel - 1) env f) (evalFuel (fuel - 1) env a)
-      TCon c args => VCon c (evalArgTermsFuel (fuel - 1) env args)
-      TMk c args => VCon c (evalArgTermsFuel (fuel - 1) env args)
+      TCon c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
+      TMk c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
       -- R4：record 类型应用按 `TGlobal name` 的应用脊求值（与 TApp 链归一）。
       TRecord name args => VNeutral (NGlobal name (evalArgTermsFuel (fuel - 1) env args))
       TCase scrut alts => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env scrut) (evalAlts env alts)
@@ -58,6 +59,7 @@ evalFuel fuel env t =
       -- R3：记录更新原语的语义 = 单分支 case。
       TRecUpd base c tele _idxs body => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env base) [evalAlt env (CaseAlt c (bindersOfPairs tele) body)]
       TInt n => VInt n
+      TNat n => VNat (natClamp n)
       TStr s => VStr s
       -- 字面量文本只在这里解析一次；此后算术 / 比较都在 double 上做。
       TFloat raw => VFloat (floatOfRaw raw)
@@ -85,6 +87,23 @@ evalArgTermsFuel fuel env args =
       [] => []
       (a, rig) :: rest => evalFuel evalFuelMax env a :: evalArgTermsFuel (fuel - 1) env rest
 
+-- 构造子应用的规范值：canonical Nat 的 `Zero` / `Succ` 折成 `VNat`；其它构造子仍是 `VCon`。
+evalConValue : String -> List Value -> Value
+evalConValue c args =
+  if c == natZeroCtor then
+    case args of
+      [] => VNat 0
+      _ => VCon c args
+  else if c == natSuccCtor then
+    case args of
+      [a] =>
+        case a of
+          VNat n => VNat (natSatAdd n 1)
+          _ => VCon c args
+      _ => VCon c args
+  else
+    VCon c args
+
 -- case 求值：命中构造子则把该构造子的实参绑进分支闭包，否则卡住。
 -- 构造子实参按「最近绑定在前」入环境（与 ctxBind 的 de Bruijn 约定一致）。
 export evalCase : Value -> List VCaseAlt -> Value
@@ -97,18 +116,29 @@ evalCaseFuel fuel scrut alts =
   else
     case scrut of
       VCon c args => applyCaseAltFuel (fuel - 1) c args alts
-      _ => VCase scrut alts
+      _ =>
+        case natCtorOf (natView scrut) of
+          Just (c, args) => applyCaseAltScrutFuel (fuel - 1) scrut c args alts
+          Nothing => VCase scrut alts
 
 export applyCaseAlt : String -> List Value -> List VCaseAlt -> Value
 applyCaseAlt c args alts = applyCaseAltFuel (length alts + 1) c args alts
 
 applyCaseAltFuel : Int -> String -> List Value -> List VCaseAlt -> Value
-applyCaseAltFuel fuel c args alts =
+applyCaseAltFuel fuel c args alts = applyCaseAltScrutFuel fuel (VCon c args) c args alts
+
+applyCaseAltScrut : Value -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAltScrut scrut c args alts = applyCaseAltScrutFuel (length alts + 1) scrut c args alts
+
+-- 保留 scrutinee 原值：Nat canonical 值的兜底 binder 必须绑定 `VNat n`，不能重建成
+-- 非规范的 `VCon Succ [VNat (n-1)]`。
+applyCaseAltScrutFuel : Int -> Value -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAltScrutFuel fuel scrut c args alts =
   if fuel <= 0 then
     VType levelZero
   else
     case alts of
-      [] => VCase (VCon c args) []
+      [] => VCase scrut []
       alt :: rest =>
         if alt.vCaseAltName == c then
           case alt.vCaseAltClosure of
@@ -117,9 +147,9 @@ applyCaseAltFuel fuel c args alts =
           case alt.vCaseAltClosure of
             -- 兜底分支（源码里写的是变量/通配，精化后名字为空串）。变量兜底带一个 binder，
             -- 要把 scrutinee 压进环境；通配兜底无 binder。
-            Closure env body => evalFuel evalFuelMax (catchAllEnv alt (VCon c args) env) body
+            Closure env body => evalFuel evalFuelMax (catchAllEnv alt scrut env) body
         else
-          applyCaseAltFuel (fuel - 1) c args rest
+          applyCaseAltScrutFuel (fuel - 1) scrut c args rest
 
 export catchAllEnv : VCaseAlt -> Value -> List Value -> List Value
 catchAllEnv alt scrut env =
@@ -147,17 +177,33 @@ applyValueFuel fuel f a =
       VLam name rig (Closure env body) => evalFuel (fuel - 1) (a :: env) body
       -- 表现层 cast 在求值期是恒等：直接消去，不能留成中性应用——否则
       -- `(prim_erase h) k` 会累积成两个实参的中性项，OpIdentity 再也归约不到。
-      VNeutral (NGlobal g []) => if g == primEraseName then a else VNeutral (spineAppend (NGlobal g []) a)
+      VNeutral (NGlobal g []) =>
+        if g == primEraseName then
+          a
+        else if g == natSuccCtor then
+          case a of
+            VNat n => VNat (natSatAdd n 1)
+            _ => VNeutral (spineAppend (NGlobal g []) a)
+        else
+          VNeutral (spineAppend (NGlobal g []) a)
       VNeutral (NGlobal g [x]) => if g == primEraseName then applyValueFuel (fuel - 1) x a else VNeutral (spineAppend (NGlobal g [x]) a)
       VNeutral n => VNeutral (spineAppend n a)
       VMeta m sp => VMeta m (append sp [a])
       VType _ => VApp f a
       VPi _ _ _ _ _ => VApp f a
       VApp _ _ => VApp f a
+      VCon c [] =>
+        if c == natSuccCtor then
+          case a of
+            VNat n => VNat (natSatAdd n 1)
+            _ => VApp f a
+        else
+          VApp f a
       VCon _ _ => VApp f a
       VCase _ _ => VApp f a
       VProj _ _ _ _ _ => VApp f a
       VInt _ => VApp f a
+      VNat _ => VApp f a
       VStr _ => VApp f a
       VBool _ => VApp f a
       VIf _ _ _ => VApp f a
@@ -202,7 +248,13 @@ force defs sols fuel v =
             case alts of
               [] => VCase s2 []
               _ => force defs sols (fuel - 1) (applyCaseAlt c args alts)
-          _ => VCase s2 alts
+          _ =>
+            case natCtorOf (natView s2) of
+              Just (c, args) =>
+                case alts of
+                  [] => VCase s2 []
+                  _ => force defs sols (fuel - 1) (applyCaseAltScrut s2 c args alts)
+              Nothing => VCase s2 alts
       VApp f a =>
         let
           f2 = force defs sols (fuel - 1) f
@@ -213,10 +265,18 @@ force defs sols fuel v =
           VType _ => VApp f2 a
           VPi _ _ _ _ _ => VApp f2 a
           VApp _ _ => VApp f2 a
+          VCon c [] =>
+            if c == natSuccCtor then
+              case a of
+                VNat n => force defs sols (fuel - 1) (VNat (natSatAdd n 1))
+                _ => VApp f2 a
+            else
+              VApp f2 a
           VCon _ _ => VApp f2 a
           VCase _ _ => VApp f2 a
           VProj _ _ _ _ _ => VApp f2 a
           VInt _ => VApp f2 a
+          VNat _ => VApp f2 a
           VStr _ => VApp f2 a
           VBool _ => VApp f2 a
           VIf _ _ _ => VApp f2 a
@@ -239,6 +299,7 @@ force defs sols fuel v =
       VLam _ _ _ => v
       VCon _ _ => v
       VInt _ => v
+      VNat _ => v
       VStr _ => v
       VBool _ => v
       VIf _ _ _ => v
@@ -249,8 +310,8 @@ export asInt : Value -> Maybe Int
 asInt (VInt n) = Just n
 asInt _ = Nothing
 
--- Nat 在核心里的表示仍是归纳构造子链（类型层要能归纳/合一）；只有 codegen 把它降成
--- OCaml int。interp 的 Nat 原语把链折成 Int 计算、再重建链，因此与产物语义一致。
+-- 闭合 Nat 值是 `VNat`（`Zero` / `Succ` 是构造子视图）；Nat 原语在整数上计算并回到
+-- `VNat`，因此与 codegen 的 OCaml int 语义一致。
 natMax : Int
 natMax = 4611686018427387903
 
@@ -266,24 +327,15 @@ natSatMul a b = if a <= 0 || b <= 0 then 0 else if a > natMax / b then natMax el
 natTruncSub : Int -> Int -> Int
 natTruncSub a b = if a <= b then 0 else a - b
 
-natValueGo : Int -> Value -> Value
-natValueGo n acc = if n <= 0 then acc else natValueGo (n - 1) (VCon natSuccCtor [acc])
-
 export natValue : Int -> Value
-natValue n = natValueGo (natClamp n) (VCon natZeroCtor [])
+natValue n = VNat (natClamp n)
 
--- | interp 物化 `Nat` 构造子链的规模上限。`Nat` 在 Core 里是 `Zero`/`Succ` 链，
--- 算术本身在 `Int` 上折叠，只有结果值需要建链；超过上限就不归约（`Nothing`），
--- 让 `main` 报 "does not reduce to a value"，而不是为一个大整数分配上亿个构造子。
-export natChainLimit : Int
-natChainLimit = 65536
-
--- | 建链前先过上限；超限返回 `Nothing`（不归约），与除零的处理同口径。
 export natValueMaybe : Int -> Maybe Value
-natValueMaybe n = if natClamp n > natChainLimit then Nothing else Just (natValue (natClamp n))
+natValueMaybe n = Just (VNat (natClamp n))
 
 export natValueToInt : Value -> Maybe Int
 natValueToInt (VInt n) = Just n
+natValueToInt (VNat n) = Just n
 natValueToInt (VCon c args) = natCtorInt c args
 natValueToInt _ = Nothing
 
@@ -559,6 +611,10 @@ genericCmp (VBool x) b =
   case b of
     VBool y => Just (if x == y then 0 else if x then 1 else 0 - 1)
     _ => Nothing
+genericCmp (VNat x) b =
+  case b of
+    VNat y => Just (cmpInt x y)
+    _ => Nothing
 genericCmp _ b = Nothing
 
 export cmpInt : Int -> Int -> Int
@@ -601,6 +657,10 @@ valueEqFuel fuel a b =
       VInt x =>
         case b of
           VInt y => Just (x == y)
+          _ => Just False
+      VNat x =>
+        case b of
+          VNat y => Just (x == y)
           _ => Just False
       VStr x =>
         case b of
@@ -955,9 +1015,8 @@ normalizeFuel fuel defs sols evalFuel v =
   else
     case force defs sols evalFuel v of
       VNeutral n => normalizeNeutralFuel (fuel - 1) defs sols evalFuel n
-      -- 构造子字段必须继续正规化：Nat 的结构递归结果形如 `Succ (f ...)`，
-      -- 而 `natToInt` / `strFromInt` / 展示都要求完整构造子链。
-      VCon c args => VCon c (map (normalizeFuel (fuel - 1) defs sols evalFuel) args)
+      -- 构造子字段继续正规化；canonical Nat 的 `Succ` 在字段折成 `VNat` 后回到字面量。
+      VCon c args => evalConValue c (map (normalizeFuel (fuel - 1) defs sols evalFuel) args)
       VApp f a => VApp (normalizeFuel (fuel - 1) defs sols evalFuel f) (normalizeFuel (fuel - 1) defs sols evalFuel a)
       VIf c th el => normalizeIfFuel (fuel - 1) defs sols evalFuel c th el
       VCase scrut alts => normalizeCaseFuel (fuel - 1) defs sols evalFuel scrut alts
@@ -967,6 +1026,7 @@ normalizeFuel fuel defs sols evalFuel v =
       other@(VLam _ _ _) => other
       other@(VMeta _ _) => other
       other@(VInt _) => other
+      other@(VNat _) => other
       other@(VStr _) => other
       other@(VBool _) => other
       other@(VFloat _) => other
@@ -982,7 +1042,10 @@ normalizeCaseFuel fuel defs sols evalFuel scrut alts =
   else
     case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) scrut of
       VCon c args => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyCaseAlt c args alts)
-      s2 => VCase s2 alts
+      s2 =>
+        case natCtorOf (natView s2) of
+          Just (c, args) => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyCaseAltScrut s2 c args alts)
+          Nothing => VCase s2 alts
 
 -- | R3：投影正规化：base 规约到构造子后取字段并继续正规化；否则保持卡住。
 normalizeProjFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
@@ -1059,6 +1122,7 @@ quoteFuel fuel depth v =
       VCase scrut alts => TCase (quoteFuel (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuel (fuel - 1) depth alt) alts)
       VProj base c tele i fi => TProj (quoteFuel (fuel - 1) depth base) c tele i fi
       VInt n => TInt n
+      VNat n => TNat n
       VStr s => TStr s
       VFloat x => TFloat (showFloatOf x)
       VBool b => TBool b
@@ -1198,6 +1262,7 @@ showValueAt depth v =
       case natCtorInt c args of
         Just n => strFromInt n
         Nothing => showTerm (quote depth v)
+    VNat n => strFromInt n
     VPi _ _ _ _ _ => showTerm (quote depth v)
     VLam _ _ _ => showTerm (quote depth v)
     VApp _ _ => showTerm (quote depth v)

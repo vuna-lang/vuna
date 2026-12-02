@@ -277,6 +277,7 @@ annotTyOfFuel fuel dflt env binders t =
       TCon c args => annotConTy (fuel - 1) dflt env c args
       TMk c args => annotConTy (fuel - 1) dflt env c args
       TInt _ => Just IrTyInt
+      TNat _ => Just IrTyInt
       TStr _ => Just IrTyStr
       TBool _ => Just IrTyBool
       TFloat _ => Just IrTyFloat

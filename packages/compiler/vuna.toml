@@ -15,6 +15,7 @@ modules = [
   "Vuna.Compiler.Core.Canonical",
   "Vuna.Compiler.Core.Conv",
   "Vuna.Compiler.Core.Eval",
+  "Vuna.Compiler.Core.Nat",
   "Vuna.Compiler.Core.Term",
   "Vuna.Compiler.Driver.Cache",
   "Vuna.Compiler.Driver.Compile",

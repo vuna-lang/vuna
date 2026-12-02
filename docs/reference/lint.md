@@ -286,8 +286,8 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   改写文本是按 `Succ` 层数的十进制字面量（`0` / `1` / `2` …），只报最外层。
 - **不触发**：开放链 `Succ n` / `Succ (f x)`；带模块前缀的名字（`Nat.Zero`）；裸 `Succ`
   （值传递 / 部分应用）；注释（AST 遍历看不到）；模板插值洞。
-- **为什么等价**：期望类型是 Nat 时字面量精化成同一个 `natLitTerm` 链
-  （`Elab/Term/Impl`）；类型层字面量本来就是语言特性（`Vec 3 a`）。模式里的 Nat 字面量在
+- **为什么等价**：期望类型是 Nat 时字面量精化成 canonical `TNat`（`Elab/Term/Impl`），
+  与 `Zero` / `Succ` 视图定义性相等；类型层字面量本来就是语言特性（`Vec 3 a`）。模式里的 Nat 字面量在
   模式解析阶段展开成 `Zero` / `Succ` 构造子模式，与手写链落同一个模式矩阵，穷尽性、
   可达性与匹配顺序都不变（见 [type-system.md](type-system.md)）。
 - **可修复判据**：链单行；被替换行无 `--` / `{-` / tab / CR；切片走字节偏移并用末 token

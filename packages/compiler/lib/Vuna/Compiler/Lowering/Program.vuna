@@ -5,7 +5,7 @@ module Vuna.Compiler.Lowering.Program where
 -- 这里集中全部**决策**，后端只渲染文本：
 --   * 擦除：擦除 binder 占位、擦除实参丢弃、擦除分支 binder；
 --   * 表示：record 字段表、构造子实参对齐与不透明 cast、去装箱族、类型参数槽、
---     Nat 字面量折回（`Core.natChainValue`）与 Nat case 降级；
+--     Nat 字面量（`TNat` → `IrInt`）与 Nat case 降级；开放链仍经 `Core.natChainValue`；
 --   * 形态判定：内建饱和内联、`++` 链展平、case 分支 binder 形状、unboxed case 降级；
 --   * 入口分类（动作 / 值）、展示函数、动作行的宿主 handler 序列。
 --
@@ -87,6 +87,7 @@ lowerTermFuel fuel env st binders t =
           Nothing => icInternal "unbound runtime variable"
       TGlobal name => Vuna.Compiler.Base.Common.bind (lowerGlobalRef env name) (\ir => OkC (ir, st))
       TInt n => OkC (IrInt n, st)
+      TNat n => OkC (IrInt n, st)
       TStr s => OkC (IrStr s, st)
       TFloat raw => OkC (IrFloatLit raw, st)
       TBool b => OkC (IrBool b, st)
@@ -1295,6 +1296,7 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
                 TProj _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TRecUpd _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TInt _ => icInternal "record update body is not a constructor application"
+                TNat _ => icInternal "record update body is not a constructor application"
                 TStr _ => icInternal "record update body is not a constructor application"
                 TBool _ => icInternal "record update body is not a constructor application"
                 TIf _ _ _ => icInternal "record update body is not a constructor application"
