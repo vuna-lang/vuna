@@ -55,9 +55,10 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 2. **seed rotation 后 stage1 == stage2**（文件集逐字节一致，fixed point）；
 3. **`seed-ocaml/` 只含编译器入口闭包**（`packages/compiler/app/Main.vuna` 的 import 闭包，
    含它依赖的 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml` 模块；native/wasm 后端插件不在 seed）；
-4. **工具链不进 TCB**：整个 `packages/cli/` 永不进入 seed 闭包（fmt/lint/repl/doc/test/Index/LSP/
+4. **native seed 同样受 TCB 约束**：`seed-native/` 只含 compiler 入口闭包，`checks.seed-native-selfhost` 守 stage1 == stage2；工具链不进 TCB。
+5. **工具链不进 TCB**：整个 `packages/cli/` 永不进入 seed 闭包（fmt/lint/repl/doc/test/Index/LSP/
    obs/package manager 等都在 `packages/cli/lib/`）；黑名单与断言见 `nix/seed/forbidden.txt`；
-5. **动作入口与宿主层**：唯一动作类型是 `Eff r a`；用户面入口是 `main : Eff r a`（行里的内建宿主标签由
+6. **动作入口与宿主层**：唯一动作类型是 `Eff r a`；用户面入口是 `main : Eff r a`（行里的内建宿主标签由
    entry 预装 handler；自定义效应必须在入口前 handle 成 `Nil`，未处理效应是类型错误）。
    执行入口两个：`Base.Effect.Core.runPure : Eff [] a -> a`（纯动作）与不导出的 `runMain`
    （entry 折完 handler、行里带 `HostOp` 的动作）。
@@ -75,14 +76,14 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    之外用 `runHost` / `hostSync` / 宿主原语就地关闭宿主行（宿主探测要补成正常效应族，如
    `Base.Effect.Tty`）；`checks.eff-boundary` 两项基线都为 0
    （`nix/checks/data/eff-boundary.allowlist` 为空），无例外；tracing 走隐藏 runtime 原语。
-6. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除
+7. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除
    codegen，`vuna check .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
-7. 编译器自检通过：`vuna check .` 必须能检查自身源码（`checks.vuna-typecheck`）。
-8. **包内层方向**：`packages/compiler/` 的层依赖由 `packages/compiler/vuna.toml` 的 `[layers]` 声明、由 loader
+8. 编译器自检通过：`vuna check .` 必须能检查自身源码（`checks.vuna-typecheck`）。
+9. **包内层方向**：`packages/compiler/` 的层依赖由 `packages/compiler/vuna.toml` 的 `[layers]` 声明、由 loader
    在 import 时强制（越层报 `LD_LayerViolation`，语义见
    [packages.md](docs/reference/packages.md)「层约束」）；`checks.ir-boundary` 只保留
    「必须 import 某模块」的正向断言与 IR 形状断言。
-9. **闭合集合用闭合类型**：符号集 / 码集 / 规则集这类**闭合清单**必须是 enum（需要遍历时
+10. **闭合集合用闭合类型**：符号集 / 码集 / 规则集这类**闭合清单**必须是 enum（需要遍历时
    `deriving (Enumerate)`），消费点按构造子穷尽匹配；名字文本只作为显式 ABI / 展示映射保留在
    该 enum 旁边。禁止用「字符串键 + 手写清单 + check 期一致性门禁」维持集合完整：新增成员
    漏接必须**编译失败**。跨包共享的集合放在能同时被上下游引用的最低层（`compiler-base`），
@@ -145,7 +146,8 @@ nix run .#vuna-run-tests -- --area compiler-frontend --tier fast # 只跑一个 
 nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
 nix build .#vuna-ocaml-compiler --out-link result-compiler  # 构建用编译器（宿主 ocaml）
-sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 仅当需要轮换 seed；上面那条先跑过
+sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 仅当需要轮换 ocaml seed；上面那条先跑过
+sh nix/seed/rotate-native.sh ./result-compiler/bin/vuna-compiler  # 轮换 seed-native（需要带 native 插件的编译器）
 nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
 nix run .#ci -- pr                        # push / PR 的最小门禁（fmt + lint + 自检）
