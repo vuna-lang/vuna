@@ -436,18 +436,20 @@ span 总和 native **61.5 s** / OCaml **18.4 s** ⇒ **3.35×**（wall 36.2 s / 
 | `vuna.parse.lex`（1176 次） | 2055 ms | 466 ms | **4.41** |
 | `vuna.resolve.warn`（304 次） | 1765 → **793 ms** | 452 ms | 3.91 |
 
-两点读数结论：
+读数结论：
 
-1. **差距是均匀的**（2.4–5.2×），说明大头是 native lowering 的普遍常数，不是某一段算法坏掉；
-   唯一在阶段表里直接显形的算法问题已经处置（`vuna.resolve.warn`：`visibleFixityOps` 原来
-   对每个 import 各做一次闭包 DFS，改成对 import 集合一次 DFS，1765 → 793 ms）。
-2. **解析的比值明显高于平均**（词法 4.41×、语法 5.22×）。生成码里能看到两处原因：
-   - 游标 `Chars` 每消费**一个字符**就分配两次：`advanceChar` 造一个 `Pos`（4 字段，落在
-     64 B 类，且分配点还要清 3 个尾部槽），`charsStep` 再造一个 `Chars`；再加上
-     `rt_add` / `advanceChar` / `str_at` 三次调用。OCaml 那边这两步是一次 bump 分配、
-     flambda 还会把 `advanceChar` 整个内联掉；
-   - lowering 把每个中间值都落到栈槽（`charsPeek` 只读两个字段 + 转一次叶子调用，就用掉 48 B
-     帧、4 次 spill + 4 次重载），所以「小函数」在 native 上的常数远大于 OCaml。
+1. **差距是均匀的**（2.4–3.7×；表里两行 parse 是旧读数，见下面第 3 条），说明大头是 native
+   lowering 的普遍常数，不是某一段算法坏掉。阶段表里直接显形的算法问题都已处置
+   （`resolve.warn` 的 fixity 闭包、SCT 闭包查表、词法游标分配）。
+2. **`elab.term` 没有「少数巨型定义」**：把逐定义 span 的 label（定义名）打出来聚合，
+   `check packages/compiler` 是 14450 个定义、7.1 s；Top-1 1.7%、Top-10 7.9%、
+   Top-100 22.4%。少数 30–130 ms 的「巨型定义」全部是 **GC 暂停落在当时打开的 span 上**：
+   同一个二进制把 `VUNA_NATIVE_GC_MIN` 改成 64 MiB 后，这批名字整批换掉
+   （`mapEdges` / `findCtorByShort` → `decTerm` / `lowerTermsFuel`），总和不变；OCaml trace
+   里同名定义只有 0.1–2 ms。逐定义精化因此没有可定点优化的热点，只能压 lowering 常数。
+3. **表里 parse 的比值（4.41× / 5.22×）被重复扫描抬高了**：空 store 的 `check <pkg>` 会为
+   每个依赖包各做一次闭包扫描，而扫描为了拿 import 边对**每个模块**做完整 lex + parse。
+   1176 次 lex 里 662 次是这种重复扫描（唯一文件只有 216 个）。
 
 **试过又撤掉**：调大内联器预算（`Inline.vuna` 的 `inlineSize` 16→32 / `inlineBudget`
 400→4000）。二进制 +16~23%，`check packages/compiler` 的墙钟 -1~3%（在负载噪声内），
@@ -478,10 +480,24 @@ span 总和 native **61.5 s** / OCaml **18.4 s** ⇒ **3.35×**（wall 36.2 s / 
 收敛判据必须保持「pair 数不再长 && a ⊆ b」这条扁平版的口径：换成「图总数不变」会多跑几轮、
 把幂等但没有严格边的图也并进闭包，`Ignore.matchSegments` 这种程序会被误判为不终止。
 
+**已处置（闭包扫描复用）**：`checkPackage` 现在只做一次「整根原始扫描」，把结果
+（未补 Prelude 边、未分配地址的 `ClosureMod` 列表）传给依赖包的递归检查；每个上下文按自己的
+roots 过滤再做纯投影（Prelude 边 + 接口地址）。依赖闭包的 roots 是根包 roots 的子集，
+per-root 的 `pkgKey` / `pkgEnv` 与上下文无关，所以过滤结果与逐上下文重扫等价。
+
+读数（同一输入空 store）：
+
+- OCaml trace 的 `vuna.parse.lex` 事件 **1176 → 514** 次；`p/core` 对象内容与改动前逐字节一致
+  （编译器 tag 变了只改 iface 地址与文件名，不改精化结果）。
+- `check packages/compiler`（native，同机交替四轮，取负载稳定后的两轮）：墙钟
+  **33.1–33.2 s → 31.0–31.1 s（约 -6.4%）**、CPU **51.3–51.4 s → 47.8–47.9 s（-6.9%）**、
+  GC 累计 5.52–5.57 s → 5.16–5.20 s、maxrss 1007 → 929 MB。
+
 剩下的候选（按「比值 × 绝对值」排）：
 
-1. **`vuna.elab.term`（6.1 s / 14594 个定义）**：类型推断本体，改动面最大；
-2. **`vuna.parse.syntax`（2.7 s，5.22×）**：比值仍是全场最高，游标侧的分配已经处理掉，
-   剩下的要看 token/AST 的构造与遍历；
-3. **lowering 的普遍常数**（3.35× 的来源）：中间值全落栈、小函数不内联；要先解决内联的
-   「实参必须可重复求值」限制，属于 codegen 结构改动。
+1. **lowering 的普遍常数**（2.4–3.7× 的来源）：中间值全落栈、小函数不内联；要先解决内联的
+   「实参必须可重复求值」限制，属于 codegen 结构改动；
+2. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：`Check` 组合与中间闭包
+   是主要分配源，压分配同时降 mutator 与 GC；
+3. **codegen lowering 3.4 s**（`unit` 2.1 + `prepare` 0.7 + `env` 0.6）：与前端同一条 lowering
+   常数问题，单列是因为它有自己的 IR 校验/生成链。
