@@ -33,13 +33,13 @@ let v_relUnder = (fun (base : string) (dir : string) -> (if (base = dir) then ""
 
 # 114 "Vuna/Compiler/Base/Ignore.vuna"
 let rec v_loadChain = (fun (dtb_u_u85 : string) (dtb_u_u88 : string B_dData_dList.t_List) (dtb_u_u89 : string) (dtb_u_u90 : t_IgnoreContext) -> (match dtb_u_u88 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u91, dtb_u_u92) -> (if (((B_dTrait_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u018fc178ff3df1b4_uString)) dtb_u_u92) B_dData_dList.C_List_Nil) then (let dtb_u_u94 = dtb_u_u90 in (Obj.repr ((fun (dtb_u_u95 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u94)))) else (Obj.repr ((fun (dtb_u_u100 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u103 = (((((v_loadIgnoreFile_u_udirect dtb_u_u85) dtb_u_u91) ((v_relUnder dtb_u_u89) dtb_u_u91)) dtb_u_u90) dtb_u_u100) in ((Obj.magic ((((v_loadChain dtb_u_u85) dtb_u_u92) dtb_u_u89) dtb_u_u103)) dtb_u_u100))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u91, dtb_u_u92) -> (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) dtb_u_u92) B_dData_dList.C_List_Nil) then (let dtb_u_u94 = dtb_u_u90 in (Obj.repr ((fun (dtb_u_u95 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u94)))) else (Obj.repr ((fun (dtb_u_u100 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u103 = (((((v_loadIgnoreFile_u_udirect dtb_u_u85) dtb_u_u91) ((v_relUnder dtb_u_u89) dtb_u_u91)) dtb_u_u90) dtb_u_u100) in ((Obj.magic ((((v_loadChain dtb_u_u85) dtb_u_u92) dtb_u_u89) dtb_u_u103)) dtb_u_u100))))))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u105 = dtb_u_u90 in (Obj.repr ((fun (dtb_u_u106 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u105))))
   | _ -> failwith "DT: impossible branch"
 ))
 # 114 "Vuna/Compiler/Base/Ignore.vuna"
 and v_loadChain_u_udirect = (fun (nFs : string) (mc0 : string B_dData_dList.t_List) (mc1 : string) (mc2 : t_IgnoreContext) _u_ueffTok -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u91, dtb_u_u92) -> (if (((B_dTrait_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u018fc178ff3df1b4_uString)) dtb_u_u92) B_dData_dList.C_List_Nil) then (let dtb_u_u94 = mc2 in dtb_u_u94) else (let dtb_u_u103 = (((((v_loadIgnoreFile_u_udirect nFs) dtb_u_u91) ((v_relUnder mc1) dtb_u_u91)) mc2) _u_ueffTok) in ((Obj.magic ((((v_loadChain nFs) dtb_u_u92) mc1) dtb_u_u103)) _u_ueffTok)))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u91, dtb_u_u92) -> (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) dtb_u_u92) B_dData_dList.C_List_Nil) then (let dtb_u_u94 = mc2 in dtb_u_u94) else (let dtb_u_u103 = (((((v_loadIgnoreFile_u_udirect nFs) dtb_u_u91) ((v_relUnder mc1) dtb_u_u91)) mc2) _u_ueffTok) in ((Obj.magic ((((v_loadChain nFs) dtb_u_u92) mc1) dtb_u_u103)) _u_ueffTok)))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u105 = mc2 in dtb_u_u105)
   | _ -> failwith "DT: impossible branch"
 ))

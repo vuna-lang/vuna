@@ -411,7 +411,7 @@ let v_cmpInt = (fun (a : int) (b : int) -> (if (a = b) then 0 else (if (a < b) t
 # 550 "Vuna/Compiler/Core/Eval.vuna"
 let v_genericCmp = (fun (mc0 : Core_dTerm.t_Value) (mc1 : Core_dTerm.t_Value) -> (match mc0 with
   | Core_dTerm.C_Value_VBool (dtb__97) -> (match mc1 with
-  | Core_dTerm.C_Value_VBool (dtb__98) -> (B_dData_dMaybe.C_Maybe_Just ((if (((B_dTrait_dEq.v__x61__x61_ B_dTrait_dEq.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__97) dtb__98) then 0 else (if dtb__97 then 1 else (0 - 1)))))
+  | Core_dTerm.C_Value_VBool (dtb__98) -> (B_dData_dMaybe.C_Maybe_Just ((if (((B_dClass_dEq.v__x61__x61_ B_dClass_dEq.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__97) dtb__98) then 0 else (if dtb__97 then 1 else (0 - 1)))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | Core_dTerm.C_Value_VStr (dtb__99) -> (match mc1 with
@@ -487,7 +487,7 @@ let rec v_valueEqFuel = (fun (fuel : int) (a : Core_dTerm.t_Value) (b : Core_dTe
   | _ -> (B_dData_dMaybe.C_Maybe_Just (false))
 )
   | Core_dTerm.C_Value_VBool (dtb__125) -> (match b with
-  | Core_dTerm.C_Value_VBool (dtb__126) -> (B_dData_dMaybe.C_Maybe_Just ((((B_dTrait_dEq.v__x61__x61_ B_dTrait_dEq.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__125) dtb__126)))
+  | Core_dTerm.C_Value_VBool (dtb__126) -> (B_dData_dMaybe.C_Maybe_Just ((((B_dClass_dEq.v__x61__x61_ B_dClass_dEq.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__125) dtb__126)))
   | _ -> (B_dData_dMaybe.C_Maybe_Just (false))
 )
   | Core_dTerm.C_Value_VCon (dtb__127, dtb__128) -> (match b with
@@ -1232,7 +1232,7 @@ let v_normalizeNeutral = (fun (a1 : (string, Core_dTerm.t_Term) B_dContainer_dHa
 let v_normalizeIf = (fun (a1 : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (a2 : Core_dTerm.t_Sols) (a3 : int) (a4 : Core_dTerm.t_Value) (a5 : Core_dTerm.t_Value) (a6 : Core_dTerm.t_Value) -> (((((((v_normalizeIfFuel a3) a1) a2) a3) a4) a5) a6))
 
 # 1246 "Vuna/Compiler/Core/Eval.vuna"
-let v_tblSolved = (fun (sols : (int, Core_dTerm.t_Value) B_dContainer_dHashMap.t_HashMap) (depth : int) (m : int) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_ue4b0f10b020a5e82_uInt) B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt) m) sols) with
+let v_tblSolved = (fun (sols : (int, Core_dTerm.t_Value) B_dContainer_dHashMap.t_HashMap) (depth : int) (m : int) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) m) sols) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__563) -> ((v_quoteSolvedAt depth) dtb__563)
   | _ -> failwith "DT: impossible branch"

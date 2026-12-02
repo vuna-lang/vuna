@@ -171,7 +171,7 @@ let v_elabDataHead = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t
   | Frontend_dAst.C_Decl_DExtern (dtb__140, dtb__141, dtb__142, dtb__143) -> ((Elab_dTypes.v_errAt dtb__115) "DT: internal: expected a data declaration")
   | Frontend_dAst.C_Decl_DSig (dtb__144, dtb__145, dtb__146, dtb__147) -> ((Elab_dTypes.v_errAt dtb__115) "DT: internal: expected a data declaration")
   | Frontend_dAst.C_Decl_DFun (dtb__148, dtb__149, dtb__150, dtb__151) -> ((Elab_dTypes.v_errAt dtb__115) "DT: internal: expected a data declaration")
-  | Frontend_dAst.C_Decl_DTrait (dtb__152, dtb__153, dtb__154, dtb__155, dtb__156) -> ((Elab_dTypes.v_errAt dtb__115) "DT: internal: expected a data declaration")
+  | Frontend_dAst.C_Decl_DClass (dtb__152, dtb__153, dtb__154, dtb__155, dtb__156) -> ((Elab_dTypes.v_errAt dtb__115) "DT: internal: expected a data declaration")
   | Frontend_dAst.C_Decl_DInstance (dtb__157, dtb__158, dtb__159, dtb__160) -> ((Elab_dTypes.v_errAt dtb__115) "DT: internal: expected a data declaration")
   | _ -> failwith "DT: impossible branch"
 )
@@ -309,7 +309,7 @@ let rec v_elabDataBodies = (fun (decls : (Frontend_dAst.t_Decl, Base_dSource.t_S
   | Frontend_dAst.C_Decl_DExtern (dtb__232, dtb__233, dtb__234, dtb__235) -> ((((((v_elabDataBodies dtb__195) heads) globals) ec) acc) records)
   | Frontend_dAst.C_Decl_DSig (dtb__236, dtb__237, dtb__238, dtb__239) -> ((((((v_elabDataBodies dtb__195) heads) globals) ec) acc) records)
   | Frontend_dAst.C_Decl_DFun (dtb__240, dtb__241, dtb__242, dtb__243) -> ((((((v_elabDataBodies dtb__195) heads) globals) ec) acc) records)
-  | Frontend_dAst.C_Decl_DTrait (dtb__244, dtb__245, dtb__246, dtb__247, dtb__248) -> ((((((v_elabDataBodies dtb__195) heads) globals) ec) acc) records)
+  | Frontend_dAst.C_Decl_DClass (dtb__244, dtb__245, dtb__246, dtb__247, dtb__248) -> ((((((v_elabDataBodies dtb__195) heads) globals) ec) acc) records)
   | Frontend_dAst.C_Decl_DInstance (dtb__249, dtb__250, dtb__251, dtb__252) -> ((((((v_elabDataBodies dtb__195) heads) globals) ec) acc) records)
   | _ -> failwith "DT: impossible branch"
 )
@@ -345,7 +345,7 @@ let rec v_checkViaDataDeclsGo = (fun (mc0 : (Frontend_dAst.t_Decl, Base_dSource.
   | Frontend_dAst.C_Decl_DExtern (dtb__281, dtb__282, dtb__283, dtb__284) -> ((((v_checkViaDataDeclsGo dtb__258) mc1) mc2) mc3)
   | Frontend_dAst.C_Decl_DSig (dtb__285, dtb__286, dtb__287, dtb__288) -> ((((v_checkViaDataDeclsGo dtb__258) mc1) mc2) mc3)
   | Frontend_dAst.C_Decl_DFun (dtb__289, dtb__290, dtb__291, dtb__292) -> ((((v_checkViaDataDeclsGo dtb__258) mc1) mc2) mc3)
-  | Frontend_dAst.C_Decl_DTrait (dtb__293, dtb__294, dtb__295, dtb__296, dtb__297) -> ((((v_checkViaDataDeclsGo dtb__258) mc1) mc2) mc3)
+  | Frontend_dAst.C_Decl_DClass (dtb__293, dtb__294, dtb__295, dtb__296, dtb__297) -> ((((v_checkViaDataDeclsGo dtb__258) mc1) mc2) mc3)
   | Frontend_dAst.C_Decl_DInstance (dtb__298, dtb__299, dtb__300, dtb__301) -> ((((v_checkViaDataDeclsGo dtb__258) mc1) mc2) mc3)
   | _ -> failwith "DT: impossible branch"
 )

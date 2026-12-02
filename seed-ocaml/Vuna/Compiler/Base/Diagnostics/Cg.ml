@@ -4,7 +4,7 @@ and t_CgCode = C_CgCode_CG_uDependencyCycle | C_CgCode_CG_uInterpCannotExecuteEf
 and t_CgEntry = { f_CgEntry_cgEntryCode : string; f_CgEntry_cgEntryTemplate : string; f_CgEntry_cgEntryDesc : string }
 
 # 37 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
-let v_Show_u0077d73cf424e521_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode = (B_dTrait_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
   | C_CgCode_CG_uDependencyCycle -> "CG_DependencyCycle"
   | C_CgCode_CG_uInterpCannotExecuteEffects -> "CG_InterpCannotExecuteEffects"
   | C_CgCode_CG_uNoMain -> "CG_NoMain"
@@ -20,10 +20,10 @@ let v_Show_u0077d73cf424e521_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
 ))))
 
 # 37 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
-let v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode = (B_dTrait_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uDependencyCycle, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uInterpCannotExecuteEffects, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uNoMain, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeUsedAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uAxiomAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uListBridgeRequired, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uMainNotValue, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uRecursiveValueDefinition, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelBindingRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelNameRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uUnsolvedMetavarRuntime, B_dData_dList.C_List_Nil))))))))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uDependencyCycle, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uInterpCannotExecuteEffects, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uNoMain, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeUsedAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uAxiomAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uListBridgeRequired, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uMainNotValue, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uRecursiveValueDefinition, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelBindingRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelNameRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uUnsolvedMetavarRuntime, B_dData_dList.C_List_Nil))))))))))))))))))))))))
 
 # 55 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
-let v_cgCodeText = (fun (c : t_CgCode) -> ((B_dTrait_dShow.v_show v_Show_u0077d73cf424e521_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode) c))
+let v_cgCodeText = (fun (c : t_CgCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode) c))
 
 # 59 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgCodeOf = (fun (mc0 : t_CgErr) -> (match mc0 with
@@ -77,7 +77,7 @@ let v_cgDesc = (fun (mc0 : t_CgCode) -> (match mc0 with
 ))
 
 # 115 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
-let v_allCgCodes = (B_dTrait_dEnumerate.v_allValues v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode)
+let v_allCgCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode)
 
 # 119 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgAll = ((B_dData_dList.v_map (fun (c : t_CgCode) -> { f_CgEntry_cgEntryCode = (v_cgCodeText c); f_CgEntry_cgEntryTemplate = (v_cgTemplate c); f_CgEntry_cgEntryDesc = (v_cgDesc c) })) v_allCgCodes)

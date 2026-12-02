@@ -39,7 +39,7 @@ let v_catTag = (fun (mc0 : Base_dDiag.t_Category) -> (match mc0 with
   | Base_dDiag.C_Category_CatTool -> 12
   | Base_dDiag.C_Category_CatPackage -> 11
   | Base_dDiag.C_Category_CatCodegen -> 10
-  | Base_dDiag.C_Category_CatTraits -> 9
+  | Base_dDiag.C_Category_CatClasses -> 9
   | Base_dDiag.C_Category_CatRecords -> 8
   | Base_dDiag.C_Category_CatEffects -> 7
   | Base_dDiag.C_Category_CatQuantity -> 6
@@ -53,7 +53,7 @@ let v_catTag = (fun (mc0 : Base_dDiag.t_Category) -> (match mc0 with
 ))
 
 # 84 "Vuna/Compiler/Base/Diag/Codec.vuna"
-let v_catOfTag = (fun (mc0 : int) -> (if (mc0 = 0) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatSyntax)) else (if (mc0 = 1) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatNames)) else (if (mc0 = 2) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatTypes)) else (if (mc0 = 3) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatUniverses)) else (if (mc0 = 4) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatCoverage)) else (if (mc0 = 5) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatTermination)) else (if (mc0 = 6) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatQuantity)) else (if (mc0 = 7) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatEffects)) else (if (mc0 = 8) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatRecords)) else (if (mc0 = 9) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatTraits)) else (if (mc0 = 10) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatCodegen)) else (if (mc0 = 11) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatPackage)) else (if (mc0 = 12) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatTool)) else (if (mc0 = 13) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatInternal)) else B_dData_dMaybe.C_Maybe_Nothing)))))))))))))))
+let v_catOfTag = (fun (mc0 : int) -> (if (mc0 = 0) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatSyntax)) else (if (mc0 = 1) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatNames)) else (if (mc0 = 2) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatTypes)) else (if (mc0 = 3) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatUniverses)) else (if (mc0 = 4) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatCoverage)) else (if (mc0 = 5) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatTermination)) else (if (mc0 = 6) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatQuantity)) else (if (mc0 = 7) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatEffects)) else (if (mc0 = 8) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatRecords)) else (if (mc0 = 9) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatClasses)) else (if (mc0 = 10) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatCodegen)) else (if (mc0 = 11) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatPackage)) else (if (mc0 = 12) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatTool)) else (if (mc0 = 13) then (B_dData_dMaybe.C_Maybe_Just (Base_dDiag.C_Category_CatInternal)) else B_dData_dMaybe.C_Maybe_Nothing)))))))))))))))
 
 # 101 "Vuna/Compiler/Base/Diag/Codec.vuna"
 let v_styleTag = (fun (mc0 : Base_dDiag.t_LabelStyle) -> (match mc0 with

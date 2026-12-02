@@ -60,7 +60,7 @@ let rec v_edgesEqCanon = (fun (mc0 : t_ScEdge B_dData_dList.t_List) (mc1 : t_ScE
 )
   | B_dData_dList.C_List__x58__x58_ (dtb__18, dtb__19) -> (match mc1 with
   | B_dData_dList.C_List_Nil -> false
-  | B_dData_dList.C_List__x58__x58_ (dtb__20, dtb__21) -> (if ((dtb__18).f_ScEdge_edgeFrom = (dtb__20).f_ScEdge_edgeFrom) then (if ((dtb__18).f_ScEdge_edgeTo = (dtb__20).f_ScEdge_edgeTo) then (if (((B_dTrait_dEq.v__x61__x61_ B_dTrait_dEq.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) (dtb__18).f_ScEdge_scStrictEdge) (dtb__20).f_ScEdge_scStrictEdge) then ((v_edgesEqCanon dtb__19) dtb__21) else false) else false) else false)
+  | B_dData_dList.C_List__x58__x58_ (dtb__20, dtb__21) -> (if ((dtb__18).f_ScEdge_edgeFrom = (dtb__20).f_ScEdge_edgeFrom) then (if ((dtb__18).f_ScEdge_edgeTo = (dtb__20).f_ScEdge_edgeTo) then (if (((B_dClass_dEq.v__x61__x61_ B_dClass_dEq.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) (dtb__18).f_ScEdge_scStrictEdge) (dtb__20).f_ScEdge_scStrictEdge) then ((v_edgesEqCanon dtb__19) dtb__21) else false) else false) else false)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -110,18 +110,18 @@ let rec v_graphsOK = (fun (mc0 : t_ScEdge B_dData_dList.t_List B_dData_dList.t_L
 let v_tableGraphCap = 512
 
 # 117 "Vuna/Compiler/Elab/Termination/Scc.vuna"
-let v_tableLookup = (fun (f : string) (g : string) (tbl : (string, (string, t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) B_dContainer_dHashMap.t_HashMap) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) f) tbl) with
+let v_tableLookup = (fun (f : string) (g : string) (tbl : (string, (string, t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) B_dContainer_dHashMap.t_HashMap) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) f) tbl) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__30) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) g) dtb__30)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__30) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) g) dtb__30)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 123 "Vuna/Compiler/Elab/Termination/Scc.vuna"
-let v_tableInsertPair = (fun (f : string) (g : string) (gs : t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) (tbl : (string, (string, t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) B_dContainer_dHashMap.t_HashMap) -> (let inner = (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) f) tbl) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil))
+let v_tableInsertPair = (fun (f : string) (g : string) (gs : t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) (tbl : (string, (string, t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) B_dContainer_dHashMap.t_HashMap) -> (let inner = (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) f) tbl) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil))
   | B_dData_dMaybe.C_Maybe_Just (dtb__31) -> dtb__31
   | _ -> failwith "DT: impossible branch"
-) in (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) f) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) g) gs) inner)) tbl)))
+) in (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) f) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) g) gs) inner)) tbl)))
 
 # 132 "Vuna/Compiler/Elab/Termination/Scc.vuna"
 let rec v_graphListHas = (fun (mc0 : t_ScEdge B_dData_dList.t_List) (mc1 : t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) -> (match mc1 with
@@ -201,7 +201,7 @@ let rec v_closureStepHs = (fun (mc0 : string) (mc1 : t_ScEdge B_dData_dList.t_Li
 ))
 
 # 195 "Vuna/Compiler/Elab/Termination/Scc.vuna"
-let v_closureStepOne = (fun (f : string) (g : string) (a : t_ScEdge B_dData_dList.t_List) (table : (string, (string, t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) B_dContainer_dHashMap.t_HashMap) (acc : (string, (string, t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) B_dContainer_dHashMap.t_HashMap) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) g) table) with
+let v_closureStepOne = (fun (f : string) (g : string) (a : t_ScEdge B_dData_dList.t_List) (table : (string, (string, t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) B_dContainer_dHashMap.t_HashMap) (acc : (string, (string, t_ScEdge B_dData_dList.t_List B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) B_dContainer_dHashMap.t_HashMap) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) g) table) with
   | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dPair.f_Pair_first = acc; B_dData_dPair.f_Pair_second = true }
   | B_dData_dMaybe.C_Maybe_Just (dtb__56) -> ((((v_closureStepHs f) a) (B_dContainer_dHashMap.v_toList dtb__56)) acc)
   | _ -> failwith "DT: impossible branch"
@@ -429,7 +429,7 @@ let rec v_initialTableGo = (fun (mc0 : (string, (Frontend_dAst.t_Pat B_dData_dLi
 ))
 
 # 432 "Vuna/Compiler/Elab/Termination/Scc.vuna"
-let v_initialTable = (fun (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (sites : Elab_dTermination_dWalk.t_Site B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> (((((((v_initialTableGo defTbl) sites) ctors) projs) facts) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil)) true))
+let v_initialTable = (fun (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (sites : Elab_dTermination_dWalk.t_Site B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> (((((((v_initialTableGo defTbl) sites) ctors) projs) facts) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)) true))
 
 # 449 "Vuna/Compiler/Elab/Termination/Scc.vuna"
 let v_sctClosureFuel = 240

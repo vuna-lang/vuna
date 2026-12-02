@@ -32,8 +32,8 @@ let rec v_checkDataSelectors = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_
 ))
 
 # 96 "Vuna/Compiler/Loader/Selectors.vuna"
-let[@tail_mod_cons] rec v_traitMethodNames = (fun (mc0 : Frontend_dAst.t_TraitMethod B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__23, dtb__24) -> (B_dData_dList.C_List__x58__x58_ ((dtb__23).Frontend_dAst.f_TraitMethod_traitMethodName, (v_traitMethodNames dtb__24)))
+let[@tail_mod_cons] rec v_classMethodNames = (fun (mc0 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__23, dtb__24) -> (B_dData_dList.C_List__x58__x58_ ((dtb__23).Frontend_dAst.f_ClassMethod_classMethodName, (v_classMethodNames dtb__24)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
@@ -50,7 +50,7 @@ let v_declTopNames = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DInstance (dtb__27, dtb__28, dtb__29, dtb__30) -> B_dData_dList.C_List_Nil
   | Frontend_dAst.C_Decl_DData (dtb__31, dtb__32, dtb__33, dtb__34, dtb__35, dtb__36, dtb__37, dtb__38, dtb__39, dtb__40) -> (B_dData_dList.C_List__x58__x58_ (dtb__31, (v_ctorNames dtb__34)))
   | Frontend_dAst.C_Decl_DRecord (dtb__41, dtb__42, dtb__43, dtb__44, dtb__45, dtb__46, dtb__47) -> (B_dData_dList.C_List__x58__x58_ (dtb__41, B_dData_dList.C_List_Nil))
-  | Frontend_dAst.C_Decl_DTrait (dtb__48, dtb__49, dtb__50, dtb__51, dtb__52) -> (B_dData_dList.C_List__x58__x58_ (dtb__48, (v_traitMethodNames dtb__51)))
+  | Frontend_dAst.C_Decl_DClass (dtb__48, dtb__49, dtb__50, dtb__51, dtb__52) -> (B_dData_dList.C_List__x58__x58_ (dtb__48, (v_classMethodNames dtb__51)))
   | Frontend_dAst.C_Decl_DExtern (dtb__53, dtb__54, dtb__55, dtb__56) -> (B_dData_dList.C_List__x58__x58_ (dtb__53, B_dData_dList.C_List_Nil))
   | Frontend_dAst.C_Decl_DAxiom (dtb__57, dtb__58, dtb__59) -> (B_dData_dList.C_List__x58__x58_ (dtb__57, B_dData_dList.C_List_Nil))
   | Frontend_dAst.C_Decl_DFun (dtb__60, dtb__61, dtb__62, dtb__63) -> (B_dData_dList.C_List__x58__x58_ (dtb__60, B_dData_dList.C_List_Nil))
@@ -111,7 +111,7 @@ let[@tail_mod_cons] rec v_ownersOf = (fun (mc0 : t_SelectorRecord B_dData_dList.
 
 # 139 "Vuna/Compiler/Loader/Selectors.vuna"
 let rec v_joinWithComma = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__79, dtb__80) -> (if (((B_dTrait_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u018fc178ff3df1b4_uString)) dtb__80) B_dData_dList.C_List_Nil) then dtb__79 else (String.concat "" [dtb__79; ", "; (v_joinWithComma dtb__80)]))
+  | B_dData_dList.C_List__x58__x58_ (dtb__79, dtb__80) -> (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) dtb__80) B_dData_dList.C_List_Nil) then dtb__79 else (String.concat "" [dtb__79; ", "; (v_joinWithComma dtb__80)]))
   | B_dData_dList.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))

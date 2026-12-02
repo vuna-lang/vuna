@@ -61,7 +61,7 @@ let rec v_expandExpr = (fun (fuel : int) (scope : string) (e : Frontend_dAst.t_E
 )))
 
 # 41 "Vuna/Compiler/Loader/Expand.vuna"
-let rec v_expandDecl = (fun (fuel : int) (scope : string) (d : Frontend_dAst.t_Decl) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "macro expansion") else (((((Frontend_dAstWalk.v_mapDeclWith ((v_expandExpr (fuel - 1)) scope)) (fun (p : Frontend_dAst.t_Pat) -> (Base_dDiag.C_Check_OkC (p)))) ((v_expandDecl (fuel - 1)) scope)) (fun (param : Frontend_dAst.t_TraitParam) -> (Base_dDiag.C_Check_OkC (param)))) d)))
+let rec v_expandDecl = (fun (fuel : int) (scope : string) (d : Frontend_dAst.t_Decl) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "macro expansion") else (((((Frontend_dAstWalk.v_mapDeclWith ((v_expandExpr (fuel - 1)) scope)) (fun (p : Frontend_dAst.t_Pat) -> (Base_dDiag.C_Check_OkC (p)))) ((v_expandDecl (fuel - 1)) scope)) (fun (param : Frontend_dAst.t_ClassParam) -> (Base_dDiag.C_Check_OkC (param)))) d)))
 
 # 38 "Vuna/Compiler/Loader/Expand.vuna"
 let v_expandDecls = (fun (scope : string) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Frontend_dAstWalk.v_mapDeclsWith ((v_expandDecl v_expandFuelBound) scope)) decls))

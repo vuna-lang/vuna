@@ -581,7 +581,7 @@ and v_convBothFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dCo
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VPi (dtb__357, dtb__358, dtb__359, dtb__360, dtb__361) -> (match b with
-  | Core_dTerm.C_Value_VPi (dtb__362, dtb__363, dtb__364, dtb__365, dtb__366) -> (if (((B_dTrait_dEq.v__x61__x61_ B_dTrait_dEq.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__358) dtb__363) then ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__360) dtb__365)) (fun (sols2 : Core_dTerm.t_Sols) -> (let v = ((Core_dEval.v_freshVar dtb__357) depth) in ((((((v_convFuel (fuel - 1)) defs) sols2) (depth + 1)) ((Core_dEval.v_applyClosure dtb__361) v)) ((Core_dEval.v_applyClosure dtb__366) v))))) else (((v_mismatchAt depth) a) b))
+  | Core_dTerm.C_Value_VPi (dtb__362, dtb__363, dtb__364, dtb__365, dtb__366) -> (if (((B_dClass_dEq.v__x61__x61_ B_dClass_dEq.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__358) dtb__363) then ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__360) dtb__365)) (fun (sols2 : Core_dTerm.t_Sols) -> (let v = ((Core_dEval.v_freshVar dtb__357) depth) in ((((((v_convFuel (fuel - 1)) defs) sols2) (depth + 1)) ((Core_dEval.v_applyClosure dtb__361) v)) ((Core_dEval.v_applyClosure dtb__366) v))))) else (((v_mismatchAt depth) a) b))
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VLam (dtb__367, dtb__368, dtb__369) -> (match b with
@@ -618,7 +618,7 @@ and v_convBothFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dCo
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VBool (dtb__410) -> (match b with
-  | Core_dTerm.C_Value_VBool (dtb__411) -> (if (((B_dTrait_dEq.v__x61__x61_ B_dTrait_dEq.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__410) dtb__411) then (Base_dDiag.C_Check_OkC (sols)) else (((v_mismatchAt depth) a) b))
+  | Core_dTerm.C_Value_VBool (dtb__411) -> (if (((B_dClass_dEq.v__x61__x61_ B_dClass_dEq.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__410) dtb__411) then (Base_dDiag.C_Check_OkC (sols)) else (((v_mismatchAt depth) a) b))
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VCon (dtb__412, dtb__413) -> (match b with

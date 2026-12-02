@@ -455,7 +455,7 @@ let v_recordUpdatePlan = (fun (ec : Elab_dTypes.t_Ec) (baseTy : Core_dTerm.t_Val
 )))
 
 # 1055 "Vuna/Compiler/Elab/Term/Impl.vuna"
-let v_hasFieldDictName = (Elab_dMeta.v_dictTypeName Base_dIntrinsics.v_hasFieldTraitName)
+let v_hasFieldDictName = (Elab_dMeta.v_dictTypeName Base_dIntrinsics.v_hasFieldClassName)
 
 # 1065 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_ctxHasFieldDictGo = (fun (mc0 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : int) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Elab_dTypes.t_Ec) (mc4 : string) (mc5 : Core_dTerm.t_Value) -> (match mc0 with
@@ -875,7 +875,7 @@ let v_isSimpleComp = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
 ))
 
 # 1998 "Vuna/Compiler/Elab/Term/Impl.vuna"
-let v_literalTraitLower = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (traitName : string) (methodName : string) (lit : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) (sp : Base_dSource.t_Span) -> (let dictDom = (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal ((Elab_dMeta.v_dictTypeName traitName), (B_dData_dList.C_List__x58__x58_ (((Elab_dTypes.v_forceVal ec) expected), B_dData_dList.C_List_Nil)))))) in (let nd_uscrut9 = (((((Elab_dDict.v_searchInstanceIn globals) ctx) ec) dictDom) sp) in (match nd_uscrut9 with
+let v_literalClassLower = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (className : string) (methodName : string) (lit : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) (sp : Base_dSource.t_Span) -> (let dictDom = (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal ((Elab_dMeta.v_dictTypeName className), (B_dData_dList.C_List__x58__x58_ (((Elab_dTypes.v_forceVal ec) expected), B_dData_dList.C_List_Nil)))))) in (let nd_uscrut9 = (((((Elab_dDict.v_searchInstanceIn globals) ctx) ec) dictDom) sp) in (match nd_uscrut9 with
   | Base_dDiag.C_Check_OkC (dtb__300) -> (match dtb__300 with
   | { B_dData_dPair.f_Pair_first = dtb__301; B_dData_dPair.f_Pair_second = dtb__302 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (methodName, (Frontend_dAst.v_detachedNodeRef sp))), (B_dData_dList.C_List__x58__x58_ (lit, B_dData_dList.C_List_Nil)), (Frontend_dAst.v_detachedNodeRef sp))); B_dData_dPair.f_Pair_second = dtb__302 }))
   | _ -> failwith "DT: impossible branch"
@@ -1328,7 +1328,7 @@ let v_unhandledEffectLabel = (fun (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm
   | B_dData_dMaybe.C_Maybe_Just (dtb__579) -> (if ((v_isNilRowValue ec) dtb__579) then (match (v_effRowOfValue ((Elab_dTypes.v_forceVal ec) actual)) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__580) -> (match (((v_rowEffectLabels 64) ec) dtb__580) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__581) -> (if (((B_dTrait_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u018fc178ff3df1b4_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u018fc178ff3df1b4_uString)) dtb__581) B_dData_dList.C_List_Nil) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (dtb__581)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__581) -> (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) dtb__581) B_dData_dList.C_List_Nil) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (dtb__581)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )
@@ -1911,7 +1911,7 @@ and v_elabCatchAllFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term
 and v_checkCaseFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (scrut : Frontend_dAst.t_Expr) (alts : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dSource.t_Span) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "inference") else ((Base_dCommon.v_bind (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) scrut)) (fun (ps : (Core_dTerm.t_Term, (Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) -> (let nd_uscrut9 = ps in (match nd_uscrut9 with
   | { B_dData_dPair.f_Pair_first = dtb__906; B_dData_dPair.f_Pair_second = dtb__907 } -> (match dtb__907 with
   | { B_dData_dPair.f_Pair_first = dtb__908; B_dData_dPair.f_Pair_second = dtb__909 } -> (if (((v_natLitCaseFast dtb__909) dtb__908) alts) then ((Base_dCommon.v_step ((Elab_dCase.v_checkCaseAltsFlat dtb__909) alts)) (fun (_u : int) (ec3 : Elab_dTypes.t_Ec) -> ((((((((((v_checkNatLitCaseFuel (fuel - 1)) globals) ctx) ec3) (v_natToIntTerm dtb__906)) dtb__906) v_natTyValue) alts) expected) sp))) else ((Base_dCommon.v_bind ((((v_resolveOverAlts dtb__909) ctx) dtb__908) alts)) (fun (q : ((Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List, Elab_dTypes.t_Ec) B_dData_dPair.t_Pair) -> (match q with
-  | { B_dData_dPair.f_Pair_first = dtb__910; B_dData_dPair.f_Pair_second = dtb__911 } -> (let caseFuel = (((B_dTrait_dOrd.v_max B_dData_dInt.v_Ord_u5afb3bbeddafcb50_uInt) (fuel - 1)) (Elab_dCoverage.v_coverageFuelFor ((B_dData_dList.v_map (fun (alt : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair) -> (B_dData_dList.C_List__x58__x58_ ((B_dData_dPair.v_firstOf (Obj.magic alt)), B_dData_dList.C_List_Nil)))) dtb__910))) in ((Base_dCommon.v_step ((Elab_dCase.v_checkCaseAltsFlat dtb__911) dtb__910)) (fun (_u : int) (ec3 : Elab_dTypes.t_Ec) -> (if (v_needsMatrixCase dtb__910) then ((((((((v_checkCaseMatrixFuel caseFuel) globals) ctx) ec3) scrut) dtb__910) expected) sp) else (((((((((v_checkCaseFamFuel caseFuel) globals) ctx) ec3) dtb__906) dtb__908) dtb__910) expected) sp)))))
+  | { B_dData_dPair.f_Pair_first = dtb__910; B_dData_dPair.f_Pair_second = dtb__911 } -> (let caseFuel = (((B_dClass_dOrd.v_max B_dData_dInt.v_Ord_u771918f7a616b309_uInt) (fuel - 1)) (Elab_dCoverage.v_coverageFuelFor ((B_dData_dList.v_map (fun (alt : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair) -> (B_dData_dList.C_List__x58__x58_ ((B_dData_dPair.v_firstOf (Obj.magic alt)), B_dData_dList.C_List_Nil)))) dtb__910))) in ((Base_dCommon.v_step ((Elab_dCase.v_checkCaseAltsFlat dtb__911) dtb__910)) (fun (_u : int) (ec3 : Elab_dTypes.t_Ec) -> (if (v_needsMatrixCase dtb__910) then ((((((((v_checkCaseMatrixFuel caseFuel) globals) ctx) ec3) scrut) dtb__910) expected) sp) else (((((((((v_checkCaseFamFuel caseFuel) globals) ctx) ec3) dtb__906) dtb__908) dtb__910) expected) sp)))))
   | _ -> failwith "DT: impossible branch"
 ))))
   | _ -> failwith "DT: impossible branch"
@@ -2799,7 +2799,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | Frontend_dAst.C_Expr_ELam (dtb__1415, dtb__1416, dtb__1417) -> ((((((((v_checkLamFuel (fuel - 1)) globals) ctx) ec) dtb__1415) dtb__1416) expected) (Frontend_dAst.v_nodeRefSpan dtb__1417))
   | Frontend_dAst.C_Expr_EFloat (dtb__1418, dtb__1419) -> (let nd_uscrut9 = ((Elab_dTypes.v_forceVal ec) expected) in (match nd_uscrut9 with
-  | Core_dTerm.C_Value_VFloat (dtb__1420) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VFloat (dtb__1420) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1421) -> (match dtb__1421 with
   | { B_dData_dPair.f_Pair_first = dtb__1422; B_dData_dPair.f_Pair_second = dtb__1423 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1423) dtb__1422) expected)
@@ -2807,7 +2807,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VIf (dtb__1424, dtb__1425, dtb__1426) -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut13 with
+  | Core_dTerm.C_Value_VIf (dtb__1424, dtb__1425, dtb__1426) -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1427) -> (match dtb__1427 with
   | { B_dData_dPair.f_Pair_first = dtb__1428; B_dData_dPair.f_Pair_second = dtb__1429 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1429) dtb__1428) expected)
@@ -2815,7 +2815,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VBool (dtb__1430) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VBool (dtb__1430) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1431) -> (match dtb__1431 with
   | { B_dData_dPair.f_Pair_first = dtb__1432; B_dData_dPair.f_Pair_second = dtb__1433 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1433) dtb__1432) expected)
@@ -2823,7 +2823,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VStr (dtb__1434) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VStr (dtb__1434) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1435) -> (match dtb__1435 with
   | { B_dData_dPair.f_Pair_first = dtb__1436; B_dData_dPair.f_Pair_second = dtb__1437 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1437) dtb__1436) expected)
@@ -2831,7 +2831,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VInt (dtb__1438) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VInt (dtb__1438) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1439) -> (match dtb__1439 with
   | { B_dData_dPair.f_Pair_first = dtb__1440; B_dData_dPair.f_Pair_second = dtb__1441 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1441) dtb__1440) expected)
@@ -2839,7 +2839,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VProj (dtb__1442, dtb__1443, dtb__1444, dtb__1445, dtb__1446) -> (let nd_uscrut15 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut15 with
+  | Core_dTerm.C_Value_VProj (dtb__1442, dtb__1443, dtb__1444, dtb__1445, dtb__1446) -> (let nd_uscrut15 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut15 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1447) -> (match dtb__1447 with
   | { B_dData_dPair.f_Pair_first = dtb__1448; B_dData_dPair.f_Pair_second = dtb__1449 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1449) dtb__1448) expected)
@@ -2847,7 +2847,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VCase (dtb__1450, dtb__1451) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VCase (dtb__1450, dtb__1451) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1452) -> (match dtb__1452 with
   | { B_dData_dPair.f_Pair_first = dtb__1453; B_dData_dPair.f_Pair_second = dtb__1454 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1454) dtb__1453) expected)
@@ -2855,7 +2855,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VCon (dtb__1455, dtb__1456) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VCon (dtb__1455, dtb__1456) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1457) -> (match dtb__1457 with
   | { B_dData_dPair.f_Pair_first = dtb__1458; B_dData_dPair.f_Pair_second = dtb__1459 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1459) dtb__1458) expected)
@@ -2863,7 +2863,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VApp (dtb__1460, dtb__1461) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VApp (dtb__1460, dtb__1461) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1462) -> (match dtb__1462 with
   | { B_dData_dPair.f_Pair_first = dtb__1463; B_dData_dPair.f_Pair_second = dtb__1464 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1464) dtb__1463) expected)
@@ -2873,7 +2873,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 ))
   | Core_dTerm.C_Value_VNeutral (dtb__1465) -> (match dtb__1465 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__1466, dtb__1467) -> (match dtb__1467 with
-  | B_dData_dList.C_List_Nil -> (if (dtb__1466 = Base_dIntrinsics.v_floatTypeName) then (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TFloat (dtb__1418)); B_dData_dPair.f_Pair_second = ec })) else (let nd_uscrut14 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut14 with
+  | B_dData_dList.C_List_Nil -> (if (dtb__1466 = Base_dIntrinsics.v_floatTypeName) then (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TFloat (dtb__1418)); B_dData_dPair.f_Pair_second = ec })) else (let nd_uscrut14 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut14 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1468) -> (match dtb__1468 with
   | { B_dData_dPair.f_Pair_first = dtb__1469; B_dData_dPair.f_Pair_second = dtb__1470 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1470) dtb__1469) expected)
@@ -2881,7 +2881,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 )))
-  | _ -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut13 with
+  | _ -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1471) -> (match dtb__1471 with
   | { B_dData_dPair.f_Pair_first = dtb__1472; B_dData_dPair.f_Pair_second = dtb__1473 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1473) dtb__1472) expected)
@@ -2890,7 +2890,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
   | _ -> failwith "DT: impossible branch"
 ))
 )
-  | _ -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
+  | _ -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1474) -> (match dtb__1474 with
   | { B_dData_dPair.f_Pair_first = dtb__1475; B_dData_dPair.f_Pair_second = dtb__1476 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1476) dtb__1475) expected)
@@ -2899,7 +2899,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
   | _ -> failwith "DT: impossible branch"
 ))
 )
-  | Core_dTerm.C_Value_VLam (dtb__1477, dtb__1478, dtb__1479) -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut13 with
+  | Core_dTerm.C_Value_VLam (dtb__1477, dtb__1478, dtb__1479) -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1480) -> (match dtb__1480 with
   | { B_dData_dPair.f_Pair_first = dtb__1481; B_dData_dPair.f_Pair_second = dtb__1482 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1482) dtb__1481) expected)
@@ -2907,7 +2907,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VPi (dtb__1483, dtb__1484, dtb__1485, dtb__1486, dtb__1487) -> (let nd_uscrut15 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut15 with
+  | Core_dTerm.C_Value_VPi (dtb__1483, dtb__1484, dtb__1485, dtb__1486, dtb__1487) -> (let nd_uscrut15 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut15 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1488) -> (match dtb__1488 with
   | { B_dData_dPair.f_Pair_first = dtb__1489; B_dData_dPair.f_Pair_second = dtb__1490 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1490) dtb__1489) expected)
@@ -2915,7 +2915,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VType (dtb__1491) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VType (dtb__1491) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromFloatTypeName) Base_dIntrinsics.v_fromFloatMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1419)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1492) -> (match dtb__1492 with
   | { B_dData_dPair.f_Pair_first = dtb__1493; B_dData_dPair.f_Pair_second = dtb__1494 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1494) dtb__1493) expected)
@@ -2927,7 +2927,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
   | _ -> failwith "DT: impossible branch"
 ))
   | Frontend_dAst.C_Expr_EStr (dtb__1497, dtb__1498) -> (let nd_uscrut9 = ((Elab_dTypes.v_forceVal ec) expected) in (match nd_uscrut9 with
-  | Core_dTerm.C_Value_VFloat (dtb__1499) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VFloat (dtb__1499) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1500) -> (match dtb__1500 with
   | { B_dData_dPair.f_Pair_first = dtb__1501; B_dData_dPair.f_Pair_second = dtb__1502 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1502) dtb__1501) expected)
@@ -2935,7 +2935,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VIf (dtb__1503, dtb__1504, dtb__1505) -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut13 with
+  | Core_dTerm.C_Value_VIf (dtb__1503, dtb__1504, dtb__1505) -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1506) -> (match dtb__1506 with
   | { B_dData_dPair.f_Pair_first = dtb__1507; B_dData_dPair.f_Pair_second = dtb__1508 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1508) dtb__1507) expected)
@@ -2943,7 +2943,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VBool (dtb__1509) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VBool (dtb__1509) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1510) -> (match dtb__1510 with
   | { B_dData_dPair.f_Pair_first = dtb__1511; B_dData_dPair.f_Pair_second = dtb__1512 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1512) dtb__1511) expected)
@@ -2951,7 +2951,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VStr (dtb__1513) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VStr (dtb__1513) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1514) -> (match dtb__1514 with
   | { B_dData_dPair.f_Pair_first = dtb__1515; B_dData_dPair.f_Pair_second = dtb__1516 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1516) dtb__1515) expected)
@@ -2959,7 +2959,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VInt (dtb__1517) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VInt (dtb__1517) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1518) -> (match dtb__1518 with
   | { B_dData_dPair.f_Pair_first = dtb__1519; B_dData_dPair.f_Pair_second = dtb__1520 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1520) dtb__1519) expected)
@@ -2967,7 +2967,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VProj (dtb__1521, dtb__1522, dtb__1523, dtb__1524, dtb__1525) -> (let nd_uscrut15 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut15 with
+  | Core_dTerm.C_Value_VProj (dtb__1521, dtb__1522, dtb__1523, dtb__1524, dtb__1525) -> (let nd_uscrut15 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut15 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1526) -> (match dtb__1526 with
   | { B_dData_dPair.f_Pair_first = dtb__1527; B_dData_dPair.f_Pair_second = dtb__1528 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1528) dtb__1527) expected)
@@ -2975,7 +2975,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VCase (dtb__1529, dtb__1530) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VCase (dtb__1529, dtb__1530) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1531) -> (match dtb__1531 with
   | { B_dData_dPair.f_Pair_first = dtb__1532; B_dData_dPair.f_Pair_second = dtb__1533 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1533) dtb__1532) expected)
@@ -2983,7 +2983,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VCon (dtb__1534, dtb__1535) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VCon (dtb__1534, dtb__1535) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1536) -> (match dtb__1536 with
   | { B_dData_dPair.f_Pair_first = dtb__1537; B_dData_dPair.f_Pair_second = dtb__1538 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1538) dtb__1537) expected)
@@ -2991,7 +2991,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VApp (dtb__1539, dtb__1540) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VApp (dtb__1539, dtb__1540) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1541) -> (match dtb__1541 with
   | { B_dData_dPair.f_Pair_first = dtb__1542; B_dData_dPair.f_Pair_second = dtb__1543 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1543) dtb__1542) expected)
@@ -3001,7 +3001,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 ))
   | Core_dTerm.C_Value_VNeutral (dtb__1544) -> (match dtb__1544 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__1545, dtb__1546) -> (match dtb__1546 with
-  | B_dData_dList.C_List_Nil -> (if (dtb__1545 = Base_dIntrinsics.v_strTypeName) then (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TStr (dtb__1497)); B_dData_dPair.f_Pair_second = ec })) else (let nd_uscrut14 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut14 with
+  | B_dData_dList.C_List_Nil -> (if (dtb__1545 = Base_dIntrinsics.v_strTypeName) then (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TStr (dtb__1497)); B_dData_dPair.f_Pair_second = ec })) else (let nd_uscrut14 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut14 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1547) -> (match dtb__1547 with
   | { B_dData_dPair.f_Pair_first = dtb__1548; B_dData_dPair.f_Pair_second = dtb__1549 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1549) dtb__1548) expected)
@@ -3009,7 +3009,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 )))
-  | _ -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut13 with
+  | _ -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1550) -> (match dtb__1550 with
   | { B_dData_dPair.f_Pair_first = dtb__1551; B_dData_dPair.f_Pair_second = dtb__1552 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1552) dtb__1551) expected)
@@ -3018,7 +3018,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
   | _ -> failwith "DT: impossible branch"
 ))
 )
-  | _ -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
+  | _ -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1553) -> (match dtb__1553 with
   | { B_dData_dPair.f_Pair_first = dtb__1554; B_dData_dPair.f_Pair_second = dtb__1555 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1555) dtb__1554) expected)
@@ -3027,7 +3027,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
   | _ -> failwith "DT: impossible branch"
 ))
 )
-  | Core_dTerm.C_Value_VLam (dtb__1556, dtb__1557, dtb__1558) -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut13 with
+  | Core_dTerm.C_Value_VLam (dtb__1556, dtb__1557, dtb__1558) -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1559) -> (match dtb__1559 with
   | { B_dData_dPair.f_Pair_first = dtb__1560; B_dData_dPair.f_Pair_second = dtb__1561 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1561) dtb__1560) expected)
@@ -3035,7 +3035,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VPi (dtb__1562, dtb__1563, dtb__1564, dtb__1565, dtb__1566) -> (let nd_uscrut15 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut15 with
+  | Core_dTerm.C_Value_VPi (dtb__1562, dtb__1563, dtb__1564, dtb__1565, dtb__1566) -> (let nd_uscrut15 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut15 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1567) -> (match dtb__1567 with
   | { B_dData_dPair.f_Pair_first = dtb__1568; B_dData_dPair.f_Pair_second = dtb__1569 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1569) dtb__1568) expected)
@@ -3043,7 +3043,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VType (dtb__1570) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VType (dtb__1570) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromStringTypeName) Base_dIntrinsics.v_fromStringMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1498)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1571) -> (match dtb__1571 with
   | { B_dData_dPair.f_Pair_first = dtb__1572; B_dData_dPair.f_Pair_second = dtb__1573 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1573) dtb__1572) expected)
@@ -3055,7 +3055,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
   | _ -> failwith "DT: impossible branch"
 ))
   | Frontend_dAst.C_Expr_EInt (dtb__1576, dtb__1577) -> (let nd_uscrut9 = ((Elab_dTypes.v_forceVal ec) expected) in (match nd_uscrut9 with
-  | Core_dTerm.C_Value_VFloat (dtb__1578) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VFloat (dtb__1578) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1579) -> (match dtb__1579 with
   | { B_dData_dPair.f_Pair_first = dtb__1580; B_dData_dPair.f_Pair_second = dtb__1581 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1581) dtb__1580) expected)
@@ -3063,7 +3063,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VIf (dtb__1582, dtb__1583, dtb__1584) -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut13 with
+  | Core_dTerm.C_Value_VIf (dtb__1582, dtb__1583, dtb__1584) -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1585) -> (match dtb__1585 with
   | { B_dData_dPair.f_Pair_first = dtb__1586; B_dData_dPair.f_Pair_second = dtb__1587 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1587) dtb__1586) expected)
@@ -3071,7 +3071,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VBool (dtb__1588) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VBool (dtb__1588) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1589) -> (match dtb__1589 with
   | { B_dData_dPair.f_Pair_first = dtb__1590; B_dData_dPair.f_Pair_second = dtb__1591 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1591) dtb__1590) expected)
@@ -3079,7 +3079,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VStr (dtb__1592) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VStr (dtb__1592) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1593) -> (match dtb__1593 with
   | { B_dData_dPair.f_Pair_first = dtb__1594; B_dData_dPair.f_Pair_second = dtb__1595 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1595) dtb__1594) expected)
@@ -3087,7 +3087,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VInt (dtb__1596) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VInt (dtb__1596) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1597) -> (match dtb__1597 with
   | { B_dData_dPair.f_Pair_first = dtb__1598; B_dData_dPair.f_Pair_second = dtb__1599 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1599) dtb__1598) expected)
@@ -3095,7 +3095,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VProj (dtb__1600, dtb__1601, dtb__1602, dtb__1603, dtb__1604) -> (let nd_uscrut15 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut15 with
+  | Core_dTerm.C_Value_VProj (dtb__1600, dtb__1601, dtb__1602, dtb__1603, dtb__1604) -> (let nd_uscrut15 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut15 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1605) -> (match dtb__1605 with
   | { B_dData_dPair.f_Pair_first = dtb__1606; B_dData_dPair.f_Pair_second = dtb__1607 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1607) dtb__1606) expected)
@@ -3103,7 +3103,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VCase (dtb__1608, dtb__1609) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VCase (dtb__1608, dtb__1609) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1610) -> (match dtb__1610 with
   | { B_dData_dPair.f_Pair_first = dtb__1611; B_dData_dPair.f_Pair_second = dtb__1612 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1612) dtb__1611) expected)
@@ -3111,7 +3111,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VCon (dtb__1613, dtb__1614) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VCon (dtb__1613, dtb__1614) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1615) -> (match dtb__1615 with
   | { B_dData_dPair.f_Pair_first = dtb__1616; B_dData_dPair.f_Pair_second = dtb__1617 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1617) dtb__1616) expected)
@@ -3119,7 +3119,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VApp (dtb__1618, dtb__1619) -> (let nd_uscrut12 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut12 with
+  | Core_dTerm.C_Value_VApp (dtb__1618, dtb__1619) -> (let nd_uscrut12 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut12 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1620) -> (match dtb__1620 with
   | { B_dData_dPair.f_Pair_first = dtb__1621; B_dData_dPair.f_Pair_second = dtb__1622 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1622) dtb__1621) expected)
@@ -3129,7 +3129,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 ))
   | Core_dTerm.C_Value_VNeutral (dtb__1623) -> (match dtb__1623 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__1624, dtb__1625) -> (match dtb__1625 with
-  | B_dData_dList.C_List_Nil -> (if (dtb__1624 = Base_dIntrinsics.v_natTypeName) then ((Base_dCommon.v_bind ((v_natLitResult (Frontend_dAst.v_nodeRefSpan dtb__1577)) dtb__1576)) (fun (t : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = t; B_dData_dPair.f_Pair_second = ec })))) else (if (dtb__1624 = Base_dIntrinsics.v_intTypeName) then ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected) else (let nd_uscrut14 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut14 with
+  | B_dData_dList.C_List_Nil -> (if (dtb__1624 = Base_dIntrinsics.v_natTypeName) then ((Base_dCommon.v_bind ((v_natLitResult (Frontend_dAst.v_nodeRefSpan dtb__1577)) dtb__1576)) (fun (t : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = t; B_dData_dPair.f_Pair_second = ec })))) else (if (dtb__1624 = Base_dIntrinsics.v_intTypeName) then ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected) else (let nd_uscrut14 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut14 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1626) -> (match dtb__1626 with
   | { B_dData_dPair.f_Pair_first = dtb__1627; B_dData_dPair.f_Pair_second = dtb__1628 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1628) dtb__1627) expected)
@@ -3137,7 +3137,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))))
-  | _ -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut13 with
+  | _ -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1629) -> (match dtb__1629 with
   | { B_dData_dPair.f_Pair_first = dtb__1630; B_dData_dPair.f_Pair_second = dtb__1631 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1631) dtb__1630) expected)
@@ -3146,7 +3146,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
   | _ -> failwith "DT: impossible branch"
 ))
 )
-  | _ -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
+  | _ -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1632) -> (match dtb__1632 with
   | { B_dData_dPair.f_Pair_first = dtb__1633; B_dData_dPair.f_Pair_second = dtb__1634 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1634) dtb__1633) expected)
@@ -3155,7 +3155,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
   | _ -> failwith "DT: impossible branch"
 ))
 )
-  | Core_dTerm.C_Value_VLam (dtb__1635, dtb__1636, dtb__1637) -> (let nd_uscrut13 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut13 with
+  | Core_dTerm.C_Value_VLam (dtb__1635, dtb__1636, dtb__1637) -> (let nd_uscrut13 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut13 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1638) -> (match dtb__1638 with
   | { B_dData_dPair.f_Pair_first = dtb__1639; B_dData_dPair.f_Pair_second = dtb__1640 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1640) dtb__1639) expected)
@@ -3163,7 +3163,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VPi (dtb__1641, dtb__1642, dtb__1643, dtb__1644, dtb__1645) -> (let nd_uscrut15 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut15 with
+  | Core_dTerm.C_Value_VPi (dtb__1641, dtb__1642, dtb__1643, dtb__1644, dtb__1645) -> (let nd_uscrut15 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut15 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1646) -> (match dtb__1646 with
   | { B_dData_dPair.f_Pair_first = dtb__1647; B_dData_dPair.f_Pair_second = dtb__1648 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1648) dtb__1647) expected)
@@ -3171,7 +3171,7 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Value_VType (dtb__1649) -> (let nd_uscrut11 = ((((((((v_literalTraitLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
+  | Core_dTerm.C_Value_VType (dtb__1649) -> (let nd_uscrut11 = ((((((((v_literalClassLower globals) ctx) ec) Base_dIntrinsics.v_fromIntTypeName) Base_dIntrinsics.v_fromIntMethodName) expr) expected) (Frontend_dAst.v_nodeRefSpan dtb__1577)) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | B_dData_dMaybe.C_Maybe_Just (dtb__1650) -> (match dtb__1650 with
   | { B_dData_dPair.f_Pair_first = dtb__1651; B_dData_dPair.f_Pair_second = dtb__1652 } -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) dtb__1652) dtb__1651) expected)

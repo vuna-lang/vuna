@@ -18,13 +18,13 @@ let v_next_u_udirect = (fun mc0 _u_ueffTok -> (match mc0 with
 
 # 36 "Base/Effect/Cursor.vuna"
 let v_mapStep = (fun dtb_u_u27 dtb_u_u28 dtb_u_u29 -> (Obj.repr ((fun (dtb_u_u34 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u35 = Obj.obj ((dtb_u_u28 dtb_u_u29)) in (let dtb_u_u37 = (dtb_u_u35 dtb_u_u34) in (match dtb_u_u37 with
-  | { B_dData_dPair.f_Pair_first = dtb_u_u38; B_dData_dPair.f_Pair_second = dtb_u_u39 } -> (let dtb_u_u41 = { B_dData_dPair.f_Pair_first = (((B_dTrait_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ua5312def40ac3976_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) dtb_u_u27) dtb_u_u38); B_dData_dPair.f_Pair_second = dtb_u_u39 } in dtb_u_u41)
+  | { B_dData_dPair.f_Pair_first = dtb_u_u38; B_dData_dPair.f_Pair_second = dtb_u_u39 } -> (let dtb_u_u41 = { B_dData_dPair.f_Pair_first = (((B_dClass_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) dtb_u_u27) dtb_u_u38); B_dData_dPair.f_Pair_second = dtb_u_u39 } in dtb_u_u41)
   | _ -> failwith "DT: impossible branch"
 )))))))
 
 # 36 "Base/Effect/Cursor.vuna"
 let v_mapStep_u_udirect = (fun f step s _u_ueffTok -> (let dtb_u_u35 = Obj.obj ((step s)) in (let dtb_u_u37 = (dtb_u_u35 _u_ueffTok) in (match dtb_u_u37 with
-  | { B_dData_dPair.f_Pair_first = dtb_u_u38; B_dData_dPair.f_Pair_second = dtb_u_u39 } -> (let dtb_u_u41 = { B_dData_dPair.f_Pair_first = (((B_dTrait_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ua5312def40ac3976_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) f) dtb_u_u38); B_dData_dPair.f_Pair_second = dtb_u_u39 } in dtb_u_u41)
+  | { B_dData_dPair.f_Pair_first = dtb_u_u38; B_dData_dPair.f_Pair_second = dtb_u_u39 } -> (let dtb_u_u41 = { B_dData_dPair.f_Pair_first = (((B_dClass_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) f) dtb_u_u38); B_dData_dPair.f_Pair_second = dtb_u_u39 } in dtb_u_u41)
   | _ -> failwith "DT: impossible branch"
 ))))
 

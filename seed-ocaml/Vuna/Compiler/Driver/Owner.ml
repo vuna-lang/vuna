@@ -19,7 +19,7 @@ let[@tail_mod_cons] rec v_splitDeclNames = (fun (mc0 : Frontend_dAst.t_Decl B_dD
   | Frontend_dAst.C_Decl_DFun (dtb__10, dtb__11, dtb__12, dtb__13) -> (B_dData_dList.C_List__x58__x58_ (dtb__10, (v_splitDeclNames dtb__1)))
   | Frontend_dAst.C_Decl_DData (dtb__14, dtb__15, dtb__16, dtb__17, dtb__18, dtb__19, dtb__20, dtb__21, dtb__22, dtb__23) -> (B_dData_dList.C_List__x58__x58_ (dtb__14, (v_splitDeclNames dtb__1)))
   | Frontend_dAst.C_Decl_DRecord (dtb__24, dtb__25, dtb__26, dtb__27, dtb__28, dtb__29, dtb__30) -> (B_dData_dList.C_List__x58__x58_ (dtb__24, (v_splitDeclNames dtb__1)))
-  | Frontend_dAst.C_Decl_DTrait (dtb__31, dtb__32, dtb__33, dtb__34, dtb__35) -> (B_dData_dList.C_List__x58__x58_ (dtb__31, (v_splitDeclNames dtb__1)))
+  | Frontend_dAst.C_Decl_DClass (dtb__31, dtb__32, dtb__33, dtb__34, dtb__35) -> (B_dData_dList.C_List__x58__x58_ (dtb__31, (v_splitDeclNames dtb__1)))
   | Frontend_dAst.C_Decl_DAxiom (dtb__36, dtb__37, dtb__38) -> (v_splitDeclNames dtb__1)
   | Frontend_dAst.C_Decl_DInstance (dtb__39, dtb__40, dtb__41, dtb__42) -> (v_splitDeclNames dtb__1)
   | _ -> failwith "DT: impossible branch"
@@ -37,7 +37,7 @@ let[@tail_mod_cons] rec v_splitDataNames = (fun (mc0 : Frontend_dAst.t_Decl B_dD
   | Frontend_dAst.C_Decl_DExtern (dtb__65, dtb__66, dtb__67, dtb__68) -> (v_splitDataNames dtb__44)
   | Frontend_dAst.C_Decl_DSig (dtb__69, dtb__70, dtb__71, dtb__72) -> (v_splitDataNames dtb__44)
   | Frontend_dAst.C_Decl_DFun (dtb__73, dtb__74, dtb__75, dtb__76) -> (v_splitDataNames dtb__44)
-  | Frontend_dAst.C_Decl_DTrait (dtb__77, dtb__78, dtb__79, dtb__80, dtb__81) -> (v_splitDataNames dtb__44)
+  | Frontend_dAst.C_Decl_DClass (dtb__77, dtb__78, dtb__79, dtb__80, dtb__81) -> (v_splitDataNames dtb__44)
   | Frontend_dAst.C_Decl_DInstance (dtb__82, dtb__83, dtb__84, dtb__85) -> (v_splitDataNames dtb__44)
   | _ -> failwith "DT: impossible branch"
 )
@@ -62,7 +62,7 @@ let v_hasFieldRecordTypeExpr = (fun (mc0 : string) (mc1 : string B_dData_dList.t
 ))
 
 # 101 "Vuna/Compiler/Driver/Owner.vuna"
-let v_hasFieldOwnerOf = (fun (owner : string) (dname : string) (params : string B_dData_dList.t_List) (f : Frontend_dAst.t_Field) -> (let fname = (Frontend_dAst.v_fieldName f) in (let fty = (Frontend_dAst.v_fieldType f) in (let label = (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_hasFieldLabelName, (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))), (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr (fname, (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))), B_dData_dList.C_List_Nil)), (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))) in (let head = (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_hasFieldTraitName, (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))), (B_dData_dList.C_List__x58__x58_ (label, (B_dData_dList.C_List__x58__x58_ (((v_hasFieldRecordTypeExpr dname) params), (B_dData_dList.C_List__x58__x58_ (fty, B_dData_dList.C_List_Nil)))))), (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))) in { B_dData_dPair.f_Pair_first = ((Elab_dInstName.v_instanceSymbol Base_dIntrinsics.v_hasFieldTraitName) head); B_dData_dPair.f_Pair_second = owner })))))
+let v_hasFieldOwnerOf = (fun (owner : string) (dname : string) (params : string B_dData_dList.t_List) (f : Frontend_dAst.t_Field) -> (let fname = (Frontend_dAst.v_fieldName f) in (let fty = (Frontend_dAst.v_fieldType f) in (let label = (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_hasFieldLabelName, (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))), (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr (fname, (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))), B_dData_dList.C_List_Nil)), (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))) in (let head = (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_hasFieldClassName, (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))), (B_dData_dList.C_List__x58__x58_ (label, (B_dData_dList.C_List__x58__x58_ (((v_hasFieldRecordTypeExpr dname) params), (B_dData_dList.C_List__x58__x58_ (fty, B_dData_dList.C_List_Nil)))))), (Frontend_dAst.v_detachedNodeRef v_splitNoSpan))) in { B_dData_dPair.f_Pair_first = ((Elab_dInstName.v_instanceSymbol Base_dIntrinsics.v_hasFieldClassName) head); B_dData_dPair.f_Pair_second = owner })))))
 
 # 118 "Vuna/Compiler/Driver/Owner.vuna"
 let[@tail_mod_cons] rec v_splitHasFieldOwners = (fun (mc0 : string) (mc1 : string) (mc2 : string B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Field B_dData_dList.t_List) -> (match mc3 with
@@ -91,14 +91,14 @@ let v_splitInstanceOwnerOf = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Decl) ->
 ))
 
 # 131 "Vuna/Compiler/Driver/Owner.vuna"
-let v_splitTraitDefOwnerOf = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Decl) -> (match mc1 with
-  | Frontend_dAst.C_Decl_DTrait (dtb__119, dtb__120, dtb__121, dtb__122, dtb__123) -> ((B_dData_dList.v_map (fun (m : Frontend_dAst.t_TraitMethod) -> { B_dData_dPair.f_Pair_first = (Frontend_dAst.v_traitMethodName m); B_dData_dPair.f_Pair_second = mc0 })) dtb__122)
+let v_splitClassDefOwnerOf = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Decl) -> (match mc1 with
+  | Frontend_dAst.C_Decl_DClass (dtb__119, dtb__120, dtb__121, dtb__122, dtb__123) -> ((B_dData_dList.v_map (fun (m : Frontend_dAst.t_ClassMethod) -> { B_dData_dPair.f_Pair_first = (Frontend_dAst.v_classMethodName m); B_dData_dPair.f_Pair_second = mc0 })) dtb__122)
   | _ -> B_dData_dList.C_List_Nil
 ))
 
 # 136 "Vuna/Compiler/Driver/Owner.vuna"
-let v_splitTraitDataOwnerOf = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Decl) -> (match mc1 with
-  | Frontend_dAst.C_Decl_DTrait (dtb__124, dtb__125, dtb__126, dtb__127, dtb__128) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = ("Dict_" ^ dtb__124); B_dData_dPair.f_Pair_second = mc0 }, B_dData_dList.C_List_Nil))
+let v_splitClassDataOwnerOf = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Decl) -> (match mc1 with
+  | Frontend_dAst.C_Decl_DClass (dtb__124, dtb__125, dtb__126, dtb__127, dtb__128) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = ("Dict_" ^ dtb__124); B_dData_dPair.f_Pair_second = mc0 }, B_dData_dList.C_List_Nil))
   | _ -> B_dData_dList.C_List_Nil
 ))
 
@@ -110,10 +110,10 @@ let rec v_splitInstanceOwnersGo = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Dec
 ))
 
 # 145 "Vuna/Compiler/Driver/Owner.vuna"
-let v_splitOwnerEntriesOf = (fun (owner : string) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = owner })) (v_splitDeclNames decls))) ((B_dData_dList.v_append ((v_splitInstanceOwnersGo owner) decls)) ((B_dData_dList.v_concatMap (v_splitTraitDefOwnerOf owner)) decls))))
+let v_splitOwnerEntriesOf = (fun (owner : string) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = owner })) (v_splitDeclNames decls))) ((B_dData_dList.v_append ((v_splitInstanceOwnersGo owner) decls)) ((B_dData_dList.v_concatMap (v_splitClassDefOwnerOf owner)) decls))))
 
 # 151 "Vuna/Compiler/Driver/Owner.vuna"
-let v_splitDataOwnerEntriesOf = (fun (owner : string) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = owner })) (v_splitDataNames decls))) ((B_dData_dList.v_concatMap (v_splitTraitDataOwnerOf owner)) decls)))
+let v_splitDataOwnerEntriesOf = (fun (owner : string) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = owner })) (v_splitDataNames decls))) ((B_dData_dList.v_concatMap (v_splitClassDataOwnerOf owner)) decls)))
 
 # 167 "Vuna/Compiler/Driver/Owner.vuna"
 let v_unitOwnersOfDecls = (fun (name : string) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> { f_UnitOwners_unitOwnerName = name; f_UnitOwners_unitOwnerDeclNames = (v_splitDeclNames decls); f_UnitOwners_unitOwnerDefs = ((v_splitOwnerEntriesOf name) decls); f_UnitOwners_unitOwnerDatas = ((v_splitDataOwnerEntriesOf name) decls) })
@@ -145,7 +145,7 @@ let v_lookupModuleOf = (fun (pairs : (string, string) B_dData_dPair.t_Pair B_dDa
 let v_knownModuleOrErr = (fun (knownModules : string B_dData_dList.t_List) (what : string) (name : string) -> (let prefix = (v_modulePrefixOfName name) in (if ((B_dData_dList.v_memName prefix) knownModules) then (Base_dDiag.C_Check_OkC (prefix)) else (Base_dDiag.v_icInternal (String.concat "" ["DT split: `"; what; "` "; name; " has module prefix `"; prefix; "` but no such module"])))))
 
 # 248 "Vuna/Compiler/Driver/Owner.vuna"
-let v_splitDataOwnerOf = (fun (meta : t_SplitMeta) (d : Elab_dTypes.t_DtData) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) (Elab_dTypes.v_dtDataName d)) (meta).f_SplitMeta_smDataOwnerT) with
+let v_splitDataOwnerOf = (fun (meta : t_SplitMeta) (d : Elab_dTypes.t_DtData) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Elab_dTypes.v_dtDataName d)) (meta).f_SplitMeta_smDataOwnerT) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__138) -> (Base_dDiag.C_Check_OkC (dtb__138))
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (Base_dSource.v_containsDot (Elab_dTypes.v_dtDataName d)) then (((v_knownModuleOrErr (meta).f_SplitMeta_smKnownModules) "data") (Elab_dTypes.v_dtDataName d)) else (Base_dDiag.v_icInternal (String.concat "" ["DT split: cannot determine module for data `"; (Elab_dTypes.v_dtDataName d); "`"])))
   | _ -> failwith "DT: impossible branch"
@@ -155,7 +155,7 @@ let v_splitDataOwnerOf = (fun (meta : t_SplitMeta) (d : Elab_dTypes.t_DtData) ->
 let v_isSyntheticInternalName = (fun (name : string) -> (if (name = Base_dIntrinsics.v_mainShowDefName) then true else (Frontend_dReserved.v_isInternalSyntaxName name)))
 
 # 264 "Vuna/Compiler/Driver/Owner.vuna"
-let v_splitDefOwnerOf = (fun (meta : t_SplitMeta) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) name) (meta).f_SplitMeta_smDefOwnerT) with
+let v_splitDefOwnerOf = (fun (meta : t_SplitMeta) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (meta).f_SplitMeta_smDefOwnerT) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__139) -> (Base_dDiag.C_Check_OkC (dtb__139))
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (Base_dSource.v_containsDot name) then (((v_knownModuleOrErr (meta).f_SplitMeta_smKnownModules) "definition") name) else (if (v_isSyntheticInternalName name) then (Base_dDiag.C_Check_OkC (v_entryOwner)) else (Base_dDiag.v_icInternal (String.concat "" ["DT split: cannot determine module for definition `"; name; "`"]))))
   | _ -> failwith "DT: impossible branch"
@@ -200,7 +200,7 @@ let v_unitOwnerDatas = (fun (p : t_UnitOwners) -> (match p with
 ))
 
 # 219 "Vuna/Compiler/Driver/Owner.vuna"
-let v_splitMetaOf = (fun (units : t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let knownModules = ((B_dData_dList.v_map (fun (u : t_UnitOwners) -> (v_unitOwnerName u))) units) in (let defOwners = ((B_dData_dList.v_append ((B_dData_dList.v_concatMap (fun (u : t_UnitOwners) -> (v_unitOwnerDefs u))) units)) ((v_splitOwnerEntriesOf v_entryOwner) entryDecls)) in (let dataOwners = ((B_dData_dList.v_append ((B_dData_dList.v_concatMap (fun (u : t_UnitOwners) -> (v_unitOwnerDatas u))) units)) ((v_splitDataOwnerEntriesOf v_entryOwner) entryDecls)) in { f_SplitMeta_smDefOwners = defOwners; f_SplitMeta_smDataOwners = dataOwners; f_SplitMeta_smKnownModules = knownModules; f_SplitMeta_smDefOwnerT = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) defOwners); f_SplitMeta_smDataOwnerT = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) dataOwners) }))))
+let v_splitMetaOf = (fun (units : t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let knownModules = ((B_dData_dList.v_map (fun (u : t_UnitOwners) -> (v_unitOwnerName u))) units) in (let defOwners = ((B_dData_dList.v_append ((B_dData_dList.v_concatMap (fun (u : t_UnitOwners) -> (v_unitOwnerDefs u))) units)) ((v_splitOwnerEntriesOf v_entryOwner) entryDecls)) in (let dataOwners = ((B_dData_dList.v_append ((B_dData_dList.v_concatMap (fun (u : t_UnitOwners) -> (v_unitOwnerDatas u))) units)) ((v_splitDataOwnerEntriesOf v_entryOwner) entryDecls)) in { f_SplitMeta_smDefOwners = defOwners; f_SplitMeta_smDataOwners = dataOwners; f_SplitMeta_smKnownModules = knownModules; f_SplitMeta_smDefOwnerT = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) defOwners); f_SplitMeta_smDataOwnerT = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dataOwners) }))))
 
 # 209 "Vuna/Compiler/Driver/Owner.vuna"
 let v_smDefOwners = (fun (p : t_SplitMeta) -> (match p with

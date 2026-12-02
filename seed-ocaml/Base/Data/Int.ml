@@ -1,18 +1,18 @@
 open Vuna_runtime
 # 13 "Base/Data/Int.vuna"
-let v_Eq_u018fc178ff3df1b4_uInt = (B_dTrait_dEq.C_Eq_Eq ((fun x y -> (x = y)), (fun x y -> (x <> y))))
+let v_Eq_u3a1097edcb32d251_uInt = (B_dClass_dEq.C_Eq_Eq ((fun x y -> (x = y)), (fun x y -> (x <> y))))
 
 # 17 "Base/Data/Int.vuna"
-let v_Ord_u5afb3bbeddafcb50_uInt = (B_dTrait_dOrd.C_Ord_Ord ((fun x y -> (x < y)), (fun x y -> (x <= y)), (fun x y -> (x > y)), (fun x y -> (x >= y))))
+let v_Ord_u771918f7a616b309_uInt = (B_dClass_dOrd.C_Ord_Ord ((fun x y -> (x < y)), (fun x y -> (x <= y)), (fun x y -> (x > y)), (fun x y -> (x >= y))))
 
 # 24 "Base/Data/Int.vuna"
-let v_Num_ub27c21f837ed69cc_uInt = (B_dTrait_dNum.C_Num_Num ((fun x y -> (x + y)), (fun x y -> (x - y)), (fun x y -> (x * y)), (fun x y -> (if y = 0 then failwith "division by zero" else x / y))))
+let v_Num_uf3f67c7bfedded4f_uInt = (B_dClass_dNum.C_Num_Num ((fun x y -> (x + y)), (fun x y -> (x - y)), (fun x y -> (x * y)), (fun x y -> (if y = 0 then failwith "division by zero" else x / y))))
 
 # 31 "Base/Data/Int.vuna"
-let v_Neg_uc22890dadc3767a7_uInt = (B_dTrait_dNeg.C_Neg_Neg ((fun x -> (0 - x))))
+let v_Neg_u46603252eae12454_uInt = (B_dClass_dNeg.C_Neg_Neg ((fun x -> (0 - x))))
 
 # 34 "Base/Data/Int.vuna"
-let v_Show_u0077d73cf424e521_uInt = (B_dTrait_dShow.C_Show_Show ((fun x -> (string_of_int x))))
+let v_Show_u5d50346ebccee41e_uInt = (B_dClass_dShow.C_Show_Show ((fun x -> (string_of_int x))))
 
 # 38 "Base/Data/Int.vuna"
-let v_Hashable_ue4b0f10b020a5e82_uInt = (B_dTrait_dHashable.C_Hashable_Hashable ((fun n -> n)))
+let v_Hashable_u6a959e8f52297980_uInt = (B_dClass_dHashable.C_Hashable_Hashable ((fun n -> n)))
