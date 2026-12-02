@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.vscode-ext：VSCode 扩展的离线自检。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已按 fileset 暂存的工作树，
+# 由 vuna-dev checks 调用：cwd 是已按 fileset 暂存的工作树，
 # $1 是输出目录，node 由 nativeBuildInputs 注入。只校验已提交的 dist/ 与清单——
 # 不跑 npm install（CI 离线；重新生成 dist 用 vscode/README 里的 npm ci && npm run build）。
 set -eu

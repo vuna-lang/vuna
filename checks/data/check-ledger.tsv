@@ -1,4 +1,4 @@
-# 每个 check 的唯一覆盖理由（求值期校验：default.nix 会比对非 shard 的 check 名）。
+# 每个 check 的唯一覆盖理由（求值期校验：registry 会比对非 shard 的 check 名）。
 # 格式：<check 名>\t<为什么需要它 / 它唯一覆盖什么>。
 # 删除 check 前先确认它覆盖的东西已被另一行接管；新增 check 必须在这里写理由。
 context-budget	入口文档行数 / 冷启动字节预算
@@ -28,8 +28,6 @@ vuna-nix-fmt	flake / nix 文件与 nixfmt 一致
 vuna-obs-dwarf	#line 注入与 DWARF 指向 .vuna
 vuna-obs-overhead	观测关闭路径零开销
 vuna-obs-schema	trace / JSON 可观测性结构
-vuna-ocaml-compiler	stage1 OCaml 编译器产物
-vuna-ocaml-seed	seed-ocaml 产物
 vuna-resolve-chain-growth	长中缀链名字收集增长率
 vuna-single-pass	带导出面的包一遍精化
 vuna-static	静态结构守卫（诊断码 / IR 边界 / 进程岛 / 隐藏效应 / smoke 账本）

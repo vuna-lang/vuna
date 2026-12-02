@@ -3,8 +3,8 @@
 # Parser.vuna 里被按上下文识别。`node` 由 devShell / e2e PATH 提供。
 #
 # 路径：steps 的 cwd 是 <root>/test，仓库根走 $VUNA_SUITE_ROOT（见 testing.md）。
-# CI 的 suite 沙箱由 checks/default.nix 的 testTree 暂存 `vscode/scripts` 与
-# `vscode/syntaxes`，所以关键字对拍在 CI e2e 里同样执行；源码缺席时打印跳过说明并当通过
+# CI 的 suite 在完整 checkout 里跑，`vscode/scripts` 与 `vscode/syntaxes` 都在，
+# 所以关键字对拍在 CI e2e 里同样执行；源码缺席时打印跳过说明并当通过
 # （单独运行 `checks.vscode-ext` 时只跑正则可编译性，不含关键字对拍）。
 
 # 硬关键字：Lexer.isKeyword 的 29 个词，每个都必须被 keyword./storage./support. 覆盖。

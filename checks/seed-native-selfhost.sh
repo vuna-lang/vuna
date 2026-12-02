@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.seed-native-selfhost：seed-native → stage0 → stage1 → stage2 的 fixed point 验证。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已按 fileset 暂存的工作树，
+# 由 vuna-dev checks 调用：cwd 是已按 fileset 暂存的工作树，
 # $1 是输出目录，$VUNA_SEED 是 packages.vuna-native-seed 的二进制（由 Nix 注入），
 # $VUNA_TARGET_NATIVE 是 native 后端插件目录（seed 自己重生成时需要）。
 #

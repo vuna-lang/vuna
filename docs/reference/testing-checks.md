@@ -1,40 +1,41 @@
-# 测试门禁与基准（Nix checks / 后端自举 / 本地开发）
+# 测试门禁与基准（checks runner / 后端自举 / 本地开发）
 
 本页是 [testing.md](testing.md) 的另一半：那里讲 suite 与 corpus（用例怎么发现、怎么写、
-怎么分类），这里讲**门禁怎么跑**——`nix flake check` 的 checks 清单与各 check 的语义、
-native 自举 conformance、Nix 命令与本地开发、手动性能基准，以及 effect 测试的执行。
+怎么分类），这里讲**门禁怎么跑**——`checks/registry.toml` 的登记与各 check 的语义、
+native 自举 conformance、本地开发、手动性能基准，以及 effect 测试的执行。
 
-## Nix checks 清单
+## 门禁登记与 runner
 
-`nix flake check` 构建 **66 个 attr**：54 个非 shard 项（2 个构建产物 `vuna-ocaml-compiler` / `vuna-ocaml-seed` + 52 个 check 语义项）+ 12 个 shard。
-完整清单以 `nix eval .#checks.x86_64-linux --apply builtins.attrNames` 为准；每个 check 的
-唯一覆盖理由记录在 `checks/data/check-ledger.tsv`，`nix/build/outputs.nix` 在求值期校验
-「非 shard check ↔ 账本」一一对应（新增 check 漏写理由会直接让 `nix flake check` 失败）。
+`checks/registry.toml` 是唯一登记：名字、脚本（`checks/<script>`）、门禁分组、需要的环境能力。
+CI 与本地都用 `devShells.check` / `check-native` 里的 `vuna-dev checks run` 执行脚本；Nix 只
+提供工具链、`vuna-lib-compiler` 包状态与产品产物，不再为 check 建派生。每个 check 的唯一
+覆盖理由记录在 `checks/data/check-ledger.tsv`，`nix/build/outputs.nix` 在求值期校验
+「非 shard check ↔ 账本」一一对应。
 
-门禁分组在 `checks/groups.nix`，PR 增量检查在
-`checks/pr-gates.nix`；本地与 CI 共用 `nix run .#ci -- <group>` /
-`nix run .#ci -- run-plan <labels>`。`.github/workflows/ci.yml` 跑固定分组，
-`_check.yml` 是共用的 restore → 运行 → save 流程：
+门禁分组在 `checks/groups.nix`（从 registry 派生），PR 增量检查在
+`checks/pr-gates.nix`；`nix run .#ci -- plan*` 只做计划，执行走
+`nix develop .#check -c vuna-dev checks run`。`.github/workflows/ci.yml` 跑固定分组，
+`_check.yml` 是共用的 setup → 运行 → 汇总流程：
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
 | `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` / `vuna-test-ledger` | main push、所有 PR（`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
-| `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units` | 本地全量 / 未分片的单 derivation |
-| `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选，作为独立 matrix job；本地 `nix run .#ci -- slices` |
-| `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR 计划器按 area 选，与切片并行；本地 `nix run .#ci -- smoke` |
+| `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units` | 本地全量 / 未分片 |
+| `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选，作为独立 matrix job；本地 `vuna-dev checks run --group slices` |
+| `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR 计划器按 area 选，与切片并行；本地 `vuna-dev checks run --group smoke` |
 | `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | 定时、手动、`deep` 标签 |
 | `suite` | `vuna-tests-gate` + `vuna-tests-units` + `vuna-tests-e2e`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
 | `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / 定时 / 手动，以及 PR 计划里含完整 gate 时（matrix 并行） |
 | `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（`--shard i/8`） | CI 定时 / 手动，以及 PR 计划里含完整 e2e 时（matrix 并行） |
 | `units` | `vuna-tests-units`（各包 `vuna test`） | CI main push / 定时 / 手动 |
-| `backends` | `vuna-tests-wasm` + `vuna-tests-native` | CI 定时 / 手动；本地 `nix run .#ci -- backends`；PR 上 `area:codegen-native` 只跑 `vuna-tests-native` |
+| `backends` | `vuna-tests-wasm` + `vuna-tests-native` | CI 定时 / 手动；本地 `vuna-dev checks run --group backends`；PR 上 `area:codegen-native` 只跑 `vuna-tests-native` |
 | `native` | `vuna-native-conformance`（package：selfhost + parity + corpus） | CI 定时 / 手动；本地 `nix run .#ci -- native`；PR 上是窄档 `vuna-native-conformance-pr`（selfhost + parity） |
 | `browser` | `vuna-wasm-browser-smoke`（package） | 定时、手动、`browser` 标签 |
 
 CI 里除 `native` / `browser`（package，构建即运行）外，各组都由 `devShells.check` 里的
 `vuna-dev checks run` 执行；`deep` 用 `devShells.check-native`（需要 `VUNA_ALT_NATIVE`）。
 
-CI 的 `ci.yml` 把 gate 拆成 4 个、e2e 拆成 8 个 matrix job：每个 shard 是一个独立 derivation
+CI 的 `ci.yml` 把 gate 拆成 4 个、e2e 拆成 8 个 matrix job：每个 shard 是一个独立 job
 （`VUNA_TEST_SHARD=i/4`），所有 job 共用同一份 `nix-deps-<os>-` store cache（只含跨 commit
 稳定的第三方工具闭包，键取 `flake.lock` + 工具集定义）；写入者只有 main push 的 `pr` job 与
 定时 / 手动的 `deep` job，分片一律只读（同键并发 save 会互相覆盖）。分片是**完整 case
@@ -53,7 +54,7 @@ e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState`
 
 PR 的必需检查是 `pr / run` 与 `gates / run`。`pr`、suite matrix（gate shards / area
 切片 / smoke）与 `gates` 汇总都在 `devShells.check` 里用 `vuna-dev checks run` 执行；
-native 自举窄档仍走 Nix 派生。`gates.yml` 的 `detect` 从 PR 的
+native 自举窄档在 `check-native` 里由 runner 执行；`native` / `browser` package 组仍走 Nix 派生。`gates.yml` 的 `detect` 从 PR 的
 `type:*` + `pkg:*` / `area:*` 计算检查子集；`pkg:*` / `area:*` 只由改动路径派生，关联
 issue 的包/area 标签不参与（issue 的 area 是问题面，不是本次改动面），需要扩大范围时
 手动给 PR 加 `area:*`。`plan-matrix` 把重件切成 matrix：完整 gate / e2e 换成
@@ -110,14 +111,13 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 
 每组有独立的 Nix store cache 前缀（`nix-<group>-<os>-<sha>`），只恢复自己组（冷启动回退
 `deep` → `pr`），只在 main push 与定时 / 手动 dispatch 上写；`purge-created: 0` 让每组只留一代。
-`nix run .#ci` 用 `--out-link .ci/result` 构建，产物是 save 前 GC 的 root，所以保存时只会
-回收上一代遗留的 store 路径。restore / save 是独立 action，门禁失败也照常保存，因此不需要
-`continue-on-error` + 汇总 job：每个组的 job 状态就是结论。
+缓存内容是工具链与依赖闭包；check 不再是派生，runner 每次实跑脚本，所以没有 check 级
+substitute。restore / save 是独立 action，门禁失败也照常保存。
 
-`CI_JOBS` 控制 `nix build` 的并行度：`pr` / `deep` 用默认 2（`--cores` 为核数/2），
-`suite` / `browser` / `backends` / `native` 用 1，把 runner 的 4 核全给单个 derivation。
-`prewarm: true` 的 job（`pr` / shard / `units` / `gates` 的 matrix）先按 4 并发预热工具链；
-汇总 job 不预热——它的检查大多是静态 / growth，纯文档 / CI 改动不该为整条链付 2.6 分钟。
+`CI_JOBS` 控制 runner 的 `--jobs`（同时跑几个 check）；suite 内部并发仍由 devShell 的
+`NIX_BUILD_CORES` 决定。`prewarm: true` 的 job（`pr` / shard / `units` / `gates` 的 matrix）
+先按 4 并发预热工具链；汇总 job 不预热——它的检查大多是静态 / growth，纯文档 / CI 改动
+不该为整条链付完整预热。
 
 每个 check 的脚本墙钟在构建日志里打一行 `=== check-timing name=<name> ms=<n>`（`mkCheck`
 在调脚本前后取时间），suite 另有 `=== suite-timing`；`_check.yml` 的「门禁耗时读数」步把
@@ -147,8 +147,8 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 - `vuna-wasm-browser`：产物在**默认 wasm 特性**下必须 validate 通过——纯程序、内建宿主效应、
   宿主效应 + 用户 handler 三种形态都走显式效应机器，不含 `cont` / `$eff`，**都不需要 stack
   switching**（门禁按 `--features=-stack-switching` validate 三份产物）。Chromium 实跑那一档
-  也跑 `mixed` 产物并期望 `done4`。默认不跑浏览器（保持 `nix flake check` 秒级）。
-- `vuna-wasm-browser-smoke`（**package，不在 `nix flake check` 里**）：用 Playwright 驱动
+  也跑 `mixed` 产物并期望 `done4`。默认不跑浏览器（保持 `checks` 门禁 秒级）。
+- `vuna-wasm-browser-smoke`（**package，不在 `checks` 门禁 里**）：用 Playwright 驱动
   `pkgs.playwright-driver` 的 chromium（revision 与 `pkgs.playwright` 对齐，约 356 MB）做
   headless 实跑，跑法与本地一致：
   ```console
@@ -215,12 +215,12 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 
 `vuna-native-compiler` 把「编译器编译自己」固化成可执行入口（宿主 native），CI 用它跑与
 OCaml 版同规格的检查。wasm 不自举（浏览器/边缘受限后端的契约见 [wasm.md](wasm.md)），
-因此没有 wasm 宿主的自举产物与 runner。conformance 派生 **不进 `nix flake check`**：
+因此没有 wasm 宿主的自举产物与 runner。conformance 派生 **不进 `checks` 门禁**：
 整轮成本远高于日常门禁。
 CI 里由 `ci.yml` 的 `native` job（定时 / 手动）构建 `vuna-native-conformance`（构建即运行
 `backend-check --scope all`）；PR 上由 `vuna-native-conformance-pr` 跑窄档
 （`selfhost` + `parity`，约 2.5 分钟），所以改 native 后端的 PR 不必等整轮。本地手动入口是
-`nix run .#ci -- native`（全轮）与 `nix build .#checks.<system>.vuna-native-conformance-pr`
+`nix run .#ci -- native`（全轮）与 `nix develop .#check-native -c vuna-dev checks run vuna-native-conformance-pr`
 （窄档）。fast+integration 的 native / wasm 矩阵由 `backends` job 与 PR 计划里的
 `vuna-tests-native` 覆盖。
 
@@ -271,10 +271,10 @@ CI 里 native 组的 job 就是 `vuna-native-conformance` 派生的构建结果�
 
 ## 登记表与本地 runner
 
-`checks/registry.toml` 是门禁的**逻辑登记**：每个 check 的名字、脚本（`checks/<script>`）、
-门禁分组与需要的环境能力。`checks/default.nix` 仍提供 Nix 派生细节（源集合 / 工具 /
-sandbox env），`nix/build/outputs.nix` 在求值期双向校验两边名字一致；
-`vuna-dev checks validate` 校验登记表、脚本文件与能力名。
+`checks/registry.toml` 是门禁的**唯一登记**：每个 check 的名字、脚本（`checks/<script>`）、
+门禁分组与需要的环境能力。Nix 只提供 `devShells.check` / `check-native` 的工具与
+`VUNA_PKG_STATE_SEED`；`nix/build/outputs.nix` 在求值期校验登记表、分组计划与 workflow
+一致，`vuna-dev checks validate` 校验登记表、脚本文件与能力名。
 
 本地跑门禁用 `devShells.check`：它把产品 CLI、`vuna-dev`、seed 与后端插件放进 PATH，并导出
 `VUNA*` 环境变量（不需要先构建 `vuna` 捆绑包）：
@@ -297,15 +297,11 @@ vuna-dev checks run vuna-fmt vuna-lint --timeout 600
 
 ```console
 nix build                   # 默认 = vuna（面向最终用户的完整捆绑包）
-nix run .#ci -- pr          # 门禁分组：pr / deep / suite / backends / native / browser
-nix develop .#check -c vuna-dev checks run --group pr  # 纯脚本 runner（不建 Nix 派生）
-nix develop .#check -c vuna-dev checks validate        # 登记表 ↔ 脚本 ↔ 分组
-nix run .#ci -- --list      # 打印每组包含的 installable
-nix run .#ci -- deep        # 本地完整便宜门禁（与 CI 的 deep 同一条命令）
+nix develop .#check -c vuna-dev checks run --group pr   # 纯脚本 runner（不建 Nix 派生）
+nix run .#vuna-dev -- checks list                       # 登记表：名字 / 脚本 / 分组
+nix develop .#check -c vuna-dev checks validate         # 登记表 ↔ 脚本 ↔ 分组
+nix develop .#check-native -c vuna-dev checks run --group deep  # 含 native 自举的完整便宜门禁
 nix run .#ci -- plan type:perf area:base      # 预览 PR 增量检查
-nix run .#ci -- run-plan type:perf area:base  # 只跑这些检查
-CI_TOKENS=8 CI_JOBS=4 nix run .#ci -- deep   # 覆写并行度（默认 CI_JOBS=2，cores=核数/2）
-nix flake check            # 本地全量兜底（包括 suite / 后端矩阵；CI 不用）
 nix develop                # 全量开发环境（工具链 + VUNA_BASE）；.#ocaml 只有 OCaml 工具链
 nix build .#vuna --out-link result-vuna      # 产品 CLI（完整捆绑包）
 nix build .#vuna-ocaml-compiler --out-link result-compiler       # 编译器（宿主 ocaml）

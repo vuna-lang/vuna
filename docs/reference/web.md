@@ -95,7 +95,7 @@ myapp/.vuna-web/bin/myapp tcp:127.0.0.1:8080
   `vuna-web-cli build examples/web-static` → `tcp:127.0.0.1:0` → `curl` 断言状态码 / 正文 /
   `Content-Type` / `Allow` / HEAD 的 `Content-Length` / 尾斜杠归一 / 百分号解码 + 转义
   （与手写入口时的断言完全一致：同样的服务端契约，换的是构建器）。
-  无 `curl` 时打印 SKIP；端口在沙箱不保证，所以不进 `nix flake check`。
+  无 `curl` 时打印 SKIP；端口在沙箱不保证，所以不进 `checks` 门禁。
 - 示例：`examples/web-static`（`/`、`/about`、`/users/:id`、`POST /users/:id`、`/echo/:msg`）。
 
 ## 6. 与 SSR 的关系

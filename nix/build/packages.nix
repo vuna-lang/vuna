@@ -557,7 +557,7 @@ let
     backends = [ "native" ];
   };
 
-  # 浏览器可跑面冒烟（e2e / 按需；**不进 `nix flake check`**）：Playwright 驱动
+  # 浏览器可跑面冒烟（e2e / 按需；**不进 `checks` 门禁**）：Playwright 驱动
   # `pkgs.playwright-driver` 的 chromium（revision 与 `pkgs.playwright` 对齐），
   # 在构建里跑默认特性 validate + headless 实跑（`chromium.launch` + `page.evaluate`）。
   vuna-wasm-browser-smoke =
@@ -605,14 +605,25 @@ let
         if m == null then
           throw "checks/pr-gates.nix: 引用必须是 check:<name> 或 package:<name>：${ref}"
         else if builtins.head m == "check" then
-          ".#checks.${system}.${builtins.elemAt m 1}"
+          throw "check 引用没有 Nix 派生：用 `nix develop .#check -c vuna-dev checks run ${builtins.elemAt m 1}`"
         else
           ".#packages.${system}.${builtins.elemAt m 1}";
       attrsOf = g: lib.concatStringsSep " " (map attrOf groups.${g});
-      groupCase = g: "    ${g}) attrs='${attrsOf g}' ;;";
-      listCase = g: ''
-        echo "${g}:"
-        for a in ${attrsOf g}; do echo "  $a"; done'';
+      isPackageGroup = g: builtins.all (r: builtins.match "package:.*" r != null) groups.${g};
+      groupCase =
+        g:
+        if isPackageGroup g then
+          "    ${g}) attrs='${attrsOf g}' ;;"
+        else
+          "    ${g}) echo 'ci: ${g} 是 check 组，用 `nix develop .#check -c vuna-dev checks run --group ${g}`' >&2; exit 2 ;;";
+      listCase =
+        g:
+        if isPackageGroup g then
+          ''
+            echo "${g}:"
+            for a in ${attrsOf g}; do echo "  $a"; done''
+        else
+          ''echo "${g}:（check 组，用 vuna-dev checks run）"'';
       prGatesJson = builtins.toJSON prGates;
       groupDefsJson = builtins.toJSON groups;
     in
@@ -636,12 +647,11 @@ let
         echo "       ci --plan-json <type:... pkg:... area:...>" >&2
         echo "       ci --plan-matrix [--without-suite-covered] <type:... pkg:... area:...>" >&2
         echo "       ci --run-plan [--without-suite|--without-suite-covered] <type:... pkg:... area:...>" >&2
-        echo "       ci --run-refs <check:name ...>" >&2
       }
 
       attr_of() {
         case "$1" in
-          check:*) echo ".#checks.${system}.''${1#check:}" ;;
+          check:*) echo "ci: check 引用没有 Nix 派生：用 nix develop .#check -c vuna-dev checks run ''${1#check:}" >&2; exit 2 ;;
           package:*) echo ".#packages.${system}.''${1#package:}" ;;
           *) echo "ci: 未知引用 $1" >&2; exit 2 ;;
         esac
@@ -830,22 +840,6 @@ let
           build run-plan "$attrs"
           exit 0
           ;;
-        --run-refs|run-refs)
-          shift
-          refs="$*"
-          if [ -z "$refs" ]; then
-            echo "ci: no extra checks"
-            exit 0
-          fi
-          attrs=""
-          for ref in $refs; do
-            attrs="$attrs $(attr_of "$ref")"
-          done
-          echo "ci: selected checks:" >&2
-          for ref in $refs; do echo "  $ref" >&2; done
-          build run-refs "$attrs"
-          exit 0
-          ;;
         "")
           usage
           exit 2
@@ -890,7 +884,7 @@ let
     };
 
   # native 自举 conformance 的 CI 派生：构建即运行 `backend-check --scope all`。
-  # 放在 packages 而不是 checks：`nix flake check` 不跑它（整轮成本高），
+  # 放在 packages 而不是 checks：`checks` 门禁 不跑它（整轮成本高），
   # `nix run .#ci -- native` 构建它。
   vuna-native-conformance =
     pkgs.runCommand "vuna-native-conformance"
@@ -937,6 +931,8 @@ let
       vuna-plugin-web
       vuna-ocaml-compiler-with-native
       vuna-target-wasm
+      # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
+      libPkgs.compiler
       vuna
     ]}
   '';

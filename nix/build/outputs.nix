@@ -32,38 +32,16 @@ let
         dev = packages.vuna-dev;
         execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
-      checks = import ../../checks {
-        inherit
-          pkgs
-          packages
-          ocamlTools
-          e2eTools
-          automation
-          srcRoot
-          ;
-      };
-
-      # 门禁分组覆盖（checks/groups.nix）：分组引用必须存在，每个 check 至少进
-      # 一个门禁分组，`.github/workflows/ci.yml` 的 group 输入必须是分组名；
-      # `vuna-ocaml-seed` / `vuna-native-seed` / `vuna-*-compiler` 是构建产物，不要求分组。
+      # 门禁分组覆盖（checks/groups.nix）：分组引用必须存在，每个登记 check 至少进
+      # 一个门禁分组，`.github/workflows/ci.yml` 的 group 输入必须是分组名。
       groups = import ../../checks/groups.nix;
       groupNames = builtins.attrNames groups;
       prGates = import ../../checks/pr-gates.nix;
 
-      # 登记表与派生双向一致：`checks/registry.toml` 是逻辑登记（名字 / 脚本 / 分组），
-      # `checks/default.nix` 是派生细节（源集合 / 工具）。两边名字漂移在求值期失败。
+      # `checks/registry.toml` 是 check 的唯一登记；CI 与本地都用 `vuna-dev checks run`
+      # 执行脚本。这里只做登记表、PR 计划与 workflow 的求值期一致性校验。
       registry = builtins.fromTOML (builtins.readFile ../../checks/registry.toml);
-      buildProductChecks = [
-        "vuna-ocaml-seed"
-        "vuna-ocaml-compiler"
-      ];
       registryNames = builtins.attrNames registry.checks;
-      unregisteredChecks = builtins.filter (n: !(builtins.elem n registryNames)) (
-        builtins.filter (n: !(builtins.elem n buildProductChecks)) (builtins.attrNames checks)
-      );
-      unknownRegistryChecks = builtins.filter (
-        n: !(builtins.elem n (builtins.attrNames checks))
-      ) registryNames;
       registryAreaDrift =
         builtins.filter (a: !(builtins.elem a registry.meta.areas)) (builtins.attrNames prGates.areas)
         ++ builtins.filter (a: !(builtins.elem a (builtins.attrNames prGates.areas))) registry.meta.areas;
@@ -106,6 +84,21 @@ let
           )
         )
       );
+      parsed = map (ref: {
+        inherit ref;
+        m = builtins.match "(check|package):(.+)" ref;
+      }) refs;
+      malformed = map (x: x.ref) (builtins.filter (x: x.m == null) parsed);
+      checkRefs = map (x: builtins.elemAt x.m 1) (
+        builtins.filter (x: x.m != null && builtins.head x.m == "check") parsed
+      );
+      packageRefs = map (x: builtins.elemAt x.m 1) (
+        builtins.filter (x: x.m != null && builtins.head x.m == "package") parsed
+      );
+      missing = builtins.filter (n: !(builtins.elem n checkRefs)) registryNames;
+      unknownChecks = builtins.filter (n: !(builtins.elem n registryNames)) checkRefs;
+      unknownPackages = builtins.filter (n: !(builtins.elem n (builtins.attrNames packages))) packageRefs;
+
       prGateRefs =
         builtins.concatLists (builtins.attrValues prGates.types)
         ++ builtins.concatLists (map (a: a.default ++ a.perf) (builtins.attrValues prGates.areas));
@@ -120,9 +113,7 @@ let
       prGatePackageRefs = map (x: builtins.elemAt x.m 1) (
         builtins.filter (x: x.m != null && builtins.head x.m == "package") prGateParsed
       );
-      prGateUnknownChecks = builtins.filter (
-        n: !(builtins.elem n (builtins.attrNames checks))
-      ) prGateCheckRefs;
+      prGateUnknownChecks = builtins.filter (n: !(builtins.elem n registryNames)) prGateCheckRefs;
       prGateUnknownPackages = builtins.filter (
         n: !(builtins.elem n (builtins.attrNames packages))
       ) prGatePackageRefs;
@@ -138,43 +129,18 @@ let
         name: builtins.any (area: !(builtins.elem area prGateAreaNames)) prGates.pkgs.${name}
       ) (builtins.attrNames prGates.pkgs);
       prGateBadFallback = !(builtins.elem prGates.fallback prGateAreaNames);
-      parsed = map (ref: {
-        inherit ref;
-        m = builtins.match "(check|package):(.+)" ref;
-      }) refs;
-      malformed = map (x: x.ref) (builtins.filter (x: x.m == null) parsed);
-      checkRefs = map (x: builtins.elemAt x.m 1) (
-        builtins.filter (x: x.m != null && builtins.head x.m == "check") parsed
-      );
-      packageRefs = map (x: builtins.elemAt x.m 1) (
-        builtins.filter (x: x.m != null && builtins.head x.m == "package") parsed
-      );
-      gateChecks = builtins.filter (
-        n:
-        !(builtins.elem n [
-          "vuna-ocaml-seed"
-          "vuna-ocaml-compiler"
-        ])
-      ) (builtins.attrNames checks);
-      missing = builtins.filter (n: !(builtins.elem n checkRefs)) gateChecks;
-      unknownChecks = builtins.filter (n: !(builtins.elem n (builtins.attrNames checks))) checkRefs;
-      unknownPackages = builtins.filter (n: !(builtins.elem n (builtins.attrNames packages))) packageRefs;
       # check 账本：每个非 shard check 必须有一行唯一理由，且不能留已删除的 check。
       checkLedgerLines = builtins.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
         lib.splitString "\n" (builtins.readFile ../../checks/data/check-ledger.tsv)
       );
       checkLedgerNames = map (line: builtins.head (lib.splitString "\t" line)) checkLedgerLines;
       isShardCheck = name: builtins.match "vuna-tests-(gate|e2e)-shard-[0-9]+" name != null;
-      ledgerChecks = builtins.filter (n: !(isShardCheck n)) (builtins.attrNames checks);
+      ledgerChecks = builtins.filter (n: !(isShardCheck n)) registryNames;
       missingReasons = builtins.filter (n: !(builtins.elem n checkLedgerNames)) ledgerChecks;
       staleReasons = builtins.filter (n: !(builtins.elem n ledgerChecks)) checkLedgerNames;
       groupError =
         if malformed != [ ] then
           "分组项必须是 check:<name> 或 package:<name>：${toString malformed}"
-        else if unregisteredChecks != [ ] then
-          "check 未在 checks/registry.toml 登记：${toString unregisteredChecks}"
-        else if unknownRegistryChecks != [ ] then
-          "checks/registry.toml 登记了不存在的 check：${toString unknownRegistryChecks}"
         else if registryAreaDrift != [ ] then
           "checks/registry.toml 的 meta.areas 与 pr-gates.nix 的 area 不一致：${toString registryAreaDrift}"
         else if unknownChecks != [ ] then
@@ -248,7 +214,7 @@ let
           };
       in
       {
-        inherit packages checks;
+        inherit packages;
 
         # default 是全量开发环境；ocaml 只含工具链，不依赖仓库源码。
         # 默认环境不带 vuna-seed：内部编译器一律通过 `VUNA_BASE` 找 base；
@@ -300,7 +266,6 @@ let
 in
 {
   packages = forEach "packages";
-  checks = forEach "checks";
   devShells = forEach "devShells";
   formatter = forAllSystems (system: (pkgsFor system).nixfmt-tree);
 }

@@ -9,7 +9,7 @@
 // `Profiler.enable` / `Profiler.start` / `Profiler.stop`、ping/pong、close。
 // 输出每步一行 `ws: <步骤> ok`；失败写 stderr 并 exit 1；参数错误 exit 3。
 //
-// 只在 suite 的 e2e tier 用（需要 Node；不进 nix flake check）。
+// 只在 suite 的 e2e tier 用（需要 Node；不进 checks 门禁）。
 import crypto from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
