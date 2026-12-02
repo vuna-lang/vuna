@@ -70,8 +70,8 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 
 ```console
 nix develop .#check -c vuna-dev checks run --group pr                   # 快速检查：fmt + lint + 自检
-nix run .#ci -- plan type:bug pkg:compiler  # 预览 PR 会选的增量检查
-nix run .#ci -- plan type:bug pkg:compiler | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
+nix run .#vuna-dev -- checks plan type:bug pkg:compiler  # 预览 PR 会选的增量检查
+nix run .#vuna-dev -- checks plan type:bug pkg:compiler | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
 nix develop .#check-native -c vuna-dev checks run --group deep                 # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
 nix develop .#check -c vuna-dev checks run --group suite                # ocaml suite（fast + integration + e2e）
 nix run .#vuna-run-tests             # 全量 suite（本地 runner）

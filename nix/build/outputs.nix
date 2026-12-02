@@ -36,15 +36,11 @@ let
       # 一个门禁分组，`.github/workflows/ci.yml` 的 group 输入必须是分组名。
       groups = import ../../checks/groups.nix;
       groupNames = builtins.attrNames groups;
-      prGates = import ../../checks/pr-gates.nix;
 
-      # `checks/registry.toml` 是 check 的唯一登记；CI 与本地都用 `vuna-dev checks run`
-      # 执行脚本。这里只做登记表、PR 计划与 workflow 的求值期一致性校验。
+      # `checks/registry.toml` 是 check 与 PR 计划的唯一登记；CI 与本地都用
+      # `vuna-dev checks run` / `checks plan` 执行。这里只做分组与 workflow 的求值期校验。
       registry = builtins.fromTOML (builtins.readFile ../../checks/registry.toml);
       registryNames = builtins.attrNames registry.checks;
-      registryAreaDrift =
-        builtins.filter (a: !(builtins.elem a registry.meta.areas)) (builtins.attrNames prGates.areas)
-        ++ builtins.filter (a: !(builtins.elem a (builtins.attrNames prGates.areas))) registry.meta.areas;
 
       # `.github/workflows/ci.yml` 的 `with: group:` 原样传给 `nix run .#ci -- <group>`
       # （该文件不走 run-plan 分支），所以每个值都必须是 groups.nix 里的分组名；
@@ -99,36 +95,6 @@ let
       unknownChecks = builtins.filter (n: !(builtins.elem n registryNames)) checkRefs;
       unknownPackages = builtins.filter (n: !(builtins.elem n (builtins.attrNames packages))) packageRefs;
 
-      prGateRefs =
-        builtins.concatLists (builtins.attrValues prGates.types)
-        ++ builtins.concatLists (map (a: a.default ++ a.perf) (builtins.attrValues prGates.areas));
-      prGateParsed = map (ref: {
-        inherit ref;
-        m = builtins.match "(check|package):(.+)" ref;
-      }) prGateRefs;
-      prGateMalformed = map (x: x.ref) (builtins.filter (x: x.m == null) prGateParsed);
-      prGateCheckRefs = map (x: builtins.elemAt x.m 1) (
-        builtins.filter (x: x.m != null && builtins.head x.m == "check") prGateParsed
-      );
-      prGatePackageRefs = map (x: builtins.elemAt x.m 1) (
-        builtins.filter (x: x.m != null && builtins.head x.m == "package") prGateParsed
-      );
-      prGateUnknownChecks = builtins.filter (n: !(builtins.elem n registryNames)) prGateCheckRefs;
-      prGateUnknownPackages = builtins.filter (
-        n: !(builtins.elem n (builtins.attrNames packages))
-      ) prGatePackageRefs;
-      prGateAreaNames = builtins.attrNames prGates.areas;
-      prGateBadAreas = builtins.filter (
-        name:
-        let
-          area = prGates.areas.${name};
-        in
-        area.default == [ ] || area.perf == [ ]
-      ) prGateAreaNames;
-      prGateBadPkgs = builtins.filter (
-        name: builtins.any (area: !(builtins.elem area prGateAreaNames)) prGates.pkgs.${name}
-      ) (builtins.attrNames prGates.pkgs);
-      prGateBadFallback = !(builtins.elem prGates.fallback prGateAreaNames);
       # check 账本：每个非 shard check 必须有一行唯一理由，且不能留已删除的 check。
       checkLedgerLines = builtins.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
         lib.splitString "\n" (builtins.readFile ../../checks/data/check-ledger.tsv)
@@ -141,8 +107,6 @@ let
       groupError =
         if malformed != [ ] then
           "分组项必须是 check:<name> 或 package:<name>：${toString malformed}"
-        else if registryAreaDrift != [ ] then
-          "checks/registry.toml 的 meta.areas 与 pr-gates.nix 的 area 不一致：${toString registryAreaDrift}"
         else if unknownChecks != [ ] then
           "分组引用了不存在的 check：${toString unknownChecks}"
         else if unknownPackages != [ ] then
@@ -151,18 +115,6 @@ let
           "check 未进入任何门禁分组（deep/gate/slices/suite/backends）：${toString missing}"
         else if ciWorkflowUnknownGroups != [ ] then
           "ci.yml 引用了不存在的门禁分组：${toString ciWorkflowUnknownGroups}"
-        else if prGateMalformed != [ ] then
-          "pr-gates 项必须是 check:<name> 或 package:<name>：${toString prGateMalformed}"
-        else if prGateUnknownChecks != [ ] then
-          "pr-gates 引用了不存在的 check：${toString prGateUnknownChecks}"
-        else if prGateUnknownPackages != [ ] then
-          "pr-gates 引用了不存在的 package：${toString prGateUnknownPackages}"
-        else if prGateBadAreas != [ ] then
-          "pr-gates 的 area 缺少 default/perf：${toString prGateBadAreas}"
-        else if prGateBadPkgs != [ ] then
-          "pr-gates 的 pkg 映射到不存在的 area：${toString prGateBadPkgs}"
-        else if prGateBadFallback then
-          "pr-gates fallback 不是已存在的 area：${prGates.fallback}"
         else if missingReasons != [ ] then
           "check-ledger.tsv 缺少理由：${toString missingReasons}"
         else if staleReasons != [ ] then

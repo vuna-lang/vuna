@@ -196,7 +196,7 @@ PR 标题与分支名仍按 `<type>/<slug>`、`<type>(scope): 中文描述` 的�
 | `native` | native 自举 conformance（selfhost + parity + corpus） | 定时、手动 |
 | `browser` | 浏览器 smoke | 定时、手动、`browser` 标签 |
 
-PR 的增量检查由 [checks/pr-gates.nix](../../checks/pr-gates.nix) 计算，规则是：
+PR 的增量检查由 `checks/registry.toml` 的 `[plan]` 计算（`vuna-dev checks plan`），规则是：
 
 - `type:perf` 取每个 area 的 `perf` 子集；
 - 其他 type 取 area 的 default 加 type 的附加检查；
@@ -205,9 +205,9 @@ PR 的增量检查由 [checks/pr-gates.nix](../../checks/pr-gates.nix) 计算，
 本地预览与执行：
 
 ```console
-nix run .#ci -- plan type:perf area:base
-nix run .#ci -- plan type:bug pkg:compiler
-nix run .#ci -- plan type:docs area:docs | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
+nix run .#vuna-dev -- checks plan type:perf area:base
+nix run .#vuna-dev -- checks plan type:bug pkg:compiler
+nix run .#vuna-dev -- checks plan type:docs area:docs | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
 ```
 
 `gates.yml` 同时服务 PR 与 `merge_group`：
@@ -216,7 +216,7 @@ nix run .#ci -- plan type:docs area:docs | sed 's/^check://' | xargs nix develop
    得到 type；`merge_group` 上从 `merge_group.base_sha...head_sha` 的完整 diff 取 area，从
    `head_ref` 里的组头 PR 取 type。两条路径产出同一形状的 labels；关联 issue 的 pkg/area
    不参与。
-2. `suite`：`plan-matrix` 把计划切成 matrix——完整 gate / e2e 换成 shard，命中的 area
+2. `suite`：`checks plan --matrix` 把计划切成 matrix——完整 gate / e2e 换成 shard，命中的 area
    切片与 native 窄档各占一个 `check:` job；`merge_group` 上固定加 `gate-shard-0..3 +
    units`，覆盖 main push 的完整 suite 基线。
 3. `gates`：用 `run-refs` 构建计划里剩下的轻量检查（growth / static / diag …），并汇总
@@ -357,7 +357,7 @@ nix/tools/merge-queue.sh status
 
 - `gates / run` 一直 Expected：确认 `gates.yml` 在当前分支已生效，且 `detect` job 有结论；
   首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
-- `gates` 选错检查：先在本地跑 `nix run .#ci -- plan <labels>`，再检查 PR 的 `type:*` /
+- `gates` 选错检查：先在本地跑 `nix run .#vuna-dev -- checks plan <labels>`，再检查 PR 的 `type:*` /
   `pkg:*` / `area:*` 是否完整。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR
@@ -381,4 +381,4 @@ nix/tools/merge-queue.sh status
 - 标签迁移失败：先跑 `nix/tools/github-labels.sh --sync`，再跑 `--migrate`；脚本只加新标签、
   删旧标签，不直接重命名。
 - 没有 `pkg:*` / `area:*`：`nix/tools/pr-labels.sh` 对路径做映射；新增目录时同步补映射与
-  `pr-gates.nix`。
+  `checks/registry.toml` 的 `[plan]`。
