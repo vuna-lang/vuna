@@ -96,6 +96,9 @@ export record Namespaces(..) where
   -- | open import 的模块名（去重后）。`modulesExporting*In` 每个引用都查它，
   -- 逐次 `openModuleNames` 会把 O(imports²) 去重摊到每个节点上。
   nsOpenNames : List String
+  -- | `nsOpenNames` 的导出索引（模块名 + `Maybe` 索引）。命名空间创建时算一次，
+  -- 逐引用查导出不再为每个 open 模块解析模块名、再查一次模块表。
+  nsOpenIdx : List (String, Maybe (HashMap String (List ExportEntry)))
   -- release 构建模式：Resolve 的 assert/todo 拒绝检查用（显式传入，不读进程环境）。
   nsRelease : Bool
 
@@ -456,17 +459,31 @@ exportIndexOfModule modules name =
     Nothing => missingModule name
 
 -- | 表版本的 `exportIndexOfModule`（解析期热路径：每次按名字查导出都走这里）。
+-- 真实模块名是常见路径，只查一次表；只有命名空间路径才走回退解析。
 export exportIndexOfModuleIn : HashMap String Module -> String -> Check (HashMap String (List ExportEntry))
 exportIndexOfModuleIn tbl name =
-  case HashMap.lookup (resolvedNameIn tbl name) tbl of
+  case HashMap.lookup name tbl of
     Just m => OkC m.moduleExportIndexOf
-    Nothing => missingModule name
+    Nothing =>
+      let
+        segs = splitOnDot name
+      in case resolvePathModuleIn tbl segs (List.length segs - 1) of
+        Just real =>
+          case HashMap.lookup real tbl of
+            Just m => OkC m.moduleExportIndexOf
+            Nothing => missingModule name
+        Nothing => missingModule name
 
-resolvedNameIn : HashMap String Module -> String -> String
-resolvedNameIn tbl name =
-  case resolveModuleNameIn tbl name of
-    Just real => real
-    Nothing => name
+-- | 模块名 → 导出索引（未加载的模块返回 `Nothing`，调用方按原来的 `missingModule` 报错）。
+moduleExportIdxOpt : HashMap String Module -> String -> Maybe (HashMap String (List ExportEntry))
+moduleExportIdxOpt tbl name =
+  case HashMap.lookup name tbl of
+    Just m => Just m.moduleExportIndexOf
+    Nothing => Nothing
+
+-- | 命名空间创建时一次性解析 open import 的导出索引。
+export openIndicesOf : HashMap String Module -> List String -> List (String, Maybe (HashMap String (List ExportEntry)))
+openIndicesOf tbl names = map (\n => (n, moduleExportIdxOpt tbl n)) names
 
 -- 按命名空间查公开名：kinds 是允许的 kind 列表（val / ctor / type）。
 lookupExport : List String -> String -> List ExportEntry -> Maybe ExportEntry
@@ -539,6 +556,31 @@ findExportCtorsIn idx name = filterCtors name (entriesByName name idx)
 export findExportTypeIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
 findExportTypeIn idx name = lookupExport ["type"] name (entriesByName name idx)
 
+-- | 通用实现：按顺序扫描每个 open 模块的导出索引，收集 `(模块名, 条目)`；
+-- 模块未加载时按原来的 `missingModule` 报错。
+modulesExportingFromIdx : (HashMap String (List ExportEntry) -> String -> List ExportEntry) -> List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingFromIdx pick [] name = OkC []
+modulesExportingFromIdx pick ((m, midx) :: rest) name =
+  case midx of
+    Nothing => missingModule m
+    Just idx =>
+      case pick idx name of
+        [] => modulesExportingFromIdx pick rest name
+        entries =>
+          Vuna.Compiler.Base.Common.bind
+            (modulesExportingFromIdx pick rest name)
+            (\more => OkC (append (map (\e => (m, e)) entries) more))
+
+-- | 解析期热路径：直接扫命名空间里预算好的 open 导出索引（不再逐模块查模块表）。
+export modulesExportingValueFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingValueFromIdx idxs name = modulesExportingFromIdx findExportValuesIn idxs name
+
+export modulesExportingCtorFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingCtorFromIdx idxs name = modulesExportingFromIdx findExportCtorsIn idxs name
+
+export modulesExportingTypeFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingTypeFromIdx idxs name = modulesExportingFromIdx findExportTypesIn idxs name
+
 modulesExportingValueFrom : (String -> Check (HashMap String (List ExportEntry))) -> List String -> String -> Check (List (String, ExportEntry))
 modulesExportingValueFrom idxOf [] name = OkC []
 modulesExportingValueFrom idxOf (m :: rest) name =
@@ -555,8 +597,7 @@ modulesExportingValue modules imports name =
 
 -- | 表版本（解析期热路径）。
 export modulesExportingValueIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
-modulesExportingValueIn tbl names name =
-  modulesExportingValueFrom (exportIndexOfModuleIn tbl) names name
+modulesExportingValueIn tbl names name = modulesExportingValueFromIdx (openIndicesOf tbl names) name
 
 -- | 在给定的多个模块里找同名构造子的导出条目（每个模块可贡献多条）。
 modulesExportingCtorFrom : (String -> Check (HashMap String (List ExportEntry))) -> List String -> String -> Check (List (String, ExportEntry))
@@ -575,8 +616,7 @@ modulesExportingCtor modules imports name =
 
 -- | 表版本（解析期热路径）。
 export modulesExportingCtorIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
-modulesExportingCtorIn tbl names name =
-  modulesExportingCtorFrom (exportIndexOfModuleIn tbl) names name
+modulesExportingCtorIn tbl names name = modulesExportingCtorFromIdx (openIndicesOf tbl names) name
 
 modulesExportingTypeFrom : (String -> Check (HashMap String (List ExportEntry))) -> List String -> String -> Check (List (String, ExportEntry))
 modulesExportingTypeFrom idxOf [] name = OkC []
@@ -590,8 +630,7 @@ modulesExportingTypeFrom idxOf (m :: rest) name =
 
 -- | 表版本（解析期热路径）。
 export modulesExportingTypeIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
-modulesExportingTypeIn tbl names name =
-  modulesExportingTypeFrom (exportIndexOfModuleIn tbl) names name
+modulesExportingTypeIn tbl names name = modulesExportingTypeFromIdx (openIndicesOf tbl names) name
 
 export modulesExportingType : List Module -> List Import -> String -> Check (List (String, ExportEntry))
 modulesExportingType modules imports name =
