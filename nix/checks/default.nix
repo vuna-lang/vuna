@@ -213,6 +213,7 @@ let
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_AREAS = lib.concatStringsSep " " spec.areas;
         VUNA_TEST_TIERS = lib.concatStringsSep " " spec.tiers;
+        VUNA_TEST_ENGINE = "next";
         VUNA_TEST_MIN_CASES = toString spec.minCases;
         VUNA_TEST_UNIT_PKGS = lib.concatStringsSep " " spec.unitTests;
         VUNA_SUITE_AREAS = knownAreas;
@@ -233,6 +234,7 @@ let
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_ONLY_IDS = lib.concatStringsSep " " spec.smokeCases;
         VUNA_TEST_TIERS = "e2e";
+        VUNA_TEST_ENGINE = "next";
         VUNA_TEST_TIMEOUT = "60";
         VUNA_TEST_MIN_CASES = toString (lib.length spec.smokeCases);
         VUNA_TEST_UNIT_PKGS = "";
@@ -341,6 +343,7 @@ in
     env = {
       VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "fast integration";
+      VUNA_TEST_ENGINE = "next";
       VUNA_SUITE_AREAS = knownAreas;
       # 包内单测是独立 check，不挂在 gate 的尾巴上串行。
       VUNA_TEST_UNIT_PKGS = "";
@@ -358,6 +361,7 @@ in
     env = {
       VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "e2e";
+      VUNA_TEST_ENGINE = "next";
       VUNA_SUITE_AREAS = knownAreas;
       VUNA_TEST_UNIT_PKGS = "";
       # 109_web_static 的 smoke 需要 web-cli 产物；`nix run .#vuna-run-tests` 已注入，
@@ -919,6 +923,7 @@ in
       env = {
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_TIERS = "fast integration";
+        VUNA_TEST_ENGINE = "next";
         VUNA_SUITE_AREAS = knownAreas;
         VUNA_TEST_SHARD = "${toString i}/4";
         VUNA_TEST_MIN_CASES = "150";
@@ -939,6 +944,7 @@ in
       env = {
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_TIERS = "e2e";
+        VUNA_TEST_ENGINE = "next";
         VUNA_SUITE_AREAS = knownAreas;
         VUNA_TEST_SHARD = "${toString i}/8";
         VUNA_TEST_MIN_CASES = "6";
