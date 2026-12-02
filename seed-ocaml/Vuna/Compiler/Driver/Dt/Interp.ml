@@ -28,16 +28,16 @@ let v_mainInfoForName = (fun (g : string) -> (match (v_mainKindForName g) with
 # 76 "Vuna/Compiler/Driver/Dt/Interp.vuna"
 let v_isPureTestKind = (fun (kind : string) -> (if (if (if (kind = "String") then true else (kind = "Int")) then true else (kind = "Nat")) then true else (kind = "Bool")))
 
-# 134 "Vuna/Compiler/Driver/Dt/Interp.vuna"
+# 135 "Vuna/Compiler/Driver/Dt/Interp.vuna"
 let v_stuckText = (fun (v : Core_dTerm.t_Value) -> (let s = ((Core_dEval.v_showValueAt 6) v) in (if ((String.length s) > 300) then ((((B_dData_dString.v_substring 0) 300) s) ^ "\226\128\166") else s)))
 
-# 125 "Vuna/Compiler/Driver/Dt/Interp.vuna"
+# 126 "Vuna/Compiler/Driver/Dt/Interp.vuna"
 let v_interpMainShow = (fun (table : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (sols : Core_dTerm.t_Sols) (mainVal : Core_dTerm.t_Value) -> (match ((((Core_dEval.v_normalize (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) table)) sols) Core_dEval.v_normalizeFuelBound) (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal (Base_dIntrinsics.v_mainShowDefName, (B_dData_dList.C_List__x58__x58_ (mainVal, B_dData_dList.C_List_Nil))))))) with
   | Core_dTerm.C_Value_VStr (dtb__5) -> (Base_dDiag.C_Check_OkC (dtb__5))
   | _ -> ((Base_dDiagnostics_dCg.v_cgErr1 (Base_dDiagnostics_dCg.C_CgErr_MainNotValue (""))) (v_stuckText mainVal))
 ))
 
-# 141 "Vuna/Compiler/Driver/Dt/Interp.vuna"
+# 142 "Vuna/Compiler/Driver/Dt/Interp.vuna"
 let v_mainActionKind = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TApp (dtb__6, dtb__7, dtb__8) -> (match dtb__6 with
   | Core_dTerm.C_Term_TApp (dtb__9, dtb__10, dtb__11) -> (match dtb__9 with
@@ -49,14 +49,14 @@ let v_mainActionKind = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | _ -> ""
 ))
 
-# 148 "Vuna/Compiler/Driver/Dt/Interp.vuna"
+# 149 "Vuna/Compiler/Driver/Dt/Interp.vuna"
 let rec v_findMainDef = (fun (mc0 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__13, dtb__14) -> (if ((Elab_dTypes.v_dtDefName dtb__13) = "main") then (B_dData_dMaybe.C_Maybe_Just (dtb__13)) else (v_findMainDef dtb__14))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 153 "Vuna/Compiler/Driver/Dt/Interp.vuna"
+# 154 "Vuna/Compiler/Driver/Dt/Interp.vuna"
 let[@tail_mod_cons] rec v_defTableOf = (fun (mc0 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__15, dtb__16) -> (match (Elab_dTypes.v_dtDefBody dtb__15) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__17) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtDefName dtb__15); B_dData_dPair.f_Pair_second = dtb__17 }, (v_defTableOf dtb__16)))
@@ -88,23 +88,24 @@ let v_evalDtMainCore = (fun (program : Elab_dTypes.t_DtProgram) -> (match (v_fin
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostics_dCg.v_cgErr0 Base_dDiagnostics_dCg.C_CgErr_NoMain)
   | B_dData_dMaybe.C_Maybe_Just (dtb__22) -> (let table = (v_defTableOf (Elab_dTypes.v_dtProgDefs program)) in (let sols = Core_dTerm.v_solsEmpty in (let mainVal = ((((Core_dEval.v_normalize (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) table)) sols) Core_dEval.v_normalizeFuelBound) (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal ("main", B_dData_dList.C_List_Nil))))) in (if (B_dData_dBool.v_not ((v_mainActionKind (Elab_dTypes.v_dtDefType dtb__22)) = "")) then (Base_dDiagnostics_dCg.v_cgErr0 Base_dDiagnostics_dCg.C_CgErr_InterpCannotExecuteEffects) else (match mainVal with
   | Core_dTerm.C_Value_VInt (dtb__23) -> (Base_dDiag.C_Check_OkC ((string_of_int dtb__23)))
-  | Core_dTerm.C_Value_VStr (dtb__24) -> (Base_dDiag.C_Check_OkC ((Core_dEval.v_showValue mainVal)))
-  | Core_dTerm.C_Value_VBool (dtb__25) -> (Base_dDiag.C_Check_OkC ((Core_dEval.v_showValue mainVal)))
-  | Core_dTerm.C_Value_VFloat (dtb__26) -> (Base_dDiag.C_Check_OkC ((Core_dEval.v_showFloatOf dtb__26)))
-  | Core_dTerm.C_Value_VCon (dtb__27, dtb__28) -> (match (Core_dEval.v_natValueToInt mainVal) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__29) -> (Base_dDiag.C_Check_OkC ((string_of_int dtb__29)))
+  | Core_dTerm.C_Value_VNat (dtb__24) -> (Base_dDiag.C_Check_OkC ((string_of_int dtb__24)))
+  | Core_dTerm.C_Value_VStr (dtb__25) -> (Base_dDiag.C_Check_OkC ((Core_dEval.v_showValue mainVal)))
+  | Core_dTerm.C_Value_VBool (dtb__26) -> (Base_dDiag.C_Check_OkC ((Core_dEval.v_showValue mainVal)))
+  | Core_dTerm.C_Value_VFloat (dtb__27) -> (Base_dDiag.C_Check_OkC ((Core_dEval.v_showFloatOf dtb__27)))
+  | Core_dTerm.C_Value_VCon (dtb__28, dtb__29) -> (match (Core_dEval.v_natValueToInt mainVal) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__30) -> (Base_dDiag.C_Check_OkC ((string_of_int dtb__30)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_interpMainShow table) sols) mainVal)
   | _ -> failwith "DT: impossible branch"
 )
-  | Core_dTerm.C_Value_VType (dtb__30) -> (((v_interpMainShow table) sols) mainVal)
-  | Core_dTerm.C_Value_VPi (dtb__31, dtb__32, dtb__33, dtb__34, dtb__35) -> (((v_interpMainShow table) sols) mainVal)
-  | Core_dTerm.C_Value_VLam (dtb__36, dtb__37, dtb__38) -> (((v_interpMainShow table) sols) mainVal)
-  | Core_dTerm.C_Value_VNeutral (dtb__39) -> (((v_interpMainShow table) sols) mainVal)
-  | Core_dTerm.C_Value_VMeta (dtb__40, dtb__41) -> (((v_interpMainShow table) sols) mainVal)
-  | Core_dTerm.C_Value_VApp (dtb__42, dtb__43) -> (((v_interpMainShow table) sols) mainVal)
-  | Core_dTerm.C_Value_VCase (dtb__44, dtb__45) -> (((v_interpMainShow table) sols) mainVal)
-  | Core_dTerm.C_Value_VProj (dtb__46, dtb__47, dtb__48, dtb__49, dtb__50) -> (((v_interpMainShow table) sols) mainVal)
-  | Core_dTerm.C_Value_VIf (dtb__51, dtb__52, dtb__53) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VType (dtb__31) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VPi (dtb__32, dtb__33, dtb__34, dtb__35, dtb__36) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VLam (dtb__37, dtb__38, dtb__39) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VNeutral (dtb__40) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VMeta (dtb__41, dtb__42) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VApp (dtb__43, dtb__44) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VCase (dtb__45, dtb__46) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VProj (dtb__47, dtb__48, dtb__49, dtb__50, dtb__51) -> (((v_interpMainShow table) sols) mainVal)
+  | Core_dTerm.C_Value_VIf (dtb__52, dtb__53, dtb__54) -> (((v_interpMainShow table) sols) mainVal)
   | _ -> failwith "DT: impossible branch"
 )))))
   | _ -> failwith "DT: impossible branch"
@@ -115,12 +116,12 @@ let v_evalDtMain = (fun (program : Elab_dTypes.t_DtProgram) -> (v_evalDtMainCore
 
 # 46 "Vuna/Compiler/Driver/Dt/Interp.vuna"
 let v_miKind = (fun (p : t_MainInfo) -> (match p with
-  | { f_MainInfo_miKind = dtb__54; f_MainInfo_miHostTags = dtb__55 } -> dtb__54
+  | { f_MainInfo_miKind = dtb__55; f_MainInfo_miHostTags = dtb__56 } -> dtb__55
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 47 "Vuna/Compiler/Driver/Dt/Interp.vuna"
 let v_miHostTags = (fun (p : t_MainInfo) -> (match p with
-  | { f_MainInfo_miKind = dtb__56; f_MainInfo_miHostTags = dtb__57 } -> dtb__57
+  | { f_MainInfo_miKind = dtb__57; f_MainInfo_miHostTags = dtb__58 } -> dtb__58
   | _ -> failwith "DT: impossible branch"
 ))

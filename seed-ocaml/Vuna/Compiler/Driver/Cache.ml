@@ -271,37 +271,38 @@ let rec v_shiftTermFuel = (fun (fuel : int) (off : int) (t : Core_dTerm.t_Term) 
   | Core_dTerm.C_Term_TProj (dtb__142, dtb__143, dtb__144, dtb__145, dtb__146) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__142)) (fun (base2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TProj (base2, dtb__143, dtb__144, dtb__145, dtb__146))))))
   | Core_dTerm.C_Term_TRecUpd (dtb__147, dtb__148, dtb__149, dtb__150, dtb__151) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__147)) (fun (base2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__151)) (fun (body2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TRecUpd (base2, dtb__148, dtb__149, dtb__150, body2))))))))
   | Core_dTerm.C_Term_TInt (dtb__152) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TInt (dtb__152))))
-  | Core_dTerm.C_Term_TStr (dtb__153) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TStr (dtb__153))))
-  | Core_dTerm.C_Term_TBool (dtb__154) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TBool (dtb__154))))
-  | Core_dTerm.C_Term_TIf (dtb__155, dtb__156, dtb__157) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__155)) (fun (c2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__156)) (fun (th2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__157)) (fun (el2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TIf (c2, th2, el2))))))))))
-  | Core_dTerm.C_Term_TFloat (dtb__158) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TFloat (dtb__158))))
+  | Core_dTerm.C_Term_TNat (dtb__153) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TNat (dtb__153))))
+  | Core_dTerm.C_Term_TStr (dtb__154) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TStr (dtb__154))))
+  | Core_dTerm.C_Term_TBool (dtb__155) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TBool (dtb__155))))
+  | Core_dTerm.C_Term_TIf (dtb__156, dtb__157, dtb__158) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__156)) (fun (c2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__157)) (fun (th2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftTermFuel (fuel - 1)) off) dtb__158)) (fun (el2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TIf (c2, th2, el2))))))))))
+  | Core_dTerm.C_Term_TFloat (dtb__159) -> (Base_dDiag.C_Check_OkC ((Core_dTerm.C_Term_TFloat (dtb__159))))
   | _ -> failwith "DT: impossible branch"
 )))
-# 396 "Vuna/Compiler/Driver/Cache.vuna"
+# 397 "Vuna/Compiler/Driver/Cache.vuna"
 and v_shiftLamTyFuel = (fun (mc0 : int) (mc1 : int) (mc2 : (Core_dTerm.t_LamMark, (Core_dTerm.t_Term B_dData_dMaybe.t_Maybe, Core_dTerm.t_Term B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dMaybe.t_Maybe) -> (match mc2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__159) -> (let tys = (B_dData_dPair.v_secondOf dtb__159) in ((Base_dCommon.v_bind (((v_shiftTermMaybeFuel mc0) mc1) (B_dData_dPair.v_firstOf tys))) (fun (b : Core_dTerm.t_Term B_dData_dMaybe.t_Maybe) -> ((Base_dCommon.v_bind (((v_shiftTermMaybeFuel mc0) mc1) (B_dData_dPair.v_secondOf tys))) (fun (r : Core_dTerm.t_Term B_dData_dMaybe.t_Maybe) -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (B_dData_dPair.v_firstOf dtb__159); B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = b; B_dData_dPair.f_Pair_second = r } })))))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__160) -> (let tys = (B_dData_dPair.v_secondOf dtb__160) in ((Base_dCommon.v_bind (((v_shiftTermMaybeFuel mc0) mc1) (B_dData_dPair.v_firstOf tys))) (fun (b : Core_dTerm.t_Term B_dData_dMaybe.t_Maybe) -> ((Base_dCommon.v_bind (((v_shiftTermMaybeFuel mc0) mc1) (B_dData_dPair.v_secondOf tys))) (fun (r : Core_dTerm.t_Term B_dData_dMaybe.t_Maybe) -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (B_dData_dPair.v_firstOf dtb__160); B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = b; B_dData_dPair.f_Pair_second = r } })))))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))
-# 406 "Vuna/Compiler/Driver/Cache.vuna"
+# 407 "Vuna/Compiler/Driver/Cache.vuna"
 and v_shiftTermMaybeFuel = (fun (mc0 : int) (mc1 : int) (mc2 : Core_dTerm.t_Term B_dData_dMaybe.t_Maybe) -> (match mc2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__160) -> ((Base_dCommon.v_bind (((v_shiftTermFuel mc0) mc1) dtb__160)) (fun (t2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just (t2))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__161) -> ((Base_dCommon.v_bind (((v_shiftTermFuel mc0) mc1) dtb__161)) (fun (t2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just (t2))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))
-# 412 "Vuna/Compiler/Driver/Cache.vuna"
+# 413 "Vuna/Compiler/Driver/Cache.vuna"
 and v_shiftArgs = (fun (mc0 : int) (mc1 : int) (mc2 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__161, dtb__162) -> (match dtb__161 with
-  | { B_dData_dPair.f_Pair_first = dtb__163; B_dData_dPair.f_Pair_second = dtb__164 } -> ((Base_dCommon.v_bind (((v_shiftTermFuel mc0) mc1) dtb__163)) (fun (a2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftArgs mc0) mc1) dtb__162)) (fun (rest2 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = a2; B_dData_dPair.f_Pair_second = dtb__164 }, rest2))))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__162, dtb__163) -> (match dtb__162 with
+  | { B_dData_dPair.f_Pair_first = dtb__164; B_dData_dPair.f_Pair_second = dtb__165 } -> ((Base_dCommon.v_bind (((v_shiftTermFuel mc0) mc1) dtb__164)) (fun (a2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftArgs mc0) mc1) dtb__163)) (fun (rest2 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = a2; B_dData_dPair.f_Pair_second = dtb__165 }, rest2))))))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
-# 419 "Vuna/Compiler/Driver/Cache.vuna"
+# 420 "Vuna/Compiler/Driver/Cache.vuna"
 and v_shiftAlts = (fun (mc0 : int) (mc1 : int) (mc2 : Core_dTerm.t_CaseAlt B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__165, dtb__166) -> (match dtb__165 with
-  | { Core_dTerm.f_CaseAlt_caseAltName = dtb__167; Core_dTerm.f_CaseAlt_caseAltBinders = dtb__168; Core_dTerm.f_CaseAlt_caseAltBody = dtb__169 } -> ((Base_dCommon.v_bind (((v_shiftTermFuel mc0) mc1) dtb__169)) (fun (b2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftAlts mc0) mc1) dtb__166)) (fun (rest2 : Core_dTerm.t_CaseAlt B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Core_dTerm.f_CaseAlt_caseAltName = dtb__167; Core_dTerm.f_CaseAlt_caseAltBinders = dtb__168; Core_dTerm.f_CaseAlt_caseAltBody = b2 }, rest2))))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__166, dtb__167) -> (match dtb__166 with
+  | { Core_dTerm.f_CaseAlt_caseAltName = dtb__168; Core_dTerm.f_CaseAlt_caseAltBinders = dtb__169; Core_dTerm.f_CaseAlt_caseAltBody = dtb__170 } -> ((Base_dCommon.v_bind (((v_shiftTermFuel mc0) mc1) dtb__170)) (fun (b2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind (((v_shiftAlts mc0) mc1) dtb__167)) (fun (rest2 : Core_dTerm.t_CaseAlt B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Core_dTerm.f_CaseAlt_caseAltName = dtb__168; Core_dTerm.f_CaseAlt_caseAltBinders = dtb__169; Core_dTerm.f_CaseAlt_caseAltBody = b2 }, rest2))))))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
@@ -311,97 +312,97 @@ and v_shiftAlts = (fun (mc0 : int) (mc1 : int) (mc2 : Core_dTerm.t_CaseAlt B_dDa
 # 367 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftTerm = (fun (off : int) (t : Core_dTerm.t_Term) -> (((v_shiftTermFuel ((Core_dTerm.v_termSize t) + 16)) off) t))
 
-# 426 "Vuna/Compiler/Driver/Cache.vuna"
+# 427 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftDef = (fun (mc0 : int) (mc1 : Elab_dTypes.t_DtDef) -> (match mc1 with
-  | Elab_dTypes.C_DtDef_DtExtern (dtb__170, dtb__171, dtb__172, dtb__173) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__171)) (fun (ty2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Elab_dTypes.C_DtDef_DtExtern (dtb__170, ty2, dtb__172, dtb__173))))))
-  | Elab_dTypes.C_DtDef_DtAxiom (dtb__174, dtb__175, dtb__176) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__175)) (fun (ty2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Elab_dTypes.C_DtDef_DtAxiom (dtb__174, ty2, dtb__176))))))
-  | Elab_dTypes.C_DtDef_DtDef (dtb__177, dtb__178, dtb__179, dtb__180) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__178)) (fun (ty2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__179)) (fun (body2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Elab_dTypes.C_DtDef_DtDef (dtb__177, ty2, body2, dtb__180))))))))
+  | Elab_dTypes.C_DtDef_DtExtern (dtb__171, dtb__172, dtb__173, dtb__174) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__172)) (fun (ty2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Elab_dTypes.C_DtDef_DtExtern (dtb__171, ty2, dtb__173, dtb__174))))))
+  | Elab_dTypes.C_DtDef_DtAxiom (dtb__175, dtb__176, dtb__177) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__176)) (fun (ty2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Elab_dTypes.C_DtDef_DtAxiom (dtb__175, ty2, dtb__177))))))
+  | Elab_dTypes.C_DtDef_DtDef (dtb__178, dtb__179, dtb__180, dtb__181) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__179)) (fun (ty2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__180)) (fun (body2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ((Elab_dTypes.C_DtDef_DtDef (dtb__178, ty2, body2, dtb__181))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 436 "Vuna/Compiler/Driver/Cache.vuna"
+# 437 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftCtor = (fun (mc0 : int) (mc1 : Elab_dTypes.t_DtCtor) -> (match mc1 with
-  | { Elab_dTypes.f_DtCtor_dtCtorName = dtb__181; Elab_dTypes.f_DtCtor_dtCtorFamily = dtb__182; Elab_dTypes.f_DtCtor_dtCtorTelescope = dtb__183; Elab_dTypes.f_DtCtor_dtCtorType = dtb__184; Elab_dTypes.f_DtCtor_dtCtorSpan = dtb__185 } -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__184)) (fun (ty2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtCtor_dtCtorName = dtb__181; Elab_dTypes.f_DtCtor_dtCtorFamily = dtb__182; Elab_dTypes.f_DtCtor_dtCtorTelescope = dtb__183; Elab_dTypes.f_DtCtor_dtCtorType = ty2; Elab_dTypes.f_DtCtor_dtCtorSpan = dtb__185 }))))
+  | { Elab_dTypes.f_DtCtor_dtCtorName = dtb__182; Elab_dTypes.f_DtCtor_dtCtorFamily = dtb__183; Elab_dTypes.f_DtCtor_dtCtorTelescope = dtb__184; Elab_dTypes.f_DtCtor_dtCtorType = dtb__185; Elab_dTypes.f_DtCtor_dtCtorSpan = dtb__186 } -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__185)) (fun (ty2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtCtor_dtCtorName = dtb__182; Elab_dTypes.f_DtCtor_dtCtorFamily = dtb__183; Elab_dTypes.f_DtCtor_dtCtorTelescope = dtb__184; Elab_dTypes.f_DtCtor_dtCtorType = ty2; Elab_dTypes.f_DtCtor_dtCtorSpan = dtb__186 }))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 440 "Vuna/Compiler/Driver/Cache.vuna"
+# 441 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftFieldMeta = (fun (mc0 : int) (mc1 : Elab_dTypes.t_DtFieldMeta) -> (match mc1 with
-  | { Elab_dTypes.f_DtFieldMeta_dtFieldName = dtb__186; Elab_dTypes.f_DtFieldMeta_dtFieldIndex = dtb__187; Elab_dTypes.f_DtFieldMeta_dtFieldType = dtb__188 } -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__188)) (fun (fty2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtFieldMeta_dtFieldName = dtb__186; Elab_dTypes.f_DtFieldMeta_dtFieldIndex = dtb__187; Elab_dTypes.f_DtFieldMeta_dtFieldType = fty2 }))))
+  | { Elab_dTypes.f_DtFieldMeta_dtFieldName = dtb__187; Elab_dTypes.f_DtFieldMeta_dtFieldIndex = dtb__188; Elab_dTypes.f_DtFieldMeta_dtFieldType = dtb__189 } -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__189)) (fun (fty2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtFieldMeta_dtFieldName = dtb__187; Elab_dTypes.f_DtFieldMeta_dtFieldIndex = dtb__188; Elab_dTypes.f_DtFieldMeta_dtFieldType = fty2 }))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 444 "Vuna/Compiler/Driver/Cache.vuna"
+# 445 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftData = (fun (mc0 : int) (mc1 : Elab_dTypes.t_DtData) -> (match mc1 with
-  | { Elab_dTypes.f_DtData_dtDataName = dtb__189; Elab_dTypes.f_DtData_dtDataParams = dtb__190; Elab_dTypes.f_DtData_dtDataCtors = dtb__191; Elab_dTypes.f_DtData_dtDataKind = dtb__192; Elab_dTypes.f_DtData_dtDataViaClasses = dtb__193; Elab_dTypes.f_DtData_dtDataLinear = dtb__194; Elab_dTypes.f_DtData_dtDataNewtype = dtb__195; Elab_dTypes.f_DtData_dtDataFields = dtb__196; Elab_dTypes.f_DtData_dtDataIsRecord = dtb__197 } -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftCtor mc0)) dtb__191)) (fun (ctors2 : Elab_dTypes.t_DtCtor B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__192)) (fun (kind2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftFieldMeta mc0)) dtb__196)) (fun (fields2 : Elab_dTypes.t_DtFieldMeta B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtData_dtDataName = dtb__189; Elab_dTypes.f_DtData_dtDataParams = dtb__190; Elab_dTypes.f_DtData_dtDataCtors = ctors2; Elab_dTypes.f_DtData_dtDataKind = kind2; Elab_dTypes.f_DtData_dtDataViaClasses = dtb__193; Elab_dTypes.f_DtData_dtDataLinear = dtb__194; Elab_dTypes.f_DtData_dtDataNewtype = dtb__195; Elab_dTypes.f_DtData_dtDataFields = fields2; Elab_dTypes.f_DtData_dtDataIsRecord = dtb__197 }))))))))
+  | { Elab_dTypes.f_DtData_dtDataName = dtb__190; Elab_dTypes.f_DtData_dtDataParams = dtb__191; Elab_dTypes.f_DtData_dtDataCtors = dtb__192; Elab_dTypes.f_DtData_dtDataKind = dtb__193; Elab_dTypes.f_DtData_dtDataViaClasses = dtb__194; Elab_dTypes.f_DtData_dtDataLinear = dtb__195; Elab_dTypes.f_DtData_dtDataNewtype = dtb__196; Elab_dTypes.f_DtData_dtDataFields = dtb__197; Elab_dTypes.f_DtData_dtDataIsRecord = dtb__198 } -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftCtor mc0)) dtb__192)) (fun (ctors2 : Elab_dTypes.t_DtCtor B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__193)) (fun (kind2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftFieldMeta mc0)) dtb__197)) (fun (fields2 : Elab_dTypes.t_DtFieldMeta B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtData_dtDataName = dtb__190; Elab_dTypes.f_DtData_dtDataParams = dtb__191; Elab_dTypes.f_DtData_dtDataCtors = ctors2; Elab_dTypes.f_DtData_dtDataKind = kind2; Elab_dTypes.f_DtData_dtDataViaClasses = dtb__194; Elab_dTypes.f_DtData_dtDataLinear = dtb__195; Elab_dTypes.f_DtData_dtDataNewtype = dtb__196; Elab_dTypes.f_DtData_dtDataFields = fields2; Elab_dTypes.f_DtData_dtDataIsRecord = dtb__198 }))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 450 "Vuna/Compiler/Driver/Cache.vuna"
+# 451 "Vuna/Compiler/Driver/Cache.vuna"
 let rec v_shiftTele = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__198, dtb__199) -> (match dtb__198 with
-  | { B_dData_dPair.f_Pair_first = dtb__200; B_dData_dPair.f_Pair_second = dtb__201 } -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__201)) (fun (t2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind ((v_shiftTele mc0) dtb__199)) (fun (rest2 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__200; B_dData_dPair.f_Pair_second = t2 }, rest2))))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__199, dtb__200) -> (match dtb__199 with
+  | { B_dData_dPair.f_Pair_first = dtb__201; B_dData_dPair.f_Pair_second = dtb__202 } -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__202)) (fun (t2 : Core_dTerm.t_Term) -> ((Base_dCommon.v_bind ((v_shiftTele mc0) dtb__200)) (fun (rest2 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__201; B_dData_dPair.f_Pair_second = t2 }, rest2))))))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 457 "Vuna/Compiler/Driver/Cache.vuna"
+# 458 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftClass = (fun (mc0 : int) (mc1 : Elab_dTypes.t_DtClass) -> (match mc1 with
-  | { Elab_dTypes.f_DtClass_dtClassName = dtb__202; Elab_dTypes.f_DtClass_dtClassParams = dtb__203; Elab_dTypes.f_DtClass_dtClassSupers = dtb__204; Elab_dTypes.f_DtClass_dtClassMethods = dtb__205; Elab_dTypes.f_DtClass_dtClassFieldTys = dtb__206; Elab_dTypes.f_DtClass_dtClassMethodSpans = dtb__207 } -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftTerm mc0)) dtb__204)) (fun (supers2 : Core_dTerm.t_Term B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_shiftTele mc0) dtb__205)) (fun (projs2 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftTerm mc0)) dtb__206)) (fun (tys2 : Core_dTerm.t_Term B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtClass_dtClassName = dtb__202; Elab_dTypes.f_DtClass_dtClassParams = dtb__203; Elab_dTypes.f_DtClass_dtClassSupers = supers2; Elab_dTypes.f_DtClass_dtClassMethods = projs2; Elab_dTypes.f_DtClass_dtClassFieldTys = tys2; Elab_dTypes.f_DtClass_dtClassMethodSpans = dtb__207 }))))))))
+  | { Elab_dTypes.f_DtClass_dtClassName = dtb__203; Elab_dTypes.f_DtClass_dtClassParams = dtb__204; Elab_dTypes.f_DtClass_dtClassSupers = dtb__205; Elab_dTypes.f_DtClass_dtClassMethods = dtb__206; Elab_dTypes.f_DtClass_dtClassFieldTys = dtb__207; Elab_dTypes.f_DtClass_dtClassMethodSpans = dtb__208 } -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftTerm mc0)) dtb__205)) (fun (supers2 : Core_dTerm.t_Term B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_shiftTele mc0) dtb__206)) (fun (projs2 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftTerm mc0)) dtb__207)) (fun (tys2 : Core_dTerm.t_Term B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtClass_dtClassName = dtb__203; Elab_dTypes.f_DtClass_dtClassParams = dtb__204; Elab_dTypes.f_DtClass_dtClassSupers = supers2; Elab_dTypes.f_DtClass_dtClassMethods = projs2; Elab_dTypes.f_DtClass_dtClassFieldTys = tys2; Elab_dTypes.f_DtClass_dtClassMethodSpans = dtb__208 }))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 463 "Vuna/Compiler/Driver/Cache.vuna"
+# 464 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftInst = (fun (mc0 : int) (mc1 : Elab_dTypes.t_DtInst) -> (match mc1 with
-  | { Elab_dTypes.f_DtInst_dtInstName = dtb__208; Elab_dTypes.f_DtInst_dtInstSym = dtb__209; Elab_dTypes.f_DtInst_dtInstKey = dtb__210; Elab_dTypes.f_DtInst_dtInstTele = dtb__211; Elab_dTypes.f_DtInst_dtInstCtx = dtb__212; Elab_dTypes.f_DtInst_dtInstHead = dtb__213; Elab_dTypes.f_DtInst_dtInstSpan = dtb__214 } -> ((Base_dCommon.v_bind ((v_shiftTele mc0) dtb__211)) (fun (tele2 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftTerm mc0)) dtb__212)) (fun (ctx2 : Core_dTerm.t_Term B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__213)) (fun (head2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtInst_dtInstName = dtb__208; Elab_dTypes.f_DtInst_dtInstSym = dtb__209; Elab_dTypes.f_DtInst_dtInstKey = dtb__210; Elab_dTypes.f_DtInst_dtInstTele = tele2; Elab_dTypes.f_DtInst_dtInstCtx = ctx2; Elab_dTypes.f_DtInst_dtInstHead = head2; Elab_dTypes.f_DtInst_dtInstSpan = dtb__214 }))))))))
+  | { Elab_dTypes.f_DtInst_dtInstName = dtb__209; Elab_dTypes.f_DtInst_dtInstSym = dtb__210; Elab_dTypes.f_DtInst_dtInstKey = dtb__211; Elab_dTypes.f_DtInst_dtInstTele = dtb__212; Elab_dTypes.f_DtInst_dtInstCtx = dtb__213; Elab_dTypes.f_DtInst_dtInstHead = dtb__214; Elab_dTypes.f_DtInst_dtInstSpan = dtb__215 } -> ((Base_dCommon.v_bind ((v_shiftTele mc0) dtb__212)) (fun (tele2 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftTerm mc0)) dtb__213)) (fun (ctx2 : Core_dTerm.t_Term B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__214)) (fun (head2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ Elab_dTypes.f_DtInst_dtInstName = dtb__209; Elab_dTypes.f_DtInst_dtInstSym = dtb__210; Elab_dTypes.f_DtInst_dtInstKey = dtb__211; Elab_dTypes.f_DtInst_dtInstTele = tele2; Elab_dTypes.f_DtInst_dtInstCtx = ctx2; Elab_dTypes.f_DtInst_dtInstHead = head2; Elab_dTypes.f_DtInst_dtInstSpan = dtb__215 }))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 469 "Vuna/Compiler/Driver/Cache.vuna"
+# 470 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftGlobal = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair) -> (match mc1 with
-  | { B_dData_dPair.f_Pair_first = dtb__215; B_dData_dPair.f_Pair_second = dtb__216 } -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__216)) (fun (t2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = dtb__215; B_dData_dPair.f_Pair_second = t2 }))))
+  | { B_dData_dPair.f_Pair_first = dtb__216; B_dData_dPair.f_Pair_second = dtb__217 } -> ((Base_dCommon.v_bind ((v_shiftTerm mc0) dtb__217)) (fun (t2 : Core_dTerm.t_Term) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = dtb__216; B_dData_dPair.f_Pair_second = t2 }))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 472 "Vuna/Compiler/Driver/Cache.vuna"
+# 473 "Vuna/Compiler/Driver/Cache.vuna"
 let v_shiftCachedProgram = (fun (mc0 : int) (mc1 : t_CachedProgram) -> (match mc1 with
-  | { f_CachedProgram_cachedDatas = dtb__217; f_CachedProgram_cachedDefs = dtb__218; f_CachedProgram_cachedGlobals = dtb__219; f_CachedProgram_cachedInsts = dtb__220; f_CachedProgram_cachedClasses = dtb__221; f_CachedProgram_cachedOpaque = dtb__222 } -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftData mc0)) dtb__217)) (fun (datas2 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftDef mc0)) dtb__218)) (fun (defs2 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftGlobal mc0)) dtb__219)) (fun (globals2 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftInst mc0)) dtb__220)) (fun (insts2 : Elab_dTypes.t_DtInst B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftClass mc0)) dtb__221)) (fun (classes2 : Elab_dTypes.t_DtClass B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ f_CachedProgram_cachedDatas = datas2; f_CachedProgram_cachedDefs = defs2; f_CachedProgram_cachedGlobals = globals2; f_CachedProgram_cachedInsts = insts2; f_CachedProgram_cachedClasses = classes2; f_CachedProgram_cachedOpaque = B_dData_dList.C_List_Nil }))))))))))))
+  | { f_CachedProgram_cachedDatas = dtb__218; f_CachedProgram_cachedDefs = dtb__219; f_CachedProgram_cachedGlobals = dtb__220; f_CachedProgram_cachedInsts = dtb__221; f_CachedProgram_cachedClasses = dtb__222; f_CachedProgram_cachedOpaque = dtb__223 } -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftData mc0)) dtb__218)) (fun (datas2 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftDef mc0)) dtb__219)) (fun (defs2 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftGlobal mc0)) dtb__220)) (fun (globals2 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftInst mc0)) dtb__221)) (fun (insts2 : Elab_dTypes.t_DtInst B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (v_shiftClass mc0)) dtb__222)) (fun (classes2 : Elab_dTypes.t_DtClass B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ f_CachedProgram_cachedDatas = datas2; f_CachedProgram_cachedDefs = defs2; f_CachedProgram_cachedGlobals = globals2; f_CachedProgram_cachedInsts = insts2; f_CachedProgram_cachedClasses = classes2; f_CachedProgram_cachedOpaque = B_dData_dList.C_List_Nil }))))))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 495 "Vuna/Compiler/Driver/Cache.vuna"
+# 496 "Vuna/Compiler/Driver/Cache.vuna"
 let v_encGlobalPair = (fun (mc0 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__223; B_dData_dPair.f_Pair_second = dtb__224 } -> ((Base_dBytes.v_encStr dtb__223) ((Core_dCanonical.v_encTerm dtb__224) mc1))
+  | { B_dData_dPair.f_Pair_first = dtb__224; B_dData_dPair.f_Pair_second = dtb__225 } -> ((Base_dBytes.v_encStr dtb__224) ((Core_dCanonical.v_encTerm dtb__225) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 488 "Vuna/Compiler/Driver/Cache.vuna"
+# 489 "Vuna/Compiler/Driver/Cache.vuna"
 let v_encCachedProgram = (fun (cp : t_CachedProgram) (acc : string B_dData_dList.t_List) -> (((Base_dBytes.v_encList Elab_dCanonical.v_encDtData) (cp).f_CachedProgram_cachedDatas) (((Base_dBytes.v_encList Elab_dCanonical.v_encDtDef) (cp).f_CachedProgram_cachedDefs) (((Base_dBytes.v_encList v_encGlobalPair) (cp).f_CachedProgram_cachedGlobals) (((Base_dBytes.v_encList Elab_dCanonical.v_encDtInst) (cp).f_CachedProgram_cachedInsts) (((Base_dBytes.v_encList Elab_dCanonical.v_encDtClass) (cp).f_CachedProgram_cachedClasses) (((Base_dBytes.v_encList Base_dBytes.v_encStr) (cp).f_CachedProgram_cachedOpaque) acc)))))))
 
-# 513 "Vuna/Compiler/Driver/Cache.vuna"
+# 514 "Vuna/Compiler/Driver/Cache.vuna"
 let v_encDefLoc = (fun (mc0 : (string, (string, int) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__225; B_dData_dPair.f_Pair_second = dtb__226 } -> (match dtb__226 with
-  | { B_dData_dPair.f_Pair_first = dtb__227; B_dData_dPair.f_Pair_second = dtb__228 } -> ((Base_dBytes.v_encStr dtb__225) ((Base_dBytes.v_encStr dtb__227) ((Base_dBytes.v_encInt dtb__228) mc1)))
+  | { B_dData_dPair.f_Pair_first = dtb__226; B_dData_dPair.f_Pair_second = dtb__227 } -> (match dtb__227 with
+  | { B_dData_dPair.f_Pair_first = dtb__228; B_dData_dPair.f_Pair_second = dtb__229 } -> ((Base_dBytes.v_encStr dtb__226) ((Base_dBytes.v_encStr dtb__228) ((Base_dBytes.v_encInt dtb__229) mc1)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 516 "Vuna/Compiler/Driver/Cache.vuna"
+# 517 "Vuna/Compiler/Driver/Cache.vuna"
 let v_decDefLoc = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) b1)) (fun (file : string) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decInt (fuel - 1)) b2)) (fun (line : int) (b3 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = name; B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = file; B_dData_dPair.f_Pair_second = line } }; B_dData_dPair.f_Pair_second = b3 })))))))))
 
-# 522 "Vuna/Compiler/Driver/Cache.vuna"
+# 523 "Vuna/Compiler/Driver/Cache.vuna"
 let v_decGlobalPair = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Base_dBytes.v_decStr (fuel - 1)) c)) (fun (n : string) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair ((Core_dCanonical.v_decTerm (fuel - 1)) b1)) (fun (t : Core_dTerm.t_Term) (b2 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = n; B_dData_dPair.f_Pair_second = t }; B_dData_dPair.f_Pair_second = b2 })))))))
 
-# 505 "Vuna/Compiler/Driver/Cache.vuna"
+# 506 "Vuna/Compiler/Driver/Cache.vuna"
 let v_decCachedProgram = (fun (fuel : int) (c : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Elab_dCanonical.v_decDtData) (fuel - 1)) c)) (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (b1 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Elab_dCanonical.v_decDtDef) (fuel - 1)) b1)) (fun (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (b2 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList v_decGlobalPair) (fuel - 1)) b2)) (fun (globals : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (b3 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Elab_dCanonical.v_decDtInst) (fuel - 1)) b3)) (fun (insts : Elab_dTypes.t_DtInst B_dData_dList.t_List) (b4 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Elab_dCanonical.v_decDtClass) (fuel - 1)) b4)) (fun (classes : Elab_dTypes.t_DtClass B_dData_dList.t_List) (b5 : Base_dBytes.t_Cur) -> ((Base_dBytes.v_thenPair (((Base_dBytes.v_decList Base_dBytes.v_decStr) (fuel - 1)) b5)) (fun (names : string B_dData_dList.t_List) (b6 : Base_dBytes.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { f_CachedProgram_cachedDatas = datas; f_CachedProgram_cachedDefs = defs; f_CachedProgram_cachedGlobals = globals; f_CachedProgram_cachedInsts = insts; f_CachedProgram_cachedClasses = classes; f_CachedProgram_cachedOpaque = names }; B_dData_dPair.f_Pair_second = b6 })))))))))))))))
 
-# 499 "Vuna/Compiler/Driver/Cache.vuna"
+# 500 "Vuna/Compiler/Driver/Cache.vuna"
 let v_decCachedProgramComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decCachedProgram (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__229) -> (match dtb__229 with
-  | { B_dData_dPair.f_Pair_first = dtb__230; B_dData_dPair.f_Pair_second = dtb__231 } -> (if (Base_dBytes.v_curAtEnd dtb__231) then (B_dData_dMaybe.C_Maybe_Just (dtb__230)) else B_dData_dMaybe.C_Maybe_Nothing)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__230) -> (match dtb__230 with
+  | { B_dData_dPair.f_Pair_first = dtb__231; B_dData_dPair.f_Pair_second = dtb__232 } -> (if (Base_dBytes.v_curAtEnd dtb__232) then (B_dData_dMaybe.C_Maybe_Just (dtb__231)) else B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -410,36 +411,36 @@ let v_decCachedProgramComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decC
 
 # 29 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedDatas = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__232; f_CachedProgram_cachedDefs = dtb__233; f_CachedProgram_cachedGlobals = dtb__234; f_CachedProgram_cachedInsts = dtb__235; f_CachedProgram_cachedClasses = dtb__236; f_CachedProgram_cachedOpaque = dtb__237 } -> dtb__232
+  | { f_CachedProgram_cachedDatas = dtb__233; f_CachedProgram_cachedDefs = dtb__234; f_CachedProgram_cachedGlobals = dtb__235; f_CachedProgram_cachedInsts = dtb__236; f_CachedProgram_cachedClasses = dtb__237; f_CachedProgram_cachedOpaque = dtb__238 } -> dtb__233
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 30 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedDefs = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__238; f_CachedProgram_cachedDefs = dtb__239; f_CachedProgram_cachedGlobals = dtb__240; f_CachedProgram_cachedInsts = dtb__241; f_CachedProgram_cachedClasses = dtb__242; f_CachedProgram_cachedOpaque = dtb__243 } -> dtb__239
+  | { f_CachedProgram_cachedDatas = dtb__239; f_CachedProgram_cachedDefs = dtb__240; f_CachedProgram_cachedGlobals = dtb__241; f_CachedProgram_cachedInsts = dtb__242; f_CachedProgram_cachedClasses = dtb__243; f_CachedProgram_cachedOpaque = dtb__244 } -> dtb__240
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 31 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedGlobals = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__244; f_CachedProgram_cachedDefs = dtb__245; f_CachedProgram_cachedGlobals = dtb__246; f_CachedProgram_cachedInsts = dtb__247; f_CachedProgram_cachedClasses = dtb__248; f_CachedProgram_cachedOpaque = dtb__249 } -> dtb__246
+  | { f_CachedProgram_cachedDatas = dtb__245; f_CachedProgram_cachedDefs = dtb__246; f_CachedProgram_cachedGlobals = dtb__247; f_CachedProgram_cachedInsts = dtb__248; f_CachedProgram_cachedClasses = dtb__249; f_CachedProgram_cachedOpaque = dtb__250 } -> dtb__247
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 32 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedInsts = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__250; f_CachedProgram_cachedDefs = dtb__251; f_CachedProgram_cachedGlobals = dtb__252; f_CachedProgram_cachedInsts = dtb__253; f_CachedProgram_cachedClasses = dtb__254; f_CachedProgram_cachedOpaque = dtb__255 } -> dtb__253
+  | { f_CachedProgram_cachedDatas = dtb__251; f_CachedProgram_cachedDefs = dtb__252; f_CachedProgram_cachedGlobals = dtb__253; f_CachedProgram_cachedInsts = dtb__254; f_CachedProgram_cachedClasses = dtb__255; f_CachedProgram_cachedOpaque = dtb__256 } -> dtb__254
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 33 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedClasses = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__256; f_CachedProgram_cachedDefs = dtb__257; f_CachedProgram_cachedGlobals = dtb__258; f_CachedProgram_cachedInsts = dtb__259; f_CachedProgram_cachedClasses = dtb__260; f_CachedProgram_cachedOpaque = dtb__261 } -> dtb__260
+  | { f_CachedProgram_cachedDatas = dtb__257; f_CachedProgram_cachedDefs = dtb__258; f_CachedProgram_cachedGlobals = dtb__259; f_CachedProgram_cachedInsts = dtb__260; f_CachedProgram_cachedClasses = dtb__261; f_CachedProgram_cachedOpaque = dtb__262 } -> dtb__261
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 34 "Vuna/Compiler/Driver/Cache.vuna"
 let v_cachedOpaque = (fun (p : t_CachedProgram) -> (match p with
-  | { f_CachedProgram_cachedDatas = dtb__262; f_CachedProgram_cachedDefs = dtb__263; f_CachedProgram_cachedGlobals = dtb__264; f_CachedProgram_cachedInsts = dtb__265; f_CachedProgram_cachedClasses = dtb__266; f_CachedProgram_cachedOpaque = dtb__267 } -> dtb__267
+  | { f_CachedProgram_cachedDatas = dtb__263; f_CachedProgram_cachedDefs = dtb__264; f_CachedProgram_cachedGlobals = dtb__265; f_CachedProgram_cachedInsts = dtb__266; f_CachedProgram_cachedClasses = dtb__267; f_CachedProgram_cachedOpaque = dtb__268 } -> dtb__268
   | _ -> failwith "DT: impossible branch"
 ))

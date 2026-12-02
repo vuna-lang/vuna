@@ -30,22 +30,22 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_TargetBuild_x46_nativeBuildScript:
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
-  mov rsi, [rbp-40]
+  mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_join
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   call vuna_Base_x46_Data_x46_List_x46_length
   mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-56]
+  mov rdi, rax
   call rt_nat_to_int
   mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-64]
+  mov rdi, rax
   call rt_str_from_int
   mov qword ptr [rbp-72], rax
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-80], rax
   mov rsi, [rbp-48]
-  mov rdi, [rbp-80]
+  mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-80], rax
   lea rax, [rip + .Llit_1]
@@ -54,7 +54,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_TargetBuild_x46_nativeBuildScript:
   call rt_str_concat
   mov qword ptr [rbp-80], rax
   mov rsi, [rbp-72]
-  mov rdi, [rbp-80]
+  mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-80], rax
   lea rax, [rip + .Llit_2]
@@ -63,7 +63,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_TargetBuild_x46_nativeBuildScript:
   call rt_str_concat
   mov qword ptr [rbp-80], rax
   mov rsi, [rbp-16]
-  mov rdi, [rbp-80]
+  mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-80], rax
   lea rax, [rip + .Llit_3]

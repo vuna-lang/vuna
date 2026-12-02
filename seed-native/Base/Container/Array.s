@@ -25,7 +25,7 @@ vuna_Base_x46_Container_x46_Array_x46_length:
   mov rdi, [rbp-16]
   call rt_array_length
   mov qword ptr [rbp-24], rax
-  mov rdi, [rbp-24]
+  mov rdi, rax
   mov rsp, rbp
   pop rbp
   jmp rt_nat_from_int
@@ -44,7 +44,7 @@ vuna_Base_x46_Container_x46_Array_x46_make:
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
-  mov rsi, [rbp-40]
+  mov rsi, rax
   mov rsp, rbp
   pop rbp
   jmp rt_array_make

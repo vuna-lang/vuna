@@ -124,7 +124,7 @@ let v_mergeDefLocsFrom = (fun (mc0 : t_ModuleState B_dData_dMaybe.t_Maybe) (mc1 
 ))
 
 # 279 "Vuna/Compiler/Driver/Iface.vuna"
-let v_ifaceHashVersion = "vuna-iface-hash 15 (drop source decls)"
+let v_ifaceHashVersion = "vuna-iface-hash 16 (canonical Nat literal)"
 
 # 289 "Vuna/Compiler/Driver/Iface.vuna"
 let v_hashTextStrong = (fun (s : string) -> (Base_dHash.v_contentKey s))
