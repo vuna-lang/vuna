@@ -105,15 +105,12 @@ scanModEff mode pe root p =
       ScanDigest => pure (ClosureMod pe.peName pe.peKey pe.peEnv name p src key [] "")
       ScanImports =>
         do
-          parsed <- parseFileWithPath p raw
+          parsed <- parseHeaderWithPath p raw
           let
             imports =
               case parsed of
                 ErrC _ => []
-                OkC parsedFile =>
-                  let
-                    sf = firstOf parsedFile
-                  in importNamesOfHeader sf.sourceFileImports sf.sourceFileReexports
+                OkC hdr => importNamesOfHeader hdr.shImports hdr.shReexports
           pure (ClosureMod pe.peName pe.peKey pe.peEnv name p src key imports "")
 
 -- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。

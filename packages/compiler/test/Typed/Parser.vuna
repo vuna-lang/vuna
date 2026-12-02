@@ -9,10 +9,18 @@ import Test.Kit
 import Base.Effect.Core
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
+import Vuna.Compiler.Loader.Addr
 
 export cases : List Case
-cases = [caseOf "typed/parser/ok" okBody, caseOf "typed/parser/error" errBody]
+cases =
+  [
+    caseOf "typed/parser/ok" okBody,
+    caseOf "typed/parser/error" errBody,
+    caseOf "typed/parser/header-parity" headerParityBody,
+    caseOf "typed/parser/header-body-error" headerBodyErrorBody
+  ]
 
 -- | 合法源码解析成功。
 okBody : Eff [TestActionOp, TestEnv] Unit
@@ -27,3 +35,63 @@ errBody =
   case parseSourceDetailed "P.vuna" "id x =\n" of
     OkC _ => check (expectTrue "parse-err" False "expected parse error")
     ErrC _ => check (expectTrue "parse-err" True "")
+
+-- | header-only 解析（闭包扫描）与全量解析必须给出同一份依赖边。
+headerParityBody : Eff [TestActionOp, TestEnv] Unit
+headerParityBody = check (expectEq "header-parity" "" (join "; " failures))
+
+failures : List String
+failures = filter (\s => s /= "") (map parityText paritySources)
+
+paritySources : List (Pair String String)
+paritySources =
+  [
+    Pair
+      "module-header"
+      "module M (x, module N) where\nimport A.B as B\nimport qualified C.D\n\nx : Int\nx = 1\n",
+    Pair "reexports" "export import qualified B.C as L (x, T)\nexport module D as E\nimport A\n",
+    Pair "no-imports" "module M where\n\nx : Int\nx = 1\n",
+    Pair "empty" "",
+    Pair "comments" "-- lead\nmodule M where\n-- mid\nimport A -- trail\n\nx : Int\nx = 1\n"
+  ]
+
+parityText : (Pair String String) -> String
+parityText p =
+  let
+    name = firstOf p
+    src = secondOf p
+  in case (headerEdgesOf src, fullEdgesOf src) of
+    (OkC h, OkC f) => if h == f then "" else "${name}: header=${join "," h} full=${join "," f}"
+    (ErrC e, _) => "${name}: header error ${diagText e}"
+    (_, ErrC e) => "${name}: full error ${diagText e}"
+
+headerEdgesOf : String -> Check (List String)
+headerEdgesOf src =
+  case lexSource src of
+    ErrC e => ErrC e
+    OkC toks =>
+      case parseHeaderTokens "P.vuna" src toks of
+        ErrC e => ErrC e
+        OkC hdr => OkC (importNamesOfHeader hdr.shImports hdr.shReexports)
+
+fullEdgesOf : String -> Check (List String)
+fullEdgesOf src =
+  case parseSource "P.vuna" src of
+    ErrC e => ErrC e
+    OkC sf => OkC (importNamesOfHeader sf.sourceFileImports sf.sourceFileReexports)
+
+-- | 声明区语法错误不再让闭包扫描丢掉 import 边（header-only 的口径）。
+headerBodyErrorBody : Eff [TestActionOp, TestEnv] Unit
+headerBodyErrorBody =
+  let
+    src = "import Base\nbad =\n"
+    headerOk =
+      case headerEdgesOf src of
+        OkC names => names == ["Base"]
+        ErrC _ => False
+    fullErrs =
+      case parseSource "P.vuna" src of
+        ErrC _ => True
+        OkC _ => False
+  in check
+    (expectTrue "header-body-error" (headerOk && fullErrs) (join "; " (map (\b => if b then "ok" else "bad") [headerOk, fullErrs])))

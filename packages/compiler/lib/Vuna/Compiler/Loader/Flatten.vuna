@@ -72,6 +72,20 @@ parseWith mode path src toks =
         [] => OkC (parsed, surface)
         e :: rest => ErrC (withChildren rest e)
 
+-- | 只解析模块头与 import 区（依赖边）：闭包扫描用，不付声明区的语法分析。
+-- 与 `parseFileWithPath` 共用同一套 header 解析函数，区别只在停止位置。
+export parseHeaderWithPath : Member nFs FsOp r => String -> String -> Eff r (Check SourceHeader)
+parseHeaderWithPath path src =
+  case obsPure "vuna.parse.header" (\_ => parseHeaderCore path src) of
+    ErrC e => pure (ErrC (withSpanFileIfEmpty path e))
+    OkC hdr => pure (OkC hdr)
+
+parseHeaderCore : String -> String -> Check SourceHeader
+parseHeaderCore path src =
+  case lexSource src of
+    ErrC e => ErrC e
+    OkC toks => parseHeaderTokens path src toks
+
 -- 可见 fixity 只有一条路径：**本处声明 + 这些 import 可达的模块（传递闭包）的声明**。
 -- `Module.moduleFixitiesOf` 只存该模块自己的声明；拼表由调用方按「谁 import 了谁」完成，
 -- 不再把已加载模块的全集混进来。
