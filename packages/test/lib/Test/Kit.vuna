@@ -1,0 +1,19 @@
+-- | typed case 的组合子：把 id / 元数据 / case 体组合成 `Test.Case`。
+module Test.Kit where
+
+import Base.Data.List
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+
+-- | 默认元数据的可执行 case。
+export caseOf : String -> Eff [TestActionOp, TestEnv] Unit -> Case
+caseOf id body = Case id defaultMeta Ready body
+
+-- | 带 tag 的可执行 case。
+export caseTagged : String -> List String -> Eff [TestActionOp, TestEnv] Unit -> Case
+caseTagged id tags body = Case id (metaWithTags tags) Ready body
+
+-- | 完全指定元数据的可执行 case。
+export caseWith : String -> Meta -> Eff [TestActionOp, TestEnv] Unit -> Case
+caseWith id meta body = Case id meta Ready body

@@ -286,11 +286,11 @@ typedSafeName : String -> String
 typedSafeName name = join "_" (split "/" name)
 
 -- | 内部：typed case 的 wrapper 入口源码。
-typedWrapperSource : String -> String
-typedWrapperSource name =
+typedWrapperSource : String -> String -> String
+typedWrapperSource name pkgDir =
   join
     ""
-    ["import ${typedModuleOf name} as TypedCase\n", "import Base\n", "import Test.Engine\n", "import Test.Env\n", "import Test.HostReal\n", "import Test.Project\n", "import Test.Report\n", "import Base.Data.List\n", "import Base.Effect.Clock\n", "import Base.Effect.Console\n", "import Base.Effect.Core\n", "import Base.Effect.Env\n", "import Base.Effect.Exit\n", "import Base.Effect.Fs\n", "import Base.Effect.Process\n\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  do\n", "    results <- runProjectWith (\\i, op => runHostReal i op) defaultOpts (mkEnv \".\" \".\" \".\" \".\") (Project \"typed\" TypedCase.cases)\n", "    case filter (\\r => isFailure (statusOf r)) results of\n", "      [] => pure \"\"\n", "      _ =>\n", "        do\n", "          _ <- consoleEprint (renderPretty results ++ \"\\n\")\n", "          _ <- exitWith 1\n", "          pure \"\"\n"]
+    ["import ${typedModuleOf name} as TypedCase\n", "import Base\n", "import Test.Engine\n", "import Test.Env\n", "import Test.HostReal\n", "import Test.Project\n", "import Test.Report\n", "import Base.Data.List\n", "import Base.Effect.Clock\n", "import Base.Effect.Console\n", "import Base.Effect.Core\n", "import Base.Effect.Env\n", "import Base.Effect.Exit\n", "import Base.Effect.Fs\n", "import Base.Effect.Process\n\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  do\n", "    results <- runProjectWith (\\i, op => runHostReal i op) defaultOpts (mkEnv \"${pkgDir}/.typed-tmp\" \"${pkgDir}/.vuna\" \"${CliArgs.parentOf (CliArgs.parentOf pkgDir)}/packages/base\" \"${pkgDir}\") (Project \"typed\" TypedCase.cases)\n", "    case filter (\\r => isFailure (statusOf r)) results of\n", "      [] => pure \"\"\n", "      _ =>\n", "        do\n", "          _ <- consoleEprint (renderPretty results ++ \"\\n\")\n", "          _ <- exitWith 1\n", "          pure \"\"\n"]
 
 -- | 内部：typed case 的执行：生成 wrapper 入口，用与效果测试相同的编译 / 运行路径。
 runTypedTest : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r TestOutcome
@@ -301,7 +301,7 @@ runTypedTest ctx _dir name =
     wdir <- freshTempDir 1000 "${base}/vuna-typed-${strFromInt now}"
     _ <- CliArgs.ensureDirPath wdir
     let wrapper = "${wdir}/Main.vuna"
-    _ <- fsWriteFile wrapper (typedWrapperSource name)
+    _ <- fsWriteFile wrapper (typedWrapperSource name ctx.contextDir)
     inputs <- splitInputsOf ctx
     runIOTest inputs ctx wrapper (typedSafeName name)
 
