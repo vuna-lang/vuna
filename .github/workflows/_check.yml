@@ -1,7 +1,8 @@
 name: check
 
-# 单个门禁分组的可复用 job：checkout → Cachix 配置 → `nix run .#ci -- <group>`。
-# 分组本身来自 checks/groups.nix；本文件只负责运行环境与 cache 生命周期。
+# 单个门禁分组的可复用 job：checkout → Cachix 配置 → `nix run .#ci -- <group>`
+# （`runner: true` 时改跑 `nix develop .#check -c vuna-dev checks run`）。
+# 分组本身来自 checks/registry.toml（派生细节在 checks/default.nix）；本文件只负责运行环境与 cache 生命周期。
 on:
   workflow_call:
     inputs:
@@ -35,6 +36,11 @@ on:
       # 是否先按 4 并发预热工具链。跑 suite / native 的 job 用；汇总 job 不用
       # （它的检查大多是静态 / growth，预热会让只有静态检查的 PR 白付 2.6 分钟）。
       prewarm:
+        required: false
+        type: boolean
+        default: false
+      # 是否用仓库 runner（`vuna-dev checks`）代替 Nix 派生执行本组。
+      runner:
         required: false
         type: boolean
         default: false
@@ -107,11 +113,15 @@ jobs:
           CI_JOBS: ${{ inputs.jobs }}
           REFS: ${{ inputs.refs }}
           USE_REFS: ${{ inputs.use-refs }}
+          RUNNER: ${{ inputs.runner }}
+          GROUP: ${{ inputs.group }}
         run: |
-          if [ "$USE_REFS" = "true" ]; then
+          if [ "$RUNNER" = "true" ]; then
+            nix develop .#check -c vuna-dev checks run --group "$GROUP" --jobs "$CI_JOBS"
+          elif [ "$USE_REFS" = "true" ]; then
             nix run .#ci -- run-refs $REFS
           else
-            nix run .#ci -- ${{ inputs.group }}
+            nix run .#ci -- "$GROUP"
           fi
 
       # 每个 check 的脚本墙钟由 `mkCheck` 包装打一行 `=== check-timing name=<n> ms=<n>`，

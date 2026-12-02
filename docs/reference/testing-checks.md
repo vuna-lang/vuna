@@ -30,7 +30,7 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
-| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` | main push、所有 PR（`pr / run`） |
+| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` | main push、所有 PR（`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units` | 本地全量 / 未分片的单 derivation |
 | `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选，作为独立 matrix job；本地 `nix run .#ci -- slices` |
 | `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR 计划器按 area 选，与切片并行；本地 `nix run .#ci -- smoke` |
