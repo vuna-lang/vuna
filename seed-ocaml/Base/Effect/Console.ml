@@ -52,8 +52,14 @@ let v_runConsoleHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleConsole
 # 64 "Base/Effect/Console.vuna"
 let v_runConsoleHost_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic (B_dEffect_dCore.v_joinEff ((v_handleConsoleHostHost "default") comp))) _u_ueffTok))
 
-# 68 "Base/Effect/Console.vuna"
+# 69 "Base/Effect/Console.vuna"
+let v_runConsoleIn = (fun dtb_u_u66 -> (Obj.repr ((fun (dtb_u_u71 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u74 = (((v_handleConsoleHostHost_u_udirect "default") dtb_u_u66) dtb_u_u71) in ((Obj.magic (B_dEffect_dHost.v_hostSync dtb_u_u74)) dtb_u_u71))))))
+
+# 69 "Base/Effect/Console.vuna"
+let v_runConsoleIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u74 = (((v_handleConsoleHostHost_u_udirect "default") comp) _u_ueffTok) in ((Obj.magic (B_dEffect_dHost.v_hostSync dtb_u_u74)) _u_ueffTok)))
+
+# 75 "Base/Effect/Console.vuna"
 let v_runConsoleEff = (fun comp -> (B_dEffect_dHost.v_hostSync (v_runConsoleHost comp)))
 
-# 68 "Base/Effect/Console.vuna"
+# 75 "Base/Effect/Console.vuna"
 let v_runConsoleEff_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic (B_dEffect_dHost.v_hostSync (v_runConsoleHost comp))) _u_ueffTok))

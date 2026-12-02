@@ -192,7 +192,7 @@ let v_depthAfter = (fun (mc0 : int) (mc1 : t_Tok) -> (match mc1 with
   | _ -> mc0
 ))
 
-# 727 "Vuna/Compiler/Frontend/Lexer.vuna"
+# 750 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_sourceFuel = (fun (source : string) -> ((4 * (String.length source)) + 64))
 
 # 42 "Vuna/Compiler/Frontend/Lexer.vuna"
@@ -374,48 +374,65 @@ let v_lexChars = (fun (fuel : int) (cs : t_Chars) -> (match (((v_lexCharsRev fue
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 709 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_lexSourceWithComments = (fun (source : string) -> (((v_lexCharsWith (v_sourceFuel source)) B_dData_dList.C_List_Nil) { f_Chars_charsSource = source; f_Chars_charsOffset = 0; f_Chars_charsLine = 1; f_Chars_charsCol = 1 }))
-
-# 712 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_lexSource = (fun (source : string) -> ((v_lexChars (v_sourceFuel source)) { f_Chars_charsSource = source; f_Chars_charsOffset = 0; f_Chars_charsLine = 1; f_Chars_charsCol = 1 }))
-
-# 715 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_lexComments = (fun (source : string) -> (let nd_uscrut1 = (v_lexSourceWithComments source) in (match nd_uscrut1 with
-  | Base_dDiag.C_Check_OkC (dtb__112) -> (match dtb__112 with
-  | { B_dData_dPair.f_Pair_first = dtb__113; B_dData_dPair.f_Pair_second = dtb__114 } -> (Base_dDiag.C_Check_OkC (dtb__114))
+# 713 "Vuna/Compiler/Frontend/Lexer.vuna"
+let rec v_lexCharsUpToRev = (fun (limit : int) (fuel : int) (acc : t_PTok B_dData_dList.t_List) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (match ((v_skipTrivia fuel) cs) with
+  | Base_dDiag.C_Check_ErrC (dtb__112) -> (Base_dDiag.C_Check_ErrC (dtb__112))
+  | Base_dDiag.C_Check_OkC (dtb__113) -> (if (v_charsEmpty dtb__113) then (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.v_reverse acc); B_dData_dPair.f_Pair_second = false })) else (if ((v_charsOffset dtb__113) >= limit) then (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.v_reverse acc); B_dData_dPair.f_Pair_second = true })) else (let nd_uscrut6 = ((v_lexOneToken fuel) dtb__113) in (match nd_uscrut6 with
+  | Base_dDiag.C_Check_OkC (dtb__114) -> (match dtb__114 with
+  | { B_dData_dPair.f_Pair_first = dtb__115; B_dData_dPair.f_Pair_second = dtb__116 } -> ((((v_lexCharsUpToRev limit) (fuel - 1)) (B_dData_dList.C_List__x58__x58_ (((v_setTokEnd dtb__116) dtb__115), acc))) dtb__116)
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__115) -> (Base_dDiag.C_Check_ErrC (dtb__115))
+  | Base_dDiag.C_Check_ErrC (dtb__117) -> (Base_dDiag.C_Check_ErrC (dtb__117))
+  | _ -> failwith "DT: impossible branch"
+))))
+  | _ -> failwith "DT: impossible branch"
+)))
+
+# 710 "Vuna/Compiler/Frontend/Lexer.vuna"
+let v_lexCharsUpTo = (fun (limit : int) (fuel : int) (cs : t_Chars) -> ((((v_lexCharsUpToRev limit) fuel) B_dData_dList.C_List_Nil) cs))
+
+# 732 "Vuna/Compiler/Frontend/Lexer.vuna"
+let v_lexSourceWithComments = (fun (source : string) -> (((v_lexCharsWith (v_sourceFuel source)) B_dData_dList.C_List_Nil) { f_Chars_charsSource = source; f_Chars_charsOffset = 0; f_Chars_charsLine = 1; f_Chars_charsCol = 1 }))
+
+# 735 "Vuna/Compiler/Frontend/Lexer.vuna"
+let v_lexSource = (fun (source : string) -> ((v_lexChars (v_sourceFuel source)) { f_Chars_charsSource = source; f_Chars_charsOffset = 0; f_Chars_charsLine = 1; f_Chars_charsCol = 1 }))
+
+# 738 "Vuna/Compiler/Frontend/Lexer.vuna"
+let v_lexComments = (fun (source : string) -> (let nd_uscrut1 = (v_lexSourceWithComments source) in (match nd_uscrut1 with
+  | Base_dDiag.C_Check_OkC (dtb__118) -> (match dtb__118 with
+  | { B_dData_dPair.f_Pair_first = dtb__119; B_dData_dPair.f_Pair_second = dtb__120 } -> (Base_dDiag.C_Check_OkC (dtb__120))
+  | _ -> failwith "DT: impossible branch"
+)
+  | Base_dDiag.C_Check_ErrC (dtb__121) -> (Base_dDiag.C_Check_ErrC (dtb__121))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 48 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_charsLine = (fun (p : t_Chars) -> (match p with
-  | { f_Chars_charsSource = dtb__116; f_Chars_charsOffset = dtb__117; f_Chars_charsLine = dtb__118; f_Chars_charsCol = dtb__119 } -> dtb__118
+  | { f_Chars_charsSource = dtb__122; f_Chars_charsOffset = dtb__123; f_Chars_charsLine = dtb__124; f_Chars_charsCol = dtb__125 } -> dtb__124
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 49 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_charsCol = (fun (p : t_Chars) -> (match p with
-  | { f_Chars_charsSource = dtb__120; f_Chars_charsOffset = dtb__121; f_Chars_charsLine = dtb__122; f_Chars_charsCol = dtb__123 } -> dtb__123
+  | { f_Chars_charsSource = dtb__126; f_Chars_charsOffset = dtb__127; f_Chars_charsLine = dtb__128; f_Chars_charsCol = dtb__129 } -> dtb__129
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 228 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_commentKind = (fun (p : t_Comment) -> (match p with
-  | { f_Comment_commentKind = dtb__124; f_Comment_commentText = dtb__125; f_Comment_commentSpan = dtb__126 } -> dtb__124
+  | { f_Comment_commentKind = dtb__130; f_Comment_commentText = dtb__131; f_Comment_commentSpan = dtb__132 } -> dtb__130
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 229 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_commentText = (fun (p : t_Comment) -> (match p with
-  | { f_Comment_commentKind = dtb__127; f_Comment_commentText = dtb__128; f_Comment_commentSpan = dtb__129 } -> dtb__128
+  | { f_Comment_commentKind = dtb__133; f_Comment_commentText = dtb__134; f_Comment_commentSpan = dtb__135 } -> dtb__134
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 230 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_commentSpan = (fun (p : t_Comment) -> (match p with
-  | { f_Comment_commentKind = dtb__130; f_Comment_commentText = dtb__131; f_Comment_commentSpan = dtb__132 } -> dtb__132
+  | { f_Comment_commentKind = dtb__136; f_Comment_commentText = dtb__137; f_Comment_commentSpan = dtb__138 } -> dtb__138
   | _ -> failwith "DT: impossible branch"
 ))

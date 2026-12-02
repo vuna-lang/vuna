@@ -67,8 +67,14 @@ let v_runEnvHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleEnvHostHost
 # 86 "Base/Effect/Env.vuna"
 let v_runEnvHost_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic (B_dEffect_dCore.v_joinEff ((v_handleEnvHostHost "default") comp))) _u_ueffTok))
 
-# 90 "Base/Effect/Env.vuna"
+# 91 "Base/Effect/Env.vuna"
+let v_runEnvIn = (fun dtb_u_u91 -> (Obj.repr ((fun (dtb_u_u96 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u99 = (((v_handleEnvHostHost_u_udirect "default") dtb_u_u91) dtb_u_u96) in ((Obj.magic (B_dEffect_dHost.v_hostSync dtb_u_u99)) dtb_u_u96))))))
+
+# 91 "Base/Effect/Env.vuna"
+let v_runEnvIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u99 = (((v_handleEnvHostHost_u_udirect "default") comp) _u_ueffTok) in ((Obj.magic (B_dEffect_dHost.v_hostSync dtb_u_u99)) _u_ueffTok)))
+
+# 97 "Base/Effect/Env.vuna"
 let v_runEnvEff = (fun comp -> (B_dEffect_dHost.v_hostSync (v_runEnvHost comp)))
 
-# 90 "Base/Effect/Env.vuna"
+# 97 "Base/Effect/Env.vuna"
 let v_runEnvEff_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic (B_dEffect_dHost.v_hostSync (v_runEnvHost comp))) _u_ueffTok))

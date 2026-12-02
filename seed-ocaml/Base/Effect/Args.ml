@@ -37,8 +37,14 @@ let v_runArgsHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleArgsHostHo
 # 40 "Base/Effect/Args.vuna"
 let v_runArgsHost_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic (B_dEffect_dCore.v_joinEff ((v_handleArgsHostHost "default") comp))) _u_ueffTok))
 
-# 44 "Base/Effect/Args.vuna"
+# 45 "Base/Effect/Args.vuna"
+let v_runArgsIn = (fun dtb_u_u39 -> (Obj.repr ((fun (dtb_u_u44 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u47 = (((v_handleArgsHostHost_u_udirect "default") dtb_u_u39) dtb_u_u44) in ((Obj.magic (B_dEffect_dHost.v_hostSync dtb_u_u47)) dtb_u_u44))))))
+
+# 45 "Base/Effect/Args.vuna"
+let v_runArgsIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u47 = (((v_handleArgsHostHost_u_udirect "default") comp) _u_ueffTok) in ((Obj.magic (B_dEffect_dHost.v_hostSync dtb_u_u47)) _u_ueffTok)))
+
+# 51 "Base/Effect/Args.vuna"
 let v_runArgsEff = (fun comp -> (B_dEffect_dHost.v_hostSync (v_runArgsHost comp)))
 
-# 44 "Base/Effect/Args.vuna"
+# 51 "Base/Effect/Args.vuna"
 let v_runArgsEff_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic (B_dEffect_dHost.v_hostSync (v_runArgsHost comp))) _u_ueffTok))

@@ -37,8 +37,14 @@ let v_runExitHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleExitHostHo
 # 40 "Base/Effect/Exit.vuna"
 let v_runExitHost_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic (B_dEffect_dCore.v_joinEff ((v_handleExitHostHost "default") comp))) _u_ueffTok))
 
-# 44 "Base/Effect/Exit.vuna"
+# 45 "Base/Effect/Exit.vuna"
+let v_runExitIn = (fun dtb_u_u41 -> (Obj.repr ((fun (dtb_u_u46 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u49 = (((v_handleExitHostHost_u_udirect "default") dtb_u_u41) dtb_u_u46) in ((Obj.magic (B_dEffect_dHost.v_hostSync dtb_u_u49)) dtb_u_u46))))))
+
+# 45 "Base/Effect/Exit.vuna"
+let v_runExitIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u49 = (((v_handleExitHostHost_u_udirect "default") comp) _u_ueffTok) in ((Obj.magic (B_dEffect_dHost.v_hostSync dtb_u_u49)) _u_ueffTok)))
+
+# 51 "Base/Effect/Exit.vuna"
 let v_runExitEff = (fun comp -> (B_dEffect_dHost.v_hostSync (v_runExitHost comp)))
 
-# 44 "Base/Effect/Exit.vuna"
+# 51 "Base/Effect/Exit.vuna"
 let v_runExitEff_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic (B_dEffect_dHost.v_hostSync (v_runExitHost comp))) _u_ueffTok))

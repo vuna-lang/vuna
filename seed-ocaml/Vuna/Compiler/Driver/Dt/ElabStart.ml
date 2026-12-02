@@ -92,10 +92,10 @@ let[@tail_mod_cons] rec v_nameSlotTbl = (fun (mc0 : string B_dData_dList.t_List)
 let v_depSlotsOf = (fun (names0 : string B_dData_dList.t_List) -> (let names = (v_dedupSortedNames ((B_dData_dSort.v_mergeSort B_dData_dString.v_Ord_u771918f7a616b309_uString) names0)) in (if ((B_dData_dList.v_length names) <> (B_dData_dList.v_length names0)) then (Base_dDiag.v_icInternal "iface: duplicate dependency module name") else (Base_dDiag.C_Check_OkC (((v_nameSlotTbl names) 0))))))
 
 # 175 "Vuna/Compiler/Driver/Dt/ElabStart.vuna"
-let rec v_shiftedDepProgramsGo = (fun (mc0 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : Driver_dIface.t_ModuleIface B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__14, dtb__15) -> (match ((B_dData_dList.v_lookupPair (Driver_dIface.v_miNameOf dtb__14)) mc0) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal ("iface: dependency module missing from shift table: " ^ (Driver_dIface.v_miNameOf dtb__14)))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__16) -> ((Base_dCommon.v_bind ((Driver_dCache.v_shiftCachedProgram ((dtb__16 + 1) * Driver_dCache.v_summaryMetaSegment)) (Driver_dIface.v_miCachedOf dtb__14))) (fun (cp : Driver_dCache.t_CachedProgram) -> ((Base_dCommon.v_bind ((v_shiftedDepProgramsGo mc0) dtb__15)) (fun (rest2 : Driver_dCache.t_CachedProgram B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (cp, rest2))))))))
+let rec v_shiftedDepProgramsGo = (fun (mc0 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : Driver_dIface.t_ModuleState B_dData_dList.t_List) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__14, dtb__15) -> (match ((B_dData_dList.v_lookupPair (Driver_dIface.v_msNameOf dtb__14)) mc0) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal ("iface: dependency module missing from shift table: " ^ (Driver_dIface.v_msNameOf dtb__14)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__16) -> ((Base_dCommon.v_bind ((Driver_dCache.v_shiftCachedProgram ((dtb__16 + 1) * Driver_dCache.v_summaryMetaSegment)) (Driver_dIface.v_msCachedOf dtb__14))) (fun (cp : Driver_dCache.t_CachedProgram) -> ((Base_dCommon.v_bind ((v_shiftedDepProgramsGo mc0) dtb__15)) (fun (rest2 : Driver_dCache.t_CachedProgram B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (cp, rest2))))))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
@@ -103,14 +103,14 @@ let rec v_shiftedDepProgramsGo = (fun (mc0 : (string, int) B_dData_dPair.t_Pair 
 ))
 
 # 169 "Vuna/Compiler/Driver/Dt/ElabStart.vuna"
-let v_shiftedDepPrograms = (fun (ifaces : Driver_dIface.t_ModuleIface B_dData_dList.t_List) -> (match (v_depSlotsOf ((B_dData_dList.v_map Driver_dIface.v_miNameOf) ifaces)) with
+let v_shiftedDepPrograms = (fun (ifaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) -> (match (v_depSlotsOf ((B_dData_dList.v_map Driver_dIface.v_msNameOf) ifaces)) with
   | Base_dDiag.C_Check_ErrC (dtb__17) -> (Base_dDiag.C_Check_ErrC (dtb__17))
   | Base_dDiag.C_Check_OkC (dtb__18) -> ((v_shiftedDepProgramsGo dtb__18) ifaces)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 194 "Vuna/Compiler/Driver/Dt/ElabStart.vuna"
-let v_moduleOfIface = (fun (mi : Driver_dIface.t_ModuleIface) -> { Loader_dModules.f_Module_moduleNameOf = (Driver_dIface.v_miNameOf mi); Loader_dModules.f_Module_modulePackageOf = (Driver_dIface.v_miPackageOf mi); Loader_dModules.f_Module_moduleImportsOf = (Driver_dIface.v_miImportsOf mi); Loader_dModules.f_Module_moduleImplicitImportsOf = (Driver_dIface.v_miImplicitImportsOf mi); Loader_dModules.f_Module_moduleDeclsOf = B_dData_dList.C_List_Nil; Loader_dModules.f_Module_moduleExportsOf = (Driver_dIface.v_miExportsOf mi); Loader_dModules.f_Module_moduleFixitiesOf = (Driver_dIface.v_miFixitiesOf mi); Loader_dModules.f_Module_moduleReexportsOf = B_dData_dList.C_List_Nil; Loader_dModules.f_Module_moduleOpaqueOf = (Driver_dCache.v_cachedOpaqueOf (Driver_dIface.v_miCachedOf mi)); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf (Driver_dIface.v_miExportsOf mi)); Loader_dModules.f_Module_moduleFixFactsOf = Frontend_dCst.v_emptyFixityFacts; Loader_dModules.f_Module_moduleHasInstances = ((B_dData_dList.v_length (Driver_dCache.v_cachedInsts (Driver_dIface.v_miCachedOf mi))) > 0) })
+let v_moduleOfIface = (fun (mi : Driver_dIface.t_ModuleState) -> { Loader_dModules.f_Module_moduleNameOf = (Driver_dIface.v_msNameOf mi); Loader_dModules.f_Module_modulePackageOf = (Driver_dIface.v_msPackageOf mi); Loader_dModules.f_Module_moduleImportsOf = (Driver_dIface.v_msImportsOf mi); Loader_dModules.f_Module_moduleImplicitImportsOf = (Driver_dIface.v_msImplicitImportsOf mi); Loader_dModules.f_Module_moduleDeclsOf = B_dData_dList.C_List_Nil; Loader_dModules.f_Module_moduleExportsOf = (Driver_dIface.v_msExportsOf mi); Loader_dModules.f_Module_moduleFixitiesOf = (Driver_dIface.v_msFixitiesOf mi); Loader_dModules.f_Module_moduleReexportsOf = B_dData_dList.C_List_Nil; Loader_dModules.f_Module_moduleOpaqueOf = (Driver_dCache.v_cachedOpaqueOf (Driver_dIface.v_msCachedOf mi)); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf (Driver_dIface.v_msExportsOf mi)); Loader_dModules.f_Module_moduleFixFactsOf = Frontend_dCst.v_emptyFixityFacts; Loader_dModules.f_Module_moduleHasInstances = ((B_dData_dList.v_length (Driver_dCache.v_cachedInsts (Driver_dIface.v_msCachedOf mi))) > 0) })
 
 # 190 "Vuna/Compiler/Driver/Dt/ElabStart.vuna"
-let v_modulesOfIfaces = (fun (ifaces : Driver_dIface.t_ModuleIface B_dData_dList.t_List) -> (B_dData_dList.v_reverse ((B_dData_dList.v_map v_moduleOfIface) ifaces)))
+let v_modulesOfIfaces = (fun (ifaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) -> (B_dData_dList.v_reverse ((B_dData_dList.v_map v_moduleOfIface) ifaces)))
