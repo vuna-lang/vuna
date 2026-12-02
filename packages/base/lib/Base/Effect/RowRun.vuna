@@ -33,11 +33,11 @@ runTestRow comp0 =
     inner <- comp8
     pure (flattenResult inner)
 
--- | steps 执行体的行（只有 fs + process）：收成 `Eff [] (Result a)`。
-export runStepsRow : {a : Type} -> Eff (Named "default" FsOp :: Named "default" ProcessOp :: Nil) a -> Eff [] (Result a)
+-- | steps 执行体的行（fs + process + clock）：收成 `Eff [] (Result a)`。
+export runStepsRow : {a : Type} -> Eff (Named "default" FsOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Nil) a -> Eff [] (Result a)
 runStepsRow comp =
   do
-    res <- runProcessIn (runFsIn comp)
+    res <- runClockIn (runProcessIn (runFsIn comp))
     pure (flattenResult res)
 
 -- | 内部：展平 `Result (Result a)`。
