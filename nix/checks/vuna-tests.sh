@@ -87,6 +87,17 @@ for id in ${VUNA_TEST_ONLY_IDS:-}; do
   ONLY_ARGS="$ONLY_ARGS --only $id"
 done
 TIMEOUT=${VUNA_TEST_TIMEOUT:-240}
+# 执行引擎：VUNA_TEST_ENGINE=next 走进程内并行引擎（case 在同一进程内按桶并行），
+# 缺省 legacy。两种引擎的 case 选择 / 分片 / 报告一致，`--list` 也按同一份 id。
+ENGINE_ARGS=""
+case "${VUNA_TEST_ENGINE:-}" in
+  "" | legacy) ;;
+  next) ENGINE_ARGS="--engine next" ;;
+  *)
+    echo "vuna-tests: unknown VUNA_TEST_ENGINE=${VUNA_TEST_ENGINE}（legacy|next）" >&2
+    exit 2
+    ;;
+esac
 # CI 分片：VUNA_TEST_SHARD=i/N 把选中 case 按耗时均衡切成 N 份、只跑第 i 份。
 # 每份仍是完整 case 集合的一部分（不是采样），union 由 runner 的分桶覆盖保证。
 SHARD_ARGS=""
@@ -97,7 +108,7 @@ fi
 # family 掉出切片」变成 0 个 case 的全绿。`--list` 不编译、不执行 case。
 if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
   # shellcheck disable=SC2086
-  selected=$("$VUNA" dev suite --all --list $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+  selected=$("$VUNA" dev suite --all --list $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $ENGINE_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
   if [ "$selected" -lt "$VUNA_TEST_MIN_CASES" ]; then
     echo "vuna-tests: only $selected case(s) selected, VUNA_TEST_MIN_CASES requires >= $VUNA_TEST_MIN_CASES" >&2
     exit 1
@@ -106,7 +117,7 @@ fi
 # `--all` 读 test/suite.toml 的 driver 清单；清单只维护这一份。
 rc=0
 # shellcheck disable=SC2086
-"$VUNA" dev suite --all --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS || rc=1
+"$VUNA" dev suite --all --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $ENGINE_ARGS || rc=1
 phase_t2=$(now_s)
 
 # 包内单测（`vuna test <pkg>`：顶层 test/*.vuna）；http/web 的行为面不在 suite corpus 里。

@@ -51,6 +51,11 @@ CI 的 `ci.yml` 把 gate 拆成 4 个、e2e 拆成 8 个 matrix job：每个 sha
 case；每片带 `VUNA_TEST_MIN_CASES` 下限（gate 150、e2e 12）挡住分片过滤后骤降。包内单测
 独立成 `units` job，不随 shard 重复。
 
+gate / e2e 分片、area 切片与 smoke 都设 `VUNA_TEST_ENGINE=next`：分片参数与 case 选择由
+同一套过滤逻辑给出，执行换成进程内并行引擎（`--engine next`），减少每片启动 worker 进程与
+重复预热的开销。`vuna-tests-wasm` / `vuna-tests-native` 仍走 legacy，跨后端矩阵的引擎切换
+单独验证。
+
 e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState` 把 `vuna-lib-compiler`
 的包状态（base / compiler-base / ir / target-ocaml 的接口闭包）拷进本片的私有
 `VUNA_PKG_STATE`，与 stage-1 共用同一个 `cache-tag` 命名空间，只付一次拷贝。
