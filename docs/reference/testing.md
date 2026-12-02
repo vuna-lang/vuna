@@ -300,8 +300,8 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 
 一个 `*.steps` 文件 = 一个 case，挂在 `kind = "steps"` 的 family 下
 （`[family.steps_native] dir = "steps"`，当前 test 根是 `test/`）。行式指令，`#` 注释；
-`run:` / `read:` 开新步，其余指令挂到当前步。每个 case 有独立 `TMPDIR` /
-`TMPDIR` / `VUNA_REPL_HISTORY`，对象库共享（`VUNA_PKG_STATE`），可安全并行。
+`run:` / `read:` / `cli:` 开新步，其余指令挂到当前步。每个 case 有独立 `TMPDIR` /
+`VUNA_REPL_HISTORY`，对象库共享（`VUNA_PKG_STATE`），可安全并行。
 
 ```text
 run: sh -c 'printf "%s\n" "main : Int" "main = 1" > "$TMPDIR/pkg/Main.vuna"'
@@ -311,7 +311,7 @@ file-contains: $TMPDIR/pkg/Main.vuna "main = 1"
 read: $TMPDIR/pkg/Main.vuna
 out-contains: main
 for-each: corpus/packages/[01][0-9]_*/
-  run: "$VUNA" check "$TMPDIR/{name}" 2>&1
+  cli: check "$TMPDIR/{name}"
   exit: 0
 end:
 parallel:
@@ -325,6 +325,7 @@ end:
 | 指令 | 语义 |
 | --- | --- |
 | `run:` | 新起一步：`sh -c <cmd>`，cwd = suite 的 test 根（当前 `test/`），注入 `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT`（仓库根）/ `VUNA_TEST_ROOT`（suite 的 test 根）/ `TMPDIR` / `VUNA_PKG_STATE` / `VUNA_REPL_HISTORY` / `XDG_CACHE_HOME` |
+| `cli:` | 进程内执行产品命令：`check` / `compile` / `build` / `pack` / `fmt` / `lint` / `doc` / `map` / `api` / `goal` / `search` / `errors`；捕获 Console 与退出码，不 spawn `vuna`。行首可写 `KEY=VALUE` 覆盖环境（`TMPDIR` / `VUNA_BASE` / `VUNA_PKG_STATE` 已按 case 注入）；词法只支持空白分隔与成对引号，不支持管道 / 重定向 / glob / 命令替换 |
 | `read:` | 读文件内容作为该步输出（不执行命令）；文件缺失即失败 |
 | `exit:` | `0` / `nonzero` / 具体值；缺省断言 0 |
 | `out-contains:` | 合并输出必须包含该片段（可多条） |
@@ -334,7 +335,7 @@ end:
 | `file-exists:` / `file-absent:` | 路径存在 / 不存在 |
 | `file-contains:` | 文件存在且包含片段：`<path> <fragment>` 在首个空格处切分（路径不能含空格） |
 | `for-each:` … `end:` | 按 shell 词列表（可 glob）逐项重复块内步骤；`{item}` = 匹配项（去尾 `/`）、`{name}` = basename、`{stem}` = 去掉结尾 `.vuna` 的匹配项；匹配为空 = 显式失败；不支持嵌套 |
-| `parallel:` … `end:` | 每个 `run:` / `read:` 是一个独立分支，分支并发执行（上限 `Thread.parallelism`）；断言按分支收集，失败仍带该步命令 / 输出；分支共享 case `TMPDIR`，写文件的步骤要用互不相同的路径；不能与 `for-each:` 嵌套 |
+| `parallel:` … `end:` | 每个 `run:` / `read:` / `cli:` 是一个独立分支，分支并发执行（上限 `Thread.parallelism`）；断言按分支收集，失败仍带该步命令 / 输出；分支共享 case `TMPDIR`，写文件的步骤要用互不相同的路径；不能与 `for-each:` 嵌套 |
 | `build-group: <name>` … `end:` | 命名构建组：组内步骤在 run 级共享目录（`build/<compiler>-<base>/groups/<name>`，`$TMPDIR` 指向该目录）只执行一次；成功后写 `.complete` / `.spec`，后续同名同 spec 的 case 直接跳过。不同 spec 复用同名会失败（提示换名字） |
 | `use-build: <name>` | 声明使用一个构建组：检查 `.complete` 存在，并把 `VUNA_BUILD_<NAME>`（名字大写、非字母数字转 `_`）注入该 case 的所有步骤；组名在本 run 内全局，可跨 case 复用 |
 | `# requires: a, b` | 整条 case 需要 `PATH` 上的命令 a、b；缺任一项时记 `skip`（原因写进结果） |
@@ -539,14 +540,17 @@ steps 里，用于「摘要路径 vs 全量路径逐字节一致」的对拍。
 **进程内没有 `timeout(1)`**：`elab_perf` 一族（15s 回归守卫）改用挂钟自测
 （`effTimeUs`），超 `caseTimeout` 即失败。
 
-**进程绑定岛**：steps 里仍有子进程，但只限于**构造上不可进程内**的场景——PTY / stdio
+**进程绑定岛**：`cli:` 覆盖 check / compile / build / pack / fmt / lint / doc / map / api /
+goal / search / errors 的进程内执行（Console 与退出码都捕获，`--json` / SARIF 文档形状也在
+里面）。steps 里仍 spawn 子进程的只限于**构造上不可进程内**的场景——PTY / stdio
 （`repl` / `lsp`）、执行产物（`build.sh` / `prog` / `vuna run` / `vuna test`）、另一个二进制
-（`seed`）、多进程 store 互斥（`fetch` / `add` / `pin` / `store` / `clean`）、CLI 渲染文本与
-`--json` / SARIF 文档形状。这些逐个登记在 `test/suite/process-bound.txt`（
+（`seed` / 插件）、多进程 store 互斥（`fetch` / `add` / `pin` / `store` / `clean`）、
+`VUNA_LOG` 调试流与对象库字节布局。这些逐个登记在 `test/suite/process-bound.txt`（
 `文件<TAB>子命令<TAB>原因[<TAB>进程绑定组]`），由 `checks/lib/steps-inproc.sh` 校验：
 `packages/*/test/steps` 里出现未登记的文件名就失败；**进程绑定组**数超过
-`checks/data/steps-inproc.max` 也失败（ratchet 只降）。按主题拆开的 steps 文件共用
-原组名（第 4 列），只增加调度粒度、不扩大 process-bound 面。
+`checks/data/steps-inproc.max` 也失败（ratchet 只降）。第 4 列按**能力**归组
+（`native` / `wasm-runtime` / `repl` / `lsp` / `pkg-manager` / `net` / `runner` /
+`store-cache`），同一能力的多个步骤文件共用组名：只增加调度粒度、不扩大 process-bound 面。
 
 **诊断面与全量一致**：增量会话（`dtCheckSourceIncremental`）汇总 loader + `dtProgWarnings`；
 无 `module` 头的入口语义文件由 `dtCheckEntrySourceIncremental` 在尾部补上
@@ -809,10 +813,12 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 
 **shell → steps 迁移**
 
-把「准备目录 → 跑命令 → 断言退出码 / 输出 / 文件」逐句翻译成 `run:` + `exit:` /
-`out-*` / `file-*`；相似夹具用 `for-each:`，互不依赖的命令用 `parallel:`，重复构建用
-`build-group:` / `use-build:`。只有 PTY / stdio / 产物执行 / 另一个二进制等构造上不可
-进程内的场景才保留子进程；新增会 spawn `$VUNA` 的 steps 必须在
+把「准备目录 → 跑命令 → 断言退出码 / 输出 / 文件」逐句翻译成步骤指令：命令本身只在
+check / compile / build / pack / fmt / lint / doc / map / api / goal / search / errors 时用
+`cli:`（进程内），需要真实 shell / 管道 / 重定向 / 产物执行时才用 `run:`；断言用 `exit:` /
+`out-*` / `file-*`。相似夹具用 `for-each:`，互不依赖的命令用 `parallel:`，重复构建用
+`build-group:` / `use-build:`。只有 PTY / stdio / 产物执行 / 另一个二进制 / `VUNA_LOG`
+调试流等构造上不可进程内的场景才保留 `run: "$VUNA"`；这些必须在
 `test/suite/process-bound.txt` 登记。
 
 **编译器 API → typed 迁移**
