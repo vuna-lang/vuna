@@ -369,7 +369,6 @@ nWalk decls defs env ir =
         IrNatCase _ _ _ _ _ => nEmptyWalk
         IrConcatMany _ => nEmptyWalk
         IrEffThunk _ _ _ _ _ => nEmptyWalk
-        IrEffBind _ _ _ => nEmptyWalk
     ownV =
       case nValueCls decls defs env ir of
         Just cls =>
@@ -414,7 +413,6 @@ nKids decls defs env (IrNatCase scrut _ z s c) =
     (nAddWalk (nWalkNatAlt decls defs env z) (nAddWalk (nWalkNatAlt decls defs env s) (nWalkNatAlt decls defs env c)))
 nKids decls defs env (IrConcatMany parts) = nWalkList decls defs env parts
 nKids decls defs env (IrEffThunk _ _ _ _ prim) = nWalk decls defs env prim
-nKids decls defs env (IrEffBind _ _ _) = nEmptyWalk
 
 nWalkDefs : List IrTyDecl -> List IrDef -> List IrDef -> NWalk
 nWalkDefs decls defs [] = nEmptyWalk

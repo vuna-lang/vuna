@@ -91,7 +91,6 @@ auditKeys defs (IrRtApp sym args) =
 auditKeys defs (IrRt sym) =
   if auditSymSupported (irRtSymText sym) then [] else ["symbol " ++ irRtSymText sym]
 auditKeys defs (IrEffThunk _ _ _ _ prim) = auditKeys defs prim
-auditKeys defs (IrEffBind _ _ _) = ["effect-bind"]
 
 auditAltKeys : List IrDef -> IrAlt -> List String
 auditAltKeys defs alt = auditKeys defs (irAltBodyOf alt)

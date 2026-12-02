@@ -906,7 +906,6 @@ knownCalleeFuel fuel defs known ir =
       IrNatCase _ _ _ _ _ => Nothing
       IrConcatMany _ => Nothing
       IrEffThunk _ _ _ _ _ => Nothing
-      IrEffBind _ _ _ => Nothing
 
 lookupKnown : Int -> List (Int, KnownCallee) -> Maybe KnownCallee
 lookupKnown _ [] = Nothing
@@ -964,7 +963,6 @@ globalCallee fuel defs name =
                 IrNatCase _ _ _ _ _ => Nothing
                 IrConcatMany _ => Nothing
                 IrEffThunk _ _ _ _ _ => Nothing
-                IrEffBind _ _ _ => Nothing
 
 -- | 已知闭包被部分应用后的剩余 arity（与 `rt_apply` 的 shim 同口径）；不是部分应用时未知。
 partialCallee : Maybe KnownCallee -> Int -> Maybe KnownCallee
@@ -1212,7 +1210,6 @@ floatTree st (x :: rest) ir =
     IrNatCase _ _ _ _ _ => Nothing
     IrConcatMany _ => Nothing
     IrEffThunk _ _ _ _ _ => Nothing
-    IrEffBind _ _ _ => Nothing
 
 floatTreeBin : FGen -> List Int -> String -> List Ir -> Maybe (Int, List Instr, List Int)
 floatTreeBin st pool sym [a, b] =
@@ -2501,7 +2498,6 @@ genExprAt fuel st isTail ir =
       IrFloatLit raw => genFloatLit st raw
       IrEffThunk _family _ctor _unitTy arity prim => genEffThunk (fuel - 1) st arity prim
       IrTail inner => genExprAt (fuel - 1) st True inner
-      IrEffBind _ _ _ => unsupported "native target: effect bindings are not supported yet"
 
 -- `&&` / `||`：短路；a 为 0/1，b 为 Bool。
 genBoolChain : Int -> FGen -> List Ir -> Bool -> NRes (List Instr, FGen)
@@ -2654,10 +2650,6 @@ genApp fuel st isTail ir =
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrEffThunk _ _ _ _ _ =>
-            case knownCalleeOf st.fgDefs st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
-              Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrEffBind _ _ _ =>
             case knownCalleeOf st.fgDefs st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
@@ -3580,7 +3572,6 @@ resolveAliasStep fuel defs (IrConcatMany parts) =
   IrConcatMany (map (resolveAliasIn fuel defs) parts)
 resolveAliasStep fuel defs (IrEffThunk f c ty ar prim) =
   IrEffThunk f c ty ar (resolveAliasIn fuel defs prim)
-resolveAliasStep _ _ (IrEffBind f c ty) = IrEffBind f c ty
 resolveAliasStep _ _ ir = ir
 
 resolveAlt : Int -> List IrDef -> IrAlt -> IrAlt
@@ -3893,7 +3884,6 @@ irMayAllocate (IrCtor _ _ _ _) = True
 irMayAllocate (IrRecUpd _ _ _ _) = True
 irMayAllocate (IrConcatMany _) = True
 irMayAllocate (IrEffThunk _ _ _ _ _) = True
-irMayAllocate (IrEffBind _ _ _) = True
 irMayAllocate (IrLam _ _ _) = True
 irMayAllocate (IrRt sym) = rtMayAllocate sym
 irMayAllocate (IrRtApp sym args) = rtMayAllocate sym || anyMayAllocate args

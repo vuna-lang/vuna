@@ -178,7 +178,6 @@ binder 全量拷进 `$env` 数组（与 native 同策略），闭包应用经 `$
 | Float | 支持 | `$float` struct + f64 指令；比较按 IEEE 语义；展示走 `Base.Data.Float.floatRender` |
 | Eff thunk / 可变单元 | 支持 | `Eff` 就是 thunk（`MkEff` 与 `case` 恒等展开，不分配）；`@vuna@Cell` 是长度 1 的 `$arr` |
 | Effect handlers | 支持 | 泛型 tag + `resume`/`suspend`；key/name 不匹配时转发外层；见 [effect-machine.md](effect-machine.md) |
-| `IrEffBind` | 拒绝 | effect 的 bind 降级；与 native 同一限制 |
 | extern / FFI | 拒绝 | `IrExternDef` 在生成期报 `WasmUnsupported` |
 
 - 入口：`main` 必须是零参值；`main : Eff r a` 支持——入口按 `irEntryHandlersOf`

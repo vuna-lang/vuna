@@ -57,7 +57,6 @@ irDefAliasStep d =
           IrNatCase _ _ _ _ _ => Nothing
           IrConcatMany _ => Nothing
           IrEffThunk _ _ _ _ _ => Nothing
-          IrEffBind _ _ _ => Nothing
 
 -- | 沿零参别名链解析到终点：`IrAliasRt`（运行时叶子），或 `IrAliasGlobal` 指向一个
 -- **有参**定义。链上任何一跳不是别名（CAF）就返回 `Nothing`，调用方回退「求值成

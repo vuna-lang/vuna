@@ -2882,13 +2882,6 @@ genIrNode st (IrEffThunk family ctor unitTy arity prim) =
               st2 = gsDepOfFamily (secondOf ctorP) family
             in OkC (ORaw (effThunkText (firstOf ctorP) (irTyText st2.gsQual unitTy) (renderTerm primTerm) arity), st2)
     )
-genIrNode st (IrEffBind family ctor unitTy) =
-  let
-    ctorP = genCtorRef st family ctor
-    st1 = gsDepOfFamily (secondOf ctorP) family
-    unitText = irTyText st1.gsQual unitTy
-  in OkC
-    (ORaw "(fun m k -> ${firstOf ctorP} (fun (u : ${unitText}) -> match m with ${firstOf ctorP} f -> (match k (f u) with ${firstOf ctorP} g -> g u)))", st1)
 
 -- Eff 原语：运行时仍是 eager 函数，但结果必须是装箱的 `MkEff`（Eff 是 base data）。
 -- 生成 `MkEff (fun (_ : EffUnit) -> rt args)`。

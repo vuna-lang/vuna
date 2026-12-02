@@ -84,7 +84,6 @@ effCaseToLet fuel e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrEffBind _ _ _ => e
 
 effCaseToLetList : Int -> List Ir -> List Ir
 effCaseToLetList fuel xs =

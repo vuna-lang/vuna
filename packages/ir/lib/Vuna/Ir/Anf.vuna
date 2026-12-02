@@ -104,7 +104,6 @@ anf fuel next e =
       IrStr _ => mkAnf [] e next
       IrBool _ => mkAnf [] e next
       IrFloatLit _ => mkAnf [] e next
-      IrEffBind _ _ _ => mkAnf [] e next
       IrLam bs rt body =>
         let
           b = anf (fuel - 1) next body
@@ -261,7 +260,6 @@ countAnfBinders fuel e =
       IrConcatMany xs => countAnfList (fuel - 1) xs
       IrEffThunk _ _ _ _ p => countAnfBinders (fuel - 1) p
       IrTail inner => countAnfBinders (fuel - 1) inner
-      IrEffBind _ _ _ => 0
 
 countBs : List IrBinder -> Int
 countBs [] = 0

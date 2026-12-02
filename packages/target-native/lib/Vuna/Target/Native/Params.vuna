@@ -136,7 +136,6 @@ walkIr fuel env ir =
       IrNatCase _ _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrConcatMany _ => walkList (fuel - 1) env (irChildren ir)
       IrEffThunk _ _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
-      IrEffBind _ _ _ => walkList (fuel - 1) env (irChildren ir)
 
 walkList : Int -> List (Int, Int, Int) -> List Ir -> (List (String, List (Int, Int)), Bool)
 walkList fuel env [] = ([], False)

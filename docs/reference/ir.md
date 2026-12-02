@@ -89,7 +89,6 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | `IrNatCase scrut fresh zero succ catch` | Nat case 降级 | Nat 运行时是 `int`，不能生成变体 match；`fresh` 是 `dtnat__<n>` 的编号 |
 | `IrConcatMany parts` | `++` 链展平 | `String.concat "" [a; b; c]` |
 | `IrEffThunk family ctor unitTy arity prim` | 动作 thunk 构造 | 原语运行时仍是 eager 函数，`Eff` 直接就是 `\_ => prim args`（不分配 `MkEff`） |
-| `IrEffBind family ctor unitTy` | 线性绑定的装箱节点 | 当前无生产者（原 `@vuna@prim_eff_bind1` 已移除） |
 
 ### binder 身份 `IrBName`
 

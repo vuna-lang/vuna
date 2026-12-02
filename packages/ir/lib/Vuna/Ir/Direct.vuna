@@ -46,7 +46,6 @@ usesFuel fuel b ir =
       IrStr _ => 0
       IrBool _ => 0
       IrFloatLit _ => 0
-      IrEffBind _ _ _ => 0
 
 usesList : Int -> IrBinder -> List Ir -> Int
 usesList fuel b xs =
@@ -114,7 +113,6 @@ substFuel fuel b arg ir =
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrEffBind _ _ _ => ir
 
 substList : Int -> IrBinder -> Ir -> List Ir -> List Ir
 substList fuel b arg xs =
@@ -281,10 +279,6 @@ runAction eff fuel action token =
         case matchBind eff fuel action of
           Just fused => runAction eff (fuel - 1) fused token
           Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
-      IrEffBind _ _ _ =>
-        case matchBind eff fuel action of
-          Just fused => runAction eff (fuel - 1) fused token
-          Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
 
 runAltM : (String -> Maybe Int) -> Int -> Maybe IrAlt -> Ir -> Maybe IrAlt
 runAltM eff fuel m token =
@@ -410,7 +404,6 @@ directChildren eff fuel ir =
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrEffBind _ _ _ => ir
 
 directList : (String -> Maybe Int) -> Int -> List Ir -> List Ir
 directList eff fuel xs =
@@ -486,7 +479,6 @@ safeIr fuel ir =
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrEffBind _ _ _ => ir
 
 renameAll : List IrBinder -> List IrBinder -> Ir -> Ir
 renameAll [] _ body = body
@@ -641,7 +633,6 @@ hasEffNode fuel ir =
     case ir of
       IrCtor fam ctor _ xs => if isEffThunk fam ctor then True else anyHasEff (fuel - 1) xs
       IrEffThunk _ _ _ _ _ => True
-      IrEffBind _ _ _ => True
       IrLam _ _ b => hasEffNode (fuel - 1) b
       IrLet _ rhs body => hasEffNode (fuel - 1) rhs || hasEffNode (fuel - 1) body
       IrApp _ f a => hasEffNode (fuel - 1) f || hasEffNode (fuel - 1) a
