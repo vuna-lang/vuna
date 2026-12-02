@@ -21,4 +21,4 @@ run: sh -c 'VUNA_PKG_STATE="$TMPDIR/env-state" TMPDIR="$TMPDIR/env-cache" VUNA_L
 exit: 0
 out-not-contains: iface-write=0/
 # 收敛：再跑一遍，状态目录里的接口文件数不变。
-run: sh -c 'n1=$(find "$TMPDIR/env-state/iface" -type f | wc -l); rm -rf "$TMPDIR/env-cache"; VUNA_PKG_STATE="$TMPDIR/env-state" TMPDIR="$TMPDIR/env-cache" VUNA_LOG=debug "$VUNA" check "$TMPDIR/env-pkg/mid" >/dev/null 2>&1; n2=$(find "$TMPDIR/env-state/iface" -type f | wc -l); [ "$n1" -eq "$n2" ]'
+run: sh -c 'n1=$(find "$TMPDIR/env-state/modules" -type f | wc -l); rm -rf "$TMPDIR/env-cache"; VUNA_PKG_STATE="$TMPDIR/env-state" TMPDIR="$TMPDIR/env-cache" VUNA_LOG=debug "$VUNA" check "$TMPDIR/env-pkg/mid" >/dev/null 2>&1; n2=$(find "$TMPDIR/env-state/modules" -type f | wc -l); [ "$n1" -eq "$n2" ]'

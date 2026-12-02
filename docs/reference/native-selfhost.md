@@ -102,7 +102,7 @@ CI 的 PR 增量档（`checks.vuna-native-conformance-pr`）设 `all`：在编�
 （`vuna-compiler check <pkg>`）。两列**同一窗口交替**测量，
 单独进程、无并行。绝对值随机器与源码规模变化，**跨机器只比 native / OCaml 比值**。
 
-`VUNA_PKG_STATE` 不隔离时读数会低一大截：包内的 `.vuna/iface` 留着依赖包的接口，
+`VUNA_PKG_STATE` 不隔离时读数会低一大截：包内的 `.vuna/modules` 留着依赖包的接口，
 `check` 于是只精化本包（`toolchain` 从 86 s 落到 13 s），那是另一种口径，不要混。
 
 **读数必须绑定当轮二进制。** `result-native` 是共享 out-link，可能指向上游旧产物：

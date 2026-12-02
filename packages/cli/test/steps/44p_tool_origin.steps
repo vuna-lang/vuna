@@ -1,7 +1,7 @@
 # store-isolated: 断言缓存/对象库行为，使用 case 私有 store 与包状态目录。
-# 44p) 工具写回与整包写共用同一对象地址：LSP 冷启动的单模块写回落在
-#      `$VUNA_PKG_STATE/iface/<输入摘要>`，随后命令行 check 直接复用（零重写、无 miss）。
-#      对象地址由输入决定，谁写的都一样（LSP 与整包写共用同一地址）。
+# 44p) 工具写回与整包写共用同一模块状态文件：LSP 冷启动的单模块写回落在
+#      `$VUNA_PKG_STATE/modules/<pkgKey>/<模块>.state`，随后命令行 check 直接复用
+#      （零重写、无 miss）。输入摘要由输入决定，谁写的都一样。
 #      夹具 $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_iface_audit 复制到 $TMPDIR，vuna.toml 的 base 改到本仓库。
 # requires: jq
 run: sh -c 'rm -rf "$TMPDIR/org-pkg" "$TMPDIR/org-store" "$TMPDIR/org-state" "$TMPDIR/org-cache"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_iface_audit "$TMPDIR/org-pkg"'
@@ -16,7 +16,7 @@ run: pkg="$TMPDIR/org-pkg/mid"; src="$pkg/lib/Mid.vuna"; { jq -cn --arg uri "fil
 run: sh -c 'VUNA_PKG_STATE="$TMPDIR/org-state" TMPDIR="$TMPDIR/org-lsp-cache" "$VUNA" lsp < "$TMPDIR/lsp-org.frames" > /dev/null 2>&1'
 exit: 0
 # LSP 写回产生了 mid 的接口对象。
-run: sh -c 'test -n "$(find "$TMPDIR/org-state/iface" -type f | head -1)"'
+run: sh -c 'test -n "$(find "$TMPDIR/org-state/modules" -type f | head -1)"'
 exit: 0
 # 命令行 check 复用这些对象：包级判定命中 ⇒ 不重写接口、不出现
 # 「依赖接口缺件 ⇒ 全量回退」的信号。

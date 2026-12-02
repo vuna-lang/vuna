@@ -2,7 +2,7 @@ module Vuna.Compiler.Driver.Dt.ElabStart where
 
 -- Vuna.Compiler.Driver.Dt.ElabStart：从依赖接口拼出精化起始状态。
 --
--- 纯 `Check` 层：吃 `List CachedProgram` / `List ModuleIface`，不加载、不读盘。
+-- 纯 `Check` 层：吃 `List CachedProgram` / `List ModuleState`，不加载、不读盘。
 -- `Dt` 的增量路径与 REPL/接口路径都从这里取 `Ec`；codegen 侧则只要「按模块名定段号」
 -- 这一条。
 --
@@ -165,20 +165,20 @@ nameSlotTbl [] _ = []
 nameSlotTbl (x :: rest) i = (::) (x, i) (nameSlotTbl rest (i + 1))
 
 -- | 依赖模块摘要按段号整体移位（段号下界 `summaryMetaSegment`，防与根包 fresh 撞号）。
-export shiftedDepPrograms : List ModuleIface -> Check (List CachedProgram)
+export shiftedDepPrograms : List ModuleState -> Check (List CachedProgram)
 shiftedDepPrograms ifaces =
-  case depSlotsOf (map miNameOf ifaces) of
+  case depSlotsOf (map msNameOf ifaces) of
     ErrC e => ErrC e
     OkC tbl => shiftedDepProgramsGo tbl ifaces
 
-shiftedDepProgramsGo : List (String, Int) -> List ModuleIface -> Check (List CachedProgram)
+shiftedDepProgramsGo : List (String, Int) -> List ModuleState -> Check (List CachedProgram)
 shiftedDepProgramsGo _ [] = OkC []
 shiftedDepProgramsGo tbl (m :: rest) =
-  case lookupPair (miNameOf m) tbl of
-    Nothing => icInternal "iface: dependency module missing from shift table: ${miNameOf m}"
+  case lookupPair (msNameOf m) tbl of
+    Nothing => icInternal "iface: dependency module missing from shift table: ${msNameOf m}"
     Just slot =>
       Vuna.Compiler.Base.Common.bind
-        (shiftCachedProgram ((slot + 1) * summaryMetaSegment) (miCachedOf m))
+        (shiftCachedProgram ((slot + 1) * summaryMetaSegment) (msCachedOf m))
         (\cp => Vuna.Compiler.Base.Common.bind (shiftedDepProgramsGo tbl rest) (\rest2 => OkC ((::) cp rest2)))
 
 -- ---------------------------------------------------------------
@@ -186,22 +186,22 @@ shiftedDepProgramsGo tbl (m :: rest) =
 -- ---------------------------------------------------------------
 -- | 接口转成「喂给 loader 的预置模块表」：**依赖者在前**（`loadAll` 的「新加载者前插」
 -- 约定），与模块顺序（`Loader.Modules.moduleTopoOrder`）是两件事。
-export modulesOfIfaces : List ModuleIface -> List Module
+export modulesOfIfaces : List ModuleState -> List Module
 modulesOfIfaces ifaces = reverse (map moduleOfIface ifaces)
 
 -- | 单个接口 → 模块（`modulesOfIfaces` 与调用方的 preloaded 拼接共用）。
-export moduleOfIface : ModuleIface -> Module
+export moduleOfIface : ModuleState -> Module
 moduleOfIface mi =
   Module
-    (miNameOf mi)
-    (miPackageOf mi)
-    (miImportsOf mi)
-    (miImplicitImportsOf mi)
+    (msNameOf mi)
+    (msPackageOf mi)
+    (msImportsOf mi)
+    (msImplicitImportsOf mi)
     []
-    (miExportsOf mi)
-    (miFixitiesOf mi)
+    (msExportsOf mi)
+    (msFixitiesOf mi)
     []
-    (cachedOpaqueOf (miCachedOf mi))
-    (exportIndexOf (miExportsOf mi))
+    (cachedOpaqueOf (msCachedOf mi))
+    (exportIndexOf (msExportsOf mi))
     emptyFixityFacts
-    (length (cachedInsts (miCachedOf mi)) > 0)
+    (length (cachedInsts (msCachedOf mi)) > 0)

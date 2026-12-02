@@ -64,8 +64,8 @@
     `<pkg>/app/Main.vuna`）按入口检查（`module Main where` 可写、必须匹配）；其它带
     `module` 头的文件按包上下文做**单库模块检查**（与编辑器打开该文件同一条链，告警只报
     本文件），无头时按入口文件检查（`--continue-on-error` 的恢复只支持入口）；
-  - `vuna build (<file.vuna> | <package-dir>)`：构建包的 **Core 库**（检查 + 写
-    `<pkg>/.vuna/iface` 与 `<pkg>/.vuna/core`），不跑 codegen / 链接；库包与可执行包都可用；
+  - `vuna build (<file.vuna> | <package-dir>)`：构建包的**模块状态库**（检查 + 写
+    `<pkg>/.vuna/modules`），不跑 codegen / 链接；库包与可执行包都可用；
   - `vuna pack [--no-compile] [--out DIR] [--package NAME] [PKG-DIR]`：默认输出到
     `<PKG-DIR>/.output`（PKG-DIR 缺省 `.`，`--out` 覆盖）；目录是 workspace 根时构建所有
     **可执行**成员（库成员只检查并打印 `skipped (library)`），`--out DIR` 时按
@@ -100,7 +100,7 @@
     `--dry-run` 只打印，`--no-fetch` 只改 manifest。索引是便利层，不是身份真源；
   - `vuna deps clean [--dry-run] [DIR]`：清空当前项目 `.vuna/packages` 的包对象族
     （`objects/pkg` + `pkgs` + `tmp`）；`vuna deps prune [--dry-run] [DIR]` 只删当前
-    workspace 依赖声明之外的对象。编译器包状态 `.vuna/iface` 不受影响。见
+    workspace 依赖声明之外的对象。编译器包状态 `.vuna/modules` 不受影响。见
     [cache.md](cache.md) / [package-store.md](package-store.md)；
   - `vuna map` / `vuna map find <Module.name>` / `vuna map impact
     <Module.name>` / `vuna api <Module.name>`：`Vuna.Index` 的源码符号索引，用于定位定义、
@@ -267,7 +267,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 | --- | --- |
 | `vuna compile [--no-print] (<entry.vuna> \| <package-dir>) OUTDIR` | 逐模块 codegen 写到目录（唯一输出模型；成功静默） |
 | `vuna check (<file.vuna> \| <package-dir>)` | 类型检查（workspace 根检查所有成员；单文件带 `module` 头 = 库模块检查；不生成代码） |
-| `vuna build (<file.vuna> \| <package-dir>)` | 构建包的 Core 库：检查 + 写 `<pkg>/.vuna/iface` 与 `core`（不跑 codegen / 链接） |
+| `vuna build (<file.vuna> \| <package-dir>)` | 构建包的模块状态库：检查 + 写 `<pkg>/.vuna/modules`（不跑 codegen / 链接） |
 | `vuna pack [--no-compile] [--out DIR] [--package NAME] [PKG-DIR]` | 逐模块 codegen（默认 `<PKG-DIR>/.output`）+ 执行 `build.sh` → `DIR/bin/<包名>`；workspace 根建所有可执行成员 |
 | `vuna lint [--fix] <file.vuna>...` | 风格检查与自动修复 |
 | `vuna test [DIR]` | 纯测试走核心求值；`main : Eff ...` 走 compile+运行（退出码 0 通过） |

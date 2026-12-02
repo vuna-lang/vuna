@@ -306,11 +306,11 @@ end:
 - 默认根：**测试专用** `~/.vuna/test-store`（`nix run .#vuna-run-tests` 导出；
   `VUNA_PKG_STATE` 可覆盖）。子进程的 `TMPDIR` 仍按 worker/case 隔离，但对象库共用。
 - 父进程只预热一次 `vuna check packages/base`（需要时 `check .`），worker 不各自 warmIfaces。
-- 模块接口（`$VUNA_PKG_STATE/iface` 或各包 `.vuna/iface`）是输入寻址 + 原子写：
-  同一输入同一路径、同一份字节，日常 `check`/`build` 与测试共用不会互相覆盖。
+- 模块状态（`$VUNA_PKG_STATE/modules` 或各包 `.vuna/modules`）是固定路径 + 帧头输入摘要 + 原子写：
+  同一输入命中同一文件；不同输入覆盖同一路径，读侧按帧头拒绝。
 - 包对象的写入（原子写）与布局见 [cache.md](cache.md) / [package-store.md](package-store.md)；
   断言缓存布局/裁剪/冷命中的 steps 在文件头写 `# store-isolated`，用 `${caseTmp}/store` 私有库。
-- `vuna deps prune` 只按当前 workspace 的依赖声明裁包对象；包内接口按包清理。
+- `vuna deps prune` 只按当前 workspace 的依赖声明裁包对象；包内模块状态按包清理。
 - **warning 不持久化**：共享 store 命中会跳过精化。fixture 负例走进程内全量精化
   （`InProc.checkFile`），warning 必然重算，不需要 `-W` / 私有 store；`warning`
   的「让退出码变 1」语义由 steps 的 `--deny-warnings` 覆盖。
@@ -329,7 +329,7 @@ end:
 
 | 断言 | 覆盖的判据 |
 | --- | --- |
-| §44m | `exports` 进 `miIfaceHash`：依赖隐藏调用方用到的导出名 ⇒ 依赖方判脏；摘要与全量给出同一诊断 |
+| §44m | `exports` 进 `msIfaceHash`：依赖隐藏调用方用到的导出名 ⇒ 依赖方判脏；摘要与全量给出同一诊断 |
 | §44n | `pmEnv` 包级环境指纹：改 `vuna.toml`（不进模块源哈希）⇒ `iface-reject=own-env`，重算后收敛 |
 | §44o | 镜像模式内容寻址 + 孤儿 GC：实现变化产生新 token 文件，过期 token 在 60s 窗口外被删 |
 | §44p | `meOrigin` 隔离：LSP 冷启动写回标 `tool`，命令行 check 拒绝（`iface-reject=tool-origin`），下一次整包写回归 `pkg` |

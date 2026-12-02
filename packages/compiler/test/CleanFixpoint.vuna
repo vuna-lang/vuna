@@ -17,7 +17,7 @@ main =
       do
         _ <-
           consolePrint
-            ("clean fixpoint failed: " ++ join ", " xs ++ " names=" ++ join "," (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] [])) ++ " hashes=" ++ miIfaceHashOf (iface "b" []) ++ "\n")
+            ("clean fixpoint failed: " ++ join ", " xs ++ " names=" ++ join "," (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] [])) ++ " hashes=" ++ msIfaceHashOf (iface "b" []) ++ "\n")
         _ <- exitWith 1
         pure ""
 
@@ -51,7 +51,7 @@ externalDepChain : Bool
 externalDepChain =
   let
     clean = cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []
-    names = map miNameOf clean
+    names = map msNameOf clean
   in length names == 2 && memName "a" names && memName "b" names
 
 selfCycleRejects : Bool
@@ -60,12 +60,12 @@ selfCycleRejects =
     clean = cleanFixpoint 4 [] [iface "a" [("a", "ha")]] []
   in length clean == 0
 
-namesOf : List ModuleIface -> List String
-namesOf ms = map miNameOf ms
+namesOf : List ModuleState -> List String
+namesOf ms = map msNameOf ms
 
-iface : String -> List (String, String) -> ModuleIface
+iface : String -> List (String, String) -> ModuleState
 iface name deps =
-  ModuleIface
+  ModuleState
     name
     "pkg"
     (SourceInfo name "" 0 0)

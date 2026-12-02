@@ -121,6 +121,6 @@
 
 119_pkg_state.steps	check,build	cli-text;fs-permissions;binary-identity;artifact-exec
 117_build_core.steps	build,pack	artifact-exec;build-link;cli-text	34d_build_split.steps
-120_core_object.steps	check,pack	build-link;cli-text	52_cache_framing.steps
+
 52_check_fix.steps	check	cli-text;tooling-output	39_lint_cli.steps
 118_lint_exclude.steps	lint	cli-text;tooling-output	39_lint_cli

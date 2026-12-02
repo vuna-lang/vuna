@@ -44,8 +44,8 @@ roundtrip 自检：`examples/infra` 的 `pkg-canon-rt` / `pkg-identity-rt`。
 - **物化视图可丢弃**：读前校验 `.complete`，缺失/不符就重建；并发重复物化幂等。
 - framing 复用 `Vuna.Compiler.Base.Store`，但 tag **不含编译器指纹**（`pkg-source/1`）：
   包对象只是源码字节，跨编译器版本复用。
-- `.vuna/packages` 与编译器包状态 `.vuna/iface` 同级但互不影响：`deps clean` 只清
-  `packages/`，从不碰接口状态。
+- `.vuna/packages` 与编译器包状态 `.vuna/modules` 同级但互不影响：`deps clean` 只清
+  `packages/`，从不碰模块状态。
 
 ## 3. 获取（`vuna deps fetch`）
 
@@ -103,7 +103,7 @@ vuna deps prune [--dry-run] [DIR]        # 只删当前 workspace 依赖声明�
 `DIR` 默认 `.`，须是包根（有 `vuna.toml`）或 workspace 根；项目根按 §4 的规则确定。
 `prune` 从项目根（含成员）收集引用集，manifest 缺失或解析失败直接报错退出，不把空
 引用集当成「没有依赖」；没有跨项目 roots。删掉对象只造成一次重新取包，不影响正确性。
-编译器包状态（`.vuna/iface`）不在清理范围内。
+编译器包状态（`.vuna/modules`）不在清理范围内。
 
 ## 6. 静态索引与 `vuna deps add`
 

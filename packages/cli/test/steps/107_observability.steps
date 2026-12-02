@@ -223,7 +223,7 @@ out-contains: native-sampled
 
 # ---------------------------------------------------------------- 包状态读写 span
 # `Store` 的对象读/写是工作单元：`VUNA_OBS=1` 的 trace 必须出现 vuna.cache.lookup /
-# vuna.cache.write 的 ph:"X" 事件（不是零宽 mark）。接口落在 `$VUNA_PKG_STATE/iface`，
+# vuna.cache.write 的 ph:"X" 事件（不是零宽 mark）。接口落在 `$VUNA_PKG_STATE/modules`，
 # 所以给 case 私有状态目录：先 check base（写接口），再 check 依赖它的 `$TMPDIR/app`（读接口）。
 run: sh -c 'VUNA_PKG_STATE="$TMPDIR/cache-state" VUNA_OBS=1 VUNA_OBS_DIR="$TMPDIR/cache-trace" "$VUNA" check "$VUNA_BASE" >/dev/null 2>&1'
 exit: 0

@@ -1,10 +1,10 @@
 # store-isolated: 断言 build/pack 的职责分离，使用 case 私有 store。
 # areas: compiler-core
-# 117) `vuna build` 产出包的 Core 库（接口 + Core 对象），不跑 codegen / 链接；
+# 117) `vuna build` 产出包的模块状态（接口 + 闭合载荷），不跑 codegen / 链接；
 #      `vuna pack` 承接可执行产物。库包与可执行包都能 build。
 run: sh -c 'P="$TMPDIR/lib"; mkdir -p "$P/lib"; printf "[package]\nname = \"build-core-lib\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; env -u VUNA_PKG_STATE "$VUNA" build "$P"'
 exit: 0
-run: sh -c '[ -d "$TMPDIR/lib/.vuna/iface" ] && [ -d "$TMPDIR/lib/.vuna/core" ] && [ ! -e "$TMPDIR/lib/.output" ]'
+run: sh -c '[ -d "$TMPDIR/lib/.vuna/modules" ] && [ ! -d "$TMPDIR/lib/.vuna/core" ] && [ ! -e "$TMPDIR/lib/.output" ]'
 exit: 0
 
 # 可执行包：build 只写 Core，不产出 .output / 可执行文件。
