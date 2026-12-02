@@ -29,6 +29,7 @@ jobs:
       labels: ${{ steps.labels.outputs.labels }}
       matrix: ${{ steps.plan.outputs.matrix }}
       suite: ${{ steps.plan.outputs.suite }}
+      core: ${{ steps.plan.outputs.core }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -241,5 +242,7 @@ jobs:
       use-refs: true
       timeout: 60
       jobs: 2
+      # 汇总的轻量检查走仓库 runner；matrix 里的 native 窄档仍用 Nix 派生。
+      runner: true
       # build 失败时 suite 会被跳过；不能让汇总把「没跑」当成功，所以 build 也必须成功。
       precondition: ${{ (needs.detect.result == 'success' && (needs.detect.outputs.suite != 'true' || needs.build.result == 'success') && (needs.suite.result == 'success' || needs.suite.result == 'skipped')) && 'success' || format('detect={0} build={1} suite={2}', needs.detect.result, needs.build.result, needs.suite.result) }}

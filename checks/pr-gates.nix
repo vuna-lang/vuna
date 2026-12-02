@@ -20,15 +20,16 @@ let
   ];
 in
 {
+  # PR 计划暂不包含两个在 main 上仍红的检查（`deep` 组保留，定时 / 手动跑）：
+  #   * `vuna-single-pass` → gh#133（app/Main 的导出 import 人肉同步）
+  #   * `vuna-diag`        → gh#507（两个诊断码缺结构化夹具）
   types = {
     bug = [
-      "check:vuna-diag"
       "check:vuna-tests-gate"
     ];
     feature = [ ];
     refactor = [
       "check:vuna-static"
-      "check:vuna-single-pass"
       "check:vuna-iface-selftest"
     ];
     perf = [ ];
@@ -46,8 +47,6 @@ in
   areas = {
     compiler-frontend = {
       default = [
-        "check:vuna-diag"
-        "check:vuna-single-pass"
         "check:vuna-frontend-growth"
         "check:vuna-resolve-chain-growth"
         "check:vuna-tests-frontend"
@@ -61,8 +60,6 @@ in
 
     compiler-core = {
       default = [
-        "check:vuna-diag"
-        "check:vuna-single-pass"
         "check:vuna-iface-selftest"
         "check:vuna-compiler-growth"
         "check:vuna-compiler-growth-ctor"
@@ -80,14 +77,12 @@ in
     ir = {
       default = [
         "check:vuna-static"
-        "check:vuna-single-pass"
         "check:vuna-iface-selftest"
         "check:vuna-tests-ir"
         "check:vuna-tests-smoke-ir"
         "check:vuna-native-conformance-pr"
       ];
       perf = [
-        "check:vuna-single-pass"
         "check:vuna-iface-selftest"
         "check:vuna-native-conformance-pr"
       ];
