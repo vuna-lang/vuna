@@ -533,6 +533,187 @@ replaceSlotLoad off t (i :: rest) =
 replaceSlotLoad _ _ [] = []
 
 -- ---------------------------------------------------------------
+-- 直线段内的槽值复用
+-- ---------------------------------------------------------------
+-- | 同一个基本段内，槽的值还留在某个寄存器里时不再从帧槽读回：
+--   `mov [slot], r … mov d, [slot]` 的后一次读改成 `mov d, r`（`d == r` 时整条删掉）。
+--   只动读、不动写：指针槽的槽写仍在，保守扫根照样能看到它（GC 非移动，寄存器里的
+--   副本不会失效）。
+--
+--   边界：标签 / 跳转 / 返回清空（条件跳转本身不改状态，顺序执行的那一路继续用缓存，
+--   目标块从自己的标签重新开始）；调用只失效 caller-saved（被调方保存 callee-saved，
+--   本帧槽它也看不到）。给槽取过地址的函数整段跳过——被调方可以经那个指针改槽，
+--   寄存器里的副本就不再可信。
+cacheCap : Int
+cacheCap = 8
+
+-- | 寄存器身份用整数比较：`sameReg` 比的是渲染文本，逐条指令做会生成大量临时字符串。
+regKey : Reg -> Int
+regKey Rax = 0
+regKey Rcx = 1
+regKey Rdx = 2
+regKey Rsi = 3
+regKey Rdi = 4
+regKey Rbp = 5
+regKey Rsp = 6
+regKey R8 = 7
+regKey R9 = 8
+regKey R10 = 9
+regKey R11 = 10
+regKey Rbx = 11
+regKey R12 = 12
+regKey R13 = 13
+regKey R14 = 14
+regKey R15 = 15
+
+sameKey : Reg -> Reg -> Bool
+sameKey a b = regKey a == regKey b
+
+cacheableReg : Reg -> Bool
+cacheableReg r = not (sameKey r Rsp) && not (sameKey r Rbp)
+
+cacheLookup : Int -> List (Int, Reg) -> Maybe Reg
+cacheLookup off ((o, r) :: rest) = if o == off then Just r else cacheLookup off rest
+cacheLookup _ [] = Nothing
+
+cacheHas : Int -> Reg -> List (Int, Reg) -> Bool
+cacheHas off r ((o, x) :: rest) = if o == off && sameKey r x then True else cacheHas off r rest
+cacheHas _ _ [] = False
+
+cachePut : Int -> Reg -> List (Int, Reg) -> List (Int, Reg)
+cachePut off r cache =
+  if not (cacheableReg r) || cacheHas off r cache then cache else take cacheCap ((off, r) :: cache)
+
+cacheDropSlot : Int -> List (Int, Reg) -> List (Int, Reg)
+cacheDropSlot off ((o, x) :: rest) =
+  if o == off then cacheDropSlot off rest else (o, x) :: cacheDropSlot off rest
+cacheDropSlot _ [] = []
+
+cacheKillReg : Reg -> List (Int, Reg) -> List (Int, Reg)
+cacheKillReg r ((o, x) :: rest) =
+  if sameKey r x then cacheKillReg r rest else (o, x) :: cacheKillReg r rest
+cacheKillReg _ [] = []
+
+cacheKillRegs : List Reg -> List (Int, Reg) -> List (Int, Reg)
+cacheKillRegs regs cache = foldl (\acc, r => cacheKillReg r acc) cache regs
+
+cacheKillSlots : List Int -> List (Int, Reg) -> List (Int, Reg)
+cacheKillSlots offs cache = foldl (\acc, off => cacheDropSlot off acc) cache offs
+
+-- | 这条指令写到的通用寄存器（含隐式写入：调用 / 除法 / `rep movsb` / 原子操作）。
+cacheWrittenRegs : Instr -> List Reg
+cacheWrittenRegs (IMov (OpReg d) _) = [d]
+cacheWrittenRegs (IMov32 d _) = [d]
+cacheWrittenRegs (IMovzx d _) = [d]
+cacheWrittenRegs IMovzxAl = [Rax]
+cacheWrittenRegs (ILeaMem d _ _) = [d]
+cacheWrittenRegs (ILea d _) = [d]
+cacheWrittenRegs (ILeaScale d _ _ _) = [d]
+cacheWrittenRegs (IBin _ _) = [Rax]
+cacheWrittenRegs (IBinReg _ d _) = [d]
+cacheWrittenRegs (ICmov _ d _) = [d]
+cacheWrittenRegs (ISetcc _ d) = [d]
+cacheWrittenRegs (INeg d) = [d]
+cacheWrittenRegs (IPop d) = [d]
+cacheWrittenRegs (ITrunc32 d) = [d]
+cacheWrittenRegs (IMovFsLoad d _) = [d]
+cacheWrittenRegs (IXmmToReg d _) = [d]
+cacheWrittenRegs (IXmmToInt d _) = [d]
+cacheWrittenRegs (ICall _) = callerSavedRegs
+cacheWrittenRegs (ICallReg _) = callerSavedRegs
+cacheWrittenRegs ISyscall = callerSavedRegs
+cacheWrittenRegs (IMulSigned _) = [Rax, Rdx]
+cacheWrittenRegs (IDiv _) = [Rax, Rdx]
+cacheWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
+cacheWrittenRegs ICqo = [Rdx]
+cacheWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
+cacheWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
+cacheWrittenRegs (ILockCmpxchg32 _ _) = [Rax]
+cacheWrittenRegs (ILockCmpxchg64 _ _) = [Rax]
+cacheWrittenRegs (IXchg32 _ r) = [r]
+cacheWrittenRegs (IXchg64 _ r) = [r]
+-- 其余指令不写通用寄存器。
+-- vuna-lint: disable-next-line closed-adt-catch-all
+cacheWrittenRegs _ = []
+
+-- | 调用会改写全部 caller-saved；callee-saved 由被调方保存。
+callerSavedRegs : List Reg
+callerSavedRegs = [Rax, Rcx, Rdx, Rsi, Rdi, R8, R9, R10, R11]
+
+-- | 这条指令写到的帧槽（本帧局部槽是负偏移；正偏移是来参区，只读）。
+cacheSlotWriteOffs : Instr -> List Int
+cacheSlotWriteOffs (IMov (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (IMov32Mem (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (IMovByteOp (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (IMovByteRegOp (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (IXmmStore (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (ILockCmpxchg32 (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (ILockCmpxchg64 (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (IXchg32 (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (IXchg64 (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (ILockBts (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (ILockInc32 (OpMem Rbp off)) = negSlotOff off
+cacheSlotWriteOffs (ILockInc64 (OpMem Rbp off)) = negSlotOff off
+cacheSlotWriteOffs (ILockDec64 (OpMem Rbp off)) = negSlotOff off
+-- 其余指令不写帧槽。
+-- vuna-lint: disable-next-line closed-adt-catch-all
+cacheSlotWriteOffs _ = []
+
+negSlotOff : Int -> List Int
+negSlotOff off = if off < 0 then [off] else []
+
+-- | 条件跳转不算边界：跳转本身不改寄存器与内存，**顺序执行的那一路**缓存仍然成立；
+--   目标块从自己的标签重新开始（标签处清空）。
+cacheBoundary : Instr -> Bool
+cacheBoundary (ILabel _) = True
+cacheBoundary (IJmp _) = True
+cacheBoundary (IJmpReg _) = True
+cacheBoundary (IJmpMem _) = True
+cacheBoundary IRet = True
+cacheBoundary (IQuadLabel _) = True
+-- vuna-lint: disable-next-line closed-adt-catch-all
+cacheBoundary _ = False
+
+cacheAfter : Instr -> List (Int, Reg) -> List (Int, Reg)
+cacheAfter i cache =
+  cacheKillSlots (cacheSlotWriteOffs i) (cacheKillRegs (cacheWrittenRegs i) cache)
+
+-- | 走一条指令，返回更新后的缓存与（可选的）替换指令。
+cacheStep : List (Int, Reg) -> Instr -> (List (Int, Reg), Maybe Instr)
+cacheStep cache (IMov (OpReg d) (OpMem Rbp off)) =
+  if off < 0 && cacheableReg d then
+    case cacheLookup off cache of
+      Just r => if sameKey d r then (cache, Nothing) else (cachePut off d (cacheKillReg d cache), Just (IMov (OpReg d) (OpReg r)))
+      Nothing => (cachePut off d (cacheKillReg d cache), Nothing)
+  else
+    (cacheKillReg d cache, Nothing)
+cacheStep cache (IMov (OpMem Rbp off) (OpReg src)) =
+  if off < 0 then (cachePut off src (cacheDropSlot off cache), Nothing) else (cache, Nothing)
+cacheStep cache i = if cacheBoundary i then ([], Nothing) else (cacheAfter i cache, Nothing)
+
+cacheGo : List (Int, Reg) -> List Instr -> List Instr
+cacheGo _ [] = []
+cacheGo cache (i :: rest) =
+  let
+    p = cacheStep cache i
+    next = firstOf p
+  in case secondOf p of
+    Nothing => i :: cacheGo next rest
+    Just j => j :: cacheGo next rest
+
+frameAddressTaken : List Instr -> Bool
+frameAddressTaken instrs = foldl (\acc, i => acc || instrTakesFrameAddr i) False instrs
+
+instrTakesFrameAddr : Instr -> Bool
+instrTakesFrameAddr (ILeaMem _ base _) = sameKey base Rbp
+instrTakesFrameAddr (ILeaScale _ base _ _) = sameKey base Rbp
+instrTakesFrameAddr _ = False
+
+-- | 直线段内的槽值复用（槽提升与寄存器合并之后）。
+export cacheSlotLoads : List Instr -> List Instr
+cacheSlotLoads instrs = if frameAddressTaken instrs then instrs else cacheGo [] instrs
+
+-- ---------------------------------------------------------------
 -- 比较结果直接落在循环槽寄存器
 -- ---------------------------------------------------------------
 -- | `xor rax, rax; cmp a, b; setcc al; mov d, rax` 里的 0/1 结果直接写 `d`：
