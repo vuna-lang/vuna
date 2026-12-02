@@ -300,14 +300,14 @@ let v_validateTyDecls = (fun (decls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t
 # 395 "Vuna/Ir/Validate.vuna"
 let v_scopedFuelOf = (fun (body : Vuna_dIr_dModel.t_Ir) -> ((8 * (Vuna_dIr_dModel.v_irSize body)) + 64))
 
-# 439 "Vuna/Ir/Validate.vuna"
+# 438 "Vuna/Ir/Validate.vuna"
 let v_maybeAlts = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__122) -> (B_dData_dList.C_List__x58__x58_ (dtb__122, B_dData_dList.C_List_Nil))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 443 "Vuna/Ir/Validate.vuna"
+# 442 "Vuna/Ir/Validate.vuna"
 let[@tail_mod_cons] rec v_altWork = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__123, dtb__124) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = ((B_dData_dList.v_append (Vuna_dIr_dModel.v_irAltBindersOf dtb__123)) mc0); B_dData_dPair.f_Pair_second = (Vuna_dIr_dModel.v_irAltBodyOf dtb__123) }, ((v_altWork mc0) dtb__124)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
@@ -316,47 +316,46 @@ let[@tail_mod_cons] rec v_altWork = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder B_dDa
 
 # 411 "Vuna/Ir/Validate.vuna"
 let v_scopedChildren = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_Ir) -> (match mc1 with
-  | Vuna_dIr_dModel.C_Ir_IrEffBind (dtb__125, dtb__126, dtb__127) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__128) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrBool (dtb__129) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrStr (dtb__130) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrInt (dtb__131) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrRt (dtb__132) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__133) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__134) -> B_dData_dList.C_List_Nil
-  | Vuna_dIr_dModel.C_Ir_IrTail (dtb__135) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__135 }, B_dData_dList.C_List_Nil))
-  | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__136, dtb__137, dtb__138, dtb__139, dtb__140) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__140 }, B_dData_dList.C_List_Nil))
-  | Vuna_dIr_dModel.C_Ir_IrConcatMany (dtb__141) -> ((B_dData_dList.v_map (fun (a : Vuna_dIr_dModel.t_Ir) -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = (Obj.magic a) })) dtb__141)
-  | Vuna_dIr_dModel.C_Ir_IrNatCase (dtb__142, dtb__143, dtb__144, dtb__145, dtb__146) -> ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__142 }, B_dData_dList.C_List_Nil))) ((B_dData_dList.v_append ((v_altWork mc0) (v_maybeAlts dtb__144))) ((B_dData_dList.v_append ((v_altWork mc0) (v_maybeAlts dtb__145))) ((v_altWork mc0) (v_maybeAlts dtb__146)))))
-  | Vuna_dIr_dModel.C_Ir_IrCase (dtb__147, dtb__148, dtb__149, dtb__150) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__149 }, ((v_altWork mc0) dtb__150)))
-  | Vuna_dIr_dModel.C_Ir_IrIf (dtb__151, dtb__152, dtb__153) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__151 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__152 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__153 }, B_dData_dList.C_List_Nil))))))
-  | Vuna_dIr_dModel.C_Ir_IrApp (dtb__154, dtb__155, dtb__156) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__155 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__156 }, B_dData_dList.C_List_Nil))))
-  | Vuna_dIr_dModel.C_Ir_IrLam (dtb__157, dtb__158, dtb__159) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = ((B_dData_dList.v_append dtb__157) mc0); B_dData_dPair.f_Pair_second = dtb__159 }, B_dData_dList.C_List_Nil))
-  | Vuna_dIr_dModel.C_Ir_IrLet (dtb__160, dtb__161, dtb__162) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__161 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = ((B_dData_dList.v_append dtb__160) mc0); B_dData_dPair.f_Pair_second = dtb__162 }, B_dData_dList.C_List_Nil))))
-  | Vuna_dIr_dModel.C_Ir_IrCast (dtb__163, dtb__164, dtb__165) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__165 }, B_dData_dList.C_List_Nil))
-  | Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__166, dtb__167) -> ((B_dData_dList.v_map (fun (a : Vuna_dIr_dModel.t_Ir) -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = (Obj.magic a) })) dtb__167)
-  | Vuna_dIr_dModel.C_Ir_IrRecUpd (dtb__168, dtb__169, dtb__170, dtb__171) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__168 }, ((B_dData_dList.v_map (fun (p : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair) -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf (Obj.magic p)) })) dtb__170)))
-  | Vuna_dIr_dModel.C_Ir_IrProj (dtb__172, dtb__173, dtb__174, dtb__175) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__172 }, B_dData_dList.C_List_Nil))
-  | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__176, dtb__177, dtb__178, dtb__179) -> ((B_dData_dList.v_map (fun (a : Vuna_dIr_dModel.t_Ir) -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = (Obj.magic a) })) dtb__179)
+  | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__125) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrBool (dtb__126) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrStr (dtb__127) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrInt (dtb__128) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrRt (dtb__129) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__130) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__131) -> B_dData_dList.C_List_Nil
+  | Vuna_dIr_dModel.C_Ir_IrTail (dtb__132) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__132 }, B_dData_dList.C_List_Nil))
+  | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__133, dtb__134, dtb__135, dtb__136, dtb__137) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__137 }, B_dData_dList.C_List_Nil))
+  | Vuna_dIr_dModel.C_Ir_IrConcatMany (dtb__138) -> ((B_dData_dList.v_map (fun (a : Vuna_dIr_dModel.t_Ir) -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = (Obj.magic a) })) dtb__138)
+  | Vuna_dIr_dModel.C_Ir_IrNatCase (dtb__139, dtb__140, dtb__141, dtb__142, dtb__143) -> ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__139 }, B_dData_dList.C_List_Nil))) ((B_dData_dList.v_append ((v_altWork mc0) (v_maybeAlts dtb__141))) ((B_dData_dList.v_append ((v_altWork mc0) (v_maybeAlts dtb__142))) ((v_altWork mc0) (v_maybeAlts dtb__143)))))
+  | Vuna_dIr_dModel.C_Ir_IrCase (dtb__144, dtb__145, dtb__146, dtb__147) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__146 }, ((v_altWork mc0) dtb__147)))
+  | Vuna_dIr_dModel.C_Ir_IrIf (dtb__148, dtb__149, dtb__150) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__148 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__149 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__150 }, B_dData_dList.C_List_Nil))))))
+  | Vuna_dIr_dModel.C_Ir_IrApp (dtb__151, dtb__152, dtb__153) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__152 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__153 }, B_dData_dList.C_List_Nil))))
+  | Vuna_dIr_dModel.C_Ir_IrLam (dtb__154, dtb__155, dtb__156) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = ((B_dData_dList.v_append dtb__154) mc0); B_dData_dPair.f_Pair_second = dtb__156 }, B_dData_dList.C_List_Nil))
+  | Vuna_dIr_dModel.C_Ir_IrLet (dtb__157, dtb__158, dtb__159) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__158 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = ((B_dData_dList.v_append dtb__157) mc0); B_dData_dPair.f_Pair_second = dtb__159 }, B_dData_dList.C_List_Nil))))
+  | Vuna_dIr_dModel.C_Ir_IrCast (dtb__160, dtb__161, dtb__162) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__162 }, B_dData_dList.C_List_Nil))
+  | Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__163, dtb__164) -> ((B_dData_dList.v_map (fun (a : Vuna_dIr_dModel.t_Ir) -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = (Obj.magic a) })) dtb__164)
+  | Vuna_dIr_dModel.C_Ir_IrRecUpd (dtb__165, dtb__166, dtb__167, dtb__168) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__165 }, ((B_dData_dList.v_map (fun (p : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair) -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf (Obj.magic p)) })) dtb__167)))
+  | Vuna_dIr_dModel.C_Ir_IrProj (dtb__169, dtb__170, dtb__171, dtb__172) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = dtb__169 }, B_dData_dList.C_List_Nil))
+  | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__173, dtb__174, dtb__175, dtb__176) -> ((B_dData_dList.v_map (fun (a : Vuna_dIr_dModel.t_Ir) -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = (Obj.magic a) })) dtb__176)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 452 "Vuna/Ir/Validate.vuna"
+# 451 "Vuna/Ir/Validate.vuna"
 let v_sameBinder = Vuna_dIr_dModel.v_sameBinderId
 
-# 448 "Vuna/Ir/Validate.vuna"
+# 447 "Vuna/Ir/Validate.vuna"
 let rec v_memBinder = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder) (mc1 : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__180, dtb__181) -> (if ((v_sameBinder mc0) dtb__180) then true else ((v_memBinder mc0) dtb__181))
+  | B_dData_dList.C_List__x58__x58_ (dtb__177, dtb__178) -> (if ((v_sameBinder mc0) dtb__177) then true else ((v_memBinder mc0) dtb__178))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 398 "Vuna/Ir/Validate.vuna"
 let rec v_checkScopedWork = (fun (fuel : int) (work : (Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "ir-scope") else (let nd_uscrut2 = work in (match nd_uscrut2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__182, dtb__183) -> (match dtb__182 with
-  | { B_dData_dPair.f_Pair_first = dtb__184; B_dData_dPair.f_Pair_second = dtb__185 } -> (match dtb__185 with
-  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__186) -> (if (dtb__186).Vuna_dIr_dModel.f_IrBinder_irBinderErased then (Base_dDiag.v_icInternal "erased binder reached runtime IR") else (if ((v_memBinder dtb__186) dtb__184) then ((v_checkScopedWork (fuel - 1)) dtb__183) else (Base_dDiag.v_icInternal "IR variable references a binder outside its scope")))
-  | _ -> ((v_checkScopedWork (fuel - 1)) ((B_dData_dList.v_append ((v_scopedChildren dtb__184) dtb__185)) dtb__183))
+  | B_dData_dList.C_List__x58__x58_ (dtb__179, dtb__180) -> (match dtb__179 with
+  | { B_dData_dPair.f_Pair_first = dtb__181; B_dData_dPair.f_Pair_second = dtb__182 } -> (match dtb__182 with
+  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__183) -> (if (dtb__183).Vuna_dIr_dModel.f_IrBinder_irBinderErased then (Base_dDiag.v_icInternal "erased binder reached runtime IR") else (if ((v_memBinder dtb__183) dtb__181) then ((v_checkScopedWork (fuel - 1)) dtb__180) else (Base_dDiag.v_icInternal "IR variable references a binder outside its scope")))
+  | _ -> ((v_checkScopedWork (fuel - 1)) ((B_dData_dList.v_append ((v_scopedChildren dtb__181) dtb__182)) dtb__180))
 )
   | _ -> failwith "DT: impossible branch"
 )
@@ -366,9 +365,9 @@ let rec v_checkScopedWork = (fun (fuel : int) (work : (Vuna_dIr_dModel.t_IrBinde
 
 # 385 "Vuna/Ir/Validate.vuna"
 let rec v_checkScopedDefs = (fun (mc0 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__187, dtb__188) -> (match (Vuna_dIr_dModel.v_irDefBody dtb__187) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (v_checkScopedDefs dtb__188)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__189) -> ((Base_dCommon.v_bind ((v_checkScopedWork ((v_scopedFuelOf dtb__189) + 1)) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = B_dData_dList.C_List_Nil; B_dData_dPair.f_Pair_second = dtb__189 }, B_dData_dList.C_List_Nil)))) (fun (_u : int) -> (v_checkScopedDefs dtb__188)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__184, dtb__185) -> (match (Vuna_dIr_dModel.v_irDefBody dtb__184) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (v_checkScopedDefs dtb__185)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__186) -> ((Base_dCommon.v_bind ((v_checkScopedWork ((v_scopedFuelOf dtb__186) + 1)) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = B_dData_dList.C_List_Nil; B_dData_dPair.f_Pair_second = dtb__186 }, B_dData_dList.C_List_Nil)))) (fun (_u : int) -> (v_checkScopedDefs dtb__185)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
@@ -384,7 +383,7 @@ let v_validateUnit = (fun (shared : Vuna_dIr_dModel.t_IrShared) (u : Vuna_dIr_dM
 # 85 "Vuna/Ir/Validate.vuna"
 let v_validateProgram = (fun (p : Vuna_dIr_dModel.t_IrProgram) -> (let u = (p).Vuna_dIr_dModel.f_IrProgram_irProgUnit in (let shared = (p).Vuna_dIr_dModel.f_IrProgram_irProgShared in (let defs = ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) in (match (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_validateUnit shared) u)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__190) -> (if ((B_dData_dList.v_memName (dtb__190).Vuna_dIr_dModel.f_IrEntry_irEntryMain) ((B_dData_dList.v_map Vuna_dIr_dModel.v_irDefName) defs)) then ((v_validateUnit shared) u) else (Base_dDiag.v_icInternal (String.concat "" ["IR entry references an undefined main: `"; (dtb__190).Vuna_dIr_dModel.f_IrEntry_irEntryMain; "`"])))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__187) -> (if ((B_dData_dList.v_memName (dtb__187).Vuna_dIr_dModel.f_IrEntry_irEntryMain) ((B_dData_dList.v_map Vuna_dIr_dModel.v_irDefName) defs)) then ((v_validateUnit shared) u) else (Base_dDiag.v_icInternal (String.concat "" ["IR entry references an undefined main: `"; (dtb__187).Vuna_dIr_dModel.f_IrEntry_irEntryMain; "`"])))
   | _ -> failwith "DT: impossible branch"
 )))))
 
