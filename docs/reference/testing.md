@@ -122,7 +122,7 @@ feature → case 选择器的账本；选择器支持 `owner/family/` 前缀、`
 - `test/suite/costs.baseline` 没有已删除的 case id。
 
 `nix/tools/test-inventory.sh --write` 从 `vuna-dev suite --all --inventory` 重写各 `suite.toml` 的 `min_cases`、
-`nix/checks/data/area-counts.json`（area 切片下限）与本文的 inventory 块；`--check` 由
+`checks/data/area-counts.json`（area 切片下限）与本文的 inventory 块；`--check` 由
 `vuna-test-ledger` 在 `pr` 组里执行，生成物漂移会直接失败。
 
 ### suite 归属
@@ -156,9 +156,9 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 | --- | --- | --- |
 | `base` | 44 | 44 |
 | `cli` | 162 | 93 |
-| `compiler` | 956 | 899 |
+| `compiler` | 957 | 900 |
 | `web-cli` | 1 | 0 |
-| **合计** | **1163** | **1036** |
+| **合计** | **1164** | **1037** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
