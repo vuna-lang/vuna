@@ -62,9 +62,9 @@
   ~20 ms），所以默认集合就是 `-O3`，不再叠加。后处理本身的成本也很小：arith 的 383 KB WAT
   `wasm-tools parse` ≈9 ms、`wasm-opt -O3` ≈9 ms（同机）。
 - **`-O3` 对定义数大的模块很慢**：binaryen 在 `-O3` 上多轮 `precompute-propagate` /
-  `optimize-instructions` / `inline`，`defs-1000`（1000 个顶层零参定义）实测约 7 s
-  （`bench/baselines/artifacts.json` 的 `postprocess_cpu_ms` = 7,870），占满整个
-  `postprocess` 阶段；`-O2` 只要约 0.14 s，产物 28,973 B（`-O3` 是 37,930 B）。这是
+  `optimize-instructions` / `inline`，`defs-1000`（1000 个顶层零参定义）实测约 5.5 s
+  （`bench/baselines/artifacts.json` 的 `postprocess_cpu_ms` = 5,549），占满整个
+  `postprocess` 阶段；`-O2` 只要约 0.1 s，产物 28,973 B（`-O3` 是 37,930 B）。这是
   用例形状（单个巨型 `_start` + 上千个零参 CAF）叠加 binaryen 的 O(n²) 倾向，不是常量。
   需要绕开时用 `--wasm-opt 2`。
 - **在驱动层执行，不在插件内**：`wasm-opt` 由驱动层调 `build.sh` 跑，`vuna-target-wasm`
