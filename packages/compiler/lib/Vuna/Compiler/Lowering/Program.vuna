@@ -5,7 +5,7 @@ module Vuna.Compiler.Lowering.Program where
 -- 这里集中全部**决策**，后端只渲染文本：
 --   * 擦除：擦除 binder 占位、擦除实参丢弃、擦除分支 binder；
 --   * 表示：record 字段表、构造子实参对齐与不透明 cast、去装箱族、类型参数槽、
---     Nat 字面量（`TNat` → `IrInt`）与 Nat case 降级；开放链仍经 `Core.natChainValue`；
+--     Nat 字面量（`TNat` → `IrInt`）与 Nat case 降级；开放链仍经 `Core.natTermValue`；
 --   * 形态判定：内建饱和内联、`++` 链展平、case 分支 binder 形状、unboxed case 降级；
 --   * 入口分类（动作 / 值）、展示函数、动作行的宿主 handler 序列。
 --
@@ -22,6 +22,7 @@ import Vuna.Compiler.Base.Diagnostics
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Core.Term
+import Vuna.Compiler.Core.Nat
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
 import Vuna.Compiler.Elab.Types
@@ -745,7 +746,7 @@ lowerConAppFuel fuel env st binders c args =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-    case natChainValue (TCon c args) of
+    case natTermValue (TCon c args) of
       Just n => OkC (IrInt n, st)
       Nothing => lowerConAppNonChainFuel (fuel - 1) env st binders c args
 

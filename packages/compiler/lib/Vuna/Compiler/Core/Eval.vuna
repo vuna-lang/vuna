@@ -337,7 +337,23 @@ export natValueToInt : Value -> Maybe Int
 natValueToInt (VInt n) = Just n
 natValueToInt (VNat n) = Just n
 natValueToInt (VCon c args) = natCtorInt c args
+natValueToInt (VNeutral n) =
+  case n of
+    NGlobal c sp => natCtorInt c sp
+    NVar _ _ _ => Nothing
+natValueToInt (VApp f a) = natApplyInt f a
 natValueToInt _ = Nothing
+
+natApplyInt : Value -> Value -> Maybe Int
+natApplyInt (VCon c []) a = if c == natSuccCtor then natSuccInt a else Nothing
+natApplyInt (VNeutral (NGlobal c [])) a = if c == natSuccCtor then natSuccInt a else Nothing
+natApplyInt _ _ = Nothing
+
+natSuccInt : Value -> Maybe Int
+natSuccInt a =
+  case natValueToInt a of
+    Just n => Just (natSatAdd n 1)
+    Nothing => Nothing
 
 natCtorInt : String -> List Value -> Maybe Int
 natCtorInt c args =

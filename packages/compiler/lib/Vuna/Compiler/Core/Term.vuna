@@ -155,7 +155,7 @@ export data Term(..) : Type where
   -- R4（records-v2）：record 族的类型应用前导（记录名 + 实参）。语义 = `TGlobal name`
   -- 的应用脊；只在精化期存在，codegen 展开回 `TApp` 链（产物逐字节一致）。
   TRecord : String -> List (Term, Rig) -> Term
-  -- canonical Nat 字面量：闭合 `Nat` 的唯一规范表示（`0 <= n <= natChainMax`）。
+  -- canonical Nat 字面量：闭合 `Nat` 的唯一规范表示（`0 <= n <= max_int`）。
   -- `Zero` / `Succ` 的值是它的构造子视图，见 `Core.Nat`。
   TNat : Int -> Term
 
@@ -223,7 +223,7 @@ export data Value(..) : Type where
   VIf : Value -> Value -> Value -> Value
   -- `Float` 值（放末尾保持既有 tag 顺序）：载荷是宿主 double，算术与比较不经过文本。
   VFloat : Float -> Value
-  -- canonical Nat 字面量值：`0 <= n <= natChainMax`；`VCon Zero/Succ` 是它的视图。
+  -- canonical Nat 字面量值：`0 <= n <= max_int`；`VCon Zero/Succ` 是它的视图。
   VNat : Int -> Value
 
 -- case 分支的值形态：绑定子 + 悬挂在「绑定子入环境后」的闭包。
@@ -234,73 +234,6 @@ export record VCaseAlt(..) where
 
 export defaultFuel : Int
 defaultFuel = 512
-
--- ---------------------------------------------------------------
--- Nat 字面量与项规模
--- ---------------------------------------------------------------
---
--- 闭合 Nat 字面量是 `TNat n`，值层是 `VNat n`；`Zero` / `Succ` 是它的构造子视图
--- （`Core.Nat`）。开放链（`Succ n`、中性脊）仍可能出现在项里，因此保留
--- `natChainValue` 作为兼容折回；它先识别 `TNat`，再沿开放链递归（O(链深)，只用于
--- 源码能写出的开放形态）。`termSize` 把 `TNat` 当叶子。
--- Nat 的整数上限与运行时饱和上限一致（OCaml 63 位 int 的 max_int）。
-natChainMax : Int
-natChainMax = 4611686018427387903
-
--- | Nat 字面量 / 开放链折回整数：`TNat` 直接返回；`Zero` / `Succ` 构造子（`TCon`、
--- `TGlobal` 形态，允许 `TApp` 嵌套的应用脊）沿链折成 `Maybe Int`，非链形态或部分
--- 应用返回 `Nothing`。超过 `natChainMax` 时与运行时 Nat 一样饱和；链深超过内部上限
--- 返回 `Nothing`（防失控输入，正常源码的开放链远小于该上限）。
-export natChainValue : Term -> Maybe Int
-natChainValue t = natChainGo 1000000 t
-
-natChainGo : Int -> Term -> Maybe Int
-natChainGo fuel t =
-  if fuel <= 0 then
-    Nothing
-  else
-    case flattenTermApp t of
-      (head, args) =>
-        case head of
-          TCon c cargs => natChainArgs (fuel - 1) c (append cargs args)
-          TGlobal c => natChainArgs (fuel - 1) c args
-          TNat n => Just n
-          TVar _ _ _ => Nothing
-          TMeta _ => Nothing
-          TType _ => Nothing
-          TPi _ _ _ _ _ => Nothing
-          TLam _ _ _ _ _ => Nothing
-          TApp _ _ _ => Nothing
-          TMk _ _ => Nothing
-          TCase _ _ => Nothing
-          TProj _ _ _ _ _ => Nothing
-          TRecUpd _ _ _ _ _ => Nothing
-          TInt _ => Nothing
-          TStr _ => Nothing
-          TBool _ => Nothing
-          TIf _ _ _ => Nothing
-          TFloat _ => Nothing
-          TRecord _ _ => Nothing
-
-natChainArgs : Int -> String -> List (Term, Rig) -> Maybe Int
-natChainArgs fuel c args =
-  if c == natZeroCtor then
-    case args of
-      [] => Just 0
-      _ => Nothing
-  else if c == natSuccCtor then
-    case args of
-      [(a, _)] =>
-        case natChainGo fuel a of
-          Just n => Just (natChainNext n)
-          Nothing => Nothing
-      _ => Nothing
-  else
-    Nothing
-
--- 饱和 +1（与 `Core.Eval.natSatAdd` / codegen 的 nat 折回一致）。
-natChainNext : Int -> Int
-natChainNext n = if n >= natChainMax then natChainMax else n + 1
 
 -- 应用脊展平：`TApp (TApp f a) b` → `(f, [a, b])`（累积参数，保持线性）。
 export flattenTermApp : Term -> (Term, List (Term, Rig))

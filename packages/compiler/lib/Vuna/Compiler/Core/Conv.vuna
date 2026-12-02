@@ -79,86 +79,24 @@ fastSame a b =
 -- Nat 字面量的判等与开放链
 -- ---------------------------------------------------------------
 -- 闭合字面量是 `VNat n`，与 `Zero` / `Succ` 视图直接按整数分解（`Core.Nat`）。
--- 开放链仍可能以 `VCon` / `NGlobal` 脊 / `VApp` 形态出现；这些形态按链深折回，
--- 折不动的尾巴回落到逐层比较。fuel 仍按开放链前缀深度补足以防深项，但字面量本身
--- 不再贡献深度。
+-- 开放链仍可能以 `VCon` / `NGlobal` 脊 / `VApp` 形态出现；这些形态由
+-- `Core.Eval.natValueToInt` 折回，折不动的尾巴回落到逐层比较。fuel 是固定预算，
+-- 不再按 Nat 前缀深度派生。
 isNatCtorName : String -> Bool
 isNatCtorName c = c == natZeroCtor || c == natSuccCtor
 
--- 链折回的整数上限与运行时 Nat 饱和上限一致（OCaml 63 位 int 的 max_int）。
-natChainMaxValue : Int
-natChainMaxValue = 4611686018427387903
-
-natChainNextValue : Int -> Int
-natChainNextValue n = if n >= natChainMaxValue then natChainMaxValue else n + 1
-
--- 值形态的 Nat 链折回整数：饱和构造子、`NGlobal` 脊、以及 `VApp` 形态的 `Succ` 部分
--- 应用；折不动（未解 meta / 中性尾巴 / 非链 / 部分应用）返回 `Nothing`。
-natFoldValue : Value -> Maybe Int
-natFoldValue v = natFoldGo 1000000 v
-
-natFoldGo : Int -> Value -> Maybe Int
-natFoldGo fuel v =
-  if fuel <= 0 then
-    Nothing
-  else
-    case v of
-      VNat n => Just n
-      VCon c args => natFoldArgs (fuel - 1) c args
-      VNeutral n =>
-        case n of
-          NGlobal c sp => natFoldArgs (fuel - 1) c sp
-          _ => Nothing
-      VApp f a => natFoldApplied (fuel - 1) f a
-      VType _ => Nothing
-      VPi _ _ _ _ _ => Nothing
-      VLam _ _ _ => Nothing
-      VMeta _ _ => Nothing
-      VCase _ _ => Nothing
-      VProj _ _ _ _ _ => Nothing
-      VInt _ => Nothing
-      VStr _ => Nothing
-      VBool _ => Nothing
-      VIf _ _ _ => Nothing
-      VFloat _ => Nothing
-
-natFoldArgs : Int -> String -> List Value -> Maybe Int
-natFoldArgs fuel c args =
-  if c == natZeroCtor then
-    case args of
-      [] => Just 0
-      _ => Nothing
-  else if c == natSuccCtor then
-    case args of
-      [a] => natFoldSucc fuel a
-      _ => Nothing
-  else
-    Nothing
-
-natFoldApplied : Int -> Value -> Value -> Maybe Int
-natFoldApplied fuel (VCon c []) a = if c == natSuccCtor then natFoldSucc fuel a else Nothing
-natFoldApplied fuel (VNeutral n) a =
-  case n of
-    NGlobal c [] => if c == natSuccCtor then natFoldSucc fuel a else Nothing
-    _ => Nothing
-natFoldApplied fuel f a = Nothing
-
-natFoldSucc : Int -> Value -> Maybe Int
-natFoldSucc fuel a =
-  case natFoldGo fuel a of
-    Just n => Just (natChainNextValue n)
-    Nothing => Nothing
-
+-- Nat 值的整数折回：闭合 `VNat` 直接读；开放链（构造子应用 / 中性脊 / 部分应用）
+-- 由 `Core.Eval.natValueToInt` 统一折回，这里只做相等比较。
 sameNatValue : Value -> Value -> Bool
 sameNatValue a b =
-  case natFoldValue a of
+  case asNat a of
     Just n =>
-      case natFoldValue b of
+      case asNat b of
         Just m => n == m
         Nothing => False
     Nothing => False
 
--- Nat 链的根形态判定（只查头部，O(1)）：用于在热路径上决定是否走上面的折回。
+-- Nat 值的根形态判定（只查头部，O(1)）：用于在热路径上决定是否走整数折回。
 isNatLikeValue : Value -> Bool
 isNatLikeValue (VNat _) = True
 isNatLikeValue (VCon c _) = isNatCtorName c
@@ -166,7 +104,7 @@ isNatLikeValue (VNeutral n) =
   case n of
     NGlobal c _ => isNatCtorName c
     _ => False
-isNatLikeValue (VApp f a) = isNatLikeHead f
+isNatLikeValue (VApp f _a) = isNatLikeHead f
 isNatLikeValue _ = False
 
 isNatLikeHead : Value -> Bool
@@ -177,116 +115,21 @@ isNatLikeHead (VNeutral n) =
     _ => False
 isNatLikeHead _ = False
 
--- Nat 链前缀深度 = 前导 `Succ` 层数（不要求以 `Zero` 收尾，覆盖三种形态）。
-natPrefixDepth : Value -> Int
-natPrefixDepth v = natPrefixGo 100000 v
-
-natPrefixGo : Int -> Value -> Int
-natPrefixGo fuel v =
-  if fuel <= 0 then
-    100000
-  else
-    case v of
-      VNat _ => 0
-      VCon c args =>
-        if c == natSuccCtor then
-          case args of
-            [a] => 1 + natPrefixGo (fuel - 1) a
-            _ => 0
-        else
-          0
-      VNeutral n =>
-        case n of
-          NGlobal c sp =>
-            if c == natSuccCtor then
-              case sp of
-                [a] => 1 + natPrefixGo (fuel - 1) a
-                _ => 0
-            else
-              0
-          _ => 0
-      VApp f a => if isNatLikeHead f then 1 + natPrefixGo (fuel - 1) a else 0
-      VType _ => 0
-      VPi _ _ _ _ _ => 0
-      VLam _ _ _ => 0
-      VMeta _ _ => 0
-      VCase _ _ => 0
-      VProj _ _ _ _ _ => 0
-      VInt _ => 0
-      VStr _ => 0
-      VBool _ => 0
-      VIf _ _ _ => 0
-      VFloat _ => 0
-
 -- ---------------------------------------------------------------
--- conv fuel 派生
+-- conv fuel
 -- ---------------------------------------------------------------
--- 每层结构比较要走 convFuel → convBoth → convNeutral/convSpines 几步，预算必须覆盖
--- **嵌套深度**：基值覆盖 ~1000 层，深类型（`Maybe (Maybe …)` 十几层起）不再假报
--- `conv fuel exhausted`。Nat 链再按链深额外放大；上限 `convFuelMax` 防失控输入。
--- 预算只在真正走深时消耗，浅值（热路径上的绝大多数比较）不受影响。
+-- 每层结构比较要走 convFuel → convBoth → convNeutral/convSpines 几步，预算覆盖嵌套
+-- 深度；Nat 字面量是叶子，不再按值大小派生燃料。深项仍由这条固定预算兜底。
 convFuelBase : Int
 convFuelBase = 4096
 
--- 浅探：Nat 链深度取「根值」或「直接参数 / 脊实参」里的最大前缀深度。
--- 失败形态 `Vec (Succ^k Zero) Int` 的根不是 Nat，但索引链就在直接参数里；入口燃料
--- 必须覆盖索引链的逐层比较（每层约 3–4 fuel，系数 4 足够）。
-convNatNear : Value -> Int
-convNatNear v =
-  if isNatLikeValue v then
-    natPrefixDepth v
-  else
-    case v of
-      VCon _c args => natPrefixMax args
-      VNeutral n =>
-        case n of
-          NGlobal _g sp => natPrefixMax sp
-          NVar _name _lvl sp => natPrefixMax sp
-      VNat _ => 0
-      VApp _f a => if isNatLikeValue a then natPrefixDepth a else 0
-      VType _ => 0
-      VPi _ _ _ _ _ => 0
-      VLam _ _ _ => 0
-      VMeta _ _ => 0
-      VCase _ _ => 0
-      VProj _ _ _ _ _ => 0
-      VInt _ => 0
-      VStr _ => 0
-      VBool _ => 0
-      VIf _ _ _ => 0
-      VFloat _ => 0
-
-natPrefixMax : List Value -> Int
-natPrefixMax [] = 0
-natPrefixMax (v :: rest) =
-  let
-    d = if isNatLikeValue v then natPrefixDepth v else 0
-    r = natPrefixMax rest
-  in if d >= r then d else r
-
-convFuelFor : Value -> Value -> Int
-convFuelFor a b =
-  let
-    d = convNatNear a
-    d2 = convNatNear b
-  in convNatFuel (if d >= d2 then d else d2)
-
-convFuelMax : Int
-convFuelMax = 100000
-
-convNatFuel : Int -> Int
-convNatFuel depth =
-  let
-    need = convFuelBase + 4 * depth
-  in if need > convFuelMax then convFuelMax else need
-
--- Nat 构造子应对：两边都能折成整数时按整数判等 / 不等（O(链深)，不再逐层消耗 fuel）；
--- 折不动（meta / 中性尾巴）才回落到逐层比较，并在回落点补足 fuel。
+-- Nat 构造子应对：两边都能折成整数时按整数判等 / 不等；折不动的开放尾巴才回落到
+-- 逐层比较。
 convNatChains : HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> Int -> Check Sols
 convNatChains defs sols depth a b args args2 fuel =
-  case natFoldValue a of
+  case asNat a of
     Just n =>
-      case natFoldValue b of
+      case asNat b of
         Just m => if n == m then OkC sols else mismatchAt depth a b
         Nothing => convValueListsFuel (fuel - 1) defs sols depth args args2
     Nothing => convValueListsFuel (fuel - 1) defs sols depth args args2
@@ -304,22 +147,22 @@ convNatLiteral fuel defs sols depth n other =
         convFuel (fuel - 1) defs sols depth (VNat (n - 1)) v
     NatStuck => mismatchAt depth (VNat n) other
 
--- 中性脊形态的 Nat 链判等（与 `convNatChains` 同一规则，回落到 `convNeutralFuel`）。
+-- 中性脊形态的 Nat 判等（与 `convNatChains` 同一规则，回落到 `convNeutralFuel`）。
 convNatNeutral : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
 convNatNeutral fuel defs sols depth n1 n2 a b =
-  case natFoldValue a of
+  case asNat a of
     Just x =>
-      case natFoldValue b of
+      case asNat b of
         Just y => if x == y then OkC sols else mismatchAt depth a b
         Nothing => convNeutralFuel (fuel - 1) defs sols depth n1 n2 a b
     Nothing => convNeutralFuel (fuel - 1) defs sols depth n1 n2 a b
 
--- `VApp` 形态的 Nat 链判等：折不动时回落到逐分量比较（同样补足 fuel）。
+-- `VApp` 形态的 Nat 判等：折不动的开放尾巴回落到逐分量比较。
 convNatApplied : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Value -> Value -> Value -> Value -> Check Sols
 convNatApplied fuel defs sols depth f x f2 x2 a b =
-  case natFoldValue a of
+  case asNat a of
     Just n =>
-      case natFoldValue b of
+      case asNat b of
         Just m => if n == m then OkC sols else mismatchAt depth a b
         Nothing =>
           Vuna.Compiler.Base.Common.bind
@@ -1082,10 +925,10 @@ conv a1 a2 a3 a4 a5 =
       log!
         "debug"
         "conv-in: ${showTerm (quote a3 a4)} <> ${showTerm (quote a3 a5)} |v: ${showValueAt a3 a4} <> ${showValueAt a3 a5} @${a3}"
-  in convFuel (convFuelFor a4 a5) a1 a2 a3 a4 a5
+  in convFuel convFuelBase a1 a2 a3 a4 a5
 
 export convBoth : HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
-convBoth a1 a2 a3 a4 a5 = convBothFuel (convFuelFor a4 a5) a1 a2 a3 a4 a5
+convBoth a1 a2 a3 a4 a5 = convBothFuel convFuelBase a1 a2 a3 a4 a5
 
 export convCaseAlts : HashMap String Term -> Sols -> Int -> List VCaseAlt -> List VCaseAlt -> Check Sols
 convCaseAlts a1 a2 a3 a4 a5 = convCaseAltsFuel convFuelBase [] a1 a2 a3 a4 a5

@@ -58,118 +58,15 @@ unifyIdxListGo ec acc depth fuel (x :: xs) (y :: ys) =
 unifyIdxListGo ec acc depth fuel _ _ = unifyErr
 
 -- ---------------------------------------------------------------
--- 索引合一入口的 fuel 派生
+-- 索引合一的固定预算
 -- ---------------------------------------------------------------
--- 字面量索引是 `VNat`，入口固定 512 足够；开放 `Succ` 链仍按两侧值里的前缀深度派生
--- 燃料（上限 `idxFuelMax` 防失控输入）。**只动入口**：递归路径仍按递减 fuel 走，
--- `unifyIdxList` 的 SCT 终止性证明不受影响。
-export unifyIdxListSized : Ec -> List (Int, Value) -> Int -> List Value -> List Value -> Check (List (Int, Value))
-unifyIdxListSized ec acc depth xs ys = unifyIdxList ec acc depth (idxFuelFor xs ys) xs ys
+-- `VNat` 字面量是叶子；开放 `Succ` 链由源码大小决定，固定预算覆盖常规深度，耗尽仍
+-- 报 `IndexFuel`（保守判可达），不再按值里的 Nat 前缀深度派生。
+idxFuelBase : Int
+idxFuelBase = 4096
 
-idxFuelFor : List Value -> List Value -> Int
-idxFuelFor xs ys =
-  let
-    need = 512 + 4 * (idxNatDepthOfList xs + idxNatDepthOfList ys)
-  in if need > idxFuelMax then idxFuelMax else need
-
-idxFuelMax : Int
-idxFuelMax = 1000000
-
-idxNatDepthOfList : List Value -> Int
-idxNatDepthOfList [] = 0
-idxNatDepthOfList (v :: rest) =
-  let
-    d = idxNatDepthNear v
-    r = idxNatDepthOfList rest
-  in if d >= r then d else r
-
--- 浅探：根值或直接参数 / 脊实参里的 Nat 链前缀深度（失败形态是 `Vec (Succ^k Zero) a`，
--- 索引链在直接参数里）。
-idxNatDepthNear : Value -> Int
-idxNatDepthNear v =
-  if idxIsNatHead v then
-    idxNatPrefixDepth v
-  else
-    case v of
-      VCon _c args => idxNatDepthOfList args
-      VNeutral n =>
-        case n of
-          NGlobal _g sp => idxNatDepthOfList sp
-          NVar _name _lvl sp => idxNatDepthOfList sp
-      VApp _f a => if idxIsNatHead a then idxNatPrefixDepth a else 0
-      VType _ => 0
-      VPi _ _ _ _ _ => 0
-      VLam _ _ _ => 0
-      VMeta _ _ => 0
-      VCase _ _ => 0
-      VProj _ _ _ _ _ => 0
-      VInt _ => 0
-      VNat _ => 0
-      VStr _ => 0
-      VBool _ => 0
-      VIf _ _ _ => 0
-      VFloat _ => 0
-
-idxIsNatHead : Value -> Bool
-idxIsNatHead (VCon c _) = idxIsNatCtor c
-idxIsNatHead (VNeutral n) =
-  case n of
-    NGlobal c _ => idxIsNatCtor c
-    _ => False
-idxIsNatHead (VApp f a) = idxIsNatHead f
-idxIsNatHead _ = False
-
-idxIsNatCtor : String -> Bool
-idxIsNatCtor c = c == natZeroCtor || c == natSuccCtor
-
--- Nat 链前缀深度 = 前导 `Succ` 层数（不要求以 `Zero` 收尾）。
-idxNatPrefixDepth : Value -> Int
-idxNatPrefixDepth v = idxNatPrefixGo 100000 v
-
-idxNatPrefixGo : Int -> Value -> Int
-idxNatPrefixGo fuel v =
-  if fuel <= 0 then
-    100000
-  else
-    case v of
-      VCon c args =>
-        if c == natSuccCtor then
-          case args of
-            [a] => 1 + idxNatPrefixGo (fuel - 1) a
-            _ => 0
-        else
-          0
-      VNeutral n =>
-        case n of
-          NGlobal c sp =>
-            if c == natSuccCtor then
-              case sp of
-                [a] => 1 + idxNatPrefixGo (fuel - 1) a
-                _ => 0
-            else
-              0
-          _ => 0
-      VApp f a => if idxIsNatSuccHead f then 1 + idxNatPrefixGo (fuel - 1) a else 0
-      VType _ => 0
-      VPi _ _ _ _ _ => 0
-      VLam _ _ _ => 0
-      VMeta _ _ => 0
-      VCase _ _ => 0
-      VProj _ _ _ _ _ => 0
-      VInt _ => 0
-      VNat _ => 0
-      VStr _ => 0
-      VBool _ => 0
-      VIf _ _ _ => 0
-      VFloat _ => 0
-
-idxIsNatSuccHead : Value -> Bool
-idxIsNatSuccHead (VCon c _) = c == natSuccCtor
-idxIsNatSuccHead (VNeutral n) =
-  case n of
-    NGlobal c _ => c == natSuccCtor
-    _ => False
-idxIsNatSuccHead _ = False
+export unifyIdxListDefault : Ec -> List (Int, Value) -> Int -> List Value -> List Value -> Check (List (Int, Value))
+unifyIdxListDefault ec acc depth xs ys = unifyIdxList ec acc depth idxFuelBase xs ys
 
 -- | 把 case 分支构造子的结果索引与 scrutinee 的索引一阶合一，返回精化表（level ↦ Value）。
 export unifyIdx : Ec -> List (Int, Value) -> Int -> Int -> Value -> Value -> Check (List (Int, Value))
@@ -385,7 +282,7 @@ branchVerdict ctx ec idxs ctor =
             if nonEmpty leftover then
               icInternal "case coverage: constructor telescope arity mismatch"
             else
-              case unifyIdxListSized ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) (map (\v => refineValue [] defaultFuel v) idxs) of
+              case unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) (map (\v => refineValue [] defaultFuel v) idxs) of
                 ErrC e => if e.diagCode == tcCode IndexFuel then OkC BranchOk else OkC BranchImpossibleIndex
                 OkC refs => OkC (branchAfterUnify ec branchCtx refs)
     )
@@ -498,7 +395,7 @@ allCtorsUnsatisfiable ec dd idxs depth = allCtorsUnsatisfiableGo ec (dtDataCtors
 export allCtorsUnsatisfiableGo : Ec -> List DtCtor -> List Value -> Int -> Bool
 allCtorsUnsatisfiableGo ec [] idxs depth = True
 allCtorsUnsatisfiableGo ec (ctor :: rest) idxs depth =
-  case unifyIdxListSized ec [] depth (ctorResultVals ctor depth) idxs of
+  case unifyIdxListDefault ec [] depth (ctorResultVals ctor depth) idxs of
     OkC _refs => False
     ErrC _e => allCtorsUnsatisfiableGo ec rest idxs depth
 
