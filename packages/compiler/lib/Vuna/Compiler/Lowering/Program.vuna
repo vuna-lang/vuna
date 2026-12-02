@@ -1497,7 +1497,7 @@ prepareProgram datas defs =
         allTypeNames = append typeNames familyTypeNames
       in Vuna.Compiler.Base.Common.bind
         (checkNoAxiomRuntime axiomNames runtime)
-        (\_ => Vuna.Compiler.Base.Common.bind (checkAllDefScopes defs) (\_ => Vuna.Compiler.Base.Common.bind (ensureUniqueOcamlNamesIn datas runtime) (\_ => Vuna.Compiler.Base.Common.bind (checkAllErasure allTypeNames runtime) (\_ => OkC runtime))))
+        (\_ => Vuna.Compiler.Base.Common.bind (checkAllDefScopes defs) (\_ => Vuna.Compiler.Base.Common.bind (ensureUniqueOcamlNamesIn datas runtime) (\_ => Vuna.Compiler.Base.Common.bind (checkAllErasure (HashMap.ofNames allTypeNames) runtime) (\_ => OkC runtime))))
 
 -- | 单元内运行时定义 → 分组（SCC 序）。
 --

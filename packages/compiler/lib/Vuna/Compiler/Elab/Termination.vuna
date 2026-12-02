@@ -382,12 +382,16 @@ posFactsFuelBound = 1024
 -- callers」；每轮全量扫描所有 defs 是 check 的最大热点。
 -- 耗尽时返回**部分** facts，必须带 `GaveUp`：部分事实只可能让证明失败，不能当完整结果。
 export computePosFactsWork : List String -> HashMap String (List (List Pat, Expr)) -> HashMap String (List String) -> Int -> List (String, Int) -> List String -> (List (String, Int), GiveUp)
+-- 名字集合只建一次：放进不动点循环里会每轮重建一遍 O(#定义) 的表。
 computePosFactsWork names defTbl rgT fuel facts work =
+  computePosFactsWorkTbl (HashMap.ofNames names) defTbl rgT fuel facts work
+
+computePosFactsWorkTbl : HashMap String Bool -> HashMap String (List (List Pat, Expr)) -> HashMap String (List String) -> Int -> List (String, Int) -> List String -> (List (String, Int), GiveUp)
+computePosFactsWorkTbl namesTbl defTbl rgT fuel facts work =
   if fuel <= 0 then
     (facts, GaveUp "正性事实不动点未收敛（上限 ${strFromInt posFactsFuelBound} 轮）")
   else
     let
-      namesTbl = HashMap.ofNames names
       scan = posScanNames namesTbl defTbl (posTblOf facts) work ([], [])
       fresh = posFilterTbl (firstOf scan) (posTblOf (secondOf scan))
       newFacts = posFilterTbl fresh (posTblOf facts)
@@ -395,7 +399,7 @@ computePosFactsWork names defTbl rgT fuel facts work =
       nextWork = dedup (concatMap (\n => adjOf n rgT) (map firstOf newFacts))
     in case nextWork of
       [] => (merged, NoGiveUp)
-      _ => computePosFactsWork names defTbl rgT (fuel - 1) merged nextWork
+      _ => computePosFactsWorkTbl namesTbl defTbl rgT (fuel - 1) merged nextWork
 
 -- 只报告 own 里定义的函数的终止性失败；其余（依赖包已在自己 check 里验过）只作为
 -- 分析上下文参与 SCT（跨包调用/投影/构造子关系需要它们的子句）。全量路径 own = 全部名字。
