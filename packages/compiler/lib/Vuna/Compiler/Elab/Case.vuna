@@ -317,6 +317,17 @@ firstColumnEnv (Succ fuel2) ec ctx ty =
 
 -- 第一列类型的全部构造子（显式参数个数）与其中**可达**的构造子名。
 -- 可达性唯一判据是 `branchReachable`（省略分支 / 写出分支同一实现）。
+-- 第一列（第一个显式参数）的类型是否是 canonical Nat；供函数 clause 的字面量
+-- 不穷尽诊断使用（所有字面量 clause 没有兜底时不可能覆盖 Nat）。
+export firstColumnIsNat : Ec -> Ctx -> Value -> Bool
+firstColumnIsNat ec ctx ty =
+  case firstColumnEnv (natFromInt 512) ec ctx ty of
+    Nothing => False
+    Just (_, colTy) =>
+      case forceVal ec colTy of
+        VNeutral (NGlobal g []) => g == natTypeName
+        _ => False
+
 export firstColumnCover : Ec -> Ctx -> Value -> Check (Maybe (List (String, Int), List String))
 firstColumnCover ec ctx ty =
   case firstColumnEnv (natFromInt 512) ec ctx ty of

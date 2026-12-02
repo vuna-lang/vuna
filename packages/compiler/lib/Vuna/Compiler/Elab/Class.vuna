@@ -6,6 +6,7 @@ import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
+import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
 import Vuna.Compiler.Core.Canonical
@@ -1751,7 +1752,17 @@ elabFunDefMulti globals ctx0 ec clauses expected sp =
               reachCheck = if needsReachOracle table clauses2 then obsCheck "vuna.elab.pats" (\_ => firstColumnCover ec1 ctx0 expected) else OkC Nothing
             in Vuna.Compiler.Base.Common.bind reachCheck (
                 \reach =>
-                  Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.pats" (\_ => multiToExprWith reach table clauses2)) (
+                  Vuna.Compiler.Base.Common.bind (
+                      obsCheck "vuna.elab.pats" (
+                          \_ =>
+                            if firstColumnIsNat ec1 ctx0 expected && allPIntFirstCol clauses2 then
+                              let
+                                missing = if firstPIntHasZero clauses2 then ctorDisplayName natSuccCtor else ctorDisplayName natZeroCtor
+                              in tcErr1 (firstPatSpan clauses2) (NotExhaustive missing) missing
+                            else
+                              multiToExprWith reach table clauses2
+                        )
+                    ) (
                       \bodyExpr =>
                         let
                           _ = log! "debug" "CHECKDEF"
