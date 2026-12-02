@@ -88,7 +88,7 @@
 就可能把旧二进制写的结果当成本二进制的。
 
 因此缓存键另有一层**二进制身份** `cache-tag`：`nix/build/packages.nix` 在构建
-`vuna-seed` / `vuna-compiler-ocaml` / `vuna-compiler-native` 后写入 `$out/cache-tag`（= 产物二进制的 sha256），
+`vuna-seed` / `vuna-ocaml-compiler` / `vuna-native-compiler` 后写入 `$out/cache-tag`（= 产物二进制的 sha256），
 产品安装时复制同一个文件。每个插件派生也把 stage 1 的 `cache-tag` / `build-id` 原样装到自己
 的 `$out/`：插件进程里的工具链读可执行文件旁的身份，必须与编译器插件一致。运行时读取顺序：
 `VUNA_CACHE_TAG`（排障/测试）→ `$out/cache-tag` → 回退 `build-id`（开发构建与旧安装）。

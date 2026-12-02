@@ -504,7 +504,7 @@ vuna dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh nix/checks/lib/eff-boundary.sh`、
 `sh nix/checks/lib/ir-boundary.sh`、`vuna dev suite test/suite.toml --only 90/steps_native/107_observability --only 90/steps_native/108_obs_cdp`、
-`checks.vuna-metrics`；`#line` 定稿后**一次** seed rotation（先 `nix build .#vuna-compiler-ocaml
+`checks.vuna-metrics`；`#line` 定稿后**一次** seed rotation（先 `nix build .#vuna-ocaml-compiler
 --out-link result-compiler`，再 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler`——轮换要
 固定的二进制，而 out-link 可能指向旧产物）。
 

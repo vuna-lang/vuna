@@ -27,7 +27,7 @@ let
       automationPlugins = [
         packages.vuna-toolchain
         packages.vuna-dev
-        packages.vuna-compiler-ocaml-with-native
+        packages.vuna-ocaml-compiler-with-native
         packages.vuna-target-wasm
       ];
       automation = {
@@ -47,7 +47,7 @@ let
 
       # 门禁分组覆盖（nix/checks/groups.nix）：分组引用必须存在，每个 check 至少进
       # 一个门禁分组，`.github/workflows/ci.yml` 的 group 输入必须是分组名；
-      # `vuna-seed` / `vuna-compiler-ocaml` 是构建产物，不要求分组。
+      # `vuna-seed` / `vuna-ocaml-compiler` 是构建产物，不要求分组。
       groups = import ../checks/groups.nix;
       groupNames = builtins.attrNames groups;
       prGates = import ../checks/pr-gates.nix;
@@ -136,8 +136,8 @@ let
       gateChecks = builtins.filter (
         n:
         !(builtins.elem n [
-          "vuna-seed"
-          "vuna-compiler-ocaml"
+          "vuna-ocaml-seed"
+          "vuna-ocaml-compiler"
         ])
       ) (builtins.attrNames checks);
       missing = builtins.filter (n: !(builtins.elem n checkRefs)) gateChecks;
@@ -181,7 +181,7 @@ let
 
         # default 是全量开发环境；ocaml 只含工具链，不依赖仓库源码。
         # 默认环境不带 vuna-seed：内部编译器一律通过 `VUNA_BASE` 找 base；
-        # 需要种子时显式 `nix shell .#vuna-seed`。
+        # 需要种子时显式 `nix shell .#vuna-ocaml-seed`。
         devShells = {
           default = pkgs.mkShell {
             packages = e2eTools;
@@ -207,7 +207,7 @@ let
             packages = ocamlTools ++ wasmTools;
             shellHook = ''
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vuna-seed；需要时用 nix shell .#vuna-seed）"
+                echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vuna-seed；需要时用 nix shell .#vuna-ocaml-seed）"
               fi
             '';
           };

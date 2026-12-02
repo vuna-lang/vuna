@@ -11,7 +11,7 @@
   tools,
   vuna-cli,
   vunaExecPath,
-  vuna-seed,
+  vuna-ocaml-seed,
   vuna-web-cli,
 }:
 let
@@ -31,7 +31,7 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNA_BASE="$repo/packages/base"
   export VUNA_OBS_PKG="$repo/packages/obs"
   export VUNA="${vuna-cli}/bin/vuna"
-  export VUNA_SEED="${vuna-seed}/bin/vuna-seed"
+  export VUNA_SEED="${vuna-ocaml-seed}/bin/vuna-seed"
   export VUNA_WEB_CLI="${vuna-web-cli}/bin/vuna-web-cli"
   export VUNA_WASM_RUNNER="''${VUNA_WASM_RUNNER:-$repo/wasm-host/run.mjs}"
   export VUNA_EXEC_PATH="${vunaExecPath}"

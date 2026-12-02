@@ -191,7 +191,7 @@ check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次�
 所以探针的判据必须带负对照（见下）。
 
 **负对照（gh#312）。** 探针要能证明自己抓得到漏标记。两个负对照都是在同一份源码上删一处、重建
-`nix build .#vuna-compiler-native-with-native --out-link result-neg`、跑完立即还原：
+`nix build .#vuna-native-compiler-with-native --out-link result-neg`、跑完立即还原：
 
 | 删除点 | 探针 | 读数 |
 | --- | --- | --- |
