@@ -1,0 +1,50 @@
+open Vuna_runtime
+type t_IrRtMachineSym = C_IrRtMachineSym_RtIrCpsPerform | C_IrRtMachineSym_RtIrCpsHandle | C_IrRtMachineSym_RtIrCpsSelf | C_IrRtMachineSym_RtIrMPerform | C_IrRtMachineSym_RtIrMHandle | C_IrRtMachineSym_RtIrMSelf | C_IrRtMachineSym_RtIrMApply | C_IrRtMachineSym_RtIrMRunEff | C_IrRtMachineSym_RtIrMRun | C_IrRtMachineSym_RtIrMDone
+and t_IrRtSym = C_IrRtSym_RtC of (Base_dRuntimeSym.t_IrRtContractSym) | C_IrRtSym_RtM of (t_IrRtMachineSym)
+
+# 18 "Vuna/Ir/Sym.vuna"
+let v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Ir_x36_46_x36_Sym_x36_46_x36_IrRtMachineSym = (B_dTrait_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrCpsPerform, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrCpsHandle, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrCpsSelf, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrMPerform, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrMHandle, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrMSelf, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrMApply, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrMRunEff, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrMRun, (B_dData_dList.C_List__x58__x58_ (C_IrRtMachineSym_RtIrMDone, B_dData_dList.C_List_Nil))))))))))))))))))))))
+
+# 38 "Vuna/Ir/Sym.vuna"
+let v_irRtContractSyms = ((B_dData_dList.v_map (fun _heta0 -> (C_IrRtSym_RtC (_heta0)))) Base_dRuntimeSym.v_irRtContractAllSyms)
+
+# 42 "Vuna/Ir/Sym.vuna"
+let v_irRtMachineSyms = ((B_dData_dList.v_map (fun _heta0 -> (C_IrRtSym_RtM (_heta0)))) (B_dTrait_dEnumerate.v_allValues v_Enumerate_uddd767253b78d120_uVuna_x36_46_x36_Ir_x36_46_x36_Sym_x36_46_x36_IrRtMachineSym))
+
+# 46 "Vuna/Ir/Sym.vuna"
+let v_irRtAllSyms = ((B_dData_dList.v_append v_irRtContractSyms) v_irRtMachineSyms)
+
+# 55 "Vuna/Ir/Sym.vuna"
+let v_irRtMachineSymText = (fun (mc0 : t_IrRtMachineSym) -> (match mc0 with
+  | C_IrRtMachineSym_RtIrMDone -> "@ir@m@done"
+  | C_IrRtMachineSym_RtIrMRun -> "@ir@m@run"
+  | C_IrRtMachineSym_RtIrMRunEff -> "@ir@m@runEff"
+  | C_IrRtMachineSym_RtIrMApply -> "@ir@m@apply"
+  | C_IrRtMachineSym_RtIrMSelf -> "@ir@m@self"
+  | C_IrRtMachineSym_RtIrMHandle -> "@ir@m@handle"
+  | C_IrRtMachineSym_RtIrMPerform -> "@ir@m@perform"
+  | C_IrRtMachineSym_RtIrCpsSelf -> "@ir@cps@self"
+  | C_IrRtMachineSym_RtIrCpsHandle -> "@ir@cps@handle"
+  | C_IrRtMachineSym_RtIrCpsPerform -> "@ir@cps@perform"
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 50 "Vuna/Ir/Sym.vuna"
+let v_irRtSymText = (fun (mc0 : t_IrRtSym) -> (match mc0 with
+  | C_IrRtSym_RtM (dtb__0) -> (v_irRtMachineSymText dtb__0)
+  | C_IrRtSym_RtC (dtb__1) -> (Base_dRuntimeSym.v_irRtContractSymText dtb__1)
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 68 "Vuna/Ir/Sym.vuna"
+let v_symTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) ((B_dData_dList.v_map (fun (s : t_IrRtSym) -> { B_dData_dPair.f_Pair_first = (v_irRtSymText s); B_dData_dPair.f_Pair_second = s })) v_irRtAllSyms)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) B_dData_dList.C_List_Nil))
+
+# 72 "Vuna/Ir/Sym.vuna"
+let v_irRtSymOfText = (fun (s : string) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_ue4b0f10b020a5e82_uString) B_dData_dString.v_Eq_u018fc178ff3df1b4_uString) s) v_symTbl))
+
+# 76 "Vuna/Ir/Sym.vuna"
+let v_irRtIsContractSym = (fun (mc0 : t_IrRtSym) -> (match mc0 with
+  | C_IrRtSym_RtM (dtb__2) -> false
+  | C_IrRtSym_RtC (dtb__3) -> true
+  | _ -> failwith "DT: impossible branch"
+))
