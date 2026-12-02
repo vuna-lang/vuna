@@ -1,7 +1,7 @@
 # vuna 原生测试 runner：`nix run .#vuna-run-tests`。
 #
 # 没有 shell 编排层：`vuna-dev suite --all` 按 test/suite.toml 的 driver 清单逐个调用
-# 各包独立 suite，共享同一个 VUNA_PKG_STATE。编译器固定为同一个 Nix 构建产物（stage 1），
+# 各包独立 suite，共享同一个 VUNA_PKG_STATE。编译器固定为同一个 seed 构建产物（stage 0），
 # 种子通过 VUNA_SEED 注入；case 的并行度由 runner 的 `--jobs auto` 探测全部可用核。
 #
 # 工具面是 CLI + `VUNA_EXEC_PATH` 上的插件目录（由 `nix/build/packages.nix` 组合），
