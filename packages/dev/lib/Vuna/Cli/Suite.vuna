@@ -14,7 +14,7 @@ import Vuna.Cli.Parse
 import Vuna.Compiler.Base.Common
 import Vuna.Test.Suite
 import Vuna.Test.Run
-import Base.Trait.Functor
+import Base.Class.Functor
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Args as EffArgs

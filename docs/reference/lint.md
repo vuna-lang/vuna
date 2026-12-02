@@ -126,7 +126,7 @@ token 的起点，模板字面量（`TTmpl`）的 span end 是字面量结束后
 
 `list-literal` 在 `walkExprGo` 的应用/变量位置与 dispatch 同趟检查（模板插值洞用
 `allow=False` 跳过）；类型位置（签名、axiom/extern、data kind/构造子、record 字段、
-trait 方法、instance 上下文/head/方法）仍由 `declFindings` 的 `walkTypeSyntax` 扫描。模板插值洞
+class 方法、instance 上下文/head/方法）仍由 `declFindings` 的 `walkTypeSyntax` 扫描。模板插值洞
 （`EInterp` 的 `IPHole`）跳过：lint 的顶层 token 列表不含洞内 token，`exprText` 无法
 可靠切片（已知边界，见 §6）。
 
@@ -323,7 +323,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   理由落在站点旁边，不再有单独的 allowlist 文件；新增构造子时抑制仍只作用于那一行，
   别的站点照常报。
 - **不做自动修复**：每个缺失分支应写什么体无法安全生成。
-- **结构遍历**：走 `Frontend.AstWalk`（`foldExpr` / `foldDecl`），因此覆盖 trait 参数 kind、
+- **结构遍历**：走 `Frontend.AstWalk`（`foldExpr` / `foldDecl`），因此覆盖 class 参数 kind、
   record update 字段与模板洞；族表来自 `FixityEnv.importedDeclsOf`（与 fixity 共用同一份
   已加载模块图，没有额外加载），同一文件单独 lint 与和别的文件一起 lint 结果一致。
 - **已知边界**：只覆盖 `case` 分支形态；函数多子句的反射兜底（`f _ = …`）尚未覆盖。

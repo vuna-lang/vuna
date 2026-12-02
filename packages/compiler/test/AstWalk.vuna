@@ -1,5 +1,5 @@
 -- `AstWalk` 是 AST 形状的唯一真源：子节点表必须覆盖全部构造子（含 EDo / EInterp /
--- ERecUpdate 字段 / trait 参数 kind），重写必须保留 NodeRef，作用域表必须区分
+-- ERecUpdate 字段 / class 参数 kind），重写必须保留 NodeRef，作用域表必须区分
 -- 「静态可下降」与「顺序 let / do 链」。
 --
 -- `Loader.Expand` 的下降全部交给 `AstWalk.mapExpr`：新增 `Expr` 构造子只需要在
@@ -35,7 +35,7 @@ results =
     Pair "children-do" doChildrenOk,
     Pair "children-interp" interpChildrenOk,
     Pair "fold-expr" foldExprOk,
-    Pair "fold-trait-kind" foldTraitKindOk,
+    Pair "fold-class-kind" foldClassKindOk,
     Pair "fold-nested-pat" foldNestedPatOk,
     Pair "map-preserves-id" mapPreservesIdOk,
     Pair "map-record-fields" mapRecordFieldsOk,
@@ -85,9 +85,9 @@ addExprName acc e =
     EDo _ _ => acc
     EInterp _ _ => acc
 
-foldTraitKindOk : Bool
-foldTraitKindOk =
-  foldDecl addExprName addPatName [] (DTrait "C" [TraitParam "f" (Just (EVar "K" ref))] [] [] ref)
+foldClassKindOk : Bool
+foldClassKindOk =
+  foldDecl addExprName addPatName [] (DClass "C" [ClassParam "f" (Just (EVar "K" ref))] [] [] ref)
     == ["K"]
 
 addPatName : List String -> Pat -> List String
@@ -344,7 +344,7 @@ declHead d =
       ]
     DRecord name _ fields derivings viaField lin _ =>
       ["record|${name}|${namesOf fieldNameOf fields}|${join "," derivings}|${viaField}|${lin}"]
-    DTrait name _ _ methods _ => ["trait|${name}|${namesOf methodNameOf methods}"]
+    DClass name _ _ methods _ => ["class|${name}|${namesOf methodNameOf methods}"]
     DSig name _ _ _ => ["sig|${name}"]
     DFun name _ _ _ => ["fun|${name}"]
     DAxiom name _ _ => ["axiom|${name}"]
@@ -364,8 +364,8 @@ ctorNameOf c = c.ctorName
 fieldNameOf : Field -> String
 fieldNameOf f = f.fieldName
 
-methodNameOf : TraitMethod -> String
-methodNameOf m = m.traitMethodName
+methodNameOf : ClassMethod -> String
+methodNameOf m = m.classMethodName
 
 styleText : DataStyle -> String
 styleText DataFull = "full"

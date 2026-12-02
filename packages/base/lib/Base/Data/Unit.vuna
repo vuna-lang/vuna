@@ -2,11 +2,11 @@
 module Base.Data.Unit where
 
 import Base.Data.Bool
-import Base.Trait.Eq
-import Base.Trait.Hashable
-import Base.Trait.Monoid
-import Base.Trait.Ord
-import Base.Trait.Show
+import Base.Class.Eq
+import Base.Class.Hashable
+import Base.Class.Monoid
+import Base.Class.Ord
+import Base.Class.Show
 
 -- | 单元素类型：唯一的值是 `MkUnit`，所有 `Unit` 值相等、顺序上互不小于对方，常作「无有意义返回值」的占位。
 export data Unit(..) : Type where

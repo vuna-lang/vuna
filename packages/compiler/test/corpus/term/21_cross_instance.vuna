@@ -2,10 +2,10 @@
 -- 分析按字典值把实例方法分组，`RunA` 的实例体调用 `RunB` 的字典，两者不同组。
 import Prelude
 
-trait RunA a where
+class RunA a where
   runA : a -> Int
 
-trait RunB a where
+class RunB a where
   runB : a -> Int
 
 data X : Type where

@@ -1,21 +1,21 @@
--- | `Float` primitive 类型的宿主模块（实例 + 字面量转换 trait + 转换 helper）。运行时表示是 OCaml IEEE-754 double（编译器内建，没有 data 声明）。本模块随 `Prelude` 自动导出：`FromFloat`、转换 helper 与 `Eq` / `Ord` / `Show Float` 实例都不需要显式 import（显式 import 仍允许）。代价是 Prelude 闭包包含本模块，所有程序生成的运行时都会带浮点 helper；`main` 不含浮点的纯程序在核心求值路径（`vuna test` 纯测试 / REPL）下不受影响，细节见 docs/reference/floats.md。
+-- | `Float` primitive 类型的宿主模块（实例 + 字面量转换 class + 转换 helper）。运行时表示是 OCaml IEEE-754 double（编译器内建，没有 data 声明）。本模块随 `Prelude` 自动导出：`FromFloat`、转换 helper 与 `Eq` / `Ord` / `Show Float` 实例都不需要显式 import（显式 import 仍允许）。代价是 Prelude 闭包包含本模块，所有程序生成的运行时都会带浮点 helper；`main` 不含浮点的纯程序在核心求值路径（`vuna test` 纯测试 / REPL）下不受影响，细节见 docs/reference/floats.md。
 module Base.Data.Float where
 
-import Base.Trait.Eq
+import Base.Class.Eq
 import Base.Data.Bool
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
-import Base.Trait.Neg
-import Base.Trait.Num
-import Base.Trait.Ord
+import Base.Class.Neg
+import Base.Class.Num
+import Base.Class.Ord
 import Base.Data.Pair
-import Base.Trait.Show
+import Base.Class.Show
 import Base.Data.String
 
 -- | 把 `Float` 字面量转换为 `a`：期望类型为 `a` 且存在本实例时，`1.5` 等价于
 -- `fromFloat 1.5`（与 `FromString` / `FromInt` 同一套 checking 位置降级规则）。
-export trait FromFloat a(..) where
+export class FromFloat a(..) where
   -- | 把 `Float` 转成 `a`。
   fromFloat : Float -> a
 

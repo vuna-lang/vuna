@@ -23,7 +23,7 @@ module Vuna.Obs.Summarize where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Trait.Ord as Ord
+import Base.Class.Ord as Ord
 import Base.Data.Pair as Pair
 import Base.Data.Sort as Sort
 import Base.Data.String as String

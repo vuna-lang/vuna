@@ -1,5 +1,5 @@
 -- 反例：do 模式绑定要求不可反驳模式；`Just x` 缺 `Nothing` 分支。
-trait Monad m where
+class Monad m where
   (>>=) : m a -> (a -> m b) -> m b
   pure : a -> m a
 

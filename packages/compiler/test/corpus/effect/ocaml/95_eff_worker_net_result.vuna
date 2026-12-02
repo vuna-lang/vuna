@@ -7,7 +7,7 @@ import Base.Effect.Console as EffConsole
 import Base.Effect.Core
 import Base.Effect.Exit as EffExit
 import Base.Effect.Net as EffNet
-import Base.Trait.Monad
+import Base.Class.Monad
 import Base.Thread as Thread
 
 listenPort : Eff [NetOp] Int

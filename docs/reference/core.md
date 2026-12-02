@@ -128,7 +128,7 @@ data Term where
   擦除仍只看 `Rig0`（0 与 1 都产生运行时字段，1 额外受恰好一次检查）；
   `Elab.Usage` 在精化后做整程序用量检查，不改变擦除判据。
 - 精化器产出的项，其 lambda 链元数必须与该类型的 Pi 链逐 binder 对齐，`Rig0` 位置两侧
-  都跳过；trait 投影 / 方法调用共用同一份 rigs（`methodArgRigsOf` / `methodArgLams`）。
+  都跳过；class 投影 / 方法调用共用同一份 rigs（`methodArgRigsOf` / `methodArgLams`）。
 - 擦除检查在 `check` 与 `compile` 都跑：运行时位置引用被擦除绑定 / 类型级定义 / `TPi`
   报错。类型族（结果以 `Type` 收尾的 Pi 链）整体擦除；`axiom` 强制进类型级分区，运行时
   使用报 `CG_AxiomAtRuntime`。
@@ -194,7 +194,7 @@ Track A 第一步（Core → IR → OCaml）之后这些不变量分两层：**�
 | 层 | 入口 |
 | --- | --- |
 | Core | `Core.Eval.eval` / `force` / `normalize` / `quote`；`Core.Conv.conv` / `solveMeta` |
-| Elab | `Elab.Driver.elabProgramFull` / `goalsOfProgram`；`Elab.Term.inferE` / `checkE`；`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Trait` / `Elab.Termination` |
+| Elab | `Elab.Driver.elabProgramFull` / `goalsOfProgram`；`Elab.Term.inferE` / `checkE`；`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
 | IR | `Lowering.Program.lowerTerm` / `lowerUnitOf` / `lowerProgramOf`；`Ir.Model`（数据）/ `Ir.Analysis`（SCC）/ `Ir.Validate`（校验） |
 | 后端 | `Lowering.Program.checkProgramOf`（程序级检查）；`Target.Ocaml.Assembly.genUnitParts` / `checkUnitParts`；`Target.Ocaml.Term.genIr` / `genEntryHook`；`Driver.SplitGen.generateDtSplitProgram`；`Lowering.Checks.*`；`Driver.Target.compileBackend`（native / wasm） |
 

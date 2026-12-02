@@ -560,7 +560,7 @@ dtEvalExprWithIfaces ctx program exprSource ifaces =
 --   1. 解析 defSource 得到每个 target 的参数元数（多 clause 取首子句）；
 --   2. 用 `newMeta` 为每个 target 造「域元变量 + 结果元变量」的匿名 Pi telescope，
 --      作为 `elabProgramFullWith` 的起始 globals；
---   3. 复用整程序精化路径检查定义体（模式 / trait / 终止性规则与普通定义一致）；
+--   3. 复用整程序精化路径检查定义体（模式 / class / 终止性规则与普通定义一致）；
 --   4. 类型里残余的未解元变量是定义边界上的自由类型变量，泛化成隐式 `{tN : Type}`
 --      （按最大应用元数给 `Type -> … -> Type`），再用 `showTypeSig` 渲染。
 -- 推断结果由 REPL 写回源码后**再检查一遍**；失败回滚，不污染会话。
@@ -1590,7 +1590,7 @@ export addUnusedWarns : PackageContext -> Check (List Diagnostic, CheckedPackage
 addUnusedWarns ctx r = Vuna.Compiler.Base.Common.bind r (\p => OkC (addUnusedWarnsPair ctx p))
 
 -- 恢复式检查（仅入口文件）：单遍精化，定义体/实例体的错误逐条收集（失败定义回滚后
--- 跳过），不再重跑整程序。签名 / data / trait / 实例头阶段的错误仍是硬错误。
+-- 跳过），不再重跑整程序。签名 / data / class / 实例头阶段的错误仍是硬错误。
 -- 成功路径仍由 `dtCheck` 负责（含 codegen）；本函数只在首次失败时使用。
 -- | 诊断/告警实现：dtCheckRecovering（详见 diagnostics.md）。
 export dtCheckRecovering : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List Diagnostic))

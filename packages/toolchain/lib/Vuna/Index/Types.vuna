@@ -33,13 +33,13 @@ export record Sym(..) where
   symModule : String
   -- | 符号名，不含模块前缀（全名见 `symFullName`）。
   symName : String
-  -- | 符号种类：`data` / `ctor` / `record` / `field` / `trait` / `method` / `axiom` /
+  -- | 符号种类：`data` / `ctor` / `record` / `field` / `class` / `method` / `axiom` /
   -- `extern` / `fun`。
   symKind : String
-  -- | 供显示的一行签名：`fun` 为「名字 : 签名」，`data` / `record` / `trait` 为声明头。
+  -- | 供显示的一行签名：`fun` 为「名字 : 签名」，`data` / `record` / `class` 为声明头。
   symSig : String
   -- | `Vuna.Sig.renderType` 的可回读类型文本（函数、构造子、字段、方法、axiom、extern）；
-  -- data / record / trait 为空串。`vuna search --type` 用它建类型表。
+  -- data / record / class 为空串。`vuna search --type` 用它建类型表。
   symType : String
   -- | 符号 docstring；没有时为空串。
   symDoc : String

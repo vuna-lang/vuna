@@ -1,5 +1,5 @@
 -- do 语句以表达式开头（括号表达式 / 应用 / λ / if）时按表达式解析，不要求模式绑定。
-trait Monad m where
+class Monad m where
   (>>=) : m a -> (a -> m b) -> m b
   pure : a -> m a
 

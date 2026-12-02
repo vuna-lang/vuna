@@ -10,7 +10,7 @@ module Vuna.Ir.Sym where
 
 import Base.Container.HashMap
 import Base.Data.List as List
-import Base.Trait.Enumerate
+import Base.Class.Enumerate
 import Vuna.Compiler.Base.RuntimeSym
 export module Vuna.Compiler.Base.RuntimeSym
 

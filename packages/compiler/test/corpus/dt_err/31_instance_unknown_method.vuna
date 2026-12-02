@@ -1,5 +1,5 @@
--- 实例里出现 trait 没声明的方法 ⇒ 硬错误。
-trait Pretty a where
+-- 实例里出现 class 没声明的方法 ⇒ 硬错误。
+class Pretty a where
   pretty : a -> String
 
 data Color : Type where

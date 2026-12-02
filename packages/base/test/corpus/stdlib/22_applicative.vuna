@@ -1,6 +1,6 @@
 -- Applicative 的 pure / liftA2 / ap。
-import Base.Trait.Monad as Monad
-import Base.Trait.Eq as Eq
+import Base.Class.Monad as Monad
+import Base.Class.Eq as Eq
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe

@@ -238,7 +238,7 @@ elabDataHead globals ec ds =
         DExtern _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
         DSig _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
         DFun _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
-        DTrait _ _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DClass _ _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
         DInstance _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
 
 export elabDataHeadsRound : List (Decl, Span) -> List (String, Term) -> Ec -> List DataHead -> List (Decl, Span) -> (List DataHead, List (String, Term), Ec, List (Decl, Span))
@@ -387,7 +387,7 @@ elabDataBodies decls heads globals ec acc records =
             DExtern _ _ _ _ => elabDataBodies rest heads globals ec acc records
             DSig _ _ _ _ => elabDataBodies rest heads globals ec acc records
             DFun _ _ _ _ => elabDataBodies rest heads globals ec acc records
-            DTrait _ _ _ _ _ => elabDataBodies rest heads globals ec acc records
+            DClass _ _ _ _ _ => elabDataBodies rest heads globals ec acc records
             DInstance _ _ _ _ => elabDataBodies rest heads globals ec acc records
 
 -- canonical 族（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`）只能以固定的
@@ -427,7 +427,7 @@ checkViaDataDeclsGo ((d, sp) :: rest) datas fams info =
     DExtern _ _ _ _ => checkViaDataDeclsGo rest datas fams info
     DSig _ _ _ _ => checkViaDataDeclsGo rest datas fams info
     DFun _ _ _ _ => checkViaDataDeclsGo rest datas fams info
-    DTrait _ _ _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DClass _ _ _ _ _ => checkViaDataDeclsGo rest datas fams info
     DInstance _ _ _ _ => checkViaDataDeclsGo rest datas fams info
 
 -- | `deriving via field` 只属于 `newtype`；形状由 `viaShapeOkWith` 判定。

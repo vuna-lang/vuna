@@ -33,7 +33,7 @@ read packages/compiler/lib/Vuna/Compiler/Elab/Driver.vuna
   （内部类型根本不出现在跨模块签名里）。
 - 反复查询的成本会超过一次读取：650 行文件用 20 次 `map find` 拼出的信息还不如通读。
 
-**唯一例外**：超长文件（`Elab/Trait.vuna`、`Elab/Term/Impl.vuna` 等）可先 `map find` 拿行号，再
+**唯一例外**：超长文件（`Elab/Class.vuna`、`Elab/Term/Impl.vuna` 等）可先 `map find` 拿行号，再
 `read --offset/--limit` 读那一段。但**改动涉及的函数体必须完整读到**。
 
 ## 维度 B：不改、只引用 → `vuna map` / `vuna api`

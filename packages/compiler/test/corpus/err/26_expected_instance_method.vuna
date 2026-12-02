@@ -1,4 +1,4 @@
-trait T a where
+class T a where
   m : a
 
 data X : Type where

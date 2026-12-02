@@ -152,7 +152,7 @@ allocNamed name st = (NormState (normNext st + 1) ((name, normNext st) :: normEn
 bindVar : String -> Int -> NormState -> NormState
 bindVar name id st = NormState (normNext st) ((name, id) :: normEnv st)
 
--- | 类型名表：裸类型名到 `模块.裸名` 的映射。只收录在 data / record / trait 符号中
+-- | 类型名表：裸类型名到 `模块.裸名` 的映射。只收录在 data / record / class 符号中
 -- **恰好出现一次**的裸名，避免同名歧义把签名里的名字映射错。
 export typeNameMap : Index -> List (String, String)
 typeNameMap index =
@@ -161,9 +161,9 @@ typeNameMap index =
     entries = map (\s => (symName s, "${symModule s}.${symName s}")) types
   in filter (\p => countShort (firstOf p) entries == 1) entries
 
--- | 内部：索引符号是否为类型声明（`data` / `record` / `trait`）。
+-- | 内部：索引符号是否为类型声明（`data` / `record` / `class`）。
 isTypeSym : Sym -> Bool
-isTypeSym s = symKind s == "data" || symKind s == "record" || symKind s == "trait"
+isTypeSym s = symKind s == "data" || symKind s == "record" || symKind s == "class"
 
 -- | 内部：条目表里裸名为 `name` 的条数。
 countShort : String -> List (String, String) -> Int

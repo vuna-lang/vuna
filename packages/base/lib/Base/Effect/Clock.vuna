@@ -5,7 +5,7 @@ module Base.Effect.Clock where
 
 import Base.Effect.Core
 import Base.Effect.Host
-import Base.Trait.Monad
+import Base.Class.Monad
 
 -- | clock 操作：`Now`（微秒时间戳）与 `SleepMicros`（睡眠微秒数）。
 export data ClockOp(..) : Type -> Type where

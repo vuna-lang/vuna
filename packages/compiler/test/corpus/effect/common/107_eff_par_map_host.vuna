@@ -5,7 +5,7 @@ import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Base.Effect.Args as EffArgs
 import Base.Effect.Core
-import Base.Trait.Monad
+import Base.Class.Monad
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

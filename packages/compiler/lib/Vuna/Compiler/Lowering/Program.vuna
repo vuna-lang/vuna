@@ -400,7 +400,7 @@ bindersOfParamsHint env outer hints id (p :: rest) =
   in (b :: firstOf tail, secondOf tail)
 
 -- ---------------------------------------------------------------
--- 已知字典的 trait 投影内联（Eff 的 thunk builder）
+-- 已知字典的 class 投影内联（Eff 的 thunk builder）
 -- ---------------------------------------------------------------
 -- `Monad.>>=` / `Applicative.pure` 等投影在 lowering 里是 `TApp (TGlobal p) dict …`：
 -- 字典 `dict` 是程序级的 `TGlobal`，体是 `\tele => \ctx => TCon MkDict fields`。

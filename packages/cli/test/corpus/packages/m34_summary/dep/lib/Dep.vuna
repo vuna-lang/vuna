@@ -3,7 +3,7 @@ module Dep where
 -- 接口摘要夹具（依赖包侧）：跨包类 / 实例 / 构造子 / 定义体。
 -- 依赖包的摘要必须足以让根包解析 `Painted`（类 + 实例）、`Box`/`MkBox`（族 + 构造子）
 -- 与 `unbox`（delta 展开来源）。
-import Base.Trait.Eq as Eq
+import Base.Class.Eq as Eq
 
 export data Box(..) : Type -> Type where
   MkBox : {a : Type} -> a -> Box a
@@ -11,7 +11,7 @@ export data Box(..) : Type -> Type where
 export unbox : {a : Type} -> Box a -> a
 unbox (MkBox x) = x
 
-export trait Painted a(..) where
+export class Painted a(..) where
   paint : a -> String
 
 export data Color(..) : Type where

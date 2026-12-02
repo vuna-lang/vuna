@@ -1,5 +1,5 @@
 -- `>>=` 与 `>>` 是 do 的派生（bind / bind+ignore）。
-trait Monad m where
+class Monad m where
   (>>=) : m a -> (a -> m b) -> m b
   pure : a -> m a
 

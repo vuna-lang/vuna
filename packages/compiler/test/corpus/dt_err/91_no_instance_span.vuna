@@ -6,7 +6,7 @@ import Prelude
 data B : Type where
   MkB : B
 
-trait Name a where
+class Name a where
   nameOf : a -> String
 
 instance Name Int where

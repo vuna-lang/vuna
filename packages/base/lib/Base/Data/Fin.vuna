@@ -9,9 +9,9 @@ module Base.Data.Fin where
 import Base.Data.Nat
 import Base.Data.Maybe
 import Base.Data.Int
-import Base.Trait.Convert
-import Base.Trait.Functor
-import Base.Trait.Ord
+import Base.Class.Convert
+import Base.Class.Functor
+import Base.Class.Ord
 
 -- | 小于 `n` 的下标：`Fin Zero` 没有构造子（空归纳族），`Fin (Succ n)` 由 `FZero` / `FSucc` 逐个生成。
 export data Fin(..) : Nat -> Type where

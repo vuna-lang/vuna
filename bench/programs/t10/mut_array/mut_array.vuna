@@ -3,7 +3,7 @@
 import Base.Effect.Core
 import Base.Effect.Mut
 import Base.Container.MutArray as MutArray
-import Base.Trait.Monad
+import Base.Class.Monad
 
 fill : {r : Row} -> {w : Member MutOp r} -> MutArray Int -> Int -> Int -> Eff r Unit
 fill a k n =

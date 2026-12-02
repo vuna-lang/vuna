@@ -184,11 +184,11 @@ renderDeclBody mods env at (DRecord name params fields derivings viaField lin sp
     derivDocs = renderDerivings viaField derivings
     bodyDocs = fieldDocs
   in appendDoc (bodyBlock header bodyDocs) (derivingBlock derivDocs)
-renderDeclBody mods env at (DTrait name params supers methods sp) =
+renderDeclBody mods env at (DClass name params supers methods sp) =
   let
     members = membersSuffix (lookupMembersText name mods.fdmMembers)
     header =
-      "${lookupText name mods.fdmPrefix}trait ${renderInstanceCtx env at supers}${name}${joinSpace (map (traitParamText env at) params)}${members} where"
+      "${lookupText name mods.fdmPrefix}class ${renderInstanceCtx env at supers}${name}${joinSpace (map (classParamText env at) params)}${members} where"
     methodDocs = map (renderMethodSig env at) methods
   in if isNilList methodDocs then
     text header
@@ -234,18 +234,18 @@ renderRecordField : List FixityDecl -> FmtCtx -> Field -> Doc
 renderRecordField env at f =
   attachAt at f.fieldRef (text "${fieldName f} : ${renderTypeExpr env at (fieldType f)}")
 
--- | 内部：trait 参数文本（无 kind 时只写名字，有 kind 时 `(a : K)`）。
-traitParamText : List FixityDecl -> FmtCtx -> TraitParam -> String
-traitParamText env at (TraitParam n Nothing) = n
-traitParamText env at (TraitParam n (Just k)) = "(${n} : ${renderTypeExpr env at k})"
+-- | 内部：class 参数文本（无 kind 时只写名字，有 kind 时 `(a : K)`）。
+classParamText : List FixityDecl -> FmtCtx -> ClassParam -> String
+classParamText env at (ClassParam n Nothing) = n
+classParamText env at (ClassParam n (Just k)) = "(${n} : ${renderTypeExpr env at k})"
 
--- | 内部：trait 方法签名行 `name : Ty`（缩进 2）并贴上其注释。
-renderMethodSig : List FixityDecl -> FmtCtx -> TraitMethod -> Doc
+-- | 内部：class 方法签名行 `name : Ty`（缩进 2）并贴上其注释。
+renderMethodSig : List FixityDecl -> FmtCtx -> ClassMethod -> Doc
 renderMethodSig env at m =
   attachAt
     at
-    m.traitMethodRef
-    (text "${declNameText (traitMethodName m)} : ${renderTypeExpr env at m.traitMethodType}")
+    m.classMethodRef
+    (text "${declNameText (classMethodName m)} : ${renderTypeExpr env at m.classMethodType}")
 
 -- | 内部：实例上下文 `C a, C b => `（空上下文输出空串）。
 renderInstanceCtx : List FixityDecl -> FmtCtx -> List Expr -> String

@@ -43,7 +43,7 @@ out-contains: 隐式参数
 out-contains: {t0 : Type}
 out-contains: id : t0 -> t0
 out-contains: id : t0 -> t0
-out-contains: + : {a : Type} -> (Dict_Base.Trait.Num.Num a) -> a -> a -> a
+out-contains: + : {a : Type} -> (Dict_Base.Class.Num.Num a) -> a -> a -> a
 out-contains: do 派生
 out-contains: 可选值
 run: printf ':typeinfo\n:q\n' | "$VUNA" repl 2>&1

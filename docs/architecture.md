@@ -36,7 +36,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 ├─ Loader/      Modules Resolve Flatten Expand Fixity Addr Fingerprint Layers
 │                             模块图 / 名字解析 / flatten / fixity / 地址与身份 / 层约束
 ├─ Core/        Term Eval Conv Canonical      Core TT / NbE / 定义性相等 / 规范编码
-├─ Elab/        Sig Types Meta MetaSpans Case Dict Term{,.Impl,.Support} Data Trait
+├─ Elab/        Sig Types Meta MetaSpans Case Dict Term{,.Impl,.Support} Data Class
 │               InstName InstCoherence Driver Termination{,.ElabInput,.Measure,.Walk,.Scc}
 │               Prelude Match Records Derive Coverage Representation Usage Canonical   双向精化
 ├─ Lowering/    Program Env Ty Entry Erased Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
@@ -75,7 +75,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 `Target.Ocaml.Assembly`、`Elab.*`）；`Ir` 的校验入口在 `Ir.Validate`。数据定义只在叶子
 （`Core.Term`、`Elab.Types` 等）。目标每模块 ≤~800 行；实际超标的集中在
 `Frontend/Parser.vuna`（2.6k）、`Driver/Compile.vuna`（2.7k）、`Driver/Dt.vuna`（2.2k）、
-`Elab/Trait.vuna`（1.7k）、`Elab/Term/Impl.vuna`（3.8k）。
+`Elab/Class.vuna`（1.7k）、`Elab/Term/Impl.vuna`（3.8k）。
 `packages/compiler/` 的入口闭包是 seed 唯一来源（`packages/compiler/app/Main.vuna` 的 import 闭包，跨 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml`；数量以 `seed-ocaml/` 与
 `nix/seed/files.txt` 与 `nix/seed/rotation.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-native` / `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
 
@@ -131,7 +131,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 
 **模板字符串**：lexer 产出 `TTmpl`（洞内 token 原位保留），parser 组成 `EInterp`；`"""` 写法
 记在 `Frontend.Cst.surfaceInterps`，AST 只保留语义分段。`Loader.Resolve` 在名字解析后
-**降级**成 `Base.Trait.Interp.interp` 调用 + `++` 链（纯语法糖，Elab/codegen 看不到模板）。
+**降级**成 `Base.Class.Interp.interp` 调用 + `++` 链（纯语法糖，Elab/codegen 看不到模板）。
 fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 [templates.md](reference/templates.md)。
 
@@ -145,8 +145,8 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 
 **相等 / 实例 / 证明**：`==` / 比较是证据驱动的（Int/String 内建或 `Eq` / `Ord` 字典，
 无泛型兜底）；约束实例与参数化 `deriving` 可用，命名实例不存在；隐式值参数 `{x : a}` 与
-构造子 η 展开在 `Elab.Meta`；`DtDef` 带来源 span。trait / 实例语义见
-[records-traits.md](reference/records-traits.md)。
+构造子 η 展开在 `Elab.Meta`；`DtDef` 带来源 span。class / 实例语义见
+[records-classes.md](reference/records-classes.md)。
 
 **内建语义单一真源**：`Vuna.Compiler.Base.Intrinsics` 是运行时符号 / 签名 / arity / 归约 /
 可见性的唯一真源；每个内建直接用闭合的 `intrinsicSym : IrRtContractSym`

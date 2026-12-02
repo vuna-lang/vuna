@@ -3,7 +3,7 @@
 import Base.Effect.Core
 import Base.Effect.Mut
 import Base.Container.MutDynArray as MutDynArray
-import Base.Trait.Monad
+import Base.Class.Monad
 
 pushAll : {r : Row} -> {w : Member MutOp r} -> MutDynArray Int -> Int -> Int -> Eff r Unit
 pushAll xs k n =

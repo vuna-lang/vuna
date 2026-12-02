@@ -1,5 +1,5 @@
 -- stdlib：do 在 List monad 上（bind = concatMap，pure = 单元素）。
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Data.List as List
 import Base.Data.Pair as Pair
 

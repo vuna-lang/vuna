@@ -193,9 +193,9 @@ CLI 统一使用 0 / 1 / 2 三档：
 | `TC_CannotSolveHigherOrder` | 精化 | 非 Miller pattern 的元变量应用 |
 | `TC_NoInstanceFound` | 精化 | 接口字典找不到实例 |
 | `TC_AmbiguousInstance` | 精化 | 多个实例头部都能统一；效应行上同一行里重复 `Named "a" Op` 也报这一条，候选文本显示条目实例名（默认名省略、显式名写 `Op@name`） |
-| `TC_UnknownInterface` | 精化 | instance 头 / 签名约束头能解析成名字但不是已声明接口 |
+| `TC_UnknownClass` | 精化 | instance 头 / 签名约束头能解析成名字但不是已声明接口 |
 | `TC_InstanceHeadNotApp` | 精化 | instance 头形态不合法 |
-| `TC_ConstraintNotDict` | 精化 | 约束项不是 trait 应用或参数个数不符 |
+| `TC_ConstraintNotDict` | 精化 | 约束项不是 class 应用或参数个数不符 |
 | `TC_InstanceMissingMethod` | 精化 | 实例漏实现方法 |
 | `TC_CannotProveTermination` | 终止性 | 递归调用没有结构下降（`fields.call` 附被测位置与关系原因） |
 | `TC_NotExhaustive` | 覆盖性 | 漏写可达分支 |
@@ -275,7 +275,7 @@ REPL（`vuna repl [FILE|DIR|MODULE]`，实现入口 `Vuna.Repl.runRepl`；行编
 
 **定义体验**：`x = 1 + 1` / `f y = x + y` 可直接输入，缺签名时 REPL 调
 `Interp.inferDefTypes` 自动推断（编译器元变量 telescope + 定义边界泛化），写回后
-`checkProgram` 复查，失败回滚并提示手写签名。带模式匹配（`f 0 = …`）、trait 约束
+`checkProgram` 复查，失败回滚并提示手写签名。带模式匹配（`f 0 = …`）、class 约束
 （`x == x`）、高阶参数的定义需要显式签名（消息里给提示）；宇宙级定义同样不需要先写
 签名，`u = Type 1` 自动推断为 `u : Type 2`。同名 `DFun` 再次输入即重定义
 （文本替换语义：后续定义重新绑定到新定义，不是 shadowing）。

@@ -5,7 +5,7 @@
 -- 解析，只保留解析到同一 binder 的位置，因此遮蔽与作用域顺序跟 hover/definition 同源；覆盖函数
 -- 参数、λ、`let`/`where`、`case`、`do`、`as` 模式与记录模式字段 binder，只在当前文档内生效。
 --
--- 顶层符号：当前缓冲的 AST 声明（DSig / DFun / data / record / trait / ctor / field / method /
+-- 顶层符号：当前缓冲的 AST 声明（DSig / DFun / data / record / class / ctor / field / method /
 -- axiom / extern）给出声明位置与导出列表位置；表达式与模式侧扫 `EVar`、`PCon`、`PRecord`、
 -- `EField`（限定名前缀 `Dep.name`）与记录字段标签，并用 `localBindingAtSf` 过滤局部遮蔽位置，
 -- 避免把同名局部变量的使用误改。
@@ -258,8 +258,8 @@ declKindOfName name (DData n params kind ctors derivings viaField dataKind style
   if n == name then Just "data" else if anyCtorNamed name ctors then Just "ctor" else Nothing
 declKindOfName name (DRecord n params fields derivings viaField lin sp) =
   if n == name then Just "record" else if anyFieldNamed name fields then Just "field" else Nothing
-declKindOfName name (DTrait n params supers methods sp) =
-  if n == name then Just "trait" else if anyMethodNamed name methods then Just "method" else Nothing
+declKindOfName name (DClass n params supers methods sp) =
+  if n == name then Just "class" else if anyMethodNamed name methods then Just "method" else Nothing
 declKindOfName name (DSig n ctx ty sp) = if n == name then Just "fun" else Nothing
 declKindOfName name (DFun n pats body sp) = if n == name then Just "fun" else Nothing
 declKindOfName name (DAxiom n ty sp) = if n == name then Just "axiom" else Nothing
@@ -274,9 +274,9 @@ anyCtorNamed name ctors = anyTrue (map (\c => ctorName c == name) ctors)
 anyFieldNamed : String -> List Field -> Bool
 anyFieldNamed name fields = anyTrue (map (\f => fieldName f == name) fields)
 
--- | 内部：trait 方法列表里是否有该名字。
-anyMethodNamed : String -> List TraitMethod -> Bool
-anyMethodNamed name methods = anyTrue (map (\m => traitMethodName m == name) methods)
+-- | 内部：class 方法列表里是否有该名字。
+anyMethodNamed : String -> List ClassMethod -> Bool
+anyMethodNamed name methods = anyTrue (map (\m => classMethodName m == name) methods)
 
 -- | 内部：取目标模块的源码——目标在当前缓冲里就直接用 buffer，否则读磁盘该模块并解析；
 -- 模块无路径 / 文件不存在 / 解析失败时 `Nothing`。
@@ -361,11 +361,11 @@ fieldPositions lines kind name f =
   else
     []
 
--- | 内部：trait 方法的声明位置（种类与名字都匹配时）。
-methodPositions : List String -> String -> String -> TraitMethod -> List (Int, Int)
+-- | 内部：class 方法的声明位置（种类与名字都匹配时）。
+methodPositions : List String -> String -> String -> ClassMethod -> List (Int, Int)
 methodPositions lines kind name m =
-  if kindMatches kind "method" && traitMethodName m == name then
-    firstInSpanOf lines (traitMethodSpan m) name
+  if kindMatches kind "method" && classMethodName m == name then
+    firstInSpanOf lines (classMethodSpan m) name
   else
     []
 
@@ -379,9 +379,9 @@ declPositions lines kind name (DRecord n params fields derivings viaField lin sp
   append
     (if kindMatches kind "record" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else [])
     (concatMap (fieldPositions lines kind name) fields)
-declPositions lines kind name (DTrait n params supers methods sp) =
+declPositions lines kind name (DClass n params supers methods sp) =
   append
-    (if kindMatches kind "trait" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else [])
+    (if kindMatches kind "class" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else [])
     (concatMap (methodPositions lines kind name) methods)
 declPositions lines kind name (DSig n ctx ty sp) =
   if kindMatches kind "fun" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else []
@@ -400,7 +400,7 @@ exportableKind kind =
     == ""
     || kind
     == "fun"
-    || kind == "data" || kind == "record" || kind == "trait" || kind == "axiom" || kind == "extern"
+    || kind == "data" || kind == "record" || kind == "class" || kind == "axiom" || kind == "extern"
 
 -- | 内部：导出列表（`module M (name)` / `module M (Type(..))`）里目标名字的位置。
 exportPositions : List String -> String -> String -> List ExportItem -> List (Int, Int)
@@ -454,7 +454,7 @@ useFieldKind ctx = ctx.ucKind == "field"
 usesInDecls : Int -> UseCtx -> List Decl -> List (Int, Int)
 usesInDecls fuel ctx decls = if fuel <= 0 then [] else concatMap (usesInDecl (fuel - 1) ctx) decls
 
--- | 内部：一条声明里的使用位置——值 / 签名 / 构造子 / 字段 / trait 方法 / 实例 / axiom / extern。
+-- | 内部：一条声明里的使用位置——值 / 签名 / 构造子 / 字段 / class 方法 / 实例 / axiom / extern。
 usesInDecl : Int -> UseCtx -> Decl -> List (Int, Int)
 usesInDecl fuel ctx d =
   if fuel <= 0 then
@@ -465,7 +465,7 @@ usesInDecl fuel ctx d =
       DSig _n _c ty _sp => usesInExpr (fuel - 1) ctx ty
       DData _n _params _kind ctors _derivings _viaField _dataKind _style _lin _sp => concatMap (ctorUses (fuel - 1) ctx) ctors
       DRecord _n _params fields _derivings _viaField _lin _sp => concatMap (fieldUses (fuel - 1) ctx) fields
-      DTrait _n _params supers methods _sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) supers) (concatMap (methodUses (fuel - 1) ctx) methods)
+      DClass _n _params supers methods _sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) supers) (concatMap (methodUses (fuel - 1) ctx) methods)
       DInstance _ctxE head methods _sp => append (usesInExpr (fuel - 1) ctx head) (usesInDecls (fuel - 1) ctx methods)
       DAxiom _n ty _sp => usesInExpr (fuel - 1) ctx ty
       DExtern _n _cName ty _sp => usesInExpr (fuel - 1) ctx ty
@@ -478,14 +478,14 @@ ctorUses fuel ctx c = if fuel <= 0 then [] else usesInExpr (fuel - 1) ctx (ctorT
 fieldUses : Int -> UseCtx -> Field -> List (Int, Int)
 fieldUses fuel ctx f = if fuel <= 0 then [] else usesInExpr (fuel - 1) ctx (fieldType f)
 
--- | 内部：trait 方法签名里的使用位置。
-methodUses : Int -> UseCtx -> TraitMethod -> List (Int, Int)
+-- | 内部：class 方法签名里的使用位置。
+methodUses : Int -> UseCtx -> ClassMethod -> List (Int, Int)
 methodUses fuel ctx m =
   if fuel <= 0 then
     []
   else
     case m of
-      TraitMethod _name ty _sp => usesInExpr (fuel - 1) ctx ty
+      ClassMethod _name ty _sp => usesInExpr (fuel - 1) ctx ty
 
 -- | 内部：字符串插值里的使用位置（`IPText` 不产位置）。
 interpUses : Int -> UseCtx -> InterpPart -> List (Int, Int)
@@ -808,7 +808,7 @@ reservedNames =
     "import",
     "data",
     "record",
-    "trait",
+    "class",
     "instance",
     "where",
     "deriving",

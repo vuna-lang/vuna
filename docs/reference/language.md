@@ -1,8 +1,8 @@
 # 语言参考：core-v0（语法与模块系统）
 
 本文是 vuna 语言 core-v0 的**语义**与模块系统参考。类型规则（宇宙、索引族、依赖匹配、相等、
-擦除）见 [type-system.md](type-system.md)；记录 / trait / `do` 见
-[records-traits.md](records-traits.md)；包管理与工具链命令见 [packages.md](packages.md)；
+擦除）见 [type-system.md](type-system.md)；记录 / class / `do` 见
+[records-classes.md](records-classes.md)；包管理与工具链命令见 [packages.md](packages.md)；
 **表面语法的完整形式清单（词法、表达式、模式、类型、声明、导入导出）见
 [frontend-syntax.md](frontend-syntax.md)**——本文不重复列举写法，只写语义规则。
 
@@ -15,17 +15,17 @@
   （`Vec 3 a`、用户 data 的 String 索引如 `Box "books"`）；其它字面量（包括浮点）报
   `invalid type expression`。规则见 [type-system.md](type-system.md)。
 - **列表 / 行字面量与模板串**：列表字面量按**期望族**展开（`List` / `Vec` / `Row` / 用户同形族），
-  行位置的元素补默认实例名或 `@name`；模板串降级成 `Base.Trait.Interp.interp` 调用。语义见
+  行位置的元素补默认实例名或 `@name`；模板串降级成 `Base.Class.Interp.interp` 调用。语义见
   [effects.md](effects.md) 与 [templates.md](templates.md)，形式与降级表见
   [frontend-syntax.md](frontend-syntax.md)。
 - **`record` 不降级成 `data`**：`Elab.Data` 直接精化 `DRecord`，内部保留合成位置构造子服务
   构造 / 模式 / 字段投影。详细语义、记录更新 / 模式与委托边界见
-  [records-traits.md](records-traits.md)；
+  [records-classes.md](records-classes.md)；
 - **零成本表示**：`newtype`（单构造器单运行时字段）在 codegen 中表示为
   字段类型的 OCaml 类型别名（没有构造子、没有变体）；这是声明级表示选择，不改变类型检查
-  与 `deriving` 语义。判据与边界见 [records-traits.md](records-traits.md) §零成本表示；
+  与 `deriving` 语义。判据与边界见 [records-classes.md](records-classes.md) §零成本表示；
 - `main` 必须是零参数定义；展示由编译器钩子完成（`Int` / `Nat` → 十进制、`String` →
-  `strShow`、`Bool` → `True` / `False`）。`show` 是 `Base.Trait.Show` 的 trait 方法，不是 `main`
+  `strShow`、`Bool` → `True` / `False`）。`show` 是 `Base.Class.Show` 的 class 方法，不是 `main`
   的展示钩子。核心求值路径只展示 `Int` / `Nat` / `String` / `Bool` 的 `main` 值
   （精化后的纯核心求值，归约边界见 [primitives.md](primitives.md)）；
 - 内建值（`Vuna.Compiler.Base.Intrinsics.allIntrinsics` 里用户可见的项）：`+ - * /`、
@@ -33,9 +33,9 @@
   `strLength` / `strConcatMany` / `strSubstTemplate` / `strHash` / `strAt` / `strShow`、
   `timeUs`。宽度、编码、转义与核心求值边界见 [primitives.md](primitives.md)；
 - **运算符 = 方法名**：`==` / `/=` / `<` / `<=` / `>` / `>=` 不是内建值，
-  而是 `Base.Trait.Eq` / `Base.Trait.Ord` 的方法（方法名就是 `(==)` / `(/=)` / `(<)` 等）。
+  而是 `Base.Class.Eq` / `Base.Class.Ord` 的方法（方法名就是 `(==)` / `(/=)` / `(<)` 等）。
   `a == b` 与 `(==) a b` 同义，Int / String 上由内建实例特化，其它类型走 `Eq` / `Ord`
-  字典。trait 声明与实例的落点规则见 [operators.md](operators.md)；
+  字典。class 声明与实例的落点规则见 [operators.md](operators.md)；
 - 效果入口**只有 `Base.Effect.*` 的标签 + handler**（`consolePrint` / `fsReadFile` /
   `envGetEnv` / `exitWith` …）：宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
   （源码写不出，只由 base 的 handler 与编译器/工具链内部使用）；`effTimeUs` 是唯一可见的
@@ -174,13 +174,13 @@ M = Int
 - 包 check/build（含增量路径）、单文件 `dtCheckSource`、REPL/表达式求值与 `dtEvalFile`
   均使用模块边界 seal；goal/tolerant 查询仍不复用模块过滤（只影响工具查询）。
 - 没有表示档位前缀：`data` 带 tag、`record` 恒装箱、位置透明包装写 `newtype`（见
-  [records-traits.md](records-traits.md)）。
+  [records-classes.md](records-classes.md)）。
 
-## 签名的 trait 约束
+## 签名的 class 约束
 
 顶层签名可写约束前缀（`f : Eq a, Show a => a -> String`）；语义、绑定顺序、诊断与边界见
-[records-traits.md](records-traits.md)。约束只允许在顶层签名上（以及 trait 头的父类前缀
-`trait Functor f => Applicative f where`），其它位置写 `=>` 报
+[records-classes.md](records-classes.md)。约束只允许在顶层签名上（以及 class 头的父类前缀
+`class Functor f => Applicative f where`），其它位置写 `=>` 报
 `[PS_ConstraintUnsupportedHere]`。
 
 显式隐式 binder 可以写在约束之前（`{a b : Type} -> Convert a b => a -> b`）：同一
@@ -189,7 +189,7 @@ binder 组内的多个名字展开成嵌套 Pi，解析器把这段 Pi 前缀搬
 
 ## 成员约束与实例名（effect wrapper）
 
-`Member n e r => ...` 是签名糖，不是 trait：它展开成 `Member (Named n e) r`（`Member` 本身
+`Member n e r => ...` 是签名糖，不是 class：它展开成 `Member (Named n e) r`（`Member` 本身
 是 2 个索引的归纳族：行条目 + 行）。编译器生成隐式 `{_member : Member (Named n e) r}` 证明
 binder（`Rig0`），并把 `n`/`r` 的域分别量化为 `String`/`Row`；标签 `e` 的其它自由名仍按
 kind 规则量化。签名例子：
@@ -213,7 +213,7 @@ vuna/base/compiler 三包源码统一按当前语言能力书写，新增/修改
 
 - **签名不写可量化的类型参数**：自由小写名由精化器量化为隐式参数（`vhead : Vec n a -> a`
   等价 `{a : Type} -> ...`）；纯索引写 `{n : Nat} ->`，子句与调用点不手写该参数；
-- **trait 约束显式**：泛型函数依赖 Eq/Ord/Show 字典时在顶层签名写 `Eq a =>`，
+- **class 约束显式**：泛型函数依赖 Eq/Ord/Show 字典时在顶层签名写 `Eq a =>`，
   不依赖 body 里 `==` 的隐式字典提升；
 - **Bool 不做字面量搬运**：`if c then True else False` 写 `c`，`if c then e else False` 写
   `c && e`，`not (a == b)` 写 `a /= b`；单簇 helper 用 `Base.Data.Bool.not`；
@@ -383,7 +383,7 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
     S : Nat -> Nat
   export record UserId(..) where
     raw : Int
-  export trait Show a(..) where
+  export class Show a(..) where
     show : a -> String
 
   export module Vuna.Compiler.Base.Common       -- 导入 + 整模块重导出
@@ -393,7 +393,7 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   ```
 
   `export data T` 只导出类型（抽象，构造器不可见）；`T(..)` 导出全部公开构造器，
-  `T(A, B)` 只导出子集；record / trait 同理（`R(..)` / `C(m1, m2)`）。`export` 可写在
+  `T(A, B)` 只导出子集；record / class 同理（`R(..)` / `C(m1, m2)`）。`export` 可写在
   `opaque` / `transparent` 之前或之后；`export import` / `export module` 直接替换同模块的
   普通 `import`，不会重复导入。导出项顺序不是语义，`vuna fmt` 会规范化。
 
@@ -418,7 +418,7 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   目标模块**导出集**中的名字（模块头导出列表或逐定义 `export`）；
 - **构造子身份是「数据类型 + 构造子」**：data 构造子的 canonical 名是
   `Module.Data.Ctor`（包入口是 `Main.Data.Ctor`，匿名 ad-hoc 入口是 `Data.Ctor`），
-  record / trait 保持 `Module.Name`。因此不同数据类型可以有同名构造子（`List.Nil` 与 `Vec.Nil`）；
+  record / class 保持 `Module.Name`。因此不同数据类型可以有同名构造子（`List.Nil` 与 `Vec.Nil`）；
   codegen 按族限定生成 OCaml 名，诊断显示族短名（`Vec.Nil`）。
 - **构造子名重载**：裸构造子名在解析期收集候选（本模块 data/record 构造子 + 所有
   open import 的 data/record 构造子），多于一个候选时不立即报歧义，而是交给精化器按
@@ -453,8 +453,8 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
 | 命名空间 | 内容 | 导出 kind |
 | --- | --- | --- |
 | 值 | 定义（DFun / 签名 / 实例名） | `val` |
-| 构造子 | data 构造子、record 名、trait 方法 | `ctor` |
-| 类型 | data / record / trait 的类型名 | `type` |
+| 构造子 | data 构造子、record 名、class 方法 | `ctor` |
+| 类型 | data / record / class 的类型名 | `type` |
 
 - **类型位置只查类型命名空间**：先本模块声明的类型名（**优先于内建名**——`Base.Data.Bool` 重新
   声明 `Bool` 就靠这条），再内建类型名；小写名保持为隐式类型变量（未被本模块值定义占用

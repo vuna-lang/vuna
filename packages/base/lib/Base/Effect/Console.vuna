@@ -8,7 +8,7 @@ module Base.Effect.Console where
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Data.Nat
-import Base.Trait.Monad
+import Base.Class.Monad
 
 -- | console 操作：`Print` / `EPrint` 各带一个 `String`，结果类型是构造子索引。
 export data ConsoleOp(..) : Type -> Type where

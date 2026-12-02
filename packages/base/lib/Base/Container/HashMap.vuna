@@ -4,17 +4,17 @@ module Base.Container.HashMap where
 -- base 模块不自动注入 Prelude，`==` / `<` / `/` 的方法名与实例需要显式 import。
 import Base.Container.Array
 import Base.Data.Bool
-import Base.Trait.Eq
-import Base.Trait.Hashable
+import Base.Class.Eq
+import Base.Class.Hashable
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
-import Base.Trait.Ord
+import Base.Class.Ord
 import Base.Data.Pair
-import Base.Trait.Show
+import Base.Class.Show
 import Base.Data.String
-import Base.Trait.Num
+import Base.Class.Num
 
 -- | 键泛型的持久哈希映射：1024 桶（两层 32 叉 `Array`）结构；构造器不导出，只能经本模块 API 使用。
 export record HashMap k v where

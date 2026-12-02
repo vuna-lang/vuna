@@ -5,7 +5,7 @@ import Base.Container.MutVec as MutVec
 import Base.Data.Vec
 import Base.Data.Fin
 import Base.Data.Nat
-import Base.Trait.Monad
+import Base.Class.Monad
 
 main : Int
 main =

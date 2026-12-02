@@ -21,10 +21,10 @@ out-not-contains: lib/Direct.vuna
 
 # ---- B) 热缓存下 warning 不丢 ----
 run: mkdir -p "$TMPDIR/warn-cache/lib"
-run: printf '[package]\nname = "warn-cache"\n[export]\nmodules = ["A", "DoOk", "Sel", "TraitTwo", "UserWarn"]\n\n[dependencies]\nvuna-base = "%s"\n' "$VUNA_BASE" > "$TMPDIR/warn-cache/vuna.toml"
+run: printf '[package]\nname = "warn-cache"\n[export]\nmodules = ["A", "DoOk", "Sel", "ClassTwo", "UserWarn"]\n\n[dependencies]\nvuna-base = "%s"\n' "$VUNA_BASE" > "$TMPDIR/warn-cache/vuna.toml"
 run: printf 'module A where\n\na : Int -> Int\na x = let\n  x = 1\n  in x\n' > "$TMPDIR/warn-cache/lib/A.vuna"
-run: printf 'module DoOk where\n\nimport Base.Effect.Core as Eff\nimport Base.Trait.Monad as Monad\n\ngen : Eff [] Int\ngen = do\n  _ <- pure 1\n  pure 2\n' > "$TMPDIR/warn-cache/lib/DoOk.vuna"
-run: printf 'module TraitTwo where\n\ntrait Two f where\n  m1 : a -> f a\n  m2 : a -> f a\n' > "$TMPDIR/warn-cache/lib/TraitTwo.vuna"
+run: printf 'module DoOk where\n\nimport Base.Effect.Core as Eff\nimport Base.Class.Monad as Monad\n\ngen : Eff [] Int\ngen = do\n  _ <- pure 1\n  pure 2\n' > "$TMPDIR/warn-cache/lib/DoOk.vuna"
+run: printf 'module ClassTwo where\n\nclass Two f where\n  m1 : a -> f a\n  m2 : a -> f a\n' > "$TMPDIR/warn-cache/lib/ClassTwo.vuna"
 run: printf 'module Sel where\n\nexport record Two where\n  left : Int\n  right : Int\n\nexport updateTwo : Two -> Two\nupdateTwo t = { t | left = 1 }\n' > "$TMPDIR/warn-cache/lib/Sel.vuna"
 run: printf 'module UserWarn where\n\nu : Int -> Int\nu x = 1\n' > "$TMPDIR/warn-cache/lib/UserWarn.vuna"
 # 冷跑：建 check 缓存 + 模块接口。

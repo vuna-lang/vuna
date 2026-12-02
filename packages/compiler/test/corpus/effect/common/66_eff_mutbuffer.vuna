@@ -3,7 +3,7 @@ import Base.Effect.Core as Eff
 import Base.Effect.Mut
 import Base.Container.MutBuffer as MutBuffer
 import Base.Data.String
-import Base.Trait.Monad
+import Base.Class.Monad
 
 main : Int
 main =

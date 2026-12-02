@@ -2,7 +2,7 @@
 name = "vis-dep"
 
 [export]
-modules = ["VisData", "VisTrait"]
+modules = ["VisData", "VisClass"]
 
 [dependencies]
 vuna-base = "../../../../../../../packages/base"

@@ -372,7 +372,7 @@ export data CstKind(..) : Type where
   CstCtorKind : CstKind
   -- | `record` 的一个字段。
   CstFieldKind : CstKind
-  -- | `trait` 的一条方法签名。
+  -- | `class` 的一条方法签名。
   CstMethodKind : CstKind
   -- | `let` / `where` / `do let` 的一条绑定（签名行或子句各算一条）。
   CstBindingKind : CstKind
@@ -448,7 +448,7 @@ export data CstSem(..) : Type where
   SemDecl : Decl -> Maybe ExportSpec -> Maybe OpacitySpec -> CstSem
   SemCtor : Ctor -> CstSem
   SemField : Field -> CstSem
-  SemMethod : TraitMethod -> CstSem
+  SemMethod : ClassMethod -> CstSem
   SemBinding : Binding -> CstSem
   -- | `let` / `where` 的签名行（名字 + 类型 + 该 `binding` 节点的身份）。
   SemBindingSig : String -> Expr -> NodeRef -> CstSem

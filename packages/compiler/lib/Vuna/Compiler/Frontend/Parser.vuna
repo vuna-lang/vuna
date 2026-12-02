@@ -186,7 +186,7 @@ semCtor c = Just (SemCtor c)
 semField : Field -> Maybe CstSem
 semField f = Just (SemField f)
 
-semMethod : TraitMethod -> Maybe CstSem
+semMethod : ClassMethod -> Maybe CstSem
 semMethod m = Just (SemMethod m)
 
 semBindingItem : BindingItem -> Maybe CstSem
@@ -731,7 +731,7 @@ exportMarkerFollows st =
     PTok (TKw "data") _ => True
     PTok (TKw "newtype") _ => True
     PTok (TKw "record") _ => True
-    PTok (TKw "trait") _ => True
+    PTok (TKw "class") _ => True
     PTok (TKw "axiom") _ => True
     PTok (TKw "extern") _ => True
     PTok (TKw "linear") _ => True
@@ -788,11 +788,11 @@ parseExportedPlain op st blockCol ds =
         ps1 st (ExpectedToken "value signature") "value signature"
       else
         parseRecordExport False st blockCol ds
-    PTok (TKw "trait") _ =>
+    PTok (TKw "class") _ =>
       if opacityGiven op then
         ps1 st (ExpectedToken "value signature") "value signature"
       else
-        parseTraitExport st blockCol ds
+        parseClassExport st blockCol ds
     PTok (TKw "axiom") _ => parseAxiomExport op st blockCol ds
     PTok (TKw "extern") _ => parseExternExport op st blockCol ds
     PTok (TKw "transparent") _ => ps1 st (ExpectedToken "value signature") "value signature"
@@ -963,78 +963,78 @@ parseRecordExport lin st blockCol ds =
           )
     )
 
-parseTraitExport : PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
-parseTraitExport st blockCol ds =
-  Vuna.Compiler.Base.Common.bind (expectKw st "trait") (
+parseClassExport : PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
+parseClassExport st blockCol ds =
+  Vuna.Compiler.Base.Common.bind (expectKw st "class") (
       \st1 =>
-        Vuna.Compiler.Base.Common.step (parseTraitHead st1) (
+        Vuna.Compiler.Base.Common.step (parseClassHead st1) (
             \h, st2 =>
-              Vuna.Compiler.Base.Common.step (parseTraitExportMembers st2) (
+              Vuna.Compiler.Base.Common.step (parseClassExportMembers st2) (
                   \members, st3 =>
                     Vuna.Compiler.Base.Common.bind (expectKw st3 "where") (
                         \st4 =>
                           Vuna.Compiler.Base.Common.step (parseMethodSigs st4 blockCol) (
                               \methods, st5 =>
                                 let
-                                  decl = DTrait h.traitHeadName h.traitHeadParams h.traitHeadSupers methods (declRefAt st ds st5)
-                                in OkC (ParsedDecl Nothing (Just decl) (Just (ESType h.traitHeadName members (declSpan decl))) Nothing, st5)
+                                  decl = DClass h.classHeadName h.classHeadParams h.classHeadSupers methods (declRefAt st ds st5)
+                                in OkC (ParsedDecl Nothing (Just decl) (Just (ESType h.classHeadName members (declSpan decl))) Nothing, st5)
                             )
                       )
                 )
           )
     )
 
--- trait 头：`[C1 a, C2 b =>] Name params`。父类约束在 trait 名之前（Haskell 风格）。
+-- class 头：`[C1 a, C2 b =>] Name params`。父类约束在 class 名之前（Haskell 风格）。
 -- 用 token lookahead 判断是否存在约束前缀：`=>` 出现在 `where` 之前且括号深度为 0。
-record TraitHead where
-  traitHeadName : String
-  traitHeadParams : List TraitParam
-  traitHeadSupers : List Expr
+record ClassHead where
+  classHeadName : String
+  classHeadParams : List ClassParam
+  classHeadSupers : List Expr
 
-parseTraitHead : PState -> Check (TraitHead, PState)
-parseTraitHead st =
-  if traitSupersFollow st then
-    Vuna.Compiler.Base.Common.bind (parseTraitSupers (stateFuel st) st) (
+parseClassHead : PState -> Check (ClassHead, PState)
+parseClassHead st =
+  if classSupersFollow st then
+    Vuna.Compiler.Base.Common.bind (parseClassSupers (stateFuel st) st) (
         \p =>
           let
             supers = firstOf p
             st1 = secondOf p
-          in Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseTraitParams (stateFuel st2) st2) (\params, st3 => OkC (TraitHead name params supers, st3)))
+          in Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseClassParams (stateFuel st2) st2) (\params, st3 => OkC (ClassHead name params supers, st3)))
       )
   else
-    Vuna.Compiler.Base.Common.step (expectIdent st) (\name, st1 => Vuna.Compiler.Base.Common.step (parseTraitParams (stateFuel st1) st1) (\params, st2 => OkC (TraitHead name params [], st2)))
+    Vuna.Compiler.Base.Common.step (expectIdent st) (\name, st1 => Vuna.Compiler.Base.Common.step (parseClassParams (stateFuel st1) st1) (\params, st2 => OkC (ClassHead name params [], st2)))
 
-traitSupersFollow : PState -> Bool
-traitSupersFollow st = traitSupersFollowGo 0 st.toksOf
+classSupersFollow : PState -> Bool
+classSupersFollow st = classSupersFollowGo 0 st.toksOf
 
-traitSupersFollowGo : Int -> List PTok -> Bool
-traitSupersFollowGo depth [] = False
-traitSupersFollowGo depth ((PTok tok p) :: rest) =
+classSupersFollowGo : Int -> List PTok -> Bool
+classSupersFollowGo depth [] = False
+classSupersFollowGo depth ((PTok tok p) :: rest) =
   case tok of
     TSym "=>" => depth == 0
     TKw "where" => False
-    TSym "(" => traitSupersFollowGo (depth + 1) rest
-    TSym ")" => traitSupersFollowGo (if depth > 0 then depth - 1 else 0) rest
-    TIdent _ => traitSupersFollowGo depth rest
-    TKw _ => traitSupersFollowGo depth rest
-    TInt _ => traitSupersFollowGo depth rest
-    TStr _ => traitSupersFollowGo depth rest
-    TTmpl _ _ _ => traitSupersFollowGo depth rest
-    TSym _ => traitSupersFollowGo depth rest
-    TEof => traitSupersFollowGo depth rest
-    TFloat _ => traitSupersFollowGo depth rest
+    TSym "(" => classSupersFollowGo (depth + 1) rest
+    TSym ")" => classSupersFollowGo (if depth > 0 then depth - 1 else 0) rest
+    TIdent _ => classSupersFollowGo depth rest
+    TKw _ => classSupersFollowGo depth rest
+    TInt _ => classSupersFollowGo depth rest
+    TStr _ => classSupersFollowGo depth rest
+    TTmpl _ _ _ => classSupersFollowGo depth rest
+    TSym _ => classSupersFollowGo depth rest
+    TEof => classSupersFollowGo depth rest
+    TFloat _ => classSupersFollowGo depth rest
 
-parseTraitSupers : Int -> PState -> Check (List Expr, PState)
-parseTraitSupers fuel st =
+parseClassSupers : Int -> PState -> Check (List Expr, PState)
+parseClassSupers fuel st =
   if fuel <= 0 then
     icFuel "parser"
   else
     Vuna.Compiler.Base.Common.step
       (parseExpr fuel st 0)
-      (\e1, st1 => parseTraitSupersRest (fuel - 1) st1 [e1])
+      (\e1, st1 => parseClassSupersRest (fuel - 1) st1 [e1])
 
-parseTraitSupersRest : Int -> PState -> List Expr -> Check (List Expr, PState)
-parseTraitSupersRest fuel st acc =
+parseClassSupersRest : Int -> PState -> List Expr -> Check (List Expr, PState)
+parseClassSupersRest fuel st acc =
   if fuel <= 0 then
     icFuel "parser"
   else if atSym st "=>" then
@@ -1042,11 +1042,11 @@ parseTraitSupersRest fuel st acc =
   else
     Vuna.Compiler.Base.Common.bind
       (expectSym st ",")
-      (\st1 => Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st1 0) (\e, st2 => parseTraitSupersRest (fuel - 1) st2 (e :: acc)))
+      (\st1 => Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st1 0) (\e, st2 => parseClassSupersRest (fuel - 1) st2 (e :: acc)))
 
--- trait 导出成员：`trait C(..)` / `trait C(m1, m2)`；无成员列表 = EMNone。
-parseTraitExportMembers : PState -> Check (ExportMembers, PState)
-parseTraitExportMembers st = parseOptionalMembers st
+-- class 导出成员：`class C(..)` / `class C(m1, m2)`；无成员列表 = EMNone。
+parseClassExportMembers : PState -> Check (ExportMembers, PState)
+parseClassExportMembers st = parseOptionalMembers st
 
 -- 只看括号组里第一个 token：`..` / `)` / `ident ,` / `ident )` 是成员列表；
 -- `ident ident :` / `ident :` 是显式 kind 参数。
@@ -1081,7 +1081,7 @@ parseFixityDeclBody st _blockCol assoc kwPos nid =
     (expectFixityLevel (advance st))
     (\level, st1 => Vuna.Compiler.Base.Common.step (expectOpName st1) (\op, st2 => OkC (FixityDecl op level assoc (NodeRef nid (spanFromStart (fileOf st) kwPos st2)), st2)))
 
--- 声明位的名字：标识符 / `(sym)` / 裸符号。trait 方法、instance 方法、data 构造子
+-- 声明位的名字：标识符 / `(sym)` / 裸符号。class 方法、instance 方法、data 构造子
 -- 与导出成员列表共用，允许运算符与标识符同等使用。保留符号不是可定义名。
 expectDeclName : PState -> Check (String, PState)
 expectDeclName st =
@@ -1147,9 +1147,9 @@ parseDeclBody st blockCol ds =
     PTok (TKw "axiom") _ => parseAxiom st blockCol ds
     PTok (TKw "extern") _ => parseExtern st blockCol ds
     PTok (TKw "record") _ => parseRecord False st blockCol ds
-    PTok (TKw "trait") _ => parseTrait st blockCol ds
+    PTok (TKw "class") _ => parseClass st blockCol ds
     PTok (TKw "instance") _ => parseInstance st blockCol ds
-    -- 声明位的运算符名：`(==) : ...` / `(<+>) x y = ...`（与 trait 方法 / instance 方法 /
+    -- 声明位的运算符名：`(==) : ...` / `(<+>) x y = ...`（与 class 方法 / instance 方法 /
     -- 构造子一致）。裸符号写法（`<+> x y = ...`）同样接受。
     PTok (TSym "(") _ =>
       Vuna.Compiler.Base.Common.step
@@ -1195,8 +1195,8 @@ parseExtern st blockCol ds =
           )
     )
 
--- 只有顶层签名允许 trait 约束 `C a =>`。其它签名位置（axiom / where / let /
--- trait 方法 / 构造子 / 记录字段）见到 `=>` 时直接给出明确诊断，而不是让 `=>` 作为
+-- 只有顶层签名允许 class 约束 `C a =>`。其它签名位置（axiom / where / let /
+-- class 方法 / 构造子 / 记录字段）见到 `=>` 时直接给出明确诊断，而不是让 `=>` 作为
 -- 残留 token 触发难懂的收尾错误。
 rejectCtxSuffix : PState -> Check PState
 rejectCtxSuffix st = if atSym st "=>" then ps0 st ConstraintUnsupportedHere else OkC st
@@ -1617,7 +1617,7 @@ atIdentName st name =
     PTok (TIdent n) _ => n == name
     _ => False
 
--- deriving (TraitA, TraitB) 或 deriving via field (TraitA, TraitB)；
+-- deriving (ClassA, ClassB) 或 deriving via field (ClassA, ClassB)；
 -- 可出现在 data/record 的构造器/字段块之后（strategy 只能用于 record）。
 parseDeriving : PState -> Check ((List String, Bool), PState)
 parseDeriving st =
@@ -1628,7 +1628,7 @@ parseDeriving st =
   else
     OkC (([], False), st)
 
--- | 解析 `deriving` 后的 `(TraitA, TraitB)` 括号列表；`via` 标志原样带回结果。
+-- | 解析 `deriving` 后的 `(ClassA, ClassB)` 括号列表；`via` 标志原样带回结果。
 parseDerivingParens : Bool -> PState -> Check ((List String, Bool), PState)
 parseDerivingParens via st =
   Vuna.Compiler.Base.Common.bind
@@ -1644,38 +1644,38 @@ parseDerivingNames fuel st =
       (expectIdent st)
       (\name, st1 => if atSym st1 "," then Vuna.Compiler.Base.Common.step (parseDerivingNames (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) name rest, st2)) else Vuna.Compiler.Base.Common.bind (expectSym st1 ")") (\st2 => OkC ([name], st2)))
 
--- trait 声明：`trait [supers =>] Name params where` + 缩进方法签名 `m : Ty`。
--- 多参数 trait 参数可带显式 kind：`trait C (a : Type) (r : Row)`（裸参数仍支持）。
-parseTrait : PState -> Int -> DeclStart -> Check (Decl, PState)
-parseTrait st blockCol ds =
-  Vuna.Compiler.Base.Common.bind (expectKw st "trait") (
+-- class 声明：`class [supers =>] Name params where` + 缩进方法签名 `m : Ty`。
+-- 多参数 class 参数可带显式 kind：`class C (a : Type) (r : Row)`（裸参数仍支持）。
+parseClass : PState -> Int -> DeclStart -> Check (Decl, PState)
+parseClass st blockCol ds =
+  Vuna.Compiler.Base.Common.bind (expectKw st "class") (
       \st1 =>
-        Vuna.Compiler.Base.Common.step (parseTraitHead st1) (
+        Vuna.Compiler.Base.Common.step (parseClassHead st1) (
             \h, st2 =>
               Vuna.Compiler.Base.Common.bind (expectKw st2 "where") (
                   \st3 =>
                     Vuna.Compiler.Base.Common.step (parseMethodSigs st3 blockCol) (
                         \methods, st4 =>
                           let
-                            decl = DTrait h.traitHeadName h.traitHeadParams h.traitHeadSupers methods (declRefAt st ds st4)
+                            decl = DClass h.classHeadName h.classHeadParams h.classHeadSupers methods (declRefAt st ds st4)
                           in OkC (decl, st4)
                       )
                 )
           )
     )
 
--- trait 参数：裸标识符（kind 由方法签名推断）或 `(a b : Kind)` / `(a : Kind)`。
-parseTraitParams : Int -> PState -> Check (List TraitParam, PState)
-parseTraitParams fuel st =
+-- class 参数：裸标识符（kind 由方法签名推断）或 `(a b : Kind)` / `(a : Kind)`。
+parseClassParams : Int -> PState -> Check (List ClassParam, PState)
+parseClassParams fuel st =
   if fuel <= 0 then
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent name) _ => Vuna.Compiler.Base.Common.step (parseTraitParams (fuel - 1) (advance st)) (\rest, st1 => OkC ((::) (TraitParam name Nothing) rest, st1))
-      PTok (TSym "(") _ => if parenIsMemberList st then OkC ([], st) else Vuna.Compiler.Base.Common.bind (expectSym st "(") (\st1 => Vuna.Compiler.Base.Common.step (parsePiNames (fuel - 1) st1) (\names, st2 => Vuna.Compiler.Base.Common.bind (expectSym st2 ":") (\st3 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st3) st3 0) (\kind, st4 => Vuna.Compiler.Base.Common.bind (expectSym st4 ")") (\st5 => Vuna.Compiler.Base.Common.step (parseTraitParams (fuel - 1) st5) (\rest, st6 => OkC (append (map (\n => TraitParam n (Just kind)) names) rest, st6)))))))
+      PTok (TIdent name) _ => Vuna.Compiler.Base.Common.step (parseClassParams (fuel - 1) (advance st)) (\rest, st1 => OkC ((::) (ClassParam name Nothing) rest, st1))
+      PTok (TSym "(") _ => if parenIsMemberList st then OkC ([], st) else Vuna.Compiler.Base.Common.bind (expectSym st "(") (\st1 => Vuna.Compiler.Base.Common.step (parsePiNames (fuel - 1) st1) (\names, st2 => Vuna.Compiler.Base.Common.bind (expectSym st2 ":") (\st3 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st3) st3 0) (\kind, st4 => Vuna.Compiler.Base.Common.bind (expectSym st4 ")") (\st5 => Vuna.Compiler.Base.Common.step (parseClassParams (fuel - 1) st5) (\rest, st6 => OkC (append (map (\n => ClassParam n (Just kind)) names) rest, st6)))))))
       _ => OkC ([], st)
 
-parseMethodSigs : PState -> Int -> Check (List TraitMethod, PState)
+parseMethodSigs : PState -> Int -> Check (List ClassMethod, PState)
 parseMethodSigs st blockCol =
   if isEof st then
     OkC ([], st)
@@ -1683,7 +1683,7 @@ parseMethodSigs st blockCol =
     case peekPos st of
       Pos _line col _ _ => if col > blockCol then parseMethodSigList (stateFuel st) st col else OkC ([], st)
 
-parseMethodSigList : Int -> PState -> Int -> Check (List TraitMethod, PState)
+parseMethodSigList : Int -> PState -> Int -> Check (List ClassMethod, PState)
 parseMethodSigList fuel st methodCol =
   if fuel <= 0 then
     icFuel "parser"
@@ -1691,21 +1691,21 @@ parseMethodSigList fuel st methodCol =
     OkC ([], st)
   else
     case peekPos st of
-      Pos _line col _ _ => if col == methodCol then Vuna.Compiler.Base.Common.step (parseMethodSig st methodCol) (\m, st1 => Vuna.Compiler.Base.Common.step (parseMethodSigList (fuel - 1) st1 methodCol) (\rest, st2 => OkC ((::) m rest, st2))) else if col > methodCol then ps0 st UnexpectedIndentInTrait else OkC ([], st)
+      Pos _line col _ _ => if col == methodCol then Vuna.Compiler.Base.Common.step (parseMethodSig st methodCol) (\m, st1 => Vuna.Compiler.Base.Common.step (parseMethodSigList (fuel - 1) st1 methodCol) (\rest, st2 => OkC ((::) m rest, st2))) else if col > methodCol then ps0 st UnexpectedIndentInClass else OkC ([], st)
 
--- | 一条 trait 方法签名（`m : Ty`）；单独成节点是因为注释可以挂在方法上。
-parseMethodSig : PState -> Int -> Check (TraitMethod, PState)
+-- | 一条 class 方法签名（`m : Ty`）；单独成节点是因为注释可以挂在方法上。
+parseMethodSig : PState -> Int -> Check (ClassMethod, PState)
 parseMethodSig st methodCol =
   withExtent CstMethodKind semMethod st (\st0 => parseMethodSigBody st0 methodCol st0.openNodeId)
 
-parseMethodSigBody : PState -> Int -> Int -> Check (TraitMethod, PState)
+parseMethodSigBody : PState -> Int -> Int -> Check (ClassMethod, PState)
 parseMethodSigBody st methodCol nid =
   Vuna.Compiler.Base.Common.step
     (expectDeclName st)
-    (\name, st1 => Vuna.Compiler.Base.Common.bind (expectSym st1 ":") (\st2 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st2) st2 methodCol) (\ty, st3 => Vuna.Compiler.Base.Common.bind (rejectCtxSuffix st3) (\st3b => OkC (TraitMethod name ty (NodeRef nid (spanOf st st3)), st3b)))))
+    (\name, st1 => Vuna.Compiler.Base.Common.bind (expectSym st1 ":") (\st2 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st2) st2 methodCol) (\ty, st3 => Vuna.Compiler.Base.Common.bind (rejectCtxSuffix st3) (\st3b => OkC (ClassMethod name ty (NodeRef nid (spanOf st st3)), st3b)))))
 
 -- instance 声明：`instance [<ctx> ,... =>] Head where` + 缩进方法定义。
--- ctx 是逗号分隔的字典约束（每个形如 `C arg`；只支持单参数 trait）。
+-- ctx 是逗号分隔的字典约束（每个形如 `C arg`；只支持单参数 class）。
 -- 实例头与顶层签名共用「[ctx , ... =>] expr」解析（ctx 为空 = 无约束）。
 parseInstance : PState -> Int -> DeclStart -> Check (Decl, PState)
 parseInstance st blockCol ds =
@@ -2227,7 +2227,7 @@ sectionRightExpr op operand r =
     r
 
 -- Pi binder：`(x : A) -> B`、`{x : A} -> B`，以及带 quantity 的 `(0 x : A)` / `(1 x : A)`。
--- 多参数 trait 探针的 `{a b : Type} -> ...` 支持同一 binder 组写多个名字（展开成嵌套 EPi）。
+-- 多参数 class 探针的 `{a b : Type} -> ...` 支持同一 binder 组写多个名字（展开成嵌套 EPi）。
 -- 进入时已在开括号处；binder 头（可选 quantity + 名 + `:`）先由 lookahead 确认，再要求 `->`。
 parsePiBinder : Int -> PState -> Int -> Maybe Qty -> List String -> Bool -> String -> String -> Check (Expr, PState)
 parsePiBinder fuel st blockCol qty names implicit openSym closeSym =

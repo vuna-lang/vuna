@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "Vuna",
   "scopeName": "source.vuna",
-  "comment": "TextMate grammar for the Vuna language (offside layout, Idris2-style data/record/trait/instance, export tiers, effect handlers). The hard-keyword table mirrors compiler/lib/Vuna/Compiler/Frontend/Lexer.vuna; vscode/scripts/check-grammar.mjs guards drift.",
+  "comment": "TextMate grammar for the Vuna language (offside layout, Idris2-style data/record/class/instance, export tiers, effect handlers). The hard-keyword table mirrors compiler/lib/Vuna/Compiler/Frontend/Lexer.vuna; vscode/scripts/check-grammar.mjs guards drift.",
   "patterns": [
     { "include": "#comments" },
     { "include": "#strings" },
@@ -12,7 +12,7 @@
     { "include": "#deriving" },
     { "include": "#data-declaration" },
     { "include": "#record-declaration" },
-    { "include": "#trait-declaration" },
+    { "include": "#class-declaration" },
     { "include": "#instance-declaration" },
     { "include": "#axiom-declaration" },
     { "include": "#extern-declaration" },
@@ -262,16 +262,16 @@
         { "include": "#type-body" }
       ]
     },
-    "trait-declaration": {
-      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(trait)\\s+(?:(.*?)(=>)\\s+)?([A-Z][A-Za-z0-9_']*)",
+    "class-declaration": {
+      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(class)\\s+(?:(.*?)(=>)\\s+)?([A-Z][A-Za-z0-9_']*)",
       "beginCaptures": {
         "2": { "name": "keyword.declaration.modifier.vuna" },
-        "3": { "name": "keyword.declaration.trait.vuna" },
+        "3": { "name": "keyword.declaration.class.vuna" },
         "5": { "name": "keyword.operator.vuna" },
         "6": { "name": "entity.name.type.vuna" }
       },
       "end": "(?=^\\S)",
-      "name": "meta.trait-declaration.vuna",
+      "name": "meta.class-declaration.vuna",
       "patterns": [
         { "include": "#comments" },
         { "include": "#strings" },
@@ -392,8 +392,8 @@
           "name": "keyword.declaration.record.vuna"
         },
         {
-          "match": "\\btrait\\b",
-          "name": "keyword.declaration.trait.vuna"
+          "match": "\\bclass\\b",
+          "name": "keyword.declaration.class.vuna"
         },
         {
           "match": "\\binstance\\b",

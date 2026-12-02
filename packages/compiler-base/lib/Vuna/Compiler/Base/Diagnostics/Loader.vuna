@@ -9,8 +9,8 @@ module Vuna.Compiler.Base.Diagnostics.Loader where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Common
 import qualified Base.Data.Vec as Vec
-import Base.Trait.Enumerate
-import Base.Trait.Show
+import Base.Class.Enumerate
+import Base.Class.Show
 -- 只重导出除 `Base.Data.Vec` 外的数据模块：Vec 的 `(::)` 与 List 的 `::` 同名，
 -- 重导出会让推断位的 `(::)` 变成 `TC_AmbiguousCtor`；需要 Vec 的模块显式 import。
 export module Base.Data.Pair

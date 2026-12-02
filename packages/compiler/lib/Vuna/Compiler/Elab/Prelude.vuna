@@ -201,7 +201,7 @@ prependParams (p :: rest) kindTerm =
 baseNameOf : String -> String
 baseNameOf name = lastSeg name
 
--- 类方法（按短名）的投影全局名：Loader 把 trait 方法 mangle 成 `<模块前缀>.<方法短名>`。
+-- 类方法（按短名）的投影全局名：Loader 把 class 方法 mangle 成 `<模块前缀>.<方法短名>`。
 export classMethodProjection : List (String, Term) -> String -> String
 classMethodProjection methods short = classMethodProjectionGo short methods short
 

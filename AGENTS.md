@@ -118,9 +118,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **探索按场景选工具**：要改的模块整篇 `read`；只引用的用 `vuna map` / `vuna api`，
   **不要 grep**；探索完把结论落盘（技能 `repo-navigation` + [docs.md](.agents/rules/docs.md)）。
 - **Monad/Functor 组合**：类型有实例时统一用 `do` / `>>=` / `bind` / `pure` / `fmap` /
-  `liftA2` / `ap` / `foldMap` / `mapM`（`pure` 在 `Base.Trait.Applicative`，`Base.Trait.Monad` 重导出），
+  `liftA2` / `ap` / `foldMap` / `mapM`（`pure` 在 `Base.Class.Applicative`，`Base.Class.Monad` 重导出），
   不新增 `pureX` / `bindX` / `andThen` 这类重复入口；例外与长 do 链性能边界见
-  [records-traits.md](docs/reference/records-traits.md)、[effects.md](docs/reference/effects.md) §8.4。
+  [records-classes.md](docs/reference/records-classes.md)、[effects.md](docs/reference/effects.md) §8.4。
 - **注释与说明文字只写当下**：源码 / 夹具 / 脚本 / 主题页的注释不写阶段编号、里程碑、
   实现史（「旧实现如何」）与未来计划；能靠测试锁行为就不靠注释叙述
   （[comments.md](.agents/rules/comments.md)）。
@@ -183,7 +183,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 （二进制 `vuna-web`，复用 `vuna-web-cli` 的实现，提供 `vuna web …`）；`packages/dev/` = 开发/维护插件
 （二进制 `vuna-dev`，提供 `vuna dev …`；suite / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/base/` =
 标准库 `vuna-base`（`Base.*` + `Prelude`，**进 seed**；跨包可见全部 `Base.*` 模块，
-门面 `Base` / `Base.Data` / `Base.Trait` / `Base.Container` / `Base.Effect(.Core/.Pure)` /
+门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)` /
 `Prelude` 是推荐入口）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，
 **不进 seed**，显式依赖后使用）；`packages/test/` = 测试引擎通用层 `vuna-test`（模块 `Test.*`：Case / Expect /
 Fixture / Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 base，**不进 seed**）；`packages/cli/` = 产品 CLI 包
@@ -207,7 +207,7 @@ seed 工具（`nix/seed/`）+ 开发工具（`tools/`）；`docs/` = 分层文�
 - 终态方向、不变量与非目标：[`docs/architecture-target.md`](docs/architecture-target.md)
   （判断"某需求该不该进核心"先读它；现状见 architecture.md）
 - 语言 / 类型 / 效应 / 标准库 / 包：[`docs/reference/`](docs/reference/)——逐页说明见
-  [README 文档导航](README.md#文档导航)：frontend-syntax、language、type-system、qtt、records-traits、
+  [README 文档导航](README.md#文档导航)：frontend-syntax、language、type-system、qtt、records-classes、
   effects、stdlib、packages、package-store、primitives、operators
 - 编译器实现：compiler、core、ir、diagnostics、wasm、native（运行时与边界见
   native-runtime，自举读数见 native-selfhost）、cache（同在 `docs/reference/`）

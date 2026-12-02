@@ -1,6 +1,6 @@
 -- case 结果上的记录收尾：`}` 在最后一条分支体之后、比分支列更深，它是记录字面量的
 -- 收尾，不是分支缩进错误。
-trait Monad m where
+class Monad m where
   (>>=) : m a -> (a -> m b) -> m b
   pure : a -> m a
 

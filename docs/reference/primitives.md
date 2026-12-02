@@ -30,8 +30,8 @@
   比较与 `Base` 叶模块拆分，功能零增益；用户自定义 primitive 类型的需求归受限 FFI
   （gh#96）。
   实例落点规则见 [operators.md](operators.md)。
-- **比较/相等运算符不是内建值**：`==` `/=` `<` `<=` `>` `>=` 是 `Base.Trait.Eq` /
-  `Base.Trait.Ord` 的方法名本身（`(==)` / `(/=)` / `(<)` / `(<=)` / `(>)` / `(>=)`）；Int/String 上的
+- **比较/相等运算符不是内建值**：`==` `/=` `<` `<=` `>` `>=` 是 `Base.Class.Eq` /
+  `Base.Class.Ord` 的方法名本身（`(==)` / `(/=)` / `(<)` / `(<=)` / `(>)` / `(>=)`）；Int/String 上的
   `bi_eq_int` / `bi_eq_str` / `bi_*_int` / `bi_*_str` / `bi_*_bool` 是这两个类的**内建实例实现**
   （不是运算符的独立语义）。详见 [operators.md](operators.md)。
 - **`Eff` 是唯一动作类型**，`Bool` / `List` / `Nat` 是 base 的
@@ -71,7 +71,7 @@
 - 表示：宿主 OCaml `int`，**固定 63 位**：`max_int = 4611686018427387903`、
   `min_int = -4611686018427387904`。类型层没有宽度 / 区间信息，`Int` 就是 `Type`。
 - 算术：`+` `-` `*` 在溢出时按**二进制补码回绕**（`max_int + 1 = min_int`），不报错、
-  不饱和、不提升为大整数。**无大整数计划**。`+ - * /` 是 `Base.Trait.Num` 方法
+  不饱和、不提升为大整数。**无大整数计划**。`+ - * /` 是 `Base.Class.Num` 方法
   （`add` / `sub` / `mul` / `div`）的中缀别名，Int 实例的方法体由精化器特化回
   `bi_*` 内建原语；下面的数值语义不变。
 - `/`：整数除法向零截断；`a / 0` 在产物运行期抛宿主 `Failure "division by zero"`
@@ -115,9 +115,9 @@
   `Base.Data.Nat.fromIntClamp`（负数 clamp 0，有损）/ `fromIntMaybe`。混合算术的结果由操作数决定：
   两侧 Nat（或 Nat 与字面量）→ Nat；出现真正的 `Int` → `Int`（Nat 侧经 `natToInt` 提升）。
   低层原语（`strLength` / `arrayLength` 等）仍是 Int，Base 负责暴露 Nat 度量。
-- **算术 = `Num` 方法**：`+ - * /` 是 `Base.Trait.Num` 方法 `add` / `sub` / `mul` / `div`
+- **算术 = `Num` 方法**：`+ - * /` 是 `Base.Class.Num` 方法 `add` / `sub` / `mul` / `div`
   的中缀别名；`Int` / `Nat` / `Float` 实例由精化器按期望类型/实参类型特化回内建原语，
-  其它类型走普通 trait 方法应用。用户类型实现 `Num`（并配 `FromInt` 收字面量）即可重载
+  其它类型走普通 class 方法应用。用户类型实现 `Num`（并配 `FromInt` 收字面量）即可重载
   四则（`1 + 2 : MyNum`），见 [operators.md](operators.md)「`Num` 的唯一真源」。
 - **度量返回 Nat（只留在 Eff handler 的 result 族）**：`Base.Effect.Console.Print` 与
   `Base.Effect.Fs.WriteFile` / `FileSize` 的结果是 `Nat`（handler 在边界从原语的 `Int` 转 `Nat`）。
@@ -149,7 +149,7 @@
 实现：加双引号，并转义 `"` → `\"`、`\` → `\\`、LF → `\n`、TAB → `\t`、CR → `\r`；
 其余字节原样输出（不走 OCaml 源码发射时的 `\ddd` 转义——那是 `Target.Ocaml.Decl` 的内部细节）。
 
-- `Base.Trait.Show` 的 `String` 实例委托给它：`show s = strShow s`，因此 `show` 与
+- `Base.Class.Show` 的 `String` 实例委托给它：`show s = strShow s`，因此 `show` 与
   `main : String` 的展示一致。
 - `main` 展示钩子（`Lowering.Entry` 的 `mainShowRtIr` + `Target.Ocaml.Term.genEntryHook`）：`Int` / `Nat` → `string_of_int`、
   `String` → `dt_show_string`（即 `strShow`）、`Bool` → `dt_show_bool`（输出 `True` /

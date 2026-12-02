@@ -16,13 +16,13 @@
     ],
     "description": "Record type with field signatures"
   },
-  "Trait declaration": {
-    "prefix": "trait",
+  "Class declaration": {
+    "prefix": "class",
     "body": [
-      "trait ${1:Show} ${2:a} where",
+      "class ${1:Show} ${2:a} where",
       "  ${3:show} : ${2:a} -> ${4:String}"
     ],
-    "description": "Trait declaration with a method signature"
+    "description": "Class declaration with a method signature"
   },
   "Instance declaration": {
     "prefix": "instance",
@@ -30,7 +30,7 @@
       "instance ${1:Show} ${2:Int} where",
       "  ${3:show} ${4:x} = ${5:strFromInt ${4:x}}"
     ],
-    "description": "Trait instance implementation"
+    "description": "Class instance implementation"
   },
   "Function (signature + definition)": {
     "prefix": "fn",
