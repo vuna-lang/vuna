@@ -51,6 +51,14 @@ wasmStdinProblems : IrRtSym -> List String
 wasmStdinProblems sym =
   if irRtSupports "wasm" sym then [] else ["wasm must accept (trap) " ++ irRtSymText sym]
 
+-- 入口 show float 由各后端的 `Module` 特化，能力上三个后端都接受。
+showFloatSyms : List IrRtSym
+showFloatSyms = [RtC RtIrShowFloat]
+
+wasmShowFloatProblems : IrRtSym -> List String
+wasmShowFloatProblems sym =
+  if irRtSupports "wasm" sym then [] else ["wasm must accept " ++ irRtSymText sym]
+
 nativeStdinProblems : IrRtSym -> List String
 nativeStdinProblems sym =
   if irRtSupports "native" sym then ["native must reject " ++ irRtSymText sym] else []
