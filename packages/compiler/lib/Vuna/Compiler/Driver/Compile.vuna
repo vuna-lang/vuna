@@ -68,18 +68,24 @@ import Vuna.Compiler.Elab.Term
 -- `wantWarnings` = 调用方要 warning（`-W` / `--deny-warnings`）。干净模块复用会跳过精化、
 -- 丢掉 warning，所以此时强制本包模块重算（依赖仍走接口摘要，不重算依赖包）。
 export checkPackage : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Package -> Eff r (Check (List Diagnostic))
-checkPackage = checkPackageAt 64
+checkPackage release wantWarnings pkg =
+  do
+    let ctx = contextWithRelease release (packageContext pkg)
+    -- 整根闭包只扫一次：同一份原始扫描结果供本包与各依赖包的检查复用（依赖闭包的
+    -- roots 是本包 roots 的子集，按 root 过滤即可，Prelude 边 / 地址再按各自上下文投影）。
+    raw <- rawClosureModsEff ctx
+    checkPackageAt raw 64 release wantWarnings pkg
 
 -- 依赖递归构建的深度预算：包依赖图是 DAG，正常输入远小于 64；耗尽即停止递归并回退。
-checkPackageAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> Bool -> Package -> Eff r (Check (List Diagnostic))
-checkPackageAt fuel release wantWarnings pkg =
+checkPackageAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> Bool -> Package -> Eff r (Check (List Diagnostic))
+checkPackageAt raw fuel release wantWarnings pkg =
   let
     ctx = contextWithRelease release (packageContext pkg)
   in do
     exists <- fsFileExists (packageEntry pkg)
     if exists then
       do
-        exeR <- checkUncachedAt fuel wantWarnings ctx (TargetEntry (packageEntry pkg))
+        exeR <- checkUncachedAt raw fuel wantWarnings ctx (TargetEntry (packageEntry pkg))
         case exeR of
           ErrC e => pure (ErrC e)
           OkC (ds, written) =>
@@ -109,7 +115,7 @@ checkPackageAt fuel release wantWarnings pkg =
                       in pure (OkC ds)
                   else
                     do
-                      libR <- checkUncachedAt fuel wantWarnings ctx (TargetModules names)
+                      libR <- checkUncachedAt raw fuel wantWarnings ctx (TargetModules names)
                       case libR of
                         ErrC e => pure (ErrC e)
                         OkC (ds2, _) => pure (OkC (append ds ds2))
@@ -118,7 +124,7 @@ checkPackageAt fuel release wantWarnings pkg =
         Nothing => pure (pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) (packageName pkg))
         Just names =>
           do
-            libR <- checkUncachedAt fuel wantWarnings ctx (TargetModules names)
+            libR <- checkUncachedAt raw fuel wantWarnings ctx (TargetModules names)
             case libR of
               ErrC e => pure (ErrC e)
               OkC (ds, _) => pure (OkC ds)
@@ -440,6 +446,17 @@ ifaceModsEff ctx =
     pkgs <- pkgTableEff ctx
     ifaceModsWithEff ctx pkgs
 
+-- | 纯投影：给闭包模块补 Prelude 边并算接口地址。与扫描分离，调用方可以复用
+-- 一次原始扫描，按各上下文的 roots / 包表投影（Prelude 边只看**该上下文**的闭包）。
+ifaceModsWithRaw : List ClosurePkg -> List ClosureMod -> List ClosureMod
+ifaceModsWithRaw pkgs mods0 =
+  let
+    hasPrelude = memName "Prelude" (map modNameOf mods0)
+    preludeByPkg = HashMap.fromList (map pkgPreludePair pkgs)
+    mods = map (appendPrelude preludeByPkg hasPrelude) mods0
+    srcTbl = srcTblOf mods
+  in map (withAddr srcTbl) mods
+
 ifaceModsWithEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosurePkg -> Eff r (List ClosureMod)
 ifaceModsWithEff ctx pkgs =
   do
@@ -450,13 +467,9 @@ ifaceModsWithEff ctx pkgs =
     mods0 <- closureModsEff ctx pkgs
     tb <- clockNow
     let
-      hasPrelude = memName "Prelude" (map modNameOf mods0)
-      preludeByPkg = HashMap.fromList (map pkgPreludePair pkgs)
-      mods = map (appendPrelude preludeByPkg hasPrelude) mods0
-      srcTbl = srcTblOf mods
-      assigned = map (withAddr srcTbl) mods
+      assigned = ifaceModsWithRaw pkgs mods0
     in do
-      _ <- pure (log! "info" "iface-mods-phases n=${strFromInt (length mods)} closure=${strFromInt ((tb - ta) / 1000)}ms assign=direct")
+      _ <- pure (log! "info" "iface-mods-phases n=${strFromInt (length assigned)} closure=${strFromInt ((tb - ta) / 1000)}ms assign=direct")
       _ <- obsMarkEff "vuna.iface.compute"
       let
         nodes = ifaceGraphOf assigned
@@ -468,24 +481,46 @@ ifaceModsWithEff ctx pkgs =
         _ = log! "info" "iface-graph nodes=${strFromInt stats.gsNodes} edges=${strFromInt stats.gsEdges} ext=${strFromInt stats.gsExternal} layers=${layerText}"
       in pure assigned
 
+-- | 整根闭包的**原始**扫描结果（未补 Prelude 边、未分配地址）。root 集合由包表决定，
+-- 一次扫描覆盖本包与所有依赖包（依赖包的 roots 是它的子集）。
+rawClosureModsEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (List ClosureMod)
+rawClosureModsEff ctx =
+  do
+    pkgs <- pkgTableEff ctx
+    closureModsEff ctx pkgs
+
+-- | 从整根原始扫描里取出某上下文的模块（按该上下文 roots 的顺序过滤，保持扫描口径）。
+closureModOfRoot : String -> ClosureMod -> Bool
+closureModOfRoot name m = m.cmPkg == name
+
+closureModsOfRoots : List ClosureMod -> List Root -> List ClosureMod
+closureModsOfRoots raw roots = concatMap (\r => filter (closureModOfRoot (rootName r)) raw) roots
+
+-- | 某上下文的闭包投影：原始扫描 → 该上下文的 roots → Prelude 边 / 地址。
+contextIfaceModsEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> PackageContext -> Eff r (List ClosureMod)
+contextIfaceModsEff raw ctx =
+  do
+    pkgs <- pkgTableEff ctx
+    pure (ifaceModsWithRaw pkgs (closureModsOfRoots raw (contextRoots ctx)))
+
 -- | 摘要路径与 iface 影子写共用的闭包扫描：无包上下文时给出空表
 -- （`depIfacesOfWith` 对无包上下文直接返回 `Nothing`，不会用到它）。
-summaryClosureMods : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (List ClosureMod)
-summaryClosureMods ctx =
+summaryClosureMods : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> PackageContext -> Eff r (List ClosureMod)
+summaryClosureMods raw ctx =
   case ctx.contextPackage of
     Nothing => pure []
-    Just _ => ifaceModsEff ctx
+    Just _ => contextIfaceModsEff raw ctx
 
 -- | 只给影子写用的闭包扫描：不可写影子时返回 `Nothing`，让写侧跳过并省掉这次扫描。
-shadowClosureMods : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (Maybe (List ClosureMod))
-shadowClosureMods ctx =
+shadowClosureMods : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> PackageContext -> Eff r (Maybe (List ClosureMod))
+shadowClosureMods raw ctx =
   if contextPackageName ctx == "" then
     pure Nothing
   else if not (shadowAllowed ctx) then
     pure Nothing
   else
     do
-      mods <- ifaceModsEff ctx
+      mods <- contextIfaceModsEff raw ctx
       pure (Just mods)
 
 -- | 某上下文的整个模块闭包接口（工具 / 单文件 / 测试会话用）。
@@ -504,15 +539,18 @@ selfModsOf ctx mods = filter (isSelfModOf ctx) mods
 -- | 依赖接口 + 同一次闭包扫描。检查路径把它同时交给写 iface 影子，避免再跑一遍
 -- `ifaceModsEff`（整闭包源扫描 + header 解析）。
 export depIfacesOfWith : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleIface))
-depIfacesOfWith = depIfacesOfWithAt 64
+depIfacesOfWith ctx mods =
+  do
+    raw <- rawClosureModsEff ctx
+    depIfacesOfWithAt raw 64 ctx mods
 
-depIfacesOfWithAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleIface))
-depIfacesOfWithAt fuel ctx mods =
+depIfacesOfWithAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleIface))
+depIfacesOfWithAt raw fuel ctx mods =
   case ctx.contextPackage of
     Nothing => pure Nothing
     Just _ =>
       do
-        pairs <- depIfacePairsEffAt fuel ctx mods
+        pairs <- depIfacePairsEffAt raw fuel ctx mods
         case pairs of
           Nothing =>
             do
@@ -570,8 +608,8 @@ findDepPackage name (pkg :: rest) =
   if packageName pkg == name then Just pkg else findDepPackage name rest
 
 -- | 依赖导出面缺件时递归 check 该依赖（写它自己的包状态），然后重探一次。
-buildDepEffAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> PackageContext -> String -> Eff r Bool
-buildDepEffAt fuel ctx p =
+buildDepEffAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> PackageContext -> String -> Eff r Bool
+buildDepEffAt raw fuel ctx p =
   if fuel <= 0 then
     pure False
   else
@@ -581,22 +619,22 @@ buildDepEffAt fuel ctx p =
         do
           let _ = log! "debug" "dep-build=${p}"
           _ <- obsMarkEff "vuna.iface.dep-build"
-          r <- checkPackageAt (fuel - 1) False False pkg
+          r <- checkPackageAt raw (fuel - 1) False False pkg
           pure (
               case r of
                 OkC _ => True
                 ErrC _ => False
             )
 
-depPairsOfPkgAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> PackageContext -> List ClosureMod -> String -> Eff r (Maybe (List (ClosureMod, ModuleIface)))
-depPairsOfPkgAt fuel ctx mods p =
+depPairsOfPkgAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> PackageContext -> List ClosureMod -> String -> Eff r (Maybe (List (ClosureMod, ModuleIface)))
+depPairsOfPkgAt raw fuel ctx mods p =
   do
     attempt <- probeRequired ctx mods p
     case attempt of
       Just pairs => pure (Just pairs)
       Nothing =>
         do
-          built <- buildDepEffAt fuel ctx p
+          built <- buildDepEffAt raw fuel ctx p
           if built then probeRequired ctx mods p else pure Nothing
 
 probeRequired : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> String -> Eff r (Maybe (List (ClosureMod, ModuleIface)))
@@ -608,8 +646,8 @@ probeRequired ctx mods p =
       required = map modNameOf (exportedDepModsOf ctx p mods)
     in pure (if allNamesIn required present then Just (orderClosurePairs pairs) else Nothing)
 
-goPkgsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> PackageContext -> List ClosureMod -> List String -> List (ClosureMod, ModuleIface) -> Eff r (Maybe (List (ClosureMod, ModuleIface)))
-goPkgsAt _ _ _ [] acc =
+goPkgsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> PackageContext -> List ClosureMod -> List String -> List (ClosureMod, ModuleIface) -> Eff r (Maybe (List (ClosureMod, ModuleIface)))
+goPkgsAt _ _ _ _ [] acc =
   if duplicatePairNames acc then
     do
       let
@@ -617,12 +655,12 @@ goPkgsAt _ _ _ [] acc =
       in pure Nothing
   else
     pure (Just acc)
-goPkgsAt fuel ctx mods (p :: rest) acc =
+goPkgsAt raw fuel ctx mods (p :: rest) acc =
   do
-    pairs <- depPairsOfPkgAt fuel ctx mods p
+    pairs <- depPairsOfPkgAt raw fuel ctx mods p
     case pairs of
       Nothing => pure Nothing
-      Just ps => goPkgsAt fuel ctx mods rest (append acc ps)
+      Just ps => goPkgsAt raw fuel ctx mods rest (append acc ps)
 
 -- | 依赖包之间是否导出同名模块。增量路径按模块名分配元变量段号，同名会让两个模块抢同一段；
 -- 这属于「依赖闭包本身有歧义」，必须回退全量让 loader 报 `RN_AmbiguousModule`
@@ -649,8 +687,9 @@ rootExportsOf _ [] = Nothing
 rootExportsOf p (r :: rest) = if rootName r == p then r.rootExports else rootExportsOf p rest
 
 -- | 依赖模块接口按地址探测并排序；导出面不全 ⇒ Nothing。
-depIfacePairsEffAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> PackageContext -> List ClosureMod -> Eff r (Maybe (List (ClosureMod, ModuleIface)))
-depIfacePairsEffAt fuel ctx mods = goPkgsAt fuel ctx mods (distinctPkgs (depModsOf ctx mods) []) []
+depIfacePairsEffAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> PackageContext -> List ClosureMod -> Eff r (Maybe (List (ClosureMod, ModuleIface)))
+depIfacePairsEffAt raw fuel ctx mods =
+  goPkgsAt raw fuel ctx mods (distinctPkgs (depModsOf ctx mods) []) []
 
 -- 写接口时把 `miDefLocs` 的文件路径归一成与 CWD 无关的形式（与 codegen 的
 -- `SplitGen.splitLocPath` 同一套前缀规则）。接口会被别的包读走，存原始路径会让
@@ -661,30 +700,30 @@ ifaceLocNorm ctx = locationPathUnder (map rootDir (contextRoots ctx)) (contextDi
 -- | 包级 check 入口：直接精化；`VUNA_ELAB_FULL=1` 强制全量。
 --
 -- 可执行包与库包只差「检查什么」（`CheckTarget`）；加载、摘要、审计、写回全在同一份。
-checkUncachedAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
-checkUncachedAt fuel wantWarnings ctx target =
+checkUncachedAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
+checkUncachedAt raw fuel wantWarnings ctx target =
   do
     full <- elabFullRequested
     if full then
-      fullCheckTarget ctx target
+      fullCheckTarget raw ctx target
     else
       do
-        mods <- summaryClosureMods ctx
+        mods <- summaryClosureMods raw ctx
         audit <- ifaceAuditRequested
         if audit then
-          auditCheckAt fuel wantWarnings ctx mods target
+          auditCheckAt raw fuel wantWarnings ctx mods target
         else
           do
-            summary <- summaryCheckPartsAt fuel wantWarnings ctx mods target
+            summary <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
             clean <- cleanForWrite wantWarnings ctx mods
             checkAndShadowWithClean ctx (Just mods) clean (pure summary)
 
 -- 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
 -- wantWarnings 时 clean 列表清空 ⇒ 本包模块全部重算（warning 不在缓存里）。
-summaryCheckPartsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, CheckedPackage))
-summaryCheckPartsAt fuel wantWarnings ctx mods target =
+summaryCheckPartsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, CheckedPackage))
+summaryCheckPartsAt raw fuel wantWarnings ctx mods target =
   do
-    depIfaces <- depIfacesOfWithAt fuel ctx mods
+    depIfaces <- depIfacesOfWithAt raw fuel ctx mods
     case depIfaces of
       Nothing =>
         do
@@ -713,24 +752,24 @@ summaryCheckPartsAt fuel wantWarnings ctx mods target =
                 in do
                   dtCheckTargetWithIfacesParts ctx target ifaces
 
-fullCheckTarget : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
-fullCheckTarget ctx target =
+fullCheckTarget : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
+fullCheckTarget raw ctx target =
   let
     _ = log! "debug" "cache-path=full"
   in do
-    mods <- shadowClosureMods ctx
+    mods <- shadowClosureMods raw ctx
     checkAndShadowWith ctx mods (dtCheckTargetParts ctx target)
 
 -- 审计（`VUNA_IFACE_AUDIT=1`）：摘要路径 vs 全量路径的诊断逐字节对拍。一致才按摘要结果
 -- 落盘；不一致报 `iface-audit-mismatch` 并**不写缓存/接口**。
-auditCheckAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
-auditCheckAt fuel wantWarnings ctx mods target =
+auditCheckAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleIface))
+auditCheckAt raw fuel wantWarnings ctx mods target =
   let
     subject = targetSubject target
     kind = targetSubjectKind target
     _ = log! "info" "iface-audit subject=${kind} entry=${subject}"
   in do
-    summary <- summaryCheckPartsAt fuel wantWarnings ctx mods target
+    summary <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
     full <- dtCheckTargetParts ctx target
     do
       compared <- pure (auditCompare kind subject (checkSignatureOf summary) (checkSignatureOf full))
