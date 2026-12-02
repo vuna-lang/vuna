@@ -1,4 +1,4 @@
--- typed case：在 case 体里用 scoped action 调编译器的进程内包加载与求值。
+-- typed case：用 CompilerKit 在当前包里求值表达式。
 module Typed.Elab where
 
 import Base
@@ -7,13 +7,8 @@ import Test.Env
 import Test.Expect
 import Test.Kit
 import Base.Effect.Core
-import Base.Effect.Env
-import Base.Effect.Fs
-import Base.Effect.Process
-import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
-import Vuna.Compiler.Driver.Dt
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Support.CompilerKit as CompilerKit
 
 export cases : List Case
 cases =
@@ -27,7 +22,7 @@ cases =
 evalCase : String -> String -> Eff [TestActionOp, TestEnv] Unit
 evalCase expr expected =
   do
-    res <- elab expr
+    res <- CompilerKit.evalExpr expr
     case res of
       OkC text => check (expectEq "elab" expected text)
       ErrC e => check (expectTrue "elab" False (diagText e))
@@ -36,23 +31,7 @@ evalCase expr expected =
 errorCase : Eff [TestActionOp, TestEnv] Unit
 errorCase =
   do
-    res <- elab "1 +"
+    res <- CompilerKit.evalExpr "1 +"
     case res of
       OkC text => check (expectTrue "elab-err" False ("expected error, got ${text}"))
       ErrC _ => check (expectTrue "elab-err" True "")
-
--- | 内部：用当前包的上下文求值一个表达式。
-elab : String -> Eff [TestActionOp, TestEnv] (Check String)
-elab expr =
-  do
-    env <- askEnv
-    runScoped (scope (elabAt env.envRepo expr))
-
--- | 内部：包加载 + 求值（真实 Fs / Env / Process 行）。
-elabAt : String -> String -> Eff [FsOp, EnvOp, ProcessOp] (Check String)
-elabAt dir expr =
-  do
-    ctxR <- contextForDir dir
-    case ctxR of
-      ErrC e => pure (ErrC e)
-      OkC ctx => dtEvalExpr ctx "" expr
