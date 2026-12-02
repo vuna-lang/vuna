@@ -5,7 +5,7 @@ name: merge-queue-sweep
 # cron 只做漏网事件的兜底；只处理非 draft、无 hold、已 arm、mergeStateStatus=CLEAN/UNSTABLE
 # 且不在队列里的 PR。
 #
-# 手动执行：nix/tools/merge-queue.sh sweep [--dry-run] [<pr>...]
+# 手动执行：scripts/github/merge-queue.sh sweep [--dry-run] [<pr>...]
 on:
   # ci / gates 在 PR 上完成时立即补入队；merge_group 的运行由下面的 conditions 过滤掉。
   workflow_run:
@@ -58,9 +58,9 @@ jobs:
             sleep 10
           done
           # shellcheck disable=SC2086
-          nix/tools/merge-queue.sh sweep $prs
+          scripts/github/merge-queue.sh sweep $prs
       - name: sweep all open pull requests
         if: github.event_name != 'workflow_run'
         env:
           GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
-        run: nix/tools/merge-queue.sh sweep
+        run: scripts/github/merge-queue.sh sweep

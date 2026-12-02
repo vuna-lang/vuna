@@ -499,7 +499,11 @@ dedent，开引号后的首个换行由 lexer 丢弃、渲染时按需补回）�
 | `vuna-dev obs symbols [--out FILE] [OUTDIR]` | 从 split 产物的 `#line` 指令抽 `vuna-symbols.json`（OCaml 符号 → `.vuna` 位置） |
 | `vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]` | CDP Profiler 子集（自带 HTTP 发现端点 + WebSocket 传输，经中立库 `vuna-http`；串行 accept，连接间空闲即退出；**离线**：`Profiler.stop` 由 TRACE 的 cpu 采样换算，非 live 采样；退出码 0/1/2） |
 
-## 9. 仓库协作脚本（`pr.sh` / `merge-queue.sh`）
+## 9. 仓库协作脚本（`scripts/github/`）
+
+GitHub 运维脚本（开 PR、标签、issue、合并队列）位于 `scripts/github/`；其余开发工具
+（`dev-loop.sh` / `test-inventory.sh` / `backend-check.sh` / `metrics.sh` / `obs.sh` /
+`context-budget.sh`）仍在 `nix/tools/`。
 
 `gh` 没有合并队列子命令，也没有查看队列位置的命令；仓库脚本把开 PR 与队列操作封装起来。
 依赖 `gh`（已登录，`pull-requests: write`）与 `jq`（`nix develop` 提供）。
@@ -507,10 +511,10 @@ dedent，开引号后的首个换行由 lexer 丢弃、渲染时按需补回）�
 开 PR 的主路径是一条命令，默认守候到终态：
 
 ```console
-nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
-nix/tools/pr.sh open --dry-run                   # 只校验并打印计划，不触网
-nix/tools/pr.sh wait [<pr|branch>] [timeout] [interval]   # 省略目标 = 当前分支
-nix/tools/pr.sh status [branch]                  # 队列位置 / 状态 / ETA
+scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
+scripts/github/pr.sh open --dry-run                   # 只校验并打印计划，不触网
+scripts/github/pr.sh wait [<pr|branch>] [timeout] [interval]   # 省略目标 = 当前分支
+scripts/github/pr.sh status [branch]                  # 队列位置 / 状态 / ETA
 ```
 
 - `open` 依次校验副 worktree / 非 `main` / 干净工作区 / 线性历史 / 无 WIP 提交，然后
@@ -528,14 +532,14 @@ nix/tools/pr.sh status [branch]                  # 队列位置 / 状态 / ETA
 队列侧（`merge-queue.sh` 仍是唯一实现）：
 
 ```console
-nix/tools/merge-queue.sh status [branch]        # 队列位置 / 状态 / ETA
-nix/tools/merge-queue.sh arm <pr>               # 打开 auto-merge
-nix/tools/merge-queue.sh disarm <pr>            # 关闭 auto-merge
-nix/tools/merge-queue.sh enqueue <pr> [--jump]  # 手动入队
-nix/tools/merge-queue.sh dequeue <pr>           # 移出队列
-nix/tools/merge-queue.sh wait [<pr|branch>] [timeout] [interval]
+scripts/github/merge-queue.sh status [branch]        # 队列位置 / 状态 / ETA
+scripts/github/merge-queue.sh arm <pr>               # 打开 auto-merge
+scripts/github/merge-queue.sh disarm <pr>            # 关闭 auto-merge
+scripts/github/merge-queue.sh enqueue <pr> [--jump]  # 手动入队
+scripts/github/merge-queue.sh dequeue <pr>           # 移出队列
+scripts/github/merge-queue.sh wait [<pr|branch>] [timeout] [interval]
                                                 # 守候到合并/关闭/冲突/检查失败等；只读，不 rebase
-nix/tools/merge-queue.sh sweep [--dry-run]      # 扫已 arm 且 CLEAN 的 PR 补 enqueue
+scripts/github/merge-queue.sh sweep [--dry-run]      # 扫已 arm 且 CLEAN 的 PR 补 enqueue
 ```
 
 - 正常合并靠 auto-merge 的 arm；`sweep` 在 checks 绿后补 enqueue，兜底 GitHub 回归
