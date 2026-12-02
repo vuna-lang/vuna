@@ -677,6 +677,10 @@ let
           # 完整 gate 在计划里时，area 切片被它覆盖，去掉重复构建。
           | (if ($refs0 | index("check:vuna-tests-gate")) != null
              then [$refs0[] as $r | select(($group_defs.slices | index($r)) == null) | $r]
+             else $refs0 end)
+          # 完整 e2e 在计划里时，smoke（全部是 e2e 子集）也被覆盖。
+          | (if ($refs0 | index("check:vuna-tests-e2e")) != null
+             then [$refs0[] as $r | select(($group_defs.smoke | index($r)) == null) | $r]
              else $refs0 end) | .[]
         ' "$@"
       }
@@ -707,14 +711,14 @@ let
         esac
       }
 
-      # 计划切分：area 切片与 native 窄档各占一个 matrix job，其余留在汇总 job。
+      # 计划切分：area 切片、smoke 与 native 窄档各占一个 matrix job，其余留在汇总 job。
       # `--without-suite-covered` 先去掉完整 gate 已覆盖的 gate/e2e 与切片。
       plan_matrix() {
         mode=$1
         shift
         refs=$(select_refs "$mode" "$@")
         printf '%s\n' "$refs" | jq -R -s -c --argjson group_defs "$group_defs_json" --argjson pr_gates "$pr_gates_json" '
-          ($group_defs.slices + $pr_gates.nativePr) as $heavy
+          ($group_defs.slices + $group_defs.smoke + $pr_gates.nativePr) as $heavy
           | split("\n") | map(select(length > 0)) as $refs
           | {
               parallel: [$refs[] as $r | select(($heavy | index($r)) != null) | $r],
