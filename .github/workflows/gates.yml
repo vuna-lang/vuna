@@ -204,6 +204,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect.outputs.matrix) }}
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: ${{ matrix.item }}
       refs: ${{ matrix.item }}
@@ -221,6 +222,7 @@ jobs:
     needs: [detect, suite]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: gates
       refs: ${{ needs.detect.outputs.core }}

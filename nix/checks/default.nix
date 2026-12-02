@@ -149,7 +149,7 @@ let
     pkgs.runCommand name
       {
         inherit nativeBuildInputs;
-        # 本仓库没有二进制缓存：不向 substituter 查询。
+        # checks 不进二进制缓存：同树命中会跳过实跑，掩盖抖动。
         allowSubstitutes = false;
       }
       ''
