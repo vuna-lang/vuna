@@ -11,7 +11,7 @@ vuna_Base_x46_Data_x46_Pair_x46_firstOf:
   .L0:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  mov rdx, [rbp-24]
+  mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
   mov rdx, [rbp-24]
@@ -31,7 +31,7 @@ vuna_Base_x46_Data_x46_Pair_x46_secondOf:
   .L1:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  mov rdx, [rbp-24]
+  mov rdx, rax
   mov rax, [rdx]
   mov rdx, [rbp-24]
   mov rax, [rdx+8]

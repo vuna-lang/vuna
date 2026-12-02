@@ -50,46 +50,47 @@ and v_encAltsGo = (fun (mc0 : Core_dTerm.t_CaseAlt B_dData_dList.t_List) (mc1 : 
 ))
 # 77 "Vuna/Compiler/Core/Canonical.vuna"
 and v_encTerm = (fun (mc0 : Core_dTerm.t_Term) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
-  | Core_dTerm.C_Term_TRecord (dtb__11, dtb__12) -> ((Base_dBytes.v_encTag 17) ((Base_dBytes.v_encStr dtb__11) ((v_encArgs dtb__12) mc1)))
-  | Core_dTerm.C_Term_TFloat (dtb__13) -> ((Base_dBytes.v_encTag 16) ((Base_dBytes.v_encStr dtb__13) mc1))
-  | Core_dTerm.C_Term_TIf (dtb__14, dtb__15, dtb__16) -> ((Base_dBytes.v_encTag 15) ((v_encTerm dtb__14) ((v_encTerm dtb__15) ((v_encTerm dtb__16) mc1))))
-  | Core_dTerm.C_Term_TBool (dtb__17) -> ((Base_dBytes.v_encTag 14) ((Base_dBytes.v_encBool dtb__17) mc1))
-  | Core_dTerm.C_Term_TStr (dtb__18) -> ((Base_dBytes.v_encTag 13) ((Base_dBytes.v_encStr dtb__18) mc1))
-  | Core_dTerm.C_Term_TInt (dtb__19) -> ((Base_dBytes.v_encTag 12) ((Base_dBytes.v_encInt dtb__19) mc1))
-  | Core_dTerm.C_Term_TRecUpd (dtb__20, dtb__21, dtb__22, dtb__23, dtb__24) -> ((Base_dBytes.v_encTag 11) ((v_encTerm dtb__20) ((Base_dBytes.v_encStr dtb__21) ((v_encBinders dtb__22) ((v_encInts dtb__23) ((v_encTerm dtb__24) mc1))))))
-  | Core_dTerm.C_Term_TProj (dtb__25, dtb__26, dtb__27, dtb__28, dtb__29) -> ((Base_dBytes.v_encTag 10) ((v_encTerm dtb__25) ((Base_dBytes.v_encStr dtb__26) ((v_encBinders dtb__27) ((Base_dBytes.v_encInt dtb__28) ((Base_dBytes.v_encInt dtb__29) mc1))))))
-  | Core_dTerm.C_Term_TCase (dtb__30, dtb__31) -> ((Base_dBytes.v_encTag 9) ((v_encTerm dtb__30) ((v_encAlts dtb__31) mc1)))
-  | Core_dTerm.C_Term_TMk (dtb__32, dtb__33) -> ((Base_dBytes.v_encTag 8) ((Base_dBytes.v_encStr dtb__32) ((v_encArgs dtb__33) mc1)))
-  | Core_dTerm.C_Term_TCon (dtb__34, dtb__35) -> ((Base_dBytes.v_encTag 7) ((Base_dBytes.v_encStr dtb__34) ((v_encArgs dtb__35) mc1)))
-  | Core_dTerm.C_Term_TApp (dtb__36, dtb__37, dtb__38) -> ((Base_dBytes.v_encTag 6) ((v_encTerm dtb__36) ((v_encTerm dtb__37) ((v_encRig dtb__38) mc1))))
-  | Core_dTerm.C_Term_TLam (dtb__39, dtb__40, dtb__41, dtb__42, dtb__43) -> ((Base_dBytes.v_encTag 5) ((Base_dBytes.v_encStr dtb__39) ((v_encRig dtb__40) ((v_encTerm dtb__43) mc1))))
-  | Core_dTerm.C_Term_TPi (dtb__44, dtb__45, dtb__46, dtb__47, dtb__48) -> ((Base_dBytes.v_encTag 4) ((Base_dBytes.v_encStr dtb__44) ((Base_dBytes.v_encBool dtb__45) ((v_encRig dtb__46) ((v_encTerm dtb__47) ((v_encTerm dtb__48) mc1))))))
-  | Core_dTerm.C_Term_TType (dtb__49) -> ((Base_dBytes.v_encTag 3) ((Base_dBytes.v_encInt (Core_dTerm.v_levelToInt dtb__49)) mc1))
-  | Core_dTerm.C_Term_TGlobal (dtb__50) -> ((Base_dBytes.v_encTag 2) ((Base_dBytes.v_encStr dtb__50) mc1))
-  | Core_dTerm.C_Term_TMeta (dtb__51) -> ((Base_dBytes.v_encTag 1) ((Base_dBytes.v_encInt dtb__51) mc1))
-  | Core_dTerm.C_Term_TVar (dtb__52, dtb__53, dtb__54) -> ((Base_dBytes.v_encTag 0) ((Base_dBytes.v_encStr dtb__52) ((Base_dBytes.v_encInt dtb__53) mc1)))
+  | Core_dTerm.C_Term_TNat (dtb__11) -> ((Base_dBytes.v_encTag 18) ((Base_dBytes.v_encInt dtb__11) mc1))
+  | Core_dTerm.C_Term_TRecord (dtb__12, dtb__13) -> ((Base_dBytes.v_encTag 17) ((Base_dBytes.v_encStr dtb__12) ((v_encArgs dtb__13) mc1)))
+  | Core_dTerm.C_Term_TFloat (dtb__14) -> ((Base_dBytes.v_encTag 16) ((Base_dBytes.v_encStr dtb__14) mc1))
+  | Core_dTerm.C_Term_TIf (dtb__15, dtb__16, dtb__17) -> ((Base_dBytes.v_encTag 15) ((v_encTerm dtb__15) ((v_encTerm dtb__16) ((v_encTerm dtb__17) mc1))))
+  | Core_dTerm.C_Term_TBool (dtb__18) -> ((Base_dBytes.v_encTag 14) ((Base_dBytes.v_encBool dtb__18) mc1))
+  | Core_dTerm.C_Term_TStr (dtb__19) -> ((Base_dBytes.v_encTag 13) ((Base_dBytes.v_encStr dtb__19) mc1))
+  | Core_dTerm.C_Term_TInt (dtb__20) -> ((Base_dBytes.v_encTag 12) ((Base_dBytes.v_encInt dtb__20) mc1))
+  | Core_dTerm.C_Term_TRecUpd (dtb__21, dtb__22, dtb__23, dtb__24, dtb__25) -> ((Base_dBytes.v_encTag 11) ((v_encTerm dtb__21) ((Base_dBytes.v_encStr dtb__22) ((v_encBinders dtb__23) ((v_encInts dtb__24) ((v_encTerm dtb__25) mc1))))))
+  | Core_dTerm.C_Term_TProj (dtb__26, dtb__27, dtb__28, dtb__29, dtb__30) -> ((Base_dBytes.v_encTag 10) ((v_encTerm dtb__26) ((Base_dBytes.v_encStr dtb__27) ((v_encBinders dtb__28) ((Base_dBytes.v_encInt dtb__29) ((Base_dBytes.v_encInt dtb__30) mc1))))))
+  | Core_dTerm.C_Term_TCase (dtb__31, dtb__32) -> ((Base_dBytes.v_encTag 9) ((v_encTerm dtb__31) ((v_encAlts dtb__32) mc1)))
+  | Core_dTerm.C_Term_TMk (dtb__33, dtb__34) -> ((Base_dBytes.v_encTag 8) ((Base_dBytes.v_encStr dtb__33) ((v_encArgs dtb__34) mc1)))
+  | Core_dTerm.C_Term_TCon (dtb__35, dtb__36) -> ((Base_dBytes.v_encTag 7) ((Base_dBytes.v_encStr dtb__35) ((v_encArgs dtb__36) mc1)))
+  | Core_dTerm.C_Term_TApp (dtb__37, dtb__38, dtb__39) -> ((Base_dBytes.v_encTag 6) ((v_encTerm dtb__37) ((v_encTerm dtb__38) ((v_encRig dtb__39) mc1))))
+  | Core_dTerm.C_Term_TLam (dtb__40, dtb__41, dtb__42, dtb__43, dtb__44) -> ((Base_dBytes.v_encTag 5) ((Base_dBytes.v_encStr dtb__40) ((v_encRig dtb__41) ((v_encTerm dtb__44) mc1))))
+  | Core_dTerm.C_Term_TPi (dtb__45, dtb__46, dtb__47, dtb__48, dtb__49) -> ((Base_dBytes.v_encTag 4) ((Base_dBytes.v_encStr dtb__45) ((Base_dBytes.v_encBool dtb__46) ((v_encRig dtb__47) ((v_encTerm dtb__48) ((v_encTerm dtb__49) mc1))))))
+  | Core_dTerm.C_Term_TType (dtb__50) -> ((Base_dBytes.v_encTag 3) ((Base_dBytes.v_encInt (Core_dTerm.v_levelToInt dtb__50)) mc1))
+  | Core_dTerm.C_Term_TGlobal (dtb__51) -> ((Base_dBytes.v_encTag 2) ((Base_dBytes.v_encStr dtb__51) mc1))
+  | Core_dTerm.C_Term_TMeta (dtb__52) -> ((Base_dBytes.v_encTag 1) ((Base_dBytes.v_encInt dtb__52) mc1))
+  | Core_dTerm.C_Term_TVar (dtb__53, dtb__54, dtb__55) -> ((Base_dBytes.v_encTag 0) ((Base_dBytes.v_encStr dtb__53) ((Base_dBytes.v_encInt dtb__54) mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 100 "Vuna/Compiler/Core/Canonical.vuna"
+# 101 "Vuna/Compiler/Core/Canonical.vuna"
 let v_encTermBytes = (fun (t : Core_dTerm.t_Term) -> ((Base_dBytes.v_encTop v_encTerm) t))
 
-# 108 "Vuna/Compiler/Core/Canonical.vuna"
+# 109 "Vuna/Compiler/Core/Canonical.vuna"
 let v_decRig = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__55) -> (match dtb__55 with
-  | { B_dData_dPair.f_Pair_first = dtb__56; B_dData_dPair.f_Pair_second = dtb__57 } -> (if (dtb__56 = 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Core_dTerm.C_Rig_Rig0; B_dData_dPair.f_Pair_second = dtb__57 })) else (if (dtb__56 = 1) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Core_dTerm.C_Rig_Rig1; B_dData_dPair.f_Pair_second = dtb__57 })) else (if (dtb__56 = 2) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Core_dTerm.C_Rig_RigOmega; B_dData_dPair.f_Pair_second = dtb__57 })) else B_dData_dMaybe.C_Maybe_Nothing)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__56) -> (match dtb__56 with
+  | { B_dData_dPair.f_Pair_first = dtb__57; B_dData_dPair.f_Pair_second = dtb__58 } -> (if (dtb__57 = 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Core_dTerm.C_Rig_Rig0; B_dData_dPair.f_Pair_second = dtb__58 })) else (if (dtb__57 = 1) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Core_dTerm.C_Rig_Rig1; B_dData_dPair.f_Pair_second = dtb__58 })) else (if (dtb__57 = 2) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Core_dTerm.C_Rig_RigOmega; B_dData_dPair.f_Pair_second = dtb__58 })) else B_dData_dMaybe.C_Maybe_Nothing)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 136 "Vuna/Compiler/Core/Canonical.vuna"
+# 137 "Vuna/Compiler/Core/Canonical.vuna"
 let v_decBinder = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decStr (fuel - 1)) bytes) in (match nd_uscrut2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__58) -> (match dtb__58 with
-  | { B_dData_dPair.f_Pair_first = dtb__59; B_dData_dPair.f_Pair_second = dtb__60 } -> (let nd_uscrut9 = ((v_decRig (fuel - 1)) dtb__60) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__61) -> (match dtb__61 with
-  | { B_dData_dPair.f_Pair_first = dtb__62; B_dData_dPair.f_Pair_second = dtb__63 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = dtb__59; B_dData_dPair.f_Pair_second = dtb__62 }; B_dData_dPair.f_Pair_second = dtb__63 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__59) -> (match dtb__59 with
+  | { B_dData_dPair.f_Pair_first = dtb__60; B_dData_dPair.f_Pair_second = dtb__61 } -> (let nd_uscrut9 = ((v_decRig (fuel - 1)) dtb__61) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__62) -> (match dtb__62 with
+  | { B_dData_dPair.f_Pair_first = dtb__63; B_dData_dPair.f_Pair_second = dtb__64 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = dtb__60; B_dData_dPair.f_Pair_second = dtb__63 }; B_dData_dPair.f_Pair_second = dtb__64 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -101,12 +102,12 @@ let v_decBinder = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 123 "Vuna/Compiler/Core/Canonical.vuna"
+# 124 "Vuna/Compiler/Core/Canonical.vuna"
 let rec v_decArg = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decTerm (fuel - 1)) bytes) in (match nd_uscrut2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__64) -> (match dtb__64 with
-  | { B_dData_dPair.f_Pair_first = dtb__65; B_dData_dPair.f_Pair_second = dtb__66 } -> (let nd_uscrut9 = ((v_decRig (fuel - 1)) dtb__66) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (match dtb__67 with
-  | { B_dData_dPair.f_Pair_first = dtb__68; B_dData_dPair.f_Pair_second = dtb__69 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = dtb__65; B_dData_dPair.f_Pair_second = dtb__68 }; B_dData_dPair.f_Pair_second = dtb__69 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__65) -> (match dtb__65 with
+  | { B_dData_dPair.f_Pair_first = dtb__66; B_dData_dPair.f_Pair_second = dtb__67 } -> (let nd_uscrut9 = ((v_decRig (fuel - 1)) dtb__67) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__68) -> (match dtb__68 with
+  | { B_dData_dPair.f_Pair_first = dtb__69; B_dData_dPair.f_Pair_second = dtb__70 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = dtb__66; B_dData_dPair.f_Pair_second = dtb__69 }; B_dData_dPair.f_Pair_second = dtb__70 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -117,14 +118,14 @@ let rec v_decArg = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <=
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 149 "Vuna/Compiler/Core/Canonical.vuna"
+# 150 "Vuna/Compiler/Core/Canonical.vuna"
 and v_decAlt = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decStr (fuel - 1)) bytes) in (match nd_uscrut2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__70) -> (match dtb__70 with
-  | { B_dData_dPair.f_Pair_first = dtb__71; B_dData_dPair.f_Pair_second = dtb__72 } -> (let nd_uscrut9 = (((Base_dBytes.v_decList v_decBinder) (fuel - 1)) dtb__72) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__73) -> (match dtb__73 with
-  | { B_dData_dPair.f_Pair_first = dtb__74; B_dData_dPair.f_Pair_second = dtb__75 } -> (let nd_uscrut16 = ((v_decTerm (fuel - 1)) dtb__75) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__76) -> (match dtb__76 with
-  | { B_dData_dPair.f_Pair_first = dtb__77; B_dData_dPair.f_Pair_second = dtb__78 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Core_dTerm.f_CaseAlt_caseAltName = dtb__71; Core_dTerm.f_CaseAlt_caseAltBinders = (Core_dTerm.v_bindersOfPairs dtb__74); Core_dTerm.f_CaseAlt_caseAltBody = dtb__77 }; B_dData_dPair.f_Pair_second = dtb__78 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__71) -> (match dtb__71 with
+  | { B_dData_dPair.f_Pair_first = dtb__72; B_dData_dPair.f_Pair_second = dtb__73 } -> (let nd_uscrut9 = (((Base_dBytes.v_decList v_decBinder) (fuel - 1)) dtb__73) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__74) -> (match dtb__74 with
+  | { B_dData_dPair.f_Pair_first = dtb__75; B_dData_dPair.f_Pair_second = dtb__76 } -> (let nd_uscrut16 = ((v_decTerm (fuel - 1)) dtb__76) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__77) -> (match dtb__77 with
+  | { B_dData_dPair.f_Pair_first = dtb__78; B_dData_dPair.f_Pair_second = dtb__79 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = { Core_dTerm.f_CaseAlt_caseAltName = dtb__72; Core_dTerm.f_CaseAlt_caseAltBinders = (Core_dTerm.v_bindersOfPairs dtb__75); Core_dTerm.f_CaseAlt_caseAltBody = dtb__78 }; B_dData_dPair.f_Pair_second = dtb__79 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -140,14 +141,14 @@ and v_decAlt = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 165 "Vuna/Compiler/Core/Canonical.vuna"
+# 166 "Vuna/Compiler/Core/Canonical.vuna"
 and v_decTerm = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dBytes.v_decTag fuel) bytes) in (match nd_uscrut2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__79) -> (match dtb__79 with
-  | { B_dData_dPair.f_Pair_first = dtb__80; B_dData_dPair.f_Pair_second = dtb__81 } -> (if (dtb__80 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__82) -> (match dtb__82 with
-  | { B_dData_dPair.f_Pair_first = dtb__83; B_dData_dPair.f_Pair_second = dtb__84 } -> (let nd_uscrut16 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__84) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__85) -> (match dtb__85 with
-  | { B_dData_dPair.f_Pair_first = dtb__86; B_dData_dPair.f_Pair_second = dtb__87 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TVar (dtb__83, dtb__86, v_noSpan)); B_dData_dPair.f_Pair_second = dtb__87 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__80) -> (match dtb__80 with
+  | { B_dData_dPair.f_Pair_first = dtb__81; B_dData_dPair.f_Pair_second = dtb__82 } -> (if (dtb__81 = 0) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__83) -> (match dtb__83 with
+  | { B_dData_dPair.f_Pair_first = dtb__84; B_dData_dPair.f_Pair_second = dtb__85 } -> (let nd_uscrut16 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__85) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__86) -> (match dtb__86 with
+  | { B_dData_dPair.f_Pair_first = dtb__87; B_dData_dPair.f_Pair_second = dtb__88 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TVar (dtb__84, dtb__87, v_noSpan)); B_dData_dPair.f_Pair_second = dtb__88 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -157,157 +158,38 @@ and v_decTerm = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0)
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 1) then (let nd_uscrut9 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__88) -> (match dtb__88 with
-  | { B_dData_dPair.f_Pair_first = dtb__89; B_dData_dPair.f_Pair_second = dtb__90 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TMeta (dtb__89)); B_dData_dPair.f_Pair_second = dtb__90 }))
+)) else (if (dtb__81 = 1) then (let nd_uscrut9 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (match dtb__89 with
+  | { B_dData_dPair.f_Pair_first = dtb__90; B_dData_dPair.f_Pair_second = dtb__91 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TMeta (dtb__90)); B_dData_dPair.f_Pair_second = dtb__91 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 2) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__91) -> (match dtb__91 with
-  | { B_dData_dPair.f_Pair_first = dtb__92; B_dData_dPair.f_Pair_second = dtb__93 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TGlobal (dtb__92)); B_dData_dPair.f_Pair_second = dtb__93 }))
+)) else (if (dtb__81 = 2) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__92) -> (match dtb__92 with
+  | { B_dData_dPair.f_Pair_first = dtb__93; B_dData_dPair.f_Pair_second = dtb__94 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TGlobal (dtb__93)); B_dData_dPair.f_Pair_second = dtb__94 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 3) then (let nd_uscrut9 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__94) -> (match dtb__94 with
-  | { B_dData_dPair.f_Pair_first = dtb__95; B_dData_dPair.f_Pair_second = dtb__96 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TType ((Core_dTerm.v_levelOfInt dtb__95))); B_dData_dPair.f_Pair_second = dtb__96 }))
+)) else (if (dtb__81 = 3) then (let nd_uscrut9 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__95) -> (match dtb__95 with
+  | { B_dData_dPair.f_Pair_first = dtb__96; B_dData_dPair.f_Pair_second = dtb__97 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TType ((Core_dTerm.v_levelOfInt dtb__96))); B_dData_dPair.f_Pair_second = dtb__97 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 4) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__97) -> (match dtb__97 with
-  | { B_dData_dPair.f_Pair_first = dtb__98; B_dData_dPair.f_Pair_second = dtb__99 } -> (let nd_uscrut16 = ((Base_dBytes.v_decBool (fuel - 1)) dtb__99) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__100) -> (match dtb__100 with
-  | { B_dData_dPair.f_Pair_first = dtb__101; B_dData_dPair.f_Pair_second = dtb__102 } -> (let nd_uscrut23 = ((v_decRig (fuel - 1)) dtb__102) in (match nd_uscrut23 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__103) -> (match dtb__103 with
-  | { B_dData_dPair.f_Pair_first = dtb__104; B_dData_dPair.f_Pair_second = dtb__105 } -> (let nd_uscrut30 = ((v_decTerm (fuel - 1)) dtb__105) in (match nd_uscrut30 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__106) -> (match dtb__106 with
-  | { B_dData_dPair.f_Pair_first = dtb__107; B_dData_dPair.f_Pair_second = dtb__108 } -> (let nd_uscrut37 = ((v_decTerm (fuel - 1)) dtb__108) in (match nd_uscrut37 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__109) -> (match dtb__109 with
-  | { B_dData_dPair.f_Pair_first = dtb__110; B_dData_dPair.f_Pair_second = dtb__111 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TPi (dtb__98, dtb__101, dtb__104, dtb__107, dtb__110)); B_dData_dPair.f_Pair_second = dtb__111 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 5) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__112) -> (match dtb__112 with
-  | { B_dData_dPair.f_Pair_first = dtb__113; B_dData_dPair.f_Pair_second = dtb__114 } -> (let nd_uscrut16 = ((v_decRig (fuel - 1)) dtb__114) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__115) -> (match dtb__115 with
-  | { B_dData_dPair.f_Pair_first = dtb__116; B_dData_dPair.f_Pair_second = dtb__117 } -> (let nd_uscrut23 = ((v_decTerm (fuel - 1)) dtb__117) in (match nd_uscrut23 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__118) -> (match dtb__118 with
-  | { B_dData_dPair.f_Pair_first = dtb__119; B_dData_dPair.f_Pair_second = dtb__120 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TLam (dtb__113, dtb__116, B_dData_dMaybe.C_Maybe_Nothing, v_noSpan, dtb__119)); B_dData_dPair.f_Pair_second = dtb__120 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 6) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__121) -> (match dtb__121 with
-  | { B_dData_dPair.f_Pair_first = dtb__122; B_dData_dPair.f_Pair_second = dtb__123 } -> (let nd_uscrut16 = ((v_decTerm (fuel - 1)) dtb__123) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__124) -> (match dtb__124 with
-  | { B_dData_dPair.f_Pair_first = dtb__125; B_dData_dPair.f_Pair_second = dtb__126 } -> (let nd_uscrut23 = ((v_decRig (fuel - 1)) dtb__126) in (match nd_uscrut23 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__127) -> (match dtb__127 with
-  | { B_dData_dPair.f_Pair_first = dtb__128; B_dData_dPair.f_Pair_second = dtb__129 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TApp (dtb__122, dtb__125, dtb__128)); B_dData_dPair.f_Pair_second = dtb__129 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 7) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__130) -> (match dtb__130 with
-  | { B_dData_dPair.f_Pair_first = dtb__131; B_dData_dPair.f_Pair_second = dtb__132 } -> (let nd_uscrut16 = (((Base_dBytes.v_decList v_decArg) (fuel - 1)) dtb__132) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__133) -> (match dtb__133 with
-  | { B_dData_dPair.f_Pair_first = dtb__134; B_dData_dPair.f_Pair_second = dtb__135 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TCon (dtb__131, dtb__134)); B_dData_dPair.f_Pair_second = dtb__135 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 8) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__136) -> (match dtb__136 with
-  | { B_dData_dPair.f_Pair_first = dtb__137; B_dData_dPair.f_Pair_second = dtb__138 } -> (let nd_uscrut16 = (((Base_dBytes.v_decList v_decArg) (fuel - 1)) dtb__138) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__139) -> (match dtb__139 with
-  | { B_dData_dPair.f_Pair_first = dtb__140; B_dData_dPair.f_Pair_second = dtb__141 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TMk (dtb__137, dtb__140)); B_dData_dPair.f_Pair_second = dtb__141 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 9) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__142) -> (match dtb__142 with
-  | { B_dData_dPair.f_Pair_first = dtb__143; B_dData_dPair.f_Pair_second = dtb__144 } -> (let nd_uscrut16 = (((Base_dBytes.v_decList v_decAlt) (fuel - 1)) dtb__144) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__145) -> (match dtb__145 with
-  | { B_dData_dPair.f_Pair_first = dtb__146; B_dData_dPair.f_Pair_second = dtb__147 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TCase (dtb__143, dtb__146)); B_dData_dPair.f_Pair_second = dtb__147 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 10) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__148) -> (match dtb__148 with
-  | { B_dData_dPair.f_Pair_first = dtb__149; B_dData_dPair.f_Pair_second = dtb__150 } -> (let nd_uscrut16 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__150) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__151) -> (match dtb__151 with
-  | { B_dData_dPair.f_Pair_first = dtb__152; B_dData_dPair.f_Pair_second = dtb__153 } -> (let nd_uscrut23 = (((Base_dBytes.v_decList v_decBinder) (fuel - 1)) dtb__153) in (match nd_uscrut23 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__154) -> (match dtb__154 with
-  | { B_dData_dPair.f_Pair_first = dtb__155; B_dData_dPair.f_Pair_second = dtb__156 } -> (let nd_uscrut30 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__156) in (match nd_uscrut30 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__157) -> (match dtb__157 with
-  | { B_dData_dPair.f_Pair_first = dtb__158; B_dData_dPair.f_Pair_second = dtb__159 } -> (let nd_uscrut37 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__159) in (match nd_uscrut37 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__160) -> (match dtb__160 with
-  | { B_dData_dPair.f_Pair_first = dtb__161; B_dData_dPair.f_Pair_second = dtb__162 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TProj (dtb__149, dtb__152, dtb__155, dtb__158, dtb__161)); B_dData_dPair.f_Pair_second = dtb__162 }))
+)) else (if (dtb__81 = 4) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__98) -> (match dtb__98 with
+  | { B_dData_dPair.f_Pair_first = dtb__99; B_dData_dPair.f_Pair_second = dtb__100 } -> (let nd_uscrut16 = ((Base_dBytes.v_decBool (fuel - 1)) dtb__100) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__101) -> (match dtb__101 with
+  | { B_dData_dPair.f_Pair_first = dtb__102; B_dData_dPair.f_Pair_second = dtb__103 } -> (let nd_uscrut23 = ((v_decRig (fuel - 1)) dtb__103) in (match nd_uscrut23 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__104) -> (match dtb__104 with
+  | { B_dData_dPair.f_Pair_first = dtb__105; B_dData_dPair.f_Pair_second = dtb__106 } -> (let nd_uscrut30 = ((v_decTerm (fuel - 1)) dtb__106) in (match nd_uscrut30 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__107) -> (match dtb__107 with
+  | { B_dData_dPair.f_Pair_first = dtb__108; B_dData_dPair.f_Pair_second = dtb__109 } -> (let nd_uscrut37 = ((v_decTerm (fuel - 1)) dtb__109) in (match nd_uscrut37 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__110) -> (match dtb__110 with
+  | { B_dData_dPair.f_Pair_first = dtb__111; B_dData_dPair.f_Pair_second = dtb__112 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TPi (dtb__99, dtb__102, dtb__105, dtb__108, dtb__111)); B_dData_dPair.f_Pair_second = dtb__112 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -332,17 +214,101 @@ and v_decTerm = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0)
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 11) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__163) -> (match dtb__163 with
-  | { B_dData_dPair.f_Pair_first = dtb__164; B_dData_dPair.f_Pair_second = dtb__165 } -> (let nd_uscrut16 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__165) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__166) -> (match dtb__166 with
-  | { B_dData_dPair.f_Pair_first = dtb__167; B_dData_dPair.f_Pair_second = dtb__168 } -> (let nd_uscrut23 = (((Base_dBytes.v_decList v_decBinder) (fuel - 1)) dtb__168) in (match nd_uscrut23 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__169) -> (match dtb__169 with
-  | { B_dData_dPair.f_Pair_first = dtb__170; B_dData_dPair.f_Pair_second = dtb__171 } -> (let nd_uscrut30 = (((Base_dBytes.v_decList Base_dBytes.v_decInt) (fuel - 1)) dtb__171) in (match nd_uscrut30 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__172) -> (match dtb__172 with
-  | { B_dData_dPair.f_Pair_first = dtb__173; B_dData_dPair.f_Pair_second = dtb__174 } -> (let nd_uscrut37 = ((v_decTerm (fuel - 1)) dtb__174) in (match nd_uscrut37 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__175) -> (match dtb__175 with
-  | { B_dData_dPair.f_Pair_first = dtb__176; B_dData_dPair.f_Pair_second = dtb__177 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TRecUpd (dtb__164, dtb__167, dtb__170, dtb__173, dtb__176)); B_dData_dPair.f_Pair_second = dtb__177 }))
+)) else (if (dtb__81 = 5) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__113) -> (match dtb__113 with
+  | { B_dData_dPair.f_Pair_first = dtb__114; B_dData_dPair.f_Pair_second = dtb__115 } -> (let nd_uscrut16 = ((v_decRig (fuel - 1)) dtb__115) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__116) -> (match dtb__116 with
+  | { B_dData_dPair.f_Pair_first = dtb__117; B_dData_dPair.f_Pair_second = dtb__118 } -> (let nd_uscrut23 = ((v_decTerm (fuel - 1)) dtb__118) in (match nd_uscrut23 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__119) -> (match dtb__119 with
+  | { B_dData_dPair.f_Pair_first = dtb__120; B_dData_dPair.f_Pair_second = dtb__121 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TLam (dtb__114, dtb__117, B_dData_dMaybe.C_Maybe_Nothing, v_noSpan, dtb__120)); B_dData_dPair.f_Pair_second = dtb__121 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 6) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__122) -> (match dtb__122 with
+  | { B_dData_dPair.f_Pair_first = dtb__123; B_dData_dPair.f_Pair_second = dtb__124 } -> (let nd_uscrut16 = ((v_decTerm (fuel - 1)) dtb__124) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__125) -> (match dtb__125 with
+  | { B_dData_dPair.f_Pair_first = dtb__126; B_dData_dPair.f_Pair_second = dtb__127 } -> (let nd_uscrut23 = ((v_decRig (fuel - 1)) dtb__127) in (match nd_uscrut23 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__128) -> (match dtb__128 with
+  | { B_dData_dPair.f_Pair_first = dtb__129; B_dData_dPair.f_Pair_second = dtb__130 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TApp (dtb__123, dtb__126, dtb__129)); B_dData_dPair.f_Pair_second = dtb__130 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 7) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__131) -> (match dtb__131 with
+  | { B_dData_dPair.f_Pair_first = dtb__132; B_dData_dPair.f_Pair_second = dtb__133 } -> (let nd_uscrut16 = (((Base_dBytes.v_decList v_decArg) (fuel - 1)) dtb__133) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__134) -> (match dtb__134 with
+  | { B_dData_dPair.f_Pair_first = dtb__135; B_dData_dPair.f_Pair_second = dtb__136 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TCon (dtb__132, dtb__135)); B_dData_dPair.f_Pair_second = dtb__136 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 8) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__137) -> (match dtb__137 with
+  | { B_dData_dPair.f_Pair_first = dtb__138; B_dData_dPair.f_Pair_second = dtb__139 } -> (let nd_uscrut16 = (((Base_dBytes.v_decList v_decArg) (fuel - 1)) dtb__139) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__140) -> (match dtb__140 with
+  | { B_dData_dPair.f_Pair_first = dtb__141; B_dData_dPair.f_Pair_second = dtb__142 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TMk (dtb__138, dtb__141)); B_dData_dPair.f_Pair_second = dtb__142 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 9) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__143) -> (match dtb__143 with
+  | { B_dData_dPair.f_Pair_first = dtb__144; B_dData_dPair.f_Pair_second = dtb__145 } -> (let nd_uscrut16 = (((Base_dBytes.v_decList v_decAlt) (fuel - 1)) dtb__145) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__146) -> (match dtb__146 with
+  | { B_dData_dPair.f_Pair_first = dtb__147; B_dData_dPair.f_Pair_second = dtb__148 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TCase (dtb__144, dtb__147)); B_dData_dPair.f_Pair_second = dtb__148 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 10) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__149) -> (match dtb__149 with
+  | { B_dData_dPair.f_Pair_first = dtb__150; B_dData_dPair.f_Pair_second = dtb__151 } -> (let nd_uscrut16 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__151) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__152) -> (match dtb__152 with
+  | { B_dData_dPair.f_Pair_first = dtb__153; B_dData_dPair.f_Pair_second = dtb__154 } -> (let nd_uscrut23 = (((Base_dBytes.v_decList v_decBinder) (fuel - 1)) dtb__154) in (match nd_uscrut23 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__155) -> (match dtb__155 with
+  | { B_dData_dPair.f_Pair_first = dtb__156; B_dData_dPair.f_Pair_second = dtb__157 } -> (let nd_uscrut30 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__157) in (match nd_uscrut30 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__158) -> (match dtb__158 with
+  | { B_dData_dPair.f_Pair_first = dtb__159; B_dData_dPair.f_Pair_second = dtb__160 } -> (let nd_uscrut37 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__160) in (match nd_uscrut37 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__161) -> (match dtb__161 with
+  | { B_dData_dPair.f_Pair_first = dtb__162; B_dData_dPair.f_Pair_second = dtb__163 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TProj (dtb__150, dtb__153, dtb__156, dtb__159, dtb__162)); B_dData_dPair.f_Pair_second = dtb__163 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -367,34 +333,17 @@ and v_decTerm = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0)
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 12) then (let nd_uscrut9 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__178) -> (match dtb__178 with
-  | { B_dData_dPair.f_Pair_first = dtb__179; B_dData_dPair.f_Pair_second = dtb__180 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TInt (dtb__179)); B_dData_dPair.f_Pair_second = dtb__180 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 13) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__181) -> (match dtb__181 with
-  | { B_dData_dPair.f_Pair_first = dtb__182; B_dData_dPair.f_Pair_second = dtb__183 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TStr (dtb__182)); B_dData_dPair.f_Pair_second = dtb__183 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 14) then (let nd_uscrut9 = ((Base_dBytes.v_decBool (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__184) -> (match dtb__184 with
-  | { B_dData_dPair.f_Pair_first = dtb__185; B_dData_dPair.f_Pair_second = dtb__186 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TBool (dtb__185)); B_dData_dPair.f_Pair_second = dtb__186 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 15) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__187) -> (match dtb__187 with
-  | { B_dData_dPair.f_Pair_first = dtb__188; B_dData_dPair.f_Pair_second = dtb__189 } -> (let nd_uscrut16 = ((v_decTerm (fuel - 1)) dtb__189) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__190) -> (match dtb__190 with
-  | { B_dData_dPair.f_Pair_first = dtb__191; B_dData_dPair.f_Pair_second = dtb__192 } -> (let nd_uscrut23 = ((v_decTerm (fuel - 1)) dtb__192) in (match nd_uscrut23 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__193) -> (match dtb__193 with
-  | { B_dData_dPair.f_Pair_first = dtb__194; B_dData_dPair.f_Pair_second = dtb__195 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TIf (dtb__188, dtb__191, dtb__194)); B_dData_dPair.f_Pair_second = dtb__195 }))
+)) else (if (dtb__81 = 11) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__164) -> (match dtb__164 with
+  | { B_dData_dPair.f_Pair_first = dtb__165; B_dData_dPair.f_Pair_second = dtb__166 } -> (let nd_uscrut16 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__166) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__167) -> (match dtb__167 with
+  | { B_dData_dPair.f_Pair_first = dtb__168; B_dData_dPair.f_Pair_second = dtb__169 } -> (let nd_uscrut23 = (((Base_dBytes.v_decList v_decBinder) (fuel - 1)) dtb__169) in (match nd_uscrut23 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__170) -> (match dtb__170 with
+  | { B_dData_dPair.f_Pair_first = dtb__171; B_dData_dPair.f_Pair_second = dtb__172 } -> (let nd_uscrut30 = (((Base_dBytes.v_decList Base_dBytes.v_decInt) (fuel - 1)) dtb__172) in (match nd_uscrut30 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__173) -> (match dtb__173 with
+  | { B_dData_dPair.f_Pair_first = dtb__174; B_dData_dPair.f_Pair_second = dtb__175 } -> (let nd_uscrut37 = ((v_decTerm (fuel - 1)) dtb__175) in (match nd_uscrut37 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__176) -> (match dtb__176 with
+  | { B_dData_dPair.f_Pair_first = dtb__177; B_dData_dPair.f_Pair_second = dtb__178 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TRecUpd (dtb__165, dtb__168, dtb__171, dtb__174, dtb__177)); B_dData_dPair.f_Pair_second = dtb__178 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -409,18 +358,7 @@ and v_decTerm = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0)
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 16) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__196) -> (match dtb__196 with
-  | { B_dData_dPair.f_Pair_first = dtb__197; B_dData_dPair.f_Pair_second = dtb__198 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TFloat (dtb__197)); B_dData_dPair.f_Pair_second = dtb__198 }))
-  | _ -> failwith "DT: impossible branch"
-)
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-)) else (if (dtb__80 = 17) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__81) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__199) -> (match dtb__199 with
-  | { B_dData_dPair.f_Pair_first = dtb__200; B_dData_dPair.f_Pair_second = dtb__201 } -> (let nd_uscrut16 = (((Base_dBytes.v_decList v_decArg) (fuel - 1)) dtb__201) in (match nd_uscrut16 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__202) -> (match dtb__202 with
-  | { B_dData_dPair.f_Pair_first = dtb__203; B_dData_dPair.f_Pair_second = dtb__204 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TRecord (dtb__200, dtb__203)); B_dData_dPair.f_Pair_second = dtb__204 }))
+))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -430,17 +368,87 @@ and v_decTerm = (fun (fuel : int) (bytes : Base_dBytes.t_Cur) -> (if (fuel <= 0)
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)) else B_dData_dMaybe.C_Maybe_Nothing))))))))))))))))))
+)) else (if (dtb__81 = 12) then (let nd_uscrut9 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__179) -> (match dtb__179 with
+  | { B_dData_dPair.f_Pair_first = dtb__180; B_dData_dPair.f_Pair_second = dtb__181 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TInt (dtb__180)); B_dData_dPair.f_Pair_second = dtb__181 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 13) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__182) -> (match dtb__182 with
+  | { B_dData_dPair.f_Pair_first = dtb__183; B_dData_dPair.f_Pair_second = dtb__184 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TStr (dtb__183)); B_dData_dPair.f_Pair_second = dtb__184 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 14) then (let nd_uscrut9 = ((Base_dBytes.v_decBool (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__185) -> (match dtb__185 with
+  | { B_dData_dPair.f_Pair_first = dtb__186; B_dData_dPair.f_Pair_second = dtb__187 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TBool (dtb__186)); B_dData_dPair.f_Pair_second = dtb__187 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 15) then (let nd_uscrut9 = ((v_decTerm (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__188) -> (match dtb__188 with
+  | { B_dData_dPair.f_Pair_first = dtb__189; B_dData_dPair.f_Pair_second = dtb__190 } -> (let nd_uscrut16 = ((v_decTerm (fuel - 1)) dtb__190) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__191) -> (match dtb__191 with
+  | { B_dData_dPair.f_Pair_first = dtb__192; B_dData_dPair.f_Pair_second = dtb__193 } -> (let nd_uscrut23 = ((v_decTerm (fuel - 1)) dtb__193) in (match nd_uscrut23 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__194) -> (match dtb__194 with
+  | { B_dData_dPair.f_Pair_first = dtb__195; B_dData_dPair.f_Pair_second = dtb__196 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TIf (dtb__189, dtb__192, dtb__195)); B_dData_dPair.f_Pair_second = dtb__196 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 16) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__197) -> (match dtb__197 with
+  | { B_dData_dPair.f_Pair_first = dtb__198; B_dData_dPair.f_Pair_second = dtb__199 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TFloat (dtb__198)); B_dData_dPair.f_Pair_second = dtb__199 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 17) then (let nd_uscrut9 = ((Base_dBytes.v_decStr (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__200) -> (match dtb__200 with
+  | { B_dData_dPair.f_Pair_first = dtb__201; B_dData_dPair.f_Pair_second = dtb__202 } -> (let nd_uscrut16 = (((Base_dBytes.v_decList v_decArg) (fuel - 1)) dtb__202) in (match nd_uscrut16 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__203) -> (match dtb__203 with
+  | { B_dData_dPair.f_Pair_first = dtb__204; B_dData_dPair.f_Pair_second = dtb__205 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TRecord (dtb__201, dtb__204)); B_dData_dPair.f_Pair_second = dtb__205 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else (if (dtb__81 = 18) then (let nd_uscrut9 = ((Base_dBytes.v_decInt (fuel - 1)) dtb__82) in (match nd_uscrut9 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__206) -> (match dtb__206 with
+  | { B_dData_dPair.f_Pair_first = dtb__207; B_dData_dPair.f_Pair_second = dtb__208 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TNat (dtb__207)); B_dData_dPair.f_Pair_second = dtb__208 }))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)) else B_dData_dMaybe.C_Maybe_Nothing)))))))))))))))))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 318 "Vuna/Compiler/Core/Canonical.vuna"
+# 323 "Vuna/Compiler/Core/Canonical.vuna"
 let v_decTermComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decTerm (String.length s)) (Base_dBytes.v_curOf s)) in (match nd_uscrut1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__205) -> (match dtb__205 with
-  | { B_dData_dPair.f_Pair_first = dtb__206; B_dData_dPair.f_Pair_second = dtb__207 } -> (if (Base_dBytes.v_curAtEnd dtb__207) then (B_dData_dMaybe.C_Maybe_Just (dtb__206)) else B_dData_dMaybe.C_Maybe_Nothing)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__209) -> (match dtb__209 with
+  | { B_dData_dPair.f_Pair_first = dtb__210; B_dData_dPair.f_Pair_second = dtb__211 } -> (if (Base_dBytes.v_curAtEnd dtb__211) then (B_dData_dMaybe.C_Maybe_Just (dtb__210)) else B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing

@@ -70,6 +70,7 @@ Vuna/Compiler/Base/Walk.ml
 Vuna/Compiler/Core/Canonical.ml
 Vuna/Compiler/Core/Conv.ml
 Vuna/Compiler/Core/Eval.ml
+Vuna/Compiler/Core/Nat.ml
 Vuna/Compiler/Core/Term.ml
 Vuna/Compiler/Driver/Cache.ml
 Vuna/Compiler/Driver/Compile.ml

@@ -6,10 +6,9 @@ vuna_Base_x46_Data_x46_Bool_x46_not:
   mov rbp, rsp
   sub rsp, 16
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
   .p2align 4
   .L0:
-  mov rax, [rbp-16]
+  mov rax, rdi
   xor rax, 1
   mov rsp, rbp
   pop rbp

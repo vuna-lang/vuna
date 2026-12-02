@@ -25,7 +25,7 @@ vuna_Base_x46_Effect_x46_Host_x46_hostSync:
   mov rdi, [rbp-16]
   call vuna_Base_x46_Effect_x46_Core_x46_dropEffHead
   mov qword ptr [rbp-24], rax
-  mov rdi, [rbp-24]
+  mov rdi, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Effect_x46_Core_x46_raise
