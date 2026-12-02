@@ -94,7 +94,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
 - `case` 的**唯一规范形**：先做家族无关的源级校验（兜底位置、重复构造子、重复字面量），
   需要嵌套模式 / 同构造子多分支时经模式矩阵降级（每构造子一个分支 + 变量子模式），
   再按 scrutinee 家族降低（`Bool` → `if`，`Int` / `String` 字面量 → `if` 链，Nat 字面量
-  先展开成 `Zero` / `Succ` 构造子模式再走归纳族矩阵，归纳族 → `TCase`）。多 clause 函数与
+  先按 `Zero` / `Succ` 视图走归纳族矩阵，归纳族 → `TCase`）。多 clause 函数与
   源级 `case` 共用这套模式矩阵。
 - **`Int` / `String` 字面量 case 必须有变量 / 通配兜底**（`TC_IntStringCaseNeedsFallback`）；
   Nat 字面量模式是构造子模式的一部分，不要求兜底。

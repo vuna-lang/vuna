@@ -138,7 +138,7 @@ class 方法、instance 上下文/head/方法）仍由 `declFindings` 的 `walkT
 `nat-literal` 也复用这两套遍历：表达式位置在 `walkAppList`，类型位置在 `walkTypeSyntax`，
 模式位置在 `walkPairPat`（同一批 6 处接线）。只认裸名 `Zero` / `Succ`，闭合链只报最外层
 （内层 `Succ Zero` 不再单独报告）；替换文本是 `strFromInt` 的十进制。模式改写依赖精化器把
-Nat 字面量模式展开成构造子模式（[type-system.md](type-system.md)「依赖模式匹配与 case」），
+Nat 字面量模式按 `Zero` / `Succ` 视图参与模式矩阵（[type-system.md](type-system.md)「依赖模式匹配与 case」），
 因此 `1 => ...` 与 `Succ Zero => ...` 落在同一个模式矩阵。
 
 ## 3. 规则概览
@@ -288,7 +288,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   （值传递 / 部分应用）；注释（AST 遍历看不到）；模板插值洞。
 - **为什么等价**：期望类型是 Nat 时字面量精化成 canonical `TNat`（`Elab/Term/Impl`），
   与 `Zero` / `Succ` 视图定义性相等；类型层字面量本来就是语言特性（`Vec 3 a`）。模式里的 Nat 字面量在
-  模式解析阶段展开成 `Zero` / `Succ` 构造子模式，与手写链落同一个模式矩阵，穷尽性、
+  模式矩阵按 `Zero` / `Succ` 视图消费，与手写构造子模式落同一个矩阵，穷尽性、
   可达性与匹配顺序都不变（见 [type-system.md](type-system.md)）。
 - **可修复判据**：链单行；被替换行无 `--` / `{-` / tab / CR；切片走字节偏移并用末 token
   补全、剥离**紧邻**的成对括号（`TcErr (Succ Zero)` → `TcErr 1`、`f (Succ Zero)` →
@@ -388,7 +388,7 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   部分应用）与模板插值洞不处理；作用域语义由 `vuna check` 裁决。
 - **`nat-literal` 只认裸名 `Zero` / `Succ` 的闭合链**：开放链（`Succ n`）、带模块前缀的
   名字与注释不报；表达式推断位置的字面量默认 `Int`，只有期望类型是 Nat 时才与构造子链
-  等价，`vuna check` 是最终裁决。模式改写取决于精化器把 Nat 字面量模式展开成构造子模式
+  等价，`vuna check` 是最终裁决。模式改写取决于精化器让 Nat 字面量模式按 `Zero` / `Succ` 视图参与矩阵
   （[type-system.md](type-system.md)）；单 clause 函数直接体里的可提升 `case` 会先被
   `dispatch-lift` 整段覆盖，`--select nat-literal` 下其中的模式 finding 可能被吞掉
   （`dedupFindings` 在配置过滤之前），默认推荐配置的多轮 `--fix` 会先提升再改写。
