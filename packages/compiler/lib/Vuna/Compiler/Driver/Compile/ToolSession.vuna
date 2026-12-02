@@ -43,15 +43,13 @@ importNameStr (Import n alias q sp) = n
 toolImportsOfSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (List String)
 toolImportsOfSource ctx label source =
   do
-    parsed <- parseFileWithPath label source
+    parsed <- parseHeaderWithPath label source
     case parsed of
       ErrC _ => pure []
-      OkC parsedFile =>
+      OkC hdr =>
         let
-          sf = firstOf parsedFile
-          hdr = sf.sourceFileModDecl
-          imports = sf.sourceFileImports
-        in case hdr of
+          imports = hdr.shImports
+        in case hdr.shModDecl of
           Just (ModDecl dname _ _ _ _ _ _) => toolImportNamesOf ctx dname imports
           Nothing => toolImportNamesOf ctx "" imports
 

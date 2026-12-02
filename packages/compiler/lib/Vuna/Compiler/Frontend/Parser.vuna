@@ -225,6 +225,22 @@ semHandleRet _ = Nothing
 semHandleOp : HandleOp -> Maybe CstSem
 semHandleOp op = Just (SemAlt (handleAlt op))
 
+-- | 模块头 + import 区（不含声明区）：闭包扫描只要依赖边，不需要为整文件做语法分析。
+export record SourceHeader(..) where
+  shModDecl : Maybe ModDecl
+  shImports : List Import
+  shReexports : List ExportItem
+
+-- | 只解析模块头与 import 区（`module` / `import` / `export import` / `export module`）。
+-- 与 `parseSourceFile` 共用 `parseModDecl` / `parseImports`，区别只是不进入声明区。
+export parseHeaderTokens : String -> String -> List PTok -> Check SourceHeader
+parseHeaderTokens file source toks =
+  let
+    st0 = mkState file source toks PmStrict EvNone
+  in Vuna.Compiler.Base.Common.step
+    (parseModDecl st0)
+    (\hdr, st1 => Vuna.Compiler.Base.Common.step (parseImports (stateFuel st1) st1) (\imp, _st2 => OkC (SourceHeader hdr (firstOf imp) (secondOf imp))))
+
 -- 把逐定义导出/重导出/归约修饰符挂到模块头上；入口文件没有模块头（这些信息也无下游）。
 -- 可选模块头：`module M (导出项, ...) where`；列表省略 = 导出全部。
 parseSourceFile : Bool -> PState -> Check ((SourceFile, PState), List Diagnostic)
