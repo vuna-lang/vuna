@@ -40,6 +40,47 @@ allVarPats (p :: rest) =
     PStr _ _ => False
     PRecord _ _ _ => False
 
+-- 第一列全是 Nat 字面量（没有构造子 / 变量兜底）：Nat 的有限字面量必然不穷尽。
+export allPIntFirstCol : List (List Pat, Expr) -> Bool
+allPIntFirstCol [] = True
+allPIntFirstCol ((pats, body) :: rest) =
+  case pats of
+    [] => False
+    p :: _ => isPIntPat p && allPIntFirstCol rest
+
+isPIntPat : Pat -> Bool
+isPIntPat (PInt _ _) = True
+isPIntPat (PAs _ inner _) = isPIntPat inner
+isPIntPat (PVar _ _) = False
+isPIntPat (PWild _) = False
+isPIntPat (PCon _ _ _) = False
+isPIntPat (PStr _ _) = False
+isPIntPat (PRecord _ _ _) = False
+
+-- 第一列是否已有 `0` 字面量（缺的分支是 `Zero` 还是 `Succ`）。
+export firstPIntHasZero : List (List Pat, Expr) -> Bool
+firstPIntHasZero [] = False
+firstPIntHasZero ((pats, body) :: rest) =
+  case pats of
+    [] => firstPIntHasZero rest
+    p :: _ =>
+      case p of
+        PInt n _ => n == 0 || firstPIntHasZero rest
+        PAs _ inner _ =>
+          case inner of
+            PInt n _ => n == 0 || firstPIntHasZero rest
+            PVar _ _ => firstPIntHasZero rest
+            PWild _ => firstPIntHasZero rest
+            PCon _ _ _ => firstPIntHasZero rest
+            PStr _ _ => firstPIntHasZero rest
+            PRecord _ _ _ => firstPIntHasZero rest
+            PAs _ _ _ => firstPIntHasZero rest
+        PVar _ _ => firstPIntHasZero rest
+        PWild _ => firstPIntHasZero rest
+        PCon _ _ _ => firstPIntHasZero rest
+        PStr _ _ => firstPIntHasZero rest
+        PRecord _ _ _ => firstPIntHasZero rest
+
 -- 只拒绝「比首子句 arity 更多」的 clause；少模式的 catch-all（如 `floatPrim1 _`）
 -- 是 curry 后的合法降级，保持既有语义。
 clauseArityTooMany : Int -> List (List Pat, Expr) -> Bool

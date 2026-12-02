@@ -1,0 +1,9 @@
+-- 负例：Nat 字面量函数子句只写 `0`，缺 `Succ`，必须报 NotExhaustive 而不是
+-- Int/String 的「需要兜底」。
+import Base.Data.Nat as Nat
+
+f : Nat -> Int
+f 0 = 1
+
+main : Int
+main = f 0
