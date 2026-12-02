@@ -18,3 +18,5 @@
 | DEC-phase-concurrency | 2 个 dev 槽（通用并发上限）；远端写归 orchestrator | 技能 `vuna-phase` |
 | DEC-phase-remote | 远端写（push / PR / label / arm / enqueue / merge / teardown）只由 orchestrator 执行；phase agent 只改代码、跑验证、commit | 技能 `vuna-phase` |
 | DEC-phase-seed | seed rotation 跟随真正改变 codegen 的 phase；每个 phase 独立满足「当前 seed 编译当前源码」，不假设后续 phase 补齐 | [github-workflow.md](github-workflow.md)「合并队列」 |
+| DEC-deadslot | native 死槽清零保留：递归 / 带回边函数在指针槽最后一次读后写 0，让已死对象当轮可回收；`self` 产物约 +1.5 MB 文本是接受的代价。不做按槽 kind 的逐帧精确扫（保守根见 D3） | [native.md](native.md) §3、[native-gc-design.md](native-gc-design.md) §5.3 |
+| DEC-nocompact | 不做移动 / 压缩 GC：精确根按槽 kind 过滤只省约 11% 的字，且 CPS 后约 39% 值位置 kind 未知；因此不为压缩 GC 补 CPS 合成 binder 的 kind | [native-gc-design.md](native-gc-design.md) §5.3、[architecture-target.md](../architecture-target.md) D3 |
