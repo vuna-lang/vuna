@@ -62,6 +62,7 @@ require_number() {
 #
 # 只推 `.#prewarm`：聚合路径在远程缓存就说明整批成员都在（Cachix 存闭包），所以一次
 # path-info 就够。预热是优化：没有 cachix / token / 网络时只警告，不让开 PR 失败。
+# push 带 30s 上限：Cachix 端点卡住时不能让整个开 PR 流程一起挂住。
 warm_cache() {
   local check_only="${1:-false}"
   git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "pr.sh: 不在 git 仓库里，跳过预热" >&2; return 0; }
@@ -97,8 +98,8 @@ warm_cache() {
     echo "pr.sh: 构建 .#prewarm 失败，跳过预热" >&2
     return 0
   fi
-  if ! cachix push vuna-lang "$path" >/dev/null 2>&1; then
-    echo "pr.sh: cachix push 失败（token 或网络），跳过预热" >&2
+  if ! timeout -k 10 30s cachix push vuna-lang "$path" >/dev/null 2>&1; then
+    echo "pr.sh: cachix push 失败或超时（30s；token / 网络），跳过预热" >&2
     return 0
   fi
   t1=$(date +%s%3N)
