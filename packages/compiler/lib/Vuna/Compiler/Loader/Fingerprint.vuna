@@ -10,7 +10,7 @@ module Vuna.Compiler.Loader.Fingerprint where
 -- 口径：**身份属于编译器闭包，不属于打包它的 CLI**。
 --   * 编译器包（本包模块含 `Vuna.Compiler.Loader.Fingerprint`）的 `build-id` =
 --     本包源闭包 + 依赖身份摘要 + `buildIdSchema` 的摘要（`compilerIdOf`）；
---     `vuna build` 把它写进产物目录，`nix/seed/rotate.sh` 让 `seed/build-id` 一起入库。
+--     `vuna build` 把它写进产物目录，`nix/seed/rotate.sh` 让 `seed-ocaml/build-id` 一起入库。
 --   * 其他包的 `build-id` = 构建它的编译器的身份（继承）。
 --
 -- 运行时读取顺序：`VUNA_COMPILER_TAG`（排障/测试）→ 可执行文件旁的 `build-id`

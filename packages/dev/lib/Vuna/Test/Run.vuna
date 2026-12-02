@@ -598,8 +598,11 @@ nonNegTotal (h :: rest) =
 buildCacheDir : Member nFs FsOp r => Env -> String -> Eff r String
 buildCacheDir env staging =
   do
-    names <- fsReadDir staging
-    pure "${env.envBuildDir}/set-${buildSetKey names}"
+    files <- collectSourceFiles staging
+    let
+      root = normalizePath staging
+      rels = map (\p => stripPathPrefix root p) (filter (\p => endsWith ".ml" p || endsWith ".mli" p) files)
+    in pure "${env.envBuildDir}/set-${buildSetKey rels}"
 
 -- | 内部：把 staging 整份同步进共享构建目录（base 的 `.ml` 内容不变 ⇒ stamp 命中；
 -- Main.ml 换成当前 case 的），返回 `cp` 退出码。

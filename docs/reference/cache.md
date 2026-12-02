@@ -70,7 +70,7 @@
 `vuna pack` / `vuna compile` 把身份写进产物目录的 `build-id`（与 `build.sh` 同级）；
 `build-meta.json` 的 `compiler` 段记录的是**二进制身份** `cache-tag`（不是 `vunaVersion`），
 所以同版本不同二进制不会命中旧产物。
-`nix/build/packages.nix` 装到 `$out/build-id`；`seed/build-id` 由 rotation 一起生成、随信任锚点
+`nix/build/packages.nix` 装到 `$out/build-id`；`seed-ocaml/build-id` 由 rotation 一起生成、随信任锚点
 入库。运行时读取顺序：`VUNA_COMPILER_TAG`（排障/测试）→ `$out/build-id`（回退
 `$out/bin/build-id`；构建布局读 `DIR/build-id`）→ 路径 + 大小 + mtime 兜底（未安装的临时产物）。
 
@@ -89,7 +89,7 @@
 的 `$out/`：插件进程里的工具链读可执行文件旁的身份，必须与编译器插件一致。运行时读取顺序：
 `VUNA_CACHE_TAG`（排障/测试）→ `$out/cache-tag` → 回退 `build-id`（开发构建与旧安装）。
 
-它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed/build-id` 仍是源码身份）。
+它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed-ocaml/build-id` 仍是源码身份）。
 代价是同一源码的两次字节不同构建会各自冷一次缓存；这是正确性优先的取舍。
 
 ## 包状态与项目内包对象

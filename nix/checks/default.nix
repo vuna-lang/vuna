@@ -40,7 +40,7 @@ let
 
   # 可复用的源集合；check 处只组合，不重复写路径。
   src = {
-    seed = at "seed";
+    seed = at "seed-ocaml";
     compiler = at "packages/compiler";
     compilerBase = at "packages/compiler-base";
     ir = at "packages/ir";

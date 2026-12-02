@@ -85,7 +85,7 @@ runner 直接调用编译器/工具链的导出函数并断言返回值（细节
 | `perf` | growth/metrics/bench | 独立机器 | nightly |
 
 tier 过滤：`--tier fast|integration|e2e|tools`（可重复）；`*.steps` 默认 `e2e`，
-seed/runtime 归 `integration`，golden/error/lint/fix/check 归 `fast`。
+seed-ocaml/runtime 归 `integration`，golden/error/lint/fix/check 归 `fast`。
 
 ### 3.1 后端维度（与 tier 正交）
 

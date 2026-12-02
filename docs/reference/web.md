@@ -1,6 +1,6 @@
 # vuna-web：视图、路由与服务驱动
 
-`vuna-web` 是**生态层**包（不进 `seed/`，不在 TCB 内）：页面是数据、路由是纯函数，
+`vuna-web` 是**生态层**包（不进 `seed-ocaml/`，不在 TCB 内）：页面是数据、路由是纯函数，
 服务端是 `vuna-http` 之上的薄驱动。依赖 `vuna-base` + `vuna-http`。
 
 依赖方向：`vuna-web → vuna-http → vuna-base`；编译器与工具链不依赖它（D10：框架永远在

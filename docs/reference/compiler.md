@@ -7,7 +7,7 @@
 ## 模块地图
 
 `packages/compiler/` 是编译器包（seed 的唯一来源）。入口 `packages/compiler/app/Main.vuna` 的 import 闭包
-就是 `seed/` 的内容（规模以 `seed/` 与 `nix/seed/files.txt` 为准）；工具链
+就是 `seed-ocaml/` 的内容（规模以 `seed-ocaml/` 与 `nix/seed/files.txt` 为准）；工具链
 （fmt/lint/repl/doc/test/lsp）在 `packages/cli/lib/`，不在闭包里。
 代码按**目录即层**组织：`Frontend → Loader → Core → Elab → Lowering → Driver`；
 OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,wasm}`），
@@ -188,7 +188,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | `Driver.Target` | 非 OCaml 目标的后端驱动：检查 + lowering，把 `IrProgram` 编码后经临时文件交独立进程 `vuna-target-<t>`（`--ir` / `--out` / `--print` / `--diag`）；产物不缓存，每次启动插件；不 import 任何后端实现 | `compileBackend`、`dispatch` |
 
 `packages/compiler/vuna.toml` 的 `[export]` 列出全部 71 个模块（模块即公开面，没有内部模块；
-`seed/` 闭包另含 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml`）；
+`seed-ocaml/` 闭包另含 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml`）；
 编译器直接使用 `prim_*`（无 manifest 能力/特权声明）。工具链模块不在此包。
 
 ## 产品 CLI 工具链模块（`packages/cli/lib/`，不进 seed）
@@ -373,16 +373,17 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 
 `Driver.SplitGen.generateDtSplitProgram`（入口 `Driver.Dt.dtSplitProjectParts`（接口路径 `dtSplitProjectWithIfaces`））接收 loader 的
 模块序（依赖在前）、entry decls 与完整 `DtProgram`，产出 `List SplitFile`；每个 `SplitFile`
-= 文件名 + 文本 + **直接依赖单元列表**（含 `Vuna_runtime`、不含自身；runtime 单元依赖为空，
-其余依赖只记实际引用到的单元，不是「所有前序单元」）：
+= 编译单元名 + 磁盘相对路径 + 文本 + **直接依赖单元列表**（含 `Vuna_runtime`、不含自身；
+runtime 单元依赖为空，其余依赖只记实际引用到的单元，不是「所有前序单元」）：
 
 1. `Vuna_runtime.ml`：`dtRuntimeWith`（`Target.Ocaml.Term`）= 运行时常量 + `dt_def_locs`
    定义位置表（mangled 值名 → `定义名 (相对路径:行)`，路径来自 `IrShared.irSharedDefLocs`
    + 增量路径的 `extraDefLocs`，已按模块根/包目录归一，落盘前排序保证确定性）
    + `dt_report_exn` 未捕获异常报告器（见 [debugging.md](debugging.md)）；
-2. 每个源码模块一个 `<Unit>.ml`（OCaml 编译单元名 = 模块路径去掉包前缀后点转 `_d`，如
-   `Vuna.Compiler.Frontend.Parser` → `Frontend_dParser.ml`、`Base.Data.List` → `B_dData_dList.ml`；
-   拓扑序）。文件头**只** `open Vuna_runtime`，
+2. 每个源码模块一个 `.ml`，磁盘路径 = 完整模块名（`Vuna.Compiler.Frontend.Parser` →
+   `Vuna/Compiler/Frontend/Parser.ml`、`Base.Data.List` → `Base/Data/List.ml`；拓扑序）；
+   OCaml 编译单元名仍是去掉包前缀后点转 `_d` 的扁平名（`Frontend_dParser` / `B_dData_dList`）。
+   文件头**只** `open Vuna_runtime`，
    没有 open 链；跨单元引用（值 `v_*` / 构造子 `C_*` / 类型 `t_*`）一律渲染成 OCaml
    限定名 `Unit.name`（`Unit` = 定义该名字的编译单元，如
    `B_dData_dList.C_List_Cons`），同单元内仍是裸名。名字只编码**本地段**：单元内的声明
@@ -393,8 +394,10 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 4. `build.sh`：不在生成器内，由 `Driver.Compile.compileToDir` 用 `Driver.Split.buildScript`
    写盘；`vuna pack` 随后执行它。
 
-`build.sh` 的内部只有一份单元表（`@` 分隔并行层，其余行 `单元 直接依赖...`，拓扑序），
-编译调用、stamp 与链接顺序都从它派生。干净构建（无 `.cmx`）在 `JOBS<=1` 时一次 `ocamlopt`
+`build.sh` 的内部只有一份单元表（`@` 分隔并行层，其余行 `单元 源路径 直接依赖...`，拓扑序），
+编译调用、stamp 与链接顺序都从它派生。构建先把源路径映射到 `.vuna-build/<单元>.ml`（gitignore
+的 scratch；根单元跳过），再在映射目录里编译/链接，因此调试信息与回溯里的文件名仍是单元名。
+干净构建（无 `.cmx`）在 `JOBS<=1` 时一次 `ocamlopt`
 编译全部源码，其余情况按依赖分层（`depth(u) = 1 + max(depth(dep))`，同层单元互不依赖），
 层内 `&` + 层末 `wait` 并行；每单元 stamp 只含自身 `.ml/.mli` 与**直接依赖**
 的 `.stamp` 内容哈希——改一个单元只重编它的（直接/传递）依赖者。链接顺序 = 拓扑序
@@ -428,7 +431,7 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 codegen 健康由**固定夹具**度量：`packages/compiler/test/corpus/codegen/` 是冻结的包（data/多构造子、case、
 record、trait/instance/deriving、as-pattern、where/let 多 clause、List 结构递归、Int 相等、
 零参定义、动作/do、`prim_*` 的 `Eff` 包装、跨模块 split）。`checks.vuna-metrics` 用
-`vuna pack --no-compile` 生成它，剔除 `B_d*.ml` / `Prelude.ml` / `Vuna_runtime.ml` 后，
+`vuna pack --no-compile` 生成它，剔除 `Base/` 下模块 / `Prelude.ml` / `Vuna_runtime.ml` 后，
 用 `nix/tools/metrics.sh` 与 `nix/checks/data/codegen.baseline` 做**精确基线**比较
 （`<metric> =<expected>`，不等即失败）。
 
@@ -438,7 +441,7 @@ record、trait/instance/deriving、as-pattern、where/let 多 clause、List 结�
 diff。盲区：base/runtime 自身的 codegen 不在这条门禁里；尺寸也不等于耗时——耗时/内存看
 `bench/bootstrap.sh`。
 
-**种子尺寸不设门槛**：`seed/` 的绝对 bytes/lines 随功能增长，没有可比性；bench 的
+**种子尺寸不设门槛**：`seed-ocaml/` 的绝对 bytes/lines 随功能增长，没有可比性；bench 的
 `sizes.seed_bytes` / `stage1_bytes` 只作参考，`nix/tools/metrics.sh` 仍可手动量任意产物。
 
 ## 相关阅读

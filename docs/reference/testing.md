@@ -448,7 +448,8 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 `--cache-dir`（默认 `.local/test-cache`）下的
 `build/<worker 作用域>-<编译器身份>-<base 哈希>/`：
 
-- 同 run 内：staging 里只有本次生成的 `.ml`/`.mli`；桶里保留上回的 `.cmx`/`.o`/`.stamp`；
+- 同 run 内：staging 里只有本次生成的 `.ml`/`.mli`（按模块路径放在子目录）；桶名按递归
+  模块集计算，桶里保留上回的 `.cmx`/`.o`/`.stamp`；
 - 增量判据是「本单元 `.ml`/`.mli` + 直接依赖的 `.cmx`」。程序自己的定义位置表在独立的
   `Vuna_deflocs.ml`（初始化时写进 `Vuna_runtime` 的空引用），同一 helper 集合下
   `Vuna_runtime` 与 base 各单元的 `.cmx` 因此能跨夹具复用；每个 case 只重编

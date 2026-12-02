@@ -16,7 +16,7 @@
 两者现在都通过：`selfhost` scope（逐成员 `check`，§4.1）16/16 通过、0 error，整仓 `check .`
 （文本格式，成员逐进程）也 0 error。
 
-信任锚点仍是 OCaml `seed/`：native 产物（`.s` 文件集）还没有参与 `stage1 == stage2`，
+信任锚点仍是 OCaml `seed-ocaml/`：native 产物（`.s` 文件集）还没有参与 `stage1 == stage2`，
 也没有独立的 native 种子轮换路径（gh#144，前提见
 [bootstrap.md](bootstrap.md)「锚点演进」）。
 

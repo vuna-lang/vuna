@@ -420,7 +420,7 @@ arity 分配）；桥接的四个符号没有专用表示，它们只是这套�
 
 ## 7. 插件形态
 
-native 后端在独立包 `packages/target-native`（二进制 `vuna-target-native`），不在 `seed/` 内。
+native 后端在独立包 `packages/target-native`（二进制 `vuna-target-native`），不在 `seed-ocaml/` 内。
 编译器完成 DT 检查 + Lowering 后，把 `IrProgram` 用 `Vuna.Ir.Codec` 编码，以子进程调用：
 
 ```console

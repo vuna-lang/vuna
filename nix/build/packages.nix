@@ -1,5 +1,5 @@
 # 自举链的构建产物与按需 / 开发用包装：
-#   seed/ → vuna-seed（stage 0）→ vuna-compiler-ocaml（stage 1，宿主 ocaml）
+#   seed-ocaml/ → vuna-seed（stage 0）→ vuna-compiler-ocaml（stage 1，宿主 ocaml）
 #   → 每库包一个派生（接口预热）→ 每插件一个派生
 #   → vuna-compiler-<host>-with-<backend>（编译器 + 选定后端插件）
 #   → vuna（面向最终用户的完整捆绑包；nix 生态与自动化不依赖它）
@@ -127,11 +127,11 @@ let
   obsSrc = dirSrc "vuna-obs-src" "packages/obs";
   httpSrc = dirSrc "vuna-http-src" "packages/http";
   webSrc = dirSrc "vuna-web-src" "packages/web";
-  seedSrc = dirSrc "vuna-seed-src" "seed";
+  seedSrc = dirSrc "vuna-seed-src" "seed-ocaml";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
-  # stage 0：提交入库的多文件信任锚点种子，用 seed/build.sh 构建。
-  # 产物只依赖 `seed/`；内部使用者（checks / suite / rotation）自己设 `VUNA_BASE`。
+  # stage 0：提交入库的多文件信任锚点种子，用 seed-ocaml/build.sh 构建。
+  # 产物只依赖 `seed-ocaml/`；内部使用者（checks / suite / rotation）自己设 `VUNA_BASE`。
   vuna-seed = mkStage {
     name = "vuna-seed-${version}";
     description = "vuna seed compiler (stage 0, multi-file seed)";

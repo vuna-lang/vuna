@@ -64,15 +64,18 @@ fail() {
 }
 
 # ---------------------------------------------------------------- 1) 产物里的指令
-directives=$(find "$OUT/out" -maxdepth 1 -name '*.ml' -type f | head -20)
+directives=$(find "$OUT/out" -path "$OUT/out/.vuna-build" -prune -o -type f -name '*.ml' -print | head -20)
 [ -n "$directives" ] || fail "no .ml split output produced"
 
-count=$(grep -hE '^# [0-9]+ "' "$OUT/out"/*.ml 2>/dev/null | wc -l | tr -d ' ')
-bad_abs=$(grep -hE '^# [0-9]+ "' "$OUT/out"/*.ml | grep -cE '"(/|[.][.]/)' || true)
+ml_grep() {
+  find "$OUT/out" -path "$OUT/out/.vuna-build" -prune -o -type f -name '*.ml' -exec grep -hE '^# [0-9]+ "' {} + 2>/dev/null || true
+}
+count=$(ml_grep | wc -l | tr -d ' ')
+bad_abs=$(ml_grep | grep -cE '"(/|[.][.]/)' || true)
 
 [ "$bad_abs" = "0" ] || fail "$bad_abs #line directive(s) use absolute or ../ paths (must be package-relative)"
 
-bad_ext=$(grep -hE '^# [0-9]+ "' "$OUT/out"/*.ml | grep -cvE '"[^"]*\.vuna"' || true)
+bad_ext=$(ml_grep | grep -cvE '"[^"]*\.vuna"' || true)
 [ "$bad_ext" = "0" ] || fail "$bad_ext #line directive(s) do not point at a .vuna file"
 
 grep -qE '^# [0-9]+ "app/Main.vuna"' "$OUT/out/Main.ml" || fail 'Main.ml misses `# <line> "app/Main.vuna"`'
