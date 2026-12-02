@@ -3628,6 +3628,32 @@ listSuiteNext env cases =
     _ <- printLine (Corpus.renderList cases)
     pure 0
 
+-- | `--inventory`：每个 case 一行 JSON（id / owner / family / tier / matrix / areas），
+-- 不编译也不执行。`--all` 时各 suite 依次输出，供文档数字与切片下限生成器消费。
+printInventory : Member nConsole ConsoleOp r => List Case -> Eff r Int
+printInventory cases =
+  do
+    _ <- mapM (\c => printLine (inventoryLine c)) cases
+    pure 0
+
+-- | 内部：inventory 的一行 JSON。id / area 只含 `[A-Za-z0-9_/-]`，不需要转义。
+inventoryLine : Case -> String
+inventoryLine c =
+  let
+    parts = split "/" c.caseId
+    owner = segmentAt 0 parts
+    family = segmentAt 1 parts
+    areas =
+      map
+        (\tag => substring 5 (byteLength tag - 5) tag)
+        (filter (\tag => startsWith "area:" tag) c.caseTags)
+  in "{\"id\":\"${c.caseId}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"tier\":\"${c.caseTier}\",\"matrix\":\"${c.caseMatrix}\",\"areas\":[${join "," (map (\a => "\"${a}\"") areas)}]}"
+
+-- | 内部：列表第 `n` 项；越界给空串。
+segmentAt : Int -> List String -> String
+segmentAt _ [] = ""
+segmentAt n (x :: rest) = if n <= 0 then x else segmentAt (n - 1) rest
+
 -- ---------------------------------------------------------------
 -- --audit / --watch
 -- ---------------------------------------------------------------
@@ -3880,9 +3906,13 @@ runSuiteOnce sess opts suite =
         Nothing => False
   in do
     tmpBase <- tempBase 0
-    swept <- if opts.suiteListOnly || workerMode then pure 0 else sweepStaleRuns tmpBase
+    swept <-
+      if opts.suiteListOnly || opts.suiteInventory || workerMode then
+        pure 0
+      else
+        sweepStaleRuns tmpBase
     _ <-
-      if swept > 0 && not opts.suiteJSON then
+      if swept > 0 && not opts.suiteJSON && not opts.suiteInventory then
         printLine "swept ${strOfInt swept} stale run root(s)"
       else
         pure 0
@@ -3922,7 +3952,7 @@ runSuiteOnce sess opts suite =
     in do
       -- 预热依赖接口（仅父进程、仅真正跑 case 时）：共享 store 只需预热一次；
       -- worker 直接复用父进程写下的接口/对象。
-      _ <- if opts.suiteListOnly then pure 0 else if workerMode then pure 0 else warmIfaces env
+      _ <- if opts.suiteListOnly then pure 0 else if opts.suiteInventory then pure 0 else if workerMode then pure 0 else warmIfaces env
       cases1 <-
         case opts.suiteChanged of
           Just rev => changedFilter env rev cases0
@@ -3930,7 +3960,9 @@ runSuiteOnce sess opts suite =
       cases <- if opts.suiteLastFailed then filterLastFailed env cases1 else pure cases1
       sharded <- applyShard env opts cases
       result <-
-        if opts.suiteListOnly then
+        if opts.suiteInventory then
+          printInventory discovered
+        else if opts.suiteListOnly then
           if opts.suiteEngine == "next" then listSuiteNext env sharded else listSuite env sharded
         else if opts.suiteEngine == "next" then
           case opts.suiteWorker of

@@ -1,0 +1,103 @@
+# 覆盖率账本：feature → case 选择器（由 `vuna dev suite --all --audit-ledger` 校验）。
+#
+# 选择器三种写法：
+#   * `owner/family/`          前缀（整个 family）
+#   * `owner/family/prefix*`   前缀（family 内一组 case）
+#   * `owner/family/name`      精确 id
+#
+# 约束（`Vuna.Test.Coverage.coverageProblems`）：
+#   * 每个 discovery case 至少被一个 feature 或 [aux] 认领；
+#   * 每个选择器至少命中一个 case（stale selector 直接失败）；
+#   * feature 的 `cases` 不能为空。
+#
+# 新增 family 时在这里认领；新增 case 落在已认领 family 的前缀下不需要改账本。
+# 只属于审计 / 冒烟壳、不属于产品 feature 的 case 放进 [aux]。
+
+[feature.frontend]
+cases = [
+  "compiler/dt_compiler/",
+  "compiler/float/",
+  "compiler/term/",
+  "compiler/term_err/",
+]
+
+[feature.elaboration]
+cases = [
+  "compiler/dt/",
+  "compiler/dt_base/",
+  "compiler/dt_err/",
+  "compiler/classes_files/",
+  "compiler/classes_dirs/",
+  "compiler/records_files/",
+  "compiler/records_dirs/",
+  "compiler/monad/",
+  "compiler/elab_perf/",
+  "compiler/session_warn/",
+]
+
+[feature.diagnostics]
+cases = [
+  "compiler/err/",
+  "compiler/warn_err/",
+  "compiler/type_err/",
+]
+
+[feature.typed-surface]
+cases = [
+  "compiler/typed_ok/",
+  "compiler/type_ok/",
+]
+
+[feature.effects]
+cases = [
+  "compiler/effect_common/",
+  "compiler/effect_native/",
+  "compiler/effect_ocaml/",
+  "compiler/effect_perf/",
+  "compiler/effect_wasm/",
+]
+
+[feature.modules]
+cases = [
+  "compiler/modules/",
+  "compiler/type_modules/",
+]
+
+[feature.codegen-ocaml]
+cases = [
+  "compiler/pure_cross/",
+  "compiler/run/",
+  "compiler/run_err/",
+]
+
+[feature.native-toolchain]
+cases = [
+  "compiler/steps_native/",
+]
+
+[feature.seed-selfhost]
+cases = [
+  "compiler/seed",
+]
+
+[feature.stdlib-base]
+cases = [
+  "base/stdlib/",
+]
+
+[feature.toolchain-fmt-lint-fix]
+cases = [
+  "cli/fix/",
+  "cli/lint/",
+]
+
+[feature.toolchain-packages]
+cases = [
+  "cli/pkg_err/",
+  "cli/steps_native/",
+  "web-cli/steps_native/",
+]
+
+# 刻意不认领的辅助 case（当前为空；审计 / 冒烟壳 case 只能在这里出现）。
+[aux]
+cases = []

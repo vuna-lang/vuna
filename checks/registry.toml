@@ -111,6 +111,11 @@ script = "inventory.sh"
 groups = ["deep"]
 needs = []
 
+[checks.vuna-test-ledger]
+script = "vuna-test-ledger.sh"
+groups = ["pr", "deep"]
+needs = ["vuna-dev"]
+
 # ---------------------------------------------------------------- 可观测性
 
 [checks.vuna-obs-schema]
@@ -420,47 +425,40 @@ needs = ["vuna", "exec-path", "alt-native"]
 areas = ["compiler-frontend"]
 tiers = ["fast", "integration"]
 unitTests = ["packages/compiler"]
-minCases = 690
 smokeArea = "compiler-frontend"
 
 [slices.core]
 areas = ["compiler-core"]
 tiers = ["fast", "integration"]
 unitTests = ["packages/compiler"]
-minCases = 889
 smokeArea = "compiler-core"
 
 [slices.ir]
 areas = ["ir"]
 tiers = ["fast", "integration"]
 unitTests = ["packages/ir"]
-minCases = 414
 smokeArea = "ir"
 
 [slices.ocaml]
 areas = ["codegen-ocaml"]
 tiers = ["fast", "integration"]
 unitTests = []
-minCases = 615
 smokeArea = "codegen-ocaml"
 
 [slices.runtime]
 areas = ["runtime"]
 tiers = ["fast", "integration"]
 unitTests = ["packages/base", "packages/http", "packages/web"]
-minCases = 104
 smokeArea = "runtime"
 
 [slices.base]
 areas = ["base"]
 tiers = ["fast", "integration"]
 unitTests = ["packages/base"]
-minCases = 109
 smokeArea = "base"
 
 [slices.toolchain]
 areas = ["toolchain"]
 tiers = ["fast", "integration"]
-unitTests = ["packages/plugin-kit"]
-minCases = 93
+unitTests = ["packages/plugin-kit", "packages/toolchain", "packages/dev"]
 smokeArea = "toolchain"

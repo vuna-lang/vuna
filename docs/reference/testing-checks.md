@@ -6,22 +6,11 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 ## Nix checks 清单
 
-`nix flake check` 实测 **51 项**（不含 `gate-shard-*` / `e2e-shard-*`）：2 个构建产物
-（`vuna-ocaml-compiler` / `vuna-seed`，同时暴露为 checks）+ 49 个 check 语义项（`context-budget`、
-`seed-selfhost`、`vscode-ext`、`vuna-checks-inventory`、`vuna-compiler-growth`、
-`vuna-compiler-growth-ctor`、`vuna-compiler-growth-incremental`、`vuna-container-growth`、
-`vuna-diag`、`vuna-effect-machine-growth`、`vuna-fmt`、`vuna-frontend-growth`、`vuna-iface-selftest`、
-`vuna-lint`、`vuna-metrics`、`vuna-native-artifact`、`vuna-native-codegen-budget`、
-`vuna-native-codegen-growth`、`vuna-native-conformance-pr`、`vuna-native-ir-stability`、`vuna-native-surface`、
-`vuna-nix-fmt`、`vuna-obs-dwarf`、`vuna-obs-overhead`、
-`vuna-obs-schema`、`vuna-resolve-chain-growth`、`vuna-single-pass`、`vuna-static`、
-`vuna-tests-base`、`vuna-tests-core`、`vuna-tests-e2e`、`vuna-tests-frontend`、
-`vuna-tests-gate`、`vuna-tests-ir`、`vuna-tests-native`、`vuna-tests-ocaml`、
-`vuna-tests-runtime`、`vuna-tests-toolchain`、`vuna-tests-units`、`vuna-tests-wasm`、
-`vuna-tests-smoke-{frontend,core,ir,ocaml,base,runtime,toolchain}`、
-`vuna-typecheck`、`vuna-wasm-browser`、
-`vuna-typecheck`；主体是 `checks/<name>.sh`，共享实现与并入门禁的实现放在
-`checks/lib/`）。
+`nix flake check` 实测 **CHECK_COUNT 项**（不含 `gate-shard-*` / `e2e-shard-*`）：2 个构建产物
+（`vuna-ocaml-compiler` / `vuna-ocaml-seed`，同时暴露为 checks）+ CHECK_SEMANTIC 个 check 语义项。
+完整清单以 `nix eval .#checks.x86_64-linux --apply builtins.attrNames` 为准；每个 check 的
+唯一覆盖理由记录在 `checks/data/check-ledger.tsv`，`default.nix` 在求值期校验
+「非 shard check ↔ 账本」一一对应（新增 check 漏写理由会直接让 `nix flake check` 失败）。
 
 门禁分组在 `checks/groups.nix`，PR 增量检查在
 `checks/pr-gates.nix`；本地与 CI 共用 `nix run .#ci -- <group>` /
@@ -30,14 +19,14 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
-| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` | main push、所有 PR（`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
+| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` / `vuna-test-ledger` | main push、所有 PR（`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units` | 本地全量 / 未分片的单 derivation |
 | `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选，作为独立 matrix job；本地 `nix run .#ci -- slices` |
 | `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR 计划器按 area 选，与切片并行；本地 `nix run .#ci -- smoke` |
 | `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | 定时、手动、`deep` 标签 |
 | `suite` | `vuna-tests-gate` + `vuna-tests-units` + `vuna-tests-e2e`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
 | `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / 定时 / 手动，以及 PR 计划里含完整 gate 时（matrix 并行） |
-| `e2e-shard-0..3` | `vuna-tests-e2e-shard-i`（`--shard i/4`） | CI 定时 / 手动，以及 PR 计划里含完整 e2e 时（matrix 并行） |
+| `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（`--shard i/8`） | CI 定时 / 手动，以及 PR 计划里含完整 e2e 时（matrix 并行） |
 | `units` | `vuna-tests-units`（各包 `vuna test`） | CI main push / 定时 / 手动 |
 | `backends` | `vuna-tests-wasm` + `vuna-tests-native` | CI 定时 / 手动；本地 `nix run .#ci -- backends`；PR 上 `area:codegen-native` 只跑 `vuna-tests-native` |
 | `native` | `vuna-native-conformance`（package：selfhost + parity + corpus） | CI 定时 / 手动；本地 `nix run .#ci -- native`；PR 上是窄档 `vuna-native-conformance-pr`（selfhost + parity） |
@@ -48,7 +37,7 @@ CI 的 `ci.yml` 把 gate 拆成 4 个、e2e 拆成 8 个 matrix job：每个 sha
 稳定的第三方工具闭包，键取 `flake.lock` + 工具集定义）；写入者只有 main push 的 `pr` job 与
 定时 / 手动的 `deep` job，分片一律只读（同键并发 save 会互相覆盖）。分片是**完整 case
 集合的划分**而不是采样：`--shard i/N` 在 runner 内按耗时均分，每片仍执行自己那部分全部
-case；每片带 `VUNA_TEST_MIN_CASES` 下限（gate 150、e2e 12）挡住分片过滤后骤降。包内单测
+case；每片带 `VUNA_TEST_MIN_CASES` 下限（gate 150、e2e 6）挡住分片过滤后骤降。包内单测
 独立成 `units` job，不随 shard 重复。
 
 gate / e2e 分片、area 切片与 smoke 都走 legacy 引擎（worker 子进程）：`--engine next` 的

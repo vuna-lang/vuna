@@ -92,7 +92,6 @@ seed 之后才能写这个 section。
 示例见 `packages/compiler/test/Typed/{Elab,Check,Compile}.vuna`。
 
 ```console
-```console
 vuna-dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
 vuna-dev suite --all --list               # 列出所有 case（id 带 owner 前缀）
 vuna-dev suite --all --list --engine next # 用 Test.Case 模型渲染同一批 id
@@ -109,7 +108,22 @@ vuna-dev suite --all --jobs 16            # 显式并行度（覆盖 auto）
 vuna-dev suite --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
 vuna-dev suite --all --timeout 240        # 每个 case 预算的上限（秒；更紧的 family 值仍生效）
 vuna-dev suite --all --json               # 机器可读汇总（每个 suite 一行）
+vuna-dev suite --all --inventory          # discovery JSONL（id / owner / family / tier / matrix / areas）
+vuna-dev suite --all --audit-ledger       # 校验覆盖率账本与耗时基线（不执行 case）
 ```
+
+### 覆盖率账本（`test/coverage.toml`）
+
+feature → case 选择器的账本；选择器支持 `owner/family/` 前缀、`owner/family/prefix*` 前缀与
+完整 id，`[aux]` 放刻意不认领的辅助 case。`vuna-dev suite --all --audit-ledger` 校验：
+
+- 每个 discovery case 至少被一个 feature / aux 认领；
+- 每个选择器至少命中一个 case（stale selector 失败）；
+- `test/suite/costs.baseline` 没有已删除的 case id。
+
+`nix/tools/test-inventory.sh --write` 从 `vuna-dev suite --all --inventory` 重写各 `suite.toml` 的 `min_cases`、
+`nix/checks/data/area-counts.json`（area 切片下限）与本文的 inventory 块；`--check` 由
+`vuna-test-ledger` 在 `pr` 组里执行，生成物漂移会直接失败。
 
 ### suite 归属
 
@@ -131,6 +145,21 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 可覆盖）；`--jobs auto` 强制自动探测。
 每个子进程仍有独立 `TMPDIR`；但 `VUNA_PKG_STATE` 由父进程解析一次、所有 worker/case 共享
 （对象库是输入寻址的，见「共享对象库」）。
+
+### 当前 inventory（生成）
+
+`vuna-dev suite --all --inventory` 的汇总；由 `nix/tools/test-inventory.sh --write` 生成，
+`--check` 在 `vuna-test-ledger` 里校验。`suite.toml` 的 `min_cases`、area 切片下限与这里同源。
+
+<!-- test-inventory:begin -->
+| owner | 全部 case | fast + integration |
+| --- | --- | --- |
+| `base` | 44 | 44 |
+| `cli` | 162 | 93 |
+| `compiler` | 956 | 899 |
+| `web-cli` | 1 | 0 |
+| **合计** | **1163** | **1036** |
+<!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
 
@@ -215,7 +244,7 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 ### 声明式步进用例（`*.steps`）
 
 一个 `*.steps` 文件 = 一个 case，挂在 `kind = "steps"` 的 family 下
-（`[family.steps_native] dir = "suite/steps"`，当前 test 根是 `test/`）。行式指令，`#` 注释；
+（`[family.steps_native] dir = "steps"`，当前 test 根是 `test/`）。行式指令，`#` 注释；
 `run:` / `read:` 开新步，其余指令挂到当前步。每个 case 有独立 `TMPDIR` /
 `TMPDIR` / `VUNA_REPL_HISTORY`，对象库共享（`VUNA_PKG_STATE`），可安全并行。
 
@@ -319,7 +348,7 @@ end:
 
 ### 共享对象库（`VUNA_PKG_STATE`）
 
-- 默认根：**测试专用** `~/.vuna/test-store`（`nix run .#vuna-run-tests` 导出；
+- 默认根：**测试专用** `~/.vuna/test-state`（`nix run .#vuna-run-tests` 导出；
   `VUNA_PKG_STATE` 可覆盖）。子进程的 `TMPDIR` 仍按 worker/case 隔离，但对象库共用。
 - 父进程只预热一次 `vuna check packages/base`（需要时 `check .`），worker 不各自 warmIfaces。
 - 模块状态（`$VUNA_PKG_STATE/modules` 或各包 `.vuna/modules`）是固定路径 + 帧头输入摘要 + 原子写：
@@ -409,7 +438,7 @@ family discovery 对目录里每个夹具要求一个期望文件（阶段限定
   否则注入一个失败 case。`--audit` 另有全 corpus 的宽松报告（steps 文件里
   提到目录名就算认领），两者互不替代。
 - `audit/min-cases`：每个 suite 的 `[suite] min_cases` 是该 suite 的 case 总数下限
-  （compiler 730 / base 31 / cli 142 / web-cli 1）。整族从 `suite.toml` 消失时，
+  （compiler 956 / base 44 / cli 162 / web-cli 1；由 `nix/tools/test-inventory.sh --write` 生成）。整族从 `suite.toml` 消失时，
   孤儿审计连目录都看不到了，只有总数骤降能兜住这类「少跑 case 却全绿」。
   新增夹具无需调整；批量删除夹具时同步下调对应 suite 的数字。
 
