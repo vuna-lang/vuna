@@ -69,41 +69,11 @@ jobs:
     timeout-minutes: ${{ inputs.timeout }}
     steps:
       - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v27
+      - id: setup
+        uses: ./.github/actions/setup-nix
         with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            connect-timeout = 10
-            extra-substituters = https://vuna-lang.cachix.org
-            extra-trusted-public-keys = vuna-lang.cachix.org-1:ev2NdpUc0g168HjFRXL5l3+7bAxULY94mHrjJt2/pb4=
-
-      # substituter 与公钥直接写在上面（不依赖 action 现取）；这里只为写入者装 cachix
-      # 并注入 token，推送走下面的显式步骤，不用 daemon 的 post-build hook。
-      - uses: cachix/cachix-action@v17
-        with:
-          name: vuna-lang
-          authToken: ${{ inputs.push && secrets.CACHIX_AUTH_TOKEN || '' }}
-          skipPush: true
-          skipAddingSubstituter: true
-
-      # store 缓存里只放「跨 commit 稳定」的第三方工具闭包（`.#ci-deps`，实测
-      # 1.3G nar / 149 路径），不放本 commit 的 vuna 产物：Nix 是内容寻址的，改一行
-      # 源码就换一批 store path，上一代产物对新 commit 全是垃圾，却要为它们付整份
-      # 解压（实测 1.4G 存档里 `tar -x` 占 62s，而能复用的只有 ~0.9G 依赖）。
-      # 本 commit 的 vuna 产物走 Cachix（只推 `packages.*`），两份缓存的分工见
-      # docs/reference/github-workflow.md「二进制缓存」。
-      #
-      # 键取「决定依赖闭包的那几个文件」而不是 `github.sha`：内容没变就必定命中
-      # primary-key，于是下面的 save 自动跳过（`hit-primary-key == 'true'`），缓存不再
-      # 被每次 main push 重写。只有 flake.lock / 工具集变了才重新写一代。
-      - name: Restore Nix store
-        id: restore
-        uses: nix-community/cache-nix-action/restore@v7
-        with:
-          primary-key: nix-deps-${{ runner.os }}-${{ hashFiles('flake.lock', 'nix/build/common.nix', 'nix/build/ci-deps.nix') }}
-          # 依赖换代时旧存档还能补齐没变的工具，比整份冷启动便宜。
-          restore-prefixes-first-match: |
-            nix-deps-${{ runner.os }}-
+          push: ${{ inputs.push }}
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: flake 求值
         if: inputs.eval
@@ -115,21 +85,14 @@ jobs:
           echo "precondition failed: ${{ inputs.precondition }}" >&2
           exit 1
 
-      # 所有要跑 vuna 的组先把工具链并行建：默认 `--max-jobs 1` 会把 vuna-seed / 编译器 /
-      # 各插件串行编两分钟（链：seed 15s → compiler 30s → toolchain 34s → dev 28s）。
-      # 这些包彼此独立、单包单线程，4 并发摊开建。现在由调用方显式给 `prewarm: true`：
-      # 跑 suite / native 的 matrix job 预热；汇总 job 不预热（静态计划不该付整条链）。
-      #
-      # 建出来的产物**不登记 GC root**：它们由本 commit 的源码决定，下一个 commit 一定
-      # 用不上。save 前只登记 `.#ci-deps`，让 gc 把它们连同 check 输出一起收走。
+      # 工具链由前置 `build` job 建好并推 Cachix（`.#prewarm`），这里通常是纯下载；
+      # 调用方给 `prewarm: true` 时仍保留一步，给 fork PR（没有 secret、缓存写不进去）
+      # 和需要独立构建的 job 兜底。
       - name: 预热工具链
         if: inputs.prewarm
         run: |
           t0=$(date +%s%3N)
-          nix build --max-jobs 4 --cores 1 --no-link \
-            .#vuna-seed .#vuna-compiler-ocaml .#vuna-cli .#vuna-toolchain \
-            .#vuna-dev .#vuna-web-cli .#vuna-plugin-web \
-            .#vuna-compiler-ocaml-with-native .#vuna-target-wasm
+          nix build --max-jobs 4 --cores 1 --no-link .#prewarm
           t1=$(date +%s%3N)
           echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -140,9 +103,7 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
-          set -- .#vuna-seed .#vuna-compiler-ocaml .#vuna-cli .#vuna-toolchain \
-            .#vuna-dev .#vuna-web-cli .#vuna-plugin-web \
-            .#vuna-compiler-ocaml-with-native .#vuna-target-wasm .#vuna
+          set -- .#prewarm
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             set -- "$@" .#vuna-compiler-native
           fi
@@ -199,10 +160,10 @@ jobs:
       # `nix store gc --max`（Nix 的 `--max` 语义是「最多释放多少」）。目标取依赖闭包
       # 大小 + 余量，per-commit 产物就被压掉了。
       - name: Save Nix store
-        if: always() && inputs.save && steps.restore.outputs.hit-primary-key != 'true'
+        if: always() && inputs.save && steps.setup.outputs.hit-primary-key != 'true'
         uses: nix-community/cache-nix-action/save@v7
         with:
-          primary-key: ${{ steps.restore.outputs.primary-key }}
+          primary-key: ${{ steps.setup.outputs.primary-key }}
           gc-max-store-size-linux: 1500M
           purge: true
           purge-prefixes: nix-deps-${{ runner.os }}-

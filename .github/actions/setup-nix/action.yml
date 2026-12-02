@@ -1,0 +1,62 @@
+name: setup-nix
+description: 安装 Nix 与 Cachix（只读 substituter），并恢复跨 commit 稳定的依赖 store 缓存。
+
+# 所有 CI job 共用的一份 Nix 环境：substituter / 公钥 / 依赖缓存键只在这里定义，
+# 避免 `_check.yml` 与 `_build.yml` 各写一份后漂移。
+
+inputs:
+  push:
+    description: 是否注入 Cachix 写 token（只在写入者上为 "true"）
+    required: false
+    default: "false"
+  cache-token:
+    description: CACHIX_AUTH_TOKEN（只在 push 为 true 时使用）
+    required: false
+    default: ""
+
+outputs:
+  primary-key:
+    description: 依赖 store 缓存的键
+    value: ${{ steps.restore.outputs.primary-key }}
+  hit-primary-key:
+    description: 是否命中 primary-key（"true" 时调用方跳过 save）
+    value: ${{ steps.restore.outputs.hit-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    - uses: cachix/install-nix-action@v27
+      with:
+        extra_nix_config: |
+          experimental-features = nix-command flakes
+          connect-timeout = 10
+          extra-substituters = https://vuna-lang.cachix.org
+          extra-trusted-public-keys = vuna-lang.cachix.org-1:ev2NdpUc0g168HjFRXL5l3+7bAxULY94mHrjJt2/pb4=
+
+    # substituter 与公钥写在上面（不依赖 action 现取）；这里只为写入者装 cachix
+    # 并注入 token，推送走调用方的显式步骤，不用 daemon 的 post-build hook。
+    - uses: cachix/cachix-action@v17
+      with:
+        name: vuna-lang
+        authToken: ${{ inputs.push == 'true' && inputs.cache-token || '' }}
+        skipPush: true
+        skipAddingSubstituter: true
+
+    # store 缓存里只放「跨 commit 稳定」的第三方工具闭包（`.#ci-deps`，实测
+    # 1.3G nar / 149 路径），不放本 commit 的 vuna 产物：Nix 是内容寻址的，改一行
+    # 源码就换一批 store path，上一代产物对新 commit 全是垃圾，却要为它们付整份
+    # 解压（实测 1.4G 存档里 `tar -x` 占 62s，而能复用的只有 ~0.9G 依赖）。
+    # 本 commit 的 vuna 产物走 Cachix（只推 `packages.*`），两份缓存的分工见
+    # docs/reference/github-workflow.md「二进制缓存」。
+    #
+    # 键取「决定依赖闭包的那几个文件」而不是 `github.sha`：内容没变就必定命中
+    # primary-key，于是调用方的 save 自动跳过（`hit-primary-key == 'true'`），缓存不再
+    # 被每次 main push 重写。只有 flake.lock / 工具集变了才重新写一代。
+    - name: Restore Nix store
+      id: restore
+      uses: nix-community/cache-nix-action/restore@v7
+      with:
+        primary-key: nix-deps-${{ runner.os }}-${{ hashFiles('flake.lock', 'nix/build/common.nix', 'nix/build/ci-deps.nix') }}
+        # 依赖换代时旧存档还能补齐没变的工具，比整份冷启动便宜。
+        restore-prefixes-first-match: |
+          nix-deps-${{ runner.os }}-
