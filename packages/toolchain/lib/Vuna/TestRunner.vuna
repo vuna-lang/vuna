@@ -300,8 +300,9 @@ runTypedTest ctx _dir name =
     base <- tempBase 0
     wdir <- freshTempDir 1000 "${base}/vuna-typed-${strFromInt now}"
     _ <- CliArgs.ensureDirPath wdir
+    absPkg <- absolutePath ctx.contextDir
     let wrapper = "${wdir}/Main.vuna"
-    _ <- fsWriteFile wrapper (typedWrapperSource name ctx.contextDir)
+    _ <- fsWriteFile wrapper (typedWrapperSource name absPkg)
     inputs <- splitInputsOf ctx
     runIOTest inputs ctx wrapper (typedSafeName name)
 
