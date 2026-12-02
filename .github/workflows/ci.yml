@@ -63,6 +63,8 @@ jobs:
       jobs: 2
       eval: true
       prewarm: true
+      # `pr` 组在 `devShells.check` 里直接跑脚本，不再建 `checks.*` 派生。
+      runner: true
 
   # main push 的完整 suite 层（fast+integration）：PR 只跑命中的 area 切片
   # （gates.yml），合并后在这里把完整夹具基线跑一遍。按 case 耗时均分成 4 片并行，
