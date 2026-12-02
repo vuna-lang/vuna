@@ -44,6 +44,11 @@ on:
         required: false
         type: boolean
         default: false
+      # runner 使用的 devShell（`.#check` / `.#check-native`）。
+      shell:
+        required: false
+        type: string
+        default: ".#check"
       # detect / policy job 的结果；失败时让必需检查保持失败，而不是跳过。
       precondition:
         required: false
@@ -114,10 +119,12 @@ jobs:
           REFS: ${{ inputs.refs }}
           USE_REFS: ${{ inputs.use-refs }}
           RUNNER: ${{ inputs.runner }}
+          DEVSHELL: ${{ inputs.shell }}
           GROUP: ${{ inputs.group }}
         run: |
           if [ "$RUNNER" = "true" ]; then
             # native 自举窄档要 stage1 native 编译器（`VUNA_ALT_NATIVE`），暂留 Nix 派生。
+            devshell="$DEVSHELL"
             native=false
             for r in $REFS; do
               case "$r" in
@@ -140,7 +147,7 @@ jobs:
               echo "runner: no refs" >&2
               exit 0
             fi
-            nix develop .#check -c vuna-dev checks run "$@" --jobs "$CI_JOBS" | tee .ci/runner.log
+            nix develop "$devshell" -c vuna-dev checks run "$@" --jobs "$CI_JOBS" | tee .ci/runner.log
             rc=${PIPESTATUS[0]}
             grep -E '^(ok|FAIL) |^checks: ' .ci/runner.log >> "$GITHUB_STEP_SUMMARY" || true
             exit "$rc"
