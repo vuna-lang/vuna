@@ -129,13 +129,20 @@ CI 分片是调度之上的一层：`--shard i/N` 先把**选中 case**按同一
 **专用串行预热**（先 `check packages/base` / `check packages/compiler` / `check .`，再跑
 suite），长 case 的根因是冷编译而不是断言数量，所以拆 case 必须共享已预热 store。
 
-进程内并行的落点：`Test.Schedule` 提供 LPT 分桶 + `parMapEffWith`，`Test.Engine` 有三层
-入口——`runProjectParPure`（纯 case，行是 `Eff []`，宿主只给固定时钟）、`runProjectMixed`
-（`metaMatrix = "pure"` 且 `metaLane = InProc` 的 case 走并行组，其余用调用方的宿主解释器
-顺序执行，结果按选中顺序合并）、`runProjectWith`（全顺序）。并行 worker 的行是 `Eff []`，
-所以只有不碰宿主的 case 能进并行组；带 fs / process 的 `InProc` case 仍顺序执行——让它们
-也并行需要 `Test.Snapshot` 把接口 / 源码预加载到不可变快照，worker 只做纯计算（见 #374）。
-typed wrapper 走 `runProjectMixed`，宿主组用 `Test.HostReal`。
+进程内并行有两个落点：
+
+- **typed wrapper**：`Test.Engine.runProjectMixed`——`metaMatrix = "pure"` 且
+  `metaLane = InProc` 的 case 走 `runProjectParPure`（LPT + `parMapEffWith`，纯宿主固定时钟），
+  其余用 `Test.HostReal` 顺序执行；`runProjectWith` 仍是全顺序入口。
+- **legacy `--engine next`**：`--jobs > 1` 且非 `--fail-fast` 时，非 steps case 按 LPT 分桶，
+  每桶独立 `Env`（TMPDIR / 构建桶 / 精化 `Session`），桶体用
+  `Base.Effect.RowRun.runTestRow` 把 `[MutOp, FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp,
+  ExitOp, ArgsOp]` 收成 `Eff [] (Result a)` 后再交给 `parMapEffWith`；steps（`Process` lane）
+  仍顺序执行，结果按全局下标合并。`--jobs 1` / `--fail-fast` 退回顺序路径。
+- 审计：`Session` / `AuxCache` 每桶一份；运行时 DLS（`dtp_selfK`）按 domain 隔离；共享
+  `VUNA_PKG_STATE` 只做接口读/按 case 写的输入寻址产物。`compiler/dt` 连续 20 轮、以及
+  `compiler` fast 896 case 在 `jobs=1` 与 `jobs=8` 下逐 case id/status/checks 一致；
+  本机 `compiler` fast 从 456s 降到 106s（4 核以上，冷 store）。
 
 ## 4. 结果判定：没有 verdict 对象
 

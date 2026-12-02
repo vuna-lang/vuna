@@ -74,6 +74,11 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 - **宿主原语**：`@vuna@prim_eff_*` / `@vuna@host@*`（隐藏，源码写不出；见 `Frontend/Lexer` 的
   `@vuna@` 规则），用户面经 `Base.Effect.*` 标签 + handler 使用；eff-boundary 守卫检查
   「可见宿主原语名不得出现在源码」。
+- **worker / 并行批次的行收口**：`Base.Effect.RowRun.runTestRow` 把
+  `[MutOp, FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp]` 逐层删掉、宿主原语
+  就地执行，成功给 `Ok`、fs / 进程启动失败给 `Err`；结果行是 `Eff []`，供
+  `parMapEffWith` 的 worker 用（entry 的 handler 栈不跨线程继承）。
+
 
 | 层 | 类型/入口 | 说明 |
 | --- | --- | --- |

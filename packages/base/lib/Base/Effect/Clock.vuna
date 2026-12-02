@@ -53,5 +53,12 @@ runClockHost : {r : Row} -> {a : Type} -> Eff (Named "default" ClockOp :: r) a -
 runClockHost comp = joinEff (handleClockHostHost "default" comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `Eff []`。
+-- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
+export runClockIn : {r : Row} -> {a : Type} -> Eff (Named "default" ClockOp :: r) a -> Eff r a
+runClockIn comp =
+  do
+    inner <- handleClockHostHost "default" comp
+    hostSync inner
+
 export runClockEff : {a : Type} -> Eff [ClockOp] a -> Eff [] a
 runClockEff comp = hostSync (runClockHost comp)

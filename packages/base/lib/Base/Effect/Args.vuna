@@ -40,5 +40,12 @@ runArgsHost : {r : Row} -> {a : Type} -> Eff (Named "default" ArgsOp :: r) a -> 
 runArgsHost comp = joinEff (handleArgsHostHost "default" comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `Eff []`。
+-- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
+export runArgsIn : {r : Row} -> {a : Type} -> Eff (Named "default" ArgsOp :: r) a -> Eff r a
+runArgsIn comp =
+  do
+    inner <- handleArgsHostHost "default" comp
+    hostSync inner
+
 export runArgsEff : {a : Type} -> Eff [ArgsOp] a -> Eff [] a
 runArgsEff comp = hostSync (runArgsHost comp)
