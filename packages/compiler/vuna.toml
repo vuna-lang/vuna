@@ -109,3 +109,6 @@ vuna-compiler-base = "../compiler-base"
 [layers]
 "Vuna.Compiler.Lowering" = ["Vuna.Compiler.Core", "Vuna.Compiler.Elab"]
 
+
+[test-dependencies]
+vuna-test = "../test"
