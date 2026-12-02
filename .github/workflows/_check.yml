@@ -1,6 +1,6 @@
 name: check
 
-# 单个门禁分组的可复用 job：checkout → Cachix 配置 → restore → `nix run .#ci -- <group>` → save。
+# 单个门禁分组的可复用 job：checkout → Cachix 配置 → `nix run .#ci -- <group>`。
 # 分组本身来自 nix/checks/groups.nix；本文件只负责运行环境与 cache 生命周期。
 on:
   workflow_call:
@@ -43,13 +43,7 @@ on:
         required: false
         type: string
         default: "success"
-      # 是否是「写缓存的那一个 job」。每个事件只留一个写入者（见 ci.yml / gates.yml）：
-      # 同一个键被两个 job 同时 save 会互相覆盖。
-      save:
-        required: false
-        type: boolean
-        default: false
-      # 是否把本 commit 的工具链产物推到 Cachix。与 `save` 一样每个事件只留一个写入者；
+      # 是否把本 commit 的工具链产物推到 Cachix。每个事件只留一个写入者；
       # 只推 `packages.*`，不推 `checks.*`（check 产物允许被 substitute 会跳过实跑）。
       push:
         required: false
@@ -61,7 +55,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   run:
@@ -69,8 +62,7 @@ jobs:
     timeout-minutes: ${{ inputs.timeout }}
     steps:
       - uses: actions/checkout@v4
-      - id: setup
-        uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/setup-nix
         with:
           push: ${{ inputs.push }}
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -96,8 +88,8 @@ jobs:
           t1=$(date +%s%3N)
           echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # 只推工具链包：它们跨 target / 跨 job 复用；`checks.*` 与 `.#ci-deps` 不推
-      # （前者不能被 substitute，后者由 GHA store 缓存承担）。
+      # 只推工具链包：它们跨 target / 跨 job 复用；`checks.*` 不推（不能被 substitute
+      # 会跳过实跑）。
       - name: Cachix push
         if: inputs.push
         env:
@@ -109,16 +101,6 @@ jobs:
           fi
           paths=$(nix build --no-link --print-out-paths "$@")
           cachix push vuna-lang $paths
-
-      # save 前的 `nix store gc --max` 只保「根闭包」：这里只登记跨 commit 稳定的依赖，
-      # 本 commit 的工具链 / check 输出于是被当成垃圾收走。存档因此收敛到依赖闭包
-      # （实测 store 3.5G → ~1.4G），restore 也随之从一分钟降到二十秒级。
-      - name: 登记依赖根
-        if: inputs.save
-        run: |
-          deps=$(nix build --no-link --print-out-paths .#ci-deps)
-          sudo ln -sfn "$deps" /nix/var/nix/gcroots/vuna-ci-deps
-          echo "=== gcroots vuna-ci-deps: $(nix-store --gc --print-roots 2>/dev/null | grep -c 'gcroots/vuna-ci-deps')"
 
       - name: ${{ inputs.group }}
         env:
@@ -148,25 +130,4 @@ jobs:
               sed -n -e '/=== suite-costs begin/,/=== suite-costs end/p' || true
           done
 
-      # Nix 在 store 里留下 `<out>.lock`（root 0600），非 root 的 tar 打包会整体失败。
-      - name: Drop builder lock files
-        if: always()
-        run: sudo rm -f /nix/store/*.lock
-
-      # 独立 save action：check 失败也照常保存（if: always），所以不再需要
-      # continue-on-error + ci-status 的间接层。
-      #
-      # `gc-max-store-size` 是**目标大小**：action 会算出（当前 store 大小 - 目标）交给
-      # `nix store gc --max`（Nix 的 `--max` 语义是「最多释放多少」）。目标取依赖闭包
-      # 大小 + 余量，per-commit 产物就被压掉了。
-      - name: Save Nix store
-        if: always() && inputs.save && steps.setup.outputs.hit-primary-key != 'true'
-        uses: nix-community/cache-nix-action/save@v7
-        with:
-          primary-key: ${{ steps.setup.outputs.primary-key }}
-          gc-max-store-size-linux: 1500M
-          purge: true
-          purge-prefixes: nix-deps-${{ runner.os }}-
-          # 只留一代：purge 在 save 之后执行，save 失败时不会清掉旧缓存。
-          purge-created: 0
-          purge-primary-key: never
+      

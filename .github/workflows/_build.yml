@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   run:
@@ -23,8 +22,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - id: setup
-        uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/setup-nix
         with:
           push: ${{ inputs.push }}
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -38,8 +36,8 @@ jobs:
           t1=$(date +%s%3N)
           echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # 只推 `packages.*`：`checks.*` 不进缓存（命中会跳过实跑），`.#ci-deps` 由
-      # GHA store 缓存承担。native 编译器只由定时 / 手动的 `native` job 单独推。
+      # 只推 `packages.*`：`checks.*` 不进缓存（命中会跳过实跑）。native 编译器只由
+      # 定时 / 手动的 `native` job 单独推。
       - name: Cachix push
         if: inputs.push
         env:
