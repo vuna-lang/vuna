@@ -221,6 +221,9 @@ jobs:
       prewarm: true
       timeout: 60
       jobs: 1
+      # 计划的 matrix（gate shards / slices / smoke）在 devShell 里跑脚本；
+      # native 自举窄档仍需 stage1 native 编译器，暂留 Nix 派生。
+      runner: true
 
   # 必需的汇总检查：跑计划里剩下的轻量检查（growth / static / diag …），并把
   # matrix 的结论一并收进来。merge_group 上 matrix 已覆盖完整 gate + units + native，
