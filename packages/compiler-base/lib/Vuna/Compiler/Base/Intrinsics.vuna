@@ -21,6 +21,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.RuntimeSym
 import Base.Data.String as String
 import Base.Container.HashMap as HashMap
+import Base.Trait.Enumerate
 
 -- ---------------------------------------------------------------
 -- 签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）
@@ -184,6 +185,102 @@ record BuiltinEffect where
   -- | 失败收口 handler 的接入方式。
   beErrorHost : HostClass
 
+-- | 内建宿主效应家族。闭合集合：新增家族必须同时补 `builtinEffectOf` 与
+-- `Capabilities.wasmCapabilityOf`，漏接是编译错误而不是 check 期告警。
+export data BuiltinEffectKind(..) : Type where
+  BkConsole : BuiltinEffectKind
+  BkFs : BuiltinEffectKind
+  BkClock : BuiltinEffectKind
+  BkEnv : BuiltinEffectKind
+  BkProcess : BuiltinEffectKind
+  BkExit : BuiltinEffectKind
+  BkStdin : BuiltinEffectKind
+  BkArgs : BuiltinEffectKind
+  BkTty : BuiltinEffectKind
+  BkNet : BuiltinEffectKind
+deriving (Enumerate)
+
+-- | 家族 → 标签 / handler / 直连分类。穷尽匹配，新增构造子会在这里失败。
+builtinEffectOf : BuiltinEffectKind -> BuiltinEffect
+builtinEffectOf BkConsole =
+  BuiltinEffect
+    "Base.Effect.Console.ConsoleOp"
+    "Base.Effect.Console.runConsoleHost"
+    (HostDirect "console" "Base.Effect.Console.consoleOpHIOHost")
+    ""
+    HostHandled
+builtinEffectOf BkFs =
+  BuiltinEffect
+    "Base.Effect.Fs.FsOp"
+    "Base.Effect.Fs.runFsHost"
+    (HostDirect "fs" "Base.Effect.Fs.fsOpHIOHost")
+    "Base.Effect.Fs.runFsErrorHost"
+    (HostAbort "fs-error" "Base.Effect.Fs.fsErrorText")
+builtinEffectOf BkClock =
+  BuiltinEffect
+    "Base.Effect.Clock.ClockOp"
+    "Base.Effect.Clock.runClockHost"
+    (HostDirect "clock" "Base.Effect.Clock.clockOpHIOHost")
+    ""
+    HostHandled
+builtinEffectOf BkEnv =
+  BuiltinEffect
+    "Base.Effect.Env.EnvOp"
+    "Base.Effect.Env.runEnvHost"
+    (HostDirect "env" "Base.Effect.Env.envOpHIOHost")
+    ""
+    HostHandled
+builtinEffectOf BkProcess =
+  BuiltinEffect
+    "Base.Effect.Process.ProcessOp"
+    "Base.Effect.Process.runProcessHost"
+    HostHandled
+    "Base.Effect.Process.runProcessErrorHost"
+    HostHandled
+builtinEffectOf BkExit =
+  BuiltinEffect
+    "Base.Effect.Exit.ExitOp"
+    "Base.Effect.Exit.runExitHost"
+    (HostDirect "exit" "Base.Effect.Exit.exitOpHIOHost")
+    ""
+    HostHandled
+builtinEffectOf BkStdin =
+  BuiltinEffect
+    "Base.Effect.Stdin.StdinOp"
+    "Base.Effect.Stdin.runStdinHost"
+    (HostDirect "stdin" "Base.Effect.Stdin.stdinOpHIOHost")
+    ""
+    HostHandled
+builtinEffectOf BkArgs =
+  BuiltinEffect
+    "Base.Effect.Args.ArgsOp"
+    "Base.Effect.Args.runArgsHost"
+    (HostDirect "args" "Base.Effect.Args.argsOpHIOHost")
+    ""
+    HostHandled
+builtinEffectOf BkTty =
+  BuiltinEffect "Base.Effect.Tty.TtyOp" "Base.Effect.Tty.runTtyHost" HostHandled "" HostHandled
+builtinEffectOf BkNet =
+  BuiltinEffect
+    "Base.Effect.Net.NetOp"
+    "Base.Effect.Net.runNetHost"
+    HostHandled
+    "Base.Effect.Net.runNetErrorHost"
+    HostHandled
+
+-- | 家族 → 行标签全名（ABI 文本只在这里出现一次）。
+export builtinEffectTag : BuiltinEffectKind -> String
+builtinEffectTag kind = (builtinEffectOf kind).beTag
+
+-- | 行标签 → 家族；标签来自源码 / IR，文本查询是 ABI 边界。
+export builtinKindOfTag : String -> Maybe BuiltinEffectKind
+builtinKindOfTag tag = builtinKindOfTagRest tag allValues
+
+builtinKindOfTagRest : String -> List BuiltinEffectKind -> Maybe BuiltinEffectKind
+builtinKindOfTagRest tag [] = Nothing
+builtinKindOfTagRest tag (kind :: rest) =
+  if builtinEffectTag kind == tag then Just kind else builtinKindOfTagRest tag rest
+
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
 -- `init` / 入口 `main : Eff r a` 的展开走 `Base.Effect.Core.runMain`；handler 实现名
 -- 来自 `builtinEffects` 表。`UN_UnusedDefinition` 用这份名单豁免（删掉它们会让
@@ -204,65 +301,13 @@ hostClassRuntimeNames (HostAbort key impl) = [key, impl]
 
 -- | 全部内建宿主效应（标签 + runXHost + 直连分类）。未实现的条目先占位，entry 只对
 -- 已实现的表项自动预装；用户自定义效应仍须自己 handle 成 Nil。
+-- 顺序 = 家族枚举的声明顺序。
 export builtinEffects : List BuiltinEffect
-builtinEffects =
-  [
-    BuiltinEffect
-      "Base.Effect.Console.ConsoleOp"
-      "Base.Effect.Console.runConsoleHost"
-      (HostDirect "console" "Base.Effect.Console.consoleOpHIOHost")
-      ""
-      HostHandled,
-    BuiltinEffect
-      "Base.Effect.Fs.FsOp"
-      "Base.Effect.Fs.runFsHost"
-      (HostDirect "fs" "Base.Effect.Fs.fsOpHIOHost")
-      "Base.Effect.Fs.runFsErrorHost"
-      (HostAbort "fs-error" "Base.Effect.Fs.fsErrorText"),
-    BuiltinEffect
-      "Base.Effect.Clock.ClockOp"
-      "Base.Effect.Clock.runClockHost"
-      (HostDirect "clock" "Base.Effect.Clock.clockOpHIOHost")
-      ""
-      HostHandled,
-    BuiltinEffect
-      "Base.Effect.Env.EnvOp"
-      "Base.Effect.Env.runEnvHost"
-      (HostDirect "env" "Base.Effect.Env.envOpHIOHost")
-      ""
-      HostHandled,
-    BuiltinEffect
-      "Base.Effect.Process.ProcessOp"
-      "Base.Effect.Process.runProcessHost"
-      HostHandled
-      "Base.Effect.Process.runProcessErrorHost"
-      HostHandled,
-    BuiltinEffect
-      "Base.Effect.Exit.ExitOp"
-      "Base.Effect.Exit.runExitHost"
-      (HostDirect "exit" "Base.Effect.Exit.exitOpHIOHost")
-      ""
-      HostHandled,
-    BuiltinEffect
-      "Base.Effect.Stdin.StdinOp"
-      "Base.Effect.Stdin.runStdinHost"
-      (HostDirect "stdin" "Base.Effect.Stdin.stdinOpHIOHost")
-      ""
-      HostHandled,
-    BuiltinEffect
-      "Base.Effect.Args.ArgsOp"
-      "Base.Effect.Args.runArgsHost"
-      (HostDirect "args" "Base.Effect.Args.argsOpHIOHost")
-      ""
-      HostHandled,
-    BuiltinEffect "Base.Effect.Tty.TtyOp" "Base.Effect.Tty.runTtyHost" HostHandled "" HostHandled,
-    BuiltinEffect
-      "Base.Effect.Net.NetOp"
-      "Base.Effect.Net.runNetHost"
-      HostHandled
-      "Base.Effect.Net.runNetErrorHost"
-      HostHandled
-  ]
+builtinEffects = map builtinEffectOf allValues
+
+-- | 全部内建效应标签，顺序同 `builtinEffects`；测试与文档从枚举派生，不再手写清单。
+export builtinEffectTags : List String
+builtinEffectTags = map builtinEffectTag allValues
 
 -- | 标签对应的 `runXHost` 实现名；不是内建宿主效应时返回空串。
 export builtinEffectImplOf : String -> String
