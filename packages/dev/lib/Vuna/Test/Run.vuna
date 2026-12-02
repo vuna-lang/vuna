@@ -596,8 +596,8 @@ nonNegTotal (h :: rest) =
     v = if h < 0 then 0 - h else h
   in v + nonNegTotal rest
 
--- | 共享构建目录：`<env.envBuildDir>/set-<模块集 key>`。桶名外层已含「worker 作用域 +
--- 编译器指纹 + base 哈希」，所以跨 run / 跨 worker 复用 base 的 `.cmx`。
+-- | 共享构建目录：`<env.envBuildDir>/set-<模块集 key>`。外层目录已含「编译器指纹 +
+-- base 哈希」，所以跨 run / 跨 worker / 跨并行桶复用 base 的 `.cmx`。
 --
 -- 同一桶的 sync + build 由 `.lock` 串行化；并发跑 suite 时仍建议给其中一个传
 -- `--cache-dir` 隔离，避免锁等待。
@@ -3467,8 +3467,7 @@ runNext env opts suite cases =
       baseOpts = TEngine.defaultOpts
       eopts =
         { baseOpts | optsFailFast = opts.suiteFailFast, optsStrictSkips = opts.suiteStrictSkips }
-      inproc = filter isInProcCase cases
-      workers = if jobs > listLength inproc then listLength inproc else jobs
+      workers = if jobs > listLength cases then listLength cases else jobs
     results <-
       if workers <= 1 || opts.suiteFailFast then
         TEngine.runProjectWith
@@ -3477,51 +3476,31 @@ runNext env opts suite cases =
           tenv
           (TProject.Project suite.suiteName (map (nextCaseOf env) cases))
       else
-        runNextParallel env suite eopts cases inproc workers
+        runNextParallel env suite eopts cases workers
     _ <-
       if opts.suiteJSON then
         printLine (TReport.renderJsonl results)
       else if opts.suiteQuiet then pure 0 else printLine (TReport.renderPretty results)
     pure (TEngine.exitCode eopts results)
 
--- | 内部：进程内可并行的 case（非 steps）。
-isInProcCase : Case -> Bool
-isInProcCase c =
-  case c.caseKind of
-    CSteps _ => False
-    _ => True
-
--- | 内部：InProc case 在桶里并行（每桶一个 Env / Session），steps 仍顺序执行。
-runNextParallel : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Suite -> TEngine.EngineOpts -> List Case -> List Case -> Int -> Eff r (List TReport.CaseResult)
-runNextParallel env suite eopts cases inproc workers =
+-- | 内部：case 在桶里并行（每桶一个 Env / Session）；桶内按 LPT 顺序逐条执行，
+-- steps 与普通 case 一样按预估耗时分散到桶间。
+runNextParallel : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Suite -> TEngine.EngineOpts -> List Case -> Int -> Eff r (List TReport.CaseResult)
+runNextParallel env suite eopts cases workers =
   do
     store <- envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
     costs <- loadCosts env
     envs <- makeBucketEnvs env workers
-    let
-      tenv = TEnv.Env env.envTmp store env.envBase env.envRoot
-      jobs = map (\c => TSchedule.Job (nextCaseOf env c) (caseCost costs c)) inproc
-      procCases = filter (\c => not (isInProcCase c)) cases
-    inprocResults <- runBuckets workers jobs (nextBucket suite eopts cases envs store)
-    procResults <-
-      if listLength procCases == 0 then
-        pure []
-      else
-        TEngine.runProjectWith
-          (\i, op => THost.runHostClock i op)
-          eopts
-          tenv
-          (TProject.Project suite.suiteName (map (nextCaseOf env) procCases))
-    let
-      inprocPairs = map (inprocPairOf cases) inprocResults
-      procPairs = map (procPairOf cases) (zip procCases procResults)
-    pure (map secondOf (sortIndexPairs (append inprocPairs procPairs)))
+    let jobs = map (\c => TSchedule.Job (nextCaseOf env c) (caseCost costs c)) cases
+    results <- runBuckets workers jobs (nextBucket suite eopts cases envs store)
+    pure (map secondOf (sortIndexPairs (map (inprocPairOf cases) results)))
 
 -- | 内部：`Test.Schedule.runPar` 的类型明确化（结果按全局下标排序、丢掉下标）。
 runBuckets : {r : Row} -> Int -> List TSchedule.Job -> (Int -> List TSchedule.Job -> Eff [] (List (Int, TReport.CaseResult))) -> Eff r (List TReport.CaseResult)
 runBuckets = TSchedule.runPar
 
--- | 内部：每个并行桶的 Env：独立 TMPDIR / 构建桶 / 精化 Session。
+-- | 内部：每个并行桶的 Env：独立 TMPDIR / 精化 Session；构建桶共享 run 级目录
+-- （同一桶的构建由 `.lock` 串行化，产物跨桶复用）。
 makeBucketEnvs : Member nFs FsOp r, Member nProcess ProcessOp r, Member MutOp r => Env -> Int -> Eff r (List Env)
 makeBucketEnvs env k = makeBucketEnvsGo env k 0 []
 
@@ -3533,11 +3512,9 @@ makeBucketEnvsGo env fuel i acc =
   else
     do
       let tmp = "${env.envTmp}/par-${strOfInt i}"
-      let build = "${env.envBuildDir}/par-${strOfInt i}"
       _ <- ensureDirPath tmp
-      _ <- ensureDirPath build
       sess <- MutRef.new (sessionNew "${tmp}/iface-session")
-      makeBucketEnvsGo env (fuel - 1) (i + 1) ({ env | envTmp = tmp, envBuildDir = build, envSession = sess, envWorker = True } :: acc)
+      makeBucketEnvsGo env (fuel - 1) (i + 1) ({ env | envTmp = tmp, envSession = sess, envWorker = True } :: acc)
 
 -- | 内部：第 `i` 个桶的 Env；越界给 `Nothing`（不应发生）。
 nthBucketEnv : Int -> List Env -> Maybe Env
