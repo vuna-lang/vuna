@@ -1,9 +1,9 @@
--- | 内建声明的唯一真源：内建/原语的名字、签名形状、interp 归约标签与可见性。
+-- | 内建声明的唯一真源：内建/原语的运行时目标、签名形状、interp 归约标签与可见性。
 module Vuna.Compiler.Base.Intrinsics where
 
 -- **内建声明的唯一真源**。
 --
--- 这里只有目标中立的纯数据：内建/原语的名字、签名形状（IType）、interp 归约标签
+-- 这里只有目标中立的纯数据：内建/原语的运行时目标（IntrinsicTarget）、签名形状（IType）、interp 归约标签
 -- （IntrinsicOp）、是否对用户源码可见。运行时文本属于后端，见 `Ir.Runtime`（契约）
 -- 与 `Target.Ocaml.Runtime`（OCaml 实现）。
 -- 消费方：
@@ -18,6 +18,7 @@ module Vuna.Compiler.Base.Intrinsics where
 --     `Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`（见 `Loader`/`Codegen` 的常量）；
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.RuntimeSym
 import Base.Data.String as String
 import Base.Container.HashMap as HashMap
 
@@ -684,19 +685,38 @@ export data IntrinsicOp(..) : Type where
 -- 内建声明
 -- ---------------------------------------------------------------
 --
--- 字段：名字、签名形状、interp 归约标签、是否对用户源码可见。
+-- 字段：运行时目标、签名形状、interp 归约标签、是否对用户源码可见。
 -- 运行时文本（OCaml 表达式）不在本模块：它是后端的实现细节，住在
--- `Target.Ocaml.Runtime`；本模块只声明目标中立的语义（名字/签名/arity/归约/可见性）。
--- | 内建声明：名字、签名形状、interp 归约标签、可见性。
+-- `Target.Ocaml.Runtime`；本模块只声明目标中立的语义（目标/签名/arity/归约/可见性）。
+--
+-- 内建 → 运行时符号是**类型关系**（`IntrinsicTarget`）：名字写错=编译失败，不再靠
+-- check 期的名字表比对。用 `irRtSymText` 取源码/契约名。
+-- | 内建的运行时目标：闭合契约符号，或没有运行时符号的特殊 lowering。
+export data IntrinsicTarget(..) : Type where
+  -- | 有运行时符号的内建（名字 = `irRtContractSymText`）。
+  TargetSym : IrRtContractSym -> IntrinsicTarget
+  -- | `@vuna@prim_eff_bind1`：没有运行时符号，Lowering 直接生成 `IrEffBind`。
+  TargetEffBind : IntrinsicTarget
+
+-- | 目标的源码名（同时是契约名；`TargetEffBind` 是内部名）。
+export intrinsicTargetText : IntrinsicTarget -> String
+intrinsicTargetText (TargetSym s) = irRtContractSymText s
+intrinsicTargetText TargetEffBind = primEffBind1Name
+
+-- | 内建声明：运行时目标、签名形状、interp 归约标签、可见性。
 export record Intrinsic where
-  -- | 内建的源码名字（如 `+`、`strFromInt`）。
-  intrinsicName : String
+  -- | 运行时目标（契约符号或特殊 lowering）。
+  intrinsicTarget : IntrinsicTarget
   -- | 签名形状（`IType`）。
   intrinsicSignature : IType
   -- | interp 归约标签。
   intrinsicOp : IntrinsicOp
   -- | 是否对用户源码可见（`False` = 只供 codegen 映射的内部名 `bi_*`）。
   intrinsicVisible : Bool
+
+-- | 内建的源码名（`intrinsicTargetText` 的投影；旧调用点不用改）。
+export intrinsicName : Intrinsic -> String
+intrinsicName i = intrinsicTargetText (intrinsicTarget i)
 
 -- | canonical 族（base 的 data 声明）必须由 vuna-base 以固定的构造子集合声明；
 -- 其它同名声明是非法伪造。
@@ -953,101 +973,129 @@ baseIntrinsics : List Intrinsic
 -- 显式效应机器的装箱/拆箱（运行时恒等；见 Base.Internal.Obj）。
 baseIntrinsics =
   [
-    Intrinsic "+" (IFun IInt (IFun IInt IInt)) OpAdd False,
-    Intrinsic "-" (IFun IInt (IFun IInt IInt)) OpSub False,
-    Intrinsic "*" (IFun IInt (IFun IInt IInt)) OpMul False,
-    Intrinsic "/" (IFun IInt (IFun IInt IInt)) OpDiv False,
-    Intrinsic "bitAnd" (IFun IInt (IFun IInt IInt)) OpBitAnd True,
-    Intrinsic "bitOr" (IFun IInt (IFun IInt IInt)) OpBitOr True,
-    Intrinsic "bitXor" (IFun IInt (IFun IInt IInt)) OpBitXor True,
-    Intrinsic "bitNot" (IFun IInt IInt) OpBitNot True,
-    Intrinsic "bitShl" (IFun IInt (IFun IInt IInt)) OpBitShl True,
-    Intrinsic "bitShr" (IFun IInt (IFun IInt IInt)) OpBitShr True,
-    Intrinsic "++" (IFun IStr (IFun IStr IStr)) OpConcat True,
-    Intrinsic "&&" (IFun IBool (IFun IBool IBool)) OpAnd True,
-    Intrinsic "||" (IFun IBool (IFun IBool IBool)) OpOr True,
-    Intrinsic "strFromInt" (IFun IInt IStr) OpStrFromInt True,
-    Intrinsic "strUnpack" (IFun IStr (IList IInt)) OpStrUnpack True,
-    Intrinsic "strPack" (IFun (IList IInt) IStr) OpStrPack True,
-    Intrinsic "strLength" (IFun IStr IInt) OpStrLength True,
-    Intrinsic "strConcatMany" (IFun (IList IStr) IStr) OpStrConcatMany True,
-    Intrinsic "strSubstTemplate" (IFun IStr (IFun (IList IStr) IStr)) OpStrSubstTemplate True,
-    Intrinsic "strHash" (IFun IStr IInt) OpStrHash True,
-    Intrinsic "effectId" (IFun IStr IInt) OpStrDispatchId True,
-    Intrinsic "strAt" (IFun IStr (IFun IInt IInt)) OpStrAt True,
-    Intrinsic "strSubstring" (IFun IInt (IFun IInt (IFun IStr IStr))) OpStrSubstring True,
-    Intrinsic "strShow" (IFun IStr IStr) OpStrShow True,
-    Intrinsic primEraseName (IPi "a" (IFun (IVar "a") (IVar "a"))) OpIdentity False,
-    Intrinsic "natAdd" (IFun INat (IFun INat INat)) OpNatAdd True,
-    Intrinsic "natSub" (IFun INat (IFun INat INat)) OpNatSub True,
-    Intrinsic "natMul" (IFun INat (IFun INat INat)) OpNatMul True,
-    Intrinsic "natDiv" (IFun INat (IFun INat INat)) OpNatDiv True,
-    Intrinsic "natToInt" (IFun INat IInt) OpNatToInt True,
-    Intrinsic "natFromInt" (IFun IInt INat) OpNatFromInt True,
-    Intrinsic "arrayLength" (IPi "a" (IFun (IArray (IVar "a")) IInt)) OpNone True,
-    Intrinsic "arrayEmpty" (IPi "a" (IArray (IVar "a"))) OpNone True,
-    Intrinsic "arrayGet" (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IVar "a")))) OpNone True,
+    Intrinsic (TargetSym RtAdd) (IFun IInt (IFun IInt IInt)) OpAdd False,
+    Intrinsic (TargetSym RtSub) (IFun IInt (IFun IInt IInt)) OpSub False,
+    Intrinsic (TargetSym RtMul) (IFun IInt (IFun IInt IInt)) OpMul False,
+    Intrinsic (TargetSym RtDiv) (IFun IInt (IFun IInt IInt)) OpDiv False,
+    Intrinsic (TargetSym RtBitAnd) (IFun IInt (IFun IInt IInt)) OpBitAnd True,
+    Intrinsic (TargetSym RtBitOr) (IFun IInt (IFun IInt IInt)) OpBitOr True,
+    Intrinsic (TargetSym RtBitXor) (IFun IInt (IFun IInt IInt)) OpBitXor True,
+    Intrinsic (TargetSym RtBitNot) (IFun IInt IInt) OpBitNot True,
+    Intrinsic (TargetSym RtBitShl) (IFun IInt (IFun IInt IInt)) OpBitShl True,
+    Intrinsic (TargetSym RtBitShr) (IFun IInt (IFun IInt IInt)) OpBitShr True,
+    Intrinsic (TargetSym RtConcat) (IFun IStr (IFun IStr IStr)) OpConcat True,
+    Intrinsic (TargetSym RtAndThen) (IFun IBool (IFun IBool IBool)) OpAnd True,
+    Intrinsic (TargetSym RtOrElse) (IFun IBool (IFun IBool IBool)) OpOr True,
+    Intrinsic (TargetSym RtStrFromInt) (IFun IInt IStr) OpStrFromInt True,
+    Intrinsic (TargetSym RtStrUnpack) (IFun IStr (IList IInt)) OpStrUnpack True,
+    Intrinsic (TargetSym RtStrPack) (IFun (IList IInt) IStr) OpStrPack True,
+    Intrinsic (TargetSym RtStrLength) (IFun IStr IInt) OpStrLength True,
+    Intrinsic (TargetSym RtStrConcatMany) (IFun (IList IStr) IStr) OpStrConcatMany True,
     Intrinsic
-      "arraySet"
+      (TargetSym RtStrSubstTemplate)
+      (IFun IStr (IFun (IList IStr) IStr))
+      OpStrSubstTemplate
+      True,
+    Intrinsic (TargetSym RtStrHash) (IFun IStr IInt) OpStrHash True,
+    Intrinsic (TargetSym RtEffectId) (IFun IStr IInt) OpStrDispatchId True,
+    Intrinsic (TargetSym RtStrAt) (IFun IStr (IFun IInt IInt)) OpStrAt True,
+    Intrinsic
+      (TargetSym RtStrSubstring)
+      (IFun IInt (IFun IInt (IFun IStr IStr)))
+      OpStrSubstring
+      True,
+    Intrinsic (TargetSym RtStrShow) (IFun IStr IStr) OpStrShow True,
+    Intrinsic (TargetSym RtErase) (IPi "a" (IFun (IVar "a") (IVar "a"))) OpIdentity False,
+    Intrinsic (TargetSym RtNatAdd) (IFun INat (IFun INat INat)) OpNatAdd True,
+    Intrinsic (TargetSym RtNatSub) (IFun INat (IFun INat INat)) OpNatSub True,
+    Intrinsic (TargetSym RtNatMul) (IFun INat (IFun INat INat)) OpNatMul True,
+    Intrinsic (TargetSym RtNatDiv) (IFun INat (IFun INat INat)) OpNatDiv True,
+    Intrinsic (TargetSym RtNatToInt) (IFun INat IInt) OpNatToInt True,
+    Intrinsic (TargetSym RtNatFromInt) (IFun IInt INat) OpNatFromInt True,
+    Intrinsic (TargetSym RtArrayLength) (IPi "a" (IFun (IArray (IVar "a")) IInt)) OpNone True,
+    Intrinsic (TargetSym RtArrayEmpty) (IPi "a" (IArray (IVar "a"))) OpNone True,
+    Intrinsic
+      (TargetSym RtArrayGet)
+      (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IVar "a"))))
+      OpNone
+      True,
+    Intrinsic
+      (TargetSym RtArraySet)
       (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))))
       OpNone
       True,
-    Intrinsic "arrayMake" (IPi "a" (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))) OpNone True,
-    Intrinsic "arrayFromList" (IPi "a" (IFun (IList (IVar "a")) (IArray (IVar "a")))) OpNone True,
-    Intrinsic "arrayToList" (IPi "a" (IFun (IArray (IVar "a")) (IList (IVar "a")))) OpNone True,
     Intrinsic
-      "prim_effectPerformId"
+      (TargetSym RtArrayMake)
+      (IPi "a" (IFun IInt (IFun (IVar "a") (IArray (IVar "a")))))
+      OpNone
+      True,
+    Intrinsic
+      (TargetSym RtArrayFromList)
+      (IPi "a" (IFun (IList (IVar "a")) (IArray (IVar "a"))))
+      OpNone
+      True,
+    Intrinsic
+      (TargetSym RtArrayToList)
+      (IPi "a" (IFun (IArray (IVar "a")) (IList (IVar "a"))))
+      OpNone
+      True,
+    Intrinsic
+      (TargetSym RtEffectPerformId)
       (IPi "a" (IPi "b" (IFun IStr (IFun IStr (IFun IInt (IFun IInt (IFun (IVar "a") (IVar "b"))))))))
       OpNone
       True,
     Intrinsic
-      "prim_effectHandleId"
+      (TargetSym RtEffectHandleId)
       (IPi "u" (IPi "a" (IPi "b" (IPi "ret" (IPi "h" (IFun IStr (IFun IStr (IFun IInt (IFun IInt (IFun (IVar "ret") (IFun (IVar "h") (IFun (IFun (IVar "u") (IVar "a")) (IFun (IVar "u") (IVar "b"))))))))))))))
       OpNone
       True,
     Intrinsic
-      "prim_effectSelf"
+      (TargetSym RtEffectSelf)
       (IPi "a" (IPi "b" (IFun (IFun IInt (IVar "a")) (IVar "b"))))
       OpNone
       True,
-    Intrinsic "prim_cleanupPush" (IFun (IFun IInt IInt) IInt) OpNone True,
-    Intrinsic "prim_cleanupPop" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_schedNewScope" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_schedFork" (IPi "a" (IFun IInt (IFun (IFun IInt (IVar "a")) IInt))) OpNone True,
-    Intrinsic "prim_schedYield" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_schedIsCancelled" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_schedAwait" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_schedTaskResult" (IPi "a" (IFun IInt (IVar "a"))) OpNone True,
-    Intrinsic "prim_schedTaskError" (IFun IInt IStr) OpNone True,
-    Intrinsic "prim_schedCancelTask" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_schedCancelScope" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_schedScopeWait" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_schedScopeWaitTimeout" (IFun IInt (IFun IInt IInt)) OpNone True,
-    Intrinsic "prim_schedScopeError" (IFun IInt IStr) OpNone True,
-    Intrinsic "prim_schedScopeCount" (IFun IInt IInt) OpNone True,
-    Intrinsic "prim_fail" (IPi "a" (IFun IStr (IVar "a"))) OpNone True,
+    Intrinsic (TargetSym RtCleanupPush) (IFun (IFun IInt IInt) IInt) OpNone True,
+    Intrinsic (TargetSym RtCleanupPop) (IFun IInt IInt) OpNone True,
+    Intrinsic (TargetSym RtSchedNewScope) (IFun IInt IInt) OpNone True,
     Intrinsic
-      assertIntrinsicName
+      (TargetSym RtSchedFork)
+      (IPi "a" (IFun IInt (IFun (IFun IInt (IVar "a")) IInt)))
+      OpNone
+      True,
+    Intrinsic (TargetSym RtSchedYield) (IFun IInt IInt) OpNone True,
+    Intrinsic (TargetSym RtSchedIsCancelled) (IFun IInt IInt) OpNone True,
+    Intrinsic (TargetSym RtSchedAwait) (IFun IInt IInt) OpNone True,
+    Intrinsic (TargetSym RtSchedTaskResult) (IPi "a" (IFun IInt (IVar "a"))) OpNone True,
+    Intrinsic (TargetSym RtSchedTaskError) (IFun IInt IStr) OpNone True,
+    Intrinsic (TargetSym RtSchedCancelTask) (IFun IInt IInt) OpNone True,
+    Intrinsic (TargetSym RtSchedCancelScope) (IFun IInt IInt) OpNone True,
+    Intrinsic (TargetSym RtSchedScopeWait) (IFun IInt IInt) OpNone True,
+    Intrinsic (TargetSym RtSchedScopeWaitTimeout) (IFun IInt (IFun IInt IInt)) OpNone True,
+    Intrinsic (TargetSym RtSchedScopeError) (IFun IInt IStr) OpNone True,
+    Intrinsic (TargetSym RtSchedScopeCount) (IFun IInt IInt) OpNone True,
+    Intrinsic (TargetSym RtFail) (IPi "a" (IFun IStr (IVar "a"))) OpNone True,
+    Intrinsic
+      (TargetSym RtAssert)
       (IPi "a" (IFun IBool (IFun IStr (IFun (IVar "a") (IVar "a")))))
       OpNone
       True,
-    Intrinsic todoIntrinsicName (IPi "a" (IFun IStr (IVar "a"))) OpNone True,
-    Intrinsic "bi_eq_int" (IFun IInt (IFun IInt IBool)) OpEqInt False,
-    Intrinsic "bi_neq_int" (IFun IInt (IFun IInt IBool)) OpNeqInt False,
-    Intrinsic "bi_eq_str" (IFun IStr (IFun IStr IBool)) OpEqStr False,
-    Intrinsic "bi_neq_str" (IFun IStr (IFun IStr IBool)) OpNeqStr False,
-    Intrinsic "bi_lt_int" (IFun IInt (IFun IInt IBool)) OpLtInt False,
-    Intrinsic "bi_le_int" (IFun IInt (IFun IInt IBool)) OpLeInt False,
-    Intrinsic "bi_gt_int" (IFun IInt (IFun IInt IBool)) OpGtInt False,
-    Intrinsic "bi_ge_int" (IFun IInt (IFun IInt IBool)) OpGeInt False,
-    Intrinsic "bi_lt_str" (IFun IStr (IFun IStr IBool)) OpLtValue False,
-    Intrinsic "bi_le_str" (IFun IStr (IFun IStr IBool)) OpLeValue False,
-    Intrinsic "bi_gt_str" (IFun IStr (IFun IStr IBool)) OpGtValue False,
-    Intrinsic "bi_ge_str" (IFun IStr (IFun IStr IBool)) OpGeValue False,
-    Intrinsic "bi_lt_bool" (IFun IBool (IFun IBool IBool)) OpLtValue False,
-    Intrinsic "bi_le_bool" (IFun IBool (IFun IBool IBool)) OpLeValue False,
-    Intrinsic "bi_gt_bool" (IFun IBool (IFun IBool IBool)) OpGtValue False,
-    Intrinsic "bi_ge_bool" (IFun IBool (IFun IBool IBool)) OpGeValue False
+    Intrinsic (TargetSym RtTodo) (IPi "a" (IFun IStr (IVar "a"))) OpNone True,
+    Intrinsic (TargetSym RtEqInt) (IFun IInt (IFun IInt IBool)) OpEqInt False,
+    Intrinsic (TargetSym RtNeqInt) (IFun IInt (IFun IInt IBool)) OpNeqInt False,
+    Intrinsic (TargetSym RtEqStr) (IFun IStr (IFun IStr IBool)) OpEqStr False,
+    Intrinsic (TargetSym RtNeqStr) (IFun IStr (IFun IStr IBool)) OpNeqStr False,
+    Intrinsic (TargetSym RtLtInt) (IFun IInt (IFun IInt IBool)) OpLtInt False,
+    Intrinsic (TargetSym RtLeInt) (IFun IInt (IFun IInt IBool)) OpLeInt False,
+    Intrinsic (TargetSym RtGtInt) (IFun IInt (IFun IInt IBool)) OpGtInt False,
+    Intrinsic (TargetSym RtGeInt) (IFun IInt (IFun IInt IBool)) OpGeInt False,
+    Intrinsic (TargetSym RtLtStr) (IFun IStr (IFun IStr IBool)) OpLtValue False,
+    Intrinsic (TargetSym RtLeStr) (IFun IStr (IFun IStr IBool)) OpLeValue False,
+    Intrinsic (TargetSym RtGtStr) (IFun IStr (IFun IStr IBool)) OpGtValue False,
+    Intrinsic (TargetSym RtGeStr) (IFun IStr (IFun IStr IBool)) OpGeValue False,
+    Intrinsic (TargetSym RtLtBool) (IFun IBool (IFun IBool IBool)) OpLtValue False,
+    Intrinsic (TargetSym RtLeBool) (IFun IBool (IFun IBool IBool)) OpLeValue False,
+    Intrinsic (TargetSym RtGtBool) (IFun IBool (IFun IBool IBool)) OpGtValue False,
+    Intrinsic (TargetSym RtGeBool) (IFun IBool (IFun IBool IBool)) OpGeValue False
   ]
 
 -- | 浮点相关内建（字面量转换/算术/比较/格式化）。单独成表（见 `baseIntrinsics` 的
@@ -1055,21 +1103,21 @@ baseIntrinsics =
 floatIntrinsics : List Intrinsic
 floatIntrinsics =
   [
-    Intrinsic "strFromFloat" (IFun IFloat IStr) OpStrFromFloat True,
-    Intrinsic "floatFromInt" (IFun IInt IFloat) OpFloatFromInt True,
-    Intrinsic "intFromFloat" (IFun IFloat IInt) OpIntFromFloat True,
-    Intrinsic "floatAbs" (IFun IFloat IFloat) OpFloatAbs True,
-    Intrinsic "floatSqrt" (IFun IFloat IFloat) OpFloatSqrt True,
-    Intrinsic "bi_add_float" (IFun IFloat (IFun IFloat IFloat)) OpAddF False,
-    Intrinsic "bi_sub_float" (IFun IFloat (IFun IFloat IFloat)) OpSubF False,
-    Intrinsic "bi_mul_float" (IFun IFloat (IFun IFloat IFloat)) OpMulF False,
-    Intrinsic "bi_div_float" (IFun IFloat (IFun IFloat IFloat)) OpDivF False,
-    Intrinsic "bi_eq_float" (IFun IFloat (IFun IFloat IBool)) OpEqF False,
-    Intrinsic "bi_neq_float" (IFun IFloat (IFun IFloat IBool)) OpNeqF False,
-    Intrinsic "bi_lt_float" (IFun IFloat (IFun IFloat IBool)) OpLtF False,
-    Intrinsic "bi_le_float" (IFun IFloat (IFun IFloat IBool)) OpLeF False,
-    Intrinsic "bi_gt_float" (IFun IFloat (IFun IFloat IBool)) OpGtF False,
-    Intrinsic "bi_ge_float" (IFun IFloat (IFun IFloat IBool)) OpGeF False
+    Intrinsic (TargetSym RtStrFromFloat) (IFun IFloat IStr) OpStrFromFloat True,
+    Intrinsic (TargetSym RtFloatFromInt) (IFun IInt IFloat) OpFloatFromInt True,
+    Intrinsic (TargetSym RtIntFromFloat) (IFun IFloat IInt) OpIntFromFloat True,
+    Intrinsic (TargetSym RtFloatAbs) (IFun IFloat IFloat) OpFloatAbs True,
+    Intrinsic (TargetSym RtFloatSqrt) (IFun IFloat IFloat) OpFloatSqrt True,
+    Intrinsic (TargetSym RtAddFloat) (IFun IFloat (IFun IFloat IFloat)) OpAddF False,
+    Intrinsic (TargetSym RtSubFloat) (IFun IFloat (IFun IFloat IFloat)) OpSubF False,
+    Intrinsic (TargetSym RtMulFloat) (IFun IFloat (IFun IFloat IFloat)) OpMulF False,
+    Intrinsic (TargetSym RtDivFloat) (IFun IFloat (IFun IFloat IFloat)) OpDivF False,
+    Intrinsic (TargetSym RtEqFloat) (IFun IFloat (IFun IFloat IBool)) OpEqF False,
+    Intrinsic (TargetSym RtNeqFloat) (IFun IFloat (IFun IFloat IBool)) OpNeqF False,
+    Intrinsic (TargetSym RtLtFloat) (IFun IFloat (IFun IFloat IBool)) OpLtF False,
+    Intrinsic (TargetSym RtLeFloat) (IFun IFloat (IFun IFloat IBool)) OpLeF False,
+    Intrinsic (TargetSym RtGtFloat) (IFun IFloat (IFun IFloat IBool)) OpGtF False,
+    Intrinsic (TargetSym RtGeFloat) (IFun IFloat (IFun IFloat IBool)) OpGeF False
   ]
 
 -- | Eff 动作版本的宿主原语：名字是隐藏的 `@vuna@prim_eff_*`，
@@ -1090,148 +1138,164 @@ effIntrinsics : List Intrinsic
 effIntrinsics =
   [
     Intrinsic
-      "@vuna@prim@toObj"
+      (TargetSym RtPrimToObj)
       (IPi "a" (IFun (IVar "a") (IGlobal "Base.Effect.Core.Obj")))
       OpNone
       False,
     Intrinsic
-      "@vuna@prim@fromObj"
+      (TargetSym RtPrimFromObj)
       (IPi "a" (IFun (IGlobal "Base.Effect.Core.Obj") (IVar "a")))
       OpNone
       False,
     Intrinsic
-      primEffBind1Name
+      TargetEffBind
       (IPi "a" (IPi "b" (IFun1 (IEff (IVar "a")) (IFun1 (IFun1 (IVar "a") (IEff (IVar "b"))) (IEff (IVar "b"))))))
       OpNone
       False,
-    Intrinsic "effTimeUs" (IEffHost IInt) OpNone True,
-    Intrinsic "@vuna@prim_eff_sleep" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@prim_mrefNew" (IPi "a" (IFun (IVar "a") (ICell (IVar "a")))) OpNone False,
+    Intrinsic (TargetSym RtEffTimeUs) (IEffHost IInt) OpNone True,
+    Intrinsic (TargetSym RtPrimEffSleep) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimMrefNew) (IPi "a" (IFun (IVar "a") (ICell (IVar "a")))) OpNone False,
     Intrinsic
-      "@vuna@prim_mrefRead"
+      (TargetSym RtPrimMrefRead)
       (IPi "a" (IFun (ICell (IVar "a")) (IEff (IVar "a"))))
       OpNone
       False,
     Intrinsic
-      "@vuna@prim_mrefWrite"
+      (TargetSym RtPrimMrefWrite)
       (IPi "a" (IFun (ICell (IVar "a")) (IFun (IVar "a") (IEff IInt))))
       OpNone
       False,
     Intrinsic
-      "@vuna@prim_marrNew"
+      (TargetSym RtPrimMarrNew)
       (IPi "a" (IFun IInt (IFun (IVar "a") (IMArray (IVar "a")))))
       OpNone
       False,
     Intrinsic
-      "@vuna@prim_marrGet"
+      (TargetSym RtPrimMarrGet)
       (IPi "a" (IFun (IMArray (IVar "a")) (IFun IInt (IEff (IVar "a")))))
       OpNone
       False,
     Intrinsic
-      "@vuna@prim_marrSet"
+      (TargetSym RtPrimMarrSet)
       (IPi "a" (IFun (IMArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IEff IInt)))))
       OpNone
       False,
-    Intrinsic "@vuna@prim_marrLen" (IPi "a" (IFun (IMArray (IVar "a")) IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimMarrLen) (IPi "a" (IFun (IMArray (IVar "a")) IInt)) OpNone False,
     Intrinsic
-      "@vuna@prim_marrFromList"
+      (TargetSym RtPrimMarrFromList)
       (IPi "a" (IFun (IList (IVar "a")) (IMArray (IVar "a"))))
       OpNone
       False,
-    Intrinsic "@vuna@prim_dynNew" (IPi "a" (IFun IInt (IMDynArray (IVar "a")))) OpNone False,
+    Intrinsic (TargetSym RtPrimDynNew) (IPi "a" (IFun IInt (IMDynArray (IVar "a")))) OpNone False,
     Intrinsic
-      "@vuna@prim_dynGet"
+      (TargetSym RtPrimDynGet)
       (IPi "a" (IFun (IMDynArray (IVar "a")) (IFun IInt (IEff (IVar "a")))))
       OpNone
       False,
     Intrinsic
-      "@vuna@prim_dynSet"
+      (TargetSym RtPrimDynSet)
       (IPi "a" (IFun (IMDynArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IEff IInt)))))
       OpNone
       False,
     Intrinsic
-      "@vuna@prim_dynPush"
+      (TargetSym RtPrimDynPush)
       (IPi "a" (IFun (IMDynArray (IVar "a")) (IFun (IVar "a") (IEff IInt))))
       OpNone
       False,
-    Intrinsic "@vuna@prim_dynLen" (IPi "a" (IFun (IMDynArray (IVar "a")) IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimDynLen) (IPi "a" (IFun (IMDynArray (IVar "a")) IInt)) OpNone False,
     Intrinsic
-      "@vuna@prim_dynClear"
+      (TargetSym RtPrimDynClear)
       (IPi "a" (IFun (IMDynArray (IVar "a")) (IEff IInt)))
       OpNone
       False,
-    Intrinsic "@vuna@prim_mbufNew" (IFun IInt IMBuffer) OpNone False,
-    Intrinsic "@vuna@prim_mbufAppend" (IFun IMBuffer (IFun IStr (IEff IInt))) OpNone False,
-    Intrinsic "@vuna@prim_mbufAppendChar" (IFun IMBuffer (IFun IInt (IEff IInt))) OpNone False,
-    Intrinsic "@vuna@prim_mbufLen" (IFun IMBuffer IInt) OpNone False,
-    Intrinsic "@vuna@prim_mbufClear" (IFun IMBuffer (IEff IInt)) OpNone False,
-    Intrinsic "@vuna@prim_mbufToString" (IFun IMBuffer IStr) OpNone False,
-    Intrinsic "@vuna@prim_eff_print" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@print" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_eprint" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_readLine" (IEffHost IStr) OpNone False,
-    Intrinsic "@vuna@prim_eff_readBytes" (IFun IInt (IEffHost IStr)) OpNone False,
-    Intrinsic "@vuna@prim_eff_getArgs" (IEffHost (IList IStr)) OpNone False,
+    Intrinsic (TargetSym RtPrimMbufNew) (IFun IInt IMBuffer) OpNone False,
+    Intrinsic (TargetSym RtPrimMbufAppend) (IFun IMBuffer (IFun IStr (IEff IInt))) OpNone False,
+    Intrinsic (TargetSym RtPrimMbufAppendChar) (IFun IMBuffer (IFun IInt (IEff IInt))) OpNone False,
+    Intrinsic (TargetSym RtPrimMbufLen) (IFun IMBuffer IInt) OpNone False,
+    Intrinsic (TargetSym RtPrimMbufClear) (IFun IMBuffer (IEff IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimMbufToString) (IFun IMBuffer IStr) OpNone False,
+    Intrinsic (TargetSym RtPrimEffPrint) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostPrint) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffEprint) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffReadLine) (IEffHost IStr) OpNone False,
+    Intrinsic (TargetSym RtPrimEffReadBytes) (IFun IInt (IEffHost IStr)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffGetArgs) (IEffHost (IList IStr)) OpNone False,
     Intrinsic
-      "@vuna@host@tryReadFileRange"
+      (TargetSym RtHostTryReadFileRange)
       (IFun IStr (IFun IInt (IFun IInt (IEffHost IStr))))
       OpNone
       False,
-    Intrinsic "@vuna@host@fileExists" (IFun IStr (IEffHost IBool)) OpNone False,
-    Intrinsic "@vuna@host@fileMtime" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@fileSize" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_hostStatus" (IEffHost IInt) OpNone False,
-    Intrinsic "@vuna@host@tryReadFile" (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic "@vuna@host@tryWriteFile" (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic "@vuna@host@tryWriteFileAtomic" (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic "@vuna@host@tryReadDir" (IFun IStr (IEffHost (IList IStr))) OpNone False,
-    Intrinsic "@vuna@host@tryIsDirectory" (IFun IStr (IEffHost IBool)) OpNone False,
-    Intrinsic "@vuna@host@tryMakeDir" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@tryRemoveFile" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@tryRemoveTree" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@tryRename" (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic "@vuna@host@trySymlink" (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic "@vuna@host@tryMakeDirExclusive" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@isTty" (IEffHost IBool) OpNone False,
-    Intrinsic "@vuna@host@tryRunIn" (IFun IStr (IFun (IList IStr) (IEffHost IInt))) OpNone False,
-    Intrinsic "@vuna@prim_eff_exit" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_runIn" (IFun IStr (IFun (IList IStr) (IEffHost IInt))) OpNone False,
-    Intrinsic "effTimeUs_host" (IEffHost IInt) OpNone True,
-    Intrinsic "@vuna@host@sleep" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@getenv" (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic "@vuna@host@getcwd" (IEffHost IStr) OpNone False,
-    Intrinsic "@vuna@host@execPath" (IEffHost IStr) OpNone False,
-    Intrinsic "@vuna@host@realPath" (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic "@vuna@prim_eff_getArgs_process_host" (IEffHost (IList IStr)) OpNone False,
-    Intrinsic "@vuna@prim_eff_exit_process_host" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@exitOp" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@readLine" (IEffHost IStr) OpNone False,
-    Intrinsic "@vuna@host@readBytes" (IFun IInt (IEffHost IStr)) OpNone False,
-    Intrinsic "@vuna@host@getArgs" (IEffHost (IList IStr)) OpNone False,
-    Intrinsic "@vuna@host@tryNetListen" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@tryNetPort" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@tryNetAccept" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@tryNetRecv" (IFun IInt (IFun IInt (IEffHost IStr))) OpNone False,
-    Intrinsic "@vuna@host@tryNetSend" (IFun IInt (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic "@vuna@host@tryNetClose" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@tryNetConnect" (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@host@tryNetAcceptWithin" (IFun IInt (IFun IInt (IEffHost IInt))) OpNone False,
+    Intrinsic (TargetSym RtHostFileExists) (IFun IStr (IEffHost IBool)) OpNone False,
+    Intrinsic (TargetSym RtHostFileMtime) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostFileSize) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffHostStatus) (IEffHost IInt) OpNone False,
+    Intrinsic (TargetSym RtHostTryReadFile) (IFun IStr (IEffHost IStr)) OpNone False,
+    Intrinsic (TargetSym RtHostTryWriteFile) (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
     Intrinsic
-      "@vuna@host@tryNetRecvWithin"
+      (TargetSym RtHostTryWriteFileAtomic)
+      (IFun IStr (IFun IStr (IEffHost IInt)))
+      OpNone
+      False,
+    Intrinsic (TargetSym RtHostTryReadDir) (IFun IStr (IEffHost (IList IStr))) OpNone False,
+    Intrinsic (TargetSym RtHostTryIsDirectory) (IFun IStr (IEffHost IBool)) OpNone False,
+    Intrinsic (TargetSym RtHostTryMakeDir) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostTryRemoveFile) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostTryRemoveTree) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostTryRename) (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
+    Intrinsic (TargetSym RtHostTrySymlink) (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
+    Intrinsic (TargetSym RtHostTryMakeDirExclusive) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostIsTty) (IEffHost IBool) OpNone False,
+    Intrinsic
+      (TargetSym RtHostTryRunIn)
+      (IFun IStr (IFun (IList IStr) (IEffHost IInt)))
+      OpNone
+      False,
+    Intrinsic (TargetSym RtPrimEffExit) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic
+      (TargetSym RtPrimEffRunIn)
+      (IFun IStr (IFun (IList IStr) (IEffHost IInt)))
+      OpNone
+      False,
+    Intrinsic (TargetSym RtEffTimeUsHost) (IEffHost IInt) OpNone True,
+    Intrinsic (TargetSym RtHostSleep) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostGetenv) (IFun IStr (IEffHost IStr)) OpNone False,
+    Intrinsic (TargetSym RtHostGetcwd) (IEffHost IStr) OpNone False,
+    Intrinsic (TargetSym RtHostExecPath) (IEffHost IStr) OpNone False,
+    Intrinsic (TargetSym RtHostRealPath) (IFun IStr (IEffHost IStr)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffGetArgsProcessHost) (IEffHost (IList IStr)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffExitProcessHost) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostExitOp) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostReadLine) (IEffHost IStr) OpNone False,
+    Intrinsic (TargetSym RtHostReadBytes) (IFun IInt (IEffHost IStr)) OpNone False,
+    Intrinsic (TargetSym RtHostGetArgs) (IEffHost (IList IStr)) OpNone False,
+    Intrinsic (TargetSym RtHostTryNetListen) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostTryNetPort) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostTryNetAccept) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostTryNetRecv) (IFun IInt (IFun IInt (IEffHost IStr))) OpNone False,
+    Intrinsic (TargetSym RtHostTryNetSend) (IFun IInt (IFun IStr (IEffHost IInt))) OpNone False,
+    Intrinsic (TargetSym RtHostTryNetClose) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtHostTryNetConnect) (IFun IStr (IEffHost IInt)) OpNone False,
+    Intrinsic
+      (TargetSym RtHostTryNetAcceptWithin)
+      (IFun IInt (IFun IInt (IEffHost IInt)))
+      OpNone
+      False,
+    Intrinsic
+      (TargetSym RtHostTryNetRecvWithin)
       (IFun IInt (IFun IInt (IFun IInt (IEffHost IStr))))
       OpNone
       False,
     Intrinsic
-      "@vuna@host@tryNetSendWithin"
+      (TargetSym RtHostTryNetSendWithin)
       (IFun IInt (IFun IStr (IFun IInt (IEffHost IInt))))
       OpNone
       False,
-    Intrinsic "@vuna@prim_eff_spawn" (IFun (IList IStr) (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_wait" (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_getenv" (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic "@vuna@prim_eff_getcwd" (IEffHost IStr) OpNone False,
-    Intrinsic "@vuna@prim_eff_execPath" (IEffHost IStr) OpNone False,
-    Intrinsic "@vuna@prim_eff_realPath" (IFun IStr (IEffHost IStr)) OpNone False
+    Intrinsic (TargetSym RtPrimEffSpawn) (IFun (IList IStr) (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffWait) (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffGetenv) (IFun IStr (IEffHost IStr)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffGetcwd) (IEffHost IStr) OpNone False,
+    Intrinsic (TargetSym RtPrimEffExecPath) (IEffHost IStr) OpNone False,
+    Intrinsic (TargetSym RtPrimEffRealPath) (IFun IStr (IEffHost IStr)) OpNone False
   ]
 
 -- | 多线程原语（`Base.Thread` 的宿主层）：线程句柄、互斥、条件变量、原子单元。
@@ -1243,33 +1307,45 @@ threadIntrinsics : List Intrinsic
 threadIntrinsics =
   [
     Intrinsic
-      "@vuna@prim_eff_threadSpawn"
+      (TargetSym RtPrimEffThreadSpawn)
       (IPi "a" (IFun (IFun IInt (IVar "a")) (IEff (IThread (IVar "a")))))
       OpNone
       False,
     Intrinsic
-      "@vuna@prim_eff_threadJoin"
+      (TargetSym RtPrimEffThreadJoin)
       (IPi "a" (IFun (IThread (IVar "a")) (IEff (IVar "a"))))
       OpNone
       False,
-    Intrinsic "@vuna@prim_eff_threadYield" (IEff IInt) OpNone False,
-    Intrinsic "@vuna@prim_eff_threadId" (IEff IInt) OpNone False,
-    Intrinsic "@vuna@prim_eff_threadParallelism" (IEff IInt) OpNone False,
-    Intrinsic "@vuna@prim_eff_mutexNew" (IEff IMutex) OpNone False,
-    Intrinsic "@vuna@prim_eff_mutexLock" (IFun IMutex (IEff IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_mutexTryLock" (IFun IMutex (IEff IBool)) OpNone False,
-    Intrinsic "@vuna@prim_eff_mutexUnlock" (IFun IMutex (IEff IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_condvarNew" (IEff ICondvar) OpNone False,
-    Intrinsic "@vuna@prim_eff_condvarWait" (IFun ICondvar (IFun IMutex (IEff IInt))) OpNone False,
-    Intrinsic "@vuna@prim_eff_condvarSignal" (IFun ICondvar (IEff IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_condvarBroadcast" (IFun ICondvar (IEff IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_atomicNew" (IFun IInt (IEff IAtomic)) OpNone False,
-    Intrinsic "@vuna@prim_eff_atomicLoad" (IFun IAtomic (IEff IInt)) OpNone False,
-    Intrinsic "@vuna@prim_eff_atomicStore" (IFun IAtomic (IFun IInt (IEff IInt))) OpNone False,
-    Intrinsic "@vuna@prim_eff_atomicFetchAdd" (IFun IAtomic (IFun IInt (IEff IInt))) OpNone False,
-    Intrinsic "@vuna@prim_eff_atomicExchange" (IFun IAtomic (IFun IInt (IEff IInt))) OpNone False,
+    Intrinsic (TargetSym RtPrimEffThreadYield) (IEff IInt) OpNone False,
+    Intrinsic (TargetSym RtPrimEffThreadId) (IEff IInt) OpNone False,
+    Intrinsic (TargetSym RtPrimEffThreadParallelism) (IEff IInt) OpNone False,
+    Intrinsic (TargetSym RtPrimEffMutexNew) (IEff IMutex) OpNone False,
+    Intrinsic (TargetSym RtPrimEffMutexLock) (IFun IMutex (IEff IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffMutexTryLock) (IFun IMutex (IEff IBool)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffMutexUnlock) (IFun IMutex (IEff IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffCondvarNew) (IEff ICondvar) OpNone False,
     Intrinsic
-      "@vuna@prim_eff_atomicCompareExchange"
+      (TargetSym RtPrimEffCondvarWait)
+      (IFun ICondvar (IFun IMutex (IEff IInt)))
+      OpNone
+      False,
+    Intrinsic (TargetSym RtPrimEffCondvarSignal) (IFun ICondvar (IEff IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffCondvarBroadcast) (IFun ICondvar (IEff IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffAtomicNew) (IFun IInt (IEff IAtomic)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffAtomicLoad) (IFun IAtomic (IEff IInt)) OpNone False,
+    Intrinsic (TargetSym RtPrimEffAtomicStore) (IFun IAtomic (IFun IInt (IEff IInt))) OpNone False,
+    Intrinsic
+      (TargetSym RtPrimEffAtomicFetchAdd)
+      (IFun IAtomic (IFun IInt (IEff IInt)))
+      OpNone
+      False,
+    Intrinsic
+      (TargetSym RtPrimEffAtomicExchange)
+      (IFun IAtomic (IFun IInt (IEff IInt)))
+      OpNone
+      False,
+    Intrinsic
+      (TargetSym RtPrimEffAtomicCompareExchange)
       (IFun IAtomic (IFun IInt (IFun IInt (IEff IInt))))
       OpNone
       False
@@ -1286,7 +1362,7 @@ threadIntrinsicNames = map intrinsicName threadIntrinsics
 export internalIntrinsics : List Intrinsic
 internalIntrinsics =
   append
-    [Intrinsic logOnIntrinsicName (IFun IInt (IFun IStr IBool)) OpNone False, Intrinsic logEmitIntrinsicName (IFun IInt (IFun IStr (IFun IStr IInt))) OpNone False, Intrinsic obsLevelIntrinsicName (IFun IInt IInt) OpNone False, Intrinsic obsSpanIntrinsicName (IPi "a" (IFun IStr (IFun IStr (IFun (IFun IInt (IVar "a")) (IVar "a"))))) OpNone False, Intrinsic obsSpanLabIntrinsicName (IPi "a" (IFun IStr (IFun IStr (IFun IStr (IFun (IFun IInt (IVar "a")) (IVar "a")))))) OpNone False, Intrinsic obsCounterIntrinsicName (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic obsMarkIntrinsicName (IFun IStr IInt) OpNone False, Intrinsic obsSpanBeginIntrinsicName (IFun IStr (IFun IStr IInt)) OpNone False, Intrinsic obsSpanEndIntrinsicName (IFun IInt IInt) OpNone False, Intrinsic obsSampleStartIntrinsicName (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic obsSampleStopIntrinsicName (IFun IInt IInt) OpNone False]
+    [Intrinsic (TargetSym RtLogOn) (IFun IInt (IFun IStr IBool)) OpNone False, Intrinsic (TargetSym RtLogEmit) (IFun IInt (IFun IStr (IFun IStr IInt))) OpNone False, Intrinsic (TargetSym RtObsLevel) (IFun IInt IInt) OpNone False, Intrinsic (TargetSym RtObsSpan) (IPi "a" (IFun IStr (IFun IStr (IFun (IFun IInt (IVar "a")) (IVar "a"))))) OpNone False, Intrinsic (TargetSym RtObsSpanLab) (IPi "a" (IFun IStr (IFun IStr (IFun IStr (IFun (IFun IInt (IVar "a")) (IVar "a")))))) OpNone False, Intrinsic (TargetSym RtObsCounter) (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic (TargetSym RtObsMark) (IFun IStr IInt) OpNone False, Intrinsic (TargetSym RtObsSpanBegin) (IFun IStr (IFun IStr IInt)) OpNone False, Intrinsic (TargetSym RtObsSpanEnd) (IFun IInt IInt) OpNone False, Intrinsic (TargetSym RtObsSampleStart) (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic (TargetSym RtObsSampleStop) (IFun IInt IInt) OpNone False]
     (append (filter (\i => not (intrinsicVisible i)) effIntrinsics) (filter (\i => not (intrinsicVisible i)) threadIntrinsics))
 
 -- | 文本日志原语名：codegen 据此按需追加文本日志 runtime（`usesTrace`）。
