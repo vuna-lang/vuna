@@ -143,6 +143,38 @@ applyTimeout budget r =
           r.resultBundle
     }
 
+-- | 纯 case 的并行执行：只支持 `runHostPure`（时钟 0、拒绝其它宿主操作）。
+-- 结果按输入顺序返回；`optsJobs <= 1` 走顺序路径。
+export runProjectParPure : EngineOpts -> Env -> Project -> Eff [] (List CaseResult)
+runProjectParPure opts env p =
+  let
+    selected = casesOf (selectProject opts p)
+    jobs = opts.optsJobs
+  in if jobs <= 1 then
+    runProjectWith runHostPure opts env p
+  else
+    Schedule.runPar jobs (map (\c => Job c 1) selected) (parBucket selected env)
+
+-- | 内部：一个 LPT 桶的顺序执行体（纯 host）。
+parBucket : List Case -> Env -> Int -> List Job -> Eff [] (List (Int, CaseResult))
+parBucket all env _ bucket = mapM (parOne all env) bucket
+
+-- | 内部：单个 job 的纯执行。
+parOne : List Case -> Env -> Job -> Eff [] (Int, CaseResult)
+parOne all env j =
+  do
+    r <- runCaseWith runHostPure env j.jobCase
+    pure (indexOfCase all j.jobCase.caseId, r)
+
+-- | 内部：case 在选中列表里的全局下标。
+indexOfCase : List Case -> String -> Int
+indexOfCase all id = indexOfCaseGo all id 0
+
+-- | 内部：下标扫描。
+indexOfCaseGo : List Case -> String -> Int -> Int
+indexOfCaseGo [] id i = 0
+indexOfCaseGo (c :: rest) id i = if c.caseId == id then i else indexOfCaseGo rest id (i + 1)
+
 -- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
 export runProjectWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> EngineOpts -> Env -> Project -> Eff r (List CaseResult)
 runProjectWith host opts env p = runCasesWith host opts env (casesOf (selectProject opts p)) []

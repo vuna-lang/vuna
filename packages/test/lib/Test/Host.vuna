@@ -123,6 +123,12 @@ export runHostClock : Member n ClockOp r => (i : Type) -> HostOp i -> Eff r i
 runHostClock i HostClockNow = clockNow
 runHostClock i _ = prim_fail "test engine: host operation requires a host runner"
 
+-- | 纯宿主解释器：只提供固定时钟（0），其余宿主操作按错误拒绝。
+-- 用于 `Test.Engine.runProjectParPure` 这种「纯 case 并行」路径。
+export runHostPure : (i : Type) -> HostOp i -> Eff [] i
+runHostPure i HostClockNow = pure 0
+runHostPure i _ = prim_fail "test engine: pure host runner cannot perform host operations"
+
 -- | mock 宿主解释器：每次调用先记录，再按内存表应答。
 export runHostMock : {r : Row} -> MutRef HostMock -> (i : Type) -> HostOp i -> Eff (MutOp :: r) i
 runHostMock ref i op = mockOp ref i op (\v => pure v)
