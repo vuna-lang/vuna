@@ -97,9 +97,9 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
  → sh build.sh                   （Driver.Split：层内并行；ocamlopt 链接）
 ```
 
-**唯一装配**：`check` / `compile` / `build` 与语言夹具共用这条链；ad-hoc 单文件只是换包
-上下文（最近 manifest，无则 base-only），flatten / 精化 / codegen 与包内模块相同——无第二套
-加载语义。
+**唯一装配**：`compile` / `build` 与语言夹具共用这条链（`check` 只跑精化与 codegen
+检查，不装配 IR）；ad-hoc 单文件只是换包上下文（最近 manifest，无则 base-only），
+flatten / 精化 / codegen 与包内模块相同——无第二套加载语义。
 
 **native / wasm 的 IR 后段**：`Lowering.Program`（含族级去装箱）之后走
 `Ir.Cps.cpsDefsMachine`（效应机器）→ `Ir.Tail`（尾位置标记）→ `Native.Module` / `Wasm.Module`。

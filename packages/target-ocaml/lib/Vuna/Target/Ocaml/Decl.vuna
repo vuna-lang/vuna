@@ -102,8 +102,8 @@ recordFieldLabel family field = "f_${sanitizeName (localName family)}_${sanitize
 -- 到的单元（见 `typeDepsOf` 与 `Target.Ocaml.Term` 的 dep 累积），依赖图因此是精确
 -- DAG 而不是「所有前序单元」的全序。
 --
--- `QualCtx` 只承载「名字 → 归属单元」这两张表与当前单元；`noQual` 是 check 路径
--- （单文件装配、文本丢弃）用的空表，所有引用都回落成裸名。
+-- `QualCtx` 只承载「名字 → 归属单元」这两张表与当前单元；`noQual` 是整程序 dump
+-- （`vuna-dev ir`，单单元、不做跨单元限定）用的空表，所有引用都回落成裸名。
 export record QualCtx(..) where
   qcUnit : String
   qcDefs : HashMap String String

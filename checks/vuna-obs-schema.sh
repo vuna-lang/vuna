@@ -8,7 +8,9 @@
 #   3. `vuna-dev obs summarize --json` 输出单行 JSON 且含 `spans` / `wallUs`；
 #   4. 编译器自观测至少产出 `vuna.elab` + `vuna.codegen.check` 两个阶段跨度
 #      （证明插桩没有被搬掉；名字是规范 §3.3 词汇表条目），以及前端的两段
-#      `vuna.parse.lex` / `vuna.parse.syntax`（证明 lex 与语法分析可分别归因）。
+#      `vuna.parse.lex` / `vuna.parse.syntax`（证明 lex 与语法分析可分别归因）；
+#   5. check 的 trace 不含 `vuna.codegen.lower` / `.unit` / `.entry`（gh#80：check
+#      不 lowering、不装配 IR，这三段只属于 build / `dev ir`）。
 #
 # 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNA 由 Nix 注入。
@@ -107,5 +109,11 @@ done
 grep -q '"ph":"C"' "$compiler_trace" || fail "compiler trace has no counter (ph:\"C\") events"
 grep -q '"name":"vuna.counter.term.sites"' "$compiler_trace" \
   || fail "compiler trace misses vuna.counter.term.sites"
+# gh#80：check 不 lowering、不装配 unit / entry；这些段只属于 build / `dev ir`。
+for span in vuna.codegen.lower vuna.codegen.unit vuna.codegen.entry; do
+  if grep -q "\"name\":\"$span\"" "$compiler_trace"; then
+    fail "check trace contains build-only span $span (check must not lower or assemble IR)"
+  fi
+done
 
 echo "vuna-obs-schema: ok (traces in $OUT/traces)"

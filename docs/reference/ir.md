@@ -142,7 +142,7 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
   SCC 分组吃它。
 - `IrGroup`：`irGroupIsRec` + 成员（SCC 序）。
 - `IrUnit`：类型声明 + 分组 + `hasListFamily` + `typeRefs` + 可选 `IrEntry`。
-- `IrProgram`：`IrShared` + 一个 `IrUnit`（check 路径的整程序装配）。
+- `IrProgram`：`IrShared` + 一个 `IrUnit`（整程序装配；`vuna-dev ir` 与后端插件路径）。
 - `IrShared`：record 运行时字段表、canonical List 族、`usesFloat` / `usesTrace`（文本日志
   runtime）/ `usesObs`、定义位置行。它只承载**后端渲染要消费**的表示决策结果；构造子形状、去装箱
   集合、类型参数槽是 Lowering 内部的查表输入，不进 IR。
@@ -296,7 +296,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
 
 - `Ir.Validate.validateUnit` / `Ir.Validate.validateProgram`：定义名唯一 + 分组自洽（每个依赖只指向更早的组
   或同组，线性扫描，不重跑 SCC）+ 入口引用的 `main` 存在 + 运行时符号已声明且 arity 一致
-  （见上节）。`vuna check` 不跑：它用 `lowerProgramOf` 得到的 IR 只做自检、随即丢弃。
+  （见上节）。`vuna check` 不跑（check 不装配 IR，见 `checkProgramCodegenOf`）。
   build 路径跑——split 经 `Lowering.Program.lowerUnitCheckedFrom` 逐单元一次（单元的定义
   / 数据由归属桶直接给出），后端插件经 `lowerProgramCheckedOf` 整程序一次。
 - **类型形状**：`checkDefTy` 校验 `IrDef` 的运行时签名；`checkNodeBinderTys` 校验 λ binder
