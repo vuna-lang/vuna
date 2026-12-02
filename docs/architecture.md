@@ -148,9 +148,9 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 构造子 η 展开在 `Elab.Meta`；`DtDef` 带来源 span。trait / 实例语义见
 [records-traits.md](reference/records-traits.md)。
 
-**内建语义单一真源**：`Vuna.Compiler.Base.Intrinsics` 是运行时目标 / 签名 / arity / 归约 /
-可见性的唯一真源；目标用闭合的 `IntrinsicTarget`（`IrRtContractSym` 或 `TargetEffBind`，
-契约符号集在 `Base.RuntimeSym`），名字写错是编译错误。`Loader.Resolve`（arity、放行）、
+**内建语义单一真源**：`Vuna.Compiler.Base.Intrinsics` 是运行时符号 / 签名 / arity / 归约 /
+可见性的唯一真源；每个内建直接用闭合的 `intrinsicSym : IrRtContractSym`
+（契约符号集在 `Base.RuntimeSym`），名字写错是编译错误。`Loader.Resolve`（arity、放行）、
 `Elab.Prelude`（签名）、`Core.Eval`（归约）、`Lowering.Program`（目标 → IR 节点）都消费它；OCaml 运行时文本在
 `Target.Ocaml.Runtime`（契约 `Ir.Runtime` 的唯一 OCaml 实现）。内置身份按声明 symbol 判定：`Bool` / `List` / `Nat` 是 base 普通
 data（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`），不按短名。

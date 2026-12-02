@@ -209,22 +209,19 @@ lowerGlobalRef env name =
           Just i => lowerIntrinsicRef env i
           Nothing => OkC (IrGlobal name)
 
--- 内建引用：`IntrinsicTarget` 已经是闭合类型（目标符号在编译期确定）。
+-- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
 -- 返回 Eff 的内建包成 thunk（`IrEffThunk`）；其余按值引用。
 lowerIntrinsicRef : LwEnv -> Intrinsic -> Check Ir
 lowerIntrinsicRef env i =
-  case intrinsicTarget i of
-    TargetEffBind => OkC (IrEffBind effTypeName effMkCtor effUnitTyIn)
-    TargetSym s =>
-      let
-        sym = RtC s
-      in if intrinsicReturnsEff i then
-        lowerBridgeGuard
-          env
-          sym
-          (IrEffThunk effTypeName effMkCtor effUnitTyIn (intrinsicArity i) (IrRt sym))
-      else
-        lowerBridgeGuard env sym (IrRt sym)
+  let
+    sym = RtC (intrinsicSym i)
+  in if intrinsicReturnsEff i then
+    lowerBridgeGuard
+      env
+      sym
+      (IrEffThunk effTypeName effMkCtor effUnitTyIn (intrinsicArity i) (IrRt sym))
+  else
+    lowerBridgeGuard env sym (IrRt sym)
 
 -- 需要 List 桥接的内建：程序必须声明 canonical `Base.Data.List.List` 族，
 -- 否则报 `CG_ListBridgeRequired`。
@@ -1617,7 +1614,7 @@ intrinsicWithUnboundIvar is =
 
 -- | 运行时契约一致性：`Intrinsics` ↔ `Ir.Runtime` ↔ OCaml 后端符号表。
 --
--- 内建 → 契约符号是 `IntrinsicTarget` 的类型关系（写错=编译失败），契约与 OCaml 文本表
+-- 内建 → 契约符号是 `intrinsicSym` 的类型关系（写错=编译失败），契约与 OCaml 文本表
 -- 也由类型保证（`IrRtSym` 闭合、`ocamlRtText` 穷尽）。这里只剩签名自证与「契约里的
 -- 额外符号（synthetic / entry / host）必须都有产出方」的检查。漂移是编译器 bug。
 checkRuntimeContract : Check Int
