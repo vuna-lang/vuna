@@ -1,10 +1,10 @@
 # 自举链的构建产物与按需 / 开发用包装：
-#   seed-ocaml/ → vuna-seed（stage 0）→ vuna-compiler-ocaml（stage 1，宿主 ocaml）
+#   seed-ocaml/ → vuna-seed（stage 0）→ vuna-ocaml-compiler（stage 1，宿主 ocaml）
 #   → 每库包一个派生（接口预热）→ 每插件一个派生
 #   → vuna-compiler-<host>-with-<backend>（编译器 + 选定后端插件）
 #   → vuna（面向最终用户的完整捆绑包；nix 生态与自动化不依赖它）
 #   编译器按宿主拆成 ocaml / native 两个派生；native 宿主由 ocaml 宿主 + native 插件编出。
-#   派生只依赖自己用到的后端插件：需要 native 的构建用 vuna-compiler-ocaml-with-native。
+#   派生只依赖自己用到的后端插件：需要 native 的构建用 vuna-ocaml-compiler-with-native。
 #   vuna-web-cli / vuna-wasm-browser-smoke 按需构建；vuna-run-tests / vuna-bench /
 #   vuna-perf / vuna-artifacts / backend-check / vuna-native-conformance 是开发用包装
 #   （nix run .#vuna-run-tests / .#vuna-bench / .#vuna-perf / .#vuna-artifacts）。
@@ -127,13 +127,13 @@ let
   obsSrc = dirSrc "vuna-obs-src" "packages/obs";
   httpSrc = dirSrc "vuna-http-src" "packages/http";
   webSrc = dirSrc "vuna-web-src" "packages/web";
-  seedSrc = dirSrc "vuna-seed-src" "seed-ocaml";
+  seedSrc = dirSrc "vuna-ocaml-seed-src" "seed-ocaml";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
   # stage 0：提交入库的多文件信任锚点种子，用 seed-ocaml/build.sh 构建。
   # 产物只依赖 `seed-ocaml/`；内部使用者（checks / suite / rotation）自己设 `VUNA_BASE`。
-  vuna-seed = mkStage {
-    name = "vuna-seed-${version}";
+  vuna-ocaml-seed = mkStage {
+    name = "vuna-ocaml-seed-${version}";
     description = "vuna seed compiler (stage 0, multi-file seed)";
     mainProgram = "vuna-seed";
     build = ''
@@ -150,8 +150,8 @@ let
 
   # stage 1 编译器：种子对 compiler 包做逐模块 codegen，用生成的 build.sh 构建。
   # 宿主 ocaml（主后端）；不带 base / 插件，做构建工具用。
-  vuna-compiler-ocaml = mkStage {
-    name = "vuna-compiler-ocaml-${version}";
+  vuna-ocaml-compiler = mkStage {
+    name = "vuna-ocaml-compiler-${version}";
     description = "vuna compiler (stage 1, host ocaml, split-compiled from compiler/)";
     mainProgram = "vuna-compiler";
     build = ''
@@ -160,7 +160,7 @@ let
       chmod -R u+w .
       # 接口影子写完后这个 store 不会再被读，接口计算与落盘是纯开销。
       export VUNA_IFACE_WRITE=0
-      ${vuna-seed}/bin/vuna-seed pack --no-compile --out stage1 packages/compiler
+      ${vuna-ocaml-seed}/bin/vuna-seed pack --no-compile --out stage1 packages/compiler
       sh stage1/build.sh "$out/bin/vuna-compiler"
       sha256sum "$out/bin/vuna-compiler" | cut -d' ' -f1 > "$out/cache-tag"
       if [ -f stage1/build-id ]; then cp stage1/build-id "$out/build-id"; fi
@@ -168,7 +168,7 @@ let
   };
 
   # ocaml 宿主相等于「编译器 + ocaml 后端」：ocaml 后端在进程内，没有额外二进制。
-  vuna-compiler-ocaml-with-ocaml = vuna-compiler-ocaml;
+  vuna-ocaml-compiler-with-ocaml = vuna-ocaml-compiler;
 
   # 单个库包派生：先接上直接依赖的包状态，再对该包做一次 build（Core 库：接口 +
   # Core 对象），把完整包状态（接口 / 模块顺序 / 包身份）留在 `$out/store`。包状态按
@@ -201,10 +201,10 @@ let
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
         ) stores}
         chmod -R u+w "$VUNA_PKG_STATE"
-        ${vuna-compiler-ocaml-with-ocaml}/bin/vuna-compiler build "packages/${dir}"
+        ${vuna-ocaml-compiler-with-ocaml}/bin/vuna-compiler build "packages/${dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
-        cp ${vuna-compiler-ocaml-with-ocaml}/cache-tag "$out/cache-tag"
-        if [ -f ${vuna-compiler-ocaml-with-ocaml}/build-id ]; then cp ${vuna-compiler-ocaml-with-ocaml}/build-id "$out/build-id"; fi
+        cp ${vuna-ocaml-compiler-with-ocaml}/cache-tag "$out/cache-tag"
+        if [ -f ${vuna-ocaml-compiler-with-ocaml}/build-id ]; then cp ${vuna-ocaml-compiler-with-ocaml}/build-id "$out/build-id"; fi
       '';
 
   # 库包派生图：store 输入取 manifest 的直接依赖（每个依赖派生已含自己的闭包）。
@@ -258,12 +258,12 @@ let
         ) (libStoresFor dir ++ extraStores)}
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-        ${vuna-compiler-ocaml-with-ocaml}/bin/vuna-compiler pack "packages/${dir}" --out "$TMPDIR/vuna-out"
+        ${vuna-ocaml-compiler-with-ocaml}/bin/vuna-compiler pack "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
         # 插件进程里的工具链读可执行文件旁的编译器身份：与 stage 1 对齐，否则它写出的
         # 接口/产物与编译器插件各命中一套 key。
-        cp ${vuna-compiler-ocaml-with-ocaml}/cache-tag "$out/cache-tag"
-        if [ -f ${vuna-compiler-ocaml-with-ocaml}/build-id ]; then cp ${vuna-compiler-ocaml-with-ocaml}/build-id "$out/build-id"; fi
+        cp ${vuna-ocaml-compiler-with-ocaml}/cache-tag "$out/cache-tag"
+        if [ -f ${vuna-ocaml-compiler-with-ocaml}/build-id ]; then cp ${vuna-ocaml-compiler-with-ocaml}/build-id "$out/build-id"; fi
         ${lib.optionalString propagateStore ''
           cp -a --reflink=auto "$TMPDIR/vuna-state" "$out/store"
         ''}
@@ -350,23 +350,23 @@ let
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
-        cp ${vuna-compiler-ocaml}/bin/vuna-compiler "$out/bin/vuna-compiler"
-        cp ${vuna-compiler-ocaml}/cache-tag "$out/cache-tag"
+        cp ${vuna-ocaml-compiler}/bin/vuna-compiler "$out/bin/vuna-compiler"
+        cp ${vuna-ocaml-compiler}/cache-tag "$out/cache-tag"
         cp -r ${baseSrc} "$out/base"
         # 应用面观测库是生态包：随产品安装源码，用户显式写路径依赖后使用。
         cp -r ${obsSrc} "$out/obs"
         # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Run.wasmRunner` 按此布局查找）。
         cp -r ${wasmHostSrc} "$out/share/vuna/wasm-host"
-        if [ -f ${vuna-compiler-ocaml}/build-id ]; then cp ${vuna-compiler-ocaml}/build-id "$out/build-id"; fi
+        if [ -f ${vuna-ocaml-compiler}/build-id ]; then cp ${vuna-ocaml-compiler}/build-id "$out/build-id"; fi
       '';
 
   # 自动化 / 工具面的默认组合：CLI + 插件目录，用 `VUNA_EXEC_PATH` 串联，不复制成产品包。
-  # `vuna-compiler-ocaml-with-native` 已把 native 插件放在自己 `bin/` 里，compiler 的
+  # `vuna-ocaml-compiler-with-native` 已把 native 插件放在自己 `bin/` 里，compiler 的
   # `<exeDir>` 就能找到它；wasm 插件单独一个目录进 exec path。
   automationPlugins = [
     vuna-toolchain
     vuna-dev
-    vuna-compiler-ocaml-with-native
+    vuna-ocaml-compiler-with-native
     vuna-target-wasm
   ];
   automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
@@ -419,7 +419,7 @@ let
   vuna-run-tests = import ./run-tests.nix {
     inherit
       pkgs
-      vuna-seed
+      vuna-ocaml-seed
       vuna-web-cli
       ;
     vuna-cli = vuna-cli;
@@ -444,7 +444,7 @@ let
       # 这里只算 web-cli 自己的模块。
       cp -a --reflink=auto --no-preserve=mode ${libPkgs.web-cli}/store/. "$VUNA_PKG_STATE/"
       chmod -R u+w "$VUNA_PKG_STATE"
-      ${vuna-compiler-ocaml-with-ocaml}/bin/vuna-compiler pack packages/web-cli --out "$TMPDIR/webcli"
+      ${vuna-ocaml-compiler-with-ocaml}/bin/vuna-compiler pack packages/web-cli --out "$TMPDIR/webcli"
       cp "$TMPDIR/webcli/bin/vuna-web-cli" "$out/bin/vuna-web-cli"
       cp -r ${baseSrc} "$out/base"
       cp -r ${httpSrc} "$out/http"
@@ -456,12 +456,12 @@ let
   # 自举后端编译器：由 ocaml 宿主编译器（带 native 插件）把编译器源码编到 native。
   # 它是开发 / CI 产物（不进 seed、不进 TCB），口径见 docs/reference/native-selfhost.md。
   #
-  # 只装二进制和身份文件：native 插件在 `vuna-compiler-native-with-native` 里，
+  # 只装二进制和身份文件：native 插件在 `vuna-native-compiler-with-native` 里，
   # 需要它直接产 native 的消费者依赖那个组装产物；多个后端用 `VUNA_EXEC_PATH` 组合。
   # `build-id` 是编译器源码闭包身份（沿用同源码 stage 1 的身份），`cache-tag` 是二进制摘要
   # （Loader.Fingerprint 分别读它们）。
-  vuna-compiler-native = mkStage {
-    name = "vuna-compiler-native-${version}";
+  vuna-native-compiler = mkStage {
+    name = "vuna-native-compiler-${version}";
     description = "vuna compiler built for x86-64 native (self-host checks)";
     mainProgram = "vuna-compiler";
     build = ''
@@ -475,21 +475,21 @@ let
       cp -a --reflink=auto --no-preserve=mode ${libPkgs.compiler}/store/. "$VUNA_PKG_STATE/"
       chmod -R u+w "$VUNA_PKG_STATE"
       # 编译这一步经插件边界交给 native 后端；插件由 ocaml 宿主编译器构建。
-      ${vuna-compiler-ocaml-with-native}/bin/vuna-compiler pack packages/compiler --target native --out "$TMPDIR/native"
+      ${vuna-ocaml-compiler-with-native}/bin/vuna-compiler pack packages/compiler --target native --out "$TMPDIR/native"
       cp "$TMPDIR/native/bin/vuna-compiler" "$out/bin/vuna-compiler"
-      cp ${vuna-compiler-ocaml}/build-id "$out/build-id"
+      cp ${vuna-ocaml-compiler}/build-id "$out/build-id"
       sha256sum "$out/bin/vuna-compiler" | cut -d' ' -f1 > "$out/cache-tag"
     '';
   };
 
   # native 宿主相等于「编译器 + ocaml 后端」（ocaml 后端在进程内）。
-  vuna-compiler-native-with-ocaml = vuna-compiler-native;
+  vuna-native-compiler-with-ocaml = vuna-native-compiler;
 
   # 编译器 + 选定后端插件：产物目录里装哪些 `vuna-target-*` 就是它能直接编哪些目标。
   # 都不是"内置"，插件仍是独立进程；组装只拷贝，不重编。
   compilerHosts = {
-    ocaml = vuna-compiler-ocaml;
-    native = vuna-compiler-native;
+    ocaml = vuna-ocaml-compiler;
+    native = vuna-native-compiler;
   };
   pluginBins = {
     native = vuna-target-native;
@@ -519,20 +519,20 @@ let
         if [ -f ${compilerHosts.${host}}/build-id ]; then cp ${compilerHosts.${host}}/build-id "$out/build-id"; fi
       '';
 
-  vuna-compiler-ocaml-with-native = mkCompilerWith {
-    name = "vuna-compiler-ocaml-with-native-${version}";
+  vuna-ocaml-compiler-with-native = mkCompilerWith {
+    name = "vuna-ocaml-compiler-with-native-${version}";
     host = "ocaml";
     backends = [ "native" ];
   };
 
-  vuna-compiler-ocaml-with-wasm = mkCompilerWith {
-    name = "vuna-compiler-ocaml-with-wasm-${version}";
+  vuna-ocaml-compiler-with-wasm = mkCompilerWith {
+    name = "vuna-ocaml-compiler-with-wasm-${version}";
     host = "ocaml";
     backends = [ "wasm" ];
   };
 
-  vuna-compiler-native-with-native = mkCompilerWith {
-    name = "vuna-compiler-native-with-native-${version}";
+  vuna-native-compiler-with-native = mkCompilerWith {
+    name = "vuna-native-compiler-with-native-${version}";
     host = "native";
     backends = [ "native" ];
   };
@@ -856,7 +856,7 @@ let
           ]
         )
       }:$PATH"
-      export VUNA_ALT_NATIVE="${vuna-compiler-native-with-native}/bin/vuna-compiler"
+      export VUNA_ALT_NATIVE="${vuna-native-compiler-with-native}/bin/vuna-compiler"
       # parity 默认三个输出目标：native 插件在编译器 `<exeDir>` 里，wasm 插件从这里补。
       export VUNA_EXEC_PATH="${vuna-target-wasm}/bin"
       exec ${pkgs.bash}/bin/bash ${../../nix/tools/backend-check.sh} "$@"
@@ -878,7 +878,7 @@ let
             pkgs.bash
             pkgs.coreutils
           ];
-        VUNA_ALT_NATIVE = "${vuna-compiler-native-with-native}/bin/vuna-compiler";
+        VUNA_ALT_NATIVE = "${vuna-native-compiler-with-native}/bin/vuna-compiler";
         VUNA_EXEC_PATH = "${vuna-target-wasm}/bin";
         # 编译器整体坏掉时跑完几百条夹具没有额外信息，20 条失败足以给出清单。
         VUNA_BACKEND_MAX_FAILS = "20";
@@ -903,14 +903,14 @@ let
   prewarm = pkgs.runCommand "vuna-prewarm-${version}" { } ''
     mkdir -p "$out"
     ${lib.concatMapStringsSep "\n" (p: ''ln -s ${p} "$out"/${p.name}'') [
-      vuna-seed
-      vuna-compiler-ocaml
+      vuna-ocaml-seed
+      vuna-ocaml-compiler
       vuna-cli
       vuna-toolchain
       vuna-dev
       vuna-web-cli
       vuna-plugin-web
-      vuna-compiler-ocaml-with-native
+      vuna-ocaml-compiler-with-native
       vuna-target-wasm
       vuna
     ]}
@@ -927,14 +927,14 @@ in
     vuna-target-native
     vuna-target-wasm
     vuna-plugin-web
-    vuna-seed
-    vuna-compiler-ocaml
-    vuna-compiler-native
-    vuna-compiler-ocaml-with-ocaml
-    vuna-compiler-ocaml-with-native
-    vuna-compiler-ocaml-with-wasm
-    vuna-compiler-native-with-ocaml
-    vuna-compiler-native-with-native
+    vuna-ocaml-seed
+    vuna-ocaml-compiler
+    vuna-native-compiler
+    vuna-ocaml-compiler-with-ocaml
+    vuna-ocaml-compiler-with-native
+    vuna-ocaml-compiler-with-wasm
+    vuna-native-compiler-with-ocaml
+    vuna-native-compiler-with-native
     vuna-bench
     vuna-artifacts
     vuna-perf

@@ -7,7 +7,7 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 ## Nix checks 清单
 
 `nix flake check` 实测 **51 项**（不含 `gate-shard-*` / `e2e-shard-*`）：2 个构建产物
-（`vuna-compiler-ocaml` / `vuna-seed`，同时暴露为 checks）+ 49 个 check 语义项（`context-budget`、
+（`vuna-ocaml-compiler` / `vuna-seed`，同时暴露为 checks）+ 49 个 check 语义项（`context-budget`、
 `seed-selfhost`、`vscode-ext`、`vuna-checks-inventory`、`vuna-compiler-growth`、
 `vuna-compiler-growth-ctor`、`vuna-compiler-growth-incremental`、`vuna-container-growth`、
 `vuna-diag`、`vuna-effect-machine-growth`、`vuna-fmt`、`vuna-frontend-growth`、`vuna-iface-selftest`、
@@ -214,7 +214,7 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 
 ## 后端自举 conformance（native 编译器）
 
-`vuna-compiler-native` 把「编译器编译自己」固化成可执行入口（宿主 native），CI 用它跑与
+`vuna-native-compiler` 把「编译器编译自己」固化成可执行入口（宿主 native），CI 用它跑与
 OCaml 版同规格的检查。wasm 不自举（浏览器/边缘受限后端的契约见 [wasm.md](wasm.md)），
 因此没有 wasm 宿主的自举产物与 runner。conformance 派生 **不进 `nix flake check`**：
 整轮成本远高于日常门禁。
@@ -227,8 +227,8 @@ CI 里由 `ci.yml` 的 `native` job（定时 / 手动）构建 `vuna-native-conf
 
 | 包 | 产物 | 说明 |
 | --- | --- | --- |
-| `vuna-compiler-native` | `bin/vuna-compiler`（宿主 native） | 用 `vuna-compiler-ocaml-with-native` 编出；`build-id` = 编译器源码闭包身份，`cache-tag` = 二进制摘要 |
-| `vuna-compiler-native-with-native` | 上一行 + `bin/vuna-target-native` | 组装产物：`<exeDir>` 带 native 插件，可直接产 native；parity 的 wasm 侧由 runner 的 `VUNA_EXEC_PATH` 补 |
+| `vuna-native-compiler` | `bin/vuna-compiler`（宿主 native） | 用 `vuna-ocaml-compiler-with-native` 编出；`build-id` = 编译器源码闭包身份，`cache-tag` = 二进制摘要 |
+| `vuna-native-compiler-with-native` | 上一行 + `bin/vuna-target-native` | 组装产物：`<exeDir>` 带 native 插件，可直接产 native；parity 的 wasm 侧由 runner 的 `VUNA_EXEC_PATH` 补 |
 
 编译器产物都不带 `base` / 其它后端：`nix 生态与自动化`按需依赖具体派生，`vuna` 只作为
 面向最终用户的完整捆绑包。
@@ -267,7 +267,7 @@ CI 里 native 组的 job 就是 `vuna-native-conformance` 派生的构建结果�
 本页只保留门禁语义与运行方式。
 
 **口径约束**：编译器必须与被测源码同一棵树构建——Nix 派生天然满足；手工跑时先
-`nix build .#vuna-compiler-native-with-native`，不要拿旧二进制去跑新源码（诊断会指向编译器的
+`nix build .#vuna-native-compiler-with-native`，不要拿旧二进制去跑新源码（诊断会指向编译器的
 能力差异，而不是夹具问题）。
 
 ## Nix 命令与本地开发
@@ -283,15 +283,15 @@ CI_TOKENS=8 CI_JOBS=4 nix run .#ci -- deep   # 覆写并行度（默认 CI_JOBS=
 nix flake check            # 本地全量兜底（包括 suite / 后端矩阵；CI 不用）
 nix develop                # 全量开发环境（工具链 + VUNA_BASE）；.#ocaml 只有 OCaml 工具链
 nix build .#vuna --out-link result-vuna      # 产品 CLI（完整捆绑包）
-nix build .#vuna-compiler-ocaml --out-link result-compiler       # 编译器（宿主 ocaml）
-nix build .#vuna-compiler-native-with-native --out-link result-native  # 编译器（宿主 native + native 插件）
-nix build .#vuna-seed --out-link result-seed # stage 0 种子编译器
+nix build .#vuna-ocaml-compiler --out-link result-compiler       # 编译器（宿主 ocaml）
+nix build .#vuna-native-compiler-with-native --out-link result-native  # 编译器（宿主 native + native 插件）
+nix build .#vuna-ocaml-seed --out-link result-seed # stage 0 种子编译器
 nix run .#vuna-run-tests -- --jobs auto      # suite（CLI + VUNA_EXEC_PATH 组合，不需要 vuna 捆绑包）
 ```
 
-自动化 / Nix 派生只依赖具体产物：构建 Vuna 代码用 `vuna-compiler-ocaml`（或
-`vuna-compiler-ocaml-with-native` / `-with-wasm`），native 自举用
-`vuna-compiler-native-with-native`；`vuna` 只在用户安装时构建。开发/测试脚本用 CLI +
+自动化 / Nix 派生只依赖具体产物：构建 Vuna 代码用 `vuna-ocaml-compiler`（或
+`vuna-ocaml-compiler-with-native` / `-with-wasm`），native 自举用
+`vuna-native-compiler-with-native`；`vuna` 只在用户安装时构建。开发/测试脚本用 CLI +
 `VUNA_EXEC_PATH`（见 `nix/build/packages.nix` 的 `automationPlugins`）。
 
 **`result*` 可能过期**：out-link 只是手工指到某次构建，源码 / seed 变了不会自动更新。需要
@@ -299,7 +299,7 @@ nix run .#vuna-run-tests -- --jobs auto      # suite（CLI + VUNA_EXEC_PATH 组�
 `nix build ... --out-link`。
 
 `devShells.default` = 工具链 + `VUNA_BASE`（指向当前仓库的 `packages/base`）；不带
-`vuna-seed`，需要时 `nix shell .#vuna-seed`。`devShells.ocaml` 只有工具链，种子重建或损坏时用它。
+`vuna-seed`，需要时 `nix shell .#vuna-ocaml-seed`。`devShells.ocaml` 只有工具链，种子重建或损坏时用它。
 `VUNA_SEED` 只需要一个能 `pack --no-compile --out`（或 `compile`）的编译器。
 
 ## 性能基准（手动）

@@ -220,7 +220,7 @@ JSON 字段是机器契约：`code/severity/phase/category/message/labels[]/fiel
   登记在 `nix/checks/data/diag-located.allow`（只减不增）；当前 320/324 有位置，4 条按码登记（3 package-graph + 1 synthetic）。
 - `nix/checks/lib/diag-coverage.sh`：目录码 vs 结构化夹具覆盖门禁（allowlist 记录缺口、
   基线 `nix/checks/data/diag-coverage.min` 防回退；当前 191/242，缺口在 allowlist 且必须于 `nix/checks/data/diag-unreachable.txt` 登记不可达原因）。
-- `vuna check .`、全量 suite、`nix build .#vuna-seed` 必须通过。
+- `vuna check .`、全量 suite、`nix build .#vuna-ocaml-seed` 必须通过。
 
 ## 9. 能力现状
 

@@ -4,7 +4,7 @@
 # 这是唯一以「真实大效应程序」为负载的基准：编译器自己跑在库机器上。
 # 与 vuna-perf / compiler.sh 的分工：
 #   * vuna-perf 测生成程序；compiler.sh 测 OCaml 后端的 CLI；
-#   * 本脚本测 native 后端的编译器（`nix build .#vuna-compiler-native-with-native --out-link result-native`）。
+#   * 本脚本测 native 后端的编译器（`nix build .#vuna-native-compiler-with-native --out-link result-native`）。
 #
 # 用法（仓库根目录）：
 #   sh bench/native.sh                                  # check packages/base 冷/热
@@ -43,7 +43,7 @@ options:
   --fail-threshold N FAIL 阈值，百分比（默认 50）
   -h, --help        显示帮助
 
-前置：nix build .#vuna-compiler-native-with-native --out-link result-native
+前置：nix build .#vuna-native-compiler-with-native --out-link result-native
 EOF
 }
 
@@ -79,7 +79,7 @@ case $THRESHOLD in ''|*[!0-9]*|0) die "--threshold must be a positive integer (p
 case $FAIL_THRESHOLD in ''|*[!0-9]*|0) die "--fail-threshold must be a positive integer (percent)" ;; esac
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
 
-[ -x "$VUNA_NATIVE" ] || die "native compiler not found: $VUNA_NATIVE（先 nix build .#vuna-compiler-native-with-native --out-link result-native）"
+[ -x "$VUNA_NATIVE" ] || die "native compiler not found: $VUNA_NATIVE（先 nix build .#vuna-native-compiler-with-native --out-link result-native）"
 command -v jq >/dev/null 2>&1 || die "jq not found"
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then BASELINE=$ROOT/bench/baselines/native.json; fi
 if [ -n "$BASELINE" ] && [ "$CHECK" = 1 ]; then

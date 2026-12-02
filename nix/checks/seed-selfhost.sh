@@ -2,7 +2,7 @@
 # checks.seed-selfhost：提交入库的 seed → stage0 → stage1 → stage2 的完整自举验证。
 #
 # 由 nix/checks/default.nix 的 mkCheck 调用：cwd 是已按 fileset 暂存的工作树，
-# $1 是输出目录，$VUNA_SEED 是 packages.vuna-seed 的二进制（由 Nix 注入）。
+# $1 是输出目录，$VUNA_SEED 是 packages.vuna-ocaml-seed 的二进制（由 Nix 注入）。
 #
 # 覆盖：seed TCB 断言、stage1 == stage2（文件集逐字节）、增量构建、两个行为抽查。
 #

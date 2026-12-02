@@ -1,6 +1,6 @@
 # native 自举（native selfhost）
 
-本页是 native 自举的**可执行口径与读数**：`vuna-compiler-native`（把编译器自身编到 native 的产物）怎么产生、
+本页是 native 自举的**可执行口径与读数**：`vuna-native-compiler`（把编译器自身编到 native 的产物）怎么产生、
 它现在通过哪些检查、成本落在哪里。门禁清单与 scope 语义在
 [testing-checks.md](testing-checks.md)「后端自举 conformance」；信任锚点与 rotation 在
 [bootstrap.md](bootstrap.md)；后端实现与运行时见 [native.md](native.md) / [native-runtime.md](native-runtime.md)。
@@ -9,7 +9,7 @@
 
 | 层次 | 判据 | 入口 |
 | --- | --- | --- |
-| 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vuna-compiler-native` |
+| 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vuna-native-compiler` |
 | conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与 OCaml 编译器给出相同结果 | `nix run .#backend-check -- --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的工作」。
@@ -22,10 +22,10 @@
 
 ## 2. 产物与平台前提
 
-- `vuna-compiler-native` 派生（`nix/build/packages.nix`）：用 `vuna-compiler-ocaml-with-native`
+- `vuna-native-compiler` 派生（`nix/build/packages.nix`）：用 `vuna-ocaml-compiler-with-native`
   （ocaml 宿主编译器 + native 插件）把 `packages/compiler` 编到 native，产出
   `bin/vuna-compiler`。它只装二进制与身份文件；需要同目录带 native 插件时用组装产物
-  `vuna-compiler-native-with-native`，多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的
+  `vuna-native-compiler-with-native`，多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的
   wasm 侧）。`build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要。
 - 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
   面向最终用户的 `vuna` 才按可执行文件相对布局安装 `base/`。
@@ -52,7 +52,7 @@
 ## 3. 复现
 
 ```console
-nix build .#vuna-compiler-native-with-native --out-link result-native
+nix build .#vuna-native-compiler-with-native --out-link result-native
 nix run .#backend-check -- --compiler native --scope selfhost
 nix run .#backend-check -- --compiler native --scope selfhost-stress
 nix run .#backend-check -- --compiler native --scope parity --target ocaml,native --jobs 8
@@ -97,8 +97,8 @@ CI 的 PR 增量档（`checks.vuna-native-conformance-pr`）设 `all`：在编�
 ## 4. 当前读数
 
 口径：12 核 / 27 GiB Linux，**全冷**（每项独立 `VUNA_PKG_STATE`，
-`VUNA_OBS=0`、`VUNA_LOG` 未设）；native 列取自 `.#vuna-compiler-native`
-（`vuna-compiler check <pkg>`），OCaml 列取自同源码的 `.#vuna-compiler-ocaml`
+`VUNA_OBS=0`、`VUNA_LOG` 未设）；native 列取自 `.#vuna-native-compiler`
+（`vuna-compiler check <pkg>`），OCaml 列取自同源码的 `.#vuna-ocaml-compiler`
 （`vuna-compiler check <pkg>`）。两列**同一窗口交替**测量，
 单独进程、无并行。绝对值随机器与源码规模变化，**跨机器只比 native / OCaml 比值**。
 
@@ -115,7 +115,7 @@ CI 的 PR 增量档（`checks.vuna-native-conformance-pr`）设 `all`：在编�
 | 运行 | 结果 | 成员合计 | 最慢成员 |
 | --- | --- | --- | --- |
 | native `check <member> --error-format json` | 16/16 通过，0 error | **296 s** | `plugin-web` 101 s（`dev` 71 s、`compiler` 56 s 次之） |
-| OCaml 同命令（同源码、`.#vuna-compiler-ocaml`） | 通过，0 error | 约 115 s（16 成员逐包之和） | — |
+| OCaml 同命令（同源码、`.#vuna-ocaml-compiler`） | 通过，0 error | 约 115 s（16 成员逐包之和） | — |
 
 单进程整仓（`selfhost-stress`）仍是**单堆规模**问题：所有成员的接口与中间态留在同一个堆里，
 后段 live 到 10 GB 量级（237 M 个对象，约 48 B/个），每次整堆回收都要重扫这张堆。所以门禁的

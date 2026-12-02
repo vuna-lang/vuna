@@ -177,7 +177,7 @@ nix run .#vuna -- lint --no-config --fix --select <rule> examples
 ```console
 nix build .#vuna --out-link result
 sh nix/seed/rotate.sh ./result/bin/vuna      # 内部校验 fixed point
-nix build .#vuna-seed                        # 旧种子能编译新源码（bootstrap 不变量）
+nix build .#vuna-ocaml-seed                        # 旧种子能编译新源码（bootstrap 不变量）
 VUNA_SKIP_HOOKS=1 git commit -m 'chore(seed): 轮换 seed'   # 独立提交
 ```
 

@@ -46,7 +46,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 ## 硬门禁（改到相关面时必须确认）
 
 - **seed 自举**：改 `packages/compiler/` 后先确认「旧种子能编译新源码」——本地
-  `nix build .#vuna-seed`，或等 CI 的 `checks.seed-selfhost`；要用的新语法先以旧语法落地
+  `nix build .#vuna-ocaml-seed`，或等 CI 的 `checks.seed-selfhost`；要用的新语法先以旧语法落地
   → rotate → 再用新语法。
 - **隐藏效果守卫**：`sh nix/checks/lib/eff-boundary.sh`（基线 `nix/checks/data/eff-boundary.allowlist` 为空，
   只允许减少、不允许新增）；编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行。
@@ -60,7 +60,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 ## 跨后端变更（原语 / 运行时）
 
 - **顺序**：OCaml 驱动 → 需要时 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler`（先用 `nix build
-  .#vuna-compiler-ocaml --out-link result-compiler` 固定二进制；独立
+  .#vuna-ocaml-compiler --out-link result-compiler` 固定二进制；独立
   `chore(seed)`）→ WASM → Native。OCaml 落地后才能用新原语改 `packages/base/`（seed 闭包）。
 - **验收**：三个后端各自的 effect/run 章节 + 对应 native/wasm 对拍；只落一个后端不算完成。
 - 原语登记点：`Base/Intrinsics.vuna`、`Ir/Runtime.vuna`、`Wasm/Runtime.vuna`
