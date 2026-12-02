@@ -6,10 +6,9 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 ## Nix checks 清单
 
-`nix flake check` 实测 **54 项**（不含 `gate-shard-*` / `e2e-shard-*`）：2 个构建产物
-（`vuna-ocaml-compiler` / `vuna-ocaml-seed`，同时暴露为 checks）+ 52 个 check 语义项。
+`nix flake check` 构建 **66 个 attr**：54 个非 shard 项（2 个构建产物 `vuna-ocaml-compiler` / `vuna-ocaml-seed` + 52 个 check 语义项）+ 12 个 shard。
 完整清单以 `nix eval .#checks.x86_64-linux --apply builtins.attrNames` 为准；每个 check 的
-唯一覆盖理由记录在 `checks/data/check-ledger.tsv`，`default.nix` 在求值期校验
+唯一覆盖理由记录在 `checks/data/check-ledger.tsv`，`nix/build/outputs.nix` 在求值期校验
 「非 shard check ↔ 账本」一一对应（新增 check 漏写理由会直接让 `nix flake check` 失败）。
 
 门禁分组在 `checks/groups.nix`，PR 增量检查在
@@ -81,7 +80,7 @@ native 窄档由 `plan-matrix` 放进 PR 的 matrix 并行，不和 growth / 静
 | `vuna-tests-base` | `base` | fast+integration | ocaml | `packages/base` |
 | `vuna-tests-toolchain` | `toolchain` | fast+integration | ocaml | `packages/plugin-kit` |
 
-每个切片还有一条独立的 `vuna-tests-smoke-<切片>`：按 `checks/data/smoke-cases.tsv`
+切片下限来自 `checks/data/area-counts.json`（`nix/tools/test-inventory.sh --write` 生成），`registry.toml` 的 `VUNA_TEST_MIN_CASES` 同源同步。每个切片还有一条独立的 `vuna-tests-smoke-<切片>`：按 `checks/data/smoke-cases.tsv`
 （`area<TAB>case-id`）挑 10–15 个 e2e case，限时 60s/案，PR 命中 area 时与切片并行跑。
 账本行数就是 `VUNA_TEST_MIN_CASES` 下限，case 改名 / 删除会直接失败；完整 e2e 仍在
 nightly 的 `suite` 组。本机实测（冷 store，4 核）各 smoke 的 warmup+case 墙钟：frontend
@@ -134,12 +133,9 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / **suite 清单**）——
   `test/suite.toml` 的 driver 清单必须覆盖所有 `packages/*/test/suite.toml`，且每个 suite
   带 `owner` 与正的 `min_cases`。
-- `vuna-lint` 的第二遍（原 `vuna-lint-catch-all`，已合并进 `vuna-lint.sh`）：
-  `closed-adt-catch-all` 的收口守卫（gh#305）。该规则已在 `recommended` 里，第一遍本来
-  就会跑；第二遍用 `--select closed-adt-catch-all --max-warnings 0` 钉住「它确实在
-  recommended 里、且 workspace 没有被兜底吞掉的构造子」，同时省掉一个重复 job。有意保留
-  的兜底写行级抑制（`-- vuna-lint: disable-next-line closed-adt-catch-all` + 一句理由），
-  没有 allowlist 文件。
+- `vuna-lint`：`closed-adt-catch-all` 在 `recommended` 里，`--max-warnings 0` 已经覆盖；
+  「它必须留在 recommended」的收口断言由 `packages/toolchain/test/ClosedAdtCatchAll.vuna`
+  承担（toolchain 切片包含 `packages/toolchain`），不再对整个 workspace 跑第二遍 `--select`。
 - `vuna-wasm-browser`：产物在**默认 wasm 特性**下必须 validate 通过——纯程序、内建宿主效应、
   宿主效应 + 用户 handler 三种形态都走显式效应机器，不含 `cont` / `$eff`，**都不需要 stack
   switching**（门禁按 `--features=-stack-switching` validate 三份产物）。Chromium 实跑那一档
@@ -162,7 +158,7 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 
 - `vuna-fmt`：workspace 全包与 `examples/`；
 - `vuna-nix-fmt`：`flake.nix` 与 `nix/` 下的 Nix 文件必须与 `nixfmt` 输出一致；
-- `vuna-checks-inventory`：顶层 `checks/*.sh` 与 `default.nix` 的登记一一对应
+- `vuna-checks-inventory`：顶层 `checks/*.sh` 与 `checks/registry.toml` 的 `script =` 登记一一对应
   （`checks/lib/` 是共享实现，不入登记面），防止 orphan 脚本；
 - `vuna-compiler-growth`：合成 500/1000/2000/4000 同形定义，相邻档墙钟比 ≤2.3（增长率
   门槛，跨机器有效）；
