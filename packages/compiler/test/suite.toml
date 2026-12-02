@@ -5,7 +5,7 @@ name = "vuna-compiler"
 owner = "compiler"
 jobs = 0
 timeout = 300
-min_cases = 961
+min_cases = 962
 
 [family.dt]
 areas = ["compiler-frontend", "compiler-core", "ir", "codegen-ocaml"]

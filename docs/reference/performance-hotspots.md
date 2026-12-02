@@ -639,13 +639,35 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 主要是 `schedule` 组间 `append`（96 个 cons/块）与 `roundsGo` 的 `zip` 参数对，CPU 侧是
 `contentAddress` 2.0%、`expand16` 1.8%（48 字的算术本身）、`blocksGo` 1.3%。
 
+**已处置（`strHash` 的逐字节循环）**：CPU 采样把 `dtp_strHash`（含 `hash` 实例的闭包）
+记为 ~13%，但栈全部经过 `Hashable.v_hash` → `HashMap`：它是每次 `lookup` / `insert` /
+`member` 的键扫描。native 口径用 `icount` 拆分：改前 `str_hash` 约占整轮指令的 3%
+（微基准 600k 次、平均 65 字节，旧循环约 12 指令/字节）。
+
+处置：`(h*33 + c) land 1023` 的低 10 位在 64-bit 回绕下保持不变，所以循环内不掩码，
+消息按 4 字节一组推进（`h*33^4 + b0*33^3 + b1*33^2 + b2*33 + b3`，尾字节走单字节循环），
+只在返回前 `and 1023`。OCaml 的 `dtp_strHash` 同步改成尾递归单循环（去掉 `String.iter`
+闭包与 `ref`），wasm 的 `rt_strHash` 也去掉循环内 `and`。哈希值与改前逐字一致：新增
+`compiler/test/corpus/pure_cross/100_str_hash` 锁 0..17 字节、长串与 UTF-8 的 10-bit
+值，ocaml / wasm / native 共用同一 golden。
+
+读数：native `check packages/compiler` **248.79 G → 245.85 G 指令（-1.2%）**，同窗口
+10 组交替的 CPU 中位 **38.13 s → 37.79 s（-0.9%）**、墙钟中位 **24.73 s → 24.44 s
+（-1.2%）**；微基准（600k 次、平均 65 字节）哈希循环 **473.4 M → 261.2 M 指令
+（-45%）**、**169.5 M → 60.7 M 周期（-64%）**。只做「去掩码 + 立即数 `imul`」的
+单字节版本微基准是 270.0 M 指令 / 127.4 M 周期，端到端指令 -1.3%、但第 10 组 CPU
+中位比四字节版本高约 1%。天花板：把哈希降到 0 最多约 **-3%**；继续压要动 `HashMap`
+的桶宽 / 名字层（10-bit 把 14k 定义摊到 1024 桶，桶内 `Eq` 比较与 `Loader.Modules`
+的重复模块名解析才是剩余成本），不在这个循环里。
+
 剩下的候选（按「比值 × 绝对值」排）：
 
 1. **lowering 的普遍常数**（2.4–3.7× 的来源）：中间值仍逐条落栈；内联预算已按指令数标定到
    600（每遍）附近，但 400–1000 之间只是平台，说明「按定义顺序取前 N 个」的选点质量还有
    空间——下一步是按收益排序（体大小 × 调用点位置），而不是继续加预算；
-2. **`dtp_strHash` / HashMap 字符串键**：同一份 CPU 采样里 `dtp_strHash` 与其闭包合计
-   ~13%，是当前最大的单点；改动面在名字层（给键缓存哈希或换键），语义风险高于消息表；
+2. **`HashMap` 的 10-bit 桶与名字解析**：`strHash` 循环已压完；`lookup` 的剩余成本在
+   1024 桶内的字符串比较，以及 `Loader.Modules` 每次重解析模块名。要动就得换桶宽 /
+   键表示或加解析缓存，影响面比哈希循环大；
 3. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：按 `--sample mem`
    拆开是**分散**的（`List` / `HashMap` / `Bytes` 单项都 <8%），没有单一可定点；要再压
    只能动 `Check` 组合的每步闭包与 `quote` 的整树重建；
