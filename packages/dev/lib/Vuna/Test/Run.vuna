@@ -97,7 +97,7 @@ record Env where
   -- | 本 run 的输入寻址对象库根（父进程解析一次，worker/case 共用；见 `runSuiteOnce`）。
   -- `store-isolated` 的 steps case 例外，仍用 case 私有 store。
 
-  -- | 增量构建桶（跨 run 持久；见 `buildCacheDir`）。
+  -- | 增量构建桶（run 级共享、跨 run 持久；见 `buildCacheDir`）。
   envBuildDir : String
   -- | 本次 run 选中的后端（`--backend`；空 = 只跑 ocaml）。
   envBackends : List String
@@ -579,10 +579,10 @@ removeTree path = processRunIn "/" ["rm", "-rf", path]
 -- ---------------------------------------------------------------
 -- 每个 case 的 codegen 都产出「整棵 base + 自己的 Main.ml」；base 部分对同一模块集逐字节
 -- 一致，但每个 case 用独立目录会让每次从零 ocamlopt 编译 ~25 个单元（~650ms）。这里先
--- codegen 到 case 私有 staging，再按 staging 里的模块集取 **每 worker 共享**的构建目录，
--- 整份拷进去后跑 build.sh：内容哈希 stamp 让 base 单元全部命中，只重编 Main.ml 并链接。
--- 模块集相同的 case 互相加速，模块集变化才付一次冷编译；worker 内 case 串行执行，目录
--- 无并发写。
+-- codegen 到 case 私有 staging，再按 staging 里的模块集取 **run 级共享**的构建目录
+-- （跨 worker / 跨 run 持久），整份拷进去后跑 build.sh：内容哈希 stamp 让 base 单元全部
+-- 命中，只重编 Main.ml 并链接。模块集相同的 case 互相加速，模块集变化才付一次冷编译；
+-- 并发 worker 用桶内 `.lock` 串行化 sync + build，避免共享目录并发写。
 -- | 内部：模块名集合 → 构建桶 key（名字强哈希之和，与 readDir 顺序无关；万一碰撞只是
 -- 触发全量重建，不会算错）。
 buildSetKey : List String -> String
@@ -597,10 +597,10 @@ nonNegTotal (h :: rest) =
   in v + nonNegTotal rest
 
 -- | 共享构建目录：`<env.envBuildDir>/set-<模块集 key>`。桶名外层已含「worker 作用域 +
--- 编译器指纹 + base 哈希」，所以跨 run 复用 base 的 `.cmx`。
+-- 编译器指纹 + base 哈希」，所以跨 run / 跨 worker 复用 base 的 `.cmx`。
 --
--- 两个 suite 同时用同一 worker 号会写同一桶（内容哈希 stamp 会退化为重编，极端情况下
--- 互相踩写）；并发跑时给其中一个传 `--cache-dir` 隔离。
+-- 同一桶的 sync + build 由 `.lock` 串行化；并发跑 suite 时仍建议给其中一个传
+-- `--cache-dir` 隔离，避免锁等待。
 buildCacheDir : Member nFs FsOp r => Env -> String -> Eff r String
 buildCacheDir env staging =
   do
@@ -617,6 +617,37 @@ syncBuildDir staging dir =
   do
     _ <- ensureDirPath dir
     processRunIn "/" ["cp", "-a", "${staging}/.", "${dir}/"]
+
+-- | 内部：run 级构建桶的互斥锁（跨 worker / 跨 run 共享同一个 `set-*` 目录）。
+-- 抢不到时轮询 20ms，最多 `buildLockFuel` 次；超时后降级为不持锁运行，避免崩溃留下的
+-- 锁永久阻塞整轮。
+buildLockFuel : Int
+buildLockFuel = 3000
+
+-- | 内部：尝试抢构建锁；成功给 True。
+acquireBuildLock : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> Int -> Eff r Bool
+acquireBuildLock dir fuel =
+  if fuel <= 0 then
+    pure False
+  else
+    do
+      ok <- EffFs.fsMakeDirExclusive "${dir}/.lock"
+      if ok then
+        pure True
+      else
+        do
+          _ <- clockSleepMicros 20000
+          acquireBuildLock dir (fuel - 1)
+
+-- | 内部：在构建桶锁内执行同步 + `build.sh`；正常路径释放锁。
+withBuildLock : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> Eff r a -> Eff r a
+withBuildLock dir action =
+  do
+    _ <- ensureDirPath dir
+    locked <- acquireBuildLock dir buildLockFuel
+    r <- action
+    _ <- if locked then removeTree "${dir}/.lock" else pure 0
+    pure r
 
 -- ---------------------------------------------------------------
 -- 进程内探针（**零子进程**）
@@ -803,18 +834,19 @@ goldenCase env c source expected wantInterp wantCheck wantCompile wantRun wantCo
       if wantCompile then compileFile source staging else pure (ErrC (caseSkipDiag "compile off"))
     buildDir <-
       if wantCompile && checkPassed compileR then buildCacheDir env staging else pure staging
-    syncCode <-
-      if wantCompile && checkPassed compileR then syncBuildDir staging buildDir else pure 0
-    buildR <-
+    built <-
       if wantCompile && checkPassed compileR then
-        runCmdMerged
-          env
-          "${c.caseId}-build"
-          buildDir
-          c.caseTimeout
-          (withBuildJobs env ["sh", "build.sh", "prog"])
+        withBuildLock buildDir (
+            do
+              syncCode <- syncBuildDir staging buildDir
+              buildR <- runCmdMerged env "${c.caseId}-build" buildDir c.caseTimeout (withBuildJobs env ["sh", "build.sh", "prog"])
+              pure (syncCode, buildR)
+          )
       else
-        pure (CmdResult 1 "" "" False)
+        pure (0, CmdResult 1 "" "" False)
+    let
+      syncCode = firstOf built
+      buildR = secondOf built
     runOk <- pure (wantRun && wantCompile && checkPassed compileR && buildR.cmdCode == 0)
     runR <-
       if runOk then
@@ -1341,11 +1373,15 @@ runtimeCase env c source expectedErr expectedExit =
     fragmentText <- readMaybeFile expectedErr
     comp <- compileFile source staging
     outdir <- if checkPassed comp then buildCacheDir env staging else pure staging
-    _ <- if checkPassed comp then syncBuildDir staging outdir else pure 0
     buildA <-
       if checkPassed comp then
         do
-          b <- runCmdMerged env "${c.caseId}-build" outdir c.caseTimeout (withBuildJobs env ["sh", "build.sh", "prog"])
+          b <-
+            withBuildLock outdir (
+                do
+                  _ <- syncBuildDir staging outdir
+                  runCmdMerged env "${c.caseId}-build" outdir c.caseTimeout (withBuildJobs env ["sh", "build.sh", "prog"])
+              )
           if b.cmdCode == 0 then
             do
               r <- runCmdMerged env "${c.caseId}-run" env.envCwd c.caseTimeout ["${outdir}/prog"]
@@ -3632,10 +3668,6 @@ runSuiteOnce sess opts suite =
       case opts.suiteCacheDir of
         Just dir => if startsWith "/" dir then dir else "${root}/${dir}"
         Nothing => "${root}/.local/test-cache"
-    scope =
-      case opts.suiteWorker of
-        Just (i, _) => "w${strOfInt i}"
-        Nothing => "single"
     workerMode =
       case opts.suiteWorker of
         Just _ => True
@@ -3665,7 +3697,7 @@ runSuiteOnce sess opts suite =
     buildJobs <- envOr "VUNA_TEST_BUILD_JOBS" "1"
     -- 跨 run 的构建桶：base 的 .cmx 只编译一次，后续 run 直接命中 stamp。
     buildFp <- compilerFingerprintEff
-    buildDir <- pure "${cacheDir}/build/${scope}-${strOfInt buildFp}-${strOfInt baseHash}"
+    buildDir <- pure "${cacheDir}/build/${strOfInt buildFp}-${strOfInt baseHash}"
     -- 每次 run 换一份新会话：单元本身是进程级的（`runSuite` 引入），内容按 run 重置。
     MutRef.write sess (sessionNew "${tmp}/iface-session")
     discovered0 <- discoverCases suite
