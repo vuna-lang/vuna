@@ -42,17 +42,20 @@ sigreturnStubFn                  "rt_sigreturn"
 sleepUsFn                        "nanosleep"
 spawnExecFn                      "fork" "setpgid" "wait4" "setpgid" "execve" "exit_group"
 statPathFn                       "newfstatat"
-threadJoinFn                     "futex" "munmap" "munmap"
 threadParallelismFn              "sched_getaffinity"
-threadSpawnFn                    "mmap" "mprotect" "mmap" "futex" "clone" "futex" "futex" "futex" "futex" "exit" "munmap" "munmap"
+threadSpawnFn                    "mmap" "mprotect" "mmap" "futex" "clone" "futex" "futex" "futex" "futex" "exit" "futex" "exit" "munmap" "munmap"
+threadWaitDeadFn                 "futex"
 threadYieldFn                    "sched_yield"
 trapArrayOobFn                   "write" "exit_group"
+trapDetachAfterJoinFn            "write" "exit_group"
 trapDivZeroFn                    "write" "exit_group"
 trapImpossibleFn                 "write" "exit_group"
+trapJoinAfterDetachFn            "write" "exit_group"
 trapMemLimitFn                   "write" "exit_group"
 trapOomFn                        "write" "exit_group"
 trapPathLongFn                   "write" "exit_group"
 trapRmtreeDeepFn                 "write" "exit_group"
+trapThreadJoiningFn              "write" "exit_group"
 trapThreadLimitFn                "write" "exit_group"
 trapThreadTableFn                "write" "exit_group"
 tryMakeDirExclusiveFn            "mkdirat"
@@ -75,6 +78,9 @@ childCountLabel 8
 childLockLabel 8
 childPidsLabel 512
 cpuCountLabel 8
+deadCountLabel 8
+deadLockLabel 8
+deadStackLabel 98304
 envpLabel 8
 heapLockLabel 8
 memLimitLabel 8

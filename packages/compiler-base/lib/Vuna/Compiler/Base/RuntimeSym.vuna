@@ -181,6 +181,7 @@ export data IrRtContractSym(..) : Type where
   -- 线程与同步原语（wasm 只实现顺序退化的调度子集）。
   RtPrimEffThreadSpawn : IrRtContractSym
   RtPrimEffThreadJoin : IrRtContractSym
+  RtPrimEffThreadDetach : IrRtContractSym
   RtPrimEffThreadYield : IrRtContractSym
   RtPrimEffThreadId : IrRtContractSym
   RtPrimEffThreadParallelism : IrRtContractSym
@@ -390,6 +391,7 @@ irRtContractSymText RtObsSampleStop = "@vuna@obs@sampleStop"
 irRtContractSymText RtObsSpanLab = "@vuna@obs@spanLab"
 irRtContractSymText RtPrimEffThreadSpawn = "@vuna@prim_eff_threadSpawn"
 irRtContractSymText RtPrimEffThreadJoin = "@vuna@prim_eff_threadJoin"
+irRtContractSymText RtPrimEffThreadDetach = "@vuna@prim_eff_threadDetach"
 irRtContractSymText RtPrimEffThreadYield = "@vuna@prim_eff_threadYield"
 irRtContractSymText RtPrimEffThreadId = "@vuna@prim_eff_threadId"
 irRtContractSymText RtPrimEffThreadParallelism = "@vuna@prim_eff_threadParallelism"
@@ -608,6 +610,7 @@ rtTargetSupportOf RtObsSampleStop = RtSupportAll
 rtTargetSupportOf RtObsSpanLab = RtSupportAll
 rtTargetSupportOf RtPrimEffThreadSpawn = RtSupportAll
 rtTargetSupportOf RtPrimEffThreadJoin = RtSupportAll
+rtTargetSupportOf RtPrimEffThreadDetach = RtSupportAll
 rtTargetSupportOf RtPrimEffThreadYield = RtSupportAll
 rtTargetSupportOf RtPrimEffThreadId = RtSupportAll
 rtTargetSupportOf RtPrimEffThreadParallelism = RtSupportAll

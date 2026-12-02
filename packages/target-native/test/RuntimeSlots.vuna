@@ -34,6 +34,8 @@ checks : List (String, Bool)
 checks =
   [
     ("rt_thread_tab 的 .bss 尺寸", bssSize nativeThreadTabLabel == Just (threadSlots * 8)),
+    ("rt_dead_stacks 的 .bss 尺寸",
+      bssSize deadStackLabel == Just (threadSlots * deadStackEntryBytes)),
     ("rt_child_pids 的 .bss 尺寸", bssSize childPidsLabel == Just (childSlots * 8)),
     ("thread_register 的登记上界", onlyBound threadRegisterFn threadSlots),
     ("gc_collect 的三处扫描上界读高水位", scanBoundsOk gcCollectFn),

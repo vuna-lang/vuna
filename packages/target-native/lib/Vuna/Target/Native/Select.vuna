@@ -214,6 +214,7 @@ scalarPlanOf (RtC RtObsSampleStop) = Just (ScalarConst 0, nativeRtLabel "obs_sam
 scalarPlanOf (RtC RtObsSpanLab) = Nothing
 scalarPlanOf (RtC RtPrimEffThreadSpawn) = Nothing
 scalarPlanOf (RtC RtPrimEffThreadJoin) = Nothing
+scalarPlanOf (RtC RtPrimEffThreadDetach) = Nothing
 scalarPlanOf (RtC RtPrimEffThreadYield) = Nothing
 scalarPlanOf (RtC RtPrimEffThreadId) = Nothing
 scalarPlanOf (RtC RtPrimEffThreadParallelism) = Nothing
