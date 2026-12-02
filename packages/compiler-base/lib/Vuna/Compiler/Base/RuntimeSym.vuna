@@ -643,5 +643,5 @@ rtTargetSupportOf RtIrNatSucc = RtSupportAll
 rtTargetSupportOf RtIrShowInt = RtSupportAll
 rtTargetSupportOf RtIrShowNat = RtSupportAll
 rtTargetSupportOf RtIrShowStr = RtSupportAll
-rtTargetSupportOf RtIrShowFloat = RtSupportOcamlNative
+rtTargetSupportOf RtIrShowFloat = RtSupportAll
 rtTargetSupportOf RtIrShowBool = RtSupportAll

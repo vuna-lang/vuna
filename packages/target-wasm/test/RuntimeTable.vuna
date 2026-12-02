@@ -38,7 +38,7 @@ problems =
 -- 它是运行期降级）；不支持 ⇒ 必须是 `RtUnsupported`。
 capabilityProblems : IrRtSym -> List String
 capabilityProblems sym =
-  if not (irRtIsContractSym sym) || irRtIsPreCpsSym sym then
+  if not (irRtIsContractSym sym) || irRtIsPreCpsSym sym || moduleSpecial sym then
     []
   else
     let
@@ -50,6 +50,11 @@ capabilityProblems sym =
           RtValue _ => "value"
           RtFunc _ _ => "func"
     in if supported && shape == "unsupported" then ["capability " ++ name ++ ": contract says wasm supports it, table is unsupported"] else if not supported && shape /= "unsupported" then ["capability " ++ name ++ ": contract says wasm rejects it, table implements it"] else []
+
+-- `Module` 直接特化、不查实现表的形状：入口 show float 走 `Base.Data.Float.floatRender`。
+moduleSpecial : IrRtSym -> Bool
+moduleSpecial (RtC RtIrShowFloat) = True
+moduleSpecial _ = False
 
 -- 契约 arity > 0 时，后端表必须给出同一个 arity。
 arityProblems : IrRtSym -> List String
