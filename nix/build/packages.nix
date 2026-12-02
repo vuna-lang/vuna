@@ -444,6 +444,11 @@ let
       cp -r ${srcFor "web-cli" pkgDeps.web-cli}/packages packages
       chmod -R u+w packages
       export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+      mkdir -p "$VUNA_PKG_STATE"
+      # 复用 vuna-lib-web-cli 的包状态：base / http / web / compiler 的接口按地址命中，
+      # 这里只算 web-cli 自己的模块。
+      cp -a --reflink=auto --no-preserve=mode ${libPkgs.web-cli}/store/. "$VUNA_PKG_STATE/"
+      chmod -R u+w "$VUNA_PKG_STATE"
       ${vuna-compiler-ocaml-with-ocaml}/bin/vuna-compiler pack packages/web-cli --out "$TMPDIR/webcli"
       cp "$TMPDIR/webcli/bin/vuna-web-cli" "$out/bin/vuna-web-cli"
       cp -r ${baseSrc} "$out/base"
@@ -469,6 +474,11 @@ let
       cp -r ${srcFor "native" pkgDeps.compiler}/packages packages
       chmod -R u+w packages
       export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+      mkdir -p "$VUNA_PKG_STATE"
+      # 复用 vuna-lib-compiler 的包状态：接口与目标无关（`--target native` 只影响 codegen），
+      # 这里只算 compiler 自己的模块。
+      cp -a --reflink=auto --no-preserve=mode ${libPkgs.compiler}/store/. "$VUNA_PKG_STATE/"
+      chmod -R u+w "$VUNA_PKG_STATE"
       # 编译这一步经插件边界交给 native 后端；插件由 ocaml 宿主编译器构建。
       ${vuna-compiler-ocaml-with-native}/bin/vuna-compiler pack packages/compiler --target native --out "$TMPDIR/native"
       cp "$TMPDIR/native/bin/vuna-compiler" "$out/bin/vuna-compiler"
