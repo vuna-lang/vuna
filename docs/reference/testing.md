@@ -17,7 +17,11 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   入口仍由工具链的 `Vuna.Cli.testArgs` 分派；corpus 的 `Test.Case` 适配在
   `Vuna.Dev.Test.Corpus`（`--engine next` 用 `Test.Case` 承载同一份 corpus：case 体复用 legacy
   `runCase` 的逐条断言映射成 `Test.Expect`，报告走 `Test.Engine`（checks 计数与 legacy 一致）；
-  worker 模式暂不支持）；
+  进程 shard 的 `--worker` 模式暂不支持）。`--engine next` 在 `--jobs > 1` 且非
+  `--fail-fast` 时把非 steps case 走 LPT + `parMapEffWith`：每桶独立 `Env`（TMPDIR / 构建桶 /
+  精化 `Session`），桶体由 `Base.Effect.RowRun.runTestRow` 收成 `Eff []`；steps 仍顺序执行，
+  结果按全局下标合并。`--jobs 1` 是 k=1 逃生口；本机 `compiler/dt`（109 cases）从 51s 降到
+  ~7s（8 桶，结果逐 case 一致，连续 20 轮无随机失败）。
 - 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect / Fixture /
   Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
   `Test.Engine` 是唯一解释器：`TestEnv` handler 负责环境快照 + bundle 累加与宿主请求转发，

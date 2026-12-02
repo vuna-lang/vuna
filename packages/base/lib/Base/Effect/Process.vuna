@@ -172,6 +172,13 @@ runProcessError n comp =
   handleCoreAt (Named n ProcessErrorOp) "process-error" n processErrorRet processErrorOpHR comp
 
 -- | worker / 子计算用：安装默认实例的真实 handler（`Exit` 走真实退出），启动失败收成 `Result`。
+-- | worker / 子计算用：删掉 `ProcessOp`，启动失败收成 `Err`（结果行不变）。
+export runProcessIn : {r : Row} -> {a : Type} -> Eff (Named "default" ProcessOp :: r) a -> Eff r (Result a)
+runProcessIn comp =
+  do
+    inner <- handleProcessHostWithHost "default" comp
+    raise (runProcessError "process-error" inner)
+
 export runProcessResult : {a : Type} -> Eff [ProcessOp] a -> Eff [] (Result a)
 runProcessResult comp = runProcessError "process-error" (runProcessHost comp)
 

@@ -66,6 +66,7 @@ modules = [
   "Base.Effect.Pure.Reader",
   "Base.Effect.Pure.State",
   "Base.Effect.Reader",
+  "Base.Effect.RowRun",
   "Base.Effect.State",
   "Base.Effect.Stdin",
   "Base.Effect.Tty",

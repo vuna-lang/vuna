@@ -31,6 +31,7 @@ import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.InProc
 import Vuna.Dev.Test.Session
+import qualified Test.Bundle as TBundle
 import qualified Test.Case as TCase
 import qualified Test.Env as TEnv
 import qualified Test.Engine as TEngine
@@ -38,6 +39,7 @@ import qualified Test.Expect as TExpect
 import qualified Test.Host as THost
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
+import qualified Test.Schedule as TSchedule
 import Vuna.Dev.Test.Corpus
 import Vuna.Test.Suite
 import Vuna.Files
@@ -54,6 +56,8 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
 import Base.Effect.Exit as EffExit
 import Base.Effect.Args as EffArgs
+import Base.Effect.RowRun
+import Base.Data.Sort
 
 -- | 一次 suite run 的执行环境：每个进程（父进程 / 各 worker）在 `runSuiteOnce` 里构造一次。
 record Env where
@@ -3134,18 +3138,158 @@ runNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp 
 runNext env opts suite cases =
   do
     store <- envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
+    jobs <- resolveJobs env opts suite
     let
       tenv = TEnv.Env env.envTmp store env.envBase env.envRoot
-      project = TProject.Project suite.suiteName (map (nextCaseOf env) cases)
       baseOpts = TEngine.defaultOpts
       eopts =
         { baseOpts | optsFailFast = opts.suiteFailFast, optsStrictSkips = opts.suiteStrictSkips }
-    results <- TEngine.runProjectWith (\i, op => THost.runHostClock i op) eopts tenv project
+      inproc = filter isInProcCase cases
+      workers = if jobs > listLength inproc then listLength inproc else jobs
+    results <-
+      if workers <= 1 || opts.suiteFailFast then
+        TEngine.runProjectWith
+          (\i, op => THost.runHostClock i op)
+          eopts
+          tenv
+          (TProject.Project suite.suiteName (map (nextCaseOf env) cases))
+      else
+        runNextParallel env suite eopts cases inproc workers
     _ <-
       if opts.suiteJSON then
         printLine (TReport.renderJsonl results)
       else if opts.suiteQuiet then pure 0 else printLine (TReport.renderPretty results)
     pure (TEngine.exitCode eopts results)
+
+-- | 内部：进程内可并行的 case（非 steps）。
+isInProcCase : Case -> Bool
+isInProcCase c =
+  case c.caseKind of
+    CSteps _ => False
+    _ => True
+
+-- | 内部：InProc case 在桶里并行（每桶一个 Env / Session），steps 仍顺序执行。
+runNextParallel : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Suite -> TEngine.EngineOpts -> List Case -> List Case -> Int -> Eff r (List TReport.CaseResult)
+runNextParallel env suite eopts cases inproc workers =
+  do
+    store <- envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
+    costs <- loadCosts env
+    envs <- makeBucketEnvs env workers
+    let
+      tenv = TEnv.Env env.envTmp store env.envBase env.envRoot
+      jobs = map (\c => TSchedule.Job (nextCaseOf env c) (caseCost costs c)) inproc
+      procCases = filter (\c => not (isInProcCase c)) cases
+    inprocResults <- runBuckets workers jobs (nextBucket suite eopts cases envs store)
+    procResults <-
+      if listLength procCases == 0 then
+        pure []
+      else
+        TEngine.runProjectWith
+          (\i, op => THost.runHostClock i op)
+          eopts
+          tenv
+          (TProject.Project suite.suiteName (map (nextCaseOf env) procCases))
+    let
+      inprocPairs = map (inprocPairOf cases) inprocResults
+      procPairs = map (procPairOf cases) (zip procCases procResults)
+    pure (map secondOf (sortIndexPairs (append inprocPairs procPairs)))
+
+-- | 内部：`Test.Schedule.runPar` 的类型明确化（结果按全局下标排序、丢掉下标）。
+runBuckets : {r : Row} -> Int -> List TSchedule.Job -> (Int -> List TSchedule.Job -> Eff [] (List (Int, TReport.CaseResult))) -> Eff r (List TReport.CaseResult)
+runBuckets = TSchedule.runPar
+
+-- | 内部：每个并行桶的 Env：独立 TMPDIR / 构建桶 / 精化 Session。
+makeBucketEnvs : Member nFs FsOp r, Member nProcess ProcessOp r, Member MutOp r => Env -> Int -> Eff r (List Env)
+makeBucketEnvs env k = makeBucketEnvsGo env k 0 []
+
+-- | 内部：`makeBucketEnvs` 的递归体。
+makeBucketEnvsGo : Member nFs FsOp r, Member nProcess ProcessOp r, Member MutOp r => Env -> Int -> Int -> List Env -> Eff r (List Env)
+makeBucketEnvsGo env fuel i acc =
+  if fuel <= 0 then
+    pure (reverse acc)
+  else
+    do
+      let tmp = "${env.envTmp}/par-${strOfInt i}"
+      let build = "${env.envBuildDir}/par-${strOfInt i}"
+      _ <- ensureDirPath tmp
+      _ <- ensureDirPath build
+      sess <- MutRef.new (sessionNew "${tmp}/iface-session")
+      makeBucketEnvsGo env (fuel - 1) (i + 1) ({ env | envTmp = tmp, envBuildDir = build, envSession = sess, envWorker = True } :: acc)
+
+-- | 内部：第 `i` 个桶的 Env；越界给 `Nothing`（不应发生）。
+nthBucketEnv : Int -> List Env -> Maybe Env
+nthBucketEnv _ [] = Nothing
+nthBucketEnv i (e :: rest) = if i <= 0 then Just e else nthBucketEnv (i - 1) rest
+
+-- | 内部：一个 LPT 桶的执行体（worker 行必须是 `Eff []`）。
+nextBucket : Suite -> TEngine.EngineOpts -> List Case -> List Env -> String -> Int -> List TSchedule.Job -> Eff [] (List (Int, TReport.CaseResult))
+nextBucket suite eopts cases envs store bucketIdx jobs =
+  case nthBucketEnv bucketIdx envs of
+    Nothing => pure []
+    Just bucketEnv => nextBucketWith suite eopts cases store bucketEnv jobs
+
+-- | 内部：桶执行体（已拿到桶 Env）。
+nextBucketWith : Suite -> TEngine.EngineOpts -> List Case -> String -> Env -> List TSchedule.Job -> Eff [] (List (Int, TReport.CaseResult))
+nextBucketWith suite eopts cases store bucketEnv jobs =
+  let
+    legacy = map (legacyOfJob cases) jobs
+    tenv = TEnv.Env bucketEnv.envTmp store bucketEnv.envBase bucketEnv.envRoot
+    project = TProject.Project suite.suiteName (map (nextCaseOf bucketEnv) legacy)
+    runRow = TEngine.runProjectWith (\i, op => THost.runHostClock i op) eopts tenv project
+  in do
+    res <- runTestRow runRow
+    case res of
+      Err msg => pure (map (legacyFailurePair cases msg) legacy)
+      Ok rs => pure (map (procPairOf cases) (zip legacy rs))
+
+-- | 内部：调度项 → legacy case。
+legacyOfJob : List Case -> TSchedule.Job -> Case
+legacyOfJob cases j = lookupLegacy cases j.jobCase.caseId
+
+-- | 内部：按 id 找 legacy case（调度表里只有 id；找不到时用占位）。
+lookupLegacy : List Case -> String -> Case
+lookupLegacy [] id = Case id [] (CBroken "missing case") 0 "fast" "tool"
+lookupLegacy (c :: rest) id = if c.caseId == id then c else lookupLegacy rest id
+
+-- | 内部：行收口失败时一个 case 的结果。
+legacyFailurePair : List Case -> String -> Case -> (Int, TReport.CaseResult)
+legacyFailurePair cases msg c = (indexOfId cases c.caseId, rowFailure c.caseId msg)
+
+-- | 内部：行收口失败（fs / process 启动错误）时给桶里每个 case 记失败。
+rowFailure : String -> String -> TReport.CaseResult
+rowFailure id msg =
+  TReport.CaseResult id TReport.Failed (TBundle.addEvent "row-error" msg TBundle.emptyBundle) 0
+
+-- | 内部：一个 in-proc 结果 → `(全局下标, result)`。
+inprocPairOf : List Case -> TReport.CaseResult -> (Int, TReport.CaseResult)
+inprocPairOf cases r = (indexOfId cases r.resultId, r)
+
+-- | 内部：`(case, result)` → `(全局下标, result)`。
+procPairOf : List Case -> (Case, TReport.CaseResult) -> (Int, TReport.CaseResult)
+procPairOf cases p =
+  let
+    c = firstOf p
+  in (indexOfId cases c.caseId, secondOf p)
+
+-- | 内部：case 在原始（分片后）列表里的下标。
+indexOfId : List Case -> String -> Int
+indexOfId cases id = indexOfIdGo cases id 0
+
+-- | 内部：下标扫描。
+indexOfIdGo : List Case -> String -> Int -> Int
+indexOfIdGo [] id i = 0
+indexOfIdGo (c :: rest) id i = if c.caseId == id then i else indexOfIdGo rest id (i + 1)
+
+-- | 内部：按全局下标排序 `(index, result)`。
+sortIndexPairs : List (Int, TReport.CaseResult) -> List (Int, TReport.CaseResult)
+sortIndexPairs [] = []
+sortIndexPairs (p :: rest) = insertIndexPair p (sortIndexPairs rest)
+
+-- | 内部：插入排序（按下标升序）。
+insertIndexPair : (Int, TReport.CaseResult) -> List (Int, TReport.CaseResult) -> List (Int, TReport.CaseResult)
+insertIndexPair p [] = [p]
+insertIndexPair p (q :: rest) =
+  if firstOf p <= firstOf q then p :: q :: rest else q :: insertIndexPair p rest
 
 -- | 内部：legacy case → `Test.Case`，体里跑 legacy pipeline。
 nextCaseOf : Env -> Case -> TCase.Case

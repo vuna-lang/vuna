@@ -333,6 +333,13 @@ export runFsError : (n : String) -> {a : Type} -> {r : Row} -> Eff (Named n FsEr
 runFsError n comp = handleCoreAt (Named n FsErrorOp) "fs-error" n fsErrorRet fsErrorOpHR comp
 
 -- | 在 `Eff []` 的 worker / 子计算里跑默认 fs 行：安装真实 handler，把失败收口成 `Result`。
+-- | worker / 子计算用：删掉 `FsOp`，失败收成 `Err`（结果行不变）。
+export runFsIn : {r : Row} -> {a : Type} -> Eff (Named "default" FsOp :: r) a -> Eff r (Result a)
+runFsIn comp =
+  do
+    inner <- handleFsHostHost "default" comp
+    raise (runFsError "fs-error" inner)
+
 export runFsResult : {a : Type} -> Eff [FsOp] a -> Eff [] (Result a)
 runFsResult comp = runFsError "fs-error" (runFsHost comp)
 

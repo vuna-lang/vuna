@@ -1,0 +1,39 @@
+-- | 把测试/批处理的标准行收成 `Eff [] (Result a)`：逐层删掉标签、宿主原语就地执行。
+--
+-- 与 entry 的 handler 链同一套实现，但结果行保持为空，供 `parMapEffWith` 的 worker
+-- （行必须是 `Eff []`）用。行顺序与 legacy runner 的 `nextAction` 一致；`MutOp` 是纯标记，
+-- 用 `dropEffHead` 擦掉。
+module Base.Effect.RowRun where
+
+import Base.Effect.Args
+import Base.Effect.Clock
+import Base.Effect.Console
+import Base.Effect.Core
+import Base.Effect.Env
+import Base.Effect.Exit
+import Base.Effect.Fs
+import Base.Effect.Mut
+import Base.Effect.Process
+import Base.Class.Monad
+import Base.Data.Result
+
+-- | 收口标准测试行：`MutOp` → fs → console → clock → env → process → exit → args。
+export runTestRow : {a : Type} -> Eff (MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: Nil) a -> Eff [] (Result a)
+runTestRow comp0 =
+  let
+    comp1 = dropEffHead comp0
+    comp2 = runFsIn comp1
+    comp3 = runConsoleIn comp2
+    comp4 = runClockIn comp3
+    comp5 = runEnvIn comp4
+    comp6 = runProcessIn comp5
+    comp7 = runExitIn comp6
+    comp8 = runArgsIn comp7
+  in do
+    inner <- comp8
+    pure (flattenResult inner)
+
+-- | 内部：展平 `Result (Result a)`。
+flattenResult : Result (Result a) -> Result a
+flattenResult (Ok inner) = inner
+flattenResult (Err e) = Err e

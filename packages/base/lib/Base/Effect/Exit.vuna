@@ -40,5 +40,12 @@ runExitHost : {r : Row} -> {a : Type} -> Eff (Named "default" ExitOp :: r) a -> 
 runExitHost comp = joinEff (handleExitHostHost "default" comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `Eff []`（`ExitWith` 仍立即结束进程）。
+-- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
+export runExitIn : {r : Row} -> {a : Type} -> Eff (Named "default" ExitOp :: r) a -> Eff r a
+runExitIn comp =
+  do
+    inner <- handleExitHostHost "default" comp
+    hostSync inner
+
 export runExitEff : {a : Type} -> Eff [ExitOp] a -> Eff [] a
 runExitEff comp = hostSync (runExitHost comp)

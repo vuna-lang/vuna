@@ -64,5 +64,12 @@ runConsoleHost : {r : Row} -> {a : Type} -> Eff (Named "default" ConsoleOp :: r)
 runConsoleHost comp = joinEff (handleConsoleHostHost "default" comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `Eff []`。
+-- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
+export runConsoleIn : {r : Row} -> {a : Type} -> Eff (Named "default" ConsoleOp :: r) a -> Eff r a
+runConsoleIn comp =
+  do
+    inner <- handleConsoleHostHost "default" comp
+    hostSync inner
+
 export runConsoleEff : {a : Type} -> Eff [ConsoleOp] a -> Eff [] a
 runConsoleEff comp = hostSync (runConsoleHost comp)
