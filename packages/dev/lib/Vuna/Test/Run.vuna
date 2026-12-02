@@ -11,8 +11,9 @@
 -- 改用 LPT 分桶，见「LPT 调度」一节。
 --
 -- 单 case 的两条执行路径：golden / error / check / lint / fix / runtime 走进程内
--- 探针（不起 CLI 子进程）；seed、steps（`*.steps`）与产物执行走子进程——seed 用
--- `vuna-seed` 真实编译，steps 与产物执行在跑真实产物，进程内无法替代。子进程输出捕获不新增编译器原语：把一段固定的 shell helper 写入临时
+-- 探针（不起 CLI 子进程）；steps 的 `cli:` 步也进程内分派（捕获 Console + 退出码），
+-- 只有 `run:` 步、seed 与产物执行走子进程——seed 用 `vuna-seed` 真实编译，`run:` 与
+-- 产物执行在跑真实 shell / 二进制，进程内无法替代。子进程输出捕获不新增编译器原语：把一段固定的 shell helper 写入临时
 -- 目录，由 helper 做 `timeout ... >out 2>err`，Vuna 侧只读文件与退出码。
 --
 -- 结果缓存：没有。golden / error / steps 每次都真正执行，结果不落对象库。
@@ -45,6 +46,12 @@ import Vuna.Test.Suite
 import Vuna.Files
 import Vuna.Json
 import Vuna.Lint
+import Vuna.Compiler.Driver.CompilerCli
+import Vuna.Cli.Fmt
+import Vuna.Cli.Index
+import Vuna.Doc.Run
+import Vuna.Explain
+import Vuna.Search.Run
 import Base.Container.MutRef as MutRef
 import Base.Effect.Mut
 import Base.Effect.Core as EffCore
@@ -56,6 +63,8 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
 import Base.Effect.Exit as EffExit
 import Base.Effect.Args as EffArgs
+import Base.Effect.Stdin as EffStdin
+import Base.Effect.Tty as EffTty
 import Base.Effect.RowRun
 import qualified Base.Thread as Thread
 import Base.Thread.Par as Par
@@ -103,6 +112,8 @@ record Env where
   envBackends : List String
   -- | 本次 run 的进程内精化会话句柄（`runSuite` 分配，跨 case 复用）。
   envSession : MutRef Session
+  -- | worker 进程的继承环境（`cli:` 步的覆盖表回退；与 `run:` 子进程看到的同一份）。
+  envInherited : List (String, String)
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。
 record CmdResult where
@@ -156,6 +167,13 @@ envOr name fallback =
   do
     value <- envVar name
     pure (if value == "" then fallback else value)
+
+-- | 内部：读一对 `(键, 值)`；空串与未设置同义，由覆盖表查表时统一处理。
+envPairOf : Member nEnv EnvOp r => String -> Eff r (String, String)
+envPairOf name =
+  do
+    value <- envVar name
+    pure (name, value)
 
 -- | 内部：`Int` → 十进制字符串。
 strOfInt : Int -> String
@@ -1402,19 +1420,23 @@ runtimeCase env c source expectedErr expectedExit =
 -- ---------------------------------------------------------------
 -- 声明式步进用例（`*.steps`）
 -- ---------------------------------------------------------------
--- | 一个步骤：`stRun` / `stRead` 二者恰有一个非空，其余字段是该步的附加断言。
+-- | 一个步骤：`stRun` / `stRead` / `stCli` 三者恰有一个非空，其余字段是该步的附加断言。
 --
--- 一个 `.steps` 文件 = 一个 case：步骤由 `run:` / `read:` 开启，其余指令挂到当前步。
--- 可用指令：`exit: 0 | nonzero | <n>`（缺省 0，即 run/read 默认必须成功）、
+-- 一个 `.steps` 文件 = 一个 case：步骤由 `run:` / `read:` / `cli:` 开启，其余指令挂到当前步。
+-- 可用指令：`exit: 0 | nonzero | <n>`（缺省 0，即 run/read/cli 默认必须成功）、
 -- `out-contains:`、`out-not-contains:`、`out-equals: <literal>`、`out-equals-file: <path>`、
 -- `file-exists:`、`file-absent:`、`file-contains: <path> <fragment>`。
 --
+-- `run:` 起真实子进程（sh -c）；`cli:` 在进程内分派 check / compile / fmt / lint / doc /
+-- errors / map / api / goal / search，捕获 Console 与退出码，不 spawn 产品 CLI。
 -- 路径：`$TMPDIR` 展开为 case 临时根；相对路径按 cwd = `test/` 解析成绝对路径。
 record Step where
   -- | `run:` 的 shell 命令（空 = 不是 run 步）。
   stRun : String
   -- | `read:` 的文件路径（空 = 不是 read 步）。
   stRead : String
+  -- | `cli:` 的命令行（空 = 不是 cli 步）；可在首部写 `KEY=VALUE` 覆盖环境。
+  stCli : String
   -- | `exit:` 规格：空或 `0` = 必须 0，`nonzero` = 必须非 0，其余按数字比对。
   stExit : String
   -- | `out-contains:` 要求出现的片段。
@@ -1434,11 +1456,15 @@ record Step where
 
 -- | 内部：新建一个 `run:` 步。
 stepWithRun : String -> Step
-stepWithRun body = Step body "" "" [] [] [] [] [] [] []
+stepWithRun body = Step body "" "" "" [] [] [] [] [] [] []
 
 -- | 内部：新建一个 `read:` 步。
 stepWithRead : String -> Step
-stepWithRead path = Step "" path "" [] [] [] [] [] [] []
+stepWithRead path = Step "" path "" "" [] [] [] [] [] [] []
+
+-- | 内部：新建一个 `cli:` 步。
+stepWithCli : String -> Step
+stepWithCli cmd = Step "" "" cmd "" [] [] [] [] [] [] []
 
 -- | 一个步骤组：`sgGlob` 为空的组按原样顺序执行；非空则是 `for-each:` 块，组内步骤按
 -- 词表的每个匹配项各跑一次。占位符：`{item}` = 匹配项（去尾 `/`）、`{name}` = basename、
@@ -1598,6 +1624,7 @@ stepWithExit st x =
   Step
     st.stRun
     st.stRead
+    st.stCli
     x
     st.stContains
     st.stNotContains
@@ -1613,6 +1640,7 @@ stepWithContains st x =
   Step
     st.stRun
     st.stRead
+    st.stCli
     st.stExit
     (append st.stContains [x])
     st.stNotContains
@@ -1628,6 +1656,7 @@ stepWithNotContains st x =
   Step
     st.stRun
     st.stRead
+    st.stCli
     st.stExit
     st.stContains
     (append st.stNotContains [x])
@@ -1643,6 +1672,7 @@ stepWithEqualsFile st x =
   Step
     st.stRun
     st.stRead
+    st.stCli
     st.stExit
     st.stContains
     st.stNotContains
@@ -1658,6 +1688,7 @@ stepWithEquals st x =
   Step
     st.stRun
     st.stRead
+    st.stCli
     st.stExit
     st.stContains
     st.stNotContains
@@ -1673,6 +1704,7 @@ stepWithFile st x =
   Step
     st.stRun
     st.stRead
+    st.stCli
     st.stExit
     st.stContains
     st.stNotContains
@@ -1688,6 +1720,7 @@ stepWithAbsent st x =
   Step
     st.stRun
     st.stRead
+    st.stCli
     st.stExit
     st.stContains
     st.stNotContains
@@ -1703,6 +1736,7 @@ stepWithFileContains st x =
   Step
     st.stRun
     st.stRead
+    st.stCli
     st.stExit
     st.stContains
     st.stNotContains
@@ -1919,9 +1953,11 @@ parseLine st line =
     pushStep st (stepWithRun (trim (substring 4 (n - 4) t)))
   else if startsWith "read:" t then
     pushStep st (stepWithRead (trim (substring 5 (n - 5) t)))
+  else if startsWith "cli:" t then
+    pushStep st (stepWithCli (trim (substring 4 (n - 4) t)))
   else
     case st.spSteps of
-      [] => setParseErr st "directive before any run:/read: step: ${t}"
+      [] => setParseErr st "directive before any run:/read:/cli: step: ${t}"
       step :: rest =>
         case applyDirective step t of
           SeErr e => setParseErr st e
@@ -1933,7 +1969,7 @@ parseLines [] st = st
 parseLines (line :: rest) st = parseLines rest (parseLine st line)
 
 -- | 解析整份 `.steps` 文本：出现未知指令、嵌套/未闭合的 `for-each`、或在首个
--- `run:` / `read:` 之前的指令都给 `SpErr`。
+-- `run:` / `read:` / `cli:` 之前的指令都给 `SpErr`。
 parseStepsV2 : String -> StepsParse
 parseStepsV2 text =
   let
@@ -2008,6 +2044,7 @@ substStep item name st =
   in Step
     (s st.stRun)
     (s st.stRead)
+    (s st.stCli)
     (s st.stExit)
     (map s st.stContains)
     (map s st.stNotContains)
@@ -2110,14 +2147,197 @@ outAsserts env caseTmp out st =
     pure
       (append (map (\frag => assertContains "out" out frag) st.stContains) (append (map (\frag => Assertion "out" (not (contains frag out)) "unexpected fragment: ${frag}\nactual:\n${out}") st.stNotContains) (append (map (\want => assertEq "out" want (trimNewlines out)) st.stEquals) (append equalsFileA (append fileExistsA (append fileAbsentA fileContainsA))))))
 
+-- ---------------------------------------------------------------
+-- 进程内 CLI 步（`cli:`）
+-- ---------------------------------------------------------------
+-- | 内部：`cli:` 的路径展开（与 `stepPath` 同口径）。
+cliExpanded : Env -> String -> String -> String
+cliExpanded env caseTmp raw =
+  replaceAll
+    "$VUNA_SUITE_ROOT"
+    env.envRoot
+    (replaceAll "$VUNA_TEST_ROOT" env.envTestRoot (replaceAll "$VUNA_BASE" env.envBase (replaceAll "$TMPDIR" caseTmp raw)))
+
+-- | 内部：去掉成对的单/双引号（`cli:` 的简化词法只支持引号包住一个词）。
+stripPairQuotes : String -> String
+stripPairQuotes t =
+  if byteLength t >= 2 && ((startsWith "\"" t && endsWith "\"" t) || (startsWith "'" t && endsWith "'" t)) then
+    substring 1 (byteLength t - 2) t
+  else
+    t
+
+-- | 内部：`cli:` 的词法：按空白切词、去引号；不支持管道 / 重定向 / glob。
+cliTokens : Env -> String -> String -> List String
+cliTokens env caseTmp raw =
+  map
+    stripPairQuotes
+    (filter (\t => byteLength t > 0) (splitOnChar 32 (cliExpanded env caseTmp raw)))
+
+-- | 内部：拆 `KEY=VALUE`（只按第一个 `=`；值里可以再有 `=`）。
+splitEq : String -> Maybe (String, String)
+splitEq s =
+  case splitOnChar 61 s of
+    k :: rest =>
+      if byteLength k > 0 && listLength rest > 0 then
+        Just (k, stripPairQuotes (join "=" rest))
+      else
+        Nothing
+    [] => Nothing
+
+-- | 内部：剥掉行首 `KEY=VALUE` 覆盖项，返回（覆盖, 命令词）。
+splitEnvPrefix : List String -> (List (String, String), List String)
+splitEnvPrefix [] = ([], [])
+splitEnvPrefix (tok :: rest) =
+  case splitEq tok of
+    Just kv =>
+      case splitEnvPrefix rest of
+        (envs, argv) => (kv :: envs, argv)
+    Nothing => ([], tok :: rest)
+
+-- | 内部：`KEY=VALUE` 串列表 → 覆盖项；不认识的行跳过。
+envPairsOf : List String -> List (String, String)
+envPairsOf [] = []
+envPairsOf (s :: rest) =
+  case splitEq s of
+    Just kv => kv :: envPairsOf rest
+    Nothing => envPairsOf rest
+
+-- | `cli:` 步从 worker 进程继承的变量（与 `run:` 子进程继承的是同一份）。
+-- 只列编译器/工具链实际读取的键；未命中的键返回空串（与未设置同义）。
+cliInheritedEnv : List String
+cliInheritedEnv =
+  [
+    "VUNA_BASE",
+    "VUNA_PKG_STATE",
+    "VUNA_LOG",
+    "VUNA_LOG_SCOPE",
+    "VUNA_LOG_FORMAT",
+    "VUNA_LOG_FILE",
+    "VUNA_OBS",
+    "VUNA_OBS_SAMPLE",
+    "VUNA_RELEASE",
+    "VUNA_ELAB_FULL",
+    "VUNA_IFACE_AUDIT",
+    "VUNA_IFACE_SELFTEST",
+    "VUNA_IFACE_WRITE",
+    "VUNA_IFACE_TOOL",
+    "VUNA_CACHE_MTIME",
+    "VUNA_CACHE_TAG",
+    "VUNA_COMPILER_TAG",
+    "VUNA_EXEC_PATH",
+    "VUNA_KEEP_PLUGIN_IR",
+    "VUNA_PLUGIN_TIMEOUT",
+    "HOME",
+    "XDG_CACHE_HOME",
+    "TMPDIR"
+  ]
+
+-- | 内部：在覆盖表里查变量；未命中给空串（与未设置同义）。
+lookupEnvPair : List (String, String) -> String -> String
+lookupEnvPair [] _ = ""
+lookupEnvPair ((k, v) :: rest) name = if k == name then v else lookupEnvPair rest name
+
+-- | 内部：Console 捕获：`Print` / `EPrint` 分别累加，保留指令顺序。
+cliConsoleRet : Int -> CmdResult
+cliConsoleRet code = CmdResult code "" "" False
+
+cliConsoleOpH : (i : Type) -> ConsoleOp i -> (EffCore.resIdx i ConsoleOp -> CmdResult) -> CmdResult
+cliConsoleOpH i (Print s) k =
+  case k (natFromInt (byteLength s)) of
+    CmdResult code out err timed => CmdResult code (s ++ out) err timed
+cliConsoleOpH i (EPrint s) k =
+  case k 0 of
+    CmdResult code out err timed => CmdResult code out (s ++ err) timed
+
+-- | 内部：Exit 捕获：`ExitWith` 立即收口（不恢复续延），已捕获的输出由 Console 层保留。
+cliExitOpH : (i : Type) -> ExitOp i -> (EffCore.resIdx i ExitOp -> CmdResult) -> CmdResult
+cliExitOpH i (ExitWith code) _k = CmdResult code "" "" False
+
+-- | 内部：Tty 固定 False（与管道 / CI 子进程一致，诊断走 short）。
+cliTtyOpH : (i : Type) -> TtyOp i -> (EffCore.resIdx i TtyOp -> CmdResult) -> CmdResult
+cliTtyOpH i IsTty k = k False
+
+-- | 内部：Args 固定空表（命令行已经显式传给被测命令）。
+cliArgsOpH : (i : Type) -> ArgsOp i -> (EffCore.resIdx i ArgsOp -> CmdResult) -> CmdResult
+cliArgsOpH i GetArgs k = k []
+
+-- | 内部：Stdin 固定 EOF。
+cliStdinOpH : (i : Type) -> StdinOp i -> (EffCore.resIdx i StdinOp -> CmdResult) -> CmdResult
+cliStdinOpH i ReadLine k = k Nothing
+cliStdinOpH i (ReadBytes _) k = k Nothing
+
+-- | 内部：Env 用 case 覆盖表；`RealPath` 原样返回（临时路径在 Linux 上已是真实路径）。
+cliEnvOpH : List (String, String) -> String -> (i : Type) -> EnvOp i -> (EffCore.resIdx i EnvOp -> CmdResult) -> CmdResult
+cliEnvOpH overlay _ i (GetEnv name) k = k (lookupEnvPair overlay name)
+cliEnvOpH _ cwd i GetCwd k = k cwd
+cliEnvOpH _ _ i ExecPath k = k ""
+cliEnvOpH _ _ i (RealPath path) k = k path
+
+-- | 内部：把命令的 Console / Exit / Tty / Args / Stdin / Env 收成「捕获输出 + 退出码」。
+captureCli : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => String -> List (String, String) -> Eff (Named "default" ConsoleOp :: Named "default" ExitOp :: Named "default" TtyOp :: Named "default" ArgsOp :: Named "default" StdinOp :: Named "default" EnvOp :: r) Int -> Eff r CmdResult
+captureCli cwd overlay comp =
+  handleEnv
+    "default"
+    (\x => x)
+    (cliEnvOpH overlay cwd)
+    (handleStdin "default" (\x => x) cliStdinOpH (handleArgs "default" (\x => x) cliArgsOpH (handleTty "default" (\x => x) cliTtyOpH (handleExit "default" (\x => x) cliExitOpH (handleConsole "default" cliConsoleRet cliConsoleOpH comp)))))
+
+-- | 内部：`errors` 子命令的进程内分派。
+errorsInProc : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
+errorsInProc ("list" :: more) = runExplainList more
+errorsInProc ("explain" :: more) = runExplainCode more
+errorsInProc _ = pure 2
+
+-- | 内部：进程内分派一条命令；未实现的命令给退出码 2 并说明原因。
+dispatchCli : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => List (String, String) -> String -> List String -> Eff r CmdResult
+dispatchCli overlay cwd ("check" :: rest) =
+  captureCli cwd overlay (runCompilerCliFor "vuna" ("check" :: rest))
+dispatchCli overlay cwd ("compile" :: rest) =
+  captureCli cwd overlay (runCompilerCliFor "vuna" ("compile" :: rest))
+dispatchCli overlay cwd ("build" :: rest) =
+  captureCli cwd overlay (runCompilerCliFor "vuna" ("build" :: rest))
+dispatchCli overlay cwd ("pack" :: rest) =
+  captureCli cwd overlay (runCompilerCliFor "vuna" ("pack" :: rest))
+dispatchCli overlay cwd ("fmt" :: rest) = captureCli cwd overlay (fmtArgs rest)
+dispatchCli overlay cwd ("lint" :: rest) = captureCli cwd overlay (runLint rest)
+dispatchCli overlay cwd ("doc" :: rest) = captureCli cwd overlay (runDoc rest)
+dispatchCli overlay cwd ("map" :: rest) = captureCli cwd overlay (mapArgs rest)
+dispatchCli overlay cwd ("api" :: rest) = captureCli cwd overlay (apiArgs rest)
+dispatchCli overlay cwd ("goal" :: rest) = captureCli cwd overlay (goalArgs rest)
+dispatchCli overlay cwd ("search" :: rest) = captureCli cwd overlay (runSearch rest)
+dispatchCli overlay cwd ("errors" :: rest) = captureCli cwd overlay (errorsInProc rest)
+dispatchCli _ _ [] = pure (CmdResult 2 "" "cli: empty command\n" False)
+dispatchCli _ _ (_ :: _) = pure (CmdResult 2 "" "cli: unknown command\n" False)
+
+-- | 内部：执行一条 `cli:` 步并构造一个与 `run:` 同形的 `CmdResult`。
+runCliStep : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Bool -> List String -> String -> Eff r CmdResult
+runCliStep env caseTmp isolated extraEnv raw =
+  let
+    toks = cliTokens env caseTmp raw
+  in case toks of
+    [] => pure (CmdResult 1 "" "" False)
+    _ =>
+      let
+        split = splitEnvPrefix toks
+        overrides = firstOf split
+        argv = secondOf split
+        state = if isolated then [("VUNA_PKG_STATE", "${caseTmp}/state")] else []
+        extraPairs = envPairsOf extraEnv
+        overlay =
+          append
+            overrides
+            (append state (append [("TMPDIR", caseTmp), ("VUNA_BASE", env.envBase)] (append extraPairs env.envInherited)))
+      in dispatchCli overlay env.envCwd argv
+
 -- | 内部：跑一步并产出断言。`run:` 步在 steps 环境里跑 `sh -c`（超时即失败、再按
--- `exit:` 与输出断言）；`read:` 步读文件当输出（文件不存在即失败）；两者都没有则无断言。
-stepAssertsV2 : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> Step -> Eff r (List Assertion)
+-- `exit:` 与输出断言）；`cli:` 步在进程内分派命令并捕获 Console；`read:` 步读文件当
+-- 输出（文件不存在即失败）；三者都没有则无断言。
+stepAssertsV2 : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> Step -> Eff r (List Assertion)
 stepAssertsV2 env caseTmp timeout isolated extraEnv st =
   stepAssertsTagged env "step" caseTmp timeout isolated extraEnv st
 
 -- | 内部：带输出 tag 的一步（`parallel:` 分支用不同 tag，避免捕获文件互相覆盖）。
-stepAssertsTagged : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> String -> Int -> Bool -> List String -> Step -> Eff r (List Assertion)
+stepAssertsTagged : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> String -> Int -> Bool -> List String -> Step -> Eff r (List Assertion)
 stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
   if byteLength st.stRun > 0 then
     do
@@ -2127,6 +2347,13 @@ stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
         ctx = stepContext st.stRun (combinedOut r)
         headA = if r.cmdTimedOut then [Assertion "timeout" False "step timed out after ${strOfInt timeout}s${ctx}"] else []
       in pure (append headA (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA))
+  else if byteLength st.stCli > 0 then
+    do
+      r <- runCliStep env caseTmp isolated extraEnv st.stCli
+      outA <- outAsserts env caseTmp (combinedOut r) st
+      let
+        ctx = stepContext st.stCli (combinedOut r)
+      in pure (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA)
   else if byteLength st.stRead > 0 then
     let
       resolved = stepPath env caseTmp st.stRead
@@ -2159,7 +2386,7 @@ expandLoopItems env caseTmp isolated extraEnv spec =
     (withStepsEnv env caseTmp isolated extraEnv ["sh", "-c", body])
 
 -- | 内部：对单个匹配项替换占位后跑组内步骤，断言名按 basename 加前缀。
-loopItemAsserts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> String -> Eff r (List Assertion)
+loopItemAsserts : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> String -> Eff r (List Assertion)
 loopItemAsserts env caseTmp timeout isolated extraEnv g raw =
   let
     item = stripTrailingSlash raw
@@ -2175,7 +2402,7 @@ concatLists [] = []
 concatLists (xs :: rest) = append xs (concatLists rest)
 
 -- | 内部：并行分支 `(index, step)` → 断言；每个分支用独立输出 tag。
-parallelBranchOf : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> (Int, Step) -> Eff r (List Assertion)
+parallelBranchOf : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> (Int, Step) -> Eff r (List Assertion)
 parallelBranchOf env caseTmp timeout isolated extraEnv pair =
   stepAssertsTagged
     env
@@ -2187,7 +2414,7 @@ parallelBranchOf env caseTmp timeout isolated extraEnv pair =
     (secondOf pair)
 
 -- | 内部：并行分支的行收口（worker 行必须是 `Eff []`）。
-runParallelBranch : Eff [FsOp, ProcessOp] (List Assertion) -> Eff [] (List Assertion)
+runParallelBranch : Eff [FsOp, ProcessOp, ClockOp] (List Assertion) -> Eff [] (List Assertion)
 runParallelBranch comp =
   do
     res <- runStepsRow comp
@@ -2197,7 +2424,7 @@ runParallelBranch comp =
 
 -- | 内部：普通组按顺序跑；`for-each` 组先展开匹配项再逐项跑。展开失败或匹配为空都给一条
 -- 失败断言。
-stepGroupAsserts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> Eff r (List Assertion)
+stepGroupAsserts : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> Eff r (List Assertion)
 stepGroupAsserts env caseTmp timeout isolated extraEnv g =
   if g.sgParallel then
     do
@@ -2242,9 +2469,9 @@ upperSafeChar c =
 buildGroupDir : Env -> String -> String
 buildGroupDir env name = "${env.envBuildDir}/groups/${safeName name}"
 
--- | 内部：一条构建命令的指纹（只关心 run/read；断言变化不触发重建）。
+-- | 内部：一条构建命令的指纹（只关心 run/read/cli；断言变化不触发重建）。
 stepFingerprint : Step -> String
-stepFingerprint st = "${st.stRun}\t${st.stRead}"
+stepFingerprint st = "${st.stRun}\t${st.stRead}\t${st.stCli}"
 
 -- | 内部：一组构建命令的内容指纹。
 buildGroupSpec : List Step -> String
@@ -2327,7 +2554,7 @@ runBuildGroups env timeout isolated builds uses =
     pure (append buildAsserts useAsserts)
 
 -- | 执行一个 `*.steps` case：建 case 私有临时根、解析文件、逐组跑步骤，最后要求至少有一条
--- `run:` / `read:`。文件里出现 `store-isolated` 时该 case 用私有对象库。
+-- `run:` / `read:` / `cli:`。文件里出现 `store-isolated` 时该 case 用私有对象库。
 -- 文件头声明的 `# requires:` / `# requires-env:` 不满足时整条 case 记 `skip`。
 stepsCase : Member nFs FsOp r, Member nEnv EnvOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> Case -> String -> Eff r CaseResult
 stepsCase env c path =
@@ -2355,7 +2582,7 @@ stepsCase env c path =
               assertions <- concatMapEff (stepGroupAsserts env caseTmp c.caseTimeout isolated (buildGroupEnv env builds uses)) groups
               let
                 hasWork = countStepGroups groups > 0 || listLength builds > 0
-              in finishCase c.caseId start (append buildA (Assertion "steps" hasWork "no run:/read: directive in ${path}" :: assertions))
+              in finishCase c.caseId start (append buildA (Assertion "steps" hasWork "no run:/read:/cli: directive in ${path}" :: assertions))
 
 -- | 执行一个 seed 用例：用 seed 编译器（`env.envSeed`）编译源码、跑 `build.sh`、执行产物，
 -- 再把输出与期望文本逐字比对。编译前清空输出目录与私有接口目录。
@@ -3939,10 +4166,11 @@ runSuiteOnce sess opts suite =
     discovered0 <- discoverCases suite
     orphans <- familyOrphans suite
     areaText <- envVar "VUNA_SUITE_AREAS"
+    inheritedEnv <- mapEff envPairOf cliInheritedEnv
     let
       knownAreas = filter (\a => a /= "") (split " " areaText)
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag workerMode buildDir opts.suiteBackends sess
+      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag workerMode buildDir opts.suiteBackends sess inheritedEnv
       -- 三层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
       --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
       --   ② case 总数下限——整族从 suite.toml 消失时，①会连目录一起看不到；
