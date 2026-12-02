@@ -1,7 +1,7 @@
 -- | `vuna dev obs` 工具侧的路径小工具：只做「取路径最后一段」与「去掉 `.ml` 后缀」。
 --
 -- 单独成模块是为了共用：`merge` 的 `args.member`（exec 的 basename）与 `symbols` 的
--- `unit`（split 产物 `.ml` 文件名去扩展名）都要「路径最后一段」，而编译器侧的
+-- 缺失单元表时的回退名（`.ml` 文件名去扩展名）都要「路径最后一段」，而编译器侧的
 -- `Vuna.Compiler.Base.Source.baseName` 是按第一个 `/` 切分（返回目录之后的剩余部分），
 -- 对多级路径不是文件名。纯函数，无 I/O。
 module Vuna.Obs.Path where
