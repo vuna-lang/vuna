@@ -28,10 +28,11 @@ JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 [ "$JOBS" -gt 0 ] 2>/dev/null || JOBS=1
 
 # 分层：VUNA_TEST_TIERS 是空格分隔的 tier 名（gate = fast integration，e2e = e2e）。
-# 空值 = 全量（本地调试）。e2e 需要依赖接口预热，换 e2e 长 case 不各自冷跑：
-# - 派生里（`vunaCheck` 传了 `pkgState`）直接把库包派的 `store/` 拷进本 check 的私有
-#   `VUNA_PKG_STATE`：接口按地址命中，与 stage-1 是同一个 `cache-tag` 命名空间；
-# - 本地直接跑脚本（没有 `VUNA_PKG_STATE_SEED`）时退回现场 `vuna check`。
+# 空值 = 全量（本地调试）。有 `pkgState` 的派生直接把库包派的 `store/` 拷进本 check 的
+# 私有 `VUNA_PKG_STATE`：接口按地址命中，与构建它的编译器是同一个 `cache-tag` 命名空间。
+# 不只 e2e 需要：gate / 切片里的进程内 case 也会写模块状态，冷 store 下并行桶写同一路径
+# 会撞 `writeFileAtomic` 的 pid 级临时文件；预热后写入改为命中/跳过。
+# - 本地直接跑脚本（没有 `VUNA_PKG_STATE_SEED`）时退回现场 `vuna check`（仅 e2e）。
 # 不预热仓库根：`check .` 只为 44g 一个 case 服务（它自己会 `check .`），却让每一片都付
 # 一遍整个工作树的精化（runner 实测 35–50 s）。留给 44g 在自己的 lane 里付，与其它 case 并行。
 # e2e 顺带跑 `tools` tier：这些 case 与 e2e 共享同一批预热产物，一起交给 LPT
@@ -48,16 +49,16 @@ seed_state() {
   IFS=$old_ifs
   chmod -R u+w "$VUNA_PKG_STATE"
 }
-case " $VUNA_TEST_TIERS " in
-  *" e2e "*)
-    if [ -n "${VUNA_PKG_STATE_SEED:-}" ]; then
-      seed_state
-    else
+if [ -n "${VUNA_PKG_STATE_SEED:-}" ]; then
+  seed_state
+else
+  case " $VUNA_TEST_TIERS " in
+    *" e2e "*)
       "$VUNA" check "$VUNA_BASE"
       "$VUNA" check packages/compiler
-    fi
-    ;;
-esac
+      ;;
+  esac
+fi
 phase_t1=$(now_s)
 TIER_ARGS=""
 for tier in ${VUNA_TEST_TIERS:-}; do

@@ -134,13 +134,13 @@ needs = ["vuna", "exec-path", "base", "obs-pkg"]
 script = "vuna-tests.sh"
 groups = ["gate", "suite"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e]
 script = "vuna-tests.sh"
 groups = ["suite"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-units]
 script = "vuna-units.sh"
@@ -170,43 +170,43 @@ needs = ["vuna", "exec-path", "wasm-runner"]
 script = "vuna-tests.sh"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_MIN_CASES = "690", VUNA_TEST_UNIT_PKGS = "packages/compiler" }
+env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "690", VUNA_TEST_UNIT_PKGS = "packages/compiler" }
 
 [checks.vuna-tests-core]
 script = "vuna-tests.sh"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_MIN_CASES = "889", VUNA_TEST_UNIT_PKGS = "packages/compiler" }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "889", VUNA_TEST_UNIT_PKGS = "packages/compiler" }
 
 [checks.vuna-tests-ir]
 script = "vuna-tests.sh"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_MIN_CASES = "414", VUNA_TEST_UNIT_PKGS = "packages/ir" }
+env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "414", VUNA_TEST_UNIT_PKGS = "packages/ir" }
 
 [checks.vuna-tests-ocaml]
 script = "vuna-tests.sh"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_MIN_CASES = "615", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "615", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-runtime]
 script = "vuna-tests.sh"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "runtime", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_MIN_CASES = "104", VUNA_TEST_UNIT_PKGS = "packages/base packages/http packages/web" }
+env = { VUNA_TEST_AREAS = "runtime", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "104", VUNA_TEST_UNIT_PKGS = "packages/base packages/http packages/web" }
 
 [checks.vuna-tests-base]
 script = "vuna-tests.sh"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "base", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_MIN_CASES = "109", VUNA_TEST_UNIT_PKGS = "packages/base" }
+env = { VUNA_TEST_AREAS = "base", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "109", VUNA_TEST_UNIT_PKGS = "packages/base" }
 
 [checks.vuna-tests-toolchain]
 script = "vuna-tests.sh"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_MIN_CASES = "93", VUNA_TEST_UNIT_PKGS = "packages/plugin-kit" }
+env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "93", VUNA_TEST_UNIT_PKGS = "packages/plugin-kit" }
 
 # ---------------------------------------------------------------- suite（PR smoke）
 
@@ -217,49 +217,49 @@ script = "vuna-tests.sh"
 groups = ["smoke"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
 smokeArea = "compiler-frontend"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-smoke-core]
 script = "vuna-tests.sh"
 groups = ["smoke"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
 smokeArea = "compiler-core"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-smoke-ir]
 script = "vuna-tests.sh"
 groups = ["smoke"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
 smokeArea = "ir"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-smoke-ocaml]
 script = "vuna-tests.sh"
 groups = ["smoke"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
 smokeArea = "codegen-ocaml"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-smoke-runtime]
 script = "vuna-tests.sh"
 groups = ["smoke"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
 smokeArea = "runtime"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-smoke-base]
 script = "vuna-tests.sh"
 groups = ["smoke"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
 smokeArea = "base"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-smoke-toolchain]
 script = "vuna-tests.sh"
 groups = ["smoke"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
 smokeArea = "toolchain"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60", VUNA_TEST_UNIT_PKGS = "" }
 
 # ---------------------------------------------------------------- CI 分片
 
@@ -267,73 +267,73 @@ env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_TIMEOUT = 
 script = "vuna-tests.sh"
 groups = ["gate-shard-0"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "0/4", VUNA_TEST_MIN_CASES = "150", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/4", VUNA_TEST_MIN_CASES = "150", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-gate-shard-1]
 script = "vuna-tests.sh"
 groups = ["gate-shard-1"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "1/4", VUNA_TEST_MIN_CASES = "150", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/4", VUNA_TEST_MIN_CASES = "150", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-gate-shard-2]
 script = "vuna-tests.sh"
 groups = ["gate-shard-2"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "2/4", VUNA_TEST_MIN_CASES = "150", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "2/4", VUNA_TEST_MIN_CASES = "150", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-gate-shard-3]
 script = "vuna-tests.sh"
 groups = ["gate-shard-3"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "3/4", VUNA_TEST_MIN_CASES = "150", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "3/4", VUNA_TEST_MIN_CASES = "150", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e-shard-0]
 script = "vuna-tests.sh"
 groups = ["e2e-shard-0"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "0/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "0/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e-shard-1]
 script = "vuna-tests.sh"
 groups = ["e2e-shard-1"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "1/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "1/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e-shard-2]
 script = "vuna-tests.sh"
 groups = ["e2e-shard-2"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "2/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "2/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e-shard-3]
 script = "vuna-tests.sh"
 groups = ["e2e-shard-3"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "3/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "3/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e-shard-4]
 script = "vuna-tests.sh"
 groups = ["e2e-shard-4"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "4/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "4/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e-shard-5]
 script = "vuna-tests.sh"
 groups = ["e2e-shard-5"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "5/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "5/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e-shard-6]
 script = "vuna-tests.sh"
 groups = ["e2e-shard-6"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "6/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "6/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
 
 [checks.vuna-tests-e2e-shard-7]
 script = "vuna-tests.sh"
 groups = ["e2e-shard-7"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_ENGINE = "next", VUNA_TEST_SHARD = "7/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
+env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "7/8", VUNA_TEST_MIN_CASES = "6", VUNA_TEST_UNIT_PKGS = "" }
 
 # ---------------------------------------------------------------- 增长率 / 基线
 
