@@ -57,6 +57,8 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Exit as EffExit
 import Base.Effect.Args as EffArgs
 import Base.Effect.RowRun
+import qualified Base.Thread as Thread
+import Base.Thread.Par as Par
 import Base.Data.Sort
 
 -- | 一次 suite run 的执行环境：每个进程（父进程 / 各 worker）在 `runSuiteOnce` 里构造一次。
@@ -1408,8 +1410,10 @@ stepWithRead path = Step "" path "" [] [] [] [] [] [] []
 record StepGroup where
   -- | `for-each:` 的 shell word list（空 = 普通步骤组）。
   sgGlob : String
-  -- | 组内步骤，按文件顺序。
+  -- | 组内步骤，按文件顺序（`parallel:` 块里每项是一个独立分支）。
   sgSteps : List Step
+  -- | 是否为 `parallel:` 块（分支并行，每项一个 `run:`/`read:` 步）。
+  sgParallel : Bool
 
 -- | 逐行解析的累加状态。
 record StepParse where
@@ -1417,6 +1421,8 @@ record StepParse where
   spDone : List StepGroup
   -- | 是否在 `for-each` 块内。
   spOpen : Bool
+  -- | 是否在 `parallel:` 块内。
+  spParOpen : Bool
   -- | 当前 `for-each` 的规格。
   spGlob : String
   -- | 当前步组的步骤（逆序累积）。
@@ -1688,19 +1694,31 @@ applyDirective st t =
 
 -- | 内部：写入解析错误（保留其余字段）。
 setParseErr : StepParse -> String -> StepParse
-setParseErr st msg = StepParse st.spDone st.spOpen st.spGlob st.spSteps msg
+setParseErr st msg = StepParse st.spDone st.spOpen st.spParOpen st.spGlob st.spSteps msg
 
 -- | 内部：替换当前步组的步骤列表。
 setParseSteps : StepParse -> List Step -> StepParse
-setParseSteps st steps = StepParse st.spDone st.spOpen st.spGlob steps st.spErr
+setParseSteps st steps = StepParse st.spDone st.spOpen st.spParOpen st.spGlob steps st.spErr
 
 -- | 内部：进入 `for-each` 块。
 openGroup : StepParse -> String -> StepParse
-openGroup st spec = StepParse st.spDone True spec st.spSteps st.spErr
+openGroup st spec = StepParse st.spDone True False spec st.spSteps st.spErr
 
 -- | 内部：离开 `for-each` 块。
 closeGroup : StepParse -> StepParse
-closeGroup st = StepParse st.spDone False "" st.spSteps st.spErr
+closeGroup st = StepParse st.spDone False False "" st.spSteps st.spErr
+
+-- | 内部：进入 `parallel:` 块（先收掉当前普通组）。
+openParallel : StepParse -> StepParse
+openParallel st =
+  let
+    flushed = flushGroup st
+  in StepParse flushed.spDone False True "" [] flushed.spErr
+
+-- | 内部：离开 `parallel:` 块，把分支收成组。
+closeParallel : StepParse -> StepParse
+closeParallel st =
+  StepParse (StepGroup "" (reverse st.spSteps) True :: st.spDone) False False "" [] st.spErr
 
 -- | 内部：新开一步（前插到逆序累积里）。
 pushStep : StepParse -> Step -> StepParse
@@ -1713,8 +1731,9 @@ flushGroup st =
     st
   else
     StepParse
-      (StepGroup st.spGlob (reverse st.spSteps) :: st.spDone)
+      (StepGroup st.spGlob (reverse st.spSteps) False :: st.spDone)
       st.spOpen
+      st.spParOpen
       st.spGlob
       []
       st.spErr
@@ -1731,16 +1750,18 @@ parseLine st line =
     st
   else if isBlankOrComment line then
     st
+  else if startsWith "parallel:" t then
+    if st.spOpen || st.spParOpen then setParseErr st "nested parallel/for-each is not supported" else openParallel st
   else if startsWith "for-each:" t then
-    if st.spOpen then
-      setParseErr st "nested for-each is not supported"
+    if st.spOpen || st.spParOpen then
+      setParseErr st "nested for-each/parallel is not supported"
     else
       let
         spec = trim (substring 9 (n - 9) t)
         flushed = flushGroup st
       in if byteLength spec == 0 then setParseErr st "for-each needs a shell word list" else openGroup flushed spec
   else if t == "end:" then
-    if not st.spOpen then setParseErr st "end: without matching for-each" else closeGroup (flushGroup st)
+    if st.spParOpen then closeParallel st else if st.spOpen then closeGroup (flushGroup st) else setParseErr st "end: without matching for-each/parallel"
   else if startsWith "run:" t then
     pushStep st (stepWithRun (trim (substring 4 (n - 4) t)))
   else if startsWith "read:" t then
@@ -1763,11 +1784,13 @@ parseLines (line :: rest) st = parseLines rest (parseLine st line)
 parseStepsV2 : String -> StepsParse
 parseStepsV2 text =
   let
-    st = parseLines (splitOnChar 10 text) (StepParse [] False "" [] "")
+    st = parseLines (splitOnChar 10 text) (StepParse [] False False "" [] "")
   in if st.spErr /= "" then
     SpErr st.spErr
   else if st.spOpen then
     SpErr "unclosed for-each: ${st.spGlob}"
+  else if st.spParOpen then
+    SpErr "unclosed parallel:"
   else
     let
       flushed = flushGroup st
@@ -1936,9 +1959,14 @@ outAsserts env caseTmp out st =
 -- `exit:` 与输出断言）；`read:` 步读文件当输出（文件不存在即失败）；两者都没有则无断言。
 stepAssertsV2 : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> Step -> Eff r (List Assertion)
 stepAssertsV2 env caseTmp timeout isolated st =
+  stepAssertsTagged env "step" caseTmp timeout isolated st
+
+-- | 内部：带输出 tag 的一步（`parallel:` 分支用不同 tag，避免捕获文件互相覆盖）。
+stepAssertsTagged : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> String -> Int -> Bool -> Step -> Eff r (List Assertion)
+stepAssertsTagged env tag caseTmp timeout isolated st =
   if byteLength st.stRun > 0 then
     do
-      r <- runCmdMerged env "step" env.envCwd timeout (withStepsEnv env caseTmp isolated ["sh", "-c", st.stRun])
+      r <- runCmdMerged env tag env.envCwd timeout (withStepsEnv env caseTmp isolated ["sh", "-c", st.stRun])
       outA <- outAsserts env caseTmp (combinedOut r) st
       let
         ctx = stepContext st.stRun (combinedOut r)
@@ -1986,11 +2014,41 @@ loopItemAsserts env caseTmp timeout isolated g raw =
     asserts <- concatMapEff (stepAssertsV2 env caseTmp timeout isolated) steps
     pure (prefixAssertions name asserts)
 
+-- | 内部：拍平 `List (List a)`。
+concatLists : List (List a) -> List a
+concatLists [] = []
+concatLists (xs :: rest) = append xs (concatLists rest)
+
+-- | 内部：并行分支 `(index, step)` → 断言；每个分支用独立输出 tag。
+parallelBranchOf : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> (Int, Step) -> Eff r (List Assertion)
+parallelBranchOf env caseTmp timeout isolated pair =
+  stepAssertsTagged env "par-${strOfInt (firstOf pair)}" caseTmp timeout isolated (secondOf pair)
+
+-- | 内部：并行分支的行收口（worker 行必须是 `Eff []`）。
+runParallelBranch : Eff [FsOp, ProcessOp] (List Assertion) -> Eff [] (List Assertion)
+runParallelBranch comp =
+  do
+    res <- runStepsRow comp
+    case res of
+      Ok xs => pure xs
+      Err e => pure [Assertion "parallel" False e]
+
 -- | 内部：普通组按顺序跑；`for-each` 组先展开匹配项再逐项跑。展开失败或匹配为空都给一条
 -- 失败断言。
 stepGroupAsserts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> StepGroup -> Eff r (List Assertion)
 stepGroupAsserts env caseTmp timeout isolated g =
-  if byteLength g.sgGlob == 0 then
+  if g.sgParallel then
+    do
+      par <- Thread.parallelism
+      let
+        k = if par < listLength g.sgSteps then par else listLength g.sgSteps
+      in if k <= 1 then
+        concatMapEff (stepAssertsV2 env caseTmp timeout isolated) g.sgSteps
+      else
+        do
+          parts <- Par.parMapEffWith k runParallelBranch (parallelBranchOf env caseTmp timeout isolated) (zip (rangeUp (listLength g.sgSteps) 0) g.sgSteps)
+          pure (concatLists parts)
+  else if byteLength g.sgGlob == 0 then
     concatMapEff (stepAssertsV2 env caseTmp timeout isolated) g.sgSteps
   else
     do

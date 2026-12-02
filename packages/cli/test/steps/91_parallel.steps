@@ -1,0 +1,10 @@
+# areas: toolchain
+# 91) steps `parallel:` 块：每个 run: 是一个独立分支，断言按分支收集。
+parallel:
+run: sh -c 'printf A'
+out-contains: A
+run: sh -c 'printf B'
+out-contains: B
+run: sh -c 'printf C'
+exit: 0
+end:
