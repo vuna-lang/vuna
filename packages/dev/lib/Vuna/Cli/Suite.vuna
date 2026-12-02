@@ -160,17 +160,23 @@ suiteRunShifted parsed suitePath k =
                   case suiteEngineOf parsed of
                     ErrC e => toolError (diagText e)
                     OkC engine =>
-                      let
-                        shard = fmap (shiftShard k) rawShard
-                      in do
-                        loaded <- parseSuiteFile suitePath
-                        case loaded of
-                          ErrC e => toolError (diagText e)
-                          OkC suite => runSuite (suiteOptsOf parsed jobs timeout worker shard suitePath engine) suite
+                      case suiteRepeatOf parsed of
+                        ErrC e => toolError (diagText e)
+                        OkC repeat =>
+                          case suiteSeedOf parsed of
+                            ErrC e => toolError (diagText e)
+                            OkC seed =>
+                              let
+                                shard = fmap (shiftShard k) rawShard
+                              in do
+                                loaded <- parseSuiteFile suitePath
+                                case loaded of
+                                  ErrC e => toolError (diagText e)
+                                  OkC suite => runSuite (suiteOptsOf parsed jobs timeout worker shard suitePath engine repeat seed) suite
 
 -- | 内部：把解析结果摊平成 suite 运行选项。
-suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (Int, Int) -> String -> String -> SuiteOpts
-suiteOptsOf parsed jobs timeout worker shard suitePath engine =
+suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (Int, Int) -> String -> String -> Int -> Int -> SuiteOpts
+suiteOptsOf parsed jobs timeout worker shard suitePath engine repeat seed =
   SuiteOpts
     suitePath
     jobs
@@ -200,6 +206,8 @@ suiteOptsOf parsed jobs timeout worker shard suitePath engine =
     (flagValues parsed "area")
     (flagSet parsed "inventory")
     engine
+    repeat
+    seed
 
 -- | 内部：`--engine legacy|next`（缺省 legacy）。
 suiteEngineOf : Parsed -> Check String
@@ -209,6 +217,26 @@ suiteEngineOf parsed =
     Just "legacy" => OkC "legacy"
     Just "next" => OkC "next"
     Just text => err "--engine requires `legacy` or `next`, got `${text}`"
+
+-- | 内部：`--repeat N`（缺省 1）：每个 case 重复 N 次，报告抖动。
+suiteRepeatOf : Parsed -> Check Int
+suiteRepeatOf parsed =
+  case flagValue parsed "repeat" of
+    Nothing => OkC 1
+    Just text =>
+      case parsePositiveInt text of
+        Nothing => err "--repeat requires a positive integer, got `${text}`"
+        Just n => OkC n
+
+-- | 内部：`--seed N`（缺省 0）：重复运行 / 属性采样的种子。
+suiteSeedOf : Parsed -> Check Int
+suiteSeedOf parsed =
+  case flagValue parsed "seed" of
+    Nothing => OkC 0
+    Just text =>
+      case parseNonNegInt text of
+        Nothing => err "--seed requires a non-negative integer, got `${text}`"
+        Just n => OkC n
 
 -- | 内部：suite 的 `--jobs`——缺省 0（未给出，用 `[suite].jobs`）；`auto` = -1（强制自动探测）。
 suiteJobsOf : Parsed -> Check Int
