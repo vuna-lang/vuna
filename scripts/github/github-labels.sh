@@ -2,7 +2,7 @@
 # 仓库标签同步与旧标签迁移。
 #
 # 用法:
-#   nix/tools/github-labels.sh [--sync] [--migrate] [--prune] [--dry-run]
+#   scripts/github/github-labels.sh [--sync] [--migrate] [--prune] [--dry-run]
 #                              [--repo OWNER/REPO] [--file PATH]
 #
 #   --sync     按 .github/labels.yml 创建/更新标签（默认）

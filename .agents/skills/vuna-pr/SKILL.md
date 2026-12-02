@@ -40,7 +40,7 @@ nix develop .#check -c vuna-dev checks run --group pr
 ## 2. 推送并创建 PR
 
 ```console
-nix/tools/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no-issue]
+scripts/github/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no-issue]
 ```
 
 - 标题默认取主提交的 Conventional Commits 标题，`--title` 覆盖；正文可以用全局技能
@@ -52,7 +52,7 @@ nix/tools/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no-issu
   写 token 时自动跳过，`--no-warm-cache` 可关闭。
 - 描述必须包含 `.github/pull_request_template.md` 的「跑过 / 没跑」、seed 与后端影响；
   有关联 issue 时写 `Closes #N` 或 `Refs #N`，PR-only 改动加 `no-issue` 标签。
-- 需要草稿时加 `--draft`；draft 不 arm 也不守候，ready 后用 `nix/tools/pr.sh wait <branch>`。
+- 需要草稿时加 `--draft`；draft 不 arm 也不守候，ready 后用 `scripts/github/pr.sh wait <branch>`。
 
 ## 3. 门禁：自动计划，不手工选组
 
@@ -66,7 +66,7 @@ units`，切片用例已被 shard 覆盖，作为合并队列的最终验证。�
 ```console
 nix run .#vuna-dev -- checks plan type:bug pkg:compiler   # 本地预览将跑哪些检查
 gh pr checks <n>                             # PR 自己的检查
-nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
+scripts/github/merge-queue.sh status              # 队列位置 / 状态 / ETA
 ```
 
 需要强制整组时再手动加标签：
@@ -89,7 +89,7 @@ nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
 git commit -am "fix(scope): ..."
 git fetch origin
 git rebase -i origin/main
-nix/tools/pr.sh warm          # 可选：先补 Cachix（docs/CI 改动通常是 cached，~1s）
+scripts/github/pr.sh warm          # 可选：先补 Cachix（docs/CI 改动通常是 cached，~1s）
 git push --force-with-lease
 ```
 
@@ -109,7 +109,7 @@ GitHub auto-merge；required checks 全绿后进入合并队列。队列在**最
 组合 head 上重跑 `pr / run` 与完整 `gates / run`，绿后自动 rebase 落 `main`。
 
 ```console
-nix/tools/merge-queue.sh status
+scripts/github/merge-queue.sh status
 gh pr view <n> --json autoMergeRequest,labels,isDraft
 ```
 
@@ -121,13 +121,13 @@ gh pr view <n> --json autoMergeRequest,labels,isDraft
 - 队列把 PR 移除时先看原因：冲突才 rebase；检查失败就修；超时重新 arm。
 - PR 全绿（`CLEAN`）却一直不进队列：GitHub 回归（[community#209348](https://github.com/orgs/community/discussions/209348)），
   已 arm 的 PR 在 checks 变绿后不会自动入队。`merge-queue-sweep.yml` 每 10 分钟补一次
-  enqueue；手动用 `nix/tools/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。
+  enqueue；手动用 `scripts/github/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。
   `autoMergeRequest.mergeMethod` 恒为 `SQUASH`（规则集队列下 GitHub 不接受显式方法），
   不是原因，不要靠 disable/enable 反复重 arm。
 - 不要手动 merge 绕过 required checks；手动 `gh pr merge <n> --rebase` 只用于 break-glass
   或用户明确要求。
-- 用 `nix/tools/merge-queue.sh dequeue <n>` 手动移出队列。
-- 要阻塞等结果时用 `nix/tools/pr.sh wait [<pr|branch>] [timeout] [interval]`
+- 用 `scripts/github/merge-queue.sh dequeue <n>` 手动移出队列。
+- 要阻塞等结果时用 `scripts/github/pr.sh wait [<pr|branch>] [timeout] [interval]`
   （省略目标 = 当前分支，`merge-queue.sh wait` 是同一个实现）：
   只读轮询（默认 10 秒），不 rebase、不改分支。它在**无法自行推进**的状态立即退出
   （冲突 2、检查失败 3、changes requested 4、被移出队列 5、draft 6、未 arm 7、
@@ -156,7 +156,7 @@ gh pr view <n> --json autoMergeRequest,labels,isDraft
 git fetch origin
 git switch -c feat/123-phase-1 origin/main     # 每个 phase 都从 origin/main 切
 # …开发、整理提交…
-nix/tools/pr.sh open --body-file <body>        # 在 phase worktree 内执行；默认守候到终态
+scripts/github/pr.sh open --body-file <body>        # 在 phase worktree 内执行；默认守候到终态
 ```
 
 ## 7. seed 轮换 PR
@@ -174,7 +174,7 @@ nix/tools/pr.sh open --body-file <body>        # 在 phase worktree 内执行；
 
 1. 先确认失败是 workflow / runner 问题，不是代码问题；
 2. 用管理员权限临时把 ruleset 的 `enforcement` 设为 `disabled` 或临时移除 required check；
-3. 修复后**立即**恢复 ruleset 并重跑 `nix/tools/github-branch-protection.sh`；
+3. 修复后**立即**恢复 ruleset 并重跑 `scripts/github/github-branch-protection.sh`；
 4. 在 PR 描述里记录临时变更与恢复时间。
 
 不要用 `--admin` 合并绕过检查作为常规手段。

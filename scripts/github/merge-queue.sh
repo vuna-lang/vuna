@@ -2,13 +2,13 @@
 # GitHub 合并队列的常用操作。gh CLI 没有查看 / 移出队列的子命令，这里统一走 GraphQL。
 #
 # 用法:
-#   nix/tools/merge-queue.sh status [branch]
-#   nix/tools/merge-queue.sh enqueue <pr> [--jump]
-#   nix/tools/merge-queue.sh dequeue <pr>
-#   nix/tools/merge-queue.sh wait [<pr|branch>] [timeout-seconds] [interval-seconds]
-#   nix/tools/merge-queue.sh arm <pr>
-#   nix/tools/merge-queue.sh disarm <pr>
-#   nix/tools/merge-queue.sh sweep [--dry-run] [<pr>...]
+#   scripts/github/merge-queue.sh status [branch]
+#   scripts/github/merge-queue.sh enqueue <pr> [--jump]
+#   scripts/github/merge-queue.sh dequeue <pr>
+#   scripts/github/merge-queue.sh wait [<pr|branch>] [timeout-seconds] [interval-seconds]
+#   scripts/github/merge-queue.sh arm <pr>
+#   scripts/github/merge-queue.sh disarm <pr>
+#   scripts/github/merge-queue.sh sweep [--dry-run] [<pr>...]
 #
 # 依赖：gh（已登录，且有 pull-requests: write）、jq。
 #
@@ -370,9 +370,9 @@ case "$cmd" in
       if [ "$armed" != "true" ] && [ "$in_queue" != "true" ]; then
         [ -z "$arm_deadline" ] && arm_deadline=$(( $(date +%s) + arm_grace ))
         if [ "$(date +%s)" -ge "$arm_deadline" ]; then
-          finish 7 "PR #$pr 未 arm 且不在队列：nix/tools/merge-queue.sh arm $pr"
+          finish 7 "PR #$pr 未 arm 且不在队列：scripts/github/merge-queue.sh arm $pr"
         fi
-        note "尚未 arm：${arm_grace}s 内未恢复则退出（nix/tools/merge-queue.sh arm $pr）"
+        note "尚未 arm：${arm_grace}s 内未恢复则退出（scripts/github/merge-queue.sh arm $pr）"
       else
         arm_deadline=""
       fi

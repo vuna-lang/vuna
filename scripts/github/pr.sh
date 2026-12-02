@@ -2,10 +2,10 @@
 # 开 PR 并守候到终态的统一入口。
 #
 # 用法:
-#   nix/tools/pr.sh open [选项]
-#   nix/tools/pr.sh warm [--check]
-#   nix/tools/pr.sh wait [<pr|branch>] [timeout] [interval]
-#   nix/tools/pr.sh status [branch]
+#   scripts/github/pr.sh open [选项]
+#   scripts/github/pr.sh warm [--check]
+#   scripts/github/pr.sh wait [<pr|branch>] [timeout] [interval]
+#   scripts/github/pr.sh status [branch]
 #
 # open 依次做：前置校验 -> 预热 Cachix（缺则补） -> push -> gh pr create -> arm -> 守候。
 # 守候默认阻塞到合并或需要人工处理的状态；交互时用 --no-wait。
@@ -23,7 +23,7 @@
 set -euo pipefail
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
-merge_queue="$ROOT/nix/tools/merge-queue.sh"
+merge_queue="$ROOT/scripts/github/merge-queue.sh"
 
 usage() {
   cat <<'EOF'
@@ -303,7 +303,7 @@ if [ "$dry_run" = true ]; then
   echo "  warm: $([ "$warm_cache_on" = true ] && echo '检查 .#prewarm，缺则 nix build + cachix push' || echo '跳过（--no-warm-cache）')"
   echo "  push: git push -u origin HEAD"
   echo "  create: gh pr create --base main --head $branch --title '<title>' --body-file <body>$([ "$draft" = true ] && echo ' --draft')"
-  echo "  arm: 非 draft 时 nix/tools/merge-queue.sh arm <pr>"
+  echo "  arm: 非 draft 时 scripts/github/merge-queue.sh arm <pr>"
   echo "  wait: $([ "$wait_mode" = true ] && echo "${wait_timeout}s" || echo '跳过')"
   exit 0
 fi

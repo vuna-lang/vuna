@@ -5,7 +5,7 @@
 # 不从 issue 复制——issue 的 area 描述问题面，PR 的门禁按改动面选。
 #
 # 用法:
-#   nix/tools/pr-triage.sh <owner/repo> <pr-number> <action> [merged]
+#   scripts/github/pr-triage.sh <owner/repo> <pr-number> <action> [merged]
 #
 # action 来自 pull_request_target 的事件；merged 是 closed 事件的布尔值。
 # 脚本幂等：重复运行不会重复加标签或评论。
@@ -26,8 +26,8 @@ action=${3:-edited}
 merged=${4:-false}
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
-labels_tool="$ROOT/nix/tools/pr-labels.sh"
-issue_tool="$ROOT/nix/tools/issue.sh"
+labels_tool="$ROOT/scripts/github/pr-labels.sh"
+issue_tool="$ROOT/scripts/github/issue.sh"
 
 command -v gh >/dev/null 2>&1 || { echo "pr-triage: 需要 gh" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "pr-triage: 需要 jq" >&2; exit 1; }

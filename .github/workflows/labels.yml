@@ -1,13 +1,13 @@
 name: labels
 
 # labels.yml 落地到 main 后同步仓库标签。脚本是幂等的，只创建/更新，不删除；
-# 需要清理未登记标签时手动运行 `nix/tools/github-labels.sh --prune`。
+# 需要清理未登记标签时手动运行 `scripts/github/github-labels.sh --prune`。
 on:
   push:
     branches: [main]
     paths:
       - .github/labels.yml
-      - nix/tools/github-labels.sh
+      - scripts/github/github-labels.sh
   workflow_dispatch:
 
 permissions:
@@ -24,4 +24,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          nix/tools/github-labels.sh --sync
+          scripts/github/github-labels.sh --sync

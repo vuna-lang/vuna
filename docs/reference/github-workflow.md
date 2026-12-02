@@ -38,11 +38,11 @@ GitHub 自带推进，不需要标签：
   In progress（只前进，不回退）。
 - epic 新建即 Todo；关闭时随关闭原因变 Done / Not planned。
 
-`gh` 还没有 status 的 flag 和 JSON 字段，读写用 `nix/tools/issue.sh`：
+`gh` 还没有 status 的 flag 和 JSON 字段，读写用 `scripts/github/issue.sh`：
 
 ```console
-nix/tools/issue.sh status <n> in-progress
-nix/tools/issue.sh show <n>
+scripts/github/issue.sh status <n> in-progress
+scripts/github/issue.sh show <n>
 gh issue list --search 'status:todo'        # 按状态筛选
 ```
 
@@ -64,12 +64,12 @@ Backlog。Agent 处理时：
    ```
 2. 在 issue 里讨论，补全背景、目标 / 非目标、方案、验收标准。
 3. 补齐元信息：`gh issue edit <n> --type Bug`（或 Feature / Chore / Refactor / Perf /
-   Docs / Test / Epic）、`pkg:*` / `area:*` 标签、`nix/tools/issue.sh priority <n> P1`，
+   Docs / Test / Epic）、`pkg:*` / `area:*` 标签、`scripts/github/issue.sh priority <n> P1`，
    按需加 milestone。
 4. 建立关系：`gh issue edit <n> --parent <epic>`、`--add-blocked-by <m>`、
-   `nix/tools/issue.sh relate <n> <m>`；来源链接写在正文。
+   `scripts/github/issue.sh relate <n> <m>`；来源链接写在正文。
 5. 移除 `needs-refinement`；未排期保持 Backlog，已排期 assign 或
-   `nix/tools/issue.sh status <n> todo`。
+   `scripts/github/issue.sh status <n> todo`。
 6. 确认重复：`gh issue close <n> --reason duplicate --duplicate-of <m>`。
 
 `needs-refinement` 表示“内容或元信息还没准备好”，不是优先级；等待用户回答时也可以同时加
@@ -100,7 +100,7 @@ issue 的 issue type 派生，`gates` 用它选检查；`type:*` 与 issue type 
 `P0` / `P1` / `P2` / `P3`：
 
 ```console
-nix/tools/issue.sh priority <n> P1              # 写入 High
+scripts/github/issue.sh priority <n> P1              # 写入 High
 gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].number'
 ```
 
@@ -108,7 +108,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 
 - sub-issue：`gh issue edit <child> --parent <epic>`；批量用 `--add-sub-issue`
 - blocked by / blocking：`gh issue edit <n> --add-blocked-by <m>`、`--add-blocking <m>`
-- relates to：`nix/tools/issue.sh relate <n> <m>`
+- relates to：`scripts/github/issue.sh relate <n> <m>`
 - duplicate：`gh issue close <n> --reason duplicate --duplicate-of <m>`
 
 ### pkg（工作区包归属）
@@ -156,7 +156,7 @@ area 切片（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 
 文档和注释引用 issue 统一写 `gh#N`；issue 正文的 `Legacy-Debt: Dxx` 只用于迁移追溯。
 
 标签定义在 [`.github/labels.yml`](../../.github/labels.yml)，由
-`nix/tools/github-labels.sh` 同步；旧标签用 `--migrate` 迁移。issue status、issue type 与
+`scripts/github/github-labels.sh` 同步；旧标签用 `--migrate` 迁移。issue status、issue type 与
 Priority 字段不在标签表里。
 
 ## PR 与 issue 联动
@@ -164,9 +164,9 @@ Priority 字段不在标签表里。
 issue 可选：PR-only 改动加 `no-issue` 标签即可；需要关联时在描述里写 `Closes #N` 或
 `Refs #N`（`gates / run` 检查）。文档里的 issue 引用写 `gh#N`，不写裸 `#N`。
 
-开 PR 用 `nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]`：它校验副
+开 PR 用 `scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]`：它校验副
 worktree / 线性历史 / WIP，push 后建 PR 并 arm auto-merge，默认守候到合并或需要人工
-处理的状态；`--no-wait` 只开到 PR。单独守候已有 PR 用 `nix/tools/pr.sh wait [<pr|branch>]`。
+处理的状态；`--no-wait` 只开到 PR。单独守候已有 PR 用 `scripts/github/pr.sh wait [<pr|branch>]`。
 
 `pr-triage` 在 PR 打开/更新时自动：
 
@@ -240,8 +240,8 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
 - `build` 是工具链的唯一构建者：`nix build .#prewarm` 建一次并推缓存；`ci.yml` 与
   `gates.yml` 的其余 job 都 `needs: build`，从 substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`build` 仍会建一次，各 job 按 `prewarm: true` 兜底。
-- 本地（维护者）：`nix/tools/pr.sh open` 在 push 前检查 `.#prewarm`，缺则本地构建并推缓存；
-  手动更新分支用 `nix/tools/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
+- 本地（维护者）：`scripts/github/pr.sh open` 在 push 前检查 `.#prewarm`，缺则本地构建并推缓存；
+  手动更新分支用 `scripts/github/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
 - **check 不再是派生**：门禁由 `vuna-dev checks run` 实跑脚本，缓存里只有工具链与包派生；
@@ -263,10 +263,10 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
 「已 arm、无 hold、`CLEAN`、不在队列」的 PR 补 enqueue；`automerge.yml` 只负责 arm / disarm。
 
 启用顺序：先合并 workflow 改动（`ci.yml` / `gates.yml` 的 `merge_group` 支持），再跑
-[nix/tools/github-branch-protection.sh](../../nix/tools/github-branch-protection.sh) 打开
+[scripts/github/github-branch-protection.sh](../../scripts/github/github-branch-protection.sh) 打开
 队列；反过来的话 required checks 在 `merge_group` 上还没有报告者。
 
-队列配置在 [nix/tools/github-branch-protection.sh](../../nix/tools/github-branch-protection.sh)
+队列配置在 [scripts/github/github-branch-protection.sh](../../scripts/github/github-branch-protection.sh)
 的 ruleset 里：
 
 - `merge_method: REBASE`，保持线性历史与独立提交；
@@ -289,10 +289,10 @@ arm、盯队列由 orchestrator 做**。作者已结束或 worktree 已 teardown
 队列状态用 helper 查看（`gh` CLI 没有队列子命令，底层是 GraphQL）：
 
 ```console
-nix/tools/pr.sh wait [<n|branch>] [timeout] [interval]
-nix/tools/merge-queue.sh status
-nix/tools/merge-queue.sh dequeue <n>
-nix/tools/merge-queue.sh sweep [--dry-run]
+scripts/github/pr.sh wait [<n|branch>] [timeout] [interval]
+scripts/github/merge-queue.sh status
+scripts/github/merge-queue.sh dequeue <n>
+scripts/github/merge-queue.sh sweep [--dry-run]
 ```
 
 `wait`（`pr.sh wait` 与 `merge-queue.sh wait` 是同一个实现，省略目标 = 当前分支）只读轮询
@@ -318,7 +318,7 @@ secret）：
 缺 `workflow` 权限时，包含 `.github/workflows/*` 改动的 PR 会合并不了；OAuth（`gho_`）会话
 token 不适合当长期 secret。
 
-`main` 的 ruleset 由 [nix/tools/github-branch-protection.sh](../../nix/tools/github-branch-protection.sh)
+`main` 的 ruleset 由 [scripts/github/github-branch-protection.sh](../../scripts/github/github-branch-protection.sh)
 管理，required checks 是 `pr / run` 与 `gates / run`。没有 bypass；break-glass 流程见
 CONTRIBUTING.md。
 
@@ -330,7 +330,7 @@ CONTRIBUTING.md。
 - 修复前先 `gh issue list --label main-red --state open`；
 - issue 已有 assignee 或状态 `In progress` 时让出，不要开第二个修复 PR；
 - 没有认领时评论 claim，再
-  `gh issue edit <n> --add-assignee @me` 与 `nix/tools/issue.sh status <n> in-progress`；
+  `gh issue edit <n> --add-assignee @me` 与 `scripts/github/issue.sh status <n> in-progress`；
 - 修复 PR 写 `Closes #<n>` 并加 `main-red` 标签；
 - [main-red-guard.yml](../../.github/workflows/main-red-guard.yml) 会把第二个引用同一
   issue 的 PR 加 `blocked` 并移出队列；换人时先在 issue 上 unassign；
@@ -346,11 +346,11 @@ gh issue list --label main-red --state open
 gh issue list --milestone "native 自举"
 gh issue list --label pkg:compiler --state all --search "elab in:title,body"
 gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].number'
-nix/tools/issue.sh show <n>
+scripts/github/issue.sh show <n>
 gh pr view <n> --json autoMergeRequest,labels,isDraft
 gh pr checks <n>
-nix/tools/pr.sh wait <n>
-nix/tools/merge-queue.sh status
+scripts/github/pr.sh wait <n>
+scripts/github/merge-queue.sh status
 ```
 
 ## 故障
@@ -362,14 +362,14 @@ nix/tools/merge-queue.sh status
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR
   不再自动入队。`merge-queue-sweep.yml` 会每 10 分钟补 enqueue；手动用
-  `nix/tools/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。`mergeMethod` 恒为
+  `scripts/github/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。`mergeMethod` 恒为
   `SQUASH` 是已知表现，不是原因。
 - 队列一直等 check：确认 `ci.yml` / `gates.yml` 有 `merge_group` 触发器，且 `gates / run`
   在组合 head 上有结论；检查 `merge_group.head_ref` 是否能解析出 PR 号。
 - PR 被移出队列：看 PR 时间线的原因；冲突才 rebase，检查失败就修，超时重新 arm。
 - PR 冲突：解冲突由创建该 PR 的作者在它的 worktree 里做，`push --force-with-lease` 与重新
   arm 由 orchestrator 做（见「合并队列」段）；作者不在时按 PR 描述与冲突文件清单接管。
-- `gh pr checks` 看不到队列：用 `nix/tools/merge-queue.sh status`；队列状态只在 GraphQL。
+- `gh pr checks` 看不到队列：用 `scripts/github/merge-queue.sh status`；队列状态只在 GraphQL。
 - auto-merge 没打开：确认 PR 非 draft、同仓库、没有 hold 标签；队列启用后不再需要
   `strict up-to-date`。
 - `main-red` issue 重复：确认 `main-red.yml` 已合入 main；guard 依赖同一个 issue 的
@@ -378,7 +378,7 @@ nix/tools/merge-queue.sh status
   从默认分支读取；修改必须先合入 main 才会对该 PR 生效。
 - `issue.sh status` 写不进去：确认 issue 未关闭（关闭的 issue 不能设 open 类状态）；
   status 是 public preview，仓库未开通时 REST 会忽略该字段。
-- 标签迁移失败：先跑 `nix/tools/github-labels.sh --sync`，再跑 `--migrate`；脚本只加新标签、
+- 标签迁移失败：先跑 `scripts/github/github-labels.sh --sync`，再跑 `--migrate`；脚本只加新标签、
   删旧标签，不直接重命名。
-- 没有 `pkg:*` / `area:*`：`nix/tools/pr-labels.sh` 对路径做映射；新增目录时同步补映射与
+- 没有 `pkg:*` / `area:*`：`scripts/github/pr-labels.sh` 对路径做映射；新增目录时同步补映射与
   `checks/registry.toml` 的 `[plan]`。

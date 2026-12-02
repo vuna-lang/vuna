@@ -46,8 +46,8 @@ areas = [
 
 # ---------------------------------------------------------------- PR 计划
 #
-# 按 type / area / pkg 标签选检查（原 `checks/pr-gates.nix`）。`vuna-dev checks plan`
-# 是唯一实现；`[meta].areas` 必须与 `[plan.areas]` 的键一致。
+# 按 type / area / pkg 标签选检查；`vuna-dev checks plan` 是唯一实现。
+# `[meta].areas` 必须与 `[plan.areas]` 的键一致。
 
 [plan]
 fallback = "repo"

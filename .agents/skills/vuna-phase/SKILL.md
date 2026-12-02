@@ -59,7 +59,7 @@ git -C <worktree-2> switch -c feat/123-phase-2 origin/main
 # 2) phase agent 返回 SHA：审 diff、git rebase -i 整理提交，确认验收命令
 # 3) 代码冻结：开 PR（base 是 main）、arm、守候
 git -C <worktree-1> push -u origin feat/123-phase-1
-nix/tools/pr.sh open --body-file <body>        # 在 phase-1 worktree 内执行；默认守候
+scripts/github/pr.sh open --body-file <body>        # 在 phase-1 worktree 内执行；默认守候
 
 # 4) 合并后收尾：主仓 pull --ff-only，再 teardown 该 phase 的 worktree
 ```
@@ -106,7 +106,7 @@ phase <N>：<一句话目标>
 只改：
 - <path/glob>
 - <path/glob>
-不要改：seed-ocaml/、.github/workflows/、nix/tools/、其他 worktree、其他 phase 的文件。
+不要改：seed-ocaml/、.github/workflows/、scripts/github/、nix/tools/、其他 worktree、其他 phase 的文件。
 
 ## 验收
 - nix run .#vuna -- fmt <改动路径>

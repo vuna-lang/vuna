@@ -9,7 +9,7 @@
 # 依赖：gh（已登录，且有仓库 admin 权限）、jq。
 #
 # 用法:
-#   nix/tools/github-branch-protection.sh [--dry-run] [--consolidate] [--no-repo-settings]
+#   scripts/github/github-branch-protection.sh [--dry-run] [--consolidate] [--no-repo-settings]
 #     [--no-merge-queue] [--repo OWNER/REPO] [--branch main]
 #     [--checks "pr / run,gates / run"] [--approvals N]
 #

@@ -26,7 +26,7 @@ gh issue list --state all --label pkg:compiler --search "<关键词>" --limit 20
 ```
 
 - 已有相同 issue：评论补充信息，不新建。
-- 已有相关 issue：用原生 relates-to（`nix/tools/issue.sh relate <n> <m>`），或挂到该 epic
+- 已有相关 issue：用原生 relates-to（`scripts/github/issue.sh relate <n> <m>`），或挂到该 epic
   的 sub-issue（`gh issue edit <n> --parent <epic>`），不要写正文关系行。
 - 确认没有对应 issue 才创建；正文写来源（PR / issue / commit / `file:line`）、影响面、
   建议方案与验收标准。
@@ -38,14 +38,14 @@ gh issue list --state all --label pkg:compiler --search "<关键词>" --limit 20
    - issue type：`gh issue edit <n> --type Bug|Feature|Chore|Refactor|Perf|Docs|Test|Epic`
    - `pkg:*`：涉及的 workspace 包，可多个
    - `area:*`：包内子系统，决定 PR 门禁
-   - 优先级：`nix/tools/issue.sh priority <n> P0..P3`（字段里显示 Urgent / High / Medium / Low）
+   - 优先级：`scripts/github/issue.sh priority <n> P0..P3`（字段里显示 Urgent / High / Medium / Low）
    - milestone：按需
 3. 建立关系（全部原生）：
    - Parent epic：`gh issue edit <n> --parent <epic>`
    - 阻塞：`gh issue edit <n> --add-blocked-by <m>`
-   - 相关：`nix/tools/issue.sh relate <n> <m>`
+   - 相关：`scripts/github/issue.sh relate <n> <m>`
 4. 移除 `needs-refinement`；未排期保持 Backlog，已排期 assign 或
-   `nix/tools/issue.sh status <n> todo`。
+   `scripts/github/issue.sh status <n> todo`。
 5. 等待用户回答时加 `needs-info`，回答后移除。
 
 精炼后的正文至少包含：
@@ -73,9 +73,9 @@ gh issue close <n> --reason duplicate --duplicate-of <m>
 - 只处理被 assign、被提及或用户明确交给你的 issue；不要自动扫全部 backlog。
 - **领取 = assign + In progress，两步都做完再开工**：
   `gh issue edit <n> --add-assignee @me`（Backlog → Todo），紧接着
-  `nix/tools/issue.sh status <n> in-progress`。只 assign 不改状态时，其他 agent 仍会在
+  `scripts/github/issue.sh status <n> in-progress`。只 assign 不改状态时，其他 agent 仍会在
   `status:todo` 里看到它并重复认领；状态更新是认领动作的一部分，不是开工后的可选步骤。
-- 领取后用 `nix/tools/issue.sh show <n>` 确认 `status=In progress`；不对就补一次。
+- 领取后用 `scripts/github/issue.sh show <n>` 确认 `status=In progress`；不对就补一次。
 - 分支命名：`<type>/<n>-<slug>`，例如 `fix/123-elab-zonk`。
 - 能用 GitHub 的关联分支时：
 
@@ -102,7 +102,7 @@ gh issue list --type Epic
 gh issue list --label needs-refinement --state open
 gh issue list --milestone "native 自举"
 gh issue list --label pkg:compiler --state all --search "elab in:title,body"
-nix/tools/issue.sh show <n>
+scripts/github/issue.sh show <n>
 gh issue view <n> --comments
 ```
 

@@ -6,12 +6,12 @@
 #   gh issue close <n> --reason duplicate --duplicate-of <m>
 #
 # 用法:
-#   nix/tools/issue.sh [--repo OWNER/REPO] show <n>
-#   nix/tools/issue.sh [--repo OWNER/REPO] status <n> <状态> [--duplicate-of <m>]
-#   nix/tools/issue.sh [--repo OWNER/REPO] priority <n> <级别>
-#   nix/tools/issue.sh [--repo OWNER/REPO] relate <n> <m>
-#   nix/tools/issue.sh [--repo OWNER/REPO] list [--state S] [--status S] [--type T] [--priority P]
-#   nix/tools/issue.sh [--repo OWNER/REPO] audit
+#   scripts/github/issue.sh [--repo OWNER/REPO] show <n>
+#   scripts/github/issue.sh [--repo OWNER/REPO] status <n> <状态> [--duplicate-of <m>]
+#   scripts/github/issue.sh [--repo OWNER/REPO] priority <n> <级别>
+#   scripts/github/issue.sh [--repo OWNER/REPO] relate <n> <m>
+#   scripts/github/issue.sh [--repo OWNER/REPO] list [--state S] [--status S] [--type T] [--priority P]
+#   scripts/github/issue.sh [--repo OWNER/REPO] audit
 #
 # 状态: backlog | todo | in-progress | in-review | done | not-planned | duplicate
 # 优先级: P0..P3 或 Urgent | High | Medium | Low（Priority 字段里显示为后者）
