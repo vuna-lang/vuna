@@ -1,5 +1,5 @@
 #!/bin/sh
-# `vuna dev obs serve --cdp` 的冒烟（suite e2e tier 用）。
+# `vuna-dev obs serve --cdp` 的冒烟（suite e2e tier 用）。
 #
 # 用法：sh test/corpus/obs-cdp/smoke.sh <path-to-vuna>
 #   可选环境：VUNA_BASE（vuna-base 目录，默认 <repo>/packages/base）、
@@ -31,6 +31,7 @@ set -u
   exit 2
 }
 VUNA=$1
+VUNA_DEV=${VUNA_DEV:-$(dirname "$VUNA")/vuna-dev}
 [ -x "$VUNA" ] || {
   echo "smoke: not an executable vuna: $VUNA" >&2
   exit 2
@@ -87,7 +88,7 @@ wait_ready() { # logfile timeout_ticks
 }
 
 spawn_serve() { # addr trace log -> 起 serve（成功时 srv_pid 是路由层 pid）
-  "$VUNA" dev obs serve --cdp "$1" "$2" >"$3" 2>"$3.err" &
+  "$VUNA_DEV" obs serve --cdp "$1" "$2" >"$3" 2>"$3.err" &
   srv_pid=$!
 }
 
@@ -206,7 +207,7 @@ else
 fi
 
 # 与 `convert --to cpuprofile` 同一构造点 ⇒ 逐字节一致。
-if "$VUNA" dev obs convert --to cpuprofile --out "$tmp/convert.json" "$trace" >/dev/null 2>&1 && [ -f "$tmp/cap-a/frame-4.json" ]; then
+if "$VUNA_DEV" obs convert --to cpuprofile --out "$tmp/convert.json" "$trace" >/dev/null 2>&1 && [ -f "$tmp/cap-a/frame-4.json" ]; then
   cmp -s "$tmp/convert.json" "$tmp/cap-a/frame-4.json" && ok "serve: profile == convert --to cpuprofile" \
     || no "serve: profile == convert --to cpuprofile"
 else
@@ -245,11 +246,11 @@ else
 fi
 
 # 4c 参数/前提错误 → 退出码 2。
-"$VUNA" dev obs serve >"$tmp/arg1.log" 2>&1
+"$VUNA_DEV" obs serve >"$tmp/arg1.log" 2>&1
 [ "$?" = "2" ] && ok "serve: missing --cdp exits 2" || no "serve: missing --cdp exits 2"
-"$VUNA" dev obs serve --cdp tcp:0.0.0.0:9229 "$trace" >"$tmp/arg2.log" 2>&1
+"$VUNA_DEV" obs serve --cdp tcp:0.0.0.0:9229 "$trace" >"$tmp/arg2.log" 2>&1
 [ "$?" = "2" ] && ok "serve: non-loopback ADDR exits 2" || no "serve: non-loopback ADDR exits 2"
-"$VUNA" dev obs serve --cdp "unix:$sock_missing" "$tmp/nope.jsonl" >"$tmp/arg3.log" 2>&1
+"$VUNA_DEV" obs serve --cdp "unix:$sock_missing" "$tmp/nope.jsonl" >"$tmp/arg3.log" 2>&1
 [ "$?" = "2" ] && ok "serve: missing TRACE exits 2" || no "serve: missing TRACE exits 2"
 
 # ---------------------------------------------------------------- 5) 原生 WS 端点（可选）

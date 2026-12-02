@@ -4,7 +4,7 @@
 #
 # 数据源：
 #   - 目录：`vuna errors list`（与 `gen-errors` 同源）
-#   - 夹具：packages/*/test/corpus/**/*.diag.json（`vuna dev suite ... --bless-diag` 生成）
+#   - 夹具：packages/*/test/corpus/**/*.diag.json（`vuna-dev suite ... --bless-diag` 生成）
 #   - lint 规则夹具：packages/cli/test/corpus/lint/*.out（LN_ 码在 lint 输出里逐条断言；
 #     本门禁只要求「每个码至少有一个夹具」，不限定载体）
 set -eu

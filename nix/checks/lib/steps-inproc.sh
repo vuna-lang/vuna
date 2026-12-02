@@ -32,8 +32,8 @@ awk -F'\t' '!/^#/ && NF > 0 { print $1 }' "$registry" | sort -u > "$tmp/register
 # 进程绑定组：第 4 列优先，缺省组名 = 文件名。拆文件共用组名 ⇒ 计数不变。
 awk -F'\t' '!/^#/ && NF > 0 { g = ($4 != "" ? $4 : $1); print g }' "$registry" | sort -u > "$tmp/groups.txt"
 
-# 实际仍 spawn `vuna` 的 steps 文件。
-grep -l '"$VUNA"' packages/*/test/steps/*.steps 2>/dev/null | sed 's|.*/||' | sort -u > "$tmp/found.txt" || true
+# 实际仍 spawn `vuna` / `vuna-dev` 的 steps 文件。
+grep -lE '"\$VUNA(_DEV)?"' packages/*/test/steps/*.steps 2>/dev/null | sed 's|.*/||' | sort -u > "$tmp/found.txt" || true
 
 unregistered=$(comm -23 "$tmp/found.txt" "$tmp/registered.txt" || true)
 if [ -n "$unregistered" ]; then

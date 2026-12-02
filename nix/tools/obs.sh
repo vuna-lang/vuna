@@ -16,12 +16,13 @@
 # 设计约束（规范 §8）：
 #   * 本脚本**不进** `nix flake check`：`perf record` 需要 `perf_event_paranoid` 权限，
 #     Nix 沙箱与 CI 常拒（`perf_event_open` denied）；
-#   * 不重写任何 vuna 逻辑：trace 生成靠运行时（`VUNA_OBS*`），换算靠 `vuna dev obs convert`，
+#   * 不重写任何 vuna 逻辑：trace 生成靠运行时（`VUNA_OBS*`），换算靠 `vuna-dev obs convert`，
 #     DWARF 靠 `ocamlopt -g` + `#line` 注入；
-#   * 输出路径一律显式打印，便于与 `vuna dev obs summarize` 串起来。
+#   * 输出路径一律显式打印，便于与 `vuna-dev obs summarize` 串起来。
 set -eu
 
 VUNA=${VUNA:-}
+VUNA_DEV=${VUNA_DEV:-}
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 1
 
@@ -34,6 +35,19 @@ find_vuna() {
     command -v vuna
   else
     echo "obs: cannot find vuna (build it with 'nix build .#vuna --out-link result')" >&2
+    exit 2
+  fi
+}
+
+find_vuna_dev() {
+  if [ -n "$VUNA_DEV" ]; then
+    printf '%s\n' "$VUNA_DEV"
+  elif [ -x "$here/result-dev/bin/vuna-dev" ]; then
+    printf '%s\n' "$here/result-dev/bin/vuna-dev"
+  elif command -v vuna-dev >/dev/null 2>&1; then
+    command -v vuna-dev
+  else
+    echo "obs: cannot find vuna-dev (build it with 'nix build .#vuna-dev --out-link result-dev')" >&2
     exit 2
   fi
 }
@@ -80,7 +94,7 @@ case "$mode" in
     ;;
 
   flame|speed|cpuprof)
-    bin=$(find_vuna)
+    bin=$(find_vuna_dev)
     [ "$#" -gt 0 ] || usage
     fmt=folded
     [ "$mode" = "speed" ] && fmt=speedscope

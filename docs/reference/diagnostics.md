@@ -85,7 +85,7 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 
 约定：符号语义稳定；一个码一种语义。**没有「诊断码只增不删」的约定**：vuna 未发布、
 无兼容义务，删改码允许（同步目录、`explain` 与夹具）。`vuna errors explain CODE` 与
-`vuna dev errors gen` 都从这些枚举条目读取（不维护第二份列表）。
+`vuna-dev errors gen` 都从这些枚举条目读取（不维护第二份列表）。
 
 每个域另有一个**闭合码枚举**（`TcCode` / `RnCode` / `PkgCode` / `LdCode` / `LexCode` /
 `PsCode` / `CgCode` / `IcCode` / `WarnCode`），`deriving (Show, Enumerate)`：构造子名就是

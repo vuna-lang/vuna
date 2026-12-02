@@ -1,4 +1,4 @@
--- | `vuna dev`：本仓库专用的开发/维护命令（suite、观测、错误码文档生成）。
+-- | `vuna-dev`：本仓库专用的开发/维护命令（suite、观测、错误码文档生成）。
 --
 -- 这些命令的输入是 vuna 自己的仓库布局与内部词汇（`test/suite.toml`、`VUNA_OBS` span、
 -- 错误码枚举），普通用户的项目里不成立，因此在帮助里单独成节；实现与命令表在独立包
@@ -29,7 +29,7 @@ import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
 import Base.Effect.Types as EffTypes
 
--- | `vuna dev <sub>` 的入口。
+-- | `vuna-dev <sub>` 的入口。
 export devArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nNet NetOp r => List String -> Eff r Int
 devArgs ("suite" :: more) = suiteArgs more
 devArgs ("obs" :: more) = runObs more
@@ -37,23 +37,23 @@ devArgs ("ir" :: "dump" :: more) = irDumpArgs more
 devArgs ("ir" :: "decode" :: more) = irDecodeArgs more
 devArgs ("macro" :: more) = macroArgs more
 devArgs ("errors" :: "gen" :: genArgs) = genErrorsArgs genArgs
-devArgs ["errors"] = usageErrorForIn DevSpec.commands ["dev", "errors"]
-devArgs ("errors" :: bad :: _) = unknownSubcommand ["dev", "errors"] bad ["gen"]
-devArgs [] = usageErrorForIn DevSpec.commands ["dev"]
-devArgs (bad :: _) = unknownSubcommand ["dev"] bad ["suite", "obs", "errors", "ir", "macro"]
+devArgs ["errors"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["errors"]
+devArgs ("errors" :: bad :: _) = unknownSubcommandAs "vuna-dev" ["errors"] bad ["gen"]
+devArgs [] = usageErrorForInAs "vuna-dev" DevSpec.commands []
+devArgs (bad :: _) = unknownSubcommandAs "vuna-dev" [] bad ["suite", "obs", "errors", "ir", "macro"]
 
--- | `vuna dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
+-- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
 irDumpArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 irDumpArgs rest = dumpGo Nothing Nothing [] [] rest
 
--- | `vuna dev ir decode FILE`：解码后端插件的 IR 载荷并打印（对齐 dump 与后端输入）。
+-- | `vuna-dev ir decode FILE`：解码后端插件的 IR 载荷并打印（对齐 dump 与后端输入）。
 irDecodeArgs : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
 irDecodeArgs (path :: _) =
   do
     text <- decodeIrFile path
     _ <- consolePrint (text ++ "\n")
     pure 0
-irDecodeArgs [] = usageErrorForIn DevSpec.commands ["dev", "ir", "decode"]
+irDecodeArgs [] = usageErrorForInAs "vuna-dev" DevSpec.commands ["ir", "decode"]
 
 dumpGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe String -> Maybe String -> List String -> List String -> List String -> Eff r Int
 dumpGo out after onlys dirs rest =
@@ -66,10 +66,10 @@ dumpGo out after onlys dirs rest =
       case reverse dirs of
         [dir] =>
           case (after, onlys) of
-            (Just _, _ :: _) => usageErrorForIn DevSpec.commands ["dev", "ir", "dump"]
+            (Just _, _ :: _) => usageErrorForInAs "vuna-dev" DevSpec.commands ["ir", "dump"]
             (Just a, []) => runDump out a [] dir
             (Nothing, names) => runDump out "raw" (reverse names) dir
-        _ => usageErrorForIn DevSpec.commands ["dev", "ir", "dump"]
+        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["ir", "dump"]
 
 runDump : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe String -> String -> List String -> String -> Eff r Int
 runDump out after onlys dir =
@@ -94,13 +94,13 @@ runDump out after onlys dir =
                     _ <- consolePrint (text ++ "\n")
                     pure 0
 
--- | 内部：`vuna dev errors gen [ROOT]`——ROOT 默认 `.`。
+-- | 内部：`vuna-dev errors gen [ROOT]`——ROOT 默认 `.`。
 genErrorsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 genErrorsArgs rest =
-  case parseCmdArgsIn DevSpec.commands ["dev", "errors", "gen"] rest of
+  case parseCmdArgsIn DevSpec.commands ["errors", "gen"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case parsed.positionals of
         [] => runGenErrors "."
         [root] => runGenErrors root
-        _ => usageErrorForIn DevSpec.commands ["dev", "errors", "gen"]
+        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["errors", "gen"]

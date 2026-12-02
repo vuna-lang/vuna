@@ -1,4 +1,4 @@
--- | `vuna dev obs symbols [--out FILE] [OUTDIR]`：从 split 产物抽符号表，把 OCaml 绑定名映射回
+-- | `vuna-dev obs symbols [--out FILE] [OUTDIR]`：从 split 产物抽符号表，把 OCaml 绑定名映射回
 -- `.vuna` 文件与行号。
 --
 -- 输入是 `vuna build --no-compile --out OUTDIR` / `vuna compile <pkg> OUTDIR` 的 split 产物
@@ -47,10 +47,10 @@ export record SymbolDef(..) where
 export symbolsSchemaVersion : String
 symbolsSchemaVersion = "vuna-symbols 1"
 
--- | `vuna dev obs symbols` 的入口：解析 `--out` 与可选 OUTDIR，写出或打印符号表。
+-- | `vuna-dev obs symbols` 的入口：解析 `--out` 与可选 OUTDIR，写出或打印符号表。
 export runObsSymbols : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 runObsSymbols args =
-  case parseCmdArgsIn DevSpec.commands ["dev", "obs", "symbols"] args of
+  case parseCmdArgsIn DevSpec.commands ["obs", "symbols"] args of
     ErrC e => symbolsFail 2 (diagText e)
     OkC parsed =>
       case outOf parsed of
@@ -59,7 +59,7 @@ runObsSymbols args =
           case parsed.positionals of
             [] => symbolsDir out ".output"
             [dir] => symbolsDir out dir
-            _ => symbolsFail 2 "usage: vuna dev obs symbols [--out FILE] [OUTDIR]"
+            _ => symbolsFail 2 "usage: vuna-dev obs symbols [--out FILE] [OUTDIR]"
 
 -- | 内部：`--out`（非空文件路径）。
 outOf : Parsed -> Check (Maybe String)

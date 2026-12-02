@@ -59,7 +59,7 @@ best_us() { # file -> `vuna.resolve.warn` µs（两次独立冷跑取最小）
       echo "resolve-chain-growth: no trace produced for $f" >&2
       exit 1
     }
-    "$VUNA" dev obs summarize --json "$trace" >"$cache/summary.json" 2>"$cache/summary.err" || {
+    "$VUNA_DEV" obs summarize --json "$trace" >"$cache/summary.json" 2>"$cache/summary.err" || {
       echo "resolve-chain-growth: obs summarize --json failed for $f" >&2
       cat "$cache/summary.err" >&2
       exit 1

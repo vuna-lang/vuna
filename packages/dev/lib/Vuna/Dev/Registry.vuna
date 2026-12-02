@@ -23,7 +23,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.Types as EffTypes
 
--- | 插件入口：读 argv，处理 describe / help，其余交给 `dev` 分派。
+-- | 独立入口：读 argv，处理 describe / help，其余交给 `devArgs` 分派。
 export runPlugin : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
 runPlugin =
   do
@@ -38,10 +38,11 @@ runArgs raw = runArgsClean raw
 runArgsClean : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
 runArgsClean args =
   case args of
-    ["--vuna-describe"] => printText (Describe.render "dev" commands)
+    ["--vuna-describe"] => printText (Describe.render "vuna-dev" commands)
     "--vuna-describe" :: file :: more => writeDescribe file
     _ =>
       case helpPathIn 3 commands args of
+        Just [] => printText (renderOverviewAs "vuna-dev" commands)
         Just path => printHelp path
         Nothing => dispatch args
 
@@ -49,7 +50,7 @@ runArgsClean args =
 writeDescribe : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
 writeDescribe file =
   do
-    _ <- fsWriteFileAtomic file (Describe.render "dev" commands)
+    _ <- fsWriteFileAtomic file (Describe.render "vuna-dev" commands)
     pure 0
 
 -- | 内部：打印某路径的帮助。
@@ -59,10 +60,9 @@ printHelp path =
     Just text => printText text
     Nothing => printText (unknownCommandText (join " " path))
 
--- | 内部：分派——`vuna dev` 之后的一切交给 `devArgs`。
+-- | 内部：分派——`vuna-dev` 的顶层命令交给 `devArgs`。
 dispatch : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
-dispatch ("dev" :: rest) = Vuna.Cli.Dev.devArgs rest
-dispatch args = printText (unknownCommandText (join " " args))
+dispatch args = Vuna.Cli.Dev.devArgs args
 
 -- | 内部：打印文本并返回 0。
 printText : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
@@ -75,8 +75,8 @@ printText text =
 unknownCommandText : String -> String
 unknownCommandText arg =
   case suggestOne (topLevelNamesOf commands) arg of
-    Just guess => "error: unknown command `${arg}`; did you mean `${guess}`?\nrun `vuna help`\n"
-    Nothing => "error: unknown command `${arg}`\nrun `vuna help`\n"
+    Just guess => "error: unknown command `${arg}`; did you mean `${guess}`?\nrun `vuna-dev help`\n"
+    Nothing => "error: unknown command `${arg}`\nrun `vuna-dev help`\n"
 
 -- | 内部：dev 命令都不是 delegated。
 noDelegated : Cmd -> String

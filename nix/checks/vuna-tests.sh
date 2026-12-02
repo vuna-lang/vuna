@@ -1,5 +1,5 @@
 #!/bin/sh
-# checks.vuna-tests：在沙箱里跑原生 suite（vuna dev suite）。
+# checks.vuna-tests：在沙箱里跑原生 suite（vuna-dev suite）。
 #
 # 由 nix/checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，
 # $VUNA / $VUNA_SEED 由 Nix 注入。章节脚本需要 VUNA_BASE / VUNA_OBS_PKG
@@ -8,10 +8,11 @@ set -eu
 
 OUT=${1:?usage: vuna-tests.sh OUT}
 : "${VUNA:?VUNA 未设置}"
+: "${VUNA_DEV:?VUNA_DEV 未设置}"
 : "${VUNA_SEED:?VUNA_SEED 未设置}"
 VUNA_BASE=$PWD/packages/base
 VUNA_OBS_PKG=$PWD/packages/obs
-export VUNA_BASE VUNA_OBS_PKG VUNA_SEED
+export VUNA_BASE VUNA_OBS_PKG VUNA_DEV VUNA_SEED
 
 # 沙箱内一个 check 用私有包状态：worker/case 共享同一根（父进程预热一次），
 # 但不写进源码树，也不依赖宿主 `~/.vuna`。
@@ -108,7 +109,7 @@ fi
 # family 掉出切片」变成 0 个 case 的全绿。`--list` 不编译、不执行 case。
 if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
   # shellcheck disable=SC2086
-  selected=$("$VUNA" dev suite --all --list $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $ENGINE_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+selected=$("$VUNA_DEV" suite --all --list $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $ENGINE_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
   if [ "$selected" -lt "$VUNA_TEST_MIN_CASES" ]; then
     echo "vuna-tests: only $selected case(s) selected, VUNA_TEST_MIN_CASES requires >= $VUNA_TEST_MIN_CASES" >&2
     exit 1
@@ -117,7 +118,7 @@ fi
 # `--all` 读 test/suite.toml 的 driver 清单；清单只维护这一份。
 rc=0
 # shellcheck disable=SC2086
-"$VUNA" dev suite --all --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $ENGINE_ARGS || rc=1
+"$VUNA_DEV" suite --all --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $ENGINE_ARGS || rc=1
 phase_t2=$(now_s)
 
 # 包内单测（`vuna test <pkg>`：顶层 test/*.vuna）；http/web 的行为面不在 suite corpus 里。

@@ -1,4 +1,4 @@
--- | `vuna dev macro FILE`：打印一个源文件的内置宏调用表（source map 的调用侧）。
+-- | `vuna-dev macro FILE`：打印一个源文件的内置宏调用表（source map 的调用侧）。
 module Vuna.Cli.Macro where
 
 -- 宏调用在语法层是树节点（`CstMacroKind`），展开生成的节点用 `Ast.synthNodeRef`
@@ -16,13 +16,13 @@ import Vuna.Compiler.Frontend.Parser
 import Vuna.Dev.Spec as DevSpec
 import Vuna.Json
 
--- | `vuna dev macro FILE [--json]`。
+-- | `vuna-dev macro FILE [--json]`。
 export macroArgs : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
 macroArgs rest =
   case rest of
     ["--json", path] => runMacro True path
     [path] => runMacro False path
-    _ => usageErrorForIn DevSpec.commands ["dev", "macro"]
+    _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["macro"]
 
 runMacro : Member nFs FsOp r, Member nConsole ConsoleOp r => Bool -> String -> Eff r Int
 runMacro json path =

@@ -101,7 +101,7 @@ one_us() { # file -> "lex syntax"（单次独立冷跑，span 折算成 CPU µs�
     echo "frontend-growth: no trace produced for $f" >&2
     exit 1
   }
-  "$VUNA" dev obs summarize --json "$trace" >"$cache/summary.json" 2>"$cache/summary.err" || {
+  "$VUNA_DEV" obs summarize --json "$trace" >"$cache/summary.json" 2>"$cache/summary.err" || {
     echo "frontend-growth: obs summarize --json failed for $f" >&2
     cat "$cache/summary.err" >&2
     exit 1

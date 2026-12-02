@@ -1,7 +1,7 @@
 # CLI：命令面、全局约定与退出码
 
 本文是 `vuna` 命令面的参考页：命令树、flag 词汇、帮助与建议、退出码、机器输出、
-插件发现，以及产品面与 `vuna dev` 的边界。命令面按「入口 / 协议 / 工具链」三层分布：
+插件发现，以及产品面与 `vuna-dev` 的边界。命令面按「入口 / 协议 / 工具链」三层分布：
 
 | 模块 | 所属 | 职责 |
 | --- | --- | --- |
@@ -43,7 +43,7 @@
 | --- | --- | --- |
 | `vuna-toolchain` | `toolchain` | run / test / fmt / lint / doc / search / map / api / goal / errors / deps / store / repl / lsp |
 | `vuna-compiler` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
-| `vuna-dev` | `dev` | 仓库专用的 `vuna dev …`（suite / obs / errors gen / ir dump）；独立包 `packages/dev`，默认随产品安装 |
+| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（suite / obs / errors gen / ir dump）；独立包 `packages/dev`，默认随产品安装 |
 | `vuna-target-native` | `target-native` | `--target native` 的后端：读 IR 编码、写 x86-64 汇编文件集 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
 | `vuna-web` | `web` | `vuna web build / check / version`（服务端目标 ocaml/native，不依赖后端插件） |
@@ -92,13 +92,13 @@ vuna version | -V | --version
 vuna help [<command>...]
 ```
 
-`vuna dev`（仓库专用，默认帮助只列一行入口）：
+`vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
-vuna dev suite [FILE]               原生 suite（test/suite.toml）
-vuna dev errors gen [ROOT]          错误码文档生成
-vuna dev macro FILE [--json]        内置宏调用表 / 展开合成 id
-vuna dev obs run|summarize|validate|convert|render|merge|symbols|serve
+vuna-dev suite [FILE]               原生 suite（test/suite.toml）
+vuna-dev errors gen [ROOT]          错误码文档生成
+vuna-dev macro FILE [--json]        内置宏调用表 / 展开合成 id
+vuna-dev obs run|summarize|validate|convert|render|merge|symbols|serve
 ```
 
 **为什么这样分组**：顶层只放「用户在自己项目上会跑的命令」。conformance suite 的
