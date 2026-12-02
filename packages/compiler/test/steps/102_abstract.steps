@@ -3,13 +3,13 @@ run: sh -c 'rm -rf "$TMPDIR/abs-pkg"; mkdir -p "$TMPDIR/abs-pkg/lib"; printf "%s
 run: sh -c 'printf "%s\n" "module D where" "" "export opaque N : Type" "N = Int" "" "own : N -> Int" "own x = x" > "$TMPDIR/abs-pkg/lib/D.vuna"'
 run: sh -c 'printf "%s\n" "module A where" "" "abstract T : Type" "T = Int" "" "bad : T -> Int" "bad x = x" > "$TMPDIR/abs-pkg/lib/A.vuna"'
 # opaque 定义包自身仍可展开。
-run: "$VUNA" check "$TMPDIR/abs-pkg/lib/D.vuna"
+cli: check "$TMPDIR/abs-pkg/lib/D.vuna"
 exit: 0
 # abstract 在自己的模块里已 seal：bad 不能再把 T 展成 Int。
-run: "$VUNA" check "$TMPDIR/abs-pkg/lib/A.vuna"
+cli: check "$TMPDIR/abs-pkg/lib/A.vuna"
 exit: 1
 out-contains: got A.T
 # 包 check 的增量路径也必须 seal abstract。
-run: "$VUNA" check "$TMPDIR/abs-pkg"
+cli: check "$TMPDIR/abs-pkg"
 exit: 1
 out-contains: got A.T
