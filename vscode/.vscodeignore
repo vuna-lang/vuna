@@ -12,3 +12,5 @@ pnpm-lock.yaml
 **/*.ts
 **/*.map
 *.vsix
+result/**
+result
