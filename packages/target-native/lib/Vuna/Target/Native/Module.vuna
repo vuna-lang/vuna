@@ -606,14 +606,17 @@ cafNamesOf mainName defs =
 
 -- | CAF 初始化顺序：按「体里可达的其它 CAF」拓扑排序，被依赖者在前。
 --   原始定义的 SCC 序只在定义表内部成立；特化克隆追加在表尾，可能引用同一轮
---   生成的克隆，按表顺序求值会读到还没写入的槽（0）。
-cafOrderOf : String -> List IrDef -> List String
+--   生成的克隆，按表顺序求值会读到还没写入的槽（0）。门禁见 `test/Caf.vuna`。
+export cafOrderOf : String -> List IrDef -> List String
 cafOrderOf mainName defs =
   let
     names = cafNamesOf mainName defs
+    nameSet = HashMap.ofNames names
     tbl = HashMap.fromList (map (\d => (irDefName d, d)) defs)
-    deps = map (\n => (n, cafDepsOf (cafBudget defs) tbl names n)) names
-  in cafOrderRounds (1 + cafCount deps) deps []
+    -- 预算只与定义表有关：按名字逐个重算会把整份体引用再扫 N 遍。
+    budget = cafBudget defs
+    deps = map (\n => (n, cafDepsOf budget tbl nameSet n)) names
+  in cafOrderRounds (1 + cafCount deps) deps [] (HashMap.fromList [])
 
 -- | 闭包预算：每个定义最多处理一次，每条体引用最多入队一次。
 cafBudget : List IrDef -> Int
@@ -625,10 +628,10 @@ cafCount [] = 0
 cafCount (_ :: rest) = 1 + cafCount rest
 
 -- | 一个 CAF 体里可达的其它 CAF（体引用闭包；`irDefDeps` 含已擦除引用，不跟）。
-cafDepsOf : Int -> HashMap String IrDef -> List String -> String -> List String
-cafDepsOf fuel tbl names name =
+cafDepsOf : Int -> HashMap String IrDef -> HashMap String Bool -> String -> List String
+cafDepsOf fuel tbl nameSet name =
   filter
-    (\m => m /= name && memName m names)
+    (\m => m /= name && HashMap.member m nameSet)
     (map firstOf (HashMap.toList (cafReach fuel tbl [name] (HashMap.fromList []))))
 
 cafReach : Int -> HashMap String IrDef -> List String -> HashMap String Bool -> HashMap String Bool
@@ -653,8 +656,9 @@ refsOfBody Nothing = []
 refsOfBody (Just b) = irGlobalsOf b
 
 -- | 每轮取依赖已放置的 CAF；整轮无进展（依赖成环）时按定义表顺序收尾。
-cafOrderRounds : Int -> List (String, List String) -> List String -> List String
-cafOrderRounds fuel deps placed =
+--   「已放置」用集合查，避免每个依赖都线性扫一遍已放置列表。
+cafOrderRounds : Int -> List (String, List String) -> List String -> HashMap String Bool -> List String
+cafOrderRounds fuel deps placed placedSet =
   if fuel <= 0 then
     append placed (map firstOf deps)
   else
@@ -662,15 +666,19 @@ cafOrderRounds fuel deps placed =
       [] => placed
       _ =>
         let
-          ready = filter (\p => depsPlaced (secondOf p) placed) deps
-          rest = filter (\p => not (depsPlaced (secondOf p) placed)) deps
+          ready = filter (\p => depsPlaced placedSet (secondOf p)) deps
+          rest = filter (\p => not (depsPlaced placedSet (secondOf p))) deps
         in case ready of
           [] => append placed (map firstOf deps)
-          _ => cafOrderRounds (fuel - 1) rest (append placed (map firstOf ready))
+          _ =>
+            let
+              readyNames = map firstOf ready
+              placedSet1 = foldl (\s, n => HashMap.insert n True s) placedSet readyNames
+            in cafOrderRounds (fuel - 1) rest (append placed readyNames) placedSet1
 
-depsPlaced : List String -> List String -> Bool
-depsPlaced [] _ = True
-depsPlaced (d :: rest) placed = memName d placed && depsPlaced rest placed
+depsPlaced : HashMap String Bool -> List String -> Bool
+depsPlaced _ [] = True
+depsPlaced placedSet (d :: rest) = HashMap.member d placedSet && depsPlaced placedSet rest
 
 -- | 把「顶层函数 / 运行时符号」求值成闭包对象：`[code][arity]`（无捕获）。
 --   无捕获闭包是只读静态对象，引用点只 `lea`，不分配堆。
@@ -1577,11 +1585,15 @@ genDivInto bud st pool a (DivIdiv c) =
 ipow2 : Int -> Int
 ipow2 k = if k <= 0 then 1 else 2 * ipow2 (k - 1)
 
--- | 标量求值失败后改试「先右后左」/ 溢出到栈的预算：每下沉一层子表达式消耗 1。
---   用尽后只按源码顺序求值、失败即回退通用路径。回溯次数因此被钉在 `3^预算` 倍以内，
---   不会随表达式深度指数增长（右深加法链曾在 `main` 上打出千万次重试）。
-scalarRetryBudget : Int
-scalarRetryBudget = 5
+-- | 标量求值失败后改试「先右后左」/ 溢出到栈的深度窗口：每下沉一层子表达式消耗 1。
+--   窗口之外只按源码顺序求值、失败即回退通用路径，回溯次数钉在 `3^窗口` 倍以内。
+scalarRetryDepth : Int
+scalarRetryDepth = 5
+
+-- | 标量下沉的最大深度。成功路径本来就被寄存器池限制；这个上限只用来终止**失败**的
+--   尝试——没有它时失败的尝试会沿左脊把整棵子树再走一遍，大 `main` 退化成二次。
+scalarDepthBudget : Int
+scalarDepthBudget = 24
 
 -- | 把纯标量表达式选进寄存器：只接受字面量、槽变量、标量 cast 与白名单 `IrRtApp`；
 --   返回结果寄存器、指令与回收后的寄存器池。其它形态返回 Nothing（整棵子树回退）。
@@ -1589,14 +1601,19 @@ scalarRetryBudget = 5
 -- `wrap` 表示这棵子树的结果要不要 63-bit wrap：根位置总是要；父算子是加减乘（mod 2^63）
 -- 或低位掩码时不要——两层 wrap 之间的中间值只影响高位，最后统一 wrap 一次即可。
 genScalarInto : FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarInto st pool ir = genScalarIntoW scalarRetryBudget True st pool ir
+genScalarInto st pool ir = genScalarIntoW scalarDepthBudget True st pool ir
 
+-- | 预算耗尽就停：否则失败的尝试会沿左脊一路下探（池在成功返回前不会缩小）。
 genScalarIntoW : Int -> Bool -> FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
-genScalarIntoW _ _ st pool (IrInt n) =
+genScalarIntoW fuel wrap st pool ir =
+  if fuel <= 0 then Nothing else genScalarIntoCore fuel wrap st pool ir
+
+genScalarIntoCore : Int -> Bool -> FGen -> List Reg -> Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarIntoCore _ _ st pool (IrInt n) =
   case pool of
     r :: rest => Just (r, [IMov (OpReg r) (OpImm n)], rest)
     [] => Nothing
-genScalarIntoW bud wrap st pool (IrVar b) =
+genScalarIntoCore bud wrap st pool (IrVar b) =
   case lookupBinder b st.fgSlots of
     Just slot =>
       case pool of
@@ -1611,36 +1628,36 @@ genScalarIntoW bud wrap st pool (IrVar b) =
           in Just (r, instrs, rest)
         [] => Nothing
     Nothing => Nothing
-genScalarIntoW bud wrap st pool (IrCast from to inner) =
+genScalarIntoCore bud wrap st pool (IrCast from to inner) =
   if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then
-    genScalarIntoW bud wrap st pool inner
+    genScalarIntoCore bud wrap st pool inner
   else
     Nothing
 -- 除以编译期常量：`d = 2^k` 用符号修正移位，其余走内联 `idiv`（都省掉一次调用与
 -- 实参槽往返）。除法的操作数必须已 wrap、结果天然在范围内。`d = 0` / `d = -1` 仍走
 -- `rt_div`（除零 trap 与 `min_int / -1` 语义）。
-genScalarIntoW bud wrap st pool (IrRtApp sym args) =
-  case sym of
-    RtC RtDiv =>
-      case args of
-        [a, IrInt d] =>
-          case divPlanOf d of
-            Just plan => genDivInto bud st pool a plan
-            Nothing => Nothing
-        _ => Nothing
-    _ =>
-      case scalarPlanOf sym of
-        Nothing => Nothing
-        Just plan =>
-          if length args /= irInlineArity (irRtSymText sym) then
-            Nothing
-          else
-            genScalarOpW bud wrap st pool (firstOf plan) args
+genScalarIntoCore bud wrap st pool (IrRtApp sym args) =
+  if length pool < length args then
+    Nothing
+  else
+    case sym of
+      -- 每个实参至少要占一个寄存器；池放不下就直接回退，别沿着左脊把整棵子树走一遍。
+      RtC RtDiv =>
+        case args of
+          [a, IrInt d] =>
+            case divPlanOf d of
+              Just plan => genDivInto bud st pool a plan
+              Nothing => Nothing
+          _ => Nothing
+      _ =>
+        case scalarPlanOf sym of
+          Nothing => Nothing
+          Just plan => if length args /= irInlineArity (irRtSymText sym) then Nothing else genScalarOpW bud wrap st pool (firstOf plan) args
 -- `if b then 1 else 0` 就是 b（0/1）；作为标量实参时直接取值的计划，父算子继续内联。
-genScalarIntoW bud wrap st pool (IrIf c t e) =
+genScalarIntoCore bud wrap st pool (IrIf c t e) =
   case boolSelectModeOf t e of
     Just mode =>
-      case genScalarIntoW bud wrap st pool c of
+      case genScalarIntoCore bud wrap st pool c of
         Just pa =>
           let
             r = firstOf pa
@@ -1648,7 +1665,7 @@ genScalarIntoW bud wrap st pool (IrIf c t e) =
             (r, append (firstOf (secondOf pa)) (boolSelectInstrs mode r), secondOf (secondOf pa))
         Nothing => Nothing
     Nothing => Nothing
-genScalarIntoW _ _ _ _ _ = Nothing
+genScalarIntoCore _ _ _ _ _ = Nothing
 
 genScalarOpW : Int -> Bool -> FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarOpW _ _ st pool (ScalarConst n) _ =
@@ -1788,10 +1805,11 @@ genScalarBinOrdered bud wrap st pool op a b =
   case genScalarBinLeftFirst bud wrap st pool op a b of
     Just p => Just p
     Nothing =>
-      if bud <= 0 then
+      if bud <= 0 || scalarDepthBudget - bud >= scalarRetryDepth || not (needsRax b) then
         Nothing
       else
         case genScalarBinRightFirst bud wrap st pool op a b of
+          -- 换序只在右侧真要占 rax、且在深度窗口内时才有收益；否则只是把同一棵大子树重扫一遍。
           Just p => Just p
           Nothing => genScalarBinSpill bud wrap st pool op a b
 
@@ -1923,7 +1941,7 @@ genInlineRt st (RtC RtDiv) args =
     [a, IrInt d] =>
       case divPlanOf d of
         Just plan =>
-          case genDivInto scalarRetryBudget st scalarRegs a plan of
+          case genDivInto scalarDepthBudget st scalarRegs a plan of
             Just p =>
               let
                 r = firstOf p
@@ -1940,7 +1958,7 @@ genInlineRt st sym args =
       if length args /= irInlineArity (irRtSymText sym) then
         Nothing
       else
-        case genScalarOpW scalarRetryBudget (not st.fgAllowDirty) st scalarRegs (firstOf plan) args of
+        case genScalarOpW scalarDepthBudget (not st.fgAllowDirty) st scalarRegs (firstOf plan) args of
           Nothing => Nothing
           Just p =>
             let
@@ -1953,10 +1971,10 @@ genInlineRt st sym args =
 --   饱和判据与标量计划一致（有符号 `>`）；Nat 值恒为非负 63-bit，两边都按有符号比较。
 natAddBranch : FGen -> List Ir -> Maybe (List Instr, FGen)
 natAddBranch st [a, b] =
-  case genScalarIntoW scalarRetryBudget True st (pickFirst scalarRegs (needsRax b)) a of
+  case genScalarIntoW scalarDepthBudget True st (pickFirst scalarRegs (needsRax b)) a of
     Nothing => Nothing
     Just pa =>
-      case genScalarIntoW scalarRetryBudget True st (secondOf (secondOf pa)) b of
+      case genScalarIntoW scalarDepthBudget True st (secondOf (secondOf pa)) b of
         Nothing => Nothing
         Just pb =>
           let
