@@ -29,8 +29,10 @@ repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   `Base.Effect.*` 实现 real 解释（子进程经捕获 helper 落到 `procOutDir`）；
   `runProjectWith` 接受解释器，`runProject` 是只装时钟的兼容入口。
   case 体行里另有 `TestActionOp`：适配层把进程内 action（check / interp / compile …）`scope`
-  成子计算后经 `runScoped` 交给它，子计算的其余效应由引擎之外的外层 handler 链解释
-  （`TestActionOp` 在运行时必须先于 `TestEnv` 安装，`handleScoped` 取栈顶帧的恒等 `ret`）。
+  成子计算后经 `runScoped` 交给它，子计算的其余效应由引擎之外的外层 handler 链解释。
+  `TestActionOp` 的 `ret` 是恒等，引擎用 `handleScopedDirect` 直接执行子计算（不嵌套
+  `Effect.Deep` handler），因此 scoped 里可以跑完整包加载 / 求值；`handleScoped` 仍用于
+  `ret` 会包装结果的 handler（如 `Exn.Try`）。
   调度：`Test.Schedule.lpt` 按耗时 LPT 分桶，`runPar` 用 `parMapEffWith` 每桶一个 worker、
   结果按全局下标稳定合并（`k <= 1` 顺序执行，worker 内不再嵌套并行）。
   `Test.Expect` 统一失败结构（path / expected / actual / diff / hint），soft 断言全收集、
@@ -55,9 +57,12 @@ export cases : List Case
 cases = [caseOf "smoke/eq" (check (expectEq "eq" "a" "a"))]
 ```
 
-`vuna test` 会为每个 typed 模块生成 wrapper 入口：用 `Test.Engine.runProjectWith
-Test.HostReal` 执行 `cases`，失败时打印 pretty 报告并 `exit 1`；`--list` 显示
-`Typed/<Name>.vuna`。模块要 import `Test.*` 时在包 manifest 里声明 test-only 依赖：
+`vuna test` 会为每个 typed 模块生成 wrapper 入口：用 `Test.Engine.runProjectMixed`
++ `Test.HostReal` 执行 `cases`（纯 `InProc` case 可并行，其余顺序），失败时打印 pretty
+报告并 `exit 1`；`--list` 显示 `Typed/<Name>.vuna`。需要跑编译器进程内路径（parser /
+elab / check / interp）时用 `runScoped (scope …)` 包住 `Eff [FsOp, EnvOp, ProcessOp]`
+的调用，示例见 `packages/compiler/test/Typed/Elab.vuna`。模块要 import `Test.*` 时在包
+manifest 里声明 test-only 依赖：
 
 ```toml
 [test-dependencies]

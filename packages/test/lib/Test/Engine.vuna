@@ -271,7 +271,7 @@ handleAction comp =
 
 -- | 内部：`RunAction` 在当前帧下运行子计算；其余效应由外层 handler 链解释。
 actionOpH : {b : Type} -> (i : Type) -> (o : TestActionOp i) -> (resIdx i o -> b) -> b
-actionOpH i (RunAction sub) k = k (MkScopedValue (handleScoped sub))
+actionOpH i (RunAction sub) k = k (MkScopedValue (handleScopedDirect sub))
 
 -- | 内部：handler 的正常返回：保留环境与 bundle，返回单元。
 bodyRet : {r : Row} -> Unit -> Env -> Bundle -> Eff r (Bundle, Unit)

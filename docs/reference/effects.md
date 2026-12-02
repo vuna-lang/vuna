@@ -241,7 +241,9 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
     `(key, name, ret, opH)` 压进 Domain 局部的 self 栈；它用同一 handler 重跑子计算。
     `Base.Effect.Core.Scoped a` 是 op 里的一等子计算值（行只在 `scope` 处检查一次，之后擦除），
     handler 用 `handleScoped` 运行它（`handleSelf` 是 `handleScoped ∘ scope` 的便捷形式）。
-    三端同语义（OCaml/WASM/Native）。
+    `ret` 是恒等的 handler（动作适配层）用 `handleScopedDirect`：直接执行 thunk，不重装
+    handler、不应用 `ret`，避免在 handler clause 内再嵌套一层 `Effect.Deep`；子计算发出的
+    其它效应仍由外层 handler 链解释。三端同语义（OCaml/WASM/Native）。
 - cleanup 机制：`prim_cleanupPush` / `prim_cleanupPop`（隐藏）登记/
   弹出每纤程 cleanup 栈（`dtp_cleanup_*`）；`Base.Effect.Core.bracket`/`finally` 用它保证
   非 `Exn` abort 也跑 release（细节见 [effects-layers.md](effects-layers.md)）。
