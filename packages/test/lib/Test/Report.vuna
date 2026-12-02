@@ -84,12 +84,17 @@ export renderPretty : List CaseResult -> String
 renderPretty results =
   join "\n" (append (map renderDetail results) [renderSummary (summarize results)])
 
--- | 内部：一行结果加上失败断言细节。
+-- | 只渲染逐条结果与失败细节（不含汇总；调用方自己打印汇总 / JSON）。
+export renderCases : List CaseResult -> String
+renderCases results = join "\n" (map renderDetail results)
+
+-- | 内部：一行结果加上全部失败断言细节（timeout / exit 等都在里面）。
 renderDetail : CaseResult -> String
 renderDetail r =
-  case firstFailure (resultBundleOf r) of
-    Nothing => renderLine r
-    Just e => "${renderLine r}\n    ${expectationNameOf e}: ${expectationDetailOf e}"
+  case failuresOf (resultBundleOf r).bundleExpectations of
+    [] => renderLine r
+    fails =>
+      "${renderLine r}${join "" (map (\e => "\n    ${expectationNameOf e}: ${expectationDetailOf e}") fails)}"
 
 -- | JSONL：一行一个结果对象。
 export renderJsonl : List CaseResult -> String
