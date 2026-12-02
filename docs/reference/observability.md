@@ -105,7 +105,8 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `vuna.elab.main.show`（`main` 展示函数合成）、`vuna.elab.usage`（用量检查）、
   `vuna.codegen.check`（lowering + 装配校验；整包检查与增量收尾的
   `dtCheckScoped` 各一处）、`vuna.parse.lex`（一次全文词法）、`vuna.parse.syntax`（token 流
-  → AST 的语法分析）、`vuna.parse.cst`（无损 CST 组装，工具侧调用）、`vuna.cache.lookup` / `vuna.cache.write`
+  → AST 的语法分析）、`vuna.parse.header`（模块头 + import 区的 header-only 解析；词法按
+  预算早停、含翻倍重试）、`vuna.parse.cst`（无损 CST 组装，工具侧调用）、`vuna.cache.lookup` / `vuna.cache.write`
   （对象库读写；`obsSpanEff` 的 begin/end token 对）、`vuna.term`（终止性整段）、
   `vuna.term.sct`（每个走 SCT 兜底的 SCC 一次）；
   `vuna.resolve.reorder` / `.expand` / `.entry` / `.ns` / `.module` / `.warn`
@@ -120,7 +121,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 - `ph:"X"` + `args.def`（level ≥ 3）：`vuna.elab.term.core`（逐表达式节点，`args.def` 是
   形态名 `EVar` / `EApp` / …）；一次 check 是 3.4×10^5 级，放 level 2 会把 trace 撑大一个量级；
 - `ph:"i"` 阶段标记（`Eff` 边界，零宽度）：`vuna.load`、`vuna.resolve`、`vuna.iface.compute`、
-  `vuna.iface.write`、`vuna.codegen.split`；
+  `vuna.iface.dep-build`、`vuna.iface.write`、`vuna.codegen.split`；
 - `ph:"C"` 计数：`vuna.counter.cache.hit`（接口对象 / 地址表 / check 结果命中）、
   `vuna.counter.cache.miss`（未命中）、`vuna.counter.cache.write`（check 结果落盘）；
   精化规模：`vuna.counter.meta.solve`（元变量求解）、`vuna.counter.meta.zonk`（`zonkTerm`）；
