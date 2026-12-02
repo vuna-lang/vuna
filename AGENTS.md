@@ -82,6 +82,11 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    在 import 时强制（越层报 `LD_LayerViolation`，语义见
    [packages.md](docs/reference/packages.md)「层约束」）；`checks.ir-boundary` 只保留
    「必须 import 某模块」的正向断言与 IR 形状断言。
+9. **闭合集合用闭合类型**：符号集 / 码集 / 规则集这类**闭合清单**必须是 enum（需要遍历时
+   `deriving (Enumerate)`），消费点按构造子穷尽匹配；名字文本只作为显式 ABI / 展示映射保留在
+   该 enum 旁边。禁止用「字符串键 + 手写清单 + check 期一致性门禁」维持集合完整：新增成员
+   漏接必须**编译失败**。跨包共享的集合放在能同时被上下游引用的最低层（`compiler-base`），
+   上层用派生类型 / 重导出组合。
 
 ## 纪律红线
 
