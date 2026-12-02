@@ -36,13 +36,8 @@ import Vuna.Compiler.Elab.Termination.Measure
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.Prelude
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Lowering.Entry
-import Vuna.Target.Ocaml.Assembly
 import Vuna.Compiler.Lowering.Program
 import Vuna.Target.Ocaml.Decl
-import Vuna.Ir.Model
-import Vuna.Ir.Analysis
-import Vuna.Ir.Runtime
 import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Driver.Owner
 import Vuna.Compiler.Driver.Iface
@@ -903,7 +898,7 @@ dtCheckOursParts ctx resolved deps ifaces =
           -- codegen 的 check（擦除/名字/构造子护栏）需要依赖包的 datas（构造子与标签信息）；
           -- 只生成本包 defs（依赖包 body 不重精化、不重新生成）。
           allDatas = append (concatMap cachedDatas deps) (dtProgDatas prog)
-        in Vuna.Compiler.Base.Common.bind (checkDtProgramOf allDatas (dtProgDefs prog) (dtProgGlobals prog)) (
+        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf allDatas (dtProgDefs prog) (dtProgGlobals prog))) (
             \_ =>
               let
                 warns = append loaderWarns (dtProgWarnings prog)
@@ -1090,9 +1085,9 @@ dtGoalsIncrementalCore ctx resolved depIfaces cleanIfaces cache =
     (\s => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabGoalsWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\gs => OkC (gs, s.dsNext)))
 
 -- 增量路径的整包组装：产物照常组装（写 iface 需要 per-module 的 cp/parts），但
--- codegen 检查只跑**本次新精化**的 datas/defs（`dtCheckScoped`）——干净模块在它们
--- 自己的接口写回时就跑过整包检查，依赖包同理。整包 `checkDtProgramOf` 会把这 65 个
--- 模块再检查一遍（编辑一个模块后 1.4s 里的大头），对增量路径是纯重复。
+-- codegen 检查只跑**本次新精化**的 defs（`dtCheckScoped`）——干净模块在它们自己的接口
+-- 写回时就跑过整包检查，依赖包同理。整包 `checkDtProgramOf` 会把依赖与干净模块再检查
+-- 一遍，对增量路径是重复。
 -- 观测：整段的阶段 span 由 `dtCheckScoped` 内的 `vuna.codegen.check` 提供（组装本身
 -- 只是列表 append，不单独计时）——这里再包一层同名 span 只会让 summarize 把同一阶段
 -- 算两遍（嵌套同名的 count / total 都翻倍）。
@@ -1118,7 +1113,7 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
   in Vuna.Compiler.Base.Common.bind
-    (dtCheckScoped allDatas (dtProgDatas prog) (dtProgDefs prog) (dtProgGlobals prog))
+    (dtCheckScoped allDatas (dtProgDefs prog) (dtProgGlobals prog))
     (\_ => OkC (Just checked, next))
 
 -- 工具链诊断：只对本次新精化的 datas/defs 跑检查链（组装省掉），返回无 CheckedPackage。
@@ -1129,23 +1124,20 @@ dtFinishScoped depCps cleanCps prog cache =
       append
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
-    newDatas = dtProgDatas prog
     newDefs = dtProgDefs prog
   in Vuna.Compiler.Base.Common.bind
-    (dtCheckScoped allDatas newDatas newDefs (dtProgGlobals prog))
+    (dtCheckScoped allDatas newDefs (dtProgGlobals prog))
     (\_ => OkC (Nothing, cache))
 
 -- `codegen` 检查的收窄版：`allDatas` 是渲染/构造子表的完整视图（依赖 + 干净 + 本次），
--- `unitDatas` 只生成本次精化模块的类型声明；检查链（名字护栏 / 擦除 / SCC / 生成）只跑
--- `defs`。每个 def 的检查只看自身项与全部数据族，因此对本文件的诊断语义与整包检查一致。
+-- 检查链（名字护栏 / 擦除 / 分组护栏 / List 桥接）只跑 `defs`。每个 def 的检查只看自身项
+-- 与全部数据族，因此对本文件的诊断语义与整包检查一致；check 不消费 IR，不装配 unit / entry。
 -- 观测：这是增量路径上唯一没被 `vuna.elab` / `vuna.codegen.check` 覆盖的检查段（`log!`
 -- 文本行在调用方），整段包进 `vuna.codegen.check`；两个调用点（`dtFinishPackageScoped` /
 -- `dtFinishScoped`）因此各得一个 span，不重复包。
-dtCheckScoped : List DtData -> List DtData -> List DtDef -> List (String, Term) -> Check Int
-dtCheckScoped allDatas unitDatas defs globals =
-  Vuna.Compiler.Base.Common.bind
-    (mkLwEnv allDatas defs globals "")
-    (\env => obsCheck "vuna.codegen.check" (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.codegen.lower" (\_ => lowerUnitOf env (map dtDefName defs) (map dtDataName unitDatas))) (\unitIr => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.codegen.gen" (\_ => checkUnitParts (lwEnvShared env) unitIr)) (\_ => OkC 0))))
+dtCheckScoped : List DtData -> List DtDef -> List (String, Term) -> Check Int
+dtCheckScoped allDatas defs globals =
+  obsCheck "vuna.codegen.check" (\_ => checkProgramCodegenOf allDatas defs globals)
 
 -- 单文件（LSP buffer / REPL 所在模块）的增量精化。
 --   1. 依赖包模块与**干净的同包模块**以「预置模块」进 Loader（零 parse/resolve）；
@@ -1614,10 +1606,8 @@ dtCheckLibraryRecovering ctx names =
           OkC resolved => elabProgramErrors ((dtProjectDecls (secondOf resolved)))
       )
 
--- `vuna check` 的整包 codegen 检查：Lowering（擦除 / 表示决策 / SCC）+ 装配（丢弃文本），
--- 保证「能 check 就能 build」。main 的存在与返回类型只在生成入口要求（库模块也能 check）。
+-- `vuna check` 的整包 codegen 检查：程序级检查 + 分组护栏 + List 桥接判据，不装配
+-- `IrUnit` / `IrEntry`（check 不消费 IR）。main 的存在与返回类型只在生成入口要求
+-- （库模块也能 check）。
 checkDtProgramOf : List DtData -> List DtDef -> List (String, Term) -> Check Int
-checkDtProgramOf datas defs globals =
-  Vuna.Compiler.Base.Common.bind
-    (obsCheck "vuna.codegen.lower" (\_ => lowerProgramOf datas defs globals))
-    (\programIr => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.codegen.gen" (\_ => checkUnitParts (irProgSharedOf programIr) (irProgUnitOf programIr))) (\_ => OkC 0))
+checkDtProgramOf datas defs globals = checkProgramCodegenOf datas defs globals

@@ -196,7 +196,7 @@ Track A 第一步（Core → IR → OCaml）之后这些不变量分两层：**�
 | Core | `Core.Eval.eval` / `force` / `normalize` / `quote`；`Core.Conv.conv` / `solveMeta` |
 | Elab | `Elab.Driver.elabProgramFull` / `goalsOfProgram`；`Elab.Term.inferE` / `checkE`；`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
 | IR | `Lowering.Program.lowerTerm` / `lowerUnitOf` / `lowerProgramOf`；`Ir.Model`（数据）/ `Ir.Analysis`（SCC）/ `Ir.Validate`（校验） |
-| 后端 | `Lowering.Program.checkProgramOf`（程序级检查）；`Target.Ocaml.Assembly.genUnitParts` / `checkUnitParts`；`Target.Ocaml.Term.genIr` / `genEntryHook`；`Driver.SplitGen.generateDtSplitProgram`；`Lowering.Checks.*`；`Driver.Target.compileBackend`（native / wasm） |
+| 后端 | `Lowering.Program.checkProgramOf`（程序级检查）/ `checkProgramCodegenOf`（check 路径）；`Target.Ocaml.Assembly.genUnitParts`；`Target.Ocaml.Term.genIr` / `genEntryHook`；`Driver.SplitGen.generateDtSplitProgram`；`Lowering.Checks.*`；`Driver.Target.compileBackend`（native / wasm） |
 
 数据流与改动定位见 [architecture.md](../architecture.md)；测试标签见
 [testing.md](testing.md)。

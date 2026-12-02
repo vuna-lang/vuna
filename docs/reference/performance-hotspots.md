@@ -267,14 +267,15 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 | `vuna.elab.prepare` | 0.008 s | 0.3% | record 降级（`deriving` 展开 <1 ms） |
 | `vuna.elab.defined` | 0.007 s | 0.3% | 定义齐备性检查 |
 | `vuna.elab.dictfix` | ~0 | — | `resolveDictGoalsFix`：收尾时 pending 已空 |
-| `vuna.codegen.check` | 0.91 s | — | `.lower` 0.91 s（`.unit` 0.55 s）；`.gen` <1 ms |
+| `vuna.codegen.check` | ~0.4 s | — | 只有 `.env` + `.prepare`（不 lowering / 不装配）；数值为另一轮冷跑（6 个包） |
 | `vuna.parse.lex` / `.syntax` | 0.26 / 0.17 s | — | 512 / 512 次 |
 
-codegen 检查的分段（同一次冷跑、互不重叠的独占值）：逐定义 lowering `lowerDefs` **351 ms**
-（其中 `lowerDefBodyTerm` 307 ms / 412 MB）、`validateProgram` **210 ms**（`checkBinderTys`
-160 ms）、SCC 分组 **151 ms** / 229 MB、`prepareProgram` 88 ms / 177 MB、`makeLwEnv` 48 ms、
-`tyDeclsOf` <10 ms。check 路径不再跑 `validateProgram`（那份 IR 只用于自检、随即丢弃）；程序级校验只在
-后端插件路径（`lowerProgramCheckedOf`）与单单元 build（`lowerUnitCheckedFrom`）执行。
+build 的整程序 lowering 分段（`lowerProgramOf`；整跑、互不重叠的独占值）：逐定义 lowering
+`lowerDefs` **351 ms**（其中 `lowerDefBodyTerm` 307 ms / 412 MB）、`validateProgram` **210 ms**
+（`checkBinderTys` 160 ms）、SCC 分组 **151 ms** / 229 MB、`prepareProgram` 88 ms / 177 MB、
+`makeLwEnv` 48 ms、`tyDeclsOf` <10 ms。check 路径不装配 IR（gh#80），只跑 `prepareProgram`
+一次；`validateProgram` 只在后端插件路径（`lowerProgramCheckedOf`）与单单元 build
+（`lowerUnitCheckedFrom`）执行。
 
 同一口径的计数（`VUNA_OBS=2` 出 10^5 级、`VUNA_OBS=3` 出 `eval`）：
 
@@ -300,12 +301,12 @@ pending 队列规模分桶（`elab.dict.pending.b*`，走 `VUNA_LOG=debug` 的 `
 `lookupExport` 的线性扫描）、`Elab.Types.ecTriedAt` 的约束尝试记录、以及
 `Elab.Meta.dtCtorLookup`；`Core.Eval.quote` 与 `List` 的 `unpack` 次之。
 
-据此落地的两条改动：
+据此落地的改动：
 - 局部 binder 的引用不再走运算符特化链（`+` / `==` / `Base.Class.Num.*` 只可能是全局名）：
   `EVar` 自用时间 4.6 s → 3.6 s；
-- check 路径用 `Target.Ocaml.Assembly.checkUnitParts` 只校验「运行时定义有体」，不拼产物文本
-  （文本生成是纯渲染，`Target.Ocaml.Term` 唯一的 `ErrC` 已保留）：`codegen.check` 1.7 s → 1.4 s；
-  当前冷 `check packages/compiler` 的 `vuna.codegen.check` 约 0.91 s，其中 `.gen` 已 <1 ms。
+- check 路径只跑程序级检查 + 名字级分组护栏 / List 桥接判据
+  （`Lowering.Program.checkProgramCodegenOf`），不 lowering、不装配 unit / entry（gh#80）；
+  当前冷 `check packages/compiler` 的 `vuna.codegen.check` 约 0.42 s（`.env` + `.prepare`）。
 - `isDataOrRecordCtorTarget` 先按 canonical 的「数据前缀」筛族、再比构造子短名（不再为每个
   构造子拼一次 `${mname}.${dname}.${cname}`）；`ConstraintStore.csTried` 从关联表改成
   `HashMap Int Int`（否则尝试记录变长后每次 `ecTriedAt` 线性扫描）。
@@ -416,6 +417,8 @@ import 调 `exportIndexOfModule` → `resolvedName` → `resolveModuleName` → 
 ### 2.4 native 后端与 OCaml 后端的阶段对照
 
 同一份编译器源码、同一个输入（`check packages/compiler`，空 store），两个后端各建一遍。
+（读数取自 gh#80 之前；当前 check 的 codegen 段只有 `.env` + `.prepare`，`.lower` / `.unit`
+只出现在 build / `vuna-dev ir` 路径。）
 native 侧的读数靠一条**临时**的时间线拿到：native 的 obs 原语按 [observability.md](observability.md)
 O12 是 no-op 桩，本地把它接成「span 开始/结束各读一次时钟、把 `name dur` 打到 stderr」，
 跑 `VUNA_OBS=1` 之后按名字聚合；OCaml 侧直接用它内建的 trace（`VUNA_OBS_FILE`）。探针本身

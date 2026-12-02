@@ -118,7 +118,7 @@ dumpReprCps program =
     Ok switched => OkC (nReprReport "cps" unit.irUnitTyDecls switched)
 
 -- | OCaml 后端视图：类型声明 + 每个顶层的 `name = <渲染后的 OTerm>`。
--- 名字编码与前缀是完整的（`v_` / `C_` / `f_`），check 路径的 `noQual` 因此不写跨单元限定。
+-- 名字编码与前缀是完整的（`v_` / `C_` / `f_`），整程序 dump 的 `noQual` 因此不写跨单元限定。
 dumpOcaml : IrProgram -> Check String
 dumpOcaml program =
   let

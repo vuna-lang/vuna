@@ -302,7 +302,6 @@ baseVunaEventVocabulary =
     "vuna.iface.write",
     "vuna.codegen.check",
     "vuna.codegen.lower",
-    "vuna.codegen.gen",
     "vuna.codegen.env",
     "vuna.codegen.prepare",
     "vuna.codegen.unit",
