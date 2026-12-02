@@ -21,6 +21,7 @@ let
     vuna-compiler-ocaml
     vuna-compiler-native-with-native
     vuna-web-cli
+    vuna-lib-compiler
     ;
 
   repo = /. + srcRootStr;
@@ -165,12 +166,16 @@ let
       '';
 
   # 需要 vuna 二进制的 check：默认注入 CLI + 插件目录（`VUNA_EXEC_PATH`），其余环境按需追加。
+  # `pkgState` 给需要在沙箱里预热的 check 用：列出的库包派生（含自身依赖闭包）的 `store/`
+  # 由脚本拷进私有 `VUNA_PKG_STATE`，接口按地址命中，不必现场重跑 `vuna check`。
+  # 默认空 = 现状；只有显式传的 check 会拿到 `VUNA_PKG_STATE_SEED`（派生输入不因它变化）。
   vunaCheck =
     {
       name,
       srcs,
       script,
       env ? { },
+      pkgState ? [ ],
       nativeBuildInputs ? [ ],
     }:
     mkCheck {
@@ -185,6 +190,9 @@ let
         VUNA_EXEC_PATH = automation.execPath;
         # 自动化没有产品捆绑包的 `<exe>/../share/vuna/wasm-host` 布局：显式给宿主路径。
         VUNA_WASM_RUNNER = "${at "wasm-host/run.mjs"}";
+      }
+      // lib.optionalAttrs (pkgState != [ ]) {
+        VUNA_PKG_STATE_SEED = lib.concatMapStringsSep ":" (p: "${p}/store") pkgState;
       }
       // env;
     };
@@ -277,6 +285,9 @@ in
   vuna-tests-e2e = vunaCheck {
     name = "vuna-tests-e2e";
     srcs = testTree;
+    # e2e 的预热不再在沙箱里跑 `vuna check base/compiler`：直接拷库包派的包状态
+    # （`vuna-lib-compiler` 含 base / compiler-base / ir / target-ocaml 的接口闭包）。
+    pkgState = [ vuna-lib-compiler ];
     env = {
       VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "e2e";
@@ -862,6 +873,7 @@ in
     lib.nameValuePair "vuna-tests-e2e-shard-${toString i}" (vunaCheck {
       name = "vuna-tests-e2e-shard-${toString i}";
       srcs = testTree;
+      pkgState = [ vuna-lib-compiler ];
       env = {
         VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
         VUNA_TEST_TIERS = "e2e";

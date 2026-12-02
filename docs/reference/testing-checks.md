@@ -49,6 +49,10 @@ CI 的 `ci.yml` 把 gate 拆成 4 个、e2e 拆成 8 个 matrix job：每个 sha
 case；每片带 `VUNA_TEST_MIN_CASES` 下限（gate 150、e2e 12）挡住分片过滤后骤降。包内单测
 独立成 `units` job，不随 shard 重复。
 
+e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState` 把 `vuna-lib-compiler`
+的包状态（base / compiler-base / ir / target-ocaml 的接口闭包）拷进本片的私有
+`VUNA_PKG_STATE`，与 stage-1 共用同一个 `cache-tag` 命名空间，只付一次拷贝。
+
 PR 的必需检查是 `pr / run` 与 `gates / run`。`gates.yml` 的 `detect` 从 PR 的
 `type:*` + `pkg:*` / `area:*` 计算检查子集；`pkg:*` / `area:*` 只由改动路径派生，关联
 issue 的包/area 标签不参与（issue 的 area 是问题面，不是本次改动面），需要扩大范围时
