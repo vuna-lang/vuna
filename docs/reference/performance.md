@@ -374,7 +374,7 @@ n²（≈4×）的下界。
 闭合 Nat 字面量在 Core 里是 `TNat n`（值层 `VNat n`），`Zero` / `Succ` 是它的构造子
 视图；只有源码能写出的开放链（`Succ n`、中性脊）才会逐层出现。字面量在精化、conv、
 quote、termSize、擦除、降级与接口编码里都是叶子，不再按值大小线性展开。终止性分析入口
-仍用 `natChainValue` 识别 `TNat` 并折回 `EInt`，开放链则按链深折回。
+仍用 `Core.Nat.natTermValue` 识别 `TNat` 并折回 `EInt`，开放链则按链深折回。
 
 同一台机器、每档独立空 `VUNA_PKG_STATE`、基线（`origin/main`）与新二进制交替跑、
 每档 3 次取小（`main : Nat = N` 冷 `check`）：

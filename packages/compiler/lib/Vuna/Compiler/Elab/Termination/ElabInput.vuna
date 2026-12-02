@@ -24,6 +24,7 @@ import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Core.Term
+import Vuna.Compiler.Core.Nat
 import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Frontend.Ast
@@ -273,12 +274,12 @@ stripGo _ body acc = (acc, body)
 -- ---------------------------------------------------------------
 -- 表达式翻译
 -- ---------------------------------------------------------------
--- 闭合 Nat 字面量是 `TNat`；分析层只当它是常量，入口先折回 `EInt`（`natChainValue`
+-- 闭合 Nat 字面量是 `TNat`；分析层只当它是常量，入口先折回 `EInt`（`natTermValue`
 -- 识别 `TNat`，对开放链沿链折一次）。不折回时每个开放链都变成同等深度的 `EApp` 树，
 -- 前向器重写与调用图收集会按链长平方增长。
 convExpr : ConvCtx -> Term -> Expr
 convExpr cc t =
-  case natChainValue t of
+  case natTermValue t of
     Just n => EInt n (detachedNodeRef cc.ccSpan)
     Nothing => convGo cc t []
 

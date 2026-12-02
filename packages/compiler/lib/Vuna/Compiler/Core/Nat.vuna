@@ -2,7 +2,8 @@
 --
 -- 闭合 Nat 值在 Core 里只有一个规范表示：`VNat n`（项层 `TNat n`）。`Zero` /
 -- `Succ` 是它的视图；本模块是**唯一**把两种形态互相识别的入口，求值、conv、
--- 索引合一、覆盖率与降级都走 `natView`，不再各自匹配构造子名。
+-- 索引合一、覆盖率与降级都走 `natView`，项层折回走 `natTermValue`，不再各自匹配
+-- 构造子名或维护链长/燃料启发式。
 module Vuna.Compiler.Core.Nat where
 
 import Vuna.Compiler.Core.Term
@@ -51,3 +52,61 @@ export natCtorOf : NatView -> Maybe (String, List Value)
 natCtorOf NatZero = Just (natZeroCtor, [])
 natCtorOf (NatSucc v) = Just (natSuccCtor, [v])
 natCtorOf NatStuck = Nothing
+
+-- ---------------------------------------------------------------
+-- 项层的字面量 / 开放链折回
+-- ---------------------------------------------------------------
+-- `TNat` 直接返回；源码能写出的开放链（`Succ` 构造子应用 / 应用脊）沿链折回。
+-- 这是 `Core.Nat` 唯一的该项实现，Lowering / 擦除检查 / 终止性输入共用。
+natLiteralMax : Int
+natLiteralMax = 4611686018427387903
+
+natLiteralNext : Int -> Int
+natLiteralNext n = if n >= natLiteralMax then natLiteralMax else n + 1
+
+export natTermValue : Term -> Maybe Int
+natTermValue t = natTermGo 1000000 t
+
+natTermGo : Int -> Term -> Maybe Int
+natTermGo fuel t =
+  if fuel <= 0 then
+    Nothing
+  else
+    case flattenTermApp t of
+      (head, args) =>
+        case head of
+          TNat n => Just n
+          TCon c cargs => natTermArgs (fuel - 1) c (append cargs args)
+          TGlobal c => natTermArgs (fuel - 1) c args
+          TVar _ _ _ => Nothing
+          TMeta _ => Nothing
+          TType _ => Nothing
+          TPi _ _ _ _ _ => Nothing
+          TLam _ _ _ _ _ => Nothing
+          TApp _ _ _ => Nothing
+          TMk _ _ => Nothing
+          TCase _ _ => Nothing
+          TProj _ _ _ _ _ => Nothing
+          TRecUpd _ _ _ _ _ => Nothing
+          TInt _ => Nothing
+          TStr _ => Nothing
+          TBool _ => Nothing
+          TIf _ _ _ => Nothing
+          TFloat _ => Nothing
+          TRecord _ _ => Nothing
+
+natTermArgs : Int -> String -> List (Term, Rig) -> Maybe Int
+natTermArgs fuel c args =
+  if c == natZeroCtor then
+    case args of
+      [] => Just 0
+      _ => Nothing
+  else if c == natSuccCtor then
+    case args of
+      [(a, _)] =>
+        case natTermGo fuel a of
+          Just n => Just (natLiteralNext n)
+          Nothing => Nothing
+      _ => Nothing
+  else
+    Nothing
