@@ -433,7 +433,6 @@ scopedChildren scope (IrInt n) = []
 scopedChildren scope (IrStr s) = []
 scopedChildren scope (IrBool b) = []
 scopedChildren scope (IrFloatLit raw) = []
-scopedChildren scope (IrEffBind family ctor unitTy) = []
 
 maybeAlts : Maybe IrAlt -> List IrAlt
 maybeAlts Nothing = []

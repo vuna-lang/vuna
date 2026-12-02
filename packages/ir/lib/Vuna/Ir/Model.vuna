@@ -227,8 +227,6 @@ export data Ir(..) : Type where
   IrConcatMany : List Ir -> Ir
   -- | 装箱动作构造：族名、构造子名、`EffUnit` 运行时类型、原语运行时 arity、原语节点。
   IrEffThunk : String -> String -> IrTy -> Int -> Ir -> Ir
-  -- | 线性 bind 的装箱实现：族名、构造子名、`EffUnit` 运行时类型。
-  IrEffBind : String -> String -> IrTy -> Ir
 
 -- | IR 节点的运行时结果类型：只读节点自带的类型槽，未知返回 `Nothing`。
 -- 不重新推导类型，因此不会引入第二套精化；只把 Lowering 已经决定的类型槽
@@ -269,7 +267,6 @@ irResultTyFuel fuel ir =
       IrRtApp _ _ => Nothing
       IrNatCase _ _ _ _ _ => Nothing
       IrEffThunk _ _ _ _ _ => Nothing
-      IrEffBind _ _ _ => Nothing
 
 -- lambda 链的运行时函数类型：只含非擦除 binder；binder 类型未记录时域落
 -- `IrTyOpaque`（体类型才是调用点的结果，域不可命名不影响 `IrApp` 的结果类型）。
@@ -568,7 +565,6 @@ irChildren (IrInt _) = []
 irChildren (IrStr _) = []
 irChildren (IrBool _) = []
 irChildren (IrFloatLit _) = []
-irChildren (IrEffBind _ _ _) = []
 
 altBodies : List IrAlt -> List Ir
 altBodies [] = []
@@ -641,7 +637,6 @@ irSizeChildren (IrInt _) = 0
 irSizeChildren (IrStr _) = 0
 irSizeChildren (IrBool _) = 0
 irSizeChildren (IrFloatLit _) = 0
-irSizeChildren (IrEffBind _ _ _) = 0
 
 export irSizeList : List Ir -> Int
 irSizeList [] = 0

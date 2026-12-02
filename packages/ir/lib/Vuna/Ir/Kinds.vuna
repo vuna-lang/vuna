@@ -478,7 +478,6 @@ irKindOfValue decls defs env (IrCase _ resTy _ _) = Just (irKindOfTy decls resTy
 irKindOfValue decls defs env (IrNatCase _ _ _ _ _) = Just KInt
 irKindOfValue decls defs env (IrConcatMany _) = Just KStr
 irKindOfValue decls defs env (IrEffThunk _ _ _ _ _) = Just KRef
-irKindOfValue decls defs env (IrEffBind _ _ _) = Just KRef
 irKindOfValue decls defs env (IrLet _ _ _) = Nothing
 irKindOfValue decls defs env (IrTail _) = Nothing
 irKindOfValue decls defs env (IrIf _ _ _) = Nothing

@@ -115,7 +115,6 @@ irKeyBody (IrNatCase scrut fresh z s c) =
 irKeyBody (IrConcatMany parts) = "y" ++ irsKey parts
 irKeyBody (IrEffThunk fam ctor ty arity prim) =
   "h" ++ wrapKey fam ++ wrapKey ctor ++ tyKey (Just ty) ++ wrapKey (strFromInt arity) ++ irKey prim
-irKeyBody (IrEffBind fam ctor ty) = "b" ++ wrapKey fam ++ wrapKey ctor ++ tyKey (Just ty)
 
 -- 子键序列：`0` = 空，`1` = 非空；每个元素键自带长度前缀，拼接无歧义。
 irsKey : List Ir -> String
@@ -220,7 +219,6 @@ fnKeyOf defs ir =
     IrNatCase _ _ _ _ _ => Nothing
     IrConcatMany _ => Nothing
     IrEffThunk _ _ _ _ _ => Nothing
-    IrEffBind _ _ _ => Nothing
 
 -- | 顶层定义在 CPS 后的运行时 binder 数（部分应用判定用）。
 partialArity : String -> List IrDef -> Maybe Int
@@ -391,7 +389,6 @@ rewriteSelf fuel orig clone pos key ir =
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrEffBind _ _ _ => ir
 
 rewriteAlt : Int -> String -> String -> Int -> String -> IrAlt -> IrAlt
 rewriteAlt fuel orig clone pos key alt =
@@ -638,7 +635,6 @@ rwIr fuel st ir =
       IrStr _ => (ir, st)
       IrBool _ => (ir, st)
       IrFloatLit _ => (ir, st)
-      IrEffBind _ _ _ => (ir, st)
 
 rwList : Int -> Sp -> List Ir -> (List Ir, Sp)
 rwList _ st [] = ([], st)

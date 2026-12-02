@@ -82,7 +82,6 @@ stripTailAt fuel ir =
       IrNatCase scrut fresh zero succ catch => IrNatCase (stripTailAt (fuel - 1) scrut) fresh (stripAltM (fuel - 1) zero) (stripAltM (fuel - 1) succ) (stripAltM (fuel - 1) catch)
       IrConcatMany parts => IrConcatMany (map (stripTailAt (fuel - 1)) parts)
       IrEffThunk family ctor unitTy arity prim => IrEffThunk family ctor unitTy arity (stripTailAt (fuel - 1) prim)
-      IrEffBind _ _ _ => ir
 
 stripField : Int -> (String, Ir) -> (String, Ir)
 stripField fuel p = (firstOf p, stripTailAt fuel (secondOf p))
@@ -134,7 +133,6 @@ annotateAt fuel arityOf tail ir =
       IrNatCase scrut fresh zero succ catch => IrNatCase (annotateAt (fuel - 1) arityOf False scrut) fresh (annotateAltMaybe (fuel - 1) arityOf tail zero) (annotateAltMaybe (fuel - 1) arityOf tail succ) (annotateAltMaybe (fuel - 1) arityOf tail catch)
       IrConcatMany parts => IrConcatMany (map (annotateAt (fuel - 1) arityOf False) parts)
       IrEffThunk family ctor unitTy arity prim => IrEffThunk family ctor unitTy arity (annotateAt (fuel - 1) arityOf False prim)
-      IrEffBind _ _ _ => ir
 
 annotateField : Int -> (String -> Maybe Int) -> (String, Ir) -> (String, Ir)
 annotateField fuel arityOf p = (firstOf p, annotateAt fuel arityOf False (secondOf p))
@@ -186,7 +184,6 @@ tmcProbe fuel self tail dest ir =
       IrBool _ => (True, False)
       IrFloatLit _ => (True, False)
       IrRt _ => (True, False)
-      IrEffBind _ _ _ => (True, False)
       IrGlobal name => if name == self then if tail || dest then (True, dest) else (False, False) else (True, False)
       -- 已有尾标记（native / wasm 的 pass 会加）：按结果位置继续。
       IrTail inner => tmcProbe (fuel - 1) self True dest inner

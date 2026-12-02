@@ -177,7 +177,6 @@ rwGo fuel defs ir st =
         IrNatCase _ _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrConcatMany _ => rwApp (fuel - 1) defs head args st
         IrEffThunk _ _ _ _ _ => rwApp (fuel - 1) defs head args st
-        IrEffBind _ _ _ => rwApp (fuel - 1) defs head args st
     IrCtor fam ctor ty args => mapList (fuel - 1) (IrCtor fam ctor ty) defs args st
     IrProj base fam field ty =>
       let
@@ -249,7 +248,6 @@ rwGo fuel defs ir st =
     IrStr _ => (ir, st)
     IrBool _ => (ir, st)
     IrFloatLit _ => (ir, st)
-    IrEffBind _ _ _ => (ir, st)
 
 -- | 找第一个 `IrIf` 实参，返回 (前缀, 条件, then, else, 后缀)。
 splitIfArgs : List Ir -> Maybe (List Ir, Ir, Ir, Ir, List Ir)
@@ -772,7 +770,6 @@ tailRw fuel recNames order arities defs current meIdx ir st =
       IrFloatLit _ => (ir, st)
       IrConcatMany _ => (ir, st)
       IrEffThunk _ _ _ _ _ => (ir, st)
-      IrEffBind _ _ _ => (ir, st)
 
 tailRwAltM : Int -> List String -> List (String, Int) -> HashMap String Int -> List IrDef -> String -> Int -> Maybe IrAlt -> TInl -> (Maybe IrAlt, TInl)
 tailRwAltM _ _ _ _ _ _ _ Nothing st = (Nothing, st)
@@ -1186,7 +1183,6 @@ lsrRw fuel id k ir =
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrEffBind _ _ _ => ir
 
 lsrRwAlt : Int -> Int -> Int -> IrAlt -> IrAlt
 lsrRwAlt fuel id k (IrAlt ctor binders body) = IrAlt ctor binders (lsrRw (fuel - 1) id k body)
@@ -1233,7 +1229,6 @@ lsrRewriteCaller fuel plan ir =
       IrStr _ => ir
       IrBool _ => ir
       IrFloatLit _ => ir
-      IrEffBind _ _ _ => ir
 
 lsrCallerAlt : Int -> LsrPlan -> IrAlt -> IrAlt
 lsrCallerAlt fuel plan (IrAlt ctor binders body) =

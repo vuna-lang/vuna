@@ -56,7 +56,7 @@ richIr =
     "Rec"
     "MkRec"
     (Just [IrTyInt])
-    [sampleIr, sampleBody, IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt), IrRecUpd (IrGlobal "r") "Rec" [Pair "a" (IrInt 1)] (Just (IrTyData "Rec" [])), IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4), IrRt (RtC RtEffectId), IrFloatLit "1.5", IrConcatMany [IrStr "a", IrStr "b"], IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp (RtC RtNatAdd) [IrInt 1, IrInt 2]), IrEffBind "Eff" "BindEff" IrTyInt]
+    [sampleIr, sampleBody, IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt), IrRecUpd (IrGlobal "r") "Rec" [Pair "a" (IrInt 1)] (Just (IrTyData "Rec" [])), IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4), IrRt (RtC RtEffectId), IrFloatLit "1.5", IrConcatMany [IrStr "a", IrStr "b"], IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp (RtC RtNatAdd) [IrInt 1, IrInt 2])]
 
 sampleTyDecls : List IrTyDecl
 sampleTyDecls =
