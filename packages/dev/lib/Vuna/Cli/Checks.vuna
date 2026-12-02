@@ -155,7 +155,7 @@ runArgs more =
           OkC reg =>
             let
               groups = flagValues parsed "group"
-              names = nubNames (append parsed.positionals (concatMap (groupMembers reg) groups))
+              names = nubNames (map stripCheckRef (append parsed.positionals (concatMap (groupMembers reg) groups)))
               unknown = filter (\n => isNothing (findCheck reg n)) names
               jobs = intFlag 1 parsed "jobs"
               timeout = intFlag 0 parsed "timeout"
@@ -186,6 +186,11 @@ intFlag fallback parsed name =
   case flagValue parsed name of
     Nothing => fallback
     Just text => parseIntOr fallback text
+
+-- | 内部：CI 计划输出 `check:<name>`；runner 只认名字，统一去掉前缀。
+stripCheckRef : String -> String
+stripCheckRef name =
+  if startsWith "check:" name then substring 6 (byteLength name - 6) name else name
 
 -- | 内部：把名字解析成 Job（环境能力检查在解析期完成，避免启动一半才失败）。
 resolveAll : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Int -> List String -> Eff r (List (Check Job))

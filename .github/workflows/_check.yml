@@ -117,7 +117,33 @@ jobs:
           GROUP: ${{ inputs.group }}
         run: |
           if [ "$RUNNER" = "true" ]; then
-            nix develop .#check -c vuna-dev checks run --group "$GROUP" --jobs "$CI_JOBS"
+            # native 自举窄档要 stage1 native 编译器（`VUNA_ALT_NATIVE`），暂留 Nix 派生。
+            native=false
+            for r in $REFS; do
+              case "$r" in
+                check:vuna-native-conformance-pr|check:vuna-native-ir-stability) native=true ;;
+              esac
+            done
+            if [ "$native" = "true" ]; then
+              nix run .#ci -- run-refs $REFS
+              exit $?
+            fi
+            set -o pipefail
+            mkdir -p .ci
+            set --
+            if [ "$USE_REFS" = "true" ]; then
+              for r in $REFS; do set -- "$@" "${r#check:}"; done
+            else
+              set -- --group "$GROUP"
+            fi
+            if [ "$#" -eq 0 ]; then
+              echo "runner: no refs" >&2
+              exit 0
+            fi
+            nix develop .#check -c vuna-dev checks run "$@" --jobs "$CI_JOBS" | tee .ci/runner.log
+            rc=${PIPESTATUS[0]}
+            grep -E '^(ok|FAIL) |^checks: ' .ci/runner.log >> "$GITHUB_STEP_SUMMARY" || true
+            exit "$rc"
           elif [ "$USE_REFS" = "true" ]; then
             nix run .#ci -- run-refs $REFS
           else
