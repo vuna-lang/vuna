@@ -318,7 +318,7 @@ end:
 ### suite 的组成
 
 - 语言/corpus 夹具由 family 覆盖（§1–§34 的 dt/dt_err/dt_base/dt_compiler、pure_cross 与 effect/*、run/modules/
-  records/traits/monad/stdlib/lint/fix/term 等）。`dt_compiler` 是编译器包 API 的函数级夹具
+  records/classes/monad/stdlib/lint/fix/term 等）。`dt_compiler` 是编译器包 API 的函数级夹具
   （mock handler + `runPure`，不碰真实文件系统），只跑 run。
 - 工具链/包/REPL/LSP/net/缓存/iface 段是 `packages/*/test/steps/*.steps` 声明式用例。
 - suite 入口是 `vuna dev suite --all`（driver 清单）或单个 `packages/<owner>/test/suite.toml`。
@@ -518,7 +518,7 @@ entry 预装的宿主 handler 下执行；它们背后的 `@vuna@prim_eff_print`
   `test/corpus/vuna.toml`：**单文件夹具也是该 corpus 包内的 ad-hoc 入口**（包上下文，
   import 可见范围 = 本包 `lib/` + `vuna-base` 依赖闭包）；真正的 base-only 上下文只出现在
   runner 写进 `$tmp`、没有任何 manifest 祖先的临时夹具；
-- 需要跨模块 / 需要多包语义的模块夹具（`corpus/modules/*`、`records/`、`traits/`、
+- 需要跨模块 / 需要多包语义的模块夹具（`corpus/modules/*`、`records/`、`classes/`、
   `type_modules/`、`corpus/packages/*`）各自补 `vuna.toml`（默认只依赖 `vuna-base`）；
 - `VUNA_BASE` 由脚本导出给无 manifest 的临时夹具；corpus 内的夹具通过 `vuna-base` 依赖
   获得 base；
@@ -566,16 +566,16 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   参数化 record 由 `Elab.Records` 支持）；90–95 反例要求错误片段、非 0 退出、compile 不写
   输出；跨模块 `0*_*/`（`Point(..)` 可构造 / 匹配，`Point` 保持抽象）与 `9*_*/`（抽象
   构造器不可见）同样覆盖；`95_ambiguous_field` 覆盖歧义字段；
-- `corpus/traits/`：正例 `interp` 与 `compile` 比对 golden（含泛型字典穿参、多类型
+- `corpus/classes/`：正例 `interp` 与 `compile` 比对 golden（含泛型字典穿参、多类型
   default；`14_constrained_instance`（`instance Eq a => Eq (Box a)` +
   `mem (Box 1) [...]`）、`15_parametric_deriving`（参数化 `deriving (Show, Eq, Ord)`）、`27_deriving_hashable`（`deriving (Eq, Hashable)`，data + 记录）、
   `16_eq_ord_alias`（`==` / `(==)`、`<` / `(<)` 走同一路径，Int/String 特化 + Bool 实例）、
   `17`–`22`（显式签名约束：单 / 多约束、结构化 `Eq (Box a)`、高阶 kind `Monad m`、
   约束函数互调、未使用约束））；
   命名实例特性不存在。错误例 90–95、98 要求错误片段、非 0 退出、不写
-  输出（重复实例 / 相干性、head 不符、缺 / 未知方法、显式只写 `Trait` 不写 `(..)`；
+  输出（重复实例 / 相干性、head 不符、缺 / 未知方法、显式只写 `Class` 不写 `(..)`；
   `90_orphan_default` 实际覆盖重复实例，孤儿规则不存在，见 gh#138）；
-  `99_explicit_*`（约束负例：未知接口、非单参数应用、kind 不符、where / trait 方法
+  `99_explicit_*`（约束负例：未知接口、非单参数应用、kind 不符、where / class 方法
   位置不支持）。
   `96_named_instance_removed` / `97_instance_sel_removed` 是 `as` / `@` 语法的解析负例；
 - `corpus/monad/`：`do` / `>>=` / `>>` 在 Maybe/List 上的正例，含高阶 kind 泛型
@@ -589,7 +589,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 - `corpus/packages/`：`pack` / `test` 的 workspace 正例与缺依赖、依赖环、隐藏模块错误例；
   包构建走 DT，`vuna test` 走 DT 核心求值；`03_reexport` 覆盖 facade 重导出；
   `05_entry_data` 覆盖「入口文件里声明 data」的 codegen 回归（并直接断言 `Main.ml` 含入口
-  data 的 OCaml 构造子名）；`06_entry_trait` 覆盖入口 trait 的归属与产物；
+  data 的 OCaml 构造子名）；`06_entry_class` 覆盖入口 class 的归属与产物；
   `93_duplicate_name` 覆盖同名包显式报错；`94_ambiguous_module` 覆盖包上下文下的歧义模块；
   `95_cross_dep` 覆盖依赖方向的负例（依赖包不能 import 消费包模块）；
   `07_prim_direct`（无 manifest 门控：效果标签 `fsFileExists` 在没有能力 section 的包里照常可用）；

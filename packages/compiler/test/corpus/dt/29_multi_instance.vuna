@@ -1,4 +1,4 @@
--- 同一个 trait 的多个实例必须都能正确解析。
+-- 同一个 class 的多个实例必须都能正确解析。
 --
 -- 陷阱：字典参数分支若在类参数 `?a` 尚未被后续实参约束时就去搜索实例，
 -- `Dict_C ?a` 会与**第一个**候选统一、`?a` 被解成该候选的参数，于是第二个实例的调用
@@ -14,7 +14,7 @@ data A : Type where
 data B : Type where
   MkB : B
 
-trait Name a where
+class Name a where
   nameOf : a -> String
 
 instance Name A where

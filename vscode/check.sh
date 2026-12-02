@@ -168,7 +168,7 @@ if (!snippets.some((entry) => entry && entry.language === 'vuna')) {
 const snippetPath = (snippets.find((entry) => entry && entry.language === 'vuna') || {}).path;
 if (typeof snippetPath === 'string' && fs.existsSync(snippetPath)) {
   const parsedSnippets = readJson(snippetPath) || {};
-  for (const prefix of ['data', 'record', 'trait', 'instance', 'fn', 'case', 'do', 'where']) {
+  for (const prefix of ['data', 'record', 'class', 'instance', 'fn', 'case', 'do', 'where']) {
     const found = Object.values(parsedSnippets).some(
       (snippet) => snippet && snippet.prefix === prefix,
     );

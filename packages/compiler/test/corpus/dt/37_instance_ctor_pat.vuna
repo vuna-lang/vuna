@@ -1,5 +1,5 @@
 -- 实例方法体的构造子形参（与普通多 clause 走同一套模式矩阵）。
-trait MapOne f where
+class MapOne f where
   mapOne : (a -> a) -> f a -> f a
 
 data Twice a : Type where

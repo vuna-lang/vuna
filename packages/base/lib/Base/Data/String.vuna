@@ -5,16 +5,16 @@ import Base.Data.List
 import Base.Data.Bool
 import Base.Data.Maybe
 -- `String` 是 primitive 类型，Eq / Ord 实例跟类型模块走（落点规则见 Base/Eq.vuna）。
-import Base.Trait.Eq
-import Base.Trait.Hashable
-import Base.Trait.Ord
+import Base.Class.Eq
+import Base.Class.Hashable
+import Base.Class.Ord
 -- `+` / `-` / `*` / `/` 的 fixity 在 Base.Internal.Operator；本模块的算术运算符需要它进入闭包。
 import Base.Data.Int
 import Base.Data.Nat
--- 模板字符串降级引用 Base.Trait.Interp.interp（split 依赖需要显式 import）。
-import Base.Trait.Interp
-import Base.Trait.Monoid
-import Base.Trait.Num
+-- 模板字符串降级引用 Base.Class.Interp.interp（split 依赖需要显式 import）。
+import Base.Class.Interp
+import Base.Class.Monoid
+import Base.Class.Num
 import Base.Internal.Operator
 
 -- | UTF-8 字节长度（度量是 `Nat`；底层 `strLength` 仍是 Int 原语）。

@@ -7,17 +7,17 @@ export module Base.Data.Pair
 export module Base.Data.Function
 export module Base.Data.Bits
 export module Base.Data.Bool
-export module Base.Trait.Show
-export module Base.Trait.Eq
-export module Base.Trait.Ord
-export module Base.Trait.Interp
-export module Base.Trait.Foldable
+export module Base.Class.Show
+export module Base.Class.Eq
+export module Base.Class.Ord
+export module Base.Class.Interp
+export module Base.Class.Foldable
 export module Base.Data.Float
-export module Base.Trait.Hashable
-export module Base.Trait.Enumerate
+export module Base.Class.Hashable
+export module Base.Class.Enumerate
 export module Base.Data.List
-export module Base.Trait.Monoid
-export module Base.Trait.Num
+export module Base.Class.Monoid
+export module Base.Class.Num
 export module Base.Data.Maybe
 export module Base.Data.Sha1
 export module Base.Data.Base64
@@ -25,10 +25,10 @@ export module Base.Data.Nat
 export module Base.Data.Result
 export module Base.Data.String
 export module Base.Data.Sort
-export module Base.Trait.Traversable
+export module Base.Class.Traversable
 export module Base.Data.Unit
 export module Base.Container.Map
-export module Base.Trait.Monad
+export module Base.Class.Monad
 export module Base.Data.Log
 
--- 算术运算符 `+ - * /` 是 `Num` 方法的别名（fixity/别名真源在 Base.Trait.Num）。
+-- 算术运算符 `+ - * /` 是 `Num` 方法的别名（fixity/别名真源在 Base.Class.Num）。

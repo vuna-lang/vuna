@@ -59,7 +59,7 @@ modules = [
   "Vuna.Compiler.Elab.Termination.Measure",
   "Vuna.Compiler.Elab.Termination.Scc",
   "Vuna.Compiler.Elab.Termination.Walk",
-  "Vuna.Compiler.Elab.Trait",
+  "Vuna.Compiler.Elab.Class",
   "Vuna.Compiler.Elab.Types",
   "Vuna.Compiler.Elab.Usage",
   "Vuna.Compiler.Frontend.Ast",

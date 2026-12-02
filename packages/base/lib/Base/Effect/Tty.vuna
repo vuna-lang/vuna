@@ -9,7 +9,7 @@ module Base.Effect.Tty where
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Data.Bool
-import Base.Trait.Monad
+import Base.Class.Monad
 
 -- | 终端元数据操作：stdout 是否 tty（wasm 的 WASI preview1 没有 isatty，恒 False）。
 export data TtyOp(..) : Type -> Type where

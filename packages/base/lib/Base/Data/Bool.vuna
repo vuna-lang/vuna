@@ -1,12 +1,12 @@
--- | 布尔类型与逻辑辅助函数。按「实例跟类型模块走」的落点规则承载 `Show Bool` 实例，因此依赖 [Base.Trait.Show]；`Eq` / `Ord` 实例随 trait 留在 [Base.Trait.Eq] / [Base.Trait.Ord]（`Bool` 是它们方法的返回类型，放这里会成环）。
+-- | 布尔类型与逻辑辅助函数。按「实例跟类型模块走」的落点规则承载 `Show Bool` 实例，因此依赖 [Base.Class.Show]；`Eq` / `Ord` 实例随 class 留在 [Base.Class.Eq] / [Base.Class.Ord]（`Bool` 是它们方法的返回类型，放这里会成环）。
 module Base.Data.Bool where
 
-import Base.Trait.Hashable
-import Base.Trait.Show
+import Base.Class.Hashable
+import Base.Class.Show
 
 -- `&&` / `||` 是短路内建原语；fixity 由编译器固定（`Loader.Fixity.builtinFixityDecls`），
 -- 本模块不声明。
--- `&&` / `||` 是短路内建值（不是 trait 方法），fixity 声明在本模块。
+-- `&&` / `||` 是短路内建值（不是 class 方法），fixity 声明在本模块。
 -- | 布尔类型：`False` / `True`。构造子导出，可直接模式匹配；`&&` / `||` 是短路内建值，[Base.Data.Bool.and] / [Base.Data.Bool.or] 是不短路的函数版本。
 export data Bool(..) : Type where
   -- | 假。

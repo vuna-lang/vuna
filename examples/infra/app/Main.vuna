@@ -363,11 +363,11 @@ declFixtures =
       False
       False
       (detachedNodeRef spA),
-    DTrait
+    DClass
       "Show"
-      [TraitParam "a" Nothing]
+      [ClassParam "a" Nothing]
       []
-      [TraitMethod "show" (EVar "a" (detachedNodeRef spA)) (detachedNodeRef spA)]
+      [ClassMethod "show" (EVar "a" (detachedNodeRef spA)) (detachedNodeRef spA)]
       (detachedNodeRef spB),
     DInstance
       []

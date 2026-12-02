@@ -139,7 +139,7 @@ OCaml 二进制里的调试信息记录的是**相对**源码名（`build.sh` �
 明细表见 [wasm.md](wasm.md) §1.1）：
 
 - **有增益**：arith −45%、hashmap −25%、nat_bits −20%、treemap −18%、eff_tick −18%、
-  records −5%、queue ~0%、string_ops / traits / eff_deep / eff_bracket 0..−8%；
+  records −5%、queue ~0%、string_ops / classes / eff_deep / eff_bracket 0..−8%；
 - **中性到更差**：`float_math` 与 `tco_mutual`；
 - **产物**：arith 47.1 → 0.55 KB、nat_bits 48.3 → 1.1 KB、hashmap 48.3 → 3.7 KB、
   eff_tick 55.3 → 15.3 KB（`.wasm`，`-O3` 后）。
@@ -403,7 +403,7 @@ packages/base/test/Thread.vuna` 49.9 s → 0.45 s，`vuna test packages/base` 84
 | 阶段 | 用时 |
 | --- | --- |
 | 进程启动 + load/resolve 前缀 | ~20 ms |
-| collectSigs + datas + traits + instheads + sigs-elab | ~44 ms |
+| collectSigs + datas + classes + instheads + sigs-elab | ~44 ms |
 | bodies（逐定义精化，209 def） | ~43 ms |
 | instbodies / extradefs | ~12 ms |
 | termination（含 Usage） | ~2 ms |
@@ -552,7 +552,7 @@ golden）逐字节不变。
 锚点收集（`exprAnchors` / `declAnchors` / …，约 170 行）被删除，注释归属不再依赖 AST；
 129 条 fmt golden 与全量 `fmt --check` 逐字节不变。
 
-条目节点种类（构造器 / 字段 / trait 方法 / case 分支 / 绑定 / 导出项）补进树本身在噪声内：
+条目节点种类（构造器 / 字段 / class 方法 / case 分支 / 绑定 / 导出项）补进树本身在噪声内：
 同机交替 11–15 轮取中位数，`fmt --check .` 0.775 / 0.777、`check .` 0.502 / 0.498、
 `check packages/compiler` 0.121 / 0.121、`check packages/base` 0.048 / 0.047（前 / 后）。
 树的结构不贵，贵的是**同一份信息存在两份**。

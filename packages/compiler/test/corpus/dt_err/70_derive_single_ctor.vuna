@@ -1,4 +1,4 @@
-import Base.Trait.FromString as FromString
+import Base.Class.FromString as FromString
 
 data X : Type where
   A : Int -> X

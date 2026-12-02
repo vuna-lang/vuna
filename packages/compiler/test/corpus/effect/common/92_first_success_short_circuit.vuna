@@ -4,7 +4,7 @@ import Prelude
 import Base.Effect.Core as Eff
 import Base.Effect.Mut
 import Base.Container.MutRef as MutRef
-import Base.Trait.Monad
+import Base.Class.Monad
 
 afterHit : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r (Maybe Int)
 afterHit hit =

@@ -1,4 +1,4 @@
--- data / record / trait / instance 注释保留。
+-- data / record / class / instance 注释保留。
 
 data Color : Type where
   -- 构造器前置注释
@@ -14,7 +14,7 @@ record Point where
   x : Int -- 字段行尾
   y : Int
 
-trait Size a where
+class Size a where
   -- 方法前置
   size : a -> Int
 

@@ -5,7 +5,7 @@ module Base.Effect.Pure.State where
 
 import Base.Data.Pair
 import Base.Data.Int
-import Base.Trait.Monad
+import Base.Class.Monad
 
 -- | 库级 State monad：把状态 `s` 映射到「结果 `a` + 新状态 `s`」。
 export record State s a where

@@ -1,5 +1,5 @@
--- stdlib 反例：instance 少实现 trait 方法 bind。
-import Base.Trait.Monad as Monad
+-- stdlib 反例：instance 少实现 class 方法 bind。
+import Base.Class.Monad as Monad
 
 data Box a : Type where
   MkBox : a -> Box a

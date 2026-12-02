@@ -5,20 +5,20 @@ import Base.Data.Pair
 import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.Bool
-import Base.Trait.Foldable
-import Base.Trait.Monad
-import Base.Trait.Monoid
+import Base.Class.Foldable
+import Base.Class.Monad
+import Base.Class.Monoid
 import Base.Internal.Operator
-import Base.Trait.Traversable
+import Base.Class.Traversable
 -- `mem` 的 `==` 在刚性类型上提升成 Dict_Eq；显式 import 保证类存在与 split 单元顺序。
-import Base.Trait.Eq
-import Base.Trait.Hashable
+import Base.Class.Eq
+import Base.Class.Hashable
 -- `==` / `<=` 是 Eq / Ord 的方法名别名，base 模块不自动注入 Prelude，需要它们可见。
-import Base.Trait.Ord
+import Base.Class.Ord
 -- 算术运算符的 fixity 在 Base.Internal.Operator（经 Base.Data.Int 进入闭包）；range 需要它。
 import Base.Data.Int
-import Base.Trait.Show
-import Base.Trait.Num
+import Base.Class.Show
+import Base.Class.Num
 
 -- | 单链表：`Nil` 为空，`(::)` 持有头 `a` 与尾 `List a`。构造子导出，`(::)` 是构造子名（表达式与 pattern 通用）；长度与元素个数不受类型层约束。
 export data List a(..) : Type where
@@ -169,7 +169,7 @@ firstSuccess (x :: rest) =
       Just found => pure (Just found)
       Nothing => firstSuccess rest
 
--- Functor / Monad 实例（trait 来自 Base.Trait.Monad，List 定义在本模块）。
+-- Functor / Monad 实例（class 来自 Base.Class.Monad，List 定义在本模块）。
 instance Functor List where
   fmap f xs = map f xs
 

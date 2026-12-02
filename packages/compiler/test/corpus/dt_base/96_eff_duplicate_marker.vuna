@@ -1,6 +1,6 @@
 -- 具体行条目的重复候选是同一标记：嵌套作用域里 `Member` 取最近的头部，不报歧义。
 import Base.Effect.Core as Eff
-import Base.Trait.Monad
+import Base.Class.Monad
 
 data Mark : Type where
 

@@ -2,15 +2,15 @@
 module Base.Data.Nat where
 
 import Base.Data.Bool
-import Base.Trait.Eq
-import Base.Trait.Convert
+import Base.Class.Eq
+import Base.Class.Convert
 import Base.Data.Int
-import Base.Trait.Monoid
+import Base.Class.Monoid
 import Base.Data.Maybe
-import Base.Trait.Hashable
-import Base.Trait.Num
-import Base.Trait.Ord
-import Base.Trait.Show
+import Base.Class.Hashable
+import Base.Class.Num
+import Base.Class.Ord
+import Base.Class.Show
 
 -- codegen：运行时表示是 OCaml int（`Zero = 0`、`Succ n = n + 1`，饱和到 max_int），没有变体分配，模式匹配降成整数比较。
 -- | 非负整数（归纳族 `Zero` / `Succ`）。类型层是普通归纳族，供 `Vec` 索引、覆盖性与终止性复用；构造子导出，可结构递归。

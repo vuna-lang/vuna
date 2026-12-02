@@ -13,7 +13,7 @@ body:
     attributes:
       label: 一句话
       description: 想做什么、为什么，或你观察到的现象。
-      placeholder: 例如：把 trait 改名为 typeclass，看看影响面有多大。
+      placeholder: 例如：给 record 增加命名字段默认值，看看影响面有多大。
     validations:
       required: true
   - type: textarea

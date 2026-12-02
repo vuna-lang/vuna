@@ -12,7 +12,7 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 | 状态栏 | 显示语言服务器状态（启动中 / 运行中 + 版本 / 出错），点击运行 `Vuna: Show Version` |
 | 命令 | restartServer、formatDocument、lintFile、checkFile、buildPackage、showVersion |
 | 保存时 lint | 保存 `.vuna` 文件时运行 `vuna lint <file>`，结果作为诊断进 Problems 面板（`vuna.diagnostics.onSave`） |
-| 片段 | data / record / trait / instance / 函数 / case / do / where / let / module / import / axiom |
+| 片段 | data / record / class / instance / 函数 / case / do / where / let / module / import / axiom |
 
 ## 运行要求
 

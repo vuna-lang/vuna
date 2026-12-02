@@ -283,7 +283,7 @@ run : Control -> Obj
   1. 把机器搬进 `Base.Effect.Core`（`Eff` 所在模块必然被加载；再把 `run` 加进各后端
      的可达根，一行）；
   2. 让 base 的公开面 import 机器模块，并在 lowering 里给 IR unit 补上它的 tyDecls。
-  取 1（无循环依赖：Core 已经 import 了需要的 Data/Trait 模块）。
+  取 1（无循环依赖：Core 已经 import 了需要的 Data/Class 模块）。
 - **下一个缺口（0 元字典定义不发射）**：接上 `mStepsDef` 后 wasm 走到组装阶段报
   `unknown func: failed to find name $f_Applicative_Base_Effect_Core_Eff_r`。IR dump 里这个
   `def Applicative_Base_Effect_Core_Eff_r` 是存在的，说明不是 DCE 漏名（把它加进两个可达

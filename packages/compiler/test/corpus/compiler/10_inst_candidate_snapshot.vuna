@@ -29,7 +29,7 @@ sample =
     ++ "  MkOther : Other\n"
     ++ "data Box a : Type where\n"
     ++ "  MkBox : a -> Box a\n"
-    ++ "trait C a where\n"
+    ++ "class C a where\n"
     ++ "  cOf : a -> String\n"
     ++ "instance C Bad where\n"
     ++ "  cOf x = \"bad\"\n"

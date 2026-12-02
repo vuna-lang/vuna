@@ -6,7 +6,7 @@ module Vuna.Compiler.Driver.Iface where
 -- 字段设计（对照 Idris2 TTC）：
 --   - `miCached`：模块自己的闭合精化产物（datas / defs 含 body / globals / insts /
 --     classes），等价于 TTC 里的「编译后定义」；消费方用它重建起始 `Ec`；
---   - `miPrepared`：模块的**终止性上下文**（data / record / trait 头与投影，函数体已裁掉）；
+--   - `miPrepared`：模块的**终止性上下文**（data / record / class 头与投影，函数体已裁掉）；
 --     依赖方 SCT 只需要这些事实。record 语法降级读 `miRecords`，不再依赖源码 AST。
 --     Idris2 存的是编译后的 case tree，vuna 的等价物就是这份裁剪后的上下文：比 TTC 少了
 --     源码 decls 与编译后端产物（codegen 在 vuna 侧由 `Target.Ocaml.*` / `Driver.Split`
@@ -76,7 +76,7 @@ export record ModuleIface(..) where
   -- 工具与下游包按表查字段，不再依赖 `@vuna@record@field@` 前缀约定。
   miRecords : List RecordMeta
   -- 本模块的终止性上下文（`Owner.terminationContext` 作用在 `expandDerivings` 之后）：
-  -- data / record / trait 头与投影，函数体已裁掉。供包内增量直接拼接，免去每次重算干净
+  -- data / record / class 头与投影，函数体已裁掉。供包内增量直接拼接，免去每次重算干净
   -- 模块的上下文。空表 = 本模块没有可贡献的构造子/投影。有效性由模块自身的源哈希 +
   -- 依赖哈希链（`miDepHashes`，clean 判定已包含）保证。
   miPrepared : List Decl

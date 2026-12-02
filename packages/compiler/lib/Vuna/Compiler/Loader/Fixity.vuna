@@ -329,18 +329,18 @@ reorderDeclF fuel t d =
       (reorderExprF (fuel - 1) t)
       (reorderPatternF (fuel - 1) t)
       (reorderInstanceMethodDeclF (fuel - 1) t)
-      (reorderTraitParamF (fuel - 1) t)
+      (reorderClassParamF (fuel - 1) t)
       d
 
--- | 重排 trait 参数显式 kind 里的中缀（`Type -> Type` 这类 kind 必须经过 Loader，否则 Elab 见到未重排的链步）。
-reorderTraitParamF : Int -> FixityTable -> TraitParam -> Check TraitParam
-reorderTraitParamF fuel t p =
+-- | 重排 class 参数显式 kind 里的中缀（`Type -> Type` 这类 kind 必须经过 Loader，否则 Elab 见到未重排的链步）。
+reorderClassParamF : Int -> FixityTable -> ClassParam -> Check ClassParam
+reorderClassParamF fuel t p =
   if fuel <= 0 then
     icFuel "infix reorder"
   else
-    case p.traitParamKind of
+    case p.classParamKind of
       Nothing => OkC p
-      Just k => Vuna.Compiler.Base.Common.bind (reorderExprF (fuel - 1) t k) (\k2 => OkC (TraitParam p.traitParamName (Just k2)))
+      Just k => Vuna.Compiler.Base.Common.bind (reorderExprF (fuel - 1) t k) (\k2 => OkC (ClassParam p.classParamName (Just k2)))
 
 reorderInstanceMethodDeclF : Int -> FixityTable -> Decl -> Check Decl
 reorderInstanceMethodDeclF fuel t (DSig name ctx ty sp) =
@@ -351,7 +351,7 @@ reorderInstanceMethodDeclF fuel t (DSig name ctx ty sp) =
       (reorderExprF (fuel - 1) t)
       (reorderPatternF (fuel - 1) t)
       (\d => OkC d)
-      (reorderTraitParamF (fuel - 1) t)
+      (reorderClassParamF (fuel - 1) t)
       (DSig name ctx ty sp)
 reorderInstanceMethodDeclF fuel t (DFun name pats body sp) =
   if fuel <= 0 then
@@ -361,7 +361,7 @@ reorderInstanceMethodDeclF fuel t (DFun name pats body sp) =
       (reorderExprF (fuel - 1) t)
       (reorderPatternF (fuel - 1) t)
       (\d => OkC d)
-      (reorderTraitParamF (fuel - 1) t)
+      (reorderClassParamF (fuel - 1) t)
       (DFun name pats body sp)
 -- | instance 体只允许方法签名与方法子句（parser 用 `ExpectedInstanceMethod` 挡其它形状）。
 -- 走到这里说明 AST 被别的路径改成了非法形状，按内部错误报出，不静默放行成后续 ICE。

@@ -112,7 +112,7 @@ PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行�
   25.5 MB → 33.1 MB / 40.1 MB。**否决**：本仓库的日常回路是「改编译器 →
   `nix build .#vuna` → 测量」，编译翻倍的成本落在每一轮与每个 CI job（3 个 stage 各付一次），
   换来的是 6–8%；对照已否决的 codegen 并行（6–7%）与 hash-consing（2–4%），这笔交换不成立。
-  唯一保留的可能性是**只给 elab 热点模块**（`Elab.Term.Impl` / `Elab.Trait` /
+  唯一保留的可能性是**只给 elab 热点模块**（`Elab.Term.Impl` / `Elab.Class` /
   `Core.Eval` / `Core.Conv` 等）加 `-O3` 的分模块标志，未测。
 - **iface 哈希去排序（顺序无关折叠）**：把 `hashDefs`/`hashExports`/… 的「按名字插入
   排序 + 整表编码 + 摘要」改成逐项哈希的交换律折叠（双 lane Σh/Σh²）。

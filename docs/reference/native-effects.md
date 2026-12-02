@@ -225,7 +225,7 @@ Core `TPi`（增加效应域或引入新形式）、行合一半路（row variab
 | 命名效应模块 | 12 个（`packages/base/lib/Base/Eff*.vuna` + `Eff/Reader.vuna`）：标签是 op 族应用 |
 | `Eff [` 闭行 | `packages/base/lib` 与 `test` 的行字面量写成 `Named n <Op> :: …` / `[<Op>@name]` |
 | `rowRem`/`Member (` | `packages/base/lib` 约 50 处按行条目（`Named n <Op>` 或裸标签）写 |
-| 测试夹具 | `dt_base/11–45,74–82`、`corpus/effect/*`、`effect_common/108_eff_answer_fn`、`pure_cross/97_eff_state_answer_fn`、`dt_err/70–109`、`packages/01–04`、`stdlib/03,09,10`、`run/16–17`、`traits/pending/31`；`run_err/04` 的 key 文案 |
+| 测试夹具 | `dt_base/11–45,74–82`、`corpus/effect/*`、`effect_common/108_eff_answer_fn`、`pure_cross/97_eff_state_answer_fn`、`dt_err/70–109`、`packages/01–04`、`stdlib/03,09,10`、`run/16–17`、`classes/pending/31`；`run_err/04` 的 key 文案 |
 | 文档 | `effects.md`、`effects-layers.md`、`stdlib.md`、`language.md`、`type-system.md`、`label:debt` 的 issue、本文 |
 
 ## 8. 测试与验收
@@ -352,10 +352,10 @@ consolePrint@audit "hi"    -- 行 [ConsoleOp@audit] ⇒ 显式选 audit
 - **实例名是静态的**：名字要么由行解出（`Named n e` 的 `n`），要么是 `@` 后的名字字面量；
   没有运行时计算的实例名。参数化名字把 `n` 放进行类型（`Named n ConsoleOp`），调用点由
   行解，不需要另传一次。
-- **签名糖**：顶层签名的 `Member n e r` 约束（canonical `Base.Effect.Core.Member`）不是 trait；
+- **签名糖**：顶层签名的 `Member n e r` 约束（canonical `Base.Effect.Core.Member`）不是 class；
   不参与实例搜索，生成隐式 **Rig0** 证明 binder `{_memberK : Member (Named n e) r}`，插在前导隐式
   binder 之后。`n`/`r` 的域由参数位置量化为 `String`/`Row`；标签 `e` 的其它自由名仍按
-  现有 kind 规则量化。只在顶层签名生效（local/trait/extern 仍拒 `=>`）。
+  现有 kind 规则量化。只在顶层签名生效（local/class/extern 仍拒 `=>`）。
 - **隐式 String 运行时例外**：`{n : String}` 是合法隐式 binder，且是 `RigOmega`（实例名
   要传给 `sendCore`/`handleCore`）；类型/索引/证明隐式仍 Rig0，字典隐式原为 Ω。
   `isImplicitDomain`/`inferPiFuel`/`inferArgsGo` 走同一例外；其它值类型隐式仍拒绝。
@@ -377,7 +377,7 @@ consolePrint@audit "hi"    -- 行 [ConsoleOp@audit] ⇒ 显式选 audit
   （`runError`/`catch`/`tryWith`/`local`/`handleExn`/`run*Host` 等）保留显式 `{n}`/`{w}`
   （`rowRem` 需要在 comp 之后解名字），内部跨 wrapper 调用把同一个 `n` 传给名字槽。
 - **不做**：`consolePrintAt`、`Defaulted`、`:=` 默认参数、显式位置默认参数、把 `Member`
-  变成 trait；`perform`/`handle` 语法本身仍无 `@`（gh#56 的剩余部分）。
+  变成 class；`perform`/`handle` 语法本身仍无 `@`（gh#56 的剩余部分）。
 
 ## 11. native 后端的续延实现
 

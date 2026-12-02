@@ -9,7 +9,7 @@ module Vuna.Compiler.Frontend.Canonical.Ast where
 -- 为什么这个格式是规范的：
 --   * **span 一律不参与编码**。位置只影响诊断，不影响语义；移动代码、换行、改注释
 --     不应让依赖方判脏。`Expr` / `Pat` / `Decl` / `DoStmt` / `Ctor` / `Field` /
---     `TraitMethod` 的 `Span` 字段全部丢弃，解码时只能还原成 `noSpan`
+--     `ClassMethod` 的 `Span` 字段全部丢弃，解码时只能还原成 `noSpan`
 --     （`Span "" 0 0 0 0 0 0`）——所以 roundtrip 的判据是「编码相同」
 --     （encode∘decode∘encode = encode），不是原值相等。
 --   * **tag = 构造子声明顺序**，从 0 开始，和 `Frontend.Ast` 的 `data` 声明逐行对应。
@@ -68,7 +68,7 @@ encMaybeQty : Maybe Qty -> List String -> List String
 encMaybeQty Nothing acc = "0" :: acc
 encMaybeQty (Just q) acc = "1" :: encQty q acc
 
--- | 可选表达式：`0` / `1<expr>`（trait 参数的 kind）。
+-- | 可选表达式：`0` / `1<expr>`（class 参数的 kind）。
 encMaybeExpr : Maybe Expr -> List String -> List String
 encMaybeExpr Nothing acc = "0" :: acc
 encMaybeExpr (Just x) acc = "1" :: encExpr x acc
@@ -199,23 +199,23 @@ encFieldListGo : List Field -> List String -> List String
 encFieldListGo [] acc = acc
 encFieldListGo (x :: rest) acc = encField x (encFieldListGo rest acc)
 
--- | trait 参数表。
-encTraitParamList : List TraitParam -> List String -> List String
-encTraitParamList xs acc = "[${strFromInt (lenOf xs)}:" :: encTraitParamListGo xs acc
+-- | class 参数表。
+encClassParamList : List ClassParam -> List String -> List String
+encClassParamList xs acc = "[${strFromInt (lenOf xs)}:" :: encClassParamListGo xs acc
 
--- | trait 参数表的递归主体（计数头由 `encTraitParamList` 写）。
-encTraitParamListGo : List TraitParam -> List String -> List String
-encTraitParamListGo [] acc = acc
-encTraitParamListGo (x :: rest) acc = encTraitParam x (encTraitParamListGo rest acc)
+-- | class 参数表的递归主体（计数头由 `encClassParamList` 写）。
+encClassParamListGo : List ClassParam -> List String -> List String
+encClassParamListGo [] acc = acc
+encClassParamListGo (x :: rest) acc = encClassParam x (encClassParamListGo rest acc)
 
--- | trait 方法签名表。
-encTraitMethodList : List TraitMethod -> List String -> List String
-encTraitMethodList xs acc = "[${strFromInt (lenOf xs)}:" :: encTraitMethodListGo xs acc
+-- | class 方法签名表。
+encClassMethodList : List ClassMethod -> List String -> List String
+encClassMethodList xs acc = "[${strFromInt (lenOf xs)}:" :: encClassMethodListGo xs acc
 
--- | trait 方法表的递归主体（计数头由 `encTraitMethodList` 写）。
-encTraitMethodListGo : List TraitMethod -> List String -> List String
-encTraitMethodListGo [] acc = acc
-encTraitMethodListGo (x :: rest) acc = encTraitMethod x (encTraitMethodListGo rest acc)
+-- | class 方法表的递归主体（计数头由 `encClassMethodList` 写）。
+encClassMethodListGo : List ClassMethod -> List String -> List String
+encClassMethodListGo [] acc = acc
+encClassMethodListGo (x :: rest) acc = encClassMethod x (encClassMethodListGo rest acc)
 
 -- | 声明表（`DInstance` 的方法；也是顶层 `encDecls`）。
 export encDecls : List Decl -> List String -> List String
@@ -275,13 +275,13 @@ encCtor (Ctor name ty arity _) acc = encTag 0 (encStr name (encExpr ty (encInt a
 encField : Field -> List String -> List String
 encField (Field name ty _) acc = encTag 0 (encStr name (encExpr ty acc))
 
--- | `TraitParam` 的规范编码：trait 参数：名字 / 可选 kind（本身不带 span）。
-encTraitParam : TraitParam -> List String -> List String
-encTraitParam (TraitParam name kind) acc = encTag 0 (encStr name (encMaybeExpr kind acc))
+-- | `ClassParam` 的规范编码：class 参数：名字 / 可选 kind（本身不带 span）。
+encClassParam : ClassParam -> List String -> List String
+encClassParam (ClassParam name kind) acc = encTag 0 (encStr name (encMaybeExpr kind acc))
 
--- | `TraitMethod` 的规范编码：trait 方法签名：名字 / 类型；`span` 丢弃。
-encTraitMethod : TraitMethod -> List String -> List String
-encTraitMethod (TraitMethod name ty _) acc = encTag 0 (encStr name (encExpr ty acc))
+-- | `ClassMethod` 的规范编码：class 方法签名：名字 / 类型；`span` 丢弃。
+encClassMethod : ClassMethod -> List String -> List String
+encClassMethod (ClassMethod name ty _) acc = encTag 0 (encStr name (encExpr ty acc))
 
 -- | `Decl` 的规范编码：顶层声明：tag 与 `Frontend.Ast` 的声明顺序一致；`span` 丢弃。
 export encDecl : Decl -> List String -> List String
@@ -297,10 +297,10 @@ encDecl (DRecord name params fields derivings viaField lin _) acc =
   encTag
     5
     (encStr name (encStrList params (encFieldList fields (encStrList derivings (encBool viaField (encBool lin acc))))))
-encDecl (DTrait name params supers methods _) acc =
+encDecl (DClass name params supers methods _) acc =
   encTag
     6
-    (encStr name (encTraitParamList params (encExprList supers (encTraitMethodList methods acc))))
+    (encStr name (encClassParamList params (encExprList supers (encClassMethodList methods acc))))
 encDecl (DInstance ctxE head methods _) acc =
   encTag 7 (encExprList ctxE (encExpr head (encDecls methods acc)))
 
@@ -597,9 +597,9 @@ decField fuel bytes =
                   Just (v2, b3) => Just (Field v1 v2 noNodeRef, b3)
           _ => Nothing
 
--- | 解析 `TraitParam`：tag 必须与 `encTraitParam` 一致。
-export decTraitParam : Int -> Cur -> Maybe (TraitParam, Cur)
-decTraitParam fuel bytes =
+-- | 解析 `ClassParam`：tag 必须与 `encClassParam` 一致。
+export decClassParam : Int -> Cur -> Maybe (ClassParam, Cur)
+decClassParam fuel bytes =
   if fuel <= 0 then
     Nothing
   else
@@ -613,12 +613,12 @@ decTraitParam fuel bytes =
               Just (v1, b2) =>
                 case decMaybe decExpr (fuel - 1) b2 of
                   Nothing => Nothing
-                  Just (v2, b3) => Just (TraitParam v1 v2, b3)
+                  Just (v2, b3) => Just (ClassParam v1 v2, b3)
           _ => Nothing
 
--- | 解析 `TraitMethod`：tag 必须与 `encTraitMethod` 一致。
-export decTraitMethod : Int -> Cur -> Maybe (TraitMethod, Cur)
-decTraitMethod fuel bytes =
+-- | 解析 `ClassMethod`：tag 必须与 `encClassMethod` 一致。
+export decClassMethod : Int -> Cur -> Maybe (ClassMethod, Cur)
+decClassMethod fuel bytes =
   if fuel <= 0 then
     Nothing
   else
@@ -632,7 +632,7 @@ decTraitMethod fuel bytes =
               Just (v1, b2) =>
                 case decExpr (fuel - 1) b2 of
                   Nothing => Nothing
-                  Just (v2, b3) => Just (TraitMethod v1 v2 noNodeRef, b3)
+                  Just (v2, b3) => Just (ClassMethod v1 v2 noNodeRef, b3)
           _ => Nothing
 
 -- | 解析 `Decl`：tag 必须与 `encDecl` 一致。
@@ -733,15 +733,15 @@ decDecl fuel bytes =
             case decStr (fuel - 1) b1 of
               Nothing => Nothing
               Just (v1, b2) =>
-                case decList decTraitParam (fuel - 1) b2 of
+                case decList decClassParam (fuel - 1) b2 of
                   Nothing => Nothing
                   Just (v2, b3) =>
                     case decExprList (fuel - 1) b3 of
                       Nothing => Nothing
                       Just (vsup, bsup) =>
-                        case decList decTraitMethod (fuel - 1) bsup of
+                        case decList decClassMethod (fuel - 1) bsup of
                           Nothing => Nothing
-                          Just (v3, b4) => Just (DTrait v1 v2 vsup v3 noNodeRef, b4)
+                          Just (v3, b4) => Just (DClass v1 v2 vsup v3 noNodeRef, b4)
           7 =>
             case decExprList (fuel - 1) b1 of
               Nothing => Nothing
@@ -1000,17 +1000,17 @@ decFieldComplete s =
     Nothing => Nothing
     Just (v, rest) => if curAtEnd rest then Just v else Nothing
 
--- | 整串解析 `TraitParam`：用串长当 fuel，并要求恰好消费完。
-export decTraitParamComplete : String -> Maybe TraitParam
-decTraitParamComplete s =
-  case decTraitParam (strLength s) (curOf s) of
+-- | 整串解析 `ClassParam`：用串长当 fuel，并要求恰好消费完。
+export decClassParamComplete : String -> Maybe ClassParam
+decClassParamComplete s =
+  case decClassParam (strLength s) (curOf s) of
     Nothing => Nothing
     Just (v, rest) => if curAtEnd rest then Just v else Nothing
 
--- | 整串解析 `TraitMethod`：用串长当 fuel，并要求恰好消费完。
-export decTraitMethodComplete : String -> Maybe TraitMethod
-decTraitMethodComplete s =
-  case decTraitMethod (strLength s) (curOf s) of
+-- | 整串解析 `ClassMethod`：用串长当 fuel，并要求恰好消费完。
+export decClassMethodComplete : String -> Maybe ClassMethod
+decClassMethodComplete s =
+  case decClassMethod (strLength s) (curOf s) of
     Nothing => Nothing
     Just (v, rest) => if curAtEnd rest then Just v else Nothing
 

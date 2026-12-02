@@ -59,8 +59,8 @@ isBuiltinName name =
 -- 经 Loader 加载的 DT 程序里，`Int` / `String` / `Bool` / 运算符号 / `str*` 都要能被
 -- 解析。这里只放行**纯解析**，语义仍由 `Elab` 的 prelude 决定。
 --
--- `show` / `eq` / `neq` / `lt` / `le` / `gt` / `ge` 不在放行表里：trait 与
--- 实例在库（`Base.Trait.Show` / `Base.Trait.Eq` / `Base.Trait.Ord`），裸名必须经 import 的导出表解析。
+-- `show` / `eq` / `neq` / `lt` / `le` / `gt` / `ge` 不在放行表里：class 与
+-- 实例在库（`Base.Class.Show` / `Base.Class.Eq` / `Base.Class.Ord`），裸名必须经 import 的导出表解析。
 isDtPreludeName : String -> Bool
 isDtPreludeName name = memName name dtPreludeNames
 
@@ -69,20 +69,20 @@ dtPreludeNames = append ["Type", "->", "_"] (append preludeTypeNames preludeValu
 
 -- 运算符别名替换与中缀重排已由 `Loader.Fixity` 在 resolve **之前**完成
 -- （`==` 等已变成 `eq` 等名字），这里没有运算符别名表。
--- trait 在库里定义，缺 import 是最常见的错误来源。除了常规的
+-- class 在库里定义，缺 import 是最常见的错误来源。除了常规的
 -- unbound/unknown 诊断，再给一条可操作提示（单文件 / 未 import 的场景）。
-traitImportHint : String -> String
-traitImportHint "Show" = " (trait Show is not in scope; add `import Base.Trait.Show`)"
-traitImportHint "Eq" = " (trait Eq is not in scope; add `import Base.Trait.Eq`)"
-traitImportHint "Ord" = " (trait Ord is not in scope; add `import Base.Trait.Ord`)"
-traitImportHint "show" = " (trait method show; add `import Base.Trait.Show`)"
-traitImportHint "eq" = " (trait method eq; add `import Base.Trait.Eq`)"
-traitImportHint "neq" = " (trait method neq; add `import Base.Trait.Eq`)"
-traitImportHint "lt" = " (trait method lt; add `import Base.Trait.Ord`)"
-traitImportHint "le" = " (trait method le; add `import Base.Trait.Ord`)"
-traitImportHint "gt" = " (trait method gt; add `import Base.Trait.Ord`)"
-traitImportHint "ge" = " (trait method ge; add `import Base.Trait.Ord`)"
-traitImportHint _ = ""
+classImportHint : String -> String
+classImportHint "Show" = " (class Show is not in scope; add `import Base.Class.Show`)"
+classImportHint "Eq" = " (class Eq is not in scope; add `import Base.Class.Eq`)"
+classImportHint "Ord" = " (class Ord is not in scope; add `import Base.Class.Ord`)"
+classImportHint "show" = " (class method show; add `import Base.Class.Show`)"
+classImportHint "eq" = " (class method eq; add `import Base.Class.Eq`)"
+classImportHint "neq" = " (class method neq; add `import Base.Class.Eq`)"
+classImportHint "lt" = " (class method lt; add `import Base.Class.Ord`)"
+classImportHint "le" = " (class method le; add `import Base.Class.Ord`)"
+classImportHint "gt" = " (class method gt; add `import Base.Class.Ord`)"
+classImportHint "ge" = " (class method ge; add `import Base.Class.Ord`)"
+classImportHint _ = ""
 
 -- ---------------------------------------------------------------
 -- type / value / ctor 三个命名空间（不拍平成一个表）
@@ -91,7 +91,7 @@ traitImportHint _ = ""
 -- 把构造子名也放进类型表），类型名在值位置、值名在类型位置都会命中，Elab 只能靠
 -- 「kind 是不是宇宙」兜住。每个解析入口只查与自己位置对应的表（见 `Namespaces`）。
 --
--- 注意 trait 方法按**构造子**命名空间处理，与导出表把方法记成 "ctor" kind 一致；
+-- 注意 class 方法按**构造子**命名空间处理，与导出表把方法记成 "ctor" kind 一致；
 -- record 名同时是类型名与构造子（两处都登记）。
 declValueNames : Decl -> List String
 declValueNames d =
@@ -102,10 +102,10 @@ declValueNames d =
     DAxiom name _ty _sp => [name]
     DExtern name _cName _ty _sp => [name]
     DInstance _ctxE _head _methods _sp => []
-    -- data / record / trait 只登记在类型与构造子命名空间，不进值表。
+    -- data / record / class 只登记在类型与构造子命名空间，不进值表。
     DData _ _ _ _ _ _ _ _ _ _ => []
     DRecord _ _ _ _ _ _ _ => []
-    DTrait _ _ _ _ _ => []
+    DClass _ _ _ _ _ => []
 
 -- 值命名空间：DFun / 签名 / 实例名。
 valueNamesOf : List Decl -> List String
@@ -114,7 +114,7 @@ valueNamesOf decls = concatMap declValueNames decls
 -- 从声明列表算出三个命名空间（Loader 入口与 Flatten 的分离编译入口共用）。
 -- data/record 构造子的候选表。第二段是**未加模块 prefix**的族限定名：
 --   data 构造子 -> "Data.Ctor"；record 构造子 -> "Record"（构造子名 = 类型名）。
--- trait 方法不在其中（不是族的构造子，仍按原名字解析）。
+-- class 方法不在其中（不是族的构造子，仍按原名字解析）。
 -- | 从声明列表收集构造子候选（短名 → 族限定名）。
 ctorCandsOf : List Decl -> List (String, String)
 ctorCandsOf [] = []
@@ -128,7 +128,7 @@ ctorCandsOf (d :: rest) =
     DExtern _ _ _ _ => ctorCandsOf rest
     DSig _ _ _ _ => ctorCandsOf rest
     DFun _ _ _ _ => ctorCandsOf rest
-    DTrait _ _ _ _ _ => ctorCandsOf rest
+    DClass _ _ _ _ _ => ctorCandsOf rest
     DInstance _ _ _ _ => ctorCandsOf rest
 
 -- | 解析期命名空间（`release` 决定 assert/todo 拒绝检查是否生效；
@@ -161,7 +161,7 @@ localCtorTargets prefix ns name =
   map (\p => mangle prefix (secondOf p)) (filter (\p => firstOf p == name) ns.nsCtorCands)
 
 -- 构造子候选 = 本模块 data/record 构造子 ∪ 所有 open import 里的
--- data/record 构造子（trait method 不参与；本地不再无条件遮蔽 import）。
+-- data/record 构造子（class method 不参与；本地不再无条件遮蔽 import）。
 -- 候选按出现顺序去重（`Base.nubNames`）。
 -- 从 (module, ExportEntry) 取 target（lambda 里直接字段访问在 vuna 里不可用）。
 -- | `(module, ExportEntry)` 里的 target（lambda 里不能直接字段访问）。
@@ -363,7 +363,7 @@ ctorTargetInDecls mname famTarget base (d :: rest) =
     DExtern _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DSig _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DTrait _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DClass _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DInstance _ _ _ _ => ctorTargetInDecls mname famTarget base rest
 
 -- | 构造子列表里是否有该短名。
@@ -698,7 +698,7 @@ resolveGlobal modules label prefix ns imports scope name =
                       Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn ns.nsModuleTbl ns.nsOpenNames name) (
                           \tpairs =>
                             case tpairs of
-                              [] => onErrDiag (appendMessage "${suggest name (append ns.nsValues (append ns.nsCtors (append ns.nsTypes scope)))}") (onErrDiag (appendMessage (traitImportHint name)) (rnNoLoc1 (UnknownVariable name) name))
+                              [] => onErrDiag (appendMessage "${suggest name (append ns.nsValues (append ns.nsCtors (append ns.nsTypes scope)))}") (onErrDiag (appendMessage (classImportHint name)) (rnNoLoc1 (UnknownVariable name) name))
                               _ => Vuna.Compiler.Base.Common.bind (unifyEntryPairs label "name" name tpairs) (\p => OkC (secondOf p).target)
                         )
                   _ =>
@@ -736,7 +736,7 @@ pickCtorOrOver name [t] = t
 pickCtorOrOver name cands = reservedText (RsOverCtor name cands)
 
 -- 构造子位置（模式、record 构造、以及类型位置的索引构造子退化）：候选集 = 本地
--- data/record 构造子 ∪ open import 的 data/record 构造子；trait method 按原名解析。
+-- data/record 构造子 ∪ open import 的 data/record 构造子；class method 按原名解析。
 -- | 构造子位置的名字解析（模式、record 构造、类型位置的索引构造子退化）。
 resolveCtor : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveCtor modules label prefix ns imports name =
@@ -944,12 +944,12 @@ resolveRecValues fuel modules label prefix ns imports scope (binding :: rest) =
 -- 模板字符串降级（rename 之后、Elab 之前）。
 --
 --   * 文本块 → `EStr`（空文本块跳过）；
---   * 洞 → `EApp (EVar "Base.Trait.Interp.interp") [e]`：转换语义**完全由 base 的 `Interp`
+--   * 洞 → `EApp (EVar "Base.Class.Interp.interp") [e]`：转换语义**完全由 base 的 `Interp`
 --     实例决定**（blanket `Show a => Interp a` / `Interp String` / 用户实例），编译器
 --     只负责这一步纯语法糖；
 --   * 整体用 `++` 左结合链串起来（1 块直接返回；模板通常只有少量块）。
 --
--- 生成的名字已是 canonical（`Base.Trait.Interp.interp` 由 `Intrinsics` 唯一给出，`++` 是内建名），
+-- 生成的名字已是 canonical（`Base.Class.Interp.interp` 由 `Intrinsics` 唯一给出，`++` 是内建名），
 -- 不再走二次名字解析。
 lowerTemplate : NodeRef -> List InterpPart -> Expr
 lowerTemplate sp parts =
@@ -1089,9 +1089,9 @@ resolveDo fuel modules label prefix ns imports scope stmts blockSpan =
       [DExpr e sp] => resolveExpr (fuel - 1) modules label prefix ns imports scope e
       _ => Vuna.Compiler.Base.Common.bind (resolveDoBind modules label prefix ns imports scope) (\bindName => resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName stmts blockSpan)
 
--- 块作用域里的 `bind`：唯一真源是普通名字解析（局部 trait 方法 / import 的值 / 外层局部
--- 绑定都可能命中），支持「本地自定义 `trait Monad`」的夹具。
--- | 在块作用域里解析 `bind` 一次（局部 trait 方法 / import / 外层绑定都可能命中）。
+-- 块作用域里的 `bind`：唯一真源是普通名字解析（局部 class 方法 / import 的值 / 外层局部
+-- 绑定都可能命中），支持「本地自定义 `class Monad`」的夹具。
+-- | 在块作用域里解析 `bind` 一次（局部 class 方法 / import / 外层绑定都可能命中）。
 resolveDoBind : List Module -> String -> String -> Namespaces -> List Import -> List String -> Check String
 resolveDoBind modules label prefix ns imports scope =
   case resolveGlobal modules label prefix ns imports scope ">>=" of
@@ -1350,13 +1350,13 @@ typeProjectionBase modules label prefix ns imports bound head =
 
 -- 约束项（签名 ctx / 实例 ctx）的接口名单独报错。`C a` 的 `C` 未绑定时若直接走
 -- `resolveTypeExpr`，类型位置会退化成构造子解析并报 "unknown constructor C"——对约束语义
--- 是误导。这里先解析头名，未绑定即报 `unknown interface`；头名合法时其余实参仍按类型解析。
+-- 是误导。这里先解析头名，未绑定即报 `unknown class`；头名合法时其余实参仍按类型解析。
 resolveConstraintExpr : List Module -> String -> String -> Namespaces -> List Import -> Expr -> Check Expr
 resolveConstraintExpr modules label prefix ns imports cx =
   case constraintHeadOf cx of
     Just n =>
       case resolveTypeName modules label prefix ns imports n of
-        ErrC _ => onErrDiag (withFallbackSpan (exprSpan cx)) (rnNoLoc1 (UnknownInterface n) n)
+        ErrC _ => onErrDiag (withFallbackSpan (exprSpan cx)) (rnNoLoc1 (UnknownClass n) n)
         OkC _ => resolveTypeExpr resolveFuelBound modules label prefix ns imports cx
     Nothing => resolveTypeExpr resolveFuelBound modules label prefix ns imports cx
 
@@ -1443,10 +1443,10 @@ resolveDecl modules label prefix ns imports d =
       Vuna.Compiler.Base.Common.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
         (\dn => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField lin sp))))
-    DTrait tname params supers methods sp =>
+    DClass tname params supers methods sp =>
       Vuna.Compiler.Base.Common.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix tname))
-        (\tn => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) supers) (\ss => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveTraitMethod modules label prefix ns imports) methods) (\ms => OkC (DTrait tn params ss ms sp))))
+        (\tn => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) supers) (\ss => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (resolveClassMethod modules label prefix ns imports) methods) (\ms => OkC (DClass tn params ss ms sp))))
     DInstance ctxE head methods sp =>
       Vuna.Compiler.Base.Common.bind
         (Vuna.Compiler.Base.Common.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctxE)
@@ -1475,11 +1475,11 @@ resolveRecordField modules label prefix ns imports (Field fname ty r) =
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (checkBinder label fname))
     (\_ => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Field fname ty2 r)))
 
-resolveTraitMethod : List Module -> String -> String -> Namespaces -> List Import -> TraitMethod -> Check TraitMethod
-resolveTraitMethod modules label prefix ns imports (TraitMethod mname ty r) =
+resolveClassMethod : List Module -> String -> String -> Namespaces -> List Import -> ClassMethod -> Check ClassMethod
+resolveClassMethod modules label prefix ns imports (ClassMethod mname ty r) =
   Vuna.Compiler.Base.Common.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (resolveTopName label prefix mname))
-    (\n => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (TraitMethod n ty2 r)))
+    (\n => Vuna.Compiler.Base.Common.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (ClassMethod n ty2 r)))
 
 resolveInstanceMethod : List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveInstanceMethod modules label prefix ns imports (DSig name ctx ty sp) =
@@ -1532,7 +1532,7 @@ exprLowerNames (EVar n _) = if isLowerIdent n then [n] else []
 exprLowerNames (EApp fn args _) = append (exprLowerNames fn) (concatMap exprLowerNames args)
 exprLowerNames _ = []
 
--- 小写名判据与 `Elab.Sig` / `Elab.Trait` 共用 `Frontend.Name.isLowerName`。
+-- 小写名判据与 `Elab.Sig` / `Elab.Class` 共用 `Frontend.Name.isLowerName`。
 isLowerIdent : String -> Bool
 isLowerIdent n = isLowerName n
 

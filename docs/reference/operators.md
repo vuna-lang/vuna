@@ -2,7 +2,7 @@
 
 本文是运算符语义的**唯一权威**：运算符与函数的关系、`Eq` / `Ord` / `Num` 的真源、fixity 声明的唯一
 来源、可见闭包与去重、实例落点规则、内建特化、反引号 / section / 用户符号名，以及系统边界。
-语言语法的形式清单见 [frontend-syntax.md](frontend-syntax.md)，trait / 字典见 [type-system.md](type-system.md)，原语见
+语言语法的形式清单见 [frontend-syntax.md](frontend-syntax.md)，class / 字典见 [type-system.md](type-system.md)，原语见
 [primitives.md](primitives.md)。
 
 ## 终态模型
@@ -10,10 +10,10 @@
 **运算符 = 有 fixity 的普通名字**：`a op b` 与 `op a b` 同义；`` a `f` b `` 与 `f a b` 同义。
 运算符不拥有独立语义，也不存在「只有编译器能定义运算符」的第二套命名空间。
 
-比较 / 相等 `==` `/=` `<` `<=` `>` `>=` **就是** `Base.Trait.Eq` / `Base.Trait.Ord` 的方法名；
-算术 `+` / `-` / `*` / `/` **就是** `Base.Trait.Num` 的方法名（内建四则对用户不可见，
+比较 / 相等 `==` `/=` `<` `<=` `>` `>=` **就是** `Base.Class.Eq` / `Base.Class.Ord` 的方法名；
+算术 `+` / `-` / `*` / `/` **就是** `Base.Class.Num` 的方法名（内建四则对用户不可见，
 codegen / 核心求值仍按 runtime 映射；用户实现 `Num` 配 `FromInt` 即可重载）。
-trait 方法、instance 方法与 data 构造子都可以用符号名声明。
+class 方法、instance 方法与 data 构造子都可以用符号名声明。
 
 **声明位带括号，使用位裸写**：`(==) : a -> a -> Bool`、`(<+>) x y = ...`、
 `(::) : a -> List a -> List a`；使用时写中缀 `a == b`，把运算符当值/前缀应用时写
@@ -21,7 +21,7 @@ trait 方法、instance 方法与 data 构造子都可以用符号名声明。
 
 一元负号：前缀 `-` 在数字字面量上直接成为负字面量（`-1`，`(-1)` 与 `(- 1)` 按
 `-` 与数字是否紧邻区分）；其它表达式展开成 `negate e`，`negate` 是独立的
-`Base.Trait.Neg` trait（`Int` / `Float` 有实例）。`Nat` 没有加法逆元，`-x : Nat` 是类型错误；
+`Base.Class.Neg` class（`Int` / `Float` 有实例）。`Nat` 没有加法逆元，`-x : Nat` 是类型错误；
 `f - 1` 仍是二分减法。
 
 ## 机制（`Vuna.Compiler.Loader.Fixity`）
@@ -60,11 +60,11 @@ trait 方法、instance 方法与 data 构造子都可以用符号名声明。
 
 ## `Eq` / `Ord` 的唯一真源
 
-- 方法名是唯一真源：`Base.Trait.Eq` 的 `(==)` / `(/=)`，`Base.Trait.Ord` 的 `(<)` / `(<=)` /
+- 方法名是唯一真源：`Base.Class.Eq` 的 `(==)` / `(/=)`，`Base.Class.Ord` 的 `(<)` / `(<=)` /
   `(>)` / `(>=)`。
 - `Elab` 的运算符特化按「名字是否为 Eq/Ord 类的方法投影」判定
   （`Elab.Dict.isEqMethod` / `isCmpMethod`，从类表取投影名，不硬编码模块前缀）；
-  投影名最后一段就是运算符名（`Base.Trait.Eq.==` → `==`），实例与派生体用哪种写法都能命中。
+  投影名最后一段就是运算符名（`Base.Class.Eq.==` → `==`），实例与派生体用哪种写法都能命中。
 - Int / String / Float 上的特化（`bi_eq_int` / `bi_eq_str` / `bi_eq_float` / `bi_*_int` /
   `bi_*_float` / `bi_*_str` / `bi_*_bool`）是 **内建实例实现**，不是运算符的独立语义：它可以发生在
   方法投影的饱和应用上，因此手写实例、`deriving` 生成的比较都命中同一条规则；
@@ -73,22 +73,22 @@ trait 方法、instance 方法与 data 构造子都可以用符号名声明。
 
 ## `Num` 的唯一真源
 
-- 方法名是唯一真源：`Base.Trait.Num` 的 `(+)` / `(-)` / `(*)` / `(/)`（fixity 也在该模块）。
+- 方法名是唯一真源：`Base.Class.Num` 的 `(+)` / `(-)` / `(*)` / `(/)`（fixity 也在该模块）。
 - `Elab` 的算术特化按「名字是否为 `Num` 类的方法投影」判定（`Elab.Dict.numMethodOpName`，
   从类表取投影名、不硬编码模块前缀），把投影映射回运算符名后复用
   `Elab/Term/Impl.specializeArithCheck/AppFuel`；实例体里写 `x + y` 不会自递归。
 - Int / Nat / Float 的 `Num` 实现在类型模块（`Base.Data.Int` / `Base.Data.Nat` / `Base.Data.Float`），
-  精化器把它们特化回 `bi_*` / `nat*` 内建原语；其它类型回落到普通 trait 方法应用
+  精化器把它们特化回 `bi_*` / `nat*` 内建原语；其它类型回落到普通 class 方法应用
   （`Num a =>` 泛型代码）。
 - **用户类型可重载四则**：实现 `Num`（并配 `FromInt` 让字面量在期望类型位置降级）后
   `1 + 2 : MyNum` 可用；期望结果类型经 hint 先解出类参数，实参字面量再按该类型 check
-  （夹具 `packages/compiler/test/corpus/traits/53_user_num`）。推断位置（没有期望类型）仍按 Int 字面量，
+  （夹具 `packages/compiler/test/corpus/classes/53_user_num`）。推断位置（没有期望类型）仍按 Int 字面量，
   与既有「字面量默认 Int」一致。
-- 终止性检查的 fuel 递减规则认 `-` 与 `Base.Trait.Num.-` 投影
+- 终止性检查的 fuel 递减规则认 `-` 与 `Base.Class.Num.-` 投影
   （`Elab/Termination/Measure.isSubOpName`）。
-- 算术运算符来自 `Base.Trait.Num`（fixity 声明在该模块）：**不依赖 vuna-base 的包
+- 算术运算符来自 `Base.Class.Num`（fixity 声明在该模块）：**不依赖 vuna-base 的包
   没有这套运算符**，与 `Eq` / `Ord` 等方法一样必须在作用域里（无 base 上下文不能写
-  `+ - * /`；base 包内模块则按需 `import Base.Trait.Num`）。
+  `+ - * /`；base 包内模块则按需 `import Base.Class.Num`）。
 
 ## 库声明表
 
@@ -99,29 +99,29 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 
 | 符号 | 优先级 / 结合 | 定义所在模块 | 说明 |
 | --- | --- | --- | --- |
-| `==` | 4 左 | `Base.Trait.Eq` | `Eq` 方法（`(==)`） |
-| `/=` | 4 左 | `Base.Trait.Eq` | `Eq` 方法（`(/=)`） |
-| `<` `<=` `>` `>=` | 4 左 | `Base.Trait.Ord` | `Ord` 方法（`(<)` 等） |
-| `&&` `\|\|` | 3 / 2 左 | `Base.Data.Bool` | 短路内建（不是 trait 方法）；fixity 由编译器固定 |
-| `+` `-` | 6 左 | `Base.Trait.Num` | `Num` 方法（`(+)` / `(-)`；实例由精化器特化回内建原语） |
-| `*` `/` | 7 左 | `Base.Trait.Num` | `Num` 方法（`(*)` / `(/)`） |
+| `==` | 4 左 | `Base.Class.Eq` | `Eq` 方法（`(==)`） |
+| `/=` | 4 左 | `Base.Class.Eq` | `Eq` 方法（`(/=)`） |
+| `<` `<=` `>` `>=` | 4 左 | `Base.Class.Ord` | `Ord` 方法（`(<)` 等） |
+| `&&` `\|\|` | 3 / 2 左 | `Base.Data.Bool` | 短路内建（不是 class 方法）；fixity 由编译器固定 |
+| `+` `-` | 6 左 | `Base.Class.Num` | `Num` 方法（`(+)` / `(-)`；实例由精化器特化回内建原语） |
+| `*` `/` | 7 左 | `Base.Class.Num` | `Num` 方法（`(*)` / `(/)`） |
 | `++` | 5 右 | `Base.Data.String` | String 内建值 |
 | `::` | 5 右 | `Base.Data.List` / `Base.Effect.Core.Row` | 两个族各自的 cons 构造子（同名，按期望族定向解析） |
-| `>>=` | 1 右 | `Base.Trait.Monad` | `Monad` 方法（`(>>=)`） |
-| `>>` | 1 左 | `Base.Trait.Monad` | `a >> b` 展开为 `(>>=) a (\_ => b)`（Loader 的 do 派生，用调用点可见的 `>>=`） |
+| `>>=` | 1 右 | `Base.Class.Monad` | `Monad` 方法（`(>>=)`） |
+| `>>` | 1 左 | `Base.Class.Monad` | `a >> b` 展开为 `(>>=) a (\_ => b)`（Loader 的 do 派生，用调用点可见的 `>>=`） |
 | `$` | 0 右 | `Base.Data.Function` | 低优先级应用：`f $ x` ≡ `f x` |
 | `\|>` | 1 左 | `Base.Data.Function` | 正向管道：`x \|> f` ≡ `f x` |
 
 `>>` 留在 Loader 的 do 派生里：它需要「丢弃第一个结果」的适配，且必须用**调用点可见**
-的 `>>=`（模块内自定义 Monad trait 时也要绑对）；`Base.Trait.Monad` 提供它的 fixity 声明
+的 `>>=`（模块内自定义 Monad class 时也要绑对）；`Base.Class.Monad` 提供它的 fixity 声明
 以及 `(>>) : Monad m => m a -> m b -> m b` 的等价定义。base 包模块**不**自动注入 Prelude
 （`packages/base/vuna.toml` 设 `implicit-prelude = false`），因此每个模块用到的运算符
 必须由本模块声明或 import 闭包可见。
 
-`pure` 在 `Base.Trait.Applicative`（`Base.Trait.Monad` 重导出）；`Applicative` 的三个方法 `pure` / `ap` /
-`liftA2` 都由实例显式实现（trait 没有默认实现）。把 `liftA2` 写成从 `ap` 派生的顶层函数
+`pure` 在 `Base.Class.Applicative`（`Base.Class.Monad` 重导出）；`Applicative` 的三个方法 `pure` / `ap` /
+`liftA2` 都由实例显式实现（class 没有默认实现）。把 `liftA2` 写成从 `ap` 派生的顶层函数
 也可以：字典方法字段是不透明值，访问器在方法签名上 cast 一次，`pure` / `ap` 各自按调用点
-实例化（见 [records-traits.md](records-traits.md)）。
+实例化（见 [records-classes.md](records-classes.md)）。
 
 ## 反引号中缀、section、用户符号名
 
@@ -153,13 +153,13 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 
 ## 算术运算符的特化
 
-`+ - * /` 是 `Base.Trait.Num` 的方法；`Base.Data.Int` / `Base.Data.Nat` / `Base.Data.Float` 的实例
+`+ - * /` 是 `Base.Class.Num` 的方法；`Base.Data.Int` / `Base.Data.Nat` / `Base.Data.Float` 的实例
 方法体写内建运算符，精化器按期望类型/实参类型把它们特化回内建原语：
 
 - 期望类型或两侧都是 Nat（含 Nat + 整数字面量）→ `natAdd/natSub/natMul/natDiv`，结果 Nat；
 - 任一操作数是真正的 `Int` → 保持 Int intrinsic，Nat 一侧插入 `natToInt`（隐式提升）；
 - 期望 Int 而表达式推出 Nat → 整个表达式提升；期望 Nat 而操作数是 Int（非字面量）→ 类型错误；
-- 期望类型是其它类型（用户 `Num` 实例）→ 不特化，走普通 trait 方法应用；字面量实参按
+- 期望类型是其它类型（用户 `Num` 实例）→ 不特化，走普通 class 方法应用；字面量实参按
   `FromInt` 在该类型下降级（期望结果类型 hint）；
 - Float 的特化到 IEEE 语义（除零不失败，见 [floats.md](floats.md)），与 Int 的除零检查不同。
 
@@ -178,31 +178,31 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 - **parser 没有固定运算符表**：`Frontend/Parser/Support.vuna` 没有 `infixInfo`；`::` / `>>=` /
   `>>` 都由声明表提供 fixity（`>>` 另走 do 派生）。`[]` / `[a, b]` 列表字面量与 pattern 仍以
   `(::)`/`Nil` 折叠（语法糖，不是运算符）。
-- **`&&` / `||`** 是短路内建（不是 trait 方法），fixity 来自 `Base.Data.Bool` 声明。
+- **`&&` / `||`** 是短路内建（不是 class 方法），fixity 来自 `Base.Data.Bool` 声明。
 - **`++`** 是 String 内建值，fixity 来自 `Base.Data.String` 声明；**`+` / `-` / `*` / `/`** 是
-  `Base.Trait.Num` 方法（fixity 来自 `Base.Trait.Num` 声明），内建名只保留给 codegen / 核心求值
+  `Base.Class.Num` 方法（fixity 来自 `Base.Class.Num` 声明），内建名只保留给 codegen / 核心求值
   的 runtime 映射（`intrinsicVisible=False`）。
 
 ## 实例落点规则
 
-**实例优先放类型模块**（类型模块 import trait 模块，依赖单向）；**仅当 trait 签名直接
-依赖该类型、放类型模块会成环时，才放 trait 模块**。
+**实例优先放类型模块**（类型模块 import class 模块，依赖单向）；**仅当 class 签名直接
+依赖该类型、放类型模块会成环时，才放 class 模块**。
 
 | 类型 | 实例落点 | 原因 |
 | --- | --- | --- |
-| `Bool` | `Show` → `Base.Data.Bool`；`Eq` / `Ord` → `Base.Trait.Eq` / `Base.Trait.Ord` | `Show` 方法签名不依赖 Bool，可放类型模块；`eq : a -> a -> Bool` 的返回类型是 Bool，放 `Base.Data.Bool` 会形成 `Base.Data.Bool ↔ Base.Trait.Eq` 的 import 环（Loader 报 `ImportCycle`） |
+| `Bool` | `Show` → `Base.Data.Bool`；`Eq` / `Ord` → `Base.Class.Eq` / `Base.Class.Ord` | `Show` 方法签名不依赖 Bool，可放类型模块；`eq : a -> a -> Bool` 的返回类型是 Bool，放 `Base.Data.Bool` 会形成 `Base.Data.Bool ↔ Base.Class.Eq` 的 import 环（Loader 报 `ImportCycle`） |
 | `Int` | `Base.Data.Int` | primitive 类型模块；实例体走 Int 内建特化 |
 | `Float` | `Base.Data.Float` | primitive 类型模块；实例体走 Float 内建特化；随 `Prelude` 自动加载 |
-| `String` | `Eq` / `Ord` → `Base.Data.String`；`Show` → `Base.Trait.Show` | String 经 `Base.Trait.Interp` 依赖 `Base.Trait.Show`，把 `Show String` 放回 String 会成环 |
+| `String` | `Eq` / `Ord` → `Base.Data.String`；`Show` → `Base.Class.Show` | String 经 `Base.Class.Interp` 依赖 `Base.Class.Show`，把 `Show String` 放回 String 会成环 |
 | `List` / `Maybe` / `Pair` / `Result` | 各自模块 | 约束 `Show`；另有 `Eq`（List/Maybe/Pair/Result）、`Ord`（List/Maybe/Pair）、`Hashable`、`Applicative` / `Foldable` / `Traversable` 实例 |
-| `Ordering` / `Unit` | `Base.Trait.Ord` / `Base.Data.Unit` | `Ordering` 定义在 trait 模块 `Base.Trait.Ord`（`compare` 依赖它）；`Unit` 是普通 data，实例跟类型模块 |
+| `Ordering` / `Unit` | `Base.Class.Ord` / `Base.Data.Unit` | `Ordering` 定义在 class 模块 `Base.Class.Ord`（`compare` 依赖它）；`Unit` 是普通 data，实例跟类型模块 |
 | `Array` | 内建类型，实例可放任意模块（约定 `Base.Container.Array` 等） | 没有定义模块；孤儿规则对它们放行（`isGlobalHeadType` 对内建类型放行）。`Show` / `Eq (Array a)` 已落在 `Base.Container.Array`（实例体经 `toList` 复用 List） |
 | `HashMap` / `HashSet` | 各自模块 | 抽象类型，构造器不导出；`Show` 实例经 `toList`（`HashMap` 的 `toList` 需要 `Eq k`） |
 
 实例实现：data 类型用模式匹配（`Bool` 按 `True`/`False` 穷尽；`deriving (Eq)` 生成
 同形实例）；primitive 没有构造子，`Int`/`String` 的实例体写 `==` / `<`，命中内建特化，
 不自递归。实例必须被加载才参与搜索：`Base.vuna` / `Prelude.vuna` 显式
-`import Base.Data.Int`；`Show Bool` 随 `Base.Data.Bool`、`Eq/Ord Bool` 随 `Base.Trait.Eq` / `Base.Trait.Ord` 加载。
+`import Base.Data.Int`；`Show Bool` 随 `Base.Data.Bool`、`Eq/Ord Bool` 随 `Base.Class.Eq` / `Base.Class.Ord` 加载。
 
 ## 实现落点
 
@@ -214,13 +214,13 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 | 文件可见 fixity（lint / index / doc / 符号排序） | `Loader.Flatten.fixitiesForSource` + `Loader.Fixity.reorderProgram` |
 | 方法投影判定 / 特化 | `Elab.Dict.isEqMethod` / `isCmpMethod` / `specializeEqTy` / `specializeCmpTy` |
 | 内建 runtime 名 | `Vuna.Compiler.Base.Intrinsics.allIntrinsics`（`bi_*` 仅内部可见） |
-| trait 声明 / 库声明表 | `packages/base/lib/Base/{Eq,Ord,Bool,Int,String,List,Monad,Applicative,Monoid,Foldable,Traversable,Hashable}.vuna` |
+| class 声明 / 库声明表 | `packages/base/lib/Base/{Eq,Ord,Bool,Int,String,List,Monad,Applicative,Monoid,Foldable,Traversable,Hashable}.vuna` |
 | `>>` 的展开 | `Loader.Fixity.infixTerm`（`bind a (\_ -> b)`）；fixity 声明在 `packages/base/lib/Base/Monad.vuna` |
 | 终止性守卫识别 | `Elab.Termination.Measure.guardPosVar`（按 `Ord` 方法短名 `<`/`<=`/`>`/`>=`；实现也接受 `lt`/`le`/`ge` 形状） |
 
 ## 测试
 
-- `packages/compiler/test/corpus/traits/16_eq_ord_alias.vuna`：`==` / `/=` / `<` 等运算符与
+- `packages/compiler/test/corpus/classes/16_eq_ord_alias.vuna`：`==` / `/=` / `<` 等运算符与
   `(==)` / `(<)` 前缀写法一致；Int/String 特化、Bool 模式匹配实例、`deriving (Eq, Ord)`、`mem` 的字典穿参。
 - `packages/compiler/test/corpus/dt/64_backtick_infix`：反引号中缀与默认 9 左结合、与 `+` / `*` 混排。
 - `packages/compiler/test/corpus/dt/65_section`：`(+)` / `(+ e)` / `(e +)`、`(::)` / `(==)` 作为值、与普通括号混用。

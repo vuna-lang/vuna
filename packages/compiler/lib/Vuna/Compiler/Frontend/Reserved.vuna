@@ -387,7 +387,7 @@ isSynthName name = startsWith synthNamePrefix name
 export sectionBinderName : String
 sectionBinderName = "#section"
 
--- | 自由字典目标的 binder 名（`Elab/Trait`）；编号是定义内组序号，只用于去重。
+-- | 自由字典目标的 binder 名（`Elab/Class`）；编号是定义内组序号，只用于去重。
 export dictBinderName : Int -> String
 dictBinderName k = "#dict${strFromInt k}"
 

@@ -1,7 +1,7 @@
 module Vuna.DoLetSample where
 
 import Base.Data.Maybe as Maybe
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 
 run : Maybe Int
 run =

@@ -88,7 +88,7 @@
 | eff_tick | −18% | 55.3 → 15.3 KB |
 | records | −5% | — |
 | queue | ~0% | — |
-| string_ops / traits / eff_deep / eff_bracket | 0..−8% | — |
+| string_ops / classes / eff_deep / eff_bracket | 0..−8% | — |
 | float_math / tco_mutual | 中性到更差 | — |
 
 增益几乎全来自内联 + DCE，不是指令选择：关掉 binaryen 内联
@@ -134,7 +134,7 @@ binder 全量拷进 `$env` 数组（与 native 同策略），闭包应用经 `$
 | --- | --- | --- |
 | arith | 78 → 44 ms（−44%） | 45 → 31 ms（−31%） |
 | nat_bits | 38 → 30 ms（−21%） | 33 → 28 ms（−15%） |
-| float_math / traits / string_ops / hashmap / micro_concat / eff_tick | 持平 | 持平 |
+| float_math / classes / string_ops / hashmap / micro_concat / eff_tick | 持平 | 持平 |
 | treemap | 持平 | 持平 |
 
 ## 3. 模块布局（稳定 diff）

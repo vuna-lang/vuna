@@ -142,20 +142,20 @@ entry = "app/Main.vuna"
 check = false
 tags = ["records"]
 
-[family.traits_files]
+[family.classes_files]
 areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
-dir = "corpus/traits"
+dir = "corpus/classes"
 matrix = "pure"
 check = false
-tags = ["traits"]
+tags = ["classes"]
 
-[family.traits_dirs]
+[family.classes_dirs]
 areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
-dir = "corpus/traits"
+dir = "corpus/classes"
 matrix = "pure"
 entry = "app/Main.vuna"
 check = false
-tags = ["traits"]
+tags = ["classes"]
 
 [family.monad]
 areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]

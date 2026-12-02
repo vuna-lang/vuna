@@ -2,7 +2,7 @@ module Vuna.Compiler.Elab.Meta where
 
 -- Vuna.Compiler.Elab.Meta：Elab 的共享工具层：值/构造子引用（零参构造子、Bool 专用表示）、convEc 与元变量解的作用域复核、
 -- 全局签名表与 UTC 收集、dt data/ctor 查找、telescope 与结果 spine 计算、已解元变量内联、
--- 擦除判据（piBinderRig / isIndexDomain 等）、以及 trait/instance 的命名辅助。
+-- 擦除判据（piBinderRig / isIndexDomain 等）、以及 class/instance 的命名辅助。
 -- 对外门面是 `Vuna.Compiler.Elab`；本模块按真实调用图与其余 `Elab.*` 子模块分工。
 import Vuna.Compiler.Base.Diag
 import Base.Data.List as List
@@ -227,7 +227,7 @@ globalLookup name [] = Nothing
 globalLookup name ((n, ty) :: rest) = if name == n then Just ty else globalLookup name rest
 
 -- 全局名查找的**热路径**入口：先查 Ec 里的哈希索引（O(1)），未命中再回落到线性扫。
--- 回落是必要的：索引只在 `elabBodies` 之前从当时的 globals 建一次，之前的数据族/trait/
+-- 回落是必要的：索引只在 `elabBodies` 之前从当时的 globals 建一次，之前的数据族/class/
 -- 签名阶段索引为空（那些阶段总量小，线性扫可接受）；索引与 globals 不一致时以列表为准。
 export globalsLookup : String -> List (String, Term) -> Ec -> Maybe Term
 globalsLookup name globals ec =
@@ -289,7 +289,7 @@ collectSigsInto banned preludeBanned paramKinds seen acc (d :: rest) =
       collectSigsInto banned preludeBanned paramKinds seen acc rest
     DRecord _name _params _fields _derivings _viaField _lin _sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
-    DTrait _name _params _supers _methods _sp =>
+    DClass _name _params _supers _methods _sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
     DInstance _ctxE _head _methods _sp =>
       collectSigsInto banned preludeBanned paramKinds seen acc rest
@@ -324,7 +324,7 @@ collectDataDecls (d :: rest) acc =
     DExtern _ _ _ _ => collectDataDecls rest acc
     DSig _ _ _ _ => collectDataDecls rest acc
     DFun _ _ _ _ => collectDataDecls rest acc
-    DTrait _ _ _ _ _ => collectDataDecls rest acc
+    DClass _ _ _ _ _ => collectDataDecls rest acc
     DInstance _ _ _ _ => collectDataDecls rest acc
 
 -- 绑到实际族上。
@@ -339,7 +339,7 @@ dataNamesOf (d :: rest) =
     DExtern _ _ _ _ => dataNamesOf rest
     DSig _ _ _ _ => dataNamesOf rest
     DFun _ _ _ _ => dataNamesOf rest
-    DTrait _ _ _ _ _ => dataNamesOf rest
+    DClass _ _ _ _ _ => dataNamesOf rest
     DInstance _ _ _ _ => dataNamesOf rest
 
 export nonEmpty : List a -> Bool
@@ -401,7 +401,7 @@ dtCtorLookupEc ec name =
 -- （`data Pair a b where Pair : ...` 的族与构造子都叫 `<M>.Pair`），所以「这个名字属于
 -- 类型还是值命名空间」不能在调用点靠「kind 是不是宇宙」猜，而要按表查：
 --
---   typeLookup  —— 类型命名空间：数据族（含 trait 字典族，字典族也是普通 DtData）与
+--   typeLookup  —— 类型命名空间：数据族（含 class 字典族，字典族也是普通 DtData）与
 --                  **类型层全局**（签名是「Pi 链 → 宇宙」的 def，如 `sel : Nat -> Type`）；
 --   valueLookup —— 值命名空间：构造子优先（同名时值位置取构造子），再全局定义；
 --                  数据族名也在这里命中——它作为「类型作为项」有 kind 当类型。
@@ -671,10 +671,10 @@ lookupDataHead name (h :: rest) =
     lookupDataHead name rest
 
 -- ---------------------------------------------------------------
--- 接口（trait）与实例（instance）——字典编码
+-- 接口（class）与实例（instance）——字典编码
 -- ---------------------------------------------------------------
 -- 不新增 Core 节点，全部落到既有 data / 隐式 Pi / 构造子上：
--- `trait Show a` ⇒ `data Dict_Show : Type -> Type` + 方法投影
+-- `class Show a` ⇒ `data Dict_Show : Type -> Type` + 方法投影
 -- `show : {a : Type} -> {d : Dict_Show a} -> a -> String`（字典当隐式参数穿进来）。
 -- 实例搜索发生在隐式 binder 的域是接口字典时：在已注册实例里找头能统一到 `Dict_C args`
 -- 的那一个并插入；找不到 ⇒ 明确缺失诊断。设计见 `docs/reference/core.md`。
@@ -684,13 +684,13 @@ dictTypeName cname = "Dict_${cname}"
 export dictCtorName : String -> String
 dictCtorName cname = "MkDict_${cname}"
 
--- 收集 trait / instance 声明（按源顺序）。
-export collectTraitDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
-collectTraitDecls [] acc = reverse acc
-collectTraitDecls (d :: rest) acc =
+-- 收集 class / instance 声明（按源顺序）。
+export collectClassDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
+collectClassDecls [] acc = reverse acc
+collectClassDecls (d :: rest) acc =
   case d of
-    DTrait _tname _params _supers _methods sp => collectTraitDecls rest ((d, nodeRefSpan sp) :: acc)
-    _ => collectTraitDecls rest acc
+    DClass _tname _params _supers _methods sp => collectClassDecls rest ((d, nodeRefSpan sp) :: acc)
+    _ => collectClassDecls rest acc
 
 export collectInstDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectInstDecls [] acc = reverse acc
@@ -699,7 +699,7 @@ collectInstDecls (d :: rest) acc =
     DInstance _ctxE _head _methods sp => collectInstDecls rest ((d, nodeRefSpan sp) :: acc)
     _ => collectInstDecls rest acc
 
--- 单参数接口的参数名（elabTrait 已校验 length params == 1）。
+-- 单参数接口的参数名（elabClass 已校验 length params == 1）。
 export paramNameOf : List String -> String
 paramNameOf [] = "_"
 paramNameOf (p :: rest) = p
@@ -748,7 +748,7 @@ findClassByMethod name (c :: rest) =
 
 -- blanket 实例（fallback 实例）判定——头是 `Dict_C x1 .. xn`，且每个 `x` 都是
 -- 本实例自己的**裸 tele 变量**（例如 `instance Show a => Interp a`）。`n` 是 tele 长度，
--- head 在该 n 个 binder 之下，所以合法索引是 0..n-1。多参数 trait 的所有头实参都满足
+-- head 在该 n 个 binder 之下，所以合法索引是 0..n-1。多参数 class 的所有头实参都满足
 -- 才算 blanket。
 --
 -- 用途分两处消费：`Elab/InstCoherence`（coherence：blanket 与具体实例可共存）与
@@ -783,7 +783,7 @@ export litEqName : String -> String
 litEqName tyName = if tyName == strTypeName then "bi_eq_str" else "bi_eq_int"
 
 -- 隐式 binder 的域可以是：宇宙、已声明归纳族（`{n : Nat}` 这类索引），或**高阶 kind**
--- （`{f : Type -> Type}`，`trait Mapper f` 需要）。其它类型（Int/String/…）仍
+-- （`{f : Type -> Type}`，`class Mapper f` 需要）。其它类型（Int/String/…）仍
 -- 拒绝：隐式实参不参与运行时计算。
 export isIndexDomain : Ec -> Value -> Bool
 isIndexDomain ec dom = isTypeDomain dom || isDataHead (ecDatas ec) (forceVal ec dom)
@@ -1478,7 +1478,7 @@ isSortExpr (EVar "Type" sp) = True
 isSortExpr (EApp (EVar "Type" sp) args sp2) = True
 isSortExpr _ = False
 
--- 模块限定名的最后一段（`Base.Trait.Monad.fmap` → `fmap`）；实现收敛到 `Source.lastSeg`。
+-- 模块限定名的最后一段（`Base.Class.Monad.fmap` → `fmap`）；实现收敛到 `Source.lastSeg`。
 export baseNameOf : String -> String
 baseNameOf name = lastSeg name
 

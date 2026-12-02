@@ -10,9 +10,9 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Internal.Operator
-import Base.Trait.Eq
-import Base.Trait.Num
-import Base.Trait.Ord
+import Base.Class.Eq
+import Base.Class.Num
+import Base.Class.Ord
 
 -- | 编码字节序列（每项 0..255）。
 export base64Encode : List Int -> String

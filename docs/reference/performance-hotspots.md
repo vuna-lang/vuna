@@ -30,7 +30,7 @@ HashMap.fromList / insert / insertAll / lookup / member / toList / size / ofName
 | `ecDepthTbl` | `HashMap Int`：元变量创建深度（编号 → Int） | `newMeta` / `newHoleMeta` 增量插入 |
 | `ecCtorTbl` / `ecClausesTbl` / `ecDefVals` | `HashMap`：构造子、clause 表、定义体值缓存 | `ctorTblOfDatas` / `elabBodies` 增量插入 |
 
-不变量：索引与列表可能短暂不同步（例如建表前的数据族 / trait / 签名阶段），因此热路径入口
+不变量：索引与列表可能短暂不同步（例如建表前的数据族 / class / 签名阶段），因此热路径入口
 `globalsLookup` **先查索引、未命中回落线性扫列表**；语义永远以列表为准。
 
 ## 2. 仍然存在的热点
@@ -300,7 +300,7 @@ pending 队列规模分桶（`elab.dict.pending.b*`，走 `VUNA_LOG=debug` 的 `
 `Elab.Meta.dtCtorLookup`；`Core.Eval.quote` 与 `List` 的 `unpack` 次之。
 
 据此落地的两条改动：
-- 局部 binder 的引用不再走运算符特化链（`+` / `==` / `Base.Trait.Num.*` 只可能是全局名）：
+- 局部 binder 的引用不再走运算符特化链（`+` / `==` / `Base.Class.Num.*` 只可能是全局名）：
   `EVar` 自用时间 4.6 s → 3.6 s；
 - check 路径用 `Target.Ocaml.Assembly.checkUnitParts` 只校验「运行时定义有体」，不拼产物文本
   （文本生成是纯渲染，`Target.Ocaml.Term` 唯一的 `ErrC` 已保留）：`codegen.check` 1.7 s → 1.4 s；

@@ -16,7 +16,7 @@ module Vuna.Compiler.Base.Common where
 -- 产生 TC_AmbiguousCtor，也避免每个模块重复 `import Base.Effect.Core`。需要行/续延等接口的模块
 -- 仍显式 `import Base.Effect.Core`。
 export import Base.Effect.Core (Eff)
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 export module Vuna.Compiler.Base.Source
 export module Vuna.Compiler.Base.Diag
 

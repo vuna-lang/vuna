@@ -206,7 +206,7 @@ isKeyword s =
     || s
     == "record"
     || s
-    == "trait"
+    == "class"
     || s
     == "instance"
     || s
@@ -215,8 +215,7 @@ isKeyword s =
     == "do" || s == "perform" || s == "handle" || s == "infixl" || s == "infixr" || s == "infix"
 
 export classifyIdent : String -> Tok
--- `class` 与 `trait` 同义：词法层归一成 `trait`，AST 与 fmt 只有一种形态。
-classifyIdent s = if s == "class" then TKw "trait" else if isKeyword s then TKw s else TIdent s
+classifyIdent s = if isKeyword s then TKw s else TIdent s
 
 -- ---------------------------------------------------------------
 -- 注释（trivia 的一部分）

@@ -3,8 +3,8 @@
 本页覆盖三块相关能力：
 
 1. **`Float` primitive 类型**：字面量、算术/比较、`==`、`main : Float`、模板插值；
-2. **字面量转换 trait**：`FromString` / `FromInt` / `FromFloat`（checking 位置按期望类型
-   把字面量降级成 trait 方法）；
+2. **字面量转换 class**：`FromString` / `FromInt` / `FromFloat`（checking 位置按期望类型
+   把字面量降级成 class 方法）；
 3. **`deriving`**：`deriving (FromString)` / `(FromInt)` / `(FromFloat)` 为单字段包装类型
    自动生成实例。
 
@@ -37,7 +37,7 @@ floatToIntMaybe : Float -> Maybe Int   -- 不可表示 → Nothing
 ```
 
 这三条都是有损的全函数（`Int -> Float` 超过 53 位尾数会丢精度，`Float -> Int` 截断小数），
-因此不进入显式转换 trait `Convert`；`Convert` / `ConvertMaybe` 的契约见
+因此不进入显式转换 class `Convert`；`Convert` / `ConvertMaybe` 的契约见
 [conversions.md](conversions.md)。底层 intrinsic 仍是 `floatFromInt` / `intFromFloat`：
 `intFromFloat` 对 NaN / ±inf / 超界的行为由后端决定（wasm 的 `i64.trunc_f64_s` 会 trap），
 需要稳定语义时用 `floatToIntSat` / `floatToIntMaybe`。
@@ -97,7 +97,7 @@ inf
 REPL 的 `:type` 仍只做类型检查，不等价于求值。**类型表达式里的浮点字面量仍被拒绝**
 （类型语法不接受 `Float` 字面量，见负例 `09_float_in_type`）。
 
-## 字面量转换 trait
+## 字面量转换 class
 
 `"..."` / `42` / `1.5` 在 checking 位置如果期望类型**不是**对应的内建类型
 （`String` / `Int` / `Float`；`Nat` 字面量仍展开成 `Zero`/`Succ` 链），编译器会做一次
@@ -107,21 +107,21 @@ REPL 的 `:type` 仍只做类型检查，不等价于求值。**类型表达式�
   方法调用精化（隐式类参、字典 binder、延迟字典目标都走既有路径）；
 * 找不到：回退到常规推断路径并给出通常的类型错误。
 
-trait 定义：
+class 定义：
 
 ```vuna
--- Base.Trait.FromString（Prelude 导出）
-trait FromString a where
+-- Base.Class.FromString（Prelude 导出）
+class FromString a where
   fromString : String -> a
 instance FromString String where fromString s = s
 
--- Base.Trait.FromInt（Prelude 导出）
-trait FromInt a where
+-- Base.Class.FromInt（Prelude 导出）
+class FromInt a where
   fromInt : Int -> a
 instance FromInt Int where fromInt n = n
 
 -- Base.Data.Float（Prelude 导出）
-trait FromFloat a where
+class FromFloat a where
   fromFloat : Float -> a
 instance FromFloat Float where fromFloat x = x
 ```
@@ -136,8 +136,8 @@ inference 位置仍默认 `Int`。`Nat` 的整数字面量特例优先于 `FromI
 字段类型就是对应内建类型**的包装类型（记录在降级后同样适用）：
 
 ```vuna
-import Base.Trait.FromString as FromString
-import Base.Trait.FromInt as FromInt
+import Base.Class.FromString as FromString
+import Base.Class.FromInt as FromInt
 
 data Email : Type where
   MkEmail : String -> Email
@@ -158,14 +158,14 @@ main =
       MkAge n => strFromInt n
 ```
 
-生成的是 `instance C T where fromX sx = C sx`（不递归调用 trait，因此没有自引用/终止性
+生成的是 `instance C T where fromX sx = C sx`（不递归调用 class，因此没有自引用/终止性
 问题）。多构造子、多字段、字段类型不匹配都会给出可解释错误；跨类型语义（如字段是
 `Email` 而不是 `String`）需要手写实例。
 
 ## Prelude 与产物影响
 
 `Base.Data.Float` 进入 `Prelude`（`module Base.Data.Float` + `import Base.Data.Float`）。Float 语法/类型/运算符/`main` 支持一直在编译器里，不需要库导入；进
-Prelude 的是 trait、实例与 helper。取舍：
+Prelude 的是 class、实例与 helper。取舍：
 
 * `FromFloat`、`abs` / `sqrt` / `intToFloat` / `floatToIntTrunc` / `floatToIntSat` /
   `floatToIntMaybe` / 取整 helper 与 `Show/Eq/Ord Float`

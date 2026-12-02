@@ -316,7 +316,7 @@ export peekTokAt : PState -> Int -> Maybe PTok
 peekTokAt st n = nthTok st.toksOf n
 
 -- Pi binder 头：`标识符 :`、`0 标识符 :`、`1 标识符 :`（`(x : A) -> B` / `{x : A} -> B`）。
--- 多参数 trait 的探针还写 `{a b : Type} -> ...`：同一 binder 组可含多个名字，这里返回
+-- 多参数 class 的探针还写 `{a b : Type} -> ...`：同一 binder 组可含多个名字，这里返回
 -- 名字列表，`parsePiBinder` 展开成嵌套 EPi。
 export binderHead : PState -> Maybe (Maybe Qty, List String)
 binderHead st =

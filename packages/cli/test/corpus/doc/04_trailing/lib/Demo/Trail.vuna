@@ -20,5 +20,5 @@ record Point where
   py : Int
 
 -- | A shape (leading decl doc).
-trait Shape a where
+class Shape a where
   area : a -> Int -- ^ area trailing.

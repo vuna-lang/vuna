@@ -10,8 +10,8 @@ module Vuna.Compiler.Base.Diagnostics.Frontend where
 -- 说明：`DT: internal:` 的 fuel 耗尽等内部不变量**不占符号**，仍走裸字符串。
 import Vuna.Compiler.Base.Diagnostics.Common
 import qualified Base.Data.Vec as Vec
-import Base.Trait.Enumerate
-import Base.Trait.Show
+import Base.Class.Enumerate
+import Base.Class.Show
 export module Vuna.Compiler.Base.Common
 -- 只重导出除 `Base.Data.Vec` 外的数据模块：Vec 的 `(::)` 与 List 的 `::` 同名，
 -- 重导出会让推断位的 `(::)` 变成 `TC_AmbiguousCtor`；需要 Vec 的模块显式 import。
@@ -154,7 +154,7 @@ export data PsDiag(..) : Nat -> Type where
   UnexpectedIndentInDo : PsDiag 0
   UnexpectedIndentInInstance : PsDiag 0
   UnexpectedIndentInRecord : PsDiag 0
-  UnexpectedIndentInTrait : PsDiag 0
+  UnexpectedIndentInClass : PsDiag 0
   -- `let` / `where` 共用绑定块，缩进越界用统一诊断。
   UnexpectedIndentInBinding : PsDiag 0
   -- `infix*` 声明的优先级必须是 0–9 的十进制字面量。
@@ -218,7 +218,7 @@ data PsCode : Type where
   PS_UnexpectedIndentInDo : PsCode
   PS_UnexpectedIndentInInstance : PsCode
   PS_UnexpectedIndentInRecord : PsCode
-  PS_UnexpectedIndentInTrait : PsCode
+  PS_UnexpectedIndentInClass : PsCode
   PS_UnexpectedIndentInBinding : PsCode
   PS_ExpectedFixityLevel : PsCode
   PS_FixityLevelRange : PsCode
@@ -275,7 +275,7 @@ psCodeOf UnexpectedIndentInData = PS_UnexpectedIndentInData
 psCodeOf UnexpectedIndentInDo = PS_UnexpectedIndentInDo
 psCodeOf UnexpectedIndentInInstance = PS_UnexpectedIndentInInstance
 psCodeOf UnexpectedIndentInRecord = PS_UnexpectedIndentInRecord
-psCodeOf UnexpectedIndentInTrait = PS_UnexpectedIndentInTrait
+psCodeOf UnexpectedIndentInClass = PS_UnexpectedIndentInClass
 psCodeOf UnexpectedIndentInBinding = PS_UnexpectedIndentInBinding
 psCodeOf ExpectedFixityLevel = PS_ExpectedFixityLevel
 psCodeOf FixityLevelRange = PS_FixityLevelRange
@@ -332,12 +332,12 @@ psTemplate PS_UnexpectedIndentInData = "unexpected indentation in data block"
 psTemplate PS_UnexpectedIndentInDo = "unexpected indentation in do block"
 psTemplate PS_UnexpectedIndentInInstance = "unexpected indentation in instance block"
 psTemplate PS_UnexpectedIndentInRecord = "unexpected indentation in record block"
-psTemplate PS_UnexpectedIndentInTrait = "unexpected indentation in trait block"
+psTemplate PS_UnexpectedIndentInClass = "unexpected indentation in class block"
 psTemplate PS_UnexpectedIndentInBinding = "unexpected indentation in a let/where binding block"
 psTemplate PS_ExpectedFixityLevel = "expected a fixity level (0-9)"
 psTemplate PS_FixityLevelRange = "fixity level must be between 0 and 9"
 psTemplate PS_ConstraintUnsupportedHere =
-  "trait constraints are not supported here (only on top-level signatures and trait heads)"
+  "class constraints are not supported here (only on top-level signatures and class heads)"
 psTemplate PS_HandleClauseNeedsCtor =
   "handle operation clause must be a constructor pattern followed by the continuation binder"
 psTemplate PS_HandleClauseNotIndented = "handle clause is not indented enough"
@@ -388,11 +388,11 @@ psDesc PS_UnexpectedIndentInData = "data 块内出现意外缩进"
 psDesc PS_UnexpectedIndentInDo = "do 块内出现意外缩进"
 psDesc PS_UnexpectedIndentInInstance = "instance 块内出现意外缩进"
 psDesc PS_UnexpectedIndentInRecord = "record 块内出现意外缩进"
-psDesc PS_UnexpectedIndentInTrait = "trait 块内出现意外缩进"
+psDesc PS_UnexpectedIndentInClass = "class 块内出现意外缩进"
 psDesc PS_UnexpectedIndentInBinding = "let/where 绑定块内出现意外缩进"
 psDesc PS_ExpectedFixityLevel = "fixity 声明缺少优先级"
 psDesc PS_FixityLevelRange = "fixity 优先级必须在 0 到 9 之间"
-psDesc PS_ConstraintUnsupportedHere = "trait 约束只支持在顶层签名与 trait 头上"
+psDesc PS_ConstraintUnsupportedHere = "class 约束只支持在顶层签名与 class 头上"
 psDesc PS_HandleClauseNeedsCtor = "handle 操作子句必须是构造子模式后接续延绑定"
 psDesc PS_HandleClauseNotIndented = "handle 子句缩进不足"
 psDesc PS_HandleNeedsOpClause = "handle 块至少需要一个操作子句"

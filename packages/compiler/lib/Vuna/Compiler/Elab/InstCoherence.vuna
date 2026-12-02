@@ -3,7 +3,7 @@ module Vuna.Compiler.Elab.InstCoherence where
 -- Vuna.Compiler.Elab.InstCoherence：实例的一致性（coherence）判定。
 --
 -- 实例头判重（duplicate / overlap）与重叠判定所需的 α-等价 / 头合一工具。
--- coherence 规则独立成模块：`Elab.Trait` 不承担这部分，也便于与 `Elab.Dict` 的实例
+-- coherence 规则独立成模块：`Elab.Class` 不承担这部分，也便于与 `Elab.Dict` 的实例
 -- 搜索对照阅读。
 --
 -- **blanket 实例**：头实参是裸类参数的实例，例如

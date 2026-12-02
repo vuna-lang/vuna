@@ -1,6 +1,6 @@
 -- Applicative 的 `liftA2` 从 `ap` / `pure` 派生：字典方法字段是不透明值，访问器
 -- 在方法签名上 cast 一次，因此同一字典可以按不同实例化使用（debt D52 的回归夹具）。
-import Base.Trait
+import Base.Class
 import Base.Data
 
 add2 : Int -> Int -> Int

@@ -7,7 +7,7 @@
 data W : Type -> Type where
   MkW : {a : Type} -> a -> W a
 
-trait C a where
+class C a where
   cOf : a -> String
 
 instance C Int where

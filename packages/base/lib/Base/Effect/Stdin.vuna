@@ -6,9 +6,9 @@ module Base.Effect.Stdin where
 
 import Base.Effect.Core
 import Base.Effect.Host
-import Base.Trait.Eq
+import Base.Class.Eq
 import Base.Data.Maybe
-import Base.Trait.Monad
+import Base.Class.Monad
 import Base.Data.Nat
 
 -- | 标准输入操作：`ReadLine` / `ReadBytes`（最多 n 字节）。

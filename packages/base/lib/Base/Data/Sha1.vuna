@@ -8,8 +8,8 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Pair
 import Base.Internal.Operator
-import Base.Trait.Num
-import Base.Trait.Ord
+import Base.Class.Num
+import Base.Class.Ord
 
 -- | 小写十六进制摘要（40 字符）。
 export sha1 : String -> String

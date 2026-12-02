@@ -14,8 +14,8 @@ module Base.Thread where
 
 import Base.Data.Bool
 import Base.Effect.Types
-import Base.Trait.Eq
-import Base.Trait.Monad
+import Base.Class.Eq
+import Base.Class.Monad
 
 -- ---------------------------------------------------------------
 -- 线程

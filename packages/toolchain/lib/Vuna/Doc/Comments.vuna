@@ -5,7 +5,7 @@
 -- `{-| ... -}`（前置）与 `{- ^ ... -}`（尾随），剥离首部标记后按最小公共缩进 dedent。
 --
 -- 关联：前置 doc block 归到第一个行号更大、列相同、行距不超过 2 行、中间没有其他注释的目标
--- （模块头 / 顶层声明 / 构造子 / 字段 / trait 方法）；尾随 doc block 归到同一行、列在注释
+-- （模块头 / 顶层声明 / 构造子 / 字段 / class 方法）；尾随 doc block 归到同一行、列在注释
 -- 左侧的目标（模块头不参与）。两种位置同时存在时前置优先，孤儿 doc 忽略。
 --
 -- 顶层签名 `DSig` 与同名 `DFun`：doc 写在签名前或首子句前都归到该名字（先出现者优先）。
@@ -21,7 +21,7 @@ import Vuna.Doc.Types
 -- ---------------------------------------------------------------
 -- | 一个可挂 docstring 的目标：模块头、顶层声明或类型成员。
 --
--- `kind` 取 `module` / `decl` / `member`；成员的 parent 是所属 `data` / `record` / `trait` 名。
+-- `kind` 取 `module` / `decl` / `member`；成员的 parent 是所属 `data` / `record` / `class` 名。
 record DocTarget where
   -- | 目标起始行号（1 基）。
   targetLine : Int
@@ -45,13 +45,13 @@ targetsOfDecls : List Decl -> List DocTarget
 targetsOfDecls [] = []
 targetsOfDecls (d :: rest) = append (targetsOfDecl d) (targetsOfDecls rest)
 
--- | 一个声明的目标：`data` / `record` / `trait` 连同成员，其余声明一个顶层目标，`instance` 不产生目标。
+-- | 一个声明的目标：`data` / `record` / `class` 连同成员，其余声明一个顶层目标，`instance` 不产生目标。
 targetsOfDecl : Decl -> List DocTarget
 targetsOfDecl (DData name params kind ctors derivings viaField dataKind style lin sp) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: ctorTargets name ctors
 targetsOfDecl (DRecord name params fields derivings viaField lin sp) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: fieldTargets name fields
-targetsOfDecl (DTrait name params supers methods sp) =
+targetsOfDecl (DClass name params supers methods sp) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: methodTargets name methods
 targetsOfDecl (DSig name ctx ty sp) = [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
 targetsOfDecl (DFun name pats body sp) =
@@ -75,15 +75,15 @@ fieldTargets parent (f :: rest) =
   DocTarget (spanStartLine (fieldSpan f)) (spanStartCol (fieldSpan f)) "member" (fieldName f) parent
     :: fieldTargets parent rest
 
--- | 内部：把 `trait` 的方法展开成成员目标。
-methodTargets : String -> List TraitMethod -> List DocTarget
+-- | 内部：把 `class` 的方法展开成成员目标。
+methodTargets : String -> List ClassMethod -> List DocTarget
 methodTargets parent [] = []
 methodTargets parent (m :: rest) =
   DocTarget
-    (spanStartLine (traitMethodSpan m))
-    (spanStartCol (traitMethodSpan m))
+    (spanStartLine (classMethodSpan m))
+    (spanStartCol (classMethodSpan m))
     "member"
-    (traitMethodName m)
+    (classMethodName m)
     parent :: methodTargets parent rest
 
 -- ---------------------------------------------------------------
@@ -207,7 +207,7 @@ blockDocMarker text =
     Just ("|", dedent (dropFirstChar t))
   else if startsWith "^" t then Just ("^", dedent (dropFirstChar t)) else Nothing
 
--- | 内部：去掉首尾空行，再按非空行的最小前导空格整体左移（块注释常整体缩进在 record/trait 内）。
+-- | 内部：去掉首尾空行，再按非空行的最小前导空格整体左移（块注释常整体缩进在 record/class 内）。
 dedent : String -> String
 dedent text =
   let

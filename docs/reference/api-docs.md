@@ -42,7 +42,7 @@ data Wrap a : Type where
 - 块：`{- | ... -}` / `{-| ... -}`（前置）、`{- ^ ... -}`（尾随）；剥离首部标记，按非空行的
   最小前导空格 dedent。
 - 关联规则（前置）：doc block 归到第一个「行号更大、列相同、行距 ≤ 2 行、中间没有其他注释」的
-  目标（模块头 / 顶层声明 / data 构造子 / record 字段 / trait 方法）。
+  目标（模块头 / 顶层声明 / data 构造子 / record 字段 / class 方法）。
 - 关联规则（尾随）：必须是**同一行、列在目标右侧**；归到该行最后一个这样的目标。不支持把
   尾随 doc 写在目标的下一行——fmt 会把单独成行的注释统一挂到下一个条目作为前置注释，那种
   写法在 fmt 后归属会变，因此不纳入语义。同一目标同时有前置与尾随 doc 时**前置优先**。
@@ -115,7 +115,7 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 - 去括号；`->`（`EApp (EVar "->")` 两参应用）→ 箭头；应用 spine 拉平；
 - 隐式 Pi binder 丢弃并绑定变量，显式 Pi → 箭头（依赖被擦除）；
 - 小写自由名与 `_` → 变量；大写 / `Type` → 构造子；
-- 用索引里 data/record/trait 的短名 → 全名做类型名归一（只有唯一短名时）。
+- 用索引里 data/record/class 的短名 → 全名做类型名归一（只有唯一短名时）。
 
 类型文本的列表语法：`Vuna.Sig` 把 parser 的保留名 `@vuna@list@nil` /
 `@vuna@list@cons` 还原成 `[]` / `[a, b]`；`a :: b` 仍打印为中缀（闭合 `::` 链**不**改写成
@@ -151,7 +151,7 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 `module` / `name` / `kind` / `line` / `col` / `sig` / `doc` / `type`。
 
 - `doc` 保留转义后的换行（多行 docstring 完整）；
-- `type` 是 `symType`（函数/构造子/字段/方法/axiom/extern 的显示类型；data/record/trait 为空）；
+- `type` 是 `symType`（函数/构造子/字段/方法/axiom/extern 的显示类型；data/record/class 为空）；
 - 版本标记是 `vuna-index 3`；不是这个 schema 的索引数据一律全量重建。
 
 `vuna api` / LSP hover 只显示 `symDoc`（docstring），普通注释不出现；多行 doc 逐行缩进。

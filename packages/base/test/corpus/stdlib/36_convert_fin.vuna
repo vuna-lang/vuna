@@ -2,7 +2,7 @@
 import Base.Data.Fin as Fin
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Trait.Convert as Convert
+import Base.Class.Convert as Convert
 
 showMaybeFin : {n : Nat.Nat} -> Maybe.Maybe (Fin.Fin n) -> String
 showMaybeFin m =

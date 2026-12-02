@@ -3,7 +3,7 @@ data Maybe a : Type where
   Nothing : Maybe a
   Just : a -> Maybe a
 
-trait Monad m where
+class Monad m where
   (>>=) : m a -> (a -> m b) -> m b
   pure : a -> m a
 

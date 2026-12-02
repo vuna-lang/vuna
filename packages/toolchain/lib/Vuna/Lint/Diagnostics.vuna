@@ -9,7 +9,7 @@
 module Vuna.Lint.Diagnostics where
 
 import Base.Data.Bool as Bool
-import Base.Trait.Eq as Eq
+import Base.Class.Eq as Eq
 import Base.Data.List as List
 import Base.Data.String as String
 

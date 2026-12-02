@@ -10,7 +10,7 @@
 module Vuna.Compiler.Base.RuntimeSym where
 
 import Base.Data.List as List
-import Base.Trait.Enumerate
+import Base.Class.Enumerate
 
 export data IrRtContractSym(..) : Type where
   RtAdd : IrRtContractSym

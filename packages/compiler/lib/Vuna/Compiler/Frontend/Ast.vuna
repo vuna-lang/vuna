@@ -57,20 +57,20 @@ export record Field(..) where
 export fieldSpan : Field -> Span
 fieldSpan f = nodeRefSpan f.fieldRef
 
--- trait 方法签名：方法名 + 类型表达式 + span（span 覆盖「方法名到类型结束」，
--- 让方法级诊断/符号/注释锚点能落到方法行，而不是整条 trait 声明行）。
-export record TraitMethod(..) where
-  traitMethodName : String
-  traitMethodType : Expr
-  traitMethodRef : NodeRef
+-- class 方法签名：方法名 + 类型表达式 + span（span 覆盖「方法名到类型结束」，
+-- 让方法级诊断/符号/注释锚点能落到方法行，而不是整条 class 声明行）。
+export record ClassMethod(..) where
+  classMethodName : String
+  classMethodType : Expr
+  classMethodRef : NodeRef
 
-export traitMethodSpan : TraitMethod -> Span
-traitMethodSpan m = nodeRefSpan m.traitMethodRef
+export classMethodSpan : ClassMethod -> Span
+classMethodSpan m = nodeRefSpan m.classMethodRef
 
--- 多参数 trait 的显式 kind 参数：`trait C (a : Type) (r : Row)`；裸参数 kind = Nothing。
-export record TraitParam(..) where
-  traitParamName : String
-  traitParamKind : Maybe Expr
+-- 多参数 class 的显式 kind 参数：`class C (a : Type) (r : Row)`；裸参数 kind = Nothing。
+export record ClassParam(..) where
+  classParamName : String
+  classParamKind : Maybe Expr
 
 export data Pat(..) : Type where
   PVar : String -> NodeRef -> Pat
@@ -172,7 +172,7 @@ export data Expr(..) : Type where
   -- `Loader.Fixity` 按 fixity 表重排并折叠 section 应用，Fmt 按表面形状还原书写。
   -- 模板字符串字面量。是否 `"""` 形式是书写形态，记在 `Frontend.Cst` 的
   -- `surfaceInterps`（按模板区间起点字节偏移）；AST 只保留语义分段。
-  -- `Loader.Resolve` 把它降级成 `Base.Trait.Interp.interp` 调用 + `++` 链；
+  -- `Loader.Resolve` 把它降级成 `Base.Class.Interp.interp` 调用 + `++` 链；
   -- Fmt / Lint / Index / Doc 在 parse 后处理它。
   --
   -- `(e : T)` 不在这里：parser 保持 `@vuna@ascribe` 应用，由 Elab 在应用处检查；
@@ -219,20 +219,20 @@ export data Decl(..) : Type where
   DAxiom : String -> Expr -> NodeRef -> Decl
   -- 受限 FFI：`extern "c_name" : Ty`（无体；运行时由 C 链接提供）。
   DExtern : String -> String -> Expr -> NodeRef -> Decl
-  -- 顶层签名可带 trait 约束上下文（`f : Eq a, Show b => τ`）；ctx 是约束表达式
-  -- （每个形如 `C arg`，都是单参数 trait 应用）。空 ctx = 无显式约束。
+  -- 顶层签名可带 class 约束上下文（`f : Eq a, Show b => τ`）；ctx 是约束表达式
+  -- （每个形如 `C arg`，都是单参数 class 应用）。空 ctx = 无显式约束。
   DSig : String -> List Expr -> Expr -> NodeRef -> Decl
   DFun : String -> List Pat -> Expr -> NodeRef -> Decl
   -- 末位 `Bool` 是 `lin record` 标记（降级成 DData 时透传）。
   -- `derivings` 后的 `Bool` 是 `deriving via field` 标记。
   DRecord : String -> List String -> List Field -> List String -> Bool -> Bool -> NodeRef -> Decl
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
-  DTrait : String -> List TraitParam -> List Expr -> List TraitMethod -> NodeRef -> Decl
+  DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
 
 -- 模块头与导出项。
 -- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。
--- XTypeSome 是 `T(A, B)`（D11：data 构造子 / trait 方法子集；顺序无语义）。
+-- XTypeSome 是 `T(A, B)`（D11：data 构造子 / class 方法子集；顺序无语义）。
 -- XNamespace 是 `export module C [as X]`：不带 alias 时平铺重导出 C，带 alias 时只导出命名空间路径。
 export data ExportItem(..) : Type where
   XBare : String -> NodeRef -> ExportItem
@@ -248,7 +248,7 @@ export data ExportMembers(..) : Type where
   EMOnly : List String -> ExportMembers
 
 -- D11：一条逐定义导出声明。
--- `ESValue` = 值/axiom/extern/用户符号；`ESType` = data/record/trait + 成员面。
+-- `ESValue` = 值/axiom/extern/用户符号；`ESType` = data/record/class + 成员面。
 export data ExportSpec(..) : Type where
   ESValue : String -> Span -> ExportSpec
   ESType : String -> ExportMembers -> Span -> ExportSpec
@@ -445,7 +445,7 @@ declRef (DExtern name cName ty r) = r
 declRef (DSig name ctx ty r) = r
 declRef (DFun name pats body r) = r
 declRef (DRecord name params fields derivings viaField lin r) = r
-declRef (DTrait name params supers methods r) = r
+declRef (DClass name params supers methods r) = r
 declRef (DInstance ctxE head methods r) = r
 
 export declSpan : Decl -> Span
@@ -538,7 +538,7 @@ declCtorArity name (d :: rest) =
     DExtern name _cName _ty _sp => declCtorArity name rest
     DSig name _ctx _ty _sp => declCtorArity name rest
     DFun name _pats _body _sp => declCtorArity name rest
-    DTrait _tname _params _supers _methods _sp => declCtorArity name rest
+    DClass _tname _params _supers _methods _sp => declCtorArity name rest
     DInstance _ctxE _head _methods _sp => declCtorArity name rest
 
 export declNames : Decl -> List String
@@ -549,10 +549,10 @@ declNames (DSig name ctx ty _) = [name]
 declNames (DData dname params kind ctors derivings viaField dataKind style lin _) =
   map ctorName ctors
 declNames (DRecord dname params fields derivings viaField lin _) = [dname]
-declNames (DTrait tname params supers methods _) = map traitMethodName methods
+declNames (DClass tname params supers methods _) = map classMethodName methods
 declNames (DInstance ctxE head methods _) = []
 
--- 顶层可见名字（把 data / record / trait 的**类型名**也算进来）。
+-- 顶层可见名字（把 data / record / class 的**类型名**也算进来）。
 -- Loader 用它判断「是不是本模块声明的名字」；DT 的类型名可以在值层位置出现
 -- （`Vec n Nat` 的 `Nat`），所以必须一并认出来。语义仍由下游检查器决定。
 export topNames : List Decl -> List String
@@ -562,7 +562,7 @@ export declAllNames : Decl -> List String
 declAllNames (DData dname params kind ctors derivings viaField dataKind style lin _) =
   dname :: map ctorName ctors
 declAllNames (DRecord dname params fields derivings viaField lin _) = [dname]
-declAllNames (DTrait tname params supers methods _) = tname :: map traitMethodName methods
+declAllNames (DClass tname params supers methods _) = tname :: map classMethodName methods
 declAllNames (DFun name pats body _) = [name]
 declAllNames (DAxiom name ty _) = [name]
 declAllNames (DExtern name cName ty _) = [name]
@@ -573,7 +573,7 @@ _declCtors : Decl -> List String
 _declCtors (DData dname params kind ctors derivings viaField dataKind style lin _) =
   map ctorName ctors
 _declCtors (DRecord dname params fields derivings viaField lin _) = [dname]
-_declCtors (DTrait tname params supers methods _) = map traitMethodName methods
+_declCtors (DClass tname params supers methods _) = map classMethodName methods
 _declCtors (DFun name pats body _) = []
 _declCtors (DAxiom name ty _) = []
 _declCtors (DExtern name cName ty _) = []
@@ -586,7 +586,7 @@ ctorsOf decls = concatMap _declCtors decls
 export declTypeNames : Decl -> List String
 declTypeNames (DData name params kind ctors derivings viaField dataKind style lin _) = [name]
 declTypeNames (DRecord name params fields derivings viaField lin _) = [name]
-declTypeNames (DTrait name params supers methods _) = [name]
+declTypeNames (DClass name params supers methods _) = [name]
 declTypeNames (DFun name pats body _) = []
 declTypeNames (DAxiom name ty _) = []
 declTypeNames (DExtern name cName ty _) = []
@@ -603,5 +603,5 @@ declDerivings (DAxiom name ty _) = []
 declDerivings (DExtern name cName ty _) = []
 declDerivings (DSig name ctx ty _) = []
 declDerivings (DFun name pats body _) = []
-declDerivings (DTrait name params supers methods _) = []
+declDerivings (DClass name params supers methods _) = []
 declDerivings (DInstance ctxE head methods _) = []

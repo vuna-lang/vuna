@@ -138,8 +138,8 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   codegen 看不到精化期解表。
 
 `Elab.Meta.isOpaqueRuntimeTyIn`（表达式位置）与 `isOpaqueRuntimeTyDecl`（声明位置）是这两侧
-的入口，`Lowering.Env.ctorOpaqueFlagsOf` 与后者同源。trait 自动生成的 λ（方法投影）里的字典
-字段使用点由 `Elab.Trait.projectionDefsOpaque` 按同一判据补 cast。
+的入口，`Lowering.Env.ctorOpaqueFlagsOf` 与后者同源。class 自动生成的 λ（方法投影）里的字典
+字段使用点由 `Elab.Class.projectionDefsOpaque` 按同一判据补 cast。
 
 **注意这不是 QTT 能解决的**：续延是**真的运行时函数**（要被 handler 以真实值调用），
 `resIdx i o` 是类型级、按擦除纪律 0 用量、在 OCaml 里不可命名；QTT 只把 0/1/ω 用量写精确，
@@ -288,7 +288,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   `Member (Named n e) r`；定义里也可写显式 `{w : Member (Named n e) r}`）；精化器在应用处按行结构构造 `Here`/`There`，无法当场判定的目标
   延迟到**定义体结束**、用定义级 ctx 收尾（可命中 wrapper 的局部证明 binder），缺效应
   报 `TC_NoInstanceFound`（负例 `dt_err/70_effect_missing`）。
-  不走 trait 重叠实例（trait 版 `Member` 需要头可合一的重叠实例，已决定不计划；
+  不走 class 重叠实例（class 版 `Member` 需要头可合一的重叠实例，已决定不计划；
   行成员约束也不需要它）；`sendCore`/
   `handleCore` 本身不带证明，属于信任边界内的核心原语。
 - **自动行 lift**：`checkByInferFuel` 在 conv 失配时调用独立 `tryEffLift`：
@@ -513,7 +513,7 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 
 - 标准库模块：[stdlib.md](stdlib.md)；量化/线性规则：[qtt.md](qtt.md)
 - 原语与宿主层（`prim_*`、效果原语）：[primitives.md](primitives.md) §7
-- 记录 / trait / `do` 与 `Monad`：[records-traits.md](records-traits.md)
+- 记录 / class / `do` 与 `Monad`：[records-classes.md](records-classes.md)
 - 类型系统（擦除判据、宇宙）：[type-system.md](type-system.md)；Core 实现：[core.md](core.md)
 - 自举与 rotation：[bootstrap.md](bootstrap.md)；测试标签：[testing.md](testing.md)
 

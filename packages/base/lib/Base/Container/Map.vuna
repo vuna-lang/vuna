@@ -6,8 +6,8 @@ import Base.Data.Pair
 import Base.Data.Maybe
 import Base.Data.Nat
 -- `_insertPair` 等对刚性 key 的 `==` 提升成 Dict_Eq；显式 import 保证类存在与 split 单元顺序。
-import Base.Trait.Eq
-import Base.Trait.Show
+import Base.Class.Eq
+import Base.Class.Show
 
 -- | 基于 assoc list 的持久映射，内部就是 `List (Pair k v)`；构造器不导出，只能经本模块 API 使用（`k` 需 `Eq`）。`lookup` 命中第一个匹配键，`insert` 覆盖时保留原位置。
 export newtype Map k v : Type where

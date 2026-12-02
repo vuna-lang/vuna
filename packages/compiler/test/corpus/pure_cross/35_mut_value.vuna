@@ -1,7 +1,7 @@
 import Base.Effect.Core as Eff
 import Base.Effect.Mut
 import Base.Container.MutRef as MutRef
-import Base.Trait.Monad
+import Base.Class.Monad
 
 main : Eff [] Int
 main =

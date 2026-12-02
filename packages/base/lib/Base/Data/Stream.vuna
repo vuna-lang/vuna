@@ -10,8 +10,8 @@ module Base.Data.Stream where
 import Base.Data.Bool
 import Base.Data.List
 import Base.Data.Unit
-import Base.Trait.Num
-import Base.Trait.Ord
+import Base.Class.Num
+import Base.Class.Ord
 
 -- | 拉式流：内部是「给定 dummy 值才推进一格」的 thunk。
 export data Stream a : Type where

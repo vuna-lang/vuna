@@ -1,10 +1,10 @@
 -- Semigroup / Monoid / foldMap。
-import Base.Trait.Eq as Eq
-import Base.Trait.Foldable as Foldable
+import Base.Class.Eq as Eq
+import Base.Class.Foldable as Foldable
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Trait.Monoid as Monoid
+import Base.Class.Monoid as Monoid
 import Base.Data.String as String
 import Base.Data.Unit as Unit
 

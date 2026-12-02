@@ -247,7 +247,7 @@ baseVunaEventVocabulary =
     "vuna.elab",
     "vuna.elab.sigs",
     "vuna.elab.datas",
-    "vuna.elab.traits",
+    "vuna.elab.classes",
     "vuna.elab.instheads",
     "vuna.elab.bodies",
     "vuna.elab.pats",

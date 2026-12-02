@@ -5,7 +5,7 @@
 module Base.Effect.Reader where
 
 import Base.Effect.Core
-import Base.Trait.Monad
+import Base.Class.Monad
 
 -- | reader 操作只有 `Ask`，按环境类型 `s` 参数化；第二个索引是结果类型。
 export data ReaderOp(..) : Type -> Type -> Type where

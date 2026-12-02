@@ -2515,7 +2515,7 @@ scanMethodDecls src (d :: rest) =
     DData _ _ _ _ _ _ _ _ _ _ => scanMethodDecls src rest
     DExtern _ _ _ _ => scanMethodDecls src rest
     DRecord _ _ _ _ _ _ _ => scanMethodDecls src rest
-    DTrait _ _ _ _ _ => scanMethodDecls src rest
+    DClass _ _ _ _ _ => scanMethodDecls src rest
     DInstance _ _ _ _ => scanMethodDecls src rest
 
 -- | 内部：record 各字段的类型表达式。
@@ -2528,18 +2528,18 @@ ctorTypes : List Ctor -> List Expr
 ctorTypes [] = []
 ctorTypes (c :: rest) = ctorType c :: ctorTypes rest
 
--- | 内部：trait 各方法的类型表达式。
-traitMethodTypes : List TraitMethod -> List Expr
-traitMethodTypes [] = []
-traitMethodTypes (m :: rest) = m.traitMethodType :: traitMethodTypes rest
+-- | 内部：class 各方法的类型表达式。
+classMethodTypes : List ClassMethod -> List Expr
+classMethodTypes [] = []
+classMethodTypes (m :: rest) = m.classMethodType :: classMethodTypes rest
 
--- | 内部：trait 参数的 kind 表达式（未标注 kind 的参数跳过）。
-traitParamKinds : List TraitParam -> List Expr
-traitParamKinds [] = []
-traitParamKinds ((TraitParam name kind) :: rest) =
+-- | 内部：class 参数的 kind 表达式（未标注 kind 的参数跳过）。
+classParamKinds : List ClassParam -> List Expr
+classParamKinds [] = []
+classParamKinds ((ClassParam name kind) :: rest) =
   case kind of
-    Just e => e :: traitParamKinds rest
-    Nothing => traitParamKinds rest
+    Just e => e :: classParamKinds rest
+    Nothing => classParamKinds rest
 
 -- | 内部：只保留结构不变的语法归一 finding（nat-literal / list-literal / pair-sugar）。
 -- 隐式 Pi 签名的函数跳过 clause 级改写（会改变模式矩阵与隐式 Pi 的对齐），但这些规则只换
@@ -2553,7 +2553,7 @@ onlySyntaxFindings (f :: rest) =
     onlySyntaxFindings rest
 
 -- | 内部：单条声明的 finding：函数子句做 clause 拆分、直接体扫描与模式 pair-sugar（隐式 Pi
--- 签名跳过 clause 级改写），签名、axiom、extern、data、record、trait、instance 的类型位置走
+-- 签名跳过 clause 级改写），签名、axiom、extern、data、record、class、instance 的类型位置走
 -- 类型位置的语法归一。
 declFindings : LintSrc -> List Decl -> Decl -> List Decl -> List Finding
 declFindings src allDecls (DFun name pats body r) rest =
@@ -2577,10 +2577,10 @@ declFindings src allDecls (DData name params kind ctors derivings viaField dataK
   append (walkTypeSyntax lintFuel src kind) (walkTypeSyntaxExprs lintFuel src (ctorTypes ctors))
 declFindings src allDecls (DRecord name params fields derivings viaField lin sp) rest =
   walkTypeSyntaxExprs lintFuel src (fieldTypes fields)
-declFindings src allDecls (DTrait name params supers methods sp) rest =
+declFindings src allDecls (DClass name params supers methods sp) rest =
   append
     (walkTypeSyntaxExprs lintFuel src supers)
-    (append (walkTypeSyntaxExprs lintFuel src (traitParamKinds params)) (walkTypeSyntaxExprs lintFuel src (traitMethodTypes methods)))
+    (append (walkTypeSyntaxExprs lintFuel src (classParamKinds params)) (walkTypeSyntaxExprs lintFuel src (classMethodTypes methods)))
 declFindings src allDecls (DInstance ctxE head methods sp) rest =
   append
     (walkTypeSyntaxExprs lintFuel src ctxE)
@@ -2601,7 +2601,7 @@ dataFamiliesOf ((DSig name ctx ty sp) :: rest) = dataFamiliesOf rest
 dataFamiliesOf ((DFun name pats body sp) :: rest) = dataFamiliesOf rest
 dataFamiliesOf ((DRecord name params fields derivings viaField lin sp) :: rest) =
   dataFamiliesOf rest
-dataFamiliesOf ((DTrait name params supers methods sp) :: rest) = dataFamiliesOf rest
+dataFamiliesOf ((DClass name params supers methods sp) :: rest) = dataFamiliesOf rest
 dataFamiliesOf ((DInstance ctx head methods sp) :: rest) = dataFamiliesOf rest
 
 ctorShortNameOfCtor : Ctor -> String

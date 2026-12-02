@@ -6,7 +6,7 @@
 阅读顺序：
 
 - 想知道「这个写法是什么意思」→ [language.md](language.md) / [type-system.md](type-system.md)
-  / [qtt.md](qtt.md) / [records-traits.md](records-traits.md) / [operators.md](operators.md)
+  / [qtt.md](qtt.md) / [records-classes.md](records-classes.md) / [operators.md](operators.md)
   / [templates.md](templates.md) / [effects.md](effects.md)；
 - 想知道「新增一个写法要动哪里、值不值得」→ §10 成本模型；
 - 想知道「为什么不支持 X」→ §11 未支持与已决边界。
@@ -88,15 +88,15 @@
 | `let` | `let` + 绑定块 + `in body` | 顺序 let：`TApp (TLam x body) value` | `Elab.Term.Impl`、[language.md](language.md) |
 | `where` | `f x = e where` + 绑定块 | 函数体后的绑定块（每个绑定必须写签名） | `Frontend.Parser`、`Elab.Term.Support`、[language.md](language.md) |
 | lambda | `\x, y => e` | `ELam`；参数只能是名字（逗号分隔，无 `->` 形式、无参数模式） | `Frontend.Parser` |
-| `do` | `let pat = e` / `pat <- e` / 裸表达式 | do 链（`@vuna@do@bind@*` 标记）；**最后一条必须是裸表达式**；`let` 是纯绑定（对后续语句可见）；`pat <- e` 接受任意不可反驳模式，可反驳模式按普通 `case` 报穷尽性错误；语句是绑定还是表达式按语句内深度 0 的 `<-` 判定（写坏的模式不会被当成表达式重解） | `Frontend.Parser`、`Loader.Resolve`、[records-traits.md](records-traits.md) |
+| `do` | `let pat = e` / `pat <- e` / 裸表达式 | do 链（`@vuna@do@bind@*` 标记）；**最后一条必须是裸表达式**；`let` 是纯绑定（对后续语句可见）；`pat <- e` 接受任意不可反驳模式，可反驳模式按普通 `case` 报穷尽性错误；语句是绑定还是表达式按语句内深度 0 的 `<-` 判定（写坏的模式不会被当成表达式重解） | `Frontend.Parser`、`Loader.Resolve`、[records-classes.md](records-classes.md) |
 | `perform` | `perform (Print s)` | `Base.Effect.Core.performCore` | `Elab.Term.Impl`、[native-effects.md](native-effects.md) |
 | `handle` | `handle c { return x -> e`，随后每个 `C p k -> e` 一行，`}` 收尾 | `handleWith` / `handleWithAt` | `Elab.Term.Impl`、[native-effects.md](native-effects.md) |
-| 记录构造 | `Point { y = 2, x = 1 }` | 合成位置构造子应用；字段必须写全、必须写 `=` | `Elab.Records`、[records-traits.md](records-traits.md) |
+| 记录构造 | `Point { y = 2, x = 1 }` | 合成位置构造子应用；字段必须写全、必须写 `=` | `Elab.Records`、[records-classes.md](records-classes.md) |
 | 记录更新 | `{ p \| x = 3 }`；可直接作实参 `f { p \| x = 3 }` | `TRecUpd`（语义 = 单分支 case）。实参位置的 `{ name \|` 按更新解析，`{ field = …` 仍是记录字面量 | `Elab.Term.Impl`、`Frontend.Parser` |
-| 字段访问 | `p.x` / `s.start.x` | `TProj`；刚性类型变量走 `HasField` | `Elab.Term.Impl`、[records-traits.md](records-traits.md) |
+| 字段访问 | `p.x` / `s.start.x` | `TProj`；刚性类型变量走 `HasField` | `Elab.Term.Impl`、[records-classes.md](records-classes.md) |
 | 列表字面量 | `[]` / `[a, b]` | 保留名 `@vuna@list@nil` / `@vuna@list@cons`，按期望族展开成 `Nil` / `(::)` | `Elab.Term.Impl`、[language.md](language.md) |
 | 行字面量 | `[Fetch]` / `[ConsoleOp@audit]` | 与列表同一语法；行位置的元素展开成 `Named "default"/"audit" ...` | `Elab.Term.Impl`、[effects.md](effects.md) |
-| 模板字符串 | `"hi ${name}"` | `Base.Trait.Interp.interp e` + `++` 链 | `Loader.Resolve`、[templates.md](templates.md) |
+| 模板字符串 | `"hi ${name}"` | `Base.Class.Interp.interp e` + `++` 链 | `Loader.Resolve`、[templates.md](templates.md) |
 | 洞 | `_` / `?name` | goal（check 位必须有期望类型） | `Elab.Term.Support`、[language.md](language.md) |
 | 内置宏 | `log! "level" msg` / `mark! name` | `Loader.Expand` 展开成隐藏 runtime 原语 | `Loader.Expand`、[logging.md](logging.md)、[observability.md](observability.md) |
 | 元组 | `(a, b, c)` | 右嵌套成 `Pair a (Pair b c)`；类型 / 值 / 模式同一套语法（要求 `Pair` 可见） | `Frontend.Parser`、`Loader.Resolve` |
@@ -129,7 +129,7 @@
 | Pi binder | `(x : T) -> U` / `{x : T} -> U` | 显式 / 隐式；同一组多名字展开成嵌套 Pi（`(x y : T) ->`） | `Frontend.Parser.parsePiBinder` |
 | QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` | 0 = 擦除，1 = 线性，缺省 = ω；没有依赖 multiplicity / multiplicity 多态 | [qtt.md](qtt.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[type-system.md](type-system.md) |
-| 约束前缀 | `f : Eq a, Show a => a -> String` | 只允许顶层签名与 trait 头；其它位置报 `PS_ConstraintUnsupportedHere` | [records-traits.md](records-traits.md) |
+| 约束前缀 | `f : Eq a, Show a => a -> String` | 只允许顶层签名与 class 头；其它位置报 `PS_ConstraintUnsupportedHere` | [records-classes.md](records-classes.md) |
 | `Member` 签名糖 | `Member n ConsoleOp r => ...` | 展开成 `Member (Named n e) r` + 隐式 `Rig0` 证明 binder | `Elab.Driver`、[native-effects.md](native-effects.md) |
 | 类型层字面量 | `Vec 3 a`、`Box "books"` | 只放行 `Int` / `String`；其它（含浮点）报 invalid type expression | [type-system.md](type-system.md) |
 | 索引族应用 | `Vec (Succ n) a` | 索引构造子按名字解析 | [type-system.md](type-system.md) |
@@ -142,14 +142,14 @@
 | 形式 | 例子 | 说明 | 入口 |
 | --- | --- | --- | --- |
 | `data` | `data Vec : Nat -> Type -> Type where (::) : ...` / `data Color = Red \| Green` | 参数是裸名字（不能写 kind 注解）；完整体逐行 `C : Ty`，紧凑体用 `= A \| B`（参数只收类型原子，复杂类型加括号）；Type-1 族合法 | `Elab.Data`、[type-system.md](type-system.md) |
-| `newtype` | `newtype UserId = MkUserId Int` / `newtype UserId : Type where MkUserId : Int -> UserId` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造/模式恒等 | `Elab.Representation`、[records-traits.md](records-traits.md) |
-| `record` | `record Pair a b where first : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表；恒装箱 | `Elab.Records`、[records-traits.md](records-traits.md) |
+| `newtype` | `newtype UserId = MkUserId Int` / `newtype UserId : Type where MkUserId : Int -> UserId` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造/模式恒等 | `Elab.Representation`、[records-classes.md](records-classes.md) |
+| `record` | `record Pair a b where first : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表；恒装箱 | `Elab.Records`、[records-classes.md](records-classes.md) |
 | 派生 | `deriving (Show, Eq)` / `deriving (Enumerate)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
-| `trait` / `instance` | `trait Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records-traits.md](records-traits.md) |
+| `class` / `instance` | `class Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records-classes.md](records-classes.md) |
 | `axiom` | `axiom t : Type` | 无体 / 类型层；运行时使用报 `CG_AxiomAtRuntime` | `Elab.Data` |
 | `extern` | `extern f "c_name" : T` | 绑定宿主符号 | `Elab.Data` |
 | 抽象修饰 | `opaque` / `transparent` / `abstract` | 对下游隐藏 / 显式默认 / 本模块 seal | `Frontend.Parser`、[language.md](language.md) |
-| 签名 | `f : C a => A -> B` | 可带约束前缀；η 收缩：子句参数少于签名时 body 须已是函数值 | `Elab.Trait`、[language.md](language.md) |
+| 签名 | `f : C a => A -> B` | 可带约束前缀；η 收缩：子句参数少于签名时 body 须已是函数值 | `Elab.Class`、[language.md](language.md) |
 | 子句块 | `f 0 = ...` 紧接 `f n = ...` | 同名子句必须相邻成块（块内只有空行 / 注释）；零参定义只能一条；子句不得被前面的子句覆盖 | `Frontend.Parser`（`PS_ClauseNotAdjacent` / `PS_DefinitionDuplicate` / `PS_ClauseShadowed`）、`Elab.Match`（`TC_ClauseUnreachable`）、[language.md](language.md) |
 | fixity | `infixl 6 +` / `infixr 5 ::` / `infix 4 ==` | 声明位在 imports 之后、第一个声明之前；**不接受 `= target` 别名** | `Frontend.Parser.parseFixityDecl`、[operators.md](operators.md) |
 | 运算符定义 | `(<+>) : Int -> Int -> Int` + `(<+>) = add` | 符号名与标识符同等；声明位带括号 | `Frontend.Parser`、[operators.md](operators.md) |
@@ -270,7 +270,7 @@
 | 语言语义：绑定块签名约束、case 穷尽性、模块解析顺序、导出语义、η 展开 | [language.md](language.md) |
 | 类型规则：宇宙、索引族、依赖匹配、相等证据、擦除、终止性 | [type-system.md](type-system.md) |
 | QTT 用量与线性 | [qtt.md](qtt.md) |
-| 记录 / trait / deriving / do / Monad | [records-traits.md](records-traits.md) |
+| 记录 / class / deriving / do / Monad | [records-classes.md](records-classes.md) |
 | 运算符语义、fixity 表、实例落点 | [operators.md](operators.md) |
 | 模板字符串语义与转义边界 | [templates.md](templates.md) |
 | 效应系统与 `perform` / `handle` 语义 | [effects.md](effects.md) / [native-effects.md](native-effects.md) |

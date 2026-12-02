@@ -103,12 +103,12 @@ impactOf index query =
 testTagsFor : List Sym -> String
 testTagsFor syms = tagsOfKinds (map symKind syms)
 
--- | 内部：种类 → 测试标签（含 trait 走 `traits, run`，data/record 走 `records, run`，
+-- | 内部：种类 → 测试标签（含 class 走 `classes, run`，data/record 走 `records, run`，
 -- 其余 `run, stdlib`）。
 tagsOfKinds : List String -> String
 tagsOfKinds kinds =
-  if memName "trait" kinds then
-    "traits, run"
+  if memName "class" kinds then
+    "classes, run"
   else if memName "data" kinds || memName "record" kinds then "records, run" else "run, stdlib"
 
 -- | 索引里的全部符号（原样返回，顺序即扫描顺序）。

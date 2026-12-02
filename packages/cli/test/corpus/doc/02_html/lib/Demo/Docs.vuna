@@ -23,7 +23,7 @@ record Point where
   py : Int
 
 -- | A shape.
-trait Shape a where
+class Shape a where
   -- | Area.
   area : a -> Int
 

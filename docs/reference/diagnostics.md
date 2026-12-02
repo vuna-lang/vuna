@@ -22,7 +22,7 @@ Severity = SevError | SevWarning | SevNote | SevHelp
 Phase    = Lex Parse Resolve Load Elab Unify Coverage Termination Usage
          | Codegen Package Driver Tool Internal
 Category = Syntax Names Types Universes Coverage Termination Quantity Effects
-         | Records Traits Codegen Package Tool Internal
+         | Records Classes Codegen Package Tool Internal
 
 Label      = { span : Maybe Span, text, style : Primary|Secondary|Context, provenance : Maybe Span }
 DiagEdit   = { span, newText }
@@ -101,7 +101,7 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 导出条目（入口包与库包同一条规则；单模块文件的包导出面未知，因此不跑这条告警）；实例字典
 （哈希符号，靠求解器可达、不按名字引用）整体豁免；记录字段的 selector 在字段被 `.` 投影
 （`TProj`，带记录名 + 字段号）时算已使用。编译器生成的内部 binder（do 忽略 binder
-命名 `_`、trait 字典字段 `_f<n>`、record 选择器的未投影字段 `_s<n>`）与 `@vuna@` 保留
+命名 `_`、class 字典字段 `_f<n>`、record 选择器的未投影字段 `_s<n>`）与 `@vuna@` 保留
 命名空间的合成 binder（record 更新投影 `@vuna@record@proj<n>` 等）同样不参与
 `UN_UnusedBinder` / `UN_ShadowedBinder`。
 `UN_UnusedImport` 的判据是「这个 import 对本次检查单元有可见贡献」，任一条成立即算使用：
@@ -110,7 +110,7 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 条目）、**fixity**（该模块声明的运算符在本模块源码里出现，或本模块自己声明了这个运算符——
 fixity 表随 import 闭包传播，要留给下游）、以及**实例**（实例搜索发生在 Elab，loader 的
 名字扫描看不到「加载实例」这件事，声明了实例的模块一律算已使用）。alias 归一到 import 名；
-模板字符串降级合成的 `Base.Trait.Interp.interp` 不算使用。删除建议只在 import 独占一行时
+模板字符串降级合成的 `Base.Class.Interp.interp` 不算使用。删除建议只在 import 独占一行时
 给出 machine-applicable 编辑（同行还有别的 import / 声明时整行删除会连带删掉它们）。
 warning 不写进 iface；check 结果缓存会带上 warning，但「干净模块复用」的运行可能不完整，
 `-W` / `--deny-warnings` 因此强制本包模块重新精化以避免漏报（见
@@ -152,7 +152,7 @@ token 时，已收集的诊断与新诊断一起交回，不会被单条首错�
 | JSON | `renderJsonList` | `{version,tool,diagnostics[]}`，含 labels/fields/trace/notes/suggestions/origin/internal/ice |
 | SARIF | `renderSarif` | SARIF 2.1.0 单 run：ruleId/level/message/locations/relatedLocations |
 
-CLI 开关：`--error-format=short|human|json|sarif|github`、`--with-sources`（JSON 附源文件内容摘要）、`--json`、`--message-format=...`、`--lang en|zh`（zh 时 human 消息本地化）、`--continue-on-error`（elab 单遍逐定义恢复，仅**入口文件**与库包；签名/data/trait/实例头错误仍是硬错误；级联默认折叠，`--show-cascade` 显示；`--fail-fast` 只显示首条；带 `module` 头的库模块单文件检查只报首错）；包级 check
+CLI 开关：`--error-format=short|human|json|sarif|github`、`--with-sources`（JSON 附源文件内容摘要）、`--json`、`--message-format=...`、`--lang en|zh`（zh 时 human 消息本地化）、`--continue-on-error`（elab 单遍逐定义恢复，仅**入口文件**与库包；签名/data/class/实例头错误仍是硬错误；级联默认折叠，`--show-cascade` 显示；`--fail-fast` 只显示首条；带 `module` 头的库模块单文件检查只报首错）；包级 check
 会把格式、`--lang`、`--max-errors` 透传给成员包子进程；成员包错误带 `[包名]` 前缀。
 **源身份**：`--json --with-sources` 在顶层追加 `"sources"`，每项含 `file` / `package`（最近祖先 `vuna.toml` 的包名）/ `module`（`lib|app` 前缀 + `.vuna` 去掉后按 `/` → `.`）/ `relPath`（包相对路径）/ `digest`（内容摘要）。用于跨 checkout/缓存复用时定位同一份内容；不带该 flag 时输出与既有 `.diag.json` 契约逐字节一致。
 

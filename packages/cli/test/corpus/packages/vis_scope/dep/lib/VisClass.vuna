@@ -1,0 +1,11 @@
+module VisClass where
+
+import VisData
+
+export class Pretty a(..) where
+  pretty : a -> String
+
+-- 实例与 class 同模块（落点规则）；root2 import VisClass 后才可见。
+instance Pretty Color where
+  pretty Red = "red"
+  pretty Blue = "blue"

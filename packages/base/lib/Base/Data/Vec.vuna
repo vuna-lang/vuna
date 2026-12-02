@@ -7,7 +7,7 @@ import Base.Data.String
 import Base.Data.Pair
 import Base.Data.Maybe
 import Base.Data.List
-import Base.Trait.Num
+import Base.Class.Num
 
 -- | 长度索引向量：`n : Nat` 在类型层锁定元素个数，`Nil` 对应 `Zero`、`(::)` 对应 `Succ n`；`n` 与 `a` 都是 Rig0，运行时擦除，因此不携带长度字段。
 export data Vec(..) : Nat -> Type -> Type where

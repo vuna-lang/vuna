@@ -2,14 +2,14 @@
 module Base.Container.HashSet where
 
 import Base.Data.Bool
-import Base.Trait.Eq
+import Base.Class.Eq
 -- base 模块不自动注入 Prelude，容器的限定名（`Base.Container.HashMap.*`）需要显式 import。
 import Base.Container.HashMap
-import Base.Trait.Hashable
+import Base.Class.Hashable
 import Base.Data.List
 import Base.Data.Nat
 import Base.Data.Pair
-import Base.Trait.Show
+import Base.Class.Show
 
 -- | 键泛型的集合，内部是键都映射到 `True` 的 `HashMap a Bool`；构造器不导出。
 export newtype HashSet a : Type where

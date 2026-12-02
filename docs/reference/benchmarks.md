@@ -258,7 +258,7 @@ native 的 TCO / GC 验证项。**GC 与 TCO 均已落地**；下表「前」列
 
 wasm 产物由仓库自带的宿主执行（`wasm-host/run.mjs`，Node/V8；与浏览器同一套
 `WebAssembly` API 和 host 层）。`--target wasm`（或 `--target all`）跑同一批程序
-（另有 9 个效应基准与 `startup` / `traits` 见 §1.4）。
+（另有 9 个效应基准与 `startup` / `classes` 见 §1.4）。
 
 > **读数来源**：`bench/baselines/programs.json`（`--target all --runs 5 --warmup 2`；
 > node v24.21.0、wasm-opt 133）。wasm ms 是绝对 `median_ms`（含 ~22 ms 宿主启动），
@@ -353,7 +353,7 @@ native 领先。差异来源与 native 的既有缺口一致：native 无寄存�
   在 CPS 里折成对叶子的直接调用（见下面的 W5 负结果）。
   `.ml` 对照用 `output_string ""`（不产生 syscall），所以比值里含那 N 次 write 的常数。
 
-另有 `startup`（`repeat=20` 的进程/运行时初始化地板）与 `traits`（约束多态的字典派发）。
+另有 `startup`（`repeat=20` 的进程/运行时初始化地板）与 `classes`（约束多态的字典派发）。
 手写 OCaml 对照在同名 `.ml`（`Effect.Deep` 或直接内联）。`handleState` 这种 answer 是
 函数的库 handler 已可在三端运行（`effect_common/108_eff_answer_fn`、`pure_cross/97_eff_state_answer_fn`），
 但开销是每个 `perform` 一次额外的机器快照 + 前缀驱动，暂时没有进基准。
@@ -373,7 +373,7 @@ ratio 相对手写 OCaml；wasm 括号里是减掉 `meta.node_startup_ms` = 22 m
 | eff_install（每轮安装 handler） | 5 | 9（1.8x） | 12（2.4x） | 57（11.4x；net 35 / 7.0x） |
 | eff_entry_host（入口宿主叶子） | 4 | 6（1.5x） | 7（1.8x） | 37（9.3x；net 15 / 3.8x） |
 | startup（repeat=20 的启动地板） | 3 | 2（0.7x） | 1（0.3x） | 26（8.7x；net 4 / 1.3x） |
-| traits（约束多态字典派发） | 5 | 5（1.0x） | 8（1.6x） | 33（6.6x；net 11 / 2.2x） |
+| classes（约束多态字典派发） | 5 | 5（1.0x） | 8（1.6x） | 33（6.6x；net 11 / 2.2x） |
 
 同一份数据在 `bench/baselines/programs.json`；`--only eff_*` 是效应面的快检子集。
 `eff_bracket` 的 vuna 与 `.ml` 都是尾递归（`loop n acc`）；修正前 vuna 版本是非尾递归，

@@ -2,15 +2,15 @@
 module Base.Data.Maybe where
 
 import Base.Data.Bool
-import Base.Trait.Eq
-import Base.Trait.Hashable
-import Base.Trait.Foldable
-import Base.Trait.Monad
-import Base.Trait.Monoid
-import Base.Trait.Traversable
-import Base.Trait.Ord
--- 容器 `Show` 实例（`Interp` 由 Base.Trait.Interp 的 blanket 实例免费获得）。
-import Base.Trait.Show
+import Base.Class.Eq
+import Base.Class.Hashable
+import Base.Class.Foldable
+import Base.Class.Monad
+import Base.Class.Monoid
+import Base.Class.Traversable
+import Base.Class.Ord
+-- 容器 `Show` 实例（`Interp` 由 Base.Class.Interp 的 blanket 实例免费获得）。
+import Base.Class.Show
 
 -- | 可选值：`Nothing` 表示无值，`Just x` 表示有值；构造子导出，可直接模式匹配。
 export data Maybe a(..) : Type where

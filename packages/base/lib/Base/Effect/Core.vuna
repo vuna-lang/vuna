@@ -16,7 +16,7 @@
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
 module Base.Effect.Core where
 
-import Base.Trait.Monad
+import Base.Class.Monad
 import Base.Container.HashMap as HashMap
 import Base.Data.Bool
 import Base.Data.Int
@@ -24,9 +24,9 @@ import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Pair
 import Base.Data.String
-import Base.Trait.Eq
-import Base.Trait.Num
-import Base.Trait.Ord
+import Base.Class.Eq
+import Base.Class.Num
+import Base.Class.Ord
 import Base.Internal.Operator
 
 -- | 命名标签：把实例名与效应签名并进标签类型（`Named "audit" ConsoleOp`，其中 `ConsoleOp : Type -> Type` 以结果类型为索引）。行条目只是这个类型；运行时实例名仍作为隐式 String 传给 send/handle。

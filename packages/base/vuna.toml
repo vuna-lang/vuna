@@ -6,7 +6,7 @@ implicit-prelude = false
 
 
 # 标准库的模块面就是公开面：所有 `Base.*` 模块都可跨包 import（叶子模块不设隐藏边界）。
-# 门面（`Base` / `Base.Data` / `Base.Trait` / `Base.Container` / `Base.Effect(.Core/.Pure)` /
+# 门面（`Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)` /
 # `Prelude`）仍是推荐入口：它们做扁平重导出，leaf 只在需要具体实现/类型时才 import。
 # 新增 leaf 要同时加进这份名单，否则依赖方会报 `LD_ModuleNotExported`。
 [export]
@@ -73,26 +73,26 @@ modules = [
   "Base.Internal.Operator",
   "Base.Thread",
   "Base.Thread.Par",
-  "Base.Trait",
-  "Base.Trait.Applicative",
-  "Base.Trait.Convert",
-  "Base.Trait.Enumerate",
-  "Base.Trait.Eq",
-  "Base.Trait.Field",
-  "Base.Trait.Foldable",
-  "Base.Trait.FromInt",
-  "Base.Trait.FromString",
-  "Base.Trait.Functor",
-  "Base.Trait.Hashable",
-  "Base.Trait.Interp",
-  "Base.Trait.Monad",
-  "Base.Trait.Monoid",
-  "Base.Trait.Neg",
-  "Base.Trait.Num",
-  "Base.Trait.Ord",
-  "Base.Trait.Record",
-  "Base.Trait.Show",
-  "Base.Trait.Traversable",
+  "Base.Class",
+  "Base.Class.Applicative",
+  "Base.Class.Convert",
+  "Base.Class.Enumerate",
+  "Base.Class.Eq",
+  "Base.Class.Field",
+  "Base.Class.Foldable",
+  "Base.Class.FromInt",
+  "Base.Class.FromString",
+  "Base.Class.Functor",
+  "Base.Class.Hashable",
+  "Base.Class.Interp",
+  "Base.Class.Monad",
+  "Base.Class.Monoid",
+  "Base.Class.Neg",
+  "Base.Class.Num",
+  "Base.Class.Ord",
+  "Base.Class.Record",
+  "Base.Class.Show",
+  "Base.Class.Traversable",
   "Prelude"
 
 ]

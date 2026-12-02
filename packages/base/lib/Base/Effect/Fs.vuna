@@ -9,12 +9,12 @@ module Base.Effect.Fs where
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Effect.Cursor
-import Base.Trait.Eq
+import Base.Class.Eq
 import Base.Data.Maybe
 import Base.Data.Nat
-import Base.Trait.Monad
-import Base.Trait.Num
-import Base.Trait.Ord
+import Base.Class.Monad
+import Base.Class.Num
+import Base.Class.Ord
 import Base.Data.Bool
 import Base.Data.List
 import Base.Data.Pair

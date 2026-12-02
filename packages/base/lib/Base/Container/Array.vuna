@@ -2,10 +2,10 @@
 module Base.Container.Array where
 
 import Base.Data.Bool
-import Base.Trait.Eq
+import Base.Class.Eq
 import Base.Data.List
 import Base.Data.Nat
-import Base.Trait.Show
+import Base.Class.Show
 
 -- | 从 `List` 构造不可变数组（列表入口；另一个构造器是 `make`）。
 export fromList : List a -> Array a

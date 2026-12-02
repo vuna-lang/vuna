@@ -3,7 +3,7 @@ module Base.Effect.Exit where
 
 import Base.Effect.Core
 import Base.Effect.Host
-import Base.Trait.Monad
+import Base.Class.Monad
 
 -- | 退出操作：`ExitWith` 带状态码。
 export data ExitOp(..) : Type -> Type where

@@ -1,0 +1,5 @@
+-- 负例：父类约束引用了未声明的 class ⇒ RN_UnknownClass。
+import Prelude
+
+class Nope a => C a where
+  c : a -> Int

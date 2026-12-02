@@ -1,18 +1,18 @@
 # 显式类型转换（Convert / ConvertMaybe）
 
-`Base.Trait.Convert` 提供两个显式转换 trait。它们只由显式调用触发：编译器不做隐式插入，
+`Base.Class.Convert` 提供两个显式转换 class。它们只由显式调用触发：编译器不做隐式插入，
 没有 `deriving`，也没有恒等 / 传递 blanket 实例。字面量转换（`FromString` / `FromInt` /
 `FromFloat`）是另一套机制，见 [floats.md](floats.md)。
 
 ## 契约
 
-| trait | 方法 | 契约 |
+| class | 方法 | 契约 |
 | --- | --- | --- |
 | `Convert a b` | `convert : a -> b` | 全函数、无损：总能返回，且不丢信息 |
 | `ConvertMaybe a b` | `convertMaybe : a -> Maybe b` | 可失败：不成立返回 `Nothing`，不用 clamp / 截断兜底 |
 
 有损但仍全函数的转换（`Nat.fromIntClamp` 的负数 clamp、`floatToIntTrunc` / `floatToIntSat`
-的截断）**不进入**这两个 trait，保留具名函数：损失写在名字上。
+的截断）**不进入**这两个 class，保留具名函数：损失写在名字上。
 
 ## 有损转换的命名
 
@@ -59,7 +59,7 @@ finFromInt : (n : Nat) -> Int -> Maybe (Fin n)
 ```vuna
 import Base.Data.Fin as Fin
 import Base.Data.Nat as Nat
-import Base.Trait.Convert as Convert
+import Base.Class.Convert as Convert
 
 n : Int
 n = Convert.convert (Nat.Succ Nat.Zero)
@@ -74,8 +74,8 @@ m : Maybe Nat
 m = Convert.convertMaybe (-1)
 ```
 
-`convert` / `convertMaybe` 不随 `Prelude` 自动可见：写 `import Base.Trait.Convert as Convert`
-（或 `import Base.Trait.Convert` 拿扁平名字）。
+`convert` / `convertMaybe` 不随 `Prelude` 自动可见：写 `import Base.Class.Convert as Convert`
+（或 `import Base.Class.Convert` 拿扁平名字）。
 
 ### 推断位置要注解
 
@@ -109,7 +109,7 @@ instance Convert Email String where
 
 ## 核心求值与后端
 
-- 转换走普通 trait 字典，不做精化特化；base 内部热路径继续直接调原语。
+- 转换走普通 class 字典，不做精化特化；base 内部热路径继续直接调原语。
 - 实例是普通 vuna 定义，OCaml / WASM / Native 三端都走同一条 codegen。
 - 核心求值器（`vuna test` 纯测试 / REPL）先 `force` 再做深度正规化：构造子字段与卡住
   应用的实参都会继续归约，所以 `Nat` 结构递归（含 `finToNat` / `finLast`）在 interp
@@ -119,5 +119,5 @@ instance Convert Email String where
 ## 相关
 
 - 字面量按期望类型降级：`FromString` / `FromInt` / `FromFloat`（[floats.md](floats.md)）。
-- trait / 实例 / coherence / 孤儿规则：[records-traits.md](records-traits.md)。
+- class / 实例 / coherence / 孤儿规则：[records-classes.md](records-classes.md)。
 - `Nat` 的无损提升与有损/可失败转换：[primitives.md](primitives.md) §3。

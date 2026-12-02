@@ -5,7 +5,7 @@ data A : Type where
 data B : Type where
   MkB : B
 
-trait Name a where
+class Name a where
   nameOf : a -> String
 
 instance Name A where

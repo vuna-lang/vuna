@@ -130,7 +130,7 @@ dotsRest : List String -> List String
 dotsRest [] = []
 dotsRest (x :: rest) = "." :: x :: dotsRest rest
 
--- | 名字的**末段**（`Base.Trait.Monad.fmap` → `fmap`；无点时返回原名本身）。
+-- | 名字的**末段**（`Base.Class.Monad.fmap` → `fmap`；无点时返回原名本身）。
 -- 名字末段/前缀的唯一入口：`Elab.Meta.baseNameOf`、`Elab.Prelude` 的短名比较、
 -- `Elab.Term.Impl.shortGlobalName`、`Frontend.Ast.ctorShortName` 都转发到这里。
 -- 从右往左扫 `.`，只分配末段本身（不切整串）。
@@ -148,7 +148,7 @@ lastSegGo name i fuel =
   else
     lastSegGo name (i - 1) (fuel - 1)
 
--- | 名字的**模块前缀**（`Base.Trait.Monad.fmap` → `Base.Trait.Monad`；无点时返回 `""`）。
+-- | 名字的**模块前缀**（`Base.Class.Monad.fmap` → `Base.Class.Monad`；无点时返回 `""`）。
 export prefixOfName : String -> String
 prefixOfName name =
   case splitLastDot (splitOnDot name) of

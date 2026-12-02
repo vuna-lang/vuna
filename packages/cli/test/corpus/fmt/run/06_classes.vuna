@@ -1,0 +1,17 @@
+import Prelude
+
+data Color : Type where
+  Red : Color
+  Blue : Color
+deriving (Show, Eq)
+
+class Pretty a where
+  pretty : a -> String
+
+instance Pretty Color where
+  pretty c = case c of
+    Red => "red"
+    Blue => "blue"
+
+main : String
+main = pretty Red ++ "/" ++ pretty Blue ++ "/" ++ show Red

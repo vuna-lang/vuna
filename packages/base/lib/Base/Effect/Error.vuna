@@ -2,7 +2,7 @@
 module Base.Effect.Error where
 
 import Base.Effect.Core
-import Base.Trait.Monad
+import Base.Class.Monad
 import Base.Data.Result
 
 -- | error 操作只有 `Throw`，携带错误消息 `String`。

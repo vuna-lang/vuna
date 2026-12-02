@@ -1,5 +1,5 @@
 -- 反例：Monad 的参数要求 kind * -> *，Int 是 *。
-trait Monad m where
+class Monad m where
   (>>=) : m a -> (a -> m b) -> m b
   pure : a -> m a
 

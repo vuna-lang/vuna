@@ -1,6 +1,6 @@
 module Vuna.Compiler.Elab.Driver where
 
--- Vuna.Compiler.Elab.Driver：精化入口与程序组装：签名 → data/trait/instance → 定义体 → zonk/终止性检查 → DtProgram；
+-- Vuna.Compiler.Elab.Driver：精化入口与程序组装：签名 → data/class/instance → 定义体 → zonk/终止性检查 → DtProgram；
 -- 以及目标（goal）收集与未解元变量的诊断（zonkGoal/goalsOfProgram/elabProgram*）。
 -- 本模块按真实调用图与其余 `Elab.*` 子模块分工；门面仍是 `Vuna.Compiler.Elab`。
 import Base.Data.Sort as Sort
@@ -21,7 +21,7 @@ import Vuna.Compiler.Elab.Term
 import Vuna.Compiler.Elab.Term.Impl
 import Vuna.Compiler.Elab.Termination
 import Vuna.Compiler.Elab.Termination.ElabInput
-import Vuna.Compiler.Elab.Trait
+import Vuna.Compiler.Elab.Class
 import Vuna.Compiler.Elab.Usage
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.MetaSpans
@@ -112,11 +112,11 @@ leadingImplicitCtxGo ctx (TPi n True rig dom cod) =
   in leadingImplicitCtxGo (ctxBindValue n domVal ctx) cod
 leadingImplicitCtxGo ctx _ = ctx
 
--- 把签名的 trait 约束 `C1 a, C2 b =>` 精化成隐式 Rig1 字典 binder，插在前导隐式
+-- 把签名的 class 约束 `C1 a, C2 b =>` 精化成隐式 Rig1 字典 binder，插在前导隐式
 -- binder 之后（与 `liftFreeDictGoals` 的插入点同一规则）。约束域名里的类型变量在此处
 -- 正好落在 prefix 的 de Bruijn 环境里，可以直接作为新 Pi 的 domain。
 --
--- 额外形状：`Member n e r => ...`（实例名/行约束糖）不是 trait；生成隐式 **Rig0** 的
+-- 额外形状：`Member n e r => ...`（实例名/行约束糖）不是 class；生成隐式 **Rig0** 的
 -- 证明 binder `{_memberK : Member (Named n e) r}`，同样插在前导隐式 binder 之后。n/r 的域由
 -- `Elab.Sig` 的量化覆盖给出（String/Row）；这里只负责把约束表达式精化成证明类型。
 elabSigDictBinders : List (String, Term) -> Ec -> Term -> List Expr -> Span -> Check (Term, Ec)
@@ -454,7 +454,7 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
     DData _ _ _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DSig _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DRecord _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
-    DTrait _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DClass _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DInstance _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
 
 -- 每个签名都必须有定义；`axiom`（DAxiom）是无体的可擦除顶层，不要求 DFun。
@@ -505,7 +505,7 @@ axiomSpanPairs (d :: rest) =
     DSig _ _ _ _ => axiomSpanPairs rest
     DFun _ _ _ _ => axiomSpanPairs rest
     DRecord _ _ _ _ _ _ _ => axiomSpanPairs rest
-    DTrait _ _ _ _ _ => axiomSpanPairs rest
+    DClass _ _ _ _ _ => axiomSpanPairs rest
     DInstance _ _ _ _ => axiomSpanPairs rest
 
 export hasFunClause : String -> List Decl -> Bool
@@ -526,7 +526,7 @@ axiomSpanOf name (d :: rest) =
     DSig _ _ _ _ => axiomSpanOf name rest
     DFun _ _ _ _ => axiomSpanOf name rest
     DRecord _ _ _ _ _ _ _ => axiomSpanOf name rest
-    DTrait _ _ _ _ _ => axiomSpanOf name rest
+    DClass _ _ _ _ _ => axiomSpanOf name rest
     DInstance _ _ _ _ => axiomSpanOf name rest
 
 -- ---------------------------------------------------------------
@@ -876,14 +876,14 @@ dtEvalExprInInfoCore prog expr =
                           v => OkC (showValueRepl datas ec2 v, tyText)
         )
 
--- 导入 Base.Trait.Record 的模块：为当前模块的 record 字段追加 HasField 实例。
--- | 判断声明列表里是否出现 `HasField` trait 声明（只认 canonical 名，避免把用户
--- 自定义的同名 trait 当成 base 的 `HasField` 而生成挂错族的实例）。
+-- 导入 Base.Class.Record 的模块：为当前模块的 record 字段追加 HasField 实例。
+-- | 判断声明列表里是否出现 `HasField` class 声明（只认 canonical 名，避免把用户
+-- 自定义的同名 class 当成 base 的 `HasField` 而生成挂错族的实例）。
 hasHasFieldDecls : List Decl -> Bool
 hasHasFieldDecls [] = False
 hasHasFieldDecls (d :: rest) =
   case d of
-    DTrait n _ps _supers _ms _sp => if n == hasFieldTraitName then True else hasHasFieldDecls rest
+    DClass n _ps _supers _ms _sp => if n == hasFieldClassName then True else hasHasFieldDecls rest
     _ => hasHasFieldDecls rest
 
 -- | 只保留短名（非限定名）的记录声明，避免为依赖包的记录重复生成实例。
@@ -907,8 +907,8 @@ hasExplicitHasFieldInstance (d :: rest) =
     DInstance _ctx head _methods _sp =>
       case head of
         EApp (EVar n _) _ _ =>
-          if n == hasFieldTraitName then True else hasExplicitHasFieldInstance rest
-        EVar n _ => if n == hasFieldTraitName then True else hasExplicitHasFieldInstance rest
+          if n == hasFieldClassName then True else hasExplicitHasFieldInstance rest
+        EVar n _ => if n == hasFieldClassName then True else hasExplicitHasFieldInstance rest
         EInt _ _ => hasExplicitHasFieldInstance rest
         EStr _ _ => hasExplicitHasFieldInstance rest
         ELam _ _ _ => hasExplicitHasFieldInstance rest
@@ -949,7 +949,7 @@ elabProgramFull decls =
 
 -- 单遍逐定义恢复：返回收集到的错误（源序）。空列表 = 通过。
 -- 只有「定义体 / 实例体」阶段的错误可恢复（失败声明回滚后跳过，继续下一个）；
--- 签名 / data / trait / 实例头阶段仍是硬错误——它们决定后续声明的作用域，
+-- 签名 / data / class / 实例头阶段仍是硬错误——它们决定后续声明的作用域，
 -- 跳过一条需要整轮重算。
 export elabProgramErrors : List Decl -> Check (List Diagnostic)
 elabProgramErrors decls =
@@ -1038,7 +1038,7 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                     -- 索引 miss 会回落线性扫 `ecDatas`，所以这里只影响速度。
                     ec0b = ecPutCtorTbl ec0 (ctorTblOfDatas (ecDatas ec0))
                     _ = log! "info" "datas-done"
-                  in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.traits" (\_ => elabTraits (collectTraitDecls decls []) globals0 ec0b)) (
+                  in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.classes" (\_ => elabClasses (collectClassDecls decls []) globals0 ec0b)) (
                       \pt =>
                         case pt of
                           (classDatas, projGlobals, _, projSpans, ec1) =>
@@ -1046,10 +1046,10 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                               globals1 = append globals0 projGlobals
                               datas1 = append datas classDatas
                               -- 接口摘要路径：起始 Ec 已带依赖包的类表；实例头/体必须看**全部**类，
-                              -- 不能只看本包 `elabTraits` 新声明的那些（否则 `deriving (Eq)` 解析出的
-                              -- `Base.Trait.Eq.Eq` 找不到）。全量路径下两者相同。
+                              -- 不能只看本包 `elabClasses` 新声明的那些（否则 `deriving (Eq)` 解析出的
+                              -- `Base.Class.Eq.Eq` 找不到）。全量路径下两者相同。
                               classesAll = ecClasses ec1
-                              _ = log! "info" "traits-done"
+                              _ = log! "info" "classes-done"
                             in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.instheads" (\_ => checkInstanceHeads (map (\d => (d, declSpan d)) decls) (collectInstDecls decls []) classesAll globals1 ec1)) (
                                 \pih =>
                                   case pih of
@@ -1249,7 +1249,7 @@ synthMainShowInner ec globals defs bodies sp inner _kind =
 
 synthMainShowGo : Ec -> List (String, Term) -> List DtDef -> Span -> Value -> Check (List DtDef)
 synthMainShowGo ec globals defs sp tyVal =
-  case findClass "Base.Trait.Show.Show" (ecClasses ec) of
+  case findClass "Base.Class.Show.Show" (ecClasses ec) of
     Nothing => mainShowMissing sp tyVal
     Just cls =>
       let

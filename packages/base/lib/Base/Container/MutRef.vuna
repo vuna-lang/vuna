@@ -7,7 +7,7 @@ module Base.Container.MutRef where
 
 import Base.Effect.Core
 import Base.Effect.Mut
-import Base.Trait.Monad
+import Base.Class.Monad
 import Base.Data.Unit
 
 -- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`（OCaml `ref` / wasm `$rt_cell` / native heap cell）。

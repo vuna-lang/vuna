@@ -1,5 +1,5 @@
 -- stdlib：Functor 实例（Maybe / List）与 fmap。
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Data.Maybe as Maybe
 import Base.Data.List as List
 

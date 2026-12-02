@@ -4,7 +4,7 @@ module Effects where
 -- ioPrim 包装路径）与零参定义（zeroarg 应为 0）。
 -- program / probe 不被求值，只要求它们进入 codegen 产物，覆盖 `Eff []` 动作的生成形状。
 import Base.Effect.Console as EffConsole
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Effect.Core as Eff
 import Base.Data.Nat as Nat
 

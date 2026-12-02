@@ -1,8 +1,8 @@
--- 同名方法在整个包内共用一个组（覆盖 trait dispatch 的任意实例选择）：
+-- 同名方法在整个包内共用一个组（覆盖 class dispatch 的任意实例选择）：
 -- f 与 h 的互递归必须被拒绝。
 import Prelude
 
-trait T a where
+class T a where
   f : a -> Int
   h : a -> Int
 

@@ -415,7 +415,7 @@ dfunNames (d :: rest) =
     DExtern _ _ _ _ => dfunNames rest
     DSig _ _ _ _ => dfunNames rest
     DRecord _ _ _ _ _ _ _ => dfunNames rest
-    DTrait _ _ _ _ _ => dfunNames rest
+    DClass _ _ _ _ _ => dfunNames rest
 
 export checkTerminationDeclsWith : List String -> List Decl -> Check Int
 checkTerminationDeclsWith own decls = checkTerminationGroups own decls [] decls

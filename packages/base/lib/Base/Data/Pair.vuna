@@ -1,11 +1,11 @@
--- | 二元组类型与投影函数。按「实例跟类型模块走」的落点规则承载 `Show` / `Eq` / `Ord` / `Hashable` 实例，因此依赖 [Base.Trait.Show] / [Base.Trait.Eq] / [Base.Trait.Ord] / [Base.Trait.Hashable]；`Bool` 构造子与 `&&` / `||` 的 fixity 来自 [Base.Data.Bool]。
+-- | 二元组类型与投影函数。按「实例跟类型模块走」的落点规则承载 `Show` / `Eq` / `Ord` / `Hashable` 实例，因此依赖 [Base.Class.Show] / [Base.Class.Eq] / [Base.Class.Ord] / [Base.Class.Hashable]；`Bool` 构造子与 `&&` / `||` 的 fixity 来自 [Base.Data.Bool]。
 module Base.Data.Pair where
 
 import Base.Data.Bool
-import Base.Trait.Eq
-import Base.Trait.Hashable
-import Base.Trait.Ord
-import Base.Trait.Show
+import Base.Class.Eq
+import Base.Class.Hashable
+import Base.Class.Ord
+import Base.Class.Show
 
 -- | 二元组 `Pair a b`；构造子与字段 `first` / `second` 都导出，可直接模式匹配取分量。`Eq` / `Ord` 逐分量比较，`Ord` 是字典序（先比 `first`，相等再比 `second`）。
 export record Pair a b(..) where

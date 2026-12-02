@@ -158,7 +158,7 @@ fixityDeclKey d =
   in "${d.fixityOp}|${strFromInt d.fixityLevel}|${strFromInt d.fixityAssoc}|${spanFile sp}:${spanStartLine sp}:${spanStartCol sp}"
 
 -- 本模块里与导出相关的「数据类型」信息：类型名 + 公开构造器名列表。
--- data / record / trait 都按同一套 T / T(..) 规则导出（trait 的方法是它的「构造器」）。
+-- data / record / class 都按同一套 T / T(..) 规则导出（class 的方法是它的「构造器」）。
 findOwnData : String -> List Decl -> Maybe (String, List String)
 findOwnData name [] = Nothing
 findOwnData name (d :: rest) =
@@ -167,8 +167,8 @@ findOwnData name (d :: rest) =
       if dname == name then Just (dname, map ctorName ctors) else findOwnData name rest
     DRecord dname _params _fields _derivings _viaField _lin _sp =>
       if dname == name then Just (dname, [dname]) else findOwnData name rest
-    DTrait tname _params _supers methods _sp =>
-      if tname == name then Just (tname, map traitMethodName methods) else findOwnData name rest
+    DClass tname _params _supers methods _sp =>
+      if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
     DAxiom _ _ _ => findOwnData name rest
     DExtern _ _ _ _ => findOwnData name rest
     DSig _ _ _ _ => findOwnData name rest
@@ -186,7 +186,7 @@ findOwnFn name (d :: rest) =
     -- 其余声明不是可调用的函数条目。
     DData _ _ _ _ _ _ _ _ _ _ => findOwnFn name rest
     DRecord _ _ _ _ _ _ _ => findOwnFn name rest
-    DTrait _ _ _ _ _ => findOwnFn name rest
+    DClass _ _ _ _ _ => findOwnFn name rest
     DInstance _ _ _ _ => findOwnFn name rest
 
 -- | 类型级 axiom：kind 以 `Type` 结尾（如 `Eff : Row -> Type -> Type`）。
@@ -211,10 +211,10 @@ findCtorNamed name [] = Nothing
 findCtorNamed name (c :: rest) =
   if ctorName c == name then Just (ctorName c) else findCtorNamed name rest
 
--- trait 方法按 `TraitMethod` 取名字（`traitMethodName`）。
-findMethodNamed : String -> List TraitMethod -> Maybe String
+-- class 方法按 `ClassMethod` 取名字（`classMethodName`）。
+findMethodNamed : String -> List ClassMethod -> Maybe String
 findMethodNamed name [] = Nothing
-findMethodNamed name ((TraitMethod mname ty msp) :: rest) =
+findMethodNamed name ((ClassMethod mname ty msp) :: rest) =
   if mname == name then Just mname else findMethodNamed name rest
 
 -- | 本模块里名为 name 的**全部**构造子（不同族可同名）。裸名导出/重导出必须检测歧义。
@@ -231,9 +231,9 @@ findOwnCtorNames name (d :: rest) =
         (::) (dname, dname) (findOwnCtorNames name rest)
       else
         findOwnCtorNames name rest
-    DTrait tname _params _supers methods _sp =>
+    DClass tname _params _supers methods _sp =>
       append
-        (map (\m => (tname, traitMethodName m)) (filter (\m => traitMethodName m == name) methods))
+        (map (\m => (tname, classMethodName m)) (filter (\m => classMethodName m == name) methods))
         (findOwnCtorNames name rest)
     DAxiom _ _ _ => findOwnCtorNames name rest
     DExtern _ _ _ _ => findOwnCtorNames name rest
@@ -241,7 +241,7 @@ findOwnCtorNames name (d :: rest) =
     DFun _ _ _ _ => findOwnCtorNames name rest
     DInstance _ _ _ _ => findOwnCtorNames name rest
 
--- record / trait 的「构造子」条目：target = parent（构造子名 = 类型名 / 方法名）。
+-- record / class 的「构造子」条目：target = parent（构造子名 = 类型名 / 方法名）。
 ownCtorEntries : String -> String -> List String -> List ExportEntry
 ownCtorEntries prefix dname [] = []
 ownCtorEntries prefix dname (cname :: rest) =
@@ -276,10 +276,10 @@ ownTypeEntries all prefix (d :: rest) name =
           ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (append (ownCtorEntries prefix dname [dname]) (ownSelectorEntries prefix all dname)))
       else
         ownTypeEntries all prefix rest name
-    DTrait tname _params _supers methods _sp =>
+    DClass tname _params _supers methods _sp =>
       if tname == name then
         Just
-          ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map traitMethodName methods)))
+          ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map classMethodName methods)))
       else
         ownTypeEntries all prefix rest name
     DAxiom _ _ _ => ownTypeEntries all prefix rest name
@@ -385,7 +385,7 @@ ownOrImportedValueRef2 modules prefix decls imports name =
                   )
         )
 
--- | 本模块里名为 name 的构造子导出条目（data 用族限定 target；record/trait 用原名）。
+-- | 本模块里名为 name 的构造子导出条目（data 用族限定 target；record/class 用原名）。
 ownCtorEntriesNamed : String -> String -> List Decl -> List ExportEntry
 ownCtorEntriesNamed prefix name [] = []
 ownCtorEntriesNamed prefix name (d :: rest) =
@@ -399,9 +399,9 @@ ownCtorEntriesNamed prefix name (d :: rest) =
         append (ownCtorEntries prefix dname [dname]) (ownCtorEntriesNamed prefix name rest)
       else
         ownCtorEntriesNamed prefix name rest
-    DTrait tname _params _supers methods _sp =>
+    DClass tname _params _supers methods _sp =>
       append
-        (ownCtorEntries prefix tname (map traitMethodName (filter (\m => traitMethodName m == name) methods)))
+        (ownCtorEntries prefix tname (map classMethodName (filter (\m => classMethodName m == name) methods)))
         (ownCtorEntriesNamed prefix name rest)
     DAxiom _ _ _ => ownCtorEntriesNamed prefix name rest
     DExtern _ _ _ _ => ownCtorEntriesNamed prefix name rest
@@ -1211,7 +1211,7 @@ unusedImportWarnings modules imports decls sourceDecls reexports =
         let
           -- 源码名只走一遍：`interp` 判定与「源码里出现过哪些运算符」共用同一份引用名。
           sourceRefs = concatMap declRefNames sourceDecls
-          -- 模板字符串降级会合成 `Base.Trait.Interp.interp`（Resolve.lowerTemplate）：它是解析**之后**
+          -- 模板字符串降级会合成 `Base.Class.Interp.interp`（Resolve.lowerTemplate）：它是解析**之后**
           -- 注入的 canonical 名，不算作 import 使用。源码没有显式引用 interp 时剔除合成名，
           -- 只被模板串引用的 import 仍报 unused。
           interpRef = memName "interp" sourceRefs || memName interpMethodName sourceRefs
@@ -1276,7 +1276,7 @@ fixityOpsOf : List FixityDecl -> List String
 fixityOpsOf [] = []
 fixityOpsOf (d :: rest) = d.fixityOp :: fixityOpsOf rest
 
--- | 本模块自己声明了运算符（trait 方法 / 顶层定义），而它的 fixity 由该 import 的闭包提供：
+-- | 本模块自己声明了运算符（class 方法 / 顶层定义），而它的 fixity 由该 import 的闭包提供：
 -- 这个 import 是给**下游**用的（fixity 表随 import 闭包传播），不能算 unused。
 importProvidesDeclaredFixity : List Decl -> List Module -> Import -> Bool
 importProvidesDeclaredFixity decls modules imp =
@@ -1292,7 +1292,7 @@ anyNameSuffixIn _ [] = False
 anyNameSuffixIn suffix (n :: rest) =
   if n == suffix || endsWith ("." ++ suffix) n then True else anyNameSuffixIn suffix rest
 
--- | 声明引入的名字（定义 / 签名 / axiom / extern / data / record / trait 方法）。
+-- | 声明引入的名字（定义 / 签名 / axiom / extern / data / record / class 方法）。
 definedNamesOf : List Decl -> List String
 definedNamesOf [] = []
 definedNamesOf (d :: rest) = append (definedNamesOfDecl d) (definedNamesOf rest)
@@ -1301,16 +1301,16 @@ definedNamesOfDecl : Decl -> List String
 definedNamesOfDecl (DData dname params kind ctors derivings viaField dataKind style lin sp) =
   [dname]
 definedNamesOfDecl (DRecord dname params fields derivings viaField lin sp) = [dname]
-definedNamesOfDecl (DTrait tname params supers methods sp) = tname :: traitMethodNames methods
+definedNamesOfDecl (DClass tname params supers methods sp) = tname :: classMethodNames methods
 definedNamesOfDecl (DInstance ctxE head methods sp) = []
 definedNamesOfDecl (DSig name ctx ty sp) = [name]
 definedNamesOfDecl (DAxiom name ty sp) = [name]
 definedNamesOfDecl (DExtern name cName ty sp) = [name]
 definedNamesOfDecl (DFun name pats body sp) = [name]
 
-traitMethodNames : List TraitMethod -> List String
-traitMethodNames [] = []
-traitMethodNames (m :: rest) = m.traitMethodName :: traitMethodNames rest
+classMethodNames : List ClassMethod -> List String
+classMethodNames [] = []
+classMethodNames (m :: rest) = m.classMethodName :: classMethodNames rest
 
 anyNameIn : HashMap String Bool -> List String -> Bool
 anyNameIn _ [] = False

@@ -2,7 +2,7 @@ import Core
 import Fancy
 import Effects
 
--- codegen 夹具入口：入口 data + case、deriving (Show)、trait Pretty + instance、
+-- codegen 夹具入口：入口 data + case、deriving (Show)、class Pretty + instance、
 -- 字符串拼接与跨模块调用；main : String 保持包可 build（--no-compile 不执行）。
 data Color : Type where
   Red : Color
@@ -10,7 +10,7 @@ data Color : Type where
   Green : Color
 deriving (Show)
 
-trait Pretty a where
+class Pretty a where
   pretty : a -> String
 
 instance Pretty Color where

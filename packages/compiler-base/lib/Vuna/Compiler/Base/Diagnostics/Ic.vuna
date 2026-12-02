@@ -6,8 +6,8 @@ module Vuna.Compiler.Base.Diagnostics.Ic where
 -- 渲染时阶段 = Internal，`diagInternal = True`；渲染器输出 internal compiler error，
 -- 退出码 2。
 import Base.Data.Nat as Nat
-import Base.Trait.Enumerate
-import Base.Trait.Show
+import Base.Class.Enumerate
+import Base.Class.Show
 
 export data IcErr(..) : Nat -> Type where
   -- arity 1：`<0>` = 阶段/子系统（"inference"/"parser"/"codegen"…）

@@ -1,7 +1,7 @@
 -- | 注释保留：注释不在 AST 里，格式化器从 CST 的 token trivia 取注释，按源码位置挂到
 -- 最近的「条目」上。
 --
--- 可挂注释的条目：顶部声明 / import / `infix*` 声明 / 构造器 / 记录字段 / trait 方法 /
+-- 可挂注释的条目：顶部声明 / import / `infix*` 声明 / 构造器 / 记录字段 / class 方法 /
 -- let 与 where 绑定 / case 分支 / do 语句。单独成行的注释成为下一条目的前置注释，
 -- 写在同一行末尾的注释成为该条目的行尾注释；多行块注释只作前置注释。
 -- 前置注释之间的源码空行保留（至多一级）；表达式内部的注释前移到最内层包含它的条目
@@ -285,7 +285,7 @@ assignGo future open pool (c :: rest) at eof =
 -- 锚点：从建树事件取条目节点
 -- ---------------------------------------------------------------
 -- | 可挂注释的树节点种类：模块头 / 导出项 / import / `infix*` / 声明 / 构造器 / 字段 /
--- trait 方法 / do 语句 / 绑定 / 分支。表达式与模式不是挂载点（注释前移到最近的条目）。
+-- class 方法 / do 语句 / 绑定 / 分支。表达式与模式不是挂载点（注释前移到最近的条目）。
 isAnchorKind : CstKind -> Bool
 isAnchorKind CstModHeadKind = True
 isAnchorKind CstExportItemKind = True

@@ -6,7 +6,7 @@ data Nat : Type where
   Succ : Nat -> Nat
 deriving (Eq)
 
-trait Down a where
+class Down a where
   down : a -> Int
 
 instance Down Nat where

@@ -130,14 +130,14 @@ funDeclsOf (d :: rest) =
   case d of
     DFun name pats body _sp => (name, pats, body) :: funDeclsOf rest
     -- 实例方法体同样参与终止性分析：按方法短名分组建 SCC（同名方法在整个包内
-    -- 共用一组，覆盖 trait dispatch 的任意实例选择；方向保守）。
+    -- 共用一组，覆盖 class dispatch 的任意实例选择；方向保守）。
     DInstance _ctx _head methods _sp => append (funDeclsOf methods) (funDeclsOf rest)
     DData _ _ _ _ _ _ _ _ _ _ => funDeclsOf rest
     DAxiom _ _ _ => funDeclsOf rest
     DExtern _ _ _ _ => funDeclsOf rest
     DSig _ _ _ _ => funDeclsOf rest
     DRecord _ _ _ _ _ _ _ => funDeclsOf rest
-    DTrait _ _ _ _ _ => funDeclsOf rest
+    DClass _ _ _ _ _ => funDeclsOf rest
 
 export lookupGroup : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))
 lookupGroup name [] = Nothing
@@ -595,7 +595,7 @@ fwDeclF fuel fwds d =
       DExtern _ _ _ _ => d
       DSig _ _ _ _ => d
       DRecord _ _ _ _ _ _ _ => d
-      DTrait _ _ _ _ _ => d
+      DClass _ _ _ _ _ => d
 
 -- | 把转发器调用 `g f a` 归约成 `f a`（只用于终止性分析；不改变精化/求值）。
 export expandForwarders : List Decl -> List Decl
@@ -635,7 +635,7 @@ ctorNamesOf (d :: rest) =
     DExtern _ _ _ _ => ctorNamesOf rest
     DSig _ _ _ _ => ctorNamesOf rest
     DFun _ _ _ _ => ctorNamesOf rest
-    DTrait _ _ _ _ _ => ctorNamesOf rest
+    DClass _ _ _ _ _ => ctorNamesOf rest
     DInstance _ _ _ _ => ctorNamesOf rest
 
 export ctorNameOf : Ctor -> String
@@ -748,7 +748,7 @@ cmpOpOf "bi_lt_int" = "lt"
 cmpOpOf "bi_gt_int" = "gt"
 cmpOpOf op = op
 
--- 名字按点取最后一段（`Base.Trait.Ord.le` → `le`）；裸名原样返回。
+-- 名字按点取最后一段（`Base.Class.Ord.le` → `le`）；裸名原样返回。
 opBaseName : String -> String
 opBaseName name = secondOf (splitLastDot (splitOnDot name))
 
@@ -1165,16 +1165,16 @@ arithRel p (EApp (EVar op osp) args sp) sizes caller facts region =
   if isSubOpName (op) then arithMinus p args sizes caller facts region else Nothing
 arithRel p _ sizes caller facts region = Nothing
 
--- `-` 是 `Base.Trait.Num.sub` 的方法别名（Loader 在名字解析前替换），
+-- `-` 是 `Base.Class.Num.sub` 的方法别名（Loader 在名字解析前替换），
 -- 终止性检查里「fuel 递减」只看减法语义，因此两种写法都认。
--- | `-` 的两种写法：内建运算符名与 `Base.Trait.Num.sub` 方法投影（别名替换后）。
+-- | `-` 的两种写法：内建运算符名与 `Base.Class.Num.sub` 方法投影（别名替换后）。
 export isSubOpName : String -> Bool
 isSubOpName op =
-  op == "-" || op == "Base.Trait.Num.sub" || op == "Base.Trait.Num.-" || opBaseName op == "natSub"
+  op == "-" || op == "Base.Class.Num.sub" || op == "Base.Class.Num.-" || opBaseName op == "natSub"
 
 -- | `+` 的两种写法：升序计数器不构成下降证据，但失败诊断要能指出来。
 export isAddOpName : String -> Bool
-isAddOpName op = op == "+" || op == "Base.Trait.Num.add" || op == "Base.Trait.Num.+"
+isAddOpName op = op == "+" || op == "Base.Class.Num.add" || op == "Base.Class.Num.+"
 
 export arithMinus : Int -> List Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
 arithMinus p args sizes caller facts region =

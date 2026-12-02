@@ -5,7 +5,7 @@
 module Base.Effect.Exn where
 
 import Base.Effect.Core
-import Base.Trait.Monad
+import Base.Class.Monad
 import Base.Data.Result
 
 -- | exn 操作：`ThrowExn msg`（结果索引任意，不恢复续延）与 `Try sub`（结果 `Result a`）。
