@@ -27,6 +27,7 @@ import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Driver.Compile.ToolSession
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
 import Base.Class.Monad as Monad
