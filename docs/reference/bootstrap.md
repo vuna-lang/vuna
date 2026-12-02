@@ -32,11 +32,13 @@ runtime 模块、`Main.ml`、`build.sh` 与 `build-id`（编译器身份）；**
 
 Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compiler` 分别构建 stage 0 / stage 1
 （宿主 native 的编译器是 `packages.vuna-native-compiler`）；
-产品侧每个库包一个派生（`base` → `{obs, compiler-base, plugin-kit, http}` → `ir` →
+**产品包默认由 stage 0 seed 构建**：每个库包一个派生（`base` → `{obs, compiler-base, plugin-kit, http}` → `ir` →
 `target-ocaml` → `compiler` → `web` → `web-cli`），每个派生接上直接依赖的包状态并只 check
 自己；每个插件派生按 manifest 的直接依赖拷对应的库 store，只构建自己的包
 （`vuna-cli` / `vuna-toolchain` / `vuna-target-*` / `vuna-plugin-web` / `vuna-dev`），
-`packages.vuna` 把产物拷进同一个 `bin/`；`checks.seed-selfhost` 守整条链。
+`packages.vuna` 把产物拷进同一个 `bin/`，编译器插件也用 seed 二进制。stage 1 只在
+编译器测试面（`seed-selfhost`、stage1 自检）使用，不参与产品包构建；改 compiler 源码
+不会让产品包失效，新特性/性能通过 seed rotation 进入产品。`checks.seed-selfhost` 守整条链。
 
 ## 种子策略
 

@@ -189,10 +189,10 @@ let
   # ocaml 宿主相等于「编译器 + ocaml 后端」：ocaml 后端在进程内，没有额外二进制。
   vuna-ocaml-compiler-with-ocaml = vuna-ocaml-compiler;
 
-  # 单个库包派生：先接上直接依赖的包状态，再对该包做一次 build（Core 库：接口 +
-  # Core 对象），把完整包状态（接口 / 模块顺序 / 包身份）留在 `$out/store`。包状态按
-  # 地址寻址，下游派生把它拷进自己的 `$TMPDIR` 就能直接复用；改一个库包只重建它和
-  # 依赖它的派生。
+  # 单个库包派生：用 seed 编译器先接上直接依赖的包状态，再对该包做一次 build
+  # （Core 库：接口 + Core 对象），把完整包状态（接口 / 模块顺序 / 包身份）留在
+  # `$out/store`。包状态按地址寻址，下游派生把它拷进自己的 `$TMPDIR` 就能直接复用；
+  # 改一个库包只重建它和依赖它的派生。stage1 只用于编译器测试，不参与产品包构建。
   mkLib =
     {
       name,
@@ -220,10 +220,10 @@ let
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
         ) stores}
         chmod -R u+w "$VUNA_PKG_STATE"
-        ${vuna-ocaml-compiler-with-ocaml}/bin/vuna-compiler build "packages/${dir}"
+        ${vuna-ocaml-seed}/bin/vuna-seed build "packages/${dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
-        cp ${vuna-ocaml-compiler-with-ocaml}/cache-tag "$out/cache-tag"
-        if [ -f ${vuna-ocaml-compiler-with-ocaml}/build-id ]; then cp ${vuna-ocaml-compiler-with-ocaml}/build-id "$out/build-id"; fi
+        cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
+        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
       '';
 
   # 库包派生图：store 输入取 manifest 的直接依赖（每个依赖派生已含自己的闭包）。
@@ -277,12 +277,12 @@ let
         ) (libStoresFor dir ++ extraStores)}
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-        ${vuna-ocaml-compiler-with-ocaml}/bin/vuna-compiler pack "packages/${dir}" --out "$TMPDIR/vuna-out"
+        ${vuna-ocaml-seed}/bin/vuna-seed pack "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
-        # 插件进程里的工具链读可执行文件旁的编译器身份：与 stage 1 对齐，否则它写出的
+        # 插件进程里的工具链读可执行文件旁的编译器身份：与构建它的 seed 对齐，否则它写出的
         # 接口/产物与编译器插件各命中一套 key。
-        cp ${vuna-ocaml-compiler-with-ocaml}/cache-tag "$out/cache-tag"
-        if [ -f ${vuna-ocaml-compiler-with-ocaml}/build-id ]; then cp ${vuna-ocaml-compiler-with-ocaml}/build-id "$out/build-id"; fi
+        cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
+        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
         ${lib.optionalString propagateStore ''
           cp -a --reflink=auto "$TMPDIR/vuna-state" "$out/store"
         ''}
@@ -357,7 +357,7 @@ let
     pkgs.runCommand "vuna-${version}"
       {
         meta = {
-          description = "vuna CLI (stage 1, plugins + compiler)";
+          description = "vuna CLI (seed-built, plugins + seed compiler)";
           mainProgram = "vuna";
           license = lib.licenses.mit;
         };
@@ -369,14 +369,14 @@ let
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
-        cp ${vuna-ocaml-compiler}/bin/vuna-compiler "$out/bin/vuna-compiler"
-        cp ${vuna-ocaml-compiler}/cache-tag "$out/cache-tag"
+        cp ${vuna-ocaml-seed}/bin/vuna-seed "$out/bin/vuna-compiler"
+        cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
         cp -r ${baseSrc} "$out/base"
         # 应用面观测库是生态包：随产品安装源码，用户显式写路径依赖后使用。
         cp -r ${obsSrc} "$out/obs"
         # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Run.wasmRunner` 按此布局查找）。
         cp -r ${wasmHostSrc} "$out/share/vuna/wasm-host"
-        if [ -f ${vuna-ocaml-compiler}/build-id ]; then cp ${vuna-ocaml-compiler}/build-id "$out/build-id"; fi
+        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
       '';
 
   # 自动化 / 工具面的默认组合：CLI + 插件目录，用 `VUNA_EXEC_PATH` 串联，不复制成产品包。
@@ -448,7 +448,7 @@ let
   };
 
   # vuna-web 的编排工具（生态层，不进 seed）：把应用包接到 Web.Main 上，
-  # 复用同一个 stage 1 编译器构建产物；运行期需要 base / http / web 的源码做适配包依赖。
+  # 复用同一个 seed 编译器构建产物；运行期需要 base / http / web 的源码做适配包依赖。
   vuna-web-cli = mkStage {
     name = "vuna-web-cli-${version}";
     description = "vuna-web full-stack build orchestrator (server artifacts)";
@@ -463,7 +463,7 @@ let
       # 这里只算 web-cli 自己的模块。
       cp -a --reflink=auto --no-preserve=mode ${libPkgs.web-cli}/store/. "$VUNA_PKG_STATE/"
       chmod -R u+w "$VUNA_PKG_STATE"
-      ${vuna-ocaml-compiler-with-ocaml}/bin/vuna-compiler pack packages/web-cli --out "$TMPDIR/webcli"
+      ${vuna-ocaml-seed}/bin/vuna-seed pack packages/web-cli --out "$TMPDIR/webcli"
       cp "$TMPDIR/webcli/bin/vuna-web-cli" "$out/bin/vuna-web-cli"
       cp -r ${baseSrc} "$out/base"
       cp -r ${httpSrc} "$out/http"
