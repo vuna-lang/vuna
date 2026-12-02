@@ -211,11 +211,12 @@ let
     vunaCheck {
       name = "vuna-tests-${name}";
       srcs = testTree;
+      # 进程内 case 会写模块状态；冷 store 下并行桶写同一路径会撞原子写的 pid 级临时文件名。
+      pkgState = [ vuna-lib-compiler ];
       env = {
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_AREAS = lib.concatStringsSep " " spec.areas;
         VUNA_TEST_TIERS = lib.concatStringsSep " " spec.tiers;
-        VUNA_TEST_ENGINE = "next";
         VUNA_TEST_MIN_CASES = toString spec.minCases;
         VUNA_TEST_UNIT_PKGS = lib.concatStringsSep " " spec.unitTests;
         VUNA_SUITE_AREAS = knownAreas;
@@ -232,11 +233,11 @@ let
     vunaCheck {
       name = "vuna-tests-smoke-${name}";
       srcs = testTree;
+      pkgState = [ vuna-lib-compiler ];
       env = {
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_ONLY_IDS = lib.concatStringsSep " " spec.smokeCases;
         VUNA_TEST_TIERS = "e2e";
-        VUNA_TEST_ENGINE = "next";
         VUNA_TEST_TIMEOUT = "60";
         VUNA_TEST_MIN_CASES = toString (lib.length spec.smokeCases);
         VUNA_TEST_UNIT_PKGS = "";
@@ -339,13 +340,15 @@ in
 
   # 测试分两层：gate 只跑 fast+integration，e2e（steps/长 case）单独一个 derivation。
   # CI 里 gate 拆 4 片、e2e 拆 8 片（matrix 并行）；本地 `nix run .#ci -- gate|suite` 跑未分片形态。
+  # suite 用 legacy 引擎（worker 子进程）：`--engine next` 的进程内并行桶会在冷包状态下
+  # 并发写同一 `writeFileAtomic` 临时文件（gh#499）。
   vuna-tests-gate = vunaCheck {
     name = "vuna-tests-gate";
     srcs = testTree;
+    pkgState = [ vuna-lib-compiler ];
     env = {
       VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "fast integration";
-      VUNA_TEST_ENGINE = "next";
       VUNA_SUITE_AREAS = knownAreas;
       # 包内单测是独立 check，不挂在 gate 的尾巴上串行。
       VUNA_TEST_UNIT_PKGS = "";
@@ -363,7 +366,6 @@ in
     env = {
       VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "e2e";
-      VUNA_TEST_ENGINE = "next";
       VUNA_SUITE_AREAS = knownAreas;
       VUNA_TEST_UNIT_PKGS = "";
       # 109_web_static 的 smoke 需要 web-cli 产物；`nix run .#vuna-run-tests` 已注入，
@@ -899,7 +901,7 @@ in
     script = ./nix-fmt.sh;
   };
 
-  # 顶层 checks/*.sh 与 default.nix 的登记必须一一对应，防止 orphan 脚本。
+  # 顶层 checks/*.sh 与 checks/registry.toml 的登记必须一一对应，防止 orphan 脚本。
   vuna-checks-inventory = mkCheck {
     name = "vuna-checks-inventory";
     srcs = [ ./. ];
@@ -923,10 +925,10 @@ in
     lib.nameValuePair "vuna-tests-gate-shard-${toString i}" (vunaCheck {
       name = "vuna-tests-gate-shard-${toString i}";
       srcs = testTree;
+      pkgState = [ vuna-lib-compiler ];
       env = {
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_TIERS = "fast integration";
-        VUNA_TEST_ENGINE = "next";
         VUNA_SUITE_AREAS = knownAreas;
         VUNA_TEST_SHARD = "${toString i}/4";
         VUNA_TEST_MIN_CASES = "150";
@@ -947,7 +949,6 @@ in
       env = {
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_TIERS = "e2e";
-        VUNA_TEST_ENGINE = "next";
         VUNA_SUITE_AREAS = knownAreas;
         VUNA_TEST_SHARD = "${toString i}/8";
         VUNA_TEST_MIN_CASES = "6";

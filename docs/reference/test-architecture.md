@@ -140,7 +140,8 @@ suite），长 case 的根因是冷编译而不是断言数量，所以拆 case 
   `Base.Effect.RowRun.runTestRow` 把 `[MutOp, FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp,
   ExitOp, ArgsOp]` 收成 `Eff [] (Result a)` 后再交给 `parMapEffWith`；桶内顺序执行，结果按
   全局下标合并。`--jobs 1` / `--fail-fast` 退回顺序路径。CI 的 gate / e2e 分片、area 切片与
-  smoke 默认走这条路径（`VUNA_TEST_ENGINE=next`）。
+  smoke 暂走 legacy：冷包状态下并行桶并发写同一模块状态会撞 `writeFileAtomic` 的 pid 级临时
+  文件（gh#499）。
 - 审计：`Session` / `AuxCache` 每桶一份；运行时 DLS（`dtp_selfK`）按 domain 隔离；共享
   `VUNA_PKG_STATE` 只做接口读/按 case 写的输入寻址产物。`compiler/dt` 连续 20 轮、以及
   `compiler` fast 896 case 在 `jobs=1` 与 `jobs=8` 下逐 case id/status/checks 一致；
