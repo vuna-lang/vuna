@@ -1606,11 +1606,28 @@ buildOutDir : Bool -> Maybe String -> Package -> String
 buildOutDir multiOut (Just out) pkg = if multiOut then "${out}/${packageName pkg}" else out
 buildOutDir _ Nothing pkg = "${packageDir pkg}/.output"
 
+-- | native / wasm 的 build 参数。合在一个 record 里传：native 编译器对 6 个位置参数的
+-- 直接调用有 codegen 回归（首个参数是常量时会错位，见 gh#500）；record 只有一个参数，
+-- 不依赖位置参数 ABI。参数语义不变。
+record BackendBuild where
+  bbTarget : String
+  bbNoCompile : Bool
+  bbMultiOut : Bool
+  bbOutM : Maybe String
+  bbPkg : Package
+  bbOpts : CliOpts
+
 -- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
 -- 时跑 build.sh 链接 / 汇编，再统一消费告警。
-buildBackendOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildBackendOne target noCompile multiOut outM pkg o =
+buildBackendOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => BackendBuild -> Eff r (Int, CliOpts)
+buildBackendOne job =
   let
+    target = job.bbTarget
+    noCompile = job.bbNoCompile
+    multiOut = job.bbMultiOut
+    outM = job.bbOutM
+    pkg = job.bbPkg
+    o = job.bbOpts
     name = packageName pkg
     isNative = target == "native"
     outDir = buildOutDir multiOut outM pkg
@@ -1714,8 +1731,8 @@ buildOne noCompile multiOut outM pkg o =
 buildOneGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildOneGo noCompile multiOut outM pkg o =
   case o.optTarget of
-    "wasm" => buildBackendOne "wasm" noCompile multiOut outM pkg o
-    "native" => buildBackendOne "native" noCompile multiOut outM pkg o
+    "wasm" => buildBackendOne (BackendBuild "wasm" noCompile multiOut outM pkg o)
+    "native" => buildBackendOne (BackendBuild "native" noCompile multiOut outM pkg o)
     _ => buildOcamlOne noCompile multiOut outM pkg o
 
 -- | `--out` 指向的外部目录由调用方管理，只在默认 `.output` 上做失效清理。
