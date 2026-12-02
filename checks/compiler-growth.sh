@@ -61,6 +61,11 @@ gen_nat_index_probe() { # n file —— 类型层 `Vec n Int` 索引；不得按
   printf 'import Base.Data.Vec as Vec\n\nf : Vec %s Int -> Vec %s Int\nf x = x\n' "$n" "$n" >"$file"
 }
 
+gen_nat_pat_probe() { # n file —— 字面量模式与 Succ 混用；矩阵不得展开字面量
+  n=$1 file=$2
+  printf 'import Base\n\nf : Nat -> Int\nf n =\n  case n of\n    %s => 1\n    Succ k => 2\n    _ => 3\n\nmain : Int\nmain = f 0\n' "$n" >"$file"
+}
+
 time_check() { # file -> ms (min of 2 independent cold runs)
   f=$1
   best=999999
@@ -164,6 +169,25 @@ for n in 10000 100000; do
     printf '  natidx N=%-6s %6s ms  (base)\n' "$n" "$ms"
   fi
   nat_index_prev=$ms
+done
+
+# Nat 字面量模式：矩阵按 Zero/Succ 视图消费，不展开成长链。
+nat_pat_prev=""
+for n in 10000 100000; do
+  f="$probe/natpat$n.vuna"
+  gen_nat_pat_probe "$n" "$f"
+  ms=$(time_check "$f")
+  if [ -n "$nat_pat_prev" ]; then
+    ratio_milli=$((ms * 1000 / nat_pat_prev))
+    printf '  natpat N=%-6s %6s ms  (x%s.%s)\n' "$n" "$ms" "$((ratio_milli / 1000))" "$((ratio_milli % 1000))"
+    if [ "$ratio_milli" -gt "$MAX_RATIO_MILLI" ]; then
+      echo "FAIL: Nat pattern growth ratio $((ratio_milli / 1000)).$((ratio_milli % 1000)) > $((MAX_RATIO_MILLI / 1000)).$((MAX_RATIO_MILLI % 1000)) at N=$n (prev=${nat_pat_prev}ms, cur=${ms}ms)" >&2
+      exit 1
+    fi
+  else
+    printf '  natpat N=%-6s %6s ms  (base)\n' "$n" "$ms"
+  fi
+  nat_pat_prev=$ms
 done
 
 touch "$out/ok"
