@@ -2346,10 +2346,79 @@ nthPair : List (Int, Case) -> Int -> Maybe (Int, Case)
 nthPair [] _ = Nothing
 nthPair (x :: rest) n = if n <= 0 then Just x else nthPair rest (n - 1)
 
--- | 内部：动态领号执行——每个 worker 从队列头往后抢 `claim-<pos>`，领到就跑并写自己的
--- `<index>.tsv`。`fuel` 是队列长度（每个成功领号消耗一格）。返回完成顺序的结果列表。
-runCasesDynamic : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> String -> List (Int, Case) -> Int -> Int -> List CaseResult -> Eff r (List CaseResult)
-runCasesDynamic env opts resultsDir queue fuel cursor acc =
+-- 长 case / native case 的并发上限：重 case 同时开跑会放大冷编译、内存与
+-- `build.sh` 的 CPU 压力。超过阈值的 case 先抢一个 token，抢不到就等（上限
+-- `heavyWaitFuel` 次轮询）；token 目录按 run 隔离，worker 崩溃最多让等待方降级
+-- 成「不持 token 也跑」，不会永久卡住。
+-- | 内部：被判为「长 case」的耗时阈值（毫秒）。
+heavyCostMs : Int
+heavyCostMs = 3000
+
+-- | 内部：允许同时运行的长 case 数（至少 1，约为 worker 数的 1/4）。
+heavySlots : Int -> Int
+heavySlots count =
+  let
+    quarter = count / 4
+  in if quarter <= 0 then 1 else quarter
+
+-- | 内部：等待长 case token 的轮询次数（每次 20ms）。
+heavyWaitFuel : Int
+heavyWaitFuel = 1500
+
+-- | 内部：判断 case 是否按耗时算长 case。
+isHeavyCase : List (String, Int) -> Case -> Bool
+isHeavyCase costs c = caseCost costs c >= heavyCostMs
+
+-- | 内部：尝试占用第 `i` 个长 case token；已被占用就试下一个（`fuel` 是剩余尝试数）。
+tryHeavySlot : Member nFs FsOp r => String -> Int -> Int -> Eff r (Maybe Int)
+tryHeavySlot dir fuel i =
+  if fuel <= 0 then
+    pure Nothing
+  else
+    do
+      ok <- EffFs.fsMakeDirExclusive "${dir}/heavy-${strOfInt i}"
+      if ok then pure (Just i) else tryHeavySlot dir (fuel - 1) (i + 1)
+
+-- | 内部：抢一个长 case token；轮询用尽后给 `Nothing`（降级为不持 token 运行）。
+acquireHeavySlot : Member nFs FsOp r, Member nClock ClockOp r => String -> Int -> Int -> Eff r (Maybe Int)
+acquireHeavySlot dir slots fuel =
+  if fuel <= 0 then
+    pure Nothing
+  else
+    do
+      slot <- tryHeavySlot dir slots 0
+      case slot of
+        Just i => pure (Just i)
+        Nothing =>
+          do
+            _ <- clockSleepMicros 20000
+            acquireHeavySlot dir slots (fuel - 1)
+
+-- | 内部：释放长 case token。
+releaseHeavySlot : Member nProcess ProcessOp r => String -> Int -> Eff r Int
+releaseHeavySlot dir i = removeTree "${dir}/heavy-${strOfInt i}"
+
+-- | 内部：长 case 先抢 token 再跑；token 释放后把结果原样返回。
+runHeavyGuarded : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> String -> Int -> List (String, Int) -> Case -> Eff r CaseResult
+runHeavyGuarded env resultsDir slots costs c =
+  if isHeavyCase costs c then
+    do
+      slot <- acquireHeavySlot resultsDir slots heavyWaitFuel
+      r <- runCase env c
+      case slot of
+        Just i =>
+          do
+            _ <- releaseHeavySlot resultsDir i
+            pure r
+        Nothing => pure r
+  else
+    runCase env c
+
+-- | 内部：动态领号执行——每个 worker 从队列头往后抢 `claim-<pos>`，领到就跑（长 case 先
+-- 抢并发 token）并写自己的 `<index>.tsv`。`fuel` 是队列长度（每个成功领号消耗一格）。
+-- 返回完成顺序的结果列表。
+runCasesDynamic : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> String -> List (Int, Case) -> List (String, Int) -> Int -> Int -> Int -> List CaseResult -> Eff r (List CaseResult)
+runCasesDynamic env opts resultsDir queue costs slots fuel cursor acc =
   if fuel <= 0 then
     pure (reverse acc)
   else
@@ -2362,10 +2431,10 @@ runCasesDynamic env opts resultsDir queue fuel cursor acc =
             Nothing => pure (reverse acc)
             Just pair =>
               do
-                r <- runCase env (secondOf pair)
+                r <- runHeavyGuarded env resultsDir slots costs (secondOf pair)
                 _ <- writeResultFile resultsDir (firstOf pair) r
                 _ <- if opts.suiteQuiet then pure 0 else printResult opts.suiteVerbose r
-                runCasesDynamic env opts resultsDir queue (fuel - 1) (pos + 1) (r :: acc)
+                runCasesDynamic env opts resultsDir queue costs slots (fuel - 1) (pos + 1) (r :: acc)
 
 -- | 顺序执行一组带全局下标的 case（每跑完一个就写 TSV），返回按传入顺序排列的结果。
 runCasesIndexed : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Bool -> Bool -> Bool -> String -> List (Int, Case) -> Eff r (List CaseResult)
@@ -2603,7 +2672,8 @@ runWorker env opts cases index count =
     if useLpt opts && not opts.suiteFailFast then
       do
         queue <- lptQueue env (indexAll cases 0 [])
-        results <- runCasesDynamic env opts resultsDir queue (listLength queue) 0 []
+        costs <- loadCosts env
+        results <- runCasesDynamic env opts resultsDir queue costs (heavySlots count) (listLength queue) 0 []
         pure (if listLength (filter isFailed results) == 0 then 0 else 1)
     else
       do
