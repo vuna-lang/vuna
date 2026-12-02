@@ -141,6 +141,8 @@ namespacesOfWith release modules decls imports =
     cts = ctorsOf decls
     tys = typeNamesOf decls
     cands = ctorCandsOf decls
+    tbl = moduleTblOf modules
+    openNames = openModuleNames imports
   in Namespaces {
     nsValues = vals,
     nsCtors = cts,
@@ -149,8 +151,9 @@ namespacesOfWith release modules decls imports =
     nsCtorSet = HashMap.ofNames cts,
     nsTypeSet = HashMap.ofNames tys,
     nsCtorCands = cands,
-    nsModuleTbl = moduleTblOf modules,
-    nsOpenNames = openModuleNames imports,
+    nsModuleTbl = tbl,
+    nsOpenNames = openNames,
+    nsOpenIdx = openIndicesOf tbl openNames,
     nsRelease = release
   }
 
@@ -173,10 +176,10 @@ pairIsDataCtor : List Module -> (String, ExportEntry) -> Bool
 pairIsDataCtor modules p = isDataOrRecordCtorTarget modules (pairExportTarget p)
 
 -- | open import 里同名 data/record 构造子的 target 集合（去重）。
-importedCtorTargets : List Module -> HashMap String Module -> List String -> String -> Check (List String)
-importedCtorTargets modules tbl openNames name =
+importedCtorTargets : List Module -> List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List String)
+importedCtorTargets modules openIdx name =
   Vuna.Compiler.Base.Common.bind
-    (modulesExportingCtorIn tbl openNames name)
+    (modulesExportingCtorFromIdx openIdx name)
     (\pairs => OkC (nubNames (map pairExportTarget (filter (pairIsDataCtor modules) pairs))))
 
 -- | 构造子候选 = 本地候选 ∪ import 候选（本地候选优先的规则见函数内注释）。
@@ -184,7 +187,7 @@ ctorCandidates : List Module -> String -> Namespaces -> List Import -> String ->
 -- 与本地**类型名**同名的构造子（record 构造子 / `data Pair where Pair` 的双命名空间）
 -- 保持词法遮蔽：本地优先，不并入 import 候选。纯构造子名（`Nil` 等）才做 union。
 ctorCandidates modules prefix ns _imports name =
-  Vuna.Compiler.Base.Common.bind (importedCtorTargets modules ns.nsModuleTbl ns.nsOpenNames name) (
+  Vuna.Compiler.Base.Common.bind (importedCtorTargets modules ns.nsOpenIdx name) (
       \imp =>
         let
           local = localCtorTargets prefix ns name
@@ -406,7 +409,7 @@ resolveTypeTarget modules label prefix ns imports name =
   else if containsDot name then
     resolveDottedTypeTargetOnly modules label imports name
   else
-    Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn ns.nsModuleTbl ns.nsOpenNames name) (
+    Vuna.Compiler.Base.Common.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
         \pairs =>
           case pairs of
             [] => rnNoLoc1 (UnknownType name) name
@@ -584,7 +587,7 @@ selectorRecordTarget prefix ns head =
   if HashMap.member head ns.nsTypeSet then
     Just (mangle prefix head)
   else
-    case modulesExportingTypeIn ns.nsModuleTbl ns.nsOpenNames head of
+    case modulesExportingTypeFromIdx ns.nsOpenIdx head of
       OkC pairs =>
         case nubNames (map pairExportTarget pairs) of
           [t] => Just t
@@ -688,14 +691,14 @@ resolveGlobal modules label prefix ns imports scope name =
         else if isDtPreludeName name then
           OkC name
         else
-          Vuna.Compiler.Base.Common.bind (modulesExportingValueIn ns.nsModuleTbl ns.nsOpenNames name) (
+          Vuna.Compiler.Base.Common.bind (modulesExportingValueFromIdx ns.nsOpenIdx name) (
               \pairs =>
                 case pairs of
                   [] =>
                     if HashMap.member name ns.nsTypeSet then
                       OkC (mangle prefix name)
                     else
-                      Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn ns.nsModuleTbl ns.nsOpenNames name) (
+                      Vuna.Compiler.Base.Common.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                           \tpairs =>
                             case tpairs of
                               [] => onErrDiag (appendMessage "${suggest name (append ns.nsValues (append ns.nsCtors (append ns.nsTypes scope)))}") (onErrDiag (appendMessage (classImportHint name)) (rnNoLoc1 (UnknownVariable name) name))
@@ -752,7 +755,7 @@ resolveCtor modules label prefix ns imports name =
               else if isIntrinsicName name then
                 OkC name
               else
-                Vuna.Compiler.Base.Common.bind (modulesExportingCtorIn ns.nsModuleTbl ns.nsOpenNames name) (
+                Vuna.Compiler.Base.Common.bind (modulesExportingCtorFromIdx ns.nsOpenIdx name) (
                     \pairs =>
                       case pairs of
                         [] => onErrDiag (appendMessage (suggest name ns.nsCtors)) (rnNoLoc1 (UnknownConstructor name) name)
@@ -1243,15 +1246,15 @@ resolveLowerTypeName _modules label prefix ns _imports name =
           case mc of
             Just t => OkC t
             Nothing =>
-              Vuna.Compiler.Base.Common.bind (modulesExportingValueIn ns.nsModuleTbl ns.nsOpenNames name) (
+              Vuna.Compiler.Base.Common.bind (modulesExportingValueFromIdx ns.nsOpenIdx name) (
                   \vp =>
                     case vp of
                       [] =>
-                        Vuna.Compiler.Base.Common.bind (modulesExportingCtorIn ns.nsModuleTbl ns.nsOpenNames name) (
+                        Vuna.Compiler.Base.Common.bind (modulesExportingCtorFromIdx ns.nsOpenIdx name) (
                             \cp =>
                               case cp of
                                 [] =>
-                                  Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn ns.nsModuleTbl ns.nsOpenNames name) (
+                                  Vuna.Compiler.Base.Common.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                                       \tp =>
                                         case tp of
                                           [] => OkC name
@@ -1274,7 +1277,7 @@ resolveNonLowerTypeName modules label prefix ns imports name =
             if containsDot name then
               resolveDottedTypeName modules label prefix ns imports name
             else
-              Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn ns.nsModuleTbl ns.nsOpenNames name) (
+              Vuna.Compiler.Base.Common.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                   \pairs =>
                     case pairs of
                       -- 类型位置也可能出现**跨模块 import 的构造子**（依赖类型索引，如 `import Base.Data.Nat`

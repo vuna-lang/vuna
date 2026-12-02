@@ -660,14 +660,35 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 的桶宽 / 名字层（10-bit 把 14k 定义摊到 1024 桶，桶内 `Eq` 比较与 `Loader.Modules`
 的重复模块名解析才是剩余成本），不在这个循环里。
 
+**已处置（open import 的模块名解析）**：`namespacesOfWith` 已经缓存模块表与 open
+import 名，但每个裸名解析仍对**每个 open 模块**走 `exportIndexOfModuleIn`：先
+`resolveModuleNameIn` 查一次模块表（真实模块名命中后）再查第二次取导出索引，然后
+`entriesByName` 再哈希一次名字——一次名字引用是 3 × #open 次字符串哈希。
+
+处置：
+
+- `exportIndexOfModuleIn` 对真实模块名只查一次表，命名空间路径才走回退解析；
+- `Namespaces.nsOpenIdx : List (String, Maybe idx)` 在命名空间创建时把 open import 的
+  导出索引解析一次；`modulesExporting*FromIdx` 直接扫索引，不再逐模块查表；
+- 未加载模块仍按 `missingModule` 报错，歧义收集顺序不变。
+
+读数（native，空 store 冷 `check packages/compiler`）：退休指令 **148.12 G → 145.17 G
+（-2.0%）**，native GC 分配 **16.24 GB → 15.93 GB（-1.9%）**，同窗口 6 组交替 CPU
+中位 **25.24 s → 24.21 s（-4.1%）**、墙钟中位 **17.19 s → 16.33 s（-5.0%）**。OCaml
+口径：指令 **62.56 G → 60.53 G（-3.2%）**、`allocated_words` **11.47 GB → 11.06 GB
+（-3.6%）**。CPU 采样里 `dtp_strHash` 的份额 **8.8% → 6.9%**，其中 `Loader.Modules`
+相关样本 **96 → 18（-81%）**。
+
 剩下的候选（按「比值 × 绝对值」排）：
 
 1. **lowering 的普遍常数**（2.4–3.7× 的来源）：中间值仍逐条落栈；内联预算已按指令数标定到
    600（每遍）附近，但 400–1000 之间只是平台，说明「按定义顺序取前 N 个」的选点质量还有
    空间——下一步是按收益排序（体大小 × 调用点位置），而不是继续加预算；
-2. **`HashMap` 的 10-bit 桶与名字解析**：`strHash` 循环已压完；`lookup` 的剩余成本在
-   1024 桶内的字符串比较，以及 `Loader.Modules` 每次重解析模块名。要动就得换桶宽 /
-   键表示或加解析缓存，影响面比哈希循环大；
+2. **字符串键容器的剩余热点**：`Loader.Modules` 的模块查表已压掉；名字层面的剩余成本是
+   `entriesByName` 每个 open 模块一次名字哈希（合并索引要权衡构建成本），以及
+   `Core.Term.defLookup` / `Eval.force`、`Base.Intrinsics.findIntrinsic`、
+   `Ir.Analysis.groupOf` 的字符串键查找。要再降得动「名字 → Int 键」或容器表示，
+   影响面比解析缓存大；
 3. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：按 `--sample mem`
    拆开是**分散**的（`List` / `HashMap` / `Bytes` 单项都 <8%），没有单一可定点；要再压
    只能动 `Check` 组合的每步闭包与 `quote` 的整树重建；
