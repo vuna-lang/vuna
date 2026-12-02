@@ -62,20 +62,24 @@ projFile testRoot base caseRel file =
     let
       underBase = stripPrefixOf (base ++ "/") file
       underBaseRel = stripPrefixOf "packages/base/" file
+      absBaseParts = String.split "/packages/base/" file
     in if underBase /= file then
       "base/${underBase}"
     else if underBaseRel /= file then
       "base/${underBaseRel}"
     else
-      let
-        f1 = stripPrefixOf "test/" file
-        f2 = replaceText "/./" "/" f1
-      in if f2 == f1 && not (startsWith "corpus/" f2) then
-        let
-          rel = stripPrefixOf "./" f2
-        in if caseRel == "" then rel else "${caseRel}/${rel}"
-      else
-        stripPrefixOf "./" f2
+      case absBaseParts of
+        [_before, after] => "base/${after}"
+        _ =>
+          let
+            f1 = stripPrefixOf "test/" file
+            f2 = replaceText "/./" "/" f1
+          in if f2 == f1 && not (startsWith "corpus/" f2) then
+            let
+              rel = stripPrefixOf "./" f2
+            in if caseRel == "" then rel else "${caseRel}/${rel}"
+          else
+            stripPrefixOf "./" f2
 
 -- | 内部：剥掉前缀；不以该前缀开头时原样返回。
 stripPrefixOf : String -> String -> String
