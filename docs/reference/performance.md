@@ -39,7 +39,7 @@
 | REPL 重 import（4 次求值） | ~4.2 s |
 
 `fmt --check` 省略 PATH 会扫 `test/suite/fixtures` 并因夹具缺 manifest 退出 2（不是格式
-漂移）；CI 的 `nix/checks/vuna-fmt.sh` 只查各包 + `examples`。
+漂移）；CI 的 `checks/vuna-fmt.sh` 只查各包 + `examples`。
 
 `lint` 的并行口径：父线程按目录解析包上下文、按 `contextDir` 分组，按源字节数（每上下文
 再加固定开销）装箱到最多 8 个 worker，输出顺序按输入位置恢复（见 [lint.md](lint.md) §1.4）。
@@ -225,7 +225,7 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 - 包接口只读一遍（`ownCleanInfo` 传给 `writePackageIface`）。
 
 入口 import 必须覆盖 `[export]` 全部模块（否则 `iface-skip partial`、每轮补一遍 lib check）；
-回退护栏是 `nix/checks/compiler-growth*.sh` 的相邻档增长率门槛，绝对读数与分段构成见 §5 / §6。
+回退护栏是 `checks/compiler-growth*.sh` 的相邻档增长率门槛，绝对读数与分段构成见 §5 / §6。
 ## 2. 探针设施：`log!` 文本行 + `VUNA_OBS` 结构化观测
 
 分两层，**两套独立开关**；绝对读数只用「都关闭」的口径：
@@ -332,7 +332,7 @@ O(n²) 已去掉（§1）。门槛脚本的上限已提到 N=8000，因此这一
 `EApp` 类型名应用路径，差异只可能来自 lowering 的 intrinsic 探测。`axiom x : <深类型>`
 不触发（axiom 不进 lowering），不能当对照。
 
-门槛：`nix/checks/compiler-growth.sh` 的 `depth=32/64` 探针（每档独立空 store，
+门槛：`checks/compiler-growth.sh` 的 `depth=32/64` 探针（每档独立空 store，
 `VUNA_GROWTH_TIMEOUT` 兜超时）。回归时 depth 32 的 2^32 成本会直接超时失败。
 
 ### 5.4 效应机器深度（handler 帧 / answer row 的运行墙钟）
@@ -393,7 +393,7 @@ packages/base/test/Thread.vuna` 49.9 s → 0.45 s，`vuna test packages/base` 84
 冷 store 下 `vuna test packages/base` 175 s → ≈3 s。`VUNA_OBS=1` 的对照是 `vuna.term`
 35.2 s / 总 35.37 s，其余阶段合计 <40 ms。
 
-门槛：`nix/checks/compiler-growth.sh` 的 `nat N=10k/20k/40k` 探针（每档独立空 store）。
+门槛：`checks/compiler-growth.sh` 的 `nat N=10k/20k/40k` 探针（每档独立空 store）。
 保留链形状时逐档约 ×4，折回后 ≈×1.0–1.2。
 
 ## 6. `check packages/base` 的阶段构成

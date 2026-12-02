@@ -181,7 +181,7 @@ checkSplitAcyclic files =
 -- Eff 返回函数的 arity（token ABI 的双发射）
 -- ---------------------------------------------------------------
 -- 判据本身在 `Lowering.Ty.effArityOfTy`：它要读 Core 的 `TPi` 形状，而 SplitGen 属
--- Driver 层、不得消费 Core（`nix/checks/lib/ir-boundary.sh` 规则 4）。这里只做归属表。
+-- Driver 层、不得消费 Core（`checks/lib/ir-boundary.sh` 规则 4）。这里只做归属表。
 effArityTblOf : LwEnv -> List DtDef -> HashMap String Int
 effArityTblOf env [] = HashMap.fromList []
 effArityTblOf env (d :: rest) =

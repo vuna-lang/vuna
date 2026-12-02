@@ -75,7 +75,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    **隐藏效果守卫**：编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行，也不得在 base
    之外用 `runHost` / `hostSync` / 宿主原语就地关闭宿主行（宿主探测要补成正常效应族，如
    `Base.Effect.Tty`）；`checks.eff-boundary` 两项基线都为 0
-   （`nix/checks/data/eff-boundary.allowlist` 为空），无例外；tracing 走隐藏 runtime 原语。
+   （`checks/data/eff-boundary.allowlist` 为空），无例外；tracing 走隐藏 runtime 原语。
 7. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除
    codegen，`vuna check .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
 8. 编译器自检通过：`vuna check .` 必须能检查自身源码（`checks.vuna-typecheck`）。
@@ -195,8 +195,8 @@ Fixture / Host / Schedule / Engine / Report / Bundle / Project / Property，只�
 `packages/plugin-kit/` = 命令面数据模型、纯参数解析与 describe 协议（编译器与产品入口共用，只依赖 base）；
 `packages/compiler/app/Main.vuna` 同时是 `vuna-compiler` 插件入口（与自举 stage-1 同一产物，`--vuna-describe` 供入口收集命令面）；
 `seed-ocaml/` = 提交入库的 OCaml 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
-WASI preview1 宿主（Node / 浏览器共用）与 Node loader（`vuna run --target wasm`、suite、bench 共用）；
-`test/` = driver 清单
+WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = 门禁登记表（`registry.toml`）、
+入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）；`test/` = driver 清单
 （`suite.toml`）+ runner 夹具/全局名单（`suite/`）；各包 `test/` = 独立 suite（`suite.toml` +
 `corpus/` + `steps/`）与 `vuna test` 单元测试；`bench/`（仓库根）= 生成程序与编译器基准；
 `examples/` = 多包示例；`.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +

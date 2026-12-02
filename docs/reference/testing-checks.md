@@ -20,11 +20,11 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 `vuna-tests-runtime`、`vuna-tests-toolchain`、`vuna-tests-units`、`vuna-tests-wasm`、
 `vuna-tests-smoke-{frontend,core,ir,ocaml,base,runtime,toolchain}`、
 `vuna-typecheck`、`vuna-wasm-browser`、
-`vuna-typecheck`；主体是 `nix/checks/<name>.sh`，共享实现与并入门禁的实现放在
-`nix/checks/lib/`）。
+`vuna-typecheck`；主体是 `checks/<name>.sh`，共享实现与并入门禁的实现放在
+`checks/lib/`）。
 
-门禁分组在 `nix/checks/groups.nix`，PR 增量检查在
-`nix/checks/pr-gates.nix`；本地与 CI 共用 `nix run .#ci -- <group>` /
+门禁分组在 `checks/groups.nix`，PR 增量检查在
+`checks/pr-gates.nix`；本地与 CI 共用 `nix run .#ci -- <group>` /
 `nix run .#ci -- run-plan <labels>`。`.github/workflows/ci.yml` 跑固定分组，
 `_check.yml` 是共用的 restore → 运行 → save 流程：
 
@@ -78,7 +78,7 @@ native 窄档由 `plan-matrix` 放进 PR 的 matrix 并行，不和 growth / 静
 
 ### PR 的 area 切片
 
-`nix/checks/slices.nix` 把 area 组合成独立 check（独立 store path），PR 只构建命中的那些。
+`checks/slices.nix` 把 area 组合成独立 check（独立 store path），PR 只构建命中的那些。
 用例侧的影响面在 `suite.toml` 的 `[family.<name>] areas` 与 `*.steps` 的 `# areas:` 里
 声明（语义与 `--area` 见 [testing.md](testing.md)「影响面（area）与 PR 切片」）：
 
@@ -92,7 +92,7 @@ native 窄档由 `plan-matrix` 放进 PR 的 matrix 并行，不和 growth / 静
 | `vuna-tests-base` | `base` | fast+integration | ocaml | `packages/base` |
 | `vuna-tests-toolchain` | `toolchain` | fast+integration | ocaml | `packages/plugin-kit` |
 
-每个切片还有一条独立的 `vuna-tests-smoke-<切片>`：按 `nix/checks/data/smoke-cases.tsv`
+每个切片还有一条独立的 `vuna-tests-smoke-<切片>`：按 `checks/data/smoke-cases.tsv`
 （`area<TAB>case-id`）挑 10–15 个 e2e case，限时 60s/案，PR 命中 area 时与切片并行跑。
 账本行数就是 `VUNA_TEST_MIN_CASES` 下限，case 改名 / 删除会直接失败；完整 e2e 仍在
 nightly 的 `suite` 组。本机实测（冷 store，4 核）各 smoke 的 warmup+case 墙钟：frontend
@@ -173,8 +173,8 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 
 - `vuna-fmt`：workspace 全包与 `examples/`；
 - `vuna-nix-fmt`：`flake.nix` 与 `nix/` 下的 Nix 文件必须与 `nixfmt` 输出一致；
-- `vuna-checks-inventory`：顶层 `nix/checks/*.sh` 与 `default.nix` 的登记一一对应
-  （`nix/checks/lib/` 是共享实现，不入登记面），防止 orphan 脚本；
+- `vuna-checks-inventory`：顶层 `checks/*.sh` 与 `default.nix` 的登记一一对应
+  （`checks/lib/` 是共享实现，不入登记面），防止 orphan 脚本；
 - `vuna-compiler-growth`：合成 500/1000/2000/4000 同形定义，相邻档墙钟比 ≤2.3（增长率
   门槛，跨机器有效）；
 - `vuna-compiler-growth-incremental`：合成可执行包（N 个同形 def + `app/Main.vuna`），
@@ -201,10 +201,10 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
   退化只在 native 上可见，比值门槛分不清，用数量级余量的绝对上限抓。夹具侧的小尺寸版本是
   `effect/perf/51_eff_nested`，复杂度契约见 [effect-machine.md](effect-machine.md)；
 - `vuna-metrics`：冻结夹具（`corpus/codegen`）的 codegen 产物对
-  `nix/checks/data/codegen.baseline` 的精确基线；种子尺寸不设门槛（见 [compiler.md](compiler.md)
+  `checks/data/codegen.baseline` 的精确基线；种子尺寸不设门槛（见 [compiler.md](compiler.md)
   §codegen 夹具基线）；
 - `vuna-native-surface`：native 平台面（syscall 站点、`.bss` 宿主缓冲上限、内核路径）
-  对 `nix/checks/data/native-surface.baseline`；平台知识只能经这条基线变化
+  对 `checks/data/native-surface.baseline`；平台知识只能经这条基线变化
   （见 [native-platform.md](native-platform.md)）；
 - `vuna-native-artifact`：最小程序的 `runtime.s` / `Main.s` 逐字节基线。`runtime.s` 与
   程序无关、覆盖全部运行时函数，因此纯重构必须保持它不变（见 [native-runtime.md](native-runtime.md) §2）；
@@ -212,7 +212,7 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
   `1 + (2 + (… + x))` 与 N 个顶层闭包 `g0 … gN`——各 100/400/800 档，每档在 120 s 硬上限内
   完成、相邻档墙钟 ≤6×+5 s（线性 ≈2×）。这两类形状分别对应标量链回溯与跳转目标枚举的
   指数级退化，每档独立空 `VUNA_PKG_STATE`；
-- `context-budget`：入口文档字节数与单模块行数对 `nix/checks/data/context.budget`（预算按实测 ×1.5
+- `context-budget`：入口文档字节数与单模块行数对 `checks/data/context.budget`（预算按实测 ×1.5
   留余量；超过预算失败，达到 70% 只打印 `WARN`。`WARN` 在本机跑 check 时可见，nix 只在
   失败时打印 builder 日志，所以 CI 成功时不显示）；
 - `vscode-ext`：提交的 `vscode/dist/extension.js` 与清单 / 语法文件的离线自检，不跑
@@ -276,11 +276,36 @@ CI 里 native 组的 job 就是 `vuna-native-conformance` 派生的构建结果�
 `nix build .#vuna-native-compiler-with-native`，不要拿旧二进制去跑新源码（诊断会指向编译器的
 能力差异，而不是夹具问题）。
 
+## 登记表与本地 runner
+
+`checks/registry.toml` 是门禁的**逻辑登记**：每个 check 的名字、脚本（`checks/<script>`）、
+门禁分组与需要的环境能力。`checks/default.nix` 仍提供 Nix 派生细节（源集合 / 工具 /
+sandbox env），`nix/build/outputs.nix` 在求值期双向校验两边名字一致；
+`vuna-dev checks validate` 校验登记表、脚本文件与能力名。
+
+本地跑门禁用 `devShells.check`：它把产品 CLI、`vuna-dev`、seed 与后端插件放进 PATH，并导出
+`VUNA*` 环境变量（不需要先构建 `vuna` 捆绑包）：
+
+```console
+nix develop .#check
+vuna-dev checks list
+vuna-dev checks validate
+vuna-dev checks plan --group pr
+vuna-dev checks run --group pr --jobs 4
+vuna-dev checks run vuna-fmt vuna-lint --timeout 600
+```
+
+`checks run` 在仓库根执行 `sh checks/<script> <out>`，输出目录是 `.ci/checks/<name>/`；失败时
+追加该 check 的日志尾部。`--jobs N` 用进程内并行（`Base.Thread.Par`）跑互不依赖的检查。
+脚本仍只依赖 POSIX sh 与 devShell 提供的工具，不读 Nix sandbox。
+
 ## Nix 命令与本地开发
 
 ```console
 nix build                   # 默认 = vuna（面向最终用户的完整捆绑包）
 nix run .#ci -- pr          # 门禁分组：pr / deep / suite / backends / native / browser
+nix develop .#check -c vuna-dev checks run --group pr  # 纯脚本 runner（不建 Nix 派生）
+nix develop .#check -c vuna-dev checks validate        # 登记表 ↔ 脚本 ↔ 分组
 nix run .#ci -- --list      # 打印每组包含的 installable
 nix run .#ci -- deep        # 本地完整便宜门禁（与 CI 的 deep 同一条命令）
 nix run .#ci -- plan type:perf area:base      # 预览 PR 增量检查

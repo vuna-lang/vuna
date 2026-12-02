@@ -1,0 +1,27 @@
+# 诊断位置门禁的基线。
+#
+# 这里的每一行都是「目前确实没有源码位置」的诊断码；门禁只允许这个集合**变小**：
+# 新增无位置诊断会让 `checks/lib/diag-located.sh` 失败。修复一个码就从这里删掉一行。
+#
+# 分类：
+#   * RN_AmbiguousPrelude：隐式 Prelude 注入没有用户书写点，天然无位置。
+#   * PKG_NotMaterialized / PKG_Invalid：依赖物化状态（外部输入），无源文件行；
+#     应对方式是标记 `SiteAbsent NsPackageGraph`。
+#   * IC_InvariantViolated：编译器内部不变量，按约定不伪造用户位置。
+#   * CG_NoMain：核心求值路径没有入口文件上下文；包检查路径已定位。
+
+# --- 无用户书写点 / 外部输入 ---
+RN_AmbiguousPrelude
+# 模块头导出列表的跨模块同名歧义（多个 import 提供不同 target）没有单一用户书写行；
+# 夹具 `pkg_err/65_ambiguous_reexport` 的 expected.diag.json 带 `absent: synthetic`。
+RN_AmbiguousName
+PKG_NotMaterialized
+PKG_Invalid
+# 同名包是跨多个 manifest 的图级冲突，没有单一的“用户书写行”；错误消息带两个目录。
+PKG_DuplicatePackageName
+
+# --- 内部错误与纯求值路径 ---
+IC_InvariantViolated
+CG_NoMain
+# --- `lenient` 集成（synthetic）；`checks/data/diag-located.allow` 只在不改编译器时可改 ---
+TC_CannotProveTermination
