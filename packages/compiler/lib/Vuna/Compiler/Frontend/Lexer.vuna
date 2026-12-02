@@ -703,6 +703,29 @@ lexCharsRev fuel acc cs =
             ErrC e => ErrC e
             OkC (tok, cs3) => lexCharsRev (fuel - 1) (setTokEnd cs3 tok :: acc) cs3
 
+-- | 有预算的 token 流：lex 到字符偏移 `limit` 处**在 token 边界停下**，
+-- 返回 `(完整 token 列表, 后面是否还有源码)`。不补 `TEof`：调用方按「是否还有源码」
+-- 决定是继续扩大预算还是接受当前结果。header-only 解析用它避免整文件词法。
+export lexCharsUpTo : Int -> Int -> Chars -> Check (List PTok, Bool)
+lexCharsUpTo limit fuel cs = lexCharsUpToRev limit fuel [] cs
+
+lexCharsUpToRev : Int -> Int -> List PTok -> Chars -> Check (List PTok, Bool)
+lexCharsUpToRev limit fuel acc cs =
+  if fuel <= 0 then
+    icFuel "lexer"
+  else
+    case skipTrivia fuel cs of
+      ErrC e => ErrC e
+      OkC cs2 =>
+        if charsEmpty cs2 then
+          OkC (reverse acc, False)
+        else if charsOffset cs2 >= limit then
+          OkC (reverse acc, True)
+        else
+          case lexOneToken fuel cs2 of
+            ErrC e => ErrC e
+            OkC (tok, cs3) => lexCharsUpToRev limit (fuel - 1) (setTokEnd cs3 tok :: acc) cs3
+
 -- | 一次扫描的产物：token 流 + 注释表（源码顺序）。注释侧消费者（CST、
 -- `parseSourceWithComments`、`lexComments`）用这一份，避免第二次全量词法。
 export lexSourceWithComments : String -> Check (List PTok, List Comment)

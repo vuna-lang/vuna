@@ -2,6 +2,7 @@
 module Typed.Parser where
 
 import Base
+import Base.Data.List as BList
 import Test.Case
 import Test.Env
 import Test.Expect
@@ -9,7 +10,6 @@ import Test.Kit
 import Base.Effect.Core
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
-import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Loader.Addr
 
@@ -19,7 +19,8 @@ cases =
     caseOf "typed/parser/ok" okBody,
     caseOf "typed/parser/error" errBody,
     caseOf "typed/parser/header-parity" headerParityBody,
-    caseOf "typed/parser/header-body-error" headerBodyErrorBody
+    caseOf "typed/parser/header-body-error" headerBodyErrorBody,
+    caseOf "typed/parser/header-big-imports" headerBigImportsBody
   ]
 
 -- | 合法源码解析成功。
@@ -36,12 +37,13 @@ errBody =
     OkC _ => check (expectTrue "parse-err" False "expected parse error")
     ErrC _ => check (expectTrue "parse-err" True "")
 
--- | header-only 解析（闭包扫描）与全量解析必须给出同一份依赖边。
+-- | header-only 解析（闭包扫描）与全量解析必须给出同一份依赖边；
+-- 同时把初始预算从 1 扫到源码长度，覆盖所有 token 切断位置。
 headerParityBody : Eff [TestActionOp, TestEnv] Unit
 headerParityBody = check (expectEq "header-parity" "" (join "; " failures))
 
 failures : List String
-failures = filter (\s => s /= "") (map parityText paritySources)
+failures = filter (\s => s /= "") (concatMap parityTexts paritySources)
 
 paritySources : List (Pair String String)
 paritySources =
@@ -55,30 +57,63 @@ paritySources =
     Pair "comments" "-- lead\nmodule M where\n-- mid\nimport A -- trail\n\nx : Int\nx = 1\n"
   ]
 
-parityText : (Pair String String) -> String
-parityText p =
+-- | 每个源码：默认预算一次 + 所有初始预算的依赖边都要与全量解析一致。
+parityTexts : (Pair String String) -> List String
+parityTexts p =
   let
     name = firstOf p
     src = secondOf p
-  in case (headerEdgesOf src, fullEdgesOf src) of
-    (OkC h, OkC f) => if h == f then "" else "${name}: header=${join "," h} full=${join "," f}"
-    (ErrC e, _) => "${name}: header error ${diagText e}"
-    (_, ErrC e) => "${name}: full error ${diagText e}"
+  in case fullEdgesOf src of
+    ErrC _ => []
+    OkC f =>
+      filter
+        (\s => s /= "")
+        (defaultText name src f :: map (\k => budgetText name k src f) (BList.range 1 (strLength src + 2)))
+
+defaultText : String -> String -> List String -> String
+defaultText name src full =
+  case headerEdgesOf src of
+    ErrC e => "${name}: header error ${diagText e}"
+    OkC h => if h == full then "" else "${name}: header=${join "," h} full=${join "," full}"
+
+budgetText : String -> Int -> String -> List String -> String
+budgetText name budget src full =
+  case parseHeaderSourceWith budget "P.vuna" src of
+    ErrC e => "${name} budget=${strFromInt budget}: error ${diagText e}"
+    OkC hdr =>
+      let
+        h = importNamesOfHeader hdr.shImports hdr.shReexports
+      in if h == full then
+        ""
+      else
+        "${name} budget=${strFromInt budget}: header=${join "," h} full=${join "," full}"
 
 headerEdgesOf : String -> Check (List String)
 headerEdgesOf src =
-  case lexSource src of
+  case parseHeaderSource "P.vuna" src of
     ErrC e => ErrC e
-    OkC toks =>
-      case parseHeaderTokens "P.vuna" src toks of
-        ErrC e => ErrC e
-        OkC hdr => OkC (importNamesOfHeader hdr.shImports hdr.shReexports)
+    OkC hdr => OkC (importNamesOfHeader hdr.shImports hdr.shReexports)
 
 fullEdgesOf : String -> Check (List String)
 fullEdgesOf src =
   case parseSource "P.vuna" src of
     ErrC e => ErrC e
     OkC sf => OkC (importNamesOfHeader sf.sourceFileImports sf.sourceFileReexports)
+
+-- | 初始预算 4096 小于 header 区：必须自动扩大后与全量解析一致。
+headerBigImportsBody : Eff [TestActionOp, TestEnv] Unit
+headerBigImportsBody =
+  let
+    src = bigImportsSource
+    ok =
+      case (headerEdgesOf src, fullEdgesOf src) of
+        (OkC h, OkC f) => h == f
+        _ => False
+  in check (expectTrue "header-big-imports" ok "default budget must grow past 4096 bytes")
+
+bigImportsSource : String
+bigImportsSource =
+  join "" (map (\i => "import M${strFromInt i}\n") (BList.range 0 600)) ++ "x : Int\nx = 1\n"
 
 -- | 声明区语法错误不再让闭包扫描丢掉 import 边（header-only 的口径）。
 headerBodyErrorBody : Eff [TestActionOp, TestEnv] Unit
