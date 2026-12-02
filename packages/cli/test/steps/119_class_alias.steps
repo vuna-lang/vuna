@@ -1,0 +1,14 @@
+# 119) class 与 trait 同义：声明 / export / 实例都可写，fmt 归一成 trait。
+run: sh -c 'printf "%s\n" "data Color : Type where" "  Red : Color" "" "class Pretty a where" "  pretty : a -> String" "" "instance Pretty Color where" "  pretty _ = \"red\"" "" "main : String" "main = pretty Red" > "$TMPDIR/alias-decl.vuna"; printf "%s\n" "data Color : Type where" "  Red : Color" "" "export class P a where" "  p : a -> Int" "" "instance P Color where" "  p _ = 1" "" "main : Int" "main = p Red" > "$TMPDIR/alias-export.vuna"'
+run: "$VUNA" check "$TMPDIR/alias-decl.vuna" 2>&1
+exit: 0
+run: "$VUNA" check "$TMPDIR/alias-export.vuna" 2>&1
+exit: 0
+run: "$VUNA" fmt "$TMPDIR/alias-decl.vuna" "$TMPDIR/alias-export.vuna" >/dev/null 2>&1
+exit: 0
+file-contains: $TMPDIR/alias-decl.vuna trait Pretty a where
+file-contains: $TMPDIR/alias-export.vuna export trait P a where
+run: "$VUNA" check "$TMPDIR/alias-decl.vuna" 2>&1
+exit: 0
+run: "$VUNA" check "$TMPDIR/alias-export.vuna" 2>&1
+exit: 0
