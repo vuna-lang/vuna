@@ -24,13 +24,17 @@ CI 与本地都用 `devShells.check` / `check-native` 里的 `vuna-dev checks ru
 | `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选，作为独立 matrix job；本地 `vuna-dev checks run --group slices` |
 | `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR 计划器按 area 选，与切片并行；本地 `vuna-dev checks run --group smoke` |
 | `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | 定时、手动、`deep` 标签 |
-| `suite` | `vuna-tests-gate` + `vuna-tests-units` + `vuna-tests-e2e`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
+| `suite` | `vuna-tests-gate` + `vuna-tests-units` + `vuna-tests-e2e` + `vuna-jitter`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
 | `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / 定时 / 手动，以及 PR 计划里含完整 gate 时（matrix 并行） |
 | `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（`--shard i/8`） | CI 定时 / 手动，以及 PR 计划里含完整 e2e 时（matrix 并行） |
 | `units` | `vuna-tests-units`（各包 `vuna test`） | CI main push / 定时 / 手动 |
 | `backends` | `vuna-tests-wasm` + `vuna-tests-native` | CI 定时 / 手动；本地 `vuna-dev checks run --group backends`；PR 上 `area:codegen-native` 只跑 `vuna-tests-native` |
 | `native` | `vuna-native-conformance`（package：selfhost + parity + corpus） | CI 定时 / 手动；本地 `nix run .#ci -- native`；PR 上是窄档 `vuna-native-conformance-pr`（selfhost + parity） |
 | `browser` | `vuna-wasm-browser-smoke`（package） | 定时、手动、`browser` 标签 |
+
+`vuna-jitter` 只在 nightly / 手动的 `suite` 组跑：读 `test/suite/costs.baseline` 的 top 20
+慢 case，`--repeat 5 --seed 1` 重跑，把 `jitter:` 行（runs / min / max / spread / flips）
+写进构建日志与 `$OUT/jitter.tsv`；不进 PR 门禁。
 
 CI 里除 `native` / `browser`（package，构建即运行）外，各组都由 `devShells.check` 里的
 `vuna-dev checks run` 执行；`deep` 用 `devShells.check-native`（需要 `VUNA_ALT_NATIVE`）。
