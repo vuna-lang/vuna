@@ -28,7 +28,7 @@ while IFS= read -r file; do
   [ -n "$file" ] || continue
 
   case "$file" in
-    .github/*|.githooks/*|nix/*|flake.nix|flake.lock|vuna.toml)
+    .github/*|.githooks/*|nix/*|checks/*|flake.nix|flake.lock|vuna.toml)
       add area:ci
       ;;
     seed-ocaml/*)
