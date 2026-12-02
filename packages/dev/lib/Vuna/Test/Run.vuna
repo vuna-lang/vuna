@@ -477,13 +477,13 @@ withEnvIfaceAt env storeOverride argv =
 -- | 内部：steps case 的进程环境：TMPDIR / REPL 历史 / XDG 缓存按 case 隔离（同一 worker
 -- 内多个 steps case 顺序执行，共享 `envTmp` 会让 `$TMPDIR/ws1` 之类互相污染）；对象库
 -- 默认与 suite 共用，`isolated` 时用 `${caseTmp}/store`。
-withStepsEnv : Env -> String -> Bool -> List String -> List String
-withStepsEnv env caseTmp isolated argv =
+withStepsEnv : Env -> String -> Bool -> List String -> List String -> List String
+withStepsEnv env caseTmp isolated extraEnv argv =
   let
     stateEnv = if isolated then ["VUNA_PKG_STATE=${caseTmp}/state"] else []
   in withEnv
     env
-    (append ["env", "TMPDIR=${caseTmp}"] (append stateEnv (append ["VUNA_REPL_HISTORY=${caseTmp}/repl-history", "XDG_CACHE_HOME=${caseTmp}/cache"] argv)))
+    (append ["env", "TMPDIR=${caseTmp}"] (append stateEnv (append extraEnv (append ["VUNA_REPL_HISTORY=${caseTmp}/repl-history", "XDG_CACHE_HOME=${caseTmp}/cache"] argv))))
 
 -- | 内部：stdout 与 stderr 拼接（分离模式下 stdout 在前）。
 combinedOut : CmdResult -> String
@@ -931,12 +931,12 @@ runCrossTarget env c dir backend expected =
         buildTag
         dir
         c.caseTimeout
-        (withStepsEnv env dir False [env.envVuna, "pack", "--target", backend, "--out", out, dir])
+        (withStepsEnv env dir False [] [env.envVuna, "pack", "--target", backend, "--out", out, dir])
     if build.cmdCode /= 0 then
       pure [Assertion "build[${backend}]" False "exit ${strOfInt build.cmdCode}:\n${combinedOut build}"]
     else
       do
-        run <- runCmdMerged env "${c.caseId}-run-${backend}" dir c.caseTimeout (withStepsEnv env dir False prog)
+        run <- runCmdMerged env "${c.caseId}-run-${backend}" dir c.caseTimeout (withStepsEnv env dir False [] prog)
         pure [Assertion "run[${backend}]" (run.cmdCode == 0) "exit ${strOfInt run.cmdCode}:\n${combinedOut run}", assertEq "output[${backend}]" expectedText (trimNewlines (combinedOut run))]
 
 -- | 执行跨后端 golden：同一份夹具在声明的每个目标上构建并运行，逐个比对期望
@@ -1459,10 +1459,18 @@ record StepParse where
   spOpen : Bool
   -- | 是否在 `parallel:` 块内。
   spParOpen : Bool
+  -- | 是否在 `build-group:` 块内。
+  spBuildOpen : Bool
   -- | 当前 `for-each` 的规格。
   spGlob : String
+  -- | 当前 `build-group:` 的名字。
+  spBuildName : String
   -- | 当前步组的步骤（逆序累积）。
   spSteps : List Step
+  -- | 已闭合的 build group（逆序累积）。
+  spBuilds : List (String, List Step)
+  -- | 文件里声明的 `use-build:`。
+  spUses : List String
   -- | 首个解析错误；非空即停止解析。
   spErr : String
 
@@ -1476,7 +1484,7 @@ data StepEdit : Type where
 -- | 整份 `.steps` 的解析结果。
 data StepsParse : Type where
   -- | 解析成功，给按文件顺序排列的步骤组。
-  SpOk : List StepGroup -> StepsParse
+  SpOk : List (String, List Step) -> List StepGroup -> List String -> StepsParse
   -- | 解析失败，给错误消息。
   SpErr : String -> StepsParse
 
@@ -1730,31 +1738,122 @@ applyDirective st t =
 
 -- | 内部：写入解析错误（保留其余字段）。
 setParseErr : StepParse -> String -> StepParse
-setParseErr st msg = StepParse st.spDone st.spOpen st.spParOpen st.spGlob st.spSteps msg
+setParseErr st msg =
+  StepParse
+    st.spDone
+    st.spOpen
+    st.spParOpen
+    st.spBuildOpen
+    st.spGlob
+    st.spBuildName
+    st.spSteps
+    st.spBuilds
+    st.spUses
+    msg
 
 -- | 内部：替换当前步组的步骤列表。
 setParseSteps : StepParse -> List Step -> StepParse
-setParseSteps st steps = StepParse st.spDone st.spOpen st.spParOpen st.spGlob steps st.spErr
+setParseSteps st steps =
+  StepParse
+    st.spDone
+    st.spOpen
+    st.spParOpen
+    st.spBuildOpen
+    st.spGlob
+    st.spBuildName
+    steps
+    st.spBuilds
+    st.spUses
+    st.spErr
 
 -- | 内部：进入 `for-each` 块。
 openGroup : StepParse -> String -> StepParse
-openGroup st spec = StepParse st.spDone True False spec st.spSteps st.spErr
+openGroup st spec =
+  StepParse st.spDone True False False spec "" st.spSteps st.spBuilds st.spUses st.spErr
 
 -- | 内部：离开 `for-each` 块。
 closeGroup : StepParse -> StepParse
-closeGroup st = StepParse st.spDone False False "" st.spSteps st.spErr
+closeGroup st =
+  StepParse st.spDone False False False "" "" st.spSteps st.spBuilds st.spUses st.spErr
 
 -- | 内部：进入 `parallel:` 块（先收掉当前普通组）。
 openParallel : StepParse -> StepParse
 openParallel st =
   let
     flushed = flushGroup st
-  in StepParse flushed.spDone False True "" [] flushed.spErr
+  in StepParse
+    flushed.spDone
+    False
+    True
+    False
+    ""
+    ""
+    []
+    flushed.spBuilds
+    flushed.spUses
+    flushed.spErr
 
 -- | 内部：离开 `parallel:` 块，把分支收成组。
 closeParallel : StepParse -> StepParse
 closeParallel st =
-  StepParse (StepGroup "" (reverse st.spSteps) True :: st.spDone) False False "" [] st.spErr
+  StepParse
+    (StepGroup "" (reverse st.spSteps) True :: st.spDone)
+    False
+    False
+    False
+    ""
+    ""
+    []
+    st.spBuilds
+    st.spUses
+    st.spErr
+
+-- | 内部：进入 `build-group:` 块。
+openBuildGroup : StepParse -> String -> StepParse
+openBuildGroup st name =
+  let
+    flushed = flushGroup st
+  in StepParse
+    flushed.spDone
+    False
+    False
+    True
+    ""
+    name
+    []
+    flushed.spBuilds
+    flushed.spUses
+    flushed.spErr
+
+-- | 内部：离开 `build-group:` 块，把组命令收进 builds。
+closeBuildGroup : StepParse -> StepParse
+closeBuildGroup st =
+  StepParse
+    st.spDone
+    False
+    False
+    False
+    ""
+    ""
+    []
+    ((st.spBuildName, reverse st.spSteps) :: st.spBuilds)
+    st.spUses
+    st.spErr
+
+-- | 内部：登记一个 `use-build:`。
+addUseBuild : StepParse -> String -> StepParse
+addUseBuild st name =
+  StepParse
+    st.spDone
+    st.spOpen
+    st.spParOpen
+    st.spBuildOpen
+    st.spGlob
+    st.spBuildName
+    st.spSteps
+    st.spBuilds
+    (name :: st.spUses)
+    st.spErr
 
 -- | 内部：新开一步（前插到逆序累积里）。
 pushStep : StepParse -> Step -> StepParse
@@ -1770,8 +1869,12 @@ flushGroup st =
       (StepGroup st.spGlob (reverse st.spSteps) False :: st.spDone)
       st.spOpen
       st.spParOpen
+      st.spBuildOpen
       st.spGlob
+      st.spBuildName
       []
+      st.spBuilds
+      st.spUses
       st.spErr
 
 -- 逐行解析用显式构造器而不是 foldl / 记录更新：把 `StepParse` 当多态 fold 的累加器、
@@ -1786,10 +1889,24 @@ parseLine st line =
     st
   else if isBlankOrComment line then
     st
+  else if startsWith "build-group:" t then
+    if st.spOpen || st.spParOpen || st.spBuildOpen then
+      setParseErr st "nested build-group/for-each/parallel is not supported"
+    else
+      let
+        name = trim (substring 12 (n - 12) t)
+      in if byteLength name == 0 then setParseErr st "build-group needs a name" else openBuildGroup st name
+  else if startsWith "use-build:" t then
+    if st.spOpen || st.spParOpen || st.spBuildOpen then
+      setParseErr st "use-build must be outside build-group/for-each/parallel"
+    else
+      let
+        name = trim (substring 10 (n - 10) t)
+      in if byteLength name == 0 then setParseErr st "use-build needs a name" else addUseBuild st name
   else if startsWith "parallel:" t then
-    if st.spOpen || st.spParOpen then setParseErr st "nested parallel/for-each is not supported" else openParallel st
+    if st.spOpen || st.spParOpen || st.spBuildOpen then setParseErr st "nested parallel/for-each is not supported" else openParallel st
   else if startsWith "for-each:" t then
-    if st.spOpen || st.spParOpen then
+    if st.spOpen || st.spParOpen || st.spBuildOpen then
       setParseErr st "nested for-each/parallel is not supported"
     else
       let
@@ -1797,7 +1914,7 @@ parseLine st line =
         flushed = flushGroup st
       in if byteLength spec == 0 then setParseErr st "for-each needs a shell word list" else openGroup flushed spec
   else if t == "end:" then
-    if st.spParOpen then closeParallel st else if st.spOpen then closeGroup (flushGroup st) else setParseErr st "end: without matching for-each/parallel"
+    if st.spBuildOpen then closeBuildGroup st else if st.spParOpen then closeParallel st else if st.spOpen then closeGroup (flushGroup st) else setParseErr st "end: without matching build-group/for-each/parallel"
   else if startsWith "run:" t then
     pushStep st (stepWithRun (trim (substring 4 (n - 4) t)))
   else if startsWith "read:" t then
@@ -1820,17 +1937,19 @@ parseLines (line :: rest) st = parseLines rest (parseLine st line)
 parseStepsV2 : String -> StepsParse
 parseStepsV2 text =
   let
-    st = parseLines (splitOnChar 10 text) (StepParse [] False False "" [] "")
+    st = parseLines (splitOnChar 10 text) (StepParse [] False False False "" "" [] [] [] "")
   in if st.spErr /= "" then
     SpErr st.spErr
   else if st.spOpen then
     SpErr "unclosed for-each: ${st.spGlob}"
   else if st.spParOpen then
     SpErr "unclosed parallel:"
+  else if st.spBuildOpen then
+    SpErr "unclosed build-group: ${st.spBuildName}"
   else
     let
       flushed = flushGroup st
-    in SpOk (reverse flushed.spDone)
+    in SpOk (reverse flushed.spBuilds) (reverse flushed.spDone) flushed.spUses
 
 -- | 内部：组内步骤数。
 countGroupSteps : StepGroup -> Int
@@ -1993,16 +2112,16 @@ outAsserts env caseTmp out st =
 
 -- | 内部：跑一步并产出断言。`run:` 步在 steps 环境里跑 `sh -c`（超时即失败、再按
 -- `exit:` 与输出断言）；`read:` 步读文件当输出（文件不存在即失败）；两者都没有则无断言。
-stepAssertsV2 : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> Step -> Eff r (List Assertion)
-stepAssertsV2 env caseTmp timeout isolated st =
-  stepAssertsTagged env "step" caseTmp timeout isolated st
+stepAssertsV2 : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> Step -> Eff r (List Assertion)
+stepAssertsV2 env caseTmp timeout isolated extraEnv st =
+  stepAssertsTagged env "step" caseTmp timeout isolated extraEnv st
 
 -- | 内部：带输出 tag 的一步（`parallel:` 分支用不同 tag，避免捕获文件互相覆盖）。
-stepAssertsTagged : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> String -> Int -> Bool -> Step -> Eff r (List Assertion)
-stepAssertsTagged env tag caseTmp timeout isolated st =
+stepAssertsTagged : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> String -> Int -> Bool -> List String -> Step -> Eff r (List Assertion)
+stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
   if byteLength st.stRun > 0 then
     do
-      r <- runCmdMerged env tag env.envCwd timeout (withStepsEnv env caseTmp isolated ["sh", "-c", st.stRun])
+      r <- runCmdMerged env tag env.envCwd timeout (withStepsEnv env caseTmp isolated extraEnv ["sh", "-c", st.stRun])
       outA <- outAsserts env caseTmp (combinedOut r) st
       let
         ctx = stepContext st.stRun (combinedOut r)
@@ -2027,8 +2146,8 @@ prefixAssertions name (a :: rest) =
     :: prefixAssertions name rest
 
 -- | 内部：用 `sh -c` 展开 `for-each` 的词表，每个匹配项输出一行；有任何不存在的项即 exit 3。
-expandLoopItems : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Bool -> String -> Eff r CmdResult
-expandLoopItems env caseTmp isolated spec =
+expandLoopItems : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Bool -> List String -> String -> Eff r CmdResult
+expandLoopItems env caseTmp isolated extraEnv spec =
   let
     body =
       "for x in ${spec}; do if [ -e \"$x\" ]; then printf '%s\\n' \"$x\"; else exit 3; fi; done"
@@ -2037,17 +2156,17 @@ expandLoopItems env caseTmp isolated spec =
     "for-each"
     env.envCwd
     60
-    (withStepsEnv env caseTmp isolated ["sh", "-c", body])
+    (withStepsEnv env caseTmp isolated extraEnv ["sh", "-c", body])
 
 -- | 内部：对单个匹配项替换占位后跑组内步骤，断言名按 basename 加前缀。
-loopItemAsserts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> StepGroup -> String -> Eff r (List Assertion)
-loopItemAsserts env caseTmp timeout isolated g raw =
+loopItemAsserts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> String -> Eff r (List Assertion)
+loopItemAsserts env caseTmp timeout isolated extraEnv g raw =
   let
     item = stripTrailingSlash raw
     name = baseNameOf item
     steps = map (substStep item name) g.sgSteps
   in do
-    asserts <- concatMapEff (stepAssertsV2 env caseTmp timeout isolated) steps
+    asserts <- concatMapEff (stepAssertsV2 env caseTmp timeout isolated extraEnv) steps
     pure (prefixAssertions name asserts)
 
 -- | 内部：拍平 `List (List a)`。
@@ -2056,9 +2175,16 @@ concatLists [] = []
 concatLists (xs :: rest) = append xs (concatLists rest)
 
 -- | 内部：并行分支 `(index, step)` → 断言；每个分支用独立输出 tag。
-parallelBranchOf : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> (Int, Step) -> Eff r (List Assertion)
-parallelBranchOf env caseTmp timeout isolated pair =
-  stepAssertsTagged env "par-${strOfInt (firstOf pair)}" caseTmp timeout isolated (secondOf pair)
+parallelBranchOf : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> (Int, Step) -> Eff r (List Assertion)
+parallelBranchOf env caseTmp timeout isolated extraEnv pair =
+  stepAssertsTagged
+    env
+    "par-${strOfInt (firstOf pair)}"
+    caseTmp
+    timeout
+    isolated
+    extraEnv
+    (secondOf pair)
 
 -- | 内部：并行分支的行收口（worker 行必须是 `Eff []`）。
 runParallelBranch : Eff [FsOp, ProcessOp] (List Assertion) -> Eff [] (List Assertion)
@@ -2071,32 +2197,134 @@ runParallelBranch comp =
 
 -- | 内部：普通组按顺序跑；`for-each` 组先展开匹配项再逐项跑。展开失败或匹配为空都给一条
 -- 失败断言。
-stepGroupAsserts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> StepGroup -> Eff r (List Assertion)
-stepGroupAsserts env caseTmp timeout isolated g =
+stepGroupAsserts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> Eff r (List Assertion)
+stepGroupAsserts env caseTmp timeout isolated extraEnv g =
   if g.sgParallel then
     do
       par <- Thread.parallelism
       let
         k = if par < listLength g.sgSteps then par else listLength g.sgSteps
       in if k <= 1 then
-        concatMapEff (stepAssertsV2 env caseTmp timeout isolated) g.sgSteps
+        concatMapEff (stepAssertsV2 env caseTmp timeout isolated extraEnv) g.sgSteps
       else
         do
-          parts <- Par.parMapEffWith k runParallelBranch (parallelBranchOf env caseTmp timeout isolated) (zip (rangeUp (listLength g.sgSteps) 0) g.sgSteps)
+          parts <- Par.parMapEffWith k runParallelBranch (parallelBranchOf env caseTmp timeout isolated extraEnv) (zip (rangeUp (listLength g.sgSteps) 0) g.sgSteps)
           pure (concatLists parts)
   else if byteLength g.sgGlob == 0 then
-    concatMapEff (stepAssertsV2 env caseTmp timeout isolated) g.sgSteps
+    concatMapEff (stepAssertsV2 env caseTmp timeout isolated extraEnv) g.sgSteps
   else
     do
-      r <- expandLoopItems env caseTmp isolated g.sgGlob
+      r <- expandLoopItems env caseTmp isolated extraEnv g.sgGlob
       let
         items = filter (\raw => raw /= "") (lines r.cmdOut)
-      in if r.cmdCode /= 0 then pure [Assertion "for-each" False "failed to expand ${g.sgGlob} (exit ${strOfInt r.cmdCode}):\n${combinedOut r}"] else if listLength items == 0 then pure [Assertion "for-each" False "matched nothing: ${g.sgGlob}"] else concatMapEff (loopItemAsserts env caseTmp timeout isolated g) items
+      in if r.cmdCode /= 0 then pure [Assertion "for-each" False "failed to expand ${g.sgGlob} (exit ${strOfInt r.cmdCode}):\n${combinedOut r}"] else if listLength items == 0 then pure [Assertion "for-each" False "matched nothing: ${g.sgGlob}"] else concatMapEff (loopItemAsserts env caseTmp timeout isolated extraEnv g) items
 
 -- 同一 worker 内多个 steps case 顺序执行，共享 `envTmp` 会让 `$TMPDIR/ws1` 之类互相污染。
 -- | 内部：steps case 的隔离临时根（按 case id 哈希分目录）。
 stepsTmpDir : Env -> Case -> String
 stepsTmpDir env c = "${env.envTmp}/c-${strOfInt (hashTextStrong c.caseId)}"
+
+-- ---------------------------------------------------------------
+-- build group：命名构建只做一次，后续步骤 / case 复用
+-- ---------------------------------------------------------------
+-- | 内部：build group 的环境变量名（`VUNA_BUILD_<NAME>`）。
+buildGroupEnvName : String -> String
+buildGroupEnvName name = "VUNA_BUILD_" ++ strPack (map upperSafeChar (strUnpack (safeName name)))
+
+-- | 内部：单个字节 → 环境变量安全字符（大写字母 / 数字，其余 `_`）。
+upperSafeChar : Int -> Int
+upperSafeChar c =
+  if c >= 97 && c <= 122 then
+    c - 32
+  else if (c >= 65 && c <= 90) || (c >= 48 && c <= 57) then c else 95
+
+-- | 内部：build group 的目录（`envBuildDir` 已含编译器身份 + base 哈希）。
+buildGroupDir : Env -> String -> String
+buildGroupDir env name = "${env.envBuildDir}/groups/${safeName name}"
+
+-- | 内部：一条构建命令的指纹（只关心 run/read；断言变化不触发重建）。
+stepFingerprint : Step -> String
+stepFingerprint st = "${st.stRun}\t${st.stRead}"
+
+-- | 内部：一组构建命令的内容指纹。
+buildGroupSpec : List Step -> String
+buildGroupSpec steps = strOfInt (hashTextStrong (join "\n" (map stepFingerprint steps)))
+
+-- | 内部：所有 build / use 的环境变量（`VUNA_BUILD_<NAME>=<dir>`）。
+buildGroupEnv : Env -> List (String, List Step) -> List String -> List String
+buildGroupEnv env builds uses =
+  let
+    names = nubNames (append (map firstOf builds) uses)
+  in map (\name => "${buildGroupEnvName name}=${buildGroupDir env name}") names
+
+-- | 内部：断言是否全部通过。
+allAssertionsOk : List Assertion -> Bool
+allAssertionsOk [] = True
+allAssertionsOk (a :: rest) = if a.assertionOk then allAssertionsOk rest else False
+
+-- | 内部：给 build group 里的断言加名字前缀。
+prefixBuildAssertions : String -> List Assertion -> List Assertion
+prefixBuildAssertions name [] = []
+prefixBuildAssertions name (a :: rest) =
+  Assertion "build:${name}: ${a.assertionName}" a.assertionOk a.assertionDetail
+    :: prefixBuildAssertions name rest
+
+-- | 内部：读一个绝对路径的文本；不存在给空串。
+readMaybeText : Member nFs FsOp r => String -> Eff r String
+readMaybeText path =
+  do
+    exists <- pathExistsFile path
+    if exists then fsReadFile path else pure ""
+
+-- | 内部：执行一个 build group（有完成标记且 spec 一致就跳过）。
+runBuildEntry : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Env -> Int -> Bool -> (String, List Step) -> Eff r (List Assertion)
+runBuildEntry env timeout isolated pair =
+  let
+    name = firstOf pair
+    steps = secondOf pair
+    dir = buildGroupDir env name
+    spec = buildGroupSpec steps
+    complete = "${dir}/.complete"
+  in do
+    _ <- ensureDirPath dir
+    withBuildLock dir (
+        do
+          doneOnce <- pathExistsFile complete
+          if doneOnce then
+            do
+              oldSpec <- readMaybeText "${dir}/.spec"
+              if oldSpec == spec then pure [] else pure [Assertion "build:${name}" False "build group spec changed; use a new name"]
+          else
+            do
+              asserts <- concatMapEff (stepAssertsV2 env dir timeout isolated []) steps
+              let
+                prefixed = prefixBuildAssertions name asserts
+              in if allAssertionsOk asserts then
+                do
+                  _ <- fsWriteFileAtomic "${dir}/.spec" spec
+                  _ <- fsWriteFileAtomic complete "ok"
+                  pure prefixed
+              else
+                pure prefixed
+      )
+
+-- | 内部：`use-build:` 只检查组已被构建（定义在本文件的组由 runBuildEntry 处理）。
+useBuildAsserts : Member nFs FsOp r => Env -> List (String, List Step) -> String -> Eff r (List Assertion)
+useBuildAsserts env builds name =
+  if memName name (map firstOf builds) then
+    pure []
+  else
+    do
+      exists <- pathExistsFile "${buildGroupDir env name}/.complete"
+      pure (if exists then [] else [Assertion "use-build:${name}" False "build group not built"])
+
+-- | 内部：先跑所有 build group，再检查 use-build。
+runBuildGroups : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Env -> Int -> Bool -> List (String, List Step) -> List String -> Eff r (List Assertion)
+runBuildGroups env timeout isolated builds uses =
+  do
+    buildAsserts <- concatMapEff (runBuildEntry env timeout isolated) builds
+    useAsserts <- concatMapEff (useBuildAsserts env builds) uses
+    pure (append buildAsserts useAsserts)
 
 -- | 执行一个 `*.steps` case：建 case 私有临时根、解析文件、逐组跑步骤，最后要求至少有一条
 -- `run:` / `read:`。文件里出现 `store-isolated` 时该 case 用私有对象库。
@@ -2121,12 +2349,13 @@ stepsCase env c path =
           isolated = contains "store-isolated" text
         in case parseStepsV2 text of
           SpErr msg => finishCase c.caseId start [Assertion "steps" False "parse error in ${path}: ${msg}"]
-          SpOk groups =>
+          SpOk builds groups uses =>
             do
-              assertions <- concatMapEff (stepGroupAsserts env caseTmp c.caseTimeout isolated) groups
+              buildA <- runBuildGroups env c.caseTimeout isolated builds uses
+              assertions <- concatMapEff (stepGroupAsserts env caseTmp c.caseTimeout isolated (buildGroupEnv env builds uses)) groups
               let
-                hasWork = countStepGroups groups > 0
-              in finishCase c.caseId start (Assertion "steps" hasWork "no run:/read: directive in ${path}" :: assertions)
+                hasWork = countStepGroups groups > 0 || listLength builds > 0
+              in finishCase c.caseId start (append buildA (Assertion "steps" hasWork "no run:/read: directive in ${path}" :: assertions))
 
 -- | 执行一个 seed 用例：用 seed 编译器（`env.envSeed`）编译源码、跑 `build.sh`、执行产物，
 -- 再把输出与期望文本逐字比对。编译前清空输出目录与私有接口目录。
