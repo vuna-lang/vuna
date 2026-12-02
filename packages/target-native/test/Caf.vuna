@@ -1,0 +1,57 @@
+-- `Native.Module.cafOrderOf` 的单元测试：入口 CAF 初始化顺序。
+--
+-- 锁三件事：CAF 依赖先于使用它的 CAF（传递闭包）；`main` 不进初始化表；
+-- 依赖成环时按定义表顺序收尾且结果确定。
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Vuna.Ir.Model
+import Vuna.Target.Native.Module
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case problems of
+    [] => pure ""
+    ps =>
+      do
+        _ <- consolePrint ("native caf order drifted:\n" ++ join "\n" ps ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+cafDef : String -> Ir -> IrDef
+cafDef name body = IrDef name 0 [] Nothing body True False Nothing
+
+-- 传递依赖：a -> b -> c，初始化必须 c, b, a。
+transitiveDefs : List IrDef
+transitiveDefs = [cafDef "a" (IrGlobal "b"), cafDef "b" (IrGlobal "c"), cafDef "c" (IrInt 1)]
+
+-- 环：a <-> b，无进展时按定义表顺序收尾。
+cycleDefs : List IrDef
+cycleDefs = [cafDef "a" (IrGlobal "b"), cafDef "b" (IrGlobal "a")]
+
+-- 非 CAF 依赖（有参定义）不进初始化表。
+nonCafDefs : List IrDef
+nonCafDefs =
+  [
+    cafDef "a" (IrApp Nothing (IrGlobal "f") (IrInt 0)),
+    IrDef "f" 1 [] Nothing (IrLam [] Nothing (IrInt 1)) True False Nothing
+  ]
+
+mainDef : IrDef
+mainDef = cafDef "main" (IrInt 0)
+
+problems : List String
+problems =
+  append
+    (check "transitive" (cafOrderOf "main" transitiveDefs) ["c", "b", "a"])
+    (append (check "cycle" (cafOrderOf "main" cycleDefs) ["a", "b"]) (append (check "non-caf" (cafOrderOf "main" (append nonCafDefs [mainDef])) ["a"]) (check "main-excluded" (cafOrderOf "main" [mainDef]) [])))
+
+check : String -> List String -> List String -> List String
+check label actual expected =
+  if actual == expected then
+    []
+  else
+    ["${label}: got [${join ", " actual}], want [${join ", " expected}]"]
