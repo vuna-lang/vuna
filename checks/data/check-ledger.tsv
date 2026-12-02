@@ -5,7 +5,7 @@ context-budget	入口文档行数 / 冷启动字节预算
 seed-native-selfhost	seed-native → stage1 == stage2 fixed point
 seed-selfhost	seed-ocaml → stage1 == stage2 fixed point
 vscode-ext	VSCode 扩展离线自检（dist / 语法 / 服务端能力）
-vuna-checks-inventory	nix/checks 脚本与 default.nix 登记一一对应
+vuna-checks-inventory	checks 脚本与 registry.toml 登记一一对应
 vuna-compiler-growth	编译器整条 check 的增长率
 vuna-compiler-growth-ctor	构造子密集 / 反向依赖定序的增长率
 vuna-compiler-growth-incremental	包路径增量 check 的增长率
