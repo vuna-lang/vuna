@@ -159,6 +159,15 @@ let
       missing = builtins.filter (n: !(builtins.elem n checkRefs)) gateChecks;
       unknownChecks = builtins.filter (n: !(builtins.elem n (builtins.attrNames checks))) checkRefs;
       unknownPackages = builtins.filter (n: !(builtins.elem n (builtins.attrNames packages))) packageRefs;
+      # check 账本：每个非 shard check 必须有一行唯一理由，且不能留已删除的 check。
+      checkLedgerLines = builtins.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
+        lib.splitString "\n" (builtins.readFile ../../checks/data/check-ledger.tsv)
+      );
+      checkLedgerNames = map (line: builtins.head (lib.splitString "\t" line)) checkLedgerLines;
+      isShardCheck = name: builtins.match "vuna-tests-(gate|e2e)-shard-[0-9]+" name != null;
+      ledgerChecks = builtins.filter (n: !(isShardCheck n)) (builtins.attrNames checks);
+      missingReasons = builtins.filter (n: !(builtins.elem n checkLedgerNames)) ledgerChecks;
+      staleReasons = builtins.filter (n: !(builtins.elem n ledgerChecks)) checkLedgerNames;
       groupError =
         if malformed != [ ] then
           "分组项必须是 check:<name> 或 package:<name>：${toString malformed}"
@@ -188,6 +197,10 @@ let
           "pr-gates 的 pkg 映射到不存在的 area：${toString prGateBadPkgs}"
         else if prGateBadFallback then
           "pr-gates fallback 不是已存在的 area：${prGates.fallback}"
+        else if missingReasons != [ ] then
+          "check-ledger.tsv 缺少理由：${toString missingReasons}"
+        else if staleReasons != [ ] then
+          "check-ledger.tsv 有已删除的 check：${toString staleReasons}"
         else
           null;
     in

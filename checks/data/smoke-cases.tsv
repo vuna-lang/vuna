@@ -7,6 +7,7 @@
 #   * 每行必须存在：`VUNA_TEST_MIN_CASES` 按行数校验，改名 / 删除会直接失败。
 #
 # 新 case 只在「该 area 的真实回归」场景加入；不要为了数量凑数。
+
 compiler-frontend	cli/steps_native/30_fmt_roundtrip
 compiler-frontend	cli/steps_native/36_gen_errors
 compiler-frontend	cli/steps_native/51_import_fix_span
@@ -17,9 +18,9 @@ compiler-frontend	compiler/steps_native/119_pkg_state
 compiler-frontend	compiler/steps_native/34c_dt_pkg
 compiler-frontend	compiler/steps_native/34d_build_split
 compiler-frontend	compiler/steps_native/79_dep_identity
-
 compiler-frontend	cli/steps_native/83_vscode_grammar
 compiler-frontend	cli/steps_native/90_steps_dsl
+
 compiler-core	cli/steps_native/117_build_core
 compiler-core	cli/steps_native/29_package_errors
 compiler-core	compiler/steps_native/34a_repr
@@ -30,6 +31,9 @@ compiler-core	compiler/steps_native/70_run_sweep
 compiler-core	compiler/steps_native/100_export
 compiler-core	compiler/steps_native/101_opaque
 compiler-core	compiler/steps_native/44c2_codegen_parity
+compiler-core	compiler/steps_native/34c_dt_pkg
+compiler-core	compiler/steps_native/34d_build_split
+compiler-core	compiler/steps_native/79_dep_identity
 
 ir	compiler/steps_native/34a_repr
 ir	compiler/steps_native/34b_ffi
@@ -42,6 +46,8 @@ ir	compiler/steps_native/101_opaque
 ir	compiler/steps_native/44c2_codegen_parity
 ir	compiler/steps_native/105c3b_native_host
 ir	compiler/steps_native/105f3a_native_artifacts
+ir	compiler/steps_native/34c_dt_pkg
+ir	compiler/steps_native/79_dep_identity
 
 codegen-ocaml	compiler/steps_native/14b_binary_fingerprint
 codegen-ocaml	compiler/steps_native/34a_repr
@@ -75,6 +81,13 @@ runtime	cli/steps_native/56_repl_server
 runtime	cli/steps_native/69_pkg_registry
 runtime	compiler/steps_native/105c3b_native_host
 runtime	compiler/steps_native/105f3a_native_artifacts
+runtime	cli/steps_native/59_clean
+runtime	cli/steps_native/90_steps_dsl
+runtime	cli/steps_native/110_plugin_requires
+runtime	compiler/steps_native/112_stdin_eof
+runtime	cli/steps_native/114_plugin_timeout
+runtime	cli/steps_native/44o_iface_gc
+
 toolchain	cli/steps_native/14_cli
 toolchain	cli/steps_native/17_diagnostics
 toolchain	cli/steps_native/29_package_errors
@@ -87,16 +100,3 @@ toolchain	cli/steps_native/90_steps_dsl
 toolchain	cli/steps_native/115_lint_parallel
 toolchain	cli/steps_native/116_lint_fixity_scope
 toolchain	cli/steps_native/118_lint_exclude
-compiler-core	compiler/steps_native/34c_dt_pkg
-compiler-core	compiler/steps_native/34d_build_split
-compiler-core	compiler/steps_native/79_dep_identity
-ir	compiler/steps_native/34c_dt_pkg
-ir	compiler/steps_native/79_dep_identity
-runtime	cli/steps_native/49_repl_debug
-runtime	cli/steps_native/51_import_fix_span
-runtime	cli/steps_native/59_clean
-runtime	cli/steps_native/90_steps_dsl
-runtime	cli/steps_native/110_plugin_requires
-runtime	compiler/steps_native/112_stdin_eof
-runtime	cli/steps_native/114_plugin_timeout
-runtime	cli/steps_native/44o_iface_gc

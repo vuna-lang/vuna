@@ -531,7 +531,6 @@ compiler/effect_native/93_eff_thread_values	1395
 compiler/effect_native/94_eff_par_map	1882
 compiler/effect_native/95_eff_thread_bracket	1300
 compiler/effect_native/96_eff_worker_process_result	2647
-compiler/effect_ocaml/07_eff_main	1806
 compiler/effect_ocaml/87_net_error	2263
 compiler/effect_ocaml/94_host_net	1381
 compiler/effect_ocaml/95_eff_worker_net_result	2053

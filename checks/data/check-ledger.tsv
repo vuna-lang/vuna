@@ -1,0 +1,57 @@
+# 每个 check 的唯一覆盖理由（求值期校验：default.nix 会比对非 shard 的 check 名）。
+# 格式：<check 名>\t<为什么需要它 / 它唯一覆盖什么>。
+# 删除 check 前先确认它覆盖的东西已被另一行接管；新增 check 必须在这里写理由。
+context-budget	入口文档行数 / 冷启动字节预算
+seed-native-selfhost	seed-native → stage1 == stage2 fixed point
+seed-selfhost	seed-ocaml → stage1 == stage2 fixed point
+vscode-ext	VSCode 扩展离线自检（dist / 语法 / 服务端能力）
+vuna-checks-inventory	nix/checks 脚本与 default.nix 登记一一对应
+vuna-compiler-growth	编译器整条 check 的增长率
+vuna-compiler-growth-ctor	构造子密集 / 反向依赖定序的增长率
+vuna-compiler-growth-incremental	包路径增量 check 的增长率
+vuna-container-growth	容器 O(1) / O(log n) 的增长率
+vuna-diag	诊断码覆盖 / 位置 / 文案策略
+vuna-effect-machine-growth	效应机器帧深度 / answer-row 增长率
+vuna-fmt	全仓格式化一致
+vuna-frontend-growth	前端解析 / 检查增长率
+vuna-iface-selftest	接口载荷哈希自证
+vuna-lint	workspace lint 零 finding（含 recommended 规则）
+vuna-metrics	codegen 指标基线
+vuna-native-alloc-size	native 分配点边际文本成本
+vuna-native-artifact	native 产物逐字节基线
+vuna-native-codegen-budget	native / OCaml codegen 比值预算
+vuna-native-codegen-growth	native codegen 增长率
+vuna-native-conformance-pr	native 自举 conformance PR 窄档（selfhost + parity）
+vuna-native-ir-stability	native IR payload 稳定性
+vuna-native-surface	native 平台面结构基线
+vuna-nix-fmt	flake / nix 文件与 nixfmt 一致
+vuna-obs-dwarf	#line 注入与 DWARF 指向 .vuna
+vuna-obs-overhead	观测关闭路径零开销
+vuna-obs-schema	trace / JSON 可观测性结构
+vuna-ocaml-compiler	stage1 OCaml 编译器产物
+vuna-ocaml-seed	seed-ocaml 产物
+vuna-resolve-chain-growth	长中缀链名字收集增长率
+vuna-single-pass	带导出面的包一遍精化
+vuna-static	静态结构守卫（诊断码 / IR 边界 / 进程岛 / 隐藏效应 / smoke 账本）
+vuna-test-ledger	覆盖率账本 / 文档数字 / 切片下限一致性
+vuna-tests-base	base area 切片（fast+integration）
+vuna-tests-core	compiler-core area 切片
+vuna-tests-e2e	完整 e2e（nightly / 手动）
+vuna-tests-frontend	compiler-frontend area 切片
+vuna-tests-gate	完整 fast+integration（main push / 本地）
+vuna-tests-ir	ir area 切片
+vuna-tests-native	native 后端矩阵（fast+integration）
+vuna-tests-ocaml	codegen-ocaml area 切片
+vuna-tests-runtime	runtime area 切片
+vuna-tests-smoke-base	base area 的 PR e2e smoke
+vuna-tests-smoke-core	compiler-core area 的 PR e2e smoke
+vuna-tests-smoke-frontend	compiler-frontend area 的 PR e2e smoke
+vuna-tests-smoke-ir	ir area 的 PR e2e smoke
+vuna-tests-smoke-ocaml	codegen-ocaml area 的 PR e2e smoke
+vuna-tests-smoke-runtime	runtime area 的 PR e2e smoke
+vuna-tests-smoke-toolchain	toolchain area 的 PR e2e smoke
+vuna-tests-toolchain	toolchain area 切片
+vuna-tests-units	各包 `vuna test`
+vuna-tests-wasm	wasm 后端矩阵
+vuna-typecheck	`vuna check .` 自检
+vuna-wasm-browser	浏览器可跑面冒烟
