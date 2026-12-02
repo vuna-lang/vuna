@@ -909,6 +909,7 @@ in
       (at "nix/tools/test-inventory.sh")
       (at "checks/data/area-counts.json")
       (at "checks/data/smoke-cases.tsv")
+      (at "checks/registry.toml")
       (at "docs/reference/testing.md")
     ];
     nativeBuildInputs = [ pkgs.jq ];
