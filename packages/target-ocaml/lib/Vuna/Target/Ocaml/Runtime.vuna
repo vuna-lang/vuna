@@ -193,6 +193,9 @@ ocamlRtText RtObsSampleStop = "dtp_obs_sample_stop"
 ocamlRtText RtObsSpanLab = "dtp_obs_span_lab"
 ocamlRtText RtPrimEffThreadSpawn = "dtp_thread_spawn"
 ocamlRtText RtPrimEffThreadJoin = "dtp_thread_join"
+-- OCaml 没有 domain 级 detach：丢弃句柄即可（域结束时运行时回收线程栈，结果不再取回）。
+-- 用内联 no-op 而不是往 `dtThreadRuntime` 加函数：运行时不变化，seed 闭包保持不动。
+ocamlRtText RtPrimEffThreadDetach = "(fun _ -> 0)"
 ocamlRtText RtPrimEffThreadYield = "(dtp_thread_yield ())"
 ocamlRtText RtPrimEffThreadId = "(dtp_thread_id ())"
 ocamlRtText RtPrimEffThreadParallelism = "(dtp_thread_parallelism ())"

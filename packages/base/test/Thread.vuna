@@ -111,6 +111,20 @@ stringBody =
     _ <- pure 0
     pure ("ab" ++ strFromInt 12 ++ "cd")
 
+awaitCount : Nat -> Atomic -> Int -> Eff [] Int
+awaitCount fuel cell n =
+  case fuel of
+    0 => pure 0
+    Succ k =>
+      do
+        v <- Thread.atomicLoad cell
+        if v >= n then
+          pure v
+        else
+          do
+            _ <- Thread.yieldNow
+            awaitCount k cell n
+
 main : Eff [ConsoleOp, ExitOp] String
 main =
   do
@@ -184,8 +198,16 @@ main =
     waiter <- Thread.spawn (waitLocked cond m ready2)
     _ <- markReady cond m ready2
     signalled <- Thread.join waiter
+    -- 7) detach：丢弃句柄后线程仍然完成；重复 detach 是 no-op。
+    detachedCell <- Thread.newAtomic 0
+    dt1 <- Thread.spawn (Thread.atomicFetchAdd detachedCell 1)
+    _ <- Thread.detach dt1
+    _ <- Thread.detach dt1
+    dt2 <- Thread.spawn (Thread.atomicFetchAdd detachedCell 1)
+    _ <- Thread.detach dt2
+    detachedTotal <- awaitCount 100000 detachedCell 2
     let
-      bad = append (append (check "exchange" (o1 == 10)) (check "cas-ok" (o2 == 20))) (append (append (check "cas-fail" (o3 == 30)) (check "store-load" (v == 5))) (append (append (check "fetchAdd-wrap" (wv == minInt)) (check "tryLock-held" (not held))) (append (append (check "tryLock-free" freeNow) (check "nested" (nv == 8))) (append (append (check "string-result" (strLength sv == 6)) (check "double-join" (d1 == 42 && d2 == 42))) (append (append (check "four-threads" (mv == 4)) (check "currentId" (id0 >= 0))) (append (append (check "parallelism" (par >= 1)) (check "broadcast" (s1 == 0 && s2 == 0))) (append (append (check "mutex-count" (locked == 100)) (check "atomic-total" (atomicTotal == 600))) (check "signal" (signalled == 0)))))))))
+      bad = concatMap (\c => c) [check "exchange" (o1 == 10), check "cas-ok" (o2 == 20), check "cas-fail" (o3 == 30), check "store-load" (v == 5), check "fetchAdd-wrap" (wv == minInt), check "tryLock-held" (not held), check "tryLock-free" freeNow, check "nested" (nv == 8), check "string-result" (strLength sv == 6), check "double-join" (d1 == 42 && d2 == 42), check "four-threads" (mv == 4), check "currentId" (id0 >= 0), check "parallelism" (par >= 1), check "broadcast" (s1 == 0 && s2 == 0), check "mutex-count" (locked == 100), check "atomic-total" (atomicTotal == 600), check "signal" (signalled == 0), check "detach" (detachedTotal == 2)]
     in case bad of
       [] => pure ""
       _ =>

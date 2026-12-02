@@ -507,7 +507,7 @@ effect bind、extern），每类给计数与最多三个例子，避免「一次
 | Effect handler | 支持 | `perform` / `handle` 的一次性续延；§3.4 |
 | extern | 拒绝 | `native target: ... not supported yet` |
 | 其余宿主原语（`readLine` / `readBytes` / `strFromFloat` / raw net） | 拒绝 | IR 校验阶段 `CG_RuntimeSymbolUnsupported` |
-| 多线程原语 | 支持 | `thread_spawn` / `thread_join` / `mutex*` / `condvar*` / `atomic*`（`clone` + futex；并行区 STW 回收，宿主态按线程隔离，线程表 4096 槽 + 高水位扫描，见 [primitives.md](primitives.md) §6.2 与 gh#54） |
+| 多线程原语 | 支持 | `thread_spawn` / `thread_join` / `thread_detach` / `mutex*` / `condvar*` / `atomic*`（`clone` + futex；并行区 STW 回收，宿主态按线程隔离，线程表 4096 槽 + 高水位扫描，死线程栈 / scratch 缓存复用，见 [primitives.md](primitives.md) §6.2） |
 
 - 目标能力在 IR 校验阶段先判一次（`Ir.Validate.validateTarget`，按 `irRtSupports "native"`）：
   可达定义引用了 native 不可用的契约符号就直接拒绝，不再进后端；不可达定义不检查。

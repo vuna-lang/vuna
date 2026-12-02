@@ -57,7 +57,7 @@ export irRtThreadSyms : List IrRtSym
 irRtThreadSyms =
   map
     RtC
-    [RtPrimEffThreadSpawn, RtPrimEffThreadJoin, RtPrimEffThreadYield, RtPrimEffThreadId, RtPrimEffThreadParallelism, RtPrimEffMutexNew, RtPrimEffMutexLock, RtPrimEffMutexTryLock, RtPrimEffMutexUnlock, RtPrimEffCondvarNew, RtPrimEffCondvarWait, RtPrimEffCondvarSignal, RtPrimEffCondvarBroadcast, RtPrimEffAtomicNew, RtPrimEffAtomicLoad, RtPrimEffAtomicStore, RtPrimEffAtomicFetchAdd, RtPrimEffAtomicExchange, RtPrimEffAtomicCompareExchange]
+    [RtPrimEffThreadSpawn, RtPrimEffThreadJoin, RtPrimEffThreadDetach, RtPrimEffThreadYield, RtPrimEffThreadId, RtPrimEffThreadParallelism, RtPrimEffMutexNew, RtPrimEffMutexLock, RtPrimEffMutexTryLock, RtPrimEffMutexUnlock, RtPrimEffCondvarNew, RtPrimEffCondvarWait, RtPrimEffCondvarSignal, RtPrimEffCondvarBroadcast, RtPrimEffAtomicNew, RtPrimEffAtomicLoad, RtPrimEffAtomicStore, RtPrimEffAtomicFetchAdd, RtPrimEffAtomicExchange, RtPrimEffAtomicCompareExchange]
 
 export irRtThreadNames : List String
 irRtThreadNames = map irRtSymText irRtThreadSyms
@@ -68,7 +68,7 @@ export irRtWasmSeqThreadSyms : List IrRtSym
 irRtWasmSeqThreadSyms =
   map
     RtC
-    [RtPrimEffThreadSpawn, RtPrimEffThreadJoin, RtPrimEffThreadYield, RtPrimEffThreadId, RtPrimEffThreadParallelism]
+    [RtPrimEffThreadSpawn, RtPrimEffThreadJoin, RtPrimEffThreadDetach, RtPrimEffThreadYield, RtPrimEffThreadId, RtPrimEffThreadParallelism]
 
 export irRtWasmSeqThreadNames : List String
 irRtWasmSeqThreadNames = map irRtSymText irRtWasmSeqThreadSyms

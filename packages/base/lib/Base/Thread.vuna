@@ -21,14 +21,21 @@ import Base.Class.Monad
 -- 线程
 -- ---------------------------------------------------------------
 
--- | 在并行执行流里运行一个行已处理的动作；返回可 `join` 的句柄。
---   句柄**必须** `join`：没有 detach，未 join 的线程一直占着运行时槽，栈与 scratch 也不回收。
+-- | 在并行执行流里运行一个行已处理的动作；返回可 `join` / `detach` 的句柄。
+--   句柄必须 `join` 或 `detach`：二选一，未处理的句柄会让线程资源一直占着。
 export spawn : {r : Row} -> Eff [] a -> Eff r (Thread a)
 spawn body = raise (@vuna@prim_eff_threadSpawn (\_ => runPure body))
 
 -- | 等待线程结束并取回结果。只允许 join 一次，且不能 join 当前线程。
 export join : {r : Row} -> Thread a -> Eff r a
 join t = raise (@vuna@prim_eff_threadJoin t)
+
+-- | 放弃等待线程结果：线程继续跑到结束，退出时自行回收运行时槽、栈与 scratch。
+--   与 `join` 二选一：`detach` 之后不能再 `join`（运行时报错），重复 `detach` 是 no-op。
+--   OCaml 后端是 no-op（域在结束时由运行时回收）；wasm 单线程顺序退化，任务体在
+--   `spawn` 时已跑完。
+export detach : {r : Row} -> Thread a -> Eff r Int
+detach t = raise (@vuna@prim_eff_threadDetach t)
 
 -- | 让出一次执行（调度提示，不保证其它线程立刻运行）。
 export yieldNow : {r : Row} -> Eff r Int

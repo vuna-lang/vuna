@@ -58,7 +58,7 @@
 - **两个产品后端**：native（自研运行时，产出服务器与桌面二进制）与 wasm（浏览器 / 边缘）；
   另有一个不发货的 OCaml 后端，只用于自举与互验。wasm 是**受限后端**：契约上限是浏览器
   WASI 能提供的能力子集；进程、信号、raw 网络、线程同步原语、stdin、符号链接、阻塞 sleep
-  不在契约内；线程调度子集（spawn / join / yield / id / parallelism）按单线程顺序退化
+  不在契约内；线程调度子集（spawn / join / detach / yield / id / parallelism）按单线程顺序退化
   （契约与现状见 [reference/wasm.md](reference/wasm.md)「后端契约与边界」）。
 - **语义优先的工具**：语法高亮、补全、跳转、格式化都从编译器的语义结果派生，
   不从文本模式派生。

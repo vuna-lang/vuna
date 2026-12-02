@@ -1275,6 +1275,7 @@ threadIntrinsics =
       (IPi "a" (IFun (IThread (IVar "a")) (IEff (IVar "a"))))
       OpNone
       False,
+    Intrinsic RtPrimEffThreadDetach (IPi "a" (IFun (IThread (IVar "a")) (IEff IInt))) OpNone False,
     Intrinsic RtPrimEffThreadYield (IEff IInt) OpNone False,
     Intrinsic RtPrimEffThreadId (IEff IInt) OpNone False,
     Intrinsic RtPrimEffThreadParallelism (IEff IInt) OpNone False,

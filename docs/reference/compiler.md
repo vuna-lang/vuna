@@ -148,7 +148,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Ir.Kinds` | IR 值的**运行时 kind** 单一真源：native 的 GC 槽 kind、wasm 的 local 值类型、`vuna-dev ir dump` 的槽分布都读同一份判据 | `irKindOf*` |
 | `Ir.Layout` / `Ir.Alias` / `Ir.Synthetic` | 表示布局、类型别名、合成符号（`@ir@*`）的共享约定 | 见 [ir.md](ir.md) |
 | `Ir.Codec` | 跨进程边界的规范编码（编译器 → 后端插件），`encode` / `decode` 必须往返 | `encodeProgram`、`decodeProgram` |
-| `Base.RuntimeSym` | **运行时契约符号集**（唯一真源，204 条）：空构造子枚举 + `deriving (Enumerate)`；`Intrinsics` 与 IR 两侧共用（放在最低层避免成环），名字文本只在 `irRtContractSymText` | `IrRtContractSym`、`irRtContractSymText`、`irRtContractAllSyms` |
+| `Base.RuntimeSym` | **运行时契约符号集**（唯一真源，205 条）：空构造子枚举 + `deriving (Enumerate)`；`Intrinsics` 与 IR 两侧共用（放在最低层避免成环），名字文本只在 `irRtContractSymText` | `IrRtContractSym`、`irRtContractSymText`、`irRtContractAllSyms` |
 | `Ir.Sym` | **IR 运行时符号集**：重导出契约集 + `IrRtMachineSym`（10，IR pass 专用）+ `IrRtSym = RtC / RtM`；名字文本 `irRtSymText` | `IrRtSym`、`irRtSymText`、`irRtSymOfText`、`irRtAllSyms` |
 | `Ir.Runtime` | **IR ↔ 运行时契约**：线程 / 桥接能力子集、按符号的能力查询、`Ir` 项符号遍历；IR 节点里没有目标文本 | `irRtContract`、`irRtSupports`、`irRtBridgesList`、`irSymbolsOfUnit` |
 | `Ir.Validate` | 单元 / 程序级校验：定义名唯一、分组自洽、入口 `main` 存在、符号已声明且 arity 一致、每个 `IrVar` 在作用域内且不引用擦除占位 | `validateUnit`、`validateProgram`、`checkScopedUnit` |

@@ -376,6 +376,7 @@ irRtKindOfContract RtObsSampleStop = RtKInt
 irRtKindOfContract RtObsSpanLab = RtKDependent
 irRtKindOfContract RtPrimEffThreadSpawn = RtKUnknown
 irRtKindOfContract RtPrimEffThreadJoin = RtKUnknown
+irRtKindOfContract RtPrimEffThreadDetach = RtKUnknown
 irRtKindOfContract RtPrimEffThreadYield = RtKUnknown
 irRtKindOfContract RtPrimEffThreadId = RtKUnknown
 irRtKindOfContract RtPrimEffThreadParallelism = RtKUnknown

@@ -1123,6 +1123,11 @@ rtThreadJoin : WatFunc
 rtThreadJoin =
   rtFunc "$rt_threadJoin" [("$p0", WvAnyRef)] [WvAnyRef] [] [ILocalGet "$p0", ICall "$rt_cellRead"]
 
+-- 单线程退化下任务体在 `spawn` 时已经跑完，`detach` 只是丢弃句柄。
+rtThreadDetach : WatFunc
+rtThreadDetach =
+  rtFunc "$rt_threadDetach" [("$p0", WvAnyRef)] [WvAnyRef] [] [IConstI64 0, IStructNew "$int"]
+
 rtThreadYield : WatFunc
 rtThreadYield = rtFunc "$rt_threadYield" [] [WvAnyRef] [] [IConstI64 0, IStructNew "$int"]
 
@@ -2189,6 +2194,7 @@ rtFunctions c =
     rtCellWrite,
     rtThreadSpawn,
     rtThreadJoin,
+    rtThreadDetach,
     rtThreadYield,
     rtThreadId,
     rtThreadParallelism,
@@ -2467,6 +2473,7 @@ rtImplOf (RtC RtObsSampleStop) = RtFunc 1 "$rt_boxZero"
 rtImplOf (RtC RtObsSpanLab) = RtFunc 4 "$rt_obsSpanLab"
 rtImplOf (RtC RtPrimEffThreadSpawn) = RtFunc 1 "$rt_threadSpawn"
 rtImplOf (RtC RtPrimEffThreadJoin) = RtFunc 1 "$rt_threadJoin"
+rtImplOf (RtC RtPrimEffThreadDetach) = RtFunc 1 "$rt_threadDetach"
 rtImplOf (RtC RtPrimEffThreadYield) = RtFunc 0 "$rt_threadYield"
 rtImplOf (RtC RtPrimEffThreadId) = RtFunc 0 "$rt_threadId"
 rtImplOf (RtC RtPrimEffThreadParallelism) = RtFunc 0 "$rt_threadParallelism"

@@ -156,12 +156,12 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 后端，后端之间只差运行时契约」（[architecture-target.md](../architecture-target.md) 不变量 6）
 的可检查形式，也是 wasm / native 后端开工前的唯一前置。
 
-`irRtContract` 的组成（204 条，`Base.RuntimeSym` 的 `IrRtContractSym` 是唯一真源，声明顺序即契约顺序）：
+`irRtContract` 的组成（205 条，`Base.RuntimeSym` 的 `IrRtContractSym` 是唯一真源，声明顺序即契约顺序）：
 
 | 类别 | 条数 | 说明 |
 | --- | --- | --- |
 | 普通内建名 | 165 | `Intrinsics` 用 `intrinsicSym` 直接指向符号（名字 = `intrinsicName`） |
-| 线程 / 同步原语 | 19 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
+| 线程 / 同步原语 | 20 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
 | 桥接内建名 | 14 | 运行时模板引用 canonical List 族的 `dtp_*` helper：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
 | 合成符号 | 6 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`（入口展示 / Nat 后继，不对应内建） |
 
