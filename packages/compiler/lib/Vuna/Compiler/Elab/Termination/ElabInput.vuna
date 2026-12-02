@@ -20,6 +20,7 @@
 module Vuna.Compiler.Elab.Termination.ElabInput where
 
 import Base.Data.List as List
+import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Core.Term
@@ -59,16 +60,27 @@ record DefShape where
   -- | 运行时显式参数个数（擦除位不计）。
   dsArity : Int
 
--- | 调用点改写与参数对齐所需的全部上下文。
-record ConvCtx where
-  ccProjs : List ProjEntry
+-- | 全程序共用的查找表（每个定义一套 `ConvCtx` 都复用同一份）。
+--
+-- 翻译一个体时会对**每个全局调用**查投影表与签名形状；原先这些是 `List` 线性扫描，
+-- 14k 定义的整包上「每次调用扫一遍全部 def 形状」是平方级开销。表一次建好，热路径只查。
+record ConvTables where
+  ctProjs : HashMap String ProjEntry
+  -- | 投影名集合（判断「这个定义是投影本身」）。
+  ctProjNames : HashMap String Bool
   -- | 字典符号 → 类名（本包自己的实例）。
-  ccDicts : List (String, String)
-  ccShapes : List DefShape
-  ccClasses : List DtClass
+  ctDicts : HashMap String String
+  ctShapes : HashMap String DefShape
+  ctClasses : HashMap String DtClass
+  -- | 字典构造子名 → 类。
+  ctCtors : HashMap String DtClass
   -- | record 构造子 → 按位置排列的字段名（`TProj` 的 `tele` 只有位置名，字段身份在
   -- `DtData.dtDataFields`）。
-  ccFields : List (String, List String)
+  ctFields : HashMap String (List String)
+
+-- | 调用点改写与参数对齐所需的全部上下文。
+record ConvCtx where
+  ccTbl : ConvTables
   -- | 合成节点的 span：Core 的调用节点没有 span，统一用定义自身的声明位置，
   -- 终止性诊断的 label 因此落在定义上（而不是像源码层那样落在调用点）。
   ccSpan : Span
@@ -94,8 +106,34 @@ elabTermInput datas classes defs =
     dicts = dictSymbolsOf classes defs
     shapes = mapMaybe defShape defs
     fields = recordFieldTable datas
-    groups = concatMap (groupsOfDef projs dicts shapes classes fields) defs
+    tbl =
+      ConvTables
+        (tblOfPairs (map projPair projs))
+        (HashMap.ofNames (map peNameOf projs))
+        (tblOfPairs dicts)
+        (tblOfPairs (map shapePair shapes))
+        (tblOfPairs (map classPair classes))
+        (tblOfPairs (map ctorPair classes))
+        (tblOfPairs fields)
+    groups = concatMap (groupsOfDef tbl) defs
   in (map grNameOf groups, map groupToDecl groups)
+
+projPair : ProjEntry -> (String, ProjEntry)
+projPair p = (p.peName, p)
+
+shapePair : DefShape -> (String, DefShape)
+shapePair s = (s.dsName, s)
+
+classPair : DtClass -> (String, DtClass)
+classPair c = (dtClassName c, c)
+
+ctorPair : DtClass -> (String, DtClass)
+ctorPair c = (dictCtorName (dtClassName c), c)
+
+-- | 同名条目以**首个**为准（与原先的线性查找一致）。
+tblOfPairs : List (String, v) -> HashMap String v
+tblOfPairs [] = HashMap.fromList []
+tblOfPairs (p :: rest) = HashMap.insert (firstOf p) (secondOf p) (tblOfPairs rest)
 
 groupToDecl : Group -> Decl
 groupToDecl g =
@@ -105,11 +143,11 @@ groupToDecl g =
     g.grBody
     (detachedNodeRef g.grSpan)
 
-groupsOfDef : List ProjEntry -> List (String, String) -> List DefShape -> List DtClass -> List (String, List String) -> DtDef -> List Group
-groupsOfDef projs dicts shapes classes fields d =
+groupsOfDef : ConvTables -> DtDef -> List Group
+groupsOfDef tbl d =
   let
     sp = fromMaybe spanEmpty (dtDefSpan d)
-    cc = ConvCtx projs dicts shapes classes fields sp
+    cc = ConvCtx tbl sp
   in groupsOfDefGo cc d
 
 groupsOfDefGo : ConvCtx -> DtDef -> List Group
@@ -117,7 +155,7 @@ groupsOfDefGo cc d =
   case dtDefBody d of
     Nothing => []
     Just body =>
-      if memName (dtDefName d) (map peNameOf cc.ccProjs) then
+      if HashMap.member (dtDefName d) cc.ccTbl.ctProjNames then
         []
       else
         case dictFieldsOf cc body of
@@ -133,7 +171,7 @@ dictFieldsOf : ConvCtx -> Term -> Maybe (String, List (Term, Rig))
 dictFieldsOf cc body =
   case peelLams body of
     TCon ctor fields =>
-      case lookupDictCtor cc.ccClasses ctor of
+      case HashMap.lookup ctor cc.ccTbl.ctCtors of
         Just _ => Just (ctor, fields)
         Nothing => Nothing
     _ => Nothing
@@ -144,7 +182,7 @@ dictFieldGroups cc dictSym dictCtor fields = dictFieldGroupsGo cc dictSym dictCt
 dictFieldGroupsGo : ConvCtx -> String -> String -> List (Term, Rig) -> Int -> List Group
 dictFieldGroupsGo cc dictSym dictCtor [] i = []
 dictFieldGroupsGo cc dictSym dictCtor ((fieldTerm, _) :: rest) i =
-  case lookupCtorClass cc.ccClasses dictCtor of
+  case HashMap.lookup dictCtor cc.ccTbl.ctCtors of
     Nothing => dictFieldGroupsGo cc dictSym dictCtor rest (i + 1)
     Just cls =>
       case nthAt cls.dtClassMethods i of
@@ -183,28 +221,14 @@ dictSymbolOf classes d =
             Nothing => Nothing
         _ => Nothing
 
-lookupDictCtor : List DtClass -> String -> Maybe DtClass
-lookupDictCtor [] ctor = Nothing
-lookupDictCtor (c :: rest) ctor =
-  if dictCtorName (dtClassName c) == ctor then Just c else lookupDictCtor rest ctor
-
+-- 建表阶段用：类表很小（个位数到几十），这里保持线性即可。
 lookupCtorClass : List DtClass -> String -> Maybe DtClass
-lookupCtorClass = lookupDictCtor
+lookupCtorClass [] ctor = Nothing
+lookupCtorClass (c :: rest) ctor =
+  if dictCtorName (dtClassName c) == ctor then Just c else lookupCtorClass rest ctor
 
 lookupDictClass : ConvCtx -> String -> Maybe String
-lookupDictClass cc sym =
-  case filter (\p => firstOf p == sym) cc.ccDicts of
-    (_, cls) :: _ => Just cls
-    [] => Nothing
-
-lookupClassByName : List DtClass -> String -> Maybe DtClass
-lookupClassByName [] name = Nothing
-lookupClassByName (c :: rest) name =
-  if dtClassName c == name then Just c else lookupClassByName rest name
-
-lookupProjEntry : String -> List ProjEntry -> Maybe ProjEntry
-lookupProjEntry name [] = Nothing
-lookupProjEntry name (p :: rest) = if p.peName == name then Just p else lookupProjEntry name rest
+lookupDictClass cc sym = HashMap.lookup sym cc.ccTbl.ctDicts
 
 -- ---------------------------------------------------------------
 -- 签名形状：隐式非擦除前缀 + 运行时显式参数个数
@@ -228,10 +252,6 @@ shapeGo (TPi _ implicit rig _ cod) prefix arity =
   else
     shapeGo cod prefix (if rigIsErased rig then arity else arity + 1)
 shapeGo _ prefix arity = (prefix, arity)
-
-lookupShape : String -> List DefShape -> Maybe DefShape
-lookupShape name [] = Nothing
-lookupShape name (s :: rest) = if s.dsName == name then Just s else lookupShape name rest
 
 -- | 按类型 Pi 链剥掉函数前导 λ：隐式 / 擦除 binder 不是值参数。
 --
@@ -382,7 +402,7 @@ tagApply cc ctor vals acc =
 
 appGlobal : ConvCtx -> String -> List Expr -> Expr
 appGlobal cc name args =
-  case lookupProjEntry name cc.ccProjs of
+  case HashMap.lookup name cc.ccTbl.ctProjs of
     Just pe =>
       case args of
         -- 方法投影：`proj <字典值> <实参...>`。字典值是本包实例时改写成该实例方法的组名。
@@ -391,7 +411,7 @@ appGlobal cc name args =
             EVar rname _ =>
               case lookupDictClass cc (rname) of
                 Just cls =>
-                  case lookupClassByName cc.ccClasses cls of
+                  case HashMap.lookup cls cc.ccTbl.ctClasses of
                     Just classTerm =>
                       case nthAt classTerm.dtClassMethods pe.peField of
                         Just (method, _) =>
@@ -409,7 +429,7 @@ appGlobal cc name args =
 -- 已知被调者：丢掉 ctx 字典前缀、按运行时 arity 分组，多余实参继续套应用。
 applyNamed : ConvCtx -> String -> List Expr -> Expr
 applyNamed cc name args =
-  case lookupShape name cc.ccShapes of
+  case HashMap.lookup name cc.ccTbl.ctShapes of
     Just shape =>
       let
         valueArgs = dropCount shape.dsPrefix args
@@ -450,17 +470,12 @@ recordFieldTable (d :: rest) =
 
 fieldNameAt : ConvCtx -> String -> Int -> List (String, Rig) -> Maybe String
 fieldNameAt cc ctor i tele =
-  case lookupFieldNames ctor cc.ccFields of
+  case HashMap.lookup ctor cc.ccTbl.ctFields of
     Just names =>
       case nthAt names i of
         Just n => Just n
         Nothing => teleName tele i
     Nothing => teleName tele i
-
-lookupFieldNames : String -> List (String, List String) -> Maybe (List String)
-lookupFieldNames ctor [] = Nothing
-lookupFieldNames ctor ((c, names) :: rest) =
-  if c == ctor then Just names else lookupFieldNames ctor rest
 
 teleName : List (String, Rig) -> Int -> Maybe String
 teleName tele i =
