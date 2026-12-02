@@ -319,7 +319,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
   [testing-checks.md](testing-checks.md)「Nix checks 清单」）。
 - wasm **不自举**：没有 wasm 版编译器产物、没有 wasm seed，也不跑 `backend-check`。
   `--target wasm` 只作为产品产物与三端语义对拍的目标；自举 conformance 只覆盖
-  `vuna-compiler-native`（见 [testing-checks.md](testing-checks.md)「后端自举 conformance」）。
+  `vuna-native-compiler`（见 [testing-checks.md](testing-checks.md)「后端自举 conformance」）。
 
 ## 8. 后端契约与边界
 

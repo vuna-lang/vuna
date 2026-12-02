@@ -17,9 +17,9 @@ let
   inherit (pkgs) lib;
 
   inherit (packages)
-    vuna-seed
-    vuna-compiler-ocaml
-    vuna-compiler-native-with-native
+    vuna-ocaml-seed
+    vuna-ocaml-compiler
+    vuna-native-compiler-with-native
     vuna-web-cli
     vuna-lib-compiler
     ;
@@ -205,7 +205,7 @@ let
       name = "vuna-tests-${name}";
       srcs = testTree;
       env = {
-        VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+        VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_AREAS = lib.concatStringsSep " " spec.areas;
         VUNA_TEST_TIERS = lib.concatStringsSep " " spec.tiers;
         VUNA_TEST_MIN_CASES = toString spec.minCases;
@@ -225,7 +225,7 @@ let
       name = "vuna-tests-smoke-${name}";
       srcs = testTree;
       env = {
-        VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+        VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_ONLY_IDS = lib.concatStringsSep " " spec.smokeCases;
         VUNA_TEST_TIERS = "e2e";
         VUNA_TEST_TIMEOUT = "60";
@@ -241,7 +241,7 @@ let
   # seed → stage0 → stage1 → stage2，逐字节 fixed point（alias 已并入 seed-selfhost）。
   # rotation 按需：seed 落后于源码只报告滞后，不失败；元数据在 nix/seed/rotation.txt。
   seed-selfhost = mkCheck {
-    name = "vuna-seed-selfhost";
+    name = "vuna-ocaml-seed-selfhost";
     srcs = [
       src.seed
       src.compiler
@@ -272,7 +272,7 @@ let
       src.seedRotation
     ];
     env = {
-      VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+      VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
     };
     nativeBuildInputs = ocamlTools;
     script = ./seed-selfhost.sh;
@@ -282,8 +282,8 @@ in
   # 构建产物同时暴露为 checks：`nix flake check` 会显式构建它们。
   # 产品捆绑包 `vuna` 不在这里：自动化不为它付费，只在用户安装时构建。
   inherit
-    vuna-seed
-    vuna-compiler-ocaml
+    vuna-ocaml-seed
+    vuna-ocaml-compiler
     ;
 
   inherit seed-selfhost;
@@ -294,7 +294,7 @@ in
     name = "vuna-tests-gate";
     srcs = testTree;
     env = {
-      VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+      VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "fast integration";
       VUNA_SUITE_AREAS = knownAreas;
       # 包内单测是独立 check，不挂在 gate 的尾巴上串行。
@@ -311,7 +311,7 @@ in
     # （`vuna-lib-compiler` 含 base / compiler-base / ir / target-ocaml 的接口闭包）。
     pkgState = [ vuna-lib-compiler ];
     env = {
-      VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+      VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "e2e";
       VUNA_SUITE_AREAS = knownAreas;
       VUNA_TEST_UNIT_PKGS = "";
@@ -328,7 +328,7 @@ in
     name = "vuna-tests-units";
     srcs = testTree;
     env = {
-      VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+      VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
     };
     nativeBuildInputs = e2eTools;
     script = ./vuna-units.sh;
@@ -343,7 +343,7 @@ in
     name = "vuna-tests-wasm";
     srcs = testTree;
     env = {
-      VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+      VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "fast integration";
       VUNA_SUITE_AREAS = knownAreas;
       VUNA_TEST_BACKENDS = "wasm";
@@ -373,7 +373,7 @@ in
     name = "vuna-tests-native";
     srcs = testTree;
     env = {
-      VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+      VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
       VUNA_TEST_TIERS = "fast integration";
       VUNA_SUITE_AREAS = knownAreas;
       VUNA_TEST_BACKENDS = "native";
@@ -456,10 +456,10 @@ in
       (at "nix/checks/native-ir-stability.sh")
     ];
     env = {
-      VUNA_ALT_NATIVE = "${vuna-compiler-native-with-native}/bin/vuna-compiler";
+      VUNA_ALT_NATIVE = "${vuna-native-compiler-with-native}/bin/vuna-compiler";
     };
     nativeBuildInputs = e2eTools ++ [
-      vuna-compiler-native-with-native
+      vuna-native-compiler-with-native
       pkgs.bash
       pkgs.coreutils
       pkgs.jq
@@ -498,10 +498,10 @@ in
       (at "nix/checks/native-conformance-pr.sh")
     ];
     env = {
-      VUNA_ALT_NATIVE = "${vuna-compiler-native-with-native}/bin/vuna-compiler";
+      VUNA_ALT_NATIVE = "${vuna-native-compiler-with-native}/bin/vuna-compiler";
     };
     nativeBuildInputs = e2eTools ++ [
-      vuna-compiler-native-with-native
+      vuna-native-compiler-with-native
       pkgs.bash
       pkgs.coreutils
       pkgs.jq
@@ -872,7 +872,7 @@ in
       name = "vuna-tests-gate-shard-${toString i}";
       srcs = testTree;
       env = {
-        VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+        VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_TIERS = "fast integration";
         VUNA_SUITE_AREAS = knownAreas;
         VUNA_TEST_SHARD = "${toString i}/4";
@@ -892,7 +892,7 @@ in
       srcs = testTree;
       pkgState = [ vuna-lib-compiler ];
       env = {
-        VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+        VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
         VUNA_TEST_TIERS = "e2e";
         VUNA_SUITE_AREAS = knownAreas;
         VUNA_TEST_SHARD = "${toString i}/8";

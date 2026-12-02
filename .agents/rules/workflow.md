@@ -67,7 +67,7 @@ nix run .#ci -- pr
 - 提交前检查 `git status --short`：不应出现 `result`、`.output`、`_scratch/`、`.local/`、
   `docs/api.html`、`docs/.generated/` 等生成物。
 - **禁止手改 `seed-ocaml/`**：它只能由 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` 轮换（先
-  `nix build .#vuna-compiler-ocaml --out-link result-compiler` 固定二进制）。
+  `nix build .#vuna-ocaml-compiler --out-link result-compiler` 固定二进制）。
 
 ## 4. 推送与 PR
 

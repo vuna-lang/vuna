@@ -5,7 +5,7 @@
 # 用法: sh nix/seed/rotate.sh [COMPILER]
 #   COMPILER  当前 stage 1 编译器（`pack --no-compile` 兼容），
 #             默认 ./result-compiler/bin/vuna-compiler
-#             （`nix build .#vuna-compiler-ocaml --out-link result-compiler` 的产物）
+#             （`nix build .#vuna-ocaml-compiler --out-link result-compiler` 的产物）
 #
 # seed 只覆盖编译器入口闭包（packages/compiler/app/Main.vuna 的 import 闭包，
 # 含它依赖的 packages/ir 与 packages/compiler-base 模块），

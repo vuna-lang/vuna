@@ -30,8 +30,8 @@ seed 与 `compile` / `pack` 的目录产物都由**同一个** DT split codegen 
 runtime 模块、`Main.ml`、`build.sh` 与 `build-id`（编译器身份）；**不生成 `.mli`**。
 没有第二套输出模型或 `--split` 开关。
 
-Nix 侧的对应关系：`packages.vuna-seed`、`packages.vuna-compiler-ocaml` 分别构建 stage 0 / stage 1
-（宿主 native 的编译器是 `packages.vuna-compiler-native`）；
+Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compiler` 分别构建 stage 0 / stage 1
+（宿主 native 的编译器是 `packages.vuna-native-compiler`）；
 产品侧每个库包一个派生（`base` → `{obs, compiler-base, plugin-kit, http}` → `ir` →
 `target-ocaml` → `compiler` → `web` → `web-cli`），每个派生接上直接依赖的包状态并只 check
 自己；每个插件派生按 manifest 的直接依赖拷对应的库 store，只构建自己的包
@@ -57,7 +57,7 @@ rotation 是**按需**事件；`seed-selfhost` 在 seed 落后时只输出滞后
 
 按需 rotation 的触发条件：
 
-- **旧 seed 编不动当前源码**：新语法、新内建、种子闭包内新增依赖等。此时 `nix build .#vuna-compiler-ocaml`
+- **旧 seed 编不动当前源码**：新语法、新内建、种子闭包内新增依赖等。此时 `nix build .#vuna-ocaml-compiler`
   本身就会失败；必须先按下面的「旧种子能编译新源码」规则把特性落成旧语法可编译的形式，
   rotate 后再使用新语法；
 - **生成产物形状改变**：codegen 输出、模块划分或 `build.sh` 结构变化会让 `stage1 != stage2`
@@ -80,7 +80,7 @@ rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提�
   `nix/seed/rotation.txt`（`nix/seed/rotate.sh`，失败不破坏工作树）；
 - 模块状态缓存放在包状态目录（`<pkg>/.vuna/modules` 或 `VUNA_PKG_STATE`），两遍编译共用
   对象库，位置表路径由包上下文归一，fixed point 比较的是生成文件集；
-- CI 用 `checks.seed-selfhost` 守不变量 1/2：`seed-ocaml/` 由 `packages.vuna-seed` 构建；种子对
+- CI 用 `checks.seed-selfhost` 守不变量 1/2：`seed-ocaml/` 由 `packages.vuna-ocaml-seed` 构建；种子对
   **compiler 包**做 DT split 得到 stage1 文件集并构建；stage1 再生成 stage2 文件集，
   `diff -r` 逐字节一致；同时报告 seed 与当前源码生成结果的滞后规模（不失败），按
   `nix/seed/tcb-check.sh` / `nix/seed/forbidden.txt` 断言 seed-ocaml/stage1/stage2 都不含工具模块，按
@@ -103,7 +103,7 @@ rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提�
 
 ```console
 # 前提：当前 seed 能编译当前源码（否则先按「旧种子能编译新源码」规则把源码落到旧语法）
-nix build .#vuna-compiler-ocaml --out-link result-compiler  # 固定二进制：out-link 可能指向旧产物
+nix build .#vuna-ocaml-compiler --out-link result-compiler  # 固定二进制：out-link 可能指向旧产物
 sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 生成 → TCB + fixed point 校验 → 替换 seed-ocaml/ 并写元数据
 nix flake check                           # seed-selfhost 等全部通过
 git diff seed-ocaml/                            # 确认变化可解释（文件集 + 路径/代码变化）
