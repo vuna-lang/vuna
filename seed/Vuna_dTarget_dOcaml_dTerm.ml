@@ -569,20 +569,20 @@ let v_isEffThunkAlt = (fun (alt : Vuna_dIr_dModel.t_IrAlt) -> (let nd_uscrut1 = 
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 2906 "Vuna/Target/Ocaml/Term.vuna"
+# 2907 "Vuna/Target/Ocaml/Term.vuna"
 let v_ioParamNames = (B_dData_dList.C_List__x58__x58_ ("dtio_0", (B_dData_dList.C_List__x58__x58_ ("dtio_1", (B_dData_dList.C_List__x58__x58_ ("dtio_2", (B_dData_dList.C_List__x58__x58_ ("dtio_3", B_dData_dList.C_List_Nil))))))))
 
-# 2909 "Vuna/Target/Ocaml/Term.vuna"
+# 2910 "Vuna/Target/Ocaml/Term.vuna"
 let[@tail_mod_cons] rec v_takeNames = (fun (n : int) (names : string B_dData_dList.t_List) -> (if (n <= 0) then B_dData_dList.C_List_Nil else (match names with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__191, dtb__192) -> (B_dData_dList.C_List__x58__x58_ (dtb__191, ((v_takeNames (n - 1)) dtb__192)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 2895 "Vuna/Target/Ocaml/Term.vuna"
+# 2896 "Vuna/Target/Ocaml/Term.vuna"
 let v_effThunkText = (fun (_uctor : string) (unitTy : string) (rt : string) (arity : int) -> (let argText = ((Vuna_dTarget_dOcaml_dRender.v_joinWith " ") ((v_takeNames arity) v_ioParamNames)) in (if (arity = 0) then (String.concat "" ["(Obj.repr (fun (_ : "; unitTy; ") -> "; rt; "))"]) else (String.concat "" ["(fun "; argText; " -> Obj.repr (fun (_ : "; unitTy; ") -> "; rt; " "; argText; "))"]))))
 
-# 2952 "Vuna/Target/Ocaml/Term.vuna"
+# 2953 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genRecordFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (int, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__193, dtb__194) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__195, dtb__196) -> (match ((((v_genRecordFields mc0) mc1) dtb__194) dtb__196) with
@@ -601,16 +601,16 @@ let rec v_genRecordFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (int, str
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2965 "Vuna/Target/Ocaml/Term.vuna"
+# 2966 "Vuna/Target/Ocaml/Term.vuna"
 let v_nonErasedBinderText = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrBinder_irBinderId = dtb__200; Vuna_dIr_dModel.f_IrBinder_irBinderName = dtb__201; Vuna_dIr_dModel.f_IrBinder_irBinderErased = dtb__202; Vuna_dIr_dModel.f_IrBinder_irBinderTy = dtb__203 } -> (if dtb__202 then "" else (Vuna_dTarget_dOcaml_dDecl.v_irBinderText mc0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3002 "Vuna/Target/Ocaml/Term.vuna"
+# 3003 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsWithTyDeps = (fun (st : t_GenSt) (ty : Vuna_dIr_dModel.t_IrTy) -> (((B_dData_dList.v_foldl (fun (acc : t_GenSt) (unit : string) -> ((v_gsAddDep acc) unit))) st) ((Vuna_dTarget_dOcaml_dDecl.v_irTyDeclDeps (st).f_GenSt_gsQual) (B_dData_dList.C_List__x58__x58_ (ty, B_dData_dList.C_List_Nil)))))
 
-# 2972 "Vuna/Target/Ocaml/Term.vuna"
+# 2973 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genLamParams = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__204, dtb__205) -> (if (dtb__204).Vuna_dIr_dModel.f_IrBinder_irBinderErased then ((v_genLamParams mc0) dtb__205) else (match (dtb__204).Vuna_dIr_dModel.f_IrBinder_irBinderTy with
   | B_dData_dMaybe.C_Maybe_Just (dtb__206) -> (if (Vuna_dIr_dModel.v_irTyAnnotatable dtb__206) then (let st1 = ((v_gsWithTyDeps mc0) dtb__206) in (let annotation = (B_dData_dMaybe.C_Maybe_Just (((Vuna_dTarget_dOcaml_dDecl.v_irTyText (mc0).f_GenSt_gsQual) dtb__206))) in ((Base_dCommon.v_bind ((v_genLamParams st1) dtb__205)) (fun (p : ((string, string B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
@@ -623,13 +623,13 @@ let rec v_genLamParams = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrBinder 
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = B_dData_dList.C_List_Nil; B_dData_dPair.f_Pair_second = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 2993 "Vuna/Target/Ocaml/Term.vuna"
+# 2994 "Vuna/Target/Ocaml/Term.vuna"
 and v_genLamParamsUnannotated = (fun (st : t_GenSt) (b : Vuna_dIr_dModel.t_IrBinder) (rest : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_genLamParams st) rest)) (fun (p : ((string, string B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
   | { B_dData_dPair.f_Pair_first = dtb__209; B_dData_dPair.f_Pair_second = dtb__210 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dDecl.v_irBinderText b); B_dData_dPair.f_Pair_second = B_dData_dMaybe.C_Maybe_Nothing }, dtb__209)); B_dData_dPair.f_Pair_second = dtb__210 }))
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 3005 "Vuna/Target/Ocaml/Term.vuna"
+# 3006 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_hasCatchAll = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__211, dtb__212) -> (match (Vuna_dIr_dModel.v_irAltCtorOf dtb__211) with
   | B_dData_dMaybe.C_Maybe_Nothing -> true
@@ -640,7 +640,7 @@ let rec v_hasCatchAll = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3052 "Vuna/Target/Ocaml/Term.vuna"
+# 3053 "Vuna/Target/Ocaml/Term.vuna"
 let[@tail_mod_cons] rec v_recordPatFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (int, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__214, dtb__215) -> (match mc3 with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
@@ -651,7 +651,7 @@ let[@tail_mod_cons] rec v_recordPatFields = (fun (mc0 : t_GenSt) (mc1 : string) 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3102 "Vuna/Target/Ocaml/Term.vuna"
+# 3103 "Vuna/Target/Ocaml/Term.vuna"
 let v_termOrImpossible = (fun (mc0 : Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe) (mc1 : Vuna_dTarget_dOcaml_dModel.t_OTerm) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Nothing -> mc1
   | B_dData_dMaybe.C_Maybe_Just (dtb__218) -> dtb__218
@@ -779,54 +779,54 @@ and v_genIrNode = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_Ir) -> (match mc
 )
   | _ -> failwith "DT: impossible branch"
 )))
-  | Vuna_dIr_dModel.C_Ir_IrRt (dtb__314) -> (match (Vuna_dTarget_dOcaml_dRuntime.v_ocamlRtTextOf dtb__314) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal (String.concat "" ["no OCaml runtime text for IR symbol `"; (Vuna_dIr_dSym.v_irRtSymText dtb__314); "`"]))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__315) -> (if (Vuna_dIr_dRuntime.v_irRtBridgesList dtb__314) then (let p = ((v_genBridgeRef mc0) dtb__315) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((B_dData_dPair.v_firstOf p))); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf p) }))) else (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw (dtb__315)); B_dData_dPair.f_Pair_second = mc0 })))
+  | Vuna_dIr_dModel.C_Ir_IrRt (dtb__314) -> (match dtb__314 with
+  | Vuna_dIr_dSym.C_IrRtSym_RtM (dtb__315) -> (Base_dDiag.v_icInternal (String.concat "" ["OCaml backend received machine symbol `"; (Vuna_dIr_dSym.v_irRtSymText (Vuna_dIr_dSym.C_IrRtSym_RtM (dtb__315))); "`"]))
+  | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__316) -> (let text = (Vuna_dTarget_dOcaml_dRuntime.v_ocamlRtText dtb__316) in (if (Vuna_dIr_dRuntime.v_irRtBridgesList (Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__316))) then (let p = ((v_genBridgeRef mc0) text) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((B_dData_dPair.v_firstOf p))); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf p) }))) else (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw (text)); B_dData_dPair.f_Pair_second = mc0 }))))
   | _ -> failwith "DT: impossible branch"
 )
-  | Vuna_dIr_dModel.C_Ir_IrRecUpd (dtb__316, dtb__317, dtb__318, dtb__319) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__316)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__320; B_dData_dPair.f_Pair_second = dtb__321 } -> ((Base_dCommon.v_bind (((v_genAssignedFields dtb__321) dtb__317) dtb__318)) (fun (q : ((string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
-  | { B_dData_dPair.f_Pair_first = dtb__322; B_dData_dPair.f_Pair_second = dtb__323 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORecordUpd (dtb__320, dtb__322)); B_dData_dPair.f_Pair_second = ((v_gsDepOfFamily dtb__323) dtb__317) }))
+  | Vuna_dIr_dModel.C_Ir_IrRecUpd (dtb__317, dtb__318, dtb__319, dtb__320) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__317)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__321; B_dData_dPair.f_Pair_second = dtb__322 } -> ((Base_dCommon.v_bind (((v_genAssignedFields dtb__322) dtb__318) dtb__319)) (fun (q : ((string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
+  | { B_dData_dPair.f_Pair_first = dtb__323; B_dData_dPair.f_Pair_second = dtb__324 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORecordUpd (dtb__321, dtb__323)); B_dData_dPair.f_Pair_second = ((v_gsDepOfFamily dtb__324) dtb__318) }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )))
-  | Vuna_dIr_dModel.C_Ir_IrProj (dtb__324, dtb__325, dtb__326, dtb__327) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__324)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__328; B_dData_dPair.f_Pair_second = dtb__329 } -> (let st2 = ((v_gsDepOfFamily dtb__329) dtb__325) in (let label = ((Vuna_dTarget_dOcaml_dDecl.v_recordFieldLabel dtb__325) dtb__326) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OProj (dtb__328, (((v_recordLabelOf st2) dtb__325) label))); B_dData_dPair.f_Pair_second = st2 }))))
+  | Vuna_dIr_dModel.C_Ir_IrProj (dtb__325, dtb__326, dtb__327, dtb__328) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__325)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__329; B_dData_dPair.f_Pair_second = dtb__330 } -> (let st2 = ((v_gsDepOfFamily dtb__330) dtb__326) in (let label = ((Vuna_dTarget_dOcaml_dDecl.v_recordFieldLabel dtb__326) dtb__327) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OProj (dtb__329, (((v_recordLabelOf st2) dtb__326) label))); B_dData_dPair.f_Pair_second = st2 }))))
   | _ -> failwith "DT: impossible branch"
 )))
-  | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__330, dtb__331, dtb__332, dtb__333) -> (if (if (dtb__330 = Vuna_dIr_dModel.v_irEffTypeName) then (dtb__331 = Vuna_dIr_dModel.v_irEffMkCtor) else false) then (let nd_uscrut6 = dtb__333 in (match nd_uscrut6 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__334, dtb__335) -> (match dtb__335 with
-  | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__334)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__336; B_dData_dPair.f_Pair_second = dtb__337 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((String.concat "" ["(Obj.repr ("; (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__336); "))"]))); B_dData_dPair.f_Pair_second = dtb__337 }))
+  | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__331, dtb__332, dtb__333, dtb__334) -> (if (if (dtb__331 = Vuna_dIr_dModel.v_irEffTypeName) then (dtb__332 = Vuna_dIr_dModel.v_irEffMkCtor) else false) then (let nd_uscrut6 = dtb__334 in (match nd_uscrut6 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__335, dtb__336) -> (match dtb__336 with
+  | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__335)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__337; B_dData_dPair.f_Pair_second = dtb__338 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((String.concat "" ["(Obj.repr ("; (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__337); "))"]))); B_dData_dPair.f_Pair_second = dtb__338 }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> (Base_dDiag.v_icInternal "Eff thunk must have exactly one argument")
 )
   | _ -> (Base_dDiag.v_icInternal "Eff thunk must have exactly one argument")
-)) else (match ((Vuna_dIr_dModel.v_irSharedRecordFieldsOf dtb__330) ((mc0).f_GenSt_gsShared).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields) with
-  | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((v_genIrArgs mc0) dtb__333)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__338; B_dData_dPair.f_Pair_second = dtb__339 } -> (let r = (((v_genCtorRef dtb__339) dtb__330) dtb__331) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OCtorApp ((B_dData_dPair.v_firstOf r), dtb__338)); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf r) })))
+)) else (match ((Vuna_dIr_dModel.v_irSharedRecordFieldsOf dtb__331) ((mc0).f_GenSt_gsShared).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields) with
+  | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((v_genIrArgs mc0) dtb__334)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__339; B_dData_dPair.f_Pair_second = dtb__340 } -> (let r = (((v_genCtorRef dtb__340) dtb__331) dtb__332) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OCtorApp ((B_dData_dPair.v_firstOf r), dtb__339)); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf r) })))
   | _ -> failwith "DT: impossible branch"
 )))
-  | dtb__340 -> ((Base_dCommon.v_bind ((v_genIrArgs mc0) dtb__333)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__341; B_dData_dPair.f_Pair_second = dtb__342 } -> (match ((((v_genRecordFields dtb__342) dtb__330) dtb__340) dtb__341) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic (Base_dDiag.v_icInternal (String.concat "" ["record `"; dtb__330; "` constructed with the wrong number of fields"])))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__343) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORecordCon ((B_dData_dPair.v_firstOf dtb__343))); B_dData_dPair.f_Pair_second = ((v_gsDepOfFamily (B_dData_dPair.v_secondOf dtb__343)) dtb__330) }))
+  | dtb__341 -> ((Base_dCommon.v_bind ((v_genIrArgs mc0) dtb__334)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__342; B_dData_dPair.f_Pair_second = dtb__343 } -> (match ((((v_genRecordFields dtb__343) dtb__331) dtb__341) dtb__342) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic (Base_dDiag.v_icInternal (String.concat "" ["record `"; dtb__331; "` constructed with the wrong number of fields"])))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__344) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORecordCon ((B_dData_dPair.v_firstOf dtb__344))); B_dData_dPair.f_Pair_second = ((v_gsDepOfFamily (B_dData_dPair.v_secondOf dtb__344)) dtb__331) }))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )))
 ))
-  | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__344) -> (let p = ((v_genValueRef mc0) dtb__344) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OName ((B_dData_dPair.v_firstOf p))); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf p) })))
-  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__345) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OName ((Vuna_dTarget_dOcaml_dDecl.v_irBinderText dtb__345))); B_dData_dPair.f_Pair_second = mc0 }))
+  | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__345) -> (let p = ((v_genValueRef mc0) dtb__345) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OName ((B_dData_dPair.v_firstOf p))); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf p) })))
+  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__346) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OName ((Vuna_dTarget_dOcaml_dDecl.v_irBinderText dtb__346))); B_dData_dPair.f_Pair_second = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 2918 "Vuna/Target/Ocaml/Term.vuna"
+# 2919 "Vuna/Target/Ocaml/Term.vuna"
 and v_genIrArgs = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__346, dtb__347) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__346)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__348; B_dData_dPair.f_Pair_second = dtb__349 } -> ((Base_dCommon.v_bind ((v_genIrArgs dtb__349) dtb__347)) (fun (q : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
-  | { B_dData_dPair.f_Pair_first = dtb__350; B_dData_dPair.f_Pair_second = dtb__351 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (dtb__348, dtb__350)); B_dData_dPair.f_Pair_second = dtb__351 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__347, dtb__348) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__347)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__349; B_dData_dPair.f_Pair_second = dtb__350 } -> ((Base_dCommon.v_bind ((v_genIrArgs dtb__350) dtb__348)) (fun (q : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
+  | { B_dData_dPair.f_Pair_first = dtb__351; B_dData_dPair.f_Pair_second = dtb__352 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (dtb__349, dtb__351)); B_dData_dPair.f_Pair_second = dtb__352 }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -834,11 +834,11 @@ and v_genIrArgs = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_Ir B_dData_dList
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = B_dData_dList.C_List_Nil; B_dData_dPair.f_Pair_second = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 2933 "Vuna/Target/Ocaml/Term.vuna"
+# 2934 "Vuna/Target/Ocaml/Term.vuna"
 and v_genAssignedFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__352, dtb__353) -> ((Base_dCommon.v_bind ((v_genIr mc0) (B_dData_dPair.v_secondOf dtb__352))) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__354; B_dData_dPair.f_Pair_second = dtb__355 } -> ((Base_dCommon.v_bind (((v_genAssignedFields dtb__355) mc1) dtb__353)) (fun (q : ((string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
-  | { B_dData_dPair.f_Pair_first = dtb__356; B_dData_dPair.f_Pair_second = dtb__357 } -> (let st3 = ((v_gsDepOfFamily dtb__357) mc1) in (let label = (((v_recordLabelOf st3) mc1) ((Vuna_dTarget_dOcaml_dDecl.v_recordFieldLabel mc1) (B_dData_dPair.v_firstOf dtb__352))) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = label; B_dData_dPair.f_Pair_second = dtb__354 }, dtb__356)); B_dData_dPair.f_Pair_second = st3 }))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__353, dtb__354) -> ((Base_dCommon.v_bind ((v_genIr mc0) (B_dData_dPair.v_secondOf dtb__353))) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__355; B_dData_dPair.f_Pair_second = dtb__356 } -> ((Base_dCommon.v_bind (((v_genAssignedFields dtb__356) mc1) dtb__354)) (fun (q : ((string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
+  | { B_dData_dPair.f_Pair_first = dtb__357; B_dData_dPair.f_Pair_second = dtb__358 } -> (let st3 = ((v_gsDepOfFamily dtb__358) mc1) in (let label = (((v_recordLabelOf st3) mc1) ((Vuna_dTarget_dOcaml_dDecl.v_recordFieldLabel mc1) (B_dData_dPair.v_firstOf dtb__353))) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = label; B_dData_dPair.f_Pair_second = dtb__355 }, dtb__357)); B_dData_dPair.f_Pair_second = st3 }))))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -846,11 +846,11 @@ and v_genAssignedFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (string, Vu
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = B_dData_dList.C_List_Nil; B_dData_dPair.f_Pair_second = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 3012 "Vuna/Target/Ocaml/Term.vuna"
+# 3013 "Vuna/Target/Ocaml/Term.vuna"
 and v_genArms = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__358, dtb__359) -> ((Base_dCommon.v_bind ((v_genArm mc0) dtb__358)) (fun (p : ((Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__360; B_dData_dPair.f_Pair_second = dtb__361 } -> ((Base_dCommon.v_bind ((v_genArms dtb__361) dtb__359)) (fun (q : ((Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
-  | { B_dData_dPair.f_Pair_first = dtb__362; B_dData_dPair.f_Pair_second = dtb__363 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (dtb__360, dtb__362)); B_dData_dPair.f_Pair_second = dtb__363 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__359, dtb__360) -> ((Base_dCommon.v_bind ((v_genArm mc0) dtb__359)) (fun (p : ((Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__361; B_dData_dPair.f_Pair_second = dtb__362 } -> ((Base_dCommon.v_bind ((v_genArms dtb__362) dtb__360)) (fun (q : ((Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
+  | { B_dData_dPair.f_Pair_first = dtb__363; B_dData_dPair.f_Pair_second = dtb__364 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (dtb__361, dtb__363)); B_dData_dPair.f_Pair_second = dtb__364 }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -858,60 +858,60 @@ and v_genArms = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dLis
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = B_dData_dList.C_List_Nil; B_dData_dPair.f_Pair_second = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 3026 "Vuna/Target/Ocaml/Term.vuna"
+# 3027 "Vuna/Target/Ocaml/Term.vuna"
 and v_genArm = (fun (st : t_GenSt) (alt : Vuna_dIr_dModel.t_IrAlt) -> (let envPats = ((B_dData_dList.v_filter (fun (n : string) -> (n <> ""))) ((B_dData_dList.v_map v_nonErasedBinderText) (Vuna_dIr_dModel.v_irAltBindersOf alt))) in ((Base_dCommon.v_bind ((v_genIr st) (Vuna_dIr_dModel.v_irAltBodyOf alt))) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__364; B_dData_dPair.f_Pair_second = dtb__365 } -> (let nd_uscrut8 = (Vuna_dIr_dModel.v_irAltCtorOf alt) in (match nd_uscrut8 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__366) -> (match dtb__366 with
-  | { B_dData_dPair.f_Pair_first = dtb__367; B_dData_dPair.f_Pair_second = dtb__368 } -> (match ((Vuna_dIr_dModel.v_irSharedRecordFieldsOf dtb__367) ((dtb__365).f_GenSt_gsShared).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields) with
-  | B_dData_dList.C_List_Nil -> (let r = (((v_genCtorRef dtb__365) dtb__367) dtb__368) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OPat_OPCtorPat ((B_dData_dPair.v_firstOf r), ((B_dData_dList.v_map (fun _heta0 -> (Vuna_dTarget_dOcaml_dModel.C_OPat_OPVar (_heta0)))) envPats))); B_dData_dPair.f_Pair_second = dtb__364 }; B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf r) })))
-  | dtb__369 -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OPat_OPRecordPat (((((v_recordPatFields dtb__365) dtb__367) dtb__369) envPats))); B_dData_dPair.f_Pair_second = dtb__364 }; B_dData_dPair.f_Pair_second = ((v_gsDepOfFamily dtb__365) dtb__367) }))
+  | { B_dData_dPair.f_Pair_first = dtb__365; B_dData_dPair.f_Pair_second = dtb__366 } -> (let nd_uscrut8 = (Vuna_dIr_dModel.v_irAltCtorOf alt) in (match nd_uscrut8 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__367) -> (match dtb__367 with
+  | { B_dData_dPair.f_Pair_first = dtb__368; B_dData_dPair.f_Pair_second = dtb__369 } -> (match ((Vuna_dIr_dModel.v_irSharedRecordFieldsOf dtb__368) ((dtb__366).f_GenSt_gsShared).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields) with
+  | B_dData_dList.C_List_Nil -> (let r = (((v_genCtorRef dtb__366) dtb__368) dtb__369) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OPat_OPCtorPat ((B_dData_dPair.v_firstOf r), ((B_dData_dList.v_map (fun _heta0 -> (Vuna_dTarget_dOcaml_dModel.C_OPat_OPVar (_heta0)))) envPats))); B_dData_dPair.f_Pair_second = dtb__365 }; B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf r) })))
+  | dtb__370 -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OPat_OPRecordPat (((((v_recordPatFields dtb__366) dtb__368) dtb__370) envPats))); B_dData_dPair.f_Pair_second = dtb__365 }; B_dData_dPair.f_Pair_second = ((v_gsDepOfFamily dtb__366) dtb__368) }))
 )
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> (let pat = (match envPats with
   | B_dData_dList.C_List_Nil -> Vuna_dTarget_dOcaml_dModel.C_OPat_OPWild
-  | B_dData_dList.C_List__x58__x58_ (dtb__370, dtb__371) -> (Vuna_dTarget_dOcaml_dModel.C_OPat_OPVar (dtb__370))
+  | B_dData_dList.C_List__x58__x58_ (dtb__371, dtb__372) -> (Vuna_dTarget_dOcaml_dModel.C_OPat_OPVar (dtb__371))
   | _ -> failwith "DT: impossible branch"
-) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = pat; B_dData_dPair.f_Pair_second = dtb__364 }; B_dData_dPair.f_Pair_second = dtb__365 })))
+) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = pat; B_dData_dPair.f_Pair_second = dtb__365 }; B_dData_dPair.f_Pair_second = dtb__366 })))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 3064 "Vuna/Target/Ocaml/Term.vuna"
+# 3065 "Vuna/Target/Ocaml/Term.vuna"
 and v_genNatBranches = (fun (st : t_GenSt) (fresh : int) (zero : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (succ : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (catch : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (let sc = ("dtnat__" ^ (string_of_int fresh)) in (let predExpr = (String.concat "" ["("; sc; " - 1)"]) in (let impossible = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ("(failwith \"DT: impossible branch\")")) in ((Base_dCommon.v_bind (((v_genNatAlt st) zero) B_dData_dMaybe.C_Maybe_Nothing)) (fun (pz : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe, t_GenSt) B_dData_dPair.t_Pair) -> (match pz with
-  | { B_dData_dPair.f_Pair_first = dtb__372; B_dData_dPair.f_Pair_second = dtb__373 } -> ((Base_dCommon.v_bind (((v_genNatAlt dtb__373) succ) (B_dData_dMaybe.C_Maybe_Just (predExpr)))) (fun (ps : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe, t_GenSt) B_dData_dPair.t_Pair) -> (match ps with
-  | { B_dData_dPair.f_Pair_first = dtb__374; B_dData_dPair.f_Pair_second = dtb__375 } -> ((Base_dCommon.v_bind (((v_genNatAlt dtb__375) catch) (B_dData_dMaybe.C_Maybe_Just (sc)))) (fun (pc : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe, t_GenSt) B_dData_dPair.t_Pair) -> (match pc with
-  | { B_dData_dPair.f_Pair_first = dtb__376; B_dData_dPair.f_Pair_second = dtb__377 } -> (let trueTerm = (match zero with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__380) -> ((v_termOrImpossible dtb__372) impossible)
+  | { B_dData_dPair.f_Pair_first = dtb__373; B_dData_dPair.f_Pair_second = dtb__374 } -> ((Base_dCommon.v_bind (((v_genNatAlt dtb__374) succ) (B_dData_dMaybe.C_Maybe_Just (predExpr)))) (fun (ps : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe, t_GenSt) B_dData_dPair.t_Pair) -> (match ps with
+  | { B_dData_dPair.f_Pair_first = dtb__375; B_dData_dPair.f_Pair_second = dtb__376 } -> ((Base_dCommon.v_bind (((v_genNatAlt dtb__376) catch) (B_dData_dMaybe.C_Maybe_Just (sc)))) (fun (pc : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe, t_GenSt) B_dData_dPair.t_Pair) -> (match pc with
+  | { B_dData_dPair.f_Pair_first = dtb__377; B_dData_dPair.f_Pair_second = dtb__378 } -> (let trueTerm = (match zero with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__381) -> ((v_termOrImpossible dtb__373) impossible)
   | B_dData_dMaybe.C_Maybe_Nothing -> (match catch with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__381) -> ((v_termOrImpossible dtb__376) impossible)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__382) -> ((v_termOrImpossible dtb__377) impossible)
   | B_dData_dMaybe.C_Maybe_Nothing -> impossible
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 ) in (let falseTerm = (match succ with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__378) -> ((v_termOrImpossible dtb__374) impossible)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__379) -> ((v_termOrImpossible dtb__375) impossible)
   | B_dData_dMaybe.C_Maybe_Nothing -> (match catch with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__379) -> ((v_termOrImpossible dtb__376) impossible)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__380) -> ((v_termOrImpossible dtb__377) impossible)
   | B_dData_dMaybe.C_Maybe_Nothing -> impossible
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OIf ((Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((String.concat "" ["("; sc; " = 0)"]))), trueTerm, falseTerm)); B_dData_dPair.f_Pair_second = dtb__377 }))))
+) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OIf ((Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((String.concat "" ["("; sc; " = 0)"]))), trueTerm, falseTerm)); B_dData_dPair.f_Pair_second = dtb__378 }))))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )))))))
-# 3106 "Vuna/Target/Ocaml/Term.vuna"
+# 3107 "Vuna/Target/Ocaml/Term.vuna"
 and v_genNatAlt = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (mc2 : string B_dData_dMaybe.t_Maybe) -> (match mc1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__382) -> ((Base_dCommon.v_bind ((v_genIr mc0) (Vuna_dIr_dModel.v_irAltBodyOf dtb__382))) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__383; B_dData_dPair.f_Pair_second = dtb__384 } -> (match ((B_dData_dList.v_filter (fun (n : string) -> (n <> ""))) ((B_dData_dList.v_map v_nonErasedBinderText) (Vuna_dIr_dModel.v_irAltBindersOf dtb__382))) with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dMaybe.C_Maybe_Just (dtb__383)); B_dData_dPair.f_Pair_second = dtb__384 }))
-  | B_dData_dList.C_List__x58__x58_ (dtb__385, dtb__386) -> (match dtb__386 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__383) -> ((Base_dCommon.v_bind ((v_genIr mc0) (Vuna_dIr_dModel.v_irAltBodyOf dtb__383))) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__384; B_dData_dPair.f_Pair_second = dtb__385 } -> (match ((B_dData_dList.v_filter (fun (n : string) -> (n <> ""))) ((B_dData_dList.v_map v_nonErasedBinderText) (Vuna_dIr_dModel.v_irAltBindersOf dtb__383))) with
+  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dMaybe.C_Maybe_Just (dtb__384)); B_dData_dPair.f_Pair_second = dtb__385 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__386, dtb__387) -> (match dtb__387 with
   | B_dData_dList.C_List_Nil -> (match mc2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__387) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dOcaml_dModel.C_OTerm_OLet ((Vuna_dTarget_dOcaml_dModel.C_OPat_OPVar (dtb__385)), (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw (dtb__387)), dtb__383)))); B_dData_dPair.f_Pair_second = dtb__384 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__388) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dOcaml_dModel.C_OTerm_OLet ((Vuna_dTarget_dOcaml_dModel.C_OPat_OPVar (dtb__386)), (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw (dtb__388)), dtb__384)))); B_dData_dPair.f_Pair_second = dtb__385 }))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal "Nat case arm has a binder but no runtime binding")
   | _ -> failwith "DT: impossible branch"
 )
@@ -925,52 +925,52 @@ and v_genNatAlt = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dM
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3182 "Vuna/Target/Ocaml/Term.vuna"
+# 3183 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_anyDefMentions = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__388, dtb__389) -> (match (Vuna_dIr_dModel.v_irDefBody dtb__388) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_anyDefMentions mc0) dtb__389)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__390) -> (if ((B_dData_dList.v_anyMem (Vuna_dIr_dAnalysis.v_irGlobalsOf dtb__390)) mc0) then true else ((v_anyDefMentions mc0) dtb__389))
+  | B_dData_dList.C_List__x58__x58_ (dtb__389, dtb__390) -> (match (Vuna_dIr_dModel.v_irDefBody dtb__389) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_anyDefMentions mc0) dtb__390)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__391) -> (if ((B_dData_dList.v_anyMem (Vuna_dIr_dAnalysis.v_irGlobalsOf dtb__391)) mc0) then true else ((v_anyDefMentions mc0) dtb__390))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3173 "Vuna/Target/Ocaml/Term.vuna"
+# 3174 "Vuna/Target/Ocaml/Term.vuna"
 let v_groupReallyRec = (fun (group : Vuna_dIr_dModel.t_IrGroup) -> (if (Vuna_dIr_dModel.v_irGroupIsRec group) then (let names = ((B_dData_dList.v_map Vuna_dIr_dModel.v_irDefName) (group).Vuna_dIr_dModel.f_IrGroup_irGroupDefs) in ((v_anyDefMentions names) (group).Vuna_dIr_dModel.f_IrGroup_irGroupDefs)) else false))
 
-# 3192 "Vuna/Target/Ocaml/Term.vuna"
+# 3193 "Vuna/Target/Ocaml/Term.vuna"
 let v_bindKeywordOf = (fun (group : Vuna_dIr_dModel.t_IrGroup) (d : Vuna_dIr_dModel.t_IrDef) -> (if (v_groupReallyRec group) then (if (Vuna_dIr_dTail.v_tmcCandidate d) then "let[@tail_mod_cons] rec " else "let rec ") else "let "))
 
-# 3206 "Vuna/Target/Ocaml/Term.vuna"
+# 3207 "Vuna/Target/Ocaml/Term.vuna"
 let v_lineDirectiveOf = (fun (st : t_GenSt) (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefSpan d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
-  | B_dData_dMaybe.C_Maybe_Just (dtb__391) -> (let file = ((st).f_GenSt_gsNormPath (dtb__391).Base_dSource.f_Span_spanFile) in (if (file = "") then "" else (String.concat "" ["# "; (string_of_int (Base_dSource.v_spanStartLine dtb__391)); " "; (Vuna_dTarget_dOcaml_dDecl.v_ocamlString file); "\n"])))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__392) -> (let file = ((st).f_GenSt_gsNormPath (dtb__392).Base_dSource.f_Span_spanFile) in (if (file = "") then "" else (String.concat "" ["# "; (string_of_int (Base_dSource.v_spanStartLine dtb__392)); " "; (Vuna_dTarget_dOcaml_dDecl.v_ocamlString file); "\n"])))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3229 "Vuna/Target/Ocaml/Term.vuna"
+# 3230 "Vuna/Target/Ocaml/Term.vuna"
 let v_genDef = (fun (st : t_GenSt) (d : Vuna_dIr_dModel.t_IrDef) -> (let nd_uscrut2 = (Vuna_dIr_dModel.v_irDefExtern d) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (Vuna_dIr_dModel.v_irDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_ErrC ((((Base_dDiag.v_withContext (Vuna_dIr_dModel.v_irDefSpan d)) (Vuna_dIr_dModel.v_irDefName d)) (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhInternal) Base_dDiag.C_Category_CatInternal) "IC_AxiomRuntime") "axiom reached runtime code generation (partition must erase it)"))))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__392) -> ((Base_dCommon.v_bind ((v_genIr st) dtb__392)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__393; B_dData_dPair.f_Pair_second = dtb__394 } -> (let guarded = (if (Vuna_dIr_dModel.v_irDefInitGuard d) then (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((String.concat "" ["(try "; (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__393); " with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2)"]))) else dtb__393) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_ODef_ODValue ((Vuna_dTarget_dOcaml_dDecl.v_valueName (Vuna_dIr_dModel.v_irDefName d)), guarded)); B_dData_dPair.f_Pair_second = dtb__394 })))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__393) -> ((Base_dCommon.v_bind ((v_genIr st) dtb__393)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__394; B_dData_dPair.f_Pair_second = dtb__395 } -> (let guarded = (if (Vuna_dIr_dModel.v_irDefInitGuard d) then (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((String.concat "" ["(try "; (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__394); " with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2)"]))) else dtb__394) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_ODef_ODValue ((Vuna_dTarget_dOcaml_dDecl.v_valueName (Vuna_dIr_dModel.v_irDefName d)), guarded)); B_dData_dPair.f_Pair_second = dtb__395 })))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Just (dtb__395) -> (match dtb__395 with
-  | { B_dData_dPair.f_Pair_first = dtb__396; B_dData_dPair.f_Pair_second = dtb__397 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_ODef_ODExternal ((Vuna_dTarget_dOcaml_dDecl.v_valueName (Vuna_dIr_dModel.v_irDefName d)), ((Vuna_dTarget_dOcaml_dDecl.v_irTyText (st).f_GenSt_gsQual) dtb__396), dtb__397)); B_dData_dPair.f_Pair_second = st }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__396) -> (match dtb__396 with
+  | { B_dData_dPair.f_Pair_first = dtb__397; B_dData_dPair.f_Pair_second = dtb__398 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (Vuna_dTarget_dOcaml_dModel.C_ODef_ODExternal ((Vuna_dTarget_dOcaml_dDecl.v_valueName (Vuna_dIr_dModel.v_irDefName d)), ((Vuna_dTarget_dOcaml_dDecl.v_irTyText (st).f_GenSt_gsQual) dtb__397), dtb__398)); B_dData_dPair.f_Pair_second = st }))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 3215 "Vuna/Target/Ocaml/Term.vuna"
+# 3216 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genGroupDefs = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__398, dtb__399) -> ((Base_dCommon.v_bind ((v_genDef mc0) dtb__398)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_ODef, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__400; B_dData_dPair.f_Pair_second = dtb__401 } -> ((Base_dCommon.v_bind ((v_genGroupDefs dtb__401) dtb__399)) (fun (q : ((Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
-  | { B_dData_dPair.f_Pair_first = dtb__402; B_dData_dPair.f_Pair_second = dtb__403 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__398; B_dData_dPair.f_Pair_second = dtb__400 }, dtb__402)); B_dData_dPair.f_Pair_second = dtb__403 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__399, dtb__400) -> ((Base_dCommon.v_bind ((v_genDef mc0) dtb__399)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_ODef, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__401; B_dData_dPair.f_Pair_second = dtb__402 } -> ((Base_dCommon.v_bind ((v_genGroupDefs dtb__402) dtb__400)) (fun (q : ((Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
+  | { B_dData_dPair.f_Pair_first = dtb__403; B_dData_dPair.f_Pair_second = dtb__404 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__399; B_dData_dPair.f_Pair_second = dtb__401 }, dtb__403)); B_dData_dPair.f_Pair_second = dtb__404 }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -979,53 +979,53 @@ let rec v_genGroupDefs = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrDef B_d
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3249 "Vuna/Target/Ocaml/Term.vuna"
+# 3250 "Vuna/Target/Ocaml/Term.vuna"
 let v_renderDefOf = (fun (mc0 : Vuna_dTarget_dOcaml_dModel.t_ODef) -> (match mc0 with
-  | Vuna_dTarget_dOcaml_dModel.C_ODef_ODExternal (dtb__404, dtb__405, dtb__406) -> (String.concat "" ["external "; dtb__404; " : "; dtb__405; " = "; (Vuna_dTarget_dOcaml_dDecl.v_ocamlString dtb__406)])
-  | Vuna_dTarget_dOcaml_dModel.C_ODef_ODValue (dtb__407, dtb__408) -> (String.concat "" [dtb__407; " = "; (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__408)])
+  | Vuna_dTarget_dOcaml_dModel.C_ODef_ODExternal (dtb__405, dtb__406, dtb__407) -> (String.concat "" ["external "; dtb__405; " : "; dtb__406; " = "; (Vuna_dTarget_dOcaml_dDecl.v_ocamlString dtb__407)])
+  | Vuna_dTarget_dOcaml_dModel.C_ODef_ODValue (dtb__408, dtb__409) -> (String.concat "" [dtb__408; " = "; (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__409)])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3164 "Vuna/Target/Ocaml/Term.vuna"
+# 3165 "Vuna/Target/Ocaml/Term.vuna"
 let v_bindFirstOf = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrGroup) (mc2 : (Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dPair.t_Pair) -> (match mc2 with
-  | { B_dData_dPair.f_Pair_first = dtb__409; B_dData_dPair.f_Pair_second = dtb__410 } -> (String.concat "" [((v_lineDirectiveOf mc0) dtb__409); ((v_bindKeywordOf mc1) dtb__409); (v_renderDefOf dtb__410)])
+  | { B_dData_dPair.f_Pair_first = dtb__410; B_dData_dPair.f_Pair_second = dtb__411 } -> (String.concat "" [((v_lineDirectiveOf mc0) dtb__410); ((v_bindKeywordOf mc1) dtb__410); (v_renderDefOf dtb__411)])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3167 "Vuna/Target/Ocaml/Term.vuna"
+# 3168 "Vuna/Target/Ocaml/Term.vuna"
 let v_bindAndOf = (fun (mc0 : t_GenSt) (mc1 : (Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dPair.t_Pair) -> (match mc1 with
-  | { B_dData_dPair.f_Pair_first = dtb__411; B_dData_dPair.f_Pair_second = dtb__412 } -> (String.concat "" [((v_lineDirectiveOf mc0) dtb__411); "and "; (v_renderDefOf dtb__412)])
+  | { B_dData_dPair.f_Pair_first = dtb__412; B_dData_dPair.f_Pair_second = dtb__413 } -> (String.concat "" [((v_lineDirectiveOf mc0) dtb__412); "and "; (v_renderDefOf dtb__413)])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3159 "Vuna/Target/Ocaml/Term.vuna"
+# 3160 "Vuna/Target/Ocaml/Term.vuna"
 let v_bindGroupOf = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrGroup) (mc2 : (Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__413, dtb__414) -> ((Vuna_dTarget_dOcaml_dRender.v_joinWith "\n") (B_dData_dList.C_List__x58__x58_ ((((v_bindFirstOf mc0) mc1) dtb__413), ((B_dData_dList.v_map (v_bindAndOf mc0)) dtb__414))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__414, dtb__415) -> ((Vuna_dTarget_dOcaml_dRender.v_joinWith "\n") (B_dData_dList.C_List__x58__x58_ ((((v_bindFirstOf mc0) mc1) dtb__414), ((B_dData_dList.v_map (v_bindAndOf mc0)) dtb__415))))
   | B_dData_dList.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3142 "Vuna/Target/Ocaml/Term.vuna"
+# 3143 "Vuna/Target/Ocaml/Term.vuna"
 let v_genGroup = (fun (st : t_GenSt) (group : Vuna_dIr_dModel.t_IrGroup) -> ((Base_dCommon.v_bind ((v_genGroupDefs st) (Vuna_dIr_dModel.v_irGroupDefs group))) (fun (p : ((Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dPair.t_Pair B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__415; B_dData_dPair.f_Pair_second = dtb__416 } -> (let nd_uscrut7 = (Vuna_dIr_dModel.v_irGroupDefs group) in (match nd_uscrut7 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__417, dtb__418) -> (match dtb__418 with
-  | B_dData_dList.C_List_Nil -> (match (Vuna_dIr_dModel.v_irDefExtern dtb__417) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__419) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = ((Vuna_dTarget_dOcaml_dRender.v_joinWith "\n") ((B_dData_dList.v_map (fun (pd : (Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dPair.t_Pair) -> (v_renderDefOf (B_dData_dPair.v_secondOf (Obj.magic pd))))) dtb__415)); B_dData_dPair.f_Pair_second = dtb__416 }))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_bindGroupOf dtb__416) group) dtb__415); B_dData_dPair.f_Pair_second = dtb__416 }))
+  | { B_dData_dPair.f_Pair_first = dtb__416; B_dData_dPair.f_Pair_second = dtb__417 } -> (let nd_uscrut7 = (Vuna_dIr_dModel.v_irGroupDefs group) in (match nd_uscrut7 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__418, dtb__419) -> (match dtb__419 with
+  | B_dData_dList.C_List_Nil -> (match (Vuna_dIr_dModel.v_irDefExtern dtb__418) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__420) -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = ((Vuna_dTarget_dOcaml_dRender.v_joinWith "\n") ((B_dData_dList.v_map (fun (pd : (Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dPair.t_Pair) -> (v_renderDefOf (B_dData_dPair.v_secondOf (Obj.magic pd))))) dtb__416)); B_dData_dPair.f_Pair_second = dtb__417 }))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_bindGroupOf dtb__417) group) dtb__416); B_dData_dPair.f_Pair_second = dtb__417 }))
   | _ -> failwith "DT: impossible branch"
 )
-  | _ -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_bindGroupOf dtb__416) group) dtb__415); B_dData_dPair.f_Pair_second = dtb__416 }))
+  | _ -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_bindGroupOf dtb__417) group) dtb__416); B_dData_dPair.f_Pair_second = dtb__417 }))
 )
-  | _ -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_bindGroupOf dtb__416) group) dtb__415); B_dData_dPair.f_Pair_second = dtb__416 }))
+  | _ -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_bindGroupOf dtb__417) group) dtb__416); B_dData_dPair.f_Pair_second = dtb__417 }))
 ))
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 3128 "Vuna/Target/Ocaml/Term.vuna"
+# 3129 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genGroups = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__420, dtb__421) -> ((Base_dCommon.v_bind ((v_genGroup mc0) dtb__420)) (fun (p : (string, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
-  | { B_dData_dPair.f_Pair_first = dtb__422; B_dData_dPair.f_Pair_second = dtb__423 } -> ((Base_dCommon.v_bind ((v_genGroups dtb__423) dtb__421)) (fun (q : (string B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
-  | { B_dData_dPair.f_Pair_first = dtb__424; B_dData_dPair.f_Pair_second = dtb__425 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (dtb__422, dtb__424)); B_dData_dPair.f_Pair_second = dtb__425 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__421, dtb__422) -> ((Base_dCommon.v_bind ((v_genGroup mc0) dtb__421)) (fun (p : (string, t_GenSt) B_dData_dPair.t_Pair) -> (match p with
+  | { B_dData_dPair.f_Pair_first = dtb__423; B_dData_dPair.f_Pair_second = dtb__424 } -> ((Base_dCommon.v_bind ((v_genGroups dtb__424) dtb__422)) (fun (q : (string B_dData_dList.t_List, t_GenSt) B_dData_dPair.t_Pair) -> (match q with
+  | { B_dData_dPair.f_Pair_first = dtb__425; B_dData_dPair.f_Pair_second = dtb__426 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (dtb__423, dtb__425)); B_dData_dPair.f_Pair_second = dtb__426 }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -1034,49 +1034,49 @@ let rec v_genGroups = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrGroup B_dD
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3289 "Vuna/Target/Ocaml/Term.vuna"
+# 3290 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_foldHandlers = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__426, dtb__427) -> (let p = ((v_genValueRef mc0) dtb__426) in (((v_foldHandlers (B_dData_dPair.v_secondOf p)) (String.concat "" ["("; (B_dData_dPair.v_firstOf p); " "; mc1; ")"])) dtb__427))
+  | B_dData_dList.C_List__x58__x58_ (dtb__427, dtb__428) -> (let p = ((v_genValueRef mc0) dtb__427) in (((v_foldHandlers (B_dData_dPair.v_secondOf p)) (String.concat "" ["("; (B_dData_dPair.v_firstOf p); " "; mc1; ")"])) dtb__428))
   | B_dData_dList.C_List_Nil -> { B_dData_dPair.f_Pair_first = mc1; B_dData_dPair.f_Pair_second = mc0 }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3296 "Vuna/Target/Ocaml/Term.vuna"
+# 3297 "Vuna/Target/Ocaml/Term.vuna"
 let v_hookText = (fun (showText : string) (body : string) (printResult : bool) -> (let action = (if printResult then (String.concat "" ["print_endline ("; showText; " ("; body; "))"]) else (String.concat "" ["ignore ("; body; ")"])) in (String.concat "" ["\nlet () =\n  dt_record_backtrace true;\n  try "; action; "\n  with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2\n"])))
 
-# 3261 "Vuna/Target/Ocaml/Term.vuna"
+# 3262 "Vuna/Target/Ocaml/Term.vuna"
 let v_genEntryHook = (fun (st : t_GenSt) (entry : Vuna_dIr_dModel.t_IrEntry) (printResult : bool) -> ((Base_dCommon.v_bind ((v_genIr st) (Vuna_dIr_dModel.v_irEntryShowOf entry))) (fun (sp : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dPair.t_Pair) -> (match sp with
-  | { B_dData_dPair.f_Pair_first = dtb__428; B_dData_dPair.f_Pair_second = dtb__429 } -> (if (Vuna_dIr_dModel.v_irEntryIsActionOf entry) then (match (Vuna_dIr_dModel.v_irEntryRunMainOf entry) with
+  | { B_dData_dPair.f_Pair_first = dtb__429; B_dData_dPair.f_Pair_second = dtb__430 } -> (if (Vuna_dIr_dModel.v_irEntryIsActionOf entry) then (match (Vuna_dIr_dModel.v_irEntryRunMainOf entry) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic (Base_dDiag.v_icInternal "action entry has no runMain"))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__430) -> (let mainP = ((v_genValueRef dtb__429) (Vuna_dIr_dModel.v_irEntryMainOf entry)) in (let st2 = (B_dData_dPair.v_secondOf mainP) in (let runP = ((v_genValueRef st2) dtb__430) in (let st3 = (B_dData_dPair.v_secondOf runP) in (match (((v_foldHandlers st3) (B_dData_dPair.v_firstOf mainP)) (Vuna_dIr_dModel.v_irEntryHandlersOf entry)) with
-  | { B_dData_dPair.f_Pair_first = dtb__431; B_dData_dPair.f_Pair_second = dtb__432 } -> (let body = (String.concat "" ["dtp_sched_main (fun () -> "; (B_dData_dPair.v_firstOf runP); " "; dtb__431; ")"]) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_hookText (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__428)) body) printResult); B_dData_dPair.f_Pair_second = (dtb__432).f_GenSt_gsDeps })))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__431) -> (let mainP = ((v_genValueRef dtb__430) (Vuna_dIr_dModel.v_irEntryMainOf entry)) in (let st2 = (B_dData_dPair.v_secondOf mainP) in (let runP = ((v_genValueRef st2) dtb__431) in (let st3 = (B_dData_dPair.v_secondOf runP) in (match (((v_foldHandlers st3) (B_dData_dPair.v_firstOf mainP)) (Vuna_dIr_dModel.v_irEntryHandlersOf entry)) with
+  | { B_dData_dPair.f_Pair_first = dtb__432; B_dData_dPair.f_Pair_second = dtb__433 } -> (let body = (String.concat "" ["dtp_sched_main (fun () -> "; (B_dData_dPair.v_firstOf runP); " "; dtb__432; ")"]) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_hookText (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__429)) body) printResult); B_dData_dPair.f_Pair_second = (dtb__433).f_GenSt_gsDeps })))
   | _ -> failwith "DT: impossible branch"
 )))))
   | _ -> failwith "DT: impossible branch"
-) else (let mainP = ((v_genValueRef dtb__429) (Vuna_dIr_dModel.v_irEntryMainOf entry)) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_hookText (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__428)) (B_dData_dPair.v_firstOf mainP)) printResult); B_dData_dPair.f_Pair_second = ((B_dData_dPair.v_secondOf mainP)).f_GenSt_gsDeps }))))
+) else (let mainP = ((v_genValueRef dtb__430) (Vuna_dIr_dModel.v_irEntryMainOf entry)) in (Base_dDiag.C_Check_OkC ({ B_dData_dPair.f_Pair_first = (((v_hookText (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__429)) (B_dData_dPair.v_firstOf mainP)) printResult); B_dData_dPair.f_Pair_second = ((B_dData_dPair.v_secondOf mainP)).f_GenSt_gsDeps }))))
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 2564 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsShared = (fun (p : t_GenSt) -> (match p with
-  | { f_GenSt_gsShared = dtb__433; f_GenSt_gsQual = dtb__434; f_GenSt_gsDeps = dtb__435; f_GenSt_gsNormPath = dtb__436 } -> dtb__433
+  | { f_GenSt_gsShared = dtb__434; f_GenSt_gsQual = dtb__435; f_GenSt_gsDeps = dtb__436; f_GenSt_gsNormPath = dtb__437 } -> dtb__434
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 2565 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsQual = (fun (p : t_GenSt) -> (match p with
-  | { f_GenSt_gsShared = dtb__437; f_GenSt_gsQual = dtb__438; f_GenSt_gsDeps = dtb__439; f_GenSt_gsNormPath = dtb__440 } -> dtb__438
+  | { f_GenSt_gsShared = dtb__438; f_GenSt_gsQual = dtb__439; f_GenSt_gsDeps = dtb__440; f_GenSt_gsNormPath = dtb__441 } -> dtb__439
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 2566 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsDeps = (fun (p : t_GenSt) -> (match p with
-  | { f_GenSt_gsShared = dtb__441; f_GenSt_gsQual = dtb__442; f_GenSt_gsDeps = dtb__443; f_GenSt_gsNormPath = dtb__444 } -> dtb__443
+  | { f_GenSt_gsShared = dtb__442; f_GenSt_gsQual = dtb__443; f_GenSt_gsDeps = dtb__444; f_GenSt_gsNormPath = dtb__445 } -> dtb__444
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 2567 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsNormPath = (fun p -> (match p with
-  | { f_GenSt_gsShared = dtb__445; f_GenSt_gsQual = dtb__446; f_GenSt_gsDeps = dtb__447; f_GenSt_gsNormPath = dtb__448 } -> dtb__448
+  | { f_GenSt_gsShared = dtb__446; f_GenSt_gsQual = dtb__447; f_GenSt_gsDeps = dtb__448; f_GenSt_gsNormPath = dtb__449 } -> dtb__449
   | _ -> failwith "DT: impossible branch"
 ))
