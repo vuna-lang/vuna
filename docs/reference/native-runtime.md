@@ -111,7 +111,8 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 间接调用的程序沿用进程栈（`RLIMIT_STACK` 决定），不含子进程原语的程序不设亲和性。
 宿主 scratch 是**整程序**属性：纯算术 / print-only 程序既不做主线程的一次 mmap，子线程
 也不做——`init_tcb_scratch` 置 `rt_scratch_needed`，`thread_spawn` 按它决定是否为子线程
-映射，`thread_join` 按线程对象里的指针判零跳过 `munmap`。解析失败一律回落缺省，不阻断启动。
+映射；死线程的栈与 scratch 由 join / detach 压回固定缓存（`rt_dead_stacks`），后续 spawn
+优先复用。解析失败一律回落缺省，不阻断启动。
 
 | env | 缺省 | 语义 |
 | --- | --- | --- |
@@ -336,7 +337,10 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   登记失败先 `munmap` 栈与 scratch 再 trap `too many threads`。子进程 pid 表仍是进程级的
   （64 槽、一把 futex 锁；`sigalrm` 不拿锁读一次计数；槽满时收掉新子进程并报
   `ProcessTooManyChildren`）。边界：worker 体内用 `runFsHost` + `runFsError` 显式装
-  handler 后并行 fs 可用；**没有 detach**——未 join 的线程不回收（gh#54）。
+  handler 后并行 fs 可用。**detach 与 join 二选一**：完成信号在 TCB（子线程置 state=3 并
+  futex 唤醒），Thread 对象的 state 只用于认领清理权；detach 的线程退出时把栈与 scratch
+  压进固定缓存自行回收，join 也在清理时压回缓存。缓存与线程表同容量，`cache + live ≤
+  4096`，正常路径不溢出。detach 后 join 与并发 join 显式 trap（栈可能已被复用）。
 - **自举运行**：`vuna pack packages/compiler --target native` 产出可链接的 `bin/vuna-compiler`
   （`version` / 帮助可用）；成员包 `processSpawn` 按 argv 边界逐项传参（105 的 9u5），GC 逐帧
   保守扫根，入口自带栈（105 的 9u7）：深递归不再依赖 `ulimit -s`，40 万层非尾递归由 9u7 锁定。

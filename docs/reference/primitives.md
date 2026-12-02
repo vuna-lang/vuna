@@ -251,6 +251,7 @@
 | --- | --- |
 | `prim_eff_threadSpawn` | `{a} -> (Int -> a) -> Eff [] (Thread a)` |
 | `prim_eff_threadJoin` | `{a} -> Thread a -> Eff [] a` |
+| `prim_eff_threadDetach` | `{a} -> Thread a -> Eff [] Int` |
 | `prim_eff_threadYield` / `threadId` / `threadParallelism` | `Eff [] Int` |
 | `prim_eff_mutexNew` | `Eff [] Mutex` |
 | `prim_eff_mutexLock` / `TryLock` / `Unlock` | `Mutex -> Eff [] Int` / `Eff [] Bool` / `Eff [] Int` |
@@ -275,7 +276,10 @@
 - **可共享可变状态**只有这四类句柄。`MutRef` 单元与可变容器（`MArray` / `MDynArray` / `MBuffer`）不是线程安全的（跨线程访问属数据竞争）；
   `List` / `String` / record / 不可变 `Array` 共享读安全。
 - 这些是**阻塞的宿主操作**：不经过单线程 fiber 调度器，也不让出纤程。`join` 只允许一次、
-  不能 join 当前线程；未 join 的线程在进程退出时被一并结束。
+  不能 join 当前线程。`join` / `detach` 二选一：`detach` 丢弃句柄、线程继续跑完并自行回收
+  资源（native 栈与 scratch 进运行时缓存供后续 spawn 复用）；重复 `detach` 是 no-op，
+  `detach` 之后 `join` 或并发 `join` 在 native 上显式报错。OCaml 的 `detach` 是 no-op
+  （域结束时运行时回收线程栈），wasm 单线程顺序退化下任务体已在 `spawn` 时跑完。
 - 没有取消 / 优先级 / 线程本地存储 / 异步 I/O；协作取消用 `Atomic` 标志 + `join` 组合。
 
 **库面组合子**：`Base.Thread.Par` 的 `parMap` / `parMapWith` / `parFoldMap` 把列表切成连续块，
@@ -291,7 +295,7 @@
 native `96` 与 ocaml `95` 分别覆盖 Process / Net 的 `Result` runner。
 
 **target 能力**：`Ir.Runtime.irRtTargets` 是唯一判据。同步原语（Mutex / Condvar / Atomic）是
-`["ocaml","native"]`；调度子集（spawn / join / yield / id / parallelism）三端都支持，wasm 上按
+`["ocaml","native"]`；调度子集（spawn / join / detach / yield / id / parallelism）三端都支持，wasm 上按
 单线程顺序退化（`spawn` 立即执行、`join` 读回、`parallelism = 1`）。
 
 **native 运行时**（`Native.Runtime` 的 `thread_*` / `*mutex*` / `*condvar*` / `atomic_*`）：
@@ -299,11 +303,14 @@ native `96` 与 ocaml `95` 分别覆盖 Process / Net 的 `Result` runner。
 - 线程 = 共享地址空间的内核线程（`clone`，`CLONE_VM|FS|FILES|SIGHAND|THREAD|SYSVSEM|SETTLS`）；
   每线程一条虚拟栈（缺省 64 MiB，读 `VUNA_NATIVE_STACK_MB`，下限 1 MiB；低页
   `PROT_NONE` 护栏），TCB 在栈顶下方、`%fs` 指向它；4096 槽的线程表登记 live TCB
-  （槽在 `join` 时用 CAS 清空，串行 spawn/join 可以无限次复用槽）。Thread 对象在堆上
-  （state/futex | result | stack base | size | closure | tcb | slot | scratch），`join`
-  用 futex 等 state，完成后 `munmap` 栈与 scratch；重复 join 返回同一结果。登记失败时先
-  `munmap` 刚分配的栈与 scratch 再 trap `too many threads (limit 4096)`；**没有 detach**：
-  spawn 出来的句柄必须 join，否则槽、栈与 scratch 都不回收（见 gh#54）。
+  （子线程退出时清掉自己的槽，串行 spawn/join 可以无限次复用槽）。Thread 对象在堆上
+  （state/futex | result | stack base | size | closure | tcb | slot | scratch）：对象的
+  state 只认领清理权（running / exited / joining / cleaned / detached），**完成信号在 TCB**
+  （子线程置 state=3 并 futex 唤醒）。`join` 等 TCB state，完成后把栈与 scratch 压回固定
+  缓存（`rt_dead_stacks`）；`detach` 的线程退出时自己压回缓存。缓存与线程表同容量，
+  `cache + live ≤ 4096`，spawn 优先复用。重复 join 返回同一结果；detach 后 join 与并发
+  join 显式 trap。登记失败时先 `munmap` 刚分配的栈与 scratch 再 trap
+  `too many threads (limit 4096)`。
 - 子线程在 `runPure` 里执行任务体；`threadId` 是线程表槽号（主线程 0，与 OCaml 的 domain
   id 同口径），`threadParallelism` 数 `sched_getaffinity` 的位。
 - 分配：有子线程（`rt_thread_count > 0`）时 `alloc` 拿一把 futex 堆锁；单线程路径不加锁。
@@ -334,7 +341,7 @@ native `96` 与 ocaml `95` 分别覆盖 Process / Net 的 `Result` runner。
 
 | 原语 | 运行时 |
 | --- | --- |
-| `threadSpawn` / `join` | `Domain.spawn` / `Domain.join`（join self 先检查 `Domain.get_id`） |
+| `threadSpawn` / `join` / `detach` | `Domain.spawn` / `Domain.join`（join self 先检查 `Domain.get_id`）/ detach 丢弃句柄（no-op） |
 | `threadYield` / `Id` / `Parallelism` | `Unix.sleepf 0.0` / `Domain.self ()` / `Domain.recommended_domain_count ()` |
 | `mutex*` | `Mutex.create` / `lock` / `try_lock` / `unlock` |
 | `condvar*` | `Condition.create` / `wait` / `signal` / `broadcast` |

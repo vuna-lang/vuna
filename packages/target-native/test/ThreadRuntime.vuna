@@ -1,6 +1,6 @@
 -- 多线程运行时符号表 ↔ `Ir.Runtime` 契约（线程原语全部隐藏，源码只经 `Base.Thread`）：
---   * 19 个隐藏原语都在契约里；调度子集（spawn / join / yield / id / parallelism）在
---     wasm 上按单线程顺序退化，其余同步原语 wasm 拒绝；
+--   * 20 个隐藏原语都在契约里；调度子集（spawn / join / detach / yield / id / parallelism）
+--     在 wasm 上按单线程顺序退化，其余同步原语 wasm 拒绝；
 --   * native 的标签与值形态 arity 与预期一致（arity 错会让 `IrRt` 值调用静默错配寄存器）。
 import Base
 import Base.Effect.Core
@@ -29,12 +29,12 @@ problems : List String
 problems = append (concatMap expectationProblems expectations) gatingProblems
 
 -- 宿主 scratch 只在可达代码用得到时映射：`init_tcb` 不动标志，`init_tcb_scratch`
--- 置位，`thread_spawn` 读它，`thread_join` 按线程对象里的指针判空跳过 munmap。
+-- 置位，`thread_spawn` 读它。死线程的栈与 scratch 归缓存，join / detach 都压回缓存。
 gatingProblems : List String
 gatingProblems =
   append
     (checkFunc "init_tcb keeps scratch unmapped" "rt_init_tcb" (\f => not (hasFlagWrite f)))
-    (append (checkFunc "init_tcb_scratch sets flag" "rt_init_tcb_scratch" hasFlagWrite) (append (checkFunc "thread_spawn reads flag" "rt_thread_spawn" hasFlagRead) (append (checkFunc "thread_join skips unmapped scratch" "rt_thread_join" hasJoinSkip) (checkFunc "block_end guard is per-thread" "rt_block_end_if_parallel" hasBlockEndStateGuard))))
+    (append (checkFunc "init_tcb_scratch sets flag" "rt_init_tcb_scratch" hasFlagWrite) (append (checkFunc "thread_spawn reads flag" "rt_thread_spawn" hasFlagRead) (append (checkFunc "thread_spawn pops dead stacks" "rt_thread_spawn" (hasCall "rt_dead_stack_pop")) (append (checkFunc "thread_join waits on TCB" "rt_thread_join" (hasCall "rt_thread_wait_dead")) (append (checkFunc "thread_join publishes dead stacks" "rt_thread_join" (hasCall "rt_dead_stack_push")) (append (checkFunc "thread_detach publishes dead stacks" "rt_thread_detach" (hasCall "rt_dead_stack_push")) (append (checkFunc "thread_wait_dead reads target TCB state" "rt_thread_wait_dead" readsTcbState) (checkFunc "block_end guard is per-thread" "rt_block_end_if_parallel" hasBlockEndStateGuard))))))))
 
 checkFunc : String -> String -> (NativeFunc -> Bool) -> List String
 checkFunc label fnLabel p =
@@ -64,12 +64,20 @@ isFlagRead : Instr -> Bool
 isFlagRead (IMov (OpReg Rax) (OpRip l)) = l == scratchNeededLabel
 isFlagRead _ = False
 
-hasJoinSkip : NativeFunc -> Bool
-hasJoinSkip f = hasInstr isJoinSkip f.nfBody
+hasCall : String -> NativeFunc -> Bool
+hasCall callee f = hasInstr (isCall callee) f.nfBody
 
-isJoinSkip : Instr -> Bool
-isJoinSkip (IJcc "jz" ".Lrt_tj_noscratch") = True
-isJoinSkip _ = False
+isCall : String -> Instr -> Bool
+isCall callee (ICall l) = l == callee
+isCall _ _ = False
+
+-- 目标线程的完成信号是 TCB state（而不是可能已被回收的 Thread 对象字段）。
+readsTcbState : NativeFunc -> Bool
+readsTcbState f = hasInstr isTcbDwordLoad f.nfBody
+
+isTcbDwordLoad : Instr -> Bool
+isTcbDwordLoad (IMov32 Rax (OpMem _ off)) = off == nativeTcbStateOff
+isTcbDwordLoad _ = False
 
 -- `block_end` 必须按本线程是否真的进入过 block（TCB state）收尾；不能用阻塞期间会变的
 -- `rt_thread_count`：最后一个子线程退出会让计数归零。
@@ -91,6 +99,7 @@ expectations =
   [
     ("@vuna@prim_eff_threadSpawn", 1, "rt_thread_spawn"),
     ("@vuna@prim_eff_threadJoin", 1, "rt_thread_join"),
+    ("@vuna@prim_eff_threadDetach", 1, "rt_thread_detach"),
     ("@vuna@prim_eff_threadYield", 0, "rt_thread_yield"),
     ("@vuna@prim_eff_threadId", 0, "rt_thread_id"),
     ("@vuna@prim_eff_threadParallelism", 0, "rt_thread_parallelism"),
