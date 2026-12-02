@@ -1,0 +1,57 @@
+-- | SHA-256 / 内容地址的包内测试：FIPS 180-4 标准向量，以及字符串直读版
+-- （`digestOfString`）与字节列表版（`digestOfBytes`）在同一份输入上必须得到同一摘要。
+-- `main` 正常返回即通过，失败时打印原因并以 1 退出。
+import Base
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+import Vuna.Compiler.Base.Hash as H
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case filter (\p => not (secondOf p)) results of
+    [] => pure ""
+    bad =>
+      do
+        _ <- consolePrint ("hash failed: " ++ join ", " (map firstOf bad) ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+results : List (Pair String Bool)
+results =
+  [
+    Pair "empty" (hexIs "" "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+    Pair "abc" (hexIs "abc" "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+    Pair
+      "two-block-56"
+      (hexIs "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
+    Pair
+      "two-block-64"
+      (hexIs "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno" "2ff100b36c386c65a1afc462ad53e25479bec9498ed00aa5a04de584bc25301b"),
+    Pair
+      "utf8"
+      (hexIs "中文é" "fa3341c80ce9fe2732790a3e3fdedf36e29e114ef5036273bf7a4657cc3514b9"),
+    Pair "bytes-agree" bytesAgree
+  ]
+
+-- | 单串摘要的小写十六进制是否等于期望值。
+hexIs : String -> String -> Bool
+hexIs s expected = H.digestHex (H.digestOfString s) == expected
+
+-- | 字符串直读与 `digestOfBytes (strUnpack s)` 对所有样本一致（同一组字节）。
+bytesAgree : Bool
+bytesAgree =
+  foldl
+    (\ok, s => ok && (H.digestLanes (H.digestOfString s) == H.digestLanes (H.digestOfBytes (strUnpack s))))
+    True
+    samples
+
+samples : List String
+samples =
+  [
+    "",
+    "abc",
+    "中文é",
+    "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+    "vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789"
+  ]
