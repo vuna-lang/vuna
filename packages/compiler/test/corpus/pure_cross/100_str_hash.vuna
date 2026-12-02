@@ -1,0 +1,40 @@
+-- `strHash` 的 10-bit 值锁在三端：0..17 覆盖短串与公式边界，长串与 UTF-8 覆盖整串/字节口径。
+import Base
+import Base.Class.Hashable
+import Base.Effect.Console
+import Base.Effect.Core
+
+main : Eff [ConsoleOp] Int
+main =
+  do
+    _ <- consolePrint (join "\n" (map (\s => strFromInt (hashStr s)) samples) ++ "\n")
+    pure 0
+
+samples : List String
+samples =
+  [
+    "",
+    "a",
+    "ab",
+    "abc",
+    "abcd",
+    "abcde",
+    "abcdef",
+    "abcdefg",
+    "abcdefgh",
+    "abcdefghi",
+    "abcdefghij",
+    "abcdefghijk",
+    "abcdefghijkl",
+    "abcdefghijklm",
+    "abcdefghijklmn",
+    "abcdefghijklmno",
+    "abcdefghijklmnop",
+    "abcdefghijklmnopq",
+    "Vuna.Compiler.Elab.Term.Impl",
+    "Vuna.Compiler.Driver.Dt.ElabStart.checkAllErasure",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "中文é"
+  ]

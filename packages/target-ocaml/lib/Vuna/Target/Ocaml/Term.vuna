@@ -533,9 +533,9 @@ let dt_show_string s =
   Bytes.set b !o (Char.chr 34);
   Bytes.sub_string b 0 (!o + 1)
 let dtp_strHash (s : string) =
-  let h = ref 0 in
-  String.iter (fun c -> h := ((!h * 33) + Char.code c) land 1023) s;
-  !h
+  let n = String.length s in
+  let rec go i h = if i >= n then h else go (i + 1) ((h * 33) + Char.code (String.unsafe_get s i)) in
+  (go 0 0) land 1023
 let dtp_strAt (s : string) (i : int) = if i < 0 || i >= String.length s then -1 else Char.code s.[i]
 let dtp_substring start len s =
   let n = String.length s in
