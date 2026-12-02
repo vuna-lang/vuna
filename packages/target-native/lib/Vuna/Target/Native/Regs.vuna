@@ -7,15 +7,17 @@ module Vuna.Target.Native.Regs where
 -- 栈帧，指针槽必须留在内存里；标量在寄存器里既不会被漏扫，也不会被当成根。
 --
 -- 判据与范围：
---   * 只处理**有回边**的函数（尾递归循环 / 普通循环）：同一帧跨迭代复用，槽的读写
---     都在热点上；直线函数保持原来的槽布局（避免为一次调用付 push/pop）；
---   * 只提升**循环携带**的槽（循环头 `live_in`）：迭代内定义、迭代内用完的临时值
---     留在槽里更好——提升它们只多出两次寄存器搬运，反而加长关键路径；
+--   * **有回边**的函数（尾递归循环 / 普通循环）只提升**循环携带**的槽（循环头 `live_in`）：
+--     迭代内定义、迭代内用完的临时值留在槽里更好——提升它们只多出两次寄存器搬运，
+--     反而加长关键路径；
+--   * **直线函数**按访问次数提升：来参槽直接住进自己的来参寄存器（不占 callee-saved、
+--     零帧开销），其余标量槽访问次数达到 `straightPromoteMin` 才付一次 push/pop；
 --   * 有**栈实参**（`[rbp + 正偏移]`，arity > 6）的函数也提升，正偏移按 prologue
 --     的 saveBytes 平移；
 --   * 按槽在函数体里出现的次数挑前 `maxPromoted` 个（够用即可，不追求全局最优）；
 --   * 被提升的槽在整个函数里都换成寄存器（来参落位、尾调用搬运、返回值都跟着走），
 --     所以循环边界上不需要插入拷贝。
+--   * 标量移出帧槽还顺带减少保守扫根的假根：Int 的值不再可能被当成指向堆的指针。
 --
 -- 寄存器用 `rbx` / `r12`–`r15`（callee-saved，prologue/epilogue 保存）；循环体不写
 -- `r10`/`r11` 时再把最多两个槽放进这两个 caller-saved scratch（它们不在来参寄存器里，
@@ -23,6 +25,7 @@ module Vuna.Target.Native.Regs where
 --
 -- 边界：只 import Base 与 `Native.{Abi,Live,Model,Repr}`；不改 ABI 与帧大小。
 import Base.Data.Bool as Bool
+import Base.Container.HashMap as HashMap
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -80,32 +83,47 @@ instrSlotOffs (IXmmLoad _ src) = collectMaybe [slotOffOf src]
 instrSlotOffs (IXmmStore op _) = collectMaybe [slotOffOf op]
 instrSlotOffs _ = []
 
-slotScore : List Instr -> Int -> Int
-slotScore instrs slot = length (filter (\o => o == slot) (concatMap instrSlotOffs instrs))
+-- | 槽 → 访问次数，一次遍历算好（逐候选各扫一遍 `instrs` 是 O(候选 × 指令数)，
+--   直线函数全开之后会成为 codegen 的主要开销）。
+slotScoresOf : List Instr -> HashMap Int Int
+slotScoresOf instrs =
+  foldl (\acc, off => scoreBump acc off) (HashMap.fromList []) (concatMap instrSlotOffs instrs)
+
+scoreBump : HashMap Int Int -> Int -> HashMap Int Int
+scoreBump tbl off =
+  case HashMap.lookup off tbl of
+    Just n => HashMap.insert off (n + 1) tbl
+    Nothing => HashMap.insert off 1 tbl
+
+slotScoreOf : HashMap Int Int -> Int -> Int
+slotScoreOf tbl off =
+  case HashMap.lookup off tbl of
+    Just n => n
+    Nothing => 0
 
 -- | 前 `k` 个最常出现的槽（只收访问次数 > 0 的）。
-pickTop : Int -> List Int -> List Instr -> List Int
-pickTop k candidates instrs =
+pickTop : Int -> List Int -> HashMap Int Int -> List Int
+pickTop k candidates scores =
   if k <= 0 then
     []
   else
-    case bestOf candidates instrs Nothing of
+    case bestOf candidates scores Nothing of
       Nothing => []
       Just p =>
         let
           slot = firstOf p
           score = secondOf p
-        in if score <= 0 then [] else slot :: pickTop (k - 1) (withoutInt slot candidates) instrs
+        in if score <= 0 then [] else slot :: pickTop (k - 1) (withoutInt slot candidates) scores
 
-bestOf : List Int -> List Instr -> Maybe (Int, Int) -> Maybe (Int, Int)
+bestOf : List Int -> HashMap Int Int -> Maybe (Int, Int) -> Maybe (Int, Int)
 bestOf [] _ best = best
-bestOf (s :: rest) instrs best =
+bestOf (s :: rest) scores best =
   let
-    score = slotScore instrs s
+    score = slotScoreOf scores s
   in case best of
-    Nothing => bestOf rest instrs (Just (s, score))
+    Nothing => bestOf rest scores (Just (s, score))
     Just b =>
-      if score > secondOf b then bestOf rest instrs (Just (s, score)) else bestOf rest instrs best
+      if score > secondOf b then bestOf rest scores (Just (s, score)) else bestOf rest scores best
 
 withoutInt : Int -> List Int -> List Int
 withoutInt _ [] = []
@@ -367,27 +385,55 @@ repMovInstr _ = False
 --   再写这个寄存器（call / div / syscall 由 `writesRegIn` 判为写）时才这么做。
 identityArgReps : List Int -> List Int -> List Instr -> List (Int, Reg)
 identityArgReps scalarOffs carried instrs =
+  filter (\p => memIntList (firstOf p) carried) (identityArgRepsAll scalarOffs instrs)
+
+-- | 来参槽住进它自己的来参寄存器：**不占 callee-saved、不改帧**，直线函数也零成本。
+--   函数里没有再写这个寄存器（call / div / syscall 由 `writesRegIn` 算写）才成立。
+identityArgRepsAll : List Int -> List Instr -> List (Int, Reg)
+identityArgRepsAll scalarOffs instrs =
   let
     safe = not (hasRepMov instrs)
-  in filter
-    (\p => safe && memIntList (firstOf p) carried && not (writesRegIn (secondOf p) instrs))
-    (argBindReps scalarOffs instrs)
+  in filter (\p => safe && not (writesRegIn (secondOf p) instrs)) (argBindReps scalarOffs instrs)
+
+-- | 直线函数的提升门槛：1 次写 + N 次读，达到 4 次访问才值得付 push/pop。
+straightPromoteMin : Int
+straightPromoteMin = 4
 
 export promoteLoops : List (Int, NCls) -> List Instr -> RegPlan
 promoteLoops slotCls instrs =
-  if not (frameReused False instrs) then
-    RegPlan instrs []
+  let
+    scalarOffs =
+      map (\p => nativeSlotOff (firstOf p)) (filter (\p => isScalarCls (secondOf p)) slotCls)
+  in if not (frameReused False instrs) then
+    let
+      -- 直线函数：没有回边，只按访问次数提升。来参恒等提升零帧开销；其余槽付一次
+      -- push/pop（2 次内存访问），访问次数到 `straightPromoteMin` 才划算。
+      identity = identityArgRepsAll scalarOffs instrs
+      identityOffs = map firstOf identity
+      scores = slotScoresOf instrs
+      candidates = filter (\off => not (memIntList off identityOffs) && slotScoreOf scores off >= straightPromoteMin) scalarOffs
+      top = pickTop maxPromoted candidates scores
+      rest = filterInts top candidates
+      extraRegs = take maxExtraPromoted (filter (\r => not (writesRegIn r instrs)) extraPromotableRegs)
+      extra = pickTop (length extraRegs) rest scores
+      reps = append identity (append (List.zip top promotableRegs) (List.zip extra extraRegs))
+      saved = map secondOf (List.zip top promotableRegs)
+      saveBytes = 8 * length saved + (if odd (length saved) then 8 else 0)
+      body0 = map (\i => mapValueOperands (substOperand reps) i) instrs
+      body1 = if saveBytes == 0 then body0 else shiftPositiveOffsets saveBytes body0
+      body = raxChainPass (scratchFoldPass body1)
+    in RegPlan (restoreTailJumps saved body) saved
   else
     let
       carried = loopCarriedSlots instrs
-      scalarOffs = map (\p => nativeSlotOff (firstOf p)) (filter (\p => isScalarCls (secondOf p)) slotCls)
       identity = identityArgReps scalarOffs carried instrs
       identityOffs = map firstOf identity
+      scores = slotScoresOf instrs
       candidates = filter (\off => memIntList off carried && not (memIntList off identityOffs)) scalarOffs
-      top = pickTop maxPromoted candidates instrs
+      top = pickTop maxPromoted candidates scores
       rest = filterInts top candidates
       extraRegs = take maxExtraPromoted (filter (\r => not (writesRegIn r instrs)) extraPromotableRegs)
-      extra = pickTop (length extraRegs) rest instrs
+      extra = pickTop (length extraRegs) rest scores
       reps = append identity (append (List.zip top promotableRegs) (List.zip extra extraRegs))
       saved = map secondOf (List.zip top promotableRegs)
       saveBytes = 8 * length saved + (if odd (length saved) then 8 else 0)
