@@ -146,6 +146,32 @@ seed 之后才能写这个 section。
 
 示例见 `packages/compiler/test/Typed/{Elab,Check,Compile}.vuna`。
 
+### 属性测试（`Test.Property`）
+
+`packages/test/lib/Test/Property.vuna` 提供确定性生成器与收缩器：
+
+- `Gen a`（`genRun seed size`）+ `mapGen` / `genConst` / `genIntRange` / `genBool` /
+  `genChar` / `genString` / `genList` / `genMaybe` / `genPair` / `oneOfGen`；
+- `Shrink a`（`shrinkRun`）+ `noShrink` / `shrinkInt` / `shrinkList` / `shrinkString`；
+- `mkProperty name gen shrink render`（默认 seed=1 / size=16 / runs=100），
+  `withSeed` / `withSize` / `withRuns`；
+- `runProperty`：按 `runs` 递增种子采样，首个失败点贪心收缩，返回
+  `Counterexample`（seed / size / 原值 / 收缩值 / 步数 / 轮数）；
+- `Test.Expect.forAll`（纯谓词）与 `Test.Env.forAllE` / `forAllEff`（effectful 谓词；
+  失败写 `property` 事件 + 失败断言）。
+
+现有属性用例：
+
+- `packages/compiler/test/Typed/Property.vuna`：CST `roundtripOk`、checker determinism
+  （同一 `module` 源码两次 `checkSource` 的规范诊断编码一致）；
+- `packages/toolchain/test/Typed/Property.vuna`：`format(format(x)) == format(x)`；
+- `packages/ir/test/Codec.vuna`：60 个确定性种子的 IR codec encode/decode 往返。
+  `Vuna.Ir.Model` 与 `Test.*` 同时出现在一个模块时，`Ir` 构造子字段的接口名会解析失败，
+  所以这条放在 IR 包内、用本地循环，不 import `Test.*`。
+
+property 用例属于 typed / 包内单测，用 `vuna test <pkg>` 跑；不进 PR 门禁，nightly 的
+`units` / `suite` 组覆盖。
+
 ```console
 vuna-dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
 vuna-dev suite --all --list               # 列出所有 case（id 带 owner 前缀）
@@ -468,6 +494,7 @@ vuna-dev suite --all --timings        # 最慢 10 个 case
 vuna-dev suite --all --shard 0/4      # 只跑按耗时均衡切出的第 0 片（CI 并行）
 vuna-dev suite --all --strict-skips   # 任何 skip（fail-fast / 环境需求缺失）都算失败
 vuna-dev suite --all --cache-dir DIR   # 覆盖测试对象库与构建桶根
+vuna-dev suite --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动表
 ```
 
 - `--changed REV`：`git diff --name-only REV`；`packages/` 源码、`examples/` 或 suite 执行器配置变更跑全量，
@@ -487,6 +514,21 @@ vuna-dev suite --all --cache-dir DIR   # 覆盖测试对象库与构建桶根
   缺失都算；CI 使用）。
 - `--audit`：扫描 suite 的 test 根下 `corpus/`（当前 `packages/*/test/corpus`）的 `.vuna`，未被 family case 或 steps 文件文本引用的夹具列出
   并 exit 1；`corpus/codegen` 是 metrics 固定输入，显式排除。
+
+### 重复运行与抖动（`--repeat` / `--seed`）
+
+`vuna-dev suite --repeat N --seed S` 让每个（过滤后的）case 跑 N 次：
+
+- 任一失败即整条失败；耗时取最慢一次；`jitter:` 行给出
+  `runs / min / max / spread / flips`，状态行显示 `(Nx min-maxms)`；
+- `--json` 的每个 case 增加 `runs / minMs / maxMs / flips`；next 引擎把同一信息写进
+  bundle 的 `jitter` 事件；
+- 重复第 i 次用 `seed + i*7919`；`--seed` 同时以 `VUNA_TEST_SEED` 注入子进程与 `cli:`
+  覆盖表（需要随机种子的用例读它；typed property 自身仍可用 `propertySeed`）；
+- nightly 的 `checks.vuna-jitter` 读 `test/suite/costs.baseline` 的 top 20 慢 case，
+  `--repeat 5 --seed 1` 跑一遍，把 `jitter:` 行写进 `$OUT/jitter.tsv` 与构建日志。
+
+`--repeat` 会放大墙钟，只在 nightly / 手动用；PR 门禁不跑。
 
 family discovery 对目录里每个夹具要求一个期望文件（阶段限定后缀或兼容裸后缀；目录型是
 `expected.*`）；缺期望文件或矛盾组合生成 `CBroken` case 并失败（防改名/放错目录静默
