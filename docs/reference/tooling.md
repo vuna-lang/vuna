@@ -3,7 +3,7 @@
 本文覆盖 DT 路径的**工具链**：洞目标显示、LSP server、`vuna doc`、`vuna fmt`，以及
 `vuna run` / REPL 的命令语义、诊断错误码与 CLI 退出码；开发循环见 §0，仓库协作脚本
 （`pr.sh` / `merge-queue.sh`）见 §9。命令面（命令树、
-flag 词汇、帮助与建议、退出码总表、`vuna dev` 边界）见 [cli.md](cli.md)。
+flag 词汇、帮助与建议、退出码总表、`vuna-dev` 边界）见 [cli.md](cli.md)。
 语言语义见 [language.md](language.md) / [type-system.md](type-system.md)，实现边界见
 [core.md](core.md)，模块与 TCB 边界见 [architecture.md](../architecture.md)。
 
@@ -152,7 +152,7 @@ $ vuna search --type "a -> a"
 穷尽匹配，`tcAll` / `cgAll` 由 `allValues` 推导。报错点统一用 `tcErr0/1/2`、`cgErr0/1`、
 `lexErr0`、`psErr0/1` 抛出。
 
-**完整清单**由 `vuna dev errors gen [ROOT]` 遍历上述枚举表生成到
+**完整清单**由 `vuna-dev errors gen [ROOT]` 遍历上述枚举表生成到
 `ROOT/docs/.generated/errors.md` 与同源目录 JSON `ROOT/docs/.generated/errors.json`
 （code/severity/phase/category/message/desc；默认 ROOT=`.`）。生成物 gitignored、
 **勿手改**；重跑幂等。
@@ -464,40 +464,40 @@ main =
 dedent，开引号后的首个换行由 lexer 丢弃、渲染时按需补回），文本里的 `$` 紧跟 `{` 写成
 `\$`，`${...}` 内的注释丢弃（词法不进 AST）。
 
-## 6. `vuna dev ir dump`（IR 调试）
+## 6. `vuna-dev ir dump`（IR 调试）
 
 | 命令 | 行为 |
 |---|---|
-| `vuna dev ir dump [--after raw|cps|machine|anf|anf2|ocaml|repr|repr-cps] [--only ir.<pass>]... [--out FILE] DIR` | 对包做检查 + lowering，输出确定性文本（默认 stdout）。`raw` = lowering 后；`cps` = 选择性 CPS；`machine` = handler/符号/trampoline 的机器化 lowering；`anf` / `anf2` = 对定义做 1 / 2 次 ANF（用于观察 ANF 的非幂等）；`ocaml` = OCaml 后端模型渲染后的类型声明与定义；`repr` / `repr-cps` = binder 槽与值位置的运行时 kind 分布（ptr / static / scalar / unknown，未知按来源细分；缺类型的 binder 按绑定点推断），`repr-cps` 走 native 实际输入的 CPS 之后形态。`--after native.<pass>` / `--after wasm.<pass>` 同样输出后端 pass 之后（native 16 步 / wasm 5 步）。
+| `vuna-dev ir dump [--after raw|cps|machine|anf|anf2|ocaml|repr|repr-cps] [--only ir.<pass>]... [--out FILE] DIR` | 对包做检查 + lowering，输出确定性文本（默认 stdout）。`raw` = lowering 后；`cps` = 选择性 CPS；`machine` = handler/符号/trampoline 的机器化 lowering；`anf` / `anf2` = 对定义做 1 / 2 次 ANF（用于观察 ANF 的非幂等）；`ocaml` = OCaml 后端模型渲染后的类型声明与定义；`repr` / `repr-cps` = binder 槽与值位置的运行时 kind 分布（ptr / static / scalar / unknown，未知按来源细分；缺类型的 binder 按绑定点推断），`repr-cps` 走 native 实际输入的 CPS 之后形态。`--after native.<pass>` / `--after wasm.<pass>` 同样输出后端 pass 之后（native 16 步 / wasm 5 步）。
 `--only <layer>.<pass>` 可重复：**不跳过任何 pass**，整条链照常跑，只打印点名步骤之后的文本；
 它是 dump 选择器、不是执行器（每步输入形状由前一步输出产生，「单跑某步」不在支持面，
 幂等边界见 [ir.md](ir.md)「pass 表与观测」）；与 `--after` 互斥。 |
-| `vuna dev ir decode FILE` | 把后端插件收到的 IR 载荷（`vuna-target-*` 的 `--ir` 文件）解回同一套渲染文本：用于核对「dump 看到的 IR」与「插件实际拿到的 def 集」是否一致（插件拿的是可达子集，且 CPS 之后还在插件里跑一次）。 |
+| `vuna-dev ir decode FILE` | 把后端插件收到的 IR 载荷（`vuna-target-*` 的 `--ir` 文件）解回同一套渲染文本：用于核对「dump 看到的 IR」与「插件实际拿到的 def 集」是否一致（插件拿的是可达子集，且 CPS 之后还在插件里跑一次）。 |
 
 只用于 diff / 观测，不是稳定 ABI，也不写构建产物。
 
-## 7. `vuna dev macro`（宏调用表 / source map）
+## 7. `vuna-dev macro`（宏调用表 / source map）
 
 | 命令 | 行为 |
 |---|---|
-| `vuna dev macro FILE [--json]` | 解析一个源文件，按源码顺序打印内置宏调用：`路径:行:列-行:列  name! arity=N synth-id=X`。`synth-id` 是该调用展开生成的 AST 节点共享的合成身份（`Ast.synthNodeIdBase + 调用点起点`），所以任何展开节点都能由 id 反查调用点。`--json` 输出 `{"file":..., "macros":[...]}`。 |
+| `vuna-dev macro FILE [--json]` | 解析一个源文件，按源码顺序打印内置宏调用：`路径:行:列-行:列  name! arity=N synth-id=X`。`synth-id` 是该调用展开生成的 AST 节点共享的合成身份（`Ast.synthNodeIdBase + 调用点起点`），所以任何展开节点都能由 id 反查调用点。`--json` 输出 `{"file":..., "macros":[...]}`。 |
 
 只用于调试与工具对齐，不展开、不写产物。
 
-## 8. `vuna dev obs`（可观测性工具链）
+## 8. `vuna-dev obs`（可观测性工具链）
 
 规范见 [observability.md](observability.md)（本页只说命令面）：
 
 | 命令 | 语义 |
 | --- | --- |
-| `vuna dev obs run [--level N] [--sample cpu|mem|both] [--interval US] [--out FILE] [--] <cmd...>` | 用 `env` 前置命令把 `VUNA_OBS*` 注入子进程后跑命令；退出码原样返回；打印 trace 路径 |
-| `vuna dev obs validate TRACE` | 结构校验（首行元数据、`ts` 必需、同 pid/tid 时序（嵌套 span 放行）、`dur`/`value`/`stack`/`text` 字段、`vuna.*` 词汇表、末行截断降级为 warning）；退出码 0/1/2 |
-| `vuna dev obs summarize [--json] [--baseline FILE] [--threshold PCT] TRACE...` | span 树折叠（自用/总用时、计数、采样热点）；`--json` 单行稳定；`--baseline` 超阈值退 1 |
-| `vuna dev obs convert --to cpuprofile|speedscope|folded|jsonl [--out PATH] TRACE` | 换到外部生态格式（确定性输出） |
-| `vuna dev obs render [--out FILE] TRACE` | 单文件 HTML（无外链、无时间戳、两次渲染逐字节一致） |
-| `vuna dev obs merge [--out FILE] TRACE...` | 多进程 trace 合并成一份 JSONL |
-| `vuna dev obs symbols [--out FILE] [OUTDIR]` | 从 split 产物的 `#line` 指令抽 `vuna-symbols.json`（OCaml 符号 → `.vuna` 位置） |
-| `vuna dev obs serve --cdp ADDR [--allow-slow] [TRACE...]` | CDP Profiler 子集（自带 HTTP 发现端点 + WebSocket 传输，经中立库 `vuna-http`；串行 accept，连接间空闲即退出；**离线**：`Profiler.stop` 由 TRACE 的 cpu 采样换算，非 live 采样；退出码 0/1/2） |
+| `vuna-dev obs run [--level N] [--sample cpu|mem|both] [--interval US] [--out FILE] [--] <cmd...>` | 用 `env` 前置命令把 `VUNA_OBS*` 注入子进程后跑命令；退出码原样返回；打印 trace 路径 |
+| `vuna-dev obs validate TRACE` | 结构校验（首行元数据、`ts` 必需、同 pid/tid 时序（嵌套 span 放行）、`dur`/`value`/`stack`/`text` 字段、`vuna.*` 词汇表、末行截断降级为 warning）；退出码 0/1/2 |
+| `vuna-dev obs summarize [--json] [--baseline FILE] [--threshold PCT] TRACE...` | span 树折叠（自用/总用时、计数、采样热点）；`--json` 单行稳定；`--baseline` 超阈值退 1 |
+| `vuna-dev obs convert --to cpuprofile|speedscope|folded|jsonl [--out PATH] TRACE` | 换到外部生态格式（确定性输出） |
+| `vuna-dev obs render [--out FILE] TRACE` | 单文件 HTML（无外链、无时间戳、两次渲染逐字节一致） |
+| `vuna-dev obs merge [--out FILE] TRACE...` | 多进程 trace 合并成一份 JSONL |
+| `vuna-dev obs symbols [--out FILE] [OUTDIR]` | 从 split 产物的 `#line` 指令抽 `vuna-symbols.json`（OCaml 符号 → `.vuna` 位置） |
+| `vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]` | CDP Profiler 子集（自带 HTTP 发现端点 + WebSocket 传输，经中立库 `vuna-http`；串行 accept，连接间空闲即退出；**离线**：`Profiler.stop` 由 TRACE 的 cpu 采样换算，非 live 采样；退出码 0/1/2） |
 
 ## 9. 仓库协作脚本（`pr.sh` / `merge-queue.sh`）
 

@@ -1,7 +1,7 @@
--- | `vuna dev suite`：仓库原生 suite（`test/suite.toml`）的参数面与校验。
+-- | `vuna-dev suite`：仓库原生 suite（`test/suite.toml`）的参数面与校验。
 --
 -- suite 的 family / tier / matrix 词汇是 vuna 自己的 conformance 语义，所以命令挂在
--- `vuna dev` 下；执行器在 `Vuna.Test.Run`，本模块只做参数校验与选项摊平。
+-- `vuna-dev` 下；执行器在 `Vuna.Test.Run`，本模块只做参数校验与选项摊平。
 module Vuna.Cli.Suite where
 
 import Vuna.Cli.Args
@@ -25,11 +25,11 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Types as EffTypes
 import Base.Data.String as String
 
--- | `vuna dev suite [FILE] [--all]` 的入口；省略 FILE 或 `--all` 时按
+-- | `vuna-dev suite [FILE] [--all]` 的入口；省略 FILE 或 `--all` 时按
 -- `test/suite.toml` 的 driver 清单依次跑各包 suite。
 export suiteArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List String -> Eff r Int
 suiteArgs rest =
-  case parseCmdArgsIn DevSpec.commands ["dev", "suite"] rest of
+  case parseCmdArgsIn DevSpec.commands ["suite"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case parsed.positionals of
@@ -39,7 +39,7 @@ suiteArgs rest =
             toolError "--all 不接受 FILE 参数"
           else
             suiteRun parsed path
-        _ => usageErrorForIn DevSpec.commands ["dev", "suite"]
+        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["suite"]
 
 -- | 内部：`--all`：读 driver 清单，逐个独立 suite 调用（共享 store 与预热由调用方负责）。
 suiteAll : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Eff r Int

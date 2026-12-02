@@ -21,9 +21,9 @@ exit: 0
 run: "$TMPDIR/dt-deep/prog" 2>&1
 exit: 0
 out-equals: 45299
-# 尾位置标记：`vuna dev ir dump --after machine` 是 `Ir.Tail` 之后的共享视图。
+# 尾位置标记：`vuna-dev ir dump --after machine` 是 `Ir.Tail` 之后的共享视图。
 # native / wasm 的 TCO 都消费同一份标记；这里钉住标记的形状与负例。
-run: sh -c 'd="$TMPDIR/irtail"; mkdir -p "$d/app"; printf "[package]\nname = \"irtail\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Data.Nat as Nat\nimport Base.Data.String as String\n\nloop : Nat -> Int\nloop n = case n of\n  Zero => 0\n  Succ k => loop k\n\nnontail : Nat -> Int\nnontail n = case n of\n  Zero => 0\n  Succ k => 1 + nontail k\n\napply : (Nat -> Int) -> Nat -> Int\napply f x = f x\n\nrtTail : Nat -> Int\nrtTail n = case n of\n  Zero => 0\n  Succ k => strLength (strFromInt k)\n\nmain : Int\nmain = loop (natFromInt 10) + nontail (natFromInt 10) + apply loop (natFromInt 10) + rtTail (natFromInt 10)\n" > "$d/app/Main.vuna"; "$VUNA" dev ir dump --after machine "$d" > "$TMPDIR/irtail.ir"'
+run: sh -c 'd="$TMPDIR/irtail"; mkdir -p "$d/app"; printf "[package]\nname = \"irtail\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Data.Nat as Nat\nimport Base.Data.String as String\n\nloop : Nat -> Int\nloop n = case n of\n  Zero => 0\n  Succ k => loop k\n\nnontail : Nat -> Int\nnontail n = case n of\n  Zero => 0\n  Succ k => 1 + nontail k\n\napply : (Nat -> Int) -> Nat -> Int\napply f x = f x\n\nrtTail : Nat -> Int\nrtTail n = case n of\n  Zero => 0\n  Succ k => strLength (strFromInt k)\n\nmain : Int\nmain = loop (natFromInt 10) + nontail (natFromInt 10) + apply loop (natFromInt 10) + rtTail (natFromInt 10)\n" > "$d/app/Main.vuna"; "$VUNA_DEV" ir dump --after machine "$d" > "$TMPDIR/irtail.ir"'
 exit: 0
 run: sh -c 'grep "def loop/1" "$TMPDIR/irtail.ir" | grep -q "(tail (app"'
 exit: 0
@@ -33,35 +33,35 @@ run: sh -c 'grep "def apply/2" "$TMPDIR/irtail.ir" | grep -q "(tail (app"'
 exit: 0
 run: sh -c 'grep "def rtTail/1" "$TMPDIR/irtail.ir" | grep -q "(tail (rtapp strLength"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --after machine "$TMPDIR/irtail" > "$TMPDIR/irtail2.ir"; cmp "$TMPDIR/irtail.ir" "$TMPDIR/irtail2.ir"'
+run: sh -c '"$VUNA_DEV" ir dump --after machine "$TMPDIR/irtail" > "$TMPDIR/irtail2.ir"; cmp "$TMPDIR/irtail.ir" "$TMPDIR/irtail2.ir"'
 
 # 机器链中间步骤：`ir.tail.annotate` 与 `machine` 是同一整链输出；中间步骤可见且更早。
-run: sh -c '"$VUNA" dev ir dump --after ir.tail.annotate "$TMPDIR/irtail" > "$TMPDIR/irtail-pass.ir"; cmp "$TMPDIR/irtail.ir" "$TMPDIR/irtail-pass.ir"'
+run: sh -c '"$VUNA_DEV" ir dump --after ir.tail.annotate "$TMPDIR/irtail" > "$TMPDIR/irtail-pass.ir"; cmp "$TMPDIR/irtail.ir" "$TMPDIR/irtail-pass.ir"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --after ir.machine.handlers "$TMPDIR/irtail" > "$TMPDIR/irtail-mid.ir"; test -s "$TMPDIR/irtail-mid.ir"; ! cmp -s "$TMPDIR/irtail.ir" "$TMPDIR/irtail-mid.ir"'
+run: sh -c '"$VUNA_DEV" ir dump --after ir.machine.handlers "$TMPDIR/irtail" > "$TMPDIR/irtail-mid.ir"; test -s "$TMPDIR/irtail-mid.ir"; ! cmp -s "$TMPDIR/irtail.ir" "$TMPDIR/irtail-mid.ir"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --after ir.no.such.pass "$TMPDIR/irtail" 2>&1 | grep -q "unknown pass"'
+run: sh -c '"$VUNA_DEV" ir dump --after ir.no.such.pass "$TMPDIR/irtail" 2>&1 | grep -q "unknown pass"'
 # Eff 的 CPS 形态：`Eff` 就是 thunk，`case e of MkEff f` 规范化成 `let f = e`。
 # 三端 codegen 都吃这个形态；留着 `IrCase` 会让 native / wasm 对闭包做 tag 分派。
-run: sh -c 'd="$TMPDIR/effcase"; mkdir -p "$d/app"; printf "[package]\nname = \"effcase\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "import Base.Effect.Core as Eff" "" "main : Eff [] Int" "main = do" "  x <- pure 1" "  pure (x + 1)" > "$d/app/Main.vuna"; "$VUNA" dev ir dump --after cps "$d" > "$TMPDIR/effcase.ir"'
+run: sh -c 'd="$TMPDIR/effcase"; mkdir -p "$d/app"; printf "[package]\nname = \"effcase\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "import Base.Effect.Core as Eff" "" "main : Eff [] Int" "main = do" "  x <- pure 1" "  pure (x + 1)" > "$d/app/Main.vuna"; "$VUNA_DEV" ir dump --after cps "$d" > "$TMPDIR/effcase.ir"'
 exit: 0
 run: sh -c '! grep -q "(case .*MkEff" "$TMPDIR/effcase.ir"'
 exit: 0
 
 # `--only`：整条机器链照常跑，只打印点名 pass；可重复，未知名字显式报错。
-run: sh -c '"$VUNA" dev ir dump --only ir.cps "$TMPDIR/irtail" > "$TMPDIR/irtail-only.ir"; grep -q "^== ir.cps ==" "$TMPDIR/irtail-only.ir"; ! grep -q "^== ir.tail.annotate ==" "$TMPDIR/irtail-only.ir"'
+run: sh -c '"$VUNA_DEV" ir dump --only ir.cps "$TMPDIR/irtail" > "$TMPDIR/irtail-only.ir"; grep -q "^== ir.cps ==" "$TMPDIR/irtail-only.ir"; ! grep -q "^== ir.tail.annotate ==" "$TMPDIR/irtail-only.ir"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --only ir.cps --only ir.tail.annotate "$TMPDIR/irtail" > "$TMPDIR/irtail-only2.ir"; grep -q "^== ir.cps ==" "$TMPDIR/irtail-only2.ir"; grep -q "^== ir.tail.annotate ==" "$TMPDIR/irtail-only2.ir"'
+run: sh -c '"$VUNA_DEV" ir dump --only ir.cps --only ir.tail.annotate "$TMPDIR/irtail" > "$TMPDIR/irtail-only2.ir"; grep -q "^== ir.cps ==" "$TMPDIR/irtail-only2.ir"; grep -q "^== ir.tail.annotate ==" "$TMPDIR/irtail-only2.ir"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --only ir.no.such.pass "$TMPDIR/irtail" 2>&1 | grep -q "unknown pass"'
+run: sh -c '"$VUNA_DEV" ir dump --only ir.no.such.pass "$TMPDIR/irtail" 2>&1 | grep -q "unknown pass"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --after machine --only ir.cps "$TMPDIR/irtail" > /dev/null 2>&1; test $? -eq 2'
+run: sh -c '"$VUNA_DEV" ir dump --after machine --only ir.cps "$TMPDIR/irtail" > /dev/null 2>&1; test $? -eq 2'
 exit: 0
 
 # do 链的字典投影内联：`Monad.>>=` / `Applicative.pure` 在 lowering 里是
 # `TApp (TGlobal p) dict …`，已知字典的投影直接展开到 call site（#187 第一步），
 # 这样 Eff 的 bind/pure 才是后端看得见的语法树。
-run: sh -c 'd="$TMPDIR/effdict"; mkdir -p "$d/app"; printf "[package]\nname = \"effdict\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "import Base.Effect.Core as Eff" "" "twice : Eff [] Int" "twice = do" "  x <- pure 1" "  y <- pure (x + 1)" "  pure (y + 1)" "" "main : Int" "main = runPure twice" > "$d/app/Main.vuna"; "$VUNA" dev ir dump "$d" > "$TMPDIR/effdict.ir"'
+run: sh -c 'd="$TMPDIR/effdict"; mkdir -p "$d/app"; printf "[package]\nname = \"effdict\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "import Base.Effect.Core as Eff" "" "twice : Eff [] Int" "twice = do" "  x <- pure 1" "  y <- pure (x + 1)" "  pure (y + 1)" "" "main : Int" "main = runPure twice" > "$d/app/Main.vuna"; "$VUNA_DEV" ir dump "$d" > "$TMPDIR/effdict.ir"'
 exit: 0
 run: sh -c '! grep "def twice" "$TMPDIR/effdict.ir" | grep -q "g:Base.Class.Monad.>>="'
 exit: 0
@@ -69,11 +69,11 @@ run: sh -c '! grep "def twice" "$TMPDIR/effdict.ir" | grep -q "g:Base.Class.Appl
 exit: 0
 
 # native / wasm 的中间 pass：与 IR 共用 `--after <layer>.<pass>`，未知名字显式报错。
-run: sh -c '"$VUNA" dev ir dump --after native.cps "$TMPDIR/irtail" > "$TMPDIR/native-cps.ir"; test -s "$TMPDIR/native-cps.ir"; ! cmp -s "$TMPDIR/irtail.ir" "$TMPDIR/native-cps.ir"'
+run: sh -c '"$VUNA_DEV" ir dump --after native.cps "$TMPDIR/irtail" > "$TMPDIR/native-cps.ir"; test -s "$TMPDIR/native-cps.ir"; ! cmp -s "$TMPDIR/irtail.ir" "$TMPDIR/native-cps.ir"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --after wasm.anf "$TMPDIR/irtail" > "$TMPDIR/wasm-anf.ir"; test -s "$TMPDIR/wasm-anf.ir"'
+run: sh -c '"$VUNA_DEV" ir dump --after wasm.anf "$TMPDIR/irtail" > "$TMPDIR/wasm-anf.ir"; test -s "$TMPDIR/wasm-anf.ir"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --after native.no.such.pass "$TMPDIR/irtail" 2>&1 | grep -q "unknown pass"'
+run: sh -c '"$VUNA_DEV" ir dump --after native.no.such.pass "$TMPDIR/irtail" 2>&1 | grep -q "unknown pass"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --only native.cps --only wasm.host-rewrite "$TMPDIR/irtail" > "$TMPDIR/mixed-only.ir"; grep -q "^== native.cps ==" "$TMPDIR/mixed-only.ir"; grep -q "^== wasm.host-rewrite ==" "$TMPDIR/mixed-only.ir"'
+run: sh -c '"$VUNA_DEV" ir dump --only native.cps --only wasm.host-rewrite "$TMPDIR/irtail" > "$TMPDIR/mixed-only.ir"; grep -q "^== native.cps ==" "$TMPDIR/mixed-only.ir"; grep -q "^== wasm.host-rewrite ==" "$TMPDIR/mixed-only.ir"'
 exit: 0

@@ -1,4 +1,4 @@
-# vuna-dev：仓库专用的开发/维护插件（`vuna dev …`），默认不随产品安装。
+# vuna-dev：仓库专用的开发/维护插件（`vuna-dev …`），默认不随产品安装。
 [package]
 name = "vuna-dev"
 

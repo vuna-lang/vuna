@@ -148,9 +148,9 @@ logTrace : String -> String -> Int          -- 级别 4
 | 通道 | 开关 | 形态 | 消费方 |
 | --- | --- | --- | --- |
 | 文本日志（本页） | `VUNA_LOG*` | 行文本 / JSONL（`ts`/`pid`/`level`/`scope`/`text`） | 人、`grep`、日志收集器 |
-| 结构化观测（[observability.md](observability.md)） | `VUNA_OBS=0..3` | Chrome Trace Event JSONL（span / counter / mark / sample） | `vuna dev obs summarize/convert/render/serve`、Chrome / Perfetto |
+| 结构化观测（[observability.md](observability.md)） | `VUNA_OBS=0..3` | Chrome Trace Event JSONL（span / counter / mark / sample） | `vuna-dev obs summarize/convert/render/serve`、Chrome / Perfetto |
 
-- `vuna dev obs` **不解析**日志文件：没有 span、没有 `args`、没有事件名；要把日志与时间轴
+- `vuna-dev obs` **不解析**日志文件：没有 span、没有 `args`、没有事件名；要把日志与时间轴
   对齐，用日志行的 epoch 微秒自己比对。
 - `mark!` 仍是结构化事件（`@vuna@obs@mark`，`ph:"i"`，`VUNA_OBS >= 1` 才写 trace），
   它不是文本日志；实参在关闭时仍会求值，需要时用 `Obs.obsOn 0` 自行判（模块 `Obs` 在

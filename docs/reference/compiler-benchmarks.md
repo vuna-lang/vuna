@@ -76,7 +76,7 @@ PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行�
   `inlineText`。用 `_scratch/lookup-probe`（OCaml 后端，每项 10M–50M 次，`clockNow` 计时，
   5 轮取中位）量：遍历基线 0.5 ns/op；`irInlineArity` **39 ns**、`irRtSymOfText`（214 臂）
   30 ns、同构构造子分派 2 ns、`HashMap<String,Int>`（52 键）25 ns、`HashMap<Int,Int>`
-  （1024 密集键）12 ns、`HashMap<String,Int>`（4096 键）59 ns。调用量：`vuna dev ir dump
+  （1024 密集键）12 ns、`HashMap<String,Int>`（4096 键）59 ns。调用量：`vuna-dev ir dump
   packages/compiler` 的 IR 有 36,250 个应用 / 8,912 个 `rtapp`；`flattenIntrinsicAppIn` /
   `inlineArityMatchesIn` 对每个全局头应用各查 1–2 次，加 `Validate` 每个 `rtapp` 一次，
   整包构建约 6–9×10⁴ 次 × 39 ns ≈ **2–3.5 ms**，对 `build-all` 8.7 s（wall）是 ≤0.04%；

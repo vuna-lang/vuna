@@ -44,7 +44,7 @@ toolRemovedFlagHint flag =
   if flag == dashFlag "with-comments" then
     Just "doc renders doc comments by default; drop the flag"
   else if flag == dashFlag "suite" then
-    Just "run `vuna dev suite [FILE]` instead"
+    Just "run `vuna-dev suite [FILE]` instead"
   else if flag == dashFlag "listen" then
     Just "run `vuna repl serve --listen ADDR` instead"
   else if flag == dashFlag "client" then

@@ -46,7 +46,7 @@ nix run .#vuna -- check examples/multi         # 包级类型检查
 nix run .#vuna -- test examples/multi          # 纯 String/Int/Bool 走核心求值；main : Eff [] ... 走 compile+运行
 
 # 测试 / 格式化 / 文档
-nix run .#vuna-run-tests                            # 原生 suite（vuna dev suite --all）
+nix run .#vuna-run-tests                            # 原生 suite（vuna-dev suite --all）
 nix run .#vuna-run-tests -- --list                  # 列出章节/case（--only <章节>/--filter PAT）
 nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 testing-checks.md）
 nix run .#vuna -- fmt --check examples/multi   # 格式化检查（也可逐个给文件/目录）
@@ -190,7 +190,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/floats.md](docs/reference/floats.md) | `Float` 原语、字面量转换 class（FromString/FromInt/FromFloat）、`deriving`、Prelude/产物影响与核心求值限制 |
 | [docs/reference/conversions.md](docs/reference/conversions.md) | 显式转换 class（Convert / ConvertMaybe）、base 的 Nat/Fin 实例、进入 Fin 的边界 |
 | [docs/reference/primitives.md](docs/reference/primitives.md) | 内建/原语唯一声明面、Int/String 语义、宿主层原语与推荐的 `Base.Effect.Core.*` handler 用法 |
-| [docs/reference/cli.md](docs/reference/cli.md) | CLI 命令树、flag 词汇、帮助与建议、退出码、产品面与 `vuna dev` 的边界 |
+| [docs/reference/cli.md](docs/reference/cli.md) | CLI 命令树、flag 词汇、帮助与建议、退出码、产品面与 `vuna-dev` 的边界 |
 | [docs/reference/packages.md](docs/reference/packages.md) | `vuna.toml` 包格式（含依赖声明）、workspace / 依赖 DAG、工具链命令一览 |
 | [docs/reference/http.md](docs/reference/http.md) | 中立库 `vuna-http`：HTTP/1.1 消息模型、严格解析规则（走私防御/上限）、渲染与 duplex 传输接缝 |
 | [docs/reference/web.md](docs/reference/web.md) | 生态层 `vuna-web`：HTML 视图（默认转义/void/属性过滤）、路由（静态段 + `:param`、405 的 `Allow`、HEAD）、串行服务驱动与并发限制 |
@@ -198,7 +198,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/core.md](docs/reference/core.md) | Core TT / NbE / 合一 / 精化器 / 擦除 / codegen 护栏的实现参考 |
 | [docs/reference/api-docs.md](docs/reference/api-docs.md) | API 文档：docstring、单文件 HTML、`vuna search` / 类型检索 |
 | [docs/reference/logging.md](docs/reference/logging.md) | 文本日志（语言层，任何 vuna 应用可用）：`log! "level" msg` 宏与编译期级别校验、scope = 模块名、`VUNA_LOG` 阈值 / `VUNA_LOG_SCOPE` 过滤 / `VUNA_LOG_FORMAT=text\|jsonl` / `VUNA_LOG_FILE`、关闭路径成本、`Base.Data.Log` 库层、与结构化观测的分工 |
-| [docs/reference/observability.md](docs/reference/observability.md) | 可观测性（生态包 `vuna-obs`，运行时契约在语言层）：事件模型（Chrome Trace Event JSONL `vuna-obs 1`）、`VUNA_OBS=0..3` 分级与关闭快速路径、`Obs` 模块与 `mark!` 宏、生成运行时（span/计数/CPU 采样/分配栈）、`#line` → DWARF、`vuna dev obs run/summarize/validate/convert/render/merge/symbols`、成本纪律与门禁 |
+| [docs/reference/observability.md](docs/reference/observability.md) | 可观测性（生态包 `vuna-obs`，运行时契约在语言层）：事件模型（Chrome Trace Event JSONL `vuna-obs 1`）、`VUNA_OBS=0..3` 分级与关闭快速路径、`Obs` 模块与 `mark!` 宏、生成运行时（span/计数/CPU 采样/分配栈）、`#line` → DWARF、`vuna-dev obs run/summarize/validate/convert/render/merge/symbols`、成本纪律与门禁 |
 | [docs/reference/tooling.md](docs/reference/tooling.md) | 工具链：`vuna goal`、LSP（含 codeAction quick fix）、`vuna doc`（单文件 HTML）、`vuna run` / REPL 调试命令、**REPL server / client（`repl serve --listen` / `repl client --addr`，JSON-RPC over socket）**、错误码体系与代表性错误索引 |
 | [docs/reference/debugging.md](docs/reference/debugging.md) | 调试：诊断源码片段、运行时错误报告（`vuna: runtime error` + 定义级帧 + exit 2）、语言级调试构造（`log!`/`dbgShow`/`assert`/`todo`）、`vuna run` / `test --verbose` / REPL `:type` |
 | [docs/reference/diagnostics.md](docs/reference/diagnostics.md) | 诊断系统：结构化 `Diagnostic`/`Check` 通道、错误码域、short/human/JSON 渲染、LSP 映射 |
@@ -212,7 +212,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/bootstrap.md](docs/reference/bootstrap.md) | 种子策略、rotation 流程、fixed point、TCB 边界 |
 | [docs/reference/performance.md](docs/reference/performance.md) | 性能工程：怎么量（`log!` / `VUNA_OBS` 探针设施与纪律）、当前读数（冷 / 热 / 产物规模）、增长率与阶段构成 |
 | [docs/reference/performance-hotspots.md](docs/reference/performance-hotspots.md) | 性能热点：查找表（`HashMap` 与 `Ec` 索引）、冷 `check` / `build` 各阶段仍存在的开销与已否决的优化 |
-| [docs/reference/testing.md](docs/reference/testing.md) | 测试体系：`vuna dev suite`、corpus 分类、包上下文夹具 |
+| [docs/reference/testing.md](docs/reference/testing.md) | 测试体系：`vuna-dev suite`、corpus 分类、包上下文夹具 |
 | [docs/reference/testing-checks.md](docs/reference/testing-checks.md) | 测试门禁与基准：`nix flake check` 的 checks 清单、后端自举 conformance、Nix 命令与本地开发、手动性能基准 |
 | [docs/reference/github-workflow.md](docs/reference/github-workflow.md) | issue / PR 协作：状态机、标签、backlog 精炼、type + area 门禁计划、合并队列与故障处理 |
 | [docs/reference/test-architecture.md](docs/reference/test-architecture.md) | 测试体系设计：共享对象库、store-isolated、verdict 对象、tier 与预算 |

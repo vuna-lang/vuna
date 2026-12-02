@@ -48,7 +48,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
   Obs（+子模块 Types/Read/Validate/Summarize/Run；可观测性工具链，见
   [reference/observability.md](reference/observability.md)）、
   Repl/Run/Doc（+子模块）/Search（+子模块）/Sig/Lsp/Json/TestRunner/Files；开发/维护命令（suite / obs /
-  错误码文档 / IR dump）在独立插件 `packages/dev`（二进制 `vuna-dev`，`vuna dev …`）。
+  错误码文档 / IR dump）在独立插件 `packages/dev`（二进制 `vuna-dev`，`vuna-dev …`）。
 依赖图：vuna → vuna-compiler → {vuna-ir, vuna-compiler-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
   vuna-target-native / vuna-target-wasm 只依赖 base + compiler-base + ir，由编译器按 `--target` 起进程。
 中立库 vuna-http（模块根 packages/http/lib/）：Http.{Header,Request,Response,Parse,Render}，
@@ -324,7 +324,7 @@ stage1 == stage2；seed 只含 compiler 包入口闭包。
 | `packages/base/` 的效应 monad / 调试构造（`log!`/`dbgShow`/`assert`） | 第 27 段 + `dt` / `dt_base` / `dt_err` 夹具 + `vuna check .`（见 [effects.md](reference/effects.md)、[debugging.md](reference/debugging.md)） |
 | `packages/compiler/`（语法 / 类型 / 精化 / 擦除） | 全量测试 + `flake check`（至少 seed-selfhost） |
 | codegen 运行时 / main 钩子 / 位置表 | 第 6、13、38 段 + 第 45–46 段 + seed rotation（[debugging.md](reference/debugging.md)） |
-| 观测（`Target.Ocaml.Term.dtObsRuntime` / `#line` 注入 / `Vuna.Compiler.Base.Obs` / `vuna-obs` / `vuna dev obs`） | 第 107 段 + `checks.vuna-obs-schema` / `vuna-obs-dwarf` / `vuna-obs-overhead` + `vuna check .`（[observability.md](reference/observability.md)） |
+| 观测（`Target.Ocaml.Term.dtObsRuntime` / `#line` 注入 / `Vuna.Compiler.Base.Obs` / `vuna-obs` / `vuna-dev obs`） | 第 107 段 + `checks.vuna-obs-schema` / `vuna-obs-dwarf` / `vuna-obs-overhead` + `vuna check .`（[observability.md](reference/observability.md)） |
 | 多线程原语（`Base.Thread` / OCaml `Domain` / native `clone`+futex） | `--only compiler/effect_native`（`90_eff_threads`）+ `steps_native/105d_native_gc`（9ab）+ `vuna test packages/base` + `vuna check .` |
 | 文本日志（`Base.Data.Log` / `log!` / `Target.Ocaml.Term.dtLogRuntime` / `VUNA_LOG*`） | 第 107 段的 `log!`/`mark!` 断言 + `vuna check .`（[logging.md](reference/logging.md)） |
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | 第 40、42、47–49 段 + `corpus/lsp/smoke.sh` + `vuna check .` |

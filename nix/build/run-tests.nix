@@ -1,6 +1,6 @@
 # vuna 原生测试 runner：`nix run .#vuna-run-tests`。
 #
-# 没有 shell 编排层：`vuna dev suite --all` 按 test/suite.toml 的 driver 清单逐个调用
+# 没有 shell 编排层：`vuna-dev suite --all` 按 test/suite.toml 的 driver 清单逐个调用
 # 各包独立 suite，共享同一个 VUNA_PKG_STATE。编译器固定为同一个 Nix 构建产物（stage 1），
 # 种子通过 VUNA_SEED 注入；case 的并行度由 runner 的 `--jobs auto` 探测全部可用核。
 #
@@ -13,6 +13,7 @@
   vunaExecPath,
   vuna-ocaml-seed,
   vuna-web-cli,
+  vuna-dev,
 }:
 let
   inherit (pkgs) lib;
@@ -31,6 +32,7 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNA_BASE="$repo/packages/base"
   export VUNA_OBS_PKG="$repo/packages/obs"
   export VUNA="${vuna-cli}/bin/vuna"
+  export VUNA_DEV="${vuna-dev}/bin/vuna-dev"
   export VUNA_SEED="${vuna-ocaml-seed}/bin/vuna-seed"
   export VUNA_WEB_CLI="${vuna-web-cli}/bin/vuna-web-cli"
   export VUNA_WASM_RUNNER="''${VUNA_WASM_RUNNER:-$repo/wasm-host/run.mjs}"
@@ -43,7 +45,7 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   cd "$repo"
   # `--all` 读 test/suite.toml 的 driver 清单；清单只维护这一份。
   failed=0
-  "${vuna-cli}/bin/vuna" dev suite --all "$@" || failed=1
+  "${vuna-dev}/bin/vuna-dev" suite --all "$@" || failed=1
   # 包内单测（顶层 test/*.vuna）。
   for pkg in "$repo"/packages/*; do
     [ -d "$pkg/test" ] || continue
@@ -55,6 +57,6 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
 ''
 // {
   meta = {
-    description = "vuna 原生测试（vuna dev suite，原生 case 级并行）";
+    description = "vuna 原生测试（vuna-dev suite，原生 case 级并行）";
   };
 }

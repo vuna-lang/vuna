@@ -11,7 +11,7 @@
 worker 与 case 共享；只有断言缓存布局 / GC / 冷命中的用例显式隔离。
 
 suite 按包拆成独立文件（`packages/<owner>/test/suite.toml`），`test/suite.toml` 只是 driver
-清单：`vuna dev suite --all` 逐份调用。**分批调用不改变 store 语义**——调用方（`vuna-run-tests`
+清单：`vuna-dev suite --all` 逐份调用。**分批调用不改变 store 语义**——调用方（`vuna-run-tests`
 / CI check）预热一次并导出同一个 `VUNA_PKG_STATE`，各 suite 只做本包的发现与调度；每个 suite
 自己的 `min_cases` 兜住「整族消失」，driver 清单兜住「整个 suite 没被调用」。
 
