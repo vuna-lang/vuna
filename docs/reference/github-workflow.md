@@ -240,6 +240,8 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
 - `build` 是工具链的唯一构建者：`nix build .#prewarm` 建一次并推缓存；`ci.yml` 与
   `gates.yml` 的其余 job 都 `needs: build`，从 substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`build` 仍会建一次，各 job 按 `prewarm: true` 兜底。
+- 本地（维护者）：`nix/tools/pr.sh open` 在 push 前检查 `.#prewarm`，缺则本地构建并推缓存；
+  手动更新分支用 `nix/tools/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
 - **`checks.*` 不进缓存**：`nix/checks/default.nix` 与两个重检查派生保持
