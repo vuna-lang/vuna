@@ -408,7 +408,7 @@ generateDtSplitProgram modules entryDecls prog printResult roots contextDir extr
             meta = splitMetaOf modules entryDecls
             _ = log! "info" "cg-splitmeta-done"
             -- 位置表：Lowering 已算好本程序的运行时定义行；增量路径复用模块的额外行在这里合并
-            -- （`extraDefLocs` 来自接口的 `miDefLocs`，落盘前统一排序，全量/增量一致）。
+            -- （`extraDefLocs` 来自接口的 `msDefLocs`，落盘前统一排序，全量/增量一致）。
             locRows = append shared.irSharedDefLocs extraDefLocs
             _ = log! "info" "cg-deflocs-done"
           in splitProgramFiles

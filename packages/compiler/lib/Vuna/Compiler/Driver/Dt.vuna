@@ -396,7 +396,7 @@ missingDepModules pkg (m :: rest) ifaceNames =
   else
     missingDepModules pkg rest ifaceNames
 
-export dtCheckSourceWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleIface -> Eff r (Check (List Diagnostic))
+export dtCheckSourceWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (List Diagnostic))
 dtCheckSourceWithIfaces ctx label source ifaces =
   let
     _ = log! "debug" "iface-source=check modules=${length ifaces}"
@@ -408,7 +408,7 @@ dtCheckSourceWithIfaces ctx label source ifaces =
         case filterProjectToImports (contextPackageName ctx) project of
           (filtered, mods) =>
             let
-              missing = missingDepModules (contextPackageName ctx) mods (map miNameOf ifaces)
+              missing = missingDepModules (contextPackageName ctx) mods (map msNameOf ifaces)
               _ = if length missing > 0 then log! "debug" "iface-fallback=check missing=${join "," missing}" else 0
             in if length missing == 0 then
               pure (
@@ -426,12 +426,12 @@ dtCheckSourceWithIfaces ctx label source ifaces =
               dtCheckSource ctx label source
 
 -- `ifaces` 既是加载期的预置模块表，也是缓存 key 与 record / 终止性上下文的来源。
-replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ModuleIface -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
+replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ModuleState -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
 replCheckPartsAux start pkgName deps parts ifaces cache =
   let
     modules = moduleTopoOrder (secondOf parts)
     oursOnly = filter (\m => modulePackageOf m == pkgName) modules
-    termRecords = concatMap miRecordsOf ifaces
+    termRecords = concatMap msRecordsOf ifaces
     ownDecls = concatMap moduleDeclsOf oursOnly
     -- 依赖模块由 iface start 注入（records / prepared 只服务 record 与终止性上下文）；
     -- 同包模块按 dtProjectDecls 的顺序（依赖在前）与入口声明一起精化。
@@ -442,7 +442,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
     prepared =
       case cachedDecls of
         Just c => OkC c.auxCacheDecls
-        Nothing => OkC (concatMap miPreparedOf ifaces)
+        Nothing => OkC (concatMap msPreparedOf ifaces)
   in Vuna.Compiler.Base.Common.bind prepared (
       \preparedAux =>
         Vuna.Compiler.Base.Common.bind (splitReplExpr sourceDecls) (
@@ -459,7 +459,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
           )
     )
 
-replProgramWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> Eff r (Check (DtProgram, Expr))
+replProgramWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (DtProgram, Expr))
 replProgramWithIfaces ctx program exprSource ifaces =
   do
     r <- replProgramWithIfacesAux ctx program exprSource ifaces Nothing
@@ -470,7 +470,7 @@ replProgramWithIfaces ctx program exprSource ifaces =
       )
 
 -- 会话入口带 termAux 预处理缓存（同一条加载/精化路径，缓存只是省的固定开销）。
-replProgramWithIfacesAux : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> Maybe AuxCache -> Eff r (Check ((DtProgram, Expr), Maybe AuxCache))
+replProgramWithIfacesAux : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check ((DtProgram, Expr), Maybe AuxCache))
 replProgramWithIfacesAux ctx program exprSource ifaces cache =
   let
     _ = log! "debug" "iface-source=repl modules=${length ifaces}"
@@ -483,7 +483,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
         case filterProjectToImports (contextPackageName ctx) project of
           (filtered, mods) =>
             let
-              missing = missingDepModules (contextPackageName ctx) mods (map miNameOf ifaces)
+              missing = missingDepModules (contextPackageName ctx) mods (map msNameOf ifaces)
               _ = if length missing > 0 then log! "debug" "iface-fallback=repl missing=${join "," missing}" else 0
             in if length missing == 0 then
               pure (
@@ -507,7 +507,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
                   )
 
 -- REPL 会话入口：复用 termAux 预处理缓存，返回更新后的缓存。
-export dtEvalExprInfoWithAuxCache : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> Maybe AuxCache -> Eff r (Check ((String, String), Maybe AuxCache))
+export dtEvalExprInfoWithAuxCache : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check ((String, String), Maybe AuxCache))
 dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
   do
     pR <- replProgramWithIfacesAux ctx program exprSource ifaces cache
@@ -520,7 +520,7 @@ dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
               OkC info => OkC (info, secondOf p)
       )
 
-export dtEvalExprWithAuxCache : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> Maybe AuxCache -> Eff r (Check (String, Maybe AuxCache))
+export dtEvalExprWithAuxCache : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check (String, Maybe AuxCache))
 dtEvalExprWithAuxCache ctx program exprSource ifaces cache =
   do
     pR <- replProgramWithIfacesAux ctx program exprSource ifaces cache
@@ -533,7 +533,7 @@ dtEvalExprWithAuxCache ctx program exprSource ifaces cache =
               OkC out => OkC (out, secondOf p)
       )
 
-export dtEvalExprInfoWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> Eff r (Check (String, String))
+export dtEvalExprInfoWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (String, String))
 dtEvalExprInfoWithIfaces ctx program exprSource ifaces =
   do
     pR <- replProgramWithIfaces ctx program exprSource ifaces
@@ -543,7 +543,7 @@ dtEvalExprInfoWithIfaces ctx program exprSource ifaces =
           OkC p => dtEvalExprInInfo (firstOf p) ((secondOf p))
       )
 
-export dtEvalExprWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> Eff r (Check String)
+export dtEvalExprWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check String)
 dtEvalExprWithIfaces ctx program exprSource ifaces =
   do
     pR <- replProgramWithIfaces ctx program exprSource ifaces
@@ -882,7 +882,7 @@ cachedNamesOne cp =
     (map dtDataName (cachedDatas cp))
     (append (concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)) (append (map dtDefName (cachedDefs cp)) (append (map firstOf (cachedGlobals cp)) (append (map dtInstSym (cachedInsts cp)) (map dtClassName (cachedClasses cp))))))
 
-dtCheckOursParts : PackageContext -> (List Diagnostic, List Decl, List Module) -> List CachedProgram -> List ModuleIface -> Check (List Diagnostic, CheckedPackage)
+dtCheckOursParts : PackageContext -> (List Diagnostic, List Decl, List Module) -> List CachedProgram -> List ModuleState -> Check (List Diagnostic, CheckedPackage)
 dtCheckOursParts ctx resolved deps ifaces =
   let
     parts = secondOf resolved
@@ -892,8 +892,8 @@ dtCheckOursParts ctx resolved deps ifaces =
     ours = filter (\m => modulePackageOf m == pkgName) modules
     -- 本包声明：本包模块 + 入口声明；依赖模块只作为 record / 终止性上下文（不精化）。
     decls = append (concatMap sealModule ours) (firstOf parts)
-    termRecords = concatMap miRecordsOf ifaces
-    preparedAux = concatMap miPreparedOf ifaces
+    termRecords = concatMap msRecordsOf ifaces
+    preparedAux = concatMap msPreparedOf ifaces
     start = depStartOf deps
   in Vuna.Compiler.Base.Common.bind
     (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (decls))
@@ -922,9 +922,9 @@ dtCheckOursParts ctx resolved deps ifaces =
 --
 -- 干净模块以「预置模块」进入 Loader（零 parse/resolve），闭合产物并入起始 Ec；只精化
 -- 脏模块 + 入口声明；然后按同样顺序把干净产物合并回 DtProgram（codegen / 接口写仍看
--- 整包）。干净模块判定在 Compile（依赖源哈希 + miDepHashes 链，保守传播）。
+-- 整包）。干净模块判定在 Compile（依赖源哈希 + msDepHashes 链，保守传播）。
 -- ---------------------------------------------------------------
-dtLoadTargetPartsIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleIface -> List ModuleIface -> Eff r (Check (List Diagnostic, List Decl, List Module))
+dtLoadTargetPartsIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> List ModuleState -> Eff r (Check (List Diagnostic, List Decl, List Module))
 dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
   let
     preloaded = append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces))
@@ -958,7 +958,7 @@ dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
     )
 
 -- 工具链增量会话缓存：一次请求的**固定开销**按 iface 集合缓存。
---   - decls：参与模块的终止性上下文（接口里的 `miPrepared`）；
+--   - decls：参与模块的终止性上下文（接口里的 `msPrepared`）；
 --   - start：依赖 / 干净模块产物构造的起始 Ec + globals（`depStartOfAt` + shift 很贵）；
 --   - depCps / cleanCps：shift 后的闭合产物（组装与收窄范围检查复用）。
 -- key = 包名 + 参与模块名 + 接口哈希；iface 集合一变即失配（保守但正确）。
@@ -969,10 +969,10 @@ export record AuxCache where
   auxCacheDepCps : List CachedProgram
   auxCacheCleanCps : List CachedProgram
 
-auxKeyOne : ModuleIface -> String
-auxKeyOne m = "${miNameOf m}:${miIfaceHashOf m}"
+auxKeyOne : ModuleState -> String
+auxKeyOne m = "${msNameOf m}:${msIfaceHashOf m}"
 
-export dtAuxKey : String -> List ModuleIface -> List ModuleIface -> String
+export dtAuxKey : String -> List ModuleState -> List ModuleState -> String
 dtAuxKey pkg deps clean =
   strFromInt
     (hashTextStrong "aux|${pkg}|${join ";" (map auxKeyOne deps)}|${join ";" (map auxKeyOne clean)}")
@@ -981,7 +981,7 @@ dtAuxOfCache : String -> Maybe AuxCache -> Maybe AuxCache
 dtAuxOfCache key Nothing = Nothing
 dtAuxOfCache key (Just c) = if c.auxCacheKey == key then Just c else Nothing
 
-dtIncrementalChecked : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleIface -> List ModuleIface -> Check CheckedPackage
+dtIncrementalChecked : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Check CheckedPackage
 dtIncrementalChecked ctx resolved depIfaces cleanIfaces =
   Vuna.Compiler.Base.Common.bind
     (dtIncrementalCheckedCore ctx resolved depIfaces cleanIfaces Nothing True Nothing)
@@ -1010,7 +1010,7 @@ record DtIncrSetup where
   dsCleanCps : List CachedProgram
   dsNext : Maybe AuxCache
 
-dtIncrementalSetup : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Check DtIncrSetup
+dtIncrementalSetup : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Check DtIncrSetup
 dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
   let
     parts = secondOf resolved
@@ -1026,7 +1026,7 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
     _ = obsCounter "vuna.elab.incr.clean" (length cleanIfaces)
     _ = obsCounter "vuna.elab.incr.dirty" (length dirtyOurs)
     _ = obsCounter "vuna.elab.incr.decls" (length decls)
-    termRecords = concatMap miRecordsOf (append depIfaces cleanIfaces)
+    termRecords = concatMap msRecordsOf (append depIfaces cleanIfaces)
     key = dtAuxKey pkgName depIfaces cleanIfaces
     cacheable = length depIfaces + length cleanIfaces > 0
     hit = if cacheable then dtAuxOfCache key cache else Nothing
@@ -1037,14 +1037,14 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
         Nothing => shiftedDepPrograms depIfaces
     -- 终止性上下文优先取接口里持久化的版本（每个模块自己一份，写侧算好）：
     -- 「编辑一个模块」只让该模块脏，其余干净模块的上下文仍有效 ⇒ 不必每次重算。
-    ifacePrepared = concatMap miPreparedOf (append depIfaces cleanIfaces)
+    ifacePrepared = concatMap msPreparedOf (append depIfaces cleanIfaces)
   in Vuna.Compiler.Base.Common.bind depCpsR (
       \depCps =>
         let
           cleanCps =
             case hit of
               Just c => c.auxCacheCleanCps
-              Nothing => map miCachedOf cleanIfaces
+              Nothing => map msCachedOf cleanIfaces
           start =
             case hit of
               Just c => c.auxCacheStart
@@ -1061,7 +1061,7 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
           )
     )
 
-dtIncrementalCheckedCore : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Bool -> Maybe String -> Check (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache)
+dtIncrementalCheckedCore : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Bool -> Maybe String -> Check (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache)
 dtIncrementalCheckedCore ctx resolved depIfaces cleanIfaces cache needPackage unusedFile =
   Vuna.Compiler.Base.Common.bind (dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache) (
       \s =>
@@ -1083,7 +1083,7 @@ incrementalUnusedWarns ctx modules instSyms datas (Just file) defs =
   filter (\d => diagFileOf d == file) (unusedWarns ctx modules instSyms datas defs)
 
 -- 洞查询的增量收尾：不跑 codegen 检查、不组装整包，只取容错精化的 goals。
-dtGoalsIncrementalCore : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Check (List DtGoalInfo, Maybe AuxCache)
+dtGoalsIncrementalCore : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Check (List DtGoalInfo, Maybe AuxCache)
 dtGoalsIncrementalCore ctx resolved depIfaces cleanIfaces cache =
   Vuna.Compiler.Base.Common.bind
     (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache))
@@ -1154,18 +1154,18 @@ dtCheckScoped allDatas unitDatas defs globals =
 --   3. termAux 预处理 / 起始 Ec / 已 shift 产物都可经 `cache` 复用；`needPackage` =
 --      调用方是否需要整包 CheckedPackage（只做诊断时跳过整包组装 + 整包 codegen 检查）。
 -- 返回 `Nothing` 表示「本路径不适用」（调用方回退全量，诊断必须仍正确）。
-export dtCheckSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Bool -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+export dtCheckSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Bool -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckSourceIncremental ctx label source depIfaces cleanIfaces cache needPackage =
   dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPackage Nothing
 
 -- | 入口语义的单文件增量 check（无 `module` 头的文件）：在增量结果尾部补上
 -- 未使用定义告警（同一判定，只保留该文件上的条目）。库模块文件走
 -- `dtCheckSourceIncremental`：导出面未知，报未使用会把导出函数全误报。
-export dtCheckEntrySourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+export dtCheckEntrySourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckEntrySourceIncremental ctx label source depIfaces cleanIfaces cache =
   dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache False (Just label)
 
-dtCheckSourceIncrementalWith : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Bool -> Maybe String -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+dtCheckSourceIncrementalWith : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Bool -> Maybe String -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPackage unusedFile =
   let
     pkgName = contextPackageName ctx
@@ -1180,7 +1180,7 @@ dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPa
             case filterProjectToImports pkgName project of
               (filtered, mods) =>
                 let
-                  missing = missingDepModules pkgName mods (map miNameOf allIfaces)
+                  missing = missingDepModules pkgName mods (map msNameOf allIfaces)
                   _ = if length missing > 0 then log! "debug" "iface-fallback=check-incremental missing=${join "," missing}" else 0
                 in if length missing > 0 then
                   OkC (False, [], Nothing, cache)
@@ -1196,7 +1196,7 @@ dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPa
 -- 洞查询（hover / case split）的增量入口：与 `dtCheckSourceIncremental` 同一条装配
 -- 路径（依赖包接口 + 干净同包模块预置），但只做容错精化并取 goals，不跑 codegen 检查。
 -- 返回 `False` = 本路径不适用（闭包外依赖缺接口），调用方回退整包从源码加载。
-export dtGoalsSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleIface -> List ModuleIface -> Maybe AuxCache -> Eff r (Check (Bool, List DtGoalInfo, Maybe AuxCache))
+export dtGoalsSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Eff r (Check (Bool, List DtGoalInfo, Maybe AuxCache))
 dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
   let
     pkgName = contextPackageName ctx
@@ -1211,7 +1211,7 @@ dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
             case filterProjectToImports pkgName project of
               (filtered, mods) =>
                 let
-                  missing = missingDepModules pkgName mods (map miNameOf allIfaces)
+                  missing = missingDepModules pkgName mods (map msNameOf allIfaces)
                   _ = if length missing > 0 then obsMark "vuna.lsp.goals.fallback" else 0
                 in if length missing > 0 then
                   OkC (False, [], cache)
@@ -1228,7 +1228,7 @@ dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
 -- 同包模块以接口预置，只精化当前入口），但需要整包组装后的 `CheckedPackage`——依赖
 -- 模块的 defs 要在场，`evalDtMain` 才能归约跨模块调用（`needPackage = True`）。
 -- 第一分量沿用后者的语义：False = 本路径不适用（调用方回退全量）。
-export dtEvalSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleIface -> Maybe AuxCache -> Eff r (Check (Bool, String, Maybe AuxCache))
+export dtEvalSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check (Bool, String, Maybe AuxCache))
 dtEvalSourceIncremental ctx label source depIfaces cache =
   do
     rR <- dtCheckSourceIncremental ctx label source depIfaces [] cache True
@@ -1259,7 +1259,7 @@ dtCheckSourceChecked ctx label source =
           _ <- obsMarkEff "vuna.resolve"
           dtCheckPartsWithProgram (contextPackageName ctx) (pure (resolveProjectWith (contextRelease ctx) project))
 
-export dtCheckTargetIncrementalParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleIface -> List ModuleIface -> Eff r (Check (List Diagnostic, CheckedPackage))
+export dtCheckTargetIncrementalParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> List ModuleState -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
   do
     partsR <- dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces
@@ -1279,18 +1279,18 @@ findModuleNameField i = i.importName
 
 -- 单元归属表：源码模块从已解析声明推导；接口预置的模块（没有源码 decls）从接口载荷的
 -- 闭合产物重建。`ifaces` 只需覆盖 `modules` 里由接口来的那些模块。
-findModuleIface : String -> List ModuleIface -> Maybe ModuleIface
+findModuleIface : String -> List ModuleState -> Maybe ModuleState
 findModuleIface _ [] = Nothing
 findModuleIface name (mi :: rest) =
-  if miNameOf mi == name then Just mi else findModuleIface name rest
+  if msNameOf mi == name then Just mi else findModuleIface name rest
 
-ownersOfModule : List ModuleIface -> Module -> UnitOwners
+ownersOfModule : List ModuleState -> Module -> UnitOwners
 ownersOfModule ifaces m =
   case findModuleIface (moduleNameOf m) ifaces of
-    Just mi => unitOwnersOfCached (moduleNameOf m) (miCachedOf mi)
+    Just mi => unitOwnersOfCached (moduleNameOf m) (msCachedOf mi)
     Nothing => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)
 
-unitOwnersOfModules : List Module -> List ModuleIface -> List UnitOwners
+unitOwnersOfModules : List Module -> List ModuleState -> List UnitOwners
 unitOwnersOfModules modules ifaces = map (ownersOfModule ifaces) modules
 
 -- | 逐模块生成 split 文件。同一输入命中 `views/bin` 时不会走到这里；未命中时整包重跑
@@ -1303,7 +1303,7 @@ splitGenerate ctx moduleParts entryDecls prog printResult extraDefLocs =
     _ = log! "info" "cg-generate-start"
   in generateDtSplitProgram moduleParts entryDecls prog printResult roots cdir extraDefLocs
 
-dtGenerateIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List ModuleIface -> CheckedPackage -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
+dtGenerateIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List ModuleState -> CheckedPackage -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
 dtGenerateIncremental ctx _entry parts ifaces checked printResult extraDefLocs =
   let
     modules = moduleTopoOrder (secondOf parts)
@@ -1317,7 +1317,7 @@ dtGenerateIncremental ctx _entry parts ifaces checked printResult extraDefLocs =
           OkC files => OkC (files, checked)
       )
 
-export dtSplitProjectIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> Bool -> List ModuleIface -> List ModuleIface -> Eff r (Check (List SplitFile, CheckedPackage))
+export dtSplitProjectIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> Bool -> List ModuleState -> List ModuleState -> Eff r (Check (List SplitFile, CheckedPackage))
 dtSplitProjectIncremental ctx entry printResult depIfaces cleanIfaces =
   do
     partsR <- dtLoadTargetPartsIncremental ctx (TargetEntry entry) depIfaces cleanIfaces
@@ -1328,7 +1328,7 @@ dtSplitProjectIncremental ctx entry printResult depIfaces cleanIfaces =
           pkgName = contextPackageName ctx
           parts = secondOf resolved
           cleanOwn = materializedOwn pkgName parts (restoreDefLocsSpans cleanIfaces)
-          -- 接口载荷不存 `DtDef` 的 span；恢复定义前按 `miDefLocs` 贴回，codegen 的
+          -- 接口载荷不存 `DtDef` 的 span；恢复定义前按 `msDefLocs` 贴回，codegen 的
           -- `#line` 与全量路径一致（依赖包的单元同样需要）。
           depsOwn = materializedDeps pkgName parts (restoreDefLocsSpans depIfaces)
         in case dtIncrementalChecked ctx resolved depsOwn cleanOwn of
@@ -1375,24 +1375,24 @@ filterProjectToImports pkg (Project ds imports implicit mods epkg fixes entryNam
     kept = filter (\m => memName (moduleNameOf m) closed) mods
   in (Project ds imports implicit kept epkg fixes entryName entryModule surface, kept)
 
-preloadKeepOf : List ModuleIface -> List Module -> List String
+preloadKeepOf : List ModuleState -> List Module -> List String
 preloadKeepOf ifaces mods =
-  map miNameOf (filter (\mi => memName (miNameOf mi) (map moduleNameOf mods)) ifaces)
+  map msNameOf (filter (\mi => memName (msNameOf mi) (map moduleNameOf mods)) ifaces)
 
-materializedDeps : String -> (List Decl, List Module) -> List ModuleIface -> List ModuleIface
+materializedDeps : String -> (List Decl, List Module) -> List ModuleState -> List ModuleState
 materializedDeps pkg parts ifaces =
   let
     depNames = map moduleNameOf (filter (\m => modulePackageOf m /= pkg) (secondOf parts))
-  in filter (\mi => memName (miNameOf mi) depNames) ifaces
+  in filter (\mi => memName (msNameOf mi) depNames) ifaces
 
-materializedOwn : String -> (List Decl, List Module) -> List ModuleIface -> List ModuleIface
+materializedOwn : String -> (List Decl, List Module) -> List ModuleState -> List ModuleState
 materializedOwn pkg parts ifaces =
   let
     ourNames = map moduleNameOf (filter (\m => modulePackageOf m == pkg) (secondOf parts))
-  in filter (\mi => memName (miNameOf mi) ourNames) ifaces
+  in filter (\mi => memName (msNameOf mi) ourNames) ifaces
 
 -- | `vuna test` 会对这些 `main` 类别求值并比较返回值；`Eff` 走编译运行，其余不执行。
-maybeIfaces : Maybe (List ModuleIface) -> List ModuleIface
+maybeIfaces : Maybe (List ModuleState) -> List ModuleState
 maybeIfaces mm = fromMaybe [] mm
 
 -- 测试判据：类别决定是否求值；纯 main 的值文本由 `evalDtMain` 渲染。
@@ -1429,7 +1429,7 @@ dtEvalTestEntryFull ctx entry =
 --
 -- 依赖接口是 all-or-nothing（`depIfacesOfWith` 缺一个就返回 `Nothing`）：没有依赖摘要
 -- 时走全量装配，一次精化入口闭包；同包干净模块缺失只是少预置几个模块，走增量即可。
-export dtEvalTestEntry : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Maybe (List ModuleIface) -> Maybe (List ModuleIface) -> Eff r (Check (String, String))
+export dtEvalTestEntry : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Maybe (List ModuleState) -> Maybe (List ModuleState) -> Eff r (Check (String, String))
 dtEvalTestEntry ctx entry Nothing _ = dtEvalTestEntryFull ctx entry
 dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
   let
@@ -1450,7 +1450,7 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
               OkC (_, Just checked, _) => testEntryOutcome entry checked.checkedProgram
       )
 
-dtLoadTargetPartsWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleIface -> Eff r (Check (List Diagnostic, List Decl, List Module))
+dtLoadTargetPartsWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> Eff r (Check (List Diagnostic, List Decl, List Module))
 dtLoadTargetPartsWithIfaces ctx target ifaces =
   let
     preloaded = modulesOfIfaces ifaces
@@ -1469,7 +1469,7 @@ dtLoadTargetPartsWithIfaces ctx target ifaces =
               _ <- obsMarkEff "vuna.resolve"
               pure (resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered)
 
-export dtCheckTargetWithIfacesParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleIface -> Eff r (Check (List Diagnostic, CheckedPackage))
+export dtCheckTargetWithIfacesParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetWithIfacesParts ctx target ifaces =
   do
     partsR <- dtLoadTargetPartsWithIfaces ctx target ifaces
@@ -1485,7 +1485,7 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
 -- 只精化本包声明、从接口合并依赖产物，再走同一条逐模块 split；返回 codegen 文件 +
 -- CheckedPackage（构建路径也写接口摘要）。
 -- 观测：`vuna.codegen.split` 的进入/退出各一个瞬时标记（`Eff` 动作不能被纯跨度包住）。
-export dtSplitProjectWithIfaces : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> List ModuleIface -> Eff r (Check (List SplitFile, CheckedPackage))
+export dtSplitProjectWithIfaces : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> List ModuleState -> Eff r (Check (List SplitFile, CheckedPackage))
 dtSplitProjectWithIfaces ctx entry printResult ifaces =
   do
     _ <- obsMarkEff "vuna.codegen.split"
@@ -1501,15 +1501,15 @@ dtSplitProjectWithIfaces ctx entry printResult ifaces =
     _ <- obsMarkEff "vuna.codegen.split"
     pure r
 
-dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> List ModuleIface -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
+dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> List ModuleState -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
 dtSplitPartsOursWith ctx _entry parts deps ifaces printResult extraDefLocs =
   let
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
     allDecls = append (concatMap moduleDeclsOf ours) (firstOf parts)
-    termRecords = concatMap miRecordsOf ifaces
-    preparedAux = concatMap miPreparedOf ifaces
+    termRecords = concatMap msRecordsOf ifaces
+    preparedAux = concatMap msPreparedOf ifaces
     start = depStartOf deps
   in case dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (allDecls) of
     ErrC e => pure (ErrC e)

@@ -92,7 +92,7 @@ stage1 的 `vuna-compiler pack .` 产出 `.output/bin/vuna`。流程见 [bootstr
 ```console
 vuna compile [--no-print] (<entry.vuna> | <package-dir>) OUTDIR  # 逐模块 codegen 到目录；成功静默
 vuna check (<entry.vuna> | <package-dir>)
-vuna build [--release] [--continue-on-error] (<entry.vuna> | <package-dir>)  # 构建包的 Core 库（写接口 / Core 对象），不跑 codegen / 链接
+vuna build [--release] [--continue-on-error] (<entry.vuna> | <package-dir>)  # 构建包的模块状态库（写接口 / 闭合载荷），不跑 codegen / 链接
 vuna pack [--no-compile] [--out DIR] [PKG-DIR]  # 默认 `<PKG-DIR>/.output`；跑 build.sh → 输出目录/bin/<包名>
 vuna lint [--fix] [--format text|json|github|sarif] [PATH]...
 vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 test/*.vuna（main : String 空串通过）

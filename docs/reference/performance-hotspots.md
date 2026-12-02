@@ -41,7 +41,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 （其中 compute 1.09 s + write 0.48 s，单遍 `iface-write=118/118`）。
 
 1. **iface 影子写（缓存开启的增量构建）**：`ownSourceInfos`（逐源文件内容哈希，闭包扫描已
-   给出）+ `ifaceOfPackage`（逐模块 `cachedOfProgram` zonk 与 7 张表的规范化哈希）+ 写回。
+   给出）+ `stateOfPackage`（逐模块 `cachedOfProgram` zonk 与 7 张表的规范化哈希）+ 写回。
    同包干净模块（`cmAddr` 上已有接口）现在记录原样复用、只编码脏模块：单模块增量
    `compute` 410 → 53 ms、`write` 366 → 26 ms（68 个模块里 67 个干净）。自举 / CI 的每级
    一次性对象库里接口写完之后不会再被读，`VUNA_IFACE_WRITE=0` 直接跳过：冷
@@ -135,9 +135,9 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    `sortBy` 改成 `MutArray` 双缓冲归并：每次 `get`/`set` 是 Eff 步，分配不比 cons 少，
    同进程测量里不占优。
 
-   口径：接口载荷里的**依赖表值是模块对象地址 `cmAddr`（含编译器标签）**，不是 iface
+   口径：模块状态载荷里的**依赖表值是模块对象地址 `cmAddr`（含编译器标签）**，不是 iface
    哈希——跨编译器比较 payload 会看到依赖项整体变化，那不代表哈希漂移；判定哈希是否变了
-   要比 `miIfaceHash` 本身，或用 `checks.vuna-iface-selftest`。
+   要比 `msIfaceHash` 本身，或用 `checks.vuna-iface-selftest`。
    **列表构造走 TMC**：`Base.Data.List` / `Vec` / `Sort` 里的 cons 构造过去是「非尾递归
    cons」或「accumulator + reverse」，前者把栈压到与列表同阶（每次 minor GC 都要扫整条
    栈：`caml_scan_stack` + `caml_find_frame_descr`），后者多分配一整份列表并把它推进
@@ -488,7 +488,7 @@ per-root 的 `pkgKey` / `pkgEnv` 与上下文无关，所以过滤结果与逐�
 读数（同一输入空 store）：
 
 - OCaml trace 的 `vuna.parse.lex` 事件 **1176 → 514** 次；`p/core` 对象内容与改动前逐字节一致
-  （编译器 tag 变了只改 iface 地址与文件名，不改精化结果）。
+  （编译器 tag 变了只改输入摘要，不改精化结果）。
 - `check packages/compiler`（native，同机交替四轮，取负载稳定后的两轮）：墙钟
   **33.1–33.2 s → 31.0–31.1 s（约 -6.4%）**、CPU **51.3–51.4 s → 47.8–47.9 s（-6.9%）**、
   GC 累计 5.52–5.57 s → 5.16–5.20 s、maxrss 1007 → 929 MB。

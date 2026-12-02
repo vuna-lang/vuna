@@ -1,28 +1,28 @@
 module Vuna.Compiler.Driver.Iface where
 
--- **模块级接口摘要**（TTC 思路）的载体与读写。
--- 粒度是模块：每个模块一份 `ModuleIface`（写侧按拓扑序）。`Driver.Cache.CachedProgram` 保留包级闭合结果。
+-- **模块编译状态**（TTC 思路）的载体与读写。
+-- 粒度是模块：每个模块一份 `ModuleState`（写侧按拓扑序）。`Driver.Cache.CachedProgram` 保留包级闭合结果。
 --
 -- 字段设计（对照 Idris2 TTC）：
---   - `miCached`：模块自己的闭合精化产物（datas / defs 含 body / globals / insts /
+--   - `msCached`：模块自己的闭合精化产物（datas / defs 含 body / globals / insts /
 --     classes），等价于 TTC 里的「编译后定义」；消费方用它重建起始 `Ec`；
---   - `miPrepared`：模块的**终止性上下文**（data / record / class 头与投影，函数体已裁掉）；
---     依赖方 SCT 只需要这些事实。record 语法降级读 `miRecords`，不再依赖源码 AST。
+--   - `msPrepared`：模块的**终止性上下文**（data / record / class 头与投影，函数体已裁掉）；
+--     依赖方 SCT 只需要这些事实。record 语法降级读 `msRecords`，不再依赖源码 AST。
 --     Idris2 存的是编译后的 case tree，vuna 的等价物就是这份裁剪后的上下文：比 TTC 少了
 --     源码 decls 与编译后端产物（codegen 在 vuna 侧由 `Target.Ocaml.*` / `Driver.Split`
 --     从 DtProgram 现生成）。
---   - `miExports` / `miFixities` / imports：加载器把依赖模块「当已加载模块」
+--   - `msExports` / `msFixities` / imports：加载器把依赖模块「当已加载模块」
 --     复用时需要的模块图数据（不读源码）。
---   - `miSource` / `miIfaceHash`：失效判定。`miIfaceHash` 覆盖**下游可见语义面**
+--   - `msSource`：LSP 会话的磁盘新鲜度（CLI 的失效由帧头输入摘要判定）；
+--     `msIfaceHash`：依赖链的逻辑指纹，覆盖**下游可见语义面**
 --     （导出表、imports、fixity、record 头、data/ctor、defs、globals、实例、类），
 --     只排除 span / 源路径与 `opaque`/`abstract` 体，因此换行/注释/路径变化不会误失效。
 --     读方实际消费的任何字段都必须参与摘要，否则会出现「载荷变了、哈希没变」的陈旧复用。
 --     摘要算法是 **SHA-256**（D5）；`siHash` 是源内容摘要，同一函数。
 --
--- 物理布局：每模块一个对象 `objects/module-iface/<地址>`
--- （`Store` framing + `Canonical.*` 显式编码；schema 见 `ifaceSchema`，布局/字段语义变化
--- 必须 bump）。写侧只写内容变化的模块；读侧
--- 按地址逐模块读并校验（语义自证 + 调用方哈希链）。
+-- 物理布局：`<包状态>/modules/<pkgKey>/<模块名路径>.state`。文件是标准 `Store` framing，
+-- 但 codec 里带**输入摘要**（`stateCodecOf`）：读侧只读帧头就能判断（tag / codec /
+-- 长度之外）这份状态是不是当前输入的产物；不匹配即按 miss 处理。写侧只写内容变化的模块。
 --
 -- 效果显式化：接口对象的读、写、存在性探测全部显式在 `Eff r` 里；纯构造
 -- （接口哈希、覆盖性检查、布局计算）保持纯函数。
@@ -59,34 +59,34 @@ export record SourceInfo(..) where
   siMtime : Int
   siSize : Int
 
-export record ModuleIface(..) where
-  miName : String
-  miPackage : String
-  miSource : SourceInfo
-  miIfaceHash : String
+export record ModuleState(..) where
+  msName : String
+  msPackage : String
+  msSource : SourceInfo
+  msIfaceHash : String
   -- 直接 import 的模块接口哈希（含同包模块与隐式 import）：TTC 的 `importHashes`。
   -- 依赖接口变化会通过它使本模块失效；`depMissingHash` = 写接口时该依赖接口不可得
   -- （哨兵，永不失配任何真实哈希）。
-  miDepHashes : List (String, String)
-  miImports : List Import
-  miImplicitImports : List Import
-  miExports : List ExportEntry
-  miFixities : List FixityDecl
+  msDepHashes : List (String, String)
+  msImports : List Import
+  msImplicitImports : List Import
+  msExports : List ExportEntry
+  msFixities : List FixityDecl
   -- R2（records-v2）：结构化字段表（名字 / 类型 / 序号 / 派生 / 表示档位），
   -- 工具与下游包按表查字段，不再依赖 `@vuna@record@field@` 前缀约定。
-  miRecords : List RecordMeta
+  msRecords : List RecordMeta
   -- 本模块的终止性上下文（`Owner.terminationContext` 作用在 `expandDerivings` 之后）：
   -- data / record / class 头与投影，函数体已裁掉。供包内增量直接拼接，免去每次重算干净
   -- 模块的上下文。空表 = 本模块没有可贡献的构造子/投影。有效性由模块自身的源哈希 +
-  -- 依赖哈希链（`miDepHashes`，clean 判定已包含）保证。
-  miPrepared : List Decl
-  miCached : CachedProgram
+  -- 依赖哈希链（`msDepHashes`，clean 判定已包含）保证。
+  msPrepared : List Decl
+  msCached : CachedProgram
   -- 本模块每个定义的位置表（vuna 全名 → (spanFile, spanStartLine)），**不进
-  -- `miIfaceHash`**：span 不是语义面，移动代码不能失效依赖方。
+  -- `msIfaceHash`**：span 不是语义面，移动代码不能失效依赖方。
   -- 只服务 codegen 的 `dt_def_locs`（运行时错误回溯）：增量路径从接口复用干净模块时，
   -- `DtDef` 的 span 不在载荷里，必须用本表把干净模块的行补回位置表；否则「首次全量
   -- 构建」与「后续增量构建」的 `Vuna_runtime.ml` 不一致，产物身份就破了。
-  miDefLocs : List (String, String, Int)
+  msDefLocs : List (String, String, Int)
 
 export siPathOf : SourceInfo -> String
 siPathOf s = s.siPath
@@ -100,80 +100,80 @@ siMtimeOf s = s.siMtime
 export siSizeOf : SourceInfo -> Int
 siSizeOf s = s.siSize
 
-export miNameOf : ModuleIface -> String
-miNameOf m = m.miName
+export msNameOf : ModuleState -> String
+msNameOf m = m.msName
 
-export miPackageOf : ModuleIface -> String
-miPackageOf m = m.miPackage
+export msPackageOf : ModuleState -> String
+msPackageOf m = m.msPackage
 
-export miCachedOf : ModuleIface -> CachedProgram
-miCachedOf m = m.miCached
+export msCachedOf : ModuleState -> CachedProgram
+msCachedOf m = m.msCached
 
-export miIfaceHashOf : ModuleIface -> String
-miIfaceHashOf m = m.miIfaceHash
+export msIfaceHashOf : ModuleState -> String
+msIfaceHashOf m = m.msIfaceHash
 
-export miDepHashesOf : ModuleIface -> List (String, String)
-miDepHashesOf m = m.miDepHashes
+export msDepHashesOf : ModuleState -> List (String, String)
+msDepHashesOf m = m.msDepHashes
 
-export miSourceOf : ModuleIface -> SourceInfo
-miSourceOf m = m.miSource
+export msSourceOf : ModuleState -> SourceInfo
+msSourceOf m = m.msSource
 
-export miImportsOf : ModuleIface -> List Import
-miImportsOf m = m.miImports
+export msImportsOf : ModuleState -> List Import
+msImportsOf m = m.msImports
 
-export miImplicitImportsOf : ModuleIface -> List Import
-miImplicitImportsOf m = m.miImplicitImports
+export msImplicitImportsOf : ModuleState -> List Import
+msImplicitImportsOf m = m.msImplicitImports
 
-export miExportsOf : ModuleIface -> List ExportEntry
-miExportsOf m = m.miExports
+export msExportsOf : ModuleState -> List ExportEntry
+msExportsOf m = m.msExports
 
-export miFixitiesOf : ModuleIface -> List FixityDecl
-miFixitiesOf m = m.miFixities
+export msFixitiesOf : ModuleState -> List FixityDecl
+msFixitiesOf m = m.msFixities
 
 -- | R2：模块的结构化 record 字段表。
-export miRecordsOf : ModuleIface -> List RecordMeta
-miRecordsOf m = m.miRecords
+export msRecordsOf : ModuleState -> List RecordMeta
+msRecordsOf m = m.msRecords
 
-export miPreparedOf : ModuleIface -> List Decl
-miPreparedOf m = m.miPrepared
+export msPreparedOf : ModuleState -> List Decl
+msPreparedOf m = m.msPrepared
 
 -- | 本模块定义的位置表（vuna 全名 → (spanFile, spanStartLine)）；不进接口哈希，
 -- 只用于 codegen 的位置表补行（见字段注释）。
-export miDefLocsOf : ModuleIface -> List (String, String, Int)
-miDefLocsOf m = m.miDefLocs
+export msDefLocsOf : ModuleState -> List (String, String, Int)
+msDefLocsOf m = m.msDefLocs
 
--- | 接口载荷不存 `DtDef` 的 span；`miDefLocs` 保留 (名字, 文件, 起始行)。codegen 的
+-- | 接口载荷不存 `DtDef` 的 span；`msDefLocs` 保留 (名字, 文件, 起始行)。codegen 的
 -- `#line` 直接读 `irDefSpan`，所以从接口恢复定义前要把这一列贴回去。其余位置字段用
 -- 1/1/0/0 占位（`#line` 只用文件与起始行）。
-export restoreDefLocsSpans : List ModuleIface -> List ModuleIface
-restoreDefLocsSpans ifaces = map restoreDefLocsSpansIface ifaces
+export restoreDefLocsSpans : List ModuleState -> List ModuleState
+restoreDefLocsSpans ifaces = map restoreDefLocsSpansState ifaces
 
-restoreDefLocsSpansIface : ModuleIface -> ModuleIface
-restoreDefLocsSpansIface mi =
+restoreDefLocsSpansState : ModuleState -> ModuleState
+restoreDefLocsSpansState mi =
   let
-    cp = mi.miCached
+    cp = mi.msCached
     cp2 =
       CachedProgram
         (cachedDatas cp)
-        (map (restoreDefLocsSpansDef mi.miDefLocs) (cachedDefs cp))
+        (map (restoreDefLocsSpansDef mi.msDefLocs) (cachedDefs cp))
         (cachedGlobals cp)
         (cachedInsts cp)
         (cachedClasses cp)
         (cachedOpaque cp)
-  in ModuleIface
-    mi.miName
-    mi.miPackage
-    mi.miSource
-    mi.miIfaceHash
-    mi.miDepHashes
-    mi.miImports
-    mi.miImplicitImports
-    mi.miExports
-    mi.miFixities
-    mi.miRecords
-    mi.miPrepared
+  in ModuleState
+    mi.msName
+    mi.msPackage
+    mi.msSource
+    mi.msIfaceHash
+    mi.msDepHashes
+    mi.msImports
+    mi.msImplicitImports
+    mi.msExports
+    mi.msFixities
+    mi.msRecords
+    mi.msPrepared
     cp2
-    mi.miDefLocs
+    mi.msDefLocs
 
 restoreDefLocsSpansDef : List (String, String, Int) -> DtDef -> DtDef
 restoreDefLocsSpansDef locs d =
@@ -213,90 +213,68 @@ preparedForModule : Module -> Check (List Decl)
 preparedForModule m = moduleTerminationContext (moduleDeclsOf m)
 
 -- 整包写回：每个本包模块都带上自己的终止性上下文。
-preparedIfaces : List (String, String) -> List ModuleIface -> List (Module, ModuleIface) -> Check (List ModuleIface)
-preparedIfaces tbl clean [] = OkC []
-preparedIfaces tbl clean ((m, mi) :: rest) =
+preparedStates : List (String, String) -> List ModuleState -> List (Module, ModuleState) -> Check (List ModuleState)
+preparedStates tbl clean [] = OkC []
+preparedStates tbl clean ((m, mi) :: rest) =
   Vuna.Compiler.Base.Common.bind
     (preparedForModule m)
-    (\prep => Vuna.Compiler.Base.Common.bind (preparedIfaces tbl clean rest) (\tail => OkC (setPrepared prep (finishIface tbl clean m mi) :: tail)))
+    (\prep => Vuna.Compiler.Base.Common.bind (preparedStates tbl clean rest) (\tail => OkC (setPrepared prep (finishState tbl clean m mi) :: tail)))
 
-setPrepared : List Decl -> ModuleIface -> ModuleIface
+setPrepared : List Decl -> ModuleState -> ModuleState
 setPrepared prepared mi =
-  ModuleIface
-    mi.miName
-    mi.miPackage
-    mi.miSource
-    mi.miIfaceHash
-    mi.miDepHashes
-    mi.miImports
-    mi.miImplicitImports
-    mi.miExports
-    mi.miFixities
-    mi.miRecords
+  ModuleState
+    mi.msName
+    mi.msPackage
+    mi.msSource
+    mi.msIfaceHash
+    mi.msDepHashes
+    mi.msImports
+    mi.msImplicitImports
+    mi.msExports
+    mi.msFixities
+    mi.msRecords
     prepared
-    mi.miCached
-    mi.miDefLocs
-
--- | 用 Core 对象载荷替换接口内嵌的闭合产物与位置表（读侧按 Core 对象取产物时用）。
-export withCachedPayload : CachedProgram -> List (String, String, Int) -> ModuleIface -> ModuleIface
-withCachedPayload cp locs mi =
-  ModuleIface
-    mi.miName
-    mi.miPackage
-    mi.miSource
-    mi.miIfaceHash
-    mi.miDepHashes
-    mi.miImports
-    mi.miImplicitImports
-    mi.miExports
-    mi.miFixities
-    mi.miRecords
-    mi.miPrepared
-    cp
-    locs
+    mi.msCached
+    mi.msDefLocs
 
 -- | 换位置表（`setPrepared` 的同族：只改一个字段，其余原样）。
-export setDefLocs : List (String, String, Int) -> ModuleIface -> ModuleIface
+export setDefLocs : List (String, String, Int) -> ModuleState -> ModuleState
 setDefLocs locs mi =
-  ModuleIface
-    mi.miName
-    mi.miPackage
-    mi.miSource
-    mi.miIfaceHash
-    mi.miDepHashes
-    mi.miImports
-    mi.miImplicitImports
-    mi.miExports
-    mi.miFixities
-    mi.miRecords
-    mi.miPrepared
-    mi.miCached
+  ModuleState
+    mi.msName
+    mi.msPackage
+    mi.msSource
+    mi.msIfaceHash
+    mi.msDepHashes
+    mi.msImports
+    mi.msImplicitImports
+    mi.msExports
+    mi.msFixities
+    mi.msRecords
+    mi.msPrepared
+    mi.msCached
     locs
 
 hasLocName : List String -> (String, String, Int) -> Bool
 hasLocName names p = memName (firstOf p) names
 
--- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `miDefLocs`
+-- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `msDefLocs`
 -- 会是空的——直接用它会**覆盖掉**同一地址上原本正确的位置表，之后所有增量构建都丢
 -- `#line` 与 `dt_def_locs`。这里按定义名精确取旧表（只补新载荷里仍存在的定义），
 -- 位置表只服务 `#line` 与错误回溯，多补一分也不会改变语义。
-export mergeDefLocsFrom : Maybe ModuleIface -> ModuleIface -> ModuleIface
+export mergeDefLocsFrom : Maybe ModuleState -> ModuleState -> ModuleState
 mergeDefLocsFrom Nothing mi = mi
 mergeDefLocsFrom (Just old) mi =
-  if length mi.miDefLocs > 0 then
+  if length mi.msDefLocs > 0 then
     mi
   else
     let
-      names = map dtDefName (cachedDefs mi.miCached)
-      kept = filter (hasLocName names) old.miDefLocs
+      names = map dtDefName (cachedDefs mi.msCached)
+      kept = filter (hasLocName names) old.msDefLocs
     in if length kept == 0 then mi else setDefLocs kept mi
 
--- 接口格式版本：载荷布局或字段语义变化必须 bump（地址随之换代，旧载荷自然失效）。
-export ifaceSchema : String
-ifaceSchema = "vuna-iface 38"
-
--- | 接口哈希的**算法格式版本**：参与哈希输入（与 `ifaceSchema` 独立——schema 管载荷
--- 布局，本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
+-- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
+-- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
 ifaceHashVersion : String
 ifaceHashVersion = "vuna-iface-hash 15 (drop source decls)"
 
@@ -500,17 +478,17 @@ moduleHashes name pkg imports implicitImports fixities records exports cp =
     defsIface = hashDefs opaqueNames (cachedDefs cp)
   in digestParts [ifaceHashVersion, name, pkg, im, imi, fx, re, da, defsIface, gl, inst, cl, ex, op]
 
-export hashOfIface : ModuleIface -> String
+export hashOfIface : ModuleState -> String
 hashOfIface m =
   moduleHashes
-    (miNameOf m)
-    (miPackageOf m)
-    (miImportsOf m)
-    (miImplicitImportsOf m)
-    (miFixitiesOf m)
-    (miRecordsOf m)
-    (miExportsOf m)
-    (miCachedOf m)
+    (msNameOf m)
+    (msPackageOf m)
+    (msImportsOf m)
+    (msImplicitImportsOf m)
+    (msFixitiesOf m)
+    (msRecordsOf m)
+    (msExportsOf m)
+    (msCachedOf m)
 
 -- ---------------------------------------------------------------
 -- 归属索引（与 codegen 同一规则）：decl/data 表命中优先，带点名字回落模块前缀。
@@ -558,14 +536,14 @@ ctorOwnerOf oi name =
 
 -- iface 覆盖性/归属检查用的 prelude 名单：用户可见内建 + 编译器 tracing 隐藏原语
 -- （`@vuna@…` 是 prelude 共享项，不归属任何模块）。
-ifacePreludeNames : List String
-ifacePreludeNames = append preludeNames internalIntrinsicNames
+statePreludeNames : List String
+statePreludeNames = append preludeNames internalIntrinsicNames
 
 -- global 的归属：prelude 名字（内建 primitive/原语）是共享项，不进任何模块；
 -- 其余按 def / data / 构造子 → 模块前缀。
 globalOwnerOf : OwnerIndex -> String -> Maybe String
 globalOwnerOf oi name =
-  if memName name ifacePreludeNames then
+  if memName name statePreludeNames then
     Nothing
   else
     case defOwnerOf oi name of
@@ -668,24 +646,24 @@ depHashesOf tbl m = map (\n => (n, hashOfImportName tbl n)) (importNamesOfModule
 
 -- 归属表：干净模块没有源码 decls（由接口预置），归属从接口载荷的闭合产物重建；
 -- 其余模块（源码加载的脏模块）从已解析声明推导。
-unitOwnersOfModuleWith : List ModuleIface -> Module -> UnitOwners
+unitOwnersOfModuleWith : List ModuleState -> Module -> UnitOwners
 unitOwnersOfModuleWith ifaces m =
-  case cleanIfaceOf ifaces (moduleNameOf m) of
-    Just mi => unitOwnersOfCached (moduleNameOf m) (miCachedOf mi)
+  case cleanStateOf ifaces (moduleNameOf m) of
+    Just mi => unitOwnersOfCached (moduleNameOf m) (msCachedOf mi)
     Nothing => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)
 
-cleanIfaceOf : List ModuleIface -> String -> Maybe ModuleIface
-cleanIfaceOf [] _ = Nothing
-cleanIfaceOf (m :: rest) name = if miNameOf m == name then Just m else cleanIfaceOf rest name
+cleanStateOf : List ModuleState -> String -> Maybe ModuleState
+cleanStateOf [] _ = Nothing
+cleanStateOf (m :: rest) name = if msNameOf m == name then Just m else cleanStateOf rest name
 
 -- 记录分两步：先算内容 + 接口哈希（哈希**不含**依赖哈希，与 TTC 的 ifaceHash 一致），
--- 再用「全部模块 + 外部依赖」的完整哈希表回填 `miDepHashes`。这样不依赖折叠顺序，
+-- 再用「全部模块 + 外部依赖」的完整哈希表回填 `msDepHashes`。这样不依赖折叠顺序，
 -- 也不会出现「依赖还没算到 → 哨兵/旧值」导致下一次运行误判脏。
 -- `clean` = 包内增量复用的模块（记录原样保留：重算依赖整包 sols，而增量路径没有干净
 -- 模块的 sols，重算会改变擦除位残 meta 的 zonk 结果 → 哈希漂移）。
-mkIfaceBase : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ModuleIface -> (String -> String) -> Module -> ModuleIface
-mkIfaceBase pkg parts prog sources clean norm m =
-  case cleanIfaceOf clean (moduleNameOf m) of
+mkStateBase : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ModuleState -> (String -> String) -> Module -> ModuleState
+mkStateBase pkg parts prog sources clean norm m =
+  case cleanStateOf clean (moduleNameOf m) of
     Just old => old
     Nothing =>
       let
@@ -702,7 +680,7 @@ mkIfaceBase pkg parts prog sources clean norm m =
             records
             m.moduleExportsOf
             cp
-      in ModuleIface
+      in ModuleState
         name
         pkg
         (sourceOf sources name)
@@ -717,34 +695,34 @@ mkIfaceBase pkg parts prog sources clean norm m =
         cp
         (defLocsOfDefs norm (cachedDefs cp))
 
-finishIface : List (String, String) -> List ModuleIface -> Module -> ModuleIface -> ModuleIface
-finishIface tbl clean m mi =
-  case cleanIfaceOf clean (miNameOf mi) of
+finishState : List (String, String) -> List ModuleState -> Module -> ModuleState -> ModuleState
+finishState tbl clean m mi =
+  case cleanStateOf clean (msNameOf mi) of
     Just old => old
     Nothing =>
-      ModuleIface
-        (miNameOf mi)
-        (miPackageOf mi)
-        (miSourceOf mi)
-        (miIfaceHashOf mi)
+      ModuleState
+        (msNameOf mi)
+        (msPackageOf mi)
+        (msSourceOf mi)
+        (msIfaceHashOf mi)
         (depHashesOf tbl m)
-        (miImportsOf mi)
-        (miImplicitImportsOf mi)
-        (miExportsOf mi)
-        (miFixitiesOf mi)
-        (miRecordsOf mi)
-        (miPreparedOf mi)
-        (miCachedOf mi)
-        (miDefLocsOf mi)
+        (msImportsOf mi)
+        (msImplicitImportsOf mi)
+        (msExportsOf mi)
+        (msFixitiesOf mi)
+        (msRecordsOf mi)
+        (msPreparedOf mi)
+        (msCachedOf mi)
+        (msDefLocsOf mi)
 
-ifacesGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ModuleIface -> (String -> String) -> List Module -> Check (List ModuleIface, List (String, String))
-ifacesGo pkg parts prog sources knownDeps clean norm modules =
+statesGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ModuleState -> (String -> String) -> List Module -> Check (List ModuleState, List (String, String))
+statesGo pkg parts prog sources knownDeps clean norm modules =
   let
-    built = map (\m => (m, mkIfaceBase pkg parts prog sources clean norm m)) modules
-    hashes = map (\p => (miNameOf (secondOf p), miIfaceHashOf (secondOf p))) built
+    built = map (\m => (m, mkStateBase pkg parts prog sources clean norm m)) modules
+    hashes = map (\p => (msNameOf (secondOf p), msIfaceHashOf (secondOf p))) built
     fullTbl = append knownDeps hashes
   in Vuna.Compiler.Base.Common.bind
-    (preparedIfaces fullTbl clean built)
+    (preparedStates fullTbl clean built)
     (\ifaces => OkC (ifaces, fullTbl))
 
 -- ---------------------------------------------------------------
@@ -795,25 +773,25 @@ dataNamesOf cp = map dtDataName (cachedDatas cp)
 ctorNamesOf : CachedProgram -> List String
 ctorNamesOf cp = concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)
 
-ifaceNamesOf : ModuleIface -> List String
-ifaceNamesOf m =
+stateNamesOf : ModuleState -> List String
+stateNamesOf m =
   let
-    cp = miCachedOf m
+    cp = msCachedOf m
   in append
     (dataNamesOf cp)
     (append (ctorNamesOf cp) (append (map dtDefName (cachedDefs cp)) (append (map dtInstSym (cachedInsts cp)) (append (map dtClassName (cachedClasses cp)) (map firstOf (cachedGlobals cp))))))
 
-ifaceArtifactNames : List ModuleIface -> List String
-ifaceArtifactNames ifaces = concatMap ifaceNamesOf ifaces
+stateArtifactNames : List ModuleState -> List String
+stateArtifactNames ifaces = concatMap stateNamesOf ifaces
 
-firstCoverageIssue : OwnerIndex -> List String -> List String -> List ModuleIface -> DtProgram -> Maybe String
+firstCoverageIssue : OwnerIndex -> List String -> List String -> List ModuleState -> DtProgram -> Maybe String
 firstCoverageIssue oi ourNames inherited ifaces prog =
   let
-    merged = ifaceArtifactNames ifaces
+    merged = stateArtifactNames ifaces
     mergedTbl = HashMap.ofNames merged
     ourTbl = HashMap.ofNames ourNames
     inhTbl = HashMap.ofNames inherited
-    preludeTbl = HashMap.ofNames ifacePreludeNames
+    preludeTbl = HashMap.ofNames statePreludeNames
     issue = coverageIssueGo oi ourTbl inhTbl mergedTbl preludeTbl (artifactNamesOf prog)
   in if issue == "" then Nothing else Just issue
 
@@ -822,14 +800,14 @@ firstCoverageIssue oi ourNames inherited ifaces prog =
 -- ---------------------------------------------------------------
 -- 本包模块 → 模块接口列表（拓扑序：Loader 的列表是依赖者在前的反序）。
 -- 入口声明（合成模块 `Main`）不写接口：它没有导出面、加载侧永远从源码进；
-coverageResult : OwnerIndex -> List String -> List String -> List ModuleIface -> DtProgram -> Check (List ModuleIface)
+coverageResult : OwnerIndex -> List String -> List String -> List ModuleState -> DtProgram -> Check (List ModuleState)
 coverageResult oi ourNames inherited ifaces prog =
   case firstCoverageIssue oi ourNames inherited ifaces prog of
     Just issue => icInternal "iface: ${issue}"
     Nothing => OkC ifaces
 
-export ifaceOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ModuleIface -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ModuleIface)
-ifaceOfPackage pkg sources knownDeps inherited clean modules entryDecls prog norm =
+export stateOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ModuleState -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ModuleState)
+stateOfPackage pkg sources knownDeps inherited clean modules entryDecls prog norm =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (unitOwnersOfModuleWith clean) modules
@@ -838,13 +816,13 @@ ifaceOfPackage pkg sources knownDeps inherited clean modules entryDecls prog nor
     parts = progPartsOf oi prog
     ourNames = map moduleNameOf ourModules
   in Vuna.Compiler.Base.Common.bind
-    (ifacesGo pkg parts prog sources knownDeps clean norm ourModules)
+    (statesGo pkg parts prog sources knownDeps clean norm ourModules)
     (\res => coverageResult oi ourNames inherited (firstOf res) prog)
 
 -- ---------------------------------------------------------------
 -- 单模块接口（LSP 增量写回）
 -- ---------------------------------------------------------------
--- 与 `ifaceOfPackage` 同一套归属 / 接口哈希 / 覆盖性语义，只构造 `name` 这一个模块的
+-- 与 `stateOfPackage` 同一套归属 / 接口哈希 / 覆盖性语义，只构造 `name` 这一个模块的
 -- 摘要（LSP 每次请求只精化当前模块，写回也只写它）。
 --   - `clean`：包内其余已判干净的模块记录（原样参与覆盖性检查，不重算）；
 --   - `knownDeps`：依赖包模块的接口哈希表（调用方从依赖 manifest 汇总）；
@@ -864,10 +842,10 @@ sameOwner mod Nothing = False
 ownedByModule : OwnerIndex -> String -> String -> Bool
 ownedByModule oi name artifact = sameOwner name (globalOwnerOf oi artifact)
 
-moduleCoverageOk : OwnerIndex -> List String -> String -> DtProgram -> ModuleIface -> Bool
+moduleCoverageOk : OwnerIndex -> List String -> String -> DtProgram -> ModuleState -> Bool
 moduleCoverageOk oi inherited name prog mi =
   let
-    present = ifaceNamesOf mi
+    present = stateNamesOf mi
   in allOwnedPresent oi inherited name (artifactNamesOf prog) present
 
 allOwnedPresent : OwnerIndex -> List String -> String -> List String -> List String -> Bool
@@ -880,8 +858,8 @@ allOwnedPresent oi inherited name (a :: rest) present =
   else
     memName a present && allOwnedPresent oi inherited name rest present
 
-export ifaceOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ModuleIface -> List Module -> DtProgram -> (String -> String) -> String -> Check ModuleIface
-ifaceOfModule pkg si knownDeps inherited clean modules prog norm name =
+export stateOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ModuleState -> List Module -> DtProgram -> (String -> String) -> String -> Check ModuleState
+stateOfModule pkg si knownDeps inherited clean modules prog norm name =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (unitOwnersOfModuleWith clean) modules
@@ -894,9 +872,9 @@ ifaceOfModule pkg si knownDeps inherited clean modules prog norm name =
     Nothing => icInternal "iface: module ${name} is not part of the checked package"
     Just m =>
       let
-        mi0 = mkIfaceBase pkg parts prog [(name, si)] [] norm m
-        tbl = append knownDeps (map (\x => (miNameOf x, miIfaceHashOf x)) (append clean [mi0]))
-        mi = finishIface tbl [] m mi0
+        mi0 = mkStateBase pkg parts prog [(name, si)] [] norm m
+        tbl = append knownDeps (map (\x => (msNameOf x, msIfaceHashOf x)) (append clean [mi0]))
+        mi = finishState tbl [] m mi0
       in Vuna.Compiler.Base.Common.bind (preparedForModule m) (
           \prep =>
             let
@@ -904,9 +882,9 @@ ifaceOfModule pkg si knownDeps inherited clean modules prog norm name =
             in if moduleCoverageOk oi inherited name prog miP then OkC miP else icInternal "iface: module ${name} has uncovered artifacts"
         )
 
-export moduleNamesOf : List ModuleIface -> List String
+export moduleNamesOf : List ModuleState -> List String
 moduleNamesOf [] = []
-moduleNamesOf (m :: rest) = miNameOf m :: moduleNamesOf rest
+moduleNamesOf (m :: rest) = msNameOf m :: moduleNamesOf rest
 
 -- | `SourceInfo`：路径 / 源内容摘要 / mtime / size（全部参与载荷 roundtrip）。
 export encSourceInfo : SourceInfo -> List String -> List String
@@ -927,25 +905,25 @@ decDepPair fuel c =
     (decStr (fuel - 1) c)
     (\n, b1 => thenPair (decStr (fuel - 1) b1) (\h, b2 => Just ((n, h), b2)))
 
--- | `ModuleIface` 的规范编码（字段顺序 = record 声明顺序）。
-encModuleIfacePayload : ModuleIface -> List String -> List String
-encModuleIfacePayload m acc =
+-- | `ModuleState` 的规范编码（字段顺序 = record 声明顺序）。
+encModuleStatePayload : ModuleState -> List String -> List String
+encModuleStatePayload m acc =
   encStr
-    m.miName
-    (encStr m.miPackage (encSourceInfo m.miSource (encStr m.miIfaceHash (encList encDepPair m.miDepHashes (encList encImport m.miImports (encList encImport m.miImplicitImports (encList encExportEntry m.miExports (encList encFixity m.miFixities (encList encRecordMeta m.miRecords (encList encDecl m.miPrepared (encCachedProgram m.miCached (encList encDefLoc m.miDefLocs acc))))))))))))
+    m.msName
+    (encStr m.msPackage (encSourceInfo m.msSource (encStr m.msIfaceHash (encList encDepPair m.msDepHashes (encList encImport m.msImports (encList encImport m.msImplicitImports (encList encExportEntry m.msExports (encList encFixity m.msFixities (encList encRecordMeta m.msRecords (encList encDecl m.msPrepared (encCachedProgram m.msCached (encList encDefLoc m.msDefLocs acc))))))))))))
 
--- | `ModuleIface` 载荷字节（落盘用）。
-export encModuleIfaceAt : ModuleIface -> List String -> List String
-encModuleIfaceAt = encModuleIfacePayload
+-- | `ModuleState` 载荷字节（落盘用）。
+export encModuleStateAt : ModuleState -> List String -> List String
+encModuleStateAt = encModuleStatePayload
 
-export encModuleIface : ModuleIface -> String
-encModuleIface m = encTop encModuleIfacePayload m
+export encModuleState : ModuleState -> String
+encModuleState m = encTop encModuleStatePayload m
 
-export decModuleIfaceAt : Int -> Cur -> Maybe (ModuleIface, Cur)
-decModuleIfaceAt = decModuleIfacePayload
+export decModuleStateAt : Int -> Cur -> Maybe (ModuleState, Cur)
+decModuleStateAt = decModuleStatePayload
 
-decModuleIfacePayload : Int -> Cur -> Maybe (ModuleIface, Cur)
-decModuleIfacePayload fuel c =
+decModuleStatePayload : Int -> Cur -> Maybe (ModuleState, Cur)
+decModuleStatePayload fuel c =
   do
     p1 <- decStr (fuel - 1) c
     p2 <- decStr (fuel - 1) (secondOf p1)
@@ -961,10 +939,10 @@ decModuleIfacePayload fuel c =
     p12 <- decCachedProgram (fuel - 1) (secondOf p11)
     p13 <- decList decDefLoc (fuel - 1) (secondOf p12)
     pure
-      (ModuleIface (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13), secondOf p13)
+      (ModuleState (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13), secondOf p13)
 
-export decModuleIfaceComplete : String -> Maybe ModuleIface
-decModuleIfaceComplete s =
-  case decModuleIfacePayload (strLength s) (curOf s) of
+export decModuleStateComplete : String -> Maybe ModuleState
+decModuleStateComplete s =
+  case decModuleStatePayload (strLength s) (curOf s) of
     Nothing => Nothing
     Just (m, rest) => if curAtEnd rest then Just m else Nothing

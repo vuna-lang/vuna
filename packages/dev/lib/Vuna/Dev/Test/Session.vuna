@@ -41,7 +41,7 @@ export record Session where
   -- | 当前依赖接口的包目录（base 绝对路径；空 = 尚未建立）。
   sesDir : String
   -- | 缓存的依赖模块接口。
-  sesIfaces : List ModuleIface
+  sesIfaces : List ModuleState
   -- | check 路径的 termAux 预处理缓存。
   sesAux : Maybe AuxCache
   -- | interp 路径的 termAux 预处理缓存。
@@ -75,7 +75,7 @@ sesDirOf : Session -> String
 sesDirOf s = s.sesDir
 
 -- | 内部：`sesIfaces` 的投影。
-sesIfacesOf : Session -> List ModuleIface
+sesIfacesOf : Session -> List ModuleState
 sesIfacesOf s = s.sesIfaces
 
 -- | 内部：`sesAux` 的投影。
@@ -88,7 +88,7 @@ sesEvalAuxOf s = s.sesEvalAux
 
 -- | 内部：用 base 目录自己的包上下文（`contextForDir`）读依赖接口——包身份、包环境、
 -- 依赖图都从它的 manifest 推出，与 `vuna check <base>` 写侧完全同口径。
-readBaseIfaces : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Maybe (List ModuleIface))
+readBaseIfaces : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Maybe (List ModuleState))
 readBaseIfaces baseDir =
   do
     ctxR <- contextForDir baseDir
@@ -98,7 +98,7 @@ readBaseIfaces baseDir =
 
 -- | 内部：会话可用性——缓存目录命中就直接用，否则读一次接口并写回（读失败或为空
 -- 给 `Nothing`）。
-ensureSession : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef Session -> String -> Eff r (Maybe (List ModuleIface))
+ensureSession : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef Session -> String -> Eff r (Maybe (List ModuleState))
 ensureSession sess baseDir =
   do
     s <- MutRef.read sess
@@ -142,7 +142,7 @@ sessionCheckSample sess baseDir source =
 
 -- | 内部：把增量 check 结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。
-applyCheckResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ModuleIface -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Eff r (Maybe CheckSample)
+applyCheckResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ModuleState -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Eff r (Maybe CheckSample)
 applyCheckResult sess s baseDir ifaces result =
   case result of
     ErrC e => pure (Just (CheckSample (Just e) []))
@@ -175,7 +175,7 @@ sessionEvalSample sess baseDir source =
 
 -- | 内部：把增量求值结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。
-applyEvalResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ModuleIface -> Check (Bool, String, Maybe AuxCache) -> Eff r (Maybe EvalSample)
+applyEvalResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ModuleState -> Check (Bool, String, Maybe AuxCache) -> Eff r (Maybe EvalSample)
 applyEvalResult sess s baseDir ifaces result =
   case result of
     ErrC e => pure (Just (EvalSample (Just e) ""))

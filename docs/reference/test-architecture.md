@@ -23,7 +23,7 @@ suite 按包拆成独立文件（`packages/<owner>/test/suite.toml`），`test/s
 
 ```text
         VUNA_PKG_STATE（一次 run 一个目录；默认 ~/.vuna/test-state）
-                          iface/<addr>
+                    modules/<pkgKey>/<Module>.state
                               ▲
         ┌─────────────────────┴──────────────────────┐
         │ test scheduler：父进程解析状态、预热一次   │
@@ -39,7 +39,7 @@ suite 按包拆成独立文件（`packages/<owner>/test/suite.toml`），`test/s
 
 1. **一次 run 一个包状态目录**：默认 `~/.vuna/test-state`（测试专用，不与开发缓存共用；
    `nix run .#vuna-run-tests` 导出）。父进程解析一次，所有 worker/case 继承同一路径；
-   模块接口落在 `VUNA_PKG_STATE/iface`。
+   模块接口落在 `VUNA_PKG_STATE/modules`。
 2. **父进程只预热一次**：`vuna check packages/base`（需要时 `check .`）；worker 不各自 warmup。
 3. **默认共享，隔离显式**：steps 文件头写 `# store-isolated` 的 case 用 `${caseTmp}/state`；
    其余共享。断言缓存布局、GC、冷命中、只读语义的用例必须隔离。
@@ -48,10 +48,11 @@ suite 按包拆成独立文件（`packages/<owner>/test/suite.toml`），`test/s
 
 ### 2.2 为什么可以共用
 
-- 模块接口（`<pkg>/.vuna/iface` 或 `VUNA_PKG_STATE/iface`）是输入寻址 + 原子写：
-  同一输入同一路径、同一份字节；日常 `check`/`build` 与测试并发写不会互相覆盖。
-- 编译器身份在 `ver` 输入里：身份取自产物 `build-id` 的内容，同源同身份——日常 CLI 与测试
-  用**不同源码**构建的二进制地址不同，不会读错；同源的不同副本则共享对象。
+- 模块状态（`<pkg>/.vuna/modules` 或 `VUNA_PKG_STATE/modules`）是固定路径 + 帧头输入摘要 +
+  原子写：同一输入命中同一文件；不同输入覆盖同一路径，读侧按帧头拒绝。并发写可能互相覆盖，
+  正确性不受影响，但命中率会抖。
+- 编译器身份在输入摘要里：身份取自产物 `build-id` 的内容，同源同身份——日常 CLI 与测试用
+  **不同源码**构建的二进制摘要不同，不会读错；同源的不同副本命中同一文件。
 - 删除对象只会导致重算，不会导致错误；GC 因此是性能问题，不是正确性问题。
 
 ### 2.3 并发边界（`cache.md` 的补充）
@@ -139,7 +140,7 @@ typed wrapper 走 `runProjectMixed`，宿主组用 `Test.HostReal`。
 ## 4. 结果判定：没有 verdict 对象
 
 - golden / error / steps 每次都真正执行；不写 `objects/test`，也不登记 roots。
-- 判定的可复用性靠输入寻址的**模块接口**对象（`<pkg>/.vuna/iface`），
+- 判定的可复用性靠输入寻址的**模块接口**对象（`<pkg>/.vuna/modules`），
   不是"上次这个 case 过了"。
 
 ## 5. 产物：写包目录

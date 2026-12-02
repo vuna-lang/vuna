@@ -178,12 +178,12 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | --- | --- | --- |
 | `Driver.SplitGen` | **唯一** codegen 生成器：逐模块 split 的声明归属表与分文件装配（每单元经 `Lowering.Program` 出 `IrUnit`） | `generateDtSplitProgram` |
 | `Driver.Split` | 输出文件模型与构建脚本生成：`SplitFile`、依赖序、按内容哈希增量的 `build.sh` | `SplitFile`、`buildScript`、`writeSplitFiles`、`writeSplitFilesIfChanged` |
-| `Driver.Owner` | **声明归属表**（从 `Driver.SplitGen` 抽出）：声明名 / 实例名 / 派生实例名 / class 投影名 / `Dict_` → 模块。来源两类：源码模块从已解析声明推导，接口模块从 `miCached` 重建；codegen 与接口切分共用 | `unitOwnersOfDecls`、`unitOwnersOfCached`、`splitMetaOf`、`splitDefOwnerOf` |
+| `Driver.Owner` | **声明归属表**（从 `Driver.SplitGen` 抽出）：声明名 / 实例名 / 派生实例名 / class 投影名 / `Dict_` → 模块。来源两类：源码模块从已解析声明推导，状态模块从 `msCached` 重建；codegen 与状态切分共用 | `unitOwnersOfDecls`、`unitOwnersOfCached`、`splitMetaOf`、`splitDefOwnerOf` |
 | `Driver.Cache` | 接口摘要载体（TTC 思路）：`CachedProgram` = 闭合 datas / defs（含 body）/ globals / insts / classes（**不含 sols/next**）；写侧按出现点深度 zonk（class 字段类型的深度 = 类参数个数，多参数 class 不是固定 1），读侧 `cachedProgramValid` 校验（无 meta/负索引/自由变量；body 擦除位置的未解 meta 允许并按包段重编号） | `cachedOfProgram`、`cachedProgramValid`、`shiftCachedProgram`、`summaryMetaSegment` |
-| `Driver.Iface` | **模块级接口**（TTC 思路）：`ModuleIface`（闭合产物 + 终止性上下文 `miPrepared` + `miRecords` + exports/fixities/imports + `miIfaceHash`/`miDepHashes`/`miSource`/`miDefLocs`），按地址写 `<pkg>/.vuna/iface/<addr>`（`Base.Store` framing、codec 见 `ifaceSchema`）；按归属把 `DtProgram` 切成每模块摘要 | `ifaceOfPackage`、`readIfaceAtEff`、`writeIfaceShadow` |
+| `Driver.Iface` | **模块状态**（TTC 思路）：`ModuleState`（闭合产物 + 终止性上下文 `msPrepared` + `msRecords` + exports/fixities/imports + `msIfaceHash`/`msDepHashes`/`msSource`/`msDefLocs`），按固定路径写 `<pkg>/.vuna/modules/<pkgKey>/<模块>.state`（`Base.Store` framing，codec = `module-state 1@<cmAddr>`）；按归属把 `DtProgram` 切成每模块状态 | `stateOfPackage`、`readStateOfModEff`、`writeStates` |
 | `Driver.Dt` | DT 路径 facade（供 `Compile` / `CompilerCli` / `Interp` / LSP 使用）：单一 `PackageContext` 加载形状；内存源码检查/洞目标、`dtMainKind`、`dtEvalExprInfo`；接口摘要路径的起始 Ec 组装（`depStartOf`）与接口/预置模块入口 | `dtCheck`、`dtCheckWithProgramParts`、`dtCheckPackageWithIfacesParts`、`dtSplitProjectParts`、`dtSplitProjectWithIfaces`、`CheckedPackage` |
-| `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按地址读 `<包状态>/iface/<addr>`（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖接口按地址逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；接口影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
-| `Driver.Graph` | 查询图节点表：`GraphNode`（key = 输入地址、kind = 源摘要/接口/pass、deps、cost）与 `ifaceNodesOf` / `graphLayers` / `graphStats`。当前接模块接口 / 源摘要 / 优化 pass 节点（`ifaceGraphOf` / `passNodesOf`），闭包外依赖保留 `ext:` 哨兵；`planLayers` 按依赖层输出 `NodeHit` / `NodeRecompute`（`isHit` 由调用方给，图本身不做 I/O），`planSummary` 给命中/重算计数；有效性仍由对象库回答。生产路径只接模块接口节点：pass 节点不执行、不落盘，IR pass 链仍走 `Passes.passSpan` | `ifaceNodesOf`、`graphLayers`、`graphStats` |
+| `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按固定路径读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖模块状态按帧头逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；状态影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
+| `Driver.Graph` | 查询图节点表：`GraphNode`（key = 输入地址、kind = 源摘要/模块状态/pass、deps、cost）与 `ifaceNodesOf` / `graphLayers` / `graphStats`。当前接模块状态 / 源摘要 / 优化 pass 节点（`ifaceGraphOf` / `passNodesOf`），闭包外依赖保留 `ext:` 哨兵；`planLayers` 按依赖层输出 `NodeHit` / `NodeRecompute`（`isHit` 由调用方给，图本身不做 I/O），`planSummary` 给命中/重算计数；有效性由模块状态的帧头回答。生产路径只接模块状态节点：pass 节点不执行、不落盘，IR pass 链仍走 `Passes.passSpan` | `ifaceNodesOf`、`graphLayers`、`graphStats` |
 | `Driver.CompilerCli` | 编译器自己的 CLI（`vuna-compiler`）；含受限进程执行入口 `runIn`；workspace check/build 单元、`pack --package`、`version` | `runCompilerCli`、`compilerUsageLines`、`runIn` |
 | `Driver.Target` | 非 OCaml 目标的后端驱动：检查 + lowering，把 `IrProgram` 编码后经临时文件交独立进程 `vuna-target-<t>`（`--ir` / `--out` / `--print` / `--diag`）；产物不缓存，每次启动插件；不 import 任何后端实现 | `compileBackend`、`dispatch` |
 
@@ -245,19 +245,17 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 ## 接口摘要（TTC 式模块化精化）
 
 `vuna check` / `build` / `compile` 可以**只精化本包声明**：依赖包的模块产物被压缩成闭合的
-接口摘要，根包从接口重建精化起始状态。模型参考 Idris2 的 TTC：**摘要只含闭合结果，不携带
+模块状态，根包从状态重建精化起始状态。模型参考 Idris2 的 TTC：**状态只含闭合结果，不携带
 elab 状态**（没有跨包 `sols` / `next` / dict goals）。
 
-粒度分两层：
+粒度是一层：
 
-- **模块级接口**：`Driver.Iface.ModuleIface`，每模块一个对象
-  `<pkg>/.vuna/iface/<模块接口地址>`（Store framing，写侧只写内容变化的模块），依赖侧按地址
-  装载、逐项校验；
-- **模块 Core 对象**：`CachedProgram` + 自带定义位置表，写 `<pkg>/.vuna/core/<Core 地址>`
-  （codec `vuna-core 1`）；写侧随接口写回产出，可用 `VUNA_CORE_WRITE=0` 关闭；依赖 /
-  干净模块默认读它，缺失或审计不一致时回退接口内嵌载荷（`VUNA_CORE_READ=0` 强制回退）；
-- **依赖身份**：`manifest:<toml 摘要>:<根源闭包摘要>`，不落独立对象；依赖接口的
-  覆盖性按地址探测导出面。依赖模块接口的顺序不在载荷里：由编译器按
+- **模块状态**：`Driver.Iface.ModuleState`（闭合产物 + 终止性上下文 + 元数据），
+  每模块一个文件 `<pkg>/.vuna/modules/<pkgKey>/<模块名路径>.state`。文件是标准 Store
+  framing，codec 里带输入摘要（`module-state 1@<cmAddr>`）：读侧只读帧头判断是否命中，
+  写侧只写内容变化的模块。没有独立的 Core 对象、没有 `VUNA_CORE_*` 开关。
+- **依赖身份**：`manifest:<toml 摘要>:<根源闭包摘要>`，不落独立对象；依赖模块状态的
+  覆盖性按帧头探测导出面。模块状态的顺序不在载荷里：由编译器按
   （内容键, 模块名）确定性排序。
 
 设计、字段、失效判定与 `ifaceHash` 口径见 [cache.md](cache.md)。
@@ -266,24 +264,24 @@ elab 状态**（没有跨包 `sols` / `next` / dict goals）。
 
 ```text
 check / build pkg
-  ├─ 没有 check 结果重放：每次都精化（失败的检查同样重跑，干净模块按接口复用）
+  ├─ 没有 check 结果重放：每次都精化（失败的检查同样重跑，干净模块按状态复用）
   ├─ VUNA_ELAB_FULL=1 → 全量：loadProject + elabProgramFull（整闭包）
-  └─ 否则 depIfacesOf：逐依赖包按地址读 `<包状态>/iface/`（导出面缺件 ⇒ 回退全量）
-        ├─ schema/编译器/包名、模块源哈希、miDepHashes 链、源码模块集合 任一失败
-        │     → 全量回退（并重写本包接口）
-        └─ 全部可用 → 接口路径（无干净模块 = 包内全量；有干净模块 = 只精化脏模块）：
-              modulesOfIfaces + cleanModules → Loader.loadProjectWithPreloaded（依赖 + 干净模块零 parse）
+  └─ 否则 depIfacesOf：逐依赖包读 `<包状态>/modules/` 帧头（导出面缺件 ⇒ 回退全量）
+        ├─ 帧头 codec 里的输入摘要 / 载荷校验 / 源码模块集合 任一失败
+        │     → 全量回退（并重写本包模块状态）
+        └─ 全部可用 → 状态路径（无干净模块 = 包内全量；有干净模块 = 只精化脏模块）：
+              modulesOfStates + cleanModules → Loader.loadProjectWithPreloaded（依赖 + 干净模块零 parse）
                 → resolveProjectKeeping（种子模块已解析，跳过）
-                → depStartOf（起始 Ec + globals；依赖 artifacts 来自模块摘要）
+                → depStartOf（起始 Ec + globals；依赖 artifacts 来自模块状态）
                 → elabProgramFullWithAux（只喂脏模块 decls + 入口；干净/依赖 decls 只作终止性/record 上下文）
                 → checkDtProgram（擦除/名字护栏；datas = 依赖 datas + 本包 datas）
-                → 写本包 per-module 接口（ifaceOfPackage：按归属切分 + zonk + 接口哈希）
+                → 写本包 per-module 状态（stateOfPackage：按归属切分 + zonk + iface 哈希）
 ```
 
-摘要字段（每个模块只存**自己的声明**，依赖闭包由读方逐包合并）：`datas`（kind + 构造子类型）、
+状态字段（每个模块只存**自己的声明**，依赖闭包由读方逐包合并）：`datas`（kind + 构造子类型）、
 `defs`（type + body）、`globals`（签名面）、`insts`（tele / 约束 / 头）、`classes`（投影 /
-字段类型）、`miDecls`（已解析源码声明，供 record 精化使用；终止性分析已改读精化产物）、exports /
-fixities / imports、`miSource`、`miIfaceHash`、`miDepHashes`。
+字段类型）、`msRecords`（record 头）、`msPrepared`（终止性上下文）、exports / fixities /
+imports、`msSource`、`msIfaceHash`、`msDepHashes`、`msDefLocs`。
 
 ### 硬不变量
 
@@ -299,15 +297,15 @@ fixities / imports、`miSource`、`miIfaceHash`、`miDepHashes`。
 4. 精化器允许**擦除位置**的未解元变量：摘要里这类 meta 按包段 `(idx+1) << 30` 重编号，消费方
    当作新的未解元变量（只出现在不生成代码、不参与运行时比较的位置）。
 5. **record 精化需要依赖包的 record 头**：字段访问 / record 更新 / record 模式在语法降级里
-   依赖 `RecordMeta`，候选 record 来自**源码 decls**。接口路径把依赖模块的 `miDecls` 作为
-   `termAux` 传入 `prepareDeclsWith`，只取 record 头参与降级、不精化它们——缺了它，依赖包
-   类型上的字段访问会报 `unknown field`（如 `c.commentKind`）。
-6. **接口哈希链必须闭合**：`miIfaceHash` 覆盖导出面 + 导出定义体（不含 span / 源路径）；
-   `miDepHashes` 记录直接 import 的接口哈希，读侧逐项比对（包内模块也参与）。
+   依赖 `RecordMeta`。状态路径把依赖模块的 `msRecords` 作为 `termAux` 传入
+   `prepareDeclsWith`，只取 record 头参与降级、不精化它们——缺了它，依赖包类型上的字段访问
+   会报 `unknown field`（如 `c.commentKind`）。
+6. **接口哈希链必须闭合**：`msIfaceHash` 覆盖导出面 + 导出定义体（不含 span / 源路径）；
+   `msDepHashes` 记录直接 import 的接口哈希，读侧逐项比对（包内模块也参与）。
 
 ### 已知边界
 
-- 接口物理单位是**模块**（per-module 文件 + manifest）；包内精化按模块增量（干净模块复用、脏性沿 import 保守传播）。
+- 状态物理单位是**模块**（per-module 文件）；包内精化按模块增量（干净模块复用、脏性沿 import 保守传播）。
 - 依赖包的实例/类仍全部并入精化环境（过近似）；模块签名隔离另立项。
 - 纯代码生成整包跑（生成占冷 build ~10–20%，逐单元可并部分仅 7–8%，
   并行收益 <7%；见 [compiler-benchmarks.md](compiler-benchmarks.md)）。

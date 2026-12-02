@@ -1,14 +1,14 @@
 # store-isolated: 断言包对象/包状态目录行为，使用 case 私有项目目录。
 # 59) `vuna deps clean [--dry-run] [DIR]`：清空项目内 `.vuna/packages` 的包对象族
-#     （`objects/pkg`、`pkgs`、`tmp`），不碰同级的 `.vuna/iface` 包状态。
-run: sh -c 'rm -rf "$TMPDIR/clean-project"; mkdir -p "$TMPDIR/clean-project/.vuna/packages/objects/pkg" "$TMPDIR/clean-project/.vuna/packages/pkgs/fake" "$TMPDIR/clean-project/.vuna/packages/tmp" "$TMPDIR/clean-project/.vuna/iface"; printf "[package]\nname = \"clean\"\n" > "$TMPDIR/clean-project/vuna.toml"; printf x > "$TMPDIR/clean-project/.vuna/packages/objects/pkg/obj"; printf fake > "$TMPDIR/clean-project/.vuna/packages/pkgs/fake/.complete"; printf iface > "$TMPDIR/clean-project/.vuna/iface/state"'
+#     （`objects/pkg`、`pkgs`、`tmp`），不碰同级的 `.vuna/modules` 包状态。
+run: sh -c 'rm -rf "$TMPDIR/clean-project"; mkdir -p "$TMPDIR/clean-project/.vuna/packages/objects/pkg" "$TMPDIR/clean-project/.vuna/packages/pkgs/fake" "$TMPDIR/clean-project/.vuna/packages/tmp" "$TMPDIR/clean-project/.vuna/modules"; printf "[package]\nname = \"clean\"\n" > "$TMPDIR/clean-project/vuna.toml"; printf x > "$TMPDIR/clean-project/.vuna/packages/objects/pkg/obj"; printf fake > "$TMPDIR/clean-project/.vuna/packages/pkgs/fake/.complete"; printf iface > "$TMPDIR/clean-project/.vuna/modules/state"'
 exit: 0
 
 run: sh -c '"$VUNA" deps clean --dry-run "$TMPDIR/clean-project" 2>&1'
 out-contains: deps clean: would remove
 run: sh -c '"$VUNA" deps clean "$TMPDIR/clean-project" 2>&1'
 out-contains: deps clean: removed
-run: sh -c 'test ! -d "$TMPDIR/clean-project/.vuna/packages/objects/pkg" && test ! -d "$TMPDIR/clean-project/.vuna/packages/pkgs" && test -f "$TMPDIR/clean-project/.vuna/iface/state"'
+run: sh -c 'test ! -d "$TMPDIR/clean-project/.vuna/packages/objects/pkg" && test ! -d "$TMPDIR/clean-project/.vuna/packages/pkgs" && test -f "$TMPDIR/clean-project/.vuna/modules/state"'
 exit: 0
 
 # `deps prune` 只删未被当前项目依赖声明的对象。
@@ -16,7 +16,7 @@ run: sh -c 'mkdir -p "$TMPDIR/clean-project/.vuna/packages/objects/pkg"; printf 
 out-contains: deps prune: would remove 1
 run: sh -c '"$VUNA" deps prune "$TMPDIR/clean-project" 2>&1'
 out-contains: deps prune: removed 1
-run: sh -c 'test ! -f "$TMPDIR/clean-project/.vuna/packages/objects/pkg/deadbeef" && test -f "$TMPDIR/clean-project/.vuna/iface/state"'
+run: sh -c 'test ! -f "$TMPDIR/clean-project/.vuna/packages/objects/pkg/deadbeef" && test -f "$TMPDIR/clean-project/.vuna/modules/state"'
 exit: 0
 
 # 旧 flag 已移除：`--store` / `--gc` 是未知参数（退出码 2）。
