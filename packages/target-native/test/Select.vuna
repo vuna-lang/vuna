@@ -29,7 +29,113 @@ problems : List String
 problems =
   append
     (append (append wrapProblems bitProblems) (append cmpProblems (append natProblems constProblems)))
-    (append planProblems (append peepholeProblems (append divProblems (append branchProblems (append noWrapProblems (append floatProblems (append cleanupProblems cleanupTestProblems)))))))
+    (append planProblems (append peepholeProblems (append divProblems (append branchProblems (append noWrapProblems (append floatProblems (append cleanupProblems (append cleanupTestProblems readWriteProblems))))))))
+
+-- | 逐指令锁 `instrWritesReg` / `instrReadsReg` 的显式与隐式寄存器。
+--   槽提升用它们判断「这个寄存器之后会不会被改写 / 还会不会被读」；漏一条
+--   隐式写就会把槽提升进随后被覆盖的寄存器。
+writeCases : List (Instr, Reg)
+writeCases =
+  [
+    (IMov (OpReg Rdi) (OpImm 1), Rdi),
+    (IMov32 Rdi (OpImm 1), Rdi),
+    (ILea Rdi "x", Rdi),
+    (ILeaMem Rdi Rbp (0 - 16), Rdi),
+    (ILeaScale Rdi Rbp 1 0, Rdi),
+    (IMovzx Rdi (OpMem Rbp (0 - 16)), Rdi),
+    (IMovzxAl, Rax),
+    (IMovFsLoad Rdi 0, Rdi),
+    (IBin "add" (OpImm 1), Rax),
+    (IBinReg "add" Rdi (OpImm 1), Rdi),
+    (ISetcc "e" Rdi, Rdi),
+    (ICmov "e" Rdi (OpReg Rax), Rdi),
+    (INeg Rdi, Rdi),
+    (IPop Rdi, Rdi),
+    (ITrunc32 Rdi, Rdi),
+    (IXmmToInt Rdi 0, Rdi),
+    (IXmmToReg Rdi 0, Rdi),
+    (IXchg32 (OpMem Rbp (0 - 16)) Rdi, Rdi),
+    (IXchg64 (OpMem Rbp (0 - 16)) R12, R12),
+    (ILockCmpxchg32 (OpMem Rbp (0 - 16)) Rdx, Rax),
+    (ILockCmpxchg64 (OpMem Rbp (0 - 16)) Rdx, Rax),
+    (IMulSigned Rdi, Rax),
+    (IMulSigned Rdi, Rdx),
+    (IDiv Rdi, Rax),
+    (IDiv Rdi, Rdx),
+    (IDivUnsigned Rdi, Rax),
+    (ICqo, Rdx),
+    (IRepMovsb, Rcx),
+    (IRepMovsb, Rsi),
+    (IRepMovsb, Rdi),
+    (IRepeCmpsb, Rcx),
+    (IRepeCmpsb, Rsi),
+    (IRepeCmpsb, Rdi)
+  ]
+
+readCases : List (Instr, Reg)
+readCases =
+  [
+    (IMov (OpReg Rdi) (OpReg Rsi), Rsi),
+    (IMov32 Rdi (OpReg Rsi), Rsi),
+    (IMov32 Rdi (OpMem Rbp (0 - 16)), Rbp),
+    (IMov32Mem (OpMem Rbp (0 - 16)) Rdi, Rbp),
+    (IMov32Mem (OpMem Rbp (0 - 16)) Rdi, Rdi),
+    (ICmp32 (OpMem Rbp (0 - 16)) 0, Rbp),
+    (ILeaMem Rdi Rbp (0 - 16), Rbp),
+    (ILeaScale Rdi Rbp 2 0, Rbp),
+    (IBin "add" (OpImm 1), Rax),
+    (IMovzxAl, Rax),
+    (ICmov "e" Rdi (OpReg Rax), Rdi),
+    (ICmov "e" Rdi (OpReg Rax), Rax),
+    (ICqo, Rax),
+    (IDiv Rdi, Rax),
+    (IDiv Rdi, Rdx),
+    (IDiv Rdi, Rdi),
+    (IDivUnsigned Rdi, Rax),
+    (IMulSigned Rdi, Rax),
+    (IMulSigned Rdi, Rdi),
+    (ILockCmpxchg32 (OpMem Rbp (0 - 16)) Rdx, Rax),
+    (ILockCmpxchg32 (OpMem Rbp (0 - 16)) Rdx, Rdx),
+    (ILockCmpxchg32 (OpMem Rbp (0 - 16)) Rdx, Rbp),
+    (IXchg32 (OpMem Rbp (0 - 16)) Rdi, Rdi),
+    (IXchg32 (OpMem Rbp (0 - 16)) Rdi, Rbp),
+    (ILockBts (OpMem Rbp (0 - 16)) 1, Rbp),
+    (ILockInc64 (OpMem Rbp (0 - 16)), Rbp),
+    (ILockDec64 (OpMem Rbp (0 - 16)), Rbp),
+    (IMovFsStore 0 Rdi, Rdi),
+    (IMovByteOp (OpMem Rbp (0 - 16)) 0, Rbp),
+    (IMovByteRegOp (OpMem Rbp (0 - 16)) Rdi, Rbp),
+    (IMovByteRegOp (OpMem Rbp (0 - 16)) Rdi, Rdi),
+    (IRepMovsb, Rcx),
+    (IRepMovsb, Rsi),
+    (IRepMovsb, Rdi),
+    (IRepeCmpsb, Rcx),
+    (IRepeCmpsb, Rsi),
+    (IRepeCmpsb, Rdi)
+  ]
+
+readWriteProblems : List String
+readWriteProblems = append writeProblems readProblems
+
+writeProblems : List String
+writeProblems =
+  concatMap (
+      \p =>
+        let
+          i = firstOf p
+          r = secondOf p
+        in if instrWritesReg r i then [] else ["instrWritesReg missed " ++ regText r]
+    ) writeCases
+
+readProblems : List String
+readProblems =
+  concatMap (
+      \p =>
+        let
+          i = firstOf p
+          r = secondOf p
+        in if instrReadsReg r i then [] else ["instrReadsReg missed " ++ regText r]
+    ) readCases
 
 wrapProblems : List String
 wrapProblems =
@@ -384,7 +490,15 @@ cleanupProblems : List String
 cleanupProblems =
   append
     (append cleanupSlotProblems cleanupImmKeepProblems)
-    (append cleanupFoldProblems cleanupImmFoldProblems)
+    (append cleanupFoldProblems (append cleanupImmFoldProblems cqoKeepProblems))
+
+-- | `mov rax, s; cqo`：`cqo` 隐式读 rax，拷贝传播不能把装载删掉。
+cqoKeepProblems : List String
+cqoKeepProblems =
+  let
+    body = [IMov (OpReg Rax) (OpReg Rbx), ICqo]
+    out = cleanup body
+  in if length out == 2 then [] else ["cqo keep: " ++ strFromInt (length out) ++ " instrs"]
 
 -- | `mov rax, [slot]; mov r11, rax; …; add rax, r11`：rax 仍被读，装载必须保留。
 cleanupSlotProblems : List String
