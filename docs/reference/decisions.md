@@ -8,7 +8,7 @@
 | ID | 取舍 | 位置 |
 | --- | --- | --- |
 | DEC-rig | 定义性相等不比 `rig`（擦除格子不参与类型相等） | [core.md](core.md) §3 |
-| DEC-nat | 超过 `natChainMaxValue` 的 Nat 链饱和成相等（预算 `convFuelBase + 4*depth`、`convFuelMax` 封顶） | [core.md](core.md) §3 |
+| DEC-nat | Nat 算术饱和到 `max_int`（因此 `Succ max = max`）；字面量按整数精确相等，不再有链长上限 | [core.md](core.md) §2、[primitives.md](primitives.md) §3.1 |
 | 前端不支持清单 | guard / `\case` / 类型层 lambda / 用户宏等已决边界 | [frontend-syntax.md](frontend-syntax.md) §11 |
 | 无 manifest 能力门控 | `prim_*`（纯原语）任意包可直调；宿主效应原语是隐藏名（剩余缺口见 gh#104） | [effects.md](effects.md) §8.6 |
 | CPS 机器节点类型 | 机器级类型（`Control` / 续延 / `Step`）不进 `IrTy`，机器 pass 的节点类型槽统一 `IrTyOpaque`；空槽由 `Ir.Validate` 拒绝 | [ir.md](ir.md)「已知边界」 |

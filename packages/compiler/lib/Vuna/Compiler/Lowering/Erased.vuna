@@ -66,6 +66,7 @@ eraseTermIn allowErased ctx t =
             icInternal "erased core: erased binder ${name} used at runtime"
     TGlobal name => OkC (TGlobal name)
     TInt n => OkC (TInt n)
+    TNat n => OkC (TNat n)
     TStr s => OkC (TStr s)
     TFloat raw => OkC (TFloat raw)
     TBool b => OkC (TBool b)
@@ -153,6 +154,7 @@ validateErasedIn ctx t =
         OkC 0
     TGlobal _ => OkC 0
     TInt _ => OkC 0
+    TNat _ => OkC 0
     TStr _ => OkC 0
     TFloat _ => OkC 0
     TBool _ => OkC 0

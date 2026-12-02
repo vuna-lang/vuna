@@ -10,6 +10,7 @@ import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
+import Vuna.Compiler.Core.Nat
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Obs
@@ -35,6 +36,10 @@ fastSame a b =
       case b of
         VInt j => i == j
         _ => False
+    VNat i =>
+      case b of
+        VNat j => i == j
+        _ => sameNatValue a b
     VStr i =>
       case b of
         VStr j => i == j
@@ -71,15 +76,12 @@ fastSame a b =
     VIf _ _ _ => False
 
 -- ---------------------------------------------------------------
--- D24：Nat 字面量链的判等与 fuel 派生
+-- Nat 字面量的判等与开放链
 -- ---------------------------------------------------------------
--- 字面量在精化期展开成 `Zero` / `Succ` 链（`Elab/Term/Impl.natLitTerm`），Core 里没有
--- 惰性 `TNat`。链在 Value 层有三种可能形态：饱和的 `VCon`（求值后的字面量形态）、
--- `VNeutral NGlobal` 脊（引用构造子名的项）、以及 `VApp (VCon Succ []) x`（非饱和
--- 构造子被应用）。逐层比较会线性消耗 conv fuel，深索引（≥20）就会假报
--- `conv fuel exhausted`（D24），所以这里：
---   * 能折回整数的链按整数 O(链深) 判等 / 不等；
---   * 折不动的链（未解 meta / 中性尾巴）在逐层比较前按前缀深度一次性补足 fuel。
+-- 闭合字面量是 `VNat n`，与 `Zero` / `Succ` 视图直接按整数分解（`Core.Nat`）。
+-- 开放链仍可能以 `VCon` / `NGlobal` 脊 / `VApp` 形态出现；这些形态按链深折回，
+-- 折不动的尾巴回落到逐层比较。fuel 仍按开放链前缀深度补足以防深项，但字面量本身
+-- 不再贡献深度。
 isNatCtorName : String -> Bool
 isNatCtorName c = c == natZeroCtor || c == natSuccCtor
 
@@ -101,6 +103,7 @@ natFoldGo fuel v =
     Nothing
   else
     case v of
+      VNat n => Just n
       VCon c args => natFoldArgs (fuel - 1) c args
       VNeutral n =>
         case n of
@@ -157,6 +160,7 @@ sameNatValue a b =
 
 -- Nat 链的根形态判定（只查头部，O(1)）：用于在热路径上决定是否走上面的折回。
 isNatLikeValue : Value -> Bool
+isNatLikeValue (VNat _) = True
 isNatLikeValue (VCon c _) = isNatCtorName c
 isNatLikeValue (VNeutral n) =
   case n of
@@ -183,6 +187,7 @@ natPrefixGo fuel v =
     100000
   else
     case v of
+      VNat _ => 0
       VCon c args =>
         if c == natSuccCtor then
           case args of
@@ -237,6 +242,7 @@ convNatNear v =
         case n of
           NGlobal _g sp => natPrefixMax sp
           NVar _name _lvl sp => natPrefixMax sp
+      VNat _ => 0
       VApp _f a => if isNatLikeValue a then natPrefixDepth a else 0
       VType _ => 0
       VPi _ _ _ _ _ => 0
@@ -284,6 +290,19 @@ convNatChains defs sols depth a b args args2 fuel =
         Just m => if n == m then OkC sols else mismatchAt depth a b
         Nothing => convValueListsFuel (fuel - 1) defs sols depth args args2
     Nothing => convValueListsFuel (fuel - 1) defs sols depth args args2
+
+-- 字面量与构造子视图的判等：`VNat 0` 对 `Zero`，`VNat (n+1)` 对 `Succ v`；
+-- 开放尾巴交给 `convFuel`，由视图继续下降。
+convNatLiteral : Int -> HashMap String Term -> Sols -> Int -> Int -> Value -> Check Sols
+convNatLiteral fuel defs sols depth n other =
+  case natView other of
+    NatZero => if n == 0 then OkC sols else mismatchAt depth (VNat n) other
+    NatSucc v =>
+      if n <= 0 then
+        mismatchAt depth (VNat n) other
+      else
+        convFuel (fuel - 1) defs sols depth (VNat (n - 1)) v
+    NatStuck => mismatchAt depth (VNat n) other
 
 -- 中性脊形态的 Nat 链判等（与 `convNatChains` 同一规则，回落到 `convNeutralFuel`）。
 convNatNeutral : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
@@ -418,6 +437,7 @@ convBothFuel fuel defs sols depth a b =
       VNeutral n =>
         case b of
           VNeutral n2 => if isNatLikeValue a && isNatLikeValue b then convNatNeutral fuel defs sols depth n n2 a b else convNeutralFuel (fuel - 1) defs sols depth n n2 a b
+          VNat m => convNatLiteral fuel defs sols depth m a
           VLam name2 _rig2 clo2 => etaLeftFuel (fuel - 1) defs sols depth a name2 clo2
           VType _ => mismatchAt depth a b
           VPi _ _ _ _ _ => mismatchAt depth a b
@@ -435,6 +455,7 @@ convBothFuel fuel defs sols depth a b =
         case b of
           VInt m => if n == m then OkC sols else mismatchAt depth a b
           _ => mismatchAt depth a b
+      VNat n => convNatLiteral fuel defs sols depth n b
       VStr s =>
         case b of
           VStr s2 => if s == s2 then OkC sols else mismatchAt depth a b
@@ -450,8 +471,21 @@ convBothFuel fuel defs sols depth a b =
       VCon c args =>
         case b of
           VCon c2 args2 => if c == c2 then if isNatCtorName c then convNatChains defs sols depth a b args args2 fuel else convValueListsFuel (fuel - 1) defs sols depth args args2 else mismatchAt depth a b
+          VNat n => convNatLiteral fuel defs sols depth n a
           -- R3：卡住的投影与构造子不判等（与卡住的 case 同等保守）。
-          _ => mismatchAt depth a b
+          VType _ => mismatchAt depth a b
+          VPi _ _ _ _ _ => mismatchAt depth a b
+          VLam _ _ _ => mismatchAt depth a b
+          VNeutral _ => mismatchAt depth a b
+          VMeta _ _ => mismatchAt depth a b
+          VApp _ _ => mismatchAt depth a b
+          VCase _ _ => mismatchAt depth a b
+          VProj _ _ _ _ _ => mismatchAt depth a b
+          VInt _ => mismatchAt depth a b
+          VStr _ => mismatchAt depth a b
+          VBool _ => mismatchAt depth a b
+          VIf _ _ _ => mismatchAt depth a b
+          VFloat _ => mismatchAt depth a b
       VProj base c _tele i _fi =>
         case b of
           VProj base2 c2 _tele2 i2 _fi2 => if c == c2 && i == i2 then convFuel (fuel - 1) defs sols depth base base2 else mismatchAt depth a b
@@ -665,6 +699,7 @@ convBranchFuel fuel pairs defs sols depth a b =
           VCon _ _ => mismatchAt depth a2 b2
           VProj _ _ _ _ _ => mismatchAt depth a2 b2
           VInt _ => mismatchAt depth a2 b2
+          VNat _ => mismatchAt depth a2 b2
           VStr _ => mismatchAt depth a2 b2
           VBool _ => mismatchAt depth a2 b2
           VIf _ _ _ => mismatchAt depth a2 b2
@@ -714,6 +749,10 @@ convBranchFuel fuel pairs defs sols depth a b =
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 b2
       VFloat _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VNat _ =>
         case b2 of
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 b2
@@ -787,6 +826,7 @@ termScopedTo created depth extra levels (TRecUpd base c tele idxs body) =
 termScopedTo created depth extra levels (TCase scrut alts) =
   termScopedTo created depth extra levels scrut && altsScopedTo created depth extra levels alts
 termScopedTo created depth extra levels (TInt n) = True
+termScopedTo created depth extra levels (TNat n) = True
 termScopedTo created depth extra levels (TStr s) = True
 termScopedTo created depth extra levels (TFloat raw) = True
 termScopedTo created depth extra levels (TBool b) = True
@@ -976,6 +1016,7 @@ solveMetaHoLegacyFuel fuel defs sols depth m sp rhs =
       VCase _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VProj _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VInt _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VNat _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VStr _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VBool _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VIf _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)

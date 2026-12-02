@@ -100,7 +100,7 @@ REPL 的 `:type` 仍只做类型检查，不等价于求值。**类型表达式�
 ## 字面量转换 class
 
 `"..."` / `42` / `1.5` 在 checking 位置如果期望类型**不是**对应的内建类型
-（`String` / `Int` / `Float`；`Nat` 字面量仍展开成 `Zero`/`Succ` 链），编译器会做一次
+（`String` / `Int` / `Float`；`Nat` 字面量精化成 canonical `TNat`），编译器会做一次
 实例搜索：
 
 * 找到实例：字面量降级成 `fromString "..."` / `fromInt 42` / `fromFloat 1.5`，再按普通
@@ -128,7 +128,7 @@ instance FromFloat Float where fromFloat x = x
 
 只有 **checking 位置**会降级（注解、函数实参、返回类型已知的分支等）；`let x = 42` 这类
 inference 位置仍默认 `Int`。`Nat` 的整数字面量特例优先于 `FromInt`（`x : Nat` 时 `42`
-是 `Succ` 链，不会调用 `fromInt`）；显式 Int→Nat 用 `Base.Data.Nat.fromIntClamp`。
+是 `TNat`，不会调用 `fromInt`）；显式 Int→Nat 用 `Base.Data.Nat.fromIntClamp`。
 
 ### deriving
 

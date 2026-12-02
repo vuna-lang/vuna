@@ -21,6 +21,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
+import Vuna.Compiler.Core.Nat
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Base.Diagnostics.Warning
 import Vuna.Compiler.Elab.Meta
@@ -59,10 +60,9 @@ unifyIdxListGo ec acc depth fuel _ _ = unifyErr
 -- ---------------------------------------------------------------
 -- 索引合一入口的 fuel 派生
 -- ---------------------------------------------------------------
--- Vec 字面量把长度索引展开成 `Succ` 链；入口固定 512 对 ≥64 层的索引不够（逐层
--- unifyIdx 大约消耗 4 步）。入口按两侧值里的 Nat 链前缀深度派生燃料（上限 `idxFuelMax`
--- 防失控输入）。**只动入口**：递归路径仍按递减 fuel 走，`unifyIdxList` 的 SCT 终止性
--- 证明不受影响。
+-- 字面量索引是 `VNat`，入口固定 512 足够；开放 `Succ` 链仍按两侧值里的前缀深度派生
+-- 燃料（上限 `idxFuelMax` 防失控输入）。**只动入口**：递归路径仍按递减 fuel 走，
+-- `unifyIdxList` 的 SCT 终止性证明不受影响。
 export unifyIdxListSized : Ec -> List (Int, Value) -> Int -> List Value -> List Value -> Check (List (Int, Value))
 unifyIdxListSized ec acc depth xs ys = unifyIdxList ec acc depth (idxFuelFor xs ys) xs ys
 
@@ -104,6 +104,7 @@ idxNatDepthNear v =
       VCase _ _ => 0
       VProj _ _ _ _ _ => 0
       VInt _ => 0
+      VNat _ => 0
       VStr _ => 0
       VBool _ => 0
       VIf _ _ _ => 0
@@ -156,6 +157,7 @@ idxNatPrefixGo fuel v =
       VCase _ _ => 0
       VProj _ _ _ _ _ => 0
       VInt _ => 0
+      VNat _ => 0
       VStr _ => 0
       VBool _ => 0
       VIf _ _ _ => 0
@@ -217,6 +219,7 @@ occursLevel fuel depth lvl v =
       VIf c th el => occursLevel (fuel - 1) depth lvl c || occursLevel (fuel - 1) depth lvl th || occursLevel (fuel - 1) depth lvl el
       VType _l => False
       VInt _n => False
+      VNat _n => False
       VStr _s => False
       VFloat _raw => False
       VBool _b => False
@@ -237,6 +240,35 @@ occursLevelList fuel depth lvl (v :: rest) =
 occursFuel : Int
 occursFuel = 1000000
 
+-- Nat 字面量与构造子视图的分解：`VNat 0` 对 `Zero`，`VNat (n+1)` 对 `Succ v`。
+-- 递归回 `unifyIdx`，让 `Succ n` 里的分支变量真正绑到 `VNat (n-1)`，而不是只做相等判定。
+unifyNatLiteral : Ec -> List (Int, Value) -> Int -> Int -> Int -> Value -> Check (List (Int, Value))
+unifyNatLiteral ec acc depth fuel n other =
+  case other of
+    VNat m => if n == m then OkC acc else unifyErr
+    VCon _ _ => unifyNatView ec acc depth fuel n other
+    VNeutral _ => unifyNatView ec acc depth fuel n other
+    VApp _ _ => unifyNatView ec acc depth fuel n other
+    -- 其它类型形态不是 Nat 构造子；回落到 conv 只为让已解 meta / 卡住项给出常规失配。
+    VType _ => unifyIdxConv ec acc depth (VNat n) other
+    VPi _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VLam _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VMeta _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VCase _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VProj _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VInt _ => unifyIdxConv ec acc depth (VNat n) other
+    VStr _ => unifyIdxConv ec acc depth (VNat n) other
+    VBool _ => unifyIdxConv ec acc depth (VNat n) other
+    VIf _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VFloat _ => unifyIdxConv ec acc depth (VNat n) other
+
+unifyNatView : Ec -> List (Int, Value) -> Int -> Int -> Int -> Value -> Check (List (Int, Value))
+unifyNatView ec acc depth fuel n other =
+  case natView other of
+    NatZero => if n == 0 then OkC acc else unifyErr
+    NatSucc v => if n <= 0 then unifyErr else unifyIdx ec acc depth (fuel - 1) (VNat (n - 1)) v
+    NatStuck => unifyIdxConv ec acc depth (VNat n) other
+
 -- 刚性位置：构造子/中性头按结构递归，其余回落到 conv 的相等性判定。
 export unifyIdxRigid : Ec -> List (Int, Value) -> Int -> Int -> Value -> Value -> Check (List (Int, Value))
 unifyIdxRigid ec acc depth fuel a b =
@@ -247,11 +279,38 @@ unifyIdxRigid ec acc depth fuel a b =
       VCon c xs =>
         case b of
           VCon c2 ys => if c == c2 then unifyIdxList ec acc depth (fuel - 1) xs ys else unifyErr
-          _ => unifyErr
+          VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
+          VType _ => unifyErr
+          VPi _ _ _ _ _ => unifyErr
+          VLam _ _ _ => unifyErr
+          VNeutral _ => unifyErr
+          VMeta _ _ => unifyErr
+          VApp _ _ => unifyErr
+          VCase _ _ => unifyErr
+          VProj _ _ _ _ _ => unifyErr
+          VInt _ => unifyErr
+          VStr _ => unifyErr
+          VBool _ => unifyErr
+          VIf _ _ _ => unifyErr
+          VFloat _ => unifyErr
       VNeutral (NGlobal g sp) =>
         case b of
           VNeutral (NGlobal g2 sp2) => if g == g2 then unifyIdxList ec acc depth (fuel - 1) sp sp2 else unifyIdxConv ec acc depth a b
-          _ => unifyIdxConv ec acc depth a b
+          VNeutral (NVar _ _ _) => unifyIdxConv ec acc depth a b
+          VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
+          VCon _ _ => unifyIdxConv ec acc depth a b
+          VType _ => unifyIdxConv ec acc depth a b
+          VPi _ _ _ _ _ => unifyIdxConv ec acc depth a b
+          VLam _ _ _ => unifyIdxConv ec acc depth a b
+          VMeta _ _ => unifyIdxConv ec acc depth a b
+          VApp _ _ => unifyIdxConv ec acc depth a b
+          VCase _ _ => unifyIdxConv ec acc depth a b
+          VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
+          VInt _ => unifyIdxConv ec acc depth a b
+          VStr _ => unifyIdxConv ec acc depth a b
+          VBool _ => unifyIdxConv ec acc depth a b
+          VIf _ _ _ => unifyIdxConv ec acc depth a b
+          VFloat _ => unifyIdxConv ec acc depth a b
       VType i =>
         case b of
           VType j => if levelEq i j then OkC acc else unifyErr
@@ -260,6 +319,7 @@ unifyIdxRigid ec acc depth fuel a b =
         case b of
           VInt m => if n == m then OkC acc else unifyErr
           _ => unifyErr
+      VNat n => unifyNatLiteral ec acc depth (fuel - 1) n b
       VStr s =>
         case b of
           VStr s2 => if s == s2 then OkC acc else unifyErr
@@ -426,6 +486,7 @@ export isRigidVal : Value -> Bool
 isRigidVal (VCon c args) = rigidIdxVals args
 isRigidVal (VType l) = True
 isRigidVal (VInt n) = True
+isRigidVal (VNat n) = True
 isRigidVal (VStr s) = True
 isRigidVal (VFloat raw) = True
 isRigidVal (VBool b) = True

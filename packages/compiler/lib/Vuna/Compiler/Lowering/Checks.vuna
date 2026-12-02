@@ -48,6 +48,7 @@ flattenConApp t =
         TProj _ _ _ _ _ => Nothing
         TRecUpd _ _ _ _ _ => Nothing
         TInt _ => Nothing
+        TNat _ => Nothing
         TStr _ => Nothing
         TBool _ => Nothing
         TIf _ _ _ => Nothing
@@ -183,6 +184,7 @@ checkErasureNode fuel typeNames binders t =
       TRecUpd base c tele _idxs body => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
       TCase scrut alts => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders alts)
       TInt _n => OkC 0
+      TNat _n => OkC 0
       TStr _s => OkC 0
       TFloat _raw => OkC 0
       TBool _b => OkC 0
@@ -240,6 +242,7 @@ termDepsIntoFuel fuel runtimeNames acc t =
       TRecUpd base c tele _idxs body => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) [CaseAlt c (bindersOfPairs tele) body]
       TCase scrut alts => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc scrut) alts
       TInt _n => acc
+      TNat _n => acc
       TStr _s => acc
       TFloat _raw => acc
       TBool _b => acc
@@ -336,6 +339,7 @@ termUseFuel fuel names flagOf live acc t =
       TMeta _m => acc
       TType _l => acc
       TInt _n => acc
+      TNat _n => acc
       TStr _s => acc
       TBool _b => acc
       TPi _n _implicit _rig dom cod => termUseFuel (fuel - 1) names flagOf False (termUseFuel (fuel - 1) names flagOf False acc dom) cod
@@ -394,6 +398,7 @@ checkTermScopes depth (TVar name i _) =
     icInternal "negative de Bruijn index ${i}"
 checkTermScopes depth (TGlobal name) = OkC 0
 checkTermScopes depth (TInt n) = OkC 0
+checkTermScopes depth (TNat n) = OkC 0
 checkTermScopes depth (TStr s) = OkC 0
 checkTermScopes depth (TFloat raw) = OkC 0
 checkTermScopes depth (TBool b) = OkC 0
@@ -466,8 +471,8 @@ checkErasure : HashMap String Bool -> List (String, Rig) -> Term -> Check Int
 checkErasure typeNames binders t =
   checkErasureFuel (erasureFuelFor (termSize t)) typeNames binders t
 
--- D24：每个节点先试折闭合 Nat 链 —— 链里只有 canonical `Zero`/`Succ`，不可能藏擦除违规；
--- 折回后既不按链长吃 fuel，也不逐节点展开长字面量。
+-- 每个节点先试折 Nat 字面量 / 开放链 —— 字面量与 canonical `Zero`/`Succ` 视图里
+-- 不可能藏擦除违规；折回后既不按开放链长吃 fuel，也不逐节点展开长字面量。
 checkErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
 checkErasureFuel fuel typeNames binders t =
   if fuel <= 0 then
@@ -477,8 +482,8 @@ checkErasureFuel fuel typeNames binders t =
       Just _ => OkC 0
       Nothing => checkErasureNode fuel typeNames binders t
 
--- | 擦除检查的 fuel 派生（D24）：固定 512 对深项不够，按项节点数放大（每节点最多几步
--- 递归）；上限 `erasureFuelMax` 防失控输入。Nat 字面量链已在入口折回，不依赖这条。
+-- | 擦除检查的 fuel 派生：固定 512 对深项不够，按项节点数放大（每节点最多几步
+-- 递归）；上限 `erasureFuelMax` 防失控输入。Nat 字面量 / 开放链已在入口折回，不依赖这条。
 erasureFuelFor : Int -> Int
 erasureFuelFor size =
   let

@@ -1170,6 +1170,7 @@ freeDictGoals minCid ec = freeDictGoalsGo minCid ec (ecPendingList ec) []
 literalClassArg : Value -> Bool
 literalClassArg (VStr _) = True
 literalClassArg (VInt _) = True
+literalClassArg (VNat _) = True
 literalClassArg (VBool _) = True
 literalClassArg (VFloat _) = True
 literalClassArg _ = False
@@ -1412,6 +1413,7 @@ injectDictGoFuel fuel defName dName appPos depth t =
       TProj _ _ _ _ _ => t
       TRecUpd _ _ _ _ _ => t
       TInt _ => t
+      TNat _ => t
       TStr _ => t
       TBool _ => t
       TFloat _ => t

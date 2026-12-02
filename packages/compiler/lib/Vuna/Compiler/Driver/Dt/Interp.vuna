@@ -101,6 +101,7 @@ evalDtMainCore program =
       else
         case mainVal of
           VInt n => OkC (strFromInt n)
+          VNat n => OkC (strFromInt n)
           VStr _s => OkC (showValue mainVal)
           VBool _b => OkC (showValue mainVal)
           VFloat x => OkC (showFloatOf x)
