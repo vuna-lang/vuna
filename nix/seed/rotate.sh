@@ -1,7 +1,7 @@
 #!/bin/sh
 # seed rotation：用当前编译器从 compiler 包生成 seed-ocaml/ 多文件文件集。
 #
-# 前提：当前 seed 能编译当前源码（nix flake check 通过）。
+# 前提：当前 seed 能编译当前源码（checks 门禁通过）。
 # 用法: sh nix/seed/rotate.sh [COMPILER]
 #   COMPILER  当前 stage 1 编译器（`pack --no-compile` 兼容），
 #             默认 ./result-compiler/bin/vuna-compiler

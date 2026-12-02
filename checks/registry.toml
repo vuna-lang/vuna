@@ -1,7 +1,7 @@
 # 仓库门禁登记表：每个 check 一条，脚本在 `checks/<script>` 下。
 #
 # 这张表是**逻辑登记**：名字、脚本、所属门禁分组、需要的环境能力。
-# `default.nix` 仍负责每个 check 的 Nix 派生细节（源集合 / 工具 / sandbox env），
+# `checks/registry.toml` 只描述逻辑登记；执行与环境由 `devShells.check` 提供。
 # 两者由 `nix eval` 的断言与 `vuna-dev checks validate` 双向校验：
 #   * 表里的名字必须都有派生；
 #   * 派生里的 check 必须都在这里登记；
@@ -419,7 +419,7 @@ needs = ["vuna", "exec-path", "alt-native"]
 
 # ---------------------------------------------------------------- 切片元数据
 
-# `slices.nix` 从这里读 PR 切片配置（area / tier / 单测包 / 下限）；`smokeArea` 是
+# `vuna-dev checks` 与 Nix 校验从这里读 PR 切片配置（area / tier / 单测包 / 下限）；`smokeArea` 是
 # `checks/data/smoke-cases.tsv` 里的 area 名。
 [slices.frontend]
 areas = ["compiler-frontend"]

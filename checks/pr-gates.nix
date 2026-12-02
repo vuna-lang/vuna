@@ -9,7 +9,7 @@
 #   2. type:perf 使用 area 的 perf 子集；其他 type 使用 area.default + type 的附加检查。
 #   3. 多个 area / type 取并集并去重；完整 gate 在计划里时去掉被它覆盖的 area 切片。
 #
-# suite 侧一个 area 对应 `checks/slices.nix` 的一个切片（`check:vuna-tests-<切片>`）；
+# suite 侧一个 area 对应 `checks/registry.toml 的 [slices]` 的一个切片（`check:vuna-tests-<切片>`）；
 # 切片只跑该影响面的用例，完整覆盖由 nightly 的 `suite` 组承担。
 let
   repoDefault = [

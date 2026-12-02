@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.vuna-tests：在沙箱里跑原生 suite（vuna-dev suite）。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，
 # $VUNA / $VUNA_SEED 由 Nix 注入。章节脚本需要 VUNA_BASE / VUNA_OBS_PKG
 # 指向仓库内的包目录。
 set -eu
@@ -23,7 +23,7 @@ export VUNA_PKG_STATE="$state_root/state"
 mkdir -p "$VUNA_PKG_STATE"
 
 # 全局并发预算：Nix 给本 derivation 的 cores（或显式 VUNA_TEST_JOBS）；
-# 不用 --jobs auto，否则 nix flake check 里会重复吃满所有核。
+# 不用 --jobs auto，否则 checks 门禁里会重复吃满所有核。
 JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 [ "$JOBS" -gt 0 ] 2>/dev/null || JOBS=1
 
@@ -77,7 +77,7 @@ MATRIX_ARGS=""
 for matrix in ${VUNA_TEST_MATRICES:-}; do
   MATRIX_ARGS="$MATRIX_ARGS --matrix $matrix"
 done
-# 影响面切片：VUNA_TEST_AREAS 是空格分隔的 area 名（见 checks/slices.nix），
+# 影响面切片：VUNA_TEST_AREAS 是空格分隔的 area 名（见 checks/registry.toml 的 [slices]），
 # 由 suite.toml 的 [family.areas] / steps 的 `# areas:` 认领。
 AREA_ARGS=""
 for area in ${VUNA_TEST_AREAS:-}; do

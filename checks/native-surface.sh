@@ -10,7 +10,7 @@
 #   2. `nativeBss` 里的宿主缓冲尺寸（路径/读/目录/栈下界等上限）；
 #   3. 内核路径与 `VUNA_NATIVE_*` env 键（`/proc/self/exe`、`/bin/sh`、cgroup 等）。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，$1 是输出目录。
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录。
 set -eu
 
 # 基线必须与宿主 locale 无关（排序 / 字符类）。

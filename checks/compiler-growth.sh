@@ -4,7 +4,7 @@
 # 合成「N 个同形定义」的探针，分别用独立进程、**独立空 `VUNA_PKG_STATE`** 跑 `vuna check`；
 # 断言相邻档（N→2N）的墙钟比不超过阈值。绝对时间跨机器不可比，但**增长率**可比：
 # 线性路径的比值 ≈2；出现 n²/n³ 或逐档翻倍时会明显越界。这是对
-# `bench/compiler.sh --check`（同机绝对基线，软/硬阈值）的补充，进 `nix flake check`。
+# `bench/compiler.sh --check`（同机绝对基线，软/硬阈值）的补充，进 `checks` 门禁。
 #
 # 为什么显式隔离 `VUNA_PKG_STATE`：`TMPDIR` 只影响 AST 缓存，**接口对象在
 # `VUNA_PKG_STATE`**；devShell 里本地跑时 `VUNA_PKG_STATE` 是已预热的 `.local/store`，于是各档

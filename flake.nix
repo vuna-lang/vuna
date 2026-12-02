@@ -8,7 +8,7 @@
 
   # 构建图按职责拆在 nix/ 下：
   #   build/   —— flake outputs：common / packages / run-tests / outputs
-  #   checks/  —— CI 门槛（default.nix + 入口脚本 + lib/ 实现 + data/ 基线）
+  #   checks/  —— 门禁登记表 + 入口脚本 + lib/ 实现 + data/ 基线
   #   seed/    —— seed rotation 与 TCB 断言
   #   tools/   —— 独立开发工具（metrics / context-budget / obs）
   outputs =

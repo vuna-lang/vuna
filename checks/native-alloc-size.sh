@@ -8,7 +8,7 @@
 # 分配快路径必须是**共享的运行时叶子**（`call rt_alloc16` / `rt_alloc32`），不能
 # 在每个调用点展开。展开一次 50 条指令的检查 + 空闲链 + bump 时斜率会到 ~3 KB/点。
 #
-# 由 checks/default.nix 的 mkCheck 调用：cwd 是已暂存的工作树，$1 是输出目录。
+# 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录。
 set -eu
 
 export LC_ALL=C

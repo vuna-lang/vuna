@@ -41,7 +41,7 @@ git switch -c <type>/<slug> origin/main   # 在副 worktree 内
 ## 2. 开发：小步 + 本地验证
 
 - 改完**立即**用小范围验证（`nix run .#vuna -- <subcommand>`；矩阵见
-  [verification.md](verification.md)）；不要为自测跑全量 `nix build` / `nix flake check`。
+  [verification.md](verification.md)）；不要为自测跑全量 `nix build` / `checks` 门禁。
 - 代码改动后跑 `nix run .#vuna -- fmt <改动的文件/目录>`，让格式差异不混进功能 diff。
 - 临时探针、生成脚本、日志一律放 `_scratch/`（已 gitignore）；`git status` 里出现探针
   文件就是违反纪律。
@@ -53,7 +53,7 @@ git switch -c <type>/<slug> origin/main   # 在副 worktree 内
 git fetch origin
 git rebase origin/main
 git rebase -i origin/main
-nix run .#ci -- pr
+nix develop .#check -c vuna-dev checks run --group pr
 ```
 
 - 用 squash / fixup 合并 WIP，reword 写清意图，按逻辑重排；**开 PR 前分支里不允许
