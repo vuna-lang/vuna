@@ -159,6 +159,9 @@ cost ≈ 0.80 ms/MB(live) + 0.23 ms/MB(mapped)
 补上屏障。判定依据是它同时满足了「不改变扫栈范围 / 不改变阈值 / 不改变分配形状」这三条
 （产物里的 `.bss`、`.rodata` 与 `span` 都没动，只有指令序列里多了一次 `call`）。
 
+**关闭（2026-12，`00596ca`）**：`checks.vuna-native-ir-stability` 30/30 唯一摘要，
+`--scope parity --target ocaml,native` 188/188；回归探针已进 `codegen-native` 的 PR 计划。
+
 ### 3.2 gh#297 / gh#312：GC 正确性探针改成采样回收
 
 L0a + L0c 之后，小输入在 `GC_STRESS` 下是通过的：一个 `main = 42` 的库包 / 入口包
@@ -217,15 +220,19 @@ check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次�
 诊断开关的代价只在打开时付（都是回收路径上的一个 `.bss` 判读），默认关闭；三个「判决」
 开关的用途是分离症状来源，**不能**当成修好的证据（见 §3.1 的负结果表）。
 
-回归探针 `nix/tools/native-ir-stability.sh`：同一夹具、共享 store、逐轮递增的输出目录名，
-要求每轮都成功且 payload 摘要唯一。用法：
+回归探针 `nix/checks/native-ir-stability.sh`：同一夹具、共享 store、逐轮递增的输出目录名，
+要求每轮都成功且 payload 摘要唯一。它已登记为 `checks.vuna-native-ir-stability`，并进
+`codegen-native` 的 PR 计划。用法：
 
 ```console
-VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh nix/tools/native-ir-stability.sh /tmp/ir
+VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh nix/checks/native-ir-stability.sh /tmp/ir
 ```
 
-它现在是**红**的（在 `main` 上就红），所以先不进 CI 门禁；#296 修好后再登记为
-`checks.vuna-native-ir-stability` 并进 `codegen-native` 的 PR 计划。
+当前读数（`00596ca`）：`runs=30 distinct=1 failed=0`；同一 binary 的
+`--scope parity --target ocaml,native` 188/188 通过。
+
+> 探针必须在**没有上层 `vuna.toml`** 的临时目录里跑。若 `TMPDIR` 落在带 manifest 的
+> 目录下，夹具会被当成该 workspace 的成员，复现的是依赖路径错误，不是 GC 漏根。
 
 ## 5. 目标形态
 
