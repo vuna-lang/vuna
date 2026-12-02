@@ -127,7 +127,7 @@ checkNoAxiomRuntimeGo axiomTbl (d :: rest) =
         -- 带使用点定义的位置。
         name :: _more => cgErrDefAt (dtDefSpan d) (dtDefName d) (AxiomAtRuntime name) [name]
 
-export checkAllErasure : List String -> List DtDef -> Check Int
+export checkAllErasure : HashMap String Bool -> List DtDef -> Check Int
 checkAllErasure typeNames [] = OkC 0
 checkAllErasure typeNames (d :: rest) =
   Vuna.Compiler.Base.Common.bind
@@ -136,7 +136,7 @@ checkAllErasure typeNames (d :: rest) =
 
 -- 报错带上定义名：同一份程序里哪个函数有问题要能一眼看出来。
 -- 有 span 时前缀 `file:line:col:`（保留 `in `name`: ` 形状）。
-checkOneErasure : List String -> DtDef -> Check Int
+checkOneErasure : HashMap String Bool -> DtDef -> Check Int
 checkOneErasure typeNames d =
   case dtDefExtern d of
     -- extern 没有 vuna 体，运行时实现由 OCaml `external` 提供；不参与擦除检查。
@@ -153,7 +153,7 @@ checkOneErasure typeNames d =
 export showMetaHint : Int -> String
 showMetaHint m = " ?${m}"
 
-checkErasureNode : Int -> List String -> List (String, Rig) -> Term -> Check Int
+checkErasureNode : Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
 checkErasureNode fuel typeNames binders t =
   if fuel <= 0 then
     icFuel "erasure"
@@ -163,7 +163,7 @@ checkErasureNode fuel typeNames binders t =
         case binderAt i binders of
           Just (n, rig) => if rigIsErased rig then cgErr1 (TypeLevelBindingRuntime name) name else OkC 0
           Nothing => icInternal "unbound runtime variable ${name} (index ${i}, binders ${length binders})"
-      TGlobal name => if memName name typeNames then cgErr1 (TypeLevelNameRuntime name) name else OkC 0
+      TGlobal name => if HashMap.member name typeNames then cgErr1 (TypeLevelNameRuntime name) name else OkC 0
       TType _l => cgErr0 TypeUsedAtRuntime
       TPi _name _implicit _rig _dom _cod => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
@@ -188,7 +188,7 @@ checkErasureNode fuel typeNames binders t =
       TBool _b => OkC 0
       TIf c th el => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders c) (\_ => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders th) (\_ => checkErasureFuel (fuel - 1) typeNames binders el))
 
-checkConArgsErasureFuel : Int -> List String -> List (String, Rig) -> List (Term, Rig) -> Check Int
+checkConArgsErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> List (Term, Rig) -> Check Int
 checkConArgsErasureFuel fuel typeNames binders [] = if fuel <= 0 then icFuel "erasure" else OkC 0
 checkConArgsErasureFuel fuel typeNames binders ((arg, rig) :: rest) =
   if fuel <= 0 then
@@ -200,7 +200,7 @@ checkConArgsErasureFuel fuel typeNames binders ((arg, rig) :: rest) =
       (checkErasureFuel (fuel - 1) typeNames binders arg)
       (\_ => checkConArgsErasureFuel (fuel - 1) typeNames binders rest)
 
-checkAltErasureFuel : Int -> List String -> List (String, Rig) -> List CaseAlt -> Check Int
+checkAltErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> List CaseAlt -> Check Int
 checkAltErasureFuel fuel typeNames binders [] = if fuel <= 0 then icFuel "erasure" else OkC 0
 checkAltErasureFuel fuel typeNames binders (alt :: rest) =
   if fuel <= 0 then
@@ -462,13 +462,13 @@ checkAllDefScopes (d :: rest) =
 export termDepsInto : HashMap String Bool -> List String -> Term -> List String
 termDepsInto a1 a2 a3 = termDepsIntoFuel (useBudgetFor (termSize a3)) a1 a2 a3
 
-checkErasure : List String -> List (String, Rig) -> Term -> Check Int
+checkErasure : HashMap String Bool -> List (String, Rig) -> Term -> Check Int
 checkErasure typeNames binders t =
   checkErasureFuel (erasureFuelFor (termSize t)) typeNames binders t
 
 -- D24：每个节点先试折闭合 Nat 链 —— 链里只有 canonical `Zero`/`Succ`，不可能藏擦除违规；
 -- 折回后既不按链长吃 fuel，也不逐节点展开长字面量。
-checkErasureFuel : Int -> List String -> List (String, Rig) -> Term -> Check Int
+checkErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
 checkErasureFuel fuel typeNames binders t =
   if fuel <= 0 then
     icFuel "erasure"

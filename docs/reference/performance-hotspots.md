@@ -503,11 +503,33 @@ per-root 的 `pkgKey` / `pkgEnv` 与上下文无关，所以过滤结果与逐�
 - 端到端（4 轮交替中位数，同一负载窗口）：CPU 63.5 → 59.5 s、墙钟 44.0 → 41.0 s。机器
   负载 6–12 时单轮 wall/CPU 抖动可达 ±5 s，端到端只作量级参考；阶段内 A/B 才稳定。
 
+**已处置（检查 pass 里的逐定义重复工作）**：给 `vuna.term` 补子 span 后，检查 pass 里还剩
+三处「每个定义 / 每轮重复做一遍 O(#定义) 的工作」：
+
+- `computePosFactsWork` 的不动点循环里每轮重建 `HashMap.ofNames names`（14k 定义）→ 提到循环外；
+- `checkProgramUsage` 对每个定义把 `dtDefType` 求值两次（类型级判定 + 线性判定）→ 求值一次共享；
+- `checkAllErasure` 的 `memName name typeNames` 是「每个 `TGlobal` × 全部类型名」的线性扫描 →
+  一次建 `HashMap.ofNames`，逐点查表。
+
+读数（同一 tracer 的两版二进制，负载 2.7，交替 3 轮）：
+
+| 量 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 墙钟 | 32.2–33.4 s | **31.8–32.2 s（约 -2.8%）** |
+| CPU（user + sys） | 50.3–52.0 s | **49.5–50.0 s** |
+| `vuna.term` | 2.32–2.40 s | 2.20–2.24 s |
+| ├ `term.facts` | 0.54–0.56 s | 0.48–0.49 s |
+| `vuna.elab.usage` | 0.54–0.56 s | 0.51 s |
+| `codegen.prepare.erasure` | 约 0.33 s | 0.23 s |
+
+`vuna.term` 的分段（同一轮）：`term.check` 1.3 s（其中 SCT 0.9 s）、`term.facts` 0.5 s、
+`term.callgraph` 0.2 s；其余项都在 0.1 s 以下。
+
 剩下的候选（按「比值 × 绝对值」排）：
 
 1. **lowering 的普遍常数**（2.4–3.7× 的来源）：中间值全落栈、小函数不内联；要先解决内联的
    「实参必须可重复求值」限制，属于 codegen 结构改动；
-2. **`vuna.term`（约 2.9 s，其中 SCT 1.2 s）**：调用图 / 度量构造 + SCT；SCT 的图闭包已处置，
-   剩下的是 call graph 与逐 SCC 的度量；
-3. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：`Check` 组合与中间闭包
-   是主要分配源，压分配同时降 mutator 与 GC。
+2. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：`Check` 组合与中间闭包
+   是主要分配源，压分配同时降 mutator 与 GC；
+3. **`vuna.term` 的度量构造**（`checkStrictGroup` 里 SCT 之外的约 0.4 s）：逐 SCC 的
+   `tryMeasure` / `tryFuelThread`，以及每 SCC 重建的 `posTblOf facts`。
