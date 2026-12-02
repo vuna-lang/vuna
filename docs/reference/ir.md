@@ -89,7 +89,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 | `IrNatCase scrut fresh zero succ catch` | Nat case 降级 | Nat 运行时是 `int`，不能生成变体 match；`fresh` 是 `dtnat__<n>` 的编号 |
 | `IrConcatMany parts` | `++` 链展平 | `String.concat "" [a; b; c]` |
 | `IrEffThunk family ctor unitTy arity prim` | 动作 thunk 构造 | 原语运行时仍是 eager 函数，`Eff` 直接就是 `\_ => prim args`（不分配 `MkEff`） |
-| `IrEffBind family ctor unitTy` | `@vuna@prim_eff_bind1` 的装箱实现 | 当前无库调用方 |
+| `IrEffBind family ctor unitTy` | 线性绑定的装箱节点 | 当前无生产者（原 `@vuna@prim_eff_bind1` 已移除） |
 
 ### binder 身份 `IrBName`
 
@@ -161,7 +161,7 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 
 | 类别 | 条数 | 说明 |
 | --- | --- | --- |
-| 普通内建名 | 165 | `Intrinsics` 用 `IntrinsicTarget` 直接指向符号（名字 = `intrinsicTargetText`）；`@vuna@prim_eff_bind1` 除外（`TargetEffBind`，走 `IrEffBind` 专用节点） |
+| 普通内建名 | 165 | `Intrinsics` 用 `intrinsicSym` 直接指向符号（名字 = `intrinsicName`） |
 | 线程 / 同步原语 | 19 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
 | 桥接内建名 | 14 | 运行时模板引用 canonical List 族的 `dtp_*` helper：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
 | 合成符号 | 6 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`（入口展示 / Nat 后继，不对应内建） |
