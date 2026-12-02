@@ -1,7 +1,7 @@
 # 仓库标签的唯一事实来源。
 #
-# 同步：`nix/tools/github-labels.sh --sync`（幂等）。
-# 迁移旧标签：`nix/tools/github-labels.sh --migrate`（先加新标签，再删旧标签）。
+# 同步：`scripts/github/github-labels.sh --sync`（幂等）。
+# 迁移旧标签：`scripts/github/github-labels.sh --migrate`（先加新标签，再删旧标签）。
 # 原生 issue status / type / priority 不在这里：status 与 priority 走 REST，
 # type 是 org 级 issue type；type:* 标签只用于 PR 门禁路由。
 #

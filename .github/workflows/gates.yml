@@ -74,7 +74,7 @@ jobs:
           TITLE=$(jq -r '.title // ""' <<<"$pr_json")
           BODY=$(jq -r '.body // ""' <<<"$pr_json")
           current_labels=$(jq -r '.labels[].name' <<<"$pr_json")
-          path_labels=$(printf '%s\n' "$files" | nix/tools/pr-labels.sh)
+          path_labels=$(printf '%s\n' "$files" | scripts/github/pr-labels.sh)
 
           # 门禁只按改动面包：`pkg:*` / `area:*` 由 diff 派生，关联 issue 的
           # `pkg:` / `area:` 不参与（issue 的 area 是问题面，不是本次改动面）。

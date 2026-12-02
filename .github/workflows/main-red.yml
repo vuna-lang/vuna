@@ -86,7 +86,7 @@ jobs:
           1. 先看本 issue 是否已有 assignee 或状态 In progress；有就让出，不要开第二个修复 PR。
           2. 认领：评论 claim，然后
              gh issue edit <n> --add-assignee @me
-             nix/tools/issue.sh status <n> in-progress
+             scripts/github/issue.sh status <n> in-progress
           3. 修复 PR 写 Closes #<本 issue> 并加 main-red 标签；main 还没绿时不要给无关 PR arm auto-merge。
           4. 只有 main 的 ci 重新为绿（本 workflow 会自动关闭 issue）或修复 PR 合入后才算完成。
           EOF

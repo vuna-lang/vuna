@@ -30,4 +30,4 @@ jobs:
           ACTION: ${{ github.event.action }}
           MERGED: ${{ github.event.pull_request.merged }}
         run: |
-          nix/tools/pr-triage.sh "$REPO" "$PR" "$ACTION" "${MERGED:-false}"
+          scripts/github/pr-triage.sh "$REPO" "$PR" "$ACTION" "${MERGED:-false}"

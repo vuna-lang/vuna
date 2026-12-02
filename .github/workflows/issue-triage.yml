@@ -23,4 +23,4 @@ jobs:
           ISSUE: ${{ github.event.issue.number }}
           ACTION: ${{ github.event.action }}
         run: |
-          nix/tools/issue-triage.sh "$REPO" "$ISSUE" "$ACTION"
+          scripts/github/issue-triage.sh "$REPO" "$ISSUE" "$ACTION"

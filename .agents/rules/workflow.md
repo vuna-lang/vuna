@@ -8,11 +8,11 @@
 
 **issue 不是开工前置**：PR-only 的改动直接切分支，PR 加 `no-issue` 标签即可。
 需要追踪的复杂工作（epic 子任务、多轮验收）再按技能 `vuna-issue` 查重后创建/精炼，
-领取时 assign 给自己并把状态设为 In progress（`nix/tools/issue.sh status <n> in-progress`）。
+领取时 assign 给自己并把状态设为 In progress（`scripts/github/issue.sh status <n> in-progress`）。
 
 ```console
 gh issue edit <n> --add-assignee @me                                  # 有关联 issue 时
-nix/tools/issue.sh status <n> in-progress
+scripts/github/issue.sh status <n> in-progress
 git fetch origin
 git switch -c <type>/<slug> origin/main   # 在副 worktree 内
 ```
@@ -72,12 +72,12 @@ nix develop .#check -c vuna-dev checks run --group pr
 ## 4. 推送与 PR
 
 ```console
-nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
+scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
 
 - `open` 校验副 worktree / 线性历史 / WIP，然后 push、建 PR、arm auto-merge，并**默认守候**
   到合并或需要人工处理的状态；交互时加 `--no-wait`，只要结果用 `--no-wait --json`。
-- 单独守候已有 PR 用 `nix/tools/pr.sh wait [<pr|branch>]`（省略 = 当前分支）。退出码与诊断见
+- 单独守候已有 PR 用 `scripts/github/pr.sh wait [<pr|branch>]`（省略 = 当前分支）。退出码与诊断见
   [tooling.md §9](../../docs/reference/tooling.md)；**不要**另写 `sleep` + `gh pr view` 循环。
 - PR 标题与主提交一致（Conventional Commits）；描述按
   [`.github/pull_request_template.md`](../../.github/pull_request_template.md) 写清
@@ -96,8 +96,8 @@ nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
 ## 5. 合并与收尾
 
 ```console
-nix/tools/pr.sh wait <pr>              # 守候到合并或失败；失败时带失败 check 名
-nix/tools/merge-queue.sh status        # 队列位置 / 状态 / ETA
+scripts/github/pr.sh wait <pr>              # 守候到合并或失败；失败时带失败 check 名
+scripts/github/merge-queue.sh status        # 队列位置 / 状态 / ETA
 gh pr checks <n>                       # PR 自己的检查（不是队列状态）
 git -C <MAIN_ROOT> pull --ff-only
 ~/.config/opencode/skills/worktree/scripts/worktree-teardown.sh --json \
@@ -124,7 +124,7 @@ git -C <MAIN_ROOT> pull --ff-only
 - 开始修之前先 `gh issue list --label main-red --state open`。
 - issue 已有 assignee 或状态 `In progress`：**不要开修复 PR**，在 issue / PR 里说明并让出。
 - 没有认领：先评论 claim，再 `gh issue edit <n> --add-assignee @me` 与
-  `nix/tools/issue.sh status <n> in-progress`。
+  `scripts/github/issue.sh status <n> in-progress`。
 - 修复 PR 写 `Closes #<n>` 并加 `main-red` 标签；`main-red-guard.yml` 会把第二个修复 PR
   加 `blocked` 并移出队列。
 - `main` 还没绿时，不要给无关 PR arm auto-merge；队列会在红灯基线上失败并反复踢出。

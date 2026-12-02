@@ -2,8 +2,8 @@
 # 按改动路径派生 PR 的 pkg/area 标签。
 #
 # 用法:
-#   git diff --name-only origin/main...HEAD | nix/tools/pr-labels.sh
-#   nix/tools/pr-labels.sh packages/compiler/lib/Vuna/Compiler/Frontend/Parser.vuna
+#   git diff --name-only origin/main...HEAD | scripts/github/pr-labels.sh
+#   scripts/github/pr-labels.sh packages/compiler/lib/Vuna/Compiler/Frontend/Parser.vuna
 #
 # 输出一行一个标签，已排序去重。gate 计划器只读 pkg/area；type 由 PR 标题或
 # 关联 issue 决定，seed 是 seed 轮换的优先级标签。

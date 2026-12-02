@@ -11,11 +11,11 @@
 
 issue 可选：PR-only 的改动直接切分支，PR 加 `no-issue` 标签；需要追踪的复杂工作再按
 [`.agents/skills/vuna-issue/SKILL.md`](.agents/skills/vuna-issue/SKILL.md) 查重后创建/精炼，
-领取时 assign 给自己并把状态设为 In progress（`nix/tools/issue.sh status <n> in-progress`）。
+领取时 assign 给自己并把状态设为 In progress（`scripts/github/issue.sh status <n> in-progress`）。
 
 ```console
 gh issue edit <n> --add-assignee @me                                  # 有关联 issue 时
-nix/tools/issue.sh status <n> in-progress
+scripts/github/issue.sh status <n> in-progress
 git fetch origin
 git switch -c <type>/<slug> origin/main
 git config core.hooksPath .githooks   # devShell / direnv 会自动设置
@@ -63,14 +63,14 @@ nix develop .#check -c vuna-dev checks run --group pr
 ## 4. 开 PR
 
 ```console
-nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
+scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
 
 `open` 会校验副 worktree / 线性历史 / WIP，然后在 push 前检查 `.#prewarm` 是否已在 Cachix
 `vuna-lang`：缺则本地 `nix build` + `cachix push`，已在则跳过（~1s）。这一步让 PR 的
 `build` job 直接从缓存取，省掉冷构建；没有 `cachix` 或写 token 时自动跳过，`--no-warm-cache`
 可关闭。之后 push、建 PR、arm auto-merge，并默认守候到合并或需要人工处理的状态；交互时加
-`--no-wait`。单独守候已有 PR 用 `nix/tools/pr.sh wait [<pr|branch>]`，不要手写 `sleep` 循环。
+`--no-wait`。单独守候已有 PR 用 `scripts/github/pr.sh wait [<pr|branch>]`，不要手写 `sleep` 循环。
 
 描述按 [`.github/pull_request_template.md`](.github/pull_request_template.md) 填写，必须写清
 `Closes #N` / `Refs #N`、「跑过什么 / 没跑什么」、seed 与后端影响。
@@ -84,8 +84,8 @@ nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```console
 nix run .#vuna-dev -- checks plan type:bug pkg:compiler   # 预览本 PR 会跑哪些检查
 gh pr checks <n>                             # PR 自己的检查
-nix/tools/pr.sh wait <n>                     # 守候到合并或失败；失败时带 check 名
-nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
+scripts/github/pr.sh wait <n>                     # 守候到合并或失败；失败时带 check 名
+scripts/github/merge-queue.sh status              # 队列位置 / 状态 / ETA
 ```
 
 需要强制整组时再加 `deep` / `suite` / `browser`。`backends` / `native` 不进 PR 门禁，
@@ -102,7 +102,7 @@ nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
 落 `main`：
 
 ```console
-nix/tools/merge-queue.sh status
+scripts/github/merge-queue.sh status
 gh pr view <n> --json autoMergeRequest,labels,isDraft
 ```
 
@@ -140,7 +140,7 @@ git -C <worktree-phase-1> switch -c feat/123-phase-1 origin/main
 git -C <worktree-phase-2> switch -c feat/123-phase-2 origin/main   # 有硬依赖时等 phase 1 合并后再切
 # …各 phase 开发、整理提交…
 git push -u origin feat/123-phase-1
-nix/tools/pr.sh open --body-file <body>          # 在 phase-1 worktree 内执行；默认守候
+scripts/github/pr.sh open --body-file <body>          # 在 phase-1 worktree 内执行；默认守候
 # 合并后主仓 pull --ff-only，再 teardown 该 phase 的 worktree
 ```
 
@@ -161,11 +161,11 @@ agent 的排班与交接见技能 [`vuna-phase`](.agents/skills/vuna-phase/SKILL
 
 ## 9. 分支保护与 break-glass
 
-`main` 的 ruleset 由 `nix/tools/github-branch-protection.sh` 管理（幂等）：
+`main` 的 ruleset 由 `scripts/github/github-branch-protection.sh` 管理（幂等）：
 
 ```console
-nix/tools/github-branch-protection.sh --dry-run   # 先看将写入的规则
-nix/tools/github-branch-protection.sh --consolidate
+scripts/github/github-branch-protection.sh --dry-run   # 先看将写入的规则
+scripts/github/github-branch-protection.sh --consolidate
 ```
 
 脚本默认启用合并队列（REBASE / HEADGREEN / min 2 / max 6 / wait 5）并关闭 strict
