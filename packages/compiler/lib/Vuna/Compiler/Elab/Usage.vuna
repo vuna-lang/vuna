@@ -393,10 +393,6 @@ ctorFamilyLinear ec c =
 checkDefCapture : Ec -> DtDef -> Term -> Check Int
 checkDefCapture ec d body = capCheck ec (defSpanOf d) body False
 
-isTypeLevelDef : Ec -> DtDef -> Bool
-isTypeLevelDef ec d =
-  isTypeForming (force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] (dtDefType d)))
-
 -- 程序级入口：只检查有体的运行时定义（类型级定义跳过）。使用点状态在 Ec 上线程，
 -- 返回收尾后的 Ec（调用方把它接回主状态）。
 export checkProgramUsage : Ec -> List DtDef -> Check Ec
@@ -405,9 +401,12 @@ checkProgramUsage ec defs = checkProgramUsageGo ec defs
 checkProgramUsageGo : Ec -> List DtDef -> Check Ec
 checkProgramUsageGo ec [] = OkC ec
 checkProgramUsageGo ec (d :: rest) =
-  if isTypeLevelDef ec d then
+  let
+    -- 类型求值每个定义只做一次：类型级判定与线性判定看的是同一个值。
+    ty = eval [] (dtDefType d)
+  in if isTypeForming (force (ecDefTbl ec) (ecSolsP ec) defaultFuel ty) then
     checkProgramUsageGo ec rest
-  else if isLinearType ec (eval [] (dtDefType d)) then
+  else if isLinearType ec ty then
     tcErr1 (defSpanOf d) (LinearTopLevel (dtDefName d)) (dtDefName d)
   else
     case dtDefBody d of
