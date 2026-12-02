@@ -1,9 +1,9 @@
 open Vuna_runtime
-type t_CgErr = C_CgErr_DependencyCycle | C_CgErr_InterpCannotExecuteEffects | C_CgErr_NoMain | C_CgErr_TypeUsedAtRuntime | C_CgErr_AxiomAtRuntime of (string) | C_CgErr_ListBridgeRequired of (string) | C_CgErr_MainNotValue of (string) | C_CgErr_RecursiveValueDefinition of (string) | C_CgErr_TypeLevelBindingRuntime of (string) | C_CgErr_TypeLevelNameRuntime of (string) | C_CgErr_UnsolvedMetavarRuntime of (string)
-and t_CgCode = C_CgCode_CG_uDependencyCycle | C_CgCode_CG_uInterpCannotExecuteEffects | C_CgCode_CG_uNoMain | C_CgCode_CG_uTypeUsedAtRuntime | C_CgCode_CG_uAxiomAtRuntime | C_CgCode_CG_uListBridgeRequired | C_CgCode_CG_uMainNotValue | C_CgCode_CG_uRecursiveValueDefinition | C_CgCode_CG_uTypeLevelBindingRuntime | C_CgCode_CG_uTypeLevelNameRuntime | C_CgCode_CG_uUnsolvedMetavarRuntime
+type t_CgErr = C_CgErr_DependencyCycle | C_CgErr_InterpCannotExecuteEffects | C_CgErr_NoMain | C_CgErr_TypeUsedAtRuntime | C_CgErr_AxiomAtRuntime of (string) | C_CgErr_ListBridgeRequired of (string) | C_CgErr_MainNotValue of (string) | C_CgErr_RecursiveValueDefinition of (string) | C_CgErr_TypeLevelBindingRuntime of (string) | C_CgErr_TypeLevelNameRuntime of (string) | C_CgErr_UnsolvedMetavarRuntime of (string) | C_CgErr_RuntimeSymbolUnsupported of (string) * (string)
+and t_CgCode = C_CgCode_CG_uDependencyCycle | C_CgCode_CG_uInterpCannotExecuteEffects | C_CgCode_CG_uNoMain | C_CgCode_CG_uTypeUsedAtRuntime | C_CgCode_CG_uAxiomAtRuntime | C_CgCode_CG_uListBridgeRequired | C_CgCode_CG_uMainNotValue | C_CgCode_CG_uRecursiveValueDefinition | C_CgCode_CG_uTypeLevelBindingRuntime | C_CgCode_CG_uTypeLevelNameRuntime | C_CgCode_CG_uUnsolvedMetavarRuntime | C_CgCode_CG_uRuntimeSymbolUnsupported
 and t_CgEntry = { f_CgEntry_cgEntryCode : string; f_CgEntry_cgEntryTemplate : string; f_CgEntry_cgEntryDesc : string }
 
-# 37 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 39 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
   | C_CgCode_CG_uDependencyCycle -> "CG_DependencyCycle"
   | C_CgCode_CG_uInterpCannotExecuteEffects -> "CG_InterpCannotExecuteEffects"
@@ -16,24 +16,26 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
   | C_CgCode_CG_uTypeLevelBindingRuntime -> "CG_TypeLevelBindingRuntime"
   | C_CgCode_CG_uTypeLevelNameRuntime -> "CG_TypeLevelNameRuntime"
   | C_CgCode_CG_uUnsolvedMetavarRuntime -> "CG_UnsolvedMetavarRuntime"
+  | C_CgCode_CG_uRuntimeSymbolUnsupported -> "CG_RuntimeSymbolUnsupported"
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 37 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uDependencyCycle, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uInterpCannotExecuteEffects, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uNoMain, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeUsedAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uAxiomAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uListBridgeRequired, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uMainNotValue, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uRecursiveValueDefinition, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelBindingRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelNameRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uUnsolvedMetavarRuntime, B_dData_dList.C_List_Nil))))))))))))))))))))))))
+# 39 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uDependencyCycle, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uInterpCannotExecuteEffects, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uNoMain, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeUsedAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uAxiomAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uListBridgeRequired, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uMainNotValue, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uRecursiveValueDefinition, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelBindingRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelNameRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uUnsolvedMetavarRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uRuntimeSymbolUnsupported, B_dData_dList.C_List_Nil))))))))))))))))))))))))))
 
-# 55 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 58 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgCodeText = (fun (c : t_CgCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode) c))
 
-# 59 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 62 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgCodeOf = (fun (mc0 : t_CgErr) -> (match mc0 with
-  | C_CgErr_UnsolvedMetavarRuntime (dtb__0) -> C_CgCode_CG_uUnsolvedMetavarRuntime
-  | C_CgErr_TypeLevelNameRuntime (dtb__1) -> C_CgCode_CG_uTypeLevelNameRuntime
-  | C_CgErr_TypeLevelBindingRuntime (dtb__2) -> C_CgCode_CG_uTypeLevelBindingRuntime
-  | C_CgErr_RecursiveValueDefinition (dtb__3) -> C_CgCode_CG_uRecursiveValueDefinition
-  | C_CgErr_MainNotValue (dtb__4) -> C_CgCode_CG_uMainNotValue
-  | C_CgErr_ListBridgeRequired (dtb__5) -> C_CgCode_CG_uListBridgeRequired
-  | C_CgErr_AxiomAtRuntime (dtb__6) -> C_CgCode_CG_uAxiomAtRuntime
+  | C_CgErr_RuntimeSymbolUnsupported (dtb__0, dtb__1) -> C_CgCode_CG_uRuntimeSymbolUnsupported
+  | C_CgErr_UnsolvedMetavarRuntime (dtb__2) -> C_CgCode_CG_uUnsolvedMetavarRuntime
+  | C_CgErr_TypeLevelNameRuntime (dtb__3) -> C_CgCode_CG_uTypeLevelNameRuntime
+  | C_CgErr_TypeLevelBindingRuntime (dtb__4) -> C_CgCode_CG_uTypeLevelBindingRuntime
+  | C_CgErr_RecursiveValueDefinition (dtb__5) -> C_CgCode_CG_uRecursiveValueDefinition
+  | C_CgErr_MainNotValue (dtb__6) -> C_CgCode_CG_uMainNotValue
+  | C_CgErr_ListBridgeRequired (dtb__7) -> C_CgCode_CG_uListBridgeRequired
+  | C_CgErr_AxiomAtRuntime (dtb__8) -> C_CgCode_CG_uAxiomAtRuntime
   | C_CgErr_TypeUsedAtRuntime -> C_CgCode_CG_uTypeUsedAtRuntime
   | C_CgErr_NoMain -> C_CgCode_CG_uNoMain
   | C_CgErr_InterpCannotExecuteEffects -> C_CgCode_CG_uInterpCannotExecuteEffects
@@ -41,11 +43,12 @@ let v_cgCodeOf = (fun (mc0 : t_CgErr) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 73 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 77 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgCode = (fun (e : t_CgErr) -> (v_cgCodeText (v_cgCodeOf e)))
 
-# 79 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 83 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgTemplate = (fun (mc0 : t_CgCode) -> (match mc0 with
+  | C_CgCode_CG_uRuntimeSymbolUnsupported -> "runtime symbol <1> is not supported by this target (<0>)"
   | C_CgCode_CG_uUnsolvedMetavarRuntime -> "unsolved metavariable in runtime code<0>"
   | C_CgCode_CG_uTypeLevelNameRuntime -> "type-level name <0> is used at runtime"
   | C_CgCode_CG_uTypeLevelBindingRuntime -> "type-level binding <0> is used at runtime"
@@ -60,8 +63,9 @@ let v_cgTemplate = (fun (mc0 : t_CgCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 96 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 101 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgDesc = (fun (mc0 : t_CgCode) -> (match mc0 with
+  | C_CgCode_CG_uRuntimeSymbolUnsupported -> "\232\191\144\232\161\140\230\151\182\231\172\166\229\143\183\229\156\168\232\175\165\231\155\174\230\160\135\228\184\138\228\184\141\229\143\175\231\148\168"
   | C_CgCode_CG_uUnsolvedMetavarRuntime -> "\232\191\144\232\161\140\230\151\182\228\187\163\231\160\129\228\184\173\229\173\152\229\156\168\230\156\170\232\167\163\229\133\131\229\143\152\233\135\143"
   | C_CgCode_CG_uTypeLevelNameRuntime -> "\231\177\187\229\158\139\231\186\167\229\144\141\229\173\151\229\135\186\231\142\176\229\156\168\232\191\144\232\161\140\230\151\182"
   | C_CgCode_CG_uTypeLevelBindingRuntime -> "\231\177\187\229\158\139\231\186\167\231\187\145\229\174\154\229\135\186\231\142\176\229\156\168\232\191\144\232\161\140\230\151\182"
@@ -76,44 +80,47 @@ let v_cgDesc = (fun (mc0 : t_CgCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 115 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 121 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_allCgCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Cg_x36_46_x36_CgCode)
 
-# 119 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 125 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgAll = ((B_dData_dList.v_map (fun (c : t_CgCode) -> { f_CgEntry_cgEntryCode = (v_cgCodeText c); f_CgEntry_cgEntryTemplate = (v_cgTemplate c); f_CgEntry_cgEntryDesc = (v_cgDesc c) })) v_allCgCodes)
 
-# 125 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 131 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgMsg = (fun (e : t_CgErr) (args : string B_dData_dVec.t_Vec) -> (let c = (v_cgCodeOf e) in (((((Base_dDiagnostics_dCommon.v_mkDiag Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhCodegen) Base_dDiag.C_Category_CatCodegen) (v_cgCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_cgTemplate c)) args))))
 
-# 131 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 137 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgErr = (fun (e : t_CgErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((v_cgMsg e) args))))
 
-# 135 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 141 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgErr0 = (fun (e : t_CgErr) -> ((v_cgErr e) B_dData_dVec.C_Vec_Nil))
 
-# 139 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 145 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgErr1 = (fun (e : t_CgErr) (a0 : string) -> ((v_cgErr e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
 
-# 143 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 149 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+let v_cgErr2 = (fun (e : t_CgErr) (a0 : string) (a1 : string) -> ((v_cgErr e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, B_dData_dVec.C_Vec_Nil))))))
+
+# 153 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgErr0At = (fun (sp : Base_dSource.t_Span) (e : t_CgErr) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_cgMsg e) B_dData_dVec.C_Vec_Nil)))))
 
-# 149 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 159 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgErrDefAt = (fun (span : Base_dSource.t_Span B_dData_dMaybe.t_Maybe) (name : string) (e : t_CgErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC ((((Base_dDiag.v_withContext span) name) ((v_cgMsg e) args)))))
 
-# 110 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 116 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgEntryCode = (fun (p : t_CgEntry) -> (match p with
-  | { f_CgEntry_cgEntryCode = dtb__7; f_CgEntry_cgEntryTemplate = dtb__8; f_CgEntry_cgEntryDesc = dtb__9 } -> dtb__7
+  | { f_CgEntry_cgEntryCode = dtb__9; f_CgEntry_cgEntryTemplate = dtb__10; f_CgEntry_cgEntryDesc = dtb__11 } -> dtb__9
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 111 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 117 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgEntryTemplate = (fun (p : t_CgEntry) -> (match p with
-  | { f_CgEntry_cgEntryCode = dtb__10; f_CgEntry_cgEntryTemplate = dtb__11; f_CgEntry_cgEntryDesc = dtb__12 } -> dtb__11
+  | { f_CgEntry_cgEntryCode = dtb__12; f_CgEntry_cgEntryTemplate = dtb__13; f_CgEntry_cgEntryDesc = dtb__14 } -> dtb__13
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 112 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
+# 118 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgEntryDesc = (fun (p : t_CgEntry) -> (match p with
-  | { f_CgEntry_cgEntryCode = dtb__13; f_CgEntry_cgEntryTemplate = dtb__14; f_CgEntry_cgEntryDesc = dtb__15 } -> dtb__15
+  | { f_CgEntry_cgEntryCode = dtb__15; f_CgEntry_cgEntryTemplate = dtb__16; f_CgEntry_cgEntryDesc = dtb__17 } -> dtb__17
   | _ -> failwith "DT: impossible branch"
 ))

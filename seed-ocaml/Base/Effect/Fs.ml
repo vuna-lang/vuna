@@ -226,22 +226,28 @@ let v_runFsError = (fun (n : string) comp -> (((((((B_dEffect_dCore.v_handleCore
 # 333 "Base/Effect/Fs.vuna"
 let v_runFsError_u_udirect = (fun (n : string) comp _u_ueffTok -> ((Obj.magic (((((((B_dEffect_dCore.v_handleCoreAtId "fs-error") n) 1044473165) (dtp_effectId n)) v_fsErrorRet) v_fsErrorOpHR) comp)) _u_ueffTok))
 
-# 337 "Base/Effect/Fs.vuna"
+# 338 "Base/Effect/Fs.vuna"
+let v_runFsIn = (fun dtb_u_u417 -> (Obj.repr ((fun (dtb_u_u422 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u425 = (((v_handleFsHostHost_u_udirect "default") dtb_u_u417) dtb_u_u422) in ((Obj.magic (B_dEffect_dCore.v_raise ((v_runFsError "fs-error") dtb_u_u425))) dtb_u_u422))))))
+
+# 338 "Base/Effect/Fs.vuna"
+let v_runFsIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u425 = (((v_handleFsHostHost_u_udirect "default") comp) _u_ueffTok) in ((Obj.magic (B_dEffect_dCore.v_raise ((v_runFsError "fs-error") dtb_u_u425))) _u_ueffTok)))
+
+# 344 "Base/Effect/Fs.vuna"
 let v_runFsResult = (fun comp -> ((v_runFsError "fs-error") (v_runFsHost comp)))
 
-# 337 "Base/Effect/Fs.vuna"
+# 344 "Base/Effect/Fs.vuna"
 let v_runFsResult_u_udirect = (fun comp _u_ueffTok -> ((Obj.magic ((v_runFsError "fs-error") (v_runFsHost comp))) _u_ueffTok))
 
-# 341 "Base/Effect/Fs.vuna"
-let v_runFsErrorHost = (fun dtb_u_u419 -> (Obj.repr ((fun (dtb_u_u424 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u427 = (((v_runFsError_u_udirect "fs-error") dtb_u_u419) dtb_u_u424) in (match dtb_u_u427 with
-  | B_dData_dResult.C_Result_Ok (dtb_u_u428) -> (let dtb_u_u430 = dtb_u_u428 in dtb_u_u430)
-  | B_dData_dResult.C_Result_Err (dtb_u_u432) -> (let dtb_u_u440 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_eprint dtio_0)) (String.concat "" ["vuna: "; dtb_u_u432; "\n"]))) dtb_u_u424) in (let dtb_u_u448 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_exit dtio_0)) 1)) dtb_u_u424) in ((Obj.magic ((fun msg -> failwith msg) "unreachable: fs error handler")) dtb_u_u424)))
+# 348 "Base/Effect/Fs.vuna"
+let v_runFsErrorHost = (fun dtb_u_u430 -> (Obj.repr ((fun (dtb_u_u435 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u438 = (((v_runFsError_u_udirect "fs-error") dtb_u_u430) dtb_u_u435) in (match dtb_u_u438 with
+  | B_dData_dResult.C_Result_Ok (dtb_u_u439) -> (let dtb_u_u441 = dtb_u_u439 in dtb_u_u441)
+  | B_dData_dResult.C_Result_Err (dtb_u_u443) -> (let dtb_u_u451 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_eprint dtio_0)) (String.concat "" ["vuna: "; dtb_u_u443; "\n"]))) dtb_u_u435) in (let dtb_u_u459 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_exit dtio_0)) 1)) dtb_u_u435) in ((Obj.magic ((fun msg -> failwith msg) "unreachable: fs error handler")) dtb_u_u435)))
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 341 "Base/Effect/Fs.vuna"
-let v_runFsErrorHost_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u427 = (((v_runFsError_u_udirect "fs-error") comp) _u_ueffTok) in (match dtb_u_u427 with
-  | B_dData_dResult.C_Result_Ok (dtb_u_u428) -> (let dtb_u_u430 = dtb_u_u428 in dtb_u_u430)
-  | B_dData_dResult.C_Result_Err (dtb_u_u432) -> (let dtb_u_u440 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_eprint dtio_0)) (String.concat "" ["vuna: "; dtb_u_u432; "\n"]))) _u_ueffTok) in (let dtb_u_u448 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_exit dtio_0)) 1)) _u_ueffTok) in ((Obj.magic ((fun msg -> failwith msg) "unreachable: fs error handler")) _u_ueffTok)))
+# 348 "Base/Effect/Fs.vuna"
+let v_runFsErrorHost_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u438 = (((v_runFsError_u_udirect "fs-error") comp) _u_ueffTok) in (match dtb_u_u438 with
+  | B_dData_dResult.C_Result_Ok (dtb_u_u439) -> (let dtb_u_u441 = dtb_u_u439 in dtb_u_u441)
+  | B_dData_dResult.C_Result_Err (dtb_u_u443) -> (let dtb_u_u451 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_eprint dtio_0)) (String.concat "" ["vuna: "; dtb_u_u443; "\n"]))) _u_ueffTok) in (let dtb_u_u459 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_exit dtio_0)) 1)) _u_ueffTok) in ((Obj.magic ((fun msg -> failwith msg) "unreachable: fs error handler")) _u_ueffTok)))
   | _ -> failwith "DT: impossible branch"
 )))
