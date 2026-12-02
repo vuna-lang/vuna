@@ -235,10 +235,12 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
 
 | 缓存 | 内容 | 写入者 |
 | --- | --- | --- |
-| Cachix `vuna-lang` | `packages.*`：seed、编译器、各插件、`vuna` 捆绑包；定时构建还推 native 编译器 | `pr` job（main push、同仓 PR）；`native` job（定时 / 手动） |
+| Cachix `vuna-lang` | `.#prewarm`（seed、编译器、各插件、`vuna` 捆绑包）；定时构建还推 native 编译器 | `build` job（`_build.yml`，所有事件） |
 | `cache-nix-action` | `.#ci-deps` 的第三方工具闭包（跨 commit 稳定） | `pr` job（main push）；`deep` job（定时 / 手动） |
 
-- 每个事件只有一个 Cachix 写入者；fork PR 拿不到 secret，只读。
+- `build` 是工具链的唯一构建者：`nix build .#prewarm` 建一次并推缓存；`ci.yml` 与
+  `gates.yml` 的其余 job 都 `needs: build`，从 substituter 取，不再各自预热。
+- fork PR 拿不到 secret，写不进缓存：`build` 仍会建一次，各 job 按 `prewarm: true` 兜底。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
 - **`checks.*` 不进缓存**：`nix/checks/default.nix` 与两个重检查派生保持
