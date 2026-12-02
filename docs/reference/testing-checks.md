@@ -6,8 +6,8 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 ## Nix checks 清单
 
-`nix flake check` 实测 **CHECK_COUNT 项**（不含 `gate-shard-*` / `e2e-shard-*`）：2 个构建产物
-（`vuna-ocaml-compiler` / `vuna-ocaml-seed`，同时暴露为 checks）+ CHECK_SEMANTIC 个 check 语义项。
+`nix flake check` 实测 **54 项**（不含 `gate-shard-*` / `e2e-shard-*`）：2 个构建产物
+（`vuna-ocaml-compiler` / `vuna-ocaml-seed`，同时暴露为 checks）+ 52 个 check 语义项。
 完整清单以 `nix eval .#checks.x86_64-linux --apply builtins.attrNames` 为准；每个 check 的
 唯一覆盖理由记录在 `checks/data/check-ledger.tsv`，`default.nix` 在求值期校验
 「非 shard check ↔ 账本」一一对应（新增 check 漏写理由会直接让 `nix flake check` 失败）。

@@ -70,7 +70,7 @@ write_docs_block() {
 
 # ---- smoke 账本校验 ------------------------------------------------------
 check_smoke() {
-  smoke=nix/checks/data/smoke-cases.tsv
+  smoke=checks/data/smoke-cases.tsv
   [ -f "$smoke" ] || {
     echo "test-inventory: missing $smoke" >&2
     return 1
@@ -99,7 +99,7 @@ case "$mode" in
       count=$(owner_count "$owner")
       sed -i "s/^min_cases = .*/min_cases = $count/" "$file"
     done
-    jq -S . "$tmp/areas.json" >nix/checks/data/area-counts.json
+    jq -S . "$tmp/areas.json" >checks/data/area-counts.json
     write_docs_block >"$tmp/block.md"
     awk -v begin="$begin" -v end="$end" -v block="$tmp/block.md" '
       $0 == begin {
@@ -111,7 +111,7 @@ case "$mode" in
       !skip { print }
     ' "$docs" >"$tmp/docs.md"
     mv "$tmp/docs.md" "$docs"
-    echo "test-inventory: wrote min_cases, nix/checks/data/area-counts.json, $docs"
+    echo "test-inventory: wrote min_cases, checks/data/area-counts.json, $docs"
     check_smoke
     ;;
   --check)
@@ -126,8 +126,8 @@ case "$mode" in
       fi
     done
     jq -S . "$tmp/areas.json" >"$tmp/areas.expected"
-    if ! diff -u nix/checks/data/area-counts.json "$tmp/areas.expected"; then
-      echo "test-inventory: nix/checks/data/area-counts.json is stale（运行 --write）" >&2
+    if ! diff -u checks/data/area-counts.json "$tmp/areas.expected"; then
+      echo "test-inventory: checks/data/area-counts.json is stale（运行 --write）" >&2
       rc=1
     fi
     write_docs_block >"$tmp/block.expected"
