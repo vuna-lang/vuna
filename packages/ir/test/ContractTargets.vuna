@@ -1,0 +1,44 @@
+-- 契约能力（`irRtTargets` / `irRtSupports`）的闭合性：
+--   * ocaml 是全集；机器符号三个后端都实现；
+--   * wasm 的调度子集支持，同步原语拒绝；
+--   * 支持类覆盖全部契约符号（`rtTargetSupportOf` 按构造子穷尽，编译期保证）。
+import Base
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+import Vuna.Ir.Runtime
+import Vuna.Ir.Sym
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case problems of
+    [] => pure ""
+    ps =>
+      do
+        _ <- consolePrint ("runtime capability drifted:\n" ++ join "\n" ps ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+problems : List String
+problems =
+  append
+    (concatMap ocamlProblems (append irRtContractSyms irRtMachineSyms))
+    (append (concatMap wasmSeqProblems irRtWasmSeqThreadSyms) (concatMap wasmSyncProblems syncSyms))
+
+ocamlProblems : IrRtSym -> List String
+ocamlProblems sym =
+  if irRtSupports "ocaml" sym then [] else ["ocaml must support " ++ irRtSymText sym]
+
+wasmSeqProblems : IrRtSym -> List String
+wasmSeqProblems sym =
+  if irRtSupports "wasm" sym then [] else ["wasm must support seq thread " ++ irRtSymText sym]
+
+syncSyms : List IrRtSym
+syncSyms =
+  map
+    RtC
+    [RtPrimEffMutexNew, RtPrimEffMutexLock, RtPrimEffMutexTryLock, RtPrimEffMutexUnlock, RtPrimEffCondvarNew, RtPrimEffCondvarWait, RtPrimEffCondvarSignal, RtPrimEffCondvarBroadcast, RtPrimEffAtomicNew, RtPrimEffAtomicLoad, RtPrimEffAtomicStore, RtPrimEffAtomicFetchAdd, RtPrimEffAtomicExchange, RtPrimEffAtomicCompareExchange]
+
+wasmSyncProblems : IrRtSym -> List String
+wasmSyncProblems sym =
+  if irRtSupports "wasm" sym then ["wasm must reject " ++ irRtSymText sym] else []

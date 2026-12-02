@@ -30,7 +30,37 @@ main =
         pure ""
 
 problems : List String
-problems = append (concatMap arityProblems irRtAllSyms) (concatMap inlineProblem irRtAllSyms)
+problems =
+  append
+    (concatMap arityProblems irRtAllSyms)
+    (append (concatMap capabilityProblems irRtAllSyms) (concatMap inlineProblem irRtAllSyms))
+
+-- 契约支持类必须与表一致：支持 ⇒ 有标签或由 `Module` 特化；不支持 ⇒ 必须 `Nothing`。
+capabilityProblems : IrRtSym -> List String
+capabilityProblems sym =
+  if not (irRtIsContractSym sym) then
+    []
+  else
+    let
+      name = irRtSymText sym
+      supported = irRtSupports "native" sym
+      hasTarget =
+        case nativeRtTarget sym of
+          Just _ => True
+          Nothing => False
+    in if supported && not (hasTarget || moduleSpecial sym) then ["capability " ++ name ++ ": contract says native supports it, table has no target"] else if not supported && hasTarget then ["capability " ++ name ++ ": contract says native rejects it, table has a target"] else []
+
+-- `Module` 直接特化、不查目标表的形状。
+moduleSpecial : IrRtSym -> Bool
+moduleSpecial (RtC RtAndThen) = True
+moduleSpecial (RtC RtOrElse) = True
+moduleSpecial (RtC RtIrNatSucc) = True
+moduleSpecial (RtC RtIrShowInt) = True
+moduleSpecial (RtC RtIrShowNat) = True
+moduleSpecial (RtC RtIrShowStr) = True
+moduleSpecial (RtC RtIrShowFloat) = True
+moduleSpecial (RtC RtIrShowBool) = True
+moduleSpecial _ = False
 
 -- `&&` / `||` 由生成器发短路控制流，不作为运行时函数值出现。
 generatorSpecial : IrRtSym -> Bool
