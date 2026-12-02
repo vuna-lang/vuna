@@ -190,6 +190,9 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
   且都在词表内」。
 - PR 切片在 `nix/checks/slices.nix`：area 组合 + tier + 单测包 + `minCases`。过滤后 case
   数低于 `minCases` 直接失败，挡住「area 打错 → 0 个 case 全绿」。
+- 每个切片另有一条 `vuna-tests-smoke-<切片>`：按 `nix/checks/data/smoke-cases.tsv` 跑
+  10–15 个 e2e case（限时 60s/案）。账本行数就是 `minCases`，case 改名 / 删除直接失败；
+  完整 e2e 仍在 nightly `suite`。
 
 ### 声明式步进用例（`*.steps`）
 

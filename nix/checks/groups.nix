@@ -15,7 +15,6 @@ let
   pr = [
     "check:vuna-fmt"
     "check:vuna-lint"
-    "check:vuna-lint-catch-all"
     "check:vuna-typecheck"
   ];
 in
@@ -26,6 +25,18 @@ in
   gate = [
     "check:vuna-tests-gate"
     "check:vuna-tests-units"
+  ];
+
+  # PR area smoke：账本 `nix/checks/data/smoke-cases.tsv` 选出的 e2e 小批；与切片分开
+  # 成组，避免「完整 gate 覆盖切片」的去重把 e2e smoke 一起删掉。
+  smoke = [
+    "check:vuna-tests-smoke-frontend"
+    "check:vuna-tests-smoke-core"
+    "check:vuna-tests-smoke-ir"
+    "check:vuna-tests-smoke-ocaml"
+    "check:vuna-tests-smoke-runtime"
+    "check:vuna-tests-smoke-base"
+    "check:vuna-tests-smoke-toolchain"
   ];
 
   # 包内单测独立成 job（`ci.yml` 的 units）：不随 suite shard 重复。

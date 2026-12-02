@@ -216,6 +216,28 @@ let
       script = ./vuna-tests.sh;
     };
 
+  # PR area smoke：在 area 切片之外再跑一小批 e2e（账本见 `data/smoke-cases.tsv`）。
+  # 和切片分开成独立 check：PR 计划器按 area 并行构建；完整 e2e 仍只在 nightly 的
+  # `suite` 组。`VUNA_TEST_MIN_CASES` 用账本行数做下限，case 改名 / 删除会直接失败。
+  smokeCheck =
+    name: spec:
+    vunaCheck {
+      name = "vuna-tests-smoke-${name}";
+      srcs = testTree;
+      env = {
+        VUNA_SEED = "${vuna-seed}/bin/vuna-seed";
+        VUNA_TEST_ONLY_IDS = lib.concatStringsSep " " spec.smokeCases;
+        VUNA_TEST_TIERS = "e2e";
+        VUNA_TEST_TIMEOUT = "60";
+        VUNA_TEST_MIN_CASES = toString (lib.length spec.smokeCases);
+        VUNA_TEST_UNIT_PKGS = "";
+        VUNA_SUITE_AREAS = knownAreas;
+        VUNA_WEB_CLI = "${vuna-web-cli}/bin/vuna-web-cli";
+      };
+      nativeBuildInputs = e2eTools;
+      script = ./vuna-tests.sh;
+    };
+
   # seed → stage0 → stage1 → stage2，逐字节 fixed point（alias 已并入 seed-selfhost）。
   # rotation 按需：seed 落后于源码只报告滞后，不失败；元数据在 nix/seed/rotation.txt。
   seed-selfhost = mkCheck {
@@ -659,14 +681,6 @@ in
     script = ./vuna-lint.sh;
   };
 
-  # `closed-adt-catch-all` 进了 recommended 之后，`vuna-lint` 已经覆盖它；这条 check 用
-  # `--select` 单独钉一遍「workspace 里没有被兜底吞掉的构造子」（gh#305 的收口条件）。
-  vuna-lint-catch-all = vunaCheck {
-    name = "vuna-lint-catch-all";
-    srcs = workspace;
-    script = ./lint-catch-all.sh;
-  };
-
   vuna-fmt = vunaCheck {
     name = "vuna-fmt";
     srcs = workspace ++ [ src.examples ];
@@ -842,6 +856,9 @@ in
   };
 }
 // lib.mapAttrs' (name: spec: lib.nameValuePair "vuna-tests-${name}" (sliceCheck name spec)) slices
+// lib.mapAttrs' (name: spec: lib.nameValuePair "vuna-tests-smoke-${name}" (smokeCheck name spec)) (
+  lib.filterAttrs (_name: spec: spec.smokeCases != [ ]) slices
+)
 # CI 分片：每个 shard 是独立 derivation，job 之间并行；`--shard i/N` 在 runner 内按耗时
 # 把选中 case 均分成 N 份，每份仍跑完整 case 集合的一部分（不是采样）。分片数量与
 # 每片下限同 `nix/checks/vuna-tests.sh` 的 `VUNA_TEST_SHARD` / `VUNA_TEST_MIN_CASES`。

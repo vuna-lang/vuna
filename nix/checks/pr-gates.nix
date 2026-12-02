@@ -51,6 +51,7 @@ in
         "check:vuna-frontend-growth"
         "check:vuna-resolve-chain-growth"
         "check:vuna-tests-frontend"
+        "check:vuna-tests-smoke-frontend"
       ];
       perf = [
         "check:vuna-frontend-growth"
@@ -67,6 +68,7 @@ in
         "check:vuna-compiler-growth-ctor"
         "check:vuna-compiler-growth-incremental"
         "check:vuna-tests-core"
+        "check:vuna-tests-smoke-core"
       ];
       perf = [
         "check:vuna-compiler-growth"
@@ -81,6 +83,7 @@ in
         "check:vuna-single-pass"
         "check:vuna-iface-selftest"
         "check:vuna-tests-ir"
+        "check:vuna-tests-smoke-ir"
         "check:vuna-native-conformance-pr"
       ];
       perf = [
@@ -94,6 +97,7 @@ in
       default = [
         "check:vuna-metrics"
         "check:vuna-tests-ocaml"
+        "check:vuna-tests-smoke-ocaml"
       ];
       perf = [
         "check:vuna-metrics"
@@ -136,6 +140,7 @@ in
         "check:vuna-container-growth"
         "check:vuna-effect-machine-growth"
         "check:vuna-tests-base"
+        "check:vuna-tests-smoke-base"
       ];
       perf = [
         "check:vuna-container-growth"
@@ -147,6 +152,7 @@ in
       default = [
         "check:vuna-effect-machine-growth"
         "check:vuna-tests-runtime"
+        "check:vuna-tests-smoke-runtime"
       ];
       perf = [
         "check:vuna-effect-machine-growth"
@@ -156,6 +162,7 @@ in
     toolchain = {
       default = [
         "check:vuna-tests-toolchain"
+        "check:vuna-tests-smoke-toolchain"
       ];
       perf = [
         "check:vuna-tests-toolchain"
