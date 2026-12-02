@@ -19,6 +19,7 @@ vuna-test = "../test"
 [export]
 modules = [
   "Vuna.Cli.Dev",
+  "Vuna.Cli.Checks",
   "Vuna.Cli.IrDump",
   "Vuna.Cli.IrRender",
   "Vuna.Cli.Macro",
@@ -26,6 +27,7 @@ modules = [
   "Vuna.Dev.Test.Corpus",
   "Vuna.Dev.Registry",
   "Vuna.Dev.Spec",
+  "Vuna.Checks.Registry",
   "Vuna.GenErrors",
   "Vuna.Obs",
   "Vuna.Obs.Convert",

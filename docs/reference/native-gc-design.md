@@ -220,12 +220,12 @@ check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次�
 诊断开关的代价只在打开时付（都是回收路径上的一个 `.bss` 判读），默认关闭；三个「判决」
 开关的用途是分离症状来源，**不能**当成修好的证据（见 §3.1 的负结果表）。
 
-回归探针 `nix/checks/native-ir-stability.sh`：同一夹具、共享 store、逐轮递增的输出目录名，
+回归探针 `checks/native-ir-stability.sh`：同一夹具、共享 store、逐轮递增的输出目录名，
 要求每轮都成功且 payload 摘要唯一。它已登记为 `checks.vuna-native-ir-stability`，并进
 `codegen-native` 的 PR 计划。用法：
 
 ```console
-VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh nix/checks/native-ir-stability.sh /tmp/ir
+VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh checks/native-ir-stability.sh /tmp/ir
 ```
 
 当前读数（`00596ca`）：`runs=30 distinct=1 failed=0`；同一 binary 的

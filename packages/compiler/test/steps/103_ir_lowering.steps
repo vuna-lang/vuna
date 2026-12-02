@@ -5,7 +5,7 @@
 # 所以这些深度不会报 `IC_FuelExhausted`（项本身完全合法），产物也必须能真跑。
 #
 # IR 的结构边界（后端只消费 IR、IR 不 import 上游）由 `checks.ir-boundary`
-# （`nix/checks/lib/ir-boundary.sh`）在 `nix flake check` 里守；本 steps 用例只钉产物行为。
+# （`checks/lib/ir-boundary.sh`）在 `nix flake check` 里守；本 steps 用例只钉产物行为。
 run: "$VUNA" check $VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_deep 2>&1
 exit: 0
 out-not-contains: IC_FuelExhausted

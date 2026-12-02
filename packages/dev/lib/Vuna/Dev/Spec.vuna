@@ -106,5 +106,40 @@ commands =
       "CDP Profiler 子集 server（离线，数据来自 trace）"
       "vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]"
       [valueFlag "cdp" "ADDR" "监听地址", boolFlag "allow-slow" "接受较慢的 trace"]
+      [],
+    topCmd
+      ["checks"]
+      GDev
+      "仓库门禁（checks/registry.toml）"
+      "vuna-dev checks list|validate|plan|run ..."
+      []
+      [],
+    subCmd
+      ["checks", "list"]
+      GDev
+      "列出登记的 check"
+      "vuna-dev checks list [--group NAME]..."
+      [multiFlag "group" "NAME" "只列该分组（可重复）"]
+      [],
+    subCmd
+      ["checks", "validate"]
+      GDev
+      "校验登记表、脚本、分组与能力名一致性"
+      "vuna-dev checks validate"
+      []
+      [],
+    subCmd
+      ["checks", "plan"]
+      GDev
+      "按分组展开 check 引用"
+      "vuna-dev checks plan --group NAME | --all"
+      [multiFlag "group" "NAME" "分组名（可重复）", boolFlag "all" "全部登记项"]
+      [],
+    subCmd
+      ["checks", "run"]
+      GDev
+      "在仓库根运行 check（环境由 devShell 提供）"
+      "vuna-dev checks run [--group NAME]... [--jobs N] [--timeout SECS] [NAME]..."
+      [multiFlag "group" "NAME" "分组名（可重复）", valueFlag "jobs" "N" "并行 check 数（缺省 1）", valueFlag "timeout" "SECS" "单个 check 墙钟上限（0 = 不限）"]
       []
   ]

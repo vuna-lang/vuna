@@ -1,0 +1,198 @@
+-- | 仓库门禁登记表（`checks/registry.toml`）的解析与查询。
+--
+-- 登记项只描述「逻辑 check」：名字、脚本、门禁分组、需要的环境能力、固定参数。
+-- Nix 派生细节（源集合 / 工具 / sandbox env）仍在 `checks/default.nix`；两边名字
+-- 由 `nix/build/outputs.nix` 与 `vuna-dev checks validate` 双向校验。
+module Vuna.Checks.Registry where
+
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Frontend.Toml
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Types as EffTypes
+
+-- | 一个登记 check。
+export record CheckSpec where
+  checkName : String
+  checkScript : String
+  checkGroups : List String
+  checkNeeds : List String
+  checkEnv : List (String, String)
+  checkSmokeArea : Maybe String
+
+-- | 登记表快照：仓库根、全部 check、suite area 词表。
+export record Registry where
+  registryRoot : String
+  registryChecks : List CheckSpec
+  registryAreas : List String
+
+-- | 能提供符号能力的 devShell / 环境变量。`validate` 用它拒绝拼错的能力名。
+export knownNeeds : List String
+knownNeeds =
+  [
+    "vuna",
+    "vuna-dev",
+    "exec-path",
+    "wasm-runner",
+    "seed",
+    "web-cli",
+    "alt-native",
+    "base",
+    "obs-pkg",
+    "target-native"
+  ]
+
+-- | 能力名 → 环境变量名。
+export needEnvName : String -> String
+needEnvName "vuna" = "VUNA"
+needEnvName "vuna-dev" = "VUNA_DEV"
+needEnvName "exec-path" = "VUNA_EXEC_PATH"
+needEnvName "wasm-runner" = "VUNA_WASM_RUNNER"
+needEnvName "seed" = "VUNA_SEED"
+needEnvName "web-cli" = "VUNA_WEB_CLI"
+needEnvName "alt-native" = "VUNA_ALT_NATIVE"
+needEnvName "base" = "VUNA_BASE"
+needEnvName "obs-pkg" = "VUNA_OBS_PKG"
+needEnvName "target-native" = "VUNA_TARGET_NATIVE"
+needEnvName other = other
+
+-- | 读登记表：仓库根取 `VUNA_REPO_ROOT`（devShell 注入），未设置时用 cwd。
+-- 两者都必须能读到 `checks/registry.toml`；不再向上遍历，避免误读父目录的同名文件。
+export loadRegistry : Member nFs FsOp r, Member nEnv EnvOp r => Eff r (Check Registry)
+loadRegistry =
+  do
+    envRoot <- envGetEnv "VUNA_REPO_ROOT"
+    cwd <- envGetCwd
+    let root = if envRoot == "" then cwd else envRoot
+    exists <- fsFileExists "${root}/checks/registry.toml"
+    if not exists then
+      pure (err "找不到 ${root}/checks/registry.toml：请在仓库根运行，或设置 VUNA_REPO_ROOT")
+    else
+      do
+        text <- fsReadFile "${root}/checks/registry.toml"
+        pure (buildRegistry root text)
+
+-- | 内部：解析 TOML 树。
+buildRegistry : String -> String -> Check Registry
+buildRegistry root text =
+  bind (parseTomlDoc "${root}/checks/registry.toml" text) (
+      \doc =>
+        case lookupValue "meta" doc of
+          Just (TTable meta) =>
+            bind (metaAreas meta) (
+                \areas =>
+                  case lookupValue "checks" doc of
+                    Just (TTable entries) => bind (traverse parseCheck entries) (\checks => OkC (Registry root checks areas))
+                    Just _ => err "[checks] 必须是表"
+                    Nothing => err "缺少 [checks]"
+              )
+          Just _ => err "[meta] 必须是表"
+          Nothing => err "缺少 [meta]"
+    )
+
+-- | 内部：`[meta].areas`。
+metaAreas : List (String, TomlValue) -> Check (List String)
+metaAreas meta =
+  case lookupValue "areas" meta of
+    Just (TArray xs) =>
+      case arrayStrings xs of
+        Just ss => OkC ss
+        Nothing => err "[meta].areas 必须是字符串数组"
+    Just _ => err "[meta].areas 必须是字符串数组"
+    Nothing => err "缺少 [meta].areas"
+
+-- | 内部：一条 `[checks.<name>]`。
+parseCheck : (String, TomlValue) -> Check CheckSpec
+parseCheck (name, TTable fields) =
+  bind
+    (strField "script" fields)
+    (\script => bind (strListField "groups" fields) (\groups => bind (strListField "needs" fields) (\needs => bind (envField fields) (\env => bind (optStrField "smokeArea" fields) (\smoke => OkC (CheckSpec name script groups needs env smoke))))))
+parseCheck (name, _) = err "[checks.${name}] 必须是表"
+
+-- | 内部：树视图里按键取值。
+lookupValue : String -> List (String, TomlValue) -> Maybe TomlValue
+lookupValue key [] = Nothing
+lookupValue key ((k, v) :: rest) = if k == key then Just v else lookupValue key rest
+
+-- | 内部：必填字符串字段。
+strField : String -> List (String, TomlValue) -> Check String
+strField key fields =
+  case lookupValue key fields of
+    Just (TStr s) => OkC s
+    Just _ => err "`${key}` 必须是字符串"
+    Nothing => err "缺少 `${key}`"
+
+-- | 内部：可选字符串字段。
+optStrField : String -> List (String, TomlValue) -> Check (Maybe String)
+optStrField key fields =
+  case lookupValue key fields of
+    Just (TStr s) => OkC (Just s)
+    Just _ => err "`${key}` 必须是字符串"
+    Nothing => OkC Nothing
+
+-- | 内部：必填字符串数组字段。
+strListField : String -> List (String, TomlValue) -> Check (List String)
+strListField key fields =
+  case lookupValue key fields of
+    Just (TArray xs) =>
+      case arrayStrings xs of
+        Just ss => OkC ss
+        Nothing => err "`${key}` 必须是字符串数组"
+    Just _ => err "`${key}` 必须是字符串数组"
+    Nothing => err "缺少 `${key}`"
+
+-- | 内部：`env` 内联表（缺省空）。
+envField : List (String, TomlValue) -> Check (List (String, String))
+envField fields =
+  case lookupValue "env" fields of
+    Just (TTable kvs) => traverse envPair kvs
+    Just _ => err "`env` 必须是内联表"
+    Nothing => OkC []
+
+envPair : (String, TomlValue) -> Check (String, String)
+envPair (key, TStr s) = OkC (key, s)
+envPair (key, _) = err "env.${key} 必须是字符串"
+
+-- | 按名字取登记项。
+export findCheck : Registry -> String -> Maybe CheckSpec
+findCheck reg name = firstMatch (hasName name) reg.registryChecks
+
+hasName : String -> CheckSpec -> Bool
+hasName name spec = spec.checkName == name
+
+nameOf : CheckSpec -> String
+nameOf spec = spec.checkName
+
+hasGroup : String -> CheckSpec -> Bool
+hasGroup group spec = memName group spec.checkGroups
+
+firstMatch : (a -> Bool) -> List a -> Maybe a
+firstMatch _ [] = Nothing
+firstMatch pred (x :: rest) = if pred x then Just x else firstMatch pred rest
+
+-- | 分组展开：返回组内全部 check 名（按登记顺序）。
+export groupMembers : Registry -> String -> List String
+groupMembers reg group = map nameOf (filter (hasGroup group) reg.registryChecks)
+
+-- | 全部登记名（按登记顺序）。
+export allNames : Registry -> List String
+allNames reg = map nameOf reg.registryChecks
+
+-- | smoke check 的 case id：按 `smokeArea` 过滤 `checks/data/smoke-cases.tsv`。
+export smokeIds : Member nFs FsOp r => Registry -> String -> Eff r (List String)
+smokeIds reg area =
+  do
+    text <- fsReadFile "${reg.registryRoot}/checks/data/smoke-cases.tsv"
+    pure (smokeIdsOfText area text)
+
+smokeIdsOfText : String -> String -> List String
+smokeIdsOfText area text = mapMaybe (rowId area) (lines text)
+
+rowId : String -> String -> Maybe String
+rowId area line =
+  if line == "" || startsWith "#" line then
+    Nothing
+  else
+    case split "\t" line of
+      [a, id] => if a == area then Just id else Nothing
+      _ => Nothing

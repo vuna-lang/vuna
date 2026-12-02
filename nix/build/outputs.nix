@@ -32,7 +32,7 @@ let
         dev = packages.vuna-dev;
         execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
-      checks = import ../checks {
+      checks = import ../../checks {
         inherit
           pkgs
           packages
@@ -43,12 +43,30 @@ let
           ;
       };
 
-      # 门禁分组覆盖（nix/checks/groups.nix）：分组引用必须存在，每个 check 至少进
+      # 门禁分组覆盖（checks/groups.nix）：分组引用必须存在，每个 check 至少进
       # 一个门禁分组，`.github/workflows/ci.yml` 的 group 输入必须是分组名；
       # `vuna-ocaml-seed` / `vuna-native-seed` / `vuna-*-compiler` 是构建产物，不要求分组。
-      groups = import ../checks/groups.nix;
+      groups = import ../../checks/groups.nix;
       groupNames = builtins.attrNames groups;
-      prGates = import ../checks/pr-gates.nix;
+      prGates = import ../../checks/pr-gates.nix;
+
+      # 登记表与派生双向一致：`checks/registry.toml` 是逻辑登记（名字 / 脚本 / 分组），
+      # `checks/default.nix` 是派生细节（源集合 / 工具）。两边名字漂移在求值期失败。
+      registry = builtins.fromTOML (builtins.readFile ../../checks/registry.toml);
+      buildProductChecks = [
+        "vuna-ocaml-seed"
+        "vuna-ocaml-compiler"
+      ];
+      registryNames = builtins.attrNames registry.checks;
+      unregisteredChecks = builtins.filter (n: !(builtins.elem n registryNames)) (
+        builtins.filter (n: !(builtins.elem n buildProductChecks)) (builtins.attrNames checks)
+      );
+      unknownRegistryChecks = builtins.filter (
+        n: !(builtins.elem n (builtins.attrNames checks))
+      ) registryNames;
+      registryAreaDrift =
+        builtins.filter (a: !(builtins.elem a registry.meta.areas)) (builtins.attrNames prGates.areas)
+        ++ builtins.filter (a: !(builtins.elem a (builtins.attrNames prGates.areas))) registry.meta.areas;
 
       # `.github/workflows/ci.yml` 的 `with: group:` 原样传给 `nix run .#ci -- <group>`
       # （该文件不走 run-plan 分支），所以每个值都必须是 groups.nix 里的分组名；
@@ -144,6 +162,12 @@ let
       groupError =
         if malformed != [ ] then
           "分组项必须是 check:<name> 或 package:<name>：${toString malformed}"
+        else if unregisteredChecks != [ ] then
+          "check 未在 checks/registry.toml 登记：${toString unregisteredChecks}"
+        else if unknownRegistryChecks != [ ] then
+          "checks/registry.toml 登记了不存在的 check：${toString unknownRegistryChecks}"
+        else if registryAreaDrift != [ ] then
+          "checks/registry.toml 的 meta.areas 与 pr-gates.nix 的 area 不一致：${toString registryAreaDrift}"
         else if unknownChecks != [ ] then
           "分组引用了不存在的 check：${toString unknownChecks}"
         else if unknownPackages != [ ] then
@@ -168,7 +192,7 @@ let
           null;
     in
     if groupError != null then
-      throw "nix/checks: ${groupError}"
+      throw "checks: ${groupError}"
     else
       {
         inherit packages checks;
@@ -202,6 +226,38 @@ let
             shellHook = ''
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
                 echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vuna-seed；需要时用 nix shell .#vuna-ocaml-seed）"
+              fi
+            '';
+          };
+
+          # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。
+          # 检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-dev`，这里只负责“有工具可用”。
+          check = pkgs.mkShell {
+            packages = e2eTools ++ [
+              pkgs.nixfmt
+              automation.cli
+              automation.dev
+              packages.vuna-ocaml-seed
+              packages.vuna-target-native
+              packages.vuna-target-wasm
+              packages.vuna-web-cli
+              packages.vuna-native-compiler-with-native
+            ];
+            shellHook = ''
+              root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+              export VUNA_REPO_ROOT="$root"
+              export VUNA="${automation.cli}/bin/vuna"
+              export VUNA_DEV="${automation.dev}/bin/vuna-dev"
+              export VUNA_EXEC_PATH="${automation.execPath}"
+              export VUNA_SEED="${packages.vuna-ocaml-seed}/bin/vuna-seed"
+              export VUNA_TARGET_NATIVE="${packages.vuna-target-native}/bin"
+              export VUNA_WEB_CLI="${packages.vuna-web-cli}/bin/vuna-web-cli"
+              export VUNA_ALT_NATIVE="${packages.vuna-native-compiler-with-native}/bin/vuna-compiler"
+              export VUNA_BASE="$root/packages/base"
+              export VUNA_OBS_PKG="$root/packages/obs"
+              export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
+              if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
+                echo "vuna check shell — vuna-dev checks list|validate|run"
               fi
             '';
           };
