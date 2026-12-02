@@ -1632,6 +1632,8 @@ buildBackendOne target noCompile multiOut outM pkg o =
           files = firstOf p
           scriptBytes = if isNative then nativeBuildScript name files else wasmBuildScript o.optWasmOpt
         in do
+          bid <- buildIdForEff (packageContext pkg)
+          _ <- fsWriteFile "${outDir}/build-id" "${bid}\n"
           _ <- fsWriteFile scriptPath scriptBytes
           code <-
             if noCompile then

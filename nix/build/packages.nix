@@ -458,7 +458,7 @@ let
   #
   # 只装二进制和身份文件：native 插件在 `vuna-native-compiler-with-native` 里，
   # 需要它直接产 native 的消费者依赖那个组装产物；多个后端用 `VUNA_EXEC_PATH` 组合。
-  # `build-id` 是编译器源码闭包身份（沿用同源码 stage 1 的身份），`cache-tag` 是二进制摘要
+  # `build-id` 由 `pack` 写进产物目录（编译器源码闭包身份），`cache-tag` 是二进制摘要
   # （Loader.Fingerprint 分别读它们）。
   vuna-native-compiler = mkStage {
     name = "vuna-native-compiler-${version}";
@@ -477,7 +477,7 @@ let
       # 编译这一步经插件边界交给 native 后端；插件由 ocaml 宿主编译器构建。
       ${vuna-ocaml-compiler-with-native}/bin/vuna-compiler pack packages/compiler --target native --out "$TMPDIR/native"
       cp "$TMPDIR/native/bin/vuna-compiler" "$out/bin/vuna-compiler"
-      cp ${vuna-ocaml-compiler}/build-id "$out/build-id"
+      if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
       sha256sum "$out/bin/vuna-compiler" | cut -d' ' -f1 > "$out/cache-tag"
     '';
   };
