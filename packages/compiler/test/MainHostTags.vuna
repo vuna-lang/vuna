@@ -65,8 +65,7 @@ allTagsOcamlFull : Bool
 allTagsOcamlFull = allFull "ocaml" allTags && allBuiltinTags && length builtinEffects == 10
 
 allTags : List String
-allTags =
-  [consoleTag, fsTag, clockTag, envTag, processTag, exitTag, stdinTag, argsTag, netTag, ttyTag]
+allTags = builtinEffectTags
 
 allBuiltinTags : Bool
 allBuiltinTags = allBuiltinGo allTags
