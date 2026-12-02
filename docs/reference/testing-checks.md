@@ -49,15 +49,18 @@ e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState`
 的包状态（base / compiler-base / ir / target-ocaml 的接口闭包）拷进本片的私有
 `VUNA_PKG_STATE`，与 stage-1 共用同一个 `cache-tag` 命名空间，只付一次拷贝。
 
-PR 的必需检查是 `pr / run` 与 `gates / run`。`pr` 与 suite matrix（gate shards / area
-切片 / smoke）在 `devShells.check` 里用 `vuna-dev checks run` 执行；native 自举窄档与
-`gates` 汇总仍走 Nix 派生（汇总的 `core` 输出接线见 gh#503）。`gates.yml` 的 `detect` 从 PR 的
+PR 的必需检查是 `pr / run` 与 `gates / run`。`pr`、suite matrix（gate shards / area
+切片 / smoke）与 `gates` 汇总都在 `devShells.check` 里用 `vuna-dev checks run` 执行；
+native 自举窄档仍走 Nix 派生。`gates.yml` 的 `detect` 从 PR 的
 `type:*` + `pkg:*` / `area:*` 计算检查子集；`pkg:*` / `area:*` 只由改动路径派生，关联
 issue 的包/area 标签不参与（issue 的 area 是问题面，不是本次改动面），需要扩大范围时
 手动给 PR 加 `area:*`。`plan-matrix` 把重件切成 matrix：完整 gate / e2e 换成
 `gate-shard-*` / `e2e-shard-*`，命中的 area 切片与 native 窄档各自一个 job；`gates / run`
 只跑剩下的轻量检查（growth / static / diag …）并把 matrix 结论一并收成 required
 check。`deep` / `suite` / `browser` 标签仍可手动强制整组。
+
+`vuna-single-pass`（gh#133）与 `vuna-diag`（gh#507）在 main 上仍红，暂不在 PR 计划里；
+两者仍在 `deep` 组由定时 / 手动跑。
 
 **改 native / IR 就走 native 门禁**：`area:codegen-native`（`packages/target-native`）与
 `area:ir` 的计划里带 `vuna-native-conformance-pr` 与 `vuna-tests-native`，PR 上就会跑
