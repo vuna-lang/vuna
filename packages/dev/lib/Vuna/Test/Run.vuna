@@ -2329,6 +2329,44 @@ writeResultFile dir index r =
       "${r.resId}\t${r.resStatus}\t${strOfInt r.resPass}\t${strOfInt r.resFail}\t${strOfInt r.resChecks}\t${strOfInt r.resMs}\n"
   in fmap natToInt (fsWriteFile path line)
 
+-- | 内部：动态队列取号——从 `cursor` 起尝试原子占位 `claim-<pos>`；占位成功即领到该位置。
+-- 失败说明别的 worker 已经领走（或正在跑），继续试下一个。`fuel` 是剩余可尝试的位置数；
+-- 用完仍没抢到就给 `Nothing`。
+claimNext : Member nFs FsOp r => String -> Int -> Int -> Eff r (Maybe Int)
+claimNext resultsDir fuel cursor =
+  if fuel <= 0 then
+    pure Nothing
+  else
+    do
+      claimed <- EffFs.fsMakeDirExclusive "${resultsDir}/claim-${strOfInt cursor}"
+      if claimed then pure (Just cursor) else claimNext resultsDir (fuel - 1) (cursor + 1)
+
+-- | 内部：取队列第 `n` 项；越界给 `Nothing`。
+nthPair : List (Int, Case) -> Int -> Maybe (Int, Case)
+nthPair [] _ = Nothing
+nthPair (x :: rest) n = if n <= 0 then Just x else nthPair rest (n - 1)
+
+-- | 内部：动态领号执行——每个 worker 从队列头往后抢 `claim-<pos>`，领到就跑并写自己的
+-- `<index>.tsv`。`fuel` 是队列长度（每个成功领号消耗一格）。返回完成顺序的结果列表。
+runCasesDynamic : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> String -> List (Int, Case) -> Int -> Int -> List CaseResult -> Eff r (List CaseResult)
+runCasesDynamic env opts resultsDir queue fuel cursor acc =
+  if fuel <= 0 then
+    pure (reverse acc)
+  else
+    do
+      claimed <- claimNext resultsDir (listLength queue - cursor) cursor
+      case claimed of
+        Nothing => pure (reverse acc)
+        Just pos =>
+          case nthPair queue pos of
+            Nothing => pure (reverse acc)
+            Just pair =>
+              do
+                r <- runCase env (secondOf pair)
+                _ <- writeResultFile resultsDir (firstOf pair) r
+                _ <- if opts.suiteQuiet then pure 0 else printResult opts.suiteVerbose r
+                runCasesDynamic env opts resultsDir queue (fuel - 1) (pos + 1) (r :: acc)
+
 -- | 顺序执行一组带全局下标的 case（每跑完一个就写 TSV），返回按传入顺序排列的结果。
 runCasesIndexed : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Bool -> Bool -> Bool -> String -> List (Int, Case) -> Eff r (List CaseResult)
 runCasesIndexed env verbose failFast quiet resultsDir indexed =
@@ -2460,6 +2498,15 @@ insertWeighted x [] = [x]
 insertWeighted x ((w, p) :: rest) =
   if firstOf x >= w then x :: (w, p) :: rest else (w, p) :: insertWeighted x rest
 
+-- | 内部：LPT 队列（动态领号的取号顺序）：按实测耗时降序的一次性列表。
+lptQueue : Member nFs FsOp r => Env -> List (Int, Case) -> Eff r (List (Int, Case))
+lptQueue env indexed =
+  do
+    costs <- loadCosts env
+    let
+      weighted = map (\p => (caseCost costs (secondOf p), p)) indexed
+    in pure (map (\w => secondOf w) (sortWeighted weighted))
+
 -- | 内部：按实测耗时把 case 分进 `jobs` 个桶（重 case 优先给当前最轻的桶）；`addAtBinGo`
 -- 前插，桶内按权重升序（最轻的在表头）。
 lptBins : Member nFs FsOp r => Env -> Int -> List (Int, Case) -> Eff r (List (List (Int, Case)))
@@ -2541,27 +2588,34 @@ costPairOf r = (r.resId, r.resMs)
 costPairText : (String, Int) -> String
 costPairText p = "${firstOf p}\t${strOfInt (secondOf p)}"
 
--- | 一个 worker 的入口：按 LPT（非 e2e tier）或静态分片取自己那份 case，顺序执行并把结果
--- 写成 TSV。返回 0（无失败）/ 1。
+-- | 一个 worker 的入口：默认在 LPT 队列上动态领号（原子占位，先跑重的），把每个 case 的
+-- 结果按全局下标写成 TSV；`--fail-fast` 时退回静态分片（失败后要为本分片剩余 case 写 skip，
+-- 动态领号无法安全补齐这个语义）。返回 0（无失败）/ 1。
 runWorker : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> List Case -> Int -> Int -> Eff r Int
 runWorker env opts cases index count =
-  do
-    indexed <-
-      if useLpt opts then
-        do
-          bins <- lptBins env count (indexAll cases 0 [])
-          pure (nthBin index bins)
-      else
-        pure (indexedCases cases index count)
-    let
-      resultsDir =
-        case opts.suiteResultsDir of
-          Just d => d
-          Nothing => "${env.envTmp}/results"
-    in do
-      _ <- ensureDirPath resultsDir
-      results <- runCasesIndexed env opts.suiteVerbose opts.suiteFailFast opts.suiteQuiet resultsDir indexed
-      pure (if listLength (filter isFailed results) == 0 then 0 else 1)
+  let
+    resultsDir =
+      case opts.suiteResultsDir of
+        Just d => d
+        Nothing => "${env.envTmp}/results"
+  in do
+    _ <- ensureDirPath resultsDir
+    if useLpt opts && not opts.suiteFailFast then
+      do
+        queue <- lptQueue env (indexAll cases 0 [])
+        results <- runCasesDynamic env opts resultsDir queue (listLength queue) 0 []
+        pure (if listLength (filter isFailed results) == 0 then 0 else 1)
+    else
+      do
+        indexed <-
+          if useLpt opts then
+            do
+              bins <- lptBins env count (indexAll cases 0 [])
+              pure (nthBin index bins)
+          else
+            pure (indexedCases cases index count)
+        results <- runCasesIndexed env opts.suiteVerbose opts.suiteFailFast opts.suiteQuiet resultsDir indexed
+        pure (if listLength (filter isFailed results) == 0 then 0 else 1)
 
 -- ---------------------------------------------------------------
 -- jobs
@@ -2782,7 +2836,12 @@ finishResults env opts knownIds rawResults =
     in do
       _ <- if strictBad > 0 then printLine "strict-skips: ${strOfInt skipped} skipped case(s)" else pure 0
       _ <- if allowed > 0 then printLine "allowed-fail: ${strOfInt allowed} case(s)（参考通道独有）" else pure 0
-      _ <- recordCosts env knownIds results
+      -- 分片是部分样本：写回耗时表会改变下一次分片的均衡结果（同一 suite 连跑多片时
+      -- union 会漂移），只在非分片运行里记录。
+      _ <-
+        case opts.suiteShard of
+          Just _ => pure 0
+          Nothing => recordCosts env knownIds results
       _ <- recordLastFailed env results
       _ <- if opts.suiteTimings then printTimings results else pure 0
       _ <- if opts.suiteJSON then printJSON results else printLine (summarize results)
@@ -2810,6 +2869,7 @@ runParent env opts suite allIds cases =
           finishResults env opts allIds results
       False =>
         do
+          _ <- removeTree resultsDir
           _ <- ensureDirPath resultsDir
           pids <- spawnWorkers env opts resultsDir effective (effective + 1) 0 []
           _ <- waitPids pids
