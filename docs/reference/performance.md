@@ -157,7 +157,7 @@ vuna 的运行时报错与回栈标签来自 `dt_def_locs` 数据表和 `-g` 编
 
 ### 槽 kind 分布（GC 根集模型的输入）
 
-`nix run .#vuna -- dev ir dump --after repr|repr-cps <带入口的包>` 用
+`nix run .#vuna-dev -- ir dump --after repr|repr-cps <带入口的包>` 用
 `Vuna.Target.Native.Repr` 把 binder 槽与值位置归到 ptr / static / scalar / unknown，
 未知按来源（类型变量 / opaque / 缺类型 / 未归类符号）与绑定位置（lam / let / alt）拆开；
 缺类型的 binder 按绑定点推断（`let` 的 scrutinee、`case` 构造子字段、Nat 分支）。
@@ -179,7 +179,7 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 读法：GC 沿 `rbp` 链整帧保守扫根（[native-runtime.md](native-runtime.md) §1.2），不按这里的 kind 过滤，
 也不按活跃性裁剪：未装箱标量、实参临时槽、case scrutinee 都会被扫一遍。「已死槽」是例外：
 `Native.Live` 在递归 / 带回边的函数里对**指针 kind** 的槽在最后一次读之后写 0（[native.md](native.md) §3），
-所以死对象不再钉到帧返回；这份 kind 分类仍只由 `vuna dev ir dump` 报告，供移动/压缩
+所以死对象不再钉到帧返回；这份 kind 分类仍只由 `vuna-dev ir dump` 报告，供移动/压缩
 （需要区分「确定指针」与「保守候选」）评估；两代回收的边界由块头的老代位与写屏障决定，
 不依赖槽 kind。
 `IrTyVar` 在这两个程序里都是 0；CPS 合成的 lambda 形参（没有源码类型可必填）与 opaque
@@ -241,9 +241,9 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 ```console
 VUNA_OBS=2 VUNA_OBS_DIR=$PWD/trace vuna check packages/compiler      # 阶段跨度 + 逐定义
 VUNA_OBS=3 vuna pack --no-compile --out OUT compiler       # + CPU/内存采样
-vuna dev obs summarize trace/vuna-*.jsonl                       # 阶段自用/总用时表
-vuna dev obs run --level 2 -- vuna check packages/compiler                # 一步到位
-vuna dev obs convert --to folded --out f.folded trace/*.jsonl   # 火焰图
+vuna-dev obs summarize trace/vuna-*.jsonl                       # 阶段自用/总用时表
+vuna-dev obs run --level 2 -- vuna check packages/compiler                # 一步到位
+vuna-dev obs convert --to folded --out f.folded trace/*.jsonl   # 火焰图
 ```
 
 `log!` 仍是**阶段边界的低成本日志**（展开规则见 [language.md](language.md) 的「内置宏」；
@@ -420,7 +420,7 @@ defs / globals / sols 三张索引表。要继续压，先看 bodies（逐定义
 全文词法（每次 check 都跑）、`vuna.parse.syntax` 是 token 流 → AST、`vuna.parse.cst`
 是无损 CST 组装（工具侧）。
 
-冷 store、`vuna dev obs summarize` 单次采样（`check packages/base` 总量小、噪声占比更高）：
+冷 store、`vuna-dev obs summarize` 单次采样（`check packages/base` 总量小、噪声占比更高）：
 
 | 目标 | `vuna.parse.lex` | `vuna.parse.syntax` | 参考：冷墙钟 |
 | --- | --- | --- | --- |

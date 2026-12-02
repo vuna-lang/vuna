@@ -36,27 +36,9 @@ ownCommands =
     topCmd ["help"] GMeta "显示帮助" "vuna help [<command>...]" [] []
   ]
 
--- | 合并命令表：插件命令在前，自带命令插在 `dev` 分节之前（保持帮助分节顺序）。
+-- | 合并命令表：插件命令在前，自带命令在后。
 tableOf : List Plugin -> List Cmd
-tableOf plugins = insertOwn (concatCommands plugins)
-
--- | 内部：把自带命令插到第一个 `dev` 命令之前。
-insertOwn : List Cmd -> List Cmd
-insertOwn cmds = append (takeNonDev cmds) (append ownCommands (dropNonDev cmds))
-
--- | 内部：`dev` 分节之前的命令。
-takeNonDev : List Cmd -> List Cmd
-takeNonDev [] = []
-takeNonDev (c :: rest) = if isDevCmd c then [] else c :: takeNonDev rest
-
--- | 内部：从第一个 `dev` 命令开始（含）。
-dropNonDev : List Cmd -> List Cmd
-dropNonDev [] = []
-dropNonDev (c :: rest) = if isDevCmd c then c :: rest else dropNonDev rest
-
--- | 内部：是否属于 `dev` 分节。
-isDevCmd : Cmd -> Bool
-isDevCmd c = groupName c.cmdGroup == "dev"
+tableOf plugins = append (concatCommands plugins) ownCommands
 
 -- | 内部：拼接各插件的命令。
 concatCommands : List Plugin -> List Cmd
@@ -184,7 +166,7 @@ removedHint name =
   if name == "seed" then
     Just "use `vuna build --out OUT [DIR]` or `vuna compile DIR OUT`"
   else if name == "gen-errors" then
-    Just "run `vuna dev errors gen [ROOT]`"
+    Just "run `vuna-dev errors gen [ROOT]`"
   else if name == "explain" then
     Just "run `vuna errors explain <CODE>` or `vuna errors list`"
   else if name == "fetch" then

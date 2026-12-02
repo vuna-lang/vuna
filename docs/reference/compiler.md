@@ -145,7 +145,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Ir.Anf` | ANF 规范化（wasm 前置）：每条非简单表达式绑定到 `IrLet`，binder 名用单调 next 计数 | `anfProgramDefs` |
 | `Ir.Cps` | 效应 thunk 的 CPS lowering（native / wasm）：`MkEff` / `MkScoped` 的 lambda 加 continuation，`prim_effect*` 换成 `@ir@cps@*` 符号；纯代码保持直接风格 | `cpsDefsMachine` |
 | `Ir.Tail` | 尾位置标记 pass（CPS 之后）：只加 `IrTail` 注解，native / wasm 各自发射尾调用指令 | `annotateDefs` |
-| `Ir.Kinds` | IR 值的**运行时 kind** 单一真源：native 的 GC 槽 kind、wasm 的 local 值类型、`vuna dev ir dump` 的槽分布都读同一份判据 | `irKindOf*` |
+| `Ir.Kinds` | IR 值的**运行时 kind** 单一真源：native 的 GC 槽 kind、wasm 的 local 值类型、`vuna-dev ir dump` 的槽分布都读同一份判据 | `irKindOf*` |
 | `Ir.Layout` / `Ir.Alias` / `Ir.Synthetic` | 表示布局、类型别名、合成符号（`@ir@*`）的共享约定 | 见 [ir.md](ir.md) |
 | `Ir.Codec` | 跨进程边界的规范编码（编译器 → 后端插件），`encode` / `decode` 必须往返 | `encodeProgram`、`decodeProgram` |
 | `Base.RuntimeSym` | **运行时契约符号集**（唯一真源，204 条）：空构造子枚举 + `deriving (Enumerate)`；`Intrinsics` 与 IR 两侧共用（放在最低层避免成环），名字文本只在 `irRtContractSymText` | `IrRtContractSym`、`irRtContractSymText`、`irRtContractAllSyms` |

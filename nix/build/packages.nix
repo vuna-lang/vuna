@@ -347,7 +347,8 @@ let
     ];
   };
 
-  # 面向最终用户的完整捆绑包：入口 + 工具链 / dev / web 插件 + 编译器 + 两个后端插件
+  # 面向最终用户的完整捆绑包：入口 + 工具链 / web 插件 + 编译器 + 两个后端插件
+  # `vuna-dev` 是独立命令，不随产品安装。
   # + base / wasm-host / 身份文件。nix 生态与自动化不依赖它（用 `automationPlugins` 组合
   # CLI + `VUNA_EXEC_PATH`），只在用户安装 / 手工跑产品时使用。
   # 必须**拷贝**而不是符号链接：入口用可执行文件自身位置（/proc/self/exe）定位
@@ -365,7 +366,6 @@ let
         mkdir -p "$out/bin" "$out/share/vuna"
         cp ${vuna-cli}/bin/vuna "$out/bin/vuna"
         cp ${vuna-toolchain}/bin/vuna-toolchain "$out/bin/vuna-toolchain"
-        cp ${vuna-dev}/bin/vuna-dev "$out/bin/vuna-dev"
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
@@ -384,7 +384,6 @@ let
   # `<exeDir>` 就能找到它；wasm 插件单独一个目录进 exec path。
   automationPlugins = [
     vuna-toolchain
-    vuna-dev
     vuna-ocaml-compiler-with-native
     vuna-target-wasm
   ];
@@ -442,6 +441,7 @@ let
       vuna-web-cli
       ;
     vuna-cli = vuna-cli;
+    vuna-dev = vuna-dev;
     vunaExecPath = automationExecPath;
     # 与 checks 的 e2e 同一份 PATH：wasm-tools/cc/node 都在。
     tools = e2eTools;

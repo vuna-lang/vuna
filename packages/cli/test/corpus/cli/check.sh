@@ -22,6 +22,7 @@ case "$VUNA" in
   /*) : ;;
   */*) VUNA=$(cd "$(dirname "$VUNA")" && pwd)/$(basename "$VUNA") ;;
 esac
+VUNA_DEV=${VUNA_DEV:-$(dirname "$VUNA")/vuna-dev}
 
 here=$(cd "$(dirname "$0")" && pwd)
 export_fixture="$here/../doc/01_export"
@@ -50,6 +51,15 @@ check_absent() {
     *"$3"*) bad "$1 (unexpected [$3] in [$2])" ;;
     *) ok ;;
   esac
+}
+
+# run_dev <label> <workdir> <args...>：同 run，但走独立的 vuna-dev。
+run_dev() {
+  label=$1
+  dir=$2
+  shift 2
+  out=$(cd "$dir" && "$VUNA_DEV" "$@" 2>&1)
+  code=$?
 }
 
 # run <label> <workdir> <args...>：捕获合并输出与退出码到 $out/$code。
@@ -193,16 +203,16 @@ check_contains "doc default OUT default content" "$(cat "$tmp/docpkg2/docs/api.h
 # ---------------------------------------------------------------
 # 4) gen-errors：ROOT 校验 + docs/.generated 递归创建
 # ---------------------------------------------------------------
-run "dev errors gen missing root" "$tmp" dev errors gen "$tmp/no-such-root"
+run_dev "dev errors gen missing root" "$tmp" errors gen "$tmp/no-such-root"
 check_eq "gen-errors missing root exit" "2" "$code"
 check_contains "gen-errors missing root error" "$out" "no such directory"
 
-run "dev errors gen file root" "$tmp" dev errors gen "$tmp/afile/plain.txt"
+run_dev "dev errors gen file root" "$tmp" errors gen "$tmp/afile/plain.txt"
 check_eq "gen-errors file root exit" "2" "$code"
 check_contains "gen-errors file root error" "$out" "not a directory"
 
 mkdir -p "$tmp/errroot"
-run "dev errors gen fresh root" "$tmp" dev errors gen "$tmp/errroot"
+run_dev "dev errors gen fresh root" "$tmp" errors gen "$tmp/errroot"
 check_eq "gen-errors fresh root exit" "0" "$code"
 if [ -f "$tmp/errroot/docs/.generated/errors.md" ]; then ok; else bad "gen-errors did not create docs/.generated/errors.md"; fi
 check_contains "gen-errors content" "$(cat "$tmp/errroot/docs/.generated/errors.md" 2>/dev/null)" "TC_"

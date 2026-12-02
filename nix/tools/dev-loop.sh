@@ -32,7 +32,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 ENTRY_REL=packages/cli/.output/bin/vuna
 CORE_PKGS=(vuna vuna-toolchain vuna-dev vuna-plugin-web vuna-target-native vuna-target-wasm)
 # 插件发现按目录顺序去重（同一域只取先出现的目录）；compiler 目录由 `--compiler` 决定。
-PLUGIN_DIRS=(cli toolchain dev plugin-web target-native target-wasm)
+PLUGIN_DIRS=(cli toolchain plugin-web target-native target-wasm)
 
 log() { printf '[dev-loop] %s\n' "$*" >&2; }
 die() { printf '[dev-loop] error: %s\n' "$*" >&2; exit 2; }
@@ -227,11 +227,15 @@ if [ -z "$wasm_runner" ] && [ -f "$ROOT/wasm-host/run.mjs" ]; then
   wasm_runner=$ROOT/wasm-host/run.mjs
 fi
 
+dev_bin=$ROOT/packages/dev/.output/bin/vuna-dev
 if [ "$print_env" -eq 1 ]; then
   printf 'export VUNA_BASE=%q\n' "$base_dir"
   printf 'export VUNA_EXEC_PATH=%q\n' "$exec_path"
   if [ -n "$wasm_runner" ]; then
     printf 'export VUNA_WASM_RUNNER=%q\n' "$wasm_runner"
+  fi
+  if [ -x "$dev_bin" ]; then
+    printf 'export VUNA_DEV=%q\n' "$dev_bin"
   fi
   exit 0
 fi
@@ -241,6 +245,9 @@ fi
 env_args=("VUNA_BASE=$base_dir" "VUNA_EXEC_PATH=$exec_path")
 if [ -n "$wasm_runner" ]; then
   env_args+=("VUNA_WASM_RUNNER=$wasm_runner")
+fi
+if [ -x "$dev_bin" ]; then
+  env_args+=("VUNA_DEV=$dev_bin")
 fi
 
 exec env "${env_args[@]}" "$ENTRY" "${args[@]}"

@@ -35,7 +35,7 @@ vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，
    out-link，可能指向别的产物或旧二进制，需要固定二进制时先显式重建；
 3. 远端稳定版（`nix registry list` 的别名）：`nix run vuna -- <subcommand>`；
 4. 测试：`nix run .#vuna-run-tests`（`nix/run-tests.nix`；`--list` / `--only <owner/family>` 过滤，
-   无参数等价 `vuna dev suite test/suite.toml`；`--jobs auto` 用全部可用核）；
+   无参数等价 `vuna-dev suite test/suite.toml`；`--jobs auto` 用全部可用核）；
 5. 改**工具链 / 插件**（`packages/{cli,toolchain,dev,target-*}`）时有两种循环：`nix build .#vuna`
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用
    `nix/tools/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling.md)。
@@ -183,7 +183,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 （`Vuna.Target.{Native,Wasm}.*`，**不进 seed**：编译器按 `--target` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/cli.md)「后端插件协议」）；`packages/plugin-web/` = web 应用插件
 （二进制 `vuna-web`，复用 `vuna-web-cli` 的实现，提供 `vuna web …`）；`packages/dev/` = 开发/维护插件
-（二进制 `vuna-dev`，提供 `vuna dev …`；suite / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/base/` =
+（二进制 `vuna-dev`，提供 `vuna-dev …`；suite / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/base/` =
 标准库 `vuna-base`（`Base.*` + `Prelude`，**进 seed**；跨包可见全部 `Base.*` 模块，
 门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)` /
 `Prelude` 是推荐入口）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，
@@ -217,7 +217,7 @@ seed 工具（`nix/seed/`）+ 开发工具（`tools/`）；`docs/` = 分层文�
   test-architecture、bootstrap（同在 `docs/reference/`）
 - 性能与观测：[performance.md](docs/reference/performance.md)（量什么/读数；
   热点见 [performance-hotspots.md](docs/reference/performance-hotspots.md)）、
-  [observability.md](docs/reference/observability.md)（`VUNA_OBS` 分级 / `vuna-obs` 的 `Obs` / `vuna dev obs` / `#line` → DWARF）、
+  [observability.md](docs/reference/observability.md)（`VUNA_OBS` 分级 / `vuna-obs` 的 `Obs` / `vuna-dev obs` / `#line` → DWARF）、
   [logging.md](docs/reference/logging.md)（`log!` / `VUNA_LOG` / scope 过滤 / text·jsonl 输出）
 - AI 规则与技能：[`.agents/README.md`](.agents/README.md)（规则 `rules/`、技能 `skills/`）
 - 债务 / 已知缺口：[债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)（唯一清单，只含开放项、带证据；文档引用写 `gh#N`）

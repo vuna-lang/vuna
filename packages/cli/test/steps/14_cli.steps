@@ -50,11 +50,11 @@ run: sh -c 'mkdir -p "$TMPDIR/nolint"; cd "$TMPDIR/nolint" && "$VUNA" lint >/dev
 exit: 2
 # 命令面：帮助从命令表派生，每条命令都要有 --help（含分组总览与选项小节）。
 run: sh -c '"$VUNA" help | grep -q "核心循环"'
-run: sh -c '"$VUNA" help | grep -q "开发与维护"'
+run: sh -c '"$VUNA_DEV" --help | grep -q "开发与维护"'
 run: sh -c '"$VUNA" help lint | grep -q -- "--fix"'
 run: sh -c '"$VUNA" lint --help | grep -q -- "--max-warnings"'
 run: sh -c '"$VUNA" map find --help | grep -q "vuna map find"'
-run: sh -c '"$VUNA" help dev | grep -q "vuna dev suite"'
+run: sh -c '"$VUNA_DEV" --help | grep -q "跑原生 suite"'
 run: sh -c '"$VUNA" help errors | grep -q "errors explain"'
 # 未知命令 / flag 给最近候选。
 run: "$VUNA" chek 2>&1
@@ -72,7 +72,7 @@ out-contains: has been removed
 out-contains: vuna errors explain
 run: "$VUNA" test --suite test/suite.toml 2>&1
 exit: 2
-out-contains: vuna dev suite
+out-contains: vuna-dev suite
 run: "$VUNA" map --find Vuna.Cli 2>&1
 exit: 2
 out-contains: vuna map find
@@ -88,38 +88,38 @@ run: "$VUNA" store 2>&1
 exit: 2
 out-contains: has been removed
 out-contains: vuna deps prune
-run: "$VUNA" dev 2>&1
+run: "$VUNA_DEV" 2>&1
 exit: 2
-out-contains: vuna dev suite
+out-contains: 开发与维护
 run: "$VUNA" errors nope 2>&1
 exit: 2
 out-contains: unknown `vuna errors` subcommand
 
 # `dev ir dump` 的后端视图：类型声明 + 定义的 OCaml 形状（调试面，不承诺 ABI）。
-run: sh -c '"$VUNA" dev ir dump --after ocaml $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root 2>/dev/null | grep -c "^let " | grep -qv "^0$"'
+run: sh -c '"$VUNA_DEV" ir dump --after ocaml $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root 2>/dev/null | grep -c "^let " | grep -qv "^0$"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump --after ocaml $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root 2>/dev/null | head -1 | grep -q "^type t_"'
+run: sh -c '"$VUNA_DEV" ir dump --after ocaml $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root 2>/dev/null | head -1 | grep -q "^type t_"'
 exit: 0
 
 # IR 节点类型填充：签名完全可命名的定义把类型带到 λ binder、case（scrutinee / 分支
 # binder / 结果）与部分应用上。
-run: sh -c '"$VUNA" dev ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "lam [x:Int y:Int]"'
+run: sh -c '"$VUNA_DEV" ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "lam [x:Int y:Int]"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "case Base.Data.List.List Int->Int"'
+run: sh -c '"$VUNA_DEV" ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "case Base.Data.List.List Int->Int"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qE "\:\:\[a[0-9]+:Int a[0-9]+:Base.Data.List.List Int\]"'
+run: sh -c '"$VUNA_DEV" ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qE "\:\:\[a[0-9]+:Int a[0-9]+:Base.Data.List.List Int\]"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "(app (Base.Data.List.List Int -> Base.Data.List.List Int)->Base.Data.List.List Int g:Base.Data.List.map"'
+run: sh -c '"$VUNA_DEV" ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "(app (Base.Data.List.List Int -> Base.Data.List.List Int)->Base.Data.List.List Int g:Base.Data.List.map"'
 exit: 0
 # class 方法选择子：投影签名带运行时字典参数，部分应用的 callee 类型因此可解析。
-run: sh -c '"$VUNA" dev ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "def Main.level/2 : (Dict_Main.Level Opaque"'
+run: sh -c '"$VUNA_DEV" ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "def Main.level/2 : (Dict_Main.Level Opaque"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "(app (Int -> Int)->Int g:Main.level"'
+run: sh -c '"$VUNA_DEV" ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "(app (Int -> Int)->Int g:Main.level"'
 exit: 0
 # lambda 结果与内联 lambda callee：体类型已知时填充（域未记录则标不透明）。
-run: sh -c '"$VUNA" dev ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "(lam [xs:Base.Data.List.List Int]:Int"'
+run: sh -c '"$VUNA_DEV" ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "(lam [xs:Base.Data.List.List Int]:Int"'
 exit: 0
-run: sh -c '"$VUNA" dev ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "(app (Opaque -> Int)->Int (lam [x:Opaque]:Int"'
+run: sh -c '"$VUNA_DEV" ir dump $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/ir_types/root 2>/dev/null | grep -qF "(app (Opaque -> Int)->Int (lam [x:Opaque]:Int"'
 exit: 0
 
 

@@ -1,12 +1,12 @@
 # 测试体系（testing）
 
-本文覆盖原生 suite（`vuna dev suite`）、corpus 分类与包上下文夹具；Nix checks 清单、
+本文覆盖原生 suite（`vuna-dev suite`）、corpus 分类与包上下文夹具；Nix checks 清单、
 后端自举 conformance、本地开发与性能基准见 [testing-checks.md](testing-checks.md)。
 种子不变量与 rotation 见 [bootstrap.md](bootstrap.md)。
 
-## 原生测试：`vuna dev suite`
+## 原生测试：`vuna-dev suite`
 
-repo 自测由 `vuna dev suite <suite.toml>` 驱动（原生 Vuna 实现，不是 shell
+repo 自测由 `vuna-dev suite <suite.toml>` 驱动（原生 Vuna 实现，不是 shell
 编排）。核心分层：
 
 - `<test 根>/suite.toml`：suite 配置。`[suite]` 放全局默认（`owner`/`jobs`/`timeout`/`name`）；
@@ -92,27 +92,27 @@ seed 之后才能写这个 section。
 
 ```console
 ```console
-vuna dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
-vuna dev suite --all --list               # 列出所有 case（id 带 owner 前缀）
-vuna dev suite --all --list --engine next # 用 Test.Case 模型渲染同一批 id
-vuna dev suite --only compiler/dt/01_id --engine next # 新引擎执行（case 体复用 legacy pipeline）
-vuna dev suite packages/compiler/test/suite.toml --only dt   # 只跑一个 suite 的 owner/family/id 子串
-vuna dev suite --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
-vuna dev suite --all --tier fast          # 只跑 fast 层（golden/error/lint/fix）
-vuna dev suite --all --tier e2e           # 只跑 e2e 层（steps）
-vuna dev suite --all --backend wasm       # 只跑 matrix 允许 wasm 的 case
-vuna dev suite --all --matrix pure-cross  # 只跑三端差分精选集
-vuna dev suite --all --filter layer:effect  # 按层次 tag 筛选
-vuna dev suite --all --area compiler-frontend  # 只跑前端影响面（PR 切片同口径）
-vuna dev suite --all --jobs 16            # 显式并行度（覆盖 auto）
-vuna dev suite --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
-vuna dev suite --all --timeout 240        # 每个 case 预算的上限（秒；更紧的 family 值仍生效）
-vuna dev suite --all --json               # 机器可读汇总（每个 suite 一行）
+vuna-dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
+vuna-dev suite --all --list               # 列出所有 case（id 带 owner 前缀）
+vuna-dev suite --all --list --engine next # 用 Test.Case 模型渲染同一批 id
+vuna-dev suite --only compiler/dt/01_id --engine next # 新引擎执行（case 体复用 legacy pipeline）
+vuna-dev suite packages/compiler/test/suite.toml --only dt   # 只跑一个 suite 的 owner/family/id 子串
+vuna-dev suite --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
+vuna-dev suite --all --tier fast          # 只跑 fast 层（golden/error/lint/fix）
+vuna-dev suite --all --tier e2e           # 只跑 e2e 层（steps）
+vuna-dev suite --all --backend wasm       # 只跑 matrix 允许 wasm 的 case
+vuna-dev suite --all --matrix pure-cross  # 只跑三端差分精选集
+vuna-dev suite --all --filter layer:effect  # 按层次 tag 筛选
+vuna-dev suite --all --area compiler-frontend  # 只跑前端影响面（PR 切片同口径）
+vuna-dev suite --all --jobs 16            # 显式并行度（覆盖 auto）
+vuna-dev suite --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
+vuna-dev suite --all --timeout 240        # 每个 case 预算的上限（秒；更紧的 family 值仍生效）
+vuna-dev suite --all --json               # 机器可读汇总（每个 suite 一行）
 ```
 
 ### suite 归属
 
-每个包在自己的 `test/` 下拥有独立 suite；`vuna dev suite --all` 读 `test/suite.toml`
+每个包在自己的 `test/` 下拥有独立 suite；`vuna-dev suite --all` 读 `test/suite.toml`
 的 driver 清单，**逐个调用**（共享 `VUNA_PKG_STATE`，预热由调用方做一次）：
 
 | owner | suite 文件 | 内容 |
@@ -336,7 +336,7 @@ end:
   records/classes/monad/stdlib/lint/fix/term 等）。`dt_compiler` 是编译器包 API 的函数级夹具
   （mock handler + `runPure`，不碰真实文件系统），只跑 run。
 - 工具链/包/REPL/LSP/net/缓存/iface 段是 `packages/*/test/steps/*.steps` 声明式用例。
-- suite 入口是 `vuna dev suite --all`（driver 清单）或单个 `packages/<owner>/test/suite.toml`。
+- suite 入口是 `vuna-dev suite --all`（driver 清单）或单个 `packages/<owner>/test/suite.toml`。
 
 ### iface 判据回归（§44m–§44q）
 
@@ -367,16 +367,16 @@ end:
 ### 产品化过滤与更新
 
 ```console
-vuna dev suite --all --changed HEAD   # 仅跑 git diff 影响到的 case
-vuna dev suite --all --last-failed    # 重跑上次失败
-vuna dev suite --all --bless          # 更新 golden .out（只写 golden）
-vuna dev suite --all --bless-diag     # 生成/更新 .diag.json 结构化诊断期望
-vuna dev suite --all --watch          # 改文件后自动重跑
-vuna dev suite --all --audit          # 孤儿 fixture 审计
-vuna dev suite --all --timings        # 最慢 10 个 case
-vuna dev suite --all --shard 0/4      # 只跑按耗时均衡切出的第 0 片（CI 并行）
-vuna dev suite --all --strict-skips   # 任何 skip（fail-fast / 环境需求缺失）都算失败
-vuna dev suite --all --cache-dir DIR   # 覆盖测试对象库与构建桶根
+vuna-dev suite --all --changed HEAD   # 仅跑 git diff 影响到的 case
+vuna-dev suite --all --last-failed    # 重跑上次失败
+vuna-dev suite --all --bless          # 更新 golden .out（只写 golden）
+vuna-dev suite --all --bless-diag     # 生成/更新 .diag.json 结构化诊断期望
+vuna-dev suite --all --watch          # 改文件后自动重跑
+vuna-dev suite --all --audit          # 孤儿 fixture 审计
+vuna-dev suite --all --timings        # 最慢 10 个 case
+vuna-dev suite --all --shard 0/4      # 只跑按耗时均衡切出的第 0 片（CI 并行）
+vuna-dev suite --all --strict-skips   # 任何 skip（fail-fast / 环境需求缺失）都算失败
+vuna-dev suite --all --cache-dir DIR   # 覆盖测试对象库与构建桶根
 ```
 
 - `--changed REV`：`git diff --name-only REV`；`packages/` 源码、`examples/` 或 suite 执行器配置变更跑全量，
@@ -628,7 +628,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   `pair-sugar` 另由 `steps/39_lint_cli` 的 `--select` 用例覆盖报告、修复与幂等。
   输出带错误码：
   `路径:行:列: [LN_XXX] <rule>: <message>`，错误码体系见 [tooling.md](tooling.md) 第 4 节，
-  完整清单由 `vuna dev errors gen` 生成。规则与边界见 [lint.md](lint.md)；
+  完整清单由 `vuna-dev errors gen` 生成。规则与边界见 [lint.md](lint.md)；
   `checks.vuna-lint` 对全部包源码要求零 finding；
 - `corpus/lsp/smoke.sh`：`vuna lsp` 的 JSON-RPC 冒烟。走包上下文（含 import 的文件真正
   类型检查），覆盖两模块临时包、formatting、documentSymbol、definition、references、
@@ -682,7 +682,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   `22_alias_proj`（newtype 的构造是恒等）、`23_forwarder_equal`（转发后仍是相等）、
   `24_forwarder_arg_equal`（回调用构造子包住形参）、`25_forwarder_partial_equal`（中转转发器
   拼平后仍是相等）与 `26_forwarder_blind`（`if` 一类非模板实参仍按盲调用计入）；
-  错误码段（第 36 段）用 `vuna dev errors gen`（真源是诊断域枚举）检查 TC/CG/LN/FX
+  错误码段（第 36 段）用 `vuna-dev errors gen`（真源是诊断域枚举）检查 TC/CG/LN/FX
   分区与幂等。
 - **第 39 段：包上下文回归**。覆盖语义边界：无 manifest 的文件只可见 base
   （`VUNA_BASE` 生效、找不到 base 明确报错）；目录入口只认该目录自己的 manifest、不向上

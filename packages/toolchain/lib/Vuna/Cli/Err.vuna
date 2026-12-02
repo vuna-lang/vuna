@@ -45,17 +45,21 @@ usageText path =
 
 -- | 用法错误（给定命令表）：插件自己的命令表用。
 export usageErrorForIn : Member nConsole ConsoleOp r => List Cmd -> List String -> Eff r Int
-usageErrorForIn cmds path =
+usageErrorForIn cmds path = usageErrorForInAs "vuna" cmds path
+
+-- | 用法错误（给定程序名与命令表）：独立二进制（如 `vuna-dev`）用。
+export usageErrorForInAs : Member nConsole ConsoleOp r => String -> List Cmd -> List String -> Eff r Int
+usageErrorForInAs prog cmds path =
   do
-    _ <- consolePrint (usageTextIn cmds path)
+    _ <- consolePrint (usageTextInAs prog cmds path)
     pure 2
 
--- | 内部：`usage:` 段（给定命令表）。
-usageTextIn : List Cmd -> List String -> String
-usageTextIn cmds path =
+-- | 内部：`usage:` 段（给定程序名与命令表）。
+usageTextInAs : String -> List Cmd -> List String -> String
+usageTextInAs prog cmds path =
   case synopsisIn cmds path of
-    Just line => "usage:\n  ${line}\nrun `vuna help ${joinWords path}` for details\n"
-    Nothing => renderOverview cmds
+    Just line => "usage:\n  ${line}\nrun `${prog} help ${joinWords path}` for details\n"
+    Nothing => renderOverviewAs prog cmds
 
 -- | 内部：命令路径用空格拼接。
 joinWords : List String -> String
@@ -65,18 +69,23 @@ joinWords (one :: rest) = "${one} ${joinWords rest}"
 
 -- | 未知子命令：打印候选建议与帮助入口，返回 2。
 export unknownSubcommand : Member nConsole ConsoleOp r => List String -> String -> List String -> Eff r Int
-unknownSubcommand parent bad candidates =
+unknownSubcommand parent bad candidates = unknownSubcommandAs "vuna" parent bad candidates
+
+-- | 未知子命令（指定程序名；独立二进制用）。
+export unknownSubcommandAs : Member nConsole ConsoleOp r => String -> List String -> String -> List String -> Eff r Int
+unknownSubcommandAs prog parent bad candidates =
   do
-    _ <- consolePrint (unknownSubcommandText (joinWords parent) bad candidates)
+    _ <- consolePrint (unknownSubcommandTextAs prog (joinWords parent) bad candidates)
     pure 2
 
 -- | 内部：未知子命令文案（有近邻就补一句建议）。
-unknownSubcommandText : String -> String -> List String -> String
-unknownSubcommandText parent bad candidates =
+unknownSubcommandTextAs : String -> String -> String -> List String -> String
+unknownSubcommandTextAs prog parent bad candidates =
   case suggestOne candidates bad of
     Just guess =>
-      "error: unknown `vuna ${parent}` subcommand `${bad}`; did you mean `${guess}`?\nrun `vuna help ${parent}`\n"
-    Nothing => "error: unknown `vuna ${parent}` subcommand `${bad}`\nrun `vuna help ${parent}`\n"
+      "error: unknown `${prog} ${parent}` subcommand `${bad}`; did you mean `${guess}`?\nrun `${prog} help ${parent}`\n"
+    Nothing =>
+      "error: unknown `${prog} ${parent}` subcommand `${bad}`\nrun `${prog} help ${parent}`\n"
 
 -- | 已移除 / 已改名的命令：打印迁移提示并返回 2。
 export removedCommand : Member nConsole ConsoleOp r => String -> String -> Eff r Int

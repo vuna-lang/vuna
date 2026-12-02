@@ -281,7 +281,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 | `vuna deps add <name>[@<version>] [DIR]` | 查 `[registry].index` → 写回 `[dependencies]` 并取包（`--dry-run` / `--no-fetch`） |
 | `vuna deps clean [--dry-run] [DIR]` | 清空项目包对象族（`objects/pkg` + `pkgs` + `tmp`） |
 | `vuna deps prune [--dry-run] [DIR]` | 只删 workspace 未引用的包对象 |
-| `vuna dev errors gen [ROOT]` | 生成错误码文档（默认 `docs/.generated/errors.md`） |
+| `vuna-dev errors gen [ROOT]` | 生成错误码文档（默认 `docs/.generated/errors.md`） |
 | `vuna version`, `vuna --version` | 版本 |
 | `vuna help`, `vuna -h` | 用法 |
 

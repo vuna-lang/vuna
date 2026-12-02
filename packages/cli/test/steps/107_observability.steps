@@ -1,5 +1,5 @@
 # 107) 可观测性（`docs/reference/observability.md`）：语言层 obs 原语 + 生成运行时 +
-#      `vuna dev obs` 工具链 + `#line` 注入。依赖 PATH 里的 readelf（devShell/e2e 已提供）。
+#      `vuna-dev obs` 工具链 + `#line` 注入。依赖 PATH 里的 readelf（devShell/e2e 已提供）。
 #
 # 覆盖：关闭口径不产 trace；`log!` 文本日志与 `mark!` 结构化事件各自独立；
 # `VUNA_OBS=2` trace 的结构与 `obs validate`；`#line` 是包相对 `.vuna` 路径、产物可跑；
@@ -63,7 +63,7 @@ run: sh -c 'grep -l "checkpoint" "$TMPDIR"/mac-trace/*.jsonl'
 exit: 0
 
 # ---------------------------------------------------------------- 3) 结构 + validate
-run: sh -c '"$VUNA" dev obs validate "$TMPDIR"/mac-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs validate "$TMPDIR"/mac-trace/*.jsonl'
 exit: 0
 out-contains: verified
 
@@ -73,7 +73,7 @@ out-contains: "ph":"M"
 out-contains: "schema":"vuna-obs 1"
 
 # 人为破坏：倒挂时间戳拒绝（exit 1，消息可读）。
-run: sh -c 'printf "%s\n" "{\"ph\":\"M\",\"name\":\"vuna.obs.schema\",\"pid\":1,\"tid\":0,\"args\":{\"schema\":\"vuna-obs 1\"}}" "{\"ph\":\"i\",\"ts\":200,\"pid\":1,\"tid\":0,\"name\":\"vuna.mark.probe\"}" "{\"ph\":\"i\",\"ts\":100,\"pid\":1,\"tid\":0,\"name\":\"vuna.mark.probe\"}" > "$TMPDIR/bad-order.jsonl"; "$VUNA" dev obs validate "$TMPDIR/bad-order.jsonl"'
+run: sh -c 'printf "%s\n" "{\"ph\":\"M\",\"name\":\"vuna.obs.schema\",\"pid\":1,\"tid\":0,\"args\":{\"schema\":\"vuna-obs 1\"}}" "{\"ph\":\"i\",\"ts\":200,\"pid\":1,\"tid\":0,\"name\":\"vuna.mark.probe\"}" "{\"ph\":\"i\",\"ts\":100,\"pid\":1,\"tid\":0,\"name\":\"vuna.mark.probe\"}" > "$TMPDIR/bad-order.jsonl"; "$VUNA_DEV" obs validate "$TMPDIR/bad-order.jsonl"'
 exit: 1
 out-contains: goes backwards
 
@@ -119,10 +119,10 @@ run: sh -c 'grep -c "vuna[.]sample[.]cpu" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 run: sh -c 'grep -c "vuna[.]sample[.]mem" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
-run: sh -c '"$VUNA" dev obs validate "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs validate "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 out-contains: verified
-run: sh -c '"$VUNA" dev obs summarize "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs summarize "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 out-contains: samples:cpu
 
@@ -133,9 +133,9 @@ out-contains: samples:cpu
 # 探针用现生成的 8000 定义包（无依赖）：抽样量与编译器自身分配无关，稳定高于
 # reservoir 的 8192 槽（替换分支）；`check base` 一类的体量会随分配优化掉到槽数以下。
 run: sh -c 'rm -rf "$TMPDIR/obs-gen"; mkdir -p "$TMPDIR/obs-gen/lib" "$TMPDIR/obs-gen/app"; printf "%s\n" "[package]" "name = \"obs-gen\"" "" "[export]" "modules = [\"M\"]" > "$TMPDIR/obs-gen/vuna.toml"; { printf "%s\n" "module M where" ""; i=0; while [ $i -lt 8000 ]; do printf "export f%s : Int\nf%s = %s\n" "$i" "$i" "$i"; i=$((i+1)); done; } > "$TMPDIR/obs-gen/lib/M.vuna"; printf "%s\n" "import M" "" "main : Int" "main = f0" > "$TMPDIR/obs-gen/app/Main.vuna"'
-run: sh -c 'VUNA_PKG_STATE="$TMPDIR/tool-state" "$VUNA" dev obs run --level 1 --sample mem --out "$TMPDIR/tool-trace.jsonl" -- "$VUNA" check "$TMPDIR/obs-gen" >/dev/null'
+run: sh -c 'VUNA_PKG_STATE="$TMPDIR/tool-state" "$VUNA_DEV" obs run --level 1 --sample mem --out "$TMPDIR/tool-trace.jsonl" -- "$VUNA" check "$TMPDIR/obs-gen" >/dev/null'
 exit: 0
-run: sh -c '"$VUNA" dev obs validate "$TMPDIR/tool-trace.jsonl"'
+run: sh -c '"$VUNA_DEV" obs validate "$TMPDIR/tool-trace.jsonl"'
 exit: 0
 out-contains: verified
 run: sh -c 'grep -q "vuna[.]parse[.]lex" "$TMPDIR/tool-trace.jsonl" && echo compiler-span'
@@ -153,18 +153,18 @@ exit: 0
 out-contains: sampled
 
 # ---------------------------------------------------------------- 8) convert / render
-run: sh -c '"$VUNA" dev obs convert --to cpuprofile --out "$TMPDIR/a.cpuprofile" "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs convert --to cpuprofile --out "$TMPDIR/a.cpuprofile" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
-run: sh -c '"$VUNA" dev obs convert --to cpuprofile --out "$TMPDIR/b.cpuprofile" "$TMPDIR"/sam-trace/*.jsonl'
-run: sh -c 't=$(find "$TMPDIR/mac-trace" -name "*.jsonl" | head -1); "$VUNA" dev obs summarize "$t"'
+run: sh -c '"$VUNA_DEV" obs convert --to cpuprofile --out "$TMPDIR/b.cpuprofile" "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c 't=$(find "$TMPDIR/mac-trace" -name "*.jsonl" | head -1); "$VUNA_DEV" obs summarize "$t"'
 exit: 0
 exit: 0
 file-contains: $TMPDIR/a.cpuprofile "nodes"
 file-contains: $TMPDIR/a.cpuprofile "timeDeltas"
 
-run: sh -c '"$VUNA" dev obs convert --to folded --out "$TMPDIR/a.folded" "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs convert --to folded --out "$TMPDIR/a.folded" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
-run: sh -c '"$VUNA" dev obs convert --to folded --out "$TMPDIR/b.folded" "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs convert --to folded --out "$TMPDIR/b.folded" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 run: sh -c 'cmp "$TMPDIR/a.folded" "$TMPDIR/b.folded"'
 exit: 0
@@ -172,13 +172,13 @@ run: sh -c 'awk -F"\t" "NF == 2" "$TMPDIR/a.folded" | head -1'
 exit: 0
 out-contains: ;
 
-run: sh -c '"$VUNA" dev obs convert --to speedscope --out "$TMPDIR/a.speedscope.json" "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs convert --to speedscope --out "$TMPDIR/a.speedscope.json" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 file-contains: $TMPDIR/a.speedscope.json speedscope.app
 
-run: sh -c '"$VUNA" dev obs render --out "$TMPDIR/a.html" "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs render --out "$TMPDIR/a.html" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
-run: sh -c '"$VUNA" dev obs render --out "$TMPDIR/b.html" "$TMPDIR"/sam-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs render --out "$TMPDIR/b.html" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 run: sh -c 'cmp "$TMPDIR/a.html" "$TMPDIR/b.html"'
 exit: 0
@@ -188,15 +188,15 @@ exit: 0
 out-equals: 0
 
 # ---------------------------------------------------------------- 9) summarize --json / baseline
-run: sh -c '"$VUNA" dev obs summarize --json "$TMPDIR"/mac-trace/*.jsonl | wc -l | tr -d " "'
+run: sh -c '"$VUNA_DEV" obs summarize --json "$TMPDIR"/mac-trace/*.jsonl | wc -l | tr -d " "'
 exit: 0
 out-equals: 1
-run: sh -c '"$VUNA" dev obs summarize --json "$TMPDIR"/mac-trace/*.jsonl'
+run: sh -c '"$VUNA_DEV" obs summarize --json "$TMPDIR"/mac-trace/*.jsonl'
 exit: 0
 out-contains: "spans"
 
 # 自比对：差值 0 通过。
-run: sh -c 't=$(find "$TMPDIR/mac-trace" -name "*.jsonl" | head -1); "$VUNA" dev obs summarize --baseline "$t" "$t"'
+run: sh -c 't=$(find "$TMPDIR/mac-trace" -name "*.jsonl" | head -1); "$VUNA_DEV" obs summarize --baseline "$t" "$t"'
 exit: 0
 
 # ---------------------------------------------------------------- 10) 非 OCaml 后端

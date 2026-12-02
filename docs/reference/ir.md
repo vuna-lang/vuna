@@ -236,7 +236,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
 「`IrRt sym` 作为值是 `.rodata` 静态闭包」这条 native 独有的事实留在 `nValueCls`。
 
 消费方：native 的槽 kind 表（GC 栈图输入）、wasm 的 local 值类型选择、以及
-`vuna dev ir dump --after repr|repr-cps` 的槽 kind 统计（[performance.md](performance.md)
+`vuna-dev ir dump --after repr|repr-cps` 的槽 kind 统计（[performance.md](performance.md)
 「槽 kind 分布」）。
 
 
@@ -331,12 +331,12 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   含 `inlineDefs` 两遍、`resolveDefAliases` 两次与条件剪枝）与 `Target.Wasm.Module.build`
   （host-rewrite / prune / cps / anf / tail；directable 路径跳过 cps）。顺序仍由各链自己的
   数据依赖串接；表负责命名、观测、前后校验与 dump 的公共词汇。
-- `vuna dev ir dump --after ir.<pass>` 可以停在机器链的任意一步（`cpsMachineAfter`）；
+- `vuna-dev ir dump --after ir.<pass>` 可以停在机器链的任意一步（`cpsMachineAfter`）；
   `--after ir.tail.annotate` 与 `--after machine` 输出逐字节一致。
 - native / wasm 的中间步骤同样可见：`--after native.<pass>`（16 步）与
   `--after wasm.<pass>`（5 步）分别由 `Native.Module.buildDump` / `Wasm.Module.buildDump`
   跑完整链后返回该步定义；`--only` 可混合三层。
-- `vuna dev ir dump --only ir.<pass>...` 是**dump 选择器，不是执行器**：整条机器链照常跑，
+- `vuna-dev ir dump --only ir.<pass>...` 是**dump 选择器，不是执行器**：整条机器链照常跑，
   只打印点名步骤之后的文本（可重复；与 `--after` 互斥，未知名字显式报 `unknown pass`）。
   链上每一步的输入形状由**前一步的输出**产生（`cpsMachineStages` 闭包捕获链前的 `defs`，
   `ir.cps` 那步直接忽略输入），跳过中间步骤就没有可定义的产物，所以「只跑某一步」

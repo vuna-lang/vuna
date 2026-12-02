@@ -3,7 +3,7 @@
 #
 # 用法：sh test/corpus/plugin-kill/smoke.sh <path-to-vuna>
 #
-# 做法：起一个长驻插件命令（`vuna dev obs serve --cdp unix:PATH`，不带 trace 也保持监听），
+# 做法：起一个长驻插件命令（`vuna-dev obs serve --cdp unix:PATH`，不带 trace 也保持监听），
 # 在路由层的后代里找到真正在跑的 `vuna-dev`，`kill -TERM` 路由层，断言插件在宽限窗口内
 # 退出（僵尸态也算退出：容器里的 init 未必回收）。
 #
@@ -16,6 +16,7 @@ set -u
   exit 2
 }
 VUNA=$1
+VUNA_DEV=${VUNA_DEV:-$(dirname "$VUNA")/vuna-dev}
 [ -x "$VUNA" ] || {
   echo "smoke: not an executable vuna: $VUNA" >&2
   exit 2
@@ -66,11 +67,11 @@ alive_of() {
 
 cmdline_of() { tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null || true; }
 
-# 后代里第一个 `vuna-dev dev obs serve`（深度优先）。
+# 后代里第一个 `vuna-dev obs serve`（深度优先）。
 find_plugin() {
   for p in $(children_of "$1"); do
     case $(cmdline_of "$p") in
-      *vuna-dev\ dev\ obs\ serve*) echo "$p"; return 0 ;;
+      *vuna-dev\ obs\ serve*) echo "$p"; return 0 ;;
     esac
     got=$(find_plugin "$p")
     if [ -n "$got" ]; then
@@ -81,7 +82,7 @@ find_plugin() {
   return 1
 }
 
-"$VUNA" dev obs serve --cdp "unix:$sock" >"$tmp/router.log" 2>"$tmp/router.err" &
+"$VUNA_DEV" obs serve --cdp "unix:$sock" >"$tmp/router.log" 2>"$tmp/router.err" &
 router=$!
 
 i=0

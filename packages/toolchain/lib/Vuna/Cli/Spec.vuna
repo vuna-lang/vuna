@@ -33,7 +33,7 @@ commands =
       "运行包内测试"
       "vuna test [--list] [--filter PAT]... [--jobs N] [DIR]"
       [boolFlag "list" "只列出测试文件，不执行", boolFlag "verbose" "结果行尾追加耗时", boolFlag "fail-fast" "首个失败即停止", multiFlag "filter" "PAT" "只跑路径含 PAT 的测试", valueFlag "jobs" "N" "每个测试文件一个子进程，最多 N 并发（缺省 1）", valueFlag "only-file" "PATH" "内部：只跑单个测试文件（--jobs 的子进程模式）"]
-      ["跑包内 `test/*.vuna`；仓库原生 suite 见 `vuna dev suite`。"],
+      ["跑包内 `test/*.vuna`；仓库原生 suite 见 `vuna-dev suite`。"],
     topCmd
       ["fmt"]
       GCore

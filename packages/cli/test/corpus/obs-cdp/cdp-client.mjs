@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// test/corpus/obs-cdp/cdp-client.mjs —— `vuna dev obs serve --cdp` 的最小 WebSocket + CDP 客户端。
+// test/corpus/obs-cdp/cdp-client.mjs —— `vuna-dev obs serve --cdp` 的最小 WebSocket + CDP 客户端。
 //
 // 用法：node test/corpus/obs-cdp/cdp-client.mjs <ADDR> <requests.json> [CAPTURE_DIR]
-//   ADDR = tcp:127.0.0.1:PORT | unix:PATH（与 `vuna dev obs serve --cdp` 的地址语法一致）
+//   ADDR = tcp:127.0.0.1:PORT | unix:PATH（与 `vuna-dev obs serve --cdp` 的地址语法一致）
 //   requests.json = `[{"method":"...","params":{...}}, ...]`，按顺序在同一连接上发；
 //   CAPTURE_DIR 给定时，把每个响应的 `result.profile`（若有）落成 `frame-<N>.json`，
 //   供调用方 `cmp`（确定性断言）。

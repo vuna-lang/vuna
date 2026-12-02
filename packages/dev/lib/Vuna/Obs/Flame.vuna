@@ -37,7 +37,7 @@ export record FoldedRow(..) where
 export cpuSamplesOf : List (Int, ObsEvent) -> Check (List CpuSample)
 cpuSamplesOf rows =
   if hasCpuSampleMissingTs rows then
-    err "cpu sample event is missing integer field `ts` (run `vuna dev obs validate` on the trace)"
+    err "cpu sample event is missing integer field `ts` (run `vuna-dev obs validate` on the trace)"
   else
     OkC (mapMaybe cpuSampleOf rows)
 

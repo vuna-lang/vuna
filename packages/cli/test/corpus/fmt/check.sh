@@ -7,7 +7,7 @@
 #   run/*.vuna + *.out      —— 纯程序：格式化前后 compile（目录式 + build.sh）产物运行输出一致且等于 golden。
 #   typed/*.vuna + *.out    —— 编译期语义程序（辅助函数 / 自递归，定义都在顶层）：
 #                              格式化前后 compile（目录式 + build.sh）产物运行输出一致且等于 golden。
-#   第 4 节另把 run/ 与 typed/ 的 lowering 产物（`vuna dev ir dump`）在格式化前后逐字节比对，
+#   第 4 节另把 run/ 与 typed/ 的 lowering 产物（`vuna-dev ir dump`）在格式化前后逐字节比对，
 #   锁住「输出可解析但换了一棵树」这类语义漂移（golden 与 `fmt --check` 都看不到）。
 #
 # 环境变量：
@@ -24,6 +24,7 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 REPO=$(CDPATH= cd -- "$HERE/../../../../.." && pwd) || exit 1
 
 : "${VUNA:=$REPO/.local/m11/vuna}"
+: "${VUNA_DEV:=$(dirname "$VUNA")/vuna-dev}"
 : "${OCAMLOPT:=ocamlopt}"
 # base 位置经 VUNA_BASE 交给无 manifest 的文件；包上下文下不需要 `--root`。
 : "${VUNA_BASE:=$REPO/base}"
@@ -218,7 +219,7 @@ for file in "$HERE"/run/*.vuna "$HERE"/typed/*.vuna; do
   [ -f "$file" ] || continue
   name=${file#"$HERE"/}
   cp "$file" "$ir_pkg/app/Main.vuna" || continue
-  if ! "$VUNA" dev ir dump "$ir_pkg" >"$tmp/ir.before" 2>&1; then
+  if ! "$VUNA_DEV" ir dump "$ir_pkg" >"$tmp/ir.before" 2>&1; then
     bad "$name (ir dump)"
     head -10 "$tmp/ir.before"
     continue
@@ -229,7 +230,7 @@ for file in "$HERE"/run/*.vuna "$HERE"/typed/*.vuna; do
     continue
   fi
   cp "$tmp/ir.src" "$ir_pkg/app/Main.vuna"
-  if ! "$VUNA" dev ir dump "$ir_pkg" >"$tmp/ir.after" 2>&1; then
+  if ! "$VUNA_DEV" ir dump "$ir_pkg" >"$tmp/ir.after" 2>&1; then
     bad "$name (ir dump after format)"
     head -10 "$tmp/ir.after"
     continue

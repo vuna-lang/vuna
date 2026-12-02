@@ -8,23 +8,23 @@ run: sh -c 'printf "%s\n" "[workspace]" > "$TMPDIR/jobs/vuna.toml"'
 run: sh -c 'printf "%s\n" "[suite]" "name = \"jobs\"" "owner = \"jobs\"" "timeout = 30" "jobs = 1" "" "[family.steps]" "dir = \"case\"" "kind = \"steps\"" "areas = [\"toolchain\"]" > "$TMPDIR/jobs/suite.toml"'
 run: sh -c 'printf "%s\n" "run: sh -c \"touch $TMPDIR/jobs/marks/a; for i in 1 2 3 4 5 6 7 8 9 10; do [ -f $TMPDIR/jobs/marks/b ] && exit 0; sleep 0.1; done; exit 1\"" > "$TMPDIR/jobs/case/a.steps"'
 run: sh -c 'printf "%s\n" "run: sh -c \"touch $TMPDIR/jobs/marks/b; for i in 1 2 3 4 5 6 7 8 9 10; do [ -f $TMPDIR/jobs/marks/a ] && exit 0; sleep 0.1; done; exit 1\"" > "$TMPDIR/jobs/case/b.steps"'
-run: sh -c 'rm -f "$TMPDIR/jobs/marks"/*; TMPDIR="$TMPDIR/jobs-base" "$VUNA" dev suite "$TMPDIR/jobs/suite.toml" 2>&1'
+run: sh -c 'rm -f "$TMPDIR/jobs/marks"/*; TMPDIR="$TMPDIR/jobs-base" "$VUNA_DEV" suite "$TMPDIR/jobs/suite.toml" 2>&1'
 exit: 1
-run: sh -c 'rm -f "$TMPDIR/jobs/marks"/*; TMPDIR="$TMPDIR/jobs-base" "$VUNA" dev suite "$TMPDIR/jobs/suite.toml" --jobs auto 2>&1'
+run: sh -c 'rm -f "$TMPDIR/jobs/marks"/*; TMPDIR="$TMPDIR/jobs-base" "$VUNA_DEV" suite "$TMPDIR/jobs/suite.toml" --jobs auto 2>&1'
 exit: 0
 # `--shard i/N`：按耗时把选中 case 均分成 N 桶，只跑第 i 桶；两片 union 覆盖全集。
 run: sh -c 'rm -rf "$TMPDIR/shard" "$TMPDIR/shard-base"; mkdir -p "$TMPDIR/shard/case"'
 run: sh -c 'printf "%s\n" "[workspace]" > "$TMPDIR/shard/vuna.toml"'
 run: sh -c 'printf "%s\n" "[suite]" "name = \"shard\"" "owner = \"shard\"" "timeout = 30" "" "[family.steps]" "dir = \"case\"" "kind = \"steps\"" > "$TMPDIR/shard/suite.toml"'
 run: sh -c 'for n in a b c d; do printf "%s\n" "run: true" > "$TMPDIR/shard/case/$n.steps"; done'
-run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA" dev suite "$TMPDIR/shard/suite.toml" --list | grep -c "^shard/steps/"'
+run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --list | grep -c "^shard/steps/"'
 out-equals: 4
-run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA" dev suite "$TMPDIR/shard/suite.toml" --list --shard 0/2 | grep -c "^shard/steps/"'
+run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --list --shard 0/2 | grep -c "^shard/steps/"'
 out-equals: 2
-run: sh -c '{ TMPDIR="$TMPDIR/shard-base" "$VUNA" dev suite "$TMPDIR/shard/suite.toml" --list --shard 0/2; TMPDIR="$TMPDIR/shard-base" "$VUNA" dev suite "$TMPDIR/shard/suite.toml" --list --shard 1/2; } | grep "^shard/steps/" | sort -u | wc -l'
+run: sh -c '{ TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --list --shard 0/2; TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --list --shard 1/2; } | grep "^shard/steps/" | sort -u | wc -l'
 out-equals: 4
-run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA" dev suite "$TMPDIR/shard/suite.toml" --jobs 1 --shard 0/2 2>&1 | grep -c "^ok  "'
+run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --jobs 1 --shard 0/2 2>&1 | grep -c "^ok  "'
 out-equals: 2
-run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA" dev suite "$TMPDIR/shard/suite.toml" --shard 2/2 2>&1'
+run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --shard 2/2 2>&1'
 exit: 2
 out-contains: index must be < N

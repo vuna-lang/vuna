@@ -1,6 +1,6 @@
 module Vuna.Cli.IrDump where
 
--- `vuna dev ir dump`：检查 + lowering 后输出确定性 IR 调试文本。
+-- `vuna-dev ir dump`：检查 + lowering 后输出确定性 IR 调试文本。
 -- 只服务工具链/调试，不写产物；属于 cli 包（`Vuna.Cli.*`），不进 seed。
 import Base.Effect.Types as EffTypes
 import Base.Data.Pair as Pair
@@ -41,7 +41,7 @@ dumpIr onlys after ctx entry =
                   _ => dumpOnly onlys program
       )
 
--- | `vuna dev ir decode FILE`：把后端插件收到的 IR 载荷（`Ir.Codec` 文本）解回渲染形式。
+-- | `vuna-dev ir decode FILE`：把后端插件收到的 IR 载荷（`Ir.Codec` 文本）解回渲染形式。
 -- 用于把「dump 看到的 IR」与「插件实际拿到的 IR」对齐：载荷里的 def 集是后端可达子集。
 export decodeIrFile : Member nFs FsOp r => String -> Eff r String
 decodeIrFile path =

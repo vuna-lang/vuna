@@ -45,7 +45,7 @@
   codegen 的判据是**同机比值**而不是绝对秒数：`checks.vuna-native-codegen-budget` 在同一个
   driver 二进制下各跑一次 `--target native` / `--target ocaml`，比值 ≤3 才算通过。
   逐段的 pass 读数用 `VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler`
-  ＋ `vuna dev obs summarize`：`native.emit` 2.3 s、`native.init` 1.2 s、`native.specialize`
+  ＋ `vuna-dev obs summarize`：`native.emit` 2.3 s、`native.init` 1.2 s、`native.specialize`
   0.64 s、两遍 `native.inline` 各 0.39 s，其余各段 <0.2 s。插件的 pass 链也可以脱离整条
   编译命令单独重跑（`VUNA_KEEP_PLUGIN_IR=1` 保留载荷后直接调 `vuna-target-native`）。
 
@@ -77,7 +77,7 @@ codegen（后端插件）的读数不必每次重建整条链：`VUNA_KEEP_PLUGI
 ```console
 VUNA_KEEP_PLUGIN_IR=1 vuna pack --no-compile --target native packages/compiler --out OUT
 VUNA_OBS=1 vuna-target-native --ir OUT/.vuna-ir-native --out OUT2 --print
-vuna dev obs summarize <VUNA_OBS_DIR>/vuna-*.jsonl
+vuna-dev obs summarize <VUNA_OBS_DIR>/vuna-*.jsonl
 ```
 
 `VUNA_OBS=1` 下每条 `vuna.pass.native.*` 是一段：16 步变换之外，可达性收尾
