@@ -1,0 +1,17 @@
+# 28b) 包模式（08–13，从 28 拆出）：workspace + 依赖包 + app/Main.vuna 入口。
+for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/0[89]_*/ $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/1[0-3]_*/
+  run: mkdir -p "$TMPDIR/pkgs"; dst="$TMPDIR/pkgs/{name}"; rm -rf "$dst"; cp -R "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/{name}" "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
+  exit: 0
+  run: "$VUNA" pack "$TMPDIR/pkgs/{name}" 2>&1
+  exit: 0
+  file-exists: $TMPDIR/pkgs/{name}/.output/Main.ml
+  file-exists: $TMPDIR/pkgs/{name}/.output/build.sh
+  run: bin=; for b in "$TMPDIR/pkgs/{name}"/.output/bin/*; do if [ -x "$b" ]; then bin=$b; fi; done; [ -n "$bin" ] || exit 3; "$bin" 2>&1
+  exit: 0
+  out-equals-file: $TMPDIR/pkgs/{name}/expected.out
+  run: "$VUNA" check "$TMPDIR/pkgs/{name}" 2>&1
+  exit: 0
+  run: "$VUNA" test "$TMPDIR/pkgs/{name}" 2>&1
+  exit: 0
+  out-contains: 1 passed, 0 failed
+end:

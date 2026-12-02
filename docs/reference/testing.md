@@ -227,6 +227,12 @@ for-each: corpus/packages/[01][0-9]_*/
   run: "$VUNA" check "$TMPDIR/{name}" 2>&1
   exit: 0
 end:
+parallel:
+  run: sh -c 'printf A'
+  out-contains: A
+  run: sh -c 'printf B'
+  out-contains: B
+end:
 ```
 
 | 指令 | 语义 |
@@ -241,6 +247,7 @@ end:
 | `file-exists:` / `file-absent:` | 路径存在 / 不存在 |
 | `file-contains:` | 文件存在且包含片段：`<path> <fragment>` 在首个空格处切分（路径不能含空格） |
 | `for-each:` … `end:` | 按 shell 词列表（可 glob）逐项重复块内步骤；`{item}` = 匹配项（去尾 `/`）、`{name}` = basename、`{stem}` = 去掉结尾 `.vuna` 的匹配项；匹配为空 = 显式失败；不支持嵌套 |
+| `parallel:` … `end:` | 每个 `run:` / `read:` 是一个独立分支，分支并发执行（上限 `Thread.parallelism`）；断言按分支收集，失败仍带该步命令 / 输出；分支共享 case `TMPDIR`，写文件的步骤要用互不相同的路径；不能与 `for-each:` 嵌套 |
 | `# requires: a, b` | 文件头声明：整条 case 需要 `PATH` 上的命令 a、b；缺任一项时记 `skip`（原因写进结果） |
 | `# requires-env: NAME` | 同上，环境变量必须非空；与 `# requires:` 一起判，缺任一项整条 case `skip` |
 
