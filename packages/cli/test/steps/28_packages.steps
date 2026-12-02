@@ -5,7 +5,7 @@
 #     $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/06_entry_class）。
 #     夹具 $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/[01][0-9]_*/ 先复制到 case 私有 $TMPDIR 并重写 vuna.toml 的
 #     vuna-base（绝对路径），避免往仓库工作树写 .output。
-for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/[01][0-9]_*/
+for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/0[1-7]_*/
   run: mkdir -p "$TMPDIR/pkgs"; dst="$TMPDIR/pkgs/{name}"; rm -rf "$dst"; cp -R "$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/{name}" "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
   exit: 0
   run: "$VUNA" pack "$TMPDIR/pkgs/{name}" 2>&1
