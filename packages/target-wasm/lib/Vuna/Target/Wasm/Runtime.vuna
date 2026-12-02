@@ -1848,6 +1848,7 @@ rtSubstring =
   in rtFunc "$rt_substring" params [WvAnyRef] locals body
 
 -- | `strHash`：`(h * 33 + byte) land 1023`，与 OCaml 的 `dtp_strHash` 逐字一致。
+--   低 10 位在 64-bit 回绕下保持不变，所以循环内不掩码，只在最后取低 10 位。
 rtStrHash : WatFunc
 rtStrHash =
   let
@@ -1858,11 +1859,11 @@ rtStrHash =
         IBlock
           "$hash_done"
           ""
-          [ILoop "$hash_l" "" [ILocalGet "$i", ILocalGet "$n", IBinop "i32.ge_u", IBrIf "$hash_done", ILocalGet "$h", IConstI64 33, IBinop "i64.mul", ILocalGet "$s", ILocalGet "$i", IArrayGetU "$str", IPlain "i64.extend_i32_u", IBinop "i64.add", IConstI64 1023, IBinop "i64.and", ILocalSet "$h", ILocalGet "$i", IConstI32 1, IBinop "i32.add", ILocalSet "$i", IBr "$hash_l"]]
+          [ILoop "$hash_l" "" [ILocalGet "$i", ILocalGet "$n", IBinop "i32.ge_u", IBrIf "$hash_done", ILocalGet "$h", IConstI64 33, IBinop "i64.mul", ILocalGet "$s", ILocalGet "$i", IArrayGetU "$str", IPlain "i64.extend_i32_u", IBinop "i64.add", ILocalSet "$h", ILocalGet "$i", IConstI32 1, IBinop "i32.add", ILocalSet "$i", IBr "$hash_l"]]
       ]
     body =
       cat
-        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$s", ILocalGet "$s", IArrayLen, ILocalSet "$n", IConstI32 0, ILocalSet "$i", IConstI64 0, ILocalSet "$h"], loop, [ILocalGet "$h"], boxInt]
+        [[ILocalGet "$p0", IRefCast "$str", ILocalSet "$s", ILocalGet "$s", IArrayLen, ILocalSet "$n", IConstI32 0, ILocalSet "$i", IConstI64 0, ILocalSet "$h"], loop, [ILocalGet "$h", IConstI64 1023, IBinop "i64.and"], boxInt]
   in rtFunc "$rt_strHash" params [WvAnyRef] locals body
 
 -- | `effectId`：FNV-1a 32 位、最后取低 30 位；与 OCaml `dtp_effectId` / native
