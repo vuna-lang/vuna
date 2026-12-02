@@ -5,10 +5,9 @@
 -- check / fix 全进程内、不建 case 目录。用例模型在 [Vuna.Test.Suite]，进程内执行在
 -- [Vuna.Test.InProc]，期望值比对在 [Vuna.Test.Expect]。
 --
--- 并行模型：父进程 spawn N 个自身（隐藏的 `--worker i/N`），worker 按 `index mod N`
--- 静态分片；每个 case 写一份 TSV 到临时 results 目录，父进程按全局下标读回。这样避开
--- `processWait` 只能等指定 pid 的队首阻塞，也不必在父进程收集海量输出。非 e2e tier
--- 改用 LPT 分桶，见「LPT 调度」一节。
+-- 并行模型：单进程 `Test.Engine`。`--jobs > 1` 且非 fail-fast 时按 `Test.Schedule`
+-- 的 LPT 分桶，桶体收成 `Eff []` 后 `parMapEffWith` 执行；`--shard` 在 discovery
+-- 之后按耗时切成 N 份（CI 并行），不再 spawn 子进程 worker / 写 TSV。
 --
 -- 单 case 的两条执行路径：golden / error / check / lint / fix / runtime 走进程内
 -- 探针（不起 CLI 子进程）；steps 的 `cli:` 步也进程内分派（捕获 Console + 退出码），
@@ -101,9 +100,7 @@ record Env where
   envBless : Bool
   -- | 是否回写负例的 `.diag.json`。
   envBlessDiag : Bool
-  -- | 是否以 worker 模式运行（隐藏的 `--worker i/N`）。
-  envWorker : Bool
-  -- | 本 run 的输入寻址对象库根（父进程解析一次，worker/case 共用；见 `runSuiteOnce`）。
+  -- | 本 run 的输入寻址对象库根（父进程解析一次，桶 / case 共用；见 `runSuiteOnce`）。
   -- `store-isolated` 的 steps case 例外，仍用 case 私有 store。
 
   -- | 增量构建桶（run 级共享、跨 run 持久；见 `buildCacheDir`）。
@@ -2906,40 +2903,6 @@ caseIdOf c = c.caseId
 printLine : Member nConsole ConsoleOp r => String -> Eff r Int
 printLine s = fmap natToInt (consolePrint "${s}\n")
 
--- | 内部：一行状态文本：`ok  ` / `FAIL` / `skip` + case id + 耗时（`cached` 单独标注；
--- 非 verbose 时省略耗时）。
-statusLine : Bool -> CaseResult -> String
-statusLine verbose r =
-  let
-    tag =
-      case r.resStatus of
-        "fail" => "FAIL"
-        "skip" => "skip"
-        _ => "ok  "
-    timing =
-      if r.resStatus == "cached" then
-        " (cached)"
-      else if r.resRuns > 1 then
-        " (${strOfInt r.resRuns}x ${strOfInt r.resMinMs}-${strOfInt r.resMaxMs}ms)"
-      else if verbose then " (${strOfInt r.resMs}ms)" else ""
-  in "${tag} ${r.resId}${timing}"
-
--- | 内部：逐条缩进打印消息，返回写入字节数。
-printMessages : Member nConsole ConsoleOp r => List String -> Eff r Int
-printMessages [] = pure 0
-printMessages (m :: rest) =
-  do
-    _ <- printLine "  ${m}"
-    printMessages rest
-
--- | 内部：打印一条 case 结果及其失败消息。
-printResult : Member nConsole ConsoleOp r => Bool -> CaseResult -> Eff r Int
-printResult verbose r =
-  do
-    _ <- printLine (statusLine verbose r)
-    printMessages r.resMessages
-
--- | 内部：取 `resChecks`。
 resChecksOf : CaseResult -> Int
 resChecksOf r = r.resChecks
 
@@ -2981,148 +2944,6 @@ printCompiler env =
     fp <- compilerFingerprintEff
     printLine "compiler: ${env.envVuna} (fingerprint ${strOfInt fp})"
 
--- ---------------------------------------------------------------
--- 顺序执行 + worker
--- ---------------------------------------------------------------
--- | 内部：把一个结果写成 `<index>.tsv`（父进程按全局下标读回），返回写入字节数。
-writeResultFile : Member nFs FsOp r => String -> Int -> CaseResult -> Eff r Int
-writeResultFile dir index r =
-  let
-    path = "${dir}/${strOfInt index}.tsv"
-    line =
-      "${r.resId}\t${r.resStatus}\t${strOfInt r.resPass}\t${strOfInt r.resFail}\t${strOfInt r.resChecks}\t${strOfInt r.resMs}\t${strOfInt r.resRuns}\t${strOfInt r.resMinMs}\t${strOfInt r.resMaxMs}\t${strOfInt r.resFlips}\n"
-  in fmap natToInt (fsWriteFile path line)
-
--- | 内部：动态队列取号——从 `cursor` 起尝试原子占位 `claim-<pos>`；占位成功即领到该位置。
--- 失败说明别的 worker 已经领走（或正在跑），继续试下一个。`fuel` 是剩余可尝试的位置数；
--- 用完仍没抢到就给 `Nothing`。
-claimNext : Member nFs FsOp r => String -> Int -> Int -> Eff r (Maybe Int)
-claimNext resultsDir fuel cursor =
-  if fuel <= 0 then
-    pure Nothing
-  else
-    do
-      claimed <- EffFs.fsMakeDirExclusive "${resultsDir}/claim-${strOfInt cursor}"
-      if claimed then pure (Just cursor) else claimNext resultsDir (fuel - 1) (cursor + 1)
-
--- | 内部：取队列第 `n` 项；越界给 `Nothing`。
-nthPair : List (Int, Case) -> Int -> Maybe (Int, Case)
-nthPair [] _ = Nothing
-nthPair (x :: rest) n = if n <= 0 then Just x else nthPair rest (n - 1)
-
--- 长 case / native case 的并发上限：重 case 同时开跑会放大冷编译、内存与
--- `build.sh` 的 CPU 压力。超过阈值的 case 先抢一个 token，抢不到就等（上限
--- `heavyWaitFuel` 次轮询）；token 目录按 run 隔离，worker 崩溃最多让等待方降级
--- 成「不持 token 也跑」，不会永久卡住。
--- | 内部：被判为「长 case」的耗时阈值（毫秒）。
-heavyCostMs : Int
-heavyCostMs = 3000
-
--- | 内部：允许同时运行的长 case 数（至少 1，约为 worker 数的 1/4）。
-heavySlots : Int -> Int
-heavySlots count =
-  let
-    quarter = count / 4
-  in if quarter <= 0 then 1 else quarter
-
--- | 内部：等待长 case token 的轮询次数（每次 20ms）。
-heavyWaitFuel : Int
-heavyWaitFuel = 1500
-
--- | 内部：判断 case 是否按耗时算长 case。
-isHeavyCase : List (String, Int) -> Case -> Bool
-isHeavyCase costs c = caseCost costs c >= heavyCostMs
-
--- | 内部：尝试占用第 `i` 个长 case token；已被占用就试下一个（`fuel` 是剩余尝试数）。
-tryHeavySlot : Member nFs FsOp r => String -> Int -> Int -> Eff r (Maybe Int)
-tryHeavySlot dir fuel i =
-  if fuel <= 0 then
-    pure Nothing
-  else
-    do
-      ok <- EffFs.fsMakeDirExclusive "${dir}/heavy-${strOfInt i}"
-      if ok then pure (Just i) else tryHeavySlot dir (fuel - 1) (i + 1)
-
--- | 内部：抢一个长 case token；轮询用尽后给 `Nothing`（降级为不持 token 运行）。
-acquireHeavySlot : Member nFs FsOp r, Member nClock ClockOp r => String -> Int -> Int -> Eff r (Maybe Int)
-acquireHeavySlot dir slots fuel =
-  if fuel <= 0 then
-    pure Nothing
-  else
-    do
-      slot <- tryHeavySlot dir slots 0
-      case slot of
-        Just i => pure (Just i)
-        Nothing =>
-          do
-            _ <- clockSleepMicros 20000
-            acquireHeavySlot dir slots (fuel - 1)
-
--- | 内部：释放长 case token。
-releaseHeavySlot : Member nProcess ProcessOp r => String -> Int -> Eff r Int
-releaseHeavySlot dir i = removeTree "${dir}/heavy-${strOfInt i}"
-
--- | 内部：长 case 先抢 token 再跑；token 释放后把结果原样返回。
-runHeavyGuarded : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> String -> Int -> List (String, Int) -> Case -> Eff r CaseResult
-runHeavyGuarded env resultsDir slots costs c =
-  if isHeavyCase costs c then
-    do
-      slot <- acquireHeavySlot resultsDir slots heavyWaitFuel
-      r <- runCase env c
-      case slot of
-        Just i =>
-          do
-            _ <- releaseHeavySlot resultsDir i
-            pure r
-        Nothing => pure r
-  else
-    runCase env c
-
--- | 内部：动态领号执行——每个 worker 从队列头往后抢 `claim-<pos>`，领到就跑（长 case 先
--- 抢并发 token）并写自己的 `<index>.tsv`。`fuel` 是队列长度（每个成功领号消耗一格）。
--- 返回完成顺序的结果列表。
-runCasesDynamic : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> String -> List (Int, Case) -> List (String, Int) -> Int -> Int -> Int -> List CaseResult -> Eff r (List CaseResult)
-runCasesDynamic env opts resultsDir queue costs slots fuel cursor acc =
-  if fuel <= 0 then
-    pure (reverse acc)
-  else
-    do
-      claimed <- claimNext resultsDir (listLength queue - cursor) cursor
-      case claimed of
-        Nothing => pure (reverse acc)
-        Just pos =>
-          case nthPair queue pos of
-            Nothing => pure (reverse acc)
-            Just pair =>
-              do
-                r <- runHeavyGuarded env resultsDir slots costs (secondOf pair)
-                _ <- writeResultFile resultsDir (firstOf pair) r
-                _ <- if opts.suiteQuiet then pure 0 else printResult opts.suiteVerbose r
-                runCasesDynamic env opts resultsDir queue costs slots (fuel - 1) (pos + 1) (r :: acc)
-
--- | 顺序执行一组带全局下标的 case（每跑完一个就写 TSV），返回按传入顺序排列的结果。
-runCasesIndexed : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Bool -> Bool -> Bool -> String -> List (Int, Case) -> Eff r (List CaseResult)
-runCasesIndexed env verbose failFast quiet resultsDir indexed =
-  runCasesIndexedGo env verbose failFast quiet resultsDir indexed [] False
-
--- | 内部：顺序执行的递归体。`stopped`（`--fail-fast` 且已出现失败）之后每个 case 都记
--- `skip` 并照样写 TSV，保证父进程能按序收齐。
-runCasesIndexedGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Bool -> Bool -> Bool -> String -> List (Int, Case) -> List CaseResult -> Bool -> Eff r (List CaseResult)
-runCasesIndexedGo env verbose failFast quiet resultsDir [] acc stopped = pure (reverse acc)
-runCasesIndexedGo env verbose failFast quiet resultsDir ((index, c) :: rest) acc stopped =
-  if stopped then
-    do
-      skip <- pure (CaseResult c.caseId "skip" 0 0 0 0 [] [] 1 0 0 0)
-      _ <- writeResultFile resultsDir index skip
-      runCasesIndexedGo env verbose failFast quiet resultsDir rest (skip :: acc) True
-  else
-    do
-      r <- runCase env c
-      _ <- writeResultFile resultsDir index r
-      _ <- if quiet then pure 0 else printResult verbose r
-      runCasesIndexedGo env verbose failFast quiet resultsDir rest (r :: acc) (failFast && r.resStatus == "fail")
-
--- | 内部：布尔取反（本模块不用 base 的入口）。
 not : Bool -> Bool
 not True = False
 not False = True
@@ -3208,11 +3029,6 @@ defaultCost c =
     CFix _ _ => 100
     CBroken _ => 100
 
--- | 内部：所有 tier（含 e2e）都走 LPT；结果仍按全局下标合并，分片语义不变。
-useLpt : SuiteOpts -> Bool
-useLpt _opts = True
-
--- | 内部：空桶：用例列表为空、负载 0。
 emptyBin : (List (Int, Case), Int)
 emptyBin = ([], 0)
 
@@ -3231,17 +3047,6 @@ insertWeighted x [] = [x]
 insertWeighted x ((w, p) :: rest) =
   if firstOf x >= w then x :: (w, p) :: rest else (w, p) :: insertWeighted x rest
 
--- | 内部：LPT 队列（动态领号的取号顺序）：按实测耗时降序的一次性列表。
-lptQueue : Member nFs FsOp r => Env -> List (Int, Case) -> Eff r (List (Int, Case))
-lptQueue env indexed =
-  do
-    costs <- loadCosts env
-    let
-      weighted = map (\p => (caseCost costs (secondOf p), p)) indexed
-    in pure (map (\w => secondOf w) (sortWeighted weighted))
-
--- | 内部：按实测耗时把 case 分进 `jobs` 个桶（重 case 优先给当前最轻的桶）；`addAtBinGo`
--- 前插，桶内按权重升序（最轻的在表头）。
 lptBins : Member nFs FsOp r => Env -> Int -> List (Int, Case) -> Eff r (List (List (Int, Case)))
 lptBins env jobs indexed =
   do
@@ -3321,40 +3126,6 @@ costPairOf r = (r.resId, r.resMs)
 costPairText : (String, Int) -> String
 costPairText p = "${firstOf p}\t${strOfInt (secondOf p)}"
 
--- | 一个 worker 的入口：默认在 LPT 队列上动态领号（原子占位，先跑重的），把每个 case 的
--- 结果按全局下标写成 TSV；`--fail-fast` 时退回静态分片（失败后要为本分片剩余 case 写 skip，
--- 动态领号无法安全补齐这个语义）。返回 0（无失败）/ 1。
-runWorker : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> List Case -> Int -> Int -> Eff r Int
-runWorker env opts cases index count =
-  let
-    resultsDir =
-      case opts.suiteResultsDir of
-        Just d => d
-        Nothing => "${env.envTmp}/results"
-  in do
-    _ <- ensureDirPath resultsDir
-    if useLpt opts && not opts.suiteFailFast then
-      do
-        queue <- lptQueue env (indexAll cases 0 [])
-        costs <- loadCosts env
-        results <- runCasesDynamic env opts resultsDir queue costs (heavySlots count) (listLength queue) 0 []
-        pure (if listLength (filter isFailed results) == 0 then 0 else 1)
-    else
-      do
-        indexed <-
-          if useLpt opts then
-            do
-              bins <- lptBins env count (indexAll cases 0 [])
-              pure (nthBin index bins)
-          else
-            pure (indexedCases cases index count)
-        results <- runCasesIndexed env opts.suiteVerbose opts.suiteFailFast opts.suiteQuiet resultsDir indexed
-        pure (if listLength (filter isFailed results) == 0 then 0 else 1)
-
--- ---------------------------------------------------------------
--- jobs
--- ---------------------------------------------------------------
--- | 探测并发数：`VUNA_TEST_JOBS` 优先，否则跑 `nproc`。
 detectJobs : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> Eff r Int
 detectJobs env =
   do
@@ -3381,100 +3152,6 @@ resolveJobs env opts suite =
     detectJobs env
   else if suite.suiteDefaultJobs > 0 then pure suite.suiteDefaultJobs else detectJobs env
 
--- ---------------------------------------------------------------
--- 父进程
--- ---------------------------------------------------------------
--- | 内部：等所有 worker 退出；任一非 0 即返回 1，否则 0。
-waitPids : Member nProcess ProcessOp r => List Int -> Eff r Int
-waitPids [] = pure 0
-waitPids (pid :: rest) =
-  do
-    code <- processWait pid
-    last <- waitPids rest
-    pure (if code /= 0 then 1 else last)
-
--- | 内部：启动 `jobs` 个 worker 子进程（隐藏的 `--worker i/N` + results 目录 + 过滤 / 缓存 /
--- 开关参数转发），返回 pid 列表。
-spawnWorkers : Member nProcess ProcessOp r => Env -> SuiteOpts -> String -> Int -> Int -> Int -> List Int -> Eff r (List Int)
-spawnWorkers env opts resultsDir jobs fuel index pids =
-  if fuel <= 0 then
-    pure (reverse pids)
-  else if index >= jobs then
-    pure (reverse pids)
-  else
-    let
-      workerArg = "${strOfInt index}/${strOfInt jobs}"
-      filters = append (concatMap (\p => ["--only", p]) opts.suiteOnly) (append (concatMap (\p => ["--filter", p]) opts.suiteFilter) (append (concatMap (\p => ["--area", p]) opts.suiteAreas) (append (concatMap (\p => ["--tier", p]) opts.suiteTiers) (append (concatMap (\p => ["--matrix", p]) opts.suiteMatrices) (concatMap (\p => ["--backend", p]) opts.suiteBackends)))))
-      cacheArgs =
-        case opts.suiteCacheDir of
-          Just dir => ["--cache-dir", dir]
-          Nothing => []
-      changedArgs =
-        case opts.suiteChanged of
-          Just rev => ["--changed", rev]
-          Nothing => []
-      timeoutArgs = if opts.suiteTimeout > 0 then ["--timeout", strOfInt opts.suiteTimeout] else []
-      shardArgs =
-        case opts.suiteShard of
-          Just (i, n) => ["--shard", "${strOfInt i}/${strOfInt n}"]
-          Nothing => []
-      verboseArgs = if opts.suiteVerbose then ["--verbose"] else []
-      repeatArgs = if opts.suiteRepeat > 1 then ["--repeat", strOfInt opts.suiteRepeat] else []
-      seedArgs = if opts.suiteSeed > 0 then ["--seed", strOfInt opts.suiteSeed] else []
-      flagArgs = append (if opts.suiteFailFast then ["--fail-fast"] else []) (append (if opts.suiteJSON then ["--quiet"] else []) (append verboseArgs (append (if opts.suiteLastFailed then ["--last-failed"] else []) (append (if opts.suiteBless then ["--bless"] else []) (append (if opts.suiteBlessDiag then ["--bless-diag"] else []) (append cacheArgs changedArgs))))))
-      args = append ["suite", opts.suitePath, "--worker", workerArg, "--results-dir", resultsDir] (append filters (append timeoutArgs (append shardArgs (append repeatArgs (append seedArgs flagArgs)))))
-    in do
-      pid <- processSpawn args
-      spawnWorkers env opts resultsDir jobs (fuel - 1) (index + 1) (pid :: pids)
-
--- | 内部：读 worker 写的 `<index>.tsv`；文件缺失或列数不对给 `Nothing`。
-readResultFile : Member nFs FsOp r => String -> Int -> Eff r (Maybe CaseResult)
-readResultFile dir index =
-  let
-    path = "${dir}/${strOfInt index}.tsv"
-  in do
-    exists <- pathExistsFile path
-    if not exists then
-      pure Nothing
-    else
-      do
-        text <- fsReadFile path
-        pure (
-            case split "\t" (trimNewlines text) of
-              [id, status, pass, fail, checks, ms] =>
-                let
-                  m = fromMaybe 0 (parseLeadingInt ms)
-                in Just (CaseResult id status (fromMaybe 0 (parseLeadingInt pass)) (fromMaybe 0 (parseLeadingInt fail)) (fromMaybe 0 (parseLeadingInt checks)) m [] [] 1 m m 0)
-              [id, status, pass, fail, checks, ms, runs, minMs, maxMs, flips] => Just (CaseResult id status (fromMaybe 0 (parseLeadingInt pass)) (fromMaybe 0 (parseLeadingInt fail)) (fromMaybe 0 (parseLeadingInt checks)) (fromMaybe 0 (parseLeadingInt ms)) [] [] (fromMaybe 1 (parseLeadingInt runs)) (fromMaybe 0 (parseLeadingInt minMs)) (fromMaybe 0 (parseLeadingInt maxMs)) (fromMaybe 0 (parseLeadingInt flips)))
-              _ => Nothing
-          )
-
--- | 内部：按全局下标顺序收集 worker 结果，缺失的补一条失败（见 `caseIdAt`）。
-collectResults : Member nFs FsOp r => String -> Int -> List (Int, Case) -> Eff r (List CaseResult)
-collectResults dir count indexed = collectResultsGo (count + 1) dir count 0 indexed []
-
--- 缺结果文件 ⇒ worker 没跑完 / 被杀（崩溃、OOM、被外层超时杀掉），不是 case 断言失败；
--- 用全局下标还原真实用例名，否则线上失败无法定位。
--- | 内部：全局下标 → case id；找不到时给 `unknown-<index>`。
-caseIdAt : Int -> List (Int, Case) -> String
-caseIdAt i [] = "unknown-${strOfInt i}"
-caseIdAt i ((j, c) :: rest) = if j == i then c.caseId else caseIdAt i rest
-
--- | 内部：`collectResults` 的递归体（`fuel` 上限防跑飞）。
-collectResultsGo : Member nFs FsOp r => Int -> String -> Int -> Int -> List (Int, Case) -> List CaseResult -> Eff r (List CaseResult)
-collectResultsGo fuel dir count index indexed acc =
-  if fuel <= 0 then
-    pure (reverse acc)
-  else if index >= count then
-    pure (reverse acc)
-  else
-    do
-      found <- readResultFile dir index
-      case found of
-        Just r => collectResultsGo (fuel - 1) dir count (index + 1) indexed (r :: acc)
-        Nothing => collectResultsGo (fuel - 1) dir count (index + 1) indexed (CaseResult "${caseIdAt index indexed} (no result)" "fail" 0 1 0 0 [] [] 1 0 0 0 :: acc)
-
--- | 打印 `--json` 输出：suite / total / failed / checks / cases。
 printJSON : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
 printJSON results =
   let
@@ -3563,64 +3240,37 @@ anyMatch : List String -> String -> Bool
 anyMatch [] rid = False
 anyMatch (id :: rest) rid = if id /= "" && containsText id rid then True else anyMatch rest rid
 
-finishResults : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> SuiteOpts -> List String -> List CaseResult -> Eff r Int
-finishResults env opts knownIds rawResults =
-  do
-    allowIds <- allowFailIds env
-    let
-      results = map (allowedResult allowIds) rawResults
-      bad = listLength (filter isFailed results)
-      skipped = listLength (filter isSkipped results)
-      allowed = listLength (filter isAllowed results)
-      strictBad = if opts.suiteStrictSkips then skipped else 0
-    in do
-      _ <- if strictBad > 0 then printLine "strict-skips: ${strOfInt skipped} skipped case(s)" else pure 0
-      _ <- if allowed > 0 then printLine "allowed-fail: ${strOfInt allowed} case(s)（参考通道独有）" else pure 0
-      -- 分片是部分样本：写回耗时表会改变下一次分片的均衡结果（同一 suite 连跑多片时
-      -- union 会漂移），只在非分片运行里记录。
-      _ <-
-        case opts.suiteShard of
-          Just _ => pure 0
-          Nothing => recordCosts env knownIds results
-      _ <- recordLastFailed env results
-      _ <- if opts.suiteTimings then printTimings results else pure 0
-      _ <- if opts.suiteRepeat > 1 then printJitter results else pure 0
-      _ <- if opts.suiteJSON then printJSON results else printLine (summarize results)
-      pure (if bad + strictBad == 0 then 0 else 1)
+finishResults : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> SuiteOpts -> List String -> List String -> List CaseResult -> Eff r Int
+finishResults env opts allowIds knownIds rawResults =
+  let
+    results = map (allowedResult allowIds) rawResults
+    bad = listLength (filter isFailed results)
+    skipped = listLength (filter isSkipped results)
+    allowed = listLength (filter isAllowed results)
+    strictBad = if opts.suiteStrictSkips then skipped else 0
+  in do
+    _ <-
+      if strictBad > 0 then
+        printLine "strict-skips: ${strOfInt skipped} skipped case(s)"
+      else
+        pure 0
+    _ <-
+      if allowed > 0 then
+        printLine "allowed-fail: ${strOfInt allowed} case(s)（参考通道独有）"
+      else
+        pure 0
+    -- 分片是部分样本：写回耗时表会改变下一次分片的均衡结果（同一 suite 连跑多片时
+    -- union 会漂移），只在非分片运行里记录。
+    _ <-
+      case opts.suiteShard of
+        Just _ => pure 0
+        Nothing => recordCosts env knownIds results
+    _ <- recordLastFailed env results
+    _ <- if opts.suiteTimings then printTimings results else pure 0
+    _ <- if opts.suiteRepeat > 1 then printJitter results else pure 0
+    _ <- if opts.suiteJSON then printJSON results else printLine (summarize results)
+    pure (if bad + strictBad == 0 then 0 else 1)
 
--- | 父进程主路径：解析并发数（不超过 case 数）；单 worker 时顺序执行，否则 spawn worker、
--- 等它们退出后按全局下标收集结果，最后交给 `finishResults`。
-runParent : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff r Int
-runParent env opts suite allIds cases =
-  do
-    jobs <- resolveJobs env opts suite
-    let
-      n = listLength cases
-      effective = if jobs > n then if n <= 0 then 1 else n else jobs
-      indexed = indexAll cases 0 []
-      resultsDir =
-        case opts.suiteResultsDir of
-          Just d => d
-          Nothing => "${env.envTmp}/results"
-    in case effective <= 1 of
-      True =>
-        do
-          _ <- ensureDirPath resultsDir
-          results <- runCasesIndexed env opts.suiteVerbose opts.suiteFailFast opts.suiteJSON resultsDir indexed
-          finishResults env opts allIds results
-      False =>
-        do
-          _ <- removeTree resultsDir
-          _ <- ensureDirPath resultsDir
-          pids <- spawnWorkers env opts resultsDir effective (effective + 1) 0 []
-          _ <- waitPids pids
-          results <- collectResults resultsDir n indexed
-          finishResults env opts allIds results
-
--- | 内部：`--shard i/N` 的筛选——按耗时把选中 case 切成 N 个均衡桶，取第 i 桶。
--- 每个 suite 独立分桶（`--all` 逐份调用），各 shard 拿到的同名桶在 suite 内均衡，
--- 跨 suite 的总量因此也接近均衡。分桶覆盖全部 case；数量对不上时注入一条失败 case，
--- 而不是静默少跑。
 applyShard : Member nFs FsOp r => Env -> SuiteOpts -> List Case -> Eff r (List Case)
 applyShard env opts cases =
   case opts.suiteShard of
@@ -3679,29 +3329,6 @@ printJitterGo (r :: rest) =
         ("jitter: ${r.resId} runs=${strOfInt r.resRuns} min=${strOfInt r.resMinMs}ms max=${strOfInt r.resMaxMs}ms spread=${strOfInt (r.resMaxMs - r.resMinMs)}ms flips=${strOfInt r.resFlips}")
     printJitterGo rest
 
--- | `--list`：逐条打印 case id（编译器信息由 `listSuite` 先打印）。
-printList : Member nConsole ConsoleOp r => List Case -> Eff r Int
-printList cases = printListGo cases
-
--- | 内部：逐条打印 case id。
-printListGo : Member nConsole ConsoleOp r => List Case -> Eff r Int
-printListGo [] = pure 0
-printListGo (c :: rest) =
-  do
-    _ <- printCase c
-    printListGo rest
-
--- | 内部：打印一个 case id。
-printCase : Member nConsole ConsoleOp r => Case -> Eff r Int
-printCase c = printLine c.caseId
-
--- ---------------------------------------------------------------
--- 入口
--- ---------------------------------------------------------------
--- ---------------------------------------------------------------
--- --changed
--- ---------------------------------------------------------------
--- | 内部：去掉 `<root>/` 前缀；不在仓库内时原样返回（`--changed` 比较用相对路径）。
 stripRoot : Env -> String -> String
 stripRoot env path =
   let
@@ -3804,16 +3431,8 @@ changedFilter env rev cases =
       Just [] => pure []
       Just flags => filterEff (caseAffected env flags) cases
 
--- | 内部：`--list` 的输出：编译器信息 + case 列表。
-listSuite : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> List Case -> Eff r Int
-listSuite env cases =
-  do
-    _ <- printCompiler env
-    printList cases
-
--- | 内部：`--engine next` 的执行：case 体复用 legacy `runCase`，断言 / 报告交给 `Test.Engine`。
-runNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List Case -> Eff r Int
-runNext env opts suite cases =
+runNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff r Int
+runNext env opts suite knownIds cases =
   do
     store <- envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
     jobs <- resolveJobs env opts suite
@@ -3832,11 +3451,88 @@ runNext env opts suite cases =
           (TProject.Project suite.suiteName (map (nextCaseOf env) cases))
       else
         runNextParallel env suite eopts cases workers
+    allowIds <- allowFailIds env
     _ <-
       if opts.suiteJSON then
-        printLine (TReport.renderJsonl results)
-      else if opts.suiteQuiet then pure 0 else printLine (TReport.renderPretty results)
-    pure (TEngine.exitCode eopts results)
+        pure 0
+      else if opts.suiteQuiet then
+        pure 0
+      else if listLength results == 0 then
+        pure 0
+      else
+        printLine (TReport.renderCases (map (allowReport allowIds) results))
+    finishResults env opts allowIds knownIds (map caseResultOfReport results)
+
+-- | 内部：允许失败的 case 在报告里显示为 skip（退出码由 `finishResults` 单独算）。
+allowReport : List String -> TReport.CaseResult -> TReport.CaseResult
+allowReport allowIds r =
+  if TReport.isFailure (TReport.statusOf r) && anyIdMatches allowIds r.resultId then
+    { r | resultStatus = TReport.Skipped }
+  else
+    r
+
+-- | 内部：抖动字段（从 bundle 的 `jitter` 事件解析；没有则按单次运行）。
+record JitterFields where
+  jfRuns : Int
+  jfMin : Int
+  jfMax : Int
+  jfFlips : Int
+
+-- | 内部：`Test.Report.CaseResult` → 现有 `CaseResult`（耗时表 / last-failed / timings 用）。
+caseResultOfReport : TReport.CaseResult -> CaseResult
+caseResultOfReport r =
+  let
+    bundle = r.resultBundle
+    checks = TBundle.expectationCount bundle
+    failed = TBundle.failureCount bundle
+    jf = jitterOf bundle r.resultMs
+  in CaseResult
+    r.resultId
+    (TReport.statusText (TReport.statusOf r))
+    (checks - failed)
+    failed
+    checks
+    r.resultMs
+    []
+    []
+    jf.jfRuns
+    jf.jfMin
+    jf.jfMax
+    jf.jfFlips
+
+-- | 内部：是否是 `jitter` 事件。
+isJitterEvent : TBundle.Event -> Bool
+isJitterEvent e = e.eventKind == "jitter"
+
+-- | 内部：从 bundle 的事件里取 `jitter` 字段。
+jitterOf : TBundle.Bundle -> Int -> JitterFields
+jitterOf bundle ms =
+  case filter isJitterEvent bundle.bundleEvents of
+    e :: _ => jitterFieldsOf e.eventData ms
+    [] => JitterFields 1 ms ms 0
+
+-- | 内部：解析 `runs=… min=…ms max=…ms flips=…`。
+jitterFieldsOf : String -> Int -> JitterFields
+jitterFieldsOf payload ms =
+  JitterFields
+    (fieldOf "runs" payload 1)
+    (fieldOf "min" payload ms)
+    (fieldOf "max" payload ms)
+    (fieldOf "flips" payload 0)
+
+-- | 内部：取 `key=value` 里的整数（值可带 `ms` 后缀）。
+fieldOf : String -> String -> Int -> Int
+fieldOf key payload fallback =
+  let
+    prefix = key ++ "="
+  in case filter (\t => startsWith prefix t) (split " " payload) of
+    t :: _ =>
+      let
+        raw =
+          substring (natFromInt (strLength prefix)) (natFromInt (strLength t - strLength prefix)) t
+        raw2 = if endsWith "ms" raw then substring 0 (natFromInt (strLength raw - 2)) raw else raw
+      in fromMaybe fallback (parseLeadingInt raw2)
+    [] => fallback
 
 -- | 内部：case 在桶里并行（每桶一个 Env / Session）；桶内按 LPT 顺序逐条执行，
 -- steps 与普通 case 一样按预估耗时分散到桶间。
@@ -3869,7 +3565,7 @@ makeBucketEnvsGo env fuel i acc =
       let tmp = "${env.envTmp}/par-${strOfInt i}"
       _ <- ensureDirPath tmp
       sess <- MutRef.new (sessionNew "${tmp}/iface-session")
-      makeBucketEnvsGo env (fuel - 1) (i + 1) ({ env | envTmp = tmp, envSession = sess, envWorker = True } :: acc)
+      makeBucketEnvsGo env (fuel - 1) (i + 1) ({ env | envTmp = tmp, envSession = sess } :: acc)
 
 -- | 内部：第 `i` 个桶的 Env；越界给 `Nothing`（不应发生）。
 nthBucketEnv : Int -> List Env -> Maybe Env
@@ -3887,28 +3583,28 @@ nextBucket suite eopts cases envs store bucketIdx jobs =
 nextBucketWith : Suite -> TEngine.EngineOpts -> List Case -> String -> Env -> List TSchedule.Job -> Eff [] (List (Int, TReport.CaseResult))
 nextBucketWith suite eopts cases store bucketEnv jobs =
   let
-    legacy = map (legacyOfJob cases) jobs
+    selected = map (caseOfJob cases) jobs
     tenv = TEnv.Env bucketEnv.envTmp store bucketEnv.envBase bucketEnv.envRoot
-    project = TProject.Project suite.suiteName (map (nextCaseOf bucketEnv) legacy)
+    project = TProject.Project suite.suiteName (map (nextCaseOf bucketEnv) selected)
     runRow = TEngine.runProjectWith (\i, op => THost.runHostClock i op) eopts tenv project
   in do
     res <- runTestRow runRow
     case res of
-      Err msg => pure (map (legacyFailurePair cases msg) legacy)
-      Ok rs => pure (map (procPairOf cases) (zip legacy rs))
+      Err msg => pure (map (failurePairOfCase cases msg) selected)
+      Ok rs => pure (map (procPairOf cases) (zip selected rs))
 
--- | 内部：调度项 → legacy case。
-legacyOfJob : List Case -> TSchedule.Job -> Case
-legacyOfJob cases j = lookupLegacy cases j.jobCase.caseId
+-- | 内部：调度项 → suite case。
+caseOfJob : List Case -> TSchedule.Job -> Case
+caseOfJob cases j = lookupCase cases j.jobCase.caseId
 
--- | 内部：按 id 找 legacy case（调度表里只有 id；找不到时用占位）。
-lookupLegacy : List Case -> String -> Case
-lookupLegacy [] id = Case id [] (CBroken "missing case") 0 "fast" "tool"
-lookupLegacy (c :: rest) id = if c.caseId == id then c else lookupLegacy rest id
+-- | 内部：按 id 找 suite case（调度表里只有 id；找不到时用占位）。
+lookupCase : List Case -> String -> Case
+lookupCase [] id = Case id [] (CBroken "missing case") 0 "fast" "tool"
+lookupCase (c :: rest) id = if c.caseId == id then c else lookupCase rest id
 
 -- | 内部：行收口失败时一个 case 的结果。
-legacyFailurePair : List Case -> String -> Case -> (Int, TReport.CaseResult)
-legacyFailurePair cases msg c = (indexOfId cases c.caseId, rowFailure c.caseId msg)
+failurePairOfCase : List Case -> String -> Case -> (Int, TReport.CaseResult)
+failurePairOfCase cases msg c = (indexOfId cases c.caseId, rowFailure c.caseId msg)
 
 -- | 内部：行收口失败（fs / process 启动错误）时给桶里每个 case 记失败。
 rowFailure : String -> String -> TReport.CaseResult
@@ -3946,7 +3642,7 @@ insertIndexPair p [] = [p]
 insertIndexPair p (q :: rest) =
   if firstOf p <= firstOf q then p :: q :: rest else q :: insertIndexPair p rest
 
--- | 内部：legacy case → `Test.Case`，体里跑 legacy pipeline。
+-- | 内部：suite case → `Test.Case`，体里跑 suite pipeline。
 nextCaseOf : Env -> Case -> TCase.Case
 nextCaseOf env c =
   let
@@ -3959,22 +3655,21 @@ nextCaseOf env c =
     meta = { base.caseMeta | metaTimeoutSecs = timeout }
   in { base | caseBody = nextBody env c, caseMeta = meta }
 
--- | 内部：case 体：在 `TestActionOp` 下跑 legacy `runCase`，结果映射成断言 / 跳过。
+-- | 内部：case 体：在 `TestActionOp` 下跑 `runCase`，结果映射成断言 / 跳过。
 nextBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 nextBody env c = TEnv.runScoped (scope (nextAction env c))
 
--- | 内部：legacy 断言 → `Test.Expect`（与 `nextAction` 同一行）。
-legacyAssertionEff : Assertion -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
-legacyAssertionEff a =
-  TEnv.check (TExpect.expectTrue a.assertionName a.assertionOk a.assertionDetail)
+-- | 内部：pipeline 断言 → `Test.Expect`（与 `nextAction` 同一行）。
+assertionEff : Assertion -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
+assertionEff a = TEnv.check (TExpect.expectTrue a.assertionName a.assertionOk a.assertionDetail)
 
--- | 内部：legacy pipeline 的动作（行里是 case 体实际会碰到的效应）。
+-- | 内部：suite pipeline 的动作（行里是 case 体实际会碰到的效应）。
 nextAction : Env -> Case -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
 nextAction env c =
   do
     res <- runCase env c
-    _ <- TEnv.emit "legacy.status" res.resStatus
-    _ <- TEnv.emit "legacy.ms" (strOfInt res.resMs)
+    _ <- TEnv.emit "suite.status" res.resStatus
+    _ <- TEnv.emit "suite.ms" (strOfInt res.resMs)
     _ <-
       if res.resRuns > 1 then
         TEnv.emit
@@ -3982,13 +3677,13 @@ nextAction env c =
           ("runs=${strOfInt res.resRuns} min=${strOfInt res.resMinMs}ms max=${strOfInt res.resMaxMs}ms spread=${strOfInt (res.resMaxMs - res.resMinMs)}ms flips=${strOfInt res.resFlips}")
       else
         pure MkUnit
-    _ <- mapM legacyAssertionEff res.resAssertions
+    _ <- mapM assertionEff res.resAssertions
     case res.resStatus of
       "skip" => TEnv.skipCase (join "; " res.resMessages)
-      "fail" => if res.resFail > 0 then pure MkUnit else TEnv.hardFail (TExpect.failureOf "legacy" "" (join "\n" res.resMessages) "legacy case failed")
+      "fail" => if res.resFail > 0 then pure MkUnit else TEnv.hardFail (TExpect.failureOf "case" "" (join "\n" res.resMessages) "case failed")
       _ => pure MkUnit
 
--- | 内部：`--engine next --list`：id 由 `Test.Case` 渲染（与 legacy 逐行一致）。
+-- | 内部：`--list`：id 由 `Test.Case` 渲染。
 listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> List Case -> Eff r Int
 listSuiteNext env cases =
   do
@@ -4260,31 +3955,19 @@ runSuiteOnce sess opts suite =
   let
     root = suite.suiteRepoRoot
     testRoot = suite.suiteRoot
-    tag =
-      case opts.suiteWorker of
-        Just (i, _) => "suite-w${strOfInt i}"
-        Nothing => "suite"
     cacheDir =
       case opts.suiteCacheDir of
         Just dir => if startsWith "/" dir then dir else "${root}/${dir}"
         Nothing => "${root}/.local/test-cache"
-    workerMode =
-      case opts.suiteWorker of
-        Just _ => True
-        Nothing => False
   in do
     tmpBase <- tempBase 0
-    swept <-
-      if opts.suiteListOnly || opts.suiteInventory || workerMode then
-        pure 0
-      else
-        sweepStaleRuns tmpBase
+    swept <- if opts.suiteListOnly || opts.suiteInventory then pure 0 else sweepStaleRuns tmpBase
     _ <-
       if swept > 0 && not opts.suiteJSON && not opts.suiteInventory then
         printLine "swept ${strOfInt swept} stale run root(s)"
       else
         pure 0
-    tmp <- makeTempRoot tag
+    tmp <- makeTempRoot "suite"
     _ <- writeRunMarker tmp
     helper <- writeHelper tmp
     baseDir <- envOr "VUNA_BASE" "${root}/packages/base"
@@ -4311,7 +3994,7 @@ runSuiteOnce sess opts suite =
     let
       knownAreas = filter (\a => a /= "") (split " " areaText)
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag workerMode buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed
+      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed
       -- 三层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
       --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
       --   ② case 总数下限——整族从 suite.toml 消失时，①会连目录一起看不到；
@@ -4319,31 +4002,15 @@ runSuiteOnce sess opts suite =
       minCase = if suite.suiteMinCases > 0 && listLength discovered < suite.suiteMinCases then [Case "audit/min-cases" ["audit"] (CBroken "only ${strOfInt (listLength discovered)} case(s) discovered, suite.toml requires >= ${strOfInt suite.suiteMinCases}") 0 "e2e" "tool"] else []
       cases0 = filterCases opts (append (append (append discovered (areaAuditCase knownAreas discovered)) (auditCases orphans)) minCase)
     in do
-      -- 预热依赖接口（仅父进程、仅真正跑 case 时）：共享 store 只需预热一次；
-      -- worker 直接复用父进程写下的接口/对象。
-      _ <- if opts.suiteListOnly then pure 0 else if opts.suiteInventory then pure 0 else if workerMode then pure 0 else warmIfaces env
+      -- 预热依赖接口（仅真正跑 case 时）：共享 store 只需预热一次。
+      _ <- if opts.suiteListOnly then pure 0 else if opts.suiteInventory then pure 0 else warmIfaces env
       cases1 <-
         case opts.suiteChanged of
           Just rev => changedFilter env rev cases0
           Nothing => pure cases0
       cases <- if opts.suiteLastFailed then filterLastFailed env cases1 else pure cases1
       sharded <- applyShard env opts cases
-      result <-
-        if opts.suiteInventory then
-          printInventory discovered
-        else if opts.suiteListOnly then
-          if opts.suiteEngine == "next" then listSuiteNext env sharded else listSuite env sharded
-        else if opts.suiteEngine == "next" then
-          case opts.suiteWorker of
-            Just _ =>
-              do
-                _ <- consoleEprint "vuna-dev suite: --engine next 暂不支持 worker 模式\n"
-                pure 2
-            Nothing => runNext env opts suite sharded
-        else
-          case opts.suiteWorker of
-            Just (index, count) => runWorker env opts sharded index count
-            Nothing => runParent env opts suite (map caseIdOf discovered) sharded
+      result <- if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env sharded else runNext env opts suite (map caseIdOf discovered) sharded
       _ <- processRunIn "/" ["rm", "-rf", tmp]
       pure result
 
@@ -4351,16 +4018,6 @@ runSuiteOnce sess opts suite =
 rangeUp : Int -> Int -> List Int
 rangeUp fuel start = if fuel <= 0 then [] else start :: rangeUp (fuel - 1) (start + 1)
 
--- | 内部：静态分片：带上全局下标后按 `matchesIndex` 过滤出该 worker 的 case。
-indexedCases : List Case -> Int -> Int -> List (Int, Case)
-indexedCases cases index count =
-  filter (matchesIndex index count) (zip (rangeUp (listLength cases) 0) cases)
-
--- | 内部：全局下标 `i` 属于第 `index` 个 worker（`i mod count == index`）。
-matchesIndex : Int -> Int -> (Int, Case) -> Bool
-matchesIndex index count (i, _) = if count <= 0 then False else i - i / count * count == index
-
--- | 内部：把绝对源码路径转成相对 `base` 的路径（`.diag.json` 不写机器相关前缀）。
 relativeTo : String -> String -> String
 relativeTo base path =
   if startsWith "${base}/" path then

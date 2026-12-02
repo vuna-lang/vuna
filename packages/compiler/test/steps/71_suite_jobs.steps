@@ -23,7 +23,7 @@ run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.t
 out-equals: 2
 run: sh -c '{ TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --list --shard 0/2; TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --list --shard 1/2; } | grep "^shard/steps/" | sort -u | wc -l'
 out-equals: 4
-run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --jobs 1 --shard 0/2 2>&1 | grep -c "^ok  "'
+run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --jobs 1 --shard 0/2 2>&1 | grep -c "^pass "'
 out-equals: 2
 run: sh -c 'TMPDIR="$TMPDIR/shard-base" "$VUNA_DEV" suite "$TMPDIR/shard/suite.toml" --shard 2/2 2>&1'
 exit: 2
