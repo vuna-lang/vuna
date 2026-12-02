@@ -201,6 +201,9 @@ replaceOperandReg s src (OpMemX base idx off) =
   else if sameReg s idx then OpMemX base src off else OpMemX base idx off
 replaceOperandReg _ _ op = op
 
+replaceReg : Reg -> Reg -> Reg -> Reg
+replaceReg s src x = if sameReg s x then src else x
+
 replaceInstrReg : Reg -> Reg -> Instr -> Instr
 replaceInstrReg s src (IMov a b) = IMov (replaceOperandReg s src a) (replaceOperandReg s src b)
 replaceInstrReg s src (IMovzx d o) = IMovzx d (replaceOperandReg s src o)
@@ -214,6 +217,26 @@ replaceInstrReg s src (ICmp a b) = ICmp (replaceOperandReg s src a) (replaceOper
 replaceInstrReg s src (ICmov c d o) = ICmov c d (replaceOperandReg s src o)
 replaceInstrReg s src (IXmmLoad n o) = IXmmLoad n (replaceOperandReg s src o)
 replaceInstrReg s src (IXmmStore o n) = IXmmStore (replaceOperandReg s src o) n
+replaceInstrReg s src (IMov32 d o) = IMov32 d (replaceOperandReg s src o)
+replaceInstrReg s src (IMov32Mem o x) = IMov32Mem (replaceOperandReg s src o) (replaceReg s src x)
+replaceInstrReg s src (ICmp32 o imm) = ICmp32 (replaceOperandReg s src o) imm
+replaceInstrReg s src (ILockCmpxchg32 o x) =
+  ILockCmpxchg32 (replaceOperandReg s src o) (replaceReg s src x)
+replaceInstrReg s src (ILockCmpxchg64 o x) =
+  ILockCmpxchg64 (replaceOperandReg s src o) (replaceReg s src x)
+replaceInstrReg s src (IXchg32 o x) = IXchg32 (replaceOperandReg s src o) (replaceReg s src x)
+replaceInstrReg s src (IXchg64 o x) = IXchg64 (replaceOperandReg s src o) (replaceReg s src x)
+replaceInstrReg s src (ILockBts o imm) = ILockBts (replaceOperandReg s src o) imm
+replaceInstrReg s src (ILockInc32 o) = ILockInc32 (replaceOperandReg s src o)
+replaceInstrReg s src (ILockInc64 o) = ILockInc64 (replaceOperandReg s src o)
+replaceInstrReg s src (ILockDec64 o) = ILockDec64 (replaceOperandReg s src o)
+replaceInstrReg s src (IMovFsStore off x) = IMovFsStore off (replaceReg s src x)
+replaceInstrReg s src (IMovByteOp o imm) = IMovByteOp (replaceOperandReg s src o) imm
+replaceInstrReg s src (IMovByteRegOp o x) =
+  IMovByteRegOp (replaceOperandReg s src o) (replaceReg s src x)
+replaceInstrReg s src (IDiv x) = IDiv (replaceReg s src x)
+replaceInstrReg s src (IDivUnsigned x) = IDivUnsigned (replaceReg s src x)
+replaceInstrReg s src (IMulSigned x) = IMulSigned (replaceReg s src x)
 replaceInstrReg _ _ i = i
 
 scratchFreeAfter : Reg -> List Instr -> Bool
@@ -233,7 +256,12 @@ scratchFoldPass (i :: rest) =
       case rest of
         next :: more =>
           if isScratchReg s && not (sameReg s src) && instrReadsReg s next && not (instrWritesReg s next) && scratchFreeAfter s more then
-            replaceInstrReg s src next :: scratchFoldPass more
+            let
+              rewritten = replaceInstrReg s src next
+            in if instrReadsReg s rewritten then
+              i :: scratchFoldPass rest
+            else
+              rewritten :: scratchFoldPass more
           else
             i :: scratchFoldPass rest
         [] => [i]
