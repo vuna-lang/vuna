@@ -44,6 +44,7 @@ jobs:
   pr:
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: pr
       timeout: 30
@@ -54,6 +55,9 @@ jobs:
       # commit 稳定的 `.#ci-deps` 依赖闭包），所以 PR 上写它没有意义，还会和主分支
       # 的存档抢同一个键。
       save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      # Cachix 的写入者：main push 与同仓 PR。drvPath 只依赖源码树，PR head 与
+      # rebase 后的 merge_group 树相同时直接命中；fork PR 没有 secret，只读。
+      push: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
 
   # main push 的完整 suite 层（fast+integration）：PR 只跑命中的 area 切片
   # （gates.yml），合并后在这里把完整夹具基线跑一遍。按 case 耗时均分成 4 片并行，
@@ -65,6 +69,7 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3]
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: gate-shard-${{ matrix.shard }}
       timeout: 60
@@ -76,6 +81,7 @@ jobs:
   deep:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: deep
       timeout: 60
@@ -89,6 +95,7 @@ jobs:
   backends:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: backends
       timeout: 90
@@ -99,10 +106,13 @@ jobs:
   native:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: native
       timeout: 120
       jobs: 1
+      # 定时 / 手动是 native 编译器的唯一构建者，由它把工具链 + native 编译器推进缓存。
+      push: true
 
   # e2e（steps / 长 case）按耗时均分成 8 片并行：case 总耗时是 gate 的两倍多，而单片
   # 4 lane 的实测并行只有 ~2x（I/O 与进程启动），横向多开 shard 比片内加并发有效。
@@ -113,6 +123,7 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: e2e-shard-${{ matrix.shard }}
       timeout: 60
@@ -123,6 +134,7 @@ jobs:
   units:
     if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: units
       timeout: 45
@@ -132,6 +144,7 @@ jobs:
   browser:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/_check.yml
+    secrets: inherit
     with:
       group: browser
       timeout: 60

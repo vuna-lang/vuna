@@ -52,9 +52,6 @@ let
     }:
     pkgs.runCommand name {
       nativeBuildInputs = ocamlTools ++ [ pkgs.binutils ];
-      # 本仓库没有二进制缓存：不向 substituter 查询，避免离线构建被无意义地阻塞。
-      allowSubstitutes = false;
-
       meta = {
         inherit description mainProgram;
         license = lib.licenses.mit;
@@ -189,7 +186,6 @@ let
     pkgs.runCommand name
       {
         nativeBuildInputs = ocamlTools;
-        allowSubstitutes = false;
         meta = {
           inherit description;
           license = lib.licenses.mit;
@@ -340,7 +336,6 @@ let
   vuna =
     pkgs.runCommand "vuna-${version}"
       {
-        allowSubstitutes = false;
         meta = {
           description = "vuna CLI (stage 1, plugins + compiler)";
           mainProgram = "vuna";
@@ -508,7 +503,6 @@ let
     }:
     pkgs.runCommand name
       {
-        allowSubstitutes = false;
         meta = {
           description = "vuna compiler (${host} host) with ${lib.concatStringsSep ", " backends} backend plugin(s)";
           mainProgram = "vuna-compiler";
@@ -555,6 +549,7 @@ let
         VUNA_WASM_RUNNER = "${wasmHostSrc}/run.mjs";
         VUNA_PLAYWRIGHT = "${pkgs.playwright}";
         PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
+        # checks 不进二进制缓存：同树命中会跳过实跑，掩盖抖动。
         allowSubstitutes = false;
         meta.description = "浏览器可跑面冒烟（默认特性 validate + Playwright chromium 实跑）";
       }
@@ -889,6 +884,7 @@ let
         VUNA_BACKEND_MAX_FAILS = "20";
         # 每成员一个编译器进程（峰值 5–6 GiB），runner 16 GiB 跑 2 路。
         VUNA_BACKEND_SELFHOST_JOBS = "2";
+        # checks 不进二进制缓存：同树命中会跳过实跑，掩盖抖动。
         allowSubstitutes = false;
         meta.description = "native 自举 conformance（selfhost + parity + corpus）";
       }

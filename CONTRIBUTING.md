@@ -19,7 +19,11 @@ nix/tools/issue.sh status <n> in-progress
 git fetch origin
 git switch -c <type>/<slug> origin/main
 git config core.hooksPath .githooks   # devShell / direnv 会自动设置
+cachix use vuna-lang                  # 可选：从公共二进制缓存取工具链产物（需先装 cachix）
 ```
+
+缓存是公开只读的：CI 的写入者只推工具链包，`checks.*` 不推也不能被 substitute；
+完整策略见 [docs/reference/github-workflow.md](docs/reference/github-workflow.md#二进制缓存)。
 
 - 分支名用 `<type>/<slug>`：`feat/`、`fix/`、`docs/`、`chore/`、`refactor/`、`test/`；
   关联 issue 时形如 `fix/123-slug`。也可以用 `gh issue develop <n> --name ... --checkout`。
