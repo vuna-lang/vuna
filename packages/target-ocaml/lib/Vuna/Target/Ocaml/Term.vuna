@@ -1092,8 +1092,11 @@ let dtp_hostCode (e : exn) : int =
 let dtp_hostCodeAt path (e : exn) : int =
   try ignore (Unix.stat path); dtp_hostCode e
   with e2 -> dtp_hostCode e2
+(* 临时文件名带 pid + domain id：同进程多个 domain 并发写同一路径时互不覆盖。 *)
+let dtp_tmpSuffix () : string =
+  \".\" ^ string_of_int (Unix.getpid ()) ^ \".\" ^ string_of_int (Domain.self () :> int) ^ \".tmp\"
 let dtp_writeFileAtomic path contents =
-  let tmp = path ^ \".\" ^ string_of_int (Unix.getpid ()) ^ \".tmp\" in
+  let tmp = path ^ dtp_tmpSuffix () in
   let write () =
     let ch = open_out_bin tmp in
     Fun.protect ~finally:(fun () -> close_out_noerr ch) (fun () -> output_string ch contents) in
@@ -1154,7 +1157,7 @@ let dtp_tryWriteFile path contents =
      String.length contents
    with e -> dtp_hostMark (dtp_hostCode e) e; 0)
 let dtp_tryWriteFileAtomic path contents =
-  let tmp = path ^ \".\" ^ string_of_int (Unix.getpid ()) ^ \".tmp\" in
+  let tmp = path ^ dtp_tmpSuffix () in
   (try
      dtp_hostReset ();
      (let fd = Unix.openfile tmp [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC] 0o666 in
