@@ -1,0 +1,32 @@
+-- typed case：用编译器自己的 parser 直接断言语法接受 / 拒绝。
+module Typed.Parser where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Base.Effect.Core
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Frontend.Parser
+
+export cases : List Case
+cases =
+  [
+    Case "typed/parser/ok" defaultMeta Ready okBody,
+    Case "typed/parser/error" defaultMeta Ready errBody
+  ]
+
+-- | 合法源码解析成功。
+okBody : Eff [TestActionOp, TestEnv] Unit
+okBody =
+  case parseSourceDetailed "P.vuna" "id : Int -> Int\nid x = x\n" of
+    OkC _ => check (expectTrue "parse-ok" True "")
+    ErrC e => check (expectTrue "parse-ok" False (diagText e))
+
+-- | 截断的绑定应报语法错误。
+errBody : Eff [TestActionOp, TestEnv] Unit
+errBody =
+  case parseSourceDetailed "P.vuna" "id x =\n" of
+    OkC _ => check (expectTrue "parse-err" False "expected parse error")
+    ErrC _ => check (expectTrue "parse-err" True "")
