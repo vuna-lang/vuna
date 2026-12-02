@@ -33,9 +33,11 @@ import Vuna.Compiler.Base.Obs as Obs
 inlineSize : Int
 inlineSize = 16
 
--- | 整程序内联次数上限（防止代码膨胀）。
+-- | 单遍内联次数上限（防止代码膨胀）。按定义顺序取前 `inlineBudget` 个调用点；管线跑两遍。
+--   实测 400–1000 之间是平台（`check packages/compiler` 的退休指令数差 <0.15%），
+--   600 最低且 `.text` 比 800 小，见 performance-hotspots.md §2.4。
 inlineBudget : Int
-inlineBudget = 400
+inlineBudget = 600
 
 record Inl where
   inlUsed : Int
