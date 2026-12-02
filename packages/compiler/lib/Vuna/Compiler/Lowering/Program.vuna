@@ -209,16 +209,16 @@ lowerGlobalRef env name =
           Just i => lowerIntrinsicRef env i
           Nothing => OkC (IrGlobal name)
 
--- 内建引用：`Intrinsics` 的名字必须能在 `Ir.Sym` 里找到符号（契约检查保证）。
+-- 内建引用：`IntrinsicTarget` 已经是闭合类型（目标符号在编译期确定）。
 -- 返回 Eff 的内建包成 thunk（`IrEffThunk`）；其余按值引用。
 lowerIntrinsicRef : LwEnv -> Intrinsic -> Check Ir
 lowerIntrinsicRef env i =
-  case irRtSymOfText (intrinsicName i) of
-    Nothing => icInternal "intrinsic `${intrinsicName i}` has no IR runtime symbol"
-    Just sym =>
-      if intrinsicName i == primEffBind1Name then
-        OkC (IrEffBind effTypeName effMkCtor effUnitTyIn)
-      else if intrinsicReturnsEff i then
+  case intrinsicTarget i of
+    TargetEffBind => OkC (IrEffBind effTypeName effMkCtor effUnitTyIn)
+    TargetSym s =>
+      let
+        sym = RtC s
+      in if intrinsicReturnsEff i then
         lowerBridgeGuard
           env
           sym
@@ -1617,28 +1617,23 @@ intrinsicWithUnboundIvar is =
 
 -- | 运行时契约一致性：`Intrinsics` ↔ `Ir.Runtime` ↔ OCaml 后端符号表。
 --
--- 契约与 OCaml 文本表都由类型保证与符号集一一对应（`IrRtSym` 闭合、`ocamlRtText` 穷尽），
--- 这里只剩 `Intrinsics` ↔ 契约的名字比对。漂移是编译器 bug（内部错），用户面诊断码不变。
+-- 内建 → 契约符号是 `IntrinsicTarget` 的类型关系（写错=编译失败），契约与 OCaml 文本表
+-- 也由类型保证（`IrRtSym` 闭合、`ocamlRtText` 穷尽）。这里只剩签名自证与「契约里的
+-- 额外符号（synthetic / entry / host）必须都有产出方」的检查。漂移是编译器 bug。
 checkRuntimeContract : Check Int
 checkRuntimeContract =
   let
     intrinsicNames = map intrinsicName allIntrinsics
     contractNames = irRtNames
     badIvars = intrinsicWithUnboundIvar allIntrinsics
-    missingFromContract =
-      filter
-        (\n => if n == primEffBind1Name then False else if memName n contractNames then False else True)
-        intrinsicNames
     extrasInContract =
       filter
         (\n => if memName n intrinsicNames then False else if memName n irRtSyntheticNames then False else True)
         contractNames
   in if listLength badIvars > 0 then
     icInternal "intrinsic `${firstOfList badIvars}` has an unbound type variable in its signature"
-  else if listLength missingFromContract > 0 then
-    icInternal "runtime contract misses intrinsic `${firstOfList missingFromContract}`"
   else if listLength extrasInContract > 0 then
-    icInternal "runtime contract declares unknown symbol `${firstOfList extrasInContract}`"
+    icInternal "runtime contract declares symbol with no producer `${firstOfList extrasInContract}`"
   else
     OkC 0
 

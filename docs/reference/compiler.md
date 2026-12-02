@@ -40,7 +40,7 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 | `Base.Version` | 版本号唯一真源；产品 CLI / `vuna-compiler` / build meta / VSCode 探测共用 | `vunaVersion` |
 | `Base.Store` | **唯一**缓存载荷落盘层：`vuna-cache-frame 2\|<tag>\|<codec>\|<len>\|<内容地址>\n<payload>` 的编解码（纯）、读侧三层校验（framing → 头内内容地址 → 调用方语义自证）、原子写、去抖写、缓存根探测、对象族读写（`objects/<kind>/`）与 roots 登记 | `storeEncode`、`storeDecode`、`storeReadEff`、`storeReadAsEff`、`storeWriteEff`、`storeWriteIfChangedEff`、`storeObjectWriteEff`、`storeRootAppendEff`、`storeCacheBaseEff` |
 | `Vuna.Compiler.Base.Obs` | 编译器观测插桩层（`obsCheck` / `obsDefCheck` / `obsMarkEff`；直接包隐藏原语，规范见 [observability.md](observability.md)） | `obsCheck`、`obsDefCheck`、`obsMarkEff` |
-| `Base.Intrinsics` | **内建语义唯一真源**：名字/签名形状（`IType`）/arity/归约标签（`IntrinsicOp`）/用户可见性（没有 `Capability` 能力位）；运行时文本不在本模块（`Ir.Runtime` 契约 + `Target.Ocaml.Runtime` 实现）；内置身份按声明 symbol（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`） | `findIntrinsic`、`intrinsicName`、`intrinsicArity` |
+| `Base.Intrinsics` | **内建语义唯一真源**：运行时目标（`IntrinsicTarget`，闭合 `IrRtContractSym` 或 `TargetEffBind`）/签名形状（`IType`）/arity/归约标签（`IntrinsicOp`）/用户可见性（没有 `Capability` 能力位）；运行时文本不在本模块（`Ir.Runtime` 契约 + `Target.Ocaml.Runtime` 实现）；内置身份按声明 symbol（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`） | `findIntrinsic`、`intrinsicTarget`、`intrinsicName`、`intrinsicArity` |
 
 ### Frontend（词法、语法、manifest、包图、规范编码）
 
@@ -148,7 +148,8 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | `Ir.Kinds` | IR 值的**运行时 kind** 单一真源：native 的 GC 槽 kind、wasm 的 local 值类型、`vuna dev ir dump` 的槽分布都读同一份判据 | `irKindOf*` |
 | `Ir.Layout` / `Ir.Alias` / `Ir.Synthetic` | 表示布局、类型别名、合成符号（`@ir@*`）的共享约定 | 见 [ir.md](ir.md) |
 | `Ir.Codec` | 跨进程边界的规范编码（编译器 → 后端插件），`encode` / `decode` 必须往返 | `encodeProgram`、`decodeProgram` |
-| `Ir.Sym` | **运行时符号集**（唯一真源）：`IrRtContractSym`（204）/ `IrRtMachineSym`（10）空构造子枚举 + `IrRtSym`，`deriving (Enumerate)` 生成 `allValues`；名字文本只在 `irRtSymText` | `IrRtSym`、`irRtSymText`、`irRtSymOfText`、`irRtAllSyms` |
+| `Base.RuntimeSym` | **运行时契约符号集**（唯一真源，204 条）：空构造子枚举 + `deriving (Enumerate)`；`Intrinsics` 与 IR 两侧共用（放在最低层避免成环），名字文本只在 `irRtContractSymText` | `IrRtContractSym`、`irRtContractSymText`、`irRtContractAllSyms` |
+| `Ir.Sym` | **IR 运行时符号集**：重导出契约集 + `IrRtMachineSym`（10，IR pass 专用）+ `IrRtSym = RtC / RtM`；名字文本 `irRtSymText` | `IrRtSym`、`irRtSymText`、`irRtSymOfText`、`irRtAllSyms` |
 | `Ir.Runtime` | **IR ↔ 运行时契约**：线程 / 桥接能力子集、按符号的能力查询、`Ir` 项符号遍历；IR 节点里没有目标文本 | `irRtContract`、`irRtSupports`、`irRtBridgesList`、`irSymbolsOfUnit` |
 | `Ir.Validate` | 单元 / 程序级校验：定义名唯一、分组自洽、入口 `main` 存在、符号已声明且 arity 一致、每个 `IrVar` 在作用域内且不引用擦除占位 | `validateUnit`、`validateProgram`、`checkScopedUnit` |
 

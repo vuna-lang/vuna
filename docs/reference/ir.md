@@ -150,17 +150,18 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 
 ## 运行时契约（`Vuna.Ir.Runtime`）
 
-**IR 里没有目标文本**：`IrRt sym` / `IrRtApp sym args` 只引用符号，符号集由 `Vuna.Ir.Sym`
-闭合声明（`IrRtSym = RtC 契约符号 | RtM 机器符号`），名字文本只在 `Ir.Sym` 里出现一次；
-OCaml 表达式在 `Vuna.Target.Ocaml.Runtime`（后端表）。这是「一份 IR 驱动所有
+**IR 里没有目标文本**：`IrRt sym` / `IrRtApp sym args` 只引用符号；契约符号集由
+`Vuna.Compiler.Base.RuntimeSym` 闭合声明（与 `Intrinsics` 同层，供两侧引用），
+`Vuna.Ir.Sym` 加上机器符号组成 `IrRtSym = RtC 契约符号 | RtM 机器符号` 并重导出契约集；
+名字文本只出现一次；OCaml 表达式在 `Vuna.Target.Ocaml.Runtime`（后端表）。这是「一份 IR 驱动所有
 后端，后端之间只差运行时契约」（[architecture-target.md](../architecture-target.md) 不变量 6）
 的可检查形式，也是 wasm / native 后端开工前的唯一前置。
 
-`irRtContract` 的组成（204 条，`Ir.Sym` 的 `IrRtContractSym` 是唯一真源，声明顺序即契约顺序）：
+`irRtContract` 的组成（204 条，`Base.RuntimeSym` 的 `IrRtContractSym` 是唯一真源，声明顺序即契约顺序）：
 
 | 类别 | 条数 | 说明 |
 | --- | --- | --- |
-| 普通内建名 | 165 | 名字 = `Base.Intrinsics.intrinsicName`；`@vuna@prim_eff_bind1` 除外（走 `IrEffBind` 专用节点） |
+| 普通内建名 | 165 | `Intrinsics` 用 `IntrinsicTarget` 直接指向符号（名字 = `intrinsicTargetText`）；`@vuna@prim_eff_bind1` 除外（`TargetEffBind`，走 `IrEffBind` 专用节点） |
 | 线程 / 同步原语 | 19 | `@vuna@prim_eff_{thread,mutex,condvar,atomic}*`；wasm 只实现调度子集的顺序退化 |
 | 桥接内建名 | 14 | 运行时模板引用 canonical List 族的 `dtp_*` helper：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
 | 合成符号 | 6 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`（入口展示 / Nat 后继，不对应内建） |
