@@ -195,10 +195,20 @@ jobs:
             echo "- 汇总 job: \`${core:-（无）}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # 工具链只建一次；`suite` 的 matrix 全部从 Cachix 取（fork PR 没有 secret，
+  # 写不进缓存，matrix 仍按各自的 `prewarm` 兜底）。
+  build:
+    needs: detect
+    if: needs.detect.outputs.suite == 'true'
+    uses: ./.github/workflows/_build.yml
+    secrets: inherit
+    with:
+      push: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+
   # matrix：完整 gate / e2e 的 shard、area 切片、native 窄档各占一个 runner。
   # 每项都是 `check:` 引用，`_check.yml` 用 `run-refs` 直接构建。
   suite:
-    needs: detect
+    needs: [detect, build]
     if: needs.detect.outputs.suite == 'true'
     strategy:
       fail-fast: false
@@ -219,7 +229,7 @@ jobs:
   # `!cancelled()`：needs 失败也照常跑（用 precondition 报结论），但 concurrency
   # 取消这次运行时不留下一个失败 check。
   gates:
-    needs: [detect, suite]
+    needs: [detect, build, suite]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/_check.yml
     secrets: inherit
@@ -229,4 +239,5 @@ jobs:
       use-refs: true
       timeout: 60
       jobs: 2
-      precondition: ${{ (needs.detect.result == 'success' && (needs.suite.result == 'success' || needs.suite.result == 'skipped')) && 'success' || format('detect={0} suite={1}', needs.detect.result, needs.suite.result) }}
+      # build 失败时 suite 会被跳过；不能让汇总把「没跑」当成功，所以 build 也必须成功。
+      precondition: ${{ (needs.detect.result == 'success' && (needs.detect.outputs.suite != 'true' || needs.build.result == 'success') && (needs.suite.result == 'success' || needs.suite.result == 'skipped')) && 'success' || format('detect={0} build={1} suite={2}', needs.detect.result, needs.build.result, needs.suite.result) }}

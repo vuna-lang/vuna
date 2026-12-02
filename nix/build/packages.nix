@@ -897,6 +897,24 @@ let
         bash nix/tools/backend-check.sh --compiler native --scope all --jobs 8
         touch "$out"
       '';
+
+  # CI 前置 build job 的预热集合：同一棵树的工具链只建一次，其余 job 从 Cachix 取。
+  # 只含跨 target / 跨 job 复用的包；native 编译器由定时 / 手动的 `native` job 单独推。
+  prewarm = pkgs.runCommand "vuna-prewarm-${version}" { } ''
+    mkdir -p "$out"
+    ${lib.concatMapStringsSep "\n" (p: ''ln -s ${p} "$out"/${p.name}'') [
+      vuna-seed
+      vuna-compiler-ocaml
+      vuna-cli
+      vuna-toolchain
+      vuna-dev
+      vuna-web-cli
+      vuna-plugin-web
+      vuna-compiler-ocaml-with-native
+      vuna-target-wasm
+      vuna
+    ]}
+  '';
 in
 {
   default = vuna;
@@ -925,6 +943,7 @@ in
     vuna-wasm-browser-smoke
     backend-check
     vuna-native-conformance
+    prewarm
     ci
     ;
 }

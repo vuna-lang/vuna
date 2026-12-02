@@ -1,0 +1,53 @@
+name: build
+
+# 同一棵树的工具链唯一构建者：`.#prewarm` 只在这里建一次并推 Cachix，其余 job
+# 通过 substituter 取。fork PR 拿不到 secret，写入失败之外只会退化成各自预热。
+on:
+  workflow_call:
+    inputs:
+      push:
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - id: setup
+        uses: ./.github/actions/setup-nix
+        with:
+          push: ${{ inputs.push }}
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      # 默认 `--max-jobs 1` 会把 seed / 编译器 / 插件串行编两分钟；这些包彼此独立、
+      # 单包单线程，4 并发摊开建。产物不登记 GC root：由本 commit 的源码决定。
+      - name: 预热工具链
+        run: |
+          t0=$(date +%s%3N)
+          nix build --max-jobs 4 --cores 1 --no-link .#prewarm
+          t1=$(date +%s%3N)
+          echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 只推 `packages.*`：`checks.*` 不进缓存（命中会跳过实跑），`.#ci-deps` 由
+      # GHA store 缓存承担。native 编译器只由定时 / 手动的 `native` job 单独推。
+      - name: Cachix push
+        if: inputs.push
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          set -- .#prewarm
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            set -- "$@" .#vuna-compiler-native
+          fi
+          paths=$(nix build --no-link --print-out-paths "$@")
+          cachix push vuna-lang $paths
