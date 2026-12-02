@@ -1,14 +1,14 @@
--- | corpus 适配层（第一片）：把 legacy `Vuna.Test.Suite.Case` 的发现结果翻译成 `Test.Case`。
+-- | corpus 适配层：把 `Vuna.Test.Suite.Case` 的发现结果翻译成 `Test.Case`。
 --
--- 本片只做元数据映射与 `--list` 渲染；case 体的执行（复用 legacy `Run.runCase`）在下一片接入，
--- 因此 `--engine next` 目前只允许 `--list`，避免空体被误跑成「通过」。
+-- 本模块做元数据映射与 `--list` 渲染；case 体由 `Vuna.Test.Run.nextBody` 复用
+-- `runCaseGo` 的 pipeline，经 `Test.Engine` 执行。
 module Vuna.Dev.Test.Corpus where
 
 import Test.Case as TCase
 import Test.Report as TestReport
 import Vuna.Test.Suite as Suite
 
--- | 一个 legacy case 的元数据投影。
+-- | 一个 suite case 的元数据投影。
 export testCaseOf : Suite.Case -> TCase.Case
 testCaseOf c =
   let
@@ -24,7 +24,7 @@ testCaseOf c =
 export toTestCases : List Suite.Case -> List TCase.Case
 toTestCases = map testCaseOf
 
--- | `--list` 的渲染：id 与 legacy 的 `printList` 逐行一致。
+-- | `--list` 的渲染：id 与 `printList` 逐行一致。
 export renderList : List Suite.Case -> String
 renderList cases = TestReport.renderList (toTestCases cases)
 

@@ -9,7 +9,7 @@
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
 | 通用测试库 | `packages/test/lib/Test/*`（模块 `Test.*`，只依赖 `vuna-base`） | `Case` / `Meta` / `Engine` / `Expect` / `Bundle` / `Host` / `Schedule` / `Report` / `Kit` |
-| 仓库 suite 执行器 | `packages/dev/lib/Vuna/Test/*` + `Vuna.Dev.Test.*` | 发现 suite / corpus / steps，执行 legacy case，适配 `--engine next`，维护构建桶 |
+| 仓库 suite 执行器 | `packages/dev/lib/Vuna/Test/*` + `Vuna.Dev.Test.*` | 发现 suite / corpus / steps，适配成 `Test.Case`，经 `Test.Engine` 执行，维护构建桶 |
 
 `vuna test <pkg>` 的包内单测走另一条入口（`packages/toolchain/lib/Vuna/TestRunner.vuna`），
 它复用 `Test.*` 做 typed wrapper，但普通 `test/*.vuna` 有自己的纯值 / `Eff` 判定。
@@ -18,18 +18,15 @@
 
 | 路径 | 入口 | 并行模型 | 超时 | 报告 |
 | --- | --- | --- | --- | --- |
-| **legacy suite（默认，CI）** | `vuna-dev suite` → `Vuna.Cli.Suite` → `Vuna.Test.Run.runSuite` | 父进程 spawn `--worker i/N` 子进程；非 fail-fast 时动态领号（LPT 耗时队列），fail-fast 退静态 LPT 分片 | 子进程 `timeout -s TERM -k 10`；进程内 probe 跑完后 `timeoutAssert` | legacy `statusLine` / `summarize`；`--json` 单行对象；worker 通过 TSV 回传 |
-| **`--engine next`** | `Run.runNext` | 单进程；`--jobs > 1` 且非 fail-fast 时按 `Test.Schedule` LPT 分桶，桶体 `runTestRow` 收成 `Eff []` 后 `parMapEffWith`；steps 与普通 case 一起分桶，桶内顺序 | `Test.Engine` 协作式预算（跑完后 `applyTimeout`）；case 体内部仍沿用 legacy 子进程超时 | `Test.Report` pretty / JSONL |
+| **suite** | `vuna-dev suite` → `Vuna.Cli.Suite` → `Vuna.Test.Run.runSuite` → `runNext` | 单进程；`--jobs > 1` 且非 fail-fast 时按 `Test.Schedule` LPT 分桶，桶体 `runTestRow` 收成 `Eff []` 后 `parMapEffWith`；steps 与普通 case 一起分桶，桶内顺序 | `Test.Engine` 协作式预算（跑完后 `applyTimeout`）；子进程 case 内部沿用 per-case 子进程超时 | `Test.Report` pretty / JSONL；耗时表 / `--timings` / `jitter` 行 |
 | **typed wrapper** | `vuna test <pkg>` 的 `test/Typed/*.vuna` | 生成 wrapper 调 `Test.Engine.runProjectMixed`；纯 `InProc` 组可并行、其余顺序。**wrapper 当前用 `defaultOpts`（jobs=1），实际不并行** | `Test.Engine` 协作式预算 | 失败打印 pretty 报告并 `exit 1` |
 | **包内单测** | `vuna test <pkg>` 的顶层 `test/*.vuna` | `--jobs N`：每个测试文件一个子进程；默认 1 = 串行 | `VUNA_TEST_TIMEOUT`（默认 120s）；纯值测试靠核心求值 fuel | `ok` / `FAIL` + `N passed, M failed` |
 
 要点：
 
-- legacy 是默认引擎（`Vuna.Cli.Suite.suiteEngineOf` 缺省 `legacy`）；`--engine next` 是把
-  legacy `Case` 包成 `Test.Case` 的**适配器**，case 体仍调用 legacy `runCase`，报告与计数
-  交给 `Test.Engine`。`--engine next` 不支持 `--worker` 模式。
-- CI 的 suite 门禁当前走 legacy（worker 进程隔离）：同一进程多桶并发写模块状态会撞
-  `writeFileAtomic` 的临时文件（gh#499）。`--engine next` 保留为本地/对照入口。
+- suite 只有一个执行器：`Vuna.Dev.Test.Corpus` 把 suite `Case` 包成 `Test.Case`，case 体仍
+  调用 `runCaseGo` 的 pipeline，`nextAction` 把逐条 `Assertion` 映射成 `Test.Expect`，报告与
+  计数交给 `Test.Engine` / `Test.Report`。
 - 没有持久化的 verdict 缓存：golden / error / steps 每次都真正执行；内存里的
   `CaseResult` / `Summary` 只服务本次报告。可复用的只有输入寻址的模块状态（对象库）。
 
@@ -47,17 +44,17 @@
 `Meta` 默认 `Meta [] "fast" "pure" InProc Shared 0`：
 
 - `lane : InProc | Process`：当前只有 `runProjectMixed` 的 `matrix == "pure" && lane == InProc`
-  会进入并行组；`Process` 没有独立的硬超时 / 崩溃隔离执行器，legacy 的子进程行为由
+  会进入并行组；`Process` 没有独立的硬超时 / 崩溃隔离执行器，case pipeline 的子进程行为由
   `CaseKind` 决定，不看 lane。
-- `isolation : Shared | Private`：**当前只是元数据**，没有执行器读取；真正的隔离由 legacy
+- `isolation : Shared | Private`：**当前只是元数据**，没有执行器读取；真正的隔离由 case pipeline
   的 `store-isolated` steps 或显式私有目录完成。
 - `tier` / `matrix` 是自由字符串；`area` 只以 `area:<名>` tag 存在。
 
 选择与调度（`Test.Engine`）：
 
 - 过滤顺序：id → tag → tier → matrix → 子串（id 或任一 tag 含子串）。
-- `Test.Engine.shard` 只是**下标取模**；legacy `Run.applyShard` 才是按耗时均衡分片。
-- `planJobs` 的 LPT 权重固定为 1，不接耗时表；耗时表只在 `Vuna.Test.Run` 的 legacy LPT 里用。
+- `Test.Engine.shard` 只是**下标取模**；`Run.applyShard` 才是按耗时均衡分片。
+- `planJobs` 的 LPT 权重固定为 1，不接耗时表；耗时表只在 `Vuna.Test.Run` 的 LPT 里用。
 
 ## 4. Frontend 与 CaseKind
 
@@ -90,13 +87,13 @@
 
 ## 5. 断言与报告
 
-当前有**三套**断言结构，统一只发生在 `--engine next` 适配层：
+当前有**三套**断言结构，`nextAction` 把 pipeline 的 `Assertion` 映射成 `Test.Expect`：
 
 | 结构 | 位置 | 用途 |
 | --- | --- | --- |
-| `Test.Expect` / `Test.Bundle` | `packages/test/lib` | typed / next；soft 断言 + 结构化事件 |
-| `Vuna.Test.Expect`（`ExpectDiff`） | `packages/dev/lib` | legacy 诊断投影：`severity|code|file|line|col` 多重集 |
-| `Vuna.Test.Run.Assertion` | `packages/dev/lib` | legacy suite 内部断言（exit / contains / eq / absent / timeout） |
+| `Test.Expect` / `Test.Bundle` | `packages/test/lib` | typed / suite；soft 断言 + 结构化事件 |
+| `Vuna.Test.Expect`（`ExpectDiff`） | `packages/dev/lib` | 诊断投影：`severity|code|file|line|col` 多重集 |
+| `Vuna.Test.Run.Assertion` | `packages/dev/lib` | case pipeline 内部断言（exit / contains / eq / absent / timeout） |
 
 - `Test.Env.check` 是 soft：追加断言并继续；`hardFail` / `skipCase` / `exitCase` 中止当前
   case。`Test.Engine` 在 case 跑完后统一判 `Passed/Failed/Skipped` 并应用超时预算。
@@ -108,12 +105,11 @@
 - 诊断比较只比键：severity / code / file / line / col，排序后按多重集比；消息文案由
   `checks/lib/diag-*.sh` 守。路径归一化为 `<ROOT>` / `<BASE>` / `<TMP>`，地址与时长分别
   归一化为 `<ADDR>` / `<DUR>`。
-- 报告：typed / next 用 `Test.Report`（pretty / JSONL / JUnit / list）；legacy 用
-  `statusLine` / `summarize`，另有 `blessed` / `allow` / `cached` 等状态字符串。
-- 重复运行：legacy `CaseResult` 带 `resRuns` / `resMinMs` / `resMaxMs` / `resFlips`，
-  `--repeat` 聚合后 `statusLine` 显示 `(Nx min-maxms)`、`finishResults` 打印 `jitter:`
-  行；next 适配层把同一信息写进 `jitter` 事件。worker TSV 额外序列化这四列（旧 6 列
-  文件按 `runs=1` 读回）。
+- 报告：统一走 `Test.Report`（pretty / JSONL / JUnit / list）；`Vuna.Test.Run` 在结果上
+  再做耗时表 / `--timings` / `jitter` / 汇总，`blessed` / `allow` 等状态仍由 pipeline 产生。
+- 重复运行：结果聚合带 `resRuns` / `resMinMs` / `resMaxMs` / `resFlips`；`--repeat`
+  聚合后状态行显示 `(Nx min-maxms)`、`finishResults` 打印 `jitter:` 行；pipeline 同时把
+  同一信息写进 bundle 的 `jitter` 事件。
 
 ## 6. 宿主、mock 与进程内 action
 
@@ -123,26 +119,25 @@
   `procOutDir/stdout|stderr` 再读回，退出码 124/137 记超时。
 - `runHostMock` 在 `MutRef HostMock` 上解释并记录调用；`runHostPure` 只允许固定时钟，
   其它宿主操作直接失败；`runHostClock` 只允许时钟。
-- `TestActionOp` / `runScoped`：在引擎 handler 之外运行一段已检查子计算；legacy 适配层用
-  它把 `runCase` 包成 `Test.Case`。`CompilerKit`（compiler 包内）在 typed case 里提供
+- `TestActionOp` / `runScoped`：在引擎 handler 之外运行一段已检查子计算；suite 适配层用
+  它把 `runCaseGo` 包成 `Test.Case`。`CompilerKit`（compiler 包内）在 typed case 里提供
   `withPkg` / `evalExpr` / `checkSource` / `compileSource`。
 
 ## 7. 调度、状态与构建桶
 
-legacy 调度：
+suite 调度：
 
-- 非 fail-fast：worker 从 LPT 耗时队列**动态领号**（`resultsDir/claim-<pos>` 原子目录），
-  长 case（≥3s）另抢 `heavy-<i>` token，最多 `max(1, workers/4)` 个并发；抢不到轮询 30s
-  后降级为不持 token。
-- fail-fast：静态 LPT 分桶，失败后为剩余 case 写 skip。
-- `--shard i/N` 在 worker 之前按耗时均衡分桶；`--all` 时桶下标按 suite 序号轮转，避免各
+- `--jobs > 1` 且非 `--fail-fast`：按 `Test.Schedule` 的 LPT 把 case 分到 N 个桶，桶体在
+  `parMapEffWith` 里顺序执行；结果按全局下标稳定合并。
+- `--fail-fast`：单桶顺序执行，失败后不再启动后续 case。
+- `--shard i/N` 在分桶之前按耗时均衡分桶；`--all` 时桶下标按 suite 序号轮转，避免各
   suite 的重 case 撞在同一片。
 - 耗时表：`test/suite/costs.baseline` + 本机 `.local/test-suite/costs.tsv`（同 id 覆盖、
   按 discovery 剪枝）；`--shard` 运行不写回。
 
 构建桶与构建组：
 
-- 构建桶为 `--cache-dir/build/<编译器身份>-<base 哈希>/set-<模块集 key>`，跨 worker / 跨
+- 构建桶为 `--cache-dir/build/<编译器身份>-<base 哈希>/set-<模块集 key>`，跨桶 / 跨
   run 共享；同一桶的 `sync + build.sh` 由 `.lock` 串行化（60s 超时降级）。
 - steps 的 `build-group: <name>` 在 `<buildDir>/groups/<name>` 只执行一次，`.complete` /
   `.spec` 标记；`use-build` 注入 `VUNA_BUILD_<NAME>`。同名不同 spec 直接失败。
@@ -150,9 +145,8 @@ legacy 调度：
 
 状态：
 
-- legacy 不设置默认 `VUNA_PKG_STATE`：未设置时各包写自己的 `.vuna`；`vuna-run-tests` 默认
+- suite 未设置 `VUNA_PKG_STATE` 时用 `${envTmp}/store`；`vuna-run-tests` 默认
   `$HOME/.vuna/test-state`，CI 用 `mktemp` 私有根。
-- `--engine next` 未设置 `VUNA_PKG_STATE` 时用 `${envTmp}/store`。
 - 父进程只预热一次 `vuna check <base>`（e2e 由 check 脚本额外预热 base + compiler）；没有
   runner 内的 `check .`，44g 自己跑。
 - 除 `store-isolated` 外，case 共享父进程状态；`--cache-dir` 只决定构建桶与测试临时根。
@@ -175,7 +169,7 @@ legacy 调度：
 
 - `checks/registry.toml` 是 check 的唯一登记；`vuna-dev checks run` 直接跑脚本，
   `nix run .#ci -- <group>` 构建 Nix 派生，两者共享同一份 registry/groups。
-- gate 4 片、e2e 8 片；每片是完整 case 集合的一部分（不采样），片内 legacy worker 并行。
+- gate 4 片、e2e 8 片；每片是完整 case 集合的一部分（不采样），片内按 `--jobs` 桶并行。
 - area 切片 + smoke 在 PR 上按标签选择；smoke 是 e2e 子集，完整 e2e 在计划里时去重。
 - `vuna-test-ledger` 校验覆盖率账本、`min_cases` / area 计数 / docs inventory 生成物和
   smoke 账本；`check-ledger.tsv` 给每个 check 唯一覆盖理由。
@@ -186,12 +180,11 @@ legacy 调度：
 - `Test.Fixture`（setup/teardown）有类型定义，但没有执行者；不要把它当可用 API。
 - `Test.Bundle` 的 stdout / stderr / artifacts / trace 字段还没有写入者；报告主要读
   expectations 与 events。
-- `Test.Case.metaIsolation` 没有执行语义；隔离由 legacy 的显式路径实现。
+- `Test.Case.metaIsolation` 没有执行语义；隔离由 case pipeline 的显式路径实现。
 - `Lane = Process` 在 `Test.Engine` 里没有独立硬超时 / 崩溃隔离；它只影响纯并行分组。
 - typed wrapper 当前 jobs=1，`runProjectMixed` 的纯并行路径尚未在 `vuna test` 打开。
-- `Test.Property` 只采样一个值，没有 shrinking / 多轮；`forAll` 也只检查第一个样本。
-- gh#499：`--engine next` 的进程内多桶并发写模块状态会撞 `writeFileAtomic`；suite 门禁
-  暂走 legacy。
+- `Test.Property` 支持多轮采样与 shrinking；`forAll` / `forAllE` / `forAllEff` 见
+  [testing.md](testing.md)。
 
 ## 相关阅读
 

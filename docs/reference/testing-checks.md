@@ -47,10 +47,8 @@ CI 的 `ci.yml` 把 gate 拆成 4 个、e2e 拆成 8 个 matrix job：每个 sha
 case；每片带 `VUNA_TEST_MIN_CASES` 下限（gate 150、e2e 6）挡住分片过滤后骤降。包内单测
 独立成 `units` job，不随 shard 重复。
 
-gate / e2e 分片、area 切片与 smoke 都走 legacy 引擎（worker 子进程）：`--engine next` 的
-进程内并行桶在冷包状态下会让多个线程并发写同一 `writeFileAtomic` 临时文件而互撞
-（gh#499），修复前门禁只用进程隔离的 worker。`vuna-tests-wasm` / `vuna-tests-native` 同样是
-legacy，跨后端矩阵的引擎切换单独验证。
+gate / e2e 分片、area 切片与 smoke 都走同一个 suite 执行器（`Test.Engine` 进程内 LPT
+分桶）；`vuna-tests-wasm` / `vuna-tests-native` 只是加 `--backend` 过滤，不再有引擎切换。
 
 e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState` 把 `vuna-lib-compiler`
 的包状态（base / compiler-base / ir / target-ocaml 的接口闭包）拷进本片的私有

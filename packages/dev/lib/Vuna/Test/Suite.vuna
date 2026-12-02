@@ -41,12 +41,8 @@ export record SuiteOpts(..) where
   suiteFilter : List String
   -- | `--timeout` 的解析值（0 = 未给出）；> 0 时作为每个 case 预算的上限（`min` flag 与 family 的 `timeout`）。
   suiteTimeout : Int
-  -- | `Just (i, n)` 是父进程 spawn 出来的 worker 模式：默认只跑 index mod n == i 的 case；LPT 分桶模式下只跑自己那一桶。
-  suiteWorker : Maybe (Int, Int)
   -- | `Just (i, n)`：把选中的 case 按耗时均衡切成 `n` 份，只跑第 `i` 份（CI 分片；每份仍跑一次完整 case 集合的一部分）。
   suiteShard : Maybe (Int, Int)
-  -- | 结果落盘目录（`--results-dir`）。
-  suiteResultsDir : Maybe String
   -- | `--quiet`：抑制逐条结果行。
   suiteQuiet : Bool
   -- | `--last-failed`：只跑上次失败的 case。
@@ -77,8 +73,6 @@ export record SuiteOpts(..) where
   suiteAreas : List String
   -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
   suiteInventory : Bool
-  -- | 执行引擎：`legacy`（缺省）或 `next`（`Test.Engine`）。
-  suiteEngine : String
   -- | 每个 case 的重复次数（`--repeat`；缺省 1）。
   suiteRepeat : Int
   -- | 重复运行的种子（`--seed`；缺省 0）。

@@ -49,15 +49,11 @@ suiteAll parsed =
   if flagSet parsed "audit-ledger" then
     auditLedger
   else
-    case suiteWorkerOf parsed of
-      ErrC e => toolError (diagText e)
-      OkC (Just _) => toolError "--worker 不能与 --all 同用"
-      OkC Nothing =>
-        do
-          loaded <- parseSuiteFile "test/suite.toml"
-          case loaded of
-            ErrC e => toolError (diagText e)
-            OkC driver => runSuites parsed driver.suiteSuites
+    do
+      loaded <- parseSuiteFile "test/suite.toml"
+      case loaded of
+        ErrC e => toolError (diagText e)
+        OkC driver => runSuites parsed driver.suiteSuites
 
 -- | `--audit-ledger`：校验 `test/coverage.toml` 覆盖全部 discovery case，且耗时基线
 -- 没有已删除的 case。只做 discovery，不编译也不执行。
@@ -138,7 +134,7 @@ shiftShard k (i, n) =
     s = i + k
   in (s - s / n * n, n)
 
--- | 内部：校验 `--jobs` / `--timeout` / `--worker` / `--shard`，再解析 suite 文件并运行。
+-- | 内部：校验 `--jobs` / `--timeout` / `--shard`，再解析 suite 文件并运行。
 suiteRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> String -> Eff r Int
 suiteRun parsed suitePath = suiteRunShifted parsed suitePath 0
 
@@ -151,32 +147,26 @@ suiteRunShifted parsed suitePath k =
       case suiteTimeoutOf parsed of
         ErrC e => toolError (diagText e)
         OkC timeout =>
-          case suiteWorkerOf parsed of
+          case suiteShardOf parsed of
             ErrC e => toolError (diagText e)
-            OkC worker =>
-              case suiteShardOf parsed of
+            OkC rawShard =>
+              case suiteRepeatOf parsed of
                 ErrC e => toolError (diagText e)
-                OkC rawShard =>
-                  case suiteEngineOf parsed of
+                OkC repeat =>
+                  case suiteSeedOf parsed of
                     ErrC e => toolError (diagText e)
-                    OkC engine =>
-                      case suiteRepeatOf parsed of
-                        ErrC e => toolError (diagText e)
-                        OkC repeat =>
-                          case suiteSeedOf parsed of
-                            ErrC e => toolError (diagText e)
-                            OkC seed =>
-                              let
-                                shard = fmap (shiftShard k) rawShard
-                              in do
-                                loaded <- parseSuiteFile suitePath
-                                case loaded of
-                                  ErrC e => toolError (diagText e)
-                                  OkC suite => runSuite (suiteOptsOf parsed jobs timeout worker shard suitePath engine repeat seed) suite
+                    OkC seed =>
+                      let
+                        shard = fmap (shiftShard k) rawShard
+                      in do
+                        loaded <- parseSuiteFile suitePath
+                        case loaded of
+                          ErrC e => toolError (diagText e)
+                          OkC suite => runSuite (suiteOptsOf parsed jobs timeout shard suitePath repeat seed) suite
 
 -- | 内部：把解析结果摊平成 suite 运行选项。
-suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (Int, Int) -> String -> String -> Int -> Int -> SuiteOpts
-suiteOptsOf parsed jobs timeout worker shard suitePath engine repeat seed =
+suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> String -> Int -> Int -> SuiteOpts
+suiteOptsOf parsed jobs timeout shard suitePath repeat seed =
   SuiteOpts
     suitePath
     jobs
@@ -187,9 +177,7 @@ suiteOptsOf parsed jobs timeout worker shard suitePath engine repeat seed =
     (flagValues parsed "only")
     (flagValues parsed "filter")
     timeout
-    worker
     shard
-    (flagValue parsed "results-dir")
     (flagSet parsed "quiet")
     (flagSet parsed "last-failed")
     (flagSet parsed "bless")
@@ -205,18 +193,8 @@ suiteOptsOf parsed jobs timeout worker shard suitePath engine repeat seed =
     (flagValues parsed "backend")
     (flagValues parsed "area")
     (flagSet parsed "inventory")
-    engine
     repeat
     seed
-
--- | 内部：`--engine legacy|next`（缺省 legacy）。
-suiteEngineOf : Parsed -> Check String
-suiteEngineOf parsed =
-  case flagValue parsed "engine" of
-    Nothing => OkC "legacy"
-    Just "legacy" => OkC "legacy"
-    Just "next" => OkC "next"
-    Just text => err "--engine requires `legacy` or `next`, got `${text}`"
 
 -- | 内部：`--repeat N`（缺省 1）：每个 case 重复 N 次，报告抖动。
 suiteRepeatOf : Parsed -> Check Int
@@ -260,13 +238,6 @@ suiteTimeoutOf parsed =
         Nothing => err "--timeout requires a positive integer (seconds), got `${text}`"
         Just n => OkC n
 
--- | 内部：`--worker i/N`（`i` 从 0 开始且必须小于 `N`）。
-suiteWorkerOf : Parsed -> Check (Maybe (Int, Int))
-suiteWorkerOf parsed =
-  case flagValue parsed "worker" of
-    Nothing => OkC Nothing
-    Just text => parseShardText "--worker" text
-
 -- | 内部：`--shard i/N`（`i` 从 0 开始且必须小于 `N`）。
 suiteShardOf : Parsed -> Check (Maybe (Int, Int))
 suiteShardOf parsed =
@@ -274,7 +245,7 @@ suiteShardOf parsed =
     Nothing => OkC Nothing
     Just text => parseShardText "--shard" text
 
--- | 内部：`i/N` 的共用解析（`--worker` 与 `--shard` 同格式）。
+-- | 内部：`--shard i/N` 的解析。
 parseShardText : String -> String -> Check (Maybe (Int, Int))
 parseShardText flagName text =
   case split "/" text of

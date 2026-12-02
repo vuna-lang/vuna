@@ -69,16 +69,11 @@ repo 自测由 `vuna-dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
 - `<test 根>/steps/*.steps`（当前 `packages/*/test/steps`）：声明式步进用例（一套行式 DSL，见下）；
 - 执行器在 `packages/dev/lib/Vuna/Test/{Suite,Run}.vuna`（插件 `vuna-dev`）；`vuna test` 的单元测试
   入口仍由工具链的 `Vuna.Cli.testArgs` 分派；corpus 的 `Test.Case` 适配在
-  `Vuna.Dev.Test.Corpus`（`--engine next` 用 `Test.Case` 承载同一份 corpus：case 体复用 legacy
-  `runCase` 的逐条断言映射成 `Test.Expect`，报告走 `Test.Engine`（checks 计数与 legacy 一致）；
-  进程 shard 的 `--worker` 模式暂不支持）。`--engine next` 在 `--jobs > 1` 且非
+  `Vuna.Dev.Test.Corpus`：case 体复用 `runCaseGo` 的 pipeline，逐条断言映射成
+  `Test.Expect`，报告统一走 `Test.Engine` / `Test.Report`。`--jobs > 1` 且非
   `--fail-fast` 时把 case 按 LPT + `parMapEffWith` 分桶：每桶独立 `Env`（TMPDIR / 精化
   `Session`；构建桶共享 run 级目录），桶体由 `Base.Effect.RowRun.runTestRow` 收成 `Eff []`；
-  steps 也按耗时进桶（桶内顺序、桶间并行），结果按全局下标合并。`--jobs 1` 是 k=1 逃生口；
-  本机 `compiler/dt`（109 cases）从 51s 降到 ~7s（8 桶，结果逐 case 一致）。冷包状态下
-  `--jobs > 1` 会让多个桶并发写同一模块状态，撞 `writeFileAtomic` 的 pid 级临时文件（gh#499）；
-  修复前 CI 的 suite 门禁走 legacy（`checks/vuna-tests.sh` 不传 `--engine`），next 保留为
-  本地 / 对照入口。
+  steps 也按耗时进桶（桶内顺序、桶间并行），结果按全局下标合并。`--jobs 1` 是 k=1 逃生口。
 - 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect / Fixture /
   Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
   `Test.Engine` 是唯一解释器：`TestEnv` handler 负责环境快照 + bundle 累加与宿主请求转发，
@@ -175,8 +170,6 @@ property 用例属于 typed / 包内单测，用 `vuna test <pkg>` 跑；不进 
 ```console
 vuna-dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
 vuna-dev suite --all --list               # 列出所有 case（id 带 owner 前缀）
-vuna-dev suite --all --list --engine next # 用 Test.Case 模型渲染同一批 id
-vuna-dev suite --only compiler/dt/01_id --engine next # 新引擎执行（case 体复用 legacy pipeline）
 vuna-dev suite packages/compiler/test/suite.toml --only dt   # 只跑一个 suite 的 owner/family/id 子串
 vuna-dev suite --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
 vuna-dev suite --all --tier fast          # 只跑 fast 层（golden/error/lint/fix）
@@ -224,7 +217,7 @@ case id = `<owner>/<family>/<相对路径>`；`--only dt` / `--only compiler/` �
 fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[family] dir`）。
 `--jobs N` 显式；未给出时用 `[suite].jobs`，再回落探测到的全部可用核（`VUNA_TEST_JOBS`
 可覆盖）；`--jobs auto` 强制自动探测。
-每个子进程仍有独立 `TMPDIR`；但 `VUNA_PKG_STATE` 由父进程解析一次、所有 worker/case 共享
+每个子进程仍有独立 `TMPDIR`；但 `VUNA_PKG_STATE` 由父进程解析一次、所有桶/case 共享
 （对象库是输入寻址的，见「共享对象库」）。
 
 ### 当前 inventory（生成）
@@ -399,9 +392,9 @@ end:
 
 ### 执行模型
 
-- 父进程发现 case 后按 `--jobs`（未给出时用 `[suite].jobs`，再回落自动探测）spawn N 个自身（隐藏 `--worker i/N`）。
-  非 fail-fast 时 worker 在按耗时排序的队列上**动态领号**（`claim-<pos>` 原子占位，先跑重的），
-  每个 case 写一份 TSV 结果到共享临时目录，父进程按序读回；`--fail-fast` 才退回静态 LPT 分片。
+- 发现 case 后按 `--jobs`（未给出时用 `[suite].jobs`，再回落自动探测）建 N 个桶：
+  按 `Test.Schedule` 的 LPT 把 case 分到桶里，桶体在 `parMapEffWith` 里顺序执行；
+  `--fail-fast` 时单桶顺序跑，失败后不再启动后续 case。结果按全局下标合并。
 - 每个 case 有独立临时目录与 per-case 超时（默认 300s；family `timeout` 声明更紧的预算，
   `--timeout` 只能再压低、不能放宽）。子进程输出经固定 shell helper 捕获（`timeout -s TERM -k 10 ... >out 2>err`，
   可选合并），不新增编译器原语；超时按 `timeout` 建的进程组收尾，steps 经 `sh -c` 起的
@@ -409,7 +402,7 @@ end:
 - SIGKILL runner 时收不到信号：每次 run 在临时根写 `runner.pid`，下次启动先清扫这些根
   （标记进程已死 ⇒ 按 `TMPDIR` 收掉残留进程再删目录；并发 run 的标记仍存活则跳过）。
   只在有 `/proc` 的平台生效。
-- family 与 `*.steps` case 都进 worker 并行；worker 走同一套动态领号（fail-fast 时静态分片）。每个
+- family 与 `*.steps` case 都进桶并行；桶内按 LPT 顺序执行。每个
   steps case 有独立的 `TMPDIR` / `VUNA_REPL_HISTORY`；对象库默认与 suite 共用，
   文件里出现 `store-isolated` 子串的 case 用 `${caseTmp}/state`（断言缓存布局/GC/
   冷命中的用例；需要独占仓库路径的用例在步骤里把夹具复制到 `$TMPDIR`）。
@@ -418,16 +411,16 @@ end:
   `vuna-repl-server.XXXXXX/repl.sock` 会越界 ⇒ `bind` 失败、server 不打就绪行、等待方空转到
   10s 超时（症状是「随机失败且耗时恒为 ~11s」）。`corpus/repl-server/smoke.sh` 因此把工作
   目录放在尽量短的路径上（`vrs.XXXXXX`，过长时退到 `/tmp`）。新写 socket 用例照此办理。
-- `--fail-fast`：worker 内部失败后不启动新 case。
-- `--shard i/N`：在 worker 分片之前先按耗时把选中的 case 均分成 N 桶（每份 suite 独立
-  分桶，`--all` 逐份调用），只跑第 i 桶。每桶内的 case 仍按 `--worker` 并行；union 覆盖
+- `--fail-fast`：桶内失败后不启动新 case。
+- `--shard i/N`：在 `--jobs` 分桶之前先按耗时把选中的 case 均分成 N 桶（每份 suite 独立
+  分桶，`--all` 逐份调用），只跑第 i 桶。每桶内的 case 仍按 `--jobs` 并行；union 覆盖
   全部 case（分桶数量对不上时注入 `audit/shard` 失败 case）。CI 用它把一个 derivation
   拆成多个并行 job（见 [testing-checks.md](testing-checks.md)）。
-- 单次 `build.sh` 的并行度由 `VUNA_BUILD_JOBS` 控制（测试环境默认 1）：worker 已经按
+- 单次 `build.sh` 的并行度由 `VUNA_BUILD_JOBS` 控制（测试环境默认 1）：桶已经按
   `--jobs` 并行，单个 case 再按 `NIX_BUILD_CORES` 展开会把核数乘进每一路，造成超订。
-- 失败行带 case id；断言失败给步骤名 / expected / actual 片段。父进程汇总也列出失败
-  case id（`N checks, M failed case(s): <id>, ...`）；worker 没写出结果文件时汇总报
-  `<id> (no result)`（崩溃 / OOM / 被杀），并还原真实 case 名而不是 `unknown-<index>`。
+- 失败行带 case id；断言失败给步骤名 / expected / actual 片段。汇总也列出失败
+  case id（`N checks, M failed case(s): <id>, ...`）；桶内异常记成 `row-error`
+  （崩溃 / OOM / 被杀），不会静默少跑。
   `run:` 步的退出码/超时失败额外附**该步命令**与**捕获输出尾部**（脚本自己打印的
   `FAIL: ...` 就在里面），否则只能看到 `exit: exit 1`。
 - 本地结果判定：没有。每次 suite 都真正执行 golden / error / steps，结果不落对象库，
@@ -437,7 +430,7 @@ end:
 
 - 默认根：**测试专用** `~/.vuna/test-state`（`nix run .#vuna-run-tests` 导出；
   `VUNA_PKG_STATE` 可覆盖）。子进程的 `TMPDIR` 仍按 worker/case 隔离，但对象库共用。
-- 父进程只预热一次 `vuna check packages/base`（需要时 `check .`），worker 不各自 warmIfaces。
+- 父进程只预热一次 `vuna check packages/base`（需要时 `check .`），桶不各自 warmIfaces。
 - 模块状态（`$VUNA_PKG_STATE/modules` 或各包 `.vuna/modules`）是固定路径 + 帧头输入摘要 + 原子写：
   同一输入命中同一文件；不同输入覆盖同一路径，读侧按帧头拒绝。
 - 包对象的写入（原子写）与布局见 [cache.md](cache.md) / [package-store.md](package-store.md)；
@@ -521,7 +514,7 @@ vuna-dev suite --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖
 
 - 任一失败即整条失败；耗时取最慢一次；`jitter:` 行给出
   `runs / min / max / spread / flips`，状态行显示 `(Nx min-maxms)`；
-- `--json` 的每个 case 增加 `runs / minMs / maxMs / flips`；next 引擎把同一信息写进
+- `--json` 的每个 case 增加 `runs / minMs / maxMs / flips`；pipeline 把同一信息写进
   bundle 的 `jitter` 事件；
 - 重复第 i 次用 `seed + i*7919`；`--seed` 同时以 `VUNA_TEST_SEED` 注入子进程与 `cli:`
   覆盖表（需要随机种子的用例读它；typed property 自身仍可用 `propertySeed`）；
@@ -608,7 +601,7 @@ warmup 子进程写的是同一份目录——`nix/build/run-tests.nix` 与
 
 golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key>`），桶放在
 `--cache-dir`（默认 `.local/test-cache`）下的
-`build/<编译器身份>-<base 哈希>/`（**run 级共享**：同 run 的 worker 与后续 run 共用）：
+`build/<编译器身份>-<base 哈希>/`（**run 级共享**：同 run 的桶与后续 run 共用）：
 
 - 同 run 内：staging 里只有本次生成的 `.ml`/`.mli`（按模块路径放在子目录）；桶名按递归
   模块集计算，桶里保留上回的 `.cmx`/`.o`/`.stamp`；
@@ -617,14 +610,14 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
   `Vuna_runtime` 与 base 各单元的 `.cmx` 因此能跨夹具复用；每个 case 只重编
   `Vuna_deflocs` + 入口单元（入口依赖的实现变了会连带重编入口，按 `.cmx` 判）；
 - 桶名含编译器身份与 base 哈希，编译器/base 变了自动换桶（不会读到陈旧产物）；
-- 并发：同一桶的 sync + `build.sh` 由桶内 `.lock` 串行化（跨 worker / 跨 run 都安全）；
+- 并发：同一桶的 sync + `build.sh` 由桶内 `.lock` 串行化（跨桶 / 跨 run 都安全）；
   抢锁最多等 60s，超时后降级为不持锁运行，避免崩溃留下的锁永久阻塞。并发跑多个 suite
   时仍建议给其中一个传 `--cache-dir` 隔离，减少锁等待。
 - golden 与 runtime case 都把 `build.sh` 跑在桶目录里（staging 只提供生成物），
   单次 `build.sh` 的并行度固定为 `VUNA_BUILD_JOBS`（测试环境默认 1）。
 
 实测（本机 12 核、每次 run 新建 `--cache-dir`）：`packages/base` fast 44 case 从
-`--jobs 1` 30s 降到 `--jobs 4` 9s，44 个 case 的 id/status/checks 一致；4 个 worker 共用
+`--jobs 1` 30s 降到 `--jobs 4` 9s，44 个 case 的 id/status/checks 一致；4 个桶共用
 同一个顶层构建目录（不再出现 `w0..w3` 四份 base 产物）。
 `--cache-dir` 只放构建桶与测试临时根（对象库另在 `VUNA_PKG_STATE`，
 [test-architecture.md](test-architecture.md)）。
