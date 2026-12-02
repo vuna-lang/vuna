@@ -183,7 +183,7 @@ CI 的 PR 增量档（`checks.vuna-native-conformance-pr`）设 `all`：在编�
 - **能力面**：FFI / extern、stdin 的 `readLine` / `readBytes`、net 不在支持面；native 目标
   没有 entry 能力检查（gh#132）。
 - **优化边界**：带捕获的高阶参数、部分应用 shim、逐点 `alloc` 调用仍按慢路径走（gh#92）；
-  死槽清零给 `self` 产物带来约 1.5 MB 的文本体积成本（gh#90）。
+  死槽清零给 `self` 产物带来约 1.5 MB 的文本体积成本，是已接受的取舍（DEC-deadslot）。
 - **oracle**：OCaml 后端退役后没有独立的语义 oracle，跨后端差分要靠 suite + wasm 交叉（gh#145）。
 
 ## 8. 相关页
