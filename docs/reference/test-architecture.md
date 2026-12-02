@@ -159,29 +159,14 @@ suite），长 case 的根因是冷编译而不是断言数量，所以拆 case 
 
 ## 6. CI
 
-- 每个 check 用私有包状态（`mktemp -d` 的 `VUNA_PKG_STATE`），父进程预热一次、worker/case 共享；
-  Nix store cache 只负责第三方工具闭包。
-- store cache 只存「跨 commit 稳定」的第三方工具闭包（`.#ci-deps`，实测 1.3G nar / 149
-  路径），不存本 commit 的 `vuna` 产物：Nix 是内容寻址的，改一行源码就换一批 store
-  path，上一代产物对下一个 commit 全是垃圾，却要为它们付整份解压（实测 1.4G 存档里
-  `tar -x` 占 62s，能复用的只有 ~0.9G 依赖）。
-- 缓存键取「决定依赖闭包的文件」（`flake.lock` + `nix/build/common.nix` +
-  `nix/build/ci-deps.nix`）而不是 `github.sha`：内容不变就必定命中 primary-key，save 按
-  `hit-primary-key == 'true'` 自动跳过，缓存不再被每次 main push 重写；`flake.lock` 换代
-  才重新写一代（`purge-created: 0` 顺手清掉旧的一代）。
-- 每个事件只有一个写入者：main push 由 `pr` job 写，定时 / 手动由 `deep` 写；分片、
-  `units`、`gates` 一律只读。同一个键被两个 job 同时 save 会互相覆盖。
-- `gc-max-store-size` 是**目标大小**（action 内部换算成 `nix store gc --max <当前值-目标>`
-  再执行；Nix 的 `--max` 语义是「最多释放多少字节」）。目标取依赖闭包大小 + 余量
-  （`1500M`），并且 save 前只登记 `.#ci-deps` 一个 GC root ⇒ 本 commit 的工具链与 check
-  输出被当垃圾收走，存档收敛到依赖闭包（store 3.5G → ~1.4G），restore 从一分钟降到
-  二十秒级。
-  这个值必须是「整数 + 单位」：`1.5G` 这类小数不被 action 解析，等价于没设上限（日志
-  `Not collecting garbage because none of "gc-max-store-size" ... are specified`）。
+- 每个 check 用私有包状态（`mktemp -d` 的 `VUNA_PKG_STATE`），父进程预热一次、worker/case 共享。
+- 第三方工具闭包直接来自 `cache.nixos.org`，不另设 GHA store 缓存；实测冷取与恢复 GHA 存档
+  耗时相当，恢复还要多付解压与 store 注册，净亏约 7–10s/job。本仓工具链产物由 `build` job
+  推 Cachix（`.#prewarm`），其余 job 从 substituter 取。
 - 工具链在 check 之前用 `--max-jobs 4 --cores 1` 预热：这些包彼此独立、单包单线程，
   默认 `--max-jobs 1` 会串行编两分钟（串行链 = seed 15s → compiler 30s → toolchain 34s
-  → dev 28s）。预热产物**不登记 root**：它们由本 commit 的源码决定，下一个 commit 用不上。
-- gate 拆 4 个、e2e 拆 8 个 matrix shard（`--shard i/N`，共用同一份依赖缓存）：
+  → dev 28s）。
+- gate 拆 4 个、e2e 拆 8 个 matrix shard（`--shard i/N`，共用 Cachix 里的同一批产物）：
   每片跑完整 case 集合的一部分，不采样。e2e 用 8 片是因为
   单片 4 lane 的实测并行只有 ~2x（I/O 与进程启动），横向多开 runner 比片内加并发有效。
 - `--all` + `--shard i/N` 时桶下标按 suite 序号轮转（`(i + k) mod N`）：每个 suite 的 LPT

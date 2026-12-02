@@ -37,10 +37,9 @@ concurrency:
   # 前一次还没跑完的门禁直接砍掉，长任务永远等不到结论。
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# cache action 的 purge 需要 actions: write；_check.yml 的权限上限由这里决定。
+# 权限上限由这里决定：Cachix push 只用 secret 与网络，不需要 actions: write。
 permissions:
   contents: read
-  actions: write
 
 jobs:
   # 工具链的唯一构建者：同一棵树的 seed / 编译器 / 插件只建一次并推 Cachix，其余 job
@@ -64,10 +63,6 @@ jobs:
       jobs: 2
       eval: true
       prewarm: true
-      # main push 的写入者。merge_group / PR 只读：缓存内容与 commit 无关（只有跨
-      # commit 稳定的 `.#ci-deps` 依赖闭包），所以 PR 上写它没有意义，还会和主分支
-      # 的存档抢同一个键。
-      save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
   # main push 的完整 suite 层（fast+integration）：PR 只跑命中的 area 切片
   # （gates.yml），合并后在这里把完整夹具基线跑一遍。按 case 耗时均分成 4 片并行，
@@ -86,8 +81,6 @@ jobs:
       timeout: 60
       jobs: 1
       prewarm: true
-      # 只读：store 缓存由 pr job 在 main push 上写一次（内容与 commit 无关），
-      # 分片这里只有各自的 check 输出，写进去对下一次 run 没有价值。
 
   deep:
     needs: build
@@ -98,9 +91,6 @@ jobs:
       group: deep
       timeout: 60
       jobs: 2
-      # 定时 / 手动的写入者：这些事件上没有 pr job（它只跑 push / PR / merge_group），
-      # 所以由 deep 负责在 flake.lock 换代时补写一代依赖缓存。
-      save: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
   # 后端矩阵（wasm / native suite）：两遍完整 fast+integration + 全包单测。
   # 一个派生吃掉 runner 的全部核（jobs: 1 → cores = 核数），4 核上约 10 分钟。

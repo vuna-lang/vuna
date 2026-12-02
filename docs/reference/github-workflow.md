@@ -231,13 +231,12 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
 ## 二进制缓存
 
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
-工具链产物，与 GHA 的 store 缓存分工：
+工具链产物：`.#prewarm`（seed、编译器、各插件、`vuna` 捆绑包；定时构建还推 native 编译器），
+写入者是 `build` job（`_build.yml`，所有事件）。
 
-| 缓存 | 内容 | 写入者 |
-| --- | --- | --- |
-| Cachix `vuna-lang` | `.#prewarm`（seed、编译器、各插件、`vuna` 捆绑包）；定时构建还推 native 编译器 | `build` job（`_build.yml`，所有事件） |
-| `cache-nix-action` | `.#ci-deps` 的第三方工具闭包（跨 commit 稳定） | `pr` job（main push）；`deep` job（定时 / 手动） |
-
+- 第三方工具闭包（ocaml / gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
+  store 缓存：实测从 cache.nixos.org 冷取与恢复 477 MB 的 GHA 存档总耗时相当
+  （8–14s vs 9–12s），恢复还要多付解压与 store 注册，净亏约 7–10s/job。
 - `build` 是工具链的唯一构建者：`nix build .#prewarm` 建一次并推缓存；`ci.yml` 与
   `gates.yml` 的其余 job 都 `needs: build`，从 substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`build` 仍会建一次，各 job 按 `prewarm: true` 兜底。

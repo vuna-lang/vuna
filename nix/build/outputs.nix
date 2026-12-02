@@ -6,8 +6,6 @@ let
   # 源输入统一取 flake 的 git 源：未跟踪 / 被 .gitignore 忽略的文件不进派生。
   srcRoot = self.outPath;
   inherit (nixpkgs) lib;
-  # CI store 缓存的根（`.#ci-deps`）：只含跨 commit 稳定的第三方工具闭包。
-  ciDeps = import ./ci-deps.nix { inherit nixpkgs; };
 
   # 每个系统一份完整输出；再按 flake 的输出类型转置。
   perSystem =
@@ -173,11 +171,7 @@ let
       throw "nix/checks: ${groupError}"
     else
       {
-        # `ci-deps` 不是产品，只是 CI 缓存的锚点（见 nix/build/ci-deps.nix）。
-        packages = packages // {
-          ci-deps = ciDeps.ciDeps system;
-        };
-        inherit checks;
+        inherit packages checks;
 
         # default 是全量开发环境；ocaml 只含工具链，不依赖仓库源码。
         # 默认环境不带 vuna-seed：内部编译器一律通过 `VUNA_BASE` 找 base；
