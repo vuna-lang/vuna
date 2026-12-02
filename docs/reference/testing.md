@@ -313,7 +313,7 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 
 - 这是**风险定向**，不是严格依赖图：严格按「用例跑到哪些阶段」算，前端改动会命中所有夹具
   （都要解析），等于没切。漏检由 nightly 的完整 `suite` 组兜底。
-- area 名与 PR 标签同一套词表（`checks/pr-gates.nix` 的 `areas`）；Nix 把词表注入
+- area 名与 PR 标签同一套词表（`checks/registry.toml` 的 `[plan.areas]`）；Nix 把词表注入
   `VUNA_SUITE_AREAS`，runner 的 `audit/areas` 在全量运行时校验「每个 case 至少一个 area tag
   且都在词表内」。
 - PR 切片在 `checks/slices.nix`：area 组合 + tier + 单测包 + `minCases`。过滤后 case

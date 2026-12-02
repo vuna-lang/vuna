@@ -145,8 +145,8 @@ jobs:
             echo "- labels: \`$labels\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # PR 计划由 pr-gates.nix 唯一计算：area 切片、native 窄档与完整 gate / e2e 的
-      # shard 各占一个 matrix job，汇总 job 只跑剩下的轻量检查。
+      # PR 计划由 `vuna-dev checks plan` 唯一计算（registry.toml 的 [plan]）：area 切片、
+      # native 窄档与完整 gate / e2e 的 shard 各占一个 matrix job，汇总 job 只跑剩下的轻量检查。
       # merge_group 上固定跑 main 等价的完整 gate + units；切片用例已被 gate 覆盖。
       - name: plan
         id: plan
@@ -157,7 +157,7 @@ jobs:
           set -euo pipefail
           read -r -a labels <<< "$LABELS"
           if [ "$EVENT" = "merge_group" ]; then
-            plan=$(nix run .#ci -- plan-matrix --without-suite-covered "${labels[@]}")
+            plan=$(nix run .#vuna-dev -- checks plan --matrix --without-suite-covered "${labels[@]}")
             matrix=$(printf '%s' "$plan" | jq -c '
               {item: ([
                 "check:vuna-tests-gate-shard-0",
@@ -168,7 +168,7 @@ jobs:
               ] + .parallel)}')
             suite=true
           else
-            plan=$(nix run .#ci -- plan-matrix "${labels[@]}")
+            plan=$(nix run .#vuna-dev -- checks plan --matrix "${labels[@]}")
             matrix=$(printf '%s' "$plan" | jq -c '
               def shard($g; $n): [range(0; $n) | "check:vuna-tests-\($g)-shard-\(.)"];
               .core as $core

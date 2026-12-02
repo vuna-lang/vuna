@@ -26,7 +26,6 @@ let
 
   # CI 门禁分组与 PR gate 计划。
   groups = import ../../checks/groups.nix;
-  prGates = import ../../checks/pr-gates.nix;
 
   # 安装时剥符号表：vuna 的运行时报错/回栈标签来自 `dt_def_locs`（`.data` 里的
   # 数据表）+ frametable（`-g` 编进去的 `.data`），不依赖 ELF 的 `.symtab` / `.debug_*`
@@ -603,7 +602,7 @@ let
           m = builtins.match "(check|package):(.*)" ref;
         in
         if m == null then
-          throw "checks/pr-gates.nix: 引用必须是 check:<name> 或 package:<name>：${ref}"
+          throw "checks/groups.nix: 引用必须是 check:<name> 或 package:<name>：${ref}"
         else if builtins.head m == "check" then
           throw "check 引用没有 Nix 派生：用 `nix develop .#check -c vuna-dev checks run ${builtins.elemAt m 1}`"
         else
@@ -624,117 +623,20 @@ let
             for a in ${attrsOf g}; do echo "  $a"; done''
         else
           ''echo "${g}:（check 组，用 vuna-dev checks run）"'';
-      prGatesJson = builtins.toJSON prGates;
-      groupDefsJson = builtins.toJSON groups;
     in
     (pkgs.writeShellScriptBin "ci" ''
       set -eu
       export PATH="${
         lib.makeBinPath [
           pkgs.coreutils
-          pkgs.jq
         ]
       }:$PATH"
       groups="${lib.concatStringsSep " " groupNames}"
-      pr_gates_json='${prGatesJson}'
-      group_defs_json='${groupDefsJson}'
 
       usage() {
         echo "usage: ci <group> [nix build args...]" >&2
         echo "groups: $groups" >&2
         echo "       ci --list" >&2
-        echo "       ci --plan <type:... pkg:... area:...>" >&2
-        echo "       ci --plan-json <type:... pkg:... area:...>" >&2
-        echo "       ci --plan-matrix [--without-suite-covered] <type:... pkg:... area:...>" >&2
-        echo "       ci --run-plan [--without-suite|--without-suite-covered] <type:... pkg:... area:...>" >&2
-      }
-
-      attr_of() {
-        case "$1" in
-          check:*) echo "ci: check 引用没有 Nix 派生：用 nix develop .#check -c vuna-dev checks run ''${1#check:}" >&2; exit 2 ;;
-          package:*) echo ".#packages.${system}.''${1#package:}" ;;
-          *) echo "ci: 未知引用 $1" >&2; exit 2 ;;
-        esac
-      }
-
-      plan_refs() {
-        if [ "$#" -eq 0 ]; then
-          echo "ci: --plan/--run-plan 需要至少一个 type:/pkg:/area: 标签" >&2
-          return 2
-        fi
-        jq -rn --argjson gates "$pr_gates_json" --argjson group_defs "$group_defs_json" --args '
-          ($ARGS.positional) as $labels
-          | ($labels | map(select(startswith("type:")) | .[5:])) as $types
-          | ($labels | map(select(startswith("area:")) | .[5:])) as $area_labels
-          | ($labels | map(select(startswith("pkg:")) | .[4:])) as $pkg_labels
-          | (if ($types | length) == 0 then error("缺少 type:* 标签") else . end)
-          | (if ($area_labels | length) > 0 then $area_labels
-             elif ($pkg_labels | length) > 0 then ([$pkg_labels[] as $p | $gates.pkgs[$p] // empty] | add // [])
-             else [$gates.fallback] end) as $areas0
-          | (if ($areas0 | length) == 0 then [$gates.fallback] else $areas0 end) as $areas
-          | ([$areas[] as $a | select($gates.areas[$a] == null) | $a]) as $bad_areas
-          | if ($bad_areas | length) > 0 then error("未知 area: " + ($bad_areas | join(","))) else . end
-          | ([$types[] as $t | select($gates.types[$t] == null) | $t]) as $bad_types
-          | if ($bad_types | length) > 0 then error("未知 type: " + ($bad_types | join(","))) else . end
-          | ([$types[] as $t | $gates.types[$t]] | add // []) as $type_refs
-          | ([$areas[] as $a
-              | (if ($types | index("perf")) != null
-                 then ($gates.areas[$a].perf // $gates.areas[$a].default)
-                 else $gates.areas[$a].default end)] | add // []) as $area_refs
-          | ([$labels[] | select(. == "deep" or . == "suite" or . == "browser")] ) as $forced
-          | ([$forced[] | $group_defs[.]] | add // []) as $forced_refs
-          | ($area_refs + $type_refs + $forced_refs) | unique as $refs0
-          # 完整 gate 在计划里时，area 切片被它覆盖，去掉重复构建。
-          | (if ($refs0 | index("check:vuna-tests-gate")) != null
-             then [$refs0[] as $r | select(($group_defs.slices | index($r)) == null) | $r]
-             else $refs0 end)
-          # 完整 e2e 在计划里时，smoke（全部是 e2e 子集）也被覆盖。
-          | (if ($refs0 | index("check:vuna-tests-e2e")) != null
-             then [$refs0[] as $r | select(($group_defs.smoke | index($r)) == null) | $r]
-             else $refs0 end) | .[]
-        ' "$@"
-      }
-
-      # 未分片的 suite check：PR 上 gate / e2e 由 `gates.yml` 的 shard 矩阵承担，
-      # `gates / run` 只跑计划里其余的部分（`--without-suite`）。merge_group 上完整
-      # gate 已由 shard 跑过，area 切片的 case 也被它覆盖，`--without-suite-covered`
-      # 连切片一起去掉，避免同一批用例在同一个 run 里跑两遍。
-      drop_suite_refs() {
-        grep -Ev '^check:vuna-tests-(gate|e2e)$' || true
-      }
-
-      drop_covered_refs() {
-        drop_suite_refs | jq -R -s -r --argjson group_defs "$group_defs_json" '
-          split("\n") | map(select(length > 0)) | . - $group_defs.slices | .[]
-        '
-      }
-
-      # $1 = full | without-suite | suite-covered；其余是标签。输出计划里的引用。
-      select_refs() {
-        mode=$1
-        shift
-        refs=$(plan_refs "$@")
-        case "$mode" in
-          without-suite) printf '%s\n' "$refs" | drop_suite_refs ;;
-          suite-covered) printf '%s\n' "$refs" | drop_covered_refs ;;
-          *) printf '%s\n' "$refs" ;;
-        esac
-      }
-
-      # 计划切分：area 切片、smoke 与 native 窄档各占一个 matrix job，其余留在汇总 job。
-      # `--without-suite-covered` 先去掉完整 gate 已覆盖的 gate/e2e 与切片。
-      plan_matrix() {
-        mode=$1
-        shift
-        refs=$(select_refs "$mode" "$@")
-        printf '%s\n' "$refs" | jq -R -s -c --argjson group_defs "$group_defs_json" --argjson pr_gates "$pr_gates_json" '
-          ($group_defs.slices + $group_defs.smoke + $pr_gates.nativePr) as $heavy
-          | split("\n") | map(select(length > 0)) as $refs
-          | {
-              parallel: [$refs[] as $r | select(($heavy | index($r)) != null) | $r],
-              core: [$refs[] as $r | select(($heavy | index($r)) == null) | $r]
-            }
-        '
       }
 
       build() {
@@ -760,84 +662,6 @@ let
       case "''${1:-}" in
         --list|-l)
           ${lib.concatMapStringsSep "\n" listCase groupNames}
-          exit 0
-          ;;
-        --plan|plan)
-          shift
-          mode=full
-          case "''${1:-}" in
-            --without-suite)
-              mode=without-suite
-              shift
-              ;;
-            --without-suite-covered)
-              mode=suite-covered
-              shift
-              ;;
-          esac
-          echo "ci: plan mode=$mode labels=$*" >&2
-          refs=$(select_refs "$mode" "$@")
-          if [ -z "$refs" ]; then
-            echo "(no extra checks)"
-          else
-            printf '%s\n' "$refs"
-          fi
-          exit 0
-          ;;
-        --plan-json|plan-json)
-          shift
-          mode=full
-          case "''${1:-}" in
-            --without-suite)
-              mode=without-suite
-              shift
-              ;;
-            --without-suite-covered)
-              mode=suite-covered
-              shift
-              ;;
-          esac
-          refs=$(select_refs "$mode" "$@")
-          printf '%s\n' "$refs" | jq -R -s -c 'split("\n") | map(select(length > 0)) | {refs: .}'
-          exit 0
-          ;;
-        --plan-matrix|plan-matrix)
-          shift
-          mode=full
-          case "''${1:-}" in
-            --without-suite-covered)
-              mode=suite-covered
-              shift
-              ;;
-          esac
-          plan_matrix "$mode" "$@"
-          exit 0
-          ;;
-        --run-plan|run-plan)
-          shift
-          mode=full
-          case "''${1:-}" in
-            --without-suite)
-              mode=without-suite
-              shift
-              ;;
-            --without-suite-covered)
-              mode=suite-covered
-              shift
-              ;;
-          esac
-          refs=$(select_refs "$mode" "$@")
-          if [ -z "$refs" ]; then
-            echo "ci: no extra checks"
-            exit 0
-          fi
-          attrs=""
-          for ref in $refs; do
-            attrs="$attrs $(attr_of "$ref")"
-          done
-          echo "ci: selected checks:" >&2
-          printf '%s\n' "$refs" | sed 's/^/  /' >&2
-          build run-plan "$attrs"
           exit 0
           ;;
         "")

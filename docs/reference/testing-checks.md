@@ -12,8 +12,8 @@ CI 与本地都用 `devShells.check` / `check-native` 里的 `vuna-dev checks ru
 覆盖理由记录在 `checks/data/check-ledger.tsv`，`nix/build/outputs.nix` 在求值期校验
 「非 shard check ↔ 账本」一一对应。
 
-门禁分组在 `checks/groups.nix`（从 registry 派生），PR 增量检查在
-`checks/pr-gates.nix`；`nix run .#ci -- plan*` 只做计划，执行走
+门禁分组在 `checks/groups.nix`（从 registry 派生），PR 增量计划在
+`checks/registry.toml` 的 `[plan]`；`vuna-dev checks plan` 只做计划，执行走
 `nix develop .#check -c vuna-dev checks run`。`.github/workflows/ci.yml` 跑固定分组，
 `_check.yml` 是共用的 setup → 运行 → 汇总流程：
 
@@ -61,19 +61,19 @@ PR 的必需检查是 `pr / run` 与 `gates / run`。`pr`、suite matrix（gate 
 native 自举窄档在 `check-native` 里由 runner 执行；`native` / `browser` package 组仍走 Nix 派生。`gates.yml` 的 `detect` 从 PR 的
 `type:*` + `pkg:*` / `area:*` 计算检查子集；`pkg:*` / `area:*` 只由改动路径派生，关联
 issue 的包/area 标签不参与（issue 的 area 是问题面，不是本次改动面），需要扩大范围时
-手动给 PR 加 `area:*`。`plan-matrix` 把重件切成 matrix：完整 gate / e2e 换成
+手动给 PR 加 `area:*`。`checks plan --matrix` 把重件切成 matrix：完整 gate / e2e 换成
 `gate-shard-*` / `e2e-shard-*`，命中的 area 切片与 native 窄档各自一个 job；`gates / run`
 只跑剩下的轻量检查（growth / static / diag …）并把 matrix 结论一并收成 required
 check。`deep` / `suite` / `browser` 标签仍可手动强制整组。
 
-`vuna-single-pass`（gh#133）与 `vuna-diag`（gh#507）在 main 上仍红，暂不在 PR 计划里；
-两者仍在 `deep` 组由定时 / 手动跑。
+PR 计划的增删只改 `checks/registry.toml` 的 `[plan]`；`vuna-dev checks validate` 校验 area 词表、
+引用与 fallback 的一致性。
 
 **改 native / IR 就走 native 门禁**：`area:codegen-native`（`packages/target-native`）与
 `area:ir` 的计划里带 `vuna-native-conformance-pr` 与 `vuna-tests-native`，PR 上就会跑
 「逐成员 native 编译器 `check` + `pure_cross` 三端对拍」与 native 后端矩阵；`codegen-native`
 另带 `vuna-native-surface` / `-artifact` / `-codegen-growth` / `-codegen-budget`。
-native 窄档由 `plan-matrix` 放进 PR 的 matrix 并行，不和 growth / 静态检查串在汇总 job。
+native 窄档由 `checks plan --matrix` 放进 PR 的 matrix 并行，不和 growth / 静态检查串在汇总 job。
 完整 `--scope all`（含 900+ 夹具的 `corpus`）留在 `native` 组，定时 / 手动跑；本地一次性
 跑全轮用 `nix run .#ci -- native`（见 [github-workflow.md](github-workflow.md)）。
 
@@ -305,7 +305,7 @@ nix develop .#check -c vuna-dev checks run --group pr   # 纯脚本 runner（不
 nix run .#vuna-dev -- checks list                       # 登记表：名字 / 脚本 / 分组
 nix develop .#check -c vuna-dev checks validate         # 登记表 ↔ 脚本 ↔ 分组
 nix develop .#check-native -c vuna-dev checks run --group deep  # 含 native 自举的完整便宜门禁
-nix run .#ci -- plan type:perf area:base      # 预览 PR 增量检查
+nix run .#vuna-dev -- checks plan type:perf area:base      # 预览 PR 增量检查
 nix develop                # 全量开发环境（工具链 + VUNA_BASE）；.#ocaml 只有 OCaml 工具链
 nix build .#vuna --out-link result-vuna      # 产品 CLI（完整捆绑包）
 nix build .#vuna-ocaml-compiler --out-link result-compiler       # 编译器（宿主 ocaml）

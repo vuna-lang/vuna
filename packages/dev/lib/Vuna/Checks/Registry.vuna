@@ -1,8 +1,8 @@
 -- | 仓库门禁登记表（`checks/registry.toml`）的解析与查询。
 --
 -- 登记项只描述「逻辑 check」：名字、脚本、门禁分组、需要的环境能力、固定参数。
--- 执行环境由 `devShells.check` / `check-native` 提供；分组与 PR 计划由
--- `nix/build/outputs.nix` 在求值期校验，脚本一致性由 `vuna-dev checks validate` 校验。
+-- 执行环境由 `devShells.check` / `check-native` 提供；分组、PR 计划与脚本一致性都由
+-- `vuna-dev checks validate` / `checks plan` 校验与计算。
 module Vuna.Checks.Registry where
 
 import Vuna.Compiler.Base.Common
@@ -20,11 +20,26 @@ export record CheckSpec where
   checkEnv : List (String, String)
   checkSmokeArea : Maybe String
 
--- | 登记表快照：仓库根、全部 check、suite area 词表。
+-- | area 的两档检查：默认面与 perf 面。
+export record PlanArea where
+  planAreaDefault : List String
+  planAreaPerf : List String
+
+-- | PR 计划数据：type / area / pkg 标签到 check 引用的映射。
+export record PlanSpec where
+  planTypes : List (String, List String)
+  planAreas : List (String, PlanArea)
+  planPkgs : List (String, List String)
+  planFallback : String
+  planNativePr : List String
+  planPackageGroups : List (String, List String)
+
+-- | 登记表快照：仓库根、全部 check、suite area 词表、PR 计划。
 export record Registry where
   registryRoot : String
   registryChecks : List CheckSpec
   registryAreas : List String
+  registryPlan : PlanSpec
 
 -- | 能提供符号能力的 devShell / 环境变量。`validate` 用它拒绝拼错的能力名。
 export knownNeeds : List String
@@ -82,7 +97,7 @@ buildRegistry root text =
             bind (metaAreas meta) (
                 \areas =>
                   case lookupValue "checks" doc of
-                    Just (TTable entries) => bind (traverse parseCheck entries) (\checks => OkC (Registry root checks areas))
+                    Just (TTable entries) => bind (traverse parseCheck entries) (\checks => bind (parsePlan doc) (\plan => OkC (Registry root checks areas plan)))
                     Just _ => err "[checks] 必须是表"
                     Nothing => err "缺少 [checks]"
               )
@@ -100,6 +115,54 @@ metaAreas meta =
         Nothing => err "[meta].areas 必须是字符串数组"
     Just _ => err "[meta].areas 必须是字符串数组"
     Nothing => err "缺少 [meta].areas"
+
+-- | 内部：`[plan]`。
+parsePlan : List (String, TomlValue) -> Check PlanSpec
+parsePlan doc =
+  case lookupValue "plan" doc of
+    Just (TTable plan) =>
+      bind
+        (strField "fallback" plan)
+        (\fallback => bind (strListField "nativePr" plan) (\nativePr => bind (strListTableField "types" plan) (\types => bind (parsePlanAreas plan) (\areas => bind (strListTableField "pkgs" plan) (\pkgs => bind (optStrListTableField "packageGroups" plan) (\packageGroups => OkC (PlanSpec types areas pkgs fallback nativePr packageGroups)))))))
+    Just _ => err "[plan] 必须是表"
+    Nothing => err "缺少 [plan]"
+
+-- | 内部：`[plan.areas.*]`。
+parsePlanAreas : List (String, TomlValue) -> Check (List (String, PlanArea))
+parsePlanAreas plan =
+  case lookupValue "areas" plan of
+    Just (TTable entries) => traverse parsePlanArea entries
+    Just _ => err "[plan.areas] 必须是表"
+    Nothing => err "缺少 [plan.areas]"
+
+parsePlanArea : (String, TomlValue) -> Check (String, PlanArea)
+parsePlanArea (name, TTable fields) =
+  bind
+    (strListField "default" fields)
+    (\def => bind (strListField "perf" fields) (\perf => OkC (name, PlanArea def perf)))
+parsePlanArea (name, _) = err "[plan.areas.${name}] 必须是表"
+
+-- | 内部：`[plan.types]` / `[plan.pkgs]` 这类「名字 → 字符串数组」表。
+strListTableField : String -> List (String, TomlValue) -> Check (List (String, List String))
+strListTableField key fields =
+  case lookupValue key fields of
+    Just (TTable entries) => traverse strListPair entries
+    Just _ => err "`${key}` 必须是表"
+    Nothing => err "缺少 `${key}`"
+
+optStrListTableField : String -> List (String, TomlValue) -> Check (List (String, List String))
+optStrListTableField key fields =
+  case lookupValue key fields of
+    Just (TTable entries) => traverse strListPair entries
+    Just _ => err "`${key}` 必须是表"
+    Nothing => OkC []
+
+strListPair : (String, TomlValue) -> Check (String, List String)
+strListPair (name, TArray xs) =
+  case arrayStrings xs of
+    Just ss => OkC (name, ss)
+    Nothing => err "${name} 必须是字符串数组"
+strListPair (name, _) = err "${name} 必须是字符串数组"
 
 -- | 内部：一条 `[checks.<name>]`。
 parseCheck : (String, TomlValue) -> Check CheckSpec
@@ -173,6 +236,11 @@ firstMatch pred (x :: rest) = if pred x then Just x else firstMatch pred rest
 -- | 分组展开：返回组内全部 check 名（按登记顺序）。
 export groupMembers : Registry -> String -> List String
 groupMembers reg group = map nameOf (filter (hasGroup group) reg.registryChecks)
+
+-- | 名字 → 值（plan 的 types / areas / pkgs 表共用）。
+export lookupName : String -> List (String, a) -> Maybe a
+lookupName key [] = Nothing
+lookupName key ((k, v) :: rest) = if k == key then Just v else lookupName key rest
 
 -- | 全部登记名（按登记顺序）。
 export allNames : Registry -> List String
