@@ -22,7 +22,7 @@ repo 自测由 `vuna-dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   `Session`；构建桶共享 run 级目录），桶体由 `Base.Effect.RowRun.runTestRow` 收成 `Eff []`；
   steps 也按耗时进桶（桶内顺序、桶间并行），结果按全局下标合并。`--jobs 1` 是 k=1 逃生口；
   本机 `compiler/dt`（109 cases）从 51s 降到 ~7s（8 桶，结果逐 case 一致，连续 20 轮无随机
-  失败）。CI 的 suite 门禁统一走 `VUNA_TEST_ENGINE=next`（`nix/checks/vuna-tests.sh` 的
+  失败）。CI 的 suite 门禁统一走 `VUNA_TEST_ENGINE=next`（`checks/vuna-tests.sh` 的
   `--engine next`）；legacy 保留为对照与逃生口。
 - 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect / Fixture /
   Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
@@ -202,12 +202,12 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 
 - 这是**风险定向**，不是严格依赖图：严格按「用例跑到哪些阶段」算，前端改动会命中所有夹具
   （都要解析），等于没切。漏检由 nightly 的完整 `suite` 组兜底。
-- area 名与 PR 标签同一套词表（`nix/checks/pr-gates.nix` 的 `areas`）；Nix 把词表注入
+- area 名与 PR 标签同一套词表（`checks/pr-gates.nix` 的 `areas`）；Nix 把词表注入
   `VUNA_SUITE_AREAS`，runner 的 `audit/areas` 在全量运行时校验「每个 case 至少一个 area tag
   且都在词表内」。
-- PR 切片在 `nix/checks/slices.nix`：area 组合 + tier + 单测包 + `minCases`。过滤后 case
+- PR 切片在 `checks/slices.nix`：area 组合 + tier + 单测包 + `minCases`。过滤后 case
   数低于 `minCases` 直接失败，挡住「area 打错 → 0 个 case 全绿」。
-- 每个切片另有一条 `vuna-tests-smoke-<切片>`：按 `nix/checks/data/smoke-cases.tsv` 跑
+- 每个切片另有一条 `vuna-tests-smoke-<切片>`：按 `checks/data/smoke-cases.tsv` 跑
   10–15 个 e2e case（限时 60s/案）。账本行数就是 `minCases`，case 改名 / 删除直接失败；
   完整 e2e 仍在 nightly `suite`。
 
@@ -387,9 +387,9 @@ vuna-dev suite --all --cache-dir DIR   # 覆盖测试对象库与构建桶根
 - `--bless`：golden 失败时把实际输出写回对应 `.out`，并打印 `blessed`；负例走 `--bless-diag`。
 - `--bless-diag`：负例 case 用 `check/compile --json` 的实际聚合文档写回 `.diag.json`（源码路径相对 cwd；环境路径归一化为 `<ROOT>`/`<BASE>`，本地与 nix 构建可比）。
 - 目录型夹具根部的 `.package-dir` 标记：check/compile 以该目录为 cwd 运行 `vuna <cmd> .`，用于包级诊断（`PKG_`/`LD_`），对应 family `pkg_err`（`entry = "lib/Main.vuna"`）。
-- `nix/checks/lib/diag-coverage.sh` 对比码集合（`.diag.json` + lint `.out` + steps 侧车
-  `*.diagcodes`；缺口与不可达审计在 `nix/checks/data/diag-coverage-allow.txt`，覆盖数不低于
-  `nix/checks/data/diag-coverage.min`）；`nix/checks/lib/diag-style.sh` 查消息列文案规范（句号/大小写/空白/占位符，例外在 `nix/checks/data/diag-style-allow.txt`）；LSP quick fix 集成在 `corpus/lsp/quickfix.sh`。
+- `checks/lib/diag-coverage.sh` 对比码集合（`.diag.json` + lint `.out` + steps 侧车
+  `*.diagcodes`；缺口与不可达审计在 `checks/data/diag-coverage-allow.txt`，覆盖数不低于
+  `checks/data/diag-coverage.min`）；`checks/lib/diag-style.sh` 查消息列文案规范（句号/大小写/空白/占位符，例外在 `checks/data/diag-style-allow.txt`）；LSP quick fix 集成在 `corpus/lsp/quickfix.sh`。
 - `--watch`：首次跑完后每 500ms 比较 suite/corpus/工具链源码 mtime，变化即重跑。
 - `--cache-dir DIR`：覆盖 `.local/test-cache`（构建桶 / last-failed）。
 - `--strict-skips`：任何 `skip` 计为失败（`--fail-fast` 跳过与 `# requires:` / `# requires-env:`
@@ -413,7 +413,7 @@ family discovery 对目录里每个夹具要求一个期望文件（阶段限定
   新增夹具无需调整；批量删除夹具时同步下调对应 suite 的数字。
 
 局部运行（`--only` / `--filter` / `--area` / `--tier`）会把审计 case 一起过滤掉，符合预期；
-切片自己用 `nix/checks/slices.nix` 的 `minCases` 兜底（低于下限直接失败）。
+切片自己用 `checks/slices.nix` 的 `minCases` 兜底（低于下限直接失败）。
 
 ### 进程内断言（fixture 用例零子进程）
 
@@ -434,12 +434,12 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 
 **断言口径**（`packages/dev/lib/Vuna/Test/Expect.vuna`）：负例只比 `(severity, code, file, line, col)`
 的**多重集** + 条数，不比 `message` / `fields` / `labels.text`——文案由
-`nix/checks/lib/diag-style.sh` / `diag-raw.sh` 两个门禁守。顺序不锁：`--json` 的
+`checks/lib/diag-style.sh` / `diag-raw.sh` 两个门禁守。顺序不锁：`--json` 的
 `flushSarif` 输出序与 `ErrC` 的 `diagChildren` 装配序不同，两列排序后逐项比。
 
 路径归一：期望文件里有 `<ROOT>/test/...`、`corpus/...`、`./vuna.toml`、`<BASE>/lib/...`
 四种写法；`Expect.projFile` 把两侧都压到「相对 `test/`」或 `packages/base/`，夹具不需要改写。
-无源位置的诊断投影成 `||0|0!<absent 理由>`，与 `nix/checks/lib/diag-located.sh` 同源。
+无源位置的诊断投影成 `||0|0!<absent 理由>`，与 `checks/lib/diag-located.sh` 同源。
 
 **没有子进程回退**：进程内只有两条路径——增量会话（`packages/dev/lib/Vuna/Dev/Test/Session.vuna`，依赖
 接口 + `AuxCache`）优先，不可用时**在同一进程内**退回全量精化；两条都不可用即用例失败
@@ -453,9 +453,9 @@ steps 里，用于「摘要路径 vs 全量路径逐字节一致」的对拍。
 （`repl` / `lsp`）、执行产物（`build.sh` / `prog` / `vuna run` / `vuna test`）、另一个二进制
 （`seed`）、多进程 store 互斥（`fetch` / `add` / `pin` / `store` / `clean`）、CLI 渲染文本与
 `--json` / SARIF 文档形状。这些逐个登记在 `test/suite/process-bound.txt`（
-`文件<TAB>子命令<TAB>原因[<TAB>进程绑定组]`），由 `nix/checks/lib/steps-inproc.sh` 校验：
+`文件<TAB>子命令<TAB>原因[<TAB>进程绑定组]`），由 `checks/lib/steps-inproc.sh` 校验：
 `packages/*/test/steps` 里出现未登记的文件名就失败；**进程绑定组**数超过
-`nix/checks/data/steps-inproc.max` 也失败（ratchet 只降）。按主题拆开的 steps 文件共用
+`checks/data/steps-inproc.max` 也失败（ratchet 只降）。按主题拆开的 steps 文件共用
 原组名（第 4 列），只增加调度粒度、不扩大 process-bound 面。
 
 **诊断面与全量一致**：增量会话（`dtCheckSourceIncremental`）汇总 loader + `dtProgWarnings`；
@@ -466,7 +466,7 @@ steps 里，用于「摘要路径 vs 全量路径逐字节一致」的对拍。
 
 **会话必须真正命中**：父进程读包状态目录（`<pkg>/.vuna` 或 `VUNA_PKG_STATE`）里的接口，
 warmup 子进程写的是同一份目录——`nix/build/run-tests.nix` 与
-`nix/checks/vuna-tests.sh` 因此都为整个 suite 导出 `VUNA_PKG_STATE`；否则每格进程内 check
+`checks/vuna-tests.sh` 因此都为整个 suite 导出 `VUNA_PKG_STATE`；否则每格进程内 check
 都会静默回退全量。`check-session` 用例把「命中会话」本身也作为断言。
 ### 增量构建桶（跨 run 持久）
 

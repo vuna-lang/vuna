@@ -25,8 +25,8 @@ let
   graph = import ./graph.nix { };
 
   # CI 门禁分组与 PR gate 计划。
-  groups = import ../checks/groups.nix;
-  prGates = import ../checks/pr-gates.nix;
+  groups = import ../../checks/groups.nix;
+  prGates = import ../../checks/pr-gates.nix;
 
   # 安装时剥符号表：vuna 的运行时报错/回栈标签来自 `dt_def_locs`（`.data` 里的
   # 数据表）+ frametable（`-g` 编进去的 `.data`），不依赖 ELF 的 `.symtab` / `.debug_*`
@@ -585,12 +585,12 @@ let
         export XDG_CONFIG_HOME="$HOME/.config"
         export XDG_CACHE_HOME="$HOME/.cache"
         mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-        sh nix/checks/wasm-browser-smoke.sh "$PWD/out"
+        sh checks/wasm-browser-smoke.sh "$PWD/out"
         touch "$out"
       '';
 
   # CI 门禁分组 runner：本地与 CI 共用 `nix run .#ci -- <group>`。
-  # 组成员在构建期从 nix/checks/groups.nix 展开成 installable，运行时不再枚举 flake；
+  # 组成员在构建期从 checks/groups.nix 展开成 installable，运行时不再枚举 flake；
   # `--list` 打印每组包含的 installable。CI_TOKENS（默认 nproc）/ CI_JOBS（默认 2）
   # / CI_CORES 决定 nix build 的并行度。
   ci =
@@ -603,7 +603,7 @@ let
           m = builtins.match "(check|package):(.*)" ref;
         in
         if m == null then
-          throw "nix/checks/pr-gates.nix: 引用必须是 check:<name> 或 package:<name>：${ref}"
+          throw "checks/pr-gates.nix: 引用必须是 check:<name> 或 package:<name>：${ref}"
         else if builtins.head m == "check" then
           ".#checks.${system}.${builtins.elemAt m 1}"
         else

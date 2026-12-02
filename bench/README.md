@@ -245,6 +245,6 @@ malloc/free，RSS 比到 C 更能看出 GC 元数据与高水位的代价；`gc_
 compiler 包。基线 `bench/baselines/compiler.txt`（机器相关，仅同机回归对比）；`--check` 超
 `--threshold`%（默认 20）打 WARN、超 `--fail-threshold`%（默认 50）exit 1（硬门槛），
 `--save-baseline` 重写基线，`--alloc` 额外打印冷 `check .` 的 GC 分配统计（`VN_PERF_STATS=1`）。
-跨机器/跨输入规模的可比口径是 `nix/checks/compiler-growth.sh`（合成 500/1000/2000/4000 同形
+跨机器/跨输入规模的可比口径是 `checks/compiler-growth.sh`（合成 500/1000/2000/4000 同形
 定义，相邻档墙钟比 ≤2.3；进 `nix flake check`）。用法与读数见
 [compiler-benchmarks.md](../docs/reference/compiler-benchmarks.md)。

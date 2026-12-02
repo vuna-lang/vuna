@@ -61,14 +61,14 @@ description: vuna 仓库里命令/阶段慢、几分钟不返回或打超时时�
    （231/435/1115/3116 ms）。**读数与 N 无关就是探针失效的信号，先查它，别急着调阈值。**
    本地复现 CI 口径：
    ```console
-   VUNA=$PWD/result/bin/vuna VUNA_PKG_STATE=$(mktemp -d) sh nix/checks/compiler-growth.sh _scratch/out
+   VUNA=$PWD/result/bin/vuna VUNA_PKG_STATE=$(mktemp -d) sh checks/compiler-growth.sh _scratch/out
    ```
 5. **`VUNA_LOG=debug` 的膨胀不是常数，负载比开关更响**。冷 `check packages/compiler` 同一窗口交替：
    clean 22.2 s / debug 45.3 s（`user+sys` 21.8 vs 37.7 s），下一轮却 42.5 s / 23.0 s
    （loadavg 15–17）。规则：绝对读数只用「`VUNA_LOG=off`、`VUNA_OBS=0`」；
    阶段**比例**可用 debug，但 A/B 必须同窗口交替；读数行同时记 `user+sys`。
 6. **`vuna fmt --check`（省略 PATH）在本仓库必然 exit 2**：会扫 `test/suite/fixtures`
-   （有依赖不存在模块的夹具）。CI 的 `nix/checks/vuna-fmt.sh` 只覆盖各包 + `examples`；
+   （有依赖不存在模块的夹具）。CI 的 `checks/vuna-fmt.sh` 只覆盖各包 + `examples`；
    本地只查改动的包：`nix run .#vuna -- fmt --check <目录>`。
 
 ## 骨架

@@ -10,8 +10,8 @@
 **产物尺寸与产出它的构建时间**走 `sh bench/artifact.sh`（`nix run .#vuna-artifacts`）：
 基线 `bench/baselines/artifacts.json`，尺寸跨机器可比（§1「产物规模」），
 `--check` 的尺寸阈值默认 5% / 20%，耗时默认 20% / 50%（同机）。
-跨机器/跨输入规模的可比口径是 `nix/checks/compiler-growth.sh`（单文件全量路径）与
-`nix/checks/compiler-growth-pkg.sh`（包路径增量收尾）的增长率门槛（§5）。
+跨机器/跨输入规模的可比口径是 `checks/compiler-growth.sh`（单文件全量路径）与
+`checks/compiler-growth-pkg.sh`（包路径增量收尾）的增长率门槛（§5）。
 
 当前读数（本机 16 核，`--runs 3` 中位数）：
 

@@ -2,7 +2,7 @@
 -- `severity|code|file|line|col` 字符串后比较。
 --
 -- 断言只看投影：进程内调用编译器函数拿到的诊断与 `.diag.json` 是同一份结构化文档，
--- 不比对 message / fields / labels 文本。文案由 `nix/checks/lib/diag-style.sh` /
+-- 不比对 message / fields / labels 文本。文案由 `checks/lib/diag-style.sh` /
 -- `diag-raw.sh` 两个门禁守，夹具只锁定「哪个码、在哪、几条、什么顺序」。
 --
 -- 投影口径：主 label 取 `LabelPrimary` 的 span，没有主 label 时退回首个带 span 的

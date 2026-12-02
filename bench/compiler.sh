@@ -7,7 +7,7 @@
 # 口径：每项先 warmup 再跑 --runs 次取中位数；只有绝对 ms（跨机器不可比，**同一台机器**
 # 上做回归对比）。`--check` 与 `bench/baselines/compiler.txt` 比，超过 --threshold% 打 WARN、
 # 超过 --fail-threshold%（默认 50%）直接 exit 1；`--save-baseline` 重写
-# 基线（复核读数后手动执行）。跨机器/跨输入规模的可比口径是 `nix/checks/compiler-growth.sh`
+# 基线（复核读数后手动执行）。跨机器/跨输入规模的可比口径是 `checks/compiler-growth.sh`
 # 的增长率门槛。
 #
 # **范围（不可直接互比）**：

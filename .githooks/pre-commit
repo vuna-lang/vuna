@@ -1,5 +1,5 @@
 #!/bin/sh
-# 提交前门禁：全仓库 fmt / lint / check，对应 nix/checks 里的 vuna-fmt / vuna-lint / vuna-typecheck。
+# 提交前门禁：全仓库 fmt / lint / check，对应 checks 里的 vuna-fmt / vuna-lint / vuna-typecheck。
 set -eu
 
 if [ -n "${VUNA_SKIP_HOOKS:-}" ]; then

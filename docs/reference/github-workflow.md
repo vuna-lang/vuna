@@ -127,7 +127,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 `codegen-ocaml`、`codegen-native`、`codegen-wasm`、`base`、`runtime`、`toolchain`、
 `obs`、`editor`、`web`、`seed`、`tests`、`ci`、`docs`、`repo`。
 
-`area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `nix/checks/slices.nix` 的
+`area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `checks/slices.nix` 的
 area 切片（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 组兜底）。没有 area 时用
 `pkg:*` 映射到默认 scope，两者都没有时用 `area:repo`。area 只从改动路径派生（或手动
 给 PR 加），不从关联 issue 继承。
@@ -182,7 +182,7 @@ PR 标题与分支名仍按 `<type>/<slug>`、`<type>(scope): 中文描述` 的�
 
 ## 门禁：type + area 计划器
 
-固定分组仍在 [nix/checks/groups.nix](../../nix/checks/groups.nix)：
+固定分组仍在 [checks/groups.nix](../../checks/groups.nix)：
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
@@ -196,7 +196,7 @@ PR 标题与分支名仍按 `<type>/<slug>`、`<type>(scope): 中文描述` 的�
 | `native` | native 自举 conformance（selfhost + parity + corpus） | 定时、手动 |
 | `browser` | 浏览器 smoke | 定时、手动、`browser` 标签 |
 
-PR 的增量检查由 [nix/checks/pr-gates.nix](../../nix/checks/pr-gates.nix) 计算，规则是：
+PR 的增量检查由 [checks/pr-gates.nix](../../checks/pr-gates.nix) 计算，规则是：
 
 - `type:perf` 取每个 area 的 `perf` 子集；
 - 其他 type 取 area 的 default 加 type 的附加检查；
@@ -244,7 +244,7 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
   手动更新分支用 `nix/tools/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
-- **`checks.*` 不进缓存**：`nix/checks/default.nix` 与两个重检查派生保持
+- **`checks.*` 不进缓存**：`checks/default.nix` 与两个重检查派生保持
   `allowSubstitutes = false`，避免同树命中跳过实跑、掩盖抖动。
 - 本地：`cachix use vuna-lang`（公开只读，无需 token）。
 

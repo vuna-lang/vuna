@@ -354,7 +354,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - `packages/cli/test/steps/39_lint_cli.steps`：`vuna.toml [lint]`、源码抑制、`--format json`
   （含结束位置与 fixable）、「未知规则只由 lint 认领、`vuna check` 仍通过」，以及
   `--select pair-sugar` 的报告 / `--fix` / 幂等 / 修完 `check` 通过。
-- `nix/checks/vuna-lint.sh`：workspace 默认目标 + `--max-warnings 0`。
+- `checks/vuna-lint.sh`：workspace 默认目标 + `--max-warnings 0`。
 
 ## 5. as-pattern 生成
 
@@ -416,7 +416,7 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   通过 `vuna check` 的程序（DT 已强制 `case` 穷尽）。把 case 拆成多 clause 会改变 SCT 的
   分析形态；若某个递归函数拆分后 SCT 找不到下降环，应改进 SCT 或收窄规则，不能靠 lint 层
   豁免（CI 门禁要求零 finding）。
-- **CI 门禁**：`nix/checks/vuna-lint.sh` 执行 `vuna lint --max-warnings 0`，
+- **CI 门禁**：`checks/vuna-lint.sh` 执行 `vuna lint --max-warnings 0`，
   扫 workspace 各包的 lib/app，要求零 finding；配置来自根 `vuna.toml`，没有按文件的过滤豁免。
 - `--fix` 产物保证可重新 parse；不保证 `vuna fmt` 幂等（部分既有语料的期望产物保留
   lift 的换行体形态）。新增 fix 语料按 fmt 规范形态设计并验证幂等。

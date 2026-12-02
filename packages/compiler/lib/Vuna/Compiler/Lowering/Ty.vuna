@@ -473,7 +473,7 @@ countRuntimeArgs ((_, rig) :: rest) =
 -- 剥掉 `TPi` 前缀层、只数非擦除 binder，并要求最终的头是 Eff 族
 -- （`TGlobal` / `TRecord` 或其应用）。不是 Eff 返回则 `Nothing`。
 -- 判据读的是 Core 的项形状，所以只能在 Lowering 里；Driver 层（`SplitGen`）只消费
--- 这个结果做归属表（`nix/checks/lib/ir-boundary.sh` 规则 4）。
+-- 这个结果做归属表（`checks/lib/ir-boundary.sh` 规则 4）。
 effArityHeadTy : Term -> Bool
 effArityHeadTy (TGlobal g) = g == irEffTypeName
 effArityHeadTy (TApp f _ _) = effArityHeadTy f

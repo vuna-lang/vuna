@@ -430,12 +430,12 @@ codegen 健康由**固定夹具**度量：`packages/compiler/test/corpus/codegen
 record、class/instance/deriving、as-pattern、where/let 多 clause、List 结构递归、Int 相等、
 零参定义、动作/do、`prim_*` 的 `Eff` 包装、跨模块 split）。`checks.vuna-metrics` 用
 `vuna pack --no-compile` 生成它，剔除 `Base/` 下模块 / `Prelude.ml` / `Vuna_runtime.ml` 后，
-用 `nix/tools/metrics.sh` 与 `nix/checks/data/codegen.baseline` 做**精确基线**比较
+用 `nix/tools/metrics.sh` 与 `checks/data/codegen.baseline` 做**精确基线**比较
 （`<metric> =<expected>`，不等即失败）。
 
 输入固定，所以任何漂移都是 codegen 输出变化，必须复核后更新基线；剔除 base/runtime 是
 因为它们的尺寸随功能增长，纳入会重新引入「移动靶」。正常语言/检查器功能提交不改基线；
-有意改 codegen、夹具或 base 接口时，重跑 `sh nix/checks/vuna-metrics.sh` 取新值并复核
+有意改 codegen、夹具或 base 接口时，重跑 `sh checks/vuna-metrics.sh` 取新值并复核
 diff。盲区：base/runtime 自身的 codegen 不在这条门禁里；尺寸也不等于耗时——耗时/内存看
 `bench/bootstrap.sh`。
 

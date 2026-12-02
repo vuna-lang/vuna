@@ -6,7 +6,7 @@
 ## 1. 它实际依赖内核的什么
 
 平台面（`Native.Pal`）一共 **33 个 syscall 号、48 个站点**，摊平在
-`nix/checks/data/native-surface.baseline` 里，可直接读：
+`checks/data/native-surface.baseline` 里，可直接读：
 
 | 族 | syscall |
 | --- | --- |

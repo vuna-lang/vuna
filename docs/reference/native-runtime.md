@@ -265,7 +265,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   不 import Core/Elab/Intrinsics。
 
 平台面的守卫：`checks.vuna-native-surface` 把 `Runtime` 的 syscall 站点、`.bss` 宿主缓冲
-尺寸与内核路径摊平成 `nix/checks/data/native-surface.baseline`；`checks.vuna-native-artifact`
+尺寸与内核路径摊平成 `checks/data/native-surface.baseline`；`checks.vuna-native-artifact`
 锁定 `runtime.s` / `Main.s` 的逐字节基线。前者让平台知识的变化显形，后者证明纯重构
 零行为变化（`runtime.s` 与程序无关，覆盖全部运行时函数）。
 
