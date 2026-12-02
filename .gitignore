@@ -67,6 +67,9 @@ examples/**/main
 .vuna/
 .vuna-build/
 .vuna-build
+# typed case 的临时源码 / 编译产物（rewritten by test/Support/CompilerKit）。
+.typed-tmp
+.typed-tmp/
 # vuna-web-cli 的构建目录（生成的适配包 + 产物）
 .vuna-web
 .vuna-web/

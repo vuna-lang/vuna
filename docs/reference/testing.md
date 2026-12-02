@@ -73,6 +73,17 @@ vuna-test = "../test"
 `packages/obs/test/Typed/Smoke.vuna`。进 seed 的包（compiler / base）要先用新编译器 rotate
 seed 之后才能写这个 section。
 
+需要调编译器进程内路径时，用 compiler 包内的 `test/Support/CompilerKit.vuna`
+（`import Support.CompilerKit`）：它依赖 `Vuna.Compiler.*` 与 `PackageContext`，因此不能
+放进只依赖 base 的 `vuna-test`，也不会被 `vuna test` 当作用例发现。组合子：
+
+- `withPkg` / `withPkgCheck`：在当前包上下文里跑 `Eff [FsOp, EnvOp, ProcessOp]` 动作；
+- `evalExpr expr`：REPL 口径求值，返回 `Check String`；
+- `checkSource name source`：把片段写到 `<pkg>/.typed-tmp` 后 `dtCheck`，返回诊断列表；
+- `compileSource name source`：片段当入口编译到 `.typed-tmp/compile-<name>`，返回单元数。
+
+示例见 `packages/compiler/test/Typed/{Elab,Check,Compile}.vuna`。
+
 ```console
 ```console
 vuna dev suite --all                      # 全部独立 suite（读 test/suite.toml 的清单）
