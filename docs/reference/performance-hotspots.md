@@ -612,12 +612,42 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 按体大小从小到大 + 节点预算（`check packages/compiler-base`：27.71 G vs 当前 27.44 G），
 以及单纯把预算放到 100000（11,144 次命中、`.text` +22%、指令数不降）。
 
+**已处置（SHA-256 消息表的滑动窗口）**：用 `obs --sample mem` 归因分配（OCaml 编译器、
+冷 `check packages/compiler`、8192 个分配样本）时，top 1 不在精化器里，而是
+`Base/Data/List.vuna:129 take`（1024 样本 = 12.5%），其中 1012 次的调用者是
+`Hash.scheduleGo`：SHA-256 每生成一个消息字就 `take 15` 重建「最近 16 字」窗口，一个
+64 字节块约 720 个 cons。CPU 采样（8192 样本）里 `take` 3.9%、`scheduleGo` 2.6%、
+`blocksGo` 1.3%、`contentAddress` 1.5%。
+
+处置：窗口改成「一次解构 16 字、组内 16 个 `let` 局部量」的 `expand16`，每块展开 3 组
+（48 字），`schedule = w16 ++ g1 ++ g2 ++ g3`；不再维护滑动窗口，也不再 `reverse`。
+
+读数（同一份源码、空 store）：
+
+| 量 | 改动前 | 改动后 |
+| --- | --- | --- |
+| `allocated_words`（OCaml，`VN_PERF_STATS`） | 20.90 GB | **18.23 GB（-12.8%）** |
+| `minor_words` | 2.533 G | **2.198 G（-13.2%）** |
+| native 退休指令数（`check packages/compiler`） | 279.39 G | **250.01 G（-10.5%）** |
+| 分配样本 `take` / `Base.Hash` 相关 | 1024 / 1363 | **14 / 376（-72%）** |
+
+指令数用 `perf_event_open` 自计数（同一二进制两次差 <0.02%），墙钟在负载窗口不可靠；
+改动后 `take` 的调用者只剩 `Name.splitGlobalKey` / `Measure.hofSpecOf` 等 14 次样本。
+摘要逐字节不变：新增 `packages/compiler/test/Hash.vuna` 锁 FIPS 向量（空串 / `abc` /
+56 字节 / 64 字节 / UTF-8）与「字符串直读 = 字节列表」，并用新旧编译器对同一组输入的
+`digestHex` / `contentAddress` 对拍（含 native 产物）。剩下与 Hash 有关的 376 个分配样本
+主要是 `schedule` 组间 `append`（96 个 cons/块）与 `roundsGo` 的 `zip` 参数对，CPU 侧是
+`contentAddress` 2.0%、`expand16` 1.8%（48 字的算术本身）、`blocksGo` 1.3%。
+
 剩下的候选（按「比值 × 绝对值」排）：
 
 1. **lowering 的普遍常数**（2.4–3.7× 的来源）：中间值仍逐条落栈；内联预算已按指令数标定到
    600（每遍）附近，但 400–1000 之间只是平台，说明「按定义顺序取前 N 个」的选点质量还有
    空间——下一步是按收益排序（体大小 × 调用点位置），而不是继续加预算；
-2. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：`Check` 组合与中间闭包
-   是主要分配源，压分配同时降 mutator 与 GC；
-3. **`vuna.term` 的度量构造**（`checkStrictGroup` 里 SCT 之外的约 0.4 s）：逐 SCC 的
+2. **`dtp_strHash` / HashMap 字符串键**：同一份 CPU 采样里 `dtp_strHash` 与其闭包合计
+   ~13%，是当前最大的单点；改动面在名字层（给键缓存哈希或换键），语义风险高于消息表；
+3. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：按 `--sample mem`
+   拆开是**分散**的（`List` / `HashMap` / `Bytes` 单项都 <8%），没有单一可定点；要再压
+   只能动 `Check` 组合的每步闭包与 `quote` 的整树重建；
+4. **`vuna.term` 的度量构造**（`checkStrictGroup` 里 SCT 之外的约 0.4 s）：逐 SCC 的
    `tryMeasure` / `tryFuelThread`，以及每 SCC 重建的 `posTblOf facts`。

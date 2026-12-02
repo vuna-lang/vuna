@@ -219,30 +219,39 @@ bigSigma0 x = bxor (rotr32 x 2) (bxor (rotr32 x 13) (rotr32 x 22))
 bigSigma1 : Int -> Int
 bigSigma1 x = bxor (rotr32 x 6) (bxor (rotr32 x 11) (rotr32 x 25))
 
--- 消息表扩展：维护「最近 16 字」的滑动窗口（最新在前），避免对增长中的列表做
--- 远端下标访问（下标访问在这里是热点）。
--- | 窗口下标访问（窗口固定 16 项；越界返回 0）。
-atWindow : Int -> List Int -> Int
-atWindow i [] = 0
-atWindow i (x :: rest) = if i <= 0 then x else atWindow (i - 1) rest
+-- 消息表扩展：以 16 字为一组，组内用 16 个局部量一次展开。窗口只解构一次，
+-- 组内依赖直接用 `let` 绑定的名字表达，不维护滑动窗口。
+-- | 一组 16 字（`w0..w15` 按消息序，旧→新）扩展成下一组 16 字（`n0..n15`）。
+expand16 : List Int -> List Int
+expand16 (w0 :: w1 :: w2 :: w3 :: w4 :: w5 :: w6 :: w7 :: w8 :: w9 :: w10 :: w11 :: w12 :: w13 :: w14 :: w15 :: _) =
+  let
+    n0 = add32 (add32 (sigma1Small w14) w9) (add32 (sigma0Small w1) w0)
+    n1 = add32 (add32 (sigma1Small w15) w10) (add32 (sigma0Small w2) w1)
+    n2 = add32 (add32 (sigma1Small n0) w11) (add32 (sigma0Small w3) w2)
+    n3 = add32 (add32 (sigma1Small n1) w12) (add32 (sigma0Small w4) w3)
+    n4 = add32 (add32 (sigma1Small n2) w13) (add32 (sigma0Small w5) w4)
+    n5 = add32 (add32 (sigma1Small n3) w14) (add32 (sigma0Small w6) w5)
+    n6 = add32 (add32 (sigma1Small n4) w15) (add32 (sigma0Small w7) w6)
+    n7 = add32 (add32 (sigma1Small n5) n0) (add32 (sigma0Small w8) w7)
+    n8 = add32 (add32 (sigma1Small n6) n1) (add32 (sigma0Small w9) w8)
+    n9 = add32 (add32 (sigma1Small n7) n2) (add32 (sigma0Small w10) w9)
+    n10 = add32 (add32 (sigma1Small n8) n3) (add32 (sigma0Small w11) w10)
+    n11 = add32 (add32 (sigma1Small n9) n4) (add32 (sigma0Small w12) w11)
+    n12 = add32 (add32 (sigma1Small n10) n5) (add32 (sigma0Small w13) w12)
+    n13 = add32 (add32 (sigma1Small n11) n6) (add32 (sigma0Small w14) w13)
+    n14 = add32 (add32 (sigma1Small n12) n7) (add32 (sigma0Small w15) w14)
+    n15 = add32 (add32 (sigma1Small n13) n8) (add32 (sigma0Small n0) w15)
+  in [n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, n13, n14, n15]
+expand16 _ = []
 
--- | 由 16 字扩展成 64 字消息表：前 16 字原样，其余按 SHA-256 公式追加。
+-- | 由 16 字扩展成 64 字消息表：前 16 字原样，再追加 3 组共 48 字。
 schedule : List Int -> List Int
-schedule w16 = append w16 (scheduleGo 48 (reverse w16))
-
--- | 追加剩余 `k` 个字（`window` = 最近 16 字，最新在前）。
-scheduleGo : Int -> List Int -> List Int
-scheduleGo k window =
-  if k <= 0 then
-    []
-  else
-    let
-      w2 = atWindow 1 window
-      w7 = atWindow 6 window
-      w15 = atWindow 14 window
-      w16 = atWindow 15 window
-      next = add32 (add32 (sigma1Small w2) w7) (add32 w16 (sigma0Small w15))
-    in next :: scheduleGo (k - 1) (next :: take 15 window)
+schedule w16 =
+  let
+    g1 = expand16 w16
+    g2 = expand16 g1
+    g3 = expand16 g2
+  in append w16 (append g1 (append g2 g3))
 
 -- | `ch`：`(e land f) xor ((lnot e) land g)`。
 ch32 : Int -> Int -> Int -> Int
