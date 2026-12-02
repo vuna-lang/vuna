@@ -59,6 +59,7 @@ Vuna/Compiler/Base/Walk.s
 Vuna/Compiler/Core/Canonical.s
 Vuna/Compiler/Core/Conv.s
 Vuna/Compiler/Core/Eval.s
+Vuna/Compiler/Core/Nat.s
 Vuna/Compiler/Core/Term.s
 Vuna/Compiler/Driver/Cache.s
 Vuna/Compiler/Driver/Compile.s
