@@ -1,4 +1,4 @@
--- | 非负整数。类型层是普通归纳族 `Zero` / `Succ`（`Vec` 索引、覆盖性、终止性、索引合一全部复用）。算术语义：`plus` / `mult` 饱和到 max_int，`minus` 截断到 0（永不产生负数），`div` 向下取整，除零与 `Int` 的 `/` 一样在运行期失败。[Base.Data.Nat.toInt] 是无损提升，[Base.Data.Nat.fromIntClamp] 有损（负数 clamp 成 0），需要区分时用 [Base.Data.Nat.fromIntMaybe]。`+ - * /` 在 Nat 上下文由精化器按 `Num` 方法特化到同一组原语。
+-- | 非负整数。类型层是普通归纳族 `Zero` / `Succ`（`Vec` 索引、覆盖性、终止性、索引合一全部复用）；Core 里的闭合字面量是 canonical `TNat`，`Zero` / `Succ` 是它的构造子视图。算术语义：`plus` / `mult` 饱和到 max_int，`minus` 截断到 0（永不产生负数），`div` 向下取整，除零与 `Int` 的 `/` 一样在运行期失败。[Base.Data.Nat.toInt] 是无损提升，[Base.Data.Nat.fromIntClamp] 有损（负数 clamp 成 0），需要区分时用 [Base.Data.Nat.fromIntMaybe]。`+ - * /` 在 Nat 上下文由精化器按 `Num` 方法特化到同一组原语。
 module Base.Data.Nat where
 
 import Base.Data.Bool

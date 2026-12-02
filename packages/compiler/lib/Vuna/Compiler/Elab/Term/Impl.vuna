@@ -1728,13 +1728,10 @@ constrainDictDomGoKFuel fuel globals ec ctx argTy argKind args sp =
 -- ---------------------------------------------------------------
 -- Nat 字面量 / 算术特化 / Nat→Int 隐式提升
 -- ---------------------------------------------------------------
--- Nat 的类型层表示仍是 Zero/Succ 链；字面量在**期望类型为 canonical Nat**时展开成链，
--- codegen 再把链折回 OCaml int。`natToInt` 提升是精化期唯一允许的隐式方向。
-natLitTermGo : Int -> Term -> Term
-natLitTermGo n acc = if n <= 0 then acc else natLitTermGo (n - 1) (TCon natSuccCtor [(acc, Rig1)])
-
+-- Nat 字面量在 Core 里是 canonical 的 `TNat`；`Zero` / `Succ` 是它的构造子视图
+-- （`Core.Nat`）。`natToInt` 提升是精化期唯一允许的隐式方向。
 natLitTerm : Int -> Term
-natLitTerm n = natLitTermGo n (TCon natZeroCtor [])
+natLitTerm n = TNat n
 
 -- 起十进制字面量在词法期已限定在 0..maxInt（越界报 LX_IntLiteralOutOfRange），
 -- 因此这里的负数检查只是防御内部不变量（保留错误码，避免静默接受非法值）。
@@ -2171,6 +2168,10 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VNat _ =>
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VStr _ =>
             case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
@@ -2233,6 +2234,10 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VNat _ =>
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VStr _ =>
             case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
@@ -2292,6 +2297,10 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VInt _ =>
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VNat _ =>
             case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -2679,6 +2688,7 @@ isRigidHeadValue ec v =
     VCase _ _ => False
     VProj _ _ _ _ _ => False
     VInt _ => False
+    VNat _ => False
     VStr _ => False
     VBool _ => False
     VIf _ _ _ => False
@@ -3110,6 +3120,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
       VCase _ _ => tcErr0 sp LambdaTooManyParams
       VProj _ _ _ _ _ => tcErr0 sp LambdaTooManyParams
       VInt _ => tcErr0 sp LambdaTooManyParams
+      VNat _ => tcErr0 sp LambdaTooManyParams
       VStr _ => tcErr0 sp LambdaTooManyParams
       VBool _ => tcErr0 sp LambdaTooManyParams
       VIf _ _ _ => tcErr0 sp LambdaTooManyParams
@@ -3607,7 +3618,7 @@ ctorFamilyArgsGo ec ty (v :: vs) (r :: rs) depth acc =
 -- ---------------------------------------------------------------
 -- 把 `PCon` 头里的候选集（Loader 的 @vuna@ctor@... 编码）按期望类型/scrutinee 族
 -- 解析成 canonical 构造子，并递归解析嵌套模式（用 ctorFamilyArgs 实例化字段类型）。
--- | Nat 字面量模式展开成 `Zero` / `Succ` 构造子链（与 `natLitTerm` 同形）。
+-- | Nat 字面量模式展开成 `Zero` / `Succ` 构造子模式（模式矩阵仍是构造子形状）。
 natPatOf : Int -> Span -> Check Pat
 natPatOf n sp = if n < 0 then tcErr0 sp NatLiteralOutOfRange else OkC (natPatGo n sp)
 

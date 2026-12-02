@@ -94,6 +94,7 @@ encTerm (TBool b) acc = encTag 14 (encBool b acc)
 encTerm (TIf c t e) acc = encTag 15 (encTerm c (encTerm t (encTerm e acc)))
 encTerm (TFloat f) acc = encTag 16 (encStr f acc)
 encTerm (TRecord c args) acc = encTag 17 (encStr c (encArgs args acc))
+encTerm (TNat n) acc = encTag 18 (encInt n acc)
 
 -- | 整项编码成一个字节串（供 SHA-256 直接取摘要）。
 export encTermBytes : Term -> String
@@ -311,6 +312,10 @@ decTerm fuel bytes =
                 case decList decArg (fuel - 1) b2 of
                   Nothing => Nothing
                   Just (args, b3) => Just (TRecord c args, b3)
+          18 =>
+            case decInt (fuel - 1) b1 of
+              Nothing => Nothing
+              Just (n, b2) => Just (TNat n, b2)
           _ => Nothing
 
 -- | 解析整串（要求恰好消费完）：roundtrip 测试入口。

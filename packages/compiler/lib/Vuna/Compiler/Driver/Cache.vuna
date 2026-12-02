@@ -386,6 +386,7 @@ shiftTermFuel fuel off t =
       TProj base c tele i fi => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off base) (\base2 => OkC (TProj base2 c tele i fi))
       TRecUpd base c tele idxs body => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off base) (\base2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off body) (\body2 => OkC (TRecUpd base2 c tele idxs body2)))
       TInt n => OkC (TInt n)
+      TNat n => OkC (TNat n)
       TStr s => OkC (TStr s)
       TBool b => OkC (TBool b)
       TIf c th el => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off c) (\c2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off th) (\th2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off el) (\el2 => OkC (TIf c2 th2 el2))))

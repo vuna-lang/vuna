@@ -102,8 +102,9 @@
 - **身份**：`Base.Data.Nat.Nat` 是 canonical data（固定 `Zero` / `Succ`），类型层仍是普通归纳族；
   运行时表示是 OCaml `int`，值域 `0..max_int`（4611686018427387903）：`Zero = 0`、
   `Succ n = min(n + 1, max_int)`，**不生成变体类型**。
-- **字面量**：期望类型为 Nat 时 `3` 展开成 `Succ (Succ (Succ Zero))`（类型层可合一），
-  codegen 折回整数字面量；推断位置仍默认 `Int`。超出 63 位可表示范围的字面量在词法期
+- **字面量**：期望类型为 Nat 时 `3` 精化成 canonical `TNat 3`（类型层仍与
+  `Succ (Succ (Succ Zero))` 定义性相等，`Zero` / `Succ` 是它的构造子视图），codegen 直接
+  得到整数字面量；推断位置仍默认 `Int`。超出 63 位可表示范围的字面量在词法期
   报 `LX_IntLiteralOutOfRange`（不再回绕；`TC_NatLiteralOutOfRange` 仅作内部防御）。Nat 字面量
   模式（`case n of 0 => ...; 1 => ...`）在模式解析时展开成 `Zero` / `Succ` 构造子模式，与
   构造子模式混用合法，穷尽性由模式矩阵判定（`0` + `Succ k` 即穷尽），不要求兜底；`Int` / `String`

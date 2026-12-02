@@ -50,6 +50,7 @@ isTypeFormingFuel fuel v =
       VCase _ _ => False
       VProj _ _ _ _ _ => False
       VInt _ => False
+      VNat _ => False
       VStr _ => False
       VBool _ => False
       VIf _ _ _ => False
@@ -241,6 +242,7 @@ checkTerm ec sp env t =
         (checkTerm ec sp env c)
         (\uc => \ec1 => Vuna.Compiler.Base.Common.step (checkTerm ec1 sp env th) (\ut => \ec2 => Vuna.Compiler.Base.Common.step (checkTerm ec2 sp env el) (\ue => \ec3 => OkC (uAdd uc (uJoin ut ue), ec3))))
     TInt _n => OkC (uZeroOf (natToInt (length env)), ec)
+    TNat _n => OkC (uZeroOf (natToInt (length env)), ec)
     TStr _s => OkC (uZeroOf (natToInt (length env)), ec)
     TFloat _raw => OkC (uZeroOf (natToInt (length env)), ec)
     TBool _b => OkC (uZeroOf (natToInt (length env)), ec)
@@ -340,6 +342,7 @@ capCheckFuel fuel ec sp t allowed =
       TVar _name _i _ => OkC 0
       TGlobal _g => OkC 0
       TInt _n => OkC 0
+      TNat _n => OkC 0
       TStr _s => OkC 0
       TFloat _raw => OkC 0
       TBool _b => OkC 0

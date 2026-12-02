@@ -64,9 +64,9 @@ data Term where
   上，与编译产物逐位一致；`quote` / 展示才落成 `string_of_float` 的 12 位规范文本
   （`showFloatOf`，与产物的 `floatRender` 同格式），文本不回灌进值。字面量文本在 `eval`
   入口解析一次（`[-]digits[.digits][e±NN]`、`nan`、`inf`）。精度边界见 gh#48。
-- `Nat` 值按 `Zero` / `Succ` 链物化。interp 建链有规模上限（`natValueMaybe`：超过
-  `natChainLimit = 65536` 不归约），避免为一个大整数分配上亿个构造子；超限时 `main`
-  报 `CG_MainNotValue`。
+- `Nat` 的闭合值是 `VNat n`（项层 `TNat n`），`Zero` / `Succ` 是它的构造子视图
+  （`Core.Nat.natView`）。字面量不物化构造子链，interp 也没有构造子规模上限；开放链
+  （`Succ n`、中性脊）仍按构造子/脊形态求值与判等。
 - 类型级 `Vec n a` 是 `VNeutral (NGlobal "Vec" ...)`，因此两个族应用相等当且仅当参数
   定义性相等或可被元变量统一——这就是索引 unification 的用武之地。
 

@@ -155,6 +155,9 @@ export data Term(..) : Type where
   -- R4（records-v2）：record 族的类型应用前导（记录名 + 实参）。语义 = `TGlobal name`
   -- 的应用脊；只在精化期存在，codegen 展开回 `TApp` 链（产物逐字节一致）。
   TRecord : String -> List (Term, Rig) -> Term
+  -- canonical Nat 字面量：闭合 `Nat` 的唯一规范表示（`0 <= n <= natChainMax`）。
+  -- `Zero` / `Succ` 的值是它的构造子视图，见 `Core.Nat`。
+  TNat : Int -> Term
 
 -- binder（case 分支的构造子字段）：名字、multiplicity、binder 自身的源码位置。
 -- span 只服务诊断（未使用/遮蔽/线性用量），不参与语义与编码；合成 binder 用 `spanEmpty`。
@@ -220,6 +223,8 @@ export data Value(..) : Type where
   VIf : Value -> Value -> Value -> Value
   -- `Float` 值（放末尾保持既有 tag 顺序）：载荷是宿主 double，算术与比较不经过文本。
   VFloat : Float -> Value
+  -- canonical Nat 字面量值：`0 <= n <= natChainMax`；`VCon Zero/Succ` 是它的视图。
+  VNat : Int -> Value
 
 -- case 分支的值形态：绑定子 + 悬挂在「绑定子入环境后」的闭包。
 export record VCaseAlt(..) where
@@ -231,23 +236,21 @@ export defaultFuel : Int
 defaultFuel = 512
 
 -- ---------------------------------------------------------------
--- D24：Nat 字面量链的表示与项规模
+-- Nat 字面量与项规模
 -- ---------------------------------------------------------------
 --
--- 字面量在精化期展开成 `Zero` / `Succ` 链（`Elab/Term/Impl.natLitTerm`），Core 里没有
--- 惰性 `TNat`。链是普通构造子应用，任何**逐节点**的遍历（擦除检查 / conv / capture
--- check）成本都随字面量大小线性增长，固定 fuel 因此会在「值 ≥256 / 索引 ≥20」时假报
--- `DT: internal: ... fuel exhausted`（D24）。这里提供两个纯数据 helper：
---   * `natChainValue`：把链 O(1) 折回整数（等价判定与燃料派生用）；
---   * `termSize`：项节点数（把固定 fuel 改成按项规模派生时用），饱和在 `termSizeCap`。
--- 链折回的整数上限与运行时 Nat 饱和上限一致（OCaml 63 位 int 的 max_int）。
+-- 闭合 Nat 字面量是 `TNat n`，值层是 `VNat n`；`Zero` / `Succ` 是它的构造子视图
+-- （`Core.Nat`）。开放链（`Succ n`、中性脊）仍可能出现在项里，因此保留
+-- `natChainValue` 作为兼容折回；它先识别 `TNat`，再沿开放链递归（O(链深)，只用于
+-- 源码能写出的开放形态）。`termSize` 把 `TNat` 当叶子。
+-- Nat 的整数上限与运行时饱和上限一致（OCaml 63 位 int 的 max_int）。
 natChainMax : Int
 natChainMax = 4611686018427387903
 
--- | Nat 字面量链折回整数：`Zero` / `Succ` 构造子（`TCon`、`TGlobal` 形态，允许
--- `TApp` 嵌套的应用脊）折成 `Maybe Int`，非链形态或部分应用返回 `Nothing`。
--- 超过 `natChainMax` 时与运行时 Nat 一样饱和；链深超过内部上限返回 `Nothing`
--- （防失控输入，正常源码字面量远小于该上限）。
+-- | Nat 字面量 / 开放链折回整数：`TNat` 直接返回；`Zero` / `Succ` 构造子（`TCon`、
+-- `TGlobal` 形态，允许 `TApp` 嵌套的应用脊）沿链折成 `Maybe Int`，非链形态或部分
+-- 应用返回 `Nothing`。超过 `natChainMax` 时与运行时 Nat 一样饱和；链深超过内部上限
+-- 返回 `Nothing`（防失控输入，正常源码的开放链远小于该上限）。
 export natChainValue : Term -> Maybe Int
 natChainValue t = natChainGo 1000000 t
 
@@ -261,6 +264,7 @@ natChainGo fuel t =
         case head of
           TCon c cargs => natChainArgs (fuel - 1) c (append cargs args)
           TGlobal c => natChainArgs (fuel - 1) c args
+          TNat n => Just n
           TVar _ _ _ => Nothing
           TMeta _ => Nothing
           TType _ => Nothing
@@ -342,6 +346,7 @@ termAllChildren (TPi _ _ _ dom cod) = [dom, cod]
 termAllChildren (TLam _ _ slot _ body) = append (termSizeSlotTerms slot) [body]
 termAllChildren (TApp f a _) = [f, a]
 termAllChildren (TCon _ args) = termSizeArgTerms args
+termAllChildren (TNat _) = []
 termAllChildren (TMk _ args) = termSizeArgTerms args
 termAllChildren (TRecord _ args) = termSizeArgTerms args
 termAllChildren (TCase scrut alts) = scrut :: termSizeAltTerms alts
@@ -384,6 +389,7 @@ termValueChildren (TPi _ _ _ dom cod) = [dom, cod]
 termValueChildren (TLam _ _ _ _ body) = [body]
 termValueChildren (TApp f a _) = [f, a]
 termValueChildren (TCon _ args) = termValueArgTerms args
+termValueChildren (TNat _) = []
 termValueChildren (TMk _ args) = termValueArgTerms args
 termValueChildren (TRecord _ args) = termValueArgTerms args
 termValueChildren (TCase scrut alts) = scrut :: map caseAltBody alts
@@ -493,6 +499,7 @@ termHasUnsolvedMetaFuel fuel sols t =
         in tys || termHasUnsolvedMetaFuel (fuel - 1) sols body
       TApp f a _rig => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
       TCon _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
+      TNat _n => False
       TMk _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
       TRecord _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
       TProj base _c _tele _i _fi => termHasUnsolvedMetaFuel (fuel - 1) sols base
@@ -541,6 +548,7 @@ usesFloatAt names (TPi _ _ _ _ _) = False
 usesFloatAt names (TLam _ _ _ _ _) = False
 usesFloatAt names (TApp _ _ _) = False
 usesFloatAt names (TCon _ _) = False
+usesFloatAt names (TNat _) = False
 usesFloatAt names (TMk _ _) = False
 usesFloatAt names (TRecord _ _) = False
 usesFloatAt names (TProj _ _ _ _ _) = False
@@ -564,6 +572,7 @@ globalNameAt acc (TPi _ _ _ _ _) = acc
 globalNameAt acc (TLam _ _ _ _ _) = acc
 globalNameAt acc (TApp _ _ _) = acc
 globalNameAt acc (TCon _ _) = acc
+globalNameAt acc (TNat _) = acc
 globalNameAt acc (TMk _ _) = acc
 globalNameAt acc (TProj _ _ _ _ _) = acc
 globalNameAt acc (TRecUpd _ _ _ _ _) = acc
@@ -598,6 +607,7 @@ termAnyScopedKids pred depth (TLam _ _ slot _ body) =
   termAnyScopedSlot pred depth slot || termAnyScoped pred (depth + 1) body
 termAnyScopedKids pred depth (TApp f a _) = termAnyScoped pred depth f || termAnyScoped pred depth a
 termAnyScopedKids pred depth (TCon _ args) = termAnyScopedArgs pred depth args
+termAnyScopedKids pred depth (TNat _) = False
 termAnyScopedKids pred depth (TMk _ args) = termAnyScopedArgs pred depth args
 termAnyScopedKids pred depth (TRecord _ args) = termAnyScopedArgs pred depth args
 termAnyScopedKids pred depth (TProj base _ _ _ _) = termAnyScoped pred depth base
@@ -738,6 +748,7 @@ mapTermScoped mode depth (TApp f a r) =
   TApp (mapTermScoped mode depth f) (mapTermScoped mode depth a) r
 mapTermScoped mode depth (TCon c args) =
   TCon c (map (\p => (mapTermScoped mode depth (firstOf p), secondOf p)) args)
+mapTermScoped mode depth (TNat n) = TNat n
 mapTermScoped mode depth (TMk c args) =
   TMk c (map (\p => (mapTermScoped mode depth (firstOf p), secondOf p)) args)
 mapTermScoped mode depth (TRecord c args) =
@@ -815,6 +826,7 @@ substMetasFuel fuel resolve depth t =
       TCase s alts => TCase (substMetasFuel (fuel - 1) resolve depth s) (map (substMetasAlt (fuel - 1) resolve depth) alts)
       TIf c th el => TIf (substMetasFuel (fuel - 1) resolve depth c) (substMetasFuel (fuel - 1) resolve depth th) (substMetasFuel (fuel - 1) resolve depth el)
       TInt _n => t
+      TNat _n => t
       TStr _s => t
       TBool _b => t
       TFloat _raw => t
@@ -962,6 +974,7 @@ hasUnsolvedMetaValueFuel fuel sols v =
       VPi _name _implicit _rig dom clo => hasUnsolvedMetaValueFuel (fuel - 1) sols dom || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
       VLam _name _rig clo => hasUnsolvedMetaCloFuel (fuel - 1) sols clo
       VCon _c args => hasUnsolvedMetaListFuel (fuel - 1) sols args
+      VNat _n => False
       VApp f a => hasUnsolvedMetaValueFuel (fuel - 1) sols f || hasUnsolvedMetaValueFuel (fuel - 1) sols a
       -- 分支闭包必须一起扫：scrutinee 干净但分支体里的未解 meta 仍是真实残留。
       VCase scrut alts => hasUnsolvedMetaValueFuel (fuel - 1) sols scrut || hasUnsolvedMetaCaseAltsFuel (fuel - 1) sols alts
@@ -1041,6 +1054,7 @@ levelEscapes limit depth (VIf c th el) =
   levelEscapes limit depth c || levelEscapes limit depth th || levelEscapes limit depth el
 levelEscapes limit depth (VType l) = False
 levelEscapes limit depth (VInt n) = False
+levelEscapes limit depth (VNat n) = False
 levelEscapes limit depth (VStr s) = False
 levelEscapes limit depth (VFloat _) = False
 levelEscapes limit depth (VBool b) = False
@@ -1080,6 +1094,7 @@ showTerm (TProj base c tele i fi) = "${showTerm base}.${c}#${fi}"
 showTerm (TRecUpd base c tele idxs body) = "${showTerm base} with ${c} ${showTerm body}"
 showTerm (TCase scrut alts) = "case ${showTerm scrut} of ${showCoreAlts alts}"
 showTerm (TInt n) = strFromInt n
+showTerm (TNat n) = strFromInt n
 showTerm (TStr s) = showCoreString s
 showTerm (TFloat raw) = raw
 showTerm (TBool b) = if b then "True" else "False"
