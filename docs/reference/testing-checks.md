@@ -128,6 +128,7 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 
 语义项：
 
+- `seed-native-selfhost`：`seed-native` → stage0 → stage1 → stage2 的 native fixed point、TCB、allowlist、滞后报告；
 - `seed-selfhost`：seed→stage0→stage1→stage2 逐字节一致、TCB 黑名单、seed 完整 allowlist、闭包数量、增量构建、
   行为抽查与 seed 滞后报告（不阻塞）；
 - `vuna-tests-wasm` / `vuna-tests-native`：各包 suite 在 `--backend wasm|native` 下跑

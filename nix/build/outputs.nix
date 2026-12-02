@@ -45,7 +45,7 @@ let
 
       # 门禁分组覆盖（nix/checks/groups.nix）：分组引用必须存在，每个 check 至少进
       # 一个门禁分组，`.github/workflows/ci.yml` 的 group 输入必须是分组名；
-      # `vuna-seed` / `vuna-ocaml-compiler` 是构建产物，不要求分组。
+      # `vuna-ocaml-seed` / `vuna-native-seed` / `vuna-*-compiler` 是构建产物，不要求分组。
       groups = import ../checks/groups.nix;
       groupNames = builtins.attrNames groups;
       prGates = import ../checks/pr-gates.nix;

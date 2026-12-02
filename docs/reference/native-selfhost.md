@@ -16,15 +16,15 @@
 两者现在都通过：`selfhost` scope（逐成员 `check`，§4.1）16/16 通过、0 error，整仓 `check .`
 （文本格式，成员逐进程）也 0 error。
 
-信任锚点仍是 OCaml `seed-ocaml/`：native 产物（`.s` 文件集）还没有参与 `stage1 == stage2`，
-也没有独立的 native 种子轮换路径（gh#144，前提见
-[bootstrap.md](bootstrap.md)「锚点演进」）。
+信任锚点仍是 OCaml `seed-ocaml/`；native 链已经有独立的 `seed-native/`（`.s` 文件集）、
+`vuna-native-seed` 与 `vuna-native-compiler`，`checks.seed-native-selfhost` 守
+`stage1 == stage2`。锚点切换的前提与顺序见 [bootstrap.md](bootstrap.md)「锚点演进」。
 
 ## 2. 产物与平台前提
 
-- `vuna-native-compiler` 派生（`nix/build/packages.nix`）：用 `vuna-ocaml-compiler-with-native`
-  （ocaml 宿主编译器 + native 插件）把 `packages/compiler` 编到 native，产出
-  `bin/vuna-compiler`。它只装二进制与身份文件；需要同目录带 native 插件时用组装产物
+- `vuna-native-compiler` 派生（`nix/build/packages.nix`）：用 `vuna-native-seed`（stage 0，
+  来自 `seed-native/`）+ `vuna-target-native` 插件把 `packages/compiler` 编到 native，产出
+  `bin/vuna-compiler`；不再经过 ocaml 宿主编译器。它只装二进制与身份文件；需要同目录带 native 插件时用组装产物
   `vuna-native-compiler-with-native`，多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的
   wasm 侧）。`build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要。
 - 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），

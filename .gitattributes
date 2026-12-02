@@ -1,3 +1,4 @@
-# seed-ocaml/ 是 vuna-seed（多文件）轮换生成的、提交入库的自举种子：
+# seed-ocaml/ 与 seed-native/ 是轮换生成的、提交入库的自举种子：
 # 在 GitHub 上折叠显示，避免生成代码淹没真正的源码 diff。
 seed-ocaml/** linguist-generated=true
+seed-native/** linguist-generated=true

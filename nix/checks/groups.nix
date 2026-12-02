@@ -83,6 +83,7 @@ in
     "check:vuna-container-growth"
     "check:vuna-effect-machine-growth"
     "check:seed-selfhost"
+    "check:seed-native-selfhost"
   ];
 
   # ocaml suite：fast + integration（gate）与 steps/e2e。

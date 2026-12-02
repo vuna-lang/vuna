@@ -18,8 +18,10 @@ let
 
   inherit (packages)
     vuna-ocaml-seed
+    vuna-native-seed
     vuna-ocaml-compiler
     vuna-native-compiler-with-native
+    vuna-target-native
     vuna-web-cli
     vuna-lib-compiler
     ;
@@ -41,6 +43,7 @@ let
   # 可复用的源集合；check 处只组合，不重复写路径。
   src = {
     seed = at "seed-ocaml";
+    seedNative = at "seed-native";
     compiler = at "packages/compiler";
     compilerBase = at "packages/compiler-base";
     ir = at "packages/ir";
@@ -75,6 +78,8 @@ let
     readme = at "README.md";
     seedFiles = at "nix/seed/files.txt";
     seedRotation = at "nix/seed/rotation.txt";
+    seedNativeFiles = at "nix/seed/files-native.txt";
+    seedNativeRotation = at "nix/seed/rotation-native.txt";
   };
 
   workspace = [
@@ -277,6 +282,43 @@ let
     nativeBuildInputs = ocamlTools;
     script = ./seed-selfhost.sh;
   };
+
+  # seed-native → stage0 → stage1 → stage2 的 fixed point；rotation 按需。
+  seed-native-selfhost = mkCheck {
+    name = "vuna-native-seed-selfhost";
+    srcs = [
+      src.seedNative
+      src.compiler
+      src.compilerBase
+      src.ir
+      src.targetOcaml
+      src.targetNative
+      src.targetWasm
+      src.pluginWeb
+      src.dev
+      src.base
+      src.obs
+      src.testPkg
+      src.cli
+      src.pluginKit
+      src.toolchain
+      src.http
+      src.web
+      src.webCli
+      src.manifest
+      (at "nix/seed/tcb-check.sh")
+      (at "nix/seed/tcb-allowlist.sh")
+      (at "nix/seed/forbidden.txt")
+      src.seedNativeFiles
+      src.seedNativeRotation
+    ];
+    env = {
+      VUNA_SEED = "${vuna-native-seed}/bin/vuna-seed";
+      VUNA_TARGET_NATIVE = "${vuna-target-native}/bin";
+    };
+    nativeBuildInputs = [ pkgs.stdenv.cc pkgs.binutils ];
+    script = ./seed-native-selfhost.sh;
+  };
 in
 {
   # 构建产物同时暴露为 checks：`nix flake check` 会显式构建它们。
@@ -286,7 +328,7 @@ in
     vuna-ocaml-compiler
     ;
 
-  inherit seed-selfhost;
+  inherit seed-selfhost seed-native-selfhost;
 
   # 测试分两层：gate 只跑 fast+integration，e2e（steps/长 case）单独一个 derivation。
   # CI 里 gate 拆 4 片、e2e 拆 8 片（matrix 并行）；本地 `nix run .#ci -- gate|suite` 跑未分片形态。

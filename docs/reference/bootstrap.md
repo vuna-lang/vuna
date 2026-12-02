@@ -9,7 +9,7 @@
 seed-ocaml/（提交入库的多文件 OCaml 信任锚点：**compiler 包**入口的闭包，不含工具链）
   │  seed-ocaml/build.sh + ocamlopt（ocamlopt -c 逐模块 + 链接）
   ▼
-vuna-seed（stage 0 编译器）
+vuna-seed（stage 0 编译器，来自 seed-ocaml/）
   │  vuna-seed pack --no-compile --out s1 compiler   （DT 逐模块 codegen：.ml + build.sh）
   │  sh s1/build.sh ./vuna-stage1                     （ocamlopt 链接 stage 1）
   ▼
@@ -98,6 +98,20 @@ rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提�
   文件数、seed 闭包数量与 git commit（`nix/seed/rotate.sh` 写入）；它只用于审计，不参与
   失败判定；
 - rotation 必须独立成 `chore(seed): ...` 提交，不与特性提交混合。
+
+## native 种子轮换流程
+
+```console
+# 前提：当前 OCaml 链能编译当前源码（checks.seed-selfhost）
+nix build .#vuna-ocaml-compiler-with-native --out-link result-compiler
+sh nix/seed/rotate-native.sh ./result-compiler/bin/vuna-compiler
+# 脚本会跑 TCB + 更新 nix/seed/files-native.txt / rotation-native.txt
+nix build .#checks.x86_64-linux.seed-native-selfhost
+git diff seed-native/   # 逐文件确认 native 产物变化
+```
+
+`checks.seed-native-selfhost` 验证 `seed-native → stage0 → stage1 → stage2` 的 fixed point；
+rotation 本身只负责生成与 TCB，不运行 seed 二进制。
 
 ## 种子轮换流程
 
