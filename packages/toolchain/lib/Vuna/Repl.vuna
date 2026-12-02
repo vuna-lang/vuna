@@ -1233,7 +1233,7 @@ inferAndAppend stOrig stRemoved text targets =
       ErrC e =>
         do
           _ <- printError stOrig "无法自动推断签名：${diagText e}"
-          _ <- printHint stOrig "提示: 带模式匹配 / trait 约束 / 高阶参数的定义请先写类型签名（如 `f : Int -> Int`）"
+          _ <- printHint stOrig "提示: 带模式匹配 / class 约束 / 高阶参数的定义请先写类型签名（如 `f : Int -> Int`）"
           pure (ReplContinue stOrig)
       OkC sigs =>
         let

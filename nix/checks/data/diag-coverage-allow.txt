@@ -36,7 +36,7 @@ TC_NatLiteralOutOfRange
 TC_NestedPatterns
 TC_NotInductiveFamily
 TC_CaptureFuel
-TC_NotTraitMethod
+TC_NotClassMethod
 TC_OpNotDefinedFor
 TC_OpOnlyIntString
 TC_PatternFuel

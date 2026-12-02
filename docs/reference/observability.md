@@ -96,8 +96,8 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 - `ph:"X"` 跨度：`vuna.elab`（整段精化的汇总跨度，不含 `vuna.codegen.check`）、
   `vuna.elab.collectsigs`（签名收集）、
   `vuna.elab.prepare` / `vuna.elab.deriving`
-  （record 降级与 `deriving` 展开）、`vuna.elab.datas` / `vuna.elab.traits` /
-  `vuna.elab.instheads` / `vuna.elab.sigs`（data / trait / 实例头 / 签名四段）、
+  （record 降级与 `deriving` 展开）、`vuna.elab.datas` / `vuna.elab.classes` /
+  `vuna.elab.instheads` / `vuna.elab.sigs`（data / class / 实例头 / 签名四段）、
   `vuna.elab.defined`（定义齐备性检查）、`vuna.elab.bodies`
   （逐定义精化段，`vuna.elab` 的子区间）、`vuna.elab.instbodies`（实例体）、`vuna.elab.dictfix`
   （`resolveDictGoalsFix` 收敛）、`vuna.elab.rezonk` / `vuna.elab.extra`（收尾 zonk 与生成定义的

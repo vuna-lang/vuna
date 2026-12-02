@@ -20,8 +20,8 @@ for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/[01][0-9]_*/
   exit: 0
   out-equals-file: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/{name}/expected.out
 end:
-# 入口 data 必须进 split 产物 Main.ml（$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/05_entry_data / 06_entry_trait）。
-for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/05_entry_data/ $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/06_entry_trait/
+# 入口 data 必须进 split 产物 Main.ml（$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/05_entry_data / 06_entry_class）。
+for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/05_entry_data/ $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/06_entry_class/
   run: sh -c 'test -f "$TMPDIR/split-{name}/Main.ml"'
   exit: 0
   file-contains: $TMPDIR/split-{name}/Main.ml C_Color_Red

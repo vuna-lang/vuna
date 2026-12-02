@@ -3,7 +3,7 @@ import Base.Effect.Core as Eff
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Data.List as List
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Data.Nat as Nat
 
 prog : Eff [ConsoleOp@audit] Nat

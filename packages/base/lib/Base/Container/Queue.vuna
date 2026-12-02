@@ -10,9 +10,9 @@ import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.Pair
-import Base.Trait.Eq
-import Base.Trait.Num
-import Base.Trait.Show
+import Base.Class.Eq
+import Base.Class.Num
+import Base.Class.Show
 
 -- | 持久 FIFO 队列；构造器不导出。
 export record Queue a where

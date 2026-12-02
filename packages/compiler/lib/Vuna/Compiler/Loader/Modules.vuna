@@ -16,7 +16,7 @@ import Base.Data.List as List
 import Base.Data.Sort as Sort
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Lexer
-import Base.Trait.Eq as Eq
+import Base.Class.Eq as Eq
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes
@@ -76,8 +76,8 @@ projectEntryAllImports (Project ds is imps ms pkg fx entryName entryModule surfa
 
 -- 解析期的三个命名空间，与导出表 kind 一一对应，**不拍平**。
 --   values = 值命名空间（DFun / 签名 / 实例名；导出 kind "val"）
---   ctors  = 构造子命名空间（data 构造子 / record 名 / trait 方法；导出 kind "ctor"）
---   types  = 类型命名空间（data / record / trait 的类型名；导出 kind "type"）
+--   ctors  = 构造子命名空间（data 构造子 / record 名 / class 方法；导出 kind "ctor"）
+--   types  = 类型命名空间（data / record / class 的类型名；导出 kind "type"）
 -- 解析位置决定查哪个表：类型位置只查 types；值位置按 values → ctors → types（类型当项）。
 export record Namespaces(..) where
   nsValues : List String
@@ -89,7 +89,7 @@ export record Namespaces(..) where
   nsCtorSet : HashMap String Bool
   nsTypeSet : HashMap String Bool
   -- data/record 构造子的候选表（短名 → 未加模块 prefix 的 "Data.Ctor"）。
-  -- 同名构造子按族区分；trait 方法不在此表（不是族的构造子）。
+  -- 同名构造子按族区分；class 方法不在此表（不是族的构造子）。
   nsCtorCands : List (String, String)
   -- | 模块名 → 模块（解析期按 import 名查导出，见 `Modules.moduleTblOf`）。
   nsModuleTbl : HashMap String Module
@@ -733,8 +733,8 @@ findModule ((Module mname mpkg imports imps decls exports fx reexports opacity i
   else
     findModule rest name
 
--- target 是否是某个 data/record 的构造子（用于把 trait method 从“构造子重载候选”
--- 里排除；trait method 不是族的构造子，仍按原名字解析）。
+-- target 是否是某个 data/record 的构造子（用于把 class method 从“构造子重载候选”
+-- 里排除；class method 不是族的构造子，仍按原名字解析）。
 -- | 任一已加载模块里是否存在以 target 为 canonical 名的 data/record 构造子。
 export isDataOrRecordCtorTarget : List Module -> String -> Bool
 isDataOrRecordCtorTarget modules target =
@@ -777,7 +777,7 @@ isCtorTargetInDecls mname target dprefix cname (d :: rest) =
     DExtern _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DSig _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DTrait _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DClass _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DInstance _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
 
 anyCtorNamed : String -> List Ctor -> Bool

@@ -18,7 +18,7 @@ module Vuna.Compiler.Base.Diagnostics where
 -- 约定：
 -- - 符号语义稳定、**只增不删**；同语义多处共享一个构造子（不再「同规则不同码」）。
 -- - 一个码只承载**一种**语义：混了两种消息时就拆码
---   （`OpOnlyIntString` / `NotTraitMethod` / `OpNotDefinedFor`；
+--   （`OpOnlyIntString` / `NotClassMethod` / `OpNotDefinedFor`；
 --   `CtorWrongIndices` / `CtorError` 各自独立）。
 -- - 占位符 `<k>` 每个只出现一次（`substTemplate` 按序号单次替换）；需要同一实参出现两处时
 --   用两个序号并传两次（如 `WhereNeedsSig`）。

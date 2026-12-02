@@ -92,7 +92,7 @@ header book =
 filterControls : DocBook -> String
 filterControls book =
   strConcatMany
-    ["<div class='filters'>\n<select id='pkg-filter'><option value=''>All packages</option>", strConcatMany (map packageOption (packageNames book)), "</select>\n<select id='kind-filter'><option value=''>All kinds</option>", "<option value='fun'>fun</option><option value='data'>data</option><option value='record'>record</option>", "<option value='trait'>trait</option><option value='ctor'>ctor</option><option value='field'>field</option>", "<option value='method'>method</option><option value='axiom'>axiom</option><option value='extern'>extern</option>", "<option value='module'>module</option></select>\n</div>"]
+    ["<div class='filters'>\n<select id='pkg-filter'><option value=''>All packages</option>", strConcatMany (map packageOption (packageNames book)), "</select>\n<select id='kind-filter'><option value=''>All kinds</option>", "<option value='fun'>fun</option><option value='data'>data</option><option value='record'>record</option>", "<option value='class'>class</option><option value='ctor'>ctor</option><option value='field'>field</option>", "<option value='method'>method</option><option value='axiom'>axiom</option><option value='extern'>extern</option>", "<option value='module'>module</option></select>\n</div>"]
 
 -- | 内部：一个包的下拉选项。
 packageOption : String -> String

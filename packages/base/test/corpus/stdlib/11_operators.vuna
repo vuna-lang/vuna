@@ -1,5 +1,5 @@
 -- stdlib：`>>=` / `>>` 运算符使用 stdlib Monad bind（Maybe / List 实例）。
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Data.Maybe as Maybe
 import Base.Data.List as List
 

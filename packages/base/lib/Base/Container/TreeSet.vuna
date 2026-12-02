@@ -10,8 +10,8 @@ import Base.Data.Pair
 import Base.Data.Unit
 -- base 模块不自动注入 Prelude，限定名与实例需要显式 import。
 import Base.Container.TreeMap
-import Base.Trait.Ord
-import Base.Trait.Show
+import Base.Class.Ord
+import Base.Class.Show
 
 -- | 有序持久集合；构造器不导出。
 export newtype TreeSet a : Type where

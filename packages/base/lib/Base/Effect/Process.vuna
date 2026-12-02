@@ -5,8 +5,8 @@ module Base.Effect.Process where
 
 import Base.Effect.Core
 import Base.Effect.Host
-import Base.Trait.Eq
-import Base.Trait.Monad
+import Base.Class.Eq
+import Base.Class.Monad
 import Base.Data.List
 import Base.Data.Result
 

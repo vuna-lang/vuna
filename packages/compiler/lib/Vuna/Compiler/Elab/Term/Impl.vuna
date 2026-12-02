@@ -1050,9 +1050,9 @@ recordUpdatePlan ec baseTy fields sp =
           in OkC
             (UpdateAccessPlan dd ctor idxs dd.dtDataName (length fs) (recordUpdatedIndices dd fields) bodyArgs)
 
--- | `Base.Trait.Record.HasField` 字典族的 canonical 名，供上下文查找字段约束使用。
+-- | `Base.Class.Record.HasField` 字典族的 canonical 名，供上下文查找字段约束使用。
 hasFieldDictName : String
-hasFieldDictName = dictTypeName hasFieldTraitName
+hasFieldDictName = dictTypeName hasFieldClassName
 
 -- 在局部上下文里找签名约束提供的 HasField 字典（`{d : Dict_HasField (MkField "f") a t}`）。
 -- 类参数顺序固定为 f / a / t；标签按 Field 构造子里的 String 比较。
@@ -1219,11 +1219,11 @@ inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
                   )
       )
 
--- 期望结果类型已知（带 hint）且名字是 `Base.Trait.Num` 方法投影、期望类型又不是内建
+-- 期望结果类型已知（带 hint）且名字是 `Base.Class.Num` 方法投影、期望类型又不是内建
 -- Int/Nat/Float 时，跳过运算符特化、直接走带 hint 的通用推断：hint 先解出类参数与
 -- 结果类型，实参（字面量）随后按该类型 check（可经 FromInt 降级）。否则运算符特化会
 -- 先把字面量推成 Int，`1 + 2 : MyNum` 会报 expected MyNum got Int。
--- | 检查/推断方向的跳过判据：`name` 是 `Base.Trait.Num` 方法投影、期望类型是**刚性非内建**类型。
+-- | 检查/推断方向的跳过判据：`name` 是 `Base.Class.Num` 方法投影、期望类型是**刚性非内建**类型。
 -- 期望是元变量（未知）时不跳过：那属于推断位置，走「先推断实参、Nat/Int 混合提升」
 -- （如 `length xs + maxIntList ys`：Nat + Int → Int）。
 skipArithSpecForExpected : Ec -> String -> Value -> Bool
@@ -1790,12 +1790,12 @@ coerceNatOperands ec aTy bTy aTerm bTerm =
   else
     Nothing
 
--- 算术运算符名。内建 `+ - * /` 与 `Base.Trait.Num` 的方法投影（`add/sub/mul/div`）映射回
+-- 算术运算符名。内建 `+ - * /` 与 `Base.Class.Num` 的方法投影（`add/sub/mul/div`）映射回
 -- 规范运算符名后复用同一套特化——`+` 在 Loader 被别名到 `add` 之后，实例体
 -- `add x y = x + y` 仍降级成内建原语，不会退化成（自递归的）普通字典方法调用。
 -- 具体类型不是 Int/Nat/Float 时特化返回 Nothing，
--- 调用方回落到普通 trait 应用（泛型 `Num a =>` 代码走这条）。
--- 只有限定名（方法投影 `Base.Trait.Num.add`，含 `.`）才需要查类表；裸运算符名在上面直接
+-- 调用方回落到普通 class 应用（泛型 `Num a =>` 代码走这条）。
+-- 只有限定名（方法投影 `Base.Class.Num.add`，含 `.`）才需要查类表；裸运算符名在上面直接
 -- 返回，避免给每个普通应用都加 4 次类表扫描。
 arithOpNameOf : Ec -> String -> Maybe String
 arithOpNameOf ec "+" = Just "+"
@@ -1834,7 +1834,7 @@ isEIntExpr _ = Nothing
 
 -- check 模式的算术：期望类型直接决定结果域；期望 Nat 时实参也按 Nat 检查（字面量因此
 -- 能写字面量），期望 Int 时 Nat 实参经隐式提升。
--- | 算术特化的 check 入口：先把 `Base.Trait.Num` 方法投影规范化成运算符名，再交给具体类型分支。
+-- | 算术特化的 check 入口：先把 `Base.Class.Num` 方法投影规范化成运算符名，再交给具体类型分支。
 specializeArithCheckFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Value -> Span -> Check (Maybe (Term, Ec))
 specializeArithCheckFuel fuel globals ctx ec name args expected sp =
   if fuel <= 0 then
@@ -1890,7 +1890,7 @@ specializeArithCheckOpFuel fuel globals ctx ec op args expected _sp =
       _ => OkC Nothing
 
 -- infer 模式的算术：两侧都 Nat（或 Nat + 整数字面量）→ Nat；任一真正 Int → Int（Nat 提升）。
--- | 算术特化的 infer 入口：先把 `Base.Trait.Num` 方法投影规范化成运算符名，再交给具体类型分支。
+-- | 算术特化的 infer 入口：先把 `Base.Class.Num` 方法投影规范化成运算符名，再交给具体类型分支。
 specializeArithAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
 specializeArithAppFuel fuel globals ctx ec name args sp =
   if fuel <= 0 then
@@ -1989,15 +1989,15 @@ checkEFuel fuel globals ctx ec expr expected =
                   Nothing => obsDefCheckAt 3 "vuna.elab.term.core" (exprFormName expr) (\_ => checkEFuelNoRow fuel globals ctx ec expr expected)
 
 -- 字面量转换（FromString / FromInt）：期望类型不是内建字面量类型时，若期望类型上存在
--- 对应 trait 的实例，就把字面量降级成 trait 方法应用（`fromString "s"` / `fromInt n`），
+-- 对应 class 的实例，就把字面量降级成 class 方法应用（`fromString "s"` / `fromInt n`），
 -- 交给现有 `EApp` 精化处理隐式类参、字典 binder 与延迟字典目标；搜索失败返回 Nothing，
 -- 调用方回退到原推断路径（诊断不变）。探针与随后降级各查一次实例，只有非内建期望类型
 -- 位置会走到。
 -- | 把内建字面量降级成 FromString / FromInt 等方法应用；无实例时返回 Nothing。
-literalTraitLower : List (String, Term) -> Ctx -> Ec -> String -> String -> Expr -> Value -> Span -> Maybe (Expr, Ec)
-literalTraitLower globals ctx ec traitName methodName lit expected sp =
+literalClassLower : List (String, Term) -> Ctx -> Ec -> String -> String -> Expr -> Value -> Span -> Maybe (Expr, Ec)
+literalClassLower globals ctx ec className methodName lit expected sp =
   let
-    dictDom = VNeutral (NGlobal (dictTypeName traitName) [forceVal ec expected])
+    dictDom = VNeutral (NGlobal (dictTypeName className) [forceVal ec expected])
   in case searchInstanceIn globals ctx ec dictDom sp of
     ErrC _ => Nothing
     OkC (_, ec1) =>
@@ -2131,60 +2131,60 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             else if g == intTypeName then
               checkByInferFuel (fuel - 1) globals ctx ec expr expected
             else
-              case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
                 Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
                 Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VMeta _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VType _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VPi _ _ _ _ _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VLam _ _ _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VNeutral _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VApp _ _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VCon _ _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VCase _ _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VProj _ _ _ _ _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VInt _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VStr _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VBool _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VIf _ _ _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VFloat _ =>
-            case literalTraitLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       EStr s sp =>
@@ -2193,60 +2193,60 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             if g == strTypeName then
               OkC (TStr s, ec)
             else
-              case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
                 Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
                 Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VMeta _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VType _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VPi _ _ _ _ _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VLam _ _ _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VNeutral _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VApp _ _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VCon _ _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VCase _ _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VProj _ _ _ _ _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VInt _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VStr _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VBool _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VIf _ _ _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VFloat _ =>
-            case literalTraitLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       EFloat raw sp =>
@@ -2255,60 +2255,60 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             if g == floatTypeName then
               OkC (TFloat raw, ec)
             else
-              case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
                 Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
                 Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VMeta _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VType _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VPi _ _ _ _ _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VLam _ _ _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VNeutral _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VApp _ _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VCon _ _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VCase _ _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VProj _ _ _ _ _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VInt _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VStr _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VBool _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VIf _ _ _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VFloat _ =>
-            case literalTraitLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       ELam names body sp => checkLamFuel (fuel - 1) globals ctx ec names body expected (nodeRefSpan sp)
@@ -3211,7 +3211,7 @@ checkAppFuel fuel globals ctx ec fn args expected sp =
         else
           case ctxLookup (name) ctx of
             -- 值与构造子混排的重载候选：按**应用结果类型**选（与 check 位的裸名同口径）。
-            -- 局部 binder 不可能是运算符方法（`+` / `==` / `Base.Trait.Num.x` 这类名字都要么是
+            -- 局部 binder 不可能是运算符方法（`+` / `==` / `Base.Class.Num.x` 这类名字都要么是
             -- 全局、要么是运算符语法），直接走推断即可，省掉每处引用一次的运算符特化链。
             Just _ => checkByInferFuel (fuel - 1) globals ctx ec (EApp fn args (detachedNodeRef sp)) expected
             -- **类型位置 = 期望是宇宙且名字在类型命名空间**。位置本身不能单独决定
@@ -3417,7 +3417,7 @@ specializeOpAppFuel fuel globals ctx ec name args sp =
                 )
       )
 
--- 模板洞 `${e}` 由 Loader 降级成 `Base.Trait.Interp.interp e`。对**原始类型**可以按
+-- 模板洞 `${e}` 由 Loader 降级成 `Base.Class.Interp.interp e`。对**原始类型**可以按
 -- base 里的实例定义直接降级，省掉每个洞的字典目标与实例搜索（模板密集的源码自检会因此
 -- 退化到分钟级）：
 --   * String：具体实例 `interp s = s`（恒等）；

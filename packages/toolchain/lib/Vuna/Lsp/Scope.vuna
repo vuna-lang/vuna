@@ -148,7 +148,7 @@ resolveByOpenModules idx scope name =
 -- | 内部：canonical target → Index 符号。
 --
 -- target 是 `<模块>.名字`（值 / 字段 / 选择器）或 `<模块>.<类型>.<构造子>` /
--- `<模块>.<trait>.<方法>`（构造子 / trait 方法）；Index 的构造子 / 方法符号是
+-- `<模块>.<class>.<方法>`（构造子 / class 方法）；Index 的构造子 / 方法符号是
 -- `<模块>.名字`，所以取 target 的最长模块名前缀 + 末段。
 indexSymbolOfTarget : Index -> List Module -> String -> Maybe Sym
 indexSymbolOfTarget idx modules target = lookupFullName idx (indexNameOfTarget modules target)

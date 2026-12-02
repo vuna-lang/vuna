@@ -13,8 +13,8 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Common
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
-import Base.Trait.Enumerate
-import Base.Trait.Show
+import Base.Class.Enumerate
+import Base.Class.Show
 
 -- ---------------------------------------------------------------
 -- TC_：精化 / 终止性 / 覆盖性诊断（Elab）
@@ -43,7 +43,7 @@ export data TcErr(..) : Nat -> Type where
   ConstraintNotDict : TcErr 0
   InstanceMissingMethod : TcErr 0
   OrphanInstance : TcErr 0
-  InterfaceNoParam : TcErr 0
+  ClassNoParam : TcErr 0
   NoInstParam : TcErr 0
   IntStringCaseNeedsFallback : TcErr 0
   IntStringCaseRestriction : TcErr 0
@@ -88,11 +88,11 @@ export data TcErr(..) : Nat -> Type where
   NoInstanceFound : String -> TcErr 1
   -- 实例搜索的递归深度 / via 链预算耗尽（不是真的缺实例）。
   InstanceSearchExhausted : String -> TcErr 1
-  -- 模板字符串插值（`${e}` → `Base.Trait.Interp.interp e`）找不到 `Interp`/`Show` 实例。
+  -- 模板字符串插值（`${e}` → `Base.Class.Interp.interp e`）找不到 `Interp`/`Show` 实例。
   InterpNoInstance : String -> TcErr 1
   NotExhaustive : String -> TcErr 1
   SignatureNoDef : String -> TcErr 1
-  UnknownInterface : String -> TcErr 1
+  UnknownClass : String -> TcErr 1
   UnknownName : String -> TcErr 1
   UnsolvedHole : String -> TcErr 1
   UnsolvedMetavarInfer : String -> TcErr 1
@@ -129,7 +129,7 @@ export data TcErr(..) : Nat -> Type where
   CtorWrongIndices : String -> String -> TcErr 2
   -- 严格正性：字段类型在负位置（Pi 定义域 / 其它族实参里的负位置）出现本族。
   CtorNotStrictlyPositive : String -> String -> TcErr 2
-  NotTraitMethod : String -> String -> TcErr 2
+  NotClassMethod : String -> String -> TcErr 2
   OpNotDefinedFor : String -> String -> TcErr 2
   OpOnlyIntString : String -> String -> TcErr 2
   UnknownConstructorInCase : String -> String -> TcErr 2
@@ -181,7 +181,7 @@ data TcCode : Type where
   TC_ConstraintNotDict : TcCode
   TC_InstanceMissingMethod : TcCode
   TC_OrphanInstance : TcCode
-  TC_InterfaceNoParam : TcCode
+  TC_ClassNoParam : TcCode
   TC_NoInstParam : TcCode
   TC_IntStringCaseNeedsFallback : TcCode
   TC_IntStringCaseRestriction : TcCode
@@ -225,7 +225,7 @@ data TcCode : Type where
   TC_InterpNoInstance : TcCode
   TC_NotExhaustive : TcCode
   TC_SignatureNoDef : TcCode
-  TC_UnknownInterface : TcCode
+  TC_UnknownClass : TcCode
   TC_UnknownName : TcCode
   TC_UnsolvedHole : TcCode
   TC_UnsolvedMetavarInfer : TcCode
@@ -252,7 +252,7 @@ data TcCode : Type where
   TC_CtorError : TcCode
   TC_CtorWrongIndices : TcCode
   TC_CtorNotStrictlyPositive : TcCode
-  TC_NotTraitMethod : TcCode
+  TC_NotClassMethod : TcCode
   TC_OpNotDefinedFor : TcCode
   TC_OpOnlyIntString : TcCode
   TC_UnknownConstructorInCase : TcCode
@@ -303,7 +303,7 @@ tcCodeOf InstanceHeadNotApp = TC_InstanceHeadNotApp
 tcCodeOf ConstraintNotDict = TC_ConstraintNotDict
 tcCodeOf InstanceMissingMethod = TC_InstanceMissingMethod
 tcCodeOf OrphanInstance = TC_OrphanInstance
-tcCodeOf InterfaceNoParam = TC_InterfaceNoParam
+tcCodeOf ClassNoParam = TC_ClassNoParam
 tcCodeOf NoInstParam = TC_NoInstParam
 tcCodeOf IntStringCaseNeedsFallback = TC_IntStringCaseNeedsFallback
 tcCodeOf IntStringCaseRestriction = TC_IntStringCaseRestriction
@@ -347,7 +347,7 @@ tcCodeOf (InstanceSearchExhausted _) = TC_InstanceSearchExhausted
 tcCodeOf (InterpNoInstance _) = TC_InterpNoInstance
 tcCodeOf (NotExhaustive _) = TC_NotExhaustive
 tcCodeOf (SignatureNoDef _) = TC_SignatureNoDef
-tcCodeOf (UnknownInterface _) = TC_UnknownInterface
+tcCodeOf (UnknownClass _) = TC_UnknownClass
 tcCodeOf (UnknownName _) = TC_UnknownName
 tcCodeOf (UnsolvedHole _) = TC_UnsolvedHole
 tcCodeOf (UnsolvedMetavarInfer _) = TC_UnsolvedMetavarInfer
@@ -374,7 +374,7 @@ tcCodeOf (CtorDoesNotReturn _ _) = TC_CtorDoesNotReturn
 tcCodeOf (CtorError _ _) = TC_CtorError
 tcCodeOf (CtorWrongIndices _ _) = TC_CtorWrongIndices
 tcCodeOf (CtorNotStrictlyPositive _ _) = TC_CtorNotStrictlyPositive
-tcCodeOf (NotTraitMethod _ _) = TC_NotTraitMethod
+tcCodeOf (NotClassMethod _ _) = TC_NotClassMethod
 tcCodeOf (OpNotDefinedFor _ _) = TC_OpNotDefinedFor
 tcCodeOf (OpOnlyIntString _ _) = TC_OpOnlyIntString
 tcCodeOf (UnknownConstructorInCase _ _) = TC_UnknownConstructorInCase
@@ -421,12 +421,11 @@ tcTemplate TC_ImpossibleBranchEmptyCtx =
   "branch is impossible (its context contains an empty inductive family)"
 tcTemplate TC_ImpossibleBranchIndex = "branch is impossible (index constraints are unsatisfiable)"
 tcTemplate TC_IndexFuel = "index unification ran out of reduction fuel"
-tcTemplate TC_InstanceHeadNotApp = "instance head must be an interface application (e.g. Show Int)"
-tcTemplate TC_ConstraintNotDict =
-  "constraint must be an interface application (e.g. Eq a, Convert a b)"
-tcTemplate TC_InstanceMissingMethod = "instance is missing an interface method implementation"
-tcTemplate TC_OrphanInstance = "orphan instance: declare it in the trait or head type module"
-tcTemplate TC_InterfaceNoParam = "interfaces must have at least one parameter"
+tcTemplate TC_InstanceHeadNotApp = "instance head must be a class application (e.g. Show Int)"
+tcTemplate TC_ConstraintNotDict = "constraint must be a class application (e.g. Eq a, Convert a b)"
+tcTemplate TC_InstanceMissingMethod = "instance is missing a class method implementation"
+tcTemplate TC_OrphanInstance = "orphan instance: declare it in the class or head type module"
+tcTemplate TC_ClassNoParam = "classes must have at least one parameter"
 tcTemplate TC_NoInstParam = "the @ override requires an implicit String instance parameter"
 tcTemplate TC_IntStringCaseNeedsFallback =
   "case on Int / String needs a variable or wildcard fallback branch"
@@ -470,7 +469,7 @@ tcTemplate TC_ExpectedSignature = "expected a type signature for <0>"
 tcTemplate TC_ExpectedType = "expected a type (got <0>)"
 tcTemplate TC_FfiTypeUnsupported = "extern type is outside the supported FFI subset: <0>"
 tcTemplate TC_EqRequiresEvidence =
-  "cannot use == or /= on values of type <0> without an Eq instance (derive Eq or bring the Eq trait into scope)"
+  "cannot use == or /= on values of type <0> without an Eq instance (derive Eq or bring the Eq class into scope)"
 tcTemplate TC_InstanceUnknownMethod = "instance has unknown method <0>"
 tcTemplate TC_InstanceDuplicateMethod =
   "instance declares method <0> more than once (same method, two spellings)"
@@ -482,7 +481,7 @@ tcTemplate TC_InterpNoInstance =
   "template interpolation needs an Interp or Show instance for <0> (derive Show, define instance Interp <0>, or convert with show / strFromInt)"
 tcTemplate TC_NotExhaustive = "case is not exhaustive: missing <0>"
 tcTemplate TC_SignatureNoDef = "signature for <0> has no definition"
-tcTemplate TC_UnknownInterface = "unknown interface <0> in instance head or constraint"
+tcTemplate TC_UnknownClass = "unknown class <0> in instance head or constraint"
 tcTemplate TC_UnknownName = "unknown name <0>"
 tcTemplate TC_UnsolvedHole = "unsolved hole <0>"
 tcTemplate TC_UnsolvedMetavarInfer =
@@ -501,7 +500,7 @@ tcTemplate TC_CtorDoesNotReturn = "constructor <0> does not return <1>"
 tcTemplate TC_CtorError = "constructor <0>: <1>"
 tcTemplate TC_CtorWrongIndices = "constructor <0> has the wrong number of indices for <1>"
 tcTemplate TC_CtorNotStrictlyPositive = "constructor <0> is not strictly positive: <1>"
-tcTemplate TC_NotTraitMethod = "<0> is not a method of trait <1>"
+tcTemplate TC_NotClassMethod = "<0> is not a method of class <1>"
 tcTemplate TC_OpNotDefinedFor = "<0> is not defined for <1> (Ord instance required)"
 tcTemplate TC_OpOnlyIntString = "<0> is only defined for Int and String (found <1>)"
 tcTemplate TC_UnknownConstructorInCase = "unknown constructor <0> in case <1>"
@@ -564,11 +563,11 @@ tcDesc TC_ImplicitParamKind = "隐式形参必须是类型或归纳族"
 tcDesc TC_ImpossibleBranchEmptyCtx = "分支不可达（上下文含空归纳族）"
 tcDesc TC_ImpossibleBranchIndex = "分支不可达（索引约束不可满足）"
 tcDesc TC_IndexFuel = "索引归一化耗尽归约燃料"
-tcDesc TC_InstanceHeadNotApp = "instance 头必须是接口应用"
-tcDesc TC_ConstraintNotDict = "约束必须是接口应用"
-tcDesc TC_InstanceMissingMethod = "instance 缺少接口方法实现"
-tcDesc TC_OrphanInstance = "实例应声明在 trait 或 head 类型的定义模块"
-tcDesc TC_InterfaceNoParam = "接口至少需要一个参数"
+tcDesc TC_InstanceHeadNotApp = "instance 头必须是类型类应用"
+tcDesc TC_ConstraintNotDict = "约束必须是类型类应用"
+tcDesc TC_InstanceMissingMethod = "instance 缺少类型类方法实现"
+tcDesc TC_OrphanInstance = "实例应声明在 class 或 head 类型的定义模块"
+tcDesc TC_ClassNoParam = "类型类至少需要一个参数"
 tcDesc TC_NoInstParam = "@ 覆盖需要隐式 String 实例参数"
 tcDesc TC_IntStringCaseNeedsFallback =
   "Int、String、Nat 的 case 需要变量或通配符兜底分支"
@@ -607,15 +606,15 @@ tcDesc TC_ExpectedSignature = "缺少类型签名"
 tcDesc TC_ExpectedType = "需要类型（该表达式不是类型）"
 tcDesc TC_FfiTypeUnsupported = "extern 类型超出受限的 FFI 子集"
 tcDesc TC_EqRequiresEvidence = "相等比较需要 Eq 实例（没有泛型兜底）"
-tcDesc TC_InstanceUnknownMethod = "instance 含未知的接口方法"
-tcDesc TC_InstanceDuplicateMethod = "instance 重复声明同一接口方法（两种写法）"
+tcDesc TC_InstanceUnknownMethod = "instance 含未知的类型类方法"
+tcDesc TC_InstanceDuplicateMethod = "instance 重复声明同一类型类方法（两种写法）"
 tcDesc TC_NeedsTwoArgs = "需要恰好两个实参"
 tcDesc TC_NoInstanceFound = "找不到实例"
 tcDesc TC_InstanceSearchExhausted = "实例搜索递归预算耗尽，不是缺实例"
 tcDesc TC_InterpNoInstance = "插值缺少 Interp 或 Show 实例"
 tcDesc TC_NotExhaustive = "case 覆盖性不足：缺少分支"
 tcDesc TC_SignatureNoDef = "签名没有对应的定义"
-tcDesc TC_UnknownInterface = "未知接口"
+tcDesc TC_UnknownClass = "未知类型类"
 tcDesc TC_UnknownName = "引用了未绑定的名字"
 tcDesc TC_UnsolvedHole = "未填写的洞"
 tcDesc TC_UnsolvedMetavarInfer = "无法推断类型（存在未求解的元变量）"
@@ -644,7 +643,7 @@ tcDesc TC_CtorError = "构造子应用形态不合法"
 tcDesc TC_CtorWrongIndices = "构造子索引个数不符"
 tcDesc TC_CtorNotStrictlyPositive =
   "构造子字段在负位置引用本族（不满足严格正性）"
-tcDesc TC_NotTraitMethod = "名字不是该 trait 的方法"
+tcDesc TC_NotClassMethod = "名字不是该类型类的方法"
 tcDesc TC_OpNotDefinedFor = "运算符未对该类型定义"
 tcDesc TC_OpOnlyIntString = "运算符只对 Int 和 String 定义"
 tcDesc TC_UnknownConstructorInCase = "分支的构造子不属于该族"

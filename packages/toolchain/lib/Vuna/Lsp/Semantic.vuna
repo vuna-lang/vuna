@@ -1,8 +1,8 @@
 -- | LSP semantic tokens：CST 词法流 + 当前文件声明表 → 语义分类。
 --
 -- 分类来源是 [Vuna.Compiler.Frontend.Cst] 的 `lexCst`（O(bytes)）加同一份源码 parse 得到的
--- 声明表（模块 / import 前缀、data / record / trait 名、构造子、record 字段、函数 / axiom /
--- extern、trait 方法、顶层子句参数）。只输出能确定的 token：关键字、数字、标识符分类。
+-- 声明表（模块 / import 前缀、data / record / class 名、构造子、record 字段、函数 / axiom /
+-- extern、class 方法、顶层子句参数）。只输出能确定的 token：关键字、数字、标识符分类。
 --
 -- 字符串、注释与运算符不产出语义 token：语义 token 会覆盖 TextMate 语法层，而模板字符串里的
 -- `${}` 插值、转义与运算符只有语法层能正确分层。
@@ -61,7 +61,7 @@ tkEnumMember = 2
 tkFunction : Int
 tkFunction = 3
 
--- | token type 索引：trait 方法。
+-- | token type 索引：class 方法。
 tkMethod : Int
 tkMethod = 4
 
@@ -100,7 +100,7 @@ modHole = 1
 record DeclTable where
   -- | 模块头、import 与 import alias 的点分前缀。
   dtNamespaces : List String
-  -- | data / record / trait 的声明名。
+  -- | data / record / class 的声明名。
   dtTypes : List String
   -- | data 构造子名。
   dtCtors : List String
@@ -108,7 +108,7 @@ record DeclTable where
   dtFields : List String
   -- | 顶层函数名（签名、定义、axiom、extern）。
   dtFuns : List String
-  -- | trait 方法名。
+  -- | class 方法名。
   dtMethods : List String
   -- | 顶层函数子句的模式绑定名。
   dtParams : List String
@@ -175,9 +175,9 @@ declFunsOf (DAxiom n _ _) = [n]
 declFunsOf (DExtern n _ _ _) = [n]
 declFunsOf _ = []
 
--- | 内部：trait 声明的方法名（其他声明给 []）。
+-- | 内部：class 声明的方法名（其他声明给 []）。
 declMethodsOf : Decl -> List String
-declMethodsOf (DTrait _ _ _ methods _) = map traitMethodName methods
+declMethodsOf (DClass _ _ _ methods _) = map classMethodName methods
 declMethodsOf _ = []
 
 -- | 内部：函数子句模式里绑定的名字（其他声明给 []）。

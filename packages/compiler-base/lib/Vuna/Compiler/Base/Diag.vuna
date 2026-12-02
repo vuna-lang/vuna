@@ -14,7 +14,7 @@ module Vuna.Compiler.Base.Diag where
 -- 本模块不 import `Common`（避免 Common -> Diag -> Common 成环）：Span 来自 `Source`。
 import Vuna.Compiler.Base.Source
 import Vuna.Compiler.Base.Diagnostics.Ic
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Data.List as List
 import Base.Data.Pair as Pair
 
@@ -56,7 +56,7 @@ export data Category(..) : Type where
   CatQuantity : Category
   CatEffects : Category
   CatRecords : Category
-  CatTraits : Category
+  CatClasses : Category
   CatCodegen : Category
   CatPackage : Category
   CatTool : Category

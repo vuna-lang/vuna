@@ -31,8 +31,8 @@ sample =
     ++ "  x : Int\n"
     ++ "  y : Int\n"
     ++ "\n"
-    ++ "-- trait 与方法签名\n"
-    ++ "trait Show a where\n"
+    ++ "-- class 与方法签名\n"
+    ++ "class Show a where\n"
     ++ "  show : a -> String\n"
     ++ "\n"
     ++ "f : Int -> Int\n"
@@ -172,17 +172,17 @@ ctorRefOf c = c.ctorRef
 fieldRefOf : Field -> NodeRef
 fieldRefOf f = f.fieldRef
 
-traitMethodRefOf : TraitMethod -> NodeRef
-traitMethodRefOf m = m.traitMethodRef
+classMethodRefOf : ClassMethod -> NodeRef
+classMethodRefOf m = m.classMethodRef
 
 fixityRefOf : FixityDecl -> NodeRef
 fixityRefOf d = d.fixityRef
 
--- | 成员（构造子 / 字段 / trait 方法）的 id 在树里各自指回同 kind 的节点。
+-- | 成员（构造子 / 字段 / class 方法）的 id 在树里各自指回同 kind 的节点。
 declMembersOk : HashMap Int CstNode -> Decl -> Bool
 declMembersOk index (DData _ _ _ ctors _ _ _ _ _ _) = refsOk index "ctor" (map ctorRefOf ctors)
 declMembersOk index (DRecord _ _ fields _ _ _ _) = refsOk index "field" (map fieldRefOf fields)
-declMembersOk index (DTrait _ _ _ methods _) = refsOk index "method" (map traitMethodRefOf methods)
+declMembersOk index (DClass _ _ _ methods _) = refsOk index "method" (map classMethodRefOf methods)
 declMembersOk index _ = True
 
 declsMembersOk : HashMap Int CstNode -> List Decl -> Bool
@@ -313,7 +313,7 @@ declExprSites fuel d =
       DSig _ ctx ty _ => append (concatMap (exprSitesAt (fuel - 1)) ctx) (exprSitesAt (fuel - 1) ty)
       DFun _ pats body _ => exprSitesAt (fuel - 1) body
       DRecord _ _ fields _ _ _ _ => concatMap (fieldTypeSites (fuel - 1)) fields
-      DTrait _ params supers methods _ => append (concatMap (traitParamSites (fuel - 1)) params) (append (concatMap (exprSitesAt (fuel - 1)) supers) (concatMap (methodTypeSites (fuel - 1)) methods))
+      DClass _ params supers methods _ => append (concatMap (classParamSites (fuel - 1)) params) (append (concatMap (exprSitesAt (fuel - 1)) supers) (concatMap (methodTypeSites (fuel - 1)) methods))
       DInstance ctx head methods _ => append (concatMap (exprSitesAt (fuel - 1)) ctx) (append (exprSitesAt (fuel - 1) head) (concatMap (declExprSites (fuel - 1)) methods))
 
 ctorTypeSites : Int -> Ctor -> List Site
@@ -322,18 +322,18 @@ ctorTypeSites fuel (Ctor _ ty _ r) = if fuel <= 0 then [] else exprSitesAt (fuel
 fieldTypeSites : Int -> Field -> List Site
 fieldTypeSites fuel f = if fuel <= 0 then [] else exprSitesAt (fuel - 1) (fieldType f)
 
-methodTypeSites : Int -> TraitMethod -> List Site
+methodTypeSites : Int -> ClassMethod -> List Site
 methodTypeSites fuel m = if fuel <= 0 then [] else exprSitesAt (fuel - 1) (methodTy m)
 
-methodTy : TraitMethod -> Expr
-methodTy m = m.traitMethodType
+methodTy : ClassMethod -> Expr
+methodTy m = m.classMethodType
 
-traitParamSites : Int -> TraitParam -> List Site
-traitParamSites fuel param =
+classParamSites : Int -> ClassParam -> List Site
+classParamSites fuel param =
   if fuel <= 0 then
     []
   else
-    case param.traitParamKind of
+    case param.classParamKind of
       Nothing => []
       Just k => exprSitesAt (fuel - 1) k
 
@@ -577,7 +577,7 @@ reexportSample =
   "module M where\n"
     ++ "\n"
     ++ "export module Base.Data as Data\n"
-    ++ "export module Base.Trait\n"
+    ++ "export module Base.Class\n"
     ++ "export import Base.Data.Pair (fst)\n" ++ "\n" ++ "opaque hidden : Int\n" ++ "hidden = 1\n"
 
 projectionOkOn : String -> Bool

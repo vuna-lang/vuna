@@ -1,7 +1,7 @@
 -- D2/D3/D6：裸标签行 = 默认实例名 "default"；perform / handle 都不写实例名。
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Data.Nat as Nat
 
 prog : Eff [ConsoleOp] Nat

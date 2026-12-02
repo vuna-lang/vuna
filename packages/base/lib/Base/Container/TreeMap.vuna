@@ -10,10 +10,10 @@ import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.Pair
-import Base.Trait.Num
+import Base.Class.Num
 -- `insert` / `remove` / `lookup` 的 `<` 提升成 `Dict_Ord`；显式 import 保证类存在与 split 单元顺序。
-import Base.Trait.Ord
-import Base.Trait.Show
+import Base.Class.Ord
+import Base.Class.Show
 
 -- | 内部：AVL 树（构造器不导出）；`Node` 的第一个字段是子树高度。
 export data Tree k v : Type where

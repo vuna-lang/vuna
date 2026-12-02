@@ -33,7 +33,7 @@ export record DocTable(..) where
 export docForDecl : DocTable -> String -> String
 docForDecl table name = lookupPair name (docTableDecls table)
 
--- | 查 `data` / `record` / `trait` 成员（构造子 / 字段 / 方法）的 docstring；没有 doc 时返回空串。
+-- | 查 `data` / `record` / `class` 成员（构造子 / 字段 / 方法）的 docstring；没有 doc 时返回空串。
 export docForMember : DocTable -> String -> String -> String
 docForMember table parent name = lookupPair "${parent}\t${name}" (docTableMembers table)
 

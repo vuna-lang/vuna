@@ -4,7 +4,7 @@
 import Base.Effect.Core as Eff
 import Base.Effect.State as EffState
 import Base.Data.List as List
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Data.Nat as Nat
 
 oneN : Nat

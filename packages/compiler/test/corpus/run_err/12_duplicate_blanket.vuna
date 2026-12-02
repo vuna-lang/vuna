@@ -1,4 +1,4 @@
-trait Wrap a where
+class Wrap a where
   wrap : a -> String
 
 instance Wrap a where

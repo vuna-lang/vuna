@@ -156,7 +156,7 @@ desugarRecordDecl records d =
         (\pats2 => Vuna.Compiler.Base.Common.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
     DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp => OkC d
     DRecord _name _params _fields _derivings _viaField _lin _sp => OkC d
-    DTrait _name _params _supers _methods _sp => OkC d
+    DClass _name _params _supers _methods _sp => OkC d
     DInstance ctxE head methods sp =>
       Vuna.Compiler.Base.Common.bind
         (Vuna.Compiler.Base.Common.traverse (desugarRecordDecl records) methods)
@@ -346,7 +346,7 @@ hasFieldInstanceDecl rname params ctor n fi fname fty =
         [] => EVar (rname) fref
         _ => EApp (EVar (rname) fref) (map (\p => EVar (p) fref) params) fref
     label = EApp (EVar (hasFieldLabelName) fref) [EStr fname fref] fref
-    head = EApp (EVar (hasFieldTraitName) fref) [label, recType, fty] fref
+    head = EApp (EVar (hasFieldClassName) fref) [label, recType, fty] fref
     pats = recordInstancePats n fsp
     body =
       ECase

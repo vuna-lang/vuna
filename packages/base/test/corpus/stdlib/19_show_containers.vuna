@@ -6,7 +6,7 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Pair as Pair
 import Base.Data.Result as Result
-import Base.Trait.Show as Show
+import Base.Class.Show as Show
 
 nothingInt : Maybe Int
 nothingInt = Nothing

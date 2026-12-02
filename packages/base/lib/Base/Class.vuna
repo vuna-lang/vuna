@@ -1,0 +1,39 @@
+-- | class 门面：class、类型层定义与转换（字面量 / 显式）。既扁平重导出（`import Base.Class` 直接用名字），
+-- 也提供命名空间路径（`import Base.Class.Monad as Monad`）。
+module Base.Class where
+
+export module Base.Class.Eq
+export module Base.Class.Eq as Eq
+export module Base.Class.Ord
+export module Base.Class.Ord as Ord
+export module Base.Class.Show
+export module Base.Class.Show as Show
+export module Base.Class.Interp
+export module Base.Class.Interp as Interp
+export module Base.Class.Hashable
+export module Base.Class.Hashable as Hashable
+export module Base.Class.Monoid
+export module Base.Class.Monoid as Monoid
+export module Base.Class.Foldable
+export module Base.Class.Foldable as Foldable
+export module Base.Class.Traversable
+export module Base.Class.Traversable as Traversable
+export module Base.Class.Functor as Functor
+export module Base.Class.Applicative as Applicative
+export module Base.Class.Monad
+export module Base.Class.Monad as Monad
+export module Base.Class.Field as Field
+export module Base.Class.Record
+export module Base.Class.Record as Record
+export module Base.Class.Num
+export module Base.Class.Num as Num
+export module Base.Class.Neg
+export module Base.Class.Neg as Neg
+export module Base.Class.FromInt
+export module Base.Class.FromInt as FromInt
+export module Base.Class.FromString
+export module Base.Class.FromString as FromString
+export module Base.Class.Convert
+export module Base.Class.Convert as Convert
+export module Base.Class.Enumerate
+export module Base.Class.Enumerate as Enumerate

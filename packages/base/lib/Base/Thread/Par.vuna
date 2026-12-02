@@ -17,12 +17,12 @@
 module Base.Thread.Par where
 
 import Base.Effect.Types
-import Base.Trait.Monad
-import Base.Trait.Monoid
-import Base.Trait.Foldable
-import Base.Trait.Traversable
-import Base.Trait.Num
-import Base.Trait.Ord
+import Base.Class.Monad
+import Base.Class.Monoid
+import Base.Class.Foldable
+import Base.Class.Traversable
+import Base.Class.Num
+import Base.Class.Ord
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Nat

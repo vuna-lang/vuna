@@ -3,7 +3,7 @@
 -- handler 是 `runError`；`catchError` 做错误恢复。错误类型 `e` 泛型；`Base.Data.Result` 固定 String 错误，是另外的专门版，不复用本类型。
 module Base.Effect.Pure.Error where
 
-import Base.Trait.Monad
+import Base.Class.Monad
 
 -- | 库级 Error monad 的和类型：成功 `MkOk a` 或失败 `MkErr e`（构造器不导出，用 `ok` / `throwError` 构造）。
 export data Error e a : Type where

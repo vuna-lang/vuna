@@ -10,7 +10,7 @@
 | --- | --- |
 | `Base.Data.Function` | 函数组合子与低优先级应用：`id` / `const` / `flip` / `compose` / `($)` / `(|>)`；`$`（`infixr 0`）与 `|>`（`infixl 1`）的 fixity 声明在 `Base.Internal.Operator`，随 `Prelude` 可见 |
 | `Base.Data.Pair` / `Base.Data.Bool` / `Base.Data.List` / `Base.Data.Maybe` / `Base.Data.Result` | 核心代数数据类型与常用 helper（append/reverse/map/filter/foldl/foldr/traverse/step/...）；`List` 另有候选选择组合子 `firstJust`（首个 `Just`）与 `firstSuccess`（顺序尝试动作，命中即停）；`Result` / `Maybe` / `List` 带 `Functor`/`Applicative`/`Monad` 实例（`do` 可用）；容器带约束 `Show`，代数容器另带 `Eq`（List/Maybe/Pair 还有 `Ord`），容器 `Show` 的插值经 blanket `Interp` 复用 |
-| `Base.Trait.Field` / `Base.Trait.Record` | `Field` 类型级字段标签（`Field "id"`）+ `HasField` trait：nominal record 的泛型读访问；`Base.Trait.Record` 重导出 `Base.Trait.Field`；实例由编译器按 record 字段自动生成（仅导入 Base.Trait.Record 的模块）。见 [records-traits.md](records-traits.md)「HasField」 |
+| `Base.Class.Field` / `Base.Class.Record` | `Field` 类型级字段标签（`Field "id"`）+ `HasField` class：nominal record 的泛型读访问；`Base.Class.Record` 重导出 `Base.Class.Field`；实例由编译器按 record 字段自动生成（仅导入 Base.Class.Record 的模块）。见 [records-classes.md](records-classes.md)「HasField」 |
 | `Base.Data.String` | split/join/lines/unlines/trim/contains/startsWith/endsWith/repeat/substring；`byteLength : String -> Nat`；十进制解析 `parseNat` / `parseInt` / `parseIntOr`（只接受 `[+-]?[0-9]+`，溢出 `Nothing`） |
 | `Base.Data.Sort` | 稳定排序 `mergeSort` / `sortBy`：已有序输入直接返回，长度 ≤16 走插入排序，其余混合归并（O(n log n)，归并步尾递归） |
 | `Base.Container.Map` | 关联表实现的抽象 Map（empty/insert/lookup/remove/keys/values/size/...）；小表用 |
@@ -21,8 +21,8 @@
 | `Base.Container.Queue` | 持久 FIFO 队列（双列表；push/pushAll/pop/peek/isEmpty/size/fromList/toList；push/pop O(1) 摊还、size O(1)）；worklist / BFS |
 | `Base.Container.PriorityQueue` | 键泛型的优先队列（左偏堆，min-heap；push/pop O(log n)、peek/size O(1)、toAscList/fromList；元素需 `Ord`） |
 | `Base.Data.Unit` | 单元素类型 `Unit(..)`（`MkUnit`）+ `Eq` / `Ord` / `Show` / `Semigroup` / `Monoid` / `Hashable` 实例 |
-| `Base.Trait.Hashable` | 通用哈希 trait：`hash : a -> Int`、`hashStr`（String 的 0..1023 哈希）、`hashCombine`；`String`/`Int`/`Bool`/`Nat`/`Unit`/`List`/`Maybe`/`Pair`/`Result`/`Ordering` 实例，用户类型可 `deriving (Hashable)` |
-| `Base.Trait.Enumerate` | 有限类型枚举 trait：`allValues : List a`；`deriving (Enumerate)` 只接受无类型参数、全部构造子无字段的 data，顺序 = 声明顺序 |
+| `Base.Class.Hashable` | 通用哈希 class：`hash : a -> Int`、`hashStr`（String 的 0..1023 哈希）、`hashCombine`；`String`/`Int`/`Bool`/`Nat`/`Unit`/`List`/`Maybe`/`Pair`/`Result`/`Ordering` 实例，用户类型可 `deriving (Hashable)` |
+| `Base.Class.Enumerate` | 有限类型枚举 class：`allValues : List a`；`deriving (Enumerate)` 只接受无类型参数、全部构造子无字段的 data，顺序 = 声明顺序 |
 | `Base.Data.Bits` | 位运算命名库 + 32-bit 固定宽度包装：`band` / `bor` / `bxor` / `bnot` / `shl` / `shr`（63-bit 语义，移位越界 = 0）+ `mask8` / `mask32` / `shl32` / `shr32` / `add32` / `rotr32` / `rol32`；SHA-256 / 编码类算法使用 |
 | `Base.Data.Sha1` | SHA-1（RFC 3174）：`sha1` 给 40 字符小写十六进制摘要，`sha1Raw` 给 20 字节；输入按 UTF-8 字节串处理 |
 | `Base.Data.Base64` | Base64（RFC 4648 标准字母表、带 padding）：`base64Encode` / `base64EncodeString` / `base64Decode`；解码严格（长度、字母表、padding 位置），失败是 `Nothing` |
@@ -33,24 +33,24 @@
 | `Base.Effect.Pure.State` / `Base.Effect.Pure.Reader` / `Base.Effect.Pure.Error` | 库级效应 monad：纯函数表示 + `Functor`/`Applicative`/`Monad` 实例（`do` 可用）；`State` 是 `s -> Pair a s`、`Reader` 是 `e -> a`、`Error` 是泛型 `Ok`/`Err` 和；handler 是 `runState` / `evalState` / `execState`、`runReader` / `ask` / `local`、`runError` / `throwError` / `catchError`。通用运行时效应见 `Base.Effect.Core`（[effects.md](effects.md) §8） |
 | `Base.Data.Nat` | 非负整数（`Zero` / `Succ`）；运行时是 OCaml `int`。`plus` / `minus` / `mult` / `toInt` / `fromIntClamp` / `fromIntMaybe` / `pred` / `isZero` + `Num`（除法经 `Num.div` / `/`）+ `Eq` / `Ord` / `Show` / `Hashable` / `Semigroup` / `Monoid` / `Convert Nat Int` / `ConvertMaybe Int Nat` 实例 |
 | `Base.Data.Fin` | 长度索引位置：`Fin n` 恰有 n 个值（`FZero` / `FSucc`），`n` 是 Rig0、运行时擦除；运行时和 `Nat` 一样是 OCaml `int`（不生成变体，下标读取 O(1)）；`finToNat` / `finWeaken` / `finLast` / `finFromNat` / `finFromInt`（带界转换，越界与负数 `Nothing`）+ `Convert (Fin n) Nat` / `Convert (Fin n) Int` 实例 |
-| `Base.Trait.Num` | 数值算术 trait：`add` / `sub` / `mul` / `div`；`+` / `-` / `*` / `/` 是它们的中缀别名（fixity 与别名声明在本模块）。`Int` / `Nat` / `Float` 实例在类型模块并由精化器特化回内建原语；用户类型实现 `Num`（配 `FromInt`）即可重载四则（见 [operators.md](operators.md)） |
+| `Base.Class.Num` | 数值算术 class：`add` / `sub` / `mul` / `div`；`+` / `-` / `*` / `/` 是它们的中缀别名（fixity 与别名声明在本模块）。`Int` / `Nat` / `Float` 实例在类型模块并由精化器特化回内建原语；用户类型实现 `Num`（配 `FromInt`）即可重载四则（见 [operators.md](operators.md)） |
 | `Base.Data.Vec` | `Vec(..)`（构造子 `Nil` / `(::)`）与 `substTemplate` / `vhead` / `vlen` / `vtail` / `get`（`Fin n` 全安全索引）/ `getMaybe`（`Nat` 下标、越界 `Nothing`）/ `tabulate` |
 | `Base.Data.Stream` | 拉式流（`Stream a` 包 `Unit -> StreamStep a`，`SEnd` / `SOne` / `SSkip`）：`uncons` / `empty` / `cons` / `singleton` / `fromList` / `map` / `filter` / `take` / `toList` / `foldl`；无 memo，每次推进真实计算；构造不出无限流（无界余递归不过终止性判据），`filter` 的跳过落成 `SSkip` 由消费方推进 |
-| `Base.Trait.Monad` | `Monad` trait（只有 `bind`；父类 `Applicative`）；重导出 `Base.Trait.Applicative`（进而重导出 `Base.Trait.Functor`），路径 `import Base.Trait.Monad as Monad` 与扁平 `import Base.Trait` 都能看到 `fmap` / `pure` / `liftA2` / `ap` |
-| `Base.Trait.Applicative` | `Applicative` trait（`pure` / `ap` / `liftA2` 三个方法，各实例显式实现；父类 `Functor`，重导出 `Base.Trait.Functor`）；`Maybe` / `List` / `Result` / `State` / `Reader` / `Error` / `Eff` 实例 |
-| `Base.Trait.Functor` | `Functor` trait（`fmap`）；`Applicative` 的父类 |
-| `Base.Trait.Monoid` | `Semigroup`（`mappend`）与 `Monoid`（`mempty`）trait（无父类，泛型代码同时约束两者）；`List` / `String` / `Maybe` / `Nat` / `Unit` 实例 |
-| `Base.Trait.Foldable` | `Foldable` trait（方法 `fold`）+ 顶层 `foldMap : Foldable t, Monoid m, Semigroup m => ...`；`List` / `Maybe` / `Result` 实例 |
-| `Base.Trait.Traversable` | `Traversable t f`（双参数：容器 + Applicative）与方法 `mapM : (a -> f b) -> t a -> f (t b)`；`List` / `Maybe` / `Result` 实例 |
-| `Base.Trait.Show` | `Show` trait（`show : a -> String`）+ `String` 实例；`DebugShow` trait（`debugShow : a -> String`，blanket `instance Show a => DebugShow a`，所有 `Show` 实例自动获得）；`Show Int` / `Show Bool` 随类型模块（`Base.Data.Int` / `Base.Data.Bool`），`Show String` 因 String 经 Interp 依赖 Show 留在本模块 |
-| `Base.Trait.Interp` | 模板插值的转换 trait：`Interp a` + blanket `Show a => Interp a`（默认 = `show`）+ 具体 `Interp String`（原样输出）；插值降级与规则见 [templates.md](templates.md) |
-| `Base.Trait.Eq` | `Eq` trait（方法 `(==)` / `(/=) : a -> a -> Bool`）+ `Bool` 实例（Bool 是 `Eq` 返回类型，实例随 trait） |
-| `Base.Trait.Ord` | `Ord` trait（方法 `(<)` / `(<=)` / `(>)` / `(>=) : a -> a -> Bool`）+ `Bool` 实例；另含 `Ordering(..)`（`LT`/`EQ`/`GT`，带 `Eq`/`Ord`/`Show`/`Hashable` 实例）与 `compare` / `min` / `max` / `clamp`（三参夹取 `lo hi x`） |
+| `Base.Class.Monad` | `Monad` class（只有 `bind`；父类 `Applicative`）；重导出 `Base.Class.Applicative`（进而重导出 `Base.Class.Functor`），路径 `import Base.Class.Monad as Monad` 与扁平 `import Base.Class` 都能看到 `fmap` / `pure` / `liftA2` / `ap` |
+| `Base.Class.Applicative` | `Applicative` class（`pure` / `ap` / `liftA2` 三个方法，各实例显式实现；父类 `Functor`，重导出 `Base.Class.Functor`）；`Maybe` / `List` / `Result` / `State` / `Reader` / `Error` / `Eff` 实例 |
+| `Base.Class.Functor` | `Functor` class（`fmap`）；`Applicative` 的父类 |
+| `Base.Class.Monoid` | `Semigroup`（`mappend`）与 `Monoid`（`mempty`）class（无父类，泛型代码同时约束两者）；`List` / `String` / `Maybe` / `Nat` / `Unit` 实例 |
+| `Base.Class.Foldable` | `Foldable` class（方法 `fold`）+ 顶层 `foldMap : Foldable t, Monoid m, Semigroup m => ...`；`List` / `Maybe` / `Result` 实例 |
+| `Base.Class.Traversable` | `Traversable t f`（双参数：容器 + Applicative）与方法 `mapM : (a -> f b) -> t a -> f (t b)`；`List` / `Maybe` / `Result` 实例 |
+| `Base.Class.Show` | `Show` class（`show : a -> String`）+ `String` 实例；`DebugShow` class（`debugShow : a -> String`，blanket `instance Show a => DebugShow a`，所有 `Show` 实例自动获得）；`Show Int` / `Show Bool` 随类型模块（`Base.Data.Int` / `Base.Data.Bool`），`Show String` 因 String 经 Interp 依赖 Show 留在本模块 |
+| `Base.Class.Interp` | 模板插值的转换 class：`Interp a` + blanket `Show a => Interp a`（默认 = `show`）+ 具体 `Interp String`（原样输出）；插值降级与规则见 [templates.md](templates.md) |
+| `Base.Class.Eq` | `Eq` class（方法 `(==)` / `(/=) : a -> a -> Bool`）+ `Bool` 实例（Bool 是 `Eq` 返回类型，实例随 class） |
+| `Base.Class.Ord` | `Ord` class（方法 `(<)` / `(<=)` / `(>)` / `(>=) : a -> a -> Bool`）+ `Bool` 实例；另含 `Ordering(..)`（`LT`/`EQ`/`GT`，带 `Eq`/`Ord`/`Show`/`Hashable` 实例）与 `compare` / `min` / `max` / `clamp`（三参夹取 `lo hi x`） |
 | `Base.Data.Int` | `Int` 的 `Eq` / `Ord` / `Show` / `Hashable` / `Num` 实例宿主（`Int` 是 primitive 类型；实例跟类型模块走；`Num Int` 的方法体由精化器特化回 `bi_*` 原语） |
-| `Base.Data.Float` | `Float` primitive 类型模块（**随 `Prelude` 自动导出**）：`FromFloat` trait + `abs` / `sqrt` / `intToFloat` / `floatToIntTrunc` / `floatToIntSat` / `floatToIntMaybe` / `floatToNat` / `floatToNatMaybe` / `trunc` / `floor` / `ceil` / `round` / `floorToInt` / `ceilToInt` / `roundToInt` / `isNaN` / `isInfinite` / `isFinite` + `Eq` / `Ord` / `Show` / `Num` 实例；字面量、算术/比较、`main : Float`、模板插值本来就不需要 import。Prelude 闭包包含本模块，所有程序的 runtime 都带浮点 helper（[floats.md](floats.md)） |
-| `Base.Trait.FromString` / `Base.Trait.FromInt` | 字面量转换 trait（`fromString` / `fromInt`）与 `String` / `Int` 恒等实例；`Prelude` 导出，`deriving (FromString)` / `(FromInt)` 为单字段包装类型自动派生（见 [floats.md](floats.md)） |
-| `Base.Trait.Convert` | 显式转换 trait：`Convert a b`（`convert : a -> b`，全函数无损）与 `ConvertMaybe a b`（`convertMaybe : a -> Maybe b`，可失败）；只有显式调用，无 `deriving` / 隐式插入 / 恒等实例，不随 `Prelude` 导出。base 实例见 [conversions.md](conversions.md) |
-| `Base.Data.Bool` | `Bool` 类型与逻辑 helper + `Show` / `Hashable` 实例（`if` 输出 `True` / `False`）；`Eq` / `Ord` 实例因 Bool 是方法返回类型随 trait 留在 `Base.Trait.Eq` / `Base.Trait.Ord` |
+| `Base.Data.Float` | `Float` primitive 类型模块（**随 `Prelude` 自动导出**）：`FromFloat` class + `abs` / `sqrt` / `intToFloat` / `floatToIntTrunc` / `floatToIntSat` / `floatToIntMaybe` / `floatToNat` / `floatToNatMaybe` / `trunc` / `floor` / `ceil` / `round` / `floorToInt` / `ceilToInt` / `roundToInt` / `isNaN` / `isInfinite` / `isFinite` + `Eq` / `Ord` / `Show` / `Num` 实例；字面量、算术/比较、`main : Float`、模板插值本来就不需要 import。Prelude 闭包包含本模块，所有程序的 runtime 都带浮点 helper（[floats.md](floats.md)） |
+| `Base.Class.FromString` / `Base.Class.FromInt` | 字面量转换 class（`fromString` / `fromInt`）与 `String` / `Int` 恒等实例；`Prelude` 导出，`deriving (FromString)` / `(FromInt)` 为单字段包装类型自动派生（见 [floats.md](floats.md)） |
+| `Base.Class.Convert` | 显式转换 class：`Convert a b`（`convert : a -> b`，全函数无损）与 `ConvertMaybe a b`（`convertMaybe : a -> Maybe b`，可失败）；只有显式调用，无 `deriving` / 隐式插入 / 恒等实例，不随 `Prelude` 导出。base 实例见 [conversions.md](conversions.md) |
+| `Base.Data.Bool` | `Bool` 类型与逻辑 helper + `Show` / `Hashable` 实例（`if` 输出 `True` / `False`）；`Eq` / `Ord` 实例因 Bool 是方法返回类型随 class 留在 `Base.Class.Eq` / `Base.Class.Ord` |
 | `Base.Data.Log` | 文本日志库层：`logOn : Int -> String -> Bool`、`logAt : Int -> String -> String -> Int`、`logError` / `logWarn` / `logInfo` / `logDebug` / `logTrace : String -> String -> Int`（`scope, text`）；`dbgShow : DebugShow a => a -> a`（经 `log! "debug"` 打印后返回原值）；热路径用内置宏 `log!`（关闭时实参不求值），规范见 [logging.md](logging.md) |
 | `Base.Effect.Core` | 通用运行时效应核心（Layer 1）：开放行 `Row`（`Nil` / `(::)`）、`Named` 命名标签、抽象动作 `Eff`（无世界令牌）、`Member` 行成员证明/`rowRem`、`weaken`、线性 `Cont`/`resumeCont`/`handleCoreLin`、内建 `Functor`/`Applicative`/`Monad (Eff r)`（`do`/`>>=`；不提供 `bindEff`/`pureEff`）、`sendCore`/`handleCore`、`runPure`/`joinEff`/`raise`（`runPure`/`joinEff` 要求行已处理干净，入口处未处理效应是类型错误）；OCaml 5 一次性续延；见 [effects.md](effects.md) §8 |
 | `Base.Effect.Reader` | 标签 `ReaderOp s` + `Ask`（实例名并进标签，如 `Named "counter" (ReaderOp Int)`）：`ask`/`handleReader`/`handleReaderLin`/`local`（作用域问答） |
@@ -74,15 +74,15 @@
 | `Base.Effect.Exit` | 退出标签：`ExitWith`；`exitWith`/`handleExit`/`runExitHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_exit`）；`runExitEff` 把默认 exit 行收成 `Eff []`（worker / 子计算用；`ExitWith` 仍立即结束进程） |
 | `Base.Effect.Process` | process 标签（命名实例，如 `"mock"`/`"real"`）：`Args`/`Exit`/`RunIn`；`processArgs`/`processExit`/`processRunIn`/`handleProcess`/`handleProcessHostWith`（自定义 `onExit` 的宿主 handler）/`runProcessHost`（entry 预装：`Exit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`（`ProcessError`，`processErrorText` 渲染），`runProcessError n` 收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`Exit` 仍真实退出），entry 预装的 `runProcessErrorHost` 打印 `vuna: process: …` 并 exit 1；**子进程非零退出码仍是值** |
 | `Base.Data` | 数据门面：扁平重导出 `Pair` / `Bool` / `List` / `Maybe` / `Result` / `String` / `Unit` / `Fin` / `Vec` / `Nat` / `Int` / `Float` / `Bits` / `Sort` / `Log`；也可写路径（`import Base.Data.List as List`）。叶子模块本身不跨包导出 |
-| `Base.Trait` | trait 门面：扁平重导出 `Eq` / `Ord` / `Show` / `Interp` / `Hashable` / `Monoid` / `Foldable` / `Traversable` / `Monad`（含 `Applicative` / `Functor`）/ `Record`（含 `Field`）/ `Num` / `Neg` / `FromInt` / `FromString` / `Convert`（含 `ConvertMaybe`）；也可写路径（`import Base.Trait.Monad as Monad`） |
+| `Base.Class` | class 门面：扁平重导出 `Eq` / `Ord` / `Show` / `Interp` / `Hashable` / `Monoid` / `Foldable` / `Traversable` / `Monad`（含 `Applicative` / `Functor`）/ `Record`（含 `Field`）/ `Num` / `Neg` / `FromInt` / `FromString` / `Convert`（含 `ConvertMaybe`）；也可写路径（`import Base.Class.Monad as Monad`） |
 | `Base.Container` | 容器门面（只提供路径）：`import Base.Container.Map as Map` / `...HashMap` / `...HashSet` / `...TreeMap` / `...TreeSet` / `...Queue` / `...PriorityQueue` / `...Array` / `...Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
 | `Base.Effect` | 效应门面（只提供路径）：`Core`（运行时核心）/ `Types`（类型面）/ `State` / `Reader` / `Error` / `Exn` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Args` / `Stdin` / `Exit` / `Net` / `Process`，以及 `Pure` 子树 |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler）：`Base.Effect.Pure.State` / `Reader` / `Error` |
-| `Base` | 包门面：整模块重导出核心模块（含 `Base.Data.Nat` / `Base.Trait.Num` / `Base.Data.Unit` / `Base.Trait.Applicative`(经 Monad) / `Base.Trait.Monoid` / `Base.Trait.Foldable` / `Base.Trait.Traversable` / `Base.Trait.Hashable`；不含 `Vec` / `Fin` 与哈希容器；`import Base` 即可用） |
-| `Prelude` | 顶层模块（`packages/base/lib/Prelude.vuna`）：重导出 `Base.Data.Pair` / `Base.Data.Function` / `Base.Data.Bool` / `Base.Trait.Eq` / `Base.Trait.Ord` / `Base.Trait.Num` / `Base.Trait.Show` / `Base.Trait.Interp` / `Base.Data.List` / `Base.Data.Maybe` / `Base.Data.Result` / `Base.Data.String` / `Base.Trait.Monad`（含 `Applicative`）/ `Base.Data.Unit` / `Base.Trait.Monoid` / `Base.Trait.Foldable` / `Base.Trait.Traversable` / `Base.Trait.Hashable`，按包上下文自动导入（规则见下节「Prelude 自动导入」；`[package]` 的 `implicit-prelude = false` 可关闭本包模块的注入）；显式 `import` 时不再重复注入；**不导出也不 import** `Base.Effect.Core`（效果 API 全需显式 import）与 `Base.Data.Nat` |
+| `Base` | 包门面：整模块重导出核心模块（含 `Base.Data.Nat` / `Base.Class.Num` / `Base.Data.Unit` / `Base.Class.Applicative`(经 Monad) / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`；不含 `Vec` / `Fin` 与哈希容器；`import Base` 即可用） |
+| `Prelude` | 顶层模块（`packages/base/lib/Prelude.vuna`）：重导出 `Base.Data.Pair` / `Base.Data.Function` / `Base.Data.Bool` / `Base.Class.Eq` / `Base.Class.Ord` / `Base.Class.Num` / `Base.Class.Show` / `Base.Class.Interp` / `Base.Data.List` / `Base.Data.Maybe` / `Base.Data.Result` / `Base.Data.String` / `Base.Class.Monad`（含 `Applicative`）/ `Base.Data.Unit` / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`，按包上下文自动导入（规则见下节「Prelude 自动导入」；`[package]` 的 `implicit-prelude = false` 可关闭本包模块的注入）；显式 `import` 时不再重复注入；**不导出也不 import** `Base.Effect.Core`（效果 API 全需显式 import）与 `Base.Data.Nat` |
 
 推荐入口层：应用默认依赖自动 `Prelude`（或显式 `import Base`）；数据用 `Base.Data.X`、
-trait 用 `Base.Trait.X`、容器用 `Base.Container.X`、效应用 `Base.Effect.X`，统一写
+class 用 `Base.Class.X`、容器用 `Base.Container.X`、效应用 `Base.Effect.X`，统一写
 `import <门面>.<路径> as <别名>`。别名 import 同时绑定限定名与非限定名。
 
 目录树（模块名 = 门面路径）：
@@ -90,10 +90,10 @@ trait 用 `Base.Trait.X`、容器用 `Base.Container.X`、效应用 `Base.Effect
 ```text
 packages/base/lib/
   Base.vuna                  Prelude.vuna
-  Base/Data.vuna             Base/Trait.vuna
+  Base/Data.vuna             Base/Class.vuna
   Base/Container.vuna        Base/Effect.vuna
   Base/Data/{Pair,Bool,List,Maybe,Result,String,Unit,Fin,Vec,Nat,Int,Float,Bits,Sort,Log}.vuna
-  Base/Trait/{Eq,Ord,Show,Interp,Hashable,Monoid,Foldable,Traversable,
+  Base/Class/{Eq,Ord,Show,Interp,Hashable,Monoid,Foldable,Traversable,
               Functor,Applicative,Monad,Record,Field,Num,Neg,FromInt,FromString,Convert}.vuna
   Base/Container/{Map,HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array}.vuna
   Base/Effect/{Core,Types,State,Reader,Error,Exn,Ref,Fs,Console,Clock,
@@ -112,7 +112,7 @@ packages/base/lib/
 
 `[export]` 名单与 `packages/base/lib/**` 的模块头一一对应（直接以 `vuna.toml` 为真源）。
 
-各门面内部的模块清单以 `packages/base/lib/Base/{Data,Trait,Container,Effect,Effect/Core,Effect/Pure}.vuna`
+各门面内部的模块清单以 `packages/base/lib/Base/{Data,Class,Container,Effect,Effect/Core,Effect/Pure}.vuna`
 与 `Prelude.vuna` 的模块头为真源。
 
 用户面只有 `Base.Effect.Core.*` 标签 + handler 一条路径；handler 内部直调隐藏宿主原语
@@ -181,7 +181,7 @@ packages/base/lib/
 
 - **`Int` / `String` 是语言 primitive 类型**：没有 `data` 声明，字面量、`str*` 与**数值
   语义**由编译器提供（唯一真源 `Vuna.Compiler.Base.Intrinsics`）；`+ - * /` 的**方法面**
-  在库（`Base.Trait.Num`），Int/Nat/Float 实例由精化器特化回内建原语。`data Int` / `data String`
+  在库（`Base.Class.Num`），Int/Nat/Float 实例由精化器特化回内建原语。`data Int` / `data String`
   是重定义错误。`String` 是 UTF-8 字节串、`Int` 是固定的 63 位（见 primitives.md）。
 - **`Bool` 归 `Base.Data.Bool`**：`data Bool` 是唯一权威定义，canonical 身份 `Base.Data.Bool.Bool`；
   `True` / `False` 精化为 `TBool`，codegen 表示是 OCaml `bool`，不生成变体。
@@ -196,22 +196,22 @@ packages/base/lib/
 - **`Eff` 是唯一动作类型**：`Base.Effect.Core` 的装箱 data（行擦除索引），运行时是一次性续延 +
   handler 路由；入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler），执行 `runPure`；
   细节见 [effects.md](effects.md) §2。
-- **`Show` / `Eq` / `Ord` / `Hashable` 在库（声明与实例分离）**：`Base.Trait.Show` / `Base.Trait.Eq` /
-  `Base.Trait.Ord` / `Base.Trait.Hashable` 承载 trait 声明；实例按**落点规则**分布（见 [operators.md](operators.md)）：
-  `Int` → `Base.Data.Int`、`String` 的 Eq/Ord → `Base.Data.String`、`Show String` → `Base.Trait.Show`
-  （String 经 Interp 依赖 Show）、`Show Bool` → `Base.Data.Bool`、`Eq/Ord Bool` → `Base.Trait.Eq` /
-  `Base.Trait.Ord`（Bool 是方法返回类型）；容器 `Show` 实例在各自类型模块。实例随 `Prelude` 自动
+- **`Show` / `Eq` / `Ord` / `Hashable` 在库（声明与实例分离）**：`Base.Class.Show` / `Base.Class.Eq` /
+  `Base.Class.Ord` / `Base.Class.Hashable` 承载 class 声明；实例按**落点规则**分布（见 [operators.md](operators.md)）：
+  `Int` → `Base.Data.Int`、`String` 的 Eq/Ord → `Base.Data.String`、`Show String` → `Base.Class.Show`
+  （String 经 Interp 依赖 Show）、`Show Bool` → `Base.Data.Bool`、`Eq/Ord Bool` → `Base.Class.Eq` /
+  `Base.Class.Ord`（Bool 是方法返回类型）；容器 `Show` 实例在各自类型模块。实例随 `Prelude` 自动
   导入（`Prelude` 显式 `import Base.Data.Int` 加载 Int 实例）。编译器只保留**机制**：
   `deriving (Show, Eq, Ord, Hashable)` 的展开、`(==)` / `(<)` 等的 `Int` / `String` 运行时特化、
   `if` / 字面量等语法。**运算符就是方法名**：`==` / `/=` / `<` / `<=` / `>` / `>=` 是
-  `Base.Trait.Eq` / `Base.Trait.Ord` 的 `(==)` / `(/=)` / `(<)` / `(<=)` / `(>)` / `(>=)`
+  `Base.Class.Eq` / `Base.Class.Ord` 的 `(==)` / `(/=)` / `(<)` / `(<=)` / `(>)` / `(>=)`
   （fixity 由库模块里的 `infix*` 声明提供），因此 `a == b` 与 `(==) a b`
-  是同一条路径；**`+` / `-` / `*` / `/` 同样是 `Base.Trait.Num` 的方法 `(+)` / `(-)` / `(*)` /
+  是同一条路径；**`+` / `-` / `*` / `/` 同样是 `Base.Class.Num` 的方法 `(+)` / `(-)` / `(*)` /
   `(/)`**（内建 `+ - * /` 只留给 codegen / 核心求值的 runtime 映射，对源码不可见）。
   **相等证据驱动**：`(==)`（含运算符写法）只有 Int/String 内建特化或 `Eq` 证据
   （实例 / `deriving` / 约束实例），无实例与函数相等在 check 期报错；参数化类型的
   `deriving` 展开成约束实例（`instance Eq a => Eq (F a)`），库里可写的容器实例也按这个
-  形态声明。字符串展示只有一个实现 `strShow`——`Base.Trait.Show` 的 `String` 实例是
+  形态声明。字符串展示只有一个实现 `strShow`——`Base.Class.Show` 的 `String` 实例是
   `show s = strShow s`，库不再另写一套转义；`Show Bool` 用 `if` 输出 `True` / `False`；
   `Eq Bool` / `Ord Bool` 用模式匹配穷尽（不依赖 `==` / `<`，避免实例体自引用）。
 - **效果单表**：宿主层是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（`Eff []`，外加可见的
@@ -284,14 +284,14 @@ packages/base/lib/
   全部显式实现）：实例方法体可以直接对 `f (a -> b)` 做 `case` / pattern match；
   `liftA2` 也可以写成从 `ap` 派生的顶层函数——字典方法字段是不透明值，访问器在方法签名上
   cast 一次，`pure` / `ap` 各自按调用点实例化（回归夹具
-  `packages/compiler/test/corpus/dt/95_lifta2_derive.vuna`，见 [records-traits.md](records-traits.md)）；
+  `packages/compiler/test/corpus/dt/95_lifta2_derive.vuna`，见 [records-classes.md](records-classes.md)）；
 - `Array` 的 `Show` / `Eq` 实例在 `Base.Container.Array`（`Array` 是内建类型构造子、没有
   定义模块；孤儿规则对 `Array` 放宽）。实例体经 `toList`
   复用 `List`：`show (fromList [1, 2, 3]) == "[1, 2, 3]"`；`Eq` 逐元素比较。
 
 ## 相关阅读
 
-- 记录、trait、do/Monad 语义：[records-traits.md](records-traits.md)
+- 记录、class、do/Monad 语义：[records-classes.md](records-classes.md)
 - 效应 monad / 通用 Eff 的边界：[effects.md](effects.md)
 - 包与 workspace 机制、工具链命令：[packages.md](packages.md)
 - 编译器门面与 seed 闭包：[compiler.md](compiler.md)、[bootstrap.md](bootstrap.md)

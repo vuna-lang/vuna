@@ -1,7 +1,7 @@
--- `Base.Internal.Operator` 只声明 fixity、没有导出：`+` 的名字来自 Base.Trait.Num，
+-- `Base.Internal.Operator` 只声明 fixity、没有导出：`+` 的名字来自 Base.Class.Num，
 -- 但这个 import 让 `+` 的 fixity 生效，不能算 unused。
 import Base.Internal.Operator
-import Base.Trait.Num
+import Base.Class.Num
 
 main : Int
 main = 1 + 2

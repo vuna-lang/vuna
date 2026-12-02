@@ -19,7 +19,7 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 消费方直接 import 具体子模块；`Elab` 没有选择性重导出门面，子模块即公开面。
 目标每模块 ≤~800 行，实际已有明显超标的模块：
 `Driver/Compile.vuna` / `Frontend/Parser.vuna` / `Driver/Dt.vuna` 约 2.1–2.9k 行，
-`Elab/Trait.vuna` / `Elab/Term/Impl.vuna` 约 1.7k / 3.8k 行。
+`Elab/Class.vuna` / `Elab/Term/Impl.vuna` 约 1.7k / 3.8k 行。
 
 ### Base（位置、诊断、编码、摘要、落盘）
 
@@ -46,7 +46,7 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 
 | 模块 | 职责 | 关键入口 |
 | --- | --- | --- |
-| `Frontend.Ast` | 语法类型与 AST helper（`Expr`/`Decl`/`Pat`/`Ctor`/`Import`/`ModDecl`/`TraitMethod`）。`Decl` / `Import` / `FixityDecl` / `Ctor` / `Field` / `TraitMethod` / `DoStmt` / `Expr` / `Pat` / `ModDecl` / `ExportItem` 的末位是 `NodeRef`（节点 id + 区间）：id 由 parser 的 `withExtent` 分配、与建树事件同一个，`declSpan` / `importSpan` / `exprSpan` / `patSpan` 等访问器从 `NodeRef` 取区间。表达式的区间根由 `parseExpr` / `parsePatternSingle` 在区间出口贴 id（`withExprId` / `withPatId`，只换 id、不改构造子自己的 span：链步的 span 从运算符起，树节点覆盖整个表达式）。where/let 签名行是 `Binding.bindSig`（类型 + 签名行 `binding` 节点），不再编码成表达式标注；`ELet` 的绑定是 `Binding`（`bindPat` / `bindValue` / `bindSig` / `bindRef` = 定义行的 `binding` 节点），`bindValue` 是 `BindingValue`（`BVal` 普通表达式 / `BClauses` 局部函数子句组）；`ECase` 的分支是 `Alt`（`altPat` / `altBody` / `altRef` = `alt` 节点），局部函数组的子句是 `LocalClause`（参数模式 + 体 + 子句 `binding` 节点 + 子句头 `pat` 节点）：每个条目都用自己树节点的 id 挂注释。`(e : T)` 保持 parser 的 `@vuna@ascribe` 应用，Elab 在应用处按标注类型检查；工具侧按 `BindingValue`（`BVal` / `BClauses`）与 `Binding.bindSig` 分别遍历值与签名。括号与中缀链**不是构造函数**：括号层数由 `Frontend.Cst` 按节点 id 记；中缀链在 parser 里降级成普通应用 `EApp (EVar op) [l, r]`（符号名作函数的 2 参应用只可能来自中缀降级），反引号写法记在同一张表面形状表里。Fmt 打印与 `Loader.Fixity` 的括号边界 / 链识别都读它。没有解析身份的路径（接口解码 / 合成节点）用 `detachedNodeRef` / `noNodeRef`；宏展开的生成节点用 `synthNodeRef`（id 从 `synthNodeIdBase = 2^40` 起、由调用点区间起点决定，`isSynthNodeRef` 判定），这是展开 source map 的节点侧 | `clausesFor`、`funArity`、`declNames`、`declRef` |
+| `Frontend.Ast` | 语法类型与 AST helper（`Expr`/`Decl`/`Pat`/`Ctor`/`Import`/`ModDecl`/`ClassMethod`）。`Decl` / `Import` / `FixityDecl` / `Ctor` / `Field` / `ClassMethod` / `DoStmt` / `Expr` / `Pat` / `ModDecl` / `ExportItem` 的末位是 `NodeRef`（节点 id + 区间）：id 由 parser 的 `withExtent` 分配、与建树事件同一个，`declSpan` / `importSpan` / `exprSpan` / `patSpan` 等访问器从 `NodeRef` 取区间。表达式的区间根由 `parseExpr` / `parsePatternSingle` 在区间出口贴 id（`withExprId` / `withPatId`，只换 id、不改构造子自己的 span：链步的 span 从运算符起，树节点覆盖整个表达式）。where/let 签名行是 `Binding.bindSig`（类型 + 签名行 `binding` 节点），不再编码成表达式标注；`ELet` 的绑定是 `Binding`（`bindPat` / `bindValue` / `bindSig` / `bindRef` = 定义行的 `binding` 节点），`bindValue` 是 `BindingValue`（`BVal` 普通表达式 / `BClauses` 局部函数子句组）；`ECase` 的分支是 `Alt`（`altPat` / `altBody` / `altRef` = `alt` 节点），局部函数组的子句是 `LocalClause`（参数模式 + 体 + 子句 `binding` 节点 + 子句头 `pat` 节点）：每个条目都用自己树节点的 id 挂注释。`(e : T)` 保持 parser 的 `@vuna@ascribe` 应用，Elab 在应用处按标注类型检查；工具侧按 `BindingValue`（`BVal` / `BClauses`）与 `Binding.bindSig` 分别遍历值与签名。括号与中缀链**不是构造函数**：括号层数由 `Frontend.Cst` 按节点 id 记；中缀链在 parser 里降级成普通应用 `EApp (EVar op) [l, r]`（符号名作函数的 2 参应用只可能来自中缀降级），反引号写法记在同一张表面形状表里。Fmt 打印与 `Loader.Fixity` 的括号边界 / 链识别都读它。没有解析身份的路径（接口解码 / 合成节点）用 `detachedNodeRef` / `noNodeRef`；宏展开的生成节点用 `synthNodeRef`（id 从 `synthNodeIdBase = 2^40` 起、由调用点区间起点决定，`isSynthNodeRef` 判定），这是展开 source map 的节点侧 | `clausesFor`、`funArity`、`declNames`、`declRef` |
 | `Frontend.AstView` | AST 作为无损树的投影：`ofTree` 只按文件根 children 的语义载荷与顺序重建 `SourceFile`（模块头 / import / fixity / 声明 + 逐定义导出与重导出）；不重读 token、没有第二套文法。嵌套节点的载荷（表达式 / 模式 / 绑定 / 分支 / do 语句）留给需要「源码位置 → 语法位置」的消费者 | `ofTree` |
 | `Frontend.Macro` | 宏调用的 source map 视图：`macroCallsOf` 从树里的 `macro` 节点（载荷 `SemMacro name arity`）取调用表（名字 / 实参个数 / 区间 / 节点身份），`macroCallSynthId` 给出该调用展开节点共享的合成 id（与 `Ast.synthNodeRef` 同一公式）；含模板洞子树，按源码起点排序 | `macroCallsOf`、`macroCallSynthId` |
 | `Frontend.Lexer` | 字符游标、token 与位置。token 路径（`lexChars`，不分配注释）与注释路径（`lexSourceWithComments`：一次扫描同时给 token 与注释）分开；注释正文规则（`collectLineBody` / `collectBlockBody`）只有一份 | `lexSource`、`lexSourceWithComments`、`lexComments` |
@@ -88,12 +88,12 @@ SCT 看不到结构下降（洞子树还挂在 `CstSurface` 字段上）。注�
 
 Loader 的引用收集（`Flatten.declRefNames`）、宏展开（`Expand`）与中缀重排（`Fixity`）已走
 `Frontend.AstWalk`：结构下降只有一张构造子表，各 pass 只保留自己的钩子（引用名、宏头、
-section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind`（与
+section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind`（与
 `Index.Scan.refsInParamKinds` 同口径）。`Fixity` 的非局部重写（优先级攀爬、section 立即
 应用）保留了显式 fuel：通用 `mapExprPat` / `mapPat` 让 SCT 看不到构造子下降，上界只防
 实现 bug，耗尽报 `IC_FuelExhausted`。
 
-`Elab.Sig` 的 `exprMaxAppArity` / `exprLowerVars` / `argParamKinds` 与 `Elab.Trait.exprFreeLower`
+`Elab.Sig` 的 `exprMaxAppArity` / `exprLowerVars` / `argParamKinds` 与 `Elab.Class.exprFreeLower`
 也走 `AstWalk.foldExpr`：只保留每个节点的名字/应用数钩子，不再各自手写 15 个构造子与
 绑定/分支/do 辅助。`Loader.Resolve.resolvePattern` 走 `PatAlg` / `foldPatAlg`（每个构造子
 返回解析后的模式与 binder 表），tuple/unit 的保留名改写只替换构造名、不重复解析已折叠的子模式。
@@ -111,7 +111,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 
 | 模块 | 职责 | 关键入口 |
 | --- | --- | --- |
-| `Elab.Sig` | 签名工具：trait 类参数 kind 推断 + 顶层签名自由名量化（约束 ctx 与类型一起参与自由名扫描与 kind 推断）；量化 banned 集按模块作用域计算，`qualifiedBannedTbl` 一次建表 + per-sig O(1) 查 | `quantifyTopSig`、`quantifyTopSigCtxCached`、`qualifiedBannedTbl`、`classParamKind` |
+| `Elab.Sig` | 签名工具：class 类参数 kind 推断 + 顶层签名自由名量化（约束 ctx 与类型一起参与自由名扫描与 kind 推断）；量化 banned 集按模块作用域计算，`qualifiedBannedTbl` 一次建表 + per-sig O(1) 查 | `quantifyTopSig`、`quantifyTopSigCtxCached`、`qualifiedBannedTbl`、`classParamKind` |
 | `Elab.Types` | Elab 的数据定义与共享状态：`DtDef`/`DtAxiom`/`DtCtor`/`DtData`/`DtGoal`/`DtClass`/`DtInst`/`DtProgram` 与 `Ctx`；`Ec` 带 ctor 索引缓存。**`Ec.deftbl` 的语义是「名字 → 定义体」**（delta 展开的唯一来源） | `dtDataName`、`dtDefType`、`dtDefBody`、`dtProgDefs` |
 | `Elab.Meta` | 共享工具层：值/构造子引用、`convEc`、元变量创建深度与统一 `zonkTerm`、擦除判据（`isTypeDomain`/`binderRig`）、命名空间查询（`typeLookup`/`valueLookup`）、canonical Bool 的 `TBool` 表示 | `convEc`、`zonkTerm`、`binderRig`、`typeLookup`、`dictTypeName` |
 | `Elab.MetaSpans` | 元变量 / 洞的创建点 span 登记（诊断与 LSP 洞目标用） | `recordMetaSpan`、`metaSpanOf`、`newHoleMeta` |
@@ -120,17 +120,17 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | `Elab.Term` | 项的双向检查（与 case 规则互递归的核心）：`inferE`/`checkE`/应用/隐式插入/类型检查 | `inferE`、`checkE`、`checkApp`、`checkType` |
 | `Elab.Data` | `data` 声明与构造子精化：`elabCtor`、`elabDataHead(s)`、`elabDataBodies`；校验 kind 结果层级、构造子字段 sort 与严格正性 | `elabDatas`、`checkCtorFieldSorts` |
 | `Elab.Representation` | 运行时表示判定：newtype 形状判定（`unboxedInfoOf`）、构造子字段形状、字段可表示性 | `unboxedInfoOf`、`ctorKeepFlags`、`unboxedFamilySet` |
-| `Elab.Trait` | trait/instance 声明与实例体：类参数 kind、方法投影、实例头检查（重复/相干性；无命名实例、支持约束实例 ctx）、方法体精化；实例 ctx 与顶层签名 ctx 共用 `elabConstraintDomains`（含类参数 kind 校验），隐式字典 binder 按 RigΩ 绑定（运行时保留、可多次使用）；方法签名带 span，实例名=单类前缀+完整 head 名；刚性字典目标提升（`liftFreeDictGoals`）由 `DictPlan` 统一给出布局（binder 名 `#dict<组序号>`、最终 level、域、替代的元变量），签名/λ/自调用实参都从同一处读位置 | `checkInstanceHeads`、`elabInstanceBodies`、`elabConstraintDomains`、`liftFreeDictGoals`、`instanceName` |
+| `Elab.Class` | class/instance 声明与实例体：类参数 kind、方法投影、实例头检查（重复/相干性；无命名实例、支持约束实例 ctx）、方法体精化；实例 ctx 与顶层签名 ctx 共用 `elabConstraintDomains`（含类参数 kind 校验），隐式字典 binder 按 RigΩ 绑定（运行时保留、可多次使用）；方法签名带 span，实例名=单类前缀+完整 head 名；刚性字典目标提升（`liftFreeDictGoals`）由 `DictPlan` 统一给出布局（binder 名 `#dict<组序号>`、最终 level、域、替代的元变量），签名/λ/自调用实参都从同一处读位置 | `checkInstanceHeads`、`elabInstanceBodies`、`elabConstraintDomains`、`liftFreeDictGoals`、`instanceName` |
 | `Elab.InstName` | 实例名生成规则（单类前缀 + 完整 head 名）的唯一实现 | `instanceName` |
 | `Elab.InstCoherence` | 实例相干性检查（重叠头判据） | `findInstanceClash`、`headsOverlap` |
-| `Elab.Driver` | 精化入口与程序组装：签名（约束 ctx → 隐式字典 binder）→ data/trait/instance → 定义体（声明的字典目标先解到 ctx binder，剩余才提升）→ zonk/终止性检查 → `DtProgram`；洞目标（含洞名）。`goalsOfProgramTolerant` 与严格收尾拆开：只读 core 的 goals，未解洞也能给目标+上下文（供 `vuna goal` / LSP）。接口摘要路径用 `elabProgramFullWithAux`（起始 Ec 由依赖摘要注入；termAux 只喂 record 头与终止性的依赖上下文） | `elabProgramFull`、`elabProgramFullWithAux`、`goalsOfProgram`、`goalsOfProgramTolerant`、`dtEvalExprIn` |
+| `Elab.Driver` | 精化入口与程序组装：签名（约束 ctx → 隐式字典 binder）→ data/class/instance → 定义体（声明的字典目标先解到 ctx binder，剩余才提升）→ zonk/终止性检查 → `DtProgram`；洞目标（含洞名）。`goalsOfProgramTolerant` 与严格收尾拆开：只读 core 的 goals，未解洞也能给目标+上下文（供 `vuna goal` / LSP）。接口摘要路径用 `elabProgramFullWithAux`（起始 Ec 由依赖摘要注入；termAux 只喂 record 头与终止性的依赖上下文） | `elabProgramFull`、`elabProgramFullWithAux`、`goalsOfProgram`、`goalsOfProgramTolerant`、`dtEvalExprIn` |
 | `Elab.Termination` | 终止性检查：调用图 + SCC，结构下降/守卫 Int 判据（无包级豁免）。输入是**精化后**的定义组（见 `Elab.Termination.ElabInput`）；`checkTerminationGroups` 只报告本包组名的失败，依赖包声明只作 SCT 上下文 | `checkTerminationGroups`、`checkTerminationDecls` |
 | `Elab.Termination.ElabInput` | 从 `DtProgram` 构造分析组：普通定义一组；实例字典按字段拆成 `<字典符号>#<方法>` 一组；`Term` → 分析表达式（丢弃擦除实参、`case` 分支转构造子模式、Nat 字面量链折回整数）；「投影 + 已知字典值」的调用点改写成语义分组名，跨实例同名方法因此不会误报自递归 | `elabTermInput`、`dictGroupKey` |
 | `Elab.Termination.Walk` | 终止性分析唯一的表达式遍历：结构递归与 fuel 语义只写一份，`WalkMode`（`WalkStr` / `WalkSite` / `WalkPos`）只决定叶子、调用点与尺寸策略（`WalkPos` 不扩投影/绑定、不认 HOF）；三种消费方是 `strClause`（size-change 边）、`siteCollect`（调用站点 + 盲站点）、`posWalk` / `posScanNames`（正性事实候选） | `walk`、`strClause`、`siteCollect`、`posScanNames` |
 | `Elab.Prelude` | 把 `Base.Intrinsics` 表翻译成 DT prelude globals（签名）；没有第二份名字/签名表 | `preludeGlobals`、`builtinTyName`、`cmpBuiltinTyName` |
 | `Elab.Match` | 多 clause 模式矩阵降级：构造子列 → `case`、字面量列 → `if` 链（纯 Ast→Ast）；降级前先做子句可达性检查（`TC_ClauseUnreachable`） | `multiToExpr`、`checkReachable`、`buildColumnExpr` |
 | `Elab.Records` | `record` 的语法与结构化元数据：收集 `RecordMeta`、把 record 表达式/模式降级成**合成位置构造子**的引用（不降级成 `DData`）；`prepareDecls*` 返回的 decls 保留 `DRecord` | `desugarRecords`、`recordsOfDecls`、`prepareDecls` |
-| `Elab.Derive` | `deriving (Show, Eq, Ord, Hashable, Enumerate)` 的实例生成（展开成等价 `instance`，交给既有实例精化；派生规则按**完整类名**匹配，用户模块里同短名的 trait 不会被当成内建类；`Hashable` 的字段哈希用 `Base.Trait.Hashable.hashCombine`；Eq/Ord 的 Bool 结果引用 canonical `Base.Data.Bool.Bool.True/False`；`Enumerate` 只接受无类型参数、全空构造子的 data，生成按声明顺序的 `allValues`） | `expandDerivings` |
+| `Elab.Derive` | `deriving (Show, Eq, Ord, Hashable, Enumerate)` 的实例生成（展开成等价 `instance`，交给既有实例精化；派生规则按**完整类名**匹配，用户模块里同短名的 class 不会被当成内建类；`Hashable` 的字段哈希用 `Base.Class.Hashable.hashCombine`；Eq/Ord 的 Bool 结果引用 canonical `Base.Data.Bool.Bool.True/False`；`Enumerate` 只接受无类型参数、全空构造子的 data，生成按声明顺序的 `allValues`） | `expandDerivings` |
 | `Elab.Coverage` | 覆盖性见证构造（缺失模式 / 冗余分支）、子句可达性（usefulness）与诊断渲染 | `improveExhaustive`、`coverageWitness`、`clauseCover`、`renderWitness` |
 | `Elab.Usage` | 整程序用量检查（QTT 0/1/ω，见 [qtt.md](qtt.md)） | `checkProgramUsage`、`checkDefUsage` |
 | `Elab.Canonical` | 接口载荷与哈希输入域：`DtDef` / `DtData` / `DtInst` / `DtClass` / `RecordMeta` / `ExportEntry` / `FixityDecl` / `Import`（span 丢弃、字段全覆盖；`DtCtor` 随 `DtData` 编码） | `encDtDef`、`encDtData`、`encDtInst`、`encDtClass`、`encExportEntry`、`encRecordMeta`、`encFixity`、`encImport` |
@@ -178,8 +178,8 @@ section / 链）。`Flatten` 的引用收集也覆盖 `TraitParam.traitParamKind
 | --- | --- | --- |
 | `Driver.SplitGen` | **唯一** codegen 生成器：逐模块 split 的声明归属表与分文件装配（每单元经 `Lowering.Program` 出 `IrUnit`） | `generateDtSplitProgram` |
 | `Driver.Split` | 输出文件模型与构建脚本生成：`SplitFile`、依赖序、按内容哈希增量的 `build.sh` | `SplitFile`、`buildScript`、`writeSplitFiles`、`writeSplitFilesIfChanged` |
-| `Driver.Owner` | **声明归属表**（从 `Driver.SplitGen` 抽出）：声明名 / 实例名 / 派生实例名 / trait 投影名 / `Dict_` → 模块。来源两类：源码模块从已解析声明推导，接口模块从 `miCached` 重建；codegen 与接口切分共用 | `unitOwnersOfDecls`、`unitOwnersOfCached`、`splitMetaOf`、`splitDefOwnerOf` |
-| `Driver.Cache` | 接口摘要载体（TTC 思路）：`CachedProgram` = 闭合 datas / defs（含 body）/ globals / insts / classes（**不含 sols/next**）；写侧按出现点深度 zonk（class 字段类型的深度 = 类参数个数，多参数 trait 不是固定 1），读侧 `cachedProgramValid` 校验（无 meta/负索引/自由变量；body 擦除位置的未解 meta 允许并按包段重编号） | `cachedOfProgram`、`cachedProgramValid`、`shiftCachedProgram`、`summaryMetaSegment` |
+| `Driver.Owner` | **声明归属表**（从 `Driver.SplitGen` 抽出）：声明名 / 实例名 / 派生实例名 / class 投影名 / `Dict_` → 模块。来源两类：源码模块从已解析声明推导，接口模块从 `miCached` 重建；codegen 与接口切分共用 | `unitOwnersOfDecls`、`unitOwnersOfCached`、`splitMetaOf`、`splitDefOwnerOf` |
+| `Driver.Cache` | 接口摘要载体（TTC 思路）：`CachedProgram` = 闭合 datas / defs（含 body）/ globals / insts / classes（**不含 sols/next**）；写侧按出现点深度 zonk（class 字段类型的深度 = 类参数个数，多参数 class 不是固定 1），读侧 `cachedProgramValid` 校验（无 meta/负索引/自由变量；body 擦除位置的未解 meta 允许并按包段重编号） | `cachedOfProgram`、`cachedProgramValid`、`shiftCachedProgram`、`summaryMetaSegment` |
 | `Driver.Iface` | **模块级接口**（TTC 思路）：`ModuleIface`（闭合产物 + 终止性上下文 `miPrepared` + `miRecords` + exports/fixities/imports + `miIfaceHash`/`miDepHashes`/`miSource`/`miDefLocs`），按地址写 `<pkg>/.vuna/iface/<addr>`（`Base.Store` framing、codec 见 `ifaceSchema`）；按归属把 `DtProgram` 切成每模块摘要 | `ifaceOfPackage`、`readIfaceAtEff`、`writeIfaceShadow` |
 | `Driver.Dt` | DT 路径 facade（供 `Compile` / `CompilerCli` / `Interp` / LSP 使用）：单一 `PackageContext` 加载形状；内存源码检查/洞目标、`dtMainKind`、`dtEvalExprInfo`；接口摘要路径的起始 Ec 组装（`depStartOf`）与接口/预置模块入口 | `dtCheck`、`dtCheckWithProgramParts`、`dtCheckPackageWithIfacesParts`、`dtSplitProjectParts`、`dtSplitProjectWithIfaces`、`CheckedPackage` |
 | `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按地址读 `<包状态>/iface/<addr>`（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖接口按地址逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；接口影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
@@ -424,12 +424,12 @@ runtime 单元依赖为空，其余依赖只记实际引用到的单元，不是
 普通 `data` / `record`、多字段 / 多构造子族、递归候选仍走普通表示；判定在
 `Elab.Representation.unboxedInfoOf`，字段形状同源（`ctorKeepFlags`），详见
 [type-system.md](type-system.md) §擦除与运行时表示。`deriving via field` 的实例搜索
-委托见 [records-traits.md](records-traits.md) §`deriving via field`。
+委托见 [records-classes.md](records-classes.md) §`deriving via field`。
 
 ## codegen 夹具基线
 
 codegen 健康由**固定夹具**度量：`packages/compiler/test/corpus/codegen/` 是冻结的包（data/多构造子、case、
-record、trait/instance/deriving、as-pattern、where/let 多 clause、List 结构递归、Int 相等、
+record、class/instance/deriving、as-pattern、where/let 多 clause、List 结构递归、Int 相等、
 零参定义、动作/do、`prim_*` 的 `Eff` 包装、跨模块 split）。`checks.vuna-metrics` 用
 `vuna pack --no-compile` 生成它，剔除 `Base/` 下模块 / `Prelude.ml` / `Vuna_runtime.ml` 后，
 用 `nix/tools/metrics.sh` 与 `nix/checks/data/codegen.baseline` 做**精确基线**比较

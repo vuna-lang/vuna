@@ -322,22 +322,22 @@ bufferSymDoc buffers path kind name =
             if hasMemberNamed decls name then Just (memberDocByName table name) else Nothing
           else if hasDeclNamed decls name then Just (docForDecl table name) else Nothing
 
--- | 内部：符号种类标签是否属于「成员」（构造子 / record 字段 / trait 方法）。
+-- | 内部：符号种类标签是否属于「成员」（构造子 / record 字段 / class 方法）。
 isMemberKind : String -> Bool
 isMemberKind kind = kind == "ctor" || kind == "field" || kind == "method"
 
--- | 内部：成员名（构造子 / record 字段 / trait 方法）是否存在于这些声明里。
+-- | 内部：成员名（构造子 / record 字段 / class 方法）是否存在于这些声明里。
 hasMemberNamed : List Decl -> String -> Bool
 hasMemberNamed [] name = False
 hasMemberNamed (d :: rest) name =
   if memName name (memberNames d) then True else hasMemberNamed rest name
 
--- | 内部：一条声明贡献的成员名（data 的构造子 / record 的字段 / trait 的方法，其余为空）。
+-- | 内部：一条声明贡献的成员名（data 的构造子 / record 的字段 / class 的方法，其余为空）。
 memberNames : Decl -> List String
 memberNames (DData name params kind ctors derivings viaField dataKind style lin sp) =
   map ctorName ctors
 memberNames (DRecord name params fields derivings viaField lin sp) = map fieldName fields
-memberNames (DTrait name params supers methods sp) = map traitMethodName methods
+memberNames (DClass name params supers methods sp) = map classMethodName methods
 memberNames d = []
 
 -- | 内部：顶层声明名是否存在于这些声明里。
@@ -349,7 +349,7 @@ hasDeclNamed (d :: rest) name = if declTopName d == name then True else hasDeclN
 declTopName : Decl -> String
 declTopName (DData name params kind ctors derivings viaField dataKind style lin sp) = name
 declTopName (DRecord name params fields derivings viaField lin sp) = name
-declTopName (DTrait name params supers methods sp) = name
+declTopName (DClass name params supers methods sp) = name
 declTopName (DSig name ctx ty sp) = name
 declTopName (DFun name pats body sp) = name
 declTopName (DAxiom name ty sp) = name

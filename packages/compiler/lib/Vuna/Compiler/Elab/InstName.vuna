@@ -1,9 +1,9 @@
--- | 实例名派生（trait 投影/实例字典的符号名）。
+-- | 实例名派生（class 投影/实例字典的符号名）。
 module Vuna.Compiler.Elab.InstName where
 
--- Vuna.Compiler.Elab.InstName：实例名派生（trait 投影/实例字典的符号名）。
--- 与 `Elab.Trait` 分工：实例名的派生规则单独成模块，避免 Trait 继续膨胀。
--- 纯函数、无状态；Trait 与 Driver 共用 `instanceName`（显示）/ `instanceSymbol`（符号）/ `derivedInstName`。
+-- Vuna.Compiler.Elab.InstName：实例名派生（class 投影/实例字典的符号名）。
+-- 与 `Elab.Class` 分工：实例名的派生规则单独成模块，避免 Class 继续膨胀。
+-- 纯函数、无状态；Class 与 Driver 共用 `instanceName`（显示）/ `instanceSymbol`（符号）/ `derivedInstName`。
 import Vuna.Compiler.Base.Bytes
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common

@@ -103,7 +103,7 @@ searchInstFuel globals ctx fuel ec0 dom sp =
 -- ---------------------------------------------------------------
 -- | 按类名在类表里查 DtClass；找不到返回 Nothing。
 --
--- 类名查找的**唯一实现**（`Elab.Trait` 等层直接用这份，不再各自复制一份）。
+-- 类名查找的**唯一实现**（`Elab.Class` 等层直接用这份，不再各自复制一份）。
 export findClass : String -> List DtClass -> Maybe DtClass
 findClass cn [] = Nothing
 findClass cn (c :: rest) = if dtClassName c == cn then Just c else findClass cn rest
@@ -1054,7 +1054,7 @@ export neutralHeadOrSelf : Value -> Value
 neutralHeadOrSelf (VNeutral (NGlobal g (_ :: _))) = VNeutral (NGlobal g [])
 neutralHeadOrSelf v = v
 
--- 字典域的全部类参数（`Dict_C p1 .. pn` 的 spine）。单参数 trait 只有一个元素；
+-- 字典域的全部类参数（`Dict_C p1 .. pn` 的 spine）。单参数 class 只有一个元素；
 -- 单参数入口 `dictClassArg` 仍返回第一个参数（Interp 等单参数特化路径依赖它）。
 export dictClassArgs : Ec -> Value -> List Value
 dictClassArgs ec dom =
@@ -1114,16 +1114,16 @@ anyValueHasRigidNVar ec fuel (v :: rest) =
 
 -- 内建特化类用**完整类名**定位（类身份是完整名；短名回落已删除）。
 eqClassName : String
-eqClassName = "Base.Trait.Eq.Eq"
+eqClassName = "Base.Class.Eq.Eq"
 
 ordClassName : String
-ordClassName = "Base.Trait.Ord.Ord"
+ordClassName = "Base.Class.Ord.Ord"
 
 numClassName : String
-numClassName = "Base.Trait.Num.Num"
+numClassName = "Base.Class.Num.Num"
 
 -- `==` / `/=` / `<` 等已由 Loader 解析成 Eq / Ord 的**方法名**，Elab 看到的
--- 是方法投影的完整名（如 `Base.Trait.Eq.eq`）。特化入口按「名字是否为该类的方法投影」
+-- 是方法投影的完整名（如 `Base.Class.Eq.eq`）。特化入口按「名字是否为该类的方法投影」
 -- 判定（从类表取投影名，不硬编码模块前缀），没有运算符名判断。
 classHasProjection : String -> String -> String -> Ec -> Bool
 classHasProjection fullClassName short name ec =
@@ -1145,7 +1145,7 @@ findOrdClass name ec =
     Just c => Just c
     Nothing => findClass ordClassName (ecClasses ec)
 
--- 方法投影的**短名**（`Base.Trait.Eq.==` → `==`）：内建族判定与 runtime 名选择都只按它。
+-- 方法投影的**短名**（`Base.Class.Eq.==` → `==`）：内建族判定与 runtime 名选择都只按它。
 methodShortOf : String -> String
 methodShortOf name = secondOf (splitLastDot (splitOnDot name))
 
@@ -1190,7 +1190,7 @@ numMethodOps =
     BuiltinOp "/" "/" "div"
   ]
 
--- 名字命中族方法：短名一致（`Base.Trait.Eq.==` / `Foo.==` / Derive 直接构造的裸 `==`
+-- 名字命中族方法：短名一致（`Base.Class.Eq.==` / `Foo.==` / Derive 直接构造的裸 `==`
 -- 都算），或全名正好是该族类里那个方法的投影（类方法用非运算符写法声明时，
 -- 投影名由类表决定）。
 builtinOpOf : Ec -> String -> String -> List BuiltinOp -> Maybe BuiltinOp
@@ -1226,7 +1226,7 @@ isCmpMethod ec name =
     Just _ => True
     Nothing => False
 
--- | 把 `Base.Trait.Num` 的方法投影映射回规范运算符名（`+` / `-` / `*` / `/`）；不是 Num 方法时返回 `Nothing`。
+-- | 把 `Base.Class.Num` 的方法投影映射回规范运算符名（`+` / `-` / `*` / `/`）；不是 Num 方法时返回 `Nothing`。
 export numMethodOpName : Ec -> String -> Maybe String
 numMethodOpName ec name =
   case builtinOpOf ec numClassName name numMethodOps of
@@ -1240,8 +1240,8 @@ projectionFor cls short = classMethodProjection cls.dtClassMethods short
 -- `==` / `/=` 的饱和应用：`Int` / `String`
 -- 特化成具体运行时函数；其它类型解析成 `Eq` 字典的方法投影（手写实例、`deriving (Eq)`、
 -- 约束实例都算证据）。
--- 方法投影名与字典名从库里短名 `Eq` 的类表项取（`Base.Trait.Eq.Eq`），不用硬编码 `Dict_Eq`。
--- `name` 已是被解析成方法投影的完整名（`Base.Trait.Eq.==` / `Base.Trait.Eq./=`），因此字典分支
+-- 方法投影名与字典名从库里短名 `Eq` 的类表项取（`Base.Class.Eq.Eq`），不用硬编码 `Dict_Eq`。
+-- `name` 已是被解析成方法投影的完整名（`Base.Class.Eq.==` / `Base.Class.Eq./=`），因此字典分支
 -- 直接用它。
 --
 -- **没有泛型结构比较兜底**——程序里没有 `Eq` 类、或具体类型搜不到实例时
@@ -1302,7 +1302,7 @@ cmpTypeTag "String" = Just "str"
 cmpTypeTag "Float" = Just "float"
 cmpTypeTag tyName = if isBoolCanonical tyName then Just "bool" else Nothing
 
--- `method` 是方法投影短名（`Base.Trait.Ord.<` → `<`），runtime 名从 Ord 方法表取中缀。
+-- `method` 是方法投影短名（`Base.Class.Ord.<` → `<`），runtime 名从 Ord 方法表取中缀。
 cmpRuntimeName : Span -> String -> String -> Check String
 cmpRuntimeName sp method tyName =
   case lookupBuiltinOpShort (methodShortOf method) ordMethodOps of
@@ -1328,8 +1328,8 @@ anyUnsolvedMetaArg ec (arg :: rest) =
   hasUnsolvedMetaValue (ecSolsP ec) (forceVal ec arg) || anyUnsolvedMetaArg ec rest
 
 export specializeCmpTy : List (String, Term) -> Ctx -> String -> Term -> Term -> Span -> Value -> Ec -> Check (Maybe (Term, Value, Ec))
--- `Ord` 类/实例在库（`Base.Trait.Ord`），按短名查类并用真实字典名/方法投影名。
--- `name` 是方法投影完整名（`Base.Trait.Ord.lt` 等），字典分支直接使用。
+-- `Ord` 类/实例在库（`Base.Class.Ord`），按短名查类并用真实字典名/方法投影名。
+-- `name` 是方法投影完整名（`Base.Class.Ord.lt` 等），字典分支直接使用。
 -- **没有「无 Ord 类 → 任意类型泛型比较」兜底**——没有 `Ord` 证据时在 check 期报错
 -- （`Ord instance required`），不生成 `bi_lt_str` / `bi_lt_bool` 等对用户 data 的 `compare`。
 specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =

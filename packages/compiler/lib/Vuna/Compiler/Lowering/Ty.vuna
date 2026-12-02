@@ -434,7 +434,7 @@ annotCalleeTy env binders (t@(TApp _ _ _)) =
     (head, args) => peelIrFuns (countRuntimeArgs args) (Just (annotTyOfTotal env binders head))
 annotCalleeTy env binders t = annotTyOf env binders t
 
--- | 全局名的**类型项**：运行时定义走 `lwDefTbl`，其余（trait 方法选择子等）走
+-- | 全局名的**类型项**：运行时定义走 `lwDefTbl`，其余（class 方法选择子等）走
 -- `lwGlobals`。只读类型，不看定义体。
 export globalTyTermOf : LwEnv -> String -> Maybe Term
 globalTyTermOf env g =

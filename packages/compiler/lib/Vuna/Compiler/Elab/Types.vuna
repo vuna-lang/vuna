@@ -19,7 +19,7 @@ import Vuna.Compiler.Frontend.Name
 -- 运行时定义体。类型层引用合法；运行时位置的使用由擦除检查报
 -- `CG_AxiomAtRuntime`。`dtDefBody` 因此返回 `Maybe Term`。
 -- 末位带**来源 span**——顶层 DFun/DAxiom 用子句 span；instance 生成的
--- 字典定义用 instance 声明 span；trait 方法投影用 trait 声明 span；其它生成项（无来源）
+-- 字典定义用 instance 声明 span；class 方法投影用 class 声明 span；其它生成项（无来源）
 -- 给 `Nothing`。codegen/擦除诊断据此把 `file:line:col:` 前缀补上。
 export data DtDef(..) : Type where
   DtDef : String -> Term -> Term -> Maybe Span -> DtDef
@@ -105,7 +105,7 @@ export record DtGoal(..) where
   dtGoalCtx : List (String, Term)
   dtGoalName : String
 
--- 接口（trait）声明。参数名表、父类字典域、方法（名字 + 完整投影类型项）。
+-- 接口（class）声明。参数名表、父类字典域、方法（名字 + 完整投影类型项）。
 export record DtClass(..) where
   dtClassName : String
   dtClassParams : List String
@@ -113,7 +113,7 @@ export record DtClass(..) where
   dtClassSupers : List Term
   dtClassMethods : List (String, Term)
   dtClassFieldTys : List Term
-  -- 方法名 → 声明 span（跨 iface 保留，供“实例缺方法”诊断指向 trait 方法行）。
+  -- 方法名 → 声明 span（跨 iface 保留，供“实例缺方法”诊断指向 class 方法行）。
   dtClassMethodSpans : List (String, Span)
 
 -- 已注册实例：定义名 + 实例头类型项（`Show Int` 这类闭合项）+ 是否命名实例。

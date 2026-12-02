@@ -24,7 +24,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
   （运行时模板与内联内建展开是显式的 `ORaw`），wasm / native 各自有自己的模型。
 - **Lowering 是 Core 唯一的消费者**：擦除、表示决策、入口分类都发生在这一步，
   后端只做文本（名字编码、跨单元限定、fresh 名字、布局、`let rec` 分组、运行时模板）。
-  其中 trait 投影调用 `p dict a…` 在字典是程序级已知值、且字段是 `Eff` 的 thunk builder
+  其中 class 投影调用 `p dict a…` 在字典是程序级已知值、且字段是 `Eff` 的 thunk builder
   （`Monad.>>=` / `Applicative.pure` 等）时直接展开成字段应用（β/ι 等价，行多态安全）：
   bind/pure 因此在 IR 里是可见语法树，后端可以消掉每个动作的包装闭包。
 - **ANF（wasm 前置）**：`Ir.Anf` 把每条非简单表达式绑定到 `let`，binder 用单调
@@ -301,7 +301,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   `IrCtor` 类型实参与值实参个数、record/projection/update 结果类型
   （`IrTyData` / 构造子族的实参个数按本单元声明核对）。`checkDefArityVsSig` 要求
   **运行时 arity ≤ 签名箭头数**（η-收缩的定义可以更少；签名不可命名时跳过）——
-  它守「体里的运行时参数都在签名里」，trait 方法投影的字典参数正是靠这条不被漏掉。
+  它守「体里的运行时参数都在签名里」，class 方法投影的字典参数正是靠这条不被漏掉。
   跨单元类型只做递归形状检查；这不是第二套精化器，只守 IR 的结构不变量。
 - **作用域**：`checkScopedUnit` 逐节点检查每个 `IrVar` 指向语法作用域内的 binder，
   且擦除占位 binder 不得出现在变量位置（Lowering 的擦除判据漏一处就报内部错）；
@@ -395,7 +395,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   「已降低节点的类型槽（`irResultTyOf`）→ Core 注解」，`IrLam` 结果在 Core 注记缺失时
   取体节点类型；因此嵌套 case / `let` / `if` / 应用体的结果能连续传递。
 - `IrApp` 的类型在可解析出函数类型时填写：全局定义（含部分应用；擦除实参用来实例化定义
-  签名）、trait 方法选择子（投影签名带运行时字典参数，字典按隐式实参实例化）、运行时原语
+  签名）、class 方法选择子（投影签名带运行时字典参数，字典按隐式实参实例化）、运行时原语
   （`lwGlobals` 的签名表）、局部 binder 的 `IrTyFun` 链；Core 侧解析不出时回退到
   **已降低 callee 的节点类型**（内联 lambda / `let` 脱糖出来的 lambda），域未记录时标成
   `IrTyOpaque`、结果类型保持精确。节点类型槽由 `Ir.Validate` 强制为非空；

@@ -19,5 +19,5 @@ out-contains: C_Wrap_MkWrap
 run: printf 'newtype UserId : Type where\n  MkUserId : Int -> UserId\nderiving via field (Show, Eq)\n\nu : UserId\nu = MkUserId 3\n\nmain : String\nmain = show u ++ (if u == u then "/eq" else "/ne")\n' >"$TMPDIR/newtype-shape/Deleg.vuna"
 run: "$VUNA" compile --no-print "$TMPDIR/newtype-shape/Deleg.vuna" "$TMPDIR/newtype-shape/deleg" >/dev/null 2>&1
 read: $TMPDIR/newtype-shape/deleg/Main.ml
-out-contains: B_dTrait_dShow.v_show B_dData_dInt.v_Show_u0077d73cf424e521_uInt
-out-contains: B_dTrait_dEq.v__x61__x61_ B_dData_dInt.v_Eq_u018fc178ff3df1b4_uInt
+out-contains: B_dClass_dShow.v_show B_dData_dInt.v_Show_u5d50346ebccee41e_uInt
+out-contains: B_dClass_dEq.v__x61__x61_ B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt

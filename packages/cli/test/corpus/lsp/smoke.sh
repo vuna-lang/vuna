@@ -22,7 +22,7 @@
 #   7. 含 import 的模块类型错误也会报出来：Main 里 depHelper "oops" 报出来
 #   8. lint 诊断合并：if/else-if 字面量链 → LN_LiteralIfChain（severity 2）
 #   9. textDocument/formatting → 全文 TextEdit（newText 里 `x : Int`）
-#  10. textDocument/documentSymbol → AST 声明树（data/record/trait 子节点）
+#  10. textDocument/documentSymbol → AST 声明树（data/record/class 子节点）
 #  11. textDocument/definition → 跳到 Dep.vuna 的 depHelper
 #  12. textDocument/references → 定义位置 + Main 里的引用位置
 #  13. textDocument/completion → 索引符号 depHelper
@@ -162,7 +162,7 @@ check_eq() { # name expected actual
 
 # ---------------------------------------------------------------
 # 夹具：两模块包（vuna.toml 只有 [package]/[dependencies]，无 version/edition）
-#   lib/Dep.vuna    —— data/record/trait + depHelper 定义
+#   lib/Dep.vuna    —— data/record/class + depHelper 定义
 #   lib/Main.vuna   —— import Dep，使用 depHelper
 #   lib/Main2.vuna  —— 只写了一半的引用（completion 用）
 #   lib/Linty.vuna  —— 触发 LN_LiteralIfChain
@@ -192,7 +192,7 @@ export record Point(..) where
   px : Int
   py : Int
 
-export trait Shape a(..) where
+export class Shape a(..) where
   area : a -> Int
 VUNA
 
@@ -251,7 +251,7 @@ cat >"$tmp/in.jsonl" <<JSONL
 {"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"$main_uri","version":2},"contentChanges":[{"text":"$main_good"}]}}
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"$linty_uri","languageId":"vuna","version":1,"text":"module Linty where\n\nnameArity : String -> Int\nnameArity name =\n  if name == \"+\" then 2\n  else if name == \"-\" then 2\n  else 0\n"}}}
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"$fmt_uri","languageId":"vuna","version":1,"text":"x:Int\nx = 1\n"}}}
-{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"$dep_uri","languageId":"vuna","version":1,"text":"module Dep where\n\nexport depHelper : Int -> Int\ndepHelper n = n\n\nexport data Box a(..) : Type where\n  Box : a -> Box a\n\nexport record Point(..) where\n  px : Int\n  py : Int\n\nexport trait Shape a(..) where\n  area : a -> Int\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"$dep_uri","languageId":"vuna","version":1,"text":"module Dep where\n\nexport depHelper : Int -> Int\ndepHelper n = n\n\nexport data Box a(..) : Type where\n  Box : a -> Box a\n\nexport record Point(..) where\n  px : Int\n  py : Int\n\nexport class Shape a(..) where\n  area : a -> Int\n"}}}
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"$spaced_uri","languageId":"vuna","version":1,"text":"module Spaced where\n\nvalue : Int\nvalue = 1\n"}}}
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"$hole_uri","languageId":"vuna","version":1,"text":"id : (a : Type) -> a -> a\nid a x = x\n\nmain : Int\nmain = id _ 7\n"}}}
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"$main2_uri","languageId":"vuna","version":1,"text":"module Main2 where\n\nimport Dep\n\nother : Int\nother = depHe\n"}}}
@@ -367,15 +367,15 @@ check_contains "formatting 回 id 3" "$fmt_frame" '"id":3'
 check_contains "formatting 返回 TextEdit（newText）" "$fmt_frame" '"newText"'
 check_contains "formatting 输出规范化 x : Int" "$fmt_frame" 'x : Int'
 
-# ---- 6) documentSymbol：AST 声明树（data/record/trait 子节点）----
+# ---- 6) documentSymbol：AST 声明树（data/record/class 子节点）----
 sym_frame=$(frame_at 12)
 check_contains "documentSymbol 回 id 4" "$sym_frame" '"id":4'
 check_contains "documentSymbol 含函数 depHelper" "$sym_frame" '"name":"depHelper"'
 check_contains "documentSymbol 含构造子 Box" "$sym_frame" '"name":"Box"'
 check_contains "documentSymbol 含 record Point" "$sym_frame" '"name":"Point"'
-check_contains "documentSymbol 含 trait Shape" "$sym_frame" '"name":"Shape"'
+check_contains "documentSymbol 含 class Shape" "$sym_frame" '"name":"Shape"'
 check_contains "documentSymbol 含 record 字段 px" "$sym_frame" '"name":"px"'
-check_contains "documentSymbol 含 trait 方法 area" "$sym_frame" '"name":"area"'
+check_contains "documentSymbol 含 class 方法 area" "$sym_frame" '"name":"area"'
 check_contains "documentSymbol 有 children 子树" "$sym_frame" '"children"'
 
 # ---- 7) definition：光标 depHelper → Dep.vuna 定义 ----

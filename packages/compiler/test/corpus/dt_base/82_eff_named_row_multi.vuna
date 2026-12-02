@@ -2,7 +2,7 @@
 -- wrapper 指定实例（裸标签在多实例上会报 TC_AmbiguousInstance，见 dt_err/108）。
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Data.Nat as Nat
 
 progA : Eff [ConsoleOp@a] Nat

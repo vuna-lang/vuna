@@ -14,7 +14,7 @@
 -- 上时按上下文 data / record binder 生成 `case split on <name>`（`refactor.rewrite`，构造子解析是
 -- parse 级）。
 --
--- documentSymbol：AST 声明树（data / record / trait 带子节点），selectionRange 精确落名字。
+-- documentSymbol：AST 声明树（data / record / class 带子节点），selectionRange 精确落名字。
 --
 -- definition：先看模块引用 / 局部绑定，再走位置 token（支持 `Mod.name`）→ Index 符号 →
 -- Location；Index 不可用时用同文件缓冲兜底。references：局部绑定作用域内的出现优先，Index
@@ -595,7 +595,7 @@ data SplitTy : Type where
 
 -- | 内部：在这些声明里找可 split 的类型。索引族不做：parse 级拿不到索引约束，枚举全部构造子
 -- 可能生成精化器直接拒绝的不可达分支（`TC_ImpossibleBranchIndex`），宁可安全降级。
--- `axiom` / 类型变量 / trait / 函数类型没有可枚举的构造子，同样返回 `Nothing`。
+-- `axiom` / 类型变量 / class / 函数类型没有可枚举的构造子，同样返回 `Nothing`。
 findSplitIn : List Decl -> String -> Maybe SplitTy
 findSplitIn [] name = Nothing
 findSplitIn ((DData dname params kind ctors derivings viaField dataKind style lin sp) :: rest) name =
@@ -988,7 +988,7 @@ declNameOf (DExtern name cName ty sp) = name
 declNameOf (DSig name ctx ty sp) = name
 declNameOf (DFun name pats body sp) = name
 declNameOf (DRecord name params fields derivings viaField lin sp) = name
-declNameOf (DTrait name params supers methods sp) = name
+declNameOf (DClass name params supers methods sp) = name
 declNameOf (DInstance ctxE head methods sp) = "instance"
 
 -- | 内部：声明的 LSP SymbolKind（Function=12、Field=8、Interface=11、Constant=14、
@@ -996,7 +996,7 @@ declNameOf (DInstance ctxE head methods sp) = "instance"
 declSymbolKind : Decl -> Int
 declSymbolKind (DData name params kind ctors derivings viaField dataKind style lin sp) = 23
 declSymbolKind (DRecord name params fields derivings viaField lin sp) = 23
-declSymbolKind (DTrait name params supers methods sp) = 11
+declSymbolKind (DClass name params supers methods sp) = 11
 declSymbolKind (DAxiom name ty sp) = 14
 declSymbolKind (DExtern name cName ty sp) = 14
 declSymbolKind (DSig name ctx ty sp) = 12
@@ -1032,25 +1032,25 @@ fieldSymbolJson lines f =
     (nameSelRange lines (fieldSpan f) (fieldName f))
     []
 
--- | 内部：trait 方法子节点（Method）。用方法签名 span（方法名到类型最后一个 token 的起点），
--- 不复用 trait 声明 span。
-methodSymbolJson : List String -> TraitMethod -> Json
+-- | 内部：class 方法子节点（Method）。用方法签名 span（方法名到类型最后一个 token 的起点），
+-- 不复用 class 声明 span。
+methodSymbolJson : List String -> ClassMethod -> Json
 methodSymbolJson lines m =
   symbolJson
-    (traitMethodName m)
+    (classMethodName m)
     6
-    "${traitMethodName m} : ${renderType m.traitMethodType}"
-    (spanRange (traitMethodSpan m))
-    (nameSelRange lines (traitMethodSpan m) (traitMethodName m))
+    "${classMethodName m} : ${renderType m.classMethodType}"
+    (spanRange (classMethodSpan m))
+    (nameSelRange lines (classMethodSpan m) (classMethodName m))
     []
 
--- | 内部：声明的子节点（data → 构造子、record → 字段、trait → 方法，其余为空）。
+-- | 内部：声明的子节点（data → 构造子、record → 字段、class → 方法，其余为空）。
 declChildrenJson : List String -> Decl -> List Json
 declChildrenJson lines (DData name params kind ctors derivings viaField dataKind style lin sp) =
   map (ctorSymbolJson lines) ctors
 declChildrenJson lines (DRecord name params fields derivings viaField lin sp) =
   map (fieldSymbolJson lines) fields
-declChildrenJson lines (DTrait name params supers methods sp) = map (methodSymbolJson lines) methods
+declChildrenJson lines (DClass name params supers methods sp) = map (methodSymbolJson lines) methods
 declChildrenJson lines _ = []
 
 -- | 内部：单个声明的 documentSymbol 节点（含子节点；detail 取签名）。
@@ -1067,7 +1067,7 @@ declSymbolJson lines decls d =
     (nameSelRange lines sp name)
     (declChildrenJson lines d)
 
--- | documentSymbol：按 AST 声明顺序输出声明树（data / record / trait 带子节点）。声明先与 fmt
+-- | documentSymbol：按 AST 声明顺序输出声明树（data / record / class 带子节点）。声明先与 fmt
 -- 一样按本文件可见 fixity 重排；解析或 fixity 加载失败时为 []。
 export documentSymbols : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (List Json)
 documentSymbols uri text =
@@ -1162,7 +1162,7 @@ symCompletionKind s =
     "fun" => 3
     "data" => 22
     "record" => 22
-    "trait" => 8
+    "class" => 8
     "axiom" => 21
     "ctor" => 4
     "field" => 5
@@ -1175,7 +1175,7 @@ symSymbolKind s =
   case symKind s of
     "data" => 23
     "record" => 23
-    "trait" => 11
+    "class" => 11
     "axiom" => 14
     "ctor" => 22
     "field" => 8
@@ -1209,7 +1209,7 @@ lspKeywords =
     "import",
     "data",
     "record",
-    "trait",
+    "class",
     "instance",
     "where",
     "deriving",

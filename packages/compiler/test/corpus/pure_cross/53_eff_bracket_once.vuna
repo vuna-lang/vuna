@@ -5,8 +5,8 @@ import Base.Effect.Mut
 import Base.Container.MutRef as MutRef
 import Base.Effect.Exn as EffExn
 import Base.Data.Result as Result
-import Base.Trait.Monad
-import Base.Trait.Num
+import Base.Class.Monad
+import Base.Class.Num
 
 bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r Int
 bump counter =

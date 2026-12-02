@@ -4,7 +4,7 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
 检查器，也没有「DT 子集」开关；所有命令（`check` / `compile` / `build` /
 LSP / 测试夹具）都走它。本文是类型规则的语义页；表面语法见
 [frontend-syntax.md](frontend-syntax.md)，模块系统见 [language.md](language.md)，
-记录 / trait / `do` 见 [records-traits.md](records-traits.md)，
+记录 / class / `do` 见 [records-classes.md](records-classes.md)，
 quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页为准）；Core 表示与
 合一实现见 [core.md](core.md)，未关闭的债务见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
 
@@ -51,7 +51,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   就是 `Vec n a`。族参数不写圆括号，构造子用**完整 telescope** 重新绑定：前 `arity`
   个 binder 对应族参数 / 索引，其余是字段，结果索引写在类型里。
 - **族的参数顺序约定：值类型放最后**（`Vec n a` / `Eff r a` / `Error e a` / `Base.Effect.State.State n s`）：
-  前面位置是参数 / 索引 / 上下文。除了与 base 其它族同序，硬理由是 trait 高阶实例只按
+  前面位置是参数 / 索引 / 上下文。除了与 base 其它族同序，硬理由是 class 高阶实例只按
   **最后一个类型参数**匹配——`Functor f` / `Monad m` 要求 `f : Type -> Type`，所以
   `instance Functor (Vec n)` 只有在 `data Vec : Nat -> Type -> Type` 时成立
   （`Vec a : Nat -> Type` 永远不行）。
@@ -70,7 +70,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   提取，提取不到才报 `TC_CannotSolveHigherOrder`。完整高阶合一未实现（gh#95）。
 - 族的类型级应用（`Vec n a`）保持中性（`TGlobal` / `NGlobal` spine），只在 unification
   时按定义性相等比较，不做类型级求值。
-- 没有内置的归纳相等族 `Eq`（DT 用来做证明的 `data Eq`）；`Base.Trait.Eq` 是 trait。`Nat` / `Vec` /
+- 没有内置的归纳相等族 `Eq`（DT 用来做证明的 `data Eq`）；`Base.Class.Eq` 是 class。`Nat` / `Vec` /
   `Fin` 也是普通族（`Base.Data.Nat` / `Base.Data.Vec` / `Base.Data.Fin`，用户也可以自己声明）。
   `Bool` / `List` 的 canonical 身份见 [primitives.md](primitives.md)。
 - 索引 binder 的擦除：隐式索引恒擦除（无运行时字段）；显式索引未标注时是 `RigOmega`，
@@ -128,7 +128,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   （`TC_NoInstanceFound` / `TC_EqRequiresEvidence`）。**没有泛型结构比较兜底**，
   核心求值与编译产物也没有第二套相等算法。
 - **运算符是方法名**：`==` / `/=` / `<` / `<=` / `>` / `>=` 不是独立的语义
-  入口，而是 `Base.Trait.Eq` / `Base.Trait.Ord` 的方法名本身。`a == b` 与 `(==) a b` 是同一个调用；
+  入口，而是 `Base.Class.Eq` / `Base.Class.Ord` 的方法名本身。`a == b` 与 `(==) a b` 是同一个调用；
   Elab 的特化按「`Eq` / `Ord` 方法投影的饱和应用」判定（`Elab.Dict.isEqMethod` /
   `isCmpMethod`），不按运算符名。运算符不产生新的运行时名字。实例落点规则见
   [operators.md](operators.md)。
@@ -136,12 +136,12 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   其它类型必须有 `Ord` 证据，无实例 / 无类在 `check` 期报错。
 - 相等发生在**刚性类型变量**上时，搜不到实例会提升成隐式字典参数（延迟到调用点），
   实例（含 `deriving` 生成的）仍优先。`Eq` / `Ord` / `Show` 的**声明**在
-  `Base.Trait.Eq` / `Base.Trait.Ord` / `Base.Trait.Show`；实例按**落点规则**分布：`Int` → `Base.Data.Int`、
-  `String` 的 Eq/Ord → `Base.Data.String`、`Show String` → `Base.Trait.Show`（String 经 Interp 依赖
-  Show，成环）；`Show Bool` → `Base.Data.Bool`，`Eq/Ord Bool` 随 trait 留在 `Base.Trait.Eq` /
-  `Base.Trait.Ord`（Bool 是方法返回类型）；容器 `Show` 实例在各自类型模块。包上下文内所有源文件
+  `Base.Class.Eq` / `Base.Class.Ord` / `Base.Class.Show`；实例按**落点规则**分布：`Int` → `Base.Data.Int`、
+  `String` 的 Eq/Ord → `Base.Data.String`、`Show String` → `Base.Class.Show`（String 经 Interp 依赖
+  Show，成环）；`Show Bool` → `Base.Data.Bool`，`Eq/Ord Bool` 随 class 留在 `Base.Class.Eq` /
+  `Base.Class.Ord`（Bool 是方法返回类型）；容器 `Show` 实例在各自类型模块。包上下文内所有源文件
   （含 ad-hoc 单文件）随自动注入的 `Prelude` 可用（`Prelude` 显式 `import Base.Data.Int` 以加载
-  Int 实例）；trait 与实例语义见 [records-traits.md](records-traits.md)。
+  Int 实例）；class 与实例语义见 [records-classes.md](records-classes.md)。
 - **延迟字典目标的诊断**：类参数已解出但实例搜索失败的延迟目标在收尾时报
   `TC_NoInstanceFound`（带字典目标）；同类目标的实例搜索若因递归深度预算（`instDepthBound`）
   耗尽而失败，则报 `TC_InstanceSearchExhausted`——「预算用完」不被降级成「缺实例」，
@@ -179,7 +179,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
 - `Rig0` binder 不进运行时表示（不生成参数、不算字段）；`Rig1` / `RigOmega` 都保留，
   区别在用量纪律（`Rig1` 恰好一次，`RigOmega` 任意次）。**不做整程序使用分析**：要擦除
   的值写 `(0 x)`，要擦除的索引写隐式 binder 或 `(0 n)`。
-- **例外**：编译器为 trait 约束生成的隐式**字典** binder 是 `RigOmega`（字典是运行时值，
+- **例外**：编译器为 class 约束生成的隐式**字典** binder 是 `RigOmega`（字典是运行时值，
   `f : Eq a => τ` 与推断提升的 `{d : Dict_Eq a}` 同形），不适用「隐式 ⇒ `Rig0`」。
 - **用量检查**在 `Elab/Usage`：精化后、`DtProgram` 组装前对运行时定义体做一次结构遍历；
   rig 只由精化决定，codegen 不再推导。
@@ -200,7 +200,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   与不可命名）、候选间无递归环、排除 `Bool` / `Nat` / 内建特殊族；类型参数个数无关。
   构造应用变成恒等，构造子 `case` 变成 `let` 绑定；不改变类型检查、`deriving`
   或语义，只改运行时表示。普通 `data` / `record` 恒装箱；多字段 / 多构造子类型仍是普通变体，
-  二者可在同一 `and` 组共存。用户视角与例子见 [records-traits.md](records-traits.md) §零成本表示。
+  二者可在同一 `and` 组共存。用户视角与例子见 [records-classes.md](records-classes.md) §零成本表示。
 - `axiom name : Ty` 是无运行时定义的擦除 / 类型层声明；运行时（非擦除位置）使用报
   `CG_AxiomAtRuntime`。
 - 擦除相关实现与 codegen 不变量（构造子字段形状 keep flags、作用域护栏、唯一名字）见
@@ -209,7 +209,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
 ## 定义与终止性
 
 - 顶层定义必须有类型签名（缺签名报 `[TC_ExpectedSignature] expected a type signature for <name>`）；签名里的
-  自由小写名量化为隐式类型参数（量化 banned 集按模块作用域计算）。签名可带 trait
+  自由小写名量化为隐式类型参数（量化 banned 集按模块作用域计算）。签名可带 class
   约束 `C a =>`：`a` 照常量化，约束另外生成隐式字典参数（`{_ctx0 : Dict_C a}`，插在类型
   参数之后、显式参数之前）；只出现在约束里的变量也参与量化。定义子句参数少于签名时，
   body 的类型须与剩余 Pi **η 收缩**相容（不合成额外 λ）；多于签名报 `TC_DefMoreParams`。
@@ -237,10 +237,10 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   （`via k = apply k`：转发器被部分应用后再调用，归约时把两层实参拼起来继续归约）；
   应用脊椎先拼平（`(g a) b` 按 `g [a, b]` 归约）。模板只收无 binder 形状
   （`if` / `case` / `let` / `λ` 一类实参留在普通调用路径上，按盲调用计）；回调实参里出现
-  本组名字的定义不算转发器（否则改写会在自己的定义体上反复展开）。**边界**：经 trait 方法
+  本组名字的定义不算转发器（否则改写会在自己的定义体上反复展开）。**边界**：经 class 方法
   投影（ctx 字典变量）的转发不做归约——分析层没有实例类型信息，认不出「字典之后的实参」，
   这类形状仍按未识别调用计（跨实例字典派发）。
-  实例方法体同样参与检查：方法按短名在整个包内归为一组（覆盖 trait dispatch 的任意
+  实例方法体同样参与检查：方法按短名在整个包内归为一组（覆盖 class dispatch 的任意
   实例选择，派生实例也在内），同名方法的自递归 / 互递归都会被看到。
   **重建构造子不算下降**：实参 `Ctor x0..xn` 只有在某个 `xk`
   是形参对应字段的**真**子项时才严格下降；各字段都原样拼回（`xk` 就是该字段）只算相等。
@@ -306,7 +306,7 @@ Index / Repl / Lsp）按不可达规模设置上界，正常输入不触发。�
 
 - 表面语法（形式、降级、工具约定、未支持清单）：[frontend-syntax.md](frontend-syntax.md)
 - 模块系统、`let` / `where` 语义、命名空间：[language.md](language.md)
-- 记录、trait / 实例 / `deriving`、`do` / Monad：[records-traits.md](records-traits.md)
+- 记录、class / 实例 / `deriving`、`do` / Monad：[records-classes.md](records-classes.md)
 - Core 表示、NbE、合一、精化器、擦除 codegen 不变量：[core.md](core.md)
 - 原语身份、Int / String 语义、宿主层：[primitives.md](primitives.md)
 - 未关闭的债务：[债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)

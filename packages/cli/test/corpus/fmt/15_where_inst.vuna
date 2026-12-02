@@ -7,7 +7,7 @@ data Color : Type where
   Red : Color
   Blue : Color
 
-trait Pretty a where
+class Pretty a where
   pretty : a -> String
 
 showIt : Color -> String

@@ -1,4 +1,4 @@
-trait Pretty a where
+class Pretty a where
   pretty : a -> String
 
 data Color : Type where

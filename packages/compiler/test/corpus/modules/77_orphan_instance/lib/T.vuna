@@ -3,5 +3,5 @@ module T where
 export data Color(..) : Type where
   Red : Color
 
-export trait Pretty a(..) where
+export class Pretty a(..) where
   pretty : a -> String

@@ -1,5 +1,5 @@
 -- 动作类型是 `Eff`（构造子不导出）；do 块由 loader 降级到 bind/pure，
--- 实例来自自动导入的 `Prelude`（`Base.Trait.Monad`），main 钩子对动作应用世界令牌 0。
+-- 实例来自自动导入的 `Prelude`（`Base.Class.Monad`），main 钩子对动作应用世界令牌 0。
 import Base.Effect.Core as Eff
 
 main : Eff [] Int

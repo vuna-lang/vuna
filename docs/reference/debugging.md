@@ -91,7 +91,7 @@ vuna: runtime error: division by zero
 所以源码里没有“假纯值”；核心求值路径（`vuna test` 纯测试 / REPL 的纯表达式）不执行 tracing / 观测（都归约为 no-op），
 输出只发生在 compile+run 的 runtime。
 
-`DebugShow` 在 `Base.Trait.Show` 里声明，并有一个 blanket instance `Show a => DebugShow a`，
+`DebugShow` 在 `Base.Class.Show` 里声明，并有一个 blanket instance `Show a => DebugShow a`，
 所以**所有 `Show` 实例自动获得 `debugShow`**；需要不同调试格式的类型可另写实例。
 `dbgShow` 本身在 `Base.Data.Log`（它引用文本日志 runtime，不随 Prelude 自动导入），
 用之前 `import Base.Data.Log`。

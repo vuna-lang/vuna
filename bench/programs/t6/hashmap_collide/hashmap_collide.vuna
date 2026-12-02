@@ -6,7 +6,7 @@ import Base.Container.HashMap as HashMap
 import Base.Data.Int as Int
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Trait.Hashable
+import Base.Class.Hashable
 
 record Key where
   keyId : Int

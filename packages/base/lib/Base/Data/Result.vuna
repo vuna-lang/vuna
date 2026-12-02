@@ -1,16 +1,16 @@
--- | 成功/失败结果类型与组合子。构造子 `Ok` / `Err` 导出；`Err` 携带 `String` 错误消息。组合统一用 `fmap` / `bind` / `pure` / `do`，不提供 `andThen` / `mapResult` 这类重复入口。本模块刻意不提供 `Ord` 实例：成功与失败之间没有有意义的顺序（与 [Base.Data.Maybe] 不同）。[Base.Data.Result.step] 额外依赖 [Base.Data.Pair]（它同时解构 `Pair`，不是 `bind` 的别名）；容器的 `Show` 实例依赖 [Base.Trait.Show]，`Err` 的相等依赖 `Eq String`。
+-- | 成功/失败结果类型与组合子。构造子 `Ok` / `Err` 导出；`Err` 携带 `String` 错误消息。组合统一用 `fmap` / `bind` / `pure` / `do`，不提供 `andThen` / `mapResult` 这类重复入口。本模块刻意不提供 `Ord` 实例：成功与失败之间没有有意义的顺序（与 [Base.Data.Maybe] 不同）。[Base.Data.Result.step] 额外依赖 [Base.Data.Pair]（它同时解构 `Pair`，不是 `bind` 的别名）；容器的 `Show` 实例依赖 [Base.Class.Show]，`Err` 的相等依赖 `Eq String`。
 module Base.Data.Result where
 
 import Base.Data.Bool
-import Base.Trait.Eq
-import Base.Trait.Hashable
+import Base.Class.Eq
+import Base.Class.Hashable
 import Base.Data.List
-import Base.Trait.Foldable
-import Base.Trait.Monad
-import Base.Trait.Traversable
+import Base.Class.Foldable
+import Base.Class.Monad
+import Base.Class.Traversable
 import Base.Data.Pair
--- 容器 `Show` 实例（`Interp` 由 Base.Trait.Interp 的 blanket 实例免费获得）。
-import Base.Trait.Show
+-- 容器 `Show` 实例（`Interp` 由 Base.Class.Interp 的 blanket 实例免费获得）。
+import Base.Class.Show
 -- `Err` 的相等要比 String：`Eq String` 实例在类型模块 Base.Data.String（不能反向 import）。
 import Base.Data.String
 

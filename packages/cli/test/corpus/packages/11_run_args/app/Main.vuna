@@ -3,7 +3,7 @@
 import Base.Effect.Exit as EffExit
 import Base.Effect.Args as EffArgs
 import Base.Effect.Console as EffConsole
-import Base.Trait.Monad as Monad
+import Base.Class.Monad as Monad
 import Base.Effect.Core as Eff
 
 firstArg : List String -> String

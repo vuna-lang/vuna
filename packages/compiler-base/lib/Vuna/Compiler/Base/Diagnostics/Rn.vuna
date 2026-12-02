@@ -11,8 +11,8 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Common
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
-import Base.Trait.Enumerate
-import Base.Trait.Show
+import Base.Class.Enumerate
+import Base.Class.Show
 
 -- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.RnErr（目录/模板见 diagnostics.md）。
 export data RnErr(..) : Nat -> Type where
@@ -39,7 +39,7 @@ export data RnErr(..) : Nat -> Type where
   ModuleNotImported : String -> RnErr 1
   TypeHasNoConstructor : String -> String -> RnErr 2
   UnknownConstructor : String -> RnErr 1
-  UnknownInterface : String -> RnErr 1
+  UnknownClass : String -> RnErr 1
   UnknownType : String -> RnErr 1
   UnknownFixity : String -> RnErr 1
   UnknownVariable : String -> RnErr 1
@@ -90,7 +90,7 @@ data RnCode : Type where
   RN_ModuleNotImported : RnCode
   RN_TypeHasNoConstructor : RnCode
   RN_UnknownConstructor : RnCode
-  RN_UnknownInterface : RnCode
+  RN_UnknownClass : RnCode
   RN_UnknownType : RnCode
   RN_UnknownFixity : RnCode
   RN_UnknownVariable : RnCode
@@ -135,7 +135,7 @@ rnCodeOf (ModuleNameMismatch _) = RN_ModuleNameMismatch
 rnCodeOf (ModuleNotImported _) = RN_ModuleNotImported
 rnCodeOf (TypeHasNoConstructor _ _) = RN_TypeHasNoConstructor
 rnCodeOf (UnknownConstructor _) = RN_UnknownConstructor
-rnCodeOf (UnknownInterface _) = RN_UnknownInterface
+rnCodeOf (UnknownClass _) = RN_UnknownClass
 rnCodeOf (UnknownType _) = RN_UnknownType
 rnCodeOf (UnknownFixity _) = RN_UnknownFixity
 rnCodeOf (UnknownVariable _) = RN_UnknownVariable
@@ -177,7 +177,7 @@ rnTemplate RN_ModuleNameMismatch = "module name mismatch: source declares <0>"
 rnTemplate RN_ModuleNotImported = "module <0> is not imported"
 rnTemplate RN_TypeHasNoConstructor = "type <0> has no constructor <1>"
 rnTemplate RN_UnknownConstructor = "unknown constructor <0>"
-rnTemplate RN_UnknownInterface = "unknown interface <0>"
+rnTemplate RN_UnknownClass = "unknown class <0>"
 rnTemplate RN_UnknownType = "unknown type <0>"
 rnTemplate RN_UnknownFixity =
   "unknown fixity for operator <0> (declare it with infixl/infixr/infix)"
@@ -225,7 +225,7 @@ rnDesc RN_ModuleNameMismatch = "模块名不匹配"
 rnDesc RN_ModuleNotImported = "模块未被导入"
 rnDesc RN_TypeHasNoConstructor = "类型没有该构造子"
 rnDesc RN_UnknownConstructor = "未知构造子"
-rnDesc RN_UnknownInterface = "未知接口"
+rnDesc RN_UnknownClass = "未知类型类"
 rnDesc RN_UnknownType = "未知类型"
 rnDesc RN_UnknownFixity = "未知运算符 fixity"
 rnDesc RN_UnknownVariable = "未绑定变量"

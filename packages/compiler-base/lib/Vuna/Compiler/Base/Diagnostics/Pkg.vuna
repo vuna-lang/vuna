@@ -9,8 +9,8 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Common
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
-import Base.Trait.Enumerate
-import Base.Trait.Show
+import Base.Class.Enumerate
+import Base.Class.Show
 
 -- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Pkg.PkgErr（目录/模板见 diagnostics.md）。
 export data PkgErr(..) : Nat -> Type where

@@ -86,15 +86,15 @@ declTopNames (DSig name ctx ty ref) = [name]
 declTopNames (DFun name pats body ref) = [name]
 declTopNames (DAxiom name ty ref) = [name]
 declTopNames (DExtern name cName ty ref) = [name]
-declTopNames (DTrait name params supers methods ref) = name :: traitMethodNames methods
+declTopNames (DClass name params supers methods ref) = name :: classMethodNames methods
 declTopNames (DRecord name params fields derivings viaField lin ref) = [name]
 declTopNames (DData name params kind ctors derivings viaField dataKind style lin ref) =
   name :: ctorNames ctors
 declTopNames (DInstance ctx head methods ref) = []
 
-traitMethodNames : List TraitMethod -> List String
-traitMethodNames [] = []
-traitMethodNames (m :: rest) = m.traitMethodName :: traitMethodNames rest
+classMethodNames : List ClassMethod -> List String
+classMethodNames [] = []
+classMethodNames (m :: rest) = m.classMethodName :: classMethodNames rest
 
 ctorNames : List Ctor -> List String
 ctorNames [] = []

@@ -80,14 +80,14 @@ fieldTypes : List Field -> List Expr
 fieldTypes [] = []
 fieldTypes (f :: rest) = f.fieldType :: fieldTypes rest
 
-traitMethodTypes : List TraitMethod -> List Expr
-traitMethodTypes [] = []
-traitMethodTypes (m :: rest) = m.traitMethodType :: traitMethodTypes rest
+classMethodTypes : List ClassMethod -> List Expr
+classMethodTypes [] = []
+classMethodTypes (m :: rest) = m.classMethodType :: classMethodTypes rest
 
-paramKindExprs : List TraitParam -> List Expr
+paramKindExprs : List ClassParam -> List Expr
 paramKindExprs [] = []
 paramKindExprs (p :: rest) =
-  case p.traitParamKind of
+  case p.classParamKind of
     Nothing => paramKindExprs rest
     Just e => e :: paramKindExprs rest
 
@@ -149,8 +149,8 @@ declExprs (DExtern _ _ ty _) = [ty]
 declExprs (DSig _ ctx ty _) = append ctx [ty]
 declExprs (DFun _ _ body _) = [body]
 declExprs (DRecord _ _ fields _ _ _ _) = fieldTypes fields
-declExprs (DTrait _ params supers methods _) =
-  append (append (paramKindExprs params) supers) (traitMethodTypes methods)
+declExprs (DClass _ params supers methods _) =
+  append (append (paramKindExprs params) supers) (classMethodTypes methods)
 declExprs (DInstance ctxE head methods _) =
   append (append ctxE [head]) (concatMap declExprs methods)
 
@@ -162,7 +162,7 @@ declPats (DAxiom _ _ _) = []
 declPats (DExtern _ _ _ _) = []
 declPats (DSig _ _ _ _) = []
 declPats (DRecord _ _ _ _ _ _ _) = []
-declPats (DTrait _ _ _ _ _) = []
+declPats (DClass _ _ _ _ _) = []
 
 -- ---------------------------------------------------------------
 -- 只读折叠（工作队列，不做非结构递归）
@@ -451,9 +451,9 @@ mapPatFields f (field :: rest) =
     (f (secondOf field))
     (\p2 => Vuna.Compiler.Base.Common.bind (mapPatFields f rest) (\rest2 => OkC ((firstOf field, p2) :: rest2)))
 
--- | 声明的重建：Expr / Pat / trait 参数 kind 各一个回调；instance 体用 `declF`
+-- | 声明的重建：Expr / Pat / class 参数 kind 各一个回调；instance 体用 `declF`
 -- 继续下降（各 pass 的形状限制留在自己的 `declF` 里）。
-export mapDeclWith : (Expr -> Check Expr) -> (Pat -> Check Pat) -> (Decl -> Check Decl) -> (TraitParam -> Check TraitParam) -> Decl -> Check Decl
+export mapDeclWith : (Expr -> Check Expr) -> (Pat -> Check Pat) -> (Decl -> Check Decl) -> (ClassParam -> Check ClassParam) -> Decl -> Check Decl
 mapDeclWith ef pf df tf (DData name params kind ctors derivings viaField dataKind style lin sp) =
   Vuna.Compiler.Base.Common.bind
     (ef kind)
@@ -474,10 +474,10 @@ mapDeclWith ef pf df tf (DRecord name params fields derivings viaField lin sp) =
   Vuna.Compiler.Base.Common.bind
     (mapFields ef fields)
     (\fields2 => OkC (DRecord name params fields2 derivings viaField lin sp))
-mapDeclWith ef pf df tf (DTrait name params supers methods sp) =
+mapDeclWith ef pf df tf (DClass name params supers methods sp) =
   Vuna.Compiler.Base.Common.bind
-    (mapTraitParams tf params)
-    (\params2 => Vuna.Compiler.Base.Common.bind (mapExprList ef supers) (\supers2 => Vuna.Compiler.Base.Common.bind (mapTraitMethods ef methods) (\methods2 => OkC (DTrait name params2 supers2 methods2 sp))))
+    (mapClassParams tf params)
+    (\params2 => Vuna.Compiler.Base.Common.bind (mapExprList ef supers) (\supers2 => Vuna.Compiler.Base.Common.bind (mapClassMethods ef methods) (\methods2 => OkC (DClass name params2 supers2 methods2 sp))))
 mapDeclWith ef pf df tf (DInstance ctxE head methods sp) =
   Vuna.Compiler.Base.Common.bind
     (mapExprList ef ctxE)
@@ -497,19 +497,19 @@ mapFields f (field :: rest) =
     (f field.fieldType)
     (\ty2 => Vuna.Compiler.Base.Common.bind (mapFields f rest) (\rest2 => OkC (Field field.fieldName ty2 field.fieldRef :: rest2)))
 
-mapTraitMethods : (Expr -> Check Expr) -> List TraitMethod -> Check (List TraitMethod)
-mapTraitMethods _ [] = OkC []
-mapTraitMethods f (m :: rest) =
+mapClassMethods : (Expr -> Check Expr) -> List ClassMethod -> Check (List ClassMethod)
+mapClassMethods _ [] = OkC []
+mapClassMethods f (m :: rest) =
   Vuna.Compiler.Base.Common.bind
-    (f m.traitMethodType)
-    (\ty2 => Vuna.Compiler.Base.Common.bind (mapTraitMethods f rest) (\rest2 => OkC (TraitMethod m.traitMethodName ty2 m.traitMethodRef :: rest2)))
+    (f m.classMethodType)
+    (\ty2 => Vuna.Compiler.Base.Common.bind (mapClassMethods f rest) (\rest2 => OkC (ClassMethod m.classMethodName ty2 m.classMethodRef :: rest2)))
 
-mapTraitParams : (TraitParam -> Check TraitParam) -> List TraitParam -> Check (List TraitParam)
-mapTraitParams _ [] = OkC []
-mapTraitParams f (p :: rest) =
+mapClassParams : (ClassParam -> Check ClassParam) -> List ClassParam -> Check (List ClassParam)
+mapClassParams _ [] = OkC []
+mapClassParams f (p :: rest) =
   Vuna.Compiler.Base.Common.bind
     (f p)
-    (\p2 => Vuna.Compiler.Base.Common.bind (mapTraitParams f rest) (\rest2 => OkC (p2 :: rest2)))
+    (\p2 => Vuna.Compiler.Base.Common.bind (mapClassParams f rest) (\rest2 => OkC (p2 :: rest2)))
 
 export mapDeclsWith : (Decl -> Check Decl) -> List Decl -> Check (List Decl)
 mapDeclsWith _ [] = OkC []

@@ -1,6 +1,6 @@
 module Vuna.Compiler.Elab.Sig where
 
--- Vuna.Compiler.Elab.Sig：签名工具：trait 类参数的 kind 推断与顶层签名的自由名量化。
+-- Vuna.Compiler.Elab.Sig：签名工具：class 类参数的 kind 推断与顶层签名的自由名量化。
 -- 两者都只做 AST 变换，量化依赖 kind 推断，因此放在同一模块。
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
@@ -13,7 +13,7 @@ import Vuna.Compiler.Base.Intrinsics
 -- ---------------------------------------------------------------------------
 -- 类参数 kind 推断（原 Elab/Kind.vuna）
 -- ---------------------------------------------------------------------------
--- 类参数的 kind 推断（多参数 trait 逐参数调用）：参数名被应用了 k 个实参就当
+-- 类参数的 kind 推断（多参数 class 逐参数调用）：参数名被应用了 k 个实参就当
 -- `Type -> ... -> Type`（k 个箭头），从未被应用就是 `Type`。
 export classParamKindOf : String -> List (String, Expr) -> Term
 classParamKindOf pname methods = arityFun (methodMaxAppArity pname methods) (TType levelZero)
@@ -70,11 +70,11 @@ methodArgRigsOf _ = []
 -- ---------------------------------------------------------------------------
 -- 顶层签名量化（原 Elab/Quant.vuna）
 -- ---------------------------------------------------------------------------
--- 把 trait 方法签名里的自由小写名量化为隐式类型参数。
--- `boundInScope` 给出「这个名字已在上下文里」的判定（trait 的类参数不算自由变量，
+-- 把 class 方法签名里的自由小写名量化为隐式类型参数。
+-- `boundInScope` 给出「这个名字已在上下文里」的判定（class 的类参数不算自由变量，
 -- 且它们的 kind 是 `Type -> Type` 这类高阶形态，不能被 `Type` 覆盖）。
-export quantifyTraitSig : (String -> Bool) -> Expr -> Span -> Expr
-quantifyTraitSig inScope ty sp = quantify (freeNames inScope ty) ty sp
+export quantifyClassSig : (String -> Bool) -> Expr -> Span -> Expr
+quantifyClassSig inScope ty sp = quantify (freeNames inScope ty) ty sp
 
 freeNames : (String -> Bool) -> Expr -> List String
 freeNames inScope ty = keepOut inScope (dropPiBound (lowerVarNames ty) (piBoundNames ty))
@@ -90,7 +90,7 @@ quantify (n :: rest) e sp =
 
 -- 顶层签名的自由名按**用法**给 kind：名字在签名里被应用了 k 个实参 ⇒ `Type -> ... -> Type`
 -- （`bindPair : m a -> m b -> m (Pair a b)` 的 `m`）。一律绑 `Type` 会让 `m a`
--- 报 "too many arguments (not a function)"。规则与 trait 类参数（`Elab.Sig.classParamKind`）
+-- 报 "too many arguments (not a function)"。规则与 class 类参数（`Elab.Sig.classParamKind`）
 -- 同一套，只是作用在任意自由名上。
 quantifyTopKinds : List String -> Expr -> Expr -> Span -> Expr
 quantifyTopKinds names sigExpr e sp =
@@ -198,7 +198,7 @@ sigArgKindOf : SigScanTbl -> String -> Maybe Expr
 sigArgKindOf tbl n = HashMap.lookup n tbl.stArgKind
 
 -- 签名约束里的 `Member n e r`：收集 n/r 的域覆盖（String/Row），供量化使用。
--- 只有顶层签名 ctx 走这里；`Member` 本身仍是 Base.Effect.Core 的 data family，不是 trait。
+-- 只有顶层签名 ctx 走这里；`Member` 本身仍是 Base.Effect.Core 的 data family，不是 class。
 memberDomainOverrides : List Expr -> List (String, Expr)
 memberDomainOverrides [] = []
 memberDomainOverrides (e :: rest) = append (memberDomainOverridesOne e) (memberDomainOverrides rest)
@@ -371,7 +371,7 @@ quantifyTopSigCached prefix banned preludeBanned ty sp =
     ty
     sp
 
--- 带 trait 约束的顶层签名量化。约束实参与返回类型**一起**参与自由名扫描与
+-- 带 class 约束的顶层签名量化。约束实参与返回类型**一起**参与自由名扫描与
 -- kind 推断（只出现在 `Eq a` 里的 `a` 也要量化），但只把 Pi 链包在返回类型上：
 -- `f : Eq a => a -> Bool` 量化成 `{a : Type} -> (Eq a => a -> Bool)`。
 export quantifyTopSigCtxCached : String -> HashMap String Bool -> HashMap String Bool -> List Expr -> Expr -> Span -> Expr
@@ -434,7 +434,7 @@ definedNames (d :: rest) =
     DData _ _ _ _ _ _ _ _ _ _ => definedNames rest
     DSig _ _ _ _ => definedNames rest
     DRecord _ _ _ _ _ _ _ => definedNames rest
-    DTrait _ _ _ _ _ => definedNames rest
+    DClass _ _ _ _ _ => definedNames rest
     DInstance _ _ _ _ => definedNames rest
 
 -- 与某文件同源的顶层定义名（`Span` 的文件相同）。入口文件的顶层名没有模块前缀，
@@ -456,5 +456,5 @@ declDefinedName (DAxiom n _ _) = Just n
 declDefinedName (DExtern n _ _ _) = Just n
 declDefinedName (DData n _ _ _ _ _ _ _ _ _) = Just n
 declDefinedName (DRecord n _ _ _ _ _ _) = Just n
-declDefinedName (DTrait n _ _ _ _) = Just n
+declDefinedName (DClass n _ _ _ _) = Just n
 declDefinedName _ = Nothing
