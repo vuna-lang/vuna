@@ -114,6 +114,10 @@ record Env where
   envSession : MutRef Session
   -- | worker 进程的继承环境（`cli:` 步的覆盖表回退；与 `run:` 子进程看到的同一份）。
   envInherited : List (String, String)
+  -- | 每个 case 的重复次数（`--repeat`；缺省 1）。
+  envRepeat : Int
+  -- | 重复运行的种子（`--seed`；缺省 0；与 seed 编译器路径 `envSeed` 区分）。
+  envTestSeed : Int
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。
 record CmdResult where
@@ -153,6 +157,14 @@ record CaseResult where
   resMessages : List String
   -- | 逐条断言（`nextAction` 映射成 `Test.Expect` 用）。
   resAssertions : List Assertion
+  -- | 实际运行次数（`--repeat`；缺省 1）。
+  resRuns : Int
+  -- | 最快一次（毫秒）。
+  resMinMs : Int
+  -- | 最慢一次（毫秒）。
+  resMaxMs : Int
+  -- | 状态翻转次数（重复运行里 pass↔fail 的切换数）。
+  resFlips : Int
 
 -- ---------------------------------------------------------------
 -- 小工具
@@ -474,7 +486,7 @@ runCmdMerged env tag cwd secs argv = runCmdWith True env tag cwd secs argv
 withEnv : Env -> List String -> List String
 withEnv env argv =
   append
-    ["env", "VUNA=${env.envVuna}", "VUNA_SEED=${env.envSeed}", "VUNA_BASE=${env.envBase}", "OCAMLOPT=${env.envOcamlopt}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
+    ["env", "VUNA=${env.envVuna}", "VUNA_SEED=${env.envSeed}", "VUNA_TEST_SEED=${strOfInt env.envTestSeed}", "VUNA_BASE=${env.envBase}", "OCAMLOPT=${env.envOcamlopt}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
     argv
 
 -- 对象库是输入寻址的：同一输入同一路径、原子写，日常 check/build 与测试共用同一根
@@ -563,8 +575,9 @@ finishCase id start assertions =
     passed = countPass assertions
   in do
     now <- clockNow
+    let ms = (now - start) / 1000
     pure
-      (CaseResult id (if failed == 0 then "pass" else "fail") passed failed (passed + failed) ((now - start) / 1000) (failMessages assertions) assertions)
+      (CaseResult id (if failed == 0 then "pass" else "fail") passed failed (passed + failed) ms (failMessages assertions) assertions 1 ms ms 0)
 
 -- ---------------------------------------------------------------
 -- golden / error case
@@ -883,7 +896,7 @@ goldenCase env c source expected wantInterp wantCheck wantCompile wantRun wantCo
     if env.envBless && base.resFail > 0 then
       do
         _ <- fsWriteFile expected "${if runOk then gr.grRunText else interpTextOf gr.grInterp}\n"
-        pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expected}"] base.resAssertions)
+        pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expected}"] base.resAssertions base.resRuns base.resMinMs base.resMaxMs base.resFlips)
     else
       pure base
 
@@ -1077,7 +1090,7 @@ errorCase env c source diagPath wantInterp wantCheck wantCompile =
         _ =>
           do
             _ <- fsWriteFile diagPath "${blessDiagText env diagPath (diagsOfCheck actualR)}\n"
-            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"] base.resAssertions)
+            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"] base.resAssertions base.resRuns base.resMinMs base.resMaxMs base.resFlips)
     else
       pure base
 
@@ -1202,9 +1215,99 @@ caseIdIn ids c = memName c.caseId ids
 resIdOf : CaseResult -> String
 resIdOf r = r.resId
 
+-- | 内部：取 `resMs`。
+resMsOf : CaseResult -> Int
+resMsOf r = r.resMs
+
+-- | 内部：是否是重复运行的结果。
+isRepeated : CaseResult -> Bool
+isRepeated r = r.resRuns > 1
+
 -- | 单个 case 的执行入口。每次运行都真正执行；结果不落对象库。
 runCase : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Case -> Eff r CaseResult
-runCase env c = runCaseGo env c
+runCase env c =
+  if env.envRepeat <= 1 then
+    runCaseGo env c
+  else
+    do
+      results <- mapEff (\i => runCaseGo { env | envTestSeed = env.envTestSeed + i * 7919 } c) (range 0 env.envRepeat)
+      pure (combineRepeats c results)
+
+-- | 内部：重复运行的结果聚合：任一失败即失败，耗时取最慢一次，并记录翻转次数。
+combineRepeats : Case -> List CaseResult -> CaseResult
+combineRepeats c [] = CaseResult c.caseId "fail" 0 1 0 0 ["repeat: no runs"] [] 1 0 0 0
+combineRepeats c results =
+  let
+    runs = listLength results
+    minMs = minInts (map resMsOf results)
+    maxMs = maxInts (map resMsOf results)
+    status = if anyFailed results then "fail" else if allSkipped results then "skip" else "pass"
+    flips = flipCount results
+    primary = firstFailedOr results
+    jitter =
+      "jitter: runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=${strOfInt flips}"
+  in CaseResult
+    c.caseId
+    status
+    primary.resPass
+    primary.resFail
+    primary.resChecks
+    maxMs
+    (append primary.resMessages [jitter])
+    primary.resAssertions
+    runs
+    minMs
+    maxMs
+    flips
+
+-- | 内部：整数列表最小值（空表给 0）。
+minInts : List Int -> Int
+minInts [] = 0
+minInts (x :: rest) = minIntsGo x rest
+
+minIntsGo : Int -> List Int -> Int
+minIntsGo acc [] = acc
+minIntsGo acc (x :: rest) = minIntsGo (if x < acc then x else acc) rest
+
+-- | 内部：整数列表最大值（空表给 0）。
+maxInts : List Int -> Int
+maxInts [] = 0
+maxInts (x :: rest) = maxIntsGo x rest
+
+maxIntsGo : Int -> List Int -> Int
+maxIntsGo acc [] = acc
+maxIntsGo acc (x :: rest) = maxIntsGo (if x > acc then x else acc) rest
+
+-- | 内部：是否有失败结果。
+anyFailed : List CaseResult -> Bool
+anyFailed [] = False
+anyFailed (r :: rest) = if r.resStatus == "fail" then True else anyFailed rest
+
+-- | 内部：是否全部是 skip。
+allSkipped : List CaseResult -> Bool
+allSkipped [] = True
+allSkipped (r :: rest) = if r.resStatus == "skip" then allSkipped rest else False
+
+-- | 内部：相邻两次运行的状态翻转数。
+flipCount : List CaseResult -> Int
+flipCount results = flipCountGo "" results
+
+flipCountGo : String -> List CaseResult -> Int
+flipCountGo _ [] = 0
+flipCountGo prev (r :: rest) =
+  let
+    step = if prev == "" || prev == r.resStatus then 0 else 1
+  in step + flipCountGo r.resStatus rest
+
+-- | 内部：优先取第一条失败结果，否则取第一条。
+firstFailedOr : List CaseResult -> CaseResult
+firstFailedOr results =
+  case filter isFailed results of
+    r :: _ => r
+    [] =>
+      case results of
+        r :: _ => r
+        [] => CaseResult "missing" "fail" 0 1 0 0 ["repeat: no runs"] [] 1 0 0 0
 
 -- ---------------------------------------------------------------
 -- check（`kind = "check-ok" / "check-error"` 的纯 check 用例）
@@ -1230,7 +1333,7 @@ checkCase env c source expectPass expectedErr =
           ds =>
             do
               _ <- fsWriteFile expectedErr "${blessDiagText env expectedErr ds}\n"
-              pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expectedErr}"] base.resAssertions)
+              pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expectedErr}"] base.resAssertions base.resRuns base.resMinMs base.resMaxMs base.resFlips)
     else
       pure base
 
@@ -1287,7 +1390,7 @@ sessionCheckCase env c source diagPath =
         ds =>
           do
             _ <- fsWriteFile diagPath "${blessDiagText env diagPath ds}\n"
-            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"] base.resAssertions)
+            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"] base.resAssertions base.resRuns base.resMinMs base.resMaxMs base.resFlips)
     else
       pure base
 
@@ -1592,7 +1695,8 @@ finishSkip : Member nClock ClockOp r => String -> Int -> List String -> Eff r Ca
 finishSkip id start missing =
   do
     now <- clockNow
-    pure (CaseResult id "skip" 0 0 0 ((now - start) / 1000) (map (\m => "skip: ${m}") missing) [])
+    let ms = (now - start) / 1000
+    pure (CaseResult id "skip" 0 0 0 ms (map (\m => "skip: ${m}") missing) [] 1 ms ms 0)
 
 -- | 内部：空行或 `#` 注释行。
 isBlankOrComment : String -> Bool
@@ -2209,6 +2313,7 @@ cliInheritedEnv =
   [
     "VUNA_BASE",
     "VUNA_PKG_STATE",
+    "VUNA_TEST_SEED",
     "VUNA_LOG",
     "VUNA_LOG_SCOPE",
     "VUNA_LOG_FORMAT",
@@ -2326,7 +2431,7 @@ runCliStep env caseTmp isolated extraEnv raw =
         overlay =
           append
             overrides
-            (append state (append [("TMPDIR", caseTmp), ("VUNA_BASE", env.envBase)] (append extraPairs env.envInherited)))
+            (append state (append [("TMPDIR", caseTmp), ("VUNA_BASE", env.envBase), ("VUNA_TEST_SEED", strOfInt env.envTestSeed)] (append extraPairs env.envInherited)))
       in dispatchCli overlay env.envCwd argv
 
 -- | 内部：跑一步并产出断言。`run:` 步在 steps 环境里跑 `sh -c`（超时即失败、再按
@@ -2814,6 +2919,8 @@ statusLine verbose r =
     timing =
       if r.resStatus == "cached" then
         " (cached)"
+      else if r.resRuns > 1 then
+        " (${strOfInt r.resRuns}x ${strOfInt r.resMinMs}-${strOfInt r.resMaxMs}ms)"
       else if verbose then " (${strOfInt r.resMs}ms)" else ""
   in "${tag} ${r.resId}${timing}"
 
@@ -2883,7 +2990,7 @@ writeResultFile dir index r =
   let
     path = "${dir}/${strOfInt index}.tsv"
     line =
-      "${r.resId}\t${r.resStatus}\t${strOfInt r.resPass}\t${strOfInt r.resFail}\t${strOfInt r.resChecks}\t${strOfInt r.resMs}\n"
+      "${r.resId}\t${r.resStatus}\t${strOfInt r.resPass}\t${strOfInt r.resFail}\t${strOfInt r.resChecks}\t${strOfInt r.resMs}\t${strOfInt r.resRuns}\t${strOfInt r.resMinMs}\t${strOfInt r.resMaxMs}\t${strOfInt r.resFlips}\n"
   in fmap natToInt (fsWriteFile path line)
 
 -- | 内部：动态队列取号——从 `cursor` 起尝试原子占位 `claim-<pos>`；占位成功即领到该位置。
@@ -3005,7 +3112,7 @@ runCasesIndexedGo env verbose failFast quiet resultsDir [] acc stopped = pure (r
 runCasesIndexedGo env verbose failFast quiet resultsDir ((index, c) :: rest) acc stopped =
   if stopped then
     do
-      skip <- pure (CaseResult c.caseId "skip" 0 0 0 0 [] [])
+      skip <- pure (CaseResult c.caseId "skip" 0 0 0 0 [] [] 1 0 0 0)
       _ <- writeResultFile resultsDir index skip
       runCasesIndexedGo env verbose failFast quiet resultsDir rest (skip :: acc) True
   else
@@ -3312,8 +3419,10 @@ spawnWorkers env opts resultsDir jobs fuel index pids =
           Just (i, n) => ["--shard", "${strOfInt i}/${strOfInt n}"]
           Nothing => []
       verboseArgs = if opts.suiteVerbose then ["--verbose"] else []
+      repeatArgs = if opts.suiteRepeat > 1 then ["--repeat", strOfInt opts.suiteRepeat] else []
+      seedArgs = if opts.suiteSeed > 0 then ["--seed", strOfInt opts.suiteSeed] else []
       flagArgs = append (if opts.suiteFailFast then ["--fail-fast"] else []) (append (if opts.suiteJSON then ["--quiet"] else []) (append verboseArgs (append (if opts.suiteLastFailed then ["--last-failed"] else []) (append (if opts.suiteBless then ["--bless"] else []) (append (if opts.suiteBlessDiag then ["--bless-diag"] else []) (append cacheArgs changedArgs))))))
-      args = append ["suite", opts.suitePath, "--worker", workerArg, "--results-dir", resultsDir] (append filters (append timeoutArgs (append shardArgs flagArgs)))
+      args = append ["suite", opts.suitePath, "--worker", workerArg, "--results-dir", resultsDir] (append filters (append timeoutArgs (append shardArgs (append repeatArgs (append seedArgs flagArgs)))))
     in do
       pid <- processSpawn args
       spawnWorkers env opts resultsDir jobs (fuel - 1) (index + 1) (pid :: pids)
@@ -3332,7 +3441,11 @@ readResultFile dir index =
         text <- fsReadFile path
         pure (
             case split "\t" (trimNewlines text) of
-              [id, status, pass, fail, checks, ms] => Just (CaseResult id status (fromMaybe 0 (parseLeadingInt pass)) (fromMaybe 0 (parseLeadingInt fail)) (fromMaybe 0 (parseLeadingInt checks)) (fromMaybe 0 (parseLeadingInt ms)) [] [])
+              [id, status, pass, fail, checks, ms] =>
+                let
+                  m = fromMaybe 0 (parseLeadingInt ms)
+                in Just (CaseResult id status (fromMaybe 0 (parseLeadingInt pass)) (fromMaybe 0 (parseLeadingInt fail)) (fromMaybe 0 (parseLeadingInt checks)) m [] [] 1 m m 0)
+              [id, status, pass, fail, checks, ms, runs, minMs, maxMs, flips] => Just (CaseResult id status (fromMaybe 0 (parseLeadingInt pass)) (fromMaybe 0 (parseLeadingInt fail)) (fromMaybe 0 (parseLeadingInt checks)) (fromMaybe 0 (parseLeadingInt ms)) [] [] (fromMaybe 1 (parseLeadingInt runs)) (fromMaybe 0 (parseLeadingInt minMs)) (fromMaybe 0 (parseLeadingInt maxMs)) (fromMaybe 0 (parseLeadingInt flips)))
               _ => Nothing
           )
 
@@ -3359,7 +3472,7 @@ collectResultsGo fuel dir count index indexed acc =
       found <- readResultFile dir index
       case found of
         Just r => collectResultsGo (fuel - 1) dir count (index + 1) indexed (r :: acc)
-        Nothing => collectResultsGo (fuel - 1) dir count (index + 1) indexed (CaseResult "${caseIdAt index indexed} (no result)" "fail" 0 1 0 0 [] [] :: acc)
+        Nothing => collectResultsGo (fuel - 1) dir count (index + 1) indexed (CaseResult "${caseIdAt index indexed} (no result)" "fail" 0 1 0 0 [] [] 1 0 0 0 :: acc)
 
 -- | 打印 `--json` 输出：suite / total / failed / checks / cases。
 printJSON : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
@@ -3375,7 +3488,7 @@ printJSON results =
 resultJson : CaseResult -> Json
 resultJson r =
   JObj
-    [("id", JStr r.resId), ("status", JStr r.resStatus), ("pass", JNum r.resPass), ("fail", JNum r.resFail), ("checks", JNum r.resChecks), ("ms", JNum r.resMs)]
+    [("id", JStr r.resId), ("status", JStr r.resStatus), ("pass", JNum r.resPass), ("fail", JNum r.resFail), ("checks", JNum r.resChecks), ("ms", JNum r.resMs), ("runs", JNum r.resRuns), ("minMs", JNum r.resMinMs), ("maxMs", JNum r.resMaxMs), ("flips", JNum r.resFlips)]
 
 -- | 收尾：写耗时表与上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
 -- （`--strict-skips` 时 `skip` 也算失败）。
@@ -3471,6 +3584,7 @@ finishResults env opts knownIds rawResults =
           Nothing => recordCosts env knownIds results
       _ <- recordLastFailed env results
       _ <- if opts.suiteTimings then printTimings results else pure 0
+      _ <- if opts.suiteRepeat > 1 then printJitter results else pure 0
       _ <- if opts.suiteJSON then printJSON results else printLine (summarize results)
       pure (if bad + strictBad == 0 then 0 else 1)
 
@@ -3550,6 +3664,20 @@ printTimingsGo n (r :: rest) =
 -- | 打印最慢的 10 个 case 的耗时。
 printTimings : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
 printTimings results = printTimingsGo 10 (sortByMs results)
+
+-- | `--repeat` 的抖动表：每个重复运行的 case 一行（min / max / spread / flips）。
+printJitter : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
+printJitter results = printJitterGo (filter isRepeated results)
+
+-- | 内部：逐行打印抖动。
+printJitterGo : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
+printJitterGo [] = pure 0
+printJitterGo (r :: rest) =
+  do
+    _ <-
+      printLine
+        ("jitter: ${r.resId} runs=${strOfInt r.resRuns} min=${strOfInt r.resMinMs}ms max=${strOfInt r.resMaxMs}ms spread=${strOfInt (r.resMaxMs - r.resMinMs)}ms flips=${strOfInt r.resFlips}")
+    printJitterGo rest
 
 -- | `--list`：逐条打印 case id（编译器信息由 `listSuite` 先打印）。
 printList : Member nConsole ConsoleOp r => List Case -> Eff r Int
@@ -3823,7 +3951,13 @@ nextCaseOf : Env -> Case -> TCase.Case
 nextCaseOf env c =
   let
     base = Corpus.testCaseOf c
-  in { base | caseBody = nextBody env c }
+    timeout =
+      if env.envRepeat > 1 && c.caseTimeout > 0 then
+        c.caseTimeout * env.envRepeat
+      else
+        c.caseTimeout
+    meta = { base.caseMeta | metaTimeoutSecs = timeout }
+  in { base | caseBody = nextBody env c, caseMeta = meta }
 
 -- | 内部：case 体：在 `TestActionOp` 下跑 legacy `runCase`，结果映射成断言 / 跳过。
 nextBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -3841,6 +3975,13 @@ nextAction env c =
     res <- runCase env c
     _ <- TEnv.emit "legacy.status" res.resStatus
     _ <- TEnv.emit "legacy.ms" (strOfInt res.resMs)
+    _ <-
+      if res.resRuns > 1 then
+        TEnv.emit
+          "jitter"
+          ("runs=${strOfInt res.resRuns} min=${strOfInt res.resMinMs}ms max=${strOfInt res.resMaxMs}ms spread=${strOfInt (res.resMaxMs - res.resMinMs)}ms flips=${strOfInt res.resFlips}")
+      else
+        pure MkUnit
     _ <- mapM legacyAssertionEff res.resAssertions
     case res.resStatus of
       "skip" => TEnv.skipCase (join "; " res.resMessages)
@@ -4170,7 +4311,7 @@ runSuiteOnce sess opts suite =
     let
       knownAreas = filter (\a => a /= "") (split " " areaText)
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag workerMode buildDir opts.suiteBackends sess inheritedEnv
+      env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag workerMode buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed
       -- 三层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
       --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
       --   ② case 总数下限——整族从 suite.toml 消失时，①会连目录一起看不到；
