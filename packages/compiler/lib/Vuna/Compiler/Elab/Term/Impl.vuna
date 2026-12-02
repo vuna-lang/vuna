@@ -2531,14 +2531,34 @@ expandBindingValueF fuel ec b =
   case b.bindValue of
     BVal e => expandLocalFunsF (fuel - 1) ec e
     BClauses cs =>
-      if clausesHaveOverCtor (localClausesToPairs cs) then
-        tcErr2
-          (nodeRefSpan b.bindRef)
-          (AmbiguousCtor "constructor pattern" "local function needs an explicit signature")
-          "constructor pattern"
-          "local function needs an explicit signature"
+      let
+        pairs = localClausesToPairs cs
+      in if clausesHaveOverCtor pairs then
+        tcErr2 (nodeRefSpan b.bindRef) (AmbiguousCtor "constructor pattern" "local function needs an explicit signature") "constructor pattern" "local function needs an explicit signature"
+      else if allPIntFirstCol pairs && sigStartsNat b.bindSig then
+        let
+          missing = if firstPIntHasZero pairs then ctorDisplayName natSuccCtor else ctorDisplayName natZeroCtor
+        in tcErr1 (firstPatSpan pairs) (NotExhaustive missing) missing
       else
-        multiToExpr (ctorFamilyTable ec) (localClausesToPairs cs)
+        multiToExpr (ctorFamilyTable ec) pairs
+
+-- 局部函数的签名是源码 `Expr`；这里只做诊断用的形状判断（不替代类型检查）。
+-- `{a : Type} -> ...` 这类隐式前导跳过，取第一个显式域。
+sigStartsNat : Maybe BindingSig -> Bool
+sigStartsNat Nothing = False
+sigStartsNat (Just sig) = isNatDomExpr (firstDomExpr sig.sigType)
+
+firstDomExpr : Expr -> Maybe Expr
+firstDomExpr (EPi _ implicit _ dom cod _) = if implicit then firstDomExpr cod else Just dom
+firstDomExpr (EApp (EVar "->" _) (dom :: _) _) = Just dom
+firstDomExpr _ = Nothing
+
+isNatDomExpr : Maybe Expr -> Bool
+isNatDomExpr Nothing = False
+isNatDomExpr (Just dom) =
+  case dom of
+    EVar name _ => name == "Nat" || name == "Nat.Nat" || name == "Base.Data.Nat.Nat"
+    _ => False
 
 expandAltF : Int -> Ec -> Alt -> Check Alt
 expandAltF fuel ec alt =
