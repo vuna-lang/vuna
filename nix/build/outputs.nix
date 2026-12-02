@@ -194,6 +194,44 @@ let
     if groupError != null then
       throw "checks: ${groupError}"
     else
+      let
+        # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。
+        # 检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-dev`，这里只负责“有工具可用”。
+        # `extraPackages` / `extraHook` 给 `check-native` 这类更重的 profile 追加能力。
+        checkShell =
+          extraPackages: extraHook:
+          pkgs.mkShell {
+            packages =
+              e2eTools
+              ++ [
+                pkgs.nixfmt
+                automation.cli
+                automation.dev
+                packages.vuna-ocaml-seed
+                packages.vuna-target-native
+                packages.vuna-target-wasm
+                packages.vuna-web-cli
+              ]
+              ++ extraPackages;
+            shellHook = ''
+              root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+              export VUNA_REPO_ROOT="$root"
+              export VUNA="${automation.cli}/bin/vuna"
+              export VUNA_DEV="${automation.dev}/bin/vuna-dev"
+              export VUNA_EXEC_PATH="${automation.execPath}"
+              export VUNA_SEED="${packages.vuna-ocaml-seed}/bin/vuna-seed"
+              export VUNA_TARGET_NATIVE="${packages.vuna-target-native}/bin"
+              export VUNA_WEB_CLI="${packages.vuna-web-cli}/bin/vuna-web-cli"
+              export VUNA_BASE="$root/packages/base"
+              export VUNA_OBS_PKG="$root/packages/obs"
+              export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
+              if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
+                echo "vuna check shell — vuna-dev checks list|validate|run"
+              fi
+            ''
+            + extraHook;
+          };
+      in
       {
         inherit packages checks;
 
@@ -232,35 +270,12 @@ let
 
           # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。
           # 检查逻辑在 `checks/*.sh`（POSIX sh）与 `vuna-dev`，这里只负责“有工具可用”。
-          check = pkgs.mkShell {
-            packages = e2eTools ++ [
-              pkgs.nixfmt
-              automation.cli
-              automation.dev
-              packages.vuna-ocaml-seed
-              packages.vuna-target-native
-              packages.vuna-target-wasm
-              packages.vuna-web-cli
-              packages.vuna-native-compiler-with-native
-            ];
-            shellHook = ''
-              root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-              export VUNA_REPO_ROOT="$root"
-              export VUNA="${automation.cli}/bin/vuna"
-              export VUNA_DEV="${automation.dev}/bin/vuna-dev"
-              export VUNA_EXEC_PATH="${automation.execPath}"
-              export VUNA_SEED="${packages.vuna-ocaml-seed}/bin/vuna-seed"
-              export VUNA_TARGET_NATIVE="${packages.vuna-target-native}/bin"
-              export VUNA_WEB_CLI="${packages.vuna-web-cli}/bin/vuna-web-cli"
-              export VUNA_ALT_NATIVE="${packages.vuna-native-compiler-with-native}/bin/vuna-compiler"
-              export VUNA_BASE="$root/packages/base"
-              export VUNA_OBS_PKG="$root/packages/obs"
-              export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
-              if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna check shell — vuna-dev checks list|validate|run"
-              fi
-            '';
-          };
+          # native 自举类检查需要 stage1 native 编译器，放在 `check-native`，避免 `pr`
+          # 档被迫构建它。
+          check = checkShell [ ] "";
+          check-native = checkShell [ packages.vuna-native-compiler-with-native ] ''
+            export VUNA_ALT_NATIVE="${packages.vuna-native-compiler-with-native}/bin/vuna-compiler"
+          '';
         };
       };
 

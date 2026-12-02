@@ -297,7 +297,8 @@ vuna-dev checks run vuna-fmt vuna-lint --timeout 600
 
 `checks run` 在仓库根执行 `sh checks/<script> <out>`，输出目录是 `.ci/checks/<name>/`；失败时
 追加该 check 的日志尾部。`--jobs N` 用进程内并行（`Base.Thread.Par`）跑互不依赖的检查。
-脚本仍只依赖 POSIX sh 与 devShell 提供的工具，不读 Nix sandbox。
+脚本仍只依赖 POSIX sh 与 devShell 提供的工具，不读 Nix sandbox。需要 native 自举编译器
+（`VUNA_ALT_NATIVE`）的检查用 `nix develop .#check-native`；它的闭包更大，`pr` 档不构建。
 
 ## Nix 命令与本地开发
 
