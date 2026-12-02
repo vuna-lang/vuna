@@ -101,7 +101,7 @@ case block 的覆盖率检查、termination 测试、编译器层级收尾，自
 | IR | `CompileExpr`（CExp / NamedCExp） | 同 | `Vuna.Ir.*`：显式、带类型、well-scoped、无 meta，后端唯一输入，带 `Ir.Validate` 与 `Ir.Codec` |
 | 后端 | `Codegen` record + `incCompileFile` | 同 | OCaml（`vuna-target-ocaml`，在种子闭包内）/ native / wasm **独立包**，经 `Driver.Target` 起 `vuna-target-<t>` 子进程 |
 | 接口 / 缓存 | TTC（惰性解码） | 同 | `Driver.Iface` / `Driver.Cache`（比 TTC 多带源码 decls） |
-| 自举 | 无冻结锚点（boot 版编译自身） | 列为 bonus | `seed/`（OCaml 生成物）+ rotation + stage1 == stage2 |
+| 自举 | 无冻结锚点（boot 版编译自身） | 列为 bonus | `seed-ocaml/`（OCaml 生成物）+ rotation + stage1 == stage2 |
 
 ## 6. vuna 侧的差距（按结构性问题排序）
 

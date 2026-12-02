@@ -1,6 +1,6 @@
 # vuna-http：HTTP/1.1 编解码与连接层
 
-`vuna-http` 是**中立库**（生态层，不进 `seed/`，不在 TCB 内）：只做 HTTP/1.1 的字节 ↔
+`vuna-http` 是**中立库**（生态层，不进 `seed-ocaml/`，不在 TCB 内）：只做 HTTP/1.1 的字节 ↔
 消息变换与传输无关的连接循环。工具链的 dev server 与 `vuna-web` 的产品 server 共用同一份实现，
 因此它既不属于编译器，也不属于框架。
 
@@ -86,4 +86,4 @@ TLS 将来若自持，只是第三个 duplex 实现，`Http.*` 不需要改。
 
 基础算法在 `vuna-base`：`Base.Data.Sha1`（RFC 3174，十六进制与原始字节两种输出）与
 `Base.Data.Base64`（RFC 4648，严格解码）。它们放在 base 是因为属于通用算法，
-且编译器不 import，因此不进 `seed/` 闭包。
+且编译器不 import，因此不进 `seed-ocaml/` 闭包。

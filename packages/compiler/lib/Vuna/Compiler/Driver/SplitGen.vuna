@@ -39,6 +39,11 @@ import Vuna.Compiler.Elab.Types
 splitUnitOfModule : String -> String
 splitUnitOfModule modName = sanitizeName (unitPathOf modName)
 
+-- 磁盘路径按**完整模块名**分目录（`Base.Data.List` → `Base/Data/List.ml`）；
+-- 单元名仍用上面的扁平形式（跨单元限定名与依赖表），两者在 `SplitFile` 里分开保存。
+splitPathOfModule : String -> String
+splitPathOfModule modName = joinSlashes (splitOnDot modName) ++ ".ml"
+
 compilerPkgPrefix : String
 compilerPkgPrefix = "Vuna.Compiler."
 
@@ -148,10 +153,10 @@ unitDepsOf ordered self deps =
 -- ---------------------------------------------------------------
 -- 依赖环
 -- ---------------------------------------------------------------
--- 单元名即文件名：两个模块撞名会写到同一个 `.ml` 并互相覆盖，必须在返回文件集前报错。
+-- 单元名决定 build.sh 的映射目标，两个模块撞名会写到同一单元并互相覆盖；必须在返回文件集前报错。
 uniqueSplitNames : List SplitFile -> List String -> Bool
 uniqueSplitNames [] seen = True
-uniqueSplitNames ((SplitFile name _ _) :: rest) seen =
+uniqueSplitNames ((SplitFile name _ _ _) :: rest) seen =
   if memName name seen then False else uniqueSplitNames rest (name :: seen)
 
 checkSplitNames : List SplitFile -> Check Int
@@ -501,8 +506,8 @@ splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs norm
                   let
                     -- 只落盘入口可达的单元：不可达模块既不编译也不链接，产物的代码页
                     -- 与模块初始化都只支付真正用到的部分。
-                    runtimeFile0 = SplitFile "${runtimeUnit}.ml" "" []
-                    deflocsFile = SplitFile "${deflocsUnit}.ml" "" [runtimeUnit]
+                    runtimeFile0 = SplitFile "${runtimeUnit}.ml" "${runtimeUnit}.ml" "" []
+                    deflocsFile = SplitFile "${deflocsUnit}.ml" "${deflocsUnit}.ml" "" [runtimeUnit]
                     files0 = pruneSplitFiles [runtimeUnit, deflocsUnit, splitUnitOfFile mainFile] (runtimeFile0 :: deflocsFile :: append moduleFiles [mainFile])
                     keptUnits = map splitUnitOfFile files0
                     keptTexts = map splitText (filter (\f => not (splitUnitOfFile f == runtimeUnit || splitUnitOfFile f == deflocsUnit)) files0)
@@ -510,7 +515,7 @@ splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs norm
                     -- 位置表只保留已落盘单元的定义：被剪掉的模块不会出现在回溯里。
                     keptLocRows = filter (\row => memName (unitOfLocName (firstOf row)) keptUnits) locRows
                     deflocsText = dtDefLocsUnit (dtDefLocTable normPath unitOfLocName keptLocRows)
-                    files = map (\f => if splitUnitOfFile f == runtimeUnit then SplitFile (splitName f) runtimeText (splitDeps f) else if splitUnitOfFile f == deflocsUnit then SplitFile (splitName f) deflocsText (splitDeps f) else f) files0
+                    files = map (\f => if splitUnitOfFile f == runtimeUnit then SplitFile (splitName f) (splitPath f) runtimeText (splitDeps f) else if splitUnitOfFile f == deflocsUnit then SplitFile (splitName f) (splitPath f) deflocsText (splitDeps f) else f) files0
                   in case checkSplitNames files of
                     ErrC e => ErrC e
                     OkC _ =>
@@ -547,7 +552,7 @@ splitModuleFiles ctx (u :: rest) =
                   ErrC e => pure (ErrC e)
                   OkC deps =>
                     let
-                      sf = SplitFile "${unit}.ml" "${genUnitText parts}\n" deps
+                      sf = SplitFile "${unit}.ml" (splitPathOfModule mname) "${genUnitText parts}\n" deps
                     in pure (OkC (sf :: tail))
 
 -- 入口文件：`Main` 单元正文 + main 钩子。
@@ -583,6 +588,7 @@ splitMainFile ctx printResult =
                             sf =
                               SplitFile
                                 "Main.ml"
+                                (splitPathOfModule entryOwner)
                                 (mainInitPrologue ++ genUnitText parts ++ firstOf hook)
                                 deps
                           in pure (OkC sf)

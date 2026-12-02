@@ -376,8 +376,10 @@ vuna dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
   - 只认**行首**的 `# <line> "<file>"` 指令，且只认**紧接其后**的第一条绑定行（中间隔了
     别的行就作废）；`type t_*` 数据声明组没有指令，不进符号表；
   - 绑定行取首个标识符：`let v_x =` / `let rec v_x =` / `and v_x =` / `external v_x :`；
-  - `unit` = `.ml` 文件名去扩展名（`Main.ml` → `Main`），`ocaml` 是产物里的原始（mangling）
-    绑定名（正是 `perf`/`gdb` 看到的名字），`file`/`line` 直接来自指令（包相对路径 + 1-based）；
+  - `unit` 取自产物 `build.sh` 的单元表（源路径 → 单元名；例如 `Base/Data/List.ml` →
+    `B_dData_dList`），缺失时回退到文件名去扩展名（`Main.ml` → `Main`）；`ocaml` 是产物里的
+    原始（mangling）绑定名（正是 `perf`/`gdb` 看到的名字），`file`/`line` 直接来自指令
+    （包相对路径 + 1-based）；
   - 输出 `{"schema":"vuna-symbols 1","defs":[...]}`，按 `ocaml` 升序（同名再按
     `unit`/`file`/`line`）⇒ 两次运行逐字节一致；`--out` 省略 → stdout。
 - `serve --cdp`：**CDP Profiler 子集的离线 server**。实现：`Vuna.Obs.Serve`。
@@ -471,8 +473,8 @@ vuna dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
   排布，不依赖输入行序。
 - **`merge` 不做逐事件混排**（上面 §7 已说明）：不同机器的 `ts` 基准不可比；合并产物是
   「合法 trace + 分组边界」，跨机器比较请分别 `summarize --json` 再比。
-- **`symbols` 不读 DWARF、不跑 `pack --no-compile` 的编译步骤**：直接扫产物目录里的 `.ml`，
-  因此对任何能产出 split `.ml` 的目录都适用（含未知的旧产物）。
+- **`symbols` 不读 DWARF、不跑 `pack --no-compile` 的编译步骤**：直接扫产物目录里的 `.ml`
+  （跳过构建 scratch `.vuna-build/`），因此对任何能产出 split `.ml` 的目录都适用（含未知的旧产物）。
 - **`serve --cdp` 的 profile 与 `convert --to cpuprofile` 逐字节等价**：两者都走
   `Vuna.Obs.Convert.cpuProfileOf`（一个构造点，不写第二套）。`startTime`/`endTime` 来自
   trace 采样的 `ts`（不含墙钟），因此同一 trace 两次 stop 的响应体逐字节一致。

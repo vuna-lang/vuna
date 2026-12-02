@@ -65,12 +65,14 @@ examples/**/main
 # vuna 包状态（接口等中间产物；默认 <pkg>/.vuna，`VUNA_PKG_STATE` 可重定向）。
 .vuna
 .vuna/
+.vuna-build/
+.vuna-build
 # vuna-web-cli 的构建目录（生成的适配包 + 产物）
 .vuna-web
 .vuna-web/
-/seed/program
+/seed-ocaml/program
 .local-tmp/
 
 
 # seed 构建缓存（rotation 生成，不入库）
-/seed/*.stamp
+/seed-ocaml/*.stamp

@@ -30,6 +30,8 @@ skipGenerated name =
     || name
     == ".vuna"
     || name
+    == ".vuna-build"
+    || name
     == ".direnv"
     || name
     == "node_modules"

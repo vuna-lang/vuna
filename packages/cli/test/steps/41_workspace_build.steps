@@ -13,7 +13,7 @@ out-contains: up to date:
 run: "$VUNA" pack --package member --out "$TMPDIR/ws-pkg" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build 2>&1
 exit: 0
 out-contains: skipped (library): member
-run: sh -c '"$VUNA" pack --out "$TMPDIR/ws2" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build >/dev/null 2>&1 && for f in "$TMPDIR/ws1/ws-build"/*.ml "$TMPDIR/ws1/ws-build/build.sh" "$TMPDIR/ws1/ws-build/build-meta.json"; do cmp -s "$f" "$TMPDIR/ws2/ws-build/$(basename "$f")" || exit 1; done'
+run: sh -c '"$VUNA" pack --out "$TMPDIR/ws2" $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m30_ws_build >/dev/null 2>&1 && (cd "$TMPDIR/ws1/ws-build" && find . -path ./.vuna-build -prune -o -type f \( -name "*.ml" -o -name "build.sh" -o -name "build-meta.json" \) -print | sort) | while IFS= read -r rel; do cmp -s "$TMPDIR/ws1/ws-build/$rel" "$TMPDIR/ws2/ws-build/$rel" || exit 1; done'
 exit: 0
 # examples/multi：多包 workspace（根包 + 成员库 + base 路径依赖）的 build/test/fmt/doc 冒烟。
 # 复制到 case 私有目录并重写 vuna-base 绝对路径，避免往仓库工作树写 .output。

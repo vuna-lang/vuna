@@ -32,14 +32,14 @@ run: sh -c 'printf "%s\n" "[package]" "name = \"msdep\"" "" "[export]" "modules 
 run: sh -c 'printf "%s\n" "[package]" "name = \"msapp\"" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" "msdep = \"../dep\"" > "$TMPDIR/ms-order/app/vuna.toml"'
 run: sh -c 'TMPDIR="$TMPDIR/ms-order-cache" "$VUNA" check "$TMPDIR/ms-order/dep" >/dev/null 2>&1 && TMPDIR="$TMPDIR/ms-order-cache" "$VUNA" pack --no-compile --out "$TMPDIR/ms-order/out1" "$TMPDIR/ms-order/app" >/dev/null 2>&1'
 exit: 0
-run: sh -c 'test -f "$TMPDIR/ms-order/out1/Main.ml" && test -f "$TMPDIR/ms-order/out1/Dep_dA.ml"'
+run: sh -c 'test -f "$TMPDIR/ms-order/out1/Main.ml" && test -f "$TMPDIR/ms-order/out1/Dep/A.ml"'
 exit: 0
 # 翻转 dep 的 [export].modules 顺序，清掉两包接口与查询缓存后重跑。
 run: sh -c 'printf "%s\n" "[package]" "name = \"msdep\"" "" "[export]" "modules = [\"Dep.B\", \"Dep.A\"]" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" > "$TMPDIR/ms-order/dep/vuna.toml"'
 run: sh -c 'rm -rf "$TMPDIR/ms-order/dep/.output" "$TMPDIR/ms-order/app/.output" "$TMPDIR/ms-order-cache"'
 run: sh -c 'TMPDIR="$TMPDIR/ms-order-cache" "$VUNA" check "$TMPDIR/ms-order/dep" >/dev/null 2>&1 && TMPDIR="$TMPDIR/ms-order-cache" "$VUNA" pack --no-compile --out "$TMPDIR/ms-order/out2" "$TMPDIR/ms-order/app" >/dev/null 2>&1'
 exit: 0
-run: sh -c 'test -f "$TMPDIR/ms-order/out2/Main.ml" && test -f "$TMPDIR/ms-order/out2/Dep_dA.ml"'
+run: sh -c 'test -f "$TMPDIR/ms-order/out2/Main.ml" && test -f "$TMPDIR/ms-order/out2/Dep/A.ml"'
 exit: 0
 run: sh -c 'diff -rq "$TMPDIR/ms-order/out1" "$TMPDIR/ms-order/out2"'
 exit: 0

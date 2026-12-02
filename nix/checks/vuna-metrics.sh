@@ -17,15 +17,18 @@ FIXTURE=packages/compiler/test/corpus/codegen
 
 mkdir -p "$OUT/measure"
 count=0
-for f in "$OUT/fixture"/*.ml; do
-  [ -e "$f" ] || continue
-  name=${f##*/}
-  case "$name" in
-    B_d*.ml|Prelude.ml|Vuna_runtime.ml|Vuna_deflocs.ml) continue ;;
+find "$OUT/fixture" -path "$OUT/fixture/.vuna-build" -prune -o -type f -name '*.ml' -print |
+  LC_ALL=C sort >"$OUT/fixture-files.txt"
+while IFS= read -r f; do
+  rel=${f#"$OUT/fixture/"}
+  case "$rel" in
+    Base/*|Prelude.ml|Vuna_runtime.ml|Vuna_deflocs.ml) continue ;;
   esac
-  cp "$f" "$OUT/measure/"
+  mkdir -p "$OUT/measure/$(dirname "$rel")"
+  cp "$f" "$OUT/measure/$rel"
   count=$((count + 1))
-done
+done <"$OUT/fixture-files.txt"
+rm -f "$OUT/fixture-files.txt"
 [ "$count" -gt 0 ] || { echo "vuna-metrics: no fixture .ml under $OUT/fixture" >&2; exit 1; }
 
 sh nix/tools/metrics.sh "$OUT/measure" nix/checks/data/codegen.baseline

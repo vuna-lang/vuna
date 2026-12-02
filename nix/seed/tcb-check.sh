@@ -3,7 +3,7 @@
 #
 # 用法: sh nix/seed/tcb-check.sh LIST DIR...
 #   LIST  黑名单文件（每行一个模块名，忽略空行与 # 注释）
-#   DIR   要检查的目录（如 seed、s1、s2）
+#   DIR   要检查的目录（如 seed-ocaml、s1、s2）
 #
 # `checks.seed-selfhost` 与 `nix/seed/rotate.sh` 共用本脚本与同一份 LIST。
 set -eu
@@ -27,9 +27,12 @@ while IFS= read -r module || [ -n "$module" ]; do
     '' | '#'*) continue ;;
   esac
   for dir in "$@"; do
-    for f in "$dir/Vuna_d$module.ml" "$dir"/Vuna_d"$module"_*.ml; do
+    # 扁平布局（旧产物 / 临时目录）与目录布局（当前 split 输出）都要覆盖：
+    # 扁平名 `Vuna_dTarget_dNative` ↔ 目录 `Vuna/Target/Native`。
+    tree_rel=$(printf '%s' "$module" | sed 's/_d/\//g')
+    for f in "$dir/Vuna_d$module.ml" "$dir"/Vuna_d"$module"_*.ml "$dir/Vuna/$tree_rel.ml" "$dir/Vuna/$tree_rel"; do
       if [ -e "$f" ]; then
-        printf 'tcb-check: %s 包含禁止进入 seed 闭包的模块 Vuna.%s（%s）\n' "$dir" "$module" "$(basename "$f")" >&2
+        printf 'tcb-check: %s 包含禁止进入 seed 闭包的模块 Vuna.%s（%s）\n' "$dir" "$module" "$f" >&2
         fail=1
       fi
     done

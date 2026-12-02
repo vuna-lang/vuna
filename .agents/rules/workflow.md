@@ -30,7 +30,7 @@ git switch -c <type>/<slug> origin/main   # 在副 worktree 内
   按语义保留双方改动、跑 `fmt` + `check .` + 该 area 的 suite、commit；`push --force-with-lease`
   / 重新 arm / 盯队列由 orchestrator 做。worker 已结束或 worktree 已 teardown 时，orchestrator
   或新 subagent 拿 PR 描述 + 冲突文件清单接手；禁止靠猜、禁止 `-X ours` / `-X theirs`。
-- `seed/` 冲突不参与语义合并：abort → 先 rebase 非 seed 提交 → 重新
+- `seed-ocaml/` 冲突不参与语义合并：abort → 先 rebase 非 seed 提交 → 重新
   `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` → 独立 `chore(seed):` 提交。
 - 开 PR 时可以 rebase 一次得到干净的历史；**PR 打开后不要因为其他 PR 合入就反复 rebase**，
   队列会处理顺序。
@@ -66,7 +66,7 @@ nix run .#ci -- pr
   别用 `--no-verify` 掩盖真正失败。
 - 提交前检查 `git status --short`：不应出现 `result`、`.output`、`_scratch/`、`.local/`、
   `docs/api.html`、`docs/.generated/` 等生成物。
-- **禁止手改 `seed/`**：它只能由 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` 轮换（先
+- **禁止手改 `seed-ocaml/`**：它只能由 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` 轮换（先
   `nix build .#vuna-compiler-ocaml --out-link result-compiler` 固定二进制）。
 
 ## 4. 推送与 PR
@@ -146,7 +146,7 @@ git -C <MAIN_ROOT> pull --ff-only
   只改代码、跑验证、commit。
 - `Closes #N` 只放在真正关闭该 issue 的那个 PR，其余 phase 用 `Refs #N` 或 `no-issue`。
 - **seed**：rotation 跟随真正改变 codegen 的 phase，独立成 `chore(seed): ...`；每个 phase 都要
-  独立满足「当前 seed 编译当前源码」，不推到后续 phase；不改 codegen 的 phase 不碰 `seed/`。
+  独立满足「当前 seed 编译当前源码」，不推到后续 phase；不改 codegen 的 phase 不碰 `seed-ocaml/`。
 
 ## 不要做的事
 
@@ -155,7 +155,7 @@ git -C <MAIN_ROOT> pull --ff-only
 - 用主仓的编译器（无论是 `./result/bin/vuna` 还是全局 `vuna`）验证副 worktree 的源码：
   版本不匹配，会静默跑旧编译器。副 worktree 里用 `nix run .#vuna --`，它按当前源码构建。
 - 把「这次没超时 / CI 绿了」当成验证完成；本地能跑的检查先跑，跑不了要明说。
-- 为了过 CI 手改 `seed/` 或 `seed/` 里的生成文件。
+- 为了过 CI 手改 `seed-ocaml/` 或 `seed-ocaml/` 里的生成文件。
 - 在提交信息 / PR 标题里写「update」「fix bug」这类无法回溯意图的描述。
 - 因为 `BEHIND` 就 rebase，或手动 `gh pr merge --rebase` 绕过合并队列。
 - 在 `main` 红灯时给无关 PR arm auto-merge，或无视已认领的 `main-red` issue 再开一个修复 PR。

@@ -11,7 +11,7 @@
 **它在终态里还成立吗**。推翻旧决策时在提交信息与对应主题页说明，不静默改写；已完成阶段
 与历史细节在 git 历史。当前路线：**单一 DT 路径**（唯一检查器与 codegen）。
 
-当前基线：自举链（`seed/` → rotation → stage1 == stage2）与全工具链都已工作，编译器自身用
+当前基线：自举链（`seed-ocaml/` → rotation → stage1 == stage2）与全工具链都已工作，编译器自身用
 vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，未关闭的债务见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
 
 ## 阅读顺序
@@ -25,7 +25,7 @@ vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，
 人类贡献者从 [CONTRIBUTING.md](CONTRIBUTING.md) 开始：分支、提交整理、PR 标签门禁与合并方式。
 
 **定位符号**用 `vuna map find` / `vuna map impact` / `vuna api`（规程见技能 `repo-navigation`）；
-**不要做的事**：通读全仓、读 `seed/` 或 `docs/api.html`（生成物）。
+**不要做的事**：通读全仓、读 `seed-ocaml/` 或 `docs/api.html`（生成物）。
 
 ## 编译器选取规则
 
@@ -51,9 +51,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 
 ## 硬不变量（改坏了必须自己发现）
 
-1. **当前 seed 必须能编译当前源码**（rotation 按需，触发条件见 bootstrap.md）——`seed/` 是提交入库的信任锚点；
+1. **当前 seed 必须能编译当前源码**（rotation 按需，触发条件见 bootstrap.md）——`seed-ocaml/` 是提交入库的信任锚点；
 2. **seed rotation 后 stage1 == stage2**（文件集逐字节一致，fixed point）；
-3. **`seed/` 只含编译器入口闭包**（`packages/compiler/app/Main.vuna` 的 import 闭包，
+3. **`seed-ocaml/` 只含编译器入口闭包**（`packages/compiler/app/Main.vuna` 的 import 闭包，
    含它依赖的 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml` 模块；native/wasm 后端插件不在 seed）；
 4. **工具链不进 TCB**：整个 `packages/cli/` 永不进入 seed 闭包（fmt/lint/repl/doc/test/Index/LSP/
    obs/package manager 等都在 `packages/cli/lib/`）；黑名单与断言见 `nix/seed/forbidden.txt`；
@@ -106,7 +106,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **大任务拆 phase 用串行 PR**：2 dev 槽、远端写归 orchestrator；有硬代码依赖的 phase 等
   上一层合并进 `main` 再从 `origin/main` 切分支，无依赖的 phase 并行；不要给 PR 建 stack。
   细节见技能 `vuna-phase`。
-- **禁止手改 `seed/`**：只能 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` 轮换（先用
+- **禁止手改 `seed-ocaml/`**：只能 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` 轮换（先用
   `nix build .#vuna-compiler-ocaml --out-link result-compiler` 固定二进制），且独立成
   `chore(seed): ...` 提交；含 seed 的 PR 加 `seed` 标签并优先合并
   （[workflow.md](.agents/rules/workflow.md)）。
@@ -192,14 +192,14 @@ Fixture / Host / Schedule / Engine / Report / Bundle / Project / Property，只�
 `packages/toolchain/` = 产品工具链实现与命令接线表（二进制 `vuna-toolchain`）；
 `packages/plugin-kit/` = 命令面数据模型、纯参数解析与 describe 协议（编译器与产品入口共用，只依赖 base）；
 `packages/compiler/app/Main.vuna` 同时是 `vuna-compiler` 插件入口（与自举 stage-1 同一产物，`--vuna-describe` 供入口收集命令面）；
-`seed/` = 提交入库的 OCaml 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
+`seed-ocaml/` = 提交入库的 OCaml 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
 WASI preview1 宿主（Node / 浏览器共用）与 Node loader（`vuna run --target wasm`、suite、bench 共用）；
 `test/` = driver 清单
 （`suite.toml`）+ runner 夹具/全局名单（`suite/`）；各包 `test/` = 独立 suite（`suite.toml` +
 `corpus/` + `steps/`）与 `vuna test` 单元测试；`bench/`（仓库根）= 生成程序与编译器基准；
 `examples/` = 多包示例；`.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +
 lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）+ CI 门禁（`checks/`）+
-seed 工具（`seed/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。
+seed 工具（`nix/seed/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。
 
 ## 文档导航
 

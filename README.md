@@ -17,7 +17,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 + 成员包 `packages/cli/`（产品 CLI 与工具链 fmt/lint/repl/doc/test/lsp，包名 `vuna`）
 + 成员包 `packages/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
 + 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 成员包
-`packages/base/`（`vuna-base`）。`seed/` 只由 compiler 包的入口闭包生成——**可固化成种子的部分与
+`packages/base/`（`vuna-base`）。`seed-ocaml/` 只由 compiler 包的入口闭包生成——**可固化成种子的部分与
 产品工具链明确分开**；仓库通过提交入库的 OCaml 种子自举，不依赖外部编译器。
 
 > **AI agent 请先读 [AGENTS.md](AGENTS.md)**；架构与改动定位见
@@ -77,13 +77,13 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 
 | 工具 | 作用 |
 | --- | --- |
-| `vuna-seed` | stage 0：从多文件种子 `seed/`（`seed/build.sh` + ocamlopt）构建的种子编译器 |
+| `vuna-seed` | stage 0：从多文件种子 `seed-ocaml/`（`seed-ocaml/build.sh` + ocamlopt）构建的种子编译器 |
 | `vuna-compiler-ocaml` | stage 1 编译器（宿主 ocaml；从 `packages/compiler/` 做 DT 逐模块 codegen + ocamlopt）：`compile/check/build/pack` |
 | `vuna-compiler-native` | 宿主 native 的编译器（自举 conformance 用） |
 | `vuna-compiler-<host>-with-<backend>` | 编译器 + 选定后端插件（`ocaml` 后端进程内，所以 `-with-ocaml` 只有编译器） |
 | `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + 两个后端插件 + base / wasm-host |
 
-自举链：`seed/` →（`seed/build.sh` + ocamlopt）→ `vuna-seed` →（`pack --no-compile --out s1 compiler`）
+自举链：`seed-ocaml/` →（`seed-ocaml/build.sh` + ocamlopt）→ `vuna-seed` →（`pack --no-compile --out s1 compiler`）
 → stage1 →（`pack --no-compile --out s2 compiler`）→ 两级文件集逐字节相等即 fixed point；
 stage1 的 `vuna-compiler pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/bootstrap.md)。
 
@@ -130,7 +130,7 @@ manifest，不向上找。命令语义与包格式
 │   ├── http/      # 中立 HTTP/1.1 库 vuna-http：消息编解码 + 传输无关连接层
 │   ├── web/       # 生态层 vuna-web：HTML 视图 + 路由 + 串行服务驱动
 │   └── web-cli/   # vuna-web-cli：全栈应用的服务端产物编排（依赖编译器，不进 seed）
-├── seed/      # compiler 闭包的多文件自举信任锚点（生成物，禁止手改）
+├── seed-ocaml/      # compiler 闭包的多文件自举信任锚点（生成物，禁止手改）
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
 ├── test/      # suite driver 清单 + runner 夹具/全局名单（各包 test/ 有自己的 suite）
 ├── bench/     # 生成程序与编译器基准（nix run .#vuna-bench / .#vuna-perf / .#vuna-artifacts）
@@ -159,14 +159,14 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 ## 硬约束（改坏了 CI 会失败）
 
 1. **当前 seed 必须能编译当前源码**，rotation 后 stage1 == stage2（fixed point）；
-2. **`seed/` 只含 compiler 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
+2. **`seed-ocaml/` 只含 compiler 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
    门控——任何包都可直接调用；宿主效应原语是隐藏名（源码写不出），用户面只有 `Base.Effect.*` +
    handler 这一条路径。动作只在 `main` 执行（唯一动作类型 `Eff r a`，
    入口 `main : Eff r a`，内建宿主标签由 entry 预装 handler）；
 4. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT；没有第二套
    checker/codegen；
-5. 编译器自检通过（`vuna check .`）；`seed/` 是生成物，禁止手改。
+5. 编译器自检通过（`vuna check .`）；`seed-ocaml/` 是生成物，禁止手改。
 
 完整不变量、纪律与种子轮换流程见 [AGENTS.md](AGENTS.md) 与
 [docs/reference/bootstrap.md](docs/reference/bootstrap.md)。

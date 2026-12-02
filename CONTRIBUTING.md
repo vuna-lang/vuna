@@ -1,6 +1,6 @@
 # 贡献流程
 
-`main` 受保护：所有改动（源码、文档、`seed/` 轮换）都通过 GitHub Pull Request 合入。
+`main` 受保护：所有改动（源码、文档、`seed-ocaml/` 轮换）都通过 GitHub Pull Request 合入。
 本地 `main` 只用于读取与 `git pull --ff-only`。
 
 更细的 agent 规则在 [`.agents/rules/`](.agents/rules/)，PR 操作手册在
@@ -43,7 +43,7 @@ nix run .#ci -- pr
 
 ## 3. 提交与整理
 
-提交信息用 `type(scope): 中文描述`，一次提交只做一件事；`seed/` 轮换独立成
+提交信息用 `type(scope): 中文描述`，一次提交只做一件事；`seed-ocaml/` 轮换独立成
 `chore(seed): ...`。开 PR 前必须整理分支：
 
 ```console
@@ -116,11 +116,11 @@ git -C <MAIN_ROOT> pull --ff-only
 ## 7. seed 轮换
 
 - 轮换放在同一个 PR，独立 `chore(seed): ...` 提交；PR 加 `seed` 标签并优先合并。
-- rebase 到最新 `origin/main` 时如果 `seed/` 冲突：abort，先 rebase 非 seed 提交，再重新
+- rebase 到最新 `origin/main` 时如果 `seed-ocaml/` 冲突：abort，先 rebase 非 seed 提交，再重新
   `nix build .#vuna-compiler-ocaml --out-link result-compiler && sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler`。
-  **不要手选 `seed/` 冲突两侧。**
+  **不要手选 `seed-ocaml/` 冲突两侧。**
 - 合并用 rebase，保证 `chore(seed)` 独立落库；其他打开的 PR 不需要跟着 rebase，队列会在
-  最新 `main` 上重新验证；只有 `seed/` 冲突时才按上面的流程处理。
+  最新 `main` 上重新验证；只有 `seed-ocaml/` 冲突时才按上面的流程处理。
 
 ## 8. 大改动拆 phase（串行 PR）
 
@@ -150,7 +150,7 @@ nix/tools/pr.sh open --body-file <body>          # 在 phase-1 worktree 内执�
 **冲突归属**：冲突由创建该 PR 的 worker 解决——在它的 worktree 里 `git rebase origin/main`，
 按语义保留双方改动，跑 `fmt` + `check .` + 该 area 的 suite，提交；`push --force-with-lease`
 / 重新 arm / 盯队列由 orchestrator 做。worker 已结束或 worktree 已 teardown 时，接手者拿
-PR 描述 + 冲突文件清单处理，不要靠猜，不要 `-X ours` / `-X theirs`。`seed/` 冲突不参与语义
+PR 描述 + 冲突文件清单处理，不要靠猜，不要 `-X ours` / `-X theirs`。`seed-ocaml/` 冲突不参与语义
 合并：abort → 先 rebase 非 seed 提交 → 重新 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` → 独立
 `chore(seed):` 提交。`BEHIND` 不动分支。
 

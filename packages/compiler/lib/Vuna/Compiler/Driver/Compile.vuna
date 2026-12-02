@@ -285,11 +285,10 @@ writeCompiledNormalized ctx outDir files =
           do
             let
               _ = log! "info" "write-split-files-done"
-              graph = splitGraph files
               _ = log! "info" "split-graph-done"
             in do
               cFiles <- copyFfiFiles (contextDir ctx) outDir
-              _ <- fsWriteFile "${outDir}/build.sh" (buildScript graph cFiles)
+              _ <- fsWriteFile "${outDir}/build.sh" (buildScript files cFiles)
               let
                 _ = log! "info" "build-script-done"
               in do

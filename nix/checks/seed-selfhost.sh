@@ -18,29 +18,29 @@ export VUNA_BASE="$PWD/packages/base"
 export VUNA_IFACE_WRITE=0
 
 # 提交入库的 seed 只能含 compiler 闭包（工具链与 dynamic codegen 都不在 TCB 里）。
-sh nix/seed/tcb-check.sh nix/seed/forbidden.txt seed
-# 完整 allowlist：seed/ 的文件集必须与 nix/seed/files.txt 逐项一致（多/少/换文件都报错）。
-sh nix/seed/tcb-allowlist.sh nix/seed/files.txt seed
+sh nix/seed/tcb-check.sh nix/seed/forbidden.txt seed-ocaml
+# 完整 allowlist：seed-ocaml/ 的文件集必须与 nix/seed/files.txt 逐项一致（多/少/换文件都报错）。
+sh nix/seed/tcb-allowlist.sh nix/seed/files.txt seed-ocaml
 
 # 闭包数量断言：只靠黑名单时 seed 静默缩水（漏模块）仍会绿；数量从
 # `nix/seed/files.txt`（由 seed rotation 自动同步）里的 `.ml` 行推导。
 EXPECTED_SEED_ML=$(grep -c '\.ml$' nix/seed/files.txt)
-ACTUAL_SEED_ML=$(find seed -maxdepth 1 -type f -name '*.ml' | wc -l | tr -d ' ')
+ACTUAL_SEED_ML=$(find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -name '*.ml' -print | wc -l | tr -d ' ')
 if [ "$ACTUAL_SEED_ML" != "$EXPECTED_SEED_ML" ]; then
-  echo "seed-selfhost: seed 闭包 .ml 数量 $ACTUAL_SEED_ML != 期望 $EXPECTED_SEED_ML（seed 缩水或 seed-files.txt 过期；重新 rotation）" >&2
+  echo "seed-selfhost: seed-ocaml 闭包 .ml 数量 $ACTUAL_SEED_ML != 期望 $EXPECTED_SEED_ML（seed 缩水或 seed-files.txt 过期；重新 rotation）" >&2
   exit 1
 fi
 
 # 种子对 compiler 包分离编译 → stage1 源码集。
-# 与 nix/seed/rotate.sh 用同一入口（只 codegen、不链接），保证 seed/ 与 s1 可比。
+# 与 nix/seed/rotate.sh 用同一入口（只 codegen、不链接），保证 seed-ocaml/ 与 s1 可比。
 "$VUNA_SEED" pack --no-compile --out s1 packages/compiler
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt s1
 
 # rotation 按需：seed 与当前源码的生成结果可以不同（信任锚点允许滞后）。
 # 这里只报告差异规模，供判断何时 rotation；不同步不阻塞。
 # fixed point（下面的 s1 == s2）仍然证明当前源码被旧 seed 编译后自洽。
-total_seed_files=$(find seed -maxdepth 1 -type f | wc -l | tr -d ' ')
-lag_lines=$(LC_ALL=C diff -rq seed s1 2>/dev/null | wc -l | tr -d ' ')
+total_seed_files=$(find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -print | wc -l | tr -d ' ')
+lag_lines=$(LC_ALL=C diff -rq -x .vuna-build seed-ocaml s1 2>/dev/null | wc -l | tr -d ' ')
 if [ "$lag_lines" = "0" ]; then
   printf 'seed-selfhost: seed 与当前源码生成结果一致\n'
 else
@@ -84,7 +84,7 @@ test "$("$OUT/dt_id/dt_id")" = "42"
 ( cd b1 && sh build.sh ../vuna-stage1 ) >build2.log
 ! grep -q '^compile ' build2.log
 # build.sh 按内容哈希（不是 mtime）判增量——touch 不触发重编，改内容才触发。
-printf "\n(* seed-selfhost incremental probe *)\n" >> b1/B_dData_dList.ml
+printf "\n(* seed-selfhost incremental probe *)\n" >> b1/Base/Data/List.ml
 ( cd b1 && sh build.sh ../vuna-stage1 ) >build3.log
 grep -q '^compile B_dData_dList' build3.log
 ! grep -q '^compile Vuna_runtime' build3.log

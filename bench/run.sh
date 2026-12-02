@@ -543,8 +543,8 @@ artifact_measure() { # name target dir
   local name=$1 target=$2 dir=$3
   case $target in
     vuna_ocaml)
-      ART_BYTES["$name:$target"]=$(find "$dir" -name '*.ml' -printf '%s\n' | sum_bytes)
-      ART_LINES["$name:$target"]=$(find "$dir" -name '*.ml' -exec cat {} + | wc -l | tr -d ' ')
+      ART_BYTES["$name:$target"]=$(find "$dir" -path "$dir/.vuna-build" -prune -o -name '*.ml' -type f -printf '%s\n' | sum_bytes)
+      ART_LINES["$name:$target"]=$(find "$dir" -path "$dir/.vuna-build" -prune -o -name '*.ml' -type f -exec cat {} + | wc -l | tr -d ' ')
       ;;
     native)
       ART_BYTES["$name:$target"]=$(find "$dir" -name '*.s' -printf '%s\n' | sum_bytes)
