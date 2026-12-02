@@ -398,7 +398,6 @@ irStringsOf (IrRt _) = []
 irStringsOf (IrInt _) = []
 irStringsOf (IrBool _) = []
 irStringsOf (IrFloatLit _) = []
-irStringsOf (IrEffBind _ _ _) = []
 
 irStringsOfField : (String, Ir) -> List String
 irStringsOfField p = irStringsOf (secondOf p)
@@ -438,7 +437,6 @@ irFloatLitsOf (IrRt _) = []
 irFloatLitsOf (IrInt _) = []
 irFloatLitsOf (IrStr _) = []
 irFloatLitsOf (IrBool _) = []
-irFloatLitsOf (IrEffBind _ _ _) = []
 
 floatsOfField : (String, Ir) -> List String
 floatsOfField p = irFloatLitsOf (secondOf p)
@@ -484,7 +482,6 @@ irGlobalsOf (IrInt _) = []
 irGlobalsOf (IrStr _) = []
 irGlobalsOf (IrBool _) = []
 irGlobalsOf (IrFloatLit _) = []
-irGlobalsOf (IrEffBind _ _ _) = []
 
 globalsOfField : (String, Ir) -> List String
 globalsOfField p = irGlobalsOf (secondOf p)

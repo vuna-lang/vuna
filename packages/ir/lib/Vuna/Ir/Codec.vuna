@@ -390,8 +390,6 @@ encIrCases fuel (IrEffThunk fam ctor unitTy arity prim) acc =
   B.encTag
     21
     (B.encStr fam (B.encStr ctor (encIrTy (fuel - 1) unitTy (B.encInt arity (encIr (fuel - 1) prim acc)))))
-encIrCases fuel (IrEffBind fam ctor unitTy) acc =
-  B.encTag 22 (B.encStr fam (B.encStr ctor (encIrTy (fuel - 1) unitTy acc)))
 
 encIrs : Int -> List Ir -> List String -> List String
 encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
@@ -441,7 +439,6 @@ decIrTag 18 fuel c = decIrCase fuel c
 decIrTag 19 fuel c = decIrNatCase fuel c
 decIrTag 20 fuel c = decIrConcat fuel c
 decIrTag 21 fuel c = decIrEffThunk fuel c
-decIrTag 22 fuel c = decIrEffBind fuel c
 decIrTag _ fuel c = Nothing
 
 decIrVar : Int -> B.Cur -> Maybe (Ir, B.Cur)
@@ -629,17 +626,6 @@ decIrEffThunk3 fuel c fam ctor unitTy =
 decIrEffThunk4 : Int -> B.Cur -> String -> String -> IrTy -> Int -> Maybe (Ir, B.Cur)
 decIrEffThunk4 fuel c fam ctor unitTy arity =
   B.thenPair (decIr fuel c) (\prim, c1 => Just (IrEffThunk fam ctor unitTy arity prim, c1))
-
-decIrEffBind : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrEffBind fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decIrEffBind1 fuel c1 fam)
-
-decIrEffBind1 : Int -> B.Cur -> String -> Maybe (Ir, B.Cur)
-decIrEffBind1 fuel c fam =
-  B.thenPair (B.decStr fuel c) (\ctor, c1 => decIrEffBind2 fuel c1 fam ctor)
-
-decIrEffBind2 : Int -> B.Cur -> String -> String -> Maybe (Ir, B.Cur)
-decIrEffBind2 fuel c fam ctor =
-  B.thenPair (decIrTy fuel c) (\unitTy, c1 => Just (IrEffBind fam ctor unitTy, c1))
 
 decIrs : Int -> B.Cur -> Maybe (List Ir, B.Cur)
 decIrs fuel c =

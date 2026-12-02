@@ -272,7 +272,6 @@ cpsExpr fuel env e k =
       IrTail _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
       IrConcatMany _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
       IrEffThunk _ _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
-      IrEffBind _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k (transformDirect (fuel - 1) e)
 
 cpsAlt : Int -> List IrBinder -> IrAlt -> Ir -> IrAlt
 cpsAlt fuel env alt k =
@@ -351,7 +350,6 @@ cpsApp fuel env e k =
       IrNatCase _ _ _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
       IrConcatMany _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
       IrEffThunk _ _ _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
-      IrEffBind _ _ _ => cpsExpr (fuel - 1) env head (IrLam [v] (Just IrTyOpaque) (cpsArgs (fuel - 1) env args (IrVar v) [] k))
 
 -- ---------------------------------------------------------------
 -- 直接风格部分：只改写嵌套的 thunk 构造
@@ -400,7 +398,6 @@ transformDirect fuel e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrEffBind _ _ _ => e
 
 transformAltDirect : Int -> IrAlt -> IrAlt
 transformAltDirect fuel alt =
@@ -504,7 +501,6 @@ selfBody fuel body name =
       IrNatCase _ _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
       IrConcatMany _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
       IrEffThunk _ _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrEffBind _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
 
 transformDef : Int -> IrDef -> Result IrDef
 transformDef fuel d =
@@ -826,7 +822,6 @@ mCps fuel r k e =
       IrTail _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
       IrConcatMany _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
       IrEffThunk _ _ _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
-      IrEffBind _ _ _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) k e
 
 mHandlerLam : Int -> List IrBinder -> Ir -> Ir
 mHandlerLam fuel bs body =
@@ -904,7 +899,6 @@ mDetachedExpr fuel r kd e =
           IrStr _ => e
           IrBool _ => e
           IrFloatLit _ => e
-          IrEffBind _ _ _ => e
 
 mDetList : Int -> IrBinder -> Ir -> List Ir -> List Ir
 mDetList fuel r kd xs =
@@ -986,7 +980,6 @@ mHandlers fuel e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrEffBind _ _ _ => e
       IrTail _ => e
 
 mHandlersAlts : Int -> List IrAlt -> List IrAlt
@@ -1039,7 +1032,6 @@ mSyms fuel e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrEffBind _ _ _ => e
       IrTail _ => e
 
 mListS : Int -> List Ir -> List Ir
@@ -1280,7 +1272,6 @@ collectHandlerGlobals t fuel e =
       IrStr _ => []
       IrBool _ => []
       IrFloatLit _ => []
-      IrEffBind _ _ _ => []
       IrTail _ => []
 
 collectHandlerGlobalsList : HandlerTables -> Int -> List Ir -> List String
@@ -1387,7 +1378,6 @@ mScopedCalls fuel rs e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrEffBind _ _ _ => e
       IrTail _ => e
 
 mScopedList : Int -> IrBinder -> List Ir -> List Ir
@@ -1559,7 +1549,6 @@ mApplys fuel e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrEffBind _ _ _ => e
       IrTail _ => e
 
 mApplysList : Int -> List Ir -> List Ir
@@ -1632,7 +1621,6 @@ mMarked fuel e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrEffBind _ _ _ => e
       IrTail _ => e
 
 mMarkedList : Int -> List Ir -> List Ir
@@ -1763,7 +1751,6 @@ mSteps fuel e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrEffBind _ _ _ => e
       IrTail _ => e
 
 mStepsList : Int -> List Ir -> List Ir
