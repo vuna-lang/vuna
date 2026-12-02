@@ -36,7 +36,7 @@ import Base.Effect.Process as EffProcess
 export record SymbolDef(..) where
   -- | 产物里的原始 OCaml 绑定名（mangling 后，`perf` / `gdb` 看到的名字）。
   symbolOcaml : String
-  -- | 所属编译单元（`.ml` 文件名去扩展名）。
+  -- | 所属编译单元（`build.sh` 单元表；缺失时回退到 `.ml` 文件名去扩展名）。
   symbolUnit : String
   -- | 定义所在的 `.vuna` 包相对路径。
   symbolFile : String

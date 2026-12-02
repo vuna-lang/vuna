@@ -75,4 +75,4 @@ examples/**/main
 
 
 # seed 构建缓存（rotation 生成，不入库）
-/seed-ocaml/*.stamp
+/seed-ocaml/.vuna-build/
