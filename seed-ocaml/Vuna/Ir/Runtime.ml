@@ -1,21 +1,21 @@
 open Vuna_runtime
 # 31 "Vuna/Ir/Runtime.vuna"
-let v_irRtNatSucc = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrNatSucc))
+let v_irRtNatSucc = (Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtIrNatSucc))
 
 # 34 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowInt = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowInt))
+let v_irRtShowInt = (Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtIrShowInt))
 
 # 37 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowNat = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowNat))
+let v_irRtShowNat = (Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtIrShowNat))
 
 # 40 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowStr = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowStr))
+let v_irRtShowStr = (Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtIrShowStr))
 
 # 43 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowFloat = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowFloat))
+let v_irRtShowFloat = (Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtIrShowFloat))
 
 # 46 "Vuna/Ir/Runtime.vuna"
-let v_irRtShowBool = (Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtIrShowBool))
+let v_irRtShowBool = (Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtIrShowBool))
 
 # 50 "Vuna/Ir/Runtime.vuna"
 let v_irRtSyntheticNames = ((B_dData_dList.v_map Vuna_dIr_dSym.v_irRtSymText) (B_dData_dList.C_List__x58__x58_ (v_irRtNatSucc, (B_dData_dList.C_List__x58__x58_ (v_irRtShowInt, (B_dData_dList.C_List__x58__x58_ (v_irRtShowNat, (B_dData_dList.C_List__x58__x58_ (v_irRtShowStr, (B_dData_dList.C_List__x58__x58_ (v_irRtShowFloat, (B_dData_dList.C_List__x58__x58_ (v_irRtShowBool, B_dData_dList.C_List_Nil)))))))))))))

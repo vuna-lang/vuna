@@ -27,7 +27,7 @@ let rec v_argCount = (fun (mc0 : t_SpineArg B_dData_dList.t_List) -> (match mc0 
 # 59 "Vuna/Ir/Dispatch.vuna"
 let v_dispatchIdArg = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrStr (dtb__7) -> (Vuna_dIr_dModel.C_Ir_IrInt ((Base_dIntrinsics.v_dispatchIdOf dtb__7)))
-  | _ -> (Vuna_dIr_dModel.C_Ir_IrRtApp ((Vuna_dIr_dSym.C_IrRtSym_RtC (Vuna_dIr_dSym.C_IrRtContractSym_RtEffectId)), (B_dData_dList.C_List__x58__x58_ (mc0, B_dData_dList.C_List_Nil))))
+  | _ -> (Vuna_dIr_dModel.C_Ir_IrRtApp ((Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtEffectId)), (B_dData_dList.C_List__x58__x58_ (mc0, B_dData_dList.C_List_Nil))))
 ))
 
 # 65 "Vuna/Ir/Dispatch.vuna"
@@ -77,7 +77,7 @@ and v_dispatch = (fun (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0)
   | Vuna_dIr_dModel.C_Ir_IrTail (dtb__68) -> (Vuna_dIr_dModel.C_Ir_IrTail (((v_dispatch (fuel - 1)) dtb__68)))
   | Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__69, dtb__70) -> (let args1 = ((v_dispatchList (fuel - 1)) dtb__70) in (let nd_uscrut5 = dtb__69 in (match nd_uscrut5 with
   | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__71) -> (match dtb__71 with
-  | Vuna_dIr_dSym.C_IrRtContractSym_RtEffectId -> (let nd_uscrut7 = args1 in (match nd_uscrut7 with
+  | Base_dRuntimeSym.C_IrRtContractSym_RtEffectId -> (let nd_uscrut7 = args1 in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__72, dtb__73) -> (match dtb__72 with
   | Vuna_dIr_dModel.C_Ir_IrStr (dtb__74) -> (match dtb__73 with
   | B_dData_dList.C_List_Nil -> (Vuna_dIr_dModel.C_Ir_IrInt ((Base_dIntrinsics.v_dispatchIdOf dtb__74)))
