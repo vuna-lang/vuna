@@ -134,11 +134,13 @@ suite），长 case 的根因是冷编译而不是断言数量，所以拆 case 
 - **typed wrapper**：`Test.Engine.runProjectMixed`——`metaMatrix = "pure"` 且
   `metaLane = InProc` 的 case 走 `runProjectParPure`（LPT + `parMapEffWith`，纯宿主固定时钟），
   其余用 `Test.HostReal` 顺序执行；`runProjectWith` 仍是全顺序入口。
-- **legacy `--engine next`**：`--jobs > 1` 且非 `--fail-fast` 时，非 steps case 按 LPT 分桶，
-  每桶独立 `Env`（TMPDIR / 构建桶 / 精化 `Session`），桶体用
+- **legacy `--engine next`**：`--jobs > 1` 且非 `--fail-fast` 时，case 按 LPT 分桶（steps
+  与普通 case 一起按预估耗时分散），每桶独立 `Env`（TMPDIR / 精化 `Session`；构建桶共享
+  run 级目录），桶体用
   `Base.Effect.RowRun.runTestRow` 把 `[MutOp, FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp,
-  ExitOp, ArgsOp]` 收成 `Eff [] (Result a)` 后再交给 `parMapEffWith`；steps（`Process` lane）
-  仍顺序执行，结果按全局下标合并。`--jobs 1` / `--fail-fast` 退回顺序路径。
+  ExitOp, ArgsOp]` 收成 `Eff [] (Result a)` 后再交给 `parMapEffWith`；桶内顺序执行，结果按
+  全局下标合并。`--jobs 1` / `--fail-fast` 退回顺序路径。CI 的 gate / e2e 分片、area 切片与
+  smoke 默认走这条路径（`VUNA_TEST_ENGINE=next`）。
 - 审计：`Session` / `AuxCache` 每桶一份；运行时 DLS（`dtp_selfK`）按 domain 隔离；共享
   `VUNA_PKG_STATE` 只做接口读/按 case 写的输入寻址产物。`compiler/dt` 连续 20 轮、以及
   `compiler` fast 896 case 在 `jobs=1` 与 `jobs=8` 下逐 case id/status/checks 一致；
