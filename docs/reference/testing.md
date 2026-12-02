@@ -468,7 +468,7 @@ warmup 子进程写的是同一份目录——`nix/build/run-tests.nix` 与
 
 golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key>`），桶放在
 `--cache-dir`（默认 `.local/test-cache`）下的
-`build/<worker 作用域>-<编译器身份>-<base 哈希>/`：
+`build/<编译器身份>-<base 哈希>/`（**run 级共享**：同 run 的 worker 与后续 run 共用）：
 
 - 同 run 内：staging 里只有本次生成的 `.ml`/`.mli`（按模块路径放在子目录）；桶名按递归
   模块集计算，桶里保留上回的 `.cmx`/`.o`/`.stamp`；
@@ -477,13 +477,15 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
   `Vuna_runtime` 与 base 各单元的 `.cmx` 因此能跨夹具复用；每个 case 只重编
   `Vuna_deflocs` + 入口单元（入口依赖的实现变了会连带重编入口，按 `.cmx` 判）；
 - 桶名含编译器身份与 base 哈希，编译器/base 变了自动换桶（不会读到陈旧产物）；
-- 并发注意：两个 suite 同时用同一 worker 号会写同一桶（内容哈希 stamp 会退化为
-  重编，极端情况下互相踩写）；并发跑时给其中一个传 `--cache-dir` 隔离。
+- 并发：同一桶的 sync + `build.sh` 由桶内 `.lock` 串行化（跨 worker / 跨 run 都安全）；
+  抢锁最多等 60s，超时后降级为不持锁运行，避免崩溃留下的锁永久阻塞。并发跑多个 suite
+  时仍建议给其中一个传 `--cache-dir` 隔离，减少锁等待。
 - golden 与 runtime case 都把 `build.sh` 跑在桶目录里（staging 只提供生成物），
   单次 `build.sh` 的并行度固定为 `VUNA_BUILD_JOBS`（测试环境默认 1）。
 
-实测（本机 12 核、热 store）：空桶首例 compile ≈0.9s（整棵依赖编译），同 helper 集合的
-后续 case ≈0.5s（只重编 `Vuna_deflocs` + 入口）；`vuna check packages/base` 7.25s → 13ms。
+实测（本机 12 核、每次 run 新建 `--cache-dir`）：`packages/base` fast 44 case 从
+`--jobs 1` 30s 降到 `--jobs 4` 9s，44 个 case 的 id/status/checks 一致；4 个 worker 共用
+同一个顶层构建目录（不再出现 `w0..w3` 四份 base 产物）。
 `--cache-dir` 只放构建桶与测试临时根（对象库另在 `VUNA_PKG_STATE`，
 [test-architecture.md](test-architecture.md)）。
 ### 包内测试（`packages/<pkg>/test/`）
