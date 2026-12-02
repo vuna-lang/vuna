@@ -103,7 +103,7 @@ seed/runtime 归 `integration`，golden/error/lint/fix/check 归 `fast`。
 `fast`/`integration` 归属。wasm / native 门禁只跑 `fast integration`——e2e 的
 LSP/REPL/包管理器/seed 是 ocaml 宿主的工具链面，不跨目标。
 
-调度：LPT 只用于非 e2e tier（gate：`fast integration`）——父/worker 读耗时表（入库基线
+调度：LPT 用于全部 tier（含 e2e；gate 切片 `fast integration`）——父/worker 读耗时表（入库基线
 `test/suite/costs.baseline` + 本机 `.local/test-suite/costs.tsv`，后者按 case id 合并覆盖，
 只保留本次 discovery 仍存在的 case（删掉的 case 不再累积）），
 按成本降序把重 case 放到当前负载最小的 worker；worker 确定性重算同一组 bins，再取自己的 bin。

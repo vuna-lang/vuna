@@ -2437,12 +2437,9 @@ defaultCost c =
     CFix _ _ => 100
     CBroken _ => 100
 
--- | 内部：只有显式指定 tier 且不含 `e2e` 时才用 LPT（e2e 的冷隔离长 case 对顺序敏感）。
+-- | 内部：所有 tier（含 e2e）都走 LPT；结果仍按全局下标合并，分片语义不变。
 useLpt : SuiteOpts -> Bool
-useLpt opts =
-  case opts.suiteTiers of
-    [] => False
-    tiers => not (memName "e2e" tiers)
+useLpt _opts = True
 
 -- | 内部：空桶：用例列表为空、负载 0。
 emptyBin : (List (Int, Case), Int)
