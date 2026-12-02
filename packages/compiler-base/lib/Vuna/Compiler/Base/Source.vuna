@@ -274,7 +274,7 @@ stripDotSlashPath path =
   if startsWith "./" path then strSubstring 2 (strLength path - 2) path else path
 
 -- | 位置路径归一：先按模块根去前缀，再按包目录去前缀，最后去掉 `./`。
--- 写接口时用它把 `miDefLocs` 存成与调用方 CWD 无关的形式；读侧再用同一函数即可幂等。
+-- 写接口时用它把 `msDefLocs` 存成与调用方 CWD 无关的形式；读侧再用同一函数即可幂等。
 export locationPathUnder : List String -> String -> String -> String
 locationPathUnder roots dir path =
   stripDotSlashPath (stripPathPrefix dir (stripRootsPath roots path))

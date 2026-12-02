@@ -72,7 +72,7 @@ storeEncode tag codec payload =
     ++ payload
 
 -- | 同上，但内容地址由调用方提供。用于**已经算过强哈希**的载荷（iface 模块文件的
--- `miIfaceHash` 就是载荷全量语义面的 SHA-256）：省掉一次 MB 级再哈希，读侧也能用
+-- `msIfaceHash` 就是载荷全量语义面的 SHA-256）：省掉一次 MB 级再哈希，读侧也能用
 -- 期望哈希零成本校验（`storeDecodeAs`）。
 export storeEncodeAs : String -> String -> String -> String -> String
 storeEncodeAs tag codec digest payload = frameHeader tag codec (strLength payload) digest ++ payload
@@ -133,6 +133,53 @@ headerDigestOf header =
   case headerFields header of
     Nothing => Nothing
     Just fields => Just (secondOf (secondOf (secondOf (secondOf fields))))
+
+-- | 一帧的**头**（不含载荷）。`hLen` 是载荷字节数，`hDigest` 是载荷内容地址。
+--
+-- 读侧可以只读一个有界前缀（头行在 512 字节内）就拿到 `hTag` / `hCodec` / `hLen` /
+-- `hDigest`，据此决定是否需要载荷；不额外引入第二种落盘格式。
+export record Header(..) where
+  hTag : String
+  hCodec : String
+  hLen : Int
+  hDigest : String
+
+-- | 从「至少包含完整头行」的字节串解析帧头。magic / 长度字段不合法 ⇒ `Nothing`。
+export storeHeaderOfRaw : String -> Maybe Header
+storeHeaderOfRaw raw =
+  case frameSplit raw of
+    Nothing => Nothing
+    Just p =>
+      case headerFields (firstOf p) of
+        Nothing => Nothing
+        Just fields =>
+          let
+            magic = firstOf fields
+            rest1 = secondOf fields
+            tag = firstOf rest1
+            rest2 = secondOf rest1
+            codec = firstOf rest2
+            rest3 = secondOf rest2
+            lenText = firstOf rest3
+            digest = secondOf rest3
+          in if magic == storeMagic then
+            case String.parseInt lenText of
+              Just n => Just (Header tag codec n digest)
+              Nothing => Nothing
+          else
+            Nothing
+
+-- | 只读帧头：有界前缀读（512 字节），不读载荷。缺失 / 头不完整 ⇒ `Nothing`。
+export storeReadHeaderEff : Member nFs FsOp r => String -> Eff r (Maybe Header)
+storeReadHeaderEff path =
+  do
+    exists <- fsFileExists path
+    if exists then
+      do
+        prefix <- fsReadFileRange path 0 512
+        pure (storeHeaderOfRaw prefix)
+    else
+      pure Nothing
 
 -- | 解码 + **完整校验**（含内容地址）。任一不符 ⇒ `Nothing`（调用方回退重算）。
 export storeDecode : String -> String -> String -> Maybe String

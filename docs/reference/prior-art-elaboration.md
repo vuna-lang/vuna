@@ -155,7 +155,7 @@ case block 的覆盖率检查、termination 测试、编译器层级收尾，自
 - **`App` 一律二元 + spine**：vuna 已有 `TApp` 的 rig，但 `TCon` / `TMk` / `TRecord` 用
   `List (Term, Rig)`，另有 `flattenTermAppGo` 在补形状；统一后 evaluator / conv / erasure /
   codegen 都不必为 n 元节点写第二套。
-- **TTC 式惰性解码**：`ModuleIface` 现在一读就全解码；惰性解码对 `vuna goal` / LSP 单文件
+- **TTC 式惰性解码**：`ModuleState` 现在一读就全解码；惰性解码对 `vuna goal` / LSP 单文件
   路径是直接收益。
 - **诊断的延迟优先级排序**：把 §3 的 `DelayReason` Ord 思路用到等式队列的错误选择上
   （歧义 > 记录更新 > case > rewrite），最可能的真实原因先报。

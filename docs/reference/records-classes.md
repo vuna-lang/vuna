@@ -42,7 +42,7 @@ onlyX p = case p of
   一个**合成位置构造子**（名字 = 记录名）服务 `TMk` / eval / codegen。构造 / 模式匹配在
   语法降级后就是该构造子的应用，字段访问 / 更新在精化期按字段表生成 `TProj` / `TRecUpd`。
 - **字段身份是结构化元数据**（见下节）：构造子字段 binder 只带位置信息
-  （`@vuna@record@arg<i>`），字段名 / 序号 / 类型由 `RecordMeta`（iface）与
+  （`@vuna@record@arg<i>`），字段名 / 序号 / 类型由 `RecordMeta`（模块状态）与
   `DtData.dtDataFields`（Core）承载；精化期按表查字段，不反推 binder 名。
 - 字段访问 / 更新的 base 类型必须可推断；具体类型由基类型确定；推断不出（刚性类型变量）
   时字段访问走 `HasField` 约束（见下），更新则报错提示补类型。
@@ -76,7 +76,7 @@ onlyX p = case p of
 
 `record` 声明抽取成 `RecordMeta`（`Elab.Records`）：名字 / 参数 / 字段表
 （`RecordFieldMeta` = 名字 + 类型 + 声明序号）/ 派生 / 构造子 / 线性标记。
-它进 `ModuleIface.miRecords`（接口 schema 由 `Driver.Iface.ifaceSchema` 版本化），并参与 `miIfaceHash`：字段重排、改名、
+它进 `ModuleState.msRecords`（模块状态载荷由 `stateObjectCodec` 版本化），并参与 `msIfaceHash`：字段重排、改名、
 序号变化都会让依赖者失效；字段类型由 `hashDatas`（`DtData` 的 Marshal）覆盖。
 
 Core 侧每个 record 族的 `DtData.dtDataIsRecord = True`（`data` / 字典族为 `False`），
@@ -101,9 +101,9 @@ record 是一等声明：`Elab.Records.recordsOfDecls` 只收集 `RecordMeta`，
 语义：`deriving via field` 与自动 `HasField` 只服务对应声明；`newtype` 显式声明透明；
 `record` 恒装箱；普通 `data` 恒带 tag。
 
-字段表随 `miCached.cachedDatas` 跨包流动（普通 `data` 为空表），所以抽象记录
+字段表随 `msCached.cachedDatas` 跨包流动（普通 `data` 为空表），所以抽象记录
 （`07_export_abstract`）也能字段访问 / 更新；工具面（`vuna api` / LSP hover）按
-`miRecords` 渲染，不依赖前缀约定。字段名只存在于字段表，`fieldBinderName` 前缀不存在。
+`msRecords` 渲染，不依赖前缀约定。字段名只存在于字段表，`fieldBinderName` 前缀不存在。
 
 ### 零成本表示（`newtype`）
 

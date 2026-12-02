@@ -119,7 +119,7 @@
 | D4 | 宏终局是 typed macro / elaborator reflection，先做 AST→AST | 声明式宏够用一阵，reflection 才是终态 | 精化器要成为稳定库值；LSP 必须能跑宏并支持超时取消 |
 | D5 | 内容寻址身份停在"依赖按哈希固定 + 包身份接线"：`identityHash` 进 manifest/registry/pin/fetch/check，不做分发服务器 | 身份模型可以渐进，哈希格式不能返工 | **`contentHash` / `ifaceHash` / `identityHash` 三者分开**；依赖身份由源码闭包 + manifest 现场算；分发真实性仍是非目标 |
 | D11 | 引入 `opaque` / `abstract` 定义修饰符 | 控制下游可见性：`ifaceHash` 不含不展开体，因此改 `opaque` 体不影响下游精化 | 多一个语言特性，用户要理解"能不能展开"的差别；没有 `implHash`（产物不进对象库） |
-| D12 | 摘要只固定**不可变源**：`git`+`rev` / `url` 必填 `hash`，`path` 依赖不写摘要 | 完整性（取源）与新鲜度（判脏）是两条链：新鲜度已由 `siHash` → `miIfaceHash` → `miDepHashes` 负责，改依赖源码不该动上游 manifest | `path` 依赖不可复现；发布前必须转成 `git`/`url` |
+| D12 | 摘要只固定**不可变源**：`git`+`rev` / `url` 必填 `hash`，`path` 依赖不写摘要 | 完整性（取源）与新鲜度（判脏）是两条链：新鲜度已由 `siHash` → `msIfaceHash` → `msDepHashes` 负责，改依赖源码不该动上游 manifest | `path` 依赖不可复现；发布前必须转成 `git`/`url` |
 | D13 | 一个依赖图内同一包名只能出现一次（无版本号共存） | 无版本命名空间，规则最简；包名只参与"同包可见"判定 | 无法共存同名包的两个版本，只能改名/分叉 |
 | D14 | registry = 内容寻址对象集 + **可选**静态索引；无服务器、无账户、无签名 | 当前无 TLS 能力；网络/账户不进 TCB 或 seed；传输外置给 `git`/`curl`/Nix | 来源可信性由用户选定的 URL 决定；无撤销；索引只是便利层 |
 | D15 | 两类生命周期：包对象（`<项目根>/.vuna/packages`，取源、显式 fetch、项目内跨会话存活）与包状态（`<pkg>/.vuna`，派生、可删）；获取显式、构建离线 | 包对象必须跨会话存活但不跨项目共享；同一布局才有单一 framing / 地址与裁剪口径 | 项目内一个根：`deps clean` 清整族、`deps prune` 按 workspace 引用集裁剪；无跨项目 GC |

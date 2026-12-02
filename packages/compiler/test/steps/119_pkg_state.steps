@@ -2,18 +2,17 @@
 # areas: compiler-core, compiler-frontend
 # 119) 包状态目录：默认 `<包目录>/.vuna`；`VUNA_PKG_STATE` 重定向；只读源码树没有重定向时
 #      必须显式失败（不回退共享 store）。build-meta 带二进制身份（cache-tag），源列表按名排序。
-#      接口只在有模块可写时落盘（入口-only 且无 import 的包没有状态要写），所以这里用带
+#      状态只在有模块可写时落盘（入口-only 且无 import 的包没有状态要写），所以这里用带
 #      `[export]` 模块的包。
 run: sh -c 'P="$TMPDIR/state-default"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"state-default\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; env -u VUNA_PKG_STATE "$VUNA" check "$P"'
 exit: 0
 file-exists: $TMPDIR/state-default/.vuna
-file-exists: $TMPDIR/state-default/.vuna/core
+file-exists: $TMPDIR/state-default/.vuna/modules
 
-# Core 对象写侧开关：`VUNA_CORE_WRITE=0` 不建 core 目录，接口照写。
-run: sh -c 'P="$TMPDIR/core-off"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"core-off\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; env -u VUNA_PKG_STATE VUNA_CORE_WRITE=0 "$VUNA" check "$P"'
+# 模块状态按「包 + 模块名」固定路径落盘：同一模块只有一个文件（覆盖写，不积累世代）。
+run: sh -c 'P="$TMPDIR/state-default"; n=$(find "$P/.vuna/modules" -name "M.state" | wc -l); echo "module-state-files=$n"; [ "$n" -eq 1 ] && test -f "$P/.vuna/modules"/*/M.state'
 exit: 0
-file-exists: $TMPDIR/core-off/.vuna/iface
-file-absent: $TMPDIR/core-off/.vuna/core
+out-contains: module-state-files=1
 
 run: sh -c 'P="$TMPDIR/state-override"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"state-override\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; VUNA_PKG_STATE="$TMPDIR/state-alt" "$VUNA" check "$P"'
 exit: 0
@@ -40,12 +39,12 @@ exit: 0
 run: sh -c 'grep -q "\"compiler\":\"probe-tag\"" "$TMPDIR/meta-pkg/.output/build-meta.json"'
 exit: 0
 
-#      预暖后的第二次 check 不得把完整 iface 覆盖成增量载荷（gh#328）。
-run: sh -c 'P="$TMPDIR/iface-stable"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"iface-stable\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; "$VUNA" check "$P" || exit 1; D="${VUNA_PKG_STATE:-$P/.vuna}"; before=$(cd "$D/iface" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; "$VUNA" check "$P" || exit 1; after=$(cd "$D/iface" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; if [ "$before" != "$after" ]; then echo "FAIL: warm check rewrote iface"; exit 1; fi'
+#      预暖后的第二次 check 不得把完整状态覆盖成增量载荷（gh#328）。
+run: sh -c 'P="$TMPDIR/iface-stable"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"iface-stable\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; "$VUNA" check "$P" || exit 1; D="${VUNA_PKG_STATE:-$P/.vuna}"; before=$(cd "$D/modules" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; "$VUNA" check "$P" || exit 1; after=$(cd "$D/modules" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; if [ "$before" != "$after" ]; then echo "FAIL: warm check rewrote iface"; exit 1; fi'
 exit: 0
 
-#      iface 分桶只跟编译器源码身份（`build-id`），不跟二进制 `cache-tag`：
-#      同一源码换二进制后仍命中已有 iface（gh#81）。
+#      状态输入摘要只跟编译器源码身份（`build-id`），不跟二进制 `cache-tag`：
+#      同一源码换二进制后仍命中已有状态（gh#81）。
 run: sh -c 'P="$TMPDIR/iface-tag"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"iface-tag\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; VUNA_PKG_STATE="$TMPDIR/iface-tag-state" "$VUNA" check "$P"'
 exit: 0
 run: sh -c 'P="$TMPDIR/iface-tag"; VUNA_PKG_STATE="$TMPDIR/iface-tag-state" VUNA_CACHE_TAG=probe-iface-tag VUNA_LOG=debug "$VUNA" check "$P" 2>&1'

@@ -1,19 +1,22 @@
 module Vuna.Compiler.Driver.Compile.IfaceStore where
 
--- Vuna.Compiler.Driver.Compile.IfaceStore：模块接口 / Core 对象在磁盘上的读写。
+-- 模块状态的落盘位置与读写。
 --
--- 模块接口的地址由输入摘要决定（源码摘要 + 包身份 + 包环境 + 直接依赖的地址），
--- 落盘是 `objects/module-iface/<地址>`；Core 对象另有自己的地址（`core` 前缀 + 载荷版本），
--- 换载荷版本不会误命中旧对象。两处物理位置都在包的 `.vuna/` 下（`ifaceDirOf` / `coreDirOf`）。
+-- 物理路径由**包身份 + 模块名**决定：`<包状态>/modules/<pkgKey>/<模块名路径>.state`。
+-- 同一模块只有一个文件（覆盖写），不会因为输入变化无限积累旧世代；删除一个模块的源码后
+-- 它的状态文件最多成为孤儿，可直接删除（只影响命中率，见 docs/reference/cache.md）。
 --
--- 读侧一律「读到即自证」：载荷解码失败当作缺失（`Nothing`），调用方回退全量；
--- 写侧按内容比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
+-- 内容寻址仍然保留，但从**文件名**搬到了**帧头**：文件是标准 `Store` framing，codec 写成
+-- `module-state 1@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
+-- 包环境 / 直接依赖源摘要）。读侧只需一次有界前缀读拿到帧头，比对 codec 就知道这份状态
+-- 是不是当前输入的产物；不匹配按 miss 处理，绝不静默复用。
 --
--- 依赖图从 header 对象得到：热路径只读每个模块一个几百字节的对象，缺失时现 parse 一次
--- 并写回 —— 冷启动只付一次 parse，之后不再 parse 依赖包。
+-- 读侧一律「读到即自证」：帧头不符 / 解码失败都当作缺失，调用方回退全量；写侧按内容
+-- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
 import Vuna.Compiler.Base.Bytes
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.Source
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Driver.Cache
@@ -25,236 +28,157 @@ import Vuna.Compiler.Loader.Addr
 import Vuna.Compiler.Loader.Closure
 import Vuna.Compiler.Loader.Modules
 import Base.Data.List as List
+import Base.Data.String as String
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.Process as EffProcess
 import Base.Effect.Types as EffTypes
 
 -- ---------------------------------------------------------------
--- 输入寻址的 iface 层
---
--- 模块接口的**地址**由输入摘要决定 —— 源码摘要 + 包身份 + 包环境 + 直接依赖模块的地址（+ 隐式 Prelude）。
--- 落盘是 `objects/module-iface/<地址>`，「模块干净」因此退化为一次路径存在性检查。
---
--- 依赖图从 **header 对象**得到（按源摘要寻址，热路径只读每个模块一个几百字节的对象），
--- 缺失时现 parse 一次并写回 —— 冷启动只付一次 parse，之后不再 parse 依赖包。
-export ifaceObjectCodec : String
-ifaceObjectCodec = "module-iface 6"
+-- 对象族与路径
+-- ---------------------------------------------------------------
+export stateObjectCodec : String
+stateObjectCodec = "module-state 1"
+
+-- | 帧 codec：`module-state 1@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
+-- 分隔符不能是 `|`（`Store` 的帧头用它分段）。
+export stateCodecOf : String -> String
+stateCodecOf key = "${stateObjectCodec}@${key}"
+
+export stateTag : String
+stateTag = storeObjectTag "module-state"
 
 export modNameOf : ClosureMod -> String
 modNameOf m = m.cmName
 
--- ---------------------------------------------------------------
--- 模块接口的物理位置：包的 `.vuna/iface/<地址>`（平铺 CAS）。
---
--- 地址已含包身份，所以同一目录里放本包 + 依赖模块也安全；依赖模块默认读它自己包的
--- `.vuna`，`VUNA_PKG_STATE` 非空时所有包共享重定向目录。写侧只写本包模块。
--- 包目录来自 `rootPkgDir`（与写侧的 `contextDir` 同一口径），不从模块根
--- （`<包目录>/lib`）反推。
--- ---------------------------------------------------------------
--- | 模块所属包的状态目录（不创建）。
-export moduleStateDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
-moduleStateDirEff ctx m =
+-- | 模块名 → 目录路径（点分名按 `/` 展开）。
+export modulePathOf : String -> String
+modulePathOf name = String.join "/" (splitOnDot name)
+
+-- | 模块状态文件路径（目录由调用方给出）。
+export moduleStatePathOf : String -> ClosureMod -> String
+moduleStatePathOf dir m = "${dir}/${modulePathOf m.cmName}.state"
+
+-- 模块所属包的状态根（不创建）。
+moduleStateBaseDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+moduleStateBaseDirEff ctx m =
   case rootOfName m.cmPkg (contextRoots ctx) of
     Just root => pkgStateDirEff (rootPkgDir root)
     Nothing => pkgStateDirEff (contextDir ctx)
 
--- | 模块接口目录（读路径，不创建）。
-export moduleIfaceDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
-moduleIfaceDirEff ctx m =
+-- | 模块状态目录（读路径，不创建）。
+export moduleStateDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+moduleStateDirEff ctx m =
   do
-    state <- moduleStateDirEff ctx m
-    pure (ifaceDirOf state)
+    state <- moduleStateBaseDirEff ctx m
+    pure (pkgModulesDirOf state m.cmPkgKey)
 
--- | 本包的接口目录（写路径：确保存在）。
-export ownIfaceDirEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> Eff r String
-ownIfaceDirEff ctx =
+-- | 模块状态文件（读路径，不创建）。
+export moduleStatePathEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+moduleStatePathEff ctx m =
   do
-    state <- ensurePkgStateDirEff (contextDir ctx)
-    let
-      dir = ifaceDirOf state
-    in do
-      _ <- fsMakeDir dir
-      pure dir
+    dir <- moduleStateDirEff ctx m
+    pure (moduleStatePathOf dir m)
 
--- | 本包的 Core 目录（写路径：确保存在）。
-export ownCoreDirEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> Eff r String
-ownCoreDirEff ctx =
+-- | 本包模块状态文件（写路径：创建包状态 / 模块上级目录）。
+export ownModuleStatePathEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
+ownModuleStatePathEff ctx m =
   do
     state <- ensurePkgStateDirEff (contextDir ctx)
     let
-      dir = coreDirOf state
+      dir = pkgModulesDirOf state m.cmPkgKey
+      path = moduleStatePathOf dir m
     in do
-      _ <- fsMakeDir dir
-      pure dir
+      _ <- ensureDirEff (strLength path + 2) (parentOfPath path)
+      pure path
 
 -- ---------------------------------------------------------------
--- Core 对象
+-- 读
 -- ---------------------------------------------------------------
--- | 模块 Core 对象地址：模块接口地址已覆盖包身份 / 源 / 依赖 / 包环境，再加 Core
--- 载荷版本。与 iface 地址分开，Core 载荷换代不会误命中旧对象。
-export coreAddrOf : ClosureMod -> String
-coreAddrOf m = addrOf ["core", coreObjectCodec, m.cmAddr]
-
--- Core 对象写侧开关：默认开；`VUNA_CORE_WRITE=0` 关闭（一次性对象库里没有读侧）。
-export coreWriteEnabled : Member nEnv EnvOp r => Eff r Bool
-coreWriteEnabled =
+-- | 只读帧头并判断「是否是当前输入的产物」。不做载荷解码。
+export stateHeaderMatchesEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r Bool
+stateHeaderMatchesEff ctx m =
   do
-    v <- envGetEnv "VUNA_CORE_WRITE"
-    pure (v /= "0")
-
--- `VUNA_CORE_SELFTEST=1`：写前做编码→解码→再编码自证（写侧把布局漂移变成会红的事实）。
-export coreSelfTestRequested : Member nEnv EnvOp r => Eff r Bool
-coreSelfTestRequested =
-  do
-    v <- envGetEnv "VUNA_CORE_SELFTEST"
-    pure (v == "1")
-
--- 一个 Core 载荷能否无损往返：解码后再编码必须逐字节一致。
-export coreRoundtripOk : String -> Bool
-coreRoundtripOk payload =
-  case decCoreObjectComplete payload of
-    Nothing => False
-    Just p => encCoreObject (firstOf p) (secondOf p) == payload
-
--- 写一个模块的 Core 对象（同一地址重复写幂等；内容不变返回 0）。
-export writeCoreObjectEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> ModuleIface -> Eff r Int
-writeCoreObjectEff ctx m mi =
-  do
-    enabled <- coreWriteEnabled
-    if not enabled then
-      pure 0
-    else
-      do
-        self <- coreSelfTestRequested
-        let
-          payload = encCoreObject (miCachedOf mi) (miDefLocsOf mi)
-          ok = if self then coreRoundtripOk payload else True
-          _ = if ok then 0 else log! "debug" "core-selftest=mismatch ${miNameOf mi}"
-          _ = if ok then 0 else obsCounter "vuna.counter.core.selftest.mismatch" 1
-        in if not ok then
-          pure 0
-        else
-          do
-            dir <- ownCoreDirEff ctx
-            obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff (storeObjectTag "core") coreObjectCodec "${dir}/${coreAddrOf m}" payload)
-
--- ---------------------------------------------------------------
--- 读 Core 对象（依赖侧载荷）
--- ---------------------------------------------------------------
--- | 模块 Core 对象目录（读路径，不创建）。
-export moduleCoreDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
-moduleCoreDirEff ctx m =
-  do
-    state <- moduleStateDirEff ctx m
-    pure (coreDirOf state)
-
--- | 依赖侧读 Core 对象：缺失 / 损坏 / codec 不符都当没有（回退接口内嵌载荷）。
-export readCoreOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe (CachedProgram, List (String, String, Int)))
-readCoreOfModEff ctx m =
-  do
-    dir <- moduleCoreDirEff ctx m
-    payload <- storeReadEff (storeObjectTag "core") coreObjectCodec "${dir}/${coreAddrOf m}"
+    path <- moduleStatePathEff ctx m
+    h <- obsSpanEff "vuna.cache.lookup" "vuna.cache" (storeReadHeaderEff path)
     pure (
-        case payload of
-          Nothing => Nothing
-          Just s => decCoreObjectComplete s
+        case h of
+          Just hdr =>
+            if hdr.hTag == stateTag && hdr.hCodec == stateCodecOf m.cmAddr then
+              True
+            else
+              let
+                _ = log! "debug" "iface-header-mismatch ${m.cmName} expected=${m.cmAddr} got=${hdr.hCodec}"
+              in False
+          Nothing =>
+            let
+              _ = log! "debug" "iface-header-missing ${m.cmName} ${m.cmAddr} path=${path}"
+            in False
       )
 
--- 依赖侧 Core 读取开关：默认开；`VUNA_CORE_READ=0` 回退接口内嵌载荷（A/B 排障）。
-export coreReadEnabled : Member nEnv EnvOp r => Eff r Bool
-coreReadEnabled =
-  do
-    v <- envGetEnv "VUNA_CORE_READ"
-    pure (v /= "0")
+-- | 从整段字节解析模块状态：帧头 codec 必须匹配当前输入，载荷必须通过 `storeDecode`。
+decodeStateOfMod : ClosureMod -> String -> Maybe ModuleState
+decodeStateOfMod m raw =
+  case storeHeaderOfRaw raw of
+    Nothing => Nothing
+    Just hdr =>
+      if hdr.hTag == stateTag && hdr.hCodec == stateCodecOf m.cmAddr then
+        case storeDecode stateTag (stateCodecOf m.cmAddr) raw of
+          Nothing => Nothing
+          Just payload => decModuleStateComplete payload
+      else
+        Nothing
 
--- `VUNA_CORE_AUDIT=1`：Core 载荷与接口内嵌载荷对拍，不一致时不复用该依赖接口
--- （fail-closed：落回全量重算）。
-export coreAuditRequested : Member nEnv EnvOp r => Eff r Bool
-coreAuditRequested =
+-- | 按固定路径读一个模块状态；帧头不匹配 / 缺失 / 损坏都当没有。
+export readStateOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe ModuleState)
+readStateOfModEff ctx m =
   do
-    v <- envGetEnv "VUNA_CORE_AUDIT"
-    pure (v == "1")
-
--- 载荷签名：闭合产物 + 位置表的规范编码（同一输入逐字节稳定）。
-export corePayloadSignature : CachedProgram -> List (String, String, Int) -> String
-corePayloadSignature cp locs = encTop encCachedProgram cp ++ "\n" ++ encTop (encList encDefLoc) locs
-
--- | 接口载荷 → Core 载荷。有 Core 对象且审计通过时用它（同一份闭合产物），否则保留接口载荷。
-export withCorePayloadEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> ModuleIface -> Eff r (Maybe ModuleIface)
-withCorePayloadEff ctx m mi =
-  do
-    enabled <- coreReadEnabled
-    if not enabled then
-      pure (Just mi)
-    else
-      do
-        coreM <- readCoreOfModEff ctx m
-        case coreM of
-          Nothing =>
+    path <- moduleStatePathEff ctx m
+    obsSpanEff "vuna.cache.lookup" "vuna.cache" (
+        do
+          exists <- fsFileExists path
+          if exists then
             do
-              _ <- obsCountEff "vuna.counter.core.miss" 1
-              pure (Just mi)
-          Just (cp, locs) =>
-            do
-              _ <- obsCountEff "vuna.counter.core.hit" 1
-              audit <- coreAuditRequested
-              let
-                same = corePayloadSignature cp locs == corePayloadSignature (miCachedOf mi) (miDefLocsOf mi)
-                _ = log! "debug" "core-read=hit ${m.cmName}"
-                _ = if audit then log! "debug" "core-audit payload=${if same then "same" else "mismatch"} ${m.cmName}" else 0
-                _ = if audit && not same then obsCounter "vuna.counter.core.audit.mismatch" 1 else 0
-              in if audit && not same then pure Nothing else pure (Just (withCachedPayload cp locs mi))
+              raw <- fsReadFile path
+              pure (decodeStateOfMod m raw)
+          else
+            pure Nothing
+      )
 
--- ---------------------------------------------------------------
--- 读接口
--- ---------------------------------------------------------------
--- | 按目录 + 地址读一个模块接口（载荷自证：解码失败即 `Nothing`）。
-export readIfaceInEff : Member nFs FsOp r => String -> String -> Eff r (Maybe ModuleIface)
-readIfaceInEff dir a =
-  obsSpanEff "vuna.cache.lookup" "vuna.cache" (
-      do
-        payload <- storeReadEff (storeObjectTag "module-iface") ifaceObjectCodec "${dir}/${a}"
-        pure (
-            case payload of
-              Nothing => Nothing
-              Just bytes => decModuleIfaceComplete bytes
-          )
-    )
-
-export readIfaceOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe ModuleIface)
-readIfaceOfModEff ctx m =
-  do
-    dir <- moduleIfaceDirEff ctx m
-    mi <- readIfaceInEff dir m.cmAddr
-    case mi of
-      Nothing => pure Nothing
-      Just x => withCorePayloadEff ctx m x
-
--- 逐地址读接口，**跳过缺失项**：本包干净模块是纯优化，缺一个模块的接口不应该让整组
--- 干净模块作废（依赖它的模块会被 `moduleDepsOk` 一并拒掉，安全性不变）。
--- 依赖面仍用 all-or-nothing 的 `readIfaceListInEff` 版本：缺依赖必须整包回退。
-export readIfaceListPartialEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (List ModuleIface)
-readIfaceListPartialEff ctx mods =
+-- 逐模块读；缺失项跳过（本包干净模块是纯优化，缺一个不影响其余模块）。
+export readStateListPartialEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (List ModuleState)
+readStateListPartialEff ctx mods =
   case topoLayers modNameOf modImportsOf mods of
-    ErrC _ => readIfaceListPartialSeq ctx mods
+    ErrC _ => readStateListPartialSeq ctx mods
     OkC layers =>
       do
         let ordered = concatMap (map modPair) layers
-        hits <- mapEff (\p => readPlannedIface ctx (secondOf p)) ordered
-        _ <-
-          pure
-            (log! "info" "iface-plan nodes=${strFromInt (length mods)} hits=${strFromInt (countIfaceHits hits)} miss=${strFromInt (length hits - countIfaceHits hits)}")
+        hits <- mapEff (\p => readPlannedState ctx (secondOf p)) ordered
+        let
+          hitsN = countStateHits hits
+          missN = length hits - hitsN
+          _ = log! "info" "iface-plan hits=${strFromInt hitsN} miss=${strFromInt missN}"
         pure (collectPlanned mods hits)
 
-export readIfaceListPartialSeq : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (List ModuleIface)
-readIfaceListPartialSeq ctx [] = pure []
-readIfaceListPartialSeq ctx (m :: rest) =
+-- 先读头判命中，命中后再读载荷；脏模块不付载荷 I/O。
+export readPlannedState : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (String, Maybe ModuleState)
+readPlannedState ctx m =
   do
-    mi <- readIfaceOfModEff ctx m
-    xs <- readIfaceListPartialSeq ctx rest
+    ok <- stateHeaderMatchesEff ctx m
+    if ok then
+      do
+        st <- readStateOfModEff ctx m
+        pure (m.cmName, st)
+    else
+      pure (m.cmName, Nothing)
+
+export readStateListPartialSeq : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (List ModuleState)
+readStateListPartialSeq ctx [] = pure []
+readStateListPartialSeq ctx (m :: rest) =
+  do
+    st <- readStateOfModEff ctx m
+    xs <- readStateListPartialSeq ctx rest
     pure (
-        case mi of
+        case st of
           Nothing => xs
           Just x => x :: xs
       )
@@ -265,38 +189,39 @@ modImportsOf m = m.cmImports
 export modPair : ClosureMod -> (String, ClosureMod)
 modPair m = (m.cmName, m)
 
-export readPlannedIface : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (String, Maybe ModuleIface)
-readPlannedIface ctx m =
-  do
-    mi <- readIfaceOfModEff ctx m
-    pure (m.cmName, mi)
+export countStateHits : List (String, Maybe ModuleState) -> Int
+countStateHits [] = 0
+countStateHits (p :: rest) = countStateHit p + countStateHits rest
 
-export countIfaceHits : List (String, Maybe ModuleIface) -> Int
-countIfaceHits [] = 0
-countIfaceHits (p :: rest) = countIfaceHit p + countIfaceHits rest
+export countStateHit : (String, Maybe ModuleState) -> Int
+countStateHit (_, Just _) = 1
+countStateHit (_, Nothing) = 0
 
-export countIfaceHit : (String, Maybe ModuleIface) -> Int
-countIfaceHit (_, Just _) = 1
-countIfaceHit (_, Nothing) = 0
-
-export collectPlanned : List ClosureMod -> List (String, Maybe ModuleIface) -> List ModuleIface
+export collectPlanned : List ClosureMod -> List (String, Maybe ModuleState) -> List ModuleState
 collectPlanned [] _ = []
 collectPlanned (m :: rest) hits =
   case lookupPlanned m.cmName hits of
-    Just mi => mi :: collectPlanned rest hits
+    Just st => st :: collectPlanned rest hits
     Nothing => collectPlanned rest hits
 
-export lookupPlanned : String -> List (String, Maybe ModuleIface) -> Maybe ModuleIface
+export lookupPlanned : String -> List (String, Maybe ModuleState) -> Maybe ModuleState
 lookupPlanned _ [] = Nothing
-lookupPlanned name ((n, mi) :: rest) = if n == name then mi else lookupPlanned name rest
+lookupPlanned name ((n, st) :: rest) = if n == name then st else lookupPlanned name rest
 
--- 依赖面：all-or-nothing。缺一个依赖接口就必须整包回退全量（不能跳过）。
-export readIfaceListInEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleIface))
-readIfaceListInEff ctx [] = pure (Just [])
-readIfaceListInEff ctx (m :: rest) =
+-- 依赖面：all-or-nothing。先只读头；缺一个 / 不匹配就整批回退，不读任何载荷。
+stateHeadersOkEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r Bool
+stateHeadersOkEff ctx [] = pure True
+stateHeadersOkEff ctx (m :: rest) =
   do
-    mi <- readIfaceOfModEff ctx m
-    case mi of
+    ok <- stateHeaderMatchesEff ctx m
+    if ok then stateHeadersOkEff ctx rest else pure False
+
+readAllStatesEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleState))
+readAllStatesEff ctx [] = pure (Just [])
+readAllStatesEff ctx (m :: rest) =
+  do
+    st <- readStateOfModEff ctx m
+    case st of
       Nothing =>
         do
           let
@@ -308,34 +233,40 @@ readIfaceListInEff ctx (m :: rest) =
       Just x =>
         do
           _ <- obsCountEff "vuna.counter.cache.hit" 1
-          xs <- readIfaceListInEff ctx rest
+          xs <- readAllStatesEff ctx rest
           pure (
               case xs of
                 Nothing => Nothing
                 Just ys => Just (x :: ys)
             )
 
+export readStateListInEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleState))
+readStateListInEff ctx mods =
+  do
+    ok <- stateHeadersOkEff ctx mods
+    if ok then readAllStatesEff ctx mods else pure Nothing
+
 -- ---------------------------------------------------------------
--- 写接口
+-- 写
 -- ---------------------------------------------------------------
--- 按地址写模块接口（同一地址重复写幂等）。
--- 只统计**内容变化**的写入（`storeObjectWriteEff` 在字节相同时返回 0）：收敛后的
--- 第二次 check 应报 `iface-write=0/N`，这是「缓存已稳定」最直接的可观测信号。
-export writeIfaceObjects : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosureMod -> List ModuleIface -> Eff r Int
-writeIfaceObjects ctx _ [] = pure 0
-writeIfaceObjects ctx mods (mi :: rest) =
-  case findClosureMod (miNameOf mi) mods of
-    Nothing => writeIfaceObjects ctx mods rest
+-- | 写一个模块的状态（同一路径重复写幂等；内容不变返回 0）。
+export writeStateOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> ModuleState -> Eff r Int
+writeStateOfModEff ctx m st =
+  do
+    path <- ownModuleStatePathEff ctx m
+    prev <- if length (msDefLocsOf st) > 0 then pure Nothing else readStateOfModEff ctx m
+    let
+      st2 = mergeDefLocsFrom prev st
+    in obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff stateTag (stateCodecOf m.cmAddr) path (encModuleState st2))
+
+-- 按模块名匹配闭包节点后逐模块写；只统计**内容变化**的写入。
+export writeStates : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> List ModuleState -> Eff r Int
+writeStates ctx _ [] = pure 0
+writeStates ctx mods (st :: rest) =
+  case findClosureMod (msNameOf st) mods of
+    Nothing => writeStates ctx mods rest
     Just m =>
       do
-        dir <- ownIfaceDirEff ctx
-        prev <- readIfaceInEff dir m.cmAddr
-        let mi2 = mergeDefLocsFrom prev mi
-        bytes <-
-          obsSpanEff
-            "vuna.cache.write"
-            "vuna.cache"
-            (storeWriteIfChangedEff (storeObjectTag "module-iface") ifaceObjectCodec "${dir}/${m.cmAddr}" (encModuleIface mi2))
-        _ <- writeCoreObjectEff ctx m mi2
-        n <- writeIfaceObjects ctx mods rest
+        bytes <- writeStateOfModEff ctx m st
+        n <- writeStates ctx mods rest
         pure (if bytes > 0 then n + 1 else n)

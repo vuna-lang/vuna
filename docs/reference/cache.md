@@ -1,7 +1,8 @@
 # 输入寻址对象库
 
-本文记录 vuna **唯一对象库的形态**：一切可复用产物都是「按输入摘要寻址的对象」，存在即
-命中。进程内另有 `Driver.Graph` 的查询图，只决定「读什么、按什么层、是否复用」；没有会话
+本文记录 vuna 的缓存形态。取包对象仍是「按输入摘要寻址、存在即命中」；编译产生的模块状态
+改为**固定路径 + 帧头输入摘要**：路径由包身份与模块名决定，帧头 codec 里的输入摘要不匹配
+即 miss。进程内另有 `Driver.Graph` 的查询图，只决定「读什么、按什么层、是否复用」；没有会话
 索引、没有依赖快照比较、没有写锁，节点也不单独落盘（见「查询图的边界」）。
 
 输入寻址对象库只剩取包域：
@@ -10,7 +11,8 @@
 | --- | --- | --- |
 | `pkg` | 取来的包源码（`pkg-source 1`，见 [package-store.md](package-store.md)） | 显式 fetch；`deps clean` / `deps prune` 管理 |
 
-编译产生的模块接口不再进对象库，按包落在 `<pkg>/.vuna/iface/<模块接口地址>`（见下）。
+编译产生的模块状态不再进对象库，按包落在 `<pkg>/.vuna/modules/<pkgKey>/<模块名路径>.state`
+（见下）。
 
 `views/`、`check-outcome`、`tool-context`、`target-out`、`module-header`、`units`、`blobs`、
 `splitptr` 都已删除。默认 `vuna pack` 直接写 `<pkg>/.output`；effect 测试与 REPL 动作在
@@ -25,23 +27,25 @@
   tmp/                              # 取包中转（可删）
 ```
 
-所有地址 = `addrOf [kind, ...输入摘要]`（`Vuna.Compiler.Loader.Addr`，SHA-256）。
+取包对象地址 = `addrOf [kind, ...输入摘要]`（`Vuna.Compiler.Loader.Addr`，SHA-256）。
 
 包目录里还有两类按包存放的状态：
 
 - `<pkg>/.output/`：构建产物（见 [packages.md](packages.md)）；
-- `<pkg>/.vuna/`：包状态。两类按模块寻址的对象：
-  - `iface/<模块接口地址>`：模块接口（codec `module-iface 6`；入口包也写，模块面 =
-    入口闭包）；
-  - `core/<Core 地址>`：模块 Core 对象（codec `vuna-core 1`；载荷 = `CachedProgram` +
-    自带定义位置表）。写侧随接口写回产出，`VUNA_CORE_WRITE=0` 可关闭，
-    `VUNA_CORE_SELFTEST=1` 写前做编码→解码→再编码自证；读侧（依赖 / 干净模块）默认用
-    Core 载荷，缺失或解码失败就回退接口内嵌载荷，`VUNA_CORE_READ=0` 强制回退。
-    `VUNA_CORE_AUDIT=1` 时 Core 载荷与接口载荷逐字节对拍，载荷不一致的那个模块不复用
-    （fail-closed，落回全量重算）；check / split / warning 的可见结果由 `core-read` 与
-    `VUNA_CORE_READ=0` 两种模式的输出对拍保证。
+- `<pkg>/.vuna/`：包状态。模块状态只有一个域：
+  - `modules/<pkgKey>/<模块名路径>.state`：一个模块一个文件（覆盖写），codec 形如
+    `module-state 1@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
+    包环境 / 直接依赖源摘要），与旧的对象地址同一套口径；它现在只放在帧头里，不再当文件名。
+    同一输入重复写是幂等的；输入变化时帧头不匹配 ⇒ 按 miss 重算并覆盖同一路径。
+    文件内部仍是标准 `Store` framing（magic / tag / codec / len / 载荷内容地址），
+    读侧只读一个有界前缀（512 字节）就能拿到头，脏模块不必读载荷。
+    升级前的 `.vuna/iface/` 与 `.vuna/core/` 不再被读取，可一次性删除（或 `rm -rf <pkg>/.vuna` 重建）。
+    模块删除 / 改名会在 `modules/` 下留下孤儿文件；它们不会被读取，可直接删除或整体
+    `rm -rf <pkg>/.vuna/modules`（只影响命中率，删了重算）。
 
-  `VUNA_PKG_STATE=<dir>` 整体重定向（此时所有包共享同一个平铺 CAS；地址含包身份）。
+  `VUNA_PKG_STATE=<dir>` 仍作为测试 / 只读沙箱的状态重定向（所有包写同一个目录，靠
+  `<pkgKey>` 子目录隔离）；**不再把跨 worktree 共享同一状态目录当作设计目标**——
+  固定路径下同名包会互相覆盖，正确性由帧头输入摘要保证，但命中率不保证。
   只读源码树（Nix store / 共享只读快照）拿不到可写目录时显式报错，不回退共享 store。
   该目录已进包内容 / 工具遍历的跳过名单，不进入 `contentHash` 与包摘要。
 
@@ -49,11 +53,11 @@
 
 | 场景 | 判据 | 未命中的代价 |
 | --- | --- | --- |
-| 包级 `check` | 按地址读 `<包状态>/iface/<addr>`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
+| 包级 `check` | 读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头，codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
 | 包级 `build` | 没有产物缓存：每次都精化脏模块 → codegen → 链接 | 冷构建的完整成本 |
 | 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `ocamlopt` |
-| 依赖身份 | 不读缓存：`manifest:<toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算） | —（依赖源码变化即换地址） |
-| 依赖 / 干净模块载荷 | 读 `<包状态>/core/<Core 地址>`；缺失 / 损坏 / 审计不一致 ⇒ 回退接口内嵌载荷 | 回退后按接口载荷复用 |
+| 依赖身份 | 不读缓存：`manifest:<toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算） | —（依赖源码变化即换输入摘要） |
+| 依赖 / 干净模块载荷 | 读同一 `.state` 文件的载荷（帧头已命中才读）；缺失 / 损坏 ⇒ 按 miss 重算 | 重算该模块（依赖面缺件则整包回退） |
 | 依赖模块顺序 | 不读缓存：按（内容键, 模块名）确定性排序 | —（同一输入恒得同一顺序） |
 
 `buildViewKey` / `checkIn` 已随 `views` / `check-outcome` 删除；包的构建输入由
@@ -96,9 +100,9 @@
 
 两类缓存各有明确归属：
 
-- **模块接口 / Core / 包状态**：`<pkg>/.vuna/iface/` 与 `<pkg>/.vuna/core/`
-  （`VUNA_PKG_STATE=<dir>` 整体重定向）。按输入摘要寻址，多 worktree 只有共享同一个
-  `VUNA_PKG_STATE` 时才互相命中。
+- **模块状态 / 包状态**：`<pkg>/.vuna/modules/`
+  （`VUNA_PKG_STATE=<dir>` 整体重定向）。固定路径 + 帧头输入摘要；不再以跨 worktree
+  共享同一状态目录为目标，覆盖只用于测试 / 沙箱隔离。
 - **取包对象**：项目根 `.vuna/packages/`（见 [package-store.md](package-store.md)）。不跨项目
   共享，删掉只是重新取包。
 
@@ -108,7 +112,7 @@
 | --- | --- | --- |
 | seed rotation 两遍 | 各自全新的 `VUNA_PKG_STATE` | 共享缓存会让 runtime 位置表路径归一不同、fixed point 假失败 |
 | growth / bench 探针 | 每档空 `VUNA_PKG_STATE` | 预热状态会把读数磨平 |
-| suite（`vuna-run-tests`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断接口对象；共用会打回所有开发缓存 |
+| suite（`vuna-run-tests`） | `~/.vuna/test-state` | `52_cache_framing` 会故意截断模块状态；共用会打回所有开发缓存 |
 | nix 沙箱（checks / packages） | `$TMPDIR/vuna-state` | 只读源码树不能写包内 `.vuna` |
 
 ## 哈希命名（定稿）
@@ -116,50 +120,49 @@
 | 名称 | 输入面 | 角色 |
 | --- | --- | --- |
 | `contentHash` | 文件 `(相对路径, 字节)` | 完整性、包对象地址、manifest `hash` |
-| `ifaceHash` / `miIfaceHash` / `hashOfIface` | 下游可见语义面（span/path、`opaque`/`abstract` 体排除） | 逻辑指纹：依赖失效 |
+| `ifaceHash` / `msIfaceHash` / `hashOfIface` | 下游可见语义面（span/path、`opaque`/`abstract` 体排除） | 逻辑指纹：依赖失效 |
 | `identityHash` | 包名 + `[export]` + 依赖摘要 + 文件内容摘要 | 分发/pin 身份（manifest `identity` / registry / `vuna deps pin`；不参与缓存失效） |
 
 `implHash` / `pkgImplHash` 已随产物缓存删除。
 
 ## 正确性
 
-- **地址含全部输入**：任何输入变化 ⇒ 新地址 ⇒ 天然 miss。旧对象留着不会被误用。
-  模块接口地址 = 包身份 + 模块名 + 自身源摘要 + 包环境 + **每个直接 import 的源摘要**
-  （`ifaceAddrOf`），所以依赖变了依赖方的地址就变。
-- **同包干净模块复用**（`cache-own-clean`）：接口读得到的模块默认复用；读取按查询图依赖层
-  （`Driver.Graph.planLayers`）推进，缺失的节点只是 `NodeRecompute`，不影响其余节点；接口读不到的先算脏，
-  脏性再沿**重导出链**传播（导出条目的定义处模块是脏模块 ⇒ 本模块也脏，A→B→Z 逐轮）。
-  普通 import 不传播（只影响已缓存的实现体），所以叶子模块改动不会把全体传递依赖拖进重精化。
-  **写侧同样复用**：`writeIfaceShadowWithClean` 拿同一份干净表，只对脏模块重算 `cachedOfProgram`
-  + 7 张表哈希并写回（干净模块的接口已经在它的地址上）。
+- **输入摘要含全部输入**：任何输入变化 ⇒ `cmAddr` 变化 ⇒ 帧头不匹配 ⇒ miss。
+  模块状态输入摘要 = 包身份 + 模块名 + 自身源摘要 + 包环境 + **每个直接 import 的源摘要**
+  （`Compile.stateKeyOf`），所以依赖变了依赖方的摘要就变。
+- **同包干净模块复用**（`cache-own-clean`）：帧头命中、载荷可读的模块默认复用；读取按查询图
+  依赖层（`Driver.Graph.planLayers`）推进，缺失的节点只是 `NodeRecompute`，不影响其余节点；
+  读不到的先算脏，脏性再沿**重导出链**传播（导出条目的定义处模块是脏模块 ⇒ 本模块也脏，
+  A→B→Z 逐轮）。普通 import 不传播（只影响已缓存的实现体），所以叶子模块改动不会把全体
+  传递依赖拖进重精化。写侧只对脏模块重算 `cachedOfProgram` + 7 张表哈希并覆盖同一路径。
   依赖链判据是定点：每轮只收「依赖哈希在依赖表或已收干净表里」的模块；一轮没有进展
-  ⇒ 剩余模块的依赖不在闭包内，**整批判脏**（不会因为「判不出来」而当成可复用接口）。
-- **删除任何对象都只影响命中率**：输入寻址下「缺了就是未命中、重算」。所以 GC 是性能问题，
+  ⇒ 剩余模块的依赖不在闭包内，**整批判脏**（不会因为「判不出来」而当成可复用状态）。
+- **删除任何对象都只影响命中率**：固定路径下「缺了就是未命中、重算」。所以 GC 是性能问题，
   不是正确性问题——这是整套设计的核心性质（包对象族是例外：删了要重新 fetch）。
 - **坏字节进不了解码器**：`Base.Store` 的 framing（magic / tag / codec / 长度 / 内容地址）先校验，
-  不符即 `Nothing`；调用方按 miss 处理。输入寻址的接口对象用 `storeReadAsEff` 比对期望地址。
-- **产物是输入摘要的纯函数**：依赖模块的 `miDefLocs` 并入位置表（§41 回归）；同一输入重复
+  不符即 `Nothing`；调用方按 miss 处理。模块状态的 codec 还带输入摘要，头不匹配同样按 miss。
+- **产物是输入摘要的纯函数**：依赖模块的 `msDefLocs` 并入位置表（§41 回归）；同一输入重复
   build 的 `.output` 由 `build-meta.json` 判新鲜。
-- **模块顺序不落盘**：依赖模块接口的串接顺序由编译器按（内容键, 模块名）确定性排序，
+- **模块顺序不落盘**：依赖模块状态的串接顺序由编译器按（内容键, 模块名）确定性排序，
   与缓存状态无关；同一输入恒得同一顺序。
-- **依赖接口按地址探测**：读依赖接口时逐模块探测 `<包状态>/iface/<addr>`，缺失的
-  内部模块跳过；该包对外承诺的 `[export]` 模块面缺件时，先**递归 check 该依赖**
-  （深度预算 64，依赖图是 DAG），重探仍缺才整包回退全量（`iface-reject=dep-iface-missing`）。
-  没有单独的覆盖集对象。
+- **依赖模块状态按固定路径探测**：读依赖时逐模块读
+  `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头，不匹配的内部模块跳过；该包对外承诺的
+  `[export]` 模块面缺件时，先**递归 check 该依赖**（深度预算 64，依赖图是 DAG），
+  重探仍缺才整包回退全量（`iface-reject=dep-iface-missing`）。没有单独的覆盖集对象。
 - **依赖身份由源码 + manifest 现场算**：`manifest:<toml 摘要>:<根源闭包摘要>`，不读身份快照。
-  依赖源码（含注释）变化 ⇒ 依赖方地址变化 ⇒ 一次未命中；换根目录 / 换缓存状态不影响结果。
+  依赖源码（含注释）变化 ⇒ 依赖方输入摘要变化 ⇒ 一次未命中；换根目录 / 换缓存状态不影响结果。
 
 ## 查询图的边界
 
 `Driver.Graph` 只拥有**调度形状**，不拥有执行：
 
-- 节点 key = 输入地址；kind = 源摘要 / 模块接口 / pass；边 = 直接依赖。`planLayers`
-  按依赖层给出 `NodeHit` / `NodeRecompute`，`isHit` 由调用方提供，图本身不做 I/O。
-- 生产路径只接了**模块接口**节点：读接口按层推进，缺失节点是 `NodeRecompute`，不影响
+- 节点 key = 输入摘要（`cmAddr`）；kind = 源摘要 / 模块状态 / pass；边 = 直接依赖。
+  `planLayers` 按依赖层给出 `NodeHit` / `NodeRecompute`，`isHit` 由调用方提供，图本身不做 I/O。
+- 生产路径只接了**模块状态**节点：读状态按层推进，缺失节点是 `NodeRecompute`，不影响
   其余节点。源摘要与 pass 节点只有形状（`sourceNodesOf` / `passNodesOf`），服务计划、
   观测与测试，**不落盘、不被执行**；IR pass 链仍由 `Ir.Passes.passSpan` 直接跑。
-- 节点级持久化只有接口对象（`<pkg>/.vuna/iface/<addr>`）；没有统一会话索引，也不做
-  pass 结果快照。跨进程只共享包状态目录（同一 `VUNA_PKG_STATE` 时），不共享调度状态。
+- 节点级持久化只有模块状态（`<pkg>/.vuna/modules/<pkgKey>/<模块>.state`）；没有统一会话
+  索引，也不做 pass 结果快照。跨进程不共享调度状态；`VUNA_PKG_STATE` 只用于测试 / 沙箱隔离。
 - 闭包枚举只有 `Loader/Closure` 一处；文件枚举（`Packages.Source.packageFilesEff`）与
   loader 展开（`Flatten.loadAll`）是它的输入，不另起一套闭包扫描。
 - 干净判定只有 `Driver.Compile.cleanSelfOk` + `cleanFixpoint` 一套；LSP 复用同一

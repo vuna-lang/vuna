@@ -21,8 +21,8 @@ out-contains: deps prune: removed 1
 run: sh -c 'test ! -f "$TMPDIR/g70/app/.vuna/packages/objects/pkg/deadbeef"; n=$(find "$TMPDIR/g70/app/.vuna/packages/objects/pkg" -type f | wc -l | tr -d " "); [ "$n" = "1" ]'
 exit: 0
 
-# 70c) prune 不动包状态（`.vuna/iface`），git 依赖仍能从物化视图加载。
-run: sh -c '"$VUNA" check "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/iface" -type f | head -1)"; "$VUNA" deps prune "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/iface" -type f | head -1)"; "$VUNA" check "$TMPDIR/g70/app"'
+# 70c) prune 不动包状态（`.vuna/modules`），git 依赖仍能从物化视图加载。
+run: sh -c '"$VUNA" check "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/modules" -type f | head -1)"; "$VUNA" deps prune "$TMPDIR/g70/app" >/dev/null 2>&1; test -n "$(find "$TMPDIR/g70/app/.vuna/modules" -type f | head -1)"; "$VUNA" check "$TMPDIR/g70/app"'
 exit: 0
 
 # 70d) 整族清理（`deps clean`）；清理后 check 回到 PKG_NotMaterialized。
