@@ -66,9 +66,11 @@ nix run .#ci -- pr
 nix/tools/pr.sh open --body-file <file> [--issue N | --no-issue]
 ```
 
-`open` 会校验副 worktree / 线性历史 / WIP，然后 push、建 PR、arm auto-merge，并默认守候到
-合并或需要人工处理的状态；交互时加 `--no-wait`。单独守候已有 PR 用
-`nix/tools/pr.sh wait [<pr|branch>]`，不要手写 `sleep` 循环。
+`open` 会校验副 worktree / 线性历史 / WIP，然后在 push 前检查 `.#prewarm` 是否已在 Cachix
+`vuna-lang`：缺则本地 `nix build` + `cachix push`，已在则跳过（~1s）。这一步让 PR 的
+`build` job 直接从缓存取，省掉冷构建；没有 `cachix` 或写 token 时自动跳过，`--no-warm-cache`
+可关闭。之后 push、建 PR、arm auto-merge，并默认守候到合并或需要人工处理的状态；交互时加
+`--no-wait`。单独守候已有 PR 用 `nix/tools/pr.sh wait [<pr|branch>]`，不要手写 `sleep` 循环。
 
 描述按 [`.github/pull_request_template.md`](.github/pull_request_template.md) 填写，必须写清
 `Closes #N` / `Refs #N`、「跑过什么 / 没跑什么」、seed 与后端影响。

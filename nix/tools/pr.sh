@@ -3,10 +3,11 @@
 #
 # 用法:
 #   nix/tools/pr.sh open [选项]
+#   nix/tools/pr.sh warm [--check]
 #   nix/tools/pr.sh wait [<pr|branch>] [timeout] [interval]
 #   nix/tools/pr.sh status [branch]
 #
-# open 依次做：前置校验 -> push -> gh pr create -> arm auto-merge -> 守候。
+# open 依次做：前置校验 -> 预热 Cachix（缺则补） -> push -> gh pr create -> arm -> 守候。
 # 守候默认阻塞到合并或需要人工处理的状态；交互时用 --no-wait。
 # wait / status 直接转给 merge-queue.sh：队列状态与退出码只有那一个实现。
 #
@@ -31,10 +32,13 @@ usage: pr.sh <command> [args]
   open [--title T] [--body-file F | --body TEXT]
        [--issue N | --no-issue] [--draft]
        [--no-wait] [--wait-timeout S] [--allow-main-red]
-       [--dry-run] [--json] [--no-fetch]
-                             校验 -> push -> 建 PR -> arm -> 守候（默认阻塞）
+       [--dry-run] [--json] [--no-fetch] [--no-warm-cache]
+                             校验 -> 预热 Cachix -> push -> 建 PR -> arm -> 守候（默认阻塞）
                              --dry-run 不触网，只打印计划
                              --json 与 --no-wait 一起用，输出单行结果
+                             --no-warm-cache 跳过 .#prewarm 预热
+  warm [--check]             预热 Cachix：.#prewarm 已在远程缓存则跳过，缺则 build + push
+                             --check 只报告，不构建也不推
   wait [<pr|branch>] [timeout] [interval]
                              守候到合并或无法推进的状态；默认当前分支
   status [branch]            队列位置 / 状态 / ETA
@@ -54,11 +58,72 @@ require_number() {
   esac
 }
 
+# ---------- 预热 Cachix ----------
+#
+# 只推 `.#prewarm`：聚合路径在远程缓存就说明整批成员都在（Cachix 存闭包），所以一次
+# path-info 就够。预热是优化：没有 cachix / token / 网络时只警告，不让开 PR 失败。
+warm_cache() {
+  local check_only="${1:-false}"
+  git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "pr.sh: 不在 git 仓库里，跳过预热" >&2; return 0; }
+  cd "$(git rev-parse --show-toplevel)"
+
+  if [ -n "$(git status --porcelain)" ]; then
+    echo "pr.sh: 工作区不干净，跳过预热（脏树的 store path 与提交不一致）" >&2
+    return 0
+  fi
+  command -v nix >/dev/null 2>&1 || { echo "pr.sh: 未找到 nix，跳过预热" >&2; return 0; }
+  command -v cachix >/dev/null 2>&1 || { echo "pr.sh: 未安装 cachix，跳过预热" >&2; return 0; }
+
+  local store="https://vuna-lang.cachix.org"
+  local path
+  if ! path=$(nix eval --raw .#prewarm 2>/dev/null); then
+    echo "pr.sh: 无法求值 .#prewarm，跳过预热" >&2
+    return 0
+  fi
+
+  if nix path-info --store "$store" "$path" >/dev/null 2>&1; then
+    echo "=== warm-cache path=$path cached"
+    return 0
+  fi
+
+  if [ "$check_only" = true ]; then
+    echo "=== warm-cache path=$path missing"
+    return 0
+  fi
+
+  local t0 t1
+  t0=$(date +%s%3N)
+  if ! nix build --max-jobs 4 --cores 1 --no-link .#prewarm >/dev/null 2>&1; then
+    echo "pr.sh: 构建 .#prewarm 失败，跳过预热" >&2
+    return 0
+  fi
+  if ! cachix push vuna-lang "$path" >/dev/null 2>&1; then
+    echo "pr.sh: cachix push 失败（token 或网络），跳过预热" >&2
+    return 0
+  fi
+  t1=$(date +%s%3N)
+  echo "=== warm-cache path=$path pushed ms=$((t1 - t0))"
+  return 0
+}
+
+cmd_warm() {
+  local check_only=false
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --check) check_only=true; shift ;;
+      -h | --help) usage; exit 0 ;;
+      *) die 2 "warm: 未知参数 $1" ;;
+    esac
+  done
+  warm_cache "$check_only"
+}
+
 cmd="${1:-}"
 [ -n "$cmd" ] || { usage >&2; exit 2; }
 shift
 
 case "$cmd" in
+  warm) cmd_warm "$@"; exit 0 ;;
   wait) exec "$merge_queue" wait "$@" ;;
   status) exec "$merge_queue" status "$@" ;;
   -h | --help | help) usage; exit 0 ;;
@@ -82,6 +147,7 @@ allow_main_red=false
 dry_run=false
 json=false
 do_fetch=true
+warm_cache_on=true
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -97,6 +163,7 @@ while [ $# -gt 0 ]; do
     --dry-run) dry_run=true; shift ;;
     --json) json=true; shift ;;
     --no-fetch) do_fetch=false; shift ;;
+    --no-warm-cache) warm_cache_on=false; shift ;;
     -h | --help) usage; exit 0 ;;
     *) die 2 "未知参数: $1" ;;
   esac
@@ -232,6 +299,7 @@ if [ "$dry_run" = true ]; then
   echo "  title: $title"
   echo "  body: $body_path"
   echo "  labels: $([ "$no_issue" = true ] && echo no-issue || echo '由 pr-triage 自动维护')"
+  echo "  warm: $([ "$warm_cache_on" = true ] && echo '检查 .#prewarm，缺则 nix build + cachix push' || echo '跳过（--no-warm-cache）')"
   echo "  push: git push -u origin HEAD"
   echo "  create: gh pr create --base main --head $branch --title '<title>' --body-file <body>$([ "$draft" = true ] && echo ' --draft')"
   echo "  arm: 非 draft 时 nix/tools/merge-queue.sh arm <pr>"
@@ -239,7 +307,12 @@ if [ "$dry_run" = true ]; then
   exit 0
 fi
 
-# ---------- push / create / arm ----------
+# ---------- 预热 / push / create / arm ----------
+
+# 放在 push 之前：更新 PR 时 push 会立刻触发 CI，推完再预热就晚了。
+if [ "$warm_cache_on" = true ]; then
+  warm_cache false
+fi
 
 git push -u origin HEAD || die 14 "git push 失败：先处理分支状态（脚本不 force push）"
 

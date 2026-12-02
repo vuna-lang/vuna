@@ -47,6 +47,9 @@ nix/tools/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no-issu
   `github-pr-create` 生成。
 - `open` 校验副 worktree / 线性历史 / WIP 后执行 push、`gh pr create`、arm auto-merge；
   **默认守候到终态**（退出码见 §5）。交互时 `--no-wait`，只要结果用 `--no-wait --json`。
+- push 前会预热 Cachix：`.#prewarm` 已在 `vuna-lang` 就跳过（`=== warm-cache … cached`），
+  缺则本地 `nix build` + `cachix push`，让 PR 的 `build` job 直接取缓存。没有 `cachix` /
+  写 token 时自动跳过，`--no-warm-cache` 可关闭。
 - 描述必须包含 `.github/pull_request_template.md` 的「跑过 / 没跑」、seed 与后端影响；
   有关联 issue 时写 `Closes #N` 或 `Refs #N`，PR-only 改动加 `no-issue` 标签。
 - 需要草稿时加 `--draft`；draft 不 arm 也不守候，ready 后用 `nix/tools/pr.sh wait <branch>`。
@@ -86,10 +89,12 @@ nix/tools/merge-queue.sh status              # 队列位置 / 状态 / ETA
 git commit -am "fix(scope): ..."
 git fetch origin
 git rebase -i origin/main
+nix/tools/pr.sh warm          # 可选：先补 Cachix（docs/CI 改动通常是 cached，~1s）
 git push --force-with-lease
 ```
 
-force push 只对特性分支使用；`main` 受保护，永远不要对它 force push。
+force push 只对特性分支使用；`main` 受保护，永远不要对它 force push。更新 PR 不走
+`pr.sh open`，所以预热要单独跑；不跑也只是让 CI 的 `build` job 冷构建一次。
 
 - **冲突归属**：解冲突是创建该 PR 的 worker 的事——在它的 worktree 里 `git rebase origin/main`、
   按语义保留双方改动、跑 `fmt` + `check .` + 该 area 的 suite、commit；`push --force-with-lease`
