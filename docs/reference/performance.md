@@ -416,25 +416,27 @@ defs / globals / sols 三张索引表。要继续压，先看 bodies（逐定义
 
 ### 6.1 前端（lex / 语法分析）的占比与增长率
 
-`VUNA_OBS=1` 的三个 span 把前端拆开（`observability.md` §3.3）：`vuna.parse.lex` 是一次
-全文词法（每次 check 都跑）、`vuna.parse.syntax` 是 token 流 → AST、`vuna.parse.cst`
-是无损 CST 组装（工具侧）。
+`VUNA_OBS=1` 的 span 把前端拆开（`observability.md` §3.3）：`vuna.parse.lex` 是一次
+全文词法、`vuna.parse.syntax` 是 token 流 → AST、`vuna.parse.cst` 是无损 CST 组装（工具侧）；
+闭包扫描的 header-only 解析单独记 `vuna.parse.header`（lex 到模块头 + import 区结束，
+预算不够才翻倍续读）。
 
-冷 store、`vuna-dev obs summarize` 单次采样（`check packages/base` 总量小、噪声占比更高）：
+冷 store、`vuna-dev obs summarize` 单次采样（同一次采样内的耗时只用于比比例；
+绝对读数受机器负载影响）：
 
-| 目标 | `vuna.parse.lex` | `vuna.parse.syntax` | 参考：冷墙钟 |
+| 目标 | `vuna.parse.lex` | `vuna.parse.syntax` | `vuna.parse.header` |
 | --- | --- | --- | --- |
-| `check packages/base` | 142 次 / ~18 ms | 142 次 / ~9 ms | ~0.42 s |
-| `check packages/compiler` | 335 次 / ~212 ms | 335 次 / ~105 ms | ~5.3 s（无 obs 口径；obs 口径 elab ~2.1 s） |
+| `check packages/base` | 84 次 / ~25 ms | 84 次 / ~28 ms | 84 次 / ~8 ms |
+| `check packages/compiler` | 301 次 / ~0.54 s | 301 次 / ~0.86 s | 217 次 / ~25 ms |
 
 三条结论：
 
 * lex : syntax ≈ 2:1，词法仍是前端里更贵的那一半（`src` 扫描 + token 构造）；
-* `syntax` 次数 ≈ 模块数的 **2 倍**（base 142 / 71、compiler 335 / 181）：加载一次 +
-  `ifaceModsEff` 的 header 解析一次。闭包扫描原先在「摘要判定」「写 iface 影子」
-  「干净模块判定」各跑一遍，已全部合并到检查入口的那一次；
-* 前端整体约占冷 `check` 的 **6%**（0.32 s / 5.3 s）：减少**次数**（债 gh#87 剩余的那一次
-  复用）比加快单次解析收益更直接。
+* `lex` / `syntax` 次数 = 模块数：加载路径每个模块只解析一次；闭包扫描（`ifaceModsEff`
+  的依赖边）走 `parseHeaderSource`，只读模块头 + import 区，单独计 `vuna.parse.header`，
+  不再为整文件做语法分析（gh#87 已收口）。compiler 的 217 是本包被扫描的模块数，
+  301 是加载闭包（含依赖）；
+* 前端整体约占冷 `check` 的 **6%**：减少**次数**已经到 1×，继续压只能改单次词法/语法成本。
 
 增长率门槛 `checks.vuna-frontend-growth`（合成 N 个同形定义；`fmt --check` 相邻档 ≤2.5×，
 trace span 看 2000→8000 的 4x 窗口 ≤8×；本机）：

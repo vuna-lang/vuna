@@ -49,10 +49,11 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    「排序规范化」已改为混合归并（O(d log d)），单模块数千项时不再二次退化
    （[performance.md](performance.md) §5.2 的 8000 档 3116 → 1067 ms）。
 2. **load/parse 前缀 ~4.0 s（冷 store，含 iface 摘要读取）**：`check packages/compiler` 的闭包要
-   解析 181 个模块；冷 TMPDIR 还含 lex 载荷写。前端本身（lex + 语法分析）在 `VUNA_OBS=1`
-   下可单独归因：冷 `check packages/compiler` = `vuna.parse.lex` 335 次 / **212 ms** +
-   `vuna.parse.syntax` 335 次 / **105 ms**（≈0.32 s，见 [performance.md](performance.md) §6.1）。剩下的前缀耗时在 iface
-   摘要、地址计算与 flatten，不在词法/语法。
+   加载 301 个模块（base + compiler）；冷 TMPDIR 还含 lex 载荷写。前端本身（lex + 语法分析）
+   在 `VUNA_OBS=1` 下可单独归因：冷 `check packages/compiler` = `vuna.parse.lex` 301 次 /
+   ~**0.54 s** + `vuna.parse.syntax` 301 次 / ~**0.86 s**；闭包扫描的 217 个模块只走
+   `vuna.parse.header`（~**25 ms**，见 [performance.md](performance.md) §6.1）。剩下的前缀耗时
+   在 iface 摘要、地址计算与 flatten，不在词法/语法。
 3. **冷 build 的 elab bodies**：`pack --package vuna .` 的 6159 def 约 3.1 s
    （`VUNA_LOG=debug` 口径），集中在 `conv`/`force`/`infer` 的项重算与分配
    （`Term/Impl`、`Core/Eval|Conv`）。每 def 的定义值记忆化已否决（安全前置检查比命中收益
@@ -114,9 +115,9 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    依赖接口 / 输入摘要一次算好，由 `compileToDirGiven` 复用；`check` 路径本来就只扫一遍。
    冷读数见 [performance.md](performance.md) §1。
 
-   闭包扫描对每个模块 `lex + parse` 一遍拿 import 边算接口地址（整包 183 个模块约
-   125 ms）。头是源字节的纯函数，但单独建对象只省下这 ~90 ms，低于 store 的准入
-   判据，所以不为模块头设对象域。
+   闭包扫描只解析模块头 + import 区：`parseHeaderSource` 把词法停在预算边界（4096 字节起，
+   不够翻倍），不再为每个模块整文件 `lex + parse` 拿 import 边（gh#87）。头是源字节的纯函数，
+   但单独建对象只省下这 ~90 ms，低于 store 的准入判据，所以不为模块头设对象域。
 
    **`sort_lib` 的 3.9× 不是排序算法**：`Base.Data.Sort.sortBy` 的 20k 排序在同进程
    循环里约 3.9 ms（与手写 OCaml 同量级），bench 的 wall 里主要是分配与 minor heap
