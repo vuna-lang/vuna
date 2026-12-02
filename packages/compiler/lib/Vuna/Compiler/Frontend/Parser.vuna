@@ -225,7 +225,7 @@ semHandleRet _ = Nothing
 semHandleOp : HandleOp -> Maybe CstSem
 semHandleOp op = Just (SemAlt (handleAlt op))
 
--- | 模块头 + import 区（不含声明区）：闭包扫描只要依赖边，不需要为整文件做语法分析。
+-- | 只解析模块头与 import 区（不含声明区）：闭包扫描只要依赖边，不需要为整文件做语法分析。
 export record SourceHeader(..) where
   shModDecl : Maybe ModDecl
   shImports : List Import
@@ -235,11 +235,60 @@ export record SourceHeader(..) where
 -- 与 `parseSourceFile` 共用 `parseModDecl` / `parseImports`，区别只是不进入声明区。
 export parseHeaderTokens : String -> String -> List PTok -> Check SourceHeader
 parseHeaderTokens file source toks =
+  case parseHeaderRun file source toks of
+    ErrC e => ErrC e
+    OkC p => OkC (firstOf p)
+
+-- | 同 `parseHeaderTokens`，但把 parse 终态一起交回：调用方据此判断预算是否
+-- 停在「还没法判定 import 区结束」的位置。
+parseHeaderRun : String -> String -> List PTok -> Check (SourceHeader, PState)
+parseHeaderRun file source toks =
   let
     st0 = mkState file source toks PmStrict EvNone
   in Vuna.Compiler.Base.Common.step
     (parseModDecl st0)
-    (\hdr, st1 => Vuna.Compiler.Base.Common.step (parseImports (stateFuel st1) st1) (\imp, _st2 => OkC (SourceHeader hdr (firstOf imp) (secondOf imp))))
+    (\hdr, st1 => Vuna.Compiler.Base.Common.step (parseImports (stateFuel st1) st1) (\imp, st2 => OkC (SourceHeader hdr (firstOf imp) (secondOf imp), st2)))
+
+-- | header 解析的初始字节预算：模块头 + import 区通常远小于这个值，一次词法即可收工。
+headerBudget : Int
+headerBudget = 4096
+
+-- | header-only 解析：词法只走到预算处（token 边界），预算不够就翻倍重试。
+export parseHeaderSource : String -> String -> Check SourceHeader
+parseHeaderSource = parseHeaderSourceWith headerBudget
+
+-- | 带初始预算的 header-only 解析（测试用它扫遍所有切断位置）。
+-- `more == True` 表示源码还没 lex 完，且当前 token 余量不足以判定 import 区是否结束。
+export parseHeaderSourceWith : Int -> String -> String -> Check SourceHeader
+parseHeaderSourceWith budget0 file source =
+  headerAttempts (if budget0 <= 0 then 1 else budget0) 64 file source
+
+-- 第三参 `remaining` 是预算翻倍的次数上限（63-bit 长度最多 62 次）：终止性走
+-- 严格递减的计数，不依赖 `budget * 2` 的算术推理。
+headerAttempts : Int -> Int -> String -> String -> Check SourceHeader
+headerAttempts budget remaining file source =
+  case headerAttempt budget file source of
+    (res, more) =>
+      if more && budget < strLength source && remaining > 0 then
+        headerAttempts (budget * 2) (remaining - 1) file source
+      else
+        res
+
+-- | 一次预算内的尝试：第二项为「需要更大预算」。词法错误是真实的，
+-- 不再扩大（否则坏源码会把整份文件重复 lex 多遍才报同一个错）。
+headerAttempt : Int -> String -> String -> (Check SourceHeader, Bool)
+headerAttempt budget file source =
+  case lexCharsUpTo budget (sourceFuel source) (Chars source 0 1 1) of
+    ErrC e => (ErrC e, False)
+    OkC (toks, more) =>
+      case parseHeaderRun file source toks of
+        ErrC e => (ErrC e, more)
+        -- `toksLeft < 2` 时只剩当前 token、看不到它的后继：`export import` /
+        -- `export module` 需要多一个 token 才能判定，交给更大预算。
+        OkC p =>
+          let
+            st = secondOf p
+          in if more && st.toksLeft < 2 then (OkC (firstOf p), True) else (OkC (firstOf p), False)
 
 -- 把逐定义导出/重导出/归约修饰符挂到模块头上；入口文件没有模块头（这些信息也无下游）。
 -- 可选模块头：`module M (导出项, ...) where`；列表省略 = 导出全部。
