@@ -178,6 +178,7 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 1. **全覆盖**：契约里每个符号都要有该目标的实现。OCaml 侧 `ocamlRtText` 按
    `IrRtContractSym` 穷尽匹配（漏一条编译失败），wasm 的 `rtImplOf` / native 的
    `nativeRtTarget` 同样按 `IrRtSym` 穷尽（不支持写显式 `RtUnsupported` / `Nothing`）。
+   目标是否接受某符号由 `Ir.Runtime.irRtSupports` 查询（闭合支持类，见 `RuntimeSym.rtTargetSupportOf`）。
 2. **桥接**：`irRtBridgesList` 为真的符号，其模板里的 `dtp_*` helper 要按 List 族归属单元
    限定并把该单元记成直接依赖（机制在 `Vuna.Target.Ocaml.Term.genBridgeRef`）。非 OCaml 后端要在
    自己的对象表示上重建这套 helper（native 侧的设计约束见
@@ -190,6 +191,8 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 
 - `Ir.Validate.validateUnit` / `validateProgram`：符号的闭合性由 `IrRtSym` 类型保证；`IrRtApp` 的
   实参个数必须等于 `irInlineArity`（违反即 `IC_InvariantViolated`）。
+- `Ir.Validate.validateTarget`：入口 / 可达定义引用的符号必须被目标接受；否则报
+  `CG_RuntimeSymbolUnsupported`（用户面错误；不可达定义不检查）。
 - `Lowering.Program.checkRuntimeContract`（挂在 `checkProgramOf`）：`Base.Intrinsics` ↔ 契约名字集
   相等 + 后端表对契约双向全覆盖。三处任一漂移都是内部错，不新增用户诊断码。
 - `checks.ir-boundary`：方向由包依赖（`vuna-ir` 只依赖 base / compiler-base）保证；脚本只留形状断言——规则 6（`IrRuntime` / `IrBridge`

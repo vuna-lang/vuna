@@ -10,7 +10,6 @@
 -- 缺口语义与理由见 docs/reference/wasm.md §8。
 import Base
 import Base.Data.List as List
-import Base.Data.String as String
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Exit
@@ -35,11 +34,11 @@ problems =
     (concatMap arityProblems irRtAllSyms)
     (append (concatMap capabilityProblems irRtAllSyms) permanentProblems)
 
--- 契约的支持类必须与实现表一致：支持 ⇒ 不能是 `RtUnsupported` 或 trap 叶子；
--- 不支持 ⇒ 必须显式 `RtUnsupported`，或落到 `rt_hostTrapN` 这类运行期拒绝。
+-- 契约的支持类必须与实现表一致：支持 ⇒ 后端有实现（`rt_hostTrapN` 也算，
+-- 它是运行期降级）；不支持 ⇒ 必须是 `RtUnsupported`。
 capabilityProblems : IrRtSym -> List String
 capabilityProblems sym =
-  if not (irRtIsContractSym sym) then
+  if not (irRtIsContractSym sym) || irRtIsPreCpsSym sym then
     []
   else
     let
@@ -49,8 +48,8 @@ capabilityProblems sym =
         case rtImplOf sym of
           RtUnsupported => "unsupported"
           RtValue _ => "value"
-          RtFunc _ label => if String.contains "hostTrap" label then "trap" else "func"
-    in if supported && (shape == "unsupported" || shape == "trap") then ["capability " ++ name ++ ": contract says wasm supports it, table is " ++ shape] else if not supported && shape /= "unsupported" && shape /= "trap" then ["capability " ++ name ++ ": contract says wasm rejects it, table implements it"] else []
+          RtFunc _ _ => "func"
+    in if supported && shape == "unsupported" then ["capability " ++ name ++ ": contract says wasm supports it, table is unsupported"] else if not supported && shape /= "unsupported" then ["capability " ++ name ++ ": contract says wasm rejects it, table implements it"] else []
 
 -- 契约 arity > 0 时，后端表必须给出同一个 arity。
 arityProblems : IrRtSym -> List String
