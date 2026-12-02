@@ -79,6 +79,7 @@ let
             "deep"
             "gate"
             "slices"
+            "smoke"
             "suite"
             "backends"
             "native"

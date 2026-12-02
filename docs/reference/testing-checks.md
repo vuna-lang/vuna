@@ -6,18 +6,19 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 ## Nix checks 清单
 
-`nix flake check` 实测 **45 项**（不含 `gate-shard-*` / `e2e-shard-*`）：2 个构建产物
-（`vuna-compiler-ocaml` / `vuna-seed`，同时暴露为 checks）+ 43 个 check 语义项（`context-budget`、
+`nix flake check` 实测 **51 项**（不含 `gate-shard-*` / `e2e-shard-*`）：2 个构建产物
+（`vuna-compiler-ocaml` / `vuna-seed`，同时暴露为 checks）+ 49 个 check 语义项（`context-budget`、
 `seed-selfhost`、`vscode-ext`、`vuna-checks-inventory`、`vuna-compiler-growth`、
 `vuna-compiler-growth-ctor`、`vuna-compiler-growth-incremental`、`vuna-container-growth`、
 `vuna-diag`、`vuna-effect-machine-growth`、`vuna-fmt`、`vuna-frontend-growth`、`vuna-iface-selftest`、
-`vuna-lint`、`vuna-lint-catch-all`、`vuna-metrics`、`vuna-native-artifact`、`vuna-native-codegen-budget`、
+`vuna-lint`、`vuna-metrics`、`vuna-native-artifact`、`vuna-native-codegen-budget`、
 `vuna-native-codegen-growth`、`vuna-native-conformance-pr`、`vuna-native-ir-stability`、`vuna-native-surface`、
 `vuna-nix-fmt`、`vuna-obs-dwarf`、`vuna-obs-overhead`、
 `vuna-obs-schema`、`vuna-resolve-chain-growth`、`vuna-single-pass`、`vuna-static`、
 `vuna-tests-base`、`vuna-tests-core`、`vuna-tests-e2e`、`vuna-tests-frontend`、
 `vuna-tests-gate`、`vuna-tests-ir`、`vuna-tests-native`、`vuna-tests-ocaml`、
 `vuna-tests-runtime`、`vuna-tests-toolchain`、`vuna-tests-units`、`vuna-tests-wasm`、
+`vuna-tests-smoke-{frontend,core,ir,ocaml,base,runtime,toolchain}`、
 `vuna-typecheck`、`vuna-wasm-browser`、
 `vuna-typecheck`；主体是 `nix/checks/<name>.sh`，共享实现与并入门禁的实现放在
 `nix/checks/lib/`）。
@@ -29,9 +30,10 @@ native 自举 conformance、Nix 命令与本地开发、手动性能基准，以
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
-| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-lint-catch-all` / `vuna-typecheck` | main push、所有 PR（`pr / run`） |
+| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` | main push、所有 PR（`pr / run`） |
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units` | 本地全量 / 未分片的单 derivation |
 | `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选，作为独立 matrix job；本地 `nix run .#ci -- slices` |
+| `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR 计划器按 area 选，与切片并行；本地 `nix run .#ci -- smoke` |
 | `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | 定时、手动、`deep` 标签 |
 | `suite` | `vuna-tests-gate` + `vuna-tests-units` + `vuna-tests-e2e`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
 | `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / 定时 / 手动，以及 PR 计划里含完整 gate 时（matrix 并行） |
@@ -85,6 +87,12 @@ native 窄档由 `plan-matrix` 放进 PR 的 matrix 并行，不和 growth / 静
 | `vuna-tests-base` | `base` | fast+integration | ocaml | `packages/base` |
 | `vuna-tests-toolchain` | `toolchain` | fast+integration | ocaml | `packages/plugin-kit` |
 
+每个切片还有一条独立的 `vuna-tests-smoke-<切片>`：按 `nix/checks/data/smoke-cases.tsv`
+（`area<TAB>case-id`）挑 10–15 个 e2e case，限时 60s/案，PR 命中 area 时与切片并行跑。
+账本行数就是 `VUNA_TEST_MIN_CASES` 下限，case 改名 / 删除会直接失败；完整 e2e 仍在
+nightly 的 `suite` 组。本机实测（冷 store，4 核）各 smoke 的 warmup+case 墙钟：frontend
+40s、core 25s、ir 28s、ocaml 28s、base 35s、runtime 24s、toolchain 41s。
+
 选择是**风险定向**的：它回答「这类改动最可能被哪些用例抓到」，不是严格依赖图（严格依赖会
 让前端改动命中所有夹具）。完整覆盖由 nightly 的 `suite` 组（gate + e2e）兜底；切片保留
 `minCases` 下限，过滤后 case 数骤降直接失败。`codegen-wasm` / `codegen-native` 不进 PR
@@ -131,11 +139,12 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / **suite 清单**）——
   `test/suite.toml` 的 driver 清单必须覆盖所有 `packages/*/test/suite.toml`，且每个 suite
   带 `owner` 与正的 `min_cases`。
-- `vuna-lint-catch-all`：`closed-adt-catch-all` 的收口守卫（gh#305）。该规则已在
-  `recommended` 里，`vuna-lint` 那一遍本来就会跑；这条 check 用
-  `--select closed-adt-catch-all --max-warnings 0` 再单独钉一遍，把「它确实在 recommended
-  里、且 workspace 没有被兜底吞掉的构造子」固定住。有意保留的兜底写行级抑制
-  （`-- vuna-lint: disable-next-line closed-adt-catch-all` + 一句理由），没有 allowlist 文件。
+- `vuna-lint` 的第二遍（原 `vuna-lint-catch-all`，已合并进 `vuna-lint.sh`）：
+  `closed-adt-catch-all` 的收口守卫（gh#305）。该规则已在 `recommended` 里，第一遍本来
+  就会跑；第二遍用 `--select closed-adt-catch-all --max-warnings 0` 钉住「它确实在
+  recommended 里、且 workspace 没有被兜底吞掉的构造子」，同时省掉一个重复 job。有意保留
+  的兜底写行级抑制（`-- vuna-lint: disable-next-line closed-adt-catch-all` + 一句理由），
+  没有 allowlist 文件。
 - `vuna-wasm-browser`：产物在**默认 wasm 特性**下必须 validate 通过——纯程序、内建宿主效应、
   宿主效应 + 用户 handler 三种形态都走显式效应机器，不含 `cont` / `$eff`，**都不需要 stack
   switching**（门禁按 `--features=-stack-switching` validate 三份产物）。Chromium 实跑那一档

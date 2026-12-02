@@ -315,8 +315,8 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   集合能同时匹配两个族**（跨文件后可能出现同名族，名字无从区分归属，宁可漏报也不误报——
   `List` / `Maybe` / `Bool` 这类标准库族因为名字不唯一或没被 import，通常落在这一条）。
 - **为什么有用**：封闭 ADT 的遍历定义一旦用 `_` 兜底，新增构造子会静默降级；这条规则把
-  「漏写构造子」变成可见 finding。**在 `recommended` 里**（gh#305 收口），`vuna-lint` 与
-  `nix/checks/lint-catch-all.sh` 都覆盖它。
+  「漏写构造子」变成可见 finding。**在 `recommended` 里**（gh#305 收口），`vuna-lint` 的第一遍与
+  `--select closed-adt-catch-all` 第二遍都覆盖它。
 - **有意保留的兜底写行级抑制**：确实是「开放分类法」的站点（如 native 后端的 `Instr` 派发，
   62 个构造子，兜底语义是「这条指令不参与本 pass 就透传」）用
   `-- vuna-lint: disable-next-line closed-adt-catch-all` 加一句「为什么这里可以兜底」压住，
