@@ -63,7 +63,7 @@ results =
     Pair "property-deterministic" (
         let
           gen = Gen (\seed, size => seed + size)
-          p = Property "sum" gen 1 2
+          p = withSize 2 (withSeed 1 (mkProperty "sum" gen noShrink (\x => strFromInt x)))
         in sampleProperty p == sampleProperty (reseed 1 p)
       )
   ]

@@ -1,10 +1,15 @@
--- | 属性测试的生成器形状：确定性、可复现（种子 + 规模 → 值）。
+-- | 属性测试的生成器与收缩器：确定性、可复现（种子 + 规模 → 值），失败自动收缩。
 --
--- 生成器的收缩与多轮采样由调用方组合；这里只固定「同一输入同一输出」的口径。
+-- 生成器只依赖 `(seed, size)`：同一输入同一输出。`runProperty` 按 `propertyRuns`
+-- 递增种子采样；首个失败点用 `Shrink` 逐级缩小，返回原值与收缩后的最小反例。
 module Test.Property where
 
+import Base.Class.Eq
+import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.Nat
 import Base.Data.String
 
 -- | 确定性生成器：`genRun seed size` 给出一个值。
@@ -12,16 +17,170 @@ export record Gen a where
   -- | 生成函数。
   genRun : Int -> Int -> a
 
--- | 一条属性：名称 + 生成器 + 本次种子与规模。
+-- | 把生成结果映射成另一种类型。
+export mapGen : (a -> b) -> Gen a -> Gen b
+mapGen f g = Gen (\seed, size => f (g.genRun seed size))
+
+-- | 常量生成器。
+export genConst : a -> Gen a
+genConst x = Gen (\_seed, _size => x)
+
+-- | 内部：非负余数（Vuna 的 `/` 向零截断，负数先用绝对值）。
+nonNegMod : Int -> Int -> Int
+nonNegMod x m =
+  if m <= 0 then
+    0
+  else
+    let
+      n = if x < 0 then 0 - x else x
+    in n - (n / m) * m
+
+-- | `[lo, hi]` 内的整数。
+export genIntRange : Int -> Int -> Gen Int
+genIntRange lo hi =
+  Gen (
+      \seed, size =>
+        let
+          span = hi - lo + 1
+        in if span <= 1 then lo else lo + nonNegMod (seed + size * 31) span
+    )
+
+-- | 布尔。
+export genBool : Gen Bool
+genBool = Gen (\seed, size => nonNegMod (seed + size) 2 == 0)
+
+-- | 从字母表取一个字符（空表给空串）。
+export genChar : String -> Gen String
+genChar alphabet =
+  Gen (
+      \seed, size =>
+        let
+          n = strLength alphabet
+        in if n <= 0 then "" else strSubstring (nonNegMod (seed + size * 17) n) 1 alphabet
+    )
+
+-- | 最多 `maxLen` 个字符的字符串。
+export genString : String -> Int -> Gen String
+genString alphabet maxLen = mapGen (join "") (genList maxLen (genChar alphabet))
+
+-- | 最多 `maxLen` 个元素的列表。
+export genList : Int -> Gen a -> Gen (List a)
+genList maxLen g =
+  Gen (
+      \seed, size =>
+        let
+          n = if maxLen <= 0 then 0 else nonNegMod (seed + size * 7) (maxLen + 1)
+        in genListAt g n seed size []
+    )
+
+-- | 内部：按数量生成列表（`n` 作为燃料）。
+genListAt : Gen a -> Int -> Int -> Int -> List a -> List a
+genListAt g n seed size acc =
+  if n <= 0 then
+    reverse acc
+  else
+    genListAt g (n - 1) (seed + 131) size (g.genRun (seed + n * 13) size :: acc)
+
+-- | `Nothing` / `Just` 各半。
+export genMaybe : Gen a -> Gen (Maybe a)
+genMaybe g =
+  Gen (\seed, size => if nonNegMod seed 2 == 0 then Nothing else Just (g.genRun (seed + 1) size))
+
+-- | 两个生成器的笛卡尔采样。
+export genPair : Gen a -> Gen b -> Gen (a, b)
+genPair ga gb = Gen (\seed, size => (ga.genRun seed size, gb.genRun (seed + 1) size))
+
+-- | 从列表里选一个生成器；空表用 `fallback`。
+export oneOfGen : a -> List (Gen a) -> Gen a
+oneOfGen fallback gens =
+  Gen
+    (\seed, size => (nthGen (genConst fallback) gens (nonNegMod seed (natToInt (length gens)))).genRun seed size)
+
+-- | 内部：按下标取生成器（空表回退到 `fallback`）。
+nthGen : Gen a -> List (Gen a) -> Int -> Gen a
+nthGen fallback [] _ = fallback
+nthGen fallback (g :: rest) i = if i <= 0 then g else nthGen fallback rest (i - 1)
+
+-- | 值收缩器：给出更小的候选。
+export record Shrink a where
+  -- | 一次收缩的候选列表。
+  shrinkRun : a -> List a
+
+-- | 无收缩。
+export noShrink : Shrink a
+noShrink = Shrink (\_ => [])
+
+-- | 整数收缩：0、减半、减一（只保留更小的非负值）。
+export shrinkInt : Shrink Int
+shrinkInt =
+  Shrink
+    (\x => if x <= 0 then [] else dedupeInts (filter (\c => c >= 0 && c < x) [0, x / 2, x - 1]))
+
+-- | 内部：整数列表去重（保留首次出现）。
+dedupeInts : List Int -> List Int
+dedupeInts [] = []
+dedupeInts (x :: rest) = if memInt x rest then dedupeInts rest else x :: dedupeInts rest
+
+-- | 内部：整数成员判断。
+memInt : Int -> List Int -> Bool
+memInt _ [] = False
+memInt x (y :: rest) = if x == y then True else memInt x rest
+
+-- | 列表收缩：空表、前半、后半。
+export shrinkList : Shrink a -> Shrink (List a)
+shrinkList _ =
+  Shrink (
+      \xs =>
+        case xs of
+          [] => []
+          _ =>
+            let
+              n = natToInt (length xs)
+            in if n == 1 then [[]] else [[], take (n / 2) xs, drop (n / 2) xs]
+    )
+
+-- | 字符串收缩：空串与前半。
+export shrinkString : Shrink String
+shrinkString =
+  Shrink (
+      \s =>
+        let
+          n = strLength s
+        in if n <= 0 then [] else ["", strSubstring 0 (n / 2) s]
+    )
+
+-- | 一条属性：名称、生成器、收缩器、渲染函数与本次运行的种子 / 规模 / 轮数。
 export record Property a where
   -- | 属性名（失败信息里展示）。
   propertyName : String
   -- | 值生成器。
   propertyGen : Gen a
+  -- | 失败后的收缩器。
+  propertyShrink : Shrink a
+  -- | 反例的展示文本。
+  propertyRender : a -> String
   -- | 本次运行的种子。
   propertySeed : Int
-  -- | 本次运行的规模。
+  -- | 规模上限。
   propertySize : Int
+  -- | 采样轮数。
+  propertyRuns : Int
+
+-- | 构造一条属性（种子 1、规模 16、轮数 100）。
+export mkProperty : String -> Gen a -> Shrink a -> (a -> String) -> Property a
+mkProperty name gen shrink render = Property name gen shrink render 1 16 100
+
+-- | 覆盖轮数（至少 1）。
+export withRuns : Int -> Property a -> Property a
+withRuns n p = { p | propertyRuns = if n < 1 then 1 else n }
+
+-- | 覆盖种子。
+export withSeed : Int -> Property a -> Property a
+withSeed s p = { p | propertySeed = s }
+
+-- | 覆盖规模（至少 1）。
+export withSize : Int -> Property a -> Property a
+withSize s p = { p | propertySize = if s < 1 then 1 else s }
 
 -- | 按当前种子与规模采样一次。
 export sampleProperty : Property a -> List a
@@ -30,3 +189,99 @@ sampleProperty p = [p.propertyGen.genRun p.propertySeed p.propertySize]
 -- | 换种子（同一属性的可复现重跑）。
 export reseed : Int -> Property a -> Property a
 reseed seed p = { p | propertySeed = seed }
+
+-- | 一个失败反例：首次失败的种子 / 规模 / 原值 / 收缩值 / 收缩步数 / 总轮数。
+export record Counterexample a where
+  ceSeed : Int
+  ceSize : Int
+  ceValue : a
+  ceShrunk : a
+  ceShrinkSteps : Int
+  ceRuns : Int
+
+-- | 属性运行结果。
+export record PropertyResult a where
+  -- | 是否全部通过。
+  prPassed : Bool
+  -- | 实际采样轮数。
+  prRuns : Int
+  -- | 失败时的最小反例。
+  prFailure : Maybe (Counterexample a)
+
+-- | 内部：收缩状态（值 + 步数）。
+record ShrinkState a where
+  ssValue : a
+  ssSteps : Int
+
+-- | 采样出 `(seed, size, value)`，供 effectful 谓词（checker determinism 等）使用。
+export sampleValues : Property a -> List (Int, Int, a)
+sampleValues p = sampleValuesAt p p.propertyRuns []
+
+-- | 内部：采样累加器（`remaining` 结构递减）。
+sampleValuesAt : Property a -> Int -> List (Int, Int, a) -> List (Int, Int, a)
+sampleValuesAt p remaining acc =
+  if remaining <= 0 then
+    reverse acc
+  else
+    let
+      i = p.propertyRuns - remaining
+      seed = p.propertySeed + i * 7919
+      size = 1 + nonNegMod i p.propertySize
+    in sampleValuesAt p (remaining - 1) ((seed, size, p.propertyGen.genRun seed size) :: acc)
+
+-- | 运行属性：按 `propertyRuns` 递增种子采样，首个失败点收缩。
+export runProperty : Property a -> (a -> Bool) -> PropertyResult a
+runProperty p pred = runSamples p pred p.propertyRuns
+
+-- | 内部：逐轮采样（`remaining` 结构递减，轮次由总数减剩余推出）。
+runSamples : Property a -> (a -> Bool) -> Int -> PropertyResult a
+runSamples p pred remaining =
+  if remaining <= 0 then
+    PropertyResult True p.propertyRuns Nothing
+  else
+    let
+      i = p.propertyRuns - remaining
+      seed = p.propertySeed + i * 7919
+      size = 1 + nonNegMod i p.propertySize
+      value = p.propertyGen.genRun seed size
+    in if pred value then
+      runSamples p pred (remaining - 1)
+    else
+      let
+        shrunk = shrinkValue p.propertyShrink pred value 1000
+      in PropertyResult False p.propertyRuns (Just (Counterexample seed size value shrunk.ssValue shrunk.ssSteps p.propertyRuns))
+
+-- | 内部：贪心收缩；没有更小的失败候选或燃料耗尽即停止。
+shrinkValue : Shrink a -> (a -> Bool) -> a -> Int -> ShrinkState a
+shrinkValue shrink pred value fuel =
+  if fuel <= 0 then
+    ShrinkState value 0
+  else
+    case firstFailing shrink value pred of
+      Nothing => ShrinkState value 0
+      Just smaller =>
+        let
+          next = shrinkValue shrink pred smaller (fuel - 1)
+        in ShrinkState next.ssValue (next.ssSteps + 1)
+
+-- | 内部：收缩候选里第一个仍然失败的。
+firstFailing : Shrink a -> a -> (a -> Bool) -> Maybe a
+firstFailing shrink value pred = findFailing (shrink.shrinkRun value) pred
+
+-- | 内部：线性扫描收缩候选。
+findFailing : List a -> (a -> Bool) -> Maybe a
+findFailing [] _ = Nothing
+findFailing (x :: rest) pred = if pred x then findFailing rest pred else Just x
+
+-- | 结果是否通过。
+export resultPassed : PropertyResult a -> Bool
+resultPassed r = r.prPassed
+
+-- | 失败反例（通过时为 `Nothing`）。
+export resultFailure : PropertyResult a -> Maybe (Counterexample a)
+resultFailure r = r.prFailure
+
+-- | 反例的可复现文本：属性名 + seed / size / 轮数 / 收缩轨迹 + 原值 / 收缩值。
+export counterexampleText : Property a -> Counterexample a -> String
+counterexampleText p ce =
+  "property ${p.propertyName} failed after ${strFromInt ce.ceRuns} run(s); seed=${strFromInt ce.ceSeed} size=${strFromInt ce.ceSize} shrink-steps=${strFromInt ce.ceShrinkSteps}; input=${p.propertyRender ce.ceValue}; shrunk=${p.propertyRender ce.ceShrunk}"
