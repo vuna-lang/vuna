@@ -49,8 +49,10 @@ import Test.Case
 import Test.Env
 import Test.Expect
 
+import Test.Kit
+
 export cases : List Case
-cases = [Case "smoke/eq" defaultMeta Ready (check (expectEq "eq" "a" "a"))]
+cases = [caseOf "smoke/eq" (check (expectEq "eq" "a" "a"))]
 ```
 
 `vuna test` 会为每个 typed 模块生成 wrapper 入口：用 `Test.Engine.runProjectWith

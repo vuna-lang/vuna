@@ -5,15 +5,16 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
+import Test.Kit
 import Base.Effect.Core
 
 -- | 两个纯用例：布尔与相等。
 export cases : List Case
 cases =
   [
-    Case "typed/smoke/pass" defaultMeta Ready passBody,
-    Case "typed/smoke/eq" defaultMeta Ready eqBody,
-    Case "typed/smoke/list" defaultMeta Ready listBody
+    caseOf "typed/smoke/pass" passBody,
+    caseOf "typed/smoke/eq" eqBody,
+    caseOf "typed/smoke/list" listBody
   ]
 
 -- | 布尔断言。
