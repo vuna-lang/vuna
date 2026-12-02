@@ -393,8 +393,10 @@ quote、termSize、擦除、降级与接口编码里都是叶子，不再按值�
 冷包级 `check` 835–862 → 512–553 ms。读数是本机同窗口对比，绝对时间受并行构建
 影响；增长率与接口大小是稳定判据。
 
-门槛：`checks/compiler-growth.sh` 的 Nat 探针（每档独立空 store）。字面量不再贡献链深，
-相邻档应保持 ≈×1.0–1.2；后续阶段再补 natidx / natpat 探针。
+门槛是 `checks/compiler-growth.sh` 的 Nat 探针（每档独立空 store）：`nat`
+N=10k/20k/40k、`natidx` N=10k/100k、`natpat` N=10k/100k。字面量不再贡献链深，
+相邻档应保持 ≈×1.0–1.2；本机一轮读数是 nat 125/129/124 ms、natidx 113/115 ms、
+natpat 127/126 ms。
 
 ## 6. `check packages/base` 的阶段构成
 
