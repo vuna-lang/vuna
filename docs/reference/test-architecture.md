@@ -183,7 +183,7 @@ suite），长 case 的根因是冷编译而不是断言数量，所以拆 case 
 ## 7. 验收与测量
 
 - 同一 store 连续 `check packages/compiler`：第二次 `cache-path=summary`、`iface-write=0/N`、< 100 ms。
-- 单 dt golden case：< 2 s；单 suite 的 steps 层：< 60 s；全量 suite（4 分片）：< 2 min。
+- 单 dt golden case：< 2 s；单 suite 的 steps 层：< 60 s；gate（4 分片）/ e2e（8 分片）各自 < 2 min。
 - 测量必须在静默树上重录，记录 HEAD、CPU、`VUNA_PKG_STATE` 是否为空、`--cache-dir`。
 
 ## 相关阅读

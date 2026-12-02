@@ -233,13 +233,14 @@ let
     vunaCheck {
       name = "vuna-tests-smoke-${name}";
       srcs = testTree;
+      # smoke 全是 e2e steps，和完整 e2e 分片共用同一份已预热包状态。
       pkgState = [ vuna-lib-compiler ];
       env = {
         VUNA_SEED = "${vuna-ocaml-seed}/bin/vuna-seed";
-        VUNA_TEST_ONLY_IDS = lib.concatStringsSep " " spec.smokeCases;
+        VUNA_TEST_ONLY_IDS = lib.concatStringsSep " " (lib.unique spec.smokeCases);
         VUNA_TEST_TIERS = "e2e";
         VUNA_TEST_TIMEOUT = "60";
-        VUNA_TEST_MIN_CASES = toString (lib.length spec.smokeCases);
+        VUNA_TEST_MIN_CASES = toString (lib.length (lib.unique spec.smokeCases));
         VUNA_TEST_UNIT_PKGS = "";
         VUNA_SUITE_AREAS = knownAreas;
         VUNA_WEB_CLI = "${vuna-web-cli}/bin/vuna-web-cli";
@@ -899,6 +900,19 @@ in
     ];
     nativeBuildInputs = [ pkgs.nixfmt ];
     script = ./nix-fmt.sh;
+  };
+
+  # 覆盖率账本 / 文档数字 / 切片下限的生成物一致性（#382/#383）。
+  vuna-test-ledger = vunaCheck {
+    name = "vuna-test-ledger";
+    srcs = testTree ++ [
+      (at "nix/tools/test-inventory.sh")
+      (at "checks/data/area-counts.json")
+      (at "checks/data/smoke-cases.tsv")
+      (at "docs/reference/testing.md")
+    ];
+    nativeBuildInputs = [ pkgs.jq ];
+    script = ./vuna-test-ledger.sh;
   };
 
   # 顶层 checks/*.sh 与 checks/registry.toml 的登记必须一一对应，防止 orphan 脚本。

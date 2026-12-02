@@ -5,7 +5,7 @@ name = "vuna-cli"
 owner = "cli"
 jobs = 0
 timeout = 300
-min_cases = 142
+min_cases = 162
 
 [family.pkg_err]
 areas = ["toolchain", "compiler-core"]

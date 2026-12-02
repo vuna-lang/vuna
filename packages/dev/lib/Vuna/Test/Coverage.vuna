@@ -1,0 +1,174 @@
+-- | 覆盖率账本（`test/coverage.toml`）：feature → case 选择器。
+--
+-- 账本只描述「哪些 case 认领了哪个 feature」，不反推 case 的执行方式。选择器三种：
+-- `owner/family/`（前缀）、`owner/family/prefix*`（前缀）与完整 id（精确）。
+-- `[aux]` 列出刻意不属于任何 feature 的辅助 case（审计、冒烟壳等）。
+--
+-- `auditLedger`（`vuna-dev suite --all --audit-ledger`）同时校验：
+--   * 每个 discovery case 至少被一个 feature 或 aux 认领；
+--   * 每个选择器至少命中一个 case（stale selector 会失败）；
+--   * 耗时基线里的 id 仍在 discovery 里（stale cost id 会失败）。
+module Vuna.Test.Coverage where
+
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Frontend.Toml
+import Vuna.Files
+import Base.Effect.Fs as EffFs
+import Base.Effect.Types as EffTypes
+import Base.Data.List as List
+
+-- | 一个 feature 及其 case 选择器。
+export record Feature(..) where
+  -- | feature 名（`[feature.<name>]`）。
+  featureName : String
+  -- | case 选择器列表（非空）。
+  featureSelectors : List String
+
+-- | 账本：feature 列表 + aux 选择器。
+export record Ledger(..) where
+  -- | 账本里的 feature。
+  ledgerFeatures : List Feature
+  -- | 不属于任何 feature 的辅助 case。
+  ledgerAux : List String
+
+-- | 内部：读一个文本文件；不存在时报错。
+readTextFile : Member nFs FsOp r => String -> Eff r (Check String)
+readTextFile path =
+  do
+    exists <- pathExistsFile path
+    if exists then fmap OkC (fsReadFile path) else pure (err "no such file: ${path}")
+
+-- | 内部：取字符串数组字段。
+getList : List String -> String -> List TomlEntry -> Check (Maybe (List String))
+getList section key entries =
+  case lookupEntry section key entries of
+    Nothing => OkC Nothing
+    Just (TArray xs) =>
+      case arrayStrings xs of
+        Nothing => err "wrong type for `${key}`: expected an array of strings"
+        Just ys => OkC (Just ys)
+    Just _ => err "wrong type for `${key}`: expected an array of strings"
+
+-- | 内部：一个 feature 段落 → `Feature`；没有 `cases` 或为空时显式失败。
+buildFeature : List TomlEntry -> String -> Check Feature
+buildFeature entries name =
+  case getList ["feature", name] "cases" entries of
+    ErrC e => ErrC e
+    OkC Nothing => err "feature `${name}` needs `cases`"
+    OkC (Just []) => err "feature `${name}` has empty `cases`"
+    OkC (Just selectors) => OkC (Feature name selectors)
+
+-- | 内部：按名列表逐个构造 feature。
+buildFeatures : List TomlEntry -> List String -> Check (List Feature)
+buildFeatures entries [] = OkC []
+buildFeatures entries (name :: rest) =
+  case buildFeature entries name of
+    ErrC e => ErrC e
+    OkC feature => buildFeatures entries rest >>= (\more => OkC (feature :: more))
+
+-- | 内部：由 TOML 条目构造账本。
+buildLedger : List TomlEntry -> Check Ledger
+buildLedger entries =
+  case buildFeatures entries (sectionsUnder ["feature"] entries) of
+    ErrC e => ErrC e
+    OkC features =>
+      case getList ["aux"] "cases" entries of
+        ErrC e => ErrC e
+        OkC aux => OkC (Ledger features (fromMaybe [] aux))
+
+-- | 解析 `test/coverage.toml`。
+export parseLedgerFile : Member nFs FsOp r => String -> Eff r (Check Ledger)
+parseLedgerFile path =
+  do
+    contents <- readTextFile path
+    case contents of
+      ErrC e => pure (ErrC e)
+      OkC text =>
+        case parseTomlAt path text of
+          ErrC e => pure (ErrC e)
+          OkC entries => pure (buildLedger entries)
+
+-- | 选择器是否命中一个 case id。
+export selectorMatches : String -> String -> Bool
+selectorMatches selector id =
+  if endsWith "*" selector then
+    startsWith (substring 0 (byteLength selector - 1) selector) id
+  else if endsWith "/" selector then startsWith selector id else selector == id
+
+-- | 内部：任一选择器命中。
+anySelector : List String -> String -> Bool
+anySelector [] _ = False
+anySelector (selector :: rest) id =
+  if selectorMatches selector id then True else anySelector rest id
+
+-- | 内部：任一 feature 命中。
+anyFeature : List Feature -> String -> Bool
+anyFeature [] _ = False
+anyFeature (feature :: rest) id =
+  if anySelector feature.featureSelectors id then True else anyFeature rest id
+
+-- | 内部：选择器是否命中任一 case。
+selectorLive : List String -> String -> Bool
+selectorLive [] _ = False
+selectorLive (id :: rest) selector =
+  if selectorMatches selector id then True else selectorLive rest selector
+
+-- | 内部：收集某个 feature 的 stale 选择器。
+staleSelectorsOf : List String -> Feature -> List String
+staleSelectorsOf ids feature =
+  map
+    (\selector => "stale selector: ${feature.featureName} -> ${selector}")
+    (filter (\selector => not (selectorLive ids selector)) feature.featureSelectors)
+
+-- | 内部：stale aux 选择器。
+staleAux : List String -> List String -> List String
+staleAux ids aux =
+  map (\selector => "stale aux selector: ${selector}") (filter (\s => not (selectorLive ids s)) aux)
+
+-- | 覆盖率问题：未认领 case、stale 选择器、空 feature。
+export coverageProblems : Ledger -> List String -> List String
+coverageProblems ledger ids =
+  let
+    unclaimed =
+      map
+        (\id => "unclaimed case: ${id}")
+        (filter (\id => not (anyFeature ledger.ledgerFeatures id || anySelector ledger.ledgerAux id)) ids)
+    stale = concatMapList (staleSelectorsOf ids) ledger.ledgerFeatures
+    auxStale = staleAux ids ledger.ledgerAux
+  in append unclaimed (append stale auxStale)
+
+-- | 内部：`List (List a)` 拍平（不依赖 Prelude 的 concatMap 导出面）。
+concatMapList : (a -> List b) -> List a -> List b
+concatMapList _ [] = []
+concatMapList f (x :: rest) = append (f x) (concatMapList f rest)
+
+-- | 解析 `id<TAB><ms>` 耗时表；格式不对的行跳过。
+export parseCosts : String -> List (String, Int)
+parseCosts text = mapMaybe parseCostLine (lines text)
+
+-- | 内部：一行耗时；第二个字段不是数字时按 100（与 runner 的 `parseCostLine` 一致）。
+parseCostLine : String -> Maybe (String, Int)
+parseCostLine line =
+  case split "\t" line of
+    id :: ms :: _ => Just (id, fromMaybe 100 (parseLeadingInt ms))
+    _ => Nothing
+
+-- | 内部：取字符串开头的十进制数字。
+parseLeadingInt : String -> Maybe Int
+parseLeadingInt text = parseDigits (strUnpack (trim text)) 0 0
+
+-- | 内部：十进制数字累加；没有数字给 `Nothing`。
+parseDigits : List Int -> Int -> Int -> Maybe Int
+parseDigits [] acc seen = if seen == 0 then Nothing else Just acc
+parseDigits (c :: rest) acc seen =
+  if c >= 48 && c <= 57 then
+    parseDigits rest (acc * 10 + (c - 48)) 1
+  else if seen == 0 then Nothing else Just acc
+
+-- | 耗时表里的 stale id（case 已删除）。
+export staleCostIds : List (String, Int) -> List String -> List String
+staleCostIds costs ids = map firstOf (filter (\pair => not (memName (firstOf pair) ids)) costs)
+
+-- | 耗时表未覆盖的 case 数。
+export unweightedCount : List (String, Int) -> List String -> Int
+unweightedCount costs ids = List.length (filter (\id => not (memName id (map firstOf costs))) ids)
