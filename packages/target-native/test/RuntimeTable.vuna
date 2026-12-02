@@ -38,7 +38,7 @@ problems =
 -- 契约支持类必须与表一致：支持 ⇒ 有标签或由 `Module` 特化；不支持 ⇒ 必须 `Nothing`。
 capabilityProblems : IrRtSym -> List String
 capabilityProblems sym =
-  if not (irRtIsContractSym sym) then
+  if not (irRtIsContractSym sym) || irRtIsPreCpsSym sym then
     []
   else
     let

@@ -107,11 +107,22 @@ irRtTargets (RtM _) = irRtAllTargets
 rtSupportTargets : RtTargetSupport -> List String
 rtSupportTargets RtSupportAll = irRtAllTargets
 rtSupportTargets RtSupportOcamlNative = ["ocaml", "native"]
+rtSupportTargets RtSupportOcamlWasm = ["ocaml", "wasm"]
 rtSupportTargets RtSupportOcamlOnly = ["ocaml"]
 
 -- | 某个 target 是否支持该符号（后端拒绝与文档能力矩阵的唯一判据）。
 export irRtSupports : String -> IrRtSym -> Bool
 irRtSupports target sym = memName target (irRtTargets sym)
+
+-- | CPS 之前的效应原语：`Ir.Cps` 会把它们改写成 `@ir@cps@*`，不进入后端实现表。
+export irRtPreCpsSyms : List IrRtSym
+irRtPreCpsSyms = map RtC [RtEffectPerformId, RtEffectHandleId, RtEffectSelf]
+
+export irRtIsPreCpsSym : IrRtSym -> Bool
+irRtIsPreCpsSym (RtC RtEffectPerformId) = True
+irRtIsPreCpsSym (RtC RtEffectHandleId) = True
+irRtIsPreCpsSym (RtC RtEffectSelf) = True
+irRtIsPreCpsSym _ = False
 
 -- | 该符号是否需要 List 族桥接。
 export irRtBridgesList : IrRtSym -> Bool
@@ -182,7 +193,7 @@ irSymbolsOfAltMaybe : Maybe IrAlt -> List (IrRtSym, Maybe Int)
 irSymbolsOfAltMaybe Nothing = []
 irSymbolsOfAltMaybe (Just alt) = irSymbolsOfAlt alt
 
-irSymbolsOfDef : IrDef -> List (IrRtSym, Maybe Int)
+export irSymbolsOfDef : IrDef -> List (IrRtSym, Maybe Int)
 irSymbolsOfDef d =
   case irDefBody d of
     Nothing => []
@@ -195,6 +206,6 @@ irSymbolsOfUnit u =
     (concatMap irSymbolsOfDef (concatMap irGroupDefs u.irUnitGroups))
     (irSymbolsOfEntry u.irUnitEntry)
 
-irSymbolsOfEntry : Maybe IrEntry -> List (IrRtSym, Maybe Int)
+export irSymbolsOfEntry : Maybe IrEntry -> List (IrRtSym, Maybe Int)
 irSymbolsOfEntry Nothing = []
 irSymbolsOfEntry (Just e) = irSymbolsOf (irEntryShowOf e)

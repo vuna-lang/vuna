@@ -23,7 +23,7 @@ problems : List String
 problems =
   append
     (concatMap ocamlProblems (append irRtContractSyms irRtMachineSyms))
-    (append (concatMap wasmSeqProblems irRtWasmSeqThreadSyms) (concatMap wasmSyncProblems syncSyms))
+    (append (concatMap wasmSeqProblems irRtWasmSeqThreadSyms) (append (concatMap wasmSyncProblems syncSyms) (append (concatMap wasmStdinProblems stdinSyms) (concatMap nativeStdinProblems stdinSyms))))
 
 ocamlProblems : IrRtSym -> List String
 ocamlProblems sym =
@@ -42,3 +42,15 @@ syncSyms =
 wasmSyncProblems : IrRtSym -> List String
 wasmSyncProblems sym =
   if irRtSupports "wasm" sym then ["wasm must reject " ++ irRtSymText sym] else []
+
+-- stdin 在 wasm 上是运行期 trap（后端有实现），native 没有宿主实现（IR 校验拒绝）。
+stdinSyms : List IrRtSym
+stdinSyms = map RtC [RtPrimEffReadLine, RtHostReadLine]
+
+wasmStdinProblems : IrRtSym -> List String
+wasmStdinProblems sym =
+  if irRtSupports "wasm" sym then [] else ["wasm must accept (trap) " ++ irRtSymText sym]
+
+nativeStdinProblems : IrRtSym -> List String
+nativeStdinProblems sym =
+  if irRtSupports "native" sym then ["native must reject " ++ irRtSymText sym] else []

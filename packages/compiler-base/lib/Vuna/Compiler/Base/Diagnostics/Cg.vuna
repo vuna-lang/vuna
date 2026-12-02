@@ -29,6 +29,8 @@ export data CgErr(..) : Nat -> Type where
   TypeLevelBindingRuntime : String -> CgErr 1
   TypeLevelNameRuntime : String -> CgErr 1
   UnsolvedMetavarRuntime : String -> CgErr 1
+  -- arity 2
+  RuntimeSymbolUnsupported : String -> String -> CgErr 2
 
 -- ---------------------------------------------------------------
 -- 码集：与 `CgErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
@@ -46,6 +48,7 @@ data CgCode : Type where
   CG_TypeLevelBindingRuntime : CgCode
   CG_TypeLevelNameRuntime : CgCode
   CG_UnsolvedMetavarRuntime : CgCode
+  CG_RuntimeSymbolUnsupported : CgCode
 deriving (Show, Enumerate)
 
 -- ---------------------------------------------------------------
@@ -67,6 +70,7 @@ cgCodeOf (RecursiveValueDefinition _) = CG_RecursiveValueDefinition
 cgCodeOf (TypeLevelBindingRuntime _) = CG_TypeLevelBindingRuntime
 cgCodeOf (TypeLevelNameRuntime _) = CG_TypeLevelNameRuntime
 cgCodeOf (UnsolvedMetavarRuntime _) = CG_UnsolvedMetavarRuntime
+cgCodeOf (RuntimeSymbolUnsupported _ _) = CG_RuntimeSymbolUnsupported
 
 -- | 诊断码派生：cgCode。
 export cgCode : {n : Nat} -> CgErr n -> String
@@ -90,6 +94,7 @@ cgTemplate CG_RecursiveValueDefinition =
 cgTemplate CG_TypeLevelBindingRuntime = "type-level binding <0> is used at runtime"
 cgTemplate CG_TypeLevelNameRuntime = "type-level name <0> is used at runtime"
 cgTemplate CG_UnsolvedMetavarRuntime = "unsolved metavariable in runtime code<0>"
+cgTemplate CG_RuntimeSymbolUnsupported = "runtime symbol <1> is not supported by this target (<0>)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
 cgDesc : CgCode -> String
@@ -105,6 +110,7 @@ cgDesc CG_RecursiveValueDefinition = "递归组中的零参值定义无法安全
 cgDesc CG_TypeLevelBindingRuntime = "类型级绑定出现在运行时"
 cgDesc CG_TypeLevelNameRuntime = "类型级名字出现在运行时"
 cgDesc CG_UnsolvedMetavarRuntime = "运行时代码中存在未解元变量"
+cgDesc CG_RuntimeSymbolUnsupported = "运行时符号在该目标上不可用"
 
 export record CgEntry(..) where
   cgEntryCode : String
@@ -137,6 +143,10 @@ cgErr0 e = cgErr e []
 -- | 便捷入口：cgErr1。
 export cgErr1 : CgErr 1 -> String -> Check a
 cgErr1 e a0 = cgErr e [a0]
+
+-- | 便捷入口：cgErr2。
+export cgErr2 : CgErr 2 -> String -> String -> Check a
+cgErr2 e a0 a1 = cgErr e [a0, a1]
 
 -- | 带位置的 codegen 诊断（入口缺失等）。
 export cgErr0At : Span -> CgErr 0 -> Check a
