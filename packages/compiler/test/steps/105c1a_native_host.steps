@@ -28,3 +28,9 @@ out-equals: 21
 run: sh -c 'test ! -e "$TMPDIR/fs-tree" && echo cleaned'
 out-equals: cleaned
 
+
+# 9r) 目标能力在 IR 校验阶段拒绝：native 没有 stdin 宿主实现，不进入后端。
+run: sh -c 'd="$TMPDIR/nostdin"; mkdir -p "$d/app"; printf "[package]\nname = \"nostdin\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core\nimport Base.Effect.Stdin\nimport Base.Data.Maybe as Maybe\nimport Base.Data.String as String\n\nmain : Eff [StdinOp] Int\nmain =\n  do\n    s <- stdinReadLine\n    case s of\n      Nothing => pure 0\n      Just t => pure (strLength t)\n" > "$d/app/Main.vuna"; "$VUNA" pack --target native --out "$TMPDIR/nostdin-out" "$d" 2>&1'
+exit: 1
+out-contains: is not supported by this target
+file-absent: $TMPDIR/nostdin-out/bin/nostdin

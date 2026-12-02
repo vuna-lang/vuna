@@ -505,9 +505,12 @@ effect bind、extern），每类给计数与最多三个例子，避免「一次
 | `IrRt` | 支持白名单值形态 | `@ir@natSucc`（调用 head）与入口 show 由 Module 特化；作为值同样生成 wrapper 闭包 |
 | Float | 支持 | 堆对象 `[f64]`；字面量是 `.rodata` 的 `.double` 常量（`lea`）；比较按 OCaml 语义；展示走 `Base.Data.Float.floatRender` |
 | Effect handler | 支持 | `perform` / `handle` 的一次性续延；§3.4 |
-| extern / 其余宿主原语 | 拒绝 | `native target: ... not supported yet` |
+| extern | 拒绝 | `native target: ... not supported yet` |
+| 其余宿主原语（`readLine` / `readBytes` / `strFromFloat` / raw net） | 拒绝 | IR 校验阶段 `CG_RuntimeSymbolUnsupported` |
 | 多线程原语 | 支持 | `thread_spawn` / `thread_join` / `mutex*` / `condvar*` / `atomic*`（`clone` + futex；并行区 STW 回收，宿主态按线程隔离，线程表 4096 槽 + 高水位扫描，见 [primitives.md](primitives.md) §6.2 与 gh#54） |
 
+- 目标能力在 IR 校验阶段先判一次（`Ir.Validate.validateTarget`，按 `irRtSupports "native"`）：
+  可达定义引用了 native 不可用的契约符号就直接拒绝，不再进后端；不可达定义不检查。
 - 白名单（`Native.Runtime.nativeRtTarget`，按 `IrRtSym` 穷尽匹配，不支持写显式 `Nothing`）：`+ - * /`、六种位运算（`bitAnd` / `bitOr` /
   `bitXor` / `bitNot` / `bitShl` / `bitShr`）、`++`、`bi_eq_int` /
   `bi_neq_int` / `bi_lt_int` / `bi_le_int` / `bi_gt_int` / `bi_ge_int`、

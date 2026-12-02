@@ -17,6 +17,7 @@ import Vuna.Ir.Analysis
 import Vuna.Ir.Runtime
 import Vuna.Ir.Sym
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Diagnostics.Cg
 
 -- | 单元级校验：定义名唯一、分组自洽（每个依赖要么在更早的组、要么在同组）、
 -- 运行时符号已声明且 arity 一致。分组自洽用一次线性扫描，不重跑 SCC。
@@ -94,6 +95,35 @@ validateProgram p =
         validateUnit shared u
       else
         icInternal "IR entry references an undefined main: `${e.irEntryMain}`"
+
+-- | 目标能力校验：可达定义引用的运行时符号必须在 `target` 上可用。
+-- 入口程序只看 main 的依赖闭包；库包（无入口）按全部定义检查，因为它们都可能被调用。
+-- 与 `Ir.Runtime.irRtSupports` 共用契约能力，后端不再需要为「目标不支持」兜底。
+export validateTarget : String -> IrUnit -> Check Int
+validateTarget target u =
+  case firstUnsupported target (targetSymbols u) of
+    Nothing => OkC 0
+    Just sym => cgErr2 (RuntimeSymbolUnsupported target (irRtSymText sym)) target (irRtSymText sym)
+
+targetSymbols : IrUnit -> List (IrRtSym, Maybe Int)
+targetSymbols u =
+  let
+    defs = concatMap irGroupDefs u.irUnitGroups
+    seeds =
+      case u.irUnitEntry of
+        Just e => append [e.irEntryMain] (append (maybeRunMain e.irEntryRunMain) e.irEntryHandlers)
+        Nothing => map irDefName defs
+    live = reachableDefs seeds defs
+  in append (concatMap irSymbolsOfDef live) (irSymbolsOfEntry u.irUnitEntry)
+
+maybeRunMain : Maybe String -> List String
+maybeRunMain Nothing = []
+maybeRunMain (Just name) = [name]
+
+firstUnsupported : String -> List (IrRtSym, Maybe Int) -> Maybe IrRtSym
+firstUnsupported target [] = Nothing
+firstUnsupported target ((sym, _) :: rest) =
+  if irRtSupports target sym then firstUnsupported target rest else Just sym
 
 -- ---------------------------------------------------------------
 -- binder 类型槽校验
