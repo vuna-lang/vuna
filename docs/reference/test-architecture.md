@@ -100,6 +100,9 @@
 
 - `Test.Env.check` 是 soft：追加断言并继续；`hardFail` / `skipCase` / `exitCase` 中止当前
   case。`Test.Engine` 在 case 跑完后统一判 `Passed/Failed/Skipped` 并应用超时预算。
+- 属性断言：`Test.Property` 用确定性 `Gen` / `Shrink` / `runProperty`（seed + size → 值，
+  首个失败点贪心收缩）；`Test.Expect.forAll` 是纯谓词版本，`Test.Env.forAllE` /
+  `forAllEff` 是 effectful 版本（失败把 `property` 事件写进 bundle）。
 - `Bundle` 持有 events / stdout / stderr / expectations / artifacts / trace / skip；当前
   `Engine` 只写 events、expectations、skip（其余字段还没有写入者）。
 - 诊断比较只比键：severity / code / file / line / col，排序后按多重集比；消息文案由
@@ -107,6 +110,10 @@
   归一化为 `<ADDR>` / `<DUR>`。
 - 报告：typed / next 用 `Test.Report`（pretty / JSONL / JUnit / list）；legacy 用
   `statusLine` / `summarize`，另有 `blessed` / `allow` / `cached` 等状态字符串。
+- 重复运行：legacy `CaseResult` 带 `resRuns` / `resMinMs` / `resMaxMs` / `resFlips`，
+  `--repeat` 聚合后 `statusLine` 显示 `(Nx min-maxms)`、`finishResults` 打印 `jitter:`
+  行；next 适配层把同一信息写进 `jitter` 事件。worker TSV 额外序列化这四列（旧 6 列
+  文件按 `runs=1` 读回）。
 
 ## 6. 宿主、mock 与进程内 action
 

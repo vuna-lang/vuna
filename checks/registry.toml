@@ -152,6 +152,12 @@ script = "vuna-units.sh"
 groups = ["gate", "units", "suite"]
 needs = ["vuna", "seed"]
 
+[checks.vuna-jitter]
+script = "vuna-jitter.sh"
+groups = ["suite"]
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+
+
 [checks.vuna-tests-wasm]
 script = "vuna-tests.sh"
 groups = ["backends"]
