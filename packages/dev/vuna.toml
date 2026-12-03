@@ -19,6 +19,7 @@ vuna-lint = "../lint"
 vuna-json = "../json"
 vuna-toolkit = "../toolkit"
 vuna-test = "../test"
+vuna-test-cli = "../test-cli"
 
 [export]
 modules = [
@@ -27,7 +28,7 @@ modules = [
   "Vuna.Cli.IrDump",
   "Vuna.Cli.IrRender",
   "Vuna.Cli.Macro",
-  "Vuna.Cli.Suite",
+  "Vuna.Cli.TestMaint",
   "Vuna.Dev.Test.Action",
   "Vuna.Dev.Test.Build",
   "Vuna.Dev.Test.Check",

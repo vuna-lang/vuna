@@ -13,8 +13,29 @@ vuna-compiler-base = "../compiler-base"
 vuna-toolkit = "../toolkit"
 vuna-plugin-kit = "../plugin-kit"
 vuna-obs = "../obs"
+vuna-json = "../json"
+vuna-fmt = "../fmt"
+vuna-lint = "../lint"
+vuna-toolchain = "../toolchain"
 
 [export]
 modules = [
   "Vuna.TestRunner",
+  "Vuna.Dev.Test.Action",
+  "Vuna.Dev.Test.Build",
+  "Vuna.Dev.Test.Check",
+  "Vuna.Dev.Test.Corpus",
+  "Vuna.Dev.Test.Diag",
+  "Vuna.Dev.Test.Env",
+  "Vuna.Dev.Test.Error",
+  "Vuna.Dev.Test.Golden",
+  "Vuna.Dev.Test.Lint",
+  "Vuna.Dev.Test.Runtime",
+  "Vuna.Dev.Test.Seed",
+  "Vuna.Dev.Test.Session",
+  "Vuna.Test.Expect",
+  "Vuna.Test.Features",
+  "Vuna.Test.InProc",
+  "Vuna.Test.Run",
+  "Vuna.Test.Suite",
 ]
