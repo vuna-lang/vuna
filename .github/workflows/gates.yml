@@ -1,9 +1,9 @@
 name: gates
 
 # PR 的细粒度门禁：detect 按 type + pkg/area 计算检查子集。
-# `gates / run` 是 required check：PR 上只跑计划里**非 suite** 的部分（计划含 gate / e2e 时
-# 由 `suite` 矩阵按 shard 并行）；merge_group 上固定跑完整 gate-shard-0..3 + units，
-# 再跑同一份 area 计划的非 suite 部分，验证的是这批 PR 合入后的 main 状态。
+# `gates / run` 是 required check：PR 上只跑 `--profile pr`（fast + smoke）；
+# merge_group 上跑 `--profile merge`（fast + smoke + 本次 diff 命中的 area 切片）。
+# 完整 gate / e2e / growth / native 由 main push 与 nightly 承接。
 # detect 失败时 precondition 让 `gates / run` 保持失败，不会因为 job 被跳过而卡在 Expected。
 #
 # 不用 `labeled` / `unlabeled` 触发：pr-triage 会逐条补标签，一次 PR 创建会产生一串
@@ -163,9 +163,10 @@ jobs:
             echo "- labels: \`$labels\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # PR 计划由 `vuna-dev checks plan` 唯一计算（registry.toml 的 [plan]）：area 切片、
-      # native 窄档与完整 gate / e2e 的 shard 各占一个 matrix job，汇总 job 只跑剩下的轻量检查。
-      # merge_group 上固定跑 main 等价的完整 gate + units；切片用例已被 gate 覆盖。
+      # PR 计划由 `vuna-dev checks plan --profile` 唯一计算（registry.toml 的 [plan]）：
+      # PR 只跑 fast + smoke；merge_group 加本次 diff 命中的 area 切片；完整 gate / e2e /
+      # growth / native 留在 main push 与 nightly。手动加 `deep` / `suite` / `browser`
+      # 仍可强制对应分组，再 `gh workflow run gates.yml --ref <branch>`。
       - name: plan
         id: plan
         env:
@@ -174,34 +175,26 @@ jobs:
         run: |
           set -euo pipefail
           read -r -a labels <<< "$LABELS"
+          profile="pr"
           if [ "$EVENT" = "merge_group" ]; then
-            plan=$(nix run .#vuna-dev -- checks plan --matrix --without-suite-covered "${labels[@]}")
-            matrix=$(printf '%s' "$plan" | jq -c '
-              {item: ([
-                "check:vuna-tests-gate-shard-0",
-                "check:vuna-tests-gate-shard-1",
-                "check:vuna-tests-gate-shard-2",
-                "check:vuna-tests-gate-shard-3",
-                "check:vuna-tests-units"
-              ] + .parallel)}')
-            suite=true
-          else
-            plan=$(nix run .#vuna-dev -- checks plan --matrix "${labels[@]}")
-            matrix=$(printf '%s' "$plan" | jq -c '
-              def shard($g; $n): [range(0; $n) | "check:vuna-tests-\($g)-shard-\(.)"];
-              .core as $core
-              | {item: (
-                  (if ($core | index("check:vuna-tests-gate")) then shard("gate"; 4) else [] end)
-                  + (if ($core | index("check:vuna-tests-e2e")) then shard("e2e"; 8) else [] end)
-                  + .parallel)}')
-            suite=$(printf '%s' "$matrix" | jq '(.item | length) > 0')
-            # 空 matrix 不进 `strategy`：计划里没有重件时矩阵给一个 `none` 占位，
-            # `suite` job 由下面的 `if` 跳过。
-            if [ "$suite" != "true" ]; then
-              matrix='{"item":["none"]}'
-            fi
+            profile="merge"
           fi
-          core=$(printf '%s' "$plan" | jq -r '[.core[] | select(test("^check:vuna-tests-(gate|e2e)$") | not)] | join(" ")')
+          plan=$(nix run .#vuna-dev -- checks plan --profile "$profile" --matrix "${labels[@]}")
+          matrix=$(printf '%s' "$plan" | jq -c '
+            def shard($g; $n): [range(0; $n) | "check:vuna-tests-\($g)-shard-\(.)"];
+            .core as $core
+            | {item: (
+                (if ($core | index("check:vuna-tests-gate")) then shard("gate"; 4) else [] end)
+                + (if ($core | index("check:vuna-tests-e2e")) then shard("e2e"; 8) else [] end)
+                + (if ($core | index("check:vuna-tests-units")) then ["check:vuna-tests-units"] else [] end)
+                + .parallel)}')
+          suite=$(printf '%s' "$matrix" | jq '(.item | length) > 0')
+          # 空 matrix 不进 `strategy`：计划里没有重件时矩阵给一个 `none` 占位，
+          # `suite` job 由下面的 `if` 跳过。
+          if [ "$suite" != "true" ]; then
+            matrix='{"item":["none"]}'
+          fi
+          core=$(printf '%s' "$plan" | jq -r '[.core[] | select(test("^check:vuna-tests-(gate|e2e|units)$") | not)] | join(" ")')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
           echo "core=$core" >> "$GITHUB_OUTPUT"
@@ -223,8 +216,9 @@ jobs:
     with:
       push: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
 
-  # matrix：完整 gate / e2e 的 shard、area 切片、native 窄档各占一个 runner。
-  # 每项都是 `check:` 引用，`_check.yml` 用 `run-refs` 直接构建。
+  # matrix：area 切片、smoke、native 窄档各占一个 runner；手动强制 `suite` 时
+  # gate / e2e / units 也会按 shard 进 matrix。每项都是 `check:` 引用，
+  # `_check.yml` 用 `run-refs` 直接构建。
   suite:
     needs: [detect, build]
     if: needs.detect.outputs.suite == 'true'
@@ -244,9 +238,9 @@ jobs:
       # native 自举窄档仍需 stage1 native 编译器，暂留 Nix 派生。
       runner: true
 
-  # 必需的汇总检查：跑计划里剩下的轻量检查（growth / static / diag …），并把
-  # matrix 的结论一并收进来。merge_group 上 matrix 已覆盖完整 gate + units + native，
-  # 汇总只跑非 suite 的 area 检查。
+  # 必需的汇总检查：跑计划里剩下的轻量检查（static / diag / single-pass …），并把
+  # matrix 的结论一并收进来。PR 与 merge_group 都只跑 fast 汇总，growth / 完整 gate
+  # 已由 profile 裁掉。
   # `!cancelled()`：needs 失败也照常跑（用 precondition 报结论），但 concurrency
   # 取消这次运行时不留下一个失败 check。
   gates:

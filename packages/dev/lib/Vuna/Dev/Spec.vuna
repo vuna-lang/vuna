@@ -132,8 +132,8 @@ commands =
       ["checks", "plan"]
       GDev
       "按分组展开，或按 type/area/pkg 标签计算 PR 计划"
-      "vuna-dev checks plan [--group NAME]... [--all] | [--json|--matrix] [--without-suite|--without-suite-covered] TYPE:AREA:PKG..."
-      [multiFlag "group" "NAME" "分组名（可重复）", boolFlag "all" "全部登记项", boolFlag "json" "单行 JSON（refs）", boolFlag "matrix" "单行 JSON（parallel / core 切分）", boolFlag "without-suite" "去掉完整 gate / e2e", boolFlag "without-suite-covered" "再去掉 gate/e2e 已覆盖的切片"]
+      "vuna-dev checks plan [--group NAME]... [--all] | [--profile pr|merge|nightly] [--json|--matrix] [--without-suite|--without-suite-covered] TYPE:AREA:PKG..."
+      [multiFlag "group" "NAME" "分组名（可重复）", boolFlag "all" "全部登记项", valueFlag "profile" "pr|merge|nightly" "按 tier 裁剪（缺省 full）", boolFlag "json" "单行 JSON（refs）", boolFlag "matrix" "单行 JSON（parallel / core 切分）", boolFlag "without-suite" "去掉完整 gate / e2e", boolFlag "without-suite-covered" "再去掉 gate/e2e 已覆盖的切片"]
       [],
     subCmd
       ["checks", "run"]

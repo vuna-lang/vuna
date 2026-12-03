@@ -58,13 +58,13 @@ scripts/github/pr.sh open --body-file /tmp/opencode/pr-body.md [--issue N | --no
 
 PR 的必需检查是 `pr / run` 与 `gates / run`。`pr-triage` 会根据标题与路径自动维护
 `type:*`、`pkg:*`、`area:*`（`pkg` / `area` 只从改动路径派生，不复制关联 issue 的标签）；
-PR 上 `gates.yml` 把 area 切片（`checks/slices.nix`）与 native 窄档切成独立 matrix
-job，汇总 job 只跑剩下的轻量检查；`merge_group` 上 matrix 固定加完整 `gate-shard-0..3 +
-units`，切片用例已被 shard 覆盖，作为合并队列的最终验证。不需要手工加
-`deep` / `suite`；main push 仍跑完整 `gate` 作为合并后兜底。
+`gates.yml` 按 tier 裁剪：PR 只跑 `fast + smoke`，合并队列再按本次 diff 加 `area` 切片。
+完整 gate / e2e / growth / native 由 main push 与 nightly 承接，不需要手工加
+`deep` / `suite`。
 
 ```console
-nix run .#vuna-dev -- checks plan type:bug pkg:compiler   # 本地预览将跑哪些检查
+nix run .#vuna-dev -- checks plan --profile pr type:bug pkg:compiler   # PR 会跑什么
+nix run .#vuna-dev -- checks plan --profile merge type:bug pkg:compiler # 队列会跑什么
 gh pr checks <n>                             # PR 自己的检查
 scripts/github/merge-queue.sh status              # 队列位置 / 状态 / ETA
 ```
