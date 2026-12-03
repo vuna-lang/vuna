@@ -336,7 +336,10 @@ let
     deps = pkgDeps.lsp;
     description = "vuna LSP plugin";
     propagateStore = true;
-    extraStores = [ vuna-fmt vuna-lint ];
+    extraStores = [
+      vuna-fmt
+      vuna-lint
+    ];
   };
 
   vuna-repl = mkPlugin {
