@@ -22,6 +22,7 @@ import Base.Effect.Types as EffTypes
 import Base.Effect.Core
 import Test.Case as TCase
 import Test.Env as TEnv
+import Test.Matrix as Matrix
 import Vuna.Test.Pipeline.Check as TCheck
 import Vuna.Test.Pipeline.Env as VEnv
 import Vuna.Test.Pipeline.Error as TError
@@ -178,8 +179,6 @@ export record Suite(..) where
   -- | case 数下限：family 整族从配置里消失时，孤儿审计（只看已声明目录）也看不到它，
   -- 用总数下限兜底。0 = 不检查。
   suiteMinCases : Int
-  -- | driver 清单（旧的 `[suite].suites`；新布局不再使用）。
-  suiteSuites : List String
 
 -- | 一个可执行的用例：元数据 + 可由 `Env` 物化的 `Test.Case` body。
 export record Case(..) where
@@ -377,32 +376,9 @@ familyKeys =
     "areas"
   ]
 
--- | 矩阵分类的合法取值（第一个是缺省值）。
-export matrixClasses : List String
-matrixClasses =
-  ["tool", "pure", "pure-cross", "effect-common", "effect-native", "effect-wasm", "effect-ocaml"]
-
--- | 矩阵分类 → 层次标签（`pure` / `effect` / `tool`）。
-export matrixLayer : String -> String
-matrixLayer "pure" = "pure"
-matrixLayer "pure-cross" = "pure"
-matrixLayer "effect-common" = "effect"
-matrixLayer "effect-native" = "effect"
-matrixLayer "effect-wasm" = "effect"
-matrixLayer "effect-ocaml" = "effect"
-matrixLayer _ = "tool"
-
--- | 矩阵分类 → 该用例要执行的目标（含 ocaml oracle；`tool` / `pure` 只在 ocaml 跑）。
-export matrixTargets : String -> List String
-matrixTargets "pure-cross" = ["ocaml", "wasm", "native"]
-matrixTargets "effect-common" = ["ocaml", "wasm", "native"]
-matrixTargets "effect-native" = ["ocaml", "native"]
-matrixTargets "effect-wasm" = ["ocaml", "wasm"]
-matrixTargets _ = ["ocaml"]
-
 -- | 派生 tag：`layer:<层次>` 与 `matrix:<分类>`，让 `--filter` 也能按分层筛选。
 export matrixTags : String -> List String
-matrixTags matrix = ["layer:${matrixLayer matrix}", "matrix:${matrix}"]
+matrixTags = Matrix.tagsOf
 
 -- | 派生 tag：`area:<名>`，让 `--area` 精确筛选（`--filter` 仍是子串）。
 export areaTags : List String -> List String
@@ -545,7 +521,7 @@ buildFamily suite entries name =
                                 (append (listOr [] flags.familyFlagTags) (matrixTags matrix))
                                 (areaTags areas)
                           in if kind == "auto" || kind == "golden" || kind == "error" || kind == "check-ok" || kind == "check-error" || kind == "check-session" || kind == "lint" || kind == "fix" || kind == "steps" then
-                            if memName matrix matrixClasses then
+                            if memName matrix Matrix.classes then
                               OkC
                                 (Family name suite.suiteOwner dir kind opts.familyOptEntry (boolOr True flags.familyFlagInterp) (boolOr False flags.familyFlagCheck) (boolOr True flags.familyFlagCompile) (boolOr True flags.familyFlagRun) (boolOr True flags.familyFlagCompare) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas)
                             else
@@ -592,28 +568,24 @@ buildSuiteWithEntries path repoRoot entries =
                   case getInt section "min_cases" entries of
                     ErrC e => ErrC e
                     OkC minOpt =>
-                      case getList section "suites" entries of
-                        ErrC e => ErrC e
-                        OkC suitesOpt =>
-                          let
-                            draft =
-                              Suite
-                                (strOr "vuna" nameOpt)
-                                (strOr "vuna" ownerOpt)
-                                root
-                                "${root}/test"
-                                repoRoot
-                                (intOr 0 jobsOpt)
-                                (intOr 300 timeoutOpt)
-                                []
-                                (intOr 0 minOpt)
-                                (listOr [] suitesOpt)
-                          in buildFamiliesWith draft entries (familyNames entries)
-                            >>= (
-                              \families =>
-                                OkC
-                                  (Suite draft.suiteName draft.suiteOwner draft.suiteRoot draft.suiteTestRoot draft.suiteRepoRoot draft.suiteDefaultJobs draft.suiteDefaultTimeout families draft.suiteMinCases draft.suiteSuites)
-                            )
+                      let
+                        draft =
+                          Suite
+                            (strOr "vuna" nameOpt)
+                            (strOr "vuna" ownerOpt)
+                            root
+                            "${root}/test"
+                            repoRoot
+                            (intOr 0 jobsOpt)
+                            (intOr 300 timeoutOpt)
+                            []
+                            (intOr 0 minOpt)
+                      in buildFamiliesWith draft entries (familyNames entries)
+                        >>= (
+                          \families =>
+                            OkC
+                              (Suite draft.suiteName draft.suiteOwner draft.suiteRoot draft.suiteTestRoot draft.suiteRepoRoot draft.suiteDefaultJobs draft.suiteDefaultTimeout families draft.suiteMinCases)
+                        )
 
 -- | 内部：按名列表逐个构造 family。
 buildFamiliesWith : Suite -> List TomlEntry -> List String -> Check (List Family)
@@ -750,10 +722,7 @@ wantCaseWith family source id want exitCode =
 
 -- | 内部：负例期望路径 `<base>.diag.json`（结构化诊断是唯一真源）。
 expectPath : Member nFs FsOp r => String -> Eff r String
-expectPath base =
-  do
-    exists <- pathExistsFile "${base}.diag.json"
-    if exists then pure "${base}.diag.json" else pure "${base}.diag.json"
+expectPath base = pure "${base}.diag.json"
 
 -- | 内部：目录型 family——`entry` 配置时每个子目录一个 case；目录缺失给一个
 -- `Broken` 占位 case。
@@ -982,15 +951,6 @@ discoverFamily suite family =
 -- ---------------------------------------------------------------
 -- 对外入口
 -- ---------------------------------------------------------------
--- | 对外入口：解析 suite 文件；相对路径按 cwd 补成绝对路径。
-export parseSuiteFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check Suite)
-parseSuiteFile path =
-  do
-    cwd <- envGetCwd
-    let
-      absPath = if startsWith "/" path then path else "${cwd}/${path}"
-    in parseSuiteAt absPath
-
 -- | 从包 manifest（`[test.family.*]`）解析 suite；`dir` 相对包根。
 export parsePackageTestFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check Suite)
 parsePackageTestFile path =
@@ -1080,21 +1040,6 @@ lastSegment : List String -> String
 lastSegment [] = ""
 lastSegment [x] = x
 lastSegment (x :: rest) = lastSegment rest
-
--- | 内部：读文件 → 解析 TOML → 构造 `Suite`。
-parseSuiteAt : Member nFs FsOp r => String -> Eff r (Check Suite)
-parseSuiteAt absPath =
-  do
-    contents <- readTextFile absPath
-    case contents of
-      ErrC e => pure (ErrC e)
-      OkC text =>
-        case parseTomlAt absPath text of
-          ErrC e => pure (ErrC e)
-          OkC entries =>
-            do
-              repoRoot <- findRepoRoot (suiteFileRoot absPath)
-              pure (buildSuiteWithEntries absPath repoRoot entries)
 
 -- | 对外入口：把每个 family 展开成 case；`corpus/run/12_fact.vuna` 存在时追加
 -- 一个固定的 seed 自举 case。
