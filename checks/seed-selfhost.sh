@@ -33,6 +33,9 @@ fi
 
 # 种子对 compiler 包分离编译 → stage1 源码集。
 # 与 nix/seed/rotate.sh 用同一入口（只 codegen、不链接），保证 seed-ocaml/ 与 s1 可比。
+# 两遍各自全新的包状态目录：harness 的共享 store 可能带着别的编译器写的接口，
+# 让 seed / stage1 走不同的摘要路径（rotation 也出于同一原因隔离）。
+export VUNA_PKG_STATE="$PWD/.seed-selfhost-state-a"
 "$VUNA_SEED" pack --no-compile --out s1 packages/compiler
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt s1
 
@@ -63,6 +66,7 @@ cp -r s1 b1
 ( cd b1 && sh build.sh ../vuna-stage1 )
 
 # stage1 再生成 → stage2 源码集；两者逐字节一致。
+export VUNA_PKG_STATE="$PWD/.seed-selfhost-state-b"
 ./vuna-stage1 pack --no-compile --out s2 packages/compiler
 diff -r s1 s2
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt s2
