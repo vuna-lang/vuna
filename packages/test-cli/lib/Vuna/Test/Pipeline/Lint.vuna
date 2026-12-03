@@ -1,5 +1,5 @@
 -- | lint / fix 夹具的 `Test.Case` body。
-module Vuna.Dev.Test.Lint where
+module Vuna.Test.Pipeline.Lint where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -10,8 +10,8 @@ import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Vuna.Compiler.Base.Common
-import Vuna.Dev.Test.Action
-import Vuna.Dev.Test.Env as VEnv
+import Vuna.Test.Pipeline.Action
+import Vuna.Test.Pipeline.Env as VEnv
 import Vuna.Lint
 
 -- | lint 输出与期望文本逐字比对。
