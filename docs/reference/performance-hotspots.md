@@ -679,15 +679,39 @@ import 名，但每个裸名解析仍对**每个 open 模块**走 `exportIndexOf
 （-3.6%）**。CPU 采样里 `dtp_strHash` 的份额 **8.8% → 6.9%**，其中 `Loader.Modules`
 相关样本 **96 → 18（-81%）**。
 
+**已处置（构造子 / 族表的字符串线性扫）**：构造子应用在 `checkAppCtorFuel` /
+`inferArgs` 的热路径上走 `ctorAppTerm (ecDatas ec)` → `dtCtorLookup`，对每份 data
+逐族扫构造子名；`ctorFamilyTable` 每次 case / 多 clause 分析都把全部 data 重新
+`map` 一遍；未使用定义告警的豁免判据对每个定义线性扫导出名 / 实例符号 / 契约名 /
+selector。
+
+处置：
+
+- `ctorAppTerm` / `ctorRefTerm` 的热调用点切到已有的 `*Ec` 版本（`ecCtorTbl`；
+  索引未建完时仍回落到族表线性扫，语义不变）；
+- `ecCtorFamily` 随 `ecAddData` 增量维护，`ctorFamilyTable` 直接读缓存（真相仍是
+  `ecDatas`）；`dtEvalExprInInfoCore` 构造 Ec 时用 `ctorFamilyOfDatas` 一次填好；
+- `packageDefsOf` 的包模块表、`unusedWarns` 的豁免面改成一次 `HashMap.ofNames`，
+  判定变 O(1)；
+- `spineOfType` / `resultSpine` 下沉到 `Core.Term`（族表判定在 Types 里复用）。
+
+读数（native，空 store 冷 `check packages/compiler`）：退休指令 **146.06 G → 136.95 G
+（-6.2%）**，native GC 分配 **16.19 GB → 15.39 GB（-5.0%）**，6 组交替 CPU 中位
+**26.21 s → 24.71 s（-5.7%）**、墙钟中位 **18.51 s → 17.62 s（-4.8%）**。OCaml 口径：
+指令 **60.45 G → 57.02 G（-5.7%）**、`allocated_words` **11.06 GB → 10.64 GB（-3.9%）**。
+
+**试过又撤掉（IR SCC 组内排序）**：`Analysis.groupOf` 用「成员集合 + 过滤全程序名字」
+生成组内顺序；改成 rank 表 + 按 rank 排序后，端到端指令只 **-0.4%**（建表与排序抵消了
+filter），cycle 在噪声内，撤。
+
 剩下的候选（按「比值 × 绝对值」排）：
 
 1. **lowering 的普遍常数**（2.4–3.7× 的来源）：中间值仍逐条落栈；内联预算已按指令数标定到
    600（每遍）附近，但 400–1000 之间只是平台，说明「按定义顺序取前 N 个」的选点质量还有
    空间——下一步是按收益排序（体大小 × 调用点位置），而不是继续加预算；
-2. **字符串键容器的剩余热点**：`Loader.Modules` 的模块查表已压掉；名字层面的剩余成本是
-   `entriesByName` 每个 open 模块一次名字哈希（合并索引要权衡构建成本），以及
-   `Core.Term.defLookup` / `Eval.force`、`Base.Intrinsics.findIntrinsic`、
-   `Ir.Analysis.groupOf` 的字符串键查找。要再降得动「名字 → Int 键」或容器表示，
+2. **字符串键容器的剩余热点**：`Core.Term.defLookup` / `Eval.force`（delta 展开每步查
+   全局名）、`Base.Intrinsics.findIntrinsic`、`Loader.Modules.entriesByName`，以及
+   `HashMap.insert` 的两层 COW。要再降得动「名字 → Int 键」或容器表示，
    影响面比解析缓存大；
 3. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：按 `--sample mem`
    拆开是**分散**的（`List` / `HashMap` / `Bytes` 单项都 <8%），没有单一可定点；要再压
