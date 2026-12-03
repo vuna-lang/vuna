@@ -123,7 +123,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Elab.Class` | class/instance 声明与实例体：类参数 kind、方法投影、实例头检查（重复/相干性；无命名实例、支持约束实例 ctx）、方法体精化；实例 ctx 与顶层签名 ctx 共用 `elabConstraintDomains`（含类参数 kind 校验），隐式字典 binder 按 RigΩ 绑定（运行时保留、可多次使用）；方法签名带 span，实例名=单类前缀+完整 head 名；刚性字典目标提升（`liftFreeDictGoals`）由 `DictPlan` 统一给出布局（binder 名 `#dict<组序号>`、最终 level、域、替代的元变量），签名/λ/自调用实参都从同一处读位置 | `checkInstanceHeads`、`elabInstanceBodies`、`elabConstraintDomains`、`liftFreeDictGoals`、`instanceName` |
 | `Elab.InstName` | 实例名生成规则（单类前缀 + 完整 head 名）的唯一实现 | `instanceName` |
 | `Elab.InstCoherence` | 实例相干性检查（重叠头判据） | `findInstanceClash`、`headsOverlap` |
-| `Elab.Driver` | 精化入口与程序组装：签名（约束 ctx → 隐式字典 binder）→ data/class/instance → 定义体（声明的字典目标先解到 ctx binder，剩余才提升）→ zonk/终止性检查 → `DtProgram`；洞目标（含洞名）。`goalsOfProgramTolerant` 与严格收尾拆开：只读 core 的 goals，未解洞也能给目标+上下文（供 `vuna goal` / LSP）。接口摘要路径用 `elabProgramFullWithAux`（起始 Ec 由依赖摘要注入；termAux 只喂 record 头与终止性的依赖上下文） | `elabProgramFull`、`elabProgramFullWithAux`、`goalsOfProgram`、`goalsOfProgramTolerant`、`dtEvalExprIn` |
+| `Elab.Driver` | 精化入口与程序组装：签名（约束 ctx → 隐式字典 binder）→ data/class/instance → 定义体（声明的字典目标先解到 ctx binder，剩余才提升）→ zonk/终止性检查 → `DtProgram`；洞目标（含洞名）。`goalsOfProgramTolerant` 与严格收尾拆开：只读 core 的 goals，未解洞也能给目标+上下文（供 `vuna-dev goal` / LSP）。接口摘要路径用 `elabProgramFullWithAux`（起始 Ec 由依赖摘要注入；termAux 只喂 record 头与终止性的依赖上下文） | `elabProgramFull`、`elabProgramFullWithAux`、`goalsOfProgram`、`goalsOfProgramTolerant`、`dtEvalExprIn` |
 | `Elab.Termination` | 终止性检查：调用图 + SCC，结构下降/守卫 Int 判据（无包级豁免）。输入是**精化后**的定义组（见 `Elab.Termination.ElabInput`）；`checkTerminationGroups` 只报告本包组名的失败，依赖包声明只作 SCT 上下文 | `checkTerminationGroups`、`checkTerminationDecls` |
 | `Elab.Termination.ElabInput` | 从 `DtProgram` 构造分析组：普通定义一组；实例字典按字段拆成 `<字典符号>#<方法>` 一组；`Term` → 分析表达式（丢弃擦除实参、`case` 分支转构造子模式、Nat 字面量 `TNat` / 开放链折回整数）；「投影 + 已知字典值」的调用点改写成语义分组名，跨实例同名方法因此不会误报自递归 | `elabTermInput`、`dictGroupKey` |
 | `Elab.Termination.Walk` | 终止性分析唯一的表达式遍历：结构递归与 fuel 语义只写一份，`WalkMode`（`WalkStr` / `WalkSite` / `WalkPos`）只决定叶子、调用点与尺寸策略（`WalkPos` 不扩投影/绑定、不认 HOF）；三种消费方是 `strClause`（size-change 边）、`siteCollect`（调用站点 + 盲站点）、`posWalk` / `posScanNames`（正性事实候选） | `walk`、`strClause`、`siteCollect`、`posScanNames` |
@@ -204,7 +204,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Vuna.Doc`（+ `Doc.Types`/`Comments`/`Model`/`Prose`/`Html`/`Run`） | docstring 提取 + 单文件交互 HTML（`vuna doc`）；见 [api-docs.md](api-docs.md) |
 | `Vuna.Sig` | 语法级类型打印单一真源（api / doc / search 共用） |
 | `Vuna.Search`（+ `Search.Types`/`Query`/`Run`） | 名称 / docstring / 类型检索（`vuna search`） |
-| `Vuna.Index`（+ `Index.Types`/`Scan`/`Query`/`Render`） | 源码符号索引（`vuna map` / `vuna api`；parse 级，进程内重建、不落对象库） |
+| `Vuna.Index`（+ `Index.Types`/`Scan`/`Query`/`Render`） | 源码符号索引（`vuna-dev map` / `vuna-dev api`；parse 级，进程内重建、不落对象库） |
 | `Vuna.Lsp`（+ `Lsp.Protocol`/`Diagnostics`/`Query`） | LSP 服务端（JSON-RPC over stdio；方法见 [tooling.md](tooling.md)） |
 | `Vuna.Json` | 最小 JSON 读写（LSP 用） |
 | `Vuna.TestRunner` | 包内测试运行器（`vuna test`） |

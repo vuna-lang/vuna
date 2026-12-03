@@ -1,4 +1,4 @@
--- | `vuna errors explain CODE` / `vuna errors list [PREFIX] [--json]`：按错误码查询目录条目
+-- | `vuna-dev errors explain CODE` / `vuna-dev errors list [PREFIX] [--json]`：按错误码查询目录条目
 -- （消息模板 + 说明 + 严重度 / 阶段 / 分类，能查到示例时再给示例）。
 --
 -- 数据源是各域的枚举条目（`tcAll` / `cgAll` / `icAll` / `lexAll` / `psAll` / `rnAll` /
@@ -9,7 +9,7 @@ module Vuna.Explain where
 import Vuna.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Spec
+import Vuna.Dev.Spec as DevSpec
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
@@ -135,14 +135,14 @@ explainCode code json =
           else
             fmap
               natToInt
-              (consolePrint "error: unknown diagnostic code `${code}` (try `vuna errors list`)\n")
+              (consolePrint "error: unknown diagnostic code `${code}` (try `vuna-dev errors list`)\n")
         pure 2
     Just i => if json then printInfoJson i else printInfo i
 
--- | `vuna errors list [PREFIX] [--json]` 的入口。
+-- | `vuna-dev errors list [PREFIX] [--json]` 的入口。
 export runExplainList : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
 runExplainList args =
-  case parseCmdArgs ["errors", "list"] args of
+  case parseTableArgs "vuna-dev" DevSpec.commands ["errors", "list"] args of
     ErrC e => explainUsageError (diagText e)
     OkC parsed =>
       case parsed.positionals of
@@ -150,10 +150,10 @@ runExplainList args =
         prefix :: _ =>
           if flagSet parsed "json" then listInfosJson allInfos prefix else listInfos allInfos prefix
 
--- | `vuna errors explain <CODE> [--json]` 的入口。
+-- | `vuna-dev errors explain <CODE> [--json]` 的入口。
 export runExplainCode : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
 runExplainCode args =
-  case parseCmdArgs ["errors", "explain"] args of
+  case parseTableArgs "vuna-dev" DevSpec.commands ["errors", "explain"] args of
     ErrC e => explainUsageError (diagText e)
     OkC parsed =>
       case parsed.positionals of
@@ -168,7 +168,7 @@ explainUsageError msg =
     _ <- consolePrint "error: ${msg}\n"
     pure 2
 
--- | 内部：JSON 输出一条条目（`vuna errors explain --json`）。本地转义，不依赖 `Vuna.Json`
+-- | 内部：JSON 输出一条条目（`vuna-dev errors explain --json`）。本地转义，不依赖 `Vuna.Json`
 -- （避免把 Explain 加进 Json 的依赖扇出）。
 printInfoJson : Member nFs FsOp r, Member nConsole ConsoleOp r => Info -> Eff r Int
 printInfoJson i =

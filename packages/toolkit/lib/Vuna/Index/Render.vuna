@@ -1,4 +1,4 @@
--- | `vuna map` / `vuna api` 的文本渲染。
+-- | `vuna-dev map` / `vuna-dev api` 的文本渲染。
 --
 -- 纯字符串拼装，不读源码；符号 doc 由 [Vuna.Doc] 按源码 + `[export]` 渲染后随索引带过来。
 module Vuna.Index.Render where
@@ -9,7 +9,7 @@ import Vuna.Index.Types
 -- ---------------------------------------------------------------
 -- 渲染
 -- ---------------------------------------------------------------
--- | 总览：按包分组的模块表（`vuna map` 的默认输出）。
+-- | 总览：按包分组的模块表（`vuna-dev map` 的默认输出）。
 export renderOverview : Index -> String
 renderOverview index =
   let
@@ -26,7 +26,7 @@ overviewSection ms pkg =
     title = if pkg == "" then "(no package)" else pkg
   in "\n## ${title}\n\n${join "\n" (map (\m => "  ${modName m}  ${modBytes m}B  ${modDecls m} decls") mine)}"
 
--- | 模块清单：每行「模块名、源文件路径」（`vuna map`）。
+-- | 模块清单：每行「模块名、源文件路径」（`vuna-dev map`）。
 export renderModules : Index -> String
 renderModules index =
   "${join "\n" (map (\m => "${modName m}  ${modPath m}") (indexModules index))}\n"

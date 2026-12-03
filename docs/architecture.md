@@ -290,7 +290,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   codeAction（lint quick fix）/ lint 诊断；`Vuna.Lsp.Semantic` 提供 semanticTokens/full
   （CST 词法流 + 声明表），`Vuna.Lsp.Highlight` / `Vuna.Lsp.Folding` 提供 documentHighlight
   与按缩进的 foldingRange。
-- `Vuna.Index`：parse 级索引 v3（`vuna map` / `vuna api`，`symDoc` / `symType`）；每次调用在
+- `Vuna.Index`：parse 级索引 v3（`vuna-dev map` / `vuna-dev api`，`symDoc` / `symType`）；每次调用在
   进程内重建（不落对象库）；`Vuna.Search` 消费它做名称/doc/类型检索。
 
 ## 5. 自举链：seed → vuna-seed → vuna-ocaml-compiler → 组装产物

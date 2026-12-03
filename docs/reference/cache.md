@@ -209,7 +209,7 @@
 - **没有 check 结果重放**：失败的 `check` 每次都重新精化（干净模块仍复用），不再落盘 Pass/Fail。
 - **没有构建产物缓存**：默认 build 只在 `.output` 的 `meta` 与输入一致时跳过；显式
   `--no-compile --out` 每次重跑 codegen。
-- **没有工具会话持久化**：`vuna map` / `api` 每次重建索引（约 3 s）；LSP/REPL 只在进程内
+- **没有工具会话持久化**：`vuna-dev map` / `api` 每次重建索引（约 3 s）；LSP/REPL 只在进程内
   复用 `ToolContext`。
 - `VUNA_ELAB_FULL=1` 强制全量精化（排障 / A-B 对拍）；`VUNA_IFACE_AUDIT=1` 在同一进程跑
   摘要与全量两条路径并逐字节比较诊断与产物；`VUNA_COMPILER_TAG=<tag>` 覆盖编译器身份。

@@ -250,7 +250,7 @@ vuna/base/compiler 三包源码统一按当前语言能力书写，新增/修改
 ## 洞（`_` / `?name`）
 
 表达式（check 位）可以留洞：匿名 `_`，或命名洞 `?name`（`?` 与标识符**紧邻**，不隔空格）。
-洞在精化时变成目标（goal）；`vuna goal` / LSP hover 报位置、目标类型与作用域内可见的绑定
+洞在精化时变成目标（goal）；`vuna-dev goal` / LSP hover 报位置、目标类型与作用域内可见的绑定
 （名字 + 类型），未解的洞在 `check` / `compile` / `build` 时报 `TC_UnsolvedHole`
 （命名洞的诊断带洞名）。
 
@@ -260,7 +260,7 @@ vuna/base/compiler 三包源码统一按当前语言能力书写，新增/修改
 - 同一个 `?name` 出现多次是**互相独立的洞**（不按名字共享求解）；
 - `?` 只有紧邻标识符时才是洞；要写 `?` 运算符的中缀 / section 用空格分隔
   （`a ? b`、`(? b)`），`(?h)` 是括号内的命名洞；
-- 洞不进索引：`vuna map` / references 不把洞名当引用。
+- 洞不进索引：`vuna-dev map` / references 不把洞名当引用。
 
 ## 内置宏（`name!`）
 

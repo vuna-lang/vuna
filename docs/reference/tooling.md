@@ -60,21 +60,21 @@ Nix 侧（同一台机，`nix build .#vuna`，含安装拷贝；改的同样是�
 来自两点：库包的接口由各自的派生算一次（含 `compiler` / `web-cli`），插件派生彼此独立、
 可以并行构建。
 
-## 1. `vuna goal`：洞目标与上下文
+## 1. `vuna-dev goal`：洞目标与上下文
 
-DT 里 `_` 是匿名洞，`?name` 是命名洞（`?` 与标识符紧邻）。`vuna goal` 列出文件里
+DT 里 `_` 是匿名洞，`?name` 是命名洞（`?` 与标识符紧邻）。`vuna-dev goal` 列出文件里
 每个洞的位置、目标类型与上下文：
 
 ```console
-$ vuna goal packages/compiler/test/corpus/dt/15_goal.vuna
+$ vuna-dev goal packages/compiler/test/corpus/dt/15_goal.vuna
 packages/compiler/test/corpus/dt/15_goal.vuna:7:11: goal Type
 
-$ vuna goal Holes.vuna        # 未解洞同样列出（容错查询）
+$ vuna-dev goal Holes.vuna        # 未解洞同样列出（容错查询）
 Holes.vuna:6:6: goal Int
   m : Int
   n : Int
 
-$ vuna goal Named.vuna        # 命名洞带名字
+$ vuna-dev goal Named.vuna        # 命名洞带名字
 Named.vuna:6:6: goal ?goal : Int
   m : Int
   n : Int

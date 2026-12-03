@@ -1,10 +1,11 @@
 #!/bin/sh
 # test/corpus/search/check.sh：`vuna search` 名称 / doc / 类型检索自检。
 #
-# 用法: sh check.sh <vuna>
+# 用法: sh check.sh <vuna> [<vuna-dev>]
 set -u
 
 VUNA=${1:?usage: check.sh <vuna>}
+VUNA_DEV=${2:-vuna-dev}
 case "$VUNA" in
   /*) ;;
   */*) VUNA=$(cd "$(dirname "$VUNA")" && pwd)/$(basename "$VUNA") ;;
@@ -86,7 +87,7 @@ check_contains "search non-workspace error" "$(cat "$tmp/nonws.log")" "vuna.toml
 
 # 类型打印（Vuna.Sig）：保留列表名必须还原成 [] / [..]，开放 :: 走中缀；
 # 不允许 @vuna@list@ 保留名或前缀形式 `(:: ...)` 泄漏到 api/search 输出。
-out=$(run_in_ws "$VUNA" api Demo.Search 2>&1)
+out=$(run_in_ws "$VUNA_DEV" api Demo.Search 2>&1)
 check_eq "api exit" "0" "$?"
 check_contains "api renders empty list literal" "$out" "runPure2 : (Eff [] a) -> a"
 check_contains "api renders infix cons" "$out" "Fetch :: r"

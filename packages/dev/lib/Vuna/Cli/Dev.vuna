@@ -8,6 +8,8 @@ module Vuna.Cli.Dev where
 
 import Vuna.Cli.Args
 import Vuna.Cli.Checks
+import Vuna.Cli.Index
+import Vuna.Explain
 import Vuna.Cli.Spec
 import Vuna.Dev.Spec as DevSpec
 import Vuna.Plugin.Command
@@ -38,12 +40,22 @@ devArgs ("obs" :: more) = runObs more
 devArgs ("ir" :: "dump" :: more) = irDumpArgs more
 devArgs ("ir" :: "decode" :: more) = irDecodeArgs more
 devArgs ("macro" :: more) = macroArgs more
+devArgs ("map" :: more) = mapArgs more
+devArgs ("api" :: more) = apiArgs more
+devArgs ("goal" :: more) = goalArgs more
+devArgs ("errors" :: "list" :: more) = runExplainList more
+devArgs ("errors" :: "explain" :: more) = runExplainCode more
 devArgs ("errors" :: "gen" :: genArgs) = genErrorsArgs genArgs
 devArgs ["errors"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["errors"]
-devArgs ("errors" :: bad :: _) = unknownSubcommandAs "vuna-dev" ["errors"] bad ["gen"]
+devArgs ("errors" :: bad :: _) =
+  unknownSubcommandAs "vuna-dev" ["errors"] bad ["list", "explain", "gen"]
 devArgs [] = usageErrorForInAs "vuna-dev" DevSpec.commands []
 devArgs (bad :: _) =
-  unknownSubcommandAs "vuna-dev" [] bad ["suite", "checks", "obs", "errors", "ir", "macro"]
+  unknownSubcommandAs
+    "vuna-dev"
+    []
+    bad
+    ["suite", "checks", "obs", "errors", "ir", "macro", "map", "api", "goal"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
 irDumpArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int

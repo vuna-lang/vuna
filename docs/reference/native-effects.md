@@ -267,7 +267,7 @@ Core `TPi`（增加效应域或引入新形式）、行合一半路（row variab
 - **`return` 不是全局关键字**：只在 handle 子句头按标识符识别，普通作用域里仍是合法
   标识符；return 子句的位置/重复由 `PS_HandleReturnMisplaced` 覆盖。
 - **工具链展示**：诊断里默认名省略（`ConsoleOp`）、显式名写 `<短标签>@<名字>`
-  （`ConsoleOp@audit`、`StateOp Nat@counter`）；`vuna api`/`doc`/LSP hover 仍是通用类型展示。
+  （`ConsoleOp@audit`、`StateOp Nat@counter`）；`vuna-dev api`/`doc`/LSP hover 仍是通用类型展示。
 - **宿主 op 不导出的粒度**：按 op 类型整体不导出，库侧提供 mock 构造器（mock op 独立
   类型或同名 mock 模块）。
 - **多深度 `::` 分支**：同一 `case` 里深 `::` 分支在前、浅 `::` 分支在后时，深分支
