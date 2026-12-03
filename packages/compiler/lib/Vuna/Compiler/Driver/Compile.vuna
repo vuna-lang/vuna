@@ -981,9 +981,7 @@ payloadSelfOk m =
 -- | 模块状态分桶用**编译器源码身份**（`build-id`），不用二进制 `cache-tag`：
 -- 同一份编译器源码换安装路径 / 重新链接出的二进制，产出的接口语义相同，应当复用
 -- 已有 iface（LSP 换二进制后退化为全量的根因）。编译器源码变化时 `build-id` 会变。
--- | iface 目录：默认与源码同布局（`<包目录>/lib/.../X.vuna` → 同目录 `X.iface`）；
--- `VUNA_IFACE_DIR` 非空时整体镜像到该根（`<根>/<包绝对目录>/lib/.../X.iface`），便于
--- 持久化/共享。相对值按进程 cwd 解析（启动时读取一次）。
+-- | iface 与源码同布局：`<包目录>/lib/.../X.vuna` → 同目录 `X.iface`。
 -- | 本包模块的 `SourceInfo`：源摘要直接取闭包扫描时算好的 `cmSrc`（同一个
 -- `contentAddress`），这里只补 mtime / size，不再重读源文件。
 ownSourceInfos : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (List (String, SourceInfo))

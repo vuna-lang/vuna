@@ -257,7 +257,7 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh checks/native-ir-stability.
   只置一次）。入口起 11 个线程会让「1.4 ms 级」的程序多付 0.5–1 ms（`bench/programs` 的
   `micro_*` 实测 +40%），懒启动后这些项回到 `ok`。
 
-**读数**（`check packages/compiler`，全冷、独立 `VUNA_STORE` / `VUNA_PKG_STATE`、
+**读数**（`check packages/compiler`，全冷、独立 `VUNA_PKG_STATE`、
 同窗口交替；宿主另有两个 `vuna-toolchain test` 在跑，墙钟 ±10%）：
 
 | 量 | w=1（串行） | w=核数（缺省） |

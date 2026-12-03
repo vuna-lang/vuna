@@ -215,7 +215,7 @@ cleanError e =
     pure 2
 
 -- | 内部：遍历时跳过的目录名：构建与仓库元数据（`.git` / `.direnv` / `node_modules` /
--- `result*` / `seed` 等）。`.local` 不跳过：`VUNA_IFACE_DIR=.local/iface` 时要能清到。
+-- `result*` / `seed` 等）。
 skipCleanDir : String -> Bool
 skipCleanDir name =
   name
