@@ -9,7 +9,7 @@ run: "$TMPDIR/tcomutual-out/bin/tcomutual" 2>&1
 exit: 0
 out-equals: 1
 file-contains: $TMPDIR/tcomutual-out/Main.s jmp .L
-run: sh -c '! grep -q "vuna_odd" "$TMPDIR/tcomutual-out/Main.s"'
+run: sh -c '! grep -q "vuna_Main_x46_odd" "$TMPDIR/tcomutual-out/Main.s"'
 
 # 9ac) 自递归尾调用：9 参自递归（3 个栈参数）走本地循环，常量栈跑完 100 万层；
 #      循环回边是函数内 label，不再 `jmp vuna_step`。
@@ -19,7 +19,7 @@ run: "$TMPDIR/tcowide-out/bin/tcowide" 2>&1
 exit: 0
 out-equals: 1000001
 file-contains: $TMPDIR/tcowide-out/Main.s jmp .L
-run: sh -c '! grep -q "jmp vuna_step$" "$TMPDIR/tcowide-out/Main.s"'
+run: sh -c '! grep -q "jmp vuna_Main_x46_step$" "$TMPDIR/tcowide-out/Main.s"'
 
 # 9ad) 尾位置穿透 `if` / `case` / `natCase`：三种形状的深递归都在常量栈上跑完。
 run: sh -c 'd="$TMPDIR/tcopos"; mkdir -p "$d/app"; printf "[package]\nname = \"tcopos\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Data.Nat as Nat\n\ndata Chain : Type where\n  Nil2 : Chain\n  Cons2 : Chain -> Chain\n\nbuild : Int -> Chain -> Chain\nbuild n acc = if n <= 0 then acc else build (n - 1) (Cons2 acc)\n\nifTail : Int -> Int\nifTail n = if n <= 0 then 0 else ifTail (n - 1)\n\nchainTail : Chain -> Int\nchainTail c = case c of\n  Nil2 => 0\n  Cons2 k => chainTail k\n\nnatTail : Nat -> Int\nnatTail n = case n of\n  Zero => 0\n  Succ k => natTail k\n\nmain : Int\nmain = ifTail 300000 + chainTail (build 300000 Nil2) + natTail (natFromInt 300000)\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/tcopos-out" "$d"'
@@ -35,11 +35,11 @@ exit: 0
 run: "$TMPDIR/tcofb-out/bin/tcofb" 2>&1
 exit: 0
 out-equals: 42
-run: sh -c 'grep -q "call vuna_wide8" "$TMPDIR/tcofb-out/Main.s"'
+run: sh -c 'grep -q "call vuna_Main_x46_wide8" "$TMPDIR/tcofb-out/Main.s"'
 exit: 0
-run: sh -c '! grep -q "jmp vuna_wide8" "$TMPDIR/tcofb-out/Main.s"'
+run: sh -c '! grep -q "jmp vuna_Main_x46_wide8" "$TMPDIR/tcofb-out/Main.s"'
 exit: 0
-run: sh -c 'grep -q "jmp vuna_narrow" "$TMPDIR/tcofb-out/Main.s"'
+run: sh -c 'grep -q "jmp vuna_Main_x46_narrow" "$TMPDIR/tcofb-out/Main.s"'
 exit: 0
 
 # 9ae2) Nat 前驱就地更新：`Succ k` 的 k 写回 scrutinee 的槽，尾递归循环没有临时槽
@@ -99,7 +99,7 @@ exit: 0
 run: "$TMPDIR/tcolam-out/bin/tcolam" 2>&1
 exit: 0
 out-equals: 36
-run: sh -c 'grep -c "jmp vuna_wide10$" "$TMPDIR/tcolam-out/Main.s"'
+run: sh -c 'grep -c "jmp vuna_Main_x46_wide10$" "$TMPDIR/tcolam-out/Main.s"'
 out-equals: 1
 
 # 9aj) 范围信息：守卫支配的计数器递减不再 wrap，非负常量除法走一条 `shr`。
@@ -213,8 +213,8 @@ exit: 0
 out-equals: 61
 run: sh -c '! grep -q "call rt_apply" "$TMPDIR/devirt-out/Main.s"'
 exit: 0
-run: sh -c 'grep -q "jmp vuna_dbl" "$TMPDIR/devirt-out/Main.s"'
+run: sh -c 'grep -q "jmp vuna_Main_x46_dbl" "$TMPDIR/devirt-out/Main.s"'
 exit: 0
-run: sh -c 'grep -q "vuna_static_vuna_plain_lam" "$TMPDIR/devirt-out/runtime.s"'
+run: sh -c 'grep -q "vuna_static_vuna_Main_x46_plain_lam" "$TMPDIR/devirt-out/runtime.s"'
 exit: 0
 
