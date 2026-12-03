@@ -854,7 +854,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 
 把「准备目录 → 跑命令 → 断言退出码 / 输出 / 文件」逐句翻译成步骤指令：命令本身只在
 check / compile / build / pack / fmt / lint / doc / map / api / goal / search / errors 时用
-`cli:`（进程内），需要真实 shell / 管道 / 重定向 / 产物执行时才用 `run:`；断言用 `exit:` /
+`cli:`（进程内；`map` / `api` / `goal` / `errors` 与 `vuna-dev` 共用 `Vuna.Inspect.*` 实现），需要真实 shell / 管道 / 重定向 / 产物执行时才用 `run:`；断言用 `exit:` /
 `out-*` / `file-*`。相似夹具用 `for-each:`，互不依赖的命令用 `parallel:`，重复构建用
 `build-group:` / `use-build:`。只有 PTY / stdio / 产物执行 / 另一个二进制 / `VUNA_LOG`
 调试流等构造上不可进程内的场景才保留 `run: "$VUNA"`；这些必须在
