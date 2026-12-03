@@ -81,7 +81,7 @@ let v_pkgExportedNamesOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext)
 ) in (let publicSet = (B_dContainer_dHashMap.v_ofNames publicMods) in (let entries = ((B_dData_dList.v_concatMap Loader_dModules.v_moduleExportsOf) ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Loader_dModules.v_moduleNameOf m)) publicSet))) mods)) in ((B_dData_dList.v_map v_exportTargetName) entries)))))
 
 # 151 "Vuna/Compiler/Driver/Dt/Warn.vuna"
-let v_recordFieldNamesOf = (fun (dd : Elab_dTypes.t_DtData) -> { B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtDataName dd); B_dData_dPair.f_Pair_second = ((B_dData_dList.v_map Elab_dTypes.v_dtFieldName) (Elab_dTypes.v_dtDataFields dd)) })
+let v_recordFieldNamesOf = (fun (dd : Elab_dTypes.t_DtData) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDataName dd); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_map Elab_dTypes.v_dtFieldName) (Elab_dTypes.v_dtDataFields dd)) })
 
 # 156 "Vuna/Compiler/Driver/Dt/Warn.vuna"
 let v_selectorNamesOf = (fun (dd : Elab_dTypes.t_DtData) -> ((B_dData_dList.v_map (fun (f : string) -> ((v_selectorNameOf (Elab_dTypes.v_dtDataName dd)) f))) ((B_dData_dList.v_map Elab_dTypes.v_dtFieldName) (Elab_dTypes.v_dtDataFields dd))))

@@ -94,7 +94,7 @@ let rec v_countMisses = (fun (mc0 : t_PlannedNode B_dData_dList.t_List) -> (matc
 # 108 "Vuna/Compiler/Driver/Graph.vuna"
 let rec v_planSummaryGo = (fun (mc0 : t_PlannedNode B_dData_dList.t_List B_dData_dList.t_List) (mc1 : int) (mc2 : int) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__14, dtb__15) -> (((v_planSummaryGo dtb__15) (mc1 + (v_countHits dtb__14))) (mc2 + (v_countMisses dtb__14)))
-  | B_dData_dList.C_List_Nil -> { B_dData_dPair.f_Pair_first = mc1; B_dData_dPair.f_Pair_second = mc2 }
+  | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = mc2 }
   | _ -> failwith "DT: impossible branch"
 ))
 

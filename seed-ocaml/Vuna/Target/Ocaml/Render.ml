@@ -60,8 +60,8 @@ let v_ctorDecl = (fun (qual : (string) -> string) (c : Vuna_dTarget_dOcaml_dMode
 )))
 
 # 65 "Vuna/Target/Ocaml/Render.vuna"
-let v_fieldDecl = (fun (mc0 : (string) -> string) (mc1 : (string, Vuna_dTarget_dOcaml_dModel.t_OTy) B_dData_dPair.t_Pair) -> (match mc1 with
-  | { B_dData_dPair.f_Pair_first = dtb__15; B_dData_dPair.f_Pair_second = dtb__16 } -> (String.concat "" [dtb__15; " : "; ((v_renderTy mc0) dtb__16)])
+let v_fieldDecl = (fun (mc0 : (string) -> string) (mc1 : (string, Vuna_dTarget_dOcaml_dModel.t_OTy) B_dData_dTuple.t_Tuple2) -> (match mc1 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__15; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__16 } -> (String.concat "" [dtb__15; " : "; ((v_renderTy mc0) dtb__16)])
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -94,14 +94,14 @@ let rec v_renderPat = (fun (mc0 : Vuna_dTarget_dOcaml_dModel.t_OPat) -> (match m
   | _ -> failwith "DT: impossible branch"
 ))
 # 85 "Vuna/Target/Ocaml/Render.vuna"
-and v_fieldAssign = (fun (mc0 : (string, Vuna_dTarget_dOcaml_dModel.t_OPat) B_dData_dPair.t_Pair) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__30; B_dData_dPair.f_Pair_second = dtb__31 } -> (String.concat "" [dtb__30; " = "; (v_renderPat dtb__31)])
+and v_fieldAssign = (fun (mc0 : (string, Vuna_dTarget_dOcaml_dModel.t_OPat) B_dData_dTuple.t_Tuple2) -> (match mc0 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__30; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__31 } -> (String.concat "" [dtb__30; " = "; (v_renderPat dtb__31)])
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 88 "Vuna/Target/Ocaml/Render.vuna"
-let v_binderText = (fun (mc0 : (string, string B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__32; B_dData_dPair.f_Pair_second = dtb__33 } -> (match dtb__33 with
+let v_binderText = (fun (mc0 : (string, string B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2) -> (match mc0 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__32; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__33 } -> (match dtb__33 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__34) -> (String.concat "" ["("; dtb__32; " : "; dtb__34; ")"])
   | B_dData_dMaybe.C_Maybe_Nothing -> dtb__32
   | _ -> failwith "DT: impossible branch"
@@ -138,14 +138,14 @@ let rec v_renderTerm = (fun (mc0 : Vuna_dTarget_dOcaml_dModel.t_OTerm) -> (match
   | _ -> failwith "DT: impossible branch"
 ))
 # 117 "Vuna/Target/Ocaml/Render.vuna"
-and v_renderArm = (fun (mc0 : (Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__63; B_dData_dPair.f_Pair_second = dtb__64 } -> (String.concat "" ["  | "; (v_renderPat dtb__63); " -> "; (v_renderTerm dtb__64); "\n"])
+and v_renderArm = (fun (mc0 : (Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2) -> (match mc0 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__63; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__64 } -> (String.concat "" ["  | "; (v_renderPat dtb__63); " -> "; (v_renderTerm dtb__64); "\n"])
   | _ -> failwith "DT: impossible branch"
 ))
 # 120 "Vuna/Target/Ocaml/Render.vuna"
-and v_recordField = (fun (mc0 : (string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__65; B_dData_dPair.f_Pair_second = dtb__66 } -> (String.concat "" [dtb__65; " = "; (v_renderTerm dtb__66)])
+and v_recordField = (fun (mc0 : (string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2) -> (match mc0 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__65; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__66 } -> (String.concat "" [dtb__65; " = "; (v_renderTerm dtb__66)])
   | _ -> failwith "DT: impossible branch"
 ))
 # 123 "Vuna/Target/Ocaml/Render.vuna"
-and v_recordFields = (fun (fields : (string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((B_dData_dList.v_map v_recordField) fields))
+and v_recordFields = (fun (fields : (string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((B_dData_dList.v_map v_recordField) fields))

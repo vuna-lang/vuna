@@ -37,7 +37,7 @@ let v_irRtSymText = (fun (mc0 : t_IrRtSym) -> (match mc0 with
 ))
 
 # 68 "Vuna/Ir/Sym.vuna"
-let v_symTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((B_dData_dList.v_map (fun (s : t_IrRtSym) -> { B_dData_dPair.f_Pair_first = (v_irRtSymText s); B_dData_dPair.f_Pair_second = s })) v_irRtAllSyms)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil))
+let v_symTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((B_dData_dList.v_map (fun (s : t_IrRtSym) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_irRtSymText s); B_dData_dTuple.f_Tuple2_t2_u1 = s })) v_irRtAllSyms)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil))
 
 # 72 "Vuna/Ir/Sym.vuna"
 let v_irRtSymOfText = (fun (s : string) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) s) v_symTbl))

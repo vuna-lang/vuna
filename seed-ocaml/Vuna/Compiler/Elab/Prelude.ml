@@ -62,7 +62,7 @@ let rec v_ityToTermEnv = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Base_dI
   | Base_dIntrinsics.C_IType_IFun1 (dtb__14, dtb__15) -> (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_Rig1, ((v_ityToTermEnv mc0) dtb__14), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ ("_", mc0))) dtb__15)))
   | Base_dIntrinsics.C_IType_IFun (dtb__16, dtb__17) -> (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_RigOmega, ((v_ityToTermEnv mc0) dtb__16), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ ("_", mc0))) dtb__17)))
   | Base_dIntrinsics.C_IType_IGlobal (dtb__18) -> (Core_dTerm.C_Term_TGlobal (dtb__18))
-  | Base_dIntrinsics.C_IType_IEffHost (dtb__19) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effTypeName)), (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowConsCtor, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effNamedName)), (Core_dTerm.C_Term_TStr (Base_dIntrinsics.v_effDefaultInstance)), Core_dTerm.C_Rig_Rig0)), (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effHostOpName)), Core_dTerm.C_Rig_Rig0)); B_dData_dPair.f_Pair_second = Core_dTerm.C_Rig_Rig0 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowNilCtor, B_dData_dList.C_List_Nil)); B_dData_dPair.f_Pair_second = Core_dTerm.C_Rig_Rig0 }, B_dData_dList.C_List_Nil)))))), Core_dTerm.C_Rig_Rig0)), ((v_ityToTermEnv mc0) dtb__19), Core_dTerm.C_Rig_Rig0))
+  | Base_dIntrinsics.C_IType_IEffHost (dtb__19) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effTypeName)), (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowConsCtor, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effNamedName)), (Core_dTerm.C_Term_TStr (Base_dIntrinsics.v_effDefaultInstance)), Core_dTerm.C_Rig_Rig0)), (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effHostOpName)), Core_dTerm.C_Rig_Rig0)); B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowNilCtor, B_dData_dList.C_List_Nil)); B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, B_dData_dList.C_List_Nil)))))), Core_dTerm.C_Rig_Rig0)), ((v_ityToTermEnv mc0) dtb__19), Core_dTerm.C_Rig_Rig0))
   | Base_dIntrinsics.C_IType_IEff (dtb__20) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effTypeName)), (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowNilCtor, B_dData_dList.C_List_Nil)), Core_dTerm.C_Rig_Rig0)), ((v_ityToTermEnv mc0) dtb__20), Core_dTerm.C_Rig_Rig0))
   | Base_dIntrinsics.C_IType_IList (dtb__21) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_listFamilyName)), ((v_ityToTermEnv mc0) dtb__21), Core_dTerm.C_Rig_Rig0))
   | Base_dIntrinsics.C_IType_INat -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_natTypeName))
@@ -81,13 +81,13 @@ let v_ityToTerm = (fun (ty : Base_dIntrinsics.t_IType) -> ((v_ityToTermEnv B_dDa
 let[@tail_mod_cons] rec v_typeCtorKindTerm = (fun (arity : int) -> (if (arity <= 0) then (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)) else (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_Rig0, (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)), (v_typeCtorKindTerm (arity - 1))))))
 
 # 136 "Vuna/Compiler/Elab/Prelude.vuna"
-let v_preludeTypeGlobals = ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dPair.f_Pair_first = (Obj.magic n); B_dData_dPair.f_Pair_second = (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)) })) Base_dIntrinsics.v_typeIntrinsicNames)) ((B_dData_dList.v_map (fun (t : Base_dIntrinsics.t_TypeIntrinsic) -> { B_dData_dPair.f_Pair_first = (Base_dIntrinsics.v_typeIntrinsicCtorName t); B_dData_dPair.f_Pair_second = (v_typeCtorKindTerm (Base_dIntrinsics.v_typeIntrinsicCtorArity t)) })) Base_dIntrinsics.v_typeIntrinsicArities))
+let v_preludeTypeGlobals = ((B_dData_dList.v_append ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic n); B_dData_dTuple.f_Tuple2_t2_u1 = (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)) })) Base_dIntrinsics.v_typeIntrinsicNames)) ((B_dData_dList.v_map (fun (t : Base_dIntrinsics.t_TypeIntrinsic) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dIntrinsics.v_typeIntrinsicCtorName t); B_dData_dTuple.f_Tuple2_t2_u1 = (v_typeCtorKindTerm (Base_dIntrinsics.v_typeIntrinsicCtorArity t)) })) Base_dIntrinsics.v_typeIntrinsicArities))
 
 # 142 "Vuna/Compiler/Elab/Prelude.vuna"
-let v_preludeValueGlobals = ((B_dData_dList.v_map (fun (i : Base_dIntrinsics.t_Intrinsic) -> { B_dData_dPair.f_Pair_first = (Base_dIntrinsics.v_intrinsicName i); B_dData_dPair.f_Pair_second = (v_ityToTerm (Base_dIntrinsics.v_intrinsicSignature i)) })) Base_dIntrinsics.v_userIntrinsics)
+let v_preludeValueGlobals = ((B_dData_dList.v_map (fun (i : Base_dIntrinsics.t_Intrinsic) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dIntrinsics.v_intrinsicName i); B_dData_dTuple.f_Tuple2_t2_u1 = (v_ityToTerm (Base_dIntrinsics.v_intrinsicSignature i)) })) Base_dIntrinsics.v_userIntrinsics)
 
 # 147 "Vuna/Compiler/Elab/Prelude.vuna"
-let v_internalValueGlobals = ((B_dData_dList.v_map (fun (i : Base_dIntrinsics.t_Intrinsic) -> { B_dData_dPair.f_Pair_first = (Base_dIntrinsics.v_intrinsicName i); B_dData_dPair.f_Pair_second = (v_ityToTerm (Base_dIntrinsics.v_intrinsicSignature i)) })) Base_dIntrinsics.v_internalIntrinsics)
+let v_internalValueGlobals = ((B_dData_dList.v_map (fun (i : Base_dIntrinsics.t_Intrinsic) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dIntrinsics.v_intrinsicName i); B_dData_dTuple.f_Tuple2_t2_u1 = (v_ityToTerm (Base_dIntrinsics.v_intrinsicSignature i)) })) Base_dIntrinsics.v_internalIntrinsics)
 
 # 151 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_preludeGlobals = ((B_dData_dList.v_append v_preludeTypeGlobals) ((B_dData_dList.v_append v_preludeValueGlobals) v_internalValueGlobals))
@@ -126,11 +126,11 @@ let[@tail_mod_cons] rec v_prependParams = (fun (mc0 : string B_dData_dList.t_Lis
 let v_baseNameOf = (fun (name : string) -> (Base_dSource.v_lastSeg name))
 
 # 209 "Vuna/Compiler/Elab/Prelude.vuna"
-let rec v_classMethodProjectionGo = (fun (mc0 : string) (mc1 : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc2 : string) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__26, dtb__27) -> (if ((v_baseNameOf (B_dData_dPair.v_firstOf dtb__26)) = mc0) then (B_dData_dPair.v_firstOf dtb__26) else (((v_classMethodProjectionGo mc0) dtb__27) mc2))
+let rec v_classMethodProjectionGo = (fun (mc0 : string) (mc1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : string) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__26, dtb__27) -> (if ((v_baseNameOf (B_dData_dTuple_dOps.v_firstOf dtb__26)) = mc0) then (B_dData_dTuple_dOps.v_firstOf dtb__26) else (((v_classMethodProjectionGo mc0) dtb__27) mc2))
   | B_dData_dList.C_List_Nil -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 206 "Vuna/Compiler/Elab/Prelude.vuna"
-let v_classMethodProjection = (fun (methods : (string, Core_dTerm.t_Term) B_dData_dPair.t_Pair B_dData_dList.t_List) (short : string) -> (((v_classMethodProjectionGo short) methods) short))
+let v_classMethodProjection = (fun (methods : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (short : string) -> (((v_classMethodProjectionGo short) methods) short))

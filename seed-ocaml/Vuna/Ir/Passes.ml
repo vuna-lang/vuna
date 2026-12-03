@@ -146,9 +146,9 @@ let v_checkPassBefore = (fun (spec : t_PassSpec) (ds : Vuna_dIr_dModel.t_IrDef B
 ) else (B_dData_dResult.C_Result_Ok (0))))
 
 # 228 "Vuna/Ir/Passes.vuna"
-let v_checkHeadBefore = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (match mc0 with
+let v_checkHeadBefore = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__6, dtb__7) -> (match dtb__6 with
-  | { B_dData_dPair.f_Pair_first = dtb__8; B_dData_dPair.f_Pair_second = dtb__9 } -> ((v_checkPassBefore dtb__8) mc1)
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__8; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__9 } -> ((v_checkPassBefore dtb__8) mc1)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (B_dData_dResult.C_Result_Ok (0))
@@ -156,9 +156,9 @@ let v_checkHeadBefore = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData
 ))
 
 # 234 "Vuna/Ir/Passes.vuna"
-let rec v_checkAfterAll = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
+let rec v_checkAfterAll = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__10, dtb__11) -> (match dtb__10 with
-  | { B_dData_dPair.f_Pair_first = dtb__12; B_dData_dPair.f_Pair_second = dtb__13 } -> (match ((v_checkPassAfter dtb__12) dtb__13) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__12; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__13 } -> (match ((v_checkPassAfter dtb__12) dtb__13) with
   | B_dData_dResult.C_Result_Err (dtb__14) -> (B_dData_dResult.C_Result_Err (dtb__14))
   | B_dData_dResult.C_Result_Ok (dtb__15) -> (v_checkAfterAll dtb__11)
   | _ -> failwith "DT: impossible branch"
@@ -173,7 +173,7 @@ let rec v_checkAfterAll = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dDa
 let v_takeLast = (fun (n : int) xs -> ((B_dData_dList.v_take n) (B_dData_dList.v_reverse xs)))
 
 # 242 "Vuna/Ir/Passes.vuna"
-let v_selectStages = (fun (full : bool) (stages : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if full then stages else (match stages with
+let v_selectStages = (fun (full : bool) (stages : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if full then stages else (match stages with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__16, dtb__17) -> (B_dData_dList.C_List__x58__x58_ (dtb__16, ((v_takeLast 1) dtb__17)))
   | _ -> failwith "DT: impossible branch"

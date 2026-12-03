@@ -3,7 +3,7 @@ type t_LdDiag = C_LdDiag_EntryFileNotFound of (string) | C_LdDiag_ImportCycle of
 and t_LdCode = C_LdCode_LD_uEntryFileNotFound | C_LdCode_LD_uImportCycle | C_LdCode_LD_uInvalidModuleName | C_LdCode_LD_uModuleHeaderInEntryFile | C_LdCode_LD_uModuleHeaderInEntrySource | C_LdCode_LD_uReservedEntryModule | C_LdCode_LD_uModuleNotFound | C_LdCode_LD_uModuleNotExported | C_LdCode_LD_uLayerViolation
 and t_LdEntry = { f_LdEntry_ldEntryCode : string; f_LdEntry_ldEntryTemplate : string; f_LdEntry_ldEntryDesc : string }
 
-# 70 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 68 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Loader_x36_46_x36_LdCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
   | C_LdCode_LD_uEntryFileNotFound -> "LD_EntryFileNotFound"
   | C_LdCode_LD_uImportCycle -> "LD_ImportCycle"
@@ -17,13 +17,13 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 70 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 68 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Loader_x36_46_x36_LdCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uEntryFileNotFound, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uImportCycle, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uInvalidModuleName, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uModuleHeaderInEntryFile, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uModuleHeaderInEntrySource, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uReservedEntryModule, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uModuleNotFound, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uModuleNotExported, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uLayerViolation, B_dData_dList.C_List_Nil))))))))))))))))))))
 
-# 86 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 84 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldCodeText = (fun (c : t_LdCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Loader_x36_46_x36_LdCode) c))
 
-# 90 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 88 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldCodeOf = (fun (mc0 : t_LdDiag) -> (match mc0 with
   | C_LdDiag_LayerViolation -> C_LdCode_LD_uLayerViolation
   | C_LdDiag_ModuleNotExported (dtb__0, dtb__1) -> C_LdCode_LD_uModuleNotExported
@@ -37,10 +37,10 @@ let v_ldCodeOf = (fun (mc0 : t_LdDiag) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 102 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 100 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldCode = (fun (e : t_LdDiag) -> (v_ldCodeText (v_ldCodeOf e)))
 
-# 108 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 106 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldTemplate = (fun (mc0 : t_LdCode) -> (match mc0 with
   | C_LdCode_LD_uLayerViolation -> "module <0> (layer <2>) cannot import <1> (layer <3>)"
   | C_LdCode_LD_uModuleNotExported -> "module <0> is not exported by package <1>"
@@ -54,7 +54,7 @@ let v_ldTemplate = (fun (mc0 : t_LdCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 120 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 118 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldDesc = (fun (mc0 : t_LdCode) -> (match mc0 with
   | C_LdCode_LD_uLayerViolation -> "\232\183\168\229\177\130\229\175\188\229\133\165"
   | C_LdCode_LD_uModuleNotExported -> "\230\168\161\229\157\151\230\156\170\232\162\171\229\140\133\229\175\188\229\135\186"
@@ -68,43 +68,43 @@ let v_ldDesc = (fun (mc0 : t_LdCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 136 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 134 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_allLdCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Loader_x36_46_x36_LdCode)
 
-# 140 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 138 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldAll = ((B_dData_dList.v_map (fun (c : t_LdCode) -> { f_LdEntry_ldEntryCode = (v_ldCodeText c); f_LdEntry_ldEntryTemplate = (v_ldTemplate c); f_LdEntry_ldEntryDesc = (v_ldDesc c) })) v_allLdCodes)
 
-# 143 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 141 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldMsg = (fun (e : t_LdDiag) (args : string B_dData_dVec.t_Vec) -> (let c = (v_ldCodeOf e) in (((((Base_dDiagnostics_dCommon.v_mkDiag Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhLoad) Base_dDiag.C_Category_CatPackage) (v_ldCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_ldTemplate c)) args))))
 
-# 149 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 147 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldErr = (fun (e : t_LdDiag) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((v_ldMsg e) args))))
 
-# 153 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 151 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldErr0 = (fun (e : t_LdDiag) -> ((v_ldErr e) B_dData_dVec.C_Vec_Nil))
 
-# 157 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 155 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldErr1 = (fun (e : t_LdDiag) (a0 : string) -> ((v_ldErr e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
 
-# 161 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 159 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldErr4 = (fun (e : t_LdDiag) (a0 : string) (a1 : string) (a2 : string) (a3 : string) -> ((v_ldErr e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, (B_dData_dVec.C_Vec__x58__x58_ (a2, (B_dData_dVec.C_Vec__x58__x58_ (a3, B_dData_dVec.C_Vec_Nil))))))))))
 
-# 165 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 163 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldErr2 = (fun (e : t_LdDiag) (a0 : string) (a1 : string) -> ((v_ldErr e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, B_dData_dVec.C_Vec_Nil))))))
 
-# 131 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 129 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldEntryCode = (fun (p : t_LdEntry) -> (match p with
   | { f_LdEntry_ldEntryCode = dtb__10; f_LdEntry_ldEntryTemplate = dtb__11; f_LdEntry_ldEntryDesc = dtb__12 } -> dtb__10
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 132 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 130 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldEntryTemplate = (fun (p : t_LdEntry) -> (match p with
   | { f_LdEntry_ldEntryCode = dtb__13; f_LdEntry_ldEntryTemplate = dtb__14; f_LdEntry_ldEntryDesc = dtb__15 } -> dtb__14
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 133 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
+# 131 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldEntryDesc = (fun (p : t_LdEntry) -> (match p with
   | { f_LdEntry_ldEntryCode = dtb__16; f_LdEntry_ldEntryTemplate = dtb__17; f_LdEntry_ldEntryDesc = dtb__18 } -> dtb__18
   | _ -> failwith "DT: impossible branch"

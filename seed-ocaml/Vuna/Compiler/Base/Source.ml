@@ -35,8 +35,8 @@ let v_splitOnDot = (fun (s : string) -> ((v_splitOnChar 46) s))
 
 # 115 "Vuna/Compiler/Base/Source.vuna"
 let v_splitLastDot = (fun (parts : string B_dData_dList.t_List) -> (match (B_dData_dList.v_reverse parts) with
-  | B_dData_dList.C_List_Nil -> { B_dData_dPair.f_Pair_first = B_dData_dList.C_List_Nil; B_dData_dPair.f_Pair_second = "" }
-  | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> { B_dData_dPair.f_Pair_first = (B_dData_dList.v_reverse dtb__10); B_dData_dPair.f_Pair_second = dtb__9 }
+  | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = "" }
+  | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse dtb__10); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__9 }
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -65,7 +65,7 @@ let v_lastSeg = (fun (name : string) -> (((v_lastSegGo name) ((String.length nam
 
 # 153 "Vuna/Compiler/Base/Source.vuna"
 let v_prefixOfName = (fun (name : string) -> (match (v_splitLastDot (v_splitOnDot name)) with
-  | { B_dData_dPair.f_Pair_first = dtb__15; B_dData_dPair.f_Pair_second = dtb__16 } -> (v_joinDots dtb__15)
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__15; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__16 } -> (v_joinDots dtb__15)
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -91,8 +91,8 @@ let rec v_joinArrows = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 wi
 
 # 176 "Vuna/Compiler/Base/Source.vuna"
 let rec v_splitPathChars = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__21, dtb__22) -> (if (dtb__21 = 47) then { B_dData_dPair.f_Pair_first = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse mc1)); B_dData_dPair.f_Pair_second = (B_dData_dList.dtp_pack dtb__22) } else ((v_splitPathChars dtb__22) (B_dData_dList.C_List__x58__x58_ (dtb__21, mc1))))
-  | B_dData_dList.C_List_Nil -> (let chars = (B_dData_dList.v_reverse mc1) in { B_dData_dPair.f_Pair_first = ""; B_dData_dPair.f_Pair_second = (B_dData_dList.dtp_pack chars) })
+  | B_dData_dList.C_List__x58__x58_ (dtb__21, dtb__22) -> (if (dtb__21 = 47) then { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse mc1)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.dtp_pack dtb__22) } else ((v_splitPathChars dtb__22) (B_dData_dList.C_List__x58__x58_ (dtb__21, mc1))))
+  | B_dData_dList.C_List_Nil -> (let chars = (B_dData_dList.v_reverse mc1) in { B_dData_dTuple.f_Tuple2_t2_u0 = ""; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.dtp_pack chars) })
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -100,7 +100,7 @@ let rec v_splitPathChars = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dD
 let v_splitPath = (fun (path : string) -> ((v_splitPathChars (B_dData_dList.dtp_unpack path)) B_dData_dList.C_List_Nil))
 
 # 185 "Vuna/Compiler/Base/Source.vuna"
-let v_baseName = (fun (path : string) -> (B_dData_dPair.v_secondOf (v_splitPath path)))
+let v_baseName = (fun (path : string) -> (B_dData_dTuple_dOps.v_secondOf (v_splitPath path)))
 
 # 203 "Vuna/Compiler/Base/Source.vuna"
 let rec v_dropPastSlash = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with

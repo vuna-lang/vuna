@@ -113,7 +113,7 @@ let v_depKeyOf = (fun (dep : Frontend_dManifest.t_Dependency) -> (let key = (mat
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in { B_dData_dPair.f_Pair_first = (Frontend_dManifest.v_depAliasOf dep); B_dData_dPair.f_Pair_second = key }))
+) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dManifest.v_depAliasOf dep); B_dData_dTuple.f_Tuple2_t2_u1 = key }))
 
 # 161 "Vuna/Compiler/Frontend/Packages/Source.vuna"
 let v_packageSourceEff = (fun (dtb_u_u256 : string) (dtb_u_u259 : string) (dtb_u_u260 : Frontend_dManifest.t_Manifest) -> (Obj.repr ((fun (dtb_u_u265 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u268 = (((v_packageFilesEff_u_udirect dtb_u_u256) dtb_u_u259) dtb_u_u265) in (match dtb_u_u268 with

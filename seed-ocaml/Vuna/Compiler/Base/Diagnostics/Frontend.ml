@@ -1,12 +1,12 @@
 open Vuna_runtime
 type t_LexDiag = C_LexDiag_UnterminatedBlockComment | C_LexDiag_UnterminatedString | C_LexDiag_UnterminatedInterpolation | C_LexDiag_UnknownEscape | C_LexDiag_UnexpectedCharacter | C_LexDiag_IntLiteralOutOfRange
 and t_LexCode = C_LexCode_LX_uUnterminatedBlockComment | C_LexCode_LX_uUnterminatedString | C_LexCode_LX_uUnterminatedInterpolation | C_LexCode_LX_uUnknownEscape | C_LexCode_LX_uUnexpectedCharacter | C_LexCode_LX_uIntLiteralOutOfRange
-and t_PsDiag = C_PsDiag_CaseAltNotIndented | C_PsDiag_CaseNeedsAlternative | C_PsDiag_DoBlockMustEndWithExpr | C_PsDiag_DoBlockNeedsStatement | C_PsDiag_DoStatementNotIndented | C_PsDiag_ExpectedCommaOrBracket | C_PsDiag_ExpectedEndOfInput | C_PsDiag_ExpectedEndOfExpr | C_PsDiag_ExpectedExportItem | C_PsDiag_ExpectedExpression | C_PsDiag_ExpectedIdentifier | C_PsDiag_ExpectedInstanceMethod | C_PsDiag_ExpectedLetBinding | C_PsDiag_ExpectedPattern | C_PsDiag_ExpectedRecordFieldPattern | C_PsDiag_ExpectedTopLevelDecl | C_PsDiag_RepeatedPatternBinder | C_PsDiag_TemplateHoleEmpty | C_PsDiag_TemplateInPattern | C_PsDiag_ExprNotIndented | C_PsDiag_LetBindingNotIndented | C_PsDiag_PiBinderNameNotSimple | C_PsDiag_UnexpectedEndOfInput | C_PsDiag_UnexpectedIndentAfterCaseAlt | C_PsDiag_UnexpectedIndentInData | C_PsDiag_UnexpectedIndentInDo | C_PsDiag_UnexpectedIndentInInstance | C_PsDiag_UnexpectedIndentInRecord | C_PsDiag_UnexpectedIndentInClass | C_PsDiag_UnexpectedIndentInBinding | C_PsDiag_ExpectedFixityLevel | C_PsDiag_FixityLevelRange | C_PsDiag_ConstraintUnsupportedHere | C_PsDiag_HandleClauseNeedsCtor | C_PsDiag_HandleClauseNotIndented | C_PsDiag_HandleNeedsOpClause | C_PsDiag_HandleReturnMisplaced | C_PsDiag_HandleContinuationNameMismatch of (string) * (string) | C_PsDiag_WhereSigBeforeClause of (string) | C_PsDiag_WhereSigDuplicate of (string) | C_PsDiag_WhereSigMultiClause of (string) | C_PsDiag_WhereSigNoDef of (string) | C_PsDiag_ExpectedDeclAtColumn of (string) | C_PsDiag_ExpectedToken of (string) | C_PsDiag_ClauseNotAdjacent of (string) | C_PsDiag_DefinitionDuplicate of (string) | C_PsDiag_ClauseShadowed of (string)
-and t_PsCode = C_PsCode_PS_uCaseAltNotIndented | C_PsCode_PS_uCaseNeedsAlternative | C_PsCode_PS_uDoBlockMustEndWithExpr | C_PsCode_PS_uDoBlockNeedsStatement | C_PsCode_PS_uDoStatementNotIndented | C_PsCode_PS_uExpectedCommaOrBracket | C_PsCode_PS_uExpectedEndOfInput | C_PsCode_PS_uExpectedEndOfExpr | C_PsCode_PS_uExpectedExportItem | C_PsCode_PS_uExpectedExpression | C_PsCode_PS_uExpectedIdentifier | C_PsCode_PS_uExpectedInstanceMethod | C_PsCode_PS_uExpectedLetBinding | C_PsCode_PS_uExpectedPattern | C_PsCode_PS_uExpectedRecordFieldPattern | C_PsCode_PS_uExpectedTopLevelDecl | C_PsCode_PS_uRepeatedPatternBinder | C_PsCode_PS_uTemplateHoleEmpty | C_PsCode_PS_uTemplateInPattern | C_PsCode_PS_uExprNotIndented | C_PsCode_PS_uLetBindingNotIndented | C_PsCode_PS_uPiBinderNameNotSimple | C_PsCode_PS_uUnexpectedEndOfInput | C_PsCode_PS_uUnexpectedIndentAfterCaseAlt | C_PsCode_PS_uUnexpectedIndentInData | C_PsCode_PS_uUnexpectedIndentInDo | C_PsCode_PS_uUnexpectedIndentInInstance | C_PsCode_PS_uUnexpectedIndentInRecord | C_PsCode_PS_uUnexpectedIndentInClass | C_PsCode_PS_uUnexpectedIndentInBinding | C_PsCode_PS_uExpectedFixityLevel | C_PsCode_PS_uFixityLevelRange | C_PsCode_PS_uConstraintUnsupportedHere | C_PsCode_PS_uHandleClauseNeedsCtor | C_PsCode_PS_uHandleClauseNotIndented | C_PsCode_PS_uHandleNeedsOpClause | C_PsCode_PS_uHandleReturnMisplaced | C_PsCode_PS_uHandleContinuationNameMismatch | C_PsCode_PS_uWhereSigBeforeClause | C_PsCode_PS_uWhereSigDuplicate | C_PsCode_PS_uWhereSigMultiClause | C_PsCode_PS_uWhereSigNoDef | C_PsCode_PS_uExpectedDeclAtColumn | C_PsCode_PS_uExpectedToken | C_PsCode_PS_uClauseNotAdjacent | C_PsCode_PS_uDefinitionDuplicate | C_PsCode_PS_uClauseShadowed
+and t_PsDiag = C_PsDiag_CaseAltNotIndented | C_PsDiag_CaseNeedsAlternative | C_PsDiag_DoBlockMustEndWithExpr | C_PsDiag_DoBlockNeedsStatement | C_PsDiag_DoStatementNotIndented | C_PsDiag_ExpectedCommaOrBracket | C_PsDiag_ExpectedEndOfInput | C_PsDiag_ExpectedEndOfExpr | C_PsDiag_ExpectedExportItem | C_PsDiag_ExpectedExpression | C_PsDiag_ExpectedIdentifier | C_PsDiag_ExpectedInstanceMethod | C_PsDiag_ExpectedLetBinding | C_PsDiag_ExpectedPattern | C_PsDiag_ExpectedRecordFieldPattern | C_PsDiag_ExpectedTopLevelDecl | C_PsDiag_RepeatedPatternBinder | C_PsDiag_TemplateHoleEmpty | C_PsDiag_TemplateInPattern | C_PsDiag_ExprNotIndented | C_PsDiag_LetBindingNotIndented | C_PsDiag_PiBinderNameNotSimple | C_PsDiag_UnexpectedEndOfInput | C_PsDiag_UnexpectedIndentAfterCaseAlt | C_PsDiag_UnexpectedIndentInData | C_PsDiag_UnexpectedIndentInDo | C_PsDiag_UnexpectedIndentInInstance | C_PsDiag_UnexpectedIndentInRecord | C_PsDiag_UnexpectedIndentInClass | C_PsDiag_UnexpectedIndentInBinding | C_PsDiag_ExpectedFixityLevel | C_PsDiag_FixityLevelRange | C_PsDiag_ConstraintUnsupportedHere | C_PsDiag_HandleClauseNeedsCtor | C_PsDiag_HandleClauseNotIndented | C_PsDiag_HandleNeedsOpClause | C_PsDiag_HandleReturnMisplaced | C_PsDiag_HandleContinuationNameMismatch of (string) * (string) | C_PsDiag_WhereSigBeforeClause of (string) | C_PsDiag_WhereSigDuplicate of (string) | C_PsDiag_WhereSigMultiClause of (string) | C_PsDiag_WhereSigNoDef of (string) | C_PsDiag_ExpectedDeclAtColumn of (string) | C_PsDiag_ExpectedToken of (string) | C_PsDiag_ClauseNotAdjacent of (string) | C_PsDiag_DefinitionDuplicate of (string) | C_PsDiag_ClauseShadowed of (string) | C_PsDiag_TupleTooManyElements of (string)
+and t_PsCode = C_PsCode_PS_uCaseAltNotIndented | C_PsCode_PS_uCaseNeedsAlternative | C_PsCode_PS_uDoBlockMustEndWithExpr | C_PsCode_PS_uDoBlockNeedsStatement | C_PsCode_PS_uDoStatementNotIndented | C_PsCode_PS_uExpectedCommaOrBracket | C_PsCode_PS_uExpectedEndOfInput | C_PsCode_PS_uExpectedEndOfExpr | C_PsCode_PS_uExpectedExportItem | C_PsCode_PS_uExpectedExpression | C_PsCode_PS_uExpectedIdentifier | C_PsCode_PS_uExpectedInstanceMethod | C_PsCode_PS_uExpectedLetBinding | C_PsCode_PS_uExpectedPattern | C_PsCode_PS_uExpectedRecordFieldPattern | C_PsCode_PS_uExpectedTopLevelDecl | C_PsCode_PS_uRepeatedPatternBinder | C_PsCode_PS_uTemplateHoleEmpty | C_PsCode_PS_uTemplateInPattern | C_PsCode_PS_uExprNotIndented | C_PsCode_PS_uLetBindingNotIndented | C_PsCode_PS_uPiBinderNameNotSimple | C_PsCode_PS_uUnexpectedEndOfInput | C_PsCode_PS_uUnexpectedIndentAfterCaseAlt | C_PsCode_PS_uUnexpectedIndentInData | C_PsCode_PS_uUnexpectedIndentInDo | C_PsCode_PS_uUnexpectedIndentInInstance | C_PsCode_PS_uUnexpectedIndentInRecord | C_PsCode_PS_uUnexpectedIndentInClass | C_PsCode_PS_uUnexpectedIndentInBinding | C_PsCode_PS_uExpectedFixityLevel | C_PsCode_PS_uFixityLevelRange | C_PsCode_PS_uConstraintUnsupportedHere | C_PsCode_PS_uHandleClauseNeedsCtor | C_PsCode_PS_uHandleClauseNotIndented | C_PsCode_PS_uHandleNeedsOpClause | C_PsCode_PS_uHandleReturnMisplaced | C_PsCode_PS_uHandleContinuationNameMismatch | C_PsCode_PS_uWhereSigBeforeClause | C_PsCode_PS_uWhereSigDuplicate | C_PsCode_PS_uWhereSigMultiClause | C_PsCode_PS_uWhereSigNoDef | C_PsCode_PS_uExpectedDeclAtColumn | C_PsCode_PS_uExpectedToken | C_PsCode_PS_uClauseNotAdjacent | C_PsCode_PS_uDefinitionDuplicate | C_PsCode_PS_uClauseShadowed | C_PsCode_PS_uTupleTooManyElements
 and t_LexEntry = { f_LexEntry_lexEntryCode : string; f_LexEntry_lexEntryTemplate : string; f_LexEntry_lexEntryDesc : string }
 and t_PsEntry = { f_PsEntry_psEntryCode : string; f_PsEntry_psEntryTemplate : string; f_PsEntry_psEntryDesc : string }
 
-# 72 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 70 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Frontend_x36_46_x36_LexCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
   | C_LexCode_LX_uUnterminatedBlockComment -> "LX_UnterminatedBlockComment"
   | C_LexCode_LX_uUnterminatedString -> "LX_UnterminatedString"
@@ -17,7 +17,7 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 72 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 70 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Frontend_x36_46_x36_LexCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_LexCode_LX_uUnterminatedBlockComment, (B_dData_dList.C_List__x58__x58_ (C_LexCode_LX_uUnterminatedString, (B_dData_dList.C_List__x58__x58_ (C_LexCode_LX_uUnterminatedInterpolation, (B_dData_dList.C_List__x58__x58_ (C_LexCode_LX_uUnknownEscape, (B_dData_dList.C_List__x58__x58_ (C_LexCode_LX_uUnexpectedCharacter, (B_dData_dList.C_List__x58__x58_ (C_LexCode_LX_uIntLiteralOutOfRange, B_dData_dList.C_List_Nil))))))))))))))
 
 # 192 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
@@ -69,16 +69,17 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
   | C_PsCode_PS_uClauseNotAdjacent -> "PS_ClauseNotAdjacent"
   | C_PsCode_PS_uDefinitionDuplicate -> "PS_DefinitionDuplicate"
   | C_PsCode_PS_uClauseShadowed -> "PS_ClauseShadowed"
+  | C_PsCode_PS_uTupleTooManyElements -> "PS_TupleTooManyElements"
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 192 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Frontend_x36_46_x36_PsCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uCaseAltNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uCaseNeedsAlternative, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uDoBlockMustEndWithExpr, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uDoBlockNeedsStatement, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uDoStatementNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedCommaOrBracket, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedEndOfInput, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedEndOfExpr, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedExportItem, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedExpression, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedIdentifier, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedInstanceMethod, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedLetBinding, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedPattern, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedRecordFieldPattern, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedTopLevelDecl, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uRepeatedPatternBinder, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uTemplateHoleEmpty, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uTemplateInPattern, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExprNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uLetBindingNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uPiBinderNameNotSimple, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedEndOfInput, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentAfterCaseAlt, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInData, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInDo, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInInstance, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInRecord, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInClass, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInBinding, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedFixityLevel, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uFixityLevelRange, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uConstraintUnsupportedHere, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleClauseNeedsCtor, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleClauseNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleNeedsOpClause, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleReturnMisplaced, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleContinuationNameMismatch, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uWhereSigBeforeClause, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uWhereSigDuplicate, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uWhereSigMultiClause, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uWhereSigNoDef, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedDeclAtColumn, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedToken, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uClauseNotAdjacent, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uDefinitionDuplicate, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uClauseShadowed, B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Frontend_x36_46_x36_PsCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uCaseAltNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uCaseNeedsAlternative, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uDoBlockMustEndWithExpr, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uDoBlockNeedsStatement, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uDoStatementNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedCommaOrBracket, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedEndOfInput, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedEndOfExpr, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedExportItem, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedExpression, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedIdentifier, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedInstanceMethod, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedLetBinding, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedPattern, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedRecordFieldPattern, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedTopLevelDecl, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uRepeatedPatternBinder, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uTemplateHoleEmpty, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uTemplateInPattern, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExprNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uLetBindingNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uPiBinderNameNotSimple, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedEndOfInput, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentAfterCaseAlt, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInData, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInDo, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInInstance, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInRecord, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInClass, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uUnexpectedIndentInBinding, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedFixityLevel, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uFixityLevelRange, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uConstraintUnsupportedHere, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleClauseNeedsCtor, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleClauseNotIndented, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleNeedsOpClause, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleReturnMisplaced, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uHandleContinuationNameMismatch, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uWhereSigBeforeClause, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uWhereSigDuplicate, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uWhereSigMultiClause, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uWhereSigNoDef, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedDeclAtColumn, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uExpectedToken, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uClauseNotAdjacent, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uDefinitionDuplicate, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uClauseShadowed, (B_dData_dList.C_List__x58__x58_ (C_PsCode_PS_uTupleTooManyElements, B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
-# 85 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 83 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexCodeText = (fun (c : t_LexCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Frontend_x36_46_x36_LexCode) c))
 
-# 89 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 87 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexCodeOf = (fun (mc0 : t_LexDiag) -> (match mc0 with
   | C_LexDiag_IntLiteralOutOfRange -> C_LexCode_LX_uIntLiteralOutOfRange
   | C_LexDiag_UnexpectedCharacter -> C_LexCode_LX_uUnexpectedCharacter
@@ -89,10 +90,10 @@ let v_lexCodeOf = (fun (mc0 : t_LexDiag) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 98 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 96 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexCode = (fun (e : t_LexDiag) -> (v_lexCodeText (v_lexCodeOf e)))
 
-# 104 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 102 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexTemplate = (fun (mc0 : t_LexCode) -> (match mc0 with
   | C_LexCode_LX_uIntLiteralOutOfRange -> "integer literal is out of range (max is 4611686018427387903)"
   | C_LexCode_LX_uUnexpectedCharacter -> "unexpected character"
@@ -103,7 +104,7 @@ let v_lexTemplate = (fun (mc0 : t_LexCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 114 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 112 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexDesc = (fun (mc0 : t_LexCode) -> (match mc0 with
   | C_LexCode_LX_uIntLiteralOutOfRange -> "\230\149\180\230\149\176\229\173\151\233\157\162\233\135\143\232\182\133\229\135\186\232\140\131\229\155\180"
   | C_LexCode_LX_uUnexpectedCharacter -> "\230\151\160\230\179\149\232\175\134\229\136\171\231\154\132\229\173\151\231\172\166"
@@ -114,21 +115,22 @@ let v_lexDesc = (fun (mc0 : t_LexCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 246 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 247 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psCodeText = (fun (c : t_PsCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Frontend_x36_46_x36_PsCode) c))
 
-# 250 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 251 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psCodeOf = (fun (mc0 : t_PsDiag) -> (match mc0 with
-  | C_PsDiag_ClauseShadowed (dtb__0) -> C_PsCode_PS_uClauseShadowed
-  | C_PsDiag_DefinitionDuplicate (dtb__1) -> C_PsCode_PS_uDefinitionDuplicate
-  | C_PsDiag_ClauseNotAdjacent (dtb__2) -> C_PsCode_PS_uClauseNotAdjacent
-  | C_PsDiag_ExpectedToken (dtb__3) -> C_PsCode_PS_uExpectedToken
-  | C_PsDiag_ExpectedDeclAtColumn (dtb__4) -> C_PsCode_PS_uExpectedDeclAtColumn
-  | C_PsDiag_WhereSigNoDef (dtb__5) -> C_PsCode_PS_uWhereSigNoDef
-  | C_PsDiag_WhereSigMultiClause (dtb__6) -> C_PsCode_PS_uWhereSigMultiClause
-  | C_PsDiag_WhereSigDuplicate (dtb__7) -> C_PsCode_PS_uWhereSigDuplicate
-  | C_PsDiag_WhereSigBeforeClause (dtb__8) -> C_PsCode_PS_uWhereSigBeforeClause
-  | C_PsDiag_HandleContinuationNameMismatch (dtb__9, dtb__10) -> C_PsCode_PS_uHandleContinuationNameMismatch
+  | C_PsDiag_TupleTooManyElements (dtb__0) -> C_PsCode_PS_uTupleTooManyElements
+  | C_PsDiag_ClauseShadowed (dtb__1) -> C_PsCode_PS_uClauseShadowed
+  | C_PsDiag_DefinitionDuplicate (dtb__2) -> C_PsCode_PS_uDefinitionDuplicate
+  | C_PsDiag_ClauseNotAdjacent (dtb__3) -> C_PsCode_PS_uClauseNotAdjacent
+  | C_PsDiag_ExpectedToken (dtb__4) -> C_PsCode_PS_uExpectedToken
+  | C_PsDiag_ExpectedDeclAtColumn (dtb__5) -> C_PsCode_PS_uExpectedDeclAtColumn
+  | C_PsDiag_WhereSigNoDef (dtb__6) -> C_PsCode_PS_uWhereSigNoDef
+  | C_PsDiag_WhereSigMultiClause (dtb__7) -> C_PsCode_PS_uWhereSigMultiClause
+  | C_PsDiag_WhereSigDuplicate (dtb__8) -> C_PsCode_PS_uWhereSigDuplicate
+  | C_PsDiag_WhereSigBeforeClause (dtb__9) -> C_PsCode_PS_uWhereSigBeforeClause
+  | C_PsDiag_HandleContinuationNameMismatch (dtb__10, dtb__11) -> C_PsCode_PS_uHandleContinuationNameMismatch
   | C_PsDiag_HandleReturnMisplaced -> C_PsCode_PS_uHandleReturnMisplaced
   | C_PsDiag_HandleNeedsOpClause -> C_PsCode_PS_uHandleNeedsOpClause
   | C_PsDiag_HandleClauseNotIndented -> C_PsCode_PS_uHandleClauseNotIndented
@@ -169,11 +171,12 @@ let v_psCodeOf = (fun (mc0 : t_PsDiag) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 300 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 302 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psCode = (fun (e : t_PsDiag) -> (v_psCodeText (v_psCodeOf e)))
 
-# 306 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 308 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psTemplate = (fun (mc0 : t_PsCode) -> (match mc0 with
+  | C_PsCode_PS_uTupleTooManyElements -> "tuple has too many elements (max <0>)"
   | C_PsCode_PS_uClauseShadowed -> "clause of <0> is shadowed by an earlier clause and can never match"
   | C_PsCode_PS_uDefinitionDuplicate -> "definition <0> has no parameters, so only one clause is allowed"
   | C_PsCode_PS_uClauseNotAdjacent -> "clauses of <0> must be contiguous (no other declaration, signature or fixity line in between)"
@@ -224,8 +227,9 @@ let v_psTemplate = (fun (mc0 : t_PsCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 363 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 366 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psDesc = (fun (mc0 : t_PsCode) -> (match mc0 with
+  | C_PsCode_PS_uTupleTooManyElements -> "\229\133\131\231\187\132\229\133\131\231\180\160\232\182\133\232\191\135\228\184\138\233\153\144"
   | C_PsCode_PS_uClauseShadowed -> "\229\173\144\229\143\165\232\162\171\229\137\141\233\157\162\231\154\132\229\173\144\229\143\165\229\174\140\229\133\168\232\166\134\231\155\150"
   | C_PsCode_PS_uDefinitionDuplicate -> "\233\155\182\229\143\130\229\174\154\228\185\137\229\143\170\232\131\189\230\156\137\228\184\128\230\157\161\229\173\144\229\143\165"
   | C_PsCode_PS_uClauseNotAdjacent -> "\233\161\182\229\177\130\229\144\140\229\144\141\229\173\144\229\143\165\229\191\133\233\161\187\232\191\158\231\187\173\239\188\136\228\184\173\233\151\180\228\184\141\232\131\189\230\156\137\229\136\171\231\154\132\229\163\176\230\152\142 / \231\173\190\229\144\141 / fixity\239\188\137"
@@ -276,74 +280,74 @@ let v_psDesc = (fun (mc0 : t_PsCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 421 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 425 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_allLexDiagCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Frontend_x36_46_x36_LexCode)
 
-# 425 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 429 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexAll = ((B_dData_dList.v_map (fun (c : t_LexCode) -> { f_LexEntry_lexEntryCode = (v_lexCodeText c); f_LexEntry_lexEntryTemplate = (v_lexTemplate c); f_LexEntry_lexEntryDesc = (v_lexDesc c) })) v_allLexDiagCodes)
 
-# 433 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 437 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_allPsDiagCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Frontend_x36_46_x36_PsCode)
 
-# 437 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 441 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psAll = ((B_dData_dList.v_map (fun (c : t_PsCode) -> { f_PsEntry_psEntryCode = (v_psCodeText c); f_PsEntry_psEntryTemplate = (v_psTemplate c); f_PsEntry_psEntryDesc = (v_psDesc c) })) v_allPsDiagCodes)
 
-# 445 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 449 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexMsg = (fun (e : t_LexDiag) (args : string B_dData_dVec.t_Vec) -> (let c = (v_lexCodeOf e) in (((((Base_dDiagnostics_dCommon.v_mkDiag Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhLex) Base_dDiag.C_Category_CatSyntax) (v_lexCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_lexTemplate c)) args))))
 
-# 451 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 455 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psMsg = (fun (e : t_PsDiag) (args : string B_dData_dVec.t_Vec) -> (let c = (v_psCodeOf e) in (((((Base_dDiagnostics_dCommon.v_mkDiag Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhParse) Base_dDiag.C_Category_CatSyntax) (v_psCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_psTemplate c)) args))))
 
-# 458 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 462 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexErrAt = (fun (sp : Base_dSource.t_Span) (e : t_LexDiag) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_lexMsg e) args)))))
 
-# 462 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 466 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psErrAt = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) (args : string B_dData_dVec.t_Vec) -> (match e with
-  | C_PsDiag_ExpectedToken (dtb__11) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldExpected (dtb__11))) ((v_psMsg e) args)))))
+  | C_PsDiag_ExpectedToken (dtb__12) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldExpected (dtb__12))) ((v_psMsg e) args)))))
   | _ -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_psMsg e) args))))
 ))
 
-# 471 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 475 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexErr0At = (fun (sp : Base_dSource.t_Span) (e : t_LexDiag) -> (((v_lexErrAt sp) e) B_dData_dVec.C_Vec_Nil))
 
-# 475 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 479 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psErr0At = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) -> (((v_psErrAt sp) e) B_dData_dVec.C_Vec_Nil))
 
-# 479 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 483 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psErr1At = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) (a0 : string) -> (((v_psErrAt sp) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
 
-# 416 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 420 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexEntryCode = (fun (p : t_LexEntry) -> (match p with
-  | { f_LexEntry_lexEntryCode = dtb__12; f_LexEntry_lexEntryTemplate = dtb__13; f_LexEntry_lexEntryDesc = dtb__14 } -> dtb__12
+  | { f_LexEntry_lexEntryCode = dtb__13; f_LexEntry_lexEntryTemplate = dtb__14; f_LexEntry_lexEntryDesc = dtb__15 } -> dtb__13
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 417 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 421 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexEntryTemplate = (fun (p : t_LexEntry) -> (match p with
-  | { f_LexEntry_lexEntryCode = dtb__15; f_LexEntry_lexEntryTemplate = dtb__16; f_LexEntry_lexEntryDesc = dtb__17 } -> dtb__16
+  | { f_LexEntry_lexEntryCode = dtb__16; f_LexEntry_lexEntryTemplate = dtb__17; f_LexEntry_lexEntryDesc = dtb__18 } -> dtb__17
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 418 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 422 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexEntryDesc = (fun (p : t_LexEntry) -> (match p with
-  | { f_LexEntry_lexEntryCode = dtb__18; f_LexEntry_lexEntryTemplate = dtb__19; f_LexEntry_lexEntryDesc = dtb__20 } -> dtb__20
+  | { f_LexEntry_lexEntryCode = dtb__19; f_LexEntry_lexEntryTemplate = dtb__20; f_LexEntry_lexEntryDesc = dtb__21 } -> dtb__21
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 428 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 432 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psEntryCode = (fun (p : t_PsEntry) -> (match p with
-  | { f_PsEntry_psEntryCode = dtb__21; f_PsEntry_psEntryTemplate = dtb__22; f_PsEntry_psEntryDesc = dtb__23 } -> dtb__21
+  | { f_PsEntry_psEntryCode = dtb__22; f_PsEntry_psEntryTemplate = dtb__23; f_PsEntry_psEntryDesc = dtb__24 } -> dtb__22
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 429 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 433 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psEntryTemplate = (fun (p : t_PsEntry) -> (match p with
-  | { f_PsEntry_psEntryCode = dtb__24; f_PsEntry_psEntryTemplate = dtb__25; f_PsEntry_psEntryDesc = dtb__26 } -> dtb__25
+  | { f_PsEntry_psEntryCode = dtb__25; f_PsEntry_psEntryTemplate = dtb__26; f_PsEntry_psEntryDesc = dtb__27 } -> dtb__26
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 430 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
+# 434 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_psEntryDesc = (fun (p : t_PsEntry) -> (match p with
-  | { f_PsEntry_psEntryCode = dtb__27; f_PsEntry_psEntryTemplate = dtb__28; f_PsEntry_psEntryDesc = dtb__29 } -> dtb__29
+  | { f_PsEntry_psEntryCode = dtb__28; f_PsEntry_psEntryTemplate = dtb__29; f_PsEntry_psEntryDesc = dtb__30 } -> dtb__30
   | _ -> failwith "DT: impossible branch"
 ))

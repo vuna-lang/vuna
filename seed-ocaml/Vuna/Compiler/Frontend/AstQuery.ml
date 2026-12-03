@@ -20,8 +20,8 @@ and v_patWeightListF = (fun (mc0 : int) (mc1 : Frontend_dAst.t_Pat B_dData_dList
   | _ -> failwith "DT: impossible branch"
 ))
 # 41 "Vuna/Compiler/Frontend/AstQuery.vuna"
-and v_patWeightFieldsF = (fun (mc0 : int) (mc1 : (string, Frontend_dAst.t_Pat) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__18, dtb__19) -> (if (mc0 <= 0) then 1 else (((v_patWeightF (mc0 - 1)) (B_dData_dPair.v_secondOf dtb__18)) + ((v_patWeightFieldsF (mc0 - 1)) dtb__19)))
+and v_patWeightFieldsF = (fun (mc0 : int) (mc1 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__18, dtb__19) -> (if (mc0 <= 0) then 1 else (((v_patWeightF (mc0 - 1)) (B_dData_dTuple_dOps.v_secondOf dtb__18)) + ((v_patWeightFieldsF (mc0 - 1)) dtb__19)))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
@@ -86,8 +86,8 @@ and v_altWeightsF = (fun (mc0 : int) (mc1 : Frontend_dAst.t_Alt B_dData_dList.t_
   | _ -> failwith "DT: impossible branch"
 ))
 # 119 "Vuna/Compiler/Frontend/AstQuery.vuna"
-and v_exprWeightFieldsF = (fun (mc0 : int) (mc1 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__79, dtb__80) -> (if (mc0 <= 0) then 1 else (((v_exprWeightF (mc0 - 1)) (B_dData_dPair.v_secondOf dtb__79)) + ((v_exprWeightFieldsF (mc0 - 1)) dtb__80)))
+and v_exprWeightFieldsF = (fun (mc0 : int) (mc1 : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__79, dtb__80) -> (if (mc0 <= 0) then 1 else (((v_exprWeightF (mc0 - 1)) (B_dData_dTuple_dOps.v_secondOf dtb__79)) + ((v_exprWeightFieldsF (mc0 - 1)) dtb__80)))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
