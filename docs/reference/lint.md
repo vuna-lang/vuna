@@ -331,7 +331,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 ## 4. 语料与测试
 
-原生 suite 的 `lint` / `fix` family（`test/suite.toml`，kind `lint` / `fix`）：
+包 manifest `[test.family.*]` 的 `lint` / `fix` family（kind `lint` / `fix`）：
 
 - `packages/cli/test/corpus/lint/*.vuna` + `.out`：报告 golden 与退出码（01–04 为回归基线，05–14 覆盖
   dispatch 两条规则与「不报」形态；15–18 覆盖 Bool 变量 if 的 clause/alt 报告、不报形态与

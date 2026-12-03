@@ -138,9 +138,9 @@ nix run .#vuna -- check --lib --app .
 nix run .#vuna -- fmt --check
 
 # 3) 语料（--only 按 owner/family；case id 形如 cli/lint/21_pair_sugar）
-nix run .#vuna-dev -- suite packages/cli/test/suite.toml --only cli/lint
-nix run .#vuna-dev -- suite packages/cli/test/suite.toml --only cli/fix
-nix run .#vuna-dev -- suite packages/cli/test/suite.toml --only cli --filter 39_lint_cli
+nix run .#vuna -- test packages/cli --only cli/lint
+nix run .#vuna -- test packages/cli --only cli/fix
+nix run .#vuna -- test packages/cli --only cli --filter 39_lint_cli
 ```
 
 改了规则逻辑后第一次 `nix run` 会重建 toolchain，慢是正常的；反复手测用

@@ -46,7 +46,7 @@ nix run .#vuna -- check examples/multi         # 包级类型检查
 nix run .#vuna -- test examples/multi          # 纯 String/Int/Bool 走核心求值；main : Eff [] ... 走 compile+运行
 
 # 测试 / 格式化 / 文档
-nix run .#vuna-run-tests                            # 原生 suite（vuna-dev suite --all）
+nix run .#vuna-run-tests                            # 原生 suite（vuna test --all）
 nix run .#vuna-run-tests -- --list                  # 列出章节/case（--only <章节>/--filter PAT）
 nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 testing-checks.md）
 nix run .#vuna -- fmt --check examples/multi   # 格式化检查（也可逐个给文件/目录）
