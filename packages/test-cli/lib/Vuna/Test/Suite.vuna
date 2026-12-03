@@ -1,8 +1,8 @@
--- | suite 文件（`<test 根>/suite.toml`）的模型、校验与 case discovery。
+-- | 测试配置（包 manifest 的 `[test.family.*]`）的模型、校验与 case discovery。
 --
--- `[suite]` 放全局默认（name / owner / jobs / timeout / min_cases）；`[family.<name>]` 按
+-- `[test]` 放包默认（jobs / timeout）；`[test.family.<name>]` 按
 -- 目录约定展开成一批 golden / error / lint / fix / steps case，避免为每个夹具手写一段
--- TOML。family 的 `dir` 相对 suite 文件所在目录；case id 是
+-- TOML。family 的 `dir` 相对包根；case id 是
 -- `<owner>/<family>/<相对路径>`。
 --
 -- 本模块不做执行，只做「文件 / TOML → `List Case`」的数据转换：读盘经 Eff 效果，
@@ -30,12 +30,12 @@ import Vuna.Dev.Test.Lint as TLint
 import Vuna.Dev.Test.Runtime as TRuntime
 import Vuna.Dev.Test.Seed as TSeed
 
--- | `vuna-dev suite` 的选项；jobs = 0 表示未给出（用 `[suite].jobs`，再回落自动探测），
+-- | `vuna test` 的 suite 选项；jobs = 0 表示未给出（用 `[test].jobs`，再回落自动探测），
 -- -1 表示显式 `auto`（强制探测全部可用核）。
 export record SuiteOpts(..) where
   -- | suite 文件路径（`--suite`）。
   suitePath : String
-  -- | 并行 job 数（`--jobs`；0 = 未给出，用 `[suite].jobs` 再回落自动探测；-1 = 显式 `auto`）。
+  -- | 并行 job 数（`--jobs`；0 = 未给出，用 `[test].jobs` 再回落自动探测；-1 = 显式 `auto`）。
   suiteJobs : Int
   -- | `--list`：只列 case，不执行。
   suiteListOnly : Bool
@@ -122,9 +122,9 @@ defaultSuiteOpts =
 
 -- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑，但 `.interp.out` 分支例外——它强制 interp）。
 export record Family(..) where
-  -- | family 名（`[family.<name>]` 的 `<name>`）。
+  -- | family 名（`[test.family.<name>]` 的 `<name>`）。
   familyName : String
-  -- | 该 family 的归属（`[suite].owner`，case id 的第一段）。
+  -- | 该 family 的归属（包派生的 owner，case id 的第一段）。
   familyOwner : String
   -- | 夹具目录（`dir` 键，相对 suite 的 test 根，必填）。
   familyDir : String
@@ -159,24 +159,26 @@ export record Family(..) where
 
 -- | suite 全局配置与解析出的 family 列表。
 export record Suite(..) where
-  -- | suite 名（`[suite].name`，缺省 `vuna`）。
+  -- | suite 名（包名派生）。
   suiteName : String
-  -- | 归属（`[suite].owner`，缺省 `vuna`）：case id 的第一段。
+  -- | 归属（包名 / 目录派生）：case id 的第一段。
   suiteOwner : String
-  -- | suite 的 test 根（suite 文件所在目录，即 `<pkg>/test`）。
+  -- | suite 的根（包 manifest 所在目录；family `dir` 相对它）。
   suiteRoot : String
+  -- | test 根（`<pkg>/test`）：fixture 路径、诊断投影与 `$VUNA_TEST_ROOT` 的基准。
+  suiteTestRoot : String
   -- | 仓库根（向上找到含 `[workspace]` 的 `vuna.toml`）：base、`.local`、runner 夹具都在这里。
   suiteRepoRoot : String
-  -- | 默认并行数（`[suite].jobs`，0 = auto）。
+  -- | 默认并行数（`[test].jobs`，0 = auto）。
   suiteDefaultJobs : Int
-  -- | family 未设置时的默认超时秒数（`[suite].timeout`，缺省 300）。
+  -- | family 未设置时的默认超时秒数（`[test].timeout`，缺省 300）。
   suiteDefaultTimeout : Int
   -- | 解析出的 family（按首次出现顺序）。
   suiteFamilies : List Family
   -- | case 数下限：family 整族从配置里消失时，孤儿审计（只看已声明目录）也看不到它，
   -- 用总数下限兜底。0 = 不检查。
   suiteMinCases : Int
-  -- | driver 清单（`[suite].suites`）：`--all` 依次调用的独立 suite 文件（相对仓库根）。
+  -- | driver 清单（旧的 `[suite].suites`；新布局不再使用）。
   suiteSuites : List String
 
 -- | 一个可执行的用例：元数据 + 可由 `Env` 物化的 `Test.Case` body。
@@ -253,7 +255,7 @@ readTextFile path =
     else
       pure (err "no such file: ${path}")
 
--- | 内部：suite 文件在 `<test 根>/suite.toml`；`suiteRoot` 就是它所在目录。
+-- | 内部：包 manifest 的父目录就是 `suiteRoot`。
 suiteFileRoot : String -> String
 suiteFileRoot path = parentOf path
 
@@ -569,7 +571,7 @@ familyNamesGo (e :: rest) acc =
 -- ---------------------------------------------------------------
 -- suite 解析
 -- ---------------------------------------------------------------
--- | 内部：由 TOML 条目构造 `Suite`——先取 `[suite]` 默认值，再逐个构造 family。
+-- | 内部：由 TOML 条目构造 `Suite`——先取归一后的 `[suite]` 默认值，再逐个构造 family。
 buildSuiteWithEntries : String -> String -> List TomlEntry -> Check Suite
 buildSuiteWithEntries path repoRoot entries =
   let
@@ -599,6 +601,7 @@ buildSuiteWithEntries path repoRoot entries =
                                 (strOr "vuna" nameOpt)
                                 (strOr "vuna" ownerOpt)
                                 root
+                                "${root}/test"
                                 repoRoot
                                 (intOr 0 jobsOpt)
                                 (intOr 300 timeoutOpt)
@@ -609,7 +612,7 @@ buildSuiteWithEntries path repoRoot entries =
                             >>= (
                               \families =>
                                 OkC
-                                  (Suite draft.suiteName draft.suiteOwner draft.suiteRoot draft.suiteRepoRoot draft.suiteDefaultJobs draft.suiteDefaultTimeout families draft.suiteMinCases draft.suiteSuites)
+                                  (Suite draft.suiteName draft.suiteOwner draft.suiteRoot draft.suiteTestRoot draft.suiteRepoRoot draft.suiteDefaultJobs draft.suiteDefaultTimeout families draft.suiteMinCases draft.suiteSuites)
                             )
 
 -- | 内部：按名列表逐个构造 family。
@@ -988,6 +991,73 @@ parseSuiteFile path =
       absPath = if startsWith "/" path then path else "${cwd}/${path}"
     in parseSuiteAt absPath
 
+-- | 从包 manifest（`[test.family.*]`）解析 suite；`dir` 相对包根。
+export parsePackageTestFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check Suite)
+parsePackageTestFile path =
+  do
+    contents <- readTextFile path
+    case contents of
+      ErrC e => pure (ErrC e)
+      OkC text =>
+        case parseTomlAt path text of
+          ErrC e => pure (ErrC e)
+          OkC entries =>
+            do
+              let dir = parentOf path
+              found <- findRepoRoot dir
+              let repoRoot = if found == "/" || found == "" then dir else found
+              pure (buildPackageTest path dir repoRoot entries)
+
+-- | 内部：`[test.*]` → 现有 `[suite]` / `[family.*]` 模型；owner / name / jobs / timeout 派生。
+buildPackageTest : String -> String -> String -> List TomlEntry -> Check Suite
+buildPackageTest path dir repoRoot entries =
+  let
+    owner =
+      case getStr ["package"] "name" entries of
+        OkC (Just name) => if name == "vuna" then baseNameOf dir else stripVunaPrefix name
+        _ => baseNameOf dir
+    normalized = map normalizeTestEntry entries
+    derived =
+      [
+        TomlEntry ["suite"] "name" (TStr (runtimeNameOf owner)) 0,
+        TomlEntry ["suite"] "owner" (TStr owner) 0,
+        TomlEntry ["suite"] "jobs" (TInt 0) 0,
+        TomlEntry ["suite"] "timeout" (TInt 300) 0
+      ]
+  in buildSuiteWithEntries path repoRoot (append normalized derived)
+
+-- | 内部：测试配置的 section 归一：`[test.family.x]` → `[family.x]`，`[test]` → `[suite]`。
+normalizeTestEntry : TomlEntry -> TomlEntry
+normalizeTestEntry e = { e | tomlEntrySection = normalizeTestSection e.tomlEntrySection }
+
+-- | 内部：section 归一。
+normalizeTestSection : List String -> List String
+normalizeTestSection ["test", "family", name] = ["family", name]
+normalizeTestSection ["test"] = ["suite"]
+normalizeTestSection other = other
+
+-- | 内部：去掉 `vuna-` 前缀（`vuna-base` → `base`）。
+stripVunaPrefix : String -> String
+stripVunaPrefix name =
+  if startsWith "vuna-" name then
+    substring (natFromInt 5) (byteLength name - natFromInt 5) name
+  else
+    name
+
+-- | 内部：派生 suite 名（`base` → `vuna-base`）。
+runtimeNameOf : String -> String
+runtimeNameOf owner = if startsWith "vuna-" owner then owner else "vuna-${owner}"
+
+-- | 内部：路径 basename。
+baseNameOf : String -> String
+baseNameOf path = lastSegment (filter (\part => part /= "") (split "/" path))
+
+-- | 内部：最后一个非空段。
+lastSegment : List String -> String
+lastSegment [] = ""
+lastSegment [x] = x
+lastSegment (x :: rest) = lastSegment rest
+
 -- | 内部：读文件 → 解析 TOML → 构造 `Suite`。
 parseSuiteAt : Member nFs FsOp r => String -> Eff r (Check Suite)
 parseSuiteAt absPath =
@@ -1008,7 +1078,7 @@ parseSuiteAt absPath =
 export discoverCases : Member nFs FsOp r => Suite -> Eff r (List Case)
 discoverCases suite =
   let
-    seedPath = "${suite.suiteRoot}/corpus/run/12_fact.vuna"
+    seedPath = "${suite.suiteTestRoot}/corpus/run/12_fact.vuna"
     seed =
       [
         mkCase
@@ -1018,9 +1088,9 @@ discoverCases suite =
           "integration"
           "tool"
           TCase.InProc
-          [seedPath, "${suite.suiteRoot}/corpus/run/12_fact.out"]
+          [seedPath, "${suite.suiteTestRoot}/corpus/run/12_fact.out"]
           800
-          (\env => TSeed.seedBody env 900 "${suite.suiteOwner}/seed" seedPath "${suite.suiteRoot}/corpus/run/12_fact.out")
+          (\env => TSeed.seedBody env 900 "${suite.suiteOwner}/seed" seedPath "${suite.suiteTestRoot}/corpus/run/12_fact.out")
       ]
   in do
     base <- concatMapEff (discoverFamily suite) suite.suiteFamilies

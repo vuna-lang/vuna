@@ -13,5 +13,5 @@ for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/0[89]_*/ $VUNA_SUIT
   exit: 0
   run: "$VUNA" test "$TMPDIR/pkgs/{name}" 2>&1
   exit: 0
-  out-contains: 1 passed, 0 failed
+  out-contains: 1 case(s), 0 failed, 0 skipped
 end:

@@ -3,8 +3,8 @@
 # fixture 里出现的码必须在目录中；覆盖数不得低于基线。
 #
 # 数据源：
-#   - 目录：`vuna-dev errors list`（与 `gen-errors` 同源）
-#   - 夹具：packages/*/test/corpus/**/*.diag.json（`vuna-dev suite ... --bless-diag` 生成）
+ #   - 目录：`vuna-dev errors list`（与 `gen-errors` 同源）
+ #   - 夹具：packages/*/test/corpus/**/*.diag.json（`vuna test ... --bless-diag` 生成）
 #   - lint 规则夹具：packages/cli/test/corpus/lint/*.out（LN_ 码在 lint 输出里逐条断言；
 #     本门禁只要求「每个码至少有一个夹具」，不限定载体）
 set -eu
