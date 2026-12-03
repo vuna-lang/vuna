@@ -1,7 +1,7 @@
 -- | 键泛型、值泛型的持久哈希映射：小表走扁平桶（增长到 16 条后展开成 32 叉 HAMT，
 -- 降到 8 条再收回），阈值之间留滞回避免反复转换。
--- HAMT 每层取 5 bit（满 63-bit 哈希，`shift = 0,5,…,60`，最多 13 层）、bitmap + 紧凑子节点
--- 数组；同哈希的不同键落在 `HamtBucket` 链表里。`insert` / `remove` / `lookup` 是路径复制，
+-- HAMT 每层取 5 bit（满 63-bit 哈希，`shift = 0,5,…,60`，最多 13 层）、稀疏节点用 bitmap +
+-- 紧凑子节点数组、32 槽全满时用 `HamtFull`；同哈希的不同键落在 `HamtBucket` 链表里。`insert` / `remove` / `lookup` 是路径复制，
 -- 返回新表、共享未改动的子树；`insert` 即去重（同键只保留最新值），`size` 由计数字段 O(1)
 -- 读取。`toList` 按 fragment 序展开，**不保证插入序**。构造器不导出。
 --
@@ -32,6 +32,8 @@ export data Hamt k v : Type where
   HamtBucket : Int -> List (k, v) -> Hamt k v
   -- | bitmap（第 `f` 位对应 5-bit 片段 `f`）+ 按 fragment 升序排列的紧凑子节点。
   HamtBranch : Int -> Array (Hamt k v) -> Hamt k v
+  -- | 满分支：32 个槽位都有子节点；槽位即 fragment，不再需要 bitmap / popcount。
+  HamtFull : Array (Hamt k v) -> Hamt k v
 
 -- | 键泛型、值泛型的持久哈希映射；构造器不导出。
 export data HashMap k v : Type where
@@ -48,6 +50,14 @@ _smallLimit = 16
 _smallShrink : Int
 _smallShrink = 8
 
+-- | 内部：32 槽全满的 bitmap。
+_fullBitmap : Int
+_fullBitmap = 4294967295
+
+-- | 内部：bitmap 满时用 `HamtFull`，否则用稀疏 `HamtBranch`。
+_branchOrFull : Int -> Array (Hamt k v) -> Hamt k v
+_branchOrFull bm kids = if bm == _fullBitmap then HamtFull kids else HamtBranch bm kids
+
 -- | 内部：满 63-bit 哈希在 `shift` 处的 5-bit 片段；逻辑右移，负数与 `min_int` 都安全。
 _fragOf : Int -> Int -> Int
 _fragOf h shift = band (shr h shift) 31
@@ -60,25 +70,13 @@ _bitOf frag = shl 1 frag
 _indexOf : Int -> Int -> Int
 _indexOf bm bit = popcount32 (band bm (bit - 1))
 
--- | 内部：列表按位置插入（数组插位的底层实现；越界时追加到末尾）。
-_listInsertAt : List a -> Int -> a -> List a
-_listInsertAt [] _ v = [v]
-_listInsertAt (x :: xs) i v = if i <= 0 then v :: x :: xs else x :: _listInsertAt xs (i - 1) v
-
--- | 内部：列表按位置删除（数组删位的底层实现；越界时原样返回）。
-_listRemoveAt : List a -> Int -> List a
-_listRemoveAt [] _ = []
-_listRemoveAt (x :: xs) i = if i <= 0 then xs else x :: _listRemoveAt xs (i - 1)
-
 -- | 内部：紧凑子节点数组按位置插入。
 _arrayInsertAt : Array a -> Int -> a -> Array a
-_arrayInsertAt arr i v =
-  Base.Container.Array.fromList (_listInsertAt (Base.Container.Array.toList arr) i v)
+_arrayInsertAt arr i v = Base.Container.Array.insertAt arr (natFromInt i) v
 
 -- | 内部：紧凑子节点数组按位置删除。
 _arrayRemoveAt : Array a -> Int -> Array a
-_arrayRemoveAt arr i =
-  Base.Container.Array.fromList (_listRemoveAt (Base.Container.Array.toList arr) i)
+_arrayRemoveAt arr i = Base.Container.Array.removeAt arr (natFromInt i)
 
 -- | 内部：单槽分支（只在 fragment `frag` 有子节点）。
 _singleBranch : Int -> Hamt k v -> Hamt k v
@@ -144,6 +142,7 @@ _insertBottom h key v node =
         (added, xs2) => (added, HamtBucket h2 xs2)
     -- 13 层覆盖全部 63 位，bottom 不可能再出现分支。
     HamtBranch _ _ => (False, node)
+    HamtFull _ => (False, node)
 
 -- | 内部：按 `shift` 递归插入；`fuel` 是剩余层数。
 _insertAt : Eq k => Int -> Int -> Int -> k -> v -> Hamt k v -> (Bool, Hamt k v)
@@ -161,13 +160,26 @@ _insertAt shift fuel h key v (HamtBranch bm kids) =
     i = _indexOf bm bit
     idx = natFromInt i
   in if band bm bit == 0 then
-    (True, HamtBranch (bor bm bit) (_arrayInsertAt kids i (HamtBucket h [(key, v)])))
+    (True, _branchOrFull (bor bm bit) (_arrayInsertAt kids i (HamtBucket h [(key, v)])))
   else if fuel <= 1 then
     case _insertBottom h key v (Base.Container.Array.get kids idx) of
       (added, child2) => (added, HamtBranch bm (Base.Container.Array.set kids idx child2))
   else
     case _insertAt (shift + 5) (fuel - 1) h key v (Base.Container.Array.get kids idx) of
       (added, child2) => (added, HamtBranch bm (Base.Container.Array.set kids idx child2))
+_insertAt shift fuel h key v (HamtFull kids) =
+  let
+    idx = natFromInt (_fragOf h shift)
+    child = Base.Container.Array.get kids idx
+  in case child of
+    HamtNil => (False, HamtFull kids)
+    _ =>
+      if fuel <= 1 then
+        case _insertBottom h key v child of
+          (added, child2) => (added, HamtFull (Base.Container.Array.set kids idx child2))
+      else
+        case _insertAt (shift + 5) (fuel - 1) h key v child of
+          (added, child2) => (added, HamtFull (Base.Container.Array.set kids idx child2))
 
 -- | 内部：把一个键值插进 HAMT 根（不经过小表分派）。
 _trieInsert : Eq k, Hashable k => k -> v -> Hamt k v -> Int -> (Hamt k v, Int)
@@ -203,6 +215,7 @@ _lookupBottom key node =
     HamtBucket _ xs => _bucketLookup key xs
     -- 13 层覆盖全部 63 位，bottom 不可能再出现分支。
     HamtBranch _ _ => Nothing
+    HamtFull _ => Nothing
 
 -- | 内部：按 `shift` 递归查找；`fuel` 是剩余层数。
 _lookupAt : Eq k => Int -> Int -> Int -> k -> Hamt k v -> Maybe v
@@ -218,6 +231,12 @@ _lookupAt shift fuel h key (HamtBranch bm kids) =
       idx = natFromInt (_indexOf bm bit)
       child = Base.Container.Array.get kids idx
     in if fuel <= 1 then _lookupBottom key child else _lookupAt (shift + 5) (fuel - 1) h key child
+_lookupAt shift fuel h key (HamtFull kids) =
+  let
+    child = Base.Container.Array.get kids (natFromInt (_fragOf h shift))
+  in case child of
+    HamtNil => Nothing
+    _ => if fuel <= 1 then _lookupBottom key child else _lookupAt (shift + 5) (fuel - 1) h key child
 
 -- | 按键查找，返回 `Maybe v`。
 export lookup : Eq k, Hashable k => k -> HashMap k v -> Maybe v
@@ -243,6 +262,7 @@ _removeBottom key node =
         (True, xs2) => (True, HamtBucket h2 xs2)
     -- 13 层覆盖全部 63 位，bottom 不可能再出现分支。
     HamtBranch _ _ => (False, node)
+    HamtFull _ => (False, node)
 
 -- | 内部：按 `shift` 递归删除；`fuel` 是剩余层数。
 _removeAt : Eq k => Int -> Int -> Int -> k -> Hamt k v -> (Bool, Hamt k v)
@@ -273,6 +293,7 @@ _removeAt shift fuel h key (HamtBranch bm kids) =
               in if bm2 == 0 then (True, HamtNil) else (True, HamtBranch bm2 (_arrayRemoveAt kids i))
             HamtBucket _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
             HamtBranch _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
+            HamtFull _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
     else
       case _removeAt (shift + 5) (fuel - 1) h key child of
         (False, _) => (False, HamtBranch bm kids)
@@ -284,6 +305,31 @@ _removeAt shift fuel h key (HamtBranch bm kids) =
               in if bm2 == 0 then (True, HamtNil) else (True, HamtBranch bm2 (_arrayRemoveAt kids i))
             HamtBucket _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
             HamtBranch _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
+            HamtFull _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
+_removeAt shift fuel h key (HamtFull kids) =
+  let
+    idx = natFromInt (_fragOf h shift)
+    child = Base.Container.Array.get kids idx
+  in case child of
+    HamtNil => (False, HamtFull kids)
+    _ =>
+      let
+        removed =
+          if fuel <= 1 then
+            _removeBottom key child
+          else
+            _removeAt (shift + 5) (fuel - 1) h key child
+      in case removed of
+        (False, _) => (False, HamtFull kids)
+        (True, child2) =>
+          case child2 of
+            HamtNil =>
+              let
+                bm2 = bxor _fullBitmap (shl 1 (_fragOf h shift))
+              in (True, HamtBranch bm2 (_arrayRemoveAt kids idx))
+            HamtBucket _ _ => (True, HamtFull (Base.Container.Array.set kids idx child2))
+            HamtBranch _ _ => (True, HamtFull (Base.Container.Array.set kids idx child2))
+            HamtFull _ => (True, HamtFull (Base.Container.Array.set kids idx child2))
 
 -- | 删除键；键不存在时原样返回。计数只在实际删掉时减一。
 export remove : Eq k, Hashable k => k -> HashMap k v -> HashMap k v
@@ -320,6 +366,11 @@ ofNames xs = insertAll (map (\n => (n, True)) xs) (fromList [])
 _toListFuel : Int -> Hamt k v -> List (k, v)
 _toListFuel _ HamtNil = []
 _toListFuel _ (HamtBucket _ xs) = xs
+_toListFuel fuel (HamtFull kids) =
+  if fuel <= 0 then
+    []
+  else
+    concatMap (\child => _toListFuel (fuel - 1) child) (Base.Container.Array.toList kids)
 _toListFuel fuel (HamtBranch _ kids) =
   if fuel <= 0 then
     []
