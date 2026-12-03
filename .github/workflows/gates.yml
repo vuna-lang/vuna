@@ -255,7 +255,7 @@ jobs:
       push: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
 
   # matrix：area 切片、smoke、native 窄档各占一个 runner，轻量检查合成一个 core 项。
-  # 每项都带自己的 `refs` 与片内并发，`_check.yml` 用 `run-refs` 直接执行。
+  # 每项都带自己的 `refs` 与片内并发，`_check.yml` 用 `use-refs` 直接执行。
   suite:
     needs: [plan, build]
     if: needs.plan.outputs.suite == 'true'
