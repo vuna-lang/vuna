@@ -9,9 +9,8 @@ module Vuna.Cli.Fmt where
 import Vuna.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Err
+import Vuna.Plugin.Err
 import Vuna.Cli.Fmt.Spec as FmtSpec
-import Vuna.Cli.Spec as CliSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Files
@@ -27,7 +26,7 @@ import Base.Thread.Par as Par
 -- | `vuna fmt [--check] [PATH]...` 的入口。
 export fmtArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 fmtArgs rest =
-  case parseCmdArgsIn FmtSpec.commands ["fmt"] rest of
+  case parseTableArgs "vuna" FmtSpec.commands ["fmt"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed => fmtRun (flagSet parsed "check") parsed.positionals
 
