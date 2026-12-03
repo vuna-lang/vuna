@@ -1,0 +1,81 @@
+-- native 入口行能力告警（`Capabilities.rowCapabilityWarnings` 的 native 侧调用）。
+--
+-- 能力表与告警构造在 `Vuna.Compiler.Base.Capabilities`，与 wasm 共用一份；这里只锁
+-- native 的接入：入口行含 stdin / net 时给出 `UN_TargetEffectUnavailable`，干净入口不报。
+-- 完整 `pack --target native` 下这两类入口行更早被 `Ir.Validate.validateTarget` 拒绝
+-- （契约里 `@vuna@host@readLine` / `@vuna@host@tryNet*` 不支持 native），所以本用例直接
+-- 构造带行标签的 `IrEntry` 调用插件侧入口，覆盖行级后备路径。
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+import Vuna.Ir.Model
+import Vuna.Target.Native.Plugin
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case problems of
+    [] => pure ""
+    ps =>
+      do
+        _ <- consolePrint ("native capability warnings drifted:\n" ++ join "\n" ps ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+problems : List String
+problems =
+  append
+    (warnProblem "stdin" stdinTag)
+    (append (warnProblem "net" netTag) (append cleanProblem nothingProblem))
+
+stdinTag : String
+stdinTag = "Base.Effect.Stdin.StdinOp"
+
+netTag : String
+netTag = "Base.Effect.Net.NetOp"
+
+consoleTag : String
+consoleTag = "Base.Effect.Console.ConsoleOp"
+
+-- 不可用家族：正好一条告警，码与消息都点名目标与标签。
+warnProblem : String -> String -> List String
+warnProblem label tag =
+  case entryCapabilityWarnings "native" (programWith (Just [tag])) of
+    [d] =>
+      if d.diagCode == "UN_TargetEffectUnavailable" && String.contains "native" d.diagMessage && String.contains tag d.diagMessage then
+        []
+      else
+        [label ++ ": unexpected warning " ++ d.diagCode]
+    _ => [label ++ ": expected exactly one UN_TargetEffectUnavailable"]
+
+-- 可用家族：没有告警。
+cleanProblem : List String
+cleanProblem =
+  if length (entryCapabilityWarnings "native" (programWith (Just [consoleTag]))) == 0 then
+    []
+  else
+    ["clean: unexpected warning for ConsoleOp"]
+
+-- 非动作入口（没有行标签）：没有告警。
+nothingProblem : List String
+nothingProblem =
+  if length (entryCapabilityWarnings "native" (programWith Nothing)) == 0 then
+    []
+  else
+    ["value entry: unexpected warning"]
+
+programWith : Maybe (List String) -> IrProgram
+programWith tags =
+  IrProgram
+    emptyShared
+    (IrUnit [] [] False [] (Just (IrEntry (IrInt 0) "main" True (Just "runMain") [] (casesOf tags))))
+
+casesOf : Maybe (List String) -> List String
+casesOf Nothing = []
+casesOf (Just tags) = tags
+
+-- 只够构造入口的最小共享元数据：本用例不跑 build，字段只占位。
+emptyShared : IrShared
+emptyShared = IrShared [] Nothing False False False [] [] False False False
