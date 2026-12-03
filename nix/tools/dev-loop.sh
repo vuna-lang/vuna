@@ -6,11 +6,12 @@
 # 同机读数与口径见 docs/reference/tooling.md「树内开发循环」。
 #
 # 用法:
-#   nix/tools/dev-loop.sh [-p PKG]... [--all] [--no-build] [--print-env] [--compiler PATH] -- VUNA_ARGS...
+#   nix/tools/dev-loop.sh [-p PKG]... [--all] [--no-build] [--no-cache] [--print-env] [--compiler PATH] -- VUNA_ARGS...
 #
 #   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / dev / web / native / wasm / compiler
 #       --all        构建全部插件（cli / toolchain / dev / web / native / wasm；不含 compiler）
 #       --no-build   只组装环境，不构建
+#       --no-cache   忽略缓存的编译器路径，重新解析 stage 1
 #       --print-env  打印 `export KEY=VALUE`（可 eval）后退出
 #       --compiler P 指定构建/执行用的编译器；默认 stage 1（路径缓存在 .local/dev-loop/compiler）
 #   --               之后的参数原样交给 vuna
@@ -97,13 +98,8 @@ resolve_compiler() {
     printf '%s\n' "$compiler_arg"
     return 0
   fi
-  if [ -n "${VUNA_COMPILER:-}" ]; then
-    [ -x "$VUNA_COMPILER" ] || die "VUNA_COMPILER 不可执行: $VUNA_COMPILER"
-    printf '%s\n' "$VUNA_COMPILER"
-    return 0
-  fi
   local memo="$ROOT/.local/dev-loop/compiler" memo_bin=
-  if [ -z "${VUNA_DEV_LOOP_NO_CACHE:-}" ] && [ -s "$memo" ]; then
+  if [ "$no_cache" -eq 0 ] && [ -s "$memo" ]; then
     memo_bin=$(cat "$memo")
     if [ -x "$memo_bin" ]; then
       printf '%s\n' "$memo_bin"
@@ -135,6 +131,7 @@ add_exec_dir() {
 compiler_arg=
 all=0
 no_build=0
+no_cache=0
 print_env=0
 pkgs=()
 args=()
@@ -160,6 +157,10 @@ while [ $# -gt 0 ]; do
       ;;
     --no-build)
       no_build=1
+      shift
+      ;;
+    --no-cache)
+      no_cache=1
       shift
       ;;
     --print-env)
