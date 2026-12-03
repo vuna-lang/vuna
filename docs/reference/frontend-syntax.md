@@ -50,7 +50,7 @@
 | 块注释 | `{- ... -}`，可嵌套 | `Frontend.Lexer` |
 | 标识符 | `[A-Za-z_][A-Za-z0-9_']*`，允许尾随 `'` | `Frontend.Lexer` |
 | 点号并 token | `.` 后接标识符时并入同一个 token（`p.x`、`A.B.c` 都是单 token）；Loader 再拆成字段链 / 模块路径。代价：限定运算符 `A.+` 不可达 | `Frontend.Lexer`、`Loader.Resolve` |
-| 内部名 | `@vuna@...`：parser / Loader 合成的标记（`Frontend.Reserved.classify` 的分类域）；`Base.*` / `Vuna.*` 源码可显式引用，普通包只放行 `isParserSurface` 认出的 parser 产物，其余被 `Loader.Resolve` 拒绝。`#...` 是编译器合成名，源码写不出（`#` 不是标识符字符） | `Frontend.Reserved`、`Frontend.Lexer`、`Loader.Resolve` |
+| 内部名 | `@vuna@...`：parser / Loader 合成的标记（`Frontend.Reserved.classify` 的分类域）；放行按**包归属**判定（`Frontend.Name.allowsInternalNames`，第一方包 `vuna-base` / `vuna-compiler-base` / `vuna-compiler` / `vuna-obs`），这些包的源码可显式引用，其它包只放行 `isParserSurface` 认出的 parser 产物，其余被 `Loader.Resolve` 拒绝（伪造 `lib/Base/X.vuna` 不算）。`#...` 是编译器合成名，源码写不出（`#` 不是标识符字符） | `Frontend.Reserved`、`Frontend.Name`、`Frontend.Lexer`、`Loader.Resolve` |
 | 整数 | 纯十进制，上限 63-bit | `Frontend.Lexer` |
 | 浮点 | 只有 `digits.digits`；无指数、无 `1.`、无前导 `.` | `Frontend.Lexer`、[floats.md](floats.md) |
 | 负号 | 不是字面量的一部分：`-1` 由 parser 折成负字面量，`-e` 展开成 `negate e` | `Frontend.Parser` |

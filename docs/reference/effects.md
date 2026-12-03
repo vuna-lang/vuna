@@ -367,8 +367,13 @@ console/clock/env/process/fs 标签（库层）。单线程 fiber 调度器库�
   `Base.Effect.*` 标签 + handler（`runX = joinEff (handleXHost …)`）；关闭宿主行只有
   `Base.Effect.Host.runHost` / `hostSync`，且 `rowRem` 不对 `HostOp` 归约（负例
   `dt_err/134_host_row_not_removable`、`dt_err/135_runpure_host`）。没有每包原语白名单、
-  `unsafe` 定义级审计，也没有 REPL `--privileged`。缺口见 gh#104：
-  `@vuna@` 名字在词法层可写，所以保证的前提是不手写内部名。
+  `unsafe` 定义级审计，也没有 REPL `--privileged`。
+- **`@vuna@` 内部名的放行按包归属**：`Frontend.Name.allowsInternalNames` 只对第一方包
+  （`vuna-base` / `vuna-compiler-base` / `vuna-compiler` / `vuna-obs`）放行；parser 合成的
+  表面标记（列表 / 元组 / perform / handle / row@at / @-应用 / 类型标注）对任何包放行，
+  因为它们源码写不出。判据不看模块名前缀——伪造 `lib/Base/X.vuna` + `module Base.X`
+  不会受信（负例 `cli/packages/97_internal_name_module_scope`）。这仍然不是 manifest
+  门控：没有能力位、没有 import 审批，只是一个固定的第一方包清单。
 - **base 宿主层直接使用点（安全审计参考，不是强制约束）**：3 处——
   `Base.Effect.Core.sendCore`、`Base.Effect.Core.handleCore`、`Base.Effect.Core.bracket`。
 - **单效应组合子与自动 lift**：`runConsole`/`runFs`/`runEnv`/`runClock`/`runProcess`
