@@ -183,7 +183,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 （`Vuna.Target.{Native,Wasm}.*`，**不进 seed**：编译器按 `--target` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/cli.md)「后端插件协议」）；`packages/plugin-web/` = web 应用插件
 （二进制 `vuna-web`，复用 `vuna-web-cli` 的实现，提供 `vuna web …`）；`packages/dev/` = 开发/维护插件
-（二进制 `vuna-dev`，提供 `vuna-dev …`；suite / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/base/` =
+（二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/base/` =
 标准库 `vuna-base`（`Base.*` + `Prelude`，**进 seed**；跨包可见全部 `Base.*` 模块，
 门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)` /
 `Prelude` 是推荐入口）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，

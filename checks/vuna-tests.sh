@@ -113,8 +113,7 @@ rc=0
 phase_t2=$(now_s)
 
 phase_t3=$(now_s)
-# 分段耗时：分片的 wall 由「预热 + 主 suite + 尾部（包内单测；分片为空）」组成，
-# 只有主 suite 参与 LPT 平衡。
+# 分段耗时：分片的 wall 由「预热 + suite」组成；unit 在独立的 checks 派生里跑。
 echo "=== suite-timing warmup=$((phase_t1 - phase_t0))s cases=$((phase_t2 - phase_t1))s tail=$((phase_t3 - phase_t2))s"
 
 # 调度权重：把本轮实测耗时表打进构建日志。runner 的机器特征与开发机差数倍，
