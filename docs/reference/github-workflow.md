@@ -187,27 +187,45 @@ PR 标题与分支名仍按 `<type>/<slug>`、`<type>(scope): 中文描述` 的�
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
 | `pr` | fmt / lint / typecheck | 所有 PR、`merge_group`、main push（`pr / run`） |
-| `gate` / `gate-shard-0..3` | tests-gate（fast+integration）+ 单测；CI 里拆 4 片并行 | `merge_group`、main push、定时、手动 |
+| `gate` / `gate-shard-0..3` | tests-gate（fast+integration）+ 单测；CI 里拆 4 片并行 | main push、定时、手动 |
 | `e2e-shard-0..7` | tests-e2e（steps / 长 case）8 片并行 | 定时、手动 |
-| `units` | 各包 `vuna test`（与 suite 解耦） | `merge_group`、main push、定时、手动 |
+| `units` | 各包 `vuna test`（与 suite 解耦） | main push、定时、手动 |
 | `deep` | pr + 全部便宜门禁 | 定时、手动、`deep` 标签 |
 | `suite` | tests-gate + units + tests-e2e（未分片） | 本地全量；`suite` 标签 |
 | `backends` | wasm / native suite 矩阵（fast+integration + 全包单测） | 定时、手动 |
 | `native` | native 自举 conformance（selfhost + parity + corpus） | 定时、手动 |
 | `browser` | 浏览器 smoke | 定时、手动、`browser` 标签 |
 
-PR 的增量检查由 `checks/registry.toml` 的 `[plan]` 计算（`vuna-dev checks plan`），规则是：
+PR / 合并队列的增量检查由 `checks/registry.toml` 的 `[plan]` 计算
+（`vuna-dev checks plan --profile`）。每条 check 有一个 `tier`：
 
-- `type:perf` 取每个 area 的 `perf` 子集；
+| tier | 进入 |
+| --- | --- |
+| `fast` | 静态 / 结构 / 预算等轻量检查；秒级到 1 分钟 |
+| `smoke` | 每个 area 的少量 e2e 冒烟 |
+| `area` | 真实 area suite 切片；只在合并队列按本次 diff 跑 |
+| `nightly` | 完整 gate / e2e、growth、native / backends / browser；只由 main push 与 nightly 跑 |
+
+profile 规则：
+
+- `pr` = `fast` + `smoke`
+- `merge` = `fast` + `smoke` + `area`
+- `nightly` = 全部（`full` 同义）
+
+计划规则：
+
+- `type:perf` 追加 area 的 `perf` 子集（growth 等 `nightly` 检查只在 nightly 实跑）；
 - 其他 type 取 area 的 default 加 type 的附加检查；
-- 多个 area 取并集，去重。
+- 多个 area 取并集，去重；
+- 手动加 `deep` / `suite` / `browser` 仍强制对应分组（不受 profile 裁剪），
+  再用 `gh workflow run gates.yml --ref <branch>` 重跑。
 
 本地预览与执行：
 
 ```console
-nix run .#vuna-dev -- checks plan type:perf area:base
-nix run .#vuna-dev -- checks plan type:bug pkg:compiler
-nix run .#vuna-dev -- checks plan type:docs area:docs | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
+nix run .#vuna-dev -- checks plan --profile pr type:test pkg:compiler
+nix run .#vuna-dev -- checks plan --profile merge type:perf area:base
+nix run .#vuna-dev -- checks plan --profile merge type:docs | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
 ```
 
 `gates.yml` 同时服务 PR 与 `merge_group`：
@@ -216,17 +234,17 @@ nix run .#vuna-dev -- checks plan type:docs area:docs | sed 's/^check://' | xarg
    得到 type；`merge_group` 上从 `merge_group.base_sha...head_sha` 的完整 diff 取 area，从
    `head_ref` 里的组头 PR 取 type。两条路径产出同一形状的 labels；关联 issue 的 pkg/area
    不参与。
-2. `suite`：`checks plan --matrix` 把计划切成 matrix——完整 gate / e2e 换成 shard，命中的 area
-   切片与 native 窄档各占一个 `check:` job；`merge_group` 上固定加 `gate-shard-0..3 +
-   units`，覆盖 main push 的完整 suite 基线。
-3. `gates`：用 `run-refs` 构建计划里剩下的轻量检查（growth / static / diag …），并汇总
-   matrix 结论为 `gates / run`；`merge_group` 上切片用例已由完整 gate 覆盖，计划阶段就
-   用 `--without-suite-covered` 去掉，不再重复。
+2. `suite`：`checks plan --profile pr|merge --matrix` 把计划切成 matrix——命中的 area 切片、
+   smoke 与 native 窄档各占一个 `check:` job。PR 上没有重件时 `suite` 跳过；合并队列不再
+   固定加完整 gate / units。
+3. `gates`：用 `run-refs` 构建计划里剩下的轻量检查（static / diag / single-pass …），并汇总
+   matrix 结论为 `gates / run`。
 
-`gates / run` 是 required check：PR 上是 matrix + 轻量汇总，`merge_group` 上是完整 gate +
-units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job 失败都会让它失败，
-不会因为 job 跳过而卡在 Expected。
-`pr / run` 与 `gates / run` 都绿后，PR 才能进入合并队列。
+`gates / run` 是 required check：PR 上是 `fast + smoke` 的 matrix + 汇总，`merge_group` 上是
+`fast + smoke + area`，不会有完整 gate / e2e / growth。`detect` 失败或任一 matrix job 失败
+都会让它失败，不会因为 job 跳过而卡在 Expected。
+`pr / run` 与 `gates / run` 都绿后，PR 才能进入合并队列；完整验证由 main push 和 nightly
+承接。
 
 ## 二进制缓存
 

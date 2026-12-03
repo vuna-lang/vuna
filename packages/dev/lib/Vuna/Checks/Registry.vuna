@@ -15,6 +15,7 @@ import Base.Effect.Types as EffTypes
 export record CheckSpec where
   checkName : String
   checkScript : String
+  checkTier : String
   checkGroups : List String
   checkNeeds : List String
   checkEnv : List (String, String)
@@ -164,12 +165,17 @@ strListPair (name, TArray xs) =
     Nothing => err "${name} 必须是字符串数组"
 strListPair (name, _) = err "${name} 必须是字符串数组"
 
+-- | 未写 `tier` 的 check 默认只在 nightly / 手动运行。
+tierName : Maybe String -> String
+tierName Nothing = "nightly"
+tierName (Just tier) = tier
+
 -- | 内部：一条 `[checks.<name>]`。
 parseCheck : (String, TomlValue) -> Check CheckSpec
 parseCheck (name, TTable fields) =
   bind
     (strField "script" fields)
-    (\script => bind (strListField "groups" fields) (\groups => bind (strListField "needs" fields) (\needs => bind (envField fields) (\env => bind (optStrField "smokeArea" fields) (\smoke => OkC (CheckSpec name script groups needs env smoke))))))
+    (\script => bind (optStrField "tier" fields) (\tier => bind (strListField "groups" fields) (\groups => bind (strListField "needs" fields) (\needs => bind (envField fields) (\env => bind (optStrField "smokeArea" fields) (\smoke => OkC (CheckSpec name script (tierName tier) groups needs env smoke)))))))
 parseCheck (name, _) = err "[checks.${name}] 必须是表"
 
 -- | 内部：树视图里按键取值。

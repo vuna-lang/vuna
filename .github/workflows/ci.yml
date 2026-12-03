@@ -1,9 +1,8 @@
 name: ci
 
-# PR 的固定必需检查是 `pr`（fmt + lint + 自检）；增量检查由 gates.yml 按 type + area
-# 选择（area → `vuna-tests-*` 切片；计划里的完整 gate / e2e 换成 gate-shard-* /
-# e2e-shard-* 由 `suite` matrix 并行，见 checks/slices.nix）。`merge_group` 上本文件
-# 只跑 `pr`；完整 suite 由 gates.yml 在合并组 head 上跑，作为合并队列的 required check。
+# PR 的固定必需检查是 `pr`（fmt + lint + 自检）；增量检查由 gates.yml 按 tier 选择：
+# PR 只跑 fast + smoke，合并队列加本次 diff 命中的 area 切片。完整 gate / e2e 只在
+# main push 与 nightly 跑，不再进入 PR 或 merge_group。
 # main push 仍跑完整 `gate`（fast+integration）作为合并后兜底；定时 / 手动再跑 `e2e`
 # 与 `deep` / `browser`。完整 suite 在 CI 里按 case 耗时拆成 4 个 shard matrix job 并行；
 # 包内单测是独立 job。
