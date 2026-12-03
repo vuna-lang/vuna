@@ -25,6 +25,7 @@ let
       automationPlugins = [
         packages.vuna-toolchain
         packages.vuna-fmt
+        packages.vuna-lint
         packages.vuna-ocaml-compiler-with-native
         packages.vuna-target-wasm
       ];

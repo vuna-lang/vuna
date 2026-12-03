@@ -1,0 +1,17 @@
+-- | `vuna-lint` 的命令表（插件 `vuna-lint` 的 describe 面）。
+module Vuna.Cli.Lint.Spec where
+
+import Vuna.Plugin.Command
+
+-- | 本插件的命令与 flag。
+export commands : List Cmd
+commands =
+  [
+    topCmd
+      ["lint"]
+      GCore
+      "按规则检查并修复源码"
+      "vuna lint [--fix] [--format text|json|github|sarif] [PATH]..."
+      [boolFlag "fix" "应用可自动修复的规则", boolFlag "dry-run" "配合 --fix：只报告将改什么", boolFlag "quiet" "只输出 error 级 finding", boolFlag "list" "列出全部规则", boolFlag "no-config" "忽略 manifest 的 [lint] 配置", boolFlag "diff" "只检查相对 HEAD 改动的文件", valueFlag "format" "text|json|github|sarif" "输出格式（缺省 text）", valueFlag "max-warnings" "N" "warning 超过 N 条即失败", valueFlag "max-passes" "N" "修复迭代上限", valueFlag "explain" "RULE" "打印一条规则的说明后退出", valueFlag "config" "PATH" "使用指定配置文件", multiFlag "select" "RULE" "只启用指定规则（可重复）", multiFlag "ignore" "RULE" "忽略指定规则（可重复）"]
+      ["省略 PATH 时扫 workspace 各包的 lib/ 与 app/。"]
+  ]

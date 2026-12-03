@@ -16,6 +16,7 @@ vuna-http = "../http"
 vuna-plugin-kit = "../plugin-kit"
 vuna-json = "../json"
 vuna-toolkit = "../toolkit"
+vuna-lint = "../lint"
 
 [test-dependencies]
 vuna-test = "../test"
@@ -40,12 +41,6 @@ modules = [
   "Vuna.Doc.Run",
   "Vuna.Explain",
   "Vuna.Fetch",
-  "Vuna.Lint",
-  "Vuna.Lint.Config",
-  "Vuna.Lint.Diagnostics",
-  "Vuna.Lint.Fix",
-  "Vuna.Lint.Rules",
-  "Vuna.Lint.Suppress",
   "Vuna.Lsp",
   "Vuna.Lsp.Bindings",
   "Vuna.Lsp.Diagnostics",

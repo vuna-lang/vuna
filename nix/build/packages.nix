@@ -67,6 +67,7 @@ let
     "cli"
     "toolchain"
     "fmt"
+    "lint"
     "dev"
     "plugin-web"
     "target-native"
@@ -305,6 +306,7 @@ let
     deps = pkgDeps.toolchain;
     description = "vuna product toolchain plugin";
     propagateStore = true;
+    extraStores = [ vuna-lint ];
   };
 
   vuna-fmt = mkPlugin {
@@ -313,6 +315,15 @@ let
     dir = "fmt";
     deps = pkgDeps.fmt;
     description = "vuna fmt plugin";
+    propagateStore = true;
+  };
+
+  vuna-lint = mkPlugin {
+    name = "vuna-lint-${version}";
+    pkg = "vuna-lint";
+    dir = "lint";
+    deps = pkgDeps.lint;
+    description = "vuna lint plugin";
     propagateStore = true;
   };
 
@@ -352,6 +363,7 @@ let
     extraStores = [
       vuna-toolchain
       vuna-fmt
+      vuna-lint
       vuna-target-native
       vuna-target-wasm
     ];
@@ -377,6 +389,7 @@ let
         cp ${vuna-cli}/bin/vuna "$out/bin/vuna"
         cp ${vuna-toolchain}/bin/vuna-toolchain "$out/bin/vuna-toolchain"
         cp ${vuna-fmt}/bin/vuna-fmt "$out/bin/vuna-fmt"
+        cp ${vuna-lint}/bin/vuna-lint "$out/bin/vuna-lint"
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
@@ -396,6 +409,7 @@ let
   automationPlugins = [
     vuna-toolchain
     vuna-fmt
+    vuna-lint
     vuna-ocaml-compiler-with-native
     vuna-target-wasm
   ];
@@ -764,6 +778,7 @@ let
       vuna-cli
       vuna-toolchain
       vuna-fmt
+      vuna-lint
       vuna-dev
       vuna-web-cli
       vuna-plugin-web
@@ -783,6 +798,7 @@ in
     vuna-cli
     vuna-toolchain
     vuna-fmt
+    vuna-lint
     vuna-dev
     vuna-target-native
     vuna-target-wasm

@@ -35,13 +35,6 @@ commands =
       [boolFlag "list" "只列出测试文件，不执行", boolFlag "verbose" "结果行尾追加耗时", boolFlag "fail-fast" "首个失败即停止", multiFlag "filter" "PAT" "只跑路径含 PAT 的测试", valueFlag "jobs" "N" "每个测试文件一个子进程，最多 N 并发（缺省 1）", valueFlag "only-file" "PATH" "内部：只跑单个测试文件（--jobs 的子进程模式）"]
       ["跑包内 `test/*.vuna`；仓库原生 suite 见 `vuna-dev suite`。"],
     topCmd
-      ["lint"]
-      GCore
-      "按规则检查并修复源码"
-      "vuna lint [--fix] [--format text|json|github|sarif] [PATH]..."
-      [boolFlag "fix" "应用可自动修复的规则", boolFlag "dry-run" "配合 --fix：只报告将改什么", boolFlag "quiet" "只输出 error 级 finding", boolFlag "list" "列出全部规则", boolFlag "no-config" "忽略 manifest 的 [lint] 配置", boolFlag "diff" "只检查相对 HEAD 改动的文件", valueFlag "format" "text|json|github|sarif" "输出格式（缺省 text）", valueFlag "max-warnings" "N" "warning 超过 N 条即失败", valueFlag "max-passes" "N" "修复迭代上限", valueFlag "explain" "RULE" "打印一条规则的说明后退出", valueFlag "config" "PATH" "使用指定配置文件", multiFlag "select" "RULE" "只启用指定规则（可重复）", multiFlag "ignore" "RULE" "忽略指定规则（可重复）"]
-      ["省略 PATH 时扫 workspace 各包的 lib/ 与 app/。"],
-    topCmd
       ["doc"]
       GInspect
       "生成单文件交互式 API 文档"
