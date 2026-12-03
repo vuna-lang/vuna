@@ -324,11 +324,12 @@ localDictLookupGo ctx i dom ec ((name, ty) :: rest) =
   else
     localDictLookupGo ctx (i + 1) dom ec rest
 
--- 刚性类参数快路径：只有当**同一字典族**的实例都是单态（tele/ctx 均空）时才可确定
--- 匹配不上。按类过滤：blanket 实例（如 `Interp`）只让它自己的类退回全量搜索，
--- 其余类（Eq/Ord/...）仍走快路径（自检热路径）。候选已是该族的精确桶
--- （`isRigidDictArg` 成立 ⇒ dom 的头是全局名 ⇒ 族名非空），不再需要全表族过滤。
-rigidSearchFast : Ec -> Value -> Bool
+-- 刚性类参数快路径：目标字典族的**全部候选实例**都是单态（tele/ctx 均空）时，
+-- 具体实例头必然匹配不上刚性目标，可以确定放弃（不必再搜）。判据只有这一份：
+-- 候选取 `searchCandidates ec dom`（该族的精确桶），不是全实例表——别的类有 blanket
+-- 实例（如 base 的 `Show a => Interp a`）不影响本族的判定。
+-- `isRigidDictArg` 成立 ⇒ dom 的头是全局名 ⇒ 族名非空，桶即该族精确集合。
+export rigidSearchFast : Ec -> Value -> Bool
 rigidSearchFast ec dom = isRigidDictArg ec dom && allInstancesMono (searchCandidates ec dom)
 
 -- 字典/实例头的族名（`Dict_<类>`）；非字典形态返回空串。
@@ -746,10 +747,11 @@ resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)
         args =>
           if anyUnsolvedMetaArg ec args then
             resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
-          else if isRigidDictArg ec dom && allInstancesMono (ecInstList ec) then
-            resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
           else
             case searchInstanceIn globals ctx ec (forceVal ec dom) sp of
+              -- 走同一份实例搜索：它自己先做局部字典查找，再按 `rigidSearchFast`
+              -- 判据短路径成缺实例。这里把失败都当作「本轮解不动、原地保留」——
+              -- 刚性目标可能随后被提升成隐式字典参数。
               OkC (instTerm, ec1) =>
                 case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv ctx) instTerm) of
                   OkC sols2 => resolveRowGoalsCtxGo globals ctx sp rest (ecPutSols ec1 (solsList sols2)) kept
@@ -847,10 +849,10 @@ tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
       args =>
         if anyUnsolvedMetaArg ec args then
           Nothing
-        else if isRigidDictArg ec forced && allInstancesMono (ecInstList ec) then
-          Nothing
         else
           case searchInstance ec forced (Span "" 0 0 0 0 0 0) of
+            -- 与实例搜索同一份判据：刚性 + 同族全单态由 `rigidSearchFast` 在内部
+            -- 短路径成缺实例，这里视作「本轮解不动」（保留目标待后续提升）。
             OkC (instTerm, ec2) =>
               case solveMeta (ecDefTbl ec2) (ecSolsP ec2) cdepth m [] (eval [] instTerm) of
                 OkC sols2 => Just (ecPutSols ec2 (solsList sols2))
