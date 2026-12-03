@@ -53,20 +53,20 @@ let rec v_reachableGo = (fun (fuel : int) nameOf depsOf nodes (work : string B_d
 let v_reachableFrom = (fun nameOf depsOf (starts : string B_dData_dList.t_List) nodes -> ((((((v_reachableGo (((v_closureFuel starts) nodes) depsOf)) nameOf) depsOf) nodes) starts) B_dData_dList.C_List_Nil))
 
 # 113 "Vuna/Compiler/Loader/Closure.vuna"
-let rec v_topoVisit = (fun (fuel : int) nameOf depsOf nodes (name : string) (visited : string B_dData_dList.t_List) acc -> (if (fuel <= 0) then { B_dData_dPair.f_Pair_first = visited; B_dData_dPair.f_Pair_second = acc } else (if ((B_dData_dList.v_memName name) visited) then { B_dData_dPair.f_Pair_first = visited; B_dData_dPair.f_Pair_second = acc } else (match (((v_findByName nameOf) nodes) name) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (name, visited)); B_dData_dPair.f_Pair_second = acc }
-  | B_dData_dMaybe.C_Maybe_Just (dtb__9) -> (let step = (((((((v_topoVisitAll (fuel - 1)) nameOf) depsOf) nodes) (depsOf dtb__9)) (B_dData_dList.C_List__x58__x58_ (name, visited))) acc) in { B_dData_dPair.f_Pair_first = (B_dData_dPair.v_firstOf step); B_dData_dPair.f_Pair_second = ((B_dData_dList.v_append (B_dData_dPair.v_secondOf step)) (B_dData_dList.C_List__x58__x58_ (dtb__9, B_dData_dList.C_List_Nil))) })
+let rec v_topoVisit = (fun (fuel : int) nameOf depsOf nodes (name : string) (visited : string B_dData_dList.t_List) acc -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (if ((B_dData_dList.v_memName name) visited) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (match (((v_findByName nameOf) nodes) name) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (name, visited)); B_dData_dTuple.f_Tuple2_t2_u1 = acc }
+  | B_dData_dMaybe.C_Maybe_Just (dtb__9) -> (let step = (((((((v_topoVisitAll (fuel - 1)) nameOf) depsOf) nodes) (depsOf dtb__9)) (B_dData_dList.C_List__x58__x58_ (name, visited))) acc) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf step); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf step)) (B_dData_dList.C_List__x58__x58_ (dtb__9, B_dData_dList.C_List_Nil))) })
   | _ -> failwith "DT: impossible branch"
 ))))
 # 127 "Vuna/Compiler/Loader/Closure.vuna"
-and v_topoVisitAll = (fun (fuel : int) nameOf depsOf nodes (work : string B_dData_dList.t_List) (visited : string B_dData_dList.t_List) acc -> (if (fuel <= 0) then { B_dData_dPair.f_Pair_first = visited; B_dData_dPair.f_Pair_second = acc } else (match work with
-  | B_dData_dList.C_List_Nil -> { B_dData_dPair.f_Pair_first = visited; B_dData_dPair.f_Pair_second = acc }
-  | B_dData_dList.C_List__x58__x58_ (dtb__10, dtb__11) -> (let step = (((((((v_topoVisit fuel) nameOf) depsOf) nodes) dtb__10) visited) acc) in (((((((v_topoVisitAll (fuel - 1)) nameOf) depsOf) nodes) dtb__11) (B_dData_dPair.v_firstOf step)) (B_dData_dPair.v_secondOf step)))
+and v_topoVisitAll = (fun (fuel : int) nameOf depsOf nodes (work : string B_dData_dList.t_List) (visited : string B_dData_dList.t_List) acc -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (match work with
+  | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc }
+  | B_dData_dList.C_List__x58__x58_ (dtb__10, dtb__11) -> (let step = (((((((v_topoVisit fuel) nameOf) depsOf) nodes) dtb__10) visited) acc) in (((((((v_topoVisitAll (fuel - 1)) nameOf) depsOf) nodes) dtb__11) (B_dData_dTuple_dOps.v_firstOf step)) (B_dData_dTuple_dOps.v_secondOf step)))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 109 "Vuna/Compiler/Loader/Closure.vuna"
-let v_topoOrderBy = (fun nameOf depsOf nodes -> (B_dData_dPair.v_secondOf (((((((v_topoVisitAll ((B_dData_dList.v_length nodes) + 1)) nameOf) depsOf) nodes) ((B_dData_dList.v_map nameOf) nodes)) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil)))
+let v_topoOrderBy = (fun nameOf depsOf nodes -> (B_dData_dTuple_dOps.v_secondOf (((((((v_topoVisitAll ((B_dData_dList.v_length nodes) + 1)) nameOf) depsOf) nodes) ((B_dData_dList.v_map nameOf) nodes)) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil)))
 
 # 16 "Vuna/Compiler/Loader/Closure.vuna"
 let v_peName = (fun (p : t_ClosurePkg) -> (match p with

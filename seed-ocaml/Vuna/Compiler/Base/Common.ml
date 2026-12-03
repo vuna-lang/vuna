@@ -27,7 +27,7 @@ let v_runEffCheck_u_udirect = (fun m _u_ueffTok -> ((Obj.magic (m).f_EffCheck_ef
 let v_step = (fun mc0 mc1 -> (match mc0 with
   | Base_dDiag.C_Check_ErrC (dtb__9) -> (Base_dDiag.C_Check_ErrC (dtb__9))
   | Base_dDiag.C_Check_OkC (dtb__10) -> (match dtb__10 with
-  | { B_dData_dPair.f_Pair_first = dtb__11; B_dData_dPair.f_Pair_second = dtb__12 } -> ((mc1 dtb__11) dtb__12)
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__11; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__12 } -> ((mc1 dtb__11) dtb__12)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"

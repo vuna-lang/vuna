@@ -61,12 +61,12 @@ let v_isMemberConstraintExpr = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 w
 
 # 96 "Vuna/Compiler/Frontend/Name.vuna"
 let v_overrideParts = (fun (nExpr : Frontend_dAst.t_Expr) (rExpr : Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) -> (let nPart = (match nExpr with
-  | Frontend_dAst.C_Expr_EVar (dtb__23, dtb__24) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__23; B_dData_dPair.f_Pair_second = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_strTypeName, dtb__24)) }, B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Expr_EVar (dtb__23, dtb__24) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__23; B_dData_dTuple.f_Tuple2_t2_u1 = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_strTypeName, dtb__24)) }, B_dData_dList.C_List_Nil))
   | _ -> B_dData_dList.C_List_Nil
 ) in (let rPart = (let nd_uscrut3 = rExpr in (match nd_uscrut3 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic B_dData_dList.C_List_Nil)
   | B_dData_dMaybe.C_Maybe_Just (dtb__20) -> (match dtb__20 with
-  | Frontend_dAst.C_Expr_EVar (dtb__21, dtb__22) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__21; B_dData_dPair.f_Pair_second = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_effRowFamilyName, dtb__22)) }, B_dData_dList.C_List_Nil))
+  | Frontend_dAst.C_Expr_EVar (dtb__21, dtb__22) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__21; B_dData_dTuple.f_Tuple2_t2_u1 = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_effRowFamilyName, dtb__22)) }, B_dData_dList.C_List_Nil))
   | _ -> B_dData_dList.C_List_Nil
 )
   | _ -> failwith "DT: impossible branch"
@@ -109,7 +109,7 @@ let rec v_lastDotAt = (fun (mc0 : int) (mc1 : int B_dData_dList.t_List) (mc2 : i
 ))
 
 # 135 "Vuna/Compiler/Frontend/Name.vuna"
-let v_splitGlobalKey = (fun (name : string) -> (let cs = (B_dData_dList.dtp_unpack name) in (let at = (((v_lastDotAt 0) cs) (0 - 1)) in (if (at < 0) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (B_dData_dList.dtp_pack ((B_dData_dList.v_take at) cs)); B_dData_dPair.f_Pair_second = (B_dData_dList.dtp_pack ((B_dData_dList.v_drop (at + 1)) cs)) }))))))
+let v_splitGlobalKey = (fun (name : string) -> (let cs = (B_dData_dList.dtp_unpack name) in (let at = (((v_lastDotAt 0) cs) (0 - 1)) in (if (at < 0) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack ((B_dData_dList.v_take at) cs)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.dtp_pack ((B_dData_dList.v_drop (at + 1)) cs)) }))))))
 
 # 148 "Vuna/Compiler/Frontend/Name.vuna"
 let v_isPreludeName = (fun (name : string) -> ((B_dData_dList.v_memName name) ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ("Type", (B_dData_dList.C_List__x58__x58_ ("->", (B_dData_dList.C_List__x58__x58_ ("_", B_dData_dList.C_List_Nil))))))) ((B_dData_dList.v_append Base_dIntrinsics.v_preludeTypeNames) Base_dIntrinsics.v_preludeValueNames))))
@@ -119,13 +119,13 @@ let v_classifyName = (fun (name : string) -> (let nd_uscrut1 = (Frontend_dReserv
   | B_dData_dMaybe.C_Maybe_Just (dtb__39) -> (match dtb__39 with
   | Frontend_dReserved.C_Reserved_RsMacro (dtb__40) -> (C_RName_RMacro (dtb__40))
   | _ -> (if (Frontend_dReserved.v_isHoleName name) then (C_RName_RHole (name)) else (if (Frontend_dReserved.v_isInternalSyntaxName name) then (C_RName_RIntrinsic (name)) else (if (if (v_hasIntrinsic name) then true else (v_isPreludeName name)) then (C_RName_RIntrinsic (name)) else (match (v_splitGlobalKey name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__41) -> (C_RName_RGlobal ((B_dData_dPair.v_firstOf dtb__41), (B_dData_dPair.v_secondOf dtb__41)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__41) -> (C_RName_RGlobal ((B_dData_dTuple_dOps.v_firstOf dtb__41), (B_dData_dTuple_dOps.v_secondOf dtb__41)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (C_RName_RLocal (name))
   | _ -> failwith "DT: impossible branch"
 ))))
 )
   | _ -> (if (Frontend_dReserved.v_isHoleName name) then (C_RName_RHole (name)) else (if (Frontend_dReserved.v_isInternalSyntaxName name) then (C_RName_RIntrinsic (name)) else (if (if (v_hasIntrinsic name) then true else (v_isPreludeName name)) then (C_RName_RIntrinsic (name)) else (match (v_splitGlobalKey name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__42) -> (C_RName_RGlobal ((B_dData_dPair.v_firstOf dtb__42), (B_dData_dPair.v_secondOf dtb__42)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__42) -> (C_RName_RGlobal ((B_dData_dTuple_dOps.v_firstOf dtb__42), (B_dData_dTuple_dOps.v_secondOf dtb__42)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (C_RName_RLocal (name))
   | _ -> failwith "DT: impossible branch"
 ))))

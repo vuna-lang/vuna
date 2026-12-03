@@ -12,7 +12,7 @@ let rec v_usesOfLayer = (fun (mc0 : Frontend_dManifest.t_Layer B_dData_dList.t_L
 # 36 "Vuna/Compiler/Loader/Layers.vuna"
 let rec v_closureGo = (fun (fuel : int) (layers : Frontend_dManifest.t_Layer B_dData_dList.t_List) (todo : string B_dContainer_dQueue.t_Queue) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icInternal "layer closure fuel exhausted") else (let nd_uscrut4 = (B_dContainer_dQueue.v_pop todo) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> (match dtb__2 with
-  | { B_dData_dPair.f_Pair_first = dtb__3; B_dData_dPair.f_Pair_second = dtb__4 } -> (if ((B_dData_dList.v_memName dtb__3) acc) then ((((v_closureGo (fuel - 1)) layers) dtb__4) acc) else ((((v_closureGo (fuel - 1)) layers) ((B_dContainer_dQueue.v_pushAll ((v_usesOfLayer layers) dtb__3)) dtb__4)) (B_dData_dList.C_List__x58__x58_ (dtb__3, acc))))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__3; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__4 } -> (if ((B_dData_dList.v_memName dtb__3) acc) then ((((v_closureGo (fuel - 1)) layers) dtb__4) acc) else ((((v_closureGo (fuel - 1)) layers) ((B_dContainer_dQueue.v_pushAll ((v_usesOfLayer layers) dtb__3)) dtb__4)) (B_dData_dList.C_List__x58__x58_ (dtb__3, acc))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (acc))

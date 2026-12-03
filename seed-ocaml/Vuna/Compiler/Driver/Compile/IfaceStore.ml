@@ -81,10 +81,10 @@ let v_readStateOfModEff = (fun (dtb_u_u105 : string) (dtb_u_u106 : string) (dtb_
 let v_readStateOfModEff_u_udirect = (fun (nFs : string) (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (m : Loader_dClosure.t_ClosureMod) _u_ueffTok -> (let dtb_u_u119 = ((((v_moduleStatePathEff_u_udirect nEnv) ctx) m) _u_ueffTok) in ((Obj.magic (((Base_dObs.v_obsSpanEff "vuna.cache.lookup") "vuna.cache") (Obj.repr ((fun (dtb_u_u124 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u127 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) dtb_u_u119) dtb_u_u124) in (if dtb_u_u127 then (let dtb_u_u135 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u119) dtb_u_u124) in (let dtb_u_u137 = ((v_decodeStateOfMod m) dtb_u_u135) in dtb_u_u137)) else (let dtb_u_u140 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u140)))))))) _u_ueffTok)))
 
 # 164 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let v_readPlannedState = (fun (dtb_u_u142 : string) (dtb_u_u143 : string) (dtb_u_u147 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u148 : Loader_dClosure.t_ClosureMod) -> (Obj.repr ((fun (dtb_u_u153 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u156 = (((((v_stateHeaderMatchesEff_u_udirect dtb_u_u142) dtb_u_u143) dtb_u_u147) dtb_u_u148) dtb_u_u153) in (if dtb_u_u156 then (let dtb_u_u164 = (((((v_readStateOfModEff_u_udirect dtb_u_u142) dtb_u_u143) dtb_u_u147) dtb_u_u148) dtb_u_u153) in (let dtb_u_u166 = { B_dData_dPair.f_Pair_first = (dtb_u_u148).Loader_dClosure.f_ClosureMod_cmName; B_dData_dPair.f_Pair_second = dtb_u_u164 } in dtb_u_u166)) else (let dtb_u_u169 = { B_dData_dPair.f_Pair_first = (dtb_u_u148).Loader_dClosure.f_ClosureMod_cmName; B_dData_dPair.f_Pair_second = B_dData_dMaybe.C_Maybe_Nothing } in dtb_u_u169)))))))
+let v_readPlannedState = (fun (dtb_u_u142 : string) (dtb_u_u143 : string) (dtb_u_u147 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u148 : Loader_dClosure.t_ClosureMod) -> (Obj.repr ((fun (dtb_u_u153 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u156 = (((((v_stateHeaderMatchesEff_u_udirect dtb_u_u142) dtb_u_u143) dtb_u_u147) dtb_u_u148) dtb_u_u153) in (if dtb_u_u156 then (let dtb_u_u164 = (((((v_readStateOfModEff_u_udirect dtb_u_u142) dtb_u_u143) dtb_u_u147) dtb_u_u148) dtb_u_u153) in (let dtb_u_u166 = { B_dData_dTuple.f_Tuple2_t2_u0 = (dtb_u_u148).Loader_dClosure.f_ClosureMod_cmName; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u164 } in dtb_u_u166)) else (let dtb_u_u169 = { B_dData_dTuple.f_Tuple2_t2_u0 = (dtb_u_u148).Loader_dClosure.f_ClosureMod_cmName; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dMaybe.C_Maybe_Nothing } in dtb_u_u169)))))))
 
 # 164 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let v_readPlannedState_u_udirect = (fun (nFs : string) (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (m : Loader_dClosure.t_ClosureMod) _u_ueffTok -> (let dtb_u_u156 = (((((v_stateHeaderMatchesEff_u_udirect nFs) nEnv) ctx) m) _u_ueffTok) in (if dtb_u_u156 then (let dtb_u_u164 = (((((v_readStateOfModEff_u_udirect nFs) nEnv) ctx) m) _u_ueffTok) in (let dtb_u_u166 = { B_dData_dPair.f_Pair_first = (m).Loader_dClosure.f_ClosureMod_cmName; B_dData_dPair.f_Pair_second = dtb_u_u164 } in dtb_u_u166)) else (let dtb_u_u169 = { B_dData_dPair.f_Pair_first = (m).Loader_dClosure.f_ClosureMod_cmName; B_dData_dPair.f_Pair_second = B_dData_dMaybe.C_Maybe_Nothing } in dtb_u_u169))))
+let v_readPlannedState_u_udirect = (fun (nFs : string) (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (m : Loader_dClosure.t_ClosureMod) _u_ueffTok -> (let dtb_u_u156 = (((((v_stateHeaderMatchesEff_u_udirect nFs) nEnv) ctx) m) _u_ueffTok) in (if dtb_u_u156 then (let dtb_u_u164 = (((((v_readStateOfModEff_u_udirect nFs) nEnv) ctx) m) _u_ueffTok) in (let dtb_u_u166 = { B_dData_dTuple.f_Tuple2_t2_u0 = (m).Loader_dClosure.f_ClosureMod_cmName; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u164 } in dtb_u_u166)) else (let dtb_u_u169 = { B_dData_dTuple.f_Tuple2_t2_u0 = (m).Loader_dClosure.f_ClosureMod_cmName; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dMaybe.C_Maybe_Nothing } in dtb_u_u169))))
 
 # 175 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
 let rec v_readStateListPartialSeq = (fun (dtb_u_u171 : string) (dtb_u_u172 : string) (dtb_u_u176 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u177 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> (match dtb_u_u177 with
@@ -111,11 +111,11 @@ and v_readStateListPartialSeq_u_udirect = (fun (nFs : string) (nEnv : string) (m
 let v_modImportsOf = (fun (m : Loader_dClosure.t_ClosureMod) -> (m).Loader_dClosure.f_ClosureMod_cmImports)
 
 # 190 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let v_modPair = (fun (m : Loader_dClosure.t_ClosureMod) -> { B_dData_dPair.f_Pair_first = (m).Loader_dClosure.f_ClosureMod_cmName; B_dData_dPair.f_Pair_second = m })
+let v_modPair = (fun (m : Loader_dClosure.t_ClosureMod) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (m).Loader_dClosure.f_ClosureMod_cmName; B_dData_dTuple.f_Tuple2_t2_u1 = m })
 
 # 197 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let v_countStateHit = (fun (mc0 : (string, Driver_dIface.t_ModuleState B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__33; B_dData_dPair.f_Pair_second = dtb__34 } -> (match dtb__34 with
+let v_countStateHit = (fun (mc0 : (string, Driver_dIface.t_ModuleState B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2) -> (match mc0 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 } -> (match dtb__34 with
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
   | B_dData_dMaybe.C_Maybe_Just (dtb__35) -> 1
   | _ -> failwith "DT: impossible branch"
@@ -124,16 +124,16 @@ let v_countStateHit = (fun (mc0 : (string, Driver_dIface.t_ModuleState B_dData_d
 ))
 
 # 193 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let rec v_countStateHits = (fun (mc0 : (string, Driver_dIface.t_ModuleState B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
+let rec v_countStateHits = (fun (mc0 : (string, Driver_dIface.t_ModuleState B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__36, dtb__37) -> ((v_countStateHit dtb__36) + (v_countStateHits dtb__37))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 208 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let rec v_lookupPlanned = (fun (mc0 : string) (mc1 : (string, Driver_dIface.t_ModuleState B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
+let rec v_lookupPlanned = (fun (mc0 : string) (mc1 : (string, Driver_dIface.t_ModuleState B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__38, dtb__39) -> (match dtb__38 with
-  | { B_dData_dPair.f_Pair_first = dtb__40; B_dData_dPair.f_Pair_second = dtb__41 } -> (if (dtb__40 = mc0) then dtb__41 else ((v_lookupPlanned mc0) dtb__39))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__40; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__41 } -> (if (dtb__40 = mc0) then dtb__41 else ((v_lookupPlanned mc0) dtb__39))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
@@ -141,7 +141,7 @@ let rec v_lookupPlanned = (fun (mc0 : string) (mc1 : (string, Driver_dIface.t_Mo
 ))
 
 # 201 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let[@tail_mod_cons] rec v_collectPlanned = (fun (mc0 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (mc1 : (string, Driver_dIface.t_ModuleState B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
+let[@tail_mod_cons] rec v_collectPlanned = (fun (mc0 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (mc1 : (string, Driver_dIface.t_ModuleState B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__42, dtb__43) -> (match ((v_lookupPlanned (dtb__42).Loader_dClosure.f_ClosureMod_cmName) mc1) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__44) -> (B_dData_dList.C_List__x58__x58_ (dtb__44, ((v_collectPlanned dtb__43) mc1)))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_collectPlanned dtb__43) mc1)
@@ -154,14 +154,14 @@ let[@tail_mod_cons] rec v_collectPlanned = (fun (mc0 : Loader_dClosure.t_Closure
 # 149 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
 let v_readStateListPartialEff = (fun (dtb_u_u223 : string) (dtb_u_u224 : string) (dtb_u_u228 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u229 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> (match (((Loader_dClosure.v_topoLayers v_modNameOf) v_modImportsOf) dtb_u_u229) with
   | Base_dDiag.C_Check_ErrC (dtb_u_u230) -> ((((v_readStateListPartialSeq dtb_u_u223) dtb_u_u224) dtb_u_u228) dtb_u_u229)
-  | Base_dDiag.C_Check_OkC (dtb_u_u231) -> (let dtb_u_u232 = ((B_dData_dList.v_concatMap (B_dData_dList.v_map v_modPair)) dtb_u_u231) in (Obj.repr ((fun (dtb_u_u237 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u241 = (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u240 : (string, Loader_dClosure.t_ClosureMod) B_dData_dPair.t_Pair) -> ((((v_readPlannedState dtb_u_u223) dtb_u_u224) dtb_u_u228) (B_dData_dPair.v_secondOf (Obj.magic dtb_u_u240))))) dtb_u_u232) dtb_u_u237) in (let dtb_u_u242 = (v_countStateHits dtb_u_u241) in (let dtb_u_u243 = ((B_dData_dList.v_length dtb_u_u241) - dtb_u_u242) in (let dtb_u_u244 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.Compile.IfaceStore") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.Compile.IfaceStore") (String.concat "" ["iface-plan hits="; (string_of_int dtb_u_u242); " miss="; (string_of_int dtb_u_u243)])) else 0) in (let dtb_u_u246 = ((v_collectPlanned dtb_u_u229) dtb_u_u241) in dtb_u_u246)))))))))
+  | Base_dDiag.C_Check_OkC (dtb_u_u231) -> (let dtb_u_u232 = ((B_dData_dList.v_concatMap (B_dData_dList.v_map v_modPair)) dtb_u_u231) in (Obj.repr ((fun (dtb_u_u237 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u241 = (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u240 : (string, Loader_dClosure.t_ClosureMod) B_dData_dTuple.t_Tuple2) -> ((((v_readPlannedState dtb_u_u223) dtb_u_u224) dtb_u_u228) (B_dData_dTuple_dOps.v_secondOf (Obj.magic dtb_u_u240))))) dtb_u_u232) dtb_u_u237) in (let dtb_u_u242 = (v_countStateHits dtb_u_u241) in (let dtb_u_u243 = ((B_dData_dList.v_length dtb_u_u241) - dtb_u_u242) in (let dtb_u_u244 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.Compile.IfaceStore") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.Compile.IfaceStore") (String.concat "" ["iface-plan hits="; (string_of_int dtb_u_u242); " miss="; (string_of_int dtb_u_u243)])) else 0) in (let dtb_u_u246 = ((v_collectPlanned dtb_u_u229) dtb_u_u241) in dtb_u_u246)))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 149 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
 let v_readStateListPartialEff_u_udirect = (fun (nFs : string) (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) _u_ueffTok -> (match (((Loader_dClosure.v_topoLayers v_modNameOf) v_modImportsOf) mods) with
   | Base_dDiag.C_Check_ErrC (dtb_u_u230) -> ((Obj.magic ((((v_readStateListPartialSeq nFs) nEnv) ctx) mods)) _u_ueffTok)
-  | Base_dDiag.C_Check_OkC (dtb_u_u231) -> (let dtb_u_u232 = ((B_dData_dList.v_concatMap (B_dData_dList.v_map v_modPair)) dtb_u_u231) in (let dtb_u_u241 = (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u240 : (string, Loader_dClosure.t_ClosureMod) B_dData_dPair.t_Pair) -> ((((v_readPlannedState nFs) nEnv) ctx) (B_dData_dPair.v_secondOf (Obj.magic dtb_u_u240))))) dtb_u_u232) _u_ueffTok) in (let dtb_u_u242 = (v_countStateHits dtb_u_u241) in (let dtb_u_u243 = ((B_dData_dList.v_length dtb_u_u241) - dtb_u_u242) in (let dtb_u_u244 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.Compile.IfaceStore") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.Compile.IfaceStore") (String.concat "" ["iface-plan hits="; (string_of_int dtb_u_u242); " miss="; (string_of_int dtb_u_u243)])) else 0) in (let dtb_u_u246 = ((v_collectPlanned mods) dtb_u_u241) in dtb_u_u246))))))
+  | Base_dDiag.C_Check_OkC (dtb_u_u231) -> (let dtb_u_u232 = ((B_dData_dList.v_concatMap (B_dData_dList.v_map v_modPair)) dtb_u_u231) in (let dtb_u_u241 = (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u240 : (string, Loader_dClosure.t_ClosureMod) B_dData_dTuple.t_Tuple2) -> ((((v_readPlannedState nFs) nEnv) ctx) (B_dData_dTuple_dOps.v_secondOf (Obj.magic dtb_u_u240))))) dtb_u_u232) _u_ueffTok) in (let dtb_u_u242 = (v_countStateHits dtb_u_u241) in (let dtb_u_u243 = ((B_dData_dList.v_length dtb_u_u241) - dtb_u_u242) in (let dtb_u_u244 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.Compile.IfaceStore") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.Compile.IfaceStore") (String.concat "" ["iface-plan hits="; (string_of_int dtb_u_u242); " miss="; (string_of_int dtb_u_u243)])) else 0) in (let dtb_u_u246 = ((v_collectPlanned mods) dtb_u_u241) in dtb_u_u246))))))
   | _ -> failwith "DT: impossible branch"
 ))
 

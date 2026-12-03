@@ -1,26 +1,26 @@
 open Vuna_runtime
-type t_Site = { f_Site_siteCaller : string; f_Site_siteCallee : string; f_Site_siteArgs : Frontend_dAst.t_Expr B_dData_dList.t_List; f_Site_siteSizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List; f_Site_siteRegion : string B_dData_dList.t_List; f_Site_siteBlind : bool; f_Site_siteSpan : Base_dSource.t_Span }
+type t_Site = { f_Site_siteCaller : string; f_Site_siteCallee : string; f_Site_siteArgs : Frontend_dAst.t_Expr B_dData_dList.t_List; f_Site_siteSizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List; f_Site_siteRegion : string B_dData_dList.t_List; f_Site_siteBlind : bool; f_Site_siteSpan : Base_dSource.t_Span }
 and t_WalkMode = C_WalkMode_WalkStr | C_WalkMode_WalkSite | C_WalkMode_WalkPos
-and t_WalkCfg = { f_WalkCfg_wcMode : t_WalkMode; f_WalkCfg_wcComp : string B_dData_dList.t_List; f_WalkCfg_wcCtors : string B_dData_dList.t_List; f_WalkCfg_wcProjs : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List; f_WalkCfg_wcP : int; f_WalkCfg_wcCaller : string; f_WalkCfg_wcFacts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap; f_WalkCfg_wcNames : (string, bool) B_dContainer_dHashMap.t_HashMap }
-and t_WalkAcc = { f_WalkAcc_waValid : bool; f_WalkAcc_waEdges : (((string, string) B_dData_dPair.t_Pair, int) B_dData_dPair.t_Pair, Base_dSource.t_Span) B_dData_dPair.t_Pair B_dData_dList.t_List; f_WalkAcc_waSites : t_Site B_dData_dList.t_List; f_WalkAcc_waPos : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List; f_WalkAcc_waNeg : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List }
+and t_WalkCfg = { f_WalkCfg_wcMode : t_WalkMode; f_WalkCfg_wcComp : string B_dData_dList.t_List; f_WalkCfg_wcCtors : string B_dData_dList.t_List; f_WalkCfg_wcProjs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_WalkCfg_wcP : int; f_WalkCfg_wcCaller : string; f_WalkCfg_wcFacts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap; f_WalkCfg_wcNames : (string, bool) B_dContainer_dHashMap.t_HashMap }
+and t_WalkAcc = { f_WalkAcc_waValid : bool; f_WalkAcc_waEdges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_WalkAcc_waSites : t_Site B_dData_dList.t_List; f_WalkAcc_waPos : (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_WalkAcc_waNeg : (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List }
 
 # 32 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_blindSitesOf = (fun (comp : string B_dData_dList.t_List) (caller : string) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) -> ((B_dData_dList.v_map (fun (g : string) -> { f_Site_siteCaller = caller; f_Site_siteCallee = g; f_Site_siteArgs = B_dData_dList.C_List_Nil; f_Site_siteSizes = sizes; f_Site_siteRegion = region; f_Site_siteBlind = true; f_Site_siteSpan = Base_dSource.v_spanEmpty })) comp))
+let v_blindSitesOf = (fun (comp : string B_dData_dList.t_List) (caller : string) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) -> ((B_dData_dList.v_map (fun (g : string) -> { f_Site_siteCaller = caller; f_Site_siteCallee = g; f_Site_siteArgs = B_dData_dList.C_List_Nil; f_Site_siteSizes = sizes; f_Site_siteRegion = region; f_Site_siteBlind = true; f_Site_siteSpan = Base_dSource.v_spanEmpty })) comp))
 
 # 60 "Vuna/Compiler/Elab/Termination/Walk.vuna"
 let v_emptyWalkAcc = { f_WalkAcc_waValid = true; f_WalkAcc_waEdges = B_dData_dList.C_List_Nil; f_WalkAcc_waSites = B_dData_dList.C_List_Nil; f_WalkAcc_waPos = B_dData_dList.C_List_Nil; f_WalkAcc_waNeg = B_dData_dList.C_List_Nil }
 
 # 63 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_walkAccOfPos = (fun (st : ((string, int) B_dData_dPair.t_Pair B_dData_dList.t_List, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) -> { f_WalkAcc_waValid = true; f_WalkAcc_waEdges = B_dData_dList.C_List_Nil; f_WalkAcc_waSites = B_dData_dList.C_List_Nil; f_WalkAcc_waPos = (B_dData_dPair.v_firstOf st); f_WalkAcc_waNeg = (B_dData_dPair.v_secondOf st) })
+let v_walkAccOfPos = (fun (st : ((string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> { f_WalkAcc_waValid = true; f_WalkAcc_waEdges = B_dData_dList.C_List_Nil; f_WalkAcc_waSites = B_dData_dList.C_List_Nil; f_WalkAcc_waPos = (B_dData_dTuple_dOps.v_firstOf st); f_WalkAcc_waNeg = (B_dData_dTuple_dOps.v_secondOf st) })
 
 # 66 "Vuna/Compiler/Elab/Termination/Walk.vuna"
 let v_walkAccOfSites = (fun (sites : t_Site B_dData_dList.t_List) -> { f_WalkAcc_waValid = true; f_WalkAcc_waEdges = B_dData_dList.C_List_Nil; f_WalkAcc_waSites = sites; f_WalkAcc_waPos = B_dData_dList.C_List_Nil; f_WalkAcc_waNeg = B_dData_dList.C_List_Nil })
 
 # 69 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_strCfg = (fun (comp : string B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (p : int) (caller : string) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> { f_WalkCfg_wcMode = C_WalkMode_WalkStr; f_WalkCfg_wcComp = comp; f_WalkCfg_wcCtors = ctors; f_WalkCfg_wcProjs = projs; f_WalkCfg_wcP = p; f_WalkCfg_wcCaller = caller; f_WalkCfg_wcFacts = facts; f_WalkCfg_wcNames = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil) })
+let v_strCfg = (fun (comp : string B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (p : int) (caller : string) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> { f_WalkCfg_wcMode = C_WalkMode_WalkStr; f_WalkCfg_wcComp = comp; f_WalkCfg_wcCtors = ctors; f_WalkCfg_wcProjs = projs; f_WalkCfg_wcP = p; f_WalkCfg_wcCaller = caller; f_WalkCfg_wcFacts = facts; f_WalkCfg_wcNames = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil) })
 
 # 73 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_siteCfg = (fun (comp : string B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (caller : string) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> { f_WalkCfg_wcMode = C_WalkMode_WalkSite; f_WalkCfg_wcComp = comp; f_WalkCfg_wcCtors = ctors; f_WalkCfg_wcProjs = projs; f_WalkCfg_wcP = 0; f_WalkCfg_wcCaller = caller; f_WalkCfg_wcFacts = facts; f_WalkCfg_wcNames = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil) })
+let v_siteCfg = (fun (comp : string B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (caller : string) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> { f_WalkCfg_wcMode = C_WalkMode_WalkSite; f_WalkCfg_wcComp = comp; f_WalkCfg_wcCtors = ctors; f_WalkCfg_wcProjs = projs; f_WalkCfg_wcP = 0; f_WalkCfg_wcCaller = caller; f_WalkCfg_wcFacts = facts; f_WalkCfg_wcNames = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil) })
 
 # 77 "Vuna/Compiler/Elab/Termination/Walk.vuna"
 let v_posCfg = (fun (namesTbl : (string, bool) B_dContainer_dHashMap.t_HashMap) (caller : string) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> { f_WalkCfg_wcMode = C_WalkMode_WalkPos; f_WalkCfg_wcComp = B_dData_dList.C_List_Nil; f_WalkCfg_wcCtors = B_dData_dList.C_List_Nil; f_WalkCfg_wcProjs = B_dData_dList.C_List_Nil; f_WalkCfg_wcP = 0; f_WalkCfg_wcCaller = caller; f_WalkCfg_wcFacts = facts; f_WalkCfg_wcNames = namesTbl })
@@ -32,7 +32,7 @@ let v_strictSizes = (fun (cfg : t_WalkCfg) -> (match (cfg).f_WalkCfg_wcMode with
 ))
 
 # 88 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_exhausted = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (acc : t_WalkAcc) -> (match (cfg).f_WalkCfg_wcMode with
+let v_exhausted = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (acc : t_WalkAcc) -> (match (cfg).f_WalkCfg_wcMode with
   | C_WalkMode_WalkStr -> { acc with f_WalkAcc_waValid = false }
   | C_WalkMode_WalkSite -> { acc with f_WalkAcc_waSites = ((B_dData_dList.v_append ((((v_blindSitesOf (cfg).f_WalkCfg_wcComp) (cfg).f_WalkCfg_wcCaller) sizes) region)) (acc).f_WalkAcc_waSites) }
   | C_WalkMode_WalkPos -> acc
@@ -40,31 +40,31 @@ let v_exhausted = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dDa
 ))
 
 # 98 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_extendSizesVarOnly = (fun (mc0 : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr) (mc2 : Frontend_dAst.t_Pat) -> (match mc1 with
+let v_extendSizesVarOnly = (fun (mc0 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr) (mc2 : Frontend_dAst.t_Pat) -> (match mc1 with
   | Frontend_dAst.C_Expr_EVar (dtb__0, dtb__1) -> ((((Elab_dTermination_dMeasure.v_extendSizesStrict B_dData_dList.C_List_Nil) mc0) mc1) mc2)
   | _ -> mc0
 ))
 
 # 102 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_sizesAfterCase = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (scrut : Frontend_dAst.t_Expr) (pat : Frontend_dAst.t_Pat) -> (if (v_strictSizes cfg) then ((((Elab_dTermination_dMeasure.v_extendSizesStrict (cfg).f_WalkCfg_wcProjs) sizes) scrut) pat) else (((v_extendSizesVarOnly sizes) scrut) pat)))
+let v_sizesAfterCase = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (scrut : Frontend_dAst.t_Expr) (pat : Frontend_dAst.t_Pat) -> (if (v_strictSizes cfg) then ((((Elab_dTermination_dMeasure.v_extendSizesStrict (cfg).f_WalkCfg_wcProjs) sizes) scrut) pat) else (((v_extendSizesVarOnly sizes) scrut) pat)))
 
 # 109 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_sizesAfterBind = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (b : Frontend_dAst.t_Binding) -> (if (v_strictSizes cfg) then (((Elab_dTermination_dMeasure.v_extendBindingSizes (cfg).f_WalkCfg_wcProjs) sizes) b) else sizes))
+let v_sizesAfterBind = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (b : Frontend_dAst.t_Binding) -> (if (v_strictSizes cfg) then (((Elab_dTermination_dMeasure.v_extendBindingSizes (cfg).f_WalkCfg_wcProjs) sizes) b) else sizes))
 
 # 113 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_sizesAfterBinds = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (binds : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (if (v_strictSizes cfg) then (((Elab_dTermination_dMeasure.v_extendByBinds (cfg).f_WalkCfg_wcProjs) binds) sizes) else sizes))
+let v_sizesAfterBinds = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (binds : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (if (v_strictSizes cfg) then (((Elab_dTermination_dMeasure.v_extendByBinds (cfg).f_WalkCfg_wcProjs) binds) sizes) else sizes))
 
 # 117 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_sizesAfterDoBind = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) (pat : Frontend_dAst.t_Pat) -> (if (v_strictSizes cfg) then ((((Elab_dTermination_dMeasure.v_extendSizesStrict (cfg).f_WalkCfg_wcProjs) sizes) e) pat) else sizes))
+let v_sizesAfterDoBind = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) (pat : Frontend_dAst.t_Pat) -> (if (v_strictSizes cfg) then ((((Elab_dTermination_dMeasure.v_extendSizesStrict (cfg).f_WalkCfg_wcProjs) sizes) e) pat) else sizes))
 
 # 121 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_addEdgeAcc = (fun (cfg : t_WalkCfg) (callee : string) (m : int) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> { acc with f_WalkAcc_waEdges = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = { B_dData_dPair.f_Pair_first = (cfg).f_WalkCfg_wcCaller; B_dData_dPair.f_Pair_second = callee }; B_dData_dPair.f_Pair_second = m }; B_dData_dPair.f_Pair_second = sp }, (acc).f_WalkAcc_waEdges)) })
+let v_addEdgeAcc = (fun (cfg : t_WalkCfg) (callee : string) (m : int) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> { acc with f_WalkAcc_waEdges = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = (cfg).f_WalkCfg_wcCaller; B_dData_dTuple.f_Tuple2_t2_u1 = callee }; B_dData_dTuple.f_Tuple2_t2_u1 = m }; B_dData_dTuple.f_Tuple2_t2_u1 = sp }, (acc).f_WalkAcc_waEdges)) })
 
 # 125 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_pushSiteAcc = (fun (cfg : t_WalkCfg) (callee : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (blind : bool) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> { acc with f_WalkAcc_waSites = (B_dData_dList.C_List__x58__x58_ ({ f_Site_siteCaller = (cfg).f_WalkCfg_wcCaller; f_Site_siteCallee = callee; f_Site_siteArgs = args; f_Site_siteSizes = sizes; f_Site_siteRegion = region; f_Site_siteBlind = blind; f_Site_siteSpan = sp }, (acc).f_WalkAcc_waSites)) })
+let v_pushSiteAcc = (fun (cfg : t_WalkCfg) (callee : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (blind : bool) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> { acc with f_WalkAcc_waSites = (B_dData_dList.C_List__x58__x58_ ({ f_Site_siteCaller = (cfg).f_WalkCfg_wcCaller; f_Site_siteCallee = callee; f_Site_siteArgs = args; f_Site_siteSizes = sizes; f_Site_siteRegion = region; f_Site_siteBlind = blind; f_Site_siteSpan = sp }, (acc).f_WalkAcc_waSites)) })
 
 # 129 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_walkVar = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (n : string) (sp : Frontend_dAst.t_NodeRef) (acc : t_WalkAcc) -> (match (cfg).f_WalkCfg_wcMode with
+let v_walkVar = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (n : string) (sp : Frontend_dAst.t_NodeRef) (acc : t_WalkAcc) -> (match (cfg).f_WalkCfg_wcMode with
   | C_WalkMode_WalkStr -> (if ((B_dData_dList.v_memName n) (cfg).f_WalkCfg_wcComp) then { acc with f_WalkAcc_waValid = false } else acc)
   | C_WalkMode_WalkSite -> (if ((B_dData_dList.v_memName n) (cfg).f_WalkCfg_wcComp) then ((((((((v_pushSiteAcc cfg) n) B_dData_dList.C_List_Nil) sizes) region) true) (Frontend_dAst.v_nodeRefSpan sp)) acc) else acc)
   | C_WalkMode_WalkPos -> acc
@@ -72,20 +72,20 @@ let v_walkVar = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData
 ))
 
 # 365 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_hintEdgeAcc = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (callee : string) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (match ((((Elab_dTermination_dMeasure.v_argRelHint (cfg).f_WalkCfg_wcP) args) sizes) (cfg).f_WalkCfg_wcCtors) with
+let v_hintEdgeAcc = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (callee : string) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (match ((((Elab_dTermination_dMeasure.v_argRelHint (cfg).f_WalkCfg_wcP) args) sizes) (cfg).f_WalkCfg_wcCtors) with
   | B_dData_dMaybe.C_Maybe_Nothing -> acc
   | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> (((((v_addEdgeAcc cfg) callee) dtb__2) sp) acc)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 376 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_posMarkCalleeGo = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (g : string) (remaining : int) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (acc : t_WalkAcc) -> (if (remaining <= 0) then acc else (let i = ((B_dData_dList.v_length args) - remaining) in (let acc1 = (if ((((((Elab_dTermination_dMeasure.v_argPositive args) i) sizes) (cfg).f_WalkCfg_wcCaller) (cfg).f_WalkCfg_wcFacts) region) then { acc with f_WalkAcc_waPos = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = g; B_dData_dPair.f_Pair_second = i }, (acc).f_WalkAcc_waPos)) } else { acc with f_WalkAcc_waNeg = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = g; B_dData_dPair.f_Pair_second = i }, (acc).f_WalkAcc_waNeg)) }) in (((((((v_posMarkCalleeGo cfg) sizes) region) g) (remaining - 1)) args) acc1)))))
+let rec v_posMarkCalleeGo = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (g : string) (remaining : int) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (acc : t_WalkAcc) -> (if (remaining <= 0) then acc else (let i = ((B_dData_dList.v_length args) - remaining) in (let acc1 = (if ((((((Elab_dTermination_dMeasure.v_argPositive args) i) sizes) (cfg).f_WalkCfg_wcCaller) (cfg).f_WalkCfg_wcFacts) region) then { acc with f_WalkAcc_waPos = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = g; B_dData_dTuple.f_Tuple2_t2_u1 = i }, (acc).f_WalkAcc_waPos)) } else { acc with f_WalkAcc_waNeg = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = g; B_dData_dTuple.f_Tuple2_t2_u1 = i }, (acc).f_WalkAcc_waNeg)) }) in (((((((v_posMarkCalleeGo cfg) sizes) region) g) (remaining - 1)) args) acc1)))))
 
 # 372 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_posMarkCallee = (fun (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (g : string) (i : int) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (acc : t_WalkAcc) -> (((((((v_posMarkCalleeGo cfg) sizes) region) g) ((B_dData_dList.v_length args) - i)) args) acc))
+let v_posMarkCallee = (fun (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (g : string) (i : int) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (acc : t_WalkAcc) -> (((((((v_posMarkCalleeGo cfg) sizes) region) g) ((B_dData_dList.v_length args) - i)) args) acc))
 
 # 140 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_walk = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) (acc : t_WalkAcc) -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else (match e with
+let rec v_walk = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) (acc : t_WalkAcc) -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else (match e with
   | Frontend_dAst.C_Expr_EApp (dtb__3, dtb__4, dtb__5) -> ((((((((v_walkCall (fuel - 1)) cfg) sizes) region) dtb__3) dtb__4) (Frontend_dAst.v_nodeRefSpan dtb__5)) acc)
   | Frontend_dAst.C_Expr_ECase (dtb__6, dtb__7, dtb__8) -> (((((((v_walkAlts (fuel - 1)) cfg) sizes) region) dtb__6) dtb__7) ((((((v_walk (fuel - 1)) cfg) sizes) region) dtb__6) acc))
   | Frontend_dAst.C_Expr_EIf (dtb__9, dtb__10, dtb__11, dtb__12) -> (let acc1 = ((((((v_walk (fuel - 1)) cfg) sizes) region) dtb__9) acc) in (let acc2 = ((((((v_walk (fuel - 1)) cfg) sizes) ((B_dData_dList.v_append (Elab_dTermination_dMeasure.v_guardThenPosVars dtb__9)) region)) dtb__10) acc1) in ((((((v_walk (fuel - 1)) cfg) sizes) ((B_dData_dList.v_append (Elab_dTermination_dMeasure.v_guardElsePosVars dtb__9)) region)) dtb__11) acc2)))
@@ -104,34 +104,34 @@ let rec v_walk = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (in
   | _ -> failwith "DT: impossible branch"
 )))
 # 166 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkArgs = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
+and v_walkArgs = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__47, dtb__48) -> (if (mc0 <= 0) then ((((v_exhausted mc1) mc2) mc3) mc5) else ((((((v_walkArgs (mc0 - 1)) mc1) mc2) mc3) dtb__48) ((((((v_walk (mc0 - 1)) mc1) mc2) mc3) dtb__47) mc5)))
   | B_dData_dList.C_List_Nil -> mc5
   | _ -> failwith "DT: impossible branch"
 ))
 # 174 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkFields = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
+and v_walkFields = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__49, dtb__50) -> (match dtb__49 with
-  | { B_dData_dPair.f_Pair_first = dtb__51; B_dData_dPair.f_Pair_second = dtb__52 } -> (if (mc0 <= 0) then ((((v_exhausted mc1) mc2) mc3) mc5) else ((((((v_walkFields (mc0 - 1)) mc1) mc2) mc3) dtb__50) ((((((v_walk (mc0 - 1)) mc1) mc2) mc3) dtb__52) mc5)))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__51; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__52 } -> (if (mc0 <= 0) then ((((v_exhausted mc1) mc2) mc3) mc5) else ((((((v_walkFields (mc0 - 1)) mc1) mc2) mc3) dtb__50) ((((((v_walk (mc0 - 1)) mc1) mc2) mc3) dtb__52) mc5)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> mc5
   | _ -> failwith "DT: impossible branch"
 ))
 # 182 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkAlts = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Expr) (mc5 : Frontend_dAst.t_Alt B_dData_dList.t_List) (mc6 : t_WalkAcc) -> (match mc5 with
+and v_walkAlts = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Expr) (mc5 : Frontend_dAst.t_Alt B_dData_dList.t_List) (mc6 : t_WalkAcc) -> (match mc5 with
   | B_dData_dList.C_List__x58__x58_ (dtb__53, dtb__54) -> (if (mc0 <= 0) then ((((v_exhausted mc1) mc2) mc3) mc6) else (((((((v_walkAlts (mc0 - 1)) mc1) mc2) mc3) mc4) dtb__54) ((((((v_walk (mc0 - 1)) mc1) ((((v_sizesAfterCase mc1) mc2) mc4) (dtb__53).Frontend_dAst.f_Alt_altPat)) mc3) (dtb__53).Frontend_dAst.f_Alt_altBody) mc6)))
   | B_dData_dList.C_List_Nil -> mc6
   | _ -> failwith "DT: impossible branch"
 ))
 # 197 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkBinds = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Binding B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
+and v_walkBinds = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Binding B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__55, dtb__56) -> (if (mc0 <= 0) then ((((v_exhausted mc1) mc2) mc3) mc5) else ((((((v_walkBinds (mc0 - 1)) mc1) (((v_sizesAfterBind mc1) mc2) dtb__55)) mc3) dtb__56) ((((((v_walkBinding (mc0 - 1)) mc1) mc2) mc3) dtb__55) mc5)))
   | B_dData_dList.C_List_Nil -> mc5
   | _ -> failwith "DT: impossible branch"
 ))
 # 211 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkBinding = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (b : Frontend_dAst.t_Binding) (acc : t_WalkAcc) -> (if (fuel <= 0) then acc else (let acc1 = (match (b).Frontend_dAst.f_Binding_bindValue with
+and v_walkBinding = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (b : Frontend_dAst.t_Binding) (acc : t_WalkAcc) -> (if (fuel <= 0) then acc else (let acc1 = (match (b).Frontend_dAst.f_Binding_bindValue with
   | Frontend_dAst.C_BindingValue_BVal (dtb__58) -> ((((((v_walk (fuel - 1)) cfg) sizes) region) dtb__58) acc)
   | Frontend_dAst.C_BindingValue_BClauses (dtb__59) -> ((((((v_walkClauses (fuel - 1)) cfg) sizes) region) dtb__59) acc)
   | _ -> failwith "DT: impossible branch"
@@ -144,13 +144,13 @@ and v_walkBinding = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, 
 )
 ))))
 # 228 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkClauses = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
+and v_walkClauses = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__60, dtb__61) -> (if (mc0 <= 0) then mc5 else ((((((v_walkClauses (mc0 - 1)) mc1) mc2) mc3) dtb__61) ((((((v_walk (mc0 - 1)) mc1) mc2) mc3) (dtb__60).Frontend_dAst.f_LocalClause_lcBody) mc5)))
   | B_dData_dList.C_List_Nil -> mc5
   | _ -> failwith "DT: impossible branch"
 ))
 # 236 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkStmts = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
+and v_walkStmts = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) (mc5 : t_WalkAcc) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__62, dtb__63) -> (if (mc0 <= 0) then ((((v_exhausted mc1) mc2) mc3) mc5) else (match dtb__62 with
   | Frontend_dAst.C_DoStmt_DBind (dtb__64, dtb__65, dtb__66) -> ((((((v_walkStmts (mc0 - 1)) mc1) ((((v_sizesAfterDoBind mc1) mc2) dtb__65) dtb__64)) mc3) dtb__63) ((((((v_walk (mc0 - 1)) mc1) mc2) mc3) dtb__65) mc5))
   | Frontend_dAst.C_DoStmt_DExpr (dtb__67, dtb__68) -> ((((((v_walkStmts (mc0 - 1)) mc1) mc2) mc3) dtb__63) ((((((v_walk (mc0 - 1)) mc1) mc2) mc3) dtb__67) mc5))
@@ -161,17 +161,17 @@ and v_walkStmts = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, (int, (int,
   | _ -> failwith "DT: impossible branch"
 ))
 # 248 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkCall = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (match (cfg).f_WalkCfg_wcMode with
+and v_walkCall = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (match (cfg).f_WalkCfg_wcMode with
   | C_WalkMode_WalkPos -> (((((((v_walkPosApp fuel) cfg) sizes) region) fn) args) acc)
   | _ -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else ((((((((v_walkGroupOrHof fuel) cfg) sizes) region) fn) args) sp) acc))
 ))
 # 259 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkPosApp = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Expr) (mc5 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc6 : t_WalkAcc) -> (match mc4 with
+and v_walkPosApp = (fun (mc0 : int) (mc1 : t_WalkCfg) (mc2 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_Expr) (mc5 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc6 : t_WalkAcc) -> (match mc4 with
   | Frontend_dAst.C_Expr_EVar (dtb__71, dtb__72) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__71) (mc1).f_WalkCfg_wcNames) then ((((((v_walkArgs (mc0 - 1)) mc1) mc2) mc3) mc5) (((((((v_posMarkCallee mc1) mc2) mc3) dtb__71) 0) mc5) mc6)) else ((((((v_walkArgs (mc0 - 1)) mc1) mc2) mc3) mc5) ((((((v_walk (mc0 - 1)) mc1) mc2) mc3) (Frontend_dAst.C_Expr_EVar (dtb__71, dtb__72))) mc6)))
   | _ -> ((((((v_walkArgs (mc0 - 1)) mc1) mc2) mc3) mc5) ((((((v_walk (mc0 - 1)) mc1) mc2) mc3) mc4) mc6))
 ))
 # 269 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkGroupOrHof = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (match ((Elab_dTermination_dMeasure.v_groupHead (cfg).f_WalkCfg_wcComp) fn) with
+and v_walkGroupOrHof = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (match ((Elab_dTermination_dMeasure.v_groupHead (cfg).f_WalkCfg_wcComp) fn) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__73) -> (((((((((v_walkGroupCall fuel) cfg) sizes) region) dtb__73) fn) args) sp) acc)
   | B_dData_dMaybe.C_Maybe_Nothing -> (match fn with
   | Frontend_dAst.C_Expr_EVar (dtb__74, dtb__75) -> (match (Elab_dTermination_dMeasure.v_hofSpecOf dtb__74) with
@@ -188,7 +188,7 @@ and v_walkGroupOrHof = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (in
   | _ -> failwith "DT: impossible branch"
 ))
 # 292 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkGroupCall = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (callee : string) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (match (cfg).f_WalkCfg_wcMode with
+and v_walkGroupCall = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (callee : string) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (match (cfg).f_WalkCfg_wcMode with
   | C_WalkMode_WalkStr -> (match ((((((((Elab_dTermination_dMeasure.v_argRel (cfg).f_WalkCfg_wcP) args) sizes) (cfg).f_WalkCfg_wcCtors) (cfg).f_WalkCfg_wcProjs) (cfg).f_WalkCfg_wcCaller) (cfg).f_WalkCfg_wcFacts) region) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let acc1 = ((((((v_hintEdgeAcc cfg) sizes) args) callee) sp) acc) in (let acc2 = { acc1 with f_WalkAcc_waValid = false } in ((((((v_walkArgs (fuel - 1)) cfg) sizes) region) args) acc2)))
   | B_dData_dMaybe.C_Maybe_Just (dtb__78) -> ((((((v_walkArgs (fuel - 1)) cfg) sizes) region) args) (((((v_addEdgeAcc cfg) callee) dtb__78) sp) acc))
@@ -199,9 +199,9 @@ and v_walkGroupCall = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int
   | _ -> failwith "DT: impossible branch"
 ))
 # 313 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkPlainApp = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (acc : t_WalkAcc) -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else ((((((v_walkArgs (fuel - 1)) cfg) sizes) region) args) ((((((v_walk (fuel - 1)) cfg) sizes) region) fn) acc))))
+and v_walkPlainApp = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (acc : t_WalkAcc) -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else ((((((v_walkArgs (fuel - 1)) cfg) sizes) region) args) ((((((v_walk (fuel - 1)) cfg) sizes) region) fn) acc))))
 # 320 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkEAppMap = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (_ufn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (acc : t_WalkAcc) -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else (let nd_uscrut7 = args in (match nd_uscrut7 with
+and v_walkEAppMap = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (_ufn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (acc : t_WalkAcc) -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else (let nd_uscrut7 = args in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__79, dtb__80) -> (match dtb__80 with
   | B_dData_dList.C_List__x58__x58_ (dtb__81, dtb__82) -> (match dtb__82 with
   | B_dData_dList.C_List_Nil -> (let nd_uscrut15 = dtb__79 in (match nd_uscrut15 with
@@ -232,7 +232,7 @@ and v_walkEAppMap = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, 
   | _ -> ((((((v_walkArgs (fuel - 1)) cfg) sizes) region) args) acc)
 ))))
 # 346 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_walkMapPartialInline = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (region : string B_dData_dList.t_List) (g : string) (pargs : Frontend_dAst.t_Expr B_dData_dList.t_List) (lst : Frontend_dAst.t_Expr) (cbsp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else (let acc1 = ((((((v_walk (fuel - 1)) cfg) sizes) region) lst) acc) in (let elems = (((Elab_dTermination_dMeasure.v_extendElemSizes sizes) lst) "$elem") in (let fullArgs = ((B_dData_dList.v_append pargs) (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("$elem", (Frontend_dAst.v_detachedNodeRef cbsp))), B_dData_dList.C_List_Nil))) in (let acc2 = ((((((v_walkArgs (fuel - 1)) cfg) sizes) region) pargs) acc1) in (match (cfg).f_WalkCfg_wcMode with
+and v_walkMapPartialInline = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (region : string B_dData_dList.t_List) (g : string) (pargs : Frontend_dAst.t_Expr B_dData_dList.t_List) (lst : Frontend_dAst.t_Expr) (cbsp : Base_dSource.t_Span) (acc : t_WalkAcc) -> (if (fuel <= 0) then ((((v_exhausted cfg) sizes) region) acc) else (let acc1 = ((((((v_walk (fuel - 1)) cfg) sizes) region) lst) acc) in (let elems = (((Elab_dTermination_dMeasure.v_extendElemSizes sizes) lst) "$elem") in (let fullArgs = ((B_dData_dList.v_append pargs) (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("$elem", (Frontend_dAst.v_detachedNodeRef cbsp))), B_dData_dList.C_List_Nil))) in (let acc2 = ((((((v_walkArgs (fuel - 1)) cfg) sizes) region) pargs) acc1) in (match (cfg).f_WalkCfg_wcMode with
   | C_WalkMode_WalkStr -> (match ((((((((Elab_dTermination_dMeasure.v_argRel (cfg).f_WalkCfg_wcP) fullArgs) elems) (cfg).f_WalkCfg_wcCtors) (cfg).f_WalkCfg_wcProjs) (cfg).f_WalkCfg_wcCaller) (cfg).f_WalkCfg_wcFacts) region) with
   | B_dData_dMaybe.C_Maybe_Nothing -> { acc2 with f_WalkAcc_waValid = false }
   | B_dData_dMaybe.C_Maybe_Just (dtb__129) -> (((((v_addEdgeAcc cfg) g) dtb__129) cbsp) acc2)
@@ -244,12 +244,12 @@ and v_walkMapPartialInline = (fun (fuel : int) (cfg : t_WalkCfg) (sizes : (strin
 )))))))
 
 # 390 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_aliasNameOf = (fun (p : (string, string) B_dData_dPair.t_Pair) -> (B_dData_dPair.v_firstOf p))
+let v_aliasNameOf = (fun (p : (string, string) B_dData_dTuple.t_Tuple2) -> (B_dData_dTuple_dOps.v_firstOf p))
 
 # 393 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_lookupAlias = (fun (mc0 : string) (mc1 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
+let rec v_lookupAlias = (fun (mc0 : string) (mc1 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__130, dtb__131) -> (match dtb__130 with
-  | { B_dData_dPair.f_Pair_first = dtb__132; B_dData_dPair.f_Pair_second = dtb__133 } -> (if (mc0 = dtb__132) then (B_dData_dMaybe.C_Maybe_Just (dtb__133)) else ((v_lookupAlias mc0) dtb__131))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__132; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__133 } -> (if (mc0 = dtb__132) then (B_dData_dMaybe.C_Maybe_Just (dtb__133)) else ((v_lookupAlias mc0) dtb__131))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
@@ -257,17 +257,17 @@ let rec v_lookupAlias = (fun (mc0 : string) (mc1 : (string, string) B_dData_dPai
 ))
 
 # 397 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_dropAliases = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__134, dtb__135) -> ((v_dropAliases dtb__135) ((B_dData_dList.v_filter (fun (p : (string, string) B_dData_dPair.t_Pair) -> ((v_aliasNameOf p) <> dtb__134))) mc1))
+let rec v_dropAliases = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__134, dtb__135) -> ((v_dropAliases dtb__135) ((B_dData_dList.v_filter (fun (p : (string, string) B_dData_dTuple.t_Tuple2) -> ((v_aliasNameOf p) <> dtb__134))) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 401 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_aliasOf = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair) -> (match mc1 with
-  | { B_dData_dPair.f_Pair_first = dtb__136; B_dData_dPair.f_Pair_second = dtb__137 } -> (match dtb__136 with
+let v_aliasOf = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2) -> (match mc1 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__136; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__137 } -> (match dtb__136 with
   | Frontend_dAst.C_Pat_PVar (dtb__138, dtb__139) -> (match dtb__137 with
-  | Frontend_dAst.C_Expr_EVar (dtb__140, dtb__141) -> (if ((B_dData_dList.v_memName dtb__140) mc0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = dtb__138; B_dData_dPair.f_Pair_second = dtb__140 })) else B_dData_dMaybe.C_Maybe_Nothing)
+  | Frontend_dAst.C_Expr_EVar (dtb__140, dtb__141) -> (if ((B_dData_dList.v_memName dtb__140) mc0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__138; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__140 })) else B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
@@ -276,22 +276,22 @@ let v_aliasOf = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (Frontend_dAst.t
 ))
 
 # 408 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let[@tail_mod_cons] rec v_inlArgsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc3 with
+let[@tail_mod_cons] rec v_inlArgsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__142, dtb__143) -> (B_dData_dList.C_List__x58__x58_ (((((v_inlGoF (mc0 - 1)) mc1) mc2) dtb__142), ((((v_inlArgsF (mc0 - 1)) mc1) mc2) dtb__143)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 # 413 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_inlFieldsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : (string, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc3 with
+and v_inlFieldsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__144, dtb__145) -> (match dtb__144 with
-  | { B_dData_dPair.f_Pair_first = dtb__146; B_dData_dPair.f_Pair_second = dtb__147 } -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = dtb__146; B_dData_dPair.f_Pair_second = ((((v_inlGoF (mc0 - 1)) mc1) mc2) dtb__147) }, ((((v_inlFieldsF (mc0 - 1)) mc1) mc2) dtb__145)))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__146; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__147 } -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__146; B_dData_dTuple.f_Tuple2_t2_u1 = ((((v_inlGoF (mc0 - 1)) mc1) mc2) dtb__147) }, ((((v_inlFieldsF (mc0 - 1)) mc1) mc2) dtb__145)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 # 418 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_inlPartsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (match mc3 with
+and v_inlPartsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__148, dtb__149) -> (match dtb__148 with
   | Frontend_dAst.C_InterpPart_IPText (dtb__150) -> (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_InterpPart_IPText (dtb__150)), ((((v_inlPartsF (mc0 - 1)) mc1) mc2) dtb__149)))
   | Frontend_dAst.C_InterpPart_IPHole (dtb__151) -> (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_InterpPart_IPHole (((((v_inlGoF (mc0 - 1)) mc1) mc2) dtb__151))), ((((v_inlPartsF (mc0 - 1)) mc1) mc2) dtb__149)))
@@ -301,21 +301,21 @@ and v_inlPartsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (s
   | _ -> failwith "DT: impossible branch"
 ))
 # 425 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_inlBindsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (match mc3 with
+and v_inlBindsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__152, dtb__153) -> (let b2 = ((((v_inlBindingF (mc0 - 1)) mc1) mc2) dtb__152) in (match (b2).Frontend_dAst.f_Binding_bindValue with
-  | Frontend_dAst.C_BindingValue_BVal (dtb__154) -> (match ((v_aliasOf mc1) { B_dData_dPair.f_Pair_first = (b2).Frontend_dAst.f_Binding_bindPat; B_dData_dPair.f_Pair_second = dtb__154 }) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__155) -> (let restP = ((((v_inlBindsF (mc0 - 1)) mc1) (B_dData_dList.C_List__x58__x58_ (dtb__155, mc2))) dtb__153) in { B_dData_dPair.f_Pair_first = (B_dData_dPair.v_firstOf restP); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf restP) })
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let restP = ((((v_inlBindsF (mc0 - 1)) mc1) ((v_dropAliases (Frontend_dAstWalk.v_patBinders (b2).Frontend_dAst.f_Binding_bindPat)) mc2)) dtb__153) in { B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (b2, (B_dData_dPair.v_firstOf restP))); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf restP) })
+  | Frontend_dAst.C_BindingValue_BVal (dtb__154) -> (match ((v_aliasOf mc1) { B_dData_dTuple.f_Tuple2_t2_u0 = (b2).Frontend_dAst.f_Binding_bindPat; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__154 }) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__155) -> (let restP = ((((v_inlBindsF (mc0 - 1)) mc1) (B_dData_dList.C_List__x58__x58_ (dtb__155, mc2))) dtb__153) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf restP); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf restP) })
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let restP = ((((v_inlBindsF (mc0 - 1)) mc1) ((v_dropAliases (Frontend_dAstWalk.v_patBinders (b2).Frontend_dAst.f_Binding_bindPat)) mc2)) dtb__153) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (b2, (B_dData_dTuple_dOps.v_firstOf restP))); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf restP) })
   | _ -> failwith "DT: impossible branch"
 )
-  | Frontend_dAst.C_BindingValue_BClauses (dtb__156) -> (let restP = ((((v_inlBindsF (mc0 - 1)) mc1) ((v_dropAliases (Frontend_dAstWalk.v_patBinders (b2).Frontend_dAst.f_Binding_bindPat)) mc2)) dtb__153) in { B_dData_dPair.f_Pair_first = (B_dData_dList.C_List__x58__x58_ (b2, (B_dData_dPair.v_firstOf restP))); B_dData_dPair.f_Pair_second = (B_dData_dPair.v_secondOf restP) })
+  | Frontend_dAst.C_BindingValue_BClauses (dtb__156) -> (let restP = ((((v_inlBindsF (mc0 - 1)) mc1) ((v_dropAliases (Frontend_dAstWalk.v_patBinders (b2).Frontend_dAst.f_Binding_bindPat)) mc2)) dtb__153) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (b2, (B_dData_dTuple_dOps.v_firstOf restP))); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf restP) })
   | _ -> failwith "DT: impossible branch"
 ))
-  | B_dData_dList.C_List_Nil -> { B_dData_dPair.f_Pair_first = B_dData_dList.C_List_Nil; B_dData_dPair.f_Pair_second = mc2 }
+  | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc2 }
   | _ -> failwith "DT: impossible branch"
 ))
 # 446 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_inlBindingF = (fun (fuel : int) (comp : string B_dData_dList.t_List) (als : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (b : Frontend_dAst.t_Binding) -> (let value = (match (b).Frontend_dAst.f_Binding_bindValue with
+and v_inlBindingF = (fun (fuel : int) (comp : string B_dData_dList.t_List) (als : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (b : Frontend_dAst.t_Binding) -> (let value = (match (b).Frontend_dAst.f_Binding_bindValue with
   | Frontend_dAst.C_BindingValue_BVal (dtb__158) -> (Frontend_dAst.C_BindingValue_BVal (((((v_inlGoF (fuel - 1)) comp) als) dtb__158)))
   | Frontend_dAst.C_BindingValue_BClauses (dtb__159) -> (Frontend_dAst.C_BindingValue_BClauses (((((v_inlClausesF (fuel - 1)) comp) als) dtb__159)))
   | _ -> failwith "DT: impossible branch"
@@ -325,39 +325,39 @@ and v_inlBindingF = (fun (fuel : int) (comp : string B_dData_dList.t_List) (als 
   | _ -> failwith "DT: impossible branch"
 ) in { b with Frontend_dAst.f_Binding_bindValue = value; Frontend_dAst.f_Binding_bindSig = sig_ })))
 # 459 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_inlAltsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (match mc3 with
+and v_inlAltsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__160, dtb__161) -> (B_dData_dList.C_List__x58__x58_ ({ dtb__160 with Frontend_dAst.f_Alt_altBody = ((((v_inlGoF (mc0 - 1)) mc1) ((v_dropAliases (Frontend_dAstWalk.v_patBinders (dtb__160).Frontend_dAst.f_Alt_altPat)) mc2)) (dtb__160).Frontend_dAst.f_Alt_altBody) }, ((((v_inlAltsF (mc0 - 1)) mc1) mc2) dtb__161)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 # 465 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_inlClausesF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (match mc3 with
+and v_inlClausesF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__162, dtb__163) -> (B_dData_dList.C_List__x58__x58_ ({ dtb__162 with Frontend_dAst.f_LocalClause_lcBody = ((((v_inlGoF (mc0 - 1)) mc1) ((v_dropAliases ((B_dData_dList.v_concatMap Frontend_dAstWalk.v_patBinders) (dtb__162).Frontend_dAst.f_LocalClause_lcPats)) mc2)) (dtb__162).Frontend_dAst.f_LocalClause_lcBody) }, ((((v_inlClausesF (mc0 - 1)) mc1) mc2) dtb__163)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 # 471 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_inlStmtsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (match mc3 with
+and v_inlStmtsF = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__164, dtb__165) -> (match dtb__164 with
   | Frontend_dAst.C_DoStmt_DBind (dtb__166, dtb__167, dtb__168) -> (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_DoStmt_DBind (dtb__166, ((((v_inlGoF (mc0 - 1)) mc1) mc2) dtb__167), dtb__168)), ((((v_inlStmtsF (mc0 - 1)) mc1) ((v_dropAliases (Frontend_dAstWalk.v_patBinders dtb__166)) mc2)) dtb__165)))
   | Frontend_dAst.C_DoStmt_DExpr (dtb__169, dtb__170) -> (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_DoStmt_DExpr (((((v_inlGoF (mc0 - 1)) mc1) mc2) dtb__169), dtb__170)), ((((v_inlStmtsF (mc0 - 1)) mc1) mc2) dtb__165)))
-  | Frontend_dAst.C_DoStmt_DLet (dtb__171, dtb__172) -> (let p = ((((v_inlBindsF (mc0 - 1)) mc1) mc2) dtb__171) in (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_DoStmt_DLet ((B_dData_dPair.v_firstOf p), dtb__172)), ((((v_inlStmtsF (mc0 - 1)) mc1) (B_dData_dPair.v_secondOf p)) dtb__165))))
+  | Frontend_dAst.C_DoStmt_DLet (dtb__171, dtb__172) -> (let p = ((((v_inlBindsF (mc0 - 1)) mc1) mc2) dtb__171) in (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_DoStmt_DLet ((B_dData_dTuple_dOps.v_firstOf p), dtb__172)), ((((v_inlStmtsF (mc0 - 1)) mc1) (B_dData_dTuple_dOps.v_secondOf p)) dtb__165))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 # 484 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-and v_inlGoF = (fun (fuel : int) (comp : string B_dData_dList.t_List) (als : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then e else (match e with
+and v_inlGoF = (fun (fuel : int) (comp : string B_dData_dList.t_List) (als : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then e else (match e with
   | Frontend_dAst.C_Expr_EVar (dtb__173, dtb__174) -> (match ((v_lookupAlias dtb__173) als) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__175) -> (Frontend_dAst.C_Expr_EVar (dtb__175, dtb__174))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Frontend_dAst.C_Expr_EVar (dtb__173, dtb__174))
   | _ -> failwith "DT: impossible branch"
 )
-  | Frontend_dAst.C_Expr_ELam (dtb__176, dtb__177, dtb__178) -> (Frontend_dAst.C_Expr_ELam (dtb__176, ((((v_inlGoF (fuel - 1)) comp) ((v_dropAliases ((B_dData_dList.v_map B_dData_dPair.v_firstOf) dtb__176)) als)) dtb__177), dtb__178))
+  | Frontend_dAst.C_Expr_ELam (dtb__176, dtb__177, dtb__178) -> (Frontend_dAst.C_Expr_ELam (dtb__176, ((((v_inlGoF (fuel - 1)) comp) ((v_dropAliases ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) dtb__176)) als)) dtb__177), dtb__178))
   | Frontend_dAst.C_Expr_EApp (dtb__179, dtb__180, dtb__181) -> (Frontend_dAst.C_Expr_EApp (((((v_inlGoF (fuel - 1)) comp) als) dtb__179), ((((v_inlArgsF (fuel - 1)) comp) als) dtb__180), dtb__181))
   | Frontend_dAst.C_Expr_EPi (dtb__182, dtb__183, dtb__184, dtb__185, dtb__186, dtb__187) -> (Frontend_dAst.C_Expr_EPi (dtb__182, dtb__183, dtb__184, ((((v_inlGoF (fuel - 1)) comp) als) dtb__185), ((((v_inlGoF (fuel - 1)) comp) ((v_dropAliases (B_dData_dList.C_List__x58__x58_ (dtb__182, B_dData_dList.C_List_Nil))) als)) dtb__186), dtb__187))
-  | Frontend_dAst.C_Expr_ELet (dtb__188, dtb__189, dtb__190, dtb__191) -> (let p = ((((v_inlBindsF (fuel - 1)) comp) als) dtb__188) in (Frontend_dAst.C_Expr_ELet ((B_dData_dPair.v_firstOf p), ((((v_inlGoF (fuel - 1)) comp) (B_dData_dPair.v_secondOf p)) dtb__189), dtb__190, dtb__191)))
+  | Frontend_dAst.C_Expr_ELet (dtb__188, dtb__189, dtb__190, dtb__191) -> (let p = ((((v_inlBindsF (fuel - 1)) comp) als) dtb__188) in (Frontend_dAst.C_Expr_ELet ((B_dData_dTuple_dOps.v_firstOf p), ((((v_inlGoF (fuel - 1)) comp) (B_dData_dTuple_dOps.v_secondOf p)) dtb__189), dtb__190, dtb__191)))
   | Frontend_dAst.C_Expr_ECase (dtb__192, dtb__193, dtb__194) -> (Frontend_dAst.C_Expr_ECase (((((v_inlGoF (fuel - 1)) comp) als) dtb__192), ((((v_inlAltsF (fuel - 1)) comp) als) dtb__193), dtb__194))
   | Frontend_dAst.C_Expr_EIf (dtb__195, dtb__196, dtb__197, dtb__198) -> (Frontend_dAst.C_Expr_EIf (((((v_inlGoF (fuel - 1)) comp) als) dtb__195), ((((v_inlGoF (fuel - 1)) comp) als) dtb__196), ((((v_inlGoF (fuel - 1)) comp) als) dtb__197), dtb__198))
   | Frontend_dAst.C_Expr_EField (dtb__199, dtb__200, dtb__201) -> (Frontend_dAst.C_Expr_EField (((((v_inlGoF (fuel - 1)) comp) als) dtb__199), dtb__200, dtb__201))
@@ -375,51 +375,51 @@ and v_inlGoF = (fun (fuel : int) (comp : string B_dData_dList.t_List) (als : (st
 let v_inlineAliases = (fun (comp : string B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) -> ((((v_inlGoF ((Frontend_dAstQuery.v_exprBudget 32) e)) comp) B_dData_dList.C_List_Nil) e))
 
 # 519 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_strClause = (fun (comp : string B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (p : int) (caller : string) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (clause : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair) -> (let cfg = ((((((v_strCfg comp) ctors) projs) p) caller) facts) in (let body = (B_dData_dPair.v_secondOf clause) in (let acc = ((((((v_walk ((Frontend_dAstQuery.v_exprBudget 32) body)) cfg) (Elab_dTermination_dMeasure.v_strSizeEntries (B_dData_dPair.v_firstOf clause))) B_dData_dList.C_List_Nil) body) v_emptyWalkAcc) in { B_dData_dPair.f_Pair_first = (acc).f_WalkAcc_waValid; B_dData_dPair.f_Pair_second = (acc).f_WalkAcc_waEdges }))))
+let v_strClause = (fun (comp : string B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (p : int) (caller : string) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (clause : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2) -> (let cfg = ((((((v_strCfg comp) ctors) projs) p) caller) facts) in (let body = (B_dData_dTuple_dOps.v_secondOf clause) in (let acc = ((((((v_walk ((Frontend_dAstQuery.v_exprBudget 32) body)) cfg) (Elab_dTermination_dMeasure.v_strSizeEntries (B_dData_dTuple_dOps.v_firstOf clause))) B_dData_dList.C_List_Nil) body) v_emptyWalkAcc) in { B_dData_dTuple.f_Tuple2_t2_u0 = (acc).f_WalkAcc_waValid; B_dData_dTuple.f_Tuple2_t2_u1 = (acc).f_WalkAcc_waEdges }))))
 
 # 542 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_siteCollectClauses = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) (mc2 : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc4 : string) (mc5 : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc6 : t_Site B_dData_dList.t_List) -> (match mc5 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__218, dtb__219) -> (let body = ((v_inlineAliases mc0) (B_dData_dPair.v_secondOf dtb__218)) in (let cfg = (((((v_siteCfg mc0) mc1) mc2) mc4) mc3) in (let acc2 = ((((((v_walk ((Frontend_dAstQuery.v_exprBudget 32) body)) cfg) (Elab_dTermination_dMeasure.v_strSizeEntries (B_dData_dPair.v_firstOf dtb__218))) B_dData_dList.C_List_Nil) body) (v_walkAccOfSites mc6)) in (((((((v_siteCollectClauses mc0) mc1) mc2) mc3) mc4) dtb__219) (acc2).f_WalkAcc_waSites))))
+let rec v_siteCollectClauses = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) (mc2 : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc4 : string) (mc5 : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc6 : t_Site B_dData_dList.t_List) -> (match mc5 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__218, dtb__219) -> (let body = ((v_inlineAliases mc0) (B_dData_dTuple_dOps.v_secondOf dtb__218)) in (let cfg = (((((v_siteCfg mc0) mc1) mc2) mc4) mc3) in (let acc2 = ((((((v_walk ((Frontend_dAstQuery.v_exprBudget 32) body)) cfg) (Elab_dTermination_dMeasure.v_strSizeEntries (B_dData_dTuple_dOps.v_firstOf dtb__218))) B_dData_dList.C_List_Nil) body) (v_walkAccOfSites mc6)) in (((((((v_siteCollectClauses mc0) mc1) mc2) mc3) mc4) dtb__219) (acc2).f_WalkAcc_waSites))))
   | B_dData_dList.C_List_Nil -> mc6
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 530 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_siteCollectGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) (mc2 : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc3 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc4 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc5 : string B_dData_dList.t_List) (mc6 : t_Site B_dData_dList.t_List) -> (match mc5 with
+let rec v_siteCollectGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) (mc2 : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc4 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc5 : string B_dData_dList.t_List) (mc6 : t_Site B_dData_dList.t_List) -> (match mc5 with
   | B_dData_dList.C_List__x58__x58_ (dtb__220, dtb__221) -> (((((((v_siteCollectGo mc0) mc1) mc2) mc3) mc4) dtb__221) (((((((v_siteCollectClauses mc0) mc1) mc2) mc4) dtb__220) ((Elab_dTermination_dMeasure.v_clausesOfDefTbl dtb__220) mc3)) mc6))
   | B_dData_dList.C_List_Nil -> mc6
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 527 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_siteCollect = (fun (comp : string B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> (((((((v_siteCollectGo comp) ctors) projs) defTbl) facts) comp) B_dData_dList.C_List_Nil))
+let v_siteCollect = (fun (comp : string B_dData_dList.t_List) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> (((((((v_siteCollectGo comp) ctors) projs) defTbl) facts) comp) B_dData_dList.C_List_Nil))
 
 # 551 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_posWalk = (fun (namesTbl : (string, bool) B_dContainer_dHashMap.t_HashMap) (caller : string) (sizes : (string, (int, (int, int B_dData_dList.t_List) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair) B_dData_dPair.t_Pair B_dData_dList.t_List) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (region : string B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) (st : ((string, int) B_dData_dPair.t_Pair B_dData_dList.t_List, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) -> (let cfg = (((v_posCfg namesTbl) caller) facts) in (let acc = ((((((v_walk ((Frontend_dAstQuery.v_exprBudget 32) e)) cfg) sizes) region) e) (v_walkAccOfPos st)) in { B_dData_dPair.f_Pair_first = (acc).f_WalkAcc_waPos; B_dData_dPair.f_Pair_second = (acc).f_WalkAcc_waNeg })))
+let v_posWalk = (fun (namesTbl : (string, bool) B_dContainer_dHashMap.t_HashMap) (caller : string) (sizes : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (region : string B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) (st : ((string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (let cfg = (((v_posCfg namesTbl) caller) facts) in (let acc = ((((((v_walk ((Frontend_dAstQuery.v_exprBudget 32) e)) cfg) sizes) region) e) (v_walkAccOfPos st)) in { B_dData_dTuple.f_Tuple2_t2_u0 = (acc).f_WalkAcc_waPos; B_dData_dTuple.f_Tuple2_t2_u1 = (acc).f_WalkAcc_waNeg })))
 
 # 558 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_posScanClauses = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc2 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc3 : string) (mc4 : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc5 : ((string, int) B_dData_dPair.t_Pair B_dData_dList.t_List, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) -> (match mc4 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__222, dtb__223) -> (let sizes = (Elab_dTermination_dMeasure.v_strSizeEntries (B_dData_dPair.v_firstOf dtb__222)) in (let st2 = (((((((v_posWalk mc0) mc3) sizes) mc2) B_dData_dList.C_List_Nil) (B_dData_dPair.v_secondOf dtb__222)) mc5) in ((((((v_posScanClauses mc0) mc1) mc2) mc3) dtb__223) st2)))
+let rec v_posScanClauses = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc3 : string) (mc4 : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : ((string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match mc4 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__222, dtb__223) -> (let sizes = (Elab_dTermination_dMeasure.v_strSizeEntries (B_dData_dTuple_dOps.v_firstOf dtb__222)) in (let st2 = (((((((v_posWalk mc0) mc3) sizes) mc2) B_dData_dList.C_List_Nil) (B_dData_dTuple_dOps.v_secondOf dtb__222)) mc5) in ((((((v_posScanClauses mc0) mc1) mc2) mc3) dtb__223) st2)))
   | B_dData_dList.C_List_Nil -> mc5
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 566 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_posScanDefs = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc2 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc3 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc4 : ((string, int) B_dData_dPair.t_Pair B_dData_dList.t_List, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) -> (match mc3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__224, dtb__225) -> (((((v_posScanDefs mc0) mc1) mc2) dtb__225) ((((((v_posScanClauses mc0) mc1) mc2) (B_dData_dPair.v_firstOf dtb__224)) (B_dData_dPair.v_secondOf dtb__224)) mc4))
+let rec v_posScanDefs = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc3 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc4 : ((string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match mc3 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__224, dtb__225) -> (((((v_posScanDefs mc0) mc1) mc2) dtb__225) ((((((v_posScanClauses mc0) mc1) mc2) (B_dData_dTuple_dOps.v_firstOf dtb__224)) (B_dData_dTuple_dOps.v_secondOf dtb__224)) mc4))
   | B_dData_dList.C_List_Nil -> mc4
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 583 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let rec v_posScanNamesGo = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc3 : string B_dData_dList.t_List) (mc4 : ((string, int) B_dData_dPair.t_Pair B_dData_dList.t_List, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) -> (match mc3 with
+let rec v_posScanNamesGo = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc3 : string B_dData_dList.t_List) (mc4 : ((string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__226, dtb__227) -> (((((v_posScanNamesGo mc0) mc1) mc2) dtb__227) ((((((v_posScanClauses mc0) B_dData_dList.C_List_Nil) mc2) dtb__226) ((Elab_dTermination_dMeasure.v_clausesOfDefTbl dtb__226) mc1)) mc4))
   | B_dData_dList.C_List_Nil -> mc4
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 577 "Vuna/Compiler/Elab/Termination/Walk.vuna"
-let v_posScanNames = (fun (namesTbl : (string, bool) B_dContainer_dHashMap.t_HashMap) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (factsTbl : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (work : string B_dData_dList.t_List) (st : ((string, int) B_dData_dPair.t_Pair B_dData_dList.t_List, (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) B_dData_dPair.t_Pair) -> (let scanned = (((((v_posScanNamesGo namesTbl) defTbl) factsTbl) work) st) in { B_dData_dPair.f_Pair_first = (Elab_dTermination_dMeasure.v_posNormalize (B_dData_dPair.v_firstOf scanned)); B_dData_dPair.f_Pair_second = (Elab_dTermination_dMeasure.v_posNormalize (B_dData_dPair.v_secondOf scanned)) }))
+let v_posScanNames = (fun (namesTbl : (string, bool) B_dContainer_dHashMap.t_HashMap) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (factsTbl : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (work : string B_dData_dList.t_List) (st : ((string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (let scanned = (((((v_posScanNamesGo namesTbl) defTbl) factsTbl) work) st) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTermination_dMeasure.v_posNormalize (B_dData_dTuple_dOps.v_firstOf scanned)); B_dData_dTuple.f_Tuple2_t2_u1 = (Elab_dTermination_dMeasure.v_posNormalize (B_dData_dTuple_dOps.v_secondOf scanned)) }))
 
 # 19 "Vuna/Compiler/Elab/Termination/Walk.vuna"
 let v_siteCaller = (fun (p : t_Site) -> (match p with

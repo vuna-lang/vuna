@@ -29,13 +29,13 @@ let v_depPackagesOf = (fun (mc0 : Frontend_dPackages_dPkg.t_Package) -> (match m
 # 43 "Vuna/Compiler/Driver/Compile/Semantics.vuna"
 let rec v_collectDepPackages = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dPackages_dPkg.t_Package B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__7, dtb__8) -> (if ((B_dData_dList.v_memName (Frontend_dPackages_dPkg.v_packageName dtb__7)) mc0) then ((v_collectDepPackages mc0) dtb__8) else (match ((v_collectDepPackages (B_dData_dList.C_List__x58__x58_ ((Frontend_dPackages_dPkg.v_packageName dtb__7), mc0))) (v_depPackagesOf dtb__7)) with
-  | { B_dData_dPair.f_Pair_first = dtb__9; B_dData_dPair.f_Pair_second = dtb__10 } -> (match ((v_collectDepPackages dtb__9) dtb__8) with
-  | { B_dData_dPair.f_Pair_first = dtb__11; B_dData_dPair.f_Pair_second = dtb__12 } -> { B_dData_dPair.f_Pair_first = dtb__11; B_dData_dPair.f_Pair_second = ((B_dData_dList.v_append dtb__10) (B_dData_dList.C_List__x58__x58_ (dtb__7, dtb__12))) }
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__9; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__10 } -> (match ((v_collectDepPackages dtb__9) dtb__8) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__11; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__12 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__11; B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__10) (B_dData_dList.C_List__x58__x58_ (dtb__7, dtb__12))) }
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | B_dData_dList.C_List_Nil -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = B_dData_dList.C_List_Nil }
+  | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -49,7 +49,7 @@ let rec v_allNamesIn = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_
 # 63 "Vuna/Compiler/Driver/Compile/Semantics.vuna"
 let v_depPackageList = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> (match (ctx).Frontend_dPackages_dPkg.f_PackageContext_contextPackage with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
-  | B_dData_dMaybe.C_Maybe_Just (dtb__15) -> (B_dData_dPair.v_secondOf ((v_collectDepPackages B_dData_dList.C_List_Nil) (dtb__15).Frontend_dPackages_dPkg.f_Package_packageDependencies))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__15) -> (B_dData_dTuple_dOps.v_secondOf ((v_collectDepPackages B_dData_dList.C_List_Nil) (dtb__15).Frontend_dPackages_dPkg.f_Package_packageDependencies))
   | _ -> failwith "DT: impossible branch"
 ))
 

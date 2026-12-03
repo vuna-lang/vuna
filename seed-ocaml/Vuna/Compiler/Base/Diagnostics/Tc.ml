@@ -520,13 +520,13 @@ let v_tcTypeMismatchNoLoc = (fun (expected : string) (found : string) -> (Base_d
 let v_tcErr3 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) (a0 : string) (a1 : string) (a2 : string) -> (((v_tcErr sp) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, (B_dData_dVec.C_Vec__x58__x58_ (a2, B_dData_dVec.C_Vec_Nil))))))))
 
 # 760 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_coverageCandidate = (fun (mc0 : (string, Base_dSource.t_Span B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair) -> (match mc0 with
-  | { B_dData_dPair.f_Pair_first = dtb__91; B_dData_dPair.f_Pair_second = dtb__92 } -> { Base_dDiag.f_Candidate_candidateText = dtb__91; Base_dDiag.f_Candidate_candidateSpan = dtb__92; Base_dDiag.f_Candidate_candidateReason = (B_dData_dMaybe.C_Maybe_Just ("not covered by any branch")) }
+let v_coverageCandidate = (fun (mc0 : (string, Base_dSource.t_Span B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2) -> (match mc0 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__92 } -> { Base_dDiag.f_Candidate_candidateText = dtb__91; Base_dDiag.f_Candidate_candidateSpan = dtb__92; Base_dDiag.f_Candidate_candidateReason = (B_dData_dMaybe.C_Maybe_Just ("not covered by any branch")) }
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 751 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcCoverageMissing = (fun (sp : Base_dSource.t_Span) (ctors : (string, Base_dSource.t_Span B_dData_dMaybe.t_Maybe) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (let joined = ((B_dData_dString.v_join ", ") ((B_dData_dList.v_map B_dData_dPair.v_firstOf) ctors)) in (let cands = ((B_dData_dList.v_map v_coverageCandidate) ctors) in (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldCandidates (cands))) ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((v_tcMsg (C_TcErr_NotExhaustive (joined))) (B_dData_dVec.C_Vec__x58__x58_ (joined, B_dData_dVec.C_Vec_Nil))))))))))
+let v_tcCoverageMissing = (fun (sp : Base_dSource.t_Span) (ctors : (string, Base_dSource.t_Span B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (let joined = ((B_dData_dString.v_join ", ") ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) ctors)) in (let cands = ((B_dData_dList.v_map v_coverageCandidate) ctors) in (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldCandidates (cands))) ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((v_tcMsg (C_TcErr_NotExhaustive (joined))) (B_dData_dVec.C_Vec__x58__x58_ (joined, B_dData_dVec.C_Vec_Nil))))))))))
 
 # 673 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
 let v_tcEntryCode = (fun (p : t_TcEntry) -> (match p with

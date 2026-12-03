@@ -45,8 +45,8 @@ let v_natView = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
 # 52 "Vuna/Compiler/Core/Nat.vuna"
 let v_natCtorOf = (fun (mc0 : t_NatView) -> (match mc0 with
   | C_NatView_NatStuck -> B_dData_dMaybe.C_Maybe_Nothing
-  | C_NatView_NatSucc (dtb__18) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Base_dIntrinsics.v_natSuccCtor; B_dData_dPair.f_Pair_second = (B_dData_dList.C_List__x58__x58_ (dtb__18, B_dData_dList.C_List_Nil)) }))
-  | C_NatView_NatZero -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Base_dIntrinsics.v_natZeroCtor; B_dData_dPair.f_Pair_second = B_dData_dList.C_List_Nil }))
+  | C_NatView_NatSucc (dtb__18) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Base_dIntrinsics.v_natSuccCtor; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.C_List__x58__x58_ (dtb__18, B_dData_dList.C_List_Nil)) }))
+  | C_NatView_NatZero -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Base_dIntrinsics.v_natZeroCtor; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -58,7 +58,7 @@ let v_natLiteralNext = (fun (n : int) -> (if (n >= v_natLiteralMax) then v_natLi
 
 # 71 "Vuna/Compiler/Core/Nat.vuna"
 let rec v_natTermGo = (fun (fuel : int) (t : Core_dTerm.t_Term) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match (Core_dTerm.v_flattenTermApp t) with
-  | { B_dData_dPair.f_Pair_first = dtb__19; B_dData_dPair.f_Pair_second = dtb__20 } -> (match dtb__19 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__19; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__20 } -> (match dtb__19 with
   | Core_dTerm.C_Term_TNat (dtb__21) -> (B_dData_dMaybe.C_Maybe_Just (dtb__21))
   | Core_dTerm.C_Term_TCon (dtb__22, dtb__23) -> (((v_natTermArgs (fuel - 1)) dtb__22) ((B_dData_dList.v_append dtb__23) dtb__20))
   | Core_dTerm.C_Term_TGlobal (dtb__24) -> (((v_natTermArgs (fuel - 1)) dtb__24) dtb__20)
@@ -83,12 +83,12 @@ let rec v_natTermGo = (fun (fuel : int) (t : Core_dTerm.t_Term) -> (if (fuel <= 
   | _ -> failwith "DT: impossible branch"
 )))
 # 99 "Vuna/Compiler/Core/Nat.vuna"
-and v_natTermArgs = (fun (fuel : int) (c : string) (args : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (c = Base_dIntrinsics.v_natZeroCtor) then (match args with
+and v_natTermArgs = (fun (fuel : int) (c : string) (args : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (c = Base_dIntrinsics.v_natZeroCtor) then (match args with
   | B_dData_dList.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just (0))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ) else (if (c = Base_dIntrinsics.v_natSuccCtor) then (let nd_uscrut3 = args in (match nd_uscrut3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__66, dtb__67) -> (match dtb__66 with
-  | { B_dData_dPair.f_Pair_first = dtb__68; B_dData_dPair.f_Pair_second = dtb__69 } -> (match dtb__67 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__68; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__69 } -> (match dtb__67 with
   | B_dData_dList.C_List_Nil -> (match ((v_natTermGo fuel) dtb__68) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__70) -> (B_dData_dMaybe.C_Maybe_Just ((v_natLiteralNext dtb__70)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing

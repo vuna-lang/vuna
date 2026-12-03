@@ -31,9 +31,9 @@ and v_usesList = (fun (fuel : int) (b : Vuna_dIr_dModel.t_IrBinder) (xs : Vuna_d
   | _ -> failwith "DT: impossible branch"
 )))
 # 60 "Vuna/Ir/Direct.vuna"
-and v_usesFields = (fun (fuel : int) (b : Vuna_dIr_dModel.t_IrBinder) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then 0 else (match fs with
+and v_usesFields = (fun (fuel : int) (b : Vuna_dIr_dModel.t_IrBinder) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then 0 else (match fs with
   | B_dData_dList.C_List_Nil -> 0
-  | B_dData_dList.C_List__x58__x58_ (dtb__54, dtb__55) -> ((((v_usesFuel (fuel - 1)) b) (B_dData_dPair.v_secondOf dtb__54)) + (((v_usesFields (fuel - 1)) b) dtb__55))
+  | B_dData_dList.C_List__x58__x58_ (dtb__54, dtb__55) -> ((((v_usesFuel (fuel - 1)) b) (B_dData_dTuple_dOps.v_secondOf dtb__54)) + (((v_usesFields (fuel - 1)) b) dtb__55))
   | _ -> failwith "DT: impossible branch"
 )))
 # 69 "Vuna/Ir/Direct.vuna"
@@ -81,9 +81,9 @@ and v_substList = (fun (fuel : int) (b : Vuna_dIr_dModel.t_IrBinder) (arg : Vuna
   | _ -> failwith "DT: impossible branch"
 )))
 # 127 "Vuna/Ir/Direct.vuna"
-and v_substFields = (fun (fuel : int) (b : Vuna_dIr_dModel.t_IrBinder) (arg : Vuna_dIr_dModel.t_Ir) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then fs else (match fs with
+and v_substFields = (fun (fuel : int) (b : Vuna_dIr_dModel.t_IrBinder) (arg : Vuna_dIr_dModel.t_Ir) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then fs else (match fs with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
-  | B_dData_dList.C_List__x58__x58_ (dtb__113, dtb__114) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = (B_dData_dPair.v_firstOf dtb__113); B_dData_dPair.f_Pair_second = ((((v_substFuel (fuel - 1)) b) arg) (B_dData_dPair.v_secondOf dtb__113)) }, ((((v_substFields (fuel - 1)) b) arg) dtb__114)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__113, dtb__114) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__113); B_dData_dTuple.f_Tuple2_t2_u1 = ((((v_substFuel (fuel - 1)) b) arg) (B_dData_dTuple_dOps.v_secondOf dtb__113)) }, ((((v_substFields (fuel - 1)) b) arg) dtb__114)))
   | _ -> failwith "DT: impossible branch"
 )))
 # 136 "Vuna/Ir/Direct.vuna"
@@ -140,15 +140,15 @@ let rec v_listLen = (fun mc0 -> (match mc0 with
 # 184 "Vuna/Ir/Direct.vuna"
 let rec v_flattenCall = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrApp (dtb__128, dtb__129, dtb__130) -> (match (v_flattenCall dtb__129) with
-  | { B_dData_dPair.f_Pair_first = dtb__131; B_dData_dPair.f_Pair_second = dtb__132 } -> { B_dData_dPair.f_Pair_first = dtb__131; B_dData_dPair.f_Pair_second = ((B_dData_dList.v_append dtb__132) (B_dData_dList.C_List__x58__x58_ (dtb__130, B_dData_dList.C_List_Nil))) }
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__131; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__132 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__131; B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__132) (B_dData_dList.C_List__x58__x58_ (dtb__130, B_dData_dList.C_List_Nil))) }
   | _ -> failwith "DT: impossible branch"
 )
-  | _ -> { B_dData_dPair.f_Pair_first = mc0; B_dData_dPair.f_Pair_second = B_dData_dList.C_List_Nil }
+  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }
 ))
 
 # 190 "Vuna/Ir/Direct.vuna"
 let v_directCallOf = (fun (eff : (string) -> int B_dData_dMaybe.t_Maybe) (action : Vuna_dIr_dModel.t_Ir) (token : Vuna_dIr_dModel.t_Ir) -> (let nd_uscrut3 = (v_flattenCall action) in (match nd_uscrut3 with
-  | { B_dData_dPair.f_Pair_first = dtb__133; B_dData_dPair.f_Pair_second = dtb__134 } -> (match dtb__133 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__133; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__134 } -> (match dtb__133 with
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__135) -> (match (eff dtb__135) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__136) -> (if (if (dtb__136 > 0) then ((v_listLen dtb__134) = dtb__136) else false) then (B_dData_dMaybe.C_Maybe_Just (((v_applyAll (Vuna_dIr_dModel.C_Ir_IrGlobal ((dtb__135 ^ "__direct")))) ((B_dData_dList.v_append dtb__134) (B_dData_dList.C_List__x58__x58_ (token, B_dData_dList.C_List_Nil)))))) else B_dData_dMaybe.C_Maybe_Nothing)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -424,7 +424,7 @@ and v_fuse = (fun (eff : (string) -> int B_dData_dMaybe.t_Maybe) (fuel : int) (e
   | B_dData_dMaybe.C_Maybe_Just (dtb__286) -> (Vuna_dIr_dModel.C_Ir_IrLet ((B_dData_dList.C_List__x58__x58_ (a2, B_dData_dList.C_List_Nil)), dtb__286, body))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match direct with
   | B_dData_dMaybe.C_Maybe_Just (dtb__287) -> body
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Vuna_dIr_dModel.C_Ir_IrCase (B_dData_dMaybe.C_Maybe_Nothing, B_dData_dMaybe.C_Maybe_Nothing, eAct, (B_dData_dList.C_List__x58__x58_ ({ Vuna_dIr_dModel.f_IrAlt_irAltCtor = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = Vuna_dIr_dModel.v_irEffTypeName; B_dData_dPair.f_Pair_second = Vuna_dIr_dModel.v_irEffMkCtor })); Vuna_dIr_dModel.f_IrAlt_irAltBinders = (B_dData_dList.C_List__x58__x58_ (a2, B_dData_dList.C_List_Nil)); Vuna_dIr_dModel.f_IrAlt_irAltBody = body }, B_dData_dList.C_List_Nil))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Vuna_dIr_dModel.C_Ir_IrCase (B_dData_dMaybe.C_Maybe_Nothing, B_dData_dMaybe.C_Maybe_Nothing, eAct, (B_dData_dList.C_List__x58__x58_ ({ Vuna_dIr_dModel.f_IrAlt_irAltCtor = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dModel.v_irEffTypeName; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dIr_dModel.v_irEffMkCtor })); Vuna_dIr_dModel.f_IrAlt_irAltBinders = (B_dData_dList.C_List__x58__x58_ (a2, B_dData_dList.C_List_Nil)); Vuna_dIr_dModel.f_IrAlt_irAltBody = body }, B_dData_dList.C_List_Nil))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -468,9 +468,9 @@ and v_directList = (fun (eff : (string) -> int B_dData_dMaybe.t_Maybe) (fuel : i
   | _ -> failwith "DT: impossible branch"
 )))
 # 418 "Vuna/Ir/Direct.vuna"
-and v_directFields = (fun (eff : (string) -> int B_dData_dMaybe.t_Maybe) (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then fs else (match fs with
+and v_directFields = (fun (eff : (string) -> int B_dData_dMaybe.t_Maybe) (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then fs else (match fs with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
-  | B_dData_dList.C_List__x58__x58_ (dtb__344, dtb__345) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = (B_dData_dPair.v_firstOf dtb__344); B_dData_dPair.f_Pair_second = (((v_directIr eff) (fuel - 1)) (B_dData_dPair.v_secondOf dtb__344)) }, (((v_directFields eff) (fuel - 1)) dtb__345)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__344, dtb__345) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__344); B_dData_dTuple.f_Tuple2_t2_u1 = (((v_directIr eff) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf dtb__344)) }, (((v_directFields eff) (fuel - 1)) dtb__345)))
   | _ -> failwith "DT: impossible branch"
 )))
 # 427 "Vuna/Ir/Direct.vuna"
@@ -528,9 +528,9 @@ and v_safeList = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir B_dData_dList.t_Li
   | _ -> failwith "DT: impossible branch"
 )))
 # 498 "Vuna/Ir/Direct.vuna"
-and v_safeFields = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then fs else (match fs with
+and v_safeFields = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then fs else (match fs with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
-  | B_dData_dList.C_List__x58__x58_ (dtb__407, dtb__408) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = (B_dData_dPair.v_firstOf dtb__407); B_dData_dPair.f_Pair_second = ((v_safeIr (fuel - 1)) (B_dData_dPair.v_secondOf dtb__407)) }, ((v_safeFields (fuel - 1)) dtb__408)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__407, dtb__408) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__407); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_safeIr (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf dtb__407)) }, ((v_safeFields (fuel - 1)) dtb__408)))
   | _ -> failwith "DT: impossible branch"
 )))
 # 507 "Vuna/Ir/Direct.vuna"
@@ -564,7 +564,7 @@ let v_irTyEffArity = (fun (mc0 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) 
 
 # 546 "Vuna/Ir/Direct.vuna"
 let v_effPairOfDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (match (v_irTyEffArity (Vuna_dIr_dModel.v_irDefTy d)) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__417) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (Vuna_dIr_dModel.v_irDefName d); B_dData_dPair.f_Pair_second = dtb__417 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__417) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.v_irDefName d); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__417 }))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
@@ -584,9 +584,9 @@ let[@tail_mod_cons] rec v_effPairsOfDefs = (fun (mc0 : Vuna_dIr_dModel.t_IrDef B
 let v_effPairsOfGroup = (fun (g : Vuna_dIr_dModel.t_IrGroup) -> (v_effPairsOfDefs (g).Vuna_dIr_dModel.f_IrGroup_irGroupDefs))
 
 # 568 "Vuna/Ir/Direct.vuna"
-let rec v_effArityLookup = (fun (mc0 : string) (mc1 : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (match mc1 with
+let rec v_effArityLookup = (fun (mc0 : string) (mc1 : (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__421, dtb__422) -> (match dtb__421 with
-  | { B_dData_dPair.f_Pair_first = dtb__423; B_dData_dPair.f_Pair_second = dtb__424 } -> (if (dtb__423 = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__424)) else ((v_effArityLookup mc0) dtb__422))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__423; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__424 } -> (if (dtb__423 = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__424)) else ((v_effArityLookup mc0) dtb__422))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
@@ -594,7 +594,7 @@ let rec v_effArityLookup = (fun (mc0 : string) (mc1 : (string, int) B_dData_dPai
 ))
 
 # 562 "Vuna/Ir/Direct.vuna"
-let v_effWithUnit = (fun (eff : (string) -> int B_dData_dMaybe.t_Maybe) (pairs : (string, int) B_dData_dPair.t_Pair B_dData_dList.t_List) (n : string) -> (match (eff n) with
+let v_effWithUnit = (fun (eff : (string) -> int B_dData_dMaybe.t_Maybe) (pairs : (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (n : string) -> (match (eff n) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__425) -> (B_dData_dMaybe.C_Maybe_Just (dtb__425))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_effArityLookup n) pairs)
   | _ -> failwith "DT: impossible branch"
@@ -610,9 +610,9 @@ let rec v_anyHasEff = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir B_dData_dList
   | _ -> failwith "DT: impossible branch"
 )))
 # 596 "Vuna/Ir/Direct.vuna"
-and v_hasEffNodeField = (fun (fuel : int) (p : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair) -> ((v_hasEffNode (fuel - 1)) (B_dData_dPair.v_secondOf p)))
+and v_hasEffNodeField = (fun (fuel : int) (p : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2) -> ((v_hasEffNode (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p)))
 # 599 "Vuna/Ir/Direct.vuna"
-and v_anyHasEffField = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dPair.t_Pair B_dData_dList.t_List) -> (if (fuel <= 0) then false else (match fs with
+and v_anyHasEffField = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then false else (match fs with
   | B_dData_dList.C_List_Nil -> false
   | B_dData_dList.C_List__x58__x58_ (dtb__428, dtb__429) -> (if ((v_hasEffNodeField (fuel - 1)) dtb__428) then true else ((v_anyHasEffField (fuel - 1)) dtb__429))
   | _ -> failwith "DT: impossible branch"

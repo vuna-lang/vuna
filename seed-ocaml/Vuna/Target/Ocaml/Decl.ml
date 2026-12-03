@@ -23,7 +23,7 @@ let v_ocamlEscapeChar = (fun (mc0 : int) -> (if (mc0 = 34) then (B_dData_dList.C
 let v_ocamlString = (fun (s : string) -> (String.concat "" ["\""; (B_dData_dList.dtp_pack ((B_dData_dList.v_concatMap v_ocamlEscapeChar) (B_dData_dList.dtp_unpack s))); "\""]))
 
 # 69 "Vuna/Target/Ocaml/Decl.vuna"
-let v_localName = (fun (name : string) -> (B_dData_dPair.v_secondOf (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name))))
+let v_localName = (fun (name : string) -> (B_dData_dTuple_dOps.v_secondOf (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name))))
 
 # 72 "Vuna/Target/Ocaml/Decl.vuna"
 let v_valueName = (fun (name : string) -> ("v_" ^ (v_sanitizeName (v_localName name))))
@@ -44,7 +44,7 @@ let v_recordFieldLabel = (fun (family : string) (field : string) -> (String.conc
 let v_noQual = { f_QualCtx_qcUnit = ""; f_QualCtx_qcDefs = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil); f_QualCtx_qcDatas = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil) }
 
 # 116 "Vuna/Target/Ocaml/Decl.vuna"
-let v_unitTblOf = (fun (pairs : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) -> ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) pairs) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)))
+let v_unitTblOf = (fun (pairs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) pairs) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)))
 
 # 119 "Vuna/Target/Ocaml/Decl.vuna"
 let v_unitOfTbl = (fun (tbl : (string, string) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) tbl) with
@@ -54,10 +54,10 @@ let v_unitOfTbl = (fun (tbl : (string, string) B_dContainer_dHashMap.t_HashMap) 
 ))
 
 # 125 "Vuna/Target/Ocaml/Decl.vuna"
-let v_qualOf = (fun (unit : string) (defs : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (datas : (string, string) B_dData_dPair.t_Pair B_dData_dList.t_List) -> { f_QualCtx_qcUnit = unit; f_QualCtx_qcDefs = (v_unitTblOf defs); f_QualCtx_qcDatas = (v_unitTblOf datas) })
+let v_qualOf = (fun (unit : string) (defs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (datas : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> { f_QualCtx_qcUnit = unit; f_QualCtx_qcDefs = (v_unitTblOf defs); f_QualCtx_qcDatas = (v_unitTblOf datas) })
 
 # 129 "Vuna/Target/Ocaml/Decl.vuna"
-let v_qualPrefix = (fun (qc : t_QualCtx) (owner : string) (text : string) -> (if (if (owner = "") then true else (owner = (qc).f_QualCtx_qcUnit)) then { B_dData_dPair.f_Pair_first = text; B_dData_dPair.f_Pair_second = "" } else { B_dData_dPair.f_Pair_first = (String.concat "" [owner; "."; text]); B_dData_dPair.f_Pair_second = owner }))
+let v_qualPrefix = (fun (qc : t_QualCtx) (owner : string) (text : string) -> (if (if (owner = "") then true else (owner = (qc).f_QualCtx_qcUnit)) then { B_dData_dTuple.f_Tuple2_t2_u0 = text; B_dData_dTuple.f_Tuple2_t2_u1 = "" } else { B_dData_dTuple.f_Tuple2_t2_u0 = (String.concat "" [owner; "."; text]); B_dData_dTuple.f_Tuple2_t2_u1 = owner }))
 
 # 134 "Vuna/Target/Ocaml/Decl.vuna"
 let v_qualValueText = (fun (qc : t_QualCtx) (name : string) -> (((v_qualPrefix qc) ((v_unitOfTbl (qc).f_QualCtx_qcDefs) name)) (v_valueName name)))
@@ -87,7 +87,7 @@ let v_irBinderText = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder) -> (match mc0 with
 ))
 
 # 231 "Vuna/Target/Ocaml/Decl.vuna"
-let v_qualFamOf = (fun (qc : t_QualCtx) (fam : string) -> (B_dData_dPair.v_firstOf ((v_qualTypeText qc) fam)))
+let v_qualFamOf = (fun (qc : t_QualCtx) (fam : string) -> (B_dData_dTuple_dOps.v_firstOf ((v_qualTypeText qc) fam)))
 
 # 234 "Vuna/Target/Ocaml/Decl.vuna"
 let rec v_toOTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) -> (match mc0 with
@@ -108,16 +108,16 @@ let rec v_toOTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) -> (match mc0 with
 let v_irTyText = (fun (qc : t_QualCtx) (ty : Vuna_dIr_dModel.t_IrTy) -> ((Vuna_dTarget_dOcaml_dRender.v_renderTy (v_qualFamOf qc)) (v_toOTy ty)))
 
 # 260 "Vuna/Target/Ocaml/Decl.vuna"
-let v_toOCtor = (fun (mc0 : string) (mc1 : (string, Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) B_dData_dPair.t_Pair) -> (match mc1 with
-  | { B_dData_dPair.f_Pair_first = dtb__15; B_dData_dPair.f_Pair_second = dtb__16 } -> { Vuna_dTarget_dOcaml_dModel.f_OCtor_ocName = ((v_ctorOcamlName mc0) dtb__15); Vuna_dTarget_dOcaml_dModel.f_OCtor_ocFields = ((B_dData_dList.v_map v_toOTy) dtb__16) }
+let v_toOCtor = (fun (mc0 : string) (mc1 : (string, Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match mc1 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__15; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__16 } -> { Vuna_dTarget_dOcaml_dModel.f_OCtor_ocName = ((v_ctorOcamlName mc0) dtb__15); Vuna_dTarget_dOcaml_dModel.f_OCtor_ocFields = ((B_dData_dList.v_map v_toOTy) dtb__16) }
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 263 "Vuna/Target/Ocaml/Decl.vuna"
-let[@tail_mod_cons] rec v_recordFieldsOf = (fun (mc0 : string) (mc1 : (int, string) B_dData_dPair.t_Pair B_dData_dList.t_List) (mc2 : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) -> (match mc1 with
+let[@tail_mod_cons] rec v_recordFieldsOf = (fun (mc0 : string) (mc1 : (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__17, dtb__18) -> (match mc2 with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
-  | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dPair.f_Pair_first = ((v_recordFieldLabel mc0) (B_dData_dPair.v_secondOf dtb__17)); B_dData_dPair.f_Pair_second = (v_toOTy dtb__19) }, (((v_recordFieldsOf mc0) dtb__18) dtb__20)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_recordFieldLabel mc0) (B_dData_dTuple_dOps.v_secondOf dtb__17)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_toOTy dtb__19) }, (((v_recordFieldsOf mc0) dtb__18) dtb__20)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil

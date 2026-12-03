@@ -42,7 +42,7 @@ let v_headerFields = (fun (line : string) -> (let nd_uscrut1 = ((B_dData_dString
   | B_dData_dList.C_List__x58__x58_ (dtb__13, dtb__14) -> (match dtb__14 with
   | B_dData_dList.C_List__x58__x58_ (dtb__15, dtb__16) -> (match dtb__16 with
   | B_dData_dList.C_List__x58__x58_ (dtb__17, dtb__18) -> (match dtb__18 with
-  | B_dData_dList.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = dtb__9; B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = dtb__11; B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = dtb__13; B_dData_dPair.f_Pair_second = { B_dData_dPair.f_Pair_first = dtb__15; B_dData_dPair.f_Pair_second = dtb__17 } } } }))
+  | B_dData_dList.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple5_t5_u0 = dtb__9; B_dData_dTuple.f_Tuple5_t5_u1 = dtb__11; B_dData_dTuple.f_Tuple5_t5_u2 = dtb__13; B_dData_dTuple.f_Tuple5_t5_u3 = dtb__15; B_dData_dTuple.f_Tuple5_t5_u4 = dtb__17 }))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
@@ -58,7 +58,7 @@ let v_headerFields = (fun (line : string) -> (let nd_uscrut1 = ((B_dData_dString
 
 # 92 "Vuna/Compiler/Base/Store.vuna"
 let rec v_breakFirstNewline = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (if (dtb__19 = 10) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse mc1)); B_dData_dPair.f_Pair_second = (B_dData_dList.dtp_pack dtb__20) })) else ((v_breakFirstNewline dtb__20) (B_dData_dList.C_List__x58__x58_ (dtb__19, mc1))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (if (dtb__19 = 10) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse mc1)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.dtp_pack dtb__20) })) else ((v_breakFirstNewline dtb__20) (B_dData_dList.C_List__x58__x58_ (dtb__19, mc1))))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
@@ -66,169 +66,178 @@ let rec v_breakFirstNewline = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B
 # 100 "Vuna/Compiler/Base/Store.vuna"
 let v_frameSplit = (fun (raw : string) -> (let n = (String.length raw) in (let headLen = (if (n < 512) then n else 512) in (match ((v_breakFirstNewline (B_dData_dList.dtp_unpack (((dtp_substring 0) headLen) raw))) B_dData_dList.C_List_Nil) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (let header = (B_dData_dPair.v_firstOf dtb__21) in (let start = ((String.length header) + 1) in (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dPair.f_Pair_first = header; B_dData_dPair.f_Pair_second = (((dtp_substring start) (n - start)) raw) }))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (let header = (B_dData_dTuple_dOps.v_firstOf dtb__21) in (let start = ((String.length header) + 1) in (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = header; B_dData_dTuple.f_Tuple2_t2_u1 = (((dtp_substring start) (n - start)) raw) }))))
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 114 "Vuna/Compiler/Base/Store.vuna"
-let v_headerOk = (fun (tag : string) (codec : string) (header : string) (payload : string) -> (match (v_headerFields header) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> false
-  | B_dData_dMaybe.C_Maybe_Just (dtb__22) -> (let magic = (B_dData_dPair.v_firstOf dtb__22) in (let rest1 = (B_dData_dPair.v_secondOf dtb__22) in (let gotTag = (B_dData_dPair.v_firstOf rest1) in (let rest2 = (B_dData_dPair.v_secondOf rest1) in (let gotCodec = (B_dData_dPair.v_firstOf rest2) in (let rest3 = (B_dData_dPair.v_secondOf rest2) in (let gotLen = (B_dData_dPair.v_firstOf rest3) in (if (if (if (magic = v_storeMagic) then (gotTag = tag) else false) then (gotCodec = codec) else false) then (gotLen = (string_of_int (String.length payload))) else false))))))))
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 132 "Vuna/Compiler/Base/Store.vuna"
-let v_headerDigestOf = (fun (header : string) -> (match (v_headerFields header) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__23) -> (B_dData_dMaybe.C_Maybe_Just ((B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf (B_dData_dPair.v_secondOf dtb__23))))))
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 149 "Vuna/Compiler/Base/Store.vuna"
-let v_storeHeaderOfRaw = (fun (raw : string) -> (match (v_frameSplit raw) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__24) -> (match (v_headerFields (B_dData_dPair.v_firstOf dtb__24)) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__25) -> (let magic = (B_dData_dPair.v_firstOf dtb__25) in (let rest1 = (B_dData_dPair.v_secondOf dtb__25) in (let tag = (B_dData_dPair.v_firstOf rest1) in (let rest2 = (B_dData_dPair.v_secondOf rest1) in (let codec = (B_dData_dPair.v_firstOf rest2) in (let rest3 = (B_dData_dPair.v_secondOf rest2) in (let lenText = (B_dData_dPair.v_firstOf rest3) in (let digest = (B_dData_dPair.v_secondOf rest3) in (if (magic = v_storeMagic) then (match (B_dData_dString.v_parseInt lenText) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__26) -> (B_dData_dMaybe.C_Maybe_Just ({ f_Header_hTag = tag; f_Header_hCodec = codec; f_Header_hLen = dtb__26; f_Header_hDigest = digest }))
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-) else B_dData_dMaybe.C_Maybe_Nothing)))))))))
+let v_headerOk = (fun (tag : string) (codec : string) (header : string) (payload : string) -> (let nd_uscrut4 = (v_headerFields header) in (match nd_uscrut4 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__22) -> (match dtb__22 with
+  | { B_dData_dTuple.f_Tuple5_t5_u0 = dtb__23; B_dData_dTuple.f_Tuple5_t5_u1 = dtb__24; B_dData_dTuple.f_Tuple5_t5_u2 = dtb__25; B_dData_dTuple.f_Tuple5_t5_u3 = dtb__26; B_dData_dTuple.f_Tuple5_t5_u4 = dtb__27 } -> (if (if (if (dtb__23 = v_storeMagic) then (dtb__24 = tag) else false) then (dtb__25 = codec) else false) then (dtb__26 = (string_of_int (String.length payload))) else false)
   | _ -> failwith "DT: impossible branch"
 )
+  | B_dData_dMaybe.C_Maybe_Nothing -> false
+  | _ -> failwith "DT: impossible branch"
+)))
+
+# 124 "Vuna/Compiler/Base/Store.vuna"
+let v_headerDigestOf = (fun (header : string) -> (let nd_uscrut1 = (v_headerFields header) in (match nd_uscrut1 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__28) -> (match dtb__28 with
+  | { B_dData_dTuple.f_Tuple5_t5_u0 = dtb__29; B_dData_dTuple.f_Tuple5_t5_u1 = dtb__30; B_dData_dTuple.f_Tuple5_t5_u2 = dtb__31; B_dData_dTuple.f_Tuple5_t5_u3 = dtb__32; B_dData_dTuple.f_Tuple5_t5_u4 = dtb__33 } -> (B_dData_dMaybe.C_Maybe_Just (dtb__33))
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+)))
+
+# 141 "Vuna/Compiler/Base/Store.vuna"
+let v_storeHeaderOfRaw = (fun (raw : string) -> (match (v_frameSplit raw) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | B_dData_dMaybe.C_Maybe_Just (dtb__34) -> (let nd_uscrut3 = (v_headerFields (B_dData_dTuple_dOps.v_firstOf dtb__34)) in (match nd_uscrut3 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__35) -> (match dtb__35 with
+  | { B_dData_dTuple.f_Tuple5_t5_u0 = dtb__36; B_dData_dTuple.f_Tuple5_t5_u1 = dtb__37; B_dData_dTuple.f_Tuple5_t5_u2 = dtb__38; B_dData_dTuple.f_Tuple5_t5_u3 = dtb__39; B_dData_dTuple.f_Tuple5_t5_u4 = dtb__40 } -> (if (dtb__36 = v_storeMagic) then (match (B_dData_dString.v_parseInt dtb__39) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__41) -> (B_dData_dMaybe.C_Maybe_Just ({ f_Header_hTag = dtb__37; f_Header_hCodec = dtb__38; f_Header_hLen = dtb__41; f_Header_hDigest = dtb__40 }))
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+) else B_dData_dMaybe.C_Maybe_Nothing)
+  | _ -> failwith "DT: impossible branch"
+)
+  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 174 "Vuna/Compiler/Base/Store.vuna"
-let v_storeReadHeaderEff = (fun (dtb_u_u73 : string) (dtb_u_u76 : string) -> (Obj.repr ((fun (dtb_u_u81 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u84 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u73) dtb_u_u76) dtb_u_u81) in (if dtb_u_u84 then (let dtb_u_u92 = (((((B_dEffect_dFs.v_fsReadFileRange_u_udirect dtb_u_u73) dtb_u_u76) 0) 512) dtb_u_u81) in (let dtb_u_u94 = (v_storeHeaderOfRaw dtb_u_u92) in dtb_u_u94)) else (let dtb_u_u97 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u97)))))))
+# 157 "Vuna/Compiler/Base/Store.vuna"
+let v_storeReadHeaderEff = (fun (dtb_u_u76 : string) (dtb_u_u79 : string) -> (Obj.repr ((fun (dtb_u_u84 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u87 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u76) dtb_u_u79) dtb_u_u84) in (if dtb_u_u87 then (let dtb_u_u95 = (((((B_dEffect_dFs.v_fsReadFileRange_u_udirect dtb_u_u76) dtb_u_u79) 0) 512) dtb_u_u84) in (let dtb_u_u97 = (v_storeHeaderOfRaw dtb_u_u95) in dtb_u_u97)) else (let dtb_u_u100 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u100)))))))
 
-# 174 "Vuna/Compiler/Base/Store.vuna"
-let v_storeReadHeaderEff_u_udirect = (fun (nFs : string) (path : string) _u_ueffTok -> (let dtb_u_u84 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u84 then (let dtb_u_u92 = (((((B_dEffect_dFs.v_fsReadFileRange_u_udirect nFs) path) 0) 512) _u_ueffTok) in (let dtb_u_u94 = (v_storeHeaderOfRaw dtb_u_u92) in dtb_u_u94)) else (let dtb_u_u97 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u97))))
+# 157 "Vuna/Compiler/Base/Store.vuna"
+let v_storeReadHeaderEff_u_udirect = (fun (nFs : string) (path : string) _u_ueffTok -> (let dtb_u_u87 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u87 then (let dtb_u_u95 = (((((B_dEffect_dFs.v_fsReadFileRange_u_udirect nFs) path) 0) 512) _u_ueffTok) in (let dtb_u_u97 = (v_storeHeaderOfRaw dtb_u_u95) in dtb_u_u97)) else (let dtb_u_u100 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u100))))
 
-# 186 "Vuna/Compiler/Base/Store.vuna"
+# 169 "Vuna/Compiler/Base/Store.vuna"
 let v_storeDecode = (fun (tag : string) (codec : string) (raw : string) -> (match (v_frameSplit raw) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__31) -> (let payload = (B_dData_dPair.v_secondOf dtb__31) in (if (if ((((v_headerOk tag) codec) (B_dData_dPair.v_firstOf dtb__31)) payload) then (((B_dClass_dEq.v__x61__x61_ (B_dData_dMaybe.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) (v_headerDigestOf (B_dData_dPair.v_firstOf dtb__31))) (B_dData_dMaybe.C_Maybe_Just ((Base_dHash.v_contentAddress payload)))) else false) then (B_dData_dMaybe.C_Maybe_Just (payload)) else B_dData_dMaybe.C_Maybe_Nothing))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__46) -> (let payload = (B_dData_dTuple_dOps.v_secondOf dtb__46) in (if (if ((((v_headerOk tag) codec) (B_dData_dTuple_dOps.v_firstOf dtb__46)) payload) then (((B_dClass_dEq.v__x61__x61_ (B_dData_dMaybe.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) (v_headerDigestOf (B_dData_dTuple_dOps.v_firstOf dtb__46))) (B_dData_dMaybe.C_Maybe_Just ((Base_dHash.v_contentAddress payload)))) else false) then (B_dData_dMaybe.C_Maybe_Just (payload)) else B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 203 "Vuna/Compiler/Base/Store.vuna"
+# 186 "Vuna/Compiler/Base/Store.vuna"
 let v_storeDecodeAs = (fun (tag : string) (codec : string) (digest : string) (raw : string) -> (match (v_frameSplit raw) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__32) -> (let payload = (B_dData_dPair.v_secondOf dtb__32) in (if (if ((((v_headerOk tag) codec) (B_dData_dPair.v_firstOf dtb__32)) payload) then (((B_dClass_dEq.v__x61__x61_ (B_dData_dMaybe.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) (v_headerDigestOf (B_dData_dPair.v_firstOf dtb__32))) (B_dData_dMaybe.C_Maybe_Just (digest))) else false) then (B_dData_dMaybe.C_Maybe_Just (payload)) else B_dData_dMaybe.C_Maybe_Nothing))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__47) -> (let payload = (B_dData_dTuple_dOps.v_secondOf dtb__47) in (if (if ((((v_headerOk tag) codec) (B_dData_dTuple_dOps.v_firstOf dtb__47)) payload) then (((B_dClass_dEq.v__x61__x61_ (B_dData_dMaybe.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) (v_headerDigestOf (B_dData_dTuple_dOps.v_firstOf dtb__47))) (B_dData_dMaybe.C_Maybe_Just (digest))) else false) then (B_dData_dMaybe.C_Maybe_Just (payload)) else B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 216 "Vuna/Compiler/Base/Store.vuna"
-let v_storeReadEff = (fun (dtb_u_u110 : string) (dtb_u_u113 : string) (dtb_u_u114 : string) (dtb_u_u115 : string) -> (Obj.repr ((fun (dtb_u_u120 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u123 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u110) dtb_u_u115) dtb_u_u120) in (if dtb_u_u123 then (let dtb_u_u131 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u110) dtb_u_u115) dtb_u_u120) in (let dtb_u_u133 = (((v_storeDecode dtb_u_u113) dtb_u_u114) dtb_u_u131) in dtb_u_u133)) else (let dtb_u_u136 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u136)))))))
+# 199 "Vuna/Compiler/Base/Store.vuna"
+let v_storeReadEff = (fun (dtb_u_u113 : string) (dtb_u_u116 : string) (dtb_u_u117 : string) (dtb_u_u118 : string) -> (Obj.repr ((fun (dtb_u_u123 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u126 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u113) dtb_u_u118) dtb_u_u123) in (if dtb_u_u126 then (let dtb_u_u134 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u113) dtb_u_u118) dtb_u_u123) in (let dtb_u_u136 = (((v_storeDecode dtb_u_u116) dtb_u_u117) dtb_u_u134) in dtb_u_u136)) else (let dtb_u_u139 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u139)))))))
 
-# 216 "Vuna/Compiler/Base/Store.vuna"
-let v_storeReadEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (path : string) _u_ueffTok -> (let dtb_u_u123 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u123 then (let dtb_u_u131 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) _u_ueffTok) in (let dtb_u_u133 = (((v_storeDecode tag) codec) dtb_u_u131) in dtb_u_u133)) else (let dtb_u_u136 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u136))))
+# 199 "Vuna/Compiler/Base/Store.vuna"
+let v_storeReadEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (path : string) _u_ueffTok -> (let dtb_u_u126 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u126 then (let dtb_u_u134 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) _u_ueffTok) in (let dtb_u_u136 = (((v_storeDecode tag) codec) dtb_u_u134) in dtb_u_u136)) else (let dtb_u_u139 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u139))))
 
-# 228 "Vuna/Compiler/Base/Store.vuna"
-let v_storeReadAsEff = (fun (dtb_u_u138 : string) (dtb_u_u141 : string) (dtb_u_u142 : string) (dtb_u_u143 : string) (dtb_u_u144 : string) -> (((Base_dObs.v_obsSpanEff "vuna.cache.lookup") "vuna.cache") (Obj.repr ((fun (dtb_u_u149 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u152 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u138) dtb_u_u144) dtb_u_u149) in (if dtb_u_u152 then (let dtb_u_u160 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u138) dtb_u_u144) dtb_u_u149) in (let dtb_u_u162 = ((((v_storeDecodeAs dtb_u_u141) dtb_u_u142) dtb_u_u143) dtb_u_u160) in dtb_u_u162)) else (let dtb_u_u165 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u165))))))))
+# 211 "Vuna/Compiler/Base/Store.vuna"
+let v_storeReadAsEff = (fun (dtb_u_u141 : string) (dtb_u_u144 : string) (dtb_u_u145 : string) (dtb_u_u146 : string) (dtb_u_u147 : string) -> (((Base_dObs.v_obsSpanEff "vuna.cache.lookup") "vuna.cache") (Obj.repr ((fun (dtb_u_u152 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u155 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u141) dtb_u_u147) dtb_u_u152) in (if dtb_u_u155 then (let dtb_u_u163 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u141) dtb_u_u147) dtb_u_u152) in (let dtb_u_u165 = ((((v_storeDecodeAs dtb_u_u144) dtb_u_u145) dtb_u_u146) dtb_u_u163) in dtb_u_u165)) else (let dtb_u_u168 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u168))))))))
 
-# 228 "Vuna/Compiler/Base/Store.vuna"
-let v_storeReadAsEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (digest : string) (path : string) _u_ueffTok -> ((Obj.magic (((Base_dObs.v_obsSpanEff "vuna.cache.lookup") "vuna.cache") (Obj.repr ((fun (dtb_u_u149 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u152 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) dtb_u_u149) in (if dtb_u_u152 then (let dtb_u_u160 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) dtb_u_u149) in (let dtb_u_u162 = ((((v_storeDecodeAs tag) codec) digest) dtb_u_u160) in dtb_u_u162)) else (let dtb_u_u165 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u165)))))))) _u_ueffTok))
+# 211 "Vuna/Compiler/Base/Store.vuna"
+let v_storeReadAsEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (digest : string) (path : string) _u_ueffTok -> ((Obj.magic (((Base_dObs.v_obsSpanEff "vuna.cache.lookup") "vuna.cache") (Obj.repr ((fun (dtb_u_u152 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u155 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) dtb_u_u152) in (if dtb_u_u155 then (let dtb_u_u163 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) dtb_u_u152) in (let dtb_u_u165 = ((((v_storeDecodeAs tag) codec) digest) dtb_u_u163) in dtb_u_u165)) else (let dtb_u_u168 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u168)))))))) _u_ueffTok))
 
-# 242 "Vuna/Compiler/Base/Store.vuna"
+# 225 "Vuna/Compiler/Base/Store.vuna"
 let v_storeWriteEff = (fun (nFs : string) (tag : string) (codec : string) (path : string) (payload : string) -> (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) (((v_storeEncode tag) codec) payload)))
 
-# 242 "Vuna/Compiler/Base/Store.vuna"
+# 225 "Vuna/Compiler/Base/Store.vuna"
 let v_storeWriteEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (path : string) (payload : string) _u_ueffTok -> ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) (((v_storeEncode tag) codec) payload))) _u_ueffTok))
 
-# 246 "Vuna/Compiler/Base/Store.vuna"
+# 229 "Vuna/Compiler/Base/Store.vuna"
 let v_storeWriteAsEff = (fun (nFs : string) (tag : string) (codec : string) (digest : string) (path : string) (payload : string) -> (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) ((((v_storeEncodeAs tag) codec) digest) payload)))
 
-# 246 "Vuna/Compiler/Base/Store.vuna"
+# 229 "Vuna/Compiler/Base/Store.vuna"
 let v_storeWriteAsEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (digest : string) (path : string) (payload : string) _u_ueffTok -> ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) ((((v_storeEncodeAs tag) codec) digest) payload))) _u_ueffTok))
 
-# 251 "Vuna/Compiler/Base/Store.vuna"
-let v_storeWriteIfChangedEff = (fun (dtb_u_u182 : string) (dtb_u_u185 : string) (dtb_u_u186 : string) (dtb_u_u187 : string) (dtb_u_u188 : string) -> (let dtb_u_u189 = (((v_storeEncode dtb_u_u185) dtb_u_u186) dtb_u_u188) in (Obj.repr ((fun (dtb_u_u194 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u197 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u182) dtb_u_u187) dtb_u_u194) in (if dtb_u_u197 then (let dtb_u_u205 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u182) dtb_u_u187) dtb_u_u194) in (if (dtb_u_u205 = dtb_u_u189) then (let dtb_u_u207 = 0 in dtb_u_u207) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic dtb_u_u182) dtb_u_u187) dtb_u_u189)) dtb_u_u194))) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic dtb_u_u182) dtb_u_u187) dtb_u_u189)) dtb_u_u194))))))))
+# 234 "Vuna/Compiler/Base/Store.vuna"
+let v_storeWriteIfChangedEff = (fun (dtb_u_u185 : string) (dtb_u_u188 : string) (dtb_u_u189 : string) (dtb_u_u190 : string) (dtb_u_u191 : string) -> (let dtb_u_u192 = (((v_storeEncode dtb_u_u188) dtb_u_u189) dtb_u_u191) in (Obj.repr ((fun (dtb_u_u197 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u200 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u185) dtb_u_u190) dtb_u_u197) in (if dtb_u_u200 then (let dtb_u_u208 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u185) dtb_u_u190) dtb_u_u197) in (if (dtb_u_u208 = dtb_u_u192) then (let dtb_u_u210 = 0 in dtb_u_u210) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic dtb_u_u185) dtb_u_u190) dtb_u_u192)) dtb_u_u197))) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic dtb_u_u185) dtb_u_u190) dtb_u_u192)) dtb_u_u197))))))))
 
-# 251 "Vuna/Compiler/Base/Store.vuna"
-let v_storeWriteIfChangedEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (path : string) (payload : string) _u_ueffTok -> (let dtb_u_u189 = (((v_storeEncode tag) codec) payload) in (let dtb_u_u197 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u197 then (let dtb_u_u205 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) _u_ueffTok) in (if (dtb_u_u205 = dtb_u_u189) then (let dtb_u_u207 = 0 in dtb_u_u207) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) dtb_u_u189)) _u_ueffTok))) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) dtb_u_u189)) _u_ueffTok)))))
+# 234 "Vuna/Compiler/Base/Store.vuna"
+let v_storeWriteIfChangedEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (path : string) (payload : string) _u_ueffTok -> (let dtb_u_u192 = (((v_storeEncode tag) codec) payload) in (let dtb_u_u200 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u200 then (let dtb_u_u208 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) _u_ueffTok) in (if (dtb_u_u208 = dtb_u_u192) then (let dtb_u_u210 = 0 in dtb_u_u210) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) dtb_u_u192)) _u_ueffTok))) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) dtb_u_u192)) _u_ueffTok)))))
 
-# 265 "Vuna/Compiler/Base/Store.vuna"
-let v_storeWriteIfChangedAsEff = (fun (dtb_u_u209 : string) (dtb_u_u212 : string) (dtb_u_u213 : string) (dtb_u_u214 : string) (dtb_u_u215 : string) (dtb_u_u216 : string) -> (let dtb_u_u217 = ((((v_storeEncodeAs dtb_u_u212) dtb_u_u213) dtb_u_u214) dtb_u_u216) in (Obj.repr ((fun (dtb_u_u222 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u225 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u209) dtb_u_u215) dtb_u_u222) in (if dtb_u_u225 then (let dtb_u_u233 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u209) dtb_u_u215) dtb_u_u222) in (if (dtb_u_u233 = dtb_u_u217) then (let dtb_u_u235 = 0 in dtb_u_u235) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic dtb_u_u209) dtb_u_u215) dtb_u_u217)) dtb_u_u222))) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic dtb_u_u209) dtb_u_u215) dtb_u_u217)) dtb_u_u222))))))))
+# 248 "Vuna/Compiler/Base/Store.vuna"
+let v_storeWriteIfChangedAsEff = (fun (dtb_u_u212 : string) (dtb_u_u215 : string) (dtb_u_u216 : string) (dtb_u_u217 : string) (dtb_u_u218 : string) (dtb_u_u219 : string) -> (let dtb_u_u220 = ((((v_storeEncodeAs dtb_u_u215) dtb_u_u216) dtb_u_u217) dtb_u_u219) in (Obj.repr ((fun (dtb_u_u225 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u228 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u212) dtb_u_u218) dtb_u_u225) in (if dtb_u_u228 then (let dtb_u_u236 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u212) dtb_u_u218) dtb_u_u225) in (if (dtb_u_u236 = dtb_u_u220) then (let dtb_u_u238 = 0 in dtb_u_u238) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic dtb_u_u212) dtb_u_u218) dtb_u_u220)) dtb_u_u225))) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic dtb_u_u212) dtb_u_u218) dtb_u_u220)) dtb_u_u225))))))))
 
-# 265 "Vuna/Compiler/Base/Store.vuna"
-let v_storeWriteIfChangedAsEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (digest : string) (path : string) (payload : string) _u_ueffTok -> (let dtb_u_u217 = ((((v_storeEncodeAs tag) codec) digest) payload) in (let dtb_u_u225 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u225 then (let dtb_u_u233 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) _u_ueffTok) in (if (dtb_u_u233 = dtb_u_u217) then (let dtb_u_u235 = 0 in dtb_u_u235) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) dtb_u_u217)) _u_ueffTok))) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) dtb_u_u217)) _u_ueffTok)))))
+# 248 "Vuna/Compiler/Base/Store.vuna"
+let v_storeWriteIfChangedAsEff_u_udirect = (fun (nFs : string) (tag : string) (codec : string) (digest : string) (path : string) (payload : string) _u_ueffTok -> (let dtb_u_u220 = ((((v_storeEncodeAs tag) codec) digest) payload) in (let dtb_u_u228 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u228 then (let dtb_u_u236 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) _u_ueffTok) in (if (dtb_u_u236 = dtb_u_u220) then (let dtb_u_u238 = 0 in dtb_u_u238) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) dtb_u_u220)) _u_ueffTok))) else ((Obj.magic (((B_dEffect_dFs.v_fsWriteFileAtomic nFs) path) dtb_u_u220)) _u_ueffTok)))))
 
-# 278 "Vuna/Compiler/Base/Store.vuna"
+# 261 "Vuna/Compiler/Base/Store.vuna"
 let v_storeFileExistsEff = (fun (nFs : string) (path : string) -> ((B_dEffect_dFs.v_fsFileExists nFs) path))
 
-# 278 "Vuna/Compiler/Base/Store.vuna"
+# 261 "Vuna/Compiler/Base/Store.vuna"
 let v_storeFileExistsEff_u_udirect = (fun (nFs : string) (path : string) _u_ueffTok -> ((Obj.magic ((B_dEffect_dFs.v_fsFileExists nFs) path)) _u_ueffTok))
 
-# 281 "Vuna/Compiler/Base/Store.vuna"
+# 264 "Vuna/Compiler/Base/Store.vuna"
 let v_storeRemoveEff = (fun (nFs : string) (path : string) -> ((B_dEffect_dFs.v_fsRemoveFile nFs) path))
 
-# 281 "Vuna/Compiler/Base/Store.vuna"
+# 264 "Vuna/Compiler/Base/Store.vuna"
 let v_storeRemoveEff_u_udirect = (fun (nFs : string) (path : string) _u_ueffTok -> ((Obj.magic ((B_dEffect_dFs.v_fsRemoveFile nFs) path)) _u_ueffTok))
 
-# 325 "Vuna/Compiler/Base/Store.vuna"
+# 308 "Vuna/Compiler/Base/Store.vuna"
 let rec v_storeDropPastSlash = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__49, dtb__50) -> (if (dtb__49 = 47) then dtb__50 else (v_storeDropPastSlash dtb__50))
+  | B_dData_dList.C_List__x58__x58_ (dtb__64, dtb__65) -> (if (dtb__64 = 47) then dtb__65 else (v_storeDropPastSlash dtb__65))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 309 "Vuna/Compiler/Base/Store.vuna"
+# 292 "Vuna/Compiler/Base/Store.vuna"
 let v_storeParentOf = (fun (path : string) -> (let rev = (B_dData_dList.dtp_unpack path) in (let after = (v_storeDropPastSlash (B_dData_dList.v_reverse rev)) in (if ((B_dData_dList.v_length after) = (B_dData_dList.v_length (B_dData_dList.v_reverse rev))) then "." else (let p = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse after)) in (if (p = "") then (if ((B_dData_dString.v_startsWith "/") path) then "/" else ".") else (if (if ((B_dData_dString.v_startsWith "/") path) then (B_dData_dBool.v_not ((B_dData_dString.v_startsWith "/") p)) else false) then ("/" ^ p) else p)))))))
 
-# 293 "Vuna/Compiler/Base/Store.vuna"
-let rec v_storeEnsureDirFuel = (fun (dtb_u_u252 : string) (dtb_u_u253 : string) (dtb_u_u257 : int) (dtb_u_u258 : string) -> (if (dtb_u_u257 <= 0) then (let dtb_u_u260 = 0 in (Obj.repr ((fun (dtb_u_u261 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u260)))) else (if (if (if (dtb_u_u258 = "") then true else (dtb_u_u258 = ".")) then true else (dtb_u_u258 = "/")) then (let dtb_u_u263 = 0 in (Obj.repr ((fun (dtb_u_u264 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u263)))) else (Obj.repr ((fun (dtb_u_u269 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u272 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u252) dtb_u_u258) dtb_u_u269) in (if dtb_u_u272 then (let dtb_u_u274 = 0 in dtb_u_u274) else (let dtb_u_u283 = (((((v_storeEnsureDirFuel_u_udirect dtb_u_u252) dtb_u_u253) (dtb_u_u257 - 1)) (v_storeParentOf dtb_u_u258)) dtb_u_u269) in ((Obj.magic ((B_dEffect_dFs.v_fsMakeDir dtb_u_u252) dtb_u_u258)) dtb_u_u269))))))))))
-# 293 "Vuna/Compiler/Base/Store.vuna"
-and v_storeEnsureDirFuel_u_udirect = (fun (nFs : string) (nProcess : string) (fuel : int) (path : string) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u260 = 0 in dtb_u_u260) else (if (if (if (path = "") then true else (path = ".")) then true else (path = "/")) then (let dtb_u_u263 = 0 in dtb_u_u263) else (let dtb_u_u272 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u272 then (let dtb_u_u274 = 0 in dtb_u_u274) else (let dtb_u_u283 = (((((v_storeEnsureDirFuel_u_udirect nFs) nProcess) (fuel - 1)) (v_storeParentOf path)) _u_ueffTok) in ((Obj.magic ((B_dEffect_dFs.v_fsMakeDir nFs) path)) _u_ueffTok)))))))
+# 276 "Vuna/Compiler/Base/Store.vuna"
+let rec v_storeEnsureDirFuel = (fun (dtb_u_u255 : string) (dtb_u_u256 : string) (dtb_u_u260 : int) (dtb_u_u261 : string) -> (if (dtb_u_u260 <= 0) then (let dtb_u_u263 = 0 in (Obj.repr ((fun (dtb_u_u264 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u263)))) else (if (if (if (dtb_u_u261 = "") then true else (dtb_u_u261 = ".")) then true else (dtb_u_u261 = "/")) then (let dtb_u_u266 = 0 in (Obj.repr ((fun (dtb_u_u267 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u266)))) else (Obj.repr ((fun (dtb_u_u272 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u275 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u255) dtb_u_u261) dtb_u_u272) in (if dtb_u_u275 then (let dtb_u_u277 = 0 in dtb_u_u277) else (let dtb_u_u286 = (((((v_storeEnsureDirFuel_u_udirect dtb_u_u255) dtb_u_u256) (dtb_u_u260 - 1)) (v_storeParentOf dtb_u_u261)) dtb_u_u272) in ((Obj.magic ((B_dEffect_dFs.v_fsMakeDir dtb_u_u255) dtb_u_u261)) dtb_u_u272))))))))))
+# 276 "Vuna/Compiler/Base/Store.vuna"
+and v_storeEnsureDirFuel_u_udirect = (fun (nFs : string) (nProcess : string) (fuel : int) (path : string) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u263 = 0 in dtb_u_u263) else (if (if (if (path = "") then true else (path = ".")) then true else (path = "/")) then (let dtb_u_u266 = 0 in dtb_u_u266) else (let dtb_u_u275 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u275 then (let dtb_u_u277 = 0 in dtb_u_u277) else (let dtb_u_u286 = (((((v_storeEnsureDirFuel_u_udirect nFs) nProcess) (fuel - 1)) (v_storeParentOf path)) _u_ueffTok) in ((Obj.magic ((B_dEffect_dFs.v_fsMakeDir nFs) path)) _u_ueffTok)))))))
 
-# 285 "Vuna/Compiler/Base/Store.vuna"
+# 268 "Vuna/Compiler/Base/Store.vuna"
 let v_storeEnsureDirEff = (fun (nFs : string) (nProcess : string) (path : string) -> ((((v_storeEnsureDirFuel nFs) nProcess) 256) path))
 
-# 285 "Vuna/Compiler/Base/Store.vuna"
+# 268 "Vuna/Compiler/Base/Store.vuna"
 let v_storeEnsureDirEff_u_udirect = (fun (nFs : string) (nProcess : string) (path : string) _u_ueffTok -> ((Obj.magic ((((v_storeEnsureDirFuel nFs) nProcess) 256) path)) _u_ueffTok))
 
-# 322 "Vuna/Compiler/Base/Store.vuna"
+# 305 "Vuna/Compiler/Base/Store.vuna"
 let v_storeParentPathOf = v_storeParentOf
 
 # 51 "Vuna/Compiler/Base/Store.vuna"
 let v_fTag = (fun (p : t_Frame) -> (match p with
-  | { f_Frame_fTag = dtb__55; f_Frame_fCodec = dtb__56; f_Frame_fPayload = dtb__57 } -> dtb__55
+  | { f_Frame_fTag = dtb__70; f_Frame_fCodec = dtb__71; f_Frame_fPayload = dtb__72 } -> dtb__70
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 52 "Vuna/Compiler/Base/Store.vuna"
 let v_fCodec = (fun (p : t_Frame) -> (match p with
-  | { f_Frame_fTag = dtb__58; f_Frame_fCodec = dtb__59; f_Frame_fPayload = dtb__60 } -> dtb__59
+  | { f_Frame_fTag = dtb__73; f_Frame_fCodec = dtb__74; f_Frame_fPayload = dtb__75 } -> dtb__74
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 53 "Vuna/Compiler/Base/Store.vuna"
 let v_fPayload = (fun (p : t_Frame) -> (match p with
-  | { f_Frame_fTag = dtb__61; f_Frame_fCodec = dtb__62; f_Frame_fPayload = dtb__63 } -> dtb__63
+  | { f_Frame_fTag = dtb__76; f_Frame_fCodec = dtb__77; f_Frame_fPayload = dtb__78 } -> dtb__78
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 142 "Vuna/Compiler/Base/Store.vuna"
+# 134 "Vuna/Compiler/Base/Store.vuna"
 let v_hTag = (fun (p : t_Header) -> (match p with
-  | { f_Header_hTag = dtb__64; f_Header_hCodec = dtb__65; f_Header_hLen = dtb__66; f_Header_hDigest = dtb__67 } -> dtb__64
+  | { f_Header_hTag = dtb__79; f_Header_hCodec = dtb__80; f_Header_hLen = dtb__81; f_Header_hDigest = dtb__82 } -> dtb__79
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 143 "Vuna/Compiler/Base/Store.vuna"
+# 135 "Vuna/Compiler/Base/Store.vuna"
 let v_hCodec = (fun (p : t_Header) -> (match p with
-  | { f_Header_hTag = dtb__68; f_Header_hCodec = dtb__69; f_Header_hLen = dtb__70; f_Header_hDigest = dtb__71 } -> dtb__69
+  | { f_Header_hTag = dtb__83; f_Header_hCodec = dtb__84; f_Header_hLen = dtb__85; f_Header_hDigest = dtb__86 } -> dtb__84
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 144 "Vuna/Compiler/Base/Store.vuna"
+# 136 "Vuna/Compiler/Base/Store.vuna"
 let v_hLen = (fun (p : t_Header) -> (match p with
-  | { f_Header_hTag = dtb__72; f_Header_hCodec = dtb__73; f_Header_hLen = dtb__74; f_Header_hDigest = dtb__75 } -> dtb__74
+  | { f_Header_hTag = dtb__87; f_Header_hCodec = dtb__88; f_Header_hLen = dtb__89; f_Header_hDigest = dtb__90 } -> dtb__89
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 145 "Vuna/Compiler/Base/Store.vuna"
+# 137 "Vuna/Compiler/Base/Store.vuna"
 let v_hDigest = (fun (p : t_Header) -> (match p with
-  | { f_Header_hTag = dtb__76; f_Header_hCodec = dtb__77; f_Header_hLen = dtb__78; f_Header_hDigest = dtb__79 } -> dtb__79
+  | { f_Header_hTag = dtb__91; f_Header_hCodec = dtb__92; f_Header_hLen = dtb__93; f_Header_hDigest = dtb__94 } -> dtb__94
   | _ -> failwith "DT: impossible branch"
 ))
