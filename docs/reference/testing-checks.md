@@ -139,10 +139,43 @@ main push 仍跑完整 gate 作为合并后兜底，定时 `suite` 继续覆盖 
 缓存内容是工具链与依赖闭包；check 不再是派生，runner 每次实跑脚本，所以没有 check 级
 substitute。restore / save 是独立 action，门禁失败也照常保存。
 
-`CI_JOBS` 控制 runner 的 `--jobs`（同时跑几个 check）；suite 内部并发仍由 devShell 的
-`NIX_BUILD_CORES` 决定。`prewarm: true` 的 job（`pr` / shard / `units` / 切片 / smoke）
-先按 4 并发预热工具链；汇总的 `core` 项不预热——它的检查大多是静态 / growth，纯文档 /
-CI 改动不该为整条链付完整预热。
+`_check.yml` 的 `jobs` 是**本 job 内同时跑几个 check**（`vuna-dev checks run --jobs`），
+由 `gates.yml` 的 matrix 每项自己带：area 切片 / smoke 各 `1`，合成后的 `core` 项 `4`。
+单个 check 内部的 suite 并发是另一套旋钮：`checks/vuna-tests.sh` 自己取
+`VUNA_TEST_JOBS` > `NIX_BUILD_CORES` > 1，与 workflow 无关。
+
+`prewarm: true` 的 job（`pr` / shard / `units` / 切片 / smoke）先按 4 并发预热工具链；
+汇总的 `core` 项不预热——它的检查大多是静态 / growth，纯文档 / CI 改动不该为整条链付
+完整预热。
+
+### 门禁关键路径读数
+
+merge 队列上的实测（GitHub ubuntu-latest，2026-12）对比：
+
+| 阶段 | 拆分前 | 现在 |
+| --- | --- | --- |
+| `labels`（原 `detect` 的标签计算） | 139 s（含 plan） | 10 s |
+| `build`（工具链，缓存命中） | 26 s | 29 s |
+| `plan`（`checks plan`） | 同上 139 s 内 | 26 s |
+| `suite` 最慢片 | 284 s（`compiler-core` 单片 252 s） | 165 s（`core-0` 155 s / `core-1` 165 s） |
+| `gates`（汇总） | 94 s（串在 suite 后跑 9 个检查） | 4 s（只聚合） |
+| **关键路径合计** | **555 s** | **~271 s** |
+
+两处根因与改法：
+
+* `detect` 曾是「一个装 Nix 的 job 里既算标签又算计划」；它用裸 `install-nix-action`，
+  没有 vuna-lang substituter，而 `vuna-dev` 的 drvPath 随源码变化——于是每次 push 都在
+  runner 上现编 19 个派生（120–123 s）。拆成 `labels`（纯 git/gh，不装 Nix）→
+  `build`（无条件建并推缓存）→ `plan`（`needs: build`，命中即秒级，日志可见
+  `-vuna-dev-0.1.0 from vuna-lang.cachix.org`）。
+* `gates / run` 曾把 9 个轻量检查（static / diag / single-pass / nix-fmt / inventory /
+  context-budget / seed-selfhost / wasm-browser / iface-selftest）串在 suite 之后跑
+  （62–94 s）。现在它们是 matrix 里的一个 `core` 项，与切片同批并行；`gates / run`
+  用 `setup: false` 只做 precondition 聚合，required check 名字不变。
+
+`compiler-core` 是全仓最大单片，按 `--shard i/2` 拆两片（覆盖不变：475 + 481 = 956）。
+单片墙钟 252 s → 155/165 s；没有精确对半是因为两片在同一次 run 的并发窗口里互相争核，
+不是分片不均（按 `test/suite/costs.baseline` 权重两片是 654 s vs 652 s）。
 
 每个 check 的脚本墙钟在构建日志里打一行 `=== check-timing name=<name> ms=<n>`（`mkCheck`
 在调脚本前后取时间），suite 另有 `=== suite-timing`；`_check.yml` 的「门禁耗时读数」步把
