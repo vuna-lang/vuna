@@ -46,14 +46,14 @@ let v_contextSources = (fun (dtb_u_u58 : string) (dtb_u_u61 : Frontend_dPackages
 let v_contextSources_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) _u_ueffTok -> (let dtb_u_u70 = (((Base_dWalk.v_concatMapEff_u_udirect (v_rootSources nFs)) (v_ownRootsOf ctx)) _u_ueffTok) in (let dtb_u_u78 = (((v_entrySource_u_udirect nFs) entry) _u_ueffTok) in (let dtb_u_u80 = ((B_dData_dList.v_append dtb_u_u70) (B_dData_dList.C_List__x58__x58_ (dtb_u_u78, B_dData_dList.C_List_Nil))) in dtb_u_u80))))
 
 # 87 "Vuna/Compiler/Driver/Compile/Meta.vuna"
-let v_dependencyHashes = (fun (dtb_u_u82 : string) (dtb_u_u85 : Frontend_dPackages_dPkg.t_PackageContext) -> (match (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u85) with
+let v_dependencyHashes = (fun (dtb_u_u82 : string) (dtb_u_u85 : Frontend_dPackages_dPkg.t_PackageContext) -> (match (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u85) with
   | B_dData_dList.C_List_Nil -> (let dtb_u_u87 = B_dData_dList.C_List_Nil in (Obj.repr ((fun (dtb_u_u88 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u87))))
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u89, dtb_u_u90) -> (Obj.repr ((fun (dtb_u_u95 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u110 = (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u98 : Frontend_dPackages_dPkg.t_Root) -> (Obj.repr ((fun (dtb_u_u103 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u106 = (((v_rootHash_u_udirect dtb_u_u82) dtb_u_u98) dtb_u_u103) in (let dtb_u_u108 = { B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dPackages_dPkg.v_rootName dtb_u_u98); B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u106 } in dtb_u_u108))))))) dtb_u_u90) dtb_u_u95) in (let dtb_u_u112 = ((B_dData_dSort.v_sortBy (fun (dtb_u_u114 : (string, int) B_dData_dTuple.t_Tuple2) (dtb_u_u115 : (string, int) B_dData_dTuple.t_Tuple2) -> (((B_dClass_dOrd.v__x60__x61_ B_dData_dString.v_Ord_u771918f7a616b309_uString) (B_dData_dTuple_dOps.v_firstOf (Obj.magic dtb_u_u114))) (B_dData_dTuple_dOps.v_firstOf (Obj.magic dtb_u_u115))))) dtb_u_u110) in dtb_u_u112)))))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 87 "Vuna/Compiler/Driver/Compile/Meta.vuna"
-let v_dependencyHashes_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) _u_ueffTok -> (match (Frontend_dPackages_dPkg.v_contextRoots ctx) with
+let v_dependencyHashes_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) _u_ueffTok -> (match (Frontend_dPackages_dPkg.v_contextAllRoots ctx) with
   | B_dData_dList.C_List_Nil -> (let dtb_u_u87 = B_dData_dList.C_List_Nil in dtb_u_u87)
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u89, dtb_u_u90) -> (let dtb_u_u110 = (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u98 : Frontend_dPackages_dPkg.t_Root) -> (Obj.repr ((fun (dtb_u_u103 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u106 = (((v_rootHash_u_udirect nFs) dtb_u_u98) dtb_u_u103) in (let dtb_u_u108 = { B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dPackages_dPkg.v_rootName dtb_u_u98); B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u106 } in dtb_u_u108))))))) dtb_u_u90) _u_ueffTok) in (let dtb_u_u112 = ((B_dData_dSort.v_sortBy (fun (dtb_u_u114 : (string, int) B_dData_dTuple.t_Tuple2) (dtb_u_u115 : (string, int) B_dData_dTuple.t_Tuple2) -> (((B_dClass_dOrd.v__x60__x61_ B_dData_dString.v_Ord_u771918f7a616b309_uString) (B_dData_dTuple_dOps.v_firstOf (Obj.magic dtb_u_u114))) (B_dData_dTuple_dOps.v_firstOf (Obj.magic dtb_u_u115))))) dtb_u_u110) in dtb_u_u112))
   | _ -> failwith "DT: impossible branch"
@@ -75,14 +75,14 @@ let v_depRootIdentityEff = (fun (dtb_u_u144 : string) (dtb_u_u145 : string) (dtb
 let v_depRootIdentityEff_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (root : Frontend_dPackages_dPkg.t_Root) _u_ueffTok -> (let dtb_u_u159 = (((v_rootHash_u_udirect nFs) root) _u_ueffTok) in (let dtb_u_u160 = (if ((dtp_log_on 3) "Vuna.Compiler.Driver.Compile.Meta") then (((dtp_log_emit 3) "Vuna.Compiler.Driver.Compile.Meta") (String.concat "" ["dep-identity="; (Frontend_dPackages_dPkg.v_rootName root); " verdict=manifest src="; (string_of_int dtb_u_u159)])) else 0) in ((Obj.magic (((v_manifestIdentityOf nFs) root) dtb_u_u159)) _u_ueffTok))))
 
 # 151 "Vuna/Compiler/Driver/Compile/Meta.vuna"
-let v_depIdentitiesEff = (fun (dtb_u_u161 : string) (dtb_u_u162 : string) (dtb_u_u163 : string) (dtb_u_u168 : Frontend_dPackages_dPkg.t_PackageContext) -> (match (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u168) with
+let v_depIdentitiesEff = (fun (dtb_u_u161 : string) (dtb_u_u162 : string) (dtb_u_u163 : string) (dtb_u_u168 : Frontend_dPackages_dPkg.t_PackageContext) -> (match (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u168) with
   | B_dData_dList.C_List_Nil -> (let dtb_u_u170 = B_dData_dList.C_List_Nil in (Obj.repr ((fun (dtb_u_u171 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u170))))
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u172, dtb_u_u173) -> ((Base_dWalk.v_mapEff (((v_depRootIdentityEff dtb_u_u161) dtb_u_u162) dtb_u_u163)) dtb_u_u173)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 151 "Vuna/Compiler/Driver/Compile/Meta.vuna"
-let v_depIdentitiesEff_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) _u_ueffTok -> (match (Frontend_dPackages_dPkg.v_contextRoots ctx) with
+let v_depIdentitiesEff_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) _u_ueffTok -> (match (Frontend_dPackages_dPkg.v_contextAllRoots ctx) with
   | B_dData_dList.C_List_Nil -> (let dtb_u_u170 = B_dData_dList.C_List_Nil in dtb_u_u170)
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u172, dtb_u_u173) -> ((Obj.magic ((Base_dWalk.v_mapEff (((v_depRootIdentityEff nFs) nEnv) nProcess)) dtb_u_u173)) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
