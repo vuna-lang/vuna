@@ -1,0 +1,15 @@
+# vuna-json：JSON 值模型、Content-Length 帧、JSON-RPC 信封与连接循环。
+[package]
+name = "vuna-json"
+
+[dependencies]
+vuna-base = "../base"
+vuna-compiler-base = "../compiler-base"
+
+[export]
+modules = [
+  "Vuna.Json",
+  "Vuna.Json.Frame",
+  "Vuna.Json.Rpc",
+  "Vuna.Json.Server",
+]
