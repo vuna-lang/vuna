@@ -86,6 +86,8 @@ perf = [
 [plan.areas.compiler-core]
 default = [
   "check:vuna-iface-selftest",
+  "check:vuna-single-pass",
+  "check:vuna-diag",
   "check:vuna-compiler-growth",
   "check:vuna-compiler-growth-ctor",
   "check:vuna-compiler-growth-incremental",
@@ -166,6 +168,7 @@ perf = ["check:vuna-effect-machine-growth"]
 
 [plan.areas.toolchain]
 default = [
+  "check:vuna-single-pass",
   "check:vuna-tests-toolchain",
   "check:vuna-tests-smoke-toolchain",
 ]
@@ -187,6 +190,7 @@ perf = ["check:vscode-ext"]
 default = [
   "check:vuna-nix-fmt",
   "check:vuna-checks-inventory",
+  "check:vuna-diag",
 ]
 perf = [
   "check:vuna-nix-fmt",
