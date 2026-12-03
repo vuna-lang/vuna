@@ -3,9 +3,9 @@
 #
 # 用法：sh test/corpus/plugin-kill/smoke.sh <path-to-vuna>
 #
-# 做法：起一个长驻插件命令（`vuna-dev obs serve --cdp unix:PATH`，不带 trace 也保持监听），
-# 在路由层的后代里找到真正在跑的 `vuna-dev`，`kill -TERM` 路由层，断言插件在宽限窗口内
-# 退出（僵尸态也算退出：容器里的 init 未必回收）。
+# 做法：起一个长驻插件命令（路由层 `vuna obs serve` 转发到 `vuna-dev obs serve --cdp unix:PATH`，
+# 不带 trace 也保持监听），在路由层的后代里找到真正在跑的 `vuna-dev`，`kill -TERM` 路由层，
+# 断言插件在宽限窗口内退出（僵尸态也算退出：容器里的 init 未必回收）。
 #
 # 插件子进程留在前台进程组（交互插件读终端才不会被 SIGTTIN 停住），因此这里不用
 # `timeout` / `setsid` 这类进程组包装——它们会掩盖「信号没有转发到插件」这种回归。
@@ -82,7 +82,7 @@ find_plugin() {
   return 1
 }
 
-"$VUNA_DEV" obs serve --cdp "unix:$sock" >"$tmp/router.log" 2>"$tmp/router.err" &
+VUNA_EXEC_PATH="$(dirname "$VUNA_DEV")${VUNA_EXEC_PATH:+:$VUNA_EXEC_PATH}" "$VUNA" obs serve --cdp "unix:$sock" >"$tmp/router.log" 2>"$tmp/router.err" &
 router=$!
 
 i=0
