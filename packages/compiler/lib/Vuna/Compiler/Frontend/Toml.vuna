@@ -93,10 +93,6 @@ countLines (c :: rest) = if c == 10 then 1 + countLines rest else countLines res
 pathFuel : List String -> Int
 pathFuel path = 2 * lenInt path + 4
 
--- 展平 / 树视图的 fuel：每个条目至少占 1 个字符，因此按字符数给界足够。
-flattenFuel : TomlCursor -> Int
-flattenFuel cs = cursorFuel cs + lineFuel cs
-
 advanceCursor : TomlCursor -> TomlCursor
 advanceCursor (TomlCursor [] line col) = TomlCursor [] line col
 advanceCursor (TomlCursor (c :: rest) line col) =
@@ -319,59 +315,54 @@ insertValue fuel path line pathSegs section value fields =
               NodeLeaf _ leafLine => failAt path leafLine "key \"${name}\" is not a table"
 
 -- ---------------------------------------------------------------- 展平
--- 展平与树视图都对节点结构做带 fuel 的递归（SCT 要求显式下降；fuel 由调用方按
--- 输入规模给出，展平深度不超过条目数 + 路径长度）。
-flattenFields : Int -> List String -> List (String, TomlNode) -> List TomlEntry
-flattenFields fuel path [] = []
-flattenFields fuel path (p :: rest) =
-  append
-    (flattenNode (fuel - 1) (appendPath path [firstOf p]) (secondOf p))
-    (flattenFields (fuel - 1) path rest)
+-- 展平与树视图对节点结构做递归：每步都下降到一个真子项（字段表的尾巴、节点的
+-- 字段表 / 元素表、`splitLast` 之后的路径），终止性由结构下降给出。
+flattenFields : List String -> List (String, TomlNode) -> List TomlEntry
+flattenFields path [] = []
+flattenFields path (p :: rest) =
+  append (flattenNode (appendPath path [firstOf p]) (secondOf p)) (flattenFields path rest)
 
-flattenNode : Int -> List String -> TomlNode -> List TomlEntry
-flattenNode fuel path (NodeLeaf value line) = flattenLeaf (fuel - 1) path value line
-flattenNode fuel path (NodeTable fields _ _) = flattenFields (fuel - 1) path fields
-flattenNode fuel path (NodeTableArray elems _) = flattenElems (fuel - 1) 0 path elems
+flattenNode : List String -> TomlNode -> List TomlEntry
+flattenNode path (NodeLeaf value line) = flattenLeaf path value line
+flattenNode path (NodeTable fields _ _) = flattenFields path fields
+flattenNode path (NodeTableArray elems _) = flattenElems 0 path elems
 
-flattenElems : Int -> Int -> List String -> List (List (String, TomlNode)) -> List TomlEntry
-flattenElems fuel i path [] = []
-flattenElems fuel i path (fields :: rest) =
-  append
-    (flattenFields (fuel - 1) (appendPath path [strFromInt i]) fields)
-    (flattenElems (fuel - 1) (i + 1) path rest)
+flattenElems : Int -> List String -> List (List (String, TomlNode)) -> List TomlEntry
+flattenElems i path [] = []
+flattenElems i path (fields :: rest) =
+  append (flattenFields (appendPath path [strFromInt i]) fields) (flattenElems (i + 1) path rest)
 
 -- 内联表在扁平视图里展平进 section 路径（与子表写法等价）。
-flattenLeaf : Int -> List String -> TomlValue -> Int -> List TomlEntry
-flattenLeaf fuel path (TTable fields) line = flattenLeafFields (fuel - 1) path fields line
-flattenLeaf fuel path value line =
+flattenLeaf : List String -> TomlValue -> Int -> List TomlEntry
+flattenLeaf path (TTable fields) line = flattenLeafFields path fields line
+flattenLeaf path value line =
   case splitLast path of
     Nothing => []
     Just (section, key) => [TomlEntry section key value line]
 
-flattenLeafFields : Int -> List String -> List (String, TomlValue) -> Int -> List TomlEntry
-flattenLeafFields fuel path [] line = []
-flattenLeafFields fuel path (p :: rest) line =
+flattenLeafFields : List String -> List (String, TomlValue) -> Int -> List TomlEntry
+flattenLeafFields path [] line = []
+flattenLeafFields path (p :: rest) line =
   append
-    (flattenLeaf (fuel - 1) (appendPath path [firstOf p]) (secondOf p) line)
-    (flattenLeafFields (fuel - 1) path rest line)
+    (flattenLeaf (appendPath path [firstOf p]) (secondOf p) line)
+    (flattenLeafFields path rest line)
 
 -- 树视图：去掉行号。
-nodeValue : Int -> TomlNode -> TomlValue
-nodeValue fuel (NodeLeaf value line) = value
-nodeValue fuel (NodeTable fields _ _) = TTable (fieldValues (fuel - 1) fields)
-nodeValue fuel (NodeTableArray elems _) = TTableArray (tableFields (fuel - 1) elems)
+nodeValue : TomlNode -> TomlValue
+nodeValue (NodeLeaf value line) = value
+nodeValue (NodeTable fields _ _) = TTable (fieldValues fields)
+nodeValue (NodeTableArray elems _) = TTableArray (tableFields elems)
 
-fieldValues : Int -> List (String, TomlNode) -> List (String, TomlValue)
-fieldValues fuel [] = []
-fieldValues fuel (p :: rest) =
-  (firstOf p, nodeValue (fuel - 1) (secondOf p)) :: fieldValues (fuel - 1) rest
+fieldValues : List (String, TomlNode) -> List (String, TomlValue)
+fieldValues [] = []
+fieldValues (p :: rest) = (firstOf p, nodeValue (secondOf p)) :: fieldValues rest
 
-tableFields : Int -> List (List (String, TomlNode)) -> List (List (String, TomlValue))
-tableFields fuel [] = []
-tableFields fuel (fields :: rest) = fieldValues (fuel - 1) fields :: tableFields (fuel - 1) rest
+tableFields : List (List (String, TomlNode)) -> List (List (String, TomlValue))
+tableFields [] = []
+tableFields (fields :: rest) = fieldValues fields :: tableFields rest
 
-rootValue : Int -> List (String, TomlNode) -> TomlDoc
-rootValue fuel fields = fieldValues fuel fields
+rootValue : List (String, TomlNode) -> TomlDoc
+rootValue fields = fieldValues fields
 
 -- ---------------------------------------------------------------- 字符扫描
 -- 跳过空格/制表符。
@@ -746,7 +737,7 @@ parseInlineFields fuel path cs fields =
           [] => failAt path line "unterminated inline table"
           c :: _rest =>
             if c == 125 then
-              OkC (TTable (rootValue fuel fields), advanceCursor (TomlCursor chars line col))
+              OkC (TTable (rootValue fields), advanceCursor (TomlCursor chars line col))
             else
               case parseKeyPath path (TomlCursor chars line col) of
                 ErrC e => ErrC e
@@ -768,7 +759,7 @@ parseInlineFields fuel path cs fields =
                                         case chars3 of
                                           [] => failAt path line3 "unterminated inline table"
                                           44 :: rest3 => parseInlineFields (fuel - 1) path (TomlCursor rest3 line3 (col3 + 1)) fields2
-                                          125 :: rest3 => OkC (TTable (rootValue fuel fields2), advanceCursor (TomlCursor chars3 line3 col3))
+                                          125 :: rest3 => OkC (TTable (rootValue fields2), advanceCursor (TomlCursor chars3 line3 col3))
                                           _ :: rest3 => failAt path line3 "expected ',' or '}' in inline table"
                           else
                             failAt path line2 "expected '=' in inline table"
@@ -991,7 +982,7 @@ parseTomlAt path source =
     cs = TomlCursor (stripCR (strUnpack source)) 1 1
   in case parseTomlLoop (lineFuel cs) path cs [] [] of
     ErrC e => ErrC e
-    OkC fields => OkC (flattenFields (flattenFuel cs) [] fields)
+    OkC fields => OkC (flattenFields [] fields)
 
 -- | 树视图（无行号）：顶层字段表。
 export parseTomlDoc : String -> String -> Check TomlDoc
@@ -1000,7 +991,7 @@ parseTomlDoc path source =
     cs = TomlCursor (stripCR (strUnpack source)) 1 1
   in case parseTomlLoop (lineFuel cs) path cs [] [] of
     ErrC e => ErrC e
-    OkC fields => OkC (rootValue (flattenFuel cs) fields)
+    OkC fields => OkC (rootValue fields)
 
 -- | 数组值 → 字符串列表（元素全为 `TStr` 时成功，否则 `Nothing`）。
 export arrayStrings : List TomlValue -> Maybe (List String)
