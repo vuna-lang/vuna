@@ -1,0 +1,26 @@
+# vuna-repl：`repl` 命令插件（二进制 `vuna-repl`）。
+[package]
+name = "vuna-repl"
+
+[dependencies]
+vuna-base = "../base"
+vuna-compiler-base = "../compiler-base"
+vuna-compiler = "../compiler"
+vuna-plugin-kit = "../plugin-kit"
+vuna-toolkit = "../toolkit"
+vuna-json = "../json"
+vuna-toolchain = "../toolchain"
+vuna-obs = "../obs"
+
+[export]
+modules = [
+  "Vuna.Repl",
+  "Vuna.Repl.Client",
+  "Vuna.Repl.Complete",
+  "Vuna.Repl.Edit",
+  "Vuna.Repl.History",
+  "Vuna.Repl.Paste",
+  "Vuna.Repl.Paste.Decode",
+  "Vuna.Repl.Server",
+  "Vuna.Repl.Term",
+]

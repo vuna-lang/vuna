@@ -3017,6 +3017,12 @@ watchSnapshot suite =
     suiteFiles <- collectSourceFiles suite.suiteRoot
     cliFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/cli/lib"
     toolchainFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/toolchain/lib"
+    fmtFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/fmt/lib"
+    lintFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/lint/lib"
+    lspFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/lsp/lib"
+    replFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/repl/lib"
+    toolkitFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/toolkit/lib"
+    jsonFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/json/lib"
     pluginKitFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/plugin-kit/lib"
     compilerFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/compiler/lib"
     baseFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/base/lib"
@@ -3024,7 +3030,12 @@ watchSnapshot suite =
       filterEff pathExistsFile ["${suite.suiteRoot}/suite.toml", "${suite.suiteRepoRoot}/vuna.toml"]
     maxMtime
       0
-      (append corpusFiles (append suiteFiles (append cliFiles (append toolchainFiles (append pluginKitFiles (append compilerFiles (append baseFiles extra)))))))
+      (concatAll [corpusFiles, suiteFiles, cliFiles, toolchainFiles, fmtFiles, lintFiles, lspFiles, replFiles, toolkitFiles, jsonFiles, pluginKitFiles, compilerFiles, baseFiles, extra])
+
+-- | 内部：按顺序拼接一组列表（`--watch` 快照用）。
+concatAll : List (List String) -> List String
+concatAll [] = []
+concatAll (xs :: rest) = append xs (concatAll rest)
 
 -- | 内部：`--watch` 的轮询体：每 500ms 取一次快照，变化就重跑整个 suite。
 watchLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Int -> MutRef Session -> SuiteOpts -> Suite -> Int -> Int -> Eff r Int
