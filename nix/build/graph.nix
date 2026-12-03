@@ -101,7 +101,9 @@ let
   depsOf =
     dir:
     let
-      deps = manifests.${dir}.dependencies or { };
+      libDeps = manifests.${dir}.dependencies or { };
+      appDeps = manifests.${dir}."app-dependencies" or { };
+      deps = libDeps // appDeps;
     in
     map (
       alias:

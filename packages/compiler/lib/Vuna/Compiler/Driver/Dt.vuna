@@ -1303,7 +1303,7 @@ unitOwnersOfModules modules ifaces = map (ownersOfModule ifaces) modules
 splitGenerate : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List UnitOwners -> List Decl -> DtProgram -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile))
 splitGenerate ctx moduleParts entryDecls prog printResult extraDefLocs =
   let
-    roots = map rootDir (contextRoots ctx)
+    roots = map rootDir (contextAllRoots ctx)
     cdir = contextDir ctx
     _ = log! "info" "cg-generate-start"
   in generateDtSplitProgram moduleParts entryDecls prog printResult roots cdir extraDefLocs

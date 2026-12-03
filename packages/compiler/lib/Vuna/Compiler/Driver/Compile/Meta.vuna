@@ -85,7 +85,7 @@ contextSources ctx entry =
 -- 依赖闭包（跳过第一个根：它是本包自己的 lib；base-only 由 build 不会走到）。
 dependencyHashes : Member nFs FsOp r => PackageContext -> Eff r (List (String, Int))
 dependencyHashes ctx =
-  case contextRoots ctx of
+  case contextAllRoots ctx of
     [] => pure []
     _ :: deps =>
       do
@@ -149,7 +149,7 @@ depRootIdentityEff root =
 
 export depIdentitiesEff : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (List (String, String))
 depIdentitiesEff ctx =
-  case contextRoots ctx of
+  case contextAllRoots ctx of
     [] => pure []
     _ :: deps => mapEff depRootIdentityEff deps
 
