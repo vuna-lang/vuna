@@ -2032,7 +2032,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_unitOwnersOfCached:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_map
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_firstOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf_1]
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-24]
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedGlobals

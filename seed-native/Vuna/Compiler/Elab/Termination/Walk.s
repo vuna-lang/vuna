@@ -174,10 +174,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_walkAccOfPos:
   mov qword ptr [rdx], 0
   mov qword ptr [rbp-56], rdx
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-72], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -5980,7 +5980,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_aliasNameOf:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_lookupAlias
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_lookupAlias:
   push rbp
@@ -6820,11 +6820,11 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlBindsF:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlBindsF
   mov qword ptr [rbp-280], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-288], rax
   mov rdi, [rbp-280]
   mov qword ptr [rbp-280], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-296], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -6887,7 +6887,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlBindsF:
   mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-384], rax
   mov rdi, [rbp-376]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-392], rax
   call rt_alloc32
   mov qword ptr [rbp-400], rax
@@ -6906,7 +6906,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlBindsF:
   mov qword ptr [rbp-408], rax
   mov rdi, [rbp-376]
   mov qword ptr [rbp-376], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-416], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -6977,7 +6977,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlBindsF:
   mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-512], rax
   mov rdi, [rbp-504]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-520], rax
   call rt_alloc32
   mov qword ptr [rbp-528], rax
@@ -6996,7 +6996,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlBindsF:
   mov qword ptr [rbp-536], rax
   mov rdi, [rbp-504]
   mov qword ptr [rbp-504], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-544], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -7878,7 +7878,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlStmtsF:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlBindsF
   mov qword ptr [rbp-432], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-440], rax
   mov rax, [rbp-392]
   mov qword ptr [rbp-392], 0
@@ -7908,7 +7908,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlStmtsF:
   mov qword ptr [rbp-480], rax
   mov rdi, [rbp-432]
   mov qword ptr [rbp-432], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-488], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -8090,7 +8090,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlGoF:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-192], rax
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_firstOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf_1]
   mov qword ptr [rbp-200], rax
   mov rax, [rbp-152]
   mov qword ptr [rbp-152], 0
@@ -8401,7 +8401,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlGoF:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlBindsF
   mov qword ptr [rbp-672], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-680], rax
   mov rax, rbx
   sub rax, 1
@@ -8411,7 +8411,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_inlGoF:
   mov qword ptr [rbp-696], rax
   mov rdi, [rbp-672]
   mov qword ptr [rbp-672], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-704], rax
   mov rax, [rbp-616]
   mov qword ptr [rbp-616], 0
@@ -9060,7 +9060,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_strClause:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_strCfg
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-80], rax
   mov rdi, 32
   mov rsi, rax
@@ -9069,7 +9069,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_strClause:
   mov rax, [rbp-72]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-104], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_strSizeEntries
@@ -9146,7 +9146,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_siteCollectClauses:
   mov rax, [rbp-16]
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-88]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-104]
   mov rsi, rax
@@ -9166,7 +9166,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_siteCollectClauses:
   mov rax, [rbp-128]
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-88]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-152], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_strSizeEntries
@@ -9460,7 +9460,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_posScanClauses:
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_strSizeEntries
@@ -9479,7 +9479,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_posScanClauses:
   mov qword ptr [rdx], 0
   mov qword ptr [rbp-152], rdx
   mov rdi, [rbp-80]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -9628,13 +9628,13 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_posScanNames:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Walk_x46_posScanNamesGo
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_posNormalize
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_posNormalize

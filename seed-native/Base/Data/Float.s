@@ -932,12 +932,12 @@ vuna_Base_x46_Data_x46_Float_x46_floatRender:
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   movsd qword ptr [rbp-16], xmm8
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   movsd xmm8, qword ptr [rbp-16]
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   movsd qword ptr [rbp-16], xmm8
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   movsd xmm8, qword ptr [rbp-16]
   mov qword ptr [rbp-144], rax
   movsd qword ptr [rbp-16], xmm8

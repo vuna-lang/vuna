@@ -871,7 +871,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_localName:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_valueName
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_valueName:
   push rbp
@@ -2134,7 +2134,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualFamOf:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   push rbx
@@ -2506,7 +2506,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldsOf:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-112]
   mov qword ptr [rbp-112], 0

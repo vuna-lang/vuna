@@ -491,7 +491,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Sig_x46_methodMaxAppArity_lam51:
   mov rax, rsi
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-32]
   mov rsi, rax

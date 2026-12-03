@@ -1362,7 +1362,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_Support_x46_rekeyInfixGo:
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-80], rax
@@ -1376,7 +1376,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_Support_x46_rekeyInfixGo:
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-96], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0

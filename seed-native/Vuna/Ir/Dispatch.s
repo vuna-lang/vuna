@@ -315,11 +315,11 @@ vuna_Vuna_x46_Ir_x46_Dispatch_x46_flattenSpine:
   call vuna_Vuna_x46_Ir_x46_Dispatch_x46_flattenSpine
   mov qword ptr [rbp-64], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov qword ptr [rbp-64], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -1337,7 +1337,7 @@ vuna_Vuna_x46_Ir_x46_Dispatch_x46_dispatch:
   sub rax, 1
   mov qword ptr [rbp-456], rax
   mov rdi, [rbp-448]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-464], rax
   mov rdi, [rbp-456]
   mov rsi, rax
@@ -1349,7 +1349,7 @@ vuna_Vuna_x46_Ir_x46_Dispatch_x46_dispatch:
   mov qword ptr [rbp-480], rax
   mov rdi, [rbp-448]
   mov qword ptr [rbp-448], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-488], rax
   mov rdi, [rbp-480]
   mov rsi, rax
@@ -2264,14 +2264,14 @@ vuna_Vuna_x46_Ir_x46_Dispatch_x46_dispatchFields:
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-72], rax
   mov rax, rbx
   sub rax, 1
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
   mov rsi, rax

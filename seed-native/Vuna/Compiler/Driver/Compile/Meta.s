@@ -144,12 +144,12 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_rootSources_lam3:
   mov rax, rsi
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-48]
@@ -1644,12 +1644,12 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_dependencyHashes_lam7
   mov rax, rsi
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-48]
@@ -2743,7 +2743,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_pairText:
   .p2align 4
   .L115:
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-24], rax
   lea rax, [rip + .Llit_10]
   mov rsi, rax
@@ -2751,7 +2751,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_pairText:
   call rt_str_concat
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov rsi, rax
   mov rdi, [rbp-24]
   call rt_str_concat
@@ -2991,7 +2991,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_buildIdForEff_lam120:
   mov qword ptr [rbp-48], rsi
   mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_compilerClosureModule]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_firstOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf_1]
   mov qword ptr [rbp-64], rax
   mov rax, rsi
   mov qword ptr [rbp-72], rax

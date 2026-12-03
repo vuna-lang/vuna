@@ -2381,11 +2381,11 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Erased_x46_eraseArgs_lam96:
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2448,7 +2448,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Erased_x46_eraseArgs_lam98:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-48], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2579,7 +2579,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Erased_x46_eraseArgs:
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-72], rax
   mov rdi, rax
   mov qword ptr [rbp-72], 0
@@ -2620,7 +2620,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Erased_x46_eraseArgs:
   mov rax, [rbp-24]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-120], rax
   mov rdi, rbx
   mov rsi, [rbp-112]
@@ -3439,7 +3439,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Erased_x46_validateErasedArgs:
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Core_x46_Term_x46_rigIsErased
@@ -3456,7 +3456,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Erased_x46_validateErasedArgs:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0

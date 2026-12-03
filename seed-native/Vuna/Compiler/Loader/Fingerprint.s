@@ -48,7 +48,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_sourceFrag:
   mov qword ptr [rbp-16], rdi
   .L0:
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-24], rax
   lea rax, [rip + .Llit_2]
   mov rsi, rax
@@ -56,7 +56,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_sourceFrag:
   call rt_str_concat
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   call rt_str_from_int
@@ -84,12 +84,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerIdOf_lam2:
   mov rax, rsi
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-48]

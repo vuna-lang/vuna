@@ -202,7 +202,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_tagOf:
   mov qword ptr [rbp-24], rsi
   .L18:
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_unwrapNamedTerm
@@ -308,7 +308,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_collectBuiltinRowTags:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-104]
   mov qword ptr [rbp-104], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-128], rax
   mov rdi, rax
   mov qword ptr [rbp-128], 0
@@ -1007,7 +1007,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_lowerEntryOf:
   mov rax, [rdx+8]
   mov qword ptr [rbp-120], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-88]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtDefType

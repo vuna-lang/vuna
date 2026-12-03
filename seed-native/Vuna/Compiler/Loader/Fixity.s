@@ -1750,11 +1750,11 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_climb:
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-192]
   mov qword ptr [rbp-192], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   cmp rax, 2
   jne .L94
   mov rax, [rbp-200]
@@ -1930,7 +1930,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF_lam115:
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_chainBacktick
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -1962,7 +1962,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF_lam115:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rbp-128], rax

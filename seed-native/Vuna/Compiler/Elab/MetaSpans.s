@@ -162,10 +162,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_MetaSpans_x46_newMetaAt:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_newMeta
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_ecNext
@@ -210,7 +210,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_MetaSpans_x46_newHoleMeta:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_newMeta
   mov qword ptr [rbp-64], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-80], rax
@@ -252,7 +252,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_MetaSpans_x46_newHoleMeta:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_ecAddGoal
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-144]
   mov rsi, [rbp-56]

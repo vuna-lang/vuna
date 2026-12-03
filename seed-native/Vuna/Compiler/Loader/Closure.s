@@ -729,11 +729,11 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_topoVisit:
   add rsp, 16
   mov qword ptr [rbp-288], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-296], rax
   mov rdi, [rbp-288]
   mov qword ptr [rbp-288], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-304], rax
   mov rax, [rbp-184]
   mov qword ptr [rbp-184], 0
@@ -908,10 +908,10 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_topoVisitAll:
   mov rax, [rbp-144]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-208]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-208]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-64], rax
   jmp .L44
   .L49:
@@ -981,5 +981,42 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_topoOrderBy:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_cmName
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_cmName:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 96
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  .L52:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-24], rax
+  mov rdx, rax
+  mov rax, [rdx]
+  mov rdx, [rbp-24]
+  mov rax, [rdx+8]
+  mov rdx, [rbp-24]
+  mov rax, [rdx+16]
+  mov rdx, [rbp-24]
+  mov rax, [rdx+24]
+  mov qword ptr [rbp-56], rax
+  mov rdx, [rbp-24]
+  mov rax, [rdx+32]
+  mov rdx, [rbp-24]
+  mov rax, [rdx+40]
+  mov rdx, [rbp-24]
+  mov rax, [rdx+48]
+  mov rdx, [rbp-24]
+  mov rax, [rdx+56]
+  mov rdx, [rbp-24]
+  mov rax, [rdx+64]
+  mov rax, [rbp-56]
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_cmName
+vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_cmName:
+  mov rdi, rsi
+  jmp vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_cmName
 .section .note.GNU-stack,"",@progbits
