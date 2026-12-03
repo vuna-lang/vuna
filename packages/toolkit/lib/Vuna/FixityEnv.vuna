@@ -6,8 +6,9 @@
 -- unknown fixity 或打出错误括号。
 --
 -- 缓存键都是文件所在目录（见 `dirKey`）：目录映射到该目录最近 manifest 的
--- `PackageContext`（避免逐文件重读/解析 `vuna.toml`），包目录（`contextDir`）映射到已加载
--- 模块图（同包多文件只加载一次）。**模块图缓存只是已加载模块的复用池**：可见表始终按
+-- `PackageContext`（避免逐文件重读/解析 `vuna.toml`），上下文身份（`contextKey`：包目录 +
+-- roots）映射到已加载模块图（同包同根集的多文件只加载一次；普通上下文与测试上下文不混）。
+-- **模块图缓存只是已加载模块的复用池**：可见表始终按
 -- 当前文件自己的 import 闭包重算（`Flatten.fixitiesVisibleFrom`），别的文件加载过的模块
 -- 不会因此进入本文件的表——同一文件单独处理与和别的文件一起处理结果一致。
 --
@@ -33,7 +34,7 @@ import Base.Effect.Fs as EffFs
 export record FixityEnv where
   -- | 文件所在目录 -> 该目录最近 manifest 的包上下文。
   fixityEnvCtxCache : List (String, PackageContext)
-  -- | 包目录（`contextDir`）-> 已加载模块的复用池。它是**模块图缓存**，不是可见表：
+  -- | 上下文身份（`contextKey`）-> 已加载模块的复用池。它是**模块图缓存**，不是可见表：
   -- 每个文件仍按自己的 import 闭包从池里取子集。
   fixityEnvModCache : List (String, List Module)
 
@@ -92,7 +93,7 @@ fixitiesForParsed (FixityEnv ctxCache modCache) path sf =
       OkC ctx =>
         let
           ctxCache2 = cachePut dir ctx ctxCache
-          modKey = contextDir ctx
+          modKey = contextKey ctx
           mods =
             case cacheLookup modKey modCache of
               Just ms => ms
@@ -110,7 +111,7 @@ fixitiesForParsed (FixityEnv ctxCache modCache) path sf =
 export fixitiesForCtx : Member nFs FsOp r => FixityEnv -> PackageContext -> String -> SourceFile -> Eff r (FixityEnv, Check (List FixityDecl))
 fixitiesForCtx (FixityEnv ctxCache modCache) ctx path sf =
   let
-    modKey = contextDir ctx
+    modKey = contextKey ctx
     -- 目录 → 上下文也回写：`fixityEnvModulesOf` 按文件目录找回这次用的上下文，
     -- 才能拿到同一份模块图（`fixitiesForParsed` 走的是同一条回写）。
     ctxCache2 = cachePut (dirKey path) ctx ctxCache
@@ -128,7 +129,7 @@ fixitiesForCtx (FixityEnv ctxCache modCache) ctx path sf =
 
 -- | 某个文件对应包上下文里**已加载**的模块图（复用池，不是本文件的可见表）。
 --
--- 只读查询：键是「文件目录 → 包上下文 → `contextDir`」两级缓存，和 fixity 推进用的是同一
+-- 只读查询：键是「文件目录 → 包上下文 → `contextKey`」两级缓存，和 fixity 推进用的是同一
 -- 对键，所以 `fixitiesForCtx` 之后调用总能拿到本次加载的模块。缓存里没有时返回空表
 -- （调用方据此退化为「只认同文件声明」）。
 export fixityEnvModulesOf : String -> FixityEnv -> List Module
@@ -136,7 +137,7 @@ fixityEnvModulesOf path env =
   case cacheLookup (dirKey path) env.fixityEnvCtxCache of
     Nothing => []
     Just ctx =>
-      case cacheLookup (contextDir ctx) env.fixityEnvModCache of
+      case cacheLookup (contextKey ctx) env.fixityEnvModCache of
         Nothing => []
         Just ms => ms
 

@@ -77,8 +77,8 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    `Base.Effect.Tty`）；`checks.eff-boundary` 两项基线都为 0
    （`checks/data/eff-boundary.allowlist` 为空），无例外；tracing 走隐藏 runtime 原语。
 7. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除
-   codegen，`vuna check .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
-8. 编译器自检通过：`vuna check .` 必须能检查自身源码（`checks.vuna-typecheck`）。
+   codegen，`vuna check --lib --app .` 也是 DT 自检）；没有可切换的检查器，也没有第二套 codegen；
+8. 编译器自检通过：`vuna check --lib --app .` 必须能检查自身源码（`checks.vuna-typecheck`）。
 9. **包内层方向**：`packages/compiler/` 的层依赖由 `packages/compiler/vuna.toml` 的 `[layers]` 声明、由 loader
    在 import 时强制（越层报 `LD_LayerViolation`，语义见
    [packages.md](docs/reference/packages.md)「层约束」）；`checks.ir-boundary` 只保留
@@ -130,14 +130,14 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
   不允许只落一个后端再留 TODO（[verification.md](.agents/rules/verification.md)）。
 - **提交信息**用 `type(scope): 中文描述`（技能 `vuna-commits`）；一次提交只做一件事。
 - **提交前门禁**：`.githooks/pre-commit` 跑全仓库 `fmt --check`、`lint --max-warnings 0`、
-  `check .`；devShell / direnv 自动设置 `core.hooksPath`。不要用 `--no-verify` 掩盖失败；
+  `check --lib --app .`；devShell / direnv 自动设置 `core.hooksPath`。不要用 `--no-verify` 掩盖失败；
   `chore(seed):` 轮换等刚重建过整链的提交用 `VUNA_SKIP_HOOKS=1` 明示跳过。
 - 允许 `git add` / `git commit`；`git checkout` / `git reset` 会丢工作树改动，执行前先确认。
 
 ## 高频命令
 
 ```console
-nix run .#vuna -- check .                 # 包级类型检查（自检）；check <pkg> 只查该包闭包
+nix run .#vuna -- check --lib --app .                 # 包级类型检查（自检）；check <pkg> 只查该包闭包
 nix run .#vuna -- fmt <改动的文件/目录>     # 格式化；--check 只检查
 nix run .#vuna -- run <pkg> -- ARGS...    # 增量 build + 执行入口（透传参数/退出码）
 nix/tools/dev-loop.sh -p toolchain -- fmt --check . # 树内增量循环（改工具/插件；tooling.md §0）

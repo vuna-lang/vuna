@@ -134,7 +134,7 @@ nix run .#vuna -- lint --select <rule> --fix <probe.vuna>   # 再跑一次确认
 
 # 2) 门禁（改动面：工具链 + 夹具 + 文档）
 nix run .#vuna -- lint --max-warnings 0
-nix run .#vuna -- check .
+nix run .#vuna -- check --lib --app .
 nix run .#vuna -- fmt --check
 
 # 3) 语料（--only 按 owner/family；case id 形如 cli/lint/21_pair_sugar）
@@ -168,7 +168,7 @@ nix run .#vuna -- lint --no-config --fix --select <rule> examples
    括号），`Rule x (\n case … \n)` 手工改成 `let` 绑定或 tuple + 多行 case，字符串含 `--`/注释行手工；
 4. **残余人工审**：`grep -rn '\b<Rule>\b' packages/*/lib packages/*/app`，只允许
    import / 注释 / 字符串字面量 / 裸构造子（值传递、部分应用）；
-5. `nix run .#vuna -- check .` 验证语义（两种写法在 Loader 里落到同一 AST，但仍要跑）；
+5. `nix run .#vuna -- check --lib --app .` 验证语义（两种写法在 Loader 里落到同一 AST，但仍要跑）；
 6. 翻转 `lintRecommended`，把语料 fixture 改成新写法（fix 语料的 `.expected` 要同步），
    新增 `lint/ fix/` 的 2 个 case，更新文档配置样例。
 

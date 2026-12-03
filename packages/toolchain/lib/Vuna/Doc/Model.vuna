@@ -200,7 +200,7 @@ mkDocTarget p ctxR size =
     dir = parentOf p.docPendingPath
     key =
       case ctxR of
-        OkC ctx => "ctx:${contextDir ctx}"
+        OkC ctx => "ctx:${contextKey ctx}"
         ErrC _ => "dir:${dir}"
   in DocTarget
     p.docPendingScope

@@ -308,7 +308,7 @@ record LintTargetSpec where
 record LintTarget where
   lintTargetIndex : Int
   lintTargetPath : String
-  -- | 分组键：Ok 上下文用 `contextDir`，Err 用文件所在目录。
+  -- | 分组键：Ok 上下文用 `contextKey`（区分普通 / 测试上下文），Err 用文件所在目录。
   lintTargetGroup : String
   -- | 目录级预解析结果；在 fixity 阶段才收口，被 exclude / 解析失败的文件不碰它。
   lintTargetContext : Check PackageContext
@@ -395,7 +395,7 @@ mkTarget t dir ctxR size =
   let
     key =
       case ctxR of
-        OkC ctx => "ctx:${contextDir ctx}"
+        OkC ctx => "ctx:${contextKey ctx}"
         ErrC _ => "dir:${dir}"
   in LintTarget t.lintSpecIndex t.lintSpecPath key ctxR size t.lintSpecExplicit
 

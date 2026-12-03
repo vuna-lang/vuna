@@ -88,6 +88,28 @@ rootPackage root = rootName root
 export contextPackageOf : PackageContext -> Maybe Package
 contextPackageOf ctx = ctx.contextPackage
 
+-- | 上下文身份：包目录 + 各模块根。普通包上下文与测试上下文的 `contextDir` 相同，
+-- 但 roots 不同（测试上下文多一个 `<pkg>/test`）；缓存 / 分组键必须用本函数，不能只用
+-- `contextDir`。
+export contextKey : PackageContext -> String
+contextKey ctx = join "|" (contextDir ctx :: map rootDir (contextRoots ctx))
+
+-- | 路径是否位于 `<pkg>/test`（含目录自身）。只用于文件级工具选择测试上下文；
+-- 测试目录内自带 `vuna.toml` 的夹具包会先命中自己的 manifest，不会被外层包吞掉。
+export isTestPathOf : Package -> String -> Bool
+isTestPathOf pkg path =
+  let
+    testDir = "${packageDir pkg}/test"
+  in path == testDir || startsWith "${testDir}/" path
+
+-- | 路径落在测试目录下时改用测试上下文（test 模块根 + `[test-dependencies]`）；
+-- 其余路径保持普通包上下文。
+contextWithTestIfUnder : Member nFs FsOp r, Member nEnv EnvOp r => String -> PackageContext -> Eff r (Check PackageContext)
+contextWithTestIfUnder target ctx =
+  case contextPackageOf ctx of
+    Nothing => pure (OkC ctx)
+    Just pkg => if isTestPathOf pkg target then packageTestContext pkg else pure (OkC ctx)
+
 -- | 测试上下文：正常包上下文 + `<pkg>/test` 模块根（typed case 的 `Typed.X` 从这里来）。
 export packageTestContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)
 packageTestContext pkg =
@@ -862,17 +884,25 @@ contextAt start =
             OkC base => baseOnlyContext base
 
 -- 文件入口：相对路径先按 cwd 绝对化，再从文件所在目录向上找最近 vuna.toml。
+-- 路径位于 `<pkg>/test/` 下时改用测试上下文（`packageTestContext`）。
 export contextForFile : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check PackageContext)
 contextForFile path =
   do
     absolute <- absolutePath path
-    contextAt (manifestDir absolute)
+    ctxR <- contextAt (manifestDir absolute)
+    case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx => contextWithTestIfUnder absolute ctx
 
 -- 目录入口（REPL / 工具从 cwd 取上下文）：同样先绝对化再向上找 manifest。
+-- 目录位于 `<pkg>/test` 下时同样使用测试上下文。
 -- 「显式包目录」语义（check/compile/build 的目录参数）不用本函数，而是直接
 -- `loadPackage`：只认该目录自己的 vuna.toml，不向上搜索。
 export contextForDir : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check PackageContext)
 contextForDir dir =
   do
     absolute <- absolutePath dir
-    contextAt absolute
+    ctxR <- contextAt absolute
+    case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx => contextWithTestIfUnder absolute ctx
