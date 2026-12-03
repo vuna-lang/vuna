@@ -30,13 +30,7 @@ import Vuna.Compiler.Driver.Iface
 import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.InProc
-import Vuna.Dev.Test.Check as TCheck
 import Vuna.Dev.Test.Env
-import Vuna.Dev.Test.Error as TError
-import Vuna.Dev.Test.Golden as TGolden
-import Vuna.Dev.Test.Lint as TLint
-import Vuna.Dev.Test.Runtime as TRuntime
-import Vuna.Dev.Test.Seed as TSeed
 import Vuna.Dev.Test.Session
 import qualified Test.Bundle as TBundle
 import qualified Test.Case as TCase
@@ -112,7 +106,7 @@ record CaseResult where
   resMs : Int
   -- | 失败消息，每行一条（`名称: 细节`）。
   resMessages : List String
-  -- | 逐条断言（`nextAction` 映射成 `Test.Expect` 用）。
+  -- | 逐条断言（steps body 边界映射成 `Test.Expect` 用）。
   resAssertions : List Assertion
   -- | 实际运行次数（`--repeat`；缺省 1）。
   resRuns : Int
@@ -287,6 +281,18 @@ makeTempRoot tag =
 runMarkerFile : String
 runMarkerFile = "runner.pid"
 
+-- | 内部：解析开头的十进制数字；开头没有数字时给 `Nothing`。
+parseLeadingInt : String -> Maybe Int
+parseLeadingInt s = parseDigits (strUnpack s) 0 0
+
+-- | 内部：`parseLeadingInt` 的累加器版本（`acc` 累计值，`count` 已读位数）。
+parseDigits : List Int -> Int -> Int -> Maybe Int
+parseDigits [] acc count = if count == 0 then Nothing else Just acc
+parseDigits (c :: rest) acc count =
+  if c >= 48 && c <= 57 then
+    parseDigits rest (acc * 10 + (c - 48)) (count + 1)
+  else if count == 0 then Nothing else Just acc
+
 -- | 内部：本进程 pid（`/proc/self/stat` 首字段）；没有 `/proc` 时 `Nothing`。
 selfPid : Member nFs FsOp r => Eff r (Maybe Int)
 selfPid =
@@ -401,11 +407,6 @@ writeHelper tmp =
 -- ---------------------------------------------------------------
 -- 子进程
 -- ---------------------------------------------------------------
--- | 内部：`build.sh` 的 argv 前缀——单次构建只给 `VUNA_BUILD_JOBS` 这么多并行度
--- （测试环境默认 1；worker 已经按 `--jobs` 并行，再乘核数会超订）。
-withBuildJobs : Env -> List String -> List String
-withBuildJobs env argv = append ["env", "VUNA_BUILD_JOBS=${env.envBuildJobs}"] argv
-
 -- | 内部：读文件；不存在时给空串。
 readMaybeFile : Member nFs FsOp r => String -> Eff r String
 readMaybeFile path =
@@ -497,13 +498,6 @@ assertEq : String -> String -> String -> Assertion
 assertEq name expected actual =
   Assertion name (expected == actual) "expected:\n${expected}\nactual:\n${actual}"
 
--- | 断言文件不存在。
-assertAbsent : Member nFs FsOp r => String -> String -> Eff r Assertion
-assertAbsent name path =
-  do
-    exists <- pathExistsFile path
-    pure (Assertion name (not exists) "should not exist: ${path}")
-
 -- | 内部：通过的断言数。
 countPass : List Assertion -> Int
 countPass [] = 0
@@ -554,10 +548,6 @@ warmIfaces env =
         (withEnvIface env [env.envVuna, "check", env.envBase])
     pure r.cmdCode
 
--- | 内部：case 私有的 codegen 输出目录。
-uniqueOutDir : Env -> String -> String
-uniqueOutDir env id = "${env.envTmp}/out-${safeName id}"
-
 -- | 内部：`rm -rf` 一个路径，返回退出码。
 removeTree : Member nProcess ProcessOp r => String -> Eff r Int
 removeTree path = processRunIn "/" ["rm", "-rf", path]
@@ -571,41 +561,6 @@ removeTree path = processRunIn "/" ["rm", "-rf", path]
 -- （跨 worker / 跨 run 持久），整份拷进去后跑 build.sh：内容哈希 stamp 让 base 单元全部
 -- 命中，只重编 Main.ml 并链接。模块集相同的 case 互相加速，模块集变化才付一次冷编译；
 -- 并发 worker 用桶内 `.lock` 串行化 sync + build，避免共享目录并发写。
--- | 内部：模块名集合 → 构建桶 key（名字强哈希之和，与 readDir 顺序无关；万一碰撞只是
--- 触发全量重建，不会算错）。
-buildSetKey : List String -> String
-buildSetKey names = strOfInt (nonNegTotal (map hashTextStrong names))
-
--- | 内部：一组哈希的绝对值之和。
-nonNegTotal : List Int -> Int
-nonNegTotal [] = 0
-nonNegTotal (h :: rest) =
-  let
-    v = if h < 0 then 0 - h else h
-  in v + nonNegTotal rest
-
--- | 共享构建目录：`<env.envBuildDir>/set-<模块集 key>`。外层目录已含「编译器指纹 +
--- base 哈希」，所以跨 run / 跨 worker / 跨并行桶复用 base 的 `.cmx`。
---
--- 同一桶的 sync + build 由 `.lock` 串行化；并发跑 suite 时仍建议给其中一个传
--- `--cache-dir` 隔离，避免锁等待。
-buildCacheDir : Member nFs FsOp r => Env -> String -> Eff r String
-buildCacheDir env staging =
-  do
-    files <- collectSourceFiles staging
-    let
-      root = normalizePath staging
-      rels = map (\p => stripPathPrefix root p) (filter (\p => endsWith ".ml" p || endsWith ".mli" p) files)
-    in pure "${env.envBuildDir}/set-${buildSetKey rels}"
-
--- | 内部：把 staging 整份同步进共享构建目录（base 的 `.ml` 内容不变 ⇒ stamp 命中；
--- Main.ml 换成当前 case 的），返回 `cp` 退出码。
-syncBuildDir : Member nFs FsOp r, Member nProcess ProcessOp r => String -> String -> Eff r Int
-syncBuildDir staging dir =
-  do
-    _ <- ensureDirPath dir
-    processRunIn "/" ["cp", "-a", "${staging}/.", "${dir}/"]
-
 -- | 内部：run 级构建桶的互斥锁（跨 worker / 跨 run 共享同一个 `set-*` 目录）。
 -- 抢不到时轮询 20ms，最多 `buildLockFuel` 次；超时后降级为不持锁运行，避免崩溃留下的
 -- 锁永久阻塞整轮。
@@ -636,846 +591,6 @@ withBuildLock dir action =
     r <- action
     _ <- if locked then removeTree "${dir}/.lock" else pure 0
     pure r
-
--- ---------------------------------------------------------------
--- 进程内探针（**零子进程**）
--- ---------------------------------------------------------------
--- | 内部：进程内 check 一个源文件：会话（依赖接口 + termAux 缓存）优先，不可用时在同一
--- 进程内退回全量精化。绝不 spawn `vuna`。
-probeCheckIn : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> String -> Eff r (Check (List Diagnostic))
-probeCheckIn env source = checkFileSessioned env.envSession env.envBase source
-
--- | 内部：同 `probeCheckIn`，附带「是否命中会话」标记（会话 check 用例用）。
-probeCheckInTracked : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> String -> Eff r (Bool, Check (List Diagnostic))
-probeCheckInTracked env source = checkFileSessionedTracked env.envSession env.envBase source
-
--- | 内部：进程内 interp 一个源文件，路径选择同 `probeCheckIn`。
-probeInterpIn : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> String -> Eff r (Check String)
-probeInterpIn env source = interpFileSessioned env.envSession env.envBase source
-
--- 负例的 check 走**全量**路径：错误诊断与 `.deny` 语义在全量收尾处产生，进程内全量
--- `checkFile` 是唯一口径。会话路径（`probeCheckIn`）只服务 golden 的正例 check 与会话
--- check 用例（后者断言会话自己的告警面）。
--- | 内部：进程内的全量 check（负例用）。仍然零子进程。
-probeCheckInFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> String -> Eff r (Check (List Diagnostic))
-probeCheckInFull _env source = checkFile source
-
--- | 内部：进程内的全量 interp（负例用）。
-probeInterpInFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Check String)
-probeInterpInFull source = interpFile source
-
--- | 内部：进程内检查一个包目录（目录型 `.diag.json` 夹具用）。
-probePackageIn : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> String -> Eff r (Check (List Diagnostic))
-probePackageIn _env dir = checkPackageAt dir
-
--- | 内部：`Check` 是否成功。
-checkPassed : Check a -> Bool
-checkPassed (OkC _) = True
-checkPassed (ErrC _) = False
-
--- | 内部：interp 结果 → 文本：成功取输出（去尾换行），失败取诊断文本。
-interpTextOf : Check String -> String
-interpTextOf (OkC s) = trimNewlines s
-interpTextOf (ErrC e) = diagText e
-
--- | 内部：失败时给诊断文本，成功给空串。
-diagBriefOf : Check a -> String
-diagBriefOf (OkC _) = ""
-diagBriefOf (ErrC e) = diagText e
-
--- | 断言该 case 的进程内耗时不超过 `caseTimeout` 秒预算。
-timeoutAssert : Case -> Int -> Assertion
-timeoutAssert c ms =
-  Assertion
-    "case timeout"
-    (ms <= c.caseTimeout * 1000)
-    "in-process case took ${strOfInt ms}ms, over ${strOfInt c.caseTimeout}s budget"
-
--- | 内部：跳过路径的占位诊断（某阶段未请求时放进记录，不参与断言）。
-caseSkipDiag : String -> Diagnostic
-caseSkipDiag why = diagNoLoc SevError PhDriver CatTool "case-skip" why
-
--- ---------------------------------------------------------------
--- 结构化诊断期望（`.diag.json` 唯一真源）
--- ---------------------------------------------------------------
--- | 内部：`.diag.json` 路径 → 相对 test 根的目录（诊断投影用）；不是 `expected.diag.json` 时给空串。
-caseRelOf : Env -> String -> String
-caseRelOf env diagPath =
-  if not (endsWith "expected.diag.json" diagPath) then
-    ""
-  else
-    relativeTo env.envTestRoot (Vuna.Cli.Args.parentOf diagPath)
-
--- | 内部：读 `.diag.json` 并解析成期望键序列；读不到或解析失败走 `ErrC`。
-expectKeysOf : Member nFs FsOp r => Env -> String -> Eff r (Check (List String))
-expectKeysOf env diagPath =
-  do
-    text <- fsReadFile diagPath
-    pure (expectKeys env.envRoot env.envTestRoot env.envBase (caseRelOf env diagPath) text)
-
--- | 内部：把 check 结果投影成与期望同口径的键序列（`ErrC` 时展开其中的诊断）。
-actualKeysOf : Env -> String -> Check (List Diagnostic) -> List String
-actualKeysOf env caseRel (ErrC e) = projectDiags env.envTestRoot env.envBase caseRel (flattenErr e)
-actualKeysOf env caseRel (OkC ds) = projectDiags env.envTestRoot env.envBase caseRel ds
-
--- | 内部：期望键里是否有 error 级条目。
-expectHasError : List String -> Bool
-expectHasError keys = any (\k => startsWith "error|" k) keys
-
--- | 内部：同上；读不到期望文件（`ErrC`）按没有 error 处理。
-expectHasErrorOf : Check (List String) -> Bool
-expectHasErrorOf (OkC keys) = expectHasError keys
-expectHasErrorOf (ErrC _) = False
-
--- | 内部：`ExpectDiff` → `Assertion`。
-diffToAssertion : ExpectDiff -> Assertion
-diffToAssertion d = Assertion d.diffName d.diffOk d.diffDetail
-
--- | 内部：批量转换，保持顺序。
-diffsToAssertions : List ExpectDiff -> List Assertion
-diffsToAssertions [] = []
-diffsToAssertions (d :: rest) = diffToAssertion d :: diffsToAssertions rest
-
--- | 内部：按键序列比对生成断言，断言名以 `name` 为前缀。
-diagAsserts : String -> List String -> List String -> List Assertion
-diagAsserts name expected actual = diffsToAssertions (compareSortedKeys name expected actual)
-
--- ---------------------------------------------------------------
--- golden（interp / check / compile + run）
--- ---------------------------------------------------------------
--- | 一次 golden 运行的全部读数；断言统一在 `goldenAssertions` 里按开关组装。
-record GoldenRun where
-  -- | interp 结果（未请求时是占位诊断）。
-  grInterp : Check String
-  -- | check 结果（未请求时是 `OkC []`）。
-  grCheck : Check (List Diagnostic)
-  -- | compile 结果：退出码 + codegen 诊断。
-  grCompile : Check (Int, List Diagnostic)
-  -- | compile 是否成功（cache sync / build / run 断言的门）。
-  grCompileOk : Bool
-  -- | 同步共享构建目录的退出码（未同步时为 0）。
-  grSync : Int
-  -- | `build.sh` 的退出码。
-  grBuildCode : Int
-  -- | 产物是否真的被请求并跑起来了。
-  grRunOk : Bool
-  -- | 产物输出（合并输出，去尾换行）。
-  grRunText : String
-  -- | 整个 case 的耗时（毫秒）。
-  grMs : Int
-
--- | 内部：取 `build.sh` 退出码。
-buildCodeOf : GoldenRun -> Int
-buildCodeOf gr = gr.grBuildCode
-
--- | 内部：按 `want*` 开关组装 golden 断言：超时、interp 文本、check / compile 退出码、
--- cache sync、build 退出码、产物文本，以及 `wantCompare` 时的 interp == run 一致性。
-goldenAssertions : Case -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> GoldenRun -> List Assertion
-goldenAssertions c expectedText wantInterp wantCheck wantCompile _wantRun wantCompare gr =
-  let
-    interpA = if wantInterp then [assertEq "interp" expectedText (interpTextOf gr.grInterp)] else []
-    checkA =
-      if wantCheck then
-        [Assertion "check exit" (checkPassed gr.grCheck) "check failed:\n${diagBriefOf gr.grCheck}"]
-      else
-        []
-    compileA =
-      if wantCompile then
-        [
-          Assertion
-            "compile exit"
-            (checkPassed gr.grCompile)
-            "compile failed:\n${diagBriefOf gr.grCompile}"
-        ]
-      else
-        []
-    syncA = if gr.grCompileOk then [assertExit "cache sync" gr.grSync] else []
-    buildA = if gr.grCompileOk then [assertExit "build exit" (buildCodeOf gr)] else []
-    runA = if gr.grRunOk then [assertEq "run" expectedText gr.grRunText] else []
-    compareA =
-      if wantCompare && wantInterp && gr.grRunOk then
-        [assertEq "interp == run" (interpTextOf gr.grInterp) gr.grRunText]
-      else
-        []
-  in append
-    [timeoutAssert c gr.grMs]
-    (append interpA (append checkA (append compileA (append syncA (append buildA (append runA compareA))))))
-
--- | 执行一个 golden case：读期望文本，按开关依次 interp / check / compile / 同步构建桶 /
--- 跑 `build.sh` / 跑产物，再汇总断言。`env.envBless` 且失败时把期望文件回写成实际输出，
--- 结果状态记成 `blessed`（断言全算通过）。
---
--- `build.sh` 跑在共享构建桶里（与 `runtimeCase` 同一口径）：staging 只有本次 codegen 的
--- `.ml`/`.mli`，桶里保留上次的 `.cmx`/`.o`/`.stamp`；生成内容相同的重复运行只重编变化的
--- 单元并链接，不必每次从零编译整棵依赖闭包。
-goldenCase : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Case -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Eff r CaseResult
-goldenCase env c source expected wantInterp wantCheck wantCompile wantRun wantCompare =
-  let
-    staging = "${env.envTmp}/stage-${safeName c.caseId}"
-  in do
-    start <- clockNow
-    expectedText <- fmap trimNewlines (fsReadFile expected)
-    interpR <-
-      if wantInterp then probeInterpIn env source else pure (ErrC (caseSkipDiag "interp off"))
-    checkR <- if wantCheck then probeCheckIn env source else pure (OkC [])
-    compileR <-
-      if wantCompile then compileFile source staging else pure (ErrC (caseSkipDiag "compile off"))
-    buildDir <-
-      if wantCompile && checkPassed compileR then buildCacheDir env staging else pure staging
-    built <-
-      if wantCompile && checkPassed compileR then
-        withBuildLock buildDir (
-            do
-              syncCode <- syncBuildDir staging buildDir
-              buildR <- runCmdMerged env "${c.caseId}-build" buildDir c.caseTimeout (withBuildJobs env ["sh", "build.sh", "prog"])
-              pure (syncCode, buildR)
-          )
-      else
-        pure (0, CmdResult 1 "" "" False)
-    let
-      syncCode = firstOf built
-      buildR = secondOf built
-    runOk <- pure (wantRun && wantCompile && checkPassed compileR && buildR.cmdCode == 0)
-    runR <-
-      if runOk then
-        runCmdMerged env "${c.caseId}-run" env.envCwd c.caseTimeout ["${buildDir}/prog"]
-      else
-        pure (CmdResult 1 "" "" False)
-    end <- clockNow
-    gr <-
-      pure
-        (GoldenRun interpR checkR compileR (wantCompile && checkPassed compileR) syncCode buildR.cmdCode runOk (trimNewlines (combinedOut runR)) ((end - start) / 1000))
-    base <-
-      finishCase
-        c.caseId
-        start
-        (goldenAssertions c expectedText wantInterp wantCheck wantCompile wantRun wantCompare gr)
-    if env.envBless && base.resFail > 0 then
-      do
-        _ <- fsWriteFile expected "${if runOk then gr.grRunText else interpTextOf gr.grInterp}\n"
-        pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expected}"] base.resAssertions base.resRuns base.resMinMs base.resMaxMs base.resFlips)
-    else
-      pure base
-
--- ---------------------------------------------------------------
--- 跨后端 golden（matrix = pure-cross / effect-*）
--- ---------------------------------------------------------------
--- | 内部：去掉 `.out` 后缀，用于推导 per-backend golden。
-stripOutSuffix : String -> String
-stripOutSuffix path = if endsWith ".out" path then substring 0 (byteLength path - 4) path else path
-
--- | 内部：某后端的期望文件——`<base>.<backend>.out` 优先，否则共享 `<base>.out`。
-expectedForBackend : Member nFs FsOp r => String -> String -> Eff r String
-expectedForBackend backend expected =
-  let
-    per = "${stripOutSuffix expected}.${backend}.out"
-  in do
-    exists <- pathExistsFile per
-    pure (if exists then per else expected)
-
--- | 本次 run 实际执行的目标：`--backend` 与分类允许面取交集；空 = 只跑 ocaml。
-selectedTargets : Env -> Case -> List String
-selectedTargets env c =
-  let
-    allowed = matrixTargets c.caseMatrix
-    wanted = if env.envBackends == [] then ["ocaml"] else env.envBackends
-  in if memName "all" wanted then allowed else filter (\b => memName b allowed) wanted
-
--- | 内部：跨后端 golden 的 case 私有包目录（`app/Main.vuna` + 指向 base 的 manifest）。
-prepareCrossPackage : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> Case -> String -> Eff r String
-prepareCrossPackage env c source =
-  let
-    dir = "${env.envTmp}/x-${safeName c.caseId}"
-  in do
-    _ <- removeTree dir
-    _ <- ensureDirPath "${dir}/app"
-    _ <-
-      fsWriteFile
-        "${dir}/vuna.toml"
-        "[package]\nname = \"p\"\n\n[dependencies]\nvuna-base = \"${env.envBase}\"\n"
-    text <- fsReadFile source
-    _ <- fsWriteFile "${dir}/app/Main.vuna" text
-    pure dir
-
--- | 内部：跑一个目标的构建 + 执行，返回断言。wasm 用 Node/V8 宿主（`wasm-host/run.mjs`，
--- preopen 根 = case 私有目录），native / ocaml 直接执行静态产物；三种目标都以 case
--- 私有目录为 cwd。
-runCrossTarget : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> String -> Eff r (List Assertion)
-runCrossTarget env c dir backend expected =
-  let
-    out = "${dir}/${backend}"
-    buildTag = "${c.caseId}-build-${backend}"
-    prog =
-      if backend == "wasm" then
-        ["node", "${env.envRoot}/wasm-host/run.mjs", "${out}/main.wasm", "--dir", dir]
-      else
-        ["${out}/bin/p"]
-  in do
-    expectedPath <- expectedForBackend backend expected
-    expectedText <- fmap trimNewlines (fsReadFile expectedPath)
-    build <-
-      runCmdMerged
-        env
-        buildTag
-        dir
-        c.caseTimeout
-        (withStepsEnv env dir False [] [env.envVuna, "pack", "--target", backend, "--out", out, dir])
-    if build.cmdCode /= 0 then
-      pure [Assertion "build[${backend}]" False "exit ${strOfInt build.cmdCode}:\n${combinedOut build}"]
-    else
-      do
-        run <- runCmdMerged env "${c.caseId}-run-${backend}" dir c.caseTimeout (withStepsEnv env dir False [] prog)
-        pure [Assertion "run[${backend}]" (run.cmdCode == 0) "exit ${strOfInt run.cmdCode}:\n${combinedOut run}", assertEq "output[${backend}]" expectedText (trimNewlines (combinedOut run))]
-
--- | 执行跨后端 golden：同一份夹具在声明的每个目标上构建并运行，逐个比对期望
--- （`<base>.<backend>.out` 优先，否则共享 `<base>.out`，因此共享期望即三端差分）。
-goldenCrossCase : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> List String -> Eff r CaseResult
-goldenCrossCase env c source expected targets =
-  do
-    start <- clockNow
-    dir <- prepareCrossPackage env c source
-    asserts <- concatMapEff (\b => runCrossTarget env c dir b expected) targets
-    _ <- removeTree dir
-    end <- clockNow
-    finishCase c.caseId start (timeoutAssert c ((end - start) / 1000) :: asserts)
-
--- ---------------------------------------------------------------
--- error（负例：结构化诊断断言）
--- ---------------------------------------------------------------
--- | 一次 error case 的全部读数。断言口径：`severity|code|file|line|col` 序列 + 条数 +
--- 顺序，不比对 message / text；`expected` 已是 `.diag.json` 路径（discovery 以它为负例标记）。
-record ErrorRun where
-  -- | 期望键（`.diag.json` 解析结果）。
-  erExpected : Check (List String)
-  -- | 实际诊断。
-  erActual : Check (List Diagnostic)
-  -- | interp 结果（未请求时是占位诊断）。
-  erInterp : Check String
-  -- | compile 结果（未请求时是占位诊断）。
-  erCompile : Check (Int, List Diagnostic)
-  -- | 「compile 不产出输出目录」断言（未请求时是恒真占位）。
-  erAbsent : Assertion
-  -- | 耗时（毫秒）。
-  erMs : Int
-
--- | 内部：负例断言：键序列比对、check 必须报错、interp / compile 必须失败、输出目录
--- 不存在；后两类只在期望里含 error 级条目时才收紧。
-errorAssertions : Env -> String -> Bool -> Bool -> Case -> ErrorRun -> List Assertion
-errorAssertions env diagPath wantInterp wantCompile c er =
-  let
-    errExpected = expectHasErrorOf er.erExpected
-    keysA =
-      case er.erExpected of
-        ErrC e => [Assertion "expect file" False "cannot read ${diagPath}: ${diagText e}"]
-        OkC expectedKeys =>
-          diagAsserts "diag" expectedKeys (actualKeysOf env (caseRelOf env diagPath) er.erActual)
-    checkA =
-      case er.erActual of
-        ErrC _ => [Assertion "check exit" True ""]
-        OkC ds =>
-          if errExpected then
-            [
-              Assertion
-                "check exit"
-                False
-                "expected an error, check succeeded with ${strOfInt (listLength ds)} diagnostic(s)"
-            ]
-          else
-            []
-    interpA =
-      if wantInterp && errExpected then
-        [
-          Assertion
-            "interp exit"
-            (not (checkPassed er.erInterp))
-            "interp should fail:\n${diagBriefOf er.erInterp}"
-        ]
-      else
-        []
-    compileA =
-      if wantCompile && errExpected then
-        [
-          Assertion
-            "compile exit"
-            (not (checkPassed er.erCompile))
-            "compile should fail:\n${diagBriefOf er.erCompile}"
-        ]
-      else
-        []
-    absentA = if wantCompile && errExpected then [er.erAbsent] else []
-  in append
-    [timeoutAssert c er.erMs]
-    (append keysA (append checkA (append interpA (append compileA absentA))))
-
--- | 执行一个 error case：从 `.diag.json` 取期望；按 family 开关与夹具形态选实际诊断的
--- 来源（目录型走包检查、`wantCheck` 走全量 check、只声明 compile 时取 compile 的诊断），
--- 再汇总断言。`wantCompile` 时额外断言 compile 没有产出输出目录。
-errorCase : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> Bool -> Bool -> Bool -> Eff r CaseResult
-errorCase env c source diagPath wantInterp wantCheck wantCompile =
-  do
-    start <- clockNow
-    expectedR <- expectKeysOf env diagPath
-    -- `wantCheck = False`（family 只声明 `compile = true`）：诊断仍由 **compile**
-    -- 阶段产生（`CG_NoMain` 一类 codegen 门禁），所以实际诊断取自 compile 返回值。
-    actualR <-
-      if endsWith "expected.diag.json" diagPath then
-        probePackageIn env (Vuna.Cli.Args.parentOf diagPath)
-      else if wantCheck then
-        probeCheckInFull env source
-      else
-        do
-          cr <- compileFreshResult source (uniqueOutDir env c.caseId)
-          pure (compileDiags cr)
-    interpR <-
-      if wantInterp then probeInterpInFull source else pure (ErrC (caseSkipDiag "interp off"))
-    compileR <-
-      if wantCompile && wantCheck then
-        compileFresh source (uniqueOutDir env c.caseId)
-      else
-        pure (ErrC (caseSkipDiag "compile off"))
-    absentA <-
-      if wantCompile && wantCheck then
-        assertAbsent "compile no output dir" (uniqueOutDir env c.caseId)
-      else
-        pure (Assertion "no-outdir" True "")
-    end <- clockNow
-    er <- pure (ErrorRun expectedR actualR interpR compileR absentA ((end - start) / 1000))
-    base <- finishCase c.caseId start (errorAssertions env diagPath wantInterp wantCompile c er)
-    if env.envBlessDiag then
-      case actualR of
-        OkC [] => pure base
-        _ =>
-          do
-            _ <- fsWriteFile diagPath "${blessDiagText env diagPath (diagsOfCheck actualR)}\n"
-            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"] base.resAssertions base.resRuns base.resMinMs base.resMaxMs base.resFlips)
-    else
-      pure base
-
--- | 内部：`--bless-diag` 写盘的诊断列表；`ErrC` 展开其 children（与投影口径一致）。
-diagsOfCheck : Check (List Diagnostic) -> List Diagnostic
-diagsOfCheck (OkC ds) = ds
-diagsOfCheck (ErrC e) = flattenErr e
-
--- | 内部：清空输出目录后进程内 compile。
-compileFresh : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (Check (Int, List Diagnostic))
-compileFresh source outdir = compileFreshResult source outdir
-
--- | 内部：`rm -rf` 输出目录后进程内 compile，保证「决不产出」断言不被上次残留污染。
-compileFreshResult : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (Check (Int, List Diagnostic))
-compileFreshResult source outdir =
-  do
-    _ <- removeTree outdir
-    compileFile source outdir
-
--- | 内部：compile 结果 → 诊断列表：`CG_NoMain` 一类 codegen 门禁的诊断藏在 `OkC` 的第二
--- 分量里，非空时转成 `ErrC`。
-compileDiags : Check (Int, List Diagnostic) -> Check (List Diagnostic)
-compileDiags (ErrC e) = ErrC e
-compileDiags (OkC (_, ds)) = if listLength ds == 0 then OkC [] else ErrC (firstDiagOf ds)
-
--- | 内部：取第一条诊断；空列表给占位诊断。
-firstDiagOf : List Diagnostic -> Diagnostic
-firstDiagOf [] = caseSkipDiag "empty"
-firstDiagOf (d :: _) = d
-
--- ---------------------------------------------------------------
--- 小工具
--- ---------------------------------------------------------------
--- | 内部：解析开头的十进制数字；开头没有数字时给 `Nothing`。
-parseLeadingInt : String -> Maybe Int
-parseLeadingInt s = parseDigits (strUnpack s) 0 0
-
--- | 内部：`parseLeadingInt` 的累加器版本（`acc` 累计值，`count` 已读位数）。
-parseDigits : List Int -> Int -> Int -> Maybe Int
-parseDigits [] acc count = if count == 0 then Nothing else Just acc
-parseDigits (c :: rest) acc count =
-  if c >= 48 && c <= 57 then
-    parseDigits rest (acc * 10 + (c - 48)) (count + 1)
-  else if count == 0 then Nothing else Just acc
-
--- ---------------------------------------------------------------
--- 单 case 分派
--- ---------------------------------------------------------------
--- ---------------------------------------------------------------
--- 内容摘要（参与构建桶命名与失败定位）
--- ---------------------------------------------------------------
--- | 内部：读文件内容；不存在时给空串（参与哈希）。
-hashFileText : Member nFs FsOp r => String -> Eff r String
-hashFileText path =
-  do
-    exists <- pathExistsFile path
-    if exists then fsReadFile path else pure ""
-
--- | 内部：把一组文件的内容依次卷进一个整数哈希。
-hashFiles : Member nFs FsOp r => Int -> List String -> Eff r Int
-hashFiles acc [] = pure acc
-hashFiles acc (path :: rest) =
-  do
-    text <- hashFileText path
-    hashFiles (acc * 1000003 + hashTextStrong text) rest
-
--- | 内部：目录下所有 `.vuna` 文件的内容哈希。
-hashTree : Member nFs FsOp r => String -> Eff r Int
-hashTree dir =
-  do
-    files <- collectVunaFiles dir
-    hashFiles 0 files
-
--- ---------------------------------------------------------------
--- --last-failed
--- ---------------------------------------------------------------
--- | 内部：`--last-failed` 的状态目录（`<root>/.local/test-suite`）。
-lastFailedDir : Env -> String
-lastFailedDir env = "${env.envRoot}/.local/test-suite"
-
--- | 内部：上次失败的 case id 列表文件。
-lastFailedPath : Env -> String
-lastFailedPath env = "${lastFailedDir env}/last-failed"
-
--- | 内部：读上次失败的 case id；没有状态文件时给空列表。
-lastFailedIds : Member nFs FsOp r => Env -> Eff r (List String)
-lastFailedIds env =
-  let
-    path = lastFailedPath env
-  in do
-    exists <- pathExistsFile path
-    if not exists then
-      pure []
-    else
-      do
-        text <- fsReadFile path
-        pure (filter (\line => line /= "") (lines text))
-
--- | 内部：只留下 id 在上次失败列表里的 case。
-filterLastFailed : Member nFs FsOp r => Env -> List Case -> Eff r (List Case)
-filterLastFailed env cases =
-  do
-    ids <- lastFailedIds env
-    pure (filter (caseIdIn ids) cases)
-
--- | 内部：把本次失败的 case id 写回状态文件，返回写入字节数（无失败时给 0）。
-recordLastFailed : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List CaseResult -> Eff r Int
-recordLastFailed env [] = pure 0
-recordLastFailed env results =
-  let
-    failed = filter isFailed results
-    text = join "\n" (map resIdOf failed)
-  in do
-    _ <- ensureDirPath (lastFailedDir env)
-    fmap natToInt (fsWriteFile (lastFailedPath env) text)
-
--- | 内部：case id 是否在给定列表里。
-caseIdIn : List String -> Case -> Bool
-caseIdIn ids c = memName c.caseId ids
-
--- | 内部：取 `resId`。
-resIdOf : CaseResult -> String
-resIdOf r = r.resId
-
--- | 内部：取 `resMs`。
-resMsOf : CaseResult -> Int
-resMsOf r = r.resMs
-
--- | 内部：是否是重复运行的结果。
-isRepeated : CaseResult -> Bool
-isRepeated r = r.resRuns > 1
-
--- | 单个 case 的执行入口。每次运行都真正执行；结果不落对象库。
-runCase : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Case -> Eff r CaseResult
-runCase env c =
-  if env.envRepeat <= 1 then
-    runCaseGo env c
-  else
-    do
-      results <- mapEff (\i => runCaseGo { env | envTestSeed = env.envTestSeed + i * 7919 } c) (range 0 env.envRepeat)
-      pure (combineRepeats c results)
-
--- | 内部：重复运行的结果聚合：任一失败即失败，耗时取最慢一次，并记录翻转次数。
-combineRepeats : Case -> List CaseResult -> CaseResult
-combineRepeats c [] = CaseResult c.caseId "fail" 0 1 0 0 ["repeat: no runs"] [] 1 0 0 0
-combineRepeats c results =
-  let
-    runs = listLength results
-    minMs = minInts (map resMsOf results)
-    maxMs = maxInts (map resMsOf results)
-    status = if anyFailed results then "fail" else if allSkipped results then "skip" else "pass"
-    flips = flipCount results
-    primary = firstFailedOr results
-    jitter =
-      "jitter: runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=${strOfInt flips}"
-  in CaseResult
-    c.caseId
-    status
-    primary.resPass
-    primary.resFail
-    primary.resChecks
-    maxMs
-    (append primary.resMessages [jitter])
-    primary.resAssertions
-    runs
-    minMs
-    maxMs
-    flips
-
--- | 内部：整数列表最小值（空表给 0）。
-minInts : List Int -> Int
-minInts [] = 0
-minInts (x :: rest) = minIntsGo x rest
-
-minIntsGo : Int -> List Int -> Int
-minIntsGo acc [] = acc
-minIntsGo acc (x :: rest) = minIntsGo (if x < acc then x else acc) rest
-
--- | 内部：整数列表最大值（空表给 0）。
-maxInts : List Int -> Int
-maxInts [] = 0
-maxInts (x :: rest) = maxIntsGo x rest
-
-maxIntsGo : Int -> List Int -> Int
-maxIntsGo acc [] = acc
-maxIntsGo acc (x :: rest) = maxIntsGo (if x > acc then x else acc) rest
-
--- | 内部：是否有失败结果。
-anyFailed : List CaseResult -> Bool
-anyFailed [] = False
-anyFailed (r :: rest) = if r.resStatus == "fail" then True else anyFailed rest
-
--- | 内部：是否全部是 skip。
-allSkipped : List CaseResult -> Bool
-allSkipped [] = True
-allSkipped (r :: rest) = if r.resStatus == "skip" then allSkipped rest else False
-
--- | 内部：相邻两次运行的状态翻转数。
-flipCount : List CaseResult -> Int
-flipCount results = flipCountGo "" results
-
-flipCountGo : String -> List CaseResult -> Int
-flipCountGo _ [] = 0
-flipCountGo prev (r :: rest) =
-  let
-    step = if prev == "" || prev == r.resStatus then 0 else 1
-  in step + flipCountGo r.resStatus rest
-
--- | 内部：优先取第一条失败结果，否则取第一条。
-firstFailedOr : List CaseResult -> CaseResult
-firstFailedOr results =
-  case filter isFailed results of
-    r :: _ => r
-    [] =>
-      case results of
-        r :: _ => r
-        [] => CaseResult "missing" "fail" 0 1 0 0 ["repeat: no runs"] [] 1 0 0 0
-
--- ---------------------------------------------------------------
--- check（`kind = "check-ok" / "check-error"` 的纯 check 用例）
--- -----------------------------------------------------------
--- `check-ok`：进程内全量 check 必须 `OkC` 且无 error 级诊断（warning 允许）。
--- `check-error`：期望是 `.diag.json`，与 `CError` 同一套结构化断言（但只跑 check）。
--- | 执行一个 check 用例：进程内全量 check，按 `expectPass` 走通过路径或负例路径。
-checkCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> Case -> String -> Bool -> String -> Eff r CaseResult
-checkCase env c source expectPass expectedErr =
-  do
-    start <- clockNow
-    r <- probeCheckInFull env source
-    expectedR <- if expectPass then pure (OkC []) else expectKeysOf env expectedErr
-    end <- clockNow
-    base <-
-      finishCase c.caseId start (checkCaseAsserts env expectedErr expectPass start end r expectedR)
-    if env.envBlessDiag then
-      if expectPass then
-        pure base
-      else
-        case diagsOfCheck r of
-          [] => pure base
-          ds =>
-            do
-              _ <- fsWriteFile expectedErr "${blessDiagText env expectedErr ds}\n"
-              pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${expectedErr}"] base.resAssertions base.resRuns base.resMinMs base.resMaxMs base.resFlips)
-    else
-      pure base
-
--- | 内部：check 用例的断言：超时；通过路径要求 check 成功且无 error 级诊断，负例路径要求
--- 键序列匹配且 check 必须报错。
-checkCaseAsserts : Env -> String -> Bool -> Int -> Int -> Check (List Diagnostic) -> Check (List String) -> List Assertion
-checkCaseAsserts env expectedErr expectPass start end r expectedR =
-  let
-    ms = (end - start) / 1000
-  in if expectPass then
-    [
-      timeoutAssertBy ms expectedErr,
-      Assertion "check ok" (checkPassed r) "check failed:\n${diagBriefOf r}",
-      Assertion
-        "check no errors"
-        (noErrorDiags r)
-        "check reported error-level diagnostics:\n${diagBriefOf r}"
-    ]
-  else
-    append
-      [timeoutAssertBy ms expectedErr]
-      (append (diagKeyAsserts env expectedErr expectedR r) (checkExitAsserts r))
-
--- | 执行一个会话 check 用例（`kind = "check-session"`）：诊断由进程内会话
--- （`checkFileSessionedTracked`）产出，与 `.diag.json` 同一套结构化断言。会话不可用时
--- 用例失败：全量回退会给出同样诊断，静默回退等于没有覆盖会话面。
---
--- 期望里没有 error 级条目（只有 warning）时要求 check 成功；有 error 时要求 `ErrC`。
-sessionCheckCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Case -> String -> String -> Eff r CaseResult
-sessionCheckCase env c source diagPath =
-  do
-    start <- clockNow
-    expectedR <- expectKeysOf env diagPath
-    tracked <- probeCheckInTracked env source
-    end <- clockNow
-    let
-      hit = firstOf tracked
-      r = secondOf tracked
-      expectPass = not (expectHasErrorOf expectedR)
-      exitOk = if expectPass then checkPassed r else not (checkPassed r)
-      exitDetail =
-        if expectPass then
-          "expected the session check to succeed (warnings only)"
-        else
-          "expected an error from the session check"
-      assertions =
-        append
-          [timeoutAssertBy ((end - start) / 1000) diagPath, Assertion "session hit" hit "incremental session unavailable: falling back to the full path would not cover the session diagnostic surface"]
-          (append (diagKeyAsserts env diagPath expectedR r) [Assertion "check exit" exitOk exitDetail])
-    base <- finishCase c.caseId start assertions
-    if env.envBlessDiag then
-      case diagsOfCheck r of
-        [] => pure base
-        ds =>
-          do
-            _ <- fsWriteFile diagPath "${blessDiagText env diagPath ds}\n"
-            pure (CaseResult c.caseId "blessed" base.resChecks 0 base.resChecks base.resMs ["blessed ${diagPath}"] base.resAssertions base.resRuns base.resMinMs base.resMaxMs base.resFlips)
-    else
-      pure base
-
--- | 内部：`.diag.json` 键序列断言（`check-error` / `check-session` 与 `CError` 共用）；
--- 期望文件读不到时给一条失败的 `expect file`。
-diagKeyAsserts : Env -> String -> Check (List String) -> Check (List Diagnostic) -> List Assertion
-diagKeyAsserts env diagPath (ErrC e) actualR =
-  [Assertion "expect file" False "cannot read ${diagPath}: ${diagText e}"]
-diagKeyAsserts env diagPath (OkC expectedKeys) actualR =
-  diagAsserts "diag" expectedKeys (actualKeysOf env (caseRelOf env diagPath) actualR)
-
--- | 内部：负例的退出语义（进程内：`ErrC` = 失败，`OkC` = 期望报错却没报）。
-checkExitAsserts : Check (List Diagnostic) -> List Assertion
-checkExitAsserts (ErrC _) = [Assertion "check exit" True ""]
-checkExitAsserts (OkC _) = [Assertion "check exit" False "expected an error, check succeeded"]
-
--- | 内部：没有 `Case` 上下文时的超时断言（`check-ok` 一族的预算固定 15s）。
-timeoutAssertBy : Int -> String -> Assertion
-timeoutAssertBy ms name =
-  Assertion "case timeout" (ms <= 15000) "in-process ${name} took ${strOfInt ms}ms, over 15s budget"
-
--- | 内部：`OkC` 的诊断表里没有 error 级条目（`ErrC` 一律 False）。
-noErrorDiags : Check (List Diagnostic) -> Bool
-noErrorDiags (ErrC _) = False
-noErrorDiags (OkC ds) = not (any (\d => severityText (diagSeverityOf d) == "error") ds)
-
--- | 内部：取诊断的严重级。
-diagSeverityOf : Diagnostic -> Severity
-diagSeverityOf d = d.diagSeverity
-
--- | 内部：把 test 根前缀换成相对路径，lint 输出里不带机器相关前缀。
-relativeTestPath : Env -> String -> String
-relativeTestPath env source =
-  let
-    prefix = "${env.envTestRoot}/"
-  in if startsWith prefix source then
-    substring (byteLength prefix) (byteLength source - byteLength prefix) source
-  else
-    source
-
--- | 执行一个 lint 用例：进程内 lint，把 findings 渲染成文本与期望逐字比对；期望为空表示
--- 不应有任何 finding。
-lintCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r => Env -> Case -> String -> String -> Eff r CaseResult
-lintCase env c source expected =
-  do
-    start <- clockNow
-    rawExpected <- fsReadFile expected
-    findingsR <- lintFile source
-    end <- clockNow
-    let
-      relPath = relativeTestPath env source
-      rendered =
-        case findingsR of
-          ErrC e => "error: ${diagText e}"
-          OkC findings => join "\n" (map (renderFinding relPath False) findings)
-      expectedText = trimNewlines rawExpected
-      expectedMatch = expectedText == trimNewlines rendered
-    in finishCase c.caseId start [timeoutAssert c ((end - start) / 1000), Assertion "lint output" expectedMatch "expected:\n${expectedText}\nactual:\n${rendered}", Assertion "lint exit" (if expectedText == "" then rendered == "" else rendered /= "") "lint findings mismatch"]
-
--- | 执行一个 `--fix` 用例：跑两遍进程内 fix，断言第一遍结果等于期望、第二遍无改动（幂等）。
-fixCase : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r => Env -> Case -> String -> String -> Eff r CaseResult
-fixCase _env c source expected =
-  do
-    start <- clockNow
-    expectedText <- fmap trimNewlines (fsReadFile expected)
-    sourceText <- fsReadFile source
-    -- 第一遍写回工作副本（与 CLI 同一条 `fixLoop`，只是不经子进程）。
-    once <- fixPass source sourceText
-    twice <- fixPass source (firstOf once)
-    end <- clockNow
-    let
-      fixA = assertEq "fix" expectedText (trimNewlines (firstOf once))
-      idemA = assertEq "fix idempotent" (firstOf once) (firstOf twice)
-    in finishCase c.caseId start [timeoutAssert c ((end - start) / 1000), fixA, idemA]
-
--- | 内部：跑一次进程内 `lint --fix`，返回 `(新源码, 错误文本)`；无改动时新源码与输入相同。
-fixPass : Member nFs FsOp r, Member nEnv EnvOp r => String -> String -> Eff r (String, String)
-fixPass source text =
-  do
-    fixed <- fixFile source text
-    pure (
-        case fixed of
-          ErrC e => (text, diagText e)
-          OkC (_, newSource) => (newSource, "")
-      )
-
--- | 执行一个产物运行期 case：进程内 compile 并同步共享构建桶，子进程跑 `build.sh` 与产物，
--- 再按 `expectedExit` 与输出片段断言。
---
--- `expectedExit` 语义：0 = 断言非 0（无显式退出码的默认行为）；256 = 断言恰好 0（哨兵值
--- 超出真实退出码 0–255）；其余 n = 断言恰好 n。`expectedErr` 为空（只有 `.run.exit`）时
--- 跳过片段断言。
---
--- compile 走进程内；`build.sh` 与产物执行留在子进程——那是在跑真实产物，进程内无法替代。
-runtimeCase : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> Int -> Eff r CaseResult
-runtimeCase env c source expectedErr expectedExit =
-  let
-    staging = "${env.envTmp}/stage-${safeName c.caseId}"
-  in do
-    start <- clockNow
-    fragmentText <- readMaybeFile expectedErr
-    comp <- compileFile source staging
-    outdir <- if checkPassed comp then buildCacheDir env staging else pure staging
-    buildA <-
-      if checkPassed comp then
-        do
-          b <-
-            withBuildLock outdir (
-                do
-                  _ <- syncBuildDir staging outdir
-                  runCmdMerged env "${c.caseId}-build" outdir c.caseTimeout (withBuildJobs env ["sh", "build.sh", "prog"])
-              )
-          if b.cmdCode == 0 then
-            do
-              r <- runCmdMerged env "${c.caseId}-run" env.envCwd c.caseTimeout ["${outdir}/prog"]
-              let
-                fragmentA = if fragmentText == "" then [] else [assertContains "runtime fragment" (combinedOut r) (trimNewlines fragmentText)]
-                exitA =
-                  case expectedExit of
-                    0 => assertExitNonZero "runtime exit" r.cmdCode
-                    256 => assertExit "runtime exit 0" r.cmdCode
-                    _ => Assertion "runtime exit" (r.cmdCode == expectedExit) "expected exit ${strOfInt expectedExit}, got ${strOfInt r.cmdCode}"
-              in pure (append fragmentA [exitA])
-          else
-            pure [assertExit "build exit" b.cmdCode]
-      else
-        pure [Assertion "compile exit" False "compile failed:\n${diagBriefOf comp}"]
-    finishCase c.caseId start buildA
 
 -- ---------------------------------------------------------------
 -- 声明式步进用例（`*.steps`）
@@ -2644,67 +1759,6 @@ stepsCase env c path =
                 hasWork = countStepGroups groups > 0 || listLength builds > 0
               in finishCase c.caseId start (append buildA (Assertion "steps" hasWork "no run:/read:/cli: directive in ${path}" :: assertions))
 
--- | 执行一个 seed 用例：用 seed 编译器（`env.envSeed`）编译源码、跑 `build.sh`、执行产物，
--- 再把输出与期望文本逐字比对。编译前清空输出目录与私有接口目录。
-seedCase : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> Case -> String -> String -> Eff r CaseResult
-seedCase env c source expected =
-  let
-    outdir = uniqueOutDir env c.caseId
-    ifaceDir = "${outdir}-iface"
-  in do
-    start <- clockNow
-    expectedText <- fmap trimNewlines (fsReadFile expected)
-    _ <- removeTree outdir
-    _ <- removeTree ifaceDir
-    _ <- ensureDirPath ifaceDir
-    comp <-
-      runCmdMerged
-        env
-        "${c.caseId}-compile"
-        env.envCwd
-        c.caseTimeout
-        (withEnvIfaceAt env ifaceDir [env.envSeed, "compile", source, outdir])
-    buildA <-
-      if comp.cmdCode == 0 then
-        do
-          b <- runCmdMerged env "${c.caseId}-build" outdir c.caseTimeout (withBuildJobs env ["sh", "build.sh", "prog"])
-          if b.cmdCode == 0 then
-            do
-              r <- runCmdMerged env "${c.caseId}-run" env.envCwd c.caseTimeout ["${outdir}/prog"]
-              pure [assertEq "seed run" expectedText (trimNewlines (combinedOut r))]
-          else
-            pure [assertExit "seed build exit" b.cmdCode]
-      else
-        pure [assertExit "seed compile exit" comp.cmdCode]
-    finishCase c.caseId start buildA
-
--- | 内部：按 `caseKind` 分派到具体执行函数；`CBroken` 直接产出一条失败断言。
-runCaseGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Case -> Eff r CaseResult
-runCaseGo env c =
-  case c.caseKind of
-    CGolden source expected wantInterp wantCheck wantCompile wantRun wantCompare =>
-      let
-        targets = selectedTargets env c
-      in if matrixLayer c.caseMatrix == "effect" then
-        goldenCrossCase env c source expected targets
-      else
-        case targets of
-          ["ocaml"] => goldenCase env c source expected wantInterp wantCheck wantCompile wantRun wantCompare
-          others => goldenCrossCase env c source expected others
-    CError source diagPath wantInterp wantCheck wantCompile =>
-      errorCase env c source diagPath wantInterp wantCheck wantCompile
-    CCheck source expectPass expectedErr => checkCase env c source expectPass expectedErr
-    CSessionCheck source diagPath => sessionCheckCase env c source diagPath
-    CLint source expected => lintCase env c source expected
-    CFix source expected => fixCase env c source expected
-    CRuntime source expected exitCode => runtimeCase env c source expected exitCode
-    CSeed source expected => seedCase env c source expected
-    CSteps path => stepsCase env c path
-    CBroken msg =>
-      do
-        start <- clockNow
-        finishCase c.caseId start [Assertion "case" False msg]
-
 -- ---------------------------------------------------------------
 -- 过滤
 -- ---------------------------------------------------------------
@@ -2801,7 +1855,7 @@ capCaseTimeout : Int -> Case -> Case
 capCaseTimeout secs c =
   let
     budget = if secs < c.caseTimeout then secs else c.caseTimeout
-  in Case c.caseId c.caseTags c.caseKind budget c.caseTier c.caseMatrix
+  in { c | caseTimeout = budget }
 
 -- ---------------------------------------------------------------
 -- area 覆盖守卫
@@ -2832,7 +1886,7 @@ areaAuditCase known cases =
     let
       bare = filter (\c => not (hasAreaTag c)) cases
       strays = concatMap (strayAreas known) cases
-    in if listLength bare == 0 && listLength strays == 0 then [] else [Case "audit/areas" ["audit"] (CBroken (areaAuditText bare strays)) 0 "e2e" "tool"]
+    in if listLength bare == 0 && listLength strays == 0 then [] else [brokenCase "audit/areas" ["audit"] 0 "e2e" "tool" (areaAuditText bare strays)]
 
 -- | 内部：`audit/areas` 的失败文案（列出缺 tag 的 case 与未知 area）。
 areaAuditText : List Case -> List String -> String
@@ -2860,6 +1914,97 @@ caseIdOf c = c.caseId
 -- | 内部：打印一行（补换行），返回写入字节数。
 printLine : Member nConsole ConsoleOp r => String -> Eff r Int
 printLine s = fmap natToInt (consolePrint "${s}\n")
+
+-- | 内部：读文件内容；不存在时给空串（参与哈希）。
+hashFileText : Member nFs FsOp r => String -> Eff r String
+hashFileText path =
+  do
+    exists <- pathExistsFile path
+    if exists then fsReadFile path else pure ""
+
+-- | 内部：把一组文件的内容依次卷进一个整数哈希。
+hashFiles : Member nFs FsOp r => Int -> List String -> Eff r Int
+hashFiles acc [] = pure acc
+hashFiles acc (path :: rest) =
+  do
+    text <- hashFileText path
+    hashFiles (acc * 1000003 + hashTextStrong text) rest
+
+-- | 内部：目录下所有 `.vuna` 文件的内容哈希。
+hashTree : Member nFs FsOp r => String -> Eff r Int
+hashTree dir =
+  do
+    files <- collectVunaFiles dir
+    hashFiles 0 files
+
+-- | 内部：`--last-failed` 的状态目录（`<root>/.local/test-suite`）。
+lastFailedDir : Env -> String
+lastFailedDir env = "${env.envRoot}/.local/test-suite"
+
+-- | 内部：上次失败的 case id 列表文件。
+lastFailedPath : Env -> String
+lastFailedPath env = "${lastFailedDir env}/last-failed"
+
+-- | 内部：读上次失败的 case id；没有状态文件时给空列表。
+lastFailedIds : Member nFs FsOp r => Env -> Eff r (List String)
+lastFailedIds env =
+  let
+    path = lastFailedPath env
+  in do
+    exists <- pathExistsFile path
+    if not exists then
+      pure []
+    else
+      do
+        text <- fsReadFile path
+        pure (filter (\line => line /= "") (lines text))
+
+-- | 内部：只留下 id 在上次失败列表里的 case。
+filterLastFailed : Member nFs FsOp r => Env -> List Case -> Eff r (List Case)
+filterLastFailed env cases =
+  do
+    ids <- lastFailedIds env
+    pure (filter (caseIdIn ids) cases)
+
+-- | 内部：把本次失败的 case id 写回状态文件，返回写入字节数（无失败时给 0）。
+recordLastFailed : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List CaseResult -> Eff r Int
+recordLastFailed env [] = pure 0
+recordLastFailed env results =
+  let
+    failed = filter isFailed results
+    text = join "\n" (map resIdOf failed)
+  in do
+    _ <- ensureDirPath (lastFailedDir env)
+    fmap natToInt (fsWriteFile (lastFailedPath env) text)
+
+-- | 内部：case id 是否在给定列表里。
+caseIdIn : List String -> Case -> Bool
+caseIdIn ids c = memName c.caseId ids
+
+resIdOf : CaseResult -> String
+resIdOf r = r.resId
+
+-- | 内部：整数列表最小值（空表给 0）。
+minInts : List Int -> Int
+minInts [] = 0
+minInts (x :: rest) = minIntsGo x rest
+
+minIntsGo : Int -> List Int -> Int
+minIntsGo acc [] = acc
+minIntsGo acc (x :: rest) = minIntsGo (if x < acc then x else acc) rest
+
+-- | 内部：整数列表最大值（空表给 0）。
+maxInts : List Int -> Int
+maxInts [] = 0
+maxInts (x :: rest) = maxIntsGo x rest
+
+maxIntsGo : Int -> List Int -> Int
+maxIntsGo acc [] = acc
+maxIntsGo acc (x :: rest) = maxIntsGo (if x > acc then x else acc) rest
+
+-- | 内部：是否是重复运行的结果。
+isRepeated : CaseResult -> Bool
+isRepeated r = r.resRuns > 1
 
 resChecksOf : CaseResult -> Int
 resChecksOf r = r.resChecks
@@ -2974,18 +2119,7 @@ caseCost costs c =
 -- | 内部：按 case kind 给的默认权重：steps 1500、seed 800、runtime 500、golden / error 300、
 -- 其余 100。
 defaultCost : Case -> Int
-defaultCost c =
-  case c.caseKind of
-    CSteps _ => 1500
-    CSeed _ _ => 800
-    CRuntime _ _ _ => 500
-    CGolden _ _ _ _ _ _ _ => 300
-    CError _ _ _ _ _ => 300
-    CCheck _ _ _ => 100
-    CSessionCheck _ _ => 100
-    CLint _ _ => 100
-    CFix _ _ => 100
-    CBroken _ => 100
+defaultCost c = c.caseCostHint
 
 emptyBin : (List (Int, Case), Int)
 emptyBin = ([], 0)
@@ -3238,7 +2372,7 @@ applyShard env opts cases =
         bins <- lptBins env count (indexAll cases 0 [])
         let
           total = sumInts (map listLength bins)
-        in if total /= listLength cases then pure [Case "audit/shard" ["audit"] (CBroken "shard partition lost ${strOfInt (listLength cases - total)} case(s)") 0 "e2e" "tool"] else pure (map (\p => secondOf p) (nthBin index bins))
+        in if total /= listLength cases then pure [brokenCase "audit/shard" ["audit"] 0 "e2e" "tool" "shard partition lost ${strOfInt (listLength cases - total)} case(s)"] else pure (map (\p => secondOf p) (nthBin index bins))
 
 -- | 内部：给 case 配全局下标（从 0 起，保持发现顺序）。
 indexAll : List Case -> Int -> List (Int, Case) -> List (Int, Case)
@@ -3331,24 +2465,9 @@ corpusFamilyPrefix rel =
 pathTouches : String -> String -> Bool
 pathTouches changed rel = changed == rel || startsWith changed rel || startsWith rel changed
 
--- | 内部：case 依赖的路径（相对仓库根）；`CBroken` 没有路径。
+-- | 内部：case 依赖的路径（相对仓库根）；`Broken` 没有路径。
 casePaths : Env -> Case -> List String
-casePaths env c =
-  case c.caseKind of
-    CGolden source expected _ _ _ _ _ => [stripRoot env source, stripRoot env expected]
-    CError source diagPath _ _ _ => [stripRoot env source, stripRoot env diagPath]
-    CCheck source _ expectedErr =>
-      if expectedErr == "" then
-        [stripRoot env source]
-      else
-        [stripRoot env source, stripRoot env expectedErr]
-    CSessionCheck source diagPath => [stripRoot env source, stripRoot env diagPath]
-    CLint source expected => [stripRoot env source, stripRoot env expected]
-    CFix source expected => [stripRoot env source, stripRoot env expected]
-    CRuntime source expected _ => [stripRoot env source, stripRoot env expected]
-    CSeed source expected => [stripRoot env source, stripRoot env expected]
-    CSteps path => [stripRoot env path]
-    CBroken _ => []
+casePaths env c = map (stripRoot env) c.caseInputs
 
 -- | 内部：章节 / 步骤文件的文本认领：文件里提到被改动的 corpus 目录，或本身被改动，就算相关。
 claimTextTouches : Member nFs FsOp r => Env -> String -> List String -> Eff r Bool
@@ -3366,12 +2485,19 @@ caseAffected env changed c =
   if any isGlobalChange changed then
     pure True
   else
-    case c.caseKind of
-      CSteps path => claimTextTouches env path changed
-      _ =>
+    case stepsInputOf c of
+      Just path => claimTextTouches env path changed
+      Nothing =>
         let
           paths = casePaths env c
         in pure (any (\rel => any (\p => pathTouches p rel) changed) paths)
+
+-- | 内部：case 的 `.steps` 输入（没有时 `Nothing`）。
+stepsInputOf : Case -> Maybe String
+stepsInputOf c =
+  case filter (\p => endsWith ".steps" p) c.caseInputs of
+    p :: _ => Just p
+    [] => c.caseSteps
 
 -- | 内部：谓词在列表上是否存在命中（本模块不用 base 的入口）。
 any : (a -> Bool) -> List a -> Bool
@@ -3557,7 +2683,7 @@ caseOfJob cases j = lookupCase cases j.jobCase.caseId
 
 -- | 内部：按 id 找 suite case（调度表里只有 id；找不到时用占位）。
 lookupCase : List Case -> String -> Case
-lookupCase [] id = Case id [] (CBroken "missing case") 0 "fast" "tool"
+lookupCase [] id = brokenCase id [] 0 "fast" "tool" "missing case"
 lookupCase (c :: rest) id = if c.caseId == id then c else lookupCase rest id
 
 -- | 内部：行收口失败时一个 case 的结果。
@@ -3600,47 +2726,25 @@ insertIndexPair p [] = [p]
 insertIndexPair p (q :: rest) =
   if firstOf p <= firstOf q then p :: q :: rest else q :: insertIndexPair p rest
 
--- | 内部：suite case → `Test.Case`，体里跑 suite pipeline。
+-- | 内部：suite case → `Test.Case`。
 nextCaseOf : Env -> Case -> TCase.Case
 nextCaseOf env c =
   let
-    base = Corpus.testCaseOf c
     timeout =
       if env.envRepeat > 1 && c.caseTimeout > 0 then
         c.caseTimeout * env.envRepeat
       else
         c.caseTimeout
-    meta = { base.caseMeta | metaTimeoutSecs = timeout }
-  in { base
-    | caseBody = if env.envRepeat > 1 then repeatBody env c else nextBody env c,
-    caseMeta = meta
-  }
+    meta = TCase.Meta c.caseTags c.caseTier c.caseMatrix c.caseLane TCase.Shared timeout
+    body = if env.envRepeat > 1 then repeatBody env c else caseBody env c
+  in TCase.Case c.caseId meta c.caseState body
 
--- | 内部：case 体。已迁移的 kind 直接写 `Test.Expect`；其余仍在 `TestActionOp` 下
--- 跑 `runCase` 并映射断言。
-nextBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-nextBody env c =
-  case c.caseKind of
-    CCheck source expectPass expectedErr => TCheck.checkBody env source expectPass expectedErr
-    CSessionCheck source diagPath => TCheck.sessionCheckBody env source diagPath
-    CLint source expected => TLint.lintBody env c.caseTimeout source expected
-    CFix source expected => TLint.fixBody env c.caseTimeout source expected
-    CError source diagPath wantInterp wantCheck wantCompile =>
-      TError.errorBody env c.caseTimeout c.caseId source diagPath wantInterp wantCheck wantCompile
-    CRuntime source expected exitCode =>
-      TRuntime.runtimeBody env c.caseTimeout c.caseId source expected exitCode
-    CGolden source expected wantInterp wantCheck wantCompile wantRun wantCompare =>
-      let
-        targets = selectedTargets env c
-      in if matrixLayer c.caseMatrix == "effect" then
-        TGolden.crossBody env c.caseTimeout c.caseId source expected targets
-      else
-        case targets of
-          ["ocaml"] => TGolden.goldenBody env c.caseTimeout c.caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare
-          others => TGolden.crossBody env c.caseTimeout c.caseId source expected others
-    CSeed source expected => TSeed.seedBody env c.caseTimeout c.caseId source expected
-    CSteps path => stepsBody env c path
-    CBroken _ => legacyBody env c
+-- | 内部：steps case 走路径执行器，其余 case 用 discovery 给的 body。
+caseBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+caseBody env c =
+  case c.caseSteps of
+    Just path => stepsBody env c path
+    Nothing => c.caseBodyOf env
 
 -- | 内部：`--repeat` 的 case body：按次数顺序跑，并记录每轮耗时。
 repeatBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -3663,13 +2767,9 @@ runRepeated env c fuel i acc =
   else
     do
       start <- TEnv.hostClockNow
-      nextBody { env | envTestSeed = env.envTestSeed + i * 7919 } c
+      caseBody { env | envTestSeed = env.envTestSeed + i * 7919 } c
       end <- TEnv.hostClockNow
       runRepeated env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
-
--- | 内部：尚未迁移的 kind 继续跑 legacy pipeline。
-legacyBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-legacyBody env c = TEnv.runScoped (scope (nextAction env c))
 
 -- | 内部：steps 的实际动作行。
 stepsRun : Env -> Case -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ClockOp :: Named "default" ProcessOp :: EffCore.Nil) CaseResult
@@ -3695,30 +2795,6 @@ checkLegacyAll (a :: rest) =
   do
     TEnv.check (TExpect.expectTrue a.assertionName a.assertionOk a.assertionDetail)
     checkLegacyAll rest
-
--- | 内部：pipeline 断言 → `Test.Expect`（与 `nextAction` 同一行）。
-assertionEff : Assertion -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
-assertionEff a = TEnv.check (TExpect.expectTrue a.assertionName a.assertionOk a.assertionDetail)
-
--- | 内部：suite pipeline 的动作（行里是 case 体实际会碰到的效应）。
-nextAction : Env -> Case -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
-nextAction env c =
-  do
-    res <- runCase env c
-    _ <- TEnv.emit "suite.status" res.resStatus
-    _ <- TEnv.emit "suite.ms" (strOfInt res.resMs)
-    _ <-
-      if res.resRuns > 1 then
-        TEnv.emit
-          "jitter"
-          ("runs=${strOfInt res.resRuns} min=${strOfInt res.resMinMs}ms max=${strOfInt res.resMaxMs}ms spread=${strOfInt (res.resMaxMs - res.resMinMs)}ms flips=${strOfInt res.resFlips}")
-      else
-        pure MkUnit
-    _ <- mapM assertionEff res.resAssertions
-    case res.resStatus of
-      "skip" => TEnv.skipCase (join "; " res.resMessages)
-      "fail" => if res.resFail > 0 then pure MkUnit else TEnv.hardFail (TExpect.failureOf "case" "" (join "\n" res.resMessages) "case failed")
-      _ => pure MkUnit
 
 -- | 内部：`--list`：id 由 `Test.Case` 渲染。
 listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> List Case -> Eff r Int
@@ -3763,18 +2839,7 @@ caseRootsAbs c = map rootOfPath (casePathsAbs c)
 
 -- | 内部：case 依赖的绝对路径。
 casePathsAbs : Case -> List String
-casePathsAbs c =
-  case c.caseKind of
-    CGolden source expected _ _ _ _ _ => [source, expected]
-    CError source diagPath _ _ _ => [source, diagPath]
-    CCheck source _ expectedErr => if expectedErr == "" then [source] else [source, expectedErr]
-    CSessionCheck source diagPath => [source, diagPath]
-    CLint source expected => [source, expected]
-    CFix source expected => [source, expected]
-    CRuntime source expected _ => [source, expected]
-    CSeed source expected => [source, expected]
-    CSteps path => [path]
-    CBroken _ => []
+casePathsAbs c = c.caseInputs
 
 -- | 内部：`.../app/Main.vuna` → 包根目录（带尾 `/`）；其余原样。
 rootOfPath : String -> String
@@ -3788,13 +2853,22 @@ rootOfPath path =
 claimTextPairs : Member nFs FsOp r => List Case -> Eff r (List (String, String))
 claimTextPairs [] = pure []
 claimTextPairs (c :: rest) =
-  case c.caseKind of
-    CSteps path =>
-      do
-        text <- fsReadFile path
-        more <- claimTextPairs rest
-        pure ((path, text) :: more)
-    _ => claimTextPairs rest
+  do
+    here <- readStepTexts c.caseInputs
+    more <- claimTextPairs rest
+    pure (append here more)
+
+-- | 内部：读取一组输入里的 `.steps` 文本。
+readStepTexts : Member nFs FsOp r => List String -> Eff r (List (String, String))
+readStepTexts [] = pure []
+readStepTexts (p :: rest) =
+  if endsWith ".steps" p then
+    do
+      text <- fsReadFile p
+      more <- readStepTexts rest
+      pure ((p, text) :: more)
+  else
+    readStepTexts rest
 
 -- | 内部：是否有 steps 文本提到该路径（test 根相对全路径或其 corpus 目录）。
 anyText : List (String, String) -> String -> Bool
@@ -3905,13 +2979,13 @@ auditCases : List String -> List Case
 auditCases [] = []
 auditCases paths =
   [
-    Case
+    brokenCase
       "audit/orphans"
       ["audit"]
-      (CBroken "${strOfInt (listLength paths)} orphan fixture(s): ${commaJoin (takeFirst 12 paths)}")
       0
       "e2e"
       "tool"
+      "${strOfInt (listLength paths)} orphan fixture(s): ${commaJoin (takeFirst 12 paths)}"
   ]
 
 -- | `--audit`：列出未认领的夹具，返回退出码（有孤儿即 1）。
@@ -4036,7 +3110,7 @@ runSuiteOnce sess opts suite =
       --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
       --   ② case 总数下限——整族从 suite.toml 消失时，①会连目录一起看不到；
       --   ③ area 覆盖——每个 case 至少一个 `area:` tag（词表由 VUNA_SUITE_AREAS 注入）。
-      minCase = if suite.suiteMinCases > 0 && listLength discovered < suite.suiteMinCases then [Case "audit/min-cases" ["audit"] (CBroken "only ${strOfInt (listLength discovered)} case(s) discovered, suite.toml requires >= ${strOfInt suite.suiteMinCases}") 0 "e2e" "tool"] else []
+      minCase = if suite.suiteMinCases > 0 && listLength discovered < suite.suiteMinCases then [brokenCase "audit/min-cases" ["audit"] 0 "e2e" "tool" "only ${strOfInt (listLength discovered)} case(s) discovered, suite.toml requires >= ${strOfInt suite.suiteMinCases}"] else []
       cases0 = filterCases opts (append (append (append discovered (areaAuditCase knownAreas discovered)) (auditCases orphans)) minCase)
     in do
       -- 预热依赖接口（仅真正跑 case 时）：共享 store 只需预热一次。
@@ -4064,70 +3138,3 @@ relativeTo base path =
       path
   else
     path
-
--- 诊断 JSON 归一化用（`Base.Data.String` 没有 replace）。
--- | 内部：把 `haystack` 里所有 `needle` 换成 `replacement`。
-replaceAllText : String -> String -> String -> String
-replaceAllText needle replacement haystack =
-  let
-    chars = strUnpack haystack
-  in strPack (reverse (replaceAllGo needle replacement chars [] chars))
-
--- | 内部：`replaceAllText` 的递归体（`acc` 逆序累积输出）。
-replaceAllGo : String -> String -> List Int -> List Int -> List Int -> List Int
-replaceAllGo needle replacement rest acc [] = acc
-replaceAllGo needle replacement rest acc (_ :: fs) = replaceStep needle replacement rest acc fs
-
--- | 内部：在当前位置尝试匹配 `needle` 并替换，不匹配时前进一个字节继续。
-replaceStep : String -> String -> List Int -> List Int -> List Int -> List Int
-replaceStep needle replacement [] acc fs = acc
-replaceStep needle replacement (c :: cs) acc fs =
-  if prefixOfInts (strUnpack needle) (c :: cs) then
-    replaceAllGo
-      needle
-      replacement
-      (dropNInts (length (strUnpack needle)) (c :: cs))
-      (append (reverse (strUnpack replacement)) acc)
-      fs
-  else
-    replaceAllGo needle replacement cs (c :: acc) fs
-
--- | 内部：第一个字节列表是否为第二个的前缀。
-prefixOfInts : List Int -> List Int -> Bool
-prefixOfInts [] _ = True
-prefixOfInts _ [] = False
-prefixOfInts (a :: xs) (b :: ys) = if a == b then prefixOfInts xs ys else False
-
--- | 内部：丢弃前 `n` 个字节。
-dropNInts : Int -> List Int -> List Int
-dropNInts n xs =
-  if n <= 0 then
-    xs
-  else
-    case xs of
-      [] => []
-      _ :: rest => dropNInts (n - 1) rest
-
--- | 内部：`--bless-diag` 的写盘文本：结构化诊断 → JSON；路径按夹具约定归一
--- （夹具目录内 `./x`、`test/` 下 `corpus/x`、base 记 `<BASE>/`），环境路径用
--- `<ROOT>`/`<BASE>` 占位，本地与 nix 构建可比。
-blessDiagText : Env -> String -> List Diagnostic -> String
-blessDiagText env diagPath ds =
-  let
-    raw = Vuna.Compiler.Base.Diag.Format.renderJsonList "en" ds
-    dir = Vuna.Cli.Args.parentOf diagPath
-    t1 = if endsWith "expected.diag.json" diagPath then replaceAllText "${dir}/" "./" raw else raw
-    t2 = replaceAllText "${env.envTestRoot}/" "" t1
-    t3 = replaceAllText env.envBase "<BASE>" t2
-  in replaceAllText env.envRoot "<ROOT>" t3
-
--- | 内部：向上找含 `.package-dir` 标记的包根；找不到给空串。当前无调用者，目录型 error
--- case 走 `probePackageIn`。
-pkgRootOf : Member nFs FsOp r => String -> Int -> Eff r String
-pkgRootOf dir fuel =
-  if fuel <= 0 then
-    pure ""
-  else
-    do
-      exists <- pathExistsFile "${dir}/.package-dir"
-      if exists then pure dir else pkgRootOf (Vuna.Cli.Args.parentOf dir) (fuel - 1)

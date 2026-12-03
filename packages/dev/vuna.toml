@@ -26,7 +26,6 @@ modules = [
   "Vuna.Cli.Suite",
   "Vuna.Dev.Test.Action",
   "Vuna.Dev.Test.Build",
-  "Vuna.Dev.Test.CasePlan",
   "Vuna.Dev.Test.Check",
   "Vuna.Dev.Test.Corpus",
   "Vuna.Dev.Test.Diag",
