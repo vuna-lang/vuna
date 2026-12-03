@@ -15,7 +15,18 @@ HashMap.fromList / insert / insertAll / lookup / member / toList / size / ofName
 
 单次查找 = 深度次 `fragment` + `popcount32` + `Array.get`，最后在桶内做 `Eq`（正常分布下 1–2 次比较）；泛型容器的键比较与哈希经 `Eq` / `Hashable` 字典（具体 String/Int 类型下是静态派发）。`HashMap` 的绝对读数随生成程序与机器变化，统一用 `vuna-perf --only hashmap --only hashmap_remove --only hashmap_collide` 量，基线在 `bench/baselines/programs.json`。
 
-小表快路径：≤16 条走扁平桶，超过展开成 HAMT，删到 ≤8 条再收回（滞回）。探针（OCaml 后端，String 键，逐项重复取中位）显示扁平桶与 HAMT 的 `lookup` 交叉约在 n≈12–16、`build` 交叉约在 n≈20–24；取 16/8 让切换时 `lookup` 不掉速，滞回避免阈值附近反复转换。5k String 键的 `hashmap` 仍比旧 1024 桶实现慢约 25–28%：旧实现固定在 10 bit（两层），满位宽 HAMT 在 5k 规模需要第三层；大表与碰撞路径的收益见上。
+小表快路径：≤16 条走扁平桶，超过展开成 HAMT，删到 ≤8 条再收回（滞回）。探针（OCaml 后端，String 键，逐项重复取中位）显示扁平桶与 HAMT 的 `lookup` 交叉约在 n≈12–16、`build` 交叉约在 n≈20–24；取 16/8 让切换时 `lookup` 不掉速，滞回避免阈值附近反复转换。路径复制侧：`arrayInsertAt`/`arrayRemoveAt` 原语去掉插/删槽位的 `toList`/`fromList` 桥接，32 槽全满的分支改用 `HamtFull`（不再 bitmap/popcount）。5k String 键的 `hashmap` 与旧 1024 桶实现持平（5.88 ms vs 5.86 ms），`hashmap_collide` 约 2.1× 更快（14.1 ms vs 29.5 ms）；`hashmap_remove` 仍慢约 15%（17.5 ms vs 15.2 ms），主要剩在删除路径的 HAMT 层数与桶扫描。
+
+**与 Haskell `unordered-containers` 的对照**（GHC 9.12.4 / unordered-containers 0.2.21，`-O2`；同一探针：String 键 `0..n-1`，逐条 `insert` 后逐条 `lookup`，CPU 时间）：
+
+| n | 实现 | build ns/op | lookup ns/op |
+| ---: | --- | ---: | ---: |
+| 5000 | Vuna（OCaml 后端） | 110 | 72 |
+| 5000 | Haskell | 99 | 53 |
+| 100000 | Vuna（OCaml 后端） | 514 | 439 |
+| 100000 | Haskell | 514 | 343 |
+
+5k 规模 build 约 1.1×、lookup 约 1.4×；100k 规模 build 约 1.0×、lookup 约 1.3×。Haskell 仍有 `Full`/`ptrEq`/`unsafeInsert`/GHC 特化等优势；Vuna 的 `arrayInsertAt`/`arrayRemoveAt` 已去掉路径复制里的列表桥接，并补了 `Full` 节点。探针与机器条件见 `bench/README.md`；这是同机 CPU 读数，不是墙钟。
 
 `Sols` 里有两张表：解表（`solsTbl`）与元变量创建深度表（`solsDepth`），键都是元变量
 编号，均用 `HashMap Int`；`metaLookup` 查 `ecSolTbl`（O(1)），`metaLookupList` 只保留给
