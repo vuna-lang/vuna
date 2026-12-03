@@ -2277,7 +2277,6 @@ cliInheritedEnv =
     "VUNA_LOG_FILE",
     "VUNA_OBS",
     "VUNA_OBS_SAMPLE",
-    "VUNA_RELEASE",
     "VUNA_ELAB_FULL",
     "VUNA_IFACE_AUDIT",
     "VUNA_IFACE_SELFTEST",

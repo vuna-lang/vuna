@@ -68,7 +68,7 @@ export record Package(..) where
 --   - Maybe Package  = 包本体（base-only 时为 Nothing：文件不属于任何包）
 --   - List Root      = 模块根列表（自己 lib 在最前，随后是依赖闭包）
 --   - String         = 包名（base-only 时为 ""）
---   - Bool           = release 构建模式（`--release` / `VUNA_RELEASE=1`；只影响诊断拒绝，
+--   - Bool           = release 构建模式（`--release`；只影响诊断拒绝，
 --                      不改变产物，因此不参与缓存指纹）。
 export record PackageContext where
   contextDir : String

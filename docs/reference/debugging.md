@@ -107,7 +107,7 @@ $ VUNA_LOG=debug ./.output/bin/demo
 1794470874925811 DEBUG Main 42       # stderr：dbgShow
 ```
 
-**release 构建**（`--release` 或 `VUNA_RELEASE=1`；CLI 边界解析成显式 Bool）拒绝
+**release 构建**（`--release`；CLI 边界解析成显式 Bool）拒绝
 `assert` / `todo`；`log!` / `dbgShow` 是调试输出、release 构建仍可用（开关仍是 `VUNA_LOG`）：
 
 ```console
