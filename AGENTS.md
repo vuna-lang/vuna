@@ -35,7 +35,7 @@ vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，
    out-link，可能指向别的产物或旧二进制，需要固定二进制时先显式重建；
 3. 远端稳定版（`nix registry list` 的别名）：`nix run vuna -- <subcommand>`；
 4. 测试：`nix run .#vuna-run-tests`（`nix/run-tests.nix`；`--list` / `--only <owner/family>` 过滤，
-   无参数等价 `vuna-dev suite test/suite.toml`；`--jobs auto` 用全部可用核）；
+   无参数等价 `vuna test --all`；`--jobs auto` 用全部可用核）；
 5. 改**工具链 / 插件**（`packages/{cli,toolchain,dev,target-*}`）时有两种循环：`nix build .#vuna`
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用
    `nix/tools/dev-loop.sh`。口径与读数见 [tooling.md §0](docs/reference/tooling.md)。
@@ -196,9 +196,9 @@ Fixture / Host / Schedule / Engine / Report / Bundle / Project / Property，lib 
 `packages/compiler/app/Main.vuna` 同时是 `vuna-compiler` 插件入口（与自举 stage-1 同一产物，`--vuna-describe` 供入口收集命令面）；
 `seed-ocaml/` = 提交入库的 OCaml 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
 WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = 门禁登记表（`registry.toml`）、
-入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）；`test/` = driver 清单
-（`suite.toml`）+ runner 夹具/全局名单（`suite/`）；各包 `test/` = 独立 suite（`suite.toml` +
-`corpus/` + `steps/`）与 `vuna test` 单元测试；`bench/`（仓库根）= 生成程序与编译器基准；
+入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）；`test/` = 仓库测试账本（`features.toml`、`ledger.toml`、`suite/` 全局名单）；
+各包 `test/` = 夹具（`corpus/` + `steps/`）与 `vuna test` 单元测试；family 配置在包 `vuna.toml` 的
+`[test.family.*]`；`bench/`（仓库根）= 生成程序与编译器基准；
 `examples/` = 多包示例；`.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +
 lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）+ CI 门禁（`checks/`）+
 seed 工具（`nix/seed/`）+ 开发工具（`tools/`）；`docs/` = 分层文档。

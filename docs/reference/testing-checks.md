@@ -90,7 +90,7 @@ native 窄档由 `checks plan --matrix` 放进 PR 的 matrix 并行，不和 gro
 ### PR 的 area 切片
 
 `checks/slices.nix` 把 area 组合成独立 check（独立 store path），PR 只构建命中的那些。
-用例侧的影响面在 `suite.toml` 的 `[family.<name>] areas` 与 `*.steps` 的 `# areas:` 里
+用例侧的影响面在包 manifest 的 `[test.family.<name>] areas` 与 `*.steps` 的 `# areas:` 里
 声明（语义与 `--area` 见 [testing.md](testing.md)「影响面（area）与 PR 切片」）：
 
 | 切片 | area | tier | backend | 单测包 |
@@ -153,7 +153,7 @@ substitute。restore / save 是独立 action，门禁失败也照常保存。
   （不算 skip，`--strict-skips` 不抓），见 [wasm.md](wasm.md) §8.5。
   ocaml 的完整门禁仍由 `vuna-tests-gate` 逐份调用各包 suite 承担。
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / **suite 清单**）——
-  `test/suite.toml` 的 driver 清单必须覆盖所有 `packages/*/test/suite.toml`，且每个 suite
+  family 配置随包 manifest（`[test.family.*]`），`test/ledger.toml` 必须给出 `[min_cases]`，且每个 family
   带 `owner` 与正的 `min_cases`。
 - `vuna-lint`：`closed-adt-catch-all` 在 `recommended` 里，`--max-warnings 0` 已经覆盖；
   「它必须留在 recommended」的收口断言由 `packages/toolchain/test/ClosedAdtCatchAll.vuna`
