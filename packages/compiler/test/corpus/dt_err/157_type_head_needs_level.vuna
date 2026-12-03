@@ -1,0 +1,7 @@
+-- `Type` 头的实参必须是层级字面量；`Type` 只做结构放行（`Resolve.isUniverseName`），
+-- 实参的合法性由精化器判，非层级实参报 `TC_TypeLevelArg`（不是被静默吞掉）。
+bad : Type Missing
+bad = Int
+
+main : Int
+main = 0

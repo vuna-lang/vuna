@@ -1,0 +1,13 @@
+-- 列表构造子短名（`Nil` / `Cons` / `::`）不做「本地词法遮蔽 import」，而是本地 ∪ import
+-- 候选 union：本地 `Nil` 与 import 的 `List.Nil` 都进候选，使用点按期望类型消歧。
+-- 这里没有期望类型，两个候选无法消解 ⇒ `TC_AmbiguousCtor`（不是静默选本地）。
+import Base.Data.List as List
+
+data Wrap : Type where
+  Nil : Wrap
+
+bad : Int
+bad = let xs = Nil in 0
+
+main : Int
+main = 0

@@ -1,0 +1,26 @@
+-- 可在定义体里引用的前导隐式 binder 的域由单一清单 `Resolve.implicitBinderDomainNames`
+-- 判定：`String` / `Type` / `Row`（含 canonical 拼写）。精化器把这些 binder 绑成擦除的
+-- lambda，body 的类型位置能按名字引用到它们。其它域（`{x : a}` / `{n : Nat}`）不是可引用
+-- 隐式 binder——负例见 `dt_err/43_implicit_unnameable`。
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+
+tag : {n : String} -> Int -> Int
+tag x =
+  let
+    y : Int
+    y = x
+  in y
+
+keep : {a : Type} -> a -> a
+keep x =
+  let
+    y : a
+    y = x
+  in y
+
+named : {r : Row} -> {w : Member (Named "real" ConsoleOp) r} -> Eff r Int
+named = pure 5
+
+main : Int
+main = keep 42

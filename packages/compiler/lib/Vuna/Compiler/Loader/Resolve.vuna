@@ -49,6 +49,29 @@ builtinArity name =
     Just i => if intrinsicVisible i then Just (intrinsicArity i) else Nothing
     Nothing => Nothing
 
+-- 类型层的形式头名（唯一清单）：宇宙 `Type` 与函数箭头 `->`。它们在类型位置原样放行，
+-- 不当作普通名字查命名空间；`Type 1` 的层级合法性由精化器判。`_` 是洞，走洞规则。
+typeFormNames : List String
+typeFormNames = typeFormNameTypes
+
+isTypeFormName : String -> Bool
+isTypeFormName name = memName name typeFormNames
+
+-- 宇宙头 `Type` 的应用（`Type 1`）在类型位置只做结构放行、不解析实参：实参是层级
+-- 字面量（`EInt`），不是名字。只有 `Type` 如此，`->` 的实参仍是类型表达式。
+isUniverseName : String -> Bool
+isUniverseName name = name == "Type"
+
+-- 列表族的构造子短名（唯一清单）。这些短名在解析时不做「本地词法遮蔽 import」，
+-- 而是本地 ∪ import 候选 union：`Nil` 在 `List` 与 `Row` 两族同名（`dt_err/96`），
+-- 靠使用点的期望类型消歧；`Cons` 是同形用户族的 fallback 拼写（列表字面量展开按短名
+-- 找族，见 `Elab.Coverage` / `Elab.Match`）。
+listCtorShortNames : List String
+listCtorShortNames = ["Nil", "Cons", "::"]
+
+isListCtorShortName : String -> Bool
+isListCtorShortName name = memName name listCtorShortNames
+
 isBuiltinName : String -> Bool
 isBuiltinName name =
   case builtinArity name of
@@ -66,7 +89,7 @@ isDtPreludeName : String -> Bool
 isDtPreludeName name = memName name dtPreludeNames
 
 dtPreludeNames : List String
-dtPreludeNames = append ["Type", "->", "_"] (append preludeTypeNames preludeValueNames)
+dtPreludeNames = append (append typeFormNames ["_"]) (append preludeTypeNames preludeValueNames)
 
 -- 运算符别名替换与中缀重排已由 `Loader.Fixity` 在 resolve **之前**完成
 -- （`==` 等已变成 `eq` 等名字），这里没有运算符别名表。
@@ -196,7 +219,7 @@ ctorCandidates modules prefix ns _imports name =
       \imp =>
         let
           local = localCtorTargets prefix ns name
-        in if notEmptyList local && name /= "Nil" && name /= "Cons" && name /= "::" then OkC local else OkC (nubNames (append local imp))
+        in if notEmptyList local && not (isListCtorShortName name) then OkC local else OkC (nubNames (append local imp))
     )
 
 -- | 列表是否非空。
@@ -409,7 +432,7 @@ resolveTypeTarget modules label prefix ns imports name =
     OkC (mangle prefix name)
   else if isIntrinsicTypeName name then
     OkC name
-  else if name == "Type" || name == "->" then
+  else if isTypeFormName name then
     OkC name
   else if containsDot name then
     resolveDottedTypeTargetOnly modules label imports name
@@ -1119,16 +1142,34 @@ resolveDo fuel modules label prefix ns imports scope stmts blockSpan =
     case stmts of
       [] => psErr0At blockSpan DoBlockNeedsStatement
       [DExpr e sp] => resolveExpr (fuel - 1) modules label prefix ns imports scope e
-      _ => Vuna.Compiler.Base.Common.bind (resolveDoBind modules label prefix ns imports scope) (\bindName => resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName stmts blockSpan)
+      _ => Vuna.Compiler.Base.Common.bind (resolveDoBind blockSpan modules label prefix ns imports scope) (\bindName => resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName stmts blockSpan)
 
 -- 块作用域里的 `bind`：唯一真源是普通名字解析（局部 class 方法 / import 的值 / 外层局部
 -- 绑定都可能命中），支持「本地自定义 `class Monad`」的夹具。
--- | 在块作用域里解析 `bind` 一次（局部 class 方法 / import / 外层绑定都可能命中）。
-resolveDoBind : List Module -> String -> String -> Namespaces -> List Import -> List String -> Check String
-resolveDoBind modules label prefix ns imports scope =
-  case resolveGlobal modules label prefix ns imports scope ">>=" of
+--
+-- do 的 bind 方法在源码里有两种写法：运算符 `(>>=)`（`Base.Class.Monad` 的正式名字、
+-- `Elab.Class` 也把 `bind` 规范到它）与标识符 `bind`（用户本地 `class Monad` 常用）。
+-- 这里按**先 `>>=` 后 `bind`** 的顺序各解析一次：块作用域里两个写法都能命中时取 `>>=`；
+-- 这是显式记录的双名回落，不是隐式兜底。
+-- | 在块作用域里解析 `bind` 一次（按 `>>=` → `bind` 的双名表，`Monad` 方法两种写法都认）。
+doBindNameCandidates : List String
+doBindNameCandidates = [">>=", "bind"]
+
+resolveDoBind : Span -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Check String
+resolveDoBind blockSpan modules label prefix ns imports scope =
+  resolveDoBindTry blockSpan modules label prefix ns imports scope doBindNameCandidates
+
+-- | 逐个候选解析 bind 名：第一个成功即用；全部失败时报最后一个候选的错误。
+-- 失败位置落在 `do` 块（用户书写的唯一锚点），不留给无位置诊断。
+resolveDoBindTry : Span -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List String -> Check String
+resolveDoBindTry blockSpan modules label prefix ns imports scope [] =
+  rnAt1 blockSpan (UnknownVariable ">>=") ">>="
+resolveDoBindTry blockSpan modules label prefix ns imports scope [name] =
+  onErrDiag (withFallbackSpan blockSpan) (resolveGlobal modules label prefix ns imports scope name)
+resolveDoBindTry blockSpan modules label prefix ns imports scope (name :: rest) =
+  case resolveGlobal modules label prefix ns imports scope name of
     OkC n => OkC n
-    ErrC _ => resolveGlobal modules label prefix ns imports scope "bind"
+    ErrC _ => resolveDoBindTry blockSpan modules label prefix ns imports scope rest
 
 -- 非末条语句的链式降级：`bind` 已解析好，逐条解析语句表达式（do-binder 对后续语句可见，
 -- 与被降级的 lambda 作用域一致；`_` binder 不引入可见名字）。
@@ -1248,7 +1289,7 @@ resolveTypeName modules label prefix ns imports name =
     OkC (mangle prefix name)
   else if isIntrinsicTypeName name then
     OkC name
-  else if name == "Type" || name == "->" then
+  else if isTypeFormName name then
     OkC name
   else if isLowerTypeName name then
     resolveLowerTypeName modules label prefix ns imports name
@@ -1439,19 +1480,28 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
   else
     case ty of
       -- DT 的层级（`Type 1`）与洞（`_`）在这里只做结构放行，语义由下游检查器决定。
-      EApp (EVar "Type" _) args _ => OkC ty
+      -- `Type` 头的实参是层级字面量，不是名字：不解析实参，只放行整个应用；
+      -- `->` 或普通类型头仍逐项解析（共用 `resolveTypeApp`）。
+      EApp (f@(EVar head _)) args sp => if isUniverseName head then OkC ty else resolveTypeApp fuel modules label prefix ns imports bound f args sp
       -- 类型表达式里的字面量：Int / String 都放行（`Vec 3 a` / `Reader "books" Int`）；
       -- 其它表达式仍报 invalid type expression。
       EInt n _ => OkC ty
       EStr s _ => OkC ty
       EVar name sp => if memName name bound then OkC ty else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns modules prefix name then OkC ty else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownType name) name) else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
-      EApp fn args sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound fn) (\fn2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\dtv => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dtv) args) (\args2 => OkC (EApp fn2 args2 sp)))
+      EApp fn args sp => resolveTypeApp fuel modules label prefix ns imports bound fn args sp
       -- 同上——只做结构递归，允许与否交给下游检查器。
       EPi name implicit qty dom cod sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
       -- 兜底只产生统一诊断，不按构造子分派（抛错形状见 `invalidTypeExpr`）：新增构造子
       -- 默认仍报同一 `InvalidTypeExpression`，不需要在这里补分支。
       -- vuna-lint: disable-next-line closed-adt-catch-all
       _ => invalidTypeExpr ty
+
+-- | 类型位置的应用节点：头与实参各自按类型表达式解析（`Type` 头的结构放行在调用点）。
+resolveTypeApp : Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> List Expr -> NodeRef -> Check Expr
+resolveTypeApp fuel modules label prefix ns imports bound fn args sp =
+  Vuna.Compiler.Base.Common.bind
+    (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound fn)
+    (\fn2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\dtv => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dtv) args) (\args2 => OkC (EApp fn2 args2 sp)))
 
 resolveTypeTopName : String -> String -> String -> Check String
 resolveTypeTopName label prefix name =
@@ -1553,7 +1603,7 @@ leadingImplicitNames : Expr -> List String
 leadingImplicitNames (EPi n True _ dom cod _) =
   if n == "_" then
     leadingImplicitNames cod
-  else if isStringDomainExpr dom || isTypeDomainExpr dom || isRowDomainExpr dom then
+  else if isImplicitBinderDomain dom then
     n :: leadingImplicitNames cod
   else
     leadingImplicitNames cod
@@ -1623,18 +1673,16 @@ ctorPairTargets modules ((m, e) :: rest) =
     isCtor = e.kind == "ctor" || isDataOrRecordCtorTarget modules e.target
   in if isCtor then (::) e.target (ctorPairTargets modules rest) else ctorPairTargets modules rest
 
-isStringDomainExpr : Expr -> Bool
-isStringDomainExpr (EVar "String" _) = True
-isStringDomainExpr (EVar "Base.Data.String.String" _) = True
-isStringDomainExpr _ = False
+-- 可在定义体里引用的前导隐式 binder 的域（唯一清单）：`String` 名、`Type`、行 `Row`。
+-- 精化器把前导隐式 binder 都绑成擦除的 lambda，body 的类型位置用得到它们。名字同时给出
+-- 短名与 canonical 名：源码里 `String` / `Row` 尚未被解析成模块前缀，经 import 后引用的是
+-- canonical 名（`Base.Data.String.String` / `Base.Effect.Core.Row`），两种形态都认。
+-- 其它域（`{x : a}` / `{n : Nat}`）不是可引用的隐式 binder——子句体按名字引用它们会报
+-- `RN_UnknownVariable`（负例 `dt_err/43_implicit_unnameable`）。
+implicitBinderDomainNames : List String
+implicitBinderDomainNames =
+  [strTypeName, "Base.Data.String.String", "Type", "Row", effRowFamilyName]
 
--- 隐式类型 / 行 binder 的名字（`{a : Type}` / `{r : Row}`）也在定义体里可引用：
--- 精化器把前导隐式 binder 都绑成擦除的 lambda，body 的类型位置用得到它们。
-isTypeDomainExpr : Expr -> Bool
-isTypeDomainExpr (EVar "Type" _) = True
-isTypeDomainExpr _ = False
-
-isRowDomainExpr : Expr -> Bool
-isRowDomainExpr (EVar "Row" _) = True
-isRowDomainExpr (EVar "Base.Effect.Core.Row" _) = True
-isRowDomainExpr _ = False
+isImplicitBinderDomain : Expr -> Bool
+isImplicitBinderDomain (EVar name _) = memName name implicitBinderDomainNames
+isImplicitBinderDomain _ = False
