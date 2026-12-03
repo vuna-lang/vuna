@@ -1040,6 +1040,16 @@ baseIntrinsics =
       (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))))
       OpNone
       True,
+    Intrinsic
+      RtArrayInsertAt
+      (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))))
+      OpNone
+      True,
+    Intrinsic
+      RtArrayRemoveAt
+      (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IArray (IVar "a")))))
+      OpNone
+      True,
     Intrinsic RtArrayMake (IPi "a" (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))) OpNone True,
     Intrinsic RtArrayFromList (IPi "a" (IFun (IList (IVar "a")) (IArray (IVar "a")))) OpNone True,
     Intrinsic RtArrayToList (IPi "a" (IFun (IArray (IVar "a")) (IList (IVar "a")))) OpNone True,

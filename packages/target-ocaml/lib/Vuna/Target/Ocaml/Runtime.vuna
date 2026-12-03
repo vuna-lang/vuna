@@ -58,6 +58,8 @@ ocamlRtText RtArrayLength = "Array.length"
 ocamlRtText RtArrayEmpty = "[||]"
 ocamlRtText RtArrayGet = "Array.get"
 ocamlRtText RtArraySet = "dtp_arraySet"
+ocamlRtText RtArrayInsertAt = "dtp_arrayInsertAt"
+ocamlRtText RtArrayRemoveAt = "dtp_arrayRemoveAt"
 ocamlRtText RtArrayMake = "Array.make"
 ocamlRtText RtEffectPerformId =
   "(fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v))))"
