@@ -1,0 +1,43 @@
+-- | 测试来源：一个发现器产出的 case 集合。
+--
+-- `Source` 只描述「从某个根发现出来的一批 case」，不绑定 unit / family / steps 的
+-- 具体形态；`Test.Driver` 负责把多个 source 组合成项目、应用选择与报告。
+module Test.Source where
+
+import Base.Data.List
+import Test.Case
+import Test.Project
+
+-- | 一个测试来源。
+export record Source where
+  -- | 来源标签（出现在诊断与报告标题里）。
+  sourceLabel : String
+  -- | 来源根（发现时的起点；路径锚点迁移只影响发现器，不影响 Driver）。
+  sourceRoot : String
+  -- | 发现出的 case，按发现顺序。
+  sourceCases : List Case
+
+-- | 空来源。
+export emptySource : String -> String -> Source
+emptySource label root = Source label root []
+
+-- | 追加来源（保持顺序）。
+export appendSource : Source -> Source -> Source
+appendSource a b =
+  Source
+    (if a.sourceLabel == "" then b.sourceLabel else a.sourceLabel)
+    (if a.sourceRoot == "" then b.sourceRoot else a.sourceRoot)
+    (append a.sourceCases b.sourceCases)
+
+-- | 来源 → 项目。
+export projectOf : Source -> Project
+projectOf s = Project s.sourceLabel s.sourceCases
+
+-- | 多个来源合成一个项目。
+export sourcesProject : String -> List Source -> Project
+sourcesProject name sources = Project name (concatCases sources)
+
+-- | 内部：拼接全部 case。
+concatCases : List Source -> List Case
+concatCases [] = []
+concatCases (s :: rest) = append s.sourceCases (concatCases rest)

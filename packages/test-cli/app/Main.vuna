@@ -7,6 +7,7 @@ import Vuna.Cli.Test.Registry
 import Obs as Obs
 import Test.Bundle
 import Test.Case
+import Test.Driver
 import Test.Engine
 import Test.Env
 import Test.Expect
@@ -18,6 +19,7 @@ import Test.Project
 import Test.Property
 import Test.Report
 import Test.Schedule
+import Test.Source
 import Base.Effect.Types as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
