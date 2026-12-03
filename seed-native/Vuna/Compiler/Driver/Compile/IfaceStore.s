@@ -150,7 +150,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_moduleStateBase
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_contextRoots
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_contextAllRoots
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax

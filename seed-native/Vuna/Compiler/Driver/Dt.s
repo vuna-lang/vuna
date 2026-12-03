@@ -4427,7 +4427,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_splitGenerate:
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_rootDir_1]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_contextRoots
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_contextAllRoots
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov rsi, rax
