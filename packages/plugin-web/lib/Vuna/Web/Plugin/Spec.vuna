@@ -12,7 +12,7 @@ commands =
       ["web", "build"]
       GService
       "构建 web 应用（生成本地服务端二进制）"
-      "vuna web build <app-dir> [--out DIR] [--target ocaml|native] [--release]"
+      "vuna web build <app-dir> [--out DIR] [--target ocaml|native] [--release] [--framework DIR]"
       []
       [],
     subCmd ["web", "check"] GService "检查 web 应用" "vuna web check <app-dir>" [] [],

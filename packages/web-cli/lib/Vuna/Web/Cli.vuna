@@ -19,7 +19,7 @@ import Vuna.Web.Build as Build
 export usage : String
 usage =
   "usage: vuna-web-cli <command>\n"
-    ++ "  build <app-dir> [--out DIR] [--target ocaml|native] [--release]\n"
+    ++ "  build <app-dir> [--out DIR] [--target ocaml|native] [--release] [--framework DIR]\n"
     ++ "  check <app-dir>\n" ++ "  version\n"
 
 -- | 入口：分发并返回退出码。
@@ -55,33 +55,38 @@ checkCmd _ =
 
 -- | 解析 `build` 的参数：位置参数是应用目录，其余是开关。
 parseBuild : List String -> Check (String, Build.BuildOpts)
-parseBuild args = parseBuildGo args "" "ocaml" False Nothing
+parseBuild args = parseBuildGo args "" "ocaml" False "" Nothing
 
 -- | `parseBuild` 的扫描循环。
-parseBuildGo : List String -> String -> String -> Bool -> Maybe String -> Check (String, Build.BuildOpts)
-parseBuildGo args out target release dir =
+parseBuildGo : List String -> String -> String -> Bool -> String -> Maybe String -> Check (String, Build.BuildOpts)
+parseBuildGo args out target release framework dir =
   case args of
     [] =>
       case dir of
         Nothing => err "build requires <app-dir>"
-        Just d => OkC (d, Build.BuildOpts out target release)
+        Just d => OkC (d, Build.BuildOpts out target release framework)
     "--out" :: value :: rest =>
       if strLength value > 0 then
-        parseBuildGo rest value target release dir
+        parseBuildGo rest value target release framework dir
       else
         err "--out requires a value"
     "--target" :: value :: rest =>
       if validTarget value then
-        parseBuildGo rest out value release dir
+        parseBuildGo rest out value release framework dir
       else
         err "--target requires ocaml or native (wasm is not a server target)"
-    "--release" :: rest => parseBuildGo rest out target True dir
+    "--release" :: rest => parseBuildGo rest out target True framework dir
+    "--framework" :: value :: rest =>
+      if strLength value > 0 then
+        parseBuildGo rest out target release value dir
+      else
+        err "--framework requires a value"
     a :: rest =>
       if startsWith "-" a then
         err "unknown flag ${a}"
       else
         case dir of
-          Nothing => parseBuildGo rest out target release (Just a)
+          Nothing => parseBuildGo rest out target release framework (Just a)
           Just _ => err "build takes exactly one <app-dir>"
 
 -- | 服务端可用的目标。
