@@ -55,7 +55,8 @@ printHelp path =
 -- | 内部：分派——本插件只有 `fmt` 一条命令。
 dispatch : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
 dispatch ("fmt" :: rest) = fmtArgs rest
-dispatch _ = printText (unknownCommandText (join " " []))
+dispatch (arg :: _) = printText (unknownCommandText arg)
+dispatch [] = printText (unknownCommandText "")
 
 -- | 内部：打印文本并返回 0。
 printText : String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int

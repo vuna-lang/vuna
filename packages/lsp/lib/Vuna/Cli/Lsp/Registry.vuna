@@ -57,7 +57,8 @@ printHelp path =
 -- | 内部：分派——本插件只有 `lsp` 一条命令。
 dispatch : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, ExitOp, ArgsOp] Int
 dispatch ("lsp" :: rest) = runLspTool rest
-dispatch _ = printText (unknownCommandText "")
+dispatch (arg :: _) = printText (unknownCommandText arg)
+dispatch [] = printText (unknownCommandText "")
 
 -- | 内部：打印文本并返回 0。
 printText : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, ExitOp, ArgsOp] Int
