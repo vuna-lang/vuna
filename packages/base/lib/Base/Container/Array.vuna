@@ -31,6 +31,14 @@ set a i v = arraySet a (natToInt i) v
 export make : Nat -> a -> Array a
 make n v = arrayMake (natToInt n) v
 
+-- | 在位置 `i` 插入 `v`，返回**新数组**；`i` 允许等于长度（追加），越界是宿主 `Invalid_argument`。
+export insertAt : Array a -> Nat -> a -> Array a
+insertAt a i v = arrayInsertAt a (natToInt i) v
+
+-- | 删除位置 `i` 的元素，返回**新数组**；越界是宿主 `Invalid_argument`。
+export removeAt : Array a -> Nat -> Array a
+removeAt a i = arrayRemoveAt a (natToInt i)
+
 -- 经 `toList` 复用 `Eq (List a)`。
 instance Eq a => Eq (Array a) where
   (==) a b = toList a == toList b
