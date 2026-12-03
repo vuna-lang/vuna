@@ -12,8 +12,13 @@ module Vuna.Compiler.Frontend.Canonical.Ast where
 --     `ClassMethod` 的 `Span` 字段全部丢弃，解码时只能还原成 `noSpan`
 --     （`Span "" 0 0 0 0 0 0`）——所以 roundtrip 的判据是「编码相同」
 --     （encode∘decode∘encode = encode），不是原值相等。
---   * **tag = 构造子声明顺序**，从 0 开始，和 `Frontend.Ast` 的 `data` 声明逐行对应。
---     新增构造子只能追加在末尾；插入会改变既有 tag 的含义，等于换格式。
+--   * **tag 来自闭合枚举**：每个参与编码的 ADT 都在本模块配一个 nullary 的 tag 枚举
+--     （`ExprTag` / `DeclTag` …，`deriving (Eq, Enumerate)`），tag 数字 = 该枚举的
+--     `allValues` 声明序。编码分支与解码分支分别对该 ADT / 该枚举**穷尽匹配**：
+--     新增构造子而不接编码器（或新增 tag 枚举成员而不接解码器）是**编译错误**
+--     （`TC_NotExhaustive`），不会静默位移。字节格式由 tag 枚举的顺序定义，
+--     与 `Frontend.Ast` 的声明顺序解耦：在 AST 中间插构造子不再改变既有 tag 的含义。
+--     tag 枚举只追加、不重排既有成员——那是 ABI 变更。
 --   * **字段按声明顺序**写（记录与 data 构造子同规则），解码按同一顺序消费。
 --   * **自定界**：原子走 `Canonical.Bytes` 的文法（`#n;` / `i<n>;` /
 --     `s<n>:<bytes>` / `b0|b1` / `[n:<items>` / `0|1<item>`），串接无歧义，
@@ -32,6 +37,7 @@ module Vuna.Compiler.Frontend.Canonical.Ast where
 -- 都传 `(fuel - 1)`，因此每次回到同一函数 fuel 严格下降。只在 roundtrip 自检 /
 -- 测试里用（生产写侧只编码）。`decXComplete` 用整串长度当 fuel，并要求恰好消费完，
 -- 是测试入口。
+import Base.Class.Enumerate
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -45,22 +51,191 @@ noSpan : Span
 noSpan = Span "" 0 0 0 0 0 0
 
 -- ---------------------------------------------------------------
+-- tag 表：闭合枚举的声明序就是字节 ABI
+-- ---------------------------------------------------------------
+-- 每个参与编码的闭集 ADT 在这里配一个 nullary tag 枚举（`deriving (Eq, Enumerate)`）：
+-- 枚举成员的声明序即 tag 数字，`allValues` 是全集。编码分支对 ADT 穷尽匹配、并显式引用
+-- 对应枚举成员；解码先把 `#n;` 落回枚举成员（越界 = 解码失败），再对枚举穷尽匹配。
+-- 于是「AST 新增构造子却没接编码器」与「新增 tag 成员却没接解码器」都是
+-- `TC_NotExhaustive` 编译错误，而不是运行期的静默位移。与 `Frontend.Ast` 的声明顺序
+-- 解耦：在 AST 中间插构造子不再改动既有 tag 的含义（tag 只跟这里的枚举顺序走）。
+--
+-- | 枚举 `t` 在 `xs`（`allValues`）里的声明序 = tag 数字。
+tagIndexOf : Eq a => List a -> a -> Int
+tagIndexOf xs t = tagIndexGo xs t 0
+
+tagIndexGo : Eq a => List a -> a -> Int -> Int
+tagIndexGo [] _ i = i
+tagIndexGo (x :: rest) t i = if x == t then i else tagIndexGo rest t (i + 1)
+
+-- | tag 数字 → 枚举成员；`i` 越界（不在 `allValues` 里）即解码失败。
+tagOfIndex : List a -> Int -> Maybe a
+tagOfIndex [] _ = Nothing
+tagOfIndex (x :: rest) i = if i == 0 then Just x else tagOfIndex rest (i - 1)
+
+-- | 写 `#<序>;`：序从 `xs` 里查，编码分支只引用枚举成员名。
+encTagAt : Eq a => List a -> a -> List String -> List String
+encTagAt xs t acc = encTag (tagIndexOf xs t) acc
+
+data QtyTag : Type where
+  QtyTagZero : QtyTag
+  QtyTagOne : QtyTag
+deriving (Eq, Enumerate)
+
+qtyTags : List QtyTag
+qtyTags = allValues
+
+data DataKindTag : Type where
+  DataKindTagPlain : DataKindTag
+  DataKindTagNewtype : DataKindTag
+deriving (Eq, Enumerate)
+
+dataKindTags : List DataKindTag
+dataKindTags = allValues
+
+data DataStyleTag : Type where
+  DataStyleTagFull : DataStyleTag
+  DataStyleTagCompact : DataStyleTag
+deriving (Eq, Enumerate)
+
+dataStyleTags : List DataStyleTag
+dataStyleTags = allValues
+
+data InterpPartTag : Type where
+  InterpPartTagText : InterpPartTag
+  InterpPartTagHole : InterpPartTag
+deriving (Eq, Enumerate)
+
+interpPartTags : List InterpPartTag
+interpPartTags = allValues
+
+data PatTag : Type where
+  PatTagVar : PatTag
+  PatTagAs : PatTag
+  PatTagWild : PatTag
+  PatTagCon : PatTag
+  PatTagInt : PatTag
+  PatTagStr : PatTag
+  PatTagRecord : PatTag
+deriving (Eq, Enumerate)
+
+patTags : List PatTag
+patTags = allValues
+
+data DoStmtTag : Type where
+  DoStmtTagBind : DoStmtTag
+  DoStmtTagExpr : DoStmtTag
+  DoStmtTagLet : DoStmtTag
+deriving (Eq, Enumerate)
+
+doStmtTags : List DoStmtTag
+doStmtTags = allValues
+
+data BindingValueTag : Type where
+  BindingValueTagVal : BindingValueTag
+  BindingValueTagClauses : BindingValueTag
+deriving (Eq, Enumerate)
+
+bindingValueTags : List BindingValueTag
+bindingValueTags = allValues
+
+data BindSigTag : Type where
+  BindSigTagNone : BindSigTag
+  BindSigTagSome : BindSigTag
+deriving (Eq, Enumerate)
+
+bindSigTags : List BindSigTag
+bindSigTags = allValues
+
+data ExprTag : Type where
+  ExprTagVar : ExprTag
+  ExprTagInt : ExprTag
+  ExprTagStr : ExprTag
+  ExprTagLam : ExprTag
+  ExprTagApp : ExprTag
+  ExprTagPi : ExprTag
+  ExprTagLet : ExprTag
+  ExprTagCase : ExprTag
+  ExprTagIf : ExprTag
+  ExprTagField : ExprTag
+  ExprTagRecord : ExprTag
+  ExprTagRecUpdate : ExprTag
+  ExprTagDo : ExprTag
+  ExprTagInterp : ExprTag
+  ExprTagFloat : ExprTag
+deriving (Eq, Enumerate)
+
+exprTags : List ExprTag
+exprTags = allValues
+
+data DeclTag : Type where
+  DeclTagData : DeclTag
+  DeclTagAxiom : DeclTag
+  DeclTagExtern : DeclTag
+  DeclTagSig : DeclTag
+  DeclTagFun : DeclTag
+  DeclTagRecord : DeclTag
+  DeclTagClass : DeclTag
+  DeclTagInstance : DeclTag
+deriving (Eq, Enumerate)
+
+declTags : List DeclTag
+declTags = allValues
+
+data ExportItemTag : Type where
+  ExportItemTagBare : ExportItemTag
+  ExportItemTagTypeAll : ExportItemTag
+  ExportItemTagTypeSome : ExportItemTag
+  ExportItemTagModule : ExportItemTag
+  ExportItemTagNamespace : ExportItemTag
+deriving (Eq, Enumerate)
+
+exportItemTags : List ExportItemTag
+exportItemTags = allValues
+
+data ExportMembersTag : Type where
+  ExportMembersTagNone : ExportMembersTag
+  ExportMembersTagAll : ExportMembersTag
+  ExportMembersTagOnly : ExportMembersTag
+deriving (Eq, Enumerate)
+
+exportMembersTags : List ExportMembersTag
+exportMembersTags = allValues
+
+data ExportSpecTag : Type where
+  ExportSpecTagValue : ExportSpecTag
+  ExportSpecTagType : ExportSpecTag
+deriving (Eq, Enumerate)
+
+exportSpecTags : List ExportSpecTag
+exportSpecTags = allValues
+
+data OpacityTag : Type where
+  OpacityTagOpaque : OpacityTag
+  OpacityTagTransparent : OpacityTag
+  OpacityTagAbstract : OpacityTag
+deriving (Eq, Enumerate)
+
+opacityTags : List OpacityTag
+opacityTags = allValues
+
+-- ---------------------------------------------------------------
 -- 编码（累积器风格：`encX x acc` 把 x 的分片前插到 acc）
 -- ---------------------------------------------------------------
--- | 显式 quantity：`Q0` / `Q1`。
+-- | 显式 quantity：tag 来自 `qtyTags` 的声明序（`Q0` / `Q1`）。
 encQty : Qty -> List String -> List String
-encQty Q0 acc = encTag 0 acc
-encQty Q1 acc = encTag 1 acc
+encQty Q0 acc = encTagAt qtyTags QtyTagZero acc
+encQty Q1 acc = encTagAt qtyTags QtyTagOne acc
 
--- | data 表示：普通 data / newtype。
+-- | data 表示：普通 data / newtype（tag 来自 `dataKindTags`）。
 encDataKind : DataKind -> List String -> List String
-encDataKind DataPlain acc = encTag 0 acc
-encDataKind DataNewtype acc = encTag 1 acc
+encDataKind DataPlain acc = encTagAt dataKindTags DataKindTagPlain acc
+encDataKind DataNewtype acc = encTagAt dataKindTags DataKindTagNewtype acc
 
--- | data 书写形态：完整 where / 紧凑 `= A | B`。
+-- | data 书写形态：完整 where / 紧凑 `= A | B`（tag 来自 `dataStyleTags`）。
 encDataStyle : DataStyle -> List String -> List String
-encDataStyle DataFull acc = encTag 0 acc
-encDataStyle DataCompact acc = encTag 1 acc
+encDataStyle DataFull acc = encTagAt dataStyleTags DataStyleTagFull acc
+encDataStyle DataCompact acc = encTagAt dataStyleTags DataStyleTagCompact acc
 
 -- | 可选 quantity：`0` / `1<qty>`（前缀在值之前）。
 encMaybeQty : Maybe Qty -> List String -> List String
@@ -114,17 +289,18 @@ encPatExprListGo [] acc = acc
 encPatExprListGo (b :: rest) acc =
   encPat b.bindPat (encBindingSig b (encBindingValue b.bindValue (encPatExprListGo rest acc)))
 
--- | 绑定签名行：0 = 无，1 = 有 + 类型表达式。
+-- | 绑定签名行：`BindSigTagNone` = 无，`BindSigTagSome` = 有 + 类型表达式。
 encBindingSig : Binding -> List String -> List String
 encBindingSig b acc =
   case b.bindSig of
-    Nothing => encTag 0 acc
-    Just sig => encTag 1 (encExpr sig.sigType acc)
+    Nothing => encTagAt bindSigTags BindSigTagNone acc
+    Just sig => encTagAt bindSigTags BindSigTagSome (encExpr sig.sigType acc)
 
--- | 绑定右值：0 = 普通表达式，1 = 局部函数子句组。
+-- | 绑定右值：普通表达式 / 局部函数子句组（tag 来自 `bindingValueTags`）。
 encBindingValue : BindingValue -> List String -> List String
-encBindingValue (BVal e) acc = encTag 0 (encExpr e acc)
-encBindingValue (BClauses clauses) acc = encTag 1 (encClauses clauses acc)
+encBindingValue (BVal e) acc = encTagAt bindingValueTags BindingValueTagVal (encExpr e acc)
+encBindingValue (BClauses clauses) acc =
+  encTagAt bindingValueTags BindingValueTagClauses (encClauses clauses acc)
 
 -- | `case` 分支表（编码与绑定表同形：模式 + 表达式；身份不进摘要）。
 encAltList : List Alt -> List String -> List String
@@ -225,48 +401,58 @@ encDeclsGo : List Decl -> List String -> List String
 encDeclsGo [] acc = acc
 encDeclsGo (x :: rest) acc = encDecl x (encDeclsGo rest acc)
 
--- | `InterpPart` 的规范编码：模板字符串分段：文本段 / 洞（洞里的表达式递归编码）。
+-- | `InterpPart` 的规范编码：模板字符串分段：文本段 / 洞（tag 来自 `interpPartTags`）。
 encInterpPart : InterpPart -> List String -> List String
-encInterpPart (IPText s) acc = encTag 0 (encStr s acc)
-encInterpPart (IPHole expr) acc = encTag 1 (encExpr expr acc)
+encInterpPart (IPText s) acc = encTagAt interpPartTags InterpPartTagText (encStr s acc)
+encInterpPart (IPHole expr) acc = encTagAt interpPartTags InterpPartTagHole (encExpr expr acc)
 
--- | `Pat` 的规范编码：模式：`span` 丢弃。
+-- | `Pat` 的规范编码：模式：`span` 丢弃；tag 来自 `patTags`。
 export encPat : Pat -> List String -> List String
-encPat (PVar name _) acc = encTag 0 (encStr name acc)
-encPat (PAs name inner _) acc = encTag 1 (encStr name (encPat inner acc))
-encPat (PWild _) acc = encTag 2 acc
-encPat (PCon name pats _) acc = encTag 3 (encStr name (encPatList pats acc))
-encPat (PInt n _) acc = encTag 4 (encInt n acc)
-encPat (PStr s _) acc = encTag 5 (encStr s acc)
-encPat (PRecord name fields _) acc = encTag 6 (encStr name (encStrPatList fields acc))
+encPat (PVar name _) acc = encTagAt patTags PatTagVar (encStr name acc)
+encPat (PAs name inner _) acc = encTagAt patTags PatTagAs (encStr name (encPat inner acc))
+encPat (PWild _) acc = encTagAt patTags PatTagWild acc
+encPat (PCon name pats _) acc = encTagAt patTags PatTagCon (encStr name (encPatList pats acc))
+encPat (PInt n _) acc = encTagAt patTags PatTagInt (encInt n acc)
+encPat (PStr s _) acc = encTagAt patTags PatTagStr (encStr s acc)
+encPat (PRecord name fields _) acc =
+  encTagAt patTags PatTagRecord (encStr name (encStrPatList fields acc))
 
--- | `DoStmt` 的规范编码：do 语句：绑定 / 裸表达式 / `let`；`span` 丢弃。
+-- | `DoStmt` 的规范编码：do 语句：绑定 / 裸表达式 / `let`；`span` 丢弃；tag 来自 `doStmtTags`。
 encDoStmt : DoStmt -> List String -> List String
-encDoStmt (DBind pat expr _) acc = encTag 0 (encPat pat (encExpr expr acc))
-encDoStmt (DExpr expr _) acc = encTag 1 (encExpr expr acc)
-encDoStmt (DLet binds _) acc = encTag 2 (encPatExprList binds acc)
+encDoStmt (DBind pat expr _) acc = encTagAt doStmtTags DoStmtTagBind (encPat pat (encExpr expr acc))
+encDoStmt (DExpr expr _) acc = encTagAt doStmtTags DoStmtTagExpr (encExpr expr acc)
+encDoStmt (DLet binds _) acc = encTagAt doStmtTags DoStmtTagLet (encPatExprList binds acc)
 
--- | `Expr` 的规范编码：表达式：tag 与 `Frontend.Ast` 的声明顺序一致（新增只能追加）；`span` 丢弃。
+-- | `Expr` 的规范编码：表达式；`span` 丢弃；tag 来自 `exprTags` 的声明序。
 export encExpr : Expr -> List String -> List String
-encExpr (EVar name _) acc = encTag 0 (encStr name acc)
-encExpr (EInt n _) acc = encTag 1 (encInt n acc)
-encExpr (EStr s _) acc = encTag 2 (encStr s acc)
-encExpr (ELam names body _) acc = encTag 3 (encStrList (map firstOf names) (encExpr body acc))
-encExpr (EApp fn args _) acc = encTag 4 (encExpr fn (encExprList args acc))
+encExpr (EVar name _) acc = encTagAt exprTags ExprTagVar (encStr name acc)
+encExpr (EInt n _) acc = encTagAt exprTags ExprTagInt (encInt n acc)
+encExpr (EStr s _) acc = encTagAt exprTags ExprTagStr (encStr s acc)
+encExpr (ELam names body _) acc =
+  encTagAt exprTags ExprTagLam (encStrList (map firstOf names) (encExpr body acc))
+encExpr (EApp fn args _) acc = encTagAt exprTags ExprTagApp (encExpr fn (encExprList args acc))
 encExpr (EPi name implicit qty dom cod _) acc =
-  encTag 5 (encStr name (encBool implicit (encMaybeQty qty (encExpr dom (encExpr cod acc)))))
+  encTagAt
+    exprTags
+    ExprTagPi
+    (encStr name (encBool implicit (encMaybeQty qty (encExpr dom (encExpr cod acc)))))
 encExpr (ELet binds body recursive _) acc =
-  encTag 6 (encPatExprList binds (encExpr body (encBool recursive acc)))
-encExpr (ECase scrut alts _) acc = encTag 7 (encExpr scrut (encAltList alts acc))
-encExpr (EIf c t e _) acc = encTag 8 (encExpr c (encExpr t (encExpr e acc)))
-encExpr (EField base field _) acc = encTag 9 (encExpr base (encStr field acc))
-encExpr (ERecord name fields _) acc = encTag 10 (encStr name (encStrExprList fields acc))
-encExpr (ERecUpdate base fields _) acc = encTag 11 (encExpr base (encStrExprList fields acc))
-encExpr (EDo stmts _) acc = encTag 12 (encStmtList stmts acc)
-encExpr (EInterp parts _) acc = encTag 13 (encPartList parts acc)
-encExpr (EFloat raw _) acc = encTag 14 (encStr raw acc)
+  encTagAt exprTags ExprTagLet (encPatExprList binds (encExpr body (encBool recursive acc)))
+encExpr (ECase scrut alts _) acc =
+  encTagAt exprTags ExprTagCase (encExpr scrut (encAltList alts acc))
+encExpr (EIf c t e _) acc = encTagAt exprTags ExprTagIf (encExpr c (encExpr t (encExpr e acc)))
+encExpr (EField base field _) acc = encTagAt exprTags ExprTagField (encExpr base (encStr field acc))
+encExpr (ERecord name fields _) acc =
+  encTagAt exprTags ExprTagRecord (encStr name (encStrExprList fields acc))
+encExpr (ERecUpdate base fields _) acc =
+  encTagAt exprTags ExprTagRecUpdate (encExpr base (encStrExprList fields acc))
+encExpr (EDo stmts _) acc = encTagAt exprTags ExprTagDo (encStmtList stmts acc)
+encExpr (EInterp parts _) acc = encTagAt exprTags ExprTagInterp (encPartList parts acc)
+encExpr (EFloat raw _) acc = encTagAt exprTags ExprTagFloat (encStr raw acc)
 
 -- | `Ctor` 的规范编码：data 构造子：名字 / 类型 / arity；`span` 丢弃。
+-- 单构造子记录（`Ctor` / `Field` / `ClassParam` / `ClassMethod`）的 tag 恒为 0（结构上
+-- 没有第二个分支），保留字面 `#0;` 即字节格式不变。
 encCtor : Ctor -> List String -> List String
 encCtor (Ctor name ty arity _) acc = encTag 0 (encStr name (encExpr ty (encInt arity acc)))
 
@@ -282,278 +468,152 @@ encClassParam (ClassParam name kind) acc = encTag 0 (encStr name (encMaybeExpr k
 encClassMethod : ClassMethod -> List String -> List String
 encClassMethod (ClassMethod name ty _) acc = encTag 0 (encStr name (encExpr ty acc))
 
--- | `Decl` 的规范编码：顶层声明：tag 与 `Frontend.Ast` 的声明顺序一致；`span` 丢弃。
+-- | `Decl` 的规范编码：顶层声明；`span` 丢弃；tag 来自 `declTags` 的声明序。
 export encDecl : Decl -> List String -> List String
 encDecl (DData name params kind ctors derivings viaField dataKind style lin _) acc =
-  encTag
-    0
+  encTagAt
+    declTags
+    DeclTagData
     (encStr name (encStrList params (encExpr kind (encCtorList ctors (encStrList derivings (encBool viaField (encDataKind dataKind (encDataStyle style (encBool lin acc)))))))))
-encDecl (DAxiom name ty _) acc = encTag 1 (encStr name (encExpr ty acc))
-encDecl (DExtern name cName ty _) acc = encTag 2 (encStr name (encStr cName (encExpr ty acc)))
-encDecl (DSig name ctx ty _) acc = encTag 3 (encStr name (encExprList ctx (encExpr ty acc)))
-encDecl (DFun name pats body _) acc = encTag 4 (encStr name (encPatList pats (encExpr body acc)))
+encDecl (DAxiom name ty _) acc = encTagAt declTags DeclTagAxiom (encStr name (encExpr ty acc))
+encDecl (DExtern name cName ty _) acc =
+  encTagAt declTags DeclTagExtern (encStr name (encStr cName (encExpr ty acc)))
+encDecl (DSig name ctx ty _) acc =
+  encTagAt declTags DeclTagSig (encStr name (encExprList ctx (encExpr ty acc)))
+encDecl (DFun name pats body _) acc =
+  encTagAt declTags DeclTagFun (encStr name (encPatList pats (encExpr body acc)))
 encDecl (DRecord name params fields derivings viaField lin _) acc =
-  encTag
-    5
+  encTagAt
+    declTags
+    DeclTagRecord
     (encStr name (encStrList params (encFieldList fields (encStrList derivings (encBool viaField (encBool lin acc))))))
 encDecl (DClass name params supers methods _) acc =
-  encTag
-    6
+  encTagAt
+    declTags
+    DeclTagClass
     (encStr name (encClassParamList params (encExprList supers (encClassMethodList methods acc))))
 encDecl (DInstance ctxE head methods _) acc =
-  encTag 7 (encExprList ctxE (encExpr head (encDecls methods acc)))
+  encTagAt declTags DeclTagInstance (encExprList ctxE (encExpr head (encDecls methods acc)))
 
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用；要求恰好消费完）
 -- ---------------------------------------------------------------
--- | 解析 quantity：tag 0/1。
+-- | 解析 quantity：`tagOfIndex qtyTags` 落回枚举成员，再穷尽匹配。
 export decQty : Int -> Cur -> Maybe (Qty, Cur)
 decQty fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 => Just (Q0, b1)
-          1 => Just (Q1, b1)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex qtyTags tag of
+            Nothing => Nothing
+            Just QtyTagZero => Just (Q0, b1)
+            Just QtyTagOne => Just (Q1, b1)
+      )
 
--- | 解析 data 表示：tag 0/1。
+-- | 解析 data 表示：tag 落回 `dataKindTags`。
 decDataKind : Int -> Cur -> Maybe (DataKind, Cur)
 decDataKind fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 => Just (DataPlain, b1)
-          1 => Just (DataNewtype, b1)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex dataKindTags tag of
+            Nothing => Nothing
+            Just DataKindTagPlain => Just (DataPlain, b1)
+            Just DataKindTagNewtype => Just (DataNewtype, b1)
+      )
 
--- | 解析 data 书写形态：tag 0/1。
+-- | 解析 data 书写形态：tag 落回 `dataStyleTags`。
 decDataStyle : Int -> Cur -> Maybe (DataStyle, Cur)
 decDataStyle fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 => Just (DataFull, b1)
-          1 => Just (DataCompact, b1)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex dataStyleTags tag of
+            Nothing => Nothing
+            Just DataStyleTagFull => Just (DataFull, b1)
+            Just DataStyleTagCompact => Just (DataCompact, b1)
+      )
 
--- | 解析 `InterpPart`：tag 必须与 `encInterpPart` 一致。
+-- | 解析 `InterpPart`：tag 落回 `interpPartTags` 再穷尽匹配。
 export decInterpPart : Int -> Cur -> Maybe (InterpPart, Cur)
 decInterpPart fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (IPText v1, b2)
-          1 =>
-            case decExpr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (IPHole v1, b2)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex interpPartTags tag of
+            Nothing => Nothing
+            Just InterpPartTagText => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (IPText v1, b2))
+            Just InterpPartTagHole => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => Just (IPHole v1, b2))
+      )
 
--- | 解析 `Pat`：tag 必须与 `encPat` 一致。
+-- | 解析 `Pat`：tag 落回 `patTags` 再穷尽匹配。
 export decPat : Int -> Cur -> Maybe (Pat, Cur)
 decPat fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (PVar v1 (detachedNodeRef noSpan), b2)
-          1 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decPat (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (PAs v1 v2 (detachedNodeRef noSpan), b3)
-          2 => Just (PWild (detachedNodeRef noSpan), b1)
-          3 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decPatList (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (PCon v1 v2 (detachedNodeRef noSpan), b3)
-          4 =>
-            case decInt (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (PInt v1 (detachedNodeRef noSpan), b2)
-          5 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (PStr v1 (detachedNodeRef noSpan), b2)
-          6 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decList decStrPat (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (PRecord v1 v2 (detachedNodeRef noSpan), b3)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex patTags tag of
+            Nothing => Nothing
+            Just PatTagVar => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (PVar v1 (detachedNodeRef noSpan), b2))
+            Just PatTagAs => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decPat (fuel - 1) b2) (\v2, b3 => Just (PAs v1 v2 (detachedNodeRef noSpan), b3)))
+            Just PatTagWild => Just (PWild (detachedNodeRef noSpan), b1)
+            Just PatTagCon => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decPatList (fuel - 1) b2) (\v2, b3 => Just (PCon v1 v2 (detachedNodeRef noSpan), b3)))
+            Just PatTagInt => thenPair (decInt (fuel - 1) b1) (\v1, b2 => Just (PInt v1 (detachedNodeRef noSpan), b2))
+            Just PatTagStr => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (PStr v1 (detachedNodeRef noSpan), b2))
+            Just PatTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStrPat (fuel - 1) b2) (\v2, b3 => Just (PRecord v1 v2 (detachedNodeRef noSpan), b3)))
+      )
 
--- | 解析 `DoStmt`：tag 必须与 `encDoStmt` 一致。
+-- | 解析 `DoStmt`：tag 落回 `doStmtTags` 再穷尽匹配。
 export decDoStmt : Int -> Cur -> Maybe (DoStmt, Cur)
 decDoStmt fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 =>
-            case decPat (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (DBind v1 v2 noNodeRef, b3)
-          1 =>
-            case decExpr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (DExpr v1 noNodeRef, b2)
-          2 =>
-            case decList decBinding (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (DLet v1 noNodeRef, b2)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex doStmtTags tag of
+            Nothing => Nothing
+            Just DoStmtTagBind => thenPair (decPat (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => Just (DBind v1 v2 noNodeRef, b3)))
+            Just DoStmtTagExpr => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => Just (DExpr v1 noNodeRef, b2))
+            Just DoStmtTagLet => thenPair (decList decBinding (fuel - 1) b1) (\v1, b2 => Just (DLet v1 noNodeRef, b2))
+      )
 
--- | 解析 `Expr`：tag 必须与 `encExpr` 一致。
+-- | 解析 `Expr`：tag 落回 `exprTags` 再穷尽匹配。
 export decExpr : Int -> Cur -> Maybe (Expr, Cur)
 decExpr fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (EVar v1 (detachedNodeRef noSpan), b2)
-          1 =>
-            case decInt (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (EInt v1 (detachedNodeRef noSpan), b2)
-          2 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (EStr v1 (detachedNodeRef noSpan), b2)
-          3 =>
-            case decList decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (ELam (map (\n => (n, noSpan)) v1) v2 (detachedNodeRef noSpan), b3)
-          4 =>
-            case decExpr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decExprList (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (EApp v1 v2 (detachedNodeRef noSpan), b3)
-          5 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decBool (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decMaybe decQty (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) =>
-                        case decExpr (fuel - 1) b4 of
-                          Nothing => Nothing
-                          Just (v4, b5) =>
-                            case decExpr (fuel - 1) b5 of
-                              Nothing => Nothing
-                              Just (v5, b6) => Just (EPi v1 v2 v3 v4 v5 (detachedNodeRef noSpan), b6)
-          6 =>
-            case decList decBinding (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decBool (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) => Just (ELet v1 v2 v3 (detachedNodeRef noSpan), b4)
-          7 =>
-            case decExpr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decList decAlt (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (ECase v1 v2 (detachedNodeRef noSpan), b3)
-          8 =>
-            case decExpr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decExpr (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) => Just (EIf v1 v2 v3 (detachedNodeRef noSpan), b4)
-          9 =>
-            case decExpr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decStr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (EField v1 v2 (detachedNodeRef noSpan), b3)
-          10 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decList decStrExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (ERecord v1 v2 (detachedNodeRef noSpan), b3)
-          11 =>
-            case decExpr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decList decStrExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (ERecUpdate v1 v2 (detachedNodeRef noSpan), b3)
-          12 =>
-            case decList decDoStmt (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (EDo v1 (detachedNodeRef noSpan), b2)
-          13 =>
-            case decList decInterpPart (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (EInterp v1 (detachedNodeRef noSpan), b2)
-          14 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) => Just (EFloat v1 (detachedNodeRef noSpan), b2)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex exprTags tag of
+            Nothing => Nothing
+            Just ExprTagVar => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (EVar v1 (detachedNodeRef noSpan), b2))
+            Just ExprTagInt => thenPair (decInt (fuel - 1) b1) (\v1, b2 => Just (EInt v1 (detachedNodeRef noSpan), b2))
+            Just ExprTagStr => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (EStr v1 (detachedNodeRef noSpan), b2))
+            Just ExprTagLam => thenPair (decList decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => Just (ELam (map (\n => (n, noSpan)) v1) v2 (detachedNodeRef noSpan), b3)))
+            Just ExprTagApp => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => thenPair (decExprList (fuel - 1) b2) (\v2, b3 => Just (EApp v1 v2 (detachedNodeRef noSpan), b3)))
+            Just ExprTagPi => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decBool (fuel - 1) b2) (\v2, b3 => thenPair (decMaybe decQty (fuel - 1) b3) (\v3, b4 => thenPair (decExpr (fuel - 1) b4) (\v4, b5 => thenPair (decExpr (fuel - 1) b5) (\v5, b6 => Just (EPi v1 v2 v3 v4 v5 (detachedNodeRef noSpan), b6))))))
+            Just ExprTagLet => thenPair (decList decBinding (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decBool (fuel - 1) b3) (\v3, b4 => Just (ELet v1 v2 v3 (detachedNodeRef noSpan), b4))))
+            Just ExprTagCase => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => thenPair (decList decAlt (fuel - 1) b2) (\v2, b3 => Just (ECase v1 v2 (detachedNodeRef noSpan), b3)))
+            Just ExprTagIf => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (EIf v1 v2 v3 (detachedNodeRef noSpan), b4))))
+            Just ExprTagField => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => thenPair (decStr (fuel - 1) b2) (\v2, b3 => Just (EField v1 v2 (detachedNodeRef noSpan), b3)))
+            Just ExprTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStrExpr (fuel - 1) b2) (\v2, b3 => Just (ERecord v1 v2 (detachedNodeRef noSpan), b3)))
+            Just ExprTagRecUpdate => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStrExpr (fuel - 1) b2) (\v2, b3 => Just (ERecUpdate v1 v2 (detachedNodeRef noSpan), b3)))
+            Just ExprTagDo => thenPair (decList decDoStmt (fuel - 1) b1) (\v1, b2 => Just (EDo v1 (detachedNodeRef noSpan), b2))
+            Just ExprTagInterp => thenPair (decList decInterpPart (fuel - 1) b1) (\v1, b2 => Just (EInterp v1 (detachedNodeRef noSpan), b2))
+            Just ExprTagFloat => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (EFloat v1 (detachedNodeRef noSpan), b2))
+      )
 
 -- | 解析 `Ctor`：tag 必须与 `encCtor` 一致。
 export decCtor : Int -> Cur -> Maybe (Ctor, Cur)
@@ -634,124 +694,25 @@ decClassMethod fuel bytes =
                   Just (v2, b3) => Just (ClassMethod v1 v2 noNodeRef, b3)
           _ => Nothing
 
--- | 解析 `Decl`：tag 必须与 `encDecl` 一致。
+-- | 解析 `Decl`：tag 落回 `declTags` 再穷尽匹配。
 export decDecl : Int -> Cur -> Maybe (Decl, Cur)
 decDecl fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decList decStr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decExpr (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) =>
-                        case decList decCtor (fuel - 1) b4 of
-                          Nothing => Nothing
-                          Just (v4, b5) =>
-                            case decList decStr (fuel - 1) b5 of
-                              Nothing => Nothing
-                              Just (v5, b6) =>
-                                case decBool (fuel - 1) b6 of
-                                  Nothing => Nothing
-                                  Just (v6, b7) =>
-                                    case decDataKind (fuel - 1) b7 of
-                                      Nothing => Nothing
-                                      Just (v7, b8) =>
-                                        case decDataStyle (fuel - 1) b8 of
-                                          Nothing => Nothing
-                                          Just (v8, b9) =>
-                                            case decBool (fuel - 1) b9 of
-                                              Nothing => Nothing
-                                              Just (v9, b10) => Just (DData v1 v2 v3 v4 v5 v6 v7 v8 v9 noNodeRef, b10)
-          1 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) => Just (DAxiom v1 v2 noNodeRef, b3)
-          2 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decStr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decExpr (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) => Just (DExtern v1 v2 v3 noNodeRef, b4)
-          3 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decExprList (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decExpr (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) => Just (DSig v1 v2 v3 noNodeRef, b4)
-          4 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decPatList (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decExpr (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) => Just (DFun v1 v2 v3 noNodeRef, b4)
-          5 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decList decStr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decList decField (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) =>
-                        case decList decStr (fuel - 1) b4 of
-                          Nothing => Nothing
-                          Just (v4, b5) =>
-                            case decBool (fuel - 1) b5 of
-                              Nothing => Nothing
-                              Just (v5, b6) =>
-                                case decBool (fuel - 1) b6 of
-                                  Nothing => Nothing
-                                  Just (v6, b7) => Just (DRecord v1 v2 v3 v4 v5 v6 noNodeRef, b7)
-          6 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decList decClassParam (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decExprList (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (vsup, bsup) =>
-                        case decList decClassMethod (fuel - 1) bsup of
-                          Nothing => Nothing
-                          Just (v3, b4) => Just (DClass v1 v2 vsup v3 noNodeRef, b4)
-          7 =>
-            case decExprList (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (v1, b2) =>
-                case decExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v2, b3) =>
-                    case decDecls (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v3, b4) => Just (DInstance v1 v2 v3 noNodeRef, b4)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex declTags tag of
+            Nothing => Nothing
+            Just DeclTagData => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => thenPair (decList decCtor (fuel - 1) b4) (\v4, b5 => thenPair (decList decStr (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decDataKind (fuel - 1) b7) (\v7, b8 => thenPair (decDataStyle (fuel - 1) b8) (\v8, b9 => thenPair (decBool (fuel - 1) b9) (\v9, b10 => Just (DData v1 v2 v3 v4 v5 v6 v7 v8 v9 noNodeRef, b10))))))))))
+            Just DeclTagAxiom => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => Just (DAxiom v1 v2 noNodeRef, b3)))
+            Just DeclTagExtern => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decStr (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DExtern v1 v2 v3 noNodeRef, b4))))
+            Just DeclTagSig => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExprList (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DSig v1 v2 v3 noNodeRef, b4))))
+            Just DeclTagFun => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decPatList (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DFun v1 v2 v3 noNodeRef, b4))))
+            Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decList decField (fuel - 1) b3) (\v3, b4 => thenPair (decList decStr (fuel - 1) b4) (\v4, b5 => thenPair (decBool (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => Just (DRecord v1 v2 v3 v4 v5 v6 noNodeRef, b7)))))))
+            Just DeclTagClass => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decClassParam (fuel - 1) b2) (\v2, b3 => thenPair (decExprList (fuel - 1) b3) (\vsup, bsup => thenPair (decList decClassMethod (fuel - 1) bsup) (\v3, b4 => Just (DClass v1 v2 vsup v3 noNodeRef, b4)))))
+            Just DeclTagInstance => thenPair (decExprList (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decDecls (fuel - 1) b3) (\v3, b4 => Just (DInstance v1 v2 v3 noNodeRef, b4))))
+      )
 
 -- | 解析一条绑定（`ELet` / do-`let`）；身份不进编码，解码用 `noNodeRef`。
 decBinding : Int -> Cur -> Maybe (Binding, Cur)
@@ -762,42 +723,27 @@ decBinding fuel bytes =
     case decPat (fuel - 1) bytes of
       Nothing => Nothing
       Just (p, b1) =>
-        case decTag fuel b1 of
-          Nothing => Nothing
-          Just (tag, b2) =>
-            case tag of
-              0 =>
-                case decBindingValue (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (v, b3) => Just ((Binding p v Nothing noNodeRef), b3)
-              1 =>
-                case decExpr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (ty, b3) =>
-                    case decBindingValue (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (v, b4) => Just ((Binding p v (Just (BindingSig ty noNodeRef)) noNodeRef), b4)
-              _ => Nothing
+        thenPair (decTag fuel b1) (
+            \tag, b2 =>
+              case tagOfIndex bindSigTags tag of
+                Nothing => Nothing
+                Just BindSigTagNone => thenPair (decBindingValue (fuel - 1) b2) (\v, b3 => Just ((Binding p v Nothing noNodeRef), b3))
+                Just BindSigTagSome => thenPair (decExpr (fuel - 1) b2) (\ty, b3 => thenPair (decBindingValue (fuel - 1) b3) (\v, b4 => Just ((Binding p v (Just (BindingSig ty noNodeRef)) noNodeRef), b4)))
+          )
 
--- | 解析绑定右值：0 = 普通表达式，1 = 局部函数子句组。
+-- | 解析绑定右值：tag 落回 `bindingValueTags` 再穷尽匹配。
 decBindingValue : Int -> Cur -> Maybe (BindingValue, Cur)
 decBindingValue fuel bytes =
   if fuel <= 0 then
     Nothing
   else
-    case decTag fuel bytes of
-      Nothing => Nothing
-      Just (tag, b1) =>
-        case tag of
-          0 =>
-            case decExpr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (e, b2) => Just (BVal e, b2)
-          1 =>
-            case decList decClause (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (clauses, b2) => Just (BClauses clauses, b2)
-          _ => Nothing
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tagOfIndex bindingValueTags tag of
+            Nothing => Nothing
+            Just BindingValueTagVal => thenPair (decExpr (fuel - 1) b1) (\e, b2 => Just (BVal e, b2))
+            Just BindingValueTagClauses => thenPair (decList decClause (fuel - 1) b1) (\clauses, b2 => Just (BClauses clauses, b2))
+      )
 
 -- | 解析一个 `case` 分支；身份不进编码，解码用 `noNodeRef`。
 decAlt : Int -> Cur -> Maybe (Alt, Cur)
@@ -1027,28 +973,31 @@ decDeclsComplete s =
 -- span 不参与编码（`dec*` 只能还原 `noSpan`），与 hash 输入口径一致；因此它不能当
 -- 缓存载荷——命中时诊断位置会全变 `:0:0`。parse 一律从源文本 lex。
 --
--- | `ExportItem`：模块头/重导出的一条导出项（tag 按 `Frontend.Ast` 的构造子顺序 0..4：
--- `XBare` / `XTypeAll` / `XTypeSome` / `XModule` / `XNamespace`）。
+-- | `ExportItem`：模块头/重导出的一条导出项；tag 来自 `exportItemTags`。
 export encExportItem : ExportItem -> List String -> List String
-encExportItem (XBare name _) acc = encTag 0 (encStr name acc)
-encExportItem (XTypeAll name _) acc = encTag 1 (encStr name acc)
-encExportItem (XTypeSome name members _) acc = encTag 2 (encStr name (encList encStr members acc))
-encExportItem (XModule name _) acc = encTag 3 (encStr name acc)
-encExportItem (XNamespace name alias _) acc = encTag 4 (encStr name (encMaybe encStr alias acc))
+encExportItem (XBare name _) acc = encTagAt exportItemTags ExportItemTagBare (encStr name acc)
+encExportItem (XTypeAll name _) acc = encTagAt exportItemTags ExportItemTagTypeAll (encStr name acc)
+encExportItem (XTypeSome name members _) acc =
+  encTagAt exportItemTags ExportItemTagTypeSome (encStr name (encList encStr members acc))
+encExportItem (XModule name _) acc = encTagAt exportItemTags ExportItemTagModule (encStr name acc)
+encExportItem (XNamespace name alias _) acc =
+  encTagAt exportItemTags ExportItemTagNamespace (encStr name (encMaybe encStr alias acc))
 
 encExportMembers : ExportMembers -> List String -> List String
-encExportMembers EMNone acc = encTag 0 acc
-encExportMembers EMAll acc = encTag 1 acc
-encExportMembers (EMOnly members) acc = encTag 2 (encList encStr members acc)
+encExportMembers EMNone acc = encTagAt exportMembersTags ExportMembersTagNone acc
+encExportMembers EMAll acc = encTagAt exportMembersTags ExportMembersTagAll acc
+encExportMembers (EMOnly members) acc =
+  encTagAt exportMembersTags ExportMembersTagOnly (encList encStr members acc)
 
 encExportSpec : ExportSpec -> List String -> List String
-encExportSpec (ESValue name _) acc = encTag 0 (encStr name acc)
-encExportSpec (ESType name members _) acc = encTag 1 (encStr name (encExportMembers members acc))
+encExportSpec (ESValue name _) acc = encTagAt exportSpecTags ExportSpecTagValue (encStr name acc)
+encExportSpec (ESType name members _) acc =
+  encTagAt exportSpecTags ExportSpecTagType (encStr name (encExportMembers members acc))
 
 encOpacity : Opacity -> List String -> List String
-encOpacity OpacityOpaque acc = encTag 0 acc
-encOpacity OpacityTransparent acc = encTag 1 acc
-encOpacity OpacityAbstract acc = encTag 2 acc
+encOpacity OpacityOpaque acc = encTagAt opacityTags OpacityTagOpaque acc
+encOpacity OpacityTransparent acc = encTagAt opacityTags OpacityTagTransparent acc
+encOpacity OpacityAbstract acc = encTagAt opacityTags OpacityTagAbstract acc
 
 encOpacitySpec : OpacitySpec -> List String -> List String
 encOpacitySpec o acc = encStr o.opacityName (encOpacity o.opacityKind acc)
@@ -1080,8 +1029,7 @@ encImport i acc =
 export encFixity : FixityDecl -> List String -> List String
 encFixity f acc = encStr f.fixityOp (encInt f.fixityLevel (encInt f.fixityAssoc acc))
 
--- | 解析 `ExportItem`（tag 按构造子声明顺序 0..4：`XBare` / `XTypeAll` / `XTypeSome` /
--- `XModule` / `XNamespace`）。
+-- | 解析 `ExportItem`：tag 落回 `exportItemTags` 再穷尽匹配。
 export decExportItem : Int -> Cur -> Maybe (ExportItem, Cur)
 decExportItem fuel c =
   if fuel <= 0 then
@@ -1089,13 +1037,13 @@ decExportItem fuel c =
   else
     thenPair (decTag fuel c) (
         \tag, b1 =>
-          case tag of
-            0 => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XBare n noNodeRef, b2))
-            1 => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XTypeAll n noNodeRef, b2))
-            2 => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decList decStr (fuel - 1) b2) (\ms, b3 => Just (XTypeSome n ms noNodeRef, b3)))
-            3 => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XModule n noNodeRef, b2))
-            4 => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decMaybe decStr (fuel - 1) b2) (\alias, b3 => Just (XNamespace n alias noNodeRef, b3)))
-            _ => Nothing
+          case tagOfIndex exportItemTags tag of
+            Nothing => Nothing
+            Just ExportItemTagBare => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XBare n noNodeRef, b2))
+            Just ExportItemTagTypeAll => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XTypeAll n noNodeRef, b2))
+            Just ExportItemTagTypeSome => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decList decStr (fuel - 1) b2) (\ms, b3 => Just (XTypeSome n ms noNodeRef, b3)))
+            Just ExportItemTagModule => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XModule n noNodeRef, b2))
+            Just ExportItemTagNamespace => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decMaybe decStr (fuel - 1) b2) (\alias, b3 => Just (XNamespace n alias noNodeRef, b3)))
       )
 
 decExportMembers : Int -> Cur -> Maybe (ExportMembers, Cur)
@@ -1105,11 +1053,11 @@ decExportMembers fuel c =
   else
     thenPair (decTag fuel c) (
         \tag, b1 =>
-          case tag of
-            0 => Just (EMNone, b1)
-            1 => Just (EMAll, b1)
-            2 => thenPair (decList decStr (fuel - 1) b1) (\ms, b2 => Just (EMOnly ms, b2))
-            _ => Nothing
+          case tagOfIndex exportMembersTags tag of
+            Nothing => Nothing
+            Just ExportMembersTagNone => Just (EMNone, b1)
+            Just ExportMembersTagAll => Just (EMAll, b1)
+            Just ExportMembersTagOnly => thenPair (decList decStr (fuel - 1) b1) (\ms, b2 => Just (EMOnly ms, b2))
       )
 
 decExportSpec : Int -> Cur -> Maybe (ExportSpec, Cur)
@@ -1119,10 +1067,10 @@ decExportSpec fuel c =
   else
     thenPair (decTag fuel c) (
         \tag, b1 =>
-          case tag of
-            0 => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (ESValue n noSpan, b2))
-            1 => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decExportMembers (fuel - 1) b2) (\ms, b3 => Just (ESType n ms noSpan, b3)))
-            _ => Nothing
+          case tagOfIndex exportSpecTags tag of
+            Nothing => Nothing
+            Just ExportSpecTagValue => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (ESValue n noSpan, b2))
+            Just ExportSpecTagType => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decExportMembers (fuel - 1) b2) (\ms, b3 => Just (ESType n ms noSpan, b3)))
       )
 
 decOpacity : Int -> Cur -> Maybe (Opacity, Cur)
@@ -1132,11 +1080,11 @@ decOpacity fuel c =
   else
     thenPair (decTag fuel c) (
         \tag, b1 =>
-          case tag of
-            0 => Just (OpacityOpaque, b1)
-            1 => Just (OpacityTransparent, b1)
-            2 => Just (OpacityAbstract, b1)
-            _ => Nothing
+          case tagOfIndex opacityTags tag of
+            Nothing => Nothing
+            Just OpacityTagOpaque => Just (OpacityOpaque, b1)
+            Just OpacityTagTransparent => Just (OpacityTransparent, b1)
+            Just OpacityTagAbstract => Just (OpacityAbstract, b1)
       )
 
 decOpacitySpec : Int -> Cur -> Maybe (OpacitySpec, Cur)
