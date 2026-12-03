@@ -248,7 +248,9 @@ nix run .#vuna-dev -- checks plan --profile merge type:docs | sed 's/^check://' 
 
 `gates / run` 是 required check：PR 上是 `fast + smoke` 的 matrix + 汇总，`merge_group` 上是
 `fast + smoke + area`，不会有完整 gate / e2e / growth。`labels` / `plan` 失败或任一 matrix
-job 失败都会让它失败，不会因为 job 跳过而卡在 Expected。
+job 失败都会让它失败，不会因为 job 跳过而卡在 Expected。计划完整性由 `plan` 的
+「每项都进了 matrix」自校验保证：轻量检查必须逐项出现在 core 项里，重件不能漏；
+`_check.yml` 再对展开后的空 refs 做一次 fail-closed（gh#503），两者任一处漂移都会红。
 `pr / run` 与 `gates / run` 都绿后，PR 才能进入合并队列；完整验证由 main push 和 nightly
 承接。
 
