@@ -1,0 +1,22 @@
+# vuna-lint：`lint` 命令插件（二进制 `vuna-lint`）。
+[package]
+name = "vuna-lint"
+
+[dependencies]
+vuna-base = "../base"
+vuna-compiler-base = "../compiler-base"
+vuna-compiler = "../compiler"
+vuna-plugin-kit = "../plugin-kit"
+vuna-toolkit = "../toolkit"
+vuna-json = "../json"
+vuna-obs = "../obs"
+
+[export]
+modules = [
+  "Vuna.Lint",
+  "Vuna.Lint.Config",
+  "Vuna.Lint.Diagnostics",
+  "Vuna.Lint.Fix",
+  "Vuna.Lint.Rules",
+  "Vuna.Lint.Suppress",
+]

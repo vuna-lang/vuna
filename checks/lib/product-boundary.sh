@@ -23,7 +23,7 @@ report() {
 [ -f packages/dev/lib/Vuna/Dev/Registry.vuna ] || report "missing packages/dev/lib/Vuna/Dev/Registry.vuna"
 
 # 产品侧（入口 + 工具链）不得 import 开发命名空间。
-for f in $(find packages/cli/lib packages/cli/app packages/toolchain/lib packages/toolkit/lib packages/json/lib -name '*.vuna'); do
+for f in $(find packages/cli/lib packages/cli/app packages/toolchain/lib packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib -name '*.vuna'); do
   if grep -Eq '^import (Vuna\.Cli\.Dev|Vuna\.GenErrors|Vuna\.Obs|Vuna\.Test\.(Run|Suite)|Vuna\.Cli\.(Suite|IrDump|IrRender))$' "$f"; then
     report "$f imports a dev-only module (dev commands live in packages/dev)"
   fi
