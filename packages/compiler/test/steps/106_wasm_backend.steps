@@ -42,18 +42,18 @@ file-contains: $TMPDIR/o0-out/build.sh wasm-tools parse
 run: sh -c 'grep -c wasm-opt "$TMPDIR/o0-out/build.sh" | tr -d " " | grep -q "^0$"'
 exit: 0
 
-# 2) 顶层函数落成 `$f_<name>`；闭包函数必须进 `(elem declare func ...)`（`ref.func`
+# 2) 顶层函数落成 `$f_<watName>`（含 unit 前缀，如 `$f_Main_x46_apply`）；闭包函数必须进 `(elem declare func ...)`（`ref.func`
 #    的前置条件，缺了引擎在实例化时拒绝模块）。
 run: sh -c 'd="$TMPDIR/shape"; mkdir -p "$d/app"; printf "[package]\nname = \"shape\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "apply : (Int -> Int) -> Int -> Int\napply f x = f x\n\nmain : Int\nmain = apply (\x => x + 1) 41\n" > "$d/app/Main.vuna"; "$VUNA" pack --target wasm --out "$TMPDIR/shape-out" "$d"'
 exit: 0
-file-contains: $TMPDIR/shape-out/main.wat (func $f_apply
+file-contains: $TMPDIR/shape-out/main.wat (func $f_Main_x46_apply
 file-contains: $TMPDIR/shape-out/main.wat (elem declare func
 file-contains: $TMPDIR/shape-out/main.wat ref.func
 
 # 2b) TCO：尾位置直调是 `return_call`（不是普通 `call`）。
 run: sh -c 'd="$TMPDIR/tcotail"; mkdir -p "$d/app"; printf "[package]\nname = \"tcotail\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Data.Nat as Nat\n\ntco : Nat -> Int\ntco n = case n of\n  Zero => 0\n  Succ k => tco k\n\nmain : Int\nmain = tco (natFromInt 100)\n" > "$d/app/Main.vuna"; "$VUNA" pack --target wasm --out "$TMPDIR/tcotail-out" "$d"'
 exit: 0
-file-contains: $TMPDIR/tcotail-out/main.wat return_call $f_tco
+file-contains: $TMPDIR/tcotail-out/main.wat return_call $f_Main_x46_tco
 
 # 3) let 遮蔽：作用域必须在分支结束时恢复（否则读到最后一次 binder 的 local）。
 run: sh -c 'd="$TMPDIR/shadow"; mkdir -p "$d/app"; printf "[package]\nname = \"shadow\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "main : Int\nmain = let x = 10 in (let x = 1 in x) + x\n" > "$d/app/Main.vuna"; "$VUNA" pack --target wasm --out "$TMPDIR/shadow-out" "$d"'
@@ -248,13 +248,13 @@ out-equals: "inf"
 #     自递归保持 `return_call`（否则尾递归会吃栈）。
 run: sh -c 'd="$TMPDIR/abi"; mkdir -p "$d/app"; printf "[package]\nname = \"abi\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "loop : Int -> Int -> Int\nloop acc n = if n <= 0 then acc else loop (acc + n) (n - 1)\n\nmain : Int\nmain = loop 0 5\n" > "$d/app/Main.vuna"; "$VUNA" pack --target wasm --wasm-opt 0 --out "$TMPDIR/abi-out" "$d"'
 exit: 0
-file-contains: $TMPDIR/abi-out/main.wat (func $f_loop (param $p0 i64) (param $p1 i64) (result i64)
-file-contains: $TMPDIR/abi-out/main.wat return_call $f_loop
+file-contains: $TMPDIR/abi-out/main.wat (func $f_Main_x46_loop (param $p0 i64) (param $p1 i64) (result i64)
+file-contains: $TMPDIR/abi-out/main.wat return_call $f_Main_x46_loop
 file-contains: $TMPDIR/abi-out/main.wat struct.new $int
 # 非自递归的同类签名函数不特化：仍然是 anyref 参数与结果。
 run: sh -c 'd="$TMPDIR/abi-leaf"; mkdir -p "$d/app"; printf "[package]\nname = \"abileaf\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "inc : Int -> Int\ninc x = x + 1\n\nmain : Int\nmain = inc 41\n" > "$d/app/Main.vuna"; "$VUNA" pack --target wasm --wasm-opt 0 --out "$TMPDIR/abi-leaf-out" "$d"'
 exit: 0
-file-contains: $TMPDIR/abi-leaf-out/main.wat (func $f_inc (param $p0 anyref) (result anyref)
+file-contains: $TMPDIR/abi-leaf-out/main.wat (func $f_Main_x46_inc (param $p0 anyref) (result anyref)
 run: sh -c 'cd "$TMPDIR/abi-out" && node "$VUNA_SUITE_ROOT/wasm-host/run.mjs" main.wasm 2>&1'
 exit: 0
 out-equals: 15
