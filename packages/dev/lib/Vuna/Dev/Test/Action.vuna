@@ -99,6 +99,23 @@ interp path = TEnv.runScoped (scope (interpIn path))
 interpIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: EffCore.Nil) (Check String)
 interpIn path = Vuna.Test.InProc.interpFile path
 
+-- | 会话优先的 interp（不可用时同进程内回退全量）。
+export interpSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
+interpSession env source = TEnv.runScoped (scope (interpSessionIn env source))
+
+-- | 内部：会话 interp 的实际动作行。
+interpSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Check String)
+interpSessionIn env source = Vuna.Test.InProc.interpFileSessioned env.envSession env.envBase source
+
+-- | 会话优先的 check（不可用时同进程内回退全量）。
+export checkSessionOnly : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+checkSessionOnly env source = TEnv.runScoped (scope (checkSessionOnlyIn env source))
+
+-- | 内部：会话 check 的实际动作行。
+checkSessionOnlyIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Check (List Diagnostic))
+checkSessionOnlyIn env source =
+  Vuna.Test.InProc.checkFileSessioned env.envSession env.envBase source
+
 -- | 进程内 compile 到输出目录。
 export compile : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, List Diagnostic))
 compile path outDir = TEnv.runScoped (scope (compileIn path outDir))
