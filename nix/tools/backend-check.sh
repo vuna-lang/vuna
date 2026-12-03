@@ -2,8 +2,8 @@
 # 跨编译器 conformance：用自举出来的 native 编译器跑 check 与夹具。
 #
 # 四个 scope（口径见 docs/reference/testing-checks.md「后端自举 conformance」）：
-#   selfhost         逐成员 `check <member> --error-format json`（整仓 = 所有成员各查一遍）
-#   selfhost-stress  整仓单进程 `check . --error-format json`（堆规模读数，不阻塞：超时记 skip）
+#   selfhost         逐成员 `check --lib --app <member> --error-format json`（整仓 = 所有成员各查一遍）
+#   selfhost-stress  整仓单进程 `check --lib --app . --error-format json`（堆规模读数，不阻塞：超时记 skip）
 #   parity           packages/compiler/test/corpus/pure_cross/*.vuna 在 ocaml / wasm / native 三个输出目标上对拍
 #   corpus           packages/*/test/corpus 的每个夹具：负例比结构化诊断，正例要求零 error
 #
@@ -167,7 +167,8 @@ selfhost_one() {
   out="$work/selfhost/$name.json"
   err="$work/selfhost/$name.err"
   start=$(date +%s%N)
-  ( cd "$repo" && run_selfhost_limited "$alt" check "$repo/$member" --error-format json >"$out" 2>"$err" ) || status=$?
+  # `check` 默认只查库面；selfhost 要覆盖成员的入口闭包，所以显式带上 `--app`。
+  ( cd "$repo" && run_selfhost_limited "$alt" check --lib --app "$repo/$member" --error-format json >"$out" 2>"$err" ) || status=$?
   end=$(date +%s%N)
   ms=$(( (end - start + 500000) / 1000000 ))
   if [ ! -s "$out" ]; then
@@ -224,7 +225,7 @@ run_selfhost() {
 run_selfhost_stress() {
   local out="$work/selfhost-stress.json" err="$work/selfhost-stress.err" status=0 start end ms errors
   start=$(date +%s%N)
-  ( cd "$repo" && run_selfhost_limited "$alt" check "$repo" --error-format json >"$out" 2>"$err" ) || status=$?
+  ( cd "$repo" && run_selfhost_limited "$alt" check --lib --app "$repo" --error-format json >"$out" 2>"$err" ) || status=$?
   end=$(date +%s%N)
   ms=$(( (end - start + 500000) / 1000000 ))
   if [ ! -s "$out" ]; then
@@ -362,7 +363,8 @@ corpus_one() {
   if [ "$use_compile" = 1 ]; then
     ( cd "$repo" && run_limited "$alt" compile "$target" "$work/out.$BASHPID" --error-format json --warnings >"$out" 2>"$err" ) || status=$?
   else
-    ( cd "$repo" && run_limited "$alt" check "$target" --error-format json --warnings >"$out" 2>"$err" ) || status=$?
+    # `check` 默认只查库面；夹具的期望诊断同时覆盖 app 入口，必须显式开 --app。
+    ( cd "$repo" && run_limited "$alt" check --lib --app "$target" --error-format json --warnings >"$out" 2>"$err" ) || status=$?
   fi
 
   if [ ! -s "$out" ]; then

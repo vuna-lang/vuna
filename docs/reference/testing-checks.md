@@ -298,8 +298,8 @@ runner 是 `nix run .#backend-check -- --compiler native`，四个 scope：
 
 | scope | 断言 |
 | --- | --- |
-| `selfhost` | workspace 的每个成员包各跑一次 `check <member> --error-format json`：零 error 诊断且 exit 0。成员清单取根 `vuna.toml` 的 `members`；每个成员独立进程，默认串行（native 单包峰值 RSS 5–6 GiB；`VUNA_BACKEND_SELFHOST_JOBS` 可调大） |
-| `selfhost-stress` | 整仓单进程 `check . --error-format json`：**成本读数**。报错算失败；超时 / 无 json 记 skip，不阻塞（整仓单堆的形状见 [native-selfhost.md](native-selfhost.md) §4.1） |
+| `selfhost` | workspace 的每个成员包各跑一次 `check --lib --app <member> --error-format json`（`check` 默认只查库面，conformance 要覆盖入口）：零 error 诊断且 exit 0。成员清单取根 `vuna.toml` 的 `members`；每个成员独立进程，默认串行（native 单包峰值 RSS 5–6 GiB；`VUNA_BACKEND_SELFHOST_JOBS` 可调大） |
+| `selfhost-stress` | 整仓单进程 `check --lib --app . --error-format json`：**成本读数**。报错算失败；超时 / 无 json 记 skip，不阻塞（整仓单堆的形状见 [native-selfhost.md](native-selfhost.md) §4.1） |
 | `parity` | `corpus/pure_cross/*.vuna` 每个夹具在 `ocaml` / `wasm` / `native` 三个输出目标上 `pack --target` + 宿主执行，输出与 `.out`（或仅 run 的 `.run.out`）逐字相等（与 suite 的 `pure-cross` 分类同源） |
 | `corpus` | `test/corpus` 的每个夹具各一条断言：有 `*.diag.json`（目录夹具是 `expected.diag.json`）的比 `(severity, code, file, line, col)` 多重集（`file` 只比 basename）；其余有 `.out` / `.run.out` / `expected.out` 的要求零 error 诊断；无期望文件的不计入。工具链家族（`fmt` / `lint` / `fix` / `doc` / `cli` / `repl` / `search` / `lsp` / `codegen` / `cst`）的 `.out` 是工具输出、`packages` 是多包/workspace 语义，这两类跳过并计数 |
 
