@@ -1272,8 +1272,10 @@ let dtp_runIn dir args =
   else
     (* `cd` 仍在 shell 里做：进程级 cwd 不动（多 domain 下不能改进程 cwd）。判目录与
        spawn 之间目录可能被删（TOCTOU），`cd` 的 stderr 屏蔽掉，失败仍旧走 125 哨兵
-       （与命令自己的退出码区分）→ 状态 1。 *)
-    let code = dtp_sh ("cd " ^ quote dir ^ " 2>/dev/null || exit 125; " ^ cmd) in
+       （与命令自己的退出码区分）→ 状态 1。
+       末尾 `exec` 让 shell 直接变成命令：不 exec 的 `/bin/sh` 会多一层父进程，
+       父进程收到 TERM 时只杀掉那一层，真正的命令（及其子进程）会留下。 *)
+    let code = dtp_sh ("cd " ^ quote dir ^ " 2>/dev/null || exit 125; exec " ^ cmd) in
     if code = 125 then (dtp_hostSetStatus 1; -1) else code
 let dtp_tryRunIn dir args =
   (* cwd 由 `dtp_runIn` 在 shell 里切：不改进程 cwd（多 domain 下 chdir 是进程级的），
