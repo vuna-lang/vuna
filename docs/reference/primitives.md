@@ -211,6 +211,8 @@
 | `arrayLength` | `Array a -> Int` | `Array.length` |
 | `arrayGet` | `Array a -> Int -> a` | `Array.get` |
 | `arraySet` | `Array a -> Int -> a -> Array a` | `dtp_arraySet`（`Array.copy` 后 `Array.set`，copy-on-write） |
+| `arrayInsertAt` | `Array a -> Int -> a -> Array a` | 复制后插入；`i` 允许等于长度，越界宿主 `Invalid_argument` |
+| `arrayRemoveAt` | `Array a -> Int -> Array a` | 复制后删除；越界宿主 `Invalid_argument` |
 | `arrayMake` | `Int -> a -> Array a` | `Array.make` |
 | `arrayFromList` | `List a -> Array a` | `Array.of_list`（经 List 桥接 `dtp_ocamlOf`） |
 | `arrayToList` | `Array a -> List a` | `Array.to_list`（经 `dtp_listOf`） |
@@ -226,8 +228,9 @@
 - `arrayFromList` / `arrayToList` 依赖 canonical `Base.Data.List.List` 桥接（契约里
   `irRtBridgesList = True`，实现见 `Target.Ocaml.Runtime`）；完整的桥接清单与缺失时的诊断见 §9。
 - **核心求值不归约**全部容器原语（`OpNone`）：夹具关闭 interp 阶段，只 compile + 运行。
-- 越界行为：`arrayGet` 越界是宿主 `Invalid_argument`（不是 `strAt` 的
-  -1 哨兵，也没有语言层诊断）；`Array.set` 先 `Array.copy`，原数组不变。
+- 越界行为：`arrayGet` / `arraySet` / `arrayInsertAt` / `arrayRemoveAt` 越界是宿主
+  `Invalid_argument`（不是 `strAt` 的 -1 哨兵，也没有语言层诊断）；`Array.set` 先
+  `Array.copy`，原数组不变。
 - 可变数据的安全边界：可变容器操作返回 `Eff []`，但要求 `MutOp` 标记；句柄是普通值，
   可以逃逸（GC 所有权，见 [effects.md](effects.md) §8.8）。没有 region/ST 令牌；
   也没有依赖 multiplicity / 线性箭头（多用未禁止，见 [effects.md](effects.md)、
