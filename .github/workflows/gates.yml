@@ -1,10 +1,13 @@
 name: gates
 
-# PR 的细粒度门禁：detect 按 type + pkg/area 计算检查子集。
+# PR 的细粒度门禁：labels 从 diff 派生标签，plan 按 type + pkg/area 计算检查子集。
+# —— 标签计算是纯文本 + gh 读操作，不装 Nix；而计算计划要跑 `nix run .#vuna-dev`，
+# 它按源码构建，新 commit 只有在 `build` 推完缓存后才不会现编。所以拆成
+# labels → build → plan 三段，detect 不再单列。
 # `gates / run` 是 required check：PR 上只跑 `--profile pr`（fast + smoke）；
 # merge_group 上跑 `--profile merge`（fast + smoke + 本次 diff 命中的 area 切片）。
 # 完整 gate / e2e / growth / native 由 main push 与 nightly 承接。
-# detect 失败时 precondition 让 `gates / run` 保持失败，不会因为 job 被跳过而卡在 Expected。
+# 计划失败时 precondition 让 `gates / run` 保持失败，不会因为 job 被跳过而卡在 Expected。
 #
 # 不用 `labeled` / `unlabeled` 触发：pr-triage 会逐条补标签，一次 PR 创建会产生一串
 # `labeled` 事件；concurrency 取消旧 suite 后，最新 suite 可能是 cancelled，required
@@ -29,26 +32,19 @@ permissions:
   issues: read
 
 jobs:
-  detect:
+  # 只做 git / gh 读操作，不装 Nix：标签计算是纯文本与 API 调用，秒级返回。
+  # 计划（`checks plan`）必须跑 `nix run .#vuna-dev`，而要跑的工具链正是本 commit
+  # 的源码产物——新 commit 在缓存里没有对应 drvPath，要么现编（~2 分钟），要么等
+  # `build` 把本 commit 的产物推上去。所以这里先算标签，由 `plan` 在 `build` 之后取缓存。
+  labels:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     outputs:
       labels: ${{ steps.labels.outputs.labels }}
-      matrix: ${{ steps.plan.outputs.matrix }}
-      suite: ${{ steps.plan.outputs.suite }}
-      core: ${{ steps.plan.outputs.core }}
-      # detect 计划里轻量面（core）的引用数。汇总 job 用它作 `min-refs`：收到 0 个
-      # 却应有非零个，说明 core 输出没接通 / 被截断（gh#503），汇总门禁必须失败。
-      core-count: ${{ steps.plan.outputs.core-count }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - uses: cachix/install-nix-action@v27
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
 
       - name: compute labels
         id: labels
@@ -166,14 +162,32 @@ jobs:
             echo "- labels: \`$labels\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # PR 计划由 `vuna-dev checks plan --profile` 唯一计算（registry.toml 的 [plan]）：
-      # PR 只跑 fast + smoke；merge_group 加本次 diff 命中的 area 切片；完整 gate / e2e /
-      # growth / native 留在 main push 与 nightly。手动加 `deep` / `suite` / `browser`
-      # 仍可强制对应分组，再 `gh workflow run gates.yml --ref <branch>`。
+  # PR 计划由 `vuna-dev checks plan --profile` 唯一计算（registry.toml 的 [plan]）：
+  # PR 只跑 fast + smoke；merge_group 加本次 diff 命中的 area 切片；完整 gate / e2e /
+  # growth / native 留在 main push 与 nightly。手动加 `deep` / `suite` / `browser`
+  # 仍可强制对应分组，再 `gh workflow run gates.yml --ref <branch>`。
+  #
+  # 计划在本 commit 的工具链已进缓存之后才算：`nix run .#vuna-dev` 的 drvPath 随源码
+  # 变化，新 commit 没有可 substitute 的产物。放在 `build` 之后，命中即秒级；工具链真
+  # 变了时这一步顺带复用 `build` 已编译好的结果。
+  plan:
+    needs: [labels, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      suite: ${{ steps.plan.outputs.suite }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-nix
+
       - name: plan
         id: plan
         env:
-          LABELS: ${{ steps.labels.outputs.labels }}
+          LABELS: ${{ needs.labels.outputs.labels }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
@@ -183,90 +197,99 @@ jobs:
             profile="merge"
           fi
           plan=$(nix run .#vuna-dev -- checks plan --profile "$profile" --matrix "${labels[@]}")
+          # matrix 元素是 {name, refs, jobs}：每项一个 runner，`refs` 是该 runner 上要跑的
+          # 全部 check 名，`jobs` 是片内并发。轻量检查（static / diag / single-pass …）
+          # 合成一个 core 项，与 area 切片、smoke 同批并行，不再串在 suite 之后。
           matrix=$(printf '%s' "$plan" | jq -c '
-            def shard($g; $n): [range(0; $n) | "check:vuna-tests-\($g)-shard-\(.)"];
+            def shard($g; $n): [range(0; $n) | {name: "\($g)-\(.)", refs: "check:vuna-tests-\($g)-shard-\(.)", jobs: 1}];
+            def one($r): {name: $r, refs: $r, jobs: 1};
             .core as $core
+            | ($core | map(select(test("^check:vuna-tests-(gate|e2e|units)$") | not))) as $rest
             | {item: (
                 (if ($core | index("check:vuna-tests-gate")) then shard("gate"; 4) else [] end)
                 + (if ($core | index("check:vuna-tests-e2e")) then shard("e2e"; 8) else [] end)
-                + (if ($core | index("check:vuna-tests-units")) then ["check:vuna-tests-units"] else [] end)
-                + .parallel)}')
+                + (if ($core | index("check:vuna-tests-units")) then [one("check:vuna-tests-units")] else [] end)
+                + (.parallel | map(one(.)))
+                + (if ($rest | length) > 0 then [{name: "core", refs: ($rest | join(" ")), jobs: 4}] else [] end)
+              )}')
+          # 计划 → matrix 的自校验：轻量检查必须逐项进 core 项。上游输出断链 / 过滤规则
+          # 失配时这里失败，而不是让 `suite` 少跑一组检查后照样绿（gh#503 的口径）。
+          want=$(printf '%s' "$plan" | jq -r '[.core[] | select(test("^check:vuna-tests-(gate|e2e|units)$") | not)] | sort | .[]')
+          got=$(printf '%s' "$matrix" | jq -r '[.item[] | select(.name == "core") | .refs | split(" ") | .[]] | sort | .[]')
+          if [ "$want" != "$got" ]; then
+            echo "plan: 轻量检查在 matrix 中不完整。计划：${want} / matrix：${got}" >&2
+            exit 1
+          fi
+          # 计划里的重件也必须在 matrix 中出现（除 gate/e2e 被切成 shard 名）。
+          missing=$(printf '%s' "$plan" | jq -r --argjson m "$matrix" '
+            [.parallel[] | select(. as $r | ($m.item | map(.refs) | index($r)) == null)] | join(" ")')
+          if [ -n "$missing" ]; then
+            echo "plan: 计划里的重件没进 matrix：${missing}" >&2
+            exit 1
+          fi
           suite=$(printf '%s' "$matrix" | jq '(.item | length) > 0')
-          # 空 matrix 不进 `strategy`：计划里没有重件时矩阵给一个 `none` 占位，
+          # 空 matrix 不进 `strategy`：计划里没有重件时矩阵给一个占位，
           # `suite` job 由下面的 `if` 跳过。
           if [ "$suite" != "true" ]; then
-            matrix='{"item":["none"]}'
+            matrix='{"item":[{"name":"none","refs":"","jobs":1}]}'
           fi
-          core=$(printf '%s' "$plan" | jq -r '[.core[] | select(test("^check:vuna-tests-(gate|e2e|units)$") | not)] | join(" ")')
-          # 轻量面（core）的条数，与 `core` 用同一个过滤器从 `$plan` 独立求出；汇总
-          # job 用它当 `min-refs` 下限。`core` 与 `core-count` 同时声明为 detect 的
-          # job 输出：任一断链都会让汇总收到空 refs + 空计划数，按 fail-closed 失败
-          # （gh#503）。计划本就为空时计数是 0，空 refs 合法通过。
-          core_count=$(printf '%s' "$plan" | jq -r '[.core[] | select(test("^check:vuna-tests-(gate|e2e|units)$") | not)] | length')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
-          echo "core=$core" >> "$GITHUB_OUTPUT"
-          echo "core-count=$core_count" >> "$GITHUB_OUTPUT"
           {
             echo ""
             echo "## 门禁切分"
             echo
             echo "- matrix: \`$matrix\`"
-            echo "- 汇总 job: \`${core:-（无）}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # 工具链只建一次；`suite` 的 matrix 全部从 Cachix 取（fork PR 没有 secret，
   # 写不进缓存，matrix 仍按各自的 `prewarm` 兜底）。
+  #
+  # 无条件运行：它同时充当「本 commit 的工具链写缓存」与 `plan` 的依赖（见 plan 注释）。
+  # 命中缓存时 ~15 s；未命中时它本来也必须为后续各 job 建一次。
   build:
-    needs: detect
-    if: needs.detect.outputs.suite == 'true'
+    needs: labels
     uses: ./.github/workflows/_build.yml
     secrets: inherit
     with:
       push: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
 
-  # matrix：area 切片、smoke、native 窄档各占一个 runner；手动强制 `suite` 时
-  # gate / e2e / units 也会按 shard 进 matrix。每项都是 `check:` 引用，
-  # `_check.yml` 用 `run-refs` 直接构建。
+  # matrix：area 切片、smoke、native 窄档各占一个 runner，轻量检查合成一个 core 项。
+  # 每项都带自己的 `refs` 与片内并发，`_check.yml` 用 `run-refs` 直接执行。
   suite:
-    needs: [detect, build]
-    if: needs.detect.outputs.suite == 'true'
+    needs: [plan, build]
+    if: needs.plan.outputs.suite == 'true'
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.detect.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     uses: ./.github/workflows/_check.yml
     secrets: inherit
     with:
-      group: ${{ matrix.item }}
-      refs: ${{ matrix.item }}
+      group: ${{ matrix.item.name }}
+      refs: ${{ matrix.item.refs }}
       use-refs: true
-      prewarm: true
+      prewarm: ${{ matrix.item.name != 'core' }}
       timeout: 60
-      jobs: 1
-      # 计划的 matrix（gate shards / slices / smoke）在 devShell 里跑脚本；
+      jobs: ${{ matrix.item.jobs }}
+      # 计划的 matrix（gate shards / slices / smoke / core）在 devShell 里跑脚本；
       # native 自举窄档仍需 stage1 native 编译器，暂留 Nix 派生。
       runner: true
 
-  # 必需的汇总检查：跑计划里剩下的轻量检查（static / diag / single-pass …），并把
-  # matrix 的结论一并收进来。PR 与 merge_group 都只跑 fast 汇总，growth / 完整 gate
-  # 已由 profile 裁掉。
+  # 必需的汇总检查：所有计划检查都已在 `suite` 的 matrix 里并行跑完（含 static /
+  # diag / single-pass 这类轻量项），这里只聚合结论，不再串行跑第二遍。
+  # `plan` 在生成 matrix 时已自校验「计划里每项都进了 matrix」，比 `min-refs`
+  # 更早失败（gh#503 的口径）。
   # `!cancelled()`：needs 失败也照常跑（用 precondition 报结论），但 concurrency
   # 取消这次运行时不留下一个失败 check。
   gates:
-    needs: [detect, build, suite]
+    needs: [labels, plan, build, suite]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/_check.yml
     secrets: inherit
     with:
       group: gates
-      refs: ${{ needs.detect.outputs.core }}
-      use-refs: true
-      # detect 计划里轻量检查的条数：refs 少于该数（含收到空）即失败，堵住 gh#503
-      # 的「计划有检查却静默空跑」。detect 失败时输出为空 → fail-closed 失败。
-      min-refs: ${{ needs.detect.outputs.core-count }}
-      timeout: 60
-      jobs: 2
-      # 汇总的轻量检查走仓库 runner；matrix 里的 native 窄档仍用 Nix 派生。
-      runner: true
+      timeout: 5
+      # 不装 Nix、不跑检查：只聚合结论，required check 的名字保持不变。
+      setup: false
       # build 失败时 suite 会被跳过；不能让汇总把「没跑」当成功，所以 build 也必须成功。
-      precondition: ${{ (needs.detect.result == 'success' && (needs.detect.outputs.suite != 'true' || needs.build.result == 'success') && (needs.suite.result == 'success' || needs.suite.result == 'skipped')) && 'success' || format('detect={0} build={1} suite={2}', needs.detect.result, needs.build.result, needs.suite.result) }}
+      precondition: ${{ (needs.labels.result == 'success' && needs.plan.result == 'success' && (needs.plan.outputs.suite != 'true' || needs.build.result == 'success') && (needs.suite.result == 'success' || needs.suite.result == 'skipped')) && 'success' || format('labels={0} plan={1} build={2} suite={3}', needs.labels.result, needs.plan.result, needs.build.result, needs.suite.result) }}
