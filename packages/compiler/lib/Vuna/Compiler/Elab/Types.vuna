@@ -259,6 +259,9 @@ export record Ec(..) where
   ecGlobalsComplete : Bool
   ecClausesTbl : HashMap String (List (List Pat, Expr))
   ecCtorTbl : HashMap String DtCtor
+  -- | 族名 / 是否索引族 / (构造子, 显式 Pi binder 数)——`ctorFamilyTable` 的缓存；
+  -- 真相仍是 `ecDatas`，`ecAddData` 增量追加。
+  ecCtorFamily : List (String, Bool, List (String, Int))
   -- 是否含线性数据族（O(1) 早退，避免每个 Pi 都线性扫 ecdatas）。
   ecHasLinear : Bool
   -- 元变量创建点 / QTT 使用点登记表（显式状态线程，不依赖可变单元）。
@@ -280,7 +283,7 @@ ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
-ecDefs (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) =
+ecDefs (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   reverse defs
 
 -- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
@@ -300,11 +303,11 @@ ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
 -- | 全实例表（`InstStore` 的 list 权威视图）。
 export ecInstList : Ec -> List DtInst
-ecInstList (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) =
+ecInstList (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   insts.instsList
 
 export ecInstsFamily : Ec -> String -> List DtInst
-ecInstsFamily (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) fam =
+ecInstsFamily (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) fam =
   instStoreFamily insts fam
 
 -- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
@@ -314,7 +317,7 @@ ecInstsFamily (Ec next sols defs datas depths goals insts classes dgoals deftbl 
 -- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
 -- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
 export ecInstsAudit : Ec -> Bool
-ecInstsAudit (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl haslin mspans uspans warnings counters errors) =
+ecInstsAudit (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   let
     pairs = HashMap.toList insts.instsByFamily
     list = insts.instsList
@@ -457,6 +460,7 @@ ecEmpty =
     False
     (HashMap.fromList [])
     (HashMap.fromList [])
+    []
     False
     []
     []
@@ -544,6 +548,45 @@ ecRemoveDefTbl name ec =
     t = HashMap.remove name (ecDefTbl ec)
   in { ec | ecDefTbl = t }
 
+-- | 构造子的显式 Pi binder 数（模式子模式 / 穷尽性见证用）。
+export explicitPiArity : Term -> Int
+explicitPiArity (TPi n implicit rig dom cod) =
+  if implicit then explicitPiArity cod else 1 + explicitPiArity cod
+explicitPiArity _ = 0
+
+-- 索引族不能只按构造子名字判覆盖性：索引精化会让某些构造子在该类型下不可构造
+-- （`Vec 2 a` 没有 `VNil`）。判据看构造子的结果索引：只要有一个构造子的结果族参数
+-- 不是裸变量，就是索引族。
+familyIndexed : DtData -> Bool
+familyIndexed d = anyCtorIndexed (dtDataCtors d)
+
+anyCtorIndexed : List DtCtor -> Bool
+anyCtorIndexed [] = False
+anyCtorIndexed (c :: rest) = ctorResultIndexed c || anyCtorIndexed rest
+
+ctorResultIndexed : DtCtor -> Bool
+ctorResultIndexed c =
+  case resultSpine (dtCtorType c) of
+    (_, args) => anyNonVarArg args
+
+anyNonVarArg : List Term -> Bool
+anyNonVarArg [] = False
+anyNonVarArg (a :: rest) =
+  case a of
+    TVar _ _ _ => anyNonVarArg rest
+    _ => True
+
+-- | 一个 data 声明的族缓存条目：族名 / 是否索引族 / (构造子, 显式参数个数)。
+export ctorFamilyEntryOf : DtData -> (String, Bool, List (String, Int))
+ctorFamilyEntryOf d =
+  (dtDataName d,
+    if familyIndexed d then False else True,
+    map (\c => (dtCtorName c, explicitPiArity (dtCtorType c))) (dtDataCtors d))
+
+-- | 整张族缓存（与 `ecDatas` 顺序一致）。
+export ctorFamilyOfDatas : List DtData -> List (String, Bool, List (String, Int))
+ctorFamilyOfDatas datas = map ctorFamilyEntryOf datas
+
 export ecAddData : Ec -> DtData -> Ec
 ecAddData ec d =
   let
@@ -551,6 +594,7 @@ ecAddData ec d =
   in { ec
     | ecDatas = append (ecDatas ec) [d],
     ecCtorTbl = ctortbl2,
+    ecCtorFamily = append (ecCtorFamily ec) [ctorFamilyEntryOf d],
     ecHasLinear = if dtDataLinear d then True else ecHasLinear ec
   }
 
