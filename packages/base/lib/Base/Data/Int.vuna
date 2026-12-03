@@ -34,6 +34,6 @@ instance Neg Int where
 instance Show Int where
   show x = strFromInt x
 
--- 哈希：Int 直接用自身值（容器内部归一化到 0..1023 桶）。
+-- 哈希：Int 直接用自身值（满 63-bit，HAMT 按 5-bit 片段消费）。
 instance Hashable Int where
   hash n = n

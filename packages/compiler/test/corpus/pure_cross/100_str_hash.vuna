@@ -1,4 +1,4 @@
--- `strHash` 的 10-bit 值锁在三端：0..17 覆盖短串与公式边界，长串与 UTF-8 覆盖整串/字节口径。
+-- `hashStr` 的满 63-bit 值锁在三端：短串覆盖公式边界，长串与 UTF-8 覆盖整串/字节口径。
 import Base
 import Base.Class.Hashable
 import Base.Effect.Console

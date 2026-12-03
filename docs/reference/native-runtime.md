@@ -17,7 +17,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   （先比长度，再走 `bytes_eq`：8 字节字比较 + 字节尾部）、`str_compare`（公共前缀按 `min(len)`
   走 `bytes_cmp`，相同再比长度；不能按较长串的长度读短串块外）、`str_length`、`str_at`（越界 -1，与 `dtp_strAt` 一致）、
   `str_substring`（`start`/`len` 夹取到 `[0, n]`，与 `dtp_substring` 一致）、
-  `str_hash`（`((h*33)+c) land 1023`，与 `dtp_strHash` 一致）、`str_from_int`（含负号）、
+  `str_hash`（`h*131+c` 的满 63-bit 多项式，与 `dtp_strHash` 一致）、`str_from_int`（含负号）、
   `show_str`（引号 + `\"` `\\` `\n` `\t` `\r` 转义，与 `dt_show_string` 一致）。
 - 调试/失败：`debug_on`（恒 0 = 关闭）、`debug_line`（1 参返回 0）、`assert`（成功返回
   value，失败走 `trap_assert`）、`prim_fail` / `todo`、`trap_msg` / `trap_assert` /

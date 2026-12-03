@@ -178,7 +178,7 @@
 | 原语 | 签名 | 语义 |
 | --- | --- | --- |
 | `strFromInt` | `Int -> String` | 十进制，负数带 `-`（OCaml `string_of_int`） |
-| `strHash` | `String -> Int` | 固定 1024 桶：`h` 初值 0，逐字节 `h = (h*33 + byte) mod 1024`，结果 0..1023 |
+| `strHash` | `String -> Int` | 满 63-bit 多项式：`h` 初值 0，逐字节 `h = h*131 + byte`（63-bit 回绕）；结果可为负 |
 | `strAt` | `String -> Int -> Int` | 见 §4（越界 `-1`） |
 | `strSubstring` | `Int -> Int -> String -> String` | 字节切片：start/len 按字节 clamp——负 start 视为 0、负 len 视为 0、越界截断到末尾；与 `Base.Data.String.substring` 同语义 |
 | `strConcatMany` | `List String -> String` | 一次性拼接（OCaml `String.concat ""`） |
@@ -186,7 +186,7 @@
 | `effTimeUs` | `Eff [] Int` | 微秒时间戳（`Unix.gettimeofday`）；效果原语（clock 组） |
 | `@vuna@prim_eff_sleep` | `Int -> Eff [] Int` | 阻塞睡眠 n 微秒（runtime `dtp_sleep` = `Unix.sleepf`；n <= 0 立即返回 0）；效果原语（clock 组）；核心求值不归约 |
 
-`strHash` 的核心求值实现（`Core.Eval.strHashOf`）与 runtime `dtp_strHash` 是同一公式。
+`strHash` 的核心求值实现（`Core.Eval.strHashOf`）与三端 runtime 是同一公式；`Base.Class.Hashable.hashStr` 在其结果上再做 avalanche。
 
 ## 6.1 容器与可变数据原语
 

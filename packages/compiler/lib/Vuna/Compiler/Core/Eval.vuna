@@ -929,13 +929,13 @@ obsReduce g sp =
   else
     Nothing
 
--- `strHash`：固定 1024 桶（与 runtime `dtp_strHash` 同一公式）。
+-- `strHash`：满 63-bit 多项式（与 runtime `dtp_strHash` 同一公式，溢出按 Int 回绕）。
 strHashOf : String -> Int
 strHashOf s = strHashChars (strUnpack s) 0
 
 strHashChars : List Int -> Int -> Int
 strHashChars [] h = h
-strHashChars (c :: rest) h = strHashChars rest (h * 33 + c - (h * 33 + c) / 1024 * 1024)
+strHashChars (c :: rest) h = strHashChars rest (h * 131 + c)
 
 -- `strAt`：按字节取；越界返回 -1（与 runtime `dtp_strAt` 一致）。
 atPrim : List Value -> Maybe Value
