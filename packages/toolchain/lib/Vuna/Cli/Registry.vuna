@@ -8,7 +8,6 @@ module Vuna.Cli.Registry where
 import Vuna.Cli.Help
 import Vuna.Cli.Err
 import Vuna.Cli.Index
-import Vuna.Cli.Repl
 import Vuna.Cli.Spec
 import Vuna.Cli.Test
 import Vuna.Plugin.Command
@@ -53,8 +52,7 @@ handlers =
     Handler ["api"] (\rest => apiArgs rest),
     Handler ["goal"] (\rest => goalArgs rest),
     Handler ["errors"] (\rest => errorsArgs rest),
-    Handler ["deps"] (\rest => depsArgs rest),
-    Handler ["repl"] (\rest => replArgs rest)
+    Handler ["deps"] (\rest => depsArgs rest)
   ]
 
 -- | 插件入口：读 argv，处理 describe / help，其余交给接线表。

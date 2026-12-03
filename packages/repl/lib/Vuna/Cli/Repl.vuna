@@ -6,9 +6,10 @@ module Vuna.Cli.Repl where
 
 import Vuna.Cli.Args
 import Vuna.Plugin.Command
+import Vuna.Plugin.Help
 import Vuna.Plugin.Args
-import Vuna.Cli.Err
-import Vuna.Cli.Spec
+import Vuna.Plugin.Err
+import Vuna.Cli.Repl.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Repl
@@ -30,7 +31,7 @@ export replArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock 
 replArgs ("serve" :: more) = serveArgs more
 replArgs ("client" :: more) = clientArgs more
 replArgs rest =
-  case parseCmdArgs ["repl"] rest of
+  case parseTableArgs "vuna" commands ["repl"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       let
@@ -41,16 +42,16 @@ replArgs rest =
             ctxR <- contextForDir "."
             replWith history Nothing StartNone ctxR
         [target] => replTargetWith history Nothing target
-        _ => usageErrorFor ["repl"]
+        _ => usageErrorIn commands (renderOverviewAs "vuna-repl" commands) ["repl"]
 
 -- | 内部：`vuna repl serve --listen ADDR [FILE|DIR|MODULE]`。
 serveArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r, Member nNet NetOp r => List String -> Eff r Int
 serveArgs more =
-  case parseCmdArgs ["repl", "serve"] more of
+  case parseTableArgs "vuna" commands ["repl", "serve"] more of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case flagValue parsed "listen" of
-        Nothing => usageErrorFor ["repl", "serve"]
+        Nothing => usageErrorIn commands (renderOverviewAs "vuna-repl" commands) ["repl", "serve"]
         Just addr =>
           case parsed.positionals of
             [] =>
@@ -58,16 +59,16 @@ serveArgs more =
                 ctxR <- contextForDir "."
                 replServerWith Nothing addr StartNone ctxR
             [target] => replServerWithTarget Nothing addr target
-            _ => usageErrorFor ["repl", "serve"]
+            _ => usageErrorIn commands (renderOverviewAs "vuna-repl" commands) ["repl", "serve"]
 
 -- | 内部：`vuna repl client --addr ADDR`——只做传输，不加载包上下文。
 clientArgs : Member nConsole ConsoleOp r, Member nStdin StdinOp r, Member nNet NetOp r => List String -> Eff r Int
 clientArgs more =
-  case parseCmdArgs ["repl", "client"] more of
+  case parseTableArgs "vuna" commands ["repl", "client"] more of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case flagValue parsed "addr" of
-        Nothing => usageErrorFor ["repl", "client"]
+        Nothing => usageErrorIn commands (renderOverviewAs "vuna-repl" commands) ["repl", "client"]
         Just addr =>
           case parsed.positionals of
             [] => replClientWith addr

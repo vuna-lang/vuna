@@ -1,0 +1,31 @@
+-- | `vuna-repl` 的命令表（插件 `vuna-repl` 的 describe 面）。
+module Vuna.Cli.Repl.Spec where
+
+import Vuna.Plugin.Command
+
+-- | 本插件的命令与 flag。
+export commands : List Cmd
+commands =
+  [
+    topCmd
+      ["repl"]
+      GService
+      "交互式 REPL"
+      "vuna repl [--history PATH] [FILE|DIR|MODULE]"
+      [valueFlag "history" "PATH" "历史文件（缺省 `$XDG_STATE_HOME/vuna/repl_history`）"]
+      [],
+    subCmd
+      ["repl", "serve"]
+      GService
+      "常驻 REPL server（JSON-RPC over Content-Length）"
+      "vuna repl serve --listen ADDR [FILE|DIR|MODULE]"
+      [valueFlag "listen" "ADDR" "tcp:127.0.0.1:PORT 或 unix:PATH"]
+      [],
+    subCmd
+      ["repl", "client"]
+      GService
+      "把 stdin 的一个 JSON-RPC 请求发给 server"
+      "vuna repl client --addr ADDR"
+      [valueFlag "addr" "ADDR" "server 地址"]
+      []
+  ]
