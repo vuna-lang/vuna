@@ -1,5 +1,5 @@
 open Vuna_runtime
-type t_RootSet = { f_RootSet_rootsLib : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List; f_RootSet_rootsEntry : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List; f_RootSet_rsEntryModule : string }
+type t_RootSet = { f_RootSet_rootsLib : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List; f_RootSet_rootsDep : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List; f_RootSet_rootsEntry : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List; f_RootSet_rsEntryModule : string; f_RootSet_rsPackageName : string }
 
 # 63 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_parseWith = (fun (mode : Frontend_dParser_dSupport.t_ParseMode) (path : string) (src : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match ((Base_dObs.v_obsPure "vuna.parse.syntax") (fun (_u : int) -> ((((Frontend_dParser.v_parseSourceRecoveringTokens path) src) mode) toks))) with
@@ -598,65 +598,65 @@ let v_withImportSpan = (fun (imp : Frontend_dAst.t_Import) (e : Base_dDiag.t_Dia
 # 724 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loaderFuel = 1048576
 
-# 736 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_visibleRootsOf = (fun (mc0 : t_RootSet) (mc1 : bool) -> (if mc1 then (mc0).f_RootSet_rootsEntry else (mc0).f_RootSet_rootsLib))
-
 # 741 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_rootSetFor = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> (let lib = (Frontend_dPackages_dPkg.v_contextRoots ctx) in (match (Frontend_dPackages_dPkg.v_contextPackageOf ctx) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__391) -> { f_RootSet_rootsLib = lib; f_RootSet_rootsEntry = ((B_dData_dList.v_append lib) (B_dData_dList.C_List__x58__x58_ ((Frontend_dPackages_dPkg.v_packageAppRoot dtb__391), B_dData_dList.C_List_Nil))); f_RootSet_rsEntryModule = "" }
-  | B_dData_dMaybe.C_Maybe_Nothing -> { f_RootSet_rootsLib = lib; f_RootSet_rootsEntry = lib; f_RootSet_rsEntryModule = "" }
-  | _ -> failwith "DT: impossible branch"
-)))
+let v_visibleRootsOf = (fun (mc0 : t_RootSet) (mc1 : bool) (mc2 : string) -> (if mc1 then (mc0).f_RootSet_rootsEntry else (if (mc2 = (mc0).f_RootSet_rsPackageName) then (mc0).f_RootSet_rootsLib else (mc0).f_RootSet_rootsDep)))
 
-# 772 "Vuna/Compiler/Loader/Flatten.vuna"
+# 747 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_rootSetFor = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> (let lib = (Frontend_dPackages_dPkg.v_contextRoots ctx) in (let deps = ((B_dData_dList.v_append lib) (Frontend_dPackages_dPkg.v_contextAppRoots ctx)) in (let name = (Frontend_dPackages_dPkg.v_contextPackageName ctx) in (match (Frontend_dPackages_dPkg.v_contextPackageOf ctx) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__391) -> { f_RootSet_rootsLib = lib; f_RootSet_rootsDep = deps; f_RootSet_rootsEntry = ((B_dData_dList.v_append deps) (B_dData_dList.C_List__x58__x58_ ((Frontend_dPackages_dPkg.v_packageAppRoot dtb__391), B_dData_dList.C_List_Nil))); f_RootSet_rsEntryModule = ""; f_RootSet_rsPackageName = name }
+  | B_dData_dMaybe.C_Maybe_Nothing -> { f_RootSet_rootsLib = lib; f_RootSet_rootsDep = lib; f_RootSet_rootsEntry = lib; f_RootSet_rsEntryModule = ""; f_RootSet_rsPackageName = name }
+  | _ -> failwith "DT: impossible branch"
+)))))
+
+# 780 "Vuna/Compiler/Loader/Flatten.vuna"
 let[@tail_mod_cons] rec v_nsTakeLocal = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__392, dtb__393) -> (if (mc0 <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ (dtb__392, ((v_nsTakeLocal (mc0 - 1)) dtb__393))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 763 "Vuna/Compiler/Loader/Flatten.vuna"
-let rec v_pathPrefixOf = (fun (dtb_u_u698 : string) (dtb_u_u701 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (dtb_u_u702 : string) (dtb_u_u703 : string B_dData_dList.t_List) (dtb_u_u704 : int) -> (if (dtb_u_u704 < 1) then (let dtb_u_u706 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u707 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u706)))) else (Obj.repr ((fun (dtb_u_u712 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u715 = (((((((Loader_dModules.v_collectModuleFiles_u_udirect dtb_u_u698) dtb_u_u701) (Base_dSource.v_joinDots ((v_nsTakeLocal dtb_u_u704) dtb_u_u703))) dtb_u_u702) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) dtb_u_u712) in (if (v_notEmpty (B_dData_dTuple_dOps.v_firstOf dtb_u_u715)) then (let dtb_u_u717 = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dSource.v_joinDots ((v_nsTakeLocal dtb_u_u704) dtb_u_u703)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u704 })) in dtb_u_u717) else ((Obj.magic (((((v_pathPrefixOf dtb_u_u698) dtb_u_u701) dtb_u_u702) dtb_u_u703) (dtb_u_u704 - 1))) dtb_u_u712))))))))
-# 763 "Vuna/Compiler/Loader/Flatten.vuna"
-and v_pathPrefixOf_u_udirect = (fun (nFs : string) (roots : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (importerPkg : string) (segs : string B_dData_dList.t_List) (n : int) _u_ueffTok -> (if (n < 1) then (let dtb_u_u706 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u706) else (let dtb_u_u715 = (((((((Loader_dModules.v_collectModuleFiles_u_udirect nFs) roots) (Base_dSource.v_joinDots ((v_nsTakeLocal n) segs))) importerPkg) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) _u_ueffTok) in (if (v_notEmpty (B_dData_dTuple_dOps.v_firstOf dtb_u_u715)) then (let dtb_u_u717 = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dSource.v_joinDots ((v_nsTakeLocal n) segs)); B_dData_dTuple.f_Tuple2_t2_u1 = n })) in dtb_u_u717) else ((Obj.magic (((((v_pathPrefixOf nFs) roots) importerPkg) segs) (n - 1))) _u_ueffTok)))))
+# 771 "Vuna/Compiler/Loader/Flatten.vuna"
+let rec v_pathPrefixOf = (fun (dtb_u_u701 : string) (dtb_u_u704 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (dtb_u_u705 : string) (dtb_u_u706 : string B_dData_dList.t_List) (dtb_u_u707 : int) -> (if (dtb_u_u707 < 1) then (let dtb_u_u709 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u710 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u709)))) else (Obj.repr ((fun (dtb_u_u715 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u718 = (((((((Loader_dModules.v_collectModuleFiles_u_udirect dtb_u_u701) dtb_u_u704) (Base_dSource.v_joinDots ((v_nsTakeLocal dtb_u_u707) dtb_u_u706))) dtb_u_u705) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) dtb_u_u715) in (if (v_notEmpty (B_dData_dTuple_dOps.v_firstOf dtb_u_u718)) then (let dtb_u_u720 = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dSource.v_joinDots ((v_nsTakeLocal dtb_u_u707) dtb_u_u706)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u707 })) in dtb_u_u720) else ((Obj.magic (((((v_pathPrefixOf dtb_u_u701) dtb_u_u704) dtb_u_u705) dtb_u_u706) (dtb_u_u707 - 1))) dtb_u_u715))))))))
+# 771 "Vuna/Compiler/Loader/Flatten.vuna"
+and v_pathPrefixOf_u_udirect = (fun (nFs : string) (roots : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (importerPkg : string) (segs : string B_dData_dList.t_List) (n : int) _u_ueffTok -> (if (n < 1) then (let dtb_u_u709 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u709) else (let dtb_u_u718 = (((((((Loader_dModules.v_collectModuleFiles_u_udirect nFs) roots) (Base_dSource.v_joinDots ((v_nsTakeLocal n) segs))) importerPkg) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) _u_ueffTok) in (if (v_notEmpty (B_dData_dTuple_dOps.v_firstOf dtb_u_u718)) then (let dtb_u_u720 = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dSource.v_joinDots ((v_nsTakeLocal n) segs)); B_dData_dTuple.f_Tuple2_t2_u1 = n })) in dtb_u_u720) else ((Obj.magic (((((v_pathPrefixOf nFs) roots) importerPkg) segs) (n - 1))) _u_ueffTok)))))
 
-# 776 "Vuna/Compiler/Loader/Flatten.vuna"
+# 784 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_nsDropLocal = (fun (mc0 : int) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__396, dtb__397) -> (if (mc0 <= 0) then (B_dData_dList.C_List__x58__x58_ (dtb__396, dtb__397)) else ((v_nsDropLocal (mc0 - 1)) dtb__397))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 784 "Vuna/Compiler/Loader/Flatten.vuna"
-let rec v_appModuleExistsIn = (fun (dtb_u_u723 : string) (dtb_u_u726 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (dtb_u_u727 : string) -> (match dtb_u_u726 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u728, dtb_u_u729) -> (Obj.repr ((fun (dtb_u_u734 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u737 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u723) ((Loader_dModules.v_modulePath dtb_u_u728) dtb_u_u727)) dtb_u_u734) in (if dtb_u_u737 then (let dtb_u_u739 = true in dtb_u_u739) else ((Obj.magic (((v_appModuleExistsIn dtb_u_u723) dtb_u_u729) dtb_u_u727)) dtb_u_u734))))))
-  | B_dData_dList.C_List_Nil -> (let dtb_u_u742 = false in (Obj.repr ((fun (dtb_u_u743 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u742))))
+# 792 "Vuna/Compiler/Loader/Flatten.vuna"
+let rec v_appModuleExistsIn = (fun (dtb_u_u726 : string) (dtb_u_u729 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (dtb_u_u730 : string) -> (match dtb_u_u729 with
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u731, dtb_u_u732) -> (Obj.repr ((fun (dtb_u_u737 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u740 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u726) ((Loader_dModules.v_modulePath dtb_u_u731) dtb_u_u730)) dtb_u_u737) in (if dtb_u_u740 then (let dtb_u_u742 = true in dtb_u_u742) else ((Obj.magic (((v_appModuleExistsIn dtb_u_u726) dtb_u_u732) dtb_u_u730)) dtb_u_u737))))))
+  | B_dData_dList.C_List_Nil -> (let dtb_u_u745 = false in (Obj.repr ((fun (dtb_u_u746 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u745))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 784 "Vuna/Compiler/Loader/Flatten.vuna"
+# 792 "Vuna/Compiler/Loader/Flatten.vuna"
 and v_appModuleExistsIn_u_udirect = (fun (nFs : string) (mc0 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (mc1 : string) _u_ueffTok -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u728, dtb_u_u729) -> (let dtb_u_u737 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) ((Loader_dModules.v_modulePath dtb_u_u728) mc1)) _u_ueffTok) in (if dtb_u_u737 then (let dtb_u_u739 = true in dtb_u_u739) else ((Obj.magic (((v_appModuleExistsIn nFs) dtb_u_u729) mc1)) _u_ueffTok)))
-  | B_dData_dList.C_List_Nil -> (let dtb_u_u742 = false in dtb_u_u742)
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u731, dtb_u_u732) -> (let dtb_u_u740 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) ((Loader_dModules.v_modulePath dtb_u_u731) mc1)) _u_ueffTok) in (if dtb_u_u740 then (let dtb_u_u742 = true in dtb_u_u742) else ((Obj.magic (((v_appModuleExistsIn nFs) dtb_u_u732) mc1)) _u_ueffTok)))
+  | B_dData_dList.C_List_Nil -> (let dtb_u_u745 = false in dtb_u_u745)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 781 "Vuna/Compiler/Loader/Flatten.vuna"
+# 789 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_appModuleExists = (fun (nFs : string) (rset : t_RootSet) (name : string) -> (((v_appModuleExistsIn nFs) ((B_dData_dList.v_filter Loader_dModules.v_isAppRoot) (rset).f_RootSet_rootsEntry)) name))
 
-# 781 "Vuna/Compiler/Loader/Flatten.vuna"
+# 789 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_appModuleExists_u_udirect = (fun (nFs : string) (rset : t_RootSet) (name : string) _u_ueffTok -> ((Obj.magic (((v_appModuleExistsIn nFs) ((B_dData_dList.v_filter Loader_dModules.v_isAppRoot) (rset).f_RootSet_rootsEntry)) name)) _u_ueffTok))
 
-# 899 "Vuna/Compiler/Loader/Flatten.vuna"
+# 907 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_entryScopeOf = (fun (pkg : string) (path : string) -> (let name = (((B_dData_dList.v_foldl (fun (_uacc : string) (seg : string) -> (Obj.magic seg))) path) ((B_dData_dString.v_split "/") path)) in (if ((B_dData_dString.v_endsWith ".vuna") name) then (((B_dData_dString.v_substring 0) ((B_dData_dNat.v_minus (B_dData_dString.v_byteLength name)) 5)) name) else (if (name = "") then pkg else name))))
 
-# 922 "Vuna/Compiler/Loader/Flatten.vuna"
+# 930 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_notEmptyList = (fun mc0 -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__402, dtb__403) -> true
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 910 "Vuna/Compiler/Loader/Flatten.vuna"
+# 918 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_checkEntryHeader = (fun (mc0 : (Base_dSource.t_Span) -> B_dData_dUnit.t_Unit Base_dDiag.t_Check) (mc1 : string) (mc2 : Frontend_dAst.t_ModDecl B_dData_dMaybe.t_Maybe) -> (match mc2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__404) -> (match dtb__404 with
   | { Frontend_dAst.f_ModDecl_modDeclName = dtb__405; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb__406; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb__407; Frontend_dAst.f_ModDecl_modDeclExports = dtb__408; Frontend_dAst.f_ModDecl_modDeclReexports = dtb__409; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb__410; Frontend_dAst.f_ModDecl_modDeclRef = dtb__411 } -> (if (mc1 = "") then (mc0 (Frontend_dAst.v_nodeRefSpan dtb__411)) else (if (dtb__405 <> mc1) then (((Base_dDiagnostics_dRn.v_rnAt1 (Frontend_dAst.v_nodeRefSpan dtb__411)) (Base_dDiagnostics_dRn.C_RnErr_ModuleNameMismatch (dtb__405))) dtb__405) else (if (if (if (if (if dtb__406 then true else (v_notEmptyList dtb__407)) then true else (v_notEmptyList dtb__408)) then true else (v_notEmptyList dtb__409)) then true else (v_notEmptyList dtb__410)) then (mc0 (Frontend_dAst.v_nodeRefSpan dtb__411)) else (Base_dDiag.C_Check_OkC (B_dData_dUnit.C_Unit_MkUnit)))))
@@ -666,41 +666,41 @@ let v_checkEntryHeader = (fun (mc0 : (Base_dSource.t_Span) -> B_dData_dUnit.t_Un
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1284 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1293 "Vuna/Compiler/Loader/Flatten.vuna"
 let[@tail_mod_cons] rec v_fixityOpsOf = (fun (mc0 : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__412, dtb__413) -> (B_dData_dList.C_List__x58__x58_ ((dtb__412).Frontend_dAst.f_FixityDecl_fixityOp, (v_fixityOpsOf dtb__413)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1249 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1258 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_visibleFixityOps = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) -> ((B_dData_dList.v_concatMap (fun (m : Loader_dModules.t_Module) -> (v_fixityOpsOf (Loader_dModules.v_moduleFixitiesOf m)))) ((v_fixityClosureModules modules) imports)))
 
-# 1255 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1264 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_importFixityOps = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (imp : Frontend_dAst.t_Import) -> ((B_dData_dList.v_concatMap (fun (m : Loader_dModules.t_Module) -> (v_fixityOpsOf (Loader_dModules.v_moduleFixitiesOf m)))) ((v_fixityClosureModules modules) (B_dData_dList.C_List__x58__x58_ (imp, B_dData_dList.C_List_Nil)))))
 
-# 1299 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1308 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_anyNameSuffixIn = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__414, dtb__415) -> (if (if (dtb__414 = mc0) then true else ((B_dData_dString.v_endsWith ("." ^ mc0)) dtb__414)) then true else ((v_anyNameSuffixIn mc0) dtb__415))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1294 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1303 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_anyOpDeclared = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__416, dtb__417) -> (if ((v_anyNameSuffixIn dtb__416) mc1) then true else ((v_anyOpDeclared dtb__417) mc1))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1320 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1329 "Vuna/Compiler/Loader/Flatten.vuna"
 let[@tail_mod_cons] rec v_classMethodNames = (fun (mc0 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__418, dtb__419) -> (B_dData_dList.C_List__x58__x58_ ((dtb__418).Frontend_dAst.f_ClassMethod_classMethodName, (v_classMethodNames dtb__419)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1309 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1318 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_definedNamesOfDecl = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DFun (dtb__420, dtb__421, dtb__422, dtb__423) -> (B_dData_dList.C_List__x58__x58_ (dtb__420, B_dData_dList.C_List_Nil))
   | Frontend_dAst.C_Decl_DExtern (dtb__424, dtb__425, dtb__426, dtb__427) -> (B_dData_dList.C_List__x58__x58_ (dtb__424, B_dData_dList.C_List_Nil))
@@ -713,34 +713,34 @@ let v_definedNamesOfDecl = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1305 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1314 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_definedNamesOf = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__461, dtb__462) -> ((B_dData_dList.v_append (v_definedNamesOfDecl dtb__461)) (v_definedNamesOf dtb__462))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1290 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1299 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_importProvidesDeclaredFixity = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (imp : Frontend_dAst.t_Import) -> ((v_anyOpDeclared ((v_importFixityOps modules) imp)) (v_definedNamesOf decls)))
 
-# 1324 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1333 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_anyNameIn = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__463, dtb__464) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__463) mc0) then true else ((v_anyNameIn mc0) dtb__464))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1280 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1289 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_importProvidesUsedFixity = (fun (sourceNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (imp : Frontend_dAst.t_Import) -> ((v_anyNameIn sourceNames) ((v_importFixityOps modules) imp)))
 
-# 1333 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1342 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_moduleDeclaresInstance = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (imp : Frontend_dAst.t_Import) -> (match ((Loader_dModules.v_findModule modules) (Frontend_dAst.v_importName imp)) with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | B_dData_dMaybe.C_Maybe_Just (dtb__465) -> (dtb__465).Loader_dModules.f_Module_moduleHasInstances
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1339 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1348 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_anyInstanceDecl = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__466, dtb__467) -> (match dtb__466 with
   | Frontend_dAst.C_Decl_DInstance (dtb__468, dtb__469, dtb__470, dtb__471) -> true
@@ -750,31 +750,31 @@ let rec v_anyInstanceDecl = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_Lis
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 749 "Vuna/Compiler/Loader/Flatten.vuna"
-let rec v_loadAll = (fun (dtb_u_u854 : string) (dtb_u_u857 : int) (dtb_u_u858 : t_RootSet) (dtb_u_u859 : string) (dtb_u_u860 : bool) (dtb_u_u861 : Loader_dModules.t_Module B_dData_dList.t_List) (dtb_u_u862 : string B_dData_dList.t_List) (dtb_u_u863 : Frontend_dAst.t_Import B_dData_dList.t_List) -> (if (dtb_u_u857 <= 0) then (let dtb_u_u865 = (Base_dDiag.v_icFuel "loader") in (Obj.repr ((fun (dtb_u_u866 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u865)))) else (match dtb_u_u863 with
-  | B_dData_dList.C_List_Nil -> (let dtb_u_u868 = (Base_dDiag.C_Check_OkC (dtb_u_u861)) in (Obj.repr ((fun (dtb_u_u869 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u868))))
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u870, dtb_u_u871) -> (Obj.repr ((fun (dtb_u_u876 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u879 = (((((((((v_loadModule_u_udirect dtb_u_u854) (dtb_u_u857 - 1)) dtb_u_u858) dtb_u_u859) dtb_u_u860) dtb_u_u861) dtb_u_u862) dtb_u_u870) dtb_u_u876) in (match dtb_u_u879 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u880) -> (let dtb_u_u882 = (Base_dDiag.C_Check_ErrC (dtb_u_u880)) in dtb_u_u882)
-  | Base_dDiag.C_Check_OkC (dtb_u_u884) -> ((Obj.magic ((((((((v_loadAll dtb_u_u854) (dtb_u_u857 - 1)) dtb_u_u858) dtb_u_u859) dtb_u_u860) dtb_u_u884) dtb_u_u862) dtb_u_u871)) dtb_u_u876)
+# 757 "Vuna/Compiler/Loader/Flatten.vuna"
+let rec v_loadAll = (fun (dtb_u_u857 : string) (dtb_u_u860 : int) (dtb_u_u861 : t_RootSet) (dtb_u_u862 : string) (dtb_u_u863 : bool) (dtb_u_u864 : Loader_dModules.t_Module B_dData_dList.t_List) (dtb_u_u865 : string B_dData_dList.t_List) (dtb_u_u866 : Frontend_dAst.t_Import B_dData_dList.t_List) -> (if (dtb_u_u860 <= 0) then (let dtb_u_u868 = (Base_dDiag.v_icFuel "loader") in (Obj.repr ((fun (dtb_u_u869 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u868)))) else (match dtb_u_u866 with
+  | B_dData_dList.C_List_Nil -> (let dtb_u_u871 = (Base_dDiag.C_Check_OkC (dtb_u_u864)) in (Obj.repr ((fun (dtb_u_u872 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u871))))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u873, dtb_u_u874) -> (Obj.repr ((fun (dtb_u_u879 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u882 = (((((((((v_loadModule_u_udirect dtb_u_u857) (dtb_u_u860 - 1)) dtb_u_u861) dtb_u_u862) dtb_u_u863) dtb_u_u864) dtb_u_u865) dtb_u_u873) dtb_u_u879) in (match dtb_u_u882 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u883) -> (let dtb_u_u885 = (Base_dDiag.C_Check_ErrC (dtb_u_u883)) in dtb_u_u885)
+  | Base_dDiag.C_Check_OkC (dtb_u_u887) -> ((Obj.magic ((((((((v_loadAll dtb_u_u857) (dtb_u_u860 - 1)) dtb_u_u861) dtb_u_u862) dtb_u_u863) dtb_u_u887) dtb_u_u865) dtb_u_u874)) dtb_u_u879)
   | _ -> failwith "DT: impossible branch"
 )))))
   | _ -> failwith "DT: impossible branch"
 )))
-# 791 "Vuna/Compiler/Loader/Flatten.vuna"
-and v_loadModule = (fun (dtb_u_u885 : string) (dtb_u_u888 : int) (dtb_u_u889 : t_RootSet) (dtb_u_u890 : string) (dtb_u_u891 : bool) (dtb_u_u892 : Loader_dModules.t_Module B_dData_dList.t_List) (dtb_u_u893 : string B_dData_dList.t_List) (dtb_u_u894 : Frontend_dAst.t_Import) -> (let dtb_u_u895 = (Frontend_dAst.v_importName dtb_u_u894) in (let dtb_u_u896 = ((v_visibleRootsOf dtb_u_u889) dtb_u_u891) in (if (dtb_u_u888 <= 0) then (let dtb_u_u898 = (Base_dDiag.v_icFuel "loader") in (Obj.repr ((fun (dtb_u_u899 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u898)))) else (if (if ((dtb_u_u889).f_RootSet_rsEntryModule <> "") then (dtb_u_u895 = (dtb_u_u889).f_RootSet_rsEntryModule) else false) then (let dtb_u_u901 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u894)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ReservedEntryModule (dtb_u_u895))) dtb_u_u895)) in (Obj.repr ((fun (dtb_u_u902 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u901)))) else (match ((Loader_dModules.v_findModule dtb_u_u892) dtb_u_u895) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u903) -> (Obj.repr ((fun (dtb_u_u908 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u909 = Obj.obj ((if dtb_u_u891 then (let dtb_u_u912 = false in (Obj.repr ((fun (dtb_u_u913 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u912)))) else (((v_appModuleExists dtb_u_u885) dtb_u_u889) dtb_u_u895))) in (let dtb_u_u914 = (dtb_u_u909 dtb_u_u908) in (if dtb_u_u914 then (let dtb_u_u916 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u894)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotFound (dtb_u_u895, (Loader_dModules.v_joinRootDirs dtb_u_u896)))) dtb_u_u895) (Loader_dModules.v_joinRootDirs dtb_u_u896))) in dtb_u_u916) else (if (((Loader_dModules.v_moduleVisibleTo dtb_u_u896) dtb_u_u890) dtb_u_u903) then (let dtb_u_u919 = (Base_dDiag.C_Check_OkC (dtb_u_u892)) in dtb_u_u919) else (let dtb_u_u922 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u894)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotExported (dtb_u_u895, (Loader_dModules.v_modulePackageOf dtb_u_u903)))) dtb_u_u895) (Loader_dModules.v_modulePackageOf dtb_u_u903))) in dtb_u_u922))))))))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((B_dData_dList.v_memName dtb_u_u895) dtb_u_u893) then (let dtb_u_u925 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u894)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ImportCycle (((v_showCycle dtb_u_u895) dtb_u_u893)))) ((v_showCycle dtb_u_u895) dtb_u_u893))) in (Obj.repr ((fun (dtb_u_u926 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u925)))) else (if (Loader_dModules.v_validModuleName dtb_u_u895) then (Obj.repr ((fun (dtb_u_u931 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u934 = ((((((Loader_dModules.v_findModuleFile_u_udirect dtb_u_u885) dtb_u_u896) dtb_u_u895) dtb_u_u890) (Frontend_dAst.v_importSpan dtb_u_u894)) dtb_u_u931) in (match dtb_u_u934 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u935) -> (match (dtb_u_u894).Frontend_dAst.f_Import_importAlias with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u937 = (Base_dDiag.C_Check_ErrC (dtb_u_u935)) in dtb_u_u937)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u939) -> (let dtb_u_u947 = ((((((v_pathPrefixOf_u_udirect dtb_u_u885) dtb_u_u896) dtb_u_u890) (Base_dSource.v_splitOnDot dtb_u_u895)) ((B_dData_dList.v_length (Base_dSource.v_splitOnDot dtb_u_u895)) - 1)) dtb_u_u931) in (let dtb_u_u948 = dtb_u_u947 in (match dtb_u_u948 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u949) -> (match dtb_u_u949 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u950; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u951 } -> (let dtb_u_u959 = (((((((((v_loadModule_u_udirect dtb_u_u885) (dtb_u_u888 - 1)) dtb_u_u889) dtb_u_u890) dtb_u_u891) dtb_u_u892) dtb_u_u893) { Frontend_dAst.f_Import_importName = dtb_u_u950; Frontend_dAst.f_Import_importIsQualified = false; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_importSpan dtb_u_u894)) }) dtb_u_u931) in (match dtb_u_u959 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u960) -> (let dtb_u_u962 = (Base_dDiag.C_Check_ErrC (dtb_u_u960)) in dtb_u_u962)
-  | Base_dDiag.C_Check_OkC (dtb_u_u964) -> (match ((Loader_dModules.v_findModule dtb_u_u964) dtb_u_u950) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u966 = (Base_dDiag.C_Check_ErrC (dtb_u_u935)) in dtb_u_u966)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u968) -> (match (((Loader_dModules.v_walkNamespaceIndex dtb_u_u964) dtb_u_u950) ((v_nsDropLocal dtb_u_u951) (Base_dSource.v_splitOnDot dtb_u_u895))) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u970 = (Base_dDiag.C_Check_ErrC (dtb_u_u935)) in dtb_u_u970)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u972) -> ((Obj.magic ((((((((v_loadModule dtb_u_u885) (dtb_u_u888 - 1)) dtb_u_u889) dtb_u_u890) dtb_u_u891) dtb_u_u964) dtb_u_u893) { Frontend_dAst.f_Import_importName = dtb_u_u972; Frontend_dAst.f_Import_importIsQualified = true; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_importSpan dtb_u_u894)) })) dtb_u_u931)
+# 799 "Vuna/Compiler/Loader/Flatten.vuna"
+and v_loadModule = (fun (dtb_u_u888 : string) (dtb_u_u891 : int) (dtb_u_u892 : t_RootSet) (dtb_u_u893 : string) (dtb_u_u894 : bool) (dtb_u_u895 : Loader_dModules.t_Module B_dData_dList.t_List) (dtb_u_u896 : string B_dData_dList.t_List) (dtb_u_u897 : Frontend_dAst.t_Import) -> (let dtb_u_u898 = (Frontend_dAst.v_importName dtb_u_u897) in (let dtb_u_u899 = (((v_visibleRootsOf dtb_u_u892) dtb_u_u894) dtb_u_u893) in (if (dtb_u_u891 <= 0) then (let dtb_u_u901 = (Base_dDiag.v_icFuel "loader") in (Obj.repr ((fun (dtb_u_u902 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u901)))) else (if (if ((dtb_u_u892).f_RootSet_rsEntryModule <> "") then (dtb_u_u898 = (dtb_u_u892).f_RootSet_rsEntryModule) else false) then (let dtb_u_u904 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u897)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ReservedEntryModule (dtb_u_u898))) dtb_u_u898)) in (Obj.repr ((fun (dtb_u_u905 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u904)))) else (match ((Loader_dModules.v_findModule dtb_u_u895) dtb_u_u898) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u906) -> (Obj.repr ((fun (dtb_u_u911 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u912 = Obj.obj ((if dtb_u_u894 then (let dtb_u_u915 = false in (Obj.repr ((fun (dtb_u_u916 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u915)))) else (((v_appModuleExists dtb_u_u888) dtb_u_u892) dtb_u_u898))) in (let dtb_u_u917 = (dtb_u_u912 dtb_u_u911) in (if dtb_u_u917 then (let dtb_u_u919 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u897)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotFound (dtb_u_u898, (Loader_dModules.v_joinRootDirs dtb_u_u899)))) dtb_u_u898) (Loader_dModules.v_joinRootDirs dtb_u_u899))) in dtb_u_u919) else (if (((Loader_dModules.v_moduleVisibleTo dtb_u_u899) dtb_u_u893) dtb_u_u906) then (let dtb_u_u922 = (Base_dDiag.C_Check_OkC (dtb_u_u895)) in dtb_u_u922) else (let dtb_u_u925 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u897)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotExported (dtb_u_u898, (Loader_dModules.v_modulePackageOf dtb_u_u906)))) dtb_u_u898) (Loader_dModules.v_modulePackageOf dtb_u_u906))) in dtb_u_u925))))))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((B_dData_dList.v_memName dtb_u_u898) dtb_u_u896) then (let dtb_u_u928 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u897)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ImportCycle (((v_showCycle dtb_u_u898) dtb_u_u896)))) ((v_showCycle dtb_u_u898) dtb_u_u896))) in (Obj.repr ((fun (dtb_u_u929 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u928)))) else (if (Loader_dModules.v_validModuleName dtb_u_u898) then (Obj.repr ((fun (dtb_u_u934 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u937 = ((((((Loader_dModules.v_findModuleFile_u_udirect dtb_u_u888) dtb_u_u899) dtb_u_u898) dtb_u_u893) (Frontend_dAst.v_importSpan dtb_u_u897)) dtb_u_u934) in (match dtb_u_u937 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u938) -> (match (dtb_u_u897).Frontend_dAst.f_Import_importAlias with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u940 = (Base_dDiag.C_Check_ErrC (dtb_u_u938)) in dtb_u_u940)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u942) -> (let dtb_u_u950 = ((((((v_pathPrefixOf_u_udirect dtb_u_u888) dtb_u_u899) dtb_u_u893) (Base_dSource.v_splitOnDot dtb_u_u898)) ((B_dData_dList.v_length (Base_dSource.v_splitOnDot dtb_u_u898)) - 1)) dtb_u_u934) in (let dtb_u_u951 = dtb_u_u950 in (match dtb_u_u951 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u952) -> (match dtb_u_u952 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u953; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u954 } -> (let dtb_u_u962 = (((((((((v_loadModule_u_udirect dtb_u_u888) (dtb_u_u891 - 1)) dtb_u_u892) dtb_u_u893) dtb_u_u894) dtb_u_u895) dtb_u_u896) { Frontend_dAst.f_Import_importName = dtb_u_u953; Frontend_dAst.f_Import_importIsQualified = false; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_importSpan dtb_u_u897)) }) dtb_u_u934) in (match dtb_u_u962 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u963) -> (let dtb_u_u965 = (Base_dDiag.C_Check_ErrC (dtb_u_u963)) in dtb_u_u965)
+  | Base_dDiag.C_Check_OkC (dtb_u_u967) -> (match ((Loader_dModules.v_findModule dtb_u_u967) dtb_u_u953) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u969 = (Base_dDiag.C_Check_ErrC (dtb_u_u938)) in dtb_u_u969)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u971) -> (match (((Loader_dModules.v_walkNamespaceIndex dtb_u_u967) dtb_u_u953) ((v_nsDropLocal dtb_u_u954) (Base_dSource.v_splitOnDot dtb_u_u898))) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u973 = (Base_dDiag.C_Check_ErrC (dtb_u_u938)) in dtb_u_u973)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u975) -> ((Obj.magic ((((((((v_loadModule dtb_u_u888) (dtb_u_u891 - 1)) dtb_u_u892) dtb_u_u893) dtb_u_u894) dtb_u_u967) dtb_u_u896) { Frontend_dAst.f_Import_importName = dtb_u_u975; Frontend_dAst.f_Import_importIsQualified = true; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_importSpan dtb_u_u897)) })) dtb_u_u934)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -783,26 +783,26 @@ and v_loadModule = (fun (dtb_u_u885 : string) (dtb_u_u888 : int) (dtb_u_u889 : t
 ))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u974 = (Base_dDiag.C_Check_ErrC (dtb_u_u935)) in dtb_u_u974)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u977 = (Base_dDiag.C_Check_ErrC (dtb_u_u938)) in dtb_u_u977)
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_OkC (dtb_u_u976) -> (let dtb_u_u977 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u976) in (let dtb_u_u978 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u976) in (let dtb_u_u979 = (Loader_dModules.v_isAppRoot dtb_u_u978) in (let dtb_u_u980 = (if ((dtp_log_on 3) "Vuna.Compiler.Loader.Flatten") then (((dtp_log_emit 3) "Vuna.Compiler.Loader.Flatten") ("parse-module=" ^ dtb_u_u895)) else 0) in (let dtb_u_u988 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u885) dtb_u_u977) dtb_u_u931) in (let dtb_u_u996 = ((((v_parseFileWithPath_u_udirect dtb_u_u885) dtb_u_u977) dtb_u_u988) dtb_u_u931) in (match dtb_u_u996 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u997) -> (let dtb_u_u999 = (Base_dDiag.C_Check_ErrC (dtb_u_u997)) in dtb_u_u999)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1001) -> (let dtb_u_u1002 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1001) in (let dtb_u_u1003 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1001) in (let dtb_u_u1004 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1005 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1006 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1007 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1008 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileExports in (let dtb_u_u1009 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileReexports in (let dtb_u_u1010 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileOpacity in (let dtb_u_u1011 = ((v_namespaceImportsOf dtb_u_u1005) dtb_u_u1009) in (match ((v_validateModuleHeader dtb_u_u895) dtb_u_u1004) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1012) -> (let dtb_u_u1014 = (Base_dDiag.C_Check_ErrC (dtb_u_u1012)) in dtb_u_u1014)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1016) -> (match ((Loader_dModules.v_validateImports dtb_u_u895) dtb_u_u1011) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1017) -> (let dtb_u_u1019 = (Base_dDiag.C_Check_ErrC (dtb_u_u1017)) in dtb_u_u1019)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1021) -> (let dtb_u_u1029 = ((((((v_implicitPrelude_u_udirect dtb_u_u885) (dtb_u_u889).f_RootSet_rootsLib) (Frontend_dPackages_dPkg.v_rootName dtb_u_u978)) dtb_u_u895) dtb_u_u1011) dtb_u_u931) in (match dtb_u_u1029 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1030) -> (let dtb_u_u1032 = (Base_dDiag.C_Check_ErrC (dtb_u_u1030)) in dtb_u_u1032)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1034) -> (let dtb_u_u1042 = (((((((((v_loadAll_u_udirect dtb_u_u885) (dtb_u_u888 - 1)) dtb_u_u889) (Frontend_dPackages_dPkg.v_rootName dtb_u_u978)) dtb_u_u979) dtb_u_u892) (B_dData_dList.C_List__x58__x58_ (dtb_u_u895, dtb_u_u893))) ((B_dData_dList.v_append dtb_u_u1011) dtb_u_u1034)) dtb_u_u931) in (match dtb_u_u1042 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1043) -> (let dtb_u_u1045 = (Base_dDiag.C_Check_ErrC (dtb_u_u1043)) in dtb_u_u1045)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1047) -> (let dtb_u_u1048 = ((Loader_dModules.v_normalizeImports dtb_u_u1047) dtb_u_u1011) in (match (v_withSelectors dtb_u_u1007) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1049) -> (let dtb_u_u1051 = (Base_dDiag.C_Check_ErrC (dtb_u_u1049)) in dtb_u_u1051)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1053) -> (match (((((((v_computeExports dtb_u_u1047) dtb_u_u895) dtb_u_u1004) dtb_u_u1048) dtb_u_u1007) dtb_u_u1008) dtb_u_u1009) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1054) -> (let dtb_u_u1056 = (Base_dDiag.C_Check_ErrC (dtb_u_u1054)) in dtb_u_u1056)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1058) -> (let dtb_u_u1059 = dtb_u_u1006 in (let dtb_u_u1061 = (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = dtb_u_u895; Loader_dModules.f_Module_modulePackageOf = (Frontend_dPackages_dPkg.v_rootName dtb_u_u978); Loader_dModules.f_Module_moduleImportsOf = dtb_u_u1048; Loader_dModules.f_Module_moduleImplicitImportsOf = dtb_u_u1034; Loader_dModules.f_Module_moduleDeclsOf = dtb_u_u1053; Loader_dModules.f_Module_moduleExportsOf = dtb_u_u1058; Loader_dModules.f_Module_moduleFixitiesOf = dtb_u_u1059; Loader_dModules.f_Module_moduleReexportsOf = ((B_dData_dList.v_append ((Loader_dModules.v_reexportedImportNamesOfHeader dtb_u_u1048) dtb_u_u1004)) ((Loader_dModules.v_reexportedImportNames dtb_u_u1048) dtb_u_u1009)); Loader_dModules.f_Module_moduleOpaqueOf = ((v_opaqueNamesOf dtb_u_u895) dtb_u_u1010); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf dtb_u_u1058); Loader_dModules.f_Module_moduleFixFactsOf = dtb_u_u1003; Loader_dModules.f_Module_moduleHasInstances = (v_anyInstanceDecl dtb_u_u1053) }, dtb_u_u1047)))) in dtb_u_u1061))
+  | Base_dDiag.C_Check_OkC (dtb_u_u979) -> (let dtb_u_u980 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u979) in (let dtb_u_u981 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u979) in (let dtb_u_u982 = (Loader_dModules.v_isAppRoot dtb_u_u981) in (let dtb_u_u983 = (if ((dtp_log_on 3) "Vuna.Compiler.Loader.Flatten") then (((dtp_log_emit 3) "Vuna.Compiler.Loader.Flatten") ("parse-module=" ^ dtb_u_u898)) else 0) in (let dtb_u_u991 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u888) dtb_u_u980) dtb_u_u934) in (let dtb_u_u999 = ((((v_parseFileWithPath_u_udirect dtb_u_u888) dtb_u_u980) dtb_u_u991) dtb_u_u934) in (match dtb_u_u999 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1000) -> (let dtb_u_u1002 = (Base_dDiag.C_Check_ErrC (dtb_u_u1000)) in dtb_u_u1002)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1004) -> (let dtb_u_u1005 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1004) in (let dtb_u_u1006 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1004) in (let dtb_u_u1007 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1008 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1009 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1010 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1011 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileExports in (let dtb_u_u1012 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileReexports in (let dtb_u_u1013 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileOpacity in (let dtb_u_u1014 = ((v_namespaceImportsOf dtb_u_u1008) dtb_u_u1012) in (match ((v_validateModuleHeader dtb_u_u898) dtb_u_u1007) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1015) -> (let dtb_u_u1017 = (Base_dDiag.C_Check_ErrC (dtb_u_u1015)) in dtb_u_u1017)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1019) -> (match ((Loader_dModules.v_validateImports dtb_u_u898) dtb_u_u1014) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1020) -> (let dtb_u_u1022 = (Base_dDiag.C_Check_ErrC (dtb_u_u1020)) in dtb_u_u1022)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1024) -> (let dtb_u_u1032 = ((((((v_implicitPrelude_u_udirect dtb_u_u888) (((v_visibleRootsOf dtb_u_u892) dtb_u_u982) (Frontend_dPackages_dPkg.v_rootName dtb_u_u981))) (Frontend_dPackages_dPkg.v_rootName dtb_u_u981)) dtb_u_u898) dtb_u_u1014) dtb_u_u934) in (match dtb_u_u1032 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1033) -> (let dtb_u_u1035 = (Base_dDiag.C_Check_ErrC (dtb_u_u1033)) in dtb_u_u1035)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1037) -> (let dtb_u_u1045 = (((((((((v_loadAll_u_udirect dtb_u_u888) (dtb_u_u891 - 1)) dtb_u_u892) (Frontend_dPackages_dPkg.v_rootName dtb_u_u981)) dtb_u_u982) dtb_u_u895) (B_dData_dList.C_List__x58__x58_ (dtb_u_u898, dtb_u_u896))) ((B_dData_dList.v_append dtb_u_u1014) dtb_u_u1037)) dtb_u_u934) in (match dtb_u_u1045 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1046) -> (let dtb_u_u1048 = (Base_dDiag.C_Check_ErrC (dtb_u_u1046)) in dtb_u_u1048)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1050) -> (let dtb_u_u1051 = ((Loader_dModules.v_normalizeImports dtb_u_u1050) dtb_u_u1014) in (match (v_withSelectors dtb_u_u1010) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1052) -> (let dtb_u_u1054 = (Base_dDiag.C_Check_ErrC (dtb_u_u1052)) in dtb_u_u1054)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1056) -> (match (((((((v_computeExports dtb_u_u1050) dtb_u_u898) dtb_u_u1007) dtb_u_u1051) dtb_u_u1010) dtb_u_u1011) dtb_u_u1012) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1057) -> (let dtb_u_u1059 = (Base_dDiag.C_Check_ErrC (dtb_u_u1057)) in dtb_u_u1059)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1061) -> (let dtb_u_u1062 = dtb_u_u1009 in (let dtb_u_u1064 = (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = dtb_u_u898; Loader_dModules.f_Module_modulePackageOf = (Frontend_dPackages_dPkg.v_rootName dtb_u_u981); Loader_dModules.f_Module_moduleImportsOf = dtb_u_u1051; Loader_dModules.f_Module_moduleImplicitImportsOf = dtb_u_u1037; Loader_dModules.f_Module_moduleDeclsOf = dtb_u_u1056; Loader_dModules.f_Module_moduleExportsOf = dtb_u_u1061; Loader_dModules.f_Module_moduleFixitiesOf = dtb_u_u1062; Loader_dModules.f_Module_moduleReexportsOf = ((B_dData_dList.v_append ((Loader_dModules.v_reexportedImportNamesOfHeader dtb_u_u1051) dtb_u_u1007)) ((Loader_dModules.v_reexportedImportNames dtb_u_u1051) dtb_u_u1012)); Loader_dModules.f_Module_moduleOpaqueOf = ((v_opaqueNamesOf dtb_u_u898) dtb_u_u1013); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf dtb_u_u1061); Loader_dModules.f_Module_moduleFixFactsOf = dtb_u_u1006; Loader_dModules.f_Module_moduleHasInstances = (v_anyInstanceDecl dtb_u_u1056) }, dtb_u_u1050)))) in dtb_u_u1064))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -818,34 +818,34 @@ and v_loadModule = (fun (dtb_u_u885 : string) (dtb_u_u888 : int) (dtb_u_u889 : t
   | _ -> failwith "DT: impossible branch"
 )))))))
   | _ -> failwith "DT: impossible branch"
-))))) else (let dtb_u_u1064 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u894)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_InvalidModuleName (dtb_u_u895))) dtb_u_u895)) in (Obj.repr ((fun (dtb_u_u1065 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1064))))))
+))))) else (let dtb_u_u1067 = ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb_u_u897)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_InvalidModuleName (dtb_u_u898))) dtb_u_u898)) in (Obj.repr ((fun (dtb_u_u1068 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1067))))))
   | _ -> failwith "DT: impossible branch"
 ))))))
-# 749 "Vuna/Compiler/Loader/Flatten.vuna"
-and v_loadAll_u_udirect = (fun (nFs : string) (fuel : int) (rset : t_RootSet) (importerPkg : string) (allowApp : bool) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (stack : string B_dData_dList.t_List) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u865 = (Base_dDiag.v_icFuel "loader") in dtb_u_u865) else (match imports with
-  | B_dData_dList.C_List_Nil -> (let dtb_u_u868 = (Base_dDiag.C_Check_OkC (modules)) in dtb_u_u868)
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u870, dtb_u_u871) -> (let dtb_u_u879 = (((((((((v_loadModule_u_udirect nFs) (fuel - 1)) rset) importerPkg) allowApp) modules) stack) dtb_u_u870) _u_ueffTok) in (match dtb_u_u879 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u880) -> (let dtb_u_u882 = (Base_dDiag.C_Check_ErrC (dtb_u_u880)) in dtb_u_u882)
-  | Base_dDiag.C_Check_OkC (dtb_u_u884) -> ((Obj.magic ((((((((v_loadAll nFs) (fuel - 1)) rset) importerPkg) allowApp) dtb_u_u884) stack) dtb_u_u871)) _u_ueffTok)
+# 757 "Vuna/Compiler/Loader/Flatten.vuna"
+and v_loadAll_u_udirect = (fun (nFs : string) (fuel : int) (rset : t_RootSet) (importerPkg : string) (allowApp : bool) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (stack : string B_dData_dList.t_List) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u868 = (Base_dDiag.v_icFuel "loader") in dtb_u_u868) else (match imports with
+  | B_dData_dList.C_List_Nil -> (let dtb_u_u871 = (Base_dDiag.C_Check_OkC (modules)) in dtb_u_u871)
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u873, dtb_u_u874) -> (let dtb_u_u882 = (((((((((v_loadModule_u_udirect nFs) (fuel - 1)) rset) importerPkg) allowApp) modules) stack) dtb_u_u873) _u_ueffTok) in (match dtb_u_u882 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u883) -> (let dtb_u_u885 = (Base_dDiag.C_Check_ErrC (dtb_u_u883)) in dtb_u_u885)
+  | Base_dDiag.C_Check_OkC (dtb_u_u887) -> ((Obj.magic ((((((((v_loadAll nFs) (fuel - 1)) rset) importerPkg) allowApp) dtb_u_u887) stack) dtb_u_u874)) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
 )))
-# 791 "Vuna/Compiler/Loader/Flatten.vuna"
-and v_loadModule_u_udirect = (fun (nFs : string) (fuel : int) (rset : t_RootSet) (importerPkg : string) (allowApp : bool) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (stack : string B_dData_dList.t_List) (imp : Frontend_dAst.t_Import) _u_ueffTok -> (let dtb_u_u895 = (Frontend_dAst.v_importName imp) in (let dtb_u_u896 = ((v_visibleRootsOf rset) allowApp) in (if (fuel <= 0) then (let dtb_u_u898 = (Base_dDiag.v_icFuel "loader") in dtb_u_u898) else (if (if ((rset).f_RootSet_rsEntryModule <> "") then (dtb_u_u895 = (rset).f_RootSet_rsEntryModule) else false) then (let dtb_u_u901 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ReservedEntryModule (dtb_u_u895))) dtb_u_u895)) in dtb_u_u901) else (match ((Loader_dModules.v_findModule modules) dtb_u_u895) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u903) -> (let dtb_u_u909 = Obj.obj ((if allowApp then (let dtb_u_u912 = false in (Obj.repr ((fun (dtb_u_u913 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u912)))) else (((v_appModuleExists nFs) rset) dtb_u_u895))) in (let dtb_u_u914 = (dtb_u_u909 _u_ueffTok) in (if dtb_u_u914 then (let dtb_u_u916 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotFound (dtb_u_u895, (Loader_dModules.v_joinRootDirs dtb_u_u896)))) dtb_u_u895) (Loader_dModules.v_joinRootDirs dtb_u_u896))) in dtb_u_u916) else (if (((Loader_dModules.v_moduleVisibleTo dtb_u_u896) importerPkg) dtb_u_u903) then (let dtb_u_u919 = (Base_dDiag.C_Check_OkC (modules)) in dtb_u_u919) else (let dtb_u_u922 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotExported (dtb_u_u895, (Loader_dModules.v_modulePackageOf dtb_u_u903)))) dtb_u_u895) (Loader_dModules.v_modulePackageOf dtb_u_u903))) in dtb_u_u922)))))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((B_dData_dList.v_memName dtb_u_u895) stack) then (let dtb_u_u925 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ImportCycle (((v_showCycle dtb_u_u895) stack)))) ((v_showCycle dtb_u_u895) stack))) in dtb_u_u925) else (if (Loader_dModules.v_validModuleName dtb_u_u895) then (let dtb_u_u934 = ((((((Loader_dModules.v_findModuleFile_u_udirect nFs) dtb_u_u896) dtb_u_u895) importerPkg) (Frontend_dAst.v_importSpan imp)) _u_ueffTok) in (match dtb_u_u934 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u935) -> (match (imp).Frontend_dAst.f_Import_importAlias with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u937 = (Base_dDiag.C_Check_ErrC (dtb_u_u935)) in dtb_u_u937)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u939) -> (let dtb_u_u947 = ((((((v_pathPrefixOf_u_udirect nFs) dtb_u_u896) importerPkg) (Base_dSource.v_splitOnDot dtb_u_u895)) ((B_dData_dList.v_length (Base_dSource.v_splitOnDot dtb_u_u895)) - 1)) _u_ueffTok) in (let dtb_u_u948 = dtb_u_u947 in (match dtb_u_u948 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u949) -> (match dtb_u_u949 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u950; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u951 } -> (let dtb_u_u959 = (((((((((v_loadModule_u_udirect nFs) (fuel - 1)) rset) importerPkg) allowApp) modules) stack) { Frontend_dAst.f_Import_importName = dtb_u_u950; Frontend_dAst.f_Import_importIsQualified = false; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_importSpan imp)) }) _u_ueffTok) in (match dtb_u_u959 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u960) -> (let dtb_u_u962 = (Base_dDiag.C_Check_ErrC (dtb_u_u960)) in dtb_u_u962)
-  | Base_dDiag.C_Check_OkC (dtb_u_u964) -> (match ((Loader_dModules.v_findModule dtb_u_u964) dtb_u_u950) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u966 = (Base_dDiag.C_Check_ErrC (dtb_u_u935)) in dtb_u_u966)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u968) -> (match (((Loader_dModules.v_walkNamespaceIndex dtb_u_u964) dtb_u_u950) ((v_nsDropLocal dtb_u_u951) (Base_dSource.v_splitOnDot dtb_u_u895))) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u970 = (Base_dDiag.C_Check_ErrC (dtb_u_u935)) in dtb_u_u970)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u972) -> ((Obj.magic ((((((((v_loadModule nFs) (fuel - 1)) rset) importerPkg) allowApp) dtb_u_u964) stack) { Frontend_dAst.f_Import_importName = dtb_u_u972; Frontend_dAst.f_Import_importIsQualified = true; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_importSpan imp)) })) _u_ueffTok)
+# 799 "Vuna/Compiler/Loader/Flatten.vuna"
+and v_loadModule_u_udirect = (fun (nFs : string) (fuel : int) (rset : t_RootSet) (importerPkg : string) (allowApp : bool) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (stack : string B_dData_dList.t_List) (imp : Frontend_dAst.t_Import) _u_ueffTok -> (let dtb_u_u898 = (Frontend_dAst.v_importName imp) in (let dtb_u_u899 = (((v_visibleRootsOf rset) allowApp) importerPkg) in (if (fuel <= 0) then (let dtb_u_u901 = (Base_dDiag.v_icFuel "loader") in dtb_u_u901) else (if (if ((rset).f_RootSet_rsEntryModule <> "") then (dtb_u_u898 = (rset).f_RootSet_rsEntryModule) else false) then (let dtb_u_u904 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ReservedEntryModule (dtb_u_u898))) dtb_u_u898)) in dtb_u_u904) else (match ((Loader_dModules.v_findModule modules) dtb_u_u898) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u906) -> (let dtb_u_u912 = Obj.obj ((if allowApp then (let dtb_u_u915 = false in (Obj.repr ((fun (dtb_u_u916 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u915)))) else (((v_appModuleExists nFs) rset) dtb_u_u898))) in (let dtb_u_u917 = (dtb_u_u912 _u_ueffTok) in (if dtb_u_u917 then (let dtb_u_u919 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotFound (dtb_u_u898, (Loader_dModules.v_joinRootDirs dtb_u_u899)))) dtb_u_u898) (Loader_dModules.v_joinRootDirs dtb_u_u899))) in dtb_u_u919) else (if (((Loader_dModules.v_moduleVisibleTo dtb_u_u899) importerPkg) dtb_u_u906) then (let dtb_u_u922 = (Base_dDiag.C_Check_OkC (modules)) in dtb_u_u922) else (let dtb_u_u925 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotExported (dtb_u_u898, (Loader_dModules.v_modulePackageOf dtb_u_u906)))) dtb_u_u898) (Loader_dModules.v_modulePackageOf dtb_u_u906))) in dtb_u_u925)))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((B_dData_dList.v_memName dtb_u_u898) stack) then (let dtb_u_u928 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ImportCycle (((v_showCycle dtb_u_u898) stack)))) ((v_showCycle dtb_u_u898) stack))) in dtb_u_u928) else (if (Loader_dModules.v_validModuleName dtb_u_u898) then (let dtb_u_u937 = ((((((Loader_dModules.v_findModuleFile_u_udirect nFs) dtb_u_u899) dtb_u_u898) importerPkg) (Frontend_dAst.v_importSpan imp)) _u_ueffTok) in (match dtb_u_u937 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u938) -> (match (imp).Frontend_dAst.f_Import_importAlias with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u940 = (Base_dDiag.C_Check_ErrC (dtb_u_u938)) in dtb_u_u940)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u942) -> (let dtb_u_u950 = ((((((v_pathPrefixOf_u_udirect nFs) dtb_u_u899) importerPkg) (Base_dSource.v_splitOnDot dtb_u_u898)) ((B_dData_dList.v_length (Base_dSource.v_splitOnDot dtb_u_u898)) - 1)) _u_ueffTok) in (let dtb_u_u951 = dtb_u_u950 in (match dtb_u_u951 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u952) -> (match dtb_u_u952 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u953; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u954 } -> (let dtb_u_u962 = (((((((((v_loadModule_u_udirect nFs) (fuel - 1)) rset) importerPkg) allowApp) modules) stack) { Frontend_dAst.f_Import_importName = dtb_u_u953; Frontend_dAst.f_Import_importIsQualified = false; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_importSpan imp)) }) _u_ueffTok) in (match dtb_u_u962 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u963) -> (let dtb_u_u965 = (Base_dDiag.C_Check_ErrC (dtb_u_u963)) in dtb_u_u965)
+  | Base_dDiag.C_Check_OkC (dtb_u_u967) -> (match ((Loader_dModules.v_findModule dtb_u_u967) dtb_u_u953) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u969 = (Base_dDiag.C_Check_ErrC (dtb_u_u938)) in dtb_u_u969)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u971) -> (match (((Loader_dModules.v_walkNamespaceIndex dtb_u_u967) dtb_u_u953) ((v_nsDropLocal dtb_u_u954) (Base_dSource.v_splitOnDot dtb_u_u898))) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u973 = (Base_dDiag.C_Check_ErrC (dtb_u_u938)) in dtb_u_u973)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u975) -> ((Obj.magic ((((((((v_loadModule nFs) (fuel - 1)) rset) importerPkg) allowApp) dtb_u_u967) stack) { Frontend_dAst.f_Import_importName = dtb_u_u975; Frontend_dAst.f_Import_importIsQualified = true; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_importSpan imp)) })) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -854,26 +854,26 @@ and v_loadModule_u_udirect = (fun (nFs : string) (fuel : int) (rset : t_RootSet)
 ))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u974 = (Base_dDiag.C_Check_ErrC (dtb_u_u935)) in dtb_u_u974)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u977 = (Base_dDiag.C_Check_ErrC (dtb_u_u938)) in dtb_u_u977)
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_OkC (dtb_u_u976) -> (let dtb_u_u977 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u976) in (let dtb_u_u978 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u976) in (let dtb_u_u979 = (Loader_dModules.v_isAppRoot dtb_u_u978) in (let dtb_u_u980 = (if ((dtp_log_on 3) "Vuna.Compiler.Loader.Flatten") then (((dtp_log_emit 3) "Vuna.Compiler.Loader.Flatten") ("parse-module=" ^ dtb_u_u895)) else 0) in (let dtb_u_u988 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u977) _u_ueffTok) in (let dtb_u_u996 = ((((v_parseFileWithPath_u_udirect nFs) dtb_u_u977) dtb_u_u988) _u_ueffTok) in (match dtb_u_u996 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u997) -> (let dtb_u_u999 = (Base_dDiag.C_Check_ErrC (dtb_u_u997)) in dtb_u_u999)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1001) -> (let dtb_u_u1002 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1001) in (let dtb_u_u1003 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1001) in (let dtb_u_u1004 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1005 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1006 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1007 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1008 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileExports in (let dtb_u_u1009 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileReexports in (let dtb_u_u1010 = (dtb_u_u1002).Frontend_dAst.f_SourceFile_sourceFileOpacity in (let dtb_u_u1011 = ((v_namespaceImportsOf dtb_u_u1005) dtb_u_u1009) in (match ((v_validateModuleHeader dtb_u_u895) dtb_u_u1004) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1012) -> (let dtb_u_u1014 = (Base_dDiag.C_Check_ErrC (dtb_u_u1012)) in dtb_u_u1014)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1016) -> (match ((Loader_dModules.v_validateImports dtb_u_u895) dtb_u_u1011) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1017) -> (let dtb_u_u1019 = (Base_dDiag.C_Check_ErrC (dtb_u_u1017)) in dtb_u_u1019)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1021) -> (let dtb_u_u1029 = ((((((v_implicitPrelude_u_udirect nFs) (rset).f_RootSet_rootsLib) (Frontend_dPackages_dPkg.v_rootName dtb_u_u978)) dtb_u_u895) dtb_u_u1011) _u_ueffTok) in (match dtb_u_u1029 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1030) -> (let dtb_u_u1032 = (Base_dDiag.C_Check_ErrC (dtb_u_u1030)) in dtb_u_u1032)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1034) -> (let dtb_u_u1042 = (((((((((v_loadAll_u_udirect nFs) (fuel - 1)) rset) (Frontend_dPackages_dPkg.v_rootName dtb_u_u978)) dtb_u_u979) modules) (B_dData_dList.C_List__x58__x58_ (dtb_u_u895, stack))) ((B_dData_dList.v_append dtb_u_u1011) dtb_u_u1034)) _u_ueffTok) in (match dtb_u_u1042 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1043) -> (let dtb_u_u1045 = (Base_dDiag.C_Check_ErrC (dtb_u_u1043)) in dtb_u_u1045)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1047) -> (let dtb_u_u1048 = ((Loader_dModules.v_normalizeImports dtb_u_u1047) dtb_u_u1011) in (match (v_withSelectors dtb_u_u1007) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1049) -> (let dtb_u_u1051 = (Base_dDiag.C_Check_ErrC (dtb_u_u1049)) in dtb_u_u1051)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1053) -> (match (((((((v_computeExports dtb_u_u1047) dtb_u_u895) dtb_u_u1004) dtb_u_u1048) dtb_u_u1007) dtb_u_u1008) dtb_u_u1009) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1054) -> (let dtb_u_u1056 = (Base_dDiag.C_Check_ErrC (dtb_u_u1054)) in dtb_u_u1056)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1058) -> (let dtb_u_u1059 = dtb_u_u1006 in (let dtb_u_u1061 = (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = dtb_u_u895; Loader_dModules.f_Module_modulePackageOf = (Frontend_dPackages_dPkg.v_rootName dtb_u_u978); Loader_dModules.f_Module_moduleImportsOf = dtb_u_u1048; Loader_dModules.f_Module_moduleImplicitImportsOf = dtb_u_u1034; Loader_dModules.f_Module_moduleDeclsOf = dtb_u_u1053; Loader_dModules.f_Module_moduleExportsOf = dtb_u_u1058; Loader_dModules.f_Module_moduleFixitiesOf = dtb_u_u1059; Loader_dModules.f_Module_moduleReexportsOf = ((B_dData_dList.v_append ((Loader_dModules.v_reexportedImportNamesOfHeader dtb_u_u1048) dtb_u_u1004)) ((Loader_dModules.v_reexportedImportNames dtb_u_u1048) dtb_u_u1009)); Loader_dModules.f_Module_moduleOpaqueOf = ((v_opaqueNamesOf dtb_u_u895) dtb_u_u1010); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf dtb_u_u1058); Loader_dModules.f_Module_moduleFixFactsOf = dtb_u_u1003; Loader_dModules.f_Module_moduleHasInstances = (v_anyInstanceDecl dtb_u_u1053) }, dtb_u_u1047)))) in dtb_u_u1061))
+  | Base_dDiag.C_Check_OkC (dtb_u_u979) -> (let dtb_u_u980 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u979) in (let dtb_u_u981 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u979) in (let dtb_u_u982 = (Loader_dModules.v_isAppRoot dtb_u_u981) in (let dtb_u_u983 = (if ((dtp_log_on 3) "Vuna.Compiler.Loader.Flatten") then (((dtp_log_emit 3) "Vuna.Compiler.Loader.Flatten") ("parse-module=" ^ dtb_u_u898)) else 0) in (let dtb_u_u991 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u980) _u_ueffTok) in (let dtb_u_u999 = ((((v_parseFileWithPath_u_udirect nFs) dtb_u_u980) dtb_u_u991) _u_ueffTok) in (match dtb_u_u999 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1000) -> (let dtb_u_u1002 = (Base_dDiag.C_Check_ErrC (dtb_u_u1000)) in dtb_u_u1002)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1004) -> (let dtb_u_u1005 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1004) in (let dtb_u_u1006 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1004) in (let dtb_u_u1007 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1008 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1009 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1010 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1011 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileExports in (let dtb_u_u1012 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileReexports in (let dtb_u_u1013 = (dtb_u_u1005).Frontend_dAst.f_SourceFile_sourceFileOpacity in (let dtb_u_u1014 = ((v_namespaceImportsOf dtb_u_u1008) dtb_u_u1012) in (match ((v_validateModuleHeader dtb_u_u898) dtb_u_u1007) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1015) -> (let dtb_u_u1017 = (Base_dDiag.C_Check_ErrC (dtb_u_u1015)) in dtb_u_u1017)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1019) -> (match ((Loader_dModules.v_validateImports dtb_u_u898) dtb_u_u1014) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1020) -> (let dtb_u_u1022 = (Base_dDiag.C_Check_ErrC (dtb_u_u1020)) in dtb_u_u1022)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1024) -> (let dtb_u_u1032 = ((((((v_implicitPrelude_u_udirect nFs) (((v_visibleRootsOf rset) dtb_u_u982) (Frontend_dPackages_dPkg.v_rootName dtb_u_u981))) (Frontend_dPackages_dPkg.v_rootName dtb_u_u981)) dtb_u_u898) dtb_u_u1014) _u_ueffTok) in (match dtb_u_u1032 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1033) -> (let dtb_u_u1035 = (Base_dDiag.C_Check_ErrC (dtb_u_u1033)) in dtb_u_u1035)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1037) -> (let dtb_u_u1045 = (((((((((v_loadAll_u_udirect nFs) (fuel - 1)) rset) (Frontend_dPackages_dPkg.v_rootName dtb_u_u981)) dtb_u_u982) modules) (B_dData_dList.C_List__x58__x58_ (dtb_u_u898, stack))) ((B_dData_dList.v_append dtb_u_u1014) dtb_u_u1037)) _u_ueffTok) in (match dtb_u_u1045 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1046) -> (let dtb_u_u1048 = (Base_dDiag.C_Check_ErrC (dtb_u_u1046)) in dtb_u_u1048)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1050) -> (let dtb_u_u1051 = ((Loader_dModules.v_normalizeImports dtb_u_u1050) dtb_u_u1014) in (match (v_withSelectors dtb_u_u1010) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1052) -> (let dtb_u_u1054 = (Base_dDiag.C_Check_ErrC (dtb_u_u1052)) in dtb_u_u1054)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1056) -> (match (((((((v_computeExports dtb_u_u1050) dtb_u_u898) dtb_u_u1007) dtb_u_u1051) dtb_u_u1010) dtb_u_u1011) dtb_u_u1012) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1057) -> (let dtb_u_u1059 = (Base_dDiag.C_Check_ErrC (dtb_u_u1057)) in dtb_u_u1059)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1061) -> (let dtb_u_u1062 = dtb_u_u1009 in (let dtb_u_u1064 = (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = dtb_u_u898; Loader_dModules.f_Module_modulePackageOf = (Frontend_dPackages_dPkg.v_rootName dtb_u_u981); Loader_dModules.f_Module_moduleImportsOf = dtb_u_u1051; Loader_dModules.f_Module_moduleImplicitImportsOf = dtb_u_u1037; Loader_dModules.f_Module_moduleDeclsOf = dtb_u_u1056; Loader_dModules.f_Module_moduleExportsOf = dtb_u_u1061; Loader_dModules.f_Module_moduleFixitiesOf = dtb_u_u1062; Loader_dModules.f_Module_moduleReexportsOf = ((B_dData_dList.v_append ((Loader_dModules.v_reexportedImportNamesOfHeader dtb_u_u1051) dtb_u_u1007)) ((Loader_dModules.v_reexportedImportNames dtb_u_u1051) dtb_u_u1012)); Loader_dModules.f_Module_moduleOpaqueOf = ((v_opaqueNamesOf dtb_u_u898) dtb_u_u1013); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf dtb_u_u1061); Loader_dModules.f_Module_moduleFixFactsOf = dtb_u_u1006; Loader_dModules.f_Module_moduleHasInstances = (v_anyInstanceDecl dtb_u_u1056) }, dtb_u_u1050)))) in dtb_u_u1064))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -889,28 +889,28 @@ and v_loadModule_u_udirect = (fun (nFs : string) (fuel : int) (rset : t_RootSet)
   | _ -> failwith "DT: impossible branch"
 )))))))
   | _ -> failwith "DT: impossible branch"
-)) else (let dtb_u_u1064 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_InvalidModuleName (dtb_u_u895))) dtb_u_u895)) in dtb_u_u1064)))
+)) else (let dtb_u_u1067 = ((Base_dDiag.v_onErrDiag (v_withImportSpan imp)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_InvalidModuleName (dtb_u_u898))) dtb_u_u898)) in dtb_u_u1067)))
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 930 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_loadProjectWithPreloaded = (fun (dtb_u_u1066 : string) (dtb_u_u1069 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1070 : string) (dtb_u_u1071 : Loader_dModules.t_Module B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u1076 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1079 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u1066) dtb_u_u1070) dtb_u_u1076) in (if dtb_u_u1079 then (let dtb_u_u1087 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u1066) dtb_u_u1070) dtb_u_u1076) in (let dtb_u_u1095 = ((((v_parseFileWithPath_u_udirect dtb_u_u1066) dtb_u_u1070) dtb_u_u1087) dtb_u_u1076) in (match dtb_u_u1095 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1096) -> (let dtb_u_u1098 = (Base_dDiag.C_Check_ErrC (dtb_u_u1096)) in dtb_u_u1098)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1100) -> (let dtb_u_u1101 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1100) in (let dtb_u_u1102 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1100) in (let dtb_u_u1103 = (dtb_u_u1101).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1104 = (dtb_u_u1101).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1105 = (dtb_u_u1101).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1106 = (dtb_u_u1101).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1107 = (Loader_dModules.v_entryModuleOfPath dtb_u_u1070) in (let dtb_u_u1108 = { (v_rootSetFor dtb_u_u1069) with f_RootSet_rsEntryModule = dtb_u_u1107 } in (match (((v_checkEntryHeader (fun (dtb_u_u1109 : Base_dSource.t_Span) -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan dtb_u_u1109)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleHeaderInEntryFile (dtb_u_u1070))) dtb_u_u1070)))) dtb_u_u1107) dtb_u_u1103) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1110) -> (let dtb_u_u1112 = (Base_dDiag.C_Check_ErrC (dtb_u_u1110)) in dtb_u_u1112)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1114) -> (match ((Loader_dModules.v_validateImports "<entry>") dtb_u_u1104) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1115) -> (let dtb_u_u1117 = (Base_dDiag.C_Check_ErrC (dtb_u_u1115)) in dtb_u_u1117)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1119) -> (let dtb_u_u1127 = ((((((v_implicitPrelude_u_udirect dtb_u_u1066) (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u1069)) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1069)) "") dtb_u_u1104) dtb_u_u1076) in (match dtb_u_u1127 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1128) -> (let dtb_u_u1130 = (Base_dDiag.C_Check_ErrC (dtb_u_u1128)) in dtb_u_u1130)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1132) -> (let dtb_u_u1140 = (((((((((v_loadAll_u_udirect dtb_u_u1066) v_loaderFuel) dtb_u_u1108) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1069)) (Loader_dModules.v_isAppSourcePath dtb_u_u1070)) dtb_u_u1071) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1104) dtb_u_u1132)) dtb_u_u1076) in (let dtb_u_u1142 = (match dtb_u_u1140 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1144) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1144))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1145) -> (let dtb_u_u1146 = ((Loader_dModules.v_normalizeImports dtb_u_u1145) dtb_u_u1104) in (match (v_withSelectors dtb_u_u1106) with
+# 938 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_loadProjectWithPreloaded = (fun (dtb_u_u1069 : string) (dtb_u_u1072 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1073 : string) (dtb_u_u1074 : Loader_dModules.t_Module B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u1079 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1082 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u1069) dtb_u_u1073) dtb_u_u1079) in (if dtb_u_u1082 then (let dtb_u_u1090 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u1069) dtb_u_u1073) dtb_u_u1079) in (let dtb_u_u1098 = ((((v_parseFileWithPath_u_udirect dtb_u_u1069) dtb_u_u1073) dtb_u_u1090) dtb_u_u1079) in (match dtb_u_u1098 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1099) -> (let dtb_u_u1101 = (Base_dDiag.C_Check_ErrC (dtb_u_u1099)) in dtb_u_u1101)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1103) -> (let dtb_u_u1104 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1103) in (let dtb_u_u1105 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1103) in (let dtb_u_u1106 = (dtb_u_u1104).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1107 = (dtb_u_u1104).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1108 = (dtb_u_u1104).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1109 = (dtb_u_u1104).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1110 = (Loader_dModules.v_entryModuleOfPath dtb_u_u1073) in (let dtb_u_u1111 = { (v_rootSetFor dtb_u_u1072) with f_RootSet_rsEntryModule = dtb_u_u1110 } in (match (((v_checkEntryHeader (fun (dtb_u_u1112 : Base_dSource.t_Span) -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan dtb_u_u1112)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleHeaderInEntryFile (dtb_u_u1073))) dtb_u_u1073)))) dtb_u_u1110) dtb_u_u1106) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1113) -> (let dtb_u_u1115 = (Base_dDiag.C_Check_ErrC (dtb_u_u1113)) in dtb_u_u1115)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1117) -> (match ((Loader_dModules.v_validateImports "<entry>") dtb_u_u1107) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1118) -> (let dtb_u_u1120 = (Base_dDiag.C_Check_ErrC (dtb_u_u1118)) in dtb_u_u1120)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1122) -> (let dtb_u_u1130 = ((((((v_implicitPrelude_u_udirect dtb_u_u1069) (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u1072)) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1072)) "") dtb_u_u1107) dtb_u_u1079) in (match dtb_u_u1130 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1131) -> (let dtb_u_u1133 = (Base_dDiag.C_Check_ErrC (dtb_u_u1131)) in dtb_u_u1133)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1135) -> (let dtb_u_u1143 = (((((((((v_loadAll_u_udirect dtb_u_u1069) v_loaderFuel) dtb_u_u1111) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1072)) (Loader_dModules.v_isAppSourcePath dtb_u_u1073)) dtb_u_u1074) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1107) dtb_u_u1135)) dtb_u_u1079) in (let dtb_u_u1145 = (match dtb_u_u1143 with
   | Base_dDiag.C_Check_ErrC (dtb_u_u1147) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1147))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1148) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u1069)) { Loader_dModules.f_Project_projectEntryDecls = dtb_u_u1148; Loader_dModules.f_Project_projectEntryImports = dtb_u_u1146; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1132; Loader_dModules.f_Project_projectModules = dtb_u_u1145; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1069); Loader_dModules.f_Project_projectEntryFixities = dtb_u_u1105; Loader_dModules.f_Project_projectEntryName = ((v_entryScopeOf (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1069)) dtb_u_u1070); Loader_dModules.f_Project_projectEntryModule = dtb_u_u1107; Loader_dModules.f_Project_projectEntryFacts = dtb_u_u1102 })
+  | Base_dDiag.C_Check_OkC (dtb_u_u1148) -> (let dtb_u_u1149 = ((Loader_dModules.v_normalizeImports dtb_u_u1148) dtb_u_u1107) in (match (v_withSelectors dtb_u_u1109) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1150) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1150))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1151) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u1072)) { Loader_dModules.f_Project_projectEntryDecls = dtb_u_u1151; Loader_dModules.f_Project_projectEntryImports = dtb_u_u1149; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1135; Loader_dModules.f_Project_projectModules = dtb_u_u1148; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1072); Loader_dModules.f_Project_projectEntryFixities = dtb_u_u1108; Loader_dModules.f_Project_projectEntryName = ((v_entryScopeOf (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1072)) dtb_u_u1073); Loader_dModules.f_Project_projectEntryModule = dtb_u_u1110; Loader_dModules.f_Project_projectEntryFacts = dtb_u_u1105 })
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1142))
+) in dtb_u_u1145))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -918,26 +918,26 @@ let v_loadProjectWithPreloaded = (fun (dtb_u_u1066 : string) (dtb_u_u1069 : Fron
   | _ -> failwith "DT: impossible branch"
 )))))))))
   | _ -> failwith "DT: impossible branch"
-))) else (let dtb_u_u1150 = ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_EntryFileNotFound (dtb_u_u1070))) dtb_u_u1070) in dtb_u_u1150)))))))
+))) else (let dtb_u_u1153 = ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_EntryFileNotFound (dtb_u_u1073))) dtb_u_u1073) in dtb_u_u1153)))))))
 
-# 930 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_loadProjectWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) (preloaded : Loader_dModules.t_Module B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1079 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) entry) _u_ueffTok) in (if dtb_u_u1079 then (let dtb_u_u1087 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) entry) _u_ueffTok) in (let dtb_u_u1095 = ((((v_parseFileWithPath_u_udirect nFs) entry) dtb_u_u1087) _u_ueffTok) in (match dtb_u_u1095 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1096) -> (let dtb_u_u1098 = (Base_dDiag.C_Check_ErrC (dtb_u_u1096)) in dtb_u_u1098)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1100) -> (let dtb_u_u1101 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1100) in (let dtb_u_u1102 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1100) in (let dtb_u_u1103 = (dtb_u_u1101).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1104 = (dtb_u_u1101).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1105 = (dtb_u_u1101).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1106 = (dtb_u_u1101).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1107 = (Loader_dModules.v_entryModuleOfPath entry) in (let dtb_u_u1108 = { (v_rootSetFor ctx) with f_RootSet_rsEntryModule = dtb_u_u1107 } in (match (((v_checkEntryHeader (fun (dtb_u_u1109 : Base_dSource.t_Span) -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan dtb_u_u1109)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleHeaderInEntryFile (entry))) entry)))) dtb_u_u1107) dtb_u_u1103) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1110) -> (let dtb_u_u1112 = (Base_dDiag.C_Check_ErrC (dtb_u_u1110)) in dtb_u_u1112)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1114) -> (match ((Loader_dModules.v_validateImports "<entry>") dtb_u_u1104) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1115) -> (let dtb_u_u1117 = (Base_dDiag.C_Check_ErrC (dtb_u_u1115)) in dtb_u_u1117)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1119) -> (let dtb_u_u1127 = ((((((v_implicitPrelude_u_udirect nFs) (Frontend_dPackages_dPkg.v_contextRoots ctx)) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) "") dtb_u_u1104) _u_ueffTok) in (match dtb_u_u1127 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1128) -> (let dtb_u_u1130 = (Base_dDiag.C_Check_ErrC (dtb_u_u1128)) in dtb_u_u1130)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1132) -> (let dtb_u_u1140 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1108) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (Loader_dModules.v_isAppSourcePath entry)) preloaded) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1104) dtb_u_u1132)) _u_ueffTok) in (let dtb_u_u1142 = (match dtb_u_u1140 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1144) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1144))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1145) -> (let dtb_u_u1146 = ((Loader_dModules.v_normalizeImports dtb_u_u1145) dtb_u_u1104) in (match (v_withSelectors dtb_u_u1106) with
+# 938 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_loadProjectWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) (preloaded : Loader_dModules.t_Module B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1082 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) entry) _u_ueffTok) in (if dtb_u_u1082 then (let dtb_u_u1090 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) entry) _u_ueffTok) in (let dtb_u_u1098 = ((((v_parseFileWithPath_u_udirect nFs) entry) dtb_u_u1090) _u_ueffTok) in (match dtb_u_u1098 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1099) -> (let dtb_u_u1101 = (Base_dDiag.C_Check_ErrC (dtb_u_u1099)) in dtb_u_u1101)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1103) -> (let dtb_u_u1104 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1103) in (let dtb_u_u1105 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1103) in (let dtb_u_u1106 = (dtb_u_u1104).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1107 = (dtb_u_u1104).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1108 = (dtb_u_u1104).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1109 = (dtb_u_u1104).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1110 = (Loader_dModules.v_entryModuleOfPath entry) in (let dtb_u_u1111 = { (v_rootSetFor ctx) with f_RootSet_rsEntryModule = dtb_u_u1110 } in (match (((v_checkEntryHeader (fun (dtb_u_u1112 : Base_dSource.t_Span) -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan dtb_u_u1112)) ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleHeaderInEntryFile (entry))) entry)))) dtb_u_u1110) dtb_u_u1106) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1113) -> (let dtb_u_u1115 = (Base_dDiag.C_Check_ErrC (dtb_u_u1113)) in dtb_u_u1115)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1117) -> (match ((Loader_dModules.v_validateImports "<entry>") dtb_u_u1107) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1118) -> (let dtb_u_u1120 = (Base_dDiag.C_Check_ErrC (dtb_u_u1118)) in dtb_u_u1120)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1122) -> (let dtb_u_u1130 = ((((((v_implicitPrelude_u_udirect nFs) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) "") dtb_u_u1107) _u_ueffTok) in (match dtb_u_u1130 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1131) -> (let dtb_u_u1133 = (Base_dDiag.C_Check_ErrC (dtb_u_u1131)) in dtb_u_u1133)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1135) -> (let dtb_u_u1143 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1111) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (Loader_dModules.v_isAppSourcePath entry)) preloaded) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1107) dtb_u_u1135)) _u_ueffTok) in (let dtb_u_u1145 = (match dtb_u_u1143 with
   | Base_dDiag.C_Check_ErrC (dtb_u_u1147) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1147))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1148) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextRoots ctx)) { Loader_dModules.f_Project_projectEntryDecls = dtb_u_u1148; Loader_dModules.f_Project_projectEntryImports = dtb_u_u1146; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1132; Loader_dModules.f_Project_projectModules = dtb_u_u1145; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryFixities = dtb_u_u1105; Loader_dModules.f_Project_projectEntryName = ((v_entryScopeOf (Frontend_dPackages_dPkg.v_contextPackageName ctx)) entry); Loader_dModules.f_Project_projectEntryModule = dtb_u_u1107; Loader_dModules.f_Project_projectEntryFacts = dtb_u_u1102 })
+  | Base_dDiag.C_Check_OkC (dtb_u_u1148) -> (let dtb_u_u1149 = ((Loader_dModules.v_normalizeImports dtb_u_u1148) dtb_u_u1107) in (match (v_withSelectors dtb_u_u1109) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1150) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1150))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1151) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) { Loader_dModules.f_Project_projectEntryDecls = dtb_u_u1151; Loader_dModules.f_Project_projectEntryImports = dtb_u_u1149; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1135; Loader_dModules.f_Project_projectModules = dtb_u_u1148; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryFixities = dtb_u_u1108; Loader_dModules.f_Project_projectEntryName = ((v_entryScopeOf (Frontend_dPackages_dPkg.v_contextPackageName ctx)) entry); Loader_dModules.f_Project_projectEntryModule = dtb_u_u1110; Loader_dModules.f_Project_projectEntryFacts = dtb_u_u1105 })
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1142))
+) in dtb_u_u1145))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -945,52 +945,52 @@ let v_loadProjectWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_d
   | _ -> failwith "DT: impossible branch"
 )))))))))
   | _ -> failwith "DT: impossible branch"
-))) else (let dtb_u_u1150 = ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_EntryFileNotFound (entry))) entry) in dtb_u_u1150))))
+))) else (let dtb_u_u1153 = ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_EntryFileNotFound (entry))) entry) in dtb_u_u1153))))
 
-# 893 "Vuna/Compiler/Loader/Flatten.vuna"
+# 901 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loadProject = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) -> ((((v_loadProjectWithPreloaded nFs) ctx) entry) B_dData_dList.C_List_Nil))
 
-# 893 "Vuna/Compiler/Loader/Flatten.vuna"
+# 901 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loadProject_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) _u_ueffTok -> ((Obj.magic ((((v_loadProjectWithPreloaded nFs) ctx) entry) B_dData_dList.C_List_Nil)) _u_ueffTok))
 
-# 980 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_loadProjectModulesWithPreloaded = (fun (dtb_u_u1157 : string) (dtb_u_u1160 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1161 : string B_dData_dList.t_List) (dtb_u_u1162 : Loader_dModules.t_Module B_dData_dList.t_List) -> (let dtb_u_u1163 = ((B_dData_dList.v_map (fun (dtb_u_u1178 : string) -> { Frontend_dAst.f_Import_importName = dtb_u_u1178; Frontend_dAst.f_Import_importIsQualified = false; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = Frontend_dAst.v_noNodeRef })) dtb_u_u1161) in (let dtb_u_u1164 = (v_rootSetFor dtb_u_u1160) in (Obj.repr ((fun (dtb_u_u1169 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1172 = (((((((((v_loadAll_u_udirect dtb_u_u1157) v_loaderFuel) dtb_u_u1164) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1160)) false) dtb_u_u1162) B_dData_dList.C_List_Nil) dtb_u_u1163) dtb_u_u1169) in (let dtb_u_u1174 = (match dtb_u_u1172 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1176) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1176))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1177) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u1160)) { Loader_dModules.f_Project_projectEntryDecls = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectImplicitImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectModules = dtb_u_u1177; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1160); Loader_dModules.f_Project_projectEntryFixities = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryName = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1160); Loader_dModules.f_Project_projectEntryModule = ""; Loader_dModules.f_Project_projectEntryFacts = Frontend_dCst.v_emptyFixityFacts })
+# 988 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_loadProjectModulesWithPreloaded = (fun (dtb_u_u1160 : string) (dtb_u_u1163 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1164 : string B_dData_dList.t_List) (dtb_u_u1165 : Loader_dModules.t_Module B_dData_dList.t_List) -> (let dtb_u_u1166 = ((B_dData_dList.v_map (fun (dtb_u_u1181 : string) -> { Frontend_dAst.f_Import_importName = dtb_u_u1181; Frontend_dAst.f_Import_importIsQualified = false; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = Frontend_dAst.v_noNodeRef })) dtb_u_u1164) in (let dtb_u_u1167 = (v_rootSetFor dtb_u_u1163) in (Obj.repr ((fun (dtb_u_u1172 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1175 = (((((((((v_loadAll_u_udirect dtb_u_u1160) v_loaderFuel) dtb_u_u1167) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1163)) false) dtb_u_u1165) B_dData_dList.C_List_Nil) dtb_u_u1166) dtb_u_u1172) in (let dtb_u_u1177 = (match dtb_u_u1175 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1179) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1179))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1180) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u1163)) { Loader_dModules.f_Project_projectEntryDecls = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectImplicitImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectModules = dtb_u_u1180; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1163); Loader_dModules.f_Project_projectEntryFixities = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryName = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1163); Loader_dModules.f_Project_projectEntryModule = ""; Loader_dModules.f_Project_projectEntryFacts = Frontend_dCst.v_emptyFixityFacts })
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1174))))))))
+) in dtb_u_u1177))))))))
 
-# 980 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_loadProjectModulesWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (names : string B_dData_dList.t_List) (preloaded : Loader_dModules.t_Module B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1163 = ((B_dData_dList.v_map (fun (dtb_u_u1178 : string) -> { Frontend_dAst.f_Import_importName = dtb_u_u1178; Frontend_dAst.f_Import_importIsQualified = false; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = Frontend_dAst.v_noNodeRef })) names) in (let dtb_u_u1164 = (v_rootSetFor ctx) in (let dtb_u_u1172 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1164) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) false) preloaded) B_dData_dList.C_List_Nil) dtb_u_u1163) _u_ueffTok) in (let dtb_u_u1174 = (match dtb_u_u1172 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1176) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1176))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1177) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextRoots ctx)) { Loader_dModules.f_Project_projectEntryDecls = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectImplicitImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectModules = dtb_u_u1177; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryFixities = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryName = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryModule = ""; Loader_dModules.f_Project_projectEntryFacts = Frontend_dCst.v_emptyFixityFacts })
+# 988 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_loadProjectModulesWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (names : string B_dData_dList.t_List) (preloaded : Loader_dModules.t_Module B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1166 = ((B_dData_dList.v_map (fun (dtb_u_u1181 : string) -> { Frontend_dAst.f_Import_importName = dtb_u_u1181; Frontend_dAst.f_Import_importIsQualified = false; Frontend_dAst.f_Import_importAlias = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Import_importRef = Frontend_dAst.v_noNodeRef })) names) in (let dtb_u_u1167 = (v_rootSetFor ctx) in (let dtb_u_u1175 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1167) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) false) preloaded) B_dData_dList.C_List_Nil) dtb_u_u1166) _u_ueffTok) in (let dtb_u_u1177 = (match dtb_u_u1175 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1179) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1179))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1180) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) { Loader_dModules.f_Project_projectEntryDecls = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectImplicitImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectModules = dtb_u_u1180; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryFixities = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryName = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryModule = ""; Loader_dModules.f_Project_projectEntryFacts = Frontend_dCst.v_emptyFixityFacts })
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1174)))))
+) in dtb_u_u1177)))))
 
-# 977 "Vuna/Compiler/Loader/Flatten.vuna"
+# 985 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loadProjectModules = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (names : string B_dData_dList.t_List) -> ((((v_loadProjectModulesWithPreloaded nFs) ctx) names) B_dData_dList.C_List_Nil))
 
-# 977 "Vuna/Compiler/Loader/Flatten.vuna"
+# 985 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loadProjectModules_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (names : string B_dData_dList.t_List) _u_ueffTok -> ((Obj.magic ((((v_loadProjectModulesWithPreloaded nFs) ctx) names) B_dData_dList.C_List_Nil)) _u_ueffTok))
 
-# 999 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_loadProjectSourceWithPreloaded = (fun (dtb_u_u1184 : string) (dtb_u_u1187 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1188 : string) (dtb_u_u1189 : string) (dtb_u_u1190 : Loader_dModules.t_Module B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u1195 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1198 = (((((v_parseFileWithPathMode_u_udirect dtb_u_u1184) Frontend_dParser_dSupport.C_ParseMode_PmTool) dtb_u_u1188) dtb_u_u1189) dtb_u_u1195) in (match dtb_u_u1198 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1199) -> (let dtb_u_u1201 = (Base_dDiag.C_Check_ErrC (dtb_u_u1199)) in dtb_u_u1201)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1203) -> (let dtb_u_u1204 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1203) in (let dtb_u_u1205 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1203) in (let dtb_u_u1206 = (dtb_u_u1204).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1207 = (dtb_u_u1204).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1208 = (dtb_u_u1204).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1209 = (dtb_u_u1204).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1210 = (Loader_dModules.v_entryModuleOfPath dtb_u_u1188) in (let dtb_u_u1211 = { (v_rootSetFor dtb_u_u1187) with f_RootSet_rsEntryModule = dtb_u_u1210 } in (match (((v_checkEntryHeader (fun (dtb_u_u1212 : Base_dSource.t_Span) -> ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleHeaderInEntrySource (dtb_u_u1188))) dtb_u_u1188))) dtb_u_u1210) dtb_u_u1206) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1213) -> (let dtb_u_u1215 = (Base_dDiag.C_Check_ErrC (dtb_u_u1213)) in dtb_u_u1215)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1217) -> (match ((Loader_dModules.v_validateImports "<entry>") dtb_u_u1207) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1218) -> (let dtb_u_u1220 = (Base_dDiag.C_Check_ErrC (dtb_u_u1218)) in dtb_u_u1220)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1222) -> (let dtb_u_u1230 = ((((((v_implicitPrelude_u_udirect dtb_u_u1184) (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u1187)) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1187)) dtb_u_u1210) dtb_u_u1207) dtb_u_u1195) in (match dtb_u_u1230 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1231) -> (let dtb_u_u1233 = (Base_dDiag.C_Check_ErrC (dtb_u_u1231)) in dtb_u_u1233)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1235) -> (let dtb_u_u1243 = (((((((((v_loadAll_u_udirect dtb_u_u1184) v_loaderFuel) dtb_u_u1211) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1187)) (Loader_dModules.v_isAppSourcePath dtb_u_u1188)) dtb_u_u1190) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1207) dtb_u_u1235)) dtb_u_u1195) in (let dtb_u_u1245 = (match dtb_u_u1243 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1247) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1247))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1248) -> (let dtb_u_u1249 = ((Loader_dModules.v_normalizeImports dtb_u_u1248) dtb_u_u1207) in (match (v_withSelectors dtb_u_u1209) with
+# 1007 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_loadProjectSourceWithPreloaded = (fun (dtb_u_u1187 : string) (dtb_u_u1190 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1191 : string) (dtb_u_u1192 : string) (dtb_u_u1193 : Loader_dModules.t_Module B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u1198 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1201 = (((((v_parseFileWithPathMode_u_udirect dtb_u_u1187) Frontend_dParser_dSupport.C_ParseMode_PmTool) dtb_u_u1191) dtb_u_u1192) dtb_u_u1198) in (match dtb_u_u1201 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1202) -> (let dtb_u_u1204 = (Base_dDiag.C_Check_ErrC (dtb_u_u1202)) in dtb_u_u1204)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1206) -> (let dtb_u_u1207 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1206) in (let dtb_u_u1208 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1206) in (let dtb_u_u1209 = (dtb_u_u1207).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1210 = (dtb_u_u1207).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1211 = (dtb_u_u1207).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1212 = (dtb_u_u1207).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1213 = (Loader_dModules.v_entryModuleOfPath dtb_u_u1191) in (let dtb_u_u1214 = { (v_rootSetFor dtb_u_u1190) with f_RootSet_rsEntryModule = dtb_u_u1213 } in (match (((v_checkEntryHeader (fun (dtb_u_u1215 : Base_dSource.t_Span) -> ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleHeaderInEntrySource (dtb_u_u1191))) dtb_u_u1191))) dtb_u_u1213) dtb_u_u1209) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1216) -> (let dtb_u_u1218 = (Base_dDiag.C_Check_ErrC (dtb_u_u1216)) in dtb_u_u1218)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1220) -> (match ((Loader_dModules.v_validateImports "<entry>") dtb_u_u1210) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1221) -> (let dtb_u_u1223 = (Base_dDiag.C_Check_ErrC (dtb_u_u1221)) in dtb_u_u1223)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1225) -> (let dtb_u_u1233 = ((((((v_implicitPrelude_u_udirect dtb_u_u1187) (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u1190)) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1190)) dtb_u_u1213) dtb_u_u1210) dtb_u_u1198) in (match dtb_u_u1233 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1234) -> (let dtb_u_u1236 = (Base_dDiag.C_Check_ErrC (dtb_u_u1234)) in dtb_u_u1236)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1238) -> (let dtb_u_u1246 = (((((((((v_loadAll_u_udirect dtb_u_u1187) v_loaderFuel) dtb_u_u1214) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1190)) (Loader_dModules.v_isAppSourcePath dtb_u_u1191)) dtb_u_u1193) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1210) dtb_u_u1238)) dtb_u_u1198) in (let dtb_u_u1248 = (match dtb_u_u1246 with
   | Base_dDiag.C_Check_ErrC (dtb_u_u1250) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1250))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1251) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u1187)) { Loader_dModules.f_Project_projectEntryDecls = dtb_u_u1251; Loader_dModules.f_Project_projectEntryImports = dtb_u_u1249; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1235; Loader_dModules.f_Project_projectModules = dtb_u_u1248; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1187); Loader_dModules.f_Project_projectEntryFixities = dtb_u_u1208; Loader_dModules.f_Project_projectEntryName = ((v_entryScopeOf (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1187)) dtb_u_u1188); Loader_dModules.f_Project_projectEntryModule = dtb_u_u1210; Loader_dModules.f_Project_projectEntryFacts = dtb_u_u1205 })
+  | Base_dDiag.C_Check_OkC (dtb_u_u1251) -> (let dtb_u_u1252 = ((Loader_dModules.v_normalizeImports dtb_u_u1251) dtb_u_u1210) in (match (v_withSelectors dtb_u_u1212) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1253) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1253))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1254) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u1190)) { Loader_dModules.f_Project_projectEntryDecls = dtb_u_u1254; Loader_dModules.f_Project_projectEntryImports = dtb_u_u1252; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1238; Loader_dModules.f_Project_projectModules = dtb_u_u1251; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1190); Loader_dModules.f_Project_projectEntryFixities = dtb_u_u1211; Loader_dModules.f_Project_projectEntryName = ((v_entryScopeOf (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1190)) dtb_u_u1191); Loader_dModules.f_Project_projectEntryModule = dtb_u_u1213; Loader_dModules.f_Project_projectEntryFacts = dtb_u_u1208 })
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1245))
+) in dtb_u_u1248))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -1000,24 +1000,24 @@ let v_loadProjectSourceWithPreloaded = (fun (dtb_u_u1184 : string) (dtb_u_u1187 
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 999 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_loadProjectSourceWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (preloaded : Loader_dModules.t_Module B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1198 = (((((v_parseFileWithPathMode_u_udirect nFs) Frontend_dParser_dSupport.C_ParseMode_PmTool) label) source) _u_ueffTok) in (match dtb_u_u1198 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1199) -> (let dtb_u_u1201 = (Base_dDiag.C_Check_ErrC (dtb_u_u1199)) in dtb_u_u1201)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1203) -> (let dtb_u_u1204 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1203) in (let dtb_u_u1205 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1203) in (let dtb_u_u1206 = (dtb_u_u1204).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1207 = (dtb_u_u1204).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1208 = (dtb_u_u1204).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1209 = (dtb_u_u1204).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1210 = (Loader_dModules.v_entryModuleOfPath label) in (let dtb_u_u1211 = { (v_rootSetFor ctx) with f_RootSet_rsEntryModule = dtb_u_u1210 } in (match (((v_checkEntryHeader (fun (dtb_u_u1212 : Base_dSource.t_Span) -> ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleHeaderInEntrySource (label))) label))) dtb_u_u1210) dtb_u_u1206) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1213) -> (let dtb_u_u1215 = (Base_dDiag.C_Check_ErrC (dtb_u_u1213)) in dtb_u_u1215)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1217) -> (match ((Loader_dModules.v_validateImports "<entry>") dtb_u_u1207) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1218) -> (let dtb_u_u1220 = (Base_dDiag.C_Check_ErrC (dtb_u_u1218)) in dtb_u_u1220)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1222) -> (let dtb_u_u1230 = ((((((v_implicitPrelude_u_udirect nFs) (Frontend_dPackages_dPkg.v_contextRoots ctx)) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) dtb_u_u1210) dtb_u_u1207) _u_ueffTok) in (match dtb_u_u1230 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1231) -> (let dtb_u_u1233 = (Base_dDiag.C_Check_ErrC (dtb_u_u1231)) in dtb_u_u1233)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1235) -> (let dtb_u_u1243 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1211) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (Loader_dModules.v_isAppSourcePath label)) preloaded) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1207) dtb_u_u1235)) _u_ueffTok) in (let dtb_u_u1245 = (match dtb_u_u1243 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1247) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1247))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1248) -> (let dtb_u_u1249 = ((Loader_dModules.v_normalizeImports dtb_u_u1248) dtb_u_u1207) in (match (v_withSelectors dtb_u_u1209) with
+# 1007 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_loadProjectSourceWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (preloaded : Loader_dModules.t_Module B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1201 = (((((v_parseFileWithPathMode_u_udirect nFs) Frontend_dParser_dSupport.C_ParseMode_PmTool) label) source) _u_ueffTok) in (match dtb_u_u1201 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1202) -> (let dtb_u_u1204 = (Base_dDiag.C_Check_ErrC (dtb_u_u1202)) in dtb_u_u1204)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1206) -> (let dtb_u_u1207 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1206) in (let dtb_u_u1208 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1206) in (let dtb_u_u1209 = (dtb_u_u1207).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1210 = (dtb_u_u1207).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1211 = (dtb_u_u1207).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1212 = (dtb_u_u1207).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1213 = (Loader_dModules.v_entryModuleOfPath label) in (let dtb_u_u1214 = { (v_rootSetFor ctx) with f_RootSet_rsEntryModule = dtb_u_u1213 } in (match (((v_checkEntryHeader (fun (dtb_u_u1215 : Base_dSource.t_Span) -> ((Base_dDiagnostics_dLoader.v_ldErr1 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleHeaderInEntrySource (label))) label))) dtb_u_u1213) dtb_u_u1209) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1216) -> (let dtb_u_u1218 = (Base_dDiag.C_Check_ErrC (dtb_u_u1216)) in dtb_u_u1218)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1220) -> (match ((Loader_dModules.v_validateImports "<entry>") dtb_u_u1210) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1221) -> (let dtb_u_u1223 = (Base_dDiag.C_Check_ErrC (dtb_u_u1221)) in dtb_u_u1223)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1225) -> (let dtb_u_u1233 = ((((((v_implicitPrelude_u_udirect nFs) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) dtb_u_u1213) dtb_u_u1210) _u_ueffTok) in (match dtb_u_u1233 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1234) -> (let dtb_u_u1236 = (Base_dDiag.C_Check_ErrC (dtb_u_u1234)) in dtb_u_u1236)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1238) -> (let dtb_u_u1246 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1214) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (Loader_dModules.v_isAppSourcePath label)) preloaded) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1210) dtb_u_u1238)) _u_ueffTok) in (let dtb_u_u1248 = (match dtb_u_u1246 with
   | Base_dDiag.C_Check_ErrC (dtb_u_u1250) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1250))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1251) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextRoots ctx)) { Loader_dModules.f_Project_projectEntryDecls = dtb_u_u1251; Loader_dModules.f_Project_projectEntryImports = dtb_u_u1249; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1235; Loader_dModules.f_Project_projectModules = dtb_u_u1248; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryFixities = dtb_u_u1208; Loader_dModules.f_Project_projectEntryName = ((v_entryScopeOf (Frontend_dPackages_dPkg.v_contextPackageName ctx)) label); Loader_dModules.f_Project_projectEntryModule = dtb_u_u1210; Loader_dModules.f_Project_projectEntryFacts = dtb_u_u1205 })
+  | Base_dDiag.C_Check_OkC (dtb_u_u1251) -> (let dtb_u_u1252 = ((Loader_dModules.v_normalizeImports dtb_u_u1251) dtb_u_u1210) in (match (v_withSelectors dtb_u_u1212) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1253) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1253))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1254) -> ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) { Loader_dModules.f_Project_projectEntryDecls = dtb_u_u1254; Loader_dModules.f_Project_projectEntryImports = dtb_u_u1252; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1238; Loader_dModules.f_Project_projectModules = dtb_u_u1251; Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryFixities = dtb_u_u1211; Loader_dModules.f_Project_projectEntryName = ((v_entryScopeOf (Frontend_dPackages_dPkg.v_contextPackageName ctx)) label); Loader_dModules.f_Project_projectEntryModule = dtb_u_u1213; Loader_dModules.f_Project_projectEntryFacts = dtb_u_u1208 })
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1245))
+) in dtb_u_u1248))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -1027,28 +1027,28 @@ let v_loadProjectSourceWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Fron
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 995 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1003 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loadProjectSource = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) -> (((((v_loadProjectSourceWithPreloaded nFs) ctx) label) source) B_dData_dList.C_List_Nil))
 
-# 995 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1003 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loadProjectSource_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> ((Obj.magic (((((v_loadProjectSourceWithPreloaded nFs) ctx) label) source) B_dData_dList.C_List_Nil)) _u_ueffTok))
 
-# 1050 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_loadModuleSourceWithPreloaded = (fun (dtb_u_u1258 : string) (dtb_u_u1261 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1262 : string) (dtb_u_u1263 : string) (dtb_u_u1264 : Loader_dModules.t_Module B_dData_dList.t_List) -> (if (Loader_dModules.v_isEntryModulePath dtb_u_u1262) then (((((v_loadProjectSourceWithPreloaded dtb_u_u1258) dtb_u_u1261) dtb_u_u1262) dtb_u_u1263) dtb_u_u1264) else (Obj.repr ((fun (dtb_u_u1269 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1272 = (((((v_parseFileWithPathMode_u_udirect dtb_u_u1258) Frontend_dParser_dSupport.C_ParseMode_PmTool) dtb_u_u1262) dtb_u_u1263) dtb_u_u1269) in (match dtb_u_u1272 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1273) -> (let dtb_u_u1275 = (Base_dDiag.C_Check_ErrC (dtb_u_u1273)) in dtb_u_u1275)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1277) -> (let dtb_u_u1278 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1277) in (let dtb_u_u1279 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1277) in (let dtb_u_u1280 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1281 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1282 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1283 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1284 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileExports in (let dtb_u_u1285 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileReexports in (let dtb_u_u1286 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileOpacity in (let dtb_u_u1287 = (v_rootSetFor dtb_u_u1261) in (let dtb_u_u1288 = dtb_u_u1280 in (match dtb_u_u1288 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1289) -> (match dtb_u_u1289 with
-  | { Frontend_dAst.f_ModDecl_modDeclName = dtb_u_u1290; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb_u_u1291; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb_u_u1292; Frontend_dAst.f_ModDecl_modDeclExports = dtb_u_u1293; Frontend_dAst.f_ModDecl_modDeclReexports = dtb_u_u1294; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb_u_u1295; Frontend_dAst.f_ModDecl_modDeclRef = dtb_u_u1296 } -> (let dtb_u_u1297 = ((v_namespaceImportsOf dtb_u_u1281) dtb_u_u1285) in (match ((Loader_dModules.v_validateImports dtb_u_u1290) dtb_u_u1297) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1298) -> (let dtb_u_u1300 = (Base_dDiag.C_Check_ErrC (dtb_u_u1298)) in dtb_u_u1300)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1302) -> (let dtb_u_u1310 = ((((((v_implicitPrelude_u_udirect dtb_u_u1258) (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u1261)) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1261)) dtb_u_u1290) dtb_u_u1297) dtb_u_u1269) in (match dtb_u_u1310 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1311) -> (let dtb_u_u1313 = (Base_dDiag.C_Check_ErrC (dtb_u_u1311)) in dtb_u_u1313)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1315) -> (let dtb_u_u1323 = (((((((((v_loadAll_u_udirect dtb_u_u1258) v_loaderFuel) dtb_u_u1287) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1261)) (Loader_dModules.v_isAppSourcePath dtb_u_u1262)) dtb_u_u1264) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1297) dtb_u_u1315)) dtb_u_u1269) in (match dtb_u_u1323 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1324) -> (let dtb_u_u1326 = (Base_dDiag.C_Check_ErrC (dtb_u_u1324)) in dtb_u_u1326)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1328) -> (let dtb_u_u1329 = ((Loader_dModules.v_normalizeImports dtb_u_u1328) dtb_u_u1297) in (match (v_withSelectors dtb_u_u1283) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1330) -> (let dtb_u_u1332 = (Base_dDiag.C_Check_ErrC (dtb_u_u1330)) in dtb_u_u1332)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1334) -> (match (((((((v_computeExports dtb_u_u1328) dtb_u_u1290) dtb_u_u1280) dtb_u_u1329) dtb_u_u1283) dtb_u_u1284) dtb_u_u1285) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1335) -> (let dtb_u_u1337 = (Base_dDiag.C_Check_ErrC (dtb_u_u1335)) in dtb_u_u1337)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1339) -> (let dtb_u_u1340 = dtb_u_u1282 in (let dtb_u_u1342 = ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u1261)) { Loader_dModules.f_Project_projectEntryDecls = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1315; Loader_dModules.f_Project_projectModules = (B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = dtb_u_u1290; Loader_dModules.f_Module_modulePackageOf = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1261); Loader_dModules.f_Module_moduleImportsOf = dtb_u_u1329; Loader_dModules.f_Module_moduleImplicitImportsOf = dtb_u_u1315; Loader_dModules.f_Module_moduleDeclsOf = dtb_u_u1334; Loader_dModules.f_Module_moduleExportsOf = dtb_u_u1339; Loader_dModules.f_Module_moduleFixitiesOf = dtb_u_u1340; Loader_dModules.f_Module_moduleReexportsOf = ((Loader_dModules.v_reexportedImportNames dtb_u_u1329) ((B_dData_dList.v_append dtb_u_u1292) dtb_u_u1285)); Loader_dModules.f_Module_moduleOpaqueOf = ((v_opaqueNamesOf dtb_u_u1290) dtb_u_u1286); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf dtb_u_u1339); Loader_dModules.f_Module_moduleFixFactsOf = dtb_u_u1279; Loader_dModules.f_Module_moduleHasInstances = (v_anyInstanceDecl dtb_u_u1334) }, dtb_u_u1328)); Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1261); Loader_dModules.f_Project_projectEntryFixities = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryName = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1261); Loader_dModules.f_Project_projectEntryModule = ""; Loader_dModules.f_Project_projectEntryFacts = Frontend_dCst.v_emptyFixityFacts }) in dtb_u_u1342))
+# 1058 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_loadModuleSourceWithPreloaded = (fun (dtb_u_u1261 : string) (dtb_u_u1264 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1265 : string) (dtb_u_u1266 : string) (dtb_u_u1267 : Loader_dModules.t_Module B_dData_dList.t_List) -> (if (Loader_dModules.v_isEntryModulePath dtb_u_u1265) then (((((v_loadProjectSourceWithPreloaded dtb_u_u1261) dtb_u_u1264) dtb_u_u1265) dtb_u_u1266) dtb_u_u1267) else (Obj.repr ((fun (dtb_u_u1272 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1275 = (((((v_parseFileWithPathMode_u_udirect dtb_u_u1261) Frontend_dParser_dSupport.C_ParseMode_PmTool) dtb_u_u1265) dtb_u_u1266) dtb_u_u1272) in (match dtb_u_u1275 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1276) -> (let dtb_u_u1278 = (Base_dDiag.C_Check_ErrC (dtb_u_u1276)) in dtb_u_u1278)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1280) -> (let dtb_u_u1281 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1280) in (let dtb_u_u1282 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1280) in (let dtb_u_u1283 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1284 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1285 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1286 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1287 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileExports in (let dtb_u_u1288 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileReexports in (let dtb_u_u1289 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileOpacity in (let dtb_u_u1290 = (v_rootSetFor dtb_u_u1264) in (let dtb_u_u1291 = dtb_u_u1283 in (match dtb_u_u1291 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1292) -> (match dtb_u_u1292 with
+  | { Frontend_dAst.f_ModDecl_modDeclName = dtb_u_u1293; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb_u_u1294; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb_u_u1295; Frontend_dAst.f_ModDecl_modDeclExports = dtb_u_u1296; Frontend_dAst.f_ModDecl_modDeclReexports = dtb_u_u1297; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb_u_u1298; Frontend_dAst.f_ModDecl_modDeclRef = dtb_u_u1299 } -> (let dtb_u_u1300 = ((v_namespaceImportsOf dtb_u_u1284) dtb_u_u1288) in (match ((Loader_dModules.v_validateImports dtb_u_u1293) dtb_u_u1300) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1301) -> (let dtb_u_u1303 = (Base_dDiag.C_Check_ErrC (dtb_u_u1301)) in dtb_u_u1303)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1305) -> (let dtb_u_u1313 = ((((((v_implicitPrelude_u_udirect dtb_u_u1261) (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u1264)) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1264)) dtb_u_u1293) dtb_u_u1300) dtb_u_u1272) in (match dtb_u_u1313 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1314) -> (let dtb_u_u1316 = (Base_dDiag.C_Check_ErrC (dtb_u_u1314)) in dtb_u_u1316)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1318) -> (let dtb_u_u1326 = (((((((((v_loadAll_u_udirect dtb_u_u1261) v_loaderFuel) dtb_u_u1290) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1264)) (Loader_dModules.v_isAppSourcePath dtb_u_u1265)) dtb_u_u1267) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1300) dtb_u_u1318)) dtb_u_u1272) in (match dtb_u_u1326 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1327) -> (let dtb_u_u1329 = (Base_dDiag.C_Check_ErrC (dtb_u_u1327)) in dtb_u_u1329)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1331) -> (let dtb_u_u1332 = ((Loader_dModules.v_normalizeImports dtb_u_u1331) dtb_u_u1300) in (match (v_withSelectors dtb_u_u1286) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1333) -> (let dtb_u_u1335 = (Base_dDiag.C_Check_ErrC (dtb_u_u1333)) in dtb_u_u1335)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1337) -> (match (((((((v_computeExports dtb_u_u1331) dtb_u_u1293) dtb_u_u1283) dtb_u_u1332) dtb_u_u1286) dtb_u_u1287) dtb_u_u1288) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1338) -> (let dtb_u_u1340 = (Base_dDiag.C_Check_ErrC (dtb_u_u1338)) in dtb_u_u1340)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1342) -> (let dtb_u_u1343 = dtb_u_u1285 in (let dtb_u_u1345 = ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u1264)) { Loader_dModules.f_Project_projectEntryDecls = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1318; Loader_dModules.f_Project_projectModules = (B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = dtb_u_u1293; Loader_dModules.f_Module_modulePackageOf = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1264); Loader_dModules.f_Module_moduleImportsOf = dtb_u_u1332; Loader_dModules.f_Module_moduleImplicitImportsOf = dtb_u_u1318; Loader_dModules.f_Module_moduleDeclsOf = dtb_u_u1337; Loader_dModules.f_Module_moduleExportsOf = dtb_u_u1342; Loader_dModules.f_Module_moduleFixitiesOf = dtb_u_u1343; Loader_dModules.f_Module_moduleReexportsOf = ((Loader_dModules.v_reexportedImportNames dtb_u_u1332) ((B_dData_dList.v_append dtb_u_u1295) dtb_u_u1288)); Loader_dModules.f_Module_moduleOpaqueOf = ((v_opaqueNamesOf dtb_u_u1293) dtb_u_u1289); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf dtb_u_u1342); Loader_dModules.f_Module_moduleFixFactsOf = dtb_u_u1282; Loader_dModules.f_Module_moduleHasInstances = (v_anyInstanceDecl dtb_u_u1337) }, dtb_u_u1331)); Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1264); Loader_dModules.f_Project_projectEntryFixities = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryName = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1264); Loader_dModules.f_Project_projectEntryModule = ""; Loader_dModules.f_Project_projectEntryFacts = Frontend_dCst.v_emptyFixityFacts }) in dtb_u_u1345))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -1061,28 +1061,28 @@ let v_loadModuleSourceWithPreloaded = (fun (dtb_u_u1258 : string) (dtb_u_u1261 :
 ))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Obj.magic (((((v_loadProjectSourceWithPreloaded dtb_u_u1258) dtb_u_u1261) dtb_u_u1262) dtb_u_u1263) dtb_u_u1264)) dtb_u_u1269)
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((Obj.magic (((((v_loadProjectSourceWithPreloaded dtb_u_u1261) dtb_u_u1264) dtb_u_u1265) dtb_u_u1266) dtb_u_u1267)) dtb_u_u1272)
   | _ -> failwith "DT: impossible branch"
 ))))))))))))
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 1050 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_loadModuleSourceWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (preloaded : Loader_dModules.t_Module B_dData_dList.t_List) _u_ueffTok -> (if (Loader_dModules.v_isEntryModulePath label) then ((Obj.magic (((((v_loadProjectSourceWithPreloaded nFs) ctx) label) source) preloaded)) _u_ueffTok) else (let dtb_u_u1272 = (((((v_parseFileWithPathMode_u_udirect nFs) Frontend_dParser_dSupport.C_ParseMode_PmTool) label) source) _u_ueffTok) in (match dtb_u_u1272 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1273) -> (let dtb_u_u1275 = (Base_dDiag.C_Check_ErrC (dtb_u_u1273)) in dtb_u_u1275)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1277) -> (let dtb_u_u1278 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1277) in (let dtb_u_u1279 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1277) in (let dtb_u_u1280 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1281 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1282 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1283 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1284 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileExports in (let dtb_u_u1285 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileReexports in (let dtb_u_u1286 = (dtb_u_u1278).Frontend_dAst.f_SourceFile_sourceFileOpacity in (let dtb_u_u1287 = (v_rootSetFor ctx) in (let dtb_u_u1288 = dtb_u_u1280 in (match dtb_u_u1288 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1289) -> (match dtb_u_u1289 with
-  | { Frontend_dAst.f_ModDecl_modDeclName = dtb_u_u1290; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb_u_u1291; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb_u_u1292; Frontend_dAst.f_ModDecl_modDeclExports = dtb_u_u1293; Frontend_dAst.f_ModDecl_modDeclReexports = dtb_u_u1294; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb_u_u1295; Frontend_dAst.f_ModDecl_modDeclRef = dtb_u_u1296 } -> (let dtb_u_u1297 = ((v_namespaceImportsOf dtb_u_u1281) dtb_u_u1285) in (match ((Loader_dModules.v_validateImports dtb_u_u1290) dtb_u_u1297) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1298) -> (let dtb_u_u1300 = (Base_dDiag.C_Check_ErrC (dtb_u_u1298)) in dtb_u_u1300)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1302) -> (let dtb_u_u1310 = ((((((v_implicitPrelude_u_udirect nFs) (Frontend_dPackages_dPkg.v_contextRoots ctx)) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) dtb_u_u1290) dtb_u_u1297) _u_ueffTok) in (match dtb_u_u1310 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1311) -> (let dtb_u_u1313 = (Base_dDiag.C_Check_ErrC (dtb_u_u1311)) in dtb_u_u1313)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1315) -> (let dtb_u_u1323 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1287) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (Loader_dModules.v_isAppSourcePath label)) preloaded) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1297) dtb_u_u1315)) _u_ueffTok) in (match dtb_u_u1323 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1324) -> (let dtb_u_u1326 = (Base_dDiag.C_Check_ErrC (dtb_u_u1324)) in dtb_u_u1326)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1328) -> (let dtb_u_u1329 = ((Loader_dModules.v_normalizeImports dtb_u_u1328) dtb_u_u1297) in (match (v_withSelectors dtb_u_u1283) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1330) -> (let dtb_u_u1332 = (Base_dDiag.C_Check_ErrC (dtb_u_u1330)) in dtb_u_u1332)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1334) -> (match (((((((v_computeExports dtb_u_u1328) dtb_u_u1290) dtb_u_u1280) dtb_u_u1329) dtb_u_u1283) dtb_u_u1284) dtb_u_u1285) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1335) -> (let dtb_u_u1337 = (Base_dDiag.C_Check_ErrC (dtb_u_u1335)) in dtb_u_u1337)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1339) -> (let dtb_u_u1340 = dtb_u_u1282 in (let dtb_u_u1342 = ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextRoots ctx)) { Loader_dModules.f_Project_projectEntryDecls = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1315; Loader_dModules.f_Project_projectModules = (B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = dtb_u_u1290; Loader_dModules.f_Module_modulePackageOf = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Module_moduleImportsOf = dtb_u_u1329; Loader_dModules.f_Module_moduleImplicitImportsOf = dtb_u_u1315; Loader_dModules.f_Module_moduleDeclsOf = dtb_u_u1334; Loader_dModules.f_Module_moduleExportsOf = dtb_u_u1339; Loader_dModules.f_Module_moduleFixitiesOf = dtb_u_u1340; Loader_dModules.f_Module_moduleReexportsOf = ((Loader_dModules.v_reexportedImportNames dtb_u_u1329) ((B_dData_dList.v_append dtb_u_u1292) dtb_u_u1285)); Loader_dModules.f_Module_moduleOpaqueOf = ((v_opaqueNamesOf dtb_u_u1290) dtb_u_u1286); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf dtb_u_u1339); Loader_dModules.f_Module_moduleFixFactsOf = dtb_u_u1279; Loader_dModules.f_Module_moduleHasInstances = (v_anyInstanceDecl dtb_u_u1334) }, dtb_u_u1328)); Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryFixities = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryName = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryModule = ""; Loader_dModules.f_Project_projectEntryFacts = Frontend_dCst.v_emptyFixityFacts }) in dtb_u_u1342))
+# 1058 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_loadModuleSourceWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (preloaded : Loader_dModules.t_Module B_dData_dList.t_List) _u_ueffTok -> (if (Loader_dModules.v_isEntryModulePath label) then ((Obj.magic (((((v_loadProjectSourceWithPreloaded nFs) ctx) label) source) preloaded)) _u_ueffTok) else (let dtb_u_u1275 = (((((v_parseFileWithPathMode_u_udirect nFs) Frontend_dParser_dSupport.C_ParseMode_PmTool) label) source) _u_ueffTok) in (match dtb_u_u1275 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1276) -> (let dtb_u_u1278 = (Base_dDiag.C_Check_ErrC (dtb_u_u1276)) in dtb_u_u1278)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1280) -> (let dtb_u_u1281 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1280) in (let dtb_u_u1282 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1280) in (let dtb_u_u1283 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileModDecl in (let dtb_u_u1284 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileImports in (let dtb_u_u1285 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileFixities in (let dtb_u_u1286 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileDecls in (let dtb_u_u1287 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileExports in (let dtb_u_u1288 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileReexports in (let dtb_u_u1289 = (dtb_u_u1281).Frontend_dAst.f_SourceFile_sourceFileOpacity in (let dtb_u_u1290 = (v_rootSetFor ctx) in (let dtb_u_u1291 = dtb_u_u1283 in (match dtb_u_u1291 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1292) -> (match dtb_u_u1292 with
+  | { Frontend_dAst.f_ModDecl_modDeclName = dtb_u_u1293; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb_u_u1294; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb_u_u1295; Frontend_dAst.f_ModDecl_modDeclExports = dtb_u_u1296; Frontend_dAst.f_ModDecl_modDeclReexports = dtb_u_u1297; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb_u_u1298; Frontend_dAst.f_ModDecl_modDeclRef = dtb_u_u1299 } -> (let dtb_u_u1300 = ((v_namespaceImportsOf dtb_u_u1284) dtb_u_u1288) in (match ((Loader_dModules.v_validateImports dtb_u_u1293) dtb_u_u1300) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1301) -> (let dtb_u_u1303 = (Base_dDiag.C_Check_ErrC (dtb_u_u1301)) in dtb_u_u1303)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1305) -> (let dtb_u_u1313 = ((((((v_implicitPrelude_u_udirect nFs) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) dtb_u_u1293) dtb_u_u1300) _u_ueffTok) in (match dtb_u_u1313 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1314) -> (let dtb_u_u1316 = (Base_dDiag.C_Check_ErrC (dtb_u_u1314)) in dtb_u_u1316)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1318) -> (let dtb_u_u1326 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1290) (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (Loader_dModules.v_isAppSourcePath label)) preloaded) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1300) dtb_u_u1318)) _u_ueffTok) in (match dtb_u_u1326 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1327) -> (let dtb_u_u1329 = (Base_dDiag.C_Check_ErrC (dtb_u_u1327)) in dtb_u_u1329)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1331) -> (let dtb_u_u1332 = ((Loader_dModules.v_normalizeImports dtb_u_u1331) dtb_u_u1300) in (match (v_withSelectors dtb_u_u1286) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1333) -> (let dtb_u_u1335 = (Base_dDiag.C_Check_ErrC (dtb_u_u1333)) in dtb_u_u1335)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1337) -> (match (((((((v_computeExports dtb_u_u1331) dtb_u_u1293) dtb_u_u1283) dtb_u_u1332) dtb_u_u1286) dtb_u_u1287) dtb_u_u1288) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1338) -> (let dtb_u_u1340 = (Base_dDiag.C_Check_ErrC (dtb_u_u1338)) in dtb_u_u1340)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1342) -> (let dtb_u_u1343 = dtb_u_u1285 in (let dtb_u_u1345 = ((v_withLayerCheck (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) { Loader_dModules.f_Project_projectEntryDecls = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryImports = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectImplicitImports = dtb_u_u1318; Loader_dModules.f_Project_projectModules = (B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = dtb_u_u1293; Loader_dModules.f_Module_modulePackageOf = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Module_moduleImportsOf = dtb_u_u1332; Loader_dModules.f_Module_moduleImplicitImportsOf = dtb_u_u1318; Loader_dModules.f_Module_moduleDeclsOf = dtb_u_u1337; Loader_dModules.f_Module_moduleExportsOf = dtb_u_u1342; Loader_dModules.f_Module_moduleFixitiesOf = dtb_u_u1343; Loader_dModules.f_Module_moduleReexportsOf = ((Loader_dModules.v_reexportedImportNames dtb_u_u1332) ((B_dData_dList.v_append dtb_u_u1295) dtb_u_u1288)); Loader_dModules.f_Module_moduleOpaqueOf = ((v_opaqueNamesOf dtb_u_u1293) dtb_u_u1289); Loader_dModules.f_Module_moduleExportIndexOf = (Loader_dModules.v_exportIndexOf dtb_u_u1342); Loader_dModules.f_Module_moduleFixFactsOf = dtb_u_u1282; Loader_dModules.f_Module_moduleHasInstances = (v_anyInstanceDecl dtb_u_u1337) }, dtb_u_u1331)); Loader_dModules.f_Project_projectEntryPkg = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryFixities = B_dData_dList.C_List_Nil; Loader_dModules.f_Project_projectEntryName = (Frontend_dPackages_dPkg.v_contextPackageName ctx); Loader_dModules.f_Project_projectEntryModule = ""; Loader_dModules.f_Project_projectEntryFacts = Frontend_dCst.v_emptyFixityFacts }) in dtb_u_u1345))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -1101,30 +1101,30 @@ let v_loadModuleSourceWithPreloaded_u_udirect = (fun (nFs : string) (ctx : Front
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 1046 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1054 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loadModuleSource = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) -> (((((v_loadModuleSourceWithPreloaded nFs) ctx) label) source) B_dData_dList.C_List_Nil))
 
-# 1046 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1054 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_loadModuleSource_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> ((Obj.magic (((((v_loadModuleSourceWithPreloaded nFs) ctx) label) source) B_dData_dList.C_List_Nil)) _u_ueffTok))
 
-# 1124 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_fixitiesFromParsed = (fun (dtb_u_u1350 : string) (dtb_u_u1353 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1354 : Loader_dModules.t_Module B_dData_dList.t_List) (dtb_u_u1355 : string) (dtb_u_u1356 : Frontend_dAst.t_SourceFile) -> (match dtb_u_u1356 with
-  | { Frontend_dAst.f_SourceFile_sourceFileModDecl = dtb_u_u1357; Frontend_dAst.f_SourceFile_sourceFileImports = dtb_u_u1358; Frontend_dAst.f_SourceFile_sourceFileFixities = dtb_u_u1359; Frontend_dAst.f_SourceFile_sourceFileDecls = dtb_u_u1360; Frontend_dAst.f_SourceFile_sourceFileExports = dtb_u_u1361; Frontend_dAst.f_SourceFile_sourceFileReexports = dtb_u_u1362; Frontend_dAst.f_SourceFile_sourceFileOpacity = dtb_u_u1363 } -> (let dtb_u_u1364 = ((v_namespaceImportsOf dtb_u_u1358) dtb_u_u1362) in (let dtb_u_u1365 = (let dtb_u_u1400 = dtb_u_u1357 in (match dtb_u_u1400 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1401) -> (match dtb_u_u1401 with
-  | { Frontend_dAst.f_ModDecl_modDeclName = dtb_u_u1402; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb_u_u1403; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb_u_u1404; Frontend_dAst.f_ModDecl_modDeclExports = dtb_u_u1405; Frontend_dAst.f_ModDecl_modDeclReexports = dtb_u_u1406; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb_u_u1407; Frontend_dAst.f_ModDecl_modDeclRef = dtb_u_u1408 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1402; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u1402 }
+# 1132 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_fixitiesFromParsed = (fun (dtb_u_u1353 : string) (dtb_u_u1356 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1357 : Loader_dModules.t_Module B_dData_dList.t_List) (dtb_u_u1358 : string) (dtb_u_u1359 : Frontend_dAst.t_SourceFile) -> (match dtb_u_u1359 with
+  | { Frontend_dAst.f_SourceFile_sourceFileModDecl = dtb_u_u1360; Frontend_dAst.f_SourceFile_sourceFileImports = dtb_u_u1361; Frontend_dAst.f_SourceFile_sourceFileFixities = dtb_u_u1362; Frontend_dAst.f_SourceFile_sourceFileDecls = dtb_u_u1363; Frontend_dAst.f_SourceFile_sourceFileExports = dtb_u_u1364; Frontend_dAst.f_SourceFile_sourceFileReexports = dtb_u_u1365; Frontend_dAst.f_SourceFile_sourceFileOpacity = dtb_u_u1366 } -> (let dtb_u_u1367 = ((v_namespaceImportsOf dtb_u_u1361) dtb_u_u1365) in (let dtb_u_u1368 = (let dtb_u_u1403 = dtb_u_u1360 in (match dtb_u_u1403 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1404) -> (match dtb_u_u1404 with
+  | { Frontend_dAst.f_ModDecl_modDeclName = dtb_u_u1405; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb_u_u1406; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb_u_u1407; Frontend_dAst.f_ModDecl_modDeclExports = dtb_u_u1408; Frontend_dAst.f_ModDecl_modDeclReexports = dtb_u_u1409; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb_u_u1410; Frontend_dAst.f_ModDecl_modDeclRef = dtb_u_u1411 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1405; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u1405 }
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1355; B_dData_dTuple.f_Tuple2_t2_u1 = "" }
+  | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1358; B_dData_dTuple.f_Tuple2_t2_u1 = "" }
   | _ -> failwith "DT: impossible branch"
-)) in (let dtb_u_u1366 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1365) in (let dtb_u_u1367 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1365) in (let dtb_u_u1368 = (v_rootSetFor dtb_u_u1353) in (match ((Loader_dModules.v_validateImports dtb_u_u1366) dtb_u_u1364) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1369) -> (let dtb_u_u1371 = (Base_dDiag.C_Check_ErrC (dtb_u_u1369)) in (Obj.repr ((fun (dtb_u_u1372 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1371))))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1373) -> (Obj.repr ((fun (dtb_u_u1378 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1381 = ((((((v_implicitPrelude_u_udirect dtb_u_u1350) (Frontend_dPackages_dPkg.v_contextRoots dtb_u_u1353)) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1353)) dtb_u_u1367) dtb_u_u1364) dtb_u_u1378) in (match dtb_u_u1381 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1382) -> (let dtb_u_u1384 = (Base_dDiag.C_Check_ErrC (dtb_u_u1382)) in dtb_u_u1384)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1386) -> (let dtb_u_u1394 = (((((((((v_loadAll_u_udirect dtb_u_u1350) v_loaderFuel) dtb_u_u1368) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1353)) (Loader_dModules.v_isAppSourcePath dtb_u_u1355)) dtb_u_u1354) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1364) dtb_u_u1386)) dtb_u_u1378) in (let dtb_u_u1396 = (match dtb_u_u1394 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1398) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1398))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1399) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1399; B_dData_dTuple.f_Tuple2_t2_u1 = (((v_fixitiesVisibleFrom dtb_u_u1399) ((B_dData_dList.v_append dtb_u_u1364) dtb_u_u1386)) dtb_u_u1359) }))
+)) in (let dtb_u_u1369 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1368) in (let dtb_u_u1370 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1368) in (let dtb_u_u1371 = (v_rootSetFor dtb_u_u1356) in (match ((Loader_dModules.v_validateImports dtb_u_u1369) dtb_u_u1367) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1372) -> (let dtb_u_u1374 = (Base_dDiag.C_Check_ErrC (dtb_u_u1372)) in (Obj.repr ((fun (dtb_u_u1375 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1374))))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1376) -> (Obj.repr ((fun (dtb_u_u1381 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1384 = ((((((v_implicitPrelude_u_udirect dtb_u_u1353) (Frontend_dPackages_dPkg.v_contextAllRoots dtb_u_u1356)) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1356)) dtb_u_u1370) dtb_u_u1367) dtb_u_u1381) in (match dtb_u_u1384 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1385) -> (let dtb_u_u1387 = (Base_dDiag.C_Check_ErrC (dtb_u_u1385)) in dtb_u_u1387)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1389) -> (let dtb_u_u1397 = (((((((((v_loadAll_u_udirect dtb_u_u1353) v_loaderFuel) dtb_u_u1371) (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1356)) (Loader_dModules.v_isAppSourcePath dtb_u_u1358)) dtb_u_u1357) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1367) dtb_u_u1389)) dtb_u_u1381) in (let dtb_u_u1399 = (match dtb_u_u1397 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1401) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1401))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1402) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1402; B_dData_dTuple.f_Tuple2_t2_u1 = (((v_fixitiesVisibleFrom dtb_u_u1402) ((B_dData_dList.v_append dtb_u_u1367) dtb_u_u1389)) dtb_u_u1362) }))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1396))
+) in dtb_u_u1399))
   | _ -> failwith "DT: impossible branch"
 )))))
   | _ -> failwith "DT: impossible branch"
@@ -1132,24 +1132,24 @@ let v_fixitiesFromParsed = (fun (dtb_u_u1350 : string) (dtb_u_u1353 : Frontend_d
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1124 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1132 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_fixitiesFromParsed_u_udirect = (fun (nFs : string) (mc0 : Frontend_dPackages_dPkg.t_PackageContext) (mc1 : Loader_dModules.t_Module B_dData_dList.t_List) (mc2 : string) (mc3 : Frontend_dAst.t_SourceFile) _u_ueffTok -> (match mc3 with
-  | { Frontend_dAst.f_SourceFile_sourceFileModDecl = dtb_u_u1357; Frontend_dAst.f_SourceFile_sourceFileImports = dtb_u_u1358; Frontend_dAst.f_SourceFile_sourceFileFixities = dtb_u_u1359; Frontend_dAst.f_SourceFile_sourceFileDecls = dtb_u_u1360; Frontend_dAst.f_SourceFile_sourceFileExports = dtb_u_u1361; Frontend_dAst.f_SourceFile_sourceFileReexports = dtb_u_u1362; Frontend_dAst.f_SourceFile_sourceFileOpacity = dtb_u_u1363 } -> (let dtb_u_u1364 = ((v_namespaceImportsOf dtb_u_u1358) dtb_u_u1362) in (let dtb_u_u1365 = (let dtb_u_u1400 = dtb_u_u1357 in (match dtb_u_u1400 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1401) -> (match dtb_u_u1401 with
-  | { Frontend_dAst.f_ModDecl_modDeclName = dtb_u_u1402; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb_u_u1403; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb_u_u1404; Frontend_dAst.f_ModDecl_modDeclExports = dtb_u_u1405; Frontend_dAst.f_ModDecl_modDeclReexports = dtb_u_u1406; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb_u_u1407; Frontend_dAst.f_ModDecl_modDeclRef = dtb_u_u1408 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1402; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u1402 }
+  | { Frontend_dAst.f_SourceFile_sourceFileModDecl = dtb_u_u1360; Frontend_dAst.f_SourceFile_sourceFileImports = dtb_u_u1361; Frontend_dAst.f_SourceFile_sourceFileFixities = dtb_u_u1362; Frontend_dAst.f_SourceFile_sourceFileDecls = dtb_u_u1363; Frontend_dAst.f_SourceFile_sourceFileExports = dtb_u_u1364; Frontend_dAst.f_SourceFile_sourceFileReexports = dtb_u_u1365; Frontend_dAst.f_SourceFile_sourceFileOpacity = dtb_u_u1366 } -> (let dtb_u_u1367 = ((v_namespaceImportsOf dtb_u_u1361) dtb_u_u1365) in (let dtb_u_u1368 = (let dtb_u_u1403 = dtb_u_u1360 in (match dtb_u_u1403 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1404) -> (match dtb_u_u1404 with
+  | { Frontend_dAst.f_ModDecl_modDeclName = dtb_u_u1405; Frontend_dAst.f_ModDecl_modDeclHasExportList = dtb_u_u1406; Frontend_dAst.f_ModDecl_modDeclExportItems = dtb_u_u1407; Frontend_dAst.f_ModDecl_modDeclExports = dtb_u_u1408; Frontend_dAst.f_ModDecl_modDeclReexports = dtb_u_u1409; Frontend_dAst.f_ModDecl_modDeclOpacity = dtb_u_u1410; Frontend_dAst.f_ModDecl_modDeclRef = dtb_u_u1411 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1405; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u1405 }
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc2; B_dData_dTuple.f_Tuple2_t2_u1 = "" }
   | _ -> failwith "DT: impossible branch"
-)) in (let dtb_u_u1366 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1365) in (let dtb_u_u1367 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1365) in (let dtb_u_u1368 = (v_rootSetFor mc0) in (match ((Loader_dModules.v_validateImports dtb_u_u1366) dtb_u_u1364) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1369) -> (let dtb_u_u1371 = (Base_dDiag.C_Check_ErrC (dtb_u_u1369)) in dtb_u_u1371)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1373) -> (let dtb_u_u1381 = ((((((v_implicitPrelude_u_udirect nFs) (Frontend_dPackages_dPkg.v_contextRoots mc0)) (Frontend_dPackages_dPkg.v_contextPackageName mc0)) dtb_u_u1367) dtb_u_u1364) _u_ueffTok) in (match dtb_u_u1381 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1382) -> (let dtb_u_u1384 = (Base_dDiag.C_Check_ErrC (dtb_u_u1382)) in dtb_u_u1384)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1386) -> (let dtb_u_u1394 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1368) (Frontend_dPackages_dPkg.v_contextPackageName mc0)) (Loader_dModules.v_isAppSourcePath mc2)) mc1) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1364) dtb_u_u1386)) _u_ueffTok) in (let dtb_u_u1396 = (match dtb_u_u1394 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1398) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1398))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1399) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1399; B_dData_dTuple.f_Tuple2_t2_u1 = (((v_fixitiesVisibleFrom dtb_u_u1399) ((B_dData_dList.v_append dtb_u_u1364) dtb_u_u1386)) dtb_u_u1359) }))
+)) in (let dtb_u_u1369 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u1368) in (let dtb_u_u1370 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u1368) in (let dtb_u_u1371 = (v_rootSetFor mc0) in (match ((Loader_dModules.v_validateImports dtb_u_u1369) dtb_u_u1367) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1372) -> (let dtb_u_u1374 = (Base_dDiag.C_Check_ErrC (dtb_u_u1372)) in dtb_u_u1374)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1376) -> (let dtb_u_u1384 = ((((((v_implicitPrelude_u_udirect nFs) (Frontend_dPackages_dPkg.v_contextAllRoots mc0)) (Frontend_dPackages_dPkg.v_contextPackageName mc0)) dtb_u_u1370) dtb_u_u1367) _u_ueffTok) in (match dtb_u_u1384 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1385) -> (let dtb_u_u1387 = (Base_dDiag.C_Check_ErrC (dtb_u_u1385)) in dtb_u_u1387)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1389) -> (let dtb_u_u1397 = (((((((((v_loadAll_u_udirect nFs) v_loaderFuel) dtb_u_u1371) (Frontend_dPackages_dPkg.v_contextPackageName mc0)) (Loader_dModules.v_isAppSourcePath mc2)) mc1) B_dData_dList.C_List_Nil) ((B_dData_dList.v_append dtb_u_u1367) dtb_u_u1389)) _u_ueffTok) in (let dtb_u_u1399 = (match dtb_u_u1397 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1401) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1401))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1402) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u1402; B_dData_dTuple.f_Tuple2_t2_u1 = (((v_fixitiesVisibleFrom dtb_u_u1402) ((B_dData_dList.v_append dtb_u_u1367) dtb_u_u1389)) dtb_u_u1362) }))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1396))
+) in dtb_u_u1399))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -1157,41 +1157,41 @@ let v_fixitiesFromParsed_u_udirect = (fun (nFs : string) (mc0 : Frontend_dPackag
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1112 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_fixitiesForSourceIn = (fun (dtb_u_u1409 : string) (dtb_u_u1412 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1413 : Loader_dModules.t_Module B_dData_dList.t_List) (dtb_u_u1414 : string) (dtb_u_u1415 : string) -> (Obj.repr ((fun (dtb_u_u1420 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1423 = (((((v_parseFileWithPathMode_u_udirect dtb_u_u1409) Frontend_dParser_dSupport.C_ParseMode_PmTool) dtb_u_u1414) dtb_u_u1415) dtb_u_u1420) in (match dtb_u_u1423 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1424) -> (let dtb_u_u1426 = (Base_dDiag.C_Check_ErrC (dtb_u_u1424)) in dtb_u_u1426)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1428) -> ((Obj.magic (((((v_fixitiesFromParsed dtb_u_u1409) dtb_u_u1412) dtb_u_u1413) dtb_u_u1414) (B_dData_dTuple_dOps.v_firstOf dtb_u_u1428))) dtb_u_u1420)
+# 1120 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_fixitiesForSourceIn = (fun (dtb_u_u1412 : string) (dtb_u_u1415 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1416 : Loader_dModules.t_Module B_dData_dList.t_List) (dtb_u_u1417 : string) (dtb_u_u1418 : string) -> (Obj.repr ((fun (dtb_u_u1423 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1426 = (((((v_parseFileWithPathMode_u_udirect dtb_u_u1412) Frontend_dParser_dSupport.C_ParseMode_PmTool) dtb_u_u1417) dtb_u_u1418) dtb_u_u1423) in (match dtb_u_u1426 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1427) -> (let dtb_u_u1429 = (Base_dDiag.C_Check_ErrC (dtb_u_u1427)) in dtb_u_u1429)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1431) -> ((Obj.magic (((((v_fixitiesFromParsed dtb_u_u1412) dtb_u_u1415) dtb_u_u1416) dtb_u_u1417) (B_dData_dTuple_dOps.v_firstOf dtb_u_u1431))) dtb_u_u1423)
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 1112 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_fixitiesForSourceIn_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (modules0 : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u1423 = (((((v_parseFileWithPathMode_u_udirect nFs) Frontend_dParser_dSupport.C_ParseMode_PmTool) label) source) _u_ueffTok) in (match dtb_u_u1423 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1424) -> (let dtb_u_u1426 = (Base_dDiag.C_Check_ErrC (dtb_u_u1424)) in dtb_u_u1426)
-  | Base_dDiag.C_Check_OkC (dtb_u_u1428) -> ((Obj.magic (((((v_fixitiesFromParsed nFs) ctx) modules0) label) (B_dData_dTuple_dOps.v_firstOf dtb_u_u1428))) _u_ueffTok)
+# 1120 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_fixitiesForSourceIn_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (modules0 : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u1426 = (((((v_parseFileWithPathMode_u_udirect nFs) Frontend_dParser_dSupport.C_ParseMode_PmTool) label) source) _u_ueffTok) in (match dtb_u_u1426 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1427) -> (let dtb_u_u1429 = (Base_dDiag.C_Check_ErrC (dtb_u_u1427)) in dtb_u_u1429)
+  | Base_dDiag.C_Check_OkC (dtb_u_u1431) -> ((Obj.magic (((((v_fixitiesFromParsed nFs) ctx) modules0) label) (B_dData_dTuple_dOps.v_firstOf dtb_u_u1431))) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1153 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_fixitiesForSource = (fun (dtb_u_u1429 : string) (dtb_u_u1432 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1433 : string) (dtb_u_u1434 : string) -> (Obj.repr ((fun (dtb_u_u1439 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1442 = ((((((v_fixitiesForSourceIn_u_udirect dtb_u_u1429) dtb_u_u1432) B_dData_dList.C_List_Nil) dtb_u_u1433) dtb_u_u1434) dtb_u_u1439) in (let dtb_u_u1444 = (match dtb_u_u1442 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1446) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1446))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1447) -> (Base_dDiag.C_Check_OkC ((B_dData_dTuple_dOps.v_secondOf dtb_u_u1447)))
+# 1162 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_fixitiesForSource = (fun (dtb_u_u1432 : string) (dtb_u_u1435 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1436 : string) (dtb_u_u1437 : string) -> (Obj.repr ((fun (dtb_u_u1442 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1445 = ((((((v_fixitiesForSourceIn_u_udirect dtb_u_u1432) dtb_u_u1435) B_dData_dList.C_List_Nil) dtb_u_u1436) dtb_u_u1437) dtb_u_u1442) in (let dtb_u_u1447 = (match dtb_u_u1445 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1449) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1449))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1450) -> (Base_dDiag.C_Check_OkC ((B_dData_dTuple_dOps.v_secondOf dtb_u_u1450)))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1444))))))
+) in dtb_u_u1447))))))
 
-# 1153 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_fixitiesForSource_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u1442 = ((((((v_fixitiesForSourceIn_u_udirect nFs) ctx) B_dData_dList.C_List_Nil) label) source) _u_ueffTok) in (let dtb_u_u1444 = (match dtb_u_u1442 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u1446) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1446))
-  | Base_dDiag.C_Check_OkC (dtb_u_u1447) -> (Base_dDiag.C_Check_OkC ((B_dData_dTuple_dOps.v_secondOf dtb_u_u1447)))
+# 1162 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_fixitiesForSource_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u1445 = ((((((v_fixitiesForSourceIn_u_udirect nFs) ctx) B_dData_dList.C_List_Nil) label) source) _u_ueffTok) in (let dtb_u_u1447 = (match dtb_u_u1445 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u1449) -> (Base_dDiag.C_Check_ErrC (dtb_u_u1449))
+  | Base_dDiag.C_Check_OkC (dtb_u_u1450) -> (Base_dDiag.C_Check_OkC ((B_dData_dTuple_dOps.v_secondOf dtb_u_u1450)))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u1444)))
+) in dtb_u_u1447)))
 
-# 1347 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1356 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_importRemovalEdit = (fun (imp : Frontend_dAst.t_Import) -> { Base_dDiag.f_DiagEdit_editSpan = (Frontend_dAst.v_importSpan imp); Base_dDiag.f_DiagEdit_editNewText = "" })
 
-# 1270 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1279 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_unusedImportDiag = (fun (imp : Frontend_dAst.t_Import) -> ((Base_dDiag.v_withSuggestion { Base_dDiag.f_Suggestion_suggestionTitle = ("remove unused import " ^ (imp).Frontend_dAst.f_Import_importName); Base_dDiag.f_Suggestion_suggestionApplicability = Base_dDiag.C_Applicability_MachineApplicable; Base_dDiag.f_Suggestion_suggestionEdits = (B_dData_dList.C_List__x58__x58_ ((v_importRemovalEdit imp), B_dData_dList.C_List_Nil)) }) (((Base_dDiagnostics_dWarning.v_warnDiagAt (Frontend_dAst.v_importSpan imp)) (Base_dDiagnostics_dWarning.C_WarnErr_UnusedImport ((imp).Frontend_dAst.f_Import_importName))) (B_dData_dVec.C_Vec__x58__x58_ ((imp).Frontend_dAst.f_Import_importName, B_dData_dVec.C_Vec_Nil)))))
 
-# 1359 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1368 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_expandGlobalName = (fun (n : string) -> (let nd_uscrut1 = (Frontend_dReserved.v_classify n) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__622) -> (match dtb__622 with
   | Frontend_dReserved.C_Reserved_RsFieldSel (dtb__623, dtb__624) -> (B_dData_dList.C_List__x58__x58_ (dtb__623, B_dData_dList.C_List_Nil))
@@ -1203,31 +1203,31 @@ let v_expandGlobalName = (fun (n : string) -> (let nd_uscrut1 = (Frontend_dReser
   | _ -> (B_dData_dList.C_List__x58__x58_ (n, B_dData_dList.C_List_Nil))
 )))
 
-# 1370 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1379 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_exportTargetOf = (fun (e : Loader_dModules.t_ExportEntry) -> (e).Loader_dModules.f_ExportEntry_target)
 
-# 1374 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1383 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_anyTargetIn = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__629, dtb__630) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__629) mc0) then true else ((v_anyTargetIn mc0) dtb__630))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1259 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1268 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_unusedImportWarningsGo = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc3 : Frontend_dAst.t_Decl B_dData_dList.t_List) (mc4 : string B_dData_dList.t_List) (mc5 : Frontend_dAst.t_Import B_dData_dList.t_List) -> (match mc5 with
   | B_dData_dList.C_List__x58__x58_ (dtb__631, dtb__632) -> ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOf mc0) (Frontend_dAst.v_importName dtb__631))) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (let used = (if (if (if (if ((B_dData_dList.v_memName (Frontend_dAst.v_importName dtb__631)) mc4) then true else ((v_anyTargetIn mc1) ((B_dData_dList.v_map v_exportTargetOf) es))) then true else (((v_importProvidesUsedFixity mc2) mc0) dtb__631)) then true else (((v_importProvidesDeclaredFixity mc3) mc0) dtb__631)) then true else ((v_moduleDeclaresInstance mc0) dtb__631)) in ((Base_dCommon.v_bind ((((((v_unusedImportWarningsGo mc0) mc1) mc2) mc3) mc4) dtb__632)) (fun (more : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((if used then more else (B_dData_dList.C_List__x58__x58_ ((v_unusedImportDiag dtb__631), more))))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1384 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1393 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_declExtraNames = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DRecord (dtb__633, dtb__634, dtb__635, dtb__636, dtb__637, dtb__638, dtb__639) -> dtb__636
   | Frontend_dAst.C_Decl_DData (dtb__640, dtb__641, dtb__642, dtb__643, dtb__644, dtb__645, dtb__646, dtb__647, dtb__648, dtb__649) -> dtb__644
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 1389 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1398 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_exprRefStep = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr) -> (match mc1 with
   | Frontend_dAst.C_Expr_EInterp (dtb__650, dtb__651) -> mc0
   | Frontend_dAst.C_Expr_EDo (dtb__652, dtb__653) -> mc0
@@ -1247,7 +1247,7 @@ let v_exprRefStep = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAs
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1406 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1415 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_patRefStep = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Pat) -> (match mc1 with
   | Frontend_dAst.C_Pat_PRecord (dtb__694, dtb__695, dtb__696) -> (B_dData_dList.C_List__x58__x58_ (dtb__694, mc0))
   | Frontend_dAst.C_Pat_PStr (dtb__697, dtb__698) -> mc0
@@ -1259,51 +1259,63 @@ let v_patRefStep = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAst
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1381 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1390 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_declRefNames = (fun (d : Frontend_dAst.t_Decl) -> ((B_dData_dList.v_append ((((Frontend_dAstWalk.v_foldDecl v_exprRefStep) v_patRefStep) B_dData_dList.C_List_Nil) d)) (v_declExtraNames d)))
 
-# 1352 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1361 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_declGlobalNames = (fun (d : Frontend_dAst.t_Decl) -> ((B_dData_dList.v_concatMap v_expandGlobalName) (v_declRefNames d)))
 
-# 1216 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1225 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_unusedImportWarnings = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) (sourceDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (reexports : string B_dData_dList.t_List) -> ((Base_dObs.v_obsCheck "vuna.resolve.warn.names") (fun (_u : int) -> (let sourceRefs = ((B_dData_dList.v_concatMap v_declRefNames) sourceDecls) in (let interpRef = (if ((B_dData_dList.v_memName "interp") sourceRefs) then true else ((B_dData_dList.v_memName Base_dIntrinsics.v_interpMethodName) sourceRefs)) in (let names0 = ((B_dData_dList.v_concatMap v_declGlobalNames) decls) in (let names = (if interpRef then names0 else ((B_dData_dList.v_filter (fun (n : string) -> (n <> Base_dIntrinsics.v_interpMethodName))) names0)) in (let nameSet = (B_dContainer_dHashMap.v_ofNames names) in (let fixitySet = (B_dContainer_dHashMap.v_ofNames ((v_visibleFixityOps modules) imports)) in ((Base_dObs.v_obsCheck "vuna.resolve.warn.sources") (fun (_u : int) -> ((Base_dObs.v_obsCheck "vuna.resolve.warn.imports") (fun (_u : int) -> (let sourceNames = (B_dContainer_dHashMap.v_ofNames ((B_dData_dList.v_filter (fun (n : string) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) n) fixitySet))) sourceRefs)) in ((((((v_unusedImportWarningsGo modules) nameSet) sourceNames) decls) reexports) imports)))))))))))))))
 
-# 1202 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1211 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_resolveModuleGo = (fun (release : bool) (m : Loader_dModules.t_Module) (rest : Loader_dModules.t_Module B_dData_dList.t_List) (declsR : Frontend_dAst.t_Decl B_dData_dList.t_List Base_dDiag.t_Check) -> ((Base_dCommon.v_bind declsR) (fun (decls3 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let modules2 = (B_dData_dList.C_List__x58__x58_ ({ Loader_dModules.f_Module_moduleNameOf = (Loader_dModules.v_moduleNameOf m); Loader_dModules.f_Module_modulePackageOf = (Loader_dModules.v_modulePackageOf m); Loader_dModules.f_Module_moduleImportsOf = (m).Loader_dModules.f_Module_moduleImportsOf; Loader_dModules.f_Module_moduleImplicitImportsOf = (m).Loader_dModules.f_Module_moduleImplicitImportsOf; Loader_dModules.f_Module_moduleDeclsOf = decls3; Loader_dModules.f_Module_moduleExportsOf = (m).Loader_dModules.f_Module_moduleExportsOf; Loader_dModules.f_Module_moduleFixitiesOf = (Loader_dModules.v_moduleFixitiesOf m); Loader_dModules.f_Module_moduleReexportsOf = (Loader_dModules.v_moduleReexportsOf m); Loader_dModules.f_Module_moduleOpaqueOf = (Loader_dModules.v_moduleOpaqueOf m); Loader_dModules.f_Module_moduleExportIndexOf = (m).Loader_dModules.f_Module_moduleExportIndexOf; Loader_dModules.f_Module_moduleFixFactsOf = (m).Loader_dModules.f_Module_moduleFixFactsOf; Loader_dModules.f_Module_moduleHasInstances = (m).Loader_dModules.f_Module_moduleHasInstances }, rest)) in (let ns = ((Base_dObs.v_obsPure "vuna.resolve.ns") (fun (_u : int) -> ((((Loader_dResolve.v_namespacesOfWith release) modules2) decls3) (Loader_dModules.v_moduleAllImportsOf m)))) in ((Base_dCommon.v_bind ((Base_dObs.v_obsCheck "vuna.resolve.module") (fun (_u : int) -> ((((((Loader_dResolve.v_resolveProgram modules2) (Loader_dModules.v_moduleNameOf m)) (Loader_dModules.v_moduleNameOf m)) ns) (Loader_dModules.v_moduleAllImportsOf m)) decls3)))) (fun (d1 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dObs.v_obsCheck "vuna.resolve.warn") (fun (_u : int) -> (((((v_unusedImportWarnings modules2) (m).Loader_dModules.f_Module_moduleImportsOf) d1) decls3) (Loader_dModules.v_moduleReexportsOf m))))) (fun (warns : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Loader_dModules.f_Module_moduleNameOf = (Loader_dModules.v_moduleNameOf m); Loader_dModules.f_Module_modulePackageOf = (Loader_dModules.v_modulePackageOf m); Loader_dModules.f_Module_moduleImportsOf = (m).Loader_dModules.f_Module_moduleImportsOf; Loader_dModules.f_Module_moduleImplicitImportsOf = (m).Loader_dModules.f_Module_moduleImplicitImportsOf; Loader_dModules.f_Module_moduleDeclsOf = d1; Loader_dModules.f_Module_moduleExportsOf = (m).Loader_dModules.f_Module_moduleExportsOf; Loader_dModules.f_Module_moduleFixitiesOf = (Loader_dModules.v_moduleFixitiesOf m); Loader_dModules.f_Module_moduleReexportsOf = (Loader_dModules.v_moduleReexportsOf m); Loader_dModules.f_Module_moduleOpaqueOf = (Loader_dModules.v_moduleOpaqueOf m); Loader_dModules.f_Module_moduleExportIndexOf = (m).Loader_dModules.f_Module_moduleExportIndexOf; Loader_dModules.f_Module_moduleFixFactsOf = (m).Loader_dModules.f_Module_moduleFixFactsOf; Loader_dModules.f_Module_moduleHasInstances = (m).Loader_dModules.f_Module_moduleHasInstances }; B_dData_dTuple.f_Tuple2_t2_u1 = warns })))))))))))
 
-# 1188 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1197 "Vuna/Compiler/Loader/Flatten.vuna"
 let rec v_resolveModulesKeep = (fun (mc0 : bool) (mc1 : string B_dData_dList.t_List) (mc2 : Loader_dModules.t_Module B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__710, dtb__711) -> (if ((B_dData_dList.v_memName (Loader_dModules.v_moduleNameOf dtb__710)) mc1) then ((Base_dCommon.v_bind (((v_resolveModulesKeep mc0) mc1) dtb__711)) (fun (p2 : (Loader_dModules.t_Module B_dData_dList.t_List, Base_dDiag.t_Diagnostic B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (dtb__710, (B_dData_dTuple_dOps.v_firstOf p2))); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf p2) })))) else ((Base_dCommon.v_bind ((Base_dObs.v_obsCheck "vuna.resolve.reorder") (fun (_u : int) -> ((Loader_dFixity.v_reorderProgram ((Loader_dFixity.v_tableOf (dtb__710).Loader_dModules.f_Module_moduleFixFactsOf) ((v_moduleFixitiesVisible (B_dData_dList.C_List__x58__x58_ (dtb__710, dtb__711))) dtb__710))) (Loader_dModules.v_moduleDeclsOf dtb__710))))) (fun (decls2 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((v_resolveModuleGo mc0) dtb__710) dtb__711) ((Base_dObs.v_obsCheck "vuna.resolve.expand") (fun (_u : int) -> ((Loader_dExpand.v_expandDecls (Loader_dModules.v_moduleNameOf dtb__710)) decls2))))) (fun (p : (Loader_dModules.t_Module, Base_dDiag.t_Diagnostic B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((Base_dCommon.v_bind (((v_resolveModulesKeep mc0) mc1) dtb__711)) (fun (p2 : (Loader_dModules.t_Module B_dData_dList.t_List, Base_dDiag.t_Diagnostic B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ ((B_dData_dTuple_dOps.v_firstOf p), (B_dData_dTuple_dOps.v_firstOf p2))); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf p)) (B_dData_dTuple_dOps.v_secondOf p2)) })))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1177 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1186 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_resolveProjectKeeping = (fun (mc0 : bool) (mc1 : string B_dData_dList.t_List) (mc2 : Loader_dModules.t_Project) -> (match mc2 with
   | { Loader_dModules.f_Project_projectEntryDecls = dtb__712; Loader_dModules.f_Project_projectEntryImports = dtb__713; Loader_dModules.f_Project_projectImplicitImports = dtb__714; Loader_dModules.f_Project_projectModules = dtb__715; Loader_dModules.f_Project_projectEntryPkg = dtb__716; Loader_dModules.f_Project_projectEntryFixities = dtb__717; Loader_dModules.f_Project_projectEntryName = dtb__718; Loader_dModules.f_Project_projectEntryModule = dtb__719; Loader_dModules.f_Project_projectEntryFacts = dtb__720 } -> (let projectFixities = ((v_dedupeFixitiesOf dtb__715) dtb__717) in (let entryVisible = (((v_fixitiesVisibleFrom dtb__715) ((B_dData_dList.v_append dtb__713) dtb__714)) dtb__717) in ((Base_dCommon.v_bind (Loader_dFixity.v_checkUniqueFixities projectFixities)) (fun (_u : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dObs.v_obsCheck "vuna.resolve.reorder") (fun (_u : int) -> ((Loader_dFixity.v_reorderProgram ((Loader_dFixity.v_tableOf dtb__720) entryVisible)) dtb__712)))) (fun (decls2 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dObs.v_obsCheck "vuna.resolve.expand") (fun (_u : int) -> ((Loader_dExpand.v_expandDecls dtb__718) decls2)))) (fun (decls3 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dObs.v_obsCheck "vuna.resolve.entry") (fun (_u : int) -> ((((((Loader_dResolve.v_resolveEntry mc0) dtb__715) dtb__716) dtb__719) ((B_dData_dList.v_append dtb__713) dtb__714)) decls3)))) (fun (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dObs.v_obsCheck "vuna.resolve.warn") (fun (_u : int) -> (((((v_unusedImportWarnings dtb__715) dtb__713) entryDecls) decls3) B_dData_dList.C_List_Nil)))) (fun (entryWarns : Base_dDiag.t_Diagnostic B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((v_resolveModulesKeep mc0) mc1) dtb__715)) (fun (p2 : (Loader_dModules.t_Module B_dData_dList.t_List, Base_dDiag.t_Diagnostic B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((B_dData_dList.v_append entryWarns) (B_dData_dTuple_dOps.v_secondOf p2)); B_dData_dTuple.f_Tuple3_t3_u1 = entryDecls; B_dData_dTuple.f_Tuple3_t3_u2 = (B_dData_dTuple_dOps.v_firstOf p2) }))))))))))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1165 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1174 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_resolveProject = (fun (project : Loader_dModules.t_Project) -> (((v_resolveProjectKeeping false) B_dData_dList.C_List_Nil) project))
 
-# 1169 "Vuna/Compiler/Loader/Flatten.vuna"
+# 1178 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_resolveProjectWith = (fun (release : bool) (project : Loader_dModules.t_Project) -> (((v_resolveProjectKeeping release) B_dData_dList.C_List_Nil) project))
 
-# 729 "Vuna/Compiler/Loader/Flatten.vuna"
+# 731 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_rootsLib = (fun (p : t_RootSet) -> (match p with
-  | { f_RootSet_rootsLib = dtb__721; f_RootSet_rootsEntry = dtb__722; f_RootSet_rsEntryModule = dtb__723 } -> dtb__721
+  | { f_RootSet_rootsLib = dtb__721; f_RootSet_rootsDep = dtb__722; f_RootSet_rootsEntry = dtb__723; f_RootSet_rsEntryModule = dtb__724; f_RootSet_rsPackageName = dtb__725 } -> dtb__721
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 730 "Vuna/Compiler/Loader/Flatten.vuna"
-let v_rootsEntry = (fun (p : t_RootSet) -> (match p with
-  | { f_RootSet_rootsLib = dtb__724; f_RootSet_rootsEntry = dtb__725; f_RootSet_rsEntryModule = dtb__726 } -> dtb__725
+# 732 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_rootsDep = (fun (p : t_RootSet) -> (match p with
+  | { f_RootSet_rootsLib = dtb__726; f_RootSet_rootsDep = dtb__727; f_RootSet_rootsEntry = dtb__728; f_RootSet_rsEntryModule = dtb__729; f_RootSet_rsPackageName = dtb__730 } -> dtb__727
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 733 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_rootsEntry = (fun (p : t_RootSet) -> (match p with
+  | { f_RootSet_rootsLib = dtb__731; f_RootSet_rootsDep = dtb__732; f_RootSet_rootsEntry = dtb__733; f_RootSet_rsEntryModule = dtb__734; f_RootSet_rsPackageName = dtb__735 } -> dtb__733
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 736 "Vuna/Compiler/Loader/Flatten.vuna"
 let v_rsEntryModule = (fun (p : t_RootSet) -> (match p with
-  | { f_RootSet_rootsLib = dtb__727; f_RootSet_rootsEntry = dtb__728; f_RootSet_rsEntryModule = dtb__729 } -> dtb__729
+  | { f_RootSet_rootsLib = dtb__736; f_RootSet_rootsDep = dtb__737; f_RootSet_rootsEntry = dtb__738; f_RootSet_rsEntryModule = dtb__739; f_RootSet_rsPackageName = dtb__740 } -> dtb__739
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 738 "Vuna/Compiler/Loader/Flatten.vuna"
+let v_rsPackageName = (fun (p : t_RootSet) -> (match p with
+  | { f_RootSet_rootsLib = dtb__741; f_RootSet_rootsDep = dtb__742; f_RootSet_rootsEntry = dtb__743; f_RootSet_rsEntryModule = dtb__744; f_RootSet_rsPackageName = dtb__745 } -> dtb__745
   | _ -> failwith "DT: impossible branch"
 ))

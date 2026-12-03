@@ -18,14 +18,14 @@ let v_modulePathOf = (fun (name : string) -> ((B_dData_dString.v_join "/") (Base
 let v_moduleStatePathOf = (fun (dir : string) (m : Loader_dClosure.t_ClosureMod) -> (String.concat "" [dir; "/"; (v_modulePathOf (m).Loader_dClosure.f_ClosureMod_cmName); ".state"]))
 
 # 63 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let v_moduleStateBaseDirEff = (fun (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (m : Loader_dClosure.t_ClosureMod) -> (match ((Loader_dModules.v_rootOfName (m).Loader_dClosure.f_ClosureMod_cmPkg) (Frontend_dPackages_dPkg.v_contextRoots ctx)) with
+let v_moduleStateBaseDirEff = (fun (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (m : Loader_dClosure.t_ClosureMod) -> (match ((Loader_dModules.v_rootOfName (m).Loader_dClosure.f_ClosureMod_cmPkg) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__0) -> ((Frontend_dPackages_dState.v_pkgStateDirEff nEnv) (Frontend_dPackages_dPkg.v_rootPkgDir dtb__0))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Frontend_dPackages_dState.v_pkgStateDirEff nEnv) (Frontend_dPackages_dPkg.v_contextDir ctx))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 63 "Vuna/Compiler/Driver/Compile/IfaceStore.vuna"
-let v_moduleStateBaseDirEff_u_udirect = (fun (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (m : Loader_dClosure.t_ClosureMod) _u_ueffTok -> (match ((Loader_dModules.v_rootOfName (m).Loader_dClosure.f_ClosureMod_cmPkg) (Frontend_dPackages_dPkg.v_contextRoots ctx)) with
+let v_moduleStateBaseDirEff_u_udirect = (fun (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (m : Loader_dClosure.t_ClosureMod) _u_ueffTok -> (match ((Loader_dModules.v_rootOfName (m).Loader_dClosure.f_ClosureMod_cmPkg) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u11) -> ((Obj.magic ((Frontend_dPackages_dState.v_pkgStateDirEff nEnv) (Frontend_dPackages_dPkg.v_rootPkgDir dtb_u_u11))) _u_ueffTok)
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Obj.magic ((Frontend_dPackages_dState.v_pkgStateDirEff nEnv) (Frontend_dPackages_dPkg.v_contextDir ctx))) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
