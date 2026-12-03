@@ -68,6 +68,7 @@ let
     "toolchain"
     "fmt"
     "lint"
+    "lsp"
     "dev"
     "plugin-web"
     "target-native"
@@ -327,6 +328,16 @@ let
     propagateStore = true;
   };
 
+  vuna-lsp = mkPlugin {
+    name = "vuna-lsp-${version}";
+    pkg = "vuna-lsp";
+    dir = "lsp";
+    deps = pkgDeps.lsp;
+    description = "vuna LSP plugin";
+    propagateStore = true;
+    extraStores = [ vuna-fmt vuna-lint ];
+  };
+
   vuna-target-native = mkPlugin {
     name = "vuna-target-native-${version}";
     pkg = "vuna-target-native";
@@ -390,6 +401,7 @@ let
         cp ${vuna-toolchain}/bin/vuna-toolchain "$out/bin/vuna-toolchain"
         cp ${vuna-fmt}/bin/vuna-fmt "$out/bin/vuna-fmt"
         cp ${vuna-lint}/bin/vuna-lint "$out/bin/vuna-lint"
+        cp ${vuna-lsp}/bin/vuna-lsp "$out/bin/vuna-lsp"
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
@@ -410,6 +422,8 @@ let
     vuna-toolchain
     vuna-fmt
     vuna-lint
+    vuna-lsp
+    vuna-lsp
     vuna-ocaml-compiler-with-native
     vuna-target-wasm
   ];
@@ -779,6 +793,7 @@ let
       vuna-toolchain
       vuna-fmt
       vuna-lint
+      vuna-lsp
       vuna-dev
       vuna-web-cli
       vuna-plugin-web
@@ -799,6 +814,7 @@ in
     vuna-toolchain
     vuna-fmt
     vuna-lint
+    vuna-lsp
     vuna-dev
     vuna-target-native
     vuna-target-wasm

@@ -39,7 +39,7 @@ module Vuna.Lsp where
 import Vuna.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Spec
+import Vuna.Cli.Lsp.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Index
 import Vuna.Json
@@ -936,7 +936,7 @@ runLsp _ =
 -- 例如 vscode-languageclient 在 transport=stdio 时），由 Vuna.Cli 插入分发。
 export runLspTool : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => List String -> Eff r Int
 runLspTool args =
-  case parseCmdArgs ["lsp"] args of
+  case parseTableArgs "vuna" commands ["lsp"] args of
     ErrC e => lspToolError (diagText e)
     OkC parsed =>
       case parsed.positionals of

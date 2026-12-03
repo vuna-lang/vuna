@@ -1,0 +1,17 @@
+-- | `vuna-lsp` 的命令表（插件 `vuna-lsp` 的 describe 面）。
+module Vuna.Cli.Lsp.Spec where
+
+import Vuna.Plugin.Command
+
+-- | 本插件的命令与 flag。
+export commands : List Cmd
+commands =
+  [
+    topCmd
+      ["lsp"]
+      GService
+      "启动 LSP server（JSON-RPC over stdio）"
+      "vuna lsp [--stdio]"
+      [boolFlag "stdio" "空操作（LSP 客户端惯例会传入）"]
+      []
+  ]

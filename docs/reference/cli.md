@@ -41,9 +41,10 @@
 
 | 插件 | 域 | 提供 |
 | --- | --- | --- |
-| `vuna-toolchain` | `toolchain` | run / test / doc / search / map / api / goal / errors / deps / store / repl / lsp |
+| `vuna-toolchain` | `toolchain` | run / test / doc / search / map / api / goal / errors / deps / store / repl |
 | `vuna-fmt` | `fmt` | fmt |
 | `vuna-lint` | `lint` | lint |
+| `vuna-lsp` | `lsp` | lsp |
 | `vuna-compiler` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
 | `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（suite / obs / errors gen / ir dump）；独立包 `packages/dev`，默认随产品安装 |
 | `vuna-target-native` | `target-native` | `--target native` 的后端：读 IR 编码、写 x86-64 汇编文件集 |

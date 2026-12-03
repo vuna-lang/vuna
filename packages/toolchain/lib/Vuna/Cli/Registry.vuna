@@ -20,7 +20,6 @@ import Vuna.Clean
 import Vuna.Doc
 import Vuna.Explain
 import Vuna.Fetch
-import Vuna.Lsp
 import Vuna.Run
 import Vuna.Search
 import Base.Effect.Types as EffTypes
@@ -55,8 +54,7 @@ handlers =
     Handler ["goal"] (\rest => goalArgs rest),
     Handler ["errors"] (\rest => errorsArgs rest),
     Handler ["deps"] (\rest => depsArgs rest),
-    Handler ["repl"] (\rest => replArgs rest),
-    Handler ["lsp"] (\rest => Vuna.Lsp.runLspTool rest)
+    Handler ["repl"] (\rest => replArgs rest)
   ]
 
 -- | 插件入口：读 argv，处理 describe / help，其余交给接线表。
