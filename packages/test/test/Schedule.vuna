@@ -25,7 +25,7 @@ main =
         pure ""
 
 -- | 内部：十个 job，权重覆盖不同桶。
-jobs : List Job
+jobs : List (Job Case)
 jobs =
   [
     Job (Case "j0" defaultMeta Ready (pure MkUnit)) 5,
@@ -45,18 +45,18 @@ expected : List String
 expected = ["j0", "j1", "j2", "j3", "j4", "j5", "j6", "j7", "j8", "j9"]
 
 -- | 内部：桶执行器：返回全局下标 + case id（模拟每桶独立跑完）。
-runBucketOf : List Job -> Int -> List Job -> Eff [] (List (Int, String))
+runBucketOf : List (Job Case) -> Int -> List (Job Case) -> Eff [] (List (Int, String))
 runBucketOf all _ bucket = pure (map (\j => (indexOf all (jobIdOf j), jobIdOf j)) bucket)
 
 -- | 内部：job 的 case id。
-jobIdOf : Job -> String
-jobIdOf j = j.jobCase.caseId
+jobIdOf : Job Case -> String
+jobIdOf j = j.jobValue.caseId
 
 -- | 内部：全局下标。
-indexOf : List Job -> String -> Int
+indexOf : List (Job Case) -> String -> Int
 indexOf all id = indexOfGo all id 0
 
 -- | 内部：下标扫描。
-indexOfGo : List Job -> String -> Int -> Int
+indexOfGo : List (Job Case) -> String -> Int -> Int
 indexOfGo [] id i = 0
 indexOfGo (j :: rest) id i = if jobIdOf j == id then i else indexOfGo rest id (i + 1)

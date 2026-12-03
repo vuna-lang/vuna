@@ -1,21 +1,106 @@
--- | `Test.Source` / `Test.Driver` 的最小组合回归：来源 → 项目 → 选择。
+-- | `Test.Driver` 的组合回归：来源 → 选择 → 分片 → 汇总，unit 与 suite 共用同一接缝。
+--
+-- 这里锁的是「Driver 才是选择 / 分片 / 报告 / 退出码的唯一实现」：`--matrix layer:`
+-- 与 `--backend`、按耗时 LPT 分片、允许失败的显示口径、`--strict-skips` 退出码。
+import Base
+import Test.Bundle
+import Test.Case as Case
+import Test.Driver as Driver
+import Test.Engine as Engine
+import Test.Report as Report
+import Test.Source as Source
 import Base.Data.List
 import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core
-import Test.Case as Case
-import Test.Driver as Driver
-import Test.Source as Source
+import Base.Effect.Console
+import Base.Effect.Exit
 
-main : String
+main : Eff [ConsoleOp, ExitOp] String
 main =
+  case filter (\p => not (secondOf p)) results of
+    [] => pure ""
+    bad =>
+      do
+        _ <- consolePrint ("driver smoke failed: " ++ join "; " (map firstOf bad) ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+-- | 内部：一个带矩阵分类与默认权重的空体 case。
+caseOf : String -> String -> Int -> Case.Case
+caseOf id matrix cost =
   let
-    c = Case.Case "pkg/unit/a" Case.defaultMeta Case.Ready (pure MkUnit)
-    src = Source.Source "pkg" "/tmp" [c]
-    driver = Driver.addSource src Driver.emptyDriver
-    project = Driver.projectOf driver
-    selected = Driver.selectedOf driver
-  in if length project.projectCases == 1 && length selected.projectCases == 1 then
-    ""
-  else
-    "driver lost case"
+    meta = { Case.defaultMeta | metaMatrix = matrix, metaCostHint = cost }
+  in Case.Case id meta Case.Ready (pure MkUnit)
+
+-- | 内部：来源（三个分类不同的 case）。
+src : Source.Source
+src =
+  Source.Source
+    "pkg"
+    "/tmp"
+    (caseOf "pkg/a" "tool" 10 :: caseOf "pkg/b" "effect-wasm" 1 :: caseOf "pkg/c" "pure" 1 :: [])
+
+-- | 内部：空驱动器。
+base : Driver.Driver
+base = Driver.addSource src Driver.emptyDriver
+
+-- | 内部：换引擎选项。
+withEngineOpts : Engine.EngineOpts -> Driver.Driver -> Driver.Driver
+withEngineOpts e d = Driver.withOpts { Driver.defaultDriverOpts | driverEngine = e } d
+
+-- | 内部：换分片（选项级，再套到驱动器）。
+withShardOpts : Maybe (Int, Int) -> Driver.Driver -> Driver.Driver
+withShardOpts shard d = Driver.withOpts (Driver.withShard shard Driver.defaultDriverOpts) d
+
+-- | 内部：换允许失败清单（选项级，再套到驱动器）。
+withAllowFailOpts : List String -> Driver.Driver -> Driver.Driver
+withAllowFailOpts ids d = Driver.withOpts (Driver.withAllowFail ids Driver.defaultDriverOpts) d
+
+-- | 内部：选中的 id。
+idsOf : Driver.Driver -> List String
+idsOf d = Driver.selectedIds d
+
+results : List (String, Bool)
+-- skip 在默认口径不算失败，`--strict-skips` 才算。
+-- 命中允许失败清单的失败结果在报告里显示为 skip，但退出码仍按失败算。
+results =
+  [
+    ("source-count", natToInt (length (Driver.projectOf base).projectCases) == 3),
+    ("matrix-layer",
+      idsOf (withEngineOpts { Engine.defaultOpts | optsMatrices = ["layer:effect"] } base)
+        == ["pkg/b"]),
+    ("backend-wasm",
+      idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["wasm"] } base) == ["pkg/b"]),
+    ("backend-ocaml-all",
+      natToInt
+        (length (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["ocaml"] } base)))
+        == 3),
+    ("shard-union", (
+        let
+          -- `layer:effect` 只命中 effect-wasm。
+          -- wasm 后端只在 pure-cross / effect-common / effect-wasm 上跑。
+          -- 按耗时 LPT 分两片：union 覆盖全集、每片非空。
+          left = idsOf (withShardOpts (Just (0, 2)) base)
+          right = idsOf (withShardOpts (Just (1, 2)) base)
+        in natToInt (length left) > 0 && natToInt (length right) > 0 && natToInt (length left) + natToInt (length right) == 3
+      )),
+    ("shard-stable",
+      idsOf (withShardOpts (Just (0, 2)) base) == idsOf (withShardOpts (Just (0, 2)) base)),
+    ("list-one-per-line", Driver.renderList base == "pkg/a\npkg/b\npkg/c"),
+    ("strict-skips-exit",
+      Engine.exitCode Engine.defaultOpts [Report.CaseResult "pkg/a" Report.Skipped emptyBundle 0]
+        == 0
+        && Engine.exitCode
+          { Engine.defaultOpts | optsStrictSkips = True }
+          [Report.CaseResult "pkg/a" Report.Skipped emptyBundle 0] == 1),
+    ("allow-fail-shows-skip",
+      Report.isFailure (Report.statusOf (Report.CaseResult "pkg/a" Report.Failed emptyBundle 0))
+        && Driver.render
+          (withAllowFailOpts ["pkg/a"] base)
+          [Report.CaseResult "pkg/a" Report.Failed emptyBundle 0]
+        == "skip pkg/a (0ms)\n1 case(s), 0 failed, 1 skipped"
+        && Driver.exitCode
+          (withAllowFailOpts ["pkg/a"] base)
+          [Report.CaseResult "pkg/a" Report.Failed emptyBundle 0] == 1)
+  ]
