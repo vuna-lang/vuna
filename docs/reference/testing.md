@@ -344,7 +344,7 @@ end:
 | 指令 | 语义 |
 | --- | --- |
 | `run:` | 新起一步：`sh -c <cmd>`，cwd = suite 的 test 根（当前 `test/`），注入 `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT`（仓库根）/ `VUNA_TEST_ROOT`（suite 的 test 根）/ `TMPDIR` / `VUNA_PKG_STATE` / `XDG_STATE_HOME` / `XDG_CACHE_HOME` |
-| `cli:` | 进程内执行产品命令：`check` / `compile` / `build` / `pack` / `fmt` / `lint` / `doc` / `map` / `api` / `goal` / `search` / `errors`；捕获 Console 与退出码，不 spawn `vuna`。行首可写 `KEY=VALUE` 覆盖环境（`TMPDIR` / `VUNA_BASE` / `VUNA_PKG_STATE` 已按 case 注入）；词法只支持空白分隔与成对引号，不支持管道 / 重定向 / glob / 命令替换 |
+| `cli:` | 进程内执行产品命令：`check` / `compile` / `build` / `pack` / `fmt` / `lint` / `doc` / `search`；捕获 Console 与退出码，不 spawn `vuna`。行首可写 `KEY=VALUE` 覆盖环境（`TMPDIR` / `VUNA_BASE` / `VUNA_PKG_STATE` 已按 case 注入）；词法只支持空白分隔与成对引号，不支持管道 / 重定向 / glob / 命令替换 |
 | `read:` | 读文件内容作为该步输出（不执行命令）；文件缺失即失败 |
 | `exit:` | `0` / `nonzero` / 具体值；缺省断言 0 |
 | `out-contains:` | 合并输出必须包含该片段（可多条） |
@@ -575,9 +575,10 @@ steps 里，用于「摘要路径 vs 全量路径逐字节一致」的对拍。
 **进程内没有 `timeout(1)`**：`elab_perf` 一族（15s 回归守卫）改用挂钟自测
 （`effTimeUs`），超 `caseTimeout` 即失败。
 
-**进程绑定岛**：`cli:` 覆盖 check / compile / build / pack / fmt / lint / doc / map / api /
-goal / search / errors 的进程内执行（Console 与退出码都捕获，`--json` / SARIF 文档形状也在
-里面）。steps 里仍 spawn 子进程的只限于**构造上不可进程内**的场景——PTY / stdio
+**进程绑定岛**：`cli:` 覆盖 check / compile / build / pack / fmt / lint / doc / search
+（Console 与退出码都捕获，`--json` / SARIF 文档形状也在里面）。`map` / `api` / `goal` /
+`errors` 是 `vuna-dev` 维护命令，需要时走 `run: "$VUNA_DEV" ...`。steps 里仍 spawn 子进程的
+只限于**构造上不可进程内**的场景——PTY / stdio
 （`repl` / `lsp`）、执行产物（`build.sh` / `prog` / `vuna run` / `vuna test`）、另一个二进制
 （`seed` / 插件）、多进程 store 互斥（`fetch` / `add` / `pin` / `store` / `clean`）、
 `VUNA_LOG` 调试流与对象库字节布局。这些逐个登记在 `test/suite/process-bound.txt`（
