@@ -1,0 +1,243 @@
+-- | golden 夹具的 `Test.Case` body：单目标与跨后端。
+module Vuna.Dev.Test.Golden where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Pair
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Test.Host
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Diag
+import Vuna.Dev.Test.Action as Action
+import Vuna.Dev.Test.Build as Build
+import Vuna.Dev.Test.Env as VEnv
+
+-- | 单目标 golden：interp / check / compile / build / run。
+export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare =
+  do
+    start <- TEnv.hostClockNow
+    expectedText <- fmap Action.trimNewlines (Action.readText expected)
+    interpR <- if wantInterp then Action.interpSession env source else pure (skipCheck "interp off")
+    checkR <- if wantCheck then Action.checkSessionOnly env source else pure (OkC [])
+    let staging = "${env.envTmp}/stage-${Action.safeName caseId}"
+    compileR <-
+      if wantCompile then Action.compile source staging else pure (skipCheck2 "compile off")
+    let compileOk = checkPassed compileR
+    buildDir <- if wantCompile && compileOk then Build.buildCacheDir env staging else pure staging
+    built <-
+      if wantCompile && compileOk then
+        Build.withBuildLock env buildDir (
+            do
+              syncCode <- Build.syncBuildDir env staging buildDir
+              buildR <- Build.runBuild env "${caseId}-build" buildDir timeout
+              pure (syncCode, buildR)
+          )
+      else
+        pure (0, failedProc)
+    let
+      syncCode = firstOf built
+      buildR = secondOf built
+      runOk = wantRun && wantCompile && compileOk && buildR.procExit == 0
+    runR <-
+      if runOk then
+        Action.runMerged env "${caseId}-run" env.envCwd timeout ["${buildDir}/prog"]
+      else
+        pure failedProc
+    end <- TEnv.hostClockNow
+    let
+      runText = Action.trimNewlines (Action.combinedOut runR)
+      expectations =
+        goldenExpectations
+          timeout
+          start
+          end
+          expectedText
+          wantInterp
+          wantCheck
+          wantCompile
+          wantCompare
+          compileOk
+          syncCode
+          buildR
+          interpR
+          checkR
+          compileR
+          runOk
+          runText
+    if env.envBless && anyFailed expectations then
+      do
+        Action.writeText expected "${if runOk then runText else interpTextOf interpR}\n"
+        TEnv.emit "suite.status" "blessed"
+        TEnv.check (TExpect.okE "blessed")
+    else
+      checkAll expectations
+
+-- | 跨后端 golden：同一夹具在每个目标上 pack + 执行。
+export crossBody : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+crossBody env timeout caseId source expected targets =
+  do
+    start <- TEnv.hostClockNow
+    dir <- prepareCrossPackage env caseId source
+    expectations <- runTargets env timeout caseId dir expected targets
+    Action.removeTree dir
+    end <- TEnv.hostClockNow
+    checkAll
+      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "cross-target case exceeded the case timeout" :: expectations)
+
+-- | 内部：逐个目标 build + run。
+runTargets : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+runTargets _env _timeout _caseId _dir _expected [] = pure []
+runTargets env timeout caseId dir expected (backend :: rest) =
+  do
+    here <- runTarget env timeout caseId dir expected backend
+    more <- runTargets env timeout caseId dir expected rest
+    pure (append here more)
+
+-- | 内部：跑一个目标。
+runTarget : VEnv.Env -> Int -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+runTarget env timeout caseId dir expected backend =
+  let
+    out = "${dir}/${backend}"
+    buildTag = "${caseId}-build-${backend}"
+    prog =
+      if backend == "wasm" then
+        ["node", "${env.envRoot}/wasm-host/run.mjs", "${out}/main.wasm", "--dir", dir]
+      else
+        ["${out}/bin/p"]
+  in do
+    expectedPath <- expectedForBackend backend expected
+    expectedText <- fmap Action.trimNewlines (Action.readText expectedPath)
+    build <-
+      Action.runMerged
+        env
+        buildTag
+        dir
+        timeout
+        (VEnv.withStepsEnv env dir False [] [env.envVuna, "pack", "--target", backend, "--out", out, dir])
+    if build.procExit /= 0 then
+      pure [TExpect.expectTrue "build[${backend}]" False "exit ${strFromInt build.procExit}:\n${Action.combinedOut build}"]
+    else
+      do
+        run <- Action.runMerged env "${caseId}-run-${backend}" dir timeout (VEnv.withStepsEnv env dir False [] prog)
+        pure [TExpect.expectExit "run[${backend}]" 0 run.procExit, TExpect.expectEq "output[${backend}]" expectedText (Action.trimNewlines (Action.combinedOut run))]
+
+-- | 内部：组装单目标断言。
+goldenExpectations : Int -> Int -> Int -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> ProcResult -> Check String -> Check (List Diagnostic) -> Check (Int, List Diagnostic) -> Bool -> String -> List TExpect.Expectation
+goldenExpectations timeout start end expectedText wantInterp wantCheck wantCompile wantCompare compileOk syncCode buildR interpR checkR compileR runOk runText =
+  let
+    timeoutA =
+      TExpect.expectTrue
+        "case timeout"
+        (inBudget timeout start end)
+        "golden case exceeded the case timeout"
+    interpA =
+      if wantInterp then [TExpect.expectEq "interp" expectedText (interpTextOf interpR)] else []
+    checkA =
+      if wantCheck then
+        [
+          TExpect.expectTrue
+            "check exit"
+            (checkPassed checkR)
+            "check failed:\n${diagBriefOf checkR}"
+        ]
+      else
+        []
+    compileA =
+      if wantCompile then
+        [
+          TExpect.expectTrue
+            "compile exit"
+            (checkPassed compileR)
+            "compile failed:\n${diagBriefOf compileR}"
+        ]
+      else
+        []
+    syncA = if compileOk then [TExpect.expectExit "cache sync" 0 syncCode] else []
+    buildA = if compileOk then [TExpect.expectExit "build exit" 0 buildR.procExit] else []
+    runA = if runOk then [TExpect.expectEq "run" expectedText runText] else []
+    compareA =
+      if wantCompare && wantInterp && runOk then
+        [TExpect.expectEq "interp == run" (interpTextOf interpR) runText]
+      else
+        []
+  in append
+    [timeoutA]
+    (append interpA (append checkA (append compileA (append syncA (append buildA (append runA compareA))))))
+
+-- | 内部：跨后端 case 私有包目录。
+prepareCrossPackage : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+prepareCrossPackage env caseId source =
+  let
+    dir = "${env.envTmp}/x-${Action.safeName caseId}"
+  in do
+    Action.removeTree dir
+    Action.ensureDir "${dir}/app"
+    Action.writeText
+      "${dir}/vuna.toml"
+      "[package]\nname = \"p\"\n\n[dependencies]\nvuna-base = \"${env.envBase}\"\n"
+    text <- Action.readText source
+    Action.writeText "${dir}/app/Main.vuna" text
+    pure dir
+
+-- | 内部：per-backend 期望文件优先。
+expectedForBackend : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+expectedForBackend backend expected =
+  let
+    per = "${stripOutSuffix expected}.${backend}.out"
+  in do
+    exists <- Action.pathExists per
+    pure (if exists then per else expected)
+
+-- | 内部：去掉 `.out` 后缀。
+stripOutSuffix : String -> String
+stripOutSuffix path = if endsWith ".out" path then substring 0 (byteLength path - 4) path else path
+
+-- | 内部：interp 文本。
+interpTextOf : Check String -> String
+interpTextOf (OkC s) = Action.trimNewlines s
+interpTextOf (ErrC e) = diagText e
+
+-- | 内部：check 是否成功。
+checkPassed : Check a -> Bool
+checkPassed (OkC _) = True
+checkPassed (ErrC _) = False
+
+-- | 内部：失败时的诊断文本。
+diagBriefOf : Check a -> String
+diagBriefOf (OkC _) = ""
+diagBriefOf (ErrC e) = diagText e
+
+-- | 内部：未请求阶段的占位诊断。
+skipCheck : String -> Check String
+skipCheck why = ErrC (diagNoLoc SevError PhDriver CatTool "case-skip" why)
+
+-- | 内部：compile 阶段的占位诊断。
+skipCheck2 : String -> Check (Int, List Diagnostic)
+skipCheck2 why = ErrC (diagNoLoc SevError PhDriver CatTool "case-skip" why)
+
+-- | 内部：未运行的伪造进程结果。
+failedProc : ProcResult
+failedProc = ProcResult 1 "" "" False
+
+-- | 内部：任一断言失败。
+anyFailed : List TExpect.Expectation -> Bool
+anyFailed [] = False
+anyFailed (e :: rest) = if TExpect.passed e then anyFailed rest else True
+
+-- | 内部：批量记录断言。
+checkAll : List TExpect.Expectation -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+checkAll [] = pure MkUnit
+checkAll (e :: rest) =
+  do
+    TEnv.check e
+    checkAll rest
+
+-- | 内部：耗时是否在预算内（毫秒）。
+inBudget : Int -> Int -> Int -> Bool
+inBudget seconds start end = (end - start) / 1000 <= seconds * 1000

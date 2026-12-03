@@ -33,6 +33,7 @@ import Vuna.Test.InProc
 import Vuna.Dev.Test.Check as TCheck
 import Vuna.Dev.Test.Env
 import Vuna.Dev.Test.Error as TError
+import Vuna.Dev.Test.Golden as TGolden
 import Vuna.Dev.Test.Lint as TLint
 import Vuna.Dev.Test.Runtime as TRuntime
 import Vuna.Dev.Test.Seed as TSeed
@@ -3627,7 +3628,15 @@ nextBody env c =
       TError.errorBody env c.caseTimeout c.caseId source diagPath wantInterp wantCheck wantCompile
     CRuntime source expected exitCode =>
       TRuntime.runtimeBody env c.caseTimeout c.caseId source expected exitCode
-    CGolden _ _ _ _ _ _ _ => legacyBody env c
+    CGolden source expected wantInterp wantCheck wantCompile wantRun wantCompare =>
+      let
+        targets = selectedTargets env c
+      in if matrixLayer c.caseMatrix == "effect" then
+        TGolden.crossBody env c.caseTimeout c.caseId source expected targets
+      else
+        case targets of
+          ["ocaml"] => TGolden.goldenBody env c.caseTimeout c.caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare
+          others => TGolden.crossBody env c.caseTimeout c.caseId source expected others
     CSeed source expected => TSeed.seedBody env c.caseTimeout c.caseId source expected
     CSteps _ => legacyBody env c
     CBroken _ => legacyBody env c
