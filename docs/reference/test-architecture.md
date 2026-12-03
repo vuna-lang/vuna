@@ -24,11 +24,11 @@
 
 要点：
 
-- suite 只有一个执行器：`Vuna.Dev.Test.Corpus` 把 suite `Case` 包成 `Test.Case`，case 体仍
-  调用 `runCaseGo` 的 pipeline，`nextAction` 把逐条 `Assertion` 映射成 `Test.Expect`，报告与
-  计数交给 `Test.Engine` / `Test.Report`。
+- suite 只有一个执行器：discovery 在 `Vuna.Test.Suite` 为每个夹具构造 `Case`（元数据 +
+  `caseBodyOf env`），`Run.nextCaseOf` 物化成 `Test.Case`；steps 走 `caseSteps` 路径，
+  其余直接执行 body。报告与计数交给 `Test.Engine` / `Test.Report`。
 - 没有持久化的 verdict 缓存：golden / error / steps 每次都真正执行；内存里的
-  `CaseResult` / `Summary` 只服务本次报告。可复用的只有输入寻址的模块状态（对象库）。
+  `Test.Report.CaseResult` / `Summary` 只服务本次报告。可复用的只有输入寻址的模块状态（对象库）。
 
 ## 3. Case 模型
 
@@ -44,8 +44,8 @@
 `Meta` 默认 `Meta [] "fast" "pure" InProc Shared 0`：
 
 - `lane : InProc | Process`：当前只有 `runProjectMixed` 的 `matrix == "pure" && lane == InProc`
-  会进入并行组；`Process` 没有独立的硬超时 / 崩溃隔离执行器，case pipeline 的子进程行为由
-  `CaseKind` 决定，不看 lane。
+  会进入并行组；`Process` 没有独立的硬超时 / 崩溃隔离执行器。steps case 在 discovery 时标
+  `Process`，其余夹具的 body 自己决定是否起子进程。
 - `isolation : Shared | Private`：**当前只是元数据**，没有执行器读取；真正的隔离由 case pipeline
   的 `store-isolated` steps 或显式私有目录完成。
 - `tier` / `matrix` 是自由字符串；`area` 只以 `area:<名>` tag 存在。
@@ -56,21 +56,24 @@
 - `Test.Engine.shard` 只是**下标取模**；`Run.applyShard` 才是按耗时均衡分片。
 - `planJobs` 的 LPT 权重固定为 1，不接耗时表；耗时表只在 `Vuna.Test.Run` 的 LPT 里用。
 
-## 4. Frontend 与 CaseKind
+## 4. Frontend 与 case body
 
-仓库 suite 有九种 `CaseKind`（`Vuna.Test.Suite`）：
+discovery 在 `Vuna.Test.Suite` 直接为每种夹具构造 `Case`：稳定元数据（id / tags / tier /
+matrix / timeout / lane / inputs / cost hint / state）加一个 `caseBodyOf : Env -> Eff … Unit`
+闭包；运行时 `Run.nextCaseOf` 把它物化成 `Test.Case`。
 
-| kind | 形态 | 执行 |
-| --- | --- | --- |
-| `CGolden` | 正例：interp / check / compile / run | 进程内 check/compile；`build.sh` + 产物执行为子进程 |
-| `CError` | 负例：结构化诊断 | 进程内 check/compile；比较 `.diag.json` |
-| `CCheck` | `check-ok` / `check-error` | 进程内 check |
-| `CSessionCheck` | 单文件会话诊断 | 进程内会话优先；会话不可用即失败 |
-| `CLint` / `CFix` | lint 输出 / fix 后源码 | 进程内 lint / fix |
-| `CRuntime` | compile+build+run 的退出码 / stderr | 子进程 |
-| `CSeed` | seed 编译器冒烟 | 子进程（私有接口目录） |
-| `CSteps` | 声明式 steps | `run:` 步 `sh -c` 子进程；`cli:` 步进程内分派产品命令；`read:` 步读文件 |
-| `CBroken` | 发现失败 | 直接失败 |
+| 夹具 | body |
+| --- | --- |
+| golden（`.out` / `.interp.out` / `.run.out`） | `Dev.Test.Golden`：interp / check / compile / build / run；跨后端按 matrix 分派 |
+| error（`.diag.json`） | `Dev.Test.Error` + `Dev.Test.Diag`：结构化诊断、`--bless-diag` |
+| `check-ok` / `check-error` | `Dev.Test.Check`：进程内 check |
+| `check-session` | `Dev.Test.Check`：进程内会话优先；会话不可用即失败 |
+| lint / fix | `Dev.Test.Lint`：进程内 lint / fix |
+| runtime（`.run.err` / `.run.exit`） | `Dev.Test.Runtime`：compile+build+run |
+| seed | `Dev.Test.Seed`：seed 编译器冒烟 |
+| steps（`*.steps`） | `Run` 的 steps 执行器；`caseSteps` 非空时由 `caseBody` 选择 |
+
+发现失败不再是一个 case kind：`Case.caseState = Broken msg`，`Test.Engine` 直接产出失败结果。
 
 发现规则：
 
@@ -78,7 +81,7 @@
   timeout / exclude / include 决定 case 集合与元数据；`dir` 相对 suite 文件所在目录。
 - 文件型 fixture 一个 `*.vuna` 一个 case；目录型（`entry`）一个子目录一个 case。
 - 期望文件后缀决定阶段：`.out` / `.interp.out` / `.run.out` / `.run.err` / `.run.exit` /
-  `.diag.json` / `.expected`；矛盾组合或缺失一律 `CBroken`。详见
+  `.diag.json` / `.expected`；矛盾组合或缺失进入 `Broken`。详见
   [testing.md](testing.md) 的「阶段矩阵」。
 - `steps` 一个 `*.steps` 一个 case；`# areas:` / `# tier:` / `# matrix:` 覆盖 family 默认，
   `# requires:` / `# requires-env:` 决定 skip，文本任意位置出现 `store-isolated` 用私有
@@ -87,13 +90,14 @@
 
 ## 5. 断言与报告
 
-当前有**三套**断言结构，`nextAction` 把 pipeline 的 `Assertion` 映射成 `Test.Expect`：
+suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`，在 `Run.stepsBody`
+边界映射成 `Test.Expect`：
 
 | 结构 | 位置 | 用途 |
 | --- | --- | --- |
 | `Test.Expect` / `Test.Bundle` | `packages/test/lib` | typed / suite；soft 断言 + 结构化事件 |
 | `Vuna.Test.Expect`（`ExpectDiff`） | `packages/dev/lib` | 诊断投影：`severity|code|file|line|col` 多重集 |
-| `Vuna.Test.Run.Assertion` | `packages/dev/lib` | case pipeline 内部断言（exit / contains / eq / absent / timeout） |
+| `Vuna.Test.Run.Assertion` | `packages/dev/lib` | steps 执行器内部断言；只在本模块内使用 |
 
 - `Test.Env.check` 是 soft：追加断言并继续；`hardFail` / `skipCase` / `exitCase` 中止当前
   case。`Test.Engine` 在 case 跑完后统一判 `Passed/Failed/Skipped` 并应用超时预算。
@@ -107,9 +111,8 @@
   归一化为 `<ADDR>` / `<DUR>`。
 - 报告：统一走 `Test.Report`（pretty / JSONL / JUnit / list）；`Vuna.Test.Run` 在结果上
   再做耗时表 / `--timings` / `jitter` / 汇总，`blessed` / `allow` 等状态仍由 pipeline 产生。
-- 重复运行：结果聚合带 `resRuns` / `resMinMs` / `resMaxMs` / `resFlips`；`--repeat`
-  聚合后状态行显示 `(Nx min-maxms)`、`finishResults` 打印 `jitter:` 行；pipeline 同时把
-  同一信息写进 bundle 的 `jitter` 事件。
+- 重复运行：`Run.repeatBody` 在 body 层跑 N 次并写 `jitter` 事件；`finishResults` 打印
+  `jitter:` 行。逐轮状态翻转数暂记 0，`resRuns` / `resMinMs` / `resMaxMs` 仍可用。
 
 ## 6. 宿主、mock 与进程内 action
 
@@ -119,9 +122,9 @@
   `procOutDir/stdout|stderr` 再读回，退出码 124/137 记超时。
 - `runHostMock` 在 `MutRef HostMock` 上解释并记录调用；`runHostPure` 只允许固定时钟，
   其它宿主操作直接失败；`runHostClock` 只允许时钟。
-- `TestActionOp` / `runScoped`：在引擎 handler 之外运行一段已检查子计算；suite 适配层用
-  它把 `runCaseGo` 包成 `Test.Case`。`CompilerKit`（compiler 包内）在 typed case 里提供
-  `withPkg` / `evalExpr` / `checkSource` / `compileSource`。
+- `TestActionOp` / `runScoped`：在引擎 handler 之外运行一段已检查子计算；suite body 用它
+  调 check / interp / compile / lint / fix 等编译器动作。`CompilerKit`（compiler 包内）在
+  typed case 里提供 `withPkg` / `evalExpr` / `checkSource` / `compileSource`。
 
 ## 7. 调度、状态与构建桶
 

@@ -1,4 +1,4 @@
--- corpus 元数据映射：id / tag / tier / matrix / timeout / lane / 发现失败与 --list 渲染。
+-- corpus 元数据：id / tag / tier / matrix / timeout / lane / 发现失败与 --list 渲染。
 import Base
 import Vuna.Dev.Test.Corpus
 import Vuna.Test.Suite as Suite
@@ -22,44 +22,33 @@ main =
 
 -- | 内部：发现失败的 case。
 brokenCase : Suite.Case
-brokenCase = Suite.Case "o/f/broken" ["area:x"] (Suite.CBroken "missing") 5 "fast" "pure"
+brokenCase = Suite.brokenCase "o/f/broken" ["area:x"] 5 "fast" "pure" "missing"
 
 -- | 内部：steps case（走 Process lane）。
 stepsCase : Suite.Case
-stepsCase = Suite.Case "o/f/steps" ["area:y"] (Suite.CSteps "x.steps") 0 "e2e" "tool"
+stepsCase = Suite.mkStepsCase "o/f/steps" ["area:y"] 0 "e2e" "tool" "x.steps"
 
 -- | 内部：golden case（走 InProc lane）。
 goldenCase : Suite.Case
 goldenCase =
-  Suite.Case "o/f/g" [] (Suite.CGolden "a.vuna" "a.out" True True True False False) 30 "fast" "pure"
+  Suite.mkCase "o/f/g" [] 30 "fast" "pure" TCase.InProc ["a.vuna", "a.out"] 300 (\_ => pure MkUnit)
 
 -- | 内部：断言表。
 checks : List (Pair String Bool)
 checks =
   [
-    Pair "id" (mappedBroken.caseId == "o/f/broken"),
-    Pair "tags" ((mappedBroken.caseMeta).metaTags == ["area:x"]),
-    Pair "tier" ((mappedBroken.caseMeta).metaTier == "fast"),
-    Pair "matrix" ((mappedBroken.caseMeta).metaMatrix == "pure"),
-    Pair "timeout" ((mappedBroken.caseMeta).metaTimeoutSecs == 5),
-    Pair "broken-state" (isBroken mappedBroken.caseState),
-    Pair "broken-not-ready" (not (isReady mappedBroken.caseState)),
-    Pair "steps-process" (isProcess (mappedSteps.caseMeta).metaLane),
-    Pair "golden-inproc" (not (isProcess (mappedGolden.caseMeta).metaLane)),
+    Pair "id" (brokenCase.caseId == "o/f/broken"),
+    Pair "tags" (brokenCase.caseTags == ["area:x"]),
+    Pair "tier" (brokenCase.caseTier == "fast"),
+    Pair "matrix" (brokenCase.caseMatrix == "pure"),
+    Pair "timeout" (brokenCase.caseTimeout == 5),
+    Pair "broken-state" (isBroken brokenCase.caseState),
+    Pair "broken-not-ready" (not (isReady brokenCase.caseState)),
+    Pair "steps-process" (isProcess stepsCase.caseLane),
+    Pair "golden-inproc" (not (isProcess goldenCase.caseLane)),
+    Pair "inputs" (brokenCase.caseInputs == []),
     Pair "list" (renderList [brokenCase, stepsCase, goldenCase] == "o/f/broken\no/f/steps\no/f/g")
   ]
-
--- | 内部：翻译结果。
-mappedBroken : TCase.Case
-mappedBroken = testCaseOf brokenCase
-
--- | 内部：steps 的翻译结果。
-mappedSteps : TCase.Case
-mappedSteps = testCaseOf stepsCase
-
--- | 内部：golden 的翻译结果。
-mappedGolden : TCase.Case
-mappedGolden = testCaseOf goldenCase
 
 -- | 内部：状态是否为发现失败。
 isBroken : TCase.CaseState -> Bool
