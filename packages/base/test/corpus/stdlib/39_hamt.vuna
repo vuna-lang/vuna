@@ -1,0 +1,91 @@
+-- stdlib：HAMT 的路径复制 / 多分支 / 删除 / 负数与 min_int 键 / 复合键。
+-- 2000 个 Int 键覆盖 3 层以上分支；规模超出核心求值燃料，只 check + compile + run。
+import Base.Container.HashMap as HashMap
+import Base.Class.Eq
+import Base.Class.Hashable
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.Nat as Nat
+import Base.Data.Pair as Pair
+
+scramble : Int -> Int
+scramble i =
+  let
+    x = i * 7919
+  in x - x / 100003 * 100003
+
+-- 63 位 Int 的 min_int：绝对值超出可表示字面量，用算术构造。
+minKey : Int
+minKey = 0 - 4611686018427387903 - 1
+
+build : Int -> HashMap.HashMap Int Int -> HashMap.HashMap Int Int
+build k t = if k <= 0 then t else build (k - 1) (HashMap.insert (scramble k) k t)
+
+allPresent : Int -> HashMap.HashMap Int Int -> Bool
+allPresent k t =
+  if k <= 0 then
+    True
+  else
+    case HashMap.lookup (scramble k) t of
+      Just _ => allPresent (k - 1) t
+      Nothing => False
+
+allMissing : Int -> HashMap.HashMap Int Int -> Bool
+allMissing k t =
+  if k <= 0 then
+    True
+  else
+    case HashMap.lookup (scramble (k * 2)) t of
+      Nothing => allMissing (k - 1) t
+      Just _ => False
+
+removeHalf : Int -> HashMap.HashMap Int Int -> HashMap.HashMap Int Int
+removeHalf k t = if k <= 0 then t else removeHalf (k - 1) (HashMap.remove (scramble (k * 2)) t)
+
+record WideKey where
+  wideId : Int
+
+instance Eq WideKey where
+  (==) a b = a.wideId == b.wideId
+  (/=) a b = a.wideId /= b.wideId
+
+-- 低 60 位全 0，只在 shift 60 处分叉：覆盖 bottom 分支与 toList 的深度遍历。
+instance Hashable WideKey where
+  hash k = k.wideId * 1152921504606846976
+
+showMaybeInt : Maybe.Maybe Int -> String
+showMaybeInt Nothing = "Nothing"
+showMaybeInt (Just x) = "Just " ++ strFromInt x
+
+main : String
+main =
+  let
+    n = 2000
+    t0 = build n (HashMap.fromList [])
+    t1 = removeHalf (n / 2) t0
+    t2 =
+      HashMap.insert minKey 9 (HashMap.insert 0 10 (HashMap.insert 1024 11 (HashMap.fromList [])))
+    pairMap = HashMap.fromList [Pair (Pair "x" 1) 10, Pair (Pair "y" 2) 20]
+    wideMap = HashMap.fromList [Pair (WideKey { wideId = 1 }) 10, Pair (WideKey { wideId = 2 }) 20]
+  in "sz0="
+    ++ strFromInt (HashMap.size t0)
+    ++ " sz1="
+    ++ strFromInt (HashMap.size t1)
+    ++ " present="
+    ++ (if allPresent n t0 then "True" else "False")
+    ++ " missing="
+    ++ (if allMissing (n / 2) t1 then "True" else "False")
+    ++ " min="
+    ++ showMaybeInt (HashMap.lookup minKey t2)
+    ++ " zero="
+    ++ showMaybeInt (HashMap.lookup 0 t2)
+    ++ " kilo="
+    ++ showMaybeInt (HashMap.lookup 1024 t2)
+    ++ " pair="
+    ++ showMaybeInt (HashMap.lookup (Pair "y" 2) pairMap)
+    ++ " list="
+    ++ strFromInt (List.length (HashMap.toList t1))
+    ++ " wide="
+    ++ showMaybeInt (HashMap.lookup (WideKey { wideId = 2 }) wideMap)
+    ++ " wideList=" ++ strFromInt (List.length (HashMap.toList wideMap))
