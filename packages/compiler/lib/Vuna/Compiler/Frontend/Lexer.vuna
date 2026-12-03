@@ -30,8 +30,8 @@ export data Tok(..) : Type where
   TKw : String -> Tok
   TInt : Int -> Tok
   TStr : String -> Tok
-  -- `TTmpl multi parts endPos`：`multi` = 是否 `"""` 形式；`endPos` = 结束引号位置
-  -- （多行字面量会把 span 的结束行/列带对，布局与 decl span 依赖它）。
+  -- `TTmpl multi parts endPos`：`multi` = 是否 `"""` 形式；`endPos` = 字面量的**尾后**
+  -- 位置（结束引号之后，与 `PTok.ptokPos` 的 `posEndOffset` 同一口径）。
   TTmpl : Bool -> List TmplPart -> Pos -> Tok
   TSym : String -> Tok
   TEof : Tok
@@ -514,7 +514,7 @@ flushText [] parts = parts
 flushText acc parts = TPText (strPack (reverse acc)) :: parts
 
 -- 扫描模板正文。`multi` = 是否 `"""`；入口位置在**开引号之后**。
--- 返回：(parts（正序）、(字面量之后的 Chars, 结束引号位置))。
+-- 返回：(parts（正序）、(字面量之后的 Chars, 字面量**尾后**位置))。
 export scanTemplateText : Int -> Bool -> Chars -> List Int -> List TmplPart -> Check (List TmplPart, Chars, Pos)
 -- 单行结束 `"`；单行不允许原始换行
 scanTemplateText fuel multi cs acc parts =
@@ -547,12 +547,16 @@ scanTemplateText fuel multi cs acc parts =
     else if multi && c == 34 then
       if c2 == 34 && c3 == 34 then
         let
-          -- 多行结束 `"""`
-          pos3 = charsPos2 cs
-        in OkC (reverse (flushText acc parts), charsNext2 (charsNext cs), pos3)
+          -- 多行结束 `"""`：结束位置是三个引号之后（尾后），行/列/偏移都一致。
+          cs3 = charsNext2 (charsNext cs)
+        in OkC (reverse (flushText acc parts), cs3, charsPos cs3)
       else
         scanTemplateText (fuel - 1) multi (charsStep c cs) (c :: acc) parts
-    else if not multi && c == 34 then OkC (reverse (flushText acc parts), charsStep c cs, p) else if not multi && c == 10 then lexErr0At (lexSpanAt p) UnterminatedString else scanTemplateText (fuel - 1) multi (charsStep c cs) (c :: acc) parts
+    else if not multi && c == 34 then
+      let
+        cs2 = charsStep c cs
+      in OkC (reverse (flushText acc parts), cs2, charsPos cs2)
+    else if not multi && c == 10 then lexErr0At (lexSpanAt p) UnterminatedString else scanTemplateText (fuel - 1) multi (charsStep c cs) (c :: acc) parts
 
 -- 洞内 token 扫描：从 `${` 之后开始，`{`/`}` 计深度，深度 0 的 `}` 不消费。
 -- 内部字符串/注释由 token 词法（`lexOneToken` / `skipTrivia`）整体跳过。
