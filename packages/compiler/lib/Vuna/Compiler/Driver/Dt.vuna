@@ -69,6 +69,17 @@ export record CheckedPackage(..) where
   -- 本次检查产生的 warning（loader 的 unused-import + Elab 的 Ec.ecWarnings）。
   checkedWarnings : List Diagnostic
 
+-- | 测试入口一次精化的结果：`main` 的类别 / 纯值，以及供 codegen 直接复用的整包结果。
+--
+-- `pteParts` / `pteIfaces` 与 `pteChecked` 同源（同一次加载与装配），所以
+-- `vuna test` 判完类别后直接从这里生成 split 文件，不必再加载、再精化一遍。
+export record PreparedTestEntry(..) where
+  pteKind : String
+  pteOutput : String
+  pteParts : (List Decl, List Module)
+  pteIfaces : List ModuleState
+  pteChecked : CheckedPackage
+
 -- | 检查目标。可执行包检查入口文件；库包检查 `[export].modules` 列出的模块。
 --
 -- 两条路径在 Loader 层已是同一实现的两种入口（`loadProject` / `loadProjectModules`），
@@ -1322,6 +1333,12 @@ dtGenerateIncremental ctx _entry parts ifaces checked printResult extraDefLocs =
           OkC files => OkC (files, checked)
       )
 
+-- | 复用测试入口那次精化生成 split 文件：`pteChecked` 已是装配好的整包，`pteParts` /
+-- `pteIfaces` 与它同源，因此这里只做逐模块生成，不再加载、不再精化。
+export dtSplitPrepared : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> PreparedTestEntry -> Eff r (Check (List SplitFile, CheckedPackage))
+dtSplitPrepared ctx entry pte =
+  dtGenerateIncremental ctx entry pte.pteParts pte.pteIfaces pte.pteChecked False []
+
 export dtSplitProjectIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> Bool -> List ModuleState -> List ModuleState -> Eff r (Check (List SplitFile, CheckedPackage))
 dtSplitProjectIncremental ctx entry printResult depIfaces cleanIfaces =
   do
@@ -1413,8 +1430,8 @@ testEntryOutcome entry prog =
       else
         OkC (info.miKind, "")
 
--- 无依赖接口：入口闭包全量精化一次（`dtEvalFile` 的同一条加载/密封/精化路径）。
-dtEvalTestEntryFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (String, String))
+-- 无依赖接口：入口闭包全量精化一次（与 `dtSplitProjectParts` 同一装配口径）。
+dtEvalTestEntryFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check PreparedTestEntry)
 dtEvalTestEntryFull ctx entry =
   do
     partsR <- dtLoadParts ctx (TargetEntry entry)
@@ -1424,17 +1441,25 @@ dtEvalTestEntryFull ctx entry =
           OkC resolved =>
             let
               parts = resolvedParts resolved
-              decls = sealOpaqueDecls (secondOf parts) (firstOf parts)
-            in Vuna.Compiler.Base.Common.bind (elabProgramFull decls) (\prog => testEntryOutcome entry prog)
+              loaderWarns = resolvedWarns resolved
+              modules = moduleTopoOrder (secondOf parts)
+              decls = append (concatMap moduleDeclsOf modules) (firstOf parts)
+            in Vuna.Compiler.Base.Common.bind (elabProgramFull decls) (
+                \prog =>
+                  let
+                    checked = CheckedPackage prog (secondOf parts) (firstOf parts) [] (append loaderWarns (dtProgWarnings prog))
+                  in Vuna.Compiler.Base.Common.bind (testEntryOutcome entry prog) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) parts [] checked))
+              )
       )
 
 -- | 测试入口的一次精化：依赖包与干净同包模块从接口合并，只精化入口本身；同时给出
--- `main` 的类别与纯 main 的值文本（非纯 main 不执行，值文本为空）。`vuna test` 用它
--- 替代「判类别一次 + 求值/编译再一次」的两次全量精化。
+-- `main` 的类别与纯 main 的值文本（非纯 main 不执行，值文本为空），以及本次装配好的
+-- 整包结果。`vuna test` 判完类别后用它直接生成 split 文件——同一入口只加载、只精化
+-- 一次，而不是「判类别一次 + 编译再一次」。
 --
 -- 依赖接口是 all-or-nothing（`depIfacesOfWith` 缺一个就返回 `Nothing`）：没有依赖摘要
 -- 时走全量装配，一次精化入口闭包；同包干净模块缺失只是少预置几个模块，走增量即可。
-export dtEvalTestEntry : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Maybe (List ModuleState) -> Maybe (List ModuleState) -> Eff r (Check (String, String))
+export dtEvalTestEntry : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Maybe (List ModuleState) -> Maybe (List ModuleState) -> Eff r (Check PreparedTestEntry)
 dtEvalTestEntry ctx entry Nothing _ = dtEvalTestEntryFull ctx entry
 dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
   let
@@ -1447,12 +1472,14 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
           OkC resolved =>
             let
               pkgName = contextPackageName ctx
-              deps = materializedDeps pkgName (resolvedParts resolved) depIfaces
-              clean = materializedOwn pkgName (resolvedParts resolved) cleanIfaces
+              -- 接口载荷不存 `DtDef` 的 span；codegen 复用这份结果前按 `msDefLocs` 贴回，
+              -- `#line` 才与全量路径一致（与 `dtSplitProjectIncremental` 同一口径）。
+              deps = materializedDeps pkgName (resolvedParts resolved) (restoreDefLocsSpans depIfaces)
+              clean = materializedOwn pkgName (resolvedParts resolved) (restoreDefLocsSpans cleanIfaces)
             in case dtIncrementalCheckedCore ctx resolved deps clean Nothing True Nothing of
               ErrC e => ErrC e
               OkC (_, Nothing, _) => icInternal "test-entry-package"
-              OkC (_, Just checked, _) => testEntryOutcome entry checked.checkedProgram
+              OkC (_, Just checked, _) => Vuna.Compiler.Base.Common.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) (resolvedParts resolved) (append depIfaces cleanIfaces) checked))
       )
 
 dtLoadTargetPartsWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> Eff r (Check (List Diagnostic, List Decl, List Module))
