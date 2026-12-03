@@ -470,7 +470,7 @@ withStepsEnv env caseTmp isolated extraEnv argv =
     stateEnv = if isolated then ["VUNA_PKG_STATE=${caseTmp}/state"] else []
   in withEnv
     env
-    (append ["env", "TMPDIR=${caseTmp}"] (append stateEnv (append extraEnv (append ["VUNA_REPL_HISTORY=${caseTmp}/repl-history", "XDG_CACHE_HOME=${caseTmp}/cache"] argv))))
+    (append ["env", "TMPDIR=${caseTmp}"] (append stateEnv (append extraEnv (append ["XDG_STATE_HOME=${caseTmp}/state", "XDG_CACHE_HOME=${caseTmp}/cache"] argv))))
 
 -- | 内部：stdout 与 stderr 拼接（分离模式下 stdout 在前）。
 combinedOut : CmdResult -> String

@@ -64,7 +64,7 @@ run: printf ':set +t\n1 + 1\n:set +s\n1 + 1\n:set prompt X> \n:q\n' | "$VUNA" re
 out-contains: :: Int
 out-contains: ms]
 out-contains: prompt = X>
-run: sh -c 'rm -f "$TMPDIR/repl-v2-again-hist"; hits=$(printf ":set +t\n:set -t\n:again 1\n:q\n" | VUNA_REPL_HISTORY="$TMPDIR/repl-v2-again-hist" "$VUNA" repl 2>&1 | grep -c "+t on"); [ "$hits" -eq 2 ]'
+run: sh -c 'rm -f "$TMPDIR/repl-v2-again-hist"; hits=$(printf ":set +t\n:set -t\n:again 1\n:q\n" | "$VUNA" repl --history "$TMPDIR/repl-v2-again-hist" 2>&1 | grep -c "+t on"); [ "$hits" -eq 2 ]'
 run: printf 'x =\n:abandon\n1 + 1\n:q\n' | "$VUNA" repl 2>&1
 out-contains: 已放弃当前输入
 out-contains: 2

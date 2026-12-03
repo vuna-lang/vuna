@@ -79,7 +79,7 @@ check_eq() { # name expected actual
 
 # 伪终端会话：stdin 由调用方的输入生成器喂入；输出合并 stderr 后由调用方裁掉 \r。
 run_pty() { # dir history-file
-  ( cd "$1" && NO_COLOR=1 VUNA_REPL_HISTORY="$2" script -qec "$VUNA repl" /dev/null 2>&1 )
+  ( cd "$1" && NO_COLOR=1 script -qec "$VUNA repl --history $2" /dev/null 2>&1 )
 }
 
 # ---------------------------------------------------------------- 纯函数夹具（vuna test）
@@ -95,37 +95,37 @@ rm -rf "$HERE/.output"
 # ---------------------------------------------------------------- 非 pty：历史持久化
 hist=$tmp/hist-multiline
 out=$(printf 'f : Int -> Int\nf x =\n  x + 1\n\nf 41\n:q\n' |
-  VUNA_REPL_HISTORY="$hist" "$VUNA" repl 2>&1)
+  "$VUNA" repl --history "$hist" 2>&1)
 check_contains "history: 多行定义可用" "$out" "42"
 check_contains "history: v2 文件头" "$(cat "$hist" 2>/dev/null)" "vuna-repl-history 2"
 check_contains "history: 多行单元编码为一行" "$(cat "$hist" 2>/dev/null)" 'f x =\n  x + 1'
 
 hist2=$tmp/hist-restore
 printf 'vuna-repl-history 2\nx = 1 + 1\\ny = x + 40\n' >"$hist2"
-out=$(printf ':history\n:q\n' | VUNA_REPL_HISTORY="$hist2" "$VUNA" repl 2>&1)
+out=$(printf ':history\n:q\n' | "$VUNA" repl --history "$hist2" 2>&1)
 check_contains "history: 多行单元恢复为一条" "$out" "x = 1 + 1 …"
 
 # v1（旧格式）兼容：无头纯文本仍可读；会话后升级为 v2，字面 `\n` 不被误解码。
 hist3=$tmp/hist-v1
 printf '7 + 1\nx = "a\\nb"\n' >"$hist3"
-out=$(printf ':history\n2 + 2\n:q\n' | VUNA_REPL_HISTORY="$hist3" "$VUNA" repl 2>&1)
+out=$(printf ':history\n2 + 2\n:q\n' | "$VUNA" repl --history "$hist3" 2>&1)
 check_contains "history: v1 旧文件可读" "$out" "7 + 1"
 check_contains "history: v1 字面反斜杠不解码" "$out" 'x = "a\nb"'
 check_contains "history: v1 会话后升级 v2" "$(cat "$hist3" 2>/dev/null)" "vuna-repl-history 2"
 check_contains "history: 升级后保留旧条目" "$(cat "$hist3" 2>/dev/null)" '7 + 1'
 
 # 历史目录不可写：静默降级（REPL 仍求值），不崩。
-out=$(printf '1 + 1\n:q\n' | VUNA_REPL_HISTORY=/proc/vuna-repl-gaps/hist "$VUNA" repl 2>&1)
+out=$(printf '1 + 1\n:q\n' | "$VUNA" repl --history /proc/vuna-repl-gaps/hist 2>&1)
 check_contains "history: 不可写目录静默降级" "$out" "2"
 
 # 非 tty 行为不变：不输出括号粘贴开关序列。
-out=$(printf '1 + 1\n:q\n' | VUNA_REPL_HISTORY="$tmp/hist-notty" "$VUNA" repl 2>&1)
+out=$(printf '1 + 1\n:q\n' | "$VUNA" repl --history "$tmp/hist-notty" 2>&1)
 check_absent "non-tty: 无括号粘贴序列" "$out" "$(printf '\033')[?2004"
 
 # ---------------------------------------------------------------- pty 断言
 pty_ok=0
 if command -v script >/dev/null 2>&1 && [ -d /dev/pts ]; then
-  if printf ':q\n' | NO_COLOR=1 VUNA_REPL_HISTORY="$tmp/pty-probe" script -qec "$VUNA repl" /dev/null >/dev/null 2>&1; then
+  if printf ':q\n' | NO_COLOR=1 script -qec "$VUNA repl --history "$tmp/pty-probe"" /dev/null >/dev/null 2>&1; then
     pty_ok=1
   fi
 fi
@@ -189,10 +189,10 @@ else
   fi
   sleep 2
 ) &
-exec "$VUNA" repl
+exec "$VUNA" repl --history "$HIST"
 WRAP
   out=$( (sleep 1; printf '0123456789abcdefghij'; sleep 2.3; printf '\003'; sleep 0.4; printf ':q\n') |
-    VUNA="$VUNA" NO_COLOR=1 VUNA_REPL_HISTORY="$tmp/pty-resize" \
+    VUNA="$VUNA" NO_COLOR=1 HIST="$tmp/pty-resize" \
       script -qec "sh $tmp/resize-wrap.sh" /dev/null 2>&1 | tr -d '\r')
   case "$out" in
     *RESIZESKIP*)
@@ -221,11 +221,11 @@ if [ -r "/proc/$$/stat" ]; then
     printf 'CPUTICKS:%s:%s' "$a" "$b" >"$CPULOG"
   ) &
 fi
-exec "$VUNA" repl
+exec "$VUNA" repl --history "$HIST"
 WRAP
   cpulog=$tmp/cpu.log
   (sleep 1; sleep 3; printf ':q\n') |
-    VUNA="$VUNA" CPULOG="$cpulog" NO_COLOR=1 VUNA_REPL_HISTORY="$tmp/pty-cpu" \
+    VUNA="$VUNA" CPULOG="$cpulog" NO_COLOR=1 HIST="$tmp/pty-cpu" \
       script -qec "sh $tmp/cpu-wrap.sh" /dev/null >/dev/null 2>&1
   if [ -r "$cpulog" ]; then
     ticks=$(sed -n 's/^CPUTICKS:\([0-9]*\):\([0-9]*\)$/\1 \2/p' "$cpulog")
