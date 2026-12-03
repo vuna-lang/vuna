@@ -239,7 +239,7 @@ malloc/free，RSS 比到 C 更能看出 GC 元数据与高水位的代价；`gc_
 ## 编译器基准
 
 `bench/compiler.sh` 测编译器 / 工具链自身墙钟：`check .`、`check compiler`、`build --no-compile`
-（workspace 全部 / 仅 compiler 包）、`vuna map` 冷 / 热、`fmt --check`，并内置冷 / 热两种
+（workspace 全部 / 仅 compiler 包）、`vuna-dev map` 冷 / 热、`fmt --check`，并内置冷 / 热两种
 口径（清缓存后测 vs 预热后测）。**范围不同不可直接互比**：`check-all` 是 workspace 根包 +
 成员并行，`build-all` 是 workspace 全部串行（≈ check 全部 + codegen），`*-compiler` 只覆盖
 compiler 包。基线 `bench/baselines/compiler.txt`（机器相关，仅同机回归对比）；`--check` 超

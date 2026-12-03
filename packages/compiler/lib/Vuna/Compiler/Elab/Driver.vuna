@@ -1534,7 +1534,7 @@ export findGoal : Int -> List DtGoal -> Maybe DtGoal
 findGoal m [] = Nothing
 findGoal m (g :: rest) = if g.dtGoalMeta == m then Just g else findGoal m rest
 
--- 面向工具链的洞目标查询（LSP / `vuna goal` 用）。
+-- 面向工具链的洞目标查询（LSP / `vuna-dev goal` 用）。
 -- `dtGoalInfoName` 是洞的显示名（`_` = 匿名 → `""`；`?name` → `"?name"`）。
 export record DtGoalInfo(..) where
   dtGoalInfoSpan : Span
@@ -1572,7 +1572,7 @@ goalsOfProgram decls =
 
 -- 工具查询的**容错**入口：洞未解（此时严格收尾会因 TC_UnsolvedHole 失败）时仍返回
 -- 洞目标与上下文快照；用量/终止性校验也跳过（它们不影响洞的显示）。
--- 只给 `vuna goal` / LSP hover 用；check / compile / build 仍走 `elabProgramFull` 的严格收尾。
+-- 只给 `vuna-dev goal` / LSP hover 用；check / compile / build 仍走 `elabProgramFull` 的严格收尾。
 export goalsOfProgramTolerant : List Decl -> Check (List DtGoalInfo)
 goalsOfProgramTolerant decls =
   Vuna.Compiler.Base.Common.bind (prepareDecls decls) (

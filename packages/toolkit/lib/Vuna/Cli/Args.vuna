@@ -57,11 +57,11 @@ toolRemovedFlagHint flag =
   else if flag == dashFlag "client" then
     Just "run `vuna repl client --addr ADDR` instead"
   else if flag == dashFlag "find" then
-    Just "run `vuna map find <Module.name>` instead"
+    Just "run `vuna-dev map find <Module.name>` instead"
   else if flag == dashFlag "impact" then
-    Just "run `vuna map impact <Module.name>` instead"
+    Just "run `vuna-dev map impact <Module.name>` instead"
   else if flag == dashFlag "modules" then
-    Just "run `vuna map` (module overview is the default)"
+    Just "run `vuna-dev map` (module overview is the default)"
   else
     Nothing
 

@@ -269,7 +269,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   核心求值路径（`vuna test` 纯测试 / REPL）是纯核心求值，只展示 `Int` / `Nat` /
   `String` / `Bool`，任何 `main : Eff [] a` 一律明确报错。
 - 洞 `_` / 命名洞 `?name` 未解时报 `TC_UnsolvedHole`（带位置与目标类型，命名洞带洞名）；
-  `vuna goal` 与 LSP hover 用**容错**目标查询（`goalsOfProgramTolerant` / `dtGoalsSourceTolerant`），
+  `vuna-dev goal` 与 LSP hover 用**容错**目标查询（`goalsOfProgramTolerant` / `dtGoalsSourceTolerant`），
   所以未解的洞也能列出目标与上下文（[tooling.md](tooling.md)）。
 
 ### 实现侧护栏（fuel / measure 站点）

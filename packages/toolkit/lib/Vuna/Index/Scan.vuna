@@ -1,6 +1,6 @@
 -- | parse 级扫描、符号抽取与全量构建。
 --
--- 每次 `vuna map` / `vuna api` / LSP 浏览都重建索引；没有索引持久化，也没有「刷新索引」
+-- 每次 `vuna-dev map` / `vuna-dev api` / LSP 浏览都重建索引；没有索引持久化，也没有「刷新索引」
 -- 命令。效果显式化：目录遍历与读文件在 `Eff r` 里；纯数据逻辑（路径、哈希、文本渲染、
 -- 序列化解析）保持纯函数。
 module Vuna.Index.Scan where
@@ -170,7 +170,7 @@ typeOf name (d :: rest) =
     DSig n _ctx ty _sp => if n == name then renderType ty else typeOf name rest
     _ => typeOf name rest
 
--- | 声明的一行显示文本（`vuna api` 的行与 LSP `documentSymbol.detail` 共用）。
+-- | 声明的一行显示文本（`vuna-dev api` 的行与 LSP `documentSymbol.detail` 共用）。
 --
 -- `DSig` / `axiom` / `extern` / `fun` 给「名字 : 签名」（`fun` 从签名声明里取类型；没有同名
 -- `DSig` 时只给裸名字），`data` / `record` / `class` 给声明头，实例没有名字可显示，给空串。
@@ -522,7 +522,7 @@ indexOneExisting env dir pkgName path ctxR =
                   case parsed.parsedFile of
                     -- 必须按**程序级** fixity 重排（本文件声明 ++ import 闭包，
                     -- 本地优先）。只用本地声明会让用到 `+`/`==`/`::` 的文件报 unknown fixity，
-                    -- 然后被当错误跳过 → `vuna map` 静默漏模块。
+                    -- 然后被当错误跳过 → `vuna-dev map` 静默漏模块。
                     SourceFile srcHdr _imports fx decls0 _ _ _ =>
                       case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
                         ErrC e => pure (env2, err "${path}: ${diagText e}")

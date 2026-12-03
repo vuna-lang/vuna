@@ -15,7 +15,7 @@ description: 在 vuna 仓库中探索代码时的工具选择规则——哪些�
 | 会 → 维度 A | 不会 → 维度 B |
 | --- | --- |
 | 要改的模块 | 只引用、只需知道名字/签名/影响面 |
-| **整篇 `read`** | **`vuna map` / `vuna api`**（不要 grep） |
+| **整篇 `read`** | **`vuna-dev map` / `vuna-dev api`**（不要 grep） |
 
 这条线画在「**是否要改它**」，不是「是否熟悉它」。熟悉但要改的模块照样整篇读。
 
@@ -36,37 +36,37 @@ read packages/compiler/lib/Vuna/Compiler/Elab/Driver.vuna
 **唯一例外**：超长文件（`Elab/Class.vuna`、`Elab/Term/Impl.vuna` 等）可先 `map find` 拿行号，再
 `read --offset/--limit` 读那一段。但**改动涉及的函数体必须完整读到**。
 
-## 维度 B：不改、只引用 → `vuna map` / `vuna api`
+## 维度 B：不改、只引用 → `vuna-dev map` / `vuna-dev api`
 
 ### 四个子场景
 
-**（a）知道名字，不知道在哪** → `vuna map find`
+**（a）知道名字，不知道在哪** → `vuna-dev map find`
 
 ```console
-vuna map find Vuna.Compiler.Elab.Driver.elabProgramFull   # 完全限定名，推荐
-vuna map find lookupEnv                        # 短名也行，但见下方警告
+vuna-dev map find Vuna.Compiler.Elab.Driver.elabProgramFull   # 完全限定名，推荐
+vuna-dev map find lookupEnv                        # 短名也行，但见下方警告
 ```
 
 能查**非导出符号**（`extendSizes`、`ecEmpty` 这类模块内部函数都能定位），
 不必先确认它在不在 `module` 导出列表里。
 
-> **警告：短名只取第一个匹配，不报歧义。** 实测 `vuna map find lookup` 直接返回
+> **警告：短名只取第一个匹配，不报歧义。** 实测 `vuna-dev map find lookup` 直接返回
 > `Base.Container.HashMap.lookup`，退出码 0。拿不准时用**完全限定名** `Module.name`。
 
-**（b）要一个模块的接口面** → `vuna api <Module>`
+**（b）要一个模块的接口面** → `vuna-dev api <Module>`
 
 ```console
-vuna api Vuna.Compiler.Elab.Driver
+vuna-dev api Vuna.Compiler.Elab.Driver
 ```
 
 给 data 定义 + 注释 + 行号。**已知缺陷**：只回显源码里**显式写出**的签名；vuna 大量
 访问器省略签名（如 `dtDefName (DtDef name ty body) = name`），这些条目显示为空
 （实测 `Elab.Driver` 的条目里 37 个签名是空的）。看到空签名就转 `map find` 或读该行。
 
-**（c）改跨模块符号，想知道波及面** → `vuna map impact`
+**（c）改跨模块符号，想知道波及面** → `vuna-dev map impact`
 
 ```console
-$ vuna map impact Vuna.Compiler.Elab.Driver.elabProgramFull
+$ vuna-dev map impact Vuna.Compiler.Elab.Driver.elabProgramFull
 symbol: Vuna.Compiler.Elab.Driver.elabProgramFull
 readers: Vuna.Compiler.Dt
 tests: run, stdlib
@@ -74,7 +74,7 @@ tests: run, stdlib
 
 `readers` 是引用者模块，`tests` 是建议测试标签。这是 grep 给不了的。
 
-**（d）某个主题会落在哪些模块** → `vuna map` / `vuna map`
+**（d）某个主题会落在哪些模块** → `vuna-dev map` / `vuna-dev map`
 
 按包分组给模块清单与规模，据此判断再下钻。
 
@@ -106,8 +106,8 @@ tests: run, stdlib
 
 ## `vuna doc` 用来看还是用来生成
 
-**`vuna doc` 是发布用途，不是探索用途**：内容与 `vuna api` 同源（同样受空签名限制），
-但输出是整包聚合的一大篇，查单个符号更慢。探索用 `vuna api <Module>`。
+**`vuna doc` 是发布用途，不是探索用途**：内容与 `vuna-dev api` 同源（同样受空签名限制），
+但输出是整包聚合的一大篇，查单个符号更慢。探索用 `vuna-dev api <Module>`。
 
 注意 `vuna doc` 要求输出文件的**父目录已存在**（它不创建目录）。
 
@@ -124,11 +124,11 @@ tests: run, stdlib
 read packages/compiler/lib/Vuna/Compiler/Elab/Driver.vuna
 
 # 维度 B：不改，只查
-vuna map                                        # 主题落在哪些模块
-vuna map                              # 扁平模块清单
-vuna map find <Module.name>                   # 符号：定义位置 + 签名
-vuna map impact <Module.name>                 # 改它波及谁 + 建议测试
-vuna api <Module.name>                          # 模块接口面 + 注释 + 行号
+vuna-dev map                                        # 主题落在哪些模块
+vuna-dev map                              # 扁平模块清单
+vuna-dev map find <Module.name>                   # 符号：定义位置 + 签名
+vuna-dev map impact <Module.name>                 # 改它波及谁 + 建议测试
+vuna-dev api <Module.name>                          # 模块接口面 + 注释 + 行号
 
 # 有行号之后读一段
 read <file> --offset <line> --limit <n>

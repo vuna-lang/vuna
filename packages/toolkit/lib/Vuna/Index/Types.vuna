@@ -17,17 +17,17 @@ export record ModuleInfo(..) where
   modPackage : String
   -- | 源文件路径（扫描时使用的路径形式）。
   modPath : String
-  -- | 源文件大小（扫描时 `strLength` 的结果），`vuna map` 概览显示用。
+  -- | 源文件大小（扫描时 `strLength` 的结果），`vuna-dev map` 概览显示用。
   modBytes : Int
   -- | 顶层声明条数（按本文件可见 fixity 重排后计数）。
   modDecls : Int
   -- | 模块 docstring（`module` 头之前的 `-- |` 块，识别规则见 [Vuna.Doc.Comments]），
-  -- `vuna api` 用它渲染模块标题下的说明。
+  -- `vuna-dev api` 用它渲染模块标题下的说明。
   modDoc : String
 
 -- | 一个可检索的符号。
 --
--- 符号既是查找的单位（`vuna map` / `vuna api`），也是引用与影响面分析的端点。
+-- 符号既是查找的单位（`vuna-dev map` / `vuna-dev api`），也是引用与影响面分析的端点。
 export record Sym(..) where
   -- | 符号所在的模块全名。
   symModule : String
@@ -78,7 +78,7 @@ export record Index(..) where
 
 -- | 去重并保持首次出现顺序。
 --
--- `vuna map` 的包分组与影响面的 readers 都靠它给出稳定顺序。
+-- `vuna-dev map` 的包分组与影响面的 readers 都靠它给出稳定顺序。
 export distinct : List String -> List String
 distinct xs = distinctGo xs []
 

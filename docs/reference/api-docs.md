@@ -34,7 +34,7 @@ count = 0 -- ^ 尾随 doc。
 data Wrap a : Type where
   Wrap : a -> Wrap a {- ^ 块注释尾随形式。 -}
 
--- 普通注释：不是 docstring，不会出现在 HTML / hover / `vuna api` 中。
+-- 普通注释：不是 docstring，不会出现在 HTML / hover / `vuna-dev api` 中。
 ```
 
 - 行块：首行 `-- |`（前置）或 `-- ^`（尾随）；后续**同列且行号连续**的 `--` /
@@ -50,7 +50,7 @@ data Wrap a : Type where
 - 模块文档也用于 LSP hover——模块名（`import` / 导出项 `module B` / 模块头 / 限定名前缀）
   hover 时在 `module <全名>` 之后显示该模块的 docstring；文本来源是**打开中的缓冲 > 磁盘**。
 - 孤儿 doc、缩进错误、普通注释都忽略（不报错）。
-- 私有名（`_` 前缀）不进入文档与 `--check`，但仍在 `vuna map` / `vuna api` 索引里。
+- 私有名（`_` 前缀）不进入文档与 `--check`，但仍在 `vuna-dev map` / `vuna-dev api` 索引里。
 
 ### 1.2 docstring 内的 Markdown 子集
 
@@ -144,8 +144,8 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 
 ## 4. 索引 v3
 
-`vuna doc` 直接按源码构建 DocBook；`vuna search` / `vuna api` / LSP 用索引。索引在进程内
-构建：`vuna map` / `vuna api` 每次调用重建（不落对象库），LSP 在会话内复用。
+`vuna doc` 直接按源码构建 DocBook；`vuna search` / `vuna-dev api` / LSP 用索引。索引在进程内
+构建：`vuna-dev map` / `vuna-dev api` 每次调用重建（不落对象库），LSP 在会话内复用。
 
 索引记录（schema `vuna-index 3`）每个符号一条，8 个字段：
 `module` / `name` / `kind` / `line` / `col` / `sig` / `doc` / `type`。
@@ -154,9 +154,9 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 - `type` 是 `symType`（函数/构造子/字段/方法/axiom/extern 的显示类型；data/record/class 为空）；
 - 版本标记是 `vuna-index 3`；不是这个 schema 的索引数据一律全量重建。
 
-`vuna api` / LSP hover 只显示 `symDoc`（docstring），普通注释不出现；多行 doc 逐行缩进。
+`vuna-dev api` / LSP hover 只显示 `symDoc`（docstring），普通注释不出现；多行 doc 逐行缩进。
 
-`vuna api <Module>` 在标题下先输出**模块 docstring**（`ModuleInfo.modDoc`），再列符号行。
+`vuna-dev api <Module>` 在标题下先输出**模块 docstring**（`ModuleInfo.modDoc`），再列符号行。
 模块是否存在以索引的模块表为准：没有导出符号的模块也输出标题与文档。
 
 ## 5. 设计参照

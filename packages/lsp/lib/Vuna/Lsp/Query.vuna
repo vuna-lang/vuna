@@ -548,7 +548,7 @@ fixAllLintWorkspaceEdit uri text =
 -- ---------------------------------------------------------------
 -- case split：洞 → 上下文 binder 的 data 构造子 / record 分支
 -- ---------------------------------------------------------------
--- 触发链（便宜 → 贵）：文本级扫洞 token → 容错洞目标（与 hover / `vuna goal` 同源，按
+-- 触发链（便宜 → 贵）：文本级扫洞 token → 容错洞目标（与 hover / `vuna-dev goal` 同源，按
 -- (uri, text) 缓存）→ 对上下文里每个类型头解析到非索引 data / record 的 binder 生成一条
 -- `refactor.rewrite`。构造子信息是 parse 级：当前缓冲 AST + `Bindings.moduleSourceIn`（按包
 -- 上下文模块根读依赖模块源码，本模块内联）。

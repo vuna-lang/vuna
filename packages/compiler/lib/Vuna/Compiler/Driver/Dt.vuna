@@ -814,7 +814,7 @@ listLen : List a -> Int
 listLen [] = 0
 listLen (_ :: rest) = 1 + listLen rest
 
--- LSP hover：内存源码的洞目标（与 `vuna goal` 同源）。
+-- LSP hover：内存源码的洞目标（与 `vuna-dev goal` 同源）。
 export dtGoalsSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))
 dtGoalsSource ctx label source =
   do

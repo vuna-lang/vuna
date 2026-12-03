@@ -7,7 +7,6 @@ module Vuna.Cli.Registry where
 
 import Vuna.Cli.Help
 import Vuna.Cli.Err
-import Vuna.Cli.Index
 import Vuna.Cli.Spec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
@@ -16,7 +15,6 @@ import Vuna.Plugin.Suggest
 import Vuna.Add
 import Vuna.Clean
 import Vuna.Doc
-import Vuna.Explain
 import Vuna.Fetch
 import Vuna.Run
 import Vuna.Search
@@ -46,10 +44,6 @@ handlers =
     Handler ["run"] (\rest => Vuna.Run.runRun rest),
     Handler ["doc"] (\rest => Vuna.Doc.runDoc rest),
     Handler ["search"] (\rest => Vuna.Search.runSearch rest),
-    Handler ["map"] (\rest => mapArgs rest),
-    Handler ["api"] (\rest => apiArgs rest),
-    Handler ["goal"] (\rest => goalArgs rest),
-    Handler ["errors"] (\rest => errorsArgs rest),
     Handler ["deps"] (\rest => depsArgs rest)
   ]
 
@@ -136,13 +130,6 @@ findHandler path = findHandlerIn path handlers
 findHandlerIn : List String -> List Handler -> Maybe Handler
 findHandlerIn path [] = Nothing
 findHandlerIn path (h :: rest) = if h.handlerPath == path then Just h else findHandlerIn path rest
-
--- | 内部：`vuna errors` 子命令。
-errorsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
-errorsArgs ("list" :: more) = Vuna.Explain.runExplainList more
-errorsArgs ("explain" :: more) = Vuna.Explain.runExplainCode more
-errorsArgs [] = usageErrorFor ["errors"]
-errorsArgs (bad :: _) = unknownSubcommand ["errors"] bad ["list", "explain"]
 
 -- | 内部：`vuna deps` 子命令。
 depsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int

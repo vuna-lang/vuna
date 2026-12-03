@@ -17,7 +17,7 @@
 #   build-all            workspace 全部包（packages/cli + packages/compiler + packages/base，串行；= check 全部 + codegen）
 #   build-compiler       仅 compiler 包（= check-compiler + codegen）
 #   build-warm           同 build-compiler，但 split 缓存已预热
-#   map-cold / map-hot   `vuna map` 索引冷（清 query store）/ 热
+#   map-cold / map-hot   `vuna-dev map` 索引冷（清 query store）/ 热
 #   fmt-check            `vuna fmt --check`
 # 冷/热语义：
 #   check-all / check-compiler / build-all / build-compiler 先清 query store（冷，代表首次构建）

@@ -41,7 +41,7 @@
 
 | 插件 | 域 | 提供 |
 | --- | --- | --- |
-| `vuna-toolchain` | `toolchain` | run / doc / search / map / api / goal / errors / deps / store |
+| `vuna-toolchain` | `toolchain` | run / doc / search / deps / store |
 | `vuna-fmt` | `fmt` | fmt |
 | `vuna-lint` | `lint` | lint |
 | `vuna-lsp` | `lsp` | lsp |
@@ -74,13 +74,6 @@ vuna lint [--fix] [--format FORMAT] [PATH]...
 
 vuna doc [--check] [--package NAME] [DIR [OUT]]
 vuna search [--name|--type|--doc] <query>...
-vuna map                            模块总览
-vuna map find <Module.name>         符号定义 + 引用者 + 建议测试
-vuna map impact <Module.name>       受影响模块 + 测试标签
-vuna api <Module.name>
-vuna goal <file.vuna>
-vuna errors list [PREFIX]
-vuna errors explain <CODE>
 
 vuna deps add <name>[@<version>] [DIR]
 vuna deps fetch [--locked] [DIR]
@@ -106,7 +99,10 @@ vuna help [<command>...]
 
 ```text
 vuna-dev suite [FILE]               原生 suite（test/suite.toml）
-vuna-dev errors gen [ROOT]          错误码文档生成
+vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
+vuna-dev api <Module.name>          模块签名面
+vuna-dev goal <file.vuna>           洞的目标与上下文
+vuna-dev errors list [PREFIX] | errors explain <CODE> | errors gen [ROOT]   错误码查询 / 文档生成
 vuna-dev macro FILE [--json]        内置宏调用表 / 展开合成 id
 vuna-dev obs run|summarize|validate|convert|render|merge|symbols|serve
 ```

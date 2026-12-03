@@ -1263,7 +1263,7 @@ check_contains "模块名后的分隔点不报模块（hover 回 null）" "$sep2
 
 # ---- 26e) documentSymbol.detail：大纲里跟在名字后的签名（函数 / 类型头 / 成员）----
 # 回归点（本次新增）：documentSymbol 以前只有 name/kind/range，客户端大纲没有任何签名信息；
-# 现在 detail = `vuna api` 行的同一套文本（`Scan.declSigText`），成员节点（ctor/field）
+# 现在 detail = `vuna-dev api` 行的同一套文本（`Scan.declSigText`），成员节点（ctor/field）
 # 也带自己的类型。
 mkdir -p "$tmp/detailws/lib"
 printf '[package]\nname = "detailws"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' "$repo" >"$tmp/detailws/vuna.toml"

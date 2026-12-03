@@ -22,7 +22,7 @@
 3. **已知边界与缺陷**：工具/子系统**做不到**什么；
 4. **导航**：某主题该看哪几个文件、哪几个函数。
 
-**不要写**：能从源码直接看到的签名、行号（会漂移），以及 `vuna api` 已覆盖的接口清单。
+**不要写**：能从源码直接看到的签名、行号（会漂移），以及 `vuna-dev api` 已覆盖的接口清单。
 
 ## 写完接进导航
 
@@ -37,4 +37,4 @@
 - `docs/api.html`、`docs/.generated/errors.md`：由 `vuna doc` / `vuna-dev errors gen` 生成；
 - `result`、`.output`、`_scratch/`、`.local/`：本地产物，已 gitignore。
 
-`docs/api.html` 是发布产物，不是探索工具；查接口用 `vuna api <Module>`。
+`docs/api.html` 是发布产物，不是探索工具；查接口用 `vuna-dev api <Module>`。
