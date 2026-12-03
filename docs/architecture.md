@@ -42,13 +42,15 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 ├─ Lowering/    Program Env Ty Entry Erased Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
 └─ Driver/      Dt Compile Cache Iface Owner CompilerCli
                 Split SplitGen Target                   输出模型 / facade / 后端驱动 / CLI
-产品 CLI 包 vuna（模块根 packages/cli/lib/，入口 packages/cli/app/Main.vuna）：Cli（+子模块 Spec/Help/Args/
-  Err/Suggest/Test/Fmt/Index/Repl/Suite/Dev，命令表与分发，见 [reference/cli.md](reference/cli.md)）、
-  Interp/Fmt/Lint/Index（门面+子模块）、
-  Obs（+子模块 Types/Read/Validate/Summarize/Run；可观测性工具链，见
-  [reference/observability.md](reference/observability.md)）、
-  Repl/Run/Doc（+子模块）/Search（+子模块）/Sig/Lsp/Json/TestRunner/Files；开发/维护命令（suite / obs /
-  错误码文档 / IR dump）在独立插件 `packages/dev`（二进制 `vuna-dev`，`vuna-dev …`）。
+入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
+  负责插件发现、命令表合并与 argv 路由（见 [reference/cli.md](reference/cli.md) §0）。
+共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：Files / FixityEnv / Index（+子模块）/ Interp /
+  EffectRun / Sig / Doc.{Comments,Types} / Cli.{Args,Parse}；JSON 在 vuna-json（`packages/json/lib/`）：
+  Json（+Frame/Rpc/Server）。
+产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Fmt / Lint / Lsp / Repl / Doc / Search / Run /
+  TestRunner 与 Cli.{Spec,Registry,Help,Err,Suggest,Fmt,Index,Repl,Test}；Obs（+子模块 Types/Read/
+  Validate/Summarize/Run；可观测性工具链，见 [reference/observability.md](reference/observability.md)）。
+开发/维护命令（suite / obs / 错误码文档 / IR dump）在独立插件 `packages/dev`（二进制 `vuna-dev`）。
 依赖图：vuna → vuna-compiler → {vuna-ir, vuna-compiler-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
   vuna-target-native / vuna-target-wasm 只依赖 base + compiler-base + ir，由编译器按 `--target` 起进程。
 中立库 vuna-http（模块根 packages/http/lib/）：Http.{Header,Request,Response,Parse,Render}，

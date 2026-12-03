@@ -14,6 +14,8 @@ vuna-target-native = "../target-native"
 vuna-target-wasm = "../target-wasm"
 vuna-plugin-kit = "../plugin-kit"
 vuna-toolchain = "../toolchain"
+vuna-json = "../json"
+vuna-toolkit = "../toolkit"
 vuna-test = "../test"
 
 [export]
