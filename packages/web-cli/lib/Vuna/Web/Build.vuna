@@ -26,6 +26,8 @@ export record BuildOpts(..) where
   target : String
   -- | 是否发布构建（透传 `--release`）。
   release : Bool
+  -- | 覆盖框架包目录（空串 = 取依赖闭包里的 `vuna-web`）。
+  frameworkDir : String
 deriving (Selectors)
 
 -- | 一次构建的布局。
@@ -47,8 +49,7 @@ buildApp appDir opts =
       ErrC e => failWith 2 (diagText e)
       OkC ctx =>
         do
-          dirsR <- depDirsOf ctx
-          case dirsR of
+          case depDirsOf opts.frameworkDir ctx of
             ErrC e => failWith 2 (diagText e)
             OkC dirs =>
               do
@@ -68,19 +69,17 @@ failWith code msg =
     pure code
 
 -- | 取应用依赖闭包里的 `vuna-web` 与 `vuna-base` 包目录（`Pair webDir baseDir`）。
--- | 用应用自己那一份实例，避免同一张图里出现重名包；`VUNA_WEB` 可覆盖框架目录。
-depDirsOf : Member nEnv EnvOp r => Pkg.PackageContext -> Eff r (Check (String, String))
-depDirsOf ctx =
-  do
-    override <- envGetEnv "VUNA_WEB"
-    case depDirOf "vuna-base" ctx of
-      Nothing => pure (err "application must depend on vuna-base")
-      Just base =>
-        case webChoice override ctx of
-          Nothing => pure (err "application must depend on vuna-web")
-          Just web => pure (OkC (web, base))
+-- | 用应用自己那一份实例，避免同一张图里出现重名包；`--framework` 可覆盖框架目录。
+depDirsOf : String -> Pkg.PackageContext -> Check (String, String)
+depDirsOf framework ctx =
+  case depDirOf "vuna-base" ctx of
+    Nothing => err "application must depend on vuna-base"
+    Just base =>
+      case webChoice framework ctx of
+        Nothing => err "application must depend on vuna-web"
+        Just web => OkC (web, base)
 
--- | `VUNA_WEB` 优先，否则取依赖闭包里的 `vuna-web`。
+-- | `--framework` 优先，否则取依赖闭包里的 `vuna-web`。
 webChoice : String -> Pkg.PackageContext -> Maybe String
 webChoice override ctx = if strLength override > 0 then Just override else depDirOf "vuna-web" ctx
 

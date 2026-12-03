@@ -116,7 +116,7 @@ myapp/.vuna-web/bin/myapp tcp:127.0.0.1:8080
   同一条构建链）→ 把产物改名成应用名。
 - **不写第二套 codegen**：编译、split、缓存、目标选择全部复用编译器包；它只做编排。
 - **依赖来源**：适配包的 `vuna-base` / `vuna-web` 取**应用自己依赖图里的实例**（模块根名 →
-  包目录），因此同一个依赖图里不会出现两个 `vuna-base`；`VUNA_WEB` 可覆盖框架目录。
+  包目录），因此同一个依赖图里不会出现两个 `vuna-base`；`--framework DIR` 可覆盖框架目录。
 - **目标**：默认 `--target ocaml`。`native` 目前不能构建服务端——native 宿主层还没有网络
   原语（`@vuna@host@tryNet*` 报 `runtime function values are not supported yet`），等
   native-effects 那条线补上网络后再说。
