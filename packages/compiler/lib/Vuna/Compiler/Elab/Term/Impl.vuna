@@ -3529,7 +3529,11 @@ specializeOpAppFuel fuel globals ctx ec name args sp =
 -- 退化到分钟级）：
 --   * String：具体实例 `interp s = s`（恒等）；
 --   * Int：blanket + `Show Int` ⇒ `strFromInt e`；
---   * Nat：blanket + `Show Nat` ⇒ `strFromInt (toInt e)`。
+--   * Nat：blanket + `Show Nat` ⇒ `strFromInt (toInt e)`；
+--   * Float：blanket + `Show Float` ⇒ `strFromFloat e`。
+-- Int / Nat / Float 的快捷降级前都检查是否存在**具体**实例（用户 `instance Interp Float`
+-- 等），存在则回退正常字典路径，语义不被静默覆盖。String 由 base 的具体实例固定为恒等
+-- （重复实例会直接报 `TC_DuplicateInstance`）。
 -- 其它类型（用户 ADT 等）仍走正常字典路径，语义不变。
 specializeInterpPrimApp : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
 specializeInterpPrimApp fuel globals ctx ec _name args _sp =
@@ -3544,7 +3548,7 @@ specializeInterpPrimApp fuel globals ctx ec _name args _sp =
                 (eTerm, eTy, ec1) =>
                   let
                     tyv = forceVal ec1 eTy
-                  in if isStringTyValue tyv then OkC (Just (eTerm, tyv, ec1)) else if isIntTy ec1 tyv && not (hasSpecificInterpInstance ec1 intTypeName) then OkC (Just (strFromIntTerm eTerm, strTyValue, ec1)) else if isNatTy ec1 tyv && not (hasSpecificInterpInstance ec1 natTypeName) then OkC (Just (strFromIntTerm (natToIntTerm eTerm), strTyValue, ec1)) else if isFloatTy ec1 tyv then OkC (Just (strFromFloatTerm eTerm, strTyValue, ec1)) else OkC Nothing
+                  in if isStringTyValue tyv then OkC (Just (eTerm, tyv, ec1)) else if isIntTy ec1 tyv && not (hasSpecificInterpInstance ec1 intTypeName) then OkC (Just (strFromIntTerm eTerm, strTyValue, ec1)) else if isNatTy ec1 tyv && not (hasSpecificInterpInstance ec1 natTypeName) then OkC (Just (strFromIntTerm (natToIntTerm eTerm), strTyValue, ec1)) else if isFloatTy ec1 tyv && not (hasSpecificInterpInstance ec1 floatTypeName) then OkC (Just (strFromFloatTerm eTerm, strTyValue, ec1)) else OkC Nothing
           )
       _ => OkC Nothing
 
