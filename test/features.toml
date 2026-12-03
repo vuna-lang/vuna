@@ -1,11 +1,11 @@
-# 覆盖率账本：feature → case 选择器（由 `vuna dev suite --all --audit-ledger` 校验）。
+# 认领账本：feature → case 选择器（由 `vuna-dev suite --all --audit-ledger` 校验）。
 #
 # 选择器三种写法：
 #   * `owner/family/`          前缀（整个 family）
 #   * `owner/family/prefix*`   前缀（family 内一组 case）
 #   * `owner/family/name`      精确 id
 #
-# 约束（`Vuna.Test.Coverage.coverageProblems`）：
+# 约束（`Vuna.Test.Features.ledgerProblems`）：
 #   * 每个 discovery case 至少被一个 feature 或 [aux] 认领；
 #   * 每个选择器至少命中一个 case（stale selector 直接失败）；
 #   * feature 的 `cases` 不能为空。

@@ -212,8 +212,8 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/bootstrap.md](docs/reference/bootstrap.md) | 种子策略、rotation 流程、fixed point、TCB 边界 |
 | [docs/reference/performance.md](docs/reference/performance.md) | 性能工程：怎么量（`log!` / `VUNA_OBS` 探针设施与纪律）、当前读数（冷 / 热 / 产物规模）、增长率与阶段构成 |
 | [docs/reference/performance-hotspots.md](docs/reference/performance-hotspots.md) | 性能热点：查找表（`HashMap` 与 `Ec` 索引）、冷 `check` / `build` 各阶段仍存在的开销与已否决的优化 |
-| [docs/reference/testing.md](docs/reference/testing.md) | 测试怎么写：四种形态（unit / typed / component / scenario）、family/steps、覆盖率账本、迁移指南 |
-| [docs/reference/testing-checks.md](docs/reference/testing-checks.md) | 测试门禁与基准：`checks/registry.toml`、shard / smoke / 覆盖率账本、后端自举 conformance、本地命令 |
+| [docs/reference/testing.md](docs/reference/testing.md) | 测试怎么写：四种形态（unit / typed / component / scenario）、family/steps、认领账本、迁移指南 |
+| [docs/reference/testing-checks.md](docs/reference/testing-checks.md) | 测试门禁与基准：`checks/registry.toml`、shard / smoke / 认领账本、后端自举 conformance、本地命令 |
 | [docs/reference/github-workflow.md](docs/reference/github-workflow.md) | issue / PR 协作：状态机、标签、backlog 精炼、type + area 门禁计划、合并队列与故障处理 |
 | [docs/reference/test-architecture.md](docs/reference/test-architecture.md) | 测试实现结构：四条执行路径、case/frontend、断言与 Bundle、宿主与 mock、调度与构建桶 |
 | [docs/reference/lint.md](docs/reference/lint.md) | lint 规则、`vuna.toml [lint]` 配置、源码抑制与门禁 |
