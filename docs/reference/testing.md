@@ -228,11 +228,11 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 <!-- test-inventory:begin -->
 | owner | 全部 case | fast + integration |
 | --- | --- | --- |
-| `base` | 47 | 47 |
+| `base` | 48 | 48 |
 | `cli` | 162 | 93 |
 | `compiler` | 964 | 907 |
 | `web-cli` | 1 | 0 |
-| **合计** | **1174** | **1047** |
+| **合计** | **1175** | **1048** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
