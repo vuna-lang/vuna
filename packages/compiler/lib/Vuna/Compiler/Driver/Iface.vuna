@@ -279,10 +279,10 @@ ifaceHashVersion : String
 ifaceHashVersion = "vuna-iface-hash 16 (canonical Nat literal)"
 
 -- ---------------------------------------------------------------
--- 哈希：接口哈希必须比 `strHash`（10 bit）强得多
+-- 哈希：接口身份需要强哈希，不能用通用容器哈希
 -- ---------------------------------------------------------------
--- `strHash` 是 0..1023 的 10 bit 哈希；接口哈希用它单发会在几百个模块上有可观测的碰撞
--- 概率，碰撞会直接导致「错误复用」。接口哈希用 SHA-256（`shaText`）；
+-- `strHash` / `hashStr` 是容器分布哈希，碰撞概率不适合作为「错误复用」的判定；
+-- 接口哈希用 SHA-256（`shaText`）；
 -- `hashTextStrong` 是「必须落成 Int」位置（排序键 / 工具缓存 / codegen unit key）的统一
 -- 强哈希：SHA-256 的 63-bit 派生键（`Hash.contentKey`），不做多 lane 盐折叠。
 export hashTextStrong : String -> Int
