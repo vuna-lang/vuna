@@ -2203,7 +2203,7 @@ holeSpan file (Pos line col off _) = Span file line col line col off off
 
 -- 洞内 token 的 parser fuel 种子（与 `stateFuel` 同形，按 token 数线性放大）。
 toksFuel : List PTok -> Int
-toksFuel toks = 128 * length toks + 1024
+toksFuel toks = stateFuelFor (natToInt (length toks))
 
 -- 洞内 token 全是文本块时拼成字符串（多行字面量在**模式**里只允许这种形态）。
 textPartsOf : List TmplPart -> Maybe String
