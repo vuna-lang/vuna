@@ -68,7 +68,7 @@ case " $VUNA_TEST_TIERS " in
   *" e2e "*) TIER_ARGS="$TIER_ARGS --tier tools" ;;
 esac
 # 后端矩阵：VUNA_TEST_BACKENDS 是空格分隔的目标名（ocaml / wasm / native）。
-# 只跑 `matrix` 声明的允许面（见 test/suite.toml 与 testing.md）。
+# 只跑 `matrix` 声明的允许面（见包 manifest 的 `[test.family.*]` 与 testing.md）。
 BACKEND_ARGS=""
 for backend in ${VUNA_TEST_BACKENDS:-}; do
   BACKEND_ARGS="$BACKEND_ARGS --backend $backend"
@@ -78,7 +78,7 @@ for matrix in ${VUNA_TEST_MATRICES:-}; do
   MATRIX_ARGS="$MATRIX_ARGS --matrix $matrix"
 done
 # 影响面切片：VUNA_TEST_AREAS 是空格分隔的 area 名（见 checks/registry.toml 的 [slices]），
-# 由 suite.toml 的 [family.areas] / steps 的 `# areas:` 认领。
+# 由包 manifest 的 `[test.family.*].areas` / steps 的 `# areas:` 认领。
 AREA_ARGS=""
 for area in ${VUNA_TEST_AREAS:-}; do
   AREA_ARGS="$AREA_ARGS --area $area"
@@ -106,7 +106,7 @@ selected=$("$VUNA" test --all --list --no-units $TIER_ARGS $BACKEND_ARGS $MATRIX
     exit 1
   fi
 fi
-# `--all` 读 test/suite.toml 的 driver 清单；清单只维护这一份。
+# `--all` 遍历 workspace members；family 配置随包 manifest。
 rc=0
 # shellcheck disable=SC2086
 "$VUNA" test --all --no-units --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS || rc=1

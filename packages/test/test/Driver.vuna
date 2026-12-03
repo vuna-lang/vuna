@@ -1,0 +1,21 @@
+-- | `Test.Source` / `Test.Driver` 的最小组合回归：来源 → 项目 → 选择。
+import Base.Data.List
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Case as Case
+import Test.Driver as Driver
+import Test.Source as Source
+
+main : String
+main =
+  let
+    c = Case.Case "pkg/unit/a" Case.defaultMeta Case.Ready (pure MkUnit)
+    src = Source.Source "pkg" "/tmp" [c]
+    driver = Driver.addSource src Driver.emptyDriver
+    project = Driver.projectOf driver
+    selected = Driver.selectedOf driver
+  in if length project.projectCases == 1 && length selected.projectCases == 1 then
+    ""
+  else
+    "driver lost case"

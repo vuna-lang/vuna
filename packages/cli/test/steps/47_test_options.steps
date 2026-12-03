@@ -1,27 +1,26 @@
 # 47) vuna test 选项：--list / --filter（可重复）/ --verbose / --fail-fast；
-#     默认输出与退出码不变（第 42 段已锁默认输出，这里锁这些开关的行为）。
+#     统一报告格式（pass/fail/skip + case id + 汇总）。
 #     夹具 $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30（root + member workspace + bad-* 独立失败夹具）复制到
 #     case 私有 $TMPDIR，重写所有 vuna.toml 的 vuna-base，避免与 §42/§47a 争 .output。
 run: dst="$TMPDIR/m38-test-m30"; rm -rf "$dst"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30 "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --list 2>&1
 exit: 0
-out-contains: -- test-m30 --
-out-contains: PureInt.vuna
-out-contains: -- test-m30-member --
+out-contains: test-m30/unit/PureInt.vuna
+out-contains: test-m30-member/unit/PureMember.vuna
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter Pure 2>&1
 exit: 0
-out-contains: workspace: 4 passed, 0 failed
+out-contains: 4 case(s), 0 failed, 0 skipped
 out-not-contains: IoPass.vuna
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter IoPass --filter member 2>&1
 exit: 0
-out-contains: workspace: 2 passed, 0 failed
+out-contains: 2 case(s), 0 failed, 0 skipped
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter zzz-nomatch 2>&1
 exit: 0
-out-contains: workspace: 0 passed, 0 failed
+out-contains: 0 case(s), 0 failed, 0 skipped
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter IoPass --verbose 2>&1
 exit: 0
-out-contains: ok   IoPass.vuna (
+out-contains: pass test-m30/unit/IoPass.vuna (
 out-contains: total:
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter 2>&1
 exit: 2
@@ -31,9 +30,9 @@ run: ff="$TMPDIR/m38-ff"; mkdir -p "$ff/app" "$ff/test" "$ff/member/app" "$ff/me
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38-ff" 2>&1
 exit: 1
-out-contains: -- m38-ff-member --
-out-contains: workspace: 1 passed, 1 failed
+out-contains: m38-ff-member/unit/Pass.vuna
+out-contains: 2 case(s), 1 failed, 0 skipped
 run: "$VUNA" test "$TMPDIR/m38-ff" --fail-fast 2>&1
 exit: 1
-out-contains: workspace: 0 passed, 1 failed
-out-not-contains: -- m38-ff-member --
+out-contains: 2 case(s), 1 failed, 1 skipped
+out-not-contains: pass m38-ff-member/unit/Pass.vuna

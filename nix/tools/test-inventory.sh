@@ -90,15 +90,17 @@ check_smoke() {
 # ---- min_cases / areas JSON / docs 校验 ----------------------------------
 case "$mode" in
   --write)
-    for file in packages/*/test/suite.toml; do
-      owner=$(awk -F'"' '/^owner = / { print $2; exit }' "$file")
-      [ -n "$owner" ] || {
-        echo "test-inventory: $file has no owner" >&2
-        exit 1
-      }
-      count=$(owner_count "$owner")
-      sed -i "s/^min_cases = .*/min_cases = $count/" "$file"
-    done
+    ledger=test/ledger.toml
+    {
+      echo '# 测试 count 账本：owner → case 数下限（`test-inventory.sh` 维护）。'
+      echo '# family 配置在包 manifest 的 `[test.family.*]`；这里只放 CI 指标。'
+      echo ''
+      echo '[min_cases]'
+      for owner in $owners; do
+        printf '%s = %s
+' "$owner" "$(owner_count "$owner")"
+      done
+    } >"$ledger"
     jq -S . "$tmp/areas.json" >checks/data/area-counts.json
     # registry 切片的 VUNA_TEST_MIN_CASES 与 area 计数同源（vuna-dev checks run 用）。
     for area in $areas; do
@@ -116,17 +118,16 @@ case "$mode" in
       !skip { print }
     ' "$docs" >"$tmp/docs.md"
     mv "$tmp/docs.md" "$docs"
-    echo "test-inventory: wrote min_cases, checks/data/area-counts.json, $docs"
+    echo "test-inventory: wrote test/ledger.toml, checks/data/area-counts.json, $docs"
     check_smoke
     ;;
   --check)
     rc=0
-    for file in packages/*/test/suite.toml; do
-      owner=$(awk -F'"' '/^owner = / { print $2; exit }' "$file")
-      want="min_cases = $(owner_count "$owner")"
-      got=$(grep -E '^min_cases = ' "$file" | head -1)
+    for owner in $owners; do
+      want=$(owner_count "$owner")
+      got=$(awk -v o="$owner" '$1 == o && $2 == "=" { print $3; exit }' test/ledger.toml 2>/dev/null || true)
       if [ "$got" != "$want" ]; then
-        echo "test-inventory: $file: expected '$want', got '$got'（运行 --write）" >&2
+        echo "test-inventory: test/ledger.toml: $owner expected '$want', got '${got:-missing}'（运行 --write）" >&2
         rc=1
       fi
     done

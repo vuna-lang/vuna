@@ -133,7 +133,7 @@ runPackagesGo opts pkgs root =
         if opts.unitListOnly then
           do
             let driver = driverOf opts sources
-            _ <- consolePrint (TDriver.renderList driver)
+            _ <- consolePrint "${TDriver.renderList driver}\n"
             pure (OkC 0)
         else
           do
@@ -289,6 +289,8 @@ ownerOf pkg =
   let
     name = packageName pkg
   in if name == "" then
+    baseNameOf (packageDir pkg)
+  else if name == "vuna" then
     baseNameOf (packageDir pkg)
   else if startsWith "vuna-" name then
     substring (natFromInt 5) (byteLength name - natFromInt 5) name

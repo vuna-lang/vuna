@@ -97,3 +97,11 @@ modules = [
   "Prelude"
 
 ]
+
+# 测试语义：family 配置随包走（`dir` 相对包根）。
+[test.family.stdlib]
+areas = ["base", "runtime", "ir", "codegen-ocaml", "codegen-wasm", "codegen-native"]
+dir = "test/corpus/stdlib"
+matrix = "pure-cross"
+check = false
+tags = ["stdlib"]

@@ -1,7 +1,7 @@
 -- | `vuna test`：参数面、目录 / workspace 展开与退出码。
 --
 -- 执行器在 `Vuna.TestRunner`（unit / typed）与 `Vuna.Test.Run`（family / steps）；
--- 本模块只做参数解析与 `--all` 的清单 / 来源编排。
+-- 本模块只做参数解析与包 / workspace 的来源编排。
 module Vuna.Cli.Test where
 
 import Vuna.Cli.Args
@@ -13,6 +13,7 @@ import Vuna.Cli.Test.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.TestRunner
+import Vuna.Files
 import Vuna.Test.Suite
 import Vuna.Test.Run
 import Base.Data.Int
@@ -44,8 +45,8 @@ testArgs rest =
                 allTests parsed jobs timeout
               else
                 case parsed.positionals of
-                  [] => testRun (testOptsOf parsed jobs timeout) "."
-                  [dir] => testRun (testOptsOf parsed jobs timeout) dir
+                  [] => testRun parsed jobs timeout "."
+                  [dir] => testRun parsed jobs timeout dir
                   _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
 
 -- | 内部：`--jobs N|auto`——unit 缺省 1；`auto` = -1（交给 suite 的解析器）。
@@ -81,7 +82,7 @@ testOptsOf parsed jobs timeout =
     (flagSet parsed "list")
     (flagSet parsed "verbose")
     (flagSet parsed "fail-fast")
-    jobs
+    (if jobs <= 0 then 1 else jobs)
     timeout
     (flagSet parsed "strict-skips")
 
@@ -99,10 +100,9 @@ testTimeoutSecs flagValueSecs =
             Just n => if n < 0 then 120 else n
         )
 
--- | 内部：在一个目录上运行包内测试——目录必须先存在（exit 2），manifest 载入失败 exit 1。
--- 虚拟 workspace 根没有包：对成员逐个跑（只有一个成员时按单包跑）。
-testRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => UnitOpts -> String -> Eff r Int
-testRun opts dir =
+-- | 内部：在一个目录上运行测试——目录必须先存在（exit 2），manifest 载入失败 exit 1。
+testRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Eff r Int
+testRun parsed jobs timeout dir =
   do
     dirR <- requireDirectory dir
     case dirR of
@@ -114,88 +114,103 @@ testRun opts dir =
             ErrC e => toolFailure (diagText e)
             OkC workspace =>
               case workspace.workspaceRoot of
-                Just pkg => finish (runPackageTests opts pkg)
+                Just pkg =>
+                  do
+                    hasTest <- pathExistsDir "${packageDir pkg}/test"
+                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout (flagSet parsed "units-only") (flagSet parsed "no-units") (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/test"
                 Nothing =>
                   case workspace.workspaceMembers of
                     [] => toolFailure "workspace has no packages"
-                    [only] => finish (runPackageTests opts only)
-                    pkgs => finish (runWorkspaceTests opts dir pkgs)
-
--- | 内部：把运行结果收成退出码。
-finish : Member nConsole ConsoleOp r => Eff r (Check Int) -> Eff r Int
-finish action =
-  do
-    codeR <- action
-    case codeR of
-      ErrC e =>
-        do
-          _ <- consolePrint "error: ${diagText e}\n"
-          pure 1
-      OkC code => pure code
+                    pkgs => runCombined parsed jobs timeout (flagSet parsed "units-only") (flagSet parsed "no-units") pkgs dir
 
 -- ---------------------------------------------------------------
--- `--all`：driver 清单 + workspace 成员 unit
+-- `--all`：workspace 成员（family + unit）
 -- ---------------------------------------------------------------
--- | 内部：`--all` 入口。先跑根 `test/suite.toml` 的 driver 清单，再跑所有成员的 unit。
+-- | 内部：`--all` 入口。
 allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Eff r Int
 allTests parsed jobs timeout =
   if flagSet parsed "audit-ledger" then
     toolError "--audit-ledger 已迁移到 vuna-dev，请用 `vuna-dev test ledger`"
   else
-    case suiteShardOf parsed of
-      ErrC e => toolError (diagText e)
-      OkC shard =>
-        case suiteRepeatOf parsed of
-          ErrC e => toolError (diagText e)
-          OkC repeat =>
-            case suiteSeedOf parsed of
-              ErrC e => toolError (diagText e)
-              OkC seed =>
-                do
-                  loaded <- parseSuiteFile "test/suite.toml"
-                  case loaded of
-                    ErrC e => toolError (diagText e)
-                    OkC driver =>
-                      do
-                        suiteRc <- runSuites parsed jobs timeout shard repeat seed driver.suiteSuites 0
-                        if flagSet parsed "no-units" then
-                          pure suiteRc
-                        else
-                          do
-                            unitTimeout <- testTimeoutSecs timeout
-                            pkgsR <- workspacePackages "."
-                            case pkgsR of
-                              ErrC e =>
-                                do
-                                  _ <- consolePrint "error: ${diagText e}\n"
-                                  pure (if suiteRc /= 0 then suiteRc else 1)
-                              OkC pkgs =>
-                                do
-                                  unitRcR <- runWorkspaceTests (testOptsOf parsed (if jobs <= 0 then 1 else jobs) unitTimeout) "." pkgs
-                                  case unitRcR of
-                                    ErrC e =>
-                                      do
-                                        _ <- consolePrint "error: ${diagText e}\n"
-                                        pure (if suiteRc /= 0 then suiteRc else 1)
-                                    OkC unitRc => pure (if suiteRc /= 0 then suiteRc else unitRc)
+    do
+      pkgsR <- workspacePackages "."
+      case pkgsR of
+        ErrC e => toolFailure (diagText e)
+        OkC pkgs => runCombined parsed jobs timeout (flagSet parsed "units-only") (flagSet parsed "no-units") pkgs "."
 
--- | 内部：依次跑 driver 清单；桶下标按 suite 序号轮转。
-runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> List String -> Int -> Eff r Int
-runSuites parsed jobs timeout shard repeat seed [] _ = pure 0
-runSuites parsed jobs timeout shard repeat seed (path :: rest) k =
+-- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑 unit。
+runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Bool -> Bool -> List Package -> String -> Eff r Int
+runCombined parsed jobs timeout unitsOnly noUnits pkgs root =
+  case suiteShardOf parsed of
+    ErrC e => toolError (diagText e)
+    OkC shard =>
+      case suiteRepeatOf parsed of
+        ErrC e => toolError (diagText e)
+        OkC repeat =>
+          case suiteSeedOf parsed of
+            ErrC e => toolError (diagText e)
+            OkC seed =>
+              do
+                suiteRc <-
+                  if unitsOnly then
+                    pure 0
+                  else
+                    do
+                      suitesR <- collectSuites pkgs
+                      case suitesR of
+                        ErrC e => toolError (diagText e)
+                        OkC suites => runSuites parsed jobs timeout shard repeat seed suites 0
+                if noUnits then
+                  pure suiteRc
+                else
+                  do
+                    unitRcR <- runUnits parsed jobs timeout root pkgs False
+                    combineRc suiteRc unitRcR
+
+-- | 内部：跑 unit / typed 阶段。
+runUnits : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> List Package -> Bool -> Eff r (Check Int)
+runUnits parsed jobs timeout root pkgs skipped =
+  if skipped then
+    pure (OkC 0)
+  else
+    do
+      unitTimeout <- testTimeoutSecs timeout
+      runWorkspaceTests (testOptsOf parsed jobs unitTimeout) root pkgs
+
+-- | 内部：合并 suite / unit 退出码。
+combineRc : Member nConsole ConsoleOp r => Int -> Check Int -> Eff r Int
+combineRc suiteRc (ErrC e) =
   do
-    rc <- runOneSuite parsed jobs timeout (fmap (shiftShard k) shard) repeat seed path
+    _ <- consolePrint "error: ${diagText e}\n"
+    pure (if suiteRc /= 0 then suiteRc else 1)
+combineRc suiteRc (OkC unitRc) = pure (if suiteRc /= 0 then suiteRc else unitRc)
+
+-- | 内部：发现所有带 `[test.family.*]` 的包 suite。
+collectSuites : Member nFs FsOp r, Member nEnv EnvOp r => List Package -> Eff r (Check (List Suite))
+collectSuites [] = pure (OkC [])
+collectSuites (pkg :: rest) =
+  do
+    loaded <- parsePackageTestFile "${packageDir pkg}/vuna.toml"
+    case loaded of
+      ErrC e => pure (ErrC e)
+      OkC suite =>
+        do
+          more <- collectSuites rest
+          pure (
+              case more of
+                ErrC e => ErrC e
+                OkC xs => OkC (if List.length suite.suiteFamilies == 0 then xs else suite :: xs)
+            )
+
+-- | 内部：依次跑包 suite；桶下标按序号轮转。
+runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> List Suite -> Int -> Eff r Int
+runSuites _ _ _ _ _ _ [] _ = pure 0
+runSuites parsed jobs timeout shard repeat seed (suite :: rest) k =
+  do
+    rc <-
+      runSuite (suiteOptsOf parsed jobs timeout (fmap (shiftShard k) shard) repeat seed suite) suite
     more <- runSuites parsed jobs timeout shard repeat seed rest (k + 1)
     pure (if rc /= 0 then rc else more)
-
--- | 内部：解析一个 suite 文件并执行。
-runOneSuite : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> String -> Eff r Int
-runOneSuite parsed jobs timeout shard repeat seed path =
-  do
-    loaded <- parseSuiteFile path
-    case loaded of
-      ErrC e => toolError (diagText e)
-      OkC suite => runSuite (suiteOptsOf parsed jobs timeout shard repeat seed) suite
 
 -- | 内部：桶下标轮转——`(i + k) mod n`。
 shiftShard : Int -> (Int, Int) -> (Int, Int)
@@ -207,10 +222,10 @@ shiftShard k pair =
   in (s - s / n * n, n)
 
 -- | 内部：拆包选项（字段顺序与 `SuiteOpts` 一致）。
-suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> SuiteOpts
-suiteOptsOf parsed jobs timeout shard repeat seed =
+suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> Suite -> SuiteOpts
+suiteOptsOf parsed jobs timeout shard repeat seed suite =
   SuiteOpts
-    "test/suite.toml"
+    "${suite.suiteRoot}/vuna.toml"
     jobs
     (flagSet parsed "list")
     (flagSet parsed "verbose")
