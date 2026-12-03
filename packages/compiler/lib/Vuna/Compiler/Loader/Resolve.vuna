@@ -135,6 +135,9 @@ ctorCandsOf (d :: rest) =
 -- | 解析期命名空间（`release` 决定 assert/todo 拒绝检查是否生效；
 -- `modules` 用来建「模块名 → 模块」表，解析每个引用时不再线性扫模块表；
 -- `imports` 一次算出 open import 的模块名，逐引用查表时不再重算）。
+--
+-- 内部名放行的包身份不在这里填：模块按模块名查模块表（模块自带来源包），入口的包
+-- 由 `resolveEntry` 覆写 `nsPackage`。
 export namespacesOfWith : Bool -> List Module -> List Decl -> List Import -> Namespaces
 namespacesOfWith release modules decls imports =
   let
@@ -155,7 +158,8 @@ namespacesOfWith release modules decls imports =
     nsModuleTbl = tbl,
     nsOpenNames = openNames,
     nsOpenIdx = openIndicesOf tbl openNames,
-    nsRelease = release
+    nsRelease = release,
+    nsPackage = ""
   }
 
 -- 本模块内某个短名的构造子 canonical 目标（含 record）。
@@ -819,7 +823,7 @@ resolvePatAlg _fuel modules label prefix ns imports =
             case classify name of
               Just (RsTuple a) => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports (tupleCtorName a))) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
               Just RsTupleUnit => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
-              _ => if isInternalSyntaxName name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
+              _ => if isInternalSyntaxName name then if isAllowedInternalName ns modules prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
     (\name => \fields => \sp => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
 
@@ -989,10 +993,34 @@ checkDebugConstruct release sp name resolved scope =
   else
     OkC (EVar resolved sp)
 
+-- 内部名放行的唯一判据：parser 合成的表面标记（任何包都放行，源码写不出），
+-- 其余 `@vuna@…`（内建类型、宿主原语、重载候选、宏 / do 标记）只对第一方包
+-- （`Frontend.Name.allowsInternalNames`）放行。
+--
+-- 包身份不从模块名推断：模块名来自路径，普通包可以伪造 `lib/Base/X.vuna` 而不属于
+-- base。模块按模块名在加载期模块表里查它所属的包根（`modulePackageIn`）；入口不在
+-- 模块表里，用 `nsPackage`（入口的包由 `resolveEntry` 从包上下文填入）。
+isAllowedInternalName : Namespaces -> List Module -> String -> String -> Bool
+isAllowedInternalName ns modules unitName name =
+  allowsInternalNames (unitPackage ns modules unitName) || isParserSyntaxName name
+
+-- 当前编译单元所属包：先在模块表里按名字查（模块带来源包根）；查不到时用入口包。
+-- 两者都为空 = ad-hoc 文件，不放行（安全方向）。
+unitPackage : Namespaces -> List Module -> String -> String
+unitPackage ns modules unitName =
+  case modulePackageIn modules unitName of
+    "" => ns.nsPackage
+    pkg => pkg
+
+-- | 模块名 → 所属包名（`moduleNameOf` / `modulePackageOf` 的查询）。查不到给空串。
+modulePackageIn : List Module -> String -> String
+modulePackageIn [] _ = ""
+modulePackageIn (m :: rest) name =
+  if moduleNameOf m == name then modulePackageOf m else modulePackageIn rest name
+
 -- parser 合成的表面标记（列表字面量 / 元组 / perform / handle / row@at / f@name / 类型标注）
 -- 与 `handle` op λ 的合成 binder 名：任何包都放行，因为源码写不出这些名字。
--- 其余 `@vuna@…`（内建类型、宿主原语、重载候选、宏 / do 标记）只在编译器 / 标准库 /
--- 第一方观测库模块里可见。
+-- 其余 `@vuna@…`（内建类型、宿主原语、重载候选、宏 / do 标记）只在第一方包的模块里可见。
 isParserSyntaxName : String -> Bool
 isParserSyntaxName name =
   case classify name of
@@ -1041,7 +1069,7 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
     case expr of
       -- `_` / `?name` 是洞，不是可解析的名字（`_` 也走 `dtPreludeNames`，命名洞必须
       -- 在这里直接放行，否则会报 unbound variable）。
-      EVar name sp => if isHoleName name then OkC (EVar name sp) else if startsWith "!" name && strLength name > 1 then hiddenRef name sp else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isParserSyntaxName name || isCompilerModulePrefix prefix then OkC (EVar name sp) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownVariable name) name) else if containsDot name then resolveDottedExpr modules label prefix ns imports scope name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope name)) (\n => checkDebugConstruct ns.nsRelease sp name n scope)
+      EVar name sp => if isHoleName name then OkC (EVar name sp) else if startsWith "!" name && strLength name > 1 then hiddenRef name sp else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns modules prefix name then OkC (EVar name sp) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownVariable name) name) else if containsDot name then resolveDottedExpr modules label prefix ns imports scope name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope name)) (\n => checkDebugConstruct ns.nsRelease sp name n scope)
       -- 内置宏标记必须在 `Loader.Expand` 里展开；走到这里说明展开漏了（internal error，
       -- 不静默透传成普通内部名）。
       -- section 必须在 Loader.Fixity 重排里消除（严格执行契约「rename 后不存在」），
@@ -1416,7 +1444,7 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       -- 其它表达式仍报 invalid type expression。
       EInt n _ => OkC ty
       EStr s _ => OkC ty
-      EVar name sp => if memName name bound then OkC ty else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then OkC ty else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
+      EVar name sp => if memName name bound then OkC ty else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns modules prefix name then OkC ty else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownType name) name) else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
       EApp fn args sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound fn) (\fn2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\dtv => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dtv) args) (\args2 => OkC (EApp fn2 args2 sp)))
       -- 同上——只做结构递归，允许与否交给下游检查器。
       EPi name implicit qty dom cod sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
@@ -1554,12 +1582,12 @@ resolveDeclWithImplicitScopes scopes modules label prefix ns imports d =
 
 -- entry 文件的构造子也按族限定（`Data.Ctor`），同名构造子互不覆盖。
 export resolveEntry : Bool -> List Module -> String -> String -> List Import -> List Decl -> Check (List Decl)
-resolveEntry release modules _entryPkg entryModule imports decls =
+resolveEntry release modules entryPkg entryModule imports decls =
   resolveProgram
     modules
     "<entry>"
     entryModule
-    (namespacesOfWith release modules decls imports)
+    ({ namespacesOfWith release modules decls imports | nsPackage = entryPkg })
     imports
     decls
 

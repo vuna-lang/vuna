@@ -188,7 +188,8 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 
 `seed-ocaml/` 里没有工具链模块，但编译器自身需要文件读写。这条边界**不由 manifest 门控**：
 没有 `[capabilities]` / `[trust]` / `[privileged]`，也没有宿主模块 import 门控；宿主原语的
-可见性由 `@vuna@` 内部名规则给出（源码写不出），同样不是 manifest 门控。
+可见性由 `@vuna@` 内部名规则给出（源码写不出）——放行按**包归属**（第一方包清单，
+`Frontend.Name.allowsInternalNames`），伪造 `lib/Base/X.vuna` 不受信；同样不是 manifest 门控。
 
 - **seed 闭包不变**：seed 只含 compiler 包入口闭包；编译器与 base 的 Eff handler 直调
   隐藏宿主原语 `@vuna@prim_eff_*` / `@vuna@host@*`（`Eff []` 叶子）。动作类型是唯一的

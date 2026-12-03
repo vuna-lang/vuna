@@ -1,0 +1,7 @@
+-- 伪造模块名不改变包归属：模块名来自路径（`lib/Base/Scope.vuna`），普通包因此声明
+-- `module Base.Scope` 也只是普通包的一个模块。`@vuna@` 内部名的放行按包身份判定
+-- （`Frontend.Name.allowsInternalNames`），伪造 `Base.*` / `Vuna.*` 模块名拿不到它。
+module Base.Scope where
+
+export probe : Int
+probe = @vuna@prim_mrefRead
