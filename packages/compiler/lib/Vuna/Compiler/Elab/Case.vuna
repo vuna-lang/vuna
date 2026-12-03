@@ -335,7 +335,7 @@ firstColumnCover ec ctx ty =
     Just (colCtx, colTy) =>
       case forceVal ec colTy of
         VNeutral (NGlobal fam idxs) =>
-          case dtDataLookup fam (ecDatas ec) of
+          case dtDataLookupEc ec fam of
             Nothing => OkC Nothing
             Just dd => firstColumnCoverGo colCtx ec idxs (dtDataCtors dd) [] []
         _ => OkC Nothing
@@ -380,7 +380,7 @@ isEmptyFamilyValue ec depth v =
           if not (rigidIdxVals sp) then
             False
           else
-            case dtDataLookup g (ecDatas ec) of
+            case dtDataLookupEc ec g of
               Just dd => allCtorsUnsatisfiable ec dd sp depth
               Nothing => False
         _ => False

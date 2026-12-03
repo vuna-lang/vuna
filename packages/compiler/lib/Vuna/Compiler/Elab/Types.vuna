@@ -8,6 +8,7 @@ import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Base.Container.Queue as Queue
 import Base.Data.List as List
+import Base.Data.String
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
@@ -245,6 +246,8 @@ export record Ec(..) where
   ecSols : List (Int, Value)
   ecDefsRev : List (String, Term)
   ecDatas : List DtData
+  -- | 族名 → DtData（与 `ecDatas` 同步维护的 O(1) 索引；真相仍是 `ecDatas`）。
+  ecDataTbl : HashMap String DtData
   ecDepthOfMeta : List (Int, Int)
   ecGoals : List DtGoal
   -- 实例表是 `InstStore`（权威列表 + 按头族索引）。
@@ -283,7 +286,7 @@ ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
-ecDefs (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+ecDefs (Ec next sols defs datas dtbl depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   reverse defs
 
 -- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
@@ -303,11 +306,11 @@ ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
 -- | 全实例表（`InstStore` 的 list 权威视图）。
 export ecInstList : Ec -> List DtInst
-ecInstList (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+ecInstList (Ec next sols defs datas dtbl depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   insts.instsList
 
 export ecInstsFamily : Ec -> String -> List DtInst
-ecInstsFamily (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) fam =
+ecInstsFamily (Ec next sols defs datas dtbl depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) fam =
   instStoreFamily insts fam
 
 -- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
@@ -317,7 +320,7 @@ ecInstsFamily (Ec next sols defs datas depths goals insts classes dgoals deftbl 
 -- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
 -- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
 export ecInstsAudit : Ec -> Bool
-ecInstsAudit (Ec next sols defs datas depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+ecInstsAudit (Ec next sols defs datas dtbl depths goals insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   let
     pairs = HashMap.toList insts.instsByFamily
     list = insts.instsList
@@ -448,6 +451,7 @@ ecEmpty =
     []
     []
     []
+    (HashMap.fromList [])
     []
     []
     instStoreEmpty
@@ -587,12 +591,21 @@ ctorFamilyEntryOf d =
 export ctorFamilyOfDatas : List DtData -> List (String, Bool, List (String, Int))
 ctorFamilyOfDatas datas = map ctorFamilyEntryOf datas
 
+dataPairOf : DtData -> (String, DtData)
+dataPairOf d = (dtDataName d, d)
+
+-- | 从 `DtData` 列表建立族名索引（与 `ecDatas` 同序，后出现的同名覆盖前面的）。
+export dataTblOfDatas : List DtData -> HashMap String DtData
+dataTblOfDatas datas = HashMap.insertAll (map dataPairOf datas) (HashMap.fromList [])
+
 export ecAddData : Ec -> DtData -> Ec
 ecAddData ec d =
   let
     ctortbl2 = HashMap.insertAll (dataCtorPairs d) (ecCtorTbl ec)
+    datatbl2 = HashMap.insertAll [(dtDataName d, d)] (ecDataTbl ec)
   in { ec
     | ecDatas = append (ecDatas ec) [d],
+    ecDataTbl = datatbl2,
     ecCtorTbl = ctortbl2,
     ecCtorFamily = append (ecCtorFamily ec) [ctorFamilyEntryOf d],
     ecHasLinear = if dtDataLinear d then True else ecHasLinear ec
