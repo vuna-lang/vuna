@@ -18,15 +18,16 @@
 
 | 路径 | 入口 | 并行模型 | 超时 | 报告 |
 | --- | --- | --- | --- | --- |
-| **suite** | `vuna test --all` → `Vuna.Cli.Test` → `Vuna.Test.Run.runSuite` → `runNext` | 单进程；`--jobs > 1` 且非 fail-fast 时按 `Test.Schedule` LPT 分桶，桶体 `runTestRow` 收成 `Eff []` 后 `parMapEffWith`；steps 与普通 case 一起分桶，桶内顺序 | `Test.Engine` 协作式预算（跑完后 `applyTimeout`）；子进程 case 内部沿用 per-case 子进程超时 | `Test.Report` pretty / JSONL；耗时表 / `--timings` / `jitter` 行 |
+| **suite** | `vuna test --all` → `Vuna.Cli.Test` → `Vuna.Test.Run.runSuite` → `Test.Driver` | 单进程；`--jobs > 1` 且非 fail-fast 时 `Test.Driver.runIO` 按 LPT 分桶，桶体 `runTestRow` 收成 `Eff []` 后 `parMapEffWith`；每桶独立 `Env`（TMPDIR / 精化会话），steps 与普通 case 一起分桶、桶内顺序 | `Test.Engine` 协作式预算（跑完后 `applyTimeout`）；子进程 case 内部沿用 per-case 子进程超时 | `Test.Report` pretty / JSONL；耗时表 / `--timings` / `jitter` 行 |
 | **typed wrapper** | `vuna test <pkg>` 的 `test/Typed/*.vuna` | 生成 wrapper 调 `Test.Engine.runProjectMixed`；外层 unit case 由同一 `Driver` 执行 | `Test.Engine` 协作式预算 | 外层 `Test.Report`；wrapper 失败输出并入失败详情 |
 | **包内单测** | `vuna test <pkg>` 的顶层 `test/*.vuna` | `Test.Driver.runIO` → `Test.Engine.runProjectParIO` 的 LPT 桶；`--jobs N` 控制桶数 | `VUNA_TEST_TIMEOUT`（默认 120s）写进 case 预算；构建 / 运行由 `HostRun` 硬超时，纯值测试靠核心求值 fuel | `Test.Report` pretty / JSONL；`N case(s), M failed, K skipped` |
 
 要点：
 
-- suite 只有一个执行器：discovery 在 `Vuna.Test.Suite` 从包 manifest 的 `[test.family.*]` 为每个夹具构造 `Case`（元数据 +
-  `caseBodyOf env`），`Run.nextCaseOf` 物化成 `Test.Case`；steps 走 `caseSteps` 路径，
-  其余直接执行 body。报告与计数交给 `Test.Engine` / `Test.Report`。
+- suite 只有一个执行器：discovery 在 `Vuna.Test.Suite` 从包 manifest 的 `[test.family.*]` 为每个夹具构造 `Suite.Case`（元数据 +
+  `caseBodyOf env`）；`Vuna.Test.Run` 把 case 集装成 `Test.Source`，**选择 / 分片 / LPT / 报告 / 退出码
+  全部交给 `Test.Driver`**（与 unit 同一条接缝）。`driverPrepare` 在桶启动前用该桶的 `Env` 物化成可执行
+  `Test.Case`（steps 走 `caseSteps` 路径）。`Run` 只保留 fixture 流水线、构建桶与 suite 特有的审计/耗时表。
 - 没有持久化的 verdict 缓存：golden / error / steps 每次都真正执行；内存里的
   `Test.Report.CaseResult` / `Summary` 只服务本次报告。可复用的只有输入寻址的模块状态（对象库）。
 
@@ -53,24 +54,25 @@
 选择与调度（`Test.Engine`）：
 
 - 过滤顺序：id → tag → tier → matrix → 子串（id 或任一 tag 含子串）。
-- `Test.Engine.shard` 只是**下标取模**；`Run.applyShard` 才是按耗时均衡分片。
-- `planJobs` 的 LPT 权重固定为 1，不接耗时表；耗时表只在 `Vuna.Test.Run` 的 LPT 里用。
+- `Test.Driver.shardBy` 是 suite / unit 共用的**按耗时 LPT 分片**（`--shard i/N`）；`Test.Engine.shard` 只是下标取模，保留给纯引擎用例。
+- LPT 权重由 `Test.Driver.withCost` 注入；suite 用实测耗时表（`.local/test-suite/costs.tsv` 覆盖 `test/suite/costs.baseline`），
+  unit 用 case 的 `metaCostHint`（缺省 1）。
 
 ## 4. Frontend 与 case body
 
 discovery 在 `Vuna.Test.Suite` 从包 manifest 的 `[test.family.*]` 直接为每种夹具构造 `Case`：稳定元数据（id / tags / tier /
 matrix / timeout / lane / inputs / cost hint / state）加一个 `caseBodyOf : Env -> Eff … Unit`
-闭包；运行时 `Run.nextCaseOf` 把它物化成 `Test.Case`。
+闭包；运行时由 `Vuna.Test.Run` 的 `driverPrepare` 用桶的 `Env` 物化成 `Test.Case`。
 
 | 夹具 | body |
 | --- | --- |
-| golden（`.out` / `.interp.out` / `.run.out`） | `Dev.Test.Golden`：interp / check / compile / build / run；跨后端按 matrix 分派 |
-| error（`.diag.json`） | `Dev.Test.Error` + `Dev.Test.Diag`：结构化诊断、`--bless-diag` |
-| `check-ok` / `check-error` | `Dev.Test.Check`：进程内 check |
-| `check-session` | `Dev.Test.Check`：进程内会话优先；会话不可用即失败 |
-| lint / fix | `Dev.Test.Lint`：进程内 lint / fix |
-| runtime（`.run.err` / `.run.exit`） | `Dev.Test.Runtime`：compile+build+run |
-| seed | `Dev.Test.Seed`：seed 编译器冒烟 |
+| golden（`.out` / `.interp.out` / `.run.out`） | `Vuna.Test.Pipeline.Golden`：interp / check / compile / build / run；跨后端按 matrix 分派 |
+| error（`.diag.json`） | `Vuna.Test.Pipeline.Error` + `Vuna.Test.Pipeline.Diag`：结构化诊断、`--bless-diag` |
+| `check-ok` / `check-error` | `Vuna.Test.Pipeline.Check`：进程内 check |
+| `check-session` | `Vuna.Test.Pipeline.Check`：进程内会话优先；会话不可用即失败 |
+| lint / fix | `Vuna.Test.Pipeline.Lint`：进程内 lint / fix |
+| runtime（`.run.err` / `.run.exit`） | `Vuna.Test.Pipeline.Runtime`：compile+build+run |
+| seed | `Vuna.Test.Pipeline.Seed`：seed 编译器冒烟 |
 | steps（`*.steps`） | `Run` 的 steps 执行器；`caseSteps` 非空时由 `caseBody` 选择 |
 
 发现失败不再是一个 case kind：`Case.caseState = Broken msg`，`Test.Engine` 直接产出失败结果。
@@ -96,8 +98,8 @@ suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`�
 | 结构 | 位置 | 用途 |
 | --- | --- | --- |
 | `Test.Expect` / `Test.Bundle` | `packages/test/lib` | typed / suite；soft 断言 + 结构化事件 |
-| `Vuna.Test.Expect`（`ExpectDiff`） | `packages/dev/lib` | 诊断投影：`severity|code|file|line|col` 多重集 |
-| `Vuna.Test.Run.Assertion` | `packages/dev/lib` | steps 执行器内部断言；只在本模块内使用 |
+| `Vuna.Test.Pipeline.Expect`（`ExpectDiff`） | `packages/test/app/Vuna/Test/Pipeline` | 诊断投影：`severity|code|file|line|col` 多重集 |
+| `Vuna.Test.Run.Assertion` | `packages/test/app/Vuna/Test/Run` | steps 执行器内部断言；只在本模块内使用 |
 
 - `Test.Env.check` 是 soft：追加断言并继续；`hardFail` / `skipCase` / `exitCase` 中止当前
   case。`Test.Engine` 在 case 跑完后统一判 `Passed/Failed/Skipped` 并应用超时预算。
@@ -128,12 +130,12 @@ suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`�
 
 ## 7. 调度、状态与构建桶
 
-suite 调度：
+suite 调度（`Test.Driver`）：
 
-- `--jobs > 1` 且非 `--fail-fast`：按 `Test.Schedule` 的 LPT 把 case 分到 N 个桶，桶体在
-  `parMapEffWith` 里顺序执行；结果按全局下标稳定合并。
+- `--jobs > 1` 且非 `--fail-fast`：`Test.Driver.runIO` 按 LPT 把 case 分到 N 个桶，桶体在
+  `parMapEffWith` 里顺序执行；结果按全局下标稳定合并。每桶 `Env` 有独立 `envTmp` / 精化会话。
 - `--fail-fast`：单桶顺序执行，失败后不再启动后续 case。
-- `--shard i/N` 在分桶之前按耗时均衡分桶；`--all` 时桶下标按 suite 序号轮转，避免各
+- `--shard i/N` 在分桶之前按耗时 LPT 分桶；`--all` 时桶下标按 suite 序号轮转，避免各
   suite 的重 case 撞在同一片。
 - 耗时表：`test/suite/costs.baseline` + 本机 `.local/test-suite/costs.tsv`（同 id 覆盖、
   按 discovery 剪枝）；`--shard` 运行不写回。
