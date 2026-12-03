@@ -282,7 +282,8 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
   `wasm` → `full` / `partial` / `none`，`partial` 的具体缺项写在注释里）。`partial` 表示
   「该标签下有 op 没实现」，家族分档是粗粒度近似：用例只要不碰缺的那条 op 仍可进该后端
   （如 wasm 的 `FsOp` 缺 symlink，`effect-common` 的相对路径 FS 仍在三端跑）。只有标签、
-  没有 op 信息的消费者（如未来的 `vuna test --target`）按 `full` 保守处理。`main` 行里的
+  没有 op 信息的消费者按 `full` 保守处理。`vuna test` 的包内单测固定跑 OCaml，不提供
+  `--target`（跨后端覆盖由 suite 的 `matrix` 承担，见 [decisions.md](decisions.md) DEC-test-target）。`main` 行里的
   内建标签用 `Driver.Dt.dtMainInfo`（同一份 `Lowering.Entry.mainRowTags`，与 entry 预装
   handler 同源）。
 - `--backend ocaml|wasm|native|all` 选执行目标：只保留 `matrixTargets` 允许该目标的 case；
