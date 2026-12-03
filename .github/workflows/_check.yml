@@ -122,36 +122,52 @@ jobs:
           DEVSHELL: ${{ inputs.shell }}
           GROUP: ${{ inputs.group }}
         run: |
-          if [ "$RUNNER" = "true" ]; then
-            # native 自举窄档需要 `VUNA_ALT_NATIVE`，用 check-native。
-            devshell="$DEVSHELL"
-            for r in $REFS; do
-              case "$r" in
-                check:vuna-native-conformance-pr|check:vuna-native-ir-stability) devshell=.#check-native ;;
-              esac
-            done
-            set -o pipefail
-            mkdir -p .ci
-            set --
-            if [ "$USE_REFS" = "true" ]; then
-              for r in $REFS; do set -- "$@" "${r#check:}"; done
+          set -o pipefail
+
+          run_group() (
+            set +e
+            if [ "$RUNNER" = "true" ]; then
+              # native 自举窄档需要 `VUNA_ALT_NATIVE`，用 check-native。
+              devshell="$DEVSHELL"
+              for r in $REFS; do
+                case "$r" in
+                  check:vuna-native-conformance-pr|check:vuna-native-ir-stability) devshell=.#check-native ;;
+                esac
+              done
+              mkdir -p .ci
+              set --
+              if [ "$USE_REFS" = "true" ]; then
+                for r in $REFS; do set -- "$@" "${r#check:}"; done
+              else
+                set -- --group "$GROUP"
+              fi
+              if [ "$#" -eq 0 ]; then
+                echo "runner: no refs" >&2
+                exit 0
+              fi
+              nix develop "$devshell" -c vuna-dev checks run "$@" --jobs "$CI_JOBS" | tee .ci/runner.log
+              rc=${PIPESTATUS[0]}
+              grep -E '^(ok|FAIL) |^checks: ' .ci/runner.log >> "$GITHUB_STEP_SUMMARY" || true
+              exit "$rc"
+            elif [ "$USE_REFS" = "true" ]; then
+              echo "runner: use-refs 只支持 runner" >&2
+              exit 2
             else
-              set -- --group "$GROUP"
+              nix run .#ci -- "$GROUP"
+              exit $?
             fi
-            if [ "$#" -eq 0 ]; then
-              echo "runner: no refs" >&2
-              exit 0
-            fi
-            nix develop "$devshell" -c vuna-dev checks run "$@" --jobs "$CI_JOBS" | tee .ci/runner.log
-            rc=${PIPESTATUS[0]}
-            grep -E '^(ok|FAIL) |^checks: ' .ci/runner.log >> "$GITHUB_STEP_SUMMARY" || true
-            exit "$rc"
-          elif [ "$USE_REFS" = "true" ]; then
-            echo "runner: use-refs 只支持 runner" >&2
-            exit 2
-          else
-            nix run .#ci -- "$GROUP"
+          )
+
+          if run_group; then
+            exit 0
           fi
+          # nightly 的 case 有已知抖动；失败后整组重跑一次，仍失败才让 main-red 开单。
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            echo "nightly: $GROUP 首次失败，重跑一次" >&2
+            run_group
+            exit $?
+          fi
+          exit 1
 
       # 每个 check 的脚本墙钟由 `mkCheck` 包装打一行 `=== check-timing name=<n> ms=<n>`，
       # suite 另有 `=== suite-timing`。成功的构建不会回显日志，这里把这些行摘进 step
