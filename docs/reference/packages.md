@@ -31,7 +31,7 @@
   没有单一包身份（`contextPackageName` 为空串）；成员目录内的文件仍用最近的包上下文。
 - **成员路径可以嵌套**：`members` 是相对 workspace 根的相对路径（如
   `packages/compiler`），不要求是根目录的直接子目录。本仓库的成员统一放在 `packages/`
-  下（`packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,base,obs,cli,toolkit,json,fmt,http,web,web-cli,test}`）；新增包 = 在 `packages/` 下建目录并在
+  下（`packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,base,obs,cli,toolkit,json,fmt,lint,http,web,web-cli,test}`）；新增包 = 在 `packages/` 下建目录并在
   `[workspace].members` 加一行。
 - 每包固定三目录：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
   `test/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；

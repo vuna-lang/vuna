@@ -20,7 +20,6 @@ import Vuna.Clean
 import Vuna.Doc
 import Vuna.Explain
 import Vuna.Fetch
-import Vuna.Lint
 import Vuna.Lsp
 import Vuna.Run
 import Vuna.Search
@@ -49,7 +48,6 @@ handlers =
   [
     Handler ["run"] (\rest => Vuna.Run.runRun rest),
     Handler ["test"] (\rest => testArgs rest),
-    Handler ["lint"] (\rest => Vuna.Lint.runLint rest),
     Handler ["doc"] (\rest => Vuna.Doc.runDoc rest),
     Handler ["search"] (\rest => Vuna.Search.runSearch rest),
     Handler ["map"] (\rest => mapArgs rest),
