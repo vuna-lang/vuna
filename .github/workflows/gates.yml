@@ -37,6 +37,9 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       suite: ${{ steps.plan.outputs.suite }}
       core: ${{ steps.plan.outputs.core }}
+      # detect 计划里轻量面（core）的引用数。汇总 job 用它作 `min-refs`：收到 0 个
+      # 却应有非零个，说明 core 输出没接通 / 被截断（gh#503），汇总门禁必须失败。
+      core-count: ${{ steps.plan.outputs.core-count }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -195,9 +198,15 @@ jobs:
             matrix='{"item":["none"]}'
           fi
           core=$(printf '%s' "$plan" | jq -r '[.core[] | select(test("^check:vuna-tests-(gate|e2e|units)$") | not)] | join(" ")')
+          # 轻量面（core）的条数，与 `core` 用同一个过滤器从 `$plan` 独立求出；汇总
+          # job 用它当 `min-refs` 下限。`core` 与 `core-count` 同时声明为 detect 的
+          # job 输出：任一断链都会让汇总收到空 refs + 空计划数，按 fail-closed 失败
+          # （gh#503）。计划本就为空时计数是 0，空 refs 合法通过。
+          core_count=$(printf '%s' "$plan" | jq -r '[.core[] | select(test("^check:vuna-tests-(gate|e2e|units)$") | not)] | length')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
           echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "core-count=$core_count" >> "$GITHUB_OUTPUT"
           {
             echo ""
             echo "## 门禁切分"
@@ -252,6 +261,9 @@ jobs:
       group: gates
       refs: ${{ needs.detect.outputs.core }}
       use-refs: true
+      # detect 计划里轻量检查的条数：refs 少于该数（含收到空）即失败，堵住 gh#503
+      # 的「计划有检查却静默空跑」。detect 失败时输出为空 → fail-closed 失败。
+      min-refs: ${{ needs.detect.outputs.core-count }}
       timeout: 60
       jobs: 2
       # 汇总的轻量检查走仓库 runner；matrix 里的 native 窄档仍用 Nix 派生。
