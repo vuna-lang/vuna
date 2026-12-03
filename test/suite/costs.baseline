@@ -11,7 +11,7 @@ base/stdlib/04_functor	1243
 base/stdlib/05_list_ops	2132
 base/stdlib/06_maybe_result	2060
 base/stdlib/07_string	1924
-base/stdlib/08_sort_map	1463
+base/stdlib/08_sort	1463
 base/stdlib/09_io	2217
 base/stdlib/10_package	2316
 base/stdlib/11_operators	1350
@@ -271,7 +271,7 @@ compiler/dt_base/03_fmap_bind	1726
 compiler/dt_base/04_monad_class	1993
 compiler/dt_base/05_instance_ctor_pat	2437
 compiler/dt_base/06_base_string	2143
-compiler/dt_base/07_base_sort_map	2290
+compiler/dt_base/07_base_sort	2290
 compiler/dt_base/08_base_facade	2620
 compiler/dt_base/09_containers	1530
 compiler/dt_base/10_linear_record	1732

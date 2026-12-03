@@ -27,7 +27,7 @@ inferVarRef globals ctx ec name sp =
         Nothing =>
           case valueLookup globals ec name of
             Just (VECtor ctor) => inferCtorRef ec ctx name (dtCtorType ctor)
-            -- 全隐式前缀的全局值（HM 泛化出的 unifyErr : Result a、empty : Map k v）
+            -- 全隐式前缀的全局值（HM 泛化出的 unifyErr : Result a、empty : TreeMap k v）
             -- 必须在引用处实例化隐式参数，否则拿到的是 Pi 类型（{a} -> Result a），
             -- 在 if/分支/实参位置与期望类型对不上。构造子另有 inferCtorRef 处理。
             Just (VEDef tyTerm) =>
