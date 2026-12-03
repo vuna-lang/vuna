@@ -1,0 +1,8 @@
+# 关闭隐式 Prelude：do 的 bind 双名（`>>=` / `bind`）都不在作用域时，回落到链的终点报
+# `RN_UnknownVariable bind`——不会凭空从 Prelude 拿到 `Monad`。
+[package]
+name = "fix-119-do-bind-absent"
+implicit-prelude = false
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
