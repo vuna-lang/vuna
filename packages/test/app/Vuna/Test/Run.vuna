@@ -29,11 +29,11 @@ import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Driver.Iface
 import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
-import Vuna.Test.InProc
-import Vuna.Test.Pipeline.Env
+import Vuna.Test.Pipeline.Env as VEnv
 import Vuna.Test.Pipeline.Session
 import qualified Test.Bundle as TBundle
 import qualified Test.Case as TCase
+import qualified Test.Driver as TDriver
 import qualified Test.Env as TEnv
 import qualified Test.Engine as TEngine
 import qualified Test.Expect as TExpect
@@ -41,8 +41,9 @@ import qualified Test.HostReal as THostReal
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
-import Vuna.Test.Pipeline.Corpus
 import Vuna.Test.Suite
+import Test.Matrix as Matrix
+import qualified Test.Source as TSource
 import Vuna.Files
 import Vuna.Json
 import Vuna.Lint
@@ -1793,42 +1794,21 @@ caseMatches opts c =
     matrixOk =
       case opts.suiteMatrices of
         [] => True
-        pats => matchAnyMatrix pats c.caseMatrix
+        pats => Matrix.matchesAny pats c.caseMatrix
     backendOk =
       case opts.suiteBackends of
         [] => True
-        wanted => backendSelected wanted c.caseMatrix
+        wanted => Matrix.backendSelected wanted c.caseMatrix
     areaOk =
       case opts.suiteAreas of
         [] => True
         pats => areaSelected pats c
   in onlyOk && filterOk && tierOk && matrixOk && backendOk && areaOk
 
--- | 内部：矩阵模式匹配——`layer:<层次>` 前缀按派生层匹配，其余按分类名精确匹配。
-matchMatrixPattern : String -> String -> Bool
-matchMatrixPattern pat matrix =
-  if startsWith "layer:" pat then pat == "layer:${matrixLayer matrix}" else pat == matrix
-
--- | 内部：任一矩阵模式命中。
-matchAnyMatrix : List String -> String -> Bool
-matchAnyMatrix [] matrix = False
-matchAnyMatrix (pat :: rest) matrix =
-  if matchMatrixPattern pat matrix then True else matchAnyMatrix rest matrix
-
--- | 内部：`--backend` 是否选中该矩阵分类——`all` 恒真，其余按 `matrixTargets` 判定。
-backendSelected : List String -> String -> Bool
-backendSelected wanted matrix = anyBackend wanted (matrixTargets matrix)
-
 -- | 内部：`--area` 是**精确**匹配 `area:<名>` tag（`--filter` 仍是子串，容易误命中）。
 areaSelected : List String -> Case -> Bool
 areaSelected [] c = False
 areaSelected (p :: rest) c = if memName "area:${p}" c.caseTags then True else areaSelected rest c
-
--- | 内部：任一后端命中。
-anyBackend : List String -> List String -> Bool
-anyBackend [] targets = False
-anyBackend (b :: rest) targets =
-  if b == "all" then True else if memName b targets then True else anyBackend rest targets
 
 -- | 内部：按 `SuiteOpts` 的过滤条件筛选用例列表。
 filterCases : SuiteOpts -> List Case -> List Case
@@ -1998,10 +1978,6 @@ isRepeated r = r.resRuns > 1
 resChecksOf : CaseResult -> Int
 resChecksOf r = r.resChecks
 
--- | 内部：取 `resFail`。
-resFailOf : CaseResult -> Int
-resFailOf r = r.resFail
-
 -- | 内部：状态是否为 `fail`。
 isFailed : CaseResult -> Bool
 isFailed r = r.resStatus == "fail"
@@ -2013,21 +1989,6 @@ isSkipped r = r.resStatus == "skip"
 -- | 内部：状态是否为 `allow`（参考通道独有、允许失败；不算 skip，`--strict-skips` 不抓）。
 isAllowed : CaseResult -> Bool
 isAllowed r = r.resStatus == "allow"
-
--- | 汇总一行：全通过时给 checks 总数（有跳过时补一句），否则给 checks 数 + 失败 case 列表。
-summarize : List CaseResult -> String
-summarize results =
-  let
-    checks = sumInts (map resChecksOf results)
-    failed = sumInts (map resFailOf results)
-    bad = filter isFailed results
-    badCases = listLength bad
-    skips = listLength (filter isSkipped results)
-    skipNote = if skips == 0 then "" else " (${strOfInt skips} skipped)"
-  in if failed == 0 && badCases == 0 then
-    "vuna tests passed (${strOfInt checks} checks)${skipNote}"
-  else
-    "${strOfInt checks} checks, ${strOfInt badCases} failed case(s): ${join ", " (map resIdOf bad)}"
 
 -- | 打印被测编译器路径与指纹。
 printCompiler : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> Eff r Int
@@ -2097,87 +2058,6 @@ parseCostLine line =
   case split "\t" line of
     id :: ms :: _ => Just (id, fromMaybe 100 (parseLeadingInt ms))
     _ => Nothing
-
--- | 内部：case 的调度权重：耗时表里有正数就用实测值，否则用 `defaultCost`。
-caseCost : List (String, Int) -> Case -> Int
-caseCost costs c =
-  case lookupPair c.caseId costs of
-    Just ms => if ms > 0 then ms else defaultCost c
-    Nothing => defaultCost c
-
--- | 内部：按 case kind 给的默认权重：steps 1500、seed 800、runtime 500、golden / error 300、
--- 其余 100。
-defaultCost : Case -> Int
-defaultCost c = c.caseCostHint
-
-emptyBin : (List (Int, Case), Int)
-emptyBin = ([], 0)
-
--- | 内部：`n` 份同一初值。
-repeatN : Int -> (List (Int, Case), Int) -> List (List (Int, Case), Int)
-repeatN n x = if n <= 0 then [] else x :: repeatN (n - 1) x
-
--- | 内部：按权重降序排序（插入排序）。
-sortWeighted : List (Int, Int, Case) -> List (Int, Int, Case)
-sortWeighted [] = []
-sortWeighted (x :: rest) = insertWeighted x (sortWeighted rest)
-
--- | 内部：把一个带权项插进已按权重降序排好的列表。
-insertWeighted : (Int, Int, Case) -> List (Int, Int, Case) -> List (Int, Int, Case)
-insertWeighted x [] = [x]
-insertWeighted (xw, xp, xc) ((w, p, c) :: rest) =
-  if xw >= w then
-    (xw, xp, xc) :: (w, p, c) :: rest
-  else
-    (w, p, c) :: insertWeighted (xw, xp, xc) rest
-
-lptBins : Member nFs FsOp r => Env -> Int -> List (Int, Case) -> Eff r (List (List (Int, Case)))
-lptBins env jobs indexed =
-  do
-    costs <- loadCosts env
-    let
-      weighted = map (\p => (caseCost costs (secondOf p), firstOf p, secondOf p)) indexed
-      sorted = sortWeighted weighted
-      bins = assignAll sorted (repeatN jobs emptyBin)
-    in pure (map (\b => firstOf b) bins)
-
--- | 内部：逐个把带权项放进当前最轻的桶。
-assignAll : List (Int, Int, Case) -> List (List (Int, Case), Int) -> List (List (Int, Case), Int)
-assignAll [] bins = bins
-assignAll (w :: rest) bins =
-  let
-    loads = map (\b => secondOf b) bins
-    idx = lightestIndex loads
-    bins2 = addAtBin idx w bins
-  in assignAll rest bins2
-
--- | 内部：负载最小的桶下标（并列时取靠前者）。
-lightestIndex : List Int -> Int
-lightestIndex loads = lightestGo loads 0 0 999999999
-
--- | 内部：`lightestIndex` 的递归体。
-lightestGo : List Int -> Int -> Int -> Int -> Int
-lightestGo [] _ best _ = best
-lightestGo (n :: rest) i best bestLoad =
-  if n < bestLoad then lightestGo rest (i + 1) i n else lightestGo rest (i + 1) best bestLoad
-
--- | 内部：把项加到第 `idx` 个桶。
-addAtBin : Int -> (Int, Int, Case) -> List (List (Int, Case), Int) -> List (List (Int, Case), Int)
-addAtBin idx w bins = addAtBinGo idx 0 w bins
-
--- | 内部：`addAtBin` 的递归体（按计数走到第 `idx` 个桶后追加并累加负载）。
-addAtBinGo : Int -> Int -> (Int, Int, Case) -> List (List (Int, Case), Int) -> List (List (Int, Case), Int)
-addAtBinGo _ _ _ [] = []
-addAtBinGo idx i (wCost, wIdx, wCase) ((items, load) :: rest) =
-  if i == idx then
-    ((wIdx, wCase) :: items, load + wCost) :: rest
-  else
-    (items, load) :: addAtBinGo idx (i + 1) (wCost, wIdx, wCase) rest
-
--- | 内部：取第 `n` 个桶；越界给空桶。
-nthBin : Int -> List (List (Int, Case)) -> List (Int, Case)
-nthBin _ [] = []
-nthBin n (b :: rest) = if n <= 0 then b else nthBin (n - 1) rest
 
 -- | 内部：是否参与写耗时表（非 `cached` / `skip` 且有正耗时）。
 isCostRow : CaseResult -> Bool
@@ -2304,19 +2184,6 @@ containsFrom fuel needle hay i =
   else
     containsFrom (fuel - 1) needle hay (i + 1)
 
--- | 命中「允许失败」清单的失败结果按 `skip` 计。
-allowedResult : List String -> CaseResult -> CaseResult
-allowedResult allowIds r =
-  if r.resStatus /= "fail" then
-    r
-  else if anyIdMatches allowIds r.resId then
-    { r
-      | resStatus = "allow",
-      resMessages = append ["allowed-fail（参考通道用例）"] r.resMessages
-    }
-  else
-    r
-
 anyIdMatches : List String -> String -> Bool
 anyIdMatches ids rid = anyMatch ids rid
 
@@ -2324,11 +2191,11 @@ anyMatch : List String -> String -> Bool
 anyMatch [] rid = False
 anyMatch (id :: rest) rid = if id /= "" && containsText id rid then True else anyMatch rest rid
 
-finishResults : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> SuiteOpts -> List String -> List String -> List CaseResult -> Eff r Int
-finishResults env opts allowIds knownIds rawResults =
+finishResults : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> SuiteOpts -> Suite -> List String -> List String -> List TReport.CaseResult -> Eff r Int
+finishResults env opts suite knownIds _allowIds rawResults =
   let
-    results = map (allowedResult allowIds) rawResults
-    bad = listLength (filter isFailed results)
+    results = map (caseResultOfReport []) rawResults
+    driver = suiteDriver opts suite rawResults
     skipped = listLength (filter isSkipped results)
     allowed = listLength (filter isAllowed results)
     strictBad = if opts.suiteStrictSkips then skipped else 0
@@ -2352,24 +2219,26 @@ finishResults env opts allowIds knownIds rawResults =
     _ <- recordLastFailed env results
     _ <- if opts.suiteTimings then printTimings results else pure 0
     _ <- if opts.suiteRepeat > 1 then printJitter results else pure 0
-    _ <- if opts.suiteJSON then printJSON results else printLine (summarize results)
-    pure (if bad + strictBad == 0 then 0 else 1)
+    _ <-
+      if opts.suiteJSON then
+        printJSON results
+      else
+        printLine (TDriver.renderSummaryLine driver rawResults)
+    pure (TDriver.exitCode driver rawResults)
 
-applyShard : Member nFs FsOp r => Env -> SuiteOpts -> List Case -> Eff r (List Case)
-applyShard env opts cases =
-  case opts.suiteShard of
-    Nothing => pure cases
-    Just (index, count) =>
-      do
-        bins <- lptBins env count (indexAll cases 0 [])
-        let
-          total = sumInts (map listLength bins)
-        in if total /= listLength cases then pure [brokenCase "audit/shard" ["audit"] 0 "e2e" "tool" "shard partition lost ${strOfInt (listLength cases - total)} case(s)"] else pure (map (\p => secondOf p) (nthBin index bins))
-
--- | 内部：给 case 配全局下标（从 0 起，保持发现顺序）。
-indexAll : List Case -> Int -> List (Int, Case) -> List (Int, Case)
-indexAll [] i acc = reverse acc
-indexAll (c :: rest) i acc = indexAll rest (i + 1) ((i, c) :: acc)
+-- | 内部：只用于报告与退出码的驱动器（选项足够，来源为空）。
+suiteDriver : SuiteOpts -> Suite -> List TReport.CaseResult -> TDriver.Driver
+suiteDriver opts suite _results =
+  let
+    engine : TEngine.EngineOpts
+    engine = TEngine.EngineOpts [] [] [] [] [] [] 1 opts.suiteFailFast opts.suiteStrictSkips
+    report : TDriver.ReportKind
+    report = if opts.suiteJSON then TDriver.ReportNone else TDriver.ReportPretty
+    dopts : TDriver.DriverOpts
+    dopts = TDriver.DriverOpts engine Nothing report []
+    src : TSource.Source
+    src = TSource.Source suite.suiteName "${suite.suiteRoot}/vuna.toml" []
+  in TDriver.withOpts dopts (TDriver.addSource src TDriver.emptyDriver)
 
 -- ---------------------------------------------------------------
 -- list
@@ -2509,42 +2378,122 @@ changedFilter env rev cases =
 runNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff r Int
 runNext env opts suite knownIds cases =
   do
-    store <- envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
     jobs <- resolveJobs env opts suite
-    let
-      tenv = TEnv.Env env.envTmp store env.envBase env.envRoot
-      baseOpts = TEngine.defaultOpts
-      eopts =
-        { baseOpts | optsFailFast = opts.suiteFailFast, optsStrictSkips = opts.suiteStrictSkips }
-      workers = if jobs > listLength cases then listLength cases else jobs
-    results <-
-      if workers <= 1 || opts.suiteFailFast then
-        TEngine.runProjectWith
-          (\i, op => THostReal.runHostReal i op)
-          eopts
-          tenv
-          (TProject.Project suite.suiteName (map (nextCaseOf env) cases))
-      else
-        runNextParallel env suite eopts cases workers
     allowIds <- allowFailIds env
-    _ <-
-      if opts.suiteJSON then
-        pure 0
-      else if opts.suiteQuiet then
-        pure 0
-      else if listLength results == 0 then
-        pure 0
-      else
-        printLine (TReport.renderCases (map (allowReport allowIds) results))
-    finishResults env opts allowIds knownIds (map caseResultOfReport results)
+    costs <- loadCosts env
+    buckets <- if jobs > 1 && not opts.suiteFailFast then makeBucketEnvs env jobs else pure []
+    let driver = driverOf env opts suite jobs allowIds costs buckets cases
+    results <- runDriver env driver
+    _ <- if opts.suiteQuiet || opts.suiteJSON then pure 0 else printSuiteResults driver results
+    finishResults env opts suite knownIds allowIds results
 
--- | 内部：允许失败的 case 在报告里显示为 skip（退出码由 `finishResults` 单独算）。
-allowReport : List String -> TReport.CaseResult -> TReport.CaseResult
-allowReport allowIds r =
-  if TReport.isFailure (TReport.statusOf r) && anyIdMatches allowIds r.resultId then
-    { r | resultStatus = TReport.Skipped }
-  else
-    r
+-- | 内部：把 suite 的选择 / 并行 / 报告口径翻译成 `Test.Driver`。
+driverOf : Env -> SuiteOpts -> Suite -> Int -> List String -> List (String, Int) -> List VEnv.Env -> List Case -> TDriver.Driver
+driverOf env0 opts suite jobs allowIds costs buckets cases =
+  let
+    engine : TEngine.EngineOpts
+    engine =
+      TEngine.EngineOpts
+        []
+        (append opts.suiteOnly opts.suiteFilter)
+        (map (\a => "area:${a}") opts.suiteAreas)
+        opts.suiteTiers
+        opts.suiteMatrices
+        opts.suiteBackends
+        jobs
+        opts.suiteFailFast
+        opts.suiteStrictSkips
+    report : TDriver.ReportKind
+    report = if opts.suiteJSON then TDriver.ReportNone else TDriver.ReportPretty
+    shard : Maybe (Int, Int)
+    shard = opts.suiteShard
+    dopts : TDriver.DriverOpts
+    dopts = TDriver.DriverOpts engine shard report allowIds
+    src : TSource.Source
+    src = TSource.Source suite.suiteName "${suite.suiteRoot}/vuna.toml" (map stubCaseOf cases)
+    base = TDriver.emptyDriver
+    driven =
+      TDriver.withCost (costOfCase costs) (TDriver.withOpts dopts (TDriver.addSource src base))
+    prepare : TEnv.Env -> TCase.Case -> TCase.Case
+    prepare tenv tc = prepareCaseIn env0 buckets tenv (suiteCaseOf cases tc.caseId)
+  in TDriver.withPrepare prepare driven
+
+-- | 内部：discovery 的 `Case` → 尚未绑定桶环境的 `Test.Case`（选择只看元数据，body 在桶里换）。
+stubCaseOf : Case -> TCase.Case
+stubCaseOf c =
+  let
+    meta =
+      TCase.Meta
+        c.caseTags
+        c.caseTier
+        c.caseMatrix
+        c.caseLane
+        TCase.Shared
+        c.caseTimeout
+        c.caseCostHint
+  in TCase.Case c.caseId meta c.caseState (pure MkUnit)
+
+-- | 内部：按 id 找 discovery 的 `Case`（找不到时用占位）。
+suiteCaseOf : List Case -> String -> Case
+suiteCaseOf [] id = brokenCase id [] 0 "fast" "tool" "missing case"
+suiteCaseOf (c :: rest) id = if c.caseId == id then c else suiteCaseOf rest id
+
+-- | 内部：suite case 物化成可执行 `Test.Case`。`buckets` 是 run 级并行桶，按桶 `envTmp`
+-- （`<envTmp>/par-<i>`）选对应的 suite `Env`（各自独立的 TMPDIR / 精化会话）；顺序执行时
+-- 用 `env0`。
+prepareCaseIn : VEnv.Env -> List VEnv.Env -> TEnv.Env -> Case -> TCase.Case
+prepareCaseIn env0 buckets tenv c =
+  let
+    env = bucketEnvFor env0 buckets tenv.envTmp
+    timeout =
+      if env.envRepeat > 1 && c.caseTimeout > 0 then
+        c.caseTimeout * env.envRepeat
+      else
+        c.caseTimeout
+    meta =
+      TCase.Meta c.caseTags c.caseTier c.caseMatrix c.caseLane TCase.Shared timeout c.caseCostHint
+    body = if env.envRepeat > 1 then repeatBody env c else caseBody env c
+  in TCase.Case c.caseId meta c.caseState body
+
+-- | 内部：按桶 `envTmp` 选 suite `Env`（找不到时用 `env0`）。
+bucketEnvFor : VEnv.Env -> List VEnv.Env -> String -> VEnv.Env
+bucketEnvFor env0 [] _ = env0
+bucketEnvFor env0 (e :: rest) want = if e.envTmp == want then e else bucketEnvFor env0 rest want
+
+-- | 内部：LPT 权重：发现时的默认权重，实测耗时表覆盖它。
+costOfCase : List (String, Int) -> TCase.Case -> Int
+costOfCase costs c =
+  let
+    hint = c.caseMeta.metaCostHint
+    fallback = if hint > 0 then hint else 1
+  in case lookupPair c.caseId costs of
+    Nothing => fallback
+    Just ms => if ms > 0 then ms else fallback
+
+-- | 内部：Driver 在 `--jobs <= 1` / fail-fast 时顺序执行，否则按 LPT 桶并行（桶 `Env`
+-- 由 `driverOf` 的 `withBuckets` 注入）。
+runDriver : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> TDriver.Driver -> Eff r (List TReport.CaseResult)
+runDriver env driver =
+  do
+    store <- driverStore env
+    let tenv = mkDriverEnv env store
+    if driver.driverOpts.driverEngine.optsJobs <= 1 || driver.driverOpts.driverEngine.optsFailFast then
+      TDriver.runWith (\i, op => THostReal.runHostReal i op) tenv driver
+    else
+      raise (TDriver.runIO tenv driver)
+
+-- | 内部：Driver 行里的对象库根（与子进程同口径：尊重 `VUNA_PKG_STATE`）。
+driverStore : Member nEnv EnvOp r => Env -> Eff r String
+driverStore env = envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
+
+-- | 内部：Driver 看到的根 `Env`（每个 case 在桶 `Env` 下物化）。
+mkDriverEnv : Env -> String -> TEnv.Env
+mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
+
+-- | 内部：逐条结果行（含允许失败）。
+printSuiteResults : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nEnv EnvOp r => TDriver.Driver -> List TReport.CaseResult -> Eff r Int
+printSuiteResults driver results =
+  if listLength results == 0 then pure 0 else printLine (TDriver.renderCases driver results)
 
 -- | 内部：抖动字段（从 bundle 的 `jitter` 事件解析；没有则按单次运行）。
 record JitterFields where
@@ -2554,16 +2503,19 @@ record JitterFields where
   jfFlips : Int
 
 -- | 内部：`Test.Report.CaseResult` → 现有 `CaseResult`（耗时表 / last-failed / timings 用）。
-caseResultOfReport : TReport.CaseResult -> CaseResult
-caseResultOfReport r =
+caseResultOfReport : List String -> TReport.CaseResult -> CaseResult
+caseResultOfReport allowIds r =
   let
     bundle = r.resultBundle
     checks = TBundle.expectationCount bundle
     failed = TBundle.failureCount bundle
     jf = jitterOf bundle r.resultMs
+    wasFail = TReport.isFailure (TReport.statusOf r)
+    allowedHere = wasFail && anyIdMatches allowIds r.resultId
+    status = if allowedHere then "allow" else TReport.statusText (TReport.statusOf r)
   in CaseResult
     r.resultId
-    (TReport.statusText (TReport.statusOf r))
+    status
     (checks - failed)
     failed
     checks
@@ -2609,23 +2561,7 @@ fieldOf key payload fallback =
       in fromMaybe fallback (parseLeadingInt raw2)
     [] => fallback
 
--- | 内部：case 在桶里并行（每桶一个 Env / Session）；桶内按 LPT 顺序逐条执行，
--- steps 与普通 case 一样按预估耗时分散到桶间。
-runNextParallel : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> Suite -> TEngine.EngineOpts -> List Case -> Int -> Eff r (List TReport.CaseResult)
-runNextParallel env suite eopts cases workers =
-  do
-    store <- envOr "VUNA_PKG_STATE" "${env.envTmp}/store"
-    costs <- loadCosts env
-    envs <- makeBucketEnvs env workers
-    let jobs = map (\c => TSchedule.Job (nextCaseOf env c) (caseCost costs c)) cases
-    results <- runBuckets workers jobs (nextBucket suite eopts cases envs store)
-    pure (map secondOf (sortIndexPairs (map (inprocPairOf cases) results)))
-
--- | 内部：`Test.Schedule.runPar` 的类型明确化（结果按全局下标排序、丢掉下标）。
-runBuckets : {r : Row} -> Int -> List TSchedule.Job -> (Int -> List TSchedule.Job -> Eff [] (List (Int, TReport.CaseResult))) -> Eff r (List TReport.CaseResult)
-runBuckets = TSchedule.runPar
-
--- | 内部：每个并行桶的 Env：独立 TMPDIR / 精化 Session；构建桶共享 run 级目录
+-- | 内部：并行桶的 suite `Env`：独立 TMPDIR / 精化会话；构建桶共享 run 级目录
 -- （同一桶的构建由 `.lock` 串行化，产物跨桶复用）。
 makeBucketEnvs : Member nFs FsOp r, Member nProcess ProcessOp r, Member MutOp r => Env -> Int -> Eff r (List Env)
 makeBucketEnvs env k = makeBucketEnvsGo env k 0 []
@@ -2641,94 +2577,6 @@ makeBucketEnvsGo env fuel i acc =
       _ <- ensureDirPath tmp
       sess <- MutRef.new (sessionNew "${tmp}/iface-session")
       makeBucketEnvsGo env (fuel - 1) (i + 1) ({ env | envTmp = tmp, envSession = sess } :: acc)
-
--- | 内部：第 `i` 个桶的 Env；越界给 `Nothing`（不应发生）。
-nthBucketEnv : Int -> List Env -> Maybe Env
-nthBucketEnv _ [] = Nothing
-nthBucketEnv i (e :: rest) = if i <= 0 then Just e else nthBucketEnv (i - 1) rest
-
--- | 内部：一个 LPT 桶的执行体（worker 行必须是 `Eff []`）。
-nextBucket : Suite -> TEngine.EngineOpts -> List Case -> List Env -> String -> Int -> List TSchedule.Job -> Eff [] (List (Int, TReport.CaseResult))
-nextBucket suite eopts cases envs store bucketIdx jobs =
-  case nthBucketEnv bucketIdx envs of
-    Nothing => pure []
-    Just bucketEnv => nextBucketWith suite eopts cases store bucketEnv jobs
-
--- | 内部：桶执行体（已拿到桶 Env）。
-nextBucketWith : Suite -> TEngine.EngineOpts -> List Case -> String -> Env -> List TSchedule.Job -> Eff [] (List (Int, TReport.CaseResult))
-nextBucketWith suite eopts cases store bucketEnv jobs =
-  let
-    selected = map (caseOfJob cases) jobs
-    tenv = TEnv.Env bucketEnv.envTmp store bucketEnv.envBase bucketEnv.envRoot
-    project = TProject.Project suite.suiteName (map (nextCaseOf bucketEnv) selected)
-    runRow = TEngine.runProjectWith (\i, op => THostReal.runHostReal i op) eopts tenv project
-  in do
-    res <- runTestRow runRow
-    case res of
-      Err msg => pure (map (failurePairOfCase cases msg) selected)
-      Ok rs => pure (map (procPairOf cases) (zip selected rs))
-
--- | 内部：调度项 → suite case。
-caseOfJob : List Case -> TSchedule.Job -> Case
-caseOfJob cases j = lookupCase cases j.jobCase.caseId
-
--- | 内部：按 id 找 suite case（调度表里只有 id；找不到时用占位）。
-lookupCase : List Case -> String -> Case
-lookupCase [] id = brokenCase id [] 0 "fast" "tool" "missing case"
-lookupCase (c :: rest) id = if c.caseId == id then c else lookupCase rest id
-
--- | 内部：行收口失败时一个 case 的结果。
-failurePairOfCase : List Case -> String -> Case -> (Int, TReport.CaseResult)
-failurePairOfCase cases msg c = (indexOfId cases c.caseId, rowFailure c.caseId msg)
-
--- | 内部：行收口失败（fs / process 启动错误）时给桶里每个 case 记失败。
-rowFailure : String -> String -> TReport.CaseResult
-rowFailure id msg =
-  TReport.CaseResult id TReport.Failed (TBundle.addEvent "row-error" msg TBundle.emptyBundle) 0
-
--- | 内部：一个 in-proc 结果 → `(全局下标, result)`。
-inprocPairOf : List Case -> TReport.CaseResult -> (Int, TReport.CaseResult)
-inprocPairOf cases r = (indexOfId cases r.resultId, r)
-
--- | 内部：`(case, result)` → `(全局下标, result)`。
-procPairOf : List Case -> (Case, TReport.CaseResult) -> (Int, TReport.CaseResult)
-procPairOf cases p =
-  let
-    c = firstOf p
-  in (indexOfId cases c.caseId, secondOf p)
-
--- | 内部：case 在原始（分片后）列表里的下标。
-indexOfId : List Case -> String -> Int
-indexOfId cases id = indexOfIdGo cases id 0
-
--- | 内部：下标扫描。
-indexOfIdGo : List Case -> String -> Int -> Int
-indexOfIdGo [] id i = 0
-indexOfIdGo (c :: rest) id i = if c.caseId == id then i else indexOfIdGo rest id (i + 1)
-
--- | 内部：按全局下标排序 `(index, result)`。
-sortIndexPairs : List (Int, TReport.CaseResult) -> List (Int, TReport.CaseResult)
-sortIndexPairs [] = []
-sortIndexPairs (p :: rest) = insertIndexPair p (sortIndexPairs rest)
-
--- | 内部：插入排序（按下标升序）。
-insertIndexPair : (Int, TReport.CaseResult) -> List (Int, TReport.CaseResult) -> List (Int, TReport.CaseResult)
-insertIndexPair p [] = [p]
-insertIndexPair p (q :: rest) =
-  if firstOf p <= firstOf q then p :: q :: rest else q :: insertIndexPair p rest
-
--- | 内部：suite case → `Test.Case`。
-nextCaseOf : Env -> Case -> TCase.Case
-nextCaseOf env c =
-  let
-    timeout =
-      if env.envRepeat > 1 && c.caseTimeout > 0 then
-        c.caseTimeout * env.envRepeat
-      else
-        c.caseTimeout
-    meta = TCase.Meta c.caseTags c.caseTier c.caseMatrix c.caseLane TCase.Shared timeout
-    body = if env.envRepeat > 1 then repeatBody env c else caseBody env c
-  in TCase.Case c.caseId meta c.caseState body
 
 -- | 内部：steps case 走路径执行器，其余 case 用 discovery 给的 body。
 caseBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -2788,11 +2636,13 @@ checkLegacyAll (a :: rest) =
     checkLegacyAll rest
 
 -- | 内部：`--list`：id 由 `Test.Case` 渲染。
-listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> List Case -> Eff r Int
-listSuiteNext env cases =
+listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> SuiteOpts -> Suite -> List Case -> Eff r Int
+listSuiteNext env opts suite cases =
   do
     _ <- printCompiler env
-    _ <- printLine (Corpus.renderList cases)
+    costs <- loadCosts env
+    let driver = driverOf env opts suite 1 [] costs [] cases
+    _ <- printLine (TDriver.renderList driver)
     pure 0
 
 -- | `--inventory`：每个 case 一行 JSON（id / owner / family / tier / matrix / areas），
@@ -3122,8 +2972,7 @@ runSuiteOnce sess opts suite =
           Just rev => changedFilter env rev cases0
           Nothing => pure cases0
       cases <- if opts.suiteLastFailed then filterLastFailed env cases1 else pure cases1
-      sharded <- applyShard env opts cases
-      result <- if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env sharded else runNext env opts suite (map caseIdOf discovered) sharded
+      result <- if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseIdOf discovered) cases
       _ <- processRunIn "/" ["rm", "-rf", tmp]
       pure result
 
