@@ -194,7 +194,7 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 | `Int` | `Base.Data.Int` | primitive 类型模块；实例体走 Int 内建特化 |
 | `Float` | `Base.Data.Float` | primitive 类型模块；实例体走 Float 内建特化；随 `Prelude` 自动加载 |
 | `String` | `Eq` / `Ord` → `Base.Data.String`；`Show` → `Base.Class.Show` | String 经 `Base.Class.Interp` 依赖 `Base.Class.Show`，把 `Show String` 放回 String 会成环 |
-| `List` / `Maybe` / `Pair` / `Result` | 各自模块 | 约束 `Show`；另有 `Eq`（List/Maybe/Pair/Result）、`Ord`（List/Maybe/Pair）、`Hashable`、`Applicative` / `Foldable` / `Traversable` 实例 |
+| `List` / `Maybe` / 元组 / `Result` | 各自模块 | 约束 `Show`；另有 `Eq`（List/Maybe/元组/Result）、`Ord`（List/Maybe/元组）、`Hashable`、`Applicative` / `Foldable` / `Traversable` 实例 |
 | `Ordering` / `Unit` | `Base.Class.Ord` / `Base.Data.Unit` | `Ordering` 定义在 class 模块 `Base.Class.Ord`（`compare` 依赖它）；`Unit` 是普通 data，实例跟类型模块 |
 | `Array` | 内建类型，实例可放任意模块（约定 `Base.Container.Array` 等） | 没有定义模块；孤儿规则对它们放行（`isGlobalHeadType` 对内建类型放行）。`Show` / `Eq (Array a)` 已落在 `Base.Container.Array`（实例体经 `toList` 复用 List） |
 | `HashMap` / `HashSet` | 各自模块 | 抽象类型，构造器不导出；`Show` 实例经 `toList`（不需要键约束） |

@@ -24,21 +24,30 @@ main =
 bad : List String
 bad = map firstOf (filter (\p => not (secondOf p)) results)
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "no-progress-rejects" noProgressRejects,
-    Pair "external-dep-chain" externalDepChain,
-    Pair
-      "external-count"
-      (length (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] [])) == 2),
-    Pair
-      "external-a"
-      (memName "a" (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []))),
-    Pair
-      "external-b"
-      (memName "b" (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []))),
-    Pair "self-cycle-rejects" selfCycleRejects
+    ("no-progress-rejects", noProgressRejects),
+    ("external-dep-chain", externalDepChain),
+    ("external-count",
+      (
+        length
+          (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []))
+          == 2
+      )),
+    ("external-a",
+      (
+        memName
+          "a"
+          (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []))
+      )),
+    ("external-b",
+      (
+        memName
+          "b"
+          (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []))
+      )),
+    ("self-cycle-rejects", selfCycleRejects)
   ]
 
 noProgressRejects : Bool

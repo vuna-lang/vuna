@@ -1,0 +1,74 @@
+-- | 元组类型与投影函数。arity 是语言固定的闭合集合（2..8），`(a, b, c)` 是扁平 n 元
+-- 产品：一条 record 声明，字段按声明序、无判别字。`firstOf` / `secondOf` 只覆盖二元组。
+--
+-- 本模块是元组族的库声明落点；编译器通过 `Vuna.Compiler.Base.Tuple` 的族名把元组语法
+-- 解析到这里。实例由 `deriving` 生成（`Show` 走产品格式 `(a, b, c)`，其余逐字段）。
+module Base.Data.Tuple where
+
+import Base.Class.Eq
+import Base.Class.Hashable
+import Base.Class.Ord
+import Base.Class.Show
+
+-- | 二元组。
+export record Tuple2 a b(..) where
+  t2_0 : a
+  t2_1 : b
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 三元组。
+export record Tuple3 a b c(..) where
+  t3_0 : a
+  t3_1 : b
+  t3_2 : c
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 四元组。
+export record Tuple4 a b c d(..) where
+  t4_0 : a
+  t4_1 : b
+  t4_2 : c
+  t4_3 : d
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 五元组。
+export record Tuple5 a b c d e(..) where
+  t5_0 : a
+  t5_1 : b
+  t5_2 : c
+  t5_3 : d
+  t5_4 : e
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 六元组。
+export record Tuple6 a b c d e f(..) where
+  t6_0 : a
+  t6_1 : b
+  t6_2 : c
+  t6_3 : d
+  t6_4 : e
+  t6_5 : f
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 七元组。
+export record Tuple7 a b c d e f g(..) where
+  t7_0 : a
+  t7_1 : b
+  t7_2 : c
+  t7_3 : d
+  t7_4 : e
+  t7_5 : f
+  t7_6 : g
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 八元组。
+export record Tuple8 a b c d e f g h(..) where
+  t8_0 : a
+  t8_1 : b
+  t8_2 : c
+  t8_3 : d
+  t8_4 : e
+  t8_5 : f
+  t8_6 : g
+  t8_7 : h
+deriving (Show, Eq, Ord, Hashable)

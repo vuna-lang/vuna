@@ -33,7 +33,6 @@ module Vuna.Compiler.Elab.Coverage where
 import Vuna.Compiler.Base.Intrinsics
 import Base.Data.List as List
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics
@@ -157,13 +156,18 @@ export data CtorFamily(..) : Type where
 
 export ctorFamily : List (String, Bool, List (String, Int)) -> String -> CtorFamily
 ctorFamily table cname =
-  case filter (\e => lookupEntry cname (secondOf (secondOf e)) /= Nothing) table of
-    [one] =>
-      if firstOf (secondOf one) then
-        CtorFamilyJudgeable (secondOf (secondOf one))
-      else
-        CtorFamilyIndexed (secondOf (secondOf one))
+  case filter (entryMatches cname) table of
+    [one] => familyOfEntry one
     _ => CtorFamilyUnknown
+
+-- | 表项 `(族名, 是否可判, 构造子表)` 是否含目标构造子。
+entryMatches : String -> (String, Bool, List (String, Int)) -> Bool
+entryMatches cname (_, _, entries) = lookupEntry cname entries /= Nothing
+
+-- | 表项的判定结果。
+familyOfEntry : (String, Bool, List (String, Int)) -> CtorFamily
+familyOfEntry (_, True, entries) = CtorFamilyJudgeable entries
+familyOfEntry (_, False, entries) = CtorFamilyIndexed entries
 
 -- 该构造子是否需要「按可达集合」判覆盖：索引族与未知族都不能只按名字得出结论。
 export ctorNeedsReachOracle : List (String, Bool, List (String, Int)) -> String -> Bool
@@ -183,9 +187,18 @@ familyCtors table cname =
 -- 可能叫 `::` 或 `Cons`）；**必须唯一命中族**，否则按未知处理。
 export familyOfShortCtors : List (String, Bool, List (String, Int)) -> List String -> Maybe (List (String, Int))
 familyOfShortCtors table shorts =
-  case filter (\e => anyShortCtor shorts (secondOf (secondOf e))) table of
-    [one] => if firstOf (secondOf one) then Just (secondOf (secondOf one)) else Nothing
+  case filter (entryHasShort shorts) table of
+    [one] => familyOfEntryMaybe one
     _ => Nothing
+
+-- | 表项是否含任一候选短名。
+entryHasShort : List String -> (String, Bool, List (String, Int)) -> Bool
+entryHasShort shorts (_, _, entries) = anyShortCtor shorts entries
+
+-- | 表项可判时给出构造子表。
+familyOfEntryMaybe : (String, Bool, List (String, Int)) -> Maybe (List (String, Int))
+familyOfEntryMaybe (_, True, entries) = Just entries
+familyOfEntryMaybe (_, False, entries) = Nothing
 
 anyShortCtor : List String -> List (String, Int) -> Bool
 anyShortCtor [] ctors = False

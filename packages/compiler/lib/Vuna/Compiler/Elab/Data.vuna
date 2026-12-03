@@ -40,7 +40,7 @@ elabCtor globals fam arity famLevel ec c =
       in Vuna.Compiler.Base.Common.bind (checkType gl emptyCtx ec tyExpr2) (
           \pk =>
             case pk of
-              (tyTerm0, sort, ec1) =>
+              (tyTerm0, _, ec1) =>
                 let
                   tyTerm = zonkTerm ec1 0 tyTerm0
                 in case resultSpine (dropParams tyTerm) of
@@ -214,7 +214,7 @@ elabDataHead globals ec ds =
             Vuna.Compiler.Base.Common.bind (checkType globals emptyCtx ec kindExpr) (
                 \pk =>
                   case pk of
-                    (kindTerm0, kindSort, ec1) =>
+                    (kindTerm0, _, ec1) =>
                       let
                         -- 族名后的参数并进 kind（`data List a : Type`），否则 `List a` 在构造子
                         -- 类型里被当成「把非函数应用」。用显式 binder，与 `: Type -> Type` 写法一致。
@@ -457,6 +457,6 @@ elabDatas decls records globals ec =
             Vuna.Compiler.Base.Common.bind (elabDataBodies decls heads globals2 ec2 [] records) (
                 \q =>
                   case q of
-                    (datas, ec3) => Vuna.Compiler.Base.Common.bind (checkViaDataDecls decls (append (ecDatas ec2) datas)) (\_ => OkC (datas, ec3))
+                    (datas, globals3, ec3) => Vuna.Compiler.Base.Common.bind (checkViaDataDecls decls (append (ecDatas ec2) datas)) (\_ => OkC (datas, globals3, ec3))
               )
     )

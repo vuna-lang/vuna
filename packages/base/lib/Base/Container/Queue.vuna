@@ -9,7 +9,9 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Class.Eq
 import Base.Class.Num
 import Base.Class.Show

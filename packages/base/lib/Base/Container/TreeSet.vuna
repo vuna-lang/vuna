@@ -6,7 +6,9 @@ module Base.Container.TreeSet where
 import Base.Data.Bool
 import Base.Data.List
 import Base.Data.Nat
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Data.Unit
 -- base 模块不自动注入 Prelude，限定名与实例需要显式 import。
 import Base.Container.TreeMap

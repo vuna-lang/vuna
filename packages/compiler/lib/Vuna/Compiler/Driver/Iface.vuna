@@ -206,7 +206,15 @@ defLocOf norm d =
 -- （与 `dtDefLocTable` 的跳过语义一致）。文件路径在**写侧**就归一成与 CWD 无关的形式
 -- （`locationPathUnder`），否则同一份接口在别的包里读出来会得到不同的 `#line`。
 defLocsOfDefs : (String -> String) -> List DtDef -> List (String, String, Int)
-defLocsOfDefs norm ds = sortBy (\a, b => firstOf a <= firstOf b) (mapMaybe (defLocOf norm) ds)
+defLocsOfDefs norm ds = sortBy defLocLE (mapMaybe (defLocOf norm) ds)
+
+-- | 位置表按 vuna 名排序。
+defLocLE : (String, String, Int) -> (String, String, Int) -> Bool
+defLocLE (a, _, _) (b, _, _) = a <= b
+
+-- | 定义视图的名字（排序键）。
+defViewName : (String, a, b) -> String
+defViewName (name, _, _) = name
 
 -- 模块的终止性上下文：只用自己的声明（+ 派生展开），不需要依赖方的 decls / records。
 preparedForModule : Module -> Check (List Decl)
@@ -256,7 +264,7 @@ setDefLocs locs mi =
     locs
 
 hasLocName : List String -> (String, String, Int) -> Bool
-hasLocName names p = memName (firstOf p) names
+hasLocName names (name, _, _) = memName name names
 
 -- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `msDefLocs`
 -- 会是空的——直接用它会**覆盖掉**同一地址上原本正确的位置表，之后所有增量构建都丢
@@ -417,8 +425,7 @@ hashDefView names d =
 
 hashDefs : List String -> List DtDef -> String
 hashDefs names ds =
-  payloadDigest
-    (encTop (encList encDefView) (sortByText (\p => firstOf p) (map (hashDefView names) ds)))
+  payloadDigest (encTop (encList encDefView) (sortByText defViewName (map (hashDefView names) ds)))
 
 hashOpaque : List String -> String
 hashOpaque names = payloadDigest (encTop (encList encStr) (sortByText (\n => n) names))

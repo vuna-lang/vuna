@@ -21,33 +21,35 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "names-nonempty" (length allPassNames > 0),
-    Pair "names-unique" (unique allPassNames),
-    Pair "events-prefixed" (allOf (\n => startsWith "vuna.pass." (passEventName n)) allPassNames),
-    Pair "events-unique" (unique (map passEventName allPassNames)),
-    Pair "layers-known" (allOf knownLayer allPassSpecs),
-    Pair "find-roundtrip" (allOf findRoundtrip allPassSpecs),
-    Pair "find-miss" findMiss,
-    Pair "native-order" (map psNameOf nativePasses == expectedNativeOrder),
-    Pair "ir-order" (map psNameOf irPasses == expectedIrOrder),
-    Pair "check-after-good" (checkOk (checkPassAfter irCps [goodDef])),
-    Pair "check-after-scope" (checkErrNamed "ir.cps" (checkPassAfter irCps [badVarDef])),
-    Pair "check-after-dup" (checkErrNamed "ir.cps" (checkPassAfter irCps [goodDef, goodDef])),
-    Pair "check-after-off" (checkOk (checkPassAfter offSpec [badVarDef])),
-    Pair
-      "check-after-all"
-      (checkErrNamed "ir.machine.mark" (checkAfterAll [(irCps, [goodDef]), (irMachineMark, [badVarDef])])),
-    Pair "check-before-scope" (checkErrNamed "ir.cps (before)" (checkPassBefore irCps [badVarDef])),
-    Pair
-      "check-head-before"
-      (checkErrNamed "native.cps (before)" (checkHeadBefore nativeStages [badVarDef])),
-    Pair "check-head-before-ok" (checkOk (checkHeadBefore nativeStages [goodDef])),
-    Pair "check-head-before-empty" (checkOk (checkHeadBefore [] [badVarDef])),
-    Pair "tail-annotate-idempotent" annotateIdempotent,
-    Pair "tail-annotate-keeps-tail" annotateKeepsExistingTail
+    ("names-nonempty", length allPassNames > 0),
+    ("names-unique", unique allPassNames),
+    ("events-prefixed", allOf (\n => startsWith "vuna.pass." (passEventName n)) allPassNames),
+    ("events-unique", unique (map passEventName allPassNames)),
+    ("layers-known", allOf knownLayer allPassSpecs),
+    ("find-roundtrip", allOf findRoundtrip allPassSpecs),
+    ("find-miss", findMiss),
+    ("native-order", map psNameOf nativePasses == expectedNativeOrder),
+    ("ir-order", map psNameOf irPasses == expectedIrOrder),
+    ("check-after-good", checkOk (checkPassAfter irCps [goodDef])),
+    ("check-after-scope", checkErrNamed "ir.cps" (checkPassAfter irCps [badVarDef])),
+    ("check-after-dup", checkErrNamed "ir.cps" (checkPassAfter irCps [goodDef, goodDef])),
+    ("check-after-off", checkOk (checkPassAfter offSpec [badVarDef])),
+    ("check-after-all",
+      (
+        checkErrNamed
+          "ir.machine.mark"
+          (checkAfterAll [(irCps, [goodDef]), (irMachineMark, [badVarDef])])
+      )),
+    ("check-before-scope", checkErrNamed "ir.cps (before)" (checkPassBefore irCps [badVarDef])),
+    ("check-head-before",
+      (checkErrNamed "native.cps (before)" (checkHeadBefore nativeStages [badVarDef]))),
+    ("check-head-before-ok", checkOk (checkHeadBefore nativeStages [goodDef])),
+    ("check-head-before-empty", checkOk (checkHeadBefore [] [badVarDef])),
+    ("tail-annotate-idempotent", annotateIdempotent),
+    ("tail-annotate-keeps-tail", annotateKeepsExistingTail)
   ]
 
 -- | 链首 before 校验的调用形态：用第一项的标记检查进入链前的数据。

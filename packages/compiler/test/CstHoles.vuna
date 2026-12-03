@@ -17,12 +17,9 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
-  [
-    Pair "hole-ids-indexed" holeIdsIndexed,
-    Pair "byte-children-exclude-holes" byteChildrenExcludeHoles
-  ]
+  [("hole-ids-indexed", holeIdsIndexed), ("byte-children-exclude-holes", byteChildrenExcludeHoles)]
 
 -- 模板洞里的表达式节点 id 是负数（独立 token 子流）；`nodeIndex` 必须能查到它。
 holeIdsIndexed : Bool

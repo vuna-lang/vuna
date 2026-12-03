@@ -22,12 +22,12 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "proj-base-iota" projBaseIota,
-    Pair "proj-field-refined" projFieldRefined,
-    Pair "case-alt-env-refined" caseAltEnvRefined
+    ("proj-base-iota", projBaseIota),
+    ("proj-field-refined", projFieldRefined),
+    ("case-alt-env-refined", caseAltEnvRefined)
   ]
 
 -- `r : Sized` 精化成 `MkSized Zero` 后，`r.size` 应投影成 `Zero`。

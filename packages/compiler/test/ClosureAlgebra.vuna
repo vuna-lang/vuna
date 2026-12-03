@@ -19,16 +19,16 @@ main =
 bad : List String
 bad = map firstOf (filter (\p => not (secondOf p)) results)
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "reachable-chain" reachableChain,
-    Pair "reachable-external" reachableExternal,
-    Pair "reachable-cycle" reachableCycle,
-    Pair "topo-chain" topoChain,
-    Pair "topo-missing-dep" topoMissingDep,
-    Pair "topo-layers" topoLayersOk,
-    Pair "topo-layers-cycle" topoLayersCycle
+    ("reachable-chain", reachableChain),
+    ("reachable-external", reachableExternal),
+    ("reachable-cycle", reachableCycle),
+    ("topo-chain", topoChain),
+    ("topo-missing-dep", topoMissingDep),
+    ("topo-layers", topoLayersOk),
+    ("topo-layers-cycle", topoLayersCycle)
   ]
 
 record Node where

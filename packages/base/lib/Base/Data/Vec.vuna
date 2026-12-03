@@ -4,7 +4,9 @@ module Base.Data.Vec where
 import Base.Data.Nat
 import Base.Data.Fin
 import Base.Data.String
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Data.Maybe
 import Base.Data.List
 import Base.Class.Num

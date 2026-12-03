@@ -4,7 +4,6 @@
 import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Exit

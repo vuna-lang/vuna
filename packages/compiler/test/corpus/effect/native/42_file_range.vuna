@@ -4,7 +4,7 @@ import Base.Effect.Core as Eff
 import Base.Effect.Fs as EffFs
 import Base.Effect.Cursor as Cursor
 import Base.Data.List as List
-import Base.Data.Pair
+import Base.Data.Tuple
 import Base.Data.String as Str
 
 path : String

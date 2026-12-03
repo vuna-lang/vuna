@@ -24,18 +24,20 @@ toolsOf text = firstOf (caseRequiresOf text)
 varsOf : String -> List String
 varsOf text = secondOf (caseRequiresOf text)
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair
-      "tools-and-env"
-      (toolsOf "# requires: node\n# requires-env: VUNA_WEB_CLI\nrun: true\n" == ["node"] && varsOf "# requires: node\n# requires-env: VUNA_WEB_CLI\nrun: true\n" == ["VUNA_WEB_CLI"]),
-    Pair
-      "comma-separated"
-      (toolsOf "# requires: wasm-tools, wasm-opt\nrun: true\n" == ["wasm-tools", "wasm-opt"]),
-    Pair
-      "ordered-accumulate"
-      (toolsOf "# requires: a\n# requires: b, c\nrun: true\n" == ["a", "b", "c"]),
-    Pair "no-requires" (toolsOf "run: true\n" == [] && varsOf "run: true\n" == []),
-    Pair "empty-body" (toolsOf "# requires:\nrun: true\n" == [])
+    ("tools-and-env",
+      (
+        toolsOf "# requires: node\n# requires-env: VUNA_WEB_CLI\nrun: true\n"
+          == ["node"]
+          && varsOf "# requires: node\n# requires-env: VUNA_WEB_CLI\nrun: true\n"
+          == ["VUNA_WEB_CLI"]
+      )),
+    ("comma-separated",
+      (toolsOf "# requires: wasm-tools, wasm-opt\nrun: true\n" == ["wasm-tools", "wasm-opt"])),
+    ("ordered-accumulate",
+      (toolsOf "# requires: a\n# requires: b, c\nrun: true\n" == ["a", "b", "c"])),
+    ("no-requires", toolsOf "run: true\n" == [] && varsOf "run: true\n" == []),
+    ("empty-body", toolsOf "# requires:\nrun: true\n" == [])
   ]

@@ -29,7 +29,7 @@ onlyX p = case p of
   Point { x } => x                 -- pun：等价于 Point { x = x }
 ```
 
-- 记录可以参数化（`record Pair a b where`）；记录类型名同时是它的构造器名。
+- 记录可以参数化（`record Tagged a b where`）；记录类型名同时是它的构造器名。
 - 字段访问写作 `p.x`，支持链式（如 `s.start.x`）。
 - **字段访问按 base 类型消歧**：`EField` / `ERecUpdate` 在精化期按 base 类型的
   单构造子 data / telescope 找字段，不要求字段名全局唯一；两个 record 可以有同名字段
@@ -253,10 +253,10 @@ getCreated p = p.created
   构造子写 `{r : Row}`，投影用函数头模式匹配。
 - **记录不能用 `case` 解构**：`case p of Pair a b => …` 报 `TC_NotInductiveFamily`
   （`case` 的 scrutinee 必须是索引归纳族）。记录只有两种解构方式：构造子在**函数头**的模式
-  （`firstOf (Pair a b) = a`）与字段投影（`p.first`）。
+  （`firstOf (a, b) = a`）与字段投影（`p.x`）。
 - **投影要求静态已知的类型**：没有动态派发，lambda 参数没标注时 `\h => h.first` 报
   「cannot resolve field first; add a HasField … constraint」。把投影抽成带签名的函数
-  （`isNamed : String -> Pair String String -> Bool`），再把它传给 `map` / `filter`。
+  （`isNamed : String -> (String, String) -> Bool`），再把它传给 `map` / `filter`。
 
 ## 类型类（class）与实例
 
@@ -379,7 +379,7 @@ main = pretty Red ++ "/" ++ show Red
   `deriving` 的展开使用 Loader 解析后的完整类名（如 `Base.Class.Show.Show`）。详见
   [operators.md](operators.md)。
 - **没有结构性自动回退**：`List a` / `Box a` 这类要能比较 / 展示，必须有约束实例或
-  具体实例；Base 带 `Int` / `String` / `Bool` 与 `List` / `Maybe` / `Pair` / `Result` 的
+  具体实例；Base 带 `Int` / `String` / `Bool` 与 `List` / `Maybe` / 元组（`Tuple2`..`Tuple8`） / `Result` 的
   `Show` 实例。字符串展示只有 `strShow` 一个实现。
 - 实现：字典按 class 方法扁平化（`data Dict_C` + 方法投影 + 实例搜索）。具体类型的
   调用点走静态派发；方法调用点类型是**裸类型变量**时做方法级字典穿参（类型检查给该

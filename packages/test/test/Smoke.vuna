@@ -34,36 +34,36 @@ bundleOf ok = addExpectation (expectTrue "smoke" ok "") emptyBundle
 smokeProject : Project
 smokeProject = Project "smoke" [caseOf "one" ["area:tests"], caseOf "two" ["area:ci"]]
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "expect-pass" (passed (expectEq "eq" "a" "a")),
-    Pair "expect-fail" (not (passed (expectEq "eq" "a" "b"))),
-    Pair "bundle-failed" (bundleFailed (bundleOf False) && not (bundleFailed (bundleOf True))),
-    Pair "lpt-balance" (
+    ("expect-pass", passed (expectEq "eq" "a" "a")),
+    ("expect-fail", not (passed (expectEq "eq" "a" "b"))),
+    ("bundle-failed", bundleFailed (bundleOf False) && not (bundleFailed (bundleOf True))),
+    ("lpt-balance", (
         let
           bins = lpt 2 [Job (caseOf "a" []) 10, Job (caseOf "b" []) 1, Job (caseOf "c" []) 1]
         in natToInt (length bins) == 2
-      ),
-    Pair
-      "project-select"
-      (natToInt (length (selectTags ["area:tests"] smokeProject).projectCases) == 1),
-    Pair
-      "engine-select"
-      (natToInt (length (selectProject { defaultOpts | optsTags = ["area:ci"] } smokeProject).projectCases) == 1),
-    Pair
-      "engine-plan"
-      (natToInt (length (planJobs { defaultOpts | optsJobs = 2 } smokeProject)) == 2),
-    Pair "summary-counts" (
+      )),
+    ("project-select",
+      (natToInt (length (selectTags ["area:tests"] smokeProject).projectCases) == 1)),
+    ("engine-select",
+      (
+        natToInt
+          (length (selectProject { defaultOpts | optsTags = ["area:ci"] } smokeProject).projectCases)
+          == 1
+      )),
+    ("engine-plan", (natToInt (length (planJobs { defaultOpts | optsJobs = 2 } smokeProject)) == 2)),
+    ("summary-counts", (
         let
           s = summarize [CaseResult "a" Failed emptyBundle 3, CaseResult "b" Skipped emptyBundle 0]
         in s.summaryTotal == 2 && s.summaryFailed == 1 && s.summarySkipped == 1
-      ),
-    Pair "render-line" (renderLine (CaseResult "a" Passed emptyBundle 7) == "pass a (7ms)"),
-    Pair "property-deterministic" (
+      )),
+    ("render-line", renderLine (CaseResult "a" Passed emptyBundle 7) == "pass a (7ms)"),
+    ("property-deterministic", (
         let
           gen = Gen (\seed, size => seed + size)
           p = withSize 2 (withSeed 1 (mkProperty "sum" gen noShrink (\x => strFromInt x)))
         in sampleProperty p == sampleProperty (reseed 1 p)
-      )
+      ))
   ]

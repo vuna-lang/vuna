@@ -9,7 +9,9 @@ import Base.Data.Nat
 import Base.Class.Neg
 import Base.Class.Num
 import Base.Class.Ord
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Class.Show
 import Base.Data.String
 

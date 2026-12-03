@@ -540,9 +540,11 @@ collectDependenciesNamed path name entries =
         OkC tables =>
           case buildTables path tables [] of
             ErrC e => ErrC e
-            OkC tableDeps =>
-              OkC
-                (append (map (\p => Dependency (firstOf p) (pathSource (firstOf (secondOf p))) Nothing Nothing) strings) tableDeps)
+            OkC tableDeps => OkC (append (map depOfString strings) tableDeps)
+
+-- | `(名字, 相对路径, 行号)` → 表依赖（无 hash / identity）。
+depOfString : (String, String, Int) -> Dependency
+depOfString (depName, rel, _line) = Dependency depName (pathSource rel) Nothing Nothing
 
 -- ---------------------------------------------------------------- 依赖校验
 isHexChar : Int -> Bool

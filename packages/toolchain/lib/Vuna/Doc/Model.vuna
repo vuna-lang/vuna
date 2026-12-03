@@ -335,13 +335,7 @@ docJoinResults (r :: rest) =
 
 -- | 内部：结果按（scope, 文件）下标排序，再做稳定拆分。
 docResultLe : (Int, Int, Check DocModule) -> (Int, Int, Check DocModule) -> Bool
-docResultLe a b =
-  let
-    sa = firstOf a
-    sb = firstOf b
-    ia = firstOf (secondOf a)
-    ib = firstOf (secondOf b)
-  in if sa < sb then True else if sa > sb then False else ia <= ib
+docResultLe (sa, ia, _) (sb, ib, _) = if sa < sb then True else if sa > sb then False else ia <= ib
 
 -- | 内部：按每个 scope 的文件数切回分组；按该顺序的首个错误返回。
 assembleDocGroups : List Int -> List (Int, Int, Check DocModule) -> Check (List (List DocModule))

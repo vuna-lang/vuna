@@ -5,7 +5,6 @@
 -- （`rax` 先清零再 `setcc`）不被改坏；提升后 cleanup 的拷贝折叠不丢仍被读的 `rax`。
 import Base
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
@@ -140,9 +139,9 @@ readProblems =
 wrapProblems : List String
 wrapProblems =
   case scalarInstrs (ScalarWrap "add") R11 R10 of
-    Pair R11 [IBinReg "add" R11 (OpReg R10), IBinReg "shl" R11 (OpImm 1), IBinReg "sar" R11 (OpImm 1)] =>
+    (R11, [IBinReg "add" R11 (OpReg R10), IBinReg "shl" R11 (OpImm 1), IBinReg "sar" R11 (OpImm 1)]) =>
       []
-    Pair r is => ["wrap add: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (r, is) => ["wrap add: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 -- 位运算对规范化封闭：只发一条 `and` / `or` / `xor`，不跟 wrap。
 bitProblems : List String
@@ -151,28 +150,28 @@ bitProblems = append xorBitProblems bitNotProblems
 xorBitProblems : List String
 xorBitProblems =
   case scalarInstrs (ScalarBitOp "xor") R11 R10 of
-    Pair R11 [IBinReg "xor" R11 (OpReg R10)] => []
-    Pair r is => ["bit xor: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (R11, [IBinReg "xor" R11 (OpReg R10)]) => []
+    (r, is) => ["bit xor: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 bitNotProblems : List String
 bitNotProblems =
   case scalarInstrs ScalarBitNot R11 R10 of
-    Pair R11 [IBinReg "xor" R11 (OpImm m)] =>
+    (R11, [IBinReg "xor" R11 (OpImm m)]) =>
       if m == 0 - 1 then [] else ["bit not: imm " ++ strFromInt m]
-    Pair r is => ["bit not: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (r, is) => ["bit not: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 -- 延时 wrap：中间值只被 mod 2^63 的操作消费时省掉本层的 `shl; sar`。
 noWrapProblems : List String
 noWrapProblems =
   case scalarInstrsNoWrap (ScalarWrap "imul") R11 R10 of
-    Pair R11 [IBinReg "imul" R11 (OpReg R10)] => []
-    Pair r is => ["nowrap imul: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (R11, [IBinReg "imul" R11 (OpReg R10)]) => []
+    (r, is) => ["nowrap imul: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 cmpProblems : List String
 cmpProblems =
   case scalarInstrs (ScalarCmp "setl") R11 R10 of
-    Pair Rax [ICmp (OpReg R11) (OpReg R10), ISetcc "setl" Rax] => []
-    Pair r is => ["cmp setl: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (Rax, [ICmp (OpReg R11) (OpReg R10), ISetcc "setl" Rax]) => []
+    (r, is) => ["cmp setl: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 natProblems : List String
 natProblems =
@@ -183,73 +182,73 @@ natProblems =
 natAddProblems : List String
 natAddProblems =
   case scalarInstrs ScalarNatAdd R11 R10 of
-    Pair R11 [IBinReg "add" R11 (OpReg R10), IMov (OpReg R10) (OpImm m), ICmp (OpReg R11) (OpReg R10), ICmov "cmovg" R11 (OpReg R10)] =>
+    (R11, [IBinReg "add" R11 (OpReg R10), IMov (OpReg R10) (OpImm m), ICmp (OpReg R11) (OpReg R10), ICmov "cmovg" R11 (OpReg R10)]) =>
       if m == nativeMaxInt then [] else ["nat add: saturation constant drifted"]
-    Pair r is => ["nat add: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (r, is) => ["nat add: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 natMulProblems : List String
 natMulProblems =
   case scalarInstrs ScalarNatMul R11 R10 of
-    Pair R11 [IBinReg "imul" R11 (OpReg R10), IMov (OpReg R10) (OpImm m1), ICmov "cmovno" R10 (OpReg R11), IMov (OpReg R11) (OpImm m2), ICmp (OpReg R10) (OpReg R11), ICmov "cmovle" R11 (OpReg R10)] =>
+    (R11, [IBinReg "imul" R11 (OpReg R10), IMov (OpReg R10) (OpImm m1), ICmov "cmovno" R10 (OpReg R11), IMov (OpReg R11) (OpImm m2), ICmp (OpReg R10) (OpReg R11), ICmov "cmovle" R11 (OpReg R10)]) =>
       if m1 == nativeMaxInt && m2 == nativeMaxInt then
         []
       else
         ["nat mul: saturation constant drifted"]
-    Pair r is => ["nat mul: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (r, is) => ["nat mul: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 natSubProblems : List String
 natSubProblems =
   case scalarInstrs ScalarNatSub R11 R10 of
-    Pair R11 [IBinReg "sub" R11 (OpReg R10), IMov (OpReg R10) (OpImm 0), ICmov "cmovl" R11 (OpReg R10)] =>
+    (R11, [IBinReg "sub" R11 (OpReg R10), IMov (OpReg R10) (OpImm 0), ICmov "cmovl" R11 (OpReg R10)]) =>
       []
-    Pair r is => ["nat sub: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (r, is) => ["nat sub: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 natFromProblems : List String
 natFromProblems =
   case scalarInstrs ScalarNatFromInt R11 R10 of
-    Pair R11 [IMov (OpReg R10) (OpImm 0), ICmp (OpReg R11) (OpReg R10), ICmov "cmovl" R11 (OpReg R10)] =>
+    (R11, [IMov (OpReg R10) (OpImm 0), ICmp (OpReg R11) (OpReg R10), ICmov "cmovl" R11 (OpReg R10)]) =>
       []
-    Pair r is => ["nat from int: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (r, is) => ["nat from int: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 natToProblems : List String
 natToProblems =
   case scalarInstrs ScalarNatToInt R11 R10 of
-    Pair R11 [] => []
-    Pair r is => ["nat to int: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (R11, []) => []
+    (r, is) => ["nat to int: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 constProblems : List String
 constProblems =
   case scalarInstrs (ScalarConst 7) Rax R11 of
-    Pair Rax [IMov (OpReg Rax) (OpImm 7)] => []
-    Pair r is => ["const 7: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    (Rax, [IMov (OpReg Rax) (OpImm 7)]) => []
+    (r, is) => ["const 7: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
 -- | 内联计划必须指向同一个运行时实现；`RuntimeTable` 也从契约符号方向做同一校验。
-expectedPlans : List (Pair String String)
+expectedPlans : List (String, String)
 expectedPlans =
   [
-    Pair "+" (nativeRtLabel "add"),
-    Pair "-" (nativeRtLabel "sub"),
-    Pair "*" (nativeRtLabel "mul"),
-    Pair "bitAnd" (nativeRtLabel "bit_and"),
-    Pair "bitOr" (nativeRtLabel "bit_or"),
-    Pair "bitXor" (nativeRtLabel "bit_xor"),
-    Pair "bitNot" (nativeRtLabel "bit_not"),
-    Pair "bi_eq_int" (nativeRtLabel "eq_int"),
-    Pair "bi_lt_int" (nativeRtLabel "lt_int"),
-    Pair "bi_ge_bool" (nativeRtLabel "ge_int"),
-    Pair "natToInt" (nativeRtLabel "nat_to_int"),
-    Pair "natFromInt" (nativeRtLabel "nat_from_int"),
-    Pair "natAdd" (nativeRtLabel "nat_add"),
-    Pair "natMul" (nativeRtLabel "nat_mul"),
-    Pair "natSub" (nativeRtLabel "nat_sub"),
-    Pair "@vuna@log@on" (nativeRtLabel "log_on"),
-    Pair "@vuna@obs@level" (nativeRtLabel "obs_level")
+    ("+", nativeRtLabel "add"),
+    ("-", nativeRtLabel "sub"),
+    ("*", nativeRtLabel "mul"),
+    ("bitAnd", nativeRtLabel "bit_and"),
+    ("bitOr", nativeRtLabel "bit_or"),
+    ("bitXor", nativeRtLabel "bit_xor"),
+    ("bitNot", nativeRtLabel "bit_not"),
+    ("bi_eq_int", nativeRtLabel "eq_int"),
+    ("bi_lt_int", nativeRtLabel "lt_int"),
+    ("bi_ge_bool", nativeRtLabel "ge_int"),
+    ("natToInt", nativeRtLabel "nat_to_int"),
+    ("natFromInt", nativeRtLabel "nat_from_int"),
+    ("natAdd", nativeRtLabel "nat_add"),
+    ("natMul", nativeRtLabel "nat_mul"),
+    ("natSub", nativeRtLabel "nat_sub"),
+    ("@vuna@log@on", nativeRtLabel "log_on"),
+    ("@vuna@obs@level", nativeRtLabel "obs_level")
   ]
 
 planProblems : List String
 planProblems = concatMap planProblem expectedPlans
 
-planProblem : Pair String String -> List String
+planProblem : (String, String) -> List String
 planProblem p =
   let
     sym = firstOf p

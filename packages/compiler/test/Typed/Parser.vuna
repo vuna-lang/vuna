@@ -45,20 +45,19 @@ headerParityBody = check (expectEq "header-parity" "" (join "; " failures))
 failures : List String
 failures = filter (\s => s /= "") (concatMap parityTexts paritySources)
 
-paritySources : List (Pair String String)
+paritySources : List ((String, String))
 paritySources =
   [
-    Pair
-      "module-header"
-      "module M (x, module N) where\nimport A.B as B\nimport qualified C.D\n\nx : Int\nx = 1\n",
-    Pair "reexports" "export import qualified B.C as L (x, T)\nexport module D as E\nimport A\n",
-    Pair "no-imports" "module M where\n\nx : Int\nx = 1\n",
-    Pair "empty" "",
-    Pair "comments" "-- lead\nmodule M where\n-- mid\nimport A -- trail\n\nx : Int\nx = 1\n"
+    ("module-header",
+      "module M (x, module N) where\nimport A.B as B\nimport qualified C.D\n\nx : Int\nx = 1\n"),
+    ("reexports", "export import qualified B.C as L (x, T)\nexport module D as E\nimport A\n"),
+    ("no-imports", "module M where\n\nx : Int\nx = 1\n"),
+    ("empty", ""),
+    ("comments", "-- lead\nmodule M where\n-- mid\nimport A -- trail\n\nx : Int\nx = 1\n")
   ]
 
 -- | 每个源码：默认预算一次 + 所有初始预算的依赖边都要与全量解析一致。
-parityTexts : (Pair String String) -> List String
+parityTexts : ((String, String)) -> List String
 parityTexts p =
   let
     name = firstOf p

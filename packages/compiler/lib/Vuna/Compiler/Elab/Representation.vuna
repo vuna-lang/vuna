@@ -233,10 +233,14 @@ unboxedInfoOf datas =
 
 -- | 可去装箱族的名字集合（unboxedInfoOf 的键）。
 export unboxedFamilySet : List DtData -> List String
-unboxedFamilySet datas = map firstOf (unboxedInfoOf datas)
+unboxedFamilySet datas = map unboxedInfoName (unboxedInfoOf datas)
+
+-- | 去装箱信息条目的族名。
+unboxedInfoName : (String, DtCtor, Int) -> String
+unboxedInfoName (name, _, _) = name
 
 -- | 在去装箱信息表里按族名查 (构造子, 下标)；未命中返回 Nothing。
 export lookupUnboxedInfo : String -> List (String, DtCtor, Int) -> Maybe (DtCtor, Int)
 lookupUnboxedInfo name [] = Nothing
-lookupUnboxedInfo name (p :: rest) =
-  if firstOf p == name then Just (secondOf p) else lookupUnboxedInfo name rest
+lookupUnboxedInfo name ((n, c, i) :: rest) =
+  if n == name then Just (c, i) else lookupUnboxedInfo name rest

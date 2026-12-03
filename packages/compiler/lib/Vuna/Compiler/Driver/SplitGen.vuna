@@ -61,6 +61,10 @@ unitPathOf m =
 
 -- 定义名 → 所属单元（位置表的键是「单元.值名」，与运行时回栈帧名一致：
 -- 定义名带模块前缀，入口声明是裸名、归 `Main`）。
+-- | 位置行 `(vuna 名, 文件, 行)` 的 vuna 名。
+locRowName : (String, String, Int) -> String
+locRowName (name, _, _) = name
+
 unitOfLocName : String -> String
 unitOfLocName name =
   let
@@ -513,7 +517,7 @@ splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs norm
                     keptTexts = map splitText (filter (\f => not (splitUnitOfFile f == runtimeUnit || splitUnitOfFile f == deflocsUnit)) files0)
                     runtimeText = dtRuntimeFor shared entryIsAction keptTexts
                     -- 位置表只保留已落盘单元的定义：被剪掉的模块不会出现在回溯里。
-                    keptLocRows = filter (\row => memName (unitOfLocName (firstOf row)) keptUnits) locRows
+                    keptLocRows = filter (\row => memName (unitOfLocName (locRowName row)) keptUnits) locRows
                     deflocsText = dtDefLocsUnit (dtDefLocTable normPath unitOfLocName keptLocRows)
                     files = map (\f => if splitUnitOfFile f == runtimeUnit then SplitFile (splitName f) (splitPath f) runtimeText (splitDeps f) else if splitUnitOfFile f == deflocsUnit then SplitFile (splitName f) (splitPath f) deflocsText (splitDeps f) else f) files0
                   in case checkSplitNames files of

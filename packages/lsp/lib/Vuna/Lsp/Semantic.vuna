@@ -298,10 +298,8 @@ rowsGo lines table prevLine prevStart prevTok [] = []
 rowsGo lines table prevLine prevStart prevTok (t :: rest) =
   case tokenRow lines table prevLine prevStart prevTok t rest of
     Nothing => rowsGo lines table prevLine prevStart (Just t) rest
-    Just row =>
-      append
-        (firstOf row)
-        (rowsGo lines table (firstOf (secondOf row)) (secondOf (secondOf row)) (Just t) rest)
+    Just (deltas, nextLine, nextStart) =>
+      append deltas (rowsGo lines table nextLine nextStart (Just t) rest)
 
 -- | 内部：单个 token 的 `[deltaLine, deltaStart, length, tokenType, modifiers]`（列按 UTF-16）；
 -- 宽度为 0 或相对坐标倒退给 `Nothing`（跳过该 token）。

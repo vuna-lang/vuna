@@ -1,7 +1,7 @@
 # lint：AST 驱动的 dispatch 提升、列表/元组/Nat 字面量归一与自动修复
 
 本文记录 `vuna lint` 的规则、可修复判据与语料。实现入口是
-`packages/lint/lib/Vuna/Lint/Rules.vuna`（dispatch 判定、提升渲染、列表链与 `Pair` 应用检测、
+`packages/lint/lib/Vuna/Lint/Rules.vuna`（dispatch 判定、提升渲染、列表链与元组应用检测、
 源码切片）、
 `packages/lint/lib/Vuna/Lint/Fix.vuna`（应用 Edit 的多轮循环）、`packages/lint/lib/Vuna/Lint.vuna`（CLI 与输出）、
 `packages/lint/lib/Vuna/Lint/Config.vuna`（`vuna.toml [lint]`）、`packages/lint/lib/Vuna/Lint/Suppress.vuna`（源码抑制）、
@@ -171,7 +171,7 @@ let 值里的 if）需要上下文分发（case-of-case），会复制代码与�
 | `LN_LiteralIfChain` | `literal-if-chain` | 是 | if dispatch（`x == lit` 链 / Bool 变量）在可提升位置；字面量链提升失败时改写为 case |
 | `LN_DispatchLift` | `dispatch-lift` | 是 | case / let dispatch 在可提升位置（单 alt 替换、多 alt 拆 clause / alt） |
 | `LN_ListLiteral` | `list-literal` | 是 | 表达式/类型位置的闭合 `::` 链（尾部是 `[]` 保留名，右嵌套）；**模式匹配不动** |
-| `LN_PairSugar` | `pair-sugar` | 是 | 表达式/类型/模式位置的显式 `Pair a b` 应用（右嵌套链展平） |
+| `LN_PairSugar` | `pair-sugar` | 是 | 表达式/类型/模式位置的显式 `Tuple2 a b` 应用（历史名 `Pair`；展开成元组语法） |
 | `LN_NatLiteral` | `nat-literal` | 是 | 表达式/类型/模式位置的闭合 `Zero` / `Succ` 链（`Succ k` 等开放链不动） |
 | `LN_TodoMarker` | `todo-marker` | 否 | 注释里的 `TODO` / `FIXME` / `XXX`；默认关闭，`--select` / all 预设启用 |
 | `LN_RedundantIf` | `redundant-if` | 是 | `if True/False then a else b` 的常量条件；默认关闭，`--select` / all 预设启用 |
@@ -262,22 +262,22 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 ### 3.4 `pair-sugar`
 
-- **触发**：表达式 / 类型位置的显式 `Pair` 应用 `EApp (EVar "Pair") [a, b]`，以及模式位置的
-  `PCon "Pair" [a, b]`（clause 头、case alt、let 绑定、do 绑定、局部函数 clause、`handle` op
-  子句）。右嵌套链展平：`Pair a (Pair b c)` → `(a, b, c)`；左嵌套 `Pair (Pair a b) c` →
+- **触发**：表达式 / 类型位置的显式 `Tuple2` 应用 `EApp (EVar "Tuple2") [a, b]`（历史名 `Pair`），以及模式位置的
+  `PCon "Tuple2" [a, b]`（clause 头、case alt、let 绑定、do 绑定、局部函数 clause、`handle` op
+  子句）。嵌套链展平：`Tuple2 a (Tuple2 b c)` → `(a, b, c)`；左嵌套 `Tuple2 (Tuple2 a b) c` →
   `((a, b), c)`（内层由下一轮修复处理）。
-- **不触发**：裸名 `Pair`（值传递 / 部分应用）、实参不是恰好两个、带模块前缀的名字
-  （`Pair.Pair`）、记录字段模式 `Pair { first = a, second = b }`、元组语法本身、模板插值洞。
-- **为什么等价**：元组语法由 parser 编成 `@vuna@tuple@pair` 保留名，`Loader.Resolve` 把它还原成
-  与显式写法相同的 `Pair` 应用 / 构造子模式；改写只换语法，不改名字解析结果（`Pair` 在显式
+- **不触发**：裸名 `Tuple2`（值传递 / 部分应用）、实参不是恰好两个、带模块前缀的名字
+  （`Base.Data.Tuple.Tuple2` / 历史名 `Pair.Pair`）、记录字段模式、元组语法本身、模板插值洞。
+- **为什么等价**：元组语法由 parser 编成 `@vuna@tuple@N` 保留名，`Loader.Resolve` 把它还原成
+  与显式写法相同的 `Tuple2` 应用 / 构造子模式；改写只换语法，不改名字解析结果（`Tuple2` 在显式
   写法里可见，说明元组语法要求的作用域已经满足）。
 - **可修复判据**：整个应用 / 模式单行；被替换行无 `--` / `{-` / tab / CR；每个元素能按 span
   切出原文。修复文本是 `(e1, e2, ...)`，并剥离**紧邻**的成对括号
-  （`first (Pair a b)` → `first (a, b)`，不会写成双括号）。
+  （`first (Tuple2 a b)` → `first (a, b)`，不会写成双括号）。
 - **不可修复形态仍报告**（跨行、含注释 / tab），`--fix` 不写文件并在输出标
   ` (not auto-fixable)`。
-- 只按裸名 `Pair` 判定，不做作用域名字解析：同名函数 / 用户自定义 `Pair` 由 `vuna check`
-  裁决。元组语法没有可对照的显式拼写（`@vuna@tuple@pair` 只由 parser 产生），所以这里
+- 只按裸名 `Tuple2`（及历史名 `Pair`）判定，不做作用域名字解析：同名函数 / 用户自定义 `Tuple2` 由 `vuna check`
+  裁决。元组语法没有可对照的显式拼写（`@vuna@tuple@N` 只由 parser 产生），所以这里
   保留裸名判定；`list-literal` 反过来只认保留名 `[]`，不认裸 `Nil` / `Cons`。
 
 ### 3.5 `nat-literal`
@@ -384,7 +384,7 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   应用 / 链报告为 not auto-fixable。
 - **`list-literal` 的模板插值洞跳过**：lint 只拿到顶层 token 列表，`EInterp` 洞内 token
   不可见，切片右边界不可靠；formatter 同样不保留洞内注释（已知边界）。
-- **`pair-sugar` 只认裸名 `Pair`**：带模块前缀的名字、记录字段模式、裸 `Pair`（值传递 /
+- **`pair-sugar` 只认裸名 `Tuple2`（历史名 `Pair`）**：带模块前缀的名字、记录字段模式、裸名（值传递 /
   部分应用）与模板插值洞不处理；作用域语义由 `vuna check` 裁决。
 - **`nat-literal` 只认裸名 `Zero` / `Succ` 的闭合链**：开放链（`Succ n`）、带模块前缀的
   名字与注释不报；表达式推断位置的字面量默认 `Int`，只有期望类型是 Nat 时才与构造子链

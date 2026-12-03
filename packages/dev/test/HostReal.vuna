@@ -8,7 +8,7 @@ import Test.HostReal
 import Vuna.Files
 import Base.Data.List
 import Base.Data.Maybe
-import Base.Data.Pair
+import Base.Data.Tuple
 import Base.Data.String
 import Base.Effect.Clock
 import Base.Effect.Console

@@ -17,7 +17,9 @@ import Base.Class.Num
 import Base.Class.Ord
 import Base.Data.Bool
 import Base.Data.List
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Data.Result
 import Base.Data.Sort
 import Base.Data.String
@@ -134,16 +136,14 @@ export fsFileCursor : Member n FsOp r => String -> Int -> Eff r (Cursor r (Strin
 fsFileCursor path chunk =
   pure (cursorOfState (path, 0, if chunk <= 0 then 65536 else chunk) fsChunkStep)
 
-fsChunkStep : Member n FsOp r => (String, Int, Int) -> Eff r (Maybe String, String, Int, Int)
-fsChunkStep (st@(path, rest)) =
-  case rest of
-    (off, chunk) =>
-      fsReadFileRange path off chunk
-        >>= \s =>
-          if strLength s <= 0 then
-            pure (Nothing, st)
-          else
-            pure (Just s, path, off + strLength s, chunk)
+fsChunkStep : Member n FsOp r => (String, Int, Int) -> Eff r (Maybe String, (String, Int, Int))
+fsChunkStep (st@(path, off, chunk)) =
+  fsReadFileRange path off chunk
+    >>= \s =>
+      if strLength s <= 0 then
+        pure (Nothing, st)
+      else
+        pure (Just s, (path, off + strLength s, chunk))
 
 -- | 通过命名实例把整串写入文件，返回写入字节数（`Nat`）。
 export fsWriteFile : Member n FsOp r => String -> String -> Eff r Nat

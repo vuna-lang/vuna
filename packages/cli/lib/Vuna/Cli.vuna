@@ -13,7 +13,6 @@ import Vuna.Plugin.Help
 import Vuna.Plugin.Suggest
 import Vuna.Compiler.Base.Version
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Base.Data.Bool as Bool
 import Base.Effect.Args as EffArgs

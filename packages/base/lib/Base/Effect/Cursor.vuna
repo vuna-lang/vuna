@@ -10,7 +10,9 @@ module Base.Effect.Cursor where
 import Base.Effect.Core
 import Base.Data.List
 import Base.Data.Maybe
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Data.Unit
 import Base.Class.Monad
 import Base.Class.Num

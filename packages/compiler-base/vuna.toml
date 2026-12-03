@@ -34,6 +34,7 @@ modules = [
   "Vuna.Compiler.Base.RuntimeSym",
   "Vuna.Compiler.Base.Source",
   "Vuna.Compiler.Base.Store",
+  "Vuna.Compiler.Base.Tuple",
   "Vuna.Compiler.Base.Version",
   "Vuna.Compiler.Base.Walk",
 ]

@@ -18,7 +18,7 @@ main =
 
 -- | 内部：一个断言结果。
 check : String -> Bool -> (String, Bool)
-check name ok = Pair name ok
+check name ok = (name, ok)
 
 -- | 全部断言。
 results : List (String, Bool)
@@ -36,8 +36,8 @@ results =
       "ledger-stale"
       (ledgerProblems (Ledger [Feature "f" ["a/z/"]] []) ["a/b/c"] == ["unclaimed case: a/b/c", "stale selector: f -> a/z/"]),
     check "ledger-aux" (ledgerProblems (Ledger [] ["a/c/"]) ["a/c/d"] == []),
-    check "costs-parse" (parseCosts "a\t10\nb\t20\n" == [Pair "a" 10, Pair "b" 20]),
-    check "costs-default" (parseCosts "a\tnot-a-number\n" == [Pair "a" 100]),
+    check "costs-parse" (parseCosts "a\t10\nb\t20\n" == [("a", 10), ("b", 20)]),
+    check "costs-default" (parseCosts "a\tnot-a-number\n" == [("a", 100)]),
     check "costs-stale" (staleCostIds (parseCosts "a\t10\nb\t20\n") ["a"] == ["b"]),
     check "costs-unweighted" (unweightedCount (parseCosts "a\t10\n") ["a", "b"] == 1)
   ]

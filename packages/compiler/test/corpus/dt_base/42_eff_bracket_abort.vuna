@@ -3,7 +3,6 @@
 -- release 里的 State 写入由外层 State handler 处理（经 State 观察 42）。
 import Base.Effect.Core as Eff
 import Base.Effect.State as EffState
-import Base.Data.Pair as Pair
 
 data AbortE : Type -> Type where
 
@@ -28,17 +27,17 @@ prog = bracket (do
   pure 1
 )
 
-ret : Int -> Int -> Pair Int Int
-ret a s = Pair a s
+ret : Int -> Int -> (Int, Int)
+ret a s = (a, s)
 
-opH : (i : Type) -> (o : StateOp Int i) -> (Eff.resIdx i o -> Int -> Pair Int Int) -> Int -> Pair Int Int
+opH : (i : Type) -> (o : StateOp Int i) -> (Eff.resIdx i o -> Int -> (Int, Int)) -> Int -> (Int, Int)
 opH i op k s = case op of
   Get => k s s
   Put x => k 0 x
 
-run : Pair Int Int
+run : (Int, Int)
 run = runPure (handleState "counter" Int ret opH (handleAbort (\a => a) abortH prog)) 3
 
 main : Int
 main = case run of
-  Pair a s => s * 100 + a
+  (a, s) => s * 100 + a

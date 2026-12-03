@@ -3,7 +3,6 @@ import Base.Container.Queue as Queue
 import Base.Container.TreeMap as TreeMap
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 
 q : Queue Int
@@ -14,27 +13,27 @@ drained : List Int
 drained =
   case Queue.pop q of
     Nothing => []
-    Just (Pair x1 r1) =>
+    Just (x1, r1) =>
       case Queue.pop r1 of
         Nothing => [x1]
-        Just (Pair x2 r2) =>
+        Just (x2, r2) =>
           case Queue.pop r2 of
             Nothing => [x1, x2]
-            Just (Pair x3 _) => [x1, x2, x3]
+            Just (x3, _) => [x1, x2, x3]
 
 -- 先入 1、2，出队一次后并入 3：剩余顺序是 2、3。
 interleaved : List Int
 interleaved =
   case Queue.pop (Queue.pushAll [1, 2] Queue.empty) of
     Nothing => []
-    Just (Pair _ rest) => Queue.toList (Queue.push 3 rest)
+    Just (_, rest) => Queue.toList (Queue.push 3 rest)
 
 -- 空队列单态化到 `Queue Int`，与上面那组结果一起展示。
 emptyQ : Queue Int
 emptyQ = Queue.empty
 
 tm : TreeMap Int String
-tm = TreeMap.fromList [Pair 3 "c", Pair 1 "a", Pair 2 "b"]
+tm = TreeMap.fromList [(3, "c"), (1, "a"), (2, "b")]
 
 -- 覆盖已有键：值换成 "B"，条目数不变。
 tmOver : TreeMap Int String
@@ -50,7 +49,7 @@ tmRe = TreeMap.insert 2 "B2" (TreeMap.remove 2 tm)
 
 -- 重复键构造：`fromList` 让后面的条目覆盖前面的。
 tmDup : TreeMap Int String
-tmDup = TreeMap.fromList [Pair 1 "first", Pair 1 "second"]
+tmDup = TreeMap.fromList [(1, "first"), (1, "second")]
 
 main : String
 main =

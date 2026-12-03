@@ -4,11 +4,11 @@ import Prelude
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Toml
 
-fieldOf : String -> List (Pair String TomlValue) -> Maybe TomlValue
+fieldOf : String -> List (String, TomlValue) -> Maybe TomlValue
 fieldOf k [] = Nothing
-fieldOf k ((Pair k2 v) :: rest) = if k == k2 then Just v else fieldOf k rest
+fieldOf k ((k2, v) :: rest) = if k == k2 then Just v else fieldOf k rest
 
-nameIs : String -> List (Pair String TomlValue) -> Bool
+nameIs : String -> List (String, TomlValue) -> Bool
 nameIs want fs =
   case fieldOf "name" fs of
     Just (TStr s) => s == want

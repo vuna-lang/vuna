@@ -115,7 +115,7 @@ inferDefs =
   ]
 
 optionDecls : List IrTyDecl
-optionDecls = [IrVariantDecl "Option" 1 [Pair "Some" [IrTyVar 0], Pair "None" []]]
+optionDecls = [IrVariantDecl "Option" 1 [("Some", [IrTyVar 0]), ("None", [])]]
 
 caseDefs : List IrDef
 caseDefs =
@@ -125,7 +125,7 @@ caseDefs =
       0
       []
       Nothing
-      (IrCase (Just (IrTyData "Option" [IrTyStr])) Nothing (IrVar (mkIrBinder 1 "o")) [IrAlt (Just (Pair "Option" "Some")) [mkIrBinder 2 "v"] (IrVar (mkIrBinder 2 "v")), IrAlt Nothing [] (IrInt 0)])
+      (IrCase (Just (IrTyData "Option" [IrTyStr])) Nothing (IrVar (mkIrBinder 1 "o")) [IrAlt (Just ("Option", "Some")) [mkIrBinder 2 "v"] (IrVar (mkIrBinder 2 "v")), IrAlt Nothing [] (IrInt 0)])
       False
       False
       Nothing

@@ -6,6 +6,7 @@ import Base.Data.Nat as Nat
 import qualified Base.Data.Vec as Vec
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Tuple
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstView
 import Vuna.Compiler.Frontend.Cst
@@ -305,10 +306,10 @@ parseSourceFile recover st =
                   else
                     case peekPos st2 of
                       Pos _line col _ _ =>
-                        Vuna.Compiler.Base.Common.step (parseDecls recover (stateFuel st2) st2 col emptyDeclAcc emptyDeclBlock) (
-                            \p, rest =>
-                              case rest of
-                                (st3, errs) =>
+                        Vuna.Compiler.Base.Common.bind (parseDecls recover (stateFuel st2) st2 col emptyDeclAcc emptyDeclBlock) (
+                            \r =>
+                              case r of
+                                (p, st3, errs) =>
                                   case p of
                                     -- 收尾 token 不是 EOF 也是语法错误，但已收集的诊断必须一起交回：
                                     -- 并进同一批，不要用单条首错覆盖它们。
@@ -644,10 +645,10 @@ parseDecls recover fuel st blockCol acc blocks =
               if recover then
                 let
                   st2 = recoverDecl st blockCol
-                in Vuna.Compiler.Base.Common.step (parseDecls True (fuel - 1) st2 blockCol acc (dbMarkResume (dbClose blocks))) (
-                    \p, rest =>
-                      case rest of
-                        (st3, errs) => OkC (p, st3, (::) e errs)
+                in Vuna.Compiler.Base.Common.bind (parseDecls True (fuel - 1) st2 blockCol acc (dbMarkResume (dbClose blocks))) (
+                    \r =>
+                      case r of
+                        (p, st3, errs) => OkC (p, st3, (::) e errs)
                   )
               else
                 ErrC e
@@ -660,21 +661,21 @@ parseDecls recover fuel st blockCol acc blocks =
               in case firstOf verdict of
                 Just e =>
                   if recover then
-                    Vuna.Compiler.Base.Common.step (parseDecls True (fuel - 1) st1 blockCol acc2 (secondOf verdict)) (
-                        \q, rest =>
-                          case rest of
-                            (st3, errs) => OkC (q, st3, (::) e errs)
+                    Vuna.Compiler.Base.Common.bind (parseDecls True (fuel - 1) st1 blockCol acc2 (secondOf verdict)) (
+                        \r =>
+                          case r of
+                            (q, st3, errs) => OkC (q, st3, (::) e errs)
                       )
                   else
                     ErrC e
                 Nothing => parseDecls recover (fuel - 1) st1 blockCol acc2 (secondOf verdict)
         else if recover then
-          Vuna.Compiler.Base.Common.step (parseDecls True (fuel - 1) (recoverDecl st blockCol) blockCol acc (dbMarkResume (dbClose blocks))) (
-              \p, rest =>
-                case rest of
+          Vuna.Compiler.Base.Common.bind (parseDecls True (fuel - 1) (recoverDecl st blockCol) blockCol acc (dbMarkResume (dbClose blocks))) (
+              \r =>
+                case r of
                   -- 块首列之外的 token：报告缩进错误。恢复期不短路整份文件——跨过它继续收集
                   -- 后面的声明错误；否则这里会丢掉此前已收集的诊断。
-                  (st3, errs) => OkC (p, st3, (::) (declColumnDiag st blockCol) errs)
+                  (p, st3, errs) => OkC (p, st3, (::) (declColumnDiag st blockCol) errs)
             )
         else
           ps1 st (ExpectedDeclAtColumn (strFromInt blockCol)) (strFromInt blockCol)
@@ -1471,7 +1472,7 @@ patBoundName _ = ""
 
 bindingSigOf : String -> List (String, Expr, NodeRef) -> Maybe (Expr, NodeRef)
 bindingSigOf name [] = Nothing
-bindingSigOf name ((n, v) :: rest) = if n == name then Just v else bindingSigOf name rest
+bindingSigOf name ((n, v, r) :: rest) = if n == name then Just (v, r) else bindingSigOf name rest
 
 hasBindingSig : String -> List (String, Expr, NodeRef) -> Bool
 hasBindingSig name sigs =
@@ -2226,7 +2227,7 @@ parseParenAtom fuel st blockCol =
               st2 = advance st1
             in OkC (EVar (reservedText RsTupleUnit) (detachedNodeRef (spanOf st st2)), st2)
           else
-            Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st1 blockCol) (\first, st2 => if atSym st2 "," then Vuna.Compiler.Base.Common.step (parseParenTupleRest (fuel - 1) (advance st2) blockCol [first]) (\elems, st3 => OkC (foldPairExprs (detachedNodeRef (spanOf st st3)) elems, st3)) else if atSym st2 ":" then Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) (advance st2) blockCol) (\ty, st3 => Vuna.Compiler.Base.Common.bind (expectSym st3 ")") (\st4 => OkC (EApp (EVar (reservedText RsAscribe) (detachedNodeRef (spanOf st st2))) [first, ty] (detachedNodeRef (spanOf st st4)), st4))) else Vuna.Compiler.Base.Common.bind (expectSym st2 ")") (\st3 => OkC (first, st3)))
+            Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st1 blockCol) (\first, st2 => if atSym st2 "," then Vuna.Compiler.Base.Common.step (parseParenTupleRest (fuel - 1) (advance st2) blockCol [first]) (\elems, st3 => Vuna.Compiler.Base.Common.bind (foldTupleExprs (spanOf st st3) elems) (\e => OkC (e, st3))) else if atSym st2 ":" then Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) (advance st2) blockCol) (\ty, st3 => Vuna.Compiler.Base.Common.bind (expectSym st3 ")") (\st4 => OkC (EApp (EVar (reservedText RsAscribe) (detachedNodeRef (spanOf st st2))) [first, ty] (detachedNodeRef (spanOf st st4)), st4))) else Vuna.Compiler.Base.Common.bind (expectSym st2 ")") (\st3 => OkC (first, st3)))
       )
 
 -- 元组剩余元素：进入时已消费逗号；收齐后要求 `)`。
@@ -2239,12 +2240,17 @@ parseParenTupleRest fuel st blockCol acc =
       (parseExpr (fuel - 1) st blockCol)
       (\e, st1 => if atSym st1 "," then parseParenTupleRest (fuel - 1) (advance st1) blockCol (e :: acc) else Vuna.Compiler.Base.Common.bind (expectSym st1 ")") (\st2 => OkC (reverse (e :: acc), st2)))
 
--- 元组右嵌套：`(a, b, c)` ≡ pair(a, pair(b, c))。
-foldPairExprs : NodeRef -> List Expr -> Expr
-foldPairExprs sp [] = EVar (reservedText RsTupleUnit) sp
-foldPairExprs sp [e] = e
-foldPairExprs sp (a :: rest) =
-  EApp (EVar (reservedText RsTuplePair) sp) [a, foldPairExprs sp rest] sp
+-- 元组是扁平 n 元应用：`(a, b, c)` 是一个 arity 3 的元组节点，不再右嵌套成二元对。
+-- arity 由闭合集合 `TupleArity` 决定；超出上界在 parser 报诊断（不生成节点）。
+foldTupleExprs : Span -> List Expr -> Check Expr
+foldTupleExprs sp [] = OkC (EVar (reservedText RsTupleUnit) (detachedNodeRef sp))
+foldTupleExprs sp [e] = OkC e
+foldTupleExprs sp elems =
+  case tupleArityOfInt (List.length elems) of
+    Just a =>
+      OkC (EApp (EVar (reservedText (RsTuple a)) (detachedNodeRef sp)) elems (detachedNodeRef sp))
+    Nothing =>
+      psErr1At sp (TupleTooManyElements (strFromInt maxTupleArity)) (strFromInt maxTupleArity)
 
 -- section 的 op 值 / 左 section 形态：`(op)` 与 `(op e)`。
 -- 进入时已在 `(`，op 已由 sectionOpAt 确认（TSym 且非保留名）。表达式根指向自己的
@@ -3043,7 +3049,7 @@ parsePatternAtomBase fuel st blockCol =
             st2 = advance (advance st)
           in OkC (PCon (reservedText RsTupleUnit) [] (detachedNodeRef (spanOf st st2)), st2)
         else
-          Vuna.Compiler.Base.Common.step (parsePatternSingle (fuel - 1) (advance st) blockCol) (\first, st1 => if atSym st1 "," then Vuna.Compiler.Base.Common.step (parsePatternTupleRest (fuel - 1) (advance st1) blockCol [first]) (\pats, st2 => OkC (foldPairPats (detachedNodeRef (spanOf st st2)) pats, st2)) else Vuna.Compiler.Base.Common.bind (expectSym st1 ")") (\st2 => OkC (first, st2)))
+          Vuna.Compiler.Base.Common.step (parsePatternSingle (fuel - 1) (advance st) blockCol) (\first, st1 => if atSym st1 "," then Vuna.Compiler.Base.Common.step (parsePatternTupleRest (fuel - 1) (advance st1) blockCol [first]) (\pats, st2 => Vuna.Compiler.Base.Common.bind (foldTuplePats (spanOf st st2) pats) (\p => OkC (p, st2))) else Vuna.Compiler.Base.Common.bind (expectSym st1 ")") (\st2 => OkC (first, st2)))
       PTok (TSym "[") p => parseListPattern (fuel - 1) st blockCol
       _ => ps0 st ExpectedPattern
 
@@ -3080,11 +3086,15 @@ parsePatternTupleRest fuel st blockCol acc =
       (parsePatternSingle (fuel - 1) st blockCol)
       (\p, st1 => if atSym st1 "," then parsePatternTupleRest (fuel - 1) (advance st1) blockCol (p :: acc) else Vuna.Compiler.Base.Common.bind (expectSym st1 ")") (\st2 => OkC (reverse (p :: acc), st2)))
 
--- 元组模式右嵌套：`(a, b, c)` ≡ pair(a, pair(b, c))。
-foldPairPats : NodeRef -> List Pat -> Pat
-foldPairPats sp [] = PCon (reservedText RsTupleUnit) [] sp
-foldPairPats sp [p] = p
-foldPairPats sp (p :: rest) = PCon (reservedText RsTuplePair) [p, foldPairPats sp rest] sp
+-- 元组模式同样是扁平 n 元应用；arity 上界与表达式共用一套闭合集合。
+foldTuplePats : Span -> List Pat -> Check Pat
+foldTuplePats sp [] = OkC (PCon (reservedText RsTupleUnit) [] (detachedNodeRef sp))
+foldTuplePats sp [p] = OkC p
+foldTuplePats sp pats =
+  case tupleArityOfInt (List.length pats) of
+    Just a => OkC (PCon (reservedText (RsTuple a)) pats (detachedNodeRef sp))
+    Nothing =>
+      psErr1At sp (TupleTooManyElements (strFromInt maxTupleArity)) (strFromInt maxTupleArity)
 
 -- 文件加载专用：开启解析恢复（收集多个语法错误），调用范围外恢复短路。
 -- 返回「(解析结果, fixity 事实) + 恢复期收集到的非致命诊断」（诊断按出现顺序；空 = 没有语法错误）。

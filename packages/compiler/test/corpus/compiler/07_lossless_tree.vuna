@@ -288,8 +288,8 @@ altSites : Int -> Alt -> List Site
 altSites fuel alt =
   if fuel <= 0 then [] else Site "alt" "alt" alt.altRef :: exprSitesAt (fuel - 1) alt.altBody
 
-fieldValueSites : Int -> Pair String Expr -> List Site
-fieldValueSites fuel (Pair fname value) = if fuel <= 0 then [] else exprSitesAt (fuel - 1) value
+fieldValueSites : Int -> (String, Expr) -> List Site
+fieldValueSites fuel (fname, value) = if fuel <= 0 then [] else exprSitesAt (fuel - 1) value
 
 stmtSites : Int -> DoStmt -> List Site
 stmtSites fuel stmt =

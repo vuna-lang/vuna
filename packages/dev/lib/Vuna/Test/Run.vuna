@@ -2136,15 +2136,18 @@ sortWeighted (x :: rest) = insertWeighted x (sortWeighted rest)
 -- | 内部：把一个带权项插进已按权重降序排好的列表。
 insertWeighted : (Int, Int, Case) -> List (Int, Int, Case) -> List (Int, Int, Case)
 insertWeighted x [] = [x]
-insertWeighted x ((w, p) :: rest) =
-  if firstOf x >= w then x :: (w, p) :: rest else (w, p) :: insertWeighted x rest
+insertWeighted (xw, xp, xc) ((w, p, c) :: rest) =
+  if xw >= w then
+    (xw, xp, xc) :: (w, p, c) :: rest
+  else
+    (w, p, c) :: insertWeighted (xw, xp, xc) rest
 
 lptBins : Member nFs FsOp r => Env -> Int -> List (Int, Case) -> Eff r (List (List (Int, Case)))
 lptBins env jobs indexed =
   do
     costs <- loadCosts env
     let
-      weighted = map (\p => (caseCost costs (secondOf p), p)) indexed
+      weighted = map (\p => (caseCost costs (secondOf p), firstOf p, secondOf p)) indexed
       sorted = sortWeighted weighted
       bins = assignAll sorted (repeatN jobs emptyBin)
     in pure (map (\b => firstOf b) bins)
@@ -2176,11 +2179,11 @@ addAtBin idx w bins = addAtBinGo idx 0 w bins
 -- | 内部：`addAtBin` 的递归体（按计数走到第 `idx` 个桶后追加并累加负载）。
 addAtBinGo : Int -> Int -> (Int, Int, Case) -> List (List (Int, Case), Int) -> List (List (Int, Case), Int)
 addAtBinGo _ _ _ [] = []
-addAtBinGo idx i w ((items, load) :: rest) =
+addAtBinGo idx i (wCost, wIdx, wCase) ((items, load) :: rest) =
   if i == idx then
-    (secondOf w :: items, load + firstOf w) :: rest
+    ((wIdx, wCase) :: items, load + wCost) :: rest
   else
-    (items, load) :: addAtBinGo idx (i + 1) w rest
+    (items, load) :: addAtBinGo idx (i + 1) (wCost, wIdx, wCase) rest
 
 -- | 内部：取第 `n` 个桶；越界给空桶。
 nthBin : Int -> List (List (Int, Case)) -> List (Int, Case)

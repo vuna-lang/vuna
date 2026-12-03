@@ -28,14 +28,14 @@ main =
             _ <- exitWith 1
             pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "program-roundtrip" programRoundtrip,
-    Pair "unit-roundtrip" unitRoundtrip,
-    Pair "truncated-rejected" truncatedRejected,
-    Pair "empty-rejected" emptyRejected,
-    Pair "generated-roundtrip" generatedOk
+    ("program-roundtrip", programRoundtrip),
+    ("unit-roundtrip", unitRoundtrip),
+    ("truncated-rejected", truncatedRejected),
+    ("empty-rejected", emptyRejected),
+    ("generated-roundtrip", generatedOk)
   ]
 
 -- ---------------------------------------------------------------
@@ -52,12 +52,12 @@ sampleIr =
   IrLet
     [mkIrBinder 1 "x", mkIrBinderErased]
     (IrCtor "Fam" "Ctor" (Just [IrTyInt]) [IrInt 3, IrStr "hi"])
-    (IrCase (Just IrTyInt) (Just IrTyStr) (IrVar (mkIrBinderTyped 1 "x" IrTyInt)) [IrAlt (Just (Pair "Fam" "Some")) [mkIrBinderArm 2 1] (IrGlobal "y"), IrAlt Nothing [] (IrRtApp (RtC RtAdd) [IrInt 1, IrInt 2])])
+    (IrCase (Just IrTyInt) (Just IrTyStr) (IrVar (mkIrBinderTyped 1 "x" IrTyInt)) [IrAlt (Just ("Fam", "Some")) [mkIrBinderArm 2 1] (IrGlobal "y"), IrAlt Nothing [] (IrRtApp (RtC RtAdd) [IrInt 1, IrInt 2])])
 
 sampleBody : Ir
 sampleBody =
   IrTail
-    (IrIf (IrBool True) (IrApp (Just (Pair IrTyInt IrTyStr)) (IrGlobal "f") (IrInt 7)) (IrNatCase (IrInt 2) 9 (Just (IrAlt Nothing [mkIrBinderNat 3 9] (IrStr "zero"))) (Just (IrAlt Nothing [mkIrBinderNat 4 10] (IrStr "succ"))) Nothing))
+    (IrIf (IrBool True) (IrApp (Just (IrTyInt, IrTyStr)) (IrGlobal "f") (IrInt 7)) (IrNatCase (IrInt 2) 9 (Just (IrAlt Nothing [mkIrBinderNat 3 9] (IrStr "zero"))) (Just (IrAlt Nothing [mkIrBinderNat 4 10] (IrStr "succ"))) Nothing))
 
 richIr : Ir
 richIr =
@@ -65,13 +65,13 @@ richIr =
     "Rec"
     "MkRec"
     (Just [IrTyInt])
-    [sampleIr, sampleBody, IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt), IrRecUpd (IrGlobal "r") "Rec" [Pair "a" (IrInt 1)] (Just (IrTyData "Rec" [])), IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4), IrRt (RtC RtEffectId), IrFloatLit "1.5", IrConcatMany [IrStr "a", IrStr "b"], IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp (RtC RtNatAdd) [IrInt 1, IrInt 2])]
+    [sampleIr, sampleBody, IrProj (IrGlobal "r") "Rec" "a" (Just IrTyInt), IrRecUpd (IrGlobal "r") "Rec" [("a", IrInt 1)] (Just (IrTyData "Rec" [])), IrCast (Just IrTyInt) (Just IrTyOpaque) (IrInt 4), IrRt (RtC RtEffectId), IrFloatLit "1.5", IrConcatMany [IrStr "a", IrStr "b"], IrEffThunk "Eff" "MkEff" IrTyInt 1 (IrRtApp (RtC RtNatAdd) [IrInt 1, IrInt 2])]
 
 sampleTyDecls : List IrTyDecl
 sampleTyDecls =
   [
-    IrVariantDecl "Opt" 1 [Pair "None" [], Pair "Some" [IrTyVar 0]],
-    IrRecordDecl "Rec" 1 [Pair 0 "a", Pair 1 "b"] [IrTyInt, IrTyStr],
+    IrVariantDecl "Opt" 1 [("None", []), ("Some", [IrTyVar 0])],
+    IrRecordDecl "Rec" 1 [(0, "a"), (1, "b")] [IrTyInt, IrTyStr],
     IrUnboxedDecl "Wrap" 0 IrTyInt
   ]
 
@@ -94,13 +94,13 @@ sampleUnit =
 sampleShared : IrShared
 sampleShared =
   IrShared
-    [Pair "Rec" [Pair 0 "a", Pair 1 "b"]]
+    [("Rec", [(0, "a"), (1, "b")])]
     (Just (IrListFam "Base.Data.List.List" "Base.Data.List.Nil" "Base.Data.List.Cons"))
     True
     False
     True
-    [Pair "main" (Pair "M.vuna" 3)]
-    [Pair "Some" (Pair "Opt" [True, False])]
+    [("main", "M.vuna", 3)]
+    [("Some", "Opt", [True, False])]
     True
     True
     True

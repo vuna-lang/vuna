@@ -1069,7 +1069,7 @@ recordUpdatedIndices : DtData -> List (String, Expr) -> List Int
 recordUpdatedIndices dd [] = []
 recordUpdatedIndices dd ((fname, e) :: rest) =
   case recordFieldLookup fname dd of
-    Just (fi, _) => fi :: recordUpdatedIndices dd rest
+    Just (fi, _, _) => fi :: recordUpdatedIndices dd rest
     Nothing => recordUpdatedIndices dd rest
 
 -- 访问/更新的解析计划：纯解析（只查 data/字段表，不递归回精化器），避免把额外 helper
@@ -2024,7 +2024,7 @@ checkEFuel fuel globals ctx ec expr expected =
         let
           simpleComp =
             case handleOperand expr of
-              Just (comp, _) => isSimpleComp comp
+              Just (comp, _, _) => isSimpleComp comp
               Nothing => False
           firstCall = if simpleComp then handleCallExpr globals ec expr (exprRef expr) else handleCallExprAt globals ec expr (exprRef expr)
           thirdCall = if simpleComp then handleCallExprAt globals ec expr (exprRef expr) else handleCallExpr globals ec expr (exprRef expr)
@@ -3387,7 +3387,11 @@ checkTypeAtKind globals ctx ec expr expected sp =
     VType _ =>
       Vuna.Compiler.Base.Common.bind
         (onErrDiag (withFallbackSpan sp) (checkTypeFuel 256 globals ctx ec expr))
-        (\p => OkC (firstOf p, secondOf (secondOf p)))
+        (
+          \p =>
+            case p of
+              (term, _, ec2) => OkC (term, ec2)
+        )
     _ =>
       case expr of
         EVar name _ =>
@@ -3460,7 +3464,7 @@ specializeEqAppFuel fuel globals ctx ec name args sp =
                         case pb of
                           (bTerm, bTy, ec2) =>
                             case coerceNatOperands ec2 aTy bTy aTerm bTerm of
-                              Just p => specializeEqTy globals ctx name (firstOf (secondOf p)) (secondOf (secondOf p)) sp (firstOf (firstOf p)) ec2
+                              Just (tys, tA, tB) => specializeEqTy globals ctx name tA tB sp (firstOf tys) ec2
                               Nothing => Vuna.Compiler.Base.Common.bind (convEc ec2 (ctxDepth ctx) aTy bTy) (\ec3 => specializeEqTy globals ctx name aTerm bTerm sp aTy ec3)
                     )
           )
@@ -3484,7 +3488,7 @@ specializeCmpAppFuel fuel globals ctx ec name args sp =
                         case pb of
                           (bTerm, bTy, ec2) =>
                             case coerceNatOperands ec2 aTy bTy aTerm bTerm of
-                              Just p => specializeCmpTy globals ctx name (firstOf (secondOf p)) (secondOf (secondOf p)) sp (firstOf (firstOf p)) ec2
+                              Just (tys, tA, tB) => specializeCmpTy globals ctx name tA tB sp (firstOf tys) ec2
                               Nothing => Vuna.Compiler.Base.Common.bind (convEc ec2 (ctxDepth ctx) aTy bTy) (\ec3 => specializeCmpTy globals ctx name aTerm bTerm sp aTy ec3)
                     )
           )

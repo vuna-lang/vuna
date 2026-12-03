@@ -6,7 +6,6 @@
 import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
@@ -71,18 +70,15 @@ intCheck label want got =
 overflowProblems : List String
 overflowProblems =
   [
-    boolCheck "sub n-1 (n>=1) fits" True (overflowFree "-" (Pair 1 nativeMaxInt) (Pair 1 1)),
-    boolCheck "sub unknown n-1" False (overflowFree "-" (Pair nativeMinInt nativeMaxInt) (Pair 1 1)),
-    boolCheck "add max+1" False (overflowFree "+" (Pair nativeMaxInt nativeMaxInt) (Pair 1 1)),
-    boolCheck "add small" True (overflowFree "+" (Pair 0 100) (Pair 0 100)),
-    boolCheck "mul small" True (overflowFree "*" (Pair 0 100) (Pair 0 10)),
-    boolCheck "mul wide" False (overflowFree "*" (Pair 0 nativeMaxInt) (Pair 0 2)),
-    boolCheck
-      "mul min*-1"
-      False
-      (overflowFree "*" (Pair nativeMinInt nativeMinInt) (Pair (0 - 1) (0 - 1))),
-    boolCheck "nonneg yes" True (nonNegative (Pair 0 nativeMaxInt)),
-    boolCheck "nonneg no" False (nonNegative (Pair (0 - 1) nativeMaxInt))
+    boolCheck "sub n-1 (n>=1) fits" True (overflowFree "-" (1, nativeMaxInt) (1, 1)),
+    boolCheck "sub unknown n-1" False (overflowFree "-" (nativeMinInt, nativeMaxInt) (1, 1)),
+    boolCheck "add max+1" False (overflowFree "+" (nativeMaxInt, nativeMaxInt) (1, 1)),
+    boolCheck "add small" True (overflowFree "+" (0, 100) (0, 100)),
+    boolCheck "mul small" True (overflowFree "*" (0, 100) (0, 10)),
+    boolCheck "mul wide" False (overflowFree "*" (0, nativeMaxInt) (0, 2)),
+    boolCheck "mul min*-1" False (overflowFree "*" (nativeMinInt, nativeMinInt) (0 - 1, 0 - 1)),
+    boolCheck "nonneg yes" True (nonNegative (0, nativeMaxInt)),
+    boolCheck "nonneg no" False (nonNegative (0 - 1, nativeMaxInt))
   ]
 
 boolCheck : String -> Bool -> Bool -> String
@@ -94,34 +90,28 @@ boolCheck label want got = if want == got then "" else label ++ ": drifted"
 rangeProblems : List String
 rangeProblems =
   [
-    rangeCheck "literal" (rangeOf [] (IrInt 7)) (Pair 7 7),
-    rangeCheck "env fact" (rangeOf [Pair 10 (Pair 1 5)] varX) (Pair 1 5),
+    rangeCheck "literal" (rangeOf [] (IrInt 7)) (7, 7),
+    rangeCheck "env fact" (rangeOf [(10, 1, 5)] varX) (1, 5),
     rangeCheck "unknown var" (rangeOf [] varX) fullRange,
     rangeCheck
       "add saturates"
       (rangeOf [] (IrRtApp (RtC RtAdd) [varX, IrInt 1]))
-      (Pair (nativeMinInt + 1) nativeMaxInt),
-    rangeCheck "mask" (rangeOf [] (IrRtApp (RtC RtBitAnd) [varX, IrInt 255])) (Pair 0 255),
-    rangeCheck
-      "div nonneg"
-      (rangeOf [Pair 10 (Pair 4 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 2]))
-      (Pair 2 20),
+      (nativeMinInt + 1, nativeMaxInt),
+    rangeCheck "mask" (rangeOf [] (IrRtApp (RtC RtBitAnd) [varX, IrInt 255])) (0, 255),
+    rangeCheck "div nonneg" (rangeOf [(10, 4, 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 2])) (2, 20),
     rangeCheck
       "div unknown"
       (rangeOf [] (IrRtApp (RtC RtDiv) [varX, IrInt 2]))
-      (Pair (0 - 2305843009213693952) 2305843009213693952),
+      (0 - 2305843009213693952, 2305843009213693952),
     rangeCheck
       "div negative side"
-      (rangeOf [Pair 10 (Pair (0 - 40) 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 8]))
-      (Pair (0 - 6) 6),
-    rangeCheck
-      "natFromInt clamps"
-      (rangeOf [] (IrRtApp (RtC RtNatFromInt) [IrInt (0 - 5)]))
-      (Pair 0 0),
-    rangeCheck "natSub floors" (rangeOf [] (IrRtApp (RtC RtNatSub) [IrInt 3, IrInt 10])) (Pair 0 0)
+      (rangeOf [(10, 0 - 40, 40)] (IrRtApp (RtC RtDiv) [varX, IrInt 8]))
+      (0 - 6, 6),
+    rangeCheck "natFromInt clamps" (rangeOf [] (IrRtApp (RtC RtNatFromInt) [IrInt (0 - 5)])) (0, 0),
+    rangeCheck "natSub floors" (rangeOf [] (IrRtApp (RtC RtNatSub) [IrInt 3, IrInt 10])) (0, 0)
   ]
 
-rangeCheck : String -> Pair Int Int -> Pair Int Int -> String
+rangeCheck : String -> (Int, Int) -> (Int, Int) -> String
 rangeCheck label got want =
   if firstOf got == firstOf want && secondOf got == secondOf want then
     ""
@@ -134,33 +124,31 @@ rangeCheck label got want =
 factProblems : List String
 factProblems =
   [
-    factCheck "n <= 0 then" (factsThen [] (cmp (RtC RtLeInt) varX (IrInt 0))) (Pair nativeMinInt 0),
-    factCheck "n <= 0 else" (factsElse [] (cmp (RtC RtLeInt) varX (IrInt 0))) (Pair 1 nativeMaxInt),
-    factCheck "0 >= n then" (factsThen [] (cmp (RtC RtGeInt) (IrInt 0) varX)) (Pair nativeMinInt 0),
-    factCheck "0 >= n else" (factsElse [] (cmp (RtC RtGeInt) (IrInt 0) varX)) (Pair 1 nativeMaxInt),
-    factCheck "n < k then" (factsThen [] (cmp (RtC RtLtInt) varX (IrInt 5))) (Pair nativeMinInt 4),
-    factCheck "n >= k else" (factsElse [] (cmp (RtC RtGeInt) varX (IrInt 5))) (Pair nativeMinInt 4),
+    factCheck "n <= 0 then" (factsThen [] (cmp (RtC RtLeInt) varX (IrInt 0))) (nativeMinInt, 0),
+    factCheck "n <= 0 else" (factsElse [] (cmp (RtC RtLeInt) varX (IrInt 0))) (1, nativeMaxInt),
+    factCheck "0 >= n then" (factsThen [] (cmp (RtC RtGeInt) (IrInt 0) varX)) (nativeMinInt, 0),
+    factCheck "0 >= n else" (factsElse [] (cmp (RtC RtGeInt) (IrInt 0) varX)) (1, nativeMaxInt),
+    factCheck "n < k then" (factsThen [] (cmp (RtC RtLtInt) varX (IrInt 5))) (nativeMinInt, 4),
+    factCheck "n >= k else" (factsElse [] (cmp (RtC RtGeInt) varX (IrInt 5))) (nativeMinInt, 4),
     factCheck
       "intersect keeps env"
-      (factsThen [Pair 10 (Pair 0 10)] (cmp (RtC RtLeInt) varX (IrInt 5)))
-      (Pair 0 5),
-    factCheck "eq narrows" (factsThen [] (cmp (RtC RtEqInt) varX (IrInt 3))) (Pair 3 3),
+      (factsThen [(10, 0, 10)] (cmp (RtC RtLeInt) varX (IrInt 5)))
+      (0, 5),
+    factCheck "eq narrows" (factsThen [] (cmp (RtC RtEqInt) varX (IrInt 3))) (3, 3),
     emptyCheck "min edge has no then" (factsThen [] (cmp (RtC RtLtInt) varX (IrInt nativeMinInt))),
-    emptyCheck
-      "empty intersection"
-      (factsElse [Pair 10 (Pair 0 10)] (cmp (RtC RtLeInt) varX (IrInt 15))),
+    emptyCheck "empty intersection" (factsElse [(10, 0, 10)] (cmp (RtC RtLeInt) varX (IrInt 15))),
     emptyCheck "non-comparison" (factsThen [] varX)
   ]
 
-factCheck : String -> List (Pair Int (Pair Int Int)) -> Pair Int Int -> String
+factCheck : String -> List (Int, Int, Int) -> (Int, Int) -> String
 factCheck label got want =
   case got of
     [] => label ++ ": no fact"
-    (Pair _ r) :: _ =>
-      if firstOf r == firstOf want && secondOf r == secondOf want then
+    (_, lo, hi) :: _ =>
+      if lo == firstOf want && hi == secondOf want then
         ""
       else
-        label ++ ": got (" ++ strFromInt (firstOf r) ++ ", " ++ strFromInt (secondOf r) ++ ")"
+        label ++ ": got (" ++ strFromInt lo ++ ", " ++ strFromInt hi ++ ")"
 
-emptyCheck : String -> List (Pair Int (Pair Int Int)) -> String
+emptyCheck : String -> List (Int, Int, Int) -> String
 emptyCheck label got = if length got == 0 then "" else label ++ ": unexpected fact"
