@@ -1,0 +1,460 @@
+-- | `vuna test` 的仓库适配层：unit / typed discovery 与 `Test.Case` 物化。
+--
+-- 执行、选择、并行、报告与退出码都在 `Test.Driver` / `Test.Engine`；本模块只负责：
+-- 发现 `test/*.vuna` 与 `test/Typed/*.vuna`，把入口检查 / 编译 / 运行表达成 case body，
+-- 以及把包 / workspace 展开成 `Test.Source`。
+module Vuna.TestRunner where
+
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Frontend.Packages.Pkg
+import Vuna.Compiler.Base.Store
+import Vuna.Compiler.Driver.Dt
+import Vuna.Compiler.Driver.Compile
+import Vuna.Compiler.Driver.Iface
+import Vuna.EffectRun
+import Vuna.Cli.Args as CliArgs
+import Vuna.Files
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String as String
+import Base.Data.Unit
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
+import Base.Effect.Core
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Effect.Types
+import Test.Case as TCase
+import Test.Driver as TDriver
+import Test.Engine as TEngine
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Test.Host as THost
+import Test.Project as TProject
+import Test.Report as TReport
+import Test.Source as TSource
+
+-- | `vuna test` 的选项；默认构造值等价于串行、不过滤、跑全部。
+export record UnitOpts where
+  -- | `--filter PAT`（可重复）：对 `<owner>/unit/<rel>` 做子串匹配。
+  unitFilters : List String
+  -- | `--list`：只列 case id，不执行。
+  unitListOnly : Bool
+  -- | `--verbose`：末尾打印总耗时。
+  unitVerbose : Bool
+  -- | `--fail-fast`：首个失败后不再启动后续 case。
+  unitFailFast : Bool
+  -- | `--jobs N`：并行度（`<= 1` = 顺序）。
+  unitJobs : Int
+  -- | 每个 case 的超时预算（秒；`0` = 不设预算）。
+  unitTimeout : Int
+  -- | skip 计为失败（`--strict-skips`）。
+  unitStrictSkips : Bool
+
+-- | 默认选项。
+export defaultUnitOpts : UnitOpts
+defaultUnitOpts = UnitOpts [] False False False 1 0 False
+
+-- | 一个待物化的 unit case。
+export record UnitSpec where
+  -- | 所属包。
+  specPackage : Package
+  -- | 相对 `<pkg>/test` 的路径（例如 `PureInt.vuna` / `Typed/Foo.vuna`）。
+  specRel : String
+  -- | 是否是 typed case。
+  specTyped : Bool
+  -- | case id。
+  specId : String
+  -- | 超时预算（秒）。
+  specTimeout : Int
+
+-- ---------------------------------------------------------------
+-- 对外入口
+-- ---------------------------------------------------------------
+-- | 单包：没有 `test/` 是输入错误（退出码 2，由 CLI 映射）。
+export runPackageTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => UnitOpts -> Package -> Eff r (Check Int)
+runPackageTests opts pkg = runPackages opts [pkg] (packageDir pkg) True
+
+-- | workspace：缺 `test/` 的成员跳过。
+export runWorkspaceTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => UnitOpts -> String -> List Package -> Eff r (Check Int)
+runWorkspaceTests opts root pkgs = runPackages opts pkgs root False
+
+-- | 只发现 workspace 的 unit source（`vuna test --all` / dev 维护命令复用）。
+export discoverWorkspaceSources : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => UnitOpts -> List Package -> Eff r (Check (List TSource.Source))
+discoverWorkspaceSources opts pkgs = discoverSources opts pkgs []
+
+-- | 只发现单包的 unit source。
+export discoverPackageSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => UnitOpts -> Package -> Eff r (Check TSource.Source)
+discoverPackageSource opts pkg =
+  do
+    specsR <- discoverPackageSpecs opts pkg
+    case specsR of
+      ErrC e => pure (ErrC e)
+      OkC specs => materializePackage pkg specs
+
+-- ---------------------------------------------------------------
+-- 运行
+-- ---------------------------------------------------------------
+-- | 内部：包 / workspace 的统一运行。
+runPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => UnitOpts -> List Package -> String -> Bool -> Eff r (Check Int)
+runPackages opts pkgs root strict =
+  do
+    missing <- if strict then missingTestDir pkgs else pure Nothing
+    case missing of
+      Just msg => pure (err msg)
+      Nothing => runPackagesGo opts pkgs root
+
+-- | 内部：单包模式缺 `test/` 是输入错误。
+missingTestDir : Member nFs FsOp r => List Package -> Eff r (Maybe String)
+missingTestDir [] = pure Nothing
+missingTestDir (pkg :: rest) =
+  do
+    hasTest <- pathExistsDir "${packageDir pkg}/test"
+    if hasTest then pure Nothing else pure (Just "test directory not found: ${packageDir pkg}/test")
+
+-- | 内部：发现后运行 / 列表。
+runPackagesGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => UnitOpts -> List Package -> String -> Eff r (Check Int)
+runPackagesGo opts pkgs root =
+  do
+    sourcesR <- discoverSources opts pkgs []
+    case sourcesR of
+      ErrC e => pure (ErrC e)
+      OkC sources =>
+        if opts.unitListOnly then
+          do
+            let driver = driverOf opts sources
+            _ <- consolePrint (TDriver.renderList driver)
+            pure (OkC 0)
+        else
+          do
+            start <- clockNow
+            env <- makeEnv root pkgs
+            let driver = driverOf opts sources
+            results <- raise (TDriver.runIO env driver)
+            _ <- printResult driver results
+            if opts.unitVerbose then
+              do
+                end <- clockNow
+                _ <- consolePrint "\ntotal: ${msBetween start end}ms\n"
+                pure (OkC (TDriver.exitCode driver results))
+            else
+              pure (OkC (TDriver.exitCode driver results))
+
+-- | 内部：发现并物化来源；单包模式要求 `test/` 存在。
+discoverSources : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => UnitOpts -> List Package -> List TSource.Source -> Eff r (Check (List TSource.Source))
+discoverSources opts [] acc = pure (OkC (reverse acc))
+discoverSources opts (pkg :: rest) acc =
+  do
+    hasTest <- pathExistsDir "${packageDir pkg}/test"
+    if not hasTest then
+      discoverSources opts rest acc
+    else
+      do
+        srcR <- discoverPackageSource opts pkg
+        case srcR of
+          ErrC e => pure (ErrC e)
+          OkC src => discoverSources opts rest (src :: acc)
+
+-- | 内部：打印结果（静默时只保留汇总）。
+printResult : Member nConsole ConsoleOp r => TDriver.Driver -> List TReport.CaseResult -> Eff r Int
+printResult driver results =
+  do
+    let text = TDriver.render driver results
+    _ <- consolePrint "${text}\n"
+    pure 0
+
+-- | 内部：构造驱动器选项。
+driverOf : UnitOpts -> List TSource.Source -> TDriver.Driver
+driverOf opts sources =
+  let
+    engine =
+      TEngine.EngineOpts
+        []
+        opts.unitFilters
+        []
+        []
+        []
+        opts.unitJobs
+        opts.unitFailFast
+        opts.unitStrictSkips
+    dopts = TDriver.DriverOpts engine Nothing TDriver.ReportPretty
+    driver = TDriver.emptyDriver
+  in TDriver.withOpts dopts (appendSources sources driver)
+
+-- | 内部：把来源逐个加进驱动器。
+appendSources : List TSource.Source -> TDriver.Driver -> TDriver.Driver
+appendSources [] d = d
+appendSources (s :: rest) d = appendSources rest (TDriver.addSource s d)
+
+-- | 内部：一次 run 的环境快照。
+makeEnv : Member nEnv EnvOp r, Member nClock ClockOp r => String -> List Package -> Eff r TEnv.Env
+makeEnv root pkgs =
+  do
+    tmpBase <- envGetEnv "TMPDIR"
+    store <- envGetEnv "VUNA_PKG_STATE"
+    base <- envGetEnv "VUNA_BASE"
+    now <- clockNow
+    let
+      baseDir = if tmpBase == "" then "/tmp" else trimSlash tmpBase
+      tmp = "${baseDir}/vuna-test-${strFromInt now}"
+      pkgDir =
+        case pkgs of
+          p :: _ => packageDir p
+          [] => root
+      basePath =
+        if base == "" then "${CliArgs.parentOf (CliArgs.parentOf pkgDir)}/packages/base" else base
+      storePath = if store == "" then "${tmp}/store" else store
+    pure (TEnv.mkEnv tmp storePath basePath pkgDir)
+
+-- | 内部：去掉结尾 `/`。
+trimSlash : String -> String
+trimSlash s = if endsWith "/" s then substring 0 (byteLength s - natFromInt 1) s else s
+
+-- | 内部：两个微秒时间戳之间的毫秒数。
+msBetween : Int -> Int -> Int
+msBetween start end = (end - start) / 1000
+
+-- ---------------------------------------------------------------
+-- discovery
+-- ---------------------------------------------------------------
+-- | 内部：发现一个包的 unit + typed spec。
+discoverPackageSpecs : Member nFs FsOp r => UnitOpts -> Package -> Eff r (Check (List UnitSpec))
+discoverPackageSpecs opts pkg =
+  do
+    hasTest <- pathExistsDir "${packageDir pkg}/test"
+    if not hasTest then
+      pure (err "test directory not found: ${packageDir pkg}/test")
+    else
+      do
+        names <- fsReadDir "${packageDir pkg}/test"
+        hasTyped <- pathExistsDir "${packageDir pkg}/test/Typed"
+        typed <-
+          if hasTyped then
+            do
+              typedNames <- fsReadDir "${packageDir pkg}/test/Typed"
+              pure (map (\n => "Typed/${n}") (testFiles typedNames))
+          else
+            pure []
+        let
+          top = testFiles names
+          all = append top typed
+          kept = filter (\rel => matchesFilter opts.unitFilters (ownerOf pkg) rel) all
+          specs = map (specOf opts pkg) kept
+        pure (OkC specs)
+
+-- | 内部：只留 `*.vuna` 文件名。
+testFiles : List String -> List String
+testFiles [] = []
+testFiles (name :: rest) = if endsWith ".vuna" name then name :: testFiles rest else testFiles rest
+
+-- | 内部：一个发现的文件 → spec。
+specOf : UnitOpts -> Package -> String -> UnitSpec
+specOf opts pkg rel =
+  let
+    typed = startsWith "Typed/" rel
+    kind = if typed then "typed" else "unit"
+  in UnitSpec pkg rel typed "${ownerOf pkg}/${kind}/${rel}" opts.unitTimeout
+
+-- | 内部：多值 OR 子串匹配（空 = 全部）。
+matchesFilter : List String -> String -> String -> Bool
+matchesFilter [] _ _ = True
+matchesFilter (pat :: rest) owner rel =
+  contains pat "${owner}/${rel}" || contains pat rel || matchesFilter rest owner rel
+
+-- | 包在 case id 里的 owner：`vuna-compiler` → `compiler`，其它保持包名。
+export ownerOf : Package -> String
+ownerOf pkg =
+  let
+    name = packageName pkg
+  in if name == "" then
+    baseNameOf (packageDir pkg)
+  else if startsWith "vuna-" name then
+    substring (natFromInt 5) (byteLength name - natFromInt 5) name
+  else
+    name
+
+-- | 内部：路径 basename。
+baseNameOf : String -> String
+baseNameOf path = lastSegment (filter (\part => part /= "") (split "/" path))
+
+-- | 内部：最后一个非空段。
+lastSegment : List String -> String
+lastSegment [] = ""
+lastSegment [x] = x
+lastSegment (x :: rest) = lastSegment rest
+
+-- ---------------------------------------------------------------
+-- 物化
+-- ---------------------------------------------------------------
+-- | 内部：把一组 spec 物化成来源（一个包只建一次上下文）。
+materializePackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Package -> List UnitSpec -> Eff r (Check TSource.Source)
+materializePackage pkg specs =
+  do
+    ctxR <- packageTestContext pkg
+    case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx =>
+        do
+          inputs <- splitInputsOf ctx
+          clean <- ownCleanModulesWith ctx inputs.siClosure
+          let
+            cases = map (\s => caseOf ctx inputs clean s) specs
+          in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
+
+-- | 内部：spec → `Test.Case`。
+caseOf : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> TCase.Case
+caseOf ctx inputs clean spec =
+  let
+    tags = ["unit", "area:tests"]
+    meta = TCase.Meta tags "fast" "tool" TCase.Process TCase.Shared spec.specTimeout
+    body = caseBody ctx inputs clean spec
+  in TCase.Case spec.specId meta TCase.Ready body
+
+-- | 内部：case body：入口检查 → 纯值判定 / 编译运行。
+caseBody : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+caseBody ctx inputs clean spec =
+  do
+    env <- TEnv.askEnv
+    if spec.specTyped then
+      runTypedCase env ctx inputs spec
+    else
+      do
+        kindR <- TEnv.runScoped (scope (evalKind ctx inputs clean (specPath spec)))
+        case kindR of
+          ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+          OkC pair =>
+            let
+              kind = firstOf pair
+              output = secondOf pair
+            in if kind == "Eff" then runEffectCase env ctx inputs spec else pureValue kind output
+
+-- | 内部：纯值判定。
+pureValue : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+pureValue kind output =
+  if kind == "String" then
+    TEnv.check
+      (TExpect.expectTrue "value" (output == "\"\"") "expected empty string, got ${output}")
+  else if kind == "Int" || kind == "Nat" then
+    TEnv.check (TExpect.expectTrue "value" (output == "0") "expected 0, got ${output}")
+  else if kind == "Bool" then
+    TEnv.check (TExpect.expectTrue "value" (output == "True") "expected True, got ${output}")
+  else
+    TEnv.check
+      (TExpect.expectTrue "test" False "unsupported test main type: ${kind} (expected `main : String` (empty = pass), `main : Int`/`Nat` (0 = pass), `main : Bool` (True = pass), `main : Eff r a` (exit code 0 = pass))")
+
+-- | 内部：入口检查（同一份 DT 精化给类别与纯值）。
+evalKind : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (String, String))
+evalKind ctx inputs clean path = dtEvalTestEntry ctx path inputs.siDepIfaces clean
+
+-- | 内部：效果测试：编译到私有目录，`HostRun` 构建并执行。
+runEffectCase : TEnv.Env -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runEffectCase env ctx inputs spec =
+  runCompiledCase env ctx inputs spec.specId spec.specTimeout (specPath spec) False
+
+-- | 内部：typed case：生成 wrapper 入口后编译运行。
+runTypedCase : TEnv.Env -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runTypedCase env ctx inputs spec =
+  do
+    let
+      caseDir = caseDirOf env spec.specId
+      wrapper = "${caseDir}/Main.vuna"
+    _ <- TEnv.hostRemoveTree caseDir
+    _ <- TEnv.hostEnsureDir caseDir
+    _ <- TEnv.hostWriteFile wrapper (typedWrapperSource env spec)
+    runCompiledCase env ctx inputs spec.specId spec.specTimeout wrapper True
+
+-- | 内部：编译入口到私有目录的实际动作行。
+compileUnitIn : SplitInputs -> PackageContext -> String -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
+compileUnitIn inputs ctx sourcePath outDir = compileToDirGiven inputs ctx sourcePath False outDir
+
+-- | 内部：编译 + 构建 + 运行；失败时清理并记录断言。
+runCompiledCase : TEnv.Env -> PackageContext -> SplitInputs -> String -> Int -> String -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runCompiledCase env ctx inputs id timeout sourcePath cleanFirst =
+  do
+    let
+      caseDir = caseDirOf env id
+      outDir = "${caseDir}/proc"
+    _ <- if cleanFirst then pure MkUnit else TEnv.hostRemoveTree caseDir
+    _ <- TEnv.hostEnsureDir caseDir
+    _ <- TEnv.hostEnsureDir outDir
+    compiled <- TEnv.runScoped (scope (compileUnitIn inputs ctx sourcePath caseDir))
+    case compiled of
+      ErrC e =>
+        do
+          _ <- TEnv.hostRemoveTree caseDir
+          TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+      OkC _ =>
+        do
+          _ <- TEnv.hostEnsureDir "${caseDir}/bin"
+          build <- TEnv.hostRun (procReq ["sh", "build.sh", "bin/vuna-test"] caseDir timeout outDir)
+          if build.procTimedOut then
+            buildFailed caseDir "timed out after ${strFromInt timeout}s (build)"
+          else if build.procExit /= 0 then
+            buildFailed caseDir "build failed (exit ${strFromInt build.procExit})\n${combined build}"
+          else
+            do
+              run <- TEnv.hostRun (procReq ["bin/vuna-test"] caseDir timeout outDir)
+              _ <- forward run
+              _ <- TEnv.hostRemoveTree caseDir
+              if run.procTimedOut then TEnv.check (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s") else TEnv.check (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${combined run}")
+
+-- | 内部：构建失败：清理后硬失败。
+buildFailed : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+buildFailed caseDir msg =
+  do
+    _ <- TEnv.hostRemoveTree caseDir
+    TEnv.check (TExpect.expectTrue "build" False msg)
+
+-- | 内部：把子进程输出写回 stdout/stderr。
+forward : THost.ProcResult -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+forward res =
+  do
+    _ <- if res.procStdout == "" then pure MkUnit else TEnv.hostPrint res.procStdout
+    _ <- if res.procStderr == "" then pure MkUnit else TEnv.hostEprint res.procStderr
+    pure MkUnit
+
+-- | 内部：失败详情里的合并输出。
+combined : THost.ProcResult -> String
+combined res =
+  if res.procStdout == "" && res.procStderr == "" then
+    ""
+  else
+    "\n${res.procStdout}${res.procStderr}"
+
+-- | 内部：私有 case 目录。
+caseDirOf : TEnv.Env -> String -> String
+caseDirOf env id = "${env.envTmp}/case-${safeName id}"
+
+-- | 内部：进程请求。
+procReq : List String -> String -> Int -> String -> THost.ProcRequest
+procReq argv cwd secs outDir = THost.ProcRequest argv cwd secs False outDir
+
+-- | 内部：路径安全化（`/` → `_`）。
+safeName : String -> String
+safeName s = join "_" (split "/" s)
+
+-- | 内部：case 的源文件路径。
+specPath : UnitSpec -> String
+specPath spec = "${packageDir spec.specPackage}/test/${spec.specRel}"
+
+-- ---------------------------------------------------------------
+-- typed wrapper
+-- ---------------------------------------------------------------
+-- | 内部：`Typed/Foo.vuna` → `Typed.Foo`。
+typedModuleOf : String -> String
+typedModuleOf rel =
+  let
+    noExt = if endsWith ".vuna" rel then substring 0 (byteLength rel - natFromInt 5) rel else rel
+  in join "." (split "/" noExt)
+
+-- | 内部：typed wrapper 入口源码。
+typedWrapperSource : TEnv.Env -> UnitSpec -> String
+typedWrapperSource env spec =
+  let
+    moduleName = typedModuleOf spec.specRel
+    tmp = "${env.envTmp}/typed-${safeName spec.specId}"
+  in join
+    ""
+    ["import ${moduleName} as TypedCase\n", "import Base\n", "import Test.Engine\n", "import Test.Env\n", "import Test.HostReal\n", "import Test.Project\n", "import Test.Report\n", "import Base.Data.List\n", "import Base.Effect.Clock\n", "import Base.Effect.Console\n", "import Base.Effect.Core\n", "import Base.Effect.Env\n", "import Base.Effect.Exit\n", "import Base.Effect.Fs\n", "import Base.Effect.Process\n\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  do\n", "    results <- runProjectMixed (\\i, op => runHostReal i op) defaultOpts (mkEnv \"${tmp}\" \"${env.envStore}\" \"${env.envBase}\" \"${env.envRepo}\") (Project \"typed\" TypedCase.cases)\n", "    case filter (\\r => isFailure (statusOf r)) results of\n", "      [] => pure \"\"\n", "      _ =>\n", "        do\n", "          _ <- consoleEprint (renderPretty results ++ \"\\n\")\n", "          _ <- exitWith 1\n", "          pure \"\"\n"]
