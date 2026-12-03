@@ -246,7 +246,8 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
   store path；main push 也能复用 PR 已推的产物。
 - **check 不再是派生**：门禁由 `vuna-dev checks run` 实跑脚本，缓存里只有工具链与包派生；
   同树不会 substitute 出「已通过」的 check 结果。
-- 本地：`cachix use vuna-lang`（公开只读，无需 token）。
+- 本地：`flake.nix` 的 `nixConfig` 已声明 `vuna-lang`（公开只读，无需 token）；受信用户或
+  启用 `accept-flake-config` 的环境自动命中，不受信环境用 `cachix use vuna-lang` 手动加。
 
 ## 合并队列
 

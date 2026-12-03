@@ -19,8 +19,11 @@ scripts/github/issue.sh status <n> in-progress
 git fetch origin
 git switch -c <type>/<slug> origin/main
 git config core.hooksPath .githooks   # devShell / direnv 会自动设置
-cachix use vuna-lang                  # 可选：从公共二进制缓存取工具链产物（需先装 cachix）
+cachix use vuna-lang                  # 可选：不受信环境手动加缓存（受信环境由 flake.nix 声明）
 ```
+
+`flake.nix` 的 `nixConfig` 已声明 `vuna-lang`；受信用户（`trusted-users`）或启用
+`accept-flake-config` 的环境自动命中，无需执行 `cachix use`。不受信环境仍按上面的命令手动加。
 
 缓存是公开只读的：CI 的写入者只推工具链包，`checks.*` 不推也不能被 substitute；
 完整策略见 [docs/reference/github-workflow.md](docs/reference/github-workflow.md#二进制缓存)。
