@@ -95,15 +95,17 @@ check_smoke() {
 slice_min_cases() {
   area=$1
   shard=$2
+  total=$(jq -r --arg a "$area" '.[$a] // 0' checks/data/area-counts.json)
   if [ -z "$shard" ]; then
-    jq -r --arg a "$area" '.[$a] // 0' checks/data/area-counts.json
+    echo "$total"
   else
-    _n=$("$VUNA" test --all --list --no-units --tier fast --tier integration \
-      --area "$area" --shard "$shard" 2>/dev/null |
-      grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
-    # 下限留 15% 余量：分片是划分不是采样，case 增删属正常维护；卡住的是「一片
-    # 掉出计划」这类事故，不是每一个 +1。
-    echo $(( _n * 85 / 100 ))
+    # 分片是划分不是采样，每片约为 total/N，但具体落点由耗时权重决定，而权重表
+    # 随环境变化（本地 `.local/test-suite/costs.tsv` 覆盖 `costs.baseline`），所以
+    # 实测分片数在本地与 CI 会不同（实测 473/483 vs 475/481）。下限因此只用
+    # **确定性** 的 total × 85% / N：穿过它的只有「一整片掉出计划」这类事故。
+    n=${shard#*/}
+    [ "$n" -gt 0 ] 2>/dev/null || n=1
+    echo $(( total * 85 / (100 * n) ))
   fi
 }
 
