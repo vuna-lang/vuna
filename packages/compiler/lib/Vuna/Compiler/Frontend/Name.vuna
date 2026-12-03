@@ -58,15 +58,23 @@ export rnameBase : RName -> String
 rnameBase (RGlobal _ base) = base
 rnameBase _ = ""
 
--- | 当前模块的包前缀是否允许引用 `@vuna@...` 内部名（编译器 / 标准库 /
--- 第一方观测库）。判定按**模块前缀**，不是按名字前缀；普通包引用内部名会被 Resolve
--- 拒绝（`RN_UnknownVariable`）。
-export isCompilerModulePrefix : String -> Bool
-isCompilerModulePrefix prefix =
-  startsWith "Base." prefix
-    || startsWith "Vuna." prefix
-    || startsWith "Base_d" prefix
-    || startsWith "Vuna_d" prefix || prefix == "Obs" || startsWith "Obs." prefix
+-- | 第一方包：编译器自身与随它发布的 TCB / 生态包。`@vuna@…` 内部名的放行按
+-- **包归属**判定，不按模块名前缀：模块名来自路径（`Loader/Modules.validModuleName`），
+-- 没有身份，所以普通包把文件放成 `lib/Base/X.vuna` 并声明 `module Base.X` 时，
+-- 按前缀判定会误放行。放进本名单是一次显式的信任决定，不是能力门控。
+export isFirstPartyPackage : String -> Bool
+isFirstPartyPackage pkg = memName pkg firstPartyPackages
+
+-- 受信包名（唯一清单）：base 与 compiler-base 的源码直调隐藏原语，obs 是
+-- `@vuna@obs@*` 的薄包装；compiler 自身属于 TCB。其余包（工具链 / 后端插件 /
+-- 用户包 / ad-hoc 文件）一律不放行。
+firstPartyPackages : List String
+firstPartyPackages = ["vuna-base", "vuna-compiler-base", "vuna-compiler", "vuna-obs"]
+
+-- | 当前编译单元（包名）是否可以引用 `@vuna@…` 内部名。ad-hoc 文件没有包（空串），
+-- 因此同样不放行。
+export allowsInternalNames : String -> Bool
+allowsInternalNames pkg = isFirstPartyPackage pkg
 
 -- ---------------------------------------------------------------
 -- `Member` 约束的表达式形状

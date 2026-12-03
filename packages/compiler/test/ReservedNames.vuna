@@ -7,6 +7,7 @@ import Base
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Tuple
 import Vuna.Compiler.Frontend.Lexer
+import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Frontend.Reserved
 import Base.Effect.Console
 import Base.Effect.Exit
@@ -55,7 +56,21 @@ results =
     ("lex-hash-name-rejected", lexRejected "#section"),
     ("lex-user-name-accepted", lexAccepted "section"),
     ("lex-internal-name-one-token", lexAccepted "@vuna@consolePrint"),
-    ("lex-at-op-accepted", lexAccepted "x@y")
+    ("lex-at-op-accepted", lexAccepted "x@y"),
+    ("internal-names-first-party-only",
+      (
+        allTrue
+          (map allowsInternalNames ["vuna-base", "vuna-compiler-base", "vuna-compiler", "vuna-obs"])
+          && not (allowsInternalNames "vuna-fmt")
+          && not (allowsInternalNames "vuna-toolchain")
+          && not (allowsInternalNames "user-pkg") && not (allowsInternalNames "")
+      )),
+    ("internal-names-keyed-by-package-not-module",
+      (
+        not (isFirstPartyPackage "Base.Fake")
+          && not (isFirstPartyPackage "Base")
+          && not (isFirstPartyPackage "Vuna.Compiler.Loader.Resolve")
+      ))
   ]
 
 synthSamples : List String

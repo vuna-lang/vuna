@@ -1,8 +1,8 @@
 #!/bin/sh
 # 名字身份守卫：Elab/ 与 Loader/ 不得按包名 / 模块名前缀判别名字身份。
 #
-# 解析后的名字身份统一由 Frontend.Rast.classifyName 给出；「当前模块是否属于
-# Base/Vuna 包」也只由 Frontend.Rast.isCompilerModulePrefix 判断。Elab/Loader
+# 解析后的名字身份统一由 Frontend.Name.classifyName 给出；「当前编译单元是否属于
+# 第一方包」也只由 Frontend.Name.allowsInternalNames 判断。Elab/Loader
 # 里再写 `startsWith "Base."` 之类会把名字编码泄漏到语义层。
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
