@@ -335,7 +335,7 @@ gh#80 之后 check 不装配 unit，该段只在 build / `vuna-dev ir` 路径出
 门槛：`checks/compiler-growth.sh` 的 `depth=32/64` 探针（每档独立空 store，
 `VUNA_GROWTH_TIMEOUT` 兜超时）。回归时 depth 32 的 2^32 成本会直接超时失败。
 
-### 5.4 效应机器深度（handler 帧 / answer row 的运行墙钟）
+### 5.4 效应机器深度（handler 帧 / answer row 的运行 CPU）
 
 两个探针，分别对应两条会被「活续延数」拖垮的路径。口径一致：`vuna pack --target …`
 生成产物（**编译时间不计**），一次预热后 best-of-N 只测运行。
@@ -345,15 +345,15 @@ gh#80 之后 check 不装配 unit，该段只在 build / `vuna-dev ir` 路径出
 
 | N（层） | 运行 |
 | --- | --- |
-| 100 000 | 96 ms |
-| 200 000 | 231 ms（2.41×） |
-| 400 000 | 491 ms（2.13×） |
+| 100 000 | 155 ms |
+| 200 000 | 400 ms（2.6×） |
+| 400 000 | 1020 ms（2.6×） |
 
-层数翻倍的成本 ≈2.1–2.4×：多出来的部分是活续延与 used 表的内存增长，不是复杂度退化
+层数翻倍的成本 ≈2.5–2.7×：多出来的部分是活续延与 used 表的内存增长，不是复杂度退化
 （`MSt.msUsed` 是槽 → epoch 表：≤8 条走关联列表，超过阈值升级成 HashMap；`msCtx` 按槽回收）。
 门槛 `checks.vuna-effect-machine-growth` 的 frames 三档是 `100k/200k/400k`、每档 30 s 硬上限、
-相邻档 ≤3.0×。门槛没压到 2.0×，是因为内存增长本身就有约 1.1 的指数；3.0 才是能区分
-n²（≈4×）的下界。
+相邻档 ≤3.0×；读数取子进程 CPU（`times` 的 user+sys），负载 / 降频不进增长率。门槛没压到
+2.0×，是因为内存增长本身就有约 1.1 的指数；3.0 才是能区分 n²（≈4×）的下界。
 
 **`answer-row`（native）**：内层 handler 的 clause 先 `perform` 一次外层效应再 resume
 （`bench/programs/t8/eff_host` 的形状），每轮多一次派发：

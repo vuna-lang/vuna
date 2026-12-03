@@ -12,15 +12,17 @@
 #     handler 的答案本身是 `Eff`（answer row）——每轮多一次派发。这条路径的退化只在
 #     native 上可见（OCaml 后端同一程序快两个数量级），所以单独在 native 上卡绝对上限。
 #
-# 口径：只测**运行**墙钟（`vuna pack` 的编译时间不计），预热一次后取 best-of-N。
+# 口径：只测**运行**的子进程 CPU（`vuna pack` 的编译时间不计；墙钟会把 runner 的
+# 调度 / 降频算进读数，nightly 上出现过 200k→400k 档被顶到 3.09x 的假回归），
+# 预热一次后取 best-of-N。
 #
 # 判据：
 #   - frames：三档 100k/200k/400k，每档在 30s 内完成（`VUNA_EFFECT_GROWTH_TIMEOUT`），
-#     且相邻档 `t(2N) <= 3.0x t(N)`（`VUNA_EFFECT_GROWTH_RATIO_MILLI`）。本机约
-#     96/231/491 ms：实测 2.1-2.4x（活续延与 used 表的内存增长带来约 1.1 的指数），
+#     且相邻档 `t(2N) <= 3.0x t(N)`（`VUNA_EFFECT_GROWTH_RATIO_MILLI`）。本机 CPU 约
+#     155/400/1020 ms：实测 2.5-2.7x（活续延与 used 表的内存增长带来约 1.1 的指数），
 #     二次约 4x，所以 3.0x 能区分 n^2 又留噪声余量。
-#   - answer-row：N=40000 单档，默认 10s 绝对上限（同上变量）。本机约 370 ms；answer-row
-#     的 native 读数本身随规模略超线性（2 万 / 4 万 / 8 万 ≈ 155 / 369 / 1184 ms），
+#   - answer-row：N=40000 单档，默认 10s 绝对上限（同上变量）。本机 CPU 约 0.2 s；answer-row
+#     的 native 读数本身随规模略超线性（墙钟 2 万 / 4 万 / 8 万 ≈ 155 / 369 / 1184 ms），
 #     比值门槛在这里分不清退化，用「远高于正常读数的硬上限」来抓这一类。
 #
 # 绝对时间跨机器不可比，增长率可比；上限给的是数量级余量（本机读数的 25x 以上）。
@@ -128,7 +130,28 @@ build_probe() { # target dir
   fi
 }
 
-run_ms() { # dir n limit runs -> best-of-N wall ms（先跑一次预热，不计时）
+# 只计**子进程 CPU**（user+sys）：增长率要跨机器可比，墙钟会把 runner 的调度 /
+# 降频算进读数（nightly 上同一份代码在 200k→400k 档被墙钟噪声顶到 3.09x）。与
+# container-growth 同口径：`times` 第 2 行是已回收子进程的累计 CPU。
+stamp_times() { # file
+  times >"$1"
+}
+
+child_cpu_ms() { # file -> 子进程 user+sys 毫秒
+  awk 'NR == 2 {
+    ms = 0
+    for (i = 1; i <= NF; i++) {
+      split($i, p, "m")
+      s = p[2]
+      sub(/s$/, "", s)
+      ms += p[1] * 60000 + s * 1000
+    }
+    printf "%d\n", ms
+  }
+  END { if (NR < 2) print 0 }' "$1"
+}
+
+run_ms() { # dir n limit runs -> best-of-N CPU ms（先跑一次预热，不计时）
   dir=$1
   n=$2
   limit=$3
@@ -145,14 +168,14 @@ run_ms() { # dir n limit runs -> best-of-N wall ms（先跑一次预热，不计
   best=999999
   k=0
   while [ "$k" -lt "$runs" ]; do
-    t0=$(date +%s%3N)
+    stamp_times "$dir/times.before"
     if ! timeout "$limit" "$dir/bin/effect-machine-growth-probe" >/dev/null 2>"$dir/run.err"; then
       echo "effect-machine-growth: 探针在 ${limit}s 上限内未正常返回（N=$n）" >&2
       sed -n '1,5p' "$dir/run.err" >&2
       exit 1
     fi
-    t1=$(date +%s%3N)
-    ms=$((t1 - t0))
+    stamp_times "$dir/times.after"
+    ms=$(( $(child_cpu_ms "$dir/times.after") - $(child_cpu_ms "$dir/times.before") ))
     [ "$ms" -lt "$best" ] && best=$ms
     k=$((k + 1))
   done
@@ -169,10 +192,11 @@ for n in 100000 200000 400000; do
   ms=$(run_ms "$work/frames-$n" "$n" "$LIMIT" 5)
   if [ -n "$prev" ]; then
     ratio_milli=$((ms * 1000 / prev))
-    printf '  frames     N=%-7s %6s ms  (x%s.%03d)\n' "$n" "$ms" \
-      "$((ratio_milli / 1000))" "$((ratio_milli % 1000))"
+    ratio_text=$(printf '%s.%03d' "$((ratio_milli / 1000))" "$((ratio_milli % 1000))")
+    limit_text=$(printf '%s.%03d' "$((RATIO_MILLI / 1000))" "$((RATIO_MILLI % 1000))")
+    printf '  frames     N=%-7s %6s ms  (x%s)\n' "$n" "$ms" "$ratio_text"
     if [ "$ratio_milli" -gt "$RATIO_MILLI" ]; then
-      echo "FAIL: frames growth ratio $((ratio_milli / 1000)).$((ratio_milli % 1000)) > $((RATIO_MILLI / 1000)).$((RATIO_MILLI % 1000)) at N=$n (prev=${prev}ms, cur=${ms}ms)" >&2
+      echo "FAIL: frames growth ratio $ratio_text > $limit_text at N=$n (prev=${prev}ms, cur=${ms}ms)" >&2
       exit 1
     fi
   else
