@@ -1,6 +1,6 @@
--- | `vuna-dev`：本仓库专用的开发/维护命令（suite、观测、错误码文档生成）。
+-- | `vuna-dev`：本仓库专用的开发/维护命令（测试账本、观测、错误码文档生成）。
 --
--- 这些命令的输入是 vuna 自己的仓库布局与内部词汇（`test/suite.toml`、`VUNA_OBS` span、
+-- 这些命令的输入是 vuna 自己的仓库布局与内部词汇（`test/features.toml`、`VUNA_OBS` span、
 -- 错误码枚举），普通用户的项目里不成立，因此在帮助里单独成节；实现与命令表在独立包
 -- `packages/dev`（插件 `vuna-dev`），`checks/lib/product-boundary.sh` 保证产品侧
 -- 不 import 这些模块。
@@ -15,7 +15,7 @@ import Vuna.Dev.Spec as DevSpec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Err
-import Vuna.Cli.Suite
+import Vuna.Cli.TestMaint
 import Vuna.Compiler.Base.Common
 import Vuna.Cli.IrDump
 import Vuna.Cli.Macro
@@ -34,7 +34,7 @@ import Base.Effect.Types as EffTypes
 
 -- | `vuna-dev <sub>` 的入口。
 export devArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nNet NetOp r => List String -> Eff r Int
-devArgs ("suite" :: more) = suiteArgs more
+devArgs ("test" :: more) = testMaintArgs more
 devArgs ("checks" :: more) = checksArgs more
 devArgs ("obs" :: more) = runObs more
 devArgs ("ir" :: "dump" :: more) = irDumpArgs more
@@ -55,7 +55,7 @@ devArgs (bad :: _) =
     "vuna-dev"
     []
     bad
-    ["suite", "checks", "obs", "errors", "ir", "macro", "map", "api", "goal"]
+    ["test", "checks", "obs", "errors", "ir", "macro", "map", "api", "goal"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
 irDumpArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int

@@ -38,8 +38,16 @@ import Test.Source as TSource
 
 -- | `vuna test` 的选项；默认构造值等价于串行、不过滤、跑全部。
 export record UnitOpts where
-  -- | `--filter PAT`（可重复）：对 `<owner>/unit/<rel>` 做子串匹配。
+  -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/unit/<rel>` 做子串匹配。
   unitFilters : List String
+  -- | `--tier NAME`（可重复）。
+  unitTiers : List String
+  -- | `--matrix NAME`（可重复）。
+  unitMatrices : List String
+  -- | `--area NAME`（可重复；匹配 `area:<name>` tag）。
+  unitAreas : List String
+  -- | `--backend NAME`（可重复；unit 只属于 ocaml）。
+  unitBackends : List String
   -- | `--list`：只列 case id，不执行。
   unitListOnly : Bool
   -- | `--verbose`：末尾打印总耗时。
@@ -55,7 +63,7 @@ export record UnitOpts where
 
 -- | 默认选项。
 export defaultUnitOpts : UnitOpts
-defaultUnitOpts = UnitOpts [] False False False 1 0 False
+defaultUnitOpts = UnitOpts [] [] [] [] [] False False False 1 0 False
 
 -- | 一个待物化的 unit case。
 export record UnitSpec where
@@ -173,9 +181,9 @@ driverOf opts sources =
       TEngine.EngineOpts
         []
         opts.unitFilters
-        []
-        []
-        []
+        (map (\a => "area:${a}") opts.unitAreas)
+        opts.unitTiers
+        opts.unitMatrices
         opts.unitJobs
         opts.unitFailFast
         opts.unitStrictSkips
@@ -241,7 +249,7 @@ discoverPackageSpecs opts pkg =
           top = testFiles names
           all = append top typed
           kept = filter (\rel => matchesFilter opts.unitFilters (ownerOf pkg) rel) all
-          specs = map (specOf opts pkg) kept
+          specs = map (specOf opts pkg) (filter (backendOk opts) kept)
         pure (OkC specs)
 
 -- | 内部：只留 `*.vuna` 文件名。
@@ -256,6 +264,18 @@ specOf opts pkg rel =
     typed = startsWith "Typed/" rel
     kind = if typed then "typed" else "unit"
   in UnitSpec pkg rel typed "${ownerOf pkg}/${kind}/${rel}" opts.unitTimeout
+
+-- | 内部：`--backend` 选择——unit 的 matrix 是 tool，只属于 ocaml。
+backendOk : UnitOpts -> String -> Bool
+backendOk opts _rel =
+  case opts.unitBackends of
+    [] => True
+    pats => anyBackend pats
+
+-- | 内部：任一 backend 命中 ocaml / all。
+anyBackend : List String -> Bool
+anyBackend [] = False
+anyBackend (b :: rest) = if b == "all" || b == "ocaml" then True else anyBackend rest
 
 -- | 内部：多值 OR 子串匹配（空 = 全部）。
 matchesFilter : List String -> String -> String -> Bool

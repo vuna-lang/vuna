@@ -4,7 +4,7 @@
 #   sh nix/tools/test-inventory.sh --write   # 重写 min_cases / docs 生成块 / area-counts.json
 #   sh nix/tools/test-inventory.sh --check   # 校验上面三处与 discovery 一致，并检查 smoke 账本
 #
-# 输入是 `vuna-dev suite --all --inventory` 的 JSONL（不编译、不执行 case）。
+# 输入是 `vuna-dev test inventory` 的 JSONL（不编译、不执行 case）。
 # 本地不传 VUNA_DEV 时按当前树构建一次 `.#vuna-dev`；CI check 里直接用注入的 $VUNA_DEV。
 set -eu
 
@@ -28,7 +28,7 @@ fi
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/vuna-inventory.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
-"$VUNA_DEV" suite --all --inventory >"$tmp/inventory.jsonl"
+"$VUNA_DEV" test inventory >"$tmp/inventory.jsonl"
 
 jq -s 'group_by(.owner) | map({key: .[0].owner, value: length}) | from_entries' \
   "$tmp/inventory.jsonl" >"$tmp/owners.json"
