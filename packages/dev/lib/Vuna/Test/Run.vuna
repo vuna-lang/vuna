@@ -30,13 +30,16 @@ import Vuna.Compiler.Driver.Iface
 import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.InProc
+import Vuna.Dev.Test.Check as TCheck
+import Vuna.Dev.Test.Env
+import Vuna.Dev.Test.Lint as TLint
 import Vuna.Dev.Test.Session
 import qualified Test.Bundle as TBundle
 import qualified Test.Case as TCase
 import qualified Test.Env as TEnv
 import qualified Test.Engine as TEngine
 import qualified Test.Expect as TExpect
-import qualified Test.Host as THost
+import qualified Test.HostReal as THostReal
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
@@ -68,53 +71,6 @@ import Base.Effect.RowRun
 import qualified Base.Thread as Thread
 import Base.Thread.Par as Par
 import Base.Data.Sort
-
--- | 一次 suite run 的执行环境：每个进程（父进程 / 各 worker）在 `runSuiteOnce` 里构造一次。
-record Env where
-  -- | 仓库根（含 `[workspace]` 的 `vuna.toml`）：base、`.local`、`wasm-host` 与 suite 夹具都在这里。
-  envRoot : String
-  -- | steps 与产物执行的 cwd（仓库根；跨包工具链用例都在这一层）。
-  envCwd : String
-  -- | suite 的 test 根（`<pkg>/test`）；夹具路径、诊断投影与 lint 相对路径的基准。
-  envTestRoot : String
-  -- | `runSuiteOnce` 产出本次 run 的临时根（`TMPDIR` 与子进程 cmd 输出文件都落在这里）。
-  envTmp : String
-  -- | 被测 `vuna` 可执行文件路径。
-  envVuna : String
-  -- | seed 编译器的可执行文件（`CSeed` 用例用）。
-  envSeed : String
-  -- | base 包目录（`<root>/base`）。
-  envBase : String
-  -- | `ocamlopt` 命令名（子进程环境里的 `OCAMLOPT`）。
-  envOcamlopt : String
-  -- | 子进程里单次 `build.sh` 的并行度（`VUNA_BUILD_JOBS`）。worker 已经按 `--jobs`
-  -- 并行，单个 case 再按核数展开会把 `NIX_BUILD_CORES` 乘进每一路，造成超订。
-  envBuildJobs : String
-  -- | 子进程捕获 helper 脚本的路径（`writeHelper` 产出）。
-  envHelper : String
-  -- | 结果缓存与构建桶的根（`--cache-dir`，默认 `<root>/.local/test-cache`）。
-  envCacheDir : String
-  -- | base 源码树的内容哈希（构建桶名的一部分）。
-  envBaseHash : Int
-  -- | 是否把失败 golden 的期望输出回写为实际输出。
-  envBless : Bool
-  -- | 是否回写负例的 `.diag.json`。
-  envBlessDiag : Bool
-  -- | 本 run 的输入寻址对象库根（父进程解析一次，桶 / case 共用；见 `runSuiteOnce`）。
-  -- `store-isolated` 的 steps case 例外，仍用 case 私有 store。
-
-  -- | 增量构建桶（run 级共享、跨 run 持久；见 `buildCacheDir`）。
-  envBuildDir : String
-  -- | 本次 run 选中的后端（`--backend`；空 = 只跑 ocaml）。
-  envBackends : List String
-  -- | 本次 run 的进程内精化会话句柄（`runSuite` 分配，跨 case 复用）。
-  envSession : MutRef Session
-  -- | worker 进程的继承环境（`cli:` 步的覆盖表回退；与 `run:` 子进程看到的同一份）。
-  envInherited : List (String, String)
-  -- | 每个 case 的重复次数（`--repeat`；缺省 1）。
-  envRepeat : Int
-  -- | 重复运行的种子（`--seed`；缺省 0；与 seed 编译器路径 `envSeed` 区分）。
-  envTestSeed : Int
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。
 record CmdResult where
@@ -3445,7 +3401,7 @@ runNext env opts suite knownIds cases =
     results <-
       if workers <= 1 || opts.suiteFailFast then
         TEngine.runProjectWith
-          (\i, op => THost.runHostClock i op)
+          (\i, op => THostReal.runHostReal i op)
           eopts
           tenv
           (TProject.Project suite.suiteName (map (nextCaseOf env) cases))
@@ -3586,7 +3542,7 @@ nextBucketWith suite eopts cases store bucketEnv jobs =
     selected = map (caseOfJob cases) jobs
     tenv = TEnv.Env bucketEnv.envTmp store bucketEnv.envBase bucketEnv.envRoot
     project = TProject.Project suite.suiteName (map (nextCaseOf bucketEnv) selected)
-    runRow = TEngine.runProjectWith (\i, op => THost.runHostClock i op) eopts tenv project
+    runRow = TEngine.runProjectWith (\i, op => THostReal.runHostReal i op) eopts tenv project
   in do
     res <- runTestRow runRow
     case res of
@@ -3655,9 +3611,25 @@ nextCaseOf env c =
     meta = { base.caseMeta | metaTimeoutSecs = timeout }
   in { base | caseBody = nextBody env c, caseMeta = meta }
 
--- | 内部：case 体：在 `TestActionOp` 下跑 `runCase`，结果映射成断言 / 跳过。
+-- | 内部：case 体。已迁移的 kind 直接写 `Test.Expect`；其余仍在 `TestActionOp` 下
+-- 跑 `runCase` 并映射断言。
 nextBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-nextBody env c = TEnv.runScoped (scope (nextAction env c))
+nextBody env c =
+  case c.caseKind of
+    CCheck source expectPass expectedErr => TCheck.checkBody env source expectPass expectedErr
+    CSessionCheck source diagPath => TCheck.sessionCheckBody env source diagPath
+    CLint source expected => TLint.lintBody env c.caseTimeout source expected
+    CFix source expected => TLint.fixBody env c.caseTimeout source expected
+    CGolden _ _ _ _ _ _ _ => legacyBody env c
+    CError _ _ _ _ _ => legacyBody env c
+    CRuntime _ _ _ => legacyBody env c
+    CSeed _ _ => legacyBody env c
+    CSteps _ => legacyBody env c
+    CBroken _ => legacyBody env c
+
+-- | 内部：尚未迁移的 kind 继续跑 legacy pipeline。
+legacyBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+legacyBody env c = TEnv.runScoped (scope (nextAction env c))
 
 -- | 内部：pipeline 断言 → `Test.Expect`（与 `nextAction` 同一行）。
 assertionEff : Assertion -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit

@@ -60,6 +60,8 @@ export data HostOp(..) : Type -> Type where
   HostWriteFile : String -> String -> HostOp Unit
   -- | 路径是否存在（文件或目录）。
   HostFileExists : String -> HostOp Bool
+  -- | 建目录（含父目录；已存在也算成功）。
+  HostEnsureDir : String -> HostOp Unit
   -- | 递归删除（缺失也算成功）。
   HostRemoveTree : String -> HostOp Unit
   -- | 跑一个子进程并捕获输出。
@@ -159,6 +161,10 @@ mockOp ref i op k =
         do
           _ <- MutRef.write ref (recordCall ("stat:" ++ path) st)
           k (isJust (lookupPair path st.hmFiles))
+      HostEnsureDir path =>
+        do
+          _ <- MutRef.write ref (recordCall ("mkdir:" ++ path) st)
+          k MkUnit
       HostRemoveTree path =>
         do
           _ <- MutRef.write ref { st | hmFiles = removeUnder path st.hmFiles, hmCalls = append st.hmCalls ["remove:" ++ path] }
