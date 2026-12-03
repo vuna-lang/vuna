@@ -1,0 +1,37 @@
+# 120) 进程内 `cli:` 步支持 `map` / `api` / `goal` / `errors`：实现与 `vuna-dev` 共用
+#      `Vuna.Inspect.*`，不 spawn 产品 CLI、也不让 `vuna-test` 依赖 `vuna-dev`。
+#
+# 索引只在 workspace 根构建，所以这些步在仓库根（`$VUNA_SUITE_ROOT`）下跑；失败/未知
+# 名字的退出码与命令行一致（`map find` 无命中 1、`map` 用法错误 2）。
+run: cd "$VUNA_SUITE_ROOT"
+exit: 0
+cli: api Vuna.Index
+exit: 0
+out-contains: 源码符号索引的门面
+cli: map find loadOrBuild
+exit: 0
+out-contains: loadOrBuild
+cli: errors explain TC_TypeMismatch
+exit: 0
+out-contains: TC_TypeMismatch
+cli: errors list TC_
+exit: 0
+out-contains: TC_TypeMismatch
+# `map find` 无命中：exit 1（语义失败），stdout 无输出。
+cli: map find NoSuchSymbolName
+exit: 1
+out-contains: no such symbol
+# `map` 带位置参数（无子命令）：用法错误 exit 2。
+cli: map extra-arg
+exit: 2
+out-contains: usage:
+# `goal` 容错入口：临时的无洞文件打印 `<file>: no holes`，exit 0。
+run: printf 'module NoHoles where\n\nvalue : Int\nvalue = 1\n' > "$TMPDIR/noholes.vuna"
+exit: 0
+cli: goal "$TMPDIR/noholes.vuna"
+exit: 0
+out-contains: no holes
+# 未知命令仍然 exit 2（分派表没有悄悄吞掉拼错的名字）。
+cli: no-such-subcommand-xyz
+exit: 2
+out-contains: unknown command
