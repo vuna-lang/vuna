@@ -98,9 +98,12 @@ slice_min_cases() {
   if [ -z "$shard" ]; then
     jq -r --arg a "$area" '.[$a] // 0' checks/data/area-counts.json
   else
-    "$VUNA" test --all --list --no-units --tier fast --tier integration \
+    _n=$("$VUNA" test --all --list --no-units --tier fast --tier integration \
       --area "$area" --shard "$shard" 2>/dev/null |
-      grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true
+      grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+    # 下限留 15% 余量：分片是划分不是采样，case 增删属正常维护；卡住的是「一片
+    # 掉出计划」这类事故，不是每一个 +1。
+    echo $(( _n * 85 / 100 ))
   fi
 }
 
