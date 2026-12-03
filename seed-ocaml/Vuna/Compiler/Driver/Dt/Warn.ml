@@ -61,7 +61,7 @@ let v_warnUnusedDefsKeeping = (fun (fieldTbl : (string, string B_dData_dList.t_L
 let v_ownModuleNamesOf = (fun (pkg : string) (mods : Loader_dModules.t_Module B_dData_dList.t_List) -> ((B_dData_dList.v_map Loader_dModules.v_moduleNameOf) ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((Loader_dModules.v_modulePackageOf m) = pkg))) mods)))
 
 # 107 "Vuna/Compiler/Driver/Dt/Warn.vuna"
-let v_packageDefsOf = (fun (pkg : string) (mods : Loader_dModules.t_Module B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let own = (B_dData_dList.C_List__x58__x58_ (Loader_dModules.v_entryModuleName, (B_dData_dList.C_List__x58__x58_ ("", ((v_ownModuleNamesOf pkg) mods))))) in ((B_dData_dList.v_filter (fun (d : Elab_dTypes.t_DtDef) -> ((B_dData_dList.v_memName (Base_dSource.v_prefixOfName (Elab_dTypes.v_dtDefName d))) own))) defs)))
+let v_packageDefsOf = (fun (pkg : string) (mods : Loader_dModules.t_Module B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let ownSet = (B_dContainer_dHashMap.v_ofNames (B_dData_dList.C_List__x58__x58_ (Loader_dModules.v_entryModuleName, (B_dData_dList.C_List__x58__x58_ ("", ((v_ownModuleNamesOf pkg) mods)))))) in ((B_dData_dList.v_filter (fun (d : Elab_dTypes.t_DtDef) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Base_dSource.v_prefixOfName (Elab_dTypes.v_dtDefName d))) ownSet))) defs)))
 
 # 114 "Vuna/Compiler/Driver/Dt/Warn.vuna"
 let v_pkgExportedModulesOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> (match ((Loader_dModules.v_rootOfName (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (Frontend_dPackages_dPkg.v_contextRoots ctx)) with
@@ -70,7 +70,7 @@ let v_pkgExportedModulesOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContex
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 132 "Vuna/Compiler/Driver/Dt/Warn.vuna"
+# 134 "Vuna/Compiler/Driver/Dt/Warn.vuna"
 let v_exportTargetName = (fun (e : Loader_dModules.t_ExportEntry) -> (e).Loader_dModules.f_ExportEntry_target)
 
 # 122 "Vuna/Compiler/Driver/Dt/Warn.vuna"
@@ -78,7 +78,7 @@ let v_pkgExportedNamesOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext)
   | B_dData_dMaybe.C_Maybe_Nothing -> ((B_dData_dList.v_map Loader_dModules.v_moduleNameOf) mods)
   | B_dData_dMaybe.C_Maybe_Just (dtb__15) -> dtb__15
   | _ -> failwith "DT: impossible branch"
-) in (let entries = ((B_dData_dList.v_concatMap Loader_dModules.v_moduleExportsOf) ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((B_dData_dList.v_memName (Loader_dModules.v_moduleNameOf m)) publicMods))) mods)) in ((B_dData_dList.v_map v_exportTargetName) entries))))
+) in (let publicSet = (B_dContainer_dHashMap.v_ofNames publicMods) in (let entries = ((B_dData_dList.v_concatMap Loader_dModules.v_moduleExportsOf) ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Loader_dModules.v_moduleNameOf m)) publicSet))) mods)) in ((B_dData_dList.v_map v_exportTargetName) entries)))))
 
 # 151 "Vuna/Compiler/Driver/Dt/Warn.vuna"
 let v_recordFieldNamesOf = (fun (dd : Elab_dTypes.t_DtData) -> { B_dData_dPair.f_Pair_first = (Elab_dTypes.v_dtDataName dd); B_dData_dPair.f_Pair_second = ((B_dData_dList.v_map Elab_dTypes.v_dtFieldName) (Elab_dTypes.v_dtDataFields dd)) })
@@ -86,5 +86,5 @@ let v_recordFieldNamesOf = (fun (dd : Elab_dTypes.t_DtData) -> { B_dData_dPair.f
 # 156 "Vuna/Compiler/Driver/Dt/Warn.vuna"
 let v_selectorNamesOf = (fun (dd : Elab_dTypes.t_DtData) -> ((B_dData_dList.v_map (fun (f : string) -> ((v_selectorNameOf (Elab_dTypes.v_dtDataName dd)) f))) ((B_dData_dList.v_map Elab_dTypes.v_dtFieldName) (Elab_dTypes.v_dtDataFields dd))))
 
-# 138 "Vuna/Compiler/Driver/Dt/Warn.vuna"
-let v_unusedWarns = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dModules.t_Module B_dData_dList.t_List) (instSyms : string B_dData_dList.t_List) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let own = (((v_packageDefsOf (Frontend_dPackages_dPkg.v_contextPackageName ctx)) mods) defs) in (let pub = ((v_pkgExportedNamesOf ctx) mods) in (let fieldTbl = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((B_dData_dList.v_map v_recordFieldNamesOf) datas)) in (let selectors = ((B_dData_dList.v_concatMap v_selectorNamesOf) datas) in (((v_warnUnusedDefsKeeping fieldTbl) (fun (n : string) -> (if (if (if ((B_dData_dList.v_memName n) pub) then true else ((B_dData_dList.v_memName n) instSyms)) then true else ((B_dData_dList.v_memName n) Base_dIntrinsics.v_runtimeContractNames)) then true else ((B_dData_dList.v_memName n) selectors)))) own))))))
+# 140 "Vuna/Compiler/Driver/Dt/Warn.vuna"
+let v_unusedWarns = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dModules.t_Module B_dData_dList.t_List) (instSyms : string B_dData_dList.t_List) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let own = (((v_packageDefsOf (Frontend_dPackages_dPkg.v_contextPackageName ctx)) mods) defs) in (let pub = ((v_pkgExportedNamesOf ctx) mods) in (let fieldTbl = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((B_dData_dList.v_map v_recordFieldNamesOf) datas)) in (let selectors = ((B_dData_dList.v_concatMap v_selectorNamesOf) datas) in (let keepTbl = (B_dContainer_dHashMap.v_ofNames ((B_dData_dList.v_append pub) ((B_dData_dList.v_append instSyms) ((B_dData_dList.v_append Base_dIntrinsics.v_runtimeContractNames) selectors)))) in (((v_warnUnusedDefsKeeping fieldTbl) (fun (n : string) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) n) keepTbl))) own)))))))

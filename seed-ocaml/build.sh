@@ -101,7 +101,6 @@ Vuna_runtime Vuna_runtime.ml
 B_dClass_dApplicative Base/Class/Applicative.ml Vuna_runtime
 B_dClass_dMonad Base/Class/Monad.ml Vuna_runtime
 B_dClass_dNeg Base/Class/Neg.ml Vuna_runtime
-B_dClass_dHashable Base/Class/Hashable.ml Vuna_runtime
 B_dClass_dNum Base/Class/Num.ml Vuna_runtime
 B_dClass_dFunctor Base/Class/Functor.ml Vuna_runtime
 B_dClass_dEq Base/Class/Eq.ml Vuna_runtime
@@ -112,9 +111,11 @@ Base_dVersion Vuna/Compiler/Base/Version.ml Vuna_runtime
 B_dClass_dShow Base/Class/Show.ml Vuna_runtime
 B_dData_dBits Base/Data/Bits.ml Vuna_runtime
 @
+B_dClass_dHashable Base/Class/Hashable.ml Vuna_runtime B_dData_dBits
 B_dClass_dFoldable Base/Class/Foldable.ml Vuna_runtime B_dClass_dMonoid
-B_dData_dBool Base/Data/Bool.ml B_dClass_dHashable Vuna_runtime B_dClass_dShow
 B_dClass_dInterp Base/Class/Interp.ml Vuna_runtime B_dClass_dShow
+@
+B_dData_dBool Base/Data/Bool.ml B_dClass_dHashable Vuna_runtime B_dClass_dShow
 @
 B_dClass_dOrd Base/Class/Ord.ml B_dClass_dHashable Vuna_runtime B_dData_dBool B_dClass_dEq B_dClass_dShow
 @
@@ -140,7 +141,7 @@ Base_dHash Vuna/Compiler/Base/Hash.ml Vuna_runtime B_dData_dList B_dData_dPair B
 B_dData_dSort Base/Data/Sort.ml B_dClass_dOrd Vuna_runtime B_dData_dList B_dData_dPair
 @
 Frontend_dCanonical_dPkg Vuna/Compiler/Frontend/Canonical/Pkg.ml Base_dBytes Vuna_runtime B_dData_dList Base_dHash B_dData_dPair B_dData_dMaybe
-B_dContainer_dHashMap Base/Container/HashMap.ml B_dContainer_dArray B_dClass_dHashable Vuna_runtime B_dData_dString B_dData_dList B_dClass_dEq B_dClass_dShow B_dData_dPair B_dData_dMaybe
+B_dContainer_dHashMap Base/Container/HashMap.ml B_dContainer_dArray B_dClass_dHashable Vuna_runtime B_dData_dString B_dData_dList B_dClass_dEq B_dClass_dShow B_dData_dPair B_dData_dBits B_dData_dMaybe
 Base_dRuntimeSym Vuna/Compiler/Base/RuntimeSym.ml B_dClass_dEnumerate Vuna_runtime B_dData_dList
 Base_dDiagnostics_dIc Vuna/Compiler/Base/Diagnostics/Ic.ml B_dClass_dEnumerate Vuna_runtime B_dData_dList B_dClass_dShow
 Vuna_dTarget_dOcaml_dRender Vuna/Target/Ocaml/Render.ml Vuna_runtime B_dData_dList Vuna_dTarget_dOcaml_dModel B_dData_dPair B_dData_dMaybe

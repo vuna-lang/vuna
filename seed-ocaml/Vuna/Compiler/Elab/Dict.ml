@@ -608,7 +608,7 @@ let v_dictFamilyNameOf = (fun (ec : Elab_dTypes.t_Ec) (dom : Core_dTerm.t_Value)
 # 1002 "Vuna/Compiler/Elab/Dict.vuna"
 let v_dictArgKinds = (fun (ec : Elab_dTypes.t_Ec) (dom : Core_dTerm.t_Value) -> (match ((v_dictFamilyNameOf ec) dom) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__238) -> (match ((Elab_dMeta.v_dtDataLookup dtb__238) (Elab_dTypes.v_ecDatas ec)) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__238) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) dtb__238) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__239) -> (match (Elab_dTypes.v_dtDataCtors dtb__239) with
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
