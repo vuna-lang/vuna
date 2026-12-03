@@ -78,7 +78,7 @@ obsSpanEff name cat action =
 export obsSampleStart : String -> Int -> Int
 obsSampleStart mode intervalUs = @vuna@obs@sampleStart mode intervalUs
 
--- | 停止采样并 flush trace；返回 0。与 `obsSampleStart` 配对使用（多 domain 采样未做，见 debt D41）。
+-- | 停止采样并 flush trace；返回 0。与 `obsSampleStart` 配对使用（多 domain 采样未做，见 gh#86）。
 export obsSampleStop : Int -> Int
 obsSampleStop n = @vuna@obs@sampleStop n
 
