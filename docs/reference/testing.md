@@ -870,7 +870,7 @@ check / compile / build / pack / fmt / lint / doc / map / api / goal / search / 
 - [ ] fixture 路径相对 `<pkg>/test`，steps 里相对路径写 `corpus/...`，不是 `test/corpus/...`
 - [ ] 正例 / 负例期望文件互斥，没有 golden + `.diag.json` 并存
 - [ ] `.run.exit` 的 `0` 表示「恰好 0」；只写 `.run.err` 才表示「非 0」
-- [ ] 新增 / 删除 case 后 `test-inventory.sh --write` + `--audit-ledger` 通过
+- [ ] 新增 / 删除 case 后 `test-inventory.sh --write` + `vuna-dev test ledger` 通过
 - [ ] 会 spawn `$VUNA` 的 steps 已登记 `process-bound.txt`
 - [ ] `vuna -- fmt` + 相关 suite / `vuna test <pkg>` 跑过
 
