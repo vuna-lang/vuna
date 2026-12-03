@@ -33,7 +33,8 @@ vuna-single-pass	带导出面的包一遍精化
 vuna-static	静态结构守卫（诊断码 / IR 边界 / 进程岛 / 隐藏效应 / smoke 账本）
 vuna-test-ledger	认领账本 / 文档数字 / 切片下限一致性
 vuna-tests-base	base area 切片（fast+integration）
-vuna-tests-core	compiler-core area 切片
+vuna-tests-core-0	compiler-core area 切片（按耗时均分的第 0 片）
+vuna-tests-core-1	compiler-core area 切片（按耗时均分的第 1 片）
 vuna-jitter	nightly top20 慢 case 重复运行的抖动 / 翻转探测
 vuna-tests-e2e	完整 e2e（nightly / 手动）
 vuna-tests-frontend	compiler-frontend area 切片

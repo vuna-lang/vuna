@@ -87,6 +87,33 @@ check_smoke() {
   ' "$tmp/id-tier" "$tmp/smoke-ids"
 }
 
+# ---- 切片下限 ------------------------------------------------------------
+# 一个 `[checks.*]` 行声明的 area 与可选 `VUNA_TEST_SHARD = "i/N"`：
+#   * 无 shard → 该 area 的 fast+integration case 总数；
+#   * 有 shard → 只数该片（`--shard i/N` 是划分不是采样），下限按单片计。
+# 直接用总数会把分片下限抬到整片规模，分片反而先失败。
+slice_min_cases() {
+  area=$1
+  shard=$2
+  if [ -z "$shard" ]; then
+    jq -r --arg a "$area" '.[$a] // 0' checks/data/area-counts.json
+  else
+    "$VUNA" test --all --list --no-units --tier fast --tier integration \
+      --area "$area" --shard "$shard" 2>/dev/null |
+      grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true
+  fi
+}
+
+# 改写一行 registry 的 `VUNA_TEST_MIN_CASES`（按该行自己的 area + shard 计算）。
+sync_slice_line() {
+  line=$1
+  area=$(printf '%s' "$line" | sed -nE 's/.*VUNA_TEST_AREAS = "([^"]+)".*/\1/p')
+  shard=$(printf '%s' "$line" | sed -nE 's/.*VUNA_TEST_SHARD = "([^"]+)".*/\1/p')
+  [ -n "$area" ] || return 0
+  count=$(slice_min_cases "$area" "$shard")
+  printf '%s\n' "$line" | sed -E "s/VUNA_TEST_MIN_CASES = \"[0-9]*\"/VUNA_TEST_MIN_CASES = \"$count\"/"
+}
+
 # ---- min_cases / areas JSON / docs 校验 ----------------------------------
 case "$mode" in
   --write)
@@ -103,10 +130,15 @@ case "$mode" in
     } >"$ledger"
     jq -S . "$tmp/areas.json" >checks/data/area-counts.json
     # registry 切片的 VUNA_TEST_MIN_CASES 与 area 计数同源（vuna-dev checks run 用）。
-    for area in $areas; do
-      count=$(jq -r --arg a "$area" '.[$a] // 0' checks/data/area-counts.json)
-      sed -i "/VUNA_TEST_AREAS = \"$area\"/ s/VUNA_TEST_MIN_CASES = \"[0-9]*\"/VUNA_TEST_MIN_CASES = \"$count\"/" checks/registry.toml
-    done
+    registry=checks/registry.toml
+    tmp_reg="$tmp/registry.toml"
+    while IFS= read -r line; do
+      case "$line" in
+        *VUNA_TEST_AREAS*) printf '%s\n' "$(sync_slice_line "$line")" ;;
+        *) printf '%s\n' "$line" ;;
+      esac
+    done <"$registry" >"$tmp_reg"
+    mv "$tmp_reg" "$registry"
     write_docs_block >"$tmp/block.md"
     awk -v begin="$begin" -v end="$end" -v block="$tmp/block.md" '
       $0 == begin {
@@ -136,16 +168,19 @@ case "$mode" in
       echo "test-inventory: checks/data/area-counts.json is stale（运行 --write）" >&2
       rc=1
     fi
-    for area in $areas; do
-      # 只有登记了切片 env 的 area 需要同步；codegen-wasm / seed 等没有 PR 切片。
-      grep -Fq "VUNA_TEST_AREAS = \"$area\"" checks/registry.toml || continue
-      count=$(jq -r --arg a "$area" '.[$a] // 0' checks/data/area-counts.json)
-      want="VUNA_TEST_MIN_CASES = \"$count\""
-      if ! grep -F "VUNA_TEST_AREAS = \"$area\"" checks/registry.toml | grep -qF "$want"; then
-        echo "test-inventory: checks/registry.toml slice $area has stale VUNA_TEST_MIN_CASES（运行 --write）" >&2
+    while IFS= read -r line; do
+      case "$line" in
+        *VUNA_TEST_AREAS*) ;;
+        *) continue ;;
+      esac
+      synced=$(sync_slice_line "$line")
+      if [ "$synced" != "$line" ]; then
+        echo "test-inventory: checks/registry.toml 切片下限过期（运行 --write）：" >&2
+        echo "  现状：$line" >&2
+        echo "  期望：$synced" >&2
         rc=1
       fi
-    done
+    done <checks/registry.toml
     write_docs_block >"$tmp/block.expected"
     awk -v begin="$begin" -v end="$end" '
       $0 == begin { inblock = 1 }

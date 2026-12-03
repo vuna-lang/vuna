@@ -96,19 +96,23 @@ native 窄档由 `checks plan --matrix` 放进 PR 的 matrix 并行，不和 gro
 
 ### PR 的 area 切片
 
-`checks/slices.nix` 把 area 组合成独立 check（独立 store path），PR 只构建命中的那些。
+每个切片是一个独立 check，PR / 合并队列只跑本次 diff 命中的那些。
 用例侧的影响面在包 manifest 的 `[test.family.<name>] areas` 与 `*.steps` 的 `# areas:` 里
 声明（语义与 `--area` 见 [testing.md](testing.md)「影响面（area）与 PR 切片」）：
 
-| 切片 | area | tier | backend | 单测包 |
-| --- | --- | --- | --- | --- |
-| `vuna-tests-frontend` | `compiler-frontend` | fast+integration | ocaml | `packages/compiler` |
-| `vuna-tests-core` | `compiler-core` | fast+integration | ocaml | `packages/compiler` |
-| `vuna-tests-ir` | `ir` | fast+integration | ocaml | `packages/ir` |
-| `vuna-tests-ocaml` | `codegen-ocaml` | fast+integration | ocaml | — |
-| `vuna-tests-runtime` | `runtime` | fast+integration | ocaml | `base` / `http` / `web` |
-| `vuna-tests-base` | `base` | fast+integration | ocaml | `packages/base` |
-| `vuna-tests-toolchain` | `toolchain` | fast+integration | ocaml | `packages/plugin-kit` |
+| 切片 | area | tier | backend |
+| --- | --- | --- | --- |
+| `vuna-tests-frontend` | `compiler-frontend` | fast+integration | ocaml |
+| `vuna-tests-core-0` / `-1` | `compiler-core` | fast+integration | ocaml |
+| `vuna-tests-ir` | `ir` | fast+integration | ocaml |
+| `vuna-tests-ocaml` | `codegen-ocaml` | fast+integration | ocaml |
+| `vuna-tests-runtime` | `runtime` | fast+integration | ocaml |
+| `vuna-tests-base` | `base` | fast+integration | ocaml |
+| `vuna-tests-toolchain` | `toolchain` | fast+integration | ocaml |
+
+`compiler-core` 是全仓最大的单片（956 case，runner 上约 250 s），按耗时均分成两片并行
+（`--shard i/2` 是划分不是采样，覆盖不变），单片墙钟减半。包内单测不随切片走：
+它们统一由 `vuna-tests-units`（`--units-only`）一次跑完，不按 area 重复。
 
 切片下限来自 `checks/data/area-counts.json`（`nix/tools/test-inventory.sh --write` 生成），`registry.toml` 的 `VUNA_TEST_MIN_CASES` 同源同步。每个切片还有一条独立的 `vuna-tests-smoke-<切片>`：按 `checks/data/smoke-cases.tsv`
 （`area<TAB>case-id`）挑 10–15 个 e2e case，限时 60s/案，PR 命中 area 时与切片并行跑。
