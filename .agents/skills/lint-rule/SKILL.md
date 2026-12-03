@@ -13,8 +13,8 @@ description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复
 | 内容 | 位置 |
 | --- | --- |
 | 机制、可修复判据、既有规则边界 | [docs/reference/lint.md](../../../docs/reference/lint.md)（§2 实现模型、§3 规则） |
-| 规则枚举 / code / 消息 / 修复描述 | `packages/toolchain/lib/Vuna/Lint/Diagnostics.vuna` |
-| 检测、源码切片、Edit 生成 | `packages/toolchain/lib/Vuna/Lint/Rules.vuna` |
+| 规则枚举 / code / 消息 / 修复描述 | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
+| 检测、源码切片、Edit 生成 | `packages/lint/lib/Vuna/Lint/Rules.vuna` |
 
 lint 属于 `packages/toolchain`（**不进 seed**）；改它不影响自举链，也不需要 rotate。
 

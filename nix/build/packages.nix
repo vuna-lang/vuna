@@ -69,6 +69,7 @@ let
     "fmt"
     "lint"
     "lsp"
+    "repl"
     "dev"
     "plugin-web"
     "target-native"
@@ -338,6 +339,15 @@ let
     extraStores = [ vuna-fmt vuna-lint ];
   };
 
+  vuna-repl = mkPlugin {
+    name = "vuna-repl-${version}";
+    pkg = "vuna-repl";
+    dir = "repl";
+    deps = pkgDeps.repl;
+    description = "vuna REPL plugin";
+    extraStores = [ vuna-toolchain ];
+  };
+
   vuna-target-native = mkPlugin {
     name = "vuna-target-native-${version}";
     pkg = "vuna-target-native";
@@ -402,6 +412,7 @@ let
         cp ${vuna-fmt}/bin/vuna-fmt "$out/bin/vuna-fmt"
         cp ${vuna-lint}/bin/vuna-lint "$out/bin/vuna-lint"
         cp ${vuna-lsp}/bin/vuna-lsp "$out/bin/vuna-lsp"
+        cp ${vuna-repl}/bin/vuna-repl "$out/bin/vuna-repl"
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
@@ -423,6 +434,7 @@ let
     vuna-fmt
     vuna-lint
     vuna-lsp
+    vuna-repl
     vuna-lsp
     vuna-ocaml-compiler-with-native
     vuna-target-wasm
@@ -794,6 +806,7 @@ let
       vuna-fmt
       vuna-lint
       vuna-lsp
+      vuna-repl
       vuna-dev
       vuna-web-cli
       vuna-plugin-web
@@ -815,6 +828,7 @@ in
     vuna-fmt
     vuna-lint
     vuna-lsp
+    vuna-repl
     vuna-dev
     vuna-target-native
     vuna-target-wasm
