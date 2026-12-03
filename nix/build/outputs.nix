@@ -26,6 +26,7 @@ let
         packages.vuna-toolchain
         packages.vuna-fmt
         packages.vuna-lint
+        packages.vuna-lsp
         packages.vuna-ocaml-compiler-with-native
         packages.vuna-target-wasm
       ];

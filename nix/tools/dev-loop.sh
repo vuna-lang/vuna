@@ -8,7 +8,7 @@
 # 用法:
 #   nix/tools/dev-loop.sh [-p PKG]... [--all] [--no-build] [--no-cache] [--print-env] [--compiler PATH] -- VUNA_ARGS...
 #
-#   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / fmt / lint / dev / web / native / wasm / compiler
+#   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / fmt / lint / lsp / dev / web / native / wasm / compiler
 #       --all        构建全部插件（cli / toolchain / dev / web / native / wasm；不含 compiler）
 #       --no-build   只组装环境，不构建
 #       --no-cache   忽略缓存的编译器路径，重新解析 stage 1
@@ -31,9 +31,9 @@ set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 ENTRY_REL=packages/cli/.output/bin/vuna
-CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-dev vuna-plugin-web vuna-target-native vuna-target-wasm)
+CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-dev vuna-plugin-web vuna-target-native vuna-target-wasm)
 # 插件发现按目录顺序去重（同一域只取先出现的目录）；compiler 目录由 `--compiler` 决定。
-PLUGIN_DIRS=(cli toolchain fmt lint plugin-web target-native target-wasm)
+PLUGIN_DIRS=(cli toolchain fmt lint lsp plugin-web target-native target-wasm)
 
 log() { printf '[dev-loop] %s\n' "$*" >&2; }
 die() { printf '[dev-loop] error: %s\n' "$*" >&2; exit 2; }
@@ -49,6 +49,7 @@ pkg_of_alias() {
     toolchain) printf 'vuna-toolchain\n' ;;
     fmt) printf 'vuna-fmt\n' ;;
     lint) printf 'vuna-lint\n' ;;
+    lsp) printf 'vuna-lsp\n' ;;
     dev) printf 'vuna-dev\n' ;;
     web) printf 'vuna-plugin-web\n' ;;
     native) printf 'vuna-target-native\n' ;;
@@ -64,6 +65,7 @@ dir_of_pkg() {
     vuna-toolchain) printf 'toolchain\n' ;;
     vuna-fmt) printf 'fmt\n' ;;
     vuna-lint) printf 'lint\n' ;;
+    vuna-lsp) printf 'lsp\n' ;;
     vuna-dev) printf 'dev\n' ;;
     vuna-plugin-web) printf 'plugin-web\n' ;;
     vuna-target-native) printf 'target-native\n' ;;
