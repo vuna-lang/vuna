@@ -381,19 +381,19 @@ let v_ownCleanModulesWith = (fun (nFs : string) (nEnv : string) (nProcess : stri
 # 966 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ownCleanModulesWith_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) _u_ueffTok -> ((Obj.magic (((((v_ownCleanInfoWith nFs) nEnv) nProcess) ctx) mods)) _u_ueffTok))
 
-# 993 "Vuna/Compiler/Driver/Compile.vuna"
+# 991 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ownInfoOf = (fun (dtb_u_u829 : string) (dtb_u_u830 : string) (dtb_u_u834 : Loader_dClosure.t_ClosureMod) -> (Obj.repr ((fun (dtb_u_u839 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u842 = (((Frontend_dPackages_dPkg.v_absolutePath_u_udirect dtb_u_u830) (dtb_u_u834).Loader_dClosure.f_ClosureMod_cmPath) dtb_u_u839) in (let dtb_u_u848 = Obj.obj ((((fun dtb_u_u852 dtb_u_u853 -> (Obj.repr ((fun (dtb_u_u854 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u855 = Obj.obj (dtb_u_u853) in (dtb_u_u852 (dtb_u_u855 dtb_u_u854))))))) (B_dData_dMaybe.v_fromMaybe 0)) ((B_dEffect_dFs.v_fsFileMtime dtb_u_u829) dtb_u_u842))) in (let dtb_u_u856 = (dtb_u_u848 dtb_u_u839) in (let dtb_u_u862 = Obj.obj ((((fun dtb_u_u866 dtb_u_u867 -> (Obj.repr ((fun (dtb_u_u868 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u869 = Obj.obj (dtb_u_u867) in (dtb_u_u866 (dtb_u_u869 dtb_u_u868))))))) (fun (dtb_u_u870 : int B_dData_dMaybe.t_Maybe) -> ((B_dData_dMaybe.v_fromMaybe 0) dtb_u_u870))) ((B_dEffect_dFs.v_fsFileSize dtb_u_u829) dtb_u_u842))) in (let dtb_u_u871 = (dtb_u_u862 dtb_u_u839) in (let dtb_u_u873 = { B_dData_dPair.f_Pair_first = (dtb_u_u834).Loader_dClosure.f_ClosureMod_cmName; B_dData_dPair.f_Pair_second = { Driver_dIface.f_SourceInfo_siPath = dtb_u_u842; Driver_dIface.f_SourceInfo_siHash = (dtb_u_u834).Loader_dClosure.f_ClosureMod_cmSrc; Driver_dIface.f_SourceInfo_siMtime = dtb_u_u856; Driver_dIface.f_SourceInfo_siSize = dtb_u_u871 } } in dtb_u_u873))))))))))
 
-# 993 "Vuna/Compiler/Driver/Compile.vuna"
+# 991 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ownInfoOf_u_udirect = (fun (nFs : string) (nEnv : string) (m : Loader_dClosure.t_ClosureMod) _u_ueffTok -> (let dtb_u_u842 = (((Frontend_dPackages_dPkg.v_absolutePath_u_udirect nEnv) (m).Loader_dClosure.f_ClosureMod_cmPath) _u_ueffTok) in (let dtb_u_u848 = Obj.obj ((((fun dtb_u_u852 dtb_u_u853 -> (Obj.repr ((fun (dtb_u_u854 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u855 = Obj.obj (dtb_u_u853) in (dtb_u_u852 (dtb_u_u855 dtb_u_u854))))))) (B_dData_dMaybe.v_fromMaybe 0)) ((B_dEffect_dFs.v_fsFileMtime nFs) dtb_u_u842))) in (let dtb_u_u856 = (dtb_u_u848 _u_ueffTok) in (let dtb_u_u862 = Obj.obj ((((fun dtb_u_u866 dtb_u_u867 -> (Obj.repr ((fun (dtb_u_u868 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u869 = Obj.obj (dtb_u_u867) in (dtb_u_u866 (dtb_u_u869 dtb_u_u868))))))) (fun (dtb_u_u870 : int B_dData_dMaybe.t_Maybe) -> ((B_dData_dMaybe.v_fromMaybe 0) dtb_u_u870))) ((B_dEffect_dFs.v_fsFileSize nFs) dtb_u_u842))) in (let dtb_u_u871 = (dtb_u_u862 _u_ueffTok) in (let dtb_u_u873 = { B_dData_dPair.f_Pair_first = (m).Loader_dClosure.f_ClosureMod_cmName; B_dData_dPair.f_Pair_second = { Driver_dIface.f_SourceInfo_siPath = dtb_u_u842; Driver_dIface.f_SourceInfo_siHash = (m).Loader_dClosure.f_ClosureMod_cmSrc; Driver_dIface.f_SourceInfo_siMtime = dtb_u_u856; Driver_dIface.f_SourceInfo_siSize = dtb_u_u871 } } in dtb_u_u873)))))))
 
-# 990 "Vuna/Compiler/Driver/Compile.vuna"
+# 988 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ownSourceInfos = (fun (nFs : string) (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> ((Base_dWalk.v_mapEff ((v_ownInfoOf nFs) nEnv)) ((v_selfModsOf ctx) mods)))
 
-# 990 "Vuna/Compiler/Driver/Compile.vuna"
+# 988 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ownSourceInfos_u_udirect = (fun (nFs : string) (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) _u_ueffTok -> ((Obj.magic ((Base_dWalk.v_mapEff ((v_ownInfoOf nFs) nEnv)) ((v_selfModsOf ctx) mods))) _u_ueffTok))
 
-# 1008 "Vuna/Compiler/Driver/Compile.vuna"
+# 1006 "Vuna/Compiler/Driver/Compile.vuna"
 let v_shadowAllowed = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> (match (ctx).Frontend_dPackages_dPkg.f_PackageContext_contextPackage with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | B_dData_dMaybe.C_Maybe_Just (dtb__134) -> true
@@ -406,7 +406,7 @@ let v_shadowClosureMods = (fun (dtb_u_u884 : string) (dtb_u_u885 : string) (dtb_
 # 515 "Vuna/Compiler/Driver/Compile.vuna"
 let v_shadowClosureMods_u_udirect = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (raw : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (ctx : Frontend_dPackages_dPkg.t_PackageContext) _u_ueffTok -> (if ((Frontend_dPackages_dPkg.v_contextPackageName ctx) = "") then (let dtb_u_u896 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u896) else (if (B_dData_dBool.v_not (v_shadowAllowed ctx)) then (let dtb_u_u899 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u899) else (let dtb_u_u908 = (((((((v_contextIfaceModsEff_u_udirect nFs) nClock) nEnv) nProcess) raw) ctx) _u_ueffTok) in (let dtb_u_u910 = (B_dData_dMaybe.C_Maybe_Just (dtb_u_u908)) in dtb_u_u910)))))
 
-# 1015 "Vuna/Compiler/Driver/Compile.vuna"
+# 1013 "Vuna/Compiler/Driver/Compile.vuna"
 let v_nameExportedBy = (fun (names : string B_dData_dList.t_List) (m : Loader_dClosure.t_ClosureMod) -> ((B_dData_dList.v_memName (m).Loader_dClosure.f_ClosureMod_cmName) names))
 
 # 676 "Vuna/Compiler/Driver/Compile.vuna"
@@ -422,7 +422,7 @@ let v_probeRequired = (fun (dtb_u_u919 : string) (dtb_u_u920 : string) (dtb_u_u9
 # 640 "Vuna/Compiler/Driver/Compile.vuna"
 let v_probeRequired_u_udirect = (fun (nFs : string) (nEnv : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (p : string) _u_ueffTok -> (let dtb_u_u934 = (((((v_probePairs_u_udirect nFs) nEnv) ctx) ((B_dData_dList.v_filter (v_pkgEq p)) mods)) _u_ueffTok) in (let dtb_u_u935 = ((B_dData_dList.v_map (fun (dtb_u_u940 : (Loader_dClosure.t_ClosureMod, Driver_dIface.t_ModuleState) B_dData_dPair.t_Pair) -> (Driver_dCompile_dIfaceStore.v_modNameOf (B_dData_dPair.v_firstOf (Obj.magic dtb_u_u940))))) dtb_u_u934) in (let dtb_u_u936 = ((B_dData_dList.v_map Driver_dCompile_dIfaceStore.v_modNameOf) (((v_exportedDepModsOf ctx) p) mods)) in (let dtb_u_u938 = (if ((Driver_dCompile_dSemantics.v_allNamesIn dtb_u_u936) dtb_u_u935) then (B_dData_dMaybe.C_Maybe_Just ((v_orderClosurePairs dtb_u_u934))) else B_dData_dMaybe.C_Maybe_Nothing) in dtb_u_u938)))))
 
-# 1024 "Vuna/Compiler/Driver/Compile.vuna"
+# 1022 "Vuna/Compiler/Driver/Compile.vuna"
 let v_exportedOwnOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) (own : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> (match (ctx).Frontend_dPackages_dPkg.f_PackageContext_contextPackage with
   | B_dData_dMaybe.C_Maybe_Nothing -> own
   | B_dData_dMaybe.C_Maybe_Just (dtb__140) -> (match (Frontend_dPackages_dPkg.v_packageExports dtb__140) with
@@ -433,30 +433,30 @@ let v_exportedOwnOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) (own
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1035 "Vuna/Compiler/Driver/Compile.vuna"
+# 1033 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ifaceWriteEnabled = (fun (dtb_u_u945 : string) -> (Obj.repr ((fun (dtb_u_u952 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u955 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect dtb_u_u945) "VUNA_IFACE_WRITE") dtb_u_u952) in (let dtb_u_u957 = (dtb_u_u955 <> "0") in dtb_u_u957))))))
 
-# 1035 "Vuna/Compiler/Driver/Compile.vuna"
+# 1033 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ifaceWriteEnabled_u_udirect = (fun (nEnv : string) _u_ueffTok -> (let dtb_u_u955 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect nEnv) "VUNA_IFACE_WRITE") _u_ueffTok) in (let dtb_u_u957 = (dtb_u_u955 <> "0") in dtb_u_u957)))
 
-# 1134 "Vuna/Compiler/Driver/Compile.vuna"
+# 1132 "Vuna/Compiler/Driver/Compile.vuna"
 let[@tail_mod_cons] rec v_missingNamesOf = (fun (mc0 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__144, dtb__145) -> (if ((B_dData_dList.v_memName (dtb__144).Loader_dClosure.f_ClosureMod_cmName) mc1) then ((v_missingNamesOf dtb__145) mc1) else (B_dData_dList.C_List__x58__x58_ ((dtb__144).Loader_dClosure.f_ClosureMod_cmName, ((v_missingNamesOf dtb__145) mc1))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1151 "Vuna/Compiler/Driver/Compile.vuna"
+# 1149 "Vuna/Compiler/Driver/Compile.vuna"
 let rec v_ifaceSelfCheckGo = (fun (mc0 : Driver_dIface.t_ModuleState B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__146, dtb__147) -> (let h = (Driver_dIface.v_msIfaceHashOf dtb__146) in (let h2 = (Driver_dIface.v_hashOfIface dtb__146) in (let _u = (if (h = h2) then 0 else (if ((dtp_log_on 3) "Vuna.Compiler.Driver.Compile") then (((dtp_log_emit 3) "Vuna.Compiler.Driver.Compile") (String.concat "" ["iface-hash-mismatch "; (Driver_dIface.v_msNameOf dtb__146); " stored="; h; " recomputed="; h2])) else 0)) in (let _u = (if (h = h2) then 0 else ((Base_dObs.v_obsCounter "vuna.counter.iface.hash.mismatch") 1)) in (if (h = h2) then (v_ifaceSelfCheckGo dtb__147) else false)))))
   | B_dData_dList.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1171 "Vuna/Compiler/Driver/Compile.vuna"
+# 1169 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ifaceSelfTestRequested = (fun (dtb_u_u970 : string) -> (Obj.repr ((fun (dtb_u_u977 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u980 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect dtb_u_u970) "VUNA_IFACE_SELFTEST") dtb_u_u977) in (let dtb_u_u982 = (dtb_u_u980 = "1") in dtb_u_u982))))))
 
-# 1171 "Vuna/Compiler/Driver/Compile.vuna"
+# 1169 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ifaceSelfTestRequested_u_udirect = (fun (nEnv : string) _u_ueffTok -> (let dtb_u_u980 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect nEnv) "VUNA_IFACE_SELFTEST") _u_ueffTok) in (let dtb_u_u982 = (dtb_u_u980 = "1") in dtb_u_u982)))
 
 # 972 "Vuna/Compiler/Driver/Compile.vuna"
@@ -465,13 +465,13 @@ let v_payloadSelfOk = (fun (dtb_u_u984 : string) (dtb_u_u987 : Driver_dIface.t_M
 # 972 "Vuna/Compiler/Driver/Compile.vuna"
 let v_payloadSelfOk_u_udirect = (fun (nEnv : string) (m : Driver_dIface.t_ModuleState) _u_ueffTok -> (let dtb_u_u995 = ((v_ifaceSelfTestRequested_u_udirect nEnv) _u_ueffTok) in (let dtb_u_u997 = (if dtb_u_u995 then ((Driver_dIface.v_hashOfIface m) = (Driver_dIface.v_msIfaceHashOf m)) else true) in dtb_u_u997)))
 
-# 1145 "Vuna/Compiler/Driver/Compile.vuna"
+# 1143 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ifaceSelfCheckEff = (fun (dtb_u_u999 : string) (dtb_u_u1002 : Driver_dIface.t_ModuleState B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u1007 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1010 = ((v_ifaceSelfTestRequested_u_udirect dtb_u_u999) dtb_u_u1007) in (let dtb_u_u1012 = (if dtb_u_u1010 then (v_ifaceSelfCheckGo dtb_u_u1002) else true) in dtb_u_u1012))))))
 
-# 1145 "Vuna/Compiler/Driver/Compile.vuna"
+# 1143 "Vuna/Compiler/Driver/Compile.vuna"
 let v_ifaceSelfCheckEff_u_udirect = (fun (nEnv : string) (mods : Driver_dIface.t_ModuleState B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1010 = ((v_ifaceSelfTestRequested_u_udirect nEnv) _u_ueffTok) in (let dtb_u_u1012 = (if dtb_u_u1010 then (v_ifaceSelfCheckGo mods) else true) in dtb_u_u1012)))
 
-# 1048 "Vuna/Compiler/Driver/Compile.vuna"
+# 1046 "Vuna/Compiler/Driver/Compile.vuna"
 let v_writeIfaceShadowGo = (fun (dtb_u_u1014 : string) (dtb_u_u1015 : string) (dtb_u_u1016 : string) (dtb_u_u1017 : string) (dtb_u_u1023 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1024 : Driver_dDt.t_CheckedPackage) (dtb_u_u1025 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (dtb_u_u1026 : Driver_dIface.t_ModuleState B_dData_dList.t_List) -> (if ((Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u1023) = "") then (let dtb_u_u1028 = (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) in (Obj.repr ((fun (dtb_u_u1029 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1028)))) else (if (B_dData_dBool.v_not (v_shadowAllowed dtb_u_u1023)) then (let dtb_u_u1031 = (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) in (Obj.repr ((fun (dtb_u_u1032 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1031)))) else (Obj.repr ((fun (dtb_u_u1037 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1040 = ((((Frontend_dPackages_dState.v_ensurePkgStateDirEff_u_udirect dtb_u_u1014) dtb_u_u1016) (Frontend_dPackages_dPkg.v_contextDir dtb_u_u1023)) dtb_u_u1037) in (let dtb_u_u1041 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.Compile") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.Compile") "iface-shadow-start") else 0) in (let dtb_u_u1049 = ((B_dEffect_dClock.v_clockNow_u_udirect dtb_u_u1015) dtb_u_u1037) in (let dtb_u_u1055 = Obj.obj ((match dtb_u_u1025 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1057) -> (let dtb_u_u1059 = dtb_u_u1057 in (Obj.repr ((fun (dtb_u_u1060 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1059))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_ifaceModsEff dtb_u_u1014) dtb_u_u1015) dtb_u_u1016) dtb_u_u1017) dtb_u_u1023)
@@ -482,7 +482,7 @@ let v_writeIfaceShadowGo = (fun (dtb_u_u1014 : string) (dtb_u_u1015 : string) (d
   | _ -> failwith "DT: impossible branch"
 )))))))))))))))))))
 
-# 1048 "Vuna/Compiler/Driver/Compile.vuna"
+# 1046 "Vuna/Compiler/Driver/Compile.vuna"
 let v_writeIfaceShadowGo_u_udirect = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (checked : Driver_dDt.t_CheckedPackage) (pre : Loader_dClosure.t_ClosureMod B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (clean : Driver_dIface.t_ModuleState B_dData_dList.t_List) _u_ueffTok -> (if ((Frontend_dPackages_dPkg.v_contextPackageName ctx) = "") then (let dtb_u_u1028 = (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) in dtb_u_u1028) else (if (B_dData_dBool.v_not (v_shadowAllowed ctx)) then (let dtb_u_u1031 = (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) in dtb_u_u1031) else (let dtb_u_u1040 = ((((Frontend_dPackages_dState.v_ensurePkgStateDirEff_u_udirect nFs) nEnv) (Frontend_dPackages_dPkg.v_contextDir ctx)) _u_ueffTok) in (let dtb_u_u1041 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.Compile") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.Compile") "iface-shadow-start") else 0) in (let dtb_u_u1049 = ((B_dEffect_dClock.v_clockNow_u_udirect nClock) _u_ueffTok) in (let dtb_u_u1055 = Obj.obj ((match pre with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1057) -> (let dtb_u_u1059 = dtb_u_u1057 in (Obj.repr ((fun (dtb_u_u1060 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1059))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_ifaceModsEff nFs) nClock) nEnv) nProcess) ctx)
@@ -493,10 +493,10 @@ let v_writeIfaceShadowGo_u_udirect = (fun (nFs : string) (nClock : string) (nEnv
   | _ -> failwith "DT: impossible branch"
 ))))))))))))))))
 
-# 1042 "Vuna/Compiler/Driver/Compile.vuna"
+# 1040 "Vuna/Compiler/Driver/Compile.vuna"
 let v_writeIfaceShadowWithClean = (fun (dtb_u_u1151 : string) (dtb_u_u1152 : string) (dtb_u_u1153 : string) (dtb_u_u1154 : string) (dtb_u_u1160 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1161 : Driver_dDt.t_CheckedPackage) (dtb_u_u1162 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (dtb_u_u1163 : Driver_dIface.t_ModuleState B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u1168 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1171 = ((v_ifaceWriteEnabled_u_udirect dtb_u_u1153) dtb_u_u1168) in (if (B_dData_dBool.v_not dtb_u_u1171) then (let dtb_u_u1173 = (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) in dtb_u_u1173) else ((Obj.magic ((((((((v_writeIfaceShadowGo dtb_u_u1151) dtb_u_u1152) dtb_u_u1153) dtb_u_u1154) dtb_u_u1160) dtb_u_u1161) dtb_u_u1162) dtb_u_u1163)) dtb_u_u1168)))))))
 
-# 1042 "Vuna/Compiler/Driver/Compile.vuna"
+# 1040 "Vuna/Compiler/Driver/Compile.vuna"
 let v_writeIfaceShadowWithClean_u_udirect = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (checked : Driver_dDt.t_CheckedPackage) (pre : Loader_dClosure.t_ClosureMod B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (clean : Driver_dIface.t_ModuleState B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1171 = ((v_ifaceWriteEnabled_u_udirect nEnv) _u_ueffTok) in (if (B_dData_dBool.v_not dtb_u_u1171) then (let dtb_u_u1173 = (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) in dtb_u_u1173) else ((Obj.magic ((((((((v_writeIfaceShadowGo nFs) nClock) nEnv) nProcess) ctx) checked) pre) clean)) _u_ueffTok))))
 
 # 215 "Vuna/Compiler/Driver/Compile.vuna"
@@ -567,7 +567,7 @@ let v_compileToDirGiven = (fun (dtb_u_u1319 : string) (dtb_u_u1320 : string) (dt
 # 169 "Vuna/Compiler/Driver/Compile.vuna"
 let v_compileToDirGiven_u_udirect = (fun (nFs : string) (nConsole : string) (nClock : string) (nEnv : string) (nProcess : string) (inputs : t_SplitInputs) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) (printResult : bool) (outDir : string) _u_ueffTok -> (let dtb_u_u1342 = ((v_ifaceAuditRequested_u_udirect nEnv) _u_ueffTok) in (if dtb_u_u1342 then ((Obj.magic ((((((((((v_auditCompile nFs) nConsole) nClock) nEnv) nProcess) inputs) ctx) entry) printResult) outDir)) _u_ueffTok) else ((Obj.magic ((((((((((v_compileToDirNormal nFs) nConsole) nClock) nEnv) nProcess) inputs) ctx) entry) printResult) outDir)) _u_ueffTok))))
 
-# 1183 "Vuna/Compiler/Driver/Compile.vuna"
+# 1181 "Vuna/Compiler/Driver/Compile.vuna"
 let v_checkAndShadowWithClean = (fun (dtb_u_u1343 : string) (dtb_u_u1344 : string) (dtb_u_u1345 : string) (dtb_u_u1346 : string) (dtb_u_u1352 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1353 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (dtb_u_u1354 : Driver_dIface.t_ModuleState B_dData_dList.t_List) (dtb_u_u1355 : (Base_dDiag.t_Diagnostic B_dData_dList.t_List, Driver_dDt.t_CheckedPackage) B_dData_dPair.t_Pair Base_dDiag.t_Check B_dEffect_dCore.t_Eff) -> (Obj.repr ((fun (dtb_u_u1360 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1361 = Obj.obj (dtb_u_u1355) in (let dtb_u_u1363 = (dtb_u_u1361 dtb_u_u1360) in (match dtb_u_u1363 with
   | Base_dDiag.C_Check_ErrC (dtb_u_u1364) -> (let dtb_u_u1366 = (Base_dDiag.C_Check_ErrC (dtb_u_u1364)) in dtb_u_u1366)
   | Base_dDiag.C_Check_OkC (dtb_u_u1368) -> (let dtb_u_u1376 = (((((((((v_writeIfaceShadowWithClean_u_udirect dtb_u_u1343) dtb_u_u1344) dtb_u_u1345) dtb_u_u1346) dtb_u_u1352) (B_dData_dPair.v_secondOf dtb_u_u1368)) dtb_u_u1353) dtb_u_u1354) dtb_u_u1360) in (match dtb_u_u1376 with
@@ -578,7 +578,7 @@ let v_checkAndShadowWithClean = (fun (dtb_u_u1343 : string) (dtb_u_u1344 : strin
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 1183 "Vuna/Compiler/Driver/Compile.vuna"
+# 1181 "Vuna/Compiler/Driver/Compile.vuna"
 let v_checkAndShadowWithClean_u_udirect = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pre : Loader_dClosure.t_ClosureMod B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (clean : Driver_dIface.t_ModuleState B_dData_dList.t_List) (checked : (Base_dDiag.t_Diagnostic B_dData_dList.t_List, Driver_dDt.t_CheckedPackage) B_dData_dPair.t_Pair Base_dDiag.t_Check B_dEffect_dCore.t_Eff) _u_ueffTok -> (let dtb_u_u1361 = Obj.obj (checked) in (let dtb_u_u1363 = (dtb_u_u1361 _u_ueffTok) in (match dtb_u_u1363 with
   | Base_dDiag.C_Check_ErrC (dtb_u_u1364) -> (let dtb_u_u1366 = (Base_dDiag.C_Check_ErrC (dtb_u_u1364)) in dtb_u_u1366)
   | Base_dDiag.C_Check_OkC (dtb_u_u1368) -> (let dtb_u_u1376 = (((((((((v_writeIfaceShadowWithClean_u_udirect nFs) nClock) nEnv) nProcess) ctx) (B_dData_dPair.v_secondOf dtb_u_u1368)) pre) clean) _u_ueffTok) in (match dtb_u_u1376 with
@@ -589,10 +589,10 @@ let v_checkAndShadowWithClean_u_udirect = (fun (nFs : string) (nClock : string) 
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 1177 "Vuna/Compiler/Driver/Compile.vuna"
+# 1175 "Vuna/Compiler/Driver/Compile.vuna"
 let v_checkAndShadowWith = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pre : Loader_dClosure.t_ClosureMod B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (checked : (Base_dDiag.t_Diagnostic B_dData_dList.t_List, Driver_dDt.t_CheckedPackage) B_dData_dPair.t_Pair Base_dDiag.t_Check B_dEffect_dCore.t_Eff) -> ((((((((v_checkAndShadowWithClean nFs) nClock) nEnv) nProcess) ctx) pre) B_dData_dList.C_List_Nil) checked))
 
-# 1177 "Vuna/Compiler/Driver/Compile.vuna"
+# 1175 "Vuna/Compiler/Driver/Compile.vuna"
 let v_checkAndShadowWith_u_udirect = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pre : Loader_dClosure.t_ClosureMod B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (checked : (Base_dDiag.t_Diagnostic B_dData_dList.t_List, Driver_dDt.t_CheckedPackage) B_dData_dPair.t_Pair Base_dDiag.t_Check B_dEffect_dCore.t_Eff) _u_ueffTok -> ((Obj.magic ((((((((v_checkAndShadowWithClean nFs) nClock) nEnv) nProcess) ctx) pre) B_dData_dList.C_List_Nil) checked)) _u_ueffTok))
 
 # 755 "Vuna/Compiler/Driver/Compile.vuna"
@@ -601,14 +601,14 @@ let v_fullCheckTarget = (fun (dtb_u_u1397 : string) (dtb_u_u1398 : string) (dtb_
 # 755 "Vuna/Compiler/Driver/Compile.vuna"
 let v_fullCheckTarget_u_udirect = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (raw : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (target : Driver_dDt.t_CheckTarget) _u_ueffTok -> (let dtb_u_u1409 = (if ((dtp_log_on 3) "Vuna.Compiler.Driver.Compile") then (((dtp_log_emit 3) "Vuna.Compiler.Driver.Compile") "cache-path=full") else 0) in (let dtb_u_u1417 = (((((((v_shadowClosureMods_u_udirect nFs) nClock) nEnv) nProcess) raw) ctx) _u_ueffTok) in ((Obj.magic (((((((v_checkAndShadowWith nFs) nClock) nEnv) nProcess) ctx) dtb_u_u1417) (((((Driver_dDt.v_dtCheckTargetParts nFs) nEnv) nProcess) ctx) target))) _u_ueffTok))))
 
-# 1197 "Vuna/Compiler/Driver/Compile.vuna"
+# 1195 "Vuna/Compiler/Driver/Compile.vuna"
 let v_cleanForWrite = (fun (dtb_u_u1418 : string) (dtb_u_u1419 : string) (dtb_u_u1420 : string) (dtb_u_u1425 : bool) (dtb_u_u1426 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u1427 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> (if dtb_u_u1425 then (let dtb_u_u1429 = B_dData_dList.C_List_Nil in (Obj.repr ((fun (dtb_u_u1430 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u1429)))) else (Obj.repr ((fun (dtb_u_u1435 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1438 = ((((((v_ownCleanModulesWith_u_udirect dtb_u_u1418) dtb_u_u1419) dtb_u_u1420) dtb_u_u1426) dtb_u_u1427) dtb_u_u1435) in (let dtb_u_u1440 = (match dtb_u_u1438 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1442) -> dtb_u_u1442
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u1440)))))))
 
-# 1197 "Vuna/Compiler/Driver/Compile.vuna"
+# 1195 "Vuna/Compiler/Driver/Compile.vuna"
 let v_cleanForWrite_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (wantWarnings : bool) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) _u_ueffTok -> (if wantWarnings then (let dtb_u_u1429 = B_dData_dList.C_List_Nil in dtb_u_u1429) else (let dtb_u_u1438 = ((((((v_ownCleanModulesWith_u_udirect nFs) nEnv) nProcess) ctx) mods) _u_ueffTok) in (let dtb_u_u1440 = (match dtb_u_u1438 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1442) -> dtb_u_u1442
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
@@ -802,10 +802,10 @@ let v_depIfacesOfWith = (fun (dtb_u_u1879 : string) (dtb_u_u1880 : string) (dtb_
 # 541 "Vuna/Compiler/Driver/Compile.vuna"
 let v_depIfacesOfWith_u_udirect = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u1897 = ((((((v_rawClosureModsEff_u_udirect nFs) nClock) nEnv) nProcess) ctx) _u_ueffTok) in ((Obj.magic ((((((((v_depIfacesOfWithAt nFs) nClock) nEnv) nProcess) dtb_u_u1897) 64) ctx) mods)) _u_ueffTok)))
 
-# 1215 "Vuna/Compiler/Driver/Compile.vuna"
+# 1213 "Vuna/Compiler/Driver/Compile.vuna"
 let v_splitInputsOf = (fun (dtb_u_u1898 : string) (dtb_u_u1899 : string) (dtb_u_u1900 : string) (dtb_u_u1901 : string) (dtb_u_u1907 : Frontend_dPackages_dPkg.t_PackageContext) -> (Obj.repr ((fun (dtb_u_u1912 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u1915 = ((((((v_ifaceModsEff_u_udirect dtb_u_u1898) dtb_u_u1899) dtb_u_u1900) dtb_u_u1901) dtb_u_u1907) dtb_u_u1912) in (let dtb_u_u1923 = (((((((v_depIfacesOfWith_u_udirect dtb_u_u1898) dtb_u_u1899) dtb_u_u1900) dtb_u_u1901) dtb_u_u1907) dtb_u_u1915) dtb_u_u1912) in (let dtb_u_u1925 = { f_SplitInputs_siClosure = dtb_u_u1915; f_SplitInputs_siDepIfaces = dtb_u_u1923 } in dtb_u_u1925)))))))
 
-# 1215 "Vuna/Compiler/Driver/Compile.vuna"
+# 1213 "Vuna/Compiler/Driver/Compile.vuna"
 let v_splitInputsOf_u_udirect = (fun (nFs : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) _u_ueffTok -> (let dtb_u_u1915 = ((((((v_ifaceModsEff_u_udirect nFs) nClock) nEnv) nProcess) ctx) _u_ueffTok) in (let dtb_u_u1923 = (((((((v_depIfacesOfWith_u_udirect nFs) nClock) nEnv) nProcess) ctx) dtb_u_u1915) _u_ueffTok) in (let dtb_u_u1925 = { f_SplitInputs_siClosure = dtb_u_u1915; f_SplitInputs_siDepIfaces = dtb_u_u1923 } in dtb_u_u1925))))
 
 # 161 "Vuna/Compiler/Driver/Compile.vuna"
@@ -814,13 +814,13 @@ let v_compileToDir = (fun (dtb_u_u1927 : string) (dtb_u_u1928 : string) (dtb_u_u
 # 161 "Vuna/Compiler/Driver/Compile.vuna"
 let v_compileToDir_u_udirect = (fun (nFs : string) (nConsole : string) (nClock : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) (printResult : bool) (outDir : string) _u_ueffTok -> (let dtb_u_u1949 = ((((((v_splitInputsOf_u_udirect nFs) nClock) nEnv) nProcess) ctx) _u_ueffTok) in ((Obj.magic ((((((((((v_compileToDirGiven nFs) nConsole) nClock) nEnv) nProcess) dtb_u_u1949) ctx) entry) printResult) outDir)) _u_ueffTok)))
 
-# 1211 "Vuna/Compiler/Driver/Compile.vuna"
+# 1209 "Vuna/Compiler/Driver/Compile.vuna"
 let v_siClosure = (fun (p : t_SplitInputs) -> (match p with
   | { f_SplitInputs_siClosure = dtb__301; f_SplitInputs_siDepIfaces = dtb__302 } -> dtb__301
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1212 "Vuna/Compiler/Driver/Compile.vuna"
+# 1210 "Vuna/Compiler/Driver/Compile.vuna"
 let v_siDepIfaces = (fun (p : t_SplitInputs) -> (match p with
   | { f_SplitInputs_siClosure = dtb__303; f_SplitInputs_siDepIfaces = dtb__304 } -> dtb__304
   | _ -> failwith "DT: impossible branch"
