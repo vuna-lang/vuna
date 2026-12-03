@@ -436,6 +436,10 @@ inlinableArg tbl (IrApp _ f a) =
         Just ar => 1 + appArgCount f <= ar && allInlinableArg tbl (a :: appArgs f)
         Nothing => False
     Nothing => False
+-- 构造子实参：只要求它的分量可内联。实参不是平凡值时 `inlineReps` 会用一次
+-- `let` 绑定（多次使用）或直接代入（一次使用），不会复制求值；单次代入后
+-- `Ir.Simplify` 能把「访问器作用在构造子上」折掉。
+inlinableArg tbl (IrCtor _ _ _ args) = allInlinableArg tbl args
 inlinableArg _ ir = trivialArg ir
 
 -- | 已知顶层定义的欠应用（`mk k`）：实参个数小于运行时 binder 数。
