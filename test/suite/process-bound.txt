@@ -59,6 +59,7 @@
 44k_tool_closure.steps	check,repl	repl-session;cli-text	repl
 44l1_lsp_inc.steps	check,lsp	lsp-stdio;cli-text	lsp
 44l2_lsp_big_repl.steps	check,lsp,repl	repl-session;lsp-stdio;cli-text	lsp
+44r_lsp_test_ctx.steps	lsp	lsp-stdio;cli-text	lsp
 44m_export_flip.steps	check	cli-text	store-cache
 44n_env_fingerprint.steps	check	cli-text	store-cache
 44o_iface_gc.steps	check	cli-text	store-cache
@@ -72,6 +73,7 @@
 48_run_cmd.steps	build,run	artifact-exec;build-link;cli-text
 49_repl_debug.steps	repl	repl-session;cli-text	repl
 50_diag.steps	check,explain	cli-render;cli-text
+50b_check_scopes.steps	check	cli-text	50_diag.steps
 51_mtime_window.steps	check	cli-text	store-cache
 52_cache_framing.steps	build,check	build-link;cli-text	store-cache
 54_repl_core.steps	repl	repl-session;cli-text	repl
