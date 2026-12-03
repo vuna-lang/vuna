@@ -54,8 +54,8 @@ tyDecls =
     IrUnboxedDecl "BoxInt" 0 IrTyInt,
     IrUnboxedDecl "BoxFloat" 0 IrTyFloat,
     IrUnboxedDecl "BoxBox" 1 (IrTyData "BoxInt" []),
-    IrVariantDecl "Option" 1 [Pair "Some" [IrTyVar 0], Pair "None" []],
-    IrRecordDecl "Point" 0 [Pair 0 "x", Pair 1 "y"] [IrTyInt, IrTyInt]
+    IrVariantDecl "Option" 1 [("Some", [IrTyVar 0]), ("None", [])],
+    IrRecordDecl "Point" 0 [(0, "x"), (1, "y")] [IrTyInt, IrTyInt]
   ]
 
 tyChecks : List String
@@ -105,7 +105,7 @@ valueChecks : List String
 -- 控制构造不产出值。
 valueChecks =
   let
-    env = [Pair 7 KInt, Pair 8 KRef]
+    env = [(7, KInt), (8, KRef)]
     b7 = mkIrBinder 7 "n"
     b8 = mkIrBinder 8 "s"
     defs =
@@ -140,7 +140,7 @@ valueChecks =
     checkKind
       "value app"
       KBool
-      (irKindOfValue [] [] [] (IrApp (Just (Pair (IrTyInt) (IrTyBool))) (IrInt 1) (IrInt 2))),
+      (irKindOfValue [] [] [] (IrApp (Just (IrTyInt, IrTyBool)) (IrInt 1) (IrInt 2))),
     checkKindMissing
       "no value for let"
       (irKindOfValue [] [] [] (IrLet [mkIrBinder 1 "x"] (IrInt 0) (IrInt 1)))
@@ -172,11 +172,11 @@ binderChecks =
     checkKind
       "alt field kind"
       KStr
-      (irAltBinderKindFallback optDecls caseTy (Just (Pair "Option" "Some")) 0),
+      (irAltBinderKindFallback optDecls caseTy (Just ("Option", "Some")) 0),
     checkKind
       "alt field oob"
       KRef
-      (irAltBinderKindFallback optDecls caseTy (Just (Pair "Option" "Some")) 5),
+      (irAltBinderKindFallback optDecls caseTy (Just ("Option", "Some")) 5),
     checkKind "alt catch-all" KRef (irAltBinderKindFallback optDecls caseTy Nothing 0)
   ]
 

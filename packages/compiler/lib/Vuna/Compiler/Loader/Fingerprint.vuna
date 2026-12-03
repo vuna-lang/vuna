@@ -25,7 +25,6 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Vuna.Compiler.Loader.Addr

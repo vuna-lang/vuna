@@ -17,7 +17,6 @@ module Vuna.Target.Ocaml.Runtime where
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Vuna.Ir.Sym
 
 -- | 契约符号在 OCaml 端的运行时表达式（`IrRt` 作为值原样输出）。

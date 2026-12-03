@@ -5,7 +5,6 @@ import Base.Data.Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 
 drainAll : Int -> Queue Int -> List Int
 drainAll fuel q =
@@ -14,13 +13,13 @@ drainAll fuel q =
   else
     case Queue.pop q of
       Nothing => []
-      Just (Pair x rest) => x :: drainAll (fuel - 1) rest
+      Just (x, rest) => x :: drainAll (fuel - 1) rest
 
 popValue : Queue Int -> String
 popValue q =
   case Queue.pop q of
     Nothing => "-"
-    Just (Pair x _) => show x
+    Just (x, _) => show x
 
 main : String
 main =

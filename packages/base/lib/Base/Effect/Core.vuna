@@ -22,7 +22,9 @@ import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Data.String
 import Base.Class.Eq
 import Base.Class.Num

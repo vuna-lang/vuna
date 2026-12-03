@@ -19,38 +19,32 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "root-relative" (excluded "packages/test/test/Smoke.vuna" rootEx),
-    Pair "leading-dot" (excluded "./packages/test/test/Smoke.vuna" rootEx),
-    Pair "duplicate-slash" (excluded "packages/test//test/Smoke.vuna" rootEx),
-    Pair "dot-segment" (excluded "packages/./test/test/Smoke.vuna" rootEx),
-    Pair "dotdot-segment" (excluded "packages/x/../test/test/Smoke.vuna" rootEx),
-    Pair "nested-file" (excluded "packages/test/test/deep/x.vuna" rootEx),
-    Pair "lib-not-excluded" (not (excluded "packages/test/lib/x.vuna" rootEx)),
-    Pair "sibling-not-excluded" (not (excluded "packages/testish/lib/x.vuna" rootEx)),
-    Pair "nested-manifest" (excluded "packages/test/test/x.vuna" [("packages/test", "test/**")]),
-    Pair
-      "nested-manifest-deep"
-      (excluded "packages/test/test/a/b.vuna" [("packages/test", "test/**")]),
-    Pair
-      "nested-manifest-outside"
-      (not (excluded "packages/test/lib/x.vuna" [("packages/test", "test/**")])),
-    Pair
-      "absolute-root"
-      (excluded "/repo/packages/test/test/x.vuna" [("/repo", "packages/*/test/**")]),
-    Pair
-      "absolute-outside-root"
-      (not (excluded "/other/packages/test/test/x.vuna" [("/repo", "packages/*/test/**")])),
-    Pair
-      "absolute-pattern"
-      (excluded "/repo/packages/test/test/x.vuna" [(".", "/repo/packages/*/test/**")]),
-    Pair "dot-pattern" (excluded "packages/test/test/x.vuna" [(".", "./packages/*/test/**")]),
-    Pair
-      "trailing-slash-pattern"
-      (excluded "packages/test/test/x.vuna" [(".", "packages/*/test/**/")]),
-    Pair "no-excludes" (not (excluded "packages/test/test/x.vuna" []))
+    ("root-relative", excluded "packages/test/test/Smoke.vuna" rootEx),
+    ("leading-dot", excluded "./packages/test/test/Smoke.vuna" rootEx),
+    ("duplicate-slash", excluded "packages/test//test/Smoke.vuna" rootEx),
+    ("dot-segment", excluded "packages/./test/test/Smoke.vuna" rootEx),
+    ("dotdot-segment", excluded "packages/x/../test/test/Smoke.vuna" rootEx),
+    ("nested-file", excluded "packages/test/test/deep/x.vuna" rootEx),
+    ("lib-not-excluded", not (excluded "packages/test/lib/x.vuna" rootEx)),
+    ("sibling-not-excluded", not (excluded "packages/testish/lib/x.vuna" rootEx)),
+    ("nested-manifest", excluded "packages/test/test/x.vuna" [("packages/test", "test/**")]),
+    ("nested-manifest-deep",
+      (excluded "packages/test/test/a/b.vuna" [("packages/test", "test/**")])),
+    ("nested-manifest-outside",
+      (not (excluded "packages/test/lib/x.vuna" [("packages/test", "test/**")]))),
+    ("absolute-root",
+      (excluded "/repo/packages/test/test/x.vuna" [("/repo", "packages/*/test/**")])),
+    ("absolute-outside-root",
+      (not (excluded "/other/packages/test/test/x.vuna" [("/repo", "packages/*/test/**")]))),
+    ("absolute-pattern",
+      (excluded "/repo/packages/test/test/x.vuna" [(".", "/repo/packages/*/test/**")])),
+    ("dot-pattern", excluded "packages/test/test/x.vuna" [(".", "./packages/*/test/**")]),
+    ("trailing-slash-pattern",
+      (excluded "packages/test/test/x.vuna" [(".", "packages/*/test/**/")])),
+    ("no-excludes", not (excluded "packages/test/test/x.vuna" []))
   ]
 
 rootEx : List (String, String)

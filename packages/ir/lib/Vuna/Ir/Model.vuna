@@ -431,8 +431,8 @@ export record IrShared(..) where
 
 export irSharedCtorShapeOf : String -> List (String, String, List Bool) -> Maybe (String, List Bool)
 irSharedCtorShapeOf ctor [] = Nothing
-irSharedCtorShapeOf ctor (p :: rest) =
-  if firstOf p == ctor then Just (secondOf p) else irSharedCtorShapeOf ctor rest
+irSharedCtorShapeOf ctor ((name, shape, flags) :: rest) =
+  if name == ctor then Just (shape, flags) else irSharedCtorShapeOf ctor rest
 
 export irSharedRecordFieldsOf : String -> List (String, List (Int, String)) -> List (Int, String)
 irSharedRecordFieldsOf family [] = []

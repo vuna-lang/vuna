@@ -17,8 +17,8 @@ length : List a -> Nat
 length xs = 0
 
 -- | Pair constructor helper.
-pair : Int -> String -> Pair Int String
-pair a b = Pair a b
+pair : Int -> String -> (Int, String)
+pair a b = (a, b)
 
 -- | Equality test helper.
 showLike : Eq a => a -> a -> Bool

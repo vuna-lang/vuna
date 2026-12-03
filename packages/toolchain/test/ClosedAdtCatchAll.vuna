@@ -22,7 +22,7 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 -- 同文件声明了闭合 data 族，但 case 的显式分支匹配的是别的类型（这里一个构造子
 -- 也没有）：兜底不是「漏写族构造子」，不能拿族名硬套。
 -- 显式分支只写了族里部分构造子时仍要报（遍历形态要求 ≥2 个显式分支）。
@@ -31,24 +31,26 @@ results : List (Pair String Bool)
 -- 同一个名字的族在两个模块里各有一份：名字无法区分，漏报而不是误报。
 results =
   [
-    Pair
-      "in-recommended"
-      (if lintRecommended ClosedAdtCatchAll then lintDefaultSeverity ClosedAdtCatchAll == LintWarn else False),
-    Pair "partial-case-reported" (memName "LN_ClosedAdtCatchAll" (codesOf partialCase)),
-    Pair "partial-case-missing" (contains "Blue" (messagesOf partialCase)),
-    Pair "full-case-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf fullCase))),
-    Pair "non-ctor-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf intCase))),
-    Pair "unrelated-catch-all-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf unrelatedCase))),
-    Pair "pair-match-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf pairMatchCase))),
-    Pair "partial-two-reported" (memName "LN_ClosedAdtCatchAll" (codesOf partialTwoCase)),
-    Pair "partial-two-missing-blue" (contains "Blue" (messagesOf partialTwoCase)),
-    Pair
-      "imported-family-reported"
-      (memName "LN_ClosedAdtCatchAll" (codesOfImported importedFamilyCase)),
-    Pair "imported-family-missing" (contains "Blue" (messagesOfImported importedFamilyCase)),
-    Pair
-      "ambiguous-family-silent"
-      (not (memName "LN_ClosedAdtCatchAll" (codesOfAmbiguous ambiguousFamilyCase)))
+    ("in-recommended",
+      (
+        if lintRecommended ClosedAdtCatchAll then
+          lintDefaultSeverity ClosedAdtCatchAll == LintWarn
+        else
+          False
+      )),
+    ("partial-case-reported", memName "LN_ClosedAdtCatchAll" (codesOf partialCase)),
+    ("partial-case-missing", contains "Blue" (messagesOf partialCase)),
+    ("full-case-silent", not (memName "LN_ClosedAdtCatchAll" (codesOf fullCase))),
+    ("non-ctor-silent", not (memName "LN_ClosedAdtCatchAll" (codesOf intCase))),
+    ("unrelated-catch-all-silent", not (memName "LN_ClosedAdtCatchAll" (codesOf unrelatedCase))),
+    ("pair-match-silent", not (memName "LN_ClosedAdtCatchAll" (codesOf pairMatchCase))),
+    ("partial-two-reported", memName "LN_ClosedAdtCatchAll" (codesOf partialTwoCase)),
+    ("partial-two-missing-blue", contains "Blue" (messagesOf partialTwoCase)),
+    ("imported-family-reported",
+      (memName "LN_ClosedAdtCatchAll" (codesOfImported importedFamilyCase))),
+    ("imported-family-missing", contains "Blue" (messagesOfImported importedFamilyCase)),
+    ("ambiguous-family-silent",
+      (not (memName "LN_ClosedAdtCatchAll" (codesOfAmbiguous ambiguousFamilyCase))))
   ]
 
 codesOf : String -> List String

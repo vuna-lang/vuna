@@ -4,7 +4,6 @@ import Vuna.Dev.Test.Corpus
 import Vuna.Test.Suite as Suite
 import Test.Case as TCase
 import Base.Data.List
-import Base.Data.Pair
 import Base.Data.String
 import Base.Effect.Console
 import Base.Effect.Core
@@ -34,20 +33,20 @@ goldenCase =
   Suite.mkCase "o/f/g" [] 30 "fast" "pure" TCase.InProc ["a.vuna", "a.out"] 300 (\_ => pure MkUnit)
 
 -- | 内部：断言表。
-checks : List (Pair String Bool)
+checks : List (String, Bool)
 checks =
   [
-    Pair "id" (brokenCase.caseId == "o/f/broken"),
-    Pair "tags" (brokenCase.caseTags == ["area:x"]),
-    Pair "tier" (brokenCase.caseTier == "fast"),
-    Pair "matrix" (brokenCase.caseMatrix == "pure"),
-    Pair "timeout" (brokenCase.caseTimeout == 5),
-    Pair "broken-state" (isBroken brokenCase.caseState),
-    Pair "broken-not-ready" (not (isReady brokenCase.caseState)),
-    Pair "steps-process" (isProcess stepsCase.caseLane),
-    Pair "golden-inproc" (not (isProcess goldenCase.caseLane)),
-    Pair "inputs" (brokenCase.caseInputs == []),
-    Pair "list" (renderList [brokenCase, stepsCase, goldenCase] == "o/f/broken\no/f/steps\no/f/g")
+    ("id", (brokenCase.caseId == "o/f/broken")),
+    ("tags", (brokenCase.caseTags == ["area:x"])),
+    ("tier", (brokenCase.caseTier == "fast")),
+    ("matrix", (brokenCase.caseMatrix == "pure")),
+    ("timeout", (brokenCase.caseTimeout == 5)),
+    ("broken-state", (isBroken brokenCase.caseState)),
+    ("broken-not-ready", (not (isReady brokenCase.caseState))),
+    ("steps-process", (isProcess stepsCase.caseLane)),
+    ("golden-inproc", (not (isProcess goldenCase.caseLane))),
+    ("inputs", (brokenCase.caseInputs == [])),
+    ("list", (renderList [brokenCase, stepsCase, goldenCase] == "o/f/broken\no/f/steps\no/f/g"))
   ]
 
 -- | 内部：状态是否为发现失败。

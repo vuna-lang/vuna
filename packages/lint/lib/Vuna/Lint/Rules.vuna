@@ -933,7 +933,7 @@ liftablePat _ = False
 patNeedsParen : Pat -> Bool
 patNeedsParen (PCon name args _) =
   case classify name of
-    Just RsTuplePair => False
+    Just (RsTuple _) => False
     _ => notEmptyPatList args
 patNeedsParen (PRecord _ _ _) = True
 patNeedsParen _ = False
@@ -2033,27 +2033,20 @@ consFindings src e elems =
 -- `Pair` 应用 / 模式，所以这条改写只换语法、不改名字解析结果。只认裸名 `Pair`，不做作用域
 -- 名字解析；恰好两个实参之外（部分应用 / 值传递）与模板插值洞不处理。
 -- ---------------------------------------------------------------
--- | 内部：pair 链的元素表：`e` 是 `Pair` / 元组保留名应用时右嵌套展开，否则就是单元素。
-pairTailElems : Int -> Expr -> List Expr
-pairTailElems fuel e =
-  if fuel <= 0 then
-    lintFuelExhausted "pair chain"
-  else
-    case e of
-      EApp (EVar name _) [a, b] _ =>
-        case classify name of
-          Just RsTuplePair => a :: pairTailElems (fuel - 1) b
-          _ => if name == "Pair" then a :: pairTailElems (fuel - 1) b else [e]
-      _ => [e]
+-- | 源码里显式写出的二元元组构造子（`Pair` 是历史名，`Tuple2` 是元组族名）。
+isExplicitTupleCtor : String -> Bool
+isExplicitTupleCtor name = name == "Tuple2" || name == "Pair"
 
--- | 内部：显式 `Pair` 应用的元素表（头部必须是裸 `Pair`）；元组语法本身不报。
+-- | 内部：显式二元元组应用的元素表（头部必须是裸 `Tuple2` / 历史名 `Pair`）；
+--   元组语法本身不报。嵌套的显式应用各自单独报告，**不展平**：`(a, (b, c))` 与
+--   扁平的 `(a, b, c)` 是不同类型，改写不能改变类型。
 pairSugarElems : Int -> Expr -> Maybe (List Expr)
 pairSugarElems fuel e =
   if fuel <= 0 then
-    lintFuelExhausted "pair chain"
+    lintFuelExhausted "pair sugar"
   else
     case e of
-      EApp (EVar name _) [a, b] _ => if name == "Pair" then Just (a :: pairTailElems (fuel - 1) b) else Nothing
+      EApp (EVar name _) [a, b] _ => if isExplicitTupleCtor name then Just [a, b] else Nothing
       _ => Nothing
 
 -- | 内部：pair 元素的单行原文。起点取 `startExpr` 的真实起点（中缀 span 从运算符开始），
@@ -2117,27 +2110,14 @@ pairFindings src e elems =
       edit
   ]
 
--- | 内部：pair 模式的元素表：`p` 是 `Pair` / 元组保留名模式时右嵌套展开，否则就是单元素。
-pairPatTailElems : Int -> Pat -> List Pat
-pairPatTailElems fuel p =
-  if fuel <= 0 then
-    lintFuelExhausted "pair pattern chain"
-  else
-    case p of
-      PCon name [a, b] _ =>
-        case classify name of
-          Just RsTuplePair => a :: pairPatTailElems (fuel - 1) b
-          _ => if name == "Pair" then a :: pairPatTailElems (fuel - 1) b else [p]
-      _ => [p]
-
 -- | 内部：显式 `Pair` 模式应用的元素表（头部必须是裸 `Pair`）；元组模式本身不报。
 pairPatSugarElems : Int -> Pat -> Maybe (List Pat)
 pairPatSugarElems fuel p =
   if fuel <= 0 then
-    lintFuelExhausted "pair pattern chain"
+    lintFuelExhausted "pair pattern sugar"
   else
     case p of
-      PCon name [a, b] _ => if name == "Pair" then Just (a :: pairPatTailElems (fuel - 1) b) else Nothing
+      PCon name [a, b] _ => if isExplicitTupleCtor name then Just [a, b] else Nothing
       _ => Nothing
 
 -- | 内部：模式的单行原文；按字节偏移切片（span 末尾对空字符串 / 列表模式可能短一位时按

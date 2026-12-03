@@ -24,10 +24,11 @@ Base/Data/Int.ml
 Base/Data/List.ml
 Base/Data/Maybe.ml
 Base/Data/Nat.ml
-Base/Data/Pair.ml
 Base/Data/Result.ml
 Base/Data/Sort.ml
 Base/Data/String.ml
+Base/Data/Tuple.ml
+Base/Data/Tuple/Ops.ml
 Base/Data/Unit.ml
 Base/Data/Vec.ml
 Base/Effect/Args.ml
@@ -65,6 +66,7 @@ Vuna/Compiler/Base/Obs.ml
 Vuna/Compiler/Base/RuntimeSym.ml
 Vuna/Compiler/Base/Source.ml
 Vuna/Compiler/Base/Store.ml
+Vuna/Compiler/Base/Tuple.ml
 Vuna/Compiler/Base/Version.ml
 Vuna/Compiler/Base/Walk.ml
 Vuna/Compiler/Core/Canonical.ml

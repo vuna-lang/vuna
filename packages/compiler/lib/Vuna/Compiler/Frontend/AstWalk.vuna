@@ -16,7 +16,6 @@ module Vuna.Compiler.Frontend.AstWalk where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 

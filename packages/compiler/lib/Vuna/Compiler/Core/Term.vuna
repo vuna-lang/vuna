@@ -311,8 +311,7 @@ termSizeAltTerms (alt :: rest) = caseAltBody alt :: termSizeAltTerms rest
 
 termSizeSlotTerms : Maybe (LamMark, Maybe Term, Maybe Term) -> List Term
 termSizeSlotTerms Nothing = []
-termSizeSlotTerms (Just p) =
-  append (termSizeMaybeTerms (firstOf (secondOf p))) (termSizeMaybeTerms (secondOf (secondOf p)))
+termSizeSlotTerms (Just (_, a, b)) = append (termSizeMaybeTerms a) (termSizeMaybeTerms b)
 
 termSizeMaybeTerms : Maybe Term -> List Term
 termSizeMaybeTerms Nothing = []
@@ -571,9 +570,8 @@ termAnyScopedKids pred depth (TFloat _) = False
 
 termAnyScopedSlot : (Int -> Term -> Bool) -> Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Bool
 termAnyScopedSlot pred depth Nothing = False
-termAnyScopedSlot pred depth (Just p) =
-  termAnyScopedMaybe pred depth (firstOf (secondOf p))
-    || termAnyScopedMaybe pred (depth + 1) (secondOf (secondOf p))
+termAnyScopedSlot pred depth (Just (_, a, b)) =
+  termAnyScopedMaybe pred depth a || termAnyScopedMaybe pred (depth + 1) b
 
 termAnyScopedMaybe : (Int -> Term -> Bool) -> Int -> Maybe Term -> Bool
 termAnyScopedMaybe pred depth Nothing = False
@@ -614,11 +612,11 @@ export data LamMark(..) : Type where
 
 export lamMarkOf : Maybe (LamMark, Maybe Term, Maybe Term) -> LamMark
 lamMarkOf Nothing = LamPlain
-lamMarkOf (Just p) = firstOf p
+lamMarkOf (Just (m, _, _)) = m
 
 export lamSlotTys : Maybe (LamMark, Maybe Term, Maybe Term) -> Maybe (Maybe Term, Maybe Term)
 lamSlotTys Nothing = Nothing
-lamSlotTys (Just p) = Just (secondOf p)
+lamSlotTys (Just (_, a, b)) = Just (a, b)
 
 export lamBinderTyOf : Maybe (LamMark, Maybe Term, Maybe Term) -> Maybe Term
 lamBinderTyOf slot =
@@ -643,7 +641,7 @@ markLamLinear slot =
       case lamSlotTys slot of
         Nothing => (Nothing, Nothing)
         Just p => p
-  in Just (LamLinearClosure, tys)
+  in Just (LamLinearClosure, firstOf tys, secondOf tys)
 
 export lamTyWithBinder : Maybe Term -> Maybe (LamMark, Maybe Term, Maybe Term)
 lamTyWithBinder binderTy = lamTyOf binderTy Nothing
@@ -788,11 +786,9 @@ substMetasArgs fuel resolve depth ((a, rig) :: rest) =
 
 substMetasSlot : Int -> (Int -> Int -> Maybe Term) -> Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Maybe (LamMark, Maybe Term, Maybe Term)
 substMetasSlot fuel resolve depth Nothing = Nothing
-substMetasSlot fuel resolve depth (Just p) =
-  let
-    tys = secondOf p
-  in Just
-    (firstOf p, mapTermMaybe (substMetasFuel fuel resolve depth) (firstOf tys), mapTermMaybe (substMetasFuel fuel resolve (depth + 1)) (secondOf tys))
+substMetasSlot fuel resolve depth (Just (m, a, b)) =
+  Just
+    (m, mapTermMaybe (substMetasFuel fuel resolve depth) a, mapTermMaybe (substMetasFuel fuel resolve (depth + 1)) b)
 
 substMetasAlt : Int -> (Int -> Int -> Maybe Term) -> Int -> CaseAlt -> CaseAlt
 substMetasAlt fuel resolve depth (CaseAlt n bs b) =

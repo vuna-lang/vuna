@@ -436,10 +436,10 @@ checkTermScopesMaybe depth (Just t) = checkTermScopes depth t
 
 checkTermScopesSlot : Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Check Int
 checkTermScopesSlot depth Nothing = OkC 0
-checkTermScopesSlot depth (Just p) =
+checkTermScopesSlot depth (Just (_, a, b)) =
   Vuna.Compiler.Base.Common.bind
-    (checkTermScopesMaybe depth (firstOf (secondOf p)))
-    (\_ => checkTermScopesMaybe (depth + 1) (secondOf (secondOf p)))
+    (checkTermScopesMaybe depth a)
+    (\_ => checkTermScopesMaybe (depth + 1) b)
 
 checkTermScopesArgs : Int -> List (Term, Rig) -> Check Int
 checkTermScopesArgs depth [] = OkC 0

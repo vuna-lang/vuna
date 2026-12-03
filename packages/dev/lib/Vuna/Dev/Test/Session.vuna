@@ -146,13 +146,13 @@ applyCheckResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Sessio
 applyCheckResult sess s baseDir ifaces result =
   case result of
     ErrC e => pure (Just (CheckSample (Just e) []))
-    OkC p =>
-      if not (firstOf p) then
+    OkC (applied, diags, _checked, aux) =>
+      if not applied then
         pure Nothing
       else
         do
-          MutRef.write sess (Session (sesRootOf s) baseDir ifaces (secondOf (secondOf (secondOf p))) (sesEvalAuxOf s))
-          pure (Just (CheckSample Nothing (firstOf (secondOf p))))
+          MutRef.write sess (Session (sesRootOf s) baseDir ifaces aux (sesEvalAuxOf s))
+          pure (Just (CheckSample Nothing diags))
 
 -- | interp 样本：会话不可用返回 `Nothing`（调用方改走全量 `dtEvalFile`）。
 export sessionEvalSample : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe EvalSample)
@@ -179,13 +179,13 @@ applyEvalResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session
 applyEvalResult sess s baseDir ifaces result =
   case result of
     ErrC e => pure (Just (EvalSample (Just e) ""))
-    OkC p =>
-      if not (firstOf p) then
+    OkC (applied, out, aux) =>
+      if not applied then
         pure Nothing
       else
         do
-          MutRef.write sess (Session (sesRootOf s) baseDir ifaces (sesAuxOf s) (secondOf (secondOf p)))
-          pure (Just (EvalSample Nothing (firstOf (secondOf p))))
+          MutRef.write sess (Session (sesRootOf s) baseDir ifaces (sesAuxOf s) aux)
+          pure (Just (EvalSample Nothing out))
 
 -- | 内部：列表长度。
 listLength : List a -> Int

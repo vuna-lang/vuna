@@ -19,7 +19,7 @@ import Vuna.Compiler.Base.Bytes as B
 import Vuna.Compiler.Base.Source
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
+import Base.Data.Tuple.Ops
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.String as String
@@ -850,18 +850,34 @@ decListFam2 fuel c fam nil =
 
 -- | 内部：`(名字, 小整数)` 表（去装箱 / 定义位置）。
 decNamedInt : Int -> B.Cur -> Maybe (List (String, String, Int), B.Cur)
-decNamedInt fuel c = B.decList (B.decPair B.decStr (B.decPair B.decStr B.decInt)) fuel c
+decNamedInt fuel c =
+  B.decList
+    (\f, c2 => B.thenPair (B.decPair B.decStr (B.decPair B.decStr B.decInt) f c2) (\p, c3 => Just ((firstOf p, firstOf (secondOf p), secondOf (secondOf p)), c3)))
+    fuel
+    c
 
 -- | 内部：构造子形状表 `(构造子名, (族名, keep flags))`。
 decCtorShapes : Int -> B.Cur -> Maybe (List (String, String, List Bool), B.Cur)
-decCtorShapes fuel c = B.decList (B.decPair B.decStr (B.decPair B.decStr decBools)) fuel c
+decCtorShapes fuel c =
+  B.decList
+    (\f, c2 => B.thenPair (B.decPair B.decStr (B.decPair B.decStr decBools) f c2) (\p, c3 => Just ((firstOf p, firstOf (secondOf p), secondOf (secondOf p)), c3)))
+    fuel
+    c
+
+-- | 三元组的编码：按字段序展开（与嵌套 pair 的字节完全相同）。
+encNamedInt : (String, String, Int) -> List String -> List String
+encNamedInt (a, b, n) acc = B.encPair B.encStr (B.encPair B.encStr B.encInt) (a, (b, n)) acc
+
+encCtorShape : (String, String, List Bool) -> List String -> List String
+encCtorShape (a, b, flags) acc =
+  B.encPair B.encStr (B.encPair B.encStr encBools) (a, (b, flags)) acc
 
 encShared : IrShared -> List String -> List String
 encShared s acc =
   B.encList
     (B.encPair B.encStr (B.encList (B.encPair B.encInt B.encStr)))
     s.irSharedRecordFields
-    (B.encMaybe encListFam s.irSharedListFam (B.encBool s.irSharedUsesFloat (B.encBool s.irSharedUsesTrace (B.encBool s.irSharedUsesObs (B.encList (B.encPair B.encStr (B.encPair B.encStr B.encInt)) s.irSharedDefLocs (B.encList (B.encPair B.encStr (B.encPair B.encStr encBools)) s.irSharedCtorShapes (B.encBool s.irSharedUsesHost (B.encBool s.irSharedUsesSched (B.encBool s.irSharedUsesEff acc)))))))))
+    (B.encMaybe encListFam s.irSharedListFam (B.encBool s.irSharedUsesFloat (B.encBool s.irSharedUsesTrace (B.encBool s.irSharedUsesObs (B.encList encNamedInt s.irSharedDefLocs (B.encList encCtorShape s.irSharedCtorShapes (B.encBool s.irSharedUsesHost (B.encBool s.irSharedUsesSched (B.encBool s.irSharedUsesEff acc)))))))))
 
 decShared : Int -> B.Cur -> Maybe (IrShared, B.Cur)
 decShared fuel c =

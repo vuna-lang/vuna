@@ -29,7 +29,6 @@ import Base.Container.HashMap as HashMap
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Live
 import Vuna.Target.Native.Model
@@ -314,11 +313,8 @@ raxChainFuel fuel (i :: rest) =
     case i of
       IMov (OpReg Rax) (OpReg src) =>
         case takeRaxChain 16 [] rest of
-          Just p =>
+          Just (d, middle, rest1) =>
             let
-              d = firstOf p
-              middle = firstOf (secondOf p)
-              rest1 = secondOf (secondOf p)
               init = if sameReg src d then [] else [IMov (OpReg d) (OpReg src)]
             in if regFreeAhead Rax rest1 then append init (append (map (retargetRax d) middle) (raxChainFuel (fuel - 1) rest1)) else i :: raxChainFuel (fuel - 1) rest
           Nothing => i :: raxChainFuel (fuel - 1) rest
@@ -492,7 +488,7 @@ findSlotLoad off (i :: rest) =
       _ => Nothing
   else
     case findSlotLoad off rest of
-      Just p => Just (i :: firstOf p, firstOf (secondOf p), secondOf (secondOf p))
+      Just (pre, d, rest1) => Just (i :: pre, d, rest1)
       Nothing => Nothing
 findSlotLoad _ [] = Nothing
 
@@ -555,11 +551,11 @@ foldSlotOnce idx live whole (i :: rest) =
     IMov (OpMem Rbp off) (OpReg src) =>
       if off < 0 && isPromotedReg src && slotAccessCount off whole == 2 then
         case findSlotLoad off rest of
-          Just p =>
-            if straightBetween (firstOf p) then
+          Just (pre, dst, _rest1) =>
+            if straightBetween pre then
               let
-                loadIdx = idx + 1 + length (firstOf p)
-              in case pickSpillTmp src (firstOf (secondOf p)) (firstOf p) live idx loadIdx of
+                loadIdx = idx + 1 + length pre
+              in case pickSpillTmp src dst pre live idx loadIdx of
                 Just t => Just (IMov (OpReg t) (OpReg src) :: replaceSlotLoad off t rest, SpillSpan t idx loadIdx)
                 Nothing => foldSlotLift i (foldSlotOnce (idx + 1) live whole rest)
             else
@@ -1210,11 +1206,8 @@ lookupArms k ((k2, arms) :: rest) = if k == k2 then Just arms else lookupArms k 
 threadBlock : List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> List String -> List String -> List Reg -> List Instr -> List (List Instr) -> List Instr
 threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
   case splitTerm block of
-    Just p =>
-      let
-        pre = firstOf p
-        term = firstOf (secondOf p)
-      in case term of
+    Just (pre, term, _rest2) =>
+      case term of
         IJmp g =>
           case lookupGuard g guards of
             Just guard =>
@@ -1485,20 +1478,17 @@ rotateGuardBlocksGo guards i (b :: rest) =
 rotateGuardBlock : List ThrGuard -> Int -> List Instr -> List (List Instr) -> List Instr
 rotateGuardBlock guards i b rest =
   case splitTerm b of
-    Just p =>
-      case firstOf (secondOf p) of
+    Just (pre, term, _rest2) =>
+      case term of
         IJmp g =>
           case lookupGuard g guards of
             Just g0 =>
-              case rotatedBlock g0 guards i (firstOf p) rest of
+              case rotatedBlock g0 guards i pre rest of
                 Just out => out
                 Nothing =>
-                  case resolveGuardEdge guards 8 (firstOf p) g0 of
+                  case resolveGuardEdge guards 8 pre g0 of
                     Just p2 =>
-                      if secondOf p2 then
-                        trimFallthrough rest (append (firstOf p) (firstOf p2))
-                      else
-                        b
+                      if secondOf p2 then trimFallthrough rest (append pre (firstOf p2)) else b
                     Nothing => b
             Nothing => b
         _ => b
@@ -1622,9 +1612,9 @@ rotateSelfBlocks (b :: rest) =
       case selfBodySub b of
         Just p =>
           case selfGuard g of
-            Just q =>
-              if sameReg (firstOf p) (firstOf q) && secondOf p >= 1 && firstOf (secondOf q) == "jg" then
-                append b (append [IJcc "jg" (secondOf (secondOf q))] (rotateSelfBlocks (g :: more)))
+            Just (r, cc, target) =>
+              if sameReg (firstOf p) r && secondOf p >= 1 && cc == "jg" then
+                append b (append [IJcc "jg" target] (rotateSelfBlocks (g :: more)))
               else
                 append b (rotateSelfBlocks (g :: more))
             Nothing => append b (rotateSelfBlocks (g :: more))

@@ -21,7 +21,9 @@ import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Class.Num
 import Base.Class.Ord
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Class.Show
 
 -- | 内部：HAMT 节点（构造器不导出）。

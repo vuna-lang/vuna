@@ -5,6 +5,7 @@
 -- 与用户名字撞车」的唯一依据，改词法时先看这里。
 import Base
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Tuple
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Reserved
 import Base.Effect.Console
@@ -20,29 +21,41 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "synth-prefix" (synthNamePrefix == "#"),
-    Pair "synth-ctors-are-synth" (allTrue (map isSynthName synthSamples)),
-    Pair "user-name-not-synth" (not (isSynthName "section")),
-    Pair "synth-not-internal" (not (isInternalSyntaxName sectionBinderName)),
-    Pair "internal-not-synth" (not (isSynthName (reservedText (RsMacro "dbg")))),
-    Pair "reserved-roundtrip" (allTrue (map reservedRoundtrip allReserved)),
-    Pair
-      "reserved-not-intrinsic"
-      (not (isSurfaceName "@vuna@prim_eff_print" || isSurfaceName "@vuna@Cell" || isSurfaceName "@vuna@obs@level" || isSurfaceName "@vuna@do@pat")),
-    Pair
-      "parser-surface-narrow"
-      (isParserSurface RsListNil && isParserSurface RsPerform && isParserSurface RsHandle && isParserSurface RsRowAt && isParserSurface RsAppAt && not (isParserSurface (RsOverCtor "X" ["A.B.C"])) && not (isParserSurface (RsOverValue "f" ["A.B.g"])) && not (isParserSurface (RsMacro "dbg")) && not (isParserSurface (RsDoBind "Base.Class.Monad.bind")) && not (isParserSurface (RsFieldSel "A.B" "f"))),
-    Pair "hash-not-ident-start" (not (isIdentStart 35)),
-    Pair "hash-not-ident-char" (not (isIdentChar 35)),
-    Pair "at-not-ident-start" (not (isIdentStart 64)),
-    Pair "at-not-ident-char" (not (isIdentChar 64)),
-    Pair "lex-hash-name-rejected" (lexRejected "#section"),
-    Pair "lex-user-name-accepted" (lexAccepted "section"),
-    Pair "lex-internal-name-one-token" (lexAccepted "@vuna@consolePrint"),
-    Pair "lex-at-op-accepted" (lexAccepted "x@y")
+    ("synth-prefix", synthNamePrefix == "#"),
+    ("synth-ctors-are-synth", allTrue (map isSynthName synthSamples)),
+    ("user-name-not-synth", not (isSynthName "section")),
+    ("synth-not-internal", not (isInternalSyntaxName sectionBinderName)),
+    ("internal-not-synth", not (isSynthName (reservedText (RsMacro "dbg")))),
+    ("reserved-roundtrip", allTrue (map reservedRoundtrip allReserved)),
+    ("reserved-not-intrinsic",
+      (
+        not
+          (isSurfaceName "@vuna@prim_eff_print" || isSurfaceName "@vuna@Cell" || isSurfaceName "@vuna@obs@level" || isSurfaceName "@vuna@do@pat")
+      )),
+    ("parser-surface-narrow",
+      (
+        isParserSurface RsListNil
+          && isParserSurface RsPerform
+          && isParserSurface RsHandle
+          && isParserSurface RsRowAt
+          && isParserSurface RsAppAt
+          && not (isParserSurface (RsOverCtor "X" ["A.B.C"]))
+          && not (isParserSurface (RsOverValue "f" ["A.B.g"]))
+          && not (isParserSurface (RsMacro "dbg"))
+          && not (isParserSurface (RsDoBind "Base.Class.Monad.bind"))
+          && not (isParserSurface (RsFieldSel "A.B" "f"))
+      )),
+    ("hash-not-ident-start", not (isIdentStart 35)),
+    ("hash-not-ident-char", not (isIdentChar 35)),
+    ("at-not-ident-start", not (isIdentStart 64)),
+    ("at-not-ident-char", not (isIdentChar 64)),
+    ("lex-hash-name-rejected", lexRejected "#section"),
+    ("lex-user-name-accepted", lexAccepted "section"),
+    ("lex-internal-name-one-token", lexAccepted "@vuna@consolePrint"),
+    ("lex-at-op-accepted", lexAccepted "x@y")
   ]
 
 synthSamples : List String
@@ -62,7 +75,8 @@ allReserved =
   [
     RsListNil,
     RsListCons,
-    RsTuplePair,
+    RsTuple Arity2,
+    RsTuple Arity3,
     RsTupleUnit,
     RsAscribe,
     RsPerform,

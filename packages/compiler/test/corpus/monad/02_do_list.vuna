@@ -5,9 +5,6 @@ class Monad m where
   (>>=) : m a -> (a -> m b) -> m b
   pure : a -> m a
 
-data Pair a b : Type where
-  Pair : a -> b -> Pair a b
-
 data LList a : Type where
   LNil : LList a
   (::) : a -> LList a -> LList a
@@ -24,17 +21,17 @@ instance Monad LList where
   (>>=) xs f = concatMap f xs
   pure x = x :: LNil
 
-pairs : LList (Pair Int Int)
+pairs : LList (Int, Int)
 pairs =
   do
     x <- 1 :: 2 :: LNil
     y <- 10 :: 20 :: LNil
-    pure (Pair x y)
+    pure (x, y)
 
-showPair : Pair Int Int -> String
-showPair (Pair a b) = strFromInt a ++ ":" ++ strFromInt b
+showPair : (Int, Int) -> String
+showPair (a, b) = strFromInt a ++ ":" ++ strFromInt b
 
-showPairs : LList (Pair Int Int) -> String
+showPairs : LList (Int, Int) -> String
 showPairs LNil = "[]"
 showPairs (p :: ps) = showPair p ++ " " ++ showPairs ps
 

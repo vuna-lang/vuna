@@ -1,4 +1,4 @@
--- 元组 / unit：类型、值、模式与右嵌套（`(a, b, c)` ≡ `Pair a (Pair b c)`）。
+-- 元组 / unit：类型、值、模式；n 元元组是扁平产品。
 pair : (Int, String)
 pair = (1, "a")
 
@@ -6,7 +6,7 @@ triple : (Int, Int, Int)
 triple = (1, 2, 3)
 
 firstOf3 : (Int, Int, Int) -> Int
-firstOf3 (a, _) = a
+firstOf3 (a, _, _) = a
 
 unitValue : ()
 unitValue = ()

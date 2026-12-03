@@ -12,14 +12,14 @@ off = 1000
 probeBody : Term
 probeBody = TCon "x" probeArgs
 
-probeArgs : List (Pair Term Rig)
+probeArgs : List (Term, Rig)
 probeArgs =
   [
-    Pair (TMk "m" [Pair (TMeta 0) Rig0, Pair (TRecord "r" [Pair (TMeta 1) Rig0]) Rig1]) Rig1,
-    Pair (TProj (TMeta 2) "c" [] 0 1) Rig1,
-    Pair (TRecUpd (TMeta 3) "c" [Pair "f" Rig1] [0] (TMeta 4)) Rig1,
-    Pair (TCase (TMeta 5) [CaseAlt "k" [binderOfPair (Pair "b" Rig1)] (TMeta 6)]) Rig1,
-    Pair (TIf (TMeta 7) (TMeta 8) (TMeta 9)) Rig1
+    (TMk "m" [(TMeta 0, Rig0), (TRecord "r" [(TMeta 1, Rig0)], Rig1)], Rig1),
+    (TProj (TMeta 2) "c" [] 0 1, Rig1),
+    (TRecUpd (TMeta 3) "c" [("f", Rig1)] [0] (TMeta 4), Rig1),
+    (TCase (TMeta 5) [CaseAlt "k" [binderOfPair ("b", Rig1)] (TMeta 6)], Rig1),
+    (TIf (TMeta 7) (TMeta 8) (TMeta 9), Rig1)
   ]
 
 probeCp : CachedProgram

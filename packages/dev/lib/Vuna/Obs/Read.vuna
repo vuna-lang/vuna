@@ -13,7 +13,6 @@ module Vuna.Obs.Read where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Cli.Args
 import Vuna.Plugin.Command

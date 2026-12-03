@@ -15,8 +15,6 @@ import Base.Class.Show
 export module Vuna.Compiler.Base.Common
 -- 只重导出除 `Base.Data.Vec` 外的数据模块：Vec 的 `(::)` 与 List 的 `::` 同名，
 -- 重导出会让推断位的 `(::)` 变成 `TC_AmbiguousCtor`；需要 Vec 的模块显式 import。
-export module Base.Data.Pair
-export module Base.Data.Pair as Pair
 export module Base.Data.Function
 export module Base.Data.Function as Function
 export module Base.Data.Bool
@@ -184,6 +182,8 @@ export data PsDiag(..) : Nat -> Type where
   DefinitionDuplicate : String -> PsDiag 1
   -- 子句被前面的同名子句完全覆盖（语法蕴含）。
   ClauseShadowed : String -> PsDiag 1
+  -- 元组元素个数超过闭合 arity 集合的上界。
+  TupleTooManyElements : String -> PsDiag 1
 
 -- ---------------------------------------------------------------
 -- 码集：与 `PsDiag` 构造子一一对应的闭合枚举（构造子名就是码文本）。
@@ -237,6 +237,7 @@ data PsCode : Type where
   PS_ClauseNotAdjacent : PsCode
   PS_DefinitionDuplicate : PsCode
   PS_ClauseShadowed : PsCode
+  PS_TupleTooManyElements : PsCode
 deriving (Show, Enumerate)
 
 -- ---------------------------------------------------------------
@@ -294,6 +295,7 @@ psCodeOf (ExpectedToken _) = PS_ExpectedToken
 psCodeOf (ClauseNotAdjacent _) = PS_ClauseNotAdjacent
 psCodeOf (DefinitionDuplicate _) = PS_DefinitionDuplicate
 psCodeOf (ClauseShadowed _) = PS_ClauseShadowed
+psCodeOf (TupleTooManyElements _) = PS_TupleTooManyElements
 
 -- | 诊断码派生：psCode。
 export psCode : {n : Nat} -> PsDiag n -> String
@@ -357,6 +359,7 @@ psTemplate PS_ClauseNotAdjacent =
 psTemplate PS_DefinitionDuplicate =
   "definition <0> has no parameters, so only one clause is allowed"
 psTemplate PS_ClauseShadowed = "clause of <0> is shadowed by an earlier clause and can never match"
+psTemplate PS_TupleTooManyElements = "tuple has too many elements (max <0>)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
 psDesc : PsCode -> String
@@ -408,6 +411,7 @@ psDesc PS_ClauseNotAdjacent =
   "顶层同名子句必须连续（中间不能有别的声明 / 签名 / fixity）"
 psDesc PS_DefinitionDuplicate = "零参定义只能有一条子句"
 psDesc PS_ClauseShadowed = "子句被前面的子句完全覆盖"
+psDesc PS_TupleTooManyElements = "元组元素超过上限"
 
 -- ---------------------------------------------------------------
 -- 文档遍历源

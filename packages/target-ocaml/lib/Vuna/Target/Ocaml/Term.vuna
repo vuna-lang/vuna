@@ -2562,12 +2562,8 @@ sortLocRows : List String -> List String
 sortLocRows rows = sortBy (\a, b => a <= b) rows
 
 locRowOf : (String -> String) -> (String -> String) -> (String, String, Int) -> String
-locRowOf norm unitOf row =
-  let
-    name = firstOf row
-    file = firstOf (secondOf row)
-    line = secondOf (secondOf row)
-  in "${unitOf name}.${valueName name}\n${name}\n${norm file}:${strFromInt line}\n"
+locRowOf norm unitOf (name, file, line) =
+  "${unitOf name}.${valueName name}\n${name}\n${norm file}:${strFromInt line}\n"
 
 -- ---------------------------------------------------------------
 -- 生成状态

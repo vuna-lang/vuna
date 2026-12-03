@@ -26,6 +26,7 @@ import Vuna.Compiler.Elab.Usage
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.MetaSpans
 import Vuna.Compiler.Base.Intrinsics
+import Vuna.Compiler.Base.Tuple
 import Vuna.Compiler.Base.Obs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
@@ -90,7 +91,7 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
   Vuna.Compiler.Base.Common.bind (checkType globals emptyCtx ec tyExpr) (
       \p =>
         case p of
-          (tyTerm0, sortLvl, ec1) =>
+          (tyTerm0, _, ec1) =>
             Vuna.Compiler.Base.Common.bind (elabSigDictBinders globals ec1 tyTerm0 ctxExprs sigSpan) (
                 \q =>
                   case q of
@@ -379,9 +380,7 @@ elabOneDef decls globals name tyTerm sp ec =
                     bodyTerm1 = firstOf solvedDecl
                     ec1b = secondOf solvedDecl
                     lifted = liftFreeDictGoals name startCid ec1b tyTerm bodyTerm1
-                    liftedTy = firstOf lifted
-                    liftedBody = firstOf (secondOf lifted)
-                    liftedEc = secondOf (secondOf lifted)
+                    (liftedTy, liftedBody, liftedEc) = lifted
                     cleanTerm = if termHasAnyMeta liftedBody then substDictTerm liftedEc liftedBody else liftedBody
                     -- 正文检查读的是哈希索引：只插表，不逐定义重建 globals list
                     -- （replaceGlobalType 是 O(#globals)/定义 ⇒ 整程序 O(n²)；该 list 只在
@@ -687,7 +686,7 @@ renderReplCtor fuel ctors c args =
             Just n => strFromInt (n + 1)
             Nothing => renderReplGeneric (fuel - 1) ctors "Succ" kept
         _ => renderReplGeneric (fuel - 1) ctors "Succ" kept
-    else if c == replListNilName then "[]" else if c == replListConsName then renderReplList (fuel - 1) ctors kept else if c == replPairName then renderReplPair (fuel - 1) ctors kept else if c == replJustName then renderReplUnary (fuel - 1) ctors "Just" kept else if c == replNothingName then "Nothing" else renderReplGeneric (fuel - 1) ctors (replShortName c) kept
+    else if c == replListNilName then "[]" else if c == replListConsName then renderReplList (fuel - 1) ctors kept else if isReplTupleCtor c then renderReplTuple (fuel - 1) ctors kept else if c == replJustName then renderReplUnary (fuel - 1) ctors "Just" kept else if c == replNothingName then "Nothing" else renderReplGeneric (fuel - 1) ctors (replShortName c) kept
 
 renderReplList : Int -> List DtCtor -> List Term -> String
 renderReplList fuel ctors [] = "[]"
@@ -722,14 +721,20 @@ renderReplListTail fuel ctors t =
           Nothing
       _ => Nothing
 
-renderReplPair : Int -> List DtCtor -> List Term -> String
-renderReplPair fuel ctors args =
+renderReplTuple : Int -> List DtCtor -> List Term -> String
+renderReplTuple fuel ctors args =
   if fuel <= 0 then
     "<值>"
   else
     case args of
-      [a, b] => "(" ++ renderReplArg (fuel - 1) ctors a ++ ", " ++ renderReplArg (fuel - 1) ctors b ++ ")"
-      _ => renderReplGeneric (fuel - 1) ctors "Pair" args
+      [] => "()"
+      _ => "(" ++ renderReplTupleArgs (fuel - 1) ctors args ++ ")"
+
+renderReplTupleArgs : Int -> List DtCtor -> List Term -> String
+renderReplTupleArgs fuel ctors [] = ""
+renderReplTupleArgs fuel ctors [x] = renderReplArg (fuel - 1) ctors x
+renderReplTupleArgs fuel ctors (x :: rest) =
+  renderReplArg (fuel - 1) ctors x ++ ", " ++ renderReplTupleArgs (fuel - 1) ctors rest
 
 renderReplUnary : Int -> List DtCtor -> String -> List Term -> String
 renderReplUnary fuel ctors label args =
@@ -774,8 +779,8 @@ isReplAtom ctors (TMeta m) = True
 isReplAtom ctors (TCon c args) =
   c
     == replListNilName
-    || c
-    == replPairName || c == replNothingName || natToInt (length (keptCtorArgs ctors c args)) == 0
+    || isReplTupleCtor c
+    || c == replNothingName || natToInt (length (keptCtorArgs ctors c args)) == 0
 isReplAtom ctors _ = False
 
 -- 按构造子 telescope 的 rig 过滤擦除实参；找不到构造子时保留全部。
@@ -799,8 +804,12 @@ replListNilName = "Base.Data.List.List.Nil"
 replListConsName : String
 replListConsName = "Base.Data.List.List.::"
 
-replPairName : String
-replPairName = "Base.Data.Pair.Pair"
+-- | 构造子全名是否是元组族（arity 2..8）。
+isReplTupleCtor : String -> Bool
+isReplTupleCtor c =
+  case tupleArityOfFamily c of
+    Just _ => True
+    Nothing => False
 
 -- | `Base.Data.Maybe.Just` 的构造子全名（REPL 显示 `Just 1` 用）。
 replJustName : String

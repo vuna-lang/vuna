@@ -9,7 +9,6 @@
 -- 缺口语义与理由见 docs/reference/native.md。
 import Base
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Exit

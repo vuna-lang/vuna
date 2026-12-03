@@ -12,7 +12,9 @@
 -- 不受打印改动影响。
 module Vuna.Sig where
 
+import Base.Data.List as List
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Tuple
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Lexer
 
@@ -22,17 +24,14 @@ renderType (EVar name _) =
   case classify name of
     Just r => reservedTypeAtomText r
     Nothing => name
-renderType (ty@(EApp (EVar op _) [a, b] _)) =
-  if op == "->" then
-    "${renderTypeArg a} -> ${renderType b}"
-  else
-    case classify op of
-      Just RsListCons =>
-        case listTailText b of
-          Just rest => "[" ++ renderType a ++ rest
-          Nothing => renderTypePlain ty
-      Just RsTuplePair => "(" ++ renderType a ++ tupleTailText b ++ ")"
-      _ => if op == "::" then "${renderTypeArg a} :: ${renderType b}" else renderTypePlain ty
+renderType (ty@(EApp (EVar op _) args _)) =
+  case classify op of
+    Just (RsTuple a) =>
+      if List.length args == tupleArityInt a then
+        "(" ++ tupleElemsText (map renderType args) ++ ")"
+      else
+        renderTypePlain ty
+    _ => renderTypeApp ty
 renderType (EPi name implicit qty dom cod _) =
   let
     binder =
@@ -43,12 +42,32 @@ renderType (EPi name implicit qty dom cod _) =
   in "${binder} -> ${renderType cod}"
 renderType ty = renderTypePlain ty
 
+-- | 内部：`EApp` 里的非元组形态（箭头 / list / cons / 普通应用）。
+renderTypeApp : Expr -> String
+renderTypeApp (ty@(EApp (EVar op _) [a, b] _)) =
+  if op == "->" then
+    "${renderTypeArg a} -> ${renderType b}"
+  else
+    case classify op of
+      Just RsListCons =>
+        case listTailText b of
+          Just rest => "[" ++ renderType a ++ rest
+          Nothing => renderTypePlain ty
+      _ => if op == "::" then "${renderTypeArg a} :: ${renderType b}" else renderTypePlain ty
+renderTypeApp ty = renderTypePlain ty
+
+-- | 内部：元组元素的逗号拼接（`(a, b, c)`）。
+tupleElemsText : List String -> String
+tupleElemsText [] = ""
+tupleElemsText [x] = x
+tupleElemsText (x :: rest) = "${x}, ${tupleElemsText rest}"
+
 -- | 内部：类型位置原子里的保留标记文本。无通配分支：新增标记必须在这里给出决定。
 reservedTypeAtomText : Reserved -> String
 reservedTypeAtomText RsListNil = "[]"
 reservedTypeAtomText RsTupleUnit = "()"
 reservedTypeAtomText RsListCons = reservedText RsListCons
-reservedTypeAtomText RsTuplePair = reservedText RsTuplePair
+reservedTypeAtomText (RsTuple a) = reservedText (RsTuple a)
 reservedTypeAtomText RsAscribe = reservedText RsAscribe
 reservedTypeAtomText RsPerform = reservedText RsPerform
 reservedTypeAtomText RsHandle = reservedText RsHandle
@@ -62,14 +81,6 @@ reservedTypeAtomText (r@(RsMacro _)) = reservedText r
 reservedTypeAtomText (r@(RsDoBind _)) = reservedText r
 reservedTypeAtomText (r@(RsDoIgnore _)) = reservedText r
 reservedTypeAtomText (r@(RsFieldSel _ _)) = reservedText r
-
--- | 内部：元组类型（parser 保留名）右嵌套尾段：`(a, b, c)` 的 `, b, c`。
-tupleTailText : Expr -> String
-tupleTailText (ty@(EApp (EVar name _) [x, y] _)) =
-  case classify name of
-    Just RsTuplePair => ", " ++ renderType x ++ tupleTailText y
-    _ => ", " ++ renderType ty
-tupleTailText b = ", " ++ renderType b
 
 -- | 内部：列表字面量的尾段——`Nil` 结尾给 `"]"`，每个 cons 头给 `", <元素>"`。只认保留名
 -- （parser 的 `[..]` 形状）；`::` 链不走这里，保持中缀。
@@ -120,10 +131,11 @@ renderTypeArg (EVar name _) =
   case classify name of
     Just r => reservedTypeAtomText r
     Nothing => name
-renderTypeArg (ty@(EApp (EVar cons _) [_, _] _)) =
+renderTypeArg (ty@(EApp (EVar cons _) args _)) =
   case classify cons of
+    Just (RsTuple a) =>
+      if List.length args == tupleArityInt a then renderType ty else "(${renderType ty})"
     Just RsListCons => renderType ty
-    Just RsTuplePair => renderType ty
     _ => "(${renderType ty})"
 renderTypeArg ty = "(${renderType ty})"
 
@@ -133,9 +145,10 @@ renderTypeAtom (EVar name _) =
   case classify name of
     Just r => reservedTypeAtomText r
     Nothing => name
-renderTypeAtom (ty@(EApp (EVar cons _) [_, _] _)) =
+renderTypeAtom (ty@(EApp (EVar cons _) args _)) =
   case classify cons of
+    Just (RsTuple a) =>
+      if List.length args == tupleArityInt a then renderType ty else "(${renderType ty})"
     Just RsListCons => renderType ty
-    Just RsTuplePair => renderType ty
     _ => "(${renderType ty})"
 renderTypeAtom ty = "(${renderType ty})"

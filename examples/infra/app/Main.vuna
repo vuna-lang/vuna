@@ -1,7 +1,6 @@
 import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Compiler.Loader.Addr
 import Vuna.Compiler.Frontend.Canonical.Ast

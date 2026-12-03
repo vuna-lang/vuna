@@ -19,6 +19,7 @@ import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Loader.Selectors
 import Vuna.Compiler.Base.Intrinsics
+import Vuna.Compiler.Base.Tuple
 import Base.Effect.Types as EffTypes
 
 -- 解析器递归的显式 fuel（保留 1G，逐点写清楚 measure 与上界）。
@@ -816,7 +817,7 @@ resolvePatAlg _fuel modules label prefix ns imports =
         \parts =>
           \sp =>
             case classify name of
-              Just RsTuplePair => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "Pair")) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
+              Just (RsTuple a) => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports (tupleCtorName a))) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
               Just RsTupleUnit => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
               _ => if isInternalSyntaxName name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
@@ -1017,9 +1018,9 @@ normalizeSyntaxNames (EVar name sp) =
   case classify name of
     Just RsTupleUnit => Just (EVar "MkUnit" sp)
     _ => Nothing
-normalizeSyntaxNames (EApp (EVar name sp) [a, b] asp) =
+normalizeSyntaxNames (EApp (EVar name sp) args asp) =
   case classify name of
-    Just RsTuplePair => Just (EApp (EVar "Pair" sp) [a, b] asp)
+    Just (RsTuple a) => Just (EApp (EVar (tupleCtorName a) sp) args asp)
     _ => Nothing
 normalizeSyntaxNames _ = Nothing
 
@@ -1382,7 +1383,7 @@ normalizeTypeSyntaxNames (EVar name sp) =
     _ => Nothing
 normalizeTypeSyntaxNames (EApp (EVar name sp) args asp) =
   case classify name of
-    Just RsTuplePair => Just (EApp (EVar "Pair" sp) args asp)
+    Just (RsTuple a) => Just (EApp (EVar (tupleCtorName a) sp) args asp)
     _ => Nothing
 normalizeTypeSyntaxNames _ = Nothing
 

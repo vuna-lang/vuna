@@ -23,14 +23,14 @@ main =
 bad : List String
 bad = map firstOf (filter (\p => not (secondOf p)) results)
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "TProj" projOk,
-    Pair "TRecUpd-base" recUpdBaseOk,
-    Pair "TRecUpd-body" recUpdBodyOk,
-    Pair "TRecUpd-tele-depth" recUpdTeleDepthOk,
-    Pair "TRecord" recordOk
+    ("TProj", projOk),
+    ("TRecUpd-base", recUpdBaseOk),
+    ("TRecUpd-body", recUpdBodyOk),
+    ("TRecUpd-tele-depth", recUpdTeleDepthOk),
+    ("TRecord", recordOk)
   ]
 
 -- 元变量 0 解成 `TInt 7`。

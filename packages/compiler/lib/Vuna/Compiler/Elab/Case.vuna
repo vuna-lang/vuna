@@ -278,7 +278,7 @@ branchVerdict ctx ec idxs ctor =
     (
       \p =>
         case p of
-          (branchCtx, binders, leftover) =>
+          (branchCtx, _, leftover) =>
             if nonEmpty leftover then
               icInternal "case coverage: constructor telescope arity mismatch"
             else

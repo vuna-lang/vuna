@@ -5,7 +5,6 @@
 -- 时直接判方向；单次中转的帧槽换成寄存器搬运。
 import Base
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model

@@ -1,7 +1,7 @@
 -- worker 里跑默认 Net 行的闭合 runner：listen/port/close 收成 Ok，失效句柄收成 Err。
 -- 单线程执行（ocaml 的句柄表不是线程安全的）。
 import Base.Data.Bool
-import Base.Data.Pair
+import Base.Data.Tuple
 import Base.Data.Result
 import Base.Effect.Console as EffConsole
 import Base.Effect.Core
@@ -18,12 +18,12 @@ listenPort =
     _ <- netClose h
     pure p
 
-worker : Eff [] (Pair (Result Int) (Result Int))
+worker : Eff [] (Result Int, Result Int)
 worker =
   do
     good <- runNetResult listenPort
     bad <- runNetResult (netPort 99999)
-    pure (Pair good bad)
+    pure (good, bad)
 
 main : Eff [ConsoleOp, ExitOp] Int
 main =
@@ -31,7 +31,7 @@ main =
     t <- Thread.spawn worker
     res <- Thread.join t
     case res of
-      Pair good bad =>
+      (good, bad) =>
         do
           let
             okGood =

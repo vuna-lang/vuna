@@ -21,12 +21,12 @@ main =
         pure ""
 
 -- | 一条检查是否通过。
-isPassing : Pair String Bool -> Bool
-isPassing p = p.second
+isPassing : (String, Bool) -> Bool
+isPassing p = secondOf p
 
 -- | 检查名。
-nameOf : Pair String Bool -> String
-nameOf p = p.first
+nameOf : (String, Bool) -> String
+nameOf p = firstOf p
 
 routes : List R.Route
 routes =
@@ -36,39 +36,39 @@ routes =
     R.route "POST" "/users/:id" userPost
   ]
 
-home : List (Pair String String) -> Eff [FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] V.View
+home : List (String, String) -> Eff [FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] V.View
 home _ = pure (V.Text "home")
 
-userPage : List (Pair String String) -> Eff [FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] V.View
+userPage : List (String, String) -> Eff [FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] V.View
 userPage params = pure (V.Text (paramOf params))
 
 -- | 第一个参数的值（没有参数时为空串）。
-paramOf : List (Pair String String) -> String
+paramOf : List (String, String) -> String
 paramOf params =
   case params of
-    p :: _ => p.second
+    p :: _ => secondOf p
     [] => ""
 
-userPost : List (Pair String String) -> Eff [FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] V.View
+userPost : List (String, String) -> Eff [FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] V.View
 userPost _ = pure (V.Text "post")
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "split-query" (R.splitPath "/a/b?x=1" == ["a", "b"]),
-    Pair "split-trailing" (R.splitPath "/a/" == ["a"]),
-    Pair "split-root" (R.splitPath "/" == []),
-    Pair "split-double" (R.splitPath "//a//b" == ["a", "b"]),
-    Pair "decode" (R.decodeSegment "%41%42" == "AB"),
-    Pair "decode-bad" (R.decodeSegment "%ZZ" == "%ZZ"),
-    Pair "decode-space" (R.decodeSegment "a%20b" == "a b"),
-    Pair "match-param" (R.matchSegments ["users", ":id"] ["users", "42"] == Just [Pair "id" "42"]),
-    Pair "match-literal-miss" (R.matchSegments ["users"] ["posts"] == Nothing),
-    Pair "match-arity-miss" (R.matchSegments ["a"] ["a", "b"] == Nothing),
-    Pair "route-hit" (isJust (R.matchRoute routes "GET" "/users/42")),
-    Pair "route-trailing" (isJust (R.matchRoute routes "GET" "/users/42/")),
-    Pair "route-method-miss" (not (isJust (R.matchRoute routes "DELETE" "/users/42"))),
-    Pair "route-method-case" (isJust (R.matchRoute routes "get" "/")),
-    Pair "allow-list" (R.allowedMethods routes "/users/42" == ["GET", "POST"]),
-    Pair "allow-empty" (R.allowedMethods routes "/nope" == [])
+    ("split-query", R.splitPath "/a/b?x=1" == ["a", "b"]),
+    ("split-trailing", R.splitPath "/a/" == ["a"]),
+    ("split-root", R.splitPath "/" == []),
+    ("split-double", R.splitPath "//a//b" == ["a", "b"]),
+    ("decode", R.decodeSegment "%41%42" == "AB"),
+    ("decode-bad", R.decodeSegment "%ZZ" == "%ZZ"),
+    ("decode-space", R.decodeSegment "a%20b" == "a b"),
+    ("match-param", R.matchSegments ["users", ":id"] ["users", "42"] == Just [("id", "42")]),
+    ("match-literal-miss", R.matchSegments ["users"] ["posts"] == Nothing),
+    ("match-arity-miss", R.matchSegments ["a"] ["a", "b"] == Nothing),
+    ("route-hit", isJust (R.matchRoute routes "GET" "/users/42")),
+    ("route-trailing", isJust (R.matchRoute routes "GET" "/users/42/")),
+    ("route-method-miss", not (isJust (R.matchRoute routes "DELETE" "/users/42"))),
+    ("route-method-case", isJust (R.matchRoute routes "get" "/")),
+    ("allow-list", R.allowedMethods routes "/users/42" == ["GET", "POST"]),
+    ("allow-empty", R.allowedMethods routes "/nope" == [])
   ]

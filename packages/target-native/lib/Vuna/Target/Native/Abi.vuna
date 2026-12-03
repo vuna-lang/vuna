@@ -22,7 +22,6 @@ module Vuna.Target.Native.Abi where
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Pal

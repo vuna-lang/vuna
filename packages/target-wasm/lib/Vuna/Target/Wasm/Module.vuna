@@ -14,7 +14,6 @@ import Base.Container.HashMap as HashMap
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.Result as Result
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
@@ -238,7 +237,15 @@ poolLookup : String -> HashMap String (Int, Int) -> Maybe (Int, Int)
 poolLookup s tbl = HashMap.lookup s tbl
 
 poolBytes : List (String, Int, Int) -> String
-poolBytes pool = joinWith "" (map (\p => firstOf p) pool)
+poolBytes pool = joinWith "" (map poolHead pool)
+
+-- | 池条目的字符串部分。
+poolHead : (String, Int, Int) -> String
+poolHead (s, _, _) = s
+
+-- | 池条目 → `HashMap` 的 `(键, (偏移, 长度))`。
+poolEntry : (String, Int, Int) -> (String, (Int, Int))
+poolEntry (s, off, len) = (s, (off, len))
 
 -- ---------------------------------------------------------------
 -- 表达式
@@ -2262,7 +2269,7 @@ buildWith program printResult dump =
     users = concatMap irStringsOfDef defs
     offsets = poolOf (append statics users)
     famTbl = HashMap.fromList (map (\f => (famNameOf f, f)) fams)
-    poolTbl = HashMap.fromList offsets
+    poolTbl = HashMap.fromList (map poolEntry offsets)
     consts = mkConsts poolTbl
     mkSt : List IrDef -> GenState
     mkSt ds =

@@ -49,7 +49,7 @@ classFieldTysGo globals ctx ec (m :: rest) acc =
           \p =>
             case p of
               -- class 方法签名里的自由小写名（`fmap` 的 `a`/`b`）量化为隐式类型参数。
-              (tyTerm, sort, ec1) => classFieldTysGo globals ctx ec1 rest (tyTerm :: acc)
+              (tyTerm, _, ec1) => classFieldTysGo globals ctx ec1 rest (tyTerm :: acc)
         )
 
 -- 批量把定义体塞进 Ec 的 defs 表（delta 展开用）。
@@ -382,8 +382,7 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
                 Vuna.Compiler.Base.Common.bind (elabInstanceMethodsCtx globals cls bodyCtx nCtx (instSigArgs info) ecSuper methods msp) (
                     \q =>
                       let
-                        fieldTerms = firstOf q
-                        ec1 = secondOf (secondOf q)
+                        (fieldTerms, _rigArgs, ec1) = q
                         solvedCtx = solveCtxGoals bodyCtx nCtx nTele ec1 []
                         ctxSubs = firstOf solvedCtx
                         ec2 = secondOf solvedCtx

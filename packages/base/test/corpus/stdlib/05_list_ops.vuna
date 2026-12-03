@@ -1,6 +1,5 @@
 -- stdlib：Base.Data.List 常用操作。
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.Maybe as Maybe
 
 showBool : Bool -> String
@@ -60,4 +59,4 @@ main =
     ++ " mn="
     ++ showBool (memName "b" ((::) "a" ((::) "b" [])))
     ++ " lp="
-    ++ showMaybeInt (lookupPair "k" ((::) (Pair "k" 9) []))
+    ++ showMaybeInt (lookupPair "k" ((::) ("k", 9) []))

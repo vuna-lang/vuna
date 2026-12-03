@@ -6,7 +6,6 @@ import Base.Container.HashSet as HashSet
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 
 data Key : Type where
@@ -16,8 +15,8 @@ deriving (Eq, Hashable)
 intMap : HashMap Int Int
 intMap = HashMap.insert 1 10 (HashMap.insert 2 20 (HashMap.fromList []))
 
-pairMap : HashMap (Pair String Int) Int
-pairMap = HashMap.fromList [Pair (Pair "x" 1) 10, Pair (Pair "y" 2) 20]
+pairMap : HashMap (String, Int) Int
+pairMap = HashMap.fromList [(("x", 1), 10), (("y", 2), 20)]
 
 keyMap : HashMap Key Int
 keyMap = HashMap.insert (MkKey 7) 70 (HashMap.fromList [])
@@ -29,7 +28,7 @@ main : String
 main =
   strFromInt (fromMaybe 0 (HashMap.lookup 1 intMap))
     ++ "/"
-    ++ strFromInt (fromMaybe 0 (HashMap.lookup (Pair "y" 2) pairMap))
+    ++ strFromInt (fromMaybe 0 (HashMap.lookup ("y", 2) pairMap))
     ++ "/"
     ++ strFromInt (fromMaybe 0 (HashMap.lookup (MkKey 7) keyMap))
     ++ "/"

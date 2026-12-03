@@ -7,7 +7,6 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 
 scramble : Int -> Int
 scramble i =
@@ -66,8 +65,8 @@ main =
     t1 = removeHalf (n / 2) t0
     t2 =
       HashMap.insert minKey 9 (HashMap.insert 0 10 (HashMap.insert 1024 11 (HashMap.fromList [])))
-    pairMap = HashMap.fromList [Pair (Pair "x" 1) 10, Pair (Pair "y" 2) 20]
-    wideMap = HashMap.fromList [Pair (WideKey { wideId = 1 }) 10, Pair (WideKey { wideId = 2 }) 20]
+    pairMap = HashMap.fromList [(("x", 1), 10), (("y", 2), 20)]
+    wideMap = HashMap.fromList [(WideKey { wideId = 1 }, 10), (WideKey { wideId = 2 }, 20)]
   in "sz0="
     ++ strFromInt (HashMap.size t0)
     ++ " sz1="
@@ -83,7 +82,7 @@ main =
     ++ " kilo="
     ++ showMaybeInt (HashMap.lookup 1024 t2)
     ++ " pair="
-    ++ showMaybeInt (HashMap.lookup (Pair "y" 2) pairMap)
+    ++ showMaybeInt (HashMap.lookup ("y", 2) pairMap)
     ++ " list="
     ++ strFromInt (List.length (HashMap.toList t1))
     ++ " wide="

@@ -117,7 +117,7 @@ dtLoad ctx entry =
               OkC resolved =>
                 let
                   _ = log! "info" "resolve-done"
-                in OkC (dtProjectDecls (secondOf resolved), firstOf resolved)
+                in OkC (dtProjectDecls (resolvedParts resolved), resolvedWarns resolved)
       )
 
 -- 接口摘要：加载 + resolve 并保留模块归属（入口 / 库包两条入口）。
@@ -176,9 +176,8 @@ dtCheckPartsWithProgram _pkg loaded =
           ErrC e => ErrC e
           OkC resolved =>
             let
-              parts = secondOf resolved
-              loaderWarns = firstOf resolved
-              decls = sealOpaqueDecls (secondOf parts) (firstOf parts)
+              (loaderWarns, ownDecls, ownModules) = resolved
+              decls = sealOpaqueDecls ownModules ownDecls
             in case obsCheck "vuna.elab" (\_ => elabProgramFull (obsPure "vuna.elab.rast" (\_ => decls))) of
               ErrC e => ErrC e
               OkC program =>
@@ -192,7 +191,7 @@ dtCheckPartsWithProgram _pkg loaded =
                         OkC _ =>
                           let
                             _ = log! "info" "codegen-check-done"
-                          in OkC (warns, CheckedPackage program (secondOf parts) (firstOf parts) [] warns)
+                          in OkC (warns, CheckedPackage program ownModules ownDecls [] warns)
                   )
       )
 
@@ -253,10 +252,10 @@ dtCheck ctx entry =
           ErrC e => ErrC e
           OkC resolved =>
             let
-              parts = secondOf resolved
-              modules = secondOf parts
-              decls = sealOpaqueDecls modules (firstOf parts)
-            in checkDeclsWithWarns ctx modules (firstOf resolved) decls
+              (loaderWarns, ownDecls, ownModules) = resolved
+              modules = ownModules
+              decls = sealOpaqueDecls ownModules ownDecls
+            in checkDeclsWithWarns ctx modules loaderWarns decls
       )
 
 -- 单文件检查的两个入口（`vuna check <file.vuna>`）。
@@ -303,8 +302,8 @@ dtEvalFile ctx entry =
           ErrC e => ErrC e
           OkC resolved =>
             let
-              parts = secondOf resolved
-              decls = sealOpaqueDecls (secondOf parts) (firstOf parts)
+              (_, ownDecls, ownModules) = resolved
+              decls = sealOpaqueDecls ownModules ownDecls
             in Vuna.Compiler.Base.Common.bind (elabProgramFull (decls)) evalDtMain
       )
 
@@ -329,7 +328,7 @@ replProgramFull ctx program exprSource =
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
               OkC resolved =>
-                case splitReplExpr (sealOpaqueDecls (secondOf (secondOf resolved)) (firstOf (secondOf resolved))) of
+                case splitReplExpr (sealOpaqueDecls (resolvedModules resolved) (resolvedDecls resolved)) of
                   ErrC e => ErrC e
                   OkC p =>
                     case elabProgramFull ((firstOf p)) of
@@ -373,9 +372,9 @@ dtCheckSource ctx label source =
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
               OkC resolved =>
-                case elabProgramFull ((sealOpaqueDecls (secondOf (secondOf resolved)) (firstOf (secondOf resolved)))) of
+                case elabProgramFull ((sealOpaqueDecls (resolvedModules resolved) (resolvedDecls resolved))) of
                   ErrC e => ErrC e
-                  OkC prog => OkC (append (firstOf resolved) (dtProgWarnings prog))
+                  OkC prog => OkC (append (resolvedWarns resolved) (dtProgWarnings prog))
       )
 
 -- 依赖包模块从接口预置（零 parse/resolve/elab），只精化当前
@@ -410,7 +409,7 @@ dtCheckSourceWithIfaces ctx label source ifaces =
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
+                      case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)) of
                         ErrC e => ErrC e
                         OkC deps =>
                           case dtCheckOursParts ctx resolved deps ifaces of
@@ -485,12 +484,9 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
+                      case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)) of
                         ErrC e => ErrC e
-                        OkC deps =>
-                          let
-                            parts = secondOf resolved
-                          in replCheckPartsAux (depStartOf deps) (contextPackageName ctx) deps parts ifaces cache
+                        OkC deps => replCheckPartsAux (depStartOf deps) (contextPackageName ctx) deps (resolvedParts resolved) ifaces cache
                 )
             else
               do
@@ -664,7 +660,7 @@ loadReplDecls ctx source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => OkC (dtProjectDecls (secondOf resolved))
+              OkC resolved => OkC (dtProjectDecls (resolvedParts resolved))
       )
 
 -- `:defs` / `:info`：program 里每个定义的 zonk 后类型文本。
@@ -829,7 +825,7 @@ dtGoalsSource ctx label source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => goalsOfProgram ((dtProjectDecls (secondOf resolved)))
+              OkC resolved => goalsOfProgram ((dtProjectDecls (resolvedParts resolved)))
       )
 
 -- 容错版：未解洞也会让严格收尾失败，但 hover 仍要显示目标与上下文。
@@ -843,7 +839,7 @@ dtGoalsSourceTolerant ctx label source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => goalsOfProgramTolerant ((dtProjectDecls (secondOf resolved)))
+              OkC resolved => goalsOfProgramTolerant ((dtProjectDecls (resolvedParts resolved)))
       )
 
 -- 合成定义的唯一名字：只在 `dtEvalExpr` 内部出现，摘除时按名字识别。
@@ -877,16 +873,31 @@ cachedNamesOne cp =
     (map dtDataName (cachedDatas cp))
     (append (concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)) (append (map dtDefName (cachedDefs cp)) (append (map firstOf (cachedGlobals cp)) (append (map dtInstSym (cachedInsts cp)) (map dtClassName (cachedClasses cp))))))
 
+-- | 解包结果：(依赖声明, 模块)。
+resolvedParts : (List Diagnostic, List Decl, List Module) -> (List Decl, List Module)
+resolvedParts (_, decls, modules) = (decls, modules)
+
+-- | 解包结果的加载期诊断。
+resolvedWarns : (List Diagnostic, List Decl, List Module) -> List Diagnostic
+resolvedWarns (warns, _, _) = warns
+
+-- | 解包结果里的本模块声明。
+resolvedDecls : (List Diagnostic, List Decl, List Module) -> List Decl
+resolvedDecls (_, decls, _) = decls
+
+-- | 解包结果里的模块表。
+resolvedModules : (List Diagnostic, List Decl, List Module) -> List Module
+resolvedModules (_, _, modules) = modules
+
 dtCheckOursParts : PackageContext -> (List Diagnostic, List Decl, List Module) -> List CachedProgram -> List ModuleState -> Check (List Diagnostic, CheckedPackage)
 dtCheckOursParts ctx resolved deps ifaces =
   let
-    parts = secondOf resolved
-    loaderWarns = firstOf resolved
+    (loaderWarns, ownDecls, ownModules) = resolved
     pkgName = contextPackageName ctx
-    modules = moduleTopoOrder (secondOf parts)
+    modules = moduleTopoOrder ownModules
     ours = filter (\m => modulePackageOf m == pkgName) modules
     -- 本包声明：本包模块 + 入口声明；依赖模块只作为 record / 终止性上下文（不精化）。
-    decls = append (concatMap sealModule ours) (firstOf parts)
+    decls = append (concatMap sealModule ours) ownDecls
     termRecords = concatMap msRecordsOf ifaces
     preparedAux = concatMap msPreparedOf ifaces
     start = depStartOf deps
@@ -902,7 +913,7 @@ dtCheckOursParts ctx resolved deps ifaces =
             \_ =>
               let
                 warns = append loaderWarns (dtProgWarnings prog)
-              in OkC (warns, CheckedPackage prog (secondOf parts) (firstOf parts) (cachedNamesOf deps) warns)
+              in OkC (warns, CheckedPackage prog ownModules ownDecls (cachedNamesOf deps) warns)
           )
     )
 
@@ -976,13 +987,17 @@ dtAuxOfCache : String -> Maybe AuxCache -> Maybe AuxCache
 dtAuxOfCache key Nothing = Nothing
 dtAuxOfCache key (Just c) = if c.auxCacheKey == key then Just c else Nothing
 
+-- | 增量核心结果里的整包（缺失 = 本次不需要组装）。
+checkedOfCore : (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Maybe CheckedPackage
+checkedOfCore (_, checked, _) = checked
+
 dtIncrementalChecked : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Check CheckedPackage
 dtIncrementalChecked ctx resolved depIfaces cleanIfaces =
   Vuna.Compiler.Base.Common.bind
     (dtIncrementalCheckedCore ctx resolved depIfaces cleanIfaces Nothing True Nothing)
     (
       \r =>
-        case firstOf (secondOf r) of
+        case checkedOfCore r of
           Just checked => OkC checked
           Nothing => icInternal "incremental check produced no package"
     )
@@ -1008,8 +1023,8 @@ record DtIncrSetup where
 dtIncrementalSetup : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Check DtIncrSetup
 dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
   let
-    parts = secondOf resolved
-    loaderWarns = firstOf resolved
+    parts = resolvedParts resolved
+    loaderWarns = resolvedWarns resolved
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
@@ -1063,8 +1078,8 @@ dtIncrementalCheckedCore ctx resolved depIfaces cleanIfaces cache needPackage un
         Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared s.dsDecls) (
             \prog =>
               let
-                warns = append s.dsWarns (append (dtProgWarnings prog) (incrementalUnusedWarns ctx (secondOf (secondOf resolved)) (instSymsOf prog) (dtProgDatas prog) unusedFile (dtProgDefs prog)))
-              in Vuna.Compiler.Base.Common.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (secondOf resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, r))
+                warns = append s.dsWarns (append (dtProgWarnings prog) (incrementalUnusedWarns ctx (resolvedModules resolved) (instSymsOf prog) (dtProgDatas prog) unusedFile (dtProgDefs prog)))
+              in Vuna.Compiler.Base.Common.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (resolvedParts resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, firstOf r, secondOf r))
           )
     )
 
@@ -1180,9 +1195,9 @@ dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPa
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case dtIncrementalCheckedCore ctx resolved (materializedDeps pkgName (secondOf resolved) depIfaces) (materializedOwn pkgName (secondOf resolved) cleanIfaces) cache needPackage unusedFile of
+                      case dtIncrementalCheckedCore ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache needPackage unusedFile of
                         ErrC e => ErrC e
-                        OkC r => OkC (True, r)
+                        OkC (warns, ck, aux) => OkC (True, warns, ck, aux)
       )
 
 -- 洞查询（hover / case split）的增量入口：与 `dtCheckSourceIncremental` 同一条装配
@@ -1211,9 +1226,9 @@ dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case dtGoalsIncrementalCore ctx resolved (materializedDeps pkgName (secondOf resolved) depIfaces) (materializedOwn pkgName (secondOf resolved) cleanIfaces) cache of
+                      case dtGoalsIncrementalCore ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache of
                         ErrC e => ErrC e
-                        OkC r => OkC (True, r)
+                        OkC r => OkC (True, firstOf r, secondOf r)
       )
 
 -- 会话化 interp。与 `dtCheckSourceIncremental` 同一条增量路径（依赖包 / 干净
@@ -1227,15 +1242,13 @@ dtEvalSourceIncremental ctx label source depIfaces cache =
     pure (
         case rR of
           ErrC e => ErrC e
-          OkC r =>
-            case secondOf r of
-              (_warns, rest) =>
-                case firstOf rest of
-                  Just checked =>
-                    case evalDtMain checked.checkedProgram of
-                      ErrC e => ErrC e
-                      OkC out => OkC (firstOf r, out, secondOf rest)
-                  Nothing => OkC (firstOf r, "", secondOf rest)
+          OkC (ok, _warns, mChecked, aux) =>
+            case mChecked of
+              Just checked =>
+                case evalDtMain checked.checkedProgram of
+                  ErrC e => ErrC e
+                  OkC out => OkC (ok, out, aux)
+              Nothing => OkC (ok, "", aux)
       )
 
 -- 全量 checked（无 iface / 安全阀回退时用）：与 `dtCheckSource` 同一条加载/精化路径，
@@ -1259,7 +1272,7 @@ dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
         case partsR of
           ErrC e => ErrC e
           OkC resolved =>
-            case dtIncrementalChecked ctx resolved (materializedDeps (contextPackageName ctx) (secondOf resolved) depIfaces) (materializedOwn (contextPackageName ctx) (secondOf resolved) cleanIfaces) of
+            case dtIncrementalChecked ctx resolved (materializedDeps (contextPackageName ctx) (resolvedParts resolved) depIfaces) (materializedOwn (contextPackageName ctx) (resolvedParts resolved) cleanIfaces) of
               ErrC e => ErrC e
               OkC checked => OkC (addUnusedWarnsPair ctx (checked.checkedWarnings, checked))
       )
@@ -1318,7 +1331,7 @@ dtSplitProjectIncremental ctx entry printResult depIfaces cleanIfaces =
       OkC resolved =>
         let
           pkgName = contextPackageName ctx
-          parts = secondOf resolved
+          parts = resolvedParts resolved
           cleanOwn = materializedOwn pkgName parts (restoreDefLocsSpans cleanIfaces)
           -- 接口载荷不存 `DtDef` 的 span；恢复定义前按 `msDefLocs` 贴回，codegen 的
           -- `#line` 与全量路径一致（依赖包的单元同样需要）。
@@ -1410,7 +1423,7 @@ dtEvalTestEntryFull ctx entry =
           ErrC e => ErrC e
           OkC resolved =>
             let
-              parts = secondOf resolved
+              parts = resolvedParts resolved
               decls = sealOpaqueDecls (secondOf parts) (firstOf parts)
             in Vuna.Compiler.Base.Common.bind (elabProgramFull decls) (\prog => testEntryOutcome entry prog)
       )
@@ -1434,8 +1447,8 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
           OkC resolved =>
             let
               pkgName = contextPackageName ctx
-              deps = materializedDeps pkgName (secondOf resolved) depIfaces
-              clean = materializedOwn pkgName (secondOf resolved) cleanIfaces
+              deps = materializedDeps pkgName (resolvedParts resolved) depIfaces
+              clean = materializedOwn pkgName (resolvedParts resolved) cleanIfaces
             in case dtIncrementalCheckedCore ctx resolved deps clean Nothing True Nothing of
               ErrC e => ErrC e
               OkC (_, Nothing, _) => icInternal "test-entry-package"
@@ -1469,7 +1482,7 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
         case partsR of
           ErrC e => ErrC e
           OkC resolved =>
-            case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
+            case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)) of
               ErrC e => ErrC e
               OkC deps => Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
       )
@@ -1486,10 +1499,10 @@ dtSplitProjectWithIfaces ctx entry printResult ifaces =
       case partsR of
         ErrC e => pure (ErrC e)
         OkC resolved =>
-          case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (secondOf resolved) (restoreDefLocsSpans ifaces)) of
+          case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)) of
             ErrC e => pure (ErrC e)
             OkC deps =>
-              dtSplitPartsOursWith ctx entry (secondOf resolved) deps ifaces printResult []
+              dtSplitPartsOursWith ctx entry (resolvedParts resolved) deps ifaces printResult []
     _ <- obsMarkEff "vuna.codegen.split"
     pure r
 
@@ -1545,8 +1558,8 @@ dtSplitProjectParts ctx entry printResult =
       ErrC e => pure (ErrC e)
       OkC resolved =>
         let
-          parts = secondOf resolved
-          loaderWarns = firstOf resolved
+          parts = resolvedParts resolved
+          loaderWarns = resolvedWarns resolved
           -- 与增量路径一致：模块序只走 `Loader.Modules.moduleTopoOrder`（import 图的
           -- DAG 后序），不用 loader 的加载序——加载序是「依赖者先出现」的反序，
           -- `reverse` 只在模块名恰好也按依赖排序时成立。
@@ -1603,7 +1616,7 @@ dtCheckLibraryRecovering ctx names =
     pure (
         case partsR of
           ErrC e => ErrC e
-          OkC resolved => elabProgramErrors ((dtProjectDecls (secondOf resolved)))
+          OkC resolved => elabProgramErrors ((dtProjectDecls (resolvedParts resolved)))
       )
 
 -- `vuna check` 的整包 codegen 检查：程序级检查 + 分组护栏 + List 桥接判据，不装配

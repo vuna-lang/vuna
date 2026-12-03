@@ -19,9 +19,8 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
-results =
-  [Pair "in-scope-accepted" inScopeAccepted, Pair "out-of-scope-rejected" outOfScopeRejected]
+results : List (String, Bool)
+results = [("in-scope-accepted", inScopeAccepted), ("out-of-scope-rejected", outOfScopeRejected)]
 
 defs : HashMap String Term
 defs = HashMap.fromList []

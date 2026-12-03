@@ -21,7 +21,7 @@ import Vuna.Compiler.Loader.Modules
 import Base.Container.Queue as Queue
 import Base.Data.List as List
 import Base.Data.Maybe
-import Base.Data.Pair
+import Base.Data.Tuple
 import Base.Data.String as String
 import Base.Data.Unit
 

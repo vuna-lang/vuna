@@ -17,7 +17,6 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Model
@@ -504,12 +503,8 @@ specializeCall st name args =
               else
                 case firstSpecializable st.spDefs rbs inner args of
                   Nothing => Nothing
-                  Just hit =>
+                  Just (pos, bId, arg) =>
                     let
-                      pos = firstOf hit
-                      sub = secondOf hit
-                      bId = firstOf sub
-                      arg = secondOf sub
                       key = name ++ "@" ++ strFromInt pos ++ "@" ++ irKey arg
                     in case lookupClone key st.spClones of
                       Just cn => Just (cn, pos, st)
@@ -551,11 +546,8 @@ rwIr fuel st ir =
         in case head of
           IrGlobal name =>
             case specializeCall st name args of
-              Just hit =>
+              Just (cn, pos, st1) =>
                 let
-                  cn = firstOf hit
-                  pos = firstOf (secondOf hit)
-                  st1 = secondOf (secondOf hit)
                   argsP = rwList (fuel - 1) st1 args
                 in (Synthetic.applyAllIr (IrGlobal cn) (dropAt pos (firstOf argsP)), secondOf argsP)
               Nothing =>
