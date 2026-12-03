@@ -1,6 +1,6 @@
 -- corpus 元数据：id / tag / tier / matrix / timeout / lane / 发现失败与 --list 渲染。
 import Base
-import Vuna.Dev.Test.Corpus
+import Vuna.Test.Pipeline.Corpus
 import Vuna.Test.Suite as Suite
 import Test.Case as TCase
 import Base.Data.List

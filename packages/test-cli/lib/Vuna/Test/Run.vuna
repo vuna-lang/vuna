@@ -30,8 +30,8 @@ import Vuna.Compiler.Driver.Iface
 import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.InProc
-import Vuna.Dev.Test.Env
-import Vuna.Dev.Test.Session
+import Vuna.Test.Pipeline.Env
+import Vuna.Test.Pipeline.Session
 import qualified Test.Bundle as TBundle
 import qualified Test.Case as TCase
 import qualified Test.Env as TEnv
@@ -41,16 +41,14 @@ import qualified Test.HostReal as THostReal
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
-import Vuna.Dev.Test.Corpus
+import Vuna.Test.Pipeline.Corpus
 import Vuna.Test.Suite
 import Vuna.Files
 import Vuna.Json
 import Vuna.Lint
 import Vuna.Compiler.Driver.CompilerCli
 import Vuna.Cli.Fmt
-import Vuna.Cli.Index
 import Vuna.Doc.Run
-import Vuna.Explain
 import Vuna.Search.Run
 import Base.Container.MutRef as MutRef
 import Base.Effect.Mut
@@ -1458,11 +1456,6 @@ captureCli cwd overlay comp =
     (handleStdin "default" (\x => x) cliStdinOpH (handleArgs "default" (\x => x) cliArgsOpH (handleTty "default" (\x => x) cliTtyOpH (handleExit "default" (\x => x) cliExitOpH (handleConsole "default" cliConsoleRet cliConsoleOpH comp)))))
 
 -- | 内部：`errors` 子命令的进程内分派。
-errorsInProc : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
-errorsInProc ("list" :: more) = runExplainList more
-errorsInProc ("explain" :: more) = runExplainCode more
-errorsInProc _ = pure 2
-
 -- | 内部：进程内分派一条命令；未实现的命令给退出码 2 并说明原因。
 dispatchCli : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => List (String, String) -> String -> List String -> Eff r CmdResult
 dispatchCli overlay cwd ("check" :: rest) =
@@ -1476,11 +1469,7 @@ dispatchCli overlay cwd ("pack" :: rest) =
 dispatchCli overlay cwd ("fmt" :: rest) = captureCli cwd overlay (fmtArgs rest)
 dispatchCli overlay cwd ("lint" :: rest) = captureCli cwd overlay (runLint rest)
 dispatchCli overlay cwd ("doc" :: rest) = captureCli cwd overlay (runDoc rest)
-dispatchCli overlay cwd ("map" :: rest) = captureCli cwd overlay (mapArgs rest)
-dispatchCli overlay cwd ("api" :: rest) = captureCli cwd overlay (apiArgs rest)
-dispatchCli overlay cwd ("goal" :: rest) = captureCli cwd overlay (goalArgs rest)
 dispatchCli overlay cwd ("search" :: rest) = captureCli cwd overlay (runSearch rest)
-dispatchCli overlay cwd ("errors" :: rest) = captureCli cwd overlay (errorsInProc rest)
 dispatchCli _ _ [] = pure (CmdResult 2 "" "cli: empty command\n" False)
 dispatchCli _ _ (_ :: _) = pure (CmdResult 2 "" "cli: unknown command\n" False)
 
