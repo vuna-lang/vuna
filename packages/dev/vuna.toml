@@ -30,6 +30,7 @@ modules = [
   "Vuna.Dev.Test.Corpus",
   "Vuna.Dev.Test.Diag",
   "Vuna.Dev.Test.Env",
+  "Vuna.Dev.Test.Error",
   "Vuna.Dev.Test.Lint",
   "Vuna.Dev.Registry",
   "Vuna.Dev.Spec",

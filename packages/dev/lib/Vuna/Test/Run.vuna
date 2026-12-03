@@ -32,6 +32,7 @@ import Vuna.Test.Expect
 import Vuna.Test.InProc
 import Vuna.Dev.Test.Check as TCheck
 import Vuna.Dev.Test.Env
+import Vuna.Dev.Test.Error as TError
 import Vuna.Dev.Test.Lint as TLint
 import Vuna.Dev.Test.Session
 import qualified Test.Bundle as TBundle
@@ -3620,8 +3621,9 @@ nextBody env c =
     CSessionCheck source diagPath => TCheck.sessionCheckBody env source diagPath
     CLint source expected => TLint.lintBody env c.caseTimeout source expected
     CFix source expected => TLint.fixBody env c.caseTimeout source expected
+    CError source diagPath wantInterp wantCheck wantCompile =>
+      TError.errorBody env c.caseTimeout c.caseId source diagPath wantInterp wantCheck wantCompile
     CGolden _ _ _ _ _ _ _ => legacyBody env c
-    CError _ _ _ _ _ => legacyBody env c
     CRuntime _ _ _ => legacyBody env c
     CSeed _ _ => legacyBody env c
     CSteps _ => legacyBody env c

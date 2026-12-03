@@ -1,0 +1,125 @@
+-- | 负例（`.diag.json`）夹具的 `Test.Case` body。
+module Vuna.Dev.Test.Error where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Nat
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import qualified Vuna.Cli.Args
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Diag
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Vuna.Dev.Test.Action as Action
+import Vuna.Dev.Test.Diag as Diag
+import Vuna.Dev.Test.Env as VEnv
+
+-- | 从 `.diag.json` 取期望；目录型走包检查，`wantCheck` 走全量 check，只声明 compile
+-- 时取 compile 的诊断。
+export errorBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
+  do
+    start <- TEnv.hostClockNow
+    expectedR <- Diag.expectKeysOf env diagPath
+    actualR <-
+      if endsWith "expected.diag.json" diagPath then
+        Action.checkPackage (Vuna.Cli.Args.parentOf diagPath)
+      else if wantCheck then Action.check source else compileFresh env source caseId
+    interpR <- if wantInterp then Action.interp source else pure (skipCheck "interp off")
+    compileR <-
+      if wantCompile && wantCheck then
+        compileFresh env source caseId
+      else
+        pure (skipCheck "compile off")
+    absent <-
+      if wantCompile && wantCheck then
+        absentExpectation caseId env
+      else
+        pure (TExpect.okE "no-outdir")
+    end <- TEnv.hostClockNow
+    let errExpected = Diag.expectHasErrorOf expectedR
+    TEnv.check
+      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "error case exceeded the case timeout")
+    checkAll (Diag.keyExpectations env diagPath expectedR actualR)
+    if errExpected then
+      do
+        TEnv.check (actualExit actualR)
+        if wantInterp then TEnv.check (TExpect.expectTrue "interp exit" (not (checkPassed interpR)) "interp should fail:\n${diagBriefOf interpR}") else pure MkUnit
+        if wantCompile then TEnv.check (TExpect.expectTrue "compile exit" (not (checkPassed compileR)) "compile should fail:\n${diagBriefOf compileR}") else pure MkUnit
+        if wantCompile then TEnv.check absent else pure MkUnit
+    else
+      pure MkUnit
+    if env.envBlessDiag then blessIfAny env diagPath actualR else pure MkUnit
+
+-- | 内部：期望 error 时，实际诊断必须报错；没有诊断时通过。
+actualExit : Check (List Diagnostic) -> TExpect.Expectation
+actualExit (ErrC _) = TExpect.okE "check exit"
+actualExit (OkC ds) =
+  TExpect.expectTrue
+    "check exit"
+    False
+    "expected an error, check succeeded with ${strFromInt (natToInt (length ds))} diagnostic(s)"
+
+-- | 内部：清空输出目录后进程内 compile，并取出 compile 诊断。
+compileFresh : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+compileFresh env source caseId =
+  do
+    let outdir = Action.uniqueOutDir env caseId
+    Action.removeTree outdir
+    cr <- Action.compile source outdir
+    pure (compileDiags cr)
+
+-- | 内部：compile 结果里的诊断（`OkC` 第二分量非空时转成 `ErrC`）。
+compileDiags : Check (Int, List Diagnostic) -> Check (List Diagnostic)
+compileDiags (ErrC e) = ErrC e
+compileDiags (OkC (_, ds)) =
+  case ds of
+    [] => OkC []
+    d :: _ => ErrC d
+
+-- | 内部：compile 不得产出输出目录。
+absentExpectation : String -> VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] TExpect.Expectation
+absentExpectation caseId env =
+  do
+    exists <- Action.pathExists (Action.uniqueOutDir env caseId)
+    pure
+      (TExpect.expectTrue "compile no output dir" (not exists) "should not exist: ${Action.uniqueOutDir env caseId}")
+
+-- | 内部：未请求阶段的占位诊断。
+skipCheck : String -> Check a
+skipCheck why = ErrC (diagNoLoc SevError PhDriver CatTool "case-skip" why)
+
+-- | 内部：check 是否成功。
+checkPassed : Check a -> Bool
+checkPassed (OkC _) = True
+checkPassed (ErrC _) = False
+
+-- | 内部：失败时的诊断文本。
+diagBriefOf : Check a -> String
+diagBriefOf (OkC _) = ""
+diagBriefOf (ErrC e) = diagText e
+
+-- | 内部：有诊断时写回 `.diag.json`。
+blessIfAny : VEnv.Env -> String -> Check (List Diagnostic) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+blessIfAny env diagPath r =
+  case Diag.diagsOfCheck r of
+    [] => pure MkUnit
+    ds =>
+      do
+        Action.writeText diagPath "${Diag.blessDiagText env diagPath ds}\n"
+        TEnv.emit "suite.status" "blessed"
+
+-- | 内部：批量记录断言。
+checkAll : List TExpect.Expectation -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+checkAll [] = pure MkUnit
+checkAll (e :: rest) =
+  do
+    TEnv.check e
+    checkAll rest
+
+-- | 内部：耗时是否在预算内（毫秒）。
+inBudget : Int -> Int -> Int -> Bool
+inBudget seconds start end = (end - start) / 1000 <= seconds * 1000
