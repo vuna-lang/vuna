@@ -4,7 +4,6 @@ import Base.Container.PriorityQueue as PQ
 import Base.Data.Int as Int
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 
 scramble : Int -> Int
 scramble i =

@@ -5,7 +5,6 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 
 -- 伪随机键（7919 与 100003 互素，N=20000 内无重复），两边逐位一致。
 scramble : Int -> Int
