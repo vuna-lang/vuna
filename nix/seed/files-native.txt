@@ -15,9 +15,9 @@ Base/Data/Bool.s
 Base/Data/Float.s
 Base/Data/List.s
 Base/Data/Maybe.s
-Base/Data/Pair.s
 Base/Data/Sort.s
 Base/Data/String.s
+Base/Data/Tuple/Ops.s
 Base/Data/Vec.s
 Base/Effect/Args.s
 Base/Effect/Clock.s
@@ -53,6 +53,7 @@ Vuna/Compiler/Base/Obs.s
 Vuna/Compiler/Base/RuntimeSym.s
 Vuna/Compiler/Base/Source.s
 Vuna/Compiler/Base/Store.s
+Vuna/Compiler/Base/Tuple.s
 Vuna/Compiler/Base/Version.s
 Vuna/Compiler/Base/Walk.s
 Vuna/Compiler/Core/Canonical.s
