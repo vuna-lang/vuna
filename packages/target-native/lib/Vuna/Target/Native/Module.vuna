@@ -36,6 +36,7 @@ import Vuna.Ir.Analysis
 import Vuna.Ir.Runtime
 import Vuna.Ir.Tail
 import Vuna.Ir.Synthetic as Synthetic
+import Vuna.Ir.Simplify as Simplify
 import Vuna.Ir.Layout as Layout
 import Vuna.Ir.Alias as Alias
 import Vuna.Ir.FloatLit
@@ -4655,9 +4656,12 @@ buildWithDump fullChecks program printResult dump =
                   Err msg => NativeBuildOutcome (NativeRejected (NativeUnsupported msg))
                   Ok cps0 =>
                     let
+                      -- 共享 IR 化简：消掉「构造完立刻拆开」的瞬态构造（known-ctor case /
+                      -- 投影 / β / 平凡 let）。OCaml 后端不跑它（宿主编译器自己做同类化简）。
+                      cpsSimple = Passes.passSpan Passes.nativeIrSimplify (\_ => Simplify.simplifyDefs (irProgSharedOf program).irSharedRecordFields cps0)
                       -- 高阶参数特化：已知的闭合函数实参把被调定义的形参替换成直调，
                       -- 克隆按（被调名、形参序号、实参指纹）去重。
-                      cpsSpecialized = Passes.passSpan Passes.nativeSpecialize (\_ => Specialize.specializeDefs cps0)
+                      cpsSpecialized = Passes.passSpan Passes.nativeSpecialize (\_ => Specialize.specializeDefs cpsSimple)
                       -- 循环归纳变量消去：`n - K` 与 `n` 同步递减时只保留 `n - K`。
                       cpsLsr = Passes.passSpan Passes.nativeLsr (\_ => Inline.lsrDefs cpsSpecialized)
                       recNames = Specialize.recursiveNamesWithClones (recursiveDefNames unit) cpsLsr
@@ -4672,9 +4676,12 @@ buildWithDump fullChecks program printResult dump =
                       -- 尾位置内联：把互递归 SCC 沿定义序单向展开成自递归。
                       tailInlined = Passes.passSpan Passes.nativeInlineTail (\_ => Inline.inlineTailDefs recNames cpsCse)
                       cps1 = Passes.passSpan Passes.nativeSimplify (\_ => Inline.simplifyDefs (firstOf tailInlined))
+                      -- 第二遍化简：内联刚把 `firstOf (Pair a b)` 展开成已知构造子的 case，
+                      -- 把新暴露的形状收掉（不复制、不改表示）。
+                      cpsSimple2 = Passes.passSpan Passes.nativeIrSimplifyAgain (\_ => Simplify.simplifyDefs (irProgSharedOf program).irSharedRecordFields cps1)
                       -- 尾位置 if 合并：同目标的两个尾调用只差标量常量的实参，合成一次
                       -- 调用 + 值选择（`tco_unrotated` 的 flag 分派不再每轮条件分支）。
-                      cpsMerged = Passes.passSpan Passes.nativeMergeTailIf (\_ => Inline.mergeTailIfs cps1)
+                      cpsMerged = Passes.passSpan Passes.nativeMergeTailIf (\_ => Inline.mergeTailIfs cpsSimple2)
                       -- 零参别名（`Nat.plus = natAdd`）先展开成 `IrRtApp`：循环变换要看到
                       -- 运行时叶子（饱和求和识别 `natAdd`）。
                       cpsAlias0 = Passes.passSpan Passes.nativeAlias (\_ => resolveAliasDefs cpsMerged)
@@ -4702,7 +4709,7 @@ buildWithDump fullChecks program printResult dump =
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                       -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
                       pfacts = Passes.passSpan Passes.nativeParams (\_ => Params.paramFactsOf cpsFloatLets)
-                      stages = [(Passes.nativeCps, cps0), (Passes.nativeSpecialize, cpsSpecialized), (Passes.nativeLsr, cpsLsr), (Passes.nativeInline, firstOf inlinedOnce), (Passes.nativeInlineAgain, firstOf inlined), (Passes.nativeLetFloat, cpsFloated), (Passes.nativeCse, cpsCse), (Passes.nativeInlineTail, firstOf tailInlined), (Passes.nativeSimplify, cps1), (Passes.nativeMergeTailIf, cpsMerged), (Passes.nativeAlias, cpsAlias0), (Passes.nativeFoldNatSums, firstOf sumP), (Passes.nativeFoldAffine, cpsAcc), (Passes.nativePrune, cpsOrdered), (Passes.nativeAliasAgain, cpsAliased), (Passes.nativeFloatLets, cpsFloatLets)]
+                      stages = [(Passes.nativeCps, cps0), (Passes.nativeIrSimplify, cpsSimple), (Passes.nativeSpecialize, cpsSpecialized), (Passes.nativeLsr, cpsLsr), (Passes.nativeInline, firstOf inlinedOnce), (Passes.nativeInlineAgain, firstOf inlined), (Passes.nativeLetFloat, cpsFloated), (Passes.nativeCse, cpsCse), (Passes.nativeInlineTail, firstOf tailInlined), (Passes.nativeSimplify, cps1), (Passes.nativeIrSimplifyAgain, cpsSimple2), (Passes.nativeMergeTailIf, cpsMerged), (Passes.nativeAlias, cpsAlias0), (Passes.nativeFoldNatSums, firstOf sumP), (Passes.nativeFoldAffine, cpsAcc), (Passes.nativePrune, cpsOrdered), (Passes.nativeAliasAgain, cpsAliased), (Passes.nativeFloatLets, cpsFloatLets)]
                     in withStageChecks fullChecks stages ordered (
                         \_ =>
                           case dump of

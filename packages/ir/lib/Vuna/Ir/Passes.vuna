@@ -61,6 +61,16 @@ irPasses = [irCps, irMachineHandlers, irMachineMark, irMachineApply, irMachineSt
 export nativeCps : PassSpec
 nativeCps = PassSpec "native.cps" "native" "lower" True True True
 
+-- | 共享 IR 化简（`Ir.Simplify`）：known-ctor / β / 投影折叠。实现放在 IR 层，
+--   native 链在 CPS 之后先跑它；wasm 接入时复用同一入口。
+export nativeIrSimplify : PassSpec
+nativeIrSimplify = PassSpec "native.ir-simplify" "native" "fold" False True True
+
+-- | 化简的第二遍：内联把 `firstOf (Pair a b)` 这类调用展开成已知构造子的 case，
+--   早先那一遍看不到；放在 `native.simplify` 之后把新暴露的形状收掉。
+export nativeIrSimplifyAgain : PassSpec
+nativeIrSimplifyAgain = PassSpec "native.ir-simplify.again" "native" "fold" False True True
+
 export nativeSpecialize : PassSpec
 nativeSpecialize = PassSpec "native.specialize" "native" "inline" False True True
 
@@ -131,6 +141,7 @@ export nativePasses : List PassSpec
 nativePasses =
   [
     nativeCps,
+    nativeIrSimplify,
     nativeSpecialize,
     nativeLsr,
     nativeInline,
@@ -139,6 +150,7 @@ nativePasses =
     nativeCse,
     nativeInlineTail,
     nativeSimplify,
+    nativeIrSimplifyAgain,
     nativeMergeTailIf,
     nativeAlias,
     nativeFoldNatSums,
