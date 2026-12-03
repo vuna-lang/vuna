@@ -1,0 +1,79 @@
+-- | 产物构建的共享缓存与进程封装，供 runtime / golden / seed 复用。
+module Vuna.Dev.Test.Build where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env as TEnv
+import Test.Host
+import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Driver.Iface
+import Vuna.Dev.Test.Action as Action
+import Vuna.Dev.Test.Env as VEnv
+
+-- | 模块集 key（名字强哈希之和）。
+export buildSetKey : List String -> String
+buildSetKey names = strFromInt (nonNegTotal (map hashTextStrong names))
+
+-- | 内部：一组哈希的绝对值之和。
+nonNegTotal : List Int -> Int
+nonNegTotal [] = 0
+nonNegTotal (h :: rest) =
+  let
+    v = if h < 0 then 0 - h else h
+  in v + nonNegTotal rest
+
+-- | 共享构建目录：`<env.envBuildDir>/set-<模块集 key>`。
+export buildCacheDir : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+buildCacheDir env staging =
+  do
+    files <- Action.collectSourceFiles staging
+    let
+      root = normalizePath staging
+      rels = map (\p => stripPathPrefix root p) (filter (\p => endsWith ".ml" p || endsWith ".mli" p) files)
+    in pure "${env.envBuildDir}/set-${buildSetKey rels}"
+
+-- | 把 staging 同步进共享构建目录，返回 `cp` 退出码。
+export syncBuildDir : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+syncBuildDir env staging dir =
+  do
+    Action.ensureDir dir
+    r <- Action.runProcess env "cache-sync" "/" 0 False ["cp", "-a", "${staging}/.", "${dir}/"]
+    pure r.procExit
+
+-- | 构建桶锁的轮询上限。
+buildLockFuel : Int
+buildLockFuel = 3000
+
+-- | 抢占构建桶的 `.lock`。
+export acquireBuildLock : String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+acquireBuildLock dir fuel =
+  if fuel <= 0 then
+    pure False
+  else
+    do
+      ok <- Action.makeDirExclusive "${dir}/.lock"
+      if ok then
+        pure True
+      else
+        do
+          Action.sleepMicros 20000
+          acquireBuildLock dir (fuel - 1)
+
+-- | 在构建桶锁内执行动作；正常路径释放锁。
+export withBuildLock : {a : Type} -> VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] a -> Eff [TEnv.TestActionOp, TEnv.TestEnv] a
+withBuildLock _env dir action =
+  do
+    Action.ensureDir dir
+    locked <- acquireBuildLock dir buildLockFuel
+    r <- action
+    if locked then Action.removeTree "${dir}/.lock" else pure MkUnit
+    pure r
+
+-- | 跑 `build.sh`，产物名固定为 `prog`。
+export runBuild : VEnv.Env -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] ProcResult
+runBuild env tag dir secs =
+  Action.runMerged env tag dir secs (VEnv.withBuildJobs env ["sh", "build.sh", "prog"])
