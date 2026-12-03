@@ -582,18 +582,8 @@ teleOf (TPi name implicit rig dom cod) env =
   in (name, rig) :: teleOf cod (v :: env)
 teleOf _ env = []
 
--- 结果类型 `F r1..rk` 的「头 + 实参」。
-export spineOfType : Term -> (String, List Term)
-spineOfType (TApp f a erased) =
-  case spineOfType f of
-    (h, args) => (h, append args [a])
-spineOfType (TRecord name args) = (name, map firstOf args)
-spineOfType (TGlobal g) = (g, [])
-spineOfType _ = ("", [])
-
-export resultSpine : Term -> (String, List Term)
-resultSpine (TPi name implicit rig dom cod) = resultSpine cod
-resultSpine ty = spineOfType ty
+-- 结果类型 `F r1..rk` 的「头 + 实参」/ 剥掉 Pi 后的结果脊在 `Core.Term`
+-- （`spineOfType` / `resultSpine`），这里不再重复定义。
 
 -- ---------------------------------------------------------------
 -- 统一 zonk——把「检查期已解」的元变量替换进**会被存下来**的项
@@ -1492,48 +1482,10 @@ isSortExpr _ = False
 export baseNameOf : String -> String
 baseNameOf name = lastSeg name
 
--- 构造子名 → 族的全部构造子（`Elab.Match` 的模式矩阵用它判断「这一列的构造子
--- 是否已经全覆盖」——全覆盖时不再补通配兜底，避免把剩余列的匹配不全暴露成假覆盖）。
--- 构造子的**显式** Pi binder 个数：模式里写的子模式只对应显式 binder（隐式的族参数 /
--- 类型参数由精化器插入）。穷尽性见证用它给「缺失构造子」补子模式。
-export explicitPiArity : Term -> Int
-explicitPiArity (TPi n implicit rig dom cod) =
-  if implicit then explicitPiArity cod else 1 + explicitPiArity cod
-explicitPiArity _ = 0
-
--- 族名 → [(构造子, 显式参数个数)]。参数个数供模式矩阵的穷尽性见证使用（缺的构造子
--- 没有 clause 可查，只能从 data 声明取）。
+-- | 族名 → (是否索引族, [(构造子, 显式参数个数)])。缓存由 `ecAddData` 增量维护
+-- （真相仍是 `ecDatas`）；参数个数供模式矩阵的穷尽性见证使用。
 export ctorFamilyTable : Ec -> List (String, Bool, List (String, Int))
-ctorFamilyTable ec =
-  map
-    (\d => (dtDataName d, not (familyIndexed d), map (\c => (dtCtorName c, explicitPiArity (dtCtorType c))) (dtDataCtors d)))
-    (ecDatas ec)
-
--- 索引族不能只按构造子名字判覆盖性：索引精化会让某些构造子在该类型下不可构造
--- （`Vec 2 a` 没有 `VNil`）。判据看**构造子的结果索引**：只要有一个构造子的结果族参数
--- 不是裸变量，就是索引族。见证只对参数族开放。
-familyIndexed : DtData -> Bool
-familyIndexed d = anyCtorIndexed (dtDataCtors d)
-
-anyCtorIndexed : List DtCtor -> Bool
-anyCtorIndexed [] = False
-anyCtorIndexed (c :: rest) = ctorResultIndexed c || anyCtorIndexed rest
-
-ctorResultIndexed : DtCtor -> Bool
-ctorResultIndexed c =
-  case resultSpine (dropPis (dtCtorType c)) of
-    (_, args) => anyNonVarArg args
-
-dropPis : Term -> Term
-dropPis (TPi _ _ _ _ cod) = dropPis cod
-dropPis t = t
-
-anyNonVarArg : List Term -> Bool
-anyNonVarArg [] = False
-anyNonVarArg (a :: rest) =
-  case a of
-    TVar _ _ _ => anyNonVarArg rest
-    _ => True
+ctorFamilyTable ec = ecCtorFamily ec
 
 -- 后续分支里的兜底体（`case` 最后一个变量/通配分支），供嵌套模式的折叠使用。
 export findCatchAllBody : List (Pat, Expr) -> Maybe Expr

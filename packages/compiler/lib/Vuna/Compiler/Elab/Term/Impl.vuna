@@ -1420,7 +1420,7 @@ inferAppGeneralGoFuel fuel globals ctx ec fn args sp hint =
               Vuna.Compiler.Base.Common.bind (inferArgsFuel (fuel - 1) globals ctx ec1 fnTy args sp hint) (
                   \pa =>
                     case pa of
-                      (argTerms, resTy, ec2) => OkC (ctorAppTerm (ecDatas ec2) fnTerm argTerms, resTy, ec2)
+                      (argTerms, resTy, ec2) => OkC (ctorAppTermEc ec2 fnTerm argTerms, resTy, ec2)
                 )
       )
 
@@ -3871,11 +3871,11 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
                     (argTerms, resTy, ec1) =>
                       let
                         allArgs = append seedArgs argTerms
-                      in case coerceTerm ec1 expected resTy (ctorAppTerm (ecDatas ec1) (TGlobal name) allArgs) of
+                      in case coerceTerm ec1 expected resTy (ctorAppTermEc ec1 (TGlobal name) allArgs) of
                         Just coerced => OkC (coerced, ec1)
                         Nothing =>
                           case convEc ec1 (ctxDepth ctx) expected resTy of
-                            OkC ec2 => OkC (ctorAppTerm (ecDatas ec2) (TGlobal name) allArgs, ec2)
+                            OkC ec2 => OkC (ctorAppTermEc ec2 (TGlobal name) allArgs, ec2)
                             ErrC e => tcErr2 sp (CtorError (ctorDisplayName name) (diagText e)) (ctorDisplayName name) (diagText e)
               )
           Nothing =>
@@ -3884,12 +3884,12 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
                   case pa of
                     (argTerms, resTy, ec1) =>
                       let
-                        ctorTerm = ctorAppTerm (ecDatas ec1) (TGlobal name) argTerms
+                        ctorTerm = ctorAppTermEc ec1 (TGlobal name) argTerms
                       in case coerceTerm ec1 expected resTy ctorTerm of
                         Just coerced => OkC (coerced, ec1)
                         Nothing =>
                           case convEc ec1 (ctxDepth ctx) expected resTy of
-                            OkC ec2 => OkC (ctorAppTerm (ecDatas ec2) (TGlobal name) argTerms, ec2)
+                            OkC ec2 => OkC (ctorAppTermEc ec2 (TGlobal name) argTerms, ec2)
                             ErrC e => tcErr2 sp (CtorError (ctorDisplayName name) (diagText e)) (ctorDisplayName name) (diagText e)
               )
 
