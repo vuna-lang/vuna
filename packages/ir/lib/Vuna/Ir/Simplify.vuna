@@ -1,0 +1,429 @@
+module Vuna.Ir.Simplify where
+
+-- Vuna.Ir.Simplify：擦除后 IR 的局部化简（目标中立、每单元一遍）。
+--
+-- 只做「构造完立刻拆开」看得见的项重写，不改变任何类型的运行时表示：
+--   * β：`(λx. body) arg` —— `arg` 平凡，或 `arg` total 且 `x` 至多用一次；
+--   * 已知构造子的 case：`case Ctor … args of …` 选中对应臂并把实参代入 binder；
+--   * 已知构造子的投影：`(Ctor … args).field` 直接取实参；
+--   * 平凡 `let`：`let x = trivial in body` 直接代入。
+--
+-- 侧条件（vuna 是 call-by-value，`(a, todo)` 仍然要 `todo`）：
+--   * 丢弃一个分量必须 `isTotal`；
+--   * 代入非平凡实参只允许「total 且 binder 至多用一次」，不复制求值、不重排可观察行为；
+--   * binder 身份按 `sameBinderId`；擦除 binder 不参与实参对齐（alt binder 是完整
+--     telescope，构造子实参只按 keep 形状出现）。
+--
+-- 边界：只 import `Ir.Model` / `Ir.Layout`；不 import 后端，也不做跨定义内联、
+-- 不做严格性分析、不引入表示决策。
+import Base.Data.Bool as Bool
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.Pair as Pair
+import Base.Data.String as String
+import Vuna.Ir.Layout as Layout
+import Vuna.Ir.Model
+import Vuna.Ir.Tail as Tail
+
+-- ---------------------------------------------------------------
+-- 入口
+-- ---------------------------------------------------------------
+-- | 化简每条定义；`recs` 是 `IrShared.irSharedRecordFields`（族名 → 运行时字段表，
+--   表序与 `IrCtor` 实参顺序一致）。
+export simplifyDefs : List (String, List (Int, String)) -> List IrDef -> List IrDef
+simplifyDefs recs [] = []
+simplifyDefs recs (d :: rest) = simplifyDef recs d :: simplifyDefs recs rest
+
+simplifyDef : List (String, List (Int, String)) -> IrDef -> IrDef
+simplifyDef recs (IrExternDef name ty cName span) = IrExternDef name ty cName span
+simplifyDef recs (IrDef name ar deps ty body recOk guard span) =
+  IrDef name ar deps ty (simplify recs True (fuelOf body) body) recOk guard span
+
+-- | 结构规模给足预算：每条规则都让项变小，fuel 只防意外循环。
+fuelOf : Ir -> Int
+fuelOf body = 64 + 8 * irSize body
+
+-- | 单表达式化简：先递归子项，再尝试一步重写并继续，直到没有规则命中。
+export simplifyIr : List (String, List (Int, String)) -> Int -> Ir -> Ir
+simplifyIr recs fuel ir = simplify recs True fuel ir
+
+-- | `tail` = 当前节点是否处在函数结果位置。β 把 lambda 体搬到调用点时，只有尾位置
+--   保留体里的 `IrTail`；其余位置要清掉（见 `rewriteBeta`）。
+simplify : List (String, List (Int, String)) -> Bool -> Int -> Ir -> Ir
+simplify recs tail fuel ir =
+  if fuel <= 0 then
+    ir
+  else
+    let
+      ir1 = simplifyChildren recs tail (fuel - 1) ir
+    in case rewrite recs tail ir1 of
+      Nothing => ir1
+      Just ir2 => simplify recs tail (fuel - 1) ir2
+
+-- ---------------------------------------------------------------
+-- 子项遍历
+-- ---------------------------------------------------------------
+simplifyChildren : List (String, List (Int, String)) -> Bool -> Int -> Ir -> Ir
+simplifyChildren recs tail fuel (IrVar b) = IrVar b
+simplifyChildren recs tail fuel (IrGlobal name) = IrGlobal name
+simplifyChildren recs tail fuel (IrRt sym) = IrRt sym
+simplifyChildren recs tail fuel (IrInt n) = IrInt n
+simplifyChildren recs tail fuel (IrStr s) = IrStr s
+simplifyChildren recs tail fuel (IrBool b) = IrBool b
+simplifyChildren recs tail fuel (IrFloatLit s) = IrFloatLit s
+simplifyChildren recs tail fuel (IrCtor fam ctor tys args) =
+  IrCtor fam ctor tys (simplifyList recs fuel args)
+simplifyChildren recs tail fuel (IrProj base fam field ty) =
+  IrProj (simplify recs False fuel base) fam field ty
+simplifyChildren recs tail fuel (IrRecUpd base fam fields ty) =
+  IrRecUpd (simplify recs False fuel base) fam (simplifyFields recs fuel fields) ty
+simplifyChildren recs tail fuel (IrRtApp sym args) = IrRtApp sym (simplifyList recs fuel args)
+simplifyChildren recs tail fuel (IrCast cFrom cTo inner) =
+  IrCast cFrom cTo (simplify recs tail fuel inner)
+simplifyChildren recs tail fuel (IrLet bs scrut body) =
+  IrLet bs (simplify recs False fuel scrut) (simplify recs tail fuel body)
+simplifyChildren recs tail fuel (IrLam bs rt body) = IrLam bs rt (simplify recs True fuel body)
+simplifyChildren recs tail fuel (IrApp ty f a) =
+  IrApp ty (simplify recs False fuel f) (simplify recs False fuel a)
+simplifyChildren recs tail fuel (IrTail inner) = IrTail (simplify recs True fuel inner)
+simplifyChildren recs tail fuel (IrIf c t e) =
+  IrIf (simplify recs False fuel c) (simplify recs tail fuel t) (simplify recs tail fuel e)
+simplifyChildren recs tail fuel (IrCase caseTy resTy scrut alts) =
+  IrCase caseTy resTy (simplify recs False fuel scrut) (simplifyAlts recs tail fuel alts)
+simplifyChildren recs tail fuel (IrNatCase scrut fresh zero succ catch) =
+  IrNatCase
+    (simplify recs False fuel scrut)
+    fresh
+    (simplifyAltM recs tail fuel zero)
+    (simplifyAltM recs tail fuel succ)
+    (simplifyAltM recs tail fuel catch)
+simplifyChildren recs tail fuel (IrConcatMany parts) = IrConcatMany (simplifyList recs fuel parts)
+simplifyChildren recs tail fuel (IrEffThunk fam ctor unitTy arity prim) =
+  IrEffThunk fam ctor unitTy arity (simplify recs False fuel prim)
+
+simplifyList : List (String, List (Int, String)) -> Int -> List Ir -> List Ir
+simplifyList recs fuel [] = []
+simplifyList recs fuel (x :: rest) = simplify recs False fuel x :: simplifyList recs fuel rest
+
+simplifyFields : List (String, List (Int, String)) -> Int -> List (String, Ir) -> List (String, Ir)
+simplifyFields recs fuel [] = []
+simplifyFields recs fuel (p :: rest) =
+  (firstOf p, simplify recs False fuel (secondOf p)) :: simplifyFields recs fuel rest
+
+simplifyAlts : List (String, List (Int, String)) -> Bool -> Int -> List IrAlt -> List IrAlt
+simplifyAlts recs tail fuel [] = []
+simplifyAlts recs tail fuel (alt :: rest) =
+  simplifyAlt recs tail fuel alt :: simplifyAlts recs tail fuel rest
+
+simplifyAlt : List (String, List (Int, String)) -> Bool -> Int -> IrAlt -> IrAlt
+simplifyAlt recs tail fuel alt =
+  IrAlt alt.irAltCtor alt.irAltBinders (simplify recs tail fuel alt.irAltBody)
+
+simplifyAltM : List (String, List (Int, String)) -> Bool -> Int -> Maybe IrAlt -> Maybe IrAlt
+simplifyAltM recs tail fuel Nothing = Nothing
+simplifyAltM recs tail fuel (Just alt) = Just (simplifyAlt recs tail fuel alt)
+
+-- ---------------------------------------------------------------
+-- 重写规则
+-- ---------------------------------------------------------------
+rewrite : List (String, List (Int, String)) -> Bool -> Ir -> Maybe Ir
+rewrite recs tail (IrApp _ (IrLam bs rt body) arg) = rewriteBeta tail bs rt body arg
+rewrite recs tail (IrCase _ _ (IrCtor fam ctor _ args) alts) = rewriteKnownCase fam ctor args alts
+rewrite recs tail (IrProj (IrCtor fam _ _ args) projFam field _) =
+  rewriteKnownProj recs fam projFam field args
+rewrite recs tail (IrLet bs scrut body) = rewriteTrivialLet bs scrut body
+rewrite recs tail (IrVar _) = Nothing
+rewrite recs tail (IrGlobal _) = Nothing
+rewrite recs tail (IrRt _) = Nothing
+rewrite recs tail (IrInt _) = Nothing
+rewrite recs tail (IrStr _) = Nothing
+rewrite recs tail (IrBool _) = Nothing
+rewrite recs tail (IrFloatLit _) = Nothing
+rewrite recs tail (IrCtor _ _ _ _) = Nothing
+rewrite recs tail (IrProj _ _ _ _) = Nothing
+rewrite recs tail (IrRecUpd _ _ _ _) = Nothing
+rewrite recs tail (IrRtApp _ _) = Nothing
+rewrite recs tail (IrCast _ _ _) = Nothing
+rewrite recs tail (IrLam _ _ _) = Nothing
+rewrite recs tail (IrApp _ _ _) = Nothing
+rewrite recs tail (IrTail _) = Nothing
+rewrite recs tail (IrIf _ _ _) = Nothing
+rewrite recs tail (IrCase _ _ _ _) = Nothing
+rewrite recs tail (IrNatCase _ _ _ _ _) = Nothing
+rewrite recs tail (IrConcatMany _) = Nothing
+rewrite recs tail (IrEffThunk _ _ _ _ _) = Nothing
+
+-- | β：`(λx :: rest. body) arg`。
+--
+-- 体搬出 lambda 后尾位置属性跟着变：
+--   * `rest` 非空：结果仍是 lambda，体的尾标记继续有效；
+--   * 尾位置：外层 `IrTail`（注解 pass 给尾调用套的那层）已经是结果位置标记，
+--     体顶部那层去掉，避免双层 `IrTail`；
+--   * 非尾位置：体里的标记全部失效，按 `Tail.stripTail` 清掉（与 native 内联的
+--     处理一致；嵌套 lambda 的标记也一并清掉，保守但不会把普通调用误发成尾调用）。
+rewriteBeta : Bool -> List IrBinder -> Maybe IrTy -> Ir -> Ir -> Maybe Ir
+rewriteBeta tail [] _ _ _ = Nothing
+rewriteBeta tail (b :: rest) rt body arg =
+  if betaOk b arg body then
+    let
+      body1 = subst b arg body
+    in if isEmpty rest then Just (if tail then stripTopTail body1 else Tail.stripTail body1) else Just (IrLam rest rt body1)
+  else
+    Nothing
+
+-- | 去掉体顶部的一层 `IrTail`（尾位置 β 由外层标记接管结果位置）。
+stripTopTail : Ir -> Ir
+stripTopTail (IrTail inner) = inner
+stripTopTail ir = ir
+
+betaOk : IrBinder -> Ir -> Ir -> Bool
+betaOk b arg body = isTrivial arg || (isTotal arg && usesBinder b body <= 1)
+
+isEmpty : List a -> Bool
+isEmpty [] = True
+isEmpty (_ :: _) = False
+
+-- | 已知构造子的 case：选中匹配臂，按 keep 形状对齐实参后代入。
+rewriteKnownCase : String -> String -> List Ir -> List IrAlt -> Maybe Ir
+rewriteKnownCase fam ctor args alts =
+  case findCtorAlt fam ctor alts of
+    Just alt =>
+      case zipKept alt.irAltBinders args of
+        Nothing => Nothing
+        Just pairs =>
+          if pairsOk alt.irAltBody pairs then Just (substPairs pairs alt.irAltBody) else Nothing
+    Nothing =>
+      case findCatchAll alts of
+        Just alt => if allTotal args then Just alt.irAltBody else Nothing
+        Nothing => Nothing
+
+findCtorAlt : String -> String -> List IrAlt -> Maybe IrAlt
+findCtorAlt fam ctor [] = Nothing
+findCtorAlt fam ctor (alt :: rest) =
+  case alt.irAltCtor of
+    Just p => if firstOf p == fam && secondOf p == ctor then Just alt else findCtorAlt fam ctor rest
+    Nothing => findCtorAlt fam ctor rest
+
+findCatchAll : List IrAlt -> Maybe IrAlt
+findCatchAll [] = Nothing
+findCatchAll (alt :: rest) =
+  case alt.irAltCtor of
+    Nothing => Just alt
+    Just _ => findCatchAll rest
+
+-- | alt binder 是完整 telescope（含擦除占位）；运行时实参只按非擦除 binder 对齐。
+zipKept : List IrBinder -> List Ir -> Maybe (List (IrBinder, Ir))
+zipKept [] [] = Just []
+zipKept [] (_ :: _) = Nothing
+zipKept (b :: bs) args =
+  if b.irBinderErased then
+    zipKept bs args
+  else
+    case args of
+      [] => Nothing
+      a :: rest =>
+        case zipKept bs rest of
+          Nothing => Nothing
+          Just pairs => Just ((b, a) :: pairs)
+
+pairsOk : Ir -> List (IrBinder, Ir) -> Bool
+pairsOk body [] = True
+pairsOk body ((b, a) :: rest) =
+  (isTrivial a || (isTotal a && usesBinder b body <= 1)) && pairsOk body rest
+
+allTotal : List Ir -> Bool
+allTotal [] = True
+allTotal (a :: rest) = isTotal a && allTotal rest
+
+-- | 已知构造子的 record 投影：`(Ctor … args).field` 取对应实参；
+--   其余实参被丢弃，必须全部 total。
+rewriteKnownProj : List (String, List (Int, String)) -> String -> String -> String -> List Ir -> Maybe Ir
+rewriteKnownProj recs ctorFam projFam field args =
+  if ctorFam /= projFam then
+    Nothing
+  else
+    case Layout.irRecordPosOf (irSharedRecordFieldsOf projFam recs) field of
+      Nothing => Nothing
+      Just idx =>
+        case pickArg args idx of
+          Nothing => Nothing
+          Just picked => if droppedTotal args idx then Just picked else Nothing
+
+pickArg : List Ir -> Int -> Maybe Ir
+pickArg [] _ = Nothing
+pickArg (x :: rest) i = if i <= 0 then Just x else pickArg rest (i - 1)
+
+-- | 除下标 `i` 以外的实参是否全部 total。
+droppedTotal : List Ir -> Int -> Bool
+droppedTotal [] _ = True
+droppedTotal (x :: rest) i =
+  if i == 0 then
+    droppedTotal rest (0 - 1)
+  else if i < 0 then isTotal x && droppedTotal rest (0 - 1) else droppedTotal rest (i - 1)
+
+-- | 平凡 `let`：单个运行时 binder 且右值是平凡值 → 直接代入。
+rewriteTrivialLet : List IrBinder -> Ir -> Ir -> Maybe Ir
+rewriteTrivialLet bs scrut body =
+  case keptBinders bs of
+    [b] => if isTrivial scrut then Just (subst b scrut body) else Nothing
+    _ => Nothing
+
+keptBinders : List IrBinder -> List IrBinder
+keptBinders [] = []
+keptBinders (b :: rest) = if b.irBinderErased then keptBinders rest else b :: keptBinders rest
+
+-- ---------------------------------------------------------------
+-- 代入 / 用量
+-- ---------------------------------------------------------------
+substPairs : List (IrBinder, Ir) -> Ir -> Ir
+substPairs [] body = body
+substPairs ((b, a) :: rest) body = substPairs rest (subst b a body)
+
+subst : IrBinder -> Ir -> Ir -> Ir
+subst b repl (IrVar x) = if sameBinderId b x then repl else IrVar x
+subst b repl (IrGlobal name) = IrGlobal name
+subst b repl (IrRt sym) = IrRt sym
+subst b repl (IrInt n) = IrInt n
+subst b repl (IrStr s) = IrStr s
+subst b repl (IrBool v) = IrBool v
+subst b repl (IrFloatLit s) = IrFloatLit s
+subst b repl (IrCtor fam ctor tys args) = IrCtor fam ctor tys (substList b repl args)
+subst b repl (IrProj base fam field ty) = IrProj (subst b repl base) fam field ty
+subst b repl (IrRecUpd base fam fields ty) =
+  IrRecUpd (subst b repl base) fam (substFields b repl fields) ty
+subst b repl (IrRtApp sym args) = IrRtApp sym (substList b repl args)
+subst b repl (IrCast cFrom cTo inner) = IrCast cFrom cTo (subst b repl inner)
+subst b repl (IrLet bs scrut body) =
+  IrLet bs (subst b repl scrut) (if anyBinder b bs then body else subst b repl body)
+subst b repl (IrLam bs rt body) = IrLam bs rt (if anyBinder b bs then body else subst b repl body)
+subst b repl (IrApp ty f a) = IrApp ty (subst b repl f) (subst b repl a)
+subst b repl (IrTail inner) = IrTail (subst b repl inner)
+subst b repl (IrIf c t e) = IrIf (subst b repl c) (subst b repl t) (subst b repl e)
+subst b repl (IrCase caseTy resTy scrut alts) =
+  IrCase caseTy resTy (subst b repl scrut) (substAlts b repl alts)
+subst b repl (IrNatCase scrut fresh zero succ catch) =
+  IrNatCase
+    (subst b repl scrut)
+    fresh
+    (substAltM b repl zero)
+    (substAltM b repl succ)
+    (substAltM b repl catch)
+subst b repl (IrConcatMany parts) = IrConcatMany (substList b repl parts)
+subst b repl (IrEffThunk fam ctor unitTy arity prim) =
+  IrEffThunk fam ctor unitTy arity (subst b repl prim)
+
+substList : IrBinder -> Ir -> List Ir -> List Ir
+substList b repl [] = []
+substList b repl (x :: rest) = subst b repl x :: substList b repl rest
+
+substFields : IrBinder -> Ir -> List (String, Ir) -> List (String, Ir)
+substFields b repl [] = []
+substFields b repl (p :: rest) = (firstOf p, subst b repl (secondOf p)) :: substFields b repl rest
+
+substAlts : IrBinder -> Ir -> List IrAlt -> List IrAlt
+substAlts b repl [] = []
+substAlts b repl (alt :: rest) = substAlt b repl alt :: substAlts b repl rest
+
+substAlt : IrBinder -> Ir -> IrAlt -> IrAlt
+substAlt b repl alt =
+  IrAlt
+    alt.irAltCtor
+    alt.irAltBinders
+    (if anyBinder b alt.irAltBinders then alt.irAltBody else subst b repl alt.irAltBody)
+
+substAltM : IrBinder -> Ir -> Maybe IrAlt -> Maybe IrAlt
+substAltM b repl Nothing = Nothing
+substAltM b repl (Just alt) = Just (substAlt b repl alt)
+
+anyBinder : IrBinder -> List IrBinder -> Bool
+anyBinder _ [] = False
+anyBinder b (x :: rest) = sameBinderId b x || anyBinder b rest
+
+usesBinder : IrBinder -> Ir -> Int
+usesBinder b (IrVar x) = if sameBinderId b x then 1 else 0
+usesBinder b (IrGlobal _) = 0
+usesBinder b (IrRt _) = 0
+usesBinder b (IrInt _) = 0
+usesBinder b (IrStr _) = 0
+usesBinder b (IrBool _) = 0
+usesBinder b (IrFloatLit _) = 0
+usesBinder b (IrCtor _ _ _ args) = usesBinderList b args
+usesBinder b (IrProj base _ _ _) = usesBinder b base
+usesBinder b (IrRecUpd base _ fields _) = usesBinder b base + usesBinderFields b fields
+usesBinder b (IrRtApp _ args) = usesBinderList b args
+usesBinder b (IrCast _ _ inner) = usesBinder b inner
+usesBinder b (IrLet bs scrut body) =
+  usesBinder b scrut + (if anyBinder b bs then 0 else usesBinder b body)
+usesBinder b (IrLam bs _ body) = if anyBinder b bs then 0 else usesBinder b body
+usesBinder b (IrApp _ f a) = usesBinder b f + usesBinder b a
+usesBinder b (IrTail inner) = usesBinder b inner
+usesBinder b (IrIf c t e) = usesBinder b c + usesBinder b t + usesBinder b e
+usesBinder b (IrCase _ _ scrut alts) = usesBinder b scrut + usesBinderAlts b alts
+usesBinder b (IrNatCase scrut _ zero succ catch) =
+  usesBinder b scrut + usesBinderAltM b zero + usesBinderAltM b succ + usesBinderAltM b catch
+usesBinder b (IrConcatMany parts) = usesBinderList b parts
+usesBinder b (IrEffThunk _ _ _ _ prim) = usesBinder b prim
+
+usesBinderList : IrBinder -> List Ir -> Int
+usesBinderList b [] = 0
+usesBinderList b (x :: rest) = usesBinder b x + usesBinderList b rest
+
+usesBinderFields : IrBinder -> List (String, Ir) -> Int
+usesBinderFields b [] = 0
+usesBinderFields b (p :: rest) = usesBinder b (secondOf p) + usesBinderFields b rest
+
+usesBinderAlts : IrBinder -> List IrAlt -> Int
+usesBinderAlts b [] = 0
+usesBinderAlts b (alt :: rest) = usesBinderAlt b alt + usesBinderAlts b rest
+
+usesBinderAlt : IrBinder -> IrAlt -> Int
+usesBinderAlt b alt = if anyBinder b alt.irAltBinders then 0 else usesBinder b alt.irAltBody
+
+usesBinderAltM : IrBinder -> Maybe IrAlt -> Int
+usesBinderAltM b Nothing = 0
+usesBinderAltM b (Just alt) = usesBinderAlt b alt
+
+-- ---------------------------------------------------------------
+-- 平凡 / total 判据
+-- ---------------------------------------------------------------
+-- | 可以复制、可以重排的平凡值：变量与字面量、运行时符号引用。
+--   构造子即使字段全平凡也会分配，重复代入会多一次分配，所以不算平凡。
+isTrivial : Ir -> Bool
+isTrivial (IrVar _) = True
+isTrivial (IrInt _) = True
+isTrivial (IrStr _) = True
+isTrivial (IrBool _) = True
+isTrivial (IrFloatLit _) = True
+isTrivial (IrRt _) = True
+isTrivial _ = False
+
+-- | 求值不产生可观察行为（无效应、不失败、终止）：只用于「能否丢弃」。
+--   保守子集：平凡值、全 total 实参的构造、投影 / cast / 尾标记的 total 内层。
+isTotal : Ir -> Bool
+isTotal ir =
+  if isTrivial ir then
+    True
+  else
+    case ir of
+      IrCtor _ _ _ args => allTotal args
+      IrProj base _ _ _ => isTotal base
+      IrCast _ _ inner => isTotal inner
+      IrTail inner => isTotal inner
+      IrVar _ => False
+      IrGlobal _ => False
+      IrRecUpd _ _ _ _ => False
+      IrRt _ => False
+      IrRtApp _ _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+      IrLet _ _ _ => False
+      IrLam _ _ _ => False
+      IrApp _ _ _ => False
+      IrIf _ _ _ => False
+      IrCase _ _ _ _ => False
+      IrNatCase _ _ _ _ _ => False
+      IrConcatMany _ => False
+      IrEffThunk _ _ _ _ _ => False
