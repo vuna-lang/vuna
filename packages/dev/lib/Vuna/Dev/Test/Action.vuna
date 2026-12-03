@@ -1,0 +1,89 @@
+-- | suite case body 可用的动作：host 文件操作与进程内编译器动作。
+--
+-- 外部世界走 `Test.Env.host*`（真实 / mock 由 `Test.Engine` 的宿主解释器决定）；
+-- check / interp / compile / lint / fix 这类编译器动作走 `TestActionOp`，在外层
+-- handler 链里执行。
+module Vuna.Dev.Test.Action where
+
+import Base.Data.Bool
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core as EffCore
+import Base.Effect.Args as EffArgs
+import Base.Effect.Clock as EffClock
+import Base.Effect.Env as EffEnv
+import Base.Effect.Exit as EffExit
+import Base.Effect.Fs as EffFs
+import Base.Effect.Mut
+import Base.Effect.Process as EffProcess
+import Base.Effect.Types
+import Test.Env as TEnv
+import Test.Host
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Diag
+import Vuna.Dev.Test.Env as VEnv
+import Vuna.Lint.Rules
+import Vuna.Test.InProc
+
+-- | 读文本；文件不存在时给空串。
+export readText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+readText path =
+  do
+    content <- TEnv.hostReadFile path
+    pure (fromMaybe "" content)
+
+-- | 读文本；文件不存在时给 `Nothing`。
+export readMaybeText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+readMaybeText path = TEnv.hostReadFile path
+
+-- | 覆盖写文本。
+export writeText : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+writeText path content = TEnv.hostWriteFile path content
+
+-- | 建目录（含父目录）。
+export ensureDir : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+ensureDir path = TEnv.hostEnsureDir path
+
+-- | 全量进程内 check。
+export check : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+check path = TEnv.runScoped (scope (checkIn path))
+
+-- | 内部：check 的实际动作行。
+checkIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: EffCore.Nil) (Check (List Diagnostic))
+checkIn path = Vuna.Test.InProc.checkFile path
+
+-- | 进程内会话 check；返回是否命中会话与诊断。
+export checkSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Bool, Check (List Diagnostic))
+checkSession env source = TEnv.runScoped (scope (checkSessionIn env source))
+
+-- | 内部：会话 check 的实际动作行。
+checkSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Bool, Check (List Diagnostic))
+checkSessionIn env source =
+  Vuna.Test.InProc.checkFileSessionedTracked env.envSession env.envBase source
+
+-- | 进程内 lint。
+export lint : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Finding))
+lint path = TEnv.runScoped (scope (lintIn path))
+
+-- | 内部：lint 的实际动作行。
+lintIn : String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (List Finding))
+lintIn path = Vuna.Test.InProc.lintFile path
+
+-- | 进程内 fix。
+export fix : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, String))
+fix path text = TEnv.runScoped (scope (fixIn path text))
+
+-- | 内部：fix 的实际动作行。
+fixIn : String -> String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (Int, String))
+fixIn path text = Vuna.Test.InProc.fixFile path text
+
+-- | 去掉结尾的所有换行（命令替换语义）。
+export trimNewlines : String -> String
+trimNewlines s = strPack (reverse (dropNewlineChars (reverse (strUnpack s))))
+
+-- | 内部：丢弃开头的连续换行字节（10）。
+dropNewlineChars : List Int -> List Int
+dropNewlineChars [] = []
+dropNewlineChars (c :: rest) = if c == 10 then dropNewlineChars rest else c :: rest

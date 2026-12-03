@@ -1,0 +1,49 @@
+-- | 仓库 suite 的 case 配方：发现阶段产出元数据与 body，运行时再物化成 `Test.Case`。
+--
+-- `Env` 里有临时根、编译器路径与构建桶等一次 run 才确定的值，所以 discovery 不能直接
+-- 构造最终 case；本模块把「稳定的元数据」与「依赖 Env 的 body」分开。
+module Vuna.Dev.Test.CasePlan where
+
+import Base.Effect.Core
+import Test.Case as TCase
+import Test.Env as TEnv
+import Vuna.Dev.Test.Env as VEnv
+
+-- | 一条待执行的 suite case。
+export record CasePlan where
+  -- | 全局唯一 id。
+  planId : String
+  -- | 过滤、调度与超时元数据。
+  planMeta : TCase.Meta
+  -- | 发现失败或显式跳过；`Ready` 才执行 body。
+  planState : TCase.CaseState
+  -- | 该 case 认领的输入路径（绝对路径；`--audit` / `--changed` 用）。
+  planInputs : List String
+  -- | LPT 的默认权重（没有实测耗时时的回退）。
+  planCostHint : Int
+  -- | 运行时 body；闭包捕获本次 run 的 `Env`。
+  planBody : VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+
+-- | 把配方物化成 `Test.Case`。
+export materialize : VEnv.Env -> CasePlan -> TCase.Case
+materialize env plan = TCase.Case plan.planId plan.planMeta plan.planState (plan.planBody env)
+
+-- | 不执行 body 的元数据视图（`--list` / `--inventory` / 调度用）。
+export planMetaOf : CasePlan -> TCase.Meta
+planMetaOf plan = plan.planMeta
+
+-- | case id。
+export planIdOf : CasePlan -> String
+planIdOf plan = plan.planId
+
+-- | 发现状态。
+export planStateOf : CasePlan -> TCase.CaseState
+planStateOf plan = plan.planState
+
+-- | 依赖的输入路径。
+export planInputsOf : CasePlan -> List String
+planInputsOf plan = plan.planInputs
+
+-- | LPT 默认权重。
+export planCostOf : CasePlan -> Int
+planCostOf plan = plan.planCostHint

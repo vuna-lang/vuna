@@ -1,0 +1,135 @@
+-- | 结构化诊断的期望与投影，供 `Test.Case` body 直接构造断言。
+module Vuna.Dev.Test.Diag where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Nat
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import qualified Vuna.Cli.Args
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Diag
+import qualified Vuna.Compiler.Base.Diag.Format
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Vuna.Dev.Test.Action as Action
+import Vuna.Dev.Test.Env as VEnv
+import Vuna.Test.Expect
+
+-- | `.diag.json` 路径 → 相对 test 根的目录；不是 `expected.diag.json` 时给空串。
+export caseRelOf : VEnv.Env -> String -> String
+caseRelOf env diagPath =
+  if not (endsWith "expected.diag.json" diagPath) then
+    ""
+  else
+    relativeTo env.envTestRoot (Vuna.Cli.Args.parentOf diagPath)
+
+-- | 读 `.diag.json` 并解析成期望键序列。
+export expectKeysOf : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List String))
+expectKeysOf env diagPath =
+  do
+    text <- Action.readText diagPath
+    pure (expectKeys env.envRoot env.envTestRoot env.envBase (caseRelOf env diagPath) text)
+
+-- | 把 check 结果投影成与期望同口径的键序列。
+export actualKeysOf : VEnv.Env -> String -> Check (List Diagnostic) -> List String
+actualKeysOf env caseRel (ErrC e) = projectDiags env.envTestRoot env.envBase caseRel (flattenErr e)
+actualKeysOf env caseRel (OkC ds) = projectDiags env.envTestRoot env.envBase caseRel ds
+
+-- | 期望键里是否有 error 级条目。
+export expectHasError : List String -> Bool
+expectHasError keys = anyKey keys
+
+-- | 内部：任一键以 `error|` 开头。
+anyKey : List String -> Bool
+anyKey [] = False
+anyKey (k :: rest) = if startsWith "error|" k then True else anyKey rest
+
+-- | 读不到期望文件（`ErrC`）按没有 error 处理。
+export expectHasErrorOf : Check (List String) -> Bool
+expectHasErrorOf (OkC keys) = expectHasError keys
+expectHasErrorOf (ErrC _) = False
+
+-- | `ExpectDiff` → `Expectation`。
+export diffToExpectation : ExpectDiff -> TExpect.Expectation
+diffToExpectation d = TExpect.expectTrue d.diffName d.diffOk d.diffDetail
+
+-- | 按键序列比较生成断言；期望文件读不到时给一条失败断言。
+export keyExpectations : VEnv.Env -> String -> Check (List String) -> Check (List Diagnostic) -> List TExpect.Expectation
+keyExpectations env diagPath (ErrC e) _ =
+  [TExpect.expectTrue "expect file" False "cannot read ${diagPath}: ${diagText e}"]
+keyExpectations env diagPath (OkC expectedKeys) actualR =
+  map
+    diffToExpectation
+    (compareSortedKeys "diag" expectedKeys (actualKeysOf env (caseRelOf env diagPath) actualR))
+
+-- | check 结果里的全部诊断（`ErrC` 展开 children）。
+export diagsOfCheck : Check (List Diagnostic) -> List Diagnostic
+diagsOfCheck (OkC ds) = ds
+diagsOfCheck (ErrC e) = flattenErr e
+
+-- | `--bless-diag` 写盘文本：结构化诊断 → JSON；路径按夹具约定归一。
+export blessDiagText : VEnv.Env -> String -> List Diagnostic -> String
+blessDiagText env diagPath ds =
+  let
+    raw = Vuna.Compiler.Base.Diag.Format.renderJsonList "en" ds
+    dir = Vuna.Cli.Args.parentOf diagPath
+    t1 = if endsWith "expected.diag.json" diagPath then replaceAllText "${dir}/" "./" raw else raw
+    t2 = replaceAllText "${env.envTestRoot}/" "" t1
+    t3 = replaceAllText env.envBase "<BASE>" t2
+  in replaceAllText env.envRoot "<ROOT>" t3
+
+-- | 内部：把 `haystack` 里所有 `needle` 换成 `replacement`。
+replaceAllText : String -> String -> String -> String
+replaceAllText needle replacement haystack =
+  let
+    chars = strUnpack haystack
+  in strPack (reverse (replaceAllGo needle replacement chars [] chars))
+
+-- | 内部：`replaceAllText` 的递归体（`acc` 逆序累积输出）。
+replaceAllGo : String -> String -> List Int -> List Int -> List Int -> List Int
+replaceAllGo needle replacement rest acc [] = acc
+replaceAllGo needle replacement rest acc (_ :: fs) = replaceStep needle replacement rest acc fs
+
+-- | 内部：在当前位置尝试匹配 `needle` 并替换，不匹配时前进一个字节继续。
+replaceStep : String -> String -> List Int -> List Int -> List Int -> List Int
+replaceStep needle replacement [] acc fs = acc
+replaceStep needle replacement (c :: cs) acc fs =
+  if prefixOfInts (strUnpack needle) (c :: cs) then
+    replaceAllGo
+      needle
+      replacement
+      (dropNInts (length (strUnpack needle)) (c :: cs))
+      (append (reverse (strUnpack replacement)) acc)
+      fs
+  else
+    replaceAllGo needle replacement cs (c :: acc) fs
+
+-- | 内部：第一个字节列表是否为第二个的前缀。
+prefixOfInts : List Int -> List Int -> Bool
+prefixOfInts [] _ = True
+prefixOfInts _ [] = False
+prefixOfInts (a :: xs) (b :: ys) = if a == b then prefixOfInts xs ys else False
+
+-- | 内部：丢弃前 `n` 个字节。
+dropNInts : Int -> List Int -> List Int
+dropNInts n xs =
+  if n <= 0 then
+    xs
+  else
+    case xs of
+      [] => []
+      _ :: rest => dropNInts (n - 1) rest
+
+-- | 内部：把 test 根前缀换成相对路径。
+relativeTo : String -> String -> String
+relativeTo base path =
+  if startsWith "${base}/" path then
+    substring
+      (natFromInt (strLength base + 1))
+      (natFromInt (strLength path - strLength base - 1))
+      path
+  else
+    path
