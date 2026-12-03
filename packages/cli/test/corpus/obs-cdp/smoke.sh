@@ -42,7 +42,13 @@ VUNA_BASE=${VUNA_BASE:-$REPO/packages/base}
 VUNA_OBS_PKG=${VUNA_OBS_PKG:-$REPO/packages/obs}
 
 # socket 路径要短（sun_path 上限 108 字节）。
+# socket 路径受 sun_path（108 字节）限制：CI 的 TMPDIR 很长（/home/runner/...），
+# 超长时退回 /tmp 下的短目录。
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/ocdp.XXXXXX") || exit 1
+if [ ${#tmp} -gt 84 ]; then
+  rm -rf "$tmp"
+  tmp=$(mktemp -d /tmp/ocdp.XXXXXX) || exit 1
+fi
 sock_a=$tmp/a.sock
 sock_b=$tmp/b.sock
 sock_nostart=$tmp/nostart.sock

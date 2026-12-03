@@ -22,7 +22,13 @@ VUNA_DEV=${VUNA_DEV:-$(dirname "$VUNA")/vuna-dev}
   exit 2
 }
 
+# socket 路径受 sun_path（108 字节）限制：CI 的 TMPDIR 很长（/home/runner/...），
+# 超长时退回 /tmp 下的短目录。
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/pkill.XXXXXX") || exit 1
+if [ ${#tmp} -gt 84 ]; then
+  rm -rf "$tmp"
+  tmp=$(mktemp -d /tmp/pkill.XXXXXX) || exit 1
+fi
 # socket 路径里带空格与单引号：路由层把 argv 拼进 `sh -c` 的命令行，引号转义写错会在这里
 # 直接暴露（插件收不到正确的 `--cdp` 地址，就绪行不会出现）。
 mkdir -p "$tmp/it's dir" || exit 1
