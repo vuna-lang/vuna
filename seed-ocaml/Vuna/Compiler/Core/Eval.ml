@@ -599,7 +599,7 @@ let rec v_isHostLabel = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
 
 # 937 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_strHashChars = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__199, dtb__200) -> ((v_strHashChars dtb__200) (((mc1 * 33) + dtb__199) - ((if 1024 = 0 then failwith "division by zero" else ((mc1 * 33) + dtb__199) / 1024) * 1024)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__199, dtb__200) -> ((v_strHashChars dtb__200) ((mc1 * 131) + dtb__199))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))

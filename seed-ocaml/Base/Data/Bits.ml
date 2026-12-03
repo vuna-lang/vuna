@@ -37,3 +37,6 @@ let v_rotr32 = (fun (x : int) (n : int) -> (let m = (n - ((if 32 = 0 then failwi
 
 # 61 "Base/Data/Bits.vuna"
 let v_rol32 = (fun (x : int) (n : int) -> (let m = (n - ((if 32 = 0 then failwith "division by zero" else n / 32) * 32)) in (let low = ((v_shl32 x) m) in (let high = ((v_shr32 x) (32 - m)) in ((v_bor low) high)))))
+
+# 70 "Base/Data/Bits.vuna"
+let v_popcount32 = (fun (x : int) -> (let y0 = ((v_band x) 4294967295) in (let y1 = (y0 - ((v_band ((v_shr y0) 1)) 1431655765)) in (let y2 = (((v_band y1) 858993459) + ((v_band ((v_shr y1) 2)) 858993459)) in (let y3 = ((v_band (y2 + ((v_shr y2) 4))) 252645135) in (let y4 = (y3 + ((v_shr y3) 8)) in (let y5 = (y4 + ((v_shr y4) 16)) in ((v_band y5) 63))))))))

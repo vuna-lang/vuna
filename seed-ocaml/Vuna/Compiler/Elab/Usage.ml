@@ -103,7 +103,7 @@ let v_capCheckFuelFor = (fun (t : Core_dTerm.t_Term) -> (let scaled = (1024 + (4
 
 # 387 "Vuna/Compiler/Elab/Usage.vuna"
 let v_ctorFamilyLinear = (fun (ec : Elab_dTypes.t_Ec) (c : string) -> (match ((Elab_dMeta.v_dtCtorLookupEc ec) c) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__46) -> (match ((Elab_dMeta.v_dtDataLookup (Elab_dTypes.v_dtCtorFamily dtb__46)) (Elab_dTypes.v_ecDatas ec)) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__46) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) (Elab_dTypes.v_dtCtorFamily dtb__46)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__47) -> (Elab_dTypes.v_dtDataLinear dtb__47)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"

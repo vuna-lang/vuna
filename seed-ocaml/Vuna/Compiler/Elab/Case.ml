@@ -315,7 +315,7 @@ let[@tail_mod_cons] rec v_freshTeleVals = (fun (mc0 : (string, Core_dTerm.t_Rig)
 ))
 
 # 480 "Vuna/Compiler/Elab/Case.vuna"
-let v_ctorResultTerms = (fun (c : Elab_dTypes.t_DtCtor) -> (match (Elab_dMeta.v_resultSpine (Elab_dTypes.v_dtCtorType c)) with
+let v_ctorResultTerms = (fun (c : Elab_dTypes.t_DtCtor) -> (match (Core_dTerm.v_resultSpine (Elab_dTypes.v_dtCtorType c)) with
   | { B_dData_dPair.f_Pair_first = dtb__261; B_dData_dPair.f_Pair_second = dtb__262 } -> dtb__262
   | _ -> failwith "DT: impossible branch"
 ))
@@ -340,7 +340,7 @@ let v_allCtorsUnsatisfiable = (fun (ec : Elab_dTypes.t_Ec) (dd : Elab_dTypes.t_D
 # 372 "Vuna/Compiler/Elab/Case.vuna"
 let v_isEmptyFamilyValue = (fun (ec : Elab_dTypes.t_Ec) (depth : int) (v : Core_dTerm.t_Value) -> (match ((Elab_dTypes.v_forceVal ec) v) with
   | Core_dTerm.C_Value_VNeutral (dtb__267) -> (match dtb__267 with
-  | Core_dTerm.C_Neutral_NGlobal (dtb__268, dtb__269) -> (if (B_dData_dBool.v_not (v_rigidIdxVals dtb__269)) then false else (match ((Elab_dMeta.v_dtDataLookup dtb__268) (Elab_dTypes.v_ecDatas ec)) with
+  | Core_dTerm.C_Neutral_NGlobal (dtb__268, dtb__269) -> (if (B_dData_dBool.v_not (v_rigidIdxVals dtb__269)) then false else (match ((Elab_dMeta.v_dtDataLookupEc ec) dtb__268) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__270) -> ((((v_allCtorsUnsatisfiable ec) dtb__270) dtb__269) depth)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
@@ -397,7 +397,7 @@ let v_firstColumnCover = (fun (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) 
   | B_dData_dMaybe.C_Maybe_Just (dtb__283) -> (match dtb__283 with
   | { B_dData_dPair.f_Pair_first = dtb__284; B_dData_dPair.f_Pair_second = dtb__285 } -> (let nd_uscrut10 = ((Elab_dTypes.v_forceVal ec) dtb__285) in (match nd_uscrut10 with
   | Core_dTerm.C_Value_VNeutral (dtb__286) -> (match dtb__286 with
-  | Core_dTerm.C_Neutral_NGlobal (dtb__287, dtb__288) -> (match ((Elab_dMeta.v_dtDataLookup dtb__287) (Elab_dTypes.v_ecDatas ec)) with
+  | Core_dTerm.C_Neutral_NGlobal (dtb__287, dtb__288) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) dtb__287) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | B_dData_dMaybe.C_Maybe_Just (dtb__289) -> ((((((v_firstColumnCoverGo dtb__284) ec) dtb__288) (Elab_dTypes.v_dtDataCtors dtb__289)) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil)
   | _ -> failwith "DT: impossible branch"
