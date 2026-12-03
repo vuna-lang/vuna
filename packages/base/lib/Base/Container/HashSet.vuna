@@ -1,4 +1,4 @@
--- | 键泛型的持久集合，内部是键都映射到 `True` 的 `HashMap a Bool`；构造器不导出。键要求 `Eq` + `Hashable`（同 [Base.Container.HashMap]）；`toList` 按桶序展开，**不保证插入序**，`size` 由底层计数字段 O(1) 读取。
+-- | 键泛型的持久集合，内部是键都映射到 `True` 的 `HashMap a Bool`；构造器不导出。键要求 `Eq` + `Hashable`（同 [Base.Container.HashMap]）；`toList` 按 fragment 序展开，**不保证插入序**，`size` 由底层计数字段 O(1) 读取。
 module Base.Container.HashSet where
 
 import Base.Data.Bool
@@ -39,7 +39,7 @@ member key (HashSet t) = Base.Container.HashMap.member key t
 export fromList : Eq a, Hashable a => List a -> HashSet a
 fromList xs = foldl (\acc, x => insert x acc) empty xs
 
--- | 按桶序展开为列表，**不保证插入序**。
+-- | 按 fragment 序展开为列表，**不保证插入序**。
 export toList : HashSet a -> List a
 toList (HashSet t) = map firstOf (Base.Container.HashMap.toList t)
 
@@ -47,6 +47,6 @@ toList (HashSet t) = map firstOf (Base.Container.HashMap.toList t)
 export size : HashSet a -> Nat
 size (HashSet t) = Base.Container.HashMap.size t
 
--- 经 `toList` 展示（构造器不可见；桶序展开）。
+-- 经 `toList` 展示（构造器不可见；fragment 序展开）。
 instance Show a => Show (HashSet a) where
   show s = "fromList " `++` show (toList s)

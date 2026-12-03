@@ -1,0 +1,53 @@
+-- stdlib：HAMT 同哈希碰撞桶（常量哈希键走桶内 Eq 扫描，insert / lookup / remove 仍正确）。
+import Base.Container.HashMap as HashMap
+import Base.Class.Eq
+import Base.Class.Hashable
+import Base.Data.Int as Int
+
+record Key where
+  keyId : Int
+
+instance Eq Key where
+  (==) a b = a.keyId == b.keyId
+  (/=) a b = a.keyId /= b.keyId
+
+instance Hashable Key where
+  hash _ = 7
+
+build : Int -> HashMap.HashMap Key Int -> HashMap.HashMap Key Int
+build k t = if k <= 0 then t else build (k - 1) (HashMap.insert (Key { keyId = k }) k t)
+
+allPresent : Int -> HashMap.HashMap Key Int -> Bool
+allPresent k t =
+  if k <= 0 then
+    True
+  else
+    case HashMap.lookup (Key { keyId = k }) t of
+      Just _ => allPresent (k - 1) t
+      Nothing => False
+
+removeHalf : Int -> HashMap.HashMap Key Int -> HashMap.HashMap Key Int
+removeHalf k t = if k <= 0 then t else removeHalf (k - 1) (HashMap.remove (Key { keyId = k * 2 }) t)
+
+allMissing : Int -> HashMap.HashMap Key Int -> Bool
+allMissing k t =
+  if k <= 0 then
+    True
+  else
+    case HashMap.lookup (Key { keyId = k * 2 }) t of
+      Nothing => allMissing (k - 1) t
+      Just _ => False
+
+main : String
+main =
+  let
+    t0 = build 400 (HashMap.fromList [])
+    t1 = removeHalf 200 t0
+  in "sz0="
+    ++ strFromInt (HashMap.size t0)
+    ++ " sz1="
+    ++ strFromInt (HashMap.size t1)
+    ++ " present="
+    ++ (if allPresent 400 t0 then "True" else "False")
+    ++ " missing="
+    ++ (if allMissing 200 t1 then "True" else "False")

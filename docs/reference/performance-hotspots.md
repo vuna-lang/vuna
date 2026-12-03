@@ -7,14 +7,13 @@
 
 ## 1. 查找表：泛型 `Base.Container.HashMap k v`
 
-容器在标准库（`packages/base/lib/Base/HashMap.vuna`）：键与值都泛型的 1024 桶（两层 32 叉）持久哈希表、桶内前插、同键新值优先。键需 `Eq` + `Hashable`：String 走 `strHash`，Int 走恒等哈希 + 归一化，元变量编号这类稠密小整数几乎不冲突。String/Int 共用这一个 `HashMap k v`，编译器没有私有 `HashTbl`、也没有 `IntMap`。
+容器在标准库（`packages/base/lib/Base/Container/HashMap.vuna`）：键与值都泛型的 32 叉 HAMT，bitmap + 紧凑子节点数组，满 63-bit 哈希每层取 5 bit（深度 ≤13）；同哈希的键进桶内链表，同键新值优先。键需 `Eq` + `Hashable`：String 走满位宽 `strHash` + avalanche，Int 走恒等哈希。String/Int 共用这一个 `HashMap k v`，编译器没有私有 `HashTbl`、也没有 `IntMap`。
 
 ```text
 HashMap.fromList / insert / insertAll / lookup / member / toList / size / ofNames
 ```
 
-单次查找 ≈ 32 步列表遍历 + 桶内 1–2 次比较；泛型容器的键比较与哈希经 `Eq` / `Hashable` 字典（具体 String/Int 类型下是静态派发）。
-实测（`_scratch/lookup-probe`，OCaml 后端、约 10M 次）：`HashMap<Int,Int>` 1024 个稠密键 12 ns/op、`HashMap<String,Int>` 52 键 25 ns/op、4096 键 59 ns/op（遍历基线 0.5 ns/op）。冷 `check packages/compiler` 的命中量级 ≤10⁵–10⁶，按此成本占比 ≤0.2%；容器改型不做，见 [compiler-benchmarks.md](compiler-benchmarks.md) 的已量化否决清单。
+单次查找 = 深度次 `fragment` + `popcount32` + `Array.get`，最后在桶内做 `Eq`（正常分布下 1–2 次比较）；泛型容器的键比较与哈希经 `Eq` / `Hashable` 字典（具体 String/Int 类型下是静态派发）。`HashMap` 的绝对读数随生成程序与机器变化，统一用 `vuna-perf --only hashmap --only hashmap_remove --only hashmap_collide` 量，基线在 `bench/baselines/programs.json`。
 
 `Sols` 里有两张表：解表（`solsTbl`）与元变量创建深度表（`solsDepth`），键都是元变量
 编号，均用 `HashMap Int`；`metaLookup` 查 `ecSolTbl`（O(1)），`metaLookupList` 只保留给
@@ -218,16 +217,11 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 结论要写清：分配的最大单项是 `vuna.elab.term.body`（1.5 GB / 全跑 16%，见 §2 第 7 条），
 `Ctx` 记账、零向量、族名判定这类结构开销只有千分之几，**不值得继续投入**。
 试过又撤掉 / 不能去的改动（连同原因）：
-- 用量零向量按 depth 共享：`HashMap.insert` 是 copy-on-write（两次 32 元素数组复制），
+- 用量零向量按 depth 共享：`HashMap.insert` 要路径复制分支（bitmap + 紧凑子节点），
   比建 5–10 条 cons 贵一个量级，而收益只是省几条 cons，撤（**不是**「查」慢：查是
-  hash + 两次 `Array.get` + 桶内线性扫，Int 键在小桶里比建 cons 便宜）；
+  hash + 深度次 `popcount32` / `Array.get` + 桶内 `Eq`，Int 键在浅层桶里比建 cons 便宜）；
 - `isDictFamily` 加 `Dict_` 前缀预筛：`startsWith` 会把**两个串都** `strUnpack` 成
   `List Int`（按整串长度分配），与原「扫 17 个类名」同量级，撤；
-- 桶数 1024 → 4096（64×64，只为 Int 键降碰撞）：同窗口 6 次交替最小 14.10 s vs
-  14.05 s，**≈0.3%，噪声量级**，撤。容器真正的上限在「固定 1024 桶 + 桶内链表」：
-  27k 条解表平均桶长 ~26，`toList`/`size` 还是 O(n·桶长)。要动就得换 HAMT（稀疏节点 +
-  完整哈希位）或加宽 `strHash`（intrinsic，涉及核心求值/native/wasm 三份实现 + 主题页），
-  并重新 rotation；按当前读数不值得。
 - 把 binder 类型在绑定点求值成 Value 直接复用（省 `shift`+`eval`）：会改变不透明/擦除
   决策（`isOpaqueRuntimeTyIn` 按**当前**精化重算类型），属语义改动，撤，并把该不变式
   写进 [core.md](core.md) §5。`Ctx` 只保留「求值环境前插维护」这一处结构简化。
@@ -644,21 +638,11 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 `member` 的键扫描。native 口径用 `icount` 拆分：改前 `str_hash` 约占整轮指令的 3%
 （微基准 600k 次、平均 65 字节，旧循环约 12 指令/字节）。
 
-处置：`(h*33 + c) land 1023` 的低 10 位在 64-bit 回绕下保持不变，所以循环内不掩码，
-消息按 4 字节一组推进（`h*33^4 + b0*33^3 + b1*33^2 + b2*33 + b3`，尾字节走单字节循环），
-只在返回前 `and 1023`。OCaml 的 `dtp_strHash` 同步改成尾递归单循环（去掉 `String.iter`
-闭包与 `ref`），wasm 的 `rt_strHash` 也去掉循环内 `and`。哈希值与改前逐字一致：新增
-`compiler/test/corpus/pure_cross/100_str_hash` 锁 0..17 字节、长串与 UTF-8 的 10-bit
-值，ocaml / wasm / native 共用同一 golden。
-
-读数：native `check packages/compiler` **248.79 G → 245.85 G 指令（-1.2%）**，同窗口
-10 组交替的 CPU 中位 **38.13 s → 37.79 s（-0.9%）**、墙钟中位 **24.73 s → 24.44 s
-（-1.2%）**；微基准（600k 次、平均 65 字节）哈希循环 **473.4 M → 261.2 M 指令
-（-45%）**、**169.5 M → 60.7 M 周期（-64%）**。只做「去掩码 + 立即数 `imul`」的
-单字节版本微基准是 270.0 M 指令 / 127.4 M 周期，端到端指令 -1.3%、但第 10 组 CPU
-中位比四字节版本高约 1%。天花板：把哈希降到 0 最多约 **-3%**；继续压要动 `HashMap`
-的桶宽 / 名字层（10-bit 把 14k 定义摊到 1024 桶，桶内 `Eq` 比较与 `Loader.Modules`
-的重复模块名解析才是剩余成本），不在这个循环里。
+当前实现：`strHash` 是满 63-bit 多项式 `h = h*131 + byte`（63-bit 回绕，不再取 1024 桶）；
+native 按 4 字节一组推进（`h*131^4 + b0*131^3 + b1*131^2 + b2*131 + b3`，尾字节单循环），
+OCaml / wasm 走单循环；`Base.Class.Hashable.hashStr` 在结果上再做一次 avalanche。
+`compiler/test/corpus/pure_cross/100_str_hash` 锁短串、长串与 UTF-8 的满位宽值，
+ocaml / wasm / native 共用同一 golden。
 
 **已处置（open import 的模块名解析）**：`namespacesOfWith` 已经缓存模块表与 open
 import 名，但每个裸名解析仍对**每个 open 模块**走 `exportIndexOfModuleIn`：先

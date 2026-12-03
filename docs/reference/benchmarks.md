@@ -126,8 +126,8 @@ native / wasm 列与对手写 C 的对照见该文件；t3 行取 2026-11-26 nat
       签名支持隐式 `{a : Type}`。
    2. **Array 原语与库**（见 [primitives.md](primitives.md) §6.1、
       [stdlib.md](stdlib.md)）；`arrayEmpty` 用 non-expansive 的 `[||]` 让空表在 OCaml 侧可泛化。
-   3. **HashMap 桶改造与泛型化**：`Array (Array (List ...))`；`HashMap k v` 统一 String/Int
-      两套容器（无 `IntMap`），统一 `fromList []`。
+   3. **HashMap 改为 32 叉 HAMT**：bitmap + 紧凑子节点，满 63-bit 哈希每层 5 bit；
+      `HashMap k v` 统一 String/Int 两套容器（无 `IntMap`），统一 `fromList []`。
 
 优化后跑 `sh bench/update-baselines.sh --only programs` 重标并在这里记录。
 
@@ -512,9 +512,9 @@ wasm 删掉 wat 机器后连纯程序也小了 ~4%。上表 native 两列是「�
 - **比值口径是「库 vs 手写最优实现」**，不是后端之间的公平对照：OCaml 侧的 `Map`/`Set`
   也是树、`List.sort` 是特化排序，而 vuna 侧是泛型容器 + 字典派发；
 - `hashmap_remove` 的常数最大（OCaml 后端 6.8x、native 29.6x）：持久 `HashMap` 每次
-  `insert`/`remove` 都要 copy-on-write 两个 32 元素数组并做桶内去重，对手是可变
-  `Hashtbl`。这是持久化的代价，不是复杂度退化（`checks.vuna-container-growth` 锁
-  O(1)/O(log n) 的增长形状）；
+  `insert`/`remove` 都要复制路径上的 HAMT 分支（bitmap + 紧凑子节点）并做桶内去重，
+  对手是可变 `Hashtbl`。这是持久化的代价，不是复杂度退化（`checks.vuna-container-growth`
+  锁 O(1)/O(log n) 的增长形状）；
 - `sort_lib` 的 OCaml 后端 2.71x 来自泛型比较闭包与拆半/归并的分配；`Sort.sortBy` 对
   已有序输入直接返回原列表（编译器里的排序点大多命中这条）；
 - wasm 的绝对 ms 含 node 启动地板；native/wasm 与 OCaml 后端的比值见
