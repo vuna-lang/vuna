@@ -22,3 +22,5 @@
 | DEC-nocompact | 不做移动 / 压缩 GC：精确根按槽 kind 过滤只省约 11% 的字，且 CPS 后约 39% 值位置 kind 未知；因此不为压缩 GC 补 CPS 合成 binder 的 kind | [native-gc-design.md](native-gc-design.md) §5.3、[architecture-target.md](../architecture-target.md) D3 |
 | DEC-wasmstack | wasm 不追浏览器默认 1 MB 栈：非尾深程序在 `.bench` 里显式 `targets=ocaml,native` 排除，不为了凑 wasm 覆盖改程序机制；`--stack-size` 只用于本地诊断 | [wasm.md](wasm.md) §8、[TIERS.md](../../bench/programs/TIERS.md)「目标矩阵」 |
 | DEC-class-keyword | 类型约束声明关键字用 `class`：与 `instance` / `deriving` 组成 Haskell/Lean 同形三件套；不接受 `typeclass` / `interface` / `trait` 作别名 | [records-classes.md](records-classes.md)、[frontend-syntax.md](frontend-syntax.md) |
+| DEC-log-ambient | 日志 / 观测开关保持 ambient 运行时配置（`VUNA_LOG*` / `VUNA_OBS*` / 原始 argv），不作为显式参数穿过 `Elab` / `Conv` / codegen 纯函数 | [observability.md](observability.md) §1 O8/O13、[logging.md](logging.md) |
+| DEC-test-target | 包内单测固定跑 OCaml，不给 `vuna test` 加 `--target`；跨后端覆盖由 suite 的 `matrix` 承担 | [testing.md](testing.md) §3 |
