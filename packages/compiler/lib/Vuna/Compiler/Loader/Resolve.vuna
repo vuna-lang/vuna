@@ -218,7 +218,7 @@ walkNamespacePathsFuel fuel modules m segs =
   else
     OkC (m, segs)
 
--- | 在导出表里找最长匹配的点号路径前缀（`Map` / `Base.Container.Map`），返回 target 与消费的段数。
+-- | 在导出表里找最长匹配的点号路径前缀（`HashMap` / `Base.Container.HashMap`），返回 target 与消费的段数。
 longestNamespaceEntry : List ExportEntry -> List String -> Maybe (String, Int)
 longestNamespaceEntry es segs = longestNamespaceEntryGo es segs (List.length segs)
 
