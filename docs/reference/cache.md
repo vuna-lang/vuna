@@ -9,10 +9,29 @@
 
 | 域 | 内容 | 生命周期 |
 | --- | --- | --- |
-| `pkg` | 取来的包源码（`pkg-source 1`，见 [package-store.md](package-store.md)） | 显式 fetch；`deps clean` / `deps prune` 管理 |
+| `pkg-source` | 取来的包源码（tag `pkg-source/1`，见 [package-store.md](package-store.md)） | 显式 fetch；`deps clean` / `deps prune` 管理 |
 
 编译产生的模块状态不再进对象库，按包落在 `<pkg>/.vuna/modules/<pkgKey>/<模块名路径>.state`
 （见下）。
+
+## 域与准入
+
+**域 = `Base.Store` framing 的 tag 族**：`storeObjectTag "<kind>"` 的 kind，或独立 tag
+常量去掉版本段（`packageTag = "pkg-source/1"` ⇒ `pkg-source`）。`checks/lib/store-domains.sh`
+（`vuna-static` 的一部分）扫这三处来源（另含直接以字面量传给 Store 读写 / 编解码函数的
+第一实参作兜底），与 `checks/data/store-domains.txt` 白名单比对；白名单外的域、白名单里
+扫不到的域、以及一条都扫不到（`Store` API 改名导致门禁空跑）都失败。
+
+当前域：
+
+| 域 | 落盘位置 | 类型 |
+| --- | --- | --- |
+| `module-state` | `<pkg>/.vuna/modules/<pkgKey>/<模块名路径>.state` | `Driver.Iface.ModuleState` |
+| `pkg-source` | `<项目根>/.vuna/packages/objects/pkg/<64hex>` | `Frontend.Packages.Pkg.PackageFile` 列表 |
+
+准入要求：生产耗时 > 读取耗时、高频路径净省 ≥ 1 s、域名有对应阶段模型类型。
+**中间表示**（`Cst` / `Ast` / `Rast` / `Core` / `Ir` / 效应机器）不建域。
+`addrOf [kind, …]` 的**地址分段**是寻址规则，不是 Store tag 族，不进域名白名单。
 
 `views/`、`check-outcome`、`tool-context`、`target-out`、`module-header`、`units`、`blobs`、
 `splitptr` 都已删除。默认 `vuna pack` 直接写 `<pkg>/.output`；effect 测试与 REPL 动作在
@@ -195,9 +214,9 @@ seed 的 `build-id`，同一份编译器源码在编译器插件与 LSP 插件�
 （`no-iface` / `reexport-dirty`）。
 
 **结构化观测**（`VUNA_OBS>=1`）走另一条通道：`Driver/Compile` 与 `Driver/Dt` 的阶段跨度
-（`vuna.load` / `vuna.elab` / `vuna.iface.compute` / `vuna.codegen.split` …）。对象库读/写本身是
-`ph:"X"` 跨度：`Base.Store` 的 `storeObjectReadEff` / `storeObjectWriteEff` 分别发
-`vuna.cache.lookup` / `vuna.cache.write`。
+（`vuna.load` / `vuna.elab` / `vuna.iface.compute` / `vuna.codegen.split` …）。模块状态的读/写
+在调用点包 `ph:"X"` 跨度（`IfaceStore` 的 `vuna.cache.lookup` / `vuna.cache.write`）；
+`Base.Store` 本身是纯 framing 层，不发跨度。
 
 ## 已知边界
 
