@@ -9,7 +9,7 @@ run: "$VUNA" pack "$TMPDIR/n113" >/dev/null 2>&1
 exit: 0
 # 超时：先建一个连接（accept 有 pending），第二次 accept 与 recv 都没进展 → timeout；
 # 小载荷 send 有缓冲空间 → ok。
-run: sh -c 'rm -f "$TMPDIR/n113.sock"; VUNA_N113_SOCK="$TMPDIR/n113.sock" "$TMPDIR/n113/.output/bin/n113" timeout 2>&1'
+run: sh -c 'rm -f "$TMPDIR/n113.sock"; VUNA_N113_SOCK="/tmp/vuna-n113-$$.sock" "$TMPDIR/n113/.output/bin/n113" timeout 2>&1'
 exit: 0
 out-contains: accept2=timeout recv=timeout send=ok
 # 句柄失效：重复 close → NetBadHandle，entry 收口（exit 1）。
