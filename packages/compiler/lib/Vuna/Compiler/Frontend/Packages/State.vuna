@@ -5,8 +5,8 @@ module Vuna.Compiler.Frontend.Packages.State where
 -- `VUNA_PKG_STATE` 指向可写目录。建不出来就直接报错，不回退到共享 store——静默回退会让
 -- 「这份状态写在哪、下一次从哪读」重新变成隐式约定。
 --
--- 目录名已进三处遍历跳过名单（`Packages.Source.skipSourceDir`、`Files.skipGenerated`、
--- `Clean.skipCleanDir`），因此状态产物不会进入包内容摘要。
+-- 目录名已进遍历跳过名单的唯一真源 `Base.SkipDir`（`.vuna` 是 `SKVuna`，包内容 /
+-- 工具遍历 / 索引扫描 / 清理四个角色都覆盖），因此状态产物不会进入包内容摘要。
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes

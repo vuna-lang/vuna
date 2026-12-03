@@ -1,0 +1,109 @@
+-- | 目录遍历跳过名单的唯一真源：闭合枚举（名字 + 角色），消费点按角色取子集。
+module Vuna.Compiler.Base.SkipDir where
+
+import Base.Class.Enumerate
+import Base.Data.List as List
+import Base.Data.String as String
+
+-- 遍历目录时「哪些目录名整棵剪掉」原先在四个地方各写一份字符串链
+-- （包内容收集 `Packages.Source`、工具遍历 `Files`、索引扫描 `Index.Scan`、
+-- 清理 `Clean`），名单互相漂移。现在名单只有一份：下面的 `SkipDir` 是**闭合枚举**，
+-- 每项一条名字；各消费点按**角色**取子集（`skipsFor`）。
+--
+-- 角色不是装饰：包内容与工具扫描的取舍不同（包内容要收 `test/` 夹具，索引扫描
+-- 不与 `Files` 完全同集），清理又不该跳过 `corpus`（它要删到项目内任何文件）。所以
+-- 用「名字 × 角色」而不是一个 bool 谓词。
+--
+-- `skipDirRoles` 对 `SkipDir` 穷尽匹配：新增目录名必须在这里与各角色一起决定归属，
+-- 漏接是编译错误，不需要另设 check 期一致性门禁。
+export data SkipDir(..) : Type where
+  -- | 版本库元数据。
+  SKGit : SkipDir
+  -- | 本地缓存（`.local`）。
+  SKLocal : SkipDir
+  -- | 构建输出（`.output`）。
+  SKOutput : SkipDir
+  -- | 包状态目录（`.vuna`）。
+  SKVuna : SkipDir
+  -- | 分离构建的中间目录（`.vuna-build`）。
+  SKVunaBuild : SkipDir
+  -- | direnv 的本地环境目录（`.direnv`）。
+  SKDirenv : SkipDir
+  -- | 依赖安装树。
+  SKNodeModules : SkipDir
+  -- | 编辑器扩展缓存。
+  SKVscode : SkipDir
+  -- | 开发插件缓存。
+  SKDshPlugins : SkipDir
+  -- | 临时草稿目录。
+  SKScratch : SkipDir
+  -- | 仓库内信任锚点。
+  SKSeed : SkipDir
+  -- | 构建产物 out-link。
+  SKResult : SkipDir
+  -- | 测试夹具目录（里面大量是故意不合法的源码）。
+  SKCorpus : SkipDir
+deriving (Enumerate)
+
+-- | 跳过目录的条目名（不是路径）。
+export skipDirName : SkipDir -> String
+skipDirName SKGit = ".git"
+skipDirName SKLocal = ".local"
+skipDirName SKOutput = ".output"
+skipDirName SKVuna = ".vuna"
+skipDirName SKVunaBuild = ".vuna-build"
+skipDirName SKDirenv = ".direnv"
+skipDirName SKNodeModules = "node_modules"
+skipDirName SKVscode = ".vscode"
+skipDirName SKDshPlugins = ".dsh-plugins"
+skipDirName SKScratch = "_scratch"
+skipDirName SKSeed = "seed"
+skipDirName SKResult = "result"
+skipDirName SKCorpus = "corpus"
+
+-- | 遍历策略：包内容 / 工具遍历 / 索引扫描 / 清理。
+export data SkipRole(..) : Type where
+  -- | 包内容收集与构建扫描：生成物与本地状态不进内容摘要，夹具也不进。
+  SRPackage : SkipRole
+  -- | 工具遍历（fmt / lint / doc / test）：避开故意不合法的夹具，编辑器缓存也不扫。
+  SRGenerated : SkipRole
+  -- | 索引扫描（`vuna-dev map` / `api` / LSP）：只扫包模块源码。
+  SRIndex : SkipRole
+  -- | 清理遍历：不跟进构建产物与本地状态，但**不**跳过夹具目录。
+  SRClean : SkipRole
+deriving (Eq)
+
+-- | 某目录名在哪些角色下被跳过（穷尽匹配：新增名字会在这里失败）。
+skipDirRoles : SkipDir -> List SkipRole
+skipDirRoles SKGit = [SRPackage, SRGenerated, SRIndex, SRClean]
+skipDirRoles SKLocal = [SRPackage, SRGenerated, SRIndex]
+skipDirRoles SKOutput = [SRPackage, SRGenerated, SRIndex]
+skipDirRoles SKVuna = [SRPackage, SRGenerated, SRIndex, SRClean]
+skipDirRoles SKVunaBuild = [SRGenerated]
+skipDirRoles SKDirenv = [SRPackage, SRGenerated, SRIndex, SRClean]
+skipDirRoles SKNodeModules = [SRPackage, SRGenerated, SRIndex, SRClean]
+skipDirRoles SKVscode = [SRGenerated, SRIndex, SRClean]
+skipDirRoles SKDshPlugins = [SRGenerated, SRIndex, SRClean]
+skipDirRoles SKScratch = [SRPackage, SRGenerated, SRIndex, SRClean]
+skipDirRoles SKSeed = [SRPackage, SRIndex, SRClean]
+skipDirRoles SKResult = [SRPackage, SRGenerated, SRIndex, SRClean]
+skipDirRoles SKCorpus = [SRPackage, SRGenerated]
+
+-- | 某角色下要跳过的目录名集合（展示 / 测试用；遍历热路径用 `skipDirIn`，不建这张表）。
+export skipsFor : SkipRole -> List String
+skipsFor role = map skipDirName (filter (\d => mem role (skipDirRoles d)) allValues)
+
+-- | 按条目名判定是否跳过（某个角色下）。遍历每遇到一个目录条目都调用，逐项比较该名字
+-- 是否属于该角色，不分配中间列表。
+export skipDirIn : SkipRole -> String -> Bool
+skipDirIn role name = skipDirInGo role name allValues
+
+skipDirInGo : SkipRole -> String -> List SkipDir -> Bool
+skipDirInGo role name [] = False
+skipDirInGo role name (d :: rest) =
+  if skipDirName d == name && mem role (skipDirRoles d) then True else skipDirInGo role name rest
+
+-- | `result-*` 是 out-link 的兄弟目录（`result-<name>`）：名字族不在闭合项里，只清理
+-- 路径需要按前缀剪掉。
+export isResultSibling : String -> Bool
+isResultSibling name = startsWith "result-" name
