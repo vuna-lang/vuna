@@ -13,7 +13,7 @@ exit: 0
 run: sh -c 'mkdir -p "$TMPDIR/org-lsp-cache"'
 # 构造 JSON-RPC 帧（每行一个紧凑 JSON；text 里换行必须是转义序列 \n）。
 run: pkg="$TMPDIR/org-pkg/mid"; src="$pkg/lib/Mid.vuna"; { jq -cn --arg uri "file://$pkg" '{jsonrpc:"2.0",id:1,method:"initialize",params:{rootUri:$uri,capabilities:{}}}'; jq -cn '{jsonrpc:"2.0",method:"initialized",params:{}}'; jq -cn --arg uri "file://$src" --rawfile text "$src" '{jsonrpc:"2.0",id:2,method:"textDocument/didOpen",params:{textDocument:{uri:$uri,languageId:"vuna",version:1,text:$text}}}'; jq -cn '{jsonrpc:"2.0",id:3,method:"shutdown"}'; jq -cn '{jsonrpc:"2.0",method:"exit"}'; } > "$TMPDIR/lsp-org.jsonl"; LC_ALL=C awk '{ printf "Content-Length: %d\r\n\r\n%s", length($0), $0 }' "$TMPDIR/lsp-org.jsonl" > "$TMPDIR/lsp-org.frames"
-run: sh -c 'VUNA_PKG_STATE="$TMPDIR/org-state" TMPDIR="$TMPDIR/org-lsp-cache" "$VUNA" lsp < "$TMPDIR/lsp-org.frames" > /dev/null 2>&1'
+run: sh -c 'VUNA_PKG_STATE="$TMPDIR/org-state" TMPDIR="$TMPDIR/org-cache" "$VUNA" lsp < "$TMPDIR/lsp-org.frames" > /dev/null 2>&1'
 exit: 0
 # LSP 写回产生了 mid 的接口对象。
 run: sh -c 'test -n "$(find "$TMPDIR/org-state/modules" -type f | head -1)"'
