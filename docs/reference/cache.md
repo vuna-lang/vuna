@@ -89,9 +89,11 @@
 
 因此缓存键另有一层**二进制身份** `cache-tag`：`nix/build/packages.nix` 在构建
 `vuna-seed` / `vuna-ocaml-compiler` / `vuna-native-compiler` 后写入 `$out/cache-tag`（= 产物二进制的 sha256），
-产品安装时复制同一个文件。每个插件派生也把**构建它的编译器**（产品默认 seed）的
-`cache-tag` / `build-id` 原样装到自己的 `$out/`：插件进程里的工具链读可执行文件旁的
-身份，必须与编译器插件一致。运行时读取顺序：
+产品安装时复制同一个文件。每个插件派生装到自己 `$out/` 的 `cache-tag` 来自构建它的 seed；
+`build-id` 则必须是**内嵌编译器源码闭包**的身份（`vuna-compiler-build-id` 派生：旧 seed 对当前
+compiler 源码 `pack --no-compile` 得到，不链接）。seed 按需轮换、允许落后于源码，若插件拿
+seed 的 `build-id`，同一份编译器源码在编译器插件与 LSP 插件里会得到两个 `pkgEnv`，模块状态
+地址随进程分叉（check 写的 LSP 读不到）。运行时读取顺序：
 `VUNA_CACHE_TAG`（排障/测试）→ `$out/cache-tag` → 回退 `build-id`（开发构建与旧安装）。
 
 它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed-ocaml/build-id` 仍是源码身份）。
