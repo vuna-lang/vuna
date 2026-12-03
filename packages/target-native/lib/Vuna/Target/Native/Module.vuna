@@ -1297,7 +1297,7 @@ floatNonNegLeaf : FGen -> String -> List Ir -> Bool
 floatNonNegLeaf st sym args =
   if sym == "floatFromInt" then
     case args of
-      [a] => nonNegative (rangeOf st.fgRanges a)
+      [a] => nonNegative (rangeOf st.fgRanges a) && normOf st a
       _ => False
   else
     False
@@ -1514,7 +1514,7 @@ normSignInstrs ins s r k =
 genDivInto : Int -> FGen -> List Reg -> Ir -> DivPlan -> Maybe (Reg, List Instr, List Reg)
 genDivInto bud st pool a (DivShift k) =
   let
-    nonNeg = k == 0 || nonNegative (rangeOf st.fgRanges a)
+    nonNeg = k == 0 || (nonNegative (rangeOf st.fgRanges a) && normOf st a)
     -- 负数分支把「63-bit wrap + 除 2^k」融成一条 `lea` + 条件传送。
     -- `wrap(y) = (y<<1)>>1`，`shl` 之后的符号位就是 63-bit 值的符号 `w`：
     --   `w >= 0: w >> k      = (2y) >> (k+1)`
@@ -2200,7 +2200,7 @@ condBranch : FGen -> Ir -> Maybe (List Instr, String)
 condBranch st (IrRtApp sym [IrRtApp (RtC RtSub) [a, IrInt c], IrInt 0]) =
   case branchInverse (irRtSymText sym) of
     Just inv =>
-      if c >= 0 && firstOf (rangeOf st.fgRanges a) >= c then
+      if c >= 0 && fitsImm32 c && firstOf (rangeOf st.fgRanges a) >= c then
         case atomOperand st a of
           Just op => Just ([ICmp op (OpImm c)], inv)
           Nothing => Nothing
@@ -2227,8 +2227,14 @@ condBranch st (IrRtApp sym args) =
         Nothing => Nothing
 condBranch _ _ = Nothing
 
+-- | 能否作为 x86 指令的立即数操作数（符号扩展 32 位）。
+fitsImm32 : Int -> Bool
+fitsImm32 n = n >= -2147483648 && n <= 2147483647
+
 atomOperand : FGen -> Ir -> Maybe Operand
-atomOperand _ (IrInt n) = Just (OpImm n)
+-- x86 的 `cmp` / `add` / `sub` 立即数只接受符号扩展 32 位；更大的常量交给通用路径
+-- 先落到寄存器（`mov r64, imm64` 合法），不在这里直接当立即数。
+atomOperand _ (IrInt n) = if fitsImm32 n then Just (OpImm n) else Nothing
 atomOperand st (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
