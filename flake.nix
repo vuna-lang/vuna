@@ -1,10 +1,18 @@
 {
   description = "vuna — 函数式编程语言 vuna 的编译器";
 
-  # 使用 nixos-unstable channel 的官方 tarball 作为 nixpkgs 输入。
-  # 原因：当前网络下 github.com 的 archive 端点不可达，而 channels.nixos.org 可用。
-  # 若能正常访问 GitHub，可改为 "github:NixOS/nixpkgs/nixos-unstable"。
+  # nixpkgs 输入跟随 nixos-unstable 分支；flake.lock 固定具体 revision。
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  # 公开只读二进制缓存：CI 推 `.#prewarm` 工具链产物；受信用户或启用
+  # `accept-flake-config` 的环境自动命中，不受信环境仍用 `cachix use vuna-lang`。
+  nixConfig = {
+    extra-substituters = [ "https://vuna-lang.cachix.org" ];
+    extra-trusted-public-keys = [
+      "vuna-lang.cachix.org-1:ev2NdpUc0g168HjFRXL5l3+7bAxULY94mHrjJt2/pb4="
+    ];
+    connect-timeout = 10;
+  };
 
   # 构建图按职责拆在 nix/ 下：
   #   build/   —— flake outputs：common / packages / run-tests / outputs

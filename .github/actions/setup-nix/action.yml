@@ -1,7 +1,8 @@
 name: setup-nix
 description: 安装 Nix 与 Cachix（只读 substituter）。
 
-# 所有 CI job 共用的一份 Nix 环境：substituter / 公钥只在这里定义。
+# 所有 CI job 共用的一份 Nix 环境：CI 显式设置 substituter / 公钥，不依赖 flake
+# 配置是否被信任；flake.nix 的 nixConfig 面向本地开发，两处使用同一个缓存与公钥。
 # 第三方工具闭包直接从 cache.nixos.org 取：实测冷取与恢复 477 MB 的 GHA store 缓存
 # 总耗时相当，而恢复还要多付一次解压与 store 注册，所以不另设缓存。
 # 口径见 docs/reference/github-workflow.md「二进制缓存」。
