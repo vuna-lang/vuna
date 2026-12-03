@@ -199,7 +199,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
   `pack --no-compile` 的 `diff -r`（本轮的四处改动两者都通过）。
 - `nix run .#vuna-run-tests` 默认用**测试专用根** `~/.vuna/test-store`（suite 会故意截断
   store 里的对象，不能与开发缓存共用）。要量冷读数就直接
-  `VUNA_PKG_STATE=$(mktemp -d) nix run .#vuna-dev -- suite test/suite.toml`。
+  `VUNA_PKG_STATE=$(mktemp -d) nix run .#vuna -- test --all`。
 
 ## 反模式
 

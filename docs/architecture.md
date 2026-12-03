@@ -47,10 +47,11 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：Files / FixityEnv / Index（+子模块）/ Interp /
   EffectRun / Sig / Doc.{Comments,Types} / Cli.{Args,Parse}；JSON 在 vuna-json（`packages/json/lib/`）：
   Json（+Frame/Rpc/Server）。
-产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Fmt / Lint / Lsp / Repl / Doc / Search / Run /
-  TestRunner 与 Cli.{Spec,Registry,Help,Err,Suggest,Fmt,Index,Repl,Test}；Obs（+子模块 Types/Read/
+产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Fmt / Lint / Lsp / Repl / Doc / Search / Run
+  与 Cli.{Spec,Registry,Help,Err,Suggest,Fmt,Index,Repl}；Obs（+子模块 Types/Read/
   Validate/Summarize/Run；可观测性工具链，见 [reference/observability.md](reference/observability.md)）。
-开发/维护命令（suite / obs / 错误码文档 / IR dump）在独立插件 `packages/dev`（二进制 `vuna-dev`）。
+测试入口（unit / typed / family / steps）在独立插件 `packages/test-cli`（二进制 `vuna-test`）；
+维护命令（测试 inventory / audit / ledger、obs、错误码文档、IR dump）在 `packages/dev`（二进制 `vuna-dev`）。
 依赖图：vuna → vuna-compiler → {vuna-ir, vuna-compiler-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
   vuna-target-native / vuna-target-wasm 只依赖 base + compiler-base + ir，由编译器按 `--target` 起进程。
 中立库 vuna-http（模块根 packages/http/lib/）：Http.{Header,Request,Response,Parse,Render}，
@@ -58,9 +59,10 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
   （见 [reference/http.md](reference/http.md)）；依赖图 vuna-http → vuna-base。
 生态层 vuna-web（模块根 packages/web/lib/）：Web.{View,Route,Server,App,Main}，HTML 视图 +
   路由匹配 + 应用值 + 服务端根；依赖 vuna-base / vuna-http，不进 seed（见 [reference/web.md](reference/web.md)）。
-测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Expect,Fixture,Host,Schedule,Engine,Report,
-  Bundle,Project,Property}，测试引擎的通用层（Case 模型、断言、夹具、宿主策略、调度与报告）；
-  只依赖 vuna-base，不进 seed；vuna 自己的 corpus / steps / 矩阵适配在 packages/dev
+测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Fixture,Host,Schedule,
+  Engine,Report,Bundle,Project,Property}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
+  宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；vuna 自己的 unit / typed / corpus /
+  steps / 矩阵适配在 packages/test-cli
   （见 [reference/testing.md](reference/testing.md)）。
 编排工具 vuna-web-cli（模块根 packages/web-cli/lib/，二进制 vuna-web-cli）：读应用包上下文、
   生成适配包、复用 Driver.CompilerCli 构出服务端二进制；依赖编译器包，不进 seed，不属于产品 CLI。
@@ -237,8 +239,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   实际 `Driver.Dt.dtEvalFile`）、`Vuna.Repl.runRepl`（`:type/:load/:reload/:browse`）、
   `Vuna.Repl.Server.runReplServer` / `Vuna.Repl.Client.runReplClient`（`vuna repl serve --listen` / `vuna repl client --addr`；
   协议与 agent 配方见 [tooling.md](reference/tooling.md) §5）、
-  `Vuna.Run.runRun`（`vuna run`）、`Vuna.TestRunner.runTests`（`TestOpts`：filter/list/verbose/
-  fail-fast）、`Vuna.Doc.runDoc`（docstring -> 单文件 HTML；`Vuna.Doc.{Comments,Model,Prose,Html,Run}`）、
+  `Vuna.Run.runRun`（`vuna run`）、`Vuna.TestRunner`（`UnitOpts`：filter / list / verbose / fail-fast / jobs / timeout）、`Vuna.Doc.runDoc`（docstring -> 单文件 HTML；`Vuna.Doc.{Comments,Model,Prose,Html,Run}`）、
   `Vuna.Search.runSearch`、`Vuna.Files.collectVunaFiles`；fmt/lint 见 `Fmt.formatSourceWith` /
   `Lint.runLint`；诊断渲染（short/human/JSON）见 `Base.Diag.Format`（模型见
   [diagnostics.md](reference/diagnostics.md)）；效果显式化：`packages/{cli,toolchain}/lib` 与 compiler 壳层

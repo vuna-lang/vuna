@@ -98,7 +98,8 @@ vuna help [<command>...]
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
-vuna-dev suite [FILE]               原生 suite（test/suite.toml）
+vuna test [DIR] [--all]         测试入口（unit / typed / family / steps）
+vuna-dev test inventory|audit|ledger   测试账本维护
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
 vuna-dev api <Module.name>          模块签名面
 vuna-dev goal <file.vuna>           洞的目标与上下文
@@ -120,7 +121,7 @@ family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | `--fix` + `--dry-run` | 应用 / 预览自动修复（`lint`）；`check --fix` 只应用 warning 的 machine-applicable suggestion（当前：未使用 import） |
 | `--json` | 单行 JSON 输出（`lint --format json`、`search`、`errors`、`dev suite`、`dev obs summarize`） |
 | `--format text\|json\|github\|sarif` | 诊断渲染格式（`lint`） |
-| `--jobs auto\|N` | 并行度（`test` / `dev suite`；`dev suite` 未给出时用 `[suite].jobs`，`auto` 强制探测） |
+| `--jobs auto\|N` | 并行度（`test`；未给出时用 `[test].jobs`，`auto` 强制探测） |
 | `--timeout SECS` | 单个 case 预算的上限（`dev suite`；更紧的 family `timeout` 仍生效） |
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`dev suite`；CI 并行分片） |
 | `--filter` / `--select` / `--ignore` / `--only` / `--tier` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |

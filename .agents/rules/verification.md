@@ -24,7 +24,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   也仍是旧文件集。新增文件后先 `git add` 再跑验证。
 - **后端产物不缓存**：每次 `compile` / `pack --target <t>` 都启动 `vuna-target-<t>` 插件，
   产物由本次插件进程写出。改 `packages/target-native/` / `packages/target-wasm/` 后直接
-  重跑即可确认 `runtime.s` / `.wat` 这类文本真的变了；`vuna-dev suite` 每个 case 自带
+  重跑即可确认 `runtime.s` / `.wat` 这类文本真的变了；`vuna test` 每个 case 自带
   独立 store，是可靠口径。
 - 测试别为验证一处改动跑全量：先 `--only <owner/family>`，必要时再 `--filter PAT`。
 - 只有纯 `Int`/`String`/`Bool` 的夹具能走核心求值（进程内 interp 阶段）；`main : Eff [] a` 走

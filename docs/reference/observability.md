@@ -506,7 +506,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 | suite `108_obs_cdp.steps` | `vuna-dev obs serve --cdp`：就绪行、六条 CDP 请求（WS 文本帧）、`getIsolateId`=trace pid、`profile.samples`==cpu 采样数、未知方法 `-32601`、跨进程 profile 逐字节一致、与 `convert --to cpuprofile` 逐字节等价、`-32000`+退出码 1、参数错误退出码 2、unix socket 清理；有 Node 时再验原生 WS 端点（独立算 `Sec-WebSocket-Accept`）+ `/json/version` `/json/list` + `Profiler.*` + ping/pong（无 Node 打印 SKIP） |
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh checks/lib/eff-boundary.sh`、
-`sh checks/lib/ir-boundary.sh`、`vuna-dev suite test/suite.toml --only 90/steps_native/107_observability --only 90/steps_native/108_obs_cdp`、
+`sh checks/lib/ir-boundary.sh`、`vuna test packages/cli --only cli/steps_native/107_observability --only cli/steps_native/108_obs_cdp`、
 `checks.vuna-metrics`；`#line` 定稿后**一次** seed rotation（先 `nix build .#vuna-ocaml-compiler
 --out-link result-compiler`，再 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler`——轮换要
 固定的二进制，而 out-link 可能指向旧产物）。
