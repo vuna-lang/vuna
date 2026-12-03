@@ -102,7 +102,7 @@ record 是一等声明：`Elab.Records.recordsOfDecls` 只收集 `RecordMeta`，
 `record` 恒装箱；普通 `data` 恒带 tag。
 
 字段表随 `msCached.cachedDatas` 跨包流动（普通 `data` 为空表），所以抽象记录
-（`07_export_abstract`）也能字段访问 / 更新；工具面（`vuna api` / LSP hover）按
+（`07_export_abstract`）也能字段访问 / 更新；工具面（`vuna-dev api` / LSP hover）按
 `msRecords` 渲染，不依赖前缀约定。字段名只存在于字段表，`fieldBinderName` 前缀不存在。
 
 ### 零成本表示（`newtype`）

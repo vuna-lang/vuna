@@ -103,8 +103,8 @@
     （`objects/pkg` + `pkgs` + `tmp`）；`vuna deps prune [--dry-run] [DIR]` 只删当前
     workspace 依赖声明之外的对象。编译器包状态 `.vuna/modules` 不受影响。见
     [cache.md](cache.md) / [package-store.md](package-store.md)；
-  - `vuna map` / `vuna map find <Module.name>` / `vuna map impact
-    <Module.name>` / `vuna api <Module.name>`：`Vuna.Index` 的源码符号索引，用于定位定义、
+  - `vuna-dev map` / `vuna-dev map find <Module.name>` / `vuna-dev map impact
+    <Module.name>` / `vuna-dev api <Module.name>`：`Vuna.Index` 的源码符号索引，用于定位定义、
     引用者与建议测试标签；索引每次调用在进程内重建（不落对象库），refs 带行 / 列位置，
     没有刷新命令；
   - `vuna version` / `vuna --version`：打印 `vuna <版本>`；版本唯一真源是
@@ -292,8 +292,8 @@ modules = ["My.Lib", "My.Lib.Internal"]
 | `vuna repl [FILE\|DIR\|MODULE]` | 交互式 REPL（自动签名、行编辑/Ctrl-R、颜色；`Eff r a` 表达式经 compile+运行） |
 | `vuna doc [--check] [--package NAME] [DIR [OUT]]` | 单文件交互 HTML API 文档（docstring；尊重 `[export]`） |
 | `vuna search [--type|--name|--doc] ... <query...>` | 名称 / docstring / 类型检索（Hoogle 式打分；`--json`） |
-| `vuna map` / `vuna map find` / `vuna map impact` | 源码符号索引（parse 级、每次重建；定义、引用位置、建议测试） |
-| `vuna api <Module.name>` | 某模块的签名面（含 docstring 与行号） |
+| `vuna-dev map` / `vuna-dev map find` / `vuna-dev map impact` | 源码符号索引（parse 级、每次重建；定义、引用位置、建议测试） |
+| `vuna-dev api <Module.name>` | 某模块的签名面（含 docstring 与行号） |
 | `vuna deps fetch [--locked] [DIR]` | 取不可变源依赖到项目内 `.vuna/packages`；`--locked` 只校验不联网 |
 | `vuna deps add <name>[@<version>] [DIR]` | 查 `[registry].index` → 写回 `[dependencies]` 并取包（`--dry-run` / `--no-fetch`） |
 | `vuna deps clean [--dry-run] [DIR]` | 清空项目包对象族（`objects/pkg` + `pkgs` + `tmp`） |

@@ -167,7 +167,7 @@ removedHint name =
   else if name == "gen-errors" then
     Just "run `vuna-dev errors gen [ROOT]`"
   else if name == "explain" then
-    Just "run `vuna errors explain <CODE>` or `vuna errors list`"
+    Just "run `vuna-dev errors explain <CODE>` or `vuna-dev errors list`"
   else if name == "fetch" then
     Just "run `vuna deps fetch`"
   else if name == "add" then

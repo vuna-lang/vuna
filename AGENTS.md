@@ -24,7 +24,7 @@ vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，
 
 人类贡献者从 [CONTRIBUTING.md](CONTRIBUTING.md) 开始：分支、提交整理、PR 标签门禁与合并方式。
 
-**定位符号**用 `vuna map find` / `vuna map impact` / `vuna api`（规程见技能 `repo-navigation`）；
+**定位符号**用 `vuna-dev map find` / `vuna-dev map impact` / `vuna-dev api`（规程见技能 `repo-navigation`）；
 **不要做的事**：通读全仓、读 `seed-ocaml/` 或 `docs/api.html`（生成物）。
 
 ## 编译器选取规则
@@ -116,7 +116,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **改 `packages/compiler/` 后先验证「旧种子能编译新源码」**（`nix build .#vuna-ocaml-seed` 或 CI 的
   `checks.seed-selfhost`）；要用的新语法先以旧语法落地 → rotate → 再用新语法
   （[verification.md](.agents/rules/verification.md)）。
-- **探索按场景选工具**：要改的模块整篇 `read`；只引用的用 `vuna map` / `vuna api`，
+- **探索按场景选工具**：要改的模块整篇 `read`；只引用的用 `vuna-dev map` / `vuna-dev api`，
   **不要 grep**；探索完把结论落盘（技能 `repo-navigation` + [docs.md](.agents/rules/docs.md)）。
 - **Monad/Functor 组合**：类型有实例时统一用 `do` / `>>=` / `bind` / `pure` / `fmap` /
   `liftA2` / `ap` / `foldMap` / `mapM`（`pure` 在 `Base.Class.Applicative`，`Base.Class.Monad` 重导出），

@@ -41,44 +41,6 @@ commands =
       "vuna search [--name|--type|--doc] <query>..."
       [boolFlag "name" "按名字检索（缺省）", boolFlag "type" "按类型检索（parse 级）", boolFlag "doc" "按 docstring 检索", valueFlag "module" "PFX" "限定模块前缀", valueFlag "limit" "N" "最多返回 N 条", boolFlag "json" "输出单行 JSON"]
       ["无命中退出码 1。"],
-    topCmd
-      ["map"]
-      GInspect
-      "源码索引：模块总览 / 符号定位 / 影响面"
-      "vuna map | vuna map find <Module.name> | vuna map impact <Module.name>"
-      []
-      ["无子命令时打印模块总览。详见 `vuna help map find`。"],
-    subCmd
-      ["map", "find"]
-      GInspect
-      "定位符号的定义与引用"
-      "vuna map find <Module.name>"
-      []
-      [],
-    subCmd ["map", "impact"] GInspect "改动影响面" "vuna map impact <Module.name>" [] [],
-    topCmd ["api"] GInspect "打印模块的签名面" "vuna api <Module.name>" [] [],
-    topCmd ["goal"] GInspect "列出洞的目标与上下文" "vuna goal <file.vuna>" [] [],
-    topCmd
-      ["errors"]
-      GInspect
-      "查询错误码目录"
-      "vuna errors list [PREFIX] | vuna errors explain <CODE>"
-      []
-      [],
-    subCmd
-      ["errors", "list"]
-      GInspect
-      "列出错误码"
-      "vuna errors list [PREFIX]"
-      [boolFlag "json" "输出单行 JSON"]
-      [],
-    subCmd
-      ["errors", "explain"]
-      GInspect
-      "解释一条错误码"
-      "vuna errors explain <CODE>"
-      [boolFlag "json" "输出单行 JSON"]
-      [],
     topCmd ["deps"] GDeps "管理依赖" "vuna deps add|fetch|pin|clean|prune ..." [] [],
     subCmd
       ["deps", "add"]

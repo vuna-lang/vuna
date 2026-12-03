@@ -53,9 +53,9 @@ run: sh -c '"$VUNA" help | grep -q "核心循环"'
 run: sh -c '"$VUNA_DEV" --help | grep -q "开发与维护"'
 run: sh -c '"$VUNA" help lint | grep -q -- "--fix"'
 run: sh -c '"$VUNA" lint --help | grep -q -- "--max-warnings"'
-run: sh -c '"$VUNA" map find --help | grep -q "vuna map find"'
+run: sh -c '"$VUNA_DEV" map find --help | grep -q "vuna-dev map find"'
 run: sh -c '"$VUNA_DEV" --help | grep -q "跑原生 suite"'
-run: sh -c '"$VUNA" help errors | grep -q "errors explain"'
+run: sh -c '"$VUNA_DEV" errors --help | grep -q "errors explain"'
 # 未知命令 / flag 给最近候选。
 run: "$VUNA" chek 2>&1
 exit: 2
@@ -69,13 +69,13 @@ out-contains: did you mean `--fix`?
 run: "$VUNA" explain TC_TypeMismatch 2>&1
 exit: 2
 out-contains: has been removed
-out-contains: vuna errors explain
+out-contains: vuna-dev errors explain
 run: "$VUNA" test --suite test/suite.toml 2>&1
 exit: 2
 out-contains: vuna-dev suite
-run: "$VUNA" map --find Vuna.Cli 2>&1
+run: "$VUNA_DEV" map --find Vuna.Cli 2>&1
 exit: 2
-out-contains: vuna map find
+out-contains: vuna-dev map find
 run: "$VUNA" repl --listen tcp:127.0.0.1:7878 2>&1
 exit: 2
 out-contains: vuna repl serve --listen
@@ -91,9 +91,9 @@ out-contains: vuna deps prune
 run: "$VUNA_DEV" 2>&1
 exit: 2
 out-contains: 开发与维护
-run: "$VUNA" errors nope 2>&1
+run: "$VUNA_DEV" errors nope 2>&1
 exit: 2
-out-contains: unknown `vuna errors` subcommand
+out-contains: unknown `vuna-dev errors` subcommand
 
 # `dev ir dump` 的后端视图：类型声明 + 定义的 OCaml 形状（调试面，不承诺 ABI）。
 run: sh -c '"$VUNA_DEV" ir dump --after ocaml $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root 2>/dev/null | grep -c "^let " | grep -qv "^0$"'

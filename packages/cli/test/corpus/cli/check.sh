@@ -146,10 +146,10 @@ check_contains "fmt across batches count" "$out" "1 file(s) need formatting"
 # ---------------------------------------------------------------
 # 2) map / api：非 workspace
 # ---------------------------------------------------------------
-run "map outside workspace" "$tmp/notws" map
+run_dev "map outside workspace" "$tmp/notws" map
 check_eq "map outside workspace exit" "2" "$code"
 check_contains "map outside workspace error" "$out" "not inside a vuna workspace"
-run "api outside workspace" "$tmp/notws" api Vuna.Cli
+run_dev "api outside workspace" "$tmp/notws" api Vuna.Cli
 check_eq "api outside workspace exit" "2" "$code"
 check_contains "api outside workspace error" "$out" "not inside a vuna workspace"
 
@@ -224,7 +224,7 @@ run "test missing dir" "$tmp" test "$tmp/no-such-dir"
 check_eq "test missing dir exit" "2" "$code"
 check_contains "test missing dir error" "$out" "no such directory"
 
-run "goal missing file" "$tmp" goal "$tmp/no-such-file.vuna"
+run_dev "goal missing file" "$tmp" goal "$tmp/no-such-file.vuna"
 check_eq "goal missing file exit" "2" "$code"
 check_contains "goal missing file error" "$out" "no such file"
 

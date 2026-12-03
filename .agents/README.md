@@ -18,7 +18,7 @@
 
 | 技能 | 何时用 |
 | --- | --- |
-| [repo-navigation](skills/repo-navigation/SKILL.md) | 动手前摸仓库：要改的模块整篇读，只引用的查 `vuna map` / `vuna api` |
+| [repo-navigation](skills/repo-navigation/SKILL.md) | 动手前摸仓库：要改的模块整篇读，只引用的查 `vuna-dev map` / `vuna-dev api` |
 | [lint-rule](skills/lint-rule/SKILL.md) | 新增/修改 `vuna lint` 规则（含自动修复），或把规则提升进 recommended 并迁移仓库 |
 | [perf-debug](skills/perf-debug/SKILL.md) | 命令/阶段变慢、超时、怀疑复杂度回退 |
 | [vuna-issue](skills/vuna-issue/SKILL.md) | 创建 / 精炼 / 领取 / 收尾 issue：backlog 两类来源、查重、元信息、关系与状态 |
