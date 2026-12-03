@@ -13,14 +13,14 @@
 | `Base.Class.Field` / `Base.Class.Record` | `Field` 类型级字段标签（`Field "id"`）+ `HasField` class：nominal record 的泛型读访问；`Base.Class.Record` 重导出 `Base.Class.Field`；实例由编译器按 record 字段自动生成（仅导入 Base.Class.Record 的模块）。见 [records-classes.md](records-classes.md)「HasField」 |
 | `Base.Data.String` | split/join/lines/unlines/trim/contains/startsWith/endsWith/repeat/substring；`byteLength : String -> Nat`；十进制解析 `parseNat` / `parseInt` / `parseIntOr`（只接受 `[+-]?[0-9]+`，溢出 `Nothing`） |
 | `Base.Data.Sort` | 稳定排序 `mergeSort` / `sortBy`：已有序输入直接返回，长度 ≤16 走插入排序，其余混合归并（O(n log n)，归并步尾递归） |
-| `Base.Container.HashMap` | 键与值都泛型的持久哈希映射（1024 桶；insert/insertAll/remove/lookup/member/fromList/toList/size/ofNames；`insert` 即去重、`size` O(1)；键需 `Eq` + `Hashable`；空表写 `fromList []`）；构造后频繁查找 |
+| `Base.Container.HashMap` | 键与值都泛型的持久 HAMT 哈希映射（32 叉、bitmap + 紧凑子节点，深度 ≤13；insert/insertAll/remove/lookup/member/fromList/toList/size/ofNames；`insert` 即去重、`size` O(1)；键需 `Eq` + `Hashable`；空表写 `fromList []`）；大表、构造后频繁查找 |
 | `Base.Container.HashSet` | 键泛型的集合（内部 `HashMap a Bool`；empty/insert/remove/member/fromList/toList/size；`size` O(1)；键需 `Eq` + `Hashable`） |
 | `Base.Container.TreeMap` | 键与值都泛型的有序持久映射（AVL；insert/remove/lookup/member/size/height/toAscList/toDescList/range/fromList；键需 `Ord`；`size` O(1)）；需要有序遍历或区间查询 |
 | `Base.Container.TreeSet` | 键泛型的有序持久集合（内部 `TreeMap a Unit`；empty/insert/remove/member/size/toAscList/toDescList/fromList；键需 `Ord`） |
 | `Base.Container.Queue` | 持久 FIFO 队列（双列表；push/pushAll/pop/peek/isEmpty/size/fromList/toList；push/pop O(1) 摊还、size O(1)）；worklist / BFS |
 | `Base.Container.PriorityQueue` | 键泛型的优先队列（左偏堆，min-heap；push/pop O(log n)、peek/size O(1)、toAscList/fromList；元素需 `Ord`） |
 | `Base.Data.Unit` | 单元素类型 `Unit(..)`（`MkUnit`）+ `Eq` / `Ord` / `Show` / `Semigroup` / `Monoid` / `Hashable` 实例 |
-| `Base.Class.Hashable` | 通用哈希 class：`hash : a -> Int`、`hashStr`（String 的 0..1023 哈希）、`hashCombine`；`String`/`Int`/`Bool`/`Nat`/`Unit`/`List`/`Maybe`/`Pair`/`Result`/`Ordering` 实例，用户类型可 `deriving (Hashable)` |
+| `Base.Class.Hashable` | 通用哈希 class：`hash : a -> Int`（满 63-bit）、`hashStr`（String 满位宽多项式 + avalanche）、`hashCombine`（折叠后再 avalanche）；`String`/`Int`/`Bool`/`Nat`/`Unit`/`List`/`Maybe`/`Pair`/`Result`/`Ordering` 实例，用户类型可 `deriving (Hashable)` |
 | `Base.Class.Enumerate` | 有限类型枚举 class：`allValues : List a`；`deriving (Enumerate)` 只接受无类型参数、全部构造子无字段的 data，顺序 = 声明顺序 |
 | `Base.Data.Bits` | 位运算命名库 + 32-bit 固定宽度包装：`band` / `bor` / `bxor` / `bnot` / `shl` / `shr`（63-bit 语义，移位越界 = 0）+ `mask8` / `mask32` / `shl32` / `shr32` / `add32` / `rotr32` / `rol32`；SHA-256 / 编码类算法使用 |
 | `Base.Data.Sha1` | SHA-1（RFC 3174）：`sha1` 给 40 字符小写十六进制摘要，`sha1Raw` 给 20 字节；输入按 UTF-8 字节串处理 |
@@ -233,9 +233,9 @@ packages/base/lib/
 | --- | --- | --- | --- |
 | `List` | 头插 / 模式匹配 / `foldl` | O(1) | 尾部访问与 `length` 是 O(n) |
 | `Array` | `get` / `length` | O(1) | `set` 是 copy-on-write，O(n) |
-| `HashMap` | `lookup` / `insert` / `remove` | O(1) 期望 | 1024 桶 + 桶内短链；无 resize |
+| `HashMap` | `lookup` / `insert` / `remove` | O(1) 期望 | 32 叉 HAMT（bitmap + 紧凑子节点，深度 ≤13）；路径复制 |
 | `HashMap` | `size` | O(1) | 计数字段（`insert` 即去重） |
-| `HashMap` | `toList` | O(n) | 桶序展开，不保证插入序 |
+| `HashMap` | `toList` | O(n) | fragment 序展开，不保证插入序 |
 | `HashSet` | 同 `HashMap` | — | 内部 `HashMap a Bool` |
 | `TreeMap` | `lookup` / `insert` / `remove` | O(log n) | AVL；`size` O(1)、`height` O(1) |
 | `TreeMap` | `toAscList` / `toDescList` | O(n) | 中序 / 逆中序 |
@@ -249,15 +249,14 @@ packages/base/lib/
 
 ## 已知边界
 
-- `HashMap k v` / `HashSet a` 是 1024 桶的持久哈希容器：键需 `Eq` + `Hashable`；`insert` 即去重
-  （桶内命中就替换）、有 `remove`、`size` 由计数字段 O(1) 读；`toList` 按桶序展开（不保证插入序）；
-  桶结构是 `Array (Array (List ...))`（`Array.get` O(1)，`insert` 两次 32 元素 copy-on-write）；
-  **无 resize**：桶数固定 1024，键数远大于它时桶内链表变长、查找常数退化；
-- **只有 `HashMap` 移除了 `empty`**：空表统一写 `fromList []`。原因是空表在 OCaml 侧用
-  `Array.make` 构造会引入弱类型变量（`'_weak`），跨模块使用时会被固定；`fromList []` 走
-  `HashMap arrayEmpty`（`[||]` 字面量，non-expansive）可正常泛化。`HashSet.empty` 仍在；
-- **`fromList` 与 `insertAll` 的冲突语义不同**：`fromList` 列表**前面**的条目优先，
-  `insertAll` **后面**的条目覆盖前面的。两者都是既定 API 语义，不要合并或用错；
+- `HashMap k v` / `HashSet a` 是持久 HAMT 哈希容器：键需 `Eq` + `Hashable`；`insert` 即去重
+  （同键命中就替换）、有 `remove`、`size` 由计数字段 O(1) 读；`toList` 按 fragment 序展开
+  （不保证插入序）；分支是 32-bit bitmap + 紧凑 `Array`（`insert` / `remove` 路径复制该节点），
+  同哈希的不同键进桶内链表；深度由 63-bit 哈希决定，最多 13 层；
+- **只有 `HashMap` 没有导出 `empty`**：空表统一写 `fromList []`；`HashSet.empty` 仍在。
+  `empty` 这个名字在容器模块间会与其它模块的同名条目冲突，哈希容器不新增该导出；
+- **`fromList` 与 `insertAll` 的冲突语义不同**：`fromList` 列表**前面**的条目优先，`insertAll` **后面**的条目覆盖前面的。两者都是
+  既定 API 语义，不要合并或用错；
 - 哈希容器的键由 `Eq` + `Hashable` 约束覆盖（没有 String/Int 专用容器）；`Hashable` 实例
   覆盖 primitive 与常用容器，用户类型可 `deriving (Hashable)`。有序需求用 `TreeMap` / `TreeSet`
   （AVL，`Ord` 键，O(log n)）；只排一次序用 `Base.Data.Sort`。二者都不提供批量

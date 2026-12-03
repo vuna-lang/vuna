@@ -64,3 +64,15 @@ rol32 x n =
     low = shl32 x m
     high = shr32 x (32 - m)
   in bor low high
+
+-- | 低 32 位的置位数（0..32）；高位忽略。SWAR 实现，不依赖原语。
+export popcount32 : Int -> Int
+popcount32 x =
+  let
+    y0 = band x 4294967295
+    y1 = y0 - band (shr y0 1) 1431655765
+    y2 = band y1 858993459 + band (shr y1 2) 858993459
+    y3 = band (y2 + shr y2 4) 252645135
+    y4 = y3 + shr y3 8
+    y5 = y4 + shr y4 16
+  in band y5 63

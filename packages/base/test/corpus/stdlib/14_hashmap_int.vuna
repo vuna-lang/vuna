@@ -1,4 +1,4 @@
--- stdlib：泛型 HashMap 的 Int 键路径（0 与 1024 必碰撞）。
+-- stdlib：泛型 HashMap 的 Int 键路径（0 / 负数 / 相邻值 / min_int）。
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe

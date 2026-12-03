@@ -497,8 +497,9 @@ main = case (MkEmail "x@y") of MkEmail s => s
 - `Traversable t f`（双参数：容器 + Applicative）方法 `mapM : (a -> f b) -> t a -> f (t b)`；
   实例形如 `instance Applicative f => Traversable List f`。方法名不用 `traverse`，
   保留 `Base.Data.Result.traverse`（List + Result 的具体组合子）。
-- `Hashable`：`hash : a -> Int`，泛型 `HashMap` / `HashSet` 的键约束；用户类型可
-  `deriving (Hashable)`（与 Show/Eq/Ord 同一套展开，复合字段用 `hashCombine`）。
+- `Hashable`：`hash : a -> Int`（满 63-bit），泛型 `HashMap` / `HashSet` 的键约束；HAMT 从低位起
+  每 5 bit 取一段。用户类型可 `deriving (Hashable)`（与 Show/Eq/Ord 同一套展开，复合字段用
+  `hashCombine`，结果再做 avalanche）。
 
 - 效果 API 直接返回 `Eff`：用户面经 `Base.Effect.Core.*` 标签 + handler（如 `consolePrint` /
   `fsReadFile`）；handler 内部直调隐藏宿主原语 `@vuna@prim_eff_*` / `@vuna@host@*`

@@ -588,8 +588,8 @@ section / 模板的 `"""` 标记）交给树，让 AST 变成纯投影（`archit
 
 Fmt 每渲染一个表达式节点都要问一次括号层数，`sourceInfixParts` 的链边界也要问，所以线性表
 在真实代码上退化成 O(节点 × 括号条目)（`fmt --check packages/compiler` 会慢到分钟级）。
-空 `HashMap` 字面量在 OCaml 侧会退化成弱类型变量（codegen 不写类型标注），实现用一条 `-1`
-哨兵钉住类型再删掉它。
+空表统一用 `fromList []`（HAMT 空根是 `HamtNil`，non-expansive）；需要固定键/值类型时
+写显式签名。
 
 结论：派生按「每次 parse 一次线性扫描」计价；重复的代价来自**同一份源码被 parse 两次**
 （format 一次 + 本文件可见 fixity 一次），不是派生自身。要再压就先合并这两次 parse。
