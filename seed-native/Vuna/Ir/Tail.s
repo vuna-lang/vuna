@@ -146,25 +146,25 @@ vuna_Vuna_x46_Ir_x46_Tail_x46_tmcAnd2:
   mov qword ptr [rbp-40], rcx
   .L8:
   mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   test rax, rax
   je .L9
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   jmp .L10
   .L9:
   mov rax, 0
   .L10:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   test rax, rax
   je .L11
   mov rax, 1
   jmp .L12
   .L11:
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   .L12:
   mov qword ptr [rbp-56], rax
   call rt_alloc32
@@ -311,7 +311,7 @@ vuna_Vuna_x46_Ir_x46_Tail_x46_tmcProbe_lam56:
   mov rdi, rsi
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov rsp, rbp
   pop rbp
   ret

@@ -7007,7 +7007,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_compileBackend_lam284:
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-112], rax
   mov qword ptr [rbp-120], rax
   mov rdx, rax

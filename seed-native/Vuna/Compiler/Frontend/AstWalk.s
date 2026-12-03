@@ -560,7 +560,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWalk_x46_exprChildren:
   mov rax, [rdx+24]
   mov rax, [rbp-72]
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_secondOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf_1]
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-112], rax
@@ -591,7 +591,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWalk_x46_exprChildren:
   mov qword ptr [rbp-144], rax
   mov rdx, [rbp-24]
   mov rax, [rdx+24]
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_secondOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf_1]
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-144]
   mov qword ptr [rbp-168], rax
@@ -2802,7 +2802,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWalk_x46_foldPatWork:
   mov rdx, [rbp-112]
   mov qword ptr [rbp-112], 0
   mov rax, [rdx+24]
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_secondOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf_1]
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-136]
   mov qword ptr [rbp-160], rax
@@ -13646,7 +13646,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWalk_x46_patBinders_lam653:
   mov qword ptr [rbp-24], rsi
   mov rdi, rsi
   mov qword ptr [rbp-24], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   mov rsp, rbp
@@ -15672,7 +15672,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov qword ptr [rbp-752], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-760], rax
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_firstOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf_1]
   mov qword ptr [rbp-768], rax
   mov rax, [rbp-736]
   mov qword ptr [rbp-776], rax

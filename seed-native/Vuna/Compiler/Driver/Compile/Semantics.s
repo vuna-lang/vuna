@@ -583,7 +583,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Semantics_x46_depPackageList:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   .L35:
   call rt_trap_impossible
   .L36:

@@ -4609,7 +4609,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_flattenLeafFields:
   mov rax, [rbp-24]
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-96], rax
   call rt_alloc16
   mov qword ptr [rbp-104], rax
@@ -4641,7 +4641,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_flattenLeafFields:
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-64]
   mov qword ptr [rbp-64], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-144], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-152], rax
@@ -4732,7 +4732,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_flattenFields:
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-88], rax
   call rt_alloc16
   mov qword ptr [rbp-96], rax
@@ -4764,7 +4764,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_flattenFields:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-72]
   mov rsi, [rbp-128]
@@ -5212,7 +5212,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_fieldValues:
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   sub rax, 1
@@ -5221,7 +5221,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_fieldValues:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
   mov rsi, rax

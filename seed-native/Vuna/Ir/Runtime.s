@@ -1441,7 +1441,7 @@ vuna_Vuna_x46_Ir_x46_Runtime_x46_irSymbolsOfField:
   .L64:
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   mov rsp, rbp

@@ -1367,7 +1367,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_substFields:
   mov rax, [rdx+16]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-88], rax
   mov rax, rbx
   sub rax, 1
@@ -1378,7 +1378,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_substFields:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-96]
   mov rsi, [rbp-104]
@@ -8669,7 +8669,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_directFields:
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
@@ -8678,7 +8678,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_directFields:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-64]
   mov qword ptr [rbp-64], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
@@ -10186,14 +10186,14 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_safeFields:
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-72], rax
   mov rax, rbx
   sub rax, 1
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
   mov rsi, rax
@@ -11275,7 +11275,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_hasEffNodeField:
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov qword ptr [rbp-24], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax

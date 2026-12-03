@@ -312,7 +312,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstQuery_x46_patWeightFieldsF:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax
@@ -1546,7 +1546,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstQuery_x46_exprWeightFieldsF:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax

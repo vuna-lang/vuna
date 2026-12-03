@@ -457,7 +457,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrderGo:
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-128]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov rsi, rax
   mov rdi, [rbp-136]
   mov qword ptr [rbp-136], 0
@@ -471,7 +471,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrderGo:
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-128]
   mov qword ptr [rbp-128], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov rsi, rax
   mov rdi, [rbp-136]
   mov qword ptr [rbp-136], 0
@@ -575,7 +575,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkSymbolRefs:
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -597,7 +597,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkSymbolRefs:
   test rax, rax
   jle .L37
   mov rdi, [rbp-40]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   call vuna_Vuna_x46_Ir_x46_Sym_x46_irRtSymText
@@ -626,7 +626,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkSymbolRefs:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   mov qword ptr [rbp-120], 0
@@ -2573,7 +2573,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAppTy_lam203:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -2605,7 +2605,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAppTy:
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
@@ -5102,7 +5102,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_scopedChildren_lam384:
   mov rax, rsi
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-48], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0

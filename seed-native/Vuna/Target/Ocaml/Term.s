@@ -5978,113 +5978,109 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_locRowOf:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .L427:
-  mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  mov rax, [rbp-32]
   mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  mov rdx, rax
+  mov rax, [rdx]
   mov qword ptr [rbp-48], rax
-  mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  mov rdx, [rbp-40]
+  mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  mov rdx, [rbp-40]
+  mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
-  mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
-  mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
+  mov qword ptr [rbp-72], rax
+  mov rax, [rbp-48]
   mov qword ptr [rbp-80], rax
-  mov rax, [rbp-40]
-  mov qword ptr [rbp-88], rax
-  mov rax, [rbp-80]
+  mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 1
   jne .L428
-  mov rsi, [rbp-88]
-  mov rdi, [rbp-80]
+  mov rsi, [rbp-80]
+  mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
   jmp .L429
   .L428:
   sub rsp, 8
-  mov rax, [rbp-88]
+  mov rax, [rbp-80]
   push rax
   mov rdx, rsp
   mov rsi, 1
-  mov rdi, [rbp-80]
+  mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
   .L429:
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-88], rax
   lea rax, [rip + .Llit_156]
   mov rsi, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-88]
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
-  mov rdi, [rbp-40]
+  mov qword ptr [rbp-88], rax
+  mov rdi, [rbp-48]
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_valueName
   mov rsi, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-88]
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-88], rax
   lea rax, [rip + .Llit_140]
   mov rsi, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-88]
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
-  mov rsi, [rbp-40]
+  mov qword ptr [rbp-88], rax
+  mov rsi, [rbp-48]
   mov rdi, rax
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-88], rax
   lea rax, [rip + .Llit_140]
   mov rsi, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-88]
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-88], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-96], rax
   mov rax, [rbp-56]
-  mov qword ptr [rbp-112], rax
-  mov rax, [rbp-104]
+  mov qword ptr [rbp-104], rax
+  mov rax, [rbp-96]
   mov rax, [rax+8]
   cmp rax, 1
   jne .L430
-  mov rsi, [rbp-112]
-  mov rdi, [rbp-104]
+  mov rsi, [rbp-104]
+  mov rdi, [rbp-96]
   mov r11, [rdi]
   call r11
   jmp .L431
   .L430:
   sub rsp, 8
-  mov rax, [rbp-112]
+  mov rax, [rbp-104]
   push rax
   mov rdx, rsp
   mov rsi, 1
-  mov rdi, [rbp-104]
+  mov rdi, [rbp-96]
   call rt_apply
   add rsp, 16
   .L431:
   mov rsi, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-88]
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-88], rax
   lea rax, [rip + .Llit_157]
   mov rsi, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-88]
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
-  mov rdi, [rbp-72]
+  mov qword ptr [rbp-88], rax
+  mov rdi, [rbp-64]
   call rt_str_from_int
   mov rsi, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-88]
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-88], rax
   lea rax, [rip + .Llit_140]
   mov rsi, rax
-  mov rdi, [rbp-96]
+  mov rdi, [rbp-88]
   call rt_str_concat
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-88], rax
   mov rsp, rbp
   pop rbp
   ret
@@ -6306,12 +6302,12 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualValueText
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
   mov rsi, rax
@@ -6355,12 +6351,12 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCtorRef:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualCtorText
   mov qword ptr [rbp-72], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-72]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-88]
   mov rsi, rax
@@ -7122,7 +7118,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRecordFields:
   mov rax, [rdx+8]
   mov qword ptr [rbp-128], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-136], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-144], rax
@@ -7140,7 +7136,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRecordFields:
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-64]
   mov qword ptr [rbp-64], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-184], rax
   mov rdi, [rbp-176]
   mov qword ptr [rbp-176], 0
@@ -7175,7 +7171,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRecordFields:
   mov qword ptr [rbp-232], rax
   mov rdi, [rbp-128]
   mov qword ptr [rbp-128], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-240], rax
   call rt_alloc32
   mov qword ptr [rbp-248], rax
@@ -7961,7 +7957,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_recordPatFields:
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-64]
   mov qword ptr [rbp-64], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-136]
   mov qword ptr [rbp-136], 0
@@ -8460,7 +8456,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam561:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCtorRef
   mov qword ptr [rbp-80], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -8473,7 +8469,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam561:
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-80]
   mov qword ptr [rbp-80], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-120], rax
@@ -10320,7 +10316,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam669:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCtorRef
   mov qword ptr [rbp-64], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -10342,7 +10338,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam669:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-64]
   mov qword ptr [rbp-64], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-104], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -10433,7 +10429,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam670:
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-104], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -10449,7 +10445,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam670:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-96]
   mov qword ptr [rbp-96], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -11456,7 +11452,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genBridgeRef
   mov qword ptr [rbp-1128], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-1136], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -11472,7 +11468,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov qword ptr [rbp-1152], rax
   mov rdi, [rbp-1128]
   mov qword ptr [rbp-1128], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-1160], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -11842,7 +11838,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef
   mov qword ptr [rbp-1584], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-1592], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -11858,7 +11854,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov qword ptr [rbp-1608], rax
   mov rdi, [rbp-1584]
   mov qword ptr [rbp-1584], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-1616], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -12212,7 +12208,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields_lam690:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-24]
   mov qword ptr [rbp-24], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov qword ptr [rbp-96], 0
@@ -12386,7 +12382,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields:
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-56]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -12800,7 +12796,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArm_lam702:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCtorRef
   mov qword ptr [rbp-168], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-176], rax
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArm_lam707_1]
   mov qword ptr [rbp-184], rax
@@ -12847,7 +12843,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArm_lam702:
   mov qword ptr [rbp-240], rax
   mov rdi, [rbp-168]
   mov qword ptr [rbp-168], 0
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-248], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -15082,7 +15078,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam820:
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-24], rsi
   mov rdi, rsi
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_renderDefOf
@@ -15550,12 +15546,12 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef
   mov qword ptr [rbp-72], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_43]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov rsi, rax
   mov rdi, [rbp-80]
   mov qword ptr [rbp-80], 0
@@ -15730,17 +15726,17 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam839:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef
   mov qword ptr [rbp-112], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   mov rsi, [rbp-88]
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef
   mov qword ptr [rbp-128], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-112]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irEntryHandlersOf
@@ -15759,7 +15755,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam839:
   lea rax, [rip + .Llit_201]
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-128]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov rsi, rax
   mov rdi, [rbp-192]
   call rt_str_concat
@@ -15836,7 +15832,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam839:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov qword ptr [rbp-304], rax
   mov rdi, [rbp-296]
-  call vuna_Base_x46_Data_x46_Pair_x46_firstOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-312], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-320], rax
@@ -15846,7 +15842,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam839:
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText
   mov qword ptr [rbp-328], rax
   mov rdi, [rbp-296]
-  call vuna_Base_x46_Data_x46_Pair_x46_secondOf
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
   mov qword ptr [rbp-336], rax
   mov rdx, rax
   mov rax, [rdx+16]

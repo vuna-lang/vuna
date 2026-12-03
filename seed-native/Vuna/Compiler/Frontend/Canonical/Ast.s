@@ -2386,7 +2386,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Ast_x46_encExpr:
   mov rax, [rdx+24]
   mov rax, 3
   mov qword ptr [rbp-736], rax
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_firstOf_1]
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf_1]
   mov qword ptr [rbp-744], rax
   mov rax, [rbp-712]
   mov qword ptr [rbp-712], 0
