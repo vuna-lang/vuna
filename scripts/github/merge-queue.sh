@@ -14,7 +14,8 @@
 #
 # 说明：正常合并只需 arm auto-merge（automerge.yml 会做）；enqueue / dequeue 用于手动干预。
 # sweep 补 enqueue：GitHub 回归（community#209348）后，已 arm 的 PR 在 required checks 变绿时
-# 不会自动进入规则集合并队列，需要外部再调用一次 enqueue。
+# 不会自动进入规则集合并队列，需要外部再调用一次 enqueue。对 BLOCKED + Expected（最新
+# suite 被取消，gh#399），sweep 会重跑该 head 上最新的 cancelled gates / ci run。
 # wait 只读轮询，遇到**无法自行推进**的状态立即退出，避免后台守候永不结束：
 #   0 已合并 / 1 关闭未合并 / 2 冲突 / 3 检查失败 / 4 changes requested
 #   5 被移出合并队列 / 6 draft / 7 未 arm（宽限期后）/ 8 hold 标签 / 124 超时
@@ -37,7 +38,7 @@ usage: merge-queue.sh <command> [args]
                              退出码 0/1/2/3/4/5/6/7/8/124（见文件头）
   arm <pr>                   arm auto-merge
   disarm <pr>                关闭 auto-merge
-  sweep [--dry-run] [<pr>...] 把已 arm 且可合并的 PR 补入队列（默认扫全部 open）
+  sweep [--dry-run] [<pr>...] 把已 arm 且可合并的 PR 补入队列，并自愈 BLOCKED/Expected（默认扫全部 open）
 EOF
 }
 
@@ -72,6 +73,8 @@ pr_state() {
           id
           state
           mergedAt
+          headRefOid
+          headRefName
           isDraft
           isInMergeQueue
           isMergeQueueEnabled
@@ -175,6 +178,18 @@ queue_present() {
         mergeQueue(branch:$branch){ id }
       }
     }' | jq -r '.data.repository.mergeQueue != null'
+}
+
+# 指定 workflow 在该 head 上最新一次 PR run：输出 "<run-id>\t<conclusion>\t<status>"。
+# 用于 BLOCKED + Expected 自愈：只有最新 suite 是 cancelled 时才重跑（gh#399）。
+latest_pr_run() {
+  local wf="$1" branch="$2" head="$3" json
+  json=$(gh run list --repo "$repo" --workflow "$wf" --branch "$branch" \
+    --event pull_request --limit 20 --json databaseId,conclusion,status,headSha 2>/dev/null || true)
+  [ -n "$json" ] || return 0
+  jq -r --arg h "$head" '
+    map(select(.headSha == $h)) | .[0] | select(. != null)
+    | "\(.databaseId)\t\(.conclusion // "-")\t\(.status // "-")"' <<<"$json"
 }
 
 case "$cmd" in
@@ -422,6 +437,7 @@ case "$cmd" in
     queued=0
     skipped=0
     failed=0
+    healed=0
     for pr in "${prs[@]}"; do
       s=$(pr_state "$pr")
       state=$(jq -r '.data.repository.pullRequest.state // "UNKNOWN"' <<<"$s")
@@ -453,6 +469,42 @@ case "$cmd" in
         skipped=$((skipped + 1))
         continue
       fi
+      # BLOCKED + Expected 自愈：最新 check suite 被取消时，required check 不会
+      # 重新出现（gh#399）。重跑该 head 上最新的 cancelled gates / ci run，下一次
+      # workflow_run 完成时再入队。
+      if [ "$ms" = "BLOCKED" ]; then
+        head=$(jq -r '.data.repository.pullRequest.headRefOid // empty' <<<"$s")
+        branch=$(jq -r '.data.repository.pullRequest.headRefName // empty' <<<"$s")
+        reran=0
+        if [ -n "$head" ] && [ -n "$branch" ]; then
+          for wf in gates ci; do
+            run=$(latest_pr_run "$wf" "$branch" "$head")
+            [ -n "$run" ] || continue
+            rid=${run%%$'\t'*}
+            rest=${run#*$'\t'}
+            conclusion=${rest%%$'\t'*}
+            status=${rest#*$'\t'}
+            if [ "$conclusion" = "cancelled" ] && [ "$status" = "completed" ]; then
+              if [ "$dry_run" = "true" ]; then
+                echo "sweep: #$pr 需要重跑被取消的 $wf run $rid（--dry-run）"
+                reran=1
+              elif GH_TOKEN="${ACTIONS_TOKEN:-$GH_TOKEN}" gh run rerun "$rid" --repo "$repo" >/dev/null 2>&1; then
+                echo "sweep: #$pr 重跑最新被取消的 $wf run $rid（Expected 自愈）"
+                reran=1
+              else
+                echo "sweep: #$pr 重跑 $wf run $rid 失败（留给人工）" >&2
+              fi
+            fi
+          done
+        fi
+        if [ "$reran" = "1" ]; then
+          healed=$((healed + 1))
+          continue
+        fi
+        echo "sweep: #$pr 跳过（mergeStateStatus=BLOCKED，没有可重跑的 cancelled suite）"
+        skipped=$((skipped + 1))
+        continue
+      fi
       if [ "$ms" != "CLEAN" ] && [ "$ms" != "UNSTABLE" ]; then
         echo "sweep: #$pr 跳过（mergeStateStatus=$ms）"
         skipped=$((skipped + 1))
@@ -472,9 +524,9 @@ case "$cmd" in
       fi
     done
     if [ "$dry_run" = "true" ]; then
-      echo "merge-queue: 待处理 ${#prs[@]} 个 PR，其中 $queued 个需要入队，跳过 $skipped 个（--dry-run 未改动）"
+      echo "merge-queue: 待处理 ${#prs[@]} 个 PR，其中 $queued 个需要入队，$healed 个需要重跑，跳过 $skipped 个（--dry-run 未改动）"
     else
-      echo "merge-queue: 处理 ${#prs[@]} 个 PR，入队 $queued 个，跳过 $skipped 个，失败 $failed 个"
+      echo "merge-queue: 处理 ${#prs[@]} 个 PR，入队 $queued 个，重跑 $healed 个，跳过 $skipped 个，失败 $failed 个"
     fi
     [ "$failed" -eq 0 ] || exit 1
     ;;

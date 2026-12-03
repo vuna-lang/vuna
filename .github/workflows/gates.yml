@@ -5,15 +5,22 @@ name: gates
 # 由 `suite` 矩阵按 shard 并行）；merge_group 上固定跑完整 gate-shard-0..3 + units，
 # 再跑同一份 area 计划的非 suite 部分，验证的是这批 PR 合入后的 main 状态。
 # detect 失败时 precondition 让 `gates / run` 保持失败，不会因为 job 被跳过而卡在 Expected。
+#
+# 不用 `labeled` / `unlabeled` 触发：pr-triage 会逐条补标签，一次 PR 创建会产生一串
+# `labeled` 事件；concurrency 取消旧 suite 后，最新 suite 可能是 cancelled，required
+# check 会一直停在 Expected（gh#399）。标签变化不重跑，需要强制重算时用
+# `gh workflow run gates.yml --ref <branch>`。
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
     types: [checks_requested]
+  workflow_dispatch:
 
 concurrency:
-  # PR 按编号分组；merge_group 的临时 ref 没有 PR 编号，按组 head 分组。
-  group: gates-${{ github.event.pull_request.number || github.event.merge_group.head_sha }}
+  # PR 按编号分组；merge_group 的临时 ref 没有 PR 编号，按组 head 分组；
+  # workflow_dispatch 没有前两者，按分支分组。
+  group: gates-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
@@ -48,6 +55,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number || '' }}
           BASE: ${{ github.event.pull_request.base.ref || '' }}
+          BRANCH: ${{ github.ref_name }}
           MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
           MERGE_HEAD_SHA: ${{ github.event.merge_group.head_sha || '' }}
           MERGE_HEAD_REF: ${{ github.event.merge_group.head_ref || '' }}
@@ -55,7 +63,8 @@ jobs:
           set -euo pipefail
 
           # merge_group 没有 pull_request 字段：从 head_ref（gh-readonly-queue/main/pr-N-…）
-          # 取组头 PR，diff 覆盖整组 PR；PR 事件仍按 origin/<base>...HEAD 取。
+          # 取组头 PR，diff 覆盖整组 PR；workflow_dispatch 按当前分支反查 open PR；
+          # PR 事件仍按 origin/<base>...HEAD 取。
           if [ "$EVENT" = "merge_group" ]; then
             PR=$(printf '%s\n' "$MERGE_HEAD_REF" | sed -nE 's#.*/pr-([0-9]+)(-.*)?$#\1#p')
             if [ -z "$PR" ]; then
@@ -65,6 +74,15 @@ jobs:
             files=$(git diff --name-only "$MERGE_BASE_SHA...$MERGE_HEAD_SHA")
             range="$MERGE_BASE_SHA...$MERGE_HEAD_SHA"
           else
+            if [ "$EVENT" = "workflow_dispatch" ]; then
+              PR=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open \
+                --json number --jq '.[0].number // empty')
+              if [ -z "$PR" ]; then
+                echo "::error::workflow_dispatch 需要分支 $BRANCH 有 open PR"
+                exit 1
+              fi
+              BASE=$(gh pr view "$PR" --repo "$REPO" --json baseRefName --jq .baseRefName)
+            fi
             git fetch --no-tags origin "$BASE"
             files=$(git diff --name-only "origin/$BASE...HEAD")
             range="origin/$BASE...HEAD"
