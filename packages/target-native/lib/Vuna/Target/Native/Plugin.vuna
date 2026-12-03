@@ -13,6 +13,7 @@ import Vuna.Target.Native.Module
 import Vuna.Target.Native.Render
 import Vuna.Ir.Codec
 import Vuna.Ir.Model
+import Vuna.Compiler.Base.Capabilities
 import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Base.Diag.Codec
 import Base.Data.List as List
@@ -29,6 +30,15 @@ import Base.Effect.Types as EffTypes
 -- | 后端错误 → 诊断（插件侧构造，编译器只消费编码后的诊断）。
 nativeErrDiag : NativeErr -> Diagnostic
 nativeErrDiag err = diagNoLoc SevError PhCodegen CatCodegen "" (nativeErrText err)
+
+-- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦
+-- 执行就 trap（不可用家族在 IR 校验阶段已被拒，这里是行级后备）。能力表与告警构造在
+-- `Compiler.Base.Capabilities`（与 wasm 共用一份）。
+export entryCapabilityWarnings : String -> IrProgram -> List Diagnostic
+entryCapabilityWarnings target program =
+  case program.irProgUnit.irUnitEntry of
+    Nothing => []
+    Just entry => rowCapabilityWarnings target entry.irEntryRowTags
 
 -- | 命令行参数。
 record Flags where
@@ -100,7 +110,7 @@ execute f program =
         in do
           _ <- writeFiles f.flagOut files
           _ <- writeFileList f (map firstOf files)
-          _ <- writeDiagnostics f []
+          _ <- writeDiagnostics f (entryCapabilityWarnings "native" program)
           pure 0
 
 -- | `VUNA_STAGE_CHECK=all` 时每步之后都跑 scoped 校验；缺省只校验首末两步。

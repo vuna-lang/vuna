@@ -3,29 +3,39 @@ module Vuna.Compiler.Base.Capabilities where
 
 -- 内建效应家族的清单在 `Vuna.Compiler.Base.Intrinsics`（`BuiltinEffectKind`）；这里只声明
 -- 目标对家族的可用性。粒度是**家族**：`CapUnavailable` 表示该家族的核心操作在目标上会
--- 运行期 trap；`CapAvailable` 表示核心可用，逐操作缺口（例如 wasm 的 symlink / mtime /
--- 阻塞 sleep）记在 `docs/reference/wasm.md` §8.1，不在告警层重复。
+-- 运行期 trap（或已被 IR 校验拒绝）；`CapAvailable` 表示核心可用，逐操作缺口
+-- （例如 wasm 的 symlink / mtime / 阻塞 sleep）记在 `docs/reference/wasm.md` §8.1，不在
+-- 告警层重复。
 --
--- 家族集合是闭合枚举：`wasmCapabilityOf` 按构造子穷尽匹配，新增家族漏接是编译错误。
--- 其它目标的运行时实现表（`rtImplOf` / `dtp_*` / `nativeRtTarget`）仍由各自后端穷尽。
+-- 家族集合是闭合枚举：`wasmCapabilityOf` / `nativeCapabilityOf` 按构造子穷尽匹配，新增
+-- 家族漏接是编译错误。其它目标的运行时实现表（`rtImplOf` / `dtp_*` / `nativeRtTarget`）
+-- 仍由各自后端穷尽。
+--
+-- 入口行告警（`rowCapabilityWarnings`）也只在这里有一份：wasm 与 native 插件从 entry 的
+-- 行标签取出标签列表后共用它，后端不再各写一张会漂移的表。
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostics.Warning
 import Vuna.Compiler.Base.Intrinsics
-import Base.Data.String as String
 
 -- | 目标对某个内建效应标签的可用性。
 export data Capability(..) : Type where
   CapAvailable : Capability
   CapUnavailable : Capability
 
--- | 目标 × 内建效应标签 → 能力。未列出的目标按全部可用处理。
+-- | 目标 × 内建效应标签 → 能力。未列出的目标按全部可用处理（`ocaml` 实现全部家族），
+-- 不是内建效应标签的标签一律可用。
 export capabilityOf : String -> String -> Capability
 capabilityOf target tag =
-  if target == "wasm" then
-    case builtinKindOfTag tag of
-      Just kind => wasmCapabilityOf kind
-      Nothing => CapAvailable
-  else
-    CapAvailable
+  case builtinKindOfTag tag of
+    Just kind => targetCapabilityOf target kind
+    Nothing => CapAvailable
+
+-- | 目标分派：有独立能力表的目标在这里列全，其余按全部可用。
+targetCapabilityOf : String -> BuiltinEffectKind -> Capability
+targetCapabilityOf "wasm" kind = wasmCapabilityOf kind
+targetCapabilityOf "native" kind = nativeCapabilityOf kind
+targetCapabilityOf _ kind = CapAvailable
 
 -- wasm 的不可用面：进程派生 / stdin / raw 网络没有浏览器宿主实现；`ProcessOp` 的
 -- Args / Exit 可用，但家族按 spawn/wait/runIn 判为不可用。
@@ -40,3 +50,37 @@ wasmCapabilityOf BkStdin = CapUnavailable
 wasmCapabilityOf BkArgs = CapAvailable
 wasmCapabilityOf BkTty = CapAvailable
 wasmCapabilityOf BkNet = CapUnavailable
+
+-- native 的不可用面：stdin 的 `readLine` / `readBytes` 与 net 没有宿主实现
+-- （`Ir.Runtime` 契约里这几个符号不支持 native，`Ir.Validate.validateTarget` 会在进后端前
+-- 拒绝；入口行告警只是行级后备，见 `docs/reference/native.md`「目标能力」）。其余家族
+-- 满档：fs / clock / process / env / args / exit / console / tty 都有宿主叶子
+-- （`docs/reference/native-runtime.md` §1；缺口清单由 `RuntimeTable` 测试冻结）。
+nativeCapabilityOf : BuiltinEffectKind -> Capability
+nativeCapabilityOf BkConsole = CapAvailable
+nativeCapabilityOf BkFs = CapAvailable
+nativeCapabilityOf BkClock = CapAvailable
+nativeCapabilityOf BkEnv = CapAvailable
+nativeCapabilityOf BkProcess = CapAvailable
+nativeCapabilityOf BkExit = CapAvailable
+nativeCapabilityOf BkStdin = CapUnavailable
+nativeCapabilityOf BkArgs = CapAvailable
+nativeCapabilityOf BkTty = CapAvailable
+nativeCapabilityOf BkNet = CapUnavailable
+
+-- | 能力是否表示「在目标上不可用」。
+export isUnavailable : Capability -> Bool
+isUnavailable CapUnavailable = True
+isUnavailable CapAvailable = False
+
+-- | 入口行标签里在当前目标上不可用的内建效应 → 告警。产物能生成，但这些效应一旦执行
+-- 就 trap（native 的 stdin / net 更早被 IR 校验拒绝），所以在构建期点名目标与标签。
+-- wasm 与 native 插件共用这一份实现；入口形态的提取（`IrEntry.irEntryRowTags`）留在
+-- 各自插件，因为 `compiler-base` 在这条链上先于 `Vuna.Ir.Model`。
+export rowCapabilityWarnings : String -> List String -> List Diagnostic
+rowCapabilityWarnings target [] = []
+rowCapabilityWarnings target (tag :: rest) =
+  if isUnavailable (capabilityOf target tag) then
+    targetEffectWarn target tag :: rowCapabilityWarnings target rest
+  else
+    rowCapabilityWarnings target rest
