@@ -174,7 +174,7 @@ suite 调度：
   `nix run .#ci -- <group>` 构建 Nix 派生，两者共享同一份 registry/groups。
 - gate 4 片、e2e 8 片；每片是完整 case 集合的一部分（不采样），片内按 `--jobs` 桶并行。
 - area 切片 + smoke 在 PR 上按标签选择；smoke 是 e2e 子集，完整 e2e 在计划里时去重。
-- `vuna-test-ledger` 校验覆盖率账本、`min_cases` / area 计数 / docs inventory 生成物和
+- `vuna-test-ledger` 校验认领账本、`min_cases` / area 计数 / docs inventory 生成物和
   smoke 账本；`check-ledger.tsv` 给每个 check 唯一覆盖理由。
 - 每个 check 打 `=== check-timing` / `=== suite-timing`，suite 另打逐 case `costs.tsv`。
 

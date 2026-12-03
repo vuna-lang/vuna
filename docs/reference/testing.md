@@ -183,10 +183,10 @@ vuna-dev suite --all --shard 0/4          # 按耗时均衡切 4 份、只跑第
 vuna-dev suite --all --timeout 240        # 每个 case 预算的上限（秒；更紧的 family 值仍生效）
 vuna-dev suite --all --json               # 机器可读汇总（每个 suite 一行）
 vuna-dev suite --all --inventory          # discovery JSONL（id / owner / family / tier / matrix / areas）
-vuna-dev suite --all --audit-ledger       # 校验覆盖率账本与耗时基线（不执行 case）
+vuna-dev suite --all --audit-ledger       # 校验认领账本与耗时基线（不执行 case）
 ```
 
-### 覆盖率账本（`test/coverage.toml`）
+### 认领账本（`test/features.toml`）
 
 feature → case 选择器的账本；选择器支持 `owner/family/` 前缀、`owner/family/prefix*` 前缀与
 完整 id，`[aux]` 放刻意不认领的辅助 case。`vuna-dev suite --all --audit-ledger` 校验：

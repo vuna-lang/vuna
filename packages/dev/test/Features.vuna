@@ -1,7 +1,7 @@
--- 覆盖率账本（`Vuna.Test.Coverage`）的纯解析与判定：选择器匹配、未认领 / stale
+-- 认领账本（`Vuna.Test.Features`）的纯解析与判定：选择器匹配、未认领 / stale
 -- 报告、耗时表 stale / unweighted 统计。`--audit-ledger` 的 CI 检查复用同一组函数。
 import Base
-import Vuna.Test.Coverage
+import Vuna.Test.Features
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Exit
@@ -12,7 +12,7 @@ main =
     [] => pure ""
     bad =>
       do
-        _ <- consolePrint ("coverage tests failed: " ++ join "; " (map firstOf bad) ++ "\n")
+        _ <- consolePrint ("feature ledger tests failed: " ++ join "; " (map firstOf bad) ++ "\n")
         _ <- exitWith 1
         pure ""
 
@@ -30,12 +30,12 @@ results =
     check "exact-not-prefix" (not (selectorMatches "compiler/seed" "compiler/seed/extra")),
     check "star" (selectorMatches "cli/steps_native/44*" "cli/steps_native/44g_tool_iface"),
     check
-      "coverage-unclaimed"
-      (coverageProblems (Ledger [Feature "f" ["a/b/"]] []) ["a/b/c", "a/c/d"] == ["unclaimed case: a/c/d"]),
+      "ledger-unclaimed"
+      (ledgerProblems (Ledger [Feature "f" ["a/b/"]] []) ["a/b/c", "a/c/d"] == ["unclaimed case: a/c/d"]),
     check
-      "coverage-stale"
-      (coverageProblems (Ledger [Feature "f" ["a/z/"]] []) ["a/b/c"] == ["unclaimed case: a/b/c", "stale selector: f -> a/z/"]),
-    check "coverage-aux" (coverageProblems (Ledger [] ["a/c/"]) ["a/c/d"] == []),
+      "ledger-stale"
+      (ledgerProblems (Ledger [Feature "f" ["a/z/"]] []) ["a/b/c"] == ["unclaimed case: a/b/c", "stale selector: f -> a/z/"]),
+    check "ledger-aux" (ledgerProblems (Ledger [] ["a/c/"]) ["a/c/d"] == []),
     check "costs-parse" (parseCosts "a\t10\nb\t20\n" == [Pair "a" 10, Pair "b" 20]),
     check "costs-default" (parseCosts "a\tnot-a-number\n" == [Pair "a" 100]),
     check "costs-stale" (staleCostIds (parseCosts "a\t10\nb\t20\n") ["a"] == ["b"]),

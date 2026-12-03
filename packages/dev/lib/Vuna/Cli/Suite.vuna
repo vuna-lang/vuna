@@ -14,7 +14,7 @@ import Vuna.Cli.Parse
 import Vuna.Compiler.Base.Common
 import Vuna.Test.Suite
 import Vuna.Test.Run
-import Vuna.Test.Coverage as Coverage
+import Vuna.Test.Features as Features
 import Base.Class.Functor
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -55,7 +55,7 @@ suiteAll parsed =
         ErrC e => toolError (diagText e)
         OkC driver => runSuites parsed driver.suiteSuites
 
--- | `--audit-ledger`：校验 `test/coverage.toml` 覆盖全部 discovery case，且耗时基线
+-- | `--audit-ledger`：校验 `test/features.toml` 覆盖全部 discovery case，且耗时基线
 -- 没有已删除的 case。只做 discovery，不编译也不执行。
 auditLedger : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Eff r Int
 auditLedger =
@@ -70,7 +70,7 @@ auditLedger =
             ErrC e => toolError (diagText e)
             OkC cases =>
               do
-                ledger <- Coverage.parseLedgerFile "test/coverage.toml"
+                ledger <- Features.parseLedgerFile "test/features.toml"
                 case ledger of
                   ErrC e => toolError (diagText e)
                   OkC l =>
@@ -78,10 +78,10 @@ auditLedger =
                       baselineText <- fsReadFile "test/suite/costs.baseline"
                       let
                         ids = map caseIdOfCase cases
-                        problems = Coverage.coverageProblems l ids
-                        costs = Coverage.parseCosts baselineText
-                        stale = Coverage.staleCostIds costs ids
-                        unweighted = Coverage.unweightedCount costs ids
+                        problems = Features.ledgerProblems l ids
+                        costs = Features.parseCosts baselineText
+                        stale = Features.staleCostIds costs ids
+                        unweighted = Features.unweightedCount costs ids
                       _ <- mapM (\s => consolePrint "${s}\n") problems
                       _ <- mapM (\id => consolePrint "stale cost id: ${id}\n") stale
                       _ <- consolePrint "ledger: ${strFromInt (List.length l.ledgerFeatures)} feature(s), ${strFromInt (List.length ids)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost id(s), ${strFromInt unweighted} unweighted\n"
