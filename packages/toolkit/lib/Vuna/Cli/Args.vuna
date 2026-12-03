@@ -33,6 +33,13 @@ parseCmdArgsOf cmd specs args =
     POk parsed => OkC parsed
     PErr e => err (Vuna.Plugin.Args.argErrTextHinted removedHintFor cmd specs e)
 
+-- | 按路径在给定命令表里解析参数（插件自己的表用）。
+export parseTableArgs : String -> List Cmd -> List String -> List String -> Check Parsed
+parseTableArgs prog cmds path args =
+  case findCmdIn path cmds of
+    Nothing => err "internal: command not described: ${commandLabel path}"
+    Just c => parseCmdArgsOf "${prog} ${commandLabel path}" (flagSpecsOf c) args
+
 -- | 内部：拼出带 `--` 前缀的 flag 原文。
 dashFlag : String -> String
 dashFlag name = "--${name}"

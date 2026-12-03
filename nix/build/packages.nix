@@ -314,7 +314,6 @@ let
     deps = pkgDeps.fmt;
     description = "vuna fmt plugin";
     propagateStore = true;
-    extraStores = [ vuna-toolchain ];
   };
 
   vuna-target-native = mkPlugin {
