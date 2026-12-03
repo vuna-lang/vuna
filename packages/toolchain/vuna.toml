@@ -32,7 +32,6 @@ modules = [
   "Vuna.Cli.Index",
   "Vuna.Cli.Spec",
   "Vuna.Cli.Suggest",
-  "Vuna.Cli.Test",
   "Vuna.Doc",
   "Vuna.Doc.Html",
   "Vuna.Doc.Model",
@@ -47,5 +46,4 @@ modules = [
   "Vuna.Search.Query",
   "Vuna.Search.Run",
   "Vuna.Search.Types",
-  "Vuna.TestRunner",
 ]

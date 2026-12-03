@@ -11,7 +11,7 @@
 | 通用测试库 | `packages/test/lib/Test/*`（模块 `Test.*`，只依赖 `vuna-base`） | `Case` / `Meta` / `Engine` / `Expect` / `Bundle` / `Host` / `Schedule` / `Report` / `Kit` |
 | 仓库 suite 执行器 | `packages/dev/lib/Vuna/Test/*` + `Vuna.Dev.Test.*` | 发现 suite / corpus / steps，适配成 `Test.Case`，经 `Test.Engine` 执行，维护构建桶 |
 
-`vuna test <pkg>` 的包内单测走另一条入口（`packages/toolchain/lib/Vuna/TestRunner.vuna`），
+`vuna test <pkg>` 的包内单测走另一条入口（`packages/test/app/Vuna/TestRunner.vuna`），
 它复用 `Test.*` 做 typed wrapper，但普通 `test/*.vuna` 有自己的纯值 / `Eff` 判定。
 
 ## 2. 执行路径

@@ -28,6 +28,7 @@ let
         packages.vuna-lint
         packages.vuna-lsp
         packages.vuna-repl
+        packages.vuna-test
         packages.vuna-ocaml-compiler-with-native
         packages.vuna-target-wasm
       ];

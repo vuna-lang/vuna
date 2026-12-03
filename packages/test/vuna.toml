@@ -1,12 +1,20 @@
-# vuna-test：测试引擎的通用层（只依赖 vuna-base）。
+# vuna-test：测试引擎（`Test.*`）与 `test` 命令插件（二进制 `vuna-test`）。
 #
-# 提供 Case / Expect / Fixture / Host / Schedule / Engine / Report / Bundle / Project /
-# Property 的数据模型与纯函数；vuna 自己的 corpus / steps / 矩阵适配在 packages/dev。
+# `lib/` 只有 Case / Expect / Fixture / Host / Schedule / Engine / Report / Bundle /
+# Project / Property 的数据模型与纯函数，只依赖 base；命令执行器在 `app/`，通过
+# `[app-dependencies]` 使用编译器与 toolkit，因此依赖 `Test.*` 的包不会被拖进编译器闭包。
 [package]
 name = "vuna-test"
 
 [dependencies]
 vuna-base = "../base"
+
+[app-dependencies]
+vuna-compiler = "../compiler"
+vuna-compiler-base = "../compiler-base"
+vuna-toolkit = "../toolkit"
+vuna-plugin-kit = "../plugin-kit"
+vuna-obs = "../obs"
 
 [export]
 modules = [
