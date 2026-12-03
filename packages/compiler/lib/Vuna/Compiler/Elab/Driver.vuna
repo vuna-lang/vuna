@@ -869,7 +869,7 @@ dtEvalExprInInfoCore prog expr =
             case p of
               (term, ty, ec1) =>
                 let
-                  ec2 = resolveDictGoalsFix globals ec1 8
+                  ec2 = resolveDictGoalsFix globals ec1
                   _sols2 = ecSols ec2
                   -- 顶层 `force` 只解开类型头部的元变量，spine 里已解的元变量（如
                   -- `List ?97` 的元素类型）不会被递归替换；先 quote 再 zonk 才能把类型
@@ -1092,7 +1092,7 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                                                                   -- resolveDictGoals 只在 checkByInfer 路径调用；每轮定义体之后先收敛
                                                                   -- 一轮，定义体里的延迟字典实参要被替换成实例项（否则擦除检查会看到
                                                                   -- 运行时位置的 TMeta）。
-                                                                  ec3 = obsPure "vuna.elab.dictfix" (\_ => resolveDictGoalsFix globals ec3a 8)
+                                                                  ec3 = obsPure "vuna.elab.dictfix" (\_ => resolveDictGoalsFix globals ec3a)
                                                                   defs = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec3 defs0)
                                                                   _ = log! "info" "bodies-done g=${length globals} sols=${length (ecSols ec3a)} defs=${length (ecDefs ec3a)} metas=${ecNext ec3a} dgoals=${ecPendingCount ec3a} datas=${length (ecDatas ec3a)} insts=${length (ecInstList ec3a)} classes=${length (ecClasses ec3a)} counters=${showCounters (ecCounters ec3a)}"
                                                                   -- 实例表索引自检（派生索引 == 权威表）。只在 VUNA_LOG=debug 下跑：
@@ -1103,7 +1103,7 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                                                                       case pi of
                                                                         (instDefs0, ec4a) =>
                                                                           let
-                                                                            ec4 = obsPure "vuna.elab.dictfix" (\_ => resolveDictGoalsFix globals ec4a 8)
+                                                                            ec4 = obsPure "vuna.elab.dictfix" (\_ => resolveDictGoalsFix globals ec4a)
                                                                             instDefs = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 instDefs0)
                                                                             _ = log! "info" "instbodies-done"
                                                                           in OkC (ElabCore datas1 ec4 defs instDefs globals projSpans)
@@ -1391,13 +1391,17 @@ rezonkDefs ec defs =
           Nothing => d
     ) defs
 
--- 程序级字典目标收敛：反复回填直到字典目标不再减少（最多 n 轮，防振荡）。
--- 冷路径：没有目标时不需要跑（全包在 bodies 收尾处通常只剩个位数目标）。
-export resolveDictGoalsFix : List (String, Term) -> Ec -> Int -> Ec
-resolveDictGoalsFix globals ec n =
+-- 程序级字典目标收敛：反复回填直到字典目标不再减少（轮数上限 `dictFixRoundLimit`
+-- 防振荡；收敛判据是「pending 数不再下降」）。冷路径：没有目标时不需要跑（全包在
+-- bodies 收尾处通常只剩个位数目标）。
+dictFixRoundLimit : Int
+dictFixRoundLimit = 8
+
+export resolveDictGoalsFix : List (String, Term) -> Ec -> Ec
+resolveDictGoalsFix globals ec =
   case ecPendingList ec of
     [] => ec
-    _ => resolveDictGoalsFixGo globals ec n
+    _ => resolveDictGoalsFixGo globals ec dictFixRoundLimit
 
 resolveDictGoalsFixGo : List (String, Term) -> Ec -> Int -> Ec
 resolveDictGoalsFixGo globals ec n =
