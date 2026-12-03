@@ -49,7 +49,7 @@ on:
         required: false
         type: string
         default: ".#check"
-      # `use-refs` 展开后应收到的最少 check 数（`detect` 计划里轻量面 core 的条数）。
+      # `use-refs` 展开后应收到的最少 check 数（计划阶段轻量面 core 的条数）。
       # 解析规则：
       #   * 空（未声明）→ fail-closed：收到 0 个 refs 即失败。上游 core 输出断链 /
       #     被截断时，计划数也会落空，按失败处理——正是 gh#503 想抓的静默通过。
@@ -62,11 +62,17 @@ on:
         required: false
         type: string
         default: ""
-      # detect / policy job 的结果；失败时让必需检查保持失败，而不是跳过。
+      # labels / plan / policy job 的结果；失败时让必需检查保持失败，而不是跳过。
       precondition:
         required: false
         type: string
         default: "success"
+      # 是否装 Nix / checkout。纯结论聚合的 job（`gates.yml` 的 `gates`）关掉它：
+      # 装 Nix 要 ~30 s，而它一项检查都不跑。
+      setup:
+        required: false
+        type: boolean
+        default: true
       # 是否把本 commit 的工具链产物推到 Cachix。每个事件只留一个写入者；
       # 只推 `packages.*`，不推 `checks.*`（check 产物允许被 substitute 会跳过实跑）。
       push:
@@ -86,7 +92,9 @@ jobs:
     timeout-minutes: ${{ inputs.timeout }}
     steps:
       - uses: actions/checkout@v4
+        if: inputs.setup
       - uses: ./.github/actions/setup-nix
+        if: inputs.setup
         with:
           push: ${{ inputs.push }}
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -127,6 +135,7 @@ jobs:
           cachix push vuna-lang $paths
 
       - name: ${{ inputs.group }}
+        if: inputs.setup
         env:
           CI_JOBS: ${{ inputs.jobs }}
           REFS: ${{ inputs.refs }}
@@ -138,7 +147,7 @@ jobs:
         run: |
           set -o pipefail
 
-          # `min-refs`：`detect` 计划里轻量检查（core）的条数。空 = 未声明 → 按
+          # `min-refs`：计划阶段轻量检查（core）的条数。空 = 未声明 → 按
           # fail-closed 处理，`use-refs` 展开为空即失败（上游输出断链正是 gh#503）。
           # 显式 `0` = 本计划就没有轻量检查，空 refs 合法通过；非零时必须收到 ≥ 该数。
           min_refs=0
@@ -173,22 +182,22 @@ jobs:
               else
                 set -- --group "$GROUP"
               fi
-              # 空 refs 只在 detect 显式声明「本计划 0 个轻量检查」时合法；其余一律
+              # 空 refs 只在计划显式声明「本计划 0 个轻量检查」时合法；其余一律
               # 失败——包括 min-refs 未声明（上游 core 输出断链 / 被截断，gh#503）。
               if [ "$#" -eq 0 ]; then
                 if [ "$have_min" -eq 1 ] && [ "$min_refs" -eq 0 ]; then
-                  echo "runner: $GROUP 计划为空（detect 声明 0 个轻量检查），跳过" >&2
+                  echo "runner: $GROUP 计划为空（计划声明 0 个轻量检查），跳过" >&2
                   exit 0
                 fi
                 if [ "$have_min" -eq 1 ]; then
-                  echo "runner: $GROUP 的 refs 为空，但 detect 计划要求 $min_refs 个检查（gh#503）" >&2
+                  echo "runner: $GROUP 的 refs 为空，但计划要求 $min_refs 个检查（gh#503）" >&2
                 else
-                  echo "runner: $GROUP 的 refs 为空，且未收到 detect 计划数（min-refs 未声明）；按门禁失败处理（gh#503）" >&2
+                  echo "runner: $GROUP 的 refs 为空，且未收到计划数（min-refs 未声明）；按门禁失败处理（gh#503）" >&2
                 fi
                 exit 1
               fi
               if [ "$have_min" -eq 1 ] && [ "$#" -lt "$min_refs" ]; then
-                echo "runner: $GROUP 只收到 $# 个 refs，少于 detect 计划的 $min_refs 个（gh#503）" >&2
+                echo "runner: $GROUP 只收到 $# 个 refs，少于计划的 $min_refs 个（gh#503）" >&2
                 exit 1
               fi
               nix develop "$devshell" -c vuna-dev checks run "$@" --jobs "$CI_JOBS" | tee .ci/runner.log
@@ -214,6 +223,11 @@ jobs:
             exit $?
           fi
           exit 1
+
+      # 纯聚合 job 没有 checkout / Nix，也不跑检查：precondition 过了即成功。
+      - name: 结论聚合
+        if: ${{ !inputs.setup }}
+        run: echo "aggregate only"
 
       # 每个 check 的脚本墙钟由 `mkCheck` 包装打一行 `=== check-timing name=<n> ms=<n>`，
       # suite 另有 `=== suite-timing`。成功的构建不会回显日志，这里把这些行摘进 step
