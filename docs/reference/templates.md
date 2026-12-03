@@ -79,11 +79,12 @@ line1 ${interp n}
   源码的块尤其注意。
 - 链内/洞内有注释时不要机械替换：把注释移到链外，不丢注释。
 - base 模块用模板要显式 `import Base.Class.Interp as Interp`：`check` 能过，但 split 依赖序需要这条 import。
-- 洞内表达式类型必须有 `Interp`（或 `Show`）实例。编译器对 **String / Int / Nat** 洞有
-  静态快捷路径（`Elab.Term.Impl.specializeInterpPrimApp`：恒等 / `strFromInt` /
-  `strFromInt (toInt ...)`），不建字典；String 由 base 的具体实例固定为恒等（重复实例
-  会报 `TC_DuplicateInstance`），Int / Nat 在快捷降级前**检查是否存在具体的
-  `Interp Int` / `Interp Nat` 实例**，存在则回退字典路径（用户自定义实例仍然生效）。
+- 洞内表达式类型必须有 `Interp`（或 `Show`）实例。编译器对 **String / Int / Nat / Float**
+  洞有静态快捷路径（`Elab.Term.Impl.specializeInterpPrimApp`：恒等 / `strFromInt` /
+  `strFromInt (toInt ...)` / `strFromFloat`），不建字典；String 由 base 的具体实例固定为
+  恒等（重复实例会报 `TC_DuplicateInstance`），Int / Nat / Float 在快捷降级前**检查是否
+  存在具体的 `Interp Int` / `Interp Nat` / `Interp Float` 实例**，存在则回退字典路径
+  （用户自定义实例仍然生效）。
   其它类型走 blanket 实例。容器（`List` / `Maybe` / `Pair` / `Result`）在各自类型模块带
   约束 `Show` 实例，`${xs}` / `${Just 1}` 经第二层 `Show` 实例搜索得到字典；参数化实例的
   tele 实参按擦除 rig 落地，不进入运行时产物。
