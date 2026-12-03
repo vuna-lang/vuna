@@ -22,9 +22,9 @@ module Vuna.Compiler.Frontend.Cst where
 --
 -- **核心不变量**：对任意 `lexSource` 成功的源码 s，`renderCst (lexCst s) == s`，
 -- 即「所有 trivia 文本按顺序拼接 + 所有 token 原文拼接 == s」。为守住它：
---   * token 文本一律取**源码原文**，不用解码值（`TInt` 贪心重扫数字，`007` 的
---     解码值 `7` 与原文不等；字符串重扫原始字面量以保留转义；模板由 token 自带的
---     `endPos`（结束引号位置）定界）；
+--   * token 文本一律取**源码原文**，不用解码值：原文区间直接来自 lexer 记在
+--     `PTok.ptokPos` 的 `[posOffset, posEndOffset)`，宽度只有一个真源（`007` 的
+--     解码值 `7`、字符串转义、多行模板都已在词法里按原文消费）；
 --   * token 之间的字节 = 「上一 token 结束偏移 → 当前 token 起始偏移」的**全部字节**，
 --     按注释表切成注释项，剩下的每一段都是空白项；
 --   * `TEof` 是最后一个 token（原文为空串），它把文件末尾的 trivia 也收进 `cstLeading`。
@@ -125,23 +125,8 @@ sliceText : String -> Int -> Int -> String
 sliceText src from to = if to <= from then "" else strSubstring from (to - from) src
 
 -- ---------------------------------------------------------------
--- token 原文（贪心 extent）
+-- token 原文与尾后偏移
 -- ---------------------------------------------------------------
--- | 数字串结束偏移：从 `start` 贪心扫数字（`007` 的原文与解码值不同，必须重扫）。
-scanDigitsEnd : Int -> String -> Int -> Int
-scanDigitsEnd fuel src i =
-  if fuel <= 0 then i else if isDigit (strAt src i) then scanDigitsEnd (fuel - 1) src (i + 1) else i
-
--- | 单行字符串结束偏移（尾后）：`i` 在开引号之后；`\` 后的下一字节整体跳过，
--- 未转义的 `"` 是结束引号（含在文本里）。
-scanStringEnd : Int -> String -> Int -> Int
-scanStringEnd fuel src i =
-  if fuel <= 0 then
-    i
-  else if strAt src i == 92 then
-    scanStringEnd (fuel - 2) src (i + 2)
-  else if strAt src i == 34 then i + 1 else scanStringEnd (fuel - 1) src (i + 1)
-
 -- | token 形态 tag（`TEof` 是空串原文）。
 tokTag : Tok -> String
 tokTag (TIdent _) = "ident"
@@ -153,27 +138,9 @@ tokTag (TTmpl _ _ _) = "tmpl"
 tokTag (TSym _) = "sym"
 tokTag TEof = "eof"
 
--- | 一个 token 的源码原文与尾后偏移。模板用 token 自带的 `endPos`（结束引号位置）
--- 定界（多行文本里含换行，按位置推进才能算对）。
-tokText : String -> LineCur -> Tok -> (String, Int)
-tokText src c (TIdent s) = (s, c.lcOff + strLength s)
-tokText src c (TKw s) = (s, c.lcOff + strLength s)
-tokText src c (TSym s) = (s, c.lcOff + strLength s)
-tokText src c (TFloat s) = (s, c.lcOff + strLength s)
-tokText src c (TInt _) =
-  let
-    end = scanDigitsEnd (strLength src) src c.lcOff
-  in (sliceText src c.lcOff end, end)
-tokText src c (TStr _) =
-  let
-    end = scanStringEnd (strLength src) src (c.lcOff + 1)
-  in (sliceText src c.lcOff end, end)
-tokText src c (TTmpl _ _ endPos) =
-  let
-    endCur = advanceTo (strLength src) src c endPos
-    end = endCur.lcOff + 1
-  in (sliceText src c.lcOff end, end)
-tokText src c TEof = ("", c.lcOff)
+-- token 的原文与尾后偏移都直接取自 lexer 记在 `PTok.ptokPos` 的
+-- `[posOffset, posEndOffset)`：token 宽度与原文只有词法一处真源，本模块不重扫
+-- （`TInt` 的 `007` 原文、字符串转义、多行模板都在词法阶段已按原文消费完）。
 
 -- ---------------------------------------------------------------
 -- trivia 切分
@@ -267,12 +234,11 @@ commentStartsAtOrAfter bound c = c.tcommStart >= bound
 -- ---------------------------------------------------------------
 -- | 单个 token 的 CST 节点 + 结束游标。`prevEnd` 是上一 token 的（尾后偏移, 位置），
 -- | `comments` 是本 gap 内（上一 token 之后、本 token 之前）的注释。
-tokenNode : String -> LineCur -> (Int, Pos) -> List TrivComment -> Tok -> (CstToken, LineCur)
-tokenNode src curStart prevEnd comments tok =
+tokenNode : String -> LineCur -> (Int, Pos) -> List TrivComment -> PTok -> (CstToken, LineCur)
+tokenNode src curStart prevEnd comments t =
   let
-    textEnd = tokText src curStart tok
-    text = firstOf textEnd
-    end = secondOf textEnd
+    end = posEndOffset t.ptokPos
+    text = sliceText src curStart.lcOff end
     curEnd = advanceBy (strLength src) src curStart (end - curStart.lcOff)
     startPos = curPos curStart
     sp =
@@ -284,7 +250,11 @@ tokenNode src curStart prevEnd comments tok =
         (posCol (curPos curEnd))
         (posOffset startPos)
         (posOffset (curPos curEnd))
-  in (CstToken (tokTag tok) text sp (gapTrivia src prevEnd (curStart.lcOff, startPos) comments),
+  in (CstToken
+      (tokTag t.ptokTok)
+      text
+      sp
+      (gapTrivia src prevEnd (curStart.lcOff, startPos) comments),
     curEnd)
 
 -- | 逐个 token 组装：文本/span/前置 trivia，并把注释游标与 `prevEnd` 传给下一个 token。
@@ -296,7 +266,7 @@ buildTokens src comments cur prevEnd (t :: rest) =
     start = curStart.lcOff
     before = takeCommentsBefore start comments
     live = filter (commentStartsAtOrAfter (firstOf prevEnd)) (firstOf before)
-    node = tokenNode src curStart prevEnd live t.ptokTok
+    node = tokenNode src curStart prevEnd live t
     curEnd = secondOf node
   in firstOf node :: buildTokens src (secondOf before) curEnd (curEnd.lcOff, curPos curEnd) rest
 
