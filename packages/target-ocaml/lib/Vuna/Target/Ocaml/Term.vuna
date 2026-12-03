@@ -423,6 +423,8 @@ export dtArrHelperNames : List String
 dtArrHelperNames =
   [
     "dtp_arraySet",
+    "dtp_arrayInsertAt",
+    "dtp_arrayRemoveAt",
     "dtp_dynNew",
     "dtp_dynGet",
     "dtp_dynSet",
@@ -447,6 +449,21 @@ dtArrRuntime : String
 dtArrRuntime = ("""let dtp_arraySet (a : 'a array) (i : int) (v : 'a) =
   let b = Array.copy a in
   Array.set b i v; b
+let dtp_arrayInsertAt (a : 'a array) (i : int) (v : 'a) =
+  let n = Array.length a in
+  if i < 0 || i > n then invalid_arg \"index out of bounds\";
+  let b = Array.make (n + 1) v in
+  Array.blit a 0 b 0 i;
+  b.(i) <- v;
+  Array.blit a i b (i + 1) (n - i);
+  b
+let dtp_arrayRemoveAt (a : 'a array) (i : int) =
+  let n = Array.length a in
+  if i < 0 || i >= n then invalid_arg \"index out of bounds\";
+  let b = Array.make (n - 1) a.(0) in
+  Array.blit a 0 b 0 i;
+  Array.blit a (i + 1) b i (n - i - 1);
+  b
 let dtp_dynNew cap =
   ref (Obj.repr (Array.make (if cap < 1 then 1 else cap) (Obj.repr 0), 0))
 let dtp_dynLen (r : Obj.t ref) = snd (Obj.obj !r : Obj.t array * int)

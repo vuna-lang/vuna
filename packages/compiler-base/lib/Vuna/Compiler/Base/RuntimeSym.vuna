@@ -46,6 +46,8 @@ export data IrRtContractSym(..) : Type where
   RtArrayEmpty : IrRtContractSym
   RtArrayGet : IrRtContractSym
   RtArraySet : IrRtContractSym
+  RtArrayInsertAt : IrRtContractSym
+  RtArrayRemoveAt : IrRtContractSym
   RtArrayMake : IrRtContractSym
   RtEffectPerformId : IrRtContractSym
   RtEffectHandleId : IrRtContractSym
@@ -257,6 +259,8 @@ irRtContractSymText RtArrayLength = "arrayLength"
 irRtContractSymText RtArrayEmpty = "arrayEmpty"
 irRtContractSymText RtArrayGet = "arrayGet"
 irRtContractSymText RtArraySet = "arraySet"
+irRtContractSymText RtArrayInsertAt = "arrayInsertAt"
+irRtContractSymText RtArrayRemoveAt = "arrayRemoveAt"
 irRtContractSymText RtArrayMake = "arrayMake"
 irRtContractSymText RtEffectPerformId = "prim_effectPerformId"
 irRtContractSymText RtEffectHandleId = "prim_effectHandleId"
@@ -476,6 +480,8 @@ rtTargetSupportOf RtArrayLength = RtSupportAll
 rtTargetSupportOf RtArrayEmpty = RtSupportAll
 rtTargetSupportOf RtArrayGet = RtSupportAll
 rtTargetSupportOf RtArraySet = RtSupportAll
+rtTargetSupportOf RtArrayInsertAt = RtSupportAll
+rtTargetSupportOf RtArrayRemoveAt = RtSupportAll
 rtTargetSupportOf RtArrayMake = RtSupportAll
 rtTargetSupportOf RtEffectPerformId = RtSupportAll
 rtTargetSupportOf RtEffectHandleId = RtSupportAll

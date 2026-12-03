@@ -1254,6 +1254,33 @@ rtArraySet =
     locals
     body
 
+-- | `arrayInsertAt`：下标取 `[0, n]`；分配 n+1 的新数组，分两段复制后写入插入值。
+rtArrayInsertAt : WatFunc
+rtArrayInsertAt =
+  let
+    locals = [("$ix", WvI32), ("$n", WvI32), ("$new", WvRef "$arr")]
+    oob = [ICall "$rt_arrayOob", IUnreachable]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$arr", IArrayLen, ILocalSet "$n"], unboxInt 1, [IPlain "i32.wrap_i64", ILocalSet "$ix"], [ILocalGet "$ix", IConstI32 0, IBinop "i32.lt_s", IIf "" oob [], ILocalGet "$ix", ILocalGet "$n", IBinop "i32.gt_s", IIf "" oob [], ILocalGet "$n", IConstI32 1, IBinop "i32.add", IArrayNewDefault "$arr", ILocalSet "$new", ILocalGet "$new", IConstI32 0, ILocalGet "$p0", IRefCast "$arr", IConstI32 0, ILocalGet "$ix", IArrayCopy "$arr" "$arr", ILocalGet "$new", ILocalGet "$ix", ILocalGet "$p2", IArraySet "$arr", ILocalGet "$new", ILocalGet "$ix", IConstI32 1, IBinop "i32.add", ILocalGet "$p0", IRefCast "$arr", ILocalGet "$ix", ILocalGet "$n", ILocalGet "$ix", IBinop "i32.sub", IArrayCopy "$arr" "$arr", ILocalGet "$new"]]
+  in rtFunc
+    "$rt_arrayInsertAt"
+    [("$p0", WvAnyRef), ("$p1", WvAnyRef), ("$p2", WvAnyRef)]
+    [WvAnyRef]
+    locals
+    body
+
+-- | `arrayRemoveAt`：下标取 `[0, n-1]`；分配 n-1 的新数组，跳过被删项分两段复制。
+rtArrayRemoveAt : WatFunc
+rtArrayRemoveAt =
+  let
+    locals = [("$ix", WvI32), ("$n", WvI32), ("$new", WvRef "$arr")]
+    oob = [ICall "$rt_arrayOob", IUnreachable]
+    body =
+      cat
+        [[ILocalGet "$p0", IRefCast "$arr", IArrayLen, ILocalSet "$n"], unboxInt 1, [IPlain "i32.wrap_i64", ILocalSet "$ix"], [ILocalGet "$ix", IConstI32 0, IBinop "i32.lt_s", IIf "" oob [], ILocalGet "$ix", ILocalGet "$n", IBinop "i32.ge_s", IIf "" oob [], ILocalGet "$n", IConstI32 1, IBinop "i32.sub", IArrayNewDefault "$arr", ILocalSet "$new", ILocalGet "$new", IConstI32 0, ILocalGet "$p0", IRefCast "$arr", IConstI32 0, ILocalGet "$ix", IArrayCopy "$arr" "$arr", ILocalGet "$new", ILocalGet "$ix", ILocalGet "$p0", IRefCast "$arr", ILocalGet "$ix", IConstI32 1, IBinop "i32.add", ILocalGet "$n", ILocalGet "$ix", IBinop "i32.sub", IConstI32 1, IBinop "i32.sub", IArrayCopy "$arr" "$arr", ILocalGet "$new"]]
+  in rtFunc "$rt_arrayRemoveAt" [("$p0", WvAnyRef), ("$p1", WvAnyRef)] [WvAnyRef] locals body
+
 rtArrayMake : WatFunc
 rtArrayMake =
   let
@@ -2221,6 +2248,8 @@ rtFunctions c =
     rtArrayLength,
     rtArrayGet,
     rtArraySet,
+    rtArrayInsertAt,
+    rtArrayRemoveAt,
     rtArrayMake,
     rtMArraySet,
     rtMBufGrow,
@@ -2340,6 +2369,8 @@ rtImplOf (RtC RtArrayLength) = RtFunc 1 "$rt_arrayLength"
 rtImplOf (RtC RtArrayEmpty) = RtValue [IConstI32 0, IArrayNewDefault "$arr"]
 rtImplOf (RtC RtArrayGet) = RtFunc 2 "$rt_arrayGet"
 rtImplOf (RtC RtArraySet) = RtFunc 3 "$rt_arraySet"
+rtImplOf (RtC RtArrayInsertAt) = RtFunc 3 "$rt_arrayInsertAt"
+rtImplOf (RtC RtArrayRemoveAt) = RtFunc 2 "$rt_arrayRemoveAt"
 rtImplOf (RtC RtArrayMake) = RtFunc 2 "$rt_arrayMake"
 rtImplOf (RtC RtEffectPerformId) = RtUnsupported
 rtImplOf (RtC RtEffectHandleId) = RtUnsupported
