@@ -1,0 +1,26 @@
+-- stdlib：Array.insertAt / removeAt 的 copy-on-write 语义与边界。
+-- Array 原语不进入核心求值，只 check + compile + run。
+import Base.Container.Array as Array
+import Base.Data.List as List
+import Base.Data.Nat as Nat
+
+showList : List Int -> String
+showList xs = "[" ++ join "," (map strFromInt xs) ++ "]"
+
+main : String
+main =
+  let
+    a = Array.fromList [1, 2, 3]
+    b = Array.insertAt a 1 9
+    c = Array.removeAt b 2
+    d = Array.insertAt a 3 4
+  in "a="
+    ++ showList (Array.toList a)
+    ++ " b="
+    ++ showList (Array.toList b)
+    ++ " c="
+    ++ showList (Array.toList c)
+    ++ " d="
+    ++ showList (Array.toList d)
+    ++ " len="
+    ++ show (Array.length d)
