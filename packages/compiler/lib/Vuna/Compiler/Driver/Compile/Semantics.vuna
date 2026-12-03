@@ -52,7 +52,7 @@ collectDepPackages seen (p :: rest) =
 
 -- | 直接依赖的投影：单 clause 构造子模式是结构子项，终止性判据直接认。
 depPackagesOf : Package -> List Package
-depPackagesOf (Package _ ds _ _) = ds
+depPackagesOf (Package _ ds _ _ _) = ds
 
 export allNamesIn : List String -> List String -> Bool
 allNamesIn [] _ = True

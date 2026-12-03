@@ -61,7 +61,7 @@ moduleStatePathOf dir m = "${dir}/${modulePathOf m.cmName}.state"
 -- 模块所属包的状态根（不创建）。
 moduleStateBaseDirEff : Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r String
 moduleStateBaseDirEff ctx m =
-  case rootOfName m.cmPkg (contextRoots ctx) of
+  case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirEff (rootPkgDir root)
     Nothing => pkgStateDirEff (contextDir ctx)
 

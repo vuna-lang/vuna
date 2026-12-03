@@ -900,10 +900,15 @@ compilePkgDir printResult dir outDir o =
         let
           o1 = applyDiagConfig (Just pkg) o
         in do
-          r <- compileToTarget (contextWithRelease o.optRelease (packageContext pkg)) (packageEntry pkg) printResult outDir o.optTarget
-          case r of
+          ctxR <- appContextEff o.optRelease pkg
+          case ctxR of
             ErrC e => printDiag o1 e
-            OkC p => finishWarningsDir (secondOf p) o1 outDir 0
+            OkC ctx =>
+              do
+                r <- compileToTarget ctx (packageEntry pkg) printResult outDir o.optTarget
+                case r of
+                  ErrC e => printDiag o1 e
+                  OkC p => finishWarningsDir (secondOf p) o1 outDir 0
 
 -- ---------------------------------------------------------------
 -- check：文件入口（包上下文）或包目录（可执行包 check 入口；库包 check [export].modules）
@@ -1735,8 +1740,8 @@ buildOutDir _ Nothing pkg = "${packageDir pkg}/.output"
 
 -- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
 -- 时跑 build.sh 链接 / 汇编，再统一消费告警。
-buildBackendOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildBackendOne target noCompile multiOut outM pkg o =
+buildBackendOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildBackendOne ctx target noCompile multiOut outM pkg o =
   let
     name = packageName pkg
     isNative = target == "native"
@@ -1745,13 +1750,7 @@ buildBackendOne target noCompile multiOut outM pkg o =
     writtenPath = if isNative then scriptPath else "${outDir}/main.wat"
     artifactPath = if isNative then "${outDir}/bin/${name}" else "${outDir}/main.wasm"
   in do
-    r <-
-      compileBackend
-        (contextWithRelease o.optRelease (packageContext pkg))
-        target
-        (packageEntry pkg)
-        True
-        outDir
+    r <- compileBackend ctx target (packageEntry pkg) True outDir
     case r of
       ErrC e => printDiag o e
       OkC p =>
@@ -1782,8 +1781,8 @@ buildBackendOne target noCompile multiOut outM pkg o =
           if code == 0 then finishWarningsDir (secondOf p) o outDir 0 else pure (1, o)
 
 -- | OCaml 目标的 build：`--no-compile` 只 codegen；否则按 meta 判新后 codegen + 链接。
-buildOcamlOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildOcamlOne noCompile multiOut outM pkg o =
+buildOcamlOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOcamlOne ctx noCompile multiOut outM pkg o =
   let
     name = packageName pkg
     entry = packageEntry pkg
@@ -1791,7 +1790,6 @@ buildOcamlOne noCompile multiOut outM pkg o =
     exists <- fsFileExists entry
     if exists then
       let
-        ctx = contextWithRelease o.optRelease (packageContext pkg)
         outDir = buildOutDir multiOut outM pkg
       in if noCompile then
         do
@@ -1840,10 +1838,26 @@ buildOne noCompile multiOut outM pkg o =
 
 buildOneGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildOneGo noCompile multiOut outM pkg o =
-  case o.optTarget of
-    "wasm" => buildBackendOne "wasm" noCompile multiOut outM pkg o
-    "native" => buildBackendOne "native" noCompile multiOut outM pkg o
-    _ => buildOcamlOne noCompile multiOut outM pkg o
+  do
+    ctxR <- appContextEff o.optRelease pkg
+    case ctxR of
+      ErrC e => printDiag o e
+      OkC ctx =>
+        case o.optTarget of
+          "wasm" => buildBackendOne ctx "wasm" noCompile multiOut outM pkg o
+          "native" => buildBackendOne ctx "native" noCompile multiOut outM pkg o
+          _ => buildOcamlOne ctx noCompile multiOut outM pkg o
+
+-- | 入口构建/检查的 app 上下文（含 `[app-dependencies]` 与 release 旗标）。
+appContextEff : Member nFs FsOp r, Member nEnv EnvOp r => Bool -> Package -> Eff r (Check PackageContext)
+appContextEff release pkg =
+  do
+    r <- packageAppContext pkg
+    pure (
+        case r of
+          ErrC e => ErrC e
+          OkC ctx => OkC (contextWithRelease release ctx)
+      )
 
 -- | `--out` 指向的外部目录由调用方管理，只在默认 `.output` 上做失效清理。
 cleanOutDir : Member nFs FsOp r => Maybe String -> String -> Eff r Int
@@ -1954,11 +1968,15 @@ packageRecover pkg e o =
 packageRecoverExe : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
 packageRecoverExe pkg e o =
   do
-    recovered <-
-      dtCheckRecovering (contextWithRelease o.optRelease (packageContext pkg)) (packageEntry pkg)
-    case recovered of
-      OkC ds => printRecovered pkg e ds o
+    ctxR <- appContextEff o.optRelease pkg
+    case ctxR of
       ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
+      OkC ctx =>
+        do
+          recovered <- dtCheckRecovering ctx (packageEntry pkg)
+          case recovered of
+            OkC ds => printRecovered pkg e ds o
+            ErrC e2 => printDiagWithPrefix o "[${packageName pkg}] " e2
 
 -- | 库包（[export].modules）的恢复式检查。
 packageRecoverLib : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> Diagnostic -> CliOpts -> Eff r (Int, CliOpts)

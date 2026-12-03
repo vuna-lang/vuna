@@ -107,11 +107,16 @@ checkPackage release wantWarnings scopes pkg =
     pure (OkC [])
   else
     do
-      let ctx = contextWithRelease release (packageContext pkg)
-      -- 整根闭包只扫一次：同一份原始扫描结果供本包与各依赖包的检查复用（依赖闭包的
-      -- roots 是本包 roots 的子集，按 root 过滤即可，Prelude 边 / 地址再按各自上下文投影）。
-      raw <- rawClosureModsEff ctx
-      checkPackageAt raw 64 release wantWarnings scopes pkg
+      ctxR <- packageAppContext pkg
+      case ctxR of
+        ErrC e => pure (ErrC e)
+        OkC ctx0 =>
+          do
+            let ctx = contextWithRelease release ctx0
+            -- 整根闭包只扫一次：同一份原始扫描结果供本包与各依赖包的检查复用（依赖闭包的
+            -- roots 是本包 roots 的子集，按 root 过滤即可，Prelude 边 / 地址再按各自上下文投影）。
+            raw <- rawClosureModsEff ctx
+            checkPackageAt ctx raw 64 wantWarnings scopes pkg
 
 -- 本包的库面：有 `[export]` 时就是导出名单；没有 `[export]` 的入口包把 `lib/` 全部模块
 -- 当作库面（否则默认 `--lib` 会静默跳过这些模块，依赖方也拿不到接口）。
@@ -137,11 +142,9 @@ dropSecondOk : Check (List Diagnostic, b) -> Check (List Diagnostic)
 dropSecondOk (OkC (ds, _)) = OkC ds
 dropSecondOk (ErrC e) = ErrC e
 
-checkPackageAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> Bool -> CheckScopes -> Package -> Eff r (Check (List Diagnostic))
-checkPackageAt raw fuel release wantWarnings scopes pkg =
-  let
-    ctx = contextWithRelease release (packageContext pkg)
-  in do
+checkPackageAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosureMod -> Int -> Bool -> CheckScopes -> Package -> Eff r (Check (List Diagnostic))
+checkPackageAt ctx raw fuel wantWarnings scopes pkg =
+  do
     exists <- fsFileExists (packageEntry pkg)
     if exists then
       do
@@ -562,7 +565,7 @@ contextIfaceModsEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv En
 contextIfaceModsEff raw ctx =
   do
     pkgs <- pkgTableEff ctx
-    pure (ifaceModsWithRaw pkgs (closureModsOfRoots raw (contextRoots ctx)))
+    pure (ifaceModsWithRaw pkgs (closureModsOfRoots raw (contextAllRoots ctx)))
 
 -- | 摘要路径与 iface 影子写共用的闭包扫描：无包上下文时给出空表
 -- （`depIfacesOfWith` 对无包上下文直接返回 `Nothing`，不会用到它）。
@@ -680,7 +683,7 @@ buildDepEffAt raw fuel ctx p =
         do
           let _ = log! "debug" "dep-build=${p}"
           _ <- obsMarkEff "vuna.iface.dep-build"
-          r <- checkPackageAt raw (fuel - 1) False False checkScopesLib pkg
+          r <- checkPackageAt (contextWithRelease False (packageContext pkg)) raw (fuel - 1) False checkScopesLib pkg
           pure (
               case r of
                 OkC _ => True
@@ -738,7 +741,7 @@ exportedDepModsOf : PackageContext -> String -> List ClosureMod -> List ClosureM
 exportedDepModsOf ctx p mods =
   let
     inPkg = filter (pkgEq p) mods
-  in case rootExportsOf p (contextRoots ctx) of
+  in case rootExportsOf p (contextAllRoots ctx) of
     Nothing => inPkg
     Just names => filter (nameExportedBy names) inPkg
 
@@ -756,7 +759,7 @@ depIfacePairsEffAt raw fuel ctx mods =
 -- `SplitGen.splitLocPath` 同一套前缀规则）。接口会被别的包读走，存原始路径会让
 -- `#line` 归一失败。
 export ifaceLocNorm : PackageContext -> String -> String
-ifaceLocNorm ctx = locationPathUnder (map rootDir (contextRoots ctx)) (contextDir ctx)
+ifaceLocNorm ctx = locationPathUnder (map rootDir (contextAllRoots ctx)) (contextDir ctx)
 
 -- | 包级 check 入口：直接精化；`VUNA_ELAB_FULL=1` 强制全量。
 --

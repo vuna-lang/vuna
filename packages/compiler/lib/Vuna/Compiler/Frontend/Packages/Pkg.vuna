@@ -58,6 +58,8 @@ export record Root where
 export record Package(..) where
   packageManifest : Manifest
   packageDependencies : List Package
+  -- | `[app-dependencies]` 的原始声明：只在 `app/`（入口）上下文加载。
+  packageAppDependencies : List Dependency
   -- | `[test-dependencies]` 的原始声明：只在 `vuna test` 的测试上下文加载。
   packageTestDependencies : List Dependency
   packageDir : String
@@ -74,6 +76,8 @@ export record PackageContext where
   contextDir : String
   contextPackage : Maybe Package
   contextRoots : List Root
+  -- | `app/` 作用域额外可见的依赖根（`[app-dependencies]`）；lib 作用域看不到。
+  contextAppRoots : List Root
   contextPackageName : String
   contextRelease : Bool
 
@@ -117,15 +121,20 @@ packageTestContext pkg =
       \memo =>
         do
           project <- projectRootEff (packageDir pkg)
-          depsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageTestDependencies
-          case depsR of
+          appDepsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageAppDependencies
+          case appDepsR of
             ErrC e => pure (ErrC e)
-            OkC deps =>
-              let
-                testPkg = { pkg | packageDependencies = append pkg.packageDependencies deps }
-                ctx = packageContext testPkg
-                testRoot = Root "${packageDir pkg}/test" (packageDir pkg) (packageName pkg) Nothing (packageLayers pkg) False RootLib
-              in pure (OkC { ctx | contextRoots = append ctx.contextRoots [testRoot] })
+            OkC appDeps =>
+              do
+                depsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageTestDependencies
+                case depsR of
+                  ErrC e => pure (ErrC e)
+                  OkC deps =>
+                    let
+                      testPkg = { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) }
+                      ctx = packageContext testPkg
+                      testRoot = Root "${packageDir pkg}/test" (packageDir pkg) (packageName pkg) Nothing (packageLayers pkg) False RootLib
+                    in pure (OkC { ctx | contextRoots = append ctx.contextRoots [testRoot] })
     )
 
 -- | 在已有上下文上设置 release 模式（CLI 构造上下文后调用）。
@@ -504,7 +513,7 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
                             ErrC e => pure (ErrC e)
                             OkC dependencies =>
                               do
-                                let pkg = Package manifest dependencies manifest.manifestTestDependencies normalized
+                                let pkg = Package manifest dependencies manifest.manifestAppDependencies manifest.manifestTestDependencies normalized
                                 _ <- memoInsert memo normalized pkg
                                 pure (OkC pkg)
                       else
@@ -672,6 +681,7 @@ workspaceContext workspace =
     workspace.workspaceDir
     Nothing
     (map dependencyRootOf (workspaceMembersOf workspace))
+    []
     ""
     False
 
@@ -744,8 +754,33 @@ packageContext package =
     (packageDir package)
     (Just package)
     (packageRoots package)
+    []
     (packageName package)
     False
+
+-- | lib 与 app 两个作用域可见的全部依赖根（闭包扫描 / 输出路径用）。
+export contextAllRoots : PackageContext -> List Root
+contextAllRoots ctx = append ctx.contextRoots ctx.contextAppRoots
+
+-- | `app/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `app/` 根由 loader 追加。
+export packageAppContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)
+packageAppContext pkg =
+  MutRef.withMutRef emptyPackageMemo (
+      \memo =>
+        do
+          project <- projectRootEff (packageDir pkg)
+          depsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageAppDependencies
+          case depsR of
+            ErrC e => pure (ErrC e)
+            OkC deps =>
+              let
+                appPkg = { pkg | packageDependencies = append pkg.packageDependencies deps }
+                ctx = packageContext pkg
+                libNames = map rootName ctx.contextRoots
+                (_seen, appRoots) = dependencyRoots [] deps
+                fresh = filter (\r => not (memName (rootName r) libNames)) appRoots
+              in pure (OkC { ctx | contextPackage = Just appPkg, contextAppRoots = fresh })
+    )
 
 -- ---------------------------------------------------------------- 查找
 findManifestUpMaybe : Member nFs FsOp r => Int -> String -> Eff r (Maybe String)
@@ -842,7 +877,7 @@ baseOnlyContext base =
     pure (
         case packageR of
           ErrC e => ErrC e
-          OkC package => OkC (PackageContext "" Nothing [dependencyRootOf package] "" False)
+          OkC package => OkC (PackageContext "" Nothing [dependencyRootOf package] [] "" False)
       )
 
 -- 从 start（已绝对化的目录）向上找最近 manifest；找不到 → base-only。
@@ -892,7 +927,19 @@ contextForFile path =
     ctxR <- contextAt (manifestDir absolute)
     case ctxR of
       ErrC e => pure (ErrC e)
-      OkC ctx => contextWithTestIfUnder absolute ctx
+      OkC ctx => contextWithAppOrTest absolute ctx
+
+-- | 按文件位置细化作用域：`<pkg>/app/` 用 app 上下文（含 `[app-dependencies]`），
+-- `<pkg>/test/` 用测试上下文，其余保持普通包上下文。
+contextWithAppOrTest : Member nFs FsOp r, Member nEnv EnvOp r => String -> PackageContext -> Eff r (Check PackageContext)
+contextWithAppOrTest absolute ctx =
+  case contextPackageOf ctx of
+    Nothing => pure (OkC ctx)
+    Just pkg =>
+      if startsWith "${packageDir pkg}/app/" absolute then
+        packageAppContext pkg
+      else
+        contextWithTestIfUnder absolute ctx
 
 -- 目录入口（REPL / 工具从 cwd 取上下文）：同样先绝对化再向上找 manifest。
 -- 目录位于 `<pkg>/test` 下时同样使用测试上下文。
