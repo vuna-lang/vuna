@@ -31,6 +31,7 @@ import Test.Env
 import Test.Expect
 import Test.Host
 import Test.HostReal
+import Test.Matrix as Matrix
 import Test.Project
 import Test.Report
 import Test.Schedule
@@ -47,6 +48,8 @@ export record EngineOpts where
   optsTiers : List String
   -- | 只跑这些矩阵分类（空 = 不过滤）。
   optsMatrices : List String
+  -- | 只跑这些后端（`all` 恒真；空 = 不过滤）。
+  optsBackends : List String
   -- | 并行度（`<= 0` 表示不并行；调度只在这里用于分桶，执行仍是顺序的）。
   optsJobs : Int
   -- | 首个失败后把剩余 case 记为 skip。
@@ -56,7 +59,7 @@ export record EngineOpts where
 
 -- | 默认条件：全跑、顺序执行、skip 不算失败。
 export defaultOpts : EngineOpts
-defaultOpts = EngineOpts [] [] [] [] [] 1 False False
+defaultOpts = EngineOpts [] [] [] [] [] [] 1 False False
 
 -- | 按 tier 选择。
 export selectTiers : List String -> Project -> Project
@@ -72,7 +75,15 @@ selectMatrices ms p =
   if listEmpty ms then
     p
   else
-    { p | projectCases = filter (\c => memName (caseMatrixOf c) ms) p.projectCases }
+    { p | projectCases = filter (\c => Matrix.matchesAny ms (caseMatrixOf c)) p.projectCases }
+
+-- | 按后端选择（`all` 恒真；空 = 不过滤）。
+export selectBackends : List String -> Project -> Project
+selectBackends bs p =
+  if listEmpty bs then
+    p
+  else
+    { p | projectCases = filter (\c => Matrix.backendSelected bs (caseMatrixOf c)) p.projectCases }
 
 -- | 按子串过滤（id 或任一 tag 含子串）。
 export selectFilters : List String -> Project -> Project
@@ -82,15 +93,15 @@ selectFilters pats p =
   else
     { p | projectCases = filter (\c => matchesAny (caseIdOf c) (caseTagsOf c) pats) p.projectCases }
 
--- | 按条件选择 case（过滤顺序：id → tag → tier → 矩阵 → 子串）。
+-- | 按条件选择 case（过滤顺序：id → tag → tier → 矩阵 → 后端 → 子串）。
 export selectProject : EngineOpts -> Project -> Project
 selectProject opts p =
   selectFilters
     opts.optsFilters
-    (selectMatrices opts.optsMatrices (selectTiers opts.optsTiers (selectTags opts.optsTags (selectIds opts.optsIds p))))
+    (selectBackends opts.optsBackends (selectMatrices opts.optsMatrices (selectTiers opts.optsTiers (selectTags opts.optsTags (selectIds opts.optsIds p)))))
 
 -- | 把选中的 case 分成 `optsJobs` 个桶（权重暂定 1；耗时表接入后由调用方填 `Job`）。
-export planJobs : EngineOpts -> Project -> List (List Job)
+export planJobs : EngineOpts -> Project -> List (List (Job Case))
 planJobs opts p =
   let
     selected = selectProject opts p
@@ -176,15 +187,15 @@ runProjectParPure opts env p =
     Schedule.runPar jobs (map (\c => Job c 1) selected) (parBucket selected env)
 
 -- | 内部：一个 LPT 桶的顺序执行体（纯 host）。
-parBucket : List Case -> Env -> Int -> List Job -> Eff [] (List (Int, CaseResult))
+parBucket : List Case -> Env -> Int -> List (Job Case) -> Eff [] (List (Int, CaseResult))
 parBucket all env _ bucket = mapM (parOne all env) bucket
 
 -- | 内部：单个 job 的纯执行。
-parOne : List Case -> Env -> Job -> Eff [] (Int, CaseResult)
+parOne : List Case -> Env -> Job Case -> Eff [] (Int, CaseResult)
 parOne all env j =
   do
-    r <- runCaseWith runHostPure env j.jobCase
-    pure (indexOfCase all j.jobCase.caseId, r)
+    r <- runCaseWith runHostPure env j.jobValue
+    pure (indexOfCase all j.jobValue.caseId, r)
 
 -- | 内部：case 在选中列表里的全局下标。
 indexOfCase : List Case -> String -> Int
@@ -225,16 +236,17 @@ runProjectMixed host opts env p =
 --
 -- 每桶有独立的 `envTmp`（`<envTmp>/par-<i>`）；桶体用 `Base.Effect.RowRun.runTestRow`
 -- 收成 `Eff []`，桶内顺序执行，结果按输入顺序稳定合并。
-export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> Project -> Eff [] (List CaseResult)
-runProjectParIO opts cost env p =
+export runProjectParIO : EngineOpts -> (Case -> Int) -> (Env -> Case -> Case) -> Env -> Project -> Eff [] (List CaseResult)
+runProjectParIO opts cost prepare env p =
   let
     selected = casesOf (selectProject opts p)
+    prepared = map (prepare env) selected
   in if opts.optsJobs <= 1 || opts.optsFailFast then
     do
-      res <- runRowPure (runProjectWith runHostReal opts env p)
+      res <- runRowPure (runProjectWith runHostReal opts env ({ p | projectCases = prepared }))
       pure (
           case res of
-            Err e => rowFailures selected e
+            Err e => rowFailures prepared e
             Ok rs => rs
         )
   else
@@ -242,14 +254,15 @@ runProjectParIO opts cost env p =
       jobCount = if opts.optsJobs <= 0 then 1 else if opts.optsJobs > natToInt (length selected) then natToInt (length selected) else opts.optsJobs
       workers = if jobCount <= 0 then 1 else jobCount
       jobs = map (\c => Job c (cost c)) selected
-    in Schedule.runPar workers jobs (runBucketIO opts env selected)
+    in Schedule.runPar workers jobs (runBucketIO opts prepare env selected)
 
--- | 内部：一个 LPT 桶的 IO 执行体；结果带全局下标。
-runBucketIO : EngineOpts -> Env -> List Case -> Int -> List Job -> Eff [] (List (Int, CaseResult))
-runBucketIO opts env all idx jobs =
+-- | 内部：一个 LPT 桶的 IO 执行体；结果带全局下标。桶的 `Env` 先交给 `prepare`
+-- 物化 case（每桶独立 TMPDIR / 会话），再顺序执行。
+runBucketIO : EngineOpts -> (Env -> Case -> Case) -> Env -> List Case -> Int -> List (Job Case) -> Eff [] (List (Int, CaseResult))
+runBucketIO opts prepare env all idx jobs =
   let
     bucketEnv = { env | envTmp = "${env.envTmp}/par-${strFromInt idx}" }
-    cases = map jobCaseOf jobs
+    cases = map (prepare bucketEnv) (map jobValueOf jobs)
     project = Project "" cases
   in do
     res <- runRowPure (runProjectWith runHostReal opts bucketEnv project)
@@ -271,9 +284,9 @@ rowFailures cases msg = map (\c => rowFailure (caseIdOf c) msg) cases
 rowFailure : String -> String -> CaseResult
 rowFailure id msg = CaseResult id Failed (addEvent "row-error" msg emptyBundle) 0
 
--- | 内部：调度项 → case。
-jobCaseOf : Job -> Case
-jobCaseOf j = j.jobCase
+-- | 内部：调度项 → 被调度的值。
+jobValueOf : Job a -> a
+jobValueOf j = j.jobValue
 
 -- | 内部：`(case, result)` → `(全局下标, result)`。
 pairResult : List Case -> (Case, CaseResult) -> (Int, CaseResult)

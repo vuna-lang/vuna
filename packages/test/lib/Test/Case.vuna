@@ -48,10 +48,12 @@ export record Meta where
   metaIsolation : Isolation
   -- | 超时预算（秒；`0` 表示沿用调用方默认）。
   metaTimeoutSecs : Int
+  -- | LPT 调度权重（毫秒；`0` 表示调用方未提供实测值）。
+  metaCostHint : Int
 
 -- | 默认元数据：进程内、共享对象库、无 tag、沿用调用方超时。
 export defaultMeta : Meta
-defaultMeta = Meta [] "fast" "pure" InProc Shared 0
+defaultMeta = Meta [] "fast" "pure" InProc Shared 0 0
 
 -- | 带一组 tag 的元数据（沿用其它默认值）。
 export metaWithTags : List String -> Meta
