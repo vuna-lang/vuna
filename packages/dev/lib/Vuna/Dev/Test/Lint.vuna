@@ -1,0 +1,80 @@
+-- | lint / fix 夹具的 `Test.Case` body。
+module Vuna.Dev.Test.Lint where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Pair
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Vuna.Compiler.Base.Common
+import Vuna.Dev.Test.Action
+import Vuna.Dev.Test.Env as VEnv
+import Vuna.Lint
+
+-- | lint 输出与期望文本逐字比对。
+export lintBody : VEnv.Env -> Int -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+lintBody env timeout source expected =
+  do
+    start <- TEnv.hostClockNow
+    rawExpected <- readText expected
+    findingsR <- lint source
+    end <- TEnv.hostClockNow
+    let
+      relPath = relativeTestPath env source
+      rendered =
+        case findingsR of
+          ErrC e => "error: ${diagText e}"
+          OkC findings => join "\n" (map (renderFinding relPath False) findings)
+      expectedText = trimNewlines rawExpected
+      actualText = trimNewlines rendered
+    TEnv.check
+      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "lint exceeded the case timeout")
+    TEnv.check (TExpect.expectEq "lint output" expectedText actualText)
+    TEnv.check
+      (TExpect.expectTrue "lint exit" (if expectedText == "" then actualText == "" else actualText /= "") "lint findings mismatch")
+    pure MkUnit
+
+-- | fix 后的源码与期望相等，且第二遍 fix 不再改源码。
+export fixBody : VEnv.Env -> Int -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+fixBody _env timeout source expected =
+  do
+    start <- TEnv.hostClockNow
+    expectedText <- fmap trimNewlines (readText expected)
+    sourceText <- readText source
+    once <- fixOnce source sourceText
+    twice <- fixOnce source (firstOf once)
+    end <- TEnv.hostClockNow
+    TEnv.check
+      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "fix exceeded the case timeout")
+    TEnv.check (TExpect.expectEq "fix" expectedText (trimNewlines (firstOf once)))
+    TEnv.check (TExpect.expectEq "fix idempotent" (firstOf once) (firstOf twice))
+    pure MkUnit
+
+-- | 跑一次进程内 `lint --fix`，返回 `(新源码, 错误文本)`；无改动时新源码与输入相同。
+fixOnce : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (String, String)
+fixOnce source text =
+  do
+    fixed <- fix source text
+    pure (
+        case fixed of
+          ErrC e => (text, diagText e)
+          OkC (_, newSource) => (newSource, "")
+      )
+
+-- | 内部：test 根前缀换成相对路径。
+relativeTestPath : VEnv.Env -> String -> String
+relativeTestPath env source =
+  let
+    prefix = "${env.envTestRoot}/"
+  in if startsWith prefix source then
+    substring (byteLength prefix) (byteLength source - byteLength prefix) source
+  else
+    source
+
+-- | 内部：进程内耗时是否在 case 预算内。
+inBudget : Int -> Int -> Int -> Bool
+inBudget timeout start end = (end - start) / 1000 <= timeout * 1000

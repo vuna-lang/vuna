@@ -60,6 +60,10 @@ hostRealOp i op k =
       do
         exists <- fsFileExists path
         k exists
+    HostEnsureDir path =>
+      do
+        _ <- processRunIn "/" ["mkdir", "-p", path]
+        k MkUnit
     HostRemoveTree path =>
       do
         _ <- fsRemoveTree path
