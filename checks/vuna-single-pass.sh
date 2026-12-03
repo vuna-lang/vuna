@@ -24,25 +24,57 @@ report() {
   fail=1
 }
 
+# 只取 `[dependencies]` 里的相对路径；`[test-dependencies]` 不参与入口闭包。
+toml_deps() {
+  sed -n '/^\[dependencies\]/,/^\[/p' "$1/vuna.toml" |
+    sed -n 's/^[A-Za-z0-9_-][A-Za-z0-9_-]*[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p'
+}
+
+# 递归收集依赖闭包。用单调的 seen 文件去重；每次调用在子 shell 里跑，避免
+# POSIX sh 没有 local 时递归覆盖 cur。
+collect_deps() (
+  cur=$1
+  seen=$2
+  [ -f "$cur/vuna.toml" ] || {
+    echo "single-pass: 缺少 $cur/vuna.toml" >&2
+    return 1
+  }
+  for rel in $(toml_deps "$cur"); do
+    dep=$(cd "$cur" && cd "$rel" 2>/dev/null && pwd -P) || {
+      echo "single-pass: 无法解析 $cur 的依赖 $rel" >&2
+      return 1
+    }
+    if ! grep -Fqx "$dep" "$seen"; then
+      printf '%s\n' "$dep" >>"$seen"
+      collect_deps "$dep" "$seen"
+    fi
+  done
+)
+
+# 被测包自己的依赖闭包（不含自身）。包拆分后新增依赖会自动进入预热列表，
+# 不会再出现 collectSigs-done=4 这种与 PR 无关的假红。
+package_deps() (
+  pkg=$1
+  seen=$2
+  target=$(cd "$pkg" && pwd -P)
+  : >"$seen"
+  collect_deps "$target" "$seen"
+  while IFS= read -r dep; do
+    [ "$dep" = "$target" ] || printf '%s\n' "$dep"
+  done <"$seen"
+)
+
 for pkg in $PACKAGES; do
   work=$(mktemp -d "$OUT/single-pass.XXXXXX")
-  export VUNA_PKG_STATE="$work/store"
   export VUNA_PKG_STATE="$work/state"
   export TMPDIR="$work/tmp"
   mkdir -p "$TMPDIR"
 
   # 依赖先预热：递归构建会自己 check 依赖，collectSigs 行不能算到被测包头上。
-  case "$pkg" in
-    packages/compiler)
-      deps="packages/base packages/compiler-base packages/ir packages/target-ocaml"
-      ;;
-    packages/toolchain)
-      deps="packages/obs packages/target-ocaml packages/ir packages/compiler-base packages/base packages/compiler packages/http packages/plugin-kit packages/json packages/toolkit packages/lint"
-      ;;
-    *)
-      deps=""
-      ;;
-  esac
+  deps=$(package_deps "$pkg" "$work/deps.seen") || {
+    echo "single-pass: 计算 $pkg 的依赖闭包失败" >&2
+    exit 1
+  }
   for d in $deps; do
     VUNA_LOG=off "$VUNA" check "$d" >/dev/null 2>&1 || { echo "single-pass: prewarm $d 失败" >&2; exit 1; }
   done
