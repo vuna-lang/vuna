@@ -1,34 +1,18 @@
--- | corpus 适配层：把 `Vuna.Test.Suite.Case` 的发现结果翻译成 `Test.Case`。
---
--- 本模块做元数据映射与 `--list` 渲染；case 体由 `Vuna.Test.Run.nextBody` 复用
--- `runCaseGo` 的 pipeline，经 `Test.Engine` 执行。
+-- | corpus 适配层：把 suite discovery 的 case id 渲染成 `--list` 文本。
 module Vuna.Dev.Test.Corpus where
 
-import Test.Case as TCase
-import Test.Report as TestReport
+import Base.Data.List
+import Base.Data.String
 import Vuna.Test.Suite as Suite
 
--- | 一个 suite case 的元数据投影。
-export testCaseOf : Suite.Case -> TCase.Case
-testCaseOf c =
-  let
-    meta =
-      TCase.Meta c.caseTags c.caseTier c.caseMatrix (laneOf c.caseKind) TCase.Shared c.caseTimeout
-    state =
-      case c.caseKind of
-        Suite.CBroken msg => TCase.Broken msg
-        _ => TCase.Ready
-  in TCase.Case c.caseId meta state (pure MkUnit)
-
--- | 一批 case 的翻译（保持输入顺序）。
-export toTestCases : List Suite.Case -> List TCase.Case
-toTestCases = map testCaseOf
-
--- | `--list` 的渲染：id 与 `printList` 逐行一致。
+-- | `--list` 的渲染：id 逐行输出。
 export renderList : List Suite.Case -> String
-renderList cases = TestReport.renderList (toTestCases cases)
+renderList cases = join "\n" (map caseIdOf cases)
 
--- | 内部：lane 映射：声明式 steps 走 Process（硬超时 / 崩溃隔离），其余走 InProc。
-laneOf : Suite.CaseKind -> TCase.Lane
-laneOf (Suite.CSteps _) = TCase.Process
-laneOf _ = TCase.InProc
+-- | 一批 case 的 id（保持输入顺序）。
+export renderIds : List Suite.Case -> List String
+renderIds cases = map caseIdOf cases
+
+-- | 内部：case id。
+caseIdOf : Suite.Case -> String
+caseIdOf c = c.caseId

@@ -68,9 +68,9 @@ repo 自测由 `vuna-dev suite <suite.toml>` 驱动（原生 Vuna 实现，不�
   case id 是 `<owner>/<family>/<相对路径>`；
 - `<test 根>/steps/*.steps`（当前 `packages/*/test/steps`）：声明式步进用例（一套行式 DSL，见下）；
 - 执行器在 `packages/dev/lib/Vuna/Test/{Suite,Run}.vuna`（插件 `vuna-dev`）；`vuna test` 的单元测试
-  入口仍由工具链的 `Vuna.Cli.testArgs` 分派；corpus 的 `Test.Case` 适配在
-  `Vuna.Dev.Test.Corpus`：case 体复用 `runCaseGo` 的 pipeline，逐条断言映射成
-  `Test.Expect`，报告统一走 `Test.Engine` / `Test.Report`。`--jobs > 1` 且非
+  入口仍由工具链的 `Vuna.Cli.testArgs` 分派；discovery 在 `Vuna.Test.Suite` 直接构造
+  `Case`（元数据 + `caseBodyOf env`），`Vuna.Dev.Test.*` 的 body 统一写 `Test.Expect`，
+  报告走 `Test.Engine` / `Test.Report`。`--jobs > 1` 且非
   `--fail-fast` 时把 case 按 LPT + `parMapEffWith` 分桶：每桶独立 `Env`（TMPDIR / 精化
   `Session`；构建桶共享 run 级目录），桶体由 `Base.Effect.RowRun.runTestRow` 收成 `Eff []`；
   steps 也按耗时进桶（桶内顺序、桶间并行），结果按全局下标合并。`--jobs 1` 是 k=1 逃生口。
@@ -252,9 +252,9 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 | `expected.diag.json` | 目录型夹具的负例期望（同上，路径相对夹具目录） |
 | `expected.out` / `expected.run.*` | 目录型夹具的正例期望 |
 
-矛盾组合显式失败（CBroken），不静默跳过：golden（`.out`/`.interp.out`/`.run.out`）与
+矛盾组合进入 `Broken` 状态，不静默跳过：golden（`.out`/`.interp.out`/`.run.out`）与
 `.diag.json` 并存、`.run.out` 与 `.run.err`/`.run.exit` 并存、family 关掉某阶段但夹具带
-该阶段期望。无任何期望文件也是 CBroken。「只跑 compile+run、不跑 interp」由
+该阶段期望。无任何期望文件同样进入 `Broken`。「只跑 compile+run、不跑 interp」由
 「有 run 期望而无 interp 期望」表达，没有独立的旁标记文件。
 
 负例只用结构化返回值（见下节「进程内断言」），不比对诊断文本：`warning` 由
@@ -376,19 +376,19 @@ end:
 
 ### case 类型与语义
 
-| kind | 语义 |
+| family `kind` | body / 语义 |
 | --- | --- |
-| `auto` | 按期望文件后缀推导 golden/error/runtime（见上表）；缺期望文件 CBroken |
+| `auto` | 按期望文件后缀推导 golden/error/runtime（见上表）；缺期望文件进入 `Broken` |
 | `golden` / `error` | 与 auto 同一推导路径（kind 只剩语义提示） |
-| `check-ok` | 只跑 `vuna check`，必须 exit 0 |
-| `check-error` | check 必须 fail（片段） |
-| `check-session` | 单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
-| `CLint` | `vuna lint` 输出 vs `.out` + 期望退出码 |
-| `CFix` | `vuna lint --fix` 后内容 vs `.expected`，并验证幂等 |
-| `CRuntime` | compile+build+run：片段（可选）+ 退出码（`.run.err`/`.run.exit`） |
-| `CSeed` | 用 `VUNA_SEED` 编译运行，验证 seed 冒烟 |
-| `CSteps` | 解释执行 `*.steps` 声明式用例（见上） |
-| `CBroken` | discovery 失败（缺期望文件、矛盾组合、目录不存在等），显式失败而不是静默跳过 |
+| `check-ok` | `Dev.Test.Check`：只跑 `vuna check`，必须 exit 0 |
+| `check-error` | `Dev.Test.Check`：check 必须 fail（片段） |
+| `check-session` | `Dev.Test.Check`：单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
+| `lint` | `Dev.Test.Lint`：`vuna lint` 输出 vs `.out` + 期望退出码 |
+| `fix` | `Dev.Test.Lint`：`vuna lint --fix` 后内容 vs `.expected`，并验证幂等 |
+| runtime | `Dev.Test.Runtime`：compile+build+run：片段（可选）+ 退出码（`.run.err`/`.run.exit`） |
+| seed | `Dev.Test.Seed`：用 `VUNA_SEED` 编译运行，验证 seed 冒烟 |
+| `steps` | `Run` 的 steps 执行器：解释执行 `*.steps` 声明式用例（见上） |
+| discovery 失败 | `Case.caseState = Broken`，显式失败而不是静默跳过 |
 
 ### 执行模型
 
@@ -524,7 +524,7 @@ vuna-dev suite --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖
 `--repeat` 会放大墙钟，只在 nightly / 手动用；PR 门禁不跑。
 
 family discovery 对目录里每个夹具要求一个期望文件（阶段限定后缀或兼容裸后缀；目录型是
-`expected.*`）；缺期望文件或矛盾组合生成 `CBroken` case 并失败（防改名/放错目录静默
+`expected.*`）；缺期望文件或矛盾组合生成 `Broken` case 并失败（防改名/放错目录静默
 漏跑）。以 `.` 开头的隐藏项不算夹具：包状态目录 `.vuna` 同样以 `.vuna` 结尾，漏掉这条
 规则会在下次 discovery 里报 `__missing__`，也会让孤儿审计误报。
 
@@ -543,7 +543,7 @@ family discovery 对目录里每个夹具要求一个期望文件（阶段限定
 
 ### 进程内断言（fixture 用例零子进程）
 
-**fixture 用例（`CGolden` / `CError` / `CCheck` / `CSessionCheck` / `CLint` / `CFix`）不 spawn `vuna`**：
+**fixture 用例（golden / error / check / check-session / lint / fix）不 spawn `vuna`**：
 runner 直接调用编译器 / 工具链的导出函数，断言它们的**返回值**。
 
 | 用例 | 进程内调用 | 断言 |
