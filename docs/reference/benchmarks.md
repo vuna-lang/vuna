@@ -68,7 +68,7 @@ native / wasm 列与对手写 C 的对照见该文件；t3 行取 2026-11-26 nat
 | --- | --- | --- |
 | arith | Int 算术 + 尾递归 | 饱和内联 + 多参数 lambda 链 |
 | string_ops | 字符串拼接 / repeat / substring | `++` 链 / `strPack` 批拼为一次 `String.concat`；`strSubstring` + `repeat` 一次 `strConcatMany` |
-| hashmap | 持久哈希表 + 字典派发 | 桶改 `Array`（`Array.get` O(1) + copy-on-write） |
+| hashmap | 持久 HAMT + 字典派发 | bitmap + 紧凑子节点，路径复制（`Array` copy-on-write） |
 | list_recursion | List 非尾递归 / fold / append | 已达标 |
 | gc_pressure | 分配压力（字符串 churn） | 已达标 |
 | array | 不可变 Array（get / set / length） | 不可变 `Array` 与手写 OCaml 持平 |
