@@ -265,7 +265,7 @@ collectSigs decls =
     preludeBanned = topQuantBanned []
   in collectSigsInto banned preludeBanned (dataParamKindTbl decls) (HashMap.fromList []) [] decls
 
--- 声明收集（签名里的自由小写名量化为隐式类型参数，见 `Elab.Sig.quantifyTopSig`）。
+-- 声明收集（签名里的自由小写名量化为隐式类型参数，见 `Elab.Sig.quantifyTopSigCtxCachedKinds`）。
 -- banned 集按**签名所属模块**作用域，且是共享缓存：
 -- `banned` 的键是「模块前缀 \t 名字」（`Sig.qualifiedBannedTbl`），`preludeBanned` 是
 -- 全局 prelude 名单，两者都只建一次。
