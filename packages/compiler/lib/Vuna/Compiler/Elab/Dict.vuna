@@ -578,17 +578,37 @@ memberNameText ec v =
     VStr s => s
     _ => showValueAt 6 v
 
+-- | 行条目标签的紧凑文本（head 去模块前缀 + 逐实参展示）。
+-- 与 `Elab.Term.Impl` 的 `rowLabelText` 同口径；`Dict` 在 `Elab.Term` 之前，
+-- 不能反向 import，故这里保留一份最小实现（只用 `lastSeg` + `showValueAt`）。
+rowLabelCandText : Ec -> Value -> String
+rowLabelCandText ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) => labelCandHeadArgs (lastSeg g) sp
+    _ => showValueAt 6 v
+
+labelCandHeadArgs : String -> List Value -> String
+labelCandHeadArgs head [] = head
+labelCandHeadArgs head (a :: rest) = labelCandHeadArgs (head ++ " " ++ showValueAt 6 a) rest
+
 -- 二元行（`Member label r`）：先按标签候选计数，拒绝贪婪匹配；唯一候选才提交合一。
+-- `MkLabelCand` 同时存**实例名文本**（原有展示，如 `a`）与**完整条目文本**
+-- （`ConsoleOp@a`）。诊断里默认用实例名，只有多个候选实例名相同时才换成完整条目
+-- 文本 —— 这样同名的不同行条目（`StateOp Nat@x` / `StateOp Bool@x`）可区分，
+-- 又不必给本来就可区分的候选（`a` / `b`）加冗余标签。
 data LabelCand : Type where
-  MkLabelCand : String -> Int -> LabelCand
+  MkLabelCand : String -> String -> Int -> LabelCand
 
 labelCandName : LabelCand -> String
-labelCandName (MkLabelCand n _) = n
+labelCandName (MkLabelCand n _ _) = n
+
+labelCandFull : LabelCand -> String
+labelCandFull (MkLabelCand _ fullText _) = fullText
 
 labelCandIdx : LabelCand -> Int
-labelCandIdx (MkLabelCand _ i) = i
+labelCandIdx (MkLabelCand _ _ i) = i
 
--- 候选展示：Named 标签显示实例名，其它显示标签文本。
+-- 候选展示：`Named n f` 显示实例名文本（`audit`），其它显示标签文本。
 labelCandText : Ec -> Value -> String
 labelCandText ec v =
   case forceVal ec v of
@@ -600,6 +620,34 @@ labelCandText ec v =
       else
         showValueAt 6 v
     _ => showValueAt 6 v
+
+-- 候选的完整条目文本：`Named n f` 显示「标签@实例名」（`ConsoleOp@audit`），
+-- 其它与 `labelCandText` 相同。
+labelCandFullText : Ec -> Value -> String
+labelCandFullText ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) =>
+      if g == effNamedName then
+        case sp of
+          n :: h :: _ => rowLabelCandText ec h ++ "@" ++ memberNameText ec n
+          n :: _ => memberNameText ec n
+          _ => showValueAt 6 v
+      else
+        showValueAt 6 v
+    _ => showValueAt 6 v
+
+-- 歧义候选的展示列表：实例名互不相同 ⇒ 用实例名；有重名 ⇒ 全部换成完整条目文本
+-- （同名的不同条目才分得开）。
+labelCandTexts : List LabelCand -> List String
+labelCandTexts cands =
+  if namesAllDistinct (map labelCandName cands) then
+    map labelCandName cands
+  else
+    map labelCandFull cands
+
+namesAllDistinct : List String -> Bool
+namesAllDistinct [] = True
+namesAllDistinct (n :: rest) = not (memName n rest) && namesAllDistinct rest
 
 labelScan : Int -> Int -> Sols -> Ec -> Value -> Value -> Int -> List LabelCand -> Maybe (List LabelCand, Bool)
 labelScan fuel depth sols ec eF rF idx acc =
@@ -618,7 +666,7 @@ labelScan fuel depth sols ec eF rF idx acc =
               else
                 let
                   matched = memberProbe ec depth eF h
-                  acc2 = if matched then (::) (MkLabelCand (labelCandText ec h) idx) acc else acc
+                  acc2 = if matched then (::) (MkLabelCand (labelCandText ec h) (labelCandFullText ec h) idx) acc else acc
                 in labelScan (fuel - 1) depth sols ec eF t (idx + 1) acc2
             _ => Nothing
         else
@@ -674,7 +722,7 @@ memberLookupRowLabel fuel depth ec eVal rVal =
                   ErrC _ => MemberStuck
               _ =>
                 if hasUnsolvedMetaValue sols eF then
-                  MemberAmbiguous (map labelCandName cands)
+                  MemberAmbiguous (labelCandTexts cands)
                 else
                   case memberProofAtLabel (fuel - 1) depth ec eF rVal (labelCandIdx c) of
                     -- 具体条目的重复候选是同一行条目（例如无名的标记行）：任何一处都是合法证明，

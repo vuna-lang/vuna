@@ -1,0 +1,15 @@
+-- 负例（gh#130）：同一实例名 `x` 的两个行条目标签族不同，`Get` 的 s 未定 ⇒
+-- 歧义候选必须能区分（`StateOp Nat@x` / `StateOp Bool@x`），不能都显示成 `x`。
+import Base.Effect.Core as Eff
+import Base.Effect.State as EffState
+import Base.Data.Nat as Nat
+import Base.Data.Bool as Bool
+
+ignoreEff : {a : Type} -> {r : Row} -> Eff r a -> Eff r Int
+ignoreEff e = pure 0
+
+prog : Eff [StateOp Nat@x, StateOp Bool@x] Int
+prog = ignoreEff (perform Get)
+
+main : Int
+main = 0
