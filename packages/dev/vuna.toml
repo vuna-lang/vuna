@@ -19,7 +19,6 @@ vuna-lint = "../lint"
 vuna-json = "../json"
 vuna-toolkit = "../toolkit"
 vuna-test = "../test"
-vuna-test-cli = "../test-cli"
 
 [export]
 modules = [
@@ -28,18 +27,6 @@ modules = [
   "Vuna.Cli.IrDump",
   "Vuna.Cli.IrRender",
   "Vuna.Cli.Macro",
-  "Vuna.Cli.TestMaint",
-  "Vuna.Test.Pipeline.Action",
-  "Vuna.Test.Pipeline.Build",
-  "Vuna.Test.Pipeline.Check",
-  "Vuna.Test.Pipeline.Corpus",
-  "Vuna.Test.Pipeline.Diag",
-  "Vuna.Test.Pipeline.Env",
-  "Vuna.Test.Pipeline.Error",
-  "Vuna.Test.Pipeline.Golden",
-  "Vuna.Test.Pipeline.Lint",
-  "Vuna.Test.Pipeline.Runtime",
-  "Vuna.Test.Pipeline.Seed",
   "Vuna.Dev.Registry",
   "Vuna.Dev.Spec",
   "Vuna.Checks.Registry",
@@ -57,6 +44,4 @@ modules = [
   "Vuna.Obs.Symbols",
   "Vuna.Obs.Types",
   "Vuna.Obs.Validate",
-  "Vuna.Test.Run",
-  "Vuna.Test.Suite",
 ]

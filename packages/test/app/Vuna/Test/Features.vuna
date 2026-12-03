@@ -4,7 +4,7 @@
 -- `owner/family/`（前缀）、`owner/family/prefix*`（前缀）与完整 id（精确）。
 -- `[aux]` 列出刻意不属于任何 feature 的辅助 case（审计、冒烟壳等）。
 --
--- `auditLedger`（`vuna-dev test ledger`）同时校验：
+-- `auditLedger`（`vuna test --all --audit-ledger`）同时校验：
 --   * 每个 discovery case 至少被一个 feature 或 aux 认领；
 --   * 每个选择器至少命中一个 case（stale selector 会失败）；
 --   * 耗时基线里的 id 仍在 discovery 里（stale cost id 会失败）。

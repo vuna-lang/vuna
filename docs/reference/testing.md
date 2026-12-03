@@ -67,7 +67,7 @@ repo 自测由 `vuna test <pkg>` 驱动（原生 Vuna 实现，不是 shell
   `dir` 相对包根（通常写 `test/corpus/...`）；`[test]` 放包的 jobs / timeout 默认；
   case id 是 `<owner>/<family>/<相对路径>`；
 - `<test 根>/steps/*.steps`（当前 `packages/*/test/steps`）：声明式步进用例（一套行式 DSL，见下）；
-- 执行器在 `packages/test-cli/lib/Vuna/Test/{Suite,Run}.vuna`（插件 `vuna-test` → `vuna test`）；
+- 执行器在 `packages/test/app/Vuna/Test/{Suite,Run}.vuna`（插件 `vuna-test` → `vuna test`）；
   discovery 在 `Vuna.Test.Suite` 直接构造 `Case`（元数据 + `caseBodyOf env`），
   `Vuna.Test.Pipeline.*` 的 body 统一写 `Test.Expect`，报告走 `Test.Engine` / `Test.Report`。
   `--jobs > 1` 且非
@@ -182,20 +182,20 @@ vuna test --all --jobs 16            # 显式并行度（覆盖 auto）
 vuna test --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
 vuna test --all --timeout 240        # 每个 case 预算的上限（秒；更紧的 family 值仍生效）
 vuna test --all --json               # 机器可读汇总（每个 suite 一行）
-vuna-dev test inventory          # discovery JSONL（id / owner / family / tier / matrix / areas）
-vuna-dev test ledger       # 校验覆盖率账本与耗时基线（不执行 case）
+vuna test --all --inventory          # discovery JSONL（id / owner / family / tier / matrix / areas）
+vuna test --all --audit-ledger       # 校验覆盖率账本与耗时基线（不执行 case）
 ```
 
 ### 覆盖率账本（`test/coverage.toml`）
 
 feature → case 选择器的账本；选择器支持 `owner/family/` 前缀、`owner/family/prefix*` 前缀与
-完整 id，`[aux]` 放刻意不认领的辅助 case。`vuna-dev test ledger` 校验：
+完整 id，`[aux]` 放刻意不认领的辅助 case。`vuna test --all --audit-ledger` 校验：
 
 - 每个 discovery case 至少被一个 feature / aux 认领；
 - 每个选择器至少命中一个 case（stale selector 失败）；
 - `test/suite/costs.baseline` 没有已删除的 case id。
 
-`nix/tools/test-inventory.sh --write` 从 `vuna-dev test inventory` 重写 `test/ledger.toml` 的 `min_cases`、
+`nix/tools/test-inventory.sh --write` 从 `vuna test --all --inventory` 重写 `test/ledger.toml` 的 `min_cases`、
 `checks/data/area-counts.json`（area 切片下限）与本文的 inventory 块；`--check` 由
 `vuna-test-ledger` 在 `pr` 组里执行，生成物漂移会直接失败。
 
@@ -222,7 +222,7 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 
 ### 当前 inventory（生成）
 
-`vuna-dev test inventory` 的汇总；由 `nix/tools/test-inventory.sh --write` 生成，
+`vuna test --all --inventory` 的汇总；由 `nix/tools/test-inventory.sh --write` 生成，
 `--check` 在 `vuna-test-ledger` 里校验。`test/ledger.toml` 的 `min_cases`、area 切片下限与这里同源。
 
 <!-- test-inventory:begin -->
@@ -559,7 +559,7 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 | lint | `Lint.Rules.lintSourceWith`（fixities 经 `FixityEnv.fixitiesForFile`） | `renderFinding` 文本 == `.out` |
 | fix | `Lint.Fix.fixLoop` | 新源码 == `.expected`；再跑一遍验收敛（幂等） |
 
-**断言口径**（`packages/test-cli/lib/Vuna/Test/Expect.vuna`）：负例只比 `(severity, code, file, line, col)`
+**断言口径**（`packages/test/app/Vuna/Test/Expect.vuna`）：负例只比 `(severity, code, file, line, col)`
 的**多重集** + 条数，不比 `message` / `fields` / `labels.text`——文案由
 `checks/lib/diag-style.sh` / `diag-raw.sh` 两个门禁守。顺序不锁：`--json` 的
 `flushSarif` 输出序与 `ErrC` 的 `diagChildren` 装配序不同，两列排序后逐项比。
@@ -568,7 +568,7 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 四种写法；`Expect.projFile` 把两侧都压到「相对 `test/`」或 `packages/base/`，夹具不需要改写。
 无源位置的诊断投影成 `||0|0!<absent 理由>`，与 `checks/lib/diag-located.sh` 同源。
 
-**没有子进程回退**：进程内只有两条路径——增量会话（`packages/test-cli/lib/Vuna/Test/Pipeline/Session.vuna`，依赖
+**没有子进程回退**：进程内只有两条路径——增量会话（`packages/test/app/Vuna/Test/Pipeline/Session.vuna`，依赖
 接口 + `AuxCache`）优先，不可用时**在同一进程内**退回全量精化；两条都不可用即用例失败
 （`ErrC`）。没有子进程、也没有绕过缓存的开关：`VUNA_ELAB_FULL=1` 是 CLI 语义，只出现在
 steps 里，用于「摘要路径 vs 全量路径逐字节一致」的对拍。
@@ -872,7 +872,7 @@ check / compile / build / pack / fmt / lint / doc / map / api / goal / search / 
 - [ ] fixture 路径相对 `<pkg>/test`，steps 里相对路径写 `corpus/...`，不是 `test/corpus/...`
 - [ ] 正例 / 负例期望文件互斥，没有 golden + `.diag.json` 并存
 - [ ] `.run.exit` 的 `0` 表示「恰好 0」；只写 `.run.err` 才表示「非 0」
-- [ ] 新增 / 删除 case 后 `test-inventory.sh --write` + `vuna-dev test ledger` 通过
+- [ ] 新增 / 删除 case 后 `test-inventory.sh --write` + `vuna test --all --audit-ledger` 通过
 - [ ] 会 spawn `$VUNA` 的 steps 已登记 `process-bound.txt`
 - [ ] `vuna -- fmt` + 相关 suite / `vuna test <pkg>` 跑过
 
