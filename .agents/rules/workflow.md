@@ -119,7 +119,8 @@ git -C <MAIN_ROOT> pull --ff-only
 
 ## 6. main 红灯：先认领再修
 
-`main` 的 `ci` 失败时，`main-red.yml` 会维护一个 `main-red` issue（失败追加、恢复绿自动关闭）。
+`main` push 的 `ci` 失败时，`main-red.yml` 会维护一个 `main-red` issue（失败追加、恢复绿自动关闭）。
+`schedule` / 手动全量失败用独立的 `nightly-red`，只做可见性，不阻塞 PR。
 
 - 开始修之前先 `gh issue list --label main-red --state open`。
 - issue 已有 assignee 或状态 `In progress`：**不要开修复 PR**，在 issue / PR 里说明并让出。
