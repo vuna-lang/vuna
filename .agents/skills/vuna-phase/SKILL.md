@@ -110,7 +110,7 @@ phase <N>：<一句话目标>
 
 ## 验收
 - nix run .#vuna -- fmt <改动路径>
-- nix run .#vuna -- check .
+- nix run .#vuna -- check --lib --app .
 - nix run .#vuna-run-tests -- --only <owner/family>
 - <本 phase 特有的命令>
 

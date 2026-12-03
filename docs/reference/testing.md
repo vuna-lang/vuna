@@ -126,9 +126,10 @@ manifest 里声明 test-only 依赖：
 vuna-test = "../test"
 ```
 
-`[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
-`packages/obs/test/Typed/Smoke.vuna`。进 seed 的包（compiler / base）要先用新编译器 rotate
-seed 之后才能写这个 section。
+`[test-dependencies]` 只在测试上下文加载：`vuna test`，以及文件级工具打开
+`<pkg>/test/` 下的路径时（`vuna check --tests` / LSP / lint 的测试上下文）。正常 build / seed
+不加载；示例见 `packages/obs/test/Typed/Smoke.vuna`。进 seed 的包（compiler / base）要先用
+新编译器 rotate seed 之后才能写这个 section。
 
 需要调编译器进程内路径时，用 compiler 包内的 `test/Support/CompilerKit.vuna`
 （`import Support.CompilerKit`）：它依赖 `Vuna.Compiler.*` 与 `PackageContext`，因此不能

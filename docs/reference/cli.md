@@ -63,7 +63,7 @@ describe v1 是行式 TAB 分隔文本（见 `Vuna.Plugin.Describe`）：首行 
 ## 1. 命令树
 
 ```text
-vuna check [--fix] ...              检查（--fix 应用可安全自动修复的 warning suggestion）
+vuna check [--fix] [--lib|--app|--tests|--all] ...  检查（默认 --lib；--fix 应用可安全自动修复的 warning suggestion）
 vuna build|compile ...              构建 Core 库 / 编译到目录（flag 由编译器包解析）
 vuna pack ...                       构建可执行产物（codegen + build.sh + 链接）
 vuna run [DIR] [-- ARG]...          构建并运行包入口
@@ -96,6 +96,11 @@ vuna version | -V | --version
 vuna help [<command>...]
 ```
 
+`vuna check` 的检查面：`--lib`（默认，库面）、`--app`（`app/Main.vuna` 入口）、`--tests`
+（`test/` 用例，测试上下文）、`--all`（三者全开）；多个 flag 可叠加，例如
+`--lib --app` 只查库面 + 入口。没有 `[export]` 也没有 `lib/` 的纯入口包在未给 scope flag
+时回退到 `--app`。
+
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
@@ -122,6 +127,7 @@ family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | `--timeout SECS` | 单个 case 预算的上限（`dev suite`；更紧的 family `timeout` 仍生效） |
 | `--shard i/N` | 把选中 case 按耗时均分成 N 份、只跑第 i 份（`dev suite`；CI 并行分片） |
 | `--filter` / `--select` / `--ignore` / `--only` / `--tier` / `--matrix` / `--backend` | 可重复筛选（按命令声明） |
+| `--lib` / `--app` / `--tests` / `--all` | `check` 的检查面（默认 `--lib`；多个可叠加，`--all` = 三者全开） |
 | `--release` | 发布构建；只对构建类命令合法 |
 | `--explain` | 逐模块输出 `hit` / `stale:<原因>`（`check` / `build` / `pack`；文本格式） |
 | `--wasm-opt 0..3` | wasm 产物的 binaryen 优化级别（只对 `pack` 合法；默认 3，`0` = 只汇编不优化） |

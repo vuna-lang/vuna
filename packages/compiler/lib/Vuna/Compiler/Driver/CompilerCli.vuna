@@ -47,8 +47,12 @@ import Base.Effect.Tty as EffTty
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
 compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--target ocaml|wasm|native] (<entry.vuna> | <package-dir>) <out-dir>
-  ${prog} check [--release] [--continue-on-error] [--fix] (<file.vuna> | <package-dir>)
+  ${prog} check [--release] [--continue-on-error] [--fix] [--lib|--app|--tests|--all] (<file.vuna> | <package-dir>)
   <file.vuna>            带 module 头时按库模块检查（包上下文），否则按入口文件
+  --lib                  检查库面（[export].modules；无 [export] 的入口包检查 lib/ 全部模块；默认；纯入口包无 lib 时默认回退 --app）
+  --app                  检查 app/Main.vuna 入口
+  --tests                检查 test/ 用例（与 vuna test 同一发现口径，使用测试上下文）
+  --all                  等价于 --lib --app --tests；多个 scope flag 可叠加
   --fix                  应用可安全自动修复的 warning suggestion（当前：未使用 import）
   ${prog} build [--release] [--continue-on-error] (<file.vuna> | <package-dir>)
   ${prog} pack [--release] [--no-compile] [--out DIR] [--package NAME] [--target ocaml|wasm|native] [--wasm-opt N] [DIR]
@@ -90,6 +94,8 @@ record CliOpts where
   optExplain : Bool
   -- | `check --fix`：消费可安全应用的 warning suggestion（当前只放行 `UN_UnusedImport`）。
   optFix : Bool
+  -- | `check` 的检查面；`Nothing` = 未给 scope flag（默认 `--lib`）。
+  optCheckScopes : Maybe CheckScopes
 
 -- | 在已有 opts 上打开 release 模式（`--release`）。
 markRelease : CliOpts -> CliOpts
@@ -102,6 +108,17 @@ markExplain o = { o | optExplain = True }
 -- | `check --fix`：应用可安全自动修复的 warning suggestion。
 markFix : CliOpts -> CliOpts
 markFix o = { o | optFix = True }
+
+-- | 叠加一个检查面；第一个 scope flag 出现时从空面开始（`--app` 单独用 = 只查入口）。
+markCheckScope : CheckScopes -> CliOpts -> CliOpts
+markCheckScope s o =
+  case o.optCheckScopes of
+    Nothing => { o | optCheckScopes = Just s }
+    Just cur => { o | optCheckScopes = Just (checkScopesMerge cur s) }
+
+-- | `--all`：一次打开 lib / app / tests。
+markCheckAll : CliOpts -> CliOpts
+markCheckAll o = { o | optCheckScopes = Just checkScopesAll }
 
 -- | 设置 wasm 产物的 binaryen 优化级别（`--wasm-opt N`，0 表示不优化）。
 markWasmOpt : Int -> CliOpts -> CliOpts
@@ -130,6 +147,7 @@ markTarget t o =
     o.optWasmOpt
     o.optExplain
     o.optFix
+    o.optCheckScopes
 
 -- | 强制「格式由命令行显式给出」（机器格式的单文档契约用；成员 manifest 不得改格式）。
 -- 位构造而非记录更新：记录更新在该位置触发当前精化器的 erased binder 问题。
@@ -155,6 +173,7 @@ markFormatExplicit o =
     o.optWasmOpt
     o.optExplain
     o.optFix
+    o.optCheckScopes
 
 -- 显式 state 辅助：把不改 opts 的动作结果带回（退出码 + 当前 CliOpts）。
 withOpts : {r : Row} -> CliOpts -> Eff r Int -> Eff r (Int, CliOpts)
@@ -260,6 +279,7 @@ applyManifestOpts (Just pkg) o =
     o.optWasmOpt
     o.optExplain
     o.optFix
+    o.optCheckScopes
 
 -- --fail-fast：只显示首条诊断（与 --max-errors 取较小者语义）。
 maxErrorsOf : CliOpts -> Int
@@ -529,7 +549,7 @@ runCompilerCliFor prog args =
         case secondOf stripped of
           Just f => f
           Nothing => if detectedLang == "en" then if tty then "human" else "short" else "human"
-      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 False False
+      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 False False Nothing
     in if anyHelp (firstOf strippedContinue) then
       helpFor prog
     else
@@ -894,6 +914,10 @@ checkArgs prog [] o = withOpts o (usageErr prog)
 checkArgs prog ("--release" :: rest) o = checkArgs prog rest (markRelease o)
 checkArgs prog ("--explain" :: rest) o = checkArgs prog rest (markExplain o)
 checkArgs prog ("--fix" :: rest) o = checkArgs prog rest (markFix o)
+checkArgs prog ("--lib" :: rest) o = checkArgs prog rest (markCheckScope checkScopesLib o)
+checkArgs prog ("--app" :: rest) o = checkArgs prog rest (markCheckScope checkScopesApp o)
+checkArgs prog ("--tests" :: rest) o = checkArgs prog rest (markCheckScope checkScopesTests o)
+checkArgs prog ("--all" :: rest) o = checkArgs prog rest (markCheckAll o)
 checkArgs prog (arg :: rest) o =
   if startsWith "-" arg then
     withOpts o (removedFlag prog arg)
@@ -929,16 +953,24 @@ checkPkgDir dir o =
 -- `workspacePackages <dir>` 是否返回多包区分根 / 成员；单包目录的子进程只查自己。
 -- 子进程继承 stdout/stderr（错误可能交错），退出码按失败汇总。
 -- | CLI 辅助：checkSpawnArgs（参数/退出码约定见 tooling.md）。
+checkScopeArgs : Maybe CheckScopes -> List String
+checkScopeArgs Nothing = []
+checkScopeArgs (Just s) =
+  append
+    (if s.csLib then ["--lib"] else [])
+    (append (if s.csApp then ["--app"] else []) (if s.csTests then ["--tests"] else []))
+
 checkSpawnArgs : CliOpts -> String -> List String
 checkSpawnArgs o dir =
   let
     head0 = if o.optRelease then ["check", "--release"] else ["check"]
     head1 = if o.optFix then append head0 ["--fix"] else head0
+    base0 = append head1 (checkScopeArgs o.optCheckScopes)
     base =
       if o.optDiagFormat == "short" then
-        append head1 [dir]
+        append base0 [dir]
       else
-        append head1 ["--error-format", o.optDiagFormat, dir]
+        append base0 ["--error-format", o.optDiagFormat, dir]
     base2 = if o.optShowWarnings then append base ["--warnings"] else base
     base3 = if o.optDenyWarnings then append base2 ["--deny-warnings"] else base2
     -- 诊断显示选项必须透传，否则成员包的输出与根包口径不一致（i18n / 上限）。
@@ -1316,10 +1348,10 @@ finishPackageWarnings pkg ws o =
 checkFixPasses : Int
 checkFixPasses = 8
 
-checkPackageWithFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Bool -> CliOpts -> Int -> Eff r (Int, CliOpts)
-checkPackageWithFixes pkg wantWarnings o passes =
+checkPackageWithFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Bool -> CheckScopes -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkPackageWithFixes pkg wantWarnings scopes o passes =
   do
-    r <- checkPackage o.optRelease (wantWarnings || o.optFix) pkg
+    r <- checkPackage o.optRelease (wantWarnings || o.optFix) scopes pkg
     case r of
       ErrC e => checkPackageErr pkg e o
       OkC ws0 =>
@@ -1332,21 +1364,117 @@ checkPackageWithFixes pkg wantWarnings o passes =
             fixed <- applyFixableWarnings ws
             case fixed of
               ErrC e => printDiag o e
-              OkC (count, _) => if count == 0 then finishPackageWarnings pkg ws o else checkPackageWithFixes pkg wantWarnings o (passes - 1)
+              OkC (count, _) => if count == 0 then finishPackageWarnings pkg ws o else checkPackageWithFixes pkg wantWarnings scopes o (passes - 1)
+
+-- ---------------------------------------------------------------
+-- check --tests
+-- ---------------------------------------------------------------
+-- 测试目录里只有两类文件会被 `vuna test` 当作用例：`test/*.vuna`（入口语义）与
+-- `test/Typed/*.vuna`（模块语义）。`test/corpus`、`test/Support` 等辅助目录不直接检查，
+-- 它们由用例的 import 闭包按需加载。
+data CheckTestKind : Type where
+  CheckTestEntry : CheckTestKind
+  CheckTestModule : CheckTestKind
+
+record CheckTestSource where
+  checkTestPath : String
+  checkTestKind : CheckTestKind
+
+checkDirExists : Member nFs FsOp r => String -> Eff r Bool
+checkDirExists path =
+  do
+    exists <- fsFileExists path
+    if exists then fsIsDirectory path else pure False
+
+isVunaName : String -> Bool
+isVunaName name = endsWith ".vuna" name
+
+collectCheckTestSources : Member nFs FsOp r => Package -> Eff r (List CheckTestSource)
+collectCheckTestSources pkg =
+  let
+    testDir = "${packageDir pkg}/test"
+  in do
+    hasTest <- checkDirExists testDir
+    if not hasTest then
+      pure []
+    else
+      do
+        names <- fsReadDir testDir
+        let top = map (\n => CheckTestSource "${testDir}/${n}" CheckTestEntry) (filter isVunaName names)
+        hasTyped <- checkDirExists "${testDir}/Typed"
+        typed <-
+          if hasTyped then
+            do
+              typedNames <- fsReadDir "${testDir}/Typed"
+              pure (map (\n => CheckTestSource "${testDir}/Typed/${n}" CheckTestModule) (filter isVunaName typedNames))
+          else
+            pure []
+        pure (append top typed)
+
+checkTestSources : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List CheckTestSource -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkTestSources _ [] code o = pure (code, o)
+checkTestSources ctx (s :: rest) code o =
+  do
+    one <-
+      case s.checkTestKind of
+        CheckTestEntry => checkEntryFile ctx s.checkTestPath o
+        CheckTestModule => checkModuleFileEntry ctx s.checkTestPath o
+    let next = if firstOf one > code then firstOf one else code
+    checkTestSources ctx rest next (secondOf one)
+
+checkPackageTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageTests pkg o =
+  do
+    ctxR <- packageTestContext pkg
+    case ctxR of
+      ErrC e => printDiag o e
+      OkC ctx0 =>
+        do
+          sources <- collectCheckTestSources pkg
+          let ctx = contextWithRelease o.optRelease ctx0
+          checkTestSources ctx sources 0 o
+
+-- | 未显式给 scope flag 时的默认面：有库面的包用 `--lib`；纯入口包（没有 `[export]`、
+-- 也没有 `lib/`）回退 `--app`，避免默认 check 对可执行包变成空操作。
+packageHasLibSurface : Member nFs FsOp r => Package -> Eff r Bool
+packageHasLibSurface pkg =
+  case packageExports pkg of
+    Just _ => pure True
+    Nothing => checkDirExists "${packageDir pkg}/lib"
+
+effectiveCheckScopes : Member nFs FsOp r => Package -> CliOpts -> Eff r CheckScopes
+effectiveCheckScopes pkg o =
+  case o.optCheckScopes of
+    Just s => pure s
+    Nothing =>
+      do
+        hasLib <- packageHasLibSurface pkg
+        pure (if hasLib then checkScopesLib else checkScopesApp)
 
 checkPackageCode : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
 checkPackageCode pkg wantWarnings o =
   do
+    scopes <- effectiveCheckScopes pkg o
     _ <-
       if o.optExplain && not (isMachineFormat o.optDiagFormat) then printExplainEff pkg else pure 0
-    if o.optFix then
-      checkPackageWithFixes pkg wantWarnings o checkFixPasses
+    baseR <-
+      if checkScopesAnyPackage scopes then
+        if o.optFix then
+          checkPackageWithFixes pkg wantWarnings scopes o checkFixPasses
+        else
+          do
+            r <- checkPackage o.optRelease wantWarnings scopes pkg
+            case r of
+              ErrC e => checkPackageErr pkg e o
+              OkC ws0 => finishPackageWarnings pkg (filter (ownedByPackage pkg) (dedupeWarnings ws0)) o
+      else
+        pure (0, o)
+    if not scopes.csTests then
+      pure baseR
     else
       do
-        r <- checkPackage o.optRelease wantWarnings pkg
-        case r of
-          ErrC e => checkPackageErr pkg e o
-          OkC ws0 => finishPackageWarnings pkg (filter (ownedByPackage pkg) (dedupeWarnings ws0)) o
+        testR <- checkPackageTests pkg (secondOf baseR)
+        pure (if firstOf testR > firstOf baseR then firstOf testR else firstOf baseR, secondOf testR)
 
 countFailures : Int -> List Int -> Int
 countFailures acc [] = acc
@@ -1692,7 +1820,7 @@ buildOcamlOne noCompile multiOut outM pkg o =
                     if firstOf linked == 0 then finishWarningsDir (secondOf p) (secondOf linked) outDir 0 else pure linked
     else
       do
-        r <- checkPackage o.optRelease False pkg
+        r <- checkPackage o.optRelease False checkScopesLib pkg
         case r of
           ErrC e => printDiag o e
           OkC _ =>
