@@ -387,7 +387,7 @@ ctorFamilyLinear : Ec -> String -> Bool
 ctorFamilyLinear ec c =
   case dtCtorLookupEc ec c of
     Just ctor =>
-      case dtDataLookup (dtCtorFamily ctor) (ecDatas ec) of
+      case dtDataLookupEc ec (dtCtorFamily ctor) of
         Just d => dtDataLinear d
         Nothing => False
     Nothing => False
