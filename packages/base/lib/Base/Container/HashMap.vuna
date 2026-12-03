@@ -250,6 +250,16 @@ member key t =
     Just _ => True
     Nothing => False
 
+-- | 内部：分支只剩一个桶时直接收回桶；桶查找不依赖层级，安全。
+_collapseKids : Int -> Array (Hamt k v) -> Hamt k v
+_collapseKids bm kids =
+  if Base.Container.Array.length kids == 1 then
+    case Base.Container.Array.get kids 0 of
+      HamtBucket _ _ => Base.Container.Array.get kids 0
+      _ => HamtBranch bm kids
+  else
+    HamtBranch bm kids
+
 -- | 内部：bottom 里的删除；子节点只能是空或桶。
 _removeBottom : Eq k => k -> Hamt k v -> (Bool, Hamt k v)
 _removeBottom key node =
@@ -272,11 +282,11 @@ _removeAt shift fuel h key (HamtBucket h2 xs) =
     (False, _) => (False, HamtBucket h2 xs)
     (True, []) => (True, HamtNil)
     (True, xs2) => (True, HamtBucket h2 xs2)
-_removeAt shift fuel h key (HamtBranch bm kids) =
+_removeAt shift fuel h key (node@(HamtBranch bm kids)) =
   let
     bit = _bitOf (_fragOf h shift)
   in if band bm bit == 0 then
-    (False, HamtBranch bm kids)
+    (False, node)
   else
     let
       i = _indexOf bm bit
@@ -284,34 +294,34 @@ _removeAt shift fuel h key (HamtBranch bm kids) =
       child = Base.Container.Array.get kids idx
     in if fuel <= 1 then
       case _removeBottom key child of
-        (False, _) => (False, HamtBranch bm kids)
+        (False, _) => (False, node)
         (True, child2) =>
           case child2 of
             HamtNil =>
               let
                 bm2 = bxor bm bit
-              in if bm2 == 0 then (True, HamtNil) else (True, HamtBranch bm2 (_arrayRemoveAt kids i))
+              in if bm2 == 0 then (True, HamtNil) else (True, _collapseKids bm2 (_arrayRemoveAt kids i))
             HamtBucket _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
             HamtBranch _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
             HamtFull _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
     else
       case _removeAt (shift + 5) (fuel - 1) h key child of
-        (False, _) => (False, HamtBranch bm kids)
+        (False, _) => (False, node)
         (True, child2) =>
           case child2 of
             HamtNil =>
               let
                 bm2 = bxor bm bit
-              in if bm2 == 0 then (True, HamtNil) else (True, HamtBranch bm2 (_arrayRemoveAt kids i))
+              in if bm2 == 0 then (True, HamtNil) else (True, _collapseKids bm2 (_arrayRemoveAt kids i))
             HamtBucket _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
             HamtBranch _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
             HamtFull _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
-_removeAt shift fuel h key (HamtFull kids) =
+_removeAt shift fuel h key (node@(HamtFull kids)) =
   let
     idx = natFromInt (_fragOf h shift)
     child = Base.Container.Array.get kids idx
   in case child of
-    HamtNil => (False, HamtFull kids)
+    HamtNil => (False, node)
     _ =>
       let
         removed =
@@ -320,7 +330,7 @@ _removeAt shift fuel h key (HamtFull kids) =
           else
             _removeAt (shift + 5) (fuel - 1) h key child
       in case removed of
-        (False, _) => (False, HamtFull kids)
+        (False, _) => (False, node)
         (True, child2) =>
           case child2 of
             HamtNil =>

@@ -15,7 +15,7 @@ HashMap.fromList / insert / insertAll / lookup / member / toList / size / ofName
 
 单次查找 = 深度次 `fragment` + `popcount32` + `Array.get`，最后在桶内做 `Eq`（正常分布下 1–2 次比较）；泛型容器的键比较与哈希经 `Eq` / `Hashable` 字典（具体 String/Int 类型下是静态派发）。`HashMap` 的绝对读数随生成程序与机器变化，统一用 `vuna-perf --only hashmap --only hashmap_remove --only hashmap_collide` 量，基线在 `bench/baselines/programs.json`。
 
-小表快路径：≤16 条走扁平桶，超过展开成 HAMT，删到 ≤8 条再收回（滞回）。探针（OCaml 后端，String 键，逐项重复取中位）显示扁平桶与 HAMT 的 `lookup` 交叉约在 n≈12–16、`build` 交叉约在 n≈20–24；取 16/8 让切换时 `lookup` 不掉速，滞回避免阈值附近反复转换。路径复制侧：`arrayInsertAt`/`arrayRemoveAt` 原语去掉插/删槽位的 `toList`/`fromList` 桥接，32 槽全满的分支改用 `HamtFull`（不再 bitmap/popcount）。5k String 键的 `hashmap` 与旧 1024 桶实现持平（5.88 ms vs 5.86 ms），`hashmap_collide` 约 2.1× 更快（14.1 ms vs 29.5 ms）；`hashmap_remove` 仍慢约 15%（17.5 ms vs 15.2 ms），主要剩在删除路径的 HAMT 层数与桶扫描。
+小表快路径：≤16 条走扁平桶，超过展开成 HAMT，删到 ≤8 条再收回（滞回）。探针（OCaml 后端，String 键，逐项重复取中位）显示扁平桶与 HAMT 的 `lookup` 交叉约在 n≈12–16、`build` 交叉约在 n≈20–24；取 16/8 让切换时 `lookup` 不掉速，滞回避免阈值附近反复转换。路径复制侧：`arrayInsertAt`/`arrayRemoveAt` 原语去掉插/删槽位的 `toList`/`fromList` 桥接，32 槽全满的分支改用 `HamtFull`（不再 bitmap/popcount）。5k String 键的 `hashmap` 与旧 1024 桶实现持平（5.88 ms vs 5.86 ms），`hashmap_collide` 约 2.1× 更快（14.1 ms vs 29.5 ms）；`hashmap_remove` 的删除路径加入单桶分支收缩并避免无变化复制；9 次运行中位 12.4 ms（旧 15.2 ms），多次运行受宿主负载影响在 12–17 ms 波动。
 
 **与 Haskell `unordered-containers` 的对照**（GHC 9.12.4 / unordered-containers 0.2.21，`-O2`；同一探针：String 键 `0..n-1`，逐条 `insert` 后逐条 `lookup`，CPU 时间）：
 
