@@ -212,6 +212,22 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 「表示选择」pass，也没有去装箱表；类型声明侧仍在 `Lowering.Ty`（字段类型与 arity 需要
 Elab 的 telescope 信息）。
 
+## 局部化简（`Vuna.Ir.Simplify`）
+
+目标中立的项重写，只收「构造完立刻拆开」的形状，不改任何类型的表示：
+
+- `case Ctor … args of …` 选中匹配臂（实参按 keep 形状对齐到非擦除 binder）；
+- `(Ctor … args).field` 直接取实参（被丢弃的分量必须 total）；
+- `(λx. body) arg`（`arg` 平凡，或 total 且 `x` 至多用一次）；
+- `let x = trivial in body` 直接代入。
+
+侧条件由 call-by-value 决定：丢弃分量必须 `isTotal`（`(a, todo)` 仍要 `todo`），
+非平凡实参不复制求值。β 把 lambda 体搬到调用点时按新的位置处理 `IrTail`：尾位置保留
+（去掉体顶部的重复层），非尾位置清掉。native 链在 CPS 之后与 `native.simplify` 之后
+各跑一遍；
+OCaml 后端不跑（宿主编译器自己做同类化简）。实现不 import 任何后端，也不做
+跨定义内联 / 严格性分析 / 表示决策。
+
 ## 运行时 kind（`Vuna.Ir.Kinds`）
 
 IR 的类型槽是选择性填充的，因此「这条 binder / 这个值位置落在哪种机器表示」需要一层
@@ -288,6 +304,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
 | 入口分类（动作 vs 值）、展示函数、handler 列表 | Lowering（`IrEntry`） |
 | SCC 分组 | `Ir.Analysis`（Lowering 调用） |
 | 尾位置判定（CPS 之后） | `Ir.Tail`（native / wasm 共享） |
+| 局部项重写（known-ctor / β / 平凡 let） | `Ir.Simplify`（共享；native 链调用） |
 | 尾调用发射 / 回退 | 后端（native `jmp`，wasm `return_call`） |
 | 名字编码 / 保留字 / 跨单元限定 / fresh 编号前缀 | 后端 |
 | 布局 / 括号 / `let rec` 文本 / 运行时模板 | 后端 |
@@ -327,13 +344,13 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
 
 - 名字、层、kind 与顺序声明在 `Vuna.Ir.Passes`（`PassSpec`，纯数据，不把函数放进记录）；
   `passSpan` 把一步求值放进 `ph:"X"` 跨度，事件名 `vuna.pass.<name>`。
-- 已接线：`Ir.Cps.cpsDefsMachine`（6 步）、`Target.Native.Module.build`（16 次执行，
+- 已接线：`Ir.Cps.cpsDefsMachine`（6 步）、`Target.Native.Module.build`（18 次执行，
   含 `inlineDefs` 两遍、`resolveDefAliases` 两次与条件剪枝）与 `Target.Wasm.Module.build`
   （host-rewrite / prune / cps / anf / tail；directable 路径跳过 cps）。顺序仍由各链自己的
   数据依赖串接；表负责命名、观测、前后校验与 dump 的公共词汇。
 - `vuna-dev ir dump --after ir.<pass>` 可以停在机器链的任意一步（`cpsMachineAfter`）；
   `--after ir.tail.annotate` 与 `--after machine` 输出逐字节一致。
-- native / wasm 的中间步骤同样可见：`--after native.<pass>`（16 步）与
+- native / wasm 的中间步骤同样可见：`--after native.<pass>`（18 步）与
   `--after wasm.<pass>`（5 步）分别由 `Native.Module.buildDump` / `Wasm.Module.buildDump`
   跑完整链后返回该步定义；`--only` 可混合三层。
 - `vuna-dev ir dump --only ir.<pass>...` 是**dump 选择器，不是执行器**：整条机器链照常跑，
@@ -350,6 +367,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   | --- | --- | --- |
   | `ir.tail.annotate` | 是 | 已有 `IrTail` 不再包一层（`Ir.Tail.annotateAt`） |
   | `native.alias` / `native.alias.again` | 近似 | `resolveAliasDefs` 只读入参 defs 表，已解析的调用点不再命中别名 |
+  | `native.ir-simplify` | 是 | 规则只让项变小；`packages/ir/test/Simplify.vuna` 锁住两次结果一致 |
   | `native.simplify` | 无证明 | 归约到规范形，但未锁 |
   | `wasm.anf` | **否** | 第二次 ANF 的 fresh 编号必须从高一位开始（`Wasm.Anf`） |
 
