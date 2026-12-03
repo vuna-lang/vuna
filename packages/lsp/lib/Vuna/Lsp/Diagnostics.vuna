@@ -291,12 +291,13 @@ export record DiagCache where
   -- | 目录级 lint 配置缓存（lint 复用；manifest 每会话只读/解析一次）。
   dcLintCfg : LintConfigEnv
 
--- | 内部：缓存 key = 编译器二进制指纹 + 包名（包上下文与依赖图的变化由 `dcStats` 面兜住）。
+-- | 内部：缓存 key = 编译器二进制指纹 + 上下文身份（包目录 + roots；包上下文与依赖图的变化
+-- 由 `dcStats` 面兜住）。
 ctxKeyOf : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> Eff r Int
 ctxKeyOf ctx =
   do
     fp <- compilerFingerprintEff
-    pure (fp * 1000003 + hashTextStrong "lsp|${contextPackageName ctx}")
+    pure (fp * 1000003 + hashTextStrong "lsp|${contextKey ctx}")
 
 -- | 内部：本包模块名集合（来自工具的 manifest）。
 ownNamesOfTool : ToolContext -> List String

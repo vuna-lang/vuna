@@ -64,70 +64,132 @@ import Vuna.Compiler.Elab.Term
 -- 「逐项执行并收集 / 拼接」是 `Base.Walk` 的三个 Eff 列表工具（`mapEff` / `mapMaybeEff` /
 -- `concatMapEff`）；这里不再各留一份同形实现。
 
--- 包级 check：可执行包检查 app/Main.vuna；库包检查 [export].modules。
+-- | `vuna check` 的检查面。多个 flag 可叠加；CLI 默认只开 `--lib`。
+export record CheckScopes(..) where
+  csLib : Bool
+  csApp : Bool
+  csTests : Bool
+
+-- | 默认面：库面。
+export checkScopesLib : CheckScopes
+checkScopesLib = CheckScopes True False False
+
+-- | 入口面。
+export checkScopesApp : CheckScopes
+checkScopesApp = CheckScopes False True False
+
+-- | 测试面。
+export checkScopesTests : CheckScopes
+checkScopesTests = CheckScopes False False True
+
+-- | 库面 + 入口（仓内测试引擎的包级 check 沿用旧口径）。
+export checkScopesLibApp : CheckScopes
+checkScopesLibApp = CheckScopes True True False
+
+-- | 全部：库面 + 入口 + 测试。
+export checkScopesAll : CheckScopes
+checkScopesAll = CheckScopes True True True
+
+export checkScopesMerge : CheckScopes -> CheckScopes -> CheckScopes
+checkScopesMerge a b =
+  CheckScopes (a.csLib || b.csLib) (a.csApp || b.csApp) (a.csTests || b.csTests)
+
+export checkScopesAnyPackage : CheckScopes -> Bool
+checkScopesAnyPackage s = s.csLib || s.csApp
+
+-- 包级 check：按 `CheckScopes` 选择 app / lib 面；`--tests` 由 CLI 用测试上下文走
+-- 单文件检查（与 `vuna test` 的发现口径一致）。
 -- `wantWarnings` = 调用方要 warning（`-W` / `--deny-warnings`）。干净模块复用会跳过精化、
 -- 丢掉 warning，所以此时强制本包模块重算（依赖仍走接口摘要，不重算依赖包）。
-export checkPackage : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Package -> Eff r (Check (List Diagnostic))
-checkPackage release wantWarnings pkg =
-  do
-    let ctx = contextWithRelease release (packageContext pkg)
-    -- 整根闭包只扫一次：同一份原始扫描结果供本包与各依赖包的检查复用（依赖闭包的
-    -- roots 是本包 roots 的子集，按 root 过滤即可，Prelude 边 / 地址再按各自上下文投影）。
-    raw <- rawClosureModsEff ctx
-    checkPackageAt raw 64 release wantWarnings pkg
+export checkPackage : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> CheckScopes -> Package -> Eff r (Check (List Diagnostic))
+checkPackage release wantWarnings scopes pkg =
+  if not (checkScopesAnyPackage scopes) then
+    pure (OkC [])
+  else
+    do
+      let ctx = contextWithRelease release (packageContext pkg)
+      -- 整根闭包只扫一次：同一份原始扫描结果供本包与各依赖包的检查复用（依赖闭包的
+      -- roots 是本包 roots 的子集，按 root 过滤即可，Prelude 边 / 地址再按各自上下文投影）。
+      raw <- rawClosureModsEff ctx
+      checkPackageAt raw 64 release wantWarnings scopes pkg
+
+-- 本包的库面：有 `[export]` 时就是导出名单；没有 `[export]` 的入口包把 `lib/` 全部模块
+-- 当作库面（否则默认 `--lib` 会静默跳过这些模块，依赖方也拿不到接口）。
+isOwnLibMod : Package -> ClosureMod -> Bool
+isOwnLibMod pkg m = m.cmPkg == packageName pkg && startsWith "${packageDir pkg}/lib/" m.cmPath
+
+ownLibModuleNames : List ClosureMod -> Package -> List String
+ownLibModuleNames raw pkg =
+  case packageExports pkg of
+    Just names => names
+    Nothing => map cmName (filter (isOwnLibMod pkg) raw)
+
+-- 两个检查面的结果合并：成功诊断相加；任一面失败就保留首个失败（与旧 check 的第一错
+-- 语义一致，不把入口闭包与库面的重复错误叠出来）。
+combineCheckResults : Check (List Diagnostic) -> Check (List Diagnostic) -> Check (List Diagnostic)
+combineCheckResults (OkC a) (OkC b) = OkC (append a b)
+combineCheckResults (ErrC e) (OkC _) = ErrC e
+combineCheckResults (OkC _) (ErrC e) = ErrC e
+combineCheckResults (ErrC e1) (ErrC _) = ErrC e1
 
 -- 依赖递归构建的深度预算：包依赖图是 DAG，正常输入远小于 64；耗尽即停止递归并回退。
-checkPackageAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> Bool -> Package -> Eff r (Check (List Diagnostic))
-checkPackageAt raw fuel release wantWarnings pkg =
+dropSecondOk : Check (List Diagnostic, b) -> Check (List Diagnostic)
+dropSecondOk (OkC (ds, _)) = OkC ds
+dropSecondOk (ErrC e) = ErrC e
+
+checkPackageAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> Bool -> CheckScopes -> Package -> Eff r (Check (List Diagnostic))
+checkPackageAt raw fuel release wantWarnings scopes pkg =
   let
     ctx = contextWithRelease release (packageContext pkg)
   in do
     exists <- fsFileExists (packageEntry pkg)
     if exists then
       do
-        exeR <- checkUncachedAt raw fuel wantWarnings ctx (TargetEntry (packageEntry pkg))
-        case exeR of
-          ErrC e => pure (ErrC e)
-          OkC (ds, written) =>
-            case packageExports pkg of
-              -- 纯可执行包：入口闭包就是全部模块面。
-              Nothing => pure (OkC ds)
-              -- 既是可执行包又导出库模块：入口闭包之外还有模块面。依赖方可能 import 这些模块，
-              -- 而接口对象只从被精化的模块产生 —— 不补这一次 lib check，包会「有源文件但没有
-              -- 接口」，依赖方读接口缺件后只能整体回退全量。第二遍不重复报 warning。
-              Just names =>
+        -- 入口先跑：`--all` 时入口闭包通常覆盖大部分库面，可跳过第二遍（见下）。
+        appR <- if scopes.csApp then checkUncachedAt raw fuel wantWarnings ctx (TargetEntry (packageEntry pkg)) else pure (OkC ([], []))
+        if not scopes.csLib then
+          pure (dropSecondOk appR)
+        else
+          let
+            names = ownLibModuleNames raw pkg
+            written =
+              case appR of
+                OkC (_, ws) => ws
+                ErrC _ => []
+          in if length names == 0 then
+            pure (dropSecondOk appR)
+          else
+            do
+              -- 入口闭包已经覆盖全部库面时（典型：Main import 了库模块），入口那遍
+              -- 已经写全覆盖集 + iface 对象，再补一遍 lib check 只会重复精化整包
+              -- （4000 定义探针上约 +0.9 s，且放大增长比）。覆盖集只在「完整模块面」
+              -- 写成功后才存在，所以「覆盖集包含 names」等价于 iface 也已写全。
+              -- `VUNA_ELAB_FULL=1` 的语义是「每条路径都全量」，必须照跑第二遍（也会重新
+              -- 读写 lex 对象；截断恢复的用例依赖它）。
+              -- warning 口径跟随 `wantWarnings`：入口闭包之外还有库面，第二遍
+              -- 是这些模块唯一的告警来源（重复条目由驱动层 dedupe）。
+              full <- elabFullRequested
+              let
+                covered = scopes.csApp && allNamesIn names (map msNameOf written)
+              in if not full && covered then
                 do
-                  -- 入口闭包已经覆盖全部导出模块时（典型：Main import 了库模块），入口那遍
-                  -- 已经写全覆盖集 + iface 对象，再补一遍 lib check 只会重复精化整包
-                  -- （4000 定义探针上约 +0.9 s，且放大增长比）。覆盖集只在「完整模块面」
-                  -- 写成功后才存在，所以「覆盖集包含 names」等价于 iface 也已写全。
-                  -- `VUNA_ELAB_FULL=1` 的语义是「每条路径都全量」，必须照跑第二遍（也会重新
-                  -- 读写 lex 对象；截断恢复的用例依赖它）。
-                  -- warning 口径跟随 `wantWarnings`：入口闭包之外还有导出模块面，第二遍
-                  -- 是这些模块唯一的告警来源（重复条目由驱动层 dedupe）。
-                  full <- elabFullRequested
                   let
-                    covered = allNamesIn names (map msNameOf written)
-                  in if not full && covered then
-                    do
-                      let
-                        _ = log! "debug" "check-lib-skip covered=${length names}"
-                      in pure (OkC ds)
-                  else
-                    do
-                      libR <- checkUncachedAt raw fuel wantWarnings ctx (TargetModules names)
-                      case libR of
-                        ErrC e => pure (ErrC e)
-                        OkC (ds2, _) => pure (OkC (append ds ds2))
+                    _ = log! "debug" "check-lib-skip covered=${length names}"
+                  in pure (dropSecondOk appR)
+              else
+                do
+                  libR <- checkUncachedAt raw fuel wantWarnings ctx (TargetModules names)
+                  pure (combineCheckResults (dropSecondOk appR) (dropSecondOk libR))
     else
       case packageExports pkg of
-        Nothing => pure (pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) (packageName pkg))
+        Nothing => if scopes.csLib then pure (pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) (packageName pkg)) else pure (OkC [])
         Just names =>
-          do
-            libR <- checkUncachedAt raw fuel wantWarnings ctx (TargetModules names)
-            case libR of
-              ErrC e => pure (ErrC e)
-              OkC (ds, _) => pure (OkC ds)
+          if not scopes.csLib then
+            pure (OkC [])
+          else
+            do
+              libR <- checkUncachedAt raw fuel wantWarnings ctx (TargetModules names)
+              pure (dropSecondOk libR)
 
 -- 逐级创建目录（`--out a/b` 的父目录可能不存在）。
 --
@@ -618,7 +680,7 @@ buildDepEffAt raw fuel ctx p =
         do
           let _ = log! "debug" "dep-build=${p}"
           _ <- obsMarkEff "vuna.iface.dep-build"
-          r <- checkPackageAt raw (fuel - 1) False False pkg
+          r <- checkPackageAt raw (fuel - 1) False False checkScopesLib pkg
           pure (
               case r of
                 OkC _ => True

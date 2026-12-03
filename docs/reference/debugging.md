@@ -13,7 +13,7 @@ REPL `:type`）。语言语义见 [language.md](language.md)，文本日志规�
 列按 UTF-8 码点换算成显示列（CJK / tab 不再错位）：
 
 ```console
-$ vuna check .
+$ vuna check --lib --app .
 error: [demo] ./app/Main.vuna:2:8: [TC_TypeMismatch] type mismatch: expected Int, got String
   --> ./app/Main.vuna:2:8
    |

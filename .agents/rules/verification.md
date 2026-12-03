@@ -6,7 +6,7 @@
 ## 本地口径
 
 ```console
-nix run .#vuna -- check .                        # 自检（DT 单路径）
+nix run .#vuna -- check --lib --app .                        # 自检（DT 单路径）
 nix run .#vuna -- check <pkg>                    # 只查该包入口 import 闭包
 nix run .#vuna -- fmt <改动的文件/目录>           # 代码改动后必跑
 nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生 suite（--list 看 id）
@@ -37,10 +37,10 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 
 | 你改了什么 | 至少跑 |
 | --- | --- |
-| `packages/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vuna check .` |
-| `packages/base/`（含效应 monad、`dbg!`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vuna check .` |
-| `packages/compiler/`（语法 / 类型 / 精化 / 擦除） | 相关 family + `vuna check .`；合并前 `checks.seed-selfhost` |
-| codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vuna check .` |
+| `packages/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vuna check --lib --app .` |
+| `packages/base/`（含效应 monad、`dbg!`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vuna check --lib --app .` |
+| `packages/compiler/`（语法 / 类型 / 精化 / 擦除） | 相关 family + `vuna check --lib --app .`；合并前 `checks.seed-selfhost` |
+| codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vuna check --lib --app .` |
 | CLI（`run`/`test`/REPL/LSP） | `--only steps_native` 下的 `14_cli` / `42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` + `corpus/lsp/smoke.sh` |
 
 ## 硬门禁（改到相关面时必须确认）
@@ -52,7 +52,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   只允许减少、不允许新增）；编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行。
 - **格式化**：`vuna fmt --check <PATH>`；省略 PATH 时扫 workspace 各包 `lib/app/test`
   （`test/corpus/` 夹具跳过）。
-- **层方向**：`packages/compiler/vuna.toml` 的 `[layers]` 由 loader 在 `vuna check .` 时强制（越层报
+- **层方向**：`packages/compiler/vuna.toml` 的 `[layers]` 由 loader 在 `vuna check --lib --app .` 时强制（越层报
   `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言与 IR 形状断言。
 - **TCB 边界**：`seed-ocaml/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
   黑名单见 `nix/seed/forbidden.txt`。

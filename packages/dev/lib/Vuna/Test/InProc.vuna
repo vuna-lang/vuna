@@ -115,7 +115,7 @@ checkPackageAt dir =
       ErrC e => pure (ErrC e)
       OkC pkg =>
         do
-          checked <- checkPackage False True pkg
+          checked <- checkPackage False True checkScopesLibApp pkg
           case checked of
             ErrC e => pure (ErrC e)
             OkC ws => pure (OkC (packageShown pkg ws))

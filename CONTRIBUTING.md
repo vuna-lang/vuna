@@ -35,7 +35,7 @@ cachix use vuna-lang                  # 可选：不受信环境手动加缓存�
 ## 2. 开发与本地验证
 
 ```console
-nix run .#vuna -- check .
+nix run .#vuna -- check --lib --app .
 nix run .#vuna -- fmt <改动的文件/目录>
 nix run .#vuna-run-tests -- --only <owner/family>
 nix develop .#check -c vuna-dev checks run --group pr
@@ -59,7 +59,7 @@ nix develop .#check -c vuna-dev checks run --group pr
 用 squash / fixup 合并 WIP，reword 写清意图；**PR 分支里不允许 `fixup!` / `squash!` / `WIP`
 提交，也不允许 merge commit**（`.githooks/pre-push` 会拒绝 merge commit 和直推 `main`）。
 
-`.githooks/pre-commit` 会跑全仓库 `fmt --check`、`lint --max-warnings 0`、`check .`。
+`.githooks/pre-commit` 会跑全仓库 `fmt --check`、`lint --max-warnings 0`、`check --lib --app .`。
 `chore(seed):` 轮换这类刚重建过整链的提交用 `VUNA_SKIP_HOOKS=1`；不要用 `--no-verify`
 掩盖真正失败。
 
@@ -153,7 +153,7 @@ scripts/github/pr.sh open --body-file <body>          # 在 phase-1 worktree 内
 - 不要给 PR 建 stack：base 链不会被本仓库的合并队列正确处理。
 
 **冲突归属**：冲突由创建该 PR 的 worker 解决——在它的 worktree 里 `git rebase origin/main`，
-按语义保留双方改动，跑 `fmt` + `check .` + 该 area 的 suite，提交；`push --force-with-lease`
+按语义保留双方改动，跑 `fmt` + `check --lib --app .` + 该 area 的 suite，提交；`push --force-with-lease`
 / 重新 arm / 盯队列由 orchestrator 做。worker 已结束或 worktree 已 teardown 时，接手者拿
 PR 描述 + 冲突文件清单处理，不要靠猜，不要 `-X ours` / `-X theirs`。`seed-ocaml/` 冲突不参与语义
 合并：abort → 先 rebase 非 seed 提交 → 重新 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` → 独立

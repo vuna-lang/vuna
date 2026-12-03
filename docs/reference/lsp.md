@@ -64,7 +64,8 @@ Content-Length: <字节数>\r\n
   token 本身也作为候选（`Base.Data.Maybe Int` 这种「token 就是模块名」的类型/值写法，光标落在
   `Maybe` 也命中 `Base.Data.Maybe`）；但名字**外侧**的一格（`.` / 空格）不算模块名的一部分。
   模块名 → 文件按**包上下文模块根**探测（`Pkg.contextForFile` 的 roots：本包 `lib/` 在前、
-  依赖闭包在后，workspace 外的依赖包也能定位）；模块 docstring 走 `Doc.Comments.docTableOf`，
+  依赖闭包在后，`<pkg>/test/` 下的路径额外带 test 根与 `[test-dependencies]`；workspace 外的
+  依赖包也能定位）；模块 docstring 走 `Doc.Comments.docTableOf`，
   文本来源是**打开中的缓冲 > 磁盘**——服务器把 didOpen/didChange 维护的文档表交给 Bindings，
   所以同一个模块的 docstring 在它自己的文件与引用它的文件里是同一版本；符号 hover 也按同一条
   口径覆盖 Index 的 `symDoc`（Index 本身仍是磁盘快照）。找不到路径时 hover 只给
@@ -120,7 +121,8 @@ Content-Length: <字节数>\r\n
 
 ### 诊断的来源与边界
 
-- **走与 CLI 相同的包上下文**（`Pkg.contextForFile`）：包入口路径
+- **走与 CLI 相同的包上下文**（`Pkg.contextForFile`；路径位于 `<pkg>/test/` 下时自动切到
+  测试上下文，包含 test 模块根与 `[test-dependencies]`）：包入口路径
   （`<pkg>/app/Main.vuna`）按入口加载（即使写了 `module Main where`），其它有 `module` 头的
   文件用 `Loader.loadModuleSource`（模块按库模块加载），无头文件用 `loadProjectSource`；
   随后 `Dt.dtCheckSourceIncremental`（会话/接口可用时）或 `Dt.dtCheckSourceChecked`
