@@ -275,7 +275,7 @@ instance Ord String where
   (>) x y = x > y
   (>=) x y = x >= y
 
--- 哈希：String 用 `hashStr`（intrinsic `strHash` 的 0..1023 公式）。
+-- 哈希：String 用 `hashStr`（intrinsic `strHash` 的满 63-bit 多项式再做 avalanche）。
 instance Hashable String where
   hash s = hashStr s
 
