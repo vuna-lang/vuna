@@ -137,7 +137,8 @@ area 切片（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 
 - `needs-refinement`：等待 agent 查重、补全内容与元信息。
 - `needs-info`：等待用户补充信息。
 - `blocked`：PR 的 hold 标记（automerge 会让出队列）；issue 侧阻塞用原生 blocked by。
-- `main-red`：main 门禁失败事故单与修复 PR（由 `main-red.yml` 维护）。
+- `main-red`：main push 门禁失败事故单与修复 PR（由 `main-red.yml` 维护）。
+- `nightly-red`：nightly / 手动全量失败事故单；不阻塞 PR。
 - `breaking`：破坏性改动。
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
 - `deep` / `suite` / `browser`：手动强制跑整组门禁。
@@ -370,8 +371,12 @@ gh api repos/vuna-lang/vuna/actions/policies
 
 ## main 红灯
 
-`main` 的 `ci` 失败时，[main-red.yml](../../.github/workflows/main-red.yml) 维护唯一的
+`main` push 的 `ci` 失败时，[main-red.yml](../../.github/workflows/main-red.yml) 维护唯一的
 `main-red` issue：失败创建/追加失败 job 与相关 PR，恢复绿自动关闭。
+
+`ci` 的 `schedule`（nightly）与手动 `workflow_dispatch` 全量失败时用独立的
+`nightly-red` issue：同样自动创建/关闭，但**不阻塞 PR**（`pr.sh open` 只检查
+`main-red`）。nightly 失败不要求暂停合并，只作为全量兜底的可见性。
 
 - 修复前先 `gh issue list --label main-red --state open`；
 - issue 已有 assignee 或状态 `In progress` 时让出，不要开第二个修复 PR；

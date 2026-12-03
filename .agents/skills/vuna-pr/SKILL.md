@@ -21,6 +21,7 @@ git status --short                     # 应为干净；脏就先提交或放 _s
 
 如果 `main` 是红的（`gh issue list --label main-red --state open`），先按
 [workflow.md §6](../../rules/workflow.md) 认领；已被别人认领就让出，不要另开修复 PR。
+`nightly-red` 是 nightly 全量失败，不阻塞 PR；不需要为它暂停合并。
 
 ## 1. 开 PR 前：rebase + 整理提交
 
