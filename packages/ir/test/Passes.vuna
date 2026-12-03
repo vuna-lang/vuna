@@ -154,6 +154,7 @@ expectedNativeOrder : List String
 expectedNativeOrder =
   [
     "native.cps",
+    "native.ir-simplify",
     "native.specialize",
     "native.lsr",
     "native.inline",
@@ -162,6 +163,7 @@ expectedNativeOrder =
     "native.cse",
     "native.inline.tail",
     "native.simplify",
+    "native.ir-simplify.again",
     "native.merge-tail-if",
     "native.alias",
     "native.fold-nat-sums",
