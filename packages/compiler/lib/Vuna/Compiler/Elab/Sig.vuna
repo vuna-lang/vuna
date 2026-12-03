@@ -18,9 +18,6 @@ import Vuna.Compiler.Base.Intrinsics
 export classParamKindOf : String -> List (String, Expr) -> Term
 classParamKindOf pname methods = arityFun (methodMaxAppArity pname methods) (TType levelZero)
 
-export classParamKind : String -> List (String, Expr) -> Term
-classParamKind pname methods = classParamKindOf pname methods
-
 export arityFun : Int -> Term -> Term
 arityFun n res = if n <= 0 then res else TPi "_" False Rig0 (TType levelZero) (arityFun (n - 1) res)
 
@@ -88,18 +85,10 @@ quantify [] e sp = e
 quantify (n :: rest) e sp =
   EPi n True Nothing (EVar ("Type") (detachedNodeRef sp)) (quantify rest e sp) (detachedNodeRef sp)
 
--- 顶层签名的自由名按**用法**给 kind：名字在签名里被应用了 k 个实参 ⇒ `Type -> ... -> Type`
--- （`bindPair : m a -> m b -> m (Pair a b)` 的 `m`）。一律绑 `Type` 会让 `m a`
--- 报 "too many arguments (not a function)"。规则与 class 类参数（`Elab.Sig.classParamKind`）
--- 同一套，只是作用在任意自由名上。
-quantifyTopKinds : List String -> Expr -> Expr -> Span -> Expr
-quantifyTopKinds names sigExpr e sp =
-  let
-    scan = scanSigExprs [] [sigExpr]
-  in quantifyTopKindsWith (\_ => Nothing) names scan e sp
-
 -- 带域覆盖的量化：`Member n e r => ...` 里的 n 是 String、r 是 Row（不是按应用次数
--- 推出的 Type）。其余名字仍按「签名表达式组里的最大应用次数」定 kind；次数来自调用方
+-- 推出的 Type）。其余名字仍按「签名表达式组里的最大应用次数」定 kind（名字在签名里被
+-- 应用了 k 个实参 ⇒ `Type -> ... -> Type`，如 `bindPair : m a -> m b -> m (Pair a b)` 的
+-- `m`；一律绑 `Type` 会让 `m a` 报 "too many arguments (not a function)"），次数来自调用方
 -- 那次单遍扫描（`scanSigExprs`），这里不重扫。
 -- 扫描目标是**一组表达式**（签名 ctx ++ 返回类型）：扫描函数直接收列表，不构造伪应用
 -- 把列表塞进单个 `Expr`。
@@ -271,12 +260,6 @@ dropName : String -> List String -> List String
 dropName b [] = []
 dropName b (n :: rest) = if n == b then dropName b rest else n :: dropName b rest
 
--- 顶层签名里要量化的自由名字：额外排除本程序另有定义的名字（`vapp` 这类会被误
--- 当类型变量）与内建 prelude 名。每个名字的 kind 按它在签名里的应用次数推断。
-export quantifyTopSig : HashMap String Bool -> Expr -> Span -> Expr
-quantifyTopSig banned ty sp =
-  quantifyTopKinds (keepOutTbl banned (freeNames (\_n => False) ty)) ty ty sp
-
 -- data 声明里每个族的**参数 kind**（kind 的箭头域，源语法形态）。
 -- 自由名作为类型构造子实参时用它定 kind：`Box f` 里的 `f` 需要 `Type -> Type`，
 -- 只看「被应用了几次」会把 `f` 判成 `Type`（`Box f` 于是报 kind 不匹配）。
@@ -362,32 +345,7 @@ qualifiedBannedTbl defined =
 qualifiedKey : String -> String -> String
 qualifiedKey prefix name = "${prefix}\t${name}"
 
--- 与 `quantifyTopSig` 同义，但 banned 用共享的 qualified 表 + 全局 prelude 表。
-export quantifyTopSigCached : String -> HashMap String Bool -> HashMap String Bool -> Expr -> Span -> Expr
-quantifyTopSigCached prefix banned preludeBanned ty sp =
-  quantifyTopKinds
-    (keepOutQualified prefix banned preludeBanned (freeNames (\_n => False) ty))
-    ty
-    ty
-    sp
-
--- 带 class 约束的顶层签名量化。约束实参与返回类型**一起**参与自由名扫描与
--- kind 推断（只出现在 `Eq a` 里的 `a` 也要量化），但只把 Pi 链包在返回类型上：
--- `f : Eq a => a -> Bool` 量化成 `{a : Type} -> (Eq a => a -> Bool)`。
-export quantifyTopSigCtxCached : String -> HashMap String Bool -> HashMap String Bool -> List Expr -> Expr -> Span -> Expr
-quantifyTopSigCtxCached prefix banned preludeBanned ctx ty sp =
-  let
-    -- 约束实参与返回类型一起参与自由名/应用次数扫描；`piBoundNames`（只看顶层 EPi 链）
-    -- 看不到 ctx 里的 binder，ty 自己的 binder 必须手动扣除，否则显式
-    -- `{a : Type} -> a -> a` 里的 a 会被当成自由名再量化一次
-    -- （签名变成 `{a : Type} -> {a : Type} -> a -> a`，推断位置留下无主元变量）。
-    scan = scanSigExprs [] (append ctx [ty])
-    lower = nubNames scan.stLower
-    names = keepOutQualified prefix banned preludeBanned (dropPiBound lower (piBoundNames ty))
-    overrides = memberDomainOverrides ctx
-  in quantifyTopKindsWith (memberDomainOf overrides) names scan ty sp
-
--- 与 `quantifyTopSigCtxCached` 同义，额外用 data 声明的参数 kind 给「作为类型构造子
+-- 带 class 约束的顶层签名量化，用 data 声明的参数 kind 给「作为类型构造子
 -- 实参的自由名」定 kind（优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数）。
 export quantifyTopSigCtxCachedKinds : String -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
 quantifyTopSigCtxCachedKinds prefix banned preludeBanned paramKinds ctx ty sp =
@@ -414,11 +372,6 @@ keepOutQualified prefix banned preludeBanned (n :: rest) =
     keepOutQualified prefix banned preludeBanned rest
   else
     n :: keepOutQualified prefix banned preludeBanned rest
-
-keepOutTbl : HashMap String Bool -> List String -> List String
-keepOutTbl banned [] = []
-keepOutTbl banned (n :: rest) =
-  if HashMap.member n banned then keepOutTbl banned rest else n :: keepOutTbl banned rest
 
 topPreludeNames : List String
 topPreludeNames = append ["Type", "->", "_"] (append typeIntrinsicNames preludeValueNames)
