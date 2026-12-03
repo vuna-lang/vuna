@@ -59,7 +59,9 @@ printSpecsGo reg (name :: rest) =
     Nothing => printSpecsGo reg rest
     Just spec =>
       do
-        _ <- consolePrint "${spec.checkName}\t${spec.checkScript}\t${join "," spec.checkGroups}\n"
+        _ <-
+          consolePrint
+            "${spec.checkName}\t${spec.checkScript}\t${spec.checkTier}\t${join "," spec.checkGroups}\n"
         printSpecsGo reg rest
 
 -- | `checks validate`：登记表 ↔ 脚本 ↔ 分组 ↔ 能力名。
@@ -80,10 +82,11 @@ validateArgs more =
                 missing <- missingScripts reg
                 let unknownNeeds = collectUnknownNeeds reg.registryChecks
                 let noGroupNames = map specName (filter specHasNoGroups reg.registryChecks)
+                let badTiers = map specBadTierMessage (filter specBadTier reg.registryChecks)
                 let referenced = nubNames (map specScript reg.registryChecks)
                 dir <- fsReadDir "${reg.registryRoot}/checks"
                 let orphans = filter (\f => endsWith ".sh" f && not (memName f referenced)) dir
-                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) (append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) (append (map (\n => "登记项 ${n} 没有门禁分组") noGroupNames) (append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) (planProblems reg))))
+                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) (append badTiers (append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) (append (map (\n => "登记项 ${n} 没有门禁分组") noGroupNames) (append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) (planProblems reg)))))
                 if problems == [] then
                   do
                     _ <- consolePrint "validate: ok (${strOfInt (length reg.registryChecks)} checks, ${strOfInt (length referenced)} scripts)\n"
@@ -157,6 +160,12 @@ specScript spec = spec.checkScript
 specHasNoGroups : CheckSpec -> Bool
 specHasNoGroups spec = spec.checkGroups == []
 
+specBadTier : CheckSpec -> Bool
+specBadTier spec = not (memName spec.checkTier validTiers)
+
+specBadTierMessage : CheckSpec -> String
+specBadTierMessage spec = "登记项 ${spec.checkName} 的 tier 未知：${spec.checkTier}"
+
 specUnknownNeeds : CheckSpec -> List String
 specUnknownNeeds spec = filter (\n => not (memName n knownNeeds)) spec.checkNeeds
 
@@ -176,8 +185,12 @@ planArgs more =
               useAll = flagSet parsed "all"
               asJson = flagSet parsed "json"
               asMatrix = flagSet parsed "matrix"
+              profile = fromMaybe "full" (flagValue parsed "profile")
+              badProfile = not (memName profile planProfiles)
               mode = if flagSet parsed "without-suite-covered" then "suite-covered" else if flagSet parsed "without-suite" then "without-suite" else "full"
-            in if groups /= [] || useAll then
+            in if badProfile then
+              toolError "未知 --profile：${profile}（可选 full / pr / merge / nightly）"
+            else if groups /= [] || useAll then
               let
                 names = if useAll then allNames reg else nubNames (concatMap (groupMembers reg) groups)
               in if names == [] then
@@ -187,16 +200,25 @@ planArgs more =
                   _ <- consolePrint (planText reg (map (\n => "check:${n}") names) mode asJson asMatrix)
                   pure 0
             else
-              case planRefs reg parsed.positionals of
+              case planRefs reg profile parsed.positionals of
                 ErrC e => toolError (diagText e)
                 OkC refs =>
                   do
                     _ <- consolePrint (planText reg refs mode asJson asMatrix)
                     pure 0
 
--- | 标签计划：area 优先，其次 pkg → area，最后 fallback；`type:perf` 走 area 的 perf 面。
-planRefs : Registry -> List String -> Check (List String)
-planRefs reg labels =
+-- | check 的 tier；profile 只放行对应的子集。
+validTiers : List String
+validTiers = ["fast", "smoke", "area", "nightly"]
+
+-- | `checks plan --profile` 的取值；`full` / `nightly` 等价（全部 check）。
+planProfiles : List String
+planProfiles = ["full", "pr", "merge", "nightly"]
+
+-- | 标签计划：area 优先，其次 pkg → area，最后 fallback；`type:perf` 追加 area 的 perf 面。
+-- profile 只裁剪 area / type 推导出的引用；手动加 `deep` / `suite` / `browser` 仍强制整组。
+planRefs : Registry -> String -> List String -> Check (List String)
+planRefs reg profile labels =
   let
     plan = reg.registryPlan
     types = nubNames (mapMaybe (labelValue "type") labels)
@@ -218,7 +240,7 @@ planRefs reg labels =
       concatMap (
           \a =>
             case lookupName a plan.planAreas of
-              Just pa => if wantPerf then pa.planAreaPerf else pa.planAreaDefault
+              Just pa => if wantPerf then append pa.planAreaDefault pa.planAreaPerf else pa.planAreaDefault
               Nothing => []
         ) areas
     forced = filter (\l => l == "deep" || l == "suite" || l == "browser") labels
@@ -234,12 +256,33 @@ planRefs reg labels =
     err "未知 type: ${join "," badTypes}"
   else
     let
-      refs0 = nubNames (append areaRefs (append typeRefs forcedRefs))
+      derived = applyProfile reg profile (nubNames (append areaRefs typeRefs))
+      refs0 = nubNames (append derived forcedRefs)
       sliceRefs = map (\n => "check:${n}") (groupMembers reg "slices")
       smokeRefs = map (\n => "check:${n}") (groupMembers reg "smoke")
       noSlices = if memName "check:vuna-tests-gate" refs0 then filter (\r => not (memName r sliceRefs)) refs0 else refs0
       noSmoke = if memName "check:vuna-tests-e2e" noSlices then filter (\r => not (memName r smokeRefs)) noSlices else noSlices
     in OkC noSmoke
+
+-- | profile → 允许的 tier；`full` / `nightly` 不裁剪。forced 分组在调用方追加，不走这里。
+applyProfile : Registry -> String -> List String -> List String
+applyProfile reg profile refs =
+  let
+    wanted =
+      case profile of
+        "pr" => ["fast", "smoke"]
+        "merge" => ["fast", "smoke", "area"]
+        _ => []
+  in if wanted == [] then refs else filter (\r => memName (tierOfRef reg r) wanted) refs
+
+tierOfRef : Registry -> String -> String
+tierOfRef reg ref =
+  case checkRefName ref of
+    Just name =>
+      case findCheck reg name of
+        Just spec => spec.checkTier
+        Nothing => "nightly"
+    Nothing => "nightly"
 
 labelValue : String -> String -> Maybe String
 labelValue key label =

@@ -21,16 +21,26 @@ CI 与本地都用 `devShells.check` / `check-native` 里的 `vuna-dev checks ru
 | --- | --- | --- |
 | `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` / `vuna-test-ledger` | main push、所有 PR（`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units` | 本地全量 / 未分片 |
-| `slices` | 7 个 `vuna-tests-*` area 切片 | PR 计划器按 area 选，作为独立 matrix job；本地 `vuna-dev checks run --group slices` |
-| `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR 计划器按 area 选，与切片并行；本地 `vuna-dev checks run --group smoke` |
-| `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | 定时、手动、`deep` 标签 |
+| `slices` | 7 个 `vuna-tests-*` area 切片 | 合并队列按本次 diff 的 area 选，作为独立 matrix job；本地 `vuna-dev checks run --group slices` |
+| `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR / 合并队列按 area 选；本地 `vuna-dev checks run --group smoke` |
+| `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | nightly、手动、`deep` 标签 |
 | `suite` | `vuna-tests-gate` + `vuna-tests-units` + `vuna-tests-e2e` + `vuna-jitter`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
-| `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / 定时 / 手动，以及 PR 计划里含完整 gate 时（matrix 并行） |
-| `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（`--shard i/8`） | CI 定时 / 手动，以及 PR 计划里含完整 e2e 时（matrix 并行） |
-| `units` | `vuna-tests-units`（各包 `vuna test`） | CI main push / 定时 / 手动 |
-| `backends` | `vuna-tests-wasm` + `vuna-tests-native` | CI 定时 / 手动；本地 `vuna-dev checks run --group backends`；PR 上 `area:codegen-native` 只跑 `vuna-tests-native` |
-| `native` | `vuna-native-conformance`（package：selfhost + parity + corpus） | CI 定时 / 手动；本地 `nix run .#ci -- native`；PR 上是窄档 `vuna-native-conformance-pr`（selfhost + parity） |
-| `browser` | `vuna-wasm-browser-smoke`（package） | 定时、手动、`browser` 标签 |
+| `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / nightly / 手动；PR 与合并队列不跑 |
+| `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（`--shard i/8`） | CI nightly / 手动；PR 与合并队列不跑 |
+| `units` | `vuna-tests-units`（各包 `vuna test`） | CI main push / nightly / 手动 |
+| `backends` | `vuna-tests-wasm` + `vuna-tests-native` | CI nightly / 手动；`area:codegen-native` 在合并队列只跑 `vuna-tests-native` |
+| `native` | `vuna-native-conformance`（package：selfhost + parity + corpus） | CI nightly / 手动；本地 `nix run .#ci -- native`；合并队列按 native area 跑窄档 `vuna-native-conformance-pr`（selfhost + parity） |
+| `browser` | `vuna-wasm-browser-smoke`（package） | nightly、手动、`browser` 标签 |
+
+每条 check 还有 `tier`（`fast` / `smoke` / `area` / `nightly`），供
+`vuna-dev checks plan --profile` 裁剪：
+
+- `--profile pr`：`fast` + `smoke`；
+- `--profile merge`：`fast` + `smoke` + 本次 diff 命中的 `area`；
+- `--profile nightly`：全部。
+
+完整 gate / e2e / growth / native / backends / browser 都是 `nightly` tier，只由 main push
+与定时任务实跑；PR 与合并队列不再跑它们。
 
 `vuna-jitter` 只在 nightly / 手动的 `suite` 组跑：读 `test/suite/costs.baseline` 的 top 20
 慢 case，`--repeat 5 --seed 1` 重跑，把 `jitter:` 行（runs / min / max / spread / flips）
@@ -54,15 +64,17 @@ e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState`
 的包状态（base / compiler-base / ir / target-ocaml 的接口闭包）拷进本片的私有
 `VUNA_PKG_STATE`，与 stage-1 共用同一个 `cache-tag` 命名空间，只付一次拷贝。
 
-PR 的必需检查是 `pr / run` 与 `gates / run`。`pr`、suite matrix（gate shards / area
-切片 / smoke）与 `gates` 汇总都在 `devShells.check` 里用 `vuna-dev checks run` 执行；
-native 自举窄档在 `check-native` 里由 runner 执行；`native` / `browser` package 组仍走 Nix 派生。`gates.yml` 的 `detect` 从 PR 的
-`type:*` + `pkg:*` / `area:*` 计算检查子集；`pkg:*` / `area:*` 只由改动路径派生，关联
+PR 的必需检查是 `pr / run` 与 `gates / run`。`pr`、suite matrix（area 切片 / smoke）与
+`gates` 汇总都在 `devShells.check` 里用 `vuna-dev checks run` 执行；native 自举窄档在
+`check-native` 里由 runner 执行；`native` / `browser` package 组仍走 Nix 派生。
+`gates.yml` 的 `detect` 从 PR 的 `type:*` + `pkg:*` / `area:*` 计算检查子集；PR 用
+`--profile pr`（fast + smoke），`merge_group` 用 `--profile merge`（再加 area 切片），
+完整 gate / e2e / growth 不再进入 PR 或队列。`pkg:*` / `area:*` 只由改动路径派生，关联
 issue 的包/area 标签不参与（issue 的 area 是问题面，不是本次改动面），需要扩大范围时
-手动给 PR 加 `area:*`。`checks plan --matrix` 把重件切成 matrix：完整 gate / e2e 换成
-`gate-shard-*` / `e2e-shard-*`，命中的 area 切片与 native 窄档各自一个 job；`gates / run`
-只跑剩下的轻量检查（growth / static / diag …）并把 matrix 结论一并收成 required
-check。`deep` / `suite` / `browser` 标签仍可手动强制整组。
+手动给 PR 加 `area:*`。`checks plan --matrix` 把重件切成 matrix：命中的 area 切片、
+smoke 与 native 窄档各自一个 job；`gates / run` 只跑剩下的轻量检查并把 matrix 结论一并
+收成 required check。`deep` / `suite` / `browser` 标签仍可手动强制整组（加标签后
+`gh workflow run gates.yml --ref <branch>`）。
 
 PR 计划的增删只改 `checks/registry.toml` 的 `[plan]`；`vuna-dev checks validate` 校验 area 词表、
 引用与 fallback 的一致性。
