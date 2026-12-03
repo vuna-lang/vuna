@@ -6,9 +6,10 @@ module Vuna.Cli.Test where
 
 import Vuna.Cli.Args
 import Vuna.Plugin.Args
-import Vuna.Cli.Err
+import Vuna.Plugin.Err
 import Vuna.Cli.Parse
-import Vuna.Cli.Spec
+import Vuna.Plugin.Help
+import Vuna.Cli.Test.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.TestRunner
@@ -22,7 +23,7 @@ import Base.Effect.Types as EffTypes
 -- | `vuna test [DIR]` 的入口：位置参数至多一个目录（缺省 `.`）。
 export testArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 testArgs rest =
-  case parseCmdArgs ["test"] rest of
+  case parseTableArgs "vuna" commands ["test"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case testJobsOf parsed of
@@ -31,7 +32,7 @@ testArgs rest =
           case parsed.positionals of
             [] => testRun (testOptsOf parsed jobs) "."
             [dir] => testRun (testOptsOf parsed jobs) dir
-            _ => usageErrorFor ["test"]
+            _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
 
 -- | 内部：包模式的 `--jobs N`——缺省 1；必须是 >= 1 的十进制整数。
 testJobsOf : Parsed -> Check Int

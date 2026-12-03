@@ -28,13 +28,6 @@ commands =
       [boolFlag "no-build" "跳过构建，直接运行已有产物", boolFlag "release" "发布构建（拒绝 assert / todo）", valueFlag "target" "ocaml|wasm|native" "执行目标（缺省 ocaml）", valueFlag "package" "NAME" "显式选择要运行的包", valueFlag "out" "DIR" "构建输出目录", valueFlag "cpus" "auto|0|N" "运行时 CPU 上限（仅 native）", valueFlag "mem-limit" "SIZE" "运行时内存上限，如 512M（仅 native）", valueFlag "timeout" "SECS" "整个运行过程的超时"]
       ["`--` 之后的参数原样透传给被运行的程序，退出码也原样返回。"],
     topCmd
-      ["test"]
-      GCore
-      "运行包内测试"
-      "vuna test [--list] [--filter PAT]... [--jobs N] [DIR]"
-      [boolFlag "list" "只列出测试文件，不执行", boolFlag "verbose" "结果行尾追加耗时", boolFlag "fail-fast" "首个失败即停止", multiFlag "filter" "PAT" "只跑路径含 PAT 的测试", valueFlag "jobs" "N" "每个测试文件一个子进程，最多 N 并发（缺省 1）", valueFlag "only-file" "PATH" "内部：只跑单个测试文件（--jobs 的子进程模式）"]
-      ["跑包内 `test/*.vuna`；仓库原生 suite 见 `vuna-dev suite`。"],
-    topCmd
       ["doc"]
       GInspect
       "生成单文件交互式 API 文档"

@@ -9,7 +9,6 @@ import Vuna.Cli.Help
 import Vuna.Cli.Err
 import Vuna.Cli.Index
 import Vuna.Cli.Spec
-import Vuna.Cli.Test
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help
@@ -45,7 +44,6 @@ export handlers : List Handler
 handlers =
   [
     Handler ["run"] (\rest => Vuna.Run.runRun rest),
-    Handler ["test"] (\rest => testArgs rest),
     Handler ["doc"] (\rest => Vuna.Doc.runDoc rest),
     Handler ["search"] (\rest => Vuna.Search.runSearch rest),
     Handler ["map"] (\rest => mapArgs rest),
