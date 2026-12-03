@@ -704,15 +704,32 @@ selector。
 生成组内顺序；改成 rank 表 + 按 rank 排序后，端到端指令只 **-0.4%**（建表与排序抵消了
 filter），cycle 在噪声内，撤。
 
+**已处置（数据族名的线性查表）**：`dtDataLookup` 在类型命名空间判定
+（`isDataFamilyName` / `isTypeName` / `typeNameOfDualCtor`）与线性性检查
+（`dataLinearName`）里对 `ecDatas` 线性扫；每个类型位置的名字解析都付一次。
+
+处置：`ecDataTbl`（族名 → DtData）随 `ecAddData` 增量维护，`dtDataLookupEc` 先 O(1)
+查表、未命中回落线性扫（覆盖旁路构造的 Ec）；热调用点切到 Ec 版本，
+`dtEvalExprInInfoCore` 用 `dataTblOfDatas` 一次填好。
+
+读数（空 store 冷 `check packages/compiler`）：native 退休指令 **136.97 G → 134.67 G
+（-1.7%）**；OCaml 指令 **56.80 G → 55.78 G（-1.8%）**，`allocated_words` 约 +0.3%
+（索引本身）。
+
+**试过又撤掉（HashMap 批量建表）**：让 `fromList` / `insertAll` 在超过阈值时按桶排序
+（或 32×32 两趟过滤）后一次构造数组，想省掉每条 `insert` 的两层 copy-on-write。
+14k 条的微基准与整轮 A/B 都变慢（native +6~8%、OCaml +8%）：Vuna 里排序 / 64 趟过滤
+的每元素成本高于 `Array.set` 的两层复制。撤。
+
 剩下的候选（按「比值 × 绝对值」排）：
 
 1. **lowering 的普遍常数**（2.4–3.7× 的来源）：中间值仍逐条落栈；内联预算已按指令数标定到
    600（每遍）附近，但 400–1000 之间只是平台，说明「按定义顺序取前 N 个」的选点质量还有
    空间——下一步是按收益排序（体大小 × 调用点位置），而不是继续加预算；
 2. **字符串键容器的剩余热点**：`Core.Term.defLookup` / `Eval.force`（delta 展开每步查
-   全局名）、`Base.Intrinsics.findIntrinsic`、`Loader.Modules.entriesByName`，以及
-   `HashMap.insert` 的两层 COW。要再降得动「名字 → Int 键」或容器表示，
-   影响面比解析缓存大；
+   全局名）、`Base.Intrinsics.findIntrinsic`、`Loader.Modules.entriesByName`。批量建表
+   已试过不划算；要继续降 `HashMap.insert` 的 COW 得改容器表示（可变/线性数组），
+   或把名字换成 Int 键，影响面比解析缓存大；
 3. **逐定义精化的分配**（`elab.term.body` 自身 2.9 GB / 整轮 35 GB）：按 `--sample mem`
    拆开是**分散**的（`List` / `HashMap` / `Bytes` 单项都 <8%），没有单一可定点；要再压
    只能动 `Check` 组合的每步闭包与 `quote` 的整树重建；

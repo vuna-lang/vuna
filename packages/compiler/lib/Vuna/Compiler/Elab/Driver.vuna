@@ -835,6 +835,7 @@ dtEvalExprInInfoCore prog expr =
             sols
             (reverse bodies)
             datas
+            (dataTblOfDatas datas)
             []
             []
             (instStoreOf insts)

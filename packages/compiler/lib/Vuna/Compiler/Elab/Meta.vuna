@@ -376,6 +376,14 @@ export dtDataLookup : String -> List DtData -> Maybe DtData
 dtDataLookup name [] = Nothing
 dtDataLookup name (d :: rest) = if dtDataName d == name then Just d else dtDataLookup name rest
 
+-- | `dtDataLookup` 的 Ec 版本：先查 `ecDataTbl`（O(1)），未命中再回落线性扫
+-- （外部/旁路构造的 Ec 没有索引时保证语义不变）。
+export dtDataLookupEc : Ec -> String -> Maybe DtData
+dtDataLookupEc ec name =
+  case HashMap.lookup name (ecDataTbl ec) of
+    Just d => Just d
+    Nothing => dtDataLookup name (ecDatas ec)
+
 export findCtorIn : String -> List DtCtor -> Maybe DtCtor
 findCtorIn name [] = Nothing
 findCtorIn name (c :: rest) = if dtCtorName c == name then Just c else findCtorIn name rest
@@ -410,7 +418,7 @@ dtCtorLookupEc ec name =
 -- 名字是否在类型命名空间里声明（数据族 / 字典族）。
 isDataFamilyName : Ec -> String -> Bool
 isDataFamilyName ec name =
-  case dtDataLookup name (ecDatas ec) of
+  case dtDataLookupEc ec name of
     Just _ => True
     Nothing => False
 
@@ -438,7 +446,7 @@ typeNameOfDualCtor ec name =
     "" => Nothing
     fam =>
       if dataShortNameOf fam == lastSeg name then
-        case dtDataLookup fam (ecDatas ec) of
+        case dtDataLookupEc ec fam of
           Just _dd => Just fam
           Nothing => Nothing
       else
@@ -546,7 +554,7 @@ defaultOrOver ec sp short targets =
 -- 当前族，此时回退到 globals 里的 kind，因此前向引用 / 互递归语义不变。
 export typeHeadLookup : List (String, Term) -> Ec -> String -> Maybe Term
 typeHeadLookup globals ec name =
-  case dtDataLookup name (ecDatas ec) of
+  case dtDataLookupEc ec name of
     Just dd => Just (dtDataKind dd)
     Nothing => if isTypeLevelGlobal globals ec name then globalsLookup name globals ec else Nothing
 
@@ -1212,7 +1220,7 @@ anyLinearVals fuel ec (v :: rest) = isLinearTypeFuel fuel ec v || anyLinearVals 
 
 dataLinearName : Ec -> String -> Bool
 dataLinearName ec g =
-  case dtDataLookup g (ecDatas ec) of
+  case dtDataLookupEc ec g of
     Just d => dtDataLinear d
     Nothing => False
 

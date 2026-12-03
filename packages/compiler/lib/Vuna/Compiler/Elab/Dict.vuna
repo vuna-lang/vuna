@@ -1003,7 +1003,7 @@ dictArgKinds ec dom =
   case dictFamilyNameOf ec dom of
     Nothing => Nothing
     Just fam =>
-      case dtDataLookup fam (ecDatas ec) of
+      case dtDataLookupEc ec fam of
         Nothing => Nothing
         Just dd =>
           case dtDataCtors dd of

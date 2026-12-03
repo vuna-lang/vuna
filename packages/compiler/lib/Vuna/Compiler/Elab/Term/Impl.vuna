@@ -551,7 +551,7 @@ checkCaseOfFuel fuel globals ctx ec scrutTerm scrutTy fam idxs alts expected sp 
   if fuel <= 0 then
     icFuel "inference"
   else
-    case dtDataLookup fam (ecDatas ec) of
+    case dtDataLookupEc ec fam of
       Nothing => tcErr0 sp NotInductiveFamily
       Just dd =>
         Vuna.Compiler.Base.Common.bind (elabCaseAltsFuel (fuel - 1) globals ctx ec scrutTy dd idxs (evalCtx ctx scrutTerm) expected alts []) (
@@ -795,7 +795,7 @@ handleCall headMode nameArg canon k comp ret opH sp =
 -- | op 族的 kind：data 族优先（含导入模块），否则查 globals。
 handleOpKind : List (String, Term) -> Ec -> String -> Maybe Term
 handleOpKind globals ec canon =
-  case dtDataLookup canon (ecDatas ec) of
+  case dtDataLookupEc ec canon of
     Just dd => Just (dtDataKind dd)
     Nothing => globalsLookup canon globals ec
 
@@ -996,7 +996,7 @@ recordTypeOf : Ec -> Value -> Maybe (DtData, DtCtor, List Value)
 recordTypeOf ec ty =
   case forceVal ec ty of
     VNeutral (NGlobal g sp) =>
-      case dtDataLookup g (ecDatas ec) of
+      case dtDataLookupEc ec g of
         Just dd =>
           if dtDataIsRecord dd then
             case dtDataCtors dd of
@@ -1458,7 +1458,7 @@ findCtorByShort short (c :: rest) =
 -- | 在给定数据族里按短名查构造子；族或构造子不存在时返回 Nothing。
 litFamilyCtor : Ec -> String -> String -> Maybe DtCtor
 litFamilyCtor ec fam short =
-  case dtDataLookup fam (ecDatas ec) of
+  case dtDataLookupEc ec fam of
     Nothing => Nothing
     Just dd => findCtorByShort short (dtDataCtors dd)
 
@@ -3225,14 +3225,14 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
 -- | 类型命名空间里的族头：record 族用 `TRecord` 前导，其余仍是 `TGlobal`。
 typeHeadTerm : Ec -> String -> Term
 typeHeadTerm ec name =
-  case dtDataLookup name (ecDatas ec) of
+  case dtDataLookupEc ec name of
     Just dd => if dtDataIsRecord dd then TRecord name [] else TGlobal name
     Nothing => TGlobal name
 
 -- | record 族的类型应用用 `TRecord`（带实参）；普通 data / 类型层 def 仍 `TApp` 链。
 typeAppTerm : Ec -> String -> List (Term, Rig) -> Term
 typeAppTerm ec name args =
-  case dtDataLookup name (ecDatas ec) of
+  case dtDataLookupEc ec name of
     Just dd => if dtDataIsRecord dd then TRecord name args else foldAppTerms (TGlobal name) args
     Nothing => foldAppTerms (TGlobal name) args
 

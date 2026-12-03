@@ -59,7 +59,7 @@ isFieldSelectorName name = isFieldSelText name
 -- | 合成字段选择器项与类型；record 不存在 / 不是 record / 线性 record / 无该字段都报错。
 export elabFieldSelector : Ctx -> Ec -> String -> String -> Span -> Check (Term, Value, Ec)
 elabFieldSelector ctx ec recordName fieldName sp =
-  case dtDataLookup recordName (ecDatas ec) of
+  case dtDataLookupEc ec recordName of
     Nothing => errAt sp "field selector needs a record in scope: ${recordName}"
     Just dd =>
       if not (dtDataIsRecord dd) then
