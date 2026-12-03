@@ -1,0 +1,13 @@
+# vuna-fmt：`fmt` 命令插件（二进制 `vuna-fmt`）。
+[package]
+name = "vuna-fmt"
+
+[dependencies]
+vuna-base = "../base"
+vuna-compiler-base = "../compiler-base"
+vuna-compiler = "../compiler"
+vuna-plugin-kit = "../plugin-kit"
+vuna-toolchain = "../toolchain"
+vuna-toolkit = "../toolkit"
+vuna-obs = "../obs"
+

@@ -192,6 +192,7 @@ Fixture / Host / Schedule / Engine / Report / Bundle / Project / Property，只�
 `vuna`（`Vuna.Cli` / `Vuna.Cli.Discover`，只做插件发现与路由；**不进 seed**）；
 `packages/toolkit/` = 工具链共享库 `vuna-toolkit`（Files / FixityEnv / Index / Interp / EffectRun / Sig /
 Doc.{Comments,Types} / Cli.{Args,Parse}）；`packages/json/` = `vuna-json`（Json + Frame/Rpc/Server）；
+`packages/fmt/` = `fmt` 命令插件（二进制 `vuna-fmt`）；
 `packages/toolchain/` = 产品工具链实现与命令接线表（二进制 `vuna-toolchain`）；
 `packages/plugin-kit/` = 命令面数据模型、纯参数解析与 describe 协议（编译器与产品入口共用，只依赖 base）；
 `packages/compiler/app/Main.vuna` 同时是 `vuna-compiler` 插件入口（与自举 stage-1 同一产物，`--vuna-describe` 供入口收集命令面）；

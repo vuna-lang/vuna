@@ -1,0 +1,17 @@
+-- | `vuna-fmt` 的命令表（插件 `vuna-fmt` 的 describe 面）。
+module Vuna.Cli.Fmt.Spec where
+
+import Vuna.Plugin.Command
+
+-- | 本插件的命令与 flag。
+export commands : List Cmd
+commands =
+  [
+    topCmd
+      ["fmt"]
+      GCore
+      "格式化源码"
+      "vuna fmt [--check] [PATH]..."
+      [boolFlag "check" "只报告需要重排的文件，不改盘"]
+      ["PATH 可为文件或目录；省略时格式化 workspace 内各包的 lib/ 与 app/。"]
+  ]
