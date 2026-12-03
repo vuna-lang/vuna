@@ -33,6 +33,7 @@ modules = [
   "Test.Host",
   "Test.HostReal",
   "Test.Kit",
+  "Test.Matrix",
   "Test.Project",
   "Test.Property",
   "Test.Report",
