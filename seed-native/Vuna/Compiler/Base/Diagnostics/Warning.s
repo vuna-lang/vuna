@@ -386,8 +386,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnMsg:
   .L39:
   mov qword ptr [rbp-272], rax
   mov rdx, [rbp-176]
-  mov rax, [rdx]
-  mov rbx, rax
+  mov rbx, [rdx]
   cmp rbx, 7
   jne .L42
   lea rax, [rip + .Llit_0]
@@ -482,8 +481,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnDiagAt:
   mov rax, [rbp-40]
   mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-56], rdx
   lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-64], rax
   call rt_alloc16
@@ -547,8 +545,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnDiagAtMod:
   mov rax, [rbp-56]
   mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-72], rdx
   lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-80], rax
   call rt_alloc16
@@ -685,8 +682,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnAll_lam64:
   .L66:
   mov qword ptr [rbp-64], rax
   mov rdx, [rbp-16]
-  mov rax, [rdx]
-  mov r12, rax
+  mov r12, [rdx]
   cmp r12, 7
   jne .L69
   lea rax, [rip + .Llit_0]
@@ -738,8 +734,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnAll_lam64:
   .L70:
   mov qword ptr [rbp-88], rax
   mov rdx, [rbp-16]
-  mov rax, [rdx]
-  mov rbx, rax
+  mov rbx, [rdx]
   cmp rbx, 7
   jne .L85
   lea rax, [rip + .Llit_9]

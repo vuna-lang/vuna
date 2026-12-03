@@ -584,11 +584,10 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOfAt_lam44:
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov rax, rsi
-  mov qword ptr [rbp-16], rax
+  mov qword ptr [rbp-16], rsi
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtCtorName_1]
   mov qword ptr [rbp-24], rax
-  mov rdi, [rbp-16]
+  mov rdi, rsi
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtDataCtors
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
@@ -789,8 +788,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOfAt:
   mov rax, [rbp-264]
   mov rdx, [rbp-272]
   mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-280], rax
+  mov qword ptr [rbp-280], rdx
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDefs_1]
   mov qword ptr [rbp-288], rax
   mov rax, [rbp-24]

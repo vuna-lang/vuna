@@ -2128,8 +2128,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_selectorFunDecl:
   mov rax, [rbp-136]
   mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-152], rdx
   lea rax, [rip + .Llit_4]
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-24]

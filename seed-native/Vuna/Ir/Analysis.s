@@ -3179,8 +3179,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_orderGroups:
   mov rax, [rbp-264]
   mov rdx, [rbp-272]
   mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-280], rax
+  mov qword ptr [rbp-280], rdx
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Pair_x46_firstOf_1]
   mov qword ptr [rbp-288], rax
   mov rax, [rbp-64]

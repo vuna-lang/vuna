@@ -61,7 +61,7 @@ vuna_Vuna_x46_Ir_x46_Runtime_x46_irRtNatSucc:
   call rt_alloc16
   mov qword ptr [rbp-16], rax
   mov rdx, rax
-  mov qword ptr [rdx], 199
+  mov qword ptr [rdx], 201
   mov qword ptr [rbp-24], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -84,7 +84,7 @@ vuna_Vuna_x46_Ir_x46_Runtime_x46_irRtShowInt:
   call rt_alloc16
   mov qword ptr [rbp-16], rax
   mov rdx, rax
-  mov qword ptr [rdx], 200
+  mov qword ptr [rdx], 202
   mov qword ptr [rbp-24], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -107,7 +107,7 @@ vuna_Vuna_x46_Ir_x46_Runtime_x46_irRtShowNat:
   call rt_alloc16
   mov qword ptr [rbp-16], rax
   mov rdx, rax
-  mov qword ptr [rdx], 201
+  mov qword ptr [rdx], 203
   mov qword ptr [rbp-24], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -130,7 +130,7 @@ vuna_Vuna_x46_Ir_x46_Runtime_x46_irRtShowStr:
   call rt_alloc16
   mov qword ptr [rbp-16], rax
   mov rdx, rax
-  mov qword ptr [rdx], 202
+  mov qword ptr [rdx], 204
   mov qword ptr [rbp-24], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -153,7 +153,7 @@ vuna_Vuna_x46_Ir_x46_Runtime_x46_irRtShowFloat:
   call rt_alloc16
   mov qword ptr [rbp-16], rax
   mov rdx, rax
-  mov qword ptr [rdx], 203
+  mov qword ptr [rdx], 205
   mov qword ptr [rbp-24], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -176,7 +176,7 @@ vuna_Vuna_x46_Ir_x46_Runtime_x46_irRtShowBool:
   call rt_alloc16
   mov qword ptr [rbp-16], rax
   mov rdx, rax
-  mov qword ptr [rdx], 204
+  mov qword ptr [rdx], 206
   mov qword ptr [rbp-24], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -547,8 +547,7 @@ vuna_Vuna_x46_Ir_x46_Runtime_x46_rtSupportTargets:
   mov qword ptr [rbp-16], rdi
   .L0:
   mov rdx, [rbp-16]
-  mov rax, [rdx]
-  mov rbx, rax
+  mov rbx, [rdx]
   cmp rbx, 3
   jne .L1
   lea rax, [rip + .Llit_14]

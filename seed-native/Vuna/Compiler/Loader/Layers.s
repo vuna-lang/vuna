@@ -133,9 +133,9 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_closureGo:
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   .L10:
-  mov rax, rbx
-  test rax, rax
+  test rbx, rbx
   jg .L11
+  .L10x:
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-48], rax
   mov rdi, rax

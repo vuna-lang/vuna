@@ -42,8 +42,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Sink_x46_severityTag:
   mov qword ptr [rbp-16], rdi
   .L0:
   mov rdx, [rbp-16]
-  mov rax, [rdx]
-  mov rbx, rax
+  mov rbx, [rdx]
   cmp rbx, 3
   jne .L1
   lea rax, [rip + .Llit_0]

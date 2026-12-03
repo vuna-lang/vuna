@@ -2221,7 +2221,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Prelude_x46_intrinsicNamesOfAll:
   mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_allIntrinsics]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s13
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s11
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Prelude_x46_redeclareBannedName
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Prelude_x46_redeclareBannedName:
   push rbp

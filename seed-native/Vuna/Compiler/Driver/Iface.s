@@ -6781,11 +6781,10 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_ctorNamesOf_lam316:
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov rax, rsi
-  mov qword ptr [rbp-16], rax
+  mov qword ptr [rbp-16], rsi
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtCtorName_1]
   mov qword ptr [rbp-24], rax
-  mov rdi, [rbp-16]
+  mov rdi, rsi
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtDataCtors
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]

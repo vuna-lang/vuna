@@ -738,8 +738,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_ctorDecl_lam53:
   mov qword ptr [rbp-8], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
-  mov rax, rsi
-  mov qword ptr [rbp-24], rax
+  mov qword ptr [rbp-24], rsi
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]

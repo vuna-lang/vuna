@@ -2167,8 +2167,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_ctorDisplayName:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-72], rdx
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-80], rax
   call rt_alloc32

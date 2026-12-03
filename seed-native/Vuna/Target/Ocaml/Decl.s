@@ -2050,8 +2050,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irBinderText:
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
   mov rdx, rax
-  mov rax, [rdx]
-  mov rbx, rax
+  mov rbx, [rdx]
   cmp rbx, 3
   jne .L71
   lea rax, [rip + .Llit_1]

@@ -124,8 +124,7 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSymText:
   mov qword ptr [rbp-16], rdi
   .L2:
   mov rdx, [rbp-16]
-  mov rax, [rdx]
-  mov rbx, rax
+  mov rbx, [rdx]
   cmp rbx, 9
   jne .L3
   lea rax, [rip + .Llit_0]

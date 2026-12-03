@@ -7,7 +7,6 @@ Base/Class/Interp.s
 Base/Class/Monad.s
 Base/Class/Num.s
 Base/Class/Ord.s
-Base/Container/Array.s
 Base/Container/HashMap.s
 Base/Container/MutRef.s
 Base/Container/Queue.s

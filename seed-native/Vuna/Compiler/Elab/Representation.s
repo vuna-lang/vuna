@@ -2041,7 +2041,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Representation_x46_candidateRefs:
   mov qword ptr [rbp-232], rax
   mov rdi, [rbp-224]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Core_x46_Term_x46_foldTermPlain_x36_s18
+  call vuna_Vuna_x46_Compiler_x46_Core_x46_Term_x46_foldTermPlain_x36_s16
   mov qword ptr [rbp-240], rax
   mov rdi, [rbp-208]
   mov rsi, rax
@@ -2227,6 +2227,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Representation_x46_unboxedInfoOf_lam173:
   mov rbp, rsp
   sub rsp, 208
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-208], 0
   mov qword ptr [rbp-192], 0
   mov qword ptr [rbp-184], 0
   mov qword ptr [rbp-152], 0
@@ -2299,9 +2300,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Representation_x46_unboxedInfoOf_lam173:
   mov rcx, [rbp-160]
   mov r8, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Representation_x46_reachesBackTo
-  mov qword ptr [rbp-208], rax
-  mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  xor rax, 1
   mov rsp, rbp
   pop rbp
   ret
