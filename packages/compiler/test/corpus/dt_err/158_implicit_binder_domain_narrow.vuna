@@ -1,0 +1,7 @@
+-- 隐式 binder 可引用的域是固定清单（`String` / `Type` / `Row`）；`{x : a}` 的域是类型变量，
+-- 不在清单里，子句体按名字引用它报 `RN_UnknownVariable`（不能静默当成可引用 binder）。
+unreachable : {x : Int} -> Int
+unreachable = x
+
+main : Int
+main = 0

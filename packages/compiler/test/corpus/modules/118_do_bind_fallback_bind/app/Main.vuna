@@ -1,0 +1,26 @@
+-- 本地 `class Monad` 把 bind 方法写成 `bind`（不是运算符 `(>>=)`）：do 先试 `>>=` 未命中，
+-- 回落到 `bind` 命中。没有隐含 Prelude，所以命中只可能来自这份本地声明。
+class Monad m where
+  bind : m a -> (a -> m b) -> m b
+
+data Maybe a : Type where
+  Nothing : Maybe a
+  Just : a -> Maybe a
+
+instance Monad Maybe where
+  bind m f =
+    case m of
+      Nothing => Nothing
+      Just x => f x
+
+prog : Maybe Int
+prog =
+  do
+    x <- Just 3
+    bind (Just x) (\n => Just n)
+
+main : Int
+main =
+  case prog of
+    Nothing => 0
+    Just n => n
