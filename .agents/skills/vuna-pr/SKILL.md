@@ -69,7 +69,13 @@ gh pr checks <n>                             # PR 自己的检查
 scripts/github/merge-queue.sh status              # 队列位置 / 状态 / ETA
 ```
 
-需要强制整组时再手动加标签：
+需要强制整组时先加标签，再手动重跑 `gates`（`gates` 不再由 `labeled` / `unlabeled`
+触发，避免 triage 逐条补标签时取消最新 suite、把 required check 卡在 Expected，gh#399）：
+
+```console
+gh pr edit <n> --add-label deep
+gh workflow run gates.yml --ref <branch>
+```
 
 | 标签 | 作用 |
 | --- | --- |
@@ -79,7 +85,7 @@ scripts/github/merge-queue.sh status              # 队列位置 / 状态 / ETA
 | `backend` | 提示先本地跑 `nix develop .#check -c vuna-dev checks run --group backends` / `nix run .#ci -- native`（矩阵本身只在定时 / 手动跑） |
 
 `backend` / `native` 不进 PR 门禁，只在定时 / 手动跑；改后端时在 PR 里写清本地跑过哪些。
-标签加错可以 `gh pr edit <n> --remove-label <name>`；`gates` 的 concurrency 会取消旧运行。
+标签加错可以 `gh pr edit <n> --remove-label <name>`；手动重跑不会再取消正在跑的 suite。
 
 ## 4. 更新 PR
 
@@ -120,10 +126,12 @@ gh pr view <n> --json autoMergeRequest,labels,isDraft
   显式 dequeue（只 disable auto-merge 不够）。解除 hold 后会重新 arm。
 - 队列把 PR 移除时先看原因：冲突才 rebase；检查失败就修；超时重新 arm。
 - PR 全绿（`CLEAN`）却一直不进队列：GitHub 回归（[community#209348](https://github.com/orgs/community/discussions/209348)），
-  已 arm 的 PR 在 checks 变绿后不会自动入队。`merge-queue-sweep.yml` 每 10 分钟补一次
-  enqueue；手动用 `scripts/github/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。
-  `autoMergeRequest.mergeMethod` 恒为 `SQUASH`（规则集队列下 GitHub 不接受显式方法），
-  不是原因，不要靠 disable/enable 反复重 arm。
+  已 arm 的 PR 在 checks 变绿后不会自动入队。`merge-queue-sweep.yml` 在每次 `ci` /
+  `gates` 完成时扫描全部 open PR；手动用 `scripts/github/merge-queue.sh sweep [--dry-run]`
+  或 `enqueue <n>`。`autoMergeRequest.mergeMethod` 恒为 `SQUASH`（规则集队列下 GitHub
+  不接受显式方法），不是原因，不要靠 disable/enable 反复重 arm。
+- PR 是 `BLOCKED` 且 `gates / run` 停在 Expected：最新 suite 被取消（gh#399）；sweep 会
+  重跑最新 cancelled run。仍不恢复时 `gh workflow run gates.yml --ref <branch>`。
 - 不要手动 merge 绕过 required checks；手动 `gh pr merge <n> --rebase` 只用于 break-glass
   或用户明确要求。
 - 用 `scripts/github/merge-queue.sh dequeue <n>` 手动移出队列。

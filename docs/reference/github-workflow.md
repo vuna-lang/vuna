@@ -260,8 +260,14 @@ units + native + 非 suite 的 area 检查。`detect` 失败或任一 matrix job
 （[community#209348](https://github.com/orgs/community/discussions/209348)，2026-09 起）后，
 已 arm 的 PR 在 required checks 变绿时不再自动进入规则集合并队列，会停在 `CLEAN`；
 `autoMergeRequest.mergeMethod` 恒为 `SQUASH`，显式设 `REBASE` 也会被改回，不是原因。
-[merge-queue-sweep.yml](../../.github/workflows/merge-queue-sweep.yml) 每 10 分钟把
-「已 arm、无 hold、`CLEAN`、不在队列」的 PR 补 enqueue；`automerge.yml` 只负责 arm / disarm。
+[merge-queue-sweep.yml](../../.github/workflows/merge-queue-sweep.yml) 在 `ci` / `gates`
+完成时**扫描全部 open PR**，把「已 arm、无 hold、`CLEAN`、不在队列」的 PR 补 enqueue；
+`automerge.yml` 只负责 arm / disarm。`schedule` 仍保留，但 GitHub 会大幅延后（实测
+5–22 小时一次），不能当作主路径依赖。
+
+对 `BLOCKED` 且 required check 停在 Expected 的 PR（最新 check suite 被取消，gh#399），
+sweep 会重跑该 head 上最新的 cancelled `gates` / `ci` run；重跑完成后的 `workflow_run`
+再负责入队。失败重跑需要 `actions: write`。
 
 启用顺序：先合并 workflow 改动（`ci.yml` / `gates.yml` 的 `merge_group` 支持），再跑
 [scripts/github/github-branch-protection.sh](../../scripts/github/github-branch-protection.sh) 打开
@@ -383,9 +389,12 @@ scripts/github/merge-queue.sh status
   `pkg:*` / `area:*` 是否完整。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR
-  不再自动入队。`merge-queue-sweep.yml` 会每 10 分钟补 enqueue；手动用
-  `scripts/github/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。`mergeMethod` 恒为
-  `SQUASH` 是已知表现，不是原因。
+  不再自动入队。`merge-queue-sweep.yml` 在每次 `ci` / `gates` 完成时扫描全部 open PR；
+  手动用 `scripts/github/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。`mergeMethod`
+  恒为 `SQUASH` 是已知表现，不是原因。
+- PR 是 `BLOCKED` 且 `gates / run` 显示 Expected：通常是 triage 标签事件导致最新
+  suite 被取消（gh#399）。`gates` 不再由 `labeled` / `unlabeled` 触发；sweep 会重跑最新
+  被取消的 run。仍不恢复时用 `gh workflow run gates.yml --ref <branch>` 手动重跑。
 - 队列一直等 check：确认 `ci.yml` / `gates.yml` 有 `merge_group` 触发器，且 `gates / run`
   在组合 head 上有结论；检查 `merge_group.head_ref` 是否能解析出 PR 号。
 - PR 被移出队列：看 PR 时间线的原因；冲突才 rebase，检查失败就修，超时重新 arm。

@@ -108,12 +108,17 @@ while IFS= read -r label; do
 done <<<"$current_labels"
 
 wanted_labels=$(printf '%s\n' "$path_labels" "$type_label" | grep -v '^$' | sort -u)
+add_labels=()
 while IFS= read -r label; do
   [ -n "$label" ] || continue
   if ! printf '%s\n' "$current_labels" | grep -Fqx "$label"; then
-    gh pr edit "$pr" --repo "$repo" --add-label "$label"
+    add_labels+=(--add-label "$label")
   fi
 done <<<"$wanted_labels"
+# 一次调用写完，避免每个标签各触发一次 pull_request_target / labeled 事件。
+if [ "${#add_labels[@]}" -gt 0 ]; then
+  gh pr edit "$pr" --repo "$repo" "${add_labels[@]}"
+fi
 
 if [ -z "$pr_milestone" ] && [ -n "$issue_milestone" ]; then
   gh pr edit "$pr" --repo "$repo" --milestone "$issue_milestone"
