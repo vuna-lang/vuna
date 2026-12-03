@@ -5,6 +5,7 @@ module Vuna.Compiler.Frontend.Parser.Support where
 -- `Parser.vuna`；拆出本模块是为满足 `checks/data/context.budget` 的 max_module_lines。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
+import Vuna.Compiler.Frontend.Budget
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Base.Diagnostics.Frontend
@@ -277,9 +278,10 @@ isEof st =
 -- 所以现有 SCT 判据看不到结构下降；每个解析循环带 fuel 并在入口 `if fuel <= 0` 守卫、
 -- 递归传 `fuel - 1`，「守卫 Int」判据直接接受。
 --
--- **不耗尽证明**（`stateFuel = 128 * 剩余 token 数 + 1024`）：
---   1. 不变量：任一带 fuel 的调用点上，`fuel >= 16 * 剩余 token 数 + 1`；
---   2. 相邻两次 token 消费之间的 fuel 递减数 ≤ 16。逐产生式审计最长的「零 token 递减链」：
+-- **预算的推导**（不再是手写的魔数）：
+--   1. 不变量：任一带 fuel 的调用点上，`fuel >= parserFuelPerToken * 剩余 token 数 + 1`；
+--   2. `parserFuelPerToken` 是「相邻两次 token 消费之间的零 token 递减链」上界，
+--      逐个产生式审计：
 --        - 表达式原子：parseExpr→parseLhs→parseApplication→parseAtom→parseAtomBase
 --          = 5 步后消费 1 token（括号/列表/记录更新再嵌套，每 token 仍 ≤ 6 步）；
 --        - 中缀：parseInfix 每消费 1 个运算符 token 至多 2 步；
@@ -288,13 +290,45 @@ isEof st =
 --        - 绑定/where/do：parseWhere→parseBindingItemsAt→parseBindingItem →
 --          parseBindingDef/parseBindingValue ≈ 5 步；
 --      取 16 作统一上界（真实最长链 6）；
---   3. 归纳：种子 `128*N + 1024 >= 16*N + 1`；每消费 1 token 允许 16 步递减，
---      故沿路径 `fuel` 与「16 * 剩余」的差只增不减；路径末尾（EOF）至多再走
---      一个 ≤16 步的收尾链，被 1024 的常数项覆盖。`stateFuel` 在嵌套入口重新取值时
---      也按**当前**剩余 token 数线性放大，不变量保持。
+--   3. 种子按同一不变量构造：`stateFuel = scale * perToken * 剩余 + slack`，常数项
+--      `slack` 覆盖 EOF 前最后一条收尾链；嵌套入口按**当前**剩余 token 数重新取值，
+--      不变量保持。
 --   于是任何可由内存构造的合法输入都不会触发 `parser fuel exhausted`。
+--   **第 1 条是可检查的**：`stateFuelCovers` 给出断言，`test/ParserBudget.vuna` 在
+--   多个剩余量上验证；链步数本身仍是人工审计结论（它依赖文法，机器只能锁住
+--   「预算不低于该下界」这一侧）。
+export parserFuelPerToken : Int
+parserFuelPerToken = 16
+
+-- | 文法审计得到的最长零 token 递减链（见上方 2. 的逐产生式步数：表达式原子 5、
+-- 中缀 2、case 分支 6、绑定 5）。`parserFuelPerToken` 不得低于它；改文法使链变长时
+-- 必须同步抬这两个数（`test/ParserBudget.vuna` 的 `per-token-covers-audit` 断言这一点）。
+export parserFuelAuditedChain : Int
+parserFuelAuditedChain = 6
+
+-- | 文法审计之外的余量系数（审计最长链 6 步；取 8 倍留出新增产生式的空间）。
+parserFuelScale : Int
+parserFuelScale = 8
+
+-- | 收尾链常数项（EOF 之前至多再走一条 ≤ `parserFuelPerToken` 步的链）。
+export parserFuelSlack : Int
+parserFuelSlack = 1024
+
 export stateFuel : PState -> Int
-stateFuel st = 128 * st.toksLeft + 1024
+stateFuel st = stateFuelFor st.toksLeft
+
+-- | 按剩余 token 数直接给预算（洞内子流与主文件同口径）。
+export stateFuelFor : Int -> Int
+stateFuelFor tokensLeft =
+  linearFuel (parserFuelPerToken * parserFuelScale) tokensLeft parserFuelSlack
+
+-- | 预算是否覆盖「每消费一个 token 至多 `parserFuelPerToken` 步」的路径：
+-- `fuel >= P * N + 1`（最后一项 +1 是路径终点的收尾步）。这是第 1 条不变量的可检查形式。
+export fuelCoversTokens : Int -> Int -> Bool
+fuelCoversTokens fuel tokensLeft = fuel >= parserFuelPerToken * tokensLeft + 1
+
+export stateFuelCovers : PState -> Bool
+stateFuelCovers st = fuelCoversTokens (stateFuel st) st.toksLeft
 
 export sameLineState : PState -> PState
 sameLineState st =
