@@ -1,7 +1,7 @@
 # vuna-toolchain：产品工具链实现（命令族 fmt/lint/doc/search/lsp/repl/test/… 与命令面表）。
 #
-# 工具实现之间互相 import 是常态（Lsp→Index→Search、Doc→Index、Repl→Interp），
-# 因此按功能范畴一个包，而不是按命令拆包。
+# 共享实现（文件收集 / 索引 / 解释器 / 效果执行 / 签名面 / CLI 参数）在 vuna-toolkit，
+# JSON 在 vuna-json；本包只留命令实现与命令面表。
 [package]
 name = "vuna-toolchain"
 
@@ -14,6 +14,8 @@ vuna-base = "../base"
 vuna-compiler = "../compiler"
 vuna-http = "../http"
 vuna-plugin-kit = "../plugin-kit"
+vuna-json = "../json"
+vuna-toolkit = "../toolkit"
 
 [test-dependencies]
 vuna-test = "../test"
@@ -24,43 +26,27 @@ vuna-test = "../test"
 modules = [
   "Vuna.Add",
   "Vuna.Clean",
-  "Vuna.Cli.Args",
   "Vuna.Cli.Err",
   "Vuna.Cli.Fmt",
   "Vuna.Cli.Help",
   "Vuna.Cli.Index",
-  "Vuna.Cli.Parse",
   "Vuna.Cli.Repl",
   "Vuna.Cli.Spec",
   "Vuna.Cli.Suggest",
   "Vuna.Cli.Test",
   "Vuna.Doc",
-  "Vuna.Doc.Comments",
   "Vuna.Doc.Html",
   "Vuna.Doc.Model",
   "Vuna.Doc.Prose",
   "Vuna.Doc.Run",
-  "Vuna.Doc.Types",
   "Vuna.Explain",
   "Vuna.Fetch",
-  "Vuna.Files",
-  "Vuna.FixityEnv",
   "Vuna.Fmt",
   "Vuna.Fmt.Comment",
   "Vuna.Fmt.Decl",
   "Vuna.Fmt.Doc",
   "Vuna.Fmt.Expr",
   "Vuna.Fmt.Util",
-  "Vuna.Index",
-  "Vuna.Index.Query",
-  "Vuna.Index.Render",
-  "Vuna.Index.Scan",
-  "Vuna.Index.Types",
-  "Vuna.Interp",
-  "Vuna.Json",
-  "Vuna.Json.Frame",
-  "Vuna.Json.Rpc",
-  "Vuna.Json.Server",
   "Vuna.Lint",
   "Vuna.Lint.Config",
   "Vuna.Lint.Diagnostics",
@@ -93,6 +79,5 @@ modules = [
   "Vuna.Search.Query",
   "Vuna.Search.Run",
   "Vuna.Search.Types",
-  "Vuna.Sig",
   "Vuna.TestRunner",
 ]
