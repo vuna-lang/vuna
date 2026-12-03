@@ -13,6 +13,7 @@ import Test.Host
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
 import Vuna.Test.Pipeline.Action as Action
+import Test.Matrix as Matrix
 import Vuna.Test.Pipeline.Build as Build
 import Vuna.Test.Pipeline.Env as VEnv
 
@@ -38,21 +39,11 @@ selectedTargets env matrix =
 
 -- | 内部：矩阵分类允许的后端。
 matrixTargetsOf : String -> List String
-matrixTargetsOf "pure-cross" = ["ocaml", "wasm", "native"]
-matrixTargetsOf "effect-common" = ["ocaml", "wasm", "native"]
-matrixTargetsOf "effect-native" = ["ocaml", "native"]
-matrixTargetsOf "effect-wasm" = ["ocaml", "wasm"]
-matrixTargetsOf _ = ["ocaml"]
+matrixTargetsOf = Matrix.targetsOf
 
 -- | 内部：矩阵分层。
 matrixLayerOf : String -> String
-matrixLayerOf "pure" = "pure"
-matrixLayerOf "pure-cross" = "pure"
-matrixLayerOf "effect-common" = "effect"
-matrixLayerOf "effect-native" = "effect"
-matrixLayerOf "effect-wasm" = "effect"
-matrixLayerOf "effect-ocaml" = "effect"
-matrixLayerOf _ = "tool"
+matrixLayerOf = Matrix.layerOf
 
 -- | 单目标 golden：interp / check / compile / build / run。
 export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
