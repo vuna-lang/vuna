@@ -60,10 +60,10 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 生态层 vuna-web（模块根 packages/web/lib/）：Web.{View,Route,Server,App,Main}，HTML 视图 +
   路由匹配 + 应用值 + 服务端根；依赖 vuna-base / vuna-http，不进 seed（见 [reference/web.md](reference/web.md)）。
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Fixture,Host,Schedule,
-  Engine,Report,Bundle,Project,Property}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
-  宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；vuna 自己的 unit / typed / corpus /
-  steps / 矩阵适配在 packages/test
-  （见 [reference/testing.md](reference/testing.md)）。
+  Engine,Report,Bundle,Project,Property,Matrix}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
+  宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
+  `Test.Driver` 一处实现，unit 与 family/steps 共用；vuna 自己的 unit / typed / corpus /
+  steps / 矩阵适配在 packages/test/app（见 [reference/testing.md](reference/testing.md)）。
 编排工具 vuna-web-cli（模块根 packages/web-cli/lib/，二进制 vuna-web-cli）：读应用包上下文、
   生成适配包、复用 Driver.CompilerCli 构出服务端二进制；依赖编译器包，不进 seed，不属于产品 CLI。
   产品入口经 `vuna-web` 插件（`packages/plugin-web`）暴露同一实现：`vuna web build|check|version`。
