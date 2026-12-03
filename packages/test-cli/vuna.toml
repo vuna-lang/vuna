@@ -1,0 +1,20 @@
+# vuna-test-cli：`vuna test` 的命令插件与仓库测试适配层（二进制 `vuna-test`）。
+#
+# `Test.*` 通用模型在 `packages/test`（只依赖 base）；本包放命令面、unit 适配器，
+# 以及 family / steps 的 discovery 与执行适配器。`vuna-dev` 只保留维护命令。
+[package]
+name = "vuna-test-cli"
+
+[dependencies]
+vuna-base = "../base"
+vuna-test = "../test"
+vuna-compiler = "../compiler"
+vuna-compiler-base = "../compiler-base"
+vuna-toolkit = "../toolkit"
+vuna-plugin-kit = "../plugin-kit"
+vuna-obs = "../obs"
+
+[export]
+modules = [
+  "Vuna.TestRunner",
+]

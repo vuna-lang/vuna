@@ -1,0 +1,131 @@
+-- | 测试驱动器：把来源、选择、执行、报告与退出码组合成一条公共接缝。
+--
+-- 发现器只负责把目录 / manifest 变成 `Test.Source`；选择（id / tag / tier / matrix /
+-- backend / area / shard）、并行、报告与退出码都在这里，避免每个命令各自演化。
+module Test.Driver where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Base.Effect.Types
+import Test.Case
+import Test.Engine
+import Test.Env
+import Test.Host
+import Test.Project
+import Test.Report
+import Test.Source
+
+-- | 报告形态。
+export data ReportKind(..) : Type where
+  -- | 逐 case 行 + 汇总。
+  ReportPretty : ReportKind
+  -- | JSONL（一行一个结果）。
+  ReportJsonl : ReportKind
+  -- | JUnit XML。
+  ReportJUnit : ReportKind
+  -- | 不打印执行结果（调用方自己处理）。
+  ReportNone : ReportKind
+
+-- | 驱动器选项：选择与执行条件 + 分片 + 报告形态。
+export record DriverOpts where
+  -- | 引擎选择条件。
+  driverEngine : EngineOpts
+  -- | `Just (i, n)`：只跑第 i 片（按下标取模）。
+  driverShard : Maybe (Int, Int)
+  -- | 报告形态。
+  driverReport : ReportKind
+
+-- | 默认选项。
+export defaultDriverOpts : DriverOpts
+defaultDriverOpts = DriverOpts defaultOpts Nothing ReportPretty
+
+-- | 换引擎选项。
+export withEngine : EngineOpts -> DriverOpts -> DriverOpts
+withEngine opts d = { d | driverEngine = opts }
+
+-- | 换分片。
+export withShard : Maybe (Int, Int) -> DriverOpts -> DriverOpts
+withShard shard d = { d | driverShard = shard }
+
+-- | 换报告形态。
+export withReport : ReportKind -> DriverOpts -> DriverOpts
+withReport kind d = { d | driverReport = kind }
+
+-- | 驱动器：选项 + 来源。
+export record Driver where
+  -- | 选项。
+  driverOpts : DriverOpts
+  -- | 来源（按加入顺序）。
+  driverSources : List Source
+
+-- | 空驱动器。
+export emptyDriver : Driver
+emptyDriver = Driver defaultDriverOpts []
+
+-- | 加入一个来源。
+export addSource : Source -> Driver -> Driver
+addSource s d = { d | driverSources = append d.driverSources [s] }
+
+-- | 换选项。
+export withOpts : DriverOpts -> Driver -> Driver
+withOpts o d = { d | driverOpts = o }
+
+-- | 全部来源合成项目（未选择）。
+export projectOf : Driver -> Project
+projectOf d =
+  let
+    firstLabel =
+      case d.driverSources of
+        [] => "vuna"
+        s :: _ => s.sourceLabel
+  in sourcesProject firstLabel d.driverSources
+
+-- | 应用选择与分片后的项目。
+export selectedOf : Driver -> Project
+selectedOf d =
+  let
+    p = selectProject d.driverOpts.driverEngine (projectOf d)
+  in applyShard d.driverOpts.driverShard p
+
+-- | 内部：按 `(i, n)` 取一片（空 = 不切）。
+applyShard : Maybe (Int, Int) -> Project -> Project
+applyShard Nothing p = p
+applyShard (Just pair) p =
+  { p | projectCases = shard (firstOf pair) (secondOf pair) p.projectCases }
+
+-- | 顺序执行（宿主解释器由调用方提供）。
+export runWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Driver -> Eff r (List CaseResult)
+runWith host env d = runProjectWith host d.driverOpts.driverEngine env (selectedOf d)
+
+-- | 标准效果行的执行：`--jobs > 1` 时按 LPT 并行。
+export runIO : Env -> Driver -> Eff [] (List CaseResult)
+runIO env d = runProjectParIO d.driverOpts.driverEngine (\_ => 1) env (selectedOf d)
+
+-- | 退出码。
+export exitCode : Driver -> List CaseResult -> Int
+exitCode d results = Test.Engine.exitCode d.driverOpts.driverEngine results
+
+-- | 渲染执行结果（按报告形态）。
+export render : Driver -> List CaseResult -> String
+render d results =
+  case d.driverOpts.driverReport of
+    ReportPretty => "${renderCases results}\n${renderSummary (summarize results)}"
+    ReportJsonl => renderJsonl results
+    ReportJUnit => renderJUnit results
+    ReportNone => ""
+
+-- | 渲染选中 case 的 id（`--list`）。
+export renderList : Driver -> String
+renderList d = renderListOf (selectedOf d)
+
+-- | 内部：项目里的 case id（一行一个）。
+renderListOf : Project -> String
+renderListOf p = join "\n" (map caseIdOf p.projectCases)
+
+-- | 内部：case id 投影。
+caseIdOf : Case -> String
+caseIdOf c = c.caseId

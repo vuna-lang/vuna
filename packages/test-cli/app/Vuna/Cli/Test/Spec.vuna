@@ -1,0 +1,17 @@
+-- | `vuna-test` 的命令表（插件 `vuna-test` 的 describe 面）。
+module Vuna.Cli.Test.Spec where
+
+import Vuna.Plugin.Command
+
+-- | 本插件的命令与 flag。
+export commands : List Cmd
+commands =
+  [
+    topCmd
+      ["test"]
+      GCore
+      "运行包内测试"
+      "vuna test [--list] [--filter PAT]... [--jobs N] [DIR]"
+      [boolFlag "list" "只列出 case id，不执行", boolFlag "verbose" "结果末尾追加总耗时", boolFlag "fail-fast" "首个失败即停止", boolFlag "strict-skips" "跳过项视为失败", multiFlag "filter" "PAT" "只跑 id / 路径含 PAT 的测试", valueFlag "jobs" "N" "并行度（缺省 1）"]
+      ["跑包内 `test/*.vuna` 与 `test/Typed/*.vuna`；仓库原生 suite 也由同一引擎执行。"]
+  ]

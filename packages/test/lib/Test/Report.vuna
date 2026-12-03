@@ -93,8 +93,7 @@ renderDetail : CaseResult -> String
 renderDetail r =
   case failuresOf (resultBundleOf r).bundleExpectations of
     [] => renderLine r
-    fails =>
-      "${renderLine r}${join "" (map (\e => "\n    ${expectationNameOf e}: ${expectationDetailOf e}") fails)}"
+    fails => "${renderLine r}${join "" (map (\e => "\n    ${expectationDetailOf e}") fails)}"
 
 -- | JSONL：一行一个结果对象。
 export renderJsonl : List CaseResult -> String

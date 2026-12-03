@@ -12,15 +12,25 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
+import Base.Data.Result
 import Base.Data.String
 import Base.Data.Unit
+import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
 import Base.Effect.Core
+import Base.Effect.Env as EffEnv
+import Base.Effect.Exit as EffExit
+import Base.Effect.Fs as EffFs
+import Base.Effect.Mut as EffMut
+import Base.Effect.Process as EffProcess
+import Base.Effect.RowRun as RowRun
 import Test.Bundle
 import Test.Case
 import Test.Env
 import Test.Expect
 import Test.Host
+import Test.HostReal
 import Test.Project
 import Test.Report
 import Test.Schedule
@@ -132,7 +142,7 @@ runReadyWith host env c =
 -- | 跑完后的超时判定：预算 `<= 0` 或未超时原样返回；超时把结果记成失败并附原因。
 export applyTimeout : Int -> CaseResult -> CaseResult
 applyTimeout budget r =
-  if budget <= 0 || resultMsOf r <= budget * 1000 then
+  if budget <= 0 || resultMsOf r <= budget * 1000 || hasTimeoutFailure r.resultBundle then
     r
   else
     { r
@@ -142,6 +152,16 @@ applyTimeout budget r =
           (expectTrue "timeout" False "case took ${strFromInt (resultMsOf r)}ms, over ${strFromInt budget}s budget")
           r.resultBundle
     }
+
+-- | 内部：bundle 里是否已有超时失败（case body 的硬超时已记录，避免重复）。
+hasTimeoutFailure : Bundle -> Bool
+hasTimeoutFailure b = hasFailureNamed "timeout" b.bundleExpectations
+
+-- | 内部：断言列表里是否有指定名字的失败。
+hasFailureNamed : String -> List Expectation -> Bool
+hasFailureNamed name [] = False
+hasFailureNamed name (e :: rest) =
+  if e.expectationName == name && not (expectationOkOf e) then True else hasFailureNamed name rest
 
 -- | 纯 case 的并行执行：只支持 `runHostPure`（时钟 0、拒绝其它宿主操作）。
 -- 结果按输入顺序返回；`optsJobs <= 1` 走顺序路径。
@@ -200,6 +220,67 @@ runProjectMixed host opts env p =
       parResults <- raise (runProjectParPure opts env (Project p.projectName pureCases))
       hostResults <- runProjectWith host opts env (Project p.projectName hostCases)
       pure (mergeMixed selected parResults hostResults)
+
+-- | 标准效果行的执行：`optsJobs <= 1` 或 fail-fast 时顺序执行；否则按 LPT 分桶并行。
+--
+-- 每桶有独立的 `envTmp`（`<envTmp>/par-<i>`）；桶体用 `Base.Effect.RowRun.runTestRow`
+-- 收成 `Eff []`，桶内顺序执行，结果按输入顺序稳定合并。
+export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> Project -> Eff [] (List CaseResult)
+runProjectParIO opts cost env p =
+  let
+    selected = casesOf (selectProject opts p)
+  in if opts.optsJobs <= 1 || opts.optsFailFast then
+    do
+      res <- runRowPure (runProjectWith runHostReal opts env p)
+      pure (
+          case res of
+            Err e => rowFailures selected e
+            Ok rs => rs
+        )
+  else
+    let
+      jobCount = if opts.optsJobs <= 0 then 1 else if opts.optsJobs > natToInt (length selected) then natToInt (length selected) else opts.optsJobs
+      workers = if jobCount <= 0 then 1 else jobCount
+      jobs = map (\c => Job c (cost c)) selected
+    in Schedule.runPar workers jobs (runBucketIO opts env selected)
+
+-- | 内部：一个 LPT 桶的 IO 执行体；结果带全局下标。
+runBucketIO : EngineOpts -> Env -> List Case -> Int -> List Job -> Eff [] (List (Int, CaseResult))
+runBucketIO opts env all idx jobs =
+  let
+    bucketEnv = { env | envTmp = "${env.envTmp}/par-${strFromInt idx}" }
+    cases = map jobCaseOf jobs
+    project = Project "" cases
+  in do
+    res <- runRowPure (runProjectWith runHostReal opts bucketEnv project)
+    pure (
+        case res of
+          Err e => map (\c => (indexOfCase all (caseIdOf c), rowFailure (caseIdOf c) e)) cases
+          Ok rs => map (pairResult all) (zip cases rs)
+      )
+
+-- | 内部：把标准行收成 `Eff []`。
+runRowPure : {a : Type} -> Eff (EffMut.MutOp :: Named "default" EffFs.FsOp :: Named "default" EffConsole.ConsoleOp :: Named "default" EffClock.ClockOp :: Named "default" EffEnv.EnvOp :: Named "default" EffProcess.ProcessOp :: Named "default" EffExit.ExitOp :: Named "default" EffArgs.ArgsOp :: Nil) a -> Eff [] (Result a)
+runRowPure comp = RowRun.runTestRow comp
+
+-- | 内部：行收口失败时给每个 case 记失败。
+rowFailures : List Case -> String -> List CaseResult
+rowFailures cases msg = map (\c => rowFailure (caseIdOf c) msg) cases
+
+-- | 内部：单 case 的行收口失败。
+rowFailure : String -> String -> CaseResult
+rowFailure id msg = CaseResult id Failed (addEvent "row-error" msg emptyBundle) 0
+
+-- | 内部：调度项 → case。
+jobCaseOf : Job -> Case
+jobCaseOf j = j.jobCase
+
+-- | 内部：`(case, result)` → `(全局下标, result)`。
+pairResult : List Case -> (Case, CaseResult) -> (Int, CaseResult)
+pairResult all pair =
+  let
+    c = firstOf pair
+  in (indexOfCase all c.caseId, secondOf pair)
 
 -- | 内部：纯 `InProc` case 只依赖计算，不触发宿主操作。
 isPureInProc : Case -> Bool
