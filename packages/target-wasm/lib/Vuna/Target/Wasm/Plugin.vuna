@@ -17,7 +17,6 @@ import Vuna.Ir.Model
 import Vuna.Compiler.Base.Capabilities
 import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Base.Diag.Codec
-import Vuna.Compiler.Base.Diagnostics.Warning
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Args as EffArgs
@@ -34,24 +33,12 @@ wasmErrDiag : WasmErr -> Diagnostic
 wasmErrDiag err = diagNoLoc SevError PhCodegen CatCodegen "" (wasmErrText err)
 
 -- | 入口行里在当前目标上不可用的内建效应：产物能生成，但这些效应一旦执行就 trap，
--- 所以在构建期给出告警。
+-- 所以在构建期给出告警。能力表与告警构造在 `Compiler.Base.Capabilities`（三端共用一份）。
 entryCapabilityWarnings : String -> IrProgram -> List Diagnostic
 entryCapabilityWarnings target program =
   case program.irProgUnit.irUnitEntry of
     Nothing => []
-    Just entry => capWarnings target entry.irEntryRowTags
-
-capWarnings : String -> List String -> List Diagnostic
-capWarnings target [] = []
-capWarnings target (tag :: rest) =
-  if isUnavailable (capabilityOf target tag) then
-    targetEffectWarn target tag :: capWarnings target rest
-  else
-    capWarnings target rest
-
-isUnavailable : Capability -> Bool
-isUnavailable CapUnavailable = True
-isUnavailable CapAvailable = False
+    Just entry => rowCapabilityWarnings target entry.irEntryRowTags
 
 -- | 命令行参数。
 record Flags where

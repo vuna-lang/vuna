@@ -511,6 +511,15 @@ effect bind、extern），每类给计数与最多三个例子，避免「一次
 
 - 目标能力在 IR 校验阶段先判一次（`Ir.Validate.validateTarget`，按 `irRtSupports "native"`）：
   可达定义引用了 native 不可用的契约符号就直接拒绝，不再进后端；不可达定义不检查。
+- 入口行的家族能力另有一层告警（与 wasm 共用 `Compiler.Base.Capabilities` 的
+  `capabilityOf` + `rowCapabilityWarnings`，插件侧只负责从 `IrEntry.irEntryRowTags` 取标签）：
+  `main` 的效应行里出现 native 不可用的家族（`StdinOp` / `NetOp`）时，插件的成功路径写回
+  `UN_TargetEffectUnavailable`（`vuna pack --target native -W` 显示，`--deny-warnings`
+  提升为失败）。这条只是行级后备：当前入口预装的 `runStdinHost` / `runNetHost` 会让符号级
+  校验先拒绝，所以 CLI 面上先看到 `CG_RuntimeSymbolUnsupported`；符号级校验放宽后告警仍能
+  点到具体家族。能力表与符号级支持类（`RuntimeSym.rtTargetSupportOf`）的一致性由
+  `compiler/test/MainHostTags`（`cap-table-matches-host-support`）与
+  `target-native/test/RuntimeTable` 分开锁住。
 - 白名单（`Native.Runtime.nativeRtTarget`，按 `IrRtSym` 穷尽匹配，不支持写显式 `Nothing`）：`+ - * /`、六种位运算（`bitAnd` / `bitOr` /
   `bitXor` / `bitNot` / `bitShl` / `bitShr`）、`++`、`bi_eq_int` /
   `bi_neq_int` / `bi_lt_int` / `bi_le_int` / `bi_gt_int` / `bi_ge_int`、
