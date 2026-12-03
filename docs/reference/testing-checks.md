@@ -67,14 +67,21 @@ e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState`
 PR 的必需检查是 `pr / run` 与 `gates / run`。`pr`、suite matrix（area 切片 / smoke）与
 `gates` 汇总都在 `devShells.check` 里用 `vuna-dev checks run` 执行；native 自举窄档在
 `check-native` 里由 runner 执行；`native` / `browser` package 组仍走 Nix 派生。
-`gates.yml` 的 `detect` 从 PR 的 `type:*` + `pkg:*` / `area:*` 计算检查子集；PR 用
+`gates.yml` 的 `labels` / `plan` 从 PR 的 `type:*` + `pkg:*` / `area:*` 计算检查子集；PR 用
 `--profile pr`（fast + smoke），`merge_group` 用 `--profile merge`（再加 area 切片），
 完整 gate / e2e / growth 不再进入 PR 或队列。`pkg:*` / `area:*` 只由改动路径派生，关联
 issue 的包/area 标签不参与（issue 的 area 是问题面，不是本次改动面），需要扩大范围时
 手动给 PR 加 `area:*`。`checks plan --matrix` 把重件切成 matrix：命中的 area 切片、
-smoke 与 native 窄档各自一个 job；`gates / run` 只跑剩下的轻量检查并把 matrix 结论一并
-收成 required check。`deep` / `suite` / `browser` 标签仍可手动强制整组（加标签后
-`gh workflow run gates.yml --ref <branch>`）。
+smoke 与 native 窄档各自一个 job，计划里剩下的轻量检查（static / diag / single-pass …）
+合成一个 `core` 项与它们并行；`plan` 生成 matrix 后自校验「计划里每项都进了 matrix」，
+漏项直接失败。`gates / run` 不再跑检查，只聚合各 matrix 项与前置 job 的结论，作为
+required check 的名字保持不变。`deep` / `suite` / `browser` 标签仍可手动强制整组
+（加标签后 `gh workflow run gates.yml --ref <branch>`）。
+
+拆成 `labels`（纯 gh 读，不装 Nix）与 `plan`（`needs: build`）两段是为了让
+`nix run .#vuna-dev` 命中缓存：它的 drvPath 随源码变化，新 commit 只有在 `build`
+推完工具链之后才可 substitute，否则每个 commit 都要在计划阶段现编整条链条
+（约 2 分钟，实测 plan 步 120–123 s）。
 
 PR 计划的增删只改 `checks/registry.toml` 的 `[plan]`；`vuna-dev checks validate` 校验 area 词表、
 引用与 fallback 的一致性。
@@ -119,8 +126,8 @@ nightly 的 `suite` 组。本机实测（冷 store，4 核）各 smoke 的 warmu
 变绿后补一次 enqueue（GitHub 回归 community#209348）；队列在最新 main + 队前 PR 的组合 head
 上重跑 `pr / run` 与 `gates / run`：matrix 固定跑 `gate-shard-0..3` + `units` + 命中的
 native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 在计划阶段去掉），
-汇总 job 只跑非 suite 检查，绿后 rebase 落 main。main push 仍跑完整 gate 作为合并后兜底，
-定时 `suite` 继续覆盖 e2e。
+轻量检查合成一个 `core` 项与它们并行，`gates / run` 只聚合结论，绿后 rebase 落 main。
+main push 仍跑完整 gate 作为合并后兜底，定时 `suite` 继续覆盖 e2e。
 `AUTOMERGE_TOKEN` 仍用于人工 / break-glass 推送触发 push 门禁。
 
 每组有独立的 Nix store cache 前缀（`nix-<group>-<os>-<sha>`），只恢复自己组（冷启动回退
@@ -129,9 +136,9 @@ native 窄档，area 切片已被完整 gate 覆盖（`--without-suite-covered` 
 substitute。restore / save 是独立 action，门禁失败也照常保存。
 
 `CI_JOBS` 控制 runner 的 `--jobs`（同时跑几个 check）；suite 内部并发仍由 devShell 的
-`NIX_BUILD_CORES` 决定。`prewarm: true` 的 job（`pr` / shard / `units` / `gates` 的 matrix）
-先按 4 并发预热工具链；汇总 job 不预热——它的检查大多是静态 / growth，纯文档 / CI 改动
-不该为整条链付完整预热。
+`NIX_BUILD_CORES` 决定。`prewarm: true` 的 job（`pr` / shard / `units` / 切片 / smoke）
+先按 4 并发预热工具链；汇总的 `core` 项不预热——它的检查大多是静态 / growth，纯文档 /
+CI 改动不该为整条链付完整预热。
 
 每个 check 的脚本墙钟在构建日志里打一行 `=== check-timing name=<name> ms=<n>`（`mkCheck`
 在调脚本前后取时间），suite 另有 `=== suite-timing`；`_check.yml` 的「门禁耗时读数」步把
