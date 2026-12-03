@@ -13,6 +13,7 @@ import Base.Data.Unit
 import Base.Effect.Core as EffCore
 import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
@@ -46,6 +47,14 @@ writeText path content = TEnv.hostWriteFile path content
 export ensureDir : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 ensureDir path = TEnv.hostEnsureDir path
 
+-- | 递归删除。
+export removeTree : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+removeTree path = TEnv.hostRemoveTree path
+
+-- | 路径是否存在。
+export pathExists : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+pathExists path = TEnv.hostFileExists path
+
 -- | 全量进程内 check。
 export check : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
 check path = TEnv.runScoped (scope (checkIn path))
@@ -53,6 +62,30 @@ check path = TEnv.runScoped (scope (checkIn path))
 -- | 内部：check 的实际动作行。
 checkIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: EffCore.Nil) (Check (List Diagnostic))
 checkIn path = Vuna.Test.InProc.checkFile path
+
+-- | 全量进程内 interp。
+export interp : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
+interp path = TEnv.runScoped (scope (interpIn path))
+
+-- | 内部：interp 的实际动作行。
+interpIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: EffCore.Nil) (Check String)
+interpIn path = Vuna.Test.InProc.interpFile path
+
+-- | 进程内 compile 到输出目录。
+export compile : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, List Diagnostic))
+compile path outDir = TEnv.runScoped (scope (compileIn path outDir))
+
+-- | 内部：compile 的实际动作行。
+compileIn : String -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: EffCore.Nil) (Check (Int, List Diagnostic))
+compileIn path outDir = Vuna.Test.InProc.compileFile path outDir
+
+-- | 进程内检查一个包目录。
+export checkPackage : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+checkPackage dir = TEnv.runScoped (scope (checkPackageIn dir))
+
+-- | 内部：包目录 check 的实际动作行。
+checkPackageIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: EffCore.Nil) (Check (List Diagnostic))
+checkPackageIn dir = Vuna.Test.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
 export checkSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Bool, Check (List Diagnostic))
@@ -78,6 +111,22 @@ fix path text = TEnv.runScoped (scope (fixIn path text))
 -- | 内部：fix 的实际动作行。
 fixIn : String -> String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (Int, String))
 fixIn path text = Vuna.Test.InProc.fixFile path text
+
+-- | case 私有的 codegen 输出目录。
+export uniqueOutDir : VEnv.Env -> String -> String
+uniqueOutDir env id = "${env.envTmp}/out-${safeName id}"
+
+-- | 文件名安全化：把 case id 里的 `/` 等字符替换成 `_`。
+export safeName : String -> String
+safeName s = strPack (map safeChar (strUnpack s))
+
+-- | 内部：单个字节的安全化判定。
+safeChar : Int -> Int
+safeChar c =
+  if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 46 || c == 95 then
+    c
+  else
+    95
 
 -- | 去掉结尾的所有换行（命令替换语义）。
 export trimNewlines : String -> String
