@@ -292,6 +292,18 @@ publishChecked ctx pre clean (OkC (files, checked)) outDir =
                 OkC count => OkC (count, checked.checkedWarnings)
             )
 
+-- | 测试入口的 codegen：直接复用 `dtEvalTestEntry` 已经算好的那次精化。
+--
+-- `vuna test` 先判 `main` 的类别；只有 `Eff` 入口需要产码。这里把同一份
+-- `PreparedTestEntry` 交给 split 生成与落盘，因此不会像通用 `compileToDirGiven` 那样
+-- 重新加载、重新精化。
+export compilePreparedTestEntry : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> String -> PreparedTestEntry -> Eff r (Check (Int, List Diagnostic))
+compilePreparedTestEntry inputs ctx entry outDir pte =
+  do
+    clean <- cleanIfacesForBuild ctx inputs
+    filesR <- dtSplitPrepared ctx entry pte
+    publishChecked ctx (Just inputs.siClosure) clean filesR outDir
+
 -- | 同包干净模块的接口读一次：codegen 与写回都用这份表；没有就按空表处理（保守重算）。
 cleanIfacesForBuild : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> SplitInputs -> Eff r (List ModuleState)
 cleanIfacesForBuild ctx inputs =

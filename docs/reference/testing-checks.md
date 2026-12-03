@@ -165,7 +165,7 @@ merge 队列上的实测（GitHub ubuntu-latest，2026-12）对比：
 matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 28 s / `plan` 24 s /
 `core` 24 s / `gates` 2 s）。
 
-两处根因与改法：
+根因与改法：
 
 * `detect` 曾是「一个装 Nix 的 job 里既算标签又算计划」；它用裸 `install-nix-action`，
   没有 vuna-lang substituter，而 `vuna-dev` 的 drvPath 随源码变化——于是每次 push 都在
@@ -176,6 +176,11 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
   context-budget / seed-selfhost / wasm-browser / iface-selftest）串在 suite 之后跑
   （62–94 s）。现在它们是 matrix 里的一个 `core` 项，与切片同批并行；`gates / run`
   用 `setup: false` 只做 precondition 聚合，required check 名字不变。
+* `vuna test` 的 unit case 曾在判 `main` 类别时精化一次、产码时再加载精化一次。现在
+  `dtEvalTestEntry` 一次精化同时给出类别 / 纯值与装配好的整包（`PreparedTestEntry`），
+  `Eff` case 的 codegen 直接复用（`compilePreparedTestEntry`），同一入口只加载、只精化一次。
+* 同一执行桶的 unit case 共用 `.vuna-build` 编译目录：公共闭包只编一次，每个 case 只有
+  入口单元 `Main.ml` 变化，`build.sh` 按内容哈希跳过其余单元。
 
 `compiler-core` 是全仓最大单片，按 `--shard i/2` 拆两片（覆盖不变：两片并为 956）。
 单片墙钟 252 s → 155/165 s；没有精确对半是因为两片在同一次 run 的并发窗口里互相争核，

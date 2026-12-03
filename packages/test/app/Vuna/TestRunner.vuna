@@ -335,7 +335,7 @@ caseOf ctx inputs clean spec =
     body = caseBody ctx inputs clean spec
   in TCase.Case spec.specId meta TCase.Ready body
 
--- | 内部：case body：入口检查 → 纯值判定 / 编译运行。
+-- | 内部：case body：入口一次精化 → 纯值判定 / 复用同一次精化产码运行。
 caseBody : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 caseBody ctx inputs clean spec =
   do
@@ -344,14 +344,10 @@ caseBody ctx inputs clean spec =
       runTypedCase env ctx inputs spec
     else
       do
-        kindR <- TEnv.runScoped (scope (evalKind ctx inputs clean (specPath spec)))
-        case kindR of
+        evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean (specPath spec)))
+        case evalR of
           ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-          OkC pair =>
-            let
-              kind = firstOf pair
-              output = secondOf pair
-            in if kind == "Eff" then runEffectCase env ctx inputs spec else pureValue kind output
+          OkC pte => if pte.pteKind == "Eff" then runPreparedCase env ctx inputs spec pte else pureValue pte.pteKind pte.pteOutput
 
 -- | 内部：纯值判定。
 pureValue : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -367,63 +363,82 @@ pureValue kind output =
     TEnv.check
       (TExpect.expectTrue "test" False "unsupported test main type: ${kind} (expected `main : String` (empty = pass), `main : Int`/`Nat` (0 = pass), `main : Bool` (True = pass), `main : Eff r a` (exit code 0 = pass))")
 
--- | 内部：入口检查（同一份 DT 精化给类别与纯值）。
-evalKind : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (String, String))
-evalKind ctx inputs clean path = dtEvalTestEntry ctx path inputs.siDepIfaces clean
+-- | 内部：入口精化（类别、纯值与 codegen 共用这一次 DT 精化）。
+evalEntry : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check PreparedTestEntry)
+evalEntry ctx inputs clean path = dtEvalTestEntry ctx path inputs.siDepIfaces clean
 
--- | 内部：效果测试：编译到私有目录，`HostRun` 构建并执行。
-runEffectCase : TEnv.Env -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runEffectCase env ctx inputs spec =
-  runCompiledCase env ctx inputs spec.specId spec.specTimeout (specPath spec) False
+-- | 内部：效果测试：复用入口精化的结果产码到共享目录，`HostRun` 构建并执行。
+runPreparedCase : TEnv.Env -> PackageContext -> SplitInputs -> UnitSpec -> PreparedTestEntry -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runPreparedCase env ctx inputs spec pte =
+  do
+    let
+      shared = sharedBuildDir env
+      caseDir = caseDirOf env spec.specId
+      outDir = caseBinOf env spec.specId
+    _ <- TEnv.hostEnsureDir shared
+    _ <- TEnv.hostEnsureDir "${shared}/bin"
+    _ <- TEnv.hostEnsureDir caseDir
+    _ <- TEnv.hostEnsureDir outDir
+    compiled <- TEnv.runScoped (scope (compilePreparedUnit inputs ctx (specPath spec) shared pte))
+    case compiled of
+      ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+      OkC _ => buildAndRun caseDir shared outDir spec.specTimeout
 
 -- | 内部：typed case：生成 wrapper 入口后编译运行。
 runTypedCase : TEnv.Env -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 runTypedCase env ctx inputs spec =
   do
     let
-      caseDir = caseDirOf env spec.specId
-      wrapper = "${caseDir}/Main.vuna"
-    _ <- TEnv.hostRemoveTree caseDir
-    _ <- TEnv.hostEnsureDir caseDir
+      -- wrapper 源文件放本 case 私有目录；共享编译目录里只会有 codegen 产出的 `Main.ml`。
+      wrapperDir = caseDirOf env spec.specId
+      wrapper = "${wrapperDir}/Main.vuna"
+    _ <- TEnv.hostEnsureDir wrapperDir
     _ <- TEnv.hostWriteFile wrapper (typedWrapperSource env spec)
-    runCompiledCase env ctx inputs spec.specId spec.specTimeout wrapper True
+    runCompiledCase env ctx inputs spec.specId spec.specTimeout wrapper
 
 -- | 内部：编译入口到私有目录的实际动作行。
 compileUnitIn : SplitInputs -> PackageContext -> String -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
 compileUnitIn inputs ctx sourcePath outDir = compileToDirGiven inputs ctx sourcePath False outDir
 
--- | 内部：编译 + 构建 + 运行；失败时清理并记录断言。
-runCompiledCase : TEnv.Env -> PackageContext -> SplitInputs -> String -> Int -> String -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runCompiledCase env ctx inputs id timeout sourcePath cleanFirst =
+-- | 内部：测试入口的编译（行固定为测试宿主提供的能力）。
+compilePreparedUnit : SplitInputs -> PackageContext -> String -> String -> PreparedTestEntry -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
+compilePreparedUnit inputs ctx entry outDir pte =
+  compilePreparedTestEntry inputs ctx entry outDir pte
+
+-- | 内部：typed case 的编译 + 构建 + 运行（wrapper 源来自本 case 私有目录）。
+runCompiledCase : TEnv.Env -> PackageContext -> SplitInputs -> String -> Int -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runCompiledCase env ctx inputs id timeout sourcePath =
   do
     let
+      shared = sharedBuildDir env
       caseDir = caseDirOf env id
-      outDir = "${caseDir}/proc"
-    _ <- if cleanFirst then pure MkUnit else TEnv.hostRemoveTree caseDir
+      outDir = caseBinOf env id
+    _ <- TEnv.hostEnsureDir shared
+    _ <- TEnv.hostEnsureDir "${shared}/bin"
     _ <- TEnv.hostEnsureDir caseDir
     _ <- TEnv.hostEnsureDir outDir
-    compiled <- TEnv.runScoped (scope (compileUnitIn inputs ctx sourcePath caseDir))
+    compiled <- TEnv.runScoped (scope (compileUnitIn inputs ctx sourcePath shared))
     case compiled of
-      ErrC e =>
-        do
-          _ <- TEnv.hostRemoveTree caseDir
-          TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-      OkC _ =>
-        do
-          _ <- TEnv.hostEnsureDir "${caseDir}/bin"
-          build <- TEnv.hostRun (procReq ["sh", "build.sh", "bin/vuna-test"] caseDir timeout outDir)
-          if build.procTimedOut then
-            buildFailed caseDir "timed out after ${strFromInt timeout}s (build)"
-          else if build.procExit /= 0 then
-            buildFailed caseDir "build failed (exit ${strFromInt build.procExit})\n${combined build}"
-          else
-            do
-              run <- TEnv.hostRun (procReq ["bin/vuna-test"] caseDir timeout outDir)
-              _ <- forward run
-              _ <- TEnv.hostRemoveTree caseDir
-              if run.procTimedOut then TEnv.check (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s") else TEnv.check (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${combined run}")
+      ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+      OkC _ => buildAndRun caseDir shared outDir timeout
 
--- | 内部：构建失败：清理后硬失败。
+-- | 内部：在共享目录里 `build.sh` 链接，然后执行；失败时清理本 case 目录并记录断言。
+buildAndRun : String -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+buildAndRun caseDir shared outDir timeout =
+  do
+    build <- TEnv.hostRun (procReq ["sh", "build.sh", "bin/vuna-test"] shared timeout outDir)
+    if build.procTimedOut then
+      buildFailed caseDir "timed out after ${strFromInt timeout}s (build)"
+    else if build.procExit /= 0 then
+      buildFailed caseDir "build failed (exit ${strFromInt build.procExit})\n${combined build}"
+    else
+      do
+        run <- TEnv.hostRun (procReq ["bin/vuna-test"] shared timeout outDir)
+        _ <- forward run
+        _ <- TEnv.hostRemoveTree caseDir
+        if run.procTimedOut then TEnv.check (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s") else TEnv.check (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${combined run}")
+
+-- | 内部：构建失败：只清本 case 的目录，共享单元保留供后续 case 复用。
 buildFailed : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 buildFailed caseDir msg =
   do
@@ -446,7 +461,23 @@ combined res =
   else
     "\n${res.procStdout}${res.procStderr}"
 
--- | 内部：私有 case 目录。
+-- | 内部：一个桶内所有 case 复用的编译目录。
+--
+-- `build.sh` 的单元表按内容哈希判增量（`.vuna-build/<unit>.stamp`），所以同一目录里
+-- 连续跑多个 case 时，公共闭包（base / 编译器 / 运行时）只编一次；每个 case 只有
+-- codegen 产出的入口单元 `Main.ml` 会变，其余单元命中 stamp 直接跳过。
+-- 目录按桶隔离（`Engine` 已给每个并行桶独立的 `envTmp`），桶内 case 顺序执行，
+-- 因此不需要额外加锁。
+-- 入口单元恒为 `Main`（`entryModuleName`），所以同一目录里一次只能有一个 case 的
+-- `Main.ml`——这是顺序执行的前提，也是不能用「每 case 独立子目录」改法的原因。
+sharedBuildDir : TEnv.Env -> String
+sharedBuildDir env = "${env.envTmp}/shared-build"
+
+-- | 内部：本 case 的可执行文件与临时输出目录（清理时只动这些，不碰共享单元）。
+caseBinOf : TEnv.Env -> String -> String
+caseBinOf env id = "${caseDirOf env id}/proc"
+
+-- | 内部：私有 case 目录（只放本 case 的可执行文件与输出）。
 caseDirOf : TEnv.Env -> String -> String
 caseDirOf env id = "${env.envTmp}/case-${safeName id}"
 
