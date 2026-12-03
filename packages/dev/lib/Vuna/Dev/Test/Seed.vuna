@@ -1,0 +1,44 @@
+-- | seed 编译器冒烟夹具的 `Test.Case` body。
+module Vuna.Dev.Test.Seed where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Vuna.Dev.Test.Action as Action
+import Vuna.Dev.Test.Build as Build
+import Vuna.Dev.Test.Env as VEnv
+
+-- | 用 seed 编译器编译、build、执行，并比较产物输出。
+export seedBody : VEnv.Env -> Int -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+seedBody env timeout caseId source expected =
+  do
+    let
+      outdir = Action.uniqueOutDir env caseId
+      ifaceDir = "${outdir}-iface"
+    expectedText <- fmap Action.trimNewlines (Action.readText expected)
+    Action.removeTree outdir
+    Action.removeTree ifaceDir
+    Action.ensureDir ifaceDir
+    comp <-
+      Action.runMerged
+        env
+        "${caseId}-compile"
+        env.envCwd
+        timeout
+        (VEnv.withEnvIfaceAt env ifaceDir [env.envSeed, "compile", source, outdir])
+    if comp.procExit == 0 then
+      do
+        built <- Build.runBuild env "${caseId}-build" outdir timeout
+        if built.procExit == 0 then
+          do
+            run <- Action.runMerged env "${caseId}-run" env.envCwd timeout ["${outdir}/prog"]
+            TEnv.check (TExpect.expectText "seed run" expectedText (Action.trimNewlines (Action.combinedOut run)))
+        else
+          TEnv.check (TExpect.expectExit "seed build exit" 0 built.procExit)
+    else
+      TEnv.check (TExpect.expectExit "seed compile exit" 0 comp.procExit)

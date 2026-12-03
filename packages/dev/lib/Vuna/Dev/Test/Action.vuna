@@ -25,6 +25,7 @@ import Test.Host
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
 import Vuna.Dev.Test.Env as VEnv
+import Vuna.Files
 import Vuna.Lint.Rules
 import Vuna.Test.InProc
 
@@ -54,6 +55,33 @@ removeTree path = TEnv.hostRemoveTree path
 -- | 路径是否存在。
 export pathExists : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
 pathExists path = TEnv.hostFileExists path
+
+-- | 原子建目录；已存在给 `False`。
+export makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+makeDirExclusive path = TEnv.runScoped (scope (makeDirExclusiveIn path))
+
+-- | 内部：原子建目录的实际动作行。
+makeDirExclusiveIn : String -> Eff (Named "default" FsOp :: EffCore.Nil) Bool
+makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
+
+-- | 等待若干微秒。
+export sleepMicros : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+sleepMicros n =
+  do
+    _ <- TEnv.runScoped (scope (sleepMicrosIn n))
+    pure MkUnit
+
+-- | 内部：sleep 的实际动作行。
+sleepMicrosIn : Int -> Eff (Named "default" ClockOp :: EffCore.Nil) Int
+sleepMicrosIn n = EffClock.clockSleepMicros n
+
+-- | 收集目录下的源码文件。
+export collectSourceFiles : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List String)
+collectSourceFiles dir = TEnv.runScoped (scope (collectSourceFilesIn dir))
+
+-- | 内部：收集源码文件的实际动作行。
+collectSourceFilesIn : String -> Eff (Named "default" FsOp :: EffCore.Nil) (List String)
+collectSourceFilesIn dir = Vuna.Files.collectSourceFiles dir
 
 -- | 全量进程内 check。
 export check : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
@@ -127,6 +155,23 @@ safeChar c =
     c
   else
     95
+
+-- | 跑一个子进程并捕获输出；输出目录按 tag 隔离。
+export runProcess : VEnv.Env -> String -> String -> Int -> Bool -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] ProcResult
+runProcess env tag cwd secs merge argv =
+  let
+    outDir = "${env.envTmp}/proc-${safeName tag}"
+  in do
+    TEnv.hostEnsureDir outDir
+    TEnv.hostRun (ProcRequest argv cwd secs merge outDir)
+
+-- | 合并 stdout / stderr 的子进程。
+export runMerged : VEnv.Env -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] ProcResult
+runMerged env tag cwd secs argv = runProcess env tag cwd secs True argv
+
+-- | stdout 与 stderr 拼接。
+export combinedOut : ProcResult -> String
+combinedOut r = r.procStdout ++ r.procStderr
 
 -- | 去掉结尾的所有换行（命令替换语义）。
 export trimNewlines : String -> String
