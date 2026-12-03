@@ -1,6 +1,6 @@
 -- | `vuna test`（suite 模式）的原生执行器：发现用例、并行调度、单 case 执行与结果汇总。
 --
--- 数据流：`test/suite.toml` → [Vuna.Test.Suite.discoverCases] → 本模块执行每个 case →
+-- 数据流：包 manifest `[test.family.*]` → [Vuna.Test.Suite.discoverCases] → 本模块执行每个 case →
 -- 结果 / 汇总 / JSON。golden / error / runtime / seed / steps 有 case 私有目录；lint /
 -- check / fix 全进程内、不建 case 目录。用例模型在 [Vuna.Test.Suite]，进程内执行在
 -- [Vuna.Test.InProc]，期望值比对在 [Vuna.Test.Expect]。
@@ -2238,7 +2238,7 @@ positiveOrOne Nothing = 1
 positiveOrOne (Just n) = if n > 0 then n else 1
 
 -- | 解析并发数：`--jobs N` 直接用；`--jobs auto`（-1）强制自动探测；未给出（0）用
--- `[suite].jobs`，仍为 0 时自动探测。
+-- `[test].jobs`，仍为 0 时自动探测。
 resolveJobs : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> SuiteOpts -> Suite -> Eff r Int
 resolveJobs env opts suite =
   if opts.suiteJobs > 0 then
@@ -2444,8 +2444,7 @@ changedPaths env rev =
 isGlobalChange : String -> Bool
 isGlobalChange path =
   (startsWith "packages/" path && not (contains "/test/" path))
-    || startsWith "examples/" path
-    || path == "vuna.toml" || startsWith "test/suite" path || path == "test/suite.toml"
+    || startsWith "examples/" path || path == "vuna.toml" || startsWith "test/suite" path
 
 -- | 内部：corpus 路径取 `corpus/<族>/` 前缀（`test/corpus/...` 与 `packages/*/test/corpus/...` 同口径）。
 corpusDirPrefix : String -> String
@@ -2903,11 +2902,11 @@ auditPathIgnored path = contains "/corpus/codegen/" path
 auditOrphans : Member nFs FsOp r => Suite -> Eff r (List String)
 auditOrphans suite =
   do
-    allFixtures <- collectVunaFiles "${suite.suiteRoot}/corpus"
+    allFixtures <- collectVunaFiles "${suite.suiteTestRoot}/corpus"
     cases <- discoverCases suite
     texts <- claimTextPairs cases
     pure
-      (filter (\path => not (auditClaimed suite.suiteRoot cases texts path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
+      (filter (\path => not (auditClaimed suite.suiteTestRoot cases texts path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
 
 -- | 内部：取前 `n` 个元素。
 takeFirst : Int -> List a -> List a
@@ -2961,16 +2960,16 @@ noSectionTexts = []
 familyOrphan : String -> List Case -> String -> Bool
 familyOrphan testRoot cases path = not (auditClaimed testRoot cases noSectionTexts path)
 
--- 精确护栏：不用 section 脚本文本做模糊认领——只看目录名会让整个 family 从 suite.toml
+-- 精确护栏：不用 section 脚本文本做模糊认领——只看目录名会让整个 family 从 manifest
 -- 消失时也报 0 orphan。
 -- | 精确护栏：family 声明目录里没被任何 case 认领的夹具（绝对路径）。
 familyOrphans : Member nFs FsOp r => Suite -> Eff r (List String)
 familyOrphans suite =
   do
     cases <- discoverCases suite
-    fixtures <- concatMapEff (familyFixtures suite.suiteRoot) suite.suiteFamilies
+    fixtures <- concatMapEff (familyFixtures suite.suiteTestRoot) suite.suiteFamilies
     pure
-      (filter (familyOrphan suite.suiteRoot cases) (map (\rel => "${suite.suiteRoot}/${rel}") fixtures))
+      (filter (familyOrphan suite.suiteTestRoot cases) (map (\rel => "${suite.suiteTestRoot}/${rel}") fixtures))
 
 -- | 内部：逗号拼接。
 commaJoin : List String -> String
@@ -2996,7 +2995,7 @@ auditSuite : Member nFs FsOp r, Member nConsole ConsoleOp r => SuiteOpts -> Suit
 auditSuite _opts suite =
   do
     unclaimed <- auditOrphans suite
-    _ <- printOrphans (map (\path => relativeTo suite.suiteRoot path) unclaimed)
+    _ <- printOrphans (map (\path => relativeTo suite.suiteTestRoot path) unclaimed)
     _ <- printLine "audit: ${strOfInt (listLength unclaimed)} orphan fixture(s)"
     pure (
         case unclaimed of
@@ -3016,8 +3015,8 @@ maxMtime acc (path :: rest) =
 watchSnapshot : Member nFs FsOp r => Suite -> Eff r Int
 watchSnapshot suite =
   do
-    corpusFiles <- collectSourceFiles "${suite.suiteRoot}/corpus"
-    suiteFiles <- collectSourceFiles suite.suiteRoot
+    corpusFiles <- collectSourceFiles "${suite.suiteTestRoot}/corpus"
+    suiteFiles <- collectSourceFiles suite.suiteTestRoot
     cliFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/cli/lib"
     toolchainFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/toolchain/lib"
     fmtFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/fmt/lib"
@@ -3030,7 +3029,7 @@ watchSnapshot suite =
     compilerFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/compiler/lib"
     baseFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/base/lib"
     extra <-
-      filterEff pathExistsFile ["${suite.suiteRoot}/suite.toml", "${suite.suiteRepoRoot}/vuna.toml"]
+      filterEff pathExistsFile ["${suite.suiteRoot}/vuna.toml", "${suite.suiteRepoRoot}/vuna.toml"]
     maxMtime
       0
       (concatAll [corpusFiles, suiteFiles, cliFiles, toolchainFiles, fmtFiles, lintFiles, lspFiles, replFiles, toolkitFiles, jsonFiles, pluginKitFiles, compilerFiles, baseFiles, extra])
@@ -3079,7 +3078,7 @@ runSuiteOnce : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock Clo
 runSuiteOnce sess opts suite =
   let
     root = suite.suiteRepoRoot
-    testRoot = suite.suiteRoot
+    testRoot = suite.suiteTestRoot
     cacheDir =
       case opts.suiteCacheDir of
         Just dir => if startsWith "/" dir then dir else "${root}/${dir}"
@@ -3122,9 +3121,9 @@ runSuiteOnce sess opts suite =
       env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed
       -- 三层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
       --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
-      --   ② case 总数下限——整族从 suite.toml 消失时，①会连目录一起看不到；
+      --   ② case 总数下限——整族从 manifest 消失时，①会连目录一起看不到；
       --   ③ area 覆盖——每个 case 至少一个 `area:` tag（词表由 VUNA_SUITE_AREAS 注入）。
-      minCase = if suite.suiteMinCases > 0 && listLength discovered < suite.suiteMinCases then [brokenCase "audit/min-cases" ["audit"] 0 "e2e" "tool" "only ${strOfInt (listLength discovered)} case(s) discovered, suite.toml requires >= ${strOfInt suite.suiteMinCases}"] else []
+      minCase = if suite.suiteMinCases > 0 && listLength discovered < suite.suiteMinCases then [brokenCase "audit/min-cases" ["audit"] 0 "e2e" "tool" "only ${strOfInt (listLength discovered)} case(s) discovered, ledger requires >= ${strOfInt suite.suiteMinCases}"] else []
       cases0 = filterCases opts (append (append (append discovered (areaAuditCase knownAreas discovered)) (auditCases orphans)) minCase)
     in do
       -- 预热依赖接口（仅真正跑 case 时）：共享 store 只需预热一次。

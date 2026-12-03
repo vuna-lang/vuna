@@ -88,7 +88,7 @@ run_pty() { # dir history-file
 pure_out=$("$VUNA" test "$HERE" 2>&1)
 pure_code=$?
 check_eq "pure: vuna test 退出码" "0" "$pure_code"
-check_contains "pure: 纯函数断言全过" "$pure_out" "1 passed, 0 failed"
+check_contains "pure: 纯函数断言全过" "$pure_out" "1 case(s), 0 failed, 0 skipped"
 check_contains "pure: 用例可见" "$pure_out" "ReplPure.vuna"
 rm -rf "$HERE/.output"
 

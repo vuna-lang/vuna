@@ -19,7 +19,7 @@ for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/0[1-7]_*/
   exit: 0
   run: "$VUNA" test "$TMPDIR/pkgs/{name}" 2>&1
   exit: 0
-  out-contains: 1 passed, 0 failed
+  out-contains: 1 case(s), 0 failed, 0 skipped
 end:
 # 入口里声明的 data（C_Color_Red）必须发进产物 Main.ml。
 for-each: $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/05_entry_data/ $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/06_entry_class/

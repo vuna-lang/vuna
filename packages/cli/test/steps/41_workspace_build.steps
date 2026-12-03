@@ -26,7 +26,7 @@ exit: 0
 out-equals: hi hi hi|n2 n1
 run: "$VUNA" test "$TMPDIR/multi" 2>&1
 exit: 0
-out-contains: 1 passed, 0 failed
+out-contains: 1 case(s), 0 failed, 0 skipped
 run: "$VUNA" fmt --check "$TMPDIR/multi" 2>&1
 exit: 0
 run: "$VUNA" doc "$TMPDIR/multi/greet" "$TMPDIR/api.html" 2>&1
@@ -52,8 +52,7 @@ exit: 0
 out-contains: hello from wmapp
 run: "$VUNA" test "$TMPDIR/vws" 2>&1
 exit: 0
-out-contains: workspace: 2 package(s)
-out-contains: 1 passed, 0 failed
+out-contains: 1 case(s), 0 failed, 0 skipped
 run: "$VUNA" fmt --check "$TMPDIR/vws" 2>&1
 exit: 0
 run: "$VUNA" lint "$TMPDIR/vws" 2>&1
@@ -69,7 +68,7 @@ exit: 0
 run: "$VUNA" test "$TMPDIR/vone" 2>&1
 exit: 0
 out-not-contains: workspace:
-out-contains: 1 passed, 0 failed
+out-contains: 1 case(s), 0 failed, 0 skipped
 # 负例：既没有 [package] 也没有 [workspace]。
 run: sh -c 'rm -rf "$TMPDIR/vbad1"; mkdir -p "$TMPDIR/vbad1"; : > "$TMPDIR/vbad1/vuna.toml"; "$VUNA" check "$TMPDIR/vbad1" 2>&1'
 exit: 1

@@ -2,6 +2,7 @@
 #      进程不挂死，失败文案带 `timed out after 8s`。
 run: VUNA_TEST_TIMEOUT=8 "$VUNA" test $VUNA_SUITE_ROOT/packages/cli/test/corpus/cli/timeout_hang 2>&1
 exit: 1
-out-contains: ok   timeout_quick.vuna
-out-contains: FAIL timeout_sleep.vuna: timed out after 8s
-out-contains: 1 passed, 1 failed
+out-contains: pass timeout-hang/unit/timeout_quick.vuna
+out-contains: fail timeout-hang/unit/timeout_sleep.vuna
+out-contains: timed out after 8s
+out-contains: 2 case(s), 1 failed, 0 skipped

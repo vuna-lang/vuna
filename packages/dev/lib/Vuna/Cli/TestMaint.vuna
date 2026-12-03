@@ -11,6 +11,7 @@ import Vuna.Cli.Err
 import Vuna.Cli.Spec
 import Vuna.Cli.Parse
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Test.Suite
 import Vuna.Test.Run
 import Vuna.Test.Features as Features
@@ -52,39 +53,56 @@ parseLedger rest =
     ErrC e => toolError (diagText e)
     OkC _ => auditLedger
 
--- | 内部：按 driver 清单跑一次 suite（inventory / audit）。
+-- | 内部：workspace 全部带 `[test.family.*]` 的包 suite。
+workspaceSuites : Member nFs FsOp r, Member nEnv EnvOp r => Eff r (Check (List Suite))
+workspaceSuites =
+  do
+    pkgsR <- workspacePackages "."
+    case pkgsR of
+      ErrC e => pure (ErrC e)
+      OkC pkgs => collectSuites pkgs []
+
+-- | 内部：逐个包读取 `[test.family.*]`。
+collectSuites : Member nFs FsOp r, Member nEnv EnvOp r => List Package -> List Suite -> Eff r (Check (List Suite))
+collectSuites [] acc = pure (OkC (reverse acc))
+collectSuites (pkg :: rest) acc =
+  do
+    loaded <- parsePackageTestFile "${packageDir pkg}/vuna.toml"
+    case loaded of
+      ErrC e => pure (ErrC e)
+      OkC suite =>
+        do
+          let acc2 = if List.length suite.suiteFamilies == 0 then acc else suite :: acc
+          collectSuites rest acc2
+
+-- | 内部：按 workspace suite 跑一次（inventory / audit）。
 runAll : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => SuiteOpts -> Eff r Int
 runAll opts =
   do
-    loaded <- parseSuiteFile "test/suite.toml"
-    case loaded of
+    suitesR <- workspaceSuites
+    case suitesR of
       ErrC e => toolError (diagText e)
-      OkC driver => runPaths opts driver.suiteSuites
+      OkC suites => runSuites opts suites
 
--- | 内部：逐 path 执行；任一失败整体非 0，其余仍跑完。
-runPaths : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => SuiteOpts -> List String -> Eff r Int
-runPaths opts [] = pure 0
-runPaths opts (path :: rest) =
+-- | 内部：逐 suite 执行；任一失败整体非 0，其余仍跑完。
+runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => SuiteOpts -> List Suite -> Eff r Int
+runSuites opts [] = pure 0
+runSuites opts (suite :: rest) =
   do
-    loaded <- parseSuiteFile path
-    case loaded of
-      ErrC e => toolError (diagText e)
-      OkC suite =>
-        do
-          rc <- runSuite { opts | suitePath = path } suite
-          more <- runPaths opts rest
-          pure (if rc /= 0 then rc else more)
+    rc <- runSuite { opts | suitePath = "${suite.suiteRoot}/vuna.toml" } suite
+    more <- runSuites opts rest
+    pure (if rc /= 0 then rc else more)
 
 -- | 内部：`test ledger` 的主体（与旧 `--audit-ledger` 输出一致）。
 auditLedger : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Eff r Int
 auditLedger =
   do
-    loaded <- parseSuiteFile "test/suite.toml"
-    case loaded of
+    suitesR <- workspaceSuites
+    case suitesR of
       ErrC e => toolError (diagText e)
-      OkC driver =>
+      OkC suites =>
         do
-          discovered <- discoverAll driver.suiteSuites
+          discovered <- discoverAll suites
           case discovered of
             ErrC e => toolError (diagText e)
             OkC cases =>
@@ -111,19 +129,14 @@ caseIdOfCase : Case -> String
 caseIdOfCase c = c.caseId
 
 -- | 内部：逐个 suite discovery；任一 suite 解析失败即整体失败。
-discoverAll : Member nFs FsOp r, Member nEnv EnvOp r => List String -> Eff r (Check (List Case))
+discoverAll : Member nFs FsOp r, Member nEnv EnvOp r => List Suite -> Eff r (Check (List Case))
 discoverAll [] = pure (OkC [])
-discoverAll (path :: rest) =
+discoverAll (suite :: rest) =
   do
-    loaded <- parseSuiteFile path
-    case loaded of
-      ErrC e => pure (ErrC e)
-      OkC suite =>
-        do
-          here <- discoverCases suite
-          more <- discoverAll rest
-          pure (
-              case more of
-                ErrC e => ErrC e
-                OkC xs => OkC (append here xs)
-            )
+    here <- discoverCases suite
+    more <- discoverAll rest
+    pure (
+        case more of
+          ErrC e => ErrC e
+          OkC xs => OkC (append here xs)
+      )

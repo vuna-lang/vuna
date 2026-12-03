@@ -4,9 +4,9 @@
 run: sh -c 'cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30 "$TMPDIR/test-m30"; find "$TMPDIR/test-m30" -name vuna.toml -exec sed -i "s|^vuna-base = .*|vuna-base = \"$VUNA_BASE\"|" {} +'
 # TestRunner：workspace 聚合（根包 3 纯 + 1 动作，成员 1 纯）。
 run: "$VUNA" test "$TMPDIR/test-m30" 2>&1
-out-contains: workspace: 5 passed, 0 failed
-out-contains: ok   IoPass.vuna
-out-contains: -- test-m30-member --
+out-contains: 5 case(s), 0 failed, 0 skipped
+out-contains: pass test-m30/unit/IoPass.vuna
+out-contains: test-m30-member/unit/PureMember.vuna
 # 失败路径：纯失败 / 效果失败（退出码非 0）/ 不支持的 main 类型 / 聚合失败。
 run: "$VUNA" test "$TMPDIR/test-m30/bad-pure" >/dev/null 2>&1
 exit: 1

@@ -417,7 +417,7 @@ TESTS=skipped
 TESTS_SUMMARY=""
 if [ "$WITH_TESTS" = 1 ]; then
   if VUNA_BASE="$REPO/packages/base" VUNA=$VUNA_BIN VUNA_SEED=$SEED_BIN OCAMLOPT=ocamlopt \
-       "$VUNA_BIN" test --suite "$REPO/test/suite.toml" --jobs 1 --no-cache >"$WORK/tests.log" 2>&1; then
+       "$VUNA_BIN" test --all --jobs 1 >"$WORK/tests.log" 2>&1; then
     TESTS=ok
   else
     TESTS=fail

@@ -9,3 +9,8 @@ members = ["packages/compiler", "packages/compiler-base", "packages/ir", "packag
 preset = "recommended"
 max-warnings = 0
 exclude = ["test/**", "packages/*/test/**", "examples/**"]
+
+# 仓库测试默认并行度与单 case 预算；包级 family 可覆盖 timeout。
+[test]
+jobs = 0
+timeout = 300

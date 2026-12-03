@@ -54,7 +54,7 @@ run: sh -c '"$VUNA_DEV" --help | grep -q "开发与维护"'
 run: sh -c '"$VUNA" help lint | grep -q -- "--fix"'
 run: sh -c '"$VUNA" lint --help | grep -q -- "--max-warnings"'
 run: sh -c '"$VUNA_DEV" map find --help | grep -q "vuna-dev map find"'
-run: sh -c '"$VUNA_DEV" --help | grep -q "跑原生 suite"'
+run: sh -c '"$VUNA_DEV" --help | grep -q "测试维护"'
 run: sh -c '"$VUNA_DEV" errors --help | grep -q "errors explain"'
 # 未知命令 / flag 给最近候选。
 run: "$VUNA" chek 2>&1
@@ -72,7 +72,7 @@ out-contains: has been removed
 out-contains: vuna-dev errors explain
 run: "$VUNA" test --suite test/suite.toml 2>&1
 exit: 2
-out-contains: vuna-dev suite
+out-contains: vuna test --all
 run: "$VUNA_DEV" map --find Vuna.Cli 2>&1
 exit: 2
 out-contains: vuna-dev map find

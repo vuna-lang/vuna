@@ -67,11 +67,11 @@ needs() {
   return 1
 }
 
-# 仓库根：向上找 test/suite.toml（与 nix/build/run-tests.nix 同口径）。
+# 仓库根：向上找 test/features.toml（与 nix/build/run-tests.nix 同口径）。
 repo=$PWD
-while [ ! -f "$repo/test/suite.toml" ]; do
+while [ ! -f "$repo/test/features.toml" ]; do
   if [ "$repo" = / ]; then
-    printf 'backend-check: cannot find test/suite.toml (run from the vuna repo)\n' >&2
+    printf 'backend-check: cannot find test/features.toml (run from the vuna repo)\n' >&2
     exit 2
   fi
   repo=$(dirname "$repo")

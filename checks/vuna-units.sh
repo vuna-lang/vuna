@@ -17,13 +17,4 @@ export VUNA_PKG_STATE
 JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 [ "$JOBS" -gt 0 ] 2>/dev/null || JOBS=1
 
-rc=0
-for pkg in packages/*; do
-  [ -d "$pkg/test" ] || continue
-  set -- "$pkg"/test/*.vuna
-  [ -e "$1" ] || continue
-  echo "vuna-units: $pkg" >&2
-  "$VUNA" test "$pkg" --jobs "$JOBS" || rc=1
-done
-
-exit "$rc"
+exec "$VUNA" test --all --units-only --jobs "$JOBS"
