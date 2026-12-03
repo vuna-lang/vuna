@@ -16,7 +16,6 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 
 -- | native 后端的可预期失败：目标能力限制/不支持的输入。驱动把它变成 CLI 普通错误。

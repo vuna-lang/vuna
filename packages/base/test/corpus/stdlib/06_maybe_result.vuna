@@ -2,7 +2,6 @@
 import Base.Data.Maybe as Maybe
 import Base.Data.Result as Result
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 
 showBool : Bool -> String
 showBool b = if b then "True" else "False"
@@ -60,7 +59,7 @@ main =
     ++ " and="
     ++ showResultInt ((>>=) (Ok 3) (\x => Ok (x + 1)))
     ++ " step="
-    ++ showResultInt (step (Ok (Pair 2 3)) (\a, b => Ok (a * b)))
+    ++ showResultInt (step (Ok (2, 3)) (\a, b => Ok (a * b)))
     ++ " mr="
     ++ showResultInt (fmap (\x => x * 2) (Ok 3))
     ++ " me="

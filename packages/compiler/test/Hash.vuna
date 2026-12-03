@@ -17,21 +17,25 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "empty" (hexIs "" "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
-    Pair "abc" (hexIs "abc" "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
-    Pair
-      "two-block-56"
-      (hexIs "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
-    Pair
-      "two-block-64"
-      (hexIs "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno" "2ff100b36c386c65a1afc462ad53e25479bec9498ed00aa5a04de584bc25301b"),
-    Pair
-      "utf8"
-      (hexIs "中文é" "fa3341c80ce9fe2732790a3e3fdedf36e29e114ef5036273bf7a4657cc3514b9"),
-    Pair "bytes-agree" bytesAgree
+    ("empty", hexIs "" "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+    ("abc", hexIs "abc" "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+    ("two-block-56",
+      (
+        hexIs
+          "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+          "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+      )),
+    ("two-block-64",
+      (
+        hexIs
+          "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno"
+          "2ff100b36c386c65a1afc462ad53e25479bec9498ed00aa5a04de584bc25301b"
+      )),
+    ("utf8", (hexIs "中文é" "fa3341c80ce9fe2732790a3e3fdedf36e29e114ef5036273bf7a4657cc3514b9")),
+    ("bytes-agree", bytesAgree)
   ]
 
 -- | 单串摘要的小写十六进制是否等于期望值。

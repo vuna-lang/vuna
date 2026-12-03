@@ -10,7 +10,6 @@ module Vuna.Ir.Analysis where
 -- **逐项一致**才能做到产物逐字节相同。
 import Vuna.Compiler.Base.Common
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Ir.Model

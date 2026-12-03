@@ -19,7 +19,6 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Container.HashMap as HashMap
 import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Kinds as Kinds
@@ -589,10 +588,7 @@ inlineReps next [] _ _ = ([], [], next)
 inlineReps next _ [] _ = ([], [], next)
 inlineReps next (b :: brest) (a :: arest) inner =
   let
-    rest = inlineReps next brest arest inner
-    subs = firstOf rest
-    lets = firstOf (secondOf rest)
-    next2 = secondOf (secondOf rest)
+    (subs, lets, next2) = inlineReps next brest arest inner
   in if trivialArg a || countBinderUses b.irBinderId inner <= 1 then
     ((b.irBinderId, a) :: subs, lets, next2)
   else
@@ -1613,12 +1609,12 @@ tryMergeTail c (IrTail t) (IrTail e) k =
         (IrGlobal g2, a2) =>
           if g1 == g2 && length a1 == length a2 then
             case mergeArgs c a1 a2 Nothing k of
-              Just p =>
+              Just (args, bind, k2) =>
                 let
-                  call = Synthetic.applyAllIr (IrGlobal g1) (firstOf p)
-                in case firstOf (secondOf p) of
-                  Nothing => Just (IrTail call, secondOf (secondOf p))
-                  Just b => Just (IrLet [firstOf b] (secondOf b) (IrTail call), secondOf (secondOf p))
+                  call = Synthetic.applyAllIr (IrGlobal g1) args
+                in case bind of
+                  Nothing => Just (IrTail call, k2)
+                  Just (b, body) => Just (IrLet [b] body (IrTail call), k2)
               Nothing => Nothing
           else
             Nothing
@@ -1639,7 +1635,7 @@ mergeArgsGo c (a :: moreA) (b :: moreB) bind acc k =
       Just _ => Nothing
       Nothing =>
         case factorArg c a b k of
-          Just p => mergeArgsGo c moreA moreB (Just (firstOf p)) (firstOf (secondOf p) :: acc) (secondOf (secondOf p))
+          Just (bnd, arg, k2) => mergeArgsGo c moreA moreB (Just bnd) (arg :: acc) k2
           Nothing => Nothing
 mergeArgsGo _ _ _ _ _ _ = Nothing
 

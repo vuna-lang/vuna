@@ -20,39 +20,39 @@ main =
         pure ""
 
 -- | 一条检查是否通过。
-isPassing : Pair String Bool -> Bool
-isPassing p = p.second
+isPassing : (String, Bool) -> Bool
+isPassing p = secondOf p
 
 -- | 检查名。
-nameOf : Pair String Bool -> String
-nameOf p = p.first
+nameOf : (String, Bool) -> String
+nameOf p = firstOf p
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "request-roundtrip" requestRoundtrip,
-    Pair "chunked-body" chunkedBody,
-    Pair "pipelined" pipelined,
-    Pair "incomplete-head" incompleteHead,
-    Pair "smuggle-cl-te" smuggleClTe,
-    Pair "dup-content-length" dupContentLength,
-    Pair "obs-fold" obsFold,
-    Pair "dup-transfer-encoding" dupTransferEncoding,
-    Pair "response-roundtrip" responseRoundtrip,
-    Pair "no-content-length-on-204" noLengthOn204,
-    Pair "header-case-insensitive" headerCaseInsensitive,
-    Pair "header-injection-value" headerInjectionValue,
-    Pair "header-injection-name" headerInjectionName,
-    Pair "index-of" indexOfCheck,
-    Pair "hex-value" hexValueCheck,
-    Pair "decimal" decimalCheck
+    ("request-roundtrip", requestRoundtrip),
+    ("chunked-body", chunkedBody),
+    ("pipelined", pipelined),
+    ("incomplete-head", incompleteHead),
+    ("smuggle-cl-te", smuggleClTe),
+    ("dup-content-length", dupContentLength),
+    ("obs-fold", obsFold),
+    ("dup-transfer-encoding", dupTransferEncoding),
+    ("response-roundtrip", responseRoundtrip),
+    ("no-content-length-on-204", noLengthOn204),
+    ("header-case-insensitive", headerCaseInsensitive),
+    ("header-injection-value", headerInjectionValue),
+    ("header-injection-name", headerInjectionName),
+    ("index-of", indexOfCheck),
+    ("hex-value", hexValueCheck),
+    ("decimal", decimalCheck)
   ]
 
 -- | 渲染再解析：字段一致、无剩余字节。
 requestRoundtrip : Bool
 requestRoundtrip =
   let
-    r = Req.Request "POST" "/a/b?x=1" "HTTP/1.1" [Pair "Host" "ex.com"] "hello"
+    r = Req.Request "POST" "/a/b?x=1" "HTTP/1.1" [("Host", "ex.com")] "hello"
   in case P.parseRequest (R.renderRequest r) of
     P.Complete p rest =>
       rest == "" && p.method == "POST" && p.target == r.target && p.body == "hello"
@@ -118,7 +118,7 @@ dupTransferEncoding =
 responseRoundtrip : Bool
 responseRoundtrip =
   let
-    r = Res.Response 404 "Not Found" [Pair "Content-Type" "text/plain"] "missing"
+    r = Res.Response 404 "Not Found" [("Content-Type", "text/plain")] "missing"
   in case P.parseResponse (R.renderResponse r) of
     P.Complete p rest =>
       rest == "" && p.status == 404 && p.reason == "Not Found" && p.body == "missing"
@@ -132,21 +132,21 @@ noLengthOn204 = not (contains "Content-Length" (R.renderResponse (Res.response 2
 headerCaseInsensitive : Bool
 headerCaseInsensitive =
   let
-    r = Req.Request "GET" "/" "HTTP/1.1" [Pair "Host" "Example.com"] ""
+    r = Req.Request "GET" "/" "HTTP/1.1" [("Host", "Example.com")] ""
   in Req.header "host" r == Just "Example.com" && Hdr.countHeader "HOST" r.headers == 1
 
 -- | 值里的 CRLF 不能变成额外头部。
 headerInjectionValue : Bool
 headerInjectionValue =
   let
-    r = Res.Response 200 "OK" [Pair "X-A" "v\r\nInjected: 1"] ""
+    r = Res.Response 200 "OK" [("X-A", "v\r\nInjected: 1")] ""
   in not (contains "Injected:" (R.renderResponse r))
 
 -- | 名字不是 token 的头部不渲染。
 headerInjectionName : Bool
 headerInjectionName =
   let
-    r = Res.Response 200 "OK" [Pair "Bad Name" "v"] ""
+    r = Res.Response 200 "OK" [("Bad Name", "v")] ""
   in not (contains "Bad Name" (R.renderResponse r))
 
 -- | 子串定位。

@@ -19,13 +19,13 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "third-times-three-eq-one" thirdTimesThreeEqOne,
-    Pair "tenth-plus-fifth-ne-third" tenthPlusFifthNeThird,
-    Pair "third-times-three-is-one" thirdTimesThreeIsOne,
-    Pair "sign-preserved" signPreserved
+    ("third-times-three-eq-one", thirdTimesThreeEqOne),
+    ("tenth-plus-fifth-ne-third", tenthPlusFifthNeThird),
+    ("third-times-three-is-one", thirdTimesThreeIsOne),
+    ("sign-preserved", signPreserved)
   ]
 
 defs : HashMap String Term

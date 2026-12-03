@@ -593,9 +593,9 @@ checkDiagnostics cache label ctx text modName imports =
       Just s =>
         do
           inc <- checkIncremental s label text modName imports
-          case firstOf inc of
-            Just s2 => pure (Just s2, secondOf inc)
-            Nothing => checkFullWith (Just s) ctx label text modName
+          case inc of
+            (Just s2, warns, errs) => pure (Just s2, warns, errs)
+            (Nothing, _, _) => checkFullWith (Just s) ctx label text modName
 
 -- | 一次诊断请求：URI + buffer 文本 → （新缓存,（路径标签, 诊断列表））。
 -- 发布链路与代码动作链路共用这一份结果（`UN_UnusedImport` 也在其中）。
@@ -623,20 +623,20 @@ diagnosticsForCached cache uri text =
                         Nothing => Nothing
                 in do
                   checked <- checkDiagnostics cache label ctx text modName imports
-                  let
-                    cache2 = firstOf checked
-                  in do
-                    lintBase <-
-                      case cache2 of
-                        Just c => pure c
-                        Nothing => sessionForFull Nothing ctx label
-                    linted <- lintWithEnv lintBase label text parsed
-                    let
-                      cache3 =
-                        case cache2 of
-                          Just _ => Just (firstOf linted)
-                          Nothing => Nothing
-                    in pure (cache3, label, append (firstOf (secondOf checked)) (append (secondOf linted) (filter (diagOwns label) (dedupeWarnings (secondOf (secondOf checked))))))
+                  case checked of
+                    (cache2, warns, errs) =>
+                      do
+                        lintBase <-
+                          case cache2 of
+                            Just c => pure c
+                            Nothing => sessionForFull Nothing ctx label
+                        linted <- lintWithEnv lintBase label text parsed
+                        let
+                          cache3 =
+                            case cache2 of
+                              Just _ => Just (firstOf linted)
+                              Nothing => Nothing
+                        in pure (cache3, label, append warns (append (secondOf linted) (filter (diagOwns label) (dedupeWarnings errs))))
 
 -- | 洞目标（hover / case split）：URI + buffer 文本 → （新缓存,（是否依赖完整, 目标列表））。
 -- 三级来源：1) 增量装配（依赖包接口 + 本包干净模块预置，import 闭包不再逐个从磁盘 parse +
@@ -733,9 +733,9 @@ goalsLocalOrFull allowFull cache ctx label text =
         _ <- pure (obsMark "vuna.lsp.goals.full")
         gsR <- dtGoalsSourceTolerant ctx label text
         pure (
-            (cache, case gsR of
-                ErrC _e => (True, localGoals)
-                OkC gs => (True, gs))
+            case gsR of
+              ErrC _e => (cache, True, localGoals)
+              OkC gs => (cache, True, gs)
           )
     else
       pure (cache, False, localGoals)
@@ -777,9 +777,8 @@ export publishDiagnosticsCached : Member nFs FsOp r, Member nClock ClockOp r, Me
 publishDiagnosticsCached cache uri version text =
   do
     result <- diagnosticsForCached cache uri text
-    let
-      labeled = secondOf result
-    in pure (firstOf result, publishDiagnostics uri version text (secondOf labeled))
+    case result of
+      (cache2, _label, diags) => pure (cache2, publishDiagnostics uri version text diags)
 
 -- | didClose：直接发空诊断（不跑检查链）。
 export publishDiagnosticsEmpty : String -> Int -> Json

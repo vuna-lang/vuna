@@ -272,7 +272,7 @@ argBasesGoF fuel sizes locals e =
     case e of
       EVar n _sp =>
         case sizeOfVarStrict n sizes of
-          Just (base, pr) => [base]
+          Just (base, _, _) => [base]
           Nothing => if memName n locals then basesUpTo (maxBaseOf sizes) else []
       ELam ns body _sp => argBasesGoF (fuel - 1) sizes (append (map firstOf ns) locals) body
       EApp fn args _sp => append (argBasesGoF (fuel - 1) sizes locals fn) (argBasesArgsF (fuel - 1) sizes locals args)

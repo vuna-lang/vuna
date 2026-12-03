@@ -3,7 +3,6 @@
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 
 showMaybeInt : Maybe.Maybe Int -> String
 showMaybeInt Nothing = "Nothing"
@@ -35,7 +34,7 @@ main =
     t17 = build keys (HashMap.fromList [])
     t8 = removeAll [8, 9, 10, 11, 12, 13, 14, 15, 16] t17
     dup = HashMap.insert 3 99 t4
-    pri = HashMap.fromList [Pair 1 10, Pair 1 20]
+    pri = HashMap.fromList [(1, 10), (1, 20)]
   in "s4="
     ++ strFromInt (HashMap.size t4)
     ++ " s16="

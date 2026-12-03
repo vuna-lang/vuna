@@ -8,7 +8,6 @@ module Vuna.Lint.Config where
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Base.Effect.Types as EffTypes
 import Base.Effect.Fs as EffFs

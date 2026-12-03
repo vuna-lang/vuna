@@ -11,7 +11,6 @@ module Vuna.Target.Native.Pal where
 -- `Runtime` 的调用点摊平成 `checks/data/native-surface.baseline`，所以表与用法
 -- 任何一处漂移都会在 diff 里显形。
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 
 -- ---------------------------------------------------------------
 -- syscall 号（x86-64，`arch/x86/entry/syscalls/syscall_64.tbl`）

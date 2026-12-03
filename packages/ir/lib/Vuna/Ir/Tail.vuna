@@ -13,7 +13,6 @@ module Vuna.Ir.Tail where
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.Result as Result
 import Vuna.Ir.Model
 

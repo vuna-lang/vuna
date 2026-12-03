@@ -4,7 +4,7 @@ import Base.Effect.Cursor as Cursor
 import Base.Effect.Console as EffConsole
 import Base.Class.Monad
 import Base.Data.List as List
-import Base.Data.Pair
+import Base.Data.Tuple
 
 sumL : List Int -> Int
 sumL xs = List.foldl (\acc, x => acc + x) 0 xs

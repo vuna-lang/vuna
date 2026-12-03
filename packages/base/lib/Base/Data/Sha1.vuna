@@ -6,7 +6,9 @@ module Base.Data.Sha1 where
 import Base.Data.Bits
 import Base.Data.Int
 import Base.Data.List
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Internal.Operator
 import Base.Class.Num
 import Base.Class.Ord

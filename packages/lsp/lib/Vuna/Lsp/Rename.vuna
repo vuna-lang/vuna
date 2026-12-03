@@ -286,7 +286,7 @@ loadIndexTarget uri bufText bufSf idx sym tokInfo =
     Nothing => pure Nothing
     Just mi =>
       if symModule sym == currentModuleNameOf bufSf then
-        pure (Just (RenameTarget (symName sym) (symKind sym) (symModule sym) uri bufText bufSf, tokInfo))
+        pure (Just (RenameTarget (symName sym) (symKind sym) (symModule sym) uri bufText bufSf, firstOf tokInfo, secondOf tokInfo))
       else if modPath mi == "" then
         pure Nothing
       else
@@ -297,7 +297,7 @@ loadIndexTarget uri bufText bufSf idx sym tokInfo =
               source <- fsReadFile (modPath mi)
               case parseSource (modPath mi) source of
                 ErrC _e => pure Nothing
-                OkC sf2 => pure (Just (RenameTarget (symName sym) (symKind sym) (symModule sym) (pathToUri (modPath mi)) source sf2, tokInfo))
+                OkC sf2 => pure (Just (RenameTarget (symName sym) (symKind sym) (symModule sym) (pathToUri (modPath mi)) source sf2, firstOf tokInfo, secondOf tokInfo))
           else
             pure Nothing
 
@@ -322,10 +322,10 @@ resolveTarget uri line col text midx scope =
               curModule = currentModuleNameOf sf
               tokInfo = (nameStart, name)
             in case localBindingAtSf sf text line col of
-              Just _binder => pure (Just (RenameTarget name "local" curModule uri text sf, tokInfo))
+              Just _binder => pure (Just (RenameTarget name "local" curModule uri text sf, firstOf tokInfo, secondOf tokInfo))
               Nothing =>
                 case bufferTargetKind name sf.sourceFileDecls of
-                  Just kind => pure (Just (RenameTarget name kind curModule uri text sf, tokInfo))
+                  Just kind => pure (Just (RenameTarget name kind curModule uri text sf, firstOf tokInfo, secondOf tokInfo))
                   Nothing =>
                     case midx of
                       Nothing => pure Nothing
@@ -858,11 +858,7 @@ prepareRenameAt uri line col text midx scope =
     targetM <- resolveTarget uri line col text midx scope
     case targetM of
       Nothing => pure JNull
-      Just (target, tokInfo) =>
-        let
-          name = secondOf tokInfo
-          nameStart = firstOf tokInfo
-        in pure (JObj [("range", lspRange line nameStart line (nameStart + strLength name)), ("placeholder", JStr name)])
+      Just (target, nameStart, name) => pure (JObj [("range", lspRange line nameStart line (nameStart + strLength name)), ("placeholder", JStr name)])
 
 -- | rename：局部绑定只改当前文档；顶层符号改当前文档 + 目标模块 + 跨文件候选模块。
 -- 非法新名、新名与旧名相同、找不到目标、或没有任何编辑时回 `null`（不报错）；编辑数超过
@@ -876,7 +872,7 @@ renameAt uri line col text newName midx scope =
       targetM <- resolveTarget uri line col text midx scope
       case targetM of
         Nothing => pure JNull
-        Just (target, tokInfo) =>
+        Just (target, _, _) =>
           if newName == target.rtName then
             pure JNull
           else

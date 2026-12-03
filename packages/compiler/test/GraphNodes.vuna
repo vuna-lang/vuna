@@ -21,18 +21,18 @@ main =
 bad : List String
 bad = map firstOf (filter (\p => not (secondOf p)) results)
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "iface-key" ifaceKeyOk,
-    Pair "iface-deps" ifaceDepsOk,
-    Pair "graph-layers" graphLayersOk,
-    Pair "graph-stats" graphStatsOk,
-    Pair "source-nodes" sourceNodesOk,
-    Pair "pass-nodes" passNodesOk,
-    Pair "plan-summary" planSummaryOk,
-    Pair "plan-actions" planActionsOk,
-    Pair "graph-cycle" graphCycleOk
+    ("iface-key", ifaceKeyOk),
+    ("iface-deps", ifaceDepsOk),
+    ("graph-layers", graphLayersOk),
+    ("graph-stats", graphStatsOk),
+    ("source-nodes", sourceNodesOk),
+    ("pass-nodes", passNodesOk),
+    ("plan-summary", planSummaryOk),
+    ("plan-actions", planActionsOk),
+    ("graph-cycle", graphCycleOk)
   ]
 
 mod : String -> String -> List String -> ClosureMod

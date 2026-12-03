@@ -395,12 +395,10 @@ shiftTermFuel fuel off t =
 -- λ 类型槽（binder 类型 + 结果类型）的 meta 移位。
 shiftLamTyFuel : Int -> Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Check (Maybe (LamMark, Maybe Term, Maybe Term))
 shiftLamTyFuel fuel off Nothing = OkC Nothing
-shiftLamTyFuel fuel off (Just p) =
-  let
-    tys = secondOf p
-  in Vuna.Compiler.Base.Common.bind
-    (shiftTermMaybeFuel fuel off (firstOf tys))
-    (\b => Vuna.Compiler.Base.Common.bind (shiftTermMaybeFuel fuel off (secondOf tys)) (\r => OkC (Just (firstOf p, b, r))))
+shiftLamTyFuel fuel off (Just (m, a, b0)) =
+  Vuna.Compiler.Base.Common.bind
+    (shiftTermMaybeFuel fuel off a)
+    (\b => Vuna.Compiler.Base.Common.bind (shiftTermMaybeFuel fuel off b0) (\r => OkC (Just (m, b, r))))
 
 -- λ binder 类型槽的 meta 移位（`Nothing` 不动）。
 shiftTermMaybeFuel : Int -> Int -> Maybe Term -> Check (Maybe Term)

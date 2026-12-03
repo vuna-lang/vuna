@@ -114,16 +114,8 @@ headerOk : String -> String -> String -> String -> Bool
 headerOk tag codec header payload =
   case headerFields header of
     Nothing => False
-    Just fields =>
-      let
-        magic = firstOf fields
-        rest1 = secondOf fields
-        gotTag = firstOf rest1
-        rest2 = secondOf rest1
-        gotCodec = firstOf rest2
-        rest3 = secondOf rest2
-        gotLen = firstOf rest3
-      in magic
+    Just (magic, gotTag, gotCodec, gotLen, _digest) =>
+      magic
         == storeMagic
         && gotTag == tag && gotCodec == codec && gotLen == strFromInt (strLength payload)
 
@@ -132,7 +124,7 @@ headerDigestOf : String -> Maybe String
 headerDigestOf header =
   case headerFields header of
     Nothing => Nothing
-    Just fields => Just (secondOf (secondOf (secondOf (secondOf fields))))
+    Just (_, _, _, _, digest) => Just digest
 
 -- | 一帧的**头**（不含载荷）。`hLen` 是载荷字节数，`hDigest` 是载荷内容地址。
 --
@@ -152,17 +144,8 @@ storeHeaderOfRaw raw =
     Just p =>
       case headerFields (firstOf p) of
         Nothing => Nothing
-        Just fields =>
-          let
-            magic = firstOf fields
-            rest1 = secondOf fields
-            tag = firstOf rest1
-            rest2 = secondOf rest1
-            codec = firstOf rest2
-            rest3 = secondOf rest2
-            lenText = firstOf rest3
-            digest = secondOf rest3
-          in if magic == storeMagic then
+        Just (magic, tag, codec, lenText, digest) =>
+          if magic == storeMagic then
             case String.parseInt lenText of
               Just n => Just (Header tag codec n digest)
               Nothing => Nothing

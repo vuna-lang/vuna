@@ -22,8 +22,8 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
-results = [Pair "denied" denied, Pair "allowed" allowed, Pair "outside-layers" outsideLayers]
+results : List (String, Bool)
+results = [("denied", denied), ("allowed", allowed), ("outside-layers", outsideLayers)]
 
 -- L.A 不允许 import L.B，目标不在模块表里（模拟 preloaded 装配的缺失边）。
 denied : Bool

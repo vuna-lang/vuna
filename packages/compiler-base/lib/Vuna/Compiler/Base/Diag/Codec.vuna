@@ -13,7 +13,6 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Bytes
 import Base.Data.List as List
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 
 -- ---------------------------------------------------------------
 -- 枚举 tag

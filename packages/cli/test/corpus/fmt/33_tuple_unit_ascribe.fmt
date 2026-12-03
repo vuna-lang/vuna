@@ -3,13 +3,13 @@ module Vuna.TupleSample where
 pair : (Int, String)
 pair = (1, "a")
 
-triple : (Int, Int, Int)
+triple : (Int, (Int, Int))
 triple = (1, 2, 3)
 
 unitValue : ()
 unitValue = ()
 
-firstOf3 : (Int, Int, Int) -> Int
+firstOf3 : (Int, (Int, Int)) -> Int
 firstOf3 (a, _) = a
 
 ascribed : Int

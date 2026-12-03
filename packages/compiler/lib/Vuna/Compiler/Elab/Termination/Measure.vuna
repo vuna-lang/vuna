@@ -167,8 +167,10 @@ groupDefs decls =
 -- O(1) 分组：HashMap 累积 clauses（逆序，最后 reverse），order 记录首次出现顺序。
 export groupDefsGo : HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Pat, Expr) -> (HashMap String (List (List Pat, Expr)), List String)
 groupDefsGo tbl order [] = (tbl, order)
-groupDefsGo tbl order ((name, clause) :: rest) =
-  case HashMap.lookup name tbl of
+groupDefsGo tbl order ((name, pats, expr) :: rest) =
+  let
+    clause = (pats, expr)
+  in case HashMap.lookup name tbl of
     Just cls => groupDefsGo (HashMap.insert name (clause :: cls) tbl) order rest
     Nothing => groupDefsGo (HashMap.insert name [clause] tbl) (name :: order) rest
 
@@ -687,8 +689,9 @@ extendSizesStrict projs sizes scrut pat =
         (base, depth, path) =>
           case pat of
             -- `let ys = xs` / `do ys <- xs`：别名继承被绑定变量的尺寸。
-            PVar n _nsp => (n, sz) :: sizes
-            PAs n inner _asp => extendSizesStrict projs ((n, sz) :: sizes) scrut inner
+            PVar n _nsp => (n, base, depth, path) :: sizes
+            PAs n inner _asp =>
+              extendSizesStrict projs ((n, base, depth, path) :: sizes) scrut inner
             PCon _c ps _sp2 => append sizes (patsSizeStrict ps base path 0 [])
             PRecord _rn fields _sp2 => append sizes (fieldsSizeStrict fields base path 0 [])
             -- 字面量 / 通配模式不引入新的尺寸绑定。
@@ -718,7 +721,8 @@ extendLocalClauses projs sizes (c :: rest) =
 
 export sizeOfVarStrict : String -> List (String, Int, Int, List Int) -> Maybe (Int, Int, List Int)
 sizeOfVarStrict name [] = Nothing
-sizeOfVarStrict name ((n, sz) :: rest) = if n == name then Just sz else sizeOfVarStrict name rest
+sizeOfVarStrict name ((n, base, depth, path) :: rest) =
+  if n == name then Just (base, depth, path) else sizeOfVarStrict name rest
 
 -- `map (\v => body) lst`：lambda 绑定 v 视为 lst 的元素（更深的子项），
 -- 让 map 回调里的递归/投影参与下降判定。
@@ -930,7 +934,7 @@ argPositive args i sizes caller facts region =
             case sizeOfVarStrict (n) sizes of
               Just sz =>
                 case sz of
-                  (base, depth, path) => depth == 0 && posHasTbl caller base facts
+                  (base, depth, _) => depth == 0 && posHasTbl caller base facts
               Nothing => False
         EStr _ _ => False
         ELam _ _ _ => False
@@ -1208,7 +1212,7 @@ arithMinusBase p (EVar x xsp) k sizes caller facts region =
   case sizeOfVarStrict (x) sizes of
     Just sz =>
       case sz of
-        (baseIdx, depth, path) =>
+        (baseIdx, depth, _) =>
           if baseIdx == p then
             if depth == 0 then
               if posVarIn (x) p caller facts region then Just 4 else Nothing
@@ -1229,7 +1233,7 @@ projRel p args sizes =
           case sizeOfVarStrict (x) sizes of
             Just sz =>
               case sz of
-                (base, depth, path) => if base == p then Just 1 else Nothing
+                (base, _, _) => if base == p then Just 1 else Nothing
             Nothing => Nothing
         _ => Nothing
     Nothing => Nothing
@@ -1246,7 +1250,7 @@ relOfArg p (EVar n sp) sizes ctors projs caller facts region =
   case sizeOfVarStrict (n) sizes of
     Just sz =>
       case sz of
-        (base, depth, path) => if base == p then if depth > 0 then Just 1 else Just 0 else Nothing
+        (base, depth, _) => if base == p then if depth > 0 then Just 1 else Just 0 else Nothing
     Nothing => Nothing
 relOfArg p (EField base f sp) sizes ctors projs caller facts region =
   case sizeOfExpr projs sizes (EField base f sp) of
@@ -1284,7 +1288,7 @@ argRelHint p args sizes ctors =
             case sizeOfVarStrict (n) sizes of
               Just sz =>
                 case sz of
-                  (base, depth, path) => if base == p then Just relNoRelation else Just relOtherPosition
+                  (base, _, _) => if base == p then Just relNoRelation else Just relOtherPosition
               Nothing => Just relUnknownSize
         EApp (EVar op osp) xs sp =>
           if isSubOpName (op) then
@@ -1313,7 +1317,7 @@ hintArith p [EVar x xsp, EInt k ksp] sizes mode =
     case sizeOfVarStrict (x) sizes of
       Just sz =>
         case sz of
-          (base, depth, path) => if base == p then if depth == 0 then Just mode else Just relNoRelation else Just relOtherPosition
+          (base, depth, _) => if base == p then if depth == 0 then Just mode else Just relNoRelation else Just relOtherPosition
       Nothing => Just relUnknownSize
 hintArith p _ sizes mode = Just relNoRelation
 

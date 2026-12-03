@@ -4,7 +4,6 @@ module Vuna.Dev.Test.Lint where
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
-import Base.Data.Pair
 import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core

@@ -30,7 +30,6 @@
 module Vuna.Obs.Serve where
 
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Http.Connection as HttpConn
 import Http.Render as HttpRender
@@ -325,11 +324,11 @@ frameAction d rest st (Ws.FrameText text) =
     OkC msg =>
       do
         result <- handleCdp msg st
-        _ <- writeWsFrames d (secondOf (secondOf result))
-        if firstOf result then
-          pure (WsDone SessionRequested (firstOf (secondOf result)))
-        else
-          pure (WsAgain rest (firstOf (secondOf result)))
+        case result of
+          (done, state, frames) =>
+            do
+              _ <- writeWsFrames d frames
+              if done then pure (WsDone SessionRequested state) else pure (WsAgain rest state)
 
 -- | 内部：把一组 JSON-RPC 响应渲染成一串文本帧写出去。
 writeWsFrames : {r : Row} -> HttpConn.Duplex r -> List Json -> Eff r Int

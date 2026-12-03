@@ -46,7 +46,7 @@ safeAttrs attrs = filter isSafeAttr attrs
 
 -- | 单个属性名是否可渲染。
 isSafeAttr : (String, String) -> Bool
-isSafeAttr a = strLength a.first > 0 && allNameBytes (strUnpack a.first)
+isSafeAttr a = strLength (firstOf a) > 0 && allNameBytes (strUnpack (firstOf a))
 
 -- | 全部字节都满足元素 / 属性名规则。
 allNameBytes : List Int -> Bool
@@ -59,7 +59,7 @@ isNameByte c = c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 48 && c <= 57 |
 
 -- | 一个属性：`name="值"`（值转义）。
 renderAttr : (String, String) -> String
-renderAttr a = a.first ++ "=\"" ++ escapeHtml a.second ++ "\""
+renderAttr a = firstOf a ++ "=\"" ++ escapeHtml (secondOf a) ++ "\""
 
 -- | 闭合标签；void 元素没有。
 closeTag : String -> String

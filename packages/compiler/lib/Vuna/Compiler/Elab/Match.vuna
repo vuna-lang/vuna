@@ -346,11 +346,8 @@ ctorColumn table clauses pos restParams fbSp fuel =
 -- 构造子名 → 所属族的构造子表；列表字面量哨兵按短名找族，其余找不到族时按未知处理。
 familyOfCtor : List (String, Bool, List (String, Int)) -> String -> Maybe (Bool, List (String, Int))
 familyOfCtor [] ctor = Nothing
-familyOfCtor (p :: rest) ctor =
-  if memName ctor (map firstOf (secondOf (secondOf p))) then
-    Just (secondOf p)
-  else
-    familyOfCtor rest ctor
+familyOfCtor ((famName, judged, entries) :: rest) ctor =
+  if memName ctor (map firstOf entries) then Just (judged, entries) else familyOfCtor rest ctor
 
 familyOfHead : List (String, Bool, List (String, Int)) -> String -> Maybe (List (String, Int))
 familyOfHead table h =

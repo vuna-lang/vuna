@@ -19,7 +19,6 @@ import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Base.Diag.Codec
 import Vuna.Compiler.Base.Diagnostics.Warning
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock

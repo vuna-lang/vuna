@@ -19,12 +19,12 @@ main =
 bad : List String
 bad = map firstOf (filter (\p => not (secondOf p)) results)
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "order-independent" orderIndependentOk,
-    Pair "slot-values" slotValuesOk,
-    Pair "duplicate-rejected" duplicateRejectedOk
+    ("order-independent", orderIndependentOk),
+    ("slot-values", slotValuesOk),
+    ("duplicate-rejected", duplicateRejectedOk)
   ]
 
 orderIndependentOk : Bool

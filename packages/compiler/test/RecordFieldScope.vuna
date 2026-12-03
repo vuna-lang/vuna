@@ -18,13 +18,13 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "family-param-accepted" familyParamAccepted,
-    Pair "prior-field-rejected-0" (not (recordFieldIndependent 2 (TVar "x" 0 spanEmpty))),
-    Pair "prior-field-rejected-1" (not (recordFieldIndependent 2 (TVar "x" 1 spanEmpty))),
-    Pair "inner-binder-accepted" innerBinderAccepted
+    ("family-param-accepted", familyParamAccepted),
+    ("prior-field-rejected-0", not (recordFieldIndependent 2 (TVar "x" 0 spanEmpty))),
+    ("prior-field-rejected-1", not (recordFieldIndependent 2 (TVar "x" 1 spanEmpty))),
+    ("inner-binder-accepted", innerBinderAccepted)
   ]
 
 -- i = 2：族参数在构造子 telescope 里的索引是 k-1-j+i，移位后落到外层上下文。

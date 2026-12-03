@@ -30,7 +30,7 @@ respond routes req =
     case Route.matchRoute routes req.method req.target of
       Just hit =>
         do
-          page <- hit.first.handler hit.second
+          page <- (firstOf hit).handler (secondOf hit)
           pure (htmlResponse 200 [] page)
       Nothing =>
         case Route.allowedMethods routes req.target of
@@ -43,7 +43,7 @@ headOf routes req =
   case Route.matchRoute routes "GET" req.target of
     Just hit =>
       do
-        page <- hit.first.handler hit.second
+        page <- (firstOf hit).handler (secondOf hit)
         pure (headResponse (View.renderView page))
     Nothing => pure (htmlResponse 404 [] notFoundPage)
 

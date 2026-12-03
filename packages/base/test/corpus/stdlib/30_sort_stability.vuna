@@ -1,9 +1,8 @@
 -- stdlib：Base.Data.Sort（混合归并：稳定性、已有序输入、降序比较、重复元素、大表有序性）。
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.Sort as Sort
 
-byFirst : Pair Int Int -> Pair Int Int -> Bool
+byFirst : (Int, Int) -> (Int, Int) -> Bool
 byFirst a b = firstOf a <= firstOf b
 
 sortedCheck : List Int -> Bool
@@ -19,7 +18,7 @@ big = Sort.mergeSort (List.reverse (List.range 0 2000))
 main : String
 main =
   "stable="
-    ++ show (Sort.sortBy byFirst (Pair 1 1 :: Pair 1 2 :: Pair 0 3 :: Pair 1 4 :: []))
+    ++ show (Sort.sortBy byFirst ((1, 1) :: (1, 2) :: (0, 3) :: (1, 4) :: []))
     ++ " asc="
     ++ show (Sort.mergeSort (1 :: 2 :: 3 :: []))
     ++ " desc="

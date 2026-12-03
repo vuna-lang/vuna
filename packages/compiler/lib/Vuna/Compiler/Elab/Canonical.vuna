@@ -18,7 +18,6 @@ module Vuna.Compiler.Elab.Canonical where
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Compiler.Frontend.Canonical.Ast
 import Vuna.Compiler.Base.Bytes

@@ -17,11 +17,11 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "pass-events-known" (allKnown (map passEventName allPassNames)),
-    Pair "unknown-pass-rejected" (not (isKnownVunaEventName "vuna.pass.not-a-real-pass"))
+    ("pass-events-known", allKnown (map passEventName allPassNames)),
+    ("unknown-pass-rejected", not (isKnownVunaEventName "vuna.pass.not-a-real-pass"))
   ]
 
 allKnown : List String -> Bool

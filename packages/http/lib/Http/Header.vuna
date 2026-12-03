@@ -15,11 +15,11 @@ headerValue name hs =
 
 -- | 头部名字是否等价（大小写不敏感）。
 isNamed : String -> (String, String) -> Bool
-isNamed name h = sameName h.first name
+isNamed name h = sameName (firstOf h) name
 
 -- | 头部的值。
 valueOf : (String, String) -> String
-valueOf h = h.second
+valueOf h = secondOf h
 
 -- | 是否存在同名头部（大小写不敏感）。
 export hasHeader : String -> List (String, String) -> Bool
@@ -44,7 +44,7 @@ safeHeaders hs = filter isSafeHeader hs
 
 -- | 单个头部是否可安全渲染。
 isSafeHeader : (String, String) -> Bool
-isSafeHeader h = isToken h.first && isSafeValue h.second
+isSafeHeader h = isToken (firstOf h) && isSafeValue (secondOf h)
 
 -- | 渲染头部块：每个头一行 `name: value\r\n`，不含结尾空行。
 -- | 调用方应先经 [safeHeaders] 过滤（`Http.Render` 的两个入口都这么做）。
@@ -53,7 +53,7 @@ renderHeaders hs = strConcatMany (map renderHeader hs)
 
 -- | 渲染一个头部行。
 renderHeader : (String, String) -> String
-renderHeader h = h.first ++ ": " ++ h.second ++ "\r\n"
+renderHeader h = firstOf h ++ ": " ++ secondOf h ++ "\r\n"
 
 -- | 解析一行 `name: value`。名字必须是 RFC 7230 token；冒号后的首尾 OWS 被裁掉。
 export parseHeaderLine : String -> Maybe (String, String)

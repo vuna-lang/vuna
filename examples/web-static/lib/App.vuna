@@ -56,7 +56,7 @@ timePage _ =
 paramOf : String -> List (String, String) -> String
 paramOf name params =
   case params of
-    p :: rest => if p.first == name then p.second else paramOf name rest
+    p :: rest => if firstOf p == name then secondOf p else paramOf name rest
     [] => ""
 
 -- | 页面骨架。

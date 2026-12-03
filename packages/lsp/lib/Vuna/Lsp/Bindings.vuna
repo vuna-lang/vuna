@@ -395,7 +395,9 @@ docAndPosOf name source =
       case parseSource "<lsp>" source of
         ErrC _e => SourceFile Nothing [] [] [] [] [] []
         OkC parsed => parsed
-  in (moduleDocOf sf source, moduleHeaderPos sf (split "\n" source) name)
+  in let
+    hp = moduleHeaderPos sf (split "\n" source) name
+  in (moduleDocOf sf source, firstOf hp, secondOf hp)
 
 -- | 内部：组装一个模块引用的解析结果。当前文件自有模块（模块头名字 == 引用名）不探测路径，
 -- 直接用文档自身 uri；其余按包上下文模块根探测。
@@ -407,11 +409,11 @@ mkModuleRef buffers uri _text sf name =
   in do
     path <- if isSelf then pure (decodeUri uri) else modulePathOf uri name
     info <- moduleFileInfo buffers isSelf uri path name
-    let
-      infoDoc = firstOf info
-      infoPos = secondOf info
-      uriOut = if isSelf then uri else if path == "" then "" else pathToUri path
-    in pure (ModuleRef name path infoDoc (firstOf infoPos) (secondOf infoPos) uriOut)
+    case info of
+      (infoDoc, posLine, posCol) =>
+        let
+          uriOut = if isSelf then uri else if path == "" then "" else pathToUri path
+        in pure (ModuleRef name path infoDoc posLine posCol uriOut)
 
 -- | 内部：import 行上的模块名或 alias；alias 用整词查找（短 alias 可能是模块名的子串）。
 importModuleRef : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> String -> SourceFile -> Int -> String -> Eff r (Maybe ModuleRef)

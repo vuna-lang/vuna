@@ -10,7 +10,6 @@ module Vuna.Ir.Validate where
 -- 谁 import 谁：
 -- 数据定义在 `Ir.Model`，运行时符号契约在 `Ir.Runtime`，SCC 分组在 `Ir.Analysis`。
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Container.HashMap as HashMap
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis

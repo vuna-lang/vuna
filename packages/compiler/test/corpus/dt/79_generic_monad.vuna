@@ -16,4 +16,4 @@ use = bump
 
 main : Int
 main = case runState use 0 of
-  Pair a s => a + s
+  (a, s) => a + s

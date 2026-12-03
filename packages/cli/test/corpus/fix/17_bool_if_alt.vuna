@@ -1,4 +1,4 @@
-import Base.Data.Pair as Pair
+import Base.Data.Tuple
 
 data Wrap : Type where
   Wrap : Bool -> Int -> Wrap

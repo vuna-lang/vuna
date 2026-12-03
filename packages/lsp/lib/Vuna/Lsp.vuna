@@ -467,11 +467,12 @@ handlePullDiagnostics msg state =
     Nothing =>
       do
         result <- diagnosticsForCached state.stateDiagSession uri text
-        let
-          labeled = secondOf result
-          report = diagReportJson uri text (secondOf labeled)
-          state1 = pushDiag key report (setDiagSession (firstOf result) state)
-        in pure (False, state1, [responseOk (idOf msg) report])
+        case result of
+          (cache2, _label, diags) =>
+            let
+              report = diagReportJson uri text diags
+              state1 = pushDiag key report (setDiagSession cache2 state)
+            in pure (False, state1, [responseOk (idOf msg) report])
 
 -- | 内部：按 (uri, 内容) 记忆化的洞目标；`allowFull` 为真时只复用依赖完整的结果，
 -- 否则重算。
@@ -493,9 +494,11 @@ goalsCompute : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, 
 goalsCompute allowFull allowBuild state uri text key entry =
   do
     pair <- goalsForDoc allowFull allowBuild state.stateDiagSession uri text
-    let
-      state1 = upsertDocCache key (DocCache (Just (secondOf pair)) entry.dcSuggestions entry.dcTokens) (setDiagSession (firstOf pair) state)
-    in pure (state1, secondOf (secondOf pair))
+    case pair of
+      (cache2, complete, goals) =>
+        let
+          state1 = upsertDocCache key (DocCache (Just (complete, goals)) entry.dcSuggestions entry.dcTokens) (setDiagSession cache2 state)
+        in pure (state1, goals)
 
 -- | 内部：诊断 suggestion（codeAction 的 quickfix 来源）按 (uri, 内容) 记忆化；同内容只跑
 -- 一次诊断。

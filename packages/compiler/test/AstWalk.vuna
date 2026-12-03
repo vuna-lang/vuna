@@ -28,22 +28,22 @@ main =
 bad : List String
 bad = map firstOf (filter (\p => not (secondOf p)) results)
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "children-rec-update" recUpdateChildrenOk,
-    Pair "children-do" doChildrenOk,
-    Pair "children-interp" interpChildrenOk,
-    Pair "fold-expr" foldExprOk,
-    Pair "fold-class-kind" foldClassKindOk,
-    Pair "fold-nested-pat" foldNestedPatOk,
-    Pair "map-preserves-id" mapPreservesIdOk,
-    Pair "map-record-fields" mapRecordFieldsOk,
-    Pair "scoped-case" scopedCaseOk,
-    Pair "scoped-let-opaque" scopedLetOk,
-    Pair "pat-binders" patBindersOk,
-    Pair "expand-identity-all-ctors" expandIdentityAllCtorsOk,
-    Pair "expand-identity-macro-free" expandIdentityMacroFreeOk
+    ("children-rec-update", recUpdateChildrenOk),
+    ("children-do", doChildrenOk),
+    ("children-interp", interpChildrenOk),
+    ("fold-expr", foldExprOk),
+    ("fold-class-kind", foldClassKindOk),
+    ("fold-nested-pat", foldNestedPatOk),
+    ("map-preserves-id", mapPreservesIdOk),
+    ("map-record-fields", mapRecordFieldsOk),
+    ("scoped-case", scopedCaseOk),
+    ("scoped-let-opaque", scopedLetOk),
+    ("pat-binders", patBindersOk),
+    ("expand-identity-all-ctors", expandIdentityAllCtorsOk),
+    ("expand-identity-macro-free", expandIdentityMacroFreeOk)
   ]
 
 ref : NodeRef

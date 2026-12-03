@@ -6,7 +6,6 @@
 -- （顶层函数 / 运行时叶子 / lambda / 部分应用），函数参数与未知 binder 必须放弃。
 import Base
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
@@ -69,7 +68,7 @@ caseProblems =
 captureProblems : List String
 captureProblems =
   let
-    caps = [Pair outer 0, Pair unused 1, Pair inner 2]
+    caps = [(outer, 0), (unused, 1), (inner, 2)]
     kept =
       map (\p => nameOf (firstOf p)) (captureList caps (IrApp Nothing (IrVar outer) (IrVar inner)))
   in if sameStrings kept ["outer", "inner"] then [] else ["capture list: " ++ join "," kept]
@@ -77,7 +76,7 @@ captureProblems =
 orderProblems : List String
 orderProblems =
   let
-    caps = [Pair inner 0, Pair outer 1]
+    caps = [(inner, 0), (outer, 1)]
     kept =
       map (\p => nameOf (firstOf p)) (captureList caps (IrApp Nothing (IrVar outer) (IrVar inner)))
   in if sameStrings kept ["inner", "outer"] then [] else ["capture order: " ++ join "," kept]

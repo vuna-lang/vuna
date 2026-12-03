@@ -21,12 +21,12 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "weak-reach-fuel-gives-up" weakReachFuelGivesUp,
-    Pair "weak-cycle-definite" weakCycleDefinite,
-    Pair "pos-facts-fuel-gives-up" posFactsFuelGivesUp
+    ("weak-reach-fuel-gives-up", weakReachFuelGivesUp),
+    ("weak-cycle-definite", weakCycleDefinite),
+    ("pos-facts-fuel-gives-up", posFactsFuelGivesUp)
   ]
 
 -- 步数耗尽：保守设为「可达」但同时给出 GaveUp，调用方才能报预算耗尽。

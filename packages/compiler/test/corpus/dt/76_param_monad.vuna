@@ -1,36 +1,33 @@
-data Pair a b : Type where
-  MkPair : a -> b -> Pair a b
-
 data State : Type -> Type -> Type where
-  MkState : {s : Type} -> {a : Type} -> (s -> Pair a s) -> State s a
+  MkState : {s : Type} -> {a : Type} -> (s -> (a, s)) -> State s a
 
-runState : {s : Type} -> {a : Type} -> State s a -> s -> Pair a s
+runState : {s : Type} -> {a : Type} -> State s a -> s -> (a, s)
 runState st s = case st of
   MkState f => f s
 
 instance Monad (State s) where
   (>>=) st k = MkState (\s => case runState st s of
-    MkPair a s2 => runState (k a) s2
+    (a, s2) => runState (k a) s2
   )
 
 instance Functor (State s) where
   fmap f st = MkState (\s => case runState st s of
-    MkPair a s2 => MkPair (f a) s2
+    (a, s2) => (f a, s2)
   )
 
 instance Applicative (State s) where
-  pure x = MkState (\s => MkPair x s)
+  pure x = MkState (\s => (x, s))
   ap mf mx = MkState (\s => case runState mf s of
-    MkPair g s1 => case runState mx s1 of
-      MkPair b s2 => MkPair (g b) s2
+    (g, s1) => case runState mx s1 of
+      (b, s2) => (g b, s2)
   )
   liftA2 f sa sb = MkState (\s => case runState sa s of
-    MkPair a s1 => case runState sb s1 of
-      MkPair b s2 => MkPair (f a b) s2
+    (a, s1) => case runState sb s1 of
+      (b, s2) => (f a b, s2)
   )
 
 get : {s : Type} -> State s s
-get = MkState (\s => MkPair s s)
+get = MkState (\s => (s, s))
 
 prog : State Int Int
 prog = do
@@ -39,4 +36,4 @@ prog = do
 
 main : Int
 main = case runState prog 41 of
-  MkPair a s => a + s
+  (a, s) => a + s

@@ -3,20 +3,19 @@
 -- 收敛到 `Result (Pair Int String)`（不能因为结果类型仍是 meta 而选错构造子命名空间）。
 -- `Result` 的错误类型固定是 String（`Base.Data.Result`），所以签名的信息量与
 -- `Result String (Pair Int String)` 等价。
-import Base.Data.Pair as Pair
 import Base.Data.Result as Result
 import Base.Data.String as String
 
-showPair : Pair Int String -> String
-showPair (Pair n s) = strFromInt n ++ ":" ++ s
+showPair : (Int, String) -> String
+showPair (n, s) = strFromInt n ++ ":" ++ s
 
-describe : Result (Pair Int String) -> String
+describe : Result (Int, String) -> String
 describe r = case r of
   Ok p => showPair p
   Err e => "Err " ++ e
 
-probe : Result (Pair Int String)
-probe = (>>=) (Ok 1) (\x => Ok (Pair x "s"))
+probe : Result (Int, String)
+probe = (>>=) (Ok 1) (\x => Ok (x, "s"))
 
 main : String
 main = describe probe

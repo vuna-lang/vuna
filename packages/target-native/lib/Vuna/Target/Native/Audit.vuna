@@ -12,7 +12,6 @@ module Vuna.Target.Native.Audit where
 -- 边界：只 import Base 与 `Ir.*` + `Native.Runtime`（与 `Native` 层约束一致）。
 import Base.Data.Int as Int
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Ir.Sym

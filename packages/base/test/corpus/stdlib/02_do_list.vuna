@@ -1,20 +1,19 @@
 -- stdlib：do 在 List monad 上（bind = concatMap，pure = 单元素）。
 import Base.Class.Monad as Monad
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 
-showPair : Pair Int Int -> String
-showPair (Pair a b) = strFromInt a ++ ":" ++ strFromInt b
+showPair : (Int, Int) -> String
+showPair (a, b) = strFromInt a ++ ":" ++ strFromInt b
 
-showPairs : List (Pair Int Int) -> String
+showPairs : List (Int, Int) -> String
 showPairs [] = "[]"
 showPairs (p :: ps) = showPair p ++ " " ++ showPairs ps
 
-pairs : List (Pair Int Int)
+pairs : List (Int, Int)
 pairs = do
   x <- (::) 1 ((::) 2 [])
   y <- (::) 10 ((::) 20 [])
-  pure (Pair x y)
+  pure (x, y)
 
 main : String
 main = showPairs pairs

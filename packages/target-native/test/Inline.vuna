@@ -7,7 +7,6 @@
 import Base
 import Base.Data.Int as Int
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Base.Effect.Core
 import Vuna.Ir.Model
@@ -175,28 +174,28 @@ bigDefs = [bigDef, useBigDef]
 nonInlinable : List IrDef
 nonInlinable = [incDef]
 
-smallOut : Pair (List IrDef) Bool
+smallOut : (List IrDef, Bool)
 smallOut = inlineDefs [] smallDefs
 
-recOut : Pair (List IrDef) Bool
+recOut : (List IrDef, Bool)
 recOut = inlineDefs ["loop"] recDefs
 
-hardOut : Pair (List IrDef) Bool
+hardOut : (List IrDef, Bool)
 hardOut = inlineDefs [] hardDefs
 
-cheapOut : Pair (List IrDef) Bool
+cheapOut : (List IrDef, Bool)
 cheapOut = inlineDefs [] cheapDefs
 
-divOut : Pair (List IrDef) Bool
+divOut : (List IrDef, Bool)
 divOut = inlineDefs [] divDefs
 
-zeroDivOut : Pair (List IrDef) Bool
+zeroDivOut : (List IrDef, Bool)
 zeroDivOut = inlineDefs [] zeroDivDefs
 
-bigOut : Pair (List IrDef) Bool
+bigOut : (List IrDef, Bool)
 bigOut = inlineDefs [] bigDefs
 
-sameOut : Pair (List IrDef) Bool
+sameOut : (List IrDef, Bool)
 sameOut = inlineDefs [] nonInlinable
 
 -- Float let 消除：立即 lambda 应用 + 纯 Float 实参 + 单次使用 → 代进去；

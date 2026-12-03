@@ -609,7 +609,7 @@ findSplitIn (_ :: rest) name = findSplitIn rest name
 
 -- | 内部：类型表达式的头名（`Base.Data.Maybe.Maybe` / `T.Color` / 应用后的 `T.Box`）。
 -- 洞上下文里的类型是精化器 `showTerm` 的文本，应用写在全括号里且左结合
--- （`((Base.Data.Pair.Pair Int) Base.Data.Bool.Bool)`），所以 `EApp` 要沿函数侧递归剥括号。
+-- （`((Base.Data.Tuple.Tuple2 Int) Base.Data.Bool.Bool)`），所以 `EApp` 要沿函数侧递归剥括号。
 -- 箭头 `A -> B` 若编码成 `EApp (EVar "->") [A, B]`，头名是 `->`，后续解析不到声明即降级；
 -- 其它形状（`EPi` / 字面量 / section / 中缀链步）返回 `Nothing`。
 typeHeadName : Expr -> Maybe String
@@ -1328,9 +1328,8 @@ export suggestionsForDoc : Member nFs FsOp r, Member nClock ClockOp r, Member nE
 suggestionsForDoc session uri text =
   do
     result <- diagnosticsForCached session uri text
-    let
-      diags = secondOf (secondOf result)
-    in pure (firstOf result, mapMaybe (suggestionEntry uri) diags)
+    case result of
+      (cache2, _label, diags) => pure (cache2, mapMaybe (suggestionEntry uri) diags)
 
 -- | 内部：一条诊断 → (0-based 起止行, 该诊断的全部 suggestion 动作)；没有 primary span 或没有
 -- suggestion 时为 `Nothing`。

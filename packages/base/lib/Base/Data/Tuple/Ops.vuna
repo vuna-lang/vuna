@@ -1,0 +1,13 @@
+-- | 二元组的投影函数。单独成模块：这里用元组语法写签名，元组语法在编译期解析到
+-- [Base.Data.Tuple]；元组族由它声明。`Base.Data.Tuple` 自己不写元组语法（它声明元组族）。
+module Base.Data.Tuple.Ops where
+
+import Base.Data.Tuple
+
+-- | 取第一个分量。
+export firstOf : (a, b) -> a
+firstOf (a, b) = a
+
+-- | 取第二个分量。
+export secondOf : (a, b) -> b
+secondOf (a, b) = b

@@ -6,7 +6,7 @@ module Test.Schedule where
 
 import Base.Data.Int
 import Base.Data.List
-import Base.Data.Pair
+import Base.Data.Tuple
 import Base.Data.Sort
 import Base.Effect.Core
 import Base.Thread.Par as Par

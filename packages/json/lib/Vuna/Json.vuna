@@ -403,7 +403,7 @@ skipNumberTail : List Int -> (List Int, Bool)
 skipNumberTail (chars@(c :: rest)) =
   if c == 46 then
     case parseIntDigits rest 0 0 of
-      (value, count, rest2) => if count == 0 then (chars, False) else skipExponent rest2
+      (_, count, rest2) => if count == 0 then (chars, False) else skipExponent rest2
   else
     skipExponent chars
 skipNumberTail [] = ([], True)
@@ -418,7 +418,7 @@ skipExponent (chars@(c :: rest)) =
           s :: rest2 => if s == 43 || s == 45 then rest2 else rest
           [] => []
     in case parseIntDigits afterSign 0 0 of
-      (value, count, rest3) => if count == 0 then (chars, False) else (rest3, True)
+      (_, count, rest3) => if count == 0 then (chars, False) else (rest3, True)
   else
     (chars, True)
 skipExponent [] = ([], True)

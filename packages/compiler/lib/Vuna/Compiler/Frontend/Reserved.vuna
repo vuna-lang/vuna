@@ -4,7 +4,9 @@
 -- 两套 AST 的 `Expr` / `Pat` / `Decl` 形状各自独立，只有这里的名字编码共享）。
 module Vuna.Compiler.Frontend.Reserved where
 
+import Base.Data.String as String
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Tuple
 
 -- ---------------------------------------------------------------
 -- 洞名：匿名洞是 `_`；命名洞写成 `?name`。
@@ -56,8 +58,9 @@ export data Reserved(..) : Type where
   -- 列表字面量 `[]` / `[a, b]`：Elab 按期望族的 `Nil` / `(::)` 通用展开。
   RsListNil : Reserved
   RsListCons : Reserved
-  -- 元组 `(a, b)` 与 unit `()`：Loader 改写成 `Pair` / `MkUnit` / `Unit` 后走名字解析。
-  RsTuplePair : Reserved
+  -- 元组 `(a, b, …)` 与 unit `()`：Loader 改写成元组族 / `MkUnit` / `Unit` 后走名字解析。
+  -- arity 是闭合集合（`TupleArity`），payload 只携带集合内的值。
+  RsTuple : TupleArity -> Reserved
   RsTupleUnit : Reserved
   -- 类型标注 `(e : T)`：parser 保持 `@vuna@ascribe` 应用，由 Elab 在应用处按标注类型检查。
   RsAscribe : Reserved
@@ -93,8 +96,12 @@ rsListNilText = "@vuna@list@nil"
 rsListConsText : String
 rsListConsText = "@vuna@list@cons"
 
-rsTuplePairText : String
-rsTuplePairText = "@vuna@tuple@pair"
+rsTuplePrefix : String
+rsTuplePrefix = "@vuna@tuple@"
+
+-- 旧编码：arity 2 曾写成 `@vuna@tuple@pair`。只为读旧接口缓存保留，parser 不再产生。
+rsTuplePairLegacyText : String
+rsTuplePairLegacyText = "@vuna@tuple@pair"
 
 rsTupleUnitText : String
 rsTupleUnitText = "@vuna@tuple@unit"
@@ -143,7 +150,7 @@ rsFieldSelPrefix = "@vuna@select@"
 export reservedText : Reserved -> String
 reservedText RsListNil = rsListNilText
 reservedText RsListCons = rsListConsText
-reservedText RsTuplePair = rsTuplePairText
+reservedText (RsTuple a) = "${rsTuplePrefix}${strFromInt (tupleArityInt a)}"
 reservedText RsTupleUnit = rsTupleUnitText
 reservedText RsAscribe = rsAscribeText
 reservedText RsPerform = rsPerformText
@@ -166,10 +173,14 @@ classify name =
     Just RsListNil
   else if name == rsListConsText then
     Just RsListCons
-  else if name == rsTuplePairText then
-    Just RsTuplePair
   else if name == rsTupleUnitText then
     Just RsTupleUnit
+  else if name == rsTuplePairLegacyText then
+    Just (RsTuple Arity2)
+  else if startsWith rsTuplePrefix name then
+    case tupleArityOfInt (String.parseIntOr (0 - 1) (dropNamePrefix rsTuplePrefix name)) of
+      Just a => Just (RsTuple a)
+      Nothing => Nothing
   else if name == rsAscribeText then
     Just RsAscribe
   else if name == rsPerformText then
@@ -216,7 +227,7 @@ overParts prefix name =
 export isParserSurface : Reserved -> Bool
 isParserSurface RsListNil = True
 isParserSurface RsListCons = True
-isParserSurface RsTuplePair = True
+isParserSurface (RsTuple _) = True
 isParserSurface RsTupleUnit = True
 isParserSurface RsAscribe = True
 isParserSurface RsPerform = True

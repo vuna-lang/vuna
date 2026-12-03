@@ -1,30 +1,30 @@
--- pair-sugar：表达式 / 类型 / 模式位置的显式 Pair 应用应写成元组语法 `(a, b)`。
-import Base.Data.Pair as Pair
+-- pair-sugar：表达式 / 类型 / 模式位置的显式 Tuple2 应用应写成元组语法 `(a, b)`。
+import Base.Data.Tuple
 
-pairTy : Pair Int String
-pairTy = Pair 1 "a"
+pairTy : Tuple2 Int String
+pairTy = Tuple2 1 "a"
 
-unpair : Pair Int String -> Int
-unpair (Pair n _) = n
+unpair : Tuple2 Int String -> Int
+unpair (Tuple2 n _) = n
 
-nested : Pair Int (Pair Int Int)
-nested = Pair 1 (Pair 2 3)
+nested : Tuple2 Int (Tuple2 Int Int)
+nested = Tuple2 1 (Tuple2 2 3)
 
-left : Pair (Pair Int Int) Int
-left = Pair (Pair 1 2) 3
+left : Tuple2 (Tuple2 Int Int) Int
+left = Tuple2 (Tuple2 1 2) 3
 
-partial : Pair Int -> Int
+partial : Tuple2 Int -> Int
 partial f = firstOf (f 1)
 
 same : (Int, Int)
 same = (1, 2)
 
-commented : Pair Int Int
-commented = Pair 1 2 -- keep
+commented : Tuple2 Int Int
+commented = Tuple2 1 2 -- keep
 
-multi : Pair
+multi : Tuple2
   Int
   String
-multi = Pair
+multi = Tuple2
   1
   "a"

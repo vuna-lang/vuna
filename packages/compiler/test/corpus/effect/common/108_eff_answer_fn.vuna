@@ -2,7 +2,6 @@
 -- resume 发生在 `MkHandle` 返回之后（三端共享期望）。
 import Base.Effect.Core as Eff
 import Base.Effect.State as EffState
-import Base.Data.Pair as Pair
 
 prog : Eff [StateOp Int@n] Int
 prog = do
@@ -10,15 +9,15 @@ prog = do
   _ <- put "n" Int (x + 1)
   get "n" Int
 
-ret : Int -> Int -> Pair Int Int
-ret a s = Pair a s
+ret : Int -> Int -> (Int, Int)
+ret a s = (a, s)
 
-opH : (i : Type) -> (o : StateOp Int i) -> (Eff.resIdx i o -> Int -> Pair Int Int) -> Int -> Pair Int Int
+opH : (i : Type) -> (o : StateOp Int i) -> (Eff.resIdx i o -> Int -> (Int, Int)) -> Int -> (Int, Int)
 opH i op k s = case op of
   Get => k s s
   Put x => k 0 x
 
 main : Eff [] Int
 main = pure (case runPure (handleState "n" Int ret opH prog) 41 of
-  Pair a s => a + s
+  (a, s) => a + s
 )

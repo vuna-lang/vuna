@@ -96,14 +96,11 @@ decodeFrame fuel len afterHeaders readN writeS warn dispatch state =
     OkC msg =>
       do
         result <- dispatch msg state
-        let
-          shouldExit = firstOf result
-          after = secondOf result
-          state2 = firstOf after
-          frames = secondOf after
-        in do
-          _ <- writeFrames writeS frames
-          if shouldExit then pure (ExitRequested, state2) else connLoop (fuel - 1) rest readN writeS warn dispatch state2
+        case result of
+          (shouldExit, state2, frames) =>
+            do
+              _ <- writeFrames writeS frames
+              if shouldExit then pure (ExitRequested, state2) else connLoop (fuel - 1) rest readN writeS warn dispatch state2
 
 -- | 内部：缓冲里还没有完整的一帧就再读一块（可能只到几个字节）；`Nothing` 表示对端关闭。
 feedMore : {r : Row} -> Int -> String -> (Int -> Eff r (Maybe String)) -> (String -> Eff r Int) -> (String -> s -> Eff r (s, List Json)) -> (Json -> s -> Eff r (Bool, s, List Json)) -> s -> Eff r (ServerExit, s)

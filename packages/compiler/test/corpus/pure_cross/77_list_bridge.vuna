@@ -2,7 +2,6 @@
 -- `strUnpack` 给出 UTF-8 字节、`strPack` 把字节拼回同一个字符串。
 import Base.Data.List as List
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 
 xs : List Int
@@ -29,7 +28,7 @@ flattened : List Int
 flattened = concatMap (\ys => ys) [[1, 2], [], [3]]
 
 -- `zip` 截到较短的长度，元素是 `Pair`。
-zipped : List (Pair Int String)
+zipped : List (Int, String)
 zipped = zip [1, 2] ["a", "b", "c"]
 
 -- 没有 `unzip`：分别投影两列。

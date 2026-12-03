@@ -5,7 +5,7 @@ import Base.Class.Monad as Monad
 
 run : Maybe Int
 run = do
-  (n, label) <- pure (Pair 41 "x")
+  (n, label) <- pure (41, "x")
   let step = n + 1
   let
     a = step + 1
@@ -21,7 +21,7 @@ run = do
 
 whole : Maybe Int
 whole = do
-  pair@(x, _) <- pure (Pair 1 2)
+  pair@(x, _) <- pure (1, 2)
   let total = firstOf pair + x
   pure total
 

@@ -9,7 +9,9 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Class.Eq
 import Base.Class.Num
 -- `meld` / `push` 的 `<=` 提升成 `Dict_Ord`；显式 import 保证类存在与 split 单元顺序。

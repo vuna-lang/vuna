@@ -32,7 +32,6 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 
 -- | 解析光标：`curS` 是尚未消费的**整个**字节串（不切片），`curI` 是已消费偏移。

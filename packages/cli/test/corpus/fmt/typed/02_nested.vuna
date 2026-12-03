@@ -8,9 +8,9 @@ data MyMaybe : Type where
 data Pair a b : Type where
   Pair : a -> b -> Pair a b
 
-lookup : List (Pair String Int) -> String -> MyMaybe
+lookup : List (String, Int) -> String -> MyMaybe
 lookup Nil key = MyNothing
-lookup ((Pair k v) :: rest) key =
+lookup ((k, v) :: rest) key =
   if k == key then MyJust v else lookup rest key
 
 sumAll : List Int -> Int
@@ -18,6 +18,6 @@ sumAll Nil = 0
 sumAll (x :: xs) = x + sumAll xs
 
 main : Int
-main = case lookup [Pair "a" 1, Pair "b" 2] "b" of
+main = case lookup [("a", 1), ("b", 2)] "b" of
   MyNothing => 0
   MyJust v => v + sumAll [1, 2, 3]

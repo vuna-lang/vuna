@@ -15,7 +15,6 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Vuna.Ir.Model
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Range
@@ -180,20 +179,17 @@ unionRange : (Int, Int) -> (Int, Int) -> (Int, Int)
 unionRange (al, ah) (bl, bh) = (minI al bl, maxI ah bh)
 
 loOf : (Int, Int, Int) -> Int
-loOf f = firstOf (secondOf f)
+loOf (_, lo, _) = lo
 
 hiOf : (Int, Int, Int) -> Int
-hiOf f = secondOf (secondOf f)
-
-rangeOfFact : (Int, Int, Int) -> (Int, Int)
-rangeOfFact f = (loOf f, hiOf f)
+hiOf (_, _, hi) = hi
 
 mkFact : Int -> (Int, Int) -> (Int, Int, Int)
 mkFact id r = (id, firstOf r, secondOf r)
 
 lookupFact : Int -> List (Int, Int, Int) -> Maybe (Int, Int)
 lookupFact id [] = Nothing
-lookupFact id (f :: rest) = if firstOf f == id then Just (rangeOfFact f) else lookupFact id rest
+lookupFact id ((k, lo, hi) :: rest) = if k == id then Just (lo, hi) else lookupFact id rest
 
 nthArg : Int -> List Ir -> Maybe Ir
 nthArg _ [] = Nothing
@@ -316,10 +312,10 @@ mergeGroup : List (Int, Int, Int) -> List (Int, Int, Int) -> List (Int, Int, Int
 mergeGroup old new = map (mergeFact old) new
 
 mergeFact : List (Int, Int, Int) -> (Int, Int, Int) -> (Int, Int, Int)
-mergeFact old f =
-  case lookupFact (firstOf f) old of
-    Nothing => f
-    Just r => mkFact (firstOf f) (unionRange r (rangeOfFact f))
+mergeFact old (k, lo, hi) =
+  case lookupFact k old of
+    Nothing => (k, lo, hi)
+    Just r => mkFact k (unionRange r (lo, hi))
 
 widenAll : List (Int, Int) -> List (List (Int, Int, Int)) -> List (List (Int, Int, Int)) -> (List (List (Int, Int, Int)), List (Int, Int))
 widenAll counts old new = widenGroups counts old new []
@@ -344,17 +340,17 @@ widenParams counts _ _ acc = (reverse acc, counts)
 -- | 端点变了就把它的幅值翻倍（只放大）。同一个形参只加宽一次，第二次还漂移就直接
 --   给全域：`sum += acc` 这类真累加器的区间本来就无界，不该连累同一循环的其它形参。
 widenFact : List (Int, Int) -> (Int, Int, Int) -> (Int, Int, Int) -> ((Int, Int, Int), List (Int, Int))
-widenFact counts old f =
+widenFact counts old (k, lo, hi) =
   let
     plo = loOf old
     phi = hiOf old
-  in if loOf f >= plo && hiOf f <= phi then
-    (f, counts)
+  in if lo >= plo && hi <= phi then
+    ((k, lo, hi), counts)
   else
     let
-      n = countOf (firstOf f) counts
-      counts2 = putCount (firstOf f) (n + 1) counts
-    in if n >= 1 then ((firstOf f, nativeMinInt, nativeMaxInt), counts2) else (mkFact (firstOf f) (widenLo (loOf f) plo, widenHi (hiOf f) phi), counts2)
+      n = countOf k counts
+      counts2 = putCount k (n + 1) counts
+    in if n >= 1 then ((k, nativeMinInt, nativeMaxInt), counts2) else (mkFact k (widenLo lo plo, widenHi hi phi), counts2)
 
 countOf : Int -> List (Int, Int) -> Int
 countOf id [] = 0
@@ -379,6 +375,9 @@ sameFacts _ _ = False
 
 sameGroup : List (Int, Int, Int) -> List (Int, Int, Int) -> Bool
 sameGroup [] [] = True
-sameGroup (a :: moreA) (b :: moreB) =
-  firstOf a == firstOf b && loOf a == loOf b && hiOf a == hiOf b && sameGroup moreA moreB
+sameGroup (a :: moreA) (b :: moreB) = sameFact a b && sameGroup moreA moreB
 sameGroup _ _ = False
+
+-- | 单条事实相同（变量 id / 下界 / 上界）。
+sameFact : (Int, Int, Int) -> (Int, Int, Int) -> Bool
+sameFact (ka, loa, hia) (kb, lob, hib) = ka == kb && loa == lob && hia == hib

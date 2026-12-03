@@ -4,7 +4,6 @@
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.Result as Result
 import Base.Class.Show as Show
 
@@ -19,7 +18,7 @@ checks =
   show [1, 2, 3] == "[1, 2, 3]"
     && show (Just 4) == "Just 4"
     && show nothingInt == "Nothing"
-    && show (Pair 5 "x") == "(5, \"x\")"
+    && show (5, "x") == "(5, \"x\")"
     && show (Ok 6) == "Ok 6"
     && show badResult == "Err \"bad\""
     && "${[1, 2]}" == "[1, 2]"

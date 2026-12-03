@@ -2,7 +2,6 @@
 -- 规模超出核心求值的默认燃料（512）：只 check + compile + run（.run.out）。
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 
 manyKeys : List String
 manyKeys = map strFromInt (range 0 1024)

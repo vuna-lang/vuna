@@ -24,6 +24,7 @@ import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Base.Intrinsics
+import Vuna.Compiler.Base.Tuple
 import Vuna.Compiler.Elab.Records
 import Vuna.Compiler.Loader.Selectors
 
@@ -176,7 +177,11 @@ deriveInstance all dname params ctors tn sp =
     "Base.Class.Show.Show" =>
       let
         proj = classMethodGlobal tn "show"
-        ms = [DFun "show" [PVar "sx" sp] (showBody proj ctors "sx" sp) sp]
+        body =
+          case tupleArityOfFamily dname of
+            Just _ => tupleShowBody proj ctors "sx" sp
+            Nothing => showBody proj ctors "sx" sp
+        ms = [DFun "show" [PVar "sx" sp] body sp]
       in OkC (DInstance ctxExprs hd ms sp)
     "Base.Class.Eq.Eq" =>
       let
@@ -326,6 +331,32 @@ showFields proj (v :: rest) sp =
 
 showOne : String -> String -> NodeRef -> Expr
 showOne proj v sp = EApp (EVar (proj) sp) [EVar (v) sp] sp
+
+-- 元组是产品：没有构造子名，渲染成 `(a, b, c)`。Eq / Ord / Hashable 复用 data 规则
+-- （逐字段 / 字典序 / 折叠），只有 Show 需要产品形态。
+tupleShowBody : String -> List Ctor -> String -> NodeRef -> Expr
+tupleShowBody proj ctors scrut sp = ECase (EVar (scrut) sp) (tupleShowAlts proj ctors sp) sp
+
+tupleShowAlts : String -> List Ctor -> NodeRef -> List Alt
+tupleShowAlts proj [] sp = []
+tupleShowAlts proj ((Ctor cn ty ar cnsp) :: rest) sp =
+  let
+    vs = varNames "fa" ar
+    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+  in [Alt pat (tupleShowFields proj vs sp) sp]
+
+tupleShowFields : String -> List String -> NodeRef -> Expr
+tupleShowFields proj [] sp = EStr "()" sp
+tupleShowFields proj vs sp = EApp (EVar ("++") sp) [EStr "(" sp, tupleShowElems proj vs sp] sp
+
+tupleShowElems : String -> List String -> NodeRef -> Expr
+tupleShowElems proj [] sp = EStr ")" sp
+tupleShowElems proj [v] sp = EApp (EVar ("++") sp) [showOne proj v sp, EStr ")" sp] sp
+tupleShowElems proj (v :: rest) sp =
+  EApp
+    (EVar ("++") sp)
+    [showOne proj v sp, EApp (EVar ("++") sp) [EStr ", " sp, tupleShowElems proj rest sp] sp]
+    sp
 
 -- ---------------------------------------------------------------
 -- Hashable

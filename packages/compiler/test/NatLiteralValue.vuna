@@ -16,12 +16,12 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "roundtrip-1024" (roundtrip 1024),
-    Pair "roundtrip-100000" (roundtrip 100000),
-    Pair "roundtrip-max-int" (roundtrip 4611686018427387903)
+    ("roundtrip-1024", roundtrip 1024),
+    ("roundtrip-100000", roundtrip 100000),
+    ("roundtrip-max-int", roundtrip 4611686018427387903)
   ]
 
 roundtrip : Int -> Bool

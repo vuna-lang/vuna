@@ -5,7 +5,6 @@
 -- 都不再引用这些槽；prologue / epilogue / 尾调用都按保存的寄存器恢复（奇数个补对齐）。
 import Base
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Effect.Core
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
@@ -40,8 +39,8 @@ stackArgBody =
 
 -- 槽 0 / 1 是循环携带的标量（off -16 / -24），槽 2 是指针（off -32），
 -- 槽 3 是迭代内即用即弃的标量临时（off -40）。
-slotCls : List (Pair Int NCls)
-slotCls = [Pair 0 NClsScalar, Pair 1 NClsScalar, Pair 2 NClsPtr, Pair 3 NClsScalar]
+slotCls : List (Int, NCls)
+slotCls = [(0, NClsScalar), (1, NClsScalar), (2, NClsPtr), (3, NClsScalar)]
 
 -- | 一个自递归循环：读两个标量槽、写回、读一次指针槽，最后闭包尾调用。
 loopBody : List Instr
@@ -95,7 +94,7 @@ stackArgPlan : RegPlan
 stackArgPlan = promoteLoops slotCls stackArgBody
 
 slimPlan : RegPlan
-slimPlan = promoteLoops [Pair 0 NClsScalar] slimBody
+slimPlan = promoteLoops [(0, NClsScalar)] slimBody
 
 -- | 五个循环携带标量槽：提升池用满 rbx / r12–r15。
 fiveBody : List Instr
@@ -115,9 +114,8 @@ fiveBody =
     IJmp ".L"
   ]
 
-fiveCls : List (Pair Int NCls)
-fiveCls =
-  [Pair 0 NClsScalar, Pair 1 NClsScalar, Pair 2 NClsScalar, Pair 3 NClsScalar, Pair 4 NClsScalar]
+fiveCls : List (Int, NCls)
+fiveCls = [(0, NClsScalar), (1, NClsScalar), (2, NClsScalar), (3, NClsScalar), (4, NClsScalar)]
 
 fivePlan : RegPlan
 fivePlan = promoteLoops fiveCls fiveBody
@@ -136,7 +134,7 @@ patternBody =
   ]
 
 patternPlan : RegPlan
-patternPlan = promoteLoops [Pair 0 NClsScalar, Pair 1 NClsScalar] patternBody
+patternPlan = promoteLoops [(0, NClsScalar), (1, NClsScalar)] patternBody
 
 -- | 链之后还要读 `rax`（`add rax, rbx`）：链不能改向，首条 `mov rax, rbx` 必须保留——
 --   改向之后 `rax` 里是上一段留下的值。
@@ -154,7 +152,7 @@ liveChainBody =
   ]
 
 liveChainPlan : RegPlan
-liveChainPlan = promoteLoops [Pair 0 NClsScalar, Pair 1 NClsScalar] liveChainBody
+liveChainPlan = promoteLoops [(0, NClsScalar), (1, NClsScalar)] liveChainBody
 
 -- | 循环里的 64-bit 立即数（常量除法的 magic）提到循环入口之前。
 hoistBody : List Instr
@@ -169,7 +167,7 @@ hoistBody =
   ]
 
 hoistPlan : RegPlan
-hoistPlan = promoteLoops [Pair 0 NClsScalar] hoistBody
+hoistPlan = promoteLoops [(0, NClsScalar)] hoistBody
 
 -- | 比较物化的 `xor rax, rax; cmp r9, k; setcc al; mov rbx, rax` 直接写 rbx。
 setccBody : List Instr
@@ -185,7 +183,7 @@ setccBody =
   ]
 
 setccPlan : RegPlan
-setccPlan = promoteLoops [Pair 0 NClsScalar] setccBody
+setccPlan = promoteLoops [(0, NClsScalar)] setccBody
 
 -- | 两个槽的往返区间互相嵌套：`noCompile` 的存放/读回包住 `multiOut` 的存放/读回。
 --   两次折叠不能用同一个 spill 临时寄存器，否则后一次存放会覆盖前一次还没读回的值。

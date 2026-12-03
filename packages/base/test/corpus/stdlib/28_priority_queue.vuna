@@ -5,13 +5,12 @@ import Base.Data.Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 
 popValue : PriorityQueue Int -> String
 popValue q =
   case PQ.pop q of
     Nothing => "-"
-    Just (Pair x rest) => show x ++ "/" ++ show (PQ.toAscList rest)
+    Just (x, rest) => show x ++ "/" ++ show (PQ.toAscList rest)
 
 drainAll : Int -> PriorityQueue Int -> List Int
 drainAll fuel q =
@@ -20,7 +19,7 @@ drainAll fuel q =
   else
     case PQ.pop q of
       Nothing => []
-      Just (Pair x rest) => x :: drainAll (fuel - 1) rest
+      Just (x, rest) => x :: drainAll (fuel - 1) rest
 
 main : String
 main =

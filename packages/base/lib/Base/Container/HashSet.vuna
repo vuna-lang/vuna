@@ -8,7 +8,9 @@ import Base.Container.HashMap
 import Base.Class.Hashable
 import Base.Data.List
 import Base.Data.Nat
-import Base.Data.Pair
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
 import Base.Class.Show
 
 -- | 键泛型的集合，内部是键都映射到 `True` 的 `HashMap a Bool`；构造器不导出。

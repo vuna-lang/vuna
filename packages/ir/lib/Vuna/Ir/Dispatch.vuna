@@ -13,7 +13,6 @@ module Vuna.Ir.Dispatch where
 --
 -- 边界：本模块只 import `Ir.Model` 与 Base 的纯数据结构；不 import 后端。
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Sym

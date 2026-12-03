@@ -53,7 +53,7 @@ run: sh -c 'printf ":set color on\n:type Just\n:q\n" | "$VUNA" repl 2>&1 | grep 
 run: sh -c 'printf ":set color on\n:type Just\n:q\n" | "$VUNA" repl 2>&1 | grep -qF "$(printf "\033")[34m->"'
 run: sh -c 'printf ":set color on\n:type Just\n:q\n" | "$VUNA" repl 2>&1 | grep -qF "$(printf "\033")[36mBase.Data.Maybe.Maybe"'
 # 值显示：列表 / 元组 / Maybe / 函数 / 构造子短名。
-run: printf ':load Base.Data\nSucc Zero\nimport Base.Data.List as List\nimport Base.Data.Maybe as Maybe\nimport Base.Data.Pair as Pair\n[1, 2, 3]\nJust 1\nPair 1 2\nfun x = x\nfun\n:q\n' | "$VUNA" repl 2>&1
+run: printf ':load Base.Data\nSucc Zero\nimport Base.Data.List as List\nimport Base.Data.Maybe as Maybe\n[1, 2, 3]\nJust 1\n(1, 2)\nfun x = x\nfun\n:q\n' | "$VUNA" repl 2>&1
 out-contains: [1, 2, 3]
 out-contains: Just 1
 out-contains: (1, 2)

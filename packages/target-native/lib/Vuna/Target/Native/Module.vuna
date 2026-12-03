@@ -23,7 +23,6 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Common
@@ -406,9 +405,7 @@ genArgs fuel st (a :: rest) =
           in nbind (genArgs (fuel - 1) st2 rest) (
               \q =>
                 let
-                  qInstrs = firstOf q
-                  qSlots = firstOf (secondOf q)
-                  st3 = secondOf (secondOf q)
+                  (qInstrs, qSlots, st3) = q
                 in NOk (append (firstOf p) (append (storeSlot slot) qInstrs), slot :: qSlots, st3)
             )
       )
@@ -458,9 +455,8 @@ genSaturatedCall fuel st label args =
         nbind (genArgs (fuel - 1) st args) (
             \p =>
               let
-                slots = firstOf (secondOf p)
-                st1 = secondOf (secondOf p)
-              in NOk (append (firstOf p) (callSlotsInstrs label slots), st1)
+                (pInstrs, slots, st1) = p
+              in NOk (append pInstrs (callSlotsInstrs label slots), st1)
           )
 
 -- | 尾位置的饱和直调：实参求值到槽后写回来参区、拆帧并 `jmp`（不返回）。
@@ -471,7 +467,13 @@ genTailCall fuel st label args =
   else
     case directArgLoads st nativeArgRegs args of
       Just loads => NOk (append loads [IMov (OpReg Rsp) (OpReg Rbp), IPop Rbp, IJmp label], st)
-      Nothing => nbind (genArgs (fuel - 1) st args) (\p => NOk (append (firstOf p) (tailCallSlotsInstrs label (firstOf (secondOf p))), secondOf (secondOf p)))
+      Nothing =>
+        nbind (genArgs (fuel - 1) st args) (
+            \p =>
+              let
+                (pInstrs, slots, st1) = p
+              in NOk (append pInstrs (tailCallSlotsInstrs label slots), st1)
+          )
 
 -- | 以**已求值到槽**的实参调用：前 6 个装参数寄存器，其余逆序压栈（SysV AMD64）。
 --   调用前 `rsp` 必须 16 字节对齐：栈参数个数为奇数时先 `sub rsp, 8` 补空洞
@@ -764,7 +766,12 @@ genApplyHead fuel st isTail head args =
             cloP = freshSlot (secondOf p)
             clo = firstOf cloP
             st1 = secondOf cloP
-          in nbind (genArgs (fuel - 1) st1 args) (\q => nbind (genApplyCall (secondOf (secondOf q)) isTail clo (firstOf (secondOf q))) (\r => NOk (cat [firstOf p, storeSlot clo, firstOf q, firstOf r], secondOf r)))
+          in nbind (genArgs (fuel - 1) st1 args) (
+              \q =>
+                let
+                  (qInstrs, qSlots, st2) = q
+                in nbind (genApplyCall st2 isTail clo qSlots) (\r => NOk (cat [firstOf p, storeSlot clo, qInstrs, firstOf r], secondOf r))
+            )
       )
 
 -- | 自递归尾调用：实参已求值到 fresh slots，逐项写回形参槽后回到循环头。
@@ -1010,9 +1017,9 @@ genKnownApply fuel st isTail head args kc =
               in nbind (genArgs (fuel - 1) (secondOf cloP) args) (
                   \q =>
                     let
-                      slots = firstOf (secondOf q)
+                      (qInstrs, slots, st2) = q
                       callIns = if isTail && tailCallFits st (nativeStackArgCount arity (length closureArgRegs)) then closureTailCallSlotsInstrs clo slots else closureCallSlotsInstrs clo slots
-                    in NOk (cat [firstOf p, storeSlot clo, firstOf q, callIns], secondOf (secondOf q))
+                    in NOk (cat [firstOf p, storeSlot clo, qInstrs, callIns], st2)
                 )
           )
 
@@ -1225,9 +1232,7 @@ floatTreeBin st pool sym [a, b] =
   case floatTree st pool a of
     Just pa =>
       let
-        da = firstOf pa
-        ia = firstOf (secondOf pa)
-        restA = secondOf (secondOf pa)
+        (da, ia, restA) = pa
       in case floatLitLabel st b of
         -- 右操作数是字面量：直接当内存操作数，省掉一次 `movsd` 装填。
         Just label => Just (da, append ia [IXmmBinMem (floatBinOf sym) da (OpRip label)], restA)
@@ -1235,9 +1240,7 @@ floatTreeBin st pool sym [a, b] =
           case floatTree st restA b of
             Just pb =>
               let
-                db = firstOf pb
-                ib = firstOf (secondOf pb)
-                rest = secondOf (secondOf pb)
+                (db, ib, rest) = pb
               in Just (da, append ia (append ib [IXmmBin (floatBinOf sym) da db]), db :: rest)
             Nothing => Nothing
     Nothing => Nothing
@@ -1307,12 +1310,8 @@ floatTreeUn : FGen -> List Int -> String -> Ir -> Maybe (Int, List Instr, List I
 floatTreeUn st pool mode a =
   case floatTree st pool a of
     Nothing => Nothing
-    Just pa =>
-      let
-        d = firstOf pa
-        ins = firstOf (secondOf pa)
-        rest = secondOf (secondOf pa)
-      in if mode == "sqrt" then
+    Just (d, ins, rest) =>
+      if mode == "sqrt" then
         Just (d, append ins [IXmmUnop "sqrt" d], rest)
       else
         Just
@@ -1379,17 +1378,14 @@ isCallInstr _ = False
 floatTreeIntoXmm0 : FGen -> Ir -> Maybe (List Instr)
 floatTreeIntoXmm0 st ir =
   case floatTree st [0, 1, 2, 3] ir of
-    Just pa => Just (firstOf (secondOf pa))
+    Just (_, ins, _) => Just ins
     Nothing => Nothing
 
 floatTreeInline : FGen -> Ir -> Maybe (List Instr)
 floatTreeInline st ir =
   case floatTree st [0, 1, 2, 3] ir of
-    Just pa =>
-      let
-        d = firstOf pa
-        ins = firstOf (secondOf pa)
-      in Just
+    Just (d, ins, _) =>
+      Just
         (catInstrs [allocLeafToR11, ins, [IXmmStore (OpMem R11 0) d, IMov (OpReg Rax) (OpReg R11)]])
     Nothing => Nothing
 
@@ -1526,13 +1522,10 @@ genDivInto bud st pool a (DivShift k) =
     wrapOperand = nonNeg || not fused
   in case genScalarIntoW (bud - 1) wrapOperand st pool a of
     Nothing => Nothing
-    Just pa =>
-      case secondOf (secondOf pa) of
+    Just (r, ins, poolA) =>
+      case poolA of
         s :: rest =>
-          let
-            r = firstOf pa
-            ins = firstOf (secondOf pa)
-          in if nonNeg then
+          if nonNeg then
             let
               instrs = if k == 0 then ins else append ins [IBinReg "shr" r (OpImm k)]
             in Just (r, instrs, s :: rest)
@@ -1548,11 +1541,8 @@ genDivInto bud st pool a (DivShift k) =
 genDivInto bud st pool a (DivMagic _ m shift) =
   case genScalarIntoW (bud - 1) True st pool a of
     Nothing => Nothing
-    Just pa =>
+    Just (r, inInstrs, poolAfter) =>
       let
-        r = firstOf pa
-        inInstrs = firstOf (secondOf pa)
-        poolAfter = secondOf (secondOf pa)
         -- magic 序列固定占用 rax/rdx，另需三个空闲寄存器：x/q / sign / magic。
         frees = filter (\x => not (sameReg x Rax)) poolAfter
       in case frees of
@@ -1571,13 +1561,12 @@ genDivInto bud st pool a (DivIdiv c) =
     case genScalarIntoW (bud - 1) True st (dropReg Rax pool) a of
       -- `cqo` + `idiv` 固定用 rax:rdx，所以 rax 必须还没被更早的实参占住。
       Nothing => Nothing
-      Just pa =>
-        case secondOf (secondOf pa) of
+      Just (r0, ins0, pool0) =>
+        case pool0 of
           s :: rest =>
             let
-              r0 = firstOf pa
               toRax = if sameReg r0 Rax then [] else [IMov (OpReg Rax) (OpReg r0)]
-              instrs = append (firstOf (secondOf pa)) (append toRax [ICqo, IMov (OpReg s) (OpImm c), IDiv s])
+              instrs = append ins0 (append toRax [ICqo, IMov (OpReg s) (OpImm c), IDiv s])
             in Just (Rax, instrs, r0 :: s :: rest)
           [] => Nothing
   else
@@ -1659,11 +1648,7 @@ genScalarIntoCore bud wrap st pool (IrIf c t e) =
   case boolSelectModeOf t e of
     Just mode =>
       case genScalarIntoCore bud wrap st pool c of
-        Just pa =>
-          let
-            r = firstOf pa
-          in Just
-            (r, append (firstOf (secondOf pa)) (boolSelectInstrs mode r), secondOf (secondOf pa))
+        Just (r, ins, restPool) => Just (r, append ins (boolSelectInstrs mode r), restPool)
         Nothing => Nothing
     Nothing => Nothing
 genScalarIntoCore _ _ _ _ _ = Nothing
@@ -1680,15 +1665,10 @@ genScalarOpW bud _ st pool (ScalarCmp cc) args =
     case args of
       [a, b] =>
         case genScalarIntoW (bud - 1) True st (dropReg Rax pool) a of
-          Just pa =>
-            case genScalarIntoW (bud - 1) True st (secondOf (secondOf pa)) b of
-              Just pb =>
+          Just (rA, inA, poolA) =>
+            case genScalarIntoW (bud - 1) True st poolA b of
+              Just (rB, inB, rest) =>
                 let
-                  rA = firstOf pa
-                  inA = firstOf (secondOf pa)
-                  rB = firstOf pb
-                  inB = firstOf (secondOf pb)
-                  rest = secondOf (secondOf pb)
                   res = scalarInstrs (ScalarCmp cc) rA rB
                 in Just (firstOf res, append [IBinReg "xor" Rax (OpReg Rax)] (append inA (append inB (secondOf res))), rA :: rB :: rest)
               Nothing => Nothing
@@ -1704,12 +1684,12 @@ genScalarOpW bud _ st pool ScalarNatFromInt args =
       case pool of
         r :: rest =>
           case genScalarIntoW (bud - 1) True st (r :: rest) a of
-            Just pa =>
-              case secondOf (secondOf pa) of
+            Just (r0, ins0, pool0) =>
+              case pool0 of
                 s :: rest2 =>
                   let
-                    res = scalarInstrs ScalarNatFromInt (firstOf pa) s
-                  in Just (firstOf res, append (firstOf (secondOf pa)) (secondOf res), s :: rest2)
+                    res = scalarInstrs ScalarNatFromInt r0 s
+                  in Just (firstOf res, append ins0 (secondOf res), s :: rest2)
                 [] => Nothing
             Nothing => Nothing
         [] => Nothing
@@ -1759,12 +1739,8 @@ natMulSmall bud st pool c a =
   else
     case genScalarIntoW (bud - 1) True st pool a of
       Nothing => Nothing
-      Just pa =>
-        let
-          r = firstOf pa
-          ins = firstOf (secondOf pa)
-          rest = secondOf (secondOf pa)
-        in if c == 0 then
+      Just (r, ins, rest) =>
+        if c == 0 then
           Just (r, append ins [IMov (OpReg r) (OpImm 0)], rest)
         else if c == 1 then
           Just (r, ins, rest)
@@ -1785,11 +1761,10 @@ genScalarOpGeneric bud wrap st pool op [a] =
   case pool of
     r :: rest =>
       case genScalarIntoW (bud - 1) (childWrap op) st (r :: rest) a of
-        Just pa =>
+        Just (r0, ins0, pool0) =>
           let
-            res = resOf wrap op (firstOf pa) (firstOf pa)
-          in Just
-            (firstOf res, append (firstOf (secondOf pa)) (secondOf res), secondOf (secondOf pa))
+            res = resOf wrap op r0 r0
+          in Just (firstOf res, append ins0 (secondOf res), pool0)
         Nothing => Nothing
     [] => Nothing
 genScalarOpGeneric bud wrap st pool op [a, b] =
@@ -1817,15 +1792,10 @@ genScalarBinOrdered bud wrap st pool op a b =
 genScalarBinLeftFirst : Int -> Bool -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarBinLeftFirst bud wrap st pool op a b =
   case genScalarIntoW (bud - 1) (childWrap op) st (pickFirst pool (needsRax b)) a of
-    Just pa =>
-      case genScalarIntoW (bud - 1) (childWrap op) st (secondOf (secondOf pa)) b of
-        Just pb =>
+    Just (rA, inA, poolA) =>
+      case genScalarIntoW (bud - 1) (childWrap op) st poolA b of
+        Just (rB, inB, restB) =>
           let
-            rA = firstOf pa
-            inA = firstOf (secondOf pa)
-            rB = firstOf pb
-            inB = firstOf (secondOf pb)
-            restB = secondOf (secondOf pb)
             res = resOf (wrap && not (rangeSkips st op a b)) op rA rB
           in Just (firstOf res, append inA (append inB (secondOf res)), rB :: restB)
         Nothing => Nothing
@@ -1834,16 +1804,11 @@ genScalarBinLeftFirst bud wrap st pool op a b =
 genScalarBinRightFirst : Int -> Bool -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarBinRightFirst bud wrap st pool op a b =
   case genScalarIntoW (bud - 1) (childWrap op) st (pickFirst pool (needsRax a)) b of
-    Just pb =>
-      case genScalarIntoW (bud - 1) (childWrap op) st (secondOf (secondOf pb)) a of
+    Just (rB, inB, poolB) =>
+      case genScalarIntoW (bud - 1) (childWrap op) st poolB a of
         -- 结果落在 rA；rB 已被消费。只把 rB 还给池，rA 仍被结果占着。
-        Just pa =>
+        Just (rA, inA, restA) =>
           let
-            rA = firstOf pa
-            inA = firstOf (secondOf pa)
-            rB = firstOf pb
-            inB = firstOf (secondOf pb)
-            restA = secondOf (secondOf pa)
             res = resOf (wrap && not (rangeSkips st op a b)) op rA rB
           in Just (firstOf res, append inB (append inA (secondOf res)), rB :: restA)
         Nothing => Nothing
@@ -1854,19 +1819,12 @@ genScalarBinRightFirst bud wrap st pool op a b =
 genScalarBinSpill : Int -> Bool -> FGen -> List Reg -> ScalarOp -> Ir -> Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarBinSpill bud wrap st pool op a b =
   case genScalarIntoW (bud - 1) (childWrap op) st (pickFirst pool (needsRax b)) a of
-    Just pa =>
+    Just (rA, inA, poolA) =>
       let
-        rA = firstOf pa
-        inA = firstOf (secondOf pa)
-        poolA = secondOf (secondOf pa)
         poolRight = pickFirst (rA :: poolA) (needsRax a)
       in case genScalarIntoW (bud - 1) (childWrap op) st poolRight b of
-        Just pb =>
-          let
-            rB = firstOf pb
-            inB = firstOf (secondOf pb)
-            restB = secondOf (secondOf pb)
-          in case firstNotSame rB restB of
+        Just (rB, inB, restB) =>
+          case firstNotSame rB restB of
             Just rC =>
               let
                 res = resOf (wrap && not (rangeSkips st op a b)) op rC rB
@@ -1920,15 +1878,10 @@ withElse stAfter outer c =
 genScalarBinInto : Int -> Bool -> Bool -> FGen -> List Reg -> Ir -> Ir -> (Reg -> Reg -> (Reg, List Instr)) -> Maybe (Reg, List Instr, List Reg)
 genScalarBinInto bud wrapA wrapB st pool a b mk =
   case genScalarIntoW (bud - 1) wrapA st (pickFirst pool (needsRax b)) a of
-    Just pa =>
-      case genScalarIntoW (bud - 1) wrapB st (secondOf (secondOf pa)) b of
-        Just pb =>
+    Just (rA, inA, poolA) =>
+      case genScalarIntoW (bud - 1) wrapB st poolA b of
+        Just (rB, inB, restB) =>
           let
-            rA = firstOf pa
-            inA = firstOf (secondOf pa)
-            rB = firstOf pb
-            inB = firstOf (secondOf pb)
-            restB = secondOf (secondOf pb)
             res = mk rA rB
           in Just (firstOf res, append inA (append inB (secondOf res)), rB :: restB)
         Nothing => Nothing
@@ -1943,11 +1896,8 @@ genInlineRt st (RtC RtDiv) args =
       case divPlanOf d of
         Just plan =>
           case genDivInto scalarDepthBudget st scalarRegs a plan of
-            Just p =>
-              let
-                r = firstOf p
-                instrs = firstOf (secondOf p)
-              in Just
+            Just (r, instrs, _) =>
+              Just
                 (if sameReg r Rax then instrs else append instrs [IMov (OpReg Rax) (OpReg r)], st)
             Nothing => Nothing
         Nothing => Nothing
@@ -1961,11 +1911,7 @@ genInlineRt st sym args =
       else
         case genScalarOpW scalarDepthBudget (not st.fgAllowDirty) st scalarRegs (firstOf plan) args of
           Nothing => Nothing
-          Just p =>
-            let
-              r = firstOf p
-              instrs = firstOf (secondOf p)
-            in Just (if sameReg r Rax then instrs else append instrs [IMov (OpReg Rax) (OpReg r)], st)
+          Just (r, instrs, _) => Just (if sameReg r Rax then instrs else append instrs [IMov (OpReg Rax) (OpReg r)], st)
 
 -- | 饱和加法用分支而不是 `cmov`：饱和是异常路径，分支预测命中时循环携带链只剩一次
 --   `add`；`cmp` / `cmov` 版本把三次操作（add → cmp → cmov）串进累加器的关键路径。
@@ -1974,13 +1920,11 @@ natAddBranch : FGen -> List Ir -> Maybe (List Instr, FGen)
 natAddBranch st [a, b] =
   case genScalarIntoW scalarDepthBudget True st (pickFirst scalarRegs (needsRax b)) a of
     Nothing => Nothing
-    Just pa =>
-      case genScalarIntoW scalarDepthBudget True st (secondOf (secondOf pa)) b of
+    Just (rA, inA, poolA) =>
+      case genScalarIntoW scalarDepthBudget True st poolA b of
         Nothing => Nothing
-        Just pb =>
+        Just (rB, inB, _) =>
           let
-            rA = firstOf pa
-            rB = firstOf pb
             lP = freshLabel st
             l = firstOf lP
             hot =
@@ -1993,8 +1937,7 @@ natAddBranch st [a, b] =
                 ILabel l
               ]
             tail = if sameReg rA Rax then [] else [IMov (OpReg Rax) (OpReg rA)]
-            instrs =
-              append (firstOf (secondOf pa)) (append (firstOf (secondOf pb)) (append hot tail))
+            instrs = append inA (append inB (append hot tail))
           in Just (instrs, secondOf lP)
 natAddBranch _ _ = Nothing
 
@@ -2215,7 +2158,7 @@ condBranch st (IrRtApp sym args) =
           case atomOperand st b of
             Just ob =>
               case genScalarInto st scalarRegs a of
-                Just pa => Just (append (firstOf (secondOf pa)) [ICmp (OpReg (firstOf pa)) ob], inv)
+                Just (r, ins, _) => Just (append ins [ICmp (OpReg r) ob], inv)
                 Nothing => Nothing
             Nothing => Nothing
         _ => Nothing
@@ -2556,8 +2499,9 @@ genLamApp fuel st isTail bs args body =
     nbind (genArgs (fuel - 1) st args) (
         \p =>
           let
-            st1 = bindLamArgs (secondOf (secondOf p)) bs args (firstOf (secondOf p))
-          in nbind (genExprAt (fuel - 1) st1 isTail (stripTail body)) (\q => NOk (append (firstOf p) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots))
+            (pInstrs, slots, st2) = p
+            st1 = bindLamArgs st2 bs args slots
+          in nbind (genExprAt (fuel - 1) st1 isTail (stripTail body)) (\q => NOk (append pInstrs (firstOf q), restoreBinderScope (secondOf q) st.fgSlots))
       )
 
 -- | 把已求值到槽的形参绑定进作用域：槽 kind 与「已知被调用者」都跟过来。
@@ -2957,10 +2901,8 @@ genLamValue fuel st bs body =
                           -- 闭包体是独立函数，但 `.L` 标签是文件局部的：父函数的
                           -- 分配快路径要排在闭包体用掉的标签之后。
                           stAlloc = { st1 | fgNextLabel = if st1.fgNextLabel > stF.fgNextLabel then st1.fgNextLabel else stF.fgNextLabel }
-                          allocP = genAlloc stAlloc (2 + ncap)
-                          obj = firstOf (secondOf allocP)
-                          st2 = secondOf (secondOf allocP)
-                          bodyIns = append (firstOf allocP) (append (storeCloCode obj lamName) (append (storeCloArity obj arity) (append (storeCapsAt obj 0 caps) (getLocal obj))))
+                          (allocIns, obj, st2) = genAlloc stAlloc (2 + ncap)
+                          bodyIns = append allocIns (append (storeCloCode obj lamName) (append (storeCloArity obj arity) (append (storeCapsAt obj 0 caps) (getLocal obj))))
                           st3 = { st2 | fgLams = lams, fgStatics = append st2.fgStatics stF.fgStatics }
                           -- 闭包函数体里用掉的内部 label 必须回写：否则父函数继续编号会撞名。
                           st4 = { st3 | fgNextLabel = if st3.fgNextLabel > stF.fgNextLabel then st3.fgNextLabel else stF.fgNextLabel }
@@ -3125,13 +3067,10 @@ genCtorGo fuel st ctors ctor args =
 genCtorFinish : Int -> Int -> (List Instr, List Int, FGen) -> NRes (List Instr, FGen)
 genCtorFinish n tag p =
   let
-    st = secondOf (secondOf p)
-    allocP = genAlloc st (1 + n)
-    obj = firstOf (secondOf allocP)
-    body =
-      cat
-        [firstOf p, firstOf allocP, setObjImm obj 0 tag, storeSlotFields obj 1 (firstOf (secondOf p)), getLocal obj]
-  in NOk (body, secondOf (secondOf allocP))
+    (pInstrs, pSlots, st) = p
+    (allocIns, obj, st2) = genAlloc st (1 + n)
+    body = cat [pInstrs, allocIns, setObjImm obj 0 tag, storeSlotFields obj 1 pSlots, getLocal obj]
+  in NOk (body, st2)
 
 -- | record 构造：按运行时字段顺序求值后写入新对象。
 genRecord : Int -> FGen -> String -> List (Int, String) -> List Ir -> NRes (List Instr, FGen)
@@ -3146,12 +3085,10 @@ genRecord fuel st family flds args =
 genRecordFinish : (List Instr, List Int, FGen) -> List (Int, String) -> NRes (List Instr, FGen)
 genRecordFinish p flds =
   let
-    st = secondOf (secondOf p)
-    slots = firstOf (secondOf p)
-    allocP = genAlloc st (listLengthI flds)
-    obj = firstOf (secondOf allocP)
-    body = cat [firstOf p, firstOf allocP, storeSlotFields obj 0 slots, getLocal obj]
-  in NOk (body, secondOf (secondOf allocP))
+    (pInstrs, slots, st) = p
+    (allocIns, obj, st2) = genAlloc st (listLengthI flds)
+    body = cat [pInstrs, allocIns, storeSlotFields obj 0 slots, getLocal obj]
+  in NOk (body, st2)
 
 genProj : Int -> FGen -> Ir -> String -> String -> NRes (List Instr, FGen)
 genProj fuel st base family field =
@@ -3193,9 +3130,8 @@ genRecUpdStart fuel baseInstrs st flds fields =
     let
       baseP = freshSlot st
       baseSlot = firstOf baseP
-      allocP = genAlloc (secondOf baseP) (listLengthI flds)
-      obj = firstOf (secondOf allocP)
-    in nbind (genUpdFields (fuel - 1) (secondOf (secondOf allocP)) baseSlot obj 0 flds fields) (\q => NOk (cat [baseInstrs, setLocal baseSlot, firstOf allocP, firstOf q, getLocal obj], secondOf q))
+      (allocIns, obj, st2) = genAlloc (secondOf baseP) (listLengthI flds)
+    in nbind (genUpdFields (fuel - 1) st2 baseSlot obj 0 flds fields) (\q => NOk (cat [baseInstrs, setLocal baseSlot, allocIns, firstOf q, getLocal obj], secondOf q))
 
 genUpdFields : Int -> FGen -> Int -> Int -> Int -> List (Int, String) -> List (String, Ir) -> NRes (List Instr, FGen)
 genUpdFields fuel st baseSlot obj idx flds fields =
@@ -3826,13 +3762,12 @@ genDefs all pools floats recNames allocs fams labels threaded pfacts (d :: rest)
   in nbind (genDefFunc all pools floats recNames allocs fams start threaded defFacts d) (
       \p =>
         let
-          next = firstOf (secondOf p)
-          statics = secondOf (secondOf p)
+          (funcs, next, statics) = p
           restFacts =
             case pfacts of
               _ :: more => more
               [] => []
-        in genDefs all pools floats recNames allocs fams (putLabelCount key next labels) threaded restFacts rest (firstOf p :: acc) (append statics statAcc)
+        in genDefs all pools floats recNames allocs fams (putLabelCount key next labels) threaded restFacts rest (funcs :: acc) (append statics statAcc)
     )
 
 -- | 不会分配堆的运行时符号（整数 / 位运算 / 比较 / 字符串只读 / obs / 打印 / 陷阱）。
@@ -4729,8 +4664,8 @@ buildWithDump fullChecks program printResult dump =
                                     NFail err => NativeRejected (nativeAuditEnrich err cpsOrdered)
                                     NOk pair =>
                                       let
-                                        progFuncs = firstOf pair
-                                        statics = dedupeClosures (secondOf (secondOf pair))
+                                        (progFuncs, _next, statics0) = pair
+                                        statics = dedupeClosures statics0
                                         bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
                                         baseFuncs = dedupeFuncs (append bridgeFuncs (append nativeRtFuncs progFuncs))
                                         -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。

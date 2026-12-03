@@ -1,4 +1,4 @@
--- 记录 / 元组字段投影是构造子的真子项；`case <投影>` 的模式仍然继承尺寸。
+-- 记录字段投影是构造子的真子项；`case <投影>` 的模式仍然继承尺寸。元组按位置模式解构。
 import Prelude
 
 record Node2 where
@@ -17,11 +17,9 @@ data Nat : Type where
   Zero : Nat
   Succ : Nat -> Nat
 
-pairSum : Pair Nat Nat -> Int
-pairSum p =
-  case p.first of
-    Zero => 0
-    Succ n => pairSum (Pair n (secondOf p))
+pairSum : (Nat, Nat) -> Int
+pairSum (Zero, _) = 0
+pairSum (Succ n, y) = pairSum (n, y)
 
 main : Int
-main = treeSum Leaf + pairSum (Pair Zero Zero)
+main = treeSum Leaf + pairSum (Zero, Zero)

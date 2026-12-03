@@ -14,7 +14,6 @@
 module Vuna.Obs.Validate where
 
 import Base.Data.List as List
-import Base.Data.Pair as Pair
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Json
@@ -222,7 +221,8 @@ checkOrderGo ((line, ev) :: rest) seen =
 -- | 内部：按 `(pid,tid)` 查已记录的最后一条事件区间。
 lookupPairOf : (Int, Int) -> List ((Int, Int), Int, Int) -> Maybe (Int, Int)
 lookupPairOf key [] = Nothing
-lookupPairOf key ((k, v) :: rest) = if sameKey key k then Just v else lookupPairOf key rest
+lookupPairOf key ((k, ts, endTs) :: rest) =
+  if sameKey key k then Just (ts, endTs) else lookupPairOf key rest
 
 -- | 内部：两个 `(pid,tid)` 键是否相同。
 sameKey : (Int, Int) -> (Int, Int) -> Bool
@@ -231,7 +231,8 @@ sameKey (p1, t1) (p2, t2) = p1 == p2 && t1 == t2
 -- | 内部：从记录表里删掉某个 `(pid,tid)` 键（用新值覆盖旧值）。
 removePairOf : (Int, Int) -> List ((Int, Int), Int, Int) -> List ((Int, Int), Int, Int)
 removePairOf key [] = []
-removePairOf key ((k, v) :: rest) = if sameKey key k then rest else (k, v) :: removePairOf key rest
+removePairOf key ((k, ts, endTs) :: rest) =
+  if sameKey key k then rest else (k, ts, endTs) :: removePairOf key rest
 
 -- ---------------------------------------------------------------
 -- 7) 词汇表

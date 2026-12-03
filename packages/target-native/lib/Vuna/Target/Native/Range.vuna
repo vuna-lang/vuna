@@ -18,7 +18,6 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
@@ -112,7 +111,7 @@ maxInt2 a b = if a >= b then a else b
 
 lookupRange : Int -> List (Int, Int, Int) -> (Int, Int)
 lookupRange _ [] = fullRange
-lookupRange id (p :: rest) = if firstOf p == id then secondOf p else lookupRange id rest
+lookupRange id ((k, lo, hi) :: rest) = if k == id then (lo, hi) else lookupRange id rest
 
 addRanges : (Int, Int) -> (Int, Int) -> (Int, Int)
 addRanges (al, ah) (bl, bh) = (satAdd al bl, satAdd ah bh)
@@ -217,17 +216,14 @@ narrow : List (Int, Int, Int) -> Int -> (Int, Int) -> List (Int, Int, Int)
 narrow env binderId new =
   case intersectRange (lookupRange binderId env) new of
     Nothing => []
-    Just r => [(binderId, r)]
+    Just (lo, hi) => [(binderId, lo, hi)]
 
 export factsThen : List (Int, Int, Int) -> Ir -> List (Int, Int, Int)
 factsThen env (IrRtApp sym [a, b]) =
   case cmpShape (irRtSymText sym) a b of
     Nothing => []
-    Just p =>
-      let
-        k = firstOf (secondOf p)
-        binderId = secondOf (secondOf p)
-      in case thenRange (firstOf p) k of
+    Just (opName, k, binderId) =>
+      case thenRange opName k of
         Nothing => []
         Just r => narrow env binderId r
 factsThen _ _ = []
@@ -236,11 +232,8 @@ export factsElse : List (Int, Int, Int) -> Ir -> List (Int, Int, Int)
 factsElse env (IrRtApp sym [a, b]) =
   case cmpShape (irRtSymText sym) a b of
     Nothing => []
-    Just p =>
-      let
-        k = firstOf (secondOf p)
-        binderId = secondOf (secondOf p)
-      in case elseRange (firstOf p) k of
+    Just (opName, k, binderId) =>
+      case elseRange opName k of
         Nothing => []
         Just r => narrow env binderId r
 factsElse _ _ = []

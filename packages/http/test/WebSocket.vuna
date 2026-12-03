@@ -19,28 +19,28 @@ main =
         pure ""
 
 -- | 一条检查是否通过。
-isPassing : Pair String Bool -> Bool
-isPassing p = p.second
+isPassing : (String, Bool) -> Bool
+isPassing p = secondOf p
 
 -- | 检查名。
-nameOf : Pair String Bool -> String
-nameOf p = p.first
+nameOf : (String, Bool) -> String
+nameOf p = firstOf p
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "accept-key" acceptKeyCheck,
-    Pair "handshake-ok" handshakeOk,
-    Pair "handshake-missing-upgrade" handshakeMissingUpgrade,
-    Pair "handshake-bad-version" handshakeBadVersion,
-    Pair "text-roundtrip" textRoundtrip,
-    Pair "ping-pong" pingPong,
-    Pair "close-code" closeCodeCheck,
-    Pair "two-frames" twoFrames,
-    Pair "need-more" needMore,
-    Pair "unmasked-rejected" unmaskedRejected,
-    Pair "fragmented-rejected" fragmentedRejected,
-    Pair "handshake-response" handshakeResponseCheck
+    ("accept-key", acceptKeyCheck),
+    ("handshake-ok", handshakeOk),
+    ("handshake-missing-upgrade", handshakeMissingUpgrade),
+    ("handshake-bad-version", handshakeBadVersion),
+    ("text-roundtrip", textRoundtrip),
+    ("ping-pong", pingPong),
+    ("close-code", closeCodeCheck),
+    ("two-frames", twoFrames),
+    ("need-more", needMore),
+    ("unmasked-rejected", unmaskedRejected),
+    ("fragmented-rejected", fragmentedRejected),
+    ("handshake-response", handshakeResponseCheck)
   ]
 
 -- | RFC 6455 §1.3 的标准握手向量。
@@ -54,7 +54,7 @@ wsRequest =
     "GET"
     "/ws"
     "HTTP/1.1"
-    [Pair "Upgrade" "websocket", Pair "Connection" "keep-alive, Upgrade", Pair "Sec-WebSocket-Version" "13", Pair "Sec-WebSocket-Key" "dGhlIHNhbXBsZSBub25jZQ=="]
+    [("Upgrade", "websocket"), ("Connection", "keep-alive, Upgrade"), ("Sec-WebSocket-Version", "13"), ("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")]
     ""
 
 handshakeOk : Bool
@@ -65,13 +65,13 @@ handshakeOk =
 
 handshakeMissingUpgrade : Bool
 handshakeMissingUpgrade =
-  case Ws.handshake (Req.Request "GET" "/ws" "HTTP/1.1" [Pair "Connection" "Upgrade"] "") of
+  case Ws.handshake (Req.Request "GET" "/ws" "HTTP/1.1" [("Connection", "Upgrade")] "") of
     Ws.HandshakeBad _ => True
     Ws.HandshakeOk _ => False
 
 handshakeBadVersion : Bool
 handshakeBadVersion =
-  case Ws.handshake (Req.Request "GET" "/ws" "HTTP/1.1" [Pair "Upgrade" "websocket", Pair "Connection" "Upgrade", Pair "Sec-WebSocket-Version" "8"] "") of
+  case Ws.handshake (Req.Request "GET" "/ws" "HTTP/1.1" [("Upgrade", "websocket"), ("Connection", "Upgrade"), ("Sec-WebSocket-Version", "8")] "") of
     Ws.HandshakeBad _ => True
     Ws.HandshakeOk _ => False
 

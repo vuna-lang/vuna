@@ -20,21 +20,21 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "tbl-mk" tblMkOk,
-    Pair "tbl-record" tblRecordOk,
-    Pair "tbl-proj" tblProjOk,
-    Pair "tbl-recupd-base" tblRecUpdBaseOk,
-    Pair "tbl-recupd-body" tblRecUpdBodyOk,
-    Pair "tbl-recupd-tele-depth" tblRecUpdTeleDepthOk,
-    Pair "at-mk" atMkOk,
-    Pair "at-recupd-tele-depth" atRecUpdTeleDepthOk,
-    Pair "closed-record" closedRecordOk,
-    Pair "closed-at-agree" closedAtAgree,
-    Pair "out-of-scope-kept" outOfScopeKept,
-    Pair "promote-recupd" promoteRecUpdOk
+    ("tbl-mk", tblMkOk),
+    ("tbl-record", tblRecordOk),
+    ("tbl-proj", tblProjOk),
+    ("tbl-recupd-base", tblRecUpdBaseOk),
+    ("tbl-recupd-body", tblRecUpdBodyOk),
+    ("tbl-recupd-tele-depth", tblRecUpdTeleDepthOk),
+    ("at-mk", atMkOk),
+    ("at-recupd-tele-depth", atRecUpdTeleDepthOk),
+    ("closed-record", closedRecordOk),
+    ("closed-at-agree", closedAtAgree),
+    ("out-of-scope-kept", outOfScopeKept),
+    ("promote-recupd", promoteRecUpdOk)
   ]
 
 -- 闭解：元变量 0 解成 `TInt 7`（`quote` 后无自由变量、无负索引，三条入口都应内联）。

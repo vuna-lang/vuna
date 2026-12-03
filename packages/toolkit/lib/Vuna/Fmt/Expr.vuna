@@ -6,8 +6,10 @@
 -- `formatFuelBound` 作为固定预算。
 module Vuna.Fmt.Expr where
 
+import Base.Data.List as List
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Tuple
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Fixity
 import Vuna.Compiler.Frontend.Lexer
@@ -638,14 +640,11 @@ listExprCons a rest =
     Just elems => Just (a :: elems)
     Nothing => Nothing
 
--- 元组语法（parser 保留名）右嵌套展开成元素表；`Nothing` = 不是元组语法。
+-- 元组语法（parser 保留名）：扁平 n 元应用，实参个数必须等于 arity。
 tupleExprElems : Expr -> Maybe (List Expr)
-tupleExprElems (EApp (EVar name _) [a, b] _) =
+tupleExprElems (EApp (EVar name _) args _) =
   case classify name of
-    Just RsTuplePair =>
-      case tupleExprElems b of
-        Just rest => Just (a :: rest)
-        Nothing => Just [a, b]
+    Just (RsTuple a) => if List.length args == tupleArityInt a then Just args else Nothing
     _ => Nothing
 tupleExprElems _ = Nothing
 
@@ -661,18 +660,8 @@ ascribeParts _ = Nothing
 tuplePatElemsOf : String -> List Pat -> Maybe (List Pat)
 tuplePatElemsOf name pats =
   case classify name of
-    Just RsTuplePair =>
-      case pats of
-        [a, b] =>
-          case tuplePatElems b of
-            Just rest => Just (a :: rest)
-            Nothing => Just [a, b]
-        _ => Nothing
+    Just (RsTuple a) => if List.length pats == tupleArityInt a then Just pats else Nothing
     _ => Nothing
-
-tuplePatElems : Pat -> Maybe (List Pat)
-tuplePatElems (PCon name pats _) = tuplePatElemsOf name pats
-tuplePatElems _ = Nothing
 
 -- | 内部：单行渲染入口：能单行就给 `Just`，含块结构或 fuel 用尽给 `Nothing`。
 inlineExprGo : Int -> List FixityDecl -> FmtCtx -> Expr -> Maybe String

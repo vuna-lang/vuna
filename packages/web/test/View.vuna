@@ -16,36 +16,35 @@ main =
         pure ""
 
 -- | 一条检查是否通过。
-isPassing : Pair String Bool -> Bool
-isPassing p = p.second
+isPassing : (String, Bool) -> Bool
+isPassing p = secondOf p
 
 -- | 检查名。
-nameOf : Pair String Bool -> String
-nameOf p = p.first
+nameOf : (String, Bool) -> String
+nameOf p = firstOf p
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "text-escaped" (V.renderView (V.Text "<b>&\"'") == "&lt;b&gt;&amp;&quot;&#39;"),
-    Pair
-      "attr-escaped"
-      (V.renderView (V.Element "a" [Pair "href" "/x?a=1&b=2"] [V.Text "x"]) == "<a href=\"/x?a=1&amp;b=2\">x</a>"),
-    Pair "void-no-close" (V.renderView (V.Element "br" [] []) == "<br>"),
-    Pair
-      "void-with-attrs"
-      (V.renderView (V.Element "img" [Pair "src" "a.png"] []) == "<img src=\"a.png\">"),
-    Pair
-      "nesting"
-      (V.renderView (V.Element "div" [] [V.Element "p" [] [V.Text "hi"]]) == "<div><p>hi</p></div>"),
-    Pair "fragment" (V.renderView (V.Fragment [V.Text "a", V.Text "b"]) == "ab"),
-    Pair "raw-passthrough" (V.renderView (V.Raw "<br>") == "<br>"),
-    Pair
-      "bad-attr-dropped"
-      (V.renderView (V.Element "div" [Pair "on click" "x"] []) == "<div></div>"),
-    Pair
-      "attr-order"
-      (V.renderView (V.Element "a" [Pair "b" "2", Pair "a" "1"] []) == "<a b=\"2\" a=\"1\"></a>"),
-    Pair
-      "document"
-      (contains "<!doctype html>" (V.renderView (V.document "t" [V.Text "x"])) && contains "<title>t</title>" (V.renderView (V.document "t" [V.Text "x"])))
+    ("text-escaped", V.renderView (V.Text "<b>&\"'") == "&lt;b&gt;&amp;&quot;&#39;"),
+    ("attr-escaped",
+      (
+        V.renderView (V.Element "a" [("href", "/x?a=1&b=2")] [V.Text "x"])
+          == "<a href=\"/x?a=1&amp;b=2\">x</a>"
+      )),
+    ("void-no-close", V.renderView (V.Element "br" [] []) == "<br>"),
+    ("void-with-attrs",
+      (V.renderView (V.Element "img" [("src", "a.png")] []) == "<img src=\"a.png\">")),
+    ("nesting",
+      (V.renderView (V.Element "div" [] [V.Element "p" [] [V.Text "hi"]]) == "<div><p>hi</p></div>")),
+    ("fragment", V.renderView (V.Fragment [V.Text "a", V.Text "b"]) == "ab"),
+    ("raw-passthrough", V.renderView (V.Raw "<br>") == "<br>"),
+    ("bad-attr-dropped", (V.renderView (V.Element "div" [("on click", "x")] []) == "<div></div>")),
+    ("attr-order",
+      (V.renderView (V.Element "a" [("b", "2"), ("a", "1")] []) == "<a b=\"2\" a=\"1\"></a>")),
+    ("document",
+      (
+        contains "<!doctype html>" (V.renderView (V.document "t" [V.Text "x"]))
+          && contains "<title>t</title>" (V.renderView (V.document "t" [V.Text "x"]))
+      ))
   ]

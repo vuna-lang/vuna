@@ -18,16 +18,16 @@ main =
         _ <- exitWith 1
         pure ""
 
-results : List (Pair String Bool)
+results : List (String, Bool)
 results =
   [
-    Pair "all-tags-ocaml-full" allTagsOcamlFull,
-    Pair "native-missing-stdin-net" nativeMissingStdinNet,
-    Pair "wasm-missing-process" wasmMissingProcess,
-    Pair "wasm-partial-clock-fs" wasmPartialClockFs,
-    Pair "wasm-unsupported-filter" wasmUnsupportedFilter,
-    Pair "row-tags-order" rowTagsOk,
-    Pair "row-tags-wasm" rowTagsWasmOk
+    ("all-tags-ocaml-full", allTagsOcamlFull),
+    ("native-missing-stdin-net", nativeMissingStdinNet),
+    ("wasm-missing-process", wasmMissingProcess),
+    ("wasm-partial-clock-fs", wasmPartialClockFs),
+    ("wasm-unsupported-filter", wasmUnsupportedFilter),
+    ("row-tags-order", rowTagsOk),
+    ("row-tags-wasm", rowTagsWasmOk)
   ]
 
 consoleTag : String
