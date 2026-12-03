@@ -184,10 +184,11 @@ driverOf opts sources =
         (map (\a => "area:${a}") opts.unitAreas)
         opts.unitTiers
         opts.unitMatrices
+        opts.unitBackends
         opts.unitJobs
         opts.unitFailFast
         opts.unitStrictSkips
-    dopts = TDriver.DriverOpts engine Nothing TDriver.ReportPretty
+    dopts = TDriver.DriverOpts engine Nothing TDriver.ReportPretty []
     driver = TDriver.emptyDriver
   in TDriver.withOpts dopts (appendSources sources driver)
 
@@ -330,7 +331,7 @@ caseOf : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -
 caseOf ctx inputs clean spec =
   let
     tags = ["unit", "area:tests"]
-    meta = TCase.Meta tags "fast" "tool" TCase.Process TCase.Shared spec.specTimeout
+    meta = TCase.Meta tags "fast" "tool" TCase.Process TCase.Shared spec.specTimeout 0
     body = caseBody ctx inputs clean spec
   in TCase.Case spec.specId meta TCase.Ready body
 
