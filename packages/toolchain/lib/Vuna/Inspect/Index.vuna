@@ -1,14 +1,19 @@
--- | 源码索引类命令：`vuna-dev map`（模块总览 / 符号定位 / 影响面）、`vuna-dev api`、`vuna-dev goal`。
+-- | 源码索引类命令：`map`（模块总览 / 符号定位 / 影响面）、`api`、`goal`。
+--
+-- 由 `vuna-dev` 与 `vuna test` 的进程内 `cli:` 分派共用；命令表在 `Vuna.Inspect.Spec`。
 --
 -- 索引每次调用从源重建，不落盘；没有「刷新索引」命令（详见 `Vuna.Index`）。
 -- `goal` 走容错入口，未解洞不让查询失败。
-module Vuna.Cli.Index where
+module Vuna.Inspect.Index where
 
 import Vuna.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
+import Vuna.Plugin.Help as PluginHelp
+import Vuna.Index.Render as IndexRender
+import Base.Data.String
 import Vuna.Cli.Err
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Inspect.Spec as InspectSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Elab.Driver
 import Vuna.Compiler.Elab.Term
@@ -26,49 +31,49 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Types as EffTypes
 
--- | `vuna-dev map` 的入口：`find` / `impact` 是子命令，无子命令时打印模块总览。
-export mapArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-mapArgs ("find" :: more) = findArgs more
-mapArgs ("impact" :: more) = impactArgs more
-mapArgs rest =
-  case parseTableArgs "vuna-dev" DevSpec.commands ["map"] rest of
+-- | `map` 的入口：`find` / `impact` 是子命令，无子命令时打印模块总览。
+export mapArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+mapArgs prog ("find" :: more) = findArgs prog more
+mapArgs prog ("impact" :: more) = impactArgs prog more
+mapArgs prog rest =
+  case parseTableArgs prog InspectSpec.commands ["map"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case parsed.positionals of
-        [] => printOverview
-        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["map"]
+        [] => printOverview prog
+        _ => usageErrorForInAs prog InspectSpec.commands ["map"]
 
--- | 内部：`vuna-dev map find <Module.name>`——恰好一个查询串。
-findArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-findArgs more =
-  case parseTableArgs "vuna-dev" DevSpec.commands ["map", "find"] more of
+-- | 内部：`map find <Module.name>`——恰好一个查询串。
+findArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+findArgs prog more =
+  case parseTableArgs prog InspectSpec.commands ["map", "find"] more of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case parsed.positionals of
-        [query] => runFind query
-        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["map", "find"]
+        [query] => runFind prog query
+        _ => usageErrorForInAs prog InspectSpec.commands ["map", "find"]
 
--- | 内部：`vuna-dev map impact <Module.name>`——恰好一个查询串。
-impactArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-impactArgs more =
-  case parseTableArgs "vuna-dev" DevSpec.commands ["map", "impact"] more of
+-- | 内部：`map impact <Module.name>`——恰好一个查询串。
+impactArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+impactArgs prog more =
+  case parseTableArgs prog InspectSpec.commands ["map", "impact"] more of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case parsed.positionals of
-        [query] => runImpact query
-        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["map", "impact"]
+        [query] => runImpact prog query
+        _ => usageErrorForInAs prog InspectSpec.commands ["map", "impact"]
 
 -- | 内部：在 workspace 根上构建（或复用缓存的）源码索引后执行回调；非 workspace 是输入错误
 -- （exit 2），不会输出空索引。
-withIndex : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => (Index -> Eff r Int) -> Eff r Int
-withIndex f =
+withIndex : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> (Index -> Eff r Int) -> Eff r Int
+withIndex prog f =
   do
     found <- findManifestDirMaybe "."
     case found of
       Nothing =>
         do
           cwd <- envGetCwd
-          toolError "not inside a vuna workspace (no vuna.toml found from ${cwd}); run `vuna-dev map` from a package or workspace root"
+          toolError "not inside a vuna workspace (no vuna.toml found from ${cwd}); run `${prog} map` from a package or workspace root"
       Just _ =>
         do
           built <- loadOrBuild "."
@@ -77,12 +82,12 @@ withIndex f =
             OkC index => f index
 
 -- | 内部：打印模块总览。
-printOverview : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Eff r Int
-printOverview =
-  withIndex (
+printOverview : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r Int
+printOverview prog =
+  withIndex prog (
       \index =>
         do
-          _ <- consolePrint "${renderOverview index}\n"
+          _ <- consolePrint "${IndexRender.renderOverview index}\n"
           pure 0
     )
 
@@ -95,9 +100,9 @@ printSymLines (s :: rest) =
     printSymLines rest
 
 -- | 内部：定位符号——先逐行打印命中，再按命中数给退出码：0 唯一命中、1 无命中、2 多个候选。
-runFind : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r Int
-runFind query =
-  withIndex (
+runFind : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r Int
+runFind prog query =
+  withIndex prog (
       \index =>
         case findSymbol index query of
           ErrC e => toolFailure (diagText e)
@@ -119,9 +124,9 @@ symLineText s =
   "${symFullName s}  (${symLine s}:${symCol s})${if symSig s == "" then "" else "  ${symSig s}"}"
 
 -- | 内部：打印某符号的改动影响面（受影响模块 + 测试标签）；查询失败 exit 1。
-runImpact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r Int
-runImpact query =
-  withIndex (
+runImpact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r Int
+runImpact prog query =
+  withIndex prog (
       \index =>
         case impactOf index query of
           ErrC e => toolFailure (diagText e)
@@ -131,20 +136,20 @@ runImpact query =
               pure 0
     )
 
--- | `vuna-dev api <Module.name>` 的入口：恰好一个模块名。
-export apiArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-apiArgs rest =
-  case parseTableArgs "vuna-dev" DevSpec.commands ["api"] rest of
+-- | `api <Module.name>` 的入口：恰好一个模块名。
+export apiArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+apiArgs prog rest =
+  case parseTableArgs prog InspectSpec.commands ["api"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case parsed.positionals of
-        [modName] => runApi modName
-        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["api"]
+        [modName] => runApi prog modName
+        _ => usageErrorForInAs prog InspectSpec.commands ["api"]
 
 -- | 内部：打印某模块的签名面（含注释与行号）；模块不存在 exit 1。
-runApi : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r Int
-runApi modName =
-  withIndex (
+runApi : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r Int
+runApi prog modName =
+  withIndex prog (
       \index =>
         case renderApi index modName of
           ErrC e => toolFailure (diagText e)
@@ -154,15 +159,15 @@ runApi modName =
               pure 0
     )
 
--- | `vuna-dev goal <file.vuna>` 的入口：恰好一个 DT 源文件。
-export goalArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-goalArgs rest =
-  case parseTableArgs "vuna-dev" DevSpec.commands ["goal"] rest of
+-- | `goal <file.vuna>` 的入口：恰好一个 DT 源文件。
+export goalArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+goalArgs prog rest =
+  case parseTableArgs prog InspectSpec.commands ["goal"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       case parsed.positionals of
         [file] => goalRun file
-        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["goal"]
+        _ => usageErrorForInAs prog InspectSpec.commands ["goal"]
 
 -- | 内部：列出文件里每个洞 `_` 的位置、目标类型与上下文；没有洞时只打印
 -- `<file>: no holes`。

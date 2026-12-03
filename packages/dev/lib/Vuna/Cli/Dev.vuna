@@ -8,8 +8,8 @@ module Vuna.Cli.Dev where
 
 import Vuna.Cli.Args
 import Vuna.Cli.Checks
-import Vuna.Cli.Index
-import Vuna.Explain
+import Vuna.Inspect.Index as InspectIndex
+import Vuna.Inspect.Errors as InspectErrors
 import Vuna.Cli.Spec
 import Vuna.Dev.Spec as DevSpec
 import Vuna.Plugin.Command
@@ -38,11 +38,11 @@ devArgs ("obs" :: more) = runObs more
 devArgs ("ir" :: "dump" :: more) = irDumpArgs more
 devArgs ("ir" :: "decode" :: more) = irDecodeArgs more
 devArgs ("macro" :: more) = macroArgs more
-devArgs ("map" :: more) = mapArgs more
-devArgs ("api" :: more) = apiArgs more
-devArgs ("goal" :: more) = goalArgs more
-devArgs ("errors" :: "list" :: more) = runExplainList more
-devArgs ("errors" :: "explain" :: more) = runExplainCode more
+devArgs ("map" :: more) = InspectIndex.mapArgs "vuna-dev" more
+devArgs ("api" :: more) = InspectIndex.apiArgs "vuna-dev" more
+devArgs ("goal" :: more) = InspectIndex.goalArgs "vuna-dev" more
+devArgs ("errors" :: "list" :: more) = InspectErrors.runExplainList "vuna-dev" more
+devArgs ("errors" :: "explain" :: more) = InspectErrors.runExplainCode "vuna-dev" more
 devArgs ("errors" :: "gen" :: genArgs) = genErrorsArgs genArgs
 devArgs ["errors"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["errors"]
 devArgs ("errors" :: bad :: _) =
