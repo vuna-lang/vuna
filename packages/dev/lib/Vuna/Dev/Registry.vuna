@@ -1,4 +1,4 @@
--- | `vuna-dev` 插件入口：仓库专用的开发/维护命令（suite / 观测 / 错误码文档 / IR dump）。
+-- | `vuna-dev` 插件入口：仓库专用的开发/维护命令（测试账本 / 观测 / 错误码文档 / IR dump）。
 --
 -- 命令面见 [Vuna.Dev.Spec]；`--vuna-describe [FILE]` 输出 describe v1 命令表，入口据此
 -- 把它合并进帮助与路由。产品工具链不 import 这里的任何模块。

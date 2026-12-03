@@ -1,5 +1,5 @@
 -- 认领账本（`Vuna.Test.Features`）的纯解析与判定：选择器匹配、未认领 / stale
--- 报告、耗时表 stale / unweighted 统计。`--audit-ledger` 的 CI 检查复用同一组函数。
+-- 报告、耗时表 stale / unweighted 统计。`vuna-dev test ledger` 的 CI 检查复用同一组函数。
 import Base
 import Vuna.Test.Features
 import Base.Effect.Core

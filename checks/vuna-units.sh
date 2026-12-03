@@ -1,5 +1,5 @@
 #!/bin/sh
-# checks.vuna-tests-units：包内单测（`vuna test <pkg>`，各包顶层 test/*.vuna）。
+# checks.vuna-tests-units：包内单测（`vuna test --all --units-only`，各包顶层 test/*.vuna）。
 #
 # 与 suite 分开成独立 derivation：suite 分片只承担 corpus / steps，单测作为一个整体
 # 并行跑，既不挂在 gate 的尾巴上串行，也不会被每个 shard 重复执行。

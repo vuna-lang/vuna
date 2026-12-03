@@ -1006,11 +1006,34 @@ parsePackageTestFile path =
               let dir = parentOf path
               found <- findRepoRoot dir
               let repoRoot = if found == "/" || found == "" then dir else found
-              pure (buildPackageTest path dir repoRoot entries)
+              defaults <- workspaceTestDefaults repoRoot
+              pure (buildPackageTest path dir repoRoot defaults entries)
+
+-- | 内部：workspace 根的 `[test]` 默认值（jobs / timeout）；读不到时回落 0 / 300。
+workspaceTestDefaults : Member nFs FsOp r => String -> Eff r (Int, Int)
+workspaceTestDefaults root =
+  do
+    exists <- pathExistsFile "${root}/vuna.toml"
+    if not exists then
+      pure (0, 300)
+    else
+      do
+        text <- fsReadFile "${root}/vuna.toml"
+        case parseTomlAt "${root}/vuna.toml" text of
+          ErrC _ => pure (0, 300)
+          OkC entries =>
+            pure (
+                case getInt ["test"] "jobs" entries of
+                  OkC (Just j) =>
+                    case getInt ["test"] "timeout" entries of
+                      OkC (Just t) => (j, t)
+                      _ => (j, 300)
+                  _ => (0, 300)
+              )
 
 -- | 内部：`[test.*]` → 现有 `[suite]` / `[family.*]` 模型；owner / name / jobs / timeout 派生。
-buildPackageTest : String -> String -> String -> List TomlEntry -> Check Suite
-buildPackageTest path dir repoRoot entries =
+buildPackageTest : String -> String -> String -> (Int, Int) -> List TomlEntry -> Check Suite
+buildPackageTest path dir repoRoot defaults entries =
   let
     owner =
       case getStr ["package"] "name" entries of
@@ -1021,8 +1044,8 @@ buildPackageTest path dir repoRoot entries =
       [
         TomlEntry ["suite"] "name" (TStr (runtimeNameOf owner)) 0,
         TomlEntry ["suite"] "owner" (TStr owner) 0,
-        TomlEntry ["suite"] "jobs" (TInt 0) 0,
-        TomlEntry ["suite"] "timeout" (TInt 300) 0
+        TomlEntry ["suite"] "jobs" (TInt (firstOf defaults)) 0,
+        TomlEntry ["suite"] "timeout" (TInt (secondOf defaults)) 0
       ]
   in buildSuiteWithEntries path repoRoot (append normalized derived)
 
