@@ -70,7 +70,7 @@ let
     "lint"
     "lsp"
     "repl"
-    "test-cli"
+    "test"
     "dev"
     "plugin-web"
     "target-native"
@@ -354,12 +354,11 @@ let
 
   vuna-test = mkPlugin {
     name = "vuna-test-${version}";
-    pkg = "vuna-test-cli";
-    dir = "test-cli";
-    deps = pkgDeps.test-cli;
+    pkg = "vuna-test";
+    dir = "test";
+    deps = pkgDeps.test;
     description = "vuna test plugin";
     propagateStore = true;
-    installAs = "vuna-test";
   };
 
   vuna-target-native = mkPlugin {

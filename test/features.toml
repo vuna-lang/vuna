@@ -1,4 +1,4 @@
-# 认领账本：feature → case 选择器（由 `vuna-dev test ledger` 校验）。
+# 认领账本：feature → case 选择器（由 `vuna test --all --audit-ledger` 校验）。
 #
 # 选择器三种写法：
 #   * `owner/family/`          前缀（整个 family）

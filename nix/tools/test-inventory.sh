@@ -4,8 +4,8 @@
 #   sh nix/tools/test-inventory.sh --write   # 重写 min_cases / docs 生成块 / area-counts.json
 #   sh nix/tools/test-inventory.sh --check   # 校验上面三处与 discovery 一致，并检查 smoke 账本
 #
-# 输入是 `vuna-dev test inventory` 的 JSONL（不编译、不执行 case）。
-# 本地不传 VUNA_DEV 时按当前树构建一次 `.#vuna-dev`；CI check 里直接用注入的 $VUNA_DEV。
+# 输入是 `vuna test --all --inventory` 的 JSONL（不编译、不执行 case）。
+# 本地不传 VUNA 时按当前树构建一次 `.#vuna`；CI check 里直接用注入的 $VUNA。
 set -eu
 
 mode=${1:?usage: test-inventory.sh --write|--check}
@@ -20,15 +20,15 @@ esac
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$repo"
 
-: "${VUNA_DEV:=}"
-if [ -z "$VUNA_DEV" ]; then
-  VUNA_DEV=$(nix build .#vuna-dev --no-link --print-out-paths)/bin/vuna-dev
+: "${VUNA:=}"
+if [ -z "$VUNA" ]; then
+  VUNA=$(nix build .#vuna --no-link --print-out-paths)/bin/vuna
 fi
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/vuna-inventory.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
-"$VUNA_DEV" test inventory >"$tmp/inventory.jsonl"
+"$VUNA" test --all --inventory >"$tmp/inventory.jsonl"
 
 jq -s 'group_by(.owner) | map({key: .[0].owner, value: length}) | from_entries' \
   "$tmp/inventory.jsonl" >"$tmp/owners.json"

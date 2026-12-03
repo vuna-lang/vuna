@@ -98,8 +98,7 @@ vuna help [<command>...]
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
-vuna test [DIR] [--all]         测试入口（unit / typed / family / steps）
-vuna-dev test inventory|audit|ledger   测试账本维护
+vuna test [DIR] [--all]         测试入口（unit / typed / family / steps；--inventory / --audit-ledger 走账本）
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
 vuna-dev api <Module.name>          模块签名面
 vuna-dev goal <file.vuna>           洞的目标与上下文
