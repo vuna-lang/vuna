@@ -521,20 +521,29 @@ ifaceModsWithRaw pkgs mods0 =
     srcTbl = srcTblOf mods
   in map (withAddr srcTbl) mods
 
-ifaceModsWithEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosurePkg -> Eff r (List ClosureMod)
-ifaceModsWithEff ctx pkgs =
+-- | 闭包扫描（读源 + 分配地址）的唯一 Eff 边界：进入 / 退出各打一个零宽度的
+-- `vuna.iface.compute` 标记（`Eff` 动作不能被纯跨度包住）。check 与工具路径都经过这里，
+-- 标记随扫描走，不再只挂在 `ifaceModsEff` 这一个入口上。
+scanClosureModsEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosurePkg -> Eff r (List ClosureMod, Int)
+scanClosureModsEff ctx pkgs =
   do
-    -- 阶段标记（`Eff` 动作不能被纯跨度包住，只能打零宽度点）：进入 / 退出各一个
-    -- `vuna.iface.compute`，与下面的 `iface-mods-phases` 文本行并存。
     _ <- obsMarkEff "vuna.iface.compute"
     ta <- clockNow
     mods0 <- closureModsEff ctx pkgs
     tb <- clockNow
+    _ <- obsMarkEff "vuna.iface.compute"
+    pure (mods0, tb - ta)
+
+ifaceModsWithEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List ClosurePkg -> Eff r (List ClosureMod)
+ifaceModsWithEff ctx pkgs =
+  do
+    scanned <- scanClosureModsEff ctx pkgs
     let
+      mods0 = firstOf scanned
+      closureMs = secondOf scanned
       assigned = ifaceModsWithRaw pkgs mods0
     in do
-      _ <- pure (log! "info" "iface-mods-phases n=${strFromInt (length assigned)} closure=${strFromInt ((tb - ta) / 1000)}ms assign=direct")
-      _ <- obsMarkEff "vuna.iface.compute"
+      _ <- pure (log! "info" "iface-mods-phases n=${strFromInt (length assigned)} closure=${strFromInt (closureMs / 1000)}ms assign=direct")
       let
         nodes = ifaceGraphOf assigned
         stats = graphStats nodes
@@ -551,7 +560,8 @@ rawClosureModsEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvO
 rawClosureModsEff ctx =
   do
     pkgs <- pkgTableEff ctx
-    closureModsEff ctx pkgs
+    scanned <- scanClosureModsEff ctx pkgs
+    pure (firstOf scanned)
 
 -- | 从整根原始扫描里取出某上下文的模块（按该上下文 roots 的顺序过滤，保持扫描口径）。
 closureModOfRoot : String -> ClosureMod -> Bool
