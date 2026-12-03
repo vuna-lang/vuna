@@ -723,28 +723,35 @@ withImportSpan imp e =
 loaderFuel : Int
 loaderFuel = 1048576
 
--- | 一次加载可见的两组模块根。`rootsEntry` = 库根 + 本包 `app/`（只给入口与 app
--- 模块用）；`rootsLib` = 库根（库模块与库包看不见 app）。
+-- | 一次加载可见的模块根，三档：
+--   * `rootsLib`：本包 `lib/` 模块可见（`[dependencies]`，看不到 app 依赖）；
+--   * `rootsDep`：依赖包模块可见（本包 lib + `[app-dependencies]`）；
+--   * `rootsEntry`：本包入口 / `app/` 模块可见（lib + app 依赖 + 本包 `app/`）。
 record RootSet where
   rootsLib : List Root
+  rootsDep : List Root
   rootsEntry : List Root
   -- | 本项目的入口模块名（空串 = 无命名入口）。`Main` 在可执行包里保留给入口：
   -- 依赖模块不能也叫 `Main`（否则入口与模块的编译单元/全局名会相撞）。
   rsEntryModule : String
+  -- | 上下文包名（空串 = ad-hoc）；用来区分「本包 lib」与「依赖包模块」。
+  rsPackageName : String
 
-visibleRootsOf : RootSet -> Bool -> List Root
-visibleRootsOf rset True = rset.rootsEntry
-visibleRootsOf rset False = rset.rootsLib
+visibleRootsOf : RootSet -> Bool -> String -> List Root
+visibleRootsOf rset True _ = rset.rootsEntry
+visibleRootsOf rset False importerPkg =
+  if importerPkg == rset.rsPackageName then rset.rootsLib else rset.rootsDep
 
--- | 包上下文 → 两组根。无包上下文（ad-hoc / base-only）没有 app 根。
+-- | 包上下文 → 三档根。无包上下文（ad-hoc / base-only）没有 app 根。
 rootSetFor : PackageContext -> RootSet
 rootSetFor ctx =
   let
     lib = contextRoots ctx
-    entryLib = append lib (contextAppRoots ctx)
+    deps = append lib (contextAppRoots ctx)
+    name = contextPackageName ctx
   in case contextPackageOf ctx of
-    Just pkg => RootSet lib (append entryLib [packageAppRoot pkg]) ""
-    Nothing => RootSet lib lib ""
+    Just pkg => RootSet lib deps (append deps [packageAppRoot pkg]) "" name
+    Nothing => RootSet lib lib lib "" name
 
 loadAll : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
@@ -792,7 +799,7 @@ loadModule : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Modul
 loadModule fuel rset importerPkg allowApp modules stack imp =
   let
     name = importName imp
-    roots = visibleRootsOf rset allowApp
+    roots = visibleRootsOf rset allowApp importerPkg
   in if fuel <= 0 then
     pure (icFuel "loader")
   else if rset.rsEntryModule /= "" && name == rset.rsEntryModule then
@@ -862,7 +869,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                             ErrC e => pure (ErrC e)
                             OkC _ =>
                               do
-                                implicitR <- implicitPrelude rset.rootsLib (rootName root) name imports
+                                implicitR <- implicitPrelude (visibleRootsOf rset fromApp (rootName root)) (rootName root) name imports
                                 case implicitR of
                                   ErrC e => pure (ErrC e)
                                   OkC implicit =>

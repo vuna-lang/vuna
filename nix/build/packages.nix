@@ -70,6 +70,7 @@ let
     "lint"
     "lsp"
     "repl"
+    "test"
     "dev"
     "plugin-web"
     "target-native"
@@ -351,6 +352,15 @@ let
     extraStores = [ vuna-toolchain ];
   };
 
+  vuna-test = mkPlugin {
+    name = "vuna-test-${version}";
+    pkg = "vuna-test";
+    dir = "test";
+    deps = pkgDeps.test;
+    description = "vuna test plugin";
+    propagateStore = true;
+  };
+
   vuna-target-native = mkPlugin {
     name = "vuna-target-native-${version}";
     pkg = "vuna-target-native";
@@ -388,6 +398,7 @@ let
       vuna-toolchain
       vuna-fmt
       vuna-lint
+      vuna-test
       vuna-target-native
       vuna-target-wasm
     ];
@@ -416,6 +427,7 @@ let
         cp ${vuna-lint}/bin/vuna-lint "$out/bin/vuna-lint"
         cp ${vuna-lsp}/bin/vuna-lsp "$out/bin/vuna-lsp"
         cp ${vuna-repl}/bin/vuna-repl "$out/bin/vuna-repl"
+        cp ${vuna-test}/bin/vuna-test "$out/bin/vuna-test"
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
@@ -438,7 +450,7 @@ let
     vuna-lint
     vuna-lsp
     vuna-repl
-    vuna-lsp
+    vuna-test
     vuna-ocaml-compiler-with-native
     vuna-target-wasm
   ];
@@ -810,6 +822,7 @@ let
       vuna-lint
       vuna-lsp
       vuna-repl
+      vuna-test
       vuna-dev
       vuna-web-cli
       vuna-plugin-web
@@ -832,6 +845,7 @@ in
     vuna-lint
     vuna-lsp
     vuna-repl
+    vuna-test
     vuna-dev
     vuna-target-native
     vuna-target-wasm
