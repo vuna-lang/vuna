@@ -320,7 +320,7 @@ Ctrl-D 空行退出。超宽行按水平窗口只显示尾部，宽度来自 `st
 `\r` 规范化为 `\n`）；按 Enter 才把整段作为一个输入单元（或按续行规则并入 pending）
 提交。不支持该模式的终端不会发送这两个序列，行为与不支持时相同；非 tty 路径不进入编辑器。
 
-**历史持久化**：`VUNA_REPL_HISTORY` > `$XDG_STATE_HOME/vuna/repl_history` >
+**历史持久化**：`--history PATH` > `$XDG_STATE_HOME/vuna/repl_history` >
 `$HOME/.vuna_repl_history`。文件格式 v2：首行 `vuna-repl-history 2`，其后每行一条单元
 （单元内 `\`→`\\`、换行→`\n`），因此**多行单元也会持久化**；v1 格式（无首行头、纯文本
 一行一条）仍可读，下次写入自动升级为 v2。目录不可写时静默跳过。
