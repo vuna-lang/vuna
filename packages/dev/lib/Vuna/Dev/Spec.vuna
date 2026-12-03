@@ -33,6 +33,7 @@ commands =
       GDev
       "跑完整 discovery 并报告跳过项"
       "vuna-dev test audit"
+      []
       [],
     subCmd ["test", "ledger"] GDev "校验认领账本与耗时表" "vuna-dev test ledger" [] [],
     topCmd

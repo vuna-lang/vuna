@@ -1,5 +1,5 @@
 -- | corpus 适配层：把 suite discovery 的 case id 渲染成 `--list` 文本。
-module Vuna.Dev.Test.Corpus where
+module Vuna.Test.Pipeline.Corpus where
 
 import Base.Data.List
 import Base.Data.String

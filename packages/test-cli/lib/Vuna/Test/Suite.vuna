@@ -6,7 +6,7 @@
 -- `<owner>/<family>/<相对路径>`。
 --
 -- 本模块不做执行，只做「文件 / TOML → `List Case`」的数据转换：读盘经 Eff 效果，
--- TOML 解析与 case 建模保持纯。对外入口是 `parseSuiteFile` / `discoverCases`。
+-- TOML 解析与 case 建模保持纯。对外入口是 `parsePackageTestFile` / `discoverCases`。
 module Vuna.Test.Suite where
 
 import Vuna.Compiler.Base.Common
@@ -22,13 +22,13 @@ import Base.Effect.Types as EffTypes
 import Base.Effect.Core
 import Test.Case as TCase
 import Test.Env as TEnv
-import Vuna.Dev.Test.Check as TCheck
-import Vuna.Dev.Test.Env as VEnv
-import Vuna.Dev.Test.Error as TError
-import Vuna.Dev.Test.Golden as TGolden
-import Vuna.Dev.Test.Lint as TLint
-import Vuna.Dev.Test.Runtime as TRuntime
-import Vuna.Dev.Test.Seed as TSeed
+import Vuna.Test.Pipeline.Check as TCheck
+import Vuna.Test.Pipeline.Env as VEnv
+import Vuna.Test.Pipeline.Error as TError
+import Vuna.Test.Pipeline.Golden as TGolden
+import Vuna.Test.Pipeline.Lint as TLint
+import Vuna.Test.Pipeline.Runtime as TRuntime
+import Vuna.Test.Pipeline.Seed as TSeed
 
 -- | `vuna test` 的 suite 选项；jobs = 0 表示未给出（用 `[test].jobs`，再回落自动探测），
 -- -1 表示显式 `auto`（强制探测全部可用核）。
