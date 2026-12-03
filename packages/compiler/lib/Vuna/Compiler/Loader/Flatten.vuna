@@ -1164,7 +1164,7 @@ fixitiesForSource ctx label source =
 export resolveProject : Project -> Check (List Diagnostic, List Decl, List Module)
 resolveProject project = resolveProjectKeeping False [] project
 
--- | 带 release 模式的解析入口（CLI 路径显式传入 `--release` / `VUNA_RELEASE=1`）。
+-- | 带 release 模式的解析入口（CLI 路径显式传入 `--release`）。
 export resolveProjectWith : Bool -> Project -> Check (List Diagnostic, List Decl, List Module)
 resolveProjectWith release project = resolveProjectKeeping release [] project
 

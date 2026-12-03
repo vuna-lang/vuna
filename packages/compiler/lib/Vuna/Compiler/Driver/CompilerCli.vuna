@@ -516,7 +516,6 @@ stripDiagFormatGo (arg :: rest) acc found =
 export runCompilerCliFor : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => String -> List String -> Eff r Int
 runCompilerCliFor prog args =
   do
-    envRel <- envGetEnv "VUNA_RELEASE"
     tty <- ttyIsTty
     let
       stripped = stripDiagFormat args
@@ -530,7 +529,7 @@ runCompilerCliFor prog args =
         case secondOf stripped of
           Just f => f
           Nothing => if detectedLang == "en" then if tty then "human" else "short" else "human"
-      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] (envRel == "1") (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 False False
+      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 False False
     in if anyHelp (firstOf strippedContinue) then
       helpFor prog
     else
