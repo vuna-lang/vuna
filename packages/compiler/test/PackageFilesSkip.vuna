@@ -1,0 +1,71 @@
+-- 包内容收集的跳过口径（`Base.SkipDir` 的包内容角色）在真实遍历上的表现：
+-- `lib` / `app` / `test` 收，`.vuna` / `corpus` / `node_modules` 不收。
+--
+-- 纯谓词的逐角色断言在 `compiler-base/test/SkipDirTest.vuna`；这里补一条端到端路径，
+-- 锁住 `packageFilesEff` 的消费点确实按角色走。
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Effect.Console
+import Base.Effect.Exit
+import Base.Effect.Fs
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Frontend.Canonical.Pkg
+import Vuna.Compiler.Frontend.Packages.Source
+
+main : Eff [FsOp, ConsoleOp, ExitOp] String
+main =
+  do
+    _ <- fsRemoveTree root
+    _ <- fsMakeDir root
+    _ <- fsMakeDir "${root}/lib"
+    _ <- fsMakeDir "${root}/lib/.vuna"
+    _ <- fsMakeDir "${root}/lib/node_modules"
+    _ <- fsMakeDir "${root}/lib/corpus"
+    _ <- fsMakeDir "${root}/app"
+    _ <- fsMakeDir "${root}/test"
+    _ <- fsWriteFile "${root}/vuna.toml" "[package]\nname = \"probe\"\n"
+    _ <- fsWriteFile "${root}/lib/A.vuna" "module A where\n"
+    _ <- fsWriteFile "${root}/lib/.vuna/state.vuna" "module State where\n"
+    _ <- fsWriteFile "${root}/lib/node_modules/N.vuna" "module N where\n"
+    _ <- fsWriteFile "${root}/lib/corpus/C.vuna" "not a module\n"
+    _ <- fsWriteFile "${root}/app/Main.vuna" "module Main where\n"
+    _ <- fsWriteFile "${root}/test/T.vuna" "module T where\n"
+    filesR <- packageFilesEff root
+    _ <- fsRemoveTree root
+    case filesR of
+      ErrC e => failWith ("collection error: " ++ diagText e)
+      OkC files =>
+        case filter (relNotWanted) files of
+          [] => if allPresent files then pure "" else failWith ("missing files: " ++ join ", " (map relOf files))
+          bad => failWith ("unexpected files: " ++ join ", " (map relOf bad))
+
+root : String
+root = ".skipdir-package-probe"
+
+-- 只允许这三处与 manifest。
+wanted : String -> Bool
+wanted rel =
+  rel == "vuna.toml" || rel == "lib/A.vuna" || rel == "app/Main.vuna" || rel == "test/T.vuna"
+
+relNotWanted : PackageFile -> Bool
+relNotWanted f = not (wanted (relOf f))
+
+relOf : PackageFile -> String
+relOf (PackageFile rel _) = rel
+
+allPresent : List PackageFile -> Bool
+allPresent files =
+  has "vuna.toml" files
+    && has "lib/A.vuna" files && has "app/Main.vuna" files && has "test/T.vuna" files
+
+has : String -> List PackageFile -> Bool
+has rel [] = False
+has rel (f :: rest) = if relOf f == rel then True else has rel rest
+
+failWith : String -> Eff [ConsoleOp, ExitOp] String
+failWith msg =
+  do
+    _ <- consolePrint ("package files failed: " ++ msg ++ "\n")
+    _ <- exitWith 1
+    pure ""

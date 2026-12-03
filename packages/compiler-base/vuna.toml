@@ -32,6 +32,7 @@ modules = [
   "Vuna.Compiler.Base.Intrinsics",
   "Vuna.Compiler.Base.Obs",
   "Vuna.Compiler.Base.RuntimeSym",
+  "Vuna.Compiler.Base.SkipDir",
   "Vuna.Compiler.Base.Source",
   "Vuna.Compiler.Base.Store",
   "Vuna.Compiler.Base.Tuple",
