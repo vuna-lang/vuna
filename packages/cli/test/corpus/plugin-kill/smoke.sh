@@ -110,6 +110,8 @@ else
   else
     ok "router: plugin child (vuna-dev) found (pid $child)"
 
+    child_ppid=$(sed 's/.*) .* \([0-9]*\) .*/\1/' "/proc/$child/stat" 2>/dev/null || true)
+    router_kids=$(children_of "$router")
     kill -TERM "$router" 2>/dev/null
     i=0
     while [ "$i" -lt 100 ] && alive_of "$child"; do
@@ -117,7 +119,7 @@ else
       sleep 0.05
     done
     if alive_of "$child"; then
-      no "kill router -> plugin child exits" "still running: $(cmdline_of "$child")"
+      no "kill router -> plugin child exits" "still running: $(cmdline_of "$child") ppid=$child_ppid router=$router router_children=[$router_kids]"
     else
       ok "kill router -> plugin child exits"
     fi
