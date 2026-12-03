@@ -161,6 +161,10 @@ merge 队列上的实测（GitHub ubuntu-latest，2026-12）对比：
 | `gates`（汇总） | 94 s（串在 suite 后跑 9 个检查） | 4 s（只聚合） |
 | **关键路径合计** | **555 s** | **~271 s** |
 
+上表是「命中 area 切片」的重改动（`merge_group`）口径。纯 CI / 文档改动没有切片，
+matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 28 s / `plan` 24 s /
+`core` 24 s / `gates` 2 s）。
+
 两处根因与改法：
 
 * `detect` 曾是「一个装 Nix 的 job 里既算标签又算计划」；它用裸 `install-nix-action`，
@@ -173,7 +177,7 @@ merge 队列上的实测（GitHub ubuntu-latest，2026-12）对比：
   （62–94 s）。现在它们是 matrix 里的一个 `core` 项，与切片同批并行；`gates / run`
   用 `setup: false` 只做 precondition 聚合，required check 名字不变。
 
-`compiler-core` 是全仓最大单片，按 `--shard i/2` 拆两片（覆盖不变：475 + 481 = 956）。
+`compiler-core` 是全仓最大单片，按 `--shard i/2` 拆两片（覆盖不变：两片并为 956）。
 单片墙钟 252 s → 155/165 s；没有精确对半是因为两片在同一次 run 的并发窗口里互相争核，
 不是分片不均（按 `test/suite/costs.baseline` 权重两片是 654 s vs 652 s）。
 
