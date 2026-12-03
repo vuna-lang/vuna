@@ -293,7 +293,6 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Semantics_x46_depPackagesOf:
   sub rsp, 64
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .p2align 4
   .L17:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
@@ -306,6 +305,8 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Semantics_x46_depPackagesOf:
   mov rax, [rdx+16]
   mov rdx, [rbp-24]
   mov rax, [rdx+24]
+  mov rdx, [rbp-24]
+  mov rax, [rdx+32]
   mov rax, [rbp-40]
   mov rsp, rbp
   pop rbp
