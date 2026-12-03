@@ -323,6 +323,27 @@ token 不适合当长期 secret。
 管理，required checks 是 `pr / run` 与 `gates / run`。没有 bypass；break-glass 流程见
 CONTRIBUTING.md。
 
+## Actions 事件策略
+
+`pr-triage` / `automerge` / `main-red-guard` 用 `pull_request_target`：workflow 从默认分支读取，
+job 拿仓库写 token 与 secrets。GitHub 自 2026-12-02 起对公开仓库**默认阻止**该事件；没有覆盖
+策略时 run 直接 `startup_failure`（0s、无日志），页面 annotation 指向
+[securely using pull_request_target](https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target)。
+
+仓库用一条 repo 级 Actions policy `pull-request-target-ops` 放行，只匹配这三个 workflow 路径
+（它们不 checkout、不执行 PR 代码，只读 PR 元数据并走 `gh api`）。用
+[scripts/github/github-actions-policy.sh](../../scripts/github/github-actions-policy.sh) 幂等创建 / 更新：
+
+```console
+scripts/github/github-actions-policy.sh --dry-run
+scripts/github/github-actions-policy.sh
+gh api repos/vuna-lang/vuna/actions/policies
+```
+
+新增使用 `pull_request_target` 的 workflow 时，把它加进脚本的 `workflow_paths` 再重跑，否则
+仍是 `startup_failure`。策略只影响之后触发的 run；`startup_failure` 的 run 不能 retry，需要
+新事件（push / reopen）或新 PR 才会重新验证。
+
 ## main 红灯
 
 `main` 的 `ci` 失败时，[main-red.yml](../../.github/workflows/main-red.yml) 维护唯一的
@@ -376,7 +397,9 @@ scripts/github/merge-queue.sh status
 - `main-red` issue 重复：确认 `main-red.yml` 已合入 main；guard 依赖同一个 issue 的
   assignee 与状态。
 - `pr-triage` / `automerge` / `main-red-guard` 没跑：它们用 `pull_request_target`，workflow
-  从默认分支读取；修改必须先合入 main 才会对该 PR 生效。
+  从默认分支读取；修改必须先合入 main 才会对该 PR 生效。若是 `startup_failure`（0s、无日志），
+  先看「Actions 事件策略」——默认策略会阻止该事件，跑
+  `scripts/github/github-actions-policy.sh` 补策略。
 - `issue.sh status` 写不进去：确认 issue 未关闭（关闭的 issue 不能设 open 类状态）；
   status 是 public preview，仓库未开通时 REST 会忽略该字段。
 - 标签迁移失败：先跑 `scripts/github/github-labels.sh --sync`，再跑 `--migrate`；脚本只加新标签、
