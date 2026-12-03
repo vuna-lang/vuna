@@ -6,6 +6,7 @@
 module Vuna.Index.Scan where
 
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.SkipDir
 import Vuna.Compiler.Base.Walk
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe
@@ -58,27 +59,9 @@ dropPrefix prefix s =
 -- 目录遍历
 -- ---------------------------------------------------------------
 -- | 内部：目录名黑名单——版本库、构建产物、编辑器/插件缓存等不参与扫描的目录。
+-- 名单真源在 `Vuna.Compiler.Base.SkipDir`（索引扫描角色）。
 skipDir : String -> Bool
-skipDir name =
-  name
-    == "."
-    || name
-    == ".."
-    || name
-    == ".git"
-    || name
-    == ".local"
-    || name
-    == ".output"
-    || name
-    == ".vuna"
-    || name
-    == ".direnv"
-    || name
-    == "seed"
-    || name
-    == "_scratch"
-    || name == ".dsh-plugins" || name == "result" || name == "node_modules" || name == ".vscode"
+skipDir name = skipDirIn SRIndex name
 
 -- | 内部：递归收集目录下的 `.vuna` 文件（`.gitignore` 生效，跳过 `skipDir`）。根目录先
 -- lexical 归一，尾 `/` / `./` 不会拼出 `//`。

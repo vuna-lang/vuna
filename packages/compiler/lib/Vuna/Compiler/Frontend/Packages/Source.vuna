@@ -4,7 +4,8 @@ module Vuna.Compiler.Frontend.Packages.Source where
 -- Vuna.Compiler.Frontend.Packages.Source：包内容的**收集与摘要**（D12 的输入侧）。
 --
 -- 包内容集合 = `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `test/**/*.vuna`，
--- 跳过名单见 `skipSourceDir`，并额外遵守 `.gitignore`（生成物不进入包内容与摘要）。
+-- 跳过名单见 `skipSourceDir`（`Base.SkipDir` 的包内容角色），并额外遵守 `.gitignore`
+-- （生成物不进入包内容与摘要）。
 -- 收集是显式 `Eff []`（读目录/读文件）；摘要与身份是纯函数（`Canonical.Pkg`）。
 --
 -- 摘要口径见 `Canonical.Pkg`：内容摘要含全部文件字节；语义身份把文件折成内容摘要、
@@ -12,6 +13,7 @@ module Vuna.Compiler.Frontend.Packages.Source where
 import Vuna.Compiler.Frontend.Canonical.Pkg
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Ignore
+import Vuna.Compiler.Base.SkipDir
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Base.Hash
 import Base.Data.List as List
@@ -20,22 +22,10 @@ import Base.Data.String as String
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes
 
--- | 收集时跳过的目录名（与 `Driver.Compile` 的构建扫描同源）。
+-- | 收集时跳过的目录名（包内容角色；与 `Driver.Compile` 的构建扫描同源）。
+-- 名单真源在 `Vuna.Compiler.Base.SkipDir`（闭合枚举 + 角色），此处只是角色绑定。
 export skipSourceDir : String -> Bool
-skipSourceDir name =
-  name
-    == ".git"
-    || name
-    == ".local"
-    || name
-    == ".output"
-    || name
-    == ".vuna"
-    || name
-    == ".direnv"
-    || name
-    == "node_modules"
-    || name == "seed" || name == "_scratch" || name == "result" || name == "corpus"
+skipSourceDir name = skipDirIn SRPackage name
 
 -- | 摘要文本归一：接受 `sha256:<64hex>` 与裸 64 位十六进制。
 export normalizeHash : String -> String

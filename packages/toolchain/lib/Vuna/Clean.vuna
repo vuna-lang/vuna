@@ -13,6 +13,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Spec
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.SkipDir
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Packages.Pkg
@@ -215,22 +216,10 @@ cleanError e =
     pure 2
 
 -- | 内部：遍历时跳过的目录名：构建与仓库元数据（`.git` / `.direnv` / `node_modules` /
--- `result*` / `seed` 等）。
+-- `result*` / `seed` 等）。名单真源在 `Vuna.Compiler.Base.SkipDir`（清理角色），
+-- `result-*` 兄弟目录按前缀再剪一次。
 skipCleanDir : String -> Bool
-skipCleanDir name =
-  name
-    == ".git"
-    || name
-    == ".direnv"
-    || name
-    == ".vuna"
-    || name
-    == "node_modules"
-    || name
-    == "_scratch"
-    || name
-    == ".vscode"
-    || name == ".dsh-plugins" || name == "seed" || name == "result" || startsWith "result-" name
+skipCleanDir name = skipDirIn SRClean name || isResultSibling name
 
 -- | 内部：递归收集目录下的全部文件路径（跳过 [Vuna.Clean.skipCleanDir] 的目录）。
 -- 目录树是文件系统图（符号链接可成环），`fuel` 是显式守卫。
