@@ -82,7 +82,7 @@
     模块头显式导出列表逐项一行并按名排序，项注释随项移动；`infix*` 声明按源码顺序打印在
     imports 之后；fmt 不重排中缀，不需要 fixity 闭包，见 [operators.md](operators.md)）；省略 PATH
     时格式化 workspace 内所有包的 `lib/app/test`；
-  - `vuna repl [FILE|DIR|MODULE]`：REPL，定义累积、纯表达式经 DT 求值（支持 import/记录/
+  - `vuna repl [--history PATH] [FILE|DIR|MODULE]`：REPL，定义累积、纯表达式经 DT 求值（支持 import/记录/
     class/do；缺签名的 `DFun` 自动推断并回写，失败回滚；与 CLI 同一包上下文）；未闭合
     括号 / 尾随 `=` / `where` / `do` 等自动续行，`:{ ... :}` 块输入；`Eff r a` 表达式在
     私有临时目录编译成可执行文件运行（不发布产物；需要 PATH 里有 `ocamlopt`）：

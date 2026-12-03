@@ -136,7 +136,13 @@ commands =
       "vuna deps prune [--dry-run] [DIR]"
       [boolFlag "dry-run" "只报数量"]
       [],
-    topCmd ["repl"] GService "交互式 REPL" "vuna repl [FILE|DIR|MODULE]" [] [],
+    topCmd
+      ["repl"]
+      GService
+      "交互式 REPL"
+      "vuna repl [--history PATH] [FILE|DIR|MODULE]"
+      [valueFlag "history" "PATH" "历史文件（缺省 `$XDG_STATE_HOME/vuna/repl_history`）"]
+      [],
     subCmd
       ["repl", "serve"]
       GService

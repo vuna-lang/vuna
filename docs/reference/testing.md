@@ -320,7 +320,7 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 一个 `*.steps` 文件 = 一个 case，挂在 `kind = "steps"` 的 family 下
 （`[family.steps_native] dir = "steps"`，当前 test 根是 `test/`）。行式指令，`#` 注释；
 `run:` / `read:` / `cli:` 开新步，其余指令挂到当前步。每个 case 有独立 `TMPDIR` /
-`VUNA_REPL_HISTORY`，对象库共享（`VUNA_PKG_STATE`），可安全并行。
+`XDG_STATE_HOME`（REPL 历史），对象库共享（`VUNA_PKG_STATE`），可安全并行。
 
 ```text
 run: sh -c 'printf "%s\n" "main : Int" "main = 1" > "$TMPDIR/pkg/Main.vuna"'
@@ -343,7 +343,7 @@ end:
 
 | 指令 | 语义 |
 | --- | --- |
-| `run:` | 新起一步：`sh -c <cmd>`，cwd = suite 的 test 根（当前 `test/`），注入 `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT`（仓库根）/ `VUNA_TEST_ROOT`（suite 的 test 根）/ `TMPDIR` / `VUNA_PKG_STATE` / `VUNA_REPL_HISTORY` / `XDG_CACHE_HOME` |
+| `run:` | 新起一步：`sh -c <cmd>`，cwd = suite 的 test 根（当前 `test/`），注入 `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT`（仓库根）/ `VUNA_TEST_ROOT`（suite 的 test 根）/ `TMPDIR` / `VUNA_PKG_STATE` / `XDG_STATE_HOME` / `XDG_CACHE_HOME` |
 | `cli:` | 进程内执行产品命令：`check` / `compile` / `build` / `pack` / `fmt` / `lint` / `doc` / `map` / `api` / `goal` / `search` / `errors`；捕获 Console 与退出码，不 spawn `vuna`。行首可写 `KEY=VALUE` 覆盖环境（`TMPDIR` / `VUNA_BASE` / `VUNA_PKG_STATE` 已按 case 注入）；词法只支持空白分隔与成对引号，不支持管道 / 重定向 / glob / 命令替换 |
 | `read:` | 读文件内容作为该步输出（不执行命令）；文件缺失即失败 |
 | `exit:` | `0` / `nonzero` / 具体值；缺省断言 0 |
@@ -403,7 +403,7 @@ end:
   （标记进程已死 ⇒ 按 `TMPDIR` 收掉残留进程再删目录；并发 run 的标记仍存活则跳过）。
   只在有 `/proc` 的平台生效。
 - family 与 `*.steps` case 都进桶并行；桶内按 LPT 顺序执行。每个
-  steps case 有独立的 `TMPDIR` / `VUNA_REPL_HISTORY`；对象库默认与 suite 共用，
+  steps case 有独立的 `TMPDIR` / `XDG_STATE_HOME`；对象库默认与 suite 共用，
   文件里出现 `store-isolated` 子串的 case 用 `${caseTmp}/state`（断言缓存布局/GC/
   冷命中的用例；需要独占仓库路径的用例在步骤里把夹具复制到 `$TMPDIR`）。
   **Unix domain socket 用例注意 `sun_path` 上限（108 字节含 NUL）**：case 的 `TMPDIR` 是

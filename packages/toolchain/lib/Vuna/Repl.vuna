@@ -762,23 +762,19 @@ bufferSigNames st = dedupStrs (concatMap blockSignsOf st.stateDefs)
 -- ---------------------------------------------------------------
 -- 历史（内存 + 持久化；文件的单行/多行单元编码见 Vuna.Repl.History）
 -- ---------------------------------------------------------------
--- | 历史文件路径：`VUNA_REPL_HISTORY` 优先，其次 `$XDG_STATE_HOME/vuna/repl_history`，
--- 再次 `~/.vuna_repl_history`；都取不到时返回空串（不持久化）。参数占位不用。
-historyFilePath : Member nEnv EnvOp r => Int -> Eff r String
-historyFilePath _ =
+-- | 历史文件路径：显式 `--history` 优先，其次 `$XDG_STATE_HOME/vuna/repl_history`，
+-- 再次 `~/.vuna_repl_history`；都取不到时返回空串（不持久化）。
+historyFilePath : Member nEnv EnvOp r => Maybe String -> Eff r String
+historyFilePath (Just path) = pure path
+historyFilePath Nothing =
   do
-    env <- envGetEnv "VUNA_REPL_HISTORY"
-    if env /= "" then
-      pure env
+    xdg <- envGetEnv "XDG_STATE_HOME"
+    if xdg /= "" then
+      pure "${xdg}/vuna/repl_history"
     else
       do
-        xdg <- envGetEnv "XDG_STATE_HOME"
-        if xdg /= "" then
-          pure "${xdg}/vuna/repl_history"
-        else
-          do
-            home <- envGetEnv "HOME"
-            pure (if home == "" then "" else "${home}/.vuna_repl_history")
+        home <- envGetEnv "HOME"
+        pure (if home == "" then "" else "${home}/.vuna_repl_history")
 
 -- | 读历史文件：v2（有头，`\n` 转义）或旧 v1（纯文本一行一条）由 `parseHistoryFile` 判别；
 -- 读不到或解析失败都按空历史处理。
@@ -919,12 +915,12 @@ completionCandidates st =
 -- ---------------------------------------------------------------
 -- | 交互式 REPL 入口：探测 tty、载入设置与历史、打印 banner，再按 `ReplStart` 预加载并进入
 -- `replLoop`；返回进程退出码（启动目标加载失败时为 2）。
-export runRepl : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => PackageContext -> ReplStart -> Eff r Int
-runRepl ctx start =
+export runRepl : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => PackageContext -> Maybe String -> ReplStart -> Eff r Int
+runRepl ctx historyOverride start =
   do
     tty <- isTTY 0
     settings <- defaultSettings tty
-    histFile <- historyFilePath 0
+    histFile <- historyFilePath historyOverride
     history <- loadHistoryFrom histFile
     let
       st0 = initialState ctx settings history histFile False
