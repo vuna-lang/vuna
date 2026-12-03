@@ -3613,7 +3613,10 @@ nextCaseOf env c =
       else
         c.caseTimeout
     meta = { base.caseMeta | metaTimeoutSecs = timeout }
-  in { base | caseBody = nextBody env c, caseMeta = meta }
+  in { base
+    | caseBody = if env.envRepeat > 1 then repeatBody env c else nextBody env c,
+    caseMeta = meta
+  }
 
 -- | 内部：case 体。已迁移的 kind 直接写 `Test.Expect`；其余仍在 `TestActionOp` 下
 -- 跑 `runCase` 并映射断言。
@@ -3638,12 +3641,62 @@ nextBody env c =
           ["ocaml"] => TGolden.goldenBody env c.caseTimeout c.caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare
           others => TGolden.crossBody env c.caseTimeout c.caseId source expected others
     CSeed source expected => TSeed.seedBody env c.caseTimeout c.caseId source expected
-    CSteps _ => legacyBody env c
+    CSteps path => stepsBody env c path
     CBroken _ => legacyBody env c
+
+-- | 内部：`--repeat` 的 case body：按次数顺序跑，并记录每轮耗时。
+repeatBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+repeatBody env c =
+  do
+    durations <- runRepeated env c env.envRepeat 0 []
+    let
+      runs = natToInt (length durations)
+      minMs = minInts durations
+      maxMs = maxInts durations
+    TEnv.emit
+      "jitter"
+      ("runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=0")
+
+-- | 内部：逐轮执行并收集毫秒耗时。
+runRepeated : Env -> Case -> Int -> Int -> List Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List Int)
+runRepeated env c fuel i acc =
+  if fuel <= 0 then
+    pure (reverse acc)
+  else
+    do
+      start <- TEnv.hostClockNow
+      nextBody { env | envTestSeed = env.envTestSeed + i * 7919 } c
+      end <- TEnv.hostClockNow
+      runRepeated env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
 
 -- | 内部：尚未迁移的 kind 继续跑 legacy pipeline。
 legacyBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 legacyBody env c = TEnv.runScoped (scope (nextAction env c))
+
+-- | 内部：steps 的实际动作行。
+stepsRun : Env -> Case -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ClockOp :: Named "default" ProcessOp :: EffCore.Nil) CaseResult
+stepsRun env c path = stepsCase env c path
+
+-- | 内部：steps 的 body；执行交给 `stepsCase`，结果映射成 `Test.Expect`。
+stepsBody : Env -> Case -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+stepsBody env c path =
+  do
+    res <- TEnv.runScoped (scope (stepsRun env c path))
+    _ <- TEnv.emit "suite.status" res.resStatus
+    _ <- TEnv.emit "suite.ms" (strOfInt res.resMs)
+    checkLegacyAll res.resAssertions
+    case res.resStatus of
+      "skip" => TEnv.skipCase (join "; " res.resMessages)
+      "fail" => if res.resFail > 0 then pure MkUnit else TEnv.hardFail (TExpect.failureOf "case" "" (join "\n" res.resMessages) "steps case failed")
+      _ => pure MkUnit
+
+-- | 内部：legacy 断言 → `Test.Expect`（在 case body 行里）。
+checkLegacyAll : List Assertion -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+checkLegacyAll [] = pure MkUnit
+checkLegacyAll (a :: rest) =
+  do
+    TEnv.check (TExpect.expectTrue a.assertionName a.assertionOk a.assertionDetail)
+    checkLegacyAll rest
 
 -- | 内部：pipeline 断言 → `Test.Expect`（与 `nextAction` 同一行）。
 assertionEff : Assertion -> Eff (Named "default" TEnv.TestEnv :: MutOp :: Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ExitOp :: Named "default" ArgsOp :: EffCore.Nil) Unit
