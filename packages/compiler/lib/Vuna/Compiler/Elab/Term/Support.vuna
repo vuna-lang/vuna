@@ -33,10 +33,10 @@ inferVarRef globals ctx ec name sp =
             Just (VEDef tyTerm) =>
               if allImplicitPrefix tyTerm then
                 let
-                  inst = instantiateAllImplicit ctx ec (ctorRefTerm (ecDatas ec) name) (eval [] tyTerm) []
+                  inst = instantiateAllImplicit ctx ec (ctorRefTermEc ec name) (eval [] tyTerm) []
                 in OkC inst
               else
-                OkC (ctorRefTerm (ecDatas ec) name, eval [] tyTerm, ec)
+                OkC (ctorRefTermEc ec name, eval [] tyTerm, ec)
             Nothing => tcErr1 sp (UnknownName name) name
 
 -- ---------------------------------------------------------------

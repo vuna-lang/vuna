@@ -847,6 +847,7 @@ dtEvalExprInInfoCore prog expr =
             True
             (HashMap.fromList [])
             (ctorTblOfDatas datas)
+            (ctorFamilyOfDatas datas)
             (datasHaveLinear datas)
             []
             []

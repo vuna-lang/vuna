@@ -244,6 +244,20 @@ flattenTermAppGo (TApp f a rig) acc = flattenTermAppGo f ((a, rig) :: acc)
 flattenTermAppGo (TRecord name args) acc = (TGlobal name, append args acc)
 flattenTermAppGo t acc = (t, acc)
 
+-- | 结果类型 `F r1..rk` 的「头 + 实参」（应用脊展平到左端）。
+export spineOfType : Term -> (String, List Term)
+spineOfType (TApp f a erased) =
+  case spineOfType f of
+    (h, args) => (h, append args [a])
+spineOfType (TRecord name args) = (name, map firstOf args)
+spineOfType (TGlobal g) = (g, [])
+spineOfType _ = ("", [])
+
+-- | 剥掉外层 Pi 后的结果脊（构造子族判定用）。
+export resultSpine : Term -> (String, List Term)
+resultSpine (TPi name implicit rig dom cod) = resultSpine cod
+resultSpine ty = spineOfType ty
+
 -- | 项的节点数（`TVar` / 字面量 / binder 各计 1，case 只数 scrutinee 与分支体），
 -- **饱和**在 `termSizeCap`。
 --
