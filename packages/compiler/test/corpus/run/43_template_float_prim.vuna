@@ -1,0 +1,4 @@
+-- 正例：没有用户 `Interp Float` 实例时，`${1.5}` 走编译器对 Float 的快捷降级
+-- （`strFromFloat`），与 base 的 `Show Float` 输出一致，不建字典目标。
+main : String
+main = "f=${1.5}/${2}"
