@@ -352,11 +352,15 @@ isDepTableSectionFor name _ = False
 isDepTableSection : List String -> Bool
 isDepTableSection = isDepTableSectionFor "dependencies"
 
--- `[lint]` 是工具侧配置：编译器只做 TOML 结构解析并放行，不认规则/键的语义；
--- 具体 schema 由 `Vuna.Lint.Config` 在 lint 消费时校验（见 docs/reference/lint.md）。
+-- `[lint]` / `[test]` 是工具侧配置：编译器只做 TOML 结构解析并放行，不认键的语义；
+-- 具体 schema 由消费方（`Vuna.Lint.Config` / 测试 runner）校验。
 isLintSection : List String -> Bool
 isLintSection ("lint" :: _) = True
 isLintSection _ = False
+
+isTestSection : List String -> Bool
+isTestSection ("test" :: _) = True
+isTestSection _ = False
 
 depAliasOfSection : List String -> String
 depAliasOfSection [first, second] = second
@@ -401,6 +405,8 @@ checkOneEntry path (TomlEntry section key value line) =
   else if sameSection section ["test-dependencies"] then
     OkC 0
   else if isLintSection section then
+    OkC 0
+  else if isTestSection section then
     OkC 0
   else if schemaSectionKnown section then
     case lookupFieldIn section key manifestSchema.schemaFields of
