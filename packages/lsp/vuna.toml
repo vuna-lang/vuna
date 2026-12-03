@@ -1,0 +1,28 @@
+# vuna-lsp：`lsp` 命令插件（二进制 `vuna-lsp`）。
+[package]
+name = "vuna-lsp"
+
+[dependencies]
+vuna-base = "../base"
+vuna-compiler-base = "../compiler-base"
+vuna-compiler = "../compiler"
+vuna-plugin-kit = "../plugin-kit"
+vuna-toolkit = "../toolkit"
+vuna-json = "../json"
+vuna-fmt = "../fmt"
+vuna-lint = "../lint"
+vuna-obs = "../obs"
+
+[export]
+modules = [
+  "Vuna.Lsp",
+  "Vuna.Lsp.Bindings",
+  "Vuna.Lsp.Diagnostics",
+  "Vuna.Lsp.Folding",
+  "Vuna.Lsp.Highlight",
+  "Vuna.Lsp.Protocol",
+  "Vuna.Lsp.Query",
+  "Vuna.Lsp.Rename",
+  "Vuna.Lsp.Scope",
+  "Vuna.Lsp.Semantic",
+]
