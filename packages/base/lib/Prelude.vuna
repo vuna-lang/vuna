@@ -1,4 +1,4 @@
--- | 默认导入（自动 import）的精选门面：只重导出最常用的核心模块，`Map` / `Sort` 需要显式 import。`Show` / `Eq` / `Ord` 的 class 声明与内建类型实例在库里（[Base.Class.Show] / [Base.Class.Eq] / [Base.Class.Ord]），因此随 Prelude 自动可见，用户程序不必显式 import。宿主原语（`@vuna@prim_eff_*`）是隐藏内部名，源码写不出；用户面走 `Base.Effect.Core.*` 标签 + handler，需要标签或运行入口时显式 `import Base.Effect.Core`。
+-- | 默认导入（自动 import）的精选门面：只重导出最常用的核心模块，`Sort` / 容器需要显式 import。`Show` / `Eq` / `Ord` 的 class 声明与内建类型实例在库里（[Base.Class.Show] / [Base.Class.Eq] / [Base.Class.Ord]），因此随 Prelude 自动可见，用户程序不必显式 import。宿主原语（`@vuna@prim_eff_*`）是隐藏内部名，源码写不出；用户面走 `Base.Effect.Core.*` 标签 + handler，需要标签或运行入口时显式 `import Base.Effect.Core`。
 --
 -- `Base.Effect.Core` **不在**本模块的导入闭包里：纯值程序因此不生成效应 runtime（OCaml 后端省掉
 -- `Effect.Deep` handler 壳、cleanup 表与随之而来的 Domain / Printexc 一整串 stdlib 模块）。

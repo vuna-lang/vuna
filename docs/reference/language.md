@@ -365,7 +365,7 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   每个 import 产生四种引用形式：裸名（非 `qualified`）、最后一段短名（弱限定，`as` 不抑制）、
   显式 alias（强限定）、完整模块名（强限定）。强限定优先；多个弱候选里只有一个模块导出该
   成员时才解析，否则在使用点报歧义。未使用的 import 不参与冲突判定；alias 必须是单个大写段。
-  例：`import Base.Container.Map as Map` 后 `insert` / `Map.insert` 都可用。
+  例：`import Base.Container.HashMap as HashMap` 后 `insert` / `HashMap.insert` 都可用。
   同名的多个值候选会保留到精化：有期望类型时按类型选唯一可检查者（`x : Int; x = foo`），
   无期望类型或仍不唯一时报 `TC_AmbiguousName`。
 
@@ -388,8 +388,8 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
 
   export module Vuna.Compiler.Base.Common       -- 导入 + 整模块重导出
   export import B (x, T(..))              -- 选择性重导出
-  export module Base.Container.Map                  -- 导入 + 平铺重导出 Base.Container.Map 的全部导出项
-  export module Base.Container.Map as Map           -- 导入 + 只导出命名空间路径 Map（A.Map.* / A.Base.Map.*）
+  export module Base.Container.HashMap              -- 导入 + 平铺重导出 Base.Container.HashMap 的全部导出项
+  export module Base.Container.HashMap as HashMap   -- 导入 + 只导出命名空间路径 HashMap（A.HashMap.* / A.Base.HashMap.*）
   ```
 
   `export data T` 只导出类型（抽象，构造器不可见）；`T(..)` 导出全部公开构造器，

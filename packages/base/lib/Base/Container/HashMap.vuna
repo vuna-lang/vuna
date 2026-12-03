@@ -1,4 +1,4 @@
--- | 键泛型、值泛型的持久哈希映射（1024 桶，两层 32 叉 `Array`）。键要求 `Eq` + `Hashable`：`hash` 归一化到 0..1023（负数与 `min_int` 都安全），相等的键必定落在同一桶。`Array.get` 是 O(1)；`insert` 的 `Array.set` 是 copy-on-write（每次 insert 复制两个 32 元素数组），返回新表。`insert` **即去重**：同键只保留最新值（桶内命中就替换），因此 `size` 由计数字段 O(1) 读取、`toList` 不必再去重；`remove` 从桶内摘除并减计数。`toList` 按桶序展开，**不保证插入序**。与 [Base.Container.Map] 的分工：Map 是 assoc list（小表、语义简单），HashMap 适合构造后频繁查找的大表。构造器不导出。
+-- | 键泛型、值泛型的持久哈希映射（1024 桶，两层 32 叉 `Array`）。键要求 `Eq` + `Hashable`：`hash` 归一化到 0..1023（负数与 `min_int` 都安全），相等的键必定落在同一桶。`Array.get` 是 O(1)；`insert` 的 `Array.set` 是 copy-on-write（每次 insert 复制两个 32 元素数组），返回新表。`insert` **即去重**：同键只保留最新值（桶内命中就替换），因此 `size` 由计数字段 O(1) 读取、`toList` 不必再去重；`remove` 从桶内摘除并减计数。`toList` 按桶序展开，**不保证插入序**。适合构造后频繁查找。构造器不导出。
 module Base.Container.HashMap where
 
 -- base 模块不自动注入 Prelude，`==` / `<` / `/` 的方法名与实例需要显式 import。

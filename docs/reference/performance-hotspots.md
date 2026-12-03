@@ -13,7 +13,7 @@
 HashMap.fromList / insert / insertAll / lookup / member / toList / size / ofNames
 ```
 
-单次查找 ≈ 32 步列表遍历 + 桶内 1–2 次比较；泛型容器的键比较与哈希经 `Eq` / `Hashable` 字典（具体 String/Int 类型下是静态派发）。`Base.Container.Map` **不是**可用的替代：它是关联列表（assoc list），换过去复杂度不变。
+单次查找 ≈ 32 步列表遍历 + 桶内 1–2 次比较；泛型容器的键比较与哈希经 `Eq` / `Hashable` 字典（具体 String/Int 类型下是静态派发）。
 实测（`_scratch/lookup-probe`，OCaml 后端、约 10M 次）：`HashMap<Int,Int>` 1024 个稠密键 12 ns/op、`HashMap<String,Int>` 52 键 25 ns/op、4096 键 59 ns/op（遍历基线 0.5 ns/op）。冷 `check packages/compiler` 的命中量级 ≤10⁵–10⁶，按此成本占比 ≤0.2%；容器改型不做，见 [compiler-benchmarks.md](compiler-benchmarks.md) 的已量化否决清单。
 
 `Sols` 里有两张表：解表（`solsTbl`）与元变量创建深度表（`solsDepth`），键都是元变量

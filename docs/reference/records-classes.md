@@ -491,7 +491,7 @@ main = case (MkEmail "x@y") of MkEmail s => s
   回归夹具 `packages/compiler/test/corpus/dt/95_lifta2_derive.vuna`。
   `Base.Class.Monad` 重导出 `Base.Class.Applicative`，`import Base.Class.Monad` 仍能看到 `pure` / `ap` / `liftA2`。
 - `Semigroup`（`mappend`）/ `Monoid`（`mempty`）：无父类，泛型代码同时写
-  `Monoid m, Semigroup m =>`；方法名避开 `List.append` / `Map.empty`。
+  `Monoid m, Semigroup m =>`；方法名避开 `List.append` / `TreeMap.empty`。
 - `Foldable`（方法 `fold`）+ 顶层 `foldMap : Foldable t, Monoid m, Semigroup m => ...`；
   方法名不用 `foldr`，以免与自动注入的 `Base.Data.List.foldr` 短名歧义。
 - `Traversable t f`（双参数：容器 + Applicative）方法 `mapM : (a -> f b) -> t a -> f (t b)`；

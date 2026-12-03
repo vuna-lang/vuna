@@ -13,8 +13,7 @@
 | `Base.Class.Field` / `Base.Class.Record` | `Field` 类型级字段标签（`Field "id"`）+ `HasField` class：nominal record 的泛型读访问；`Base.Class.Record` 重导出 `Base.Class.Field`；实例由编译器按 record 字段自动生成（仅导入 Base.Class.Record 的模块）。见 [records-classes.md](records-classes.md)「HasField」 |
 | `Base.Data.String` | split/join/lines/unlines/trim/contains/startsWith/endsWith/repeat/substring；`byteLength : String -> Nat`；十进制解析 `parseNat` / `parseInt` / `parseIntOr`（只接受 `[+-]?[0-9]+`，溢出 `Nothing`） |
 | `Base.Data.Sort` | 稳定排序 `mergeSort` / `sortBy`：已有序输入直接返回，长度 ≤16 走插入排序，其余混合归并（O(n log n)，归并步尾递归） |
-| `Base.Container.Map` | 关联表实现的抽象 Map（empty/insert/lookup/remove/keys/values/size/...）；小表用 |
-| `Base.Container.HashMap` | 键与值都泛型的持久哈希映射（1024 桶；insert/insertAll/remove/lookup/member/fromList/toList/size/ofNames；`insert` 即去重、`size` O(1)；键需 `Eq` + `Hashable`；空表写 `fromList []`）；大表、构造后频繁查找 |
+| `Base.Container.HashMap` | 键与值都泛型的持久哈希映射（1024 桶；insert/insertAll/remove/lookup/member/fromList/toList/size/ofNames；`insert` 即去重、`size` O(1)；键需 `Eq` + `Hashable`；空表写 `fromList []`）；构造后频繁查找 |
 | `Base.Container.HashSet` | 键泛型的集合（内部 `HashMap a Bool`；empty/insert/remove/member/fromList/toList/size；`size` O(1)；键需 `Eq` + `Hashable`） |
 | `Base.Container.TreeMap` | 键与值都泛型的有序持久映射（AVL；insert/remove/lookup/member/size/height/toAscList/toDescList/range/fromList；键需 `Ord`；`size` O(1)）；需要有序遍历或区间查询 |
 | `Base.Container.TreeSet` | 键泛型的有序持久集合（内部 `TreeMap a Unit`；empty/insert/remove/member/size/toAscList/toDescList/fromList；键需 `Ord`） |
@@ -75,7 +74,7 @@
 | `Base.Effect.Process` | process 标签（命名实例，如 `"mock"`/`"real"`）：`Args`/`Exit`/`RunIn`；`processArgs`/`processExit`/`processRunIn`/`handleProcess`/`handleProcessHostWith`（自定义 `onExit` 的宿主 handler）/`runProcessHost`（entry 预装：`Exit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`（`ProcessError`，`processErrorText` 渲染），`runProcessError n` 收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`Exit` 仍真实退出），entry 预装的 `runProcessErrorHost` 打印 `vuna: process: …` 并 exit 1；**子进程非零退出码仍是值** |
 | `Base.Data` | 数据门面：扁平重导出 `Pair` / `Bool` / `List` / `Maybe` / `Result` / `String` / `Unit` / `Fin` / `Vec` / `Nat` / `Int` / `Float` / `Bits` / `Sort` / `Log`；也可写路径（`import Base.Data.List as List`）。叶子模块本身不跨包导出 |
 | `Base.Class` | class 门面：扁平重导出 `Eq` / `Ord` / `Show` / `Interp` / `Hashable` / `Monoid` / `Foldable` / `Traversable` / `Monad`（含 `Applicative` / `Functor`）/ `Record`（含 `Field`）/ `Num` / `Neg` / `FromInt` / `FromString` / `Convert`（含 `ConvertMaybe`）；也可写路径（`import Base.Class.Monad as Monad`） |
-| `Base.Container` | 容器门面（只提供路径）：`import Base.Container.Map as Map` / `...HashMap` / `...HashSet` / `...TreeMap` / `...TreeSet` / `...Queue` / `...PriorityQueue` / `...Array` / `...Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
+| `Base.Container` | 容器门面（只提供路径）：`import Base.Container.HashMap as HashMap` / `...HashSet` / `...TreeMap` / `...TreeSet` / `...Queue` / `...PriorityQueue` / `...Array` / `...Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
 | `Base.Effect` | 效应门面（只提供路径）：`Core`（运行时核心）/ `Types`（类型面）/ `State` / `Reader` / `Error` / `Exn` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Args` / `Stdin` / `Exit` / `Net` / `Process`，以及 `Pure` 子树 |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler）：`Base.Effect.Pure.State` / `Reader` / `Error` |
 | `Base` | 包门面：整模块重导出核心模块（含 `Base.Data.Nat` / `Base.Class.Num` / `Base.Data.Unit` / `Base.Class.Applicative`(经 Monad) / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`；不含 `Vec` / `Fin` 与哈希容器；`import Base` 即可用） |
@@ -95,14 +94,14 @@ packages/base/lib/
   Base/Data/{Pair,Bool,List,Maybe,Result,String,Unit,Fin,Vec,Nat,Int,Float,Bits,Sort,Log}.vuna
   Base/Class/{Eq,Ord,Show,Interp,Hashable,Monoid,Foldable,Traversable,
               Functor,Applicative,Monad,Record,Field,Num,Neg,FromInt,FromString,Convert}.vuna
-  Base/Container/{Map,HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array}.vuna
+  Base/Container/{HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array}.vuna
   Base/Effect/{Core,Types,State,Reader,Error,Exn,Ref,Fs,Console,Clock,
                Env,Args,Stdin,Exit,Net,Process}.vuna
   Base/Effect/Pure.vuna      Base/Effect/Pure/{State,Reader,Error}.vuna
   Base/Internal/Operator.vuna
 ```
 
-抽象类型（`Map`、`HashMap`、`HashSet`、`TreeMap`、`TreeSet`、`Queue`、`PriorityQueue`）的构造器保持私有。`Map` / `Sort` / `HashMap` / `HashSet` / `TreeMap` / `TreeSet` / `Queue` / `PriorityQueue` 都不在 `Prelude` 里；`Base` 门面重导出 `Base.Container.Map` / `Base.Data.Sort`，但**不**含其余容器——它们与 `Map` 在 `insert` / `fromList` / `toList` / `size` 上同名（`HashMap` 还有 `lookup` / `member`，`HashSet` 有 `member` 与 `empty`），同时重导出会让 `insert` 等名字在使用点产生歧义（同名条目允许共存，按候选集解析）。
+抽象类型（`HashMap`、`HashSet`、`TreeMap`、`TreeSet`、`Queue`、`PriorityQueue`）的构造器保持私有。`Sort` / `HashMap` / `HashSet` / `TreeMap` / `TreeSet` / `Queue` / `PriorityQueue` 都不在 `Prelude` 里；就容器而言，`Base` 门面只重导出 `Base.Data.Sort`，**不**含其余容器——它们在 `insert` / `fromList` / `toList` / `size` 上同名（`HashMap` 还有 `lookup` / `member`，`HashSet` 有 `member` 与 `empty`），同时重导出会让 `insert` 等名字在使用点产生歧义（同名条目允许共存，按候选集解析）。
 用哈希容器时显式 `import Base.Container.HashMap as HashMap` / `...HashSet as HashSet`；同文件使用多个容器时写完整限定名（`HashMap.insert` / `HashSet.member`）。
 
 `packages/base/vuna.toml` 的 `[export]` 列出**全部** `Base.*` 模块：标准库没有「跨包不可见」
@@ -125,7 +124,7 @@ packages/base/lib/
 
 - **公开度量用 Nat**：`List.length`、`Array.length/get/set/make`、
   `String.byteLength/substring/repeat`、`Base.Effect.Fs.fsFileSize`、
-  `Map.size`、`HashMap.size`、`HashSet.size`、`TreeMap.size`、`TreeSet.size`、
+  `HashMap.size`、`HashSet.size`、`TreeMap.size`、`TreeSet.size`、
   `Queue.size`、`PriorityQueue.size`、`Vec.vlen`。
 - **Nat 归一化只留在 Eff handler 的 result 族**：`Base.Effect.Console` 的 `Print` 与
   `Base.Effect.Fs` 的 `WriteFile` / `FileSize` 结果是 `Nat`（handler 在边界用 `natFromInt` 转）；
@@ -234,7 +233,6 @@ packages/base/lib/
 | --- | --- | --- | --- |
 | `List` | 头插 / 模式匹配 / `foldl` | O(1) | 尾部访问与 `length` 是 O(n) |
 | `Array` | `get` / `length` | O(1) | `set` 是 copy-on-write，O(n) |
-| `Map` | `lookup` / `insert` / `remove` / `size` | O(n) | assoc list；适合小表 |
 | `HashMap` | `lookup` / `insert` / `remove` | O(1) 期望 | 1024 桶 + 桶内短链；无 resize |
 | `HashMap` | `size` | O(1) | 计数字段（`insert` 即去重） |
 | `HashMap` | `toList` | O(n) | 桶序展开，不保证插入序 |
@@ -251,7 +249,6 @@ packages/base/lib/
 
 ## 已知边界
 
-- `Map` 是关联表（assoc list）实现的抽象类型，无平衡树；适合小表；
 - `HashMap k v` / `HashSet a` 是 1024 桶的持久哈希容器：键需 `Eq` + `Hashable`；`insert` 即去重
   （桶内命中就替换）、有 `remove`、`size` 由计数字段 O(1) 读；`toList` 按桶序展开（不保证插入序）；
   桶结构是 `Array (Array (List ...))`（`Array.get` O(1)，`insert` 两次 32 元素 copy-on-write）；
@@ -259,9 +256,8 @@ packages/base/lib/
 - **只有 `HashMap` 移除了 `empty`**：空表统一写 `fromList []`。原因是空表在 OCaml 侧用
   `Array.make` 构造会引入弱类型变量（`'_weak`），跨模块使用时会被固定；`fromList []` 走
   `HashMap arrayEmpty`（`[||]` 字面量，non-expansive）可正常泛化。`HashSet.empty` 仍在；
-- **`fromList` 与 `insertAll` 的冲突语义不同**：`fromList` 列表**前面**的条目优先（与
-  `Base.Container.Map.fromList` 的查找语义一致），`insertAll` **后面**的条目覆盖前面的。两者都是
-  既定 API 语义，不要合并或用错；
+- **`fromList` 与 `insertAll` 的冲突语义不同**：`fromList` 列表**前面**的条目优先，
+  `insertAll` **后面**的条目覆盖前面的。两者都是既定 API 语义，不要合并或用错；
 - 哈希容器的键由 `Eq` + `Hashable` 约束覆盖（没有 String/Int 专用容器）；`Hashable` 实例
   覆盖 primitive 与常用容器，用户类型可 `deriving (Hashable)`。有序需求用 `TreeMap` / `TreeSet`
   （AVL，`Ord` 键，O(log n)）；只排一次序用 `Base.Data.Sort`。二者都不提供批量
@@ -279,7 +275,7 @@ packages/base/lib/
   内部直调隐藏原语 `@vuna@prim_eff_*`；原生 `@vuna@prim_eff_sleep`（`Base.Effect.Clock` 的 `SleepMicros` 用它）、可控
   `Exit`（`handleProcessHostWith`/`…Observed`）与工具链一条 console 路径（`vuna version`）都在；
   见 [effects.md](effects.md) §8.6；
-- 抽象类型（`Map`、`HashMap`、`HashSet`）跨包不可构造、不可模式匹配，只能经 API 使用；
+- 抽象类型（`HashMap`、`HashSet`）跨包不可构造、不可模式匹配，只能经 API 使用；
 - **`Applicative` 有 `pure` / `ap` / `liftA2` 三个方法**（vuna 无 default method，实例
   全部显式实现）：实例方法体可以直接对 `f (a -> b)` 做 `case` / pattern match；
   `liftA2` 也可以写成从 `ap` 派生的顶层函数——字典方法字段是不透明值，访问器在方法签名上

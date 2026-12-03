@@ -1,0 +1,19 @@
+-- stdlib：Base.Data.Sort 的稳定排序与降序排序。
+import Base.Data.Sort as Sort
+import Base.Data.List as List
+
+showIntList : List Int -> String
+showIntList [] = "[]"
+showIntList (x :: xs) = "[" ++ strFromInt x ++ showIntTail xs
+
+showIntTail : List Int -> String
+showIntTail [] = "]"
+showIntTail (x :: xs) = "," ++ strFromInt x ++ showIntTail xs
+
+main : String
+main =
+  let
+    sorted = mergeSort ((::) 3 ((::) 1 ((::) 2 [])))
+  in let
+    desc = sortBy (\x, y => x >= y) ((::) 1 ((::) 3 ((::) 2 [])))
+  in "s=" ++ showIntList sorted ++ " d=" ++ showIntList desc
