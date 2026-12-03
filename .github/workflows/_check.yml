@@ -49,19 +49,6 @@ on:
         required: false
         type: string
         default: ".#check"
-      # `use-refs` 展开后应收到的最少 check 数（计划阶段轻量面 core 的条数）。
-      # 解析规则：
-      #   * 空（未声明）→ fail-closed：收到 0 个 refs 即失败。上游 core 输出断链 /
-      #     被截断时，计划数也会落空，按失败处理——正是 gh#503 想抓的静默通过。
-      #   * `0` → 本次计划本就没有轻量检查（matrix 已覆盖全部计划，或计划只含
-      #     nightly 重件），空 refs 合法通过。
-      #   * `N>0` → 必须收到 ≥ N 个 refs，少于该数即失败。
-      # 只影响 `runner: true` + `use-refs: true` 的调用方（gates 的汇总 job）；
-      # 走 `--group` 的 job 展开后恒为 2 个 argv，不会触发。
-      min-refs:
-        required: false
-        type: string
-        default: ""
       # labels / plan / policy job 的结果；失败时让必需检查保持失败，而不是跳过。
       precondition:
         required: false
@@ -143,27 +130,8 @@ jobs:
           RUNNER: ${{ inputs.runner }}
           DEVSHELL: ${{ inputs.shell }}
           GROUP: ${{ inputs.group }}
-          MIN_REFS: ${{ inputs.min-refs }}
         run: |
           set -o pipefail
-
-          # `min-refs`：计划阶段轻量检查（core）的条数。空 = 未声明 → 按
-          # fail-closed 处理，`use-refs` 展开为空即失败（上游输出断链正是 gh#503）。
-          # 显式 `0` = 本计划就没有轻量检查，空 refs 合法通过；非零时必须收到 ≥ 该数。
-          min_refs=0
-          have_min=0
-          if [ -n "$MIN_REFS" ]; then
-            case "$MIN_REFS" in
-              *[!0-9]*)
-                echo "runner: min-refs 不是非负整数：$MIN_REFS" >&2
-                exit 2
-                ;;
-              *)
-                min_refs=$MIN_REFS
-                have_min=1
-                ;;
-            esac
-          fi
 
           run_group() (
             set +e
@@ -182,22 +150,10 @@ jobs:
               else
                 set -- --group "$GROUP"
               fi
-              # 空 refs 只在计划显式声明「本计划 0 个轻量检查」时合法；其余一律
-              # 失败——包括 min-refs 未声明（上游 core 输出断链 / 被截断，gh#503）。
+              # 空 refs 是调用方的编排错误：`--group` 展开后恒非空，`use-refs` 由
+              # `gates.yml` 的 plan 保证每项都进了 matrix（gh#503）。这里不静默通过。
               if [ "$#" -eq 0 ]; then
-                if [ "$have_min" -eq 1 ] && [ "$min_refs" -eq 0 ]; then
-                  echo "runner: $GROUP 计划为空（计划声明 0 个轻量检查），跳过" >&2
-                  exit 0
-                fi
-                if [ "$have_min" -eq 1 ]; then
-                  echo "runner: $GROUP 的 refs 为空，但计划要求 $min_refs 个检查（gh#503）" >&2
-                else
-                  echo "runner: $GROUP 的 refs 为空，且未收到计划数（min-refs 未声明）；按门禁失败处理（gh#503）" >&2
-                fi
-                exit 1
-              fi
-              if [ "$have_min" -eq 1 ] && [ "$#" -lt "$min_refs" ]; then
-                echo "runner: $GROUP 只收到 $# 个 refs，少于计划的 $min_refs 个（gh#503）" >&2
+                echo "runner: $GROUP 的 refs 为空；拒绝静默成功（gh#503）" >&2
                 exit 1
               fi
               nix develop "$devshell" -c vuna-dev checks run "$@" --jobs "$CI_JOBS" | tee .ci/runner.log
