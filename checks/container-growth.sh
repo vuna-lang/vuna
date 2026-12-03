@@ -70,7 +70,6 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe
-import Base.Data.Pair as Pair
 
 scramble : Int -> Int
 scramble i =
@@ -88,7 +87,7 @@ lookupSum k t acc =
     Nothing => lookupSum (k - 1) t acc
     Just v => lookupSum (k - 1) t (acc * 31 + v)
 
-ascSum : List (Pair Int Int) -> Int
+ascSum : List (Int, Int) -> Int
 ascSum xs = List.foldl (\acc, p => acc * 31 + firstOf p) 0 xs
 
 main : Int
@@ -104,7 +103,6 @@ import Base.Container.Queue as Queue
 import Base.Data.Int as Int
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 
 pushAll : Int -> Queue Int -> Queue Int
 pushAll k q = if k <= 0 then q else pushAll (k - 1) (Queue.push (k * 3 - 7) q)
@@ -114,7 +112,7 @@ popSum k q acc =
   if k <= 0 then acc
   else case Queue.pop q of
     Nothing => acc
-    Just (Pair x rest) => popSum (k - 1) rest (acc * 31 + x)
+    Just (x, rest) => popSum (k - 1) rest (acc * 31 + x)
 
 main : Int
 main =
@@ -129,7 +127,6 @@ import Base.Container.PriorityQueue as PQ
 import Base.Data.Int as Int
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
-import Base.Data.Pair as Pair
 
 scramble : Int -> Int
 scramble i =
@@ -145,7 +142,7 @@ popSum k q acc =
   if k <= 0 then acc
   else case PQ.pop q of
     Nothing => acc
-    Just (Pair x rest) => popSum (k - 1) rest (acc * 31 + x)
+    Just (x, rest) => popSum (k - 1) rest (acc * 31 + x)
 
 main : Int
 main =
