@@ -88,6 +88,38 @@ export record SuiteOpts(..) where
   -- | 重复运行的种子（`--seed`；缺省 0）。
   suiteSeed : Int
 
+-- | 默认运行选项：全跑、串行、无过滤。
+export defaultSuiteOpts : SuiteOpts
+defaultSuiteOpts =
+  SuiteOpts
+    ""
+    0
+    False
+    False
+    False
+    False
+    []
+    []
+    0
+    Nothing
+    False
+    False
+    False
+    False
+    Nothing
+    Nothing
+    False
+    False
+    False
+    False
+    []
+    []
+    []
+    []
+    False
+    1
+    0
+
 -- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑，但 `.interp.out` 分支例外——它强制 interp）。
 export record Family(..) where
   -- | family 名（`[family.<name>]` 的 `<name>`）。

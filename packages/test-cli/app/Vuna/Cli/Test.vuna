@@ -1,7 +1,7 @@
 -- | `vuna test`：参数面、目录 / workspace 展开与退出码。
 --
--- 执行器在 `Vuna.TestRunner`（经 `Test.Driver` / `Test.Engine`）；本模块只做参数解析与
--- 选择单包还是 workspace 成员。
+-- 执行器在 `Vuna.TestRunner`（unit / typed）与 `Vuna.Test.Run`（family / steps）；
+-- 本模块只做参数解析与 `--all` 的清单 / 来源编排。
 module Vuna.Cli.Test where
 
 import Vuna.Cli.Args
@@ -13,18 +13,23 @@ import Vuna.Cli.Test.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.TestRunner
+import Vuna.Test.Suite
+import Vuna.Test.Run
 import Base.Data.Int
+import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String as String
+import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
+import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Types as EffTypes
 
 -- | `vuna test [DIR]` 的入口：位置参数至多一个目录（缺省 `.`）。
-export testArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+export testArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List String -> Eff r Int
 testArgs rest =
   case parseTableArgs "vuna" commands ["test"] rest of
     ErrC e => toolError (diagText e)
@@ -32,28 +37,47 @@ testArgs rest =
       case testJobsOf parsed of
         ErrC e => toolError (diagText e)
         OkC jobs =>
-          do
-            timeout <- testTimeoutSecs 0
-            case parsed.positionals of
-              [] => testRun (testOptsOf parsed jobs timeout) "."
-              [dir] => testRun (testOptsOf parsed jobs timeout) dir
-              _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
+          case testTimeoutOf parsed of
+            ErrC e => toolError (diagText e)
+            OkC timeout =>
+              if flagSet parsed "all" then
+                allTests parsed jobs timeout
+              else
+                case parsed.positionals of
+                  [] => testRun (testOptsOf parsed jobs timeout) "."
+                  [dir] => testRun (testOptsOf parsed jobs timeout) dir
+                  _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
 
--- | 内部：`--jobs N`——缺省 1；必须是 >= 1 的十进制整数。
+-- | 内部：`--jobs N|auto`——unit 缺省 1；`auto` = -1（交给 suite 的解析器）。
 testJobsOf : Parsed -> Check Int
 testJobsOf parsed =
   case flagValue parsed "jobs" of
     Nothing => OkC 1
+    Just "auto" => OkC (0 - 1)
     Just text =>
       case parsePositiveInt text of
-        Nothing => err "--jobs requires a positive integer (>= 1), got `${text}`"
+        Nothing => err "--jobs requires a positive integer (>= 1) or `auto`, got `${text}`"
+        Just n => OkC n
+
+-- | 内部：`--timeout SECS`（0 = 未给出）。
+testTimeoutOf : Parsed -> Check Int
+testTimeoutOf parsed =
+  case flagValue parsed "timeout" of
+    Nothing => OkC 0
+    Just text =>
+      case parsePositiveInt text of
+        Nothing => err "--timeout requires a positive integer (seconds), got `${text}`"
         Just n => OkC n
 
 -- | 内部：解析结果摊平成 unit 选项。
 testOptsOf : Parsed -> Int -> Int -> UnitOpts
 testOptsOf parsed jobs timeout =
   UnitOpts
-    (flagValues parsed "filter")
+    (append (flagValues parsed "filter") (flagValues parsed "only"))
+    (flagValues parsed "tier")
+    (flagValues parsed "matrix")
+    (flagValues parsed "area")
+    (flagValues parsed "backend")
     (flagSet parsed "list")
     (flagSet parsed "verbose")
     (flagSet parsed "fail-fast")
@@ -63,14 +87,17 @@ testOptsOf parsed jobs timeout =
 
 -- | 内部：单测超时秒数——未设置 / 空 → 120，0 关闭，非数字 → 120（不静默放大）。
 testTimeoutSecs : Member nEnv EnvOp r => Int -> Eff r Int
-testTimeoutSecs _ =
-  do
-    env <- envGetEnv "VUNA_TEST_TIMEOUT"
-    pure (
-        case String.parseInt env of
-          Nothing => 120
-          Just n => if n < 0 then 120 else n
-      )
+testTimeoutSecs flagValueSecs =
+  if flagValueSecs > 0 then
+    pure flagValueSecs
+  else
+    do
+      env <- envGetEnv "VUNA_TEST_TIMEOUT"
+      pure (
+          case String.parseInt env of
+            Nothing => 120
+            Just n => if n < 0 then 120 else n
+        )
 
 -- | 内部：在一个目录上运行包内测试——目录必须先存在（exit 2），manifest 载入失败 exit 1。
 -- 虚拟 workspace 根没有包：对成员逐个跑（只有一个成员时按单包跑）。
@@ -105,3 +132,144 @@ finish action =
           _ <- consolePrint "error: ${diagText e}\n"
           pure 1
       OkC code => pure code
+
+-- ---------------------------------------------------------------
+-- `--all`：driver 清单 + workspace 成员 unit
+-- ---------------------------------------------------------------
+-- | 内部：`--all` 入口。先跑根 `test/suite.toml` 的 driver 清单，再跑所有成员的 unit。
+allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Eff r Int
+allTests parsed jobs timeout =
+  if flagSet parsed "audit-ledger" then
+    toolError "--audit-ledger 已迁移到 vuna-dev，请用 `vuna-dev test ledger`"
+  else
+    case suiteShardOf parsed of
+      ErrC e => toolError (diagText e)
+      OkC shard =>
+        case suiteRepeatOf parsed of
+          ErrC e => toolError (diagText e)
+          OkC repeat =>
+            case suiteSeedOf parsed of
+              ErrC e => toolError (diagText e)
+              OkC seed =>
+                do
+                  loaded <- parseSuiteFile "test/suite.toml"
+                  case loaded of
+                    ErrC e => toolError (diagText e)
+                    OkC driver =>
+                      do
+                        suiteRc <- runSuites parsed jobs timeout shard repeat seed driver.suiteSuites 0
+                        if flagSet parsed "no-units" then
+                          pure suiteRc
+                        else
+                          do
+                            unitTimeout <- testTimeoutSecs timeout
+                            pkgsR <- workspacePackages "."
+                            case pkgsR of
+                              ErrC e =>
+                                do
+                                  _ <- consolePrint "error: ${diagText e}\n"
+                                  pure (if suiteRc /= 0 then suiteRc else 1)
+                              OkC pkgs =>
+                                do
+                                  unitRcR <- runWorkspaceTests (testOptsOf parsed (if jobs <= 0 then 1 else jobs) unitTimeout) "." pkgs
+                                  case unitRcR of
+                                    ErrC e =>
+                                      do
+                                        _ <- consolePrint "error: ${diagText e}\n"
+                                        pure (if suiteRc /= 0 then suiteRc else 1)
+                                    OkC unitRc => pure (if suiteRc /= 0 then suiteRc else unitRc)
+
+-- | 内部：依次跑 driver 清单；桶下标按 suite 序号轮转。
+runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> List String -> Int -> Eff r Int
+runSuites parsed jobs timeout shard repeat seed [] _ = pure 0
+runSuites parsed jobs timeout shard repeat seed (path :: rest) k =
+  do
+    rc <- runOneSuite parsed jobs timeout (fmap (shiftShard k) shard) repeat seed path
+    more <- runSuites parsed jobs timeout shard repeat seed rest (k + 1)
+    pure (if rc /= 0 then rc else more)
+
+-- | 内部：解析一个 suite 文件并执行。
+runOneSuite : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> String -> Eff r Int
+runOneSuite parsed jobs timeout shard repeat seed path =
+  do
+    loaded <- parseSuiteFile path
+    case loaded of
+      ErrC e => toolError (diagText e)
+      OkC suite => runSuite (suiteOptsOf parsed jobs timeout shard repeat seed) suite
+
+-- | 内部：桶下标轮转——`(i + k) mod n`。
+shiftShard : Int -> (Int, Int) -> (Int, Int)
+shiftShard k pair =
+  let
+    i = firstOf pair
+    n = secondOf pair
+    s = i + k
+  in (s - s / n * n, n)
+
+-- | 内部：拆包选项（字段顺序与 `SuiteOpts` 一致）。
+suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> SuiteOpts
+suiteOptsOf parsed jobs timeout shard repeat seed =
+  SuiteOpts
+    "test/suite.toml"
+    jobs
+    (flagSet parsed "list")
+    (flagSet parsed "verbose")
+    (flagSet parsed "fail-fast")
+    (flagSet parsed "json")
+    (flagValues parsed "only")
+    (flagValues parsed "filter")
+    timeout
+    shard
+    (flagSet parsed "quiet")
+    (flagSet parsed "last-failed")
+    (flagSet parsed "bless")
+    (flagSet parsed "bless-diag")
+    (flagValue parsed "changed")
+    (flagValue parsed "cache-dir")
+    (flagSet parsed "watch")
+    (flagSet parsed "timings")
+    (flagSet parsed "strict-skips")
+    (flagSet parsed "audit")
+    (flagValues parsed "tier")
+    (flagValues parsed "matrix")
+    (flagValues parsed "backend")
+    (flagValues parsed "area")
+    (flagSet parsed "inventory")
+    repeat
+    seed
+
+-- | 内部：`--repeat N`（缺省 1）。
+suiteRepeatOf : Parsed -> Check Int
+suiteRepeatOf parsed =
+  case flagValue parsed "repeat" of
+    Nothing => OkC 1
+    Just text =>
+      case parsePositiveInt text of
+        Nothing => err "--repeat requires a positive integer, got `${text}`"
+        Just n => OkC n
+
+-- | 内部：`--seed N`（缺省 0）。
+suiteSeedOf : Parsed -> Check Int
+suiteSeedOf parsed =
+  case flagValue parsed "seed" of
+    Nothing => OkC 0
+    Just text =>
+      case parseNonNegInt text of
+        Nothing => err "--seed requires a non-negative integer, got `${text}`"
+        Just n => OkC n
+
+-- | 内部：`--shard i/N`。
+suiteShardOf : Parsed -> Check (Maybe (Int, Int))
+suiteShardOf parsed =
+  case flagValue parsed "shard" of
+    Nothing => OkC Nothing
+    Just text =>
+      case split "/" text of
+        [iText, nText] =>
+          case parseNonNegInt iText of
+            Nothing => err "--shard requires i/N with non-negative integers, got `${text}`"
+            Just i =>
+              case parsePositiveInt nText of
+                Nothing => err "--shard requires i/N with non-negative integers, got `${text}`"
+                Just n => if i < n then OkC (Just (i, n)) else err "--shard index must be < N"
+        _ => err "--shard requires i/N, got `${text}`"

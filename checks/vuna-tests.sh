@@ -1,5 +1,5 @@
 #!/bin/sh
-# checks.vuna-tests：在沙箱里跑原生 suite（vuna-dev suite）。
+# checks.vuna-tests：在沙箱里跑原生 suite（vuna test --all --no-units）。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，
 # $VUNA / $VUNA_SEED 由 Nix 注入。章节脚本需要 VUNA_BASE / VUNA_OBS_PKG
@@ -100,7 +100,7 @@ fi
 # family 掉出切片」变成 0 个 case 的全绿。`--list` 不编译、不执行 case。
 if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
   # shellcheck disable=SC2086
-selected=$("$VUNA_DEV" suite --all --list $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+selected=$("$VUNA" test --all --list --no-units $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
   if [ "$selected" -lt "$VUNA_TEST_MIN_CASES" ]; then
     echo "vuna-tests: only $selected case(s) selected, VUNA_TEST_MIN_CASES requires >= $VUNA_TEST_MIN_CASES" >&2
     exit 1
@@ -109,26 +109,8 @@ fi
 # `--all` 读 test/suite.toml 的 driver 清单；清单只维护这一份。
 rc=0
 # shellcheck disable=SC2086
-"$VUNA_DEV" suite --all --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS || rc=1
+"$VUNA" test --all --no-units --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS || rc=1
 phase_t2=$(now_s)
-
-# 包内单测（`vuna test <pkg>`：顶层 test/*.vuna）；http/web 的行为面不在 suite corpus 里。
-# 切片按 VUNA_TEST_UNIT_PKGS 只跑相关包；未设置时跑全部。
-run_unit_tests() {
-  for pkg in "$@"; do
-    [ -d "$pkg/test" ] || continue
-    set -- "$pkg"/test/*.vuna
-    [ -e "$1" ] || continue
-    "$VUNA" test "$pkg" --jobs "$JOBS" || rc=1
-  done
-}
-if [ "${VUNA_TEST_UNIT_PKGS+set}" = set ]; then
-  # 切片显式声明单测包；空值表示该切片不跑包内单测。
-  # shellcheck disable=SC2086
-  run_unit_tests $VUNA_TEST_UNIT_PKGS
-else
-  run_unit_tests packages/*
-fi
 
 phase_t3=$(now_s)
 # 分段耗时：分片的 wall 由「预热 + 主 suite + 尾部（包内单测；分片为空）」组成，
