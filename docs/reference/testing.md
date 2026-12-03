@@ -126,10 +126,9 @@ manifest 里声明 test-only 依赖：
 vuna-test = "../test"
 ```
 
-`[test-dependencies]` 只在测试上下文加载：`vuna test`，以及文件级工具打开
-`<pkg>/test/` 下的路径时（`vuna check --tests` / LSP / lint 的测试上下文）。正常 build / seed
-不加载；示例见 `packages/obs/test/Typed/Smoke.vuna`。进 seed 的包（compiler / base）要先用
-新编译器 rotate seed 之后才能写这个 section。
+`[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
+`packages/obs/test/Typed/Smoke.vuna`。进 seed 的包（compiler / base）要先用新编译器 rotate
+seed 之后才能写这个 section。
 
 需要调编译器进程内路径时，用 compiler 包内的 `test/Support/CompilerKit.vuna`
 （`import Support.CompilerKit`）：它依赖 `Vuna.Compiler.*` 与 `PackageContext`，因此不能
@@ -184,10 +183,10 @@ vuna-dev suite --all --shard 0/4          # 按耗时均衡切 4 份、只跑第
 vuna-dev suite --all --timeout 240        # 每个 case 预算的上限（秒；更紧的 family 值仍生效）
 vuna-dev suite --all --json               # 机器可读汇总（每个 suite 一行）
 vuna-dev suite --all --inventory          # discovery JSONL（id / owner / family / tier / matrix / areas）
-vuna-dev suite --all --audit-ledger       # 校验认领账本与耗时基线（不执行 case）
+vuna-dev suite --all --audit-ledger       # 校验覆盖率账本与耗时基线（不执行 case）
 ```
 
-### 认领账本（`test/features.toml`）
+### 覆盖率账本（`test/coverage.toml`）
 
 feature → case 选择器的账本；选择器支持 `owner/family/` 前缀、`owner/family/prefix*` 前缀与
 完整 id，`[aux]` 放刻意不认领的辅助 case。`vuna-dev suite --all --audit-ledger` 校验：
@@ -229,11 +228,11 @@ fixture 与 steps 的相对路径以**所属包的 `test/`** 为根（见 `[fami
 <!-- test-inventory:begin -->
 | owner | 全部 case | fast + integration |
 | --- | --- | --- |
-| `base` | 49 | 49 |
-| `cli` | 164 | 93 |
-| `compiler` | 965 | 908 |
+| `base` | 48 | 48 |
+| `cli` | 162 | 93 |
+| `compiler` | 965 | 907 |
 | `web-cli` | 1 | 0 |
-| **合计** | **1179** | **1050** |
+| **合计** | **1176** | **1048** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
