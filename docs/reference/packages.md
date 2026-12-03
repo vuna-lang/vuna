@@ -8,7 +8,8 @@
 
 - 包元信息用 `vuna.toml`（TOML 子集）：`[package]`（`name`，可选 `implicit-prelude`）、`[workspace]`（members）、
   `[export]`（modules）、`[diagnostics]`（format / warnings / max-errors，见 [diagnostics.md](diagnostics.md) §5.1）、
-  `[dependencies]`（依赖声明，见下节）、`[layers]`（包内模块的依赖方向，见「层约束」）、
+  `[dependencies]`（依赖声明，见下节）、`[app-dependencies]` / `[test-dependencies]`（只作用于 app / test
+  作用域，见「依赖作用域」）、`[layers]`（包内模块的依赖方向，见「层约束」）、
   `[lint]`（lint 配置；编译器只做 TOML 结构放行，schema 由 `vuna lint` 消费时校验，
   见 [lint.md](lint.md) §1.1）。
   TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、
@@ -133,6 +134,22 @@
   每包原语白名单、`unsafe` 定义级审计、网络仅根包可用。仍然有效的边界决策：唯一动作类型
   是 `Eff r a`，入口 `main : Eff r a`（内建宿主标签由 entry 预装 handler），核心求值路径不执行运行时效应。
 - **base 的宿主层直接使用点**：13 个真实使用点见 [effects.md](effects.md) §8.6。
+
+## 依赖作用域（lib / app / test）
+
+包内三个目录的可见依赖逐层累加：
+
+| 目录 | 可见依赖 |
+| --- | --- |
+| `lib/` | `[dependencies]` |
+| `app/` | `[dependencies]` + `[app-dependencies]` |
+| `test/` | `[dependencies]` + `[app-dependencies]` + `[test-dependencies]` |
+
+- `app/` 模块与入口额外可见本包 `app/` 根；库模块看不到 `app/` 与 `[app-dependencies]`。
+- 跨包只有 `lib/` 可见；`[app-dependencies]` / `[test-dependencies]` **不传递**给依赖方，
+  也不参与语义身份（`identityHash` 只算 `[dependencies]`）。
+- 典型用法：包的可执行入口需要编译器/工具链，而库面（导出给下游的模块）只依赖 base——
+  把前者写进 `[app-dependencies]`，依赖方就不会被拖进编译器闭包。
 
 ## 依赖声明（源 + 摘要）
 

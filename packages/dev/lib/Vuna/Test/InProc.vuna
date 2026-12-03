@@ -235,7 +235,10 @@ compilePackageAt dir outDir =
         do
           entries <- pure (packageEntry pkg)
           exists <- pathExistsFileEff entries
-          if exists then compileToDir (packageContext pkg) entries True outDir else pure (err "package ${packageName pkg} has no app entry")
+          ctxR <- packageAppContext pkg
+          case ctxR of
+            ErrC e => pure (ErrC e)
+            OkC ctx => if exists then compileToDir ctx entries True outDir else pure (err "package ${packageName pkg} has no app entry")
 
 -- ---------------------------------------------------------------
 -- lint / fix

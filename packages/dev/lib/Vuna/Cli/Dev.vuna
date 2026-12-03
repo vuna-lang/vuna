@@ -82,20 +82,25 @@ runDump out after onlys dir =
       ErrC e => toolError (diagText e)
       OkC pkg =>
         do
-          r <- dumpIr onlys after (packageContext pkg) (packageEntry pkg)
-          case r of
+          ctxR <- packageAppContext pkg
+          case ctxR of
             ErrC e => toolError (diagText e)
-            OkC text =>
-              case out of
-                Just path =>
-                  do
-                    _ <- fsWriteFile path text
-                    _ <- consolePrint "wrote ${path}\n"
-                    pure 0
-                Nothing =>
-                  do
-                    _ <- consolePrint (text ++ "\n")
-                    pure 0
+            OkC ctx =>
+              do
+                r <- dumpIr onlys after ctx (packageEntry pkg)
+                case r of
+                  ErrC e => toolError (diagText e)
+                  OkC text =>
+                    case out of
+                      Just path =>
+                        do
+                          _ <- fsWriteFile path text
+                          _ <- consolePrint "wrote ${path}\n"
+                          pure 0
+                      Nothing =>
+                        do
+                          _ <- consolePrint (text ++ "\n")
+                          pure 0
 
 -- | 内部：`vuna-dev errors gen [ROOT]`——ROOT 默认 `.`。
 genErrorsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => List String -> Eff r Int

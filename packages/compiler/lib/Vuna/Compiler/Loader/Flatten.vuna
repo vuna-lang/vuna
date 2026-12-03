@@ -741,8 +741,9 @@ rootSetFor : PackageContext -> RootSet
 rootSetFor ctx =
   let
     lib = contextRoots ctx
+    entryLib = append lib (contextAppRoots ctx)
   in case contextPackageOf ctx of
-    Just pkg => RootSet lib (append lib [packageAppRoot pkg]) ""
+    Just pkg => RootSet lib (append entryLib [packageAppRoot pkg]) ""
     Nothing => RootSet lib lib ""
 
 loadAll : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
@@ -953,7 +954,7 @@ loadProjectWithPreloaded ctx entry preloaded =
                   ErrC e => pure (ErrC e)
                   OkC _ =>
                     do
-                      implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) "" imports
+                      implicitR <- implicitPrelude (contextAllRoots ctx) (contextPackageName ctx) "" imports
                       case implicitR of
                         ErrC e => pure (ErrC e)
                         OkC implicit =>
@@ -967,7 +968,7 @@ loadProjectWithPreloaded ctx entry preloaded =
                                       imports2 = normalizeImports modules imports
                                     in case withSelectors decls of
                                       ErrC e => ErrC e
-                                      OkC declsSel => withLayerCheck (contextRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) entry) entryModule surface)
+                                      OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) entry) entryModule surface)
                               )
     else
       pure (ldErr1 (EntryFileNotFound entry) entry)
@@ -986,7 +987,7 @@ loadProjectModulesWithPreloaded ctx names preloaded =
     pure (
         case modulesR of
           ErrC e => ErrC e
-          OkC modules => withLayerCheck (contextRoots ctx) (Project [] [] [] modules (contextPackageName ctx) [] (contextPackageName ctx) "" emptyFixityFacts)
+          OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules (contextPackageName ctx) [] (contextPackageName ctx) "" emptyFixityFacts)
       )
 
 -- 入口以**源码字符串**给出（REPL 的表达式求值）：入口不落盘（import 仍按上下文的
@@ -1018,7 +1019,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
               ErrC e => pure (ErrC e)
               OkC _ =>
                 do
-                  implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) entryModule imports
+                  implicitR <- implicitPrelude (contextAllRoots ctx) (contextPackageName ctx) entryModule imports
                   case implicitR of
                     ErrC e => pure (ErrC e)
                     OkC implicit =>
@@ -1032,7 +1033,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
                                   imports2 = normalizeImports modules imports
                                 in case withSelectors decls of
                                   ErrC e => ErrC e
-                                  OkC declsSel => withLayerCheck (contextRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) label) entryModule surface)
+                                  OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) label) entryModule surface)
                           )
 
 -- 以**源码字符串**给出一个**库模块**：源码允许带 `module ... where`
@@ -1078,7 +1079,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
                 ErrC e => pure (ErrC e)
                 OkC _ =>
                   do
-                    implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) name imports
+                    implicitR <- implicitPrelude (contextAllRoots ctx) (contextPackageName ctx) name imports
                     case implicitR of
                       ErrC e => pure (ErrC e)
                       OkC implicit =>
@@ -1097,7 +1098,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
                                     OkC exports =>
                                       let
                                         visible = fixities
-                                      in pure (withLayerCheck (contextRoots ctx) (Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] (contextPackageName ctx) "" emptyFixityFacts))
+                                      in pure (withLayerCheck (contextAllRoots ctx) (Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] (contextPackageName ctx) "" emptyFixityFacts))
 
 -- fmt 用的「本文件可见 fixity」——本文件的 `infix*` 声明 ++ 它自己的 import 闭包可见的
 -- 声明（`fixitiesVisibleFrom`；`Module` 只存各模块自己的声明）。只 parse + 加载模块图，
@@ -1136,7 +1137,8 @@ fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities decls ex
     ErrC e => pure (ErrC e)
     OkC _ =>
       do
-        implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) currentName imports
+        implicitR <-
+          implicitPrelude (contextAllRoots ctx) (contextPackageName ctx) currentName imports
         case implicitR of
           ErrC e => pure (ErrC e)
           OkC implicit =>

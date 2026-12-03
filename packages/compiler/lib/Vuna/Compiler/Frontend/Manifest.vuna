@@ -75,6 +75,8 @@ export record Manifest(..) where
   -- | 本包模块是否自动注入依赖包的 `Prelude`（缺省为 `True`）；显式 import 不受影响。
   manifestImplicitPrelude : Bool
   manifestDependencies : List Dependency
+  -- | `[app-dependencies]`：只在 `app/`（入口）上下文加载；不参与 lib build，也不传递给依赖方。
+  manifestAppDependencies : List Dependency
   -- | `[test-dependencies]`：只在 `vuna test` 的测试上下文加载，不参与正常 build / seed。
   manifestTestDependencies : List Dependency
   manifestPath : String
@@ -380,6 +382,10 @@ checkOneEntry path (TomlEntry section key value line) =
       _ => pkgAt1 path line (ExpectedStringArray key) key
   else if isLayersSection section then
     pkgAt1 path line (LayerKeyMustBeQuoted (joinDots (append section [key]))) (joinDots (append section [key]))
+  else if isDepTableSectionFor "app-dependencies" section then
+    case lookupDepSourceField key manifestSchema.schemaDepKeys of
+      Just _ => OkC 0
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
   else if isDepTableSectionFor "test-dependencies" section then
     case lookupDepSourceField key manifestSchema.schemaDepKeys of
       Just _ => OkC 0
@@ -389,6 +395,8 @@ checkOneEntry path (TomlEntry section key value line) =
       Just _ => OkC 0
       Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
   else if sameSection section ["dependencies"] then
+    OkC 0
+  else if sameSection section ["app-dependencies"] then
     OkC 0
   else if sameSection section ["test-dependencies"] then
     OkC 0
@@ -527,6 +535,9 @@ buildTables path (tableAcc :: rest) acc =
 collectDependencies : String -> List TomlEntry -> Check (List Dependency)
 collectDependencies path entries = collectDependenciesNamed path "dependencies" entries
 
+collectAppDependencies : String -> List TomlEntry -> Check (List Dependency)
+collectAppDependencies path entries = collectDependenciesNamed path "app-dependencies" entries
+
 collectTestDependencies : String -> List TomlEntry -> Check (List Dependency)
 collectTestDependencies path entries = collectDependenciesNamed path "test-dependencies" entries
 
@@ -640,7 +651,7 @@ validateRootShape path entries Nothing members =
     checkRootSections
       path
       entries
-      ["package", "export", "layers", "dependencies", "test-dependencies"]
+      ["package", "export", "layers", "dependencies", "app-dependencies", "test-dependencies"]
 
 checkRootSections : String -> List TomlEntry -> List String -> Check Int
 checkRootSections path entries [] = OkC 0
@@ -661,6 +672,7 @@ buildManifest path entries =
     _ <- validateRootShape path entries name (orEmptyList members)
     exports <- stringListField path ["export"] "modules" entries
     deps <- collectDependencies path entries
+    appDeps <- collectAppDependencies path entries
     testDeps <- collectTestDependencies path entries
     diagFmt <- stringField path ["diagnostics"] "format" entries
     diagWarns <- boolField path ["diagnostics"] "warnings" entries
@@ -672,7 +684,7 @@ buildManifest path entries =
     _ <- validateDiagMax path diagMax
     _ <- validateDiagLang path diagLang
     pure
-      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports (preludeEnabled preludeField) deps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
+      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports (preludeEnabled preludeField) deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
 
 export parseManifest : String -> String -> Check Manifest
 parseManifest path contents =
@@ -736,15 +748,15 @@ validateExports path Nothing = OkC 0
 validateExports path (Just modules) = validateModules path modules
 
 export validateManifest : Manifest -> Check Manifest
-validateManifest (Manifest name members isWorkspace exports prelude deps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers) =
+validateManifest (Manifest name members isWorkspace exports prelude deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers) =
   do
     _ <- validateName isWorkspace members path name
     _ <- validateMembers path members
     _ <- validateExports path exports
-    _ <- validateDependencies path deps
+    _ <- validateDependencies path (append deps appDeps)
     _ <- validateLayers path layers layers
     pure
-      (Manifest name members isWorkspace exports prelude deps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
+      (Manifest name members isWorkspace exports prelude deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
 
 -- manifest 所在目录：`a/b/vuna.toml` -> `a/b`；没有目录成分 -> "."。
 export manifestDir : String -> String
