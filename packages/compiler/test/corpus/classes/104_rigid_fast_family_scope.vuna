@@ -1,0 +1,20 @@
+-- 回归夹具（刚性快路径按目标族判定，而不是全表）：`Peek` 族只有具体实例，
+-- `Show` 族带 blanket 实例（`Interp a`）。判据只看**目标自己的族**：
+--   * `Peek a`（a 是刚性 tele 变量、Peek 族全具体）解不动时必须由 ctx 里的字典
+--     命中，不能因「别的族有 blanket」或「本族全具体」就被提前判成缺实例；
+--   * `Show`（有 blanket）上的刚性目标仍能解出 blanket 字典（跨族 ctx 求解）。
+import Prelude
+
+class Peek a where
+  peek : a -> String
+
+instance Peek Int where
+  peek n = "pi"
+
+-- 约束假设当字典来源：body 里 `peek x` 产生刚性目标 `Peek a`，必须由 ctx 命中。
+viaCtx : Peek a => a -> String
+viaCtx x = peek x
+
+-- 具体调用点由实例搜索补 `Peek Int`。
+main : String
+main = viaCtx 7 ++ "/" ++ peek 3 ++ "/" ++ show 5
