@@ -24,6 +24,7 @@ let
       # 自动化工具面：CLI + 插件目录，用 VUNA_EXEC_PATH 组合；不依赖产品捆绑包 `vuna`。
       automationPlugins = [
         packages.vuna-toolchain
+        packages.vuna-fmt
         packages.vuna-ocaml-compiler-with-native
         packages.vuna-target-wasm
       ];
