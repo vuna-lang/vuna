@@ -151,7 +151,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam9:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-72], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-64], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -160,7 +160,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam9:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   mov qword ptr [rbp-40], rsi
-  mov rax, [rbp-32]
+  mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-56], rax
@@ -183,29 +183,30 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam9:
   call rt_apply
   add rsp, 16
   .L11:
-  mov qword ptr [rbp-80], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-80]
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-88], rax
+  mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L12
-  mov rsi, [rbp-88]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-80]
+  mov rsi, [rbp-80]
+  mov rdx, [rbp-88]
+  mov rdi, [rbp-72]
   mov r11, [rdi]
-  call r11
-  jmp .L13
+  mov rsp, rbp
+  pop rbp
+  jmp r11
   .L12:
-  mov rax, [rbp-96]
-  push rax
   mov rax, [rbp-88]
+  push rax
+  mov rax, [rbp-80]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-80]
+  mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
   .L13:
@@ -216,9 +217,9 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam9:
 vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam8:
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-80], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -226,52 +227,49 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam8:
   mov qword ptr [rbp-32], rsi
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-64], rax
-  mov rax, [rbp-56]
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-48], rax
   mov rax, rsi
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-56], rax
   mov rdi, 40
   call rt_alloc_fast
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-64], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam9]
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
-  mov rax, [rbp-32]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-24]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-40]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-32]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
-  mov rax, [rbp-64]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-40]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-72]
+  mov qword ptr [rbp-72], rax
+  mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L14
-  mov rsi, [rbp-80]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-72]
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-72]
+  mov rdi, [rbp-48]
   mov r11, [rdi]
-  call r11
-  jmp .L15
+  mov rsp, rbp
+  pop rbp
+  jmp r11
   .L14:
-  mov rax, [rbp-96]
+  mov rax, [rbp-72]
   push rax
-  mov rax, [rbp-80]
+  mov rax, [rbp-56]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-72]
+  mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
   .L15:
@@ -365,11 +363,10 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam20:
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], 0
+  mov qword ptr [rbp-32], 0
   mov rax, [rdi+16]
-  mov rax, [rdi+24]
-  mov qword ptr [rbp-24], rax
-  mov qword ptr [rbp-32], rsi
+  mov qword ptr [rbp-16], rax
+  mov qword ptr [rbp-24], rsi
   mov rdi, rsi
   mov rsi, rax
   call rt_m_run_eff
@@ -382,66 +379,58 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam19:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-40], 0
+  mov qword ptr [rbp-96], 0
+  mov qword ptr [rbp-32], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
-  mov rax, [rdi+32]
-  mov qword ptr [rbp-32], rax
   mov rax, rsi
-  mov qword ptr [rbp-48], rdx
+  mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-64], rax
-  mov rdi, 32
-  call rt_alloc_fast
-  mov qword ptr [rax+32], 0
-  mov qword ptr [rax+40], 0
-  mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam20]
-  mov rdx, [rbp-72]
-  mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
-  mov qword ptr [rdx+8], 1
+  mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-72]
+  mov qword ptr [rbp-56], rax
+  call rt_alloc32
+  mov qword ptr [rbp-64], rax
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam20]
+  mov rdx, [rbp-64]
+  mov qword ptr [rdx], rax
+  mov rdx, [rbp-64]
+  mov qword ptr [rdx+8], 1
+  mov rax, [rbp-40]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-48]
-  mov rdx, [rbp-72]
-  mov qword ptr [rdx+24], rax
   mov rax, rdx
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-80]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-72]
+  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-56]
+  mov qword ptr [rbp-88], rax
+  mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L21
-  mov rsi, [rbp-64]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-56]
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-88]
+  mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
   jmp .L22
   .L21:
-  mov rax, [rbp-96]
+  mov rax, [rbp-88]
   push rax
-  mov rax, [rbp-64]
+  mov rax, [rbp-56]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-56]
+  mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
   .L22:
@@ -452,33 +441,28 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam19:
 vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam18:
   push rbp
   mov rbp, rsp
-  sub rsp, 48
+  sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
-  mov rax, [rdi+24]
-  mov qword ptr [rbp-24], rax
-  mov qword ptr [rbp-32], rsi
-  mov rdi, 40
+  mov qword ptr [rbp-24], rsi
+  mov rdi, 32
   call rt_alloc_fast
+  mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-40], rax
+  mov qword ptr [rbp-32], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam19]
-  mov rdx, [rbp-40]
+  mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-40]
+  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-16]
-  mov rdx, [rbp-40]
+  mov rdx, [rbp-32]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-40]
+  mov rdx, [rbp-32]
   mov qword ptr [rdx+24], rax
-  mov rax, [rbp-32]
-  mov rdx, [rbp-40]
-  mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov rsp, rbp
   pop rbp
@@ -489,7 +473,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam27:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-72], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-64], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -498,7 +482,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam27:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   mov qword ptr [rbp-40], rsi
-  mov rax, [rbp-32]
+  mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-56], rax
@@ -521,29 +505,30 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam27:
   call rt_apply
   add rsp, 16
   .L29:
-  mov qword ptr [rbp-80], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-80]
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-88], rax
+  mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L30
-  mov rsi, [rbp-88]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-80]
+  mov rsi, [rbp-80]
+  mov rdx, [rbp-88]
+  mov rdi, [rbp-72]
   mov r11, [rdi]
-  call r11
-  jmp .L31
+  mov rsp, rbp
+  pop rbp
+  jmp r11
   .L30:
-  mov rax, [rbp-96]
-  push rax
   mov rax, [rbp-88]
+  push rax
+  mov rax, [rbp-80]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-80]
+  mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
   .L31:
@@ -554,9 +539,9 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam27:
 vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam26:
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-80], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -564,52 +549,49 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam26:
   mov qword ptr [rbp-32], rsi
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-64], rax
-  mov rax, [rbp-56]
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-48], rax
   mov rax, rsi
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-56], rax
   mov rdi, 40
   call rt_alloc_fast
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-64], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam27]
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
-  mov rax, [rbp-32]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-24]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-40]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-32]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
-  mov rax, [rbp-64]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-40]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-72]
+  mov qword ptr [rbp-72], rax
+  mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L32
-  mov rsi, [rbp-80]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-72]
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-72]
+  mov rdi, [rbp-48]
   mov r11, [rdi]
-  call r11
-  jmp .L33
+  mov rsp, rbp
+  pop rbp
+  jmp r11
   .L32:
-  mov rax, [rbp-96]
+  mov rax, [rbp-72]
   push rax
-  mov rax, [rbp-80]
+  mov rax, [rbp-56]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-72]
+  mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
   .L33:
@@ -787,7 +769,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam44:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-72], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-64], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -796,7 +778,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam44:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   mov qword ptr [rbp-40], rsi
-  mov rax, [rbp-32]
+  mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-56], rax
@@ -819,29 +801,30 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam44:
   call rt_apply
   add rsp, 16
   .L46:
-  mov qword ptr [rbp-80], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-80]
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-88], rax
+  mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L47
-  mov rsi, [rbp-88]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-80]
+  mov rsi, [rbp-80]
+  mov rdx, [rbp-88]
+  mov rdi, [rbp-72]
   mov r11, [rdi]
-  call r11
-  jmp .L48
+  mov rsp, rbp
+  pop rbp
+  jmp r11
   .L47:
-  mov rax, [rbp-96]
-  push rax
   mov rax, [rbp-88]
+  push rax
+  mov rax, [rbp-80]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-80]
+  mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
   .L48:
@@ -852,9 +835,9 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam44:
 vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam43:
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-80], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -862,52 +845,49 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam43:
   mov qword ptr [rbp-32], rsi
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-64], rax
-  mov rax, [rbp-56]
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-48], rax
   mov rax, rsi
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-56], rax
   mov rdi, 40
   call rt_alloc_fast
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-64], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam44]
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
-  mov rax, [rbp-32]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-24]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-40]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-32]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
-  mov rax, [rbp-64]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-40]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-72]
+  mov qword ptr [rbp-72], rax
+  mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L49
-  mov rsi, [rbp-80]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-72]
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-72]
+  mov rdi, [rbp-48]
   mov r11, [rdi]
-  call r11
-  jmp .L50
+  mov rsp, rbp
+  pop rbp
+  jmp r11
   .L49:
-  mov rax, [rbp-96]
+  mov rax, [rbp-72]
   push rax
-  mov rax, [rbp-80]
+  mov rax, [rbp-56]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-72]
+  mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
   .L50:
@@ -1085,7 +1065,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam61:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-72], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-64], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -1094,7 +1074,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam61:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   mov qword ptr [rbp-40], rsi
-  mov rax, [rbp-32]
+  mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-56], rax
@@ -1117,29 +1097,30 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam61:
   call rt_apply
   add rsp, 16
   .L63:
-  mov qword ptr [rbp-80], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-72], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-80]
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-88], rax
+  mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L64
-  mov rsi, [rbp-88]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-80]
+  mov rsi, [rbp-80]
+  mov rdx, [rbp-88]
+  mov rdi, [rbp-72]
   mov r11, [rdi]
-  call r11
-  jmp .L65
+  mov rsp, rbp
+  pop rbp
+  jmp r11
   .L64:
-  mov rax, [rbp-96]
-  push rax
   mov rax, [rbp-88]
+  push rax
+  mov rax, [rbp-80]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-80]
+  mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
   .L65:
@@ -1150,9 +1131,9 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam61:
 vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam60:
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-80], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
@@ -1160,52 +1141,49 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam60:
   mov qword ptr [rbp-32], rsi
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-64], rax
-  mov rax, [rbp-56]
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-48], rax
   mov rax, rsi
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-56], rax
   mov rdi, 40
   call rt_alloc_fast
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-64], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam61]
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
-  mov rax, [rbp-32]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-24]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-40]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-32]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
-  mov rax, [rbp-64]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-40]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-72]
+  mov qword ptr [rbp-72], rax
+  mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L66
-  mov rsi, [rbp-80]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-72]
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-72]
+  mov rdi, [rbp-48]
   mov r11, [rdi]
-  call r11
-  jmp .L67
+  mov rsp, rbp
+  pop rbp
+  jmp r11
   .L66:
-  mov rax, [rbp-96]
+  mov rax, [rbp-72]
   push rax
-  mov rax, [rbp-80]
+  mov rax, [rbp-56]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-72]
+  mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
   .L67:
@@ -1299,11 +1277,10 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam72:
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], 0
+  mov qword ptr [rbp-32], 0
   mov rax, [rdi+16]
-  mov rax, [rdi+24]
-  mov qword ptr [rbp-24], rax
-  mov qword ptr [rbp-32], rsi
+  mov qword ptr [rbp-16], rax
+  mov qword ptr [rbp-24], rsi
   mov rdi, rsi
   mov rsi, rax
   call rt_m_run_eff
@@ -1316,66 +1293,58 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam71:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-40], 0
+  mov qword ptr [rbp-96], 0
+  mov qword ptr [rbp-32], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
-  mov rax, [rdi+32]
-  mov qword ptr [rbp-32], rax
   mov rax, rsi
-  mov qword ptr [rbp-48], rdx
+  mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-64], rax
-  mov rdi, 32
-  call rt_alloc_fast
-  mov qword ptr [rax+32], 0
-  mov qword ptr [rax+40], 0
-  mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam72]
-  mov rdx, [rbp-72]
-  mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
-  mov qword ptr [rdx+8], 1
+  mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-72]
+  mov qword ptr [rbp-56], rax
+  call rt_alloc32
+  mov qword ptr [rbp-64], rax
+  lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam72]
+  mov rdx, [rbp-64]
+  mov qword ptr [rdx], rax
+  mov rdx, [rbp-64]
+  mov qword ptr [rdx+8], 1
+  mov rax, [rbp-40]
+  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-48]
-  mov rdx, [rbp-72]
-  mov qword ptr [rdx+24], rax
   mov rax, rdx
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-80]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-72]
+  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-96], rax
-  mov rax, [rbp-56]
+  mov qword ptr [rbp-88], rax
+  mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
   jne .L73
-  mov rsi, [rbp-64]
-  mov rdx, [rbp-96]
-  mov rdi, [rbp-56]
+  mov rsi, [rbp-56]
+  mov rdx, [rbp-88]
+  mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
   jmp .L74
   .L73:
-  mov rax, [rbp-96]
+  mov rax, [rbp-88]
   push rax
-  mov rax, [rbp-64]
+  mov rax, [rbp-56]
   push rax
   mov rdx, rsp
   mov rsi, 2
-  mov rdi, [rbp-56]
+  mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
   .L74:
@@ -1386,33 +1355,28 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam71:
 vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam70:
   push rbp
   mov rbp, rsp
-  sub rsp, 48
+  sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-48], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
-  mov rax, [rdi+24]
-  mov qword ptr [rbp-24], rax
-  mov qword ptr [rbp-32], rsi
-  mov rdi, 40
+  mov qword ptr [rbp-24], rsi
+  mov rdi, 32
   call rt_alloc_fast
+  mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-40], rax
+  mov qword ptr [rbp-32], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam71]
-  mov rdx, [rbp-40]
+  mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-40]
+  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-16]
-  mov rdx, [rbp-40]
+  mov rdx, [rbp-32]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-40]
+  mov rdx, [rbp-32]
   mov qword ptr [rdx+24], rax
-  mov rax, [rbp-32]
-  mov rdx, [rbp-40]
-  mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov rsp, rbp
   pop rbp
@@ -1423,7 +1387,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 464
+  sub rsp, 448
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -1431,71 +1395,60 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost:
   mov rax, rcx
   .L4:
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
   mov rbx, rax
   test rbx, rbx
   jne .L5
-  mov rdx, [rbp-56]
+  mov rdx, [rbp-48]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-64], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam7_2]
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam16_1]
   mov qword ptr [rbp-88], rax
-  mov rax, [rbp-72]
+  mov rax, [rbp-64]
   mov qword ptr [rbp-96], rax
-  mov rax, [rbp-88]
-  mov qword ptr [rbp-104], rax
-  mov rax, [rbp-96]
-  mov qword ptr [rbp-112], rax
   mov rsi, rax
-  mov rdi, [rbp-104]
+  mov rdi, [rbp-88]
   mov r11, [rdi]
   call r11
-  mov qword ptr [rbp-120], rax
-  mov rdi, 32
-  call rt_alloc_fast
-  mov qword ptr [rax+32], 0
-  mov qword ptr [rax+40], 0
-  mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-128], rax
+  mov qword ptr [rbp-104], rax
+  call rt_alloc32
+  mov qword ptr [rbp-112], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam18]
-  mov rdx, [rbp-128]
+  mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-128]
+  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-128]
+  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-96]
-  mov rdx, [rbp-128]
-  mov qword ptr [rdx+24], rax
-  mov qword ptr [rbp-136], rdx
+  mov qword ptr [rbp-120], rdx
   mov rax, [rbp-32]
+  mov qword ptr [rbp-128], rax
+  mov rax, [rbp-72]
+  mov qword ptr [rbp-136], rax
+  mov rax, [rbp-104]
   mov qword ptr [rbp-144], rax
-  mov rax, [rbp-80]
-  mov qword ptr [rbp-152], rax
   mov rax, [rbp-120]
-  mov qword ptr [rbp-160], rax
-  mov rax, [rbp-136]
-  mov qword ptr [rbp-168], rax
-  mov rsi, [rbp-160]
+  mov qword ptr [rbp-152], rax
+  mov rsi, [rbp-144]
   mov rdx, rax
-  mov rdi, [rbp-152]
+  mov rdi, [rbp-136]
   mov r11, [rdi]
   call r11
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-160], rax
   call rt_alloc32
-  mov qword ptr [rbp-184], rax
+  mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-144]
-  mov rdx, [rbp-184]
+  mov rax, [rbp-128]
+  mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-176]
-  mov rdx, [rbp-184]
+  mov rax, [rbp-160]
+  mov rdx, [rbp-168]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L6
@@ -1504,43 +1457,43 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost:
   jne .L23
   .L5x:
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam25_2]
-  mov qword ptr [rbp-192], rax
+  mov qword ptr [rbp-176], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam34_2]
-  mov qword ptr [rbp-200], rax
+  mov qword ptr [rbp-184], rax
   call rt_alloc32
-  mov qword ptr [rbp-208], rax
+  mov qword ptr [rbp-192], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam35]
-  mov rdx, [rbp-208]
+  mov rdx, [rbp-192]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-208]
+  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-208]
+  mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-216], rdx
+  mov qword ptr [rbp-200], rdx
   mov rax, [rbp-32]
+  mov qword ptr [rbp-208], rax
+  mov rax, [rbp-176]
+  mov qword ptr [rbp-216], rax
+  mov rax, [rbp-184]
   mov qword ptr [rbp-224], rax
-  mov rax, [rbp-192]
-  mov qword ptr [rbp-232], rax
   mov rax, [rbp-200]
-  mov qword ptr [rbp-240], rax
-  mov rax, [rbp-216]
-  mov qword ptr [rbp-248], rax
-  mov rsi, [rbp-240]
+  mov qword ptr [rbp-232], rax
+  mov rsi, [rbp-224]
   mov rdx, rax
-  mov rdi, [rbp-232]
+  mov rdi, [rbp-216]
   mov r11, [rdi]
   call r11
-  mov qword ptr [rbp-256], rax
+  mov qword ptr [rbp-240], rax
   call rt_alloc32
-  mov qword ptr [rbp-264], rax
+  mov qword ptr [rbp-248], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-224]
-  mov rdx, [rbp-264]
+  mov rax, [rbp-208]
+  mov rdx, [rbp-248]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-256]
-  mov rdx, [rbp-264]
+  mov rax, [rbp-240]
+  mov rdx, [rbp-248]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L24
@@ -1549,43 +1502,43 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost:
   jne .L40
   .L23x:
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam42_2]
-  mov qword ptr [rbp-272], rax
+  mov qword ptr [rbp-256], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam51_2]
-  mov qword ptr [rbp-280], rax
+  mov qword ptr [rbp-264], rax
   call rt_alloc32
-  mov qword ptr [rbp-288], rax
+  mov qword ptr [rbp-272], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam52]
-  mov rdx, [rbp-288]
+  mov rdx, [rbp-272]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-288]
+  mov rdx, [rbp-272]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-288]
+  mov rdx, [rbp-272]
   mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-296], rdx
+  mov qword ptr [rbp-280], rdx
   mov rax, [rbp-32]
+  mov qword ptr [rbp-288], rax
+  mov rax, [rbp-256]
+  mov qword ptr [rbp-296], rax
+  mov rax, [rbp-264]
   mov qword ptr [rbp-304], rax
-  mov rax, [rbp-272]
-  mov qword ptr [rbp-312], rax
   mov rax, [rbp-280]
-  mov qword ptr [rbp-320], rax
-  mov rax, [rbp-296]
-  mov qword ptr [rbp-328], rax
-  mov rsi, [rbp-320]
+  mov qword ptr [rbp-312], rax
+  mov rsi, [rbp-304]
   mov rdx, rax
-  mov rdi, [rbp-312]
+  mov rdi, [rbp-296]
   mov r11, [rdi]
   call r11
-  mov qword ptr [rbp-336], rax
+  mov qword ptr [rbp-320], rax
   call rt_alloc32
-  mov qword ptr [rbp-344], rax
+  mov qword ptr [rbp-328], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-304]
-  mov rdx, [rbp-344]
+  mov rax, [rbp-288]
+  mov rdx, [rbp-328]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-336]
-  mov rdx, [rbp-344]
+  mov rax, [rbp-320]
+  mov rdx, [rbp-328]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L41
@@ -1593,65 +1546,54 @@ vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost:
   cmp rbx, 3
   jne .L57
   .L40x:
-  mov rdx, [rbp-56]
+  mov rdx, [rbp-48]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-352], rax
+  mov qword ptr [rbp-336], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam59_2]
-  mov qword ptr [rbp-360], rax
+  mov qword ptr [rbp-344], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam68_1]
+  mov qword ptr [rbp-360], rax
+  mov rax, [rbp-336]
   mov qword ptr [rbp-368], rax
-  mov rax, [rbp-352]
-  mov qword ptr [rbp-376], rax
-  mov rax, [rbp-368]
-  mov qword ptr [rbp-384], rax
-  mov rax, [rbp-376]
-  mov qword ptr [rbp-392], rax
   mov rsi, rax
-  mov rdi, [rbp-384]
+  mov rdi, [rbp-360]
   mov r11, [rdi]
   call r11
-  mov qword ptr [rbp-400], rax
-  mov rdi, 32
-  call rt_alloc_fast
-  mov qword ptr [rax+32], 0
-  mov qword ptr [rax+40], 0
-  mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-408], rax
+  mov qword ptr [rbp-376], rax
+  call rt_alloc32
+  mov qword ptr [rbp-384], rax
   lea rax, [rip + vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam70]
-  mov rdx, [rbp-408]
+  mov rdx, [rbp-384]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-408]
+  mov rdx, [rbp-384]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-408]
+  mov rdx, [rbp-384]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-376]
-  mov rdx, [rbp-408]
-  mov qword ptr [rdx+24], rax
-  mov qword ptr [rbp-416], rdx
+  mov qword ptr [rbp-392], rdx
   mov rax, [rbp-32]
+  mov qword ptr [rbp-400], rax
+  mov rax, [rbp-344]
+  mov qword ptr [rbp-408], rax
+  mov rax, [rbp-376]
+  mov qword ptr [rbp-416], rax
+  mov rax, [rbp-392]
   mov qword ptr [rbp-424], rax
-  mov rax, [rbp-360]
-  mov qword ptr [rbp-432], rax
-  mov rax, [rbp-400]
-  mov qword ptr [rbp-440], rax
-  mov rax, [rbp-416]
-  mov qword ptr [rbp-448], rax
-  mov rsi, [rbp-440]
+  mov rsi, [rbp-416]
   mov rdx, rax
-  mov rdi, [rbp-432]
+  mov rdi, [rbp-408]
   mov r11, [rdi]
   call r11
-  mov qword ptr [rbp-456], rax
+  mov qword ptr [rbp-432], rax
   call rt_alloc32
-  mov qword ptr [rbp-464], rax
+  mov qword ptr [rbp-440], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-424]
-  mov rdx, [rbp-464]
+  mov rax, [rbp-400]
+  mov rdx, [rbp-440]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-456]
-  mov rdx, [rbp-464]
+  mov rax, [rbp-432]
+  mov rdx, [rbp-440]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L58

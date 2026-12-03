@@ -184,4 +184,86 @@ vuna_Base_x46_Data_x46_Bits_x46_rotr32:
   add rsp, 8
   pop rbx
   jmp rt_bit_or
+.globl vuna_Base_x46_Data_x46_Bits_x46_popcount32
+vuna_Base_x46_Data_x46_Bits_x46_popcount32:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 208
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  .L9:
+  mov rax, [rbp-16]
+  mov eax, eax
+  mov qword ptr [rbp-24], rax
+  mov qword ptr [rbp-32], rax
+  mov rdi, rax
+  mov rsi, 1
+  call rt_bit_shr
+  mov qword ptr [rbp-40], rax
+  mov rax, 1431655765
+  mov qword ptr [rbp-48], rax
+  mov rdi, [rbp-40]
+  mov rsi, rax
+  call rt_bit_and
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-32]
+  mov rsi, rax
+  call rt_sub
+  mov qword ptr [rbp-64], rax
+  and rax, 858993459
+  mov qword ptr [rbp-72], rax
+  mov rdi, [rbp-64]
+  mov rsi, 2
+  call rt_bit_shr
+  mov qword ptr [rbp-80], rax
+  mov rax, 858993459
+  mov qword ptr [rbp-88], rax
+  mov rdi, [rbp-80]
+  mov rsi, rax
+  call rt_bit_and
+  mov qword ptr [rbp-96], rax
+  mov rdi, [rbp-72]
+  mov rsi, rax
+  call rt_add
+  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-112], rax
+  mov rdi, rax
+  mov rsi, 4
+  call rt_bit_shr
+  mov qword ptr [rbp-120], rax
+  mov rdi, [rbp-112]
+  mov rsi, rax
+  call rt_add
+  mov qword ptr [rbp-128], rax
+  mov rax, 252645135
+  mov qword ptr [rbp-136], rax
+  mov rdi, [rbp-128]
+  mov rsi, rax
+  call rt_bit_and
+  mov qword ptr [rbp-144], rax
+  mov qword ptr [rbp-152], rax
+  mov rdi, rax
+  mov rsi, 8
+  call rt_bit_shr
+  mov qword ptr [rbp-160], rax
+  mov rdi, [rbp-152]
+  mov rsi, rax
+  call rt_add
+  mov qword ptr [rbp-168], rax
+  mov qword ptr [rbp-176], rax
+  mov rdi, rax
+  mov rsi, 16
+  call rt_bit_shr
+  mov qword ptr [rbp-184], rax
+  mov rdi, [rbp-176]
+  mov rsi, rax
+  call rt_add
+  mov qword ptr [rbp-192], rax
+  mov rax, 63
+  mov qword ptr [rbp-200], rax
+  mov rdi, [rbp-192]
+  mov rsi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp rt_bit_and
 .section .note.GNU-stack,"",@progbits

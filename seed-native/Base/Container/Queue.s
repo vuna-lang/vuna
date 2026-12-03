@@ -138,63 +138,6 @@ vuna_Base_x46_Container_x46_Queue_x46_empty:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Container_x46_Queue_x46_push
-vuna_Base_x46_Container_x46_Queue_x46_push:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 112
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  .L10:
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-32], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-32]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
-  mov rax, [rdx+16]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-40]
-  mov qword ptr [rbp-64], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-72], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rbp-80], rax
-  call rt_alloc32
-  mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-72]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-80]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-96], rdx
-  mov rax, [rbp-56]
-  add rax, 1
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-104], rax
-  call rt_alloc32
-  mov qword ptr [rbp-112], rax
-  mov rax, [rbp-64]
-  mov rdx, [rbp-112]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-96]
-  mov rdx, [rbp-112]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-104]
-  mov rdx, [rbp-112]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov rsp, rbp
-  pop rbp
-  ret
 .globl vuna_Base_x46_Container_x46_Queue_x46_pushAll
 vuna_Base_x46_Container_x46_Queue_x46_pushAll:
   push rbp
@@ -204,7 +147,7 @@ vuna_Base_x46_Container_x46_Queue_x46_pushAll:
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L11:
+  .L10:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
@@ -212,7 +155,7 @@ vuna_Base_x46_Container_x46_Queue_x46_pushAll:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L12
+  jne .L11
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -266,18 +209,18 @@ vuna_Base_x46_Container_x46_Queue_x46_pushAll:
   mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-24], rdx
-  jmp .L11
-  .L12:
+  jmp .L10
+  .L11:
   cmp qword ptr [rbp-40], 0
-  jne .L14
-  .L12x:
+  jne .L13
+  .L11x:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  jmp .L15
-  .L14:
-  call rt_trap_impossible
-  .L15:
+  jmp .L14
   .L13:
+  call rt_trap_impossible
+  .L14:
+  .L12:
   mov rsp, rbp
   pop rbp
   ret
@@ -288,7 +231,7 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   sub rsp, 304
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L16:
+  .L15:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
   mov rdx, rax
@@ -306,7 +249,7 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
   cmp qword ptr [rbp-64], 0
-  jne .L17
+  jne .L16
   mov rax, [rbp-40]
   mov qword ptr [rbp-72], rax
   call rt_alloc16
@@ -323,17 +266,17 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   mov rax, [rdx]
   mov qword ptr [rbp-104], rax
   cmp qword ptr [rbp-104], 0
-  jne .L19
+  jne .L18
   call rt_alloc16
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
-  jmp .L20
-  .L19:
+  jmp .L19
+  .L18:
   cmp qword ptr [rbp-104], 1
-  jne .L21
-  .L19x:
+  jne .L20
+  .L18x:
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
   mov qword ptr [rbp-120], rax
@@ -385,16 +328,16 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   mov rdx, [rbp-208]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L22
-  .L21:
-  call rt_trap_impossible
-  .L22:
+  jmp .L21
   .L20:
-  jmp .L18
-  .L17:
+  call rt_trap_impossible
+  .L21:
+  .L19:
+  jmp .L17
+  .L16:
   cmp qword ptr [rbp-64], 1
-  jne .L23
-  .L17x:
+  jne .L22
+  .L16x:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-216], rax
@@ -443,11 +386,11 @@ vuna_Base_x46_Container_x46_Queue_x46_pop:
   mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L24
-  .L23:
+  jmp .L23
+  .L22:
   call rt_trap_impossible
-  .L24:
-  .L18:
+  .L23:
+  .L17:
   mov rsp, rbp
   pop rbp
   ret
@@ -458,7 +401,7 @@ vuna_Base_x46_Container_x46_Queue_x46_fromList:
   sub rsp, 64
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L25:
+  .L24:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
   call rt_alloc16

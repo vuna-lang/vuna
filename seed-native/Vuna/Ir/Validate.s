@@ -6063,14 +6063,14 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedWork:
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-40], 0
+  mov qword ptr [rbp-176], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
   .L397:
-  mov rax, rbx
-  test rax, rax
+  test rbx, rbx
   jg .L398
+  .L397x:
   lea rax, [rip + .Llit_37]
   mov qword ptr [rbp-32], rax
   mov rdi, rax
@@ -6082,44 +6082,44 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedWork:
   .L398:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-40], rax
+  mov rdx, rax
+  mov rax, [rdx]
   mov qword ptr [rbp-48], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 1
+  cmp qword ptr [rbp-48], 1
   jne .L400
-  mov rdx, [rbp-48]
+  mov rdx, [rbp-40]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
-  mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-56], rax
+  mov rdx, [rbp-40]
+  mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
+  mov qword ptr [rbp-64], rax
+  mov rax, [rbp-56]
   mov qword ptr [rbp-72], rax
-  mov rax, [rbp-64]
+  mov rdx, rax
+  mov rax, [rdx]
   mov qword ptr [rbp-80], rax
-  mov rdx, rax
-  mov rax, [rdx]
+  mov rdx, [rbp-72]
+  mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-80]
-  mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-112], rax
-  cmp qword ptr [rbp-112], 0
+  mov qword ptr [rbp-104], rax
+  cmp qword ptr [rbp-104], 0
   jne .L402
-  mov rdx, [rbp-104]
-  mov qword ptr [rbp-104], 0
+  mov rdx, [rbp-96]
+  mov qword ptr [rbp-96], 0
   mov rax, [rdx+8]
+  mov qword ptr [rbp-112], rax
   mov qword ptr [rbp-120], rax
-  mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx+16]
   test rax, rax
   je .L404
   lea rax, [rip + .Llit_38]
-  mov qword ptr [rbp-136], rax
+  mov qword ptr [rbp-128], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
@@ -6127,21 +6127,21 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedWork:
   pop rbx
   jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
   .L404:
-  mov rdi, [rbp-120]
-  mov qword ptr [rbp-120], 0
-  mov rsi, [rbp-88]
-  mov qword ptr [rbp-88], 0
+  mov rdi, [rbp-112]
+  mov qword ptr [rbp-112], 0
+  mov rsi, [rbp-80]
+  mov qword ptr [rbp-80], 0
   call vuna_Vuna_x46_Ir_x46_Validate_x46_memBinder
   test rax, rax
   je .L406
   sub rbx, 1
-  mov rax, [rbp-72]
-  mov qword ptr [rbp-72], 0
+  mov rax, [rbp-64]
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-24], rax
   jmp .L397
   .L406:
   lea rax, [rip + .Llit_39]
-  mov qword ptr [rbp-144], rax
+  mov qword ptr [rbp-136], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
@@ -6150,16 +6150,16 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedWork:
   jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
   .L402:
   sub rbx, 1
-  mov rdi, [rbp-88]
+  mov rdi, [rbp-80]
+  mov qword ptr [rbp-80], 0
+  mov rsi, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rsi, [rbp-96]
-  mov qword ptr [rbp-96], 0
   call vuna_Vuna_x46_Ir_x46_Validate_x46_scopedChildren
+  mov qword ptr [rbp-144], rax
+  mov rax, [rbp-64]
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-152], rax
-  mov rax, [rbp-72]
-  mov qword ptr [rbp-72], 0
-  mov qword ptr [rbp-160], rax
-  mov rdi, [rbp-152]
+  mov rdi, [rbp-144]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
   mov qword ptr [rbp-24], rax
@@ -6167,21 +6167,21 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedWork:
   .L403:
   jmp .L401
   .L400:
-  cmp qword ptr [rbp-56], 0
+  cmp qword ptr [rbp-48], 0
   jne .L408
   .L400x:
   mov rax, 0
-  mov qword ptr [rbp-168], rax
+  mov qword ptr [rbp-160], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-168]
-  mov rdx, [rbp-176]
+  mov rax, [rbp-160]
+  mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-176], 0
+  mov qword ptr [rbp-168], 0
   jmp .L409
   .L408:
   call rt_trap_impossible

@@ -905,8 +905,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_hasFieldRecordTypeExpr:
   mov rax, [rbp-80]
   mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-96], rdx
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_hasFieldRecordTypeExpr_lam53_1]
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-24]

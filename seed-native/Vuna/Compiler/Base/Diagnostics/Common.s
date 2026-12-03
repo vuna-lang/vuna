@@ -4,27 +4,6 @@
   .quad 0
   .ascii ""
 .section .text
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Common_x46_mkDiag
-vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Common_x46_mkDiag:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 48
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  mov qword ptr [rbp-32], rdx
-  mov qword ptr [rbp-40], rcx
-  mov qword ptr [rbp-48], r8
-  .p2align 4
-  .L0:
-  mov rdi, [rbp-16]
-  mov rsi, [rbp-24]
-  mov rdx, [rbp-32]
-  mov rcx, [rbp-40]
-  mov r8, [rbp-48]
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagNoLoc
 .globl vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Common_x46_withDiagSpan
 vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Common_x46_withDiagSpan:
   push rbp
@@ -33,7 +12,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Common_x46_withDiagSpan:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L1:
+  .L0:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   call rt_alloc32
@@ -44,8 +23,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Common_x46_withDiagSpan:
   mov rax, [rbp-32]
   mov rdx, [rbp-40]
   mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-48], rdx
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-56], rax
   call rt_alloc16

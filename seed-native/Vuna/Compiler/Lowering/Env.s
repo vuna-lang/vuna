@@ -1060,8 +1060,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Env_x46_ctorOpaqueGo:
   mov rax, [rbp-48]
   mov rdx, [rbp-200]
   mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-208], rax
+  mov qword ptr [rbp-208], rdx
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Lowering_x46_Env_x46_isTypeHeadOpaqueDatas_2]
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-16]
@@ -2959,8 +2958,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Env_x46_ctorUsedLevels:
   mov rax, [rbp-40]
   mov rdx, [rbp-200]
   mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-208], rax
+  mov qword ptr [rbp-208], rdx
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Lowering_x46_Env_x46_isTypeHeadOpaqueDatas_2]
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-32]
@@ -4443,11 +4441,10 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Env_x46_ctorTableOf_lam313:
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  mov rax, rsi
-  mov qword ptr [rbp-16], rax
+  mov qword ptr [rbp-16], rsi
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Lowering_x46_Env_x46_ctorTableOf_lam314_1]
   mov qword ptr [rbp-24], rax
-  mov rdi, [rbp-16]
+  mov rdi, rsi
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtDataCtors
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]

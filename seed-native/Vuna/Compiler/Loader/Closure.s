@@ -221,9 +221,9 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_topoLayersGo:
   mov qword ptr [rbp-88], 0
   jmp .L14
   .L13:
-  mov rax, rbx
-  test rax, rax
+  test rbx, rbx
   jg .L15
+  .L13x:
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-96], rax
   mov rdi, rax

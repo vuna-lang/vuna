@@ -1447,9 +1447,9 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Checks_x46_checkErasureNode:
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   .L87:
-  mov rax, r12
-  test rax, rax
+  test r12, r12
   jg .L88
+  .L87x:
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-48], rax
   mov rdi, rax
@@ -2521,8 +2521,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Checks_x46_checkConArgsErasureFuel:
   mov rdx, [rbp-80]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov rax, rbx
-  test rax, rax
+  test rbx, rbx
   jg .L150
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-104], rax
@@ -2606,8 +2605,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Checks_x46_checkConArgsErasureFuel:
   cmp qword ptr [rbp-56], 0
   jne .L155
   .L148x:
-  mov rax, rbx
-  test rax, rax
+  test rbx, rbx
   jg .L157
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-168], rax
@@ -2711,8 +2709,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Checks_x46_checkAltErasureFuel:
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
-  mov rax, rbx
-  test rax, rax
+  test rbx, rbx
   jg .L162
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-80], rax
@@ -2802,8 +2799,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Checks_x46_checkAltErasureFuel:
   cmp qword ptr [rbp-56], 0
   jne .L165
   .L160x:
-  mov rax, rbx
-  test rax, rax
+  test rbx, rbx
   jg .L167
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-184], rax
