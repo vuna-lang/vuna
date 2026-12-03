@@ -252,7 +252,7 @@ packages/base/lib/
 - `HashMap k v` / `HashSet a` 是持久 HAMT 哈希容器：键需 `Eq` + `Hashable`；`insert` 即去重
   （同键命中就替换）、有 `remove`、`size` 由计数字段 O(1) 读；`toList` 按 fragment 序展开
   （不保证插入序）；分支是 32-bit bitmap + 紧凑 `Array`（`insert` / `remove` 路径复制该节点），
-  同哈希的不同键进桶内链表；深度由 63-bit 哈希决定，最多 13 层；
+  同哈希的不同键进桶内链表；小表（≤16 条）走扁平桶，删到 ≤8 条收回，避免阈值附近抖动；深度由 63-bit 哈希决定，最多 13 层；
 - **只有 `HashMap` 没有导出 `empty`**：空表统一写 `fromList []`；`HashSet.empty` 仍在。
   `empty` 这个名字在容器模块间会与其它模块的同名条目冲突，哈希容器不新增该导出；
 - **`fromList` 与 `insertAll` 的冲突语义不同**：`fromList` 列表**前面**的条目优先，`insertAll` **后面**的条目覆盖前面的。两者都是

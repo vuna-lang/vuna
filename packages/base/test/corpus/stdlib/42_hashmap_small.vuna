@@ -1,0 +1,61 @@
+-- stdlib：HashMap 的小表快路径：≤16 条走扁平桶，超过展开成 HAMT，删到 ≤8 条再降级（滞回）。
+-- 用到 HAMT 的 Array 表示，核心求值不构造它，只 check + compile + run。
+import Base.Container.HashMap as HashMap
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.Pair as Pair
+
+showMaybeInt : Maybe.Maybe Int -> String
+showMaybeInt Nothing = "Nothing"
+showMaybeInt (Just x) = "Just " ++ strFromInt x
+
+keys : List Int
+keys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+
+build : List Int -> HashMap.HashMap Int Int -> HashMap.HashMap Int Int
+build [] t = t
+build (k :: rest) t = build rest (HashMap.insert k (k * 10) t)
+
+lookupAll : List Int -> HashMap.HashMap Int Int -> Bool
+lookupAll [] _ = True
+lookupAll (k :: rest) t =
+  case HashMap.lookup k t of
+    Just v => if v == k * 10 then lookupAll rest t else False
+    Nothing => False
+
+removeAll : List Int -> HashMap.HashMap Int Int -> HashMap.HashMap Int Int
+removeAll [] t = t
+removeAll (k :: rest) t = removeAll rest (HashMap.remove k t)
+
+main : String
+main =
+  let
+    t4 = build [0, 1, 2, 3] (HashMap.fromList [])
+    t16 = build [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] (HashMap.fromList [])
+    t17 = build keys (HashMap.fromList [])
+    t8 = removeAll [8, 9, 10, 11, 12, 13, 14, 15, 16] t17
+    dup = HashMap.insert 3 99 t4
+    pri = HashMap.fromList [Pair 1 10, Pair 1 20]
+  in "s4="
+    ++ strFromInt (HashMap.size t4)
+    ++ " s16="
+    ++ strFromInt (HashMap.size t16)
+    ++ " s17="
+    ++ strFromInt (HashMap.size t17)
+    ++ " s8="
+    ++ strFromInt (HashMap.size t8)
+    ++ " all4="
+    ++ (if lookupAll [0, 1, 2, 3] t4 then "True" else "False")
+    ++ " all17="
+    ++ (if lookupAll keys t17 then "True" else "False")
+    ++ " one="
+    ++ showMaybeInt (HashMap.lookup 0 t8)
+    ++ " dup="
+    ++ showMaybeInt (HashMap.lookup 3 dup)
+    ++ " dupsz="
+    ++ strFromInt (HashMap.size dup)
+    ++ " pri="
+    ++ showMaybeInt (HashMap.lookup 1 pri)
+    ++ " list17="
+    ++ strFromInt (List.length (HashMap.toList t17))
+    ++ " list8=" ++ strFromInt (List.length (HashMap.toList t8))

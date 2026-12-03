@@ -1,8 +1,9 @@
--- | 键泛型、值泛型的持久 HAMT 哈希映射：32 叉、bitmap + 紧凑子节点数组，最多 13 层
--- （满 63-bit 哈希每层取 5 bit，`shift = 0,5,…,60`）。键要求 `Eq` + `Hashable`；同哈希的
--- 不同键落在 `HamtBucket` 链表里。`insert` / `remove` / `lookup` 是路径复制，返回新表、共享
--- 未改动的子树；`insert` 即去重（同键只保留最新值），`size` 由计数字段 O(1) 读取。
--- `toList` 按 fragment 序展开，**不保证插入序**。构造器不导出。
+-- | 键泛型、值泛型的持久哈希映射：小表走扁平桶（增长到 16 条后展开成 32 叉 HAMT，
+-- 降到 8 条再收回），阈值之间留滞回避免反复转换。
+-- HAMT 每层取 5 bit（满 63-bit 哈希，`shift = 0,5,…,60`，最多 13 层）、bitmap + 紧凑子节点
+-- 数组；同哈希的不同键落在 `HamtBucket` 链表里。`insert` / `remove` / `lookup` 是路径复制，
+-- 返回新表、共享未改动的子树；`insert` 即去重（同键只保留最新值），`size` 由计数字段 O(1)
+-- 读取。`toList` 按 fragment 序展开，**不保证插入序**。构造器不导出。
 --
 -- 递归穿过 `Array.get` 得到的子节点不是终止性检查认可的 subterm，所有节点递归都带显式
 -- `fuel`（13 层）；`fuel <= 1` 时进入非递归的 bottom 分支。
@@ -32,12 +33,20 @@ export data Hamt k v : Type where
   -- | bitmap（第 `f` 位对应 5-bit 片段 `f`）+ 按 fragment 升序排列的紧凑子节点。
   HamtBranch : Int -> Array (Hamt k v) -> Hamt k v
 
--- | 键泛型、值泛型的持久哈希映射：HAMT 根 + 元素计数；构造器不导出。
-export record HashMap k v where
-  -- | HAMT 根。
-  hashMapRoot : Hamt k v
-  -- | 键值对个数（`size` 的 O(1) 来源）。
-  hashMapCount : Int
+-- | 键泛型、值泛型的持久哈希映射；构造器不导出。
+export data HashMap k v : Type where
+  -- | 小表：扁平桶 + 计数字段；最多 `_smallLimit` 条。
+  HashMapSmall : List (k, v) -> Int -> HashMap k v
+  -- | HAMT 根 + 计数字段。
+  HashMapTrie : Hamt k v -> Int -> HashMap k v
+
+-- | 内部：小表增长阈值；超过后展开成 HAMT。
+_smallLimit : Int
+_smallLimit = 16
+
+-- | 内部：HAMT 收缩阈值；降回小表时留出滞回，避免在阈值附近反复转换。
+_smallShrink : Int
+_smallShrink = 8
 
 -- | 内部：满 63-bit 哈希在 `shift` 处的 5-bit 片段；逻辑右移，负数与 `min_int` 都安全。
 _fragOf : Int -> Int -> Int
@@ -160,11 +169,31 @@ _insertAt shift fuel h key v (HamtBranch bm kids) =
     case _insertAt (shift + 5) (fuel - 1) h key v (Base.Container.Array.get kids idx) of
       (added, child2) => (added, HamtBranch bm (Base.Container.Array.set kids idx child2))
 
+-- | 内部：把一个键值插进 HAMT 根（不经过小表分派）。
+_trieInsert : Eq k, Hashable k => k -> v -> Hamt k v -> Int -> (Hamt k v, Int)
+_trieInsert key v root n =
+  case _insertAt 0 13 (hash key) key v root of
+    (added, root2) => (root2, if added then n + 1 else n)
+
+-- | 内部：小表超过阈值后按现有条目展开成 HAMT。
+_trieFromList : Eq k, Hashable k => List (k, v) -> HashMap k v
+_trieFromList xs = _trieFromListGo xs HamtNil 0
+
+_trieFromListGo : Eq k, Hashable k => List (k, v) -> Hamt k v -> Int -> HashMap k v
+_trieFromListGo [] root n = HashMapTrie root n
+_trieFromListGo ((k, v) :: rest) root n =
+  case _trieInsert k v root n of
+    (root2, n2) => _trieFromListGo rest root2 n2
+
 -- | 插入键值；同键替换为最新值。路径复制，返回新表。
 export insert : Eq k, Hashable k => k -> v -> HashMap k v -> HashMap k v
-insert key v (HashMap root n) =
+insert key v (HashMapSmall xs n) =
+  case _bucketPut key v xs of
+    (False, xs2) => HashMapSmall xs2 n
+    (True, xs2) => if n < _smallLimit then HashMapSmall xs2 (n + 1) else _trieFromList xs2
+insert key v (HashMapTrie root n) =
   case _insertAt 0 13 (hash key) key v root of
-    (added, root2) => HashMap root2 (if added then n + 1 else n)
+    (added, root2) => HashMapTrie root2 (if added then n + 1 else n)
 
 -- | 内部：bottom 里的查找；子节点只能是空或桶。
 _lookupBottom : Eq k => k -> Hamt k v -> Maybe v
@@ -192,7 +221,8 @@ _lookupAt shift fuel h key (HamtBranch bm kids) =
 
 -- | 按键查找，返回 `Maybe v`。
 export lookup : Eq k, Hashable k => k -> HashMap k v -> Maybe v
-lookup key (HashMap root _) = _lookupAt 0 13 (hash key) key root
+lookup key (HashMapSmall xs _) = _bucketLookup key xs
+lookup key (HashMapTrie root _) = _lookupAt 0 13 (hash key) key root
 
 -- | 键是否存在。
 export member : Eq k, Hashable k => k -> HashMap k v -> Bool
@@ -257,13 +287,20 @@ _removeAt shift fuel h key (HamtBranch bm kids) =
 
 -- | 删除键；键不存在时原样返回。计数只在实际删掉时减一。
 export remove : Eq k, Hashable k => k -> HashMap k v -> HashMap k v
-remove key (t@(HashMap root n)) =
+remove key (HashMapSmall xs n) =
+  case _bucketRemove key xs of
+    (False, _) => HashMapSmall xs n
+    (True, xs2) => HashMapSmall xs2 (n - 1)
+remove key (HashMapTrie root n) =
   if n <= 0 then
-    t
+    HashMapTrie root n
   else
     case _removeAt 0 13 (hash key) key root of
-      (False, _) => t
-      (True, root2) => HashMap root2 (n - 1)
+      (False, _) => HashMapTrie root n
+      (True, root2) =>
+        let
+          n2 = n - 1
+        in if n2 <= _smallShrink then HashMapSmall (_toListFuel 13 root2) n2 else HashMapTrie root2 n2
 
 -- | 批量插入 `Pair` 列表：**后面的条目覆盖前面的**（与 `fromList` 的优先顺序相反）。
 export insertAll : Eq k, Hashable k => List (k, v) -> HashMap k v -> HashMap k v
@@ -272,7 +309,7 @@ insertAll ((k, v) :: rest) t = insertAll rest (insert k v t)
 
 -- | 从 `Pair` 列表构造：**前面的条目优先**（先递归 rest，再插头部），与 [Base.Container.HashMap.insertAll] 的「后者覆盖前者」相反。
 export fromList : Eq k, Hashable k => List (k, v) -> HashMap k v
-fromList [] = HashMap HamtNil 0
+fromList [] = HashMapSmall [] 0
 fromList ((k, v) :: rest) = insert k v (fromList rest)
 
 -- | 名字集合的成员判定表：每个名字映射到 True。
@@ -291,11 +328,13 @@ _toListFuel fuel (HamtBranch _ kids) =
 
 -- | 按 fragment 序展开所有键值对（同键只有一条）；**不保证插入序**。
 export toList : HashMap k v -> List (k, v)
-toList (HashMap root _) = _toListFuel 13 root
+toList (HashMapSmall xs _) = xs
+toList (HashMapTrie root _) = _toListFuel 13 root
 
 -- | 键的个数（`Nat`，计数字段 O(1)）。
 export size : HashMap k v -> Nat
-size (HashMap _ n) = natFromInt n
+size (HashMapSmall _ n) = natFromInt n
+size (HashMapTrie _ n) = natFromInt n
 
 -- 经 `toList` 展示（构造器不导出；fragment 序展开，不保证插入序）。
 instance Show k, Show v => Show (HashMap k v) where
