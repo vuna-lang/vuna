@@ -1,0 +1,51 @@
+-- | 源码检查类命令（`map` / `api` / `goal` / `errors`）的命令表。
+--
+-- 这些命令同时暴露在 `vuna-dev` 与 `vuna test` 的进程内 `cli:` 分派里，命令表是
+-- 唯一来源；`vuna-dev` 的命令表从这里拼接，避免两处描述漂移。
+module Vuna.Inspect.Spec where
+
+import Vuna.Plugin.Command
+
+-- | 源码检查类命令与子命令。
+export commands : List Cmd
+commands =
+  [
+    topCmd
+      ["map"]
+      GDev
+      "源码索引：模块总览 / 符号定位 / 影响面"
+      "vuna-dev map | vuna-dev map find <Module.name> | vuna-dev map impact <Module.name>"
+      []
+      ["无子命令时打印模块总览。详见 `vuna-dev help map find`。"],
+    subCmd
+      ["map", "find"]
+      GDev
+      "定位符号的定义与引用"
+      "vuna-dev map find <Module.name>"
+      []
+      [],
+    subCmd ["map", "impact"] GDev "改动影响面" "vuna-dev map impact <Module.name>" [] [],
+    topCmd ["api"] GDev "打印模块的签名面" "vuna-dev api <Module.name>" [] [],
+    topCmd ["goal"] GDev "列出洞的目标与上下文" "vuna-dev goal <file.vuna>" [] [],
+    topCmd
+      ["errors"]
+      GDev
+      "查询错误码目录 / 生成错误码文档"
+      "errors list [PREFIX] | errors explain <CODE> | errors gen [ROOT]"
+      []
+      [],
+    subCmd
+      ["errors", "list"]
+      GDev
+      "列出错误码"
+      "vuna-dev errors list [PREFIX]"
+      [boolFlag "json" "输出单行 JSON"]
+      [],
+    subCmd
+      ["errors", "explain"]
+      GDev
+      "解释一条错误码"
+      "vuna-dev errors explain <CODE>"
+      [boolFlag "json" "输出单行 JSON"]
+      []
+  ]

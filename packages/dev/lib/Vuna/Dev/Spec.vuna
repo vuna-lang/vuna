@@ -2,10 +2,15 @@
 module Vuna.Dev.Spec where
 
 import Vuna.Plugin.Command
+import Vuna.Inspect.Spec as InspectSpec
 
 -- | dev 分节的命令与子命令。
 export commands : List Cmd
-commands =
+commands = append devCommands InspectSpec.commands
+
+-- | 内部：`vuna-dev` 自己的命令（源码检查类的命令表在 `Vuna.Inspect.Spec`）。
+devCommands : List Cmd
+devCommands =
   [
     topCmd
       ["macro"]
@@ -14,51 +19,6 @@ commands =
       "vuna-dev macro FILE [--json]"
       [boolFlag "json" "单行 JSON（file + macros 表）"]
       [],
-    topCmd
-      ["map"]
-      GDev
-      "源码索引：模块总览 / 符号定位 / 影响面"
-      "vuna-dev map | vuna-dev map find <Module.name> | vuna-dev map impact <Module.name>"
-      []
-      ["无子命令时打印模块总览。详见 `vuna-dev help map find`。"],
-    subCmd
-      ["map", "find"]
-      GDev
-      "定位符号的定义与引用"
-      "vuna-dev map find <Module.name>"
-      []
-      [],
-    subCmd ["map", "impact"] GDev "改动影响面" "vuna-dev map impact <Module.name>" [] [],
-    topCmd ["api"] GDev "打印模块的签名面" "vuna-dev api <Module.name>" [] [],
-    topCmd ["goal"] GDev "列出洞的目标与上下文" "vuna-dev goal <file.vuna>" [] [],
-    topCmd
-      ["errors"]
-      GDev
-      "查询错误码目录 / 生成错误码文档"
-      "vuna-dev errors list [PREFIX] | vuna-dev errors explain <CODE> | vuna-dev errors gen [ROOT]"
-      []
-      [],
-    subCmd
-      ["errors", "list"]
-      GDev
-      "列出错误码"
-      "vuna-dev errors list [PREFIX]"
-      [boolFlag "json" "输出单行 JSON"]
-      [],
-    subCmd
-      ["errors", "explain"]
-      GDev
-      "解释一条错误码"
-      "vuna-dev errors explain <CODE>"
-      [boolFlag "json" "输出单行 JSON"]
-      [],
-    subCmd
-      ["errors", "gen"]
-      GDev
-      "从枚举真源生成错误码文档"
-      "vuna-dev errors gen [ROOT]"
-      []
-      ["输出 `ROOT/docs/.generated/errors.md` 与同源 JSON；生成物不入 git。"],
     topCmd
       ["ir"]
       GDev
@@ -137,6 +97,13 @@ commands =
       "vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]"
       [valueFlag "cdp" "ADDR" "监听地址", boolFlag "allow-slow" "接受较慢的 trace"]
       [],
+    subCmd
+      ["errors", "gen"]
+      GDev
+      "从枚举真源生成错误码文档"
+      "errors gen [ROOT]"
+      []
+      ["输出 `ROOT/docs/.generated/errors.md` 与同源 JSON；生成物不入 git。"],
     topCmd
       ["checks"]
       GDev
