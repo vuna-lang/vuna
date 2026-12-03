@@ -15,6 +15,7 @@ import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.TestRunner
 import Vuna.Files
 import Vuna.Test.Suite
+import Vuna.Test.Features as Features
 import Vuna.Test.Run
 import Base.Data.Int
 import Base.Data.List
@@ -117,11 +118,11 @@ testRun parsed jobs timeout dir =
                 Just pkg =>
                   do
                     hasTest <- pathExistsDir "${packageDir pkg}/test"
-                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout (flagSet parsed "units-only") (flagSet parsed "no-units") (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/test"
+                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout (flagSet parsed "units-only") (skipUnits parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/test"
                 Nothing =>
                   case workspace.workspaceMembers of
                     [] => toolFailure "workspace has no packages"
-                    pkgs => runCombined parsed jobs timeout (flagSet parsed "units-only") (flagSet parsed "no-units") pkgs dir
+                    pkgs => runCombined parsed jobs timeout (flagSet parsed "units-only") (skipUnits parsed) pkgs dir
 
 -- ---------------------------------------------------------------
 -- `--all`：workspace 成员（family + unit）
@@ -130,13 +131,17 @@ testRun parsed jobs timeout dir =
 allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Eff r Int
 allTests parsed jobs timeout =
   if flagSet parsed "audit-ledger" then
-    toolError "--audit-ledger 已迁移到 vuna-dev，请用 `vuna-dev test ledger`"
+    auditLedger parsed
   else
     do
       pkgsR <- workspacePackages "."
       case pkgsR of
         ErrC e => toolFailure (diagText e)
-        OkC pkgs => runCombined parsed jobs timeout (flagSet parsed "units-only") (flagSet parsed "no-units") pkgs "."
+        OkC pkgs => runCombined parsed jobs timeout (flagSet parsed "units-only") (skipUnits parsed) pkgs "."
+
+-- | 内部：是否跳过 unit 阶段（显式 `--no-units` 或 inventory / audit 只跑 suite discovery）。
+skipUnits : Parsed -> Bool
+skipUnits parsed = flagSet parsed "no-units" || flagSet parsed "inventory" || flagSet parsed "audit"
 
 -- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑 unit。
 runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Bool -> Bool -> List Package -> String -> Eff r Int
@@ -288,3 +293,59 @@ suiteShardOf parsed =
                 Nothing => err "--shard requires i/N with non-negative integers, got `${text}`"
                 Just n => if i < n then OkC (Just (i, n)) else err "--shard index must be < N"
         _ => err "--shard requires i/N, got `${text}`"
+
+-- ---------------------------------------------------------------
+-- 账本校验（vuna test --audit-ledger）
+-- ---------------------------------------------------------------
+-- | 内部：校验覆盖率账本与耗时基线；不执行 case。
+auditLedger : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Eff r Int
+auditLedger _parsed =
+  do
+    pkgsR <- workspacePackages "."
+    case pkgsR of
+      ErrC e => toolFailure (diagText e)
+      OkC pkgs =>
+        do
+          suitesR <- collectSuites pkgs
+          case suitesR of
+            ErrC e => toolFailure (diagText e)
+            OkC suites =>
+              do
+                discovered <- discoverAll suites
+                case discovered of
+                  ErrC e => toolFailure (diagText e)
+                  OkC cases =>
+                    do
+                      ledger <- Features.parseLedgerFile "test/features.toml"
+                      case ledger of
+                        ErrC e => toolFailure (diagText e)
+                        OkC l =>
+                          do
+                            baselineText <- fsReadFile "test/suite/costs.baseline"
+                            let
+                              ids = map caseIdOfCase cases
+                              problems = Features.ledgerProblems l ids
+                              costs = Features.parseCosts baselineText
+                              stale = Features.staleCostIds costs ids
+                              unweighted = Features.unweightedCount costs ids
+                            _ <- mapM (\s => consolePrint "${s}\n") problems
+                            _ <- mapM (\id => consolePrint "stale cost id: ${id}\n") stale
+                            _ <- consolePrint "ledger: ${strFromInt (List.length l.ledgerFeatures)} feature(s), ${strFromInt (List.length ids)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost id(s), ${strFromInt unweighted} unweighted\n"
+                            pure (if List.length problems + List.length stale == 0 then 0 else 1)
+
+-- | 内部：逐个 suite discovery。
+discoverAll : Member nFs FsOp r, Member nEnv EnvOp r => List Suite -> Eff r (Check (List Case))
+discoverAll [] = pure (OkC [])
+discoverAll (suite :: rest) =
+  do
+    here <- discoverCases suite
+    more <- discoverAll rest
+    pure (
+        case more of
+          ErrC e => ErrC e
+          OkC xs => OkC (append here xs)
+      )
+
+-- | 内部：case id 投影。
+caseIdOfCase : Case -> String
+caseIdOfCase c = c.caseId

@@ -31,9 +31,9 @@ set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 ENTRY_REL=packages/cli/.output/bin/vuna
-CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-repl vuna-test-cli vuna-dev vuna-plugin-web vuna-target-native vuna-target-wasm)
+CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-repl vuna-test vuna-dev vuna-plugin-web vuna-target-native vuna-target-wasm)
 # 插件发现按目录顺序去重（同一域只取先出现的目录）；compiler 目录由 `--compiler` 决定。
-PLUGIN_DIRS=(cli toolchain fmt lint lsp repl test-cli plugin-web target-native target-wasm)
+PLUGIN_DIRS=(cli toolchain fmt lint lsp repl test plugin-web target-native target-wasm)
 
 log() { printf '[dev-loop] %s\n' "$*" >&2; }
 die() { printf '[dev-loop] error: %s\n' "$*" >&2; exit 2; }
@@ -51,7 +51,7 @@ pkg_of_alias() {
     lint) printf 'vuna-lint\n' ;;
     lsp) printf 'vuna-lsp\n' ;;
     repl) printf 'vuna-repl\n' ;;
-    test) printf 'vuna-test-cli\n' ;;
+    test) printf 'vuna-test\n' ;;
     dev) printf 'vuna-dev\n' ;;
     web) printf 'vuna-plugin-web\n' ;;
     native) printf 'vuna-target-native\n' ;;
@@ -69,7 +69,7 @@ dir_of_pkg() {
     vuna-lint) printf 'lint\n' ;;
     vuna-lsp) printf 'lsp\n' ;;
     vuna-repl) printf 'repl\n' ;;
-    vuna-test-cli) printf 'test-cli\n' ;;
+    vuna-test) printf 'test\n' ;;
     vuna-dev) printf 'dev\n' ;;
     vuna-plugin-web) printf 'plugin-web\n' ;;
     vuna-target-native) printf 'target-native\n' ;;

@@ -9,9 +9,9 @@
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
 | 通用测试库 | `packages/test/lib/Test/*`（模块 `Test.*`，只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Bundle` / `Host` / `Schedule` / `Report` / `Kit` |
-| 仓库测试适配器 | `packages/test-cli/lib/Vuna/*`（插件 `vuna-test`） | 发现 unit / typed / family / steps，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
+| 仓库测试适配器 | `packages/test/app/Vuna/*`（插件 `vuna-test`） | 发现 unit / typed / family / steps，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
 
-`vuna test <pkg>` 的 unit / typed 走 `packages/test-cli/lib/Vuna/TestRunner.vuna`：两者都产出
+`vuna test <pkg>` 的 unit / typed 走 `packages/test/app/Vuna/TestRunner.vuna`：两者都产出
 `Test.Case`，由 `Test.Driver` / `Test.Engine` 选择和执行。
 
 ## 2. 执行路径

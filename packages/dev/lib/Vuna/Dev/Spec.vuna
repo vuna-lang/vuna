@@ -15,28 +15,6 @@ commands =
       [boolFlag "json" "单行 JSON（file + macros 表）"]
       [],
     topCmd
-      ["test"]
-      GDev
-      "测试维护（inventory / audit / ledger）"
-      "vuna-dev test inventory|audit|ledger"
-      []
-      ["执行测试用 `vuna test`；这里只做仓库账本与 discovery 审计。"],
-    subCmd
-      ["test", "inventory"]
-      GDev
-      "输出 discovery 清单（JSONL），不执行 case"
-      "vuna-dev test inventory"
-      []
-      [],
-    subCmd
-      ["test", "audit"]
-      GDev
-      "跑完整 discovery 并报告跳过项"
-      "vuna-dev test audit"
-      []
-      [],
-    subCmd ["test", "ledger"] GDev "校验认领账本与耗时表" "vuna-dev test ledger" [] [],
-    topCmd
       ["map"]
       GDev
       "源码索引：模块总览 / 符号定位 / 影响面"
