@@ -4004,27 +4004,108 @@ splitDoExpected ec expected =
         NGlobal g sp => splitDoSpine (VNeutral (NGlobal g [])) sp
     _ => Nothing
 
--- bind 投影签名的唯一可接受形状：
---   {m} -> {Dict_C m} -> {a} -> {b} -> m a -> (a -> m b) -> m b
--- 返回显式实参 rig、λ 位置 rig、以及 `a -> m b` 里 λ binder 的 rig。
--- | bind 可接受签名里抽出的三个 rig：显式实参、λ 位置与 λ binder。
-data DoBindShape : Type where
-  DoBindShape : Rig -> Rig -> Rig -> DoBindShape
+-- bind 投影签名的可接受形状（6 层隐式/显式 binder + 余域）：
+--   0  {m : Type -> Type}
+--   1  {d : Class m}             -- 某个全局类应用到 m
+--   2  {t0 : Type}
+--   3  {t1 : Type}
+--   4  (m a)                     -- a ∈ {t0, t1}：语句元素类型
+--   5  (a -> m b)                -- b 是另一个类型参数：块结果类型
+--   余域 (m b)
+-- 类型参数的量化顺序不固定（`a` 可能在位置 2 或 3），所以这里只按**角色**判位置：
+-- 第 4 层 `m a` 的实参位置给出 `a`，第 5 层用到的另一个类型参数就是 `b`。
+-- | bind 签名里抽出的三个 rig（显式实参、λ 位置、λ binder）与元素类型参数的位置。
+export data DoBindShape(..) : Type where
+  DoBindShape : Rig -> Rig -> Rig -> Bool -> DoBindShape
 
--- | 匹配 bind 签名 `{m}{Dict}{a}{b} -> m a -> (a -> m b) -> m b`，
--- 返回显式实参、λ 位置与 λ binder 的 rig；形状不符返回 Nothing。
-bindShapeOf : Term -> Maybe DoBindShape
-bindShapeOf (TPi _ True _ _ (TPi _ True _ (TApp (TGlobal g) (TVar _ imD _) _) (TPi _ True _ _ (TPi _ True _ _ (TPi _ False rigE (TApp (TVar _ imE _) (TVar _ iaE _) _) (TPi _ False rigL (TPi _ False rigInner (TVar _ iaL _) (TApp (TVar _ imM _) (TVar _ ibL _) _)) (TApp (TVar _ imR _) (TVar _ ibR _) _))))))) =
-  if imD == 0 && imE == 3 && imM == 5 && imR == 5 then
-    if iaE == 1 && iaL == 2 && ibL == 2 && ibR == 2 then
-      Just (DoBindShape rigE rigL rigInner)
-    else if iaE == 0 && iaL == 1 && ibL == 3 && ibR == 3 then
-      Just (DoBindShape rigE rigL rigInner)
-    else
-      Nothing
+-- bind 签名望远镜里的一层 binder：隐显、rig 与域（域写在外层上下文里）。
+record BindPi where
+  bpImplicit : Bool
+  bpRig : Rig
+  bpDom : Term
+
+-- | 按外层到内层拆开 Pi 望远镜；最终余域随 binder 列表返回。
+bindPiTele : Term -> (List BindPi, Term)
+bindPiTele (TPi _ im rig dom cod) =
+  case bindPiTele cod of
+    (rest, final) => (BindPi im rig dom :: rest, final)
+bindPiTele t = ([], t)
+
+-- | de Bruijn 索引 `i`（深度 `depth`）指向的望远镜位置（外层起算）；越界返回 Nothing。
+bindPiRef : Int -> Int -> Maybe Int
+bindPiRef depth i = if i < 0 || i >= depth then Nothing else Just (depth - 1 - i)
+
+-- | 深度 `depth` 的 TVar 索引 `i` 是否指向望远镜位置 `pos`。
+bindPiRefers : Int -> Int -> Int -> Bool
+bindPiRefers pos depth i =
+  case bindPiRef depth i of
+    Just p => p == pos
+    Nothing => False
+
+-- | 域是 `Type`（kind 0）。
+isTypeDom0 : Term -> Bool
+isTypeDom0 (TType l) = levelToInt l == 0
+isTypeDom0 _ = False
+
+-- | 域是 `Type -> Type`：class 参数按单次应用得到的 kind。
+isUnaryTypeFun : Term -> Bool
+isUnaryTypeFun (TPi _ _ _ dom cod) = isTypeDom0 dom && isTypeDom0 cod
+isUnaryTypeFun _ = False
+
+-- | 字典域是某个全局类应用到望远镜位置 0（`m`）。
+isDictPi : Term -> Bool
+isDictPi (TApp (TGlobal _) (TVar _ i _) _) = bindPiRefers 0 1 i
+isDictPi _ = False
+
+-- | 第一个显式实参 `m a`：返回元素类型参数 `a` 的望远镜位置（2 或 3）。
+bindArgElementPos : Term -> Maybe Int
+bindArgElementPos (TApp (TVar _ im _) (TVar _ ia _) _) =
+  if bindPiRefers 0 4 im then
+    case bindPiRef 4 ia of
+      Just pos => if pos == 2 || pos == 3 then Just pos else Nothing
+      Nothing => Nothing
   else
     Nothing
-bindShapeOf _ = Nothing
+bindArgElementPos _ = Nothing
+
+-- | 第二个显式实参 `a -> m b`：返回函数 binder 的 rig。
+bindLambdaRig : Term -> Int -> Int -> Maybe Rig
+bindLambdaRig (TPi _ _ rig (TVar _ idom _) (TApp (TVar _ im _) (TVar _ ib _) _)) xPos yPos =
+  if bindPiRefers xPos 5 idom && bindPiRefers 0 6 im && bindPiRefers yPos 6 ib then
+    Just rig
+  else
+    Nothing
+bindLambdaRig _ _ _ = Nothing
+
+-- | 余域是 `m b`（`b` 为望远镜位置 `yPos`）。
+bindResultIsM : Term -> Int -> Bool
+bindResultIsM (TApp (TVar _ im _) (TVar _ ib _) _) yPos =
+  bindPiRefers 0 6 im && bindPiRefers yPos 6 ib
+bindResultIsM _ _ = False
+
+-- | 匹配 bind 签名 `{m}{Dict}{a}{b} -> m a -> (a -> m b) -> m b`，
+-- 返回显式实参、λ 位置与 λ binder 的 rig，以及元素类型参数是否在望远镜位置 2；
+-- 形状不符返回 Nothing（调用方回退到普通 bind 链）。
+export bindShapeOf : Term -> Maybe DoBindShape
+bindShapeOf ty =
+  case bindPiTele ty of
+    ([p0, p1, p2, p3, p4, p5], resultTy) =>
+      if p0.bpImplicit && isUnaryTypeFun p0.bpDom && p1.bpImplicit && isDictPi p1.bpDom && p2.bpImplicit && isTypeDom0 p2.bpDom && p3.bpImplicit && isTypeDom0 p3.bpDom && not p4.bpImplicit && not p5.bpImplicit then
+        case bindArgElementPos p4.bpDom of
+          Just xPos =>
+            let
+              yPos = if xPos == 2 then 3 else 2
+            in case bindLambdaRig p5.bpDom xPos yPos of
+              Just rigInner =>
+                if bindResultIsM resultTy yPos then
+                  Just (DoBindShape p4.bpRig p5.bpRig rigInner (xPos == 2))
+                else
+                  Nothing
+              Nothing => Nothing
+          Nothing => Nothing
+      else
+        Nothing
+    _ => Nothing
 
 -- 块头的全局查找：局部 binder 遮蔽 / 不是全局 ⇒ 交给回退路径（局部 bind 的形状不受支持）。
 -- | 查块头 bind 的全局项与类型；被局部 binder 遮蔽或不是全局时返回 Nothing。
@@ -4084,6 +4165,8 @@ record DoPlan where
   planRigE : Rig
   planRigL : Rig
   planInnerRig : Rig
+  -- 元素类型参数是否在签名望远镜的位置 2（决定两个隐式类型实参的装配顺序）。
+  planElemFirst : Bool
   planEc : Ec
 
 -- 在形状已通过的前提下，应用 m 取字典域并决定字典项。只在完全成功时修改 Ec。
@@ -4094,7 +4177,7 @@ planDoBlock fuel globals ctx ec sp bindName headTerm bindTyTerm shape mVal aVal 
     icFuel "inference"
   else
     case shape of
-      DoBindShape rigE rigL rigInner =>
+      DoBindShape rigE rigL rigInner elemFirst =>
         case forceVal ec (eval [] bindTyTerm) of
           VPi _ True _ _ cloM =>
             case forceVal ec (applyClosure cloM mVal) of
@@ -4103,7 +4186,7 @@ planDoBlock fuel globals ctx ec sp bindName headTerm bindTyTerm shape mVal aVal 
                   Vuna.Compiler.Base.Common.bind (doDictStep (fuel - 1) globals ctx ec sp domD) (
                       \dp =>
                         case dp of
-                          (dictTerm, ec1) => OkC (Just (DoPlan bindName headTerm (quote (ctxDepth ctx) mVal) mVal aVal dictTerm rigE rigL rigInner ec1))
+                          (dictTerm, ec1) => OkC (Just (DoPlan bindName headTerm (quote (ctxDepth ctx) mVal) mVal aVal dictTerm rigE rigL rigInner elemFirst ec1))
                     )
                 else
                   OkC Nothing
@@ -4129,12 +4212,15 @@ doBindAppTerm ecLinear ecPaper ctx _sp binderSp plan binder aVal eTerm argRig la
       else
         slot0
     lamTerm = TLam binder lamRig slot binderSp inner2
+    -- 签名里两个类型参数的顺序由 bindShapeOf 判出：位置 2 是元素类型还是结果类型。
+    firstTyArg = if plan.planElemFirst then aVal else plan.planAVal
+    secondTyArg = if plan.planElemFirst then plan.planAVal else aVal
     args =
       [
         (plan.planMTerm, Rig0),
         (plan.planDictTerm, RigOmega),
-        (quote depth aVal, Rig0),
-        (quote depth plan.planAVal, Rig0),
+        (quote depth firstTyArg, Rig0),
+        (quote depth secondTyArg, Rig0),
         (eTerm, argRig),
         (lamTerm, plan.planRigL)
       ]
