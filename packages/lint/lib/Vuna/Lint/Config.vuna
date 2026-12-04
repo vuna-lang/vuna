@@ -368,6 +368,10 @@ loadLintConfigAt path =
 -- | 读一个文件的有效 lint 配置：外层 manifest 先应用，内层覆盖；没有配置时用默认。
 -- `cwd` 用来把起始目录绝对化，manifest 链能一直上溯到文件系统根（从包内运行时
 -- workspace 根的 `[lint]` 仍然生效）。
+--
+-- 这是 LSP 逐文件请求的配置入口（诊断 / codeAction / fix all 都从这里取规则严重度）。
+-- `[lint] exclude` 只描述 CLI 目录展开的范围，编辑器没有「目录展开」阶段，因此这里
+-- 不查 exclude：打开的文件总会 lint。`lintExcluded` 只由 `vuna lint` 的目标展开调用。
 export loadLintConfigForFile : Member nFs FsOp r => String -> String -> Eff r (Check LintConfig)
 loadLintConfigForFile cwd path =
   do
