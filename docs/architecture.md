@@ -140,9 +140,12 @@ flatten / 精化 / codegen 与包内模块相同——无第二套加载语义�
 fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 [templates.md](reference/templates.md)。
 
-**擦除 / 合一 / 定义形式**：擦除只有单一判据链（`Elab.Meta.isTypeDomain` →
-`binderRig` → `Core.rigOfBinder`，读取侧统一 `Core.rigIsErased`）；运行时类型不可命名时
-（卡住的类型族应用）另走「不透明擦除值 + 恒等 cast」表示（见 [effects.md](reference/effects.md) §5）；元变量求解在
+**擦除 / 合一 / 定义形式**：类型层 / 擦除判据集中在 `Elab.Meta` 的一组具名谓词
+（`isTypeLayerSignature` 判定义签名、`isTypeDomain` 判 binder 域、`isKindWithCtx` 判隐式域放行、
+`isFamilyKindValue` 判类型族参数），擦除链只有一条（`isTypeDomain` → `piBinderRig` →
+`Core.rigOfBinder`，读取侧统一 `Core.rigIsErased`）；运行时类型不可命名时
+（卡住的类型族应用）另走「不透明擦除值 + 恒等 cast」表示（插入条件
+`needsRuntimeCastFlag`，见 [effects.md](reference/effects.md) §5）；元变量求解在
 `Core.Conv.solveMeta`（created-depth 随 `Sols` 就地检查，非空 spine 走 Miller pattern）；
 已解元变量进项只经 `Elab.Meta.zonkTerm`；`axiom` 是无体擦除定义（`DtAxiom`，运行时使用由
 `Lowering.Checks.checkNoAxiomRuntime` 拒绝），定义参数少于签名时 body 的类型须与剩余 Pi
