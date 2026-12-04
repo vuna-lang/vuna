@@ -551,7 +551,9 @@ target 例外在 sidecar 里显式登记，不再用 wasm 静默 `run_ok=false` 
 | scalar_ilp | t1 | 15.28 | 1.53 | 1.29x | 0.91x | 1.51x | 1.06x |
 
 几何平均：**t1 native 1.20x c / 1.01x ml；t1 vuna_ocaml 1.33x c / 1.12x ml**。
-T0 仍是 0.36x c / 0.23x ml（§1.6.2 的裁剪不改变地板读数）。
+T0 仍是 0.36x c / 0.23x ml（§1.6.2 的裁剪不改变地板读数）。`scalar_bit` 在后续窗口
+已去掉循环体里的 63-bit 掩码，当前读数见 §1.6.4 与 [native.md](native.md) §3.8；上表
+保留当次窗口的绝对值。
 
 读法：
 
@@ -574,9 +576,10 @@ T0 仍是 0.36x c / 0.23x ml（§1.6.2 的裁剪不改变地板读数）。
   - `nat_bits` native 0.79x c / 1.03x ml：`Nat.plus` / `Nat.mult` / `Nat.fromIntClamp` 的零参
     别名在调用点展开成 `IrRtApp`，饱和乘法用 `imul` + `cmov` 内联，热点循环里没有
     `call rt_nat_*`。
-- **剩余固定成本**：`scalar_bit` 1.44x C（63-bit wrap 与剩余搬运）、
-  `scalar_divsigned` 1.39x C（符号修正移位）。
-- 结论按 tier 切断：T0 达标；T1 的标量算术已到 C 的量级，剩余是位运算的 wrap 与少量搬运。
+- **剩余固定成本**：`scalar_bit` 同机实测 1.11–1.14x C；循环体
+  （`add` / 两个 `mov` / `xor` / `or` / `xor` / `sub` / `jg`）里已经没有 63-bit 掩码，
+  剩余差距是参数轮转搬运与指令次序；`scalar_divsigned` 已与 C 同档（§1.6.4）。
+- 结论按 tier 切断：T0 达标；T1 的标量算术已到 C 的量级，位运算掩码已收进延时 wrap。
 
 #### 1.6.1 T1 优化（2026-11-23）
 
