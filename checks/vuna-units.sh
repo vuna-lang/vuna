@@ -1,8 +1,9 @@
 #!/bin/sh
-# checks.vuna-tests-units：包内单测（`vuna test --all --units-only`，各包顶层 test/*.vuna）。
+# checks.vuna-tests-units-shard-N：包内单测（`vuna test --all --units-only`，各包顶层
+# test/*.vuna），按 `VUNA_TEST_SHARD=i/N` 分片。
 #
-# 与 suite 分开成独立 derivation：suite 分片只承担 corpus / steps，单测作为一个整体
-# 并行跑，既不挂在 gate 的尾巴上串行，也不会被每个 shard 重复执行。
+# 与 suite 分开成独立 job：suite 分片只承担 corpus / steps，单测单独分片，既不挂在
+# gate 的尾巴上串行，也不会被每个 suite shard 重复执行。
 set -eu
 
 OUT=${1:?usage: vuna-units.sh OUT}
@@ -17,4 +18,11 @@ export VUNA_PKG_STATE
 JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 [ "$JOBS" -gt 0 ] 2>/dev/null || JOBS=1
 
-exec "$VUNA" test --all --units-only --jobs "$JOBS"
+# CI 分片：`--shard i/N` 仍是划分不是采样，两片并为完整单测集合。
+SHARD_ARGS=""
+if [ -n "${VUNA_TEST_SHARD:-}" ]; then
+  SHARD_ARGS="--shard $VUNA_TEST_SHARD"
+fi
+
+# shellcheck disable=SC2086
+exec "$VUNA" test --all --units-only --jobs "$JOBS" $SHARD_ARGS

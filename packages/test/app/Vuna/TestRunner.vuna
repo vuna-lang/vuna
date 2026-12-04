@@ -48,6 +48,8 @@ export record UnitOpts where
   unitAreas : List String
   -- | `--backend NAME`（可重复；unit 只属于 ocaml）。
   unitBackends : List String
+  -- | `--shard i/N`：按耗时把全部 unit case 均衡切成 N 份、只跑第 i 份。
+  unitShard : Maybe (Int, Int)
   -- | `--list`：只列 case id，不执行。
   unitListOnly : Bool
   -- | `--verbose`：末尾打印总耗时。
@@ -63,7 +65,7 @@ export record UnitOpts where
 
 -- | 默认选项。
 export defaultUnitOpts : UnitOpts
-defaultUnitOpts = UnitOpts [] [] [] [] [] False False False 1 0 False
+defaultUnitOpts = UnitOpts [] [] [] [] [] Nothing False False False 1 0 False
 
 -- | 一个待物化的 unit case。
 export record UnitSpec where
@@ -188,7 +190,7 @@ driverOf opts sources =
         opts.unitJobs
         opts.unitFailFast
         opts.unitStrictSkips
-    dopts = TDriver.DriverOpts engine Nothing TDriver.ReportPretty []
+    dopts = TDriver.DriverOpts engine opts.unitShard TDriver.ReportPretty []
     driver = TDriver.emptyDriver
   in TDriver.withOpts dopts (appendSources sources driver)
 

@@ -51,7 +51,6 @@ vuna-tests-smoke-ocaml	codegen-ocaml area 的 PR e2e smoke
 vuna-tests-smoke-runtime	runtime area 的 PR e2e smoke
 vuna-tests-smoke-toolchain	toolchain area 的 PR e2e smoke
 vuna-tests-toolchain	toolchain area 切片
-vuna-tests-units	各包 `vuna test`
 vuna-tests-wasm	wasm 后端矩阵
 vuna-typecheck	`vuna check .` 自检
 vuna-wasm-browser	浏览器可跑面冒烟
