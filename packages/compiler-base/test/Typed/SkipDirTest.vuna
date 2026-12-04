@@ -3,21 +3,15 @@
 -- 名单是闭合枚举（`deriving (Enumerate)`），角色是按角色的子集判定；这里锁住：
 -- 每个真实消费点（包内容 / 工具遍历 / 索引扫描 / 清理）必须看到自己关心的目录名，
 -- 且四个角色对 `.git` / `node_modules` 一致、清理不跳过 `corpus`、包内容与工具遍历跳过。
-import Base
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
-import Vuna.Compiler.Base.SkipDir
+module Typed.SkipDirTest where
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (secondOf p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("skip dir failed: " ++ join "; " (map firstOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
+import Base
+import Vuna.Compiler.Base.SkipDir
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "skip-dir" results
 
 results : List (String, Bool)
 results =
