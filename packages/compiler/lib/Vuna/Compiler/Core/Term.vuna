@@ -90,6 +90,15 @@ showRig Rig0 = "0"
 showRig Rig1 = "1"
 showRig RigOmega = "ω"
 
+-- 应用脊 / 构造子实参的 rig 来源：符号名 → 该签名 Pi 前缀的 multiplicity 列表。
+-- 值表示不携带实参 rig，所以「值 → 项」必须由调用方按签名给出来源。
+-- 没有签名信息的展示 / 相等路径用 `noArgRigs`（空表，调用方按 `RigOmega` 处理）。
+export record ArgRigs(..) where
+  argRigsFor : String -> List Rig
+
+export noArgRigs : ArgRigs
+noArgRigs = ArgRigs (\_g => [])
+
 -- 宇宙层级：不透明。`Level` 的表示（现在就是一个非负 Int）只有本模块可见；
 -- 其它模块只能经 levelZero / levelSucc / levelMax / levelToInt / levelEq / levelLt
 -- 与 `TType` / `VType` 触碰层级，**禁止**自己做 `Int` 算术或模式匹配。
