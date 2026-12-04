@@ -10,7 +10,7 @@ module Vuna.Compiler.Elab.Usage where
 -- Usage 是「与当前 context 对齐的用量向量」：index 0 = 最内层 binder。进入 λ / case
 -- 分支时向量头部就是新 binder；退出时检查并 drop。这样 de Bruijn 搬运由结构遍历本身完成。
 --
--- 类型级定义的 body 是类型，不参与用量检查（由 `isTypeForming` 判定）。
+-- 类型级定义的 body 是类型，不参与用量检查（由 `isTypeLayerSignature` 判定）。
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import qualified Base.Data.Vec as Vec
@@ -28,33 +28,6 @@ import Vuna.Compiler.Frontend.Reserved
 -- 不参与 UN_UnusedBinder / UN_ShadowedBinder 告警。
 isInternalBinderName : String -> Bool
 isInternalBinderName name = startsWith "_" name || isInternalSyntaxName name
-
--- 类型级定义的判据：定义**类型** force 后以宇宙收尾（`Type` 或 `... -> Type` 的 Pi 链）。
--- 用量检查与 codegen 分区共用这一判据（唯一真源在本模块）。
-export isTypeForming : Value -> Bool
-isTypeForming v = isTypeFormingFuel 128 v
-
-isTypeFormingFuel : Int -> Value -> Bool
-isTypeFormingFuel fuel v =
-  if fuel <= 0 then
-    False
-  else
-    case v of
-      VType _l => True
-      VPi name _implicit _rig _dom clo => isTypeFormingFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
-      VLam _ _ _ => False
-      VNeutral _ => False
-      VMeta _ _ => False
-      VApp _ _ => False
-      VCon _ _ => False
-      VCase _ _ => False
-      VProj _ _ _ _ _ => False
-      VInt _ => False
-      VNat _ => False
-      VStr _ => False
-      VBool _ => False
-      VIf _ _ _ => False
-      VFloat _ => False
 
 -- ---------------------------------------------------------------
 -- 用量向量
@@ -407,7 +380,7 @@ checkProgramUsageGo ec (d :: rest) =
   let
     -- 类型求值每个定义只做一次：类型级判定与线性判定看的是同一个值。
     ty = eval [] (dtDefType d)
-  in if isTypeForming (force (ecDefTbl ec) (ecSolsP ec) defaultFuel ty) then
+  in if isTypeLayerSignature (force (ecDefTbl ec) (ecSolsP ec) defaultFuel ty) then
     checkProgramUsageGo ec rest
   else if isLinearType ec ty then
     tcErr1 (defSpanOf d) (LinearTopLevel (dtDefName d)) (dtDefName d)

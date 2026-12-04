@@ -867,6 +867,7 @@ neutralBinderType ctx _ec lvl =
 
 -- 「kind 形态」：Pi 链每个域都是类型（type-like），终点是宇宙。
 -- 例：`Type`、`Type -> Type`、`a -> Type`（a 是类型变量）、`Nat -> Type`。
+-- 这是**隐式域放行**判据（比 `isTypeDomain` 宽），不参与擦除。
 isKindWithCtx : Ctx -> Ec -> Value -> Bool
 isKindWithCtx ctx ec v = isKindWithCtxFuel 64 ctx ec v
 
@@ -929,22 +930,81 @@ ctxItemAt i [] = Nothing
 ctxItemAt i (x :: rest) = if i <= 0 then Just x else ctxItemAt (i - 1) rest
 
 -- ---------------------------------------------------------------
--- 擦除判据（全仓唯一入口，只有一个谓词）
+-- 类型层 / 擦除判据（定义只在这里；上层按需重导出）
 -- ---------------------------------------------------------------
--- 规则：隐式 / 类型层 binder 擦除（rig 0）；显式 binder 按 quantity：`0` 擦除、`1`/ω 保留。
--- 显式索引 `(n : Nat)` 未标注时是 ω（保留，`vlen` 能读回来）；写成隐式才擦除。
--- quantity 由 `rigOfQty` 决定；
--- 用量检查在 `Elab.Usage`（精化后），这里只算擦除 rig。
 --
--- `isTypeDomain` 是**唯一的域判据**：宇宙 `Type n`，或「每个域都是类型层的 Pi 链」
--- （`Type -> Type` 这类高阶 kind）。判据必须递归：值层函数类型 `a -> b` 也是 Pi，但它的
--- 域是类型变量而不是宇宙，不能被误判（否则函数参数会被擦掉）。`isTypeValue` 是它的
--- 特例（VType 是空 Pi 链）。只查裸 `Type` 的判据会在显式高阶类型参数上漂移，所以
--- 这里统一走 `isTypeDomain`。
--- `piBinderRig` 是**唯一的 Rig 构造入口**：`teleOf` / `checkBinders` / `bindOnePattern` /
--- `checkLam` / `inferArgs` / `bindCtorBinder` 六处都必须走它。
+-- 四个问题、四个具名谓词——不要用一个替另一个：
+--
+--   * `isTypeLayerSignature`：一个**定义签名**是不是类型层（Pi 链只看余域，终点是
+--     宇宙）。域是运行时索引不影响判定：`Int -> Type` / `Nat -> Type` 仍是类型族签名，
+--     定义体是类型（`Usage` 跳过用量检查、`Lowering.Checks` 分到类型级分区）。
+--   * `isTypeDomain`：一个 **binder 的域**是不是类型（决定 binder 的擦除 rig）。
+--     只认裸宇宙与「每个域也是类型层」的 Pi 链：`Type`、`Type -> Type` 擦除；
+--     `Int -> Type` / `a -> Type` **不擦除**——显式类型族参数在表示层是运行时类型
+--     参数，这条可观察行为由 `dt_err/45_generic_sigma_runtime` 锁住。
+--   * `isKindWithCtx`：隐式 binder 域的**放行**判据（比 `isTypeDomain` 宽：索引域与
+--     类型变量也放行），只用于「能不能插隐式实参」，不参与擦除。
+--   * `isFamilyKindValue`：kind 的 Pi 链里出现非宇宙域 ⇒ 类型族参数，运行时不可命名
+--     （不透明表示）；与擦除 rig 无关。
+--
+-- 擦除规则（`piBinderRig` 是**唯一的 Rig 构造入口**）：隐式 / 类型层 binder 擦除
+-- （rig 0）；显式 binder 按 quantity：`0` 擦除、`1`/ω 保留。显式索引 `(n : Nat)` 未标注
+-- 时是 ω（保留，`vlen` 能读回来）；写成隐式才擦除。quantity 由 `rigOfQty` 决定；
+-- 用量检查在 `Elab.Usage`（精化后），这里只算擦除 rig。
+
+-- 定义签名在类型层：只看余域，域是运行时索引也仍然是（`Int -> Type` 为 True）。
+export isTypeLayerSignature : Value -> Bool
+isTypeLayerSignature v = isTypeLayerSignatureFuel 128 v
+
+isTypeLayerSignatureFuel : Int -> Value -> Bool
+isTypeLayerSignatureFuel fuel v =
+  if fuel <= 0 then
+    False
+  else
+    case v of
+      VType _l => True
+      VPi name _implicit _rig _dom clo => isTypeLayerSignatureFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
+
+-- binder 域是不是类型层（擦除判据；定义与理由见本节开头）。
+-- 与 `isKindWithCtx` 是**两个问题**：这里管擦除，那里管隐式实参能不能插；
+-- 后者放行索引域（`Nat -> Type`、类型变量），前者不放行（见本节表）。
 export isTypeDomain : Value -> Bool
-isTypeDomain v = isTypeLayerValue v
+isTypeDomain v = isTypeDomainFuel 128 v
+
+isTypeDomainFuel : Int -> Value -> Bool
+isTypeDomainFuel fuel v =
+  if fuel <= 0 then
+    False
+  else
+    case v of
+      VType _l => True
+      VPi pname _implicit _rig dom clo => isTypeDomainFuel (fuel - 1) dom && isTypeDomainFuel (fuel - 1) (applyClosure clo (VNeutral (NVar pname 0 [])))
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
 
 export piBinderRig : Bool -> Value -> Rig
 piBinderRig implicit dom = rigOfBinder implicit (isTypeDomain dom)
@@ -1293,31 +1353,6 @@ outerScanAlts : Ec -> Ctx -> Int -> List CaseAlt -> Bool
 outerScanAlts ec ctx depth [] = False
 outerScanAlts ec ctx depth ((CaseAlt n bs b) :: rest) =
   outerScan ec ctx (depth + natToInt (length bs)) b || outerScanAlts ec ctx depth rest
-
-export isTypeLayerValue : Value -> Bool
-isTypeLayerValue v = isTypeLayerValueFuel 128 v
-
-isTypeLayerValueFuel : Int -> Value -> Bool
-isTypeLayerValueFuel fuel v =
-  if fuel <= 0 then
-    False
-  else
-    case v of
-      VType _l => True
-      VPi pname _implicit _rig dom clo => isTypeLayerValueFuel (fuel - 1) dom && isTypeLayerValueFuel (fuel - 1) (applyClosure clo (VNeutral (NVar pname 0 [])))
-      VLam _ _ _ => False
-      VNeutral _ => False
-      VMeta _ _ => False
-      VApp _ _ => False
-      VCon _ _ => False
-      VCase _ _ => False
-      VProj _ _ _ _ _ => False
-      VInt _ => False
-      VNat _ => False
-      VStr _ => False
-      VBool _ => False
-      VIf _ _ _ => False
-      VFloat _ => False
 
 export isDataHead : List DtData -> Value -> Bool
 isDataHead datas (VNeutral n) =

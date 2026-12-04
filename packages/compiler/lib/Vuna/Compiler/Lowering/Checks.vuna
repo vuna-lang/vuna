@@ -3,7 +3,7 @@ module Vuna.Compiler.Lowering.Checks where
 -- Core 侧检查与定义体事实（纯分析，不产生 IR / 文本）。
 --
 -- 输入是 Elab 产出的 `DtProgram` 定义表（项上自带擦除标志），本模块负责：
---   - 类型级 / 运行时定义分区（`isTypeForming` / `partitionDefs`）；
+--   - 类型级 / 运行时定义分区（`isTypeLayerSignature` / `partitionDefs`）；
 --   - 运行时项的擦除检查（运行时位置不得出现被擦除绑定 / 类型 / 类型级定义）；
 --   - axiom 的运行时使用检查；
 --   - de Bruijn 作用域护栏；
@@ -20,6 +20,7 @@ import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Elab.Representation
+import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Elab.Term
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.Usage
@@ -89,7 +90,8 @@ axiomNamesOf (d :: rest) =
   if isAxiomDef d then (::) (dtDefName d) (axiomNamesOf rest) else axiomNamesOf rest
 
 isTypeLevelDef : HashMap String Term -> DtDef -> Bool
-isTypeLevelDef tbl d = isTypeForming (force tbl solsEmpty defaultFuel (eval [] (dtDefType d)))
+isTypeLevelDef tbl d =
+  isTypeLayerSignature (force tbl solsEmpty defaultFuel (eval [] (dtDefType d)))
 
 -- 类型级 / 运行时分区。`axiom` 是擦除/不透明顶层——**无论它的类型是什么**
 -- 都进类型级分区（没有运行时定义体，不能被 codegen 生成）；它的运行时使用由
