@@ -7,7 +7,8 @@
 --
 -- 局部绑定：顶层函数参数、λ 参数、`let` / `where`、`case` 分支、`do` 绑定、`as` 模式、记录模式
 -- 字段，以及 Pi / 类型级 binder。作用域是顺序的（后续绑定可见前面，不互递归），最内层优先；类型只取语法可得的来源
--- （`where` / `let` 的 `Binding.bindSig`、函数参数按签名箭头链），不做类型推断。
+-- （`where` / `let` 的 `Binding.bindSig`、函数参数按签名箭头链、构造子参数 / record 字段按声明、
+-- 元组 / 列表模式按被匹配类型分解），不做类型推断；跨模块的构造子没有声明可查，子 binder 不给类型。
 --
 -- hover / definition 的 JSON 组装也在本模块；管线顺序（洞 → 本模块 → Index 符号）由
 -- [Vuna.Lsp] 负责。命中返回 `Just`，未命中返回 `Nothing`，调用方继续走 Index 路径。
@@ -17,6 +18,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
+import Vuna.Compiler.Frontend.Reserved
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Doc.Comments
 import Vuna.Doc.Types
@@ -754,31 +756,139 @@ binderNamed : String -> List LocalBind -> Maybe LocalBind
 binderNamed name [] = Nothing
 binderNamed name (b :: rest) = if b.lbName == name then Just b else binderNamed name rest
 
--- | 内部：记录模式里单个字段的模式 binder。
-fieldPatBinders : WalkEnv -> String -> Maybe Expr -> Maybe Expr -> (String, Pat) -> List LocalBind
-fieldPatBinders env kind mval mty (fname, pat) = patBinders env kind pat mval mty
+-- | 内部：`Maybe Expr` → hover 用的类型文本；`Nothing` → ""。
+typeTextOf : Maybe Expr -> String
+typeTextOf Nothing = ""
+typeTextOf (Just ty) = renderType ty
+
+-- | 内部：`Maybe Expr` → 单行值文本；`Nothing` → ""。
+valueTextOf : WalkEnv -> Maybe Expr -> String
+valueTextOf env Nothing = ""
+valueTextOf env (Just value) = renderValueText env value
+
+-- | 内部：构造子 / record 声明的逐参类型（`data` 取 `ctorType` 的箭头域，record 取字段顺序）。
+declCtorDomains : List Decl -> String -> Maybe (List Expr)
+declCtorDomains [] name = Nothing
+declCtorDomains (d :: rest) name =
+  case d of
+    DData _ _ _ ctors _ _ _ _ _ _ =>
+      case ctorDomainsIn name ctors of
+        Just ds => Just ds
+        Nothing => declCtorDomains rest name
+    DRecord rname _ fields _ _ _ _ =>
+      if rname == name then Just (map fieldType fields) else declCtorDomains rest name
+    DAxiom _ _ _ => declCtorDomains rest name
+    DExtern _ _ _ _ => declCtorDomains rest name
+    DSig _ _ _ _ => declCtorDomains rest name
+    DFun _ _ _ _ => declCtorDomains rest name
+    DClass _ _ _ _ _ => declCtorDomains rest name
+    DInstance _ _ _ _ => declCtorDomains rest name
+
+-- | 内部：在 `data` 的构造子表里按名字取参数 domain。
+ctorDomainsIn : String -> List Ctor -> Maybe (List Expr)
+ctorDomainsIn name [] = Nothing
+ctorDomainsIn name (c :: rest) =
+  if ctorName c == name then Just (arrowDomains (ctorType c)) else ctorDomainsIn name rest
+
+-- | 内部：元组模式 `(a, b, …)` 的元素类型：被匹配类型是同名 n 元 tuple 应用时取类型实参。
+-- 只认 parser 的元组保留名——普通构造子与类型同名（`data Box a where Box : …`）时不能按
+-- 类型实参猜参数类型。
+tuplePatDomains : String -> Maybe Expr -> Maybe (List Expr)
+tuplePatDomains name mty =
+  case classify name of
+    Just (RsTuple _) =>
+      case mty of
+        Just (EApp (EVar tyName _) args _) => if tyName == name then Just args else Nothing
+        Just _ => Nothing
+        Nothing => Nothing
+    Just _ => Nothing
+    Nothing => Nothing
+
+-- | 内部：列表模式 `(x :: xs)` 的参数类型：`x` 是 `List a` 的元素、`xs` 仍是 `List a`；
+-- `[]` 没有参数。被匹配类型不是 `List a`（或不是列表保留名）时为 `Nothing`。
+listPatDomains : String -> Maybe Expr -> Maybe (List Expr)
+listPatDomains name mty =
+  if name == reservedText RsListNil then
+    Just []
+  else if name == "::" || name == reservedText RsListCons then
+    case mty of
+      Just (ty@(EApp (EVar tyName _) [elemTy] _)) => if tyName == "List" || endsWith ".List" tyName then Just [elemTy, ty] else Nothing
+      Just _ => Nothing
+      Nothing => Nothing
+  else
+    Nothing
+
+-- | 内部：构造子 / 元组 / 列表模式的逐参期望类型；都解析不出时为 `Nothing`。
+patArgsDomains : WalkEnv -> String -> Maybe Expr -> Maybe (List Expr)
+patArgsDomains env name mty =
+  case tuplePatDomains name mty of
+    Just ds => Just ds
+    Nothing =>
+      case listPatDomains name mty of
+        Just ds => Just ds
+        Nothing => declCtorDomains env.weDecls name
+
+-- | 内部：record 声明里某字段的类型。
+fieldTypeOf : List Decl -> String -> String -> Maybe Expr
+fieldTypeOf [] recName wanted = Nothing
+fieldTypeOf (d :: rest) recName wanted =
+  case d of
+    DRecord rname _ fields _ _ _ _ =>
+      if rname == recName then fieldTypeIn wanted fields else fieldTypeOf rest recName wanted
+    DData _ _ _ _ _ _ _ _ _ _ => fieldTypeOf rest recName wanted
+    DAxiom _ _ _ => fieldTypeOf rest recName wanted
+    DExtern _ _ _ _ => fieldTypeOf rest recName wanted
+    DSig _ _ _ _ => fieldTypeOf rest recName wanted
+    DFun _ _ _ _ => fieldTypeOf rest recName wanted
+    DClass _ _ _ _ _ => fieldTypeOf rest recName wanted
+    DInstance _ _ _ _ => fieldTypeOf rest recName wanted
+
+-- | 内部：在字段表里按名字取类型。
+fieldTypeIn : String -> List Field -> Maybe Expr
+fieldTypeIn wanted [] = Nothing
+fieldTypeIn wanted (f :: rest) =
+  if fieldName f == wanted then Just (fieldType f) else fieldTypeIn wanted rest
+
+-- | 内部：记录模式里单个字段的模式 binder；字段类型取 record 声明里的 `fieldType`。
+fieldPatBinders : WalkEnv -> String -> String -> (String, Pat) -> List LocalBind
+fieldPatBinders env kind recName (fname, pat) =
+  patBinders env kind pat Nothing (fieldTypeOf env.weDecls recName fname)
+
+-- | 内部：按逐参期望类型给模式 binder；子模式不再继承被匹配值的类型与值
+-- （`PCon` 的值在 parse 级拆不开）。
+patBindersArgs : WalkEnv -> String -> Maybe (List Expr) -> List Pat -> Int -> List LocalBind
+patBindersArgs env kind mDoms [] i = []
+patBindersArgs env kind mDoms (p :: rest) i =
+  let
+    mty =
+      case mDoms of
+        Nothing => Nothing
+        Just ds => nthExpr i ds
+  in append (patBinders env kind p Nothing mty) (patBindersArgs env kind mDoms rest (i + 1))
 
 -- | 内部：模式 → 它引入的 binder（`PVar`、`PAs`、构造子参数、记录字段；其余模式不绑定名字）。
 -- `kind` 是种类标签；`mval` 给出时用作单行值，`mty` 给出时用作语法类型。
+-- 构造子 / record / 元组 / 列表的子模式按声明或类型参数各自取类型（见 `patArgsDomains`），
+-- 不再把被匹配值的类型与值原样递归下去。
 patBinders : WalkEnv -> String -> Pat -> Maybe Expr -> Maybe Expr -> List LocalBind
 patBinders env kind (PVar n sp) mval mty =
-  let
-    t =
-      case mty of
-        Just ty => renderType ty
-        Nothing => ""
-    v =
-      case mval of
-        Just value => renderValueText env value
-        Nothing => ""
-  in [LocalBind n kind (spanStartLine (nodeRefSpan sp)) (spanStartCol (nodeRefSpan sp)) t v]
+  [
+    LocalBind
+      n
+      kind
+      (spanStartLine (nodeRefSpan sp))
+      (spanStartCol (nodeRefSpan sp))
+      (typeTextOf mty)
+      (valueTextOf env mval)
+  ]
 patBinders env kind (PAs n inner sp) mval mty =
   let
     pos = asNamePos env (nodeRefSpan sp) n
-  in LocalBind n kind (firstOf pos) (secondOf pos) "" "" :: patBinders env kind inner mval mty
-patBinders env kind (PCon n ps _) mval mty = concatMap (\p => patBinders env kind p mval mty) ps
-patBinders env kind (PRecord n fields _) mval mty =
-  concatMap (fieldPatBinders env kind mval mty) fields
+  in LocalBind n kind (firstOf pos) (secondOf pos) (typeTextOf mty) (valueTextOf env mval)
+    :: patBinders env kind inner mval mty
+patBinders env kind (PCon n ps _) _mval mty =
+  patBindersArgs env kind (patArgsDomains env n mty) ps 0
+patBinders env kind (PRecord n fields _) _mval _mty = concatMap (fieldPatBinders env kind n) fields
 patBinders env kind pat mval mty = []
 
 -- | 内部：单行值文本（取 `inlineExpr` 的第一行并截断；块结构返回 ""）。
@@ -846,12 +956,7 @@ lookupScope (b :: rest) name =
     Just inner => Just inner
     Nothing => if b.lbName == name then Just b else Nothing
 
--- | 内部：binder 还没有类型时补上给定类型（已有类型不覆盖）。
-withType : String -> LocalBind -> LocalBind
-withType t b =
-  if b.lbType == "" then LocalBind b.lbName b.lbKind b.lbLine b.lbCol t b.lbValue else b
-
--- | 内部：按签名 domain 列表逐个给参数 binder 补类型。
+-- | 内部：按签名 domain 列表逐个给参数模式传期望类型。
 patBindersWithSig : WalkEnv -> String -> Maybe (List Expr) -> List Pat -> List LocalBind
 patBindersWithSig env kind mSig pats = patBindersIdx env kind mSig pats 0
 
@@ -860,29 +965,22 @@ patBindersIdx : WalkEnv -> String -> Maybe (List Expr) -> List Pat -> Int -> Lis
 patBindersIdx env kind mSig [] i = []
 patBindersIdx env kind mSig (p :: rest) i =
   let
-    domType =
+    mty =
       case mSig of
-        Nothing => ""
-        Just domains =>
-          case nthExpr i domains of
-            Nothing => ""
-            Just dom => renderType dom
-    binders = map (\b => withType domType b) (patBinders env kind p Nothing Nothing)
-  in append binders (patBindersIdx env kind mSig rest (i + 1))
+        Nothing => Nothing
+        Just domains => nthExpr i domains
+  in append (patBinders env kind p Nothing mty) (patBindersIdx env kind mSig rest (i + 1))
 
 -- | 内部：在函数子句的参数列表里找覆盖光标的 binder（`name` 是光标处 token）。
 binderInPatList : WalkEnv -> Int -> Int -> String -> String -> Maybe (List Expr) -> List Pat -> Int -> Maybe LocalBind
 binderInPatList env line col name kind mSig [] i = Nothing
 binderInPatList env line col name kind mSig (p :: rest) i =
   let
-    domType =
+    mty =
       case mSig of
-        Nothing => ""
-        Just domains =>
-          case nthExpr i domains of
-            Nothing => ""
-            Just dom => renderType dom
-    binders = map (\b => withType domType b) (patBinders env kind p Nothing Nothing)
+        Nothing => Nothing
+        Just domains => nthExpr i domains
+    binders = patBinders env kind p Nothing mty
   in if patHit env line col p then
     case binderNamed name binders of
       Just hit => Just hit
