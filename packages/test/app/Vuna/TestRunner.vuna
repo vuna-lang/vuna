@@ -53,6 +53,8 @@ export record UnitOpts where
   unitAreas : List String
   -- | `--backend NAME`（可重复；unit 只属于 ocaml）。
   unitBackends : List String
+  -- | `--case PAT`（可重复）：typed 模块内部 case id 的子串过滤；设置后只发现 typed 模块。
+  unitCaseFilters : List String
   -- | `--shard i/N`：按耗时把全部 unit case 均衡切成 N 份、只跑第 i 份。
   unitShard : Maybe (Int, Int)
   -- | `--list`：只列 case id，不执行。
@@ -72,7 +74,7 @@ export record UnitOpts where
 
 -- | 默认选项。
 export defaultUnitOpts : UnitOpts
-defaultUnitOpts = UnitOpts [] [] [] [] [] Nothing False False False 1 0 False Nothing
+defaultUnitOpts = UnitOpts [] [] [] [] [] [] Nothing False False False 1 0 False Nothing
 
 -- | 一个待物化的 unit case。
 export record UnitSpec where
@@ -101,6 +103,14 @@ record UnitCache where
   ucManifest : String
   -- | `ffi/*.c` 的内容摘要（codegen 会把它们链接进产物）。
   ucFfi : String
+  -- | 文件级过滤（`--filter` / `--only`），转发给 typed wrapper 收缩 inner case。
+  ucFilters : List String
+  -- | inner case 过滤（`--case`）。
+  ucCaseFilters : List String
+  -- | `--fail-fast`，转发给 typed wrapper。
+  ucFailFast : Bool
+  -- | `--strict-skips`，转发给 typed wrapper。
+  ucStrictSkips : Bool
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -273,7 +283,8 @@ discoverPackageSpecs opts pkg =
         let
           top = testFiles names
           all = append top typed
-          kept = filter (\rel => matchesFilter opts.unitFilters (ownerOf pkg) rel) all
+          candidates = if listEmpty opts.unitCaseFilters then all else filter (\rel => startsWith "Typed/" rel) all
+          kept = filter (\rel => matchesFilter opts.unitFilters (ownerOf pkg) rel) candidates
           specs = map (specOf opts pkg) (filter (backendOk opts) kept)
         pure (OkC specs)
 
@@ -281,6 +292,11 @@ discoverPackageSpecs opts pkg =
 testFiles : List String -> List String
 testFiles [] = []
 testFiles (name :: rest) = if endsWith ".vuna" name then name :: testFiles rest else testFiles rest
+
+-- | 内部：列表是否为空。
+listEmpty : List a -> Bool
+listEmpty [] = True
+listEmpty _ = False
 
 -- | 内部：一个发现的文件 → spec。
 specOf : UnitOpts -> Package -> String -> UnitSpec
@@ -352,7 +368,7 @@ materializePackage opts pkg specs =
           manifestKey <- unitManifestKey ctx
           let
             ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-            cache = UnitCache root (ownerOf pkg) fp ctxIdentity manifestKey ffi
+            cache = UnitCache root (ownerOf pkg) fp ctxIdentity manifestKey ffi opts.unitFilters opts.unitCaseFilters opts.unitFailFast opts.unitStrictSkips
             cases = map (\s => caseOf cache ctx inputs clean s) specs
           in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
 
@@ -501,12 +517,7 @@ typedWrapperImports : List String
 typedWrapperImports =
   [
     "Base",
-    "Test.Engine",
-    "Test.Env",
-    "Test.HostReal",
-    "Test.Project",
-    "Test.Report",
-    "Base.Data.List",
+    "Test.Harness",
     "Base.Effect.Clock",
     "Base.Effect.Console",
     "Base.Effect.Core",
@@ -539,10 +550,29 @@ typedCacheKey cache inputs spec wrapper =
           [unitBuildCacheSchema, "typed", cache.ucContext, cache.ucManifest, spec.specId, sourceKey, wrapperKey, strFromInt cache.ucCompilerFp, cache.ucFfi, closureText]
     pure (strFromInt (hashTextStrong keyText))
 
--- | 内部：typed wrapper 运行时的环境前缀（`TMPDIR` / 状态目录 / base 由当次 run 决定）。
-typedRunArgv : TEnv.Env -> String -> List String
-typedRunArgv env bin =
-  ["env", "TMPDIR=${env.envTmp}", "VUNA_PKG_STATE=${env.envStore}", "VUNA_BASE=${env.envBase}", bin]
+-- | 内部：typed wrapper 运行时的环境前缀（运行目录 + 选择条件都在这里注入）。
+--
+-- 选择条件走环境而不是 wrapper 源码：同一份缓存二进制可以服务不同的
+-- `--filter` / `--case` / `--fail-fast` / `--strict-skips`。
+typedRunArgv : TEnv.Env -> UnitCache -> String -> List String
+typedRunArgv env cache bin =
+  let
+    filters = join "\n" cache.ucFilters
+    cases = join "\n" cache.ucCaseFilters
+    failFast = if cache.ucFailFast then "1" else ""
+    strict = if cache.ucStrictSkips then "1" else ""
+  in [
+    "env",
+    "TMPDIR=${env.envTmp}",
+    "VUNA_PKG_STATE=${env.envStore}",
+    "VUNA_BASE=${env.envBase}",
+    "VUNA_TYPED_REPO=${env.envRepo}",
+    "VUNA_TYPED_FILTERS=${filters}",
+    "VUNA_TYPED_CASES=${cases}",
+    "VUNA_TYPED_FAIL_FAST=${failFast}",
+    "VUNA_TYPED_STRICT_SKIPS=${strict}",
+    bin
+  ]
 
 -- | 内部：`Hash.vuna` → `Hash`，`Typed/Smoke.vuna` → `Typed.Smoke`。
 unitModuleOfRel : String -> String
@@ -694,12 +724,12 @@ storeUnitBinary _cache cacheDir buildDir caseDir key =
 runTypedCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 runTypedCase env cache ctx inputs spec =
   do
-    let wrapperText = typedWrapperSource env spec
+    let wrapperText = typedWrapperSource spec
     key <- typedCacheKey cache inputs spec wrapperText
     let cacheDir = unitCacheDirOf cache key
     hit <- unitCacheHit cacheDir
     if hit then
-      runCachedCase env cache spec cacheDir (typedRunArgv env)
+      runCachedCase env cache spec cacheDir (typedRunArgv env cache)
     else
       do
         let
@@ -745,7 +775,7 @@ runCompiledCase env cache ctx inputs spec sourcePath cacheDir key =
                     Nothing =>
                       do
                         _ <- storeUnitBinary cache cacheDir buildDir caseDir key
-                        runTestProcess caseDir buildDir outDir spec.specTimeout (typedRunArgv env "bin/vuna-test")
+                        runTestProcess caseDir buildDir outDir spec.specTimeout (typedRunArgv env cache "bin/vuna-test")
         )
     pure MkUnit
 
@@ -766,7 +796,8 @@ runTestProcess : String -> String -> String -> Int -> List String -> Eff [TEnv.T
 runTestProcess caseDir shared outDir timeout argv =
   do
     run <- TEnv.hostRun (procReq argv shared timeout outDir)
-    _ <- forward run
+    -- 非超时失败时输出已经进 `combined`，不再实时转发一遍，避免同一份失败报告出现两次。
+    _ <- if run.procTimedOut || run.procExit == 0 then forward run else pure MkUnit
     _ <- TEnv.hostRemoveTree caseDir
     if run.procTimedOut then
       TEnv.check (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s")
@@ -847,10 +878,9 @@ typedModuleOf rel =
 
 -- | 内部：typed wrapper 入口源码。
 --
--- `TMPDIR` / `VUNA_PKG_STATE` / `VUNA_BASE` 在运行时读 env，源码因此与当次 run 的临时目录
--- 无关，缓存二进制可以在后续 run 复用；`repo` 与 base 的缺省值在构建时固定。
-typedWrapperSource : TEnv.Env -> UnitSpec -> String
-typedWrapperSource env spec =
+-- 运行目录与选择条件都由 `Test.Harness` 在运行时从环境读，wrapper 不嵌入任何易变字面量。
+typedWrapperSource : UnitSpec -> String
+typedWrapperSource spec =
   let
     moduleName = typedModuleOf spec.specRel
     caseName = safeName spec.specId
@@ -859,4 +889,4 @@ typedWrapperSource env spec =
         ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
   in join
     ""
-    [imports, "\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  do\n", "    tmpBase <- envGetEnv \"TMPDIR\"\n", "    storeEnv <- envGetEnv \"VUNA_PKG_STATE\"\n", "    baseEnv <- envGetEnv \"VUNA_BASE\"\n", "    let\n", "      tmpRoot = if tmpBase == \"\" then \"/tmp\" else tmpBase\n", "      tmp = tmpRoot ++ \"/typed-${caseName}\"\n", "      store = if storeEnv == \"\" then tmpRoot ++ \"/store\" else storeEnv\n", "      base = if baseEnv == \"\" then \"${env.envBase}\" else baseEnv\n", "    results <- runProjectMixed (\\i, op => runHostReal i op) defaultOpts (mkEnv tmp store base \"${env.envRepo}\") (Project \"typed\" TypedCase.cases)\n", "    case filter (\\r => isFailure (statusOf r)) results of\n", "      [] => pure \"\"\n", "      _ =>\n", "        do\n", "          _ <- consoleEprint (renderPretty results ++ \"\\n\")\n", "          _ <- exitWith 1\n", "          pure \"\"\n"]
+    [imports, "\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  runTypedModule \"${caseName}\" \"${spec.specId}\" TypedCase.cases\n"]

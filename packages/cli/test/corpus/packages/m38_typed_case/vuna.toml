@@ -1,0 +1,10 @@
+# `vuna test --case` 夹具：一个 typed 模块里同时有通过 / 失败 case，用来锁 inner case
+# 选择与模块前缀 id。
+[package]
+name = "m38-typed-case"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
+
+[test-dependencies]
+vuna-test = "../../../../../../packages/test"
