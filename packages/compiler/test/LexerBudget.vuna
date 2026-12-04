@@ -1,0 +1,290 @@
+-- lexer 的 fuel 预算：`sourceFuel` 必须覆盖「每次递减至少消费 1 个字符、嵌套最多
+-- 5 步/3 字符」的不变量，且 malformed input 走的仍是词法错误路径（不是 fuel 耗尽的内部错误）。
+--
+-- 这里锁的是 `Lexer.sourceFuel` 那一侧：
+--   * 预算构造（`linearFuel perChar len slack`）与断言下界（`lexerFuelCovers`）一致；
+--   * 短输入全集（长度 ≤ 4，字母表含字符串/模板/注释/括号/数字）在派生预算下从不 fuel 耗尽；
+--   * 构造的嵌套/长扫描族上「最小够用 fuel」不超过派生预算（等价于实际推进次数 ≤ 预算）；
+--   * 降到 1 步/字符会在嵌套插值族上耗尽（说明 2 不是随手取的）；
+--   * malformed 输入的诊断码仍是 `LX_*`。
+import Base
+import Base.Effect.Console
+import Base.Effect.Exit
+import Base.Data.Nat as Nat
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Frontend.Budget
+import Vuna.Compiler.Frontend.Lexer
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case filter (\p => not (secondOf p)) results of
+    [] => pure ""
+    bad =>
+      do
+        _ <- consolePrint ("lexer budget failed: " ++ join "; " (map firstOf bad) ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+results : List (String, Bool)
+results =
+  [
+    ("budget-shape", budgetShape),
+    ("per-char-covers-audit", perCharCoversAudit),
+    ("covers-across-lengths", allTrue (map coversOne lengths)),
+    ("monotone", monotoneOk),
+    ("short-inputs-no-fuel-error", enumCount shortInputs 0 == 0),
+    ("short-inputs-deterministic", deterministicOk),
+    ("adversarial-required-within-budget", adversarialOk),
+    ("one-per-char-insufficient", onePerCharInsufficient),
+    ("malformed-codes-preserved", malformedOk)
+  ]
+
+-- 派生预算必须就是 `linearFuel perChar len slack`（两个入口同口径）。
+budgetShape : Bool
+budgetShape =
+  let
+    samples = ["", "a", "x = 1\n", "abc", "{-\n-}-- c\n"]
+  in allTrue (map (\s => sourceFuel s == linearFuel 2 (strLength s) 4) samples)
+    && sourceFuel "" == 4 && sourceFuel "abcdef" == 16
+
+-- 文法审计的最坏嵌套比：每层 `"${`（3 个字符）建立、收尾再扣 2 步 ⇒ 5/3 步/字符。
+-- `lexerFuelPerChar` 不得低于它；改扫描器使嵌套比变差时必须同步抬两个数。
+auditedNestNumerator : Int
+auditedNestNumerator = 5
+
+auditedNestDenominator : Int
+auditedNestDenominator = 3
+
+perCharCoversAudit : Bool
+perCharCoversAudit =
+  lexerFuelPerChar * auditedNestDenominator >= auditedNestNumerator && lexerFuelSlack >= 4
+
+lengths : List Int
+lengths = [0, 1, 2, 3, 4, 7, 16, 31, 64, 127, 255, 1000, 4096, 65536, 1048576]
+
+coversOne : Int -> Bool
+coversOne n = lexerFuelCovers (sourceFuel (strPack (rep n 97))) n
+
+-- 长度越大预算单调不减。
+monotoneOk : Bool
+monotoneOk =
+  case drop 1 lengths of
+    [] => True
+    _ => monotonePairs lengths
+
+monotonePairs : List Int -> Bool
+monotonePairs [] = True
+monotonePairs [_] = True
+monotonePairs (a :: b :: rest) =
+  sourceFuel (strPack (rep a 97)) <= sourceFuel (strPack (rep b 97)) && monotonePairs (b :: rest)
+
+-- ---------------------------------------------------------------
+-- 短输入全集：长度 ≤ 4，字母表覆盖字符串 / 插值 / 块注释 / 括号 / 数字 / 空格。
+-- ---------------------------------------------------------------
+shortInputs : List String
+shortInputs = allUpTo 4
+
+-- 全集里 IC_FuelExhausted 的个数（派生的 `sourceFuel` 下应为 0）。
+enumCount : List String -> Int -> Int
+enumCount [] acc = acc
+enumCount (s :: rest) acc =
+  let
+    bad =
+      case lexChars (sourceFuel s) (Chars s 0 1 1) of
+        OkC _ => 0
+        ErrC d => if d.diagCode == "IC_FuelExhausted" then 1 else 0
+  in enumCount rest (acc + bad)
+
+-- 同一输入在「派生预算」与「宽松预算」下结果一致（预算不截断合法扫描）：
+-- 用诊断码 + token 数作为结果摘要。
+deterministicOk : Bool
+deterministicOk = allTrue (map agreed shortInputs)
+
+agreed : String -> Bool
+agreed s =
+  digestOf (lexChars (sourceFuel s) (Chars s 0 1 1))
+    == digestOf (lexChars (10 * strLength s + 128) (Chars s 0 1 1))
+
+digestOf : Check (List PTok) -> String
+digestOf (OkC toks) = "ok:" ++ showInt (natToInt (length toks))
+digestOf (ErrC d) = d.diagCode
+
+-- ---------------------------------------------------------------
+-- 构造的嵌套 / 长扫描族：最小够用 fuel ≤ sourceFuel。
+-- ---------------------------------------------------------------
+adversarialOk : Bool
+adversarialOk = allTrue (map requiredWithin adversarialInputs)
+
+adversarialInputs : List String
+adversarialInputs =
+  append
+    (append (append (append (mapStr untermString [1, 10, 100, 1000]) (mapStr untermInterp [1, 10, 100, 1000])) (mapStr untermBlock [1, 10, 100, 1000])) (mapStr quoteNestUnclosed [1, 2, 10, 100, 1000]))
+    (append (append (append (mapStr nestTmpl [1, 10, 100, 1000]) (mapStr holes [1, 10, 100, 1000])) (mapStr chainComments [1, 10, 100, 1000])) (append (mapStr longIdent [100, 1000, 5000]) (mapStr longSpaces [100, 1000, 5000])))
+
+requiredWithin : String -> Bool
+requiredWithin s =
+  let
+    req = required s
+    budget = sourceFuel s
+  in req
+    <= budget
+    && digestOf (lexChars req (Chars s 0 1 1)) == digestOf (lexChars budget (Chars s 0 1 1))
+
+-- 最小 f：`lexChars f` 不再返回 IC_FuelExhausted。
+required : String -> Int
+required s = requiredGo 64 s 0 (sourceFuel s + 1)
+
+requiredGo : Int -> String -> Int -> Int -> Int
+requiredGo steps s lo hi =
+  if steps <= 0 then
+    lo
+  else if lo >= hi then
+    lo
+  else
+    let
+      mid = (lo + hi) / 2
+    in if notFuel s mid then requiredGo (steps - 1) s lo mid else requiredGo (steps - 1) s (mid + 1) hi
+
+notFuel : String -> Int -> Bool
+notFuel s f =
+  case lexChars f (Chars s 0 1 1) of
+    OkC _ => True
+    ErrC d => d.diagCode /= "IC_FuelExhausted"
+
+-- 把每字符预算降到 1 会在嵌套插值族上耗尽：证明 2 是必要的。
+onePerCharInsufficient : Bool
+onePerCharInsufficient =
+  case adversarialInputs of
+    [] => False
+    list => existsFuelFail list 0
+
+existsFuelFail : List String -> Int -> Bool
+existsFuelFail [] acc = acc == 1
+existsFuelFail (s :: rest) acc =
+  let
+    hit =
+      case lexChars (1 * strLength s + 4) (Chars s 0 1 1) of
+        OkC _ => 0
+        ErrC d => if d.diagCode == "IC_FuelExhausted" then 1 else 0
+  in existsFuelFail rest (if hit == 1 then 1 else acc)
+
+-- ---------------------------------------------------------------
+-- malformed 输入的诊断码在派生预算下保持原值（不是 IC_FuelExhausted）。
+-- ---------------------------------------------------------------
+malformedOk : Bool
+malformedOk = allTrue (map malformedOkOne malformedInputs)
+
+malformedInputs : List (String, String)
+malformedInputs =
+  [
+    (strPack [34], "LX_UnterminatedString"),
+    (strPack [34, 36, 123], "LX_UnterminatedInterpolation"),
+    (strPack [123, 45], "LX_UnterminatedBlockComment"),
+    (strPack [34, 92, 113], "LX_UnknownEscape"),
+    (strPack [34, 34, 34, 97], "LX_UnterminatedString"),
+    (strPack [35], "LX_UnexpectedCharacter"),
+    (strPack [49] ++ strPack (rep 40 48), "LX_IntLiteralOutOfRange")
+  ]
+
+malformedOkOne : (String, String) -> Bool
+malformedOkOne pair =
+  let
+    s = firstOf pair
+    want = secondOf pair
+  in and (
+      case lexChars (sourceFuel s) (Chars s 0 1 1) of
+        OkC _ => False
+        ErrC d => d.diagCode == want
+    ) (
+      case lexSource s of
+        OkC _ => False
+        ErrC d => d.diagCode == want
+    )
+
+-- ---------------------------------------------------------------
+-- 构造器（结构/带 fuel 的递归，避免 Int 递归的终止性判据）。
+-- ---------------------------------------------------------------
+allUpTo : Int -> List String
+allUpTo n = allUpToGo n
+
+allUpToGo : Int -> List String
+allUpToGo n = if n <= 0 then [""] else append (stringsOfLen n) (allUpToGo (n - 1))
+
+stringsOfLen : Int -> List String
+stringsOfLen = stringsOfLenGo 8
+
+stringsOfLenGo : Int -> Int -> List String
+stringsOfLenGo fuel n =
+  if n <= 0 then [""] else if fuel <= 0 then [] else prefixAll (stringsOfLenGo (fuel - 1) (n - 1))
+
+prefixAll : List String -> List String
+prefixAll [] = []
+prefixAll (t :: ts) = append (prefixChars t) (prefixAll ts)
+
+-- 对每个串前置字母表里的每个字符。
+prefixChars : String -> List String
+prefixChars t = prefixCharsGo alphabet t []
+
+prefixCharsGo : List Int -> String -> List String -> List String
+prefixCharsGo [] t acc = reverse acc
+prefixCharsGo (c :: cs) t acc = prefixCharsGo cs t ((::) (strPack ((::) c (strUnpack t))) acc)
+
+alphabet : List Int
+alphabet = [34, 36, 123, 125, 45, 49, 97, 32]
+
+untermString : Int -> String
+untermString n = strPack ((::) 34 (rep n 97))
+
+untermInterp : Int -> String
+untermInterp n = strPack (append [34, 36, 123] (rep n 97))
+
+untermBlock : Int -> String
+untermBlock n = strPack (append [123, 45] (rep n 97))
+
+quoteNestUnclosed : Int -> String
+quoteNestUnclosed n = strPack (qnuChars n)
+
+qnuChars : Int -> List Int
+qnuChars n = if n <= 0 then [] else append [34, 36, 123] (qnuChars (n - 1))
+
+nestTmpl : Int -> String
+nestTmpl d = strPack (nestTmplChars d)
+
+nestTmplChars : Int -> List Int
+nestTmplChars d =
+  if d <= 0 then [49] else (::) 34 ((::) 36 ((::) 123 (append (nestTmplChars (d - 1)) [125, 34])))
+
+holes : Int -> String
+holes d = strPack (append [34] (append (holeBody d) [34]))
+
+holeBody : Int -> List Int
+holeBody n = if n <= 0 then [] else append [36, 123, 49, 125] (holeBody (n - 1))
+
+chainComments : Int -> String
+chainComments d = strPack (chainChars d)
+
+chainChars : Int -> List Int
+chainChars d = if d <= 0 then [] else append [45, 45, 10] (chainChars (d - 1))
+
+longIdent : Int -> String
+longIdent n = strPack (rep n 97)
+
+longSpaces : Int -> String
+longSpaces n = strPack (rep n 32)
+
+mapStr : (Int -> String) -> List Int -> List String
+mapStr f [] = []
+mapStr f (n :: ns) = (::) (f n) (mapStr f ns)
+
+rep : Int -> Int -> List Int
+rep n c = repGo n c []
+
+repGo : Int -> Int -> List Int -> List Int
+repGo n c acc = if n <= 0 then acc else repGo (n - 1) c ((::) c acc)
+
+allTrue : List Bool -> Bool
+allTrue [] = True
+allTrue (b :: rest) = b && allTrue rest
+
+showInt : Int -> String
+showInt n = strFromInt n
