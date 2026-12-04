@@ -43,79 +43,91 @@ withCachedOpaque names (CachedProgram datas defs globals insts classes _) =
 -- ---------------------------------------------------------------
 -- 写摘要：按出现点深度内联已解元变量
 -- ---------------------------------------------------------------
-fixTerm : HashMap Int Value -> Int -> Term -> Term
-fixTerm tbl depth t = substSolvedMetasAtTbl tbl depth t
+fixTerm : ArgRigs -> HashMap Int Value -> Int -> Term -> Term
+fixTerm rigs tbl depth t = substSolvedMetasAtTblWith rigs tbl depth t
 
-fixDef : HashMap Int Value -> DtDef -> DtDef
-fixDef tbl (DtDef n ty body sp) = DtDef n (fixTerm tbl 0 ty) (fixTerm tbl 0 body) sp
-fixDef tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm tbl 0 ty) sp
-fixDef tbl (DtExtern n ty c sp) = DtExtern n (fixTerm tbl 0 ty) c sp
+fixDef : ArgRigs -> HashMap Int Value -> DtDef -> DtDef
+fixDef rigs tbl (DtDef n ty body sp) = DtDef n (fixTerm rigs tbl 0 ty) (fixTerm rigs tbl 0 body) sp
+fixDef rigs tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm rigs tbl 0 ty) sp
+fixDef rigs tbl (DtExtern n ty c sp) = DtExtern n (fixTerm rigs tbl 0 ty) c sp
 
-fixCtor : HashMap Int Value -> DtCtor -> DtCtor
-fixCtor tbl (DtCtor n fam tele ty sp) = DtCtor n fam tele (fixTerm tbl 0 ty) sp
+fixCtor : ArgRigs -> HashMap Int Value -> DtCtor -> DtCtor
+fixCtor rigs tbl (DtCtor n fam tele ty sp) = DtCtor n fam tele (fixTerm rigs tbl 0 ty) sp
 
-fixFieldMeta : HashMap Int Value -> DtFieldMeta -> DtFieldMeta
-fixFieldMeta tbl (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm tbl 0 fty)
+fixFieldMeta : ArgRigs -> HashMap Int Value -> DtFieldMeta -> DtFieldMeta
+fixFieldMeta rigs tbl (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm rigs tbl 0 fty)
 
-fixData : HashMap Int Value -> DtData -> DtData
-fixData tbl (DtData n ps ctors kind viaClasses lin isNewtype fields isRec) =
+fixData : ArgRigs -> HashMap Int Value -> DtData -> DtData
+fixData rigs tbl (DtData n ps ctors kind viaClasses lin isNewtype fields isRec) =
   DtData
     n
     ps
-    (map (fixCtor tbl) ctors)
-    (fixTerm tbl 0 kind)
+    (map (fixCtor rigs tbl) ctors)
+    (fixTerm rigs tbl 0 kind)
     viaClasses
     lin
     isNewtype
-    (map (fixFieldMeta tbl) fields)
+    (map (fixFieldMeta rigs tbl) fields)
     isRec
 
 -- 投影签名是闭合的 Pi 链（`{p} -> {d} -> <方法类型>`）；字段类型精化在**全部类参数** binder
 -- 之下（深度 = 类参数个数；单参数类是 1，多参数 class 必须按个数，否则会被误判 free-var），
 -- 自定义实例时由 `substInstParam` 把类参数换成头实参。
-fixClass : HashMap Int Value -> DtClass -> DtClass
-fixClass tbl (DtClass n ps supers projs tys spans) =
+fixClass : ArgRigs -> HashMap Int Value -> DtClass -> DtClass
+fixClass rigs tbl (DtClass n ps supers projs tys spans) =
   DtClass
     n
     ps
-    (map (fixTerm tbl (length ps)) supers)
-    (map (\p => (firstOf p, fixTerm tbl 0 (secondOf p))) projs)
-    (map (fixTerm tbl (length ps)) tys)
+    (map (fixTerm rigs tbl (length ps)) supers)
+    (map (\p => (firstOf p, fixTerm rigs tbl 0 (secondOf p))) projs)
+    (map (fixTerm rigs tbl (length ps)) tys)
     spans
 
 -- 实例 telescope：tele 第 i 项在 i 个 tele binder 之下；ctx 域与结果头在全部 tele binder 之下。
-fixTele : HashMap Int Value -> Int -> List (String, Term) -> List (String, Term)
-fixTele tbl depth [] = []
-fixTele tbl depth ((n, t) :: rest) = (n, fixTerm tbl depth t) :: fixTele tbl (depth + 1) rest
+fixTele : ArgRigs -> HashMap Int Value -> Int -> List (String, Term) -> List (String, Term)
+fixTele rigs tbl depth [] = []
+fixTele rigs tbl depth ((n, t) :: rest) =
+  (n, fixTerm rigs tbl depth t) :: fixTele rigs tbl (depth + 1) rest
 
-fixInst : HashMap Int Value -> DtInst -> DtInst
-fixInst tbl (DtInst n sym key tele ctxE head sp) =
+fixInst : ArgRigs -> HashMap Int Value -> DtInst -> DtInst
+fixInst rigs tbl (DtInst n sym key tele ctxE head sp) =
   let
     nTele = length tele
   in DtInst
     n
     sym
     key
-    (fixTele tbl 0 tele)
-    (map (fixTerm tbl nTele) ctxE)
-    (fixTerm tbl nTele head)
+    (fixTele rigs tbl 0 tele)
+    (map (fixTerm rigs tbl nTele) ctxE)
+    (fixTerm rigs tbl nTele head)
     sp
 
 export cachedOfProgram : DtProgram -> CachedProgram
-cachedOfProgram prog = cachedOfProgramWith (HashMap.fromList (dtProgSols prog)) prog
+cachedOfProgram prog =
+  cachedOfProgramWithRigs (argRigsOfProgram prog) (HashMap.fromList (dtProgSols prog)) prog
 
 -- 整包 sols 的 HashMap Int 可能很大（数万条）。接口写侧按模块切片后仍要按**整包**
 -- sols 做一次深度 zonk；把表做成显式参数，调用方（Iface 的 `ProgParts`）整包只建一次
 -- （逐模块重建是 O(#模块 × #sols)）。
 export cachedOfProgramWith : HashMap Int Value -> DtProgram -> CachedProgram
-cachedOfProgramWith tbl prog =
+cachedOfProgramWith = cachedOfProgramWithRigs noArgRigs
+
+-- | 接口摘要的 zonk 需要整包签名来还原实参 rig（切片后的 `slice` 只有本模块的
+--   globals/insts，跨模块字典解要由调用方把整包视图传进来）。
+export cachedOfProgramWithRigs : ArgRigs -> HashMap Int Value -> DtProgram -> CachedProgram
+cachedOfProgramWithRigs rigs tbl prog =
   CachedProgram
-    (map (fixData tbl) (dtProgDatas prog))
-    (map (fixDef tbl) (dtProgDefs prog))
-    (map (\p => (firstOf p, fixTerm tbl 0 (secondOf p))) (dtProgGlobals prog))
-    (map (fixInst tbl) (dtProgInsts prog))
-    (map (fixClass tbl) (dtProgClasses prog))
+    (map (fixData rigs tbl) (dtProgDatas prog))
+    (map (fixDef rigs tbl) (dtProgDefs prog))
+    (map (\p => (firstOf p, fixTerm rigs tbl 0 (secondOf p))) (dtProgGlobals prog))
+    (map (fixInst rigs tbl) (dtProgInsts prog))
+    (map (fixClass rigs tbl) (dtProgClasses prog))
     []
+
+-- | 整包视图的实参 rig 来源（构造子 / 数据族 / 实例 / 全局签名）。
+export argRigsOfProgram : DtProgram -> ArgRigs
+argRigsOfProgram prog =
+  argRigsOfGlobals (HashMap.fromList (dtProgGlobals prog)) (dtProgInsts prog) (dtProgDatas prog)
 
 -- ---------------------------------------------------------------
 -- 读摘要前的校验：闭合 + 无 meta + 无负索引

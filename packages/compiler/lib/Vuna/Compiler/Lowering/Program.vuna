@@ -687,28 +687,44 @@ inlineArityMatchesIn name args =
 -- 构造子应用
 -- ---------------------------------------------------------------
 -- 实参有两种合法约定（全 telescope / 仅保留字段），都归一成
--- 运行时实参列表（只含非擦除位）。
+-- 运行时实参列表（只含非擦除位）。约定的判定与 case 分支 binder 共用
+-- `ctorArgShapeOf`；逐位校验只读 `rigIsErased`（与 `altEnvFullIn` 同一判据）。
 alignCtorArgs : String -> List Bool -> List (Term, Rig) -> Check (List (Term, Rig))
-alignCtorArgs label [] [] = OkC []
-alignCtorArgs label [] (_ :: _) =
+alignCtorArgs label flags args =
+  case ctorArgShapeOf (listLength args) flags of
+    Just CtorArgsFull => alignCtorArgsFull label flags args
+    Just CtorArgsKept => alignCtorArgsKept label args
+    Nothing =>
+      icInternal
+        "constructor ${label}: argument count matches neither full telescope nor kept fields"
+
+alignCtorArgsFull : String -> List Bool -> List (Term, Rig) -> Check (List (Term, Rig))
+alignCtorArgsFull label [] [] = OkC []
+alignCtorArgsFull label [] (_ :: _) =
   icInternal "constructor ${label}: application has more arguments than its shape"
-alignCtorArgs label (keep :: flags) [] =
+alignCtorArgsFull label (keep :: flags) [] =
   if keep then
     icInternal "constructor ${label}: application has fewer arguments than its shape"
   else
-    alignCtorArgs label flags []
-alignCtorArgs label (keep :: flags) ((arg, rig) :: rest) =
-  if keep then
-    if rigIsErased rig then
-      icInternal "constructor ${label}: runtime field marked erased"
-    else
+    alignCtorArgsFull label flags []
+alignCtorArgsFull label (keep :: flags) ((arg, rig) :: rest) =
+  if flagMatchesRigIn keep rig then
+    if keep then
       Vuna.Compiler.Base.Common.bind
-        (alignCtorArgs label flags rest)
+        (alignCtorArgsFull label flags rest)
         (\ts => OkC ((::) (arg, rig) ts))
-  else if rigIsErased rig then
-    alignCtorArgs label flags rest
+    else
+      alignCtorArgsFull label flags rest
   else
-    alignCtorArgs label flags ((arg, rig) :: rest)
+    icInternal "constructor ${label}: argument rig disagrees with its shape"
+
+alignCtorArgsKept : String -> List (Term, Rig) -> Check (List (Term, Rig))
+alignCtorArgsKept label [] = OkC []
+alignCtorArgsKept label ((arg, rig) :: rest) =
+  if rigIsErased rig then
+    icInternal "constructor ${label}: kept-field arguments include an erased position"
+  else
+    Vuna.Compiler.Base.Common.bind (alignCtorArgsKept label rest) (\ts => OkC ((::) (arg, rig) ts))
 
 lowerConArgsFuel : Int -> LwEnv -> LwSt -> List IrBinder -> List Bool -> List (Term, Rig) -> Check (List Ir, LwSt)
 lowerConArgsFuel fuel env st binders opqs [] = if fuel <= 0 then icFuel "ir-lower" else OkC ([], st)
@@ -844,10 +860,6 @@ aePatsOf (AltEnvIn e p s) = p
 aeStOf : AltEnvIn -> LwSt
 aeStOf (AltEnvIn e p s) = s
 
-countKept : List Bool -> Int
-countKept [] = 0
-countKept (k :: rest) = if k then 1 + countKept rest else countKept rest
-
 altEnvGo : LwSt -> List IrBinder -> List (String, Rig) -> List IrBinder -> AltEnvIn
 altEnvGo st env [] pats = AltEnvIn env (reverse pats) st
 altEnvGo st env ((name, rig) :: rest) pats =
@@ -863,17 +875,16 @@ altEnvGo st env ((name, rig) :: rest) pats =
 altEnvIn : LwSt -> List IrBinder -> List (String, Rig) -> AltEnvIn
 altEnvIn st outer tele = altEnvGo st outer tele []
 
--- 构造子分支：按 keep flags 决定哪些 telescope 位置进 pattern；两种约定（全 telescope /
--- 仅保留字段）按 binders 长度选择，并逐位校验 rig。
+-- 构造子分支：按 keep flags 决定哪些 telescope 位置进 pattern；两种约定的判定与
+-- 构造子应用共用 `ctorArgShapeOf`，逐位校验统一走 `flagMatchesRigIn` / `rigIsErased`。
 altEnvCheckedIn : LwSt -> String -> List IrBinder -> List (String, Rig) -> List Bool -> Check AltEnvIn
 altEnvCheckedIn st label outer binders flags =
-  if listLength binders == listLength flags then
-    altEnvFullIn st label outer binders flags []
-  else if listLength binders == countKept flags then
-    altEnvKeptIn st label outer binders []
-  else
-    icInternal
-      "constructor ${label}: case branch binder count matches neither full telescope nor kept fields"
+  case ctorArgShapeOf (listLength binders) flags of
+    Just CtorArgsFull => altEnvFullIn st label outer binders flags []
+    Just CtorArgsKept => altEnvKeptIn st label outer binders []
+    Nothing =>
+      icInternal
+        "constructor ${label}: case branch binder count matches neither full telescope nor kept fields"
 
 altEnvFullIn : LwSt -> String -> List IrBinder -> List (String, Rig) -> List Bool -> List IrBinder -> Check AltEnvIn
 altEnvFullIn st label outer [] flags pats =
