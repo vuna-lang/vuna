@@ -51,7 +51,8 @@
 - **依赖图内包名唯一**：包名参与「同包永远可见」判定，因此同名不同目录是配置错误。同名同
   目录的 diamond 依赖合法；同名不同目录在加载期报 `duplicate package name ...`。
 - 编译器 CLI（`packages/compiler/lib/Vuna/Compiler/Driver/CompilerCli.vuna`）：`vuna-compiler` 提供
-  `compile/check/build`，入口 `packages/compiler/app/Main.vuna`；**seed 只由这个入口的闭包生成**。
+  `compile/check/build`，入口 `packages/compiler/app/Main.vuna`；**seed 只由这个入口的闭包
+  （入口 import 闭包 ∪ 本包 `[export].modules`）生成**。
   产品 CLI 分三层：入口 `vuna`（`packages/cli/lib/Vuna/Cli.vuna`）只做发现与路由；工具命令在
   `vuna-toolchain` 插件（`packages/toolchain/`）；编译器命令在 `vuna-compiler` 插件——它就是
   compiler 包自己的入口（与自举 stage-1 同一产物），在进程内调库实现 `check/build/compile`：
@@ -227,6 +228,10 @@ modules = ["My.Lib", "My.Lib.Internal"]
 规范化，不做 realpath）。路径在解析时就归一到唯一字符串（`./x`、`x/`、`a/../b` 与 `x` /
 `b` 同形），因此缓存键 / 身份按字符串比较也不会因拼写分叉。manifest 只被解析与校验
 （`Vuna.Compiler.Frontend.Manifest`），文件 I/O 由调用方负责。
+
+可执行包的入口加载（`app/Main.vuna`）自动把**本包** `[export].modules` 并成入口闭包的额外根
+（按 lib 语义加载，依赖包的 `[export]` 不参与），所以新增导出模块不需要改 `app/Main.vuna`；
+库包（没有 `app/Main.vuna`）以 `[export].modules` 本身为加载根。
 
 ## 层约束（`[layers]`）
 

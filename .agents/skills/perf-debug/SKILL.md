@@ -131,9 +131,9 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 ### ② 二分定位
 
 1. **先数「做了几遍」**：`VUNA_LOG=debug` 的 `collectSigs-done` 出现几次 = 精化了几遍；
-   `iface-skip partial ... missing=<模块>` ⇒ 入口闭包没写全导出面，每轮都补一遍 lib check
-   （可执行包 + `[export]` 常见；实测入口漏 import 两个导出模块时冷 `check packages/compiler` 跑
-   **两遍**、各约 11–12 s）；出现 `check-lib-skip covered=N` 说明第二遍已被省掉。
+   `iface-skip partial ... missing=<模块>` ⇒ 导出面没进入口闭包，每轮都补一遍 lib check
+   （包级入口自动并入 `[export].modules`，正常不出现；单文件入口或额外根失效时才会）；
+   出现 `check-lib-skip covered=N` 说明第二遍已被省掉。
 2. **再区分精化 / 发射**：`check` = 精化 + codegen 自检（擦除/分组/文本生成后丢弃文本）；
    `pack --no-compile` = 完整 split 落盘；完整 `pack` 才到 `ocamlopt`。
 3. **只在能完成的最大档**上二分：缩入口（更小包/更小 N），不要等大 case。
@@ -190,8 +190,8 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 - 依赖包接口没落盘时包级探针会退回全量路径（测到的不是增量收尾）：先
   `VUNA_PKG_STATE=... vuna check <dep>` 再测。
 - **「同一份工作做两遍」的排查入口**：`iface-skip partial ... missing=<模块列表>` 一眼指出
-  入口闭包少了哪些导出模块（`packages/compiler/app/Main.vuna` 与 `packages/compiler/vuna.toml` 的
-  `[export].modules` 必须全覆盖）；修好后同一处会打印 `iface-write=N/N` +
+  导出面里哪些模块没进入口闭包（包级入口应由 `[export].modules` 额外根自动并入；漏了先查
+  `Loader.Flatten` 的额外根或单文件入口）；修好后同一处会打印 `iface-write=N/N` +
   `check-lib-skip covered=M`。包 `[export]` 少模块 ⇒ 永远跑全量（`check app/Main.vuna`
   实测每轮 27–33 s 不收敛），这是**设计如此**，不是 bug。
 - **签名/告警不变式的验收方式**：这类「只改容器不改语义」的优化，除了增长率表，还要

@@ -6,9 +6,10 @@
 
 ## 模块地图
 
-`packages/compiler/` 是编译器包（seed 的唯一来源）。入口 `packages/compiler/app/Main.vuna` 的 import 闭包
-就是 `seed-ocaml/` 的内容（规模以 `seed-ocaml/` 与 `nix/seed/files.txt` 为准）；工具链
-（fmt/lint/repl/doc/test/lsp）在 `packages/cli/lib/`，不在闭包里。
+`packages/compiler/` 是编译器包（seed 的唯一来源）。入口闭包 = `packages/compiler/app/Main.vuna`
+的 import 闭包 ∪ 本包 `[export].modules`，它就是 `seed-ocaml/` 的内容（规模以 `seed-ocaml/`
+与 `nix/seed/files.txt` 为准）；工具链（fmt/lint/repl/doc/test/lsp）在 `packages/cli/lib/`，
+不在闭包里。
 代码按**目录即层**组织：`Frontend → Loader → Core → Elab → Lowering → Driver`；
 OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,wasm}`），
 只消费 `vuna-ir`。依赖方向由

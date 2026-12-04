@@ -45,8 +45,9 @@ Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compi
 种子（`seed-ocaml/`）**提交入库**，是构建输入而不是构建产物。种子是**多文件文件集**：每个 vuna
 模块对应一个 OCaml 模块（`.ml`），外加共享 runtime 模块、`build.sh` 与 `build-id`（编译器身份，
 见 [cache.md](cache.md)「编译器身份」）。种子**只覆盖 compiler 包**
-（`packages/compiler/app/Main.vuna` 的 import 闭包）：工具链（fmt/lint/repl/doc/test/lsp）由
-编译器编译出来，不在信任锚点里。当前闭包规模以 `seed-ocaml/` 实际内容与 `nix/seed/files.txt` 为准。
+（`packages/compiler/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`）：工具链
+（fmt/lint/repl/doc/test/lsp）由编译器编译出来，不在信任锚点里。当前闭包规模以
+`seed-ocaml/` 实际内容与 `nix/seed/files.txt` 为准。
 
 唯一的硬性不变量：
 
@@ -175,10 +176,11 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 1. **当前 seed 必须能编译当前源码**——`checks.seed-selfhost` 守；不要求与源码逐字节同步；
 2. **stage1 == stage2**（文件集逐字节），即 fixed point；每次 CI 与 rotation 后都检查；
 3. **`seed-ocaml/` 只含 compiler 包入口闭包**：工具链（fmt/lint/repl/doc/test/lsp/index）与
-   package manager 都不进 TCB。**导出面 ⊆ 入口闭包**是同一件事的另一面：`[export].modules`
-   里的模块必须在 `app/Main.vuna` 的 import 闭包里，否则写侧判 `iface-skip partial`、
-   check 静默精化两遍；因此只服务工具链的模块一律放 `packages/cli/`（例：`Vuna.Cli.IrDump`），
-   不要为了工具链把它们加进 `[export]`。门禁 `checks.vuna-single-pass`；
+   package manager 都不进 TCB。**入口闭包 = `app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`**
+   （loader 在入口就是包入口时把导出面当额外根、按 lib 语义加载），所以新增导出模块不需要改
+   `app/Main.vuna`；写侧完整性按导出面判，入口闭包一遍就写全，`checks.vuna-single-pass` 守。
+   只服务工具链的模块一律放 `packages/cli/`（例：`Vuna.Cli.IrDump`），不要为了工具链把它们
+   加进 `[export]`——它们会随导出面进入 seed，越过「工具链不进 TCB」；
 4. 编译器自检：当前编译器必须能类型检查自己的源码（`checks.vuna-typecheck`，`vuna check .`
    走 DT）；
 5. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT（精化 + 擦除 codegen），
