@@ -206,21 +206,26 @@ chunkWords (b0 :: b1 :: b2 :: b3 :: rest) =
   bor (bor (shl32 b0 24) (shl32 b1 16)) (bor (shl32 b2 8) b3) :: chunkWords rest
 chunkWords _ = []
 
+-- | 固定旋转量的 32-bit 循环右移：调用点写常量 `n` / `32 - n`，避免每次
+-- `rotr32` 里的 `n / 32` 取模与动态移位。
+rotrC : Int -> Int -> Int -> Int
+rotrC x n m = bor (shr32 x n) (shl32 x m)
+
 -- | 小写 sigma0：`rotr 7 ^ rotr 18 ^ shr 3`。
 sigma0Small : Int -> Int
-sigma0Small x = bxor (rotr32 x 7) (bxor (rotr32 x 18) (shr32 x 3))
+sigma0Small x = bxor (rotrC x 7 25) (bxor (rotrC x 18 14) (shr32 x 3))
 
 -- | 小写 sigma1：`rotr 17 ^ rotr 19 ^ shr 10`。
 sigma1Small : Int -> Int
-sigma1Small x = bxor (rotr32 x 17) (bxor (rotr32 x 19) (shr32 x 10))
+sigma1Small x = bxor (rotrC x 17 15) (bxor (rotrC x 19 13) (shr32 x 10))
 
 -- | 大写 Sigma0：`rotr 2 ^ rotr 13 ^ rotr 22`。
 bigSigma0 : Int -> Int
-bigSigma0 x = bxor (rotr32 x 2) (bxor (rotr32 x 13) (rotr32 x 22))
+bigSigma0 x = bxor (rotrC x 2 30) (bxor (rotrC x 13 19) (rotrC x 22 10))
 
 -- | 大写 Sigma1：`rotr 6 ^ rotr 11 ^ rotr 25`。
 bigSigma1 : Int -> Int
-bigSigma1 x = bxor (rotr32 x 6) (bxor (rotr32 x 11) (rotr32 x 25))
+bigSigma1 x = bxor (rotrC x 6 26) (bxor (rotrC x 11 21) (rotrC x 25 7))
 
 -- 消息表扩展：以 16 字为一组，组内用 16 个局部量一次展开。窗口只解构一次，
 -- 组内依赖直接用 `let` 绑定的名字表达，不维护滑动窗口。

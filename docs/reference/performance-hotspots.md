@@ -207,6 +207,10 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
       `foldTermPlain` 改成直接结构递归，不再为每个节点建子项列表。
       暖 store `check packages/compiler`：累计分配 **2.62 → 2.51 GB（-4.1%）**、
       `minor_words` **266M → 253M words（-5.0%）**、minor GC **406 → 394**。
+    - SHA-256 的轮函数改用**固定旋转量**的 `rotrC x n (32-n)`：`rotr32` 每次调用都要
+      做 `n / 32` 取模与动态 `1 << m`，在每次哈希的 64 轮 / 48 次扩展里被放大。
+      暖 store `check packages/compiler`：累计分配 **2.51 → 2.13 GB（-15%）**、
+      `minor_words` **253M → 206M words（-19%）**、minor GC **394 → 377**；摘要 golden 不变。
     读数（同机、空 store、3 轮、user）：**10.0 s → 7.1 s（-29%）**；冷 `check .` **20.5 s →
     15.1 s（-26%）**；`minor_words` **6.42e9 → 1.63e9（-75%，51 GB → 13 GB）**
     （`check .` 全树口径，含成员子进程；与 §2 第 7 条的单包 1.1e9 不可直接比）。
