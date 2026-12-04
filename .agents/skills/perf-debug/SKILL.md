@@ -197,7 +197,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 - **签名/告警不变式的验收方式**：这类「只改容器不改语义」的优化，除了增长率表，还要
   用 `check --warnings` 对比旧/新二进制的**逐字节输出**，以及整仓
   `pack --no-compile` 的 `diff -r`（本轮的四处改动两者都通过）。
-- `nix run .#vuna-run-tests` 默认用**测试专用根** `~/.vuna/test-store`（suite 会故意截断
+- `nix run .#vuna-run-tests` 默认用**测试专用根** `~/.vuna/test-state`（suite 会故意截断
   store 里的对象，不能与开发缓存共用）。要量冷读数就直接
   `VUNA_PKG_STATE=$(mktemp -d) nix run .#vuna -- test --all`。
 

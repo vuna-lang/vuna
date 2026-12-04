@@ -89,6 +89,11 @@ for id in ${VUNA_TEST_ONLY_IDS:-}; do
   ONLY_ARGS="$ONLY_ARGS --only $id"
 done
 TIMEOUT=${VUNA_TEST_TIMEOUT:-240}
+# 解释 case 同时跑编译产物并对拍（夜间 / 发布前；PR 默认只做解释）。
+VERIFY_ARGS=""
+if [ -n "${VUNA_TEST_VERIFY_COMPILE:-}" ]; then
+  VERIFY_ARGS="--verify-compile"
+fi
 # 执行引擎固定为 next（`Test.Engine`，进程内 LPT 分桶）。
 # CI 分片：VUNA_TEST_SHARD=i/N 把选中 case 按耗时均衡切成 N 份、只跑第 i 份。
 # 每份仍是完整 case 集合的一部分（不是采样），union 由 runner 的分桶覆盖保证。
@@ -109,7 +114,7 @@ fi
 # `--all` 遍历 workspace members；family 配置随包 manifest。
 rc=0
 # shellcheck disable=SC2086
-"$VUNA" test --all --no-units --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS || rc=1
+"$VUNA" test --all --no-units --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $VERIFY_ARGS || rc=1
 phase_t2=$(now_s)
 
 phase_t3=$(now_s)

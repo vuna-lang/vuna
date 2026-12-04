@@ -68,7 +68,7 @@ matrix / timeout / lane / inputs / cost hint / state）加一个 `caseBodyOf : E
 
 | 夹具 | body |
 | --- | --- |
-| golden（`.out` / `.interp.out` / `.run.out`） | `Vuna.Test.Pipeline.Golden`：interp / check / compile / build / run；跨后端按 matrix 分派 |
+| golden（`.out` / `.interp.out` / `.run.out`） | `Vuna.Test.Pipeline.Golden`：`.out` 默认只 interp，`--verify-compile` 才加 check / compile / build / run；跨后端按 matrix 分派 |
 | error（`.diag.json`） | `Vuna.Test.Pipeline.Error` + `Vuna.Test.Pipeline.Diag`：结构化诊断、`--bless-diag` |
 | `check-ok` / `check-error` | `Vuna.Test.Pipeline.Check`：进程内 check |
 | `check-session` | `Vuna.Test.Pipeline.Check`：进程内会话优先；会话不可用即失败 |
