@@ -1,0 +1,7 @@
+-- 负例：递归分支只有非严格上界 `i <= n`。Int 是 63-bit 且 `+` 回绕，
+-- `i = n = maxInt` 时 `i + 1` 会变成负数，不能证明触界。
+up : Int -> Int -> Int
+up i n = if i <= n then up (i + 1) n else 0
+
+main : Int
+main = 0

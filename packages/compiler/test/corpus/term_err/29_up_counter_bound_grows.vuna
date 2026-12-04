@@ -1,0 +1,6 @@
+-- 负例：上界随递归同步增长，`界 - counter` 不下降；界参数必须原样传回。
+up : Int -> Int -> Int
+up i n = if i >= n then 0 else up (i + 1) (n + 1)
+
+main : Int
+main = 0

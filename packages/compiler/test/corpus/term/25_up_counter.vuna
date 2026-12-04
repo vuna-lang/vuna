@@ -1,0 +1,11 @@
+-- 正例：有界升序计数器。自调用把 counter 加 1、界参数原样传回，调用点处于
+-- `counter < 界` 的严格上界分支；测度 `界 - counter` 每次递归严格下降。
+up : Int -> Int -> Int
+up i n = if i >= n then 0 else up (i + 1) n
+
+-- 同一个判据也认 `if i < n then …` 的书写方向。
+upLt : Int -> Int -> Int
+upLt i n = if i < n then upLt (i + 1) n else 0
+
+main : Int
+main = up 0 3 + upLt 0 3

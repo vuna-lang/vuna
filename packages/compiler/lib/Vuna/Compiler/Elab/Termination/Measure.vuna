@@ -752,8 +752,8 @@ cmpOpOf "bi_lt_int" = "lt"
 cmpOpOf "bi_gt_int" = "gt"
 cmpOpOf op = op
 
--- 名字按点取最后一段（`Base.Class.Ord.le` → `le`）；裸名原样返回。
-opBaseName : String -> String
+-- | 名字按点取最后一段（`Base.Class.Ord.le` → `le`）；裸名原样返回。
+export opBaseName : String -> String
 opBaseName name = secondOf (splitLastDot (splitOnDot name))
 
 -- 比较运算的最后两个**语义**实参：方法投影带类型 / 字典实参时（`le t d n 0`）前面还有
@@ -1176,7 +1176,7 @@ export isSubOpName : String -> Bool
 isSubOpName op =
   op == "-" || op == "Base.Class.Num.sub" || op == "Base.Class.Num.-" || opBaseName op == "natSub"
 
--- | `+` 的两种写法：升序计数器不构成下降证据，但失败诊断要能指出来。
+-- | `+` 的两种写法：升序计数器由有界计数器判据处理，这里只用于失败诊断定位。
 export isAddOpName : String -> Bool
 isAddOpName op = op == "+" || op == "Base.Class.Num.add" || op == "Base.Class.Num.+"
 
@@ -1525,7 +1525,7 @@ relText m =
   else if m == relEqual then
     "unchanged"
   else if m == relAscending then
-    "increases instead of decreasing (ascending counters are not supported)"
+    "increases instead of decreasing (bounded ascending counter needs a strict upper-bound guard and an unchanged bound)"
   else
     "no size relation"
 

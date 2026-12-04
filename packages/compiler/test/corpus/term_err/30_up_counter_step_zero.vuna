@@ -1,0 +1,6 @@
+-- 负例：步长是零，counter 不前进，测度 `界 - counter` 不下降。
+up : Int -> Int -> Int
+up i n = if i >= n then 0 else up (i + 0) n
+
+main : Int
+main = 0
