@@ -1,8 +1,9 @@
 -- 范围信息（`Native.Range`）的单测。
 --
--- 锁四件事：饱和算术在 `Int` 边界上不回绕；区间传播（加减乘 / 常量除法 / 掩码 /
+-- 锁五件事：饱和算术在 `Int` 边界上不回绕；区间传播（加减乘 / 常量除法 / 掩码 /
 -- Nat 夹取）是上近似；分支守卫推导出的 then/else 区间（含常量在左的翻转与求交为空）；
--- `overflowFree` 在「恰好等于 minInt」这类边界上偏保守。
+-- Nat case 的 0 / 后继事实与 `let` 传播只认同一个 binder；`overflowFree` 在
+-- 「恰好等于 minInt」这类边界上偏保守。
 module Typed.Range where
 
 import Base
@@ -17,6 +18,12 @@ import Test.Kit
 
 xBinder : IrBinder
 xBinder = mkIrBinderTyped 10 "x" IrTyInt
+
+yBinder : IrBinder
+yBinder = mkIrBinderTyped 11 "y" IrTyInt
+
+zBinder : IrBinder
+zBinder = mkIrBinderTyped 12 "z" IrTyInt
 
 -- | 变量 x 的区间（无事实 = 全域；给定时是 env 里的那一条）。
 varX : Ir
@@ -33,7 +40,7 @@ problems : List String
 problems =
   concatMap
     (\s => if s == "" then [] else [s])
-    (append edgeProblems (append overflowProblems (append rangeProblems factProblems)))
+    (append edgeProblems (append overflowProblems (append rangeProblems (append factProblems natProblems))))
 
 -- ---------------------------------------------------------------
 -- 饱和算术
@@ -146,3 +153,34 @@ factCheck label got want =
 
 emptyCheck : String -> List (Int, Int, Int) -> String
 emptyCheck label got = if length got == 0 then "" else label ++ ": unexpected fact"
+
+-- ---------------------------------------------------------------
+-- Nat case / let 的事实
+-- ---------------------------------------------------------------
+natProblems : List String
+natProblems =
+  [
+    factCheck "nat zero" (factsNatZero [] varX) (0, 0),
+    factCheck "nat zero keeps env" (factsNatZero [(10, 0, 10)] varX) (0, 0),
+    factCheck "nat zero through cast" (factsNatZero [] (IrCast Nothing Nothing varX)) (0, 0),
+    emptyCheck "nat zero empty intersection" (factsNatZero [(10, 5, 10)] varX),
+    emptyCheck "nat zero non-var" (factsNatZero [] (IrRtApp (RtC RtNatToInt) [varX])),
+    factCheck "nat succ" (factsNatSucc [] varX) (1, nativeMaxInt),
+    factCheck "nat succ narrows env" (factsNatSucc [(10, 0, 10)] varX) (1, 10),
+    emptyCheck "nat succ empty intersection" (factsNatSucc [(10, 0, 0)] varX),
+    emptyCheck "nat succ non-var" (factsNatSucc [] (IrRtApp (RtC RtNatToInt) [varX])),
+    factCheck "let literal" (factsLet [] [yBinder] (IrInt 7)) (7, 7),
+    factCheck "let inherits env" (factsLet [(10, 2, 8)] [yBinder] varX) (2, 8),
+    factCheck
+      "let keeps one runtime binder in telescope"
+      (factsLet [] [mkIrBinderErased, yBinder] (IrInt 7))
+      (7, 7),
+    rangeCheck
+      "let fact feeds body"
+      (rangeOf (factsLet [] [yBinder] (IrInt 9)) (IrVar yBinder))
+      (9, 9),
+    emptyCheck "let unknown scrut" (factsLet [] [yBinder] varX),
+    emptyCheck "let unknown env" (factsLet [(10, nativeMinInt, nativeMaxInt)] [yBinder] varX),
+    emptyCheck "let multi binder" (factsLet [] [yBinder, zBinder] (IrInt 7)),
+    emptyCheck "let erased binder" (factsLet [] [mkIrBinderErased] (IrInt 7))
+  ]

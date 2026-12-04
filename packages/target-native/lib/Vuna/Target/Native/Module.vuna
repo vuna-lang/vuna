@@ -1945,6 +1945,18 @@ withElse : FGen -> FGen -> Ir -> FGen
 withElse stAfter outer c =
   { stAfter | fgRanges = append (factsElse outer.fgRanges c) outer.fgRanges }
 
+-- | Nat case 的 0 分支：scrutinee 恰为 0。
+withNatZero : FGen -> Ir -> FGen
+withNatZero st scrut = { st | fgRanges = append (factsNatZero st.fgRanges scrut) st.fgRanges }
+
+-- | Nat case 的后继分支：scrutinee 非零。
+withNatSucc : FGen -> Ir -> FGen
+withNatSucc st scrut = { st | fgRanges = append (factsNatSucc st.fgRanges scrut) st.fgRanges }
+
+-- | `let x = e in body`：绑定 telescope 只有一个运行时 binder 时，`x` 继承 `e` 的区间。
+withLetFacts : FGen -> List IrBinder -> Ir -> FGen
+withLetFacts st bs scrut = { st | fgRanges = append (factsLet st.fgRanges bs scrut) st.fgRanges }
+
 -- | 二元算子的求值：两个操作数按各自的口径求值，指令拼在一起。
 genScalarBinInto : Int -> Bool -> Bool -> FGen -> List Reg -> Ir -> Ir -> (Reg -> Reg -> (Reg, List Instr)) -> Maybe (Reg, List Instr, List Reg)
 genScalarBinInto bud wrapA wrapB st pool a b mk =
@@ -2454,14 +2466,26 @@ genExprAt fuel st isTail ir =
                 rbs = runtimeBinders bs
                 st1 = secondOf p
               in case rbs of
-                [] => nbind (genExprAt (fuel - 1) st1 isTail body) (\q => NOk (append (firstOf p) (firstOf q), secondOf q))
+                [] =>
+                  nbind (genExprAt (fuel - 1) st1 isTail body) (
+                      \q =>
+                        let
+                          outSt = { (secondOf q) | fgRanges = st.fgRanges }
+                        in NOk (append (firstOf p) (firstOf q), outSt)
+                    )
                 [b] =>
                   let
                     slotP = freshSlot st1
                     slot = firstOf slotP
                     st2 = secondOf slotP
                     st3 = rememberCallee b scrut st2
-                  in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (binderCls st1 (Just (valueCls st1 scrut)) b) st3) isTail body) (\q => NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), restoreBinderScope (secondOf q) st1.fgSlots))
+                    st4 = withLetFacts (pushBinderCls b slot (binderCls st1 (Just (valueCls st1 scrut)) b) st3) bs scrut
+                  in nbind (genExprAt (fuel - 1) st4 isTail body) (
+                      \q =>
+                        let
+                          outSt = { (secondOf q) | fgRanges = st.fgRanges }
+                        in NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), restoreBinderScope outSt st1.fgSlots)
+                    )
                 _ => unsupported "native target: let with more than one runtime binder is not supported yet"
           )
       IrIf c t e =>
@@ -3446,18 +3470,18 @@ genNatCase fuel st isTail scrut zero succ catch =
     internal "native codegen fuel exhausted"
   else
     case natScrutSlot st scrut of
-      Just slotSc => genNatCaseAt (fuel - 1) st isTail [] slotSc (natPredSlot st scrut) zero succ catch
+      Just slotSc => genNatCaseAt (fuel - 1) st isTail [] slotSc (natPredSlot st scrut) scrut zero succ catch
       Nothing =>
         nbind (genExpr (fuel - 1) st scrut) (
             \p =>
               let
                 slotP = freshSlotCls NClsScalar (secondOf p)
                 slotSc = firstOf slotP
-              in genNatCaseAt (fuel - 1) (secondOf slotP) isTail (append (firstOf p) (storeSlot slotSc)) slotSc Nothing zero succ catch
+              in genNatCaseAt (fuel - 1) (secondOf slotP) isTail (append (firstOf p) (storeSlot slotSc)) slotSc Nothing scrut zero succ catch
           )
 
-genNatCaseAt : Int -> FGen -> Bool -> List Instr -> Int -> Maybe Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> NRes (List Instr, FGen)
-genNatCaseAt fuel st isTail pre slotSc reuseSucc zero succ catch =
+genNatCaseAt : Int -> FGen -> Bool -> List Instr -> Int -> Maybe Int -> Ir -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> NRes (List Instr, FGen)
+genNatCaseAt fuel st isTail pre slotSc reuseSucc scrut zero succ catch =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -3484,18 +3508,23 @@ genNatCaseAt fuel st isTail pre slotSc reuseSucc zero succ catch =
         case succ of
           Just _ => "pred"
           Nothing => "sc"
+      zeroSt = withNatZero st2 scrut
+      succSt = withNatSucc st2 scrut
     in if not (hasNatBranch zero catch) then
       internal "Nat case has no zero/catch branch"
     else if not (hasNatBranch succ catch) then
       internal "Nat case has no succ/catch branch"
     else
-      nbind (genNatArm (fuel - 1) st2 isTail zeroAlt zeroMode slotSc Nothing) (
+      nbind (genNatArm (fuel - 1) zeroSt isTail zeroAlt zeroMode slotSc Nothing) (
           \z =>
-            nbind (genNatArm (fuel - 1) (secondOf z) isTail succAlt succMode slotSc reuseSucc) (
+            let
+              succBase = { (secondOf z) | fgRanges = succSt.fgRanges }
+            in nbind (genNatArm (fuel - 1) succBase isTail succAlt succMode slotSc reuseSucc) (
                 \s =>
                   let
                     body = append pre (append [ICmp (OpMem Rbp (nativeSlotOff slotSc)) (OpImm 0), IJcc "je" lz] (append (firstOf s) (append [IJmp lend, ILabel lz] (append (firstOf z) [ILabel lend]))))
-                  in NOk (body, secondOf s)
+                    outSt = { (secondOf s) | fgRanges = st.fgRanges }
+                  in NOk (body, outSt)
               )
         )
 
