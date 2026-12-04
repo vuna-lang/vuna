@@ -4,9 +4,11 @@
 -- backend / area）、分片、并行（LPT + 每桶环境）、报告与退出码都在这里，包内测试与
 -- family / steps 走同一条路径。
 --
--- 两处适配由调用方注入（都是纯闭包，Driver 不依赖编译器）：
---   * `driverPrepare`：在桶的 `Env` 下把 case 物化成可执行体（包内测试用恒等）；
+-- 一处适配由调用方注入（纯闭包，Driver 不依赖编译器）：
 --   * `driverCost`：LPT 权重（耗时表 / discovery 的默认权重）。
+--
+-- case 的 body 在发现时已经可执行；桶相关环境由 body 自己从 `Test.Env` 读取，
+-- Driver 不再做第二遍物化。
 module Test.Driver where
 
 import Base.Data.Bool
@@ -76,14 +78,12 @@ export record Driver where
   driverOpts : DriverOpts
   -- | 来源（按加入顺序）。
   driverSources : List Source
-  -- | 桶启动前用该桶的 `Env` 物化可执行 case（缺省恒等）。
-  driverPrepare : Env -> Case -> Case
   -- | LPT 权重（缺省 1）。
   driverCost : Case -> Int
 
 -- | 空驱动器。
 export emptyDriver : Driver
-emptyDriver = Driver defaultDriverOpts [] (\_, c => c) (\_ => 0)
+emptyDriver = Driver defaultDriverOpts [] (\_ => 0)
 
 -- | 加入一个来源。
 export addSource : Source -> Driver -> Driver
@@ -92,10 +92,6 @@ addSource s d = { d | driverSources = append d.driverSources [s] }
 -- | 换选项。
 export withOpts : DriverOpts -> Driver -> Driver
 withOpts o d = { d | driverOpts = o }
-
--- | 接到「按桶物化」的适配（family / steps）。
-export withPrepare : (Env -> Case -> Case) -> Driver -> Driver
-withPrepare f d = { d | driverPrepare = f }
 
 -- | 接到 LPT 权重的适配。
 export withCost : (Case -> Int) -> Driver -> Driver
@@ -165,19 +161,11 @@ jobValueOf j = j.jobValue
 
 -- | 顺序执行（宿主解释器由调用方提供）。
 export runWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Driver -> Eff r (List CaseResult)
-runWith host env d =
-  let
-    prepared = prepareProject env d (selectedOf d)
-  in runProjectWith host d.driverOpts.driverEngine env prepared
+runWith host env d = runProjectWith host d.driverOpts.driverEngine env (selectedOf d)
 
 -- | 标准效果行的执行：`optsJobs > 1` 时按 LPT 并行（每桶独立 `Env`）。
 export runIO : Env -> Driver -> Eff [] (List CaseResult)
-runIO env d =
-  runProjectParIO d.driverOpts.driverEngine (costOfCase d) d.driverPrepare env (selectedOf d)
-
--- | 内部：把项目里的 case 换成本次运行的物化版本。
-prepareProject : Env -> Driver -> Project -> Project
-prepareProject env d p = { p | projectCases = map (d.driverPrepare env) p.projectCases }
+runIO env d = runProjectParIO d.driverOpts.driverEngine (costOfCase d) env (selectedOf d)
 
 -- | 内部：LPT 权重：实测耗时表优先，否则用 case 自带的 `metaCostHint`（再回落 1）。
 costOfCase : Driver -> Case -> Int
