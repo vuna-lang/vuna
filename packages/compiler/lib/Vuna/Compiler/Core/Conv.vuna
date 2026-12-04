@@ -621,12 +621,16 @@ mismatchAt depth a b =
 -- `force` 里既有的 `applySpine` 就能用；quote/conv/codegen 都不需要认识新形态。
 --
 -- 元变量创建深度随 `Sols` 携带（`solsDepth`），作用域在求解点就地检查；不再事后扫解表。
--- 元变量创建深度；未登记时退回当前深度（只可能出现在没有求解路径的 zonk 上下文）。
-metaCreatedDepth : Sols -> Int -> Int -> Int
-metaCreatedDepth sols depth m =
+-- 每个 `TMeta` 都由 `Elab.Types.newMeta` 连同创建深度登记；求解点查不到就是有构造路径
+-- 绕过了登记。此时不能拿当前深度顶替——那会静默放宽或收紧作用域判据——直接报内部
+-- 不变量错误。
+metaCreatedDepth : Int -> Sols -> Int -> Check Int
+metaCreatedDepth m sols depth =
   case solsDepthAt m sols of
-    Just d => d
-    Nothing => depth
+    Just d => OkC d
+    Nothing =>
+      icInternal
+        ("conv: meta ?" ++ strFromInt m ++ " has no registered creation depth (solve at depth " ++ strFromInt depth ++ ")")
 
 -- 项在「创建深度 created、quote 深度 depth、已进入 extra 个内部 binder」下是否只引用
 -- 本地 binder / 创建深度之前的自由变量 / pattern spine 里的变量。
@@ -815,15 +819,17 @@ solveMetaEmpty sols depth m rhs = solveMetaEmptyStore sols depth m rhs
 
 solveMetaEmptyStore : Sols -> Int -> Int -> Value -> Check Sols
 solveMetaEmptyStore sols depth m rhs =
-  let
-    created = metaCreatedDepth sols depth m
-    t = quote depth rhs
-  in if hasMeta m 0 t then
-    tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m)
-  else if termScopedTo created depth 0 [] t then
-    OkC (solsCons m rhs sols)
-  else
-    tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
+  case metaCreatedDepth m sols depth of
+    ErrC e => ErrC e
+    OkC created =>
+      let
+        t = quote depth rhs
+      in if hasMeta m 0 t then
+        tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m)
+      else if termScopedTo created depth 0 [] t then
+        OkC (solsCons m rhs sols)
+      else
+        tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
 
 -- 非空 spine：Miller pattern 才求解，其它形状明确拒绝。
 -- 非 pattern 形状的兜底：「头一致」提取，仅用于 spine 不是 Miller
@@ -885,12 +891,14 @@ solveMetaPattern fuel defs sols depth m sp rhs =
     case patternSpineOf sp of
       Nothing => solveMetaHoLegacyFuel (fuel - 1) defs sols depth m sp rhs
       Just pats =>
-        let
-          created = metaCreatedDepth sols depth m
-          t = quote depth rhs
-          n = length pats
-          levels = spineLevels pats
-        in if hasMeta m 0 t then tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m) else if termScopedTo created depth 0 pats t then OkC (solsCons m (patternSolution pats created depth (absPatternBody n created depth 0 levels t)) sols) else tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
+        case metaCreatedDepth m sols depth of
+          ErrC e => ErrC e
+          OkC created =>
+            let
+              t = quote depth rhs
+              n = length pats
+              levels = spineLevels pats
+            in if hasMeta m 0 t then tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m) else if termScopedTo created depth 0 pats t then OkC (solsCons m (patternSolution pats created depth (absPatternBody n created depth 0 levels t)) sols) else tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
 
 solveMetaFuel : Int -> HashMap String Term -> Sols -> Int -> Int -> List Value -> Value -> Check Sols
 solveMetaFuel fuel defs sols depth m sp rhs =

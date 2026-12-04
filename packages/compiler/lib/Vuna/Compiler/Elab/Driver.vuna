@@ -1617,7 +1617,8 @@ ecOfProgram prog =
     ec3 = addClassesEc ec2 (dtProgClasses prog)
     ec4 = ecPutCtorTbl ec3 (ctorTblOfDatas (dtProgDatas prog))
     ec5 = ecPutSols ec4 (dtProgSols prog)
-    ec6 = ecPutNext ec5 prog.dtProgNext
+    ec5a = ecPutDepths ec5 (dtProgDepths prog)
+    ec6 = ecPutNext ec5a prog.dtProgNext
     ec7 = ecPutGlobalsTbl ec6 (globalsTableOf (dtProgGlobals prog))
   in (ec7, dtProgGlobals prog)
 
