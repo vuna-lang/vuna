@@ -632,18 +632,29 @@ steps 里，用于「摘要路径 vs 全量路径逐字节一致」的对拍。
 **进程内没有 `timeout(1)`**：`elab_perf` 一族（15s 回归守卫）改用挂钟自测
 （`effTimeUs`），超 `caseTimeout` 即失败。
 
-**进程绑定岛**：`cli:` 覆盖 check / compile / build / pack / fmt / lint / doc / search
-（Console 与退出码都捕获，`--json` / SARIF 文档形状也在里面）。`map` / `api` / `goal` /
-`errors` 是 `vuna-dev` 维护命令，需要时走 `run: "$VUNA_DEV" ...`。steps 里仍 spawn 子进程的
-只限于**构造上不可进程内**的场景——PTY / stdio
-（`repl` / `lsp`）、执行产物（`build.sh` / `prog` / `vuna run` / `vuna test`）、另一个二进制
-（`seed` / 插件）、多进程 store 互斥（`fetch` / `add` / `pin` / `store` / `clean`）、
-`VUNA_LOG` 调试流与对象库字节布局。这些逐个登记在 `test/suite/process-bound.txt`（
-`文件<TAB>子命令<TAB>原因[<TAB>进程绑定组]`），由 `checks/lib/steps-inproc.sh` 校验：
-`packages/*/test/steps` 里出现未登记的文件名就失败；**进程绑定组**数超过
-`checks/data/steps-inproc.max` 也失败（ratchet 只降）。第 4 列按**能力**归组
-（`native` / `wasm-runtime` / `repl` / `lsp` / `pkg-manager` / `net` / `runner` /
-`store-cache`），同一能力的多个步骤文件共用组名：只增加调度粒度、不扩大 process-bound 面。
+**进程绑定岛**：`cli:` 覆盖 check / compile / build / pack / fmt / lint / doc / search，
+以及 `map` / `api` / `goal` / `errors list|explain`（与 `vuna-dev` 共用 `Vuna.Inspect.*`）；
+Console 输出、退出码与 `--json` / SARIF 文档形状都在进程内捕获。steps 里仍 spawn `$VUNA`
+的只限于**构造上不可进程内**的场景，按能力分为：
+
+| 类别 | 为什么必须子进程 | 例子 |
+| --- | --- | --- |
+| PTY / stdio 会话 | REPL 与 LSP 的输入输出是终端或帧协议，不是一次性 argv/stdout | `repl` / `lsp` 组 |
+| 产物执行 | 断言对象是编译出来的程序（`build.sh`、`prog`、`vuna run` / `vuna test`） | `105*`、`33_package_split`、`48_run_cmd`、`67_term_size_cap` |
+| 另一个二进制 | `seed`、后端插件、`vuna-dev` 专用子命令（`ir dump` / `macro` / `errors gen`）、真实 socket 对端 | `103_ir_lowering`、`14b_binary_fingerprint`、`55_net` |
+| 多进程 store / 包管理 | `fetch` / `add` / `pin` / `store` / `clean` 的互斥、锁与权限语义只存在于跨进程 | `59_clean`、`68_pkg_fetch`、`77_store_concurrent` |
+| 调试流与 store 字节布局 | `VUNA_LOG` 走宿主 fd（`cli:` 只捕获 Console）；对象库 framing / 身份断言要读真实字节 | `44a` / `44b` / `44f` / `44q`、`52_cache_framing`、`119_pkg_state` |
+| workspace 成员 argv 透传 | 文本格式的 workspace check 由编译器再 spawn 自身把 `--release` 等旗标传给成员；进程内 runner 自 spawn 的会是 test 二进制 | `63_debug_release` |
+| runner 进程语义 | 断言对象是子进程的退出码、超时、信号与并发调度，进程内没有第二个进程可观察 | `47*`、`68_step_timeout_kill`、`121_sigint_exits` |
+| TTY / 格式或路径敏感渲染 | 列宽、颜色、tty 探测、cwd 相对路径拼写与 shell 管道的精确计数依赖真实 CLI 环境 | `14_cli`、`17_diagnostics`、`118_lint_exclude` |
+
+判据以 `test/suite/process-bound.txt` 为唯一真源（`文件<TAB>子命令<TAB>原因[<TAB>进程绑定组]`），
+不要另建手写清单做第二处门禁。`checks/lib/steps-inproc.sh` 校验：出现 `$VUNA` 的 steps 未登记即失败、
+登记文件已不再 spawn 即失败、**组数**超过 `checks/data/steps-inproc.max` 即失败（ratchet 只降）。
+第 4 列按**能力**归组（`native` / `wasm-runtime` / `repl` / `lsp` / `pkg-manager` / `net` /
+`runner` / `store-cache`），同一能力的多个步骤文件共用组名：只增加调度粒度、不扩大
+process-bound 面。能进程内断状态的就迁：删登记行并按组下调上限（`44i_visibility`、
+`67_pkg_deps`、`116_lint_fixity_scope` 已迁入 `cli:`）。
 
 **诊断面与全量一致**：增量会话（`dtCheckSourceIncremental`）汇总 loader + `dtProgWarnings`；
 无 `module` 头的入口语义文件由 `dtCheckEntrySourceIncremental` 在尾部补上
@@ -884,9 +895,9 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 check / compile / build / pack / fmt / lint / doc / map / api / goal / search / errors 时用
 `cli:`（进程内；`map` / `api` / `goal` / `errors` 与 `vuna-dev` 共用 `Vuna.Inspect.*` 实现），需要真实 shell / 管道 / 重定向 / 产物执行时才用 `run:`；断言用 `exit:` /
 `out-*` / `file-*`。相似夹具用 `for-each:`，互不依赖的命令用 `parallel:`，重复构建用
-`build-group:` / `use-build:`。只有 PTY / stdio / 产物执行 / 另一个二进制 / `VUNA_LOG`
-调试流等构造上不可进程内的场景才保留 `run: "$VUNA"`；这些必须在
-`test/suite/process-bound.txt` 登记。
+`build-group:` / `use-build:`。只有 PTY / stdio / 产物执行 / 另一个二进制 / 多进程 store /
+`VUNA_LOG` 调试流 / workspace 成员 argv 透传 / TTY 敏感渲染等构造上不可进程内的场景才保留
+`run: "$VUNA"`；这些必须在 `test/suite/process-bound.txt` 登记。
 
 **编译器 API → typed 迁移**
 
