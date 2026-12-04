@@ -105,6 +105,7 @@ contextKey ctx = join "|" (contextDir ctx :: map rootDir (contextRoots ctx))
 export contextIsTest : PackageContext -> Bool
 contextIsTest ctx = hasTestRoot (contextDir ctx) (contextRoots ctx)
 
+-- | 模块根里是否含 `<pkg>/test`（`contextIsTest` 的递归实现）。
 hasTestRoot : String -> List Root -> Bool
 hasTestRoot _ [] = False
 hasTestRoot dir (r :: rest) = rootDir r == "${dir}/test" || hasTestRoot dir rest
