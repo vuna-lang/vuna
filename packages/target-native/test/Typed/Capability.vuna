@@ -5,24 +5,19 @@
 -- 完整 `pack --target native` 下这两类入口行更早被 `Ir.Validate.validateTarget` 拒绝
 -- （契约里 `@vuna@host@readLine` / `@vuna@host@tryNet*` 不支持 native），所以本用例直接
 -- 构造带行标签的 `IrEntry` 调用插件侧入口，覆盖行级后备路径。
+module Typed.Capability where
+
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 import Vuna.Ir.Model
 import Vuna.Target.Native.Plugin
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native capability warnings drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseFailures "capability" problems
 
 problems : List String
 problems =

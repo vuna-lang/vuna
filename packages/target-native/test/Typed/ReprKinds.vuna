@@ -2,25 +2,19 @@
 --
 -- 锁住三件事：运行时类型 → kind 的映射（含去装箱族与 Float 的堆指针口径）、
 -- 运行时符号的结果 kind、以及一次最小 IR 遍历的 binder / 值计数。
+module Typed.ReprKinds where
+
 import Base
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Target.Native.Repr
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native repr kinds drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseFailures "repr-kinds" problems
 
 problems : List String
 problems =
