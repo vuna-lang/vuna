@@ -142,6 +142,17 @@ seed 之后才能写这个 section。
 
 示例见 `packages/compiler/test/Typed/{Elab,Check,Compile}.vuna`。
 
+### unit 构建缓存（`--cache-dir`）
+
+`test/*.vuna` 的效果入口（`main : Eff r a`）第一次运行会走 DT 精化 → codegen →
+`build.sh` 链接；成功后把二进制放到 `<cache-dir>/unit/<owner>/<key>/bin/vuna-test`。
+key 由入口源码、入口**传递 import 闭包**的 `cmKey`、测试上下文、本包与依赖包的 manifest
+内容、编译器身份与 `ffi/*.c` 摘要组成：依赖实现变化换 key，改一个无关测试文件不会让整包失效。后续 run 命中
+key 时直接执行缓存二进制，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
+默认缓存根与 suite 相同：`<项目根>/.local/test-cache`；`--cache-dir DIR` 可覆盖（相对路径按
+项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/unit` 即可回收。纯值入口
+（`main : String/Int/Bool`）仍只求值、不产码，不走这个缓存；typed wrapper 目前仍每次生成并编译。
+
 ### 属性测试（`Test.Property`）
 
 `packages/test/lib/Test/Property.vuna` 提供确定性生成器与收缩器：
@@ -426,7 +437,7 @@ end:
   `run:` 步的退出码/超时失败额外附**该步命令**与**捕获输出尾部**（脚本自己打印的
   `FAIL: ...` 就在里面），否则只能看到 `exit: exit 1`。
 - 本地结果判定：没有。每次 suite 都真正执行 golden / error / steps，结果不落对象库，
-  也没有 `(cached)` 行；`--cache-dir` 只决定构建桶与测试对象库的位置。
+  也没有 `(cached)` 行；`--cache-dir` 决定构建桶、测试对象库与 unit 二进制构建缓存的位置。
 
 ### 共享对象库（`VUNA_PKG_STATE`）
 
@@ -504,7 +515,7 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
   `*.diagcodes`；缺口与不可达审计在 `checks/data/diag-coverage-allow.txt`，覆盖数不低于
   `checks/data/diag-coverage.min`）；`checks/lib/diag-style.sh` 查消息列文案规范（句号/大小写/空白/占位符，例外在 `checks/data/diag-style-allow.txt`）；LSP quick fix 集成在 `corpus/lsp/quickfix.sh`。
 - `--watch`：首次跑完后每 500ms 比较 suite/corpus/工具链源码 mtime，变化即重跑。
-- `--cache-dir DIR`：覆盖 `.local/test-cache`（构建桶 / last-failed）。
+- `--cache-dir DIR`：覆盖 `.local/test-cache`（构建桶 / last-failed / unit 二进制缓存）。
 - `--strict-skips`：任何 `skip` 计为失败（`--fail-fast` 跳过与 `# requires:` / `# requires-env:`
   缺失都算；CI 使用）。
 - `--audit`：扫描 suite 的 test 根下 `corpus/`（当前 `packages/*/test/corpus`）的 `.vuna`，未被 family case 或 steps 文件文本引用的夹具列出
@@ -622,16 +633,18 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 实测（本机 12 核、每次 run 新建 `--cache-dir`）：`packages/base` fast 44 case 从
 `--jobs 1` 30s 降到 `--jobs 4` 9s，44 个 case 的 id/status/checks 一致；4 个桶共用
 同一个顶层构建目录（不再出现 `w0..w3` 四份 base 产物）。
-`--cache-dir` 只放构建桶与测试临时根（对象库另在 `VUNA_PKG_STATE`，
-[test-architecture.md](test-architecture.md)）。
+`--cache-dir` 放构建桶、unit 二进制缓存与测试临时根（对象库另在 `VUNA_PKG_STATE`，
+见 [test-architecture.md](test-architecture.md) 与本文「unit 构建缓存」）。
 ### 包内测试（`packages/<pkg>/test/`）
 
 `vuna test <包目录>` 逐个跑 `test/*.vuna`（只认顶层，不递归），每个文件的 `main` 决定是否通过。
 同一个 `test/` 目录还放该包的夹具（`corpus/` / `steps/`）；family 配置在包 `vuna.toml` 的
 `[test.family.*]`；
-两者互不干扰。每个文件的**入口检查**只精化一次：`dtEvalTestEntry` 用依赖包与干净同包
-模块的接口摘要装配，同时给出 `main` 类别和纯值（没有依赖摘要时回退整包装配）；效果测试
-随后复用同一次闭包扫描的输入生成产物（codegen 仍需要自己的那次精化）。
+两者互不干扰。**未命中构建缓存**时，每个文件的入口检查只精化一次：`dtEvalTestEntry` 用依赖包与
+干净同包模块的接口摘要装配，同时给出 `main` 类别和纯值（没有依赖摘要时回退整包装配）；
+效果测试随后复用同一次闭包扫描的输入生成产物（codegen 仍需要自己的那次精化）。命中
+`<cache-dir>/unit/...` 的效果入口直接执行缓存二进制，不再精化 / 产码（见上文
+「unit 构建缓存」）。
 
 | `main` 形态 | 执行路径 | 通过条件 |
 | --- | --- | --- |
