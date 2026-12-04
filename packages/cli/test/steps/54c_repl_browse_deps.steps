@@ -1,0 +1,4 @@
+# tier: tools
+# 54c) REPL `:browse` 覆盖 `[dependencies]` 闭包（外部模块正例 / 不存在负例）。
+run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/repl-browse-deps/check.sh "$VUNA"
+exit: 0

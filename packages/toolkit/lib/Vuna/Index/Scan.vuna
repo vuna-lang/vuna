@@ -75,36 +75,81 @@ dirExists path =
     exists <- fsFileExists path
     if exists then fsIsDirectory path else pure False
 
--- | 内部：包的索引范围——`<pkg>/lib` 与 `<pkg>/app` 下的模块源码。
+-- | 内部：一个待索引的包——包对象、目录、包名，以及是否连同 `app/` 一起扫描。
+--
+-- 依赖包只暴露 `lib/`（跨包可见面）；`app/` 是本包入口，依赖方的模块根里没有它，
+-- 扫进来只会把不可 import 的模块列进 `:browse`，还会触发不需要的 `[app-dependencies]`
+-- 加载。
+record IndexPackage where
+  indexPackagePkg : Package
+  indexPackageDir : String
+  indexPackageName : String
+  indexPackageScanApp : Bool
+
+-- | 内部：包的索引范围——`<pkg>/lib`，`indexPackageScanApp` 为真时再加 `<pkg>/app`。
 --
 -- 刻意不扫 `test/` 与 `examples/`：夹具含故意不合法的语法，不是模块源码。
-packageSources : Member nFs FsOp r => String -> Eff r (List String)
-packageSources dir =
+packageSources : Member nFs FsOp r => IndexPackage -> Eff r (List String)
+packageSources pkg =
   do
-    hasLib <- dirExists "${dir}/lib"
-    libFiles <- if hasLib then collectVuna "${dir}/lib" else pure []
-    hasApp <- dirExists "${dir}/app"
-    appFiles <- if hasApp then collectVuna "${dir}/app" else pure []
+    hasLib <- dirExists "${pkg.indexPackageDir}/lib"
+    libFiles <- if hasLib then collectVuna "${pkg.indexPackageDir}/lib" else pure []
+    hasApp <- if pkg.indexPackageScanApp then dirExists "${pkg.indexPackageDir}/app" else pure False
+    appFiles <- if hasApp then collectVuna "${pkg.indexPackageDir}/app" else pure []
     pure (append libFiles appFiles)
 
--- | 内部：仓库 → 待扫描的 `(目录, 包名)` 列表。
+-- | 内部：包列表按规范化目录去重（保留首个），同时返回已见目录集合。
+dedupePackages : List String -> List Package -> (List String, List Package)
+dedupePackages seen [] = (seen, [])
+dedupePackages seen (pkg :: rest) =
+  let
+    dir = normalizePath (packageDir pkg)
+  in if memName dir seen then
+    dedupePackages seen rest
+  else
+    case dedupePackages (dir :: seen) rest of
+      (seen1, tail) => (seen1, pkg :: tail)
+
+-- | 内部：DFS 展开 `[dependencies]` 闭包（后序：依赖在前），按规范化目录去重。
 --
--- 有 manifest 时取 workspace 的包；找不到 manifest 或不是 workspace 时，把找到的 manifest
--- 目录（没有 manifest 时用入参 `repo`）当作匿名包（包名为空串）。
-packageDirs : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (List (String, String))
+-- `Package` 的依赖已由 `loadPackage` / `loadWorkspace` 递归加载并物化校验（store 依赖
+-- 在 `.vuna/packages/pkgs/<digest>`）；这里只收集目录，不再读盘。`seen` 含调用方自己的
+-- 包目录，所以 workspace 成员不会被重复当成依赖扫第二遍。
+collectPackageDependencies : List String -> List Package -> (List String, List Package)
+collectPackageDependencies seen [] = (seen, [])
+collectPackageDependencies seen (pkg :: rest) =
+  let
+    dir = normalizePath (packageDir pkg)
+  in if memName dir seen then
+    collectPackageDependencies seen rest
+  else
+    case collectPackageDependencies (dir :: seen) (packageDependencies pkg) of
+      (seen1, deps) =>
+        case collectPackageDependencies seen1 rest of
+          (seen2, siblings) => (seen2, append deps (pkg :: siblings))
+
+-- | 内部：仓库 → 待扫描的包列表（workspace 包 + 依赖闭包，目录去重）。
+--
+-- 找不到 manifest 或 workspace 解析失败都返回错误：依赖未物化（`vuna deps fetch` 前）
+-- 不能退化成「只扫 workspace」，否则外部模块会假报 `no such module`。
+packageDirs : Member nFs FsOp r, Member nEnv EnvOp r => String -> Eff r (Check (List IndexPackage))
 packageDirs repo =
   do
     found <- findManifestDir repo
     case found of
-      ErrC _e => pure [(repo, "")]
+      ErrC e => pure (ErrC e)
       OkC dir =>
         do
           pkgsR <- workspacePackages dir
-          pure (
-              case pkgsR of
-                ErrC _e => [(dir, "")]
-                OkC pkgs => map (\p => (packageDir p, packageName p)) pkgs
-            )
+          case pkgsR of
+            ErrC e => pure (ErrC e)
+            OkC pkgs =>
+              let
+                (workspaceDirs, workspaceList) = dedupePackages [] pkgs
+                (_seen, extra) = collectPackageDependencies workspaceDirs (concatMap packageDependencies workspaceList)
+                workspacePkgs = map (\p => IndexPackage p (normalizePath (packageDir p)) (packageName p) True) workspaceList
+                depPkgs = map (\p => IndexPackage p (normalizePath (packageDir p)) (packageName p) False) extra
+              in pure (OkC (append workspacePkgs depPkgs))
 
 -- ---------------------------------------------------------------
 -- 符号抽取（doc 来自 DocTable，普通注释不进 `symDoc`）
@@ -565,27 +610,42 @@ indexContextWeight : Int
 indexContextWeight = 200000
 
 -- | 内部：仓库 → 待索引的单元（跳过没有源文件的包）；单元顺序保持包顺序 + 文件顺序。
-resolveIndexUnits : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (List IndexUnit)
+resolveIndexUnits : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Check (List IndexUnit))
 resolveIndexUnits repo =
   do
-    dirs <- packageDirs repo
-    resolveIndexUnitsGo 0 dirs []
+    dirsR <- packageDirs repo
+    case dirsR of
+      ErrC e => pure (ErrC e)
+      OkC dirs => resolveIndexUnitsGo 0 dirs []
 
-resolveIndexUnitsGo : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> List (String, String) -> List IndexUnit -> Eff r (List IndexUnit)
-resolveIndexUnitsGo _ [] acc = pure (reverse acc)
-resolveIndexUnitsGo pkgIndex (pair :: rest) acc =
+-- | 内部：索引单元的包上下文。依赖包与含 `lib/` 的 workspace 包直接用已加载的包对象；
+-- 只有 app-only 的 workspace 包需要按文件解析 `app/` 上下文。
+--
+-- 不按依赖包的源文件路径重新解析：store 包（`.vuna/packages/pkgs/<digest>`）的 project
+-- root 要从外层项目向上找，重解析会从 store 包目录自身起步，把它自己的 store 根算错。
+indexContextFor : Member nFs FsOp r, Member nEnv EnvOp r => IndexPackage -> String -> Eff r (Check PackageContext)
+indexContextFor pkg first =
+  if pkg.indexPackageScanApp && not (startsWith "${pkg.indexPackageDir}/lib/" first) then
+    contextForFile first
+  else
+    pure (OkC (packageContext pkg.indexPackagePkg))
+
+resolveIndexUnitsGo : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> List IndexPackage -> List IndexUnit -> Eff r (Check (List IndexUnit))
+resolveIndexUnitsGo _ [] acc = pure (OkC (reverse acc))
+resolveIndexUnitsGo pkgIndex (pkg :: rest) acc =
   do
-    let
-      dir = firstOf pair
-      pkgName = secondOf pair
-    files <- packageSources dir
+    files <- packageSources pkg
     case files of
       [] => resolveIndexUnitsGo (pkgIndex + 1) rest acc
       first :: _ =>
         do
-          ctxR <- contextForFile first
-          units <- mapEff (indexUnitOf pkgIndex dir pkgName ctxR) (chunkIndexFiles indexChunkSize files 0)
-          resolveIndexUnitsGo (pkgIndex + 1) rest (append acc units)
+          ctxR <- indexContextFor pkg first
+          case ctxR of
+            ErrC e => pure (ErrC e)
+            OkC ctx =>
+              do
+                units <- mapEff (indexUnitOf pkgIndex pkg.indexPackageDir pkg.indexPackageName (OkC ctx)) (chunkIndexFiles indexChunkSize files 0)
+                resolveIndexUnitsGo (pkgIndex + 1) rest (append acc units)
 
 -- | 内部：把文件切成 `(起始下标, 块)`；`fuel` 是剩余块数上界。
 chunkIndexFiles : Int -> List String -> Int -> List (Int, List String)
@@ -739,19 +799,23 @@ mergeIndexAccsGo ((_, unitAcc) :: rest) acc =
 export buildIndex : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r (Check Index)
 buildIndex repo =
   do
-    units <- resolveIndexUnits repo
-    let bins = assignIndexBins indexMaxWorkers units
-    if length bins == 0 then
-      pure (OkC (Index [] [] []))
-    else
-      do
-        ran <- Par.parMapEff runFsResult indexBin bins
-        case joinIndexBins ran of
-          ErrC e => pure (ErrC e)
-          OkC rows =>
-            let
-              acc = mergeIndexAccs (Sort.sortBy indexRowLe rows)
-            in pure (OkC (Index (reverse acc.accModules) (dedupeSymbols (reverse acc.accSymbols)) (reverse acc.accRefs)))
+    unitsR <- resolveIndexUnits repo
+    case unitsR of
+      ErrC e => pure (ErrC e)
+      OkC units =>
+        let
+          bins = assignIndexBins indexMaxWorkers units
+        in if length bins == 0 then
+          pure (OkC (Index [] [] []))
+        else
+          do
+            ran <- Par.parMapEff runFsResult indexBin bins
+            case joinIndexBins ran of
+              ErrC e => pure (ErrC e)
+              OkC rows =>
+                let
+                  acc = mergeIndexAccs (Sort.sortBy indexRowLe rows)
+                in pure (OkC (Index (reverse acc.accModules) (dedupeSymbols (reverse acc.accSymbols)) (reverse acc.accRefs)))
 
 -- ---------------------------------------------------------------
 -- 索引构建入口
