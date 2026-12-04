@@ -48,7 +48,7 @@ vuna: runtime error: division by zero
   其它异常用 `Printexc.to_string`。
 - **第一行 `at`** 是表达式级位置：可能失败的运行时内建（除零/取模、数组 get/set/
   insert/remove、`fail`/`assert`/`todo`、`prim_marrGet/Set`）的调用点
-  由 Lowering 包成透明的 `@ir@at`，OCaml 后端渲染成 `dtp_at "<文件>:<行>:<列>" (fun () -> …)`；
+  由 Lowering 包成透明的 `@ir@at`，OCaml 后端渲染成 `try … with dt_at_reraise "<文件>:<行>:<列>"`（`try` 在无异常路径上不分配）；
   `Dt_at` 只包住这些**纯**内建，不经过效应 handler，嵌套时保留最内层位置。源码位置来自
   Core `TApp` 的 span（`spanStartLine` / `spanStartCol`）。
 - 后续 `at` 是回栈帧：`Printexc.Slot.name` → 生成代码里的 mangled 值名（如 `v_main`）→
@@ -61,7 +61,7 @@ vuna: runtime error: division by zero
 - **`#line` 注入**：每个绑定前写一行 `# <起始行> "<包相对路径>"`（定义级回退），可能失败
   的调用点再写一行表达式级 `# <行> "<包相对路径>"`；`ocamlopt -g` 的 DWARF
   `.debug_line`、`gdb`、`perf` 指向 `.vuna`。DWARF 仍是**文件 + 行**（列只在
-  `dtp_at` 载荷里）；`ocamlopt` 单元内联仍可能把帧归到调用者（gh#82）。规范见
+  `dt_at_reraise` 载荷里）；`ocamlopt` 单元内联仍可能把帧归到调用者（gh#82）。规范见
   [observability.md](observability.md) §5。
 - **非 OCaml 后端**：native / wasm 在入口剥掉 `@ir@at`（`Ir.Synthetic.stripRtLocsProgram`），
   产物与语义不变，运行期报告仍只有首行消息（没有位置）。

@@ -232,15 +232,15 @@ obsSample     : String -> Int -> (Int -> a) -> a
 - **可能失败的调用点**再发一条表达式级 `#line`：Lowering 把内建（`/`、`mod`、数组
   get/set/insert/remove、`fail`/`assert`/`todo`、`prim_marrGet/Set`）
   的应用包成透明的 `IrRtApp @ir@at [文件, 行, 列, 表达式]`，OCaml 后端渲染成
-  `(\n# <表达式行> "<包相对路径>"\n dtp_at "<路径>:<行>:<列>" (fun () -> <表达式>))`。
-  `#line` 负责 DWARF / 回栈的行，`dtp_at` 的字符串载荷负责精确行列。
+  `(\n# <表达式行> "<包相对路径>"\n try <表达式> with dt_at_exn -> dt_at_reraise "<路径>:<行>:<列>" dt_at_exn)`。
+  `#line` 负责 DWARF / 回栈的行，`dt_at_reraise` 的字符串载荷负责精确行列。
 - 路径由 `Driver.SplitGen.splitLocPath roots contextDir` 归一（与 `dt_def_locs` 位置表同一函数），
   因此产物**只含包相对路径**（O7）。整程序 dump（`noQual`、单单元）归一为恒等。
 - 效果：`ocamlopt -g` 的 `.debug_line` 指向 `.vuna`（`gdb` / `perf` 原生可用）；
-  `dt_report_exn` 先打印 `dtp_at` 的精确位置，再按回栈帧打印 `dt_def_locs` / slot 位置。
+  `dt_report_exn` 先打印 `dt_at_reraise` 的精确位置，再按回栈帧打印 `dt_def_locs` / slot 位置。
   `dt_def_locs` 位置表**保留**（无 DWARF 的裁剪产物仍需可读上报）。
 - 边界（写进 [debugging.md](debugging.md)）：`#line` 仍是「文件 + 行」粒度（列只在
-  `dtp_at` 载荷里）；只覆盖上面列出的可能失败内建，用户函数**调用点**没有标注
+  `dt_at_reraise` 载荷里）；只覆盖上面列出的可能失败内建，用户函数**调用点**没有标注
   （调用帧仍是定义级 / 调用的 slot 行）。`ocamlopt` 内联仍可能把帧归到调用者（gh#82）。
   非 OCaml 后端在入口用 `Ir.Synthetic.stripRtLocsProgram` 剥掉标注，产物与语义不变。
 - `OUTDIR/vuna-symbols.json`：由 **`vuna-dev obs symbols [--out FILE] [OUTDIR]`** 从 split 产物

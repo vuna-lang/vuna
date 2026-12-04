@@ -73,4 +73,4 @@ casesOf (Just tags) = tags
 
 -- 只够构造入口的最小共享元数据：本用例不跑 build，字段只占位。
 emptyShared : IrShared
-emptyShared = IrShared [] Nothing False False False [] [] False False
+emptyShared = IrShared [] Nothing False False False [] [] False False False

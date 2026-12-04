@@ -123,7 +123,7 @@ dumpOcaml program =
   let
     unit = program.irProgUnit
     st = mkGenStWith (\p => p) noQual program.irProgShared
-    types = irTypeDeclsText noQual unit.irUnitTyDecls
+    types = irTypeDeclsText program.irProgShared.irSharedVecFlat noQual unit.irUnitTyDecls
   in case genGroups st unit.irUnitGroups of
     ErrC e => OkC ("OCAML ERROR: " ++ diagText e)
     OkC (bodies, _) => OkC (types ++ joinWith "\n\n" bodies)

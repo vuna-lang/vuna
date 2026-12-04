@@ -32,8 +32,8 @@
 
 | 形状 | 成员 | 结构 |
 | --- | --- | --- |
-| cons 链 | `List`、`Vec` | 头 + 尾；`Vec` 把长度放进类型索引 |
-| 平坦块 | `Array`、`MutArray`、`MutVec` | 一段连续存储；`Array` 不暴露原地写 |
+| cons 链 | `List` | 头 + 尾；头插 O(1)、结构共享 |
+| 平坦块 | `Array`、`Vec`、`MutArray`、`MutVec` | 一段连续存储；`Array` 不暴露原地写；`Vec` 只把长度放进类型索引 |
 | 可增长块 | `MutDynArray` | 平坦块 + 已用长度，容量按倍数增长 |
 | 字节缓冲 | `MutBuffer` | 字节存储 + 已用长度，没有元素类型参数 |
 | 单元 | `MutRef` | 一个隐藏的 `@vuna@Cell` |
@@ -52,7 +52,7 @@
 | 惰性顺序 | `Stream` | 每次推进触发一次计算，重算不缓存 |
 | 效应顺序（一次性消费 / 可续读） | `Cursor` | 每步一次 `Eff r`；续读靠接住 `next` 返回的新游标 |
 | 下标 | `Array`、`MutArray`、`MutDynArray` | O(1) |
-| 类型安全下标 | `Vec`（`Fin n`）、`MutVec`（`Fin n`） | `Vec.get` 仍是 O(i)（cons 链）；`MutVec.get` O(1) |
+| 类型安全下标 | `Vec`（`Fin n`）、`MutVec`（`Fin n`） | 都是 O(1)；`Vec` 的表示是元素数组 |
 | FIFO | `Queue` | 摊还 O(1) |
 | 优先（min） | `PriorityQueue` | O(log n) 进出 |
 | 键 | `HashMap` / `HashSet`（无序）、`TreeMap` / `TreeSet`（有序） | 哈希 O(1) 期望；AVL O(log n) |
@@ -63,7 +63,7 @@
 | 级别 | 成员 | 越界行为 |
 | --- | --- | --- |
 | 无下标 | `List`、`Stream`、`Queue`、`PriorityQueue`、maps/sets | 不存在越界 |
-| 类型层 `Fin n` | `Vec.get`、`MutVec.get` / `set` | 编译期排除；运行时没有边界检查 |
+| 类型层 `Fin n` | `Vec.get`、`MutVec.get` / `set` | 编译期排除；`Vec.get` 直接是数组下标 |
 | 运行时界 | `Array`、`MutArray`、`MutDynArray` | 宿主 `Invalid_argument` / trap，无语言层诊断 |
 | 运行时界 + `Maybe` | `Vec.getMaybe` | 越界返回 `Nothing` |
 
@@ -75,7 +75,7 @@
 ```text
 默认 List
 ├─ 要 O(1) 随机读 / 定长同构块 / 交给 FFI ──────────→ Array
-│   └─ 长度与下标要进类型 ────────────────────────→ Vec（读仍 O(n)，见 §3.2）
+│   └─ 长度与下标要进类型 ────────────────────────→ Vec（O(1) 读，见 §3.2）
 ├─ 惰性、纯、逐元素流水线 ────────────────────────→ Stream
 ├─ 数据源本身是效应（IO / 分块读）───────────────→ Cursor
 ├─ 先进先出 ────────────────────────────────────→ Queue
@@ -90,7 +90,7 @@
 
 - **默认 `List`**：`map` / `filter` / `foldl` / 模式匹配都在这里；头插 O(1)，结构共享最便宜。
 - **要随机读或 FFI** → `Array`。FFI 只接受 `Array Int` / `Array String` / `Array Bool`。
-- **要随机读 + 长度进类型** → `Vec`。它换来的是「不可能越界」，不是「O(1) 读」。
+- **要随机读 + 长度进类型** → `Vec`。表示是元素数组：`get` O(1)，`Fin n` 让越界在类型层不可能；构建/结构匹配仍会复制整块。
 - **惰性纯顺序** → `Stream`；**效应源 / 可续读** → `Cursor`。
 - **FIFO / 优先** → `Queue` / `PriorityQueue`，不要拿 `List` 手写（`pop` 的摊还 O(1) 已经做过）。
 - **键** → 无序用 `HashMap`（键要 `Eq` + `Hashable`），有序用 `TreeMap`（键要 `Ord`）。
@@ -152,9 +152,10 @@
 | --- | --- |
 | 类型 | `Vec n a`；构造子 `Nil` / `(::)`，索引 `n` 在前；`n` 与 `a` 都是 Rig0，运行时擦除 |
 | 角色 | 长度进类型的顺序向量；`Fin n` 做全安全索引 |
-| 表示 | cons 链，不携带长度字段；**平坦化待定** |
-| 复杂度 | `vhead` / `vtail` O(1)；`get` **O(i)**（按 `Fin` 走 i 个 cons）；`getMaybe` O(i)；`vlen` O(n)；`tabulate` O(n)；`vecToList` O(n) |
-| 禁止用法 | 当 O(1) 随机读（那是 `Array`）；围绕 `(::)` 写长链结构递归（表示一旦平坦化，`vtail` 不再是 O(1)，逐元素递归会变成 O(n²)）；指望 `Eq` / `Show` / `Functor`（当前都没有实例）；把 `tabulate` 用在需要随机读源数据的算法里（第 `i` 项只能经 `f i` 生成） |
+| 表示 | 元素数组（`Base.Data.Vec` 里的 `_vecFlatMarker` 表示标记）；构造子在 lowering 落成空数组 / 位置 0 插入 |
+| 复杂度 | `vhead` O(1)；`get` / `vlen` **O(1)**（数组下标 / 长度）；`vtail` O(n)（复制去掉首元素后的数组）；`getMaybe` O(1)；`tabulate` O(n)；`vecToList` O(n)；结构 `case` 匹配按长度分支，`(::)` 分支的尾是 O(n) 复制 |
+| 实例 | `Functor (Vec n)` / `Foldable (Vec n)` / `Eq` / `Show`（都经元素数组实现）；没有 `Traversable` / `Ord` / `Hashable` |
+| 禁止用法 | 围绕 `(::)` 写长链结构递归（每次构造/取尾都复制整块，总代价 O(n²)）；把 `tabulate` 用在需要随机读源数据的算法里（第 `i` 项只能经 `f i` 生成）；假定 `Eq` / `Show` 比较是 O(1)（它们先转成数组再逐项比较 / 展示） |
 
 ### 3.3 FIFO 与优先
 
@@ -284,7 +285,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `List` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `Array` | ✓ | ✓ | — | ✓ | ✓ | — | — |
-| `Vec` | 待定 | 待定 | 待定 | — | — | — | — |
+| `Vec` | ✓ | ✓ | — | ✓ | ✓ | — | — |
 | `Stream` | ✓ | ✓ | — | — | — | — | — |
 | `Cursor` | ✓ | — | — | — | — | — | — |
 | `Queue` | ✓ | ✓ | — | — | ✓ | — | — |
@@ -310,8 +311,8 @@
 - **`Array` 有 `Eq` / `Show` / `Functor` / `Foldable`**：`map` / `init` 走 `MutDynArray` 构建 +
   `dynToArray` 冻结（O(n)，含一次额外拷贝）；`fold` 直接复用 `foldr`。`Traversable` 暂不承诺
   （需要逐元素 applicative 构建，先不做假实例）。
-- **`Vec` 没有任何实例**：`Functor` / `Foldable` / `Traversable` 等 `Vec` 表示定案（平坦化）
-  后补；在此之前不要写 O(n²) 的 cons 递归实现来凑实例。
+- **`Vec` 有 `Functor` / `Foldable` / `Eq` / `Show`**：都经元素数组实现（`Functor (Vec n)` /
+  `Foldable (Vec n)` 的实例头带自由索引 `n`）；`Traversable` / `Ord` / `Hashable` 不承诺。
 - **`Stream`**：`Functor`（`fmap = map`）与 `Foldable`（对 `uncons` 的 `StreamStep` 子项做右折叠）。
   流有限，折叠会走完整条流；没有 memo，同一流折两次会重算两次。
 - **`Cursor`**：`Functor (Cursor r s)`（`fmap = mapC`）；**不加纯 `Foldable`**——消费是

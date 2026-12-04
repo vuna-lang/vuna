@@ -51,7 +51,7 @@ export genUnitPartsWith : (String -> String) -> QualCtx -> IrShared -> IrUnit ->
 genUnitPartsWith norm qc shared unitIr =
   let
     _ = log! "info" "cg-unit-ir-ready"
-  in Vuna.Compiler.Base.Common.bind (genTypePart qc unitIr) (
+  in Vuna.Compiler.Base.Common.bind (genTypePart shared.irSharedVecFlat qc unitIr) (
       \typeText =>
         let
           _ = log! "info" "cg-typedecls-done"
@@ -64,8 +64,8 @@ genUnitPartsWith norm qc shared unitIr =
             in OkC (UnitParts [openHeader qc, typeText, listBridgeFor shared unitIr] bodies st deps)
     )
 
-genTypePart : QualCtx -> IrUnit -> Check String
-genTypePart qc unitIr = OkC (irTypeDeclsText qc unitIr.irUnitTyDecls)
+genTypePart : Bool -> QualCtx -> IrUnit -> Check String
+genTypePart vecFlat qc unitIr = OkC (irTypeDeclsText vecFlat qc unitIr.irUnitTyDecls)
 
 -- 依赖清单去重（保持首次出现顺序；生成期只按引用顺序累积）。
 addDep : List String -> String -> List String

@@ -49,6 +49,11 @@ export data IrRtContractSym(..) : Type where
   RtArrayInsertAt : IrRtContractSym
   RtArrayRemoveAt : IrRtContractSym
   RtArrayMake : IrRtContractSym
+  RtPrimVecToArray : IrRtContractSym
+  RtPrimVecFromArray : IrRtContractSym
+  -- | `Vec.get`：类型已由 `Fin` 保证不越界，OCaml 上直接是 `Array.get`；
+  -- 不参与位置标注（`irRtMayRaise` 为 False）。
+  RtPrimVecGet : IrRtContractSym
   RtEffectPerformId : IrRtContractSym
   RtEffectHandleId : IrRtContractSym
   RtEffectSelf : IrRtContractSym
@@ -253,6 +258,9 @@ irRtContractSymText RtArraySet = "arraySet"
 irRtContractSymText RtArrayInsertAt = "arrayInsertAt"
 irRtContractSymText RtArrayRemoveAt = "arrayRemoveAt"
 irRtContractSymText RtArrayMake = "arrayMake"
+irRtContractSymText RtPrimVecToArray = "@vuna@prim_vecToArray"
+irRtContractSymText RtPrimVecFromArray = "@vuna@prim_vecFromArray"
+irRtContractSymText RtPrimVecGet = "@vuna@prim_vecGet"
 irRtContractSymText RtEffectPerformId = "prim_effectPerformId"
 irRtContractSymText RtEffectHandleId = "prim_effectHandleId"
 irRtContractSymText RtEffectSelf = "prim_effectSelf"
@@ -463,6 +471,9 @@ rtTargetSupportOf RtArraySet = RtSupportAll
 rtTargetSupportOf RtArrayInsertAt = RtSupportAll
 rtTargetSupportOf RtArrayRemoveAt = RtSupportAll
 rtTargetSupportOf RtArrayMake = RtSupportAll
+rtTargetSupportOf RtPrimVecToArray = RtSupportOcamlOnly
+rtTargetSupportOf RtPrimVecFromArray = RtSupportOcamlOnly
+rtTargetSupportOf RtPrimVecGet = RtSupportAll
 rtTargetSupportOf RtEffectPerformId = RtSupportAll
 rtTargetSupportOf RtEffectHandleId = RtSupportAll
 rtTargetSupportOf RtEffectSelf = RtSupportAll

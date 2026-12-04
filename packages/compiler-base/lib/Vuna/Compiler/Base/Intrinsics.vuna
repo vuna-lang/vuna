@@ -67,6 +67,10 @@ export data IType(..) : Type where
   IFloat : IType
   -- `IGlobal` 引用一个全局类型名。
   IGlobal : String -> IType
+  -- `Base.Data.Vec.Vec n a`：带长度索引的向量（n / a 都参与签名）。
+  IVec : IType -> IType -> IType
+  -- 隐式 `Nat` binder（`{n : Nat} -> ...`）；`IPi` 只能绑类型变量。
+  IPiNat : String -> IType -> IType
 
 -- | 签名形状的函数 arity：`IFun`/`IFun1` 各计 1，隐式 `IPi` 不计，其余为 0。
 export arityOfType : IType -> Int
@@ -91,6 +95,19 @@ export record TypeIntrinsic(..) where
 -- | 内建类型构造子的源码名（`Elab` / `Lowering` 的判定与渲染共用，避免同一字面串多处手写）。
 export arrayTypeName : String
 arrayTypeName = "Array"
+
+-- | `Vec` 的 canonical 族名（IR / 签名里用它引用）。
+export vecTypeName : String
+vecTypeName = "Base.Data.Vec.Vec"
+
+-- | `Vec.get` 的 canonical 全名：平坦表示下 lowering 把它直接降到数组取下标。
+export vecGetName : String
+vecGetName = "Base.Data.Vec.get"
+
+-- | `Vec` 平坦表示的源级标记：该标记存在时，后端正向把 `Vec` 渲染成元素数组、
+-- 并把 `Nil` / `(::)` 降到数组构造。未 export 的空族，只作表示 pragma。
+export vecFlatMarkerName : String
+vecFlatMarkerName = "_VecFlatMarker"
 
 -- | `@vuna@Cell a`：`Base.Effect.MutRef` 私有的可变单元类型（源码写不出）。
 export cellTypeName : String
@@ -1050,6 +1067,21 @@ baseIntrinsics =
       OpNone
       True,
     Intrinsic RtArrayMake (IPi "a" (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))) OpNone True,
+    Intrinsic
+      RtPrimVecToArray
+      (IPiNat "n" (IPi "a" (IFun (IVec (IVar "n") (IVar "a")) (IArray (IVar "a")))))
+      OpNone
+      True,
+    Intrinsic
+      RtPrimVecFromArray
+      (IPiNat "n" (IPi "a" (IFun (IArray (IVar "a")) (IVec (IVar "n") (IVar "a")))))
+      OpNone
+      True,
+    Intrinsic
+      RtPrimVecGet
+      (IPiNat "n" (IPi "a" (IFun (IVec (IVar "n") (IVar "a")) (IFun IInt (IVar "a")))))
+      OpNone
+      True,
     Intrinsic RtArrayFromList (IPi "a" (IFun (IList (IVar "a")) (IArray (IVar "a")))) OpNone True,
     Intrinsic RtArrayToList (IPi "a" (IFun (IArray (IVar "a")) (IList (IVar "a")))) OpNone True,
     Intrinsic
