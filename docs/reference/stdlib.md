@@ -230,6 +230,8 @@ packages/base/lib/
 
 ## 容器复杂度契约
 
+族谱与选择规则见 [containers.md](containers.md)。
+
 | 容器 | 操作 | 复杂度 | 说明 |
 | --- | --- | --- | --- |
 | `List` | 头插 / 模式匹配 / `foldl` | O(1) | 尾部访问与 `length` 是 O(n) |
@@ -242,7 +244,8 @@ packages/base/lib/
 | `TreeMap` | `toAscList` / `toDescList` | O(n) | 中序 / 逆中序 |
 | `TreeMap` | `range lo hi` | O(log n + k) | 越界子树整棵剪掉（k = 命中条目数） |
 | `TreeSet` | 同 `TreeMap` | — | 内部 `TreeMap a Unit` |
-| `Queue` | `push` / `pushAll` / `pop` / `peek` | O(1) 摊还 | 双列表；`size` O(1) |
+| `Queue` | `push` / `pushAll` / `pop` | O(1) 摊还 | 双列表；`pushAll` O(列表长度)；`size` O(1) |
+| `Queue` | `peek` | `front` 非空时 O(1) | `front` 为空时反转 `back` 取头，O(n) 且不缓存结果 |
 | `PriorityQueue` | `push` / `pop` | O(log n) | 左偏堆（min-heap）；`peek` / `size` O(1) |
 | `Sort` | `sortBy` / `mergeSort` | O(n log n) 最坏 | 已有序输入 O(n) 且零分配；长度 ≤16 走插入排序 |
 
