@@ -1,0 +1,3 @@
+-- `prim_sched*` 已删除：用户源码不再能解析到这些名字。
+main : Int
+main = prim_schedNewScope 0
