@@ -10,7 +10,7 @@
 
 | 形态 | 放哪 | 入口 | 断言 / 期望 | 真实示例 |
 | --- | --- | --- | --- | --- |
-| **unit** | `<pkg>/test/*.vuna`（只扫顶层；包内单测已全部迁 typed） | `vuna test <pkg>` | `main : String/Int/Bool` 纯值或 `main : Eff ...` 退出码 | `packages/cli/test/corpus/cli/timeout_hang/test/timeout_quick.vuna` |
+| **unit** | `<pkg>/test/*.vuna`（只扫顶层；包内单测已全部迁 typed） | `vuna test <pkg>` | `main : Int/Nat/String/Bool` 纯值或 `main : Eff ...` 退出码（判据见 [primitives.md](primitives.md) §5） | `packages/cli/test/corpus/cli/timeout_hang/test/timeout_quick.vuna` |
 | **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` | `packages/obs/test/Typed/Smoke.vuna`、`packages/compiler/test/Typed/Elab.vuna` |
 | **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） | `packages/compiler/test/corpus/run/01_arithmetic.vuna`、`corpus/dt_err/13_unknown_ctor.vuna` |
 | **scenario** | `<pkg>/test/steps/*.steps` | `vuna test` | 行式 DSL（`run:` / `exit:` / `out-*` / `file-*`） | `packages/cli/test/steps/90_steps_dsl.steps`、`92_build_group.steps` |
@@ -34,7 +34,8 @@ nix run .#vuna -- test packages/compiler --only run/01
 nix run .#vuna -- fmt <改动的文件或目录>
 ```
 
-`unit` 的纯 `main : String/Int/Bool` 走 DT 核心求值；要用 `strUnpack` 这类 List 桥接原语
+`unit` 的纯 `main : Int/Nat/String/Bool` 走 DT 核心求值；其它纯返回类型没有测试比较
+判据（会明确失败，见 [primitives.md](primitives.md) §5）。要用 `strUnpack` 这类 List 桥接原语
 就写成 `main : Eff ...` 并在失败时 `exitWith 1`。`typed` 需要编译器内部路径时用
 `packages/compiler/test/Support/CompilerKit.vuna`（`withPkg` / `evalExpr` / `checkSource` /
 `compileSource`），它在 `test/Support/`，不会被 `vuna test` 当作用例发现。
@@ -190,7 +191,7 @@ clean 接口）。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）�
 
 默认缓存根与 suite 相同：`<项目根>/.local/test-cache`；`--cache-dir DIR` 可覆盖（相对路径按
 项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/unit` 即可回收。纯值入口
-（`main : String/Int/Bool`）仍只求值、不产码，不走这个缓存。
+（`main : Int/Nat/String/Bool`）仍只求值、不产码，不走这个缓存。
 
 ### 属性测试（`Test.Property`）
 
@@ -334,7 +335,7 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
   （如 wasm 的 `FsOp` 缺 symlink，`effect-common` 的相对路径 FS 仍在三端跑）。只有标签、
   没有 op 信息的消费者按 `full` 保守处理。`vuna test` 的包内单测固定跑 OCaml，不提供
   `--target`（跨后端覆盖由 suite 的 `matrix` 承担，见 [decisions.md](decisions.md) DEC-test-target）。`main` 行里的
-  内建标签用 `Driver.Dt.dtMainInfo`（同一份 `Lowering.Entry.mainRowTags`，与 entry 预装
+  内建标签用 `Driver.Dt.Interp.mainInfoOfDefs`（同一份 `Lowering.Entry.mainRowTags`，与 entry 预装
   handler 同源）。
 - `--backend ocaml|wasm|native|all` 选执行目标：只保留 `matrixTargets` 允许该目标的 case；
   未选中是**排除**，不是 skip（不影响 `--strict-skips`）。
@@ -902,7 +903,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 | 直接调编译器 API / 解析返回值 | `test/Typed/<Name>.vuna` + `Test.Kit` + `Test.Expect` | 需要 `Vuna.Compiler.*` 时用 `test/Support/CompilerKit.vuna` |
 | `main` 里手写 `(String, Bool)` 结果表 | `caseTable "prefix" results` | 一条结果一条 typed case；失败标签直接成为 case id |
 | `main` 里手写 `problems : List String` | `caseFailures "prefix" problems` | 每个问题一条失败 case |
-| 普通包内单测（纯值 / 简单 Eff） | `test/*.vuna` 的 `main` | `String/Int/Bool` 纯值或 `Eff` 退出码；只扫顶层 |
+| 普通包内单测（纯值 / 简单 Eff） | `test/*.vuna` 的 `main` | `Int/Nat/String/Bool` 纯值或 `Eff` 退出码；只扫顶层 |
 | 跨后端差分 | corpus family `matrix = "pure-cross"` / `effect-*`，共享 `.out` | `--backend wasm|native` 才对拍；未选目标是排除，不是 skip |
 
 **corpus 迁移步骤**

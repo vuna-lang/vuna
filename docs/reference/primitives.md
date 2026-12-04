@@ -162,10 +162,25 @@
   同一份定义后打印。找不到实例在**精化期**报
   `[TC_NoInstanceFound] no instance found for <T>`；`@vuna@main_show` 在 split 归属里固定
   归入口单元 `Main`。
-- **`vuna test` 的 main 判据不变**：`packages/test/app/Vuna/TestRunner.vuna` 只认
-  `Int` / `Nat` / `String` / `Bool`（按返回 0/空串/True 判通过）与动作入口（退出码 0）；
-  其它类型报 `unsupported test main type`。展示规则不改变测试通过判据——
-  需要按 `Show` 类型写「纯测试」只能显式转成 `String` 判定。
+- **`vuna test` 的 main 通过判据**（唯一判据表：`packages/test/app/Vuna/TestRunner.vuna`
+  的 `testMainCheck`；类别枚举在 `Driver.Dt.Interp.TestMainKind`）：
+
+  | main 结果类型 | 执行方式 | 通过条件 |
+  | --- | --- | --- |
+  | `Int` / `Nat` | DT 核心求值 | 值为 `0` |
+  | `String` | DT 核心求值 | 值为 `""` |
+  | `Bool` | DT 核心求值 | 值为 `True` |
+  | `Eff r a` | 编译 + 运行 | 进程退出码 `0` |
+  | 其它类型 | 精化 + 求值后在测试层拒绝 | 报 `unsupported test main type: <T>` |
+
+  动作 main 的返回值**不参与判据**：普通入口只把它交给展示钩子打印，`vuna test`
+  的产物连展示都关闭；`main : Eff r Int` 返回 1 仍是 pass，除非动作自己 `exitWith`
+  非 0。可比较集合就只有上表四种纯值类型：`Float`、元组、用户 `data` 即使有
+  `Show` / `Eq` 也没有通用的返回值比较入口，需要判定时显式转成 `String`（或写成
+  动作 + `exitWith`）。不在表里的纯类型不会被静默当成通过或失败，而是报明确诊断；
+  没有 `Show` 实例的类型更早在精化期报 `TC_NoInstanceFound`（入口展示钩子需要它）。
+  展示规则（上文）与通过判据相互独立。新增类别要同时改枚举、`testMainCheck` 与
+  本节。
 - 核心求值展示（`Core.Eval.showValue`，字符串走 `Core.Term.showCoreString`）与 `strShow`
   同规则、逐字节一致，因此 `main : String` 在核心求值与产物中输出相同。非内建类型经
   `@vuna@main_show` 得到的是 `String`，两侧都直接 `print_endline`（**不加引号**）。

@@ -43,7 +43,7 @@ sh hello-out/build.sh hello && ./hello-out/hello # -> 7
 nix run .#vuna -- pack examples/multi          # 现成的多包示例（根包 + greet + base 依赖）
 examples/multi/.output/bin/multi               # -> hi hi hi|n2 n1（--out 可覆盖输出目录）
 nix run .#vuna -- check examples/multi         # 包级类型检查
-nix run .#vuna -- test examples/multi          # 纯 String/Int/Bool 走核心求值；main : Eff [] ... 走 compile+运行
+nix run .#vuna -- test examples/multi          # 纯 Int/Nat/String/Bool 走核心求值；main : Eff [] ... 走 compile+运行
 
 # 测试 / 格式化 / 文档
 nix run .#vuna-run-tests                            # 原生 suite（vuna test --all）
