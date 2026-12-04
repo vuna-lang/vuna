@@ -7,27 +7,18 @@
 --   * 含 `rt_apply` 调用的基本块整块不清（实参的根就是调用方槽）；
 --   * 从不写的槽（死存储删掉后留下的洞）能被找出来，且只在「帧会再次进入」时清；
 --   * 尾调用写回 `[rbp+16...]` 的来参区不算本帧槽，既不能当死存储删，也不能占掉帧里的洞。
+module Typed.Live where
+
 import Base
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Effect.Core
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Live
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Repr
-import Base.Effect.Console
-import Base.Effect.Exit
-
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native live pass drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+import Test.Case
+import Test.Kit
 
 slot0 : Int
 slot0 = nativeSlotOff 0
@@ -113,6 +104,9 @@ holesWithTailArg =
     IMov (OpReg Rax) (OpMem Rbp slot0),
     IMov (OpMem Rbp (nativeStackArgOff 7)) (OpReg Rax)
   ]
+
+export cases : List Case
+cases = caseFailures "live" problems
 
 problems : List String
 problems =

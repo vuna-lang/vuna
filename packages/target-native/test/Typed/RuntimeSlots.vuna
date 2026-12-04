@@ -2,30 +2,24 @@
 -- 登记上界、GC 的三个扫描循环（poll / 栈根 / cleanup 链）、`child_push` 的槽上限。
 -- 漏改一处会让扫描越界（把别的 `.bss` 当 TCB）或漏扫根（少回收栈根），两者都是静默的。
 -- 本测试把它们锁在同一个常量上：容量只有 `Abi.threadSlots` / `Runtime.childSlots` 两个源。
+module Typed.RuntimeSlots where
+
 import Base
 import Base.Data.Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Gc
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Runtime
-
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native runtime slot tables drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+import Test.Case
+import Test.Kit
 
 problem : String -> Bool -> List String
 problem label ok = if ok then [] else [label ++ ": drifted"]
+
+export cases : List Case
+cases = caseFailures "runtime-slots" problems
 
 problems : List String
 problems = concatMap (\p => problem (firstOf p) (secondOf p)) checks

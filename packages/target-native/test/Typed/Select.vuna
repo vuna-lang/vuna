@@ -3,26 +3,20 @@
 -- 锁三件事：白名单符号与运行时标签/契约一致；每个算子的寄存器序列形状；
 -- 算术的 63-bit wrap、位运算不 wrap、Nat 饱和/夹取与比较结果寄存器
 -- （`rax` 先清零再 `setcc`）不被改坏；提升后 cleanup 的拷贝折叠不丢仍被读的 `rax`。
+module Typed.Select where
+
 import Base
 import Base.Data.List as List
-import Base.Effect.Core
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Runtime
 import Vuna.Target.Native.Select
 import Vuna.Ir.Sym
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native select drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseFailures "select" problems
 
 problems : List String
 problems =

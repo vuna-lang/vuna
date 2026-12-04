@@ -7,26 +7,20 @@
 --   2. 内联计划（`scalarPlanOf`）选中的标签必须与 `nativeRtTarget` 一致。
 --
 -- 缺口语义与理由见 docs/reference/native.md。
+module Typed.RuntimeTable where
+
 import Base
 import Base.Data.List as List
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 import Vuna.Ir.Model
 import Vuna.Ir.Runtime
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Runtime
 import Vuna.Target.Native.Select
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native runtime table drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseFailures "runtime-table" problems
 
 problems : List String
 problems =

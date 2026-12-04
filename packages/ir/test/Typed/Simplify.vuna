@@ -2,26 +2,20 @@
 --
 -- 锁住四组边界：known-ctor 的 case / 投影、β 与平凡 let 的代入条件、
 -- 擦除 binder 的实参对齐、以及 call-by-value 下「丢弃分量必须是 total」。
+module Typed.Simplify where
+
 import Base
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 import Vuna.Ir.Codec
 import Vuna.Ir.Model
 import Vuna.Ir.Simplify
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("ir simplify drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseFailures "simplify" problems
 
 problems : List String
 problems = filter (\s => s /= "") (append positiveChecks negativeChecks)

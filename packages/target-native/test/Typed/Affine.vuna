@@ -1,24 +1,18 @@
 -- 仿射累加折叠（`Native.Affine`）的单测：宽尾递归的 8 个常量累加 + `h+n` 折叠成
 -- `s += n + 28; n -= 1`；参数旋转的求和折叠成 `s += n`；非仿射（饱和 Nat）不动。
+module Typed.Affine where
+
 import Base
 import Base.Data.List as List
-import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Target.Native.Affine
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native affine drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseFailures "affine" problems
 
 problems : List String
 problems = append wideProblems rotateProblems

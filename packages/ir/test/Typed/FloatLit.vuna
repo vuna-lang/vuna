@@ -4,26 +4,16 @@
 --   * 超出 double 范围时改写成 `inf` / `-inf`（汇编器会拒绝溢出的十进制常量，
 --     而 OCaml 把它读成 `inf`）；
 --   * 309 位边界：`2^1024 - 2^970` 是溢出中点，不小于它才溢出；max double 自身不溢出。
+module Typed.FloatLit where
+
 import Base
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Effect.Core
 import Vuna.Ir.FloatLit
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("ir float literal text drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
-
--- | double 的溢出中点 `2^1024 - 2^970`（309 位）。
 overflowMid : String
 overflowMid =
   "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792"
@@ -36,6 +26,9 @@ maxDouble =
 -- | 400 个 9 的整数部分。
 huge : String
 huge = strPack (map (\_ => 57) (range 0 400))
+
+export cases : List Case
+cases = caseFailures "float-lit" problems
 
 problems : List String
 problems =

@@ -2,28 +2,18 @@
 --
 -- 锁三件事：函数类型形参 + 闭合函数实参 → 生成克隆并改写调用点；带自由变量的 lambda
 -- 不特化（会丢捕获）；不是函数类型的位置不特化。
+module Typed.Specialize where
+
 import Base
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Specialize
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native specialize drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
-
--- 形参：f : Int -> Int, x : Int
 fnBinder : IrBinder
 fnBinder = mkIrBinderTyped 10 "f" (IrTyFun IrTyInt IrTyInt)
 
@@ -159,6 +149,9 @@ applyNDefs = specializeDefs [applyNDef, dblDef, applyMainDef]
 
 outNames : List String
 outNames = map defNameOf outDefs
+
+export cases : List Case
+cases = caseFailures "specialize" problems
 
 problems : List String
 problems =

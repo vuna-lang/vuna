@@ -2,24 +2,15 @@
 --
 -- 锁三件事：CAF 依赖先于使用它的 CAF（传递闭包）；`main` 不进初始化表；
 -- 依赖成环时按定义表顺序收尾且结果确定。
+module Typed.Caf where
+
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Target.Native.Module
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
-
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native caf order drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+import Test.Case
+import Test.Kit
 
 cafDef : String -> Ir -> IrDef
 cafDef name body = IrDef name 0 [] Nothing body True False Nothing
@@ -42,6 +33,9 @@ nonCafDefs =
 
 mainDef : IrDef
 mainDef = cafDef "main" (IrInt 0)
+
+export cases : List Case
+cases = caseFailures "caf" problems
 
 problems : List String
 problems =

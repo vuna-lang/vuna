@@ -32,3 +32,6 @@ modules = [
   "Vuna.Target.Native.Specialize",
   "Vuna.Target.Native.Select",
 ]
+
+[test-dependencies]
+vuna-test = "../test"

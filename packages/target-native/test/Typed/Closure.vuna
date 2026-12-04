@@ -4,25 +4,16 @@
 -- 闭包要用的值留在帧里）；`captureList` 只保留真正被引用的 binder 且保持原顺序
 -- （无捕获的闭包由此静态化，不分配）；`knownCalleeOf` 只从构造点可知的形态推目标
 -- （顶层函数 / 运行时叶子 / lambda / 部分应用），函数参数与未知 binder 必须放弃。
+module Typed.Closure where
+
 import Base
 import Base.Data.List as List
-import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Module
-import Base.Effect.Console
-import Base.Effect.Exit
-
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native closure capture drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+import Test.Case
+import Test.Kit
 
 outer : IrBinder
 outer = mkIrBinderTyped 1 "outer" IrTyInt
@@ -32,6 +23,9 @@ inner = mkIrBinderTyped 2 "inner" IrTyInt
 
 unused : IrBinder
 unused = mkIrBinderTyped 3 "unused" IrTyInt
+
+export cases : List Case
+cases = caseFailures "closure" problems
 
 problems : List String
 problems =

@@ -2,22 +2,16 @@
 --   * ocaml 是全集；机器符号三个后端都实现；
 --   * wasm 的调度子集支持，同步原语拒绝；
 --   * 支持类覆盖全部契约符号（`rtTargetSupportOf` 按构造子穷尽，编译期保证）。
+module Typed.ContractTargets where
+
 import Base
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 import Vuna.Ir.Runtime
 import Vuna.Ir.Sym
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("runtime capability drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseFailures "contract-targets" problems
 
 problems : List String
 problems =
