@@ -7,9 +7,15 @@ module Vuna.Target.Native.Inline where
 --   * 被调是非递归的顶层定义（不在递归名单里），没有 init guard；
 --   * 体是 lambda，运行时 binder 数与实参个数相同，体节点数 ≤ `inlineSize`；
 --   * 所有实参都是可重复求值的值：平凡值（变量 / 字面量 / 运行时叶子 / 顶层函数），
---     或不分配、不产生效应、不会失败的小标量表达式（加减乘 / 位运算 / 比较 / 非零常量
---     除法）——体内重复用到时只重算几条指令；
+--     不分配、不产生效应、不会失败的小标量表达式（加减乘 / 位运算 / 比较 / 非零常量
+--     除法），或**小标量 lambda**（含带自由变量的 lambda）——体内重复用到时只重算几条
+--     指令；
 --   * 整程序内联次数没超预算。
+--
+-- 小标量 lambda 留在**调用方作用域**里代入：被调的形参被换成 lambda 本身，随后
+-- 立即应用由同一次改写里的 β 归约消掉（见 `rwGo` 的 `IrLam` head），所以既不构造
+-- 闭包也不走 arity 分派。带自由变量的 lambda 不需要搬到克隆里，自由变量仍指向调用方
+-- 的 binder；递归定义与逃出调用点的函数值仍走通用动态应用。
 --
 -- 代入按 binder 身份做（身份全局唯一，不会捕获），随后丢掉体的结果位置标记：
 -- `IrTail` 只对原定义成立，带进非尾位置会让 codegen 提前跳走。
@@ -418,8 +424,9 @@ anyHasLamAltM : Maybe IrAlt -> Bool
 anyHasLamAltM Nothing = False
 anyHasLamAltM (Just a) = hasLam a.irAltBody
 
--- | 实参可以是平凡值、可重复求值的标量表达式，或**同作用域内**的已知定义部分应用
---   （`mk k`）：内联会把形参换成实参表达式，部分应用留在调用方作用域里，不涉及捕获。
+-- | 实参可以是平凡值、可重复求值的标量表达式、**同作用域内**的已知定义部分应用
+--   （`mk k`），或小标量 lambda。内联会把形参换成实参表达式；部分应用与 lambda 都留在
+--   调用方作用域里，不涉及捕获。
 allInlinableArg : HashMap String Int -> List Ir -> Bool
 allInlinableArg _ [] = True
 allInlinableArg tbl (a :: rest) = if inlinableArg tbl a then allInlinableArg tbl rest else False
@@ -435,6 +442,11 @@ inlinableArg tbl (IrApp _ f a) =
         Just ar => 1 + appArgCount f <= ar && allInlinableArg tbl (a :: appArgs f)
         Nothing => False
     Nothing => False
+-- 小标量 lambda：体只有变量 / 字面量 / 白名单标量叶子时，代入后立即应用能直接 β 归约
+-- （`rwGo` 的立即 lambda 分支要求同一判据）。带自由变量的 lambda 也收——自由变量留在
+-- 调用方作用域，不会变成未绑定。体更大或含调用 / 分支 / 嵌套 lambda 的不收：代入后
+-- 既不保证消掉闭包，又会放大调用者代码。
+inlinableArg _ (IrLam _ _ body) = scalarOnly body && irSize body <= scalarInlineSize
 -- 构造子实参：只要求它的分量可内联。实参不是平凡值时 `inlineReps` 会用一次
 -- `let` 绑定（多次使用）或直接代入（一次使用），不会复制求值；单次代入后
 -- `Ir.Simplify` 能把「访问器作用在构造子上」折掉。
@@ -581,6 +593,9 @@ trivialArg _ = False
 -- | 平凡或只出现一次的实参直接替换；会复制多次的非平凡实参改成一条 `let`，
 --   保证内联不重复求值（也让寄存器压力不随使用次数翻倍）。
 --
+-- 小标量 lambda 可重复代入（`twice f x = f (f x)`）：每次应用随后都走立即 lambda 的
+-- β 归约，不留下闭包；代入份数受 `scalarInlineSize` 约束，代码不会随使用次数无界放大。
+--
 -- `let` 用**新的** binder：被调函数的 binder id 在多个内联点复用会让下游
 -- （CSE / native 槽分配）把两个值当成同一个，第二个实参覆盖第一个。
 inlineReps : Int -> List IrBinder -> List Ir -> Ir -> (List (Int, Ir), List (IrBinder, Ir), Int)
@@ -589,12 +604,18 @@ inlineReps next _ [] _ = ([], [], next)
 inlineReps next (b :: brest) (a :: arest) inner =
   let
     (subs, lets, next2) = inlineReps next brest arest inner
-  in if trivialArg a || countBinderUses b.irBinderId inner <= 1 then
+    uses = countBinderUses b.irBinderId inner
+  in if trivialArg a || uses <= 1 || duplicateLambda a uses then
     ((b.irBinderId, a) :: subs, lets, next2)
   else
     let
       fresh = mkIrBinder (Synthetic.backendBinderId next2) ("inline" ++ strFromInt next2)
     in ((b.irBinderId, IrVar fresh) :: subs, (fresh, a) :: lets, next2 + 1)
+
+-- | 重复代入后总代码量仍在标量体内联预算内的小 lambda。
+duplicateLambda : Ir -> Int -> Bool
+duplicateLambda (IrLam _ _ body) uses = scalarOnly body && irSize body * uses <= scalarInlineSize
+duplicateLambda _ _ = False
 
 wrapInlineLets : List (IrBinder, Ir) -> Ir -> Ir
 wrapInlineLets [] body = body

@@ -75,10 +75,10 @@ native / wasm 列与对手写 C 的对照见该文件；t3 行取 2026-11-26 nat
 | records | record 更新 + variant 分派 | record 直接映射 OCaml record；多字段更新无额外分配 |
 | closures | 高阶函数 / 每次迭代新建闭包 | 多参数 lambda 链 + 饱和调用直调 |
 | micro_apply_dyn | 运行期选闭包后动态应用 | 解析不出的 head 走 `rt_apply` 饱和快路径 |
-| micro_partial | 每轮部分应用 shim | 已知 arity 的 shim 调用；shim 仍逐轮分配 |
+| micro_partial | 每轮部分应用 shim | 已知定义的部分应用在调用点特化 + 内联，循环里只剩标量算术；当前不触发 shim 分配 |
 | micro_overapply | 一次给足两层实参 | `rt_apply` 过度应用路径；首参闭包捕获 |
-| micro_capture | maker 返回捕获闭包 | 堆环境 + 每轮分配（gh#92 的剩余慢路径） |
-| micro_closure8 | 8 参闭包饱和应用 | 闭包 ABI：5 个寄存器 + 3 个栈实参 |
+| micro_capture | maker 返回捕获闭包 | 已知定义的部分应用在调用点特化 + 内联，循环里无分配 |
+| micro_closure8 | 8 参闭包饱和应用 | 已知部分应用特化后被常量折叠，当前不触发闭包 ABI |
 | micro_args8 | 非尾 8 参直调 | 标准 ABI：6 个寄存器 + 2 个栈实参，返回后回收 |
 | micro_record_dispatch | 投影字段 head | 不参与去虚拟化，走 `rt_apply` |
 | closure_pipeline | 部分应用闭包表 | 列表元素构造为 shim，fold 里动态应用 |

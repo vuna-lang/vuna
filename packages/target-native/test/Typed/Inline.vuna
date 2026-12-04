@@ -1,8 +1,9 @@
 -- `Native.Inline` 的单元测试：已知小函数调用点内联的边界。
 --
--- 锁七件事：小体 + 可重复求值实参 → 代进去且丢掉 `IrTail`；递归定义不内联；
+-- 锁八件事：小体 + 可重复求值实参 → 代进去且丢掉 `IrTail`；递归定义不内联；
 -- 会分配 / 有副作用的实参不内联；可重复求值的小表达式（加减 / 非零常量除法）内联、
 -- 除零不内联；体超预算不内联；没有可内联点时定义表原样返回（changed=false）；
+-- 带自由变量的小标量 lambda 在同作用域内联并 β 归约（单次 / 多次使用都不留闭包）；
 -- 零参别名解析重复跑与跑一次等价。
 module Typed.Inline where
 
@@ -165,6 +166,98 @@ bigDefs = [bigDef, useBigDef]
 nonInlinable : List IrDef
 nonInlinable = [incDef]
 
+-- 高阶应用：`apply1 g x = g x`、`twice g x = g (g x)`。
+-- 调用点传带自由变量 `z` 的小标量 lambda：代入后立即应用应 β 归约掉，不留闭包。
+gBinder : IrBinder
+gBinder = mkIrBinderTyped 60 "g" (IrTyFun IrTyInt IrTyInt)
+
+apply1Def : IrDef
+apply1Def =
+  IrDef
+    "apply1"
+    2
+    []
+    Nothing
+    (IrLam [gBinder, xBinder] Nothing (IrTail (IrApp Nothing (IrVar gBinder) (IrVar xBinder))))
+    True
+    False
+    Nothing
+
+twiceDef : IrDef
+twiceDef =
+  IrDef
+    "twice"
+    2
+    []
+    Nothing
+    (IrLam [gBinder, xBinder] Nothing (IrTail (IrApp Nothing (IrVar gBinder) (IrApp Nothing (IrVar gBinder) (IrVar xBinder)))))
+    True
+    False
+    Nothing
+
+zBinder : IrBinder
+zBinder = mkIrBinderTyped 70 "z" IrTyInt
+
+yBinder : IrBinder
+yBinder = mkIrBinderTyped 71 "y" IrTyInt
+
+openLam : Ir
+openLam = IrLam [yBinder] Nothing (IrRtApp (RtC RtAdd) (IrVar yBinder :: IrVar zBinder :: []))
+
+-- useOpen z n = apply1 (\y => y + z) n
+useOpenDef : IrDef
+useOpenDef =
+  IrDef
+    "useOpen"
+    2
+    []
+    Nothing
+    (IrLam [zBinder, nBinder] Nothing (IrTail (IrApp Nothing (IrApp Nothing (IrGlobal "apply1") openLam) (IrVar nBinder))))
+    True
+    False
+    Nothing
+
+-- useOpenTwice z n = twice (\y => y + z) n
+useOpenTwiceDef : IrDef
+useOpenTwiceDef =
+  IrDef
+    "useOpenTwice"
+    2
+    []
+    Nothing
+    (IrLam [zBinder, nBinder] Nothing (IrTail (IrApp Nothing (IrApp Nothing (IrGlobal "twice") openLam) (IrVar nBinder))))
+    True
+    False
+    Nothing
+
+-- 非标量 lambda（体会调用 `other`）：不满足 β 归约判据，保留调用。
+openCallLam : Ir
+openCallLam = IrLam [yBinder] Nothing (IrApp Nothing (IrGlobal "other") (IrVar yBinder))
+
+useOpenCallDef : IrDef
+useOpenCallDef =
+  IrDef
+    "useOpenCall"
+    2
+    []
+    Nothing
+    (IrLam [zBinder, nBinder] Nothing (IrTail (IrApp Nothing (IrApp Nothing (IrGlobal "apply1") openCallLam) (IrVar nBinder))))
+    True
+    False
+    Nothing
+
+openDefs : List IrDef
+openDefs = [apply1Def, twiceDef, useOpenDef, useOpenTwiceDef]
+
+openCallDefs : List IrDef
+openCallDefs = [apply1Def, useOpenCallDef]
+
+openOut : (List IrDef, Bool)
+openOut = inlineDefs [] openDefs
+
+openCallOut : (List IrDef, Bool)
+openCallOut = inlineDefs [] openCallDefs
+
 smallOut : (List IrDef, Bool)
 smallOut = inlineDefs [] smallDefs
 
@@ -264,7 +357,7 @@ problems : List String
 problems =
   filter
     (\s => s /= "")
-    [check "small call inlined" False (mentionsGlobal "inc" (bodyOf "useInc" (firstOf smallOut))), check "inlined tail stripped" False (hasTail (belowRoot (lamInner (bodyOf "useInc" (firstOf smallOut))))), check "changed flag" True (secondOf smallOut), check "recursive call kept" True (mentionsGlobal "loop" (bodyOf "useLoop" (firstOf recOut))), check "recursive changed flag" False (secondOf recOut), check "non-trivial arg kept" True (mentionsGlobal "inc" (bodyOf "useHard" (firstOf hardOut))), check "cheap arg inlined" False (mentionsGlobal "inc" (bodyOf "useCheap" (firstOf cheapOut))), check "div arg inlined" False (mentionsGlobal "inc" (bodyOf "useDiv" (firstOf divOut))), check "zero-div arg kept" True (mentionsGlobal "inc" (bodyOf "useZeroDiv" (firstOf zeroDivOut))), check "big body kept" True (mentionsGlobal "big" (bodyOf "useBig" (firstOf bigOut))), check "no inline point unchanged" False (secondOf sameOut), check "float let inlined" False (mentionsBinder 50 (bodyOf "useFloatOnce" floatOnceOut)), check "float let expr kept" True (mentionsRtApp "bi_mul_float" (bodyOf "useFloatOnce" floatOnceOut)), check "float twice kept" True (mentionsBinder 50 (bodyOf "useFloatTwice" floatTwiceOut)), check "float nested lambda kept" True (mentionsBinder 50 (bodyOf "useFloatNested" floatNestedOut)), check "int let kept" True (mentionsBinder 11 (bodyOf "useIntLet" floatIntOut)), check "tail if merged" True mergeOk, check "alias applied" True aliasApplied, check "alias idempotent" True aliasIdempotent]
+    [check "small call inlined" False (mentionsGlobal "inc" (bodyOf "useInc" (firstOf smallOut))), check "inlined tail stripped" False (hasTail (belowRoot (lamInner (bodyOf "useInc" (firstOf smallOut))))), check "changed flag" True (secondOf smallOut), check "recursive call kept" True (mentionsGlobal "loop" (bodyOf "useLoop" (firstOf recOut))), check "recursive changed flag" False (secondOf recOut), check "non-trivial arg kept" True (mentionsGlobal "inc" (bodyOf "useHard" (firstOf hardOut))), check "cheap arg inlined" False (mentionsGlobal "inc" (bodyOf "useCheap" (firstOf cheapOut))), check "div arg inlined" False (mentionsGlobal "inc" (bodyOf "useDiv" (firstOf divOut))), check "zero-div arg kept" True (mentionsGlobal "inc" (bodyOf "useZeroDiv" (firstOf zeroDivOut))), check "big body kept" True (mentionsGlobal "big" (bodyOf "useBig" (firstOf bigOut))), check "no inline point unchanged" False (secondOf sameOut), check "float let inlined" False (mentionsBinder 50 (bodyOf "useFloatOnce" floatOnceOut)), check "float let expr kept" True (mentionsRtApp "bi_mul_float" (bodyOf "useFloatOnce" floatOnceOut)), check "float twice kept" True (mentionsBinder 50 (bodyOf "useFloatTwice" floatTwiceOut)), check "float nested lambda kept" True (mentionsBinder 50 (bodyOf "useFloatNested" floatNestedOut)), check "int let kept" True (mentionsBinder 11 (bodyOf "useIntLet" floatIntOut)), check "open lambda call inlined" False (mentionsGlobal "apply1" (bodyOf "useOpen" (firstOf openOut))), check "open lambda no closure" False (nestedLam (lamInner (bodyOf "useOpen" (firstOf openOut)))), check "open lambda free var kept" True (mentionsBinder 70 (bodyOf "useOpen" (firstOf openOut))), check "open lambda multi-use inlined" False (mentionsGlobal "twice" (bodyOf "useOpenTwice" (firstOf openOut))), check "open lambda multi-use no closure" False (nestedLam (lamInner (bodyOf "useOpenTwice" (firstOf openOut)))), check "non-scalar open lambda kept" True (mentionsGlobal "apply1" (bodyOf "useOpenCall" (firstOf openCallOut))), check "tail if merged" True mergeOk, check "alias applied" True aliasApplied, check "alias idempotent" True aliasIdempotent]
 
 bodyOf : String -> List IrDef -> Ir
 bodyOf _ [] = IrInt 0
@@ -333,6 +426,19 @@ hasTail ir =
   case ir of
     IrTail _ => True
     IrLam _ _ b => hasTail b
+    _ => False
+
+-- | 非根位置是否还留着 lambda（内联后应当没有闭包构造点）。
+nestedLam : Ir -> Bool
+nestedLam ir =
+  case ir of
+    IrLam _ _ _ => True
+    IrApp _ f a => nestedLam f || nestedLam a
+    IrTail inner => nestedLam inner
+    IrLet _ s b => nestedLam s || nestedLam b
+    IrIf c t e => nestedLam c || nestedLam t || nestedLam e
+    IrRtApp _ args => foldl (\acc, x => acc || nestedLam x) False args
+    IrCtor _ _ _ args => foldl (\acc, x => acc || nestedLam x) False args
     _ => False
 
 check : String -> Bool -> Bool -> String
