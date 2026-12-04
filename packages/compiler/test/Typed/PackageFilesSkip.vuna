@@ -1,0 +1,72 @@
+-- 包内容收集的跳过口径（`Base.SkipDir` 的包内容角色）在真实遍历上的表现：
+-- `lib` / `app` / `test` 收，`.vuna` / `corpus` / `node_modules` 不收。
+--
+-- 纯谓词的逐角色断言在 `compiler-base/test/Typed/SkipDirTest.vuna`；这里补一条端到端路径，
+-- 锁住 `packageFilesEff` 的消费点确实按角色走。
+module Typed.PackageFilesSkip where
+
+import Base
+import Base.Effect.Core
+import Base.Effect.Fs
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Frontend.Canonical.Pkg
+import Vuna.Compiler.Frontend.Packages.Source
+
+export cases : List Case
+cases = [caseOf "package-files/skip" checkCase]
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
+  do
+    env <- askEnv
+    let root = "${env.envTmp}/skipdir-package-probe"
+    _ <- hostRemoveTree root
+    _ <- hostEnsureDir root
+    _ <- hostEnsureDir "${root}/lib"
+    _ <- hostEnsureDir "${root}/lib/.vuna"
+    _ <- hostEnsureDir "${root}/lib/node_modules"
+    _ <- hostEnsureDir "${root}/lib/corpus"
+    _ <- hostEnsureDir "${root}/app"
+    _ <- hostEnsureDir "${root}/test"
+    _ <- hostWriteFile "${root}/vuna.toml" "[package]\nname = \"probe\"\n"
+    _ <- hostWriteFile "${root}/lib/A.vuna" "module A where\n"
+    _ <- hostWriteFile "${root}/lib/.vuna/state.vuna" "module State where\n"
+    _ <- hostWriteFile "${root}/lib/node_modules/N.vuna" "module N where\n"
+    _ <- hostWriteFile "${root}/lib/corpus/C.vuna" "not a module\n"
+    _ <- hostWriteFile "${root}/app/Main.vuna" "module Main where\n"
+    _ <- hostWriteFile "${root}/test/T.vuna" "module T where\n"
+    filesR <- runScoped (scope (collectFiles root))
+    _ <- hostRemoveTree root
+    case filesR of
+      ErrC e => check (expectTrue "package-files" False ("collection error: " ++ diagText e))
+      OkC files =>
+        case filter (relNotWanted) files of
+          [] => check (expectTrue "package-files" (allPresent files) ("missing files: " ++ join ", " (map relOf files)))
+          bad => check (expectTrue "package-files" False ("unexpected files: " ++ join ", " (map relOf bad)))
+
+collectFiles : String -> Eff [FsOp] (Check (List PackageFile))
+collectFiles dir = packageFilesEff dir
+
+-- 只允许这三处与 manifest。
+wanted : String -> Bool
+wanted rel =
+  rel == "vuna.toml" || rel == "lib/A.vuna" || rel == "app/Main.vuna" || rel == "test/T.vuna"
+
+relNotWanted : PackageFile -> Bool
+relNotWanted f = not (wanted (relOf f))
+
+relOf : PackageFile -> String
+relOf (PackageFile rel _) = rel
+
+allPresent : List PackageFile -> Bool
+allPresent files =
+  has "vuna.toml" files
+    && has "lib/A.vuna" files && has "app/Main.vuna" files && has "test/T.vuna" files
+
+has : String -> List PackageFile -> Bool
+has rel [] = False
+has rel (f :: rest) = if relOf f == rel then True else has rel rest

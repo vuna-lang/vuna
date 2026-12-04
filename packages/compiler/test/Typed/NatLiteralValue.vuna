@@ -1,0 +1,28 @@
+-- canonical Nat 字面量值：`natValueMaybe` 不再物化 `Succ` 链，也不再有构造子上限；
+-- 大整数与 max_int 量级都能直接往返。
+module Typed.NatLiteralValue where
+
+import Base
+import Vuna.Compiler.Core.Eval
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "nat-literal-value" results
+
+results : List (String, Bool)
+results =
+  [
+    ("roundtrip-1024", roundtrip 1024),
+    ("roundtrip-100000", roundtrip 100000),
+    ("roundtrip-max-int", roundtrip 4611686018427387903)
+  ]
+
+roundtrip : Int -> Bool
+roundtrip n =
+  case natValueMaybe n of
+    Just v =>
+      case natValueToInt v of
+        Just m => m == n
+        Nothing => False
+    Nothing => False
