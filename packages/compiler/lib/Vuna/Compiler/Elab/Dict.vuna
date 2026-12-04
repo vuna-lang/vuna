@@ -445,7 +445,7 @@ tryMatchInst globals ctx fuel ec inst dom sp =
               Nothing => InstMissed
               Just solved =>
                 let
-                  teleArgs = map (\v => (quote (ctxDepth ctx) (forceVal ec2 v), Rig0)) (reverse solved)
+                  teleArgs = map (\v => (quoteWith (argRigsOfEc ec2) (ctxDepth ctx) (forceVal ec2 v), Rig0)) (reverse solved)
                   env2 = map (\v => forceVal ec2 v) solved
                   ctxVals = map (\t => forceVal ec2 (eval env2 t)) inst.dtInstCtx
                 in case solveDictCtxs globals ctx (fuel - 1) ec2 sp ctxVals [] of
@@ -907,136 +907,22 @@ tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
                 ErrC _e => Nothing
             ErrC e => Nothing
 
--- 字典解的 term 化要**保留 multiplicity**：参数化实例的字典项形如
--- `TApp (TApp (TGlobal inst) <typeArg>) <dictArg>`，而 Value spine 不含 rig；
--- 直接 `quote 0` 会把 erased 类型实参渲染成运行期实参（OCaml 里出现 `v_Int`）。
--- 这里按实例签名的 Pi 前缀（`Π tele(Rig0). Π ctx(Rig1). head`）恢复每个实参的 rig。
+-- 字典解 / 已解元变量的 term 化：**同一份** quote 策略与遍历。
+-- 参数化实例的字典项形如 `TApp (TApp (TGlobal inst) <typeArg>) <dictArg>`，Value spine
+-- 不含 rig；这里按签名（构造子 telescope / 实例 / 全局）把 multiplicity 还回去——
+-- 直接用裸 `quote` 会把 erased 类型实参渲染成运行期实参（OCaml 里出现 `v_Int`）。
+-- 解按**出现点深度** quote：越界/负索引说明它引用了出现点之外的 binder，保留元变量。
 export substDictTerm : Ec -> Term -> Term
-substDictTerm ec t = substDictTermGo ec 0 t
+substDictTerm ec t = substMetas (dictSolvedAt ec) 0 t
 
-substDictTermGo : Ec -> Int -> Term -> Term
-substDictTermGo ec depth (t@(TMeta m)) =
+dictSolvedAt : Ec -> Int -> Int -> Maybe Term
+dictSolvedAt ec depth m =
   case metaLookup m (ecSolTbl ec) of
-    Nothing => t
+    Nothing => Nothing
     Just v =>
-      case dictTermOfValueAt ec depth v of
-        -- 解按**出现点深度** quote 成项；越界/负索引说明它引用了出现点之外的 binder，保留元变量。
-        Just soln => if hasFreeTermVar depth soln || hasNegativeVar soln then t else soln
-        Nothing =>
-          let
-            soln0 = quote depth v
-          in if hasFreeTermVar depth soln0 || hasNegativeVar soln0 then t else soln0
-substDictTermGo ec depth (TPi n i r dom cod) =
-  TPi n i r (substDictTermGo ec depth dom) (substDictTermGo ec (depth + 1) cod)
-substDictTermGo ec depth (TLam n r slot sp b) =
-  let
-    slot2 =
-      case slot of
-        Nothing => Nothing
-        Just (mark, bt, rt) =>
-          let
-            bt2 =
-              case bt of
-                Nothing => Nothing
-                Just t => Just (substDictTermGo ec depth t)
-            rt2 =
-              case rt of
-                Nothing => Nothing
-                Just t => Just (substDictTermGo ec (depth + 1) t)
-          in Just (mark, bt2, rt2)
-  in TLam n r slot2 sp (substDictTermGo ec (depth + 1) b)
-substDictTermGo ec depth (TApp f a r) =
-  TApp (substDictTermGo ec depth f) (substDictTermGo ec depth a) r
-substDictTermGo ec depth (TCon c args) =
-  TCon c (map (\p => (substDictTermGo ec depth (firstOf p), secondOf p)) args)
-substDictTermGo ec depth (TMk c args) =
-  TMk c (map (\p => (substDictTermGo ec depth (firstOf p), secondOf p)) args)
-substDictTermGo ec depth (TRecord c args) =
-  TRecord c (map (\p => (substDictTermGo ec depth (firstOf p), secondOf p)) args)
-substDictTermGo ec depth (TCase s alts) =
-  TCase (substDictTermGo ec depth s) (map (\alt => substDictTermAlt ec depth alt) alts)
-substDictTermGo ec depth (TIf c th el) =
-  TIf (substDictTermGo ec depth c) (substDictTermGo ec depth th) (substDictTermGo ec depth el)
-substDictTermGo ec depth t = t
-
-substDictTermAlt : Ec -> Int -> CaseAlt -> CaseAlt
-substDictTermAlt ec depth (CaseAlt n bs b) = CaseAlt n bs (substDictTermGo ec (depth + length bs) b)
-
--- 把 Value 里的全局应用脊还原成 Term，并按全局签名恢复每个实参的 rig。
--- 实参按出现点深度 quote：按 0 quote 会让 binder 下的解得到负索引/错位索引。
--- 单函数 + 显式 fuel 处理 Value 与 spine 的相互递归；若拆成多个互递归函数，
--- 终止性检查器无法在 Value/List 参数上建立下降环。先看**未 force** 的值：实例字典解
--- 形如 `NGlobal <inst> [tele, ctx]`，先 forceVal 会把定义体 delta 展开成 `VCon`，
--- 失去每个实参的 rig；spine 实参本身也可能是字典解，必须递归重建。
-data DictTermTask : Type where
-  DictTermValue : Value -> DictTermTask
-  DictTermSpine : Term -> List Value -> List Rig -> DictTermTask
-
-dictTermOfValueAt : Ec -> Int -> Value -> Maybe Term
-dictTermOfValueAt ec depth v = renderDictTermAt 64 ec depth (DictTermValue v)
-
-renderDictTermAt : Int -> Ec -> Int -> DictTermTask -> Maybe Term
-renderDictTermAt fuel ec depth task =
-  if fuel <= 0 then
-    Nothing
-  else
-    case task of
-      DictTermValue v =>
-        case v of
-          VNeutral n =>
-            case n of
-              NGlobal g sp => renderDictTermAt (fuel - 1) ec depth (DictTermSpine (TGlobal g) sp (piRigsOfGlobal ec g))
-              _ => Nothing
-          _ =>
-            case forceVal ec v of
-              VNeutral n =>
-                case n of
-                  NGlobal g sp => renderDictTermAt (fuel - 1) ec depth (DictTermSpine (TGlobal g) sp (piRigsOfGlobal ec g))
-                  _ => Nothing
-              _ => Nothing
-      DictTermSpine fn [] rigs => Just fn
-      DictTermSpine fn (v :: rest) rigs =>
-        let
-          argTerm =
-            case renderDictTermAt (fuel - 1) ec depth (DictTermValue v) of
-              Just t => t
-              Nothing => quote depth v
-          r =
-            case rigs of
-              x :: _xs => x
-              [] => RigOmega
-          restRigs =
-            case rigs of
-              _x :: xs => xs
-              [] => []
-        in renderDictTermAt (fuel - 1) ec depth (DictTermSpine (TApp fn argTerm r) rest restRigs)
-
--- 实例字典函数的 Pi 前缀：tele 一律 Rig0（类型参数擦除）、ctx 一律 RigOmega。
--- 先查 `ecInstList`（实例签名的真源），再回退 globals：体阶段 globals 表可能被同名项
--- 覆盖（同名值定义）或尚未含实例头；回退顺序能避免把 tele 实参误判成运行期实参。
-piRigsOfInst : Ec -> String -> Maybe (List Rig)
-piRigsOfInst ec g = piRigsOfInstGo g (ecInstList ec)
-
-piRigsOfInstGo : String -> List DtInst -> Maybe (List Rig)
-piRigsOfInstGo g [] = Nothing
-piRigsOfInstGo g (i :: rest) =
-  if dtInstSym i == g then
-    Just (append (map (\_p => Rig0) i.dtInstTele) (map (\_t => RigOmega) i.dtInstCtx))
-  else
-    piRigsOfInstGo g rest
-
-piRigsOfGlobal : Ec -> String -> List Rig
-piRigsOfGlobal ec g =
-  case piRigsOfInst ec g of
-    Just rigs => rigs
-    Nothing =>
-      case HashMap.lookup g (ecGlobalsTbl ec) of
-        Just ty => piRigs ty
-        Nothing => []
-
-piRigs : Term -> List Rig
-piRigs (TPi n i r dom cod) = r :: piRigs cod
-piRigs _ = []
+      let
+        q = quoteWith (argRigsOfEc ec) depth v
+      in if hasFreeTermVar depth q || hasNegativeVar q then Nothing else Just q
 
 joinInstNames : List DtInst -> String
 joinInstNames [] = ""
@@ -1318,7 +1204,7 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
               if name == "==" || name == "/=" then projectionFor cls (methodShortOf name) else name
             -- 类型项必须按**当前上下文深度** quote：`quote 0` 会把刚性变量拍成 level 0，
             -- 字典的类参数就会指向错误的 binder（两个以上类型参数时提到别的参数上）。
-            tyTerm = quote (ctxDepth ctx) aTy
+            tyTerm = quoteWith (argRigsOfEc ec) (ctxDepth ctx) aTy
             dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [aTy])
           in if dictArgUnsolvedMeta ec dictTy then
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
@@ -1403,7 +1289,7 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
                 projectionFor cls (methodShortOf name)
               else
                 name
-            tyTerm = quote (ctxDepth ctx) aTy
+            tyTerm = quoteWith (argRigsOfEc ec) (ctxDepth ctx) aTy
             dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [aTy])
           in if dictArgUnsolvedMeta ec dictTy then
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
@@ -1584,7 +1470,8 @@ ctxMemberWeakenGo ctx ((name, ty) :: rest) idx ec dom =
             OkC ec1 =>
               case memberWeakenProof 64 ec1 (ctxDepth ctx) eGoal rGoal rAssump (VNeutral (NVar name idx [])) of
                 Nothing => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
-                Just (proofVal, ec2) => Just (quote (ctxDepth ctx) proofVal, ec2)
+                Just (proofVal, ec2) =>
+                  Just (quoteWith (argRigsOfEc ec2) (ctxDepth ctx) proofVal, ec2)
 
 -- | 从 `acc : Member e rAssump` 构造 `Member e rGoal`（`rGoal` = 若干条目 :: `rAssump`）。
 memberWeakenProof : Int -> Ec -> Int -> Value -> Value -> Value -> Value -> Maybe (Value, Ec)

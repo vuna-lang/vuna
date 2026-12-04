@@ -625,7 +625,9 @@ cpOfModule parts prog mod opaqueNames =
     insts = bucketOf mod parts.ppInsts
     classes = bucketOf mod parts.ppClasses
     slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] []
-  in withCachedOpaque opaqueNames (cachedOfProgramWith parts.ppSols slice)
+  in withCachedOpaque
+    opaqueNames
+    (cachedOfProgramWithRigs (argRigsOfProgram prog) parts.ppSols slice)
 
 sourceOf : List (String, SourceInfo) -> String -> SourceInfo
 sourceOf [] _ = SourceInfo "" "" 0 0

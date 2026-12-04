@@ -1268,7 +1268,7 @@ planDictBindersGo anchor ec ((DictGoalGroup m dom extras) :: rest) k n =
       DictPlan
         dName
         level
-        (substSolvedMetasAtTbl (ecSolTbl ec) level (quote level dom))
+        (substSolvedMetasAtTblWith (argRigsOfEc ec) (ecSolTbl ec) level (quoteWith (argRigsOfEc ec) level dom))
         (m :: extras)
     next = planDictBindersGo anchor (solveLiftedMetas ec dName level (m :: extras)) rest (k + 1) n
   in (dp :: firstOf next, secondOf next)
