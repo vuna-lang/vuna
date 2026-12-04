@@ -83,41 +83,21 @@ record CmdResult where
   -- | 退出码是 `timeout` 的 124 或被杀后的 137。
   cmdTimedOut : Bool
 
--- | 一条断言：名称、是否通过、失败时展示的细节。
-record Assertion where
-  -- | 断言名，出现在汇总与失败消息里。
-  assertionName : String
-  -- | 是否通过。
-  assertionOk : Bool
-  -- | 失败时的细节（通过时通常为空串）。
-  assertionDetail : String
-
--- | 一个 case 的结果；父进程从 worker 写的 TSV 读回的就是这个形状（失败消息除外）。
-record CaseResult where
-  -- | case id。
-  resId : String
-  -- | 状态：`pass` / `fail` / `skip` / `cached` / `blessed`。
-  resStatus : String
-  -- | 通过的断言数。
-  resPass : Int
-  -- | 失败的断言数。
-  resFail : Int
-  -- | 断言总数。
-  resChecks : Int
+-- | steps 执行结果：状态、耗时、失败数与给 skip / hardFail 的消息。
+--
+-- 断言本身直接是 `Test.Expect.Expectation`；这个记录只承载 steps 执行器在
+-- `Test.Env` 边界之前需要汇总的少量字段。
+record StepsOutcome where
+  -- | 状态：`pass` / `fail` / `skip`。
+  soStatus : String
   -- | 耗时（毫秒）。
-  resMs : Int
-  -- | 失败消息，每行一条（`名称: 细节`）。
-  resMessages : List String
-  -- | 逐条断言（steps body 边界映射成 `Test.Expect` 用）。
-  resAssertions : List Assertion
-  -- | 实际运行次数（`--repeat`；缺省 1）。
-  resRuns : Int
-  -- | 最快一次（毫秒）。
-  resMinMs : Int
-  -- | 最慢一次（毫秒）。
-  resMaxMs : Int
-  -- | 状态翻转次数（重复运行里 pass↔fail 的切换数）。
-  resFlips : Int
+  soMs : Int
+  -- | 失败断言数。
+  soFail : Int
+  -- | 失败 / skip 消息。
+  soMessages : List String
+  -- | 逐条断言。
+  soChecks : List TExpect.Expectation
 
 -- ---------------------------------------------------------------
 -- 小工具
@@ -484,54 +464,53 @@ combinedOut r = r.cmdOut ++ r.cmdErr
 -- 断言
 -- ---------------------------------------------------------------
 -- | 断言退出码为 0。
-assertExit : String -> Int -> Assertion
-assertExit name code = Assertion name (code == 0) "exit ${strOfInt code}"
+assertExit : String -> Int -> TExpect.Expectation
+assertExit name code = TExpect.expectTrue name (code == 0) "exit ${strOfInt code}"
 
 -- | 断言退出码非 0。
-assertExitNonZero : String -> Int -> Assertion
-assertExitNonZero name code = Assertion name (code /= 0) "expected non-zero exit, got 0"
+assertExitNonZero : String -> Int -> TExpect.Expectation
+assertExitNonZero name code = TExpect.expectTrue name (code /= 0) "expected non-zero exit, got 0"
 
 -- | 断言 `hay` 含片段 `needle`。
-assertContains : String -> String -> String -> Assertion
+assertContains : String -> String -> String -> TExpect.Expectation
 assertContains name hay needle =
-  Assertion name (contains needle hay) "missing fragment: ${needle}\nactual:\n${hay}"
+  TExpect.expectTrue name (contains needle hay) "missing fragment: ${needle}\nactual:\n${hay}"
 
 -- | 断言两个字符串逐字相等。
-assertEq : String -> String -> String -> Assertion
+assertEq : String -> String -> String -> TExpect.Expectation
 assertEq name expected actual =
-  Assertion name (expected == actual) "expected:\n${expected}\nactual:\n${actual}"
+  TExpect.expectTrue name (expected == actual) "expected:\n${expected}\nactual:\n${actual}"
 
 -- | 内部：通过的断言数。
-countPass : List Assertion -> Int
+countPass : List TExpect.Expectation -> Int
 countPass [] = 0
-countPass (a :: rest) = (if a.assertionOk then 1 else 0) + countPass rest
+countPass (a :: rest) = (if TExpect.expectationOkOf a then 1 else 0) + countPass rest
 
 -- | 内部：失败的断言数。
-countFail : List Assertion -> Int
+countFail : List TExpect.Expectation -> Int
 countFail [] = 0
-countFail (a :: rest) = (if a.assertionOk then 0 else 1) + countFail rest
+countFail (a :: rest) = (if TExpect.expectationOkOf a then 0 else 1) + countFail rest
 
 -- | 内部：失败断言 → `名称: 细节` 消息列表，保持顺序。
-failMessages : List Assertion -> List String
+failMessages : List TExpect.Expectation -> List String
 failMessages [] = []
 failMessages (a :: rest) =
-  if a.assertionOk then
+  if TExpect.expectationOkOf a then
     failMessages rest
   else
-    "${a.assertionName}: ${a.assertionDetail}" :: failMessages rest
+    "${TExpect.expectationNameOf a}: ${TExpect.expectationDetailOf a}" :: failMessages rest
 
--- | 内部：把断言列表汇总成 `CaseResult`：全部通过为 `pass`，否则 `fail`；
+-- | 内部：把断言列表汇总成 `StepsOutcome`：全部通过为 `pass`，否则 `fail`；
 -- 耗时取 `clockNow - start` 的毫秒数。
-finishCase : Member nClock ClockOp r => String -> Int -> List Assertion -> Eff r CaseResult
-finishCase id start assertions =
+finishCase : Member nClock ClockOp r => Int -> List TExpect.Expectation -> Eff r StepsOutcome
+finishCase start assertions =
   let
     failed = countFail assertions
-    passed = countPass assertions
   in do
     now <- clockNow
     let ms = (now - start) / 1000
     pure
-      (CaseResult id (if failed == 0 then "pass" else "fail") passed failed (passed + failed) ms (failMessages assertions) assertions 1 ms ms 0)
+      (StepsOutcome (if failed == 0 then "pass" else "fail") ms failed (failMessages assertions) assertions)
 
 -- ---------------------------------------------------------------
 -- golden / error case
@@ -764,12 +743,12 @@ missingRequires env req =
     pure (append (map (\t => "missing tool `${t}`") tools) (map (\v => "missing env `${v}`") vars))
 
 -- | 内部：环境需求不满足时整条 case 记 `skip`；原因进消息列表（`--strict-skips` 下算失败）。
-finishSkip : Member nClock ClockOp r => String -> Int -> List String -> Eff r CaseResult
-finishSkip id start missing =
+finishSkip : Member nClock ClockOp r => Int -> List String -> Eff r StepsOutcome
+finishSkip start missing =
   do
     now <- clockNow
     let ms = (now - start) / 1000
-    pure (CaseResult id "skip" 0 0 0 ms (map (\m => "skip: ${m}") missing) [] 1 ms ms 0)
+    pure (StepsOutcome "skip" ms 0 (map (\m => "skip: ${m}") missing) [])
 
 -- | 内部：空行或 `#` 注释行。
 isBlankOrComment : String -> Bool
@@ -1243,7 +1222,7 @@ stepPath env caseTmp path =
 
 -- | 内部：按 `exit:` 规格生成退出码断言（空或 `0` = 必须 0，`nonzero` = 必须非 0，
 -- 其余按数字比对）。
-exitAsserts : String -> Int -> List Assertion
+exitAsserts : String -> Int -> List TExpect.Expectation
 exitAsserts spec code =
   if spec == "" || spec == "0" then
     [assertExit "exit" code]
@@ -1251,7 +1230,7 @@ exitAsserts spec code =
     [assertExitNonZero "exit" code]
   else
     [
-      Assertion
+      TExpect.expectTrue
         "exit"
         (code == fromMaybe 0 (parseLeadingInt spec))
         "expected ${spec}, got ${strOfInt code}"
@@ -1268,9 +1247,8 @@ stepContext cmd out =
     ++ (if byteLength outTail == 0 then "" else "\n  output tail:\n${truncateTail 1600 outTail}")
 
 -- | 内部：给失败断言追加步骤上下文；通过的断言原样返回。
-withStepContext : String -> Assertion -> Assertion
-withStepContext ctx a =
-  if a.assertionOk then a else Assertion a.assertionName False "${a.assertionDetail}${ctx}"
+withStepContext : String -> TExpect.Expectation -> TExpect.Expectation
+withStepContext ctx a = TExpect.appendHint ctx a
 
 -- | 内部：取开头 `n` 字节，超长时补省略号。
 truncateHead : Int -> String -> String
@@ -1285,18 +1263,18 @@ truncateTail n s =
     "…${substring (natFromInt (byteLength s - n)) (natFromInt n) s}"
 
 -- | 内部：断言文件含指定片段（文件不存在时按空文本比对，必然失败）。
-fileContainsAssert : Member nFs FsOp r => Env -> String -> (String, String) -> Eff r Assertion
+fileContainsAssert : Member nFs FsOp r => Env -> String -> (String, String) -> Eff r TExpect.Expectation
 fileContainsAssert env caseTmp (path, frag) =
   do
     text <- readMaybeFile (stepPath env caseTmp path)
     pure
-      (Assertion "file" (contains frag text) "file ${path} missing fragment: ${frag}\nactual:\n${text}")
+      (TExpect.expectTrue "file" (contains frag text) "file ${path} missing fragment: ${frag}\nactual:\n${text}")
 
 -- 纯片段断言（out-contains / file-exists 等）现算；只有读文件的两类（out-equals-file /
 -- file-contains）走效果遍历，顺序与 let 求值一致。
 -- | 内部：一步的输出与文件断言：片段包含 / 不包含、整段相等、整段等于文件、文件存在 /
 -- 不存在 / 含片段。
-outAsserts : Member nFs FsOp r => Env -> String -> String -> Step -> Eff r (List Assertion)
+outAsserts : Member nFs FsOp r => Env -> String -> String -> Step -> Eff r (List TExpect.Expectation)
 outAsserts env caseTmp out st =
   do
     equalsFileA <-
@@ -1312,17 +1290,17 @@ outAsserts env caseTmp out st =
           \f =>
             do
               exists <- pathExistsFile (stepPath env caseTmp f)
-              pure (Assertion "file" exists "missing ${f}")
+              pure (TExpect.expectTrue "file" exists "missing ${f}")
         ) st.stFiles
     fileAbsentA <-
       mapEff (
           \f =>
             do
               exists <- pathExistsFile (stepPath env caseTmp f)
-              pure (Assertion "file" (not exists) "should not exist: ${f}")
+              pure (TExpect.expectTrue "file" (not exists) "should not exist: ${f}")
         ) st.stAbsent
     pure
-      (append (map (\frag => assertContains "out" out frag) st.stContains) (append (map (\frag => Assertion "out" (not (contains frag out)) "unexpected fragment: ${frag}\nactual:\n${out}") st.stNotContains) (append (map (\want => assertEq "out" want (trimNewlines out)) st.stEquals) (append equalsFileA (append fileExistsA (append fileAbsentA fileContainsA))))))
+      (append (map (\frag => assertContains "out" out frag) st.stContains) (append (map (\frag => TExpect.expectTrue "out" (not (contains frag out)) "unexpected fragment: ${frag}\nactual:\n${out}") st.stNotContains) (append (map (\want => assertEq "out" want (trimNewlines out)) st.stEquals) (append equalsFileA (append fileExistsA (append fileAbsentA fileContainsA))))))
 
 -- ---------------------------------------------------------------
 -- 进程内 CLI 步（`cli:`）
@@ -1510,12 +1488,12 @@ runCliStep env caseTmp isolated extraEnv raw =
 -- | 内部：跑一步并产出断言。`run:` 步在 steps 环境里跑 `sh -c`（超时即失败、再按
 -- `exit:` 与输出断言）；`cli:` 步在进程内分派命令并捕获 Console；`read:` 步读文件当
 -- 输出（文件不存在即失败）；三者都没有则无断言。
-stepAssertsV2 : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> Step -> Eff r (List Assertion)
+stepAssertsV2 : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> Step -> Eff r (List TExpect.Expectation)
 stepAssertsV2 env caseTmp timeout isolated extraEnv st =
   stepAssertsTagged env "step" caseTmp timeout isolated extraEnv st
 
 -- | 内部：带输出 tag 的一步（`parallel:` 分支用不同 tag，避免捕获文件互相覆盖）。
-stepAssertsTagged : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> String -> Int -> Bool -> List String -> Step -> Eff r (List Assertion)
+stepAssertsTagged : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> String -> Int -> Bool -> List String -> Step -> Eff r (List TExpect.Expectation)
 stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
   if byteLength st.stRun > 0 then
     do
@@ -1523,7 +1501,7 @@ stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
       outA <- outAsserts env caseTmp (combinedOut r) st
       let
         ctx = stepContext st.stRun (combinedOut r)
-        headA = if r.cmdTimedOut then [Assertion "timeout" False "step timed out after ${strOfInt timeout}s${ctx}"] else []
+        headA = if r.cmdTimedOut then [TExpect.expectTrue "timeout" False "step timed out after ${strOfInt timeout}s${ctx}"] else []
       in pure (append headA (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA))
   else if byteLength st.stCli > 0 then
     do
@@ -1539,15 +1517,15 @@ stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
       exists <- pathExistsFile resolved
       text <- if exists then readMaybeFile resolved else pure ""
       outA <- outAsserts env caseTmp text st
-      pure (append (if exists then [] else [Assertion "read" False "no such file: ${st.stRead}"]) (append (if byteLength st.stExit == 0 then [] else exitAsserts st.stExit (if exists then 0 else 1)) outA))
+      pure (append (if exists then [] else [TExpect.expectTrue "read" False "no such file: ${st.stRead}"]) (append (if byteLength st.stExit == 0 then [] else exitAsserts st.stExit (if exists then 0 else 1)) outA))
   else
     pure []
 
 -- | 内部：给每条断言名加上 `name:` 前缀（`for-each` 里区分不同匹配项）。
-prefixAssertions : String -> List Assertion -> List Assertion
+prefixAssertions : String -> List TExpect.Expectation -> List TExpect.Expectation
 prefixAssertions name [] = []
 prefixAssertions name (a :: rest) =
-  Assertion "${name}: ${a.assertionName}" a.assertionOk a.assertionDetail
+  TExpect.renameExpectation "${name}: ${TExpect.expectationNameOf a}" a
     :: prefixAssertions name rest
 
 -- | 内部：用 `sh -c` 展开 `for-each` 的词表，每个匹配项输出一行；有任何不存在的项即 exit 3。
@@ -1564,7 +1542,7 @@ expandLoopItems env caseTmp isolated extraEnv spec =
     (withStepsEnv env caseTmp isolated extraEnv ["sh", "-c", body])
 
 -- | 内部：对单个匹配项替换占位后跑组内步骤，断言名按 basename 加前缀。
-loopItemAsserts : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> String -> Eff r (List Assertion)
+loopItemAsserts : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> String -> Eff r (List TExpect.Expectation)
 loopItemAsserts env caseTmp timeout isolated extraEnv g raw =
   let
     item = stripTrailingSlash raw
@@ -1580,7 +1558,7 @@ concatLists [] = []
 concatLists (xs :: rest) = append xs (concatLists rest)
 
 -- | 内部：并行分支 `(index, step)` → 断言；每个分支用独立输出 tag。
-parallelBranchOf : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> (Int, Step) -> Eff r (List Assertion)
+parallelBranchOf : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> (Int, Step) -> Eff r (List TExpect.Expectation)
 parallelBranchOf env caseTmp timeout isolated extraEnv pair =
   stepAssertsTagged
     env
@@ -1592,17 +1570,17 @@ parallelBranchOf env caseTmp timeout isolated extraEnv pair =
     (secondOf pair)
 
 -- | 内部：并行分支的行收口（worker 行必须是 `Eff []`）。
-runParallelBranch : Eff [FsOp, ProcessOp, ClockOp] (List Assertion) -> Eff [] (List Assertion)
+runParallelBranch : Eff [FsOp, ProcessOp, ClockOp] (List TExpect.Expectation) -> Eff [] (List TExpect.Expectation)
 runParallelBranch comp =
   do
     res <- runStepsRow comp
     case res of
       Ok xs => pure xs
-      Err e => pure [Assertion "parallel" False e]
+      Err e => pure [TExpect.expectTrue "parallel" False e]
 
 -- | 内部：普通组按顺序跑；`for-each` 组先展开匹配项再逐项跑。展开失败或匹配为空都给一条
 -- 失败断言。
-stepGroupAsserts : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> Eff r (List Assertion)
+stepGroupAsserts : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> Bool -> List String -> StepGroup -> Eff r (List TExpect.Expectation)
 stepGroupAsserts env caseTmp timeout isolated extraEnv g =
   if g.sgParallel then
     do
@@ -1622,7 +1600,7 @@ stepGroupAsserts env caseTmp timeout isolated extraEnv g =
       r <- expandLoopItems env caseTmp isolated extraEnv g.sgGlob
       let
         items = filter (\raw => raw /= "") (lines r.cmdOut)
-      in if r.cmdCode /= 0 then pure [Assertion "for-each" False "failed to expand ${g.sgGlob} (exit ${strOfInt r.cmdCode}):\n${combinedOut r}"] else if listLength items == 0 then pure [Assertion "for-each" False "matched nothing: ${g.sgGlob}"] else concatMapEff (loopItemAsserts env caseTmp timeout isolated extraEnv g) items
+      in if r.cmdCode /= 0 then pure [TExpect.expectTrue "for-each" False "failed to expand ${g.sgGlob} (exit ${strOfInt r.cmdCode}):\n${combinedOut r}"] else if listLength items == 0 then pure [TExpect.expectTrue "for-each" False "matched nothing: ${g.sgGlob}"] else concatMapEff (loopItemAsserts env caseTmp timeout isolated extraEnv g) items
 
 -- 同一 worker 内多个 steps case 顺序执行，共享 `envTmp` 会让 `$TMPDIR/ws1` 之类互相污染。
 -- | 内部：steps case 的隔离临时根（按 case id 哈希分目录）。
@@ -1663,15 +1641,15 @@ buildGroupEnv env builds uses =
   in map (\name => "${buildGroupEnvName name}=${buildGroupDir env name}") names
 
 -- | 内部：断言是否全部通过。
-allAssertionsOk : List Assertion -> Bool
+allAssertionsOk : List TExpect.Expectation -> Bool
 allAssertionsOk [] = True
-allAssertionsOk (a :: rest) = if a.assertionOk then allAssertionsOk rest else False
+allAssertionsOk (a :: rest) = if TExpect.expectationOkOf a then allAssertionsOk rest else False
 
 -- | 内部：给 build group 里的断言加名字前缀。
-prefixBuildAssertions : String -> List Assertion -> List Assertion
+prefixBuildAssertions : String -> List TExpect.Expectation -> List TExpect.Expectation
 prefixBuildAssertions name [] = []
 prefixBuildAssertions name (a :: rest) =
-  Assertion "build:${name}: ${a.assertionName}" a.assertionOk a.assertionDetail
+  TExpect.renameExpectation "build:${name}: ${TExpect.expectationNameOf a}" a
     :: prefixBuildAssertions name rest
 
 -- | 内部：读一个绝对路径的文本；不存在给空串。
@@ -1682,7 +1660,7 @@ readMaybeText path =
     if exists then fsReadFile path else pure ""
 
 -- | 内部：执行一个 build group（有完成标记且 spec 一致就跳过）。
-runBuildEntry : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Env -> Int -> Bool -> (String, List Step) -> Eff r (List Assertion)
+runBuildEntry : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Env -> Int -> Bool -> (String, List Step) -> Eff r (List TExpect.Expectation)
 runBuildEntry env timeout isolated pair =
   let
     name = firstOf pair
@@ -1698,7 +1676,7 @@ runBuildEntry env timeout isolated pair =
           if doneOnce then
             do
               oldSpec <- readMaybeText "${dir}/.spec"
-              if oldSpec == spec then pure [] else pure [Assertion "build:${name}" False "build group spec changed; use a new name"]
+              if oldSpec == spec then pure [] else pure [TExpect.expectTrue "build:${name}" False "build group spec changed; use a new name"]
           else
             do
               asserts <- concatMapEff (stepAssertsV2 env dir timeout isolated []) steps
@@ -1714,17 +1692,17 @@ runBuildEntry env timeout isolated pair =
       )
 
 -- | 内部：`use-build:` 只检查组已被构建（定义在本文件的组由 runBuildEntry 处理）。
-useBuildAsserts : Member nFs FsOp r => Env -> List (String, List Step) -> String -> Eff r (List Assertion)
+useBuildAsserts : Member nFs FsOp r => Env -> List (String, List Step) -> String -> Eff r (List TExpect.Expectation)
 useBuildAsserts env builds name =
   if memName name (map firstOf builds) then
     pure []
   else
     do
       exists <- pathExistsFile "${buildGroupDir env name}/.complete"
-      pure (if exists then [] else [Assertion "use-build:${name}" False "build group not built"])
+      pure (if exists then [] else [TExpect.expectTrue "use-build:${name}" False "build group not built"])
 
 -- | 内部：先跑所有 build group，再检查 use-build。
-runBuildGroups : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Env -> Int -> Bool -> List (String, List Step) -> List String -> Eff r (List Assertion)
+runBuildGroups : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Env -> Int -> Bool -> List (String, List Step) -> List String -> Eff r (List TExpect.Expectation)
 runBuildGroups env timeout isolated builds uses =
   do
     buildAsserts <- concatMapEff (runBuildEntry env timeout isolated) builds
@@ -1734,7 +1712,7 @@ runBuildGroups env timeout isolated builds uses =
 -- | 执行一个 `*.steps` case：建 case 私有临时根、解析文件、逐组跑步骤，最后要求至少有一条
 -- `run:` / `read:` / `cli:`。文件里出现 `store-isolated` 时该 case 用私有对象库。
 -- 文件头声明的 `# requires:` / `# requires-env:` 不满足时整条 case 记 `skip`。
-stepsCase : Member nFs FsOp r, Member nEnv EnvOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> Case -> String -> Eff r CaseResult
+stepsCase : Member nFs FsOp r, Member nEnv EnvOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> Case -> String -> Eff r StepsOutcome
 stepsCase env c path =
   let
     caseTmp = stepsTmpDir env c
@@ -1745,7 +1723,7 @@ stepsCase env c path =
     text <- if hasPath then fsReadFile path else pure ""
     missing <- missingRequires env (requiresOf (linesOf text) emptyRequires)
     if listLength missing > 0 then
-      finishSkip c.caseId start missing
+      finishSkip start missing
     else
       do
         -- 文件里出现 `store-isolated` 标记：该 case 断言缓存布局/GC/冷命中，必须用私有 store；
@@ -1753,14 +1731,14 @@ stepsCase env c path =
         let
           isolated = contains "store-isolated" text
         in case parseStepsV2 text of
-          SpErr msg => finishCase c.caseId start [Assertion "steps" False "parse error in ${path}: ${msg}"]
+          SpErr msg => finishCase start [TExpect.expectTrue "steps" False "parse error in ${path}: ${msg}"]
           SpOk builds groups uses =>
             do
               buildA <- runBuildGroups env c.caseTimeout isolated builds uses
               assertions <- concatMapEff (stepGroupAsserts env caseTmp c.caseTimeout isolated (buildGroupEnv env builds uses)) groups
               let
                 hasWork = countStepGroups groups > 0 || listLength builds > 0
-              in finishCase c.caseId start (append buildA (Assertion "steps" hasWork "no run:/read:/cli: directive in ${path}" :: assertions))
+              in finishCase start (append buildA (TExpect.expectTrue "steps" hasWork "no run:/read:/cli: directive in ${path}" :: assertions))
 
 -- ---------------------------------------------------------------
 -- 过滤
@@ -1949,12 +1927,12 @@ filterLastFailed env cases =
     pure (filter (caseIdIn ids) cases)
 
 -- | 内部：把本次失败的 case id 写回状态文件，返回写入字节数（无失败时给 0）。
-recordLastFailed : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List CaseResult -> Eff r Int
+recordLastFailed : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List TReport.CaseResult -> Eff r Int
 recordLastFailed env [] = pure 0
 recordLastFailed env results =
   let
     failed = filter isFailed results
-    text = join "\n" (map resIdOf failed)
+    text = join "\n" (map TReport.resultIdOf failed)
   in do
     _ <- ensureDirPath (lastFailedDir env)
     fmap natToInt (fsWriteFile (lastFailedPath env) text)
@@ -1962,9 +1940,6 @@ recordLastFailed env results =
 -- | 内部：case id 是否在给定列表里。
 caseIdIn : List String -> Case -> Bool
 caseIdIn ids c = memName c.caseId ids
-
-resIdOf : CaseResult -> String
-resIdOf r = r.resId
 
 -- | 内部：整数列表最小值（空表给 0）。
 minInts : List Int -> Int
@@ -1984,24 +1959,17 @@ maxIntsGo : Int -> List Int -> Int
 maxIntsGo acc [] = acc
 maxIntsGo acc (x :: rest) = maxIntsGo (if x > acc then x else acc) rest
 
--- | 内部：是否是重复运行的结果。
-isRepeated : CaseResult -> Bool
-isRepeated r = r.resRuns > 1
-
-resChecksOf : CaseResult -> Int
-resChecksOf r = r.resChecks
+-- | 内部：是否是重复运行的结果（jitter 事件里有 runs）。
+isRepeated : TReport.CaseResult -> Bool
+isRepeated r = (jitterOf r.resultBundle r.resultMs).jfRuns > 1
 
 -- | 内部：状态是否为 `fail`。
-isFailed : CaseResult -> Bool
-isFailed r = r.resStatus == "fail"
+isFailed : TReport.CaseResult -> Bool
+isFailed r = TReport.isFailure (TReport.statusOf r)
 
 -- | 内部：状态是否为 `skip`。
-isSkipped : CaseResult -> Bool
-isSkipped r = r.resStatus == "skip"
-
--- | 内部：状态是否为 `allow`（参考通道独有、允许失败；不算 skip，`--strict-skips` 不抓）。
-isAllowed : CaseResult -> Bool
-isAllowed r = r.resStatus == "allow"
+isSkipped : TReport.CaseResult -> Bool
+isSkipped r = TReport.isSkip (TReport.statusOf r)
 
 -- | 打印被测编译器路径与指纹。
 printCompiler : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> Eff r Int
@@ -2072,13 +2040,13 @@ parseCostLine line =
     id :: ms :: _ => Just (id, fromMaybe 100 (parseLeadingInt ms))
     _ => Nothing
 
--- | 内部：是否参与写耗时表（非 `cached` / `skip` 且有正耗时）。
-isCostRow : CaseResult -> Bool
-isCostRow r = r.resStatus /= "cached" && r.resStatus /= "skip" && r.resMs > 0
+-- | 内部：是否参与写耗时表（非 `skip` 且有正耗时）。
+isCostRow : TReport.CaseResult -> Bool
+isCostRow r = not (isSkipped r) && TReport.resultMsOf r > 0
 
 -- | 内部：把本次实测耗时**合并**写回耗时表（同 id 覆盖、其余保留）；没有可写的行时不动文件，
 -- 返回写入字节数。
-recordCosts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List String -> List CaseResult -> Eff r Int
+recordCosts : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> List String -> List TReport.CaseResult -> Eff r Int
 recordCosts env knownIds results =
   let
     rows = filter isCostRow results
@@ -2096,8 +2064,8 @@ recordCosts env knownIds results =
         fmap natToInt (fsWriteFile (costsPath env) text)
 
 -- | 内部：一条结果 → 耗时表的一行（`(id, ms)`）。
-costPairOf : CaseResult -> (String, Int)
-costPairOf r = (r.resId, r.resMs)
+costPairOf : TReport.CaseResult -> (String, Int)
+costPairOf r = (TReport.resultIdOf r, TReport.resultMsOf r)
 
 -- | 内部：耗时表的一行（`id<TAB><ms>`）。
 costPairText : (String, Int) -> String
@@ -2129,20 +2097,24 @@ resolveJobs env opts suite =
     detectJobs env
   else if suite.suiteDefaultJobs > 0 then pure suite.suiteDefaultJobs else detectJobs env
 
-printJSON : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
+printJSON : Member nConsole ConsoleOp r => List TReport.CaseResult -> Eff r Int
 printJSON results =
   let
     cases = map resultJson results
     doc =
       JObj
-        [("suite", JStr "vuna"), ("total", JNum (listLength results)), ("failed", JNum (listLength (filter isFailed results))), ("checks", JNum (sumInts (map resChecksOf results))), ("cases", JArr cases)]
+        [("suite", JStr "vuna"), ("total", JNum (listLength results)), ("failed", JNum (listLength (filter isFailed results))), ("checks", JNum (sumInts (map TReport.checksOf results))), ("cases", JArr cases)]
   in printLine (renderJson doc)
 
 -- | 内部：单条结果 → JSON 对象。
-resultJson : CaseResult -> Json
+resultJson : TReport.CaseResult -> Json
 resultJson r =
-  JObj
-    [("id", JStr r.resId), ("status", JStr r.resStatus), ("pass", JNum r.resPass), ("fail", JNum r.resFail), ("checks", JNum r.resChecks), ("ms", JNum r.resMs), ("runs", JNum r.resRuns), ("minMs", JNum r.resMinMs), ("maxMs", JNum r.resMaxMs), ("flips", JNum r.resFlips)]
+  let
+    jf = jitterOf r.resultBundle r.resultMs
+    checks = TReport.checksOf r
+    failed = TReport.failureCountOf r
+  in JObj
+    [("id", JStr (TReport.resultIdOf r)), ("status", JStr (TReport.statusText (TReport.statusOf r))), ("pass", JNum (checks - failed)), ("fail", JNum failed), ("checks", JNum checks), ("ms", JNum (TReport.resultMsOf r)), ("runs", JNum jf.jfRuns), ("minMs", JNum jf.jfMin), ("maxMs", JNum jf.jfMax), ("flips", JNum jf.jfFlips)]
 
 -- | 收尾：写耗时表与上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
 -- （`--strict-skips` 时 `skip` 也算失败）。
@@ -2178,39 +2150,11 @@ splitOnChars c [] acc = [strPack (reverse acc)]
 splitOnChars c (x :: rest) acc =
   if x == c then strPack (reverse acc) :: splitOnChars c rest [] else splitOnChars c rest (x :: acc)
 
-containsText : String -> String -> Bool
-containsText needle hay = containsFrom (strLength hay + 1) needle hay 0
-
-containsFrom : Int -> String -> String -> Int -> Bool
-containsFrom fuel needle hay i =
-  let
-    n = strLength needle
-    h = strLength hay
-  in if fuel <= 0 then
-    False
-  else if n == 0 then
-    True
-  else if i + n > h then
-    False
-  else if substring (natFromInt i) (natFromInt n) hay == needle then
-    True
-  else
-    containsFrom (fuel - 1) needle hay (i + 1)
-
-anyIdMatches : List String -> String -> Bool
-anyIdMatches ids rid = anyMatch ids rid
-
-anyMatch : List String -> String -> Bool
-anyMatch [] rid = False
-anyMatch (id :: rest) rid = if id /= "" && containsText id rid then True else anyMatch rest rid
-
 finishResults : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Env -> SuiteOpts -> Suite -> List String -> List String -> List TReport.CaseResult -> Eff r Int
 finishResults env opts suite knownIds _allowIds rawResults =
   let
-    results = map (caseResultOfReport []) rawResults
     driver = suiteDriver opts suite rawResults
-    skipped = listLength (filter isSkipped results)
-    allowed = listLength (filter isAllowed results)
+    skipped = listLength (filter isSkipped rawResults)
     strictBad = if opts.suiteStrictSkips then skipped else 0
   in do
     _ <-
@@ -2218,23 +2162,18 @@ finishResults env opts suite knownIds _allowIds rawResults =
         printLine "strict-skips: ${strOfInt skipped} skipped case(s)"
       else
         pure 0
-    _ <-
-      if allowed > 0 then
-        printLine "allowed-fail: ${strOfInt allowed} case(s)（参考通道独有）"
-      else
-        pure 0
     -- 分片是部分样本：写回耗时表会改变下一次分片的均衡结果（同一 suite 连跑多片时
     -- union 会漂移），只在非分片运行里记录。
     _ <-
       case opts.suiteShard of
         Just _ => pure 0
-        Nothing => recordCosts env knownIds results
-    _ <- recordLastFailed env results
-    _ <- if opts.suiteTimings then printTimings results else pure 0
-    _ <- if opts.suiteRepeat > 1 then printJitter results else pure 0
+        Nothing => recordCosts env knownIds rawResults
+    _ <- recordLastFailed env rawResults
+    _ <- if opts.suiteTimings then printTimings rawResults else pure 0
+    _ <- if opts.suiteRepeat > 1 then printJitter rawResults else pure 0
     _ <-
       if opts.suiteJSON then
-        printJSON results
+        printJSON rawResults
       else
         printLine (TDriver.renderSummaryLine driver rawResults)
     pure (TDriver.exitCode driver rawResults)
@@ -2257,42 +2196,45 @@ suiteDriver opts suite _results =
 -- list
 -- ---------------------------------------------------------------
 -- | 内部：按耗时降序插入。
-insertByMs : CaseResult -> List CaseResult -> List CaseResult
+insertByMs : TReport.CaseResult -> List TReport.CaseResult -> List TReport.CaseResult
 insertByMs r [] = [r]
-insertByMs r (x :: rest) = if r.resMs > x.resMs then r :: x :: rest else x :: insertByMs r rest
+insertByMs r (x :: rest) =
+  if TReport.resultMsOf r > TReport.resultMsOf x then r :: x :: rest else x :: insertByMs r rest
 
 -- | 内部：按耗时降序排序。
-sortByMs : List CaseResult -> List CaseResult
+sortByMs : List TReport.CaseResult -> List TReport.CaseResult
 sortByMs [] = []
 sortByMs (r :: rest) = insertByMs r (sortByMs rest)
 
 -- | 内部：打印前 `n` 条耗时。
-printTimingsGo : Member nConsole ConsoleOp r => Int -> List CaseResult -> Eff r Int
+printTimingsGo : Member nConsole ConsoleOp r => Int -> List TReport.CaseResult -> Eff r Int
 printTimingsGo n [] = pure 0
 printTimingsGo n (r :: rest) =
   if n <= 0 then
     pure 0
   else
     do
-      _ <- printLine "timing ${strOfInt r.resMs}ms ${r.resId}"
+      _ <- printLine "timing ${strOfInt (TReport.resultMsOf r)}ms ${TReport.resultIdOf r}"
       printTimingsGo (n - 1) rest
 
 -- | 打印最慢的 10 个 case 的耗时。
-printTimings : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
+printTimings : Member nConsole ConsoleOp r => List TReport.CaseResult -> Eff r Int
 printTimings results = printTimingsGo 10 (sortByMs results)
 
 -- | `--repeat` 的抖动表：每个重复运行的 case 一行（min / max / spread / flips）。
-printJitter : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
+printJitter : Member nConsole ConsoleOp r => List TReport.CaseResult -> Eff r Int
 printJitter results = printJitterGo (filter isRepeated results)
 
 -- | 内部：逐行打印抖动。
-printJitterGo : Member nConsole ConsoleOp r => List CaseResult -> Eff r Int
+printJitterGo : Member nConsole ConsoleOp r => List TReport.CaseResult -> Eff r Int
 printJitterGo [] = pure 0
 printJitterGo (r :: rest) =
-  do
+  let
+    jf = jitterOf r.resultBundle r.resultMs
+  in do
     _ <-
       printLine
-        ("jitter: ${r.resId} runs=${strOfInt r.resRuns} min=${strOfInt r.resMinMs}ms max=${strOfInt r.resMaxMs}ms spread=${strOfInt (r.resMaxMs - r.resMinMs)}ms flips=${strOfInt r.resFlips}")
+        ("jitter: ${TReport.resultIdOf r} runs=${strOfInt jf.jfRuns} min=${strOfInt jf.jfMin}ms max=${strOfInt jf.jfMax}ms spread=${strOfInt (jf.jfMax - jf.jfMin)}ms flips=${strOfInt jf.jfFlips}")
     printJitterGo rest
 
 stripRoot : Env -> String -> String
@@ -2515,31 +2457,6 @@ record JitterFields where
   jfMax : Int
   jfFlips : Int
 
--- | 内部：`Test.Report.CaseResult` → 现有 `CaseResult`（耗时表 / last-failed / timings 用）。
-caseResultOfReport : List String -> TReport.CaseResult -> CaseResult
-caseResultOfReport allowIds r =
-  let
-    bundle = r.resultBundle
-    checks = TBundle.expectationCount bundle
-    failed = TBundle.failureCount bundle
-    jf = jitterOf bundle r.resultMs
-    wasFail = TReport.isFailure (TReport.statusOf r)
-    allowedHere = wasFail && anyIdMatches allowIds r.resultId
-    status = if allowedHere then "allow" else TReport.statusText (TReport.statusOf r)
-  in CaseResult
-    r.resultId
-    status
-    (checks - failed)
-    failed
-    checks
-    r.resultMs
-    []
-    []
-    jf.jfRuns
-    jf.jfMin
-    jf.jfMax
-    jf.jfFlips
-
 -- | 内部：是否是 `jitter` 事件。
 isJitterEvent : TBundle.Event -> Bool
 isJitterEvent e = e.eventKind == "jitter"
@@ -2624,7 +2541,7 @@ runRepeated env c fuel i acc =
       runRepeated env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
 
 -- | 内部：steps 的实际动作行。
-stepsRun : Env -> Case -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ClockOp :: Named "default" ProcessOp :: EffCore.Nil) CaseResult
+stepsRun : Env -> Case -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ClockOp :: Named "default" ProcessOp :: EffCore.Nil) StepsOutcome
 stepsRun env c path = stepsCase env c path
 
 -- | 内部：steps 的 body；执行交给 `stepsCase`，结果映射成 `Test.Expect`。
@@ -2632,21 +2549,21 @@ stepsBody : Env -> Case -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 stepsBody env c path =
   do
     res <- TEnv.runScoped (scope (stepsRun env c path))
-    _ <- TEnv.emit "suite.status" res.resStatus
-    _ <- TEnv.emit "suite.ms" (strOfInt res.resMs)
-    checkLegacyAll res.resAssertions
-    case res.resStatus of
-      "skip" => TEnv.skipCase (join "; " res.resMessages)
-      "fail" => if res.resFail > 0 then pure MkUnit else TEnv.hardFail (TExpect.failureOf "case" "" (join "\n" res.resMessages) "steps case failed")
+    _ <- TEnv.emit "suite.status" res.soStatus
+    _ <- TEnv.emit "suite.ms" (strOfInt res.soMs)
+    checkAllSteps res.soChecks
+    case res.soStatus of
+      "skip" => TEnv.skipCase (join "; " res.soMessages)
+      "fail" => if res.soFail > 0 then pure MkUnit else TEnv.hardFail (TExpect.failureOf "case" "" (join "\n" res.soMessages) "steps case failed")
       _ => pure MkUnit
 
 -- | 内部：legacy 断言 → `Test.Expect`（在 case body 行里）。
-checkLegacyAll : List Assertion -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-checkLegacyAll [] = pure MkUnit
-checkLegacyAll (a :: rest) =
+checkAllSteps : List TExpect.Expectation -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+checkAllSteps [] = pure MkUnit
+checkAllSteps (e :: rest) =
   do
-    TEnv.check (TExpect.expectTrue a.assertionName a.assertionOk a.assertionDetail)
-    checkLegacyAll rest
+    TEnv.check e
+    checkAllSteps rest
 
 -- | 内部：`--list`：id 由 `Test.Case` 渲染。
 listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> SuiteOpts -> Suite -> List Case -> Eff r Int
