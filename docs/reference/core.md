@@ -142,7 +142,9 @@ data Term where
 - **表现层 cast**：`prim_erase` 是隐藏 intrinsic，`IntrinsicOp.OpIdentity`
   让求值期把它归约为唯一实参；`Core.Eval.applyValueFuel` 另外在**函数位置**直接消去，
   避免 `(prim_erase h) k` 累积成多实参中性项。因此 cast 对定义性相等 / 正规化 / 核心求值
-  完全透明，不改变 0/1/ω 判据（应用记 `Rig1`，不放大线性用量）。
+  完全透明，不改变 0/1/ω 判据（应用记 `Rig1`，不放大线性用量）。Elab 插 `prim_erase`
+  与 Lowering 插 `IrCast` 的条件是同一个谓词 `needsRuntimeCastFlag`（擦除位置恒 False，
+  运行时位置按不透明表示判定）。
 
 ## 6. case 规范形与可达性
 
