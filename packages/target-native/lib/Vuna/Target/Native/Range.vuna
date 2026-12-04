@@ -237,3 +237,47 @@ factsElse env (IrRtApp sym [a, b]) =
         Nothing => []
         Just r => narrow env binderId r
 factsElse _ _ = []
+
+-- ---------------------------------------------------------------
+-- Nat case / let 的事实
+-- ---------------------------------------------------------------
+-- | scrutinee 必须就是某个 binder：cast / tail 不改值；其它形状（调用、字面量）
+--   不产生变量事实，避免把不同来源的值当成同一个变量。
+scrutBinderId : Ir -> Maybe Int
+scrutBinderId (IrVar b) = Just b.irBinderId
+scrutBinderId (IrCast _ _ inner) = scrutBinderId inner
+scrutBinderId (IrTail inner) = scrutBinderId inner
+scrutBinderId _ = Nothing
+
+-- | `IrNatCase` 的 0 分支：scrutinee 恰为 0。
+export factsNatZero : List (Int, Int, Int) -> Ir -> List (Int, Int, Int)
+factsNatZero env scrut =
+  case scrutBinderId scrut of
+    Nothing => []
+    Just binderId => narrow env binderId (0, 0)
+
+-- | `IrNatCase` 的后继分支：Nat / Fin 的 scrutinee 非零，因此 `>= 1`。
+export factsNatSucc : List (Int, Int, Int) -> Ir -> List (Int, Int, Int)
+factsNatSucc env scrut =
+  case scrutBinderId scrut of
+    Nothing => []
+    Just binderId => narrow env binderId (1, nativeMaxInt)
+
+-- | 绑定 telescope 里的运行时 binder（保持顺序，跳过擦除占位）。
+runtimeBindersOf : List IrBinder -> List IrBinder
+runtimeBindersOf [] = []
+runtimeBindersOf (b :: rest) =
+  if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
+
+-- | `let x = e in body`：绑定 telescope 恰好一个运行时 binder 时，`x` 继承 `e`
+--   的已知区间。多 binder（record 字段模式）各 binder 不等于 scrutinee；`e` 的区间
+--   不确定（全域）也不建事实。
+export factsLet : List (Int, Int, Int) -> List IrBinder -> Ir -> List (Int, Int, Int)
+factsLet env bs scrut =
+  case runtimeBindersOf bs of
+    [b] =>
+      let
+        r = rangeOf env scrut
+        known = firstOf r /= nativeMinInt || secondOf r /= nativeMaxInt
+      in if known then narrow env b.irBinderId r else []
+    _ => []
