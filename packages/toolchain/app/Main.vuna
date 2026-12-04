@@ -3,15 +3,11 @@
 -- 注册的命令面见 `Vuna.Cli.Spec`，接线见 `Vuna.Cli.Registry`；`--vuna-describe [FILE]`
 -- 输出 describe 协议 v1 的命令表，供入口收集。
 --
--- `Vuna.Inspect.*` 是 `vuna-dev` 与 `vuna test` 进程内 `cli:` 分派共用的源码检查实现
--- （`map` / `api` / `goal` / `errors`）。它不在产品命令的运行路径上，但属于本包导出面，
--- 必须进入口闭包，否则 `iface-skip partial`（`checks.vuna-single-pass` 守）。
+-- 导出面由 `toolchain/vuna.toml` 的 `[export].modules` 自动进入入口闭包，不要在这里
+-- 手写；新增导出模块不需要改本文件。
 --
 -- 工具链自采样只在显式设置 `VUNA_OBS_SAMPLE` 时启用（`vuna dev obs run --sample ...` 会设置它）。
 import Vuna.Cli.Registry
-import Vuna.Inspect.Errors
-import Vuna.Inspect.Index
-import Vuna.Inspect.Spec
 import Obs as Obs
 import Base.Effect.Types as EffTypes
 import Base.Effect.Tty as EffTty

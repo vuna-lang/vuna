@@ -14,6 +14,7 @@ import Vuna.Compiler.Loader.Layers
 import Vuna.Compiler.Base.Diagnostics.Loader
 import Vuna.Compiler.Loader.Expand
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Source
 import Vuna.Compiler.Base.Diagnostics.Warning
 import Vuna.Compiler.Base.Diagnostics.Rn
 import Base.Container.HashMap as HashMap
@@ -930,6 +931,45 @@ notEmptyList : List a -> Bool
 notEmptyList [] = False
 notEmptyList (_ :: _) = True
 
+-- | 入口精化的额外根：本包 `[export].modules`（减去入口模块自身）。
+--
+-- 只在被加载的入口就是包入口时生效：`[export]` 是**包级**承诺，单文件 / LSP 路径
+-- （入口不是 `packageEntry`）不算一次包加载，不该把导出面拉进来。
+--
+-- 单独列成额外根，而不是要求入口 import 覆盖：写侧完整性按导出面判
+-- （`Compile.exportedOwnOf`），否则入口闭包一旦漏掉某个导出模块就不写接口、再补一遍
+-- lib check（同一份源码精化两遍）。合成 import 不带 span，与隐式 Prelude 同口径。
+packageExportRoots : PackageContext -> String -> List Import
+packageExportRoots ctx entry =
+  case contextPackageOf ctx of
+    Nothing => []
+    Just pkg =>
+      if normalizePath entry == normalizePath (packageEntry pkg) then
+        case packageExports pkg of
+          Nothing => []
+          Just names => map (\n => Import n False Nothing noNodeRef) (filter (\n => n /= entryModuleOfPath entry) names)
+      else
+        []
+
+-- | 入口闭包的模块加载：先入口自己的 import（+ 隐式 Prelude），再本包导出面。
+-- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `app/`。
+-- 与入口 import 重叠的模块在第一遍已命中，`loadAll` 不重复加载也不改变顺序。
+loadEntryClosure : Member nFs FsOp r => PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import -> Eff r (Check (List Module))
+loadEntryClosure ctx rset entry allowApp preloaded imports implicit =
+  do
+    modulesR <-
+      loadAll
+        loaderFuel
+        rset
+        (contextPackageName ctx)
+        allowApp
+        preloaded
+        []
+        (append imports implicit)
+    case modulesR of
+      ErrC e => pure (ErrC e)
+      OkC modules => loadAll loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx entry)
+
 -- 接口模式加载。`preloaded` 是依赖包里**已解析**的模块（来自模块接口），
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
 -- 仍按源码加载；模块表的顺序约定与 `loadAll` 一致（新加载模块前插，dependents-first），
@@ -966,7 +1006,7 @@ loadProjectWithPreloaded ctx entry preloaded =
                         ErrC e => pure (ErrC e)
                         OkC implicit =>
                           do
-                            modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath entry) preloaded [] (append imports implicit)
+                            modulesR <- loadEntryClosure ctx rset entry (isAppSourcePath entry) preloaded imports implicit
                             pure (
                                 case modulesR of
                                   ErrC e => ErrC e

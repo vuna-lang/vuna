@@ -3,31 +3,12 @@
 import Vuna.Compiler.Driver.CompilerCli
 import Vuna.Target.Ocaml.Model
 import Vuna.Target.Ocaml.Render
--- 包接口面：下面这些模块不在编译器的运行路径上，但属于 compiler 包的导出面
--- （工具链与 examples/infra 消费）。显式 import 让它们进入入口闭包：seed 与包 iface
--- 都按入口闭包生成。
---
--- **不变量（已放宽）**：写侧完整性按 `compiler/vuna.toml` 的 `[export].modules` 判
--- （`Compile.writeIfaceShadow` 的 `exportedOwnOf`），不再要求「入口闭包覆盖 lib 根下
--- 全部 `.vuna`」——未导出的内部模块不参与判据。但**导出模块仍必须被入口闭包覆盖**：
--- 否则 `iface-skip partial`（不写接口），`Compile.checkPackage` 于是补一遍 lib check，
--- 同一份源码精化两遍（冷 `check compiler` 实测 21.5 s vs 单遍 12.5 s）。
--- 新增导出模块时同步补这里的 import。
--- 只服务工具链/调试的模块不要进 `[export]`：放到 `packages/cli/`（例：`Vuna.Cli.IrDump`），
--- 否则要么进 seed（越过「工具链不进 TCB」），要么让 check 每轮精化两遍。
--- 门禁：`checks.vuna-single-pass`（冷 check 不许出现 `iface-skip`、`collectSigs-done` 必须为 1）。
-import Vuna.Compiler.Frontend.Canonical.Ast
-import Vuna.Compiler.Frontend.Canonical.Pkg
-import Vuna.Compiler.Core.Canonical
-import Vuna.Compiler.Elab.Canonical
-import Vuna.Compiler.Base.Bytes
-import Vuna.Compiler.Frontend.Cst
-import Vuna.Compiler.Frontend.Macro
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Base.Hash
-import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Base.Obs
-import Vuna.Compiler.Driver.Compile.ToolSession
+-- 编译器包的导出面由 `compiler/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
+-- 不要在这里手写；新增导出模块不需要改本文件。只服务工具链/调试的模块不要进
+-- `[export]`：放到 `packages/cli/`（例：`Vuna.Cli.IrDump`），否则会进 seed
+-- （越过「工具链不进 TCB」）。
+-- 门禁：`checks.vuna-single-pass`（冷 check 不许出现 `iface-skip`、`collectSigs-done` 必须为 1）。
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
 import Base.Class.Monad as Monad
