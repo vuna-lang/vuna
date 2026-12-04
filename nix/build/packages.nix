@@ -448,19 +448,21 @@ let
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
-        cp ${vuna-ocaml-seed}/bin/vuna-seed "$out/bin/vuna-compiler"
-        cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
+        cp ${vuna-ocaml-seed-compiler}/bin/vuna-compiler "$out/bin/vuna-compiler"
+        cp ${vuna-ocaml-seed-compiler}/cache-tag "$out/cache-tag"
         cp -r ${baseSrc} "$out/base"
         # 应用面观测库是生态包：随产品安装源码，用户显式写路径依赖后使用。
         cp -r ${obsSrc} "$out/obs"
         # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Run.wasmRunner` 按此布局查找）。
         cp -r ${wasmHostSrc} "$out/share/vuna/wasm-host"
-        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
+        if [ -f ${vuna-ocaml-seed-compiler}/build-id ]; then cp ${vuna-ocaml-seed-compiler}/build-id "$out/build-id"; fi
       '';
 
   # 自动化 / 工具面的默认组合：CLI + 插件目录，用 `VUNA_EXEC_PATH` 串联，不复制成产品包。
-  # `vuna-ocaml-compiler-with-native` 已把 native 插件放在自己 `bin/` 里，compiler 的
-  # `<exeDir>` 就能找到它；wasm 插件单独一个目录进 exec path。
+  # 编译器插件与产品一致用**已安装的 seed 二进制**（`vuna-ocaml-seed-compiler`），不用
+  # stage 1：库包 store 由 seed 构建，插件派生的 `cache-tag` / `build-id` 也是 seed 身份；
+  # exec path 上的编译器必须同身份，否则工具进程与编译器各算一套 `pkgEnv`，跨进程的模块
+  # 接口 / 依赖哈希必然失配（44p / 44l1 的 `iface-miss` 就是这条）。
   automationPlugins = [
     vuna-toolchain
     vuna-fmt
@@ -468,7 +470,8 @@ let
     vuna-lsp
     vuna-repl
     vuna-test
-    vuna-ocaml-compiler-with-native
+    vuna-ocaml-seed-compiler
+    vuna-target-native
     vuna-target-wasm
   ];
   automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
@@ -641,6 +644,25 @@ let
     host = "native";
     backends = [ "native" ];
   };
+
+  # 已安装的 seed 编译器（`vuna-compiler` 名字 + seed 身份文件）。产品 bundle 与自动化 /
+  # 测试 exec path 都用它，保证「编译器 / 插件 / 库包 store」三处的 `build-id`、`cache-tag`
+  # 同源；stage 1 只留给 `seed-selfhost` 这类构建期门禁。
+  vuna-ocaml-seed-compiler =
+    pkgs.runCommand "vuna-ocaml-seed-compiler-${version}"
+      {
+        meta = {
+          description = "vuna seed compiler installed as vuna-compiler (seed identity)";
+          mainProgram = "vuna-compiler";
+          license = lib.licenses.mit;
+        };
+      }
+      ''
+        mkdir -p "$out/bin"
+        cp ${vuna-ocaml-seed}/bin/vuna-seed "$out/bin/vuna-compiler"
+        cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
+        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
+      '';
 
   # 浏览器可跑面冒烟（e2e / 按需；**不进 `checks` 门禁**）：Playwright 驱动
   # `pkgs.playwright-driver` 的 chromium（revision 与 `pkgs.playwright` 对齐），
@@ -844,6 +866,7 @@ let
       vuna-dev
       vuna-web-cli
       vuna-plugin-web
+      vuna-ocaml-seed-compiler
       vuna-ocaml-compiler-with-native
       vuna-target-wasm
       # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
@@ -869,6 +892,7 @@ in
     vuna-target-wasm
     vuna-plugin-web
     vuna-ocaml-seed
+    vuna-ocaml-seed-compiler
     vuna-native-seed
     vuna-ocaml-compiler
     vuna-native-compiler
