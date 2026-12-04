@@ -33,7 +33,7 @@ for id in $TOP; do
 done
 
 mkdir -p "$OUT"
-"$VUNA" test --all --no-units --jobs "$JOBS" --repeat "$REPEAT" --seed "$SEED" "$@" \
+"$VUNA" test --all --no-pkg-tests --jobs "$JOBS" --repeat "$REPEAT" --seed "$SEED" "$@" \
   | tee "$OUT/jitter.log" \
   | grep '^jitter:' > "$OUT/jitter.tsv" || true
 
