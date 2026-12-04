@@ -103,6 +103,7 @@
 110_plugin_requires.steps	help,fake	cli-text
 66_log.steps	build	artifact-exec;build-link;cli-text
 67_term_size_cap.steps	run	artifact-exec;cli-text
+47d_test_typed_case.steps	test	runner-process-semantics	runner
 68_step_timeout_kill.steps	suite	runner-process-semantics	runner
 69_cli_timeout.steps	suite	runner-process-semantics	runner
 70_run_sweep.steps	suite	runner-process-semantics	runner
