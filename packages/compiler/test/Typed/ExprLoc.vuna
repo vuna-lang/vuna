@@ -1,7 +1,7 @@
 -- #84 / #82：表达式级位置标注（`@ir@at`）的闭环。
 --
 -- Lowering 在可能失败的调用点包一层 `IrRtApp @ir@at [文件, 行, 列, 表达式]`；
--- OCaml 后端把它渲染成 `#line` + `dtp_at "<文件>:<行>:<列>"`，运行时错误据此报
+-- OCaml 后端把它渲染成 `#line` + `try … with dt_at_reraise "<文件>:<行>:<列>"`，运行时错误据此报
 -- 表达式位置；native / wasm 在入口剥掉（求值等于内层表达式）。
 --
 -- 这里锁三件事：
@@ -29,9 +29,9 @@ cases = caseTable "expr-loc" results
 results : List (String, Bool)
 results =
   [
-    ("renders-expression-line", String.contains "dtp_at \"app/Main.vuna:7:3\"" rendered),
+    ("renders-expression-line", String.contains "dt_at_reraise \"app/Main.vuna:7:3\"" rendered),
     ("renders-line-directive", String.contains "# 7 \"app/Main.vuna\"" rendered),
-    ("not-definition-line", not (String.contains "dtp_at \"app/Main.vuna:2" rendered)),
+    ("not-definition-line", not (String.contains "dt_at_reraise \"app/Main.vuna:2" rendered)),
     ("strip-recovers-inner", stripRecoversInner),
     ("ocaml-only", irRtSupports "ocaml" irRtLocSym && not (irRtSupports "native" irRtLocSym)),
     ("may-raise-set",
@@ -57,7 +57,7 @@ locatedIr =
     [IrStr (spanFile exprSpan), IrInt (spanStartLine exprSpan), IrInt (spanStartCol exprSpan), innerIr]
 
 shared : IrShared
-shared = IrShared [] Nothing False False False [] [] False False
+shared = IrShared [] Nothing False False False [] [] False False False
 
 locatedDef : IrDef
 locatedDef = IrDef "main" 0 [] (Just IrTyInt) locatedIr False False (Just definitionSpan)
