@@ -657,27 +657,33 @@ exportFilterOf sf tyName =
     Just (TypeExportAll some)
   else if specBare || itemBare then Just TypeExportBare else Nothing
 
+-- | 内部：导出声明是否以 `(..)` 导出该类型的全部成员。
 exportSpecAll : String -> ExportSpec -> Bool
 exportSpecAll tyName (ESType name EMAll _) = name == tyName
 exportSpecAll tyName _ = False
 
+-- | 内部：导出声明以 `Only` 列出的成员（类型名不匹配时为空）。
 exportSpecMembers : String -> ExportSpec -> List String
 exportSpecMembers tyName (ESType name (EMOnly members) _) = if name == tyName then members else []
 exportSpecMembers tyName _ = []
 
+-- | 内部：导出声明是否只导出该类型名（不含构造子）。
 exportSpecBare : String -> ExportSpec -> Bool
 exportSpecBare tyName (ESType name EMNone _) = name == tyName
 exportSpecBare tyName (ESValue name _) = name == tyName
 exportSpecBare tyName _ = False
 
+-- | 内部：模块头导出项是否以 `(..)` 导出该类型的全部成员。
 exportItemAll : String -> ExportItem -> Bool
 exportItemAll tyName (XTypeAll name sp) = name == tyName
 exportItemAll tyName _ = False
 
+-- | 内部：模块头导出项以 `Only` 列出的成员（类型名不匹配时为空）。
 exportItemMembers : String -> ExportItem -> List String
 exportItemMembers tyName (XTypeSome name members sp) = if name == tyName then members else []
 exportItemMembers tyName _ = []
 
+-- | 内部：模块头导出项是否只导出该类型名（不含构造子）。
 exportItemBare : String -> ExportItem -> Bool
 exportItemBare tyName (XBare name sp) = name == tyName
 exportItemBare tyName _ = False
@@ -863,6 +869,7 @@ splitEntries g =
           Just tyText => Just ((firstOf entry, tyText), secondOf entry)
     ) g.dtGoalInfoSplits
 
+-- | 内部：在洞上下文的「名字 → 类型文本」表里取第一个同名类型。
 lookupCtxTy : String -> List (String, String) -> Maybe String
 lookupCtxTy name [] = Nothing
 lookupCtxTy name ((n, ty) :: rest) = if n == name then Just ty else lookupCtxTy name rest
@@ -875,6 +882,7 @@ lookupCtxTy name ((n, ty) :: rest) = if n == name then Just ty else lookupCtxTy 
 holeInTypePosition : SourceFile -> Int -> Int -> Bool
 holeInTypePosition sf line col = anyOf (declHasTypeHole line col) sf.sourceFileDecls
 
+-- | 内部：声明里是否有落在类型位置的洞。
 declHasTypeHole : Int -> Int -> Decl -> Bool
 declHasTypeHole line col (DSig _ _ ty _) = typeHoleIn True line col ty
 declHasTypeHole line col (DAxiom _ ty _) = typeHoleIn True line col ty
@@ -888,18 +896,23 @@ declHasTypeHole line col (DInstance ctxE head _methods _) =
   anyOf (typeHoleIn True line col) ctxE || typeHoleIn True line col head
 declHasTypeHole line col (DFun _ _ body _) = typeHoleIn False line col body
 
+-- | 内部：构造子类型里的类型位置洞。
 ctorTypeHole : Int -> Int -> Ctor -> Bool
 ctorTypeHole line col c = typeHoleIn True line col (ctorType c)
 
+-- | 内部：record 字段类型里的类型位置洞。
 fieldTypeHole : Int -> Int -> Field -> Bool
 fieldTypeHole line col f = typeHoleIn True line col (fieldType f)
 
+-- | 内部：class 方法类型里的类型位置洞。
 methodTypeHole : Int -> Int -> ClassMethod -> Bool
 methodTypeHole line col m = typeHoleIn True line col (m.classMethodType)
 
+-- | 内部：从初始位置标记开始遍历，判断洞是否落在类型位置。
 typeHoleIn : Bool -> Int -> Int -> Expr -> Bool
 typeHoleIn inType line col e = typeHoleGo 200000 (append [(inType, e)] []) line col
 
+-- | 内部：`typeHoleIn` 的显式工作栈循环（fuel 限制总步数）。
 typeHoleGo : Int -> List (Bool, Expr) -> Int -> Int -> Bool
 typeHoleGo fuel queue line col =
   if fuel <= 0 then
@@ -910,16 +923,20 @@ typeHoleGo fuel queue line col =
       (inType, e) :: rest => if inType && exprHasHoleAt line col e then True else typeHoleGo (fuel - 1) (append (childrenOf inType e) rest) line col
 
 -- 类型位置：所有直接子表达式仍在类型位置（类型里的注解 / 应用都是类型）。
+-- | 内部：按当前位置是否为类型位置，返回直接子表达式及其位置标记。
 childrenOf : Bool -> Expr -> List (Bool, Expr)
 childrenOf True e = map (\c => (True, c)) (exprChildren e)
 childrenOf False e = valueChildren e
 
+-- | 内部：case 分支体。
 altBodyOf : Alt -> Expr
 altBodyOf a = a.altBody
 
+-- | 内部：局部函数子句体。
 clauseBodyOf : LocalClause -> Expr
 clauseBodyOf c = c.lcBody
 
+-- | 内部：值位置的直接子表达式（签名 / Pi / 注解进入类型位置）。
 valueChildren : Expr -> List (Bool, Expr)
 valueChildren (EVar _ _) = []
 valueChildren (EInt _ _) = []
@@ -952,6 +969,7 @@ valueChildren (ERecUpdate base fields _) =
 valueChildren (EDo stmts _) = concatMap doStmtChildren stmts
 valueChildren (EInterp parts _) = concatMap interpPartChildren parts
 
+-- | 内部：`let` / `where` 绑定里的签名与值子表达式（带位置标记）。
 bindingChildren : Binding -> List (Bool, Expr)
 bindingChildren b =
   let
@@ -965,15 +983,18 @@ bindingChildren b =
         BClauses clauses => map (\c => (False, clauseBodyOf c)) clauses
   in append sigKids valueKids
 
+-- | 内部：do 语句里的子表达式（带位置标记）。
 doStmtChildren : DoStmt -> List (Bool, Expr)
 doStmtChildren (DBind _ v _) = [(False, v)]
 doStmtChildren (DExpr v _) = [(False, v)]
 doStmtChildren (DLet binds _) = concatMap bindingChildren binds
 
+-- | 内部：字符串插值段里的子表达式（带位置标记）。
 interpPartChildren : InterpPart -> List (Bool, Expr)
 interpPartChildren (IPText _) = []
 interpPartChildren (IPHole pe) = [(False, pe)]
 
+-- | 内部：表达式的一层全部子表达式（不区分类型 / 值位置）。
 exprChildren : Expr -> List Expr
 exprChildren (EVar _ _) = []
 exprChildren (EInt _ _) = []
@@ -991,6 +1012,7 @@ exprChildren (ERecUpdate base fields _) = append [base] (map secondOf fields)
 exprChildren (EDo stmts _) = concatMap doStmtExprs stmts
 exprChildren (EInterp parts _) = mapMaybe interpPartExpr parts
 
+-- | 内部：绑定声明的一层全部子表达式。
 bindingExprs : Binding -> List Expr
 bindingExprs b =
   let
@@ -1004,11 +1026,13 @@ bindingExprs b =
         BClauses clauses => map clauseBodyOf clauses
   in append sigKids valueKids
 
+-- | 内部：do 语句的一层全部子表达式。
 doStmtExprs : DoStmt -> List Expr
 doStmtExprs (DBind _ v _) = [v]
 doStmtExprs (DExpr v _) = [v]
 doStmtExprs (DLet binds _) = concatMap bindingExprs binds
 
+-- | 内部：插值段里的表达式（纯文本返回 `Nothing`）。
 interpPartExpr : InterpPart -> Maybe Expr
 interpPartExpr (IPText _) = Nothing
 interpPartExpr (IPHole pe) = Just pe
@@ -1023,6 +1047,7 @@ isHoleToken name =
       c :: _ => c == 63
       [] => False
 
+-- | 内部：表达式本身是否为覆盖光标的洞 token。
 exprHasHoleAt : Int -> Int -> Expr -> Bool
 exprHasHoleAt line col (EVar name sp) =
   if isHoleToken name then
@@ -1035,6 +1060,7 @@ exprHasHoleAt line col (EVar name sp) =
     False
 exprHasHoleAt line col _ = False
 
+-- | 内部：对洞上下文里每个可 split binder 依次生成 case split 动作。
 ctxSplitActions : Member nFs FsOp r => String -> String -> SourceFile -> List Root -> List String -> DtGoalInfo -> Eff r (List Json)
 ctxSplitActions uri text sf roots preludeModules g =
   concatMapEff
