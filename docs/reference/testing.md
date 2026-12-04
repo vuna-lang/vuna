@@ -184,7 +184,9 @@ codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，非入�
 
 逐模块 codegen 文本复用：构建桶里的 `.codegen-reuse/<unit>.meta` 记录模块键（输入摘要
 `cmAddr` + 编译器二进制身份）、输出路径与直接依赖；键命中且 `.ml` 存在时跳过该模块的
-lowering / 生成，只生成入口 `Main`。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）。
+lowering / 生成，只生成入口 `Main`。unit 效果入口与 typed wrapper 的冷构建都走这套：typed wrapper 也走
+`dtEvalTestEntry` + `compilePreparedTestEntry`（当前 typed 模块从源码精化，其余模块复用
+clean 接口）。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）。
 
 默认缓存根与 suite 相同：`<项目根>/.local/test-cache`；`--cache-dir DIR` 可覆盖（相对路径按
 项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/unit` 即可回收。纯值入口

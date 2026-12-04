@@ -453,7 +453,7 @@ caseBody cache ctx inputs clean spec =
   do
     env <- TEnv.askEnv
     if spec.specTyped then
-      runTypedCase env cache ctx inputs spec
+      runTypedCase env cache ctx inputs clean spec
     else
       do
         key <- unitCacheKey cache inputs spec.specRel (specPath spec)
@@ -466,7 +466,7 @@ caseBody cache ctx inputs clean spec =
             evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean (specPath spec)))
             case evalR of
               ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-              OkC pte => if pte.pteKind == "Eff" then runPreparedCase env cache ctx inputs spec pte cacheDir key else pureValue pte.pteKind pte.pteOutput
+              OkC pte => if pte.pteKind == "Eff" then runPreparedCase env cache ctx inputs spec (specPath spec) pte cacheDir key (\bin => [bin]) else pureValue pte.pteKind pte.pteOutput
 
 -- | 内部：纯值判定。
 pureValue : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -653,8 +653,8 @@ unitLockOps =
   Lock.MkLockOps unitMakeDirExclusive unitSleepMicros TEnv.hostRemoveTree TEnv.hostEnsureDir
 
 -- | 内部：效果测试：未命中缓存时产码 / 链接，成功后把二进制放进缓存再执行。
-runPreparedCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> UnitSpec -> PreparedTestEntry -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runPreparedCase env cache ctx inputs spec pte cacheDir key =
+runPreparedCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> UnitSpec -> String -> PreparedTestEntry -> String -> String -> (String -> List String) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runPreparedCase env cache ctx inputs spec entryPath pte cacheDir key argvFor =
   do
     let
       buildDir = unitBuildDir cache env
@@ -667,7 +667,7 @@ runPreparedCase env cache ctx inputs spec pte cacheDir key =
     _ <-
       Lock.withBuildLock unitLockOps buildDir (
           do
-            compiled <- TEnv.runScoped (scope (compilePreparedUnit inputs ctx (specPath spec) buildDir pte))
+            compiled <- TEnv.runScoped (scope (compilePreparedUnit inputs ctx entryPath buildDir pte))
             case compiled of
               ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
               OkC _ =>
@@ -678,7 +678,7 @@ runPreparedCase env cache ctx inputs spec pte cacheDir key =
                     Nothing =>
                       do
                         _ <- storeUnitBinary cache cacheDir buildDir caseDir key
-                        runTestProcess caseDir buildDir outDir spec.specTimeout ["bin/vuna-test"]
+                        runTestProcess caseDir buildDir outDir spec.specTimeout (argvFor "bin/vuna-test")
         )
     pure MkUnit
 
@@ -720,9 +720,16 @@ storeUnitBinary _cache cacheDir buildDir caseDir key =
         )
     pure MkUnit
 
+-- | 内部：typed wrapper 的 clean 集合去掉当前 typed 模块本身。
+--
+-- 当前模块要从源码精化（它的 `cases` 值要重新生成）；其余同包模块仍可走接口复用。
+typedCleanFor : String -> Maybe (List ModuleState) -> Maybe (List ModuleState)
+typedCleanFor _ Nothing = Nothing
+typedCleanFor moduleName (Just states) = Just (filter (\st => msNameOf st /= moduleName) states)
+
 -- | 内部：typed case：先查缓存；未命中才生成 wrapper 并编译。
-runTypedCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runTypedCase env cache ctx inputs spec =
+runTypedCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runTypedCase env cache ctx inputs clean spec =
   do
     let wrapperText = typedWrapperSource spec
     key <- typedCacheKey cache inputs spec wrapperText
@@ -738,46 +745,24 @@ runTypedCase env cache ctx inputs spec =
           wrapper = "${wrapperDir}/Main.vuna"
         _ <- TEnv.hostEnsureDir wrapperDir
         _ <- TEnv.hostWriteFile wrapper wrapperText
-        runCompiledCase env cache ctx inputs spec wrapper cacheDir key
-
--- | 内部：编译入口到私有目录的实际动作行。
-compileUnitIn : SplitInputs -> PackageContext -> String -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
-compileUnitIn inputs ctx sourcePath outDir = compileToDirGiven inputs ctx sourcePath False outDir
+        evalR <- TEnv.runScoped (scope (evalEntry ctx inputs (typedCleanFor (typedModuleOf spec.specRel) clean) wrapper))
+        case evalR of
+          ErrC e =>
+            do
+              _ <- TEnv.hostRemoveTree wrapperDir
+              TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+          OkC pte =>
+            if pte.pteKind == "Eff" then
+              runPreparedCase env cache ctx inputs spec wrapper pte cacheDir key (typedRunArgv env cache)
+            else
+              do
+                _ <- TEnv.hostRemoveTree wrapperDir
+                TEnv.check (TExpect.expectTrue "typed" False "typed wrapper main must be Eff, got ${pte.pteKind}")
 
 -- | 内部：测试入口的编译（行固定为测试宿主提供的能力）。
 compilePreparedUnit : SplitInputs -> PackageContext -> String -> String -> PreparedTestEntry -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
 compilePreparedUnit inputs ctx entry outDir pte =
   compilePreparedTestEntry inputs ctx entry outDir pte
-
--- | 内部：typed case 的编译 + 构建 + 运行（wrapper 源来自本 case 私有目录）。
-runCompiledCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> UnitSpec -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runCompiledCase env cache ctx inputs spec sourcePath cacheDir key =
-  do
-    let
-      buildDir = unitBuildDir cache env
-      caseDir = caseDirOf env spec.specId
-      outDir = caseBinOf env spec.specId
-    _ <- TEnv.hostEnsureDir buildDir
-    _ <- TEnv.hostEnsureDir "${buildDir}/bin"
-    _ <- TEnv.hostEnsureDir caseDir
-    _ <- TEnv.hostEnsureDir outDir
-    _ <-
-      Lock.withBuildLock unitLockOps buildDir (
-          do
-            compiled <- TEnv.runScoped (scope (compileUnitIn inputs ctx sourcePath buildDir))
-            case compiled of
-              ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-              OkC _ =>
-                do
-                  built <- buildShared buildDir outDir spec.specTimeout
-                  case built of
-                    Just msg => buildFailed caseDir msg
-                    Nothing =>
-                      do
-                        _ <- storeUnitBinary cache cacheDir buildDir caseDir key
-                        runTestProcess caseDir buildDir outDir spec.specTimeout (typedRunArgv env cache "bin/vuna-test")
-        )
-    pure MkUnit
 
 -- | 内部：`build.sh` 链接；成功给 `Nothing`，失败给可读消息（不清理 case 目录）。
 buildShared : String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
