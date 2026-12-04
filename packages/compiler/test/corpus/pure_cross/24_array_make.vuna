@@ -3,4 +3,4 @@ import Base.Data.List as List
 import Base.Data.Nat as Nat
 
 main : Int
-main = foldl (\acc => \x => acc + x) 0 (toList (make (natFromInt 4) 7))
+main = List.foldl (\acc => \x => acc + x) 0 (toList (make (natFromInt 4) 7))
