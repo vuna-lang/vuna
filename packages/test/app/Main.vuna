@@ -1,25 +1,10 @@
 -- | vuna-test：包内测试命令插件入口（`vuna test` 由入口进程发现并转交）。
 --
 -- 命令面见 `Vuna.Cli.Test.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
--- `Test.*` 是导出面（依赖方只用它们），显式 import 让导出模块进入入口闭包，
--- 避免写接口时补做一遍 lib check。
+-- `Test.*` 导出面由 `test/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
+-- 不要在这里手写；新增导出模块不需要改本文件。
 import Vuna.Cli.Test.Registry
 import Obs as Obs
-import Test.Bundle
-import Test.Case
-import Test.Driver
-import Test.Engine
-import Test.Env
-import Test.Expect
-import Test.Fixture
-import Test.Host
-import Test.HostReal
-import Test.Kit
-import Test.Project
-import Test.Property
-import Test.Report
-import Test.Schedule
-import Test.Source
 import Base.Effect.Types as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
