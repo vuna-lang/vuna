@@ -2,7 +2,7 @@
 # family 配置在包 manifest 的 `[test.family.*]`；这里只放 CI 指标。
 
 [min_cases]
-base = 49
+base = 50
 cli = 166
 compiler = 980
 web-cli = 1
