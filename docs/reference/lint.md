@@ -341,7 +341,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   22 覆盖 `nat-literal`：构造子结果类型、签名、clause / 嵌套 case 模式、表达式与裸 `Zero`，
   以及开放链、`Nat.Zero`、裸 `Succ`、注释/跨行不误报）。
 
-`closed-adt-catch-all` 是 opt-in 规则，规则级回归在 `packages/toolchain/test/ClosedAdtCatchAll.vuna`
+`closed-adt-catch-all` 是 opt-in 规则，规则级回归在 `packages/toolchain/test/Typed/ClosedAdtCatchAll.vuna`
 （两个显式分支的部分覆盖 / 全覆盖 / 非构造子匹配 / 单分支成对匹配不报 / 缺一个构造子 /
 跨文件族 / 同名族歧义）；CLI 面在 `packages/cli/test/steps/39_lint_cli.steps`（`--select`、
 全覆盖零 finding、单分支不报、源码抑制）。

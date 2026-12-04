@@ -10,7 +10,7 @@
 
 | 形态 | 放哪 | 入口 | 断言 / 期望 | 真实示例 |
 | --- | --- | --- | --- | --- |
-| **unit** | `<pkg>/test/*.vuna`（只扫顶层） | `vuna test <pkg>` | `main : String/Int/Bool` 纯值或 `main : Eff ...` 退出码 | `packages/base/test/Thread.vuna`、`packages/toolchain/test/LintExclude.vuna` |
+| **unit** | `<pkg>/test/*.vuna`（只扫顶层） | `vuna test <pkg>` | `main : String/Int/Bool` 纯值或 `main : Eff ...` 退出码 | `packages/base/test/Par.vuna`、`packages/base/test/Thread.vuna` |
 | **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` | `packages/obs/test/Typed/Smoke.vuna`、`packages/compiler/test/Typed/Elab.vuna` |
 | **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） | `packages/compiler/test/corpus/run/01_arithmetic.vuna`、`corpus/dt_err/13_unknown_ctor.vuna` |
 | **scenario** | `<pkg>/test/steps/*.steps` | `vuna test` | 行式 DSL（`run:` / `exit:` / `out-*` / `file-*`） | `packages/cli/test/steps/90_steps_dsl.steps`、`92_build_group.steps` |
