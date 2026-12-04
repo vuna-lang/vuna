@@ -20,6 +20,7 @@ import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Reserved
 import Vuna.Compiler.Frontend.Packages.Pkg
+import Vuna.Compiler.Elab.Driver
 import Vuna.Doc.Comments
 import Vuna.Doc.Types
 import Vuna.Files
@@ -111,10 +112,12 @@ record WalkEnv where
 -- ---------------------------------------------------------------
 -- | 光标处的模块引用 / 局部绑定 hover；解析失败、光标不在 token 上、两类绑定都未命中时返回
 -- `Nothing`（调用方继续走 Index）。
+-- `inferred` 是精化器给出的「位置 → 局部绑定推断类型」：只看语法来源拿不到类型的 binder
+-- （λ / `as` / record pun 等）用这里的类型补全；没有对应项时保持原来的空类型。
 -- `buffers` 是服务器里打开中的文档（path → 文本）；模块 docstring 优先取它，其次走 `isSelf`
 -- 分支，最后才读盘，否则同一模块在它自己的文件与引用它的文件里会显示两个版本。
-export bindingHoverAt : Member nFs FsOp r, Member nEnv EnvOp r => List (String, String) -> String -> Int -> Int -> String -> Eff r (Maybe Json)
-bindingHoverAt buffers uri line col text =
+export bindingHoverAt : Member nFs FsOp r, Member nEnv EnvOp r => List DtLocalBindInfo -> List (String, String) -> String -> Int -> Int -> String -> Eff r (Maybe Json)
+bindingHoverAt inferred buffers uri line col text =
   case parseSource "<lsp>" text of
     ErrC _e => pure Nothing
     OkC sf =>
@@ -128,7 +131,72 @@ bindingHoverAt buffers uri line col text =
               Nothing =>
                 case localBindAt line col text sf tokStart token of
                   Nothing => pure Nothing
-                  Just lb => pure (Just (localHoverJson lb line tokStart token))
+                  Just lb => pure (Just (localHoverJson (withInferredType inferred line col token lb) line tokStart token))
+
+-- | 光标处的局部绑定是否需要精化器补推断类型：命中一个语法类型为空的局部 binder 时为
+-- `True`（调用方据此跑一次容错精化并缓存结果）。
+export bindingHoverNeedsInference : Int -> Int -> String -> Bool
+bindingHoverNeedsInference line col text =
+  case parseSource "<lsp>" text of
+    ErrC _e => False
+    OkC sf =>
+      case tokenAtCursor text line col of
+        Nothing => False
+        Just (tokStart, token) =>
+          case localBindAt line col text sf tokStart token of
+            Just lb => lb.lbType == "" && onBinderName lb line col
+            Nothing => False
+
+-- | 内部：光标是否落在 binder 名字本身（引用点的局部绑定也带 binder 位置，但那里不需要
+-- 推断类型——只补定义处的 hover）。
+onBinderName : LocalBind -> Int -> Int -> Bool
+onBinderName lb line col =
+  line == lb.lbLine && col >= lb.lbCol && col < lb.lbCol + strLength lb.lbName
+
+-- | 内部：用精化器记录的 binder 类型补全局部绑定；位置按 binder 名 + span 包含匹配，
+-- 多个命中取 span 最短的（`as` 模式的 span 覆盖整个模式，内层 binder 各有更短 span）。
+withInferredType : List DtLocalBindInfo -> Int -> Int -> String -> LocalBind -> LocalBind
+withInferredType infos line col token lb =
+  if lb.lbType /= "" then
+    lb
+  else
+    case bestInferred infos line col token Nothing of
+      Nothing => lb
+      Just info => { lb | lbType = info.dtLocalInfoType }
+
+bestInferred : List DtLocalBindInfo -> Int -> Int -> String -> Maybe DtLocalBindInfo -> Maybe DtLocalBindInfo
+bestInferred [] _ _ _ best = best
+bestInferred (info :: rest) line col token best =
+  if info.dtLocalInfoName == token && localInfoCovers info line col then
+    case best of
+      Nothing => bestInferred rest line col token (Just info)
+      Just prev => if localInfoWidth info < localInfoWidth prev then bestInferred rest line col token (Just info) else bestInferred rest line col token best
+  else
+    bestInferred rest line col token best
+
+-- | 内部：两个整数取大者。
+maxInt : Int -> Int -> Int
+maxInt a b = if a >= b then a else b
+
+-- | 内部：binder 的 span 是否覆盖光标（`as` 模式用整个模式 span）。
+localInfoCovers : DtLocalBindInfo -> Int -> Int -> Bool
+localInfoCovers info line col =
+  let
+    sp = info.dtLocalInfoSpan
+    sameLine = line >= spanStartLine sp && line <= spanEndLine sp
+    afterStart = line > spanStartLine sp || col >= spanStartCol sp
+    beforeEnd = line < spanEndLine sp || col <= maxInt (spanStartCol sp) sp.spanEndCol
+  in sameLine && afterStart && beforeEnd
+
+-- | 内部：span 的列宽（单行名字的宽度；跨行返回一个较大的常数）。
+localInfoWidth : DtLocalBindInfo -> Int
+localInfoWidth info =
+  let
+    sp = info.dtLocalInfoSpan
+  in if spanStartLine sp == spanEndLine sp then
+    maxInt 1 (sp.spanEndCol - spanStartCol sp)
+  else
+    1000000
 
 -- | 光标处的模块引用 / 局部绑定的 definition 位置；两类绑定都未命中或目标无法定位时返回
 -- `Nothing`（调用方继续走 Index）。
@@ -884,7 +952,7 @@ patBinders env kind (PVar n sp) mval mty =
 patBinders env kind (PAs n inner sp) mval mty =
   let
     pos = asNamePos env (nodeRefSpan sp) n
-  in LocalBind n kind (firstOf pos) (secondOf pos) (typeTextOf mty) (valueTextOf env mval)
+  in LocalBind n "as" (firstOf pos) (secondOf pos) (typeTextOf mty) (valueTextOf env mval)
     :: patBinders env kind inner mval mty
 patBinders env kind (PCon n ps _) _mval mty =
   patBindersArgs env kind (patArgsDomains env n mty) ps 0

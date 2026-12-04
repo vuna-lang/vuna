@@ -150,6 +150,8 @@ record DocCache where
   dcSuggestions : Maybe (List ((Int, Int), List Json))
   -- | semanticTokens/full 的结果对象（`{data:[...]}`），避免每次请求重跑词法 + parse。
   dcTokens : Maybe Json
+  -- | 精化器记录的局部 binder 推断类型（hover 的 λ / `as` / record pun 补全）。
+  dcLocals : Maybe (List DtLocalBindInfo)
 
 -- | 内部：替换打开的文档表。
 setDocs : List Doc -> LspState -> LspState
@@ -229,7 +231,7 @@ cacheEntryOf : Int -> LspState -> DocCache
 cacheEntryOf key st =
   case lookupDocCache key st.stateDocCache of
     Just e => e
-    Nothing => DocCache Nothing Nothing Nothing
+    Nothing => DocCache Nothing Nothing Nothing Nothing
 
 -- | 内部：记下取消的请求 id（只保留最近 64 个）。
 rememberCancel : Int -> LspState -> LspState
@@ -497,7 +499,7 @@ goalsCompute allowFull allowBuild state uri text key entry =
     case pair of
       (cache2, complete, goals) =>
         let
-          state1 = upsertDocCache key (DocCache (Just (complete, goals)) entry.dcSuggestions entry.dcTokens) (setDiagSession cache2 state)
+          state1 = upsertDocCache key (DocCache (Just (complete, goals)) entry.dcSuggestions entry.dcTokens entry.dcLocals) (setDiagSession cache2 state)
         in pure (state1, goals)
 
 -- | 内部：诊断 suggestion（codeAction 的 quickfix 来源）按 (uri, 内容) 记忆化；同内容只跑
@@ -513,8 +515,25 @@ suggestionsCached state uri text =
       do
         pair <- suggestionsForDoc state.stateDiagSession uri text
         let
-          state1 = upsertDocCache key (DocCache entry.dcGoals (Just (secondOf pair)) entry.dcTokens) (setDiagSession (firstOf pair) state)
+          state1 = upsertDocCache key (DocCache entry.dcGoals (Just (secondOf pair)) entry.dcTokens entry.dcLocals) (setDiagSession (firstOf pair) state)
         in pure (state1, secondOf pair)
+
+-- | 内部：局部 binder 推断类型按 (uri, 内容) 记忆化；只在语法类型为空时触发一次容错精化。
+localsCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => LspState -> String -> String -> Eff r (LspState, List DtLocalBindInfo)
+localsCached state uri text =
+  let
+    key = contentKeyOf uri text
+    entry = cacheEntryOf key state
+  in case entry.dcLocals of
+    Just ls => pure (state, ls)
+    Nothing =>
+      do
+        r <- elabForDoc True False state.stateDiagSession uri text
+        case r of
+          (cache2, _complete, info) =>
+            let
+              state1 = upsertDocCache key (DocCache entry.dcGoals entry.dcSuggestions entry.dcTokens (Just info.dtElabLocals)) (setDiagSession cache2 state)
+            in pure (state1, info.dtElabLocals)
 
 -- | hover：洞目标（包上下文）→ 模块引用 / 局部绑定（parse 级）→ Index 符号的签名与注释。
 handleHover : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
@@ -541,12 +560,18 @@ handleHover msg state =
 handleHoverFallback : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> String -> Int -> Int -> String -> Eff r (Bool, LspState, List Json)
 handleHoverFallback msg state uri line col text =
   do
-    bindHover <- bindingHoverAt (bufferTexts state) uri line col text
+    locals <-
+      if bindingHoverNeedsInference line col text then
+        localsCached state uri text
+      else
+        pure (state, [])
+    let state0 = firstOf locals
+    bindHover <- bindingHoverAt (secondOf locals) (bufferTexts state0) uri line col text
     case bindHover of
-      Just hover => pure (False, state, [responseOk (idOf msg) hover])
+      Just hover => pure (False, state0, [responseOk (idOf msg) hover])
       Nothing =>
         do
-          indexPair <- ensureIndex uri state
+          indexPair <- ensureIndex uri state0
           let
             state1 = firstOf indexPair
             midx = secondOf indexPair
@@ -680,7 +705,11 @@ handleSemanticTokens msg state =
     Nothing =>
       let
         tokens = semanticTokensJson text
-        state1 = upsertDocCache key (DocCache entry.dcGoals entry.dcSuggestions (Just tokens)) state
+        state1 =
+          upsertDocCache
+            key
+            (DocCache entry.dcGoals entry.dcSuggestions (Just tokens) entry.dcLocals)
+            state
       in pure (False, state1, [responseOk (idOf msg) tokens])
 
 -- | documentHighlight：局部绑定走作用域解析，顶层符号用当前文件的同名 ident token。
