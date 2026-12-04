@@ -186,6 +186,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/records-classes.md](docs/reference/records-classes.md) | 记录、class / 实例 / `deriving`、`do` / Monad / 动作 |
 | [docs/reference/effects.md](docs/reference/effects.md) | 效应：Eff 统一动作与行/命名/一次性续延、ST/region、宿主 handler |
 | [docs/reference/stdlib.md](docs/reference/stdlib.md) | 标准库 `vuna-base` 模块清单与 `Prelude` 自动导入 |
+| [docs/reference/containers.md](docs/reference/containers.md) | 容器族：值/句柄、选择规则、每类型契约与类型类矩阵 |
 | [docs/reference/operators.md](docs/reference/operators.md) | 运算符=方法别名、`Eq`/`Ord` 真源、实例落点规则 |
 | [docs/reference/floats.md](docs/reference/floats.md) | `Float` 原语、字面量转换 class（FromString/FromInt/FromFloat）、`deriving`、Prelude/产物影响与核心求值限制 |
 | [docs/reference/conversions.md](docs/reference/conversions.md) | 显式转换 class（Convert / ConvertMaybe）、base 的 Nat/Fin 实例、进入 Fin 的边界 |
