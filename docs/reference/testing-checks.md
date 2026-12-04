@@ -372,10 +372,11 @@ nix build .#vuna-ocaml-seed --out-link result-seed # stage 0 种子编译器
 nix run .#vuna-run-tests -- --jobs auto      # suite（CLI + VUNA_EXEC_PATH 组合，不需要 vuna 捆绑包）
 ```
 
-自动化 / Nix 派生只依赖具体产物：构建 Vuna 代码用 `vuna-ocaml-compiler`（或
-`vuna-ocaml-compiler-with-native` / `-with-wasm`），native 自举用
-`vuna-native-compiler-with-native`；`vuna` 只在用户安装时构建。开发/测试脚本用 CLI +
-`VUNA_EXEC_PATH`（见 `nix/build/packages.nix` 的 `automationPlugins`）。
+自动化 / Nix 派生只依赖具体产物：库包、插件与开发 / 测试的 `VUNA_EXEC_PATH` 都用
+`vuna-ocaml-seed`（产品 bundle 也是），三处的 `build-id` / `cache-tag` 因此同源；
+`vuna-ocaml-compiler` / `-with-native` 只用于 `seed-selfhost`、seed rotation 与 native
+宿主编译器构建，native 自举用 `vuna-native-compiler-with-native`；`vuna` 只在用户安装时构建。
+开发/测试脚本用 CLI + `VUNA_EXEC_PATH`（见 `nix/build/packages.nix` 的 `automationPlugins`）。
 
 **`result*` 可能过期**：out-link 只是手工指到某次构建，源码 / seed 变了不会自动更新。需要
 确定的产物路径时用 `nix build --print-out-paths --no-link .#vuna`（不建软链），或先重建对应的
