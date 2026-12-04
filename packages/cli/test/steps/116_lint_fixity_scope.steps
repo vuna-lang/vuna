@@ -8,21 +8,21 @@ run: sh -c 'p="$TMPDIR/fixity-scope"; mkdir -p "$p/lib"; printf "[package]\nname
 exit: 0
 
 # 单独 lint：没有 import `Ops`，`<+>` 没有可见 fixity。
-run: "$VUNA" lint "$TMPDIR/fixity-scope/lib/Uses.vuna" 2>&1
+cli: lint "$TMPDIR/fixity-scope/lib/Uses.vuna"
 exit: 2
 out-contains: RN_UnknownFixity
 
 # 目录 lint：`Ops` 被 `Noise` import 过，但不得泄漏到 `Uses` 的可见表。
-run: "$VUNA" lint "$TMPDIR/fixity-scope/lib" 2>&1
+cli: lint "$TMPDIR/fixity-scope/lib"
 exit: 2
 out-contains: Uses.vuna:4:11
 out-contains: RN_UnknownFixity
 
 # 文件顺序交换：先 lint 谁都必须得到与单文件一致的结果。
-run: "$VUNA" lint "$TMPDIR/fixity-scope/lib/Noise.vuna" "$TMPDIR/fixity-scope/lib/Uses.vuna" 2>&1
+cli: lint "$TMPDIR/fixity-scope/lib/Noise.vuna" "$TMPDIR/fixity-scope/lib/Uses.vuna"
 exit: 2
 out-contains: RN_UnknownFixity
-run: "$VUNA" lint "$TMPDIR/fixity-scope/lib/Uses.vuna" "$TMPDIR/fixity-scope/lib/Noise.vuna" 2>&1
+cli: lint "$TMPDIR/fixity-scope/lib/Uses.vuna" "$TMPDIR/fixity-scope/lib/Noise.vuna"
 exit: 2
 out-contains: RN_UnknownFixity
 
@@ -31,7 +31,7 @@ out-contains: RN_UnknownFixity
 # fixity，因此不能报 unused。
 run: sh -c 'w="$TMPDIR/fixity-warn"; mkdir -p "$w/lib" "$w/app"; printf "[package]\nname = \"fixity-warn\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$w/vuna.toml"; printf "%s\n" "module Fx where" "" "infixl 6 <+>" > "$w/lib/Fx.vuna"; printf "%s\n" "module Def where" "" "export (<+>) : Int -> Int -> Int" "export (<+>) a _ = a" > "$w/lib/Def.vuna"; printf "%s\n" "module Mid where" "" "import Fx" "import Def" "" "mid : Int" "mid = 1 <+> 2" > "$w/lib/Mid.vuna"; printf "%s\n" "import Mid" "import Def" "" "main : Int" "main = 1 <+> 2" > "$w/app/Main.vuna"'
 exit: 0
-run: "$VUNA" check -W "$TMPDIR/fixity-warn/app/Main.vuna" 2>&1
+cli: check -W "$TMPDIR/fixity-warn/app/Main.vuna"
 exit: 0
-run: sh -c '"$VUNA" check -W "$TMPDIR/fixity-warn/app/Main.vuna" 2>&1 | grep -c UN_UnusedImport || true'
-out-equals: 0
+cli: check -W "$TMPDIR/fixity-warn/app/Main.vuna"
+out-not-contains: UN_UnusedImport
