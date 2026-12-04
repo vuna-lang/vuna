@@ -877,7 +877,7 @@ encShared s acc =
   B.encList
     (B.encPair B.encStr (B.encList (B.encPair B.encInt B.encStr)))
     s.irSharedRecordFields
-    (B.encMaybe encListFam s.irSharedListFam (B.encBool s.irSharedUsesFloat (B.encBool s.irSharedUsesTrace (B.encBool s.irSharedUsesObs (B.encList encNamedInt s.irSharedDefLocs (B.encList encCtorShape s.irSharedCtorShapes (B.encBool s.irSharedUsesHost (B.encBool s.irSharedUsesSched (B.encBool s.irSharedUsesEff acc)))))))))
+    (B.encMaybe encListFam s.irSharedListFam (B.encBool s.irSharedUsesFloat (B.encBool s.irSharedUsesTrace (B.encBool s.irSharedUsesObs (B.encList encNamedInt s.irSharedDefLocs (B.encList encCtorShape s.irSharedCtorShapes (B.encBool s.irSharedUsesHost (B.encBool s.irSharedUsesEff acc))))))))
 
 decShared : Int -> B.Cur -> Maybe (IrShared, B.Cur)
 decShared fuel c =
@@ -927,13 +927,7 @@ decShared8 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFa
 decShared8 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost =
   B.thenPair
     (B.decBool fuel c)
-    (\usesSched, c1 => decShared9 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesSched)
-
-decShared9 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, List Bool) -> Bool -> Bool -> Maybe (IrShared, B.Cur)
-decShared9 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesSched =
-  B.thenPair
-    (B.decBool fuel c)
-    (\usesEff, c1 => Just (IrShared recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesSched usesEff, c1))
+    (\usesEff, c1 => Just (IrShared recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff, c1))
 
 -- ---------------------------------------------------------------
 -- IrUnit / IrProgram
