@@ -1028,13 +1028,23 @@ rigOfQty implicit isTypeDom qty =
 --   * 声明位置（data 字段）→ `Target.Ocaml.Decl` 渲染成不透明运行时值（`Obj.t`）；
 --   * 表达式位置（binder）→ 每个使用点包 `prim_erase`（运行时 `%identity`，求值期
 --     归约成实参本身，对定义性相等透明）。
--- 判据与 `Target.Ocaml.Decl` 同源：`valueOpaqueScoped` + 同一「可表示类型头」表。
--- 类型族有两种来源：全局类型头不可表示（类型族定义 / axiom），或**类型族参数**
--- （kind 的 Pi 链里出现非宇宙域，如 `res : f -> Type`）。普通类型构造子参数
+-- 判据与 `Target.Ocaml.Decl` 同源：`valueOpaqueScoped` + 同一「可表示类型头」表
+-- （`isTypeHeadOpaqueFor`，Elab 与 Lowering 共用；Bool/Nat 这类 canonical 无装箱族一律
+-- 不算不透明）。类型族有两种来源：全局类型头不可表示（类型族定义 / axiom），或
+-- **类型族参数**（kind 的 Pi 链里出现非宇宙域，如 `res : f -> Type`）。普通类型构造子参数
 -- （`m : Type -> Type`）仍然可表示，字典方法字段 / base 泛型代码不受影响。
--- 运行时不可命名的全局类型头：不是该程序的数据族，也不是 primitive / 内建类型构造子。
+
+-- 运行时不可命名的全局类型头：不是已知数据族，也不是 primitive / 内建类型构造子。
+-- `isKnownData` 是**数据族视图**：Elab 传 Ec（`isDataFamilyName`），Lowering 传已过滤
+-- 运行时族表（`hasDataNamed`）；Bool/Nat 的过滤在这里统一，不靠调用方先滤一遍。
+export isTypeHeadOpaqueFor : (String -> Bool) -> String -> Bool
+isTypeHeadOpaqueFor isKnownData name =
+  if isUnboxedCanonical name then
+    False
+  else if isKnownData name then False else not (isTypeConstructorName name)
+
 isTypeHeadOpaqueEc : Ec -> String -> Bool
-isTypeHeadOpaqueEc ec name = not (isDataFamilyName ec name) && not (isTypeConstructorName name)
+isTypeHeadOpaqueEc ec name = isTypeHeadOpaqueFor (\n => isDataFamilyName ec n) name
 
 -- kind 判定：Pi 链里出现非宇宙域 ⇒ 类型族参数（由值决定类型，运行时不可命名）。
 export isFamilyKindValue : Value -> Bool
@@ -1062,6 +1072,8 @@ isUniverseValue _ = False
 --   * `depth` 是已进入的 Pi binder 数；`lvl < depth` 的 NVar 由 `outerNVar` 判定
 --     （表达式位置查 ctx；声明位置查已判定的 telescope 类型族参数集）；
 --   * 类型内部的 Pi binder 若其 kind 是类型族参数，把它的 level 记进 `famLevels`。
+-- 判据本身只有一份：外层 binder 是不是类型族参数统一读 `isFamilyKindValue`；两个视图
+-- 只差「level → binder 域」的取法（`Ctx` vs 已遍历的 telescope），不复制判定。
 export valueOpaqueScoped : (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> Value -> Bool
 valueOpaqueScoped forceV metaOpaque outerNVar headOpaque depth famLevels v =
   valueOpaqueGo 128 forceV metaOpaque outerNVar headOpaque depth famLevels v
@@ -1133,7 +1145,8 @@ memLevel : Int -> List Int -> Bool
 memLevel i [] = False
 memLevel i (x :: rest) = if x == i then True else memLevel i rest
 
--- 表达式位置：外层 ctx binder 的类型族参数判定（kind 从 ctx 取）。
+-- 表达式位置：外层 ctx binder 的类型族参数判定（kind 从 ctx 取）——与 Lowering 的
+-- telescope 视图同一个谓词 `isFamilyKindValue`，只是 level → 域的取法不同。
 nvarOpaqueCtx : Ctx -> Int -> Bool
 nvarOpaqueCtx ctx lvl =
   let
@@ -1175,11 +1188,22 @@ isOpaqueRuntimeTyDecl ec ctx v =
     []
     (zonkValueOnly ec v)
 
+-- 声明位置字段的表示判据：不可命名的类型，或含隐式 Pi 的类方法类型（OCaml 记录里
+-- 没有单一类型）。Elab（`Class` 的字典字段）与 Lowering（`ctorOpaqueFlagsOf`）的
+-- datas 视图共用这一层包装，字段能不能表示只判一次。
+export opaqueDeclFieldOf : (Value -> Bool) -> Value -> Bool
+opaqueDeclFieldOf isOpaque v = isOpaque v || valueHasImplicitPi v
+
+-- 运行时 cast 的**唯一插入条件**：擦除 binder / 字段永不 cast（擦除纪律——cast 本身
+-- 是一次运行时使用），非擦除位置按「不透明表示」判定。Elab 插 `prim_erase`、Lowering
+-- 插 `IrCast` 都消费这个谓词。
+export needsRuntimeCastFlag : Rig -> Bool -> Bool
+needsRuntimeCastFlag rig isOpaque = if rigIsErased rig then False else isOpaque
+
 -- binder 的使用点是否要包表现层 cast：只有**运行时** binder 才有使用点；
 -- 擦除 binder 不进 OCaml，给它包 cast 反而会把它变成一次运行时使用（违反擦除纪律）。
 export opaqueRuntimeBinder : Ec -> Ctx -> Rig -> Value -> Bool
-opaqueRuntimeBinder ec ctx rig dom =
-  if rigIsErased rig then False else isOpaqueRuntimeTyIn ec ctx dom
+opaqueRuntimeBinder ec ctx rig dom = needsRuntimeCastFlag rig (isOpaqueRuntimeTyIn ec ctx dom)
 
 export castErased : Term -> Term
 castErased t = TApp (TGlobal primEraseName) t Rig1
