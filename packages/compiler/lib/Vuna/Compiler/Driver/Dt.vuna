@@ -838,9 +838,9 @@ dtGoalsSource ctx label source =
               OkC resolved => goalsOfProgram ((dtProjectDecls (resolvedParts resolved)))
       )
 
--- 容错版：未解洞也会让严格收尾失败，但 hover 仍要显示目标与上下文。
-export dtGoalsSourceTolerant : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))
-dtGoalsSourceTolerant ctx label source =
+-- | LSP hover：内存源码的洞目标 + 局部 binder 类型（与 `vuna-dev goal` 同源）。
+export dtElabSourceTolerant : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check DtElabInfo)
+dtElabSourceTolerant ctx label source =
   do
     projectR <- loadModuleSource ctx label source
     pure (
@@ -849,7 +849,17 @@ dtGoalsSourceTolerant ctx label source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => goalsOfProgramTolerant ((dtProjectDecls (resolvedParts resolved)))
+              OkC resolved => elabOfProgramTolerant ((dtProjectDecls (resolvedParts resolved)))
+      )
+
+export dtGoalsSourceTolerant : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))
+dtGoalsSourceTolerant ctx label source =
+  do
+    infoR <- dtElabSourceTolerant ctx label source
+    pure (
+        case infoR of
+          ErrC e => ErrC e
+          OkC info => OkC info.dtElabGoals
       )
 
 -- 合成定义的唯一名字：只在 `dtEvalExpr` 内部出现，摘除时按名字识别。
@@ -1017,7 +1027,7 @@ dtIncrementalChecked ctx resolved depIfaces cleanIfaces =
 -- （依赖 / 干净模块的产物在写各自接口时已经验过），只对本次新精化的 datas/defs 跑同一条
 -- 检查链 —— 诊断语义与全量路径一致（错误都落在本次精化的文件上）。
 -- 增量路径的装配结果：起始环境（依赖包 / 干净同包模块）+ 本次要精化的 decls。
--- strict（`dtIncrementalCheckedCore`）与容错洞查询（`dtGoalsIncrementalCore`）共用，
+-- strict（`dtIncrementalCheckedCore`）与容错洞查询（`dtElabIncrementalCore`）共用，
 -- 两条路只在「精化后怎么收尾」上不同。
 record DtIncrSetup where
   dsStartEc : Ec
@@ -1098,12 +1108,12 @@ incrementalUnusedWarns _ _ _ _ Nothing _ = []
 incrementalUnusedWarns ctx modules instSyms datas (Just file) defs =
   filter (\d => diagFileOf d == file) (unusedWarns ctx modules instSyms datas defs)
 
--- 洞查询的增量收尾：不跑 codegen 检查、不组装整包，只取容错精化的 goals。
-dtGoalsIncrementalCore : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Check (List DtGoalInfo, Maybe AuxCache)
-dtGoalsIncrementalCore ctx resolved depIfaces cleanIfaces cache =
+-- | 洞查询的增量收尾：不跑 codegen 检查、不组装整包，只取容错精化的目标与局部 binder 类型。
+dtElabIncrementalCore : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Check (DtElabInfo, Maybe AuxCache)
+dtElabIncrementalCore ctx resolved depIfaces cleanIfaces cache =
   Vuna.Compiler.Base.Common.bind
     (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache))
-    (\s => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabGoalsWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\gs => OkC (gs, s.dsNext)))
+    (\s => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabInfoWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\info => OkC (info, s.dsNext)))
 
 -- 增量路径的整包组装：产物照常组装（写 iface 需要 per-module 的 cp/parts），但
 -- codegen 检查只跑**本次新精化**的 defs（`dtCheckScoped`）——干净模块在它们自己的接口
@@ -1209,8 +1219,9 @@ dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPa
 -- 洞查询（hover / case split）的增量入口：与 `dtCheckSourceIncremental` 同一条装配
 -- 路径（依赖包接口 + 干净同包模块预置），但只做容错精化并取 goals，不跑 codegen 检查。
 -- 返回 `False` = 本路径不适用（闭包外依赖缺接口），调用方回退整包从源码加载。
-export dtGoalsSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Eff r (Check (Bool, List DtGoalInfo, Maybe AuxCache))
-dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
+-- | 洞 / 局部 binder 查询的增量入口：依赖接口与干净同包模块预置，只精化当前 buffer。
+export dtElabSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Eff r (Check (Bool, DtElabInfo, Maybe AuxCache))
+dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
   let
     pkgName = contextPackageName ctx
     preloaded = append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces))
@@ -1227,14 +1238,24 @@ dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
                   missing = missingDepModules pkgName mods (map msNameOf allIfaces)
                   _ = if length missing > 0 then obsMark "vuna.lsp.goals.fallback" else 0
                 in if length missing > 0 then
-                  OkC (False, [], cache)
+                  OkC (False, dtElabInfoEmpty, cache)
                 else
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case dtGoalsIncrementalCore ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache of
+                      case dtElabIncrementalCore ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache of
                         ErrC e => ErrC e
                         OkC r => OkC (True, firstOf r, secondOf r)
+      )
+
+export dtGoalsSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Eff r (Check (Bool, List DtGoalInfo, Maybe AuxCache))
+dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
+  do
+    r <- dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache
+    pure (
+        case r of
+          ErrC e => ErrC e
+          OkC (ok, info, aux) => OkC (ok, info.dtElabGoals, aux)
       )
 
 -- 会话化 interp。与 `dtCheckSourceIncremental` 同一条增量路径（依赖包 / 干净

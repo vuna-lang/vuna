@@ -156,6 +156,154 @@ elabCatchAllFuel fuel globals ctx ec scrutTy _dd _idxs expected rest acc body pn
                 in OkC (reverse (CaseAlt "" binds bodyTerm2 :: acc), ec2)
         )
 
+-- ---------------------------------------------------------------
+-- 局部 binder 的推断类型（LSP「位置 → 局部绑定类型」查询）
+-- ---------------------------------------------------------------
+-- 这些函数只向 Ec 追加 `DtLocalBind`，不改变精化结果。binder 的 span 是名字的源码位置；
+-- `as` 模式整体 span 覆盖名字（查询方按 token 名 + span 包含判定）。
+recordBinderAt : String -> Span -> Ctx -> Ec -> Ec
+recordBinderAt name sp ctx ec = ctxRecordBinder name sp ctx ec
+
+-- | 内部：binder 名的源码 span；零宽按名字展开，已覆盖整个模式（`as` 展开成的 let）
+-- 时保留原 span（查询方按 span 包含 + token 名匹配）。
+binderSpanFor : String -> Span -> Span
+binderSpanFor name sp =
+  let
+    nsp = spanAtName name sp
+  in if isSpanEmpty nsp then sp else nsp
+
+-- 把 binder 绑进 throwaway 上下文再记录（类型项按绑定后的上下文引用其余 binder）。
+recordValueBinder : String -> Span -> Value -> Ctx -> Ec -> Ec
+recordValueBinder name sp dom ctx ec = recordBinderAt name sp (ctxBindValue name dom ctx) ec
+
+-- 模式 binder 的推断类型：按被匹配类型与构造子 / record 声明逐层分解。
+recordPatBindings : Nat -> Ctx -> Ec -> Value -> Pat -> Check Ec
+recordPatBindings 0 _ ec _ _ = OkC ec
+recordPatBindings (Succ fuel) ctx ec expected pat =
+  case pat of
+    PVar name psp =>
+      OkC (recordValueBinder name (spanAtName name (nodeRefSpan psp)) expected ctx ec)
+    PWild _ => OkC ec
+    PAs name inner sp =>
+      let
+        ctx2 = ctxBindValue name expected ctx
+        ec1 = recordBinderAt name (nodeRefSpan sp) ctx2 ec
+      in recordPatBindings fuel ctx2 ec1 expected inner
+    PCon cname args _sp =>
+      case dtCtorLookupEc ec cname of
+        Just ctor => recordCtorArgs fuel ctx ec ctor expected args
+        Nothing => OkC ec
+    PRecord _rname fields _sp =>
+      case recordTypeOf ec expected of
+        Just (dd, _ctor, idxs) => recordRecordFields fuel ctx ec dd idxs fields
+        Nothing => OkC ec
+    PInt _ _ => OkC ec
+    PStr _ _ => OkC ec
+
+-- 构造子 telescope：逐参数绑定并记录显式参数的子模式；隐式参数只进上下文。
+recordCtorArgs : Nat -> Ctx -> Ec -> DtCtor -> Value -> List Pat -> Check Ec
+recordCtorArgs fuel ctx ec ctor expected args =
+  recordArgsWithDoms fuel ctx ec (ctorFieldDomsFor ec ctx ctor expected) args
+
+recordArgsWithDoms : Nat -> Ctx -> Ec -> List Value -> List Pat -> Check Ec
+recordArgsWithDoms _ _ ec _ [] = OkC ec
+recordArgsWithDoms 0 _ ec _ _ = OkC ec
+recordArgsWithDoms (Succ fuel) ctx ec (dom :: doms) (a :: rest) =
+  Vuna.Compiler.Base.Common.bind
+    (recordPatBindings fuel ctx ec dom a)
+    (\ec1 => recordArgsWithDoms fuel ctx ec1 doms rest)
+recordArgsWithDoms (Succ fuel) ctx ec [] args = OkC ec
+
+-- | 构造子显式字段的期望类型：用构造子 telescope 的新鲜变量实例化，再按被匹配类型
+-- 的结果索引做**本地**合一（不提交、不创建持久元变量），最后把替换代入字段域。
+ctorFieldDomsFor : Ec -> Ctx -> DtCtor -> Value -> List Value
+ctorFieldDomsFor ec ctx ctor expected =
+  let
+    depth = ctxDepth ctx
+    tele = ctorTeleDomains ctx (dtCtorType ctor) []
+    ctxTele = secondOf tele
+    doms = firstOf tele
+    refs =
+      case forceVal ec expected of
+        VNeutral (NGlobal _fam sp) =>
+          case unifyIdxListDefault ec [] depth (ctorResultValsIn ctxTele ctor) sp of
+            OkC refs => refs
+            ErrC _ => []
+        _ => []
+  in map (refineValue refs defaultFuel) doms
+
+ctorTeleDomains : Ctx -> Term -> List Value -> (List Value, Ctx)
+ctorTeleDomains ctx (TPi name implicit rig dom cod) acc =
+  let
+    domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
+    ctx2 = ctxBindValue name domVal ctx
+    acc2 = if implicit then acc else append acc [domVal]
+  in ctorTeleDomains ctx2 cod acc2
+ctorTeleDomains ctx _ acc = (acc, ctx)
+
+-- record 模式字段：字段类型来自声明字段表（族参数代入被匹配类型实参）。
+recordRecordFields : Nat -> Ctx -> Ec -> DtData -> List Value -> List (String, Pat) -> Check Ec
+recordRecordFields _ _ ec _ _ [] = OkC ec
+recordRecordFields 0 _ ec _ _ _ = OkC ec
+recordRecordFields (Succ fuel) ctx ec dd idxs ((fname, pat) :: rest) =
+  case findFieldMeta fname (dtDataFields dd) of
+    Nothing => recordRecordFields fuel ctx ec dd idxs rest
+    Just fm =>
+      let
+        dom = eval (reverse idxs) fm.dtFieldType
+      in Vuna.Compiler.Base.Common.bind
+        (recordPatBindings fuel ctx ec dom pat)
+        (\ec1 => recordRecordFields fuel ctx ec1 dd idxs rest)
+
+-- 按字段名查 record 声明字段表。
+findFieldMeta : String -> List DtFieldMeta -> Maybe DtFieldMeta
+findFieldMeta name [] = Nothing
+findFieldMeta name (fm :: rest) =
+  if fm.dtFieldName == name then Just fm else findFieldMeta name rest
+
+-- `case` / 函数子句的源码模式（在降级成矩阵之前调用，位置仍指向源码）。
+recordAltBindings : Nat -> Ctx -> Value -> List (Pat, Expr) -> Ec -> Check Ec
+recordAltBindings _ _ _ [] ec = OkC ec
+recordAltBindings 0 _ _ _ ec = OkC ec
+recordAltBindings (Succ fuel) ctx ty ((p, _) :: rest) ec =
+  if not ec.ecCollectLocals then
+    OkC ec
+  else
+    Vuna.Compiler.Base.Common.bind
+      (recordPatBindings fuel ctx ec ty p)
+      (\ec1 => recordAltBindings fuel ctx ty rest ec1)
+
+-- 函数子句：沿期望类型的 Pi 链逐列给模式 binder 推断类型（隐式参数不进模式）。
+recordClauseArgs : Nat -> Ctx -> Ec -> Value -> List Pat -> Check Ec
+recordClauseArgs _ _ ec _ [] = OkC ec
+recordClauseArgs 0 _ ec _ _ = OkC ec
+recordClauseArgs (Succ fuel) ctx ec ty (p :: rest) =
+  case forceVal ec ty of
+    VPi name implicit _rig dom clo =>
+      let
+        v = VNeutral (NVar name (ctxDepth ctx) [])
+        ctx2 = ctxBindValue name dom ctx
+        ty2 = applyClosure clo v
+      in if implicit then
+        recordClauseArgs fuel ctx2 ec ty2 (p :: rest)
+      else
+        Vuna.Compiler.Base.Common.bind
+          (recordPatBindings fuel ctx ec dom p)
+          (\ec1 => recordClauseArgs fuel ctx2 ec1 ty2 rest)
+    _ => OkC ec
+
+export recordClauses : Ctx -> Value -> List (List Pat, Expr) -> Ec -> Check Ec
+recordClauses ctx ty clauses ec =
+  if not ec.ecCollectLocals then OkC ec else recordClausesGo (natFromInt 1024) ctx ty clauses ec
+
+recordClausesGo : Nat -> Ctx -> Value -> List (List Pat, Expr) -> Ec -> Check Ec
+recordClausesGo _ _ _ [] ec = OkC ec
+recordClausesGo 0 _ _ _ ec = OkC ec
+recordClausesGo (Succ fuel) ctx ty ((pats, _) :: rest) ec =
+  Vuna.Compiler.Base.Common.bind
+    (recordClauseArgs fuel ctx ec ty pats)
+    (\ec1 => recordClausesGo fuel ctx ty rest ec1)
+
 -- case 的**唯一入口**，流程固定为三步：
 --   ① 源级校验（`checkCaseAltsFlat`：兜底位置 / 重复构造子 / 重复字面量）——与家族无关；
 --   ② 需要模式矩阵才能表达的分支形态（嵌套模式、需矩阵消解的重复构造子）先降级成矩阵
@@ -182,13 +330,16 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
                             -- Nat 字面量模式与构造子混用时走矩阵；矩阵按 `Zero` / `Succ` 视图消费字面量，
                             -- 不再为长字面量构造深层模式链。
                             caseFuel = max (fuel - 1) (coverageFuelFor (map (\alt => [firstOf alt]) alts2))
-                          in Vuna.Compiler.Base.Common.step (checkCaseAltsFlat ec2 alts2) (
-                              \_, ec3 =>
-                                if isNatTy ec3 scrutTy && allPIntAlts alts2 then
-                                  let
-                                    missing = if hasPIntZero alts2 then natSuccCtor else natZeroCtor
-                                  in tcErr1 sp (NotExhaustive (ctorDisplayName missing)) (ctorDisplayName missing)
-                                else if needsMatrixCase alts2 || (isNatTy ec3 scrutTy && hasPIntPat alts2) then checkCaseMatrixFuel caseFuel globals ctx ec3 scrut alts2 expected sp else checkCaseFamFuel caseFuel globals ctx ec3 scrutTerm scrutTy alts2 expected sp
+                          in Vuna.Compiler.Base.Common.bind (recordAltBindings (natFromInt 1024) ctx scrutTy alts2 ec2) (
+                              \ec2b =>
+                                Vuna.Compiler.Base.Common.step (checkCaseAltsFlat ec2b alts2) (
+                                    \_, ec3 =>
+                                      if isNatTy ec3 scrutTy && allPIntAlts alts2 then
+                                        let
+                                          missing = if hasPIntZero alts2 then natSuccCtor else natZeroCtor
+                                        in tcErr1 sp (NotExhaustive (ctorDisplayName missing)) (ctorDisplayName missing)
+                                      else if needsMatrixCase alts2 || (isNatTy ec3 scrutTy && hasPIntPat alts2) then checkCaseMatrixFuel caseFuel globals ctx ec3 scrut alts2 expected sp else checkCaseFamFuel caseFuel globals ctx ec3 scrutTerm scrutTy alts2 expected sp
+                                  )
                             )
                   )
       )
@@ -2736,7 +2887,8 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
                   let
                     rig = rigOfLinearValue ec valueTy
                     ctx2 = ctxBindValue name valueTy ctx
-                  in Vuna.Compiler.Base.Common.bind (checkLetGoFuel (fuel - 1) globals ctx2 ec1 rest body rec_ expected sp) (
+                    ec1a = recordBinderAt name (binderSpanFor name (nodeRefSpan psp)) ctx2 ec1
+                  in Vuna.Compiler.Base.Common.bind (checkLetGoFuel (fuel - 1) globals ctx2 ec1a rest body rec_ expected sp) (
                       \pb =>
                         case pb of
                           (bodyTerm, ec2) =>
@@ -2781,7 +2933,7 @@ inferLetGoFuel fuel globals ctx ec binds body rec_ sp =
       [] => inferEFuel (fuel - 1) globals ctx ec body
       (pat, value) :: rest =>
         case pat of
-          PVar name psp => inferLetBoundFuel (fuel - 1) globals ctx ec name value rest body rec_ (spanAtName name (nodeRefSpan psp)) sp
+          PVar name psp => inferLetBoundFuel (fuel - 1) globals ctx ec name value rest body rec_ (binderSpanFor name (nodeRefSpan psp)) sp
           PWild psp => inferLetIgnoredFuel (fuel - 1) globals ctx ec value rest body rec_ (nodeRefSpan psp) sp
           -- let 模式解构在推断位同样降级为单分支 case（见 checkLetOneFuel 的说明）。
           PAs _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
@@ -2802,7 +2954,8 @@ inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
               let
                 rig = rigOfLinearValue ec valueTy
                 ctx2 = ctxBindValue name valueTy ctx
-              in Vuna.Compiler.Base.Common.bind (inferLetGoFuel (fuel - 1) globals ctx2 ec1 rest body rec_ sp) (
+                ec1a = recordBinderAt name binderSp ctx2 ec1
+              in Vuna.Compiler.Base.Common.bind (inferLetGoFuel (fuel - 1) globals ctx2 ec1a rest body rec_ sp) (
                   \pb =>
                     case pb of
                       (bodyTerm, bodyTy, ec2) =>
@@ -3258,10 +3411,11 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
             lvl = ctxDepth ctx
             v = freshVarValue pname lvl
             ctx2 = ctxBindValue name dom ctx
+            ecA = recordBinderAt name nameSp ctx2 ec
             expected2 = applyClosure clo v
           in Vuna.Compiler.Base.Common.bind (rigForLinearDomain ec sp name rig dom) (
               \lamRig =>
-                Vuna.Compiler.Base.Common.bind (checkLamFuel (fuel - 1) globals ctx2 ec rest body expected2 sp) (
+                Vuna.Compiler.Base.Common.bind (checkLamFuel (fuel - 1) globals ctx2 ecA rest body expected2 sp) (
                     \p =>
                       case p of
                         -- lambda 形参与定义参数同一条规则——隐式 binder 恒擦除（隐式实参由

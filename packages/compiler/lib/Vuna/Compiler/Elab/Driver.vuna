@@ -12,6 +12,7 @@ import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Elab.Data
+import Vuna.Compiler.Elab.Case
 import Vuna.Compiler.Elab.Derive
 import Vuna.Compiler.Elab.Dict
 import Vuna.Compiler.Elab.Meta
@@ -847,6 +848,8 @@ dtEvalExprInInfoCore prog expr =
             (dataTblOfDatas datas)
             []
             []
+            []
+            False
             (instStoreOf insts)
             classes
             csEmpty
@@ -1545,14 +1548,60 @@ export record DtGoalInfo(..) where
   dtGoalInfoGoal : String
   dtGoalInfoCtx : List (String, String)
   dtGoalInfoName : String
+  -- | 上下文里可 case split 的 binder（名字 → 可达构造子 / record 字段）；只含有结果的项。
+  dtGoalInfoSplits : List (String, DtSplit)
 
-export goalInfoOf : List (Int, Value) -> DtGoal -> DtGoalInfo
-goalInfoOf sols g =
+-- | 把洞快照转成工具查询结果（类型文本 / 上下文 / 可 case split 的 binder）。
+export goalInfoOf : Ec -> DtGoal -> DtGoalInfo
+goalInfoOf ec g =
   DtGoalInfo
     g.dtGoalSpan
-    (showValueAt (ctxDepthOf g) (zonkGoal sols g.dtGoalType))
+    (showValueAt (ctxDepthOf g) (zonkGoal (ecSols ec) g.dtGoalType))
     (ctxEntriesOf g.dtGoalCtx)
     g.dtGoalName
+    (goalSplitsOf ec g.dtGoalCtx)
+
+-- | 洞上下文里每个 binder 的 case split 描述（类型求值后按数据族 / 索引可达性解析）。
+goalSplitsOf : Ec -> List (String, Term) -> List (String, DtSplit)
+goalSplitsOf ec items = goalSplitsGo ec items 0 (length items)
+
+goalSplitsGo : Ec -> List (String, Term) -> Int -> Int -> List (String, DtSplit)
+goalSplitsGo ec [] _ _ = []
+goalSplitsGo ec ((name, ty) :: rest) idx depth =
+  let
+    v = eval (ctxEnvAt ((name, ty) :: rest) 0 depth) (shift 0 (idx + 1) ty)
+  in case reachableSplitOf ec depth v of
+    Just split => (name, split) :: goalSplitsGo ec rest (idx + 1) depth
+    Nothing => goalSplitsGo ec rest (idx + 1) depth
+
+-- | 局部 binder 的查询结果（span + 名字 + 已渲染的推断类型）。
+export record DtLocalBindInfo(..) where
+  dtLocalInfoName : String
+  dtLocalInfoSpan : Span
+  dtLocalInfoType : String
+
+-- | 把一条局部 binder 记录渲染成 span + 名字 + 类型文本。
+export localBindInfoOf : Ec -> DtLocalBind -> DtLocalBindInfo
+localBindInfoOf ec b =
+  let
+    depth = length b.dtLocalBindCtx
+    v = eval (ctxEnvAt b.dtLocalBindCtx 0 depth) (shift 0 1 b.dtLocalBindType)
+    v2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
+  in DtLocalBindInfo b.dtLocalBindName b.dtLocalBindSpan (showValueAt depth v2)
+
+-- | 一次工具查询的产物：洞目标 + 局部 binder 类型。
+export record DtElabInfo(..) where
+  dtElabGoals : List DtGoalInfo
+  dtElabLocals : List DtLocalBindInfo
+
+-- | 空查询结果（没有可用精化时返回）。
+export dtElabInfoEmpty : DtElabInfo
+dtElabInfoEmpty = DtElabInfo [] []
+
+-- | 从精化状态提取洞目标与局部 binder 类型。
+export elabInfoOfEc : Ec -> DtElabInfo
+elabInfoOfEc ec =
+  DtElabInfo (map (goalInfoOf ec) (ecGoals ec)) (map (localBindInfoOf ec) (reverse (ecLocals ec)))
 
 -- 洞目标里的类型可能仍含已解元变量：用当前解表 force 一遍再 show。
 export zonkGoal : List (Int, Value) -> Value -> Value
@@ -1570,32 +1619,41 @@ ctxEntriesAt ((name, ty) :: rest) idx depth =
 
 export goalsOfProgram : List Decl -> Check (List DtGoalInfo)
 goalsOfProgram decls =
-  Vuna.Compiler.Base.Common.bind
-    (elabProgramFull decls)
-    (\prog => OkC (map (goalInfoOf (dtProgSols prog)) (dtProgGoals prog)))
+  Vuna.Compiler.Base.Common.bind (elabProgramFull decls) (
+      \prog =>
+        let
+          ec = firstOf (ecOfProgram prog)
+        in OkC (map (goalInfoOf ec) (dtProgGoals prog))
+    )
 
 -- 工具查询的**容错**入口：洞未解（此时严格收尾会因 TC_UnsolvedHole 失败）时仍返回
 -- 洞目标与上下文快照；用量/终止性校验也跳过（它们不影响洞的显示）。
 -- 只给 `vuna-dev goal` / LSP hover 用；check / compile / build 仍走 `elabProgramFull` 的严格收尾。
-export goalsOfProgramTolerant : List Decl -> Check (List DtGoalInfo)
-goalsOfProgramTolerant decls =
+-- | 容错精化入口：返回洞目标与局部 binder 类型（未解洞 / 未通过用量检查也返回）。
+export elabOfProgramTolerant : List Decl -> Check DtElabInfo
+elabOfProgramTolerant decls =
   Vuna.Compiler.Base.Common.bind (prepareDecls decls) (
       \p =>
         case p of
-          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => Vuna.Compiler.Base.Common.bind (elabProgramCoreWithAux False ecEmpty preludeGlobals records ds2) (\core => OkC (map (goalInfoOf (ecSols core.coreEc)) (ecGoals core.coreEc))))
+          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => Vuna.Compiler.Base.Common.bind (elabProgramCoreWithAux False (ecSetCollectLocals ecEmpty True) preludeGlobals records ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
+
+export goalsOfProgramTolerant : List Decl -> Check (List DtGoalInfo)
+goalsOfProgramTolerant decls =
+  Vuna.Compiler.Base.Common.bind (elabOfProgramTolerant decls) (\info => OkC info.dtElabGoals)
 
 -- 容错洞查询的**注入环境**版本：起始 Ec / globals / termAux 由调用方给（增量路径把
 -- 依赖包与干净同包模块的产物预置进去），只对 `decls` 做容错精化并取洞目标。
--- 与 `goalsOfProgramTolerant` 的差别只有环境来源，语义一致（未解洞不报错）。
-export elabGoalsWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check (List DtGoalInfo)
-elabGoalsWithPrepared startEc startGlobals termRecords decls =
+-- 与 `elabOfProgramTolerant` 的差别只有环境来源，语义一致（未解洞不报错）。
+-- | 注入起始环境的容错精化入口（增量路径预置依赖接口与干净模块）。
+export elabInfoWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check DtElabInfo
+elabInfoWithPrepared startEc startGlobals termRecords decls =
   Vuna.Compiler.Base.Common.bind
     (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals decls))
     (
       \p =>
         case p of
-          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => Vuna.Compiler.Base.Common.bind (elabProgramCoreWithAux False startEc startGlobals records ds2) (\core => OkC (map (goalInfoOf (ecSols core.coreEc)) (ecGoals core.coreEc))))
+          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => Vuna.Compiler.Base.Common.bind (elabProgramCoreWithAux False (ecSetCollectLocals startEc True) startGlobals records ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
 export elabProgram : List Decl -> Check (List DtData, List DtDef)
