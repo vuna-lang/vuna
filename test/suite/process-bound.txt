@@ -72,7 +72,6 @@
 48_run_cmd.steps	build,run	artifact-exec;build-link;cli-text
 49_repl_debug.steps	repl	repl-session;cli-text	repl
 50_diag.steps	check,explain	cli-render;cli-text
-50b_check_scopes.steps	check	cli-text	50_diag.steps
 51_mtime_window.steps	check	cli-text	store-cache
 52_cache_framing.steps	build,check	build-link;cli-text	store-cache
 54_repl_core.steps	repl	repl-session;cli-text	repl
