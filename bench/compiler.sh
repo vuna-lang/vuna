@@ -169,6 +169,37 @@ for name in $NAMES; do
   printf '%-18s %10s\n' "$name" "$med"
 done
 
+# 分配 / GC：--alloc 额外跑一次冷 check .，把 VN_PERF 行汇总进 JSON。
+GC_JSON=""
+if [ "$ALLOC" -eq 1 ]; then
+  clear_store_cache
+  echo ""
+  echo "== 分配统计（check . 冷，VN_PERF_STATS=1；每个进程一行：主进程 + 并行成员子进程）=="
+  alloc_log=$WORK/alloc.log
+  (cd "$ROOT" && VN_PERF_STATS=1 "$VUNA_BIN" check . 2>&1 >/dev/null | grep "^VN_PERF " || true) > "$alloc_log"
+  cat "$alloc_log"
+  GC_JSON=$(awk '
+    {
+      for (i = 1; i <= NF; i++) {
+        split($i, kv, "=")
+        k = kv[1]; v = kv[2] + 0
+        if (k == "minor_words") mw += v
+        if (k == "major_words") maw += v
+        if (k == "minor_collections") mc += v
+        if (k == "major_collections") mac += v
+        if (k == "top_heap_words" && v > th) th = v
+        if (k == "allocated_words") aw += v
+      }
+      n++
+    }
+    END {
+      if (n > 0) {
+        printf "\"gc\":{\"processes\":%d,\"alloc_bytes\":%d,\"minor_words\":%d,\"major_words\":%d,\"minor_collections\":%d,\"major_collections\":%d,\"top_heap_bytes\":%d}", n, aw, mw, maw, mc, mac, th * 8
+      }
+    }
+  ' "$alloc_log")
+fi
+
 if [ -n "$JSON_OUT" ]; then
   {
     printf '{"generated":"%s","runs":%d,"results":{' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RUNS"
@@ -177,7 +208,9 @@ if [ -n "$JSON_OUT" ]; then
       [ $first -eq 1 ] && first=0 || printf ','
       printf '"%s":%s' "$name" "${MED[$name]}"
     done
-    printf '}}\n'
+    printf '}'
+    [ -n "$GC_JSON" ] && printf ',%s' "$GC_JSON"
+    printf '}\n'
   } > "$JSON_OUT"
   echo "json: $JSON_OUT"
 fi
@@ -221,11 +254,4 @@ if [ "$CHECK" -eq 1 ]; then
   else
     echo "COMPILER-PERF-OK"
   fi
-fi
-
-if [ "$ALLOC" -eq 1 ]; then
-  clear_store_cache
-  echo ""
-  echo "== 分配统计（check . 冷，VN_PERF_STATS=1；每个进程一行：主进程 + 并行成员子进程）=="
-  (cd "$ROOT" && VN_PERF_STATS=1 "$VUNA_BIN" check . 2>&1 >/dev/null | grep "^VN_PERF " || true)
 fi
