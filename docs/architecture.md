@@ -278,10 +278,9 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `nix/seed/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有
   `[capabilities]` / `[trust]` / `[privileged]`，`prim_*`（纯原语）对任何包可见
   （用户包/ad-hoc 也可直调）。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
-  （源码写不出，只由 base 的 handler 与编译器/工具链内部使用）；用户面的唯一入口是
+  （只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用）；用户面的唯一入口是
   `Base.Effect.Core.*` 标签 + handler。原语返回 `Eff []` 动作（只在 `main` 执行，
-  钩子是 `v_main 0`）。显式接受的损失见 [effects.md](reference/effects.md) §8.6
-  （缺口编号见 gh#104）。
+  钩子是 `v_main 0`）。放行口径见 [effects.md](reference/effects.md) §8.6。
 
 ## 4. LSP 与索引（工具链侧，不进 seed）
 

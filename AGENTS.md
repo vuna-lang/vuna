@@ -65,7 +65,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    **`Eff []` 就是纯**（不观察也不改变外部世界；发散与不变式破坏不计）。确定性的内部可变状态经
    `Base.Effect.Mut.MutOp` 标记行表达（空 data、无操作 / 无 handler，`with*` 在作用域结束时
    关闭），所以 `Eff []` 里读不到任何可变句柄；调度器原语不占行。
-   宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（源码写不出，只由 base 的 handler 与
+   宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（只有第一方包可引用，只由 base 的 handler 与
    编译器/工具链内部使用），类型固定为 `Eff [HostOp] a`；关闭它的只有 `Base.Effect.Host` 的
    `runHost` / `hostSync`，`rowRem` 不对 `HostOp` 归约。用户面只有 `Base.Effect.Core.*`
    标签 + handler 这一条路径（`consolePrint` / `fsReadFile` / `envGetEnv` / `exitWith` …）。
