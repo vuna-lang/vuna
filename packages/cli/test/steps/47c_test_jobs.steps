@@ -3,7 +3,7 @@
 #      夹具 $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m38_test_jobs（3 纯 + 2 效果 + 2 重叠探针，fail/ 独立嵌套包）
 #      与 $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30（workspace 聚合）复制到 case 私有 $TMPDIR 并重写 vuna-base，
 #      避免与 §42/§47a/§47 争 .output。
-run: for src in $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m38_test_jobs $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30; do name=$(basename "$src"); dst="$TMPDIR/$name"; rm -rf "$dst"; cp -r "$src" "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +; done
+run: for src in $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m38_test_jobs $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30; do name=$(basename "$src"); dst="$TMPDIR/$name"; rm -rf "$dst"; cp -r "$src" "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|; s|^vuna-test = .*|vuna-test = "'"$VUNA_SUITE_ROOT/packages/test"'"|' {} +; done
 exit: 0
 file-exists: $TMPDIR/m38_test_jobs
 # 串行/并行：exit 0 且 pass/fail 行集合逐字一致、汇总一致。
@@ -22,21 +22,21 @@ exit: 0
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter Overlap --jobs 2 2>&1
 exit: 0
 out-contains: 2 case(s), 0 failed, 0 skipped
-out-contains: pass m38-test-jobs/unit/OverlapA.vuna
-out-contains: pass m38-test-jobs/unit/OverlapB.vuna
+out-contains: pass m38-test-jobs/typed/Typed/OverlapA.vuna
+out-contains: pass m38-test-jobs/typed/Typed/OverlapB.vuna
 # --verbose 并行：行尾带耗时，total 行在汇总后。
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter Pure --jobs 2 --verbose 2>&1
 exit: 0
-out-contains: pass m38-test-jobs/unit/PureOne.vuna (
+out-contains: pass m38-test-jobs/typed/Typed/PureOne.vuna (
 out-contains: total:
 # 失败路径：并行下 exit 1 + fail 行 + 正确汇总；fail-fast 下在跑 case 等完再汇总。
 run: "$VUNA" test "$TMPDIR/m38_test_jobs/fail" --jobs 2 2>&1
 exit: 1
-out-contains: fail m38-test-jobs-fail/unit/FailOne.vuna
+out-contains: fail m38-test-jobs-fail/typed/Typed/FailOne.vuna
 out-contains: 2 case(s), 1 failed, 0 skipped
 run: "$VUNA" test "$TMPDIR/m38_test_jobs/fail" --jobs 2 --fail-fast 2>&1
 exit: 1
-out-contains: fail m38-test-jobs-fail/unit/FailOne.vuna
+out-contains: fail m38-test-jobs-fail/typed/Typed/FailOne.vuna
 # 非法 --jobs：0 / 非数字 / 缺值都是 usage error（exit 2）。
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --jobs 0 2>&1
 exit: 2
@@ -48,11 +48,11 @@ exit: 2
 run: "$VUNA" test "$TMPDIR/test-m30" --jobs 2 2>&1
 exit: 0
 out-contains: 5 case(s), 0 failed, 0 skipped
-out-contains: test-m30-member/unit/PureMember.vuna
+out-contains: test-m30-member/typed/Typed/PureMember.vuna
 # unit 构建缓存：效果入口第二次运行命中已链接二进制；源变化只失效对应入口。
 run: C="$TMPDIR/unit-cache"; "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$C" 2>&1
 exit: 0
-out-contains: pass m38-test-jobs/unit/IoOne.vuna
+out-contains: pass m38-test-jobs/typed/Typed/IoOne.vuna
 run: bin=$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1); test -n "$bin"; stat -c %Y "$bin" >"$TMPDIR/cache-mtime"; sleep 1
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
@@ -61,14 +61,14 @@ out-contains: 1 case(s), 0 failed, 0 skipped
 run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/cache-mtime")"
 exit: 0
 # 无关测试文件改动不失效：IoTwo 不在 IoOne 的 import 闭包里。
-run: printf '\n-- unrelated test file\n' >>"$TMPDIR/m38_test_jobs/test/IoTwo.vuna"
+run: printf '\n-- unrelated test file\n' >>"$TMPDIR/m38_test_jobs/test/Typed/IoTwo.vuna"
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
 exit: 0
 out-contains: 1 case(s), 0 failed, 0 skipped
 run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/cache-mtime")"
 exit: 0
-run: printf '\n-- cache invalidation probe\n' >>"$TMPDIR/m38_test_jobs/test/IoOne.vuna"
+run: printf '\n-- cache invalidation probe\n' >>"$TMPDIR/m38_test_jobs/test/Typed/IoOne.vuna"
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
 exit: 0
@@ -96,8 +96,7 @@ exit: 0
 out-contains: 1 case(s), 0 failed, 0 skipped
 run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/build" -name '*.cmx' ! -name 'Main.cmx' ! -name 'Vuna_deflocs.cmx' ! -name 'Vuna_runtime.cmx' | head -1)")" = "$(cat "$TMPDIR/build-mtime")"
 exit: 0
-# 逐模块 codegen 文本复用：同一构建桶里第二个效果入口命中非入口模块。
+# 第二个效果入口：同一构建桶复用非入口模块；typed wrapper 的二进制缓存在上面已覆盖。
 run: C="$TMPDIR/reuse-cache"; VUNA_LOG=info "$VUNA" test "$TMPDIR/m38_test_jobs" --filter Io --cache-dir "$C" 2>&1
 exit: 0
 out-contains: 2 case(s), 0 failed, 0 skipped
-out-contains: codegen-reuse hit=

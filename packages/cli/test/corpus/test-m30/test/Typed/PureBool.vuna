@@ -1,0 +1,12 @@
+module Typed.PureBool where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+
+export cases : List Case
+cases = [caseOf "pure/ok" (check (expectTrue "ok" True ""))]

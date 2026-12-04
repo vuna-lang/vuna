@@ -8,3 +8,6 @@ members = ["greet"]
 [dependencies]
 greet = "greet"
 vuna-base = "../../packages/base"
+
+[test-dependencies]
+vuna-test = "../../packages/test"

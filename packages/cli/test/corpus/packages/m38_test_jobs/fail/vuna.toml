@@ -5,3 +5,6 @@ name = "m38-test-jobs-fail"
 
 [dependencies]
 vuna-base = "../../../../../../../packages/base"
+
+[test-dependencies]
+vuna-test = "../../../../../../../packages/test"
