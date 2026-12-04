@@ -12,10 +12,12 @@
 
 **`Eff []` 就是纯**：求值不观察也不改变外部世界（发散与不变式破坏不计）。确定性的内部可变
 状态经 `Base.Effect.Mut.MutOp` 标记行表达（空 data、无操作 / 无 handler，`with*` 在作用域
-结束时关闭它），所以 `Eff []` 里读不到任何可变句柄。唯一能拿到
-`Eff [HostOp]` 值的入口是隐藏宿主原语；关闭它的只有
-`Base.Effect.Host.runHost`（裸值，供直连 opH）与 `hostSync`（放回任意行），`rowRem` 不对
-`HostOp` 归约，所以源码层没有第二条移除路径。
+结束时关闭它），所以 `Eff []` 里读不到任何可变句柄。信任入口只有两个：
+`Base.Effect.Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内 handler / `bracket`
+实现）与 `Base.Effect.Host.runHost : Eff [HostOp] a -> a`（实现就是 `runEff`，只接受宿主行）。
+拿到 `Eff [HostOp]` 值的入口是隐藏宿主原语；`hostSync` 把宿主原语放回任意行。`rowRem` 不对
+`HostOp` 归约，所以源码层没有第二条移除路径。`checks.eff-boundary` 禁止这些名字出现在 base
+之外的 lib 代码位置。
 
 运行时核心（§8）：OCaml 5 一次性 delimited continuations + 开放行 + 命名实例 +
 一阶效应（`Base.Effect.Core` / Reader / State / Fs / Console / Clock / Env / Process / Stdin /
@@ -337,7 +339,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   运行时兜底保留：main 钩子识别 `Effect.Unhandled (Perform (key,name,_))`，报告
   `unhandled effect key (instance name)`（`name` 是 String 实例名；`packages/compiler/test/corpus/run_err/04_unhandled_effect`）；任务内
   的未处理效应经 `awaitTask` 的 `Err` 返回同一条消息。剩余：`runEff` 内部信任入口
-  （库内路径）接受任意行（gh#99）。
+  （仅限 base，`checks.eff-boundary` 守）接受任意行（gh#99）。
 
 ### 8.5 高阶 / 效应标签
 
@@ -502,7 +504,7 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 | --- | --- | --- |
 | 线性 / 依赖 multiplicity | 多射续延不做；通用线性箭头与依赖 multiplicity 未做（线性值经 ω 形参通用函数被拒，库 API 需显式 `(1 x : …)`） | gh#97 |
 | 表示轴残留 | handler 续延域的 `resIdx i o` 用不透明值 + 恒等 cast 编译；判据对**仍未解**的元变量只能按保守方向插 cast（声明位置保持 codegen 视角） | gh#39 |
-| 信任入口 | `runEff` 内部入口接受任意行；运行时 `unhandled effect` 兜底仍服务库内部路径 | gh#99 |
+| 信任入口 | `runEff`（任意行）/ `runHost`（`Eff [HostOp]`）是仅有的两个信任入口，只能出现在 base 内（`checks.eff-boundary` 守）；运行时 `unhandled effect` 兜底仍服务库内部路径 | gh#99 |
 | 并行工具层 | 静态分块的长尾、无动态任务队列 / Channel / 取消 token | gh#101 |
 | 调度器库面 | 单线程 fiber 调度器（`Base.EffSched` / `EffMutex` / `EffChannel`）与 `prim_sched*` 已作为死代码删除（`1c90517`、gh#100）；调度器 runtime 只服务 `main` 钩子与观测。多线程走 `Base.Thread` | — |
 
