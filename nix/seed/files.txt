@@ -162,6 +162,7 @@ Vuna/Ir/Model.ml
 Vuna/Ir/Passes.ml
 Vuna/Ir/Runtime.ml
 Vuna/Ir/Sym.ml
+Vuna/Ir/Synthetic.ml
 Vuna/Ir/Tail.ml
 Vuna/Ir/Validate.ml
 Vuna/Target/Ocaml/Assembly.ml
