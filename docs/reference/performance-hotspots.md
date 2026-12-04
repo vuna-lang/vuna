@@ -202,6 +202,11 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
       `zipAdd` 显式解构 8 字。暖 store `check packages/compiler`：累计分配
       **2.89 → 2.61 GB（-10%）**、`minor_words` **301M → 265M words（-12%）**、
       minor GC **435 → 406**；摘要逐位不变（`compiler/typed` 的 Hash golden）。
+    - `Driver.Dt.Warn` 的未使用定义扫描不再用 `concatMap` + 嵌套 `append`：引用名走
+      尾递归累加器，全局名与记录投影在 `foldTermPlain` 的同一次遍历里 cons 到累加器；
+      `foldTermPlain` 改成直接结构递归，不再为每个节点建子项列表。
+      暖 store `check packages/compiler`：累计分配 **2.62 → 2.51 GB（-4.1%）**、
+      `minor_words` **266M → 253M words（-5.0%）**、minor GC **406 → 394**。
     读数（同机、空 store、3 轮、user）：**10.0 s → 7.1 s（-29%）**；冷 `check .` **20.5 s →
     15.1 s（-26%）**；`minor_words` **6.42e9 → 1.63e9（-75%，51 GB → 13 GB）**
     （`check .` 全树口径，含成员子进程；与 §2 第 7 条的单包 1.1e9 不可直接比）。

@@ -330,47 +330,58 @@ termSizeMaybeTerms (Just t) = [t]
 
 -- ---------------------------------------------------------------
 -- Plain 遍历（值子项）：语义扫描只跟运行时值走，不进入 λ 类型槽。
--- `termValueChildren` 是唯一的结构真源；`foldTermPlain` / `termAnyPlain` 只负责
--- 顺序与短路。新增 `Term` 构造子必须在这里接线（不写 `_` 兜底）。
+-- `foldTermPlain` 是唯一的结构真源；`termValueChildren` / `termAnyPlain` 都从它
+-- 派生。新增 `Term` 构造子必须在这里接线（不写 `_` 兜底）。
+--
+-- 遍历本身不建子项列表：`foldTermPlain` 逐个子项递归，`termValueChildren` 只是
+-- 需要列表视图的调用方用的派生入口。
 -- ---------------------------------------------------------------
-export termValueChildren : Term -> List Term
-termValueChildren (TVar _ _ _) = []
-termValueChildren (TMeta _) = []
-termValueChildren (TGlobal _) = []
-termValueChildren (TType _) = []
-termValueChildren (TInt _) = []
-termValueChildren (TStr _) = []
-termValueChildren (TFloat _) = []
-termValueChildren (TBool _) = []
-termValueChildren (TPi _ _ _ dom cod) = [dom, cod]
-termValueChildren (TLam _ _ _ _ body) = [body]
-termValueChildren (TApp f a _ _sp) = [f, a]
-termValueChildren (TCon _ args) = termValueArgTerms args
-termValueChildren (TNat _) = []
-termValueChildren (TMk _ args) = termValueArgTerms args
-termValueChildren (TRecord _ args) = termValueArgTerms args
-termValueChildren (TCase scrut alts) = scrut :: map caseAltBody alts
-termValueChildren (TProj base _ _ _ _) = [base]
-termValueChildren (TRecUpd base _ _ _ body) = [base, body]
-termValueChildren (TIf c th el) = [c, th, el]
-
-termValueArgTerms : List (Term, Rig) -> List Term
-termValueArgTerms [] = []
-termValueArgTerms ((a, _) :: rest) = a :: termValueArgTerms rest
-
 export foldTermPlain : (acc -> Term -> acc) -> acc -> Term -> acc
-foldTermPlain f acc t = foldTermPlainGo f (f acc t) (termValueChildren t)
+foldTermPlain f acc t =
+  let
+    acc1 = f acc t
+  in case t of
+    TVar _ _ _ => acc1
+    TMeta _ => acc1
+    TGlobal _ => acc1
+    TType _ => acc1
+    TInt _ => acc1
+    TStr _ => acc1
+    TFloat _ => acc1
+    TBool _ => acc1
+    TNat _ => acc1
+    TPi _ _ _ dom cod => foldTermPlain f (foldTermPlain f acc1 dom) cod
+    TLam _ _ _ _ body => foldTermPlain f acc1 body
+    TApp fr a _ _sp => foldTermPlain f (foldTermPlain f acc1 fr) a
+    TCon _ args => foldTermArgs f acc1 args
+    TMk _ args => foldTermArgs f acc1 args
+    TRecord _ args => foldTermArgs f acc1 args
+    TCase scrut alts => foldTermAlts f (foldTermPlain f acc1 scrut) alts
+    TProj base _ _ _ _ => foldTermPlain f acc1 base
+    TRecUpd base _ _ _ body => foldTermPlain f (foldTermPlain f acc1 base) body
+    TIf c th el => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 c) th) el
 
-foldTermPlainGo : (acc -> Term -> acc) -> acc -> List Term -> acc
-foldTermPlainGo f acc [] = acc
-foldTermPlainGo f acc (k :: rest) = foldTermPlainGo f (foldTermPlain f acc k) rest
+-- | 应用实参列表按序折叠。
+foldTermArgs : (acc -> Term -> acc) -> acc -> List (Term, Rig) -> acc
+foldTermArgs f acc [] = acc
+foldTermArgs f acc ((a, _) :: rest) = foldTermArgs f (foldTermPlain f acc a) rest
+
+-- | case 分支体按序折叠。
+foldTermAlts : (acc -> Term -> acc) -> acc -> List CaseAlt -> acc
+foldTermAlts f acc [] = acc
+foldTermAlts f acc (alt :: rest) = foldTermAlts f (foldTermPlain f acc (caseAltBody alt)) rest
+
+-- | 值子项的列表视图（按源序）：折叠时跳过根节点。
+export termValueChildren : Term -> List Term
+termValueChildren t = reverse (secondOf (foldTermPlain collectChildren (True, []) t))
+
+-- | `termValueChildren` 的收集步骤：第一次访问是根节点，只清标记。
+collectChildren : (Bool, List Term) -> Term -> (Bool, List Term)
+collectChildren (True, acc) _ = (False, acc)
+collectChildren (False, acc) c = (False, c :: acc)
 
 export termAnyPlain : (Term -> Bool) -> Term -> Bool
-termAnyPlain pred t = if pred t then True else termAnyPlainList pred (termValueChildren t)
-
-termAnyPlainList : (Term -> Bool) -> List Term -> Bool
-termAnyPlainList pred [] = False
-termAnyPlainList pred (k :: rest) = termAnyPlain pred k || termAnyPlainList pred rest
+termAnyPlain pred t = foldTermPlain (\acc, c => acc || pred c) False t
 
 -- ---------------------------------------------------------------
 -- 元变量 / 定义表（解是 level 形态的 Value，可以提到当前上下文里的局部变量）
@@ -523,28 +534,13 @@ usesFloatAt names (TBool _) = False
 usesFloatAt names (TIf _ _ _) = False
 
 export termGlobalNames : Term -> List String
-termGlobalNames t = foldTermPlain globalNameAt [] t
+termGlobalNames t = reverse (foldTermPlain termGlobalNameAt [] t)
 
-globalNameAt : List String -> Term -> List String
-globalNameAt acc (TGlobal n) = append acc [n]
-globalNameAt acc (TRecord c _) = append acc [c]
-globalNameAt acc (TVar _ _ _) = acc
-globalNameAt acc (TMeta _) = acc
-globalNameAt acc (TType _) = acc
-globalNameAt acc (TPi _ _ _ _ _) = acc
-globalNameAt acc (TLam _ _ _ _ _) = acc
-globalNameAt acc (TApp _ _ _ _sp) = acc
-globalNameAt acc (TCon _ _) = acc
-globalNameAt acc (TNat _) = acc
-globalNameAt acc (TMk _ _) = acc
-globalNameAt acc (TProj _ _ _ _ _) = acc
-globalNameAt acc (TRecUpd _ _ _ _ _) = acc
-globalNameAt acc (TCase _ _) = acc
-globalNameAt acc (TInt _) = acc
-globalNameAt acc (TStr _) = acc
-globalNameAt acc (TBool _) = acc
-globalNameAt acc (TIf _ _ _) = acc
-globalNameAt acc (TFloat _) = acc
+-- | 把项里的全局名（`TGlobal`）与 record 构造子名 cons 到累加器上（逆序）。
+export termGlobalNameAt : List String -> Term -> List String
+termGlobalNameAt acc (TGlobal n) = n :: acc
+termGlobalNameAt acc (TRecord c _) = c :: acc
+termGlobalNameAt acc _ = acc
 
 export defLookup : String -> HashMap String Term -> Maybe Term
 defLookup name tbl = HashMap.lookup name tbl
