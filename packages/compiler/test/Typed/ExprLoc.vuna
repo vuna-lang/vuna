@@ -1,0 +1,78 @@
+-- #84 / #82：表达式级位置标注（`@ir@at`）的闭环。
+--
+-- Lowering 在可能失败的调用点包一层 `IrRtApp @ir@at [文件, 行, 列, 表达式]`；
+-- OCaml 后端把它渲染成 `#line` + `dtp_at "<文件>:<行>:<列>"`，运行时错误据此报
+-- 表达式位置；native / wasm 在入口剥掉（求值等于内层表达式）。
+--
+-- 这里锁三件事：
+--   * 渲染出的位置是**表达式**行（7），不是定义行（2）；
+--   * 非 OCaml 目标剥掉标注后与原 IR 结构相同；
+--   * 能力 / 触发集合的边界（ocaml 支持、其它目标不支持；除零/越界会失败、加法不会）。
+module Typed.ExprLoc where
+
+import Base
+import Base.Data.String as String
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Source
+import Vuna.Ir.Model
+import Vuna.Ir.Runtime
+import Vuna.Ir.Sym
+import Vuna.Ir.Synthetic
+import Vuna.Target.Ocaml.Decl
+import Vuna.Target.Ocaml.Term
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "expr-loc" results
+
+results : List (String, Bool)
+results =
+  [
+    ("renders-expression-line", String.contains "dtp_at \"app/Main.vuna:7:3\"" rendered),
+    ("renders-line-directive", String.contains "# 7 \"app/Main.vuna\"" rendered),
+    ("not-definition-line", not (String.contains "dtp_at \"app/Main.vuna:2" rendered)),
+    ("strip-recovers-inner", stripRecoversInner),
+    ("ocaml-only", irRtSupports "ocaml" irRtLocSym && not (irRtSupports "native" irRtLocSym)),
+    ("may-raise-set",
+      irRtMayRaise (RtC RtDiv) && irRtMayRaise (RtC RtArrayGet) && not (irRtMayRaise (RtC RtAdd)))
+  ]
+
+-- 定义行故意放 2，表达式行放 7：渲染必须用后者。
+definitionSpan : Span
+definitionSpan = Span "app/Main.vuna" 2 1 2 12 0 0
+
+exprSpan : Span
+exprSpan = Span "app/Main.vuna" 7 3 7 8 0 0
+
+-- `1 / 0`：`RtDiv` 的饱和应用。
+innerIr : Ir
+innerIr = IrRtApp (RtC RtDiv) [IrInt 1, IrInt 0]
+
+-- Lowering 实际产出的形状：位置标注包住内层应用。
+locatedIr : Ir
+locatedIr =
+  IrRtApp
+    irRtLocSym
+    [IrStr (spanFile exprSpan), IrInt (spanStartLine exprSpan), IrInt (spanStartCol exprSpan), innerIr]
+
+shared : IrShared
+shared = IrShared [] Nothing False False False [] [] False False
+
+locatedDef : IrDef
+locatedDef = IrDef "main" 0 [] (Just IrTyInt) locatedIr False False (Just definitionSpan)
+
+rendered : String
+rendered =
+  case genGroups (mkGenSt noQual shared) [IrGroup False [locatedDef]] of
+    ErrC _ => "<render failed>"
+    OkC pair =>
+      case firstOf pair of
+        [text] => text
+        _ => "<unexpected group count>"
+
+stripRecoversInner : Bool
+stripRecoversInner =
+  case stripRtLocs locatedIr of
+    IrRtApp (RtC RtDiv) [IrInt 1, IrInt 0] => True
+    _ => False
