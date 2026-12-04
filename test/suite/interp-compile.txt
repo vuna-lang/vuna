@@ -1,0 +1,7 @@
+# Cases that cannot be interpreted yet: `vuna test --exec=auto` runs them with
+# compile + run instead. Keep this list small and delete entries when the
+# interpreter catches up; an unexpected interp failure fails the suite with a
+# pointer to this file.
+#
+# case id (owner/family/relative path, without the `.vuna` suffix)
+compiler/dt/26_builtin_poly

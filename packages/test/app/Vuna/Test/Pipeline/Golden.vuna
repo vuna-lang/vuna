@@ -45,21 +45,30 @@ matrixTargetsOf = Matrix.targetsOf
 matrixLayerOf : String -> String
 matrixLayerOf = Matrix.layerOf
 
--- | 单目标 golden：interp / check / compile / build / run。
+-- | 单目标 golden：默认解释执行；`--verify-compile` / `interp-compile` 名单走编译。
 export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare =
-  do
+  let
+    inInterpCompile = memName caseId env.envInterpCompile
+    wantInterpA = wantInterp && env.envExec /= "compile" && not inInterpCompile
+    wantCompileA =
+      if env.envVerifyCompile then wantCompile else if wantInterpA then False else wantCompile
+    wantRunA = wantRun && wantCompileA
+    interpOnly = wantInterpA && not wantCompileA
+    wantCheckA = wantCheck && not interpOnly
+  in do
     start <- TEnv.hostClockNow
     expectedText <- fmap Action.trimNewlines (Action.readText expected)
-    interpR <- if wantInterp then Action.interpSession env source else pure (skipCheck "interp off")
-    checkR <- if wantCheck then Action.checkSessionOnly env source else pure (OkC [])
+    interpR <-
+      if wantInterpA then Action.interpSession env source else pure (skipCheck "interp off")
+    checkR <- if wantCheckA then Action.checkSessionOnly env source else pure (OkC [])
     let staging = "${env.envTmp}/stage-${Action.safeName caseId}"
     compileR <-
-      if wantCompile then Action.compile source staging else pure (skipCheck2 "compile off")
+      if wantCompileA then Action.compile source staging else pure (skipCheck2 "compile off")
     let compileOk = checkPassed compileR
-    buildDir <- if wantCompile && compileOk then Build.buildCacheDir env staging else pure staging
+    buildDir <- if wantCompileA && compileOk then Build.buildCacheDir env staging else pure staging
     built <-
-      if wantCompile && compileOk then
+      if wantCompileA && compileOk then
         Build.withBuildLock buildDir (
             do
               syncCode <- Build.syncBuildDir env staging buildDir
@@ -71,7 +80,7 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
     let
       syncCode = firstOf built
       buildR = secondOf built
-      runOk = wantRun && wantCompile && compileOk && buildR.procExit == 0
+      runOk = wantRunA && wantCompileA && compileOk && buildR.procExit == 0
     runR <-
       if runOk then
         Action.runMerged env "${caseId}-run" env.envCwd timeout ["${buildDir}/prog"]
@@ -86,9 +95,9 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
           start
           end
           expectedText
-          wantInterp
-          wantCheck
-          wantCompile
+          wantInterpA
+          wantCheckA
+          wantCompileA
           wantCompare
           compileOk
           syncCode
@@ -164,8 +173,7 @@ goldenExpectations timeout start end expectedText wantInterp wantCheck wantCompi
         "case timeout"
         (inBudget timeout start end)
         "golden case exceeded the case timeout"
-    interpA =
-      if wantInterp then [TExpect.expectEq "interp" expectedText (interpTextOf interpR)] else []
+    interpA = if wantInterp then [interpExpectation expectedText interpR] else []
     checkA =
       if wantCheck then
         [
@@ -230,6 +238,14 @@ stripOutSuffix path = if endsWith ".out" path then substring 0 (byteLength path 
 interpTextOf : Check String -> String
 interpTextOf (OkC s) = Action.trimNewlines s
 interpTextOf (ErrC e) = diagText e
+
+-- | 内部：interp 断言；失败时提示如何登记只能编译执行的 case。
+interpExpectation : String -> Check String -> TExpect.Expectation
+interpExpectation expected (OkC s) = TExpect.expectEq "interp" expected (Action.trimNewlines s)
+interpExpectation expected (ErrC e) =
+  TExpect.failedWith
+    "interp"
+    (TExpect.failureOf "interp" expected (diagText e) "interp failed; if this case needs compile+run, add its id to test/suite/interp-compile.txt")
 
 -- | 内部：check 是否成功。
 checkPassed : Check a -> Bool

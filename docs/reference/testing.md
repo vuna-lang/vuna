@@ -48,8 +48,8 @@ nix run .#vuna -- fmt <改动的文件或目录>
 | `dir` | 夹具目录，相对 suite 文件所在目录（即 `<pkg>/test`） | 必填 |
 | `kind` | `auto` / `golden` / `error` / `check-ok` / `check-error` / `check-session` / `lint` / `fix` / `steps` | `auto` |
 | `entry` | 目录型 family 的入口文件；设置后每个子目录一个 case | 无 |
-| `interp` / `check` / `compile` / `run` | 各阶段上限（关掉即不跑） | `true` / **`false`** / `true` / `true` |
-| `compare_interp` | 要求 interp 与 run 输出一致 | `true` |
+| `interp` / `check` / `compile` / `run` | 各阶段上限（关掉即不跑）；`.out` 默认解释优先，编译由 `--verify-compile` 打开 | `true` / **`false`** / `true` / `true` |
+| `compare_interp` | 要求 interp 与 run 输出一致（只有两者都跑时生效） | `true` |
 | `tags` / `areas` | 附加 tag / 影响面（派生 `area:*`） | `[]` |
 | `timeout` | case 超时秒数 | `[test].timeout`（300） |
 | `exclude` / `include` | 文件名子串排除 / 白名单 | `[]` |
@@ -57,6 +57,13 @@ nix run .#vuna -- fmt <改动的文件或目录>
 
 注意 `check` 默认是 `false`：语言 fixture 要跑 check 阶段必须显式写 `check = true`。
 `kind = "error"` 与 `auto` 走同一条「按期望文件后缀推导」的路径，只是语义提示。
+
+**`.out` 的执行策略**：默认 `--exec=auto`，对 `interp = true` 的纯 case 只跑进程内解释，
+不再 `compile + build + run`；需要同时验证 codegen / runtime 时加 `--verify-compile`
+（夜间 `checks.vuna-tests-verify` / 发布前全量）。`.run.out` / `.run.err` / `.run.exit`
+仍然只走编译执行，`effect-*` 与跨后端矩阵也不受影响。暂时不能解释的 case 逐行列在
+`test/suite/interp-compile.txt`（case id，不含 `.vuna`）；未登记的 interp 失败按用例失败处理，
+防止把真实回归静默降级成编译。`--exec=compile` 可对单次 run 强制旧行为。
 
 ## 原生测试：`vuna test`
 

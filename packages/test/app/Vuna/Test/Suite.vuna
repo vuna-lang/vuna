@@ -88,6 +88,10 @@ export record SuiteOpts(..) where
   suiteRepeat : Int
   -- | 重复运行的种子（`--seed`；缺省 0）。
   suiteSeed : Int
+  -- | 纯计算 case 的执行策略：`auto`（解释优先）/ `interp` / `compile`。
+  suiteExec : String
+  -- | 解释 case 同时跑编译产物并对拍（夜间 / 发布前）。
+  suiteVerifyCompile : Bool
 
 -- | 默认运行选项：全跑、串行、无过滤。
 export defaultSuiteOpts : SuiteOpts
@@ -120,6 +124,8 @@ defaultSuiteOpts =
     False
     1
     0
+    "auto"
+    False
 
 -- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑，但 `.interp.out` 分支例外——它强制 interp）。
 export record Family(..) where
@@ -627,7 +633,7 @@ record FixtureWant where
   fwRunErr : Maybe String
   -- | 期望退出码文件（`.run.exit`）。
   fwRunExit : Maybe String
-  -- | interp 与 run 共享的 golden（`.out`），断言两者输出一致。
+  -- | interp 与 run 共享的 golden（`.out`）：默认只 interp，`--verify-compile` 时断言两者一致。
   fwSharedOut : Maybe String
 
 -- | 内部：`Maybe` 是否有值。
@@ -635,8 +641,8 @@ hasOpt : Maybe a -> Bool
 hasOpt (Just _) = True
 hasOpt Nothing = False
 
--- | 内部：探测夹具 base 名下的全部期望文件。阶段限定后缀优先；裸 `.out` 是 interp +
--- run 共享的 golden。
+-- | 内部：探测夹具 base 名下的全部期望文件。阶段限定后缀优先；裸 `.out` 默认只 interp，
+-- `--verify-compile` 时同时跑 run 并对拍。
 parseWant : Member nFs FsOp r => String -> Eff r FixtureWant
 parseWant base =
   do
