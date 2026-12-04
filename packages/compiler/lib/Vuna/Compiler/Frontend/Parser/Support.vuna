@@ -28,6 +28,13 @@ export data EventMode(..) : Type where
   EvLayout : EventMode
   EvFull : EventMode
 
+-- | 一层 offside 布局帧：`LayoutBlock col` 要求跨行 token 的列大于 `col`；
+--   `LayoutOff` 关闭布局（整段表达式 / class 头 / 模板洞这类没有块边界的位置）。
+--   嵌套块在进入时压栈、退出时恢复（见 `withLayout`）。
+export data Layout(..) : Type where
+  LayoutBlock : Int -> Layout
+  LayoutOff : Layout
+
 -- 末尾 `toksLeft` 是余下 token 数（O(1) 维护）：`stateFuel` 在每个声明/表达式循环
 -- 入口都被调用，若每次都遍历剩余 token 列表，大文件解析就退化成 O(n²)。
 -- `tokIndex` 是当前 head token 的**绝对**下标（`advance` 与 `recoverDecl` 各前进一步，
@@ -68,6 +75,9 @@ export record PState(..) where
   -- 洞是独立 token 子流，洞内节点不在主树的 children 里（`TTmpl` 叶已覆盖那段字节），
   -- 子树随模板节点携带；`cstIndexOf` / `fixityFactsOf` 沿同一棵「主树 + 洞子树」走。
   templateHoles : List (Int, List CstNode)
+  -- | 当前布局帧栈。栈顶决定 `canContinue`；进入嵌套块压入其块列，离开时恢复
+  -- （`mkState` / `mkStateAt` 的基底是 `LayoutOff`）。
+  layoutStackOf : List Layout
   -- | 建树事件的记录档位（见 `EventMode`）。`EvNone` 时 `withExtent` 不分配事件。
   eventMode : EventMode
 
@@ -78,14 +88,48 @@ export record PState(..) where
 -- | 从文件头开一个状态（`lastPos` 的 `Pos 1 0` 是「尚未消费 token」的哨兵）。
 export mkState : String -> String -> List PTok -> ParseMode -> EventMode -> PState
 mkState file source toks mode events =
-  PState file source toks (Pos 1 0 0 0) (length toks) mode 0 [] 1 0 False [] [] [] [] events
+  PState
+    file
+    source
+    toks
+    (Pos 1 0 0 0)
+    (length toks)
+    mode
+    0
+    []
+    1
+    0
+    False
+    []
+    []
+    []
+    []
+    [LayoutOff]
+    events
 
 -- | 指定 `lastPos` / 剩余数（模板洞、同一行的裸表达式等场景）。
 -- 建树事件在模板洞内单独收集（洞内 token 的绝对下标从 0 起，与外层不相交）；节点 id
 -- 取负、由洞起点的字节偏移错开（见 `subStream`）。
 export mkStateAt : String -> String -> List PTok -> Pos -> Int -> ParseMode -> EventMode -> PState
 mkStateAt file source toks last count mode events =
-  PState file source toks last count mode 0 [] (0 - (2 + posOffset last)) 0 True [] [] [] [] events
+  PState
+    file
+    source
+    toks
+    last
+    count
+    mode
+    0
+    []
+    (0 - (2 + posOffset last))
+    0
+    True
+    []
+    []
+    []
+    []
+    [LayoutOff]
+    events
 
 -- | 结束状态里的建树事件（按发生顺序；每次事件一次 cons）。只有建树消费者调用，
 -- 不建树时这份列表不会产生。
@@ -330,11 +374,6 @@ fuelCoversTokens fuel tokensLeft = fuel >= parserFuelPerToken * tokensLeft + 1
 export stateFuelCovers : PState -> Bool
 stateFuelCovers st = fuelCoversTokens (stateFuel st) st.toksLeft
 
-export sameLineState : PState -> PState
-sameLineState st =
-  case peekPos st of
-    Pos line _col _ _ => { st | lastPos = Pos line 0 0 0 }
-
 export atSym : PState -> String -> Bool
 atSym st s =
   case peekTok st of
@@ -453,12 +492,45 @@ atKw st k =
     PTok (TKw x) p => x == k
     _ => False
 
-export canContinue : PState -> Int -> Bool
-canContinue st blockCol =
-  case peekPos st of
-    Pos line col _ _ =>
-      case lastPos st of
-        Pos lastLine _lastCol _ _ => line == lastLine || col > blockCol
+-- | 当前布局帧栈顶（空栈按 `LayoutOff` 处理；`mkState` 总是压入基底帧）。
+layoutHead : List Layout -> Layout
+layoutHead [] = LayoutOff
+layoutHead (frame :: _) = frame
+
+-- | 当前布局是否允许列 `col` 作为跨行续行：布局开启时要求 `col > 块列`，
+--   关闭时恒真。
+export layoutContinuesAt : PState -> Int -> Bool
+layoutContinuesAt st col =
+  case layoutHead st.layoutStackOf of
+    LayoutOff => True
+    LayoutBlock blockCol => col > blockCol
+
+-- | 当前布局是否把列 `col` 视为「与块列同列或更浅」：布局开启时是 `col <= 块列`，
+--   关闭时恒假（没有块边界）。
+export layoutAtOrBelow : PState -> Int -> Bool
+layoutAtOrBelow st col =
+  case layoutHead st.layoutStackOf of
+    LayoutOff => False
+    LayoutBlock blockCol => col <= blockCol
+
+-- | 在给定布局帧下跑一段解析；成功后恢复进入前的帧栈。失败路径丢弃状态，
+--   与 `withExtent` 一致，不需要补恢复。
+export withLayout : Layout -> PState -> (PState -> Check (a, PState)) -> Check (a, PState)
+withLayout frame st k =
+  Vuna.Compiler.Base.Common.step
+    (k { st | layoutStackOf = frame :: st.layoutStackOf })
+    (\v, st1 => OkC (v, { st1 | layoutStackOf = st.layoutStackOf }))
+
+-- | 当前 token 能否作为上一次消费的续行：同一行，或列大于当前块列。布局关闭时恒真。
+export canContinue : PState -> Bool
+canContinue st =
+  case layoutHead st.layoutStackOf of
+    LayoutOff => True
+    LayoutBlock blockCol =>
+      case peekPos st of
+        Pos line col _ _ =>
+          case lastPos st of
+            Pos lastLine _lastCol _ _ => line == lastLine || col > blockCol
 
 -- | 在**一条 do 语句**内、括号深度 0 上扫描 token：`decide` 返回 `Just b` 即定论；
 -- 语句边界（深度 0 上换行、列 <= `stmtCol` 的 token，或 EOF）返回 False。
