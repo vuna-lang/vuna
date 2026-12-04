@@ -197,6 +197,11 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
       `minor_words` **269M → 224M words（-17%）**、minor GC **420 → 379**；冷 store
       **12.34 → 12.16 GB（-1.5%）**（冷路径的大头在精化，解码占比小）。墙钟受同机其它负载
       影响，本轮未取到可判定的差值。
+    - `Base.Hash` 的 SHA-256 压缩去掉每块 64 字消息表与 `(w, k)` pair 列表：4 组 16 轮
+      直接吃 `expand16` 的三组结果与 `shaK0..shaK3`，`chunkWords` 顺扫 4 字节、
+      `zipAdd` 显式解构 8 字。暖 store `check packages/compiler`：累计分配
+      **2.89 → 2.61 GB（-10%）**、`minor_words` **301M → 265M words（-12%）**、
+      minor GC **435 → 406**；摘要逐位不变（`compiler/typed` 的 Hash golden）。
     读数（同机、空 store、3 轮、user）：**10.0 s → 7.1 s（-29%）**；冷 `check .` **20.5 s →
     15.1 s（-26%）**；`minor_words` **6.42e9 → 1.63e9（-75%，51 GB → 13 GB）**
     （`check .` 全树口径，含成员子进程；与 §2 第 7 条的单包 1.1e9 不可直接比）。
