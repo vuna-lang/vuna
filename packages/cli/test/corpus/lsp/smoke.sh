@@ -67,6 +67,8 @@
 #      只认当前文件可见的导出（未 import 的模块 / 模块私有符号 / 原语都不跳）。
 #  38. 构造子 / record / 元组 / 列表模式的 binder 类型：按构造子声明、record 字段、被匹配
 #      类型分解给出（`Box` 位置参数里的 `v` 是 `Int`，不是 `Box`；as 名拿到被匹配类型）。
+#  39. `[lint] exclude` 不影响编辑器内诊断 / codeAction：被 exclude 命中的文件打开后仍有
+#      lint 诊断、quick fix 与 fix all（CLI 按目录 lint 仍会跳过它）。
 #
 # 只依赖 POSIX sh / awk / sed 与传入的 vuna 可执行文件。
 set -u
@@ -1616,6 +1618,59 @@ check_contains "data 构造子参数取 ctorType 的箭头域" "$p5" 'u : Int'
 check_contains "元组模式按被匹配类型分解" "$p6" 'p : Int'
 check_contains "列表模式按被匹配类型分解" "$p7" 'x : Int'
 check_contains "记录字段模式取字段声明类型" "$p8" 'q : Int'
+
+# ---- 39) LSP lint 诊断 / codeAction 不受 `[lint] exclude` 影响 ----
+# `[lint] exclude` 是 CLI 目录展开的范围设置；编辑器按文件请求诊断，没有目录展开阶段，
+# 被 exclude 命中的文件打开后仍必须得到 lint 诊断和修复动作。日后 LSP 若开始应用 exclude，
+# 这一节会失败。夹具先旁证：CLI 按目录 lint 会跳过它，显式点名与 LSP 都会报规则。
+mkdir -p "$tmp/exclws/test"
+cat >"$tmp/exclws/vuna.toml" <<TOML
+[package]
+name = "exclws"
+
+[dependencies]
+vuna-base = "$repo/packages/base"
+
+[lint]
+preset = "recommended"
+exclude = ["test/**"]
+TOML
+cat >"$tmp/exclws/test/Excluded.vuna" <<'VEOF'
+module Excluded where
+
+sign : String -> Int
+sign name =
+  if name == "+" then 1
+  else if name == "-" then 2
+  else 0
+VEOF
+excl_uri="file://$tmp/exclws/test/Excluded.vuna"
+excl_text='module Excluded where\n\nsign : String -> Int\nsign name =\n  if name == \"+\" then 1\n  else if name == \"-\" then 2\n  else 0\n'
+
+excl_cli_dir=$("$VUNA" lint "$tmp/exclws/test" 2>&1)
+check_not_contains "CLI 目录展开按 exclude 跳过该文件" "$excl_cli_dir" 'LN_LiteralIfChain'
+excl_cli_file=$("$VUNA" lint "$tmp/exclws/test/Excluded.vuna" 2>&1)
+check_contains "显式点名的文件不受 exclude 影响（规则确实命中）" "$excl_cli_file" 'LN_LiteralIfChain'
+
+{
+  frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$excl_uri"'","languageId":"vuna","version":1,"text":"'"$excl_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"'"$excl_uri"'"}}}'
+  # line4 char7 = `if name == "+"` 这一行（0-based）
+  frame_line '{"jsonrpc":"2.0","id":3,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"'"$excl_uri"'"},"range":{"start":{"line":4,"character":7},"end":{"line":4,"character":7}},"context":{"diagnostics":[]}}}'
+  frame_line '{"jsonrpc":"2.0","id":4,"method":"shutdown","params":null}'
+  frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
+} | "$VUNA" lsp >"$tmp/excl.out" 2>/dev/null
+check_eq "exclude 夹具的 LSP 会话退出码 0" "0" "$?"
+
+excl_push=$(pub_frames "$tmp/excl.out" "$excl_uri" | head -n 1)
+check_contains "被 exclude 命中的文件仍推 lint 诊断" "$excl_push" 'LN_LiteralIfChain'
+check_contains "被 exclude 命中的文件 lint severity=2" "$excl_push" '"severity":2'
+excl_pull=$(lsp_frame_id "$tmp/excl.out" 2)
+check_contains "被 exclude 命中的文件 pull 诊断仍带规则码" "$excl_pull" '"code":"LN_LiteralIfChain"'
+excl_ca=$(lsp_frame_id "$tmp/excl.out" 3)
+check_contains "被 exclude 命中的文件仍有 quick fix" "$excl_ca" '"title":"fix: literal-if-chain"'
+check_contains "被 exclude 命中的文件仍有 fix all" "$excl_ca" 'vuna.fixAllLint'
 
 printf 'lsp: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] && echo "lsp smoke passed"
