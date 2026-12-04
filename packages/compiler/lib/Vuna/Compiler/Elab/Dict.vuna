@@ -1191,7 +1191,7 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
     Just tyName =>
       Vuna.Compiler.Base.Common.bind
         (eqRuntimeName (methodShortOf name) tyName)
-        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1) bTerm Rig1, boolTyValue, ec)))
+        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec)))
     Nothing =>
       case findEqClass name ec of
         Nothing =>
@@ -1210,7 +1210,7 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
           else
             case searchInstanceIn globals ctx ec dictTy sp of
-              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0) dictTerm RigOmega) aTerm Rig1) bTerm Rig1, boolTyValue, ec1))
+              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec1))
               ErrC e => if isRigidDictArg ec dictTy then deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec else ErrC e
 
 -- 刚性类参数（如 `mem` 的 `a`）没有可搜实例：延迟成裸元变量 + 记录自由字典目标，
@@ -1222,7 +1222,7 @@ deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
   in case newMetaAt sp ctx ec of
     (metaTerm, ec1) =>
       OkC
-        (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0) metaTerm RigOmega) aTerm Rig1) bTerm Rig1, boolTyValue, ecAddConstraint ec1 CkDict m dictTy (Just sp) (ctxDepth ctx)))
+        (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) metaTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ecAddConstraint ec1 CkDict m dictTy (Just sp) (ctxDepth ctx)))
 
 -- ---------------------------------------------------------------
 -- `<` / `<=` / `>` / `>=` 的饱和应用按实参类型特化
@@ -1275,7 +1275,7 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
     Just tyName =>
       Vuna.Compiler.Base.Common.bind
         (cmpRuntimeName sp (methodShortOf name) tyName)
-        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1) bTerm Rig1, boolTyValue, ec)))
+        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec)))
     Nothing =>
       case findOrdClass name ec of
         Nothing =>
@@ -1295,7 +1295,7 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
           else
             case searchInstanceIn globals ctx ec dictTy sp of
-              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0) dictTerm RigOmega) aTerm Rig1) bTerm Rig1, boolTyValue, ec1))
+              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec1))
               ErrC e => if isRigidDictArg ec dictTy then deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec else ErrC e
 
 export boolShortCircuit : String -> Term -> Term -> Term

@@ -754,7 +754,7 @@ metaIdsOf (TLam _ _ slot _ body) =
         Nothing => []
         Just (_, b, r) => append (metaIdsOfMaybe b) (metaIdsOfMaybe r)
   in append tys (metaIdsOf body)
-metaIdsOf (TApp f a _) = append (metaIdsOf f) (metaIdsOf a)
+metaIdsOf (TApp f a _ _sp) = append (metaIdsOf f) (metaIdsOf a)
 metaIdsOf (TCon _ args) = metaIdsOfArgs args
 metaIdsOf (TCase scrut alts) = append (metaIdsOf scrut) (concatMap metaIdsOfAlt alts)
 metaIdsOf (TIf c th el) = append (metaIdsOf c) (append (metaIdsOf th) (metaIdsOf el))
@@ -777,8 +777,8 @@ dedupInts (x :: rest) = if memMetaId x rest then dedupInts rest else (::) x (ded
 
 -- 某个元变量在类型项里被应用的最大元数（决定泛化后的 kind）。
 maxMetaArity : Int -> Term -> Int
-maxMetaArity m (TApp f a r) =
-  imax (applyArity m (TApp f a r)) (imax (maxMetaArity m f) (maxMetaArity m a))
+maxMetaArity m (TApp f a r sp) =
+  imax (applyArity m (TApp f a r sp)) (imax (maxMetaArity m f) (maxMetaArity m a))
 maxMetaArity m (TPi _ _ _ dom cod) = imax (maxMetaArity m dom) (maxMetaArity m cod)
 maxMetaArity m (TLam _ _ slot _ body) =
   let
@@ -809,12 +809,12 @@ applyArity : Int -> Term -> Int
 applyArity m t = if headIsMeta m t then spineLen t else 0
 
 headIsMeta : Int -> Term -> Bool
-headIsMeta m (TApp f _ _) = headIsMeta m f
+headIsMeta m (TApp f _ _ _sp) = headIsMeta m f
 headIsMeta m (TMeta n) = m == n
 headIsMeta m _ = False
 
 spineLen : Term -> Int
-spineLen (TApp f _ _) = 1 + spineLen f
+spineLen (TApp f _ _ _sp) = 1 + spineLen f
 spineLen _ = 0
 
 imax : Int -> Int -> Int

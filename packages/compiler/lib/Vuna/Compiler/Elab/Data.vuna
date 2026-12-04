@@ -96,7 +96,7 @@ famAsPiDomain : String -> Term -> Bool
 famAsPiDomain fam (TPi _ _ _ dom cod) =
   famSpineHead fam dom || famAsPiDomain fam dom || famAsPiDomain fam cod
 famAsPiDomain fam (TLam _ _ slot _ body) = famAsPiDomainSlot fam slot || famAsPiDomain fam body
-famAsPiDomain fam (TApp f a _) = famAsPiDomain fam f || famAsPiDomain fam a
+famAsPiDomain fam (TApp f a _ _sp) = famAsPiDomain fam f || famAsPiDomain fam a
 famAsPiDomain fam (TCon _ args) = famAsPiDomainArgs fam args
 famAsPiDomain fam (TMk _ args) = famAsPiDomainArgs fam args
 famAsPiDomain fam (TRecord _ args) = famAsPiDomainArgs fam args
@@ -127,7 +127,7 @@ famAsPiDomainMaybe fam (Just t) = famAsPiDomain fam t
 -- | 应用脊的头是不是本族（`D`、`D a`、`D a b` …）。
 famSpineHead : String -> Term -> Bool
 famSpineHead fam (TGlobal g) = g == fam
-famSpineHead fam (TApp f _ _) = famSpineHead fam f
+famSpineHead fam (TApp f _ _ _sp) = famSpineHead fam f
 famSpineHead fam (TRecord c _) = c == fam
 famSpineHead _ _ = False
 
