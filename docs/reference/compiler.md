@@ -180,7 +180,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Driver.SplitGen` | **唯一** codegen 生成器：逐模块 split 的声明归属表与分文件装配（每单元经 `Lowering.Program` 出 `IrUnit`） | `generateDtSplitProgram` |
 | `Driver.Split` | 输出文件模型与构建脚本生成：`SplitFile`、依赖序、按内容哈希增量的 `build.sh` | `SplitFile`、`buildScript`、`writeSplitFiles`、`writeSplitFilesIfChanged` |
 | `Driver.Owner` | **声明归属表**（从 `Driver.SplitGen` 抽出）：声明名 / 实例名 / 派生实例名 / class 投影名 / `Dict_` → 模块。来源两类：源码模块从已解析声明推导，状态模块从 `msCached` 重建；codegen 与状态切分共用 | `unitOwnersOfDecls`、`unitOwnersOfCached`、`splitMetaOf`、`splitDefOwnerOf` |
-| `Driver.Cache` | 接口摘要载体（TTC 思路）：`CachedProgram` = 闭合 datas / defs（含 body）/ globals / insts / classes（**不含 sols/next**）；写侧按出现点深度 zonk（class 字段类型的深度 = 类参数个数，多参数 class 不是固定 1），读侧 `cachedProgramValid` 校验（无 meta/负索引/自由变量；body 擦除位置的未解 meta 允许并按包段重编号） | `cachedOfProgram`、`cachedProgramValid`、`shiftCachedProgram`、`summaryMetaSegment` |
+| `Driver.Cache` | 接口摘要载体（TTC 思路）：`CachedProgram` = 闭合 datas / defs（含 body）/ globals / insts / classes（**不含 sols/next**）；写侧按出现点深度 zonk（class 字段类型的深度 = 类参数个数，多参数 class 不是固定 1），读侧 `cachedProgramValid` 校验（无 meta/负索引/自由变量；body 擦除位置的未解 meta 允许，写侧冻结成负编号） | `cachedOfProgram`、`cachedProgramValid`、`freezeCachedProgram` |
 | `Driver.Iface` | **模块状态**（TTC 思路）：`ModuleState`（闭合产物 + 终止性上下文 `msPrepared` + `msRecords` + exports/fixities/imports + `msIfaceHash`/`msDepHashes`/`msSource`/`msDefLocs`），按固定路径写 `<pkg>/.vuna/modules/<pkgKey>/<模块>.state`（`Base.Store` framing，codec = `module-state 1@<cmAddr>`）；按归属把 `DtProgram` 切成每模块状态 | `stateOfPackage`、`readStateOfModEff`、`writeStates` |
 | `Driver.Dt` | DT 路径 facade（供 `Compile` / `CompilerCli` / `Interp` / LSP 使用）：单一 `PackageContext` 加载形状；内存源码检查/洞目标、`dtMainKind`、`dtEvalExprInfo`；接口摘要路径的起始 Ec 组装（`depStartOf`）与接口/预置模块入口 | `dtCheck`、`dtCheckWithProgramParts`、`dtCheckPackageWithIfacesParts`、`dtSplitProjectParts`、`dtSplitProjectWithIfaces`、`CheckedPackage` |
 | `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ScanImports` 只解析模块头 + import 区取依赖边，不解析声明区；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按固定路径读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖模块状态按帧头逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；状态影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
@@ -300,8 +300,10 @@ imports、`msSource`、`msIfaceHash`、`msDepHashes`、`msDefLocs`。
    `lookupEnv` 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder）。
 3. 失败语义：摘要缺失/不闭合/校验失败 ⇒ 回退全量；**摘要路径的 `Err` 必须上报**（绝不回退，
    否则吞掉本包真实错误）。安全阀宁可慢，不静默漏检。
-4. 精化器允许**擦除位置**的未解元变量：摘要里这类 meta 按包段 `(idx+1) << 30` 重编号，消费方
-   当作新的未解元变量（只出现在不生成代码、不参与运行时比较的位置）。
+4. 精化器允许**擦除位置**的未解元变量：写摘要时按「模块名 + 首次出现顺序」冻结成负编号
+   （`Driver.Cache.freezeCachedProgram`）。fresh 元变量从 0 起编号 ⇒ 负号与 fresh 天然不
+   相交，读侧直接合并、不做任何重编号；同一模块的同一结构位置永远得到同一 id（载荷与接口
+   哈希跨精化路径稳定）。
 5. **record 精化需要依赖包的 record 头**：字段访问 / record 更新 / record 模式在语法降级里
    依赖 `RecordMeta`。状态路径把依赖模块的 `msRecords` 作为 `termAux` 传入
    `prepareDeclsWith`，只取 record 头参与降级、不精化它们——缺了它，依赖包类型上的字段访问
@@ -317,8 +319,8 @@ imports、`msSource`、`msIfaceHash`、`msDepHashes`、`msDefLocs`。
   并行收益 <7%；见 [compiler-benchmarks.md](compiler-benchmarks.md)）。
 - LSP / REPL 消费接口默认开启（`VUNA_IFACE_TOOL=0` 关闭）：惰性闭包 + 会话缓存 + 单文件
   增量 + 单模块写回；工具写回与整包产物按 `meOrigin` 结构性隔离。残留擦除位 meta
-  靠**按模块名排序后的名次**分配段号重编号（`Driver/Cache.shiftTerm` / `Driver/Dt.shiftedDepPrograms`；
-  覆盖与段确定性已修，彻底收尾需语义方案 B，见 gh#136）。
+  在写摘要时冻结成负编号（`Driver/Cache.freezeCachedProgram`），跨包共享不再依赖读侧
+  段号重编号（gh#136）。
 - 源校验默认内容哈希；mtime+size 只用于同秒安全窗（`mtimeSafetyWindowSec`），不参与判等；缓存载荷是
   各模块的规范编码（`Base.Bytes` / `Frontend.Canonical.*` / `Core.Canonical` / `Elab.Canonical`）+ `Base.Store` framing（magic/tag/codec/len/内容地址），读侧坏条目
   即 miss 并覆盖写（见 [cache.md](cache.md)）。

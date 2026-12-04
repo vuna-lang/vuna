@@ -216,8 +216,9 @@ seed 的 `build-id`，同一份编译器源码在编译器插件与 LSP 插件�
 - 干净判定只有 `Driver.Compile.cleanSelfOk` + `cleanFixpoint` 一套；LSP 复用同一
   `sourceFresh` / `payloadSelfOk` / `dcClean`。成员包按 `topoLayers` 分层，成环显式报
   `workspace member dependency cycle`，没有「燃料耗尽就一次全起」的静默兜底。
-- 依赖元变量段号（C37）由 `Driver.Dt.depSlotsOf` 按模块名升序分配，与接口 / worker
-  顺序无关（`test/Typed/DepSegments.vuna` 锁定）。
+- 擦除位未解元变量的共享不靠读侧重编号：写模块状态时 `Driver.Cache.freezeCachedProgram`
+  按「模块名 + 首次出现顺序」冻结成负编号（fresh 编号从 0 起，二者天然不相交）；冻结 id
+  只由模块自身内容决定，与接口 / worker 顺序无关（`compiler/test/steps/66_meta_shift.steps` 锁定）。
 
 ## 观测
 
