@@ -475,7 +475,7 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 `@vuna@prim_eff_getcwd` → `(MkEff (fun (_ : EffUnit) -> dtp_getcwd ()))`、
 `@vuna@host@print` → `(fun s -> MkEff (fun (_ : EffUnit) -> dtp_print s))`。因此零参原语
 （`@vuna@prim_eff_getArgs` / `readLine` / `getcwd` / `effTimeUs`）是动作**值**：引用不执行、
-不重新求值。native / wasm 的符号表与 OCaml 契约由测试（`target-*/test/RuntimeTable.vuna`）
+不重新求值。native / wasm 的符号表与 OCaml 契约由测试（`target-*/test/Typed/RuntimeTable.vuna`）
 逐条对拍；无入口的 strict 非 try 家族已从三端表删除。
 ## 9. 核心求值归约边界
 
