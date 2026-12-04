@@ -41,7 +41,7 @@ let v_lenBytes = (fun (n : int) -> (B_dData_dList.C_List__x58__x58_ (((B_dData_d
 # 188 "Vuna/Compiler/Base/Hash.vuna"
 let v_padMessage = (fun (bytes : int B_dData_dList.t_List) -> (let n = (v_lenInt bytes) in (let r = ((n + 1) - ((
 # 191 "Vuna/Compiler/Base/Hash.vuna"
-dtp_at "Vuna/Compiler/Base/Hash.vuna:191:11" (fun () -> (if 64 = 0 then failwith "division by zero" else (n + 1) / 64))) * 64)) in (let zerosNeeded = (if (r <= 56) then (56 - r) else (120 - r)) in ((B_dData_dList.v_append ((B_dData_dList.v_append ((B_dData_dList.v_append bytes) (B_dData_dList.C_List__x58__x58_ (128, B_dData_dList.C_List_Nil)))) (v_zeros zerosNeeded))) (v_lenBytes (n * 8)))))))
+try (if 64 = 0 then failwith "division by zero" else (n + 1) / 64) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Base/Hash.vuna:191:11" dt_at_exn) * 64)) in (let zerosNeeded = (if (r <= 56) then (56 - r) else (120 - r)) in ((B_dData_dList.v_append ((B_dData_dList.v_append ((B_dData_dList.v_append bytes) (B_dData_dList.C_List__x58__x58_ (128, B_dData_dList.C_List_Nil)))) (v_zeros zerosNeeded))) (v_lenBytes (n * 8)))))))
 
 # 201 "Vuna/Compiler/Base/Hash.vuna"
 let[@tail_mod_cons] rec v_chunks = (fun (k : int) (bytes : int B_dData_dList.t_List) -> (if (k <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ (((B_dData_dList.v_take 64) bytes), ((v_chunks (k - 1)) ((B_dData_dList.v_drop 64) bytes))))))
@@ -49,7 +49,7 @@ let[@tail_mod_cons] rec v_chunks = (fun (k : int) (bytes : int B_dData_dList.t_L
 # 197 "Vuna/Compiler/Base/Hash.vuna"
 let v_chunk64 = (fun (bytes : int B_dData_dList.t_List) -> ((v_chunks (
 # 197 "Vuna/Compiler/Base/Hash.vuna"
-dtp_at "Vuna/Compiler/Base/Hash.vuna:197:45" (fun () -> (if 64 = 0 then failwith "division by zero" else ((v_lenInt bytes) + 63) / 64)))) bytes))
+try (if 64 = 0 then failwith "division by zero" else ((v_lenInt bytes) + 63) / 64) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Base/Hash.vuna:197:45" dt_at_exn)) bytes))
 
 # 205 "Vuna/Compiler/Base/Hash.vuna"
 let[@tail_mod_cons] rec v_chunkWords = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
@@ -266,7 +266,7 @@ let v_digestOfBytes = (fun (bytes : int B_dData_dList.t_List) -> (v_sha256Bytes 
 # 322 "Vuna/Compiler/Base/Hash.vuna"
 let v_paddedLen = (fun (n : int) -> (let r = ((n + 1) - ((
 # 324 "Vuna/Compiler/Base/Hash.vuna"
-dtp_at "Vuna/Compiler/Base/Hash.vuna:324:11" (fun () -> (if 64 = 0 then failwith "division by zero" else (n + 1) / 64))) * 64)) in (let z = (if (r <= 56) then (56 - r) else (120 - r)) in (((n + 1) + z) + 8))))
+try (if 64 = 0 then failwith "division by zero" else (n + 1) / 64) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Base/Hash.vuna:324:11" dt_at_exn) * 64)) in (let z = (if (r <= 56) then (56 - r) else (120 - r)) in (((n + 1) + z) + 8))))
 
 # 330 "Vuna/Compiler/Base/Hash.vuna"
 let v_paddedByte = (fun (s : string) (n : int) (total : int) (i : int) -> (if (i < n) then (let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) else (if (i = n) then 128 else (if (i < (total - 8)) then 0 else ((B_dData_dBits.v_band ((B_dData_dBits.v_shr (n * 8)) (8 * (7 - (i - (total - 8)))))) 255)))))
@@ -283,7 +283,7 @@ let rec v_blocksGo = (fun (s : string) (n : int) (total : int) (k : int) (b : in
 # 380 "Vuna/Compiler/Base/Hash.vuna"
 let v_sha256OfString = (fun (s : string) -> (let n = (String.length s) in (let total = (v_paddedLen n) in ((((((v_blocksGo s) n) total) (
 # 384 "Vuna/Compiler/Base/Hash.vuna"
-dtp_at "Vuna/Compiler/Base/Hash.vuna:384:32" (fun () -> (if 64 = 0 then failwith "division by zero" else total / 64)))) 0) v_shaInit))))
+try (if 64 = 0 then failwith "division by zero" else total / 64) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Base/Hash.vuna:384:32" dt_at_exn)) 0) v_shaInit))))
 
 # 37 "Vuna/Compiler/Base/Hash.vuna"
 let v_digestOfString = (fun (s : string) -> (v_sha256OfString s))
@@ -303,7 +303,7 @@ let v_contentKey = (fun (s : string) -> (v_digestIntOf (v_prehashOfString s)))
 # 423 "Vuna/Compiler/Base/Hash.vuna"
 let v_digitAt = (fun (v : int) (p : int) -> ((B_dData_dBits.v_band (
 # 423 "Vuna/Compiler/Base/Hash.vuna"
-dtp_at "Vuna/Compiler/Base/Hash.vuna:423:23" (fun () -> (if p = 0 then failwith "division by zero" else v / p)))) 15))
+try (if p = 0 then failwith "division by zero" else v / p) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Base/Hash.vuna:423:23" dt_at_exn)) 15))
 
 # 427 "Vuna/Compiler/Base/Hash.vuna"
 let v_hexDigit = (fun (d : int) -> (if (d < 10) then (string_of_int d) else (B_dData_dList.dtp_pack (B_dData_dList.C_List__x58__x58_ ((87 + d), B_dData_dList.C_List_Nil)))))

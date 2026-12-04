@@ -493,31 +493,31 @@ let v_tcMsg = (fun (e : t_TcErr) (args : string B_dData_dVec.t_Vec) -> (let c = 
 let v_tcErr = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((v_tcMsg e) args)))))
 
 # 703 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcErr0 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) -> (((v_tcErr sp) e) B_dData_dVec.C_Vec_Nil))
+let v_tcErr0 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) -> (((v_tcErr sp) e) [||]))
 
 # 707 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcErr1 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) (a0 : string) -> (((v_tcErr sp) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
+let v_tcErr1 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) (a0 : string) -> (((v_tcErr sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
 # 711 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcErr2 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) (a0 : string) (a1 : string) -> (((v_tcErr sp) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, B_dData_dVec.C_Vec_Nil))))))
+let v_tcErr2 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) (a0 : string) (a1 : string) -> (((v_tcErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
 
 # 719 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcErr0NoLoc = (fun (e : t_TcErr) -> (Base_dDiag.C_Check_ErrC (((v_tcMsg e) B_dData_dVec.C_Vec_Nil))))
+let v_tcErr0NoLoc = (fun (e : t_TcErr) -> (Base_dDiag.C_Check_ErrC (((v_tcMsg e) [||]))))
 
 # 723 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcErr1NoLoc = (fun (e : t_TcErr) (a0 : string) -> (Base_dDiag.C_Check_ErrC (((v_tcMsg e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))))
+let v_tcErr1NoLoc = (fun (e : t_TcErr) (a0 : string) -> (Base_dDiag.C_Check_ErrC (((v_tcMsg e) (((dtp_arrayInsertAt [||]) 0) a0)))))
 
 # 727 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcErr2NoLoc = (fun (e : t_TcErr) (a0 : string) (a1 : string) -> (Base_dDiag.C_Check_ErrC (((v_tcMsg e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, B_dData_dVec.C_Vec_Nil))))))))
+let v_tcErr2NoLoc = (fun (e : t_TcErr) (a0 : string) (a1 : string) -> (Base_dDiag.C_Check_ErrC (((v_tcMsg e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))))
 
 # 734 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcTypeMismatch = (fun (sp : Base_dSource.t_Span) (expected : string) (found : string) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldFound (found))) ((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldExpected (expected))) ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((Base_dDiag.v_withTrace { Base_dDiag.f_TraceFrame_tracePhase = Base_dDiag.C_Phase_PhUnify; Base_dDiag.f_TraceFrame_traceText = ("unify: expected " ^ expected); Base_dDiag.f_TraceFrame_traceSpan = B_dData_dMaybe.C_Maybe_Nothing; Base_dDiag.f_TraceFrame_traceChildren = B_dData_dList.C_List_Nil }) ((Base_dDiag.v_withTrace { Base_dDiag.f_TraceFrame_tracePhase = Base_dDiag.C_Phase_PhUnify; Base_dDiag.f_TraceFrame_traceText = ("unify: found " ^ found); Base_dDiag.f_TraceFrame_traceSpan = B_dData_dMaybe.C_Maybe_Nothing; Base_dDiag.f_TraceFrame_traceChildren = B_dData_dList.C_List_Nil }) ((v_tcMsg (C_TcErr_TypeMismatch (expected, found))) (B_dData_dVec.C_Vec__x58__x58_ (expected, (B_dData_dVec.C_Vec__x58__x58_ (found, B_dData_dVec.C_Vec_Nil)))))))))))))
+let v_tcTypeMismatch = (fun (sp : Base_dSource.t_Span) (expected : string) (found : string) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldFound (found))) ((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldExpected (expected))) ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((Base_dDiag.v_withTrace { Base_dDiag.f_TraceFrame_tracePhase = Base_dDiag.C_Phase_PhUnify; Base_dDiag.f_TraceFrame_traceText = ("unify: expected " ^ expected); Base_dDiag.f_TraceFrame_traceSpan = B_dData_dMaybe.C_Maybe_Nothing; Base_dDiag.f_TraceFrame_traceChildren = B_dData_dList.C_List_Nil }) ((Base_dDiag.v_withTrace { Base_dDiag.f_TraceFrame_tracePhase = Base_dDiag.C_Phase_PhUnify; Base_dDiag.f_TraceFrame_traceText = ("unify: found " ^ found); Base_dDiag.f_TraceFrame_traceSpan = B_dData_dMaybe.C_Maybe_Nothing; Base_dDiag.f_TraceFrame_traceChildren = B_dData_dList.C_List_Nil }) ((v_tcMsg (C_TcErr_TypeMismatch (expected, found))) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) found)) 0) expected))))))))))
 
 # 740 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcTypeMismatchNoLoc = (fun (expected : string) (found : string) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldFound (found))) ((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldExpected (expected))) ((Base_dDiag.v_withTrace { Base_dDiag.f_TraceFrame_tracePhase = Base_dDiag.C_Phase_PhUnify; Base_dDiag.f_TraceFrame_traceText = ("unify: expected " ^ expected); Base_dDiag.f_TraceFrame_traceSpan = B_dData_dMaybe.C_Maybe_Nothing; Base_dDiag.f_TraceFrame_traceChildren = B_dData_dList.C_List_Nil }) ((Base_dDiag.v_withTrace { Base_dDiag.f_TraceFrame_tracePhase = Base_dDiag.C_Phase_PhUnify; Base_dDiag.f_TraceFrame_traceText = ("unify: found " ^ found); Base_dDiag.f_TraceFrame_traceSpan = B_dData_dMaybe.C_Maybe_Nothing; Base_dDiag.f_TraceFrame_traceChildren = B_dData_dList.C_List_Nil }) ((v_tcMsg (C_TcErr_TypeMismatch (expected, found))) (B_dData_dVec.C_Vec__x58__x58_ (expected, (B_dData_dVec.C_Vec__x58__x58_ (found, B_dData_dVec.C_Vec_Nil))))))))))))
+let v_tcTypeMismatchNoLoc = (fun (expected : string) (found : string) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldFound (found))) ((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldExpected (expected))) ((Base_dDiag.v_withTrace { Base_dDiag.f_TraceFrame_tracePhase = Base_dDiag.C_Phase_PhUnify; Base_dDiag.f_TraceFrame_traceText = ("unify: expected " ^ expected); Base_dDiag.f_TraceFrame_traceSpan = B_dData_dMaybe.C_Maybe_Nothing; Base_dDiag.f_TraceFrame_traceChildren = B_dData_dList.C_List_Nil }) ((Base_dDiag.v_withTrace { Base_dDiag.f_TraceFrame_tracePhase = Base_dDiag.C_Phase_PhUnify; Base_dDiag.f_TraceFrame_traceText = ("unify: found " ^ found); Base_dDiag.f_TraceFrame_traceSpan = B_dData_dMaybe.C_Maybe_Nothing; Base_dDiag.f_TraceFrame_traceChildren = B_dData_dList.C_List_Nil }) ((v_tcMsg (C_TcErr_TypeMismatch (expected, found))) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) found)) 0) expected)))))))))
 
 # 746 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcErr3 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) (a0 : string) (a1 : string) (a2 : string) -> (((v_tcErr sp) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, (B_dData_dVec.C_Vec__x58__x58_ (a2, B_dData_dVec.C_Vec_Nil))))))))
+let v_tcErr3 = (fun (sp : Base_dSource.t_Span) (e : t_TcErr) (a0 : string) (a1 : string) (a2 : string) -> (((v_tcErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a2)) 0) a1)) 0) a0)))
 
 # 760 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
 let v_coverageCandidate = (fun (mc0 : (string, Base_dSource.t_Span B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2) -> (match mc0 with
@@ -526,7 +526,7 @@ let v_coverageCandidate = (fun (mc0 : (string, Base_dSource.t_Span B_dData_dMayb
 ))
 
 # 751 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
-let v_tcCoverageMissing = (fun (sp : Base_dSource.t_Span) (ctors : (string, Base_dSource.t_Span B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (let joined = ((B_dData_dString.v_join ", ") ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) ctors)) in (let cands = ((B_dData_dList.v_map v_coverageCandidate) ctors) in (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldCandidates (cands))) ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((v_tcMsg (C_TcErr_NotExhaustive (joined))) (B_dData_dVec.C_Vec__x58__x58_ (joined, B_dData_dVec.C_Vec_Nil))))))))))
+let v_tcCoverageMissing = (fun (sp : Base_dSource.t_Span) (ctors : (string, Base_dSource.t_Span B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (let joined = ((B_dData_dString.v_join ", ") ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) ctors)) in (let cands = ((B_dData_dList.v_map v_coverageCandidate) ctors) in (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldCandidates (cands))) ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((v_tcMsg (C_TcErr_NotExhaustive (joined))) (((dtp_arrayInsertAt [||]) 0) joined)))))))))
 
 # 673 "Vuna/Compiler/Base/Diagnostics/Tc.vuna"
 let v_tcEntryCode = (fun (p : t_TcEntry) -> (match p with

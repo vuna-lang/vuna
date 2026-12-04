@@ -161,6 +161,9 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectSelf -> "dtp_effect_self"
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectHandleId -> "dtp_effect_handle_id"
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectPerformId -> "(fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v))))"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimVecGet -> "Array.get"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimVecFromArray -> "(fun x -> x)"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimVecToArray -> "(fun x -> x)"
   | Base_dRuntimeSym.C_IrRtContractSym_RtArrayMake -> "Array.make"
   | Base_dRuntimeSym.C_IrRtContractSym_RtArrayRemoveAt -> "dtp_arrayRemoveAt"
   | Base_dRuntimeSym.C_IrRtContractSym_RtArrayInsertAt -> "dtp_arrayInsertAt"
@@ -200,5 +203,5 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 231 "Vuna/Target/Ocaml/Runtime.vuna"
+# 234 "Vuna/Target/Ocaml/Runtime.vuna"
 let v_ocamlRtHelperNames = (B_dData_dList.C_List__x58__x58_ ("dtp_unpack", (B_dData_dList.C_List__x58__x58_ ("dtp_pack", (B_dData_dList.C_List__x58__x58_ ("dtp_listOf", (B_dData_dList.C_List__x58__x58_ ("dtp_ocamlOf", (B_dData_dList.C_List__x58__x58_ ("dtp_concatMany", (B_dData_dList.C_List__x58__x58_ ("dtp_substTemplate", B_dData_dList.C_List_Nil))))))))))))

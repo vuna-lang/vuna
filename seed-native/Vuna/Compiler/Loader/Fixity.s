@@ -856,25 +856,17 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_unknownFixityMsg:
   mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-40], rdx
-  mov rax, [rbp-16]
+  call rt_array_empty
   mov qword ptr [rbp-48], rax
-  call rt_alloc16
+  mov rax, 0
   mov qword ptr [rbp-56], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-64], rax
+  mov rdi, [rbp-48]
+  mov rsi, [rbp-56]
   mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-64], rdx
-  call rt_alloc32
+  call rt_array_insert_at
   mov qword ptr [rbp-72], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-48]
-  mov rdx, [rbp-72]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-64]
-  mov rdx, [rbp-72]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-80], rax
   mov rdi, [rbp-40]
   mov rsi, rax
   mov rsp, rbp

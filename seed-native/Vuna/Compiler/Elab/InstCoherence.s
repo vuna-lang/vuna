@@ -344,7 +344,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet:
 vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceKey:
   push rbp
   mov rbp, rsp
-  sub rsp, 144
+  sub rsp, 160
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -359,46 +359,51 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceKey:
   mov rdi, [rbp-32]
   call vuna_Base_x46_Data_x46_List_x46_length
   mov qword ptr [rbp-56], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Core_x46_Eval_x46_quote]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-72], rax
+  mov rax, [rbp-56]
+  mov qword ptr [rbp-80], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleAlphaEnv
-  mov qword ptr [rbp-80], rax
-  mov rax, [rbp-48]
   mov qword ptr [rbp-88], rax
-  mov rdi, [rbp-80]
+  mov rax, [rbp-48]
+  mov qword ptr [rbp-96], rax
+  mov rdi, [rbp-88]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Core_x46_Eval_x46_eval
-  mov qword ptr [rbp-96], rax
-  mov rdi, [rbp-64]
-  mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Core_x46_Eval_x46_quote
   mov qword ptr [rbp-104], rax
-  mov rax, [rbp-24]
+  mov rsi, [rbp-72]
+  mov rdx, rax
+  mov rdi, [rbp-64]
+  mov r11, [rdi]
+  call r11
   mov qword ptr [rbp-112], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-120], rax
   lea rax, [rip + .Llit_0]
   mov rsi, rax
-  mov rdi, [rbp-112]
-  call rt_str_concat
-  mov qword ptr [rbp-112], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Core_x46_Canonical_x46_encTerm_2]
-  mov qword ptr [rbp-120], rax
-  mov rax, [rbp-104]
-  mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
+  call rt_str_concat
+  mov qword ptr [rbp-120], rax
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Core_x46_Canonical_x46_encTerm_2]
+  mov qword ptr [rbp-128], rax
+  mov rax, [rbp-112]
+  mov qword ptr [rbp-136], rax
+  mov rdi, [rbp-128]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
-  mov qword ptr [rbp-136], rax
+  mov qword ptr [rbp-144], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Hash_x46_digestOfString
-  mov qword ptr [rbp-144], rax
+  mov qword ptr [rbp-152], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Hash_x46_digestHex
   mov rsi, rax
-  mov rdi, [rbp-112]
+  mov rdi, [rbp-120]
   call rt_str_concat
-  mov qword ptr [rbp-112], rax
+  mov qword ptr [rbp-120], rax
   mov rsp, rbp
   pop rbp
   ret

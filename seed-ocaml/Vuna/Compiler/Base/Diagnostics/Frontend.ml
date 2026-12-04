@@ -308,13 +308,13 @@ let v_psErrAt = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) (args : string B_
 ))
 
 # 475 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_lexErr0At = (fun (sp : Base_dSource.t_Span) (e : t_LexDiag) -> (((v_lexErrAt sp) e) B_dData_dVec.C_Vec_Nil))
+let v_lexErr0At = (fun (sp : Base_dSource.t_Span) (e : t_LexDiag) -> (((v_lexErrAt sp) e) [||]))
 
 # 479 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_psErr0At = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) -> (((v_psErrAt sp) e) B_dData_dVec.C_Vec_Nil))
+let v_psErr0At = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) -> (((v_psErrAt sp) e) [||]))
 
 # 483 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_psErr1At = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) (a0 : string) -> (((v_psErrAt sp) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
+let v_psErr1At = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) (a0 : string) -> (((v_psErrAt sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
 # 420 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexEntryCode = (fun (p : t_LexEntry) -> (match p with

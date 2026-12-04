@@ -239,28 +239,28 @@ let v_pkgPath = (fun (path : string) (e : t_PkgErr) (args : string B_dData_dVec.
 let v_pkgNoLoc = (fun (e : t_PkgErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withAbsent Base_dDiag.C_NoSourceReason_NsPackageGraph) ((v_pkgMsg e) args)))))
 
 # 326 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgNoLoc1 = (fun (e : t_PkgErr) (a0 : string) -> ((v_pkgNoLoc e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
+let v_pkgNoLoc1 = (fun (e : t_PkgErr) (a0 : string) -> ((v_pkgNoLoc e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
 # 330 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgAt0 = (fun (path : string) (line : int) (e : t_PkgErr) -> ((((v_pkgAt path) line) e) B_dData_dVec.C_Vec_Nil))
+let v_pkgAt0 = (fun (path : string) (line : int) (e : t_PkgErr) -> ((((v_pkgAt path) line) e) [||]))
 
 # 334 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgAt1 = (fun (path : string) (line : int) (e : t_PkgErr) (a0 : string) -> ((((v_pkgAt path) line) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
+let v_pkgAt1 = (fun (path : string) (line : int) (e : t_PkgErr) (a0 : string) -> ((((v_pkgAt path) line) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
 # 338 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgAt2 = (fun (path : string) (line : int) (e : t_PkgErr) (a0 : string) (a1 : string) -> ((((v_pkgAt path) line) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, B_dData_dVec.C_Vec_Nil))))))
+let v_pkgAt2 = (fun (path : string) (line : int) (e : t_PkgErr) (a0 : string) (a1 : string) -> ((((v_pkgAt path) line) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
 
 # 342 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgPath0 = (fun (path : string) (e : t_PkgErr) -> (((v_pkgPath path) e) B_dData_dVec.C_Vec_Nil))
+let v_pkgPath0 = (fun (path : string) (e : t_PkgErr) -> (((v_pkgPath path) e) [||]))
 
 # 346 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgPath1 = (fun (path : string) (e : t_PkgErr) (a0 : string) -> (((v_pkgPath path) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
+let v_pkgPath1 = (fun (path : string) (e : t_PkgErr) (a0 : string) -> (((v_pkgPath path) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
 # 350 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgPath2 = (fun (path : string) (e : t_PkgErr) (a0 : string) (a1 : string) -> (((v_pkgPath path) e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, B_dData_dVec.C_Vec_Nil))))))
+let v_pkgPath2 = (fun (path : string) (e : t_PkgErr) (a0 : string) (a1 : string) -> (((v_pkgPath path) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
 
 # 354 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgInvalid = (fun (msg : string) -> ((v_pkgNoLoc (C_PkgErr_Invalid (msg))) (B_dData_dVec.C_Vec__x58__x58_ (msg, B_dData_dVec.C_Vec_Nil))))
+let v_pkgInvalid = (fun (msg : string) -> ((v_pkgNoLoc (C_PkgErr_Invalid (msg))) (((dtp_arrayInsertAt [||]) 0) msg)))
 
 # 363 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
 let v_allPkgCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Pkg_x36_46_x36_PkgCode)

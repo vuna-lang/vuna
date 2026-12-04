@@ -1,47 +1,50 @@
 open Vuna_runtime
-type 'a0 t_Vec = C_Vec_Nil | C_Vec__x58__x58_ of ('a0) * ('a0 t_Vec)
+type t__uVecFlatMarker = |
+and 'a0 t_Vec = ('a0 array)
 
-# 23 "Base/Data/Vec.vuna"
-let v_vhead = (fun xs -> (match xs with
-  | C_Vec__x58__x58_ (dtb__0, dtb__1) -> dtb__0
-  | _ -> failwith "DT: impossible branch"
-))
+# 81 "Base/Data/Vec.vuna"
+let v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un = (B_dClass_dFunctor.C_Functor_Functor (((Obj.magic (fun f xs -> ((B_dContainer_dArray.v_map f) xs))) : Obj.t)))
 
-# 29 "Base/Data/Vec.vuna"
-let v_vtail = (fun xs -> (match xs with
-  | C_Vec__x58__x58_ (dtb__2, dtb__3) -> dtb__3
-  | _ -> failwith "DT: impossible branch"
-))
+# 84 "Base/Data/Vec.vuna"
+let v_Foldable_u70ed3c8bd287bf69_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un = (B_dClass_dFoldable.C_Foldable_Foldable (((Obj.magic (fun f z xs -> (((B_dContainer_dArrayRaw.v_foldr f) z) xs))) : Obj.t)))
+
+# 87 "Base/Data/Vec.vuna"
+let rec v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua = (fun _uctx0 -> (B_dClass_dEq.C_Eq_Eq ((fun xs ys -> (((B_dClass_dEq.v__x61__x61_ (B_dContainer_dArrayRaw.v_Eq_u3a1097edcb32d251_uArray_ua _uctx0)) xs) ys)), (fun xs ys -> (if (((B_dClass_dEq.v__x61__x61_ (v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua _uctx0)) xs) ys) then false else true)))))
+
+# 91 "Base/Data/Vec.vuna"
+let v_Show_u5d50346ebccee41e_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua = (fun _uctx0 -> (B_dClass_dShow.C_Show_Show ((fun xs -> ((B_dClass_dShow.v_show (B_dContainer_dArrayRaw.v_Show_u5d50346ebccee41e_uArray_ua _uctx0)) xs)))))
 
 # 35 "Base/Data/Vec.vuna"
-let rec v_vlen = (fun xs -> (match xs with
-  | C_Vec_Nil -> 0
-  | C_Vec__x58__x58_ (dtb__4, dtb__5) -> (bi_natAdd 1 (v_vlen dtb__5))
-  | _ -> failwith "DT: impossible branch"
-))
+let v_vhead = (fun xs -> (
+# 35 "Base/Data/Vec.vuna"
+try ((Array.get xs) 0) with dt_at_exn -> dt_at_reraise "Base/Data/Vec.vuna:35:12" dt_at_exn))
 
-# 42 "Base/Data/Vec.vuna"
-let rec v_get = (fun mc0 (mc1 : int) -> (match mc0 with
-  | C_Vec__x58__x58_ (dtb__6, dtb__7) -> (let dtnat__8 = mc1 in (if (dtnat__8 = 0) then dtb__6 else (let dtb__9 = (dtnat__8 - 1) in ((v_get dtb__7) dtb__9))))
-  | _ -> failwith "DT: impossible branch"
-))
+# 39 "Base/Data/Vec.vuna"
+let v_vtail = (fun xs -> (
+# 39 "Base/Data/Vec.vuna"
+try ((dtp_arrayRemoveAt xs) 0) with dt_at_exn -> dt_at_reraise "Base/Data/Vec.vuna:39:37" dt_at_exn))
+
+# 43 "Base/Data/Vec.vuna"
+let v_vlen = (fun xs -> (bi_natFromInt (Array.length xs)))
 
 # 47 "Base/Data/Vec.vuna"
-let rec v_getMaybe = (fun mc0 (mc1 : int) -> (match mc0 with
-  | C_Vec__x58__x58_ (dtb__10, dtb__11) -> (let dtnat__12 = mc1 in (if (dtnat__12 = 0) then (B_dData_dMaybe.C_Maybe_Just (dtb__10)) else (let dtb__13 = (dtnat__12 - 1) in ((v_getMaybe dtb__11) dtb__13))))
-  | C_Vec_Nil -> B_dData_dMaybe.C_Maybe_Nothing
-  | _ -> failwith "DT: impossible branch"
-))
+let v_get = (fun xs (i : int) -> (
+# 47 "Base/Data/Vec.vuna"
+try ((Array.get xs) (bi_natToInt i)) with dt_at_exn -> dt_at_reraise "Base/Data/Vec.vuna:47:12" dt_at_exn))
 
+# 51 "Base/Data/Vec.vuna"
+let v_getMaybe = (fun xs (n : int) -> (if (n < (Array.length xs)) then (B_dData_dMaybe.C_Maybe_Just ((
 # 53 "Base/Data/Vec.vuna"
-let[@tail_mod_cons] rec v_tabulate = (fun (mc0 : int) mc1 -> (let dtnat__14 = mc0 in (if (dtnat__14 = 0) then C_Vec_Nil else (let dtb__15 = (dtnat__14 - 1) in (C_Vec__x58__x58_ ((mc1 0), ((v_tabulate dtb__15) (fun i -> (mc1 (bi_natSucc i))))))))))
+try ((Array.get xs) n) with dt_at_exn -> dt_at_reraise "Base/Data/Vec.vuna:53:11" dt_at_exn))) else B_dData_dMaybe.C_Maybe_Nothing))
 
-# 67 "Base/Data/Vec.vuna"
-let[@tail_mod_cons] rec v_vecToList = (fun mc0 -> (match mc0 with
-  | C_Vec__x58__x58_ (dtb__16, dtb__17) -> (B_dData_dList.C_List__x58__x58_ (dtb__16, (v_vecToList dtb__17)))
-  | C_Vec_Nil -> B_dData_dList.C_List_Nil
-  | _ -> failwith "DT: impossible branch"
-))
+# 64 "Base/Data/Vec.vuna"
+let rec v_finOfNatSucc = (fun (mc0 : int) (mc1 : int) -> (let dtnat__0 = mc0 in (if (dtnat__0 = 0) then (let dtnat__1 = mc1 in (if (dtnat__1 = 0) then 0 else (let dtb__2 = (dtnat__1 - 1) in 0))) else (let dtb__3 = (dtnat__0 - 1) in (let dtnat__4 = mc1 in (if (dtnat__4 = 0) then 0 else (let dtb__5 = (dtnat__4 - 1) in (bi_natSucc ((v_finOfNatSucc dtb__3) dtb__5)))))))))
 
-# 63 "Base/Data/Vec.vuna"
+# 59 "Base/Data/Vec.vuna"
+let v_tabulate = (fun (mc0 : int) mc1 -> (let dtnat__6 = mc0 in (if (dtnat__6 = 0) then [||] else (let dtb__7 = (dtnat__6 - 1) in ((B_dContainer_dArray.v_init (bi_natSucc dtb__7)) (fun (i : int) -> (mc1 ((v_finOfNatSucc dtb__7) i))))))))
+
+# 79 "Base/Data/Vec.vuna"
+let v_vecToList = (fun xs -> ((fun a -> B_dData_dList.dtp_listOf (Array.to_list a)) xs))
+
+# 75 "Base/Data/Vec.vuna"
 let v_substTemplate = (fun (template : string) (args : string t_Vec) -> ((B_dData_dList.dtp_substTemplate template) (v_vecToList args)))

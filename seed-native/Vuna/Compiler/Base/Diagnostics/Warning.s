@@ -445,7 +445,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnMsg:
   .L43:
   mov qword ptr [rbp-296], rax
   mov rdi, [rbp-24]
-  call vuna_Base_x46_Data_x46_Vec_x46_vecToList
+  call rt_arrayToList
   mov qword ptr [rbp-304], rax
   mov rdi, [rbp-296]
   mov rsi, rax
