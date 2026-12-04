@@ -7,8 +7,12 @@ module Base.Container.MutDynArray where
 import Base.Effect.Core
 import Base.Effect.Mut
 import Base.Class.Monad
-import Base.Data.Unit
+import Base.Data.Int
+import Base.Data.List
 import Base.Data.Nat
+import Base.Class.Num
+import Base.Class.Ord
+import Base.Data.Unit
 
 -- | 变长容器句柄：表示是隐藏的 `@vuna@MDynArray a`（`(Obj.t array * int) ref`）。
 export newtype MutDynArray a : Type where
@@ -50,6 +54,23 @@ clear m =
   do
     _ <- raise (@vuna@prim_dynClear (raw m))
     pure MkUnit
+
+-- | 把已用前缀复制成列表（按当前顺序）。
+export toList : {r : Row} -> {w : Member MutOp r} -> MutDynArray a -> Eff r (List a)
+toList m =
+  do
+    n <- size m
+    toListFrom m 0 (natToInt n) []
+
+-- | 内部：`toList` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
+toListFrom : {r : Row} -> {w : Member MutOp r} -> MutDynArray a -> Int -> Int -> List a -> Eff r (List a)
+toListFrom m i k acc =
+  if k <= 0 then
+    pure (reverse acc)
+  else
+    do
+      x <- get m (natFromInt i)
+      toListFrom m (i + 1) (k - 1) (x :: acc)
 
 -- | 引入一个空容器的作用域：结束时标记关闭、内容丢弃。
 export withMutDynArray : {a : Type} -> {b : Type} -> {r : Row} -> (MutDynArray a -> Eff (MutOp :: r) b) -> Eff r b

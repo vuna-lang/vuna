@@ -1179,6 +1179,11 @@ effIntrinsics =
       False,
     Intrinsic RtPrimDynLen (IPi "a" (IFun (IMDynArray (IVar "a")) IInt)) OpNone False,
     Intrinsic RtPrimDynClear (IPi "a" (IFun (IMDynArray (IVar "a")) (IEff IInt))) OpNone False,
+    Intrinsic
+      RtPrimDynToArray
+      (IPi "a" (IFun (IMDynArray (IVar "a")) (IArray (IVar "a"))))
+      OpNone
+      False,
     Intrinsic RtPrimMbufNew (IFun IInt IMBuffer) OpNone False,
     Intrinsic RtPrimMbufAppend (IFun IMBuffer (IFun IStr (IEff IInt))) OpNone False,
     Intrinsic RtPrimMbufAppendChar (IFun IMBuffer (IFun IInt (IEff IInt))) OpNone False,

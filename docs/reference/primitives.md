@@ -227,6 +227,9 @@
   包成 `MkEff` thunk（`fun args -> fun (_ : int) -> rt args`；零参 `fun (_ : int) -> rt`）。
 - `arrayFromList` / `arrayToList` 依赖 canonical `Base.Data.List.List` 桥接（契约里
   `irRtBridgesList = True`，实现见 `Target.Ocaml.Runtime`）；完整的桥接清单与缺失时的诊断见 §9。
+- `@vuna@prim_dynToArray` 把 `MDynArray` 的已用前缀复制成不可变 `Array`（O(n)）；
+  `Array.map` / `Array.init` 用它冻结 `MutDynArray` 的构建结果。`MutDynArray.toList` 在 base
+  里按下标读取，不占新原语。
 - **核心求值不归约**全部容器原语（`OpNone`）：夹具关闭 interp 阶段，只 compile + 运行。
 - 越界行为：`arrayGet` / `arraySet` / `arrayInsertAt` / `arrayRemoveAt` 越界是宿主
   `Invalid_argument`（不是 `strAt` 的 -1 哨兵，也没有语言层诊断）；`Array.set` 先

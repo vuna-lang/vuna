@@ -136,6 +136,7 @@ scalarPlanOf (RtC RtPrimDynSet) = Nothing
 scalarPlanOf (RtC RtPrimDynPush) = Nothing
 scalarPlanOf (RtC RtPrimDynLen) = Nothing
 scalarPlanOf (RtC RtPrimDynClear) = Nothing
+scalarPlanOf (RtC RtPrimDynToArray) = Nothing
 scalarPlanOf (RtC RtPrimMbufNew) = Nothing
 scalarPlanOf (RtC RtPrimMbufAppend) = Nothing
 scalarPlanOf (RtC RtPrimMbufAppendChar) = Nothing
