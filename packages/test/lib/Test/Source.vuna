@@ -1,6 +1,6 @@
 -- | 测试来源：一个发现器产出的 case 集合。
 --
--- `Source` 只描述「从某个根发现出来的一批 case」，不绑定 unit / family / steps 的
+-- `Source` 只描述「从某个根发现出来的一批 case」，不绑定包内测试 / family / steps 的
 -- 具体形态；`Test.Driver` 负责把多个 source 组合成项目、应用选择与报告。
 module Test.Source where
 
