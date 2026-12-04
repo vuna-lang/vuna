@@ -217,7 +217,7 @@ seed 的 `build-id`，同一份编译器源码在编译器插件与 LSP 插件�
   `sourceFresh` / `payloadSelfOk` / `dcClean`。成员包按 `topoLayers` 分层，成环显式报
   `workspace member dependency cycle`，没有「燃料耗尽就一次全起」的静默兜底。
 - 依赖元变量段号（C37）由 `Driver.Dt.depSlotsOf` 按模块名升序分配，与接口 / worker
-  顺序无关（`test/DepSegments.vuna` 锁定）。
+  顺序无关（`test/Typed/DepSegments.vuna` 锁定）。
 
 ## 观测
 
