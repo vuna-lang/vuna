@@ -96,7 +96,7 @@ recordTypeApp dd =
 recordTypeAppGo : Int -> Int -> Term -> List (String, Rig) -> Term
 recordTypeAppGo i n acc [] = acc
 recordTypeAppGo i n acc ((paramName, paramRig) :: rest) =
-  recordTypeAppGo (i + 1) n (TApp acc (TVar paramName (n - 1 - i) spanEmpty) Rig0) rest
+  recordTypeAppGo (i + 1) n (TApp acc (TVar paramName (n - 1 - i) spanEmpty) Rig0 spanEmpty) rest
 
 -- | 选择器项：族参数 λ 链 + `p` λ，体是 record 投影（与字段访问同一个 `TProj` 形态）。
 selectorTerm : DtData -> DtCtor -> DtFieldMeta -> Term

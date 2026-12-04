@@ -284,7 +284,7 @@ annotTyOfFuel fuel dflt env binders t =
           Just ty => Just ty
           Nothing => dflt
       TGlobal g => annotHeadTy (fuel - 1) dflt env binders g []
-      TApp _ _ _ =>
+      TApp _ _ _ _sp =>
         case flattenAnnotApp t of
           (head, args) =>
             case head of
@@ -343,7 +343,7 @@ flattenAnnotApp : Term -> (Term, List Term)
 flattenAnnotApp t = flattenAnnotAppGo t []
 
 flattenAnnotAppGo : Term -> List Term -> (Term, List Term)
-flattenAnnotAppGo (TApp f a _) acc = flattenAnnotAppGo f (a :: acc)
+flattenAnnotAppGo (TApp f a _ _sp) acc = flattenAnnotAppGo f (a :: acc)
 flattenAnnotAppGo (TRecord name args) acc = (TGlobal name, append (map firstOf args) acc)
 flattenAnnotAppGo t acc = (t, acc)
 
@@ -426,7 +426,7 @@ binderTyAtRuntime j (b :: rest) =
 -- | `annotCalleeTy` 的运行时版本：局部头用运行时下标；全局头仍按签名。
 export annotRunCalleeTy : LwEnv -> List IrBinder -> Term -> Maybe IrTy
 annotRunCalleeTy env binders (TGlobal g) = annotGlobalTy env binders g
-annotRunCalleeTy env binders (t@(TApp _ _ _)) =
+annotRunCalleeTy env binders (t@(TApp _ _ _ _sp)) =
   case flattenAnnotAppRig t of
     (TGlobal g, args) => annotCalleeTy env binders t
     (head, args) => peelIrFuns (countRuntimeArgs args) (Just (annotRunTyOfTotal env binders head))
@@ -440,7 +440,7 @@ annotRunTyOfTotal env binders t =
 
 export annotCalleeTy : LwEnv -> List IrBinder -> Term -> Maybe IrTy
 annotCalleeTy env binders (TGlobal g) = annotGlobalTy env binders g
-annotCalleeTy env binders (t@(TApp _ _ _)) =
+annotCalleeTy env binders (t@(TApp _ _ _ _sp)) =
   case flattenAnnotAppRig t of
     (TGlobal g, args) =>
       if HashMap.member g env.lwDataTbl then
@@ -475,7 +475,7 @@ flattenAnnotAppRig : Term -> (Term, List (Term, Rig))
 flattenAnnotAppRig t = flattenAnnotAppRigGo t []
 
 flattenAnnotAppRigGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
-flattenAnnotAppRigGo (TApp f a rig) acc = flattenAnnotAppRigGo f ((a, rig) :: acc)
+flattenAnnotAppRigGo (TApp f a rig _sp) acc = flattenAnnotAppRigGo f ((a, rig) :: acc)
 flattenAnnotAppRigGo (TRecord name args) acc = (TGlobal name, append args acc)
 flattenAnnotAppRigGo t acc = (t, acc)
 
@@ -494,7 +494,7 @@ countRuntimeArgs ((_, rig) :: rest) =
 -- 这个结果做归属表（`checks/lib/ir-boundary.sh` 规则 4）。
 effArityHeadTy : Term -> Bool
 effArityHeadTy (TGlobal g) = g == irEffTypeName
-effArityHeadTy (TApp f _ _) = effArityHeadTy f
+effArityHeadTy (TApp f _ _ _sp) = effArityHeadTy f
 effArityHeadTy (TRecord g _) = g == irEffTypeName
 effArityHeadTy _ = False
 

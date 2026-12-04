@@ -659,7 +659,7 @@ termScopedTo created depth extra levels (TLam name rig slot _ body) =
             Nothing => True
             Just ty => termScopedTo created depth extra levels ty
   in slotOk && termScopedTo created depth (extra + 1) levels body
-termScopedTo created depth extra levels (TApp f a rig) =
+termScopedTo created depth extra levels (TApp f a rig _sp) =
   termScopedTo created depth extra levels f && termScopedTo created depth extra levels a
 termScopedTo created depth extra levels (TCon c args) = argsScopedTo created depth extra levels args
 termScopedTo created depth extra levels (TMk c args) = argsScopedTo created depth extra levels args
@@ -766,11 +766,12 @@ absPatternBody n created depth extra levels (TLam name rig slot sp body) =
                 Just t => Just (absPatternBody n created depth (extra + 1) levels t)
           in Just (mark, bt2, rt2)
   in TLam name rig slot2 sp (absPatternBody n created depth (extra + 1) levels body)
-absPatternBody n created depth extra levels (TApp f a rig) =
+absPatternBody n created depth extra levels (TApp f a rig sp) =
   TApp
     (absPatternBody n created depth extra levels f)
     (absPatternBody n created depth extra levels a)
     rig
+    sp
 absPatternBody n created depth extra levels (TCon c args) =
   TCon c (map (\p => (absPatternBody n created depth extra levels (firstOf p), secondOf p)) args)
 absPatternBody n created depth extra levels (TCase scrut alts) =

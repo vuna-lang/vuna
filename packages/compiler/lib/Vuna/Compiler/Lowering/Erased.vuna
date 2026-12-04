@@ -78,10 +78,10 @@ eraseTermIn allowErased ctx t =
       Vuna.Compiler.Base.Common.bind
         (eraseTermIn allowErased (not (rigIsErased rig) :: ctx) body)
         (\body2 => OkC (TLam name rig slot sp body2))
-    TApp f a rig =>
+    TApp f a rig sp =>
       Vuna.Compiler.Base.Common.bind
         (eraseTermIn allowErased ctx f)
-        (\f2 => if rigIsErased rig then OkC (TApp f2 a rig) else Vuna.Compiler.Base.Common.bind (eraseTermIn allowErased ctx a) (\a2 => OkC (TApp f2 a2 rig)))
+        (\f2 => if rigIsErased rig then OkC (TApp f2 a rig sp) else Vuna.Compiler.Base.Common.bind (eraseTermIn allowErased ctx a) (\a2 => OkC (TApp f2 a2 rig sp)))
     -- 类型位置的实参：保留原样（类型面）。
     TCon c args => eraseCtorArgs allowErased ctx c args False
     TMk c args => eraseCtorArgs allowErased ctx c args True
@@ -163,7 +163,7 @@ validateErasedIn ctx t =
         (validateErasedIn ctx c)
         (\_ => Vuna.Compiler.Base.Common.bind (validateErasedIn ctx th) (\_ => validateErasedIn ctx el))
     TLam _ rig _ _ body => validateErasedIn (not (rigIsErased rig) :: ctx) body
-    TApp f a rig =>
+    TApp f a rig _sp =>
       Vuna.Compiler.Base.Common.bind
         (validateErasedIn ctx f)
         (\_ => if rigIsErased rig then OkC 0 else validateErasedIn ctx a)

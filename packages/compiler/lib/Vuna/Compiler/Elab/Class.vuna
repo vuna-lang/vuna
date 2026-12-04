@@ -925,10 +925,10 @@ substInstParamsGo n args depth (TLam nm r slot sp body) =
   Vuna.Compiler.Base.Common.bind
     (substInstParamsSlot n args depth slot)
     (\slot2 => Vuna.Compiler.Base.Common.bind (substInstParamsGo n args (depth + 1) body) (\body2 => OkC (TLam nm r slot2 sp body2)))
-substInstParamsGo n args depth (TApp f a r) =
+substInstParamsGo n args depth (TApp f a r sp) =
   Vuna.Compiler.Base.Common.bind
     (substInstParamsGo n args depth f)
-    (\f2 => Vuna.Compiler.Base.Common.bind (substInstParamsGo n args depth a) (\a2 => OkC (TApp f2 a2 r)))
+    (\f2 => Vuna.Compiler.Base.Common.bind (substInstParamsGo n args depth a) (\a2 => OkC (TApp f2 a2 r sp)))
 substInstParamsGo n args depth (TCon c cs) =
   Vuna.Compiler.Base.Common.bind
     (Vuna.Compiler.Base.Common.traverse (substInstParamsPair n args depth) cs)
@@ -1126,8 +1126,8 @@ substMetaTermGo m rep depth (TLam n r slot sp b) =
                 Just t => Just (substMetaTermGo m rep (depth + 1) t)
           in Just (mark, bt2, rt2)
   in TLam n r slot2 sp (substMetaTermGo m rep (depth + 1) b)
-substMetaTermGo m rep depth (TApp f a r) =
-  TApp (substMetaTermGo m rep depth f) (substMetaTermGo m rep depth a) r
+substMetaTermGo m rep depth (TApp f a r sp) =
+  TApp (substMetaTermGo m rep depth f) (substMetaTermGo m rep depth a) r sp
 substMetaTermGo m rep depth (TCon c args) =
   TCon c (map (\p => (substMetaTermGo m rep depth (firstOf p), secondOf p)) args)
 substMetaTermGo m rep depth (TMk c args) =
@@ -1400,10 +1400,10 @@ injectDictGoFuel fuel defName dName appPos depth t =
                 in Just (mark, bt2, rt2)
         in TLam n r slot2 sp (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) b)
       TPi n i r d c => TPi n i r (injectDictGoFuel (fuel - 1) defName dName appPos depth d) (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) c)
-      TApp f a r =>
+      TApp f a r sp =>
         case flattenTaggedApp t of
           Just (g, args) => rewriteTaggedSpineFuel (fuel - 1) defName dName appPos depth g args
-          Nothing => TApp (injectDictGoFuel (fuel - 1) defName dName appPos depth f) (injectDictGoFuel (fuel - 1) defName dName appPos depth a) r
+          Nothing => TApp (injectDictGoFuel (fuel - 1) defName dName appPos depth f) (injectDictGoFuel (fuel - 1) defName dName appPos depth a) r sp
       TCon c args => TCon c (map (\p => (injectDictGoFuel (fuel - 1) defName dName appPos depth (firstOf p), secondOf p)) args)
       TMk c args => TMk c (map (\p => (injectDictGoFuel (fuel - 1) defName dName appPos depth (firstOf p), secondOf p)) args)
       TRecord name args => TRecord name (map (\p => (injectDictGoFuel (fuel - 1) defName dName appPos depth (firstOf p), secondOf p)) args)

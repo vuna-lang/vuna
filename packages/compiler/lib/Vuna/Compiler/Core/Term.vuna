@@ -141,7 +141,9 @@ export data Term(..) : Type where
   -- 自己），结果类型在 binder 的作用域里。binder span 只服务诊断
   -- （未使用/遮蔽/线性用量），不参与语义与编码。
   TLam : String -> Rig -> Maybe (LamMark, Maybe Term, Maybe Term) -> Span -> Term -> Term
-  TApp : Term -> Term -> Rig -> Term
+  -- 应用：函数、实参、multiplicity、**源码 span**（表达式级定位；合成应用用 `spanEmpty`）。
+  -- span 只服务诊断 / codegen 位置，不参与语义与编码。
+  TApp : Term -> Term -> Rig -> Span -> Term
   -- 构造子应用（自携每个实参的 multiplicity，与 TApp 一致）。
   TCon : String -> List (Term, Rig) -> Term
   -- R3：record 构造原语（记录构造子名 + 实参）：语义与 TCon 相同，codegen 扩展回 TCon。
@@ -249,13 +251,13 @@ export flattenTermApp : Term -> (Term, List (Term, Rig))
 flattenTermApp t = flattenTermAppGo t []
 
 flattenTermAppGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
-flattenTermAppGo (TApp f a rig) acc = flattenTermAppGo f ((a, rig) :: acc)
+flattenTermAppGo (TApp f a rig _sp) acc = flattenTermAppGo f ((a, rig) :: acc)
 flattenTermAppGo (TRecord name args) acc = (TGlobal name, append args acc)
 flattenTermAppGo t acc = (t, acc)
 
 -- | 结果类型 `F r1..rk` 的「头 + 实参」（应用脊展平到左端）。
 export spineOfType : Term -> (String, List Term)
-spineOfType (TApp f a erased) =
+spineOfType (TApp f a erased _sp) =
   case spineOfType f of
     (h, args) => (h, append args [a])
 spineOfType (TRecord name args) = (name, map firstOf args)
@@ -300,7 +302,7 @@ termAllChildren (TFloat _) = []
 termAllChildren (TBool _) = []
 termAllChildren (TPi _ _ _ dom cod) = [dom, cod]
 termAllChildren (TLam _ _ slot _ body) = append (termSizeSlotTerms slot) [body]
-termAllChildren (TApp f a _) = [f, a]
+termAllChildren (TApp f a _ _sp) = [f, a]
 termAllChildren (TCon _ args) = termSizeArgTerms args
 termAllChildren (TNat _) = []
 termAllChildren (TMk _ args) = termSizeArgTerms args
@@ -342,7 +344,7 @@ termValueChildren (TFloat _) = []
 termValueChildren (TBool _) = []
 termValueChildren (TPi _ _ _ dom cod) = [dom, cod]
 termValueChildren (TLam _ _ _ _ body) = [body]
-termValueChildren (TApp f a _) = [f, a]
+termValueChildren (TApp f a _ _sp) = [f, a]
 termValueChildren (TCon _ args) = termValueArgTerms args
 termValueChildren (TNat _) = []
 termValueChildren (TMk _ args) = termValueArgTerms args
@@ -458,7 +460,7 @@ termHasUnsolvedMetaFuel fuel sols t =
               Nothing => False
               Just (_, binderTy, resultTy) => termHasUnsolvedMetaMaybeFuel (fuel - 1) sols binderTy || termHasUnsolvedMetaMaybeFuel (fuel - 1) sols resultTy
         in tys || termHasUnsolvedMetaFuel (fuel - 1) sols body
-      TApp f a _rig => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
+      TApp f a _rig _sp => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
       TCon _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
       TNat _n => False
       TMk _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
@@ -507,7 +509,7 @@ usesFloatAt names (TMeta _) = False
 usesFloatAt names (TType _) = False
 usesFloatAt names (TPi _ _ _ _ _) = False
 usesFloatAt names (TLam _ _ _ _ _) = False
-usesFloatAt names (TApp _ _ _) = False
+usesFloatAt names (TApp _ _ _ _sp) = False
 usesFloatAt names (TCon _ _) = False
 usesFloatAt names (TNat _) = False
 usesFloatAt names (TMk _ _) = False
@@ -531,7 +533,7 @@ globalNameAt acc (TMeta _) = acc
 globalNameAt acc (TType _) = acc
 globalNameAt acc (TPi _ _ _ _ _) = acc
 globalNameAt acc (TLam _ _ _ _ _) = acc
-globalNameAt acc (TApp _ _ _) = acc
+globalNameAt acc (TApp _ _ _ _sp) = acc
 globalNameAt acc (TCon _ _) = acc
 globalNameAt acc (TNat _) = acc
 globalNameAt acc (TMk _ _) = acc
@@ -566,7 +568,8 @@ termAnyScopedKids pred depth (TPi _ _ _ dom cod) =
   termAnyScoped pred depth dom || termAnyScoped pred (depth + 1) cod
 termAnyScopedKids pred depth (TLam _ _ slot _ body) =
   termAnyScopedSlot pred depth slot || termAnyScoped pred (depth + 1) body
-termAnyScopedKids pred depth (TApp f a _) = termAnyScoped pred depth f || termAnyScoped pred depth a
+termAnyScopedKids pred depth (TApp f a _ _sp) =
+  termAnyScoped pred depth f || termAnyScoped pred depth a
 termAnyScopedKids pred depth (TCon _ args) = termAnyScopedArgs pred depth args
 termAnyScopedKids pred depth (TNat _) = False
 termAnyScopedKids pred depth (TMk _ args) = termAnyScopedArgs pred depth args
@@ -704,8 +707,8 @@ mapTermScoped mode depth (TLam n r slot sp body) =
                 Just t => Just (mapTermScoped mode (depth + 1) t)
           in Just (mark, bt2, rt2)
   in TLam n r slot2 sp (mapTermScoped mode (depth + 1) body)
-mapTermScoped mode depth (TApp f a r) =
-  TApp (mapTermScoped mode depth f) (mapTermScoped mode depth a) r
+mapTermScoped mode depth (TApp f a r sp) =
+  TApp (mapTermScoped mode depth f) (mapTermScoped mode depth a) r sp
 mapTermScoped mode depth (TCon c args) =
   TCon c (map (\p => (mapTermScoped mode depth (firstOf p), secondOf p)) args)
 mapTermScoped mode depth (TNat n) = TNat n
@@ -777,7 +780,7 @@ substMetasFuel fuel resolve depth t =
           Just q => substMetasFuel (fuel - 1) resolve depth q
       TPi n i r d c => TPi n i r (substMetasFuel (fuel - 1) resolve depth d) (substMetasFuel (fuel - 1) resolve (depth + 1) c)
       TLam n r slot sp b => TLam n r (substMetasSlot (fuel - 1) resolve depth slot) sp (substMetasFuel (fuel - 1) resolve (depth + 1) b)
-      TApp f a r => TApp (substMetasFuel (fuel - 1) resolve depth f) (substMetasFuel (fuel - 1) resolve depth a) r
+      TApp f a r sp => TApp (substMetasFuel (fuel - 1) resolve depth f) (substMetasFuel (fuel - 1) resolve depth a) r sp
       TCon c args => TCon c (substMetasArgs (fuel - 1) resolve depth args)
       TMk c args => TMk c (substMetasArgs (fuel - 1) resolve depth args)
       TRecord c args => TRecord c (substMetasArgs (fuel - 1) resolve depth args)
@@ -1044,7 +1047,7 @@ showTerm (TPi name implicit rig dom cod) =
   else
     "(${name} : ${showTerm dom}) -> ${showTerm cod}"
 showTerm (TLam name rig _ _ body) = "\\${name} => ${showTerm body}"
-showTerm (TApp f a rig) = "(${showTerm f} ${showTerm a})"
+showTerm (TApp f a rig _sp) = "(${showTerm f} ${showTerm a})"
 showTerm (TCon c args) = "(${c}${showArgTerms args})"
 showTerm (TMk c args) = "(${c}${showArgTerms args})"
 showTerm (TRecord name args) = recordAppShow name args
@@ -1076,7 +1079,7 @@ showPiSig name implicit dom cod =
 export showTypeSig : Term -> String
 showTypeSig (TPi name implicit rig dom cod) = showPiSig name implicit dom cod
 showTypeSig (TCon c []) = c
-showTypeSig (TApp f a rig) = "(" ++ showSigParenIfPi f ++ " " ++ showSigParenIfPi a ++ ")"
+showTypeSig (TApp f a rig _sp) = "(" ++ showSigParenIfPi f ++ " " ++ showSigParenIfPi a ++ ")"
 showTypeSig (TCon c args) = "(" ++ c ++ showSigArgs args ++ ")"
 showTypeSig (TRecord name args) = showSigAppText name args
 showTypeSig t = showTerm t

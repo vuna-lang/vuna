@@ -139,7 +139,7 @@ stuckText v =
 
 -- | main 的动作层类别："Eff"（行已处理干净的 Eff 入口）/ ""（纯 main）。
 mainActionKind : Term -> String
-mainActionKind (TApp (TApp fn row _) _ _) =
+mainActionKind (TApp (TApp fn row _ _sp) _ _ _sp2) =
   case fn of
     TGlobal g => if g == effTypeName then "Eff" else ""
     _ => ""

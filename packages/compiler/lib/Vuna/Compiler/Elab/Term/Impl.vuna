@@ -420,7 +420,7 @@ litAltStepFuel fuel globals ctx ec scrutTerm tyName litTerm body rest expected s
               Vuna.Compiler.Base.Common.bind (checkLitAltsFuel (fuel - 1) globals ctx ec1 scrutTerm tyName rest expected sp) (
                   \q =>
                     case q of
-                      (restTerm, hasDefault, ec2) => OkC (TIf (TApp (TApp (TGlobal (litEqName tyName)) scrutTerm Rig1) litTerm Rig1) bodyTerm restTerm, hasDefault, ec2)
+                      (restTerm, hasDefault, ec2) => OkC (TIf (TApp (TApp (TGlobal (litEqName tyName)) scrutTerm Rig1 spanEmpty) litTerm Rig1 spanEmpty) bodyTerm restTerm, hasDefault, ec2)
                 )
       )
 
@@ -439,7 +439,7 @@ checkLitBoundVarFuel fuel globals ctx ec scrutTerm tyName name body expected bin
           case p of
             -- 兜底变量必须真的绑到 scrutinee 上，否则体里对它的引用会指向不存在的 binder
             -- （擦除检查：index 落到别的 binder 上，报 type-level binding used at runtime）。
-            (bodyTerm, ec2) => OkC (TApp (TLam name rig Nothing binderSp bodyTerm) scrutTerm Rig1, ec2)
+            (bodyTerm, ec2) => OkC (TApp (TLam name rig Nothing binderSp bodyTerm) scrutTerm Rig1 spanEmpty, ec2)
       )
 
 -- Nat 字面量 case 的快速路径：模式全是字面量/变量/通配且带兜底时降成 `bi_eq_int` if 链，
@@ -528,7 +528,7 @@ natLitAltStepFuel fuel globals ctx ec cmpTerm bindTerm binderTy litTerm body res
               Vuna.Compiler.Base.Common.bind (checkNatLitAltsFuel (fuel - 1) globals ctx ec1 cmpTerm bindTerm binderTy rest expected sp) (
                   \q =>
                     case q of
-                      (restTerm, hasDefault, ec2) => OkC (TIf (TApp (TApp (TGlobal "bi_eq_int") cmpTerm Rig1) litTerm Rig1) bodyTerm restTerm, hasDefault, ec2)
+                      (restTerm, hasDefault, ec2) => OkC (TIf (TApp (TApp (TGlobal "bi_eq_int") cmpTerm Rig1 spanEmpty) litTerm Rig1 spanEmpty) bodyTerm restTerm, hasDefault, ec2)
                 )
       )
 
@@ -543,7 +543,7 @@ checkNatLitBoundVarFuel fuel globals ctx ec bindTerm binderTy name body expected
     in Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
         \p =>
           case p of
-            (bodyTerm, ec2) => OkC (TApp (TLam name rig Nothing binderSp bodyTerm) bindTerm Rig1, ec2)
+            (bodyTerm, ec2) => OkC (TApp (TLam name rig Nothing binderSp bodyTerm) bindTerm Rig1 spanEmpty, ec2)
       )
 
 export checkCaseOfFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> String -> List Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
@@ -1226,12 +1226,13 @@ hasFieldAccessFuel _fuel _globals ctx ec baseTerm baseTy fname sp =
         Just (dictTerm, fieldTy, ec2) =>
           let
             d = ctxDepth ctx
-            labelTerm = TApp (TGlobal hasFieldLabelName) (TStr fname) Rig0
+            labelTerm = TApp (TGlobal hasFieldLabelName) (TStr fname) Rig0 spanEmpty
             proj =
               TApp
-                (TApp (TApp (TApp (TApp (TGlobal hasFieldGetFieldName) labelTerm Rig0) (quote d baseTy) Rig0) (quote d fieldTy) Rig0) dictTerm RigOmega)
+                (TApp (TApp (TApp (TApp (TGlobal hasFieldGetFieldName) labelTerm Rig0 spanEmpty) (quote d baseTy) Rig0 spanEmpty) (quote d fieldTy) Rig0 spanEmpty) dictTerm RigOmega spanEmpty)
                 baseTerm
                 RigOmega
+                spanEmpty
           in OkC (proj, fieldTy, ec2)
 
 -- | 精化字段访问：base 是具体 record 时按构造子 case 投影，否则回退到 HasField 字典。
@@ -1407,7 +1408,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                       Vuna.Compiler.Base.Common.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] (dtCtorType ctor)) args sp hint) (
                           \pa =>
                             case pa of
-                              (argTerms, resTy, ec2) => OkC (ctorAppTermEc ec2 (TGlobal (name)) argTerms, resTy, ec2)
+                              (argTerms, resTy, ec2) => OkC (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms), resTy, ec2)
                         )
                     Nothing =>
                       case globalsLookup (name) globals ec of
@@ -1418,7 +1419,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                             Vuna.Compiler.Base.Common.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp hint) (
                                 \pa =>
                                   case pa of
-                                    (argTerms, resTy, ec2) => OkC (ctorAppTermEc ec2 (TGlobal (name)) argTerms, resTy, ec2)
+                                    (argTerms, resTy, ec2) => OkC (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms), resTy, ec2)
                               )
                           else
                             Vuna.Compiler.Base.Common.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
@@ -1429,7 +1430,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                                       Vuna.Compiler.Base.Common.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp hint) (
                                           \pa =>
                                             case pa of
-                                              (argTerms, resTy, ec2) => OkC (ctorAppTermEc ec2 (TGlobal (name)) argTerms, resTy, ec2)
+                                              (argTerms, resTy, ec2) => OkC (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms), resTy, ec2)
                                         )
                               )
                         -- `==` / `<` 等已不是 prelude globals（用户源码的运算符在 Loader 被
@@ -1472,7 +1473,7 @@ inferAppGeneralGoFuel fuel globals ctx ec fn args sp hint =
               Vuna.Compiler.Base.Common.bind (inferArgsFuel (fuel - 1) globals ctx ec1 fnTy args sp hint) (
                   \pa =>
                     case pa of
-                      (argTerms, resTy, ec2) => OkC (ctorAppTermEc ec2 fnTerm argTerms, resTy, ec2)
+                      (argTerms, resTy, ec2) => OkC (stampAppSpan sp (ctorAppTermEc ec2 fnTerm argTerms), resTy, ec2)
                 )
       )
 
@@ -1863,7 +1864,7 @@ natLitResult : Span -> Int -> Check Term
 natLitResult sp n = if n < 0 then tcErr0 sp NatLiteralOutOfRange else OkC (natLitTerm n)
 
 natToIntTerm : Term -> Term
-natToIntTerm t = TApp (TGlobal "natToInt") t Rig1
+natToIntTerm t = TApp (TGlobal "natToInt") t Rig1 spanEmpty
 
 intTyValue : Value
 intTyValue = VNeutral (NGlobal intTypeName [])
@@ -1931,16 +1932,22 @@ arithNatName "-" = "natSub"
 arithNatName "*" = "natMul"
 arithNatName _ = "natDiv"
 
-intApp2 : String -> Term -> Term -> Term
-intApp2 name a b = TApp (TApp (TGlobal name) a Rig1) b Rig1
+-- | 给应用项的最外层 `TApp` 盖源码 span（构造子应用是 `TCon`/`TMk`，不改）。
+-- 下层应用脊由各自的精化点自己盖；合成 helper 保持 `spanEmpty`。
+stampAppSpan : Span -> Term -> Term
+stampAppSpan sp (TApp f a r _old) = TApp f a r sp
+stampAppSpan _ t = t
 
-natApp2 : String -> Term -> Term -> Term
-natApp2 name a b = TApp (TApp (TGlobal (arithNatName name)) a Rig1) b Rig1
+intApp2 : Span -> String -> Term -> Term -> Term
+intApp2 sp name a b = TApp (TApp (TGlobal name) a Rig1 sp) b Rig1 sp
+
+natApp2 : Span -> String -> Term -> Term -> Term
+natApp2 sp name a b = TApp (TApp (TGlobal (arithNatName name)) a Rig1 sp) b Rig1 sp
 
 -- 浮点算术：特化到内部 `bi_*_float`（与 Int / Nat 同一条精化期降级路径）。
 -- | 把浮点二元运算构造成内部原语应用 `bi_*_float`。
-floatApp2 : String -> Term -> Term -> Term
-floatApp2 name a b = TApp (TApp (TGlobal (arithFloatName name)) a Rig1) b Rig1
+floatApp2 : Span -> String -> Term -> Term -> Term
+floatApp2 sp name a b = TApp (TApp (TGlobal (arithFloatName name)) a Rig1 sp) b Rig1 sp
 
 -- | 浮点算术运算符到内部原语名的映射（`+` `-` `*` `/`）。
 arithFloatName : String -> String
@@ -1967,7 +1974,7 @@ specializeArithCheckFuel fuel globals ctx ec name args expected sp =
 
 -- | check 方向的算术特化（`op` 已是规范运算符名）：期望类型决定结果域。
 specializeArithCheckOpFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Value -> Span -> Check (Maybe (Term, Ec))
-specializeArithCheckOpFuel fuel globals ctx ec op args expected _sp =
+specializeArithCheckOpFuel fuel globals ctx ec op args expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -1981,7 +1988,7 @@ specializeArithCheckOpFuel fuel globals ctx ec op args expected _sp =
                     Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec1 b natTyValue) (
                         \pb =>
                           case pb of
-                            (bTerm, ec2) => OkC (Just (natApp2 op aTerm bTerm, ec2))
+                            (bTerm, ec2) => OkC (Just (natApp2 sp op aTerm bTerm, ec2))
                       )
             )
         else if isIntTy ec expected then
@@ -1992,7 +1999,7 @@ specializeArithCheckOpFuel fuel globals ctx ec op args expected _sp =
                     Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec1 b intTyValue) (
                         \pb =>
                           case pb of
-                            (bTerm, ec2) => OkC (Just (intApp2 op aTerm bTerm, ec2))
+                            (bTerm, ec2) => OkC (Just (intApp2 sp op aTerm bTerm, ec2))
                       )
             )
         else if isFloatTy ec expected then
@@ -2003,7 +2010,7 @@ specializeArithCheckOpFuel fuel globals ctx ec op args expected _sp =
                     Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec1 b floatTyValue) (
                         \pb =>
                           case pb of
-                            (bTerm, ec2) => OkC (Just (floatApp2 op aTerm bTerm, ec2))
+                            (bTerm, ec2) => OkC (Just (floatApp2 sp op aTerm bTerm, ec2))
                       )
             )
         else
@@ -2023,7 +2030,7 @@ specializeArithAppFuel fuel globals ctx ec name args sp =
 
 -- | infer 方向的算术特化（`op` 已是规范运算符名）：按实参类型决定结果域与 Nat 提升。
 specializeArithAppOpFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
-specializeArithAppOpFuel fuel globals ctx ec op args _sp =
+specializeArithAppOpFuel fuel globals ctx ec op args sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -2038,19 +2045,19 @@ specializeArithAppOpFuel fuel globals ctx ec op args _sp =
                         case pb of
                           (bTerm, bTy, ec2) =>
                             if isNatTy ec2 aTy && isNatTy ec2 bTy then
-                              OkC (Just (natApp2 op aTerm bTerm, natTyValue, ec2))
+                              OkC (Just (natApp2 sp op aTerm bTerm, natTyValue, ec2))
                             else if isIntTy ec2 aTy && isIntTy ec2 bTy then
-                              OkC (Just (intApp2 op aTerm bTerm, intTyValue, ec2))
+                              OkC (Just (intApp2 sp op aTerm bTerm, intTyValue, ec2))
                             else if isFloatTy ec2 aTy && isFloatTy ec2 bTy then
-                              OkC (Just (floatApp2 op aTerm bTerm, floatTyValue, ec2))
+                              OkC (Just (floatApp2 sp op aTerm bTerm, floatTyValue, ec2))
                             else if isNatTy ec2 aTy && isIntTy ec2 bTy then
                               case isEIntExpr b of
-                                Just n => Vuna.Compiler.Base.Common.bind (natLitResult (exprSpan b) n) (\bNat => OkC (Just (natApp2 op aTerm bNat, natTyValue, ec2)))
-                                Nothing => OkC (Just (intApp2 op (natToIntTerm aTerm) bTerm, intTyValue, ec2))
+                                Just n => Vuna.Compiler.Base.Common.bind (natLitResult (exprSpan b) n) (\bNat => OkC (Just (natApp2 sp op aTerm bNat, natTyValue, ec2)))
+                                Nothing => OkC (Just (intApp2 sp op (natToIntTerm aTerm) bTerm, intTyValue, ec2))
                             else if isIntTy ec2 aTy && isNatTy ec2 bTy then
                               case isEIntExpr a of
-                                Just n => Vuna.Compiler.Base.Common.bind (natLitResult (exprSpan a) n) (\aNat => OkC (Just (natApp2 op aNat bTerm, natTyValue, ec2)))
-                                Nothing => OkC (Just (intApp2 op aTerm (natToIntTerm bTerm), intTyValue, ec2))
+                                Just n => Vuna.Compiler.Base.Common.bind (natLitResult (exprSpan a) n) (\aNat => OkC (Just (natApp2 sp op aNat bTerm, natTyValue, ec2)))
+                                Nothing => OkC (Just (intApp2 sp op aTerm (natToIntTerm bTerm), intTyValue, ec2))
                             else
                               OkC Nothing
                     )
@@ -2735,7 +2742,7 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
                           (bodyTerm, ec2) =>
                             let
                               bodyTerm2 = if opaqueRuntimeBinder ec2 ctx rig valueTy then wrapOpaqueUses [0] bodyTerm else bodyTerm
-                            in OkC (TApp (TLam name rig Nothing (spanAtName name (nodeRefSpan psp)) bodyTerm2) valueTerm Rig1, ec2)
+                            in OkC (TApp (TLam name rig Nothing (spanAtName name (nodeRefSpan psp)) bodyTerm2) valueTerm Rig1 spanEmpty, ec2)
                     )
           )
       PWild psp =>
@@ -2752,7 +2759,7 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
                         case pb of
                           -- 通配 let 的体是在**不 bind 名字**的上下文里检查的，但落项时仍套一层 TLam "_"：
                           -- 体的 de Bruijn 索引必须整体 shift 1，否则所有外层引用都会指向错 binder。
-                          (bodyTerm, ec2) => OkC (TApp (TLam "_" rig Nothing (nodeRefSpan psp) (shift 0 1 bodyTerm)) valueTerm Rig1, ec2)
+                          (bodyTerm, ec2) => OkC (TApp (TLam "_" rig Nothing (nodeRefSpan psp) (shift 0 1 bodyTerm)) valueTerm Rig1 spanEmpty, ec2)
                     )
           )
       -- let 模式解构（`let (MkPoint x y) = p in ...`）等价单分支 case：
@@ -2801,7 +2808,7 @@ inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
                       (bodyTerm, bodyTy, ec2) =>
                         let
                           bodyTerm2 = if opaqueRuntimeBinder ec2 ctx rig valueTy then wrapOpaqueUses [0] bodyTerm else bodyTerm
-                        in OkC (TApp (TLam name rig Nothing binderSp bodyTerm2) valueTerm Rig1, bodyTy, ec2)
+                        in OkC (TApp (TLam name rig Nothing binderSp bodyTerm2) valueTerm Rig1 spanEmpty, bodyTy, ec2)
                 )
       )
 
@@ -2819,7 +2826,7 @@ inferLetIgnoredFuel fuel globals ctx ec value rest body rec_ binderSp sp =
               in Vuna.Compiler.Base.Common.bind (inferLetGoFuel (fuel - 1) globals ctx ec1 rest body rec_ sp) (
                   \pb =>
                     case pb of
-                      (bodyTerm, bodyTy, ec2) => OkC (TApp (TLam "_" rig Nothing binderSp (shift 0 1 bodyTerm)) valueTerm Rig1, bodyTy, ec2)
+                      (bodyTerm, bodyTy, ec2) => OkC (TApp (TLam "_" rig Nothing binderSp (shift 0 1 bodyTerm)) valueTerm Rig1 spanEmpty, bodyTy, ec2)
                 )
       )
 
@@ -3183,7 +3190,7 @@ tryEffLift ctx globals ec expected actual term =
                           case globalsLookup effRaiseName globals ecR of
                             -- 行包含 lift（actual 行 ⊆ expected 行）：运行时恒等，直接返回项。
                             Nothing => Nothing
-                            Just _ => Just (TApp (TApp (TApp (TGlobal effRaiseName) (quote d (firstOf p)) Rig0) (quote d (secondOf p)) Rig0) term RigOmega, ecR)
+                            Just _ => Just (TApp (TApp (TApp (TGlobal effRaiseName) (quote d (firstOf p)) Rig0 spanEmpty) (quote d (secondOf p)) Rig0 spanEmpty) term RigOmega spanEmpty, ecR)
                         else
                           case convEc ecR d actualRow tailF of
                             ErrC _ => Nothing
@@ -3193,9 +3200,10 @@ tryEffLift ctx globals ec expected actual term =
 weakenLabelTerm : Int -> Value -> Value -> Value -> Term -> Term
 weakenLabelTerm d label tailF result term =
   TApp
-    (TApp (TApp (TApp (TGlobal effWeakenName) (quote d label) Rig0) (quote d tailF) Rig0) (quote d result) Rig0)
+    (TApp (TApp (TApp (TGlobal effWeakenName) (quote d label) Rig0 spanEmpty) (quote d tailF) Rig0 spanEmpty) (quote d result) Rig0 spanEmpty)
     term
     RigOmega
+    spanEmpty
 
 export checkByInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkByInferFuel fuel globals ctx ec expr expected =
@@ -3638,11 +3646,11 @@ specializeInterpPrimApp fuel globals ctx ec _name args _sp =
 
 -- 原始类型的 `interp` 降级产物：`strFromInt e`（String 恒等直接返回 e）。
 strFromIntTerm : Term -> Term
-strFromIntTerm t = TApp (TGlobal "strFromInt") t Rig1
+strFromIntTerm t = TApp (TGlobal "strFromInt") t Rig1 spanEmpty
 
 -- | 构造内部 `strFromFloat` 应用项，Float 插值降级时使用。
 strFromFloatTerm : Term -> Term
-strFromFloatTerm t = TApp (TGlobal "strFromFloat") t Rig1
+strFromFloatTerm t = TApp (TGlobal "strFromFloat") t Rig1 spanEmpty
 
 strTyValue : Value
 strTyValue = VNeutral (NGlobal strTypeName [])
@@ -3730,7 +3738,7 @@ ctorResultArgs (TPi _ _ _ _ cod) = ctorResultArgs cod
 ctorResultArgs ty = secondOf (ctorSpineOfType ty)
 
 ctorSpineOfType : Term -> (String, List Term)
-ctorSpineOfType (TApp f a _) =
+ctorSpineOfType (TApp f a _ _sp) =
   case ctorSpineOfType f of
     (h, args) => (h, append args [a])
 ctorSpineOfType (TRecord name args) = (name, map firstOf args)
@@ -3963,11 +3971,11 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
                     (argTerms, resTy, ec1) =>
                       let
                         allArgs = append seedArgs argTerms
-                      in case coerceTerm ec1 expected resTy (ctorAppTermEc ec1 (TGlobal name) allArgs) of
+                      in case coerceTerm ec1 expected resTy (stampAppSpan sp (ctorAppTermEc ec1 (TGlobal name) allArgs)) of
                         Just coerced => OkC (coerced, ec1)
                         Nothing =>
                           case convEc ec1 (ctxDepth ctx) expected resTy of
-                            OkC ec2 => OkC (ctorAppTermEc ec2 (TGlobal name) allArgs, ec2)
+                            OkC ec2 => OkC (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal name) allArgs), ec2)
                             ErrC e => tcErr2 sp (CtorError (ctorDisplayName name) (diagText e)) (ctorDisplayName name) (diagText e)
               )
           Nothing =>
@@ -3976,12 +3984,12 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
                   case pa of
                     (argTerms, resTy, ec1) =>
                       let
-                        ctorTerm = ctorAppTermEc ec1 (TGlobal name) argTerms
+                        ctorTerm = stampAppSpan sp (ctorAppTermEc ec1 (TGlobal name) argTerms)
                       in case coerceTerm ec1 expected resTy ctorTerm of
                         Just coerced => OkC (coerced, ec1)
                         Nothing =>
                           case convEc ec1 (ctxDepth ctx) expected resTy of
-                            OkC ec2 => OkC (ctorAppTermEc ec2 (TGlobal name) argTerms, ec2)
+                            OkC ec2 => OkC (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal name) argTerms), ec2)
                             ErrC e => tcErr2 sp (CtorError (ctorDisplayName name) (diagText e)) (ctorDisplayName name) (diagText e)
               )
 
@@ -4138,12 +4146,12 @@ isUnaryTypeFun _ = False
 
 -- | 字典域是某个全局类应用到望远镜位置 0（`m`）。
 isDictPi : Term -> Bool
-isDictPi (TApp (TGlobal _) (TVar _ i _) _) = bindPiRefers 0 1 i
+isDictPi (TApp (TGlobal _) (TVar _ i _) _ _sp) = bindPiRefers 0 1 i
 isDictPi _ = False
 
 -- | 第一个显式实参 `m a`：返回元素类型参数 `a` 的望远镜位置（2 或 3）。
 bindArgElementPos : Term -> Maybe Int
-bindArgElementPos (TApp (TVar _ im _) (TVar _ ia _) _) =
+bindArgElementPos (TApp (TVar _ im _) (TVar _ ia _) _ _sp) =
   if bindPiRefers 0 4 im then
     case bindPiRef 4 ia of
       Just pos => if pos == 2 || pos == 3 then Just pos else Nothing
@@ -4154,7 +4162,7 @@ bindArgElementPos _ = Nothing
 
 -- | 第二个显式实参 `a -> m b`：返回函数 binder 的 rig。
 bindLambdaRig : Term -> Int -> Int -> Maybe Rig
-bindLambdaRig (TPi _ _ rig (TVar _ idom _) (TApp (TVar _ im _) (TVar _ ib _) _)) xPos yPos =
+bindLambdaRig (TPi _ _ rig (TVar _ idom _) (TApp (TVar _ im _) (TVar _ ib _) _ _sp)) xPos yPos =
   if bindPiRefers xPos 5 idom && bindPiRefers 0 6 im && bindPiRefers yPos 6 ib then
     Just rig
   else
@@ -4163,7 +4171,7 @@ bindLambdaRig _ _ _ = Nothing
 
 -- | 余域是 `m b`（`b` 为望远镜位置 `yPos`）。
 bindResultIsM : Term -> Int -> Bool
-bindResultIsM (TApp (TVar _ im _) (TVar _ ib _) _) yPos =
+bindResultIsM (TApp (TVar _ im _) (TVar _ ib _) _ _sp) yPos =
   bindPiRefers 0 6 im && bindPiRefers yPos 6 ib
 bindResultIsM _ _ = False
 

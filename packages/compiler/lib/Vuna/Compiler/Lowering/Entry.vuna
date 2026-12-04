@@ -22,7 +22,7 @@ import Vuna.Compiler.Lowering.Env
 -- 判据：main 是动作（`Eff r a`）还是普通值；动作再按行收集
 -- 内建宿主 handler（行顺序：后出现的包在外层）。
 actionResultTyIn : Term -> Maybe (String, Term)
-actionResultTyIn (TApp (TApp fn row _) arg _) =
+actionResultTyIn (TApp (TApp fn row _ _sp) arg _ _sp2) =
   case fn of
     TGlobal g => if g == effTypeName then Just ("eff", arg) else Nothing
     _ => Nothing
@@ -30,7 +30,8 @@ actionResultTyIn _ = Nothing
 
 -- | 二元行的 Named 标签拆出效应标签项；其它形态原样返回。
 unwrapNamedTerm : Term -> Term
-unwrapNamedTerm (t@(TApp (TApp (TGlobal g) _ _) label _)) = if g == effNamedName then label else t
+unwrapNamedTerm (t@(TApp (TApp (TGlobal g) _ _ _sp) label _ _sp2)) =
+  if g == effNamedName then label else t
 unwrapNamedTerm t = t
 
 collectBuiltinRowTags : Term -> List String
@@ -50,7 +51,7 @@ tagOf label rest =
     _ => rest
 
 export mainRowTags : Term -> List String
-mainRowTags (TApp (TApp fn row _) _ _) =
+mainRowTags (TApp (TApp fn row _ _sp) _ _ _sp2) =
   case fn of
     TGlobal g => if g == effTypeName then collectBuiltinRowTags (quote 0 (eval [] row)) else []
     _ => []

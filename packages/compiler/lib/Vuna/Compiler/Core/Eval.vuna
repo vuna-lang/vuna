@@ -49,7 +49,7 @@ evalFuel fuel env t =
       TType l => VType l
       TPi name implicit rig dom cod => VPi name implicit rig (evalFuel (fuel - 1) env dom) (Closure env cod)
       TLam name rig _ _ body => VLam name rig (Closure env body)
-      TApp f a _rig => applyValueFuel (fuel - 1) (evalFuel (fuel - 1) env f) (evalFuel (fuel - 1) env a)
+      TApp f a _rig _sp => applyValueFuel (fuel - 1) (evalFuel (fuel - 1) env f) (evalFuel (fuel - 1) env a)
       TCon c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
       TMk c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
       -- R4：record 类型应用按 `TGlobal name` 的应用脊求值（与 TApp 链归一）。
@@ -1141,7 +1141,7 @@ quoteFuelWith rigs fuel depth v =
       VNeutral n => quoteNeutralFuelWith rigs (fuel - 1) depth n
       VMeta m sp => applyTermSpine (TMeta m) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
       VCon c args => TCon c (quoteArgValuesWith rigs (argRigsFor rigs c) (fuel - 1) depth args)
-      VApp f a => TApp (quoteFuelWith rigs (fuel - 1) depth f) (quoteFuelWith rigs (fuel - 1) depth a) RigOmega
+      VApp f a => TApp (quoteFuelWith rigs (fuel - 1) depth f) (quoteFuelWith rigs (fuel - 1) depth a) RigOmega spanEmpty
       VCase scrut alts => TCase (quoteFuelWith rigs (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuelWith rigs (fuel - 1) depth alt) alts)
       VProj base c tele i fi => TProj (quoteFuelWith rigs (fuel - 1) depth base) c tele i fi
       VInt n => TInt n
@@ -1232,7 +1232,7 @@ applyTermSpine = applyTermSpineWith []
 export applyTermSpineWith : List Rig -> Term -> List Term -> Term
 applyTermSpineWith argRigs head [] = head
 applyTermSpineWith argRigs head (a :: rest) =
-  applyTermSpineWith (rigTail argRigs) (TApp head a (rigHead argRigs)) rest
+  applyTermSpineWith (rigTail argRigs) (TApp head a (rigHead argRigs) spanEmpty) rest
 
 rigHead : List Rig -> Rig
 rigHead [] = RigOmega

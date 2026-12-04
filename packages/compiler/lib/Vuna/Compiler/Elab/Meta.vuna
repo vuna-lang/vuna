@@ -167,7 +167,7 @@ termMetasRuntime (TGlobal g) = []
 termMetasRuntime (TType l) = []
 termMetasRuntime (TPi n implicit rig dom cod) = append (termMetasAll dom) (termMetasAll cod)
 termMetasRuntime (TLam n rig _ _ body) = termMetasRuntime body
-termMetasRuntime (TApp f a rig) =
+termMetasRuntime (TApp f a rig _sp) =
   if rigIsErased rig then termMetasRuntime f else append (termMetasRuntime f) (termMetasRuntime a)
 termMetasRuntime (TCon c args) =
   concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
@@ -202,7 +202,7 @@ termMetasAll (TLam n rig slot _ body) =
         Nothing => []
         Just (_, b, r) => append (termMetasAllMaybe b) (termMetasAllMaybe r)
   in append tys (termMetasAll body)
-termMetasAll (TApp f a rig) = append (termMetasAll f) (termMetasAll a)
+termMetasAll (TApp f a rig _sp) = append (termMetasAll f) (termMetasAll a)
 termMetasAll (TCon c args) = concatMap (\p => termMetasAll (firstOf p)) args
 termMetasAll (TMk c args) = concatMap (\p => termMetasAll (firstOf p)) args
 termMetasAll (TRecord c args) = concatMap (\p => termMetasAll (firstOf p)) args
@@ -1256,7 +1256,7 @@ export opaqueRuntimeBinder : Ec -> Ctx -> Rig -> Value -> Bool
 opaqueRuntimeBinder ec ctx rig dom = needsRuntimeCastFlag rig (isOpaqueRuntimeTyIn ec ctx dom)
 
 export castErased : Term -> Term
-castErased t = TApp (TGlobal primEraseName) t Rig1
+castErased t = TApp (TGlobal primEraseName) t Rig1 spanEmpty
 
 -- 把 root-relative 索引集合对应的 binder 的自由使用逐个包 cast。
 -- de Bruijn：目标 binder 在深度 d 下的出现是 `idx + d`；嵌套 binder 只增加深度、
@@ -1297,7 +1297,7 @@ wrapOpaqueUsesFuel fuel depth idxs t =
                       Just t => Just (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs t)
                 in Just (mark, bt2, rt2)
         in TLam name rig slot2 sp (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs body)
-      TApp f a rig => TApp (wrapOpaqueUsesFuel (fuel - 1) depth idxs f) (wrapOpaqueUsesFuel (fuel - 1) depth idxs a) rig
+      TApp f a rig sp => TApp (wrapOpaqueUsesFuel (fuel - 1) depth idxs f) (wrapOpaqueUsesFuel (fuel - 1) depth idxs a) rig sp
       TCon c args => TCon c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
       TMk c args => TMk c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
       TRecord name args => TRecord name (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
@@ -1406,7 +1406,7 @@ outerScan ec ctx depth (TVar name i _) =
     False
 outerScan ec ctx depth (TPi n i r dom cod) = False
 outerScan ec ctx depth (TLam n r _ _ b) = outerScan ec ctx (depth + 1) b
-outerScan ec ctx depth (TApp f a r) = outerScan ec ctx depth f || outerScan ec ctx depth a
+outerScan ec ctx depth (TApp f a r _sp) = outerScan ec ctx depth f || outerScan ec ctx depth a
 outerScan ec ctx depth (TCon c args) = outerScanArgs ec ctx depth args
 outerScan ec ctx depth (TMk c args) = outerScanArgs ec ctx depth args
 outerScan ec ctx depth (TProj b c tele i fi) = outerScan ec ctx depth b
@@ -1576,7 +1576,7 @@ dropCount n xs =
 
 export foldAppTerms : Term -> List (Term, Rig) -> Term
 foldAppTerms fn [] = fn
-foldAppTerms fn ((arg, erased) :: rest) = foldAppTerms (TApp fn arg erased) rest
+foldAppTerms fn ((arg, erased) :: rest) = foldAppTerms (TApp fn arg erased spanEmpty) rest
 
 -- 构造子类型是否已**显式写出**族参数 binder。
 -- 判据是「首个 binder 有名字且域是宇宙」：`(a : Type) ->` / `{a : Type} ->` 这类构造子

@@ -45,7 +45,7 @@ flattenConApp t =
         TType _ => Nothing
         TPi _ _ _ _ _ => Nothing
         TLam _ _ _ _ _ => Nothing
-        TApp _ _ _ => Nothing
+        TApp _ _ _ _sp => Nothing
         TCase _ _ => Nothing
         TProj _ _ _ _ _ => Nothing
         TRecUpd _ _ _ _ _ => Nothing
@@ -62,7 +62,7 @@ export flattenAppSpine : Term -> (Term, List (Term, Rig))
 flattenAppSpine t = flattenAppSpineGo t []
 
 flattenAppSpineGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
-flattenAppSpineGo (TApp f a rig) acc = flattenAppSpineGo f ((a, rig) :: acc)
+flattenAppSpineGo (TApp f a rig _sp) acc = flattenAppSpineGo f ((a, rig) :: acc)
 flattenAppSpineGo t acc = (t, acc)
 
 -- ---------------------------------------------------------------
@@ -172,7 +172,7 @@ checkErasureNode fuel typeNames binders t =
       TPi _name _implicit _rig _dom _cod => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
       TLam name rig _ _ body => checkErasureFuel (fuel - 1) typeNames ((name, rig) :: binders) body
-      TApp f a rig =>
+      TApp f a rig _sp =>
         case flattenConApp t of
           -- 嵌套在构造子上的应用按构造子实参检查（实参自带擦除标志，比 TApp 的更准）。
           Just (c, args) => checkConArgsErasureFuel (fuel - 1) typeNames binders args
@@ -233,7 +233,7 @@ termDepsIntoFuel fuel runtimeNames acc t =
       TType _l => acc
       TPi _name _implicit _rig _dom _cod => acc
       TLam _name _rig _ _ body => termDepsIntoFuel (fuel - 1) runtimeNames acc body
-      TApp f a rig =>
+      TApp f a rig _sp =>
         case flattenConApp t of
           Just (c, args) => termDepsArgsFuel (fuel - 1) runtimeNames acc args
           Nothing => if rigIsErased rig then termDepsIntoFuel (fuel - 1) runtimeNames acc f else termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc f) a
@@ -345,7 +345,7 @@ termUseFuel fuel names flagOf live acc t =
       TBool _b => acc
       TPi _n _implicit _rig dom cod => termUseFuel (fuel - 1) names flagOf False (termUseFuel (fuel - 1) names flagOf False acc dom) cod
       TLam _n _rig _ _ body => termUseFuel (fuel - 1) names flagOf live acc body
-      TApp f a rig => termUseFuel (fuel - 1) names flagOf (live && not (rigIsErased rig)) (termUseFuel (fuel - 1) names flagOf live acc f) a
+      TApp f a rig _sp => termUseFuel (fuel - 1) names flagOf (live && not (rigIsErased rig)) (termUseFuel (fuel - 1) names flagOf live acc f) a
       TCon _c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
       TMk _c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
       TRecord _c args => termUseArgsFuel (fuel - 1) names flagOf False acc args
@@ -407,7 +407,7 @@ checkTermScopes depth (TType l) = OkC 0
 checkTermScopes depth (TMeta m) = OkC 0
 -- 作用域与运行时擦除无关——擦除只影响 codegen，不是「可以引用越界变量」的
 -- 许可证；TApp 的擦除实参与构造子实参同样要查。
-checkTermScopes depth (TApp f a rig) =
+checkTermScopes depth (TApp f a rig _sp) =
   Vuna.Compiler.Base.Common.bind (checkTermScopes depth f) (\_ => checkTermScopes depth a)
 checkTermScopes depth (TCon c args) = checkTermScopesArgs depth args
 checkTermScopes depth (TMk c args) = checkTermScopesArgs depth args

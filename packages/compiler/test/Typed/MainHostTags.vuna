@@ -6,6 +6,7 @@ module Typed.MainHostTags where
 import Base
 import Vuna.Compiler.Base.Capabilities
 import Vuna.Compiler.Base.Intrinsics
+import Vuna.Compiler.Base.Source
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Lowering.Entry
 import Base.Data.String as String
@@ -208,7 +209,8 @@ warnOnce target tag =
     _ => False
 
 effClockConsole : Term
-effClockConsole = TApp (TApp (TGlobal effTypeName) rowTerm Rig0) (TGlobal "Int") Rig1
+effClockConsole =
+  TApp (TApp (TGlobal effTypeName) rowTerm Rig0 spanEmpty) (TGlobal "Int") Rig1 spanEmpty
 
 rowTerm : Term
 rowTerm =

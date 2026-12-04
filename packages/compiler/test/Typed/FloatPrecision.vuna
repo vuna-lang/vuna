@@ -27,7 +27,7 @@ defs : HashMap String Term
 defs = HashMap.fromList []
 
 floatBin : String -> Term -> Term -> Term
-floatBin name a b = TApp (TApp (TGlobal name) a Rig1) b Rig1
+floatBin name a b = TApp (TApp (TGlobal name) a Rig1 spanEmpty) b Rig1 spanEmpty
 
 -- 内核归约后的值（`eval` + `normalize` 走 force / primReduce，与 `main` 求值同一条路径）。
 valueOf : Term -> Maybe Float
