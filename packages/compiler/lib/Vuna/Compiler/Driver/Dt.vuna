@@ -45,6 +45,10 @@ import Vuna.Compiler.Driver.Dt.Warn
 import Vuna.Compiler.Driver.Dt.Interp
 import Vuna.Compiler.Driver.Dt.ElabStart
 import Vuna.Compiler.Driver.Dt.AutoSig
+import Vuna.Compiler.Driver.Dt.Materialize
+import Vuna.Compiler.Driver.Dt.Seal
+import Vuna.Compiler.Driver.Dt.Visibility
+export import Vuna.Compiler.Driver.Dt.Aux (AuxCache(..), auxKeyOne, dtAuxKey, dtAuxOfCache)
 import Vuna.Compiler.Driver.Split
 import Vuna.Compiler.Driver.SplitGen
 import Base.Effect.Console as EffConsole
@@ -213,53 +217,6 @@ dtCheckPartsWithProgram _pkg loaded =
                   )
       )
 
--- D11：模块边界 seal。opaque 在模块末尾 seal（定义模块自身可展开）；abstract 在
--- 其 DFun 之后立即 seal（定义模块自身也不能展开）。seal 是内部 DAxiom，名字带
--- `@seal@` 前缀，elabBodies 见到后从 deftbl 移除目标体；体仍留在 ecDefs 供 codegen。
-sealOpaqueDecls : List Module -> List Decl -> List Decl
-sealOpaqueDecls modules entryDecls =
-  append (concatMap sealModule (moduleTopoOrder modules)) entryDecls
-
-sealModule : Module -> List Decl
-sealModule m =
-  let
-    decls = moduleDeclsOf m
-    names = moduleOpaqueOf m
-    abstracts = map opaqueBaseName (filter isAbstractOpaqueName names)
-    opaques = map opaqueBaseName (filter (\n => not (isAbstractOpaqueName n)) names)
-    body = sealAbstractAfter decls abstracts
-  in append body (map (sealDeclOf decls) opaques)
-
-sealAbstractAfter : List Decl -> List String -> List Decl
-sealAbstractAfter [] names = []
-sealAbstractAfter (d :: rest) names =
-  case d of
-    DFun n _pats _body _sp =>
-      if memName n names then
-        (::) d ((::) (sealDeclOf (d :: rest) n) (sealAbstractAfter rest names))
-      else
-        (::) d (sealAbstractAfter rest names)
-    _ => (::) d (sealAbstractAfter rest names)
-
-sealDeclOf : List Decl -> String -> Decl
-sealDeclOf decls name =
-  let
-    ty =
-      case opaqueSigType name decls of
-        Just t => t
-        Nothing => EVar "Type" (detachedNodeRef sealSpan)
-  in DAxiom ("vuna_seal_" ++ name) ty (detachedNodeRef sealSpan)
-
-sealSpan : Span
-sealSpan = Span "<seal>" 1 1 1 1 0 0
-
-opaqueSigType : String -> List Decl -> Maybe Expr
-opaqueSigType name [] = Nothing
-opaqueSigType name (d :: rest) =
-  case d of
-    DSig n _ctx ty _sp => if n == name then Just ty else opaqueSigType name rest
-    _ => opaqueSigType name rest
-
 -- | 入口文件检查。
 export dtCheck : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List Diagnostic))
 dtCheck ctx entry =
@@ -400,14 +357,6 @@ dtCheckSource ctx label source =
 -- 安全阀：同包模块自己的 import 可能带出闭包外的依赖模块（它们会被 Loader 从源码
 -- 加载、却没有 artifact 注入 ⇒ 假 TC_UnknownName）。发现任何依赖模块缺 artifact 就整体
 -- 回退全量路径：宁可慢，不能静默给出错误诊断。
-missingDepModules : String -> List Module -> List String -> List String
-missingDepModules pkg [] _ = []
-missingDepModules pkg (m :: rest) ifaceNames =
-  if modulePackageOf m /= pkg && memName (moduleNameOf m) ifaceNames == False then
-    (::) (moduleNameOf m) (missingDepModules pkg rest ifaceNames)
-  else
-    missingDepModules pkg rest ifaceNames
-
 export dtCheckSourceWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (List Diagnostic))
 dtCheckSourceWithIfaces ctx label source ifaces =
   let
@@ -832,31 +781,7 @@ dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
           (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records (terminationContext preparedAux) ds2)
     )
 
--- 工具链增量会话缓存：一次请求的**固定开销**按 iface 集合缓存。
---   - decls：参与模块的终止性上下文（接口里的 `msPrepared`）；
---   - start：依赖 / 干净模块产物构造的起始 Ec + globals（摘要合并本身很贵）；
---   - depCps / cleanCps：冻结后的闭合产物（组装与收窄范围检查复用）。
--- key = 包名 + 参与模块名 + 接口哈希；iface 集合一变即失配（保守但正确）。
-export record AuxCache where
-  auxCacheKey : String
-  auxCacheDecls : List Decl
-  auxCacheStart : (Ec, List (String, Term))
-  auxCacheDepCps : List CachedProgram
-  auxCacheCleanCps : List CachedProgram
-
-auxKeyOne : ModuleState -> String
-auxKeyOne m = "${msNameOf m}:${msIfaceHashOf m}"
-
-export dtAuxKey : String -> List ModuleState -> List ModuleState -> String
-dtAuxKey pkg deps clean =
-  strFromInt
-    (hashTextStrong "aux|${pkg}|${join ";" (map auxKeyOne deps)}|${join ";" (map auxKeyOne clean)}")
-
-dtAuxOfCache : String -> Maybe AuxCache -> Maybe AuxCache
-dtAuxOfCache key Nothing = Nothing
-dtAuxOfCache key (Just c) = if c.auxCacheKey == key then Just c else Nothing
-
--- | 增量核心结果里的整包（缺失 = 本次不需要组装）。
+-- | 增量核心结果的整包（缺失 = 本次不需要组装）。
 checkedOfCore : (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Maybe CheckedPackage
 checkedOfCore (_, checked, _) = checked
 
@@ -1153,11 +1078,6 @@ dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
               OkC checked => OkC (addUnusedWarnsPair ctx (checked.checkedWarnings, checked))
       )
 
--- 模块顺序的唯一来源是 `Loader.Modules.moduleTopoOrder`（content-key 起点 + import
--- DAG 的 DFS 后序）；这里只剩一个 import 名投影给闭包遍历用。
-findModuleNameField : Import -> String
-findModuleNameField i = i.importName
-
 -- 单元归属表：源码模块从已解析声明推导；接口预置的模块（没有源码 decls）从接口载荷的
 -- 闭合产物重建。`ifaces` 只需覆盖 `modules` 里由接口来的那些模块。
 findModuleIface : String -> List ModuleState -> Maybe ModuleState
@@ -1228,66 +1148,6 @@ dtSplitProjectIncremental ctx entry printResult depIfaces cleanIfaces =
         in case dtIncrementalChecked ctx resolved depsOwn cleanOwn of
           ErrC e => pure (ErrC e)
           OkC checked => dtGenerateIncremental ctx entry parts (append depIfaces cleanIfaces) checked printResult [] Nothing
-
--- ---------------------------------------------------------------
--- 依赖可见性收敛。全量路径只加载 entry/本包模块的 **import 闭包**；
--- 接口路径一次性预置整包模块，因此这里在 load 之后按闭包过滤模块表（entry imports +
--- 传递 import），让摘要路径与全量路径看到同一组模块/实例/类，消除过近似差异。
--- ---------------------------------------------------------------
-importsOfModuleNames : Module -> List String
-importsOfModuleNames m =
-  map findModuleNameField (append m.moduleImportsOf m.moduleImplicitImportsOf)
-
--- 每个名字首次出队扣 1（visited 命中不扣）；起点里的外部名也会各扣一次，
--- 所以上界 = 起点数 + 模块数 + 边数 + 1。
-closureFuel : List Module -> List String -> Int
-closureFuel mods starts = length starts + length mods + importsEdgeCount mods + 1
-
-importsEdgeCount : List Module -> Int
-importsEdgeCount [] = 0
-importsEdgeCount (m :: rest) = length (importsOfModuleNames m) + importsEdgeCount rest
-
-closureGo : Int -> List Module -> List String -> List String -> List String
-closureGo fuel mods visited [] = visited
-closureGo fuel mods visited (n :: rest) =
-  if fuel <= 0 then
-    visited
-  else if memName n visited then
-    closureGo fuel mods visited rest
-  else
-    case findModule mods n of
-      Nothing => closureGo (fuel - 1) mods (n :: visited) rest
-      Just m => closureGo (fuel - 1) mods (n :: visited) (append rest (importsOfModuleNames m))
-
-filterProjectToImports : String -> Project -> (Project, List Module)
-filterProjectToImports pkg (Project ds imports implicit mods epkg fixes entryName entryModule surface) =
-  let
-    entryStarts = map findModuleNameField (append imports implicit)
-    ownNames = map moduleNameOf (filter (\m => modulePackageOf m == pkg) mods)
-    starts = append entryStarts ownNames
-    closed = closureGo (closureFuel mods starts) mods [] starts
-    kept = filter (\m => memName (moduleNameOf m) closed) mods
-  in (Project ds imports implicit kept epkg fixes entryName entryModule surface, kept)
-
-preloadKeepOf : List ModuleState -> List Module -> List String
-preloadKeepOf ifaces mods =
-  map msNameOf (filter (\mi => memName (msNameOf mi) (map moduleNameOf mods)) ifaces)
-
-materializedDeps : String -> (List Decl, List Module) -> List ModuleState -> List ModuleState
-materializedDeps pkg parts ifaces =
-  let
-    depNames = map moduleNameOf (filter (\m => modulePackageOf m /= pkg) (secondOf parts))
-  in filter (\mi => memName (msNameOf mi) depNames) ifaces
-
-materializedOwn : String -> (List Decl, List Module) -> List ModuleState -> List ModuleState
-materializedOwn pkg parts ifaces =
-  let
-    ourNames = map moduleNameOf (filter (\m => modulePackageOf m == pkg) (secondOf parts))
-  in filter (\mi => memName (msNameOf mi) ourNames) ifaces
-
--- | `vuna test` 会对这些 `main` 类别求值并比较返回值；`Eff` 走编译运行，其余不执行。
-maybeIfaces : Maybe (List ModuleState) -> List ModuleState
-maybeIfaces mm = fromMaybe [] mm
 
 -- 测试判据：类别决定是否求值；纯 main 的值文本由 `evalDtMain` 渲染。
 testEntryOutcome : String -> DtProgram -> Check (String, String)
