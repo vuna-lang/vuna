@@ -64,6 +64,7 @@ Vuna/Compiler/Base/Ignore.ml
 Vuna/Compiler/Base/Intrinsics.ml
 Vuna/Compiler/Base/Obs.ml
 Vuna/Compiler/Base/RuntimeSym.ml
+Vuna/Compiler/Base/SkipDir.ml
 Vuna/Compiler/Base/Source.ml
 Vuna/Compiler/Base/Store.ml
 Vuna/Compiler/Base/Tuple.ml
@@ -123,6 +124,7 @@ Vuna/Compiler/Frontend/Ast.ml
 Vuna/Compiler/Frontend/AstQuery.ml
 Vuna/Compiler/Frontend/AstView.ml
 Vuna/Compiler/Frontend/AstWalk.ml
+Vuna/Compiler/Frontend/Budget.ml
 Vuna/Compiler/Frontend/Canonical/Ast.ml
 Vuna/Compiler/Frontend/Canonical/Pkg.ml
 Vuna/Compiler/Frontend/Cst.ml
