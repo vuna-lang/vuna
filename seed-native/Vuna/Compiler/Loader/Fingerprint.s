@@ -891,8 +891,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam41:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam48
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam48:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam46
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam46:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -928,8 +928,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam48:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam47
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam47:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam45
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam45:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -951,7 +951,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam47:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam48]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam46]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -967,14 +967,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam47:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L49
+  jne .L47
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L50
-  .L49:
+  jmp .L48
+  .L47:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -984,12 +984,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam47:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L50:
+  .L48:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam54
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam54:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam52
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam52:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1017,8 +1017,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam54:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam57
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam57:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam55
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam55:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1046,8 +1046,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam57:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam51
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam51:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam49
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam49:
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1064,12 +1064,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam51:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 0
-  jne .L52
+  jne .L50
   mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Version_x46_vunaVersion]
   mov qword ptr [rbp-56], rax
   call rt_alloc32
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam54]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam52]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1078,10 +1078,10 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam51:
   mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L53
-  .L52:
+  jmp .L51
+  .L50:
   cmp qword ptr [rbp-48], 1
-  jne .L55
+  jne .L53
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
@@ -1107,7 +1107,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam51:
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam57]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam55]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-136]
@@ -1116,16 +1116,16 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam51:
   mov rdx, [rbp-136]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L56
-  .L55:
-  call rt_trap_impossible
-  .L56:
+  jmp .L54
   .L53:
+  call rt_trap_impossible
+  .L54:
+  .L51:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam59
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam59:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam57
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam57:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1155,14 +1155,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam59:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L60
+  jne .L58
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L61
-  .L60:
+  jmp .L59
+  .L58:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1172,12 +1172,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam59:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L61:
+  .L59:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam58
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam58:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam56
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam56:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1198,7 +1198,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam58:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam59]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam57]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1217,14 +1217,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam58:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L62
+  jne .L60
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L63
-  .L62:
+  jmp .L61
+  .L60:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1234,7 +1234,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam58:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L63:
+  .L61:
   mov rsp, rbp
   pop rbp
   ret
@@ -1242,41 +1242,38 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam58:
 vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam44:
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-96], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_Maybe_x46_fromMaybe_2]
+  lea rax, [rip + vuna_static_partial_Base_x46_Data_x46_Maybe_x46_fromMaybe_2_1_0_]
   mov qword ptr [rbp-40], rax
-  mov rax, 0
-  mov qword ptr [rbp-48], rax
-  mov rax, [rbp-40]
-  mov rax, [rax+8]
-  cmp rax, 1
-  jne .L45
-  mov rsi, [rbp-48]
-  mov rdi, [rbp-40]
-  mov r11, [rdi]
-  call r11
-  jmp .L46
-  .L45:
-  sub rsp, 8
-  mov rax, [rbp-48]
-  push rax
-  mov rdx, rsp
-  mov rsi, 1
-  mov rdi, [rbp-40]
-  call rt_apply
-  add rsp, 16
-  .L46:
-  mov qword ptr [rbp-56], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime
+  mov qword ptr [rbp-48], rax
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-56], rax
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam45]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx], rax
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+8], 2
+  mov rax, [rbp-40]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-48]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+24], rax
+  mov rax, rdx
   mov qword ptr [rbp-64], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -1284,15 +1281,15 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam44:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam47]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam49]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
-  mov qword ptr [rdx+8], 2
-  mov rax, [rbp-56]
+  mov qword ptr [rdx+8], 1
+  mov rax, [rbp-24]
   mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-64]
+  mov rax, [rbp-32]
   mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
@@ -1303,42 +1300,23 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam44:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam51]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam56]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-88]
-  mov qword ptr [rdx+8], 1
-  mov rax, [rbp-24]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+16], rax
-  mov rax, [rbp-32]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+24], rax
-  mov rax, rdx
-  mov qword ptr [rbp-96], rax
-  mov rdi, 32
-  call rt_alloc_fast
-  mov qword ptr [rax+32], 0
-  mov qword ptr [rax+40], 0
-  mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-104], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam58]
-  mov rdx, [rbp-104]
-  mov qword ptr [rdx], rax
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], 2
-  mov rax, [rbp-80]
-  mov rdx, [rbp-104]
+  mov rax, [rbp-64]
+  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-96]
-  mov rdx, [rbp-104]
+  mov rax, [rbp-80]
+  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam65
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam65:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam63
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam63:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1368,14 +1346,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam65:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L66
+  jne .L64
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L67
-  .L66:
+  jmp .L65
+  .L64:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1385,12 +1363,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam65:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L67:
+  .L65:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam64
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam64:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam62
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam62:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1411,7 +1389,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam64:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam65]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam63]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1430,14 +1408,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam64:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L68
+  jne .L66
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L69
-  .L68:
+  jmp .L67
+  .L66:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1447,7 +1425,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam64:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L69:
+  .L67:
   mov rsp, rbp
   pop rbp
   ret
@@ -1516,7 +1494,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam38:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam64]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam62]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-96]
@@ -1536,8 +1514,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam38:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam71
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam71:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam69
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam69:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1567,14 +1545,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam71:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L72
+  jne .L70
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L73
-  .L72:
+  jmp .L71
+  .L70:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1584,12 +1562,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam71:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L73:
+  .L71:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam70
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam70:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam68
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam68:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1610,7 +1588,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam70:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam71]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam69]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1629,14 +1607,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam70:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L74
+  jne .L72
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L75
-  .L74:
+  jmp .L73
+  .L72:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1646,7 +1624,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam70:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L75:
+  .L73:
   mov rsp, rbp
   pop rbp
   ret
@@ -1689,7 +1667,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam37:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam70]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam68]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-56]
@@ -1704,8 +1682,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam37:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam77
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam77:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam75
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam75:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1735,14 +1713,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam77:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L78
+  jne .L76
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L79
-  .L78:
+  jmp .L77
+  .L76:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1752,12 +1730,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam77:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L79:
+  .L77:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam76
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam76:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam74
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam74:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1778,7 +1756,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam76:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam77]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam75]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1797,14 +1775,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam76:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L80
+  jne .L78
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L81
-  .L80:
+  jmp .L79
+  .L78:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1814,7 +1792,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam76:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L81:
+  .L79:
   mov rsp, rbp
   pop rbp
   ret
@@ -1873,7 +1851,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam33:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam76]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam74]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-88]
@@ -1889,8 +1867,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam33:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam83
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam83:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam81
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam81:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1920,14 +1898,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam83:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L84
+  jne .L82
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L85
-  .L84:
+  jmp .L83
+  .L82:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1937,12 +1915,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam83:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L85:
+  .L83:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam82
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam82:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam80
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam80:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1963,7 +1941,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam82:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam83]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam81]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1982,14 +1960,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam82:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L86
+  jne .L84
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L87
-  .L86:
+  jmp .L85
+  .L84:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1999,7 +1977,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam82:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L87:
+  .L85:
   mov rsp, rbp
   pop rbp
   ret
@@ -2044,7 +2022,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam82]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff_lam80]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -2059,66 +2037,66 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam90
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam90:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 64
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-24], 0
+  mov rax, [rdi+16]
+  mov qword ptr [rbp-16], rax
+  mov rax, rsi
+  mov qword ptr [rbp-40], rdx
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-48], rax
+  call rt_alloc32
+  mov qword ptr [rbp-56], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-40]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-48]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam95
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam95:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 64
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-24], 0
+  mov rax, [rdi+16]
+  mov qword ptr [rbp-16], rax
+  mov rax, rsi
+  mov qword ptr [rbp-40], rdx
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-48], rax
+  call rt_alloc32
+  mov qword ptr [rbp-56], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-40]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-48]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
 .globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam92
 vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam92:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 64
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
-  mov qword ptr [rbp-32], 0
-  mov qword ptr [rbp-24], 0
-  mov rax, [rdi+16]
-  mov qword ptr [rbp-16], rax
-  mov rax, rsi
-  mov qword ptr [rbp-40], rdx
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-48], rax
-  call rt_alloc32
-  mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-40]
-  mov rdx, [rbp-56]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-48]
-  mov rdx, [rbp-56]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam97
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam97:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 64
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
-  mov qword ptr [rbp-32], 0
-  mov qword ptr [rbp-24], 0
-  mov rax, [rdi+16]
-  mov qword ptr [rbp-16], rax
-  mov rax, rsi
-  mov qword ptr [rbp-40], rdx
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-48], rax
-  call rt_alloc32
-  mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-40]
-  mov rdx, [rbp-56]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-48]
-  mov rdx, [rbp-56]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam94
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam94:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2134,13 +2112,13 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam94:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 1
-  jne .L95
+  jne .L93
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
   call rt_alloc32
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam97]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam95]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -2149,24 +2127,24 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam94:
   mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L96
-  .L95:
+  jmp .L94
+  .L93:
   cmp qword ptr [rbp-48], 0
-  jne .L98
+  jne .L96
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_compilerTagEff
-  .L98:
-  call rt_trap_impossible
-  .L99:
   .L96:
+  call rt_trap_impossible
+  .L97:
+  .L94:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam101
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam101:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam99
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam99:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2196,14 +2174,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam101:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L102
+  jne .L100
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L103
-  .L102:
+  jmp .L101
+  .L100:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -2213,12 +2191,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam101:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L103:
+  .L101:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam100
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam100:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam98
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam98:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2239,7 +2217,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam100:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam101]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam99]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -2258,14 +2236,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam100:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L104
+  jne .L102
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L105
-  .L104:
+  jmp .L103
+  .L102:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -2275,12 +2253,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam100:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L105:
+  .L103:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam93
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam93:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam91
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam91:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2301,7 +2279,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam93:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam94]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam92]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-48]
@@ -2320,7 +2298,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam93:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam100]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam98]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -2335,8 +2313,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam93:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam107
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam107:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam105
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam105:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2366,14 +2344,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam107:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L108
+  jne .L106
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L109
-  .L108:
+  jmp .L107
+  .L106:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -2383,12 +2361,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam107:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L109:
+  .L107:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam106
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam106:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam104
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam104:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2409,7 +2387,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam106:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam107]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam105]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -2428,14 +2406,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam106:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L110
+  jne .L108
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L111
-  .L110:
+  jmp .L109
+  .L108:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -2445,12 +2423,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam106:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L111:
+  .L109:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam89
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam89:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam87
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam87:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2469,10 +2447,10 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam89:
   mov rsi, rax
   call rt_str_neq
   test rax, rax
-  je .L90
+  je .L88
   call rt_alloc32
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam92]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam90]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-56]
@@ -2481,8 +2459,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam89:
   mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  jmp .L91
-  .L90:
+  jmp .L89
+  .L88:
   mov rdi, [rbp-24]
   call vuna_Base_x46_Effect_x46_Env_x46_envExecPath
   mov qword ptr [rbp-64], rax
@@ -2492,7 +2470,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam89:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam93]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam91]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -2511,7 +2489,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam89:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam106]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam104]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-88]
@@ -2523,12 +2501,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam89:
   mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  .L91:
+  .L89:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam113
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam113:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam111
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam111:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2558,14 +2536,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam113:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L114
+  jne .L112
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L115
-  .L114:
+  jmp .L113
+  .L112:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -2575,12 +2553,12 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam113:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L115:
+  .L113:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam112
-vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam112:
+.globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam110
+vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam110:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2601,7 +2579,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam112:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam113]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam111]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -2620,14 +2598,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam112:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L116
+  jne .L114
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L117
-  .L116:
+  jmp .L115
+  .L114:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -2637,7 +2615,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam112:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L117:
+  .L115:
   mov rsp, rbp
   pop rbp
   ret
@@ -2649,7 +2627,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L88:
+  .L86:
   mov rax, [rbp-24]
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_9]
@@ -2664,7 +2642,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam89]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam87]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-56]
@@ -2682,7 +2660,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam112]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff_lam110]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]

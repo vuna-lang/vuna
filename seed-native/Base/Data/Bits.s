@@ -122,68 +122,6 @@ vuna_Base_x46_Data_x46_Bits_x46_add32:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Data_x46_Bits_x46_rotr32
-vuna_Base_x46_Data_x46_Bits_x46_rotr32:
-  push rbx
-  sub rsp, 8
-  push rbp
-  mov rbp, rsp
-  sub rsp, 112
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  .L8:
-  mov rax, [rbp-24]
-  mov r11, rax
-  test r11, r11
-  lea r10, [r11+31]
-  cmovns r10, r11
-  sar r10, 5
-  imul r10, 32
-  sub rax, r10
-  shl rax, 1
-  sar rax, 1
-  mov rbx, rax
-  mov rax, [rbp-16]
-  mov eax, eax
-  mov qword ptr [rbp-40], rax
-  mov r11, rbx
-  mov rdi, rax
-  mov rsi, r11
-  call rt_bit_shr
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-64], rax
-  mov rdi, 1
-  mov rsi, rbx
-  call rt_bit_shl
-  mov qword ptr [rbp-72], rax
-  mov rax, 1
-  mov qword ptr [rbp-80], rax
-  mov rdi, [rbp-72]
-  mov rsi, rax
-  call rt_sub
-  mov qword ptr [rbp-88], rax
-  mov rdi, [rbp-64]
-  mov rsi, rax
-  call rt_bit_and
-  mov qword ptr [rbp-96], rax
-  mov rax, 32
-  sub rax, rbx
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-104], rax
-  mov rdi, [rbp-96]
-  mov rsi, rax
-  call rt_bit_shl
-  mov qword ptr [rbp-112], rax
-  mov rdi, [rbp-56]
-  mov rsi, rax
-  mov rsp, rbp
-  pop rbp
-  add rsp, 8
-  pop rbx
-  jmp rt_bit_or
 .globl vuna_Base_x46_Data_x46_Bits_x46_popcount32
 vuna_Base_x46_Data_x46_Bits_x46_popcount32:
   push rbp
@@ -191,7 +129,7 @@ vuna_Base_x46_Data_x46_Bits_x46_popcount32:
   sub rsp, 208
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L9:
+  .L8:
   mov rax, [rbp-16]
   mov eax, eax
   mov qword ptr [rbp-24], rax

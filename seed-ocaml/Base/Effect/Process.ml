@@ -64,10 +64,10 @@ let v_processOpHIOWith = (fun (dtb_u_u45 : t_ProcessOp) dtb_u_u46 -> (match dtb_
   | C_ProcessOp_RunIn (dtb_u_u56, dtb_u_u57) -> (Obj.repr ((fun (dtb_u_u62 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u63 = Obj.obj ((((fun dtio_0 dtio_1 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> (fun dir args -> dtp_runIn dir (B_dData_dList.dtp_ocamlOf args)) dtio_0 dtio_1)) dtb_u_u56) dtb_u_u57)) in (let dtb_u_u65 = (dtb_u_u63 dtb_u_u62) in ((Obj.magic ((Obj.magic dtb_u_u46) dtb_u_u65)) dtb_u_u62))))))
   | C_ProcessOp_Spawn (dtb_u_u66) -> (Obj.repr ((fun (dtb_u_u71 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u72 = Obj.obj (((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> (fun args -> dtp_spawn (B_dData_dList.dtp_ocamlOf args)) dtio_0)) dtb_u_u66)) in (let dtb_u_u74 = (dtb_u_u72 dtb_u_u71) in (let dtb_u_u82 = ((B_dEffect_dHost.v_hostSync_u_udirect (Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> (dtp_hostStatus ())))) dtb_u_u71) in (if (dtb_u_u82 <> 0) then ((Obj.magic (
 # 106 "Base/Effect/Process.vuna"
-dtp_at "Base/Effect/Process.vuna:106:25" (fun () -> ((fun msg -> failwith msg) (v_processErrorText ((v_processErrorOfCode "spawn") dtb_u_u82)))))) dtb_u_u71) else ((Obj.magic ((Obj.magic dtb_u_u46) dtb_u_u74)) dtb_u_u71))))))))
+try ((fun msg -> failwith msg) (v_processErrorText ((v_processErrorOfCode "spawn") dtb_u_u82))) with dt_at_exn -> dt_at_reraise "Base/Effect/Process.vuna:106:25" dt_at_exn)) dtb_u_u71) else ((Obj.magic ((Obj.magic dtb_u_u46) dtb_u_u74)) dtb_u_u71))))))))
   | C_ProcessOp_Wait (dtb_u_u83) -> (Obj.repr ((fun (dtb_u_u88 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u89 = Obj.obj (((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_wait dtio_0)) dtb_u_u83)) in (let dtb_u_u91 = (dtb_u_u89 dtb_u_u88) in (let dtb_u_u99 = ((B_dEffect_dHost.v_hostSync_u_udirect (Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> (dtp_hostStatus ())))) dtb_u_u88) in (if (dtb_u_u99 <> 0) then ((Obj.magic (
 # 111 "Base/Effect/Process.vuna"
-dtp_at "Base/Effect/Process.vuna:111:25" (fun () -> ((fun msg -> failwith msg) (v_processErrorText ((v_processErrorOfCode "wait") dtb_u_u99)))))) dtb_u_u88) else ((Obj.magic ((Obj.magic dtb_u_u46) dtb_u_u91)) dtb_u_u88))))))))
+try ((fun msg -> failwith msg) (v_processErrorText ((v_processErrorOfCode "wait") dtb_u_u99))) with dt_at_exn -> dt_at_reraise "Base/Effect/Process.vuna:111:25" dt_at_exn)) dtb_u_u88) else ((Obj.magic ((Obj.magic dtb_u_u46) dtb_u_u91)) dtb_u_u88))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -78,10 +78,10 @@ let v_processOpHIOWith_u_udirect = (fun (op : t_ProcessOp) k _u_ueffTok -> (matc
   | C_ProcessOp_RunIn (dtb_u_u56, dtb_u_u57) -> (let dtb_u_u63 = Obj.obj ((((fun dtio_0 dtio_1 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> (fun dir args -> dtp_runIn dir (B_dData_dList.dtp_ocamlOf args)) dtio_0 dtio_1)) dtb_u_u56) dtb_u_u57)) in (let dtb_u_u65 = (dtb_u_u63 _u_ueffTok) in ((Obj.magic ((Obj.magic k) dtb_u_u65)) _u_ueffTok)))
   | C_ProcessOp_Spawn (dtb_u_u66) -> (let dtb_u_u72 = Obj.obj (((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> (fun args -> dtp_spawn (B_dData_dList.dtp_ocamlOf args)) dtio_0)) dtb_u_u66)) in (let dtb_u_u74 = (dtb_u_u72 _u_ueffTok) in (let dtb_u_u82 = ((B_dEffect_dHost.v_hostSync_u_udirect (Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> (dtp_hostStatus ())))) _u_ueffTok) in (if (dtb_u_u82 <> 0) then ((Obj.magic (
 # 106 "Base/Effect/Process.vuna"
-dtp_at "Base/Effect/Process.vuna:106:25" (fun () -> ((fun msg -> failwith msg) (v_processErrorText ((v_processErrorOfCode "spawn") dtb_u_u82)))))) _u_ueffTok) else ((Obj.magic ((Obj.magic k) dtb_u_u74)) _u_ueffTok)))))
+try ((fun msg -> failwith msg) (v_processErrorText ((v_processErrorOfCode "spawn") dtb_u_u82))) with dt_at_exn -> dt_at_reraise "Base/Effect/Process.vuna:106:25" dt_at_exn)) _u_ueffTok) else ((Obj.magic ((Obj.magic k) dtb_u_u74)) _u_ueffTok)))))
   | C_ProcessOp_Wait (dtb_u_u83) -> (let dtb_u_u89 = Obj.obj (((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_wait dtio_0)) dtb_u_u83)) in (let dtb_u_u91 = (dtb_u_u89 _u_ueffTok) in (let dtb_u_u99 = ((B_dEffect_dHost.v_hostSync_u_udirect (Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> (dtp_hostStatus ())))) _u_ueffTok) in (if (dtb_u_u99 <> 0) then ((Obj.magic (
 # 111 "Base/Effect/Process.vuna"
-dtp_at "Base/Effect/Process.vuna:111:25" (fun () -> ((fun msg -> failwith msg) (v_processErrorText ((v_processErrorOfCode "wait") dtb_u_u99)))))) _u_ueffTok) else ((Obj.magic ((Obj.magic k) dtb_u_u91)) _u_ueffTok)))))
+try ((fun msg -> failwith msg) (v_processErrorText ((v_processErrorOfCode "wait") dtb_u_u99))) with dt_at_exn -> dt_at_reraise "Base/Effect/Process.vuna:111:25" dt_at_exn)) _u_ueffTok) else ((Obj.magic ((Obj.magic k) dtb_u_u91)) _u_ueffTok)))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -158,7 +158,7 @@ let v_runProcessErrorHost = (fun dtb_u_u211 -> (Obj.repr ((fun (dtb_u_u216 : B_d
   | B_dData_dResult.C_Result_Ok (dtb_u_u220) -> (let dtb_u_u222 = dtb_u_u220 in dtb_u_u222)
   | B_dData_dResult.C_Result_Err (dtb_u_u224) -> (let dtb_u_u232 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_eprint dtio_0)) (String.concat "" ["vuna: "; dtb_u_u224; "\n"]))) dtb_u_u216) in (let dtb_u_u240 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_exit dtio_0)) 1)) dtb_u_u216) in ((Obj.magic (
 # 196 "Base/Effect/Process.vuna"
-dtp_at "Base/Effect/Process.vuna:196:11" (fun () -> ((fun msg -> failwith msg) "unreachable: process error handler")))) dtb_u_u216)))
+try ((fun msg -> failwith msg) "unreachable: process error handler") with dt_at_exn -> dt_at_reraise "Base/Effect/Process.vuna:196:11" dt_at_exn)) dtb_u_u216)))
   | _ -> failwith "DT: impossible branch"
 ))))))
 
@@ -167,6 +167,6 @@ let v_runProcessErrorHost_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u219 = 
   | B_dData_dResult.C_Result_Ok (dtb_u_u220) -> (let dtb_u_u222 = dtb_u_u220 in dtb_u_u222)
   | B_dData_dResult.C_Result_Err (dtb_u_u224) -> (let dtb_u_u232 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_eprint dtio_0)) (String.concat "" ["vuna: "; dtb_u_u224; "\n"]))) _u_ueffTok) in (let dtb_u_u240 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_exit dtio_0)) 1)) _u_ueffTok) in ((Obj.magic (
 # 196 "Base/Effect/Process.vuna"
-dtp_at "Base/Effect/Process.vuna:196:11" (fun () -> ((fun msg -> failwith msg) "unreachable: process error handler")))) _u_ueffTok)))
+try ((fun msg -> failwith msg) "unreachable: process error handler") with dt_at_exn -> dt_at_reraise "Base/Effect/Process.vuna:196:11" dt_at_exn)) _u_ueffTok)))
   | _ -> failwith "DT: impossible branch"
 )))

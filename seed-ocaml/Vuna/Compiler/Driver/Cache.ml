@@ -264,7 +264,7 @@ let v_frozenMetaStride = 1073741824
 # 381 "Vuna/Compiler/Driver/Cache.vuna"
 let v_frozenMetaSalt = (fun (modName : string) -> (
 # 382 "Vuna/Compiler/Driver/Cache.vuna"
-dtp_at "Vuna/Compiler/Driver/Cache.vuna:382:70" (fun () -> (if v_frozenMetaStride = 0 then failwith "division by zero" else (Base_dHash.v_digestIntOf ("vuna.frozen-erase|" ^ modName)) / v_frozenMetaStride))))
+try (if v_frozenMetaStride = 0 then failwith "division by zero" else (Base_dHash.v_digestIntOf ("vuna.frozen-erase|" ^ modName)) / v_frozenMetaStride) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Driver/Cache.vuna:382:70" dt_at_exn))
 
 # 386 "Vuna/Compiler/Driver/Cache.vuna"
 let v_frozenMetaId = (fun (salt : int) (i : int) -> (0 - (((salt * v_frozenMetaStride) + i) + 1)))

@@ -18,6 +18,9 @@
 .Llit_5:
   .quad 2
   .ascii "->"
+.Llit_6:
+  .quad 1
+  .ascii "_"
 .section .text
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Name_x46_firstPartyPackages
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Name_x46_firstPartyPackages:
@@ -364,6 +367,44 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Name_x46_typeFormNameTypes:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Name_x46_dtPreludeNames
+vuna_Vuna_x46_Compiler_x46_Frontend_x46_Name_x46_dtPreludeNames:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 80
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Name_x46_typeFormNameTypes]
+  mov qword ptr [rbp-16], rax
+  lea rax, [rip + .Llit_6]
+  mov qword ptr [rbp-24], rax
+  call rt_alloc16
+  mov qword ptr [rbp-32], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov qword ptr [rbp-40], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-48], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-24]
+  mov rdx, [rbp-48]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-40]
+  mov rdx, [rbp-48]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-16]
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_List_x46_append
+  mov qword ptr [rbp-64], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_preludeIntrinsicNames]
+  mov qword ptr [rbp-72], rax
+  mov rdi, [rbp-64]
+  mov rsi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Name_x46_isLowerName
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Name_x46_isLowerName:
   push rbp

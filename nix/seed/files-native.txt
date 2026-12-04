@@ -7,6 +7,7 @@ Base/Class/Interp.s
 Base/Class/Monad.s
 Base/Class/Num.s
 Base/Class/Ord.s
+Base/Class/Traversable.s
 Base/Container/HashMap.s
 Base/Container/MutRef.s
 Base/Container/Queue.s
@@ -18,7 +19,6 @@ Base/Data/Maybe.s
 Base/Data/Sort.s
 Base/Data/String.s
 Base/Data/Tuple/Ops.s
-Base/Data/Vec.s
 Base/Effect/Args.s
 Base/Effect/Clock.s
 Base/Effect/Console.s
@@ -146,6 +146,7 @@ Vuna/Ir/Dispatch.s
 Vuna/Ir/Model.s
 Vuna/Ir/Runtime.s
 Vuna/Ir/Sym.s
+Vuna/Ir/Synthetic.s
 Vuna/Ir/Tail.s
 Vuna/Ir/Validate.s
 Vuna/Target/Ocaml/Assembly.s

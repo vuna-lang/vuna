@@ -148,8 +148,8 @@
   .quad 9
   .ascii "unchanged"
 .Llit_49:
-  .quad 70
-  .ascii "increases instead of decreasing (ascending counters are not supported)"
+  .quad 115
+  .ascii "increases instead of decreasing (bounded ascending counter needs a strict upper-bound guard and an unchanged bound)"
 .Llit_50:
   .quad 16
   .ascii "no size relation"

@@ -74,7 +74,7 @@ let v_warnDiagAt = (fun (sp : Base_dSource.t_Span) (e : t_WarnErr) (args : strin
 let v_warnDiagAtMod = (fun (f : (Base_dDiag.t_Diagnostic) -> Base_dDiag.t_Diagnostic) (sp : Base_dSource.t_Span) (e : t_WarnErr) (args : string B_dData_dVec.t_Vec) -> (f (((v_warnDiagAt sp) e) args)))
 
 # 113 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
-let v_targetEffectWarn = (fun (target : string) (tag : string) -> (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevWarning) Base_dDiag.C_Phase_PhCodegen) Base_dDiag.C_Category_CatCodegen) (v_warnCode (C_WarnErr_TargetEffectUnavailable (target, tag)))) ((Base_dDiagnostics_dCommon.v_diagBody (v_warnTemplate (v_warnCodeOf (C_WarnErr_TargetEffectUnavailable (target, tag))))) (B_dData_dVec.C_Vec__x58__x58_ (target, (B_dData_dVec.C_Vec__x58__x58_ (tag, B_dData_dVec.C_Vec_Nil)))))))
+let v_targetEffectWarn = (fun (target : string) (tag : string) -> (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevWarning) Base_dDiag.C_Phase_PhCodegen) Base_dDiag.C_Category_CatCodegen) (v_warnCode (C_WarnErr_TargetEffectUnavailable (target, tag)))) ((Base_dDiagnostics_dCommon.v_diagBody (v_warnTemplate (v_warnCodeOf (C_WarnErr_TargetEffectUnavailable (target, tag))))) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) tag)) 0) target))))
 
 # 128 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
 let v_allWarnCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Warning_x36_46_x36_WarnCode)

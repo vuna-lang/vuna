@@ -81,16 +81,16 @@ let v_ldMsg = (fun (e : t_LdDiag) (args : string B_dData_dVec.t_Vec) -> (let c =
 let v_ldErr = (fun (e : t_LdDiag) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((v_ldMsg e) args))))
 
 # 151 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
-let v_ldErr0 = (fun (e : t_LdDiag) -> ((v_ldErr e) B_dData_dVec.C_Vec_Nil))
+let v_ldErr0 = (fun (e : t_LdDiag) -> ((v_ldErr e) [||]))
 
 # 155 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
-let v_ldErr1 = (fun (e : t_LdDiag) (a0 : string) -> ((v_ldErr e) (B_dData_dVec.C_Vec__x58__x58_ (a0, B_dData_dVec.C_Vec_Nil))))
+let v_ldErr1 = (fun (e : t_LdDiag) (a0 : string) -> ((v_ldErr e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
 # 159 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
-let v_ldErr4 = (fun (e : t_LdDiag) (a0 : string) (a1 : string) (a2 : string) (a3 : string) -> ((v_ldErr e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, (B_dData_dVec.C_Vec__x58__x58_ (a2, (B_dData_dVec.C_Vec__x58__x58_ (a3, B_dData_dVec.C_Vec_Nil))))))))))
+let v_ldErr4 = (fun (e : t_LdDiag) (a0 : string) (a1 : string) (a2 : string) (a3 : string) -> ((v_ldErr e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a3)) 0) a2)) 0) a1)) 0) a0)))
 
 # 163 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
-let v_ldErr2 = (fun (e : t_LdDiag) (a0 : string) (a1 : string) -> ((v_ldErr e) (B_dData_dVec.C_Vec__x58__x58_ (a0, (B_dData_dVec.C_Vec__x58__x58_ (a1, B_dData_dVec.C_Vec_Nil))))))
+let v_ldErr2 = (fun (e : t_LdDiag) (a0 : string) (a1 : string) -> ((v_ldErr e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
 
 # 129 "Vuna/Compiler/Base/Diagnostics/Loader.vuna"
 let v_ldEntryCode = (fun (p : t_LdEntry) -> (match p with

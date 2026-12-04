@@ -414,7 +414,7 @@ let v_renderWitness = (fun (ws : Frontend_dAst.t_Pat B_dData_dList.t_List) -> ((
 
 # 494 "Vuna/Compiler/Elab/Coverage.vuna"
 let v_improveDiag = (fun (table : (string, bool, (string, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (clauses : Frontend_dAst.t_Pat B_dData_dList.t_List B_dData_dList.t_List) (sp : Base_dSource.t_Span) (d : Base_dDiag.t_Diagnostic) -> (if ((d).Base_dDiag.f_Diagnostic_diagCode <> "TC_NotExhaustive") then d else (match ((v_matrixWitness table) clauses) with
-  | C_Witness_WitnessMissing (dtb__196) -> (if (v_witnessNamesCtor dtb__196) then (let rx = (v_renderWitness dtb__196) in ((Base_dDiag.v_withFallbackSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg (Base_dDiagnostics_dTc.C_TcErr_NotExhaustive (rx))) (B_dData_dVec.C_Vec__x58__x58_ (rx, B_dData_dVec.C_Vec_Nil))))) else d)
+  | C_Witness_WitnessMissing (dtb__196) -> (if (v_witnessNamesCtor dtb__196) then (let rx = (v_renderWitness dtb__196) in ((Base_dDiag.v_withFallbackSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg (Base_dDiagnostics_dTc.C_TcErr_NotExhaustive (rx))) (((dtp_arrayInsertAt [||]) 0) rx)))) else d)
   | _ -> d
 )))
 

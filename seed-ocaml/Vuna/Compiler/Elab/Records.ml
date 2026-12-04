@@ -58,13 +58,13 @@ let rec v_hasDuplicateFieldNames = (fun mc0 -> (match mc0 with
 ))
 
 # 69 "Vuna/Compiler/Elab/Records.vuna"
-let v_missingFieldMsg = (fun (sp : Base_dSource.t_Span) (fname : string) -> ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg (Base_dDiagnostics_dTc.C_TcErr_RecordMissingField (fname))) (B_dData_dVec.C_Vec__x58__x58_ (fname, B_dData_dVec.C_Vec_Nil)))))
+let v_missingFieldMsg = (fun (sp : Base_dSource.t_Span) (fname : string) -> ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg (Base_dDiagnostics_dTc.C_TcErr_RecordMissingField (fname))) (((dtp_arrayInsertAt [||]) 0) fname))))
 
 # 72 "Vuna/Compiler/Elab/Records.vuna"
-let v_unknownFieldMsg = (fun (sp : Base_dSource.t_Span) (fname : string) -> ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg (Base_dDiagnostics_dTc.C_TcErr_RecordUnknownField (fname))) (B_dData_dVec.C_Vec__x58__x58_ (fname, B_dData_dVec.C_Vec_Nil)))))
+let v_unknownFieldMsg = (fun (sp : Base_dSource.t_Span) (fname : string) -> ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg (Base_dDiagnostics_dTc.C_TcErr_RecordUnknownField (fname))) (((dtp_arrayInsertAt [||]) 0) fname))))
 
 # 75 "Vuna/Compiler/Elab/Records.vuna"
-let v_duplicateFieldMsg = (fun (sp : Base_dSource.t_Span) -> ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg Base_dDiagnostics_dTc.C_TcErr_RecordDuplicateField) B_dData_dVec.C_Vec_Nil)))
+let v_duplicateFieldMsg = (fun (sp : Base_dSource.t_Span) -> ((Base_dDiagnostics_dCommon.v_withDiagSpan sp) ((Base_dDiagnostics_dTc.v_tcMsg Base_dDiagnostics_dTc.C_TcErr_RecordDuplicateField) [||])))
 
 # 78 "Vuna/Compiler/Elab/Records.vuna"
 let rec v_hasUnknownFields = (fun (mc0 : string B_dData_dList.t_List) mc1 -> (match mc1 with

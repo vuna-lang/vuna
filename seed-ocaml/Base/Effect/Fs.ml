@@ -237,7 +237,7 @@ let v_runFsErrorHost = (fun dtb_u_u429 -> (Obj.repr ((fun (dtb_u_u434 : B_dEffec
   | B_dData_dResult.C_Result_Ok (dtb_u_u438) -> (let dtb_u_u440 = dtb_u_u438 in dtb_u_u440)
   | B_dData_dResult.C_Result_Err (dtb_u_u442) -> (let dtb_u_u450 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_eprint dtio_0)) (String.concat "" ["vuna: "; dtb_u_u442; "\n"]))) dtb_u_u434) in (let dtb_u_u458 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_exit dtio_0)) 1)) dtb_u_u434) in ((Obj.magic (
 # 357 "Base/Effect/Fs.vuna"
-dtp_at "Base/Effect/Fs.vuna:357:11" (fun () -> ((fun msg -> failwith msg) "unreachable: fs error handler")))) dtb_u_u434)))
+try ((fun msg -> failwith msg) "unreachable: fs error handler") with dt_at_exn -> dt_at_reraise "Base/Effect/Fs.vuna:357:11" dt_at_exn)) dtb_u_u434)))
   | _ -> failwith "DT: impossible branch"
 ))))))
 
@@ -246,6 +246,6 @@ let v_runFsErrorHost_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u437 = (((v_
   | B_dData_dResult.C_Result_Ok (dtb_u_u438) -> (let dtb_u_u440 = dtb_u_u438 in dtb_u_u440)
   | B_dData_dResult.C_Result_Err (dtb_u_u442) -> (let dtb_u_u450 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_eprint dtio_0)) (String.concat "" ["vuna: "; dtb_u_u442; "\n"]))) _u_ueffTok) in (let dtb_u_u458 = ((B_dEffect_dHost.v_hostSync_u_udirect ((fun dtio_0 -> Obj.repr (fun (_ : B_dEffect_dCore.t_EffUnit) -> dtp_exit dtio_0)) 1)) _u_ueffTok) in ((Obj.magic (
 # 357 "Base/Effect/Fs.vuna"
-dtp_at "Base/Effect/Fs.vuna:357:11" (fun () -> ((fun msg -> failwith msg) "unreachable: fs error handler")))) _u_ueffTok)))
+try ((fun msg -> failwith msg) "unreachable: fs error handler") with dt_at_exn -> dt_at_reraise "Base/Effect/Fs.vuna:357:11" dt_at_exn)) _u_ueffTok)))
   | _ -> failwith "DT: impossible branch"
 )))

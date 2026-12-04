@@ -409,7 +409,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_hasDuplicateFieldNames:
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_missingFieldMsg:
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -427,29 +427,21 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_missingFieldMsg:
   mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-56], rdx
-  mov rax, [rbp-24]
+  call rt_array_empty
   mov qword ptr [rbp-64], rax
-  call rt_alloc16
+  mov rax, 0
   mov qword ptr [rbp-72], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-80], rax
+  mov rdi, [rbp-64]
+  mov rsi, [rbp-72]
   mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-80], rdx
-  call rt_alloc32
+  call rt_array_insert_at
   mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-64]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-80]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-96], rax
   mov rdi, [rbp-56]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-96], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   mov rsp, rbp
@@ -459,7 +451,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_missingFieldMsg:
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_unknownFieldMsg:
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -477,29 +469,21 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_unknownFieldMsg:
   mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-56], rdx
-  mov rax, [rbp-24]
+  call rt_array_empty
   mov qword ptr [rbp-64], rax
-  call rt_alloc16
+  mov rax, 0
   mov qword ptr [rbp-72], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-80], rax
+  mov rdi, [rbp-64]
+  mov rsi, [rbp-72]
   mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-80], rdx
-  call rt_alloc32
+  call rt_array_insert_at
   mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-64]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-80]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-96], rax
   mov rdi, [rbp-56]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-96], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   mov rsp, rbp
@@ -520,16 +504,12 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_duplicateFieldMsg:
   mov rdx, rax
   mov qword ptr [rdx], 102
   mov qword ptr [rbp-40], rdx
-  call rt_alloc16
+  call rt_array_empty
   mov qword ptr [rbp-48], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-56], rax
   mov rdi, [rbp-40]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-56], rax
   mov rdi, [rbp-24]
   mov rsi, rax
   mov rsp, rbp

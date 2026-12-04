@@ -147,5 +147,5 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Ic_x46_icAll:
   mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Ic_x46_allIcCodes]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s6
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s7
 .section .note.GNU-stack,"",@progbits

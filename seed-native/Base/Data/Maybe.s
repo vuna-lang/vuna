@@ -122,9 +122,4 @@ vuna_Base_x46_Data_x46_Maybe_x46_maybe:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Base_x46_Data_x46_Maybe_x46_fromMaybe
-vuna_gv_Base_x46_Data_x46_Maybe_x46_fromMaybe:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Base_x46_Data_x46_Maybe_x46_fromMaybe
 .section .note.GNU-stack,"",@progbits

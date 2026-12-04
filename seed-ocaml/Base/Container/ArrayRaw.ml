@@ -17,7 +17,7 @@ let v_length = (fun a -> (bi_natFromInt (Array.length a)))
 # 35 "Base/Container/ArrayRaw.vuna"
 let rec v_foldlFrom = (fun f acc a (i : int) (k : int) -> (if (k <= 0) then acc else (((((v_foldlFrom f) ((f acc) (
 # 35 "Base/Container/ArrayRaw.vuna"
-dtp_at "Base/Container/ArrayRaw.vuna:35:69" (fun () -> ((Array.get a) i))))) a) (i + 1)) (k - 1))))
+try ((Array.get a) i) with dt_at_exn -> dt_at_reraise "Base/Container/ArrayRaw.vuna:35:69" dt_at_exn))) a) (i + 1)) (k - 1))))
 
 # 31 "Base/Container/ArrayRaw.vuna"
 let v_foldl = (fun f acc a -> (((((v_foldlFrom f) acc) a) 0) (Array.length a)))
@@ -25,7 +25,7 @@ let v_foldl = (fun f acc a -> (((((v_foldlFrom f) acc) a) 0) (Array.length a)))
 # 43 "Base/Container/ArrayRaw.vuna"
 let rec v_foldrFrom = (fun f acc a (i : int) (k : int) -> (if (k <= 0) then acc else (((((v_foldrFrom f) ((f (
 # 43 "Base/Container/ArrayRaw.vuna"
-dtp_at "Base/Container/ArrayRaw.vuna:43:65" (fun () -> ((Array.get a) i)))) acc)) a) (i - 1)) (k - 1))))
+try ((Array.get a) i) with dt_at_exn -> dt_at_reraise "Base/Container/ArrayRaw.vuna:43:65" dt_at_exn)) acc)) a) (i - 1)) (k - 1))))
 
 # 39 "Base/Container/ArrayRaw.vuna"
 let v_foldr = (fun f acc a -> (((((v_foldrFrom f) acc) a) ((Array.length a) - 1)) (Array.length a)))
@@ -33,24 +33,24 @@ let v_foldr = (fun f acc a -> (((((v_foldrFrom f) acc) a) ((Array.length a) - 1)
 # 47 "Base/Container/ArrayRaw.vuna"
 let v_get = (fun a (i : int) -> (
 # 47 "Base/Container/ArrayRaw.vuna"
-dtp_at "Base/Container/ArrayRaw.vuna:47:11" (fun () -> ((Array.get a) i))))
+try ((Array.get a) i) with dt_at_exn -> dt_at_reraise "Base/Container/ArrayRaw.vuna:47:11" dt_at_exn))
 
 # 51 "Base/Container/ArrayRaw.vuna"
 let v_set = (fun a (i : int) v -> (
 # 51 "Base/Container/ArrayRaw.vuna"
-dtp_at "Base/Container/ArrayRaw.vuna:51:13" (fun () -> (((dtp_arraySet a) i) v))))
+try (((dtp_arraySet a) i) v) with dt_at_exn -> dt_at_reraise "Base/Container/ArrayRaw.vuna:51:13" dt_at_exn))
 
 # 55 "Base/Container/ArrayRaw.vuna"
 let v_make = (fun (n : int) v -> (
 # 55 "Base/Container/ArrayRaw.vuna"
-dtp_at "Base/Container/ArrayRaw.vuna:55:12" (fun () -> ((Array.make n) v))))
+try ((Array.make n) v) with dt_at_exn -> dt_at_reraise "Base/Container/ArrayRaw.vuna:55:12" dt_at_exn))
 
 # 59 "Base/Container/ArrayRaw.vuna"
 let v_insertAt = (fun a (i : int) v -> (
 # 59 "Base/Container/ArrayRaw.vuna"
-dtp_at "Base/Container/ArrayRaw.vuna:59:18" (fun () -> (((dtp_arrayInsertAt a) i) v))))
+try (((dtp_arrayInsertAt a) i) v) with dt_at_exn -> dt_at_reraise "Base/Container/ArrayRaw.vuna:59:18" dt_at_exn))
 
 # 63 "Base/Container/ArrayRaw.vuna"
 let v_removeAt = (fun a (i : int) -> (
 # 63 "Base/Container/ArrayRaw.vuna"
-dtp_at "Base/Container/ArrayRaw.vuna:63:16" (fun () -> ((dtp_arrayRemoveAt a) i))))
+try ((dtp_arrayRemoveAt a) i) with dt_at_exn -> dt_at_reraise "Base/Container/ArrayRaw.vuna:63:16" dt_at_exn))

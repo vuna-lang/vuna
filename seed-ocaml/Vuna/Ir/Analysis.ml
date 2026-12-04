@@ -246,7 +246,7 @@ let[@tail_mod_cons] rec v_groupDefsOf = (fun (mc0 : Vuna_dIr_dModel.t_IrDef B_dD
 let rec v_assembleGroups = (fun (mc0 : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__64, dtb__65) -> (let members = ((v_groupDefsOf mc1) dtb__64) in (let isRec = ((v_groupNeedsRec mc0) dtb__64) in (let checked = (if isRec then (match (v_firstBadRecursiveValue members) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (Obj.magic (match ((v_findDefByName dtb__66) members) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (Obj.magic ((((Base_dDiagnostics_dCg.v_cgErrDefAt (Vuna_dIr_dModel.v_irDefSpan dtb__67)) dtb__66) (Base_dDiagnostics_dCg.C_CgErr_RecursiveValueDefinition (dtb__66))) (B_dData_dVec.C_Vec__x58__x58_ (dtb__66, B_dData_dVec.C_Vec_Nil))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (Obj.magic ((((Base_dDiagnostics_dCg.v_cgErrDefAt (Vuna_dIr_dModel.v_irDefSpan dtb__67)) dtb__66) (Base_dDiagnostics_dCg.C_CgErr_RecursiveValueDefinition (dtb__66))) (((dtp_arrayInsertAt [||]) 0) dtb__66)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic ((Base_dDiagnostics_dCg.v_cgErr1 (Base_dDiagnostics_dCg.C_CgErr_RecursiveValueDefinition (dtb__66))) dtb__66))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -469,7 +469,7 @@ let rec v_firstBadRecName = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (str
 # 576 "Vuna/Ir/Analysis.vuna"
 let rec v_assembleGo = (fun (mc0 : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List B_dData_dList.t_List) (mc2 : (string) -> bool) (mc3 : (string) -> Base_dSource.t_Span B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__248, dtb__249) -> (let isRec = ((v_groupNeedsRec mc0) dtb__248) in (let checked = (if isRec then (match ((v_firstBadRecName dtb__248) mc2) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__250) -> (Obj.magic ((((Base_dDiagnostics_dCg.v_cgErrDefAt (mc3 dtb__250)) dtb__250) (Base_dDiagnostics_dCg.C_CgErr_RecursiveValueDefinition (dtb__250))) (B_dData_dVec.C_Vec__x58__x58_ (dtb__250, B_dData_dVec.C_Vec_Nil))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__250) -> (Obj.magic ((((Base_dDiagnostics_dCg.v_cgErrDefAt (mc3 dtb__250)) dtb__250) (Base_dDiagnostics_dCg.C_CgErr_RecursiveValueDefinition (dtb__250))) (((dtp_arrayInsertAt [||]) 0) dtb__250)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))
   | _ -> failwith "DT: impossible branch"
 ) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))) in ((Base_dCommon.v_bind checked) (fun (grp : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((Base_dCommon.v_bind ((((v_assembleGo mc0) dtb__249) mc2) mc3)) (fun (tail : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail))))))))))

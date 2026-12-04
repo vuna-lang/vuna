@@ -346,7 +346,7 @@ let rec v_checkNoAxiomRuntimeGo = (fun (mc0 : (string, bool) B_dContainer_dHashM
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_checkNoAxiomRuntimeGo mc0) dtb__296)
   | B_dData_dMaybe.C_Maybe_Just (dtb__297) -> (match (((v_termDepsInto mc0) B_dData_dList.C_List_Nil) dtb__297) with
   | B_dData_dList.C_List_Nil -> ((v_checkNoAxiomRuntimeGo mc0) dtb__296)
-  | B_dData_dList.C_List__x58__x58_ (dtb__298, dtb__299) -> ((((Base_dDiagnostics_dCg.v_cgErrDefAt (Elab_dTypes.v_dtDefSpan dtb__295)) (Elab_dTypes.v_dtDefName dtb__295)) (Base_dDiagnostics_dCg.C_CgErr_AxiomAtRuntime (dtb__298))) (B_dData_dVec.C_Vec__x58__x58_ (dtb__298, B_dData_dVec.C_Vec_Nil)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__298, dtb__299) -> ((((Base_dDiagnostics_dCg.v_cgErrDefAt (Elab_dTypes.v_dtDefSpan dtb__295)) (Elab_dTypes.v_dtDefName dtb__295)) (Base_dDiagnostics_dCg.C_CgErr_AxiomAtRuntime (dtb__298))) (((dtp_arrayInsertAt [||]) 0) dtb__298))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"

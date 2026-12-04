@@ -549,17 +549,19 @@ let dt_slot_defname slot =
   match slot with
   | Unknown_location _ -> None
   | Known_location l -> if l.defname = "" then None else Some l.defname
-(* 表达式级位置：`dtp_at` 包住可能失败的纯内建（除零 / 越界 / 断言）。它只捕获
-   这些**纯**原语的异常，不碰效应（效应异常不会经过这里），因此不会改变 handler 的
-   模式匹配。嵌套时保留最内层位置。 *)
+(* 表达式级位置：`dt_at_reraise` 配合生成代码里的 `try … with`，包住可能失败的纯内建
+   （除零 / 越界 / 断言）。它只处理这些**纯**原语的异常，不碰效应（效应异常不会经过
+   这里），因此不会改变 handler 的模式匹配。嵌套时保留最内层位置。
+   生成端用 `try` 而不是闭包：`try` 在无异常路径上不分配，热循环里的每次下标读取不再
+   构造闭包。 *)
 exception Dt_at of string * exn
-let dtp_at loc f =
-  try f () with
-  | Dt_at _ as e -> raise e
-  | e -> raise (Dt_at (loc, e))
+let dt_at_reraise loc e =
+  match e with
+  | Dt_at _ as inner -> raise inner
+  | _ -> raise (Dt_at (loc, e))
 let dt_exn_loc e = match e with Dt_at (loc, _) -> Some loc | _ -> None
 (* 帧的源码位置：优先用 slot 自带的 debug location（表达式级 `#line` 已把行号写成
-   `.vuna` 的行）。这里只给「文件:行」；精确列由 `dtp_at` 的载荷单独打印。slot 没有
+   `.vuna` 的行）。这里只给「文件:行」；精确列由 `dt_at_reraise` 的载荷单独打印。slot 没有
    位置时回落到定义位置表（无 DWARF 的裁剪产物、或该帧不在 `#line` 覆盖内）。 *)
 let dt_slot_loc slot =
   match slot with

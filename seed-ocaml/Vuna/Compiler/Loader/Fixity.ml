@@ -62,7 +62,7 @@ let v_lookupFixity = (fun (t : t_FixityTable) (op : string) -> (match ((v_lookup
 ))
 
 # 108 "Vuna/Compiler/Loader/Fixity.vuna"
-let v_unknownFixityMsg = (fun (op : string) -> ((Base_dDiagnostics_dRn.v_rnMsg (Base_dDiagnostics_dRn.C_RnErr_UnknownFixity (op))) (B_dData_dVec.C_Vec__x58__x58_ (op, B_dData_dVec.C_Vec_Nil))))
+let v_unknownFixityMsg = (fun (op : string) -> ((Base_dDiagnostics_dRn.v_rnMsg (Base_dDiagnostics_dRn.C_RnErr_UnknownFixity (op))) (((dtp_arrayInsertAt [||]) 0) op)))
 
 # 113 "Vuna/Compiler/Loader/Fixity.vuna"
 let v_fixityOf = (fun (t : t_FixityTable) (c : t_ChainOp) -> (match ((v_lookupFixity t) (c).f_ChainOp_chainOp) with

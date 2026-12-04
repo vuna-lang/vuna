@@ -68,7 +68,7 @@ let v_evalConValue = (fun (c : string) (args : Core_dTerm.t_Value B_dData_dList.
 # 334 "Vuna/Compiler/Core/Eval.vuna"
 let v_natSatMul = (fun (a : int) (b : int) -> (if (if (a <= 0) then true else (b <= 0)) then 0 else (if (a > (
 # 334 "Vuna/Compiler/Core/Eval.vuna"
-dtp_at "Vuna/Compiler/Core/Eval.vuna:334:54" (fun () -> (if b = 0 then failwith "division by zero" else v_natMax / b)))) then v_natMax else (a * b))))
+try (if b = 0 then failwith "division by zero" else v_natMax / b) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Core/Eval.vuna:334:54" dt_at_exn)) then v_natMax else (a * b))))
 
 # 337 "Vuna/Compiler/Core/Eval.vuna"
 let v_natTruncSub = (fun (a : int) (b : int) -> (if (a <= b) then 0 else (a - b)))
@@ -298,7 +298,7 @@ let v_intPrim2Div = (fun (mc0 : Core_dTerm.t_Value B_dData_dList.t_List) -> (mat
   | B_dData_dMaybe.C_Maybe_Just (dtb__79) -> (match (v_asInt dtb__77) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__80) -> (if (dtb__80 = 0) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VInt ((
 # 551 "Vuna/Compiler/Core/Eval.vuna"
-dtp_at "Vuna/Compiler/Core/Eval.vuna:551:61" (fun () -> (if dtb__80 = 0 then failwith "division by zero" else dtb__79 / dtb__80))))))))
+try (if dtb__80 = 0 then failwith "division by zero" else dtb__79 / dtb__80) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Core/Eval.vuna:551:61" dt_at_exn))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )
@@ -412,7 +412,7 @@ let v_natPrim2Div = (fun (mc0 : Core_dTerm.t_Value B_dData_dList.t_List) -> (mat
   | B_dData_dMaybe.C_Maybe_Just (dtb__109) -> (match (v_asNat dtb__107) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__110) -> (if (dtb__110 <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (v_natValueMaybe (
 # 610 "Vuna/Compiler/Core/Eval.vuna"
-dtp_at "Vuna/Compiler/Core/Eval.vuna:610:64" (fun () -> (if dtb__110 = 0 then failwith "division by zero" else dtb__109 / dtb__110)))))
+try (if dtb__110 = 0 then failwith "division by zero" else dtb__109 / dtb__110) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Core/Eval.vuna:610:64" dt_at_exn)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )
