@@ -96,3 +96,8 @@ exit: 0
 out-contains: 1 case(s), 0 failed, 0 skipped
 run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/build" -name '*.cmx' ! -name 'Main.cmx' ! -name 'Vuna_deflocs.cmx' ! -name 'Vuna_runtime.cmx' | head -1)")" = "$(cat "$TMPDIR/build-mtime")"
 exit: 0
+# 逐模块 codegen 文本复用：同一构建桶里第二个效果入口命中非入口模块。
+run: C="$TMPDIR/reuse-cache"; VUNA_LOG=info "$VUNA" test "$TMPDIR/m38_test_jobs" --filter Io --cache-dir "$C" 2>&1
+exit: 0
+out-contains: 2 case(s), 0 failed, 0 skipped
+out-contains: codegen-reuse hit=
