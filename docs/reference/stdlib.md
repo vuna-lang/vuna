@@ -136,8 +136,9 @@ packages/base/lib/
   seed 阶段改 intrinsic 签名的自举死锁。
 - **有符号 / 算法内部量保留 Int**：源码位置/span、行/列、fuel/终止性度量、de Bruijn
   level、meta id、哈希、退出码/状态、时间、`-1` 哨兵、`List.take/drop/range` 的计数参数。
-- `String.byteLength` 而非 `String.length`：`Base` / `Prelude` 同时重导出 `Base.Data.List`，
-  同名 `length` 会让裸名解析产生歧义（`Base` 门面仍只平铺 `Base.Data.List` 一侧）。
+- `String.byteLength` 而非 `String.length`：`Base` / `Prelude` 同时重导出 `Base.Data.List`；
+  `length` 在**无实参/推断位置**仍会歧义，显式实参已知时应用头可按实参类型消歧
+  （`Base` 门面仍只平铺 `Base.Data.List` 一侧）。
 - `Nat` 可隐式提升为 `Int`（`natToInt`）；反向必须显式 `fromInt`/`fromIntMaybe`
   （无损/失败边界也提供 `Convert Nat Int` / `ConvertMaybe Int Nat`，见 [conversions.md](conversions.md)）。
   算术与模式匹配规则见 [primitives.md](primitives.md) / [operators.md](operators.md)。

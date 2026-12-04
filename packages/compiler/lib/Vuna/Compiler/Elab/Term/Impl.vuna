@@ -2164,6 +2164,7 @@ overValueAppResultMatches ctx ec expected v =
         OkC _ => True
         ErrC _ => False
 
+-- | 候选的结果类型：剥掉全部 Pi（含隐式），再用新鲜元变量与 expected 比较。
 stripPiWithMetas : Ctx -> Ec -> Value -> (Value, Ec)
 stripPiWithMetas ctx ec v = stripPiWithMetasFuel 64 ctx ec v
 
@@ -2180,12 +2181,73 @@ stripPiWithMetasFuel fuel ctx ec v =
           (_, ec1) => stripPiWithMetasFuel (fuel - 1) ctx ec1 (applyClosure clo (VMeta m []))
       _ => (v, ec)
 
--- | 应用头位置的重载值解析：按**结果类型**匹配，多命中/零命中报歧义。
-resolveOverValueAppTarget : List (String, Term) -> Ctx -> Ec -> String -> List String -> Value -> Span -> Check String
-resolveOverValueAppTarget globals ctx ec short targets expected sp =
+-- | 候选的第一个**显式** Pi 域；隐式 Pi 用新鲜元变量剥掉。没有显式 Pi 时返回 `Nothing`。
+stripImplicitPis : Ctx -> Ec -> Value -> Maybe (Value, Ec)
+stripImplicitPis ctx ec v = stripImplicitPisFuel 64 ctx ec v
+
+stripImplicitPisFuel : Int -> Ctx -> Ec -> Value -> Maybe (Value, Ec)
+stripImplicitPisFuel fuel ctx ec v =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec v of
+      VPi _ implicit _ dom clo =>
+        if implicit then
+          let
+            m = ecNext ec
+          in case newMeta ctx ec of
+            (_, ec1) => stripImplicitPisFuel (fuel - 1) ctx ec1 (applyClosure clo (VMeta m []))
+        else
+          Just (dom, ec)
+      _ => Nothing
+
+-- | 用候选的第一个显式参数域检查第一个实参；失败（或候选不是函数）不保留该候选。
+overValueAppArgMatches : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> String -> Check Bool
+overValueAppArgMatches fuel globals ctx ec arg target =
+  case valueLookup globals ec target of
+    Just (VEDef ty) =>
+      argMatchesAgainst fuel globals ctx ec arg (eval (ctxEnv CtxEnvDeclared ctx) ty)
+    Just (VECtor ctor) =>
+      argMatchesAgainst fuel globals ctx ec arg (eval (ctxEnv CtxEnvDeclared ctx) ctor.dtCtorType)
+    _ => OkC False
+
+argMatchesAgainst : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check Bool
+argMatchesAgainst fuel globals ctx ec arg ty =
+  case stripImplicitPis ctx ec ty of
+    Nothing => OkC False
+    Just (dom, ec1) =>
+      case checkEFuel fuel globals ctx ec1 arg dom of
+        OkC _ => OkC True
+        ErrC _ => OkC False
+
+overValueAppArgMatchesAll : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List String -> Check (List Bool)
+overValueAppArgMatchesAll fuel globals ctx ec arg targets =
+  mapM (overValueAppArgMatches fuel globals ctx ec arg) targets
+
+selectByBools : List String -> List Bool -> List String
+selectByBools [] _ = []
+selectByBools (t :: ts) (ok :: oks) = if ok then t :: selectByBools ts oks else selectByBools ts oks
+selectByBools (_ :: ts) [] = selectByBools ts []
+
+-- | 应用头位置的重载值解析：先按**结果类型**筛；多命中时再用第一个**显式实参**
+-- 逐个检查候选的第一个显式参数域。仍多命中/零命中报歧义，不默认选一方。
+resolveOverValueAppTarget : Int -> List (String, Term) -> Ctx -> Ec -> String -> List String -> List Expr -> Value -> Span -> Check String
+resolveOverValueAppTarget fuel globals ctx ec short targets args expected sp =
   case filter (overValueAppCandidateMatches globals ctx ec expected) targets of
     [t] => OkC t
-    _ => tcErr2 sp (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
+    [] => tcErr2 sp (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
+    matched =>
+      case args of
+        [] => tcErr2 sp (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
+        arg :: _ =>
+          Vuna.Compiler.Base.Common.bind
+            (overValueAppArgMatchesAll (fuel - 1) globals ctx ec arg matched)
+            (
+              \oks =>
+                case selectByBools matched oks of
+                  [t] => OkC t
+                  _ => tcErr2 sp (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
+            )
 
 resolveOverValueTarget : List (String, Term) -> Ctx -> Ec -> String -> List String -> Value -> Span -> Check String
 resolveOverValueTarget globals ctx ec short targets expected sp =
@@ -3332,7 +3394,7 @@ checkAppFuel fuel globals ctx ec fn args expected sp =
         if isOverCtorName (name) then
           Vuna.Compiler.Base.Common.bind (resolveOverCtor ec (nodeRefSpan vsp) (Just expected) (overCtorShort (name)) (overCtorTargets (name))) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) vsp) args expected sp)
         else if isOverValueName (name) then
-          Vuna.Compiler.Base.Common.bind (resolveOverValueAppTarget globals ctx ec (overValueShort (name)) (overValueTargets (name)) expected sp) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) vsp) args expected sp)
+          Vuna.Compiler.Base.Common.bind (resolveOverValueAppTarget (fuel - 1) globals ctx ec (overValueShort (name)) (overValueTargets (name)) args expected sp) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) vsp) args expected sp)
         else
           case ctxLookup (name) ctx of
             -- 值与构造子混排的重载候选：按**应用结果类型**选（与 check 位的裸名同口径）。
