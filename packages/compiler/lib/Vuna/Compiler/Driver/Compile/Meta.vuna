@@ -2,8 +2,9 @@ module Vuna.Compiler.Driver.Compile.Meta where
 
 -- Vuna.Compiler.Driver.Compile.Meta：源闭包身份与构建 meta。
 --
--- 「源闭包身份」：模块根下的 `.vuna` 内容键（经 `Compile.Scan` 扫描）折叠成包身份 /
--- 依赖身份；「构建 meta」：把同一批摘要写成 `build-meta.json`，供 `build` 判「同哈希跳过」。
+-- 「源闭包身份」：模块根下的 `.vuna` 内容键（经 `Compile.Scan` 扫描）按规范编码取 SHA-256
+-- 派生键，合成包身份 / 依赖身份；「构建 meta」：把同一批摘要写成 `build-meta.json`，供
+-- `build` 判「同哈希跳过」。
 --
 -- 两条不变量（都有回归）：
 --   1. **不记绝对路径、不记时间戳**：模块名由模块根相对路径推导，跨机器 / 跨目录稳定；
@@ -11,6 +12,7 @@ module Vuna.Compiler.Driver.Compile.Meta where
 --      定址（与谁构建它无关），其余包继承构建者身份。所以改 `lib/` 不换缓存、改 `compiler/`
 --      才换；同源跨目录、重建同源也一致。
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Bytes
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Loader.Addr
@@ -58,11 +60,21 @@ rootHash : Member nFs FsOp r => Root -> Eff r Int
 rootHash root =
   do
     sources <- rootSources root
-    pure (closureHashOf sources 0)
+    pure (closureKeyOf sources)
 
-closureHashOf : List (String, Int) -> Int -> Int
-closureHashOf [] acc = acc
-closureHashOf ((name, h) :: rest) acc = closureHashOf rest (acc * 1000003 + h)
+-- | 源闭包内容键（63-bit）：`(模块名, 内容键)` 按**规范编码**（`Bytes` 的自定界文法 +
+-- 域分隔前缀）拼好后取 SHA-256 的 63-bit 派生键（`Hash.contentKey`）。
+--
+-- 不再用 `acc * 1000003 + h` 的多项式滚动：需要 `Int` 的位置也统一由 SHA 派生，跨后端 /
+-- 跨进程只有 `Hash.contentKey` 一条口径；排序键 / 缓存键这类位置拿到的仍是内容键，
+-- 不另写折叠。
+export closureKeyOf : List (String, Int) -> Int
+closureKeyOf sources =
+  contentKey (encTop (encPair encStr (encList (encPair encStr encInt))) (closureDomain, sources))
+
+-- | 闭包编码的域分隔：与其它 `contentKey` 输入隔开。
+closureDomain : String
+closureDomain = "vuna-source-closure 1"
 
 -- 入口文件 + 所有模块根的源码（模块名 → 哈希）。
 entrySource : Member nFs FsOp r => String -> Eff r (String, Int)
@@ -182,7 +194,7 @@ buildMetaText ctx entry linked =
       entryName = baseName entry
       linkedText = if linked then "true" else "false"
     in do
-      pure "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"linked\":${linkedText},\"closure\":${closureHashOf sources 0},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
+      pure "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"linked\":${linkedText},\"closure\":${closureKeyOf sources},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
 
 metaPathOf : String -> String
 metaPathOf outDir = "${outDir}/${metaFileName}"
