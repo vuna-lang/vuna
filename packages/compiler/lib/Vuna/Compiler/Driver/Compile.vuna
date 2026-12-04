@@ -39,6 +39,7 @@ import Vuna.Compiler.Driver.Compile.IfaceStore
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Base.Diag.Codec
 import Vuna.Compiler.Driver.Split
+import Vuna.Compiler.Driver.SplitGen
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Flatten
 import Vuna.Compiler.Loader.Modules
@@ -301,8 +302,77 @@ export compilePreparedTestEntry : Member nFs FsOp r, Member nConsole ConsoleOp r
 compilePreparedTestEntry inputs ctx entry outDir pte =
   do
     clean <- cleanIfacesForBuild ctx inputs
-    filesR <- dtSplitPrepared ctx entry pte
-    publishChecked ctx (Just inputs.siClosure) clean filesR outDir
+    reuse <- codegenReuseFor inputs outDir
+    filesR <- dtSplitPrepared ctx entry pte reuse
+    case filesR of
+      ErrC e => pure (ErrC e)
+      OkC pair =>
+        do
+          published <- publishChecked ctx (Just inputs.siClosure) clean (OkC pair) outDir
+          case published of
+            ErrC e => pure (ErrC e)
+            OkC n =>
+              do
+                _ <- saveCodegenReuse reuse (firstOf pair)
+                pure (OkC n)
+
+-- | 逐模块 codegen 复用的键表：模块输入摘要（`cmAddr`）+ 编译器二进制身份。
+--
+-- `VUNA_CODEGEN_REUSE=0` 强制关闭（排障 / A-B 对拍）。
+codegenReuseFor : Member nFs FsOp r, Member nEnv EnvOp r => SplitInputs -> String -> Eff r (Maybe SplitReuse)
+codegenReuseFor inputs outDir =
+  do
+    off <- envGetEnv "VUNA_CODEGEN_REUSE"
+    if off == "0" then
+      pure Nothing
+    else
+      do
+        tag <- cacheTagEff
+        let keys = map (codegenReuseKey tag) inputs.siClosure
+        pure (Just (SplitReuse outDir keys))
+
+-- | 单个闭包模块的 codegen 复用键。
+codegenReuseKey : String -> ClosureMod -> (String, String)
+codegenReuseKey tag m = (m.cmName, hashHex ("codegen-reuse 1|${tag}|${m.cmAddr}"))
+
+-- | 写回本次生成的全部模块键（`.ml` 文本本身由 `publishChecked` 落盘）。
+saveCodegenReuse : Member nFs FsOp r, Member nProcess ProcessOp r => Maybe SplitReuse -> List SplitFile -> Eff r Unit
+saveCodegenReuse Nothing _ = pure MkUnit
+saveCodegenReuse (Just r) files =
+  do
+    _ <- ensureDirPath "${r.srDir}/.codegen-reuse"
+    _ <- saveCodegenReuseGo r files r.srKeys
+    pure MkUnit
+
+saveCodegenReuseGo : Member nFs FsOp r => SplitReuse -> List SplitFile -> List (String, String) -> Eff r Unit
+saveCodegenReuseGo _ _ [] = pure MkUnit
+saveCodegenReuseGo r files ((name, key) :: rest) =
+  let
+    unit = splitUnitOfModule name
+    meta = "${r.srDir}/.codegen-reuse/${unit}.meta"
+  in case findSplitByUnit unit files of
+    Nothing => saveCodegenReuseGo r files rest
+    Just f =>
+      let
+        content =
+          "${key}\n${Vuna.Compiler.Driver.Split.splitName f}\n${Vuna.Compiler.Driver.Split.splitPath f}\n${join " " (Vuna.Compiler.Driver.Split.splitDeps f)}\n"
+      in do
+        exists <- fsFileExists meta
+        same <- if exists then fmap (\old => old == content) (fsReadFile meta) else pure False
+        _ <-
+          if same then
+            pure MkUnit
+          else
+            do
+              _ <- fsWriteFile meta content
+              pure MkUnit
+        saveCodegenReuseGo r files rest
+
+-- | 按编译单元名找 split 文件。
+findSplitByUnit : String -> List SplitFile -> Maybe SplitFile
+findSplitByUnit _ [] = Nothing
+findSplitByUnit unit (f :: rest) =
+  if splitUnitOfFile f == unit then Just f else findSplitByUnit unit rest
 
 -- | 同包干净模块的接口读一次：codegen 与写回都用这份表；没有就按空表处理（保守重算）。
 cleanIfacesForBuild : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> SplitInputs -> Eff r (List ModuleState)
