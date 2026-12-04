@@ -6,8 +6,9 @@
 -- （Full 同步，kind = 1）、capabilities 与 method → handler 分发。`runLsp` / `runLspTool`
 -- 是 CLI 入口（由 Vuna.Cli 插入分发）。
 --
--- 查询管线：hover 走洞目标 → Bindings（模块引用 / 局部绑定）→ 当前文件可见符号 / 内建原语；
--- definition 走 Bindings → 当前文件可见符号 → 同文件缓冲兜底。可见性由 [Vuna.Lsp.Scope] 按
+-- 查询管线：hover 走洞目标 → 宏展开（[Vuna.Lsp.Macro]）→ Bindings（模块引用 / 局部绑定）→
+-- 当前文件可见符号 / 内建原语；definition 走宏调用（内置宏无源码定义）→ Bindings → 当前文件
+-- 可见符号 → 同文件缓冲兜底。可见性由 [Vuna.Lsp.Scope] 按
 -- 编译器的解析顺序给出（当前模块 → 内建原语 → open import 的导出表）：模块私有名字与未
 -- import 的模块不参与，内建原语没有源码定义（hover 只给内建签名）。Bindings 是 parse 级的，
 -- 不触发索引构建；模块引用与符号的 docstring 以打开中的缓冲为准（`bufferTexts`），未打开的
@@ -49,6 +50,7 @@ import Vuna.Lsp.Bindings
 import Vuna.Lsp.Diagnostics
 import Vuna.Lsp.Folding
 import Vuna.Lsp.Highlight
+import Vuna.Lsp.Macro
 import Vuna.Lsp.Protocol
 import Vuna.Lsp.Query
 import Vuna.Lsp.Rename
@@ -554,7 +556,13 @@ handleHover msg state =
         pure (state, Nothing)
     case secondOf holePair of
       Just hover => pure (False, firstOf holePair, [responseOk (idOf msg) hover])
-      Nothing => handleHoverFallback msg (firstOf holePair) uri line col text
+      Nothing =>
+        if lineHasMacroBang text line then
+          case macroHoverAt uri text line col of
+            Just hover => pure (False, firstOf holePair, [responseOk (idOf msg) hover])
+            Nothing => handleHoverFallback msg (firstOf holePair) uri line col text
+        else
+          handleHoverFallback msg (firstOf holePair) uri line col text
 
 -- | 内部：hover 的第二段，模块引用 / 局部绑定（parse 级），未命中再看 Index 符号。
 handleHoverFallback : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> String -> Int -> Int -> String -> Eff r (Bool, LspState, List Json)
@@ -741,7 +749,17 @@ handleDefinition msg state =
     line = lineOfParams params + 1
     col = colOfParams params + 1
     text = textForUri uri state
-  in do
+  in if lineHasMacroBang text line then
+    case macroCallAt text line col of
+      Just _ => pure (False, state, [responseOk (idOf msg) JNull])
+      Nothing => handleDefinitionFallback msg state uri line col text
+  else
+    handleDefinitionFallback msg state uri line col text
+
+-- | 内部：definition 的常规路径：模块引用 / 局部绑定（parse 级）→ 可见符号 → 同文件缓冲兜底。
+handleDefinitionFallback : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> String -> Int -> Int -> String -> Eff r (Bool, LspState, List Json)
+handleDefinitionFallback msg state uri line col text =
+  do
     bindLoc <- bindingDefinitionAt (bufferTexts state) uri line col text
     case bindLoc of
       Just loc => pure (False, state, [responseOk (idOf msg) loc])
