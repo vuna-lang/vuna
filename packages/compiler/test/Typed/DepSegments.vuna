@@ -1,0 +1,40 @@
+-- C37 元变量段号：只由模块名升序后的名次决定，接口 / worker 的顺序不影响编号。
+module Typed.DepSegments where
+
+import Base
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Driver.Dt.ElabStart
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "dep-segments" results
+
+results : List (String, Bool)
+results =
+  [
+    ("order-independent", orderIndependentOk),
+    ("slot-values", slotValuesOk),
+    ("duplicate-rejected", duplicateRejectedOk)
+  ]
+
+orderIndependentOk : Bool
+orderIndependentOk =
+  case depSlotsOf ["b", "a", "c"] of
+    OkC a =>
+      case depSlotsOf ["c", "b", "a"] of
+        OkC b => a == b
+        ErrC _ => False
+    ErrC _ => False
+
+slotValuesOk : Bool
+slotValuesOk =
+  case depSlotsOf ["b", "a", "c"] of
+    OkC slots => slots == [("a", 0), ("b", 1), ("c", 2)]
+    ErrC _ => False
+
+duplicateRejectedOk : Bool
+duplicateRejectedOk =
+  case depSlotsOf ["a", "a"] of
+    OkC _ => False
+    ErrC _ => True
