@@ -18,3 +18,6 @@ modules = [
   "Vuna.Plugin.Help",
   "Vuna.Plugin.Describe"
 ]
+
+[test-dependencies]
+vuna-test = "../test"
