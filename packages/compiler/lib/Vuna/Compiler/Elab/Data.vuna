@@ -21,22 +21,18 @@ import Vuna.Compiler.Frontend.Name
 
 -- 精化一个构造子：类型是「Pi 链 → F r1..rk」。`famLevel` 是族 kind 的结果层级
 -- （kind 末尾的 `Type l`）：字段 binder 的域 sort 必须 `≤ famLevel`。
-export elabCtor : List (String, Term) -> String -> Int -> Level -> Ec -> Ctor -> Check (DtCtor, Ec)
-elabCtor globals fam arity famLevel ec c =
+--
+-- `gl` 与 `famKind` 由 `elabCtors` 按族算一次再传下来：它们只依赖本族精化开始时的
+-- `globals` / `ec`，而 `elabCtor` 不会改写 `ecGlobalsTbl`，因此同族构造子共用同一份。
+export elabCtor : List (String, Term) -> Term -> String -> Int -> Level -> Ec -> Ctor -> Check (DtCtor, Ec)
+elabCtor gl famKind fam arity famLevel ec c =
   case c of
     Ctor cname tyExpr _arityHint csp =>
       let
         -- `data Foo a : Type` 的构造子类型不写 `{a : Type} ->`，这里把族参数补成隐式
         -- `EPi` 再检查（`a -> Foo a` ⇒ `{a : Type} -> a -> Foo a`），与显式写法形状一致。
-        famKind =
-          case globalLookup fam globals of
-            Just k => k
-            Nothing => TType levelZero
         tyExpr2 =
           if hasFamParams tyExpr then tyExpr else prependFamParams famKind tyExpr (nodeRefSpan csp)
-        -- globals 列表在这里是只读的，一次构造给两次检查复用（原先每个构造子从索引表
-        -- 重建两遍，代价是 O(#globals)）。
-        gl = append globals (HashMap.toList (ecGlobalsTbl ec))
       in Vuna.Compiler.Base.Common.bind (checkType gl emptyCtx ec tyExpr2) (
           \pk =>
             case pk of
@@ -48,13 +44,26 @@ elabCtor globals fam arity famLevel ec c =
         )
 
 export elabCtors : List (String, Term) -> String -> Int -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
-elabCtors globals fam arity famLevel ec [] = OkC ([], ec)
-elabCtors globals fam arity famLevel ec (c :: rest) =
-  Vuna.Compiler.Base.Common.bind (elabCtor globals fam arity famLevel ec c) (
+elabCtors globals fam arity famLevel ec ctors =
+  let
+    -- 同族构造子共用：`gl` 是 globals + 索引表，`famKind` 是族 kind。
+    -- 两者都只依赖本族开始时的入参，逐构造子重建会是 O(#ctors × #globals)。
+    gl = append globals (HashMap.toList (ecGlobalsTbl ec))
+    famKind =
+      case globalLookup fam globals of
+        Just k => k
+        Nothing => TType levelZero
+  in elabCtorsGo gl famKind fam arity famLevel ec ctors
+
+-- | `elabCtors` 的逐构造子循环（`gl` / `famKind` 已按族算好）。
+elabCtorsGo : List (String, Term) -> Term -> String -> Int -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
+elabCtorsGo gl famKind fam arity famLevel ec [] = OkC ([], ec)
+elabCtorsGo gl famKind fam arity famLevel ec (c :: rest) =
+  Vuna.Compiler.Base.Common.bind (elabCtor gl famKind fam arity famLevel ec c) (
       \p =>
         case p of
           (dc, ec1) =>
-            Vuna.Compiler.Base.Common.bind (elabCtors globals fam arity famLevel ec1 rest) (
+            Vuna.Compiler.Base.Common.bind (elabCtorsGo gl famKind fam arity famLevel ec1 rest) (
                 \q =>
                   case q of
                     (dcs, ec2) => OkC ((::) dc dcs, ec2)

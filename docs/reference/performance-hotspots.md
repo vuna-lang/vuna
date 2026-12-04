@@ -220,7 +220,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 | --- | --- | --- |
 | `Sols.defVals` / `Ec.ecDefVals` / `DtProgram.dtProgDefVals` | 字段恒空（无写入点），`force` 每次 delta 展开多付一次 HashMap miss | 删除字段与查表 |
 | `Ctx.ctxDepth` | `length ctxItems`，每次变量引用/分支/隐式实参都读 | 绑定点维护 `ctxDepthF` |
-| `Elab.Data.elabCtor` | 每个构造子两次从索引表重建 globals 列表 | 每趟算一次 |
+| `Elab.Data.elabCtor` | 每个构造子两次从索引表重建 globals 列表 | 每个构造子算一次（`gl` 复用于两次检查）；后续再提升到每个族算一次（见下） |
 | `Elab.Data.checkViaDataDecls` | 每条声明重算去装箱候选集（含环检测） | 每趟算一次 |
 | `Ctx` 求值环境 | `evalCtx`/`varTypeValue` 每次用 `ctxEnvAt` 重建整份环境 | 绑定点前插维护（level 绝对编号 ⇒ 已有 binder 的 level 不变） |
 | `Impl.vuna` 的 `ctorIdentitySpine` | 无字段构造子（`Nothing` / `Nil`）的等长恒等脊被排除，每个实例先建元变量再整树 conv | `length args <= k`，族参数直接取自期望类型（构造子密集探针 750 → 710 ms） |
@@ -234,6 +234,12 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 
 **净效果 ≈0.5%，在噪声内**（同窗口抖动 ±0.3 s）。热路径与处置前一致；早期用更旧的
 编译器做基线时看到的「热路径 +4 ms」来自 main 自己的提交，不是这些改动。
+
+`elabCtor` 的 `gl`（globals + 索引表）与 `famKind` 再提升到**每个族算一次**：两者只依赖
+本族开始时的 `globals` / `ec`，而 `elabCtor` 不改写 `ecGlobalsTbl`，所以同族构造子可以共用。
+冷 `check packages/compiler`：累计分配 **12.16 → 11.65 GB（-4.2%）**、`minor_words`
+**1.434e9 → 1.370e9（-4.5%）**、minor GC **1576 → 1515**；墙钟 4 对交替里 3 对更快
+（中位 -2%），负载噪声下不单独判定。
 
 结论要写清：分配的最大单项是 `vuna.elab.term.body`（1.5 GB / 全跑 16%，见 §2 第 7 条），
 `Ctx` 记账、零向量、族名判定这类结构开销只有千分之几，**不值得继续投入**。
