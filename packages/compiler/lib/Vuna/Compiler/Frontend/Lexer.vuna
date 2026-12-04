@@ -19,6 +19,7 @@ module Vuna.Compiler.Frontend.Lexer where
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Frontend
+import Vuna.Compiler.Frontend.Budget
 
 -- 模板字面量的片段：文本块或插值洞（洞内 token 列表）。
 export data TmplPart(..) : Type where
@@ -659,8 +660,8 @@ lexSingleStringToken fuel body p =
 -- 主循环
 -- ---------------------------------------------------------------
 -- trivia 之后逐个 token，直到 EOF；注释在 trivia 阶段一并收集（`lexComments` 与 CST
--- 的 trivia 都取自这一次扫描）。每个 token 扣 1 步（各扫描器自带够用的 fuel：token
--- 内的字符数 ≤ 剩余源码长度，见 `sourceFuel` 的上界说明）。
+-- 的 trivia 都取自这一次扫描）。每个 token 扣 1 步；token 内部各扫描器自己扣步，
+-- 每步至少消费 1 个字符（上界见 `sourceFuel`）。
 -- 主循环是**尾递归**（token 逆序累积，出口一次 `reverse`）：递归深度等于源码 token 数，
 -- 非尾形式在固定大小的 wasm 栈上会被大文件（如编译器自身的模块）耗尽。
 export lexCharsWith : Int -> List Comment -> Chars -> Check (List PTok, List Comment)
@@ -746,9 +747,36 @@ lexComments source =
 
 -- 显式 fuel 的初值。
 --
--- **上界说明**：主循环每个 token 扣 1，token 数 T ≤ len；token 内部的模板/洞扫描
--- 每个字符扣 1，且单个 token 的字符数 ≤ len，扫描起点处的存量 fuel 远大于它；
--- 注释扫描每次递归扣 1，每次至少消费 1 个字符 ⇒ 调用次数 ≤ len。
--- 取 4*len+64：任何合法输入都不会耗尽（耗尽即明确的 internal 错误，不静默半途而废）。
+-- **不变量**：每次递减至少消费 1 个字符，且递归是**尾递归**（同一层扫描器之间不叠加，
+-- 只有嵌套结构会叠加）。逐个扫描器审计：
+--   * `collectIdent` / `collectInternalIdent` / `collectOp` / `collectInt` /
+--     `digitRunIsFloat` / `collectFloat` / `collectFrac`：每步消费 1 字符，1 步/字符；
+--   * `skipLineComment` / `skipBlockComment` / `skipTrivia*`：每步消费 1 字符，
+--     `skipTrivia` 每段注释额外记 1 步（注释长度 ≥ 2，均摊仍 ≤ 1）；
+--   * `scanTemplateText` 的文本/转义分支：1–2 步/字符；`lexStringToken` /
+--     `lexSingleStringToken` 各多 1 步固定开销；
+--   * `lexHoleTokens`：每步或消费 token（≥ 1 字符）或交给上面某个扫描器（尾递归，不叠加）。
+-- 真正会**叠加**的只有嵌套：每层 `"${` 用 3 个字符建立、内层结束各扣 2 步 ⇒ 5 步/3 字符
+-- （≈ 1.67 步/字符），这是实测最坏比率（`test/LexerBudget.vuna`）；空串 `""` 等 2 字符
+-- 的 token 固定开销 4 步 ⇒ 2 步/字符。
+-- 取 `2 * len + 4`：每字符 2 步覆盖 1.67 的嵌套最坏比，`+4` 覆盖最小输入（1 字符）的
+-- 4 步固定开销。任何可由内存构造的输入都不会耗尽（耗尽即明确的 internal 错误，
+-- 不静默半途而废）。
+export lexerFuelPerChar : Int
+lexerFuelPerChar = 2
+
+-- | 短输入（长度 ≤ 2）的固定步数上界：`""` 2 字符 4 步是最坏的一例。
+export lexerFuelSlack : Int
+lexerFuelSlack = 4
+
+-- | 按源码长度给一次扫描的预算：`perChar * len + slack`。
 export sourceFuel : String -> Int
-sourceFuel source = 4 * strLength source + 64
+sourceFuel source = linearFuel lexerFuelPerChar (strLength source) lexerFuelSlack
+
+-- | 预算 `fuel` 是否覆盖长度为 `len` 的源码：`fuel >= perChar * len + slack`。
+-- 这是上面不变量的可检查形式（`test/LexerBudget.vuna` 用它做采样断言）。
+export lexerFuelCovers : Int -> Int -> Bool
+lexerFuelCovers fuel len = fuel >= lexerFuelPerChar * len + lexerFuelSlack
+
+export sourceFuelCovers : String -> Bool
+sourceFuelCovers source = lexerFuelCovers (sourceFuel source) (strLength source)
