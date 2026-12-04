@@ -2,6 +2,8 @@
 --
 -- 这里锁的是「Driver 才是选择 / 分片 / 报告 / 退出码的唯一实现」：`--matrix layer:`
 -- 与 `--backend`、按耗时 LPT 分片、允许失败的显示口径、`--strict-skips` 退出码。
+module Typed.Driver where
+
 import Base
 import Test.Bundle
 import Test.Case as Case
@@ -12,21 +14,8 @@ import Test.Source as Source
 import Base.Data.List
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Kit as Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (secondOf p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("driver smoke failed: " ++ join "; " (map firstOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
-
--- | 内部：一个带矩阵分类与默认权重的空体 case。
 caseOf : String -> String -> Int -> Case.Case
 caseOf id matrix cost =
   let
@@ -60,6 +49,9 @@ withAllowFailOpts ids d = Driver.withOpts (Driver.withAllowFail ids Driver.defau
 -- | 内部：选中的 id。
 idsOf : Driver.Driver -> List String
 idsOf d = Driver.selectedIds d
+
+export cases : List Case.Case
+cases = Kit.caseTable "driver" results
 
 results : List (String, Bool)
 -- skip 在默认口径不算失败，`--strict-skips` 才算。

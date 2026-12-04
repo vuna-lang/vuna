@@ -1,23 +1,17 @@
 -- lint exclude 的路径口径回归：候选路径 lexical 归一 + pattern 相对 manifest 目录。
 -- 只测纯函数 `lintExcluded`，不经过 CLI。
+module Typed.LintExclude where
+
 import Base
-import Base.Effect.Core
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Lint.Config
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (secondOf p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("lint-exclude failed: " ++ join "; " (map firstOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = Kit.caseTable "lint-exclude" results
 
 results : List (String, Bool)
 results =

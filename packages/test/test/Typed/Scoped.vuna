@@ -1,4 +1,6 @@
 -- scoped action：case 体在引擎的 TestEnv handler 之外运行一段外层效应的子计算。
+module Typed.Scoped where
+
 import Base
 import Test.Bundle
 import Test.Case
@@ -6,30 +8,28 @@ import Test.Engine
 import Test.Env
 import Test.Expect
 import Test.Host
+import Test.Kit as Kit
 import Test.Project
 import Test.Report
 import Base.Data.String
 import Base.Effect.Clock
-import Base.Effect.Console
 import Base.Effect.Core
-import Base.Effect.Exit
 import Base.Effect.Fs
-import Base.Effect.Process
-import Base.Effect.Env
 
-main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String
-main =
+export cases : List Case
+cases = [Kit.caseOf "scoped/actions" checkCase]
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
   do
-    results <-
-      handleProbe
-        (runProjectWith probeHost defaultOpts specEnv (Project "scoped" [scopedCase, textCase, bigCase, hostBigCase, fsCase]))
-    if sameStatuses ["pass", "pass", "pass", "pass", "pass"] results then
-      pure ""
-    else
-      do
-        _ <- consolePrint "scoped smoke failed\n"
-        _ <- exitWith 1
-        pure ""
+    results <- runScoped (scope scopedChecks)
+    check
+      (expectTrue "scoped" (sameStatuses ["pass", "pass", "pass", "pass", "pass"] results) "scoped smoke failed")
+
+scopedChecks : Eff [ClockOp, FsOp] (List CaseResult)
+scopedChecks =
+  handleProbe
+    (runProjectWith probeHost defaultOpts specEnv (Project "scoped" [scopedCase, textCase, bigCase, hostBigCase, fsCase]))
 
 -- | 内部：运行环境（本例不使用真实路径）。
 specEnv : Env
@@ -67,7 +67,7 @@ probeOpH i ProbeText k = k "seven"
 probeOpH i ProbeBig k = k bigText
 
 -- | 内部：宿主解释器（本例只用引擎时钟与一个内存大文件；其它宿主操作按错误拒绝）。
-probeHost : (i : Type) -> HostOp i -> Eff [ProbeOp, ConsoleOp, ExitOp, ClockOp] i
+probeHost : (i : Type) -> HostOp i -> Eff [ProbeOp, ClockOp, FsOp] i
 probeHost i HostClockNow = clockNow
 probeHost i (HostReadFile "/big.txt") = pure (Just (bigTextGo 1000 ""))
 probeHost i op = prim_fail "scoped smoke: unexpected host operation"

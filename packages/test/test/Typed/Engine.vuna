@@ -1,34 +1,39 @@
 -- 测试引擎的 fake-case 冒烟：pass / fail / skip / broken / timeout 与选择、分片、报告的口径。
+module Typed.Engine where
+
 import Base
 import Test.Bundle
 import Test.Case
 import Test.Env
 import Test.Engine
 import Test.Expect
+import Test.Kit as Kit
 import Test.Project
 import Test.Report
 import Base.Effect.Clock
 import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 
-main : Eff [ConsoleOp, ExitOp, ClockOp] String
-main =
+export cases : List Case
+cases = [Kit.caseOf "engine/statuses" checkCase]
+
+runEngine : Project -> Eff [ClockOp] (List CaseResult)
+runEngine p = runEngineWith defaultOpts p
+
+runEngineWith : EngineOpts -> Project -> Eff [ClockOp] (List CaseResult)
+runEngineWith opts p = runProject opts specEnv p
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
   do
-    plain <- runProject defaultOpts specEnv sample
-    skipped <- runProject defaultOpts specEnv (Project "skip" [staticSkipCase])
-    broken <- runProject defaultOpts specEnv (Project "broken" [brokenCase])
+    plain <- runScoped (scope (runEngine sample))
+    skipped <- runScoped (scope (runEngine (Project "skip" [staticSkipCase])))
+    broken <- runScoped (scope (runEngine (Project "broken" [brokenCase])))
     fast <-
-      runProject { defaultOpts | optsFailFast = True } specEnv (Project "fast" [failCase, passCase])
-    exits <- runProject defaultOpts specEnv (Project "exits" [exitCaseC, passCase])
-    dyn <- runProject defaultOpts specEnv (Project "dyn" [dynSkipCase, passCase])
-    if checks plain skipped broken fast exits dyn then
-      pure ""
-    else
-      do
-        _ <- consolePrint "engine smoke failed\n"
-        _ <- exitWith 1
-        pure ""
+      runScoped
+        (scope (runEngineWith { defaultOpts | optsFailFast = True } (Project "fast" [failCase, passCase])))
+    exits <- runScoped (scope (runEngine (Project "exits" [exitCaseC, passCase])))
+    dyn <- runScoped (scope (runEngine (Project "dyn" [dynSkipCase, passCase])))
+    check (expectTrue "engine" (checks plain skipped broken fast exits dyn) "engine smoke failed")
 
 -- | 内部：运行环境（本例不使用真实路径）。
 specEnv : Env

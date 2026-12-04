@@ -2,10 +2,15 @@
 --
 -- 覆盖 fs（写 / 读 / 存在 / 删除 / 缺失）、process（捕获 stdout + 退出码）、env（未设置）、
 -- args（测试入口无参数）、console（写空串）与 clock（非负）；不在两边比较具体时钟值。
+module Typed.HostReal where
+
 import Base
 import Test.Host
 import Test.HostReal
-import Vuna.Files
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Tuple
@@ -14,42 +19,36 @@ import Base.Effect.Clock
 import Base.Effect.Console
 import Base.Effect.Core
 import Base.Effect.Env
-import Base.Effect.Exit
 import Base.Effect.Fs
 import Base.Effect.Process
 
-main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String
-main =
+export cases : List Case
+cases = [caseOf "host-real/conformance" checkCase]
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
   do
-    root <- freshRoot
-    _ <- fsMakeDir root
-    procOut <- pure "${root}/proc"
-    _ <- fsMakeDir procOut
+    env <- askEnv
+    let root = "${env.envTmp}/vuna-hostreal"
+    let procOut = "${root}/proc"
+    _ <- hostEnsureDir root
+    _ <- hostEnsureDir procOut
     (mockObs, mockState) <-
       withMockHost mockSeed (\ref => runSeq (\i, op => runHostMock ref i op) root procOut)
-    realObs <- runSeq (\i, op => runHostReal i op) root procOut
-    _ <- fsRemoveTree root
+    realObs <- runScoped (scope (realSeq root procOut))
+    _ <- hostRemoveTree root
     case filter (\p => not (secondOf p)) (observations mockObs realObs mockState) of
-      [] => pure ""
-      bad =>
-        do
-          _ <- consolePrint ("host conformance failed: " ++ join "; " (map firstOf bad) ++ "\n")
-          _ <- exitWith 1
-          pure ""
+      [] => pure MkUnit
+      bad => check (expectTrue "host-real" False (join "; " (map firstOf bad)))
+
+realSeq : String -> String -> Eff [ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp] (List (String, Bool))
+realSeq root procOut = runSeq (\i, op => runHostReal i op) root procOut
 
 -- | 内部：两边观测的对照项。
 observations : List (String, Bool) -> List (String, Bool) -> HostMock -> List (String, Bool)
 observations mockObs realObs mockState =
   ("same-observations", mockObs == realObs)
     :: ("mock-recorded", not (listEmpty mockState.hmCalls)) :: mockObs
-
--- | 内部：测试根（TMPDIR 下按微秒时间戳隔离）。
-freshRoot : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r => Eff r String
-freshRoot =
-  do
-    base <- envGetEnv "TMPDIR"
-    now <- clockNow
-    pure ("${if base == "" then "/tmp" else base}/vuna-hostreal-${strFromInt now}")
 
 -- | 内部：mock 剧本：默认子进程成功，时钟固定。
 mockSeed : HostMock

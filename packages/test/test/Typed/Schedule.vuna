@@ -1,28 +1,29 @@
 -- 并行调度：k=1 与 k>1 的分桶结果按全局下标稳定合并，顺序与输入一致。
+module Typed.Schedule where
+
 import Base
 import Test.Bundle
 import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
 import Test.Schedule
 import Base.Data.List
 import Base.Data.Tuple
 import Base.Data.String
-import Base.Effect.Console
 import Base.Effect.Core
-import Base.Effect.Exit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
+export cases : List Case
+cases = [caseOf "schedule/stable" checkCase]
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
   do
     one <- runPar 1 jobs (runBucketOf jobs)
     four <- runPar 4 jobs (runBucketOf jobs)
     empty <- runPar 4 [] (runBucketOf [])
-    if one == expected && four == expected && empty == [] then
-      pure ""
-    else
-      do
-        _ <- consolePrint ("schedule smoke failed: " ++ join "," one ++ " | " ++ join "," four ++ "\n")
-        _ <- exitWith 1
-        pure ""
+    check
+      (expectTrue "schedule" (one == expected && four == expected && empty == []) ("one=" ++ join "," one ++ " four=" ++ join "," four))
 
 -- | 内部：十个 job，权重覆盖不同桶。
 jobs : List (Job Case)
