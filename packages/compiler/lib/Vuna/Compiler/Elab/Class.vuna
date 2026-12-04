@@ -120,7 +120,7 @@ elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fi
               -- 声明位置按 codegen 同一视角判定（未解元变量按可表示），否则投影里的 cast
               -- 与字典构造子的字段表示会错配。
               fieldCtx = bindClassParams paramsKinds emptyCtx
-              opaqueFields = map (\t => isOpaqueRuntimeTyDecl ecSup fieldCtx (eval (ctxEnv CtxEnvDeclared fieldCtx) t) || valueHasImplicitPi (eval (ctxEnv CtxEnvDeclared fieldCtx) t)) fieldTys
+              opaqueFields = map (\t => opaqueDeclFieldOf (isOpaqueRuntimeTyDecl ecSup fieldCtx) (eval (ctxEnv CtxEnvDeclared fieldCtx) t)) fieldTys
               projBodies = projectionDefsOpaque opaqueFields tname (length paramNames) methodsP fieldTys nFields
               cls = DtClass tname paramNames superTys projs fieldTys projSpans
               ec2 = ecAddClass (ecAddData ecSup dd) cls
