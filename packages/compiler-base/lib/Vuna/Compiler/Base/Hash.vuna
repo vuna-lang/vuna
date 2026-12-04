@@ -144,15 +144,26 @@ shaK =
     3329325298
   ]
 
+-- | 轮常量按 16 轮一段切好：压缩时每组消息直接吃对应的一段，不拼 64 字表。
+shaK0 : List Int
+shaK0 = take 16 shaK
+
+-- | `shaK` 的第 2 段（第 16–31 轮）。
+shaK1 : List Int
+shaK1 = take 16 (drop 16 shaK)
+
+-- | `shaK` 的第 3 段（第 32–47 轮）。
+shaK2 : List Int
+shaK2 = take 16 (drop 32 shaK)
+
+-- | `shaK` 的第 4 段（第 48–63 轮）。
+shaK3 : List Int
+shaK3 = take 16 (drop 48 shaK)
+
 -- | 列表长度（`Base.Data.List.length` 返回 `Nat`；这里需要 `Int`）。
 lenInt : List a -> Int
 lenInt [] = 0
 lenInt (_ :: rest) = 1 + lenInt rest
-
--- | 在第 `i` 位取整数（越界返回 0）。
-atIdx : Int -> List Int -> Int
-atIdx i [] = 0
-atIdx i (x :: rest) = if i <= 0 then x else atIdx (i - 1) rest
 
 -- | 重复 `n` 个 0。
 zeros : Int -> List Int
@@ -189,19 +200,11 @@ chunk64 bytes = chunks ((lenInt bytes + 63) / 64) bytes
 chunks : Int -> List Int -> List (List Int)
 chunks k bytes = if k <= 0 then [] else take 64 bytes :: chunks (k - 1) (drop 64 bytes)
 
--- | 4 字节大端 → 32-bit 字。
-wordAt : List Int -> Int -> Int
-wordAt chunk j =
-  let
-    b0 = atIdx (j * 4) chunk
-    b1 = atIdx (j * 4 + 1) chunk
-    b2 = atIdx (j * 4 + 2) chunk
-    b3 = atIdx (j * 4 + 3) chunk
-  in bor (bor (shl32 b0 24) (shl32 b1 16)) (bor (shl32 b2 8) b3)
-
--- | 一个 64 字节块 → 16 个 32-bit 字。
+-- | 一个 64 字节块 → 16 个 32-bit 字（顺序吃 4 个字节，不按下标回表）。
 chunkWords : List Int -> List Int
-chunkWords chunk = map (\j => wordAt chunk j) (range 0 16)
+chunkWords (b0 :: b1 :: b2 :: b3 :: rest) =
+  bor (bor (shl32 b0 24) (shl32 b1 16)) (bor (shl32 b2 8) b3) :: chunkWords rest
+chunkWords _ = []
 
 -- | 小写 sigma0：`rotr 7 ^ rotr 18 ^ shr 3`。
 sigma0Small : Int -> Int
@@ -244,15 +247,6 @@ expand16 (w0 :: w1 :: w2 :: w3 :: w4 :: w5 :: w6 :: w7 :: w8 :: w9 :: w10 :: w11
   in [n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, n13, n14, n15]
 expand16 _ = []
 
--- | 由 16 字扩展成 64 字消息表：前 16 字原样，再追加 3 组共 48 字。
-schedule : List Int -> List Int
-schedule w16 =
-  let
-    g1 = expand16 w16
-    g2 = expand16 g1
-    g3 = expand16 g2
-  in append w16 (append g1 (append g2 g3))
-
 -- | `ch`：`(e land f) xor ((lnot e) land g)`。
 ch32 : Int -> Int -> Int -> Int
 ch32 e f g = bxor (band e f) (band (bnot e) g)
@@ -261,32 +255,51 @@ ch32 e f g = bxor (band e f) (band (bnot e) g)
 maj32 : Int -> Int -> Int -> Int
 maj32 a b c = bxor (band a b) (bxor (band a c) (band b c))
 
--- | 64 轮压缩：状态以 8 个参数传递，消息表与轮常量成对消费（列表头 O(1)）。
-roundsGo : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> List (Int, Int) -> List Int
-roundsGo a b c d e f g h [] = [a, b, c, d, e, f, g, h]
-roundsGo a b c d e f g h ((w, k) :: rest) =
+-- | 16 轮压缩：状态以 8 个参数传递，消息与轮常量按序消费（列表头 O(1)）。
+rounds16 : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> List Int -> List Int -> List Int
+rounds16 a b c d e f g h [] _ = [a, b, c, d, e, f, g, h]
+rounds16 a b c d e f g h _ [] = [a, b, c, d, e, f, g, h]
+rounds16 a b c d e f g h (w :: wrest) (k :: krest) =
   let
     t1 = add32 (add32 (add32 h (bigSigma1 e)) (add32 (ch32 e f g) k)) w
     t2 = add32 (bigSigma0 a) (maj32 a b c)
-  in roundsGo (add32 t1 t2) a b c (add32 d t1) e f g rest
+  in rounds16 (add32 t1 t2) a b c (add32 d t1) e f g wrest krest
+
+-- | 把 8 字状态解出来，继续下一组 16 轮。
+rounds16Next : List Int -> List Int -> List Int -> List Int
+rounds16Next (a :: b :: c :: d :: e :: f :: g :: h :: _) ws ks = rounds16 a b c d e f g h ws ks
+rounds16Next st _ _ = st
 
 -- | 压缩函数：8 字状态 + 16 字块 → 8 字新状态（尚未与初值相加）。
+--
+-- 4 组 16 轮各吃一组扩展后的消息与一段 K：不拼 64 字消息表，也不构造
+-- `(w, k)` pair 列表。
 compress : List Int -> List Int -> List Int
-compress st w16 =
-  roundsGo
-    (atIdx 0 st)
-    (atIdx 1 st)
-    (atIdx 2 st)
-    (atIdx 3 st)
-    (atIdx 4 st)
-    (atIdx 5 st)
-    (atIdx 6 st)
-    (atIdx 7 st)
-    (zip (schedule w16) shaK)
+compress (a :: b :: c :: d :: e :: f :: g :: h :: _) w16 =
+  let
+    g1 = expand16 w16
+    g2 = expand16 g1
+    g3 = expand16 g2
+    s1 = rounds16 a b c d e f g h w16 shaK0
+    s2 = rounds16Next s1 g1 shaK1
+    s3 = rounds16Next s2 g2 shaK2
+  in rounds16Next s3 g3 shaK3
+compress st _ = st
 
 -- | 两个 8 字状态按 32-bit 加法逐位相加。
 zipAdd : List Int -> List Int -> List Int
-zipAdd xs ys = map (\i => add32 (atIdx i xs) (atIdx i ys)) (range 0 8)
+zipAdd (x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: x7 :: _) (y0 :: y1 :: y2 :: y3 :: y4 :: y5 :: y6 :: y7 :: _) =
+  [
+    add32 x0 y0,
+    add32 x1 y1,
+    add32 x2 y2,
+    add32 x3 y3,
+    add32 x4 y4,
+    add32 x5 y5,
+    add32 x6 y6,
+    add32 x7 y7
+  ]
+zipAdd xs _ = xs
 
 -- | 处理一个 64 字节块：更新 8 字状态。
 compressBlock : List Int -> List Int -> List Int
@@ -329,7 +342,25 @@ wordAtString s n total b j =
 
 -- | 块 `b` → 16 个 32-bit 字。
 chunkWordsString : String -> Int -> Int -> Int -> List Int
-chunkWordsString s n total b = map (\j => wordAtString s n total b j) (range 0 16)
+chunkWordsString s n total b =
+  [
+    wordAtString s n total b 0,
+    wordAtString s n total b 1,
+    wordAtString s n total b 2,
+    wordAtString s n total b 3,
+    wordAtString s n total b 4,
+    wordAtString s n total b 5,
+    wordAtString s n total b 6,
+    wordAtString s n total b 7,
+    wordAtString s n total b 8,
+    wordAtString s n total b 9,
+    wordAtString s n total b 10,
+    wordAtString s n total b 11,
+    wordAtString s n total b 12,
+    wordAtString s n total b 13,
+    wordAtString s n total b 14,
+    wordAtString s n total b 15
+  ]
 
 -- | 逐块压缩（`k` 为剩余块数，守卫 Int 递减证明终止）。
 blocksGo : String -> Int -> Int -> Int -> Int -> List Int -> List Int
@@ -337,13 +368,7 @@ blocksGo s n total k b st =
   if k <= 0 then
     st
   else
-    blocksGo
-      s
-      n
-      total
-      (k - 1)
-      (b + 1)
-      (zipAdd st (compress st (schedule (chunkWordsString s n total b))))
+    blocksGo s n total (k - 1) (b + 1) (zipAdd st (compress st (chunkWordsString s n total b)))
 
 -- | 字符串 → 8 个 32-bit 大端字（语义与 `sha256Bytes (strUnpack s)` 相同）。
 sha256OfString : String -> List Int
