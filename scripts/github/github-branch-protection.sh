@@ -3,7 +3,7 @@
 # 禁止 force push / 删除，并关闭 merge commit / squash（只留 rebase merge）。
 #
 # 必需检查默认是 `pr / run`（快速门禁）与 `gates / run`（PR 上是 type + area 子集，
-# merge_group 上是完整 gate + units + area）。合并队列负责在最新 main + 队列前序 PR
+# merge_group 上是完整 gate + 包内测试 + area）。合并队列负责在最新 main + 队列前序 PR
 # 的组合 head 上重跑必需检查；因此默认关闭 strict up-to-date，避免进队列前还要手动 rebase。
 #
 # 依赖：gh（已登录，且有仓库 admin 权限）、jq。

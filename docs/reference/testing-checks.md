@@ -21,14 +21,14 @@ merge_group（`prepare` 建一次工具链，`pr` 与 `suite` 并行），`ci.ym
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
 | `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` / `vuna-test-ledger` / `vuna-doc-coverage` | main push（`ci.yml`）、所有 PR / merge_group（`gates.yml`；`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
-| `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units-shard-0..3` | 本地全量；CI main push 另用 `gate-shard-*` 与 `units-shard-*` |
+| `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-pkg-shard-0..3` | 本地全量；CI main push 另用 `gate-shard-*` 与 `pkg-shard-*` |
 | `slices` | 7 个 `vuna-tests-*` area 切片 | 合并队列按本次 diff 的 area 选，作为独立 matrix job；本地 `vuna-dev checks run --group slices` |
 | `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR / 合并队列按 area 选；本地 `vuna-dev checks run --group smoke` |
 | `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`）+ `vuna-tests-verify`（纯 case 的 interp / compile 对拍，较慢） | nightly、手动、`deep` 标签 |
-| `suite` | `vuna-tests-gate` + `vuna-tests-units-shard-0..3` + `vuna-tests-e2e` + `vuna-jitter`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
+| `suite` | `vuna-tests-gate` + `vuna-tests-pkg-shard-0..3` + `vuna-tests-e2e` + `vuna-jitter`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
 | `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / nightly / 手动；PR 与合并队列不跑 |
 | `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（`--shard i/8`） | CI nightly / 手动；PR 与合并队列不跑 |
-| `units-shard-0..3` | `vuna-tests-units-shard-i`（各包 `vuna test --pkg-tests-only --shard i/4`） | CI main push / nightly / 手动 |
+| `pkg-shard-0..3` | `vuna-tests-pkg-shard-i`（各包 `vuna test --pkg-tests-only --shard i/4`） | CI main push / nightly / 手动 |
 | `backends` | `vuna-tests-wasm` + `vuna-tests-native` | CI nightly / 手动；`area:codegen-native` 在合并队列只跑 `vuna-tests-native` |
 | `native` | `vuna-native-conformance`（package：selfhost + parity + corpus） | CI nightly / 手动；本地 `nix run .#ci -- native`；合并队列按 native area 跑窄档 `vuna-native-conformance-pr`（selfhost + parity） |
 | `browser` | `vuna-wasm-browser-smoke`（package） | nightly、手动、`browser` 标签 |
@@ -51,13 +51,13 @@ merge_group（`prepare` 建一次工具链，`pr` 与 `suite` 并行），`ci.ym
 CI 里除 `native` / `browser`（package，构建即运行）外，各组都由 `devShells.check` 里的
 `vuna-dev checks run` 执行；`deep` 用 `devShells.check-native`（需要 `VUNA_ALT_NATIVE`）。
 
-CI 的 `ci.yml` 把 gate 拆成 4 个、e2e 拆成 8 个、units 拆成 4 个 matrix job：每个 shard 是一个独立 job
+CI 的 `ci.yml` 把 gate 拆成 4 个、e2e 拆成 8 个、包内测试拆成 4 个 matrix job：每个 shard 是一个独立 job
 （`VUNA_TEST_SHARD=i/4`），所有 job 共用同一份 `nix-deps-<os>-` store cache（只含跨 commit
 稳定的第三方工具闭包，键取 `flake.lock` + 工具集定义）；写入者只有 main push 的 `pr` job 与
 定时 / 手动的 `deep` job，分片一律只读（同键并发 save 会互相覆盖）。分片是**完整 case
 集合的划分**而不是采样：`--shard i/N` 在 runner 内按耗时均分，每片仍执行自己那部分全部
-case；gate / e2e 每片带 `VUNA_TEST_MIN_CASES` 下限（150 / 6）挡住分片过滤后骤降。包内单测
-独立成 4 个 `units` shard job（`--pkg-tests-only --shard i/4`），不随 suite shard 重复。
+case；gate / e2e 每片带 `VUNA_TEST_MIN_CASES` 下限（150 / 6）挡住分片过滤后骤降。包内测试
+独立成 4 个 `pkg-tests` shard job（`--pkg-tests-only --shard i/4`），不随 suite shard 重复。
 
 gate / e2e 分片、area 切片与 smoke 都走同一个 suite 执行器（`Test.Engine` 进程内 LPT
 分桶）；`vuna-tests-wasm` / `vuna-tests-native` 只是加 `--backend` 过滤，不再有引擎切换。
@@ -123,8 +123,8 @@ native 窄档由 `checks plan --matrix` 放进 PR 的 matrix 并行，不和 gro
 `--area` 仍是 OR 语义；多个前端文件同时改动时计划会取并集。
 
 `compiler-core` 是全仓最大的单片（956 case，runner 上约 250 s），按耗时均分成两片并行
-（`--shard i/2` 是划分不是采样，覆盖不变），单片墙钟减半。包内单测不随切片走：
-它们统一由 `vuna-tests-units-shard-0..3`（`--pkg-tests-only --shard i/4`，划分不是采样）跑完，不按 area 重复。
+（`--shard i/2` 是划分不是采样，覆盖不变），单片墙钟减半。包内测试不随切片走：
+它们统一由 `vuna-tests-pkg-shard-0..3`（`--pkg-tests-only --shard i/4`，划分不是采样）跑完，不按 area 重复。
 
 切片下限来自 `checks/data/area-counts.json`（`nix/tools/test-inventory.sh --write` 生成），`registry.toml` 的 `VUNA_TEST_MIN_CASES` 同源同步。每个切片还有一条独立的 `vuna-tests-smoke-<切片>`：按 `checks/data/smoke-cases.tsv`
 （`area<TAB>case-id`）挑 10–15 个 e2e case，限时 60s/案，PR 命中 area 时与切片并行跑。
@@ -156,7 +156,7 @@ substitute。restore / save 是独立 action，门禁失败也照常保存。
 单个 check 内部的 suite 并发是另一套旋钮：`checks/vuna-tests.sh` 自己取
 `VUNA_TEST_JOBS` > `NIX_BUILD_CORES` > 1，与 workflow 无关。
 
-`prewarm: true` 的 job（`pr` / shard / `units-shard` / 切片 / smoke）先按 4 并发预热工具链；
+`prewarm: true` 的 job（`pr` / shard / `pkg-shard` / 切片 / smoke）先按 4 并发预热工具链；
 汇总的 `core` 项不预热——它的检查大多是静态 / growth，纯文档 / CI 改动不该为整条链付
 完整预热。
 
@@ -179,7 +179,7 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
 
 `labels` 与 `plan` 现在折在 `build` 的同一个 runner 里（`_build.yml` 的 `plan: true`）：
 标签在 checkout 后、装 Nix 前算，计划在 prewarm 后直接复用本 job 的工具链，不再单独
-占两个 job 的 setup 与 plan 墙钟。main push 的 `units` 是 4 个 shard job
+占两个 job 的 setup 与 plan 墙钟。main push 的 `pkg-tests` 是 4 个 shard job
 （`--pkg-tests-only --shard i/4`），单片墙钟约为原来的四分之一。
 
 根因与改法：

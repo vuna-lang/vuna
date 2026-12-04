@@ -19,18 +19,18 @@ matrix=$(printf '%s' "$plan" | jq -c '
   def shard($g; $n): [range(0; $n) | {name: "\($g)-\(.)", refs: "check:vuna-tests-\($g)-shard-\(.)", jobs: 1}];
   def one($r): {name: $r, refs: $r, jobs: 1};
   .core as $core
-  | ($core | map(select((test("^check:vuna-tests-(gate|e2e)$") or test("^check:vuna-tests-units-shard-[0-9]+$")) | not))) as $rest
+  | ($core | map(select((test("^check:vuna-tests-(gate|e2e)$") or test("^check:vuna-tests-pkg-shard-[0-9]+$")) | not))) as $rest
   | {item: (
       (if ($core | index("check:vuna-tests-gate")) then shard("gate"; 4) else [] end)
       + (if ($core | index("check:vuna-tests-e2e")) then shard("e2e"; 8) else [] end)
-      + ([$core[] | select(test("^check:vuna-tests-units-shard-[0-9]+$")) | one(.)])
+      + ([$core[] | select(test("^check:vuna-tests-pkg-shard-[0-9]+$")) | one(.)])
       + (.parallel | map(one(.)))
       + (if ($rest | length) > 0 then [{name: "core", refs: ($rest | join(" ")), jobs: 4}] else [] end)
     )}')
 
 # 计划 → matrix 的自校验：轻量检查必须逐项进 core 项。上游输出断链 / 过滤规则
 # 失配时这里失败，而不是让 `suite` 少跑一组检查后照样绿（gh#503 的口径）。
-want=$(printf '%s' "$plan" | jq -r '[.core[] | select((test("^check:vuna-tests-(gate|e2e)$") or test("^check:vuna-tests-units-shard-[0-9]+$")) | not)] | sort | .[]')
+want=$(printf '%s' "$plan" | jq -r '[.core[] | select((test("^check:vuna-tests-(gate|e2e)$") or test("^check:vuna-tests-pkg-shard-[0-9]+$")) | not)] | sort | .[]')
 got=$(printf '%s' "$matrix" | jq -r '[.item[] | select(.name == "core") | .refs | split(" ") | .[]] | sort | .[]')
 if [ "$want" != "$got" ]; then
   echo "plan: 轻量检查在 matrix 中不完整。计划：${want} / matrix：${got}" >&2
@@ -45,12 +45,12 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 
-# 单测分片不是 `parallel` 项，单独核对：计划里出现的 units shard 必须各自占一项。
-missing_units=$(printf '%s' "$plan" | jq -r --argjson m "$matrix" '
-  [.core[] | select(test("^check:vuna-tests-units-shard-[0-9]+$"))
+# 包内测试分片不是 `parallel` 项，单独核对：计划里出现的 pkg shard 必须各自占一项。
+missing_pkg_tests=$(printf '%s' "$plan" | jq -r --argjson m "$matrix" '
+  [.core[] | select(test("^check:vuna-tests-pkg-shard-[0-9]+$"))
     | select(. as $r | ($m.item | map(.refs) | index($r)) == null)] | join(" ")')
-if [ -n "$missing_units" ]; then
-  echo "plan: 单测分片没进 matrix：${missing_units}" >&2
+if [ -n "$missing_pkg_tests" ]; then
+  echo "plan: 包内测试分片没进 matrix：${missing_pkg_tests}" >&2
   exit 1
 fi
 
