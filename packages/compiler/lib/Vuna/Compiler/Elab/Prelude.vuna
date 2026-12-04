@@ -162,7 +162,7 @@ preludeGlobals = append preludeTypeGlobals (append preludeValueGlobals internalV
 -- 只在**匿名入口**（ad-hoc / REPL 源码）里可能命中——模块与包入口的声明会被
 -- mangle 成 `<Module>.name`，不会与 prelude 裸名相撞。
 export preludeNames : List String
-preludeNames = append preludeTypeNames preludeValueNames
+preludeNames = preludeIntrinsicNames
 
 -- | 全部 intrinsic 名字（含 `visible = False` 的 `bi_*` / `prim_erase`）。
 --

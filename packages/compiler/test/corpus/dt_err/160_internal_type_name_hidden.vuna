@@ -1,0 +1,3 @@
+-- 非第一方源码不能把内建类型构造子 `@vuna@Cell` 当成 prelude 值引用。
+main : Int
+main = @vuna@Cell Int 0

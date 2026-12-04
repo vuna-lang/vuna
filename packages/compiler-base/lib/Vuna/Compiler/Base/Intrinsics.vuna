@@ -1413,6 +1413,11 @@ userIntrinsics = filter intrinsicVisible allIntrinsics
 export preludeValueNames : List String
 preludeValueNames = map intrinsicName userIntrinsics
 
+-- | prelude 的内建名字面：primitive 类型名 + 内建类型构造子 + 用户可见内建值。
+-- Loader、`Elab` 与 `Elab.Sig` 的顶层量化名单都从这里派生。
+export preludeIntrinsicNames : List String
+preludeIntrinsicNames = append preludeTypeNames preludeValueNames
+
 -- | 效应派发的运行时 id 内建名（源码可见；基库与 IR pass 共用）。
 export dispatchIdIntrinsicName : String
 dispatchIdIntrinsicName = "effectId"
