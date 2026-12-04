@@ -21,8 +21,9 @@ module Vuna.Compiler.Driver.Iface where
 --     摘要算法是 **SHA-256**（D5）；`siHash` 是源内容摘要，同一函数。
 --
 -- 物理布局：`<包状态>/modules/<pkgKey>/<模块名路径>.state`。文件是标准 `Store` framing，
--- 但 codec 里带**输入摘要**（`stateCodecOf`）：读侧只读帧头就能判断（tag / codec /
--- 长度之外）这份状态是不是当前输入的产物；不匹配即按 miss 处理。写侧只写内容变化的模块。
+-- codec 里带**输入摘要**（`stateCodecOf`），tag 里带**编译器身份**（`stateTagOf`）：
+-- 读侧只读帧头就能判断（tag / codec / 长度之外）这份状态是不是当前输入 + 当前编译器的
+-- 产物；不匹配即按 miss 处理。写侧只写内容变化的模块。
 --
 -- 效果显式化：接口对象的读、写、存在性探测全部显式在 `Eff r` 里；纯构造
 -- （接口哈希、覆盖性检查、布局计算）保持纯函数。
