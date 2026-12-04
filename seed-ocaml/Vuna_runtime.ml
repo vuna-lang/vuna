@@ -962,7 +962,7 @@ let dtp_sched_main (th : unit -> 'a) : 'a =
     | Some v -> (Obj.obj v : 'a)
     | None -> failwith "scheduler: main did not finish"
 
-(* scheduler primitives exposed to Base.EffSched through hidden intrinsics *)
+(* internal scheduler helpers (used by dtp_sched_main and the obs tid lookup) *)
 
 let dtp_sched_fork (scope : int) (f : int -> 'a) : int =
   (dtp_sched_new_task scope (fun () -> Obj.repr (f 0))).sched_tid

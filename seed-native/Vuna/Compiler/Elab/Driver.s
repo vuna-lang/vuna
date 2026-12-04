@@ -6679,6 +6679,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_mainShowMissing:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+.globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_dictFixRoundLimit
+vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_dictFixRoundLimit:
+  mov rax, 8
+  ret
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_resolveDictGoalsFixGo
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_resolveDictGoalsFixGo:
   push rbx
@@ -6739,21 +6743,20 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_resolveDictGoalsFix:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  mov qword ptr [rbp-32], rdx
   .L396:
   mov rdi, [rbp-24]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_ecPendingList
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 0
+  mov qword ptr [rbp-40], rax
+  cmp qword ptr [rbp-40], 0
   jne .L397
   mov rax, [rbp-24]
   jmp .L398
   .L397:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
-  mov rdx, [rbp-32]
+  mov rdx, [rip + rt_caf_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_dictFixRoundLimit]
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_resolveDictGoalsFixGo
@@ -10064,7 +10067,6 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam671:
   mov rax, rsi
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
-  mov rdx, 8
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_resolveDictGoalsFix
   mov rsp, rbp
   pop rbp
@@ -10131,7 +10133,6 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_elabProgramCoreWithAux_lam681:
   mov rax, rsi
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
-  mov rdx, 8
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_resolveDictGoalsFix
   mov rsp, rbp
   pop rbp

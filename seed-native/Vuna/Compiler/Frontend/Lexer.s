@@ -4533,6 +4533,14 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_depthAfter:
   add rsp, 8
   pop rbx
   ret
+.globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_lexerFuelPerChar
+vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_lexerFuelPerChar:
+  mov rax, 2
+  ret
+.globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_lexerFuelSlack
+vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_lexerFuelSlack:
+  mov rax, 4
+  ret
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_sourceFuel
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_sourceFuel:
   push rbp
@@ -4542,22 +4550,19 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_sourceFuel:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L364:
-  mov rax, 4
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_lexerFuelPerChar]
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov rax, [rax]
   mov qword ptr [rbp-32], rax
-  mov rdi, [rbp-24]
-  mov rsi, rax
-  call rt_mul
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_lexerFuelSlack]
   mov qword ptr [rbp-40], rax
-  mov rax, 64
-  mov qword ptr [rbp-48], rax
-  mov rdi, [rbp-40]
-  mov rsi, rax
+  mov rdi, [rbp-24]
+  mov rsi, [rbp-32]
+  mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp rt_add
+  jmp vuna_Vuna_x46_Compiler_x46_Frontend_x46_Budget_x46_linearFuel
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsOffset
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsOffset:
   push rbp
@@ -4651,8 +4656,9 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_scanTemplateText:
   push r12
   push rbp
   mov rbp, rsp
-  sub rsp, 656
+  sub rsp, 672
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-672], 0
   mov qword ptr [rbp-320], 0
   mov qword ptr [rbp-192], 0
   mov qword ptr [rbp-168], 0
@@ -5010,33 +5016,33 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_scanTemplateText:
   je .L396
   .L395x:
   mov rdi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsPos2
+  mov qword ptr [rbp-32], 0
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsNext
   mov qword ptr [rbp-464], rax
+  mov rdi, rax
+  mov qword ptr [rbp-464], 0
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsNext2
+  mov qword ptr [rbp-472], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rsi, [rbp-48]
   mov qword ptr [rbp-48], 0
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_flushText
-  mov qword ptr [rbp-472], rax
+  mov qword ptr [rbp-480], rax
+  mov rdi, rax
+  mov qword ptr [rbp-480], 0
+  call vuna_Base_x46_Data_x46_List_x46_reverse
+  mov qword ptr [rbp-488], rax
+  mov rax, [rbp-472]
+  mov qword ptr [rbp-496], rax
   mov rdi, rax
   mov qword ptr [rbp-472], 0
-  call vuna_Base_x46_Data_x46_List_x46_reverse
-  mov qword ptr [rbp-480], rax
-  mov rdi, [rbp-32]
-  mov qword ptr [rbp-32], 0
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsNext
-  mov qword ptr [rbp-488], rax
-  mov rdi, rax
-  mov qword ptr [rbp-488], 0
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsNext2
-  mov qword ptr [rbp-496], rax
-  mov rax, [rbp-464]
-  mov qword ptr [rbp-464], 0
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsPos
   mov qword ptr [rbp-504], rax
   call rt_alloc32
   mov qword ptr [rbp-512], rax
-  mov rax, [rbp-480]
-  mov qword ptr [rbp-480], 0
+  mov rax, [rbp-488]
+  mov qword ptr [rbp-488], 0
   mov rdx, [rbp-512]
   mov qword ptr [rdx], rax
   mov rax, [rbp-496]
@@ -5106,53 +5112,56 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_scanTemplateText:
   test rax, rax
   je .L400
   .L399x:
-  mov rdi, [rbp-40]
-  mov qword ptr [rbp-40], 0
-  mov rsi, [rbp-48]
-  mov qword ptr [rbp-48], 0
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_flushText
-  mov qword ptr [rbp-560], rax
-  mov rdi, rax
-  mov qword ptr [rbp-560], 0
-  call vuna_Base_x46_Data_x46_List_x46_reverse
-  mov qword ptr [rbp-568], rax
   mov rdi, [rbp-96]
   mov qword ptr [rbp-96], 0
   mov rsi, [rbp-32]
   mov qword ptr [rbp-32], 0
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsStep
-  mov qword ptr [rbp-576], rax
-  mov rax, [rbp-120]
-  mov qword ptr [rbp-120], 0
-  mov qword ptr [rbp-584], rax
-  call rt_alloc32
-  mov qword ptr [rbp-592], rax
-  mov rax, [rbp-568]
+  mov qword ptr [rbp-560], rax
+  mov rdi, [rbp-40]
+  mov qword ptr [rbp-40], 0
+  mov rsi, [rbp-48]
+  mov qword ptr [rbp-48], 0
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_flushText
+  mov qword ptr [rbp-568], rax
+  mov rdi, rax
   mov qword ptr [rbp-568], 0
-  mov rdx, [rbp-592]
-  mov qword ptr [rdx], rax
+  call vuna_Base_x46_Data_x46_List_x46_reverse
+  mov qword ptr [rbp-576], rax
+  mov rax, [rbp-560]
+  mov qword ptr [rbp-584], rax
+  mov rdi, rax
+  mov qword ptr [rbp-560], 0
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsPos
+  mov qword ptr [rbp-592], rax
+  call rt_alloc32
+  mov qword ptr [rbp-600], rax
   mov rax, [rbp-576]
   mov qword ptr [rbp-576], 0
-  mov rdx, [rbp-592]
-  mov qword ptr [rdx+8], rax
+  mov rdx, [rbp-600]
+  mov qword ptr [rdx], rax
   mov rax, [rbp-584]
   mov qword ptr [rbp-584], 0
-  mov rdx, [rbp-592]
+  mov rdx, [rbp-600]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-592]
+  mov qword ptr [rbp-592], 0
+  mov rdx, [rbp-600]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-592], 0
-  mov qword ptr [rbp-600], rax
+  mov qword ptr [rbp-600], 0
+  mov qword ptr [rbp-608], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-608], rax
+  mov qword ptr [rbp-616], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-600]
-  mov qword ptr [rbp-600], 0
-  mov rdx, [rbp-608]
+  mov rax, [rbp-608]
+  mov qword ptr [rbp-608], 0
+  mov rdx, [rbp-616]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-608], 0
+  mov qword ptr [rbp-616], 0
   jmp .L401
   .L400:
   mov rdi, rbx
@@ -5173,16 +5182,16 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_scanTemplateText:
   mov rdi, [rbp-120]
   mov qword ptr [rbp-120], 0
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_lexSpanAt
-  mov qword ptr [rbp-616], rax
-  call rt_alloc16
   mov qword ptr [rbp-624], rax
+  call rt_alloc16
+  mov qword ptr [rbp-632], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
+  mov qword ptr [rbp-632], 0
+  mov qword ptr [rbp-640], rax
+  mov rdi, [rbp-624]
   mov qword ptr [rbp-624], 0
-  mov qword ptr [rbp-632], rax
-  mov rdi, [rbp-616]
-  mov qword ptr [rbp-616], 0
   mov rsi, rax
   mov rsp, rbp
   pop rbp
@@ -5197,19 +5206,19 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_scanTemplateText:
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_charsStep
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-96]
-  mov qword ptr [rbp-640], rax
+  mov qword ptr [rbp-648], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov qword ptr [rbp-648], rax
-  call rt_alloc32
   mov qword ptr [rbp-656], rax
+  call rt_alloc32
+  mov qword ptr [rbp-664], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-640]
-  mov rdx, [rbp-656]
-  mov qword ptr [rdx+8], rax
   mov rax, [rbp-648]
-  mov rdx, [rbp-656]
+  mov rdx, [rbp-664]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-656]
+  mov rdx, [rbp-664]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-40], rdx
   mov rax, [rbp-48]
