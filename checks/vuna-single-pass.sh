@@ -81,7 +81,7 @@ for pkg in $PACKAGES; do
     VUNA_LOG=off "$VUNA" check "$d" >/dev/null 2>&1 || { echo "single-pass: prewarm $d 失败" >&2; exit 1; }
   done
 
-  if ! VUNA_LOG=debug "$VUNA" check --app "$pkg" >"$work/stdout" 2>"$work/stderr"; then
+  if ! VUNA_LOG=debug "$VUNA" check --lib --app "$pkg" >"$work/stdout" 2>"$work/stderr"; then
     echo "single-pass: check $pkg 失败" >&2
     tail -40 "$work/stdout" "$work/stderr" >&2
     exit 1
@@ -89,7 +89,7 @@ for pkg in $PACKAGES; do
 
   if grep -q 'iface-skip' "$work/stderr"; then
     grep 'iface-skip' "$work/stderr" >&2
-    report "$pkg：导出面没进入口闭包（检查 loader 的 `[export].modules` 额外根，或把只服务 dev 的模块移出 [export]）"
+    report "$pkg：导出面没进入口闭包（检查 loader 的 [export].modules 额外根，或把只服务 dev 的模块移出 [export]）"
   fi
 
   passes=$(grep -c 'collectSigs-done' "$work/stderr" || true)
