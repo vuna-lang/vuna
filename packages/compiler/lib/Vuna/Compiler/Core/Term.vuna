@@ -392,7 +392,12 @@ metaLookupList i ((j, t) :: rest) = if i == j then Just t else metaLookupList i 
 --
 -- 元变量创建深度进入 Sols（`solsDepth`），求解点**就地**检查作用域——
 -- 不存「先存解、事后扫解表」的两段式复核。
-export record Sols(..) where
+--
+-- 构造受控：字段可读，构造子不导出（只在 `solsEmpty` / `solsFromList` / `solsOf` /
+-- `solsCons` 这几处组装）。带解表的路径用 `solsOf` 连同创建深度一起给出；
+-- `solsEmpty` / `solsFromList` 不含深度，只给 zonk / 显示这类不求解的路径用——
+-- 求解点读到其中的未登记元变量会报内部不变量错误（不拿当前深度顶替）。
+export record Sols(solsTbl, solsList, solsDepth) where
   solsTbl : HashMap Int Value
   solsList : List (Int, Value)
   solsDepth : HashMap Int Int
@@ -400,6 +405,7 @@ export record Sols(..) where
 export solsEmpty : Sols
 solsEmpty = Sols (HashMap.fromList []) [] (HashMap.fromList [])
 
+-- 只带解表、不带创建深度的视图：给 zonk / 显示这类不求解的路径用。
 export solsFromList : List (Int, Value) -> Sols
 solsFromList xs = Sols (HashMap.insertAll xs (HashMap.fromList [])) xs (HashMap.fromList [])
 

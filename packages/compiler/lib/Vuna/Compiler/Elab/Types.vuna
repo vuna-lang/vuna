@@ -487,6 +487,15 @@ ecPutSols ec sols2 =
     soltbl2 = HashMap.insertAll delta (ecSolTbl ec)
   in { ec | ecSols = sols2, ecSolTbl = soltbl2 }
 
+-- 元变量创建深度表：从 `DtProgram.dtProgDepths` 重建精化状态时连同解表一起恢复，
+-- 否则后续求解读不到导入程序里的元变量深度（`newMeta` 之外的唯一登记入口）。
+export ecPutDepths : Ec -> List (Int, Int) -> Ec
+ecPutDepths ec ds =
+  let
+    tbl = HashMap.insertAll ds (ecDepthTbl ec)
+    depths = append ds (ecDepthOfMeta ec)
+  in { ec | ecDepthTbl = tbl, ecDepthOfMeta = depths }
+
 -- | O(1) 读解表条目数（求解器的 epoch 判据）。
 -- 解表索引（`ecSolTbl`）的计数由 HashMap 自身 O(1) 维护；不再单独存一份计数。
 export ecSolsCountOf : Ec -> Int
