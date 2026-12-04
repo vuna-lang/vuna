@@ -837,18 +837,88 @@ handleCallExprWith globals ec expr sp headMode nameArg =
             )
         _ => icInternal "malformed handle marker"
 
--- | rowRem 版降级入口（infer 路径与 check 的首选）。
+-- | rowRem 版降级入口：被处理条目可在 comp 行中任意位置。
 handleCallExpr : List (String, Term) -> Ec -> Expr -> NodeRef -> Check Expr
 handleCallExpr globals ec expr sp = handleCallExprWith globals ec expr sp False (EVar ("_") sp)
 
--- | 行首条目版降级入口：名字用默认值（comp 的行尚未具体化时用）。
+-- | 行首条目版降级入口：名字用默认实例名（comp 的行首条目未命名时用）。
 handleCallExprAt : List (String, Term) -> Ec -> Expr -> NodeRef -> Check Expr
 handleCallExprAt globals ec expr sp =
   handleCallExprWith globals ec expr sp True (EStr effDefaultInstance sp)
 
--- | 行首条目版 + 名字洞：comp 的行首实例名已知时由合一解出。
+-- | 行首条目版 + 名字洞：comp 的行首实例名已确定但不是默认名时由合一解出。
 handleCallExprAtHole : List (String, Term) -> Ec -> Expr -> NodeRef -> Check Expr
 handleCallExprAtHole globals ec expr sp = handleCallExprWith globals ec expr sp True (EVar ("_") sp)
+
+-- ---------------------------------------------------------------
+-- handle 降级候选表
+-- ---------------------------------------------------------------
+-- 三个候选 = 降级函数 × 实例名实参：
+--   * `HandleAtDefault`：`handleWithAt` + 默认实例名 —— comp 的行首条目是未命名（默认）实例；
+--   * `HandleAtHole`：`handleWithAt` + 名字洞 —— comp 的行首条目名已确定但不是默认名；
+--   * `HandleRowRem`：`handleWith` + 名字洞 —— 被处理条目在行中任意位置。
+-- 行首版把被处理条目放在 comp 行首、结果行就是剩余行，不需要 `rowRem` 归约（comp 的行仍是
+-- 未解 meta 时只有它能收口）；rowRem 版才允许条目不在行首。三者都构造同一个 `handleCall`
+-- 形状，差别只在函数与名字实参。
+export data HandleCandidate(..) : Type where
+  HandleAtDefault : HandleCandidate
+  HandleAtHole : HandleCandidate
+  HandleRowRem : HandleCandidate
+
+-- | comp 是裸变量：行通常已具体，rowRem 版让被处理条目可以在行中任意位置。
+export isSimpleComp : Expr -> Bool
+isSimpleComp (EVar _ _) = True
+isSimpleComp _ = False
+
+-- | 候选 → 降级调用（唯一的候选到函数/名字实参的映射）。
+handleCandidateCall : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleCandidate -> Check Expr
+handleCandidateCall globals ec expr sp HandleAtDefault = handleCallExprAt globals ec expr sp
+handleCandidateCall globals ec expr sp HandleAtHole = handleCallExprAtHole globals ec expr sp
+handleCandidateCall globals ec expr sp HandleRowRem = handleCallExpr globals ec expr sp
+
+-- | 顺序 A（行首版优先）：推断位没有期望类型，rowRem 的结果行 `rowRem (Named n e) r` 只能是
+-- 未解 meta；check 位的行多态 comp（`pure e` / 内联 do 块）同样要靠期望行把 comp 的行定成
+-- `Named n e :: er`。先试默认实例名版，行首名字已确定但不是默认名时由名字洞版接住。
+handleCandidatesHeadFirst : List HandleCandidate
+handleCandidatesHeadFirst = [HandleAtDefault, HandleAtHole, HandleRowRem]
+
+-- | 顺序 B（rowRem 优先）：裸变量 comp 的行已具体，条目可在任意位置；行首版只会在条目不在
+-- 行首时失败，所以放在最后。
+handleCandidatesRowFirst : List HandleCandidate
+handleCandidatesRowFirst = [HandleRowRem, HandleAtHole, HandleAtDefault]
+
+-- | 裸变量 comp 用顺序 B，其余（行多态 comp）用顺序 A；推断位固定用顺序 A。
+export handleCandidateOrder : Bool -> List HandleCandidate
+handleCandidateOrder True = handleCandidatesRowFirst
+handleCandidateOrder False = handleCandidatesHeadFirst
+
+-- | 依序尝试候选：第一个成功即返回；全部失败时返回**第一个**候选的错误。
+-- 顺序即优先级：首个候选是该形状下最贴近用户意图的降级目标（行已具体 → rowRem，行未定 →
+-- 行首默认版），后续只是回退；回退失败通常是未解 meta 在调用点 conv 卡住，比首个候选的
+-- 具体诊断更间接，不能让它盖掉首个错误。
+export firstSuccessElseFirstError : (a -> Check b) -> List a -> Check b
+firstSuccessElseFirstError run [] = icInternal "handle candidate table is empty"
+firstSuccessElseFirstError run (candidate :: rest) =
+  case run candidate of
+    OkC r => OkC r
+    ErrC e1 =>
+      case firstSuccessElseFirstError run rest of
+        OkC r => OkC r
+        ErrC _ => ErrC e1
+
+-- | 一次推断尝试：构造候选调用后按推断检查。
+handleInferCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> HandleCandidate -> Check (Term, Value, Ec)
+handleInferCandidate fuel globals ctx ec expr candidate =
+  Vuna.Compiler.Base.Common.bind
+    (handleCandidateCall globals ec expr (exprRef expr) candidate)
+    (\callExpr => inferEFuel (fuel - 1) globals ctx ec callExpr)
+
+-- | 一次 check 尝试：构造候选调用后按期望类型检查。
+handleCheckCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> HandleCandidate -> Check (Term, Ec)
+handleCheckCandidate fuel globals ctx ec expr expected candidate =
+  Vuna.Compiler.Base.Common.bind
+    (handleCandidateCall globals ec expr (exprRef expr) candidate)
+    (\callExpr => checkEFuel (fuel - 1) globals ctx ec callExpr expected)
 
 export inferEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
 inferEFuel fuel globals ctx ec expr =
@@ -856,25 +926,7 @@ inferEFuel fuel globals ctx ec expr =
     icFuel "inference"
   else
     case handleOperand expr of
-      Just _ =>
-        Vuna.Compiler.Base.Common.bind (handleCallExprAt globals ec expr (exprRef expr)) (
-            \callExpr =>
-              case inferEFuel (fuel - 1) globals ctx ec callExpr of
-                OkC r => OkC r
-                ErrC e1 =>
-                  Vuna.Compiler.Base.Common.bind (handleCallExprAtHole globals ec expr (exprRef expr)) (
-                      \callExpr2 =>
-                        case inferEFuel (fuel - 1) globals ctx ec callExpr2 of
-                          OkC r2 => OkC r2
-                          ErrC _ =>
-                            Vuna.Compiler.Base.Common.bind (handleCallExpr globals ec expr (exprRef expr)) (
-                                \callExpr3 =>
-                                  case inferEFuel (fuel - 1) globals ctx ec callExpr3 of
-                                    OkC r3 => OkC r3
-                                    ErrC _ => ErrC e1
-                              )
-                    )
-          )
+      Just _ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
       Nothing =>
         case performOperand expr of
           Just (op, _) =>
@@ -2005,47 +2057,16 @@ specializeArithAppOpFuel fuel globals ctx ec op args _sp =
           )
       _ => OkC Nothing
 
--- | 简单 comp（裸变量）的行通常已具体，优先 rowRem 版；do/pure/内联块优先行首默认版。
-isSimpleComp : Expr -> Bool
-isSimpleComp (EVar _ _) = True
-isSimpleComp _ = False
-
+-- | 简单 comp（裸变量）的行通常已具体；do/pure/内联块的行仍要靠期望类型定。
 export checkEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkEFuel fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
   else
     case handleOperand expr of
-      -- 首选 rowRem 版（条目可在行中任意位置，名字由 Member 行解）。失败后重试行首条目版：
-      -- comp 是行多态表达式（`pure e`/内联 do 块）时 rowRem 的 `r` 仍是未解 meta、结果行在
-      -- 调用点 conv 卡住；行首版把期望结果行交给 `{er}`、名字取默认实例名，comp 的行就被定成
-      -- `Cons n e er`。comp 的行已具体时行首版只会同样失败，原错误（e1）保留。
-      Just _ =>
-        let
-          simpleComp =
-            case handleOperand expr of
-              Just (comp, _, _) => isSimpleComp comp
-              Nothing => False
-          firstCall = if simpleComp then handleCallExpr globals ec expr (exprRef expr) else handleCallExprAt globals ec expr (exprRef expr)
-          thirdCall = if simpleComp then handleCallExprAt globals ec expr (exprRef expr) else handleCallExpr globals ec expr (exprRef expr)
-        in Vuna.Compiler.Base.Common.bind firstCall (
-            \callExpr =>
-              case checkEFuel (fuel - 1) globals ctx ec callExpr expected of
-                OkC r => OkC r
-                ErrC e1 =>
-                  Vuna.Compiler.Base.Common.bind (handleCallExprAtHole globals ec expr (exprRef expr)) (
-                      \callExpr2 =>
-                        case checkEFuel (fuel - 1) globals ctx ec callExpr2 expected of
-                          OkC r2 => OkC r2
-                          ErrC _ =>
-                            Vuna.Compiler.Base.Common.bind thirdCall (
-                                \callExpr3 =>
-                                  case obsCheck "vuna.elab.term.retry-third" (\_ => checkEFuel (fuel - 1) globals ctx ec callExpr3 expected) of
-                                    OkC r3 => OkC r3
-                                    ErrC _ => ErrC e1
-                              )
-                    )
-          )
+      -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRem 版，行多态 comp 先试
+      -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
+      Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) (handleCandidateOrder (isSimpleComp comp))
       Nothing =>
         case performOperand expr of
           Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
