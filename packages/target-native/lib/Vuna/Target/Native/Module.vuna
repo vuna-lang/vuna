@@ -1049,7 +1049,78 @@ genGlobalCall fuel st isTail name args =
                 Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail (IrGlobal name) args kc else genApplyHead (fuel - 1) st isTail (IrGlobal name) args
                 Nothing => genApplyHead (fuel - 1) st isTail (IrGlobal name) args
         else
-          genApplyHead (fuel - 1) st isTail (IrGlobal name) args
+          case staticPartialApply st name (nativeFuncLabel name) arity args of
+            Just p => NOk p
+            Nothing => genApplyHead (fuel - 1) st isTail (IrGlobal name) args
+
+-- | 欠应用的已知顶层函数 + 全常量实参：生成只读静态 shim 闭包，创建点只 `lea`，
+--   不进堆、不参与 GC。shim 把捕获常量装进标准 ABI 的前 k 个参数寄存器，收到的
+--   实参按闭包 ABI 搬到其后，再尾跳目标函数。
+--
+--   只收 arity ≤ 6（实参全在寄存器里）且捕获值是 Int / Bool 字面量的形状；捕获值
+--   不是编译期常量的部分应用仍走 `rt_apply` 的通用路径（闭包 + `apply_shim`）。
+staticPartialApply : FGen -> String -> String -> Int -> List Ir -> Maybe (List Instr, FGen)
+staticPartialApply st keyBase target arity args =
+  if length args > 0 && length args < arity && arity <= nativeMaxArgs then
+    case staticImmArgs args of
+      Just imms =>
+        let
+          key = nativeName (keyBase ++ "_" ++ strFromInt arity ++ "_" ++ strFromInt (length args) ++ "_" ++ immKey imms)
+          codeLabel = "vuna_partial_shim_" ++ key
+          cloLabel = "vuna_static_partial_" ++ key
+          body = append (receivedMoves (length args) (arity - length args)) (append (capturedMoves 0 imms) [IJmp target])
+          st1 = if hasFuncLabel codeLabel st.fgLams then st else { st | fgLams = append st.fgLams [NativeFunc codeLabel 0 body st.fgModule] }
+          st2 = if hasNativeClosure cloLabel st1.fgStatics then st1 else { st1 | fgStatics = append st1.fgStatics [NativeClosure cloLabel codeLabel (arity - length args)] }
+        in Just ([ILea Rax cloLabel], st2)
+      Nothing => Nothing
+  else
+    Nothing
+
+-- | 静态 shim 的捕获常量：只收 Int / Bool 字面量（直接编码进指令）。
+staticImmArgs : List Ir -> Maybe (List Int)
+staticImmArgs [] = Just []
+staticImmArgs (a :: rest) =
+  case staticImmValue a of
+    Just v =>
+      case staticImmArgs rest of
+        Just vs => Just (v :: vs)
+        Nothing => Nothing
+    Nothing => Nothing
+
+-- | 单个实参的编译期整数（Bool 按 0/1）；不是字面量时放弃静态 shim。
+staticImmValue : Ir -> Maybe Int
+staticImmValue (IrInt n) = Just n
+staticImmValue (IrBool b) = Just (if b then 1 else 0)
+staticImmValue (IrCast _ _ inner) = staticImmValue inner
+staticImmValue _ = Nothing
+
+-- | 捕获常量的标签片段：同一目标 + 同一组常量复用同一个 shim 闭包。
+immKey : List Int -> String
+immKey [] = ""
+immKey (v :: rest) = strFromInt v ++ "_" ++ immKey rest
+
+-- | 收到的实参（闭包 ABI：从 `rsi` 起）搬到目标位置 `k + i`。从高到低搬，
+--   目标位置总在源之后，不会踩掉还没读的实参。
+receivedMoves : Int -> Int -> List Instr
+receivedMoves k r = concatMap (receivedMove k) (reverse (range 0 r))
+
+-- | 单个接收实参的搬运（`dst` 在 `src` 之后，可从高到低安全覆盖）。
+receivedMove : Int -> Int -> List Instr
+receivedMove k i =
+  case argRegAt (k + i) of
+    Just dst =>
+      case argRegAt (i + 1) of
+        Just src => if sameReg dst src then [] else [IMov (OpReg dst) (OpReg src)]
+        Nothing => []
+    Nothing => []
+
+-- | 捕获常量按序装进标准 ABI 的前几个参数寄存器。
+capturedMoves : Int -> List Int -> List Instr
+capturedMoves _ [] = []
+capturedMoves i (v :: rest) =
+  case argRegAt i of
+    Just r => append [IMov (OpReg r) (OpImm v)] (capturedMoves (i + 1) rest)
+    Nothing => []
 
 genNatSuccCall : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
 genNatSuccCall fuel st isTail arg =

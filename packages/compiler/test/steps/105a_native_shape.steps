@@ -102,3 +102,28 @@ exit: 0
 run: "$TMPDIR/inline2-out/bin/inline2"
 exit: 0
 out-equals: 12
+
+# 9) 逃出调用点的常量捕获部分应用：已知顶层函数 + Int 常量实参生成只读静态 shim
+#    闭包，创建点只 `lea`，不进堆。覆盖多捕获（f 1 2）与单捕获（f 1）。
+#    GC_STRESS 下只允许 `alloc=0` 的空回收行。
+run: sh -c 'd="$TMPDIR/partials"; mkdir -p "$d/app"; printf "[package]\nname = \"partials\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "f : Int -> Int -> Int -> Int" "f a b c = a * 100 + b * 10 + c" "" "p : Int -> Int" "p = f 1 2" "" "q : Int -> Int -> Int" "q = f 1" "" "main : Int" "main = p 3 + q 2 3 + ((f 1) 2 3) + (((f 1 2) 3))" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/partials-out" "$d"'
+exit: 0
+file-contains: $TMPDIR/partials-out/Main.s vuna_static_partial_
+run: "$TMPDIR/partials-out/bin/partials"
+out-equals: 492
+run: sh -c 'VUNA_NATIVE_GC_STRESS=1 VUNA_NATIVE_GC_LOG=1 "$TMPDIR/partials-out/bin/partials" 2>&1 >/dev/null | grep -c "alloc=[1-9]" | grep -q "^0$"'
+exit: 0
+
+# 9b) 静态 shim 上的欠应用（`q 5` 仍不足 q 的剩余 arity）：回落到通用部分应用路径，
+#     饱和时由 `apply_shim` 合并后回到静态 shim，结果与直接饱和调用一致。
+run: sh -c 'd="$TMPDIR/partialunder"; mkdir -p "$d/app"; printf "[package]\nname = \"partialunder\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "f : Int -> Int -> Int -> Int" "f a b c = a * 100 + b * 10 + c" "" "q : Int -> Int -> Int" "q = f 1" "" "q2 : Int -> Int" "q2 = q 5" "" "main : Int" "main = q2 6" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/partialunder-out" "$d"'
+exit: 0
+run: "$TMPDIR/partialunder-out/bin/partialunder"
+out-equals: 156
+
+# 9c) 静态 shim 上的过度应用：目标返回闭包时，shim 先按自身 arity 饱和调用，再把
+#     多出的实参应用到返回值上（与通用 apply_shim 的过度应用口径一致）。
+run: sh -c 'd="$TMPDIR/partialover"; mkdir -p "$d/app"; printf "[package]\nname = \"partialover\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "mk : Int -> Int -> (Int -> Int)" "mk a b = if a > 0 then \\x => a + x else \\x => b + x" "" "p : Int -> Int -> Int" "p = mk 1" "" "main : Int" "main = p 2 3" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/partialover-out" "$d"'
+exit: 0
+run: "$TMPDIR/partialover-out/bin/partialover"
+out-equals: 4
