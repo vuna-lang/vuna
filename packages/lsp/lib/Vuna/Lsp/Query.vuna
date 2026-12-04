@@ -53,6 +53,7 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Vuna.Compiler.Elab.Driver
 import Vuna.Compiler.Elab.Term
+import Vuna.Compiler.Elab.Types
 
 -- | 补全结果上限：避免病态索引 / 大文件把单帧撑爆。
 maxCompletions : Int
@@ -582,31 +583,10 @@ goalAtRange sl sc el ec [] = Nothing
 goalAtRange sl sc el ec (g :: rest) =
   if goalTouchesRange sl sc el ec g then Just g else goalAtRange sl sc el ec rest
 
--- | 内部：非索引 data 的 kind 只能是 `Type`（索引族写成 `... -> Type`，不枚举）。
-dataKindIsType : Expr -> Bool
-dataKindIsType (EVar "Type" _) = True
-dataKindIsType _ = False
-
--- | 可 split 的类型：非索引 data（多分支）或 record（单构造器，构造器名 = 类型名）。
-data SplitTy : Type where
-  -- | 非索引 data：带它的构造子列表，每个构造子生成一条分支。
-  SplitData : List Ctor -> SplitTy
-  -- | record：类型名 + 字段名列表，只生成一条分支。
-  SplitRecord : String -> List String -> SplitTy
-
--- | 内部：在这些声明里找可 split 的类型。索引族不做：parse 级拿不到索引约束，枚举全部构造子
--- 可能生成精化器直接拒绝的不可达分支（`TC_ImpossibleBranchIndex`），宁可安全降级。
--- `axiom` / 类型变量 / class / 函数类型没有可枚举的构造子，同样返回 `Nothing`。
-findSplitIn : List Decl -> String -> Maybe SplitTy
-findSplitIn [] name = Nothing
-findSplitIn ((DData dname params kind ctors derivings viaField dataKind style lin sp) :: rest) name =
-  if dname == name then
-    if dataKindIsType kind && not (isEmptyList ctors) then Just (SplitData ctors) else Nothing
-  else
-    findSplitIn rest name
-findSplitIn ((DRecord dname params fields derivings viaField lin sp) :: rest) name =
-  if dname == name then Just (SplitRecord dname (map fieldName fields)) else findSplitIn rest name
-findSplitIn (_ :: rest) name = findSplitIn rest name
+-- | 内部：列表里是否有满足谓词的项（不依赖预置 `any`）。
+anyOf : (a -> Bool) -> List a -> Bool
+anyOf pred [] = False
+anyOf pred (x :: rest) = if pred x then True else anyOf pred rest
 
 -- | 内部：类型表达式的头名（`Base.Data.Maybe.Maybe` / `T.Color` / 应用后的 `T.Box`）。
 -- 洞上下文里的类型是精化器 `showTerm` 的文本，应用写在全括号里且左结合
@@ -618,6 +598,24 @@ typeHeadName (EVar n _) = Just n
 typeHeadName (EApp f args _) = typeHeadName f
 typeHeadName _ = Nothing
 
+-- | 内部：类型文本 → (模块全名, 类型短名)；无模块前缀时模块名为 ""。
+-- 精化器 show 的是规范名，`import ... as` 的别名不会出现在这里。
+typePartsOf : String -> Maybe (String, String)
+typePartsOf tyText =
+  case parseExpressionSource tyText of
+    ErrC _e => Nothing
+    OkC ty =>
+      case typeHeadName ty of
+        Nothing => Nothing
+        Just head =>
+          let
+            split = splitLastDot (splitOnDot head)
+          in Just (joinDots (firstOf split), secondOf split)
+
+-- | 内部：类型短名的最后一段（canonical 构造子 / 字段名 → 源码里写的短名）。
+shortNameOf : String -> String
+shortNameOf name = secondOf (splitLastDot (splitOnDot name))
+
 -- | 内部：`Maybe` 列表里第一个 `Just`。
 firstMaybe : List (Maybe a) -> Maybe a
 firstMaybe [] = Nothing
@@ -626,19 +624,67 @@ firstMaybe (x :: rest) =
     Just v => Just v
     Nothing => firstMaybe rest
 
--- | 内部：Eff 版的 `firstMaybe`：按顺序执行，命中即停。
-firstMaybeEff : {r : Row} -> List (Eff r (Maybe a)) -> Eff r (Maybe a)
-firstMaybeEff [] = pure Nothing
-firstMaybeEff (x :: rest) =
-  do
-    v <- x
-    case v of
-      Just found => pure (Just found)
-      Nothing => firstMaybeEff rest
+-- | 一个模块对某个类型的导出面：全部成员 / 指定成员 / 只导出类型名（不含构造子）。
+data TypeExport : Type where
+  TypeExportAll : List String -> TypeExport
+  TypeExportBare : TypeExport
 
--- | 内部：读模块源码并找可 split 的类型；源码缺失或解析失败时为 `Nothing`。
-moduleSplitIn : Member nFs FsOp r => List Root -> String -> String -> Eff r (Maybe SplitTy)
-moduleSplitIn roots modName tyName =
+-- | 内部：模块源码对某个类型的导出面。显式导出项按顺序合并：任一 `(..)` 取全部成员；
+-- 否则 `Only` 成员并集；只有裸名（`export data T`）时构造子不可见。
+exportFilterOf : SourceFile -> String -> Maybe TypeExport
+exportFilterOf sf tyName =
+  let
+    specs =
+      append sf.sourceFileExports (
+          case sf.sourceFileModDecl of
+            Just m => m.modDeclExports
+            Nothing => []
+        )
+    items =
+      case sf.sourceFileModDecl of
+        Just m => m.modDeclExportItems
+        Nothing => []
+    specAll = anyOf (\s => exportSpecAll tyName s) specs
+    specSome = concatMap (\s => exportSpecMembers tyName s) specs
+    itemAll = anyOf (\i => exportItemAll tyName i) items
+    itemSome = concatMap (\i => exportItemMembers tyName i) items
+    specBare = anyOf (\s => exportSpecBare tyName s) specs
+    itemBare = anyOf (\i => exportItemBare tyName i) items
+    some = append specSome itemSome
+  in if specAll || itemAll then
+    Just (TypeExportAll [])
+  else if not (isEmptyList some) then
+    Just (TypeExportAll some)
+  else if specBare || itemBare then Just TypeExportBare else Nothing
+
+exportSpecAll : String -> ExportSpec -> Bool
+exportSpecAll tyName (ESType name EMAll _) = name == tyName
+exportSpecAll tyName _ = False
+
+exportSpecMembers : String -> ExportSpec -> List String
+exportSpecMembers tyName (ESType name (EMOnly members) _) = if name == tyName then members else []
+exportSpecMembers tyName _ = []
+
+exportSpecBare : String -> ExportSpec -> Bool
+exportSpecBare tyName (ESType name EMNone _) = name == tyName
+exportSpecBare tyName (ESValue name _) = name == tyName
+exportSpecBare tyName _ = False
+
+exportItemAll : String -> ExportItem -> Bool
+exportItemAll tyName (XTypeAll name sp) = name == tyName
+exportItemAll tyName _ = False
+
+exportItemMembers : String -> ExportItem -> List String
+exportItemMembers tyName (XTypeSome name members sp) = if name == tyName then members else []
+exportItemMembers tyName _ = []
+
+exportItemBare : String -> ExportItem -> Bool
+exportItemBare tyName (XBare name sp) = name == tyName
+exportItemBare tyName _ = False
+
+-- | 内部：读模块源码并取它对某类型的导出面；读不到 / 解析失败返回 `Nothing`（安全降级）。
+moduleTypeExport : Member nFs FsOp r => List Root -> String -> String -> Eff r (Maybe TypeExport)
+moduleTypeExport roots modName tyName =
   do
     src <- moduleSourceIn roots modName
     case src of
@@ -646,101 +692,18 @@ moduleSplitIn roots modName tyName =
       Just source =>
         case parseSource "<case-split>" source of
           ErrC _e => pure Nothing
-          OkC dep => pure (findSplitIn dep.sourceFileDecls tyName)
+          OkC sf => pure (exportFilterOf sf tyName)
 
--- | 内部：在 Prelude 的整模块重导出面里找该类型。
-preludeSplit : Member nFs FsOp r => List Root -> String -> Eff r (Maybe SplitTy)
-preludeSplit roots tyName =
-  do
-    src <- moduleSourceIn roots "Prelude"
-    case src of
-      Nothing => pure Nothing
-      Just source =>
-        case parseSource "<prelude>" source of
-          ErrC _e => pure Nothing
-          OkC sf => firstMaybeEff (map (\m => moduleSplitIn roots m tyName) (preludeReexportModuleNames sf))
-
--- | 内部：整模块重导出项贡献的模块名；其余导出项为空。
-reexportModuleName : ExportItem -> List String
-reexportModuleName (XModule name sp) = [name]
-reexportModuleName (XNamespace name Nothing sp) = [name]
-reexportModuleName _ = []
-
--- | 内部：Prelude 的整模块重导出模块名（新的 `sourceFileReexports` 优先，为空时退回 module 头
--- 的导出项）。
-preludeReexportModuleNames : SourceFile -> List String
-preludeReexportModuleNames sf =
+-- | 构造子按导出面过滤：裸导出没有可见构造子；成员导出只留列出的短名。
+filterExportedCtors : TypeExport -> List (String, Int) -> Maybe (List (String, Int))
+filterExportedCtors TypeExportBare _ = Nothing
+filterExportedCtors (TypeExportAll []) ctors = Just ctors
+filterExportedCtors (TypeExportAll members) ctors =
   let
-    newNames = concatMap reexportModuleName sf.sourceFileReexports
-    oldNames =
-      case sf.sourceFileModDecl of
-        Just m => concatMap reexportModuleName m.modDeclExportItems
-        Nothing => []
-  in if isEmptyList newNames then oldNames else newNames
-
--- | 内部：单条 import 的目标模块里是否有该类型。
-importSplit : Member nFs FsOp r => List Root -> String -> Import -> Eff r (Maybe SplitTy)
-importSplit roots tyName imp = moduleSplitIn roots imp.importName tyName
-
--- | 内部：按 import 顺序在导入模块里找该类型（第一个命中即停）。
-importedSplit : Member nFs FsOp r => List Root -> String -> List Import -> Eff r (Maybe SplitTy)
-importedSplit roots tyName imports = firstMaybeEff (map (importSplit roots tyName) imports)
-
--- | 内部：未限定类型名的解析顺序：本模块 → Prelude 的整模块重导出 → 各 import 的模块。返回
--- (模块名, 可 split 的声明)，模块名 "" 表示写短名。
-resolveUnqualifiedSplit : Member nFs FsOp r => SourceFile -> List Root -> String -> Eff r (Maybe (String, SplitTy))
-resolveUnqualifiedSplit sf roots tyName =
-  case findSplitIn sf.sourceFileDecls tyName of
-    Just split => pure (Just ("", split))
-    Nothing =>
-      do
-        prelude <- preludeSplit roots tyName
-        case prelude of
-          Just split => pure (Just ("", split))
-          Nothing =>
-            do
-              imported <- importedSplit roots tyName sf.sourceFileImports
-              pure (
-                  case imported of
-                    Just split => Just ("", split)
-                    Nothing => Nothing
-                )
-
--- | 内部：给解析结果附上类型所在模块名；`Nothing` 原样透传。
-tagSplit : String -> Maybe SplitTy -> Maybe (String, SplitTy)
-tagSplit modName (Just cs) = Just (modName, cs)
-tagSplit modName Nothing = Nothing
-
--- | 内部：把洞上下文里的类型文本解析成类型表达式，再按头名（可带模块前缀）解析到可 split 的
--- 声明；任一步失败时为 `Nothing`。类型文本是精化器 show 出来的规范全名（`Dep.Point` /
--- `B.Local`），所以 `import ... as` 的模块别名不会出现，也没有类型别名声明可展开。
-resolveTypeSplit : Member nFs FsOp r => SourceFile -> List Root -> String -> String -> Eff r (Maybe (String, SplitTy))
-resolveTypeSplit sf roots curMod tyText =
-  case parseExpressionSource tyText of
-    ErrC _e => pure Nothing
-    OkC ty =>
-      case typeHeadName ty of
-        Nothing => pure Nothing
-        Just head =>
-          let
-            split = splitLastDot (splitOnDot head)
-            modName = joinDots (firstOf split)
-            tyName = secondOf split
-          in if modName == "" then
-            resolveUnqualifiedSplit sf roots tyName
-          else if modName == curMod then
-            pure (tagSplit curMod (findSplitIn sf.sourceFileDecls tyName))
-          else
-            do
-              found <- moduleSplitIn roots modName tyName
-              pure (tagSplit modName found)
-
--- | 内部：构造子的模式参数个数：显式 `->` / `(a : Type) ->`（EPi implicit = False）才占通配；
--- 隐式 `{a : Type} ->`（EPi implicit = True）由调用点推断，不进模式。
-ctorPatArity : Expr -> Int
-ctorPatArity (EApp (EVar "->" _) [x, rest] _) = 1 + ctorPatArity rest
-ctorPatArity (EPi n implicit qty dom cod _) = (if implicit then 0 else 1) + ctorPatArity cod
-ctorPatArity ty = 0
+    kept = filter (\pair => memName (shortNameOf (firstOf pair)) members) ctors
+  in case kept of
+    [] => Nothing
+    _ => Just kept
 
 -- | 内部：`n` 个通配参数的模式文本（`" _ _ _"`）。
 ctorWildArgs : Int -> String
@@ -800,9 +763,9 @@ typePatternPrefix sf preludeModules modName =
       Nothing => if memName modName preludeModules then Just "" else Nothing
 
 -- | 内部：一条 data 分支（`<Ctor> _ _ => _`，前置换行与缩进）。
-branchLine : String -> String -> Ctor -> String
-branchLine indent prefix c =
-  "\n${indent}${prefix}${ctorName c}${ctorWildArgs (ctorPatArity (ctorType c))} => _"
+branchLine : String -> String -> (String, Int) -> String
+branchLine indent prefix (name, arity) =
+  "\n${indent}${prefix}${shortNameOf name}${ctorWildArgs arity} => _"
 
 -- | 内部：record 分支。record 是单构造器类型（构造器名 = 类型名），只给一条分支，字段全写 `_`
 -- （省略字段也可以，但写全字段不依赖字段默认值且与 fmt 输出一致）；无字段时写裸模式。
@@ -811,19 +774,20 @@ recordBranchLine indent prefix name fields =
   if isEmptyList fields then
     "\n${indent}${prefix}${name} => _"
   else
-    "\n${indent}${prefix}${name} { ${join ", " (map (\f => "${f} = _") fields)} } => _"
+    "\n${indent}${prefix}${name} { ${join ", " (map (\f => "${shortNameOf f} = _") fields)} } => _"
 
 -- | 内部：全部分支文本（每个分支自带换行与缩进）。
-splitBranchLines : String -> String -> SplitTy -> String
-splitBranchLines indent prefix (SplitData ctors) = join "" (map (branchLine indent prefix) ctors)
-splitBranchLines indent prefix (SplitRecord name fields) =
-  recordBranchLine indent prefix name fields
+splitBranchLines : String -> String -> String -> DtSplit -> String
+splitBranchLines indent prefix _tyName (DtSplitData ctors) =
+  join "" (map (branchLine indent prefix) ctors)
+splitBranchLines indent prefix tyName (DtSplitRecord fields) =
+  recordBranchLine indent prefix tyName fields
 
 -- | 内部：`case <binder> of` + 分支文本。分支缩进 = 洞所在行的行首缩进 + 2（与 fmt 对 `case`
 -- 的输出一致）。
-caseSplitNewText : Int -> String -> String -> SplitTy -> String
-caseSplitNewText baseIndent binder prefix split =
-  "case ${binder} of" ++ splitBranchLines (spacesOf (baseIndent + 2)) prefix split
+caseSplitNewText : Int -> String -> String -> String -> DtSplit -> String
+caseSplitNewText baseIndent binder prefix tyName split =
+  "case ${binder} of" ++ splitBranchLines (spacesOf (baseIndent + 2)) prefix tyName split
 
 -- | 内部：行首的空格数（缩进宽度）。
 leadingSpaces : String -> Int
@@ -844,29 +808,238 @@ splitActionJson uri line startCol endCol title newText =
   JObj
     [("title", JStr title), ("kind", JStr "refactor.rewrite"), ("edit", JObj [("changes", JObj [(uri, JArr [textEditJson (lspRange line startCol line endCol) newText])])])]
 
--- | 内部：一个上下文 binder → 最多一条 action（类型解析不到、构造子名不在作用域时 0 条）。
-binderSplitAction : Member nFs FsOp r => String -> String -> SourceFile -> List Root -> List String -> DtGoalInfo -> (String, String) -> Eff r (List Json)
-binderSplitAction uri text sf roots preludeModules g (name, tyText) =
-  do
-    resolved <-
-      resolveTypeSplit sf roots (currentModuleName sf.sourceFileDecls sf.sourceFileModDecl) tyText
-    case resolved of
-      Nothing => pure []
-      Just (modName, split) =>
-        let
-          sp = g.dtGoalInfoSpan
-          line = spanStartLine sp
-          startCol = spanStartCol sp
-          endCol = maxOf sp.spanEndCol (startCol + 1)
-          baseIndent = leadingSpaces (lineText text line)
-        in case typePatternPrefix sf preludeModules modName of
-          Nothing => pure []
-          Just prefix => pure [splitActionJson uri line startCol endCol "case split on ${name}" (caseSplitNewText baseIndent name prefix split)]
+-- | 内部：一个上下文 binder → 最多一条 action（类型不在可见导出面、构造子名不在作用域时 0 条）。
+binderSplitAction : Member nFs FsOp r => String -> String -> SourceFile -> List Root -> List String -> DtGoalInfo -> (String, String) -> DtSplit -> Eff r (List Json)
+binderSplitAction uri text sf roots preludeModules g (name, tyText) split =
+  case typePartsOf tyText of
+    Nothing => pure []
+    Just (modName0, tyName) =>
+      let
+        curMod = currentModuleName sf.sourceFileDecls sf.sourceFileModDecl
+        modName = if modName0 == curMod then "" else modName0
+      in case typePatternPrefix sf preludeModules modName of
+        Nothing => pure []
+        Just prefix =>
+          do
+            filtered <- filterSplitExport roots modName tyName split
+            case filtered of
+              Nothing => pure []
+              Just split2 =>
+                let
+                  sp = g.dtGoalInfoSpan
+                  line = spanStartLine sp
+                  startCol = spanStartCol sp
+                  endCol = maxOf sp.spanEndCol (startCol + 1)
+                  baseIndent = leadingSpaces (lineText text line)
+                in pure [splitActionJson uri line startCol endCol "case split on ${name}" (caseSplitNewText baseIndent name prefix tyName split2)]
 
--- | 内部：对洞上下文里的每个 binder 依次生成 split 动作。
+-- | 内部：按类型所在模块的导出面过滤 split（本模块 / 无模块前缀不过滤）。
+filterSplitExport : Member nFs FsOp r => List Root -> String -> String -> DtSplit -> Eff r (Maybe DtSplit)
+filterSplitExport _ "" _ split = pure (Just split)
+filterSplitExport roots modName tyName split =
+  do
+    exported <- moduleTypeExport roots modName tyName
+    case exported of
+      Nothing => pure Nothing
+      Just TypeExportBare => pure Nothing
+      Just (TypeExportAll []) => pure (Just split)
+      Just (TypeExportAll members) =>
+        case split of
+          DtSplitData ctors =>
+            pure (
+                case filterExportedCtors (TypeExportAll members) ctors of
+                  Nothing => Nothing
+                  Just kept => Just (DtSplitData kept)
+              )
+          DtSplitRecord fields => pure (Just (DtSplitRecord (filter (\f => memName (shortNameOf f) members) fields)))
+
+-- | 内部：把 goal 的可 split binder 与上下文类型文本配对（同名取第一个）。
+splitEntries : DtGoalInfo -> List ((String, String), DtSplit)
+splitEntries g =
+  mapMaybe (
+      \entry =>
+        case lookupCtxTy (firstOf entry) g.dtGoalInfoCtx of
+          Nothing => Nothing
+          Just tyText => Just ((firstOf entry, tyText), secondOf entry)
+    ) g.dtGoalInfoSplits
+
+lookupCtxTy : String -> List (String, String) -> Maybe String
+lookupCtxTy name [] = Nothing
+lookupCtxTy name ((n, ty) :: rest) = if n == name then Just ty else lookupCtxTy name rest
+
+-- | 内部：洞在**类型位置**（签名 / 注解 / Pi / 字段类型 / 构造子类型）时不能生成 `case`
+-- 表达式；按 AST 上下文判定，不依赖精化器。
+-- | 内部：洞是否落在**类型位置**（签名 / 注解 / Pi / 字段类型 / 构造子类型）。
+-- 用显式工作栈遍历 AST：值位置按语法进入类型位置（签名、`->`、`@vuna@ascribe`、Pi），
+-- 类型位置里的任意子表达式仍按类型位置处理。洞在类型位置时不生成 `case` 表达式。
+holeInTypePosition : SourceFile -> Int -> Int -> Bool
+holeInTypePosition sf line col = anyOf (declHasTypeHole line col) sf.sourceFileDecls
+
+declHasTypeHole : Int -> Int -> Decl -> Bool
+declHasTypeHole line col (DSig _ _ ty _) = typeHoleIn True line col ty
+declHasTypeHole line col (DAxiom _ ty _) = typeHoleIn True line col ty
+declHasTypeHole line col (DExtern _ _ ty _) = typeHoleIn True line col ty
+declHasTypeHole line col (DData _ _ kind ctors _ _ _ _ _ _) =
+  typeHoleIn True line col kind || anyOf (ctorTypeHole line col) ctors
+declHasTypeHole line col (DRecord _ _ fields _ _ _ _) = anyOf (fieldTypeHole line col) fields
+declHasTypeHole line col (DClass _ _ supers methods _) =
+  anyOf (typeHoleIn True line col) supers || anyOf (methodTypeHole line col) methods
+declHasTypeHole line col (DInstance ctxE head _methods _) =
+  anyOf (typeHoleIn True line col) ctxE || typeHoleIn True line col head
+declHasTypeHole line col (DFun _ _ body _) = typeHoleIn False line col body
+
+ctorTypeHole : Int -> Int -> Ctor -> Bool
+ctorTypeHole line col c = typeHoleIn True line col (ctorType c)
+
+fieldTypeHole : Int -> Int -> Field -> Bool
+fieldTypeHole line col f = typeHoleIn True line col (fieldType f)
+
+methodTypeHole : Int -> Int -> ClassMethod -> Bool
+methodTypeHole line col m = typeHoleIn True line col (m.classMethodType)
+
+typeHoleIn : Bool -> Int -> Int -> Expr -> Bool
+typeHoleIn inType line col e = typeHoleGo 200000 (append [(inType, e)] []) line col
+
+typeHoleGo : Int -> List (Bool, Expr) -> Int -> Int -> Bool
+typeHoleGo fuel queue line col =
+  if fuel <= 0 then
+    False
+  else
+    case queue of
+      [] => False
+      (inType, e) :: rest => if inType && exprHasHoleAt line col e then True else typeHoleGo (fuel - 1) (append (childrenOf inType e) rest) line col
+
+-- 类型位置：所有直接子表达式仍在类型位置（类型里的注解 / 应用都是类型）。
+childrenOf : Bool -> Expr -> List (Bool, Expr)
+childrenOf True e = map (\c => (True, c)) (exprChildren e)
+childrenOf False e = valueChildren e
+
+altBodyOf : Alt -> Expr
+altBodyOf a = a.altBody
+
+clauseBodyOf : LocalClause -> Expr
+clauseBodyOf c = c.lcBody
+
+valueChildren : Expr -> List (Bool, Expr)
+valueChildren (EVar _ _) = []
+valueChildren (EInt _ _) = []
+valueChildren (EStr _ _) = []
+valueChildren (EFloat _ _) = []
+valueChildren (ELam _ body _) = [(False, body)]
+valueChildren (EApp f args _) =
+  let
+    head =
+      case f of
+        EVar n _ => n
+        _ => ""
+  in if head == "->" then
+    map (\a => (True, a)) args
+  else if head == "@vuna@ascribe" then
+    case args of
+      [] => []
+      [_value] => [(False, f)]
+      value :: ty :: _ => append [(False, value)] [(True, ty)]
+  else
+    append [(False, f)] (map (\a => (False, a)) args)
+valueChildren (EPi _ _ _ dom cod _) = [(True, dom), (True, cod)]
+valueChildren (ELet binds body _ _) = append (concatMap bindingChildren binds) [(False, body)]
+valueChildren (ECase scrut alts _) = append [(False, scrut)] (map (\a => (False, altBodyOf a)) alts)
+valueChildren (EIf c t f _) = [(False, c), (False, t), (False, f)]
+valueChildren (EField base _ _) = [(False, base)]
+valueChildren (ERecord _ fields _) = map (\fld => (False, secondOf fld)) fields
+valueChildren (ERecUpdate base fields _) =
+  append [(False, base)] (map (\fld => (False, secondOf fld)) fields)
+valueChildren (EDo stmts _) = concatMap doStmtChildren stmts
+valueChildren (EInterp parts _) = concatMap interpPartChildren parts
+
+bindingChildren : Binding -> List (Bool, Expr)
+bindingChildren b =
+  let
+    sigKids =
+      case b.bindSig of
+        Just sig => [(True, sig.sigType)]
+        Nothing => []
+    valueKids =
+      case b.bindValue of
+        BVal v => [(False, v)]
+        BClauses clauses => map (\c => (False, clauseBodyOf c)) clauses
+  in append sigKids valueKids
+
+doStmtChildren : DoStmt -> List (Bool, Expr)
+doStmtChildren (DBind _ v _) = [(False, v)]
+doStmtChildren (DExpr v _) = [(False, v)]
+doStmtChildren (DLet binds _) = concatMap bindingChildren binds
+
+interpPartChildren : InterpPart -> List (Bool, Expr)
+interpPartChildren (IPText _) = []
+interpPartChildren (IPHole pe) = [(False, pe)]
+
+exprChildren : Expr -> List Expr
+exprChildren (EVar _ _) = []
+exprChildren (EInt _ _) = []
+exprChildren (EStr _ _) = []
+exprChildren (EFloat _ _) = []
+exprChildren (ELam _ body _) = [body]
+exprChildren (EApp f args _) = append [f] args
+exprChildren (EPi _ _ _ dom cod _) = [dom, cod]
+exprChildren (ELet binds body _ _) = append (concatMap bindingExprs binds) [body]
+exprChildren (ECase scrut alts _) = append [scrut] (map altBodyOf alts)
+exprChildren (EIf c t f _) = [c, t, f]
+exprChildren (EField base _ _) = [base]
+exprChildren (ERecord _ fields _) = map secondOf fields
+exprChildren (ERecUpdate base fields _) = append [base] (map secondOf fields)
+exprChildren (EDo stmts _) = concatMap doStmtExprs stmts
+exprChildren (EInterp parts _) = mapMaybe interpPartExpr parts
+
+bindingExprs : Binding -> List Expr
+bindingExprs b =
+  let
+    sigKids =
+      case b.bindSig of
+        Just sig => [sig.sigType]
+        Nothing => []
+    valueKids =
+      case b.bindValue of
+        BVal v => [v]
+        BClauses clauses => map clauseBodyOf clauses
+  in append sigKids valueKids
+
+doStmtExprs : DoStmt -> List Expr
+doStmtExprs (DBind _ v _) = [v]
+doStmtExprs (DExpr v _) = [v]
+doStmtExprs (DLet binds _) = concatMap bindingExprs binds
+
+interpPartExpr : InterpPart -> Maybe Expr
+interpPartExpr (IPText _) = Nothing
+interpPartExpr (IPHole pe) = Just pe
+
+-- | 内部：表达式里是否有覆盖光标的洞 token（`_` 零宽按名字扩展；`?name` 覆盖整个 token）。
+isHoleToken : String -> Bool
+isHoleToken name =
+  if name == "_" then
+    True
+  else
+    case strUnpack name of
+      c :: _ => c == 63
+      [] => False
+
+exprHasHoleAt : Int -> Int -> Expr -> Bool
+exprHasHoleAt line col (EVar name sp) =
+  if isHoleToken name then
+    let
+      nsp = nodeRefSpan sp
+      width = maxOf 1 (strLength name)
+      expanded = Span (spanFile nsp) (spanStartLine nsp) (spanStartCol nsp) (spanStartLine nsp) (spanStartCol nsp + width) (spanStartOffset nsp) (spanEndOffset nsp)
+    in spanContainsPos expanded line col
+  else
+    False
+exprHasHoleAt line col _ = False
+
 ctxSplitActions : Member nFs FsOp r => String -> String -> SourceFile -> List Root -> List String -> DtGoalInfo -> Eff r (List Json)
 ctxSplitActions uri text sf roots preludeModules g =
-  concatMapEff (binderSplitAction uri text sf roots preludeModules g) g.dtGoalInfoCtx
+  concatMapEff
+    (\entry => binderSplitAction uri text sf roots preludeModules g (firstOf entry) (secondOf entry))
+    (splitEntries g)
 
 -- | 内部：case split 的入口：请求 range → 洞 → 上下文里的可分裂 binder；不命中返回 []。
 -- `mgoals` 由服务器按 (uri, text) 记忆化后传入，`Nothing` = 本次不需要或没拿到目标。
@@ -884,9 +1057,12 @@ caseSplitActions uri _label ctx mgoals text sl sc el ec =
             case parseSource "<lsp>" text of
               ErrC _e => pure []
               OkC sf =>
-                do
-                  preludeModules <- preludeReexportModules (contextRoots ctx)
-                  ctxSplitActions uri text sf (contextRoots ctx) preludeModules g
+                if holeInTypePosition sf (spanStartLine g.dtGoalInfoSpan) (spanStartCol g.dtGoalInfoSpan) then
+                  pure []
+                else
+                  do
+                    preludeModules <- preludeReexportModules (contextRoots ctx)
+                    ctxSplitActions uri text sf (contextRoots ctx) preludeModules g
 
 -- | 服务器侧判定：这次 codeAction 是否需要洞目标（refactor kind 且请求 range 的行里有洞）。
 export caseSplitWanted : String -> Int -> Int -> Int -> Int -> Maybe (List String) -> Bool

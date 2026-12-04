@@ -38,7 +38,7 @@ Content-Length: <字节数>\r\n
 | `textDocument/didOpen` / `didChange` / `didClose` | 内存维护打开文档表（Full 同步）；声明 pull 能力的客户端只更新文档表，不触发 push |
 | `textDocument/publishDiagnostics` | 包上下文解析 / DT 精化 / 覆盖性诊断 + lint 诊断（**仅**未声明 pull 能力的客户端；声明了 pull 的客户端只走 `textDocument/diagnostic`，否则客户端 push/pull 两个诊断集合会让同一条诊断显示两遍） |
 | `textDocument/diagnostic` | **pull diagnostics**（LSP 3.17）：`{kind:"full", items:[...]}`，与 push 同一条诊断链与 JSON 字段；不额外发通知。pull 客户端（`initialize.params.capabilities.textDocument.diagnostic` 为对象）的唯一诊断通道 |
-| `textDocument/hover` | 洞（`_` / `?name`）的目标类型与上下文（容错查询；文本里没有洞 token 时跳过精化）→ 模块引用（`import` / 导出项 `module B` / 模块头 / 限定名前缀；带模块 docstring）→ 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 模式；语法级类型与值）→ 标识符签名 + `-- |` docstring（多行保留；内建原语给 primitive 签名）。普通注释不进入 hover。`range` 落在**光标 token** 上（不是符号定义位置）——客户端用它判断 hover 何时失效 |
+| `textDocument/hover` | 洞（`_` / `?name`）的目标类型与上下文（容错查询；文本里没有洞 token 时跳过精化）→ 模块引用（`import` / 导出项 `module B` / 模块头 / 限定名前缀；带模块 docstring）→ 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 模式；语法类型或精化器推断类型，单行值时同时显示值）→ 标识符签名 + `-- |` docstring（多行保留；内建原语给 primitive 签名）。普通注释不进入 hover。`range` 落在**光标 token** 上（不是符号定义位置）——客户端用它判断 hover 何时失效 |
 | `textDocument/formatting` | `Vuna.Fmt.formatSourceWith` 全文替换 TextEdit（fixity 取程序级可见闭包）（解析失败返回空） |
 | `textDocument/documentSymbol` | AST 声明树（data/record/class 带子节点）；每个节点带 `detail`（与 `vuna-dev api` 同源的签名文本，如 `fn : Int -> Int` / `data Wrap a`，成员节点是自己的类型），客户端大纲/面包屑据此显示签名 |
 | `textDocument/semanticTokens/full` | 语义 token（delta 编码 `[deltaLine, deltaStartChar, length, tokenType, modifiers]`）：`Vuna.Lsp.Semantic` 用 `parseSourceDetailed` **一次**词法 + 语法得到的 `parsedToks`（建树时已组装好的 CST 词法流，不再重组）+ 当前文件**声明表**（data/record/class 名 → type、构造子 → enumMember、record 字段 → property、函数/axiom/extern → function、class 方法 → method、顶层子句参数 → parameter、模块前缀 → namespace、`name!` → macro、`?name` → variable + `hole` modifier）。字符串、注释与运算符**不产出**语义 token（会覆盖 TextMate 的插值/转义分层）。结果按 `(uri, 内容哈希)` 缓存在 `DocCache.dcTokens` |
@@ -49,7 +49,7 @@ Content-Length: <字节数>\r\n
 | `textDocument/prepareRename` | 光标 token 的 range + placeholder；关键字 / 内建原语 / base 标准库（`Int` 等）/ 当前文件不可见的符号 / 洞 / 非法新名 → `result: null`，不崩溃 |
 | `textDocument/rename` | 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 记录字段 binder，当前文档）+ 顶层符号（函数/类型/构造子/记录字段/class 方法/axiom/extern，含导出列表；只认当前文件可见的符号，见「符号解析与可见性」）；跨文件按 Index refs 跟进直接 import 目标模块的候选模块；返回 `WorkspaceEdit {changes}`，去重、cap 1000。边界：运算符/deriving/fixity/模块名不改，类型名在其它模块**签名**里的跨文件使用不跟进 |
 | `textDocument/completion` | 关键字 + 当前缓冲顶层符号 + Index 符号；`.` 后按模块过滤；Index 项带 `detail`（签名）与 `documentation`（Markdown docstring，文本来源与 hover 一致：打开中的缓冲 > 磁盘），`label` 去重时 Index 优先 |
-| `textDocument/codeAction` | 两类动作（cap 20，case split 在前、fix all 占最后一格）：<br>(1) lint finding 的 **quick fix**：只对可自动修复（`findingEdit`）且行范围与请求 range 相交的 finding 生成 `{title:"fix: <rule>", kind:"quickfix", diagnostics:[<diagnostic>], edit:{changes}}`；内嵌诊断复用 `Vuna.Lsp.Diagnostics` 的 finding→diagnostic 转换（与 `publishDiagnostics` 同一条 JSON：`range` / `severity` / `source` / `code` / `message`），客户端可按 `code` 关联到已有诊断；另给 `fix all lint findings`（**`Command` 形式**：`{kind:"quickfix", command:{command:"vuna.fixAllLint", arguments:[uri]}}`，不内嵌 edit）。<br>(2) **case split**（核心）：光标在洞（`_` / `?name`）上时，对洞上下文里**类型头可解析到非索引 data / record** 的每个 binder 生成 `{title:"case split on <name>", kind:"refactor.rewrite", edit}`：非索引 data 的 newText 为 `case <name> of` + 每构造子一行 `<Ctor> _... => _`（构造子参数用 `_` 占位；隐式构造子参数不进模式）；record 是单构造器（构造器名 = 类型名），只生成**一条** record 模式分支 `<Type> { <field> = _, ... } => _`（字段写全）。分支缩进 = 洞所在行行首缩进 + 2。构造子来源是 parse 级：当前缓冲 AST + 按包上下文模块根读依赖模块（`import qualified` 时写限定名 `Mod.Ctor` / `Mod.Type`，open import / 经 Prelude 重导出的 base 类型写短名）；类型头的应用文本按精化器 show 的左结合全括号递归剥括号（多参数 data 的 `((Base.Data.Pair.Pair Int) Bool)` 也能解析）。<br>`context.only`：quickfix 只在未限制或含 `quickfix` 时给；case split 只在未限制或含 `refactor` / `refactor.rewrite` 时给；不含对应 kind → 空数组。 |
+| `textDocument/codeAction` | 两类动作（cap 20，case split 在前、fix all 占最后一格）：<br>(1) lint finding 的 **quick fix**：只对可自动修复（`findingEdit`）且行范围与请求 range 相交的 finding 生成 `{title:"fix: <rule>", kind:"quickfix", diagnostics:[<diagnostic>], edit:{changes}}`；内嵌诊断复用 `Vuna.Lsp.Diagnostics` 的 finding→diagnostic 转换（与 `publishDiagnostics` 同一条 JSON：`range` / `severity` / `source` / `code` / `message`），客户端可按 `code` 关联到已有诊断；另给 `fix all lint findings`（**`Command` 形式**：`{kind:"quickfix", command:{command:"vuna.fixAllLint", arguments:[uri]}}`，不内嵌 edit）。<br>(2) **case split**（核心）：光标在洞（`_` / `?name`）上时，对洞上下文里**类型头可解析到非索引 data / record** 的每个 binder 生成 `{title:"case split on <name>", kind:"refactor.rewrite", edit}`：非索引 data 的 newText 为 `case <name> of` + 每构造子一行 `<Ctor> _... => _`（构造子参数用 `_` 占位；隐式构造子参数不进模式）；record 是单构造器（构造器名 = 类型名），只生成**一条** record 模式分支 `<Type> { <field> = _, ... } => _`（字段写全）。分支缩进 = 洞所在行行首缩进 + 2。构造子来源是 parse 级：当前缓冲 AST + 按包上下文模块根读依赖模块（`import qualified` 时写限定名 `Mod.Ctor` / `Mod.Type`，open import / 经 Prelude 重导出的 base 类型写短名）；类型头的应用文本按精化器 show 的左结合全括号递归剥括号（多参数 data 的 `((Base.Data.Pair.Pair Int) Bool)` 也能解析）。构造子 / record 字段来自**精化器**（`DtGoalInfo.dtGoalInfoSplits`）：非索引 data 枚举全部构造子，索引族按当前目标上下文的索引约束过滤可达构造子（`Vec a (Succ n)` 只给 `VCons`）；record 字段取自声明字段表。依赖模块的导出面仍按源码解析：只有通过 `export data T(..)` / `export type T(A, B)` 导出的构造子才可见；裸导出（`export data T`）只导出类型名，不给 case split；类型所在模块未直接 import 且不在 Prelude 重导出面时同样不给动作。洞在**类型位置**（签名 / 注解 / Pi / 字段类型）时不生成 `case` 表达式。<br>`context.only`：quickfix 只在未限制或含 `quickfix` 时给；case split 只在未限制或含 `refactor` / `refactor.rewrite` 时给；不含对应 kind → 空数组。 |
 | `workspace/executeCommand` | `vuna.fixAllLint`（arguments = `[uri]`）：按当前缓冲重算 lint + `Lint.Fix.fixLoop`，回 `result: null` 并发一条**服务器 → 客户端**的 `workspace/applyEdit` 请求（整文档替换 `WorkspaceEdit`；客户端应用，服务器不写文件、不等响应）。无改动时只回 null；未知 command → `-32602`。 |
 | `workspace/symbol` | Index 符号过滤（有上限） |
 | `shutdown` / `exit` | 正常退出语义：收到 shutdown 后 exit 退 0，否则退 1 |
@@ -76,15 +76,14 @@ Content-Length: <字节数>\r\n
   record（含位置构造子）取字段声明、元组 / 列表模式从被匹配类型分解（`(a, b)` / `List a`）；
   跨模块的构造子没有声明可查，子 binder 不给类型（不会退回被匹配值的类型）。作用域是**顺序**的
   （之后的绑定可见前面的、不互递归，与精化器一致），最内层优先；局部名优先于同名顶层符号。
-- **语言层边界**：局部绑定**没有推断类型**（`Ctx` 不记录位置，精化器没有「位置 → 局部类型」
-  入口；类型只取语法可得来源——签名 `Binding.bindSig` / 函数签名箭头链 / 构造子与 record 声明 /
-  元组与列表类型的分解 / Pi domain）；λ 参数位置由 λ 头部
-  文本按序推导、`as` 名按 `@` 定位、记录 pun 用字段名起点。Pi / 类型级 binder **已可解析**、
-  `references` **已识别局部名**（见下）。复用容错精化（`goalsOfProgramTolerant`）给 binder 补
-  推断类型的路径已实测否决：它只返回洞位置的名字→类型快照（无位置信息）、只覆盖洞作用域内可见
-  的 binder、hole-free 文件无洞可依、同名遮蔽无法区分（按 name 匹配会给错类型）；且让 binder
-  hover 走精化会把 hole-containing 文件的每次 binder hover 从 ~5ms 拖到 ~54ms（实测），拖慢
-  整文件其它 hover——推断类型需精化器的「位置 → 局部类型」入口，保持 parse 级边界。
+- **推断类型**：精化器在绑定点记录源码 binder 的推断类型（`Elab.Driver.DtElabInfo` 的
+  `dtElabLocals`：span + 名字 + 类型），LSP 按**位置 + token 名**查询：λ 参数、`as` 模式名、
+  record pun、`case` / `let` 模式子 binder 都覆盖。`as` 模式由 `Elab.Records` 展开成 let，
+  绑定 span 保留整个模式，查询按 span 包含匹配；同名 binder 按 span 区分，不按名字全局匹配。
+  **语法可得的类型优先**：只有语法类型为空的 binder 才跑一次容错精化（`localsForDoc` /
+  `elabForDoc`），结果按 (uri, 内容) 缓存在 `DocCache.dcLocals`；精化失败或没有对应记录时
+  退回原来的名字 / 值显示，不给猜测类型。Pi / 类型级 binder 仍从签名语法取类型；`references`
+  已识别局部名（见下）。
 - **Pi / 类型级 binder**：`walkExpr` 的 `EPi` 分支在光标落在 binder 名上时把该 binder 当
   局部绑定返回，类型取 domain 的语法类型（`renderType dom`）；binder 名位置靠文本推导（Pi 的
   span 覆盖整个表达式，不落在名字上，故从 domain 起点向左回扫跳过空格 / `:` 再比对名字，
@@ -156,13 +155,10 @@ Content-Length: <字节数>\r\n
   返回空数组，编辑器继续用 TextMate 语法。语义 token 是**叠加**层：legend 改动必须同步
   `vscode/package.json` 的 `semanticTokenScopes`，否则非默认主题会退化成默认色。
 - case split 边界：只在请求 range 的行文本里有洞 token 时才取洞目标（目标按 (uri, 文本内容)
-  缓存，hover 与 codeAction 共用；同行有洞就会触发，列位置再由 goal span 精确判定）；构造子
-  信息是 parse
-  级，依赖模块每次读盘（未保存改动不反映）；枚举**非索引 `data`（多分支）与 `record`
-  （单分支，record 模式）**；索引族仍不枚举——索引约束在 parse 级不可知，枚举全部构造子会
-  写出精化器以 `TC_ImpossibleBranchIndex` 拒绝的不可达分支（实测 `Vec (Succ n) a` 的
-  `Nil` 分支就是这样被拒的）；`axiom` / 函数类型 / Pi binder 没有可枚举的构造子，同样不给
-  动作（安全降级，不报错）。**没有可展开的类型别名**：类型文本是精化器 show 的规范全名
+  缓存，hover 与 codeAction 共用；同行有洞就会触发，列位置再由 goal span 精确判定）；构造子 /
+  record 字段来自精化器的洞上下文（索引族按目标上下文的约束过滤可达构造子）；依赖模块的导出面
+  每次读盘（未保存改动不反映）。洞在类型位置（签名 / 注解 / Pi / 字段类型）时不给动作；
+  `axiom` / 函数类型 / Pi binder 没有可枚举的构造子，同样不给动作（安全降级，不报错）。**没有可展开的类型别名**：类型文本是精化器 show 的规范全名
   （`Dep.Point` / `B.Local`），`infix ... = x` 只是值层运算符别名（不产生类型声明），
   `axiom` 是不透明类型（无右侧）；`import ... as` 的模块别名也不会出现在类型文本里。
   构造子名 / record 类型名按作用域选短名 / `Mod.` 限定名，两者都不成立（类型只经函数签名
@@ -173,8 +169,9 @@ Content-Length: <字节数>\r\n
 - 模块 hover / 符号 hover 的 docstring 以**打开中的缓冲**为准，未打开的目标才读盘；判定仍然
   是每次请求重算（无进程内缓存）。Index 本身不随 didChange 刷新，所以「打开文件之外」的符号
   文档仍是磁盘版本；
-  局部绑定没有推断类型（Pi binder 的类型取 domain 语法类型，构造子 / record / 元组 / 列表模式按声明或
-  被匹配类型分解；λ 参数与无上述结构的 `let` / `case` 模式仍无推断类型）；
+  局部绑定的推断类型来自精化器记录（λ / `as` / record pun / 模式子 binder；语法类型为空时才查询并缓存，
+  精化失败退回名字 / 值显示）；Pi binder 的类型仍取 domain 语法类型，构造子 / record / 元组 / 列表模式
+  优先按声明或被匹配类型分解；
   洞查询用容错入口，跳过用量/终止性校验（只影响 hover / `goal`，不影响 `check`）；同名 `?name`
   不共享求解。Pi binder 解析与 `references` 局部名识别已支持（见上）。
 - URI：`file://` + `%XX` 解码；非 file / 不存在的路径用 cwd 包上下文，不崩溃。
@@ -193,8 +190,10 @@ Content-Length: <字节数>\r\n
      解不开时不产出目标（hover 退化到符号查询）；
   3. 整包从源码加载（`dtGoalsSourceTolerant`）只在 **codeAction case split** 需要完整洞上下文
      时才用作最后回退。
-- **内容缓存**（`LspState.DocCache`，key = uri + 文本内容哈希，上限 8）：洞目标与诊断
-  suggestion 各缓存一份；同一 buffer 的重复 hover / codeAction 是毫秒级，文本一变即失效。
+- **内容缓存**（`LspState.DocCache`，key = uri + 文本内容哈希，上限 8）：洞目标、诊断
+  suggestion 与局部 binder 推断类型各缓存一份；同一 buffer 的重复 hover / codeAction 是毫秒级，
+  文本一变即失效。局部 binder 的首次 hover 才跑容错精化（会话可用时走增量装配，否则整模块加载），
+  其它 hover 仍是 parse 级。
   pull 诊断另有帧缓存（`stateDiagCache`，上限 32），重复 `textDocument/diagnostic` 直接重放。
 - **会话（`DiagCache`）**：诊断 / codeAction 会建立（或复用）工具会话；hover **不**主动建会话
   （建会话要算依赖接口闭包，冷 store 上秒级），已有会话时直接复用。
@@ -250,9 +249,11 @@ record 单分支：本模块 `Pt { ptX = _, ptY = _ }` 与参数化 `Pairing { l
 **command 形式**（codeAction 带 `command`、executeCommandProvider 声明、
 `workspace/executeCommand` → `workspace/applyEdit` 整文档替换、未知 command `-32602`）、
 **限定 import、命名洞与安全降级**（`Dep.Red` / `Dep.Point` 限定名、`?goal` 的编辑 range
-覆盖整个 token、`axiom` 不透明类型不给动作、索引族 `xs : Vec ...` 跳过而同一洞的
-`n : Nat` 仍给动作）；lint quick fix 的**内嵌完整诊断**（range / severity / source / code /
-message）在第 21 项断言。
+覆盖整个 token、`axiom` 不透明类型不给动作、索引族 `xs : Vec a (Succ n)` 只给可达的
+`VCons` 而同一洞的 `n : Nat` 仍给动作）；依赖导出面（裸导出的 `Secret` 不给动作）；
+类型位置的洞（签名 `(n : Nat) -> _`）不给动作；局部 binder 推断类型（λ / `as` / record pun、
+同名 λ 按 span 区分、`_` 通配不误报）；lint quick fix 的**内嵌完整诊断**（range / severity /
+source / code / message）在第 21 项断言。
 
 再覆盖：**高亮 / 折叠**（第 26g 项）——`semanticTokens/full` 的 5 元组长度、类型覆盖
 （构造子 / 函数 / 字段 / 关键字 / 宏 / 洞 modifier）、`documentHighlight` 的局部 binder

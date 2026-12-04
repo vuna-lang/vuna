@@ -647,15 +647,15 @@ diagnosticsForCached cache uri text =
 -- 从源码加载 + 容错精化（语义最完整，但大文件上是秒级），只给需要洞上下文的 case split 用。
 -- 「依赖是否完整」= 走了 1 或 3；服务器按这个标记决定缓存能否复用给 case split。
 -- `allowBuild` 为 `False` 且没有既有缓存时跳过建会话（建会话要算接口闭包，是秒级固定开销）。
-export goalsForDoc : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, Bool, List DtGoalInfo)
-goalsForDoc allowFull allowBuild cache uri text =
+export elabForDoc : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, Bool, DtElabInfo)
+elabForDoc allowFull allowBuild cache uri text =
   do
     ctxR <- contextForDoc uri
     case ctxR of
-      ErrC e => pure (cache, False, [])
+      ErrC e => pure (cache, False, dtElabInfoEmpty)
       OkC (label, ctx) =>
         case parseSource label text of
-          ErrC e => pure (cache, False, [])
+          ErrC e => pure (cache, False, dtElabInfoEmpty)
           OkC (SourceFile hdr imports fixities decls _ _ _) =>
             let
               modName =
@@ -675,31 +675,31 @@ goalsForDoc allowFull allowBuild cache uri text =
                   case c.dcTool of
                     Just tool =>
                       do
-                        gsR <- goalsIncrementalOf c tool label text modName imports
+                        gsR <- elabIncrementalOf c tool label text modName imports
                         case gsR of
-                          ErrC e => goalsLocalOrFull allowFull cache ctx label text
-                          OkC (applied, gs, aux) =>
+                          ErrC e => elabLocalOrFull allowFull cache ctx label text
+                          OkC (applied, info, aux) =>
                             if applied then
                               let
                                 _ = obsMark "vuna.lsp.goals.incremental"
-                              in pure (Just (setAuxCache c aux), True, gs)
+                              in pure (Just (setAuxCache c aux), True, info)
                             else
-                              goalsLocalOrFull allowFull (Just c) ctx label text
-                    Nothing => goalsLocalOrFull allowFull (Just c) ctx label text
+                              elabLocalOrFull allowFull (Just c) ctx label text
+                    Nothing => elabLocalOrFull allowFull (Just c) ctx label text
                 Nothing =>
                   do
                     _ <- pure (obsMark "vuna.lsp.session.unavailable")
-                    goalsLocalOrFull allowFull cache ctx label text
+                    elabLocalOrFull allowFull cache ctx label text
 
--- | 内部：增量装配路径下的洞目标（依赖接口 + 本包干净模块预置）；`applied = False` 表示
--- 安全阀判定不适用，调用方应退到本地 / 全量路径。
-goalsIncrementalOf : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Eff r (Check (Bool, List DtGoalInfo, Maybe AuxCache))
-goalsIncrementalOf c tool label text _modName imports =
+-- | 内部：增量装配路径下的目标与局部 binder 类型；`applied = False` 表示安全阀判定
+-- 不适用，调用方应退到本地 / 全量路径。
+elabIncrementalOf : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Eff r (Check (Bool, DtElabInfo, Maybe AuxCache))
+elabIncrementalOf c tool label text _modName imports =
   let
     cleanNeeded = cleanNeededOf c tool imports
-  in dtGoalsSourceIncremental c.dcCtx label text tool.tcDepIfaces cleanNeeded c.dcAux
+  in dtElabSourceIncremental c.dcCtx label text tool.tcDepIfaces cleanNeeded c.dcAux
 
--- | 内部：是否已有缓存。`goalsForDoc` 用它（连同 `allowBuild`）决定要不要建会话——hover
+-- | 内部：是否已有缓存。`elabForDoc` 用它（连同 `allowBuild`）决定要不要建会话——hover
 -- 冷启动不建会话（建会话要算接口闭包，秒级）。
 isJustCache : Maybe DiagCache -> Bool
 isJustCache Nothing = False
@@ -720,33 +720,41 @@ setAuxCache c aux =
     c.dcFix
     c.dcLintCfg
 
+-- | 洞目标（hover / case split）：与 `elabForDoc` 同源，只取 goals 分量。
+export goalsForDoc : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, Bool, List DtGoalInfo)
+goalsForDoc allowFull allowBuild cache uri text =
+  do
+    r <- elabForDoc allowFull allowBuild cache uri text
+    case r of
+      (cache2, complete, info) => pure (cache2, complete, info.dtElabGoals)
+
 -- | 内部：回退路径（会话不可用 / 增量装配不适用）——只精化当前 buffer（与 `vuna-dev goal` 同一条
 -- 路径：本文件可见 fixity → reorder → 容错精化）；import 闭包不展开，跨模块名字按源文本解析，
 -- 比整包从源码重读重精化快一个量级。`allowFull` 时（case split 需要完整洞上下文）再退回整包
 -- 从源码加载。返回的「依赖是否完整」标记：`allowFull` 时恒为 `True`（已尝试整包加载，失败则
 -- 退回本地目标），否则为 `False`。
-goalsLocalOrFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Maybe DiagCache -> PackageContext -> String -> String -> Eff r (Maybe DiagCache, Bool, List DtGoalInfo)
-goalsLocalOrFull allowFull cache ctx label text =
+elabLocalOrFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Maybe DiagCache -> PackageContext -> String -> String -> Eff r (Maybe DiagCache, Bool, DtElabInfo)
+elabLocalOrFull allowFull cache ctx label text =
   do
     _ <- pure (obsMark "vuna.lsp.goals.local")
-    localGoals <- localGoalsAt ctx label text
+    localInfo <- localElabAt ctx label text
     if allowFull then
       do
         _ <- pure (obsMark "vuna.lsp.goals.full")
-        gsR <- dtGoalsSourceTolerant ctx label text
+        gsR <- dtElabSourceTolerant ctx label text
         pure (
             case gsR of
-              ErrC _e => (cache, True, localGoals)
-              OkC gs => (cache, True, gs)
+              ErrC _e => (cache, True, localInfo)
+              OkC info => (cache, True, info)
           )
     else
-      pure (cache, False, localGoals)
+      pure (cache, False, localInfo)
 
--- | 内部：只精化当前 buffer 的洞目标（一次解析同时供 fixity 与 tolerant 精化）。
-localGoalsAt : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (List DtGoalInfo)
-localGoalsAt ctx label text =
+-- | 内部：只精化当前 buffer 的目标与局部 binder 类型（一次解析同时供 fixity 与 tolerant 精化）。
+localElabAt : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r DtElabInfo
+localElabAt ctx label text =
   case parseSourceDetailed label text of
-    ErrC _e => pure []
+    ErrC _e => pure dtElabInfoEmpty
     OkC parsed =>
       case parsed.parsedFile of
         SourceFile _ _ fx decls0 _ _ _ =>
@@ -754,15 +762,27 @@ localGoalsAt ctx label text =
             looked <- Flatten.fixitiesFromParsed ctx [] label parsed.parsedFile
             pure (
                 case looked of
-                  ErrC e => []
+                  ErrC e => dtElabInfoEmpty
                   OkC (_, programFixities) =>
                     case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
-                      ErrC _e => []
+                      ErrC _e => dtElabInfoEmpty
                       OkC decls =>
-                        case goalsOfProgramTolerant (decls) of
-                          ErrC _e => []
-                          OkC gs => gs
+                        case elabOfProgramTolerant (decls) of
+                          ErrC _e => dtElabInfoEmpty
+                          OkC info => info
               )
+
+-- | 局部 binder 查询（hover 用）：当前 buffer 的容错精化结果，不建会话。
+export localsForDoc : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r (List DtLocalBindInfo)
+localsForDoc uri text =
+  do
+    ctxR <- contextForDoc uri
+    case ctxR of
+      ErrC e => pure []
+      OkC (label, ctx) =>
+        do
+          info <- localElabAt ctx label text
+          pure info.dtElabLocals
 
 -- | 内部：把诊断列表渲染成 `textDocument/publishDiagnostics` 通知（带 version）。
 publishDiagnostics : String -> Int -> String -> List Diagnostic -> Json

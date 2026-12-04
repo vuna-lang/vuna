@@ -1163,8 +1163,9 @@ qr5=$(lsp_frame_id "$tmp/splitq.out" 5)
 check_contains "axiom 不透明类型不给 case split" "$qr5" '"id":5,"result":[]'
 qr6=$(lsp_frame_id "$tmp/splitq.out" 6)
 check_contains "同洞的 Nat binder 仍给 case split" "$qr6" '"title":"case split on n"'
-check_not_contains "索引族 binder（xs : Vec ...）不给 case split（不可达分支风险）" "$qr6" \
-  '"title":"case split on xs"'
+check_contains "索引族只列可达构造子（Vec a (Succ n) → VCons）" "$qr6" '"title":"case split on xs"'
+check_contains "索引族 newText 只有 VCons" "$qr6" \
+  '"newText":"case xs of\n  VCons _ _ _ _ => _"'
 
 # ---- 26b) 模块 docstring 的唯一真源：打开中的缓冲优先（未保存改动不再是两套文档）----
 # 回归点（本次修复）：模块 hover 原来只对「当前文件」用缓冲，引用其它已打开模块时读盘，
@@ -1671,6 +1672,134 @@ check_contains "被 exclude 命中的文件 pull 诊断仍带规则码" "$excl_p
 excl_ca=$(lsp_frame_id "$tmp/excl.out" 3)
 check_contains "被 exclude 命中的文件仍有 quick fix" "$excl_ca" '"title":"fix: literal-if-chain"'
 check_contains "被 exclude 命中的文件仍有 fix all" "$excl_ca" 'vuna.fixAllLint'
+
+# ---- 39) 局部 binder 的推断类型（λ / as-pattern / record pun，精化器「位置 → 局部类型」）----
+# 语法来源拿不到类型的 binder 由精化器按绑定点的上下文补类型；同名 λ binder 必须按
+# span 区分（不能按名字全局匹配）。`_` 通配不产生局部绑定（负例）。
+mkdir -p "$tmp/infws/lib"
+printf '[package]\nname = "infws"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' "$repo" >"$tmp/infws/vuna.toml"
+cat >"$tmp/infws/lib/Inf.vuna" <<'VEOF'
+module Inf where
+
+twice : Int -> Int -> Int
+twice = \x, y => x + y
+
+useInt : Int -> Int
+useInt = \x => x
+
+useBool : Bool -> Bool
+useBool = \x => x
+
+firstOf : (Int, Bool) -> Int
+firstOf p =
+  case p of
+    pair@(a, b) => a
+
+record Pt where
+  px : Int
+  py : Bool
+
+getX : Pt -> Int
+getX r =
+  case r of
+    Pt { px } => px
+
+discard : Int -> Int
+discard n =
+  case n of
+    _ => 0
+VEOF
+inf_uri="file://$tmp/infws/lib/Inf.vuna"
+inf_text='module Inf where\n\ntwice : Int -> Int -> Int\ntwice = \\x, y => x + y\n\nuseInt : Int -> Int\nuseInt = \\x => x\n\nuseBool : Bool -> Bool\nuseBool = \\x => x\n\nfirstOf : (Int, Bool) -> Int\nfirstOf p =\n  case p of\n    pair@(a, b) => a\n\nrecord Pt where\n  px : Int\n  py : Bool\n\ngetX : Pt -> Int\ngetX r =\n  case r of\n    Pt { px } => px\n\ndiscard : Int -> Int\ndiscard n =\n  case n of\n    _ => 0\n'
+{
+  frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$inf_uri"'","languageId":"vuna","version":1,"text":"'"$inf_text"'"}}}'
+  # line3 char11 = twice 的 λ x；line3 char14 = y
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":3,"character":9}}}'
+  frame_line '{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":3,"character":12}}}'
+  # line6 char9 = useInt 的 λ x（Int）
+  frame_line '{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":6,"character":10}}}'
+  # line9 char11 = useBool 的 λ x（Bool）
+  frame_line '{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":9,"character":11}}}'
+  # line14 char4 = as-pattern 名 pair
+  frame_line '{"jsonrpc":"2.0","id":6,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":14,"character":4}}}'
+  # line23 char9 = record pun 字段 px
+  frame_line '{"jsonrpc":"2.0","id":7,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":23,"character":9}}}'
+  # line28 char4 = 通配符（负例）
+  frame_line '{"jsonrpc":"2.0","id":8,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":28,"character":4}}}'
+  frame_line '{"jsonrpc":"2.0","id":9,"method":"shutdown","params":null}'
+  frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
+} | "$VUNA" lsp >"$tmp/inf.out" 2>/dev/null
+inf_r2=$(lsp_frame_id "$tmp/inf.out" 2)
+check_contains "λ binder 推断类型（x : Int）" "$inf_r2" 'x : Int'
+check_contains "λ binder 第二个参数（y : Int）" "$(lsp_frame_id "$tmp/inf.out" 3)" 'y : Int'
+check_contains "同名 λ binder 按 span 区分（useInt x : Int）" "$(lsp_frame_id "$tmp/inf.out" 4)" 'x : Int'
+check_contains "同名 λ binder 按 span 区分（useBool x）" "$(lsp_frame_id "$tmp/inf.out" 5)" 'x : Base.Data.Bool.Bool'
+check_contains "as-pattern binder 推断类型" "$(lsp_frame_id "$tmp/inf.out" 6)" 'pair : '
+check_contains "as-pattern 类型是二元组" "$(lsp_frame_id "$tmp/inf.out" 6)" 'Tuple2'
+check_contains "record pun binder 推断类型（px : Int）" "$(lsp_frame_id "$tmp/inf.out" 7)" 'px : Int'
+check_contains "通配符不产生局部绑定（负例）" "$(lsp_frame_id "$tmp/inf.out" 8)" '"id":8,"result":null'
+
+# ---- 40) case split：洞在类型位置不生成非法 `case` 表达式 ----
+mkdir -p "$tmp/typeholews/lib"
+printf '[package]\nname = "typeholews"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' "$repo" >"$tmp/typeholews/vuna.toml"
+cat >"$tmp/typeholews/lib/T.vuna" <<'VEOF'
+module T where
+
+holeInType : (n : Nat) -> _
+holeInType n = n
+VEOF
+typehole_uri="file://$tmp/typeholews/lib/T.vuna"
+typehole_text='module T where\n\nholeInType : (n : Nat) -> _\nholeInType n = n\n'
+{
+  frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$typehole_uri"'","languageId":"vuna","version":1,"text":"'"$typehole_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"'"$typehole_uri"'"},"range":{"start":{"line":2,"character":27},"end":{"line":2,"character":27}},"context":{"diagnostics":[]}}}'
+  frame_line '{"jsonrpc":"2.0","id":3,"method":"shutdown","params":null}'
+  frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
+} | "$VUNA" lsp >"$tmp/typehole.out" 2>/dev/null
+check_contains "类型位置的洞不给 case split" "$(lsp_frame_id "$tmp/typehole.out" 2)" '"id":2,"result":[]'
+
+# ---- 41) case split：只枚举依赖模块导出面可见的构造子 ----
+# bare export（`export data Secret`）导出类型名但不导出构造子：不能用它写 `Secret` 的模式；
+# `export data Open(..)` 才给构造子。两者类型文本都是规范全名（`Priv.Secret` / `Priv.Open`）。
+mkdir -p "$tmp/expws/lib"
+printf '[package]\nname = "expws"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' "$repo" >"$tmp/expws/vuna.toml"
+cat >"$tmp/expws/lib/Priv.vuna" <<'VEOF'
+module Priv where
+
+export data Secret : Type where
+  S1 : Secret
+  S2 : Secret
+
+export data Open(..) : Type where
+  A : Open
+  B : Open
+VEOF
+cat >"$tmp/expws/lib/Use.vuna" <<'VEOF'
+module Use where
+
+import Priv
+
+useSecret : Priv.Secret -> Int
+useSecret s = _
+
+useOpen : Priv.Open -> Int
+useOpen o = _
+VEOF
+exp_uri="file://$tmp/expws/lib/Use.vuna"
+exp_text='module Use where\n\nimport Priv\n\nuseSecret : Priv.Secret -> Int\nuseSecret s = _\n\nuseOpen : Priv.Open -> Int\nuseOpen o = _\n'
+{
+  frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$exp_uri"'","languageId":"vuna","version":1,"text":"'"$exp_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"'"$exp_uri"'"},"range":{"start":{"line":5,"character":14},"end":{"line":5,"character":14}},"context":{"diagnostics":[]}}}'
+  frame_line '{"jsonrpc":"2.0","id":3,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"'"$exp_uri"'"},"range":{"start":{"line":8,"character":12},"end":{"line":8,"character":12}},"context":{"diagnostics":[]}}}'
+  frame_line '{"jsonrpc":"2.0","id":4,"method":"shutdown","params":null}'
+  frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
+} | "$VUNA" lsp >"$tmp/exp.out" 2>/dev/null
+check_contains "依赖模块裸导出的类型不给 case split（构造子不可见）" "$(lsp_frame_id "$tmp/exp.out" 2)" '"id":2,"result":[]'
+check_contains "依赖模块导出全部构造子的类型仍给 case split" "$(lsp_frame_id "$tmp/exp.out" 3)" '"title":"case split on o"'
+check_contains "导出构造子动作写短名" "$(lsp_frame_id "$tmp/exp.out" 3)" '"newText":"case o of\n  A => _\n  B => _"'
 
 printf 'lsp: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] && echo "lsp smoke passed"
