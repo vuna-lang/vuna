@@ -4,8 +4,8 @@
 -- Protocol，单向无环。
 --
 -- hover：先 DT 洞目标（`_` / `?name`；门控是光标所在行有洞 token，目标由服务器按内容缓存后
--- 传入），未命中再看 Bindings（模块名 / 局部绑定），最后 Index 标识符签名 / 注释；range 落在
--- 光标 token 上（不是定义位置）。
+-- 传入），宏调用名交给 [Vuna.Lsp.Macro]，未命中再看 Bindings（模块名 / 局部绑定），最后 Index
+-- 标识符签名 / 注释；range 落在光标 token 上（不是定义位置）。
 --
 -- formatting：`Vuna.Fmt.formatSourceWith` 成功且内容变化 ⇒ 全文 TextEdit。
 --
@@ -233,21 +233,33 @@ holeJoinNext (c :: rest) = holeJoinCode c
 hasHole : String -> Bool
 hasHole text = holeScan (strUnpack text) (0 - 1)
 
+-- | 内部：光标是否落在 `.` 分隔符上。限定名 / 模块名的分隔点本身没有符号可解析；
+-- 继续按 token 解析会把 `Base.Data.Maybe.Maybe` 的 `.` 显示成类型 hover。
+cursorOnDot : String -> Int -> Int -> Bool
+cursorOnDot text line col =
+  let
+    ln = lineText text line
+    i = col - 1
+  in i >= 0 && i < strLength ln && strAt ln i == 46
+
 -- | hover 的第二段：光标标识符的签名 / 注释（Index + 当前文件可见的导出表；不可用或未命中
 -- → 内建原语签名或 `JNull`）。
 -- `buffers` 覆盖 Index 的 docstring：Index 是磁盘快照，打开着的文件以缓冲为准，否则同一个符号
 -- 在模块 hover 与符号 hover 两处会显示成不同版本。
 export symbolHoverResult : List (String, String) -> String -> Int -> Int -> String -> Maybe Index -> Scope -> Json
 symbolHoverResult buffers _uri line col text midx scope =
-  case tokenAtCursor text line col of
-    Nothing => JNull
-    Just (startCol, token) =>
-      case midx of
-        Nothing => preludeHoverJson token line startCol
-        Just idx =>
-          case bestSymbol idx scope (currentModuleNameOf text) token of
-            Nothing => preludeHoverJson token line startCol
-            Just sym => symbolHoverJson (bufferDocOf buffers idx sym) line startCol token
+  if cursorOnDot text line col then
+    JNull
+  else
+    case tokenAtCursor text line col of
+      Nothing => JNull
+      Just (startCol, token) =>
+        case midx of
+          Nothing => preludeHoverJson token line startCol
+          Just idx =>
+            case bestSymbol idx scope (currentModuleNameOf text) token of
+              Nothing => preludeHoverJson token line startCol
+              Just sym => symbolHoverJson (bufferDocOf buffers idx sym) line startCol token
 
 -- | 内部：内建原语（值 / primitive 类型）的 hover；非内建名返回 `JNull`。
 preludeHoverJson : String -> Int -> Int -> Json
@@ -281,17 +293,23 @@ bufferDocOf buffers idx s =
 -- | definition：光标 token → 当前文件可见符号 → 同文件缓冲兜底。
 export definitionResult : String -> Int -> Int -> String -> Maybe Index -> Scope -> Json
 definitionResult uri line col text Nothing _ =
-  bufferDefinition uri text (fromMaybe "" (fmap secondOf (tokenAtCursor text line col)))
+  if cursorOnDot text line col then
+    JNull
+  else
+    bufferDefinition uri text (fromMaybe "" (fmap secondOf (tokenAtCursor text line col)))
 definitionResult uri line col text (Just idx) scope =
-  case tokenAtCursor text line col of
-    Nothing => JNull
-    Just (startCol, token) =>
-      case bestSymbol idx scope (currentModuleNameOf text) token of
-        Nothing => bufferDefinition uri text token
-        Just sym =>
-          case symLocation idx sym of
-            Nothing => bufferDefinition uri text token
-            Just loc => JArr [loc]
+  if cursorOnDot text line col then
+    JNull
+  else
+    case tokenAtCursor text line col of
+      Nothing => JNull
+      Just (startCol, token) =>
+        case bestSymbol idx scope (currentModuleNameOf text) token of
+          Nothing => bufferDefinition uri text token
+          Just sym =>
+            case symLocation idx sym of
+              Nothing => bufferDefinition uri text token
+              Just loc => JArr [loc]
 
 -- | references：光标落在局部绑定上时，返回该 binder 在当前文档作用域内的全部出现位置
 -- （定义 + 使用，遮蔽同源，复用 `Vuna.Lsp.Bindings.bindingRenameOccurrences`），不按名字全局

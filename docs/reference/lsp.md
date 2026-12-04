@@ -62,7 +62,8 @@ Content-Length: <字节数>\r\n
 - **模块引用**：`import` 的模块名 / alias、导出项 `module B`（全名或 alias）、模块头自身、
   限定名的模块前缀（`Base.Data.List.map` 光标落在 `List` ⇒ 模块 `Base.Data.List`；落在 `map` ⇒ 不命中）。
   token 本身也作为候选（`Base.Data.Maybe Int` 这种「token 就是模块名」的类型/值写法，光标落在
-  `Maybe` 也命中 `Base.Data.Maybe`）；但名字**外侧**的一格（`.` / 空格）不算模块名的一部分。
+  `Maybe` 也命中 `Base.Data.Maybe`）；但名字**外侧**的一格（`.` / 空格）不算模块名的一部分，
+  光标落在 `.` 分隔符上时 hover / definition 回空（不把完整限定名解析成符号）。
   模块名 → 文件按**包上下文模块根**探测（`Pkg.contextForFile` 的 roots：本包 `lib/` 在前、
   依赖闭包在后，`<pkg>/test/` 下的路径额外带 test 根与 `[test-dependencies]`；workspace 外的
   依赖包也能定位）；模块 docstring 走 `Doc.Comments.docTableOf`，
