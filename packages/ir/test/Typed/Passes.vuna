@@ -1,5 +1,7 @@
 -- pass 表不变量：名字唯一、事件名唯一且带 `vuna.pass.` 前缀、`findPass` 可反查；
 -- 链首 before 校验用第一项的标记检查进入链前的数据；尾标记在已有 `IrTail` 上幂等。
+module Typed.Passes where
+
 import Base
 import Base.Effect.Core
 import Base.Data.List as List
@@ -8,18 +10,11 @@ import Vuna.Ir.Model
 import Vuna.Ir.Passes
 import Vuna.Ir.Tail
 import Vuna.Ir.Codec
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (secondOf p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("ir passes failed: " ++ join "; " (map firstOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseTable "passes" results
 
 results : List (String, Bool)
 results =

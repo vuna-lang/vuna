@@ -3,28 +3,18 @@
 -- 锁六件事：只有带回边的函数才提升；有栈实参（arity > 6）的函数也提升且正偏移
 -- 整体上移；只提升循环携带的标量槽（指针槽与迭代内临时留在帧里）；提升后整个函数
 -- 都不再引用这些槽；prologue / epilogue / 尾调用都按保存的寄存器恢复（奇数个补对齐）。
+module Typed.Regs where
+
 import Base
 import Base.Data.List as List
-import Base.Effect.Core
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Regs
 import Vuna.Target.Native.Repr
 import Vuna.Target.Native.Select
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native regs drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
-
--- | 有栈实参的循环（arity > 6）：提升后 prologue 的 push 会移动来参区，正偏移整体加 8。
 stackArgBody : List Instr
 stackArgBody =
   [
@@ -225,6 +215,9 @@ writesTempBeforeUse t dst (i :: rest) =
         False
       else if instrWritesReg t i then True else writesTempBeforeUse t dst rest
     _ => if instrWritesReg t i then True else writesTempBeforeUse t dst rest
+
+export cases : List Case
+cases = caseFailures "regs" problems
 
 problems : List String
 problems =

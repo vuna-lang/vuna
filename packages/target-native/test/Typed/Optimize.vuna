@@ -3,25 +3,19 @@
 -- 锁四件事：稠密分派臂的回边直接落到目标臂（不给守卫测重复的循环计数，也不留
 -- 状态常量写）；两级同向守卫旋转后快路径只测内层；守卫测的寄存器在回边处是常量
 -- 时直接判方向；单次中转的帧槽换成寄存器搬运。
+module Typed.Optimize where
+
 import Base
 import Base.Data.List as List
-import Base.Effect.Core
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Regs
 import Vuna.Target.Native.Repr
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native regs passes drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = caseFailures "optimize" problems
 
 problems : List String
 problems =

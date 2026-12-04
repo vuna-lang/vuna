@@ -3,26 +3,17 @@
 -- 锁四件事：饱和算术在 `Int` 边界上不回绕；区间传播（加减乘 / 常量除法 / 掩码 /
 -- Nat 夹取）是上近似；分支守卫推导出的 then/else 区间（含常量在左的翻转与求交为空）；
 -- `overflowFree` 在「恰好等于 minInt」这类边界上偏保守。
+module Typed.Range where
+
 import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Range
-import Base.Effect.Console
-import Base.Effect.Exit
-
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native range drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+import Test.Case
+import Test.Kit
 
 xBinder : IrBinder
 xBinder = mkIrBinderTyped 10 "x" IrTyInt
@@ -34,6 +25,9 @@ varX = IrVar xBinder
 -- | 便捷：`x <op> k` / `k <op> x`。
 cmp : IrRtSym -> Ir -> Ir -> Ir
 cmp sym a b = IrRtApp sym [a, b]
+
+export cases : List Case
+cases = caseFailures "range" problems
 
 problems : List String
 problems =

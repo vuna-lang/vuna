@@ -1,27 +1,18 @@
 -- 形参区间不动点（`Native.Params`）的单测：自减计数器在守卫下取到下界，
 -- 循环累加器的区间收敛到「有界」，于是 `acc - n` 可以证明不溢出；
 -- 无界累加器（`sum + acc`）单独落到全域，不连累同循环的其它形参。
+module Typed.Params where
+
 import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Target.Native.Params
 import Vuna.Target.Native.Range as Range
-
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case problems of
-    [] => pure ""
-    ps =>
-      do
-        _ <- consolePrint ("native params drifted:\n" ++ join "\n" ps ++ "\n")
-        _ <- exitWith 1
-        pure ""
+import Test.Case
+import Test.Kit
 
 sumB : IrBinder
 sumB = mkIrBinderTyped 60 "sum" IrTyInt
@@ -88,6 +79,9 @@ accRange = Range.rangeOf env (IrVar accB)
 
 diffRange : (Int, Int)
 diffRange = Range.rangeOf env (IrRtApp (RtC RtSub) [IrVar accB, IrVar nB])
+
+export cases : List Case
+cases = caseFailures "params" problems
 
 problems : List String
 problems =
