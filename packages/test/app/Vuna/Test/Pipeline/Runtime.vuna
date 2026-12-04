@@ -46,7 +46,7 @@ runtimeBody env timeout caseId source expectedErr expectedExit =
       TEnv.check (TExpect.expectTrue "compile exit" False "compile failed:\n${diagBriefOf comp}")
     end <- TEnv.hostClockNow
     TEnv.check
-      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "runtime case exceeded the case timeout")
+      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "runtime case exceeded the case timeout")
 
 -- | 退出码语义：0 = 断言非 0（无显式退出码），256 = 断言恰好 0，其余精确匹配。
 export exitExpectation : Int -> Int -> TExpect.Expectation
@@ -66,5 +66,3 @@ diagBriefOf (OkC _) = ""
 diagBriefOf (ErrC e) = diagText e
 
 -- | 内部：耗时是否在预算内（毫秒）。
-inBudget : Int -> Int -> Int -> Bool
-inBudget seconds start end = (end - start) / 1000 <= seconds * 1000

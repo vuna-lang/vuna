@@ -1702,12 +1702,30 @@ useBuildAsserts env builds name =
       pure (if exists then [] else [TExpect.expectTrue "use-build:${name}" False "build group not built"])
 
 -- | 内部：先跑所有 build group，再检查 use-build。
-runBuildGroups : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Env -> Int -> Bool -> List (String, List Step) -> List String -> Eff r (List TExpect.Expectation)
-runBuildGroups env timeout isolated builds uses =
+runBuildGroups : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Env -> Int -> Int -> Bool -> List (String, List Step) -> List String -> Eff r (List TExpect.Expectation)
+runBuildGroups env start budget isolated builds uses =
   do
-    buildAsserts <- concatMapEff (runBuildEntry env timeout isolated) builds
+    buildAsserts <-
+      concatMapEff (
+          \b =>
+            do
+              timeout <- remainingBudget start budget
+              runBuildEntry env timeout isolated b
+        ) builds
     useAsserts <- concatMapEff (useBuildAsserts env builds) uses
     pure (append buildAsserts useAsserts)
+
+-- | 内部：case 总预算的剩余秒数；`budget <= 0` 表示不设预算（0），否则至少 1 秒，
+-- 让每个步骤的硬超时不会把 case 预算越跑越宽。
+remainingBudget : Member nClock ClockOp r => Int -> Int -> Eff r Int
+remainingBudget start budget =
+  if budget <= 0 then
+    pure 0
+  else
+    do
+      now <- clockNow
+      let left = budget - (now - start) / 1000000
+      pure (if left < 1 then 1 else left)
 
 -- | 执行一个 `*.steps` case：建 case 私有临时根、解析文件、逐组跑步骤，最后要求至少有一条
 -- `run:` / `read:` / `cli:`。文件里出现 `store-isolated` 时该 case 用私有对象库。
@@ -1734,8 +1752,14 @@ stepsCase env c path =
           SpErr msg => finishCase start [TExpect.expectTrue "steps" False "parse error in ${path}: ${msg}"]
           SpOk builds groups uses =>
             do
-              buildA <- runBuildGroups env c.caseTimeout isolated builds uses
-              assertions <- concatMapEff (stepGroupAsserts env caseTmp c.caseTimeout isolated (buildGroupEnv env builds uses)) groups
+              buildA <- runBuildGroups env start c.caseTimeout isolated builds uses
+              assertions <-
+                concatMapEff (
+                    \g =>
+                      do
+                        timeout <- remainingBudget start c.caseTimeout
+                        stepGroupAsserts env caseTmp timeout isolated (buildGroupEnv env builds uses) g
+                  ) groups
               let
                 hasWork = countStepGroups groups > 0 || listLength builds > 0
               in finishCase start (append buildA (TExpect.expectTrue "steps" hasWork "no run:/read:/cli: directive in ${path}" :: assertions))

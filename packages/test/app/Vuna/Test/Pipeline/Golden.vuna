@@ -125,7 +125,7 @@ crossBody env timeout caseId source expected targets =
     Action.removeTree dir
     end <- TEnv.hostClockNow
     checkAll
-      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "cross-target case exceeded the case timeout" :: expectations)
+      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "cross-target case exceeded the case timeout" :: expectations)
 
 -- | 内部：逐个目标 build + run。
 runTargets : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
@@ -171,7 +171,7 @@ goldenExpectations timeout start end expectedText wantInterp wantCheck wantCompi
     timeoutA =
       TExpect.expectTrue
         "case timeout"
-        (inBudget timeout start end)
+        (TEnv.withinBudget timeout start end)
         "golden case exceeded the case timeout"
     interpA = if wantInterp then [interpExpectation expectedText interpR] else []
     checkA =
@@ -281,7 +281,3 @@ checkAll (e :: rest) =
   do
     TEnv.check e
     checkAll rest
-
--- | 内部：耗时是否在预算内（毫秒）。
-inBudget : Int -> Int -> Int -> Bool
-inBudget seconds start end = (end - start) / 1000 <= seconds * 1000
