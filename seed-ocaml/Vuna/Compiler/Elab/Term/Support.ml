@@ -60,7 +60,7 @@ let v_elabFieldSelector = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec)
   | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (match dtb__20 with
   | B_dData_dList.C_List_Nil -> (match ((v_fieldMetaOf fieldName) (Elab_dTypes.v_dtDataFields dtb__18)) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Elab_dTypes.v_errAt sp) (String.concat "" ["record "; recordName; " has no field "; fieldName]))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (((v_selectorTerm dtb__18) dtb__19) dtb__21); B_dData_dTuple.f_Tuple3_t3_u1 = ((Core_dEval.v_eval (Elab_dTypes.v_ctxEnv ctx)) ((v_selectorType dtb__18) dtb__21)); B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (((v_selectorTerm dtb__18) dtb__19) dtb__21); B_dData_dTuple.f_Tuple3_t3_u1 = ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) ((v_selectorType dtb__18) dtb__21)); B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> ((Elab_dTypes.v_errAt sp) (String.concat "" ["record "; recordName; " is malformed: expected exactly one constructor"]))

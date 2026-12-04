@@ -71,7 +71,7 @@ let dtp_substTemplate tmpl xs =
   in
   let m = fill 0 0 in
   Bytes.sub_string out 0 m
-# 202 "Base/Data/List.vuna"
+# 211 "Base/Data/List.vuna"
 let rec v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua = (fun _uctx0 -> (B_dClass_dEq.C_Eq_Eq ((fun mc0 mc1 -> (match mc0 with
   | C_List__x58__x58_ (dtb__0, dtb__1) -> (match mc1 with
   | C_List__x58__x58_ (dtb__2, dtb__3) -> (if (((B_dClass_dEq.v__x61__x61_ _uctx0) dtb__0) dtb__2) then (((B_dClass_dEq.v__x61__x61_ (v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua _uctx0)) dtb__1) dtb__3) else false)
@@ -84,7 +84,7 @@ let rec v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_
   | _ -> failwith "DT: impossible branch"
 )), (fun xs ys -> (if (((B_dClass_dEq.v__x61__x61_ (v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua _uctx0)) xs) ys) then false else true)))))
 
-# 209 "Base/Data/List.vuna"
+# 218 "Base/Data/List.vuna"
 let rec v_Ord_u771918f7a616b309_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua = (fun _uctx0 -> (B_dClass_dOrd.C_Ord_Ord ((fun mc0 mc1 -> (match mc0 with
   | C_List__x58__x58_ (dtb__4, dtb__5) -> (match mc1 with
   | C_List__x58__x58_ (dtb__6, dtb__7) -> (if (((B_dClass_dOrd.v__x60_ _uctx0) dtb__4) dtb__6) then true else (if (((B_dClass_dOrd.v__x60_ _uctx0) dtb__6) dtb__4) then false else (((B_dClass_dOrd.v__x60_ (v_Ord_u771918f7a616b309_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua _uctx0)) dtb__5) dtb__7)))
@@ -99,17 +99,17 @@ let rec v_Ord_u771918f7a616b309_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36
   | _ -> failwith "DT: impossible branch"
 )), (fun xs ys -> (if (((B_dClass_dOrd.v__x60_ (v_Ord_u771918f7a616b309_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua _uctx0)) xs) ys) then true else (B_dData_dBool.v_not (((B_dClass_dOrd.v__x60_ (v_Ord_u771918f7a616b309_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua _uctx0)) ys) xs)))), (fun xs ys -> (((B_dClass_dOrd.v__x60_ (v_Ord_u771918f7a616b309_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua _uctx0)) ys) xs)), (fun xs ys -> (((B_dClass_dOrd.v__x60__x61_ (v_Ord_u771918f7a616b309_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua _uctx0)) ys) xs)))))
 
-# 219 "Base/Data/List.vuna"
+# 228 "Base/Data/List.vuna"
 let rec v_Hashable_u6a959e8f52297980_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua = (fun _uctx0 -> (B_dClass_dHashable.C_Hashable_Hashable ((fun xs -> (match xs with
   | C_List_Nil -> 0
   | C_List__x58__x58_ (dtb__10, dtb__11) -> ((B_dClass_dHashable.v_hashCombine ((B_dClass_dHashable.v_hash _uctx0) dtb__10)) ((B_dClass_dHashable.v_hash (v_Hashable_u6a959e8f52297980_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua _uctx0)) dtb__11))
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 229 "Base/Data/List.vuna"
+# 238 "Base/Data/List.vuna"
 let v_Monoid_ud4aafb6b5f0fb215_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua = (B_dClass_dMonoid.C_Monoid_Monoid (C_List_Nil))
 
-# 236 "Base/Data/List.vuna"
+# 245 "Base/Data/List.vuna"
 let rec v_Traversable_u8d5b00b732ee433e_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_uf = (fun _uctx0 -> (B_dClass_dTraversable.C_Traversable_Traversable (((Obj.magic (fun fun_ xs -> (match xs with
   | C_List_Nil -> ((B_dClass_dApplicative.v_pure _uctx0) C_List_Nil)
   | C_List__x58__x58_ (dtb__12, dtb__13) -> ((((B_dClass_dApplicative.v_liftA2 _uctx0) (fun y ys -> (C_List__x58__x58_ (y, ys)))) (fun_ dtb__12)) (((B_dClass_dTraversable.v_mapM (v_Traversable_u8d5b00b732ee433e_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_uf _uctx0)) fun_) dtb__13))
@@ -123,7 +123,7 @@ let[@tail_mod_cons] rec v_append = (fun mc0 mc1 -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 226 "Base/Data/List.vuna"
+# 235 "Base/Data/List.vuna"
 let v_Semigroup_u21c0490139bd4559_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua = (B_dClass_dMonoid.C_Semigroup_Semigroup (v_append))
 
 # 39 "Base/Data/List.vuna"
@@ -153,7 +153,7 @@ let[@tail_mod_cons] rec v_map = (fun mc0 mc1 -> (match mc1 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 175 "Base/Data/List.vuna"
+# 184 "Base/Data/List.vuna"
 let v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List = (B_dClass_dFunctor.C_Functor_Functor (((Obj.magic (fun f xs -> ((v_map f) xs))) : Obj.t)))
 
 # 63 "Base/Data/List.vuna"
@@ -177,7 +177,7 @@ let rec v_foldr = (fun mc0 mc1 mc2 -> (match mc2 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 233 "Base/Data/List.vuna"
+# 242 "Base/Data/List.vuna"
 let v_Foldable_u70ed3c8bd287bf69_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List = (B_dClass_dFoldable.C_Foldable_Foldable (((Obj.magic (fun f z xs -> (((v_foldr f) z) xs))) : Obj.t)))
 
 # 83 "Base/Data/List.vuna"
@@ -190,10 +190,10 @@ let rec v_concatMapGo = (fun mc0 mc1 mc2 -> (match mc1 with
 # 79 "Base/Data/List.vuna"
 let v_concatMap = (fun f xs -> (((v_concatMapGo f) xs) C_List_Nil))
 
-# 178 "Base/Data/List.vuna"
+# 187 "Base/Data/List.vuna"
 let v_Monad_u36d5386002e94315_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List = (B_dClass_dMonad.C_Monad_Monad (((Obj.magic (fun xs f -> ((v_concatMap f) xs))) : Obj.t)))
 
-# 181 "Base/Data/List.vuna"
+# 190 "Base/Data/List.vuna"
 let v_Applicative_u83f629f6859439d4_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List = (B_dClass_dApplicative.C_Applicative_Applicative (((Obj.magic (fun x -> (C_List__x58__x58_ (x, C_List_Nil)))) : Obj.t), ((Obj.magic (fun mf mx -> ((v_concatMap (fun g -> ((v_map (Obj.magic g)) mx))) mf))) : Obj.t), ((Obj.magic (fun f xs ys -> ((v_concatMap (fun a -> ((v_map (fun b -> ((f a) b))) ys))) xs))) : Obj.t)))
 
 # 88 "Base/Data/List.vuna"
@@ -268,58 +268,68 @@ let rec v_drop = (fun (mc0 : int) mc1 -> (match mc1 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 145 "Base/Data/List.vuna"
+# 144 "Base/Data/List.vuna"
+let rec v_nthGo = (fun (mc0 : int) mc1 -> (match mc1 with
+  | C_List__x58__x58_ (dtb__52, dtb__53) -> (if (mc0 <= 0) then (B_dData_dMaybe.C_Maybe_Just (dtb__52)) else ((v_nthGo (mc0 - 1)) dtb__53))
+  | C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 140 "Base/Data/List.vuna"
+let v_nth = (fun (n : int) xs -> (if (n < 0) then B_dData_dMaybe.C_Maybe_Nothing else ((v_nthGo n) xs)))
+
+# 154 "Base/Data/List.vuna"
 let[@tail_mod_cons] rec v_rangeFrom = (fun (i : int) (k : int) -> (if (k <= 0) then C_List_Nil else (C_List__x58__x58_ (i, ((v_rangeFrom (i + 1)) (k - 1))))))
 
-# 141 "Base/Data/List.vuna"
+# 150 "Base/Data/List.vuna"
 let v_range = (fun (i : int) (n : int) -> ((v_rangeFrom i) (n - i)))
 
-# 149 "Base/Data/List.vuna"
+# 158 "Base/Data/List.vuna"
 let[@tail_mod_cons] rec v_mapMaybe = (fun mc0 mc1 -> (match mc1 with
-  | C_List__x58__x58_ (dtb__52, dtb__53) -> (match (mc0 dtb__52) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_mapMaybe mc0) dtb__53)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__54) -> (C_List__x58__x58_ (dtb__54, ((v_mapMaybe mc0) dtb__53)))
+  | C_List__x58__x58_ (dtb__54, dtb__55) -> (match (mc0 dtb__54) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_mapMaybe mc0) dtb__55)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__56) -> (C_List__x58__x58_ (dtb__56, ((v_mapMaybe mc0) dtb__55)))
   | _ -> failwith "DT: impossible branch"
 )
   | C_List_Nil -> C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 157 "Base/Data/List.vuna"
+# 166 "Base/Data/List.vuna"
 let rec v_firstJust = (fun mc0 -> (match mc0 with
-  | C_List__x58__x58_ (dtb__55, dtb__56) -> (match dtb__55 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__57) -> (B_dData_dMaybe.C_Maybe_Just (dtb__57))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (v_firstJust dtb__56)
+  | C_List__x58__x58_ (dtb__57, dtb__58) -> (match dtb__57 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__59) -> (B_dData_dMaybe.C_Maybe_Just (dtb__59))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (v_firstJust dtb__58)
   | _ -> failwith "DT: impossible branch"
 )
   | C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 166 "Base/Data/List.vuna"
+# 175 "Base/Data/List.vuna"
 let rec v_firstSuccess = (fun _uctx0 _hdict0 mc0 -> (match mc0 with
-  | C_List__x58__x58_ (dtb__58, dtb__59) -> (((B_dClass_dMonad.v__x62__x62__x61_ _uctx0) dtb__58) (fun v -> (match v with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__60) -> ((B_dClass_dApplicative.v_pure _hdict0) (B_dData_dMaybe.C_Maybe_Just (dtb__60)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (((v_firstSuccess _uctx0) _hdict0) dtb__59)
+  | C_List__x58__x58_ (dtb__60, dtb__61) -> (((B_dClass_dMonad.v__x62__x62__x61_ _uctx0) dtb__60) (fun v -> (match v with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__62) -> ((B_dClass_dApplicative.v_pure _hdict0) (B_dData_dMaybe.C_Maybe_Just (dtb__62)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((v_firstSuccess _uctx0) _hdict0) dtb__61)
   | _ -> failwith "DT: impossible branch"
 )))
   | C_List_Nil -> ((B_dClass_dApplicative.v_pure _hdict0) B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 193 "Base/Data/List.vuna"
+# 202 "Base/Data/List.vuna"
 let rec v_showElemsTail = (fun (mc0 : string t_List) -> (match mc0 with
-  | C_List__x58__x58_ (dtb__61, dtb__62) -> (String.concat "" [", "; dtb__61; (v_showElemsTail dtb__62)])
+  | C_List__x58__x58_ (dtb__63, dtb__64) -> (String.concat "" [", "; dtb__63; (v_showElemsTail dtb__64)])
   | C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 188 "Base/Data/List.vuna"
+# 197 "Base/Data/List.vuna"
 let v_showElems = (fun (mc0 : string t_List) -> (match mc0 with
-  | C_List__x58__x58_ (dtb__63, dtb__64) -> (dtb__63 ^ (v_showElemsTail dtb__64))
+  | C_List__x58__x58_ (dtb__65, dtb__66) -> (dtb__65 ^ (v_showElemsTail dtb__66))
   | C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 198 "Base/Data/List.vuna"
+# 207 "Base/Data/List.vuna"
 let v_Show_u5d50346ebccee41e_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua = (fun _uctx0 -> (B_dClass_dShow.C_Show_Show ((fun xs -> (String.concat "" ["["; (v_showElems ((v_map (fun x -> ((B_dClass_dShow.v_show _uctx0) (Obj.magic x)))) xs)); "]"])))))
