@@ -446,17 +446,17 @@ let v_floatIntrinsicNames = (B_dData_dList.C_List__x58__x58_ ("strFromFloat", (B
 # 1373 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_effIntrinsicNames = (B_dData_dList.C_List__x58__x58_ ("prim_effectPerformId", (B_dData_dList.C_List__x58__x58_ ("effectId", (B_dData_dList.C_List__x58__x58_ ("prim_effectHandleId", (B_dData_dList.C_List__x58__x58_ ("prim_effectSelf", (B_dData_dList.C_List__x58__x58_ ("prim_cleanupPush", (B_dData_dList.C_List__x58__x58_ ("prim_cleanupPop", B_dData_dList.C_List_Nil))))))))))))
 
-# 1418 "Vuna/Compiler/Base/Intrinsics.vuna"
+# 1423 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_dispatchIdIntrinsicName = "effectId"
 
-# 1427 "Vuna/Compiler/Base/Intrinsics.vuna"
+# 1432 "Vuna/Compiler/Base/Intrinsics.vuna"
 let rec v_dispatchIdChars = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__38, dtb__39) -> ((v_dispatchIdChars dtb__39) (((mc1 lxor dtb__38) * 16777619) land 4294967295))
   | B_dData_dList.C_List_Nil -> (mc1 land 1073741823)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1424 "Vuna/Compiler/Base/Intrinsics.vuna"
+# 1429 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_dispatchIdOf = (fun (s : string) -> ((v_dispatchIdChars (B_dData_dList.dtp_unpack s)) 2166136261))
 
 # 87 "Vuna/Compiler/Base/Intrinsics.vuna"
@@ -613,6 +613,9 @@ let v_userIntrinsics = ((B_dData_dList.v_filter v_intrinsicVisible) v_allIntrins
 
 # 1414 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_preludeValueNames = ((B_dData_dList.v_map v_intrinsicName) v_userIntrinsics)
+
+# 1419 "Vuna/Compiler/Base/Intrinsics.vuna"
+let v_preludeIntrinsicNames = ((B_dData_dList.v_append v_preludeTypeNames) v_preludeValueNames)
 
 # 880 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_cfName = (fun (p : t_CanonicalFamily) -> (match p with
