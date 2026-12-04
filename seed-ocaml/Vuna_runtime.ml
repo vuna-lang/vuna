@@ -549,6 +549,24 @@ let dt_slot_defname slot =
   match slot with
   | Unknown_location _ -> None
   | Known_location l -> if l.defname = "" then None else Some l.defname
+(* 表达式级位置：`dtp_at` 包住可能失败的纯内建（除零 / 越界 / 断言）。它只捕获
+   这些**纯**原语的异常，不碰效应（效应异常不会经过这里），因此不会改变 handler 的
+   模式匹配。嵌套时保留最内层位置。 *)
+exception Dt_at of string * exn
+let dtp_at loc f =
+  try f () with
+  | Dt_at _ as e -> raise e
+  | e -> raise (Dt_at (loc, e))
+let dt_exn_loc e = match e with Dt_at (loc, _) -> Some loc | _ -> None
+(* 帧的源码位置：优先用 slot 自带的 debug location（表达式级 `#line` 已把行号写成
+   `.vuna` 的行）。这里只给「文件:行」；精确列由 `dtp_at` 的载荷单独打印。slot 没有
+   位置时回落到定义位置表（无 DWARF 的裁剪产物、或该帧不在 `#line` 覆盖内）。 *)
+let dt_slot_loc slot =
+  match slot with
+  | Unknown_location _ -> None
+  | Known_location l ->
+      if l.filename = "" || l.start_lnum <= 0 then None
+      else Some (l.filename ^ ":" ^ string_of_int l.start_lnum)
 let dt_frame_label slot =
   match dt_slot_defname slot with
   | None -> None
@@ -557,11 +575,14 @@ let dt_frame_label slot =
     | None -> None
     | Some key ->
       (match dt_def_loc_find key with
-       | Some (display, loc) -> Some (display ^ " (" ^ loc ^ ")")
+       | Some (display, loc) ->
+         let text = match dt_slot_loc slot with Some s -> s | None -> loc in
+         Some (display ^ " (" ^ text ^ ")")
        | None -> None)
 let dt_exn_quote m = dt_quote () ^ m ^ dt_quote ()
-let dt_exn_msg e =
+let rec dt_exn_msg e =
   match e with
+  | Dt_at (_, inner) -> dt_exn_msg inner
   | Effect.Unhandled (Perform (_, _, key, name, _)) -> "unhandled effect " ^ key ^ " (instance " ^ name ^ ")"
   | Failure m -> m
   | Invalid_argument m -> "Invalid_argument(" ^ dt_exn_quote m ^ ")"
@@ -575,6 +596,7 @@ let dt_exn_msg e =
   | _ -> "<exception>"
 let dt_report_exn e bt =
   prerr_string ("vuna: runtime error: " ^ dt_exn_msg e ^ "\n");
+  (match dt_exn_loc e with Some loc -> prerr_string ("  at " ^ loc ^ "\n") | None -> ());
   match dt_backtrace_slots bt with
   | None -> ()
   | Some slots ->

@@ -1,6 +1,8 @@
 open Vuna_runtime
 # 66 "Base/Data/Nat.vuna"
-let v_Num_uf3f67c7bfedded4f_uBase_x36_46_x36_Data_x36_46_x36_Nat_x36_46_x36_Nat = (B_dClass_dNum.C_Num_Num ((fun x y -> (bi_natAdd x y)), (fun x y -> (bi_natSub x y)), (fun x y -> (bi_natMul x y)), (fun x y -> (bi_natDiv x y))))
+let v_Num_uf3f67c7bfedded4f_uBase_x36_46_x36_Data_x36_46_x36_Nat_x36_46_x36_Nat = (B_dClass_dNum.C_Num_Num ((fun x y -> (bi_natAdd x y)), (fun x y -> (bi_natSub x y)), (fun x y -> (bi_natMul x y)), (fun x y -> (
+# 70 "Base/Data/Nat.vuna"
+dtp_at "Base/Data/Nat.vuna:70:15" (fun () -> (bi_natDiv x y))))))
 
 # 81 "Base/Data/Nat.vuna"
 let v_Monoid_ud4aafb6b5f0fb215_uBase_x36_46_x36_Data_x36_46_x36_Nat_x36_46_x36_Nat = (B_dClass_dMonoid.C_Monoid_Monoid (0))

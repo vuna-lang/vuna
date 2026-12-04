@@ -21,7 +21,7 @@ let rec v_fieldMetaOf = (fun (mc0 : string) (mc1 : Elab_dTypes.t_DtFieldMeta B_d
 # 97 "Vuna/Compiler/Elab/Term/Support.vuna"
 let rec v_recordTypeAppGo = (fun (mc0 : int) (mc1 : int) (mc2 : Core_dTerm.t_Term) (mc3 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__5, dtb__6) -> (match dtb__5 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__7; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__8 } -> ((((v_recordTypeAppGo (mc0 + 1)) mc1) (Core_dTerm.C_Term_TApp (mc2, (Core_dTerm.C_Term_TVar (dtb__7, ((mc1 - 1) - mc0), Base_dSource.v_spanEmpty)), Core_dTerm.C_Rig_Rig0))) dtb__6)
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__7; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__8 } -> ((((v_recordTypeAppGo (mc0 + 1)) mc1) (Core_dTerm.C_Term_TApp (mc2, (Core_dTerm.C_Term_TVar (dtb__7, ((mc1 - 1) - mc0), Base_dSource.v_spanEmpty)), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))) dtb__6)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> mc2

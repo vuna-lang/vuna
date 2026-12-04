@@ -34,13 +34,17 @@ let v_zeros = (fun (n : int) -> ((B_dData_dList.v_map (fun (_u : int) -> 0)) ((B
 let v_lenBytes = (fun (n : int) -> (B_dData_dList.C_List__x58__x58_ (((B_dData_dBits.v_band ((B_dData_dBits.v_shr n) 56)) 255), (B_dData_dList.C_List__x58__x58_ (((B_dData_dBits.v_band ((B_dData_dBits.v_shr n) 48)) 255), (B_dData_dList.C_List__x58__x58_ (((B_dData_dBits.v_band ((B_dData_dBits.v_shr n) 40)) 255), (B_dData_dList.C_List__x58__x58_ (((B_dData_dBits.v_band ((B_dData_dBits.v_shr n) 32)) 255), (B_dData_dList.C_List__x58__x58_ (((B_dData_dBits.v_band ((B_dData_dBits.v_shr n) 24)) 255), (B_dData_dList.C_List__x58__x58_ (((B_dData_dBits.v_band ((B_dData_dBits.v_shr n) 16)) 255), (B_dData_dList.C_List__x58__x58_ (((B_dData_dBits.v_band ((B_dData_dBits.v_shr n) 8)) 255), (B_dData_dList.C_List__x58__x58_ (((B_dData_dBits.v_band n) 255), B_dData_dList.C_List_Nil)))))))))))))))))
 
 # 177 "Vuna/Compiler/Base/Hash.vuna"
-let v_padMessage = (fun (bytes : int B_dData_dList.t_List) -> (let n = (v_lenInt bytes) in (let r = ((n + 1) - ((if 64 = 0 then failwith "division by zero" else (n + 1) / 64) * 64)) in (let zerosNeeded = (if (r <= 56) then (56 - r) else (120 - r)) in ((B_dData_dList.v_append ((B_dData_dList.v_append ((B_dData_dList.v_append bytes) (B_dData_dList.C_List__x58__x58_ (128, B_dData_dList.C_List_Nil)))) (v_zeros zerosNeeded))) (v_lenBytes (n * 8)))))))
+let v_padMessage = (fun (bytes : int B_dData_dList.t_List) -> (let n = (v_lenInt bytes) in (let r = ((n + 1) - ((
+# 180 "Vuna/Compiler/Base/Hash.vuna"
+dtp_at "Vuna/Compiler/Base/Hash.vuna:180:11" (fun () -> (if 64 = 0 then failwith "division by zero" else (n + 1) / 64))) * 64)) in (let zerosNeeded = (if (r <= 56) then (56 - r) else (120 - r)) in ((B_dData_dList.v_append ((B_dData_dList.v_append ((B_dData_dList.v_append bytes) (B_dData_dList.C_List__x58__x58_ (128, B_dData_dList.C_List_Nil)))) (v_zeros zerosNeeded))) (v_lenBytes (n * 8)))))))
 
 # 190 "Vuna/Compiler/Base/Hash.vuna"
 let[@tail_mod_cons] rec v_chunks = (fun (k : int) (bytes : int B_dData_dList.t_List) -> (if (k <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ (((B_dData_dList.v_take 64) bytes), ((v_chunks (k - 1)) ((B_dData_dList.v_drop 64) bytes))))))
 
 # 186 "Vuna/Compiler/Base/Hash.vuna"
-let v_chunk64 = (fun (bytes : int B_dData_dList.t_List) -> ((v_chunks (if 64 = 0 then failwith "division by zero" else ((v_lenInt bytes) + 63) / 64)) bytes))
+let v_chunk64 = (fun (bytes : int B_dData_dList.t_List) -> ((v_chunks (
+# 186 "Vuna/Compiler/Base/Hash.vuna"
+dtp_at "Vuna/Compiler/Base/Hash.vuna:186:45" (fun () -> (if 64 = 0 then failwith "division by zero" else ((v_lenInt bytes) + 63) / 64)))) bytes))
 
 # 194 "Vuna/Compiler/Base/Hash.vuna"
 let v_wordAt = (fun (chunk : int B_dData_dList.t_List) (j : int) -> (let b0 = ((v_atIdx (j * 4)) chunk) in (let b1 = ((v_atIdx ((j * 4) + 1)) chunk) in (let b2 = ((v_atIdx ((j * 4) + 2)) chunk) in (let b3 = ((v_atIdx ((j * 4) + 3)) chunk) in ((B_dData_dBits.v_bor ((B_dData_dBits.v_bor ((B_dData_dBits.v_shl32 b0) 24)) ((B_dData_dBits.v_shl32 b1) 16))) ((B_dData_dBits.v_bor ((B_dData_dBits.v_shl32 b2) 8)) b3)))))))
@@ -146,7 +150,9 @@ let v_sha256Bytes = (fun (bytes : int B_dData_dList.t_List) -> (((B_dData_dList.
 let v_digestOfBytes = (fun (bytes : int B_dData_dList.t_List) -> (v_sha256Bytes bytes))
 
 # 304 "Vuna/Compiler/Base/Hash.vuna"
-let v_paddedLen = (fun (n : int) -> (let r = ((n + 1) - ((if 64 = 0 then failwith "division by zero" else (n + 1) / 64) * 64)) in (let z = (if (r <= 56) then (56 - r) else (120 - r)) in (((n + 1) + z) + 8))))
+let v_paddedLen = (fun (n : int) -> (let r = ((n + 1) - ((
+# 306 "Vuna/Compiler/Base/Hash.vuna"
+dtp_at "Vuna/Compiler/Base/Hash.vuna:306:11" (fun () -> (if 64 = 0 then failwith "division by zero" else (n + 1) / 64))) * 64)) in (let z = (if (r <= 56) then (56 - r) else (120 - r)) in (((n + 1) + z) + 8))))
 
 # 312 "Vuna/Compiler/Base/Hash.vuna"
 let v_paddedByte = (fun (s : string) (n : int) (total : int) (i : int) -> (if (i < n) then (let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) else (if (i = n) then 128 else (if (i < (total - 8)) then 0 else ((B_dData_dBits.v_band ((B_dData_dBits.v_shr (n * 8)) (8 * (7 - (i - (total - 8)))))) 255)))))
@@ -161,7 +167,9 @@ let v_chunkWordsString = (fun (s : string) (n : int) (total : int) (b : int) -> 
 let rec v_blocksGo = (fun (s : string) (n : int) (total : int) (k : int) (b : int) (st : int B_dData_dList.t_List) -> (if (k <= 0) then st else ((((((v_blocksGo s) n) total) (k - 1)) (b + 1)) ((v_zipAdd st) ((v_compress st) (v_schedule ((((v_chunkWordsString s) n) total) b)))))))
 
 # 350 "Vuna/Compiler/Base/Hash.vuna"
-let v_sha256OfString = (fun (s : string) -> (let n = (String.length s) in (let total = (v_paddedLen n) in ((((((v_blocksGo s) n) total) (if 64 = 0 then failwith "division by zero" else total / 64)) 0) v_shaInit))))
+let v_sha256OfString = (fun (s : string) -> (let n = (String.length s) in (let total = (v_paddedLen n) in ((((((v_blocksGo s) n) total) (
+# 354 "Vuna/Compiler/Base/Hash.vuna"
+dtp_at "Vuna/Compiler/Base/Hash.vuna:354:32" (fun () -> (if 64 = 0 then failwith "division by zero" else total / 64)))) 0) v_shaInit))))
 
 # 37 "Vuna/Compiler/Base/Hash.vuna"
 let v_digestOfString = (fun (s : string) -> (v_sha256OfString s))
@@ -179,7 +187,9 @@ let v_prehashOfString = (fun (s : string) -> (((((((v_prehashGo (String.length s
 let v_contentKey = (fun (s : string) -> (v_digestIntOf (v_prehashOfString s)))
 
 # 393 "Vuna/Compiler/Base/Hash.vuna"
-let v_digitAt = (fun (v : int) (p : int) -> ((B_dData_dBits.v_band (if p = 0 then failwith "division by zero" else v / p)) 15))
+let v_digitAt = (fun (v : int) (p : int) -> ((B_dData_dBits.v_band (
+# 393 "Vuna/Compiler/Base/Hash.vuna"
+dtp_at "Vuna/Compiler/Base/Hash.vuna:393:23" (fun () -> (if p = 0 then failwith "division by zero" else v / p)))) 15))
 
 # 397 "Vuna/Compiler/Base/Hash.vuna"
 let v_hexDigit = (fun (d : int) -> (if (d < 10) then (string_of_int d) else (B_dData_dList.dtp_pack (B_dData_dList.C_List__x58__x58_ ((87 + d), B_dData_dList.C_List_Nil)))))
