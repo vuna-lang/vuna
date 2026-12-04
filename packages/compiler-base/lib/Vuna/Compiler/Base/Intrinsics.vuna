@@ -990,7 +990,6 @@ baseIntrinsics : List Intrinsic
 -- 运行时表达式用 Obj.magic 桥接（与不透明 cast 同一套表示）。
 -- 最小并发（OCaml 5 Domain）。只允许在 main 域 fork/await；任务体应是
 -- 行已被处理干净的 Eff（Base.EffAsync 的 API 强制 Nil）。
--- 单线程 fiber 调度器原语（Base.EffSched 的信任边界；runtime = dtp_sched_*）。
 -- 原生睡眠：微秒；真实实现是 `Unix.sleepf`（阻塞，非忙等）。
 -- clock 族（与 effTimeUs 同族）；interp 不归约（OpNone），效果程序只 compile+run。
 -- `Base.Effect.Clock` 与工具链的 sleep 都直接使用它。
@@ -1066,19 +1065,6 @@ baseIntrinsics =
     Intrinsic RtEffectSelf (IPi "a" (IPi "b" (IFun (IFun IInt (IVar "a")) (IVar "b")))) OpNone True,
     Intrinsic RtCleanupPush (IFun (IFun IInt IInt) IInt) OpNone True,
     Intrinsic RtCleanupPop (IFun IInt IInt) OpNone True,
-    Intrinsic RtSchedNewScope (IFun IInt IInt) OpNone True,
-    Intrinsic RtSchedFork (IPi "a" (IFun IInt (IFun (IFun IInt (IVar "a")) IInt))) OpNone True,
-    Intrinsic RtSchedYield (IFun IInt IInt) OpNone True,
-    Intrinsic RtSchedIsCancelled (IFun IInt IInt) OpNone True,
-    Intrinsic RtSchedAwait (IFun IInt IInt) OpNone True,
-    Intrinsic RtSchedTaskResult (IPi "a" (IFun IInt (IVar "a"))) OpNone True,
-    Intrinsic RtSchedTaskError (IFun IInt IStr) OpNone True,
-    Intrinsic RtSchedCancelTask (IFun IInt IInt) OpNone True,
-    Intrinsic RtSchedCancelScope (IFun IInt IInt) OpNone True,
-    Intrinsic RtSchedScopeWait (IFun IInt IInt) OpNone True,
-    Intrinsic RtSchedScopeWaitTimeout (IFun IInt (IFun IInt IInt)) OpNone True,
-    Intrinsic RtSchedScopeError (IFun IInt IStr) OpNone True,
-    Intrinsic RtSchedScopeCount (IFun IInt IInt) OpNone True,
     Intrinsic RtFail (IPi "a" (IFun IStr (IVar "a"))) OpNone True,
     Intrinsic RtAssert (IPi "a" (IFun IBool (IFun IStr (IFun (IVar "a") (IVar "a"))))) OpNone True,
     Intrinsic RtTodo (IPi "a" (IFun IStr (IVar "a"))) OpNone True,
@@ -1375,26 +1361,6 @@ floatIntrinsicNames =
     "bi_ge_float"
   ]
 
--- | 单线程 fiber 调度器原语（`Base.EffSched`）。它们不占效应行，所以「纯程序」也可能
--- 用到；OCaml 后端据此决定是否追加调度器 runtime。
-export schedIntrinsicNames : List String
-schedIntrinsicNames =
-  [
-    "prim_schedNewScope",
-    "prim_schedFork",
-    "prim_schedYield",
-    "prim_schedIsCancelled",
-    "prim_schedAwait",
-    "prim_schedTaskResult",
-    "prim_schedTaskError",
-    "prim_schedCancelTask",
-    "prim_schedCancelScope",
-    "prim_schedScopeWait",
-    "prim_schedScopeWaitTimeout",
-    "prim_schedScopeError",
-    "prim_schedScopeCount"
-  ]
-
 -- | 效应机器原语：`perform` / `handle` / `self` 与 bracket 的 cleanup 登记。
 -- OCaml 后端据此决定是否追加 `dtEffRuntime`（`Perform` 效应 + `Effect.Deep` 的
 -- handler 壳 + cleanup 表）；不碰效应的纯程序因此不带这套 runtime。
@@ -1411,8 +1377,7 @@ effIntrinsicNames =
 
 -- | 需要 OCaml `unix.cmxa` 的隐藏原语：宿主文件 / 进程 / 网络 / 时钟 / 线程。
 -- 只用于 OCaml 后端决定是否追加 `dtHostRuntime`（以及产物是否链接 `unix.cmxa`）；
--- 多列无害（多链接一个库），少列会让生成程序编译失败。调度器原语不在内：调度器
--- 运行时本身不依赖 Unix。
+-- 多列无害（多链接一个库），少列会让生成程序编译失败。
 export hostIntrinsicNames : List String
 hostIntrinsicNames =
   append
