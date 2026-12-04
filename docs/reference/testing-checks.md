@@ -24,7 +24,7 @@ merge_group（`prepare` 建一次工具链，`pr` 与 `suite` 并行），`ci.ym
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units-shard-0..3` | 本地全量；CI main push 另用 `gate-shard-*` 与 `units-shard-*` |
 | `slices` | 7 个 `vuna-tests-*` area 切片 | 合并队列按本次 diff 的 area 选，作为独立 matrix job；本地 `vuna-dev checks run --group slices` |
 | `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR / 合并队列按 area 选；本地 `vuna-dev checks run --group smoke` |
-| `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`） | nightly、手动、`deep` 标签 |
+| `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`）+ `vuna-tests-verify`（纯 case 的 interp / compile 对拍，较慢） | nightly、手动、`deep` 标签 |
 | `suite` | `vuna-tests-gate` + `vuna-tests-units-shard-0..3` + `vuna-tests-e2e` + `vuna-jitter`（未分片） | 本地全量；CI 定时/手动改跑下面 3 组分片 |
 | `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / nightly / 手动；PR 与合并队列不跑 |
 | `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（`--shard i/8`） | CI nightly / 手动；PR 与合并队列不跑 |
@@ -40,8 +40,9 @@ merge_group（`prepare` 建一次工具链，`pr` 与 `suite` 并行），`ci.ym
 - `--profile merge`：`fast` + `smoke` + 本次 diff 命中的 `area`；
 - `--profile nightly`：全部。
 
-完整 gate / e2e / growth / native / backends / browser 都是 `nightly` tier，只由 main push
-与定时任务实跑；PR 与合并队列不再跑它们。
+完整 gate / e2e / growth / native / backends / browser / verify 都是 `nightly` tier，只由 main push
+与定时任务实跑；PR 与合并队列不再跑它们。纯 `.out` case 在 PR / main push 默认只解释；
+`vuna-tests-verify` 在 nightly / 发布前把 interp 与 compile+run 全量对拍。
 
 `vuna-jitter` 只在 nightly / 手动的 `suite` 组跑：读 `test/suite/costs.baseline` 的 top 20
 慢 case，`--repeat 5 --seed 1` 重跑，把 `jitter:` 行（runs / min / max / spread / flips）
@@ -428,7 +429,8 @@ bytes/lines/最长行/行尾空白、codegen 健康度计数（`let rec`、`Stri
 ## effect 测试的执行
 
 `vuna test` 的 effect 测试（`main : Eff ...`）在私有临时目录 `compile` + `build.sh` 后运行，
-产物不落对象库、没有跨 run 的二进制缓存。pure 测试仍走 `interpretFile`，不缓存。没有
+产物不落对象库、没有跨 run 的二进制缓存。纯 `.out` 默认只走进程内 `interp`；`--verify-compile`
+（夜间 `checks.vuna-tests-verify` / 发布前）才同时编译运行并断言两者逐字一致。没有
 coreutils `timeout` 时同一路径不加外部超时。REPL 的动作表达式同样在私有临时目录编译运行。
 
 ## 相关阅读

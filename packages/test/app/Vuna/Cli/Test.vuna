@@ -42,13 +42,16 @@ testArgs rest =
           case testTimeoutOf parsed of
             ErrC e => toolError (diagText e)
             OkC timeout =>
-              if flagSet parsed "all" then
-                allTests parsed jobs timeout
-              else
-                case parsed.positionals of
-                  [] => testRun parsed jobs timeout "."
-                  [dir] => testRun parsed jobs timeout dir
-                  _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
+              case testExecOf parsed of
+                ErrC e => toolError (diagText e)
+                OkC exec =>
+                  if flagSet parsed "all" then
+                    allTests parsed jobs timeout exec
+                  else
+                    case parsed.positionals of
+                      [] => testRun parsed jobs timeout exec "."
+                      [dir] => testRun parsed jobs timeout exec dir
+                      _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
 
 -- | 内部：`--jobs N|auto`——unit 缺省 1；`auto` = -1（交给 suite 的解析器）。
 testJobsOf : Parsed -> Check Int
@@ -70,6 +73,16 @@ testTimeoutOf parsed =
       case parsePositiveInt text of
         Nothing => err "--timeout requires a positive integer (seconds), got `${text}`"
         Just n => OkC n
+
+-- | 内部：`--exec auto|interp|compile`（缺省 `auto`）。
+testExecOf : Parsed -> Check String
+testExecOf parsed =
+  case flagValue parsed "exec" of
+    Nothing => OkC "auto"
+    Just "auto" => OkC "auto"
+    Just "interp" => OkC "interp"
+    Just "compile" => OkC "compile"
+    Just text => err "--exec must be auto|interp|compile, got `${text}`"
 
 -- | 内部：解析结果摊平成 unit 选项。
 testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> UnitOpts
@@ -104,8 +117,8 @@ testTimeoutSecs flagValueSecs =
         )
 
 -- | 内部：在一个目录上运行测试——目录必须先存在（exit 2），manifest 载入失败 exit 1。
-testRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Eff r Int
-testRun parsed jobs timeout dir =
+testRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> String -> Eff r Int
+testRun parsed jobs timeout exec dir =
   do
     dirR <- requireDirectory dir
     case dirR of
@@ -120,18 +133,18 @@ testRun parsed jobs timeout dir =
                 Just pkg =>
                   do
                     hasTest <- pathExistsDir "${packageDir pkg}/test"
-                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout (flagSet parsed "units-only") (skipUnits parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/test"
+                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout exec (flagSet parsed "units-only") (skipUnits parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/test"
                 Nothing =>
                   case workspace.workspaceMembers of
                     [] => toolFailure "workspace has no packages"
-                    pkgs => runCombined parsed jobs timeout (flagSet parsed "units-only") (skipUnits parsed) pkgs dir
+                    pkgs => runCombined parsed jobs timeout exec (flagSet parsed "units-only") (skipUnits parsed) pkgs dir
 
 -- ---------------------------------------------------------------
 -- `--all`：workspace 成员（family + unit）
 -- ---------------------------------------------------------------
 -- | 内部：`--all` 入口。
-allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Eff r Int
-allTests parsed jobs timeout =
+allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Eff r Int
+allTests parsed jobs timeout exec =
   if flagSet parsed "audit-ledger" then
     auditLedger parsed
   else
@@ -139,15 +152,15 @@ allTests parsed jobs timeout =
       pkgsR <- workspacePackages "."
       case pkgsR of
         ErrC e => toolFailure (diagText e)
-        OkC pkgs => runCombined parsed jobs timeout (flagSet parsed "units-only") (skipUnits parsed) pkgs "."
+        OkC pkgs => runCombined parsed jobs timeout exec (flagSet parsed "units-only") (skipUnits parsed) pkgs "."
 
 -- | 内部：是否跳过 unit 阶段（显式 `--no-units` 或 inventory / audit 只跑 suite discovery）。
 skipUnits : Parsed -> Bool
 skipUnits parsed = flagSet parsed "no-units" || flagSet parsed "inventory" || flagSet parsed "audit"
 
 -- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑 unit。
-runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Bool -> Bool -> List Package -> String -> Eff r Int
-runCombined parsed jobs timeout unitsOnly noUnits pkgs root =
+runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff r Int
+runCombined parsed jobs timeout exec unitsOnly noUnits pkgs root =
   case suiteShardOf parsed of
     ErrC e => toolError (diagText e)
     OkC shard =>
@@ -166,7 +179,7 @@ runCombined parsed jobs timeout unitsOnly noUnits pkgs root =
                       suitesR <- collectSuites pkgs
                       case suitesR of
                         ErrC e => toolError (diagText e)
-                        OkC suites => runSuites parsed jobs timeout shard repeat seed suites 0
+                        OkC suites => runSuites parsed jobs timeout exec shard repeat seed suites 0
                 if noUnits then
                   pure suiteRc
                 else
@@ -210,13 +223,15 @@ collectSuites (pkg :: rest) =
             )
 
 -- | 内部：依次跑包 suite；桶下标按序号轮转。
-runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> List Suite -> Int -> Eff r Int
-runSuites _ _ _ _ _ _ [] _ = pure 0
-runSuites parsed jobs timeout shard repeat seed (suite :: rest) k =
+runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> List Suite -> Int -> Eff r Int
+runSuites _ _ _ _ _ _ _ [] _ = pure 0
+runSuites parsed jobs timeout exec shard repeat seed (suite :: rest) k =
   do
     rc <-
-      runSuite (suiteOptsOf parsed jobs timeout (fmap (shiftShard k) shard) repeat seed suite) suite
-    more <- runSuites parsed jobs timeout shard repeat seed rest (k + 1)
+      runSuite
+        (suiteOptsOf parsed jobs timeout exec (fmap (shiftShard k) shard) repeat seed suite)
+        suite
+    more <- runSuites parsed jobs timeout exec shard repeat seed rest (k + 1)
     pure (if rc /= 0 then rc else more)
 
 -- | 内部：桶下标轮转——`(i + k) mod n`。
@@ -229,8 +244,8 @@ shiftShard k pair =
   in (s - s / n * n, n)
 
 -- | 内部：拆包选项（字段顺序与 `SuiteOpts` 一致）。
-suiteOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Int -> Int -> Suite -> SuiteOpts
-suiteOptsOf parsed jobs timeout shard repeat seed suite =
+suiteOptsOf : Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> Suite -> SuiteOpts
+suiteOptsOf parsed jobs timeout exec shard repeat seed suite =
   SuiteOpts
     "${suite.suiteRoot}/vuna.toml"
     jobs
@@ -259,6 +274,8 @@ suiteOptsOf parsed jobs timeout shard repeat seed suite =
     (flagSet parsed "inventory")
     repeat
     seed
+    exec
+    (flagSet parsed "verify-compile")
 
 -- | 内部：`--repeat N`（缺省 1）。
 suiteRepeatOf : Parsed -> Check Int
