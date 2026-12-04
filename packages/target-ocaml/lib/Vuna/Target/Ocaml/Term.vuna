@@ -563,8 +563,8 @@ let dtp_substring start len s =
 
 -- 单线程协作式 fiber 调度器运行时。
 -- 纤程 = OCaml 5 一次性续延；调度器在纤程外的循环里决定下一步跑谁，
--- 挂起经私有运行时效应（SchedYield/SchedAwait/SchedWaitScope*）。任务体是
--- `Eff Nil a`；Base.EffSched 经隐藏 intrinsic 调用 dtp_sched_* 原语。
+-- 挂起经私有运行时效应（SchedYield/SchedAwait/SchedWaitScope*）。动作入口经
+-- `dtp_sched_main` 在纤程 0 上运行；观测 runtime 从当前任务槽取 tid。
 dtSchedRuntime : String
 dtSchedRuntime = """(* ------------------------------------------------------------------ *)
 (* Single-threaded cooperative fiber scheduler.                        *)
@@ -945,7 +945,7 @@ let dtp_sched_main (th : unit -> 'a) : 'a =
     | Some v -> (Obj.obj v : 'a)
     | None -> failwith \"scheduler: main did not finish\"
 
-(* scheduler primitives exposed to Base.EffSched through hidden intrinsics *)
+(* internal scheduler helpers (used by dtp_sched_main and the obs tid lookup) *)
 
 let dtp_sched_fork (scope : int) (f : int -> 'a) : int =
   (dtp_sched_new_task scope (fun () -> Obj.repr (f 0))).sched_tid
@@ -2426,10 +2426,11 @@ inlineText _ _ = Nothing
 -- 数组 / 字节缓冲的程序 runtime 逐字节稳定（产物身份与缓存都依赖这一点）；`usesHost`
 -- 为 False 时产物也不链接 `unix.cmxa`。
 export dtRuntimeWith : Bool -> Bool -> Bool -> Bool -> Bool -> Bool -> Bool -> Bool -> Bool -> String
-dtRuntimeWith usesFloat usesTrace usesObs usesHost usesSched usesEff usesStr usesArr usesBuf =
+dtRuntimeWith usesFloat usesTrace usesObs usesHost entryIsAction usesEff usesStr usesArr usesBuf =
   let
-    -- 观测 runtime 的 `dtp_obs_tid` 读调度器的当前任务槽，所以 obs 也带调度器。
-    needsSched = usesSched || usesObs
+    -- 动作入口经 `dtp_sched_main` 驱动；观测 runtime 的 `dtp_obs_tid` 读调度器的
+    -- 当前任务槽。两者都要带调度器。
+    needsSched = entryIsAction || usesObs
     -- 效应机器是调度器（`Perform` + cleanup 表）与宿主 handler 的共同底座：
     -- 三条旗标任一命中都要带上它。纯值程序三者皆空，产物因此只有纯数据原语。
     usesEffRt = usesEff || needsSched || usesHost
