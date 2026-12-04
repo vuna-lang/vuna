@@ -1,15 +1,20 @@
 -- 多线程原语的宿主行为：spawn/join（含嵌套 / 重复 join / String 结果）、原子单元
 -- （fetchAdd 的 63-bit 回绕、exchange、CAS 成败）、互斥（lock/tryLock/unlock/withMutex）、
 -- 条件变量（signal 与 broadcast 唤醒全部等待者）。断言在末尾集中判定，失败打印 FAIL 并 exit 1。
+module Typed.Thread where
+
 import Base
+import Base.Data.Unit
 import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 import Base.Thread as Thread
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
 
 -- 断言失败时返回标签，成功返回空列表（末尾统一判定，避免每条断言都分叉）。
-check : String -> Bool -> List String
-check label ok = if ok then [] else [label]
+problem : String -> Bool -> List String
+problem label ok = if ok then [] else [label]
 
 addMany : Atomic -> Int -> Int -> Eff [] Int
 addMany cell k n =
@@ -125,8 +130,11 @@ awaitCount fuel cell n =
             _ <- Thread.yieldNow
             awaitCount k cell n
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
+export cases : List Case
+cases = [caseOf "base-thread/primitives" checkCase]
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
   do
     -- 1) 原子：exchange / CAS 成败 / store / fetchAdd 的 63-bit 回绕。
     a <- Thread.newAtomic 10
@@ -207,11 +215,5 @@ main =
     _ <- Thread.detach dt2
     detachedTotal <- awaitCount 100000 detachedCell 2
     let
-      bad = concatMap (\c => c) [check "exchange" (o1 == 10), check "cas-ok" (o2 == 20), check "cas-fail" (o3 == 30), check "store-load" (v == 5), check "fetchAdd-wrap" (wv == minInt), check "tryLock-held" (not held), check "tryLock-free" freeNow, check "nested" (nv == 8), check "string-result" (strLength sv == 6), check "double-join" (d1 == 42 && d2 == 42), check "four-threads" (mv == 4), check "currentId" (id0 >= 0), check "parallelism" (par >= 1), check "broadcast" (s1 == 0 && s2 == 0), check "mutex-count" (locked == 100), check "atomic-total" (atomicTotal == 600), check "signal" (signalled == 0), check "detach" (detachedTotal == 2)]
-    in case bad of
-      [] => pure ""
-      _ =>
-        do
-          _ <- consolePrint ("FAIL " ++ join " " bad ++ "\n")
-          _ <- exitWith 1
-          pure ""
+      bad = concatMap (\c => c) [problem "exchange" (o1 == 10), problem "cas-ok" (o2 == 20), problem "cas-fail" (o3 == 30), problem "store-load" (v == 5), problem "fetchAdd-wrap" (wv == minInt), problem "tryLock-held" (not held), problem "tryLock-free" freeNow, problem "nested" (nv == 8), problem "string-result" (strLength sv == 6), problem "double-join" (d1 == 42 && d2 == 42), problem "four-threads" (mv == 4), problem "currentId" (id0 >= 0), problem "parallelism" (par >= 1), problem "broadcast" (s1 == 0 && s2 == 0), problem "mutex-count" (locked == 100), problem "atomic-total" (atomicTotal == 600), problem "signal" (signalled == 0), problem "detach" (detachedTotal == 2)]
+    in check (expectTrue "base-thread" (bad == []) ("FAIL " ++ join " " bad))

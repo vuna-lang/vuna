@@ -105,3 +105,6 @@ dir = "test/corpus/stdlib"
 matrix = "pure-cross"
 check = false
 tags = ["stdlib"]
+
+[test-dependencies]
+vuna-test = "../test"
