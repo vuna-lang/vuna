@@ -61,10 +61,18 @@
 | 插值 | `"hi ${expr}"`，洞内是完整表达式 token 流 | `Frontend.Lexer`、`Loader.Resolve`、[templates.md](templates.md) |
 | 运算符字符集 | `! $ % & * + - . / < = > ? @ \ ^ \| ~ :` 连续成一个符号 token | `Frontend.Lexer.isOpChar` |
 | 保留语法符号 | `->` `=` `\|` `,` `\` `=>` `:` `.` `` ` `` 与括号 / 方括号 / 花括号；不能当可定义名 | `Frontend.Parser.Support.isSyntaxSym` |
-| layout | offside：顶层声明、`data` 构造子块、`case` 分支、`let`/`where` 绑定按块列对齐；跨行表达式必须缩进超过所在块列 | `Frontend.Parser` |
+| layout | offside：顶层声明、`data` 构造子块、`case` 分支、`let`/`where` 绑定按块列对齐；跨行表达式必须缩进超过所在块列。布局状态是显式帧栈（`LayoutBlock col` / `LayoutOff`），见下方「布局帧栈」 | `Frontend.Parser`、`Frontend.Parser.Support` |
 | 关键字 | 硬关键字表见 `Frontend.Lexer.isKeyword`；`export` / `abstract` 是软关键字（只在声明位置特定上下文生效） | `Frontend.Lexer` |
 | 私有构造子约定 | `_` 紧邻大写字母的标识符在模式里按构造子解析（`_C`）；单独 `_` 仍是通配，`_x` 是变量 | `Frontend.Parser.Support` |
 
+- **布局帧栈**：解析状态保存显式的 `Layout` 栈。`LayoutBlock col` 要求跨行 token 的列大于
+  `col`；`LayoutOff` 关闭布局，用于没有块边界的整段表达式（单表达式入口、class 头、模板洞）。
+  进入 `data` 构造子 / `case` 分支 / `let`·`where` 绑定 / `record` 字段 / class 成员 /
+  instance 体 / `do` 语句 / `handle` 子句这些块时压入首项列，退出恢复外层帧。
+  括号 / 分隔符不打开新帧：括号内的续行仍按外层块列判定（`case` 分支嵌在括号里也不能
+  低于外层块列）。
+- **`do` 裸表达式语句**：语句循环已经确认首 token 与语句列对齐，表达式入口跳过首 token 的
+  缩进判定；语句体后续行仍按 do 语句列判定。
 - **`case` 分支块的收尾**：分支之后比分支列更深的 token，只有「不属于表达式之后的收尾」
   时才是缩进错误（`PS_UnexpectedIndentAfterCaseAlt`）。收尾 token 按语法角色判定：
   闭括号（`tokBracketStep` 结构化判定，含 `}`）、`,` / `;`、以及 `then` / `else` / `in` /
