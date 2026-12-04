@@ -120,7 +120,7 @@ elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fi
               -- 声明位置按 codegen 同一视角判定（未解元变量按可表示），否则投影里的 cast
               -- 与字典构造子的字段表示会错配。
               fieldCtx = bindClassParams paramsKinds emptyCtx
-              opaqueFields = map (\t => isOpaqueRuntimeTyDecl ecSup fieldCtx (eval (ctxEnv fieldCtx) t) || valueHasImplicitPi (eval (ctxEnv fieldCtx) t)) fieldTys
+              opaqueFields = map (\t => isOpaqueRuntimeTyDecl ecSup fieldCtx (eval (ctxEnv CtxEnvDeclared fieldCtx) t) || valueHasImplicitPi (eval (ctxEnv CtxEnvDeclared fieldCtx) t)) fieldTys
               projBodies = projectionDefsOpaque opaqueFields tname (length paramNames) methodsP fieldTys nFields
               cls = DtClass tname paramNames superTys projs fieldTys projSpans
               ec2 = ecAddClass (ecAddData ecSup dd) cls
@@ -725,7 +725,10 @@ instBodyCtx info = instBodyCtxGo (instanceTeleCtx (instSigTele info)) (instSigCt
 instBodyCtxGo : Ctx -> List Term -> Int -> Ctx
 instBodyCtxGo ctx [] k = ctx
 instBodyCtxGo ctx (t :: rest) k =
-  instBodyCtxGo (ctxBindValue (ctxDictName k) (eval (ctxEnv ctx) (shift 0 k t)) ctx) rest (k + 1)
+  instBodyCtxGo
+    (ctxBindValue (ctxDictName k) (eval (ctxEnv CtxEnvDeclared ctx) (shift 0 k t)) ctx)
+    rest
+    (k + 1)
 
 ctxDictName : Int -> String
 ctxDictName k = "_ctx${k}"
@@ -1084,7 +1087,7 @@ resolveRigidGoalsGo globals ctx sp minCid ((g@(Constraint cid kind m dom cspan c
       -- 延迟队列跨定义累积：别的定义留下的目标原样退回，不当作本实例的 ctx 需求。
       ErrC e => tcErr1 sp (InstanceContextMissing (showValue dom)) (showValue dom)
       OkC (rep, ec1) =>
-        case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv ctx) rep) of
+        case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) rep) of
           OkC sols2 => resolveRigidGoalsGo globals ctx sp minCid rest kept ((m, rep) :: acc) (ecPutSols ec1 (solsList sols2))
           -- 解不进去就不许替换：acc 不变、goal 退回 kept（与 `solveCtxGoalsGo` /
           -- `Driver.solveDeclaredDictGoalsGo` 的失败分支同形）。残留的未解 ?m 会在收尾

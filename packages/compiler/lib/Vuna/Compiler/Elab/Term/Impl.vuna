@@ -49,7 +49,7 @@ branchBinderOpaque ec ctx i =
         -- 分支 binder 的运行时表示由**构造子 telescope 的字段类型**决定（声明侧），
         -- 而不是 case 精化后的类型：`res x` 在具体索引下可能归约成 Int，但声明仍是
         -- 不透明值。所以这里用未代入 case 精化的类型求值。
-        v = eval (ctxEnv ctx) (shift 0 (i + 1) ty)
+        v = eval (ctxEnv CtxEnvDeclared ctx) (shift 0 (i + 1) ty)
         r = isOpaqueRuntimeTyIn ec ctx v
       in r
     Nothing => False
@@ -1248,7 +1248,7 @@ inferAnnFuel fuel globals ctx ec value ty _sp =
           case pt of
             (tyTerm, _, ec1) =>
               let
-                tyVal = eval (ctxEnv ctx) tyTerm
+                tyVal = eval (ctxEnv CtxEnvDeclared ctx) tyTerm
               in Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec1 value tyVal) (
                   \p =>
                     case p of
@@ -1634,7 +1634,7 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
                   (metaTerm, ec1) =>
                     let
                       ec2 = ecAddConstraint ec1 CkRow m dom (Just sp) (ctxDepth ctx)
-                    in Vuna.Compiler.Base.Common.bind (inferArgsGo (fuel - 1) globals ctx ec2 (applyClosure clo (eval (ctxEnv ctx) metaTerm)) args sp hint) (
+                    in Vuna.Compiler.Base.Common.bind (inferArgsGo (fuel - 1) globals ctx ec2 (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
                         \p =>
                           case p of
                             (argTerms, resTy, ec3) => OkC ((::) (metaTerm, Rig0) argTerms, resTy, ec3)
@@ -1646,7 +1646,7 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
                   (metaTerm, ec1) =>
                     let
                       ec2 = ecAddConstraint ec1 CkRow m dom (Just sp) (ctxDepth ctx)
-                    in Vuna.Compiler.Base.Common.bind (inferArgsGo (fuel - 1) globals ctx ec2 (applyClosure clo (eval (ctxEnv ctx) metaTerm)) args sp hint) (
+                    in Vuna.Compiler.Base.Common.bind (inferArgsGo (fuel - 1) globals ctx ec2 (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
                         \p =>
                           case p of
                             (argTerms, resTy, ec3) => OkC ((::) (metaTerm, Rig0) argTerms, resTy, ec3)
@@ -1738,7 +1738,7 @@ deferDictBinderFuel fuel globals ctx ec dom clo args sp hint =
       m = ecNext ec
     in case newMetaAt sp ctx ec of
       (metaTerm, ec1) =>
-        Vuna.Compiler.Base.Common.bind (inferArgsGo (fuel - 1) globals ctx (ecAddConstraint ec1 CkDict m (forceVal ec1 dom) (Just sp) (ctxDepth ctx)) (applyClosure clo (eval (ctxEnv ctx) metaTerm)) args sp hint) (
+        Vuna.Compiler.Base.Common.bind (inferArgsGo (fuel - 1) globals ctx (ecAddConstraint ec1 CkDict m (forceVal ec1 dom) (Just sp) (ctxDepth ctx)) (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
             \p =>
               case p of
                 (argTerms, resTy, ec2) => OkC ((::) (metaTerm, RigOmega) argTerms, resTy, ec2)
@@ -2113,12 +2113,12 @@ overValueCandidateMatches : List (String, Term) -> Ctx -> Ec -> Value -> String 
 overValueCandidateMatches globals ctx ec expected target =
   case valueLookup globals ec target of
     Just (VEDef ty) =>
-      case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) (eval (ctxEnv ctx) ty) expected of
+      case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) (eval (ctxEnv CtxEnvDeclared ctx) ty) expected of
         OkC _ => True
         ErrC _ => False
     -- 重载候选里可以同时有值与构造子：构造子按自身类型比较。
     Just (VECtor ctor) =>
-      case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) (eval (ctxEnv ctx) ctor.dtCtorType) expected of
+      case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) (eval (ctxEnv CtxEnvDeclared ctx) ctor.dtCtorType) expected of
         OkC _ => True
         ErrC _ => False
     _ => False
@@ -2129,9 +2129,10 @@ overValueCandidateMatches globals ctx ec expected target =
 overValueAppCandidateMatches : List (String, Term) -> Ctx -> Ec -> Value -> String -> Bool
 overValueAppCandidateMatches globals ctx ec expected target =
   case valueLookup globals ec target of
-    Just (VEDef ty) => overValueAppResultMatches ctx ec expected (eval (ctxEnv ctx) ty)
+    Just (VEDef ty) =>
+      overValueAppResultMatches ctx ec expected (eval (ctxEnv CtxEnvDeclared ctx) ty)
     Just (VECtor ctor) =>
-      overValueAppResultMatches ctx ec expected (eval (ctxEnv ctx) ctor.dtCtorType)
+      overValueAppResultMatches ctx ec expected (eval (ctxEnv CtxEnvDeclared ctx) ctor.dtCtorType)
     _ => False
 
 overValueAppResultMatches : Ctx -> Ec -> Value -> Value -> Bool
@@ -2401,7 +2402,7 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             Vuna.Compiler.Base.Common.bind (checkTypeFuel (fuel - 1) globals ctx ec t) (
                 \pt =>
                   case pt of
-                    (tyTerm, _, ec1) => checkEFuel (fuel - 1) globals ctx ec1 v (eval (ctxEnv ctx) tyTerm)
+                    (tyTerm, _, ec1) => checkEFuel (fuel - 1) globals ctx ec1 v (eval (ctxEnv CtxEnvDeclared ctx) tyTerm)
               )
           Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           _ => checkAppFuel (fuel - 1) globals ctx ec (EVar n fsp) [v, t] expected (nodeRefSpan sp)
@@ -2751,7 +2752,7 @@ stripPisWithMetas fuel ctx ec v =
     case forceVal ec v of
       VPi _ _ _ _ clo =>
         case newMeta ctx ec of
-          (metaTerm, ec1) => stripPisWithMetas (fuel - 1) ctx ec1 (applyClosure clo (eval (ctxEnv ctx) metaTerm))
+          (metaTerm, ec1) => stripPisWithMetas (fuel - 1) ctx ec1 (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm))
       _ => OkC (v, ec)
 
 -- | 判断值的头部是否是元变量（含裸元变量与带实参元变量）：期望结果类型 hint
