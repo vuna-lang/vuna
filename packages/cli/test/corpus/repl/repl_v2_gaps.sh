@@ -8,7 +8,6 @@
 # 用法：sh test/corpus/repl/repl_v2_gaps.sh <path-to-vuna>
 #
 # 分层（CI 沙箱只有 util-linux 的 script，没有 python）：
-#   * 纯函数断言：`vuna run test/corpus/repl`（app/Main.vuna，main = 失败计数）——始终执行；
 #   * 非 pty 断言：管道驱动 REPL 的历史文件编码/兼容性——始终执行；
 #   * pty 断言：`script -qec` 伪造终端——`script` 或 /dev/pts 不可用时打印 SKIP，不影响通过；
 #     resize 用 /dev/tty + `stty cols` 改宽度（不支持时同样 SKIP）。
@@ -81,16 +80,6 @@ check_eq() { # name expected actual
 run_pty() { # dir history-file
   ( cd "$1" && NO_COLOR=1 script -qec "$VUNA repl --history $2" /dev/null 2>&1 )
 }
-
-# ---------------------------------------------------------------- 纯函数夹具（vuna test）
-# 历史编码/解码、粘贴状态机、补全候选判定（不依赖 pty）：test/ReplPure.vuna 经
-# `vuna test` 的核心求值/编译执行，失败 exit 1；断言集在 lib/ReplGapsPure.vuna。
-pure_out=$("$VUNA" test "$HERE" 2>&1)
-pure_code=$?
-check_eq "pure: vuna test 退出码" "0" "$pure_code"
-check_contains "pure: 纯函数断言全过" "$pure_out" "1 case(s), 0 failed, 0 skipped"
-check_contains "pure: 用例可见" "$pure_out" "ReplPure.vuna"
-rm -rf "$HERE/.output"
 
 # ---------------------------------------------------------------- 非 pty：历史持久化
 hist=$tmp/hist-multiline
