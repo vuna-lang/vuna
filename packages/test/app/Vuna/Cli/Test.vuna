@@ -93,6 +93,7 @@ testOptsOf parsed jobs timeout shard =
     (flagValues parsed "matrix")
     (flagValues parsed "area")
     (flagValues parsed "backend")
+    (flagValues parsed "case")
     shard
     (flagSet parsed "list")
     (flagSet parsed "verbose")
