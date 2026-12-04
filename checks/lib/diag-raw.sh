@@ -2,13 +2,13 @@
 # 诊断门禁：compiler 内的源码/清单诊断不得再走裸字符串 `err`。
 #
 # 允许的残留（纯工具/构建错误，exit 2，无源码 span）：
-#   CompilerCli.vuna / Compile.vuna / Dt.vuna
+#   CompilerCli.vuna / Compile.vuna / Dt.vuna / Dt/AutoSig.vuna
 set -eu
 
 root=$(pwd)
 cd "$root"
 
-allowed='CompilerCli\.vuna|Compile\.vuna|Dt\.vuna|TargetBuild\.vuna'
+allowed='CompilerCli\.vuna|Compile\.vuna|Dt\.vuna|Dt/AutoSig\.vuna|TargetBuild\.vuna'
 
 bad=$(grep -rn 'err "' --include='*.vuna' packages/compiler/lib packages/compiler-base/lib packages/ir/lib packages/target-ocaml/lib packages/target-native/lib packages/target-wasm/lib 2>/dev/null | grep -Ev "/(${allowed}):" || true)
 if [ -n "$bad" ]; then
