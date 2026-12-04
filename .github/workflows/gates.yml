@@ -1,9 +1,10 @@
 name: gates
 
-# PR 的细粒度门禁：`_build.yml` 的 prepare job 先算 labels（checkout 之后、装 Nix
-# 之前），再预热工具链并按 labels 跑 `checks plan`（prewarm 之后，直接复用本 job
-# 已建好的工具链）。三者共用一个 runner，不再为 labels / plan 各装一次 Nix。
-# `gates / run` 是 required check：PR 上只跑 `--profile pr`（fast + smoke）；
+# PR / merge_group 的唯一门禁 workflow：`_build.yml` 的 prepare job 先算 labels
+# （checkout 之后、装 Nix 之前），再预热工具链并按 labels 跑 `checks plan`（prewarm
+# 之后，直接复用本 job 已建好的工具链）。三者共用一个 runner，不再为 labels / plan
+# 各装一次 Nix；`pr` 与 `suite` 共用这一次构建，并行执行各自的检查。
+# `pr / run` 与 `gates / run` 都是 required check：PR 上只跑 `--profile pr`（fast + smoke）；
 # merge_group 上跑 `--profile merge`（fast + smoke + 本次 diff 命中的 area 切片）。
 # 完整 gate / e2e / growth / native 由 main push 与 nightly 承接。
 # 计划失败时 precondition 让 `gates / run` 保持失败，不会因为 job 被跳过而卡在 Expected。
@@ -42,6 +43,23 @@ jobs:
       plan-profile: ${{ github.event_name == 'merge_group' && 'merge' || 'pr' }}
       push: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
 
+  # 必需的 fmt / lint / 自检：与 suite 共用 prepare 建好的工具链，并行跑。
+  # main push 上同名 job 仍在 ci.yml（`pr / run` 两边只会在各自事件里出现一次）。
+  pr:
+    needs: prepare
+    # prepare 失败也要跑：required check 必须给出结论，而不是停在 Expected。
+    if: always() && !cancelled()
+    uses: ./.github/workflows/_check.yml
+    secrets: inherit
+    with:
+      group: pr
+      timeout: 30
+      jobs: 2
+      eval: true
+      prewarm: true
+      # `pr` 组在 `devShells.check` 里直接跑脚本，不再建 `checks.*` 派生。
+      runner: true
+
   # matrix：area 切片、smoke、native 窄档各占一个 runner，轻量检查合成一个 core 项。
   # 每项都带自己的 `refs` 与片内并发，`_check.yml` 用 `use-refs` 直接执行。
   suite:
@@ -70,7 +88,7 @@ jobs:
   # `!cancelled()`：needs 失败也照常跑（用 precondition 报结论），但 concurrency
   # 取消这次运行时不留下一个失败 check。
   gates:
-    needs: [prepare, suite]
+    needs: [prepare, pr, suite]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/_check.yml
     secrets: inherit
@@ -79,6 +97,6 @@ jobs:
       timeout: 5
       # 不装 Nix、不跑检查：只聚合结论，required check 的名字保持不变。
       setup: false
-      # prepare 失败（labels / plan / build 任一）或 suite 失败都不能算绿；suite
-      # 未生成重件时允许 skipped。
-      precondition: ${{ (needs.prepare.result == 'success' && (needs.suite.result == 'success' || needs.suite.result == 'skipped')) && 'success' || format('prepare={0} suite={1}', needs.prepare.result, needs.suite.result) }}
+      # prepare 失败（labels / plan / build 任一）、pr 失败或 suite 失败都不能算绿；
+      # suite 未生成重件时允许 skipped。
+      precondition: ${{ (needs.prepare.result == 'success' && needs.pr.result == 'success' && (needs.suite.result == 'success' || needs.suite.result == 'skipped')) && 'success' || format('prepare={0} pr={1} suite={2}', needs.prepare.result, needs.pr.result, needs.suite.result) }}
