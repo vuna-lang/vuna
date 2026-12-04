@@ -856,7 +856,7 @@ refineValue refs fuel v =
       VApp f a => VApp (refineValue refs (fuel - 1) f) (refineValue refs (fuel - 1) a)
       VCase scrut alts => VCase (refineValue refs (fuel - 1) scrut) (map (refineAlt refs (fuel - 1)) alts)
       VProj base c tele i fi => refineProj refs (fuel - 1) (refineValue refs (fuel - 1) base) c tele i fi
-      VIf c th el => VIf (refineValue refs (fuel - 1) c) (refineValue refs (fuel - 1) th) (refineValue refs (fuel - 1) el)
+      VIf c th el => VIf (refineValue refs (fuel - 1) c) (refineClo refs (fuel - 1) th) (refineClo refs (fuel - 1) el)
       VMeta m sp => VMeta m (map (refineValue refs (fuel - 1)) sp)
       VType _ => v
       VPi _ _ _ _ _ => v
@@ -872,6 +872,10 @@ refineValue refs fuel v =
 refineAlt : List (Int, Value) -> Int -> VCaseAlt -> VCaseAlt
 refineAlt refs fuel (VCaseAlt name binders (Closure env body)) =
   VCaseAlt name binders (Closure (map (refineValue refs fuel) env) body)
+
+-- | `if` 分支 thunk 的闭包环境同样代入精化（分支体读环境，不在体内直接引用 level）。
+refineClo : List (Int, Value) -> Int -> Closure -> Closure
+refineClo refs fuel (Closure env body) = Closure (map (refineValue refs fuel) env) body
 
 -- 记录投影：base 代入精化后若是构造子值就直接取字段（iota）并继续代入——字段本身也可能是
 -- 待精化的 binder，漏掉它投影会停在构造子字段上；base 仍是中性时保留卡住的投影

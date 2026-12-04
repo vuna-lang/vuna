@@ -231,7 +231,9 @@ export data Value(..) : Type where
   VInt : Int -> Value
   VStr : String -> Value
   VBool : Bool -> Value
-  VIf : Value -> Value -> Value -> Value
+  -- 条件（WHNF）+ 两个分支的 thunk：条件未归约到 `Bool` 时两支保持未求值，
+  -- 选中分支由 `Core.Eval` 在需要时求值。
+  VIf : Value -> Closure -> Closure -> Value
   -- `Float` 值（放末尾保持既有 tag 顺序）：载荷是宿主 double，算术与比较不经过文本。
   VFloat : Float -> Value
   -- canonical Nat 字面量值：`0 <= n <= max_int`；`VCon Zero/Succ` 是它的视图。
@@ -937,7 +939,7 @@ hasUnsolvedMetaValueFuel fuel sols v =
       VCase scrut alts => hasUnsolvedMetaValueFuel (fuel - 1) sols scrut || hasUnsolvedMetaCaseAltsFuel (fuel - 1) sols alts
       -- tele 只有字段名 / multiplicity，不携带值；底座的 lambda 闭包体由值扫描下钻。
       VProj base _c _i _fi _n => hasUnsolvedMetaValueFuel (fuel - 1) sols base
-      VIf c th el => hasUnsolvedMetaValueFuel (fuel - 1) sols c || hasUnsolvedMetaValueFuel (fuel - 1) sols th || hasUnsolvedMetaValueFuel (fuel - 1) sols el
+      VIf c th el => hasUnsolvedMetaValueFuel (fuel - 1) sols c || hasUnsolvedMetaCloFuel (fuel - 1) sols th || hasUnsolvedMetaCloFuel (fuel - 1) sols el
       VType _l => False
       VInt _n => False
       VStr _s => False
@@ -1008,7 +1010,7 @@ levelEscapes limit depth (VCase scrut alts) =
 -- tele 只有字段名 / multiplicity，不携带值；底座里的闭包由值遍历下钻。
 levelEscapes limit depth (VProj base c i fi n) = levelEscapes limit depth base
 levelEscapes limit depth (VIf c th el) =
-  levelEscapes limit depth c || levelEscapes limit depth th || levelEscapes limit depth el
+  levelEscapes limit depth c || levelEscapesClo limit th || levelEscapesClo limit el
 levelEscapes limit depth (VType l) = False
 levelEscapes limit depth (VInt n) = False
 levelEscapes limit depth (VNat n) = False

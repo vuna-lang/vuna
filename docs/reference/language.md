@@ -42,7 +42,7 @@
   效果内建（`Eff [] Int`）。没有 manifest 门控；见 [primitives.md](primitives.md) 的
   效果原语与宿主层一节；
 - `&&` / `||` 短路求值：先求左操作数，左侧能决定结果时不求值右侧（核心求值器与 codegen
-  一致）；
+  一致）；`if` 同样只求选中分支，条件卡在变量上时保持 stuck、不擅自选支；
 - `where` 子句：函数体后的绑定块与 `let` 共用同一套模型（顺序作用域 + 可选签名），其中
   `where` 块要求每个绑定写显式签名；见下节；
 - 类型身份：`Int` / `String` 是语言 primitive 类型；`Bool` / `List` / `Nat` 是 base 的
