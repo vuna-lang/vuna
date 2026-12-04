@@ -211,7 +211,7 @@ binder 全量拷进 `$env` 数组（与 native 同策略），闭包应用经 `$
 | 其它 | `arrayEmpty`（空数组值）；`@vuna@log@on`（恒 `False`）/ `@vuna@log@emit`（恒 `0`）；obs 叶子桩（见下） |
 
 契约 ↔ 表的一致性（`irInlineArity` 的 arity、未实现符号清单）由
-`packages/target-wasm/test/RuntimeTable.vuna` 冻结（CI 的 `vuna test` 会跑）。
+`packages/target-wasm/test/Typed/RuntimeTable.vuna` 冻结（CI 的 `vuna test` 会跑）。
 
 - **运行时错误报告**统一为 `vuna: runtime error: <msg>\n`（stderr，exit 2），与 OCaml
   报告器 `dt_report_exn` 的第一行一致；`assert` / `todo` 分别加 `assertion failed: ` /
