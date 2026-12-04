@@ -1194,6 +1194,7 @@ writeIfaceShadowGo ctx checked pre clean =
                   unwritten = missingNamesOf required (map msNameOf modules)
                   -- 只写脏模块（干净模块的接口已在它的地址上）。
                   toWrite = filter (\mi => not (memName (msNameOf mi) cleanNames)) modules
+                  partialOk = contextIsTest ctx
                 in do
                   -- **只写完整的导出面**：一次 check 若没覆盖包的某个导出模块（典型：入口没
                   -- import 它，且它不是入口闭包的一部分），就不写接口 —— 否则同一个地址会先后
@@ -1203,7 +1204,12 @@ writeIfaceShadowGo ctx checked pre clean =
                   --
                   -- 判据只看导出面：lib 根下**未导出**的模块（只服务本包内部）不参与判据，
                   -- 因此「入口闭包 == 导出面」的包第一遍就写全，不会每轮补跑第二遍。
-                  if length unwritten > 0 then
+                  --
+                  -- 测试上下文是例外：它多一个 `<pkg>/test` 模块根、没有独立的整包导出面
+                  -- 检查来补写；如果也要求一次覆盖全部导出面，test 接口永远写不出去，每个
+                  -- 入口都会退化成完整闭包精化。测试上下文有独立的 `pkgEnv` / 地址命名空间，
+                  -- 与库上下文不会写同一个地址，因此允许按入口闭包部分写入。
+                  if length unwritten > 0 && not partialOk then
                     do
                       let
                         _ = log! "debug" "iface-skip partial closure=${length own} required=${length required} covered=${length modules} missing=${join "," unwritten}"
