@@ -618,6 +618,7 @@ wrapAppLocIfRaises sp irF app =
     Just sym => wrapRtLocIfRaises sp sym app
     Nothing => app
 
+-- | 沿 `IrApp` / `IrCast` 取应用头符号；用于判断调用点是否是可能失败的运行时内建。
 irHeadRtSym : Ir -> Maybe IrRtSym
 irHeadRtSym (IrRt sym) = Just sym
 irHeadRtSym (IrApp _ f _) = irHeadRtSym f
