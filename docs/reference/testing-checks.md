@@ -14,12 +14,13 @@ CI 与本地都用 `devShells.check` / `check-native` 里的 `vuna-dev checks ru
 
 门禁分组在 `checks/groups.nix`（从 registry 派生），PR 增量计划在
 `checks/registry.toml` 的 `[plan]`；`vuna-dev checks plan` 只做计划，执行走
-`nix develop .#check -c vuna-dev checks run`。`.github/workflows/ci.yml` 跑固定分组，
-`_check.yml` 是共用的 setup → 运行 → 汇总流程：
+`nix develop .#check -c vuna-dev checks run`。`.github/workflows/gates.yml` 负责 PR /
+merge_group（`prepare` 建一次工具链，`pr` 与 `suite` 并行），`ci.yml` 只跑 main push /
+定时 / 手动的固定分组；`_check.yml` 是共用的 setup → 运行 → 汇总流程：
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
-| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` / `vuna-test-ledger` | main push、所有 PR（`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
+| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` / `vuna-test-ledger` | main push（`ci.yml`）、所有 PR / merge_group（`gates.yml`；`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units-shard-0..3` | 本地全量；CI main push 另用 `gate-shard-*` 与 `units-shard-*` |
 | `slices` | 7 个 `vuna-tests-*` area 切片 | 合并队列按本次 diff 的 area 选，作为独立 matrix job；本地 `vuna-dev checks run --group slices` |
 | `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR / 合并队列按 area 选；本地 `vuna-dev checks run --group smoke` |
