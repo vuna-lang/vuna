@@ -34,9 +34,10 @@
 
 **单线程 fiber 调度器**：
 
-`Base.EffSched` / `Base.EffMutex` / `Base.EffChannel` 已作为死代码删除（commit `1c90517`）；
-`prim_sched*` 与本文旧描述的清理由 gh#100 跟踪。当前多线程走 `Base.Thread`
-（`spawn`/`join` / `Mutex` / `Condvar` / `Atomic`），见 [primitives.md](primitives.md) §6.2。
+`Base.EffSched` / `Base.EffMutex` / `Base.EffChannel` 与对应的 `prim_sched*` 原语已删除
+（commit `1c90517`、gh#100）；调度器 runtime 只服务 `main` 钩子与观测。当前多线程走
+`Base.Thread`（`spawn`/`join` / `Mutex` / `Condvar` / `Atomic`），见
+[primitives.md](primitives.md) §6.2。
 
 ### 8.6 效应标签（库层 + 一条工具链真实路径）
 

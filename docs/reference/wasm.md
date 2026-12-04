@@ -252,7 +252,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
   （浏览器不能用同步忙等阻塞事件循环）；`isTty` 恒 `False`（WASI preview1 无 isatty，stdout 终端性不可知，保守按管道处理）。
 - **未实现的宿主操作**走 `$rt_hostTrap<n>`：运行期 `vuna: runtime error: wasm host
   operation is not implemented` + exit 2，不返回伪造结果。`@vuna@host@tryReadFileRange` /
-  `trySymlink` 与 Sched 家族是这条路径。文件系统其余 `@vuna@host@try*` 叶子直连真实实现
+  `trySymlink` 是这条路径。文件系统其余 `@vuna@host@try*` 叶子直连真实实现
   （`tryReadFile` / `tryWriteFile` / `tryWriteFileAtomic` / `tryReadDir` / `tryIsDirectory` /
   `tryMakeDir` / `tryRemoveFile` / `tryRemoveTree` / `tryRename` / `tryMakeDirExclusive` /
   `fileExists` / `fileMtime` / `fileSize`），是 base `FsOp` handler 走的可用路径；
@@ -260,7 +260,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
   `@vuna@host@realPath` 也直连真实实现。
 
 **明确拒绝**（`RtUnsupported` → 引用点 `WasmUnsupported`，带符号名）：未列入符号表的
-契约符号，例如 Sched 家族（`prim_sched*`）、线程同步原语（`mutex*` / `condvar*` / `atomic*`，
+契约符号，例如线程同步原语（`mutex*` / `condvar*` / `atomic*`，
 文案点明是 target 能力而非待补缺口）与网络宿主原语（`@vuna@host@tryNet*`）。
 线程调度子集（`spawn` / `join` / `detach` / `yield` / `id` / `parallelism`）在 wasm 上按单线程顺序退化：
 `spawn` 立即执行任务体并把结果装进 cell，`join` 读回，`detach` 丢弃句柄，`parallelism` 恒 1。

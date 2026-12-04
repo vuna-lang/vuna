@@ -342,9 +342,10 @@ imports、`msSource`、`msIfaceHash`、`msDepHashes`、`msDefLocs`。
 Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本里是否出现 `Unix.`
 决定链不链接 `unix.cmxa`——原语语义见 [primitives.md](primitives.md)。`dtRuntimeWith` 按程序级
 旗标（`IrShared`（`Ir.Model`）的 `irSharedUsesFloat` / `irSharedUsesTrace` / `irSharedUsesObs` /
-`irSharedUsesHost` / `irSharedUsesSched` / `irSharedUsesEff`）**按需追加**运行时段：不引用
-浮点 / tracing / 观测 / 宿主 / 调度器 / 效应机器的程序，产物里根本没有那些代码（因此关闭口径下
-产物逐字节不变）。字符串 / 数组 / 字节缓冲 helper（`dtStrRuntime` / `dtArrRuntime` /
+`irSharedUsesHost` / `irSharedUsesEff`）**按需追加**运行时段：不引用
+浮点 / tracing / 观测 / 宿主 / 效应机器的程序，产物里根本没有那些代码（因此关闭口径下
+产物逐字节不变）。调度器 runtime 不存旗标：动作入口（`dtp_sched_main`）与观测
+（当前任务槽）各自触发它。字符串 / 数组 / 字节缓冲 helper（`dtStrRuntime` / `dtArrRuntime` /
 `dtBufRuntime`）另按**剪枝后保留单元**的文本里是否引用对应 helper 名决定：纯数值程序的
 `Vuna_runtime.ml` 不带 `bi_str*` / `dt_show_string` / `dtp_array*` / `dtp_mbuf*`，因此
 `String` / `Bytes` / `List` / `Array` / `Char` 整串 stdlib 模块都不进产物启动路径。
