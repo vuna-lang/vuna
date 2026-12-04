@@ -806,7 +806,7 @@ let v_holeSpan = (fun (mc0 : string) (mc1 : Base_dSource.t_Pos) -> (match mc1 wi
 ))
 
 # 2206 "Vuna/Compiler/Frontend/Parser.vuna"
-let v_toksFuel = (fun (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> ((128 * (B_dData_dList.v_length toks)) + 1024))
+let v_toksFuel = (fun (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (Frontend_dParser_dSupport.v_stateFuelFor (B_dData_dList.v_length toks)))
 
 # 2210 "Vuna/Compiler/Frontend/Parser.vuna"
 let rec v_textPartsOf = (fun (mc0 : Frontend_dLexer.t_TmplPart B_dData_dList.t_List) -> (match mc0 with
