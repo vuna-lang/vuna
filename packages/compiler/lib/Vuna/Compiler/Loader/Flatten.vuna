@@ -969,7 +969,9 @@ preloadedImports allowed preloaded =
     names = List.nubNames (List.concatMap preloadedImportNamesOf preloaded)
     visible =
       case allowed of
-        Nothing => names
+        -- 没有 root 包（ad-hoc / base-only）时没有“root 导出面”可依；预置模块的
+        -- import 不在这里展开，避免把依赖包的私有模块当 root 模块加载。
+        Nothing => []
         Just exports => List.filter (\n => memName n exports) names
   in map (\n => Import n False Nothing noNodeRef) visible
 
