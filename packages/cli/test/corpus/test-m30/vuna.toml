@@ -14,3 +14,6 @@ members = ["member"]
 vuna-base = "../../../../../packages/base"
 
 # IoPass.vuna 直接调用 prim_print（无 manifest 门控）；其余测试走宿主层或纯值。
+
+[test-dependencies]
+vuna-test = "../../../../../packages/test"

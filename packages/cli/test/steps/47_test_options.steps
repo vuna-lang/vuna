@@ -2,12 +2,12 @@
 #     统一报告格式（pass/fail/skip + case id + 汇总）。
 #     夹具 $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30（root + member workspace + bad-* 独立失败夹具）复制到
 #     case 私有 $TMPDIR，重写所有 vuna.toml 的 vuna-base，避免与 §42/§47a 争 .output。
-run: dst="$TMPDIR/m38-test-m30"; rm -rf "$dst"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30 "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
+run: dst="$TMPDIR/m38-test-m30"; rm -rf "$dst"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30 "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|; s|^vuna-test = .*|vuna-test = "'"$VUNA_SUITE_ROOT/packages/test"'"|' {} +
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --list 2>&1
 exit: 0
-out-contains: test-m30/unit/PureInt.vuna
-out-contains: test-m30-member/unit/PureMember.vuna
+out-contains: test-m30/typed/Typed/PureInt.vuna
+out-contains: test-m30-member/typed/Typed/PureMember.vuna
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter Pure 2>&1
 exit: 0
 out-contains: 4 case(s), 0 failed, 0 skipped
@@ -20,19 +20,19 @@ exit: 0
 out-contains: 0 case(s), 0 failed, 0 skipped
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter IoPass --verbose 2>&1
 exit: 0
-out-contains: pass test-m30/unit/IoPass.vuna (
+out-contains: pass test-m30/typed/Typed/IoPass.vuna (
 out-contains: total:
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter 2>&1
 exit: 2
 # fail-fast：root 组失败、member 组通过；默认会跑到 member，fail-fast 不会。
 # 夹具在 $TMPDIR 现场构造（绝对 vuna-base 避免落回仓库）。
-run: ff="$TMPDIR/m38-ff"; mkdir -p "$ff/app" "$ff/test" "$ff/member/app" "$ff/member/test"; printf '[package]\nname = "m38-ff"\n\n[workspace]\nmembers = ["member"]\n\n[dependencies]\nvuna-base = "%s"\n' "$VUNA_BASE" >"$ff/vuna.toml"; printf '[package]\nname = "m38-ff-member"\n\n[dependencies]\nvuna-base = "%s"\n' "$VUNA_BASE" >"$ff/member/vuna.toml"; printf 'main : Int\nmain = 0\n' >"$ff/app/Main.vuna"; printf 'main : Int\nmain = 0\n' >"$ff/member/app/Main.vuna"; printf 'main : Int\nmain = 1\n' >"$ff/test/Fail.vuna"; printf 'main : Int\nmain = 0\n' >"$ff/member/test/Pass.vuna"
+run: ff="$TMPDIR/m38-ff"; mkdir -p "$ff/app" "$ff/test/Typed" "$ff/member/app" "$ff/member/test/Typed"; printf '[package]\nname = "m38-ff"\n\n[workspace]\nmembers = ["member"]\n\n[dependencies]\nvuna-base = "%s"\n\n[test-dependencies]\nvuna-test = "%s"\n' "$VUNA_BASE" "$VUNA_SUITE_ROOT/packages/test" >"$ff/vuna.toml"; printf '[package]\nname = "m38-ff-member"\n\n[dependencies]\nvuna-base = "%s"\n\n[test-dependencies]\nvuna-test = "%s"\n' "$VUNA_BASE" "$VUNA_SUITE_ROOT/packages/test" >"$ff/member/vuna.toml"; printf 'main : Int\nmain = 0\n' >"$ff/app/Main.vuna"; printf 'main : Int\nmain = 0\n' >"$ff/member/app/Main.vuna"; printf 'module Typed.Fail where\n\nimport Base\nimport Base.Effect.Core\nimport Test.Case\nimport Test.Env\nimport Test.Expect\nimport Test.Kit\n\nexport cases : List Case\ncases = [caseOf "fail" (check (expectTrue "fail" False "deliberate"))]\n' >"$ff/test/Typed/Fail.vuna"; printf 'module Typed.Pass where\n\nimport Base\nimport Base.Effect.Core\nimport Test.Case\nimport Test.Env\nimport Test.Expect\nimport Test.Kit\n\nexport cases : List Case\ncases = [caseOf "pass" (check (expectTrue "ok" True ""))]\n' >"$ff/member/test/Typed/Pass.vuna"
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38-ff" 2>&1
 exit: 1
-out-contains: m38-ff-member/unit/Pass.vuna
+out-contains: m38-ff-member/typed/Typed/Pass.vuna
 out-contains: 2 case(s), 1 failed, 0 skipped
 run: "$VUNA" test "$TMPDIR/m38-ff" --fail-fast 2>&1
 exit: 1
 out-contains: 2 case(s), 1 failed, 1 skipped
-out-not-contains: pass m38-ff-member/unit/Pass.vuna
+out-not-contains: pass m38-ff-member/typed/Typed/Pass.vuna

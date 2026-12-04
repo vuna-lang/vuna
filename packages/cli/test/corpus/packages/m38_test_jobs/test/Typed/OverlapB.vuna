@@ -1,0 +1,23 @@
+module Typed.OverlapB where
+
+import Base
+import Base.Data.Unit
+import Base.Effect.Core
+import Base.Effect.Clock
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+
+sleepMicros : Int -> Eff [ClockOp] Int
+sleepMicros n = clockSleepMicros n
+
+export cases : List Case
+cases =
+  [caseOf "overlap/b" (
+        do
+          _ <- hostPrint "START-B\n"
+          _ <- runScoped (scope (sleepMicros 2000000))
+          _ <- hostPrint "END-B\n"
+          pure MkUnit
+      )]
