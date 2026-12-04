@@ -11,6 +11,10 @@ module Vuna.Compiler.Driver.Compile.IfaceStore where
 -- 包环境 / 直接依赖源摘要）。读侧只需一次有界前缀读拿到帧头，比对 codec 就知道这份状态
 -- 是不是当前输入的产物；不匹配按 miss 处理，绝不静默复用。
 --
+-- 编译器身份在帧 **tag**（`vuna-object 1/module-state/<身份摘要>`）：同一源码换二进制
+-- （`cache-tag` 变）时输入摘要可以不变，但状态是那个二进制产出的，必须换代。身份只进
+-- 命中键、不进载荷：`cmAddr` 不掺身份，`msDepHashes` 因此仍只含源码级输入。
+--
 -- 读侧一律「读到即自证」：帧头不符 / 解码失败都当作缺失，调用方回退全量；写侧按内容
 -- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
 import Vuna.Compiler.Base.Bytes
@@ -26,6 +30,7 @@ import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Packages.State
 import Vuna.Compiler.Loader.Addr
 import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Loader.Modules
 import Base.Data.List as List
 import Base.Data.String as String
@@ -44,8 +49,29 @@ stateObjectCodec = "module-state 1"
 export stateCodecOf : String -> String
 stateCodecOf key = "${stateObjectCodec}@${key}"
 
-export stateTag : String
-stateTag = storeObjectTag "module-state"
+-- | 帧 tag 的域前缀（`Base.Store` 的 tag 族，见 docs/reference/cache.md「域与准入」）。
+export stateTagDomain : String
+stateTagDomain = storeObjectTag "module-state"
+
+-- | 编译器身份在帧 tag 里的摘要（SHA-256 十六进制）。不写身份原文：`VUNA_CACHE_TAG` /
+-- `stat:` 兜底里可能带路径或其它字符，摘要保证 tag 只含 `[0-9a-f]`、跨机器稳定。
+export stateIdentityOf : String -> String
+stateIdentityOf identity = hashHex identity
+
+-- | 当前编译器身份的帧 tag：`vuna-object 1/module-state/<身份摘要>`。
+--
+-- 身份进 tag 而不是 codec（输入摘要）：输入摘要仍只由**源码级**输入决定（`cmAddr` 与
+-- `msDepHashes` 不掺二进制身份，见 docs/reference/cache.md）；但读侧比对 tag + codec，
+-- 换编译器（`cache-tag` 变）时 tag 不符 ⇒ miss，`--explain` 也能据此报
+-- `stale:compiler-identity`。
+export stateTagOf : String -> String
+stateTagOf identity = "${stateTagDomain}/${stateIdentityOf identity}"
+
+-- | 帧头命中判定（纯函数，读侧与单测共用）：tag 必须对应当前编译器身份，codec 必须
+-- 对应当前输入摘要。身份或输入任一不符即未命中。
+export stateFrameMatches : String -> String -> String -> ClosureMod -> Bool
+stateFrameMatches identity tag codec m =
+  tag == stateTagOf identity && codec == stateCodecOf m.cmAddr
 
 export modNameOf : ClosureMod -> String
 modNameOf m = m.cmName
@@ -94,16 +120,17 @@ ownModuleStatePathEff ctx m =
 -- ---------------------------------------------------------------
 -- 读
 -- ---------------------------------------------------------------
--- | 只读帧头并判断「是否是当前输入的产物」。不做载荷解码。
+-- | 只读帧头并判断「是否是当前输入 + 当前编译器的产物」。不做载荷解码。
 export stateHeaderMatchesEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r Bool
 stateHeaderMatchesEff ctx m =
   do
     path <- moduleStatePathEff ctx m
+    identity <- cacheTagEff
     h <- obsSpanEff "vuna.cache.lookup" "vuna.cache" (storeReadHeaderEff path)
     pure (
         case h of
           Just hdr =>
-            if hdr.hTag == stateTag && hdr.hCodec == stateCodecOf m.cmAddr then
+            if stateFrameMatches identity hdr.hTag hdr.hCodec m then
               True
             else
               let
@@ -115,14 +142,47 @@ stateHeaderMatchesEff ctx m =
             in False
       )
 
--- | 从整段字节解析模块状态：帧头 codec 必须匹配当前输入，载荷必须通过 `storeDecode`。
-decodeStateOfMod : ClosureMod -> String -> Maybe ModuleState
-decodeStateOfMod m raw =
+-- | 当前编译器的帧 tag（身份摘要进 tag；见 `stateTagOf`）。
+currentStateTagEff : Member nFs FsOp r, Member nEnv EnvOp r => Eff r String
+currentStateTagEff =
+  do
+    identity <- cacheTagEff
+    pure (stateTagOf identity)
+
+-- | 未命中的原因（解释用；`Nothing` = 命中）。与 `stateHeaderMatchesEff` 同口径：
+-- 身份不符报 `compiler-identity`，身份相同而输入摘要不符报 `input-changed`，
+-- 文件缺失报 `no-iface`，头命中但载荷不可解码报 `corrupt-payload`。
+export stateMissReasonEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (Maybe String)
+stateMissReasonEff ctx m =
+  do
+    path <- moduleStatePathEff ctx m
+    tag <- currentStateTagEff
+    h <- storeReadHeaderEff path
+    case h of
+      Nothing => pure (Just "no-iface")
+      Just hdr =>
+        if hdr.hTag == tag then
+          if hdr.hCodec == stateCodecOf m.cmAddr then
+            do
+              st <- readStateOfModEff ctx m
+              pure (
+                  case st of
+                    Just _ => Nothing
+                    Nothing => Just "corrupt-payload"
+                )
+          else
+            pure (Just "input-changed")
+        else if hdr.hCodec == stateCodecOf m.cmAddr then pure (Just "compiler-identity") else pure (Just "input-changed")
+
+-- | 从整段字节解析模块状态：帧头 tag（编译器身份）与 codec（输入摘要）必须匹配，
+-- 载荷必须通过 `storeDecode`。
+decodeStateOfMod : String -> ClosureMod -> String -> Maybe ModuleState
+decodeStateOfMod tag m raw =
   case storeHeaderOfRaw raw of
     Nothing => Nothing
     Just hdr =>
-      if hdr.hTag == stateTag && hdr.hCodec == stateCodecOf m.cmAddr then
-        case storeDecode stateTag (stateCodecOf m.cmAddr) raw of
+      if hdr.hTag == tag && hdr.hCodec == stateCodecOf m.cmAddr then
+        case storeDecode tag (stateCodecOf m.cmAddr) raw of
           Nothing => Nothing
           Just payload => decModuleStateComplete payload
       else
@@ -133,13 +193,14 @@ export readStateOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageCont
 readStateOfModEff ctx m =
   do
     path <- moduleStatePathEff ctx m
+    tag <- currentStateTagEff
     obsSpanEff "vuna.cache.lookup" "vuna.cache" (
         do
           exists <- fsFileExists path
           if exists then
             do
               raw <- fsReadFile path
-              pure (decodeStateOfMod m raw)
+              pure (decodeStateOfMod tag m raw)
           else
             pure Nothing
       )
@@ -254,10 +315,11 @@ export writeStateOfModEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageCon
 writeStateOfModEff ctx m st =
   do
     path <- ownModuleStatePathEff ctx m
+    tag <- currentStateTagEff
     prev <- if length (msDefLocsOf st) > 0 then pure Nothing else readStateOfModEff ctx m
     let
       st2 = mergeDefLocsFrom prev st
-    in obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff stateTag (stateCodecOf m.cmAddr) path (encModuleState st2))
+    in obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff tag (stateCodecOf m.cmAddr) path (encModuleState st2))
 
 -- 按模块名匹配闭包节点后逐模块写；只统计**内容变化**的写入。
 export writeStates : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> List ModuleState -> Eff r Int

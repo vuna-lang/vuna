@@ -1021,6 +1021,22 @@ collectClean dirty0 cands =
     dirty = dirtyFix (length cands + 1) dirty0 cands
   in filter (\mi => not (memName (msNameOf mi) dirty)) cands
 
+-- `filter` 谓词（lambda 参数无类型标注时不能读字段）：模块名是否在名单里。
+modNameIn : List String -> ClosureMod -> Bool
+modNameIn names m = memName m.cmName names
+
+-- 未命中原因的兜底：状态读不到却又拿不到更具体的原因时按缺失处理。
+missReasonOf : Maybe String -> String
+missReasonOf (Just r) = r
+missReasonOf Nothing = "no-iface"
+
+-- 单个未命中模块的 (名字, 原因)；`--explain` 专用（会重读一次帧头）。
+missPairEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> ClosureMod -> Eff r (String, String)
+missPairEff ctx m =
+  do
+    r <- stateMissReasonEff ctx m
+    pure (m.cmName, missReasonOf r)
+
 -- ---------------------------------------------------------------
 -- `--explain`：逐模块给出 hit / stale:<原因>
 --
@@ -1042,8 +1058,13 @@ explainContextEff ctx =
       hits = filter (\n => not (memName n missing) && not (memName n dirty)) ownNames
       reexported = filter (\n => memName n dirty) ownNames
       pkg = contextPackageName ctx
-      lines = append (map (\n => "explain ${pkg} ${n} hit") hits) (append (map (\n => "explain ${pkg} ${n} stale:no-iface") missing) (map (\n => "explain ${pkg} ${n} stale:reexport-dirty") reexported))
-    in pure (Sort.mergeSort lines)
+      missingMods = filter (modNameIn missing) own
+    in do
+      stale <- mapEff (missPairEff ctx) missingMods
+      let
+        staleLines = map (\p => "explain ${pkg} ${firstOf p} stale:${secondOf p}") stale
+        lines = append (map (\n => "explain ${pkg} ${n} hit") hits) (append staleLines (map (\n => "explain ${pkg} ${n} stale:reexport-dirty") reexported))
+      in pure (Sort.mergeSort lines)
 
 export explainPackageEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> Eff r (List String)
 explainPackageEff pkg = explainContextEff (packageContext pkg)
