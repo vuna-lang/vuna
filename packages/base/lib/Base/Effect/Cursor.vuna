@@ -15,6 +15,7 @@ import Base.Data.Tuple.Ops
 import Base.Data.Tuple.Ops
 import Base.Data.Unit
 import Base.Class.Monad
+import Base.Class.Functor
 import Base.Class.Num
 import Base.Class.Ord
 
@@ -76,3 +77,6 @@ foldC n f acc c =
             case m of
               Nothing => pure (acc, c2)
               Just x => foldC (n - 1) f (f acc x) c2
+
+instance Functor (Cursor r s) where
+  fmap f c = mapC f c

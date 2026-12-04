@@ -1,0 +1,41 @@
+-- stdlib：List.nth / Array.foldl / Stream.fromArray 与容器 Functor/Foldable 实例。
+import Base.Class.Foldable
+import Base.Class.Functor
+import Base.Container.Array as Array
+import Base.Container.Queue as Queue
+import Base.Container.TreeMap as TreeMap
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.Stream as Stream
+import Base.Data.Tuple.Ops
+
+pick : Int -> List Int -> String
+pick i xs =
+  case List.nth i xs of
+    Just x => strFromInt x
+    Nothing => "none"
+
+main : String
+main =
+  let
+    arr = Array.fromList [1, 2, 3]
+    s = Array.foldl (\acc, x => acc + x) 0 arr
+    r = Array.foldr (\x, acc => x - acc) 0 arr
+    st = Stream.toList (fmap (\x => x * 2) (Stream.fromArray arr))
+    q = Queue.toList (fmap (\x => x + 1) (Queue.fromList [1, 2, 3]))
+    tm = TreeMap.toAscList (fmap (\v => v * 10) (TreeMap.fromList [("a", 1), ("b", 2)]))
+    stSum = fold (\x, acc => x + acc) 0 (Stream.fromArray arr)
+    qSum = fold (\x, acc => x + acc) 0 (Queue.fromList [1, 2, 3])
+    tmSum = fold (\v, acc => v + acc) 0 (TreeMap.fromList [("a", 1), ("b", 2)])
+    keys = List.foldl (\acc, p => acc ++ firstOf p) "" tm
+  in pick 1 [10, 20, 30]
+    ++ "/"
+    ++ pick 9 [10, 20, 30]
+    ++ "/"
+    ++ strFromInt s
+    ++ "/"
+    ++ strFromInt r
+    ++ "/"
+    ++ strFromInt stSum
+    ++ "/"
+    ++ strFromInt qSum ++ "/" ++ strFromInt tmSum ++ "/" ++ show st ++ "/" ++ show q ++ "/" ++ keys
