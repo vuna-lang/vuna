@@ -9,6 +9,9 @@
 #   - 跨行调用也计数（fmt 可能把 `runPure` 与 `(` 拆成两行）；
 #   - nix/eff-boundary.exceptions（若存在）里的文件是显式 sanctioned 例外；当前为零例外。
 #
+# 另外检查 base 之外的信任入口（`runEff` / `runHost` / `hostSync`）与隐藏宿主原语：
+# 它们只允许出现在 base 内部，见下方 hostClosers 段。
+#
 # 用法：sh checks/lib/eff-boundary.sh [--update]
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -85,9 +88,11 @@ if [ -n "$oldNames" ]; then
   fail=1
 fi
 
-# 宿主层只能在 base 里关闭：`runHost` / `hostSync` / `@vuna@host@_*` / `@vuna@prim_eff_*`
-# 出现在 base 之外的 lib 代码位置即违规。允许的口子是正常效应（`Base.Effect.*` 标签 + handler），
-# 不是就地关闭宿主行——否则 `Eff []` 会重新出现“类型说纯、实际摸宿主”。
+# 信任入口只能在 base 里使用：`runEff` / `runHost` / `hostSync` / `@vuna@host@_*` /
+# `@vuna@prim_eff_*` 出现在 base 之外的 lib 代码位置即违规。`runEff`（任意行）与
+# `runHost`（`Eff [HostOp]`，实现就是 `runEff`）是仅有的两个信任入口；`hostSync` 是
+# 宿主行关闭器。允许的口子是正常效应（`Base.Effect.*` 标签 + handler），不是就地执行 /
+# 关闭效应行——否则 `Eff []` 会重新出现“类型说纯、实际摸宿主”。
 # 判定口径同上（剥字符串与行注释）；诊断旁路 `@vuna@obs@*` 不在其中。
 hostClosers=$(
   cd "$root" || exit 1
@@ -98,12 +103,12 @@ hostClosers=$(
     packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib \
     -name '*.vuna' 2>/dev/null | sort | while read -r f; do
     sed -E 's/"([^"\\]|\\.)*"//g; s/--.*$//' "$f" |
-      grep -nE '(^|[^@[:alnum:]_])(runHost|hostSync)([^[:alnum:]_]|$)|@vuna@(host|prim_eff)[@_]' |
+      grep -nE '(^|[^@[:alnum:]_])(runEff|runHost|hostSync)([^[:alnum:]_]|$)|@vuna@(host|prim_eff)[@_]' |
       sed "s|^|$f:|"
   done
 )
 if [ -n "$hostClosers" ]; then
-  echo "eff-boundary: base 之外出现宿主层入口（应改成 Base.Effect.* 标签 + handler）：" >&2
+  echo "eff-boundary: base 之外出现信任入口（runEff / runHost / hostSync / 宿主原语；应改成 Base.Effect.* 标签 + handler）：" >&2
   printf '%s\n' "$hostClosers" | head -10 | sed 's/^/  /' >&2
   fail=1
 fi
