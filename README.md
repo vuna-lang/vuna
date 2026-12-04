@@ -54,7 +54,7 @@ nix run .#vuna -- lint packages/compiler/lib/Vuna/Compiler/Elab/Term.vuna   # �
 nix run .#vuna -- doc                          # 生成 docs/api.html（gitignored）
 ```
 
-自己新建包：`vuna.toml` + `app/Main.vuna`，入口 `main : Eff r a`，效果 API 是 `Base.Effect.*` 的标签 + handler（宿主原语是隐藏名，源码写不出）。
+自己新建包：`vuna.toml` + `app/Main.vuna`，入口 `main : Eff r a`，效果 API 是 `Base.Effect.*` 的标签 + handler（宿主原语是隐藏名，只有第一方包可引用）。
 格式见 [packages.md](docs/reference/packages.md)，示例见 `examples/multi/`。
 
 编译器选取：默认 `nix run .#vuna -- <subcommand>`（按当前源码构建）；需要固定二进制时先
@@ -161,7 +161,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 1. **当前 seed 必须能编译当前源码**，rotation 后 stage1 == stage2（fixed point）；
 2. **`seed-ocaml/` 只含 compiler 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
-   门控——任何包都可直接调用；宿主效应原语是隐藏名（源码写不出），用户面只有 `Base.Effect.*` +
+   门控——任何包都可直接调用；宿主效应原语是隐藏名（只有第一方包可引用），用户面只有 `Base.Effect.*` +
    handler 这一条路径。动作只在 `main` 执行（唯一动作类型 `Eff r a`，
    入口 `main : Eff r a`，内建宿主标签由 entry 预装 handler）；
 4. **唯一路径**：语言夹具、纯测试求值、包构建与 seed 全部走 DT；没有第二套

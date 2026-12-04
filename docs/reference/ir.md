@@ -170,7 +170,7 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 手写清单。
 
 契约里的名字就是 IR 实际携带的符号名：宿主效应面是 `@vuna@prim_eff_*` / `@vuna@host@*`
-隐藏名（只在内建模块里可引用——模块前缀 `Base.` / `Vuna.`；普通包源码写不出；`effTimeUs`
+隐藏名（只对第一方包可引用；普通包写出的名字在解析期报 `RN_UnknownVariable`；`effTimeUs`
 是唯一可见的效果内建）。
 
 后端义务（OCaml 是参考实现；wasm / native 按同一契约实现子集）：

@@ -116,7 +116,7 @@
 - 可执行入口：`vuna pack` 要求入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，
   自定义效应必须先 handle 成 `Nil`；退出码用 `exitWith` / `Base.Effect.Exit`）。
   没有 manifest 级能力/特权/信任门控：`prim_*`（纯原语）对任何包（用户包、ad-hoc 文件）
-  都可见（直接调用即可）；效果原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（源码写不出）。
+  都可见（直接调用即可）；效果原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（只有第一方包可引用）。
   用户面只有 `Base.Effect.Core.*` 标签 + handler 这一条路径（`consolePrint` / `fsReadFile` /
   `exitWith` …）。纯测试的核心求值不执行效果；效果程序用 `compile` + 运行产物。
 
@@ -125,15 +125,15 @@
 - 没有 manifest 级能力 / 特权 / 信任机制：`vuna.toml` 没有 `[capabilities]`、`[trust]`、
   `[privileged]`；`[package]` 只接受 `name` 与可选 `implicit-prelude`。
 - 任何包（用户包、ad-hoc 文件）都可以直接调用 `prim_*`（纯原语）。效果原语是隐藏名
-  （`@vuna@prim_eff_*` / `@vuna@host@*`，源码写不出），只由 base 的 Eff handler 与
+  （`@vuna@prim_eff_*` / `@vuna@host@*`，只有第一方包可引用），只由 base 的 Eff handler 与
   编译器/工具链内部使用。编译器没有包级原语白名单、宿主模块 import 门控、`unsafe` 的
   定义级审计，也没有 `REPL --privileged`。
 - **用户面唯一入口**：标准库与用户代码经 `Base.Effect.Core.*` 标签 + handler 表达效果
   （`consolePrint` / `fsReadFile` / `exitWith` …；入口执行点 `runPure : Eff [] a -> a`）。
-  宿主原语是 `@vuna@` 内部名，源码里没有写法——这条边界由名字可见性保证，不是能力位检查：
+  宿主原语是 `@vuna@` 内部名，只有第一方包可引用——这条边界由名字可见性保证，不是能力位检查：
   `@vuna@` 名字只对第一方包（`vuna-base` / `vuna-compiler-base` / `vuna-compiler` /
   `vuna-obs`）放行，判据是包归属，伪造 `lib/Base/X.vuna` 不受信。
-- **显式接受的损失**（gh#104）：宿主层 import 门控、
+- **显式接受的损失**（无 manifest 门控）：宿主层 import 门控、
   每包原语白名单、`unsafe` 定义级审计、网络仅根包可用。仍然有效的边界决策：唯一动作类型
   是 `Eff r a`，入口 `main : Eff r a`（内建宿主标签由 entry 预装 handler），核心求值路径不执行运行时效应。
 - **base 的宿主层直接使用点**：13 个真实使用点见 [effects.md](effects.md) §8.6。
@@ -221,7 +221,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 成员包 manifest 以 `[package]` + `[export]` 为核心（`[package]` 里 `name` 之外只允许
 可选 `implicit-prelude`；其余可选段见上文清单）：
 没有能力 / 特权 / 信任 section。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
-（源码写不出，只由 base 的 handler 与编译器/工具链内部使用）；`Base.Effect` 只是效应模块的
+（只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用）；`Base.Effect` 只是效应模块的
 命名空间门面，不包原语。）
 
 `[export]` 的每个名字都是模块全名；`[dependencies]` 的值是相对该包目录的路径（lexical

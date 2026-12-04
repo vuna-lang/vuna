@@ -193,7 +193,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 `VInt 0`，`span` 归约成「把 thunk 应用到 0」，`log@on` 归约成 `VBool False`、`log@emit`
 归约成 `VInt 0`——核心求值永远静默（文本日志同样不输出）。wasm/native 后端：叶子原语为
 no-op（`log@on` 恒 `False`、`log@emit` 恒 `0`），`span` / `spanLab` 应用 thunk 后返回结果，
-不写事件（O12）。隐藏原语的源码级卫生命名空间是 `Base.*` / `Vuna.*` / `Obs.*` 模块前缀。
+不写事件（O12）。隐藏原语的源码级放行按包归属（第一方包清单），不看模块名前缀。
 
 ### 4.2 库层 `Obs`（生态包 `vuna-obs`）
 

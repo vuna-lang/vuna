@@ -83,7 +83,7 @@
   console 标签——`consoleLine` 用 `consolePrint msg`（默认实例名，`Member n ConsoleOp r =>`）
   走宿主行；宿主行只由 entry 关闭（`main` 有族标签时折完 handler 走 `runMain`，纯 main 走
   `runPure`）。工具链其余模块同样走
-  `Base.Effect.*` 标签；宿主原语是隐藏名（源码写不出），没有可直调的入口。`prim_*`（纯原语）
+  `Base.Effect.*` 标签；宿主原语是隐藏名（只有第一方包可引用），没有可直调的入口。`prim_*`（纯原语）
   仍可直接调用。
 - **对拍夹具**（关闭 interp 阶段，只 check + compile + run）：
   - `effect/common/26_eff_console`：同一 `prog n` 在 `ConsoleOp@mock`（mock，纯 answer 收集日志）
@@ -103,10 +103,10 @@
   - 原语探针夹具 `packages/cli/test/corpus/packages/10_prim_io`：`clockSleepMicros` 断言真实推进时间
     （真实 handler 内部走 `@vuna@prim_eff_sleep`）。
 - **没有包级能力声明**：`[capabilities] effects` 这类声明不存在——`prim_*` 任何包都可直调；
-  宿主效应原语是隐藏名（源码写不出），用户面只有标签 + handler，也没有类型级能力行
+  宿主效应原语是隐藏名（只有第一方包可引用），用户面只有标签 + handler，也没有类型级能力行
   （见 [effects.md](effects.md) §8.6）。
 - **边界**（没有 manifest 门控）：
-  - **宿主原语隐藏**：`@vuna@prim_eff_*` / `@vuna@host@*` 源码写不出，只由 base 的 handler 使用；
+  - **宿主原语隐藏**：`@vuna@prim_eff_*` / `@vuna@host@*` 只有第一方包可引用，只由 base 的 handler 使用；
     用户面走 `Eff` + handler。
   - **内部使用**：`vuna-base` 的真实 handler 保留原语直调；编译器只产生 IR 符号（`IrRt` /
     `IrRtApp`），由后端的符号表映射到目标代码。

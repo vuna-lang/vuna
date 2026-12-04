@@ -16,7 +16,7 @@
 | intrinsic | `Base.Intrinsics.allIntrinsics` 的一条：名字、签名形状（`IType`）、核心求值归约标签（`IntrinsicOp`）、runtime 表达式、是否对源码可见 |
 | runtime helper | 生成产物 `Vuna_runtime.ml` 里的 OCaml 函数（`bi_*` / `dtp_*` / `dt_show_string`）；`bi_*` 不对用户源码可见 |
 | 效果原语 | `intrinsicReturnsEff` 的 intrinsic：隐藏的 `@vuna@prim_eff_*`（`Eff []` 动作叶子）；可见的只有 `effTimeUs` |
-| 宿主层 | 用户面经 `Base.Effect.*` 标签 + handler；宿主原语（`@vuna@prim_eff_*` / `@vuna@host@*`）源码写不出，只由 base handler 使用 |
+| 宿主层 | 用户面经 `Base.Effect.*` 标签 + handler；宿主原语（`@vuna@prim_eff_*` / `@vuna@host@*`）只有第一方包可引用，只由 base handler 使用 |
 
 ## 2. 身份与常量
 
@@ -123,7 +123,7 @@
 - **度量返回 Nat（只留在 Eff handler 的 result 族）**：`Base.Effect.Console.Print` 与
   `Base.Effect.Fs.WriteFile` / `FileSize` 的结果是 `Nat`（handler 在边界从原语的 `Int` 转 `Nat`）。
   宿主原语是隐藏名（`@vuna@host@print` / `@vuna@host@tryWriteFile` / `@vuna@host@fileSize`），
-  源码写不出、只由 handler 调用，返回 `Int`；`@vuna@prim_eff_eprint` 与编译器内部计数器
+  只有第一方包可引用、只由 handler 调用，返回 `Int`；`@vuna@prim_eff_eprint` 与编译器内部计数器
   （level/meta/fuel/span/arity、字节计数中间量）保留 `Int`。
 - **展示**：`main : Nat` 与核心求值都输出十进制。
 
@@ -371,8 +371,8 @@ OCaml 端不需要额外链接库（`Domain` / `Mutex` / `Condition` / `Atomic` 
 `handle` 成 `Nil`，否则是类型错误（`TC_UnhandledEffects`）。纯动作的执行入口是
 `Base.Effect.Core.runPure : Eff [] a -> a`。
 
-**宿主原语是隐藏名**：宿主叶子只有 `@vuna@prim_eff_*` / `@vuna@host@*` 两族，源码写不出
-（`Frontend/Lexer` 的 `@vuna@` 内部名规则 + 不在用户可见内建表），类型固定为 `Eff [HostOp] a`。
+**宿主原语是隐藏名**：宿主叶子只有 `@vuna@prim_eff_*` / `@vuna@host@*` 两族，只有第一方包可引用
+（`Frontend/Lexer` 的 `@vuna@` 内部名规则 + 解析期按包归属放行），类型固定为 `Eff [HostOp] a`。
 可见的效果内建只有 `effTimeUs` / `effTimeUs_host`（同样是 `Eff [HostOp] Int`）。
 用户面只有 `Base.Effect.*` 标签 + handler：
 
@@ -432,11 +432,10 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 | `ref` | `Base.Effect.MutRef`（`@vuna@Cell`，隐藏） | `@vuna@prim_mref*` |
 | 运行时核心 | — | `prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf` / `prim_cleanupPush` / `prim_cleanupPop`、`effectId` |
 
-- **宿主原语不是用户 API**：源码写不出这些名字；用户面只有标签 + handler（`runPure` 执行
+- **宿主原语不是用户 API**：这些名字只有第一方包可引用；用户面只有标签 + handler（`runPure` 执行
   已处理干净的动作）。
 - **`prim_*`（纯原语）仍可直接调用**：没有 manifest `[capabilities]` / `[trust]`、每包原语
-  白名单或 `unsafe` 审计；显式接受的损失见 [effects.md](effects.md) §8.6 与
-  gh#104。
+  白名单或 `unsafe` 审计；放行口径见 [effects.md](effects.md) §8.6。
 - `vuna repl` 能求值顶层类型为 `Eff r a` 的表达式：Nil 行直接跑；带行时先定义带显式签名的值
   （`prog : Eff [ConsoleOp] Int`）再求值 `prog`（见 [tooling.md](tooling.md)）。
 
