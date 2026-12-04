@@ -114,6 +114,12 @@ ityToTermEnv env (IVar name) =
     Just i => TVar name i (Span "" 0 0 0 0 0 0)
     Nothing => TGlobal name
 ityToTermEnv env (IArray elem) = TApp (TGlobal arrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env (IVec n a) =
+  TApp
+    (TApp (TGlobal vecTypeName) (ityToTermEnv env n) Rig0 spanEmpty)
+    (ityToTermEnv env a)
+    Rig0
+    spanEmpty
 ityToTermEnv env (ICell elem) = TApp (TGlobal cellTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
 ityToTermEnv env (IMArray elem) =
   TApp (TGlobal marrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
@@ -127,6 +133,8 @@ ityToTermEnv env ICondvar = TGlobal condvarTypeName
 ityToTermEnv env IAtomic = TGlobal atomicTypeName
 ityToTermEnv env (IPi name body) =
   TPi name True Rig0 (TType levelZero) (ityToTermEnv (name :: env) body)
+ityToTermEnv env (IPiNat name body) =
+  TPi name True Rig0 (TGlobal natTypeName) (ityToTermEnv (name :: env) body)
 
 -- ---------------------------------------------------------------
 -- prelude globals / 名字名单

@@ -11,6 +11,7 @@ module Vuna.Target.Ocaml.Decl where
 -- record 字段表、去装箱族）全部由 `Lowering` 在 IR 里定好。边界由
 -- `checks.ir-boundary` 守护。
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Source as Source
 import Base.Container.HashMap as HashMap
 import Vuna.Ir.Model
@@ -242,19 +243,21 @@ toOTy (IrTyRef a) = OTRef (toOTy a)
 toOTy (IrTyFun d c) = OTFun (toOTy d) (toOTy c)
 toOTy (IrTyData fam args) = OTData fam (map toOTy args)
 
-toODecl : IrTyDecl -> ODecl
+toODecl : Bool -> IrTyDecl -> ODecl
 -- `Eff` 在 OCaml 后端用不透明表示：单个构造子 `MkEff` 只有 thunk 字段，运行时值就是
 -- 该闭包本身（`Obj.repr` 恒等），类型写成 `Obj.t`。不写成函数类型别名是有意的：
 -- 零参顶层定义会因值限制出现弱类型变量。别的后端（native/wasm）仍按装箱 data 处理，
 -- 各自的 CPS/机器代码不需要区分。
-toODecl (IrVariantDecl name n ctors) =
+toODecl vecFlat (IrVariantDecl name n ctors) =
   if name == irEffTypeName then
     ODAlias n (typeName name) OTOpaque
+  else if vecFlat && name == vecTypeName then
+    ODAlias n (typeName name) (OTArray (OTVar 0))
   else
     ODVariant n (typeName name) (map (toOCtor name) ctors)
-toODecl (IrRecordDecl name n fields tys) =
+toODecl vecFlat (IrRecordDecl name n fields tys) =
   ODRecord n (typeName name) (recordFieldsOf name fields tys)
-toODecl (IrUnboxedDecl name n ty) = ODAlias n (typeName name) (toOTy ty)
+toODecl vecFlat (IrUnboxedDecl name n ty) = ODAlias n (typeName name) (toOTy ty)
 
 toOCtor : String -> (String, List IrTy) -> OCtor
 toOCtor family (ctor, tys) = OCtor (ctorOcamlName family ctor) (map toOTy tys)
@@ -267,8 +270,8 @@ recordFieldsOf family (f :: fs) tys =
     t :: ts => (recordFieldLabel family (secondOf f), toOTy t) :: recordFieldsOf family fs ts
 
 -- | 一个单元的类型声明块：空表 → ""；否则 `type ... \nand ...\n\n`（末尾空行固定，保证产物逐字节稳定）。
-export irTypeDeclsText : QualCtx -> List IrTyDecl -> String
-irTypeDeclsText qc decls = Render.renderDecls (qualFamOf qc) (map toODecl decls)
+export irTypeDeclsText : Bool -> QualCtx -> List IrTyDecl -> String
+irTypeDeclsText vecFlat qc decls = Render.renderDecls (qualFamOf qc) (map (toODecl vecFlat) decls)
 
 -- | 类型声明里引用到的**运行时族**归属单元（去重、首现顺序；同单元与未知归属跳过）。
 export irTyDeclDeps : QualCtx -> List IrTy -> List String

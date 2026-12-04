@@ -203,8 +203,13 @@ lowerGlobalRef env name =
     OkC (IrRt irRtNatSucc)
   else if name == finToNatName then
     OkC (IrRt (RtC RtNatToInt))
+  else if name == vecGetName && env.lwShared.irSharedVecFlat then
+    OkC (IrRt (RtC RtPrimVecGet))
   else
     case HashMap.lookup name env.lwCtors of
+      -- 平坦表示下 `Vec` 就是元素数组，`Vec.get` 的语义与 `arrayGet` 完全一致；
+      -- `Fin` 下标在类型层保证不越界，因此用不参与位置标注的 `RtPrimVecGet`，
+      -- 省掉库函数调用与热循环里每次取值的 `try` 壳。
       Just (family, keepFlags) => OkC (IrCtor family name Nothing [])
       Nothing =>
         case findIntrinsic name of
@@ -604,9 +609,19 @@ lowerAppFallbackFuel fuel env st binders f a _rig sp =
                   \pa =>
                     case pa of
                       (irA, st2) =>
-                        let
-                          app = IrApp (justAppTy (appTyFrom env binders f irF)) irF irA
-                        in OkC (wrapAppLocIfRaises sp irF app, st2)
+                        if env.lwShared.irSharedVecFlat then
+                          case irHeadRtSym irF of
+                            -- `Vec` 的平坦表示转换是恒等：表示层已经统一成数组，直接消除包装。
+                            Just (RtC RtPrimVecToArray) => OkC (irA, st2)
+                            Just (RtC RtPrimVecFromArray) => OkC (irA, st2)
+                            _ =>
+                              let
+                                app = IrApp (justAppTy (appTyFrom env binders f irF)) irF irA
+                              in OkC (wrapAppLocIfRaises sp irF app, st2)
+                        else
+                          let
+                            app = IrApp (justAppTy (appTyFrom env binders f irF)) irF irA
+                          in OkC (wrapAppLocIfRaises sp irF app, st2)
                 )
       )
 
@@ -865,12 +880,33 @@ lowerConAppNonChainFuel fuel env st binders c args =
 -- 族名与字段名都是源码名（文本前缀属后端）；record 族的字段表在族声明里，节点只带值。
 lowerConAppFinish : LwEnv -> LwSt -> String -> String -> List (Term, Rig) -> List Ir -> Check (Ir, LwSt)
 lowerConAppFinish env st family c args irs =
-  if HashMap.member family env.lwUnboxed then
+  if env.lwShared.irSharedVecFlat && family == vecTypeName then
+    case Source.lastSeg c of
+      -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
+      "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
+      "::" =>
+        case irs of
+          [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
+          _ => icInternal "Vec cons must have exactly two runtime arguments"
+      _ => OkC (IrCtor family c (ctorTypeArgsOf env c args) irs, st)
+  else if HashMap.member family env.lwUnboxed then
     case irs of
       [only] => OkC (only, st)
       _ => OkC (IrCtor family c (ctorTypeArgsOf env c args) irs, st)
   else
     OkC (IrCtor family c (ctorTypeArgsOf env c args) irs, st)
+
+-- | 运行时契约符号的一元 / 二元应用（走 `IrApp` 链，后端按运行时函数处理）。
+vecOp1 : IrRtSym -> Ir -> Ir
+vecOp1 sym a = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt sym) a
+
+-- | 二元版本：`vecOp2 sym a b = (sym a) b`。
+vecOp2 : IrRtSym -> Ir -> Ir -> Ir
+vecOp2 sym a b = IrApp (Just (IrTyOpaque, IrTyOpaque)) (vecOp1 sym a) b
+
+-- | 三元版本：`vecOp3 sym a b c = ((sym a) b) c`。
+vecOp3 : IrRtSym -> Ir -> Ir -> Ir -> Ir
+vecOp3 sym a b c = IrApp (Just (IrTyOpaque, IrTyOpaque)) (vecOp2 sym a b) c
 
 -- ---------------------------------------------------------------
 -- case / 分支 binder
@@ -1251,11 +1287,72 @@ lowerCaseFuel fuel env st outer scrut alts =
                     Vuna.Compiler.Base.Common.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
                         \q =>
                           case q of
-                            (arms, resultTy, st2) => OkC (IrCase (justTy scrutTy) (justTy resultTy) scrutIr arms, st2)
+                            (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy then Vuna.Compiler.Base.Common.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase (justTy scrutTy) (justTy resultTy) scrutIr arms, st2)
                       )
       )
 
--- | scrutinee 的运行时类型是不是去装箱族（它的值没有 tag，只能绑不能匹配）。
+-- | 平坦 `Vec` 的 scrutinee：表示是元素数组，没有构造子 tag 可匹配。
+isFlatVecScrutTy : LwEnv -> Maybe IrTy -> Bool
+isFlatVecScrutTy env (Just (IrTyData family _)) =
+  env.lwShared.irSharedVecFlat && family == vecTypeName
+isFlatVecScrutTy _ _ = False
+
+-- | 平坦 `Vec` 的 case 降级：按数组长度分 `Nil` / `(::)` 两支，cons 字段取首元素与
+-- 去掉首元素后的数组（`Fin` 下标访问仍是 O(1)，只有结构匹配需要复制尾部）。
+lowerFlatVecCase : Ir -> List IrAlt -> Maybe IrTy -> Check Ir
+lowerFlatVecCase scrut arms _resultTy =
+  let
+    consAlt = findFlatVecAlt "::" arms
+    nilAlt = findFlatVecAlt "Nil" arms
+    catchAlt = findFlatVecCatchAll arms
+    catchBody =
+      case catchAlt of
+        Just alt =>
+          case irAltBindersOf alt of
+            [] => OkC (irAltBodyOf alt)
+            bs => OkC (IrLet bs scrut (irAltBodyOf alt))
+        Nothing => OkC (IrInt 0)
+    needBranch =
+      (hasAlt nilAlt && (hasAlt consAlt || hasAlt catchAlt)) || (hasAlt consAlt && hasAlt catchAlt)
+  in Vuna.Compiler.Base.Common.bind catchBody (
+      \catchB =>
+        let
+          nilB =
+            case nilAlt of
+              Just na => irAltBodyOf na
+              Nothing => catchB
+        in case consAlt of
+          Just alt =>
+            case irAltBindersOf alt of
+              [hb, tb] =>
+                let
+                  consB = IrLet [hb] (vecOp2 (RtC RtArrayGet) scrut (IrInt 0)) (IrLet [tb] (vecOp2 (RtC RtArrayRemoveAt) scrut (IrInt 0)) (irAltBodyOf alt))
+                in OkC (if needBranch then IrIf (vecOp2 (RtC RtEqInt) (vecOp1 (RtC RtArrayLength) scrut) (IrInt 0)) nilB consB else consB)
+              _ => icInternal "Vec cons arm must bind head and tail"
+          Nothing => OkC nilB
+    )
+
+-- | `Maybe` 是否有值（平坦 `Vec` case 降级内部用）。
+hasAlt : Maybe a -> Bool
+hasAlt (Just _) = True
+hasAlt Nothing = False
+
+-- | 找指定短名的 `Vec` 分支（`Nil` / `::`）。
+findFlatVecAlt : String -> List IrAlt -> Maybe IrAlt
+findFlatVecAlt want [] = Nothing
+findFlatVecAlt want (alt :: rest) =
+  case irAltCtorOf alt of
+    Just p => if Source.lastSeg (secondOf p) == want then Just alt else findFlatVecAlt want rest
+    Nothing => findFlatVecAlt want rest
+
+-- | 找 `_` / 变量 catch-all 分支。
+findFlatVecCatchAll : List IrAlt -> Maybe IrAlt
+findFlatVecCatchAll [] = Nothing
+findFlatVecCatchAll (alt :: rest) =
+  case irAltCtorOf alt of
+    Nothing => Just alt
+    Just _ => findFlatVecCatchAll rest
+
 isUnboxedScrutTy : LwEnv -> Maybe IrTy -> Bool
 isUnboxedScrutTy env (Just (IrTyData family _)) = HashMap.member family env.lwUnboxed
 isUnboxedScrutTy _ _ = False
@@ -1694,6 +1791,7 @@ ivarBound env IFloat = True
 ivarBound env (IGlobal _) = True
 ivarBound env (IList e) = ivarBound env e
 ivarBound env (IArray e) = ivarBound env e
+ivarBound env (IVec n a) = ivarBound env n && ivarBound env a
 ivarBound env (ICell e) = ivarBound env e
 ivarBound env (IMArray e) = ivarBound env e
 ivarBound env (IMDynArray e) = ivarBound env e
@@ -1708,6 +1806,7 @@ ivarBound env (IFun a b) = ivarBound env a && ivarBound env b
 ivarBound env (IFun1 a b) = ivarBound env a && ivarBound env b
 ivarBound env (IVar n) = memName n env
 ivarBound env (IPi n body) = ivarBound (n :: env) body
+ivarBound env (IPiNat n body) = ivarBound (n :: env) body
 
 intrinsicWithUnboundIvar : List Intrinsic -> List String
 intrinsicWithUnboundIvar is =
