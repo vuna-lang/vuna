@@ -398,6 +398,8 @@ irRtKindOfContract RtPrimEffGetArgsProcessHost = RtKUnknown
 irRtKindOfContract RtHostGetArgs = RtKRef
 irRtKindOfContract RtPrimEffSpawn = RtKUnit
 irRtKindOfContract RtIrNatSucc = RtKInt
+-- 位置标注是透明包装：结果取内层表达式，kind 未知（native/wasm 在入口剥掉）。
+irRtKindOfContract RtIrAt = RtKUnknown
 irRtKindOfContract RtIrShowInt = RtKUnknown
 irRtKindOfContract RtIrShowNat = RtKUnknown
 irRtKindOfContract RtIrShowStr = RtKUnknown

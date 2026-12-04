@@ -2186,6 +2186,8 @@ nativeRtTarget (RtC RtPrimEffGetArgsProcessHost) = Just (nativeRtLabel "getArgs"
 nativeRtTarget (RtC RtHostGetArgs) = Just (nativeRtLabel "getArgs")
 nativeRtTarget (RtC RtPrimEffSpawn) = Just (nativeRtLabel "spawn_self")
 nativeRtTarget (RtC RtIrNatSucc) = Nothing
+-- 位置标注在 native 入口被 `Ir.Synthetic.stripRtLocs` 剥掉，不会到达发射器。
+nativeRtTarget (RtC RtIrAt) = Nothing
 nativeRtTarget (RtC RtIrShowInt) = Nothing
 nativeRtTarget (RtC RtIrShowNat) = Nothing
 nativeRtTarget (RtC RtIrShowStr) = Nothing
@@ -2397,6 +2399,7 @@ nativeRtValueArity (RtC RtPrimEffGetArgsProcessHost) = 0
 nativeRtValueArity (RtC RtHostGetArgs) = 0
 nativeRtValueArity (RtC RtPrimEffSpawn) = 1
 nativeRtValueArity (RtC RtIrNatSucc) = 0
+nativeRtValueArity (RtC RtIrAt) = 0
 nativeRtValueArity (RtC RtIrShowInt) = 0
 nativeRtValueArity (RtC RtIrShowNat) = 0
 nativeRtValueArity (RtC RtIrShowStr) = 0
