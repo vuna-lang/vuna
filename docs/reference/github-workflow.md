@@ -123,12 +123,14 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 
 ### area（门禁选择）
 
-`area:*` 表示包内子系统或跨包面：`compiler-frontend`、`compiler-core`、`ir`、
+`area:*` 表示包内子系统或跨包面：`compiler-frontend`（Canonical / 未知前端文件的
+兜底）、`compiler-frontend-syntax`（Parser / Lexer / Ast / Cst）、
+`compiler-frontend-load`（Packages / manifest / TOML / 宏）、`compiler-core`、`ir`、
 `codegen-ocaml`、`codegen-native`、`codegen-wasm`、`base`、`runtime`、`toolchain`、
 `obs`、`editor`、`web`、`seed`、`tests`、`ci`、`docs`、`repo`。
 
-`area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `checks/slices.nix` 的
-area 切片（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 组兜底）。没有 area 时用
+`area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `checks/registry.toml` 的
+`[plan.areas]`（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 组兜底）。没有 area 时用
 `pkg:*` 映射到默认 scope，两者都没有时用 `area:repo`。area 只从改动路径派生（或手动
 给 PR 加），不从关联 issue 继承。
 

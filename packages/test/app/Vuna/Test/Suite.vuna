@@ -769,6 +769,9 @@ oneDir family dir entry name =
 
 -- | 内部：文件型 family——每个夹具 `*.vuna` 一个 case；目录缺失给一个 `Broken`
 -- 占位 case。
+--
+-- 目录里可选 `areas.tsv` 给单个夹具追加 area（见 `readAreaOverrides`）：同一目录
+-- 里的夹具可能服务不同的影响面切片，family 级 `areas` 只能表达并集。
 discoverFileFamily : Member nFs FsOp r => Suite -> Family -> Eff r (List Case)
 discoverFileFamily suite family =
   let
@@ -780,7 +783,84 @@ discoverFileFamily suite family =
     else
       do
         names <- fsReadDir dir
-        concatMapEff (oneFile family dir) names
+        overrides <- readAreaOverrides dir
+        cases <- concatMapEff (oneFile family dir overrides) names
+        let
+          fixtures = map stripVuna (filter isFixtureName names)
+          stale = filter (\row => not (memName (firstOf row) fixtures)) overrides
+        pure (append cases (staleOverrideCases family stale))
+
+-- | 逐 case area 覆盖文件名；格式见 `docs/reference/testing.md`「影响面（area）与 PR 切片」。
+areaOverrideFile : String
+areaOverrideFile = "areas.tsv"
+
+-- | 读 family 目录下的 `areas.tsv`：每行 `<夹具名（不含 .vuna）>\t<area>[,<area>...]`，
+-- 空行与 `#` 注释忽略；同名的多行合并（后出现的 area 追加）。
+readAreaOverrides : Member nFs FsOp r => String -> Eff r (List (String, List String))
+readAreaOverrides dir =
+  do
+    exists <- pathExistsFile "${dir}/${areaOverrideFile}"
+    if not exists then
+      pure []
+    else
+      do
+        text <- fsReadFile "${dir}/${areaOverrideFile}"
+        pure (overrideRows (lines text))
+
+-- | 内部：逐行解析 `areas.tsv`；非两列的行忽略（stale 审计只看夹具名是否存在）。
+overrideRows : List String -> List (String, List String)
+overrideRows [] = []
+overrideRows (line :: rest) =
+  case overrideRowOf line of
+    Nothing => overrideRows rest
+    Just row => appendRows row (overrideRows rest)
+
+-- | 内部：合并同名覆盖行（后出现的 area 追加）。
+appendRows : (String, List String) -> List (String, List String) -> List (String, List String)
+appendRows row [] = [row]
+appendRows row (other :: rest) =
+  if firstOf row == firstOf other then
+    (firstOf row, append (secondOf other) (secondOf row)) :: rest
+  else
+    other :: appendRows row rest
+
+-- | 内部：一行 → `(夹具名, areas)`；空行 / 注释 / 非两列给 `Nothing`。
+overrideRowOf : String -> Maybe (String, List String)
+overrideRowOf line =
+  let
+    text = trim line
+  in if text == "" then
+    Nothing
+  else if startsWith "#" text then
+    Nothing
+  else
+    case split "\t" text of
+      [name, areas] => Just (trim name, filter (\a => a /= "") (map trim (split "," areas)))
+      _ => Nothing
+
+-- | 内部：夹具名 → 追加的 area；没有覆盖给 `Nothing`。
+lookupAreaOverride : String -> List (String, List String) -> Maybe (List String)
+lookupAreaOverride _ [] = Nothing
+lookupAreaOverride name (row :: rest) =
+  if firstOf row == name then Just (secondOf row) else lookupAreaOverride name rest
+
+-- | 内部：给 family 追加一组 area（与 family 级 `areas` 取并集）。
+withAreaOverrides : Family -> List String -> Family
+withAreaOverrides family areas =
+  if areas == [] then
+    family
+  else
+    { family | familyTags = append family.familyTags (areaTags areas) }
+
+-- | 内部：`areas.tsv` 里指向不存在夹具的行——占位失败 case，避免改名后覆盖静默失效。
+staleOverrideCases : Family -> List (String, List String) -> List Case
+staleOverrideCases family rows =
+  map (
+      \row =>
+        let
+          family' = withAreaOverrides family (secondOf row)
+        in brokenCase "${family.familyOwner}/${family.familyName}/__areas_tsv__${firstOf row}" family'.familyTags family.familyTimeout "fast" family.familyMatrix "areas.tsv row names a missing fixture: ${firstOf row}"
+    ) rows
 
 -- | 内部：文件名是否命中 family 的 `exclude`。
 matchesExclude : Family -> String -> Bool
@@ -805,8 +885,8 @@ includeActive family =
 
 -- | 内部：为一个夹具文件建 case——跳过非夹具、被 `exclude` 排除与未命中 `include`
 -- 的文件。
-oneFile : Member nFs FsOp r => Family -> String -> String -> Eff r (List Case)
-oneFile family dir name =
+oneFile : Member nFs FsOp r => Family -> String -> List (String, List String) -> String -> Eff r (List Case)
+oneFile family dir overrides name =
   if isFixtureName name then
     if matchesExclude family name then
       pure []
@@ -815,11 +895,12 @@ oneFile family dir name =
     else
       let
         source = "${dir}/${name}"
+        family' = withAreaOverrides family (fromMaybe [] (lookupAreaOverride (stripVuna name) overrides))
       in do
-        derived <- fileCase family source (stripVuna source) (stripVuna name)
+        derived <- fileCase family' source (stripVuna source) (stripVuna name)
         pure (
             case derived of
-              ErrC msg => [brokenFamilyCase family (diagText msg)]
+              ErrC msg => [brokenFamilyCase family' (diagText msg)]
               OkC c => [c]
           )
   else

@@ -13,6 +13,7 @@ compiler-frontend	cli/steps_native/36_gen_errors
 compiler-frontend	cli/steps_native/51_import_fix_span
 compiler-frontend	cli/steps_native/44d_negative
 compiler-frontend	compiler/steps_native/116_fixity_global
+compiler-frontend	compiler/steps_native/65_macros
 compiler-frontend	compiler/steps_native/118_derived_bool_literal
 compiler-frontend	compiler/steps_native/119_pkg_state
 compiler-frontend	compiler/steps_native/34c_dt_pkg

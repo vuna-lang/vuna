@@ -26,6 +26,8 @@
 # suite runner 的 area 词表（必须与 [plan.areas] 的键一致；`checks validate` 校验）。
 areas = [
   "compiler-frontend",
+  "compiler-frontend-syntax",
+  "compiler-frontend-load",
   "compiler-core",
   "ir",
   "codegen-ocaml",
@@ -84,6 +86,28 @@ perf = [
   "check:vuna-frontend-growth",
   "check:vuna-resolve-chain-growth",
 ]
+
+# 前端子系统的窄切片；文件 → area 的映射见 `scripts/github/pr-labels.sh`。
+# `compiler-frontend` 仍然是 Canonical / 未知文件的兜底（完整 763 案）。
+[plan.areas.compiler-frontend-syntax]
+default = [
+  "check:vuna-frontend-growth",
+  "check:vuna-resolve-chain-growth",
+  "check:vuna-tests-frontend-syntax",
+  "check:vuna-tests-smoke-frontend",
+]
+perf = [
+  "check:vuna-frontend-growth",
+  "check:vuna-resolve-chain-growth",
+]
+
+[plan.areas.compiler-frontend-load]
+default = [
+  "check:vuna-resolve-chain-growth",
+  "check:vuna-tests-frontend-load",
+  "check:vuna-tests-smoke-frontend",
+]
+perf = ["check:vuna-resolve-chain-growth"]
 
 [plan.areas.compiler-core]
 default = [
@@ -445,6 +469,24 @@ tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "763" }
+
+# 前端按 source 子系统拆开的窄切片：Parser / Lexer / Ast / Cst 等走 syntax；
+# Packages（含 manifest / TOML / macro）走 load。
+# 夹具通过 `test/corpus/*/areas.tsv` 追加子 area；`compiler-frontend` 仍是
+# `Frontend/Canonical/*` 与未知文件的保守兜底。下限由 test-inventory 同步。
+[checks.vuna-tests-frontend-syntax]
+script = "vuna-tests.sh"
+tier = "area"
+groups = ["slices"]
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "363" }
+
+[checks.vuna-tests-frontend-load]
+script = "vuna-tests.sh"
+tier = "area"
+groups = ["slices"]
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "89" }
 
 # compiler-core 是全仓最大的单片（956 case，runner 上约 250 s）。按耗时均分成两片
 # 并行：`--shard` 是划分不是采样，覆盖不变，单片墙钟减半。下限由
