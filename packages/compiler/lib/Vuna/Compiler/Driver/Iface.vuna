@@ -332,82 +332,9 @@ sortTextPairs ps = sortBy (\a, b => firstOf a <= firstOf b) ps
 sortByText : (a -> String) -> List a -> List a
 sortByText key xs = map secondOf (sortTextPairs (map (\x => (key x, x)) xs))
 
--- 接口哈希里的项要**规范化**。增量路径与全量路径的擦除位残 meta 编号不同
--- （增量从干净模块 meta 之上开始编号），按原始编号哈希会让同一模块的哈希随路径漂移；
--- 这里把每个定义里的 TMeta 按首次出现顺序重编号为 0,1,2,...（只影响擦除位、无解）。
-record CanonState where
-  csNext : Int
-  csMap : HashMap Int Int
-
-canonStateEmpty : CanonState
-canonStateEmpty = CanonState 0 (HashMap.fromList [])
-
-canonTerm : CanonState -> Term -> (Term, CanonState)
-canonTerm st (TMeta m) =
-  case HashMap.lookup m st.csMap of
-    Just m2 => (TMeta m2, st)
-    Nothing => (TMeta st.csNext, CanonState (st.csNext + 1) (HashMap.insert m st.csNext st.csMap))
-canonTerm st (TPi n i r d c) =
-  let
-    pd = canonTerm st d
-    pc = canonTerm (secondOf pd) c
-  in (TPi n i r (firstOf pd) (firstOf pc), secondOf pc)
-canonTerm st (TLam n r _ _ b) =
-  let
-    pb = canonTerm st b
-  in (TLam n r Nothing spanEmpty (firstOf pb), secondOf pb)
-canonTerm st (TApp f a r) =
-  let
-    pf = canonTerm st f
-    pa = canonTerm (secondOf pf) a
-  in (TApp (firstOf pf) (firstOf pa) r, secondOf pa)
-canonTerm st (TCon c args) =
-  let
-    pr = canonArgs st args
-  in (TCon c (firstOf pr), secondOf pr)
-canonTerm st (TMk c args) =
-  let
-    pr = canonArgs st args
-  in (TMk c (firstOf pr), secondOf pr)
-canonTerm st (TRecord c args) =
-  let
-    pr = canonArgs st args
-  in (TRecord c (firstOf pr), secondOf pr)
-canonTerm st (TCase s alts) =
-  let
-    ps = canonTerm st s
-    pa = canonAlts (secondOf ps) alts
-  in (TCase (firstOf ps) (firstOf pa), secondOf pa)
-canonTerm st (TIf c th el) =
-  let
-    pc = canonTerm st c
-    pt = canonTerm (secondOf pc) th
-    pe = canonTerm (secondOf pt) el
-  in (TIf (firstOf pc) (firstOf pt) (firstOf pe), secondOf pe)
-canonTerm st t = (t, st)
-
-canonArgs : CanonState -> List (Term, Rig) -> (List (Term, Rig), CanonState)
-canonArgs st [] = ([], st)
-canonArgs st ((t, r) :: rest) =
-  let
-    pt = canonTerm st t
-    pr = canonArgs (secondOf pt) rest
-  in ((firstOf pt, r) :: firstOf pr, secondOf pr)
-
-canonAlts : CanonState -> List CaseAlt -> (List CaseAlt, CanonState)
-canonAlts st [] = ([], st)
-canonAlts st ((CaseAlt n bs b) :: rest) =
-  let
-    pb = canonTerm st b
-    pr = canonAlts (secondOf pb) rest
-  in (CaseAlt n bs (firstOf pb) :: firstOf pr, secondOf pr)
-
-canonTermTop : Term -> Term
-canonTermTop t = firstOf (canonTerm canonStateEmpty t)
-
-canonMaybe : Maybe Term -> Maybe Term
-canonMaybe (Just t) = Just (canonTermTop t)
-canonMaybe Nothing = Nothing
+-- 接口哈希里的项直接用模块状态里的项：擦除位残 meta 在写摘要时已冻结成稳定负编号
+-- （`Driver/Cache.freezeCachedProgram`），全量 / 增量两条路径对同一模块给出同一组 id，
+-- 不需要再按出现顺序重编号。
 
 -- ---------------------------------------------------------------
 -- 接口哈希的各段（显式规范编码）
@@ -422,7 +349,7 @@ hashDefView names d =
   let
     name = dtDefName d
     body = if memName name names then Nothing else dtDefBody d
-  in (name, canonTermTop (dtDefType d), canonMaybe body)
+  in (name, dtDefType d, body)
 
 hashDefs : List String -> List DtDef -> String
 hashDefs names ds =
@@ -615,7 +542,8 @@ progPartsOf oi prog =
     (partitionByOwner (\c => defOwnerOf oi (dtClassName c)) (dtProgClasses prog))
 
 -- 单模块的闭合产物：从预分桶取切片，再用整包 sols 做一次深度 zonk。sols 表由
--- `ProgParts` 整包建一次（`cachedOfProgramWith`），不再逐模块重建。
+-- `ProgParts` 整包建一次（`cachedOfProgramWith`），不再逐模块重建。zonk 后残留的擦除位
+-- meta 按模块名冻结成负编号（`freezeCachedProgram`）——跨包共享不再需要读侧重编号。
 cpOfModule : ProgParts -> DtProgram -> String -> List String -> CachedProgram
 cpOfModule parts prog mod opaqueNames =
   let
@@ -627,7 +555,7 @@ cpOfModule parts prog mod opaqueNames =
     slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] []
   in withCachedOpaque
     opaqueNames
-    (cachedOfProgramWithRigs (argRigsOfProgram prog) parts.ppSols slice)
+    (freezeCachedProgram mod (cachedOfProgramWithRigs (argRigsOfProgram prog) parts.ppSols slice))
 
 sourceOf : List (String, SourceInfo) -> String -> SourceInfo
 sourceOf [] _ = SourceInfo "" "" 0 0
@@ -669,8 +597,8 @@ cleanStateOf (m :: rest) name = if msNameOf m == name then Just m else cleanStat
 -- 记录分两步：先算内容 + 接口哈希（哈希**不含**依赖哈希，与 TTC 的 ifaceHash 一致），
 -- 再用「全部模块 + 外部依赖」的完整哈希表回填 `msDepHashes`。这样不依赖折叠顺序，
 -- 也不会出现「依赖还没算到 → 哨兵/旧值」导致下一次运行误判脏。
--- `clean` = 包内增量复用的模块（记录原样保留：重算依赖整包 sols，而增量路径没有干净
--- 模块的 sols，重算会改变擦除位残 meta 的 zonk 结果 → 哈希漂移）。
+-- `clean` = 包内增量复用的模块（记录原样保留：增量路径没有干净模块的 sols，重算既贵
+-- 又可能改变签名面的 zonk 结果；原记录是唯一稳妥来源）。
 mkStateBase : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ModuleState -> (String -> String) -> Module -> ModuleState
 mkStateBase pkg parts prog sources clean norm m =
   case cleanStateOf clean (moduleNameOf m) of

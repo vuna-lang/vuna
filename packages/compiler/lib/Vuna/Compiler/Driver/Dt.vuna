@@ -420,12 +420,11 @@ dtCheckSourceWithIfaces ctx label source ifaces =
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)) of
+                      let
+                        deps = depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
+                      in case dtCheckOursParts ctx resolved deps ifaces of
                         ErrC e => ErrC e
-                        OkC deps =>
-                          case dtCheckOursParts ctx resolved deps ifaces of
-                            ErrC e => ErrC e
-                            OkC p => OkC (firstOf p)
+                        OkC p => OkC (firstOf p)
                 )
             else
               dtCheckSource ctx label source
@@ -495,9 +494,9 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)) of
-                        ErrC e => ErrC e
-                        OkC deps => replCheckPartsAux (depStartOf deps) (contextPackageName ctx) deps (resolvedParts resolved) ifaces cache
+                      let
+                        deps = depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
+                      in replCheckPartsAux (depStartOf deps) (contextPackageName ctx) deps (resolvedParts resolved) ifaces cache
                 )
             else
               do
@@ -976,8 +975,8 @@ dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
 
 -- 工具链增量会话缓存：一次请求的**固定开销**按 iface 集合缓存。
 --   - decls：参与模块的终止性上下文（接口里的 `msPrepared`）；
---   - start：依赖 / 干净模块产物构造的起始 Ec + globals（`depStartOfAt` + shift 很贵）；
---   - depCps / cleanCps：shift 后的闭合产物（组装与收窄范围检查复用）。
+--   - start：依赖 / 干净模块产物构造的起始 Ec + globals（摘要合并本身很贵）；
+--   - depCps / cleanCps：冻结后的闭合产物（组装与收窄范围检查复用）。
 -- key = 包名 + 参与模块名 + 接口哈希；iface 集合一变即失配（保守但正确）。
 export record AuxCache where
   auxCacheKey : String
@@ -1051,35 +1050,31 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
     key = dtAuxKey pkgName depIfaces cleanIfaces
     cacheable = length depIfaces + length cleanIfaces > 0
     hit = if cacheable then dtAuxOfCache key cache else Nothing
-    -- dep 产物要移位：失败（项深超 codegen guard）⇒ 内部错误，不静默使用未移位项。
-    depCpsR =
+    -- 依赖摘要的擦除位残 meta 已在写侧冻结成负编号，直接使用（读侧不再移位）。
+    depCps =
       case hit of
-        Just c => OkC c.auxCacheDepCps
-        Nothing => shiftedDepPrograms depIfaces
+        Just c => c.auxCacheDepCps
+        Nothing => depProgramsOf depIfaces
+    cleanCps =
+      case hit of
+        Just c => c.auxCacheCleanCps
+        Nothing => map msCachedOf cleanIfaces
     -- 终止性上下文优先取接口里持久化的版本（每个模块自己一份，写侧算好）：
     -- 「编辑一个模块」只让该模块脏，其余干净模块的上下文仍有效 ⇒ 不必每次重算。
     ifacePrepared = concatMap msPreparedOf (append depIfaces cleanIfaces)
-  in Vuna.Compiler.Base.Common.bind depCpsR (
-      \depCps =>
+    start =
+      case hit of
+        Just c => c.auxCacheStart
+        Nothing => depStartOf (append depCps cleanCps)
+    prepared =
+      case hit of
+        Just c => OkC c.auxCacheDecls
+        Nothing => OkC ifacePrepared
+  in Vuna.Compiler.Base.Common.bind prepared (
+      \preparedAux =>
         let
-          cleanCps =
-            case hit of
-              Just c => c.auxCacheCleanCps
-              Nothing => map msCachedOf cleanIfaces
-          start =
-            case hit of
-              Just c => c.auxCacheStart
-              Nothing => depStartOfAt (cleanStartNext cleanCps) (append depCps cleanCps)
-          prepared =
-            case hit of
-              Just c => OkC c.auxCacheDecls
-              Nothing => OkC ifacePrepared
-        in Vuna.Compiler.Base.Common.bind prepared (
-            \preparedAux =>
-              let
-                next = if cacheable then Just (AuxCache key preparedAux start depCps cleanCps) else Nothing
-              in OkC (DtIncrSetup (firstOf start) (secondOf start) termRecords preparedAux decls loaderWarns depCps cleanCps next)
-          )
+          next = if cacheable then Just (AuxCache key preparedAux start depCps cleanCps) else Nothing
+        in OkC (DtIncrSetup (firstOf start) (secondOf start) termRecords preparedAux decls loaderWarns depCps cleanCps next)
     )
 
 dtIncrementalCheckedCore : PackageContext -> (List Diagnostic, List Decl, List Module) -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Bool -> Maybe String -> Check (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache)
@@ -1167,9 +1162,9 @@ dtCheckScoped allDatas defs globals =
 
 -- 单文件（LSP buffer / REPL 所在模块）的增量精化。
 --   1. 依赖包模块与**干净的同包模块**以「预置模块」进 Loader（零 parse/resolve）；
---   2. 由它们的 iface 产物构造起始 Ec（依赖包按段 shift 元变量、干净模块保持编号），
+--   2. 由它们的 iface 产物构造起始 Ec（摘要残 meta 已冻结成负编号，fresh 从 0 起），
 --      只精化当前模块（+ 安全阀兜底：闭包外依赖缺 artifact 就返回 Nothing 让调用方全量）；
---   3. termAux 预处理 / 起始 Ec / 已 shift 产物都可经 `cache` 复用；`needPackage` =
+--   3. termAux 预处理 / 起始 Ec / 摘要产物都可经 `cache` 复用；`needPackage` =
 --      调用方是否需要整包 CheckedPackage（只做诊断时跳过整包组装 + 整包 codegen 检查）。
 -- 返回 `Nothing` 表示「本路径不适用」（调用方回退全量，诊断必须仍正确）。
 export dtCheckSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Bool -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
@@ -1516,9 +1511,9 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
         case partsR of
           ErrC e => ErrC e
           OkC resolved =>
-            case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)) of
-              ErrC e => ErrC e
-              OkC deps => Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
+            let
+              deps = depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
+            in Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
       )
 
 -- 只精化本包声明、从接口合并依赖产物，再走同一条逐模块 split；返回 codegen 文件 +
@@ -1533,10 +1528,11 @@ dtSplitProjectWithIfaces ctx entry printResult ifaces =
       case partsR of
         ErrC e => pure (ErrC e)
         OkC resolved =>
-          case shiftedDepPrograms (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces)) of
-            ErrC e => pure (ErrC e)
-            OkC deps =>
-              dtSplitPartsOursWith ctx entry (resolvedParts resolved) deps ifaces printResult []
+          let
+            deps =
+              depProgramsOf
+                (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
+          in dtSplitPartsOursWith ctx entry (resolvedParts resolved) deps ifaces printResult []
     _ <- obsMarkEff "vuna.codegen.split"
     pure r
 
