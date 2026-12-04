@@ -1520,8 +1520,9 @@ allocLeafToR10 =
 -- ---------------------------------------------------------------
 -- | 值是否已归一化（bit 63 就是 63-bit 值的符号位）。只有归一化的被除数能省掉
 --   `shl` 回罩：`cmovs` 直接吃上一条指令留下的符号标志，链少一跳。
---   `+ - *` 的结果要「操作数归一化 + 可证明不溢出」才归一化；除法 / 位运算 / 比较
---   的结果天然归一化；其它（调用 / 构造 / 未知算子）一律保守判否。
+--   `+ - *` 的结果要「操作数归一化 + 可证明不溢出」才归一化；除法 / 比较的结果
+--   天然归一化；位运算只在操作数归一化（或 `band` 带常量掩码）时归一化；其它
+--   （调用 / 构造 / 未知算子）一律保守判否。
 normOf : FGen -> Ir -> Bool
 normOf st (IrInt _) = True
 normOf st (IrBool _) = True
@@ -1537,7 +1538,23 @@ normOf st (IrRtApp sym args) =
     case args of
       [x, y] => overflowFree (irRtSymText sym) (rangeOf st.fgRanges x) (rangeOf st.fgRanges y) && normOf st x && normOf st y
       _ => False
-  else if irRtSymText sym == "/" || irRtSymText sym == "bitAnd" || irRtSymText sym == "bitOr" || irRtSymText sym == "bitXor" || irRtSymText sym == "bitNot" then True else False
+  else if irRtSymText sym == "/" then
+    True
+  else if irRtSymText sym == "bitAnd" then
+    case args of
+      [_, IrInt m] => m >= 0 && m <= nativeMaxInt
+      [x, y] => normOf st x && normOf st y
+      _ => False
+  else if irRtSymText sym == "bitOr" || irRtSymText sym == "bitXor" then
+    case args of
+      [x, y] => normOf st x && normOf st y
+      _ => False
+  else if irRtSymText sym == "bitNot" then
+    case args of
+      [x] => normOf st x
+      _ => False
+  else
+    False
 normOf _ _ = False
 
 lastInstrOf : List Instr -> Maybe Instr
@@ -1782,7 +1799,7 @@ genScalarOpW bud wrap st pool ScalarNatMul [a, b] =
         Nothing => genScalarOpGeneric bud wrap st pool ScalarNatMul [a, b]
 -- `band x 常量掩码`：掩码清掉高位（`0 ≤ m ≤ maxInt`），所以 x 不必先 wrap，
 -- 结果也天然落在 `[0, m]` 里。
-genScalarOpW bud _ st pool (ScalarBitOp "and") [a, IrInt m] =
+genScalarOpW bud wrap st pool (ScalarBitOp "and") [a, IrInt m] =
   if m >= 0 && m <= nativeMaxInt then
     genScalarBinInto
       bud
@@ -1794,7 +1811,7 @@ genScalarOpW bud _ st pool (ScalarBitOp "and") [a, IrInt m] =
       (IrInt m)
       (\rA, rB => (rA, [IBinReg "and" rA (OpReg rB)]))
   else
-    genScalarOpGeneric bud False st pool (ScalarBitOp "and") [a, IrInt m]
+    genScalarOpGeneric bud wrap st pool (ScalarBitOp "and") [a, IrInt m]
 genScalarOpW bud wrap st pool op args = genScalarOpGeneric bud wrap st pool op args
 
 -- | Nat 常量实参：字面量，或尚未折掉的 `natFromInt <literal>`。
@@ -1834,7 +1851,7 @@ genScalarOpGeneric bud wrap st pool op [a] =
       case genScalarIntoW (bud - 1) (childWrap op) st (r :: rest) a of
         Just (r0, ins0, pool0) =>
           let
-            res = resOf wrap op r0 r0
+            res = resOf (wrap && not (unarySkips st op a)) op r0 r0
           in Just (firstOf res, append ins0 (secondOf res), pool0)
         Nothing => Nothing
     [] => Nothing
@@ -1909,26 +1926,38 @@ firstNotSame : Reg -> List Reg -> Maybe Reg
 firstNotSame _ [] = Nothing
 firstNotSame r (x :: rest) = if sameReg r x then firstNotSame r rest else Just x
 
--- | 子表达式能否省 wrap：加减乘是 mod 2^63 的运算，中间结果不必 wrap；其它算子要看
---   高位，操作数必须是已 wrap 的值。
+-- | 子表达式能否省 wrap：加减乘是 mod 2^63 的运算，中间结果不必 wrap；位运算的
+--   低 63 位也只取决于操作数低 63 位，操作数同样不必 wrap。其它算子要看高位，
+--   操作数必须是已 wrap 的值。
 childWrap : ScalarOp -> Bool
 childWrap (ScalarWrap _) = False
+childWrap (ScalarBitOp _) = False
+childWrap ScalarBitNot = False
 childWrap _ = True
 
 resOf : Bool -> ScalarOp -> Reg -> Reg -> (Reg, List Instr)
-resOf True op a b = scalarInstrs op a b
+resOf True op a b = scalarInstrsNormalized op a b
 resOf False op a b = scalarInstrsNoWrap op a b
 
--- | 可证明结果落在 `Int` 域内、且两个操作数都已归一化时，63-bit wrap 是 no-op
---   （结果仍然规范化，任何消费者都安全）。操作数没归一化时必须照常 wrap：
---   否则 bit 63 会带着未规范化的符号位流到比较 / 除法这些看高位的消费者。
+-- | 可证明结果已经规范化时，63-bit wrap 是 no-op（任何消费者都安全）。
+--   * 加减乘：结果落在 `Int` 域内、且两个操作数都已归一化；
+--   * 位运算：两个操作数都已归一化时，逐位结果也规范化（`band` 常量掩码由
+--     [genScalarOpW] 单独处理：掩码清掉高位，结果天然落在 `[0, m]`）。
+--   操作数没归一化时必须照常 wrap：否则 bit 63 会带着未规范化的符号位流到
+--   比较 / 除法这些看高位的消费者。
 rangeSkips : FGen -> ScalarOp -> Ir -> Ir -> Bool
 rangeSkips st (ScalarWrap name) a b =
   case wrapSym name of
     Just sym =>
       overflowFree sym (rangeOf st.fgRanges a) (rangeOf st.fgRanges b) && normOf st a && normOf st b
     Nothing => False
+rangeSkips st (ScalarBitOp _) a b = normOf st a && normOf st b
 rangeSkips _ _ _ _ = False
+
+-- | 一元算子的同一条判据：`bnot` 的操作数归一化时结果也归一化。
+unarySkips : FGen -> ScalarOp -> Ir -> Bool
+unarySkips st ScalarBitNot a = normOf st a
+unarySkips _ _ _ = False
 
 wrapSym : String -> Maybe String
 wrapSym "add" = Just "+"

@@ -322,9 +322,9 @@ intCompare : String -> String -> NativeFunc
 intCompare name cond = rtFunc name 0 [ICmp (OpReg Rdi) (OpReg Rsi), ISetcc cond Rax, IMovzxAl]
 
 -- | 位运算：63-bit 二进制补码（`Target.Ocaml.Term.bi_bit*` 的汇编实现）。
---   `and/or/xor` 复用 `intBinary` 的 wrap；`bitNot` 是 `xor -1` 再 wrap。
--- | `bnot x = -x - 1`：与 `and` / `or` / `xor` 一样对规范化封闭（非负 ↔ 负互换，
---   结果仍在 63-bit 范围内），不需要 wrap。
+--   运行时入口的实参按约定已归一化；`and/or/xor` 只发逐位指令，`bitNot` 是
+--   `xor -1`——按位结果对规范化封闭（非负 ↔ 负互换，结果仍在 63-bit 范围内），
+--   所以都不需要再 wrap。
 bitNotFn : NativeFunc
 bitNotFn = rtFunc "bit_not" 0 [IMov (OpReg Rax) (OpReg Rdi), IBin "xor" (OpImm (0 - 1))]
 

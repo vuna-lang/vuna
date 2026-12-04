@@ -1,8 +1,8 @@
 -- 标量指令选择（`Native.Select`）的单测。
 --
 -- 锁三件事：白名单符号与运行时标签/契约一致；每个算子的寄存器序列形状；
--- 算术的 63-bit wrap、位运算不 wrap、Nat 饱和/夹取与比较结果寄存器
--- （`rax` 先清零再 `setcc`）不被改坏；提升后 cleanup 的拷贝折叠不丢仍被读的 `rax`。
+-- 算术的 63-bit wrap、位运算只在需要规范结果时补 wrap、Nat 饱和/夹取与比较结果
+-- 寄存器（`rax` 先清零再 `setcc`）不被改坏；提升后 cleanup 的拷贝折叠不丢仍被读的 `rax`。
 module Typed.Select where
 
 import Base
@@ -21,7 +21,7 @@ cases = caseFailures "select" problems
 problems : List String
 problems =
   append
-    (append (append wrapProblems bitProblems) (append cmpProblems (append natProblems constProblems)))
+    (append (append wrapProblems (append bitProblems bitWrapProblems)) (append cmpProblems (append natProblems constProblems)))
     (append planProblems (append peepholeProblems (append divProblems (append branchProblems (append noWrapProblems (append floatProblems (append cleanupProblems (append cleanupTestProblems readWriteProblems))))))))
 
 -- | 逐指令锁 `instrWritesReg` / `instrReadsReg` 的显式与隐式寄存器。
@@ -137,7 +137,8 @@ wrapProblems =
       []
     (r, is) => ["wrap add: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
--- 位运算对规范化封闭：只发一条 `and` / `or` / `xor`，不跟 wrap。
+-- 原始位运算序列：只发一条 `and` / `or` / `xor`（或 `xor -1`），不跟 wrap；
+-- 操作数可以带未归一化高位。
 bitProblems : List String
 bitProblems = append xorBitProblems bitNotProblems
 
@@ -154,12 +155,38 @@ bitNotProblems =
       if m == 0 - 1 then [] else ["bit not: imm " ++ strFromInt m]
     (r, is) => ["bit not: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
 
--- 延时 wrap：中间值只被 mod 2^63 的操作消费时省掉本层的 `shl; sar`。
+-- 需要规范结果时，位运算也要在结果上补一次 wrap——操作数可以 dirty，
+-- 但消费者（比较 / 除法 / 返回）拿到的是 sign-extended 63-bit 值。
+bitWrapProblems : List String
+bitWrapProblems = append bitWrapBinProblems bitWrapNotProblems
+
+bitWrapBinProblems : List String
+bitWrapBinProblems =
+  case scalarInstrsNormalized (ScalarBitOp "or") R11 R10 of
+    (R11, [IBinReg "or" R11 (OpReg R10), IBinReg "shl" R11 (OpImm 1), IBinReg "sar" R11 (OpImm 1)]) =>
+      []
+    (r, is) => ["normalized or: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+
+bitWrapNotProblems : List String
+bitWrapNotProblems =
+  case scalarInstrsNormalized ScalarBitNot R11 R10 of
+    (R11, [IBinReg "xor" R11 (OpImm m), IBinReg "shl" R11 (OpImm 1), IBinReg "sar" R11 (OpImm 1)]) =>
+      if m == 0 - 1 then [] else ["normalized not: imm " ++ strFromInt m]
+    (r, is) => ["normalized not: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+
+-- 延时 wrap：中间值只被 mod 2^63 的操作消费时省掉本层的 `shl; sar`；
+-- 位运算在 no-wrap 口径下保持原始逐位指令。
 noWrapProblems : List String
 noWrapProblems =
-  case scalarInstrsNoWrap (ScalarWrap "imul") R11 R10 of
-    (R11, [IBinReg "imul" R11 (OpReg R10)]) => []
-    (r, is) => ["nowrap imul: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+  append (
+      case scalarInstrsNoWrap (ScalarWrap "imul") R11 R10 of
+        (R11, [IBinReg "imul" R11 (OpReg R10)]) => []
+        (r, is) => ["nowrap imul: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    ) (
+      case scalarInstrsNoWrap (ScalarBitOp "xor") R11 R10 of
+        (R11, [IBinReg "xor" R11 (OpReg R10)]) => []
+        (r, is) => ["nowrap xor: reg " ++ regText r ++ ", " ++ strFromInt (length is) ++ " instrs"]
+    )
 
 cmpProblems : List String
 cmpProblems =
