@@ -147,6 +147,9 @@ suite 调度（`Test.Driver`）：
 
 - 构建桶为 `--cache-dir/build/<编译器身份>-<base 哈希>/set-<模块集 key>`，跨桶 / 跨
   run 共享；同一桶的 `sync + build.sh` 由 `.lock` 串行化（60s 超时降级）。
+- unit / typed 的构建桶是 `--cache-dir/build/<owner>/<serial|par-i>`：非入口模块的生成物与
+  `.vuna-build` 跨 run 保留，同一桶的 codegen / `build.sh` 由 `.lock` 串行化；入口 `Main`
+  每个 case 重写。
 - steps 的 `build-group: <name>` 在 `<buildDir>/groups/<name>` 只执行一次，`.complete` /
   `.spec` 标记；`use-build` 注入 `VUNA_BUILD_<NAME>`。同名不同 spec 直接失败。
 - 每次 run 在临时根写 `runner.pid`，下次启动清扫已死 run 根（有 `/proc` 时）。
