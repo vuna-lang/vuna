@@ -1,29 +1,32 @@
 -- 断言库冒烟：失败结构、soft/hard、诊断多重集、归一化与属性。
+module Typed.Expect where
+
 import Base
 import Test.Bundle
 import Test.Case
 import Test.Engine
 import Test.Expect
 import Test.Env
+import Test.Kit as Kit
 import Test.Project
 import Test.Property
 import Test.Report
 import Base.Effect.Clock
 import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
 
-main : Eff [ConsoleOp, ExitOp, ClockOp] String
-main =
+export cases : List Case
+cases = [Kit.caseOf "expect/smoke" checkCase]
+
+runEngine : Project -> Eff [ClockOp] (List CaseResult)
+runEngine p = runProject defaultOpts specEnv p
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
   do
-    hard <- runProject defaultOpts specEnv (Project "hard" [hardCase])
+    hard <- runScoped (scope (runEngine (Project "hard" [hardCase])))
     case filter (\p => not (secondOf p)) (checks hard) of
-      [] => pure ""
-      bad =>
-        do
-          _ <- consolePrint ("expect smoke failed: " ++ join "; " (map firstOf bad) ++ "\n")
-          _ <- exitWith 1
-          pure ""
+      [] => pure MkUnit
+      bad => check (expectTrue "expect" False (join "; " (map firstOf bad)))
 
 -- | 内部：运行环境（本例不使用真实路径）。
 specEnv : Env

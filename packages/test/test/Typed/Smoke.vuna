@@ -1,4 +1,6 @@
 -- vuna-test 的冒烟测试：纯数据模型与选择/调度/汇总的可执行示例。
+module Typed.Smoke where
+
 import Base
 import Test.Bundle
 import Test.Case
@@ -8,21 +10,8 @@ import Test.Project
 import Test.Property
 import Test.Report
 import Test.Schedule
-import Base.Effect.Core
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (secondOf p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("test smoke failed: " ++ join "; " (map firstOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
-
--- | 内部：构造一个空体的 case。
 caseOf : String -> List String -> Case
 caseOf id tags = Case id (metaWithTags tags) Ready (pure MkUnit)
 
@@ -33,6 +22,9 @@ bundleOf ok = addExpectation (expectTrue "smoke" ok "") emptyBundle
 -- | 内部：一个测试项目。
 smokeProject : Project
 smokeProject = Project "smoke" [caseOf "one" ["area:tests"], caseOf "two" ["area:ci"]]
+
+export cases : List Case
+cases = Kit.caseTable "smoke" results
 
 results : List (String, Bool)
 results =
