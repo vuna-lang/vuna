@@ -86,3 +86,13 @@ exit: 0
 out-contains: 1 case(s), 0 failed, 0 skipped
 run: test "$(stat -c %Y "$(find "$TMPDIR/typed-cache/unit" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/typed-mtime")"
 exit: 0
+# 跨 run 构建桶：删掉二进制缓存后，非入口 .cmx 仍命中，不重新编译整条闭包。
+run: obj=$(find "$TMPDIR/unit-cache/build" -name '*.cmx' ! -name 'Main.cmx' ! -name 'Vuna_deflocs.cmx' ! -name 'Vuna_runtime.cmx' | head -1); test -n "$obj"; stat -c %Y "$obj" >"$TMPDIR/build-mtime"
+exit: 0
+run: rm -rf "$TMPDIR/unit-cache/unit"
+exit: 0
+run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
+exit: 0
+out-contains: 1 case(s), 0 failed, 0 skipped
+run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/build" -name '*.cmx' ! -name 'Main.cmx' ! -name 'Vuna_deflocs.cmx' ! -name 'Vuna_runtime.cmx' | head -1)")" = "$(cat "$TMPDIR/build-mtime")"
+exit: 0

@@ -160,6 +160,15 @@ typed 模块的 wrapper 走同一套缓存：wrapper 运行时从 `TMPDIR` / `VU
 读当次 run 的路径，源码不再嵌入这些易变字面量；key 由 typed 模块源码、wrapper 源码、
 typed 模块与 wrapper 固定 import 的传递闭包、manifest、编译器身份与 `ffi` 摘要组成。
 
+跨 run 的构建桶：非入口模块的生成物与 `.vuna-build` 留在
+`<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
+codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，非入口 `.cmx` 仍命中 stamp，
+只重编入口 `Main` + 链接；首个 case 不再重编整条闭包。
+
+测试上下文（`packageTestContext`）的接口影子写允许按入口闭包**部分写入**：不再要求一次
+覆盖全部 `[export].modules`。依赖接口热时，第一个入口写完后，后续入口只精化自己的新模块
+（`bodies-done` 的 defs 从整包降到个位），非入口模块从接口复用。
+
 默认缓存根与 suite 相同：`<项目根>/.local/test-cache`；`--cache-dir DIR` 可覆盖（相对路径按
 项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/unit` 即可回收。纯值入口
 （`main : String/Int/Bool`）仍只求值、不产码，不走这个缓存。

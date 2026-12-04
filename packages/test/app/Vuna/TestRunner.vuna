@@ -444,7 +444,7 @@ caseBody cache ctx inputs clean spec =
         let cacheDir = unitCacheDirOf cache key
         hit <- unitCacheHit cacheDir
         if hit then
-          runCachedCase env spec cacheDir (\bin => [bin])
+          runCachedCase env cache spec cacheDir (\bin => [bin])
         else
           do
             evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean (specPath spec)))
@@ -627,42 +627,52 @@ runPreparedCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> Unit
 runPreparedCase env cache ctx inputs spec pte cacheDir key =
   do
     let
-      shared = sharedBuildDir env
+      buildDir = unitBuildDir cache env
       caseDir = caseDirOf env spec.specId
       outDir = caseBinOf env spec.specId
-    _ <- TEnv.hostEnsureDir shared
-    _ <- TEnv.hostEnsureDir "${shared}/bin"
+    _ <- TEnv.hostEnsureDir buildDir
+    _ <- TEnv.hostEnsureDir "${buildDir}/bin"
     _ <- TEnv.hostEnsureDir caseDir
     _ <- TEnv.hostEnsureDir outDir
-    compiled <- TEnv.runScoped (scope (compilePreparedUnit inputs ctx (specPath spec) shared pte))
-    case compiled of
-      ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-      OkC _ =>
-        do
-          built <- buildShared shared outDir spec.specTimeout
-          case built of
-            Just msg => buildFailed caseDir msg
-            Nothing =>
-              do
-                _ <- storeUnitBinary cache cacheDir shared caseDir key
-                runTestProcess caseDir shared outDir spec.specTimeout ["bin/vuna-test"]
+    _ <-
+      Lock.withBuildLock unitLockOps buildDir (
+          do
+            compiled <- TEnv.runScoped (scope (compilePreparedUnit inputs ctx (specPath spec) buildDir pte))
+            case compiled of
+              ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+              OkC _ =>
+                do
+                  built <- buildShared buildDir outDir spec.specTimeout
+                  case built of
+                    Just msg => buildFailed caseDir msg
+                    Nothing =>
+                      do
+                        _ <- storeUnitBinary cache cacheDir buildDir caseDir key
+                        runTestProcess caseDir buildDir outDir spec.specTimeout ["bin/vuna-test"]
+        )
+    pure MkUnit
 
 -- | 内部：缓存命中：直接跑缓存里的二进制（cwd 仍用本桶共享目录，保持相对路径语义）。
-runCachedCase : TEnv.Env -> UnitSpec -> String -> (String -> List String) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runCachedCase env spec cacheDir argvFor =
+runCachedCase : TEnv.Env -> UnitCache -> UnitSpec -> String -> (String -> List String) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runCachedCase env cache spec cacheDir argvFor =
   do
     let
-      shared = sharedBuildDir env
+      buildDir = unitBuildDir cache env
       caseDir = caseDirOf env spec.specId
       outDir = caseBinOf env spec.specId
-    _ <- TEnv.hostEnsureDir shared
+    _ <- TEnv.hostEnsureDir buildDir
     _ <- TEnv.hostEnsureDir caseDir
     _ <- TEnv.hostEnsureDir outDir
-    runTestProcess caseDir shared outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test")
+    _ <-
+      Lock.withBuildLock
+        unitLockOps
+        buildDir
+        (runTestProcess caseDir buildDir outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test"))
+    pure MkUnit
 
 -- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
 storeUnitBinary : UnitCache -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-storeUnitBinary _cache cacheDir shared caseDir key =
+storeUnitBinary _cache cacheDir buildDir caseDir key =
   do
     let scratch = "${caseDir}/cache-store"
     _ <- TEnv.hostEnsureDir scratch
@@ -670,7 +680,7 @@ storeUnitBinary _cache cacheDir shared caseDir key =
       Lock.withBuildLock unitLockOps cacheDir (
           do
             _ <- TEnv.hostEnsureDir "${cacheDir}/bin"
-            copied <- TEnv.hostRun (procReq ["cp", "${shared}/bin/vuna-test", "${cacheDir}/bin/vuna-test.new"] cacheDir 0 scratch)
+            copied <- TEnv.hostRun (procReq ["cp", "${buildDir}/bin/vuna-test", "${cacheDir}/bin/vuna-test.new"] cacheDir 0 scratch)
             if copied.procTimedOut || copied.procExit /= 0 then
               pure MkUnit
             else
@@ -689,7 +699,7 @@ runTypedCase env cache ctx inputs spec =
     let cacheDir = unitCacheDirOf cache key
     hit <- unitCacheHit cacheDir
     if hit then
-      runCachedCase env spec cacheDir (typedRunArgv env)
+      runCachedCase env cache spec cacheDir (typedRunArgv env)
     else
       do
         let
@@ -714,25 +724,30 @@ runCompiledCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> Unit
 runCompiledCase env cache ctx inputs spec sourcePath cacheDir key =
   do
     let
-      shared = sharedBuildDir env
+      buildDir = unitBuildDir cache env
       caseDir = caseDirOf env spec.specId
       outDir = caseBinOf env spec.specId
-    _ <- TEnv.hostEnsureDir shared
-    _ <- TEnv.hostEnsureDir "${shared}/bin"
+    _ <- TEnv.hostEnsureDir buildDir
+    _ <- TEnv.hostEnsureDir "${buildDir}/bin"
     _ <- TEnv.hostEnsureDir caseDir
     _ <- TEnv.hostEnsureDir outDir
-    compiled <- TEnv.runScoped (scope (compileUnitIn inputs ctx sourcePath shared))
-    case compiled of
-      ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-      OkC _ =>
-        do
-          built <- buildShared shared outDir spec.specTimeout
-          case built of
-            Just msg => buildFailed caseDir msg
-            Nothing =>
-              do
-                _ <- storeUnitBinary cache cacheDir shared caseDir key
-                runTestProcess caseDir shared outDir spec.specTimeout (typedRunArgv env "bin/vuna-test")
+    _ <-
+      Lock.withBuildLock unitLockOps buildDir (
+          do
+            compiled <- TEnv.runScoped (scope (compileUnitIn inputs ctx sourcePath buildDir))
+            case compiled of
+              ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+              OkC _ =>
+                do
+                  built <- buildShared buildDir outDir spec.specTimeout
+                  case built of
+                    Just msg => buildFailed caseDir msg
+                    Nothing =>
+                      do
+                        _ <- storeUnitBinary cache cacheDir buildDir caseDir key
+                        runTestProcess caseDir buildDir outDir spec.specTimeout (typedRunArgv env "bin/vuna-test")
+        )
+    pure MkUnit
 
 -- | 内部：`build.sh` 链接；成功给 `Nothing`，失败给可读消息（不清理 case 目录）。
 buildShared : String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
@@ -782,17 +797,23 @@ combined res =
   else
     "\n${res.procStdout}${res.procStderr}"
 
--- | 内部：一个桶内所有 case 复用的编译目录。
+-- | 跨 run 持久的构建桶（每个 owner / 并行桶一份）。
 --
 -- `build.sh` 的单元表按内容哈希判增量（`.vuna-build/<unit>.stamp`），所以同一目录里
 -- 连续跑多个 case 时，公共闭包（base / 编译器 / 运行时）只编一次；每个 case 只有
--- codegen 产出的入口单元 `Main.ml` 会变，其余单元命中 stamp 直接跳过。
--- 目录按桶隔离（`Engine` 已给每个并行桶独立的 `envTmp`），桶内 case 顺序执行，
--- 因此不需要额外加锁。
--- 入口单元恒为 `Main`（`entryModuleName`），所以同一目录里一次只能有一个 case 的
--- `Main.ml`——这是顺序执行的前提，也是不能用「每 case 独立子目录」改法的原因。
-sharedBuildDir : TEnv.Env -> String
-sharedBuildDir env = "${env.envTmp}/shared-build"
+-- codegen 产出的入口单元 `Main.ml` 会变，其余单元命中 stamp 直接跳过。目录放在
+-- cache-dir 下后，后续 run 的 stamp 也命中，不再每次 run 重编整条闭包。
+-- 目录按桶隔离（并行桶用 `par-i`，串行用 `serial`），桶内 case 顺序执行；同一目录的
+-- codegen / build 由 `.lock` 串行化，跨 run / 跨进程也安全。
+unitBuildDir : UnitCache -> TEnv.Env -> String
+unitBuildDir cache env = "${cache.ucRoot}/build/${cache.ucOwner}/${unitWorkerKey env}"
+
+-- | 并行桶键：`.../par-i` → `par-i`，否则 `serial`。
+unitWorkerKey : TEnv.Env -> String
+unitWorkerKey env =
+  let
+    name = lastSegment (filter (\p => p /= "") (split "/" env.envTmp))
+  in if startsWith "par-" name then name else "serial"
 
 -- | 内部：本 case 的可执行文件与临时输出目录（清理时只动这些，不碰共享单元）。
 caseBinOf : TEnv.Env -> String -> String
