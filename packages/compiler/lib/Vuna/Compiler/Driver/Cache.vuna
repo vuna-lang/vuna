@@ -9,13 +9,14 @@ module Vuna.Compiler.Driver.Cache where
 --
 -- 读摘要（`cachedProgramValid`）：签名面 / 类型 / 实例 / 类必须闭合且无 `TMeta`、无负
 -- 索引；def **body** 只允许保留**擦除位置**的未解 meta（精化器本来就不要求它们有解，
--- 读侧按包段重编号）。其它情况一律**不可用**（调用方回退全量精化）。宁可慢，不静默漏检。
+-- 写侧冻结成负编号，见下）。其它情况一律**不可用**（调用方回退全量精化）。宁可慢，不静默漏检。
 --
 -- 字段都是「本包自己的声明」：datas（kind + 构造子类型）、defs（type + body，body 是
 -- delta 展开的唯一来源）、globals（签名面）、insts（tele / 约束 / 头）、classes。
 -- 依赖闭包由调用方逐包读取并在 `depStartOf` 去重合并。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Core.Canonical
 import Vuna.Compiler.Elab.Canonical
 import Base.Container.HashMap as HashMap
@@ -158,8 +159,9 @@ defsValid : List DtDef -> Bool
 defsValid [] = True
 defsValid (d :: rest) =
   case dtDefBody d of
-    -- body 里**擦除位置**的未解 meta 允许保留（精化器本来就不要求它们有解）：读摘要时按
-    -- 包段重编号，消费方当作新的未解元变量（只能出现在不生成代码/不被比较的位置）。
+    -- body 里**擦除位置**的未解 meta 允许保留（精化器本来就不要求它们有解）：写摘要时
+    -- 已冻结成负编号（`freezeCachedProgram`），消费方当作新的未解元变量（只能出现在
+    -- 不生成代码/不被比较的位置）。
     Just body => termValidAt 0 (dtDefType d) && bodyValid body && defsValid rest
     Nothing => termValidAt 0 (dtDefType d) && defsValid rest
 
@@ -357,133 +359,78 @@ cachedProgramIssue (CachedProgram datas defs globals insts classes _) =
   else if classesI /= "" then "classes ${classesI}" else ""
 
 -- ---------------------------------------------------------------
--- 包段重编号：摘要里允许残留的「擦除位置未解 meta」
+-- 冻结擦除位残 meta
 -- ---------------------------------------------------------------
--- 精化器允许擦除位置留未解元变量；摘要无 sols，无法跨包共享这些解。
--- 读摘要时给每个依赖模块分配一个段并整体移位（段号 = 模块名排序后的名次，见
--- `Dt.shiftedDepPrograms` —— 与 iface 列表顺序无关）：段 0 留给根包，不同摘要 / 根包
--- 之间编号互不冲突；消费方把它们当作**新的未解元变量**（只出现在不生成代码、不参与
--- 运行时比较的擦除位置）。段宽 2^30 远大于单模块元变量数。
-export summaryMetaSegment : Int
-summaryMetaSegment = 1073741824
-
--- 项内元变量整体移位。meta 编号是**全局**的、与 binder 深度无关 ⇒ 只做结构遍历、不需要
--- 深度参数（`TRecUpd` 的 base/body、`TCase` 分支体、`TProj` 的 base 里的 meta 同样要移）。
+-- 精化器允许擦除位置留未解元变量；摘要没有 sols，跨包共享时这些 meta 必须是
+-- **稳定且不与读方 fresh 编号相撞**的表示。写摘要前（`Iface.cpOfModule`）把它们
+-- 冻结成负编号：`ecNext` 从 0 起分配 fresh 编号 ⇒ 负号与 fresh 天然不相交，读方不需要
+-- 任何重编号；同一模块的同一结构位置永远得到同一 id（载荷与接口哈希跨精化路径稳定）。
 --
--- 必须覆盖全部 Term 构造子：(a) 漏 `TMk` / `TRecord` / `TProj` / `TRecUpd`（落到
--- `_ => t`）会让 record 构造/更新里擦除位的残 meta 保持旧编号、与本包 fresh 编号撞号；
--- (b) fuel 用尽必须报错（`icFuel "meta-shift"`：内部错误、可检测，绝不静默用未移位的项）。
--- fuel 按项规模派生（深度 ≤ 节点数）：接口摘要里的项可能超过固定 512 的深度，
--- 固定常量会把合法的深层项误报成内部错。
-shiftTerm : Int -> Term -> Check Term
-shiftTerm off t = shiftTermFuel (termSize t + 16) off t
+-- 负 id 永远不进任何 `Sols` 表（sols 键只来自 fresh 编号）⇒ 冻结 meta 从不被求解：
+-- 它只在「不生成代码、不参与运行时比较」的位置当不透明值。
+-- 模块名派生的盐把不同模块的 id 分到互不重叠的段（段内按首次出现顺序递增），让调试
+-- 与身份更直观；跨模块撞号即便发生也不改变语义（见上）。
+--
+-- 只在 `defs` 上冻结：签名 / 数据 / 实例 / 类写侧就要求闭合，`cachedProgramValid`
+-- 会把任何残留 meta 判为不可用。冻结是幂等的（负 id 原样保留）。
+export frozenMetaStride : Int
+frozenMetaStride = 1073741824
 
-shiftTermFuel : Int -> Int -> Term -> Check Term
-shiftTermFuel fuel off t =
-  if fuel <= 0 then
-    icFuel "meta-shift"
+-- | 模块名 → 冻结段基（0 .. 2^32-1）：`digestIntOf` 是 SHA-256 的 63-bit 派生键。
+export frozenMetaSalt : String -> Int
+frozenMetaSalt modName =
+  Vuna.Compiler.Base.Hash.digestIntOf "vuna.frozen-erase|${modName}" / frozenMetaStride
+
+-- | 模块盐 + 段内序号 → 冻结 id。段宽 2^30、盐空间 2^32 ⇒ 绝对值 < 2^62（Int 内）。
+export frozenMetaId : Int -> Int -> Int
+frozenMetaId salt i = 0 - (salt * frozenMetaStride + i + 1)
+
+-- | 已冻结的 id 是负编号；fresh 编号恒非负。
+export isFrozenMeta : Int -> Bool
+isFrozenMeta m = m < 0
+
+-- 首次出现 → 冻结 id。已冻结的 id（负）原样保留 ⇒ 冻结幂等。
+frozenTable : String -> List Int -> HashMap Int Int
+frozenTable modName ids = frozenTableGo (frozenMetaSalt modName) 0 (HashMap.fromList []) ids
+
+frozenTableGo : Int -> Int -> HashMap Int Int -> List Int -> HashMap Int Int
+frozenTableGo salt next tbl [] = tbl
+frozenTableGo salt next tbl (m :: rest) =
+  if isFrozenMeta m || HashMap.member m tbl then
+    frozenTableGo salt next tbl rest
   else
-    case t of
-      TVar n i sp => OkC (TVar n i sp)
-      TMeta m => OkC (TMeta (m + off))
-      TGlobal g => OkC (TGlobal g)
-      TType l => OkC (TType l)
-      TPi n i r d c => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off d) (\d2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off c) (\c2 => OkC (TPi n i r d2 c2)))
-      TLam n r slot sp b => Vuna.Compiler.Base.Common.bind (shiftLamTyFuel (fuel - 1) off slot) (\slot2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off b) (\b2 => OkC (TLam n r slot2 sp b2)))
-      TApp f a r => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off f) (\f2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off a) (\a2 => OkC (TApp f2 a2 r)))
-      TCon c args => Vuna.Compiler.Base.Common.bind (shiftArgs (fuel - 1) off args) (\args2 => OkC (TCon c args2))
-      TMk c args => Vuna.Compiler.Base.Common.bind (shiftArgs (fuel - 1) off args) (\args2 => OkC (TMk c args2))
-      TRecord c args => Vuna.Compiler.Base.Common.bind (shiftArgs (fuel - 1) off args) (\args2 => OkC (TRecord c args2))
-      TCase s alts => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off s) (\s2 => Vuna.Compiler.Base.Common.bind (shiftAlts (fuel - 1) off alts) (\alts2 => OkC (TCase s2 alts2)))
-      TProj base c tele i fi => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off base) (\base2 => OkC (TProj base2 c tele i fi))
-      TRecUpd base c tele idxs body => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off base) (\base2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off body) (\body2 => OkC (TRecUpd base2 c tele idxs body2)))
-      TInt n => OkC (TInt n)
-      TNat n => OkC (TNat n)
-      TStr s => OkC (TStr s)
-      TBool b => OkC (TBool b)
-      TIf c th el => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off c) (\c2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off th) (\th2 => Vuna.Compiler.Base.Common.bind (shiftTermFuel (fuel - 1) off el) (\el2 => OkC (TIf c2 th2 el2))))
-      TFloat raw => OkC (TFloat raw)
+    frozenTableGo salt (next + 1) (HashMap.insert m (frozenMetaId salt next) tbl) rest
 
--- λ 类型槽（binder 类型 + 结果类型）的 meta 移位。
-shiftLamTyFuel : Int -> Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Check (Maybe (LamMark, Maybe Term, Maybe Term))
-shiftLamTyFuel fuel off Nothing = OkC Nothing
-shiftLamTyFuel fuel off (Just (m, a, b0)) =
-  Vuna.Compiler.Base.Common.bind
-    (shiftTermMaybeFuel fuel off a)
-    (\b => Vuna.Compiler.Base.Common.bind (shiftTermMaybeFuel fuel off b0) (\r => OkC (Just (m, b, r))))
+frozenMetaOf : HashMap Int Int -> Int -> Maybe Term
+frozenMetaOf tbl m =
+  case HashMap.lookup m tbl of
+    Just f => Just (TMeta f)
+    Nothing => Nothing
 
--- λ binder 类型槽的 meta 移位（`Nothing` 不动）。
-shiftTermMaybeFuel : Int -> Int -> Maybe Term -> Check (Maybe Term)
-shiftTermMaybeFuel fuel off Nothing = OkC Nothing
-shiftTermMaybeFuel fuel off (Just t) =
-  Vuna.Compiler.Base.Common.bind (shiftTermFuel fuel off t) (\t2 => OkC (Just t2))
+-- 复用 `Core.Term.substMetasFuel`（唯一的结构遍历真源）；燃料按项规模派生（每节点 4 步，
+-- 覆盖「替换项再下钻一层」）。
+freezeTerm : HashMap Int Int -> Term -> Term
+freezeTerm tbl t = substMetasFuel (4 * termSize t + 64) (\_ => \m => frozenMetaOf tbl m) 0 t
 
--- 实参表 / case 分支表：元素项是 Term 的子项（不是结构子项，SCT 证不了终止 ⇒ 走 fuel）。
-shiftArgs : Int -> Int -> List (Term, Rig) -> Check (List (Term, Rig))
-shiftArgs fuel off [] = OkC []
-shiftArgs fuel off ((a, r) :: rest) =
-  Vuna.Compiler.Base.Common.bind
-    (shiftTermFuel fuel off a)
-    (\a2 => Vuna.Compiler.Base.Common.bind (shiftArgs fuel off rest) (\rest2 => OkC ((a2, r) :: rest2)))
+freezeDef : HashMap Int Int -> DtDef -> DtDef
+freezeDef tbl (DtDef n ty body sp) = DtDef n (freezeTerm tbl ty) (freezeTerm tbl body) sp
+freezeDef tbl (DtAxiom n ty sp) = DtAxiom n (freezeTerm tbl ty) sp
+freezeDef tbl (DtExtern n ty c sp) = DtExtern n (freezeTerm tbl ty) c sp
 
-shiftAlts : Int -> Int -> List CaseAlt -> Check (List CaseAlt)
-shiftAlts fuel off [] = OkC []
-shiftAlts fuel off ((CaseAlt n bs b) :: rest) =
-  Vuna.Compiler.Base.Common.bind
-    (shiftTermFuel fuel off b)
-    (\b2 => Vuna.Compiler.Base.Common.bind (shiftAlts fuel off rest) (\rest2 => OkC (CaseAlt n bs b2 :: rest2)))
+defTermMetas : DtDef -> List Int
+defTermMetas d = append (termMetasAll (dtDefType d)) (defBodyMetas d)
 
-shiftDef : Int -> DtDef -> Check DtDef
-shiftDef off (DtDef n ty body sp) =
-  Vuna.Compiler.Base.Common.bind
-    (shiftTerm off ty)
-    (\ty2 => Vuna.Compiler.Base.Common.bind (shiftTerm off body) (\body2 => OkC (DtDef n ty2 body2 sp)))
-shiftDef off (DtAxiom n ty sp) =
-  Vuna.Compiler.Base.Common.bind (shiftTerm off ty) (\ty2 => OkC (DtAxiom n ty2 sp))
-shiftDef off (DtExtern n ty c sp) =
-  Vuna.Compiler.Base.Common.bind (shiftTerm off ty) (\ty2 => OkC (DtExtern n ty2 c sp))
+defBodyMetas : DtDef -> List Int
+defBodyMetas (DtDef _ _ body _) = termMetasAll body
+defBodyMetas (DtAxiom _ _ _) = []
+defBodyMetas (DtExtern _ _ _ _) = []
 
-shiftCtor : Int -> DtCtor -> Check DtCtor
-shiftCtor off (DtCtor n fam tele ty sp) =
-  Vuna.Compiler.Base.Common.bind (shiftTerm off ty) (\ty2 => OkC (DtCtor n fam tele ty2 sp))
-
-shiftFieldMeta : Int -> DtFieldMeta -> Check DtFieldMeta
-shiftFieldMeta off (DtFieldMeta fn fi fty) =
-  Vuna.Compiler.Base.Common.bind (shiftTerm off fty) (\fty2 => OkC (DtFieldMeta fn fi fty2))
-
-shiftData : Int -> DtData -> Check DtData
-shiftData off (DtData n ps ctors kind viaClasses lin isNewtype fields isRec) =
-  Vuna.Compiler.Base.Common.bind
-    (Vuna.Compiler.Base.Common.traverse (shiftCtor off) ctors)
-    (\ctors2 => Vuna.Compiler.Base.Common.bind (shiftTerm off kind) (\kind2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftFieldMeta off) fields) (\fields2 => OkC (DtData n ps ctors2 kind2 viaClasses lin isNewtype fields2 isRec))))
-
-shiftTele : Int -> List (String, Term) -> Check (List (String, Term))
-shiftTele off [] = OkC []
-shiftTele off ((n, t) :: rest) =
-  Vuna.Compiler.Base.Common.bind
-    (shiftTerm off t)
-    (\t2 => Vuna.Compiler.Base.Common.bind (shiftTele off rest) (\rest2 => OkC ((n, t2) :: rest2)))
-
-shiftClass : Int -> DtClass -> Check DtClass
-shiftClass off (DtClass n ps supers projs tys spans) =
-  Vuna.Compiler.Base.Common.bind
-    (Vuna.Compiler.Base.Common.traverse (shiftTerm off) supers)
-    (\supers2 => Vuna.Compiler.Base.Common.bind (shiftTele off projs) (\projs2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftTerm off) tys) (\tys2 => OkC (DtClass n ps supers2 projs2 tys2 spans))))
-
-shiftInst : Int -> DtInst -> Check DtInst
-shiftInst off (DtInst n sym key tele ctxE head sp) =
-  Vuna.Compiler.Base.Common.bind
-    (shiftTele off tele)
-    (\tele2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftTerm off) ctxE) (\ctx2 => Vuna.Compiler.Base.Common.bind (shiftTerm off head) (\head2 => OkC (DtInst n sym key tele2 ctx2 head2 sp))))
-
-shiftGlobal : Int -> (String, Term) -> Check (String, Term)
-shiftGlobal off (n, t) = Vuna.Compiler.Base.Common.bind (shiftTerm off t) (\t2 => OkC (n, t2))
-
-export shiftCachedProgram : Int -> CachedProgram -> Check CachedProgram
-shiftCachedProgram off (CachedProgram datas defs globals insts classes _) =
-  Vuna.Compiler.Base.Common.bind
-    (Vuna.Compiler.Base.Common.traverse (shiftData off) datas)
-    (\datas2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftDef off) defs) (\defs2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftGlobal off) globals) (\globals2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftInst off) insts) (\insts2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (shiftClass off) classes) (\classes2 => OkC (CachedProgram datas2 defs2 globals2 insts2 classes2 []))))))
+-- | 写摘要前的冻结：模块内首次出现的擦除位残 meta → 负编号。无残留 meta 时原样返回。
+export freezeCachedProgram : String -> CachedProgram -> CachedProgram
+freezeCachedProgram modName (CachedProgram datas defs globals insts classes names) =
+  let
+    tbl = frozenTable modName (concatMap defTermMetas defs)
+  in CachedProgram datas (map (freezeDef tbl) defs) globals insts classes names
 
 -- ---------------------------------------------------------------
 -- 载荷编码（CachedProgram 落盘 / 载荷自描述）

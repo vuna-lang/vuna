@@ -355,7 +355,7 @@ toolWriteModuleStateCold ctx checked name si =
             pure (OkC st)
 
 -- 工具路径（LSP 冷启动写单模块接口）复用的干净模块：记录原样写回，避免用增量路径缺失的
--- 整包 sols 重算导致擦除位残 meta 的 zonk 结果漂移。命令行 check/build 走
+-- 整包 sols 重算导致签名面的 zonk 结果漂移。命令行 check/build 走
 -- writeIfaceShadow 的同一次 `ownCleanInfo` 读取，不经过这里。
 cleanIfacesOrEmpty : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (List ModuleState)
 cleanIfacesOrEmpty ctx =
