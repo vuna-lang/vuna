@@ -2,6 +2,10 @@ name: build
 
 # 同一棵树的工具链唯一构建者：`.#prewarm` 只在这里建一次并推 Cachix，其余 job
 # 通过 substituter 取。fork PR 拿不到 secret，写入失败之外只会退化成各自预热。
+#
+# `plan: true` 时这个 job 还负责 gates 的标签与计划：标签在 checkout 之后、装 Nix
+# 之前算（纯文本 + gh 读操作）；计划在 prewarm 之后算，直接复用本 job 已建好的
+# 工具链，不再单开一个装 Nix 的 runner。
 on:
   workflow_call:
     inputs:
@@ -9,19 +13,58 @@ on:
         required: false
         type: boolean
         default: false
+      plan:
+        required: false
+        type: boolean
+        default: false
+      plan-profile:
+        required: false
+        type: string
+        default: pr
+    outputs:
+      labels:
+        description: "PR 标签（空格分隔；仅 plan: true 时非空）"
+        value: ${{ jobs.run.outputs.labels }}
+      matrix:
+        description: "suite 的 matrix（仅 plan: true 时非空）"
+        value: ${{ jobs.run.outputs.matrix }}
+      suite:
+        description: "matrix 是否有重件（仅 plan: true 时非空）"
+        value: ${{ jobs.run.outputs.suite }}
     secrets:
       CACHIX_AUTH_TOKEN:
         required: false
 
-permissions:
-  contents: read
-
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    outputs:
+      labels: ${{ steps.labels.outputs.labels }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      suite: ${{ steps.plan.outputs.suite }}
     steps:
+      # 标签要 merge_group 的 base...head 与 `git fetch origin <base>`，用完整历史。
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.plan && '0' || '1' }}
+
+      # 标签计算是纯文本与 API 调用，不依赖 Nix；放在 setup-nix 之前省一次安装。
+      - name: compute labels
+        id: labels
+        if: inputs.plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number || '' }}
+          BASE: ${{ github.event.pull_request.base.ref || '' }}
+          BRANCH: ${{ github.ref_name }}
+          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
+          MERGE_HEAD_SHA: ${{ github.event.merge_group.head_sha || '' }}
+          MERGE_HEAD_REF: ${{ github.event.merge_group.head_ref || '' }}
+        run: scripts/github/gates-labels.sh
+
       - uses: ./.github/actions/setup-nix
         with:
           push: ${{ inputs.push }}
@@ -35,6 +78,20 @@ jobs:
           nix build --max-jobs 4 --cores 1 --no-link .#prewarm
           t1=$(date +%s%3N)
           echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 计划要跑 `nix run .#vuna-dev`；prewarm 已建好本 commit 的工具链，这里直接命中。
+      # 在 Cachix push 之前算，计划失败时不必再等推送。
+      - name: plan
+        id: plan
+        if: inputs.plan
+        env:
+          LABELS: ${{ steps.labels.outputs.labels }}
+          PROFILE: ${{ inputs.plan-profile }}
+        run: |
+          set -euo pipefail
+          read -r -a labels <<< "$LABELS"
+          nix run .#vuna-dev -- checks plan --profile "$PROFILE" --matrix "${labels[@]}" |
+            scripts/github/gates-plan-matrix.sh
 
       # 只推 `packages.*`：`checks.*` 不进缓存（命中会跳过实跑）。native 编译器只由
       # 定时 / 手动的 `native` job 单独推。
