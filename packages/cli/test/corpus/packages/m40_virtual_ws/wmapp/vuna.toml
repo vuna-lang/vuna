@@ -4,3 +4,6 @@ name = "wmapp"
 [dependencies]
 vuna-base = "../../../../../../../packages/base"
 wmlib = "../wmlib"
+
+[test-dependencies]
+vuna-test = "../../../../../../../packages/test"
