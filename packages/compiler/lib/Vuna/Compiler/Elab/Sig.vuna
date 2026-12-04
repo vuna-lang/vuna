@@ -303,9 +303,10 @@ zipArgKindsGo (dom :: drest) (a :: arest) =
     EVar n _nsp => (n, dom) :: zipArgKindsGo drest arest
     _ => zipArgKindsGo drest arest
 
--- 顶层量化要排除的名字集合（本程序定义名 + 内建 prelude 名），哈希集合 O(1) 判定。
+-- 顶层量化要排除的名字集合（本程序定义名 + `Frontend.Name.dtPreludeNames`），
+-- 哈希集合 O(1) 判定。
 export topQuantBanned : List String -> HashMap String Bool
-topQuantBanned defined = HashMap.ofNames (append defined topPreludeNames)
+topQuantBanned defined = HashMap.ofNames (append defined dtPreludeNames)
 
 -- banned 集按**模块作用域**计算——只排除「与签名同一模块里另有定义」的
 -- 名字。程序级 flatten 后模块边界落在名字的模块前缀（最后一段之前）上；入口文件的
@@ -372,9 +373,6 @@ keepOutQualified prefix banned preludeBanned (n :: rest) =
     keepOutQualified prefix banned preludeBanned rest
   else
     n :: keepOutQualified prefix banned preludeBanned rest
-
-topPreludeNames : List String
-topPreludeNames = append ["Type", "->", "_"] (append typeIntrinsicNames preludeValueNames)
 
 -- 本程序里另有定义（DFun / DAxiom）的顶层名字：签名里的这些名字不是类型变量。
 export definedNames : List Decl -> List String
