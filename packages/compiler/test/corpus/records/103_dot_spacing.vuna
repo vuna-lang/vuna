@@ -1,0 +1,30 @@
+-- 点号名的分段：紧邻 / 单侧空白 / 双侧空白 / 跨行都归一到同一次字段访问。
+record Point where
+  x : Int
+  y : Int
+
+record Seg where
+  start : Point
+  finish : Point
+
+p : Point
+p = Point { x = 1, y = 2 }
+
+seg : Seg
+seg = Seg { start = p, finish = Point { x = 3, y = 4 } }
+
+a : Int
+a = p.x
+
+b : Int
+b = p. y
+
+c : Int
+c = p . x
+
+d : Int
+d = p
+  . y
+
+main : Int
+main = (a * 1000 + b * 100 + c * 10 + d) * 10 + seg . start . x + seg.finish . y
