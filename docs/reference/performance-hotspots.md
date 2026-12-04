@@ -190,6 +190,13 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
       `resolveModuleName`/`resolvePathModule` 各自只算一次 `splitOnDot` / `joinDots`；
     - `Base.Bytes` 的 `encTag`/`encInt`/`encStr`/`encList` 不再对每个原子做一次插值拼接，
       改成分片直接 cons 进 difference list（顶层仍是一次 `strConcatMany`）。
+    - `Base.Bytes` 的**解码侧**不再逐字节装箱：十进制扫描（`decNumStop`、
+      `Canonical.Ast.decListDigits`、`Diag.Codec.readCount`）改用 `(String, Int)` 偏移，只在
+      终点构造一次 `Cur`；`curChar` 返回 `Int`（越界 -1）而不是 `Maybe Int`，去掉每个原子的
+      `Just`。暖 store `check packages/compiler`：累计分配 **2.63 → 2.27 GB（-14%）**、
+      `minor_words` **269M → 224M words（-17%）**、minor GC **420 → 379**；冷 store
+      **12.34 → 12.16 GB（-1.5%）**（冷路径的大头在精化，解码占比小）。墙钟受同机其它负载
+      影响，本轮未取到可判定的差值。
     读数（同机、空 store、3 轮、user）：**10.0 s → 7.1 s（-29%）**；冷 `check .` **20.5 s →
     15.1 s（-26%）**；`minor_words` **6.42e9 → 1.63e9（-75%，51 GB → 13 GB）**
     （`check .` 全树口径，含成员子进程；与 §2 第 7 条的单包 1.1e9 不可直接比）。

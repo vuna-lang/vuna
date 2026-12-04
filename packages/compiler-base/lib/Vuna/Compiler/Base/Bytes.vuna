@@ -50,9 +50,12 @@ curOf s = Cur s 0
 export curAtEnd : Cur -> Bool
 curAtEnd c = c.curI >= strLength c.curS
 
--- | 当前字节（越界返回 `Nothing`；`strAt` 越界返回 -1，这里显式判）。
-export curChar : Cur -> Maybe Int
-curChar c = if c.curI < strLength c.curS then Just (strAt c.curS c.curI) else Nothing
+-- | 当前字节；越界返回 -1。
+--
+-- 用 `Int` 哨兵而不是 `Maybe Int`：每读一个原子都会调用一次，`Just` 装箱在
+-- MB 级载荷上是解码侧的主要分配之一；字节本身只有 0..255，-1 不会与之冲突。
+export curChar : Cur -> Int
+curChar c = if c.curI < strLength c.curS then strAt c.curS c.curI else -1
 
 -- | 前进一格（只在确认未越界后调用）。
 export curSkip : Cur -> Cur
@@ -121,14 +124,23 @@ isDigit c = c >= 48 && c <= 57
 
 -- | 读十进制数字直到 `stop` 字节（`:` = 58 / `;` = 59）。
 -- 返回累计值 + 停在 stop 之后的光标；遇见非数字或燃料耗尽返回 Nothing。
+--
+-- 数字扫描走 `(String, Int)` 偏移而不是逐位 `curChar`/`curSkip`：后者每读一个
+-- 字节都会分配一个 `Just` 与一个 `Cur` 记录，MB 级载荷上这是解码侧最大的分配源。
 decNumStop : Int -> Int -> Int -> Cur -> Maybe (Int, Cur)
-decNumStop fuel stop acc c =
+decNumStop fuel stop acc c = if fuel <= 0 then Nothing else decNumStopGo fuel stop acc c.curS c.curI
+
+-- | `decNumStop` 的偏移扫描循环（`s` / `i` 是原串与当前字节下标）。
+decNumStopGo : Int -> Int -> Int -> String -> Int -> Maybe (Int, Cur)
+decNumStopGo fuel stop acc s i =
   if fuel <= 0 then
     Nothing
+  else if i >= strLength s then
+    Nothing
   else
-    case curChar c of
-      Nothing => Nothing
-      Just b => if b == stop then Just (acc, curSkip c) else if isDigit b then decNumStop (fuel - 1) stop (acc * 10 + (b - 48)) (curSkip c) else Nothing
+    let
+      b = strAt s i
+    in if b == stop then Just (acc, Cur s (i + 1)) else if isDigit b then decNumStopGo (fuel - 1) stop (acc * 10 + (b - 48)) s (i + 1) else Nothing
 
 -- | 解析 tag：`#<n>;`。
 export decTag : Int -> Cur -> Maybe (Int, Cur)
@@ -137,7 +149,7 @@ decTag fuel c =
     Nothing
   else
     case curChar c of
-      Just 35 => decNumStop (fuel - 1) 59 0 (curSkip c)
+      35 => decNumStop (fuel - 1) 59 0 (curSkip c)
       _ => Nothing
 
 -- | 解析整数：`i[-]<n>;`。
@@ -147,9 +159,9 @@ decInt fuel c =
     Nothing
   else
     case curChar c of
-      Just 105 =>
+      105 =>
         case curChar (curSkip c) of
-          Just 45 => thenPair (decNumStop (fuel - 1) 59 0 (curSkip (curSkip c))) (\n, b => Just (0 - n, b))
+          45 => thenPair (decNumStop (fuel - 1) 59 0 (curSkip (curSkip c))) (\n, b => Just (0 - n, b))
           _ => thenPair (decNumStop (fuel - 1) 59 0 (curSkip c)) (\n, b => Just (n, b))
       _ => Nothing
 
@@ -160,10 +172,10 @@ decBool fuel c =
     Nothing
   else
     case curChar c of
-      Just 98 =>
+      98 =>
         case curChar (curSkip c) of
-          Just 49 => Just (True, curSkip (curSkip c))
-          Just 48 => Just (False, curSkip (curSkip c))
+          49 => Just (True, curSkip (curSkip c))
+          48 => Just (False, curSkip (curSkip c))
           _ => Nothing
       _ => Nothing
 
@@ -174,7 +186,7 @@ decStr fuel c =
     Nothing
   else
     case curChar c of
-      Just 115 => thenPair (decNumStop (fuel - 1) 58 0 (curSkip c)) (\n, b => if n < 0 || b.curI + n > strLength b.curS then Nothing else Just (curSlice b b.curI n, Cur b.curS (b.curI + n)))
+      115 => thenPair (decNumStop (fuel - 1) 58 0 (curSkip c)) (\n, b => if n < 0 || b.curI + n > strLength b.curS then Nothing else Just (curSlice b b.curI n, Cur b.curS (b.curI + n)))
       _ => Nothing
 
 -- | 解析列表：`[<n>:<n 个元素>`。
@@ -184,7 +196,7 @@ decList fp fuel c =
     Nothing
   else
     case curChar c of
-      Just 91 => thenPair (decNumStop (fuel - 1) 58 0 (curSkip c)) (\n, b => decItems fp n (fuel - 1) b [])
+      91 => thenPair (decNumStop (fuel - 1) 58 0 (curSkip c)) (\n, b => decItems fp n (fuel - 1) b [])
       _ => Nothing
 
 -- | 列表元素的循环（`n` 个，fuel 每步递减）。
@@ -204,8 +216,8 @@ decMaybe fp fuel c =
     Nothing
   else
     case curChar c of
-      Just 48 => Just (Nothing, curSkip c)
-      Just 49 => thenPair (fp (fuel - 1) (curSkip c)) (\x, b => Just (Just x, b))
+      48 => Just (Nothing, curSkip c)
+      49 => thenPair (fp (fuel - 1) (curSkip c)) (\x, b => Just (Just x, b))
       _ => Nothing
 
 -- | 解析二元组：两个分量按编码顺序消费。
@@ -222,5 +234,5 @@ decListHead fuel c =
     Nothing
   else
     case curChar c of
-      Just 91 => thenPair (decNumStop (fuel - 1) 58 0 (curSkip c)) (\n, b => Just (n, b))
+      91 => thenPair (decNumStop (fuel - 1) 58 0 (curSkip c)) (\n, b => Just (n, b))
       _ => Nothing

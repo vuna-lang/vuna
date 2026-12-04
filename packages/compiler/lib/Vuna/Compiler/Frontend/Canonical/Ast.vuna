@@ -805,18 +805,27 @@ decListHead fuel c =
     Nothing
   else
     case curChar c of
-      Just 91 => decListDigits (fuel - 1) 0 (curSkip c)
+      91 => decListDigits (fuel - 1) 0 (curSkip c)
       _ => Nothing
 
 -- | 列表头里的十进制数字，读到 `:`（58）为止。
+--
+-- 数字扫描走 `(String, Int)` 偏移：逐位 `curChar`/`curSkip` 会为每个字节分配
+-- `Cur` 记录，长列表头在解码侧会被放大。
 decListDigits : Int -> Int -> Cur -> Maybe (Int, Cur)
-decListDigits fuel acc c =
+decListDigits fuel acc c = if fuel <= 0 then Nothing else decListDigitsGo fuel acc c.curS c.curI
+
+-- | `decListDigits` 的偏移扫描循环（`s` / `i` 是原串与当前字节下标）。
+decListDigitsGo : Int -> Int -> String -> Int -> Maybe (Int, Cur)
+decListDigitsGo fuel acc s i =
   if fuel <= 0 then
     Nothing
+  else if i >= strLength s then
+    Nothing
   else
-    case curChar c of
-      Nothing => Nothing
-      Just b => if b == 58 then Just (acc, curSkip c) else if b >= 48 && b <= 57 then decListDigits (fuel - 1) (acc * 10 + (b - 48)) (curSkip c) else Nothing
+    let
+      b = strAt s i
+    in if b == 58 then Just (acc, Cur s (i + 1)) else if b >= 48 && b <= 57 then decListDigitsGo (fuel - 1) (acc * 10 + (b - 48)) s (i + 1) else Nothing
 
 -- 三个递归列表（Expr / Pat / Decl）的解析器不复用 `Bytes.decList`：元素函数是同一
 -- 递归组内的 `decExpr` / `decPat` / `decDecl`，作为 `decList` 的裸实参时 SCT 只看到
