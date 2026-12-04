@@ -60,7 +60,7 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
     buildDir <- if wantCompile && compileOk then Build.buildCacheDir env staging else pure staging
     built <-
       if wantCompile && compileOk then
-        Build.withBuildLock env buildDir (
+        Build.withBuildLock buildDir (
             do
               syncCode <- Build.syncBuildDir env staging buildDir
               buildR <- Build.runBuild env "${caseId}-build" buildDir timeout
