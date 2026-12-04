@@ -572,7 +572,8 @@ rowAtNameText _ = Nothing
 instanceNameText : String -> String
 instanceNameText s = if identNameOk s then s else renderStr s
 
--- | 实例名是否能作为标识符 token 写出（与 lexer 的 `collectIdent` 同规则，允许 `.` 分段）。
+-- | 实例名是否能作为点号名写出（parser 按 `TIdent (. TIdent)*` 合并，见
+-- `Frontend.Parser.expectDottedIdent`；允许 `.` 分段）。
 identNameOk : String -> Bool
 identNameOk s =
   case strUnpack s of
