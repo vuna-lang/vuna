@@ -31,7 +31,7 @@ lintBody env timeout source expected =
       expectedText = trimNewlines rawExpected
       actualText = trimNewlines rendered
     TEnv.check
-      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "lint exceeded the case timeout")
+      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "lint exceeded the case timeout")
     TEnv.check (TExpect.expectEq "lint output" expectedText actualText)
     TEnv.check
       (TExpect.expectTrue "lint exit" (if expectedText == "" then actualText == "" else actualText /= "") "lint findings mismatch")
@@ -48,7 +48,7 @@ fixBody _env timeout source expected =
     twice <- fixOnce source (firstOf once)
     end <- TEnv.hostClockNow
     TEnv.check
-      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "fix exceeded the case timeout")
+      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "fix exceeded the case timeout")
     TEnv.check (TExpect.expectEq "fix" expectedText (trimNewlines (firstOf once)))
     TEnv.check (TExpect.expectEq "fix idempotent" (firstOf once) (firstOf twice))
     pure MkUnit
@@ -73,7 +73,3 @@ relativeTestPath env source =
     substring (byteLength prefix) (byteLength source - byteLength prefix) source
   else
     source
-
--- | 内部：进程内耗时是否在 case 预算内。
-inBudget : Int -> Int -> Int -> Bool
-inBudget timeout start end = (end - start) / 1000 <= timeout * 1000
