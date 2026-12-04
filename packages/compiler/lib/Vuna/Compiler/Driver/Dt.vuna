@@ -85,17 +85,22 @@ export record PreparedTestEntry(..) where
 -- 两条路径在 Loader 层已是同一实现的两种入口（`loadProject` / `loadProjectModules`），
 -- 这里把「检查什么」显式成一个值，让加载、精化、告警、写回不再各写一份。
 export data CheckTarget(..) : Type where
+  -- | 包入口；`[export].modules` 作为额外根一起加载（写侧完整性 / 包级检查）。
   TargetEntry : String -> CheckTarget
+  -- | 只查入口面：不把 `[export].modules` 拉进入口闭包（`check --app`）。
+  TargetEntryNoExports : String -> CheckTarget
   TargetModules : List String -> CheckTarget
 
 -- 审计 / 诊断里的目标标识：入口给文件名，库包给导出模块名（多行）。
 export targetSubject : CheckTarget -> String
 targetSubject (TargetEntry entry) = entry
+targetSubject (TargetEntryNoExports entry) = entry
 targetSubject (TargetModules names) = String.join "\n" names
 
 -- 审计日志的 subject 分类（steps 按这个名字 grep）。
 export targetSubjectKind : CheckTarget -> String
 targetSubjectKind (TargetEntry _) = "check"
+targetSubjectKind (TargetEntryNoExports _) = "check"
 targetSubjectKind (TargetModules _) = "check-lib"
 
 -- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
@@ -143,6 +148,7 @@ dtLoadParts ctx target =
     projectR <-
       case target of
         TargetEntry entry => loadProject ctx entry
+        TargetEntryNoExports entry => loadProjectWithPreloadedNoExports ctx entry []
         TargetModules names => loadProjectModules ctx names
     case projectR of
       ErrC e => pure (ErrC e)
@@ -960,6 +966,7 @@ dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
     projectR <-
       case target of
         TargetEntry entry => loadProjectWithPreloaded ctx entry preloaded
+        TargetEntryNoExports entry => loadProjectWithPreloadedNoExports ctx entry preloaded
         TargetModules names => loadProjectModulesWithPreloaded ctx names preloaded
     case projectR of
       ErrC e => pure (ErrC e)
@@ -1514,6 +1521,7 @@ dtLoadTargetPartsWithIfaces ctx target ifaces =
     projectR <-
       case target of
         TargetEntry entry => loadProjectWithPreloaded ctx entry preloaded
+        TargetEntryNoExports entry => loadProjectWithPreloadedNoExports ctx entry preloaded
         TargetModules names => loadProjectModulesWithPreloaded ctx names preloaded
     case projectR of
       ErrC e => pure (ErrC e)
