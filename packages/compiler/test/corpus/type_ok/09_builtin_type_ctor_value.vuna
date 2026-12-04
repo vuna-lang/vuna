@@ -1,0 +1,11 @@
+-- 内建类型构造子 `Array`：类型位置作为类型头、值位置作为一等类型函数。
+import Base.Container.Array
+
+arityOf : (f : Type -> Type) -> Int
+arityOf _ = 1
+
+asArray : Array Int -> Int
+asArray a = natToInt (length a) + arrayGet a 0
+
+main : Int
+main = arityOf Array + asArray (make 2 7)

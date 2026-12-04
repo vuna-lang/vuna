@@ -152,14 +152,18 @@ lastDotAt index [] found = found
 lastDotAt index (c :: rest) found = lastDotAt (index + 1) rest (if c == 46 then index else found)
 
 -- | 类型层的形式头名（唯一清单）：宇宙 `Type` 与函数箭头 `->`。它们在类型位置原样放行，
--- 不当作普通名字查命名空间。与 `Loader.Resolve.typeFormNames` 同源：两边都从这里取。
+-- 不当作普通名字查命名空间。`Loader.Resolve.isTypeFormName` 与 `dtPreludeNames` 都从这里取。
 export typeFormNameTypes : List String
 typeFormNameTypes = ["Type", "->"]
 
+-- | DT prelude 的裸名：类型层形式头（`Type` / `->`）、洞 `_` 与内建名字面。
+-- Loader 的放行名单与 `Elab.Sig` 的顶层量化禁用名单共用这一份定义。
+export dtPreludeNames : List String
+dtPreludeNames = append (append typeFormNameTypes ["_"]) preludeIntrinsicNames
+
 -- | DT prelude 的裸名（`Type` / `->` / 内建类型与用户可见内建值）：属于内建，不是局部变量。
 isPreludeName : String -> Bool
-isPreludeName name =
-  memName name (append (append typeFormNameTypes ["_"]) (append preludeTypeNames preludeValueNames))
+isPreludeName name = memName name dtPreludeNames
 
 -- | 小写名（首字符 `a`–`z`）：可能的隐式类型变量候选。
 export isLowerName : String -> Bool
