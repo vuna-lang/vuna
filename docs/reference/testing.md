@@ -276,11 +276,11 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 <!-- test-inventory:begin -->
 | owner | 全部 case | fast + integration |
 | --- | --- | --- |
-| `base` | 49 | 49 |
+| `base` | 50 | 50 |
 | `cli` | 166 | 93 |
 | `compiler` | 980 | 922 |
 | `web-cli` | 1 | 0 |
-| **合计** | **1196** | **1064** |
+| **合计** | **1197** | **1065** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
