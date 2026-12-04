@@ -161,6 +161,7 @@ elabCatchAllFuel fuel globals ctx ec scrutTy _dd _idxs expected rest acc body pn
 -- ---------------------------------------------------------------
 -- 这些函数只向 Ec 追加 `DtLocalBind`，不改变精化结果。binder 的 span 是名字的源码位置；
 -- `as` 模式整体 span 覆盖名字（查询方按 token 名 + span 包含判定）。
+-- | 内部：记录一个已在上下文里的 binder 类型。
 recordBinderAt : String -> Span -> Ctx -> Ec -> Ec
 recordBinderAt name sp ctx ec = ctxRecordBinder name sp ctx ec
 
@@ -173,10 +174,12 @@ binderSpanFor name sp =
   in if isSpanEmpty nsp then sp else nsp
 
 -- 把 binder 绑进 throwaway 上下文再记录（类型项按绑定后的上下文引用其余 binder）。
+-- | 内部：把 binder 绑进临时上下文后记录其推断类型。
 recordValueBinder : String -> Span -> Value -> Ctx -> Ec -> Ec
 recordValueBinder name sp dom ctx ec = recordBinderAt name sp (ctxBindValue name dom ctx) ec
 
 -- 模式 binder 的推断类型：按被匹配类型与构造子 / record 声明逐层分解。
+-- | 内部：按被匹配类型递归记录模式 binder 的推断类型。
 recordPatBindings : Nat -> Ctx -> Ec -> Value -> Pat -> Check Ec
 recordPatBindings 0 _ ec _ _ = OkC ec
 recordPatBindings (Succ fuel) ctx ec expected pat =
@@ -201,10 +204,12 @@ recordPatBindings (Succ fuel) ctx ec expected pat =
     PStr _ _ => OkC ec
 
 -- 构造子 telescope：逐参数绑定并记录显式参数的子模式；隐式参数只进上下文。
+-- | 内部：按构造子实例化字段域后记录子模式 binder。
 recordCtorArgs : Nat -> Ctx -> Ec -> DtCtor -> Value -> List Pat -> Check Ec
 recordCtorArgs fuel ctx ec ctor expected args =
   recordArgsWithDoms fuel ctx ec (ctorFieldDomsFor ec ctx ctor expected) args
 
+-- | 内部：按字段域逐个记录模式 binder 的推断类型。
 recordArgsWithDoms : Nat -> Ctx -> Ec -> List Value -> List Pat -> Check Ec
 recordArgsWithDoms _ _ ec _ [] = OkC ec
 recordArgsWithDoms 0 _ ec _ _ = OkC ec
@@ -232,6 +237,7 @@ ctorFieldDomsFor ec ctx ctor expected =
         _ => []
   in map (refineValue refs defaultFuel) doms
 
+-- | 内部：遍历构造子 telescope，收集显式字段域并返回扩展后的上下文。
 ctorTeleDomains : Ctx -> Term -> List Value -> (List Value, Ctx)
 ctorTeleDomains ctx (TPi name implicit rig dom cod) acc =
   let
@@ -242,6 +248,7 @@ ctorTeleDomains ctx (TPi name implicit rig dom cod) acc =
 ctorTeleDomains ctx _ acc = (acc, ctx)
 
 -- record 模式字段：字段类型来自声明字段表（族参数代入被匹配类型实参）。
+-- | 内部：记录 record 模式字段 binder 的推断类型。
 recordRecordFields : Nat -> Ctx -> Ec -> DtData -> List Value -> List (String, Pat) -> Check Ec
 recordRecordFields _ _ ec _ _ [] = OkC ec
 recordRecordFields 0 _ ec _ _ _ = OkC ec
@@ -256,12 +263,14 @@ recordRecordFields (Succ fuel) ctx ec dd idxs ((fname, pat) :: rest) =
         (\ec1 => recordRecordFields fuel ctx ec1 dd idxs rest)
 
 -- 按字段名查 record 声明字段表。
+-- | 内部：按字段名查 record 声明字段表。
 findFieldMeta : String -> List DtFieldMeta -> Maybe DtFieldMeta
 findFieldMeta name [] = Nothing
 findFieldMeta name (fm :: rest) =
   if fm.dtFieldName == name then Just fm else findFieldMeta name rest
 
 -- `case` / 函数子句的源码模式（在降级成矩阵之前调用，位置仍指向源码）。
+-- | 内部：记录 `case` / 函数子句源码模式的 binder 推断类型。
 recordAltBindings : Nat -> Ctx -> Value -> List (Pat, Expr) -> Ec -> Check Ec
 recordAltBindings _ _ _ [] ec = OkC ec
 recordAltBindings 0 _ _ _ ec = OkC ec
@@ -274,6 +283,7 @@ recordAltBindings (Succ fuel) ctx ty ((p, _) :: rest) ec =
       (\ec1 => recordAltBindings fuel ctx ty rest ec1)
 
 -- 函数子句：沿期望类型的 Pi 链逐列给模式 binder 推断类型（隐式参数不进模式）。
+-- | 内部：沿期望类型 Pi 链逐列记录函数子句参数 binder。
 recordClauseArgs : Nat -> Ctx -> Ec -> Value -> List Pat -> Check Ec
 recordClauseArgs _ _ ec _ [] = OkC ec
 recordClauseArgs 0 _ ec _ _ = OkC ec
@@ -296,6 +306,7 @@ export recordClauses : Ctx -> Value -> List (List Pat, Expr) -> Ec -> Check Ec
 recordClauses ctx ty clauses ec =
   if not ec.ecCollectLocals then OkC ec else recordClausesGo (natFromInt 1024) ctx ty clauses ec
 
+-- | 内部：`recordClauses` 的 fuel 循环。
 recordClausesGo : Nat -> Ctx -> Value -> List (List Pat, Expr) -> Ec -> Check Ec
 recordClausesGo _ _ _ [] ec = OkC ec
 recordClausesGo 0 _ _ _ ec = OkC ec

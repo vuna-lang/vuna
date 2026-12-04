@@ -1565,6 +1565,7 @@ goalInfoOf ec g =
 goalSplitsOf : Ec -> List (String, Term) -> List (String, DtSplit)
 goalSplitsOf ec items = goalSplitsGo ec items 0 (length items)
 
+-- | 内部：`goalSplitsOf` 的索引循环。
 goalSplitsGo : Ec -> List (String, Term) -> Int -> Int -> List (String, DtSplit)
 goalSplitsGo ec [] _ _ = []
 goalSplitsGo ec ((name, ty) :: rest) idx depth =
