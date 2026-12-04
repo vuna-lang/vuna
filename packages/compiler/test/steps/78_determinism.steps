@@ -38,8 +38,9 @@ exit: 0
 run: sh -c 'set -eu; S="$TMPDIR/det"; comp=; oldifs=$IFS; IFS=:; for d in $VUNA_EXEC_PATH; do if [ -x "$d/vuna-compiler" ]; then comp=$d/vuna-compiler; break; fi; done; IFS=$oldifs; H=$(dirname "$(dirname "$comp")"); own=$(cat "$H/build-id"); mkdir -p "$S/idpkg/lib/Vuna/Compiler/Loader" "$S/idpkg/app"; printf "[package]\nname = \"idpkg\"\n[export]\nmodules = [\"Vuna.Compiler.Loader.Fingerprint\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$S/idpkg/vuna.toml"; printf "module Vuna.Compiler.Loader.Fingerprint where\n\nexport marker : Int\nmarker = 1\n" > "$S/idpkg/lib/Vuna/Compiler/Loader/Fingerprint.vuna"; printf "main : Int\nmain = 1\n" > "$S/idpkg/app/Main.vuna"; "$VUNA" pack --no-compile --out "$S/id1" "$S/idpkg" >/dev/null 2>&1; "$VUNA" pack --no-compile --out "$S/id2" "$S/idpkg" >/dev/null 2>&1; a=$(cat "$S/id1/build-id"); b=$(cat "$S/id2/build-id"); test "$a" = "$b"; test "$a" != "$own"; "$VUNA" pack --no-compile --out "$S/idp" "$S/a" >/dev/null 2>&1; test "$(cat "$S/idp/build-id")" = "$own"'
 exit: 0
 
-# 排障钩子 `VUNA_CACHE_TAG` 覆盖的是**二进制**身份，输入摘要只跟**源码**身份：
-# 同源、不同 tag ⇒ 输入摘要**一致**（换二进制不该丢已有接口，gh#81）；build meta 的
+# 排障钩子 `VUNA_CACHE_TAG` 覆盖的是**二进制**身份；它不进输入摘要（codec），只进帧 tag：
+# 同源、不同 tag ⇒ 输入摘要**一致**（这里只比 codec 字段），但帧头 tag 不同 ⇒ 跨二进制读
+# 不命中（gh#580；gh#81 的「换二进制复用接口」由 tag 身份取代）。build meta 的
 # `compiler` 字段仍随 tag 变（119_pkg_state 覆盖）。
 run: sh -c 'set -eu; S="$TMPDIR/det"; VUNA_CACHE_TAG=k1 VUNA_PKG_STATE="$S/state-k1" "$VUNA" check "$S/a" >/dev/null 2>&1; VUNA_CACHE_TAG=k2 VUNA_PKG_STATE="$S/state-k2" "$VUNA" check "$S/a" >/dev/null 2>&1; for f in $(find "$S/state-k1/modules" -type f); do printf "%s\t%s\n" "${f#$S/state-k1/modules/}" "$(head -1 "$f" | cut -d"|" -f3)"; done | sort > "$S/k1"; for f in $(find "$S/state-k2/modules" -type f); do printf "%s\t%s\n" "${f#$S/state-k2/modules/}" "$(head -1 "$f" | cut -d"|" -f3)"; done | sort > "$S/k2"; test -s "$S/k1"; diff -u "$S/k1" "$S/k2"'
 exit: 0
