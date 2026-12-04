@@ -116,10 +116,9 @@ case block 的覆盖率检查、termination 测试、编译器层级收尾，自
    `case` / `if` 链，可反驳性的「证据」没有结构化载体：覆盖率 / 可达性散在五处
    （`Elab.Case.BranchVerdict`、`Elab.Coverage.clauseCover`、`Elab.Match.familyCovered`、
    `Elab.Coverage.familyCtors`、`Elab.Term.Impl` 的 Bool/Nat/Int/String 专用路径），即 gh#31。
-3. **精化状态是单体**。`Ec` 22 字段、解表三份真源（`ecSols` / `ecSolTbl` / `csSolsCount`）、
-   15 处 setter 按位置重列字段（gh#69）；`ConstraintStore` 一个 record 兼待处理队列 /
-   id 分配 / 重试表 / 解表计数 / 构造子索引完整性（gh#70）；
-   `Elab/Term/Impl.vuna` 3.8k 行、签名带十几个参数与 fuel。
+3. **精化状态是单体**。`Ec` 22 字段、解表两份表示（`ecSols` 权威列表 / `ecSolTbl` O(1) 索引）、
+   15 处 setter 按位置重列字段（gh#69）；`Elab/Term/Impl.vuna` 3.8k 行、
+   签名带十几个参数与 fuel。
 4. **擦除后 Core 只是视图**。`Lowering.Erased.eraseTerm : … -> Check Term` 返回仍是 `Term`，
    下游无法靠类型禁止「还有 meta」「还指向 Rig0」。`WhyErased` 那种「擦除原因」标记不存在，
    于是擦除位残 meta 的跨包共享只能靠编号约定（gh#136：写摘要时冻结成负编号）与启发式
@@ -187,7 +186,7 @@ case block 的覆盖率检查、termination 测试、编译器层级收尾，自
 
 | 候选 | 收益（消掉的债务） | 代价 / 风险 |
 | --- | --- | --- |
-| `Ec` / `ConstraintStore` 拆分 + 名字身份化 | gh#69 / gh#70；让 `branch` 式快照与按定义增量可行 | 中：面广，但可机械分步（先拆 record，再在 Core/Elab 边界引入确定性 id） |
+| `Ec` 拆分 + 名字身份化 | gh#69；让 `branch` 式快照与按定义增量可行 | 中：面广，但可机械分步（先拆 record，再在 Core/Elab 边界引入确定性 id） |
 | 等式推迟 | gh#95 / gh#72 / gh#47 + dot / rewrite 的前置 | 高：贯穿精化器；需要先写决策（契约、错误选择、与字典队列的关系） |
 
 ## 9. 证据与复现

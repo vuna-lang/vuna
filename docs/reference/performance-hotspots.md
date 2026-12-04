@@ -316,15 +316,15 @@ pending 队列规模分桶（`elab.dict.pending.b*`，走 `VUNA_LOG=debug` 的 `
   （`Lowering.Program.checkProgramCodegenOf`），不 lowering、不装配 unit / entry（gh#80）；
   当前冷 `check packages/compiler` 的 `vuna.codegen.check` 约 0.42 s（`.env` + `.prepare`）。
 - `isDataOrRecordCtorTarget` 先按 canonical 的「数据前缀」筛族、再比构造子短名（不再为每个
-  构造子拼一次 `${mname}.${dname}.${cname}`）；`ConstraintStore.csTried` 从关联表改成
+  构造子拼一次 `${mname}.${dname}.${cname}`）；重试表从关联表改成
   `HashMap Int Int`（否则尝试记录变长后每次 `ecTriedAt` 线性扫描）。
   冷 `check packages/compiler` 与上一版同一窗口交替对比快 17–20%（负载波动大，只作同机参考）。
 - `Module` 增加 `moduleExportIndexOf`（公开名 → 导出条目，构造时建一次）：解析期按名字查
   导出不再线性扫整张导出表；`modulesExporting{Value,Ctor,Type}` 走索引。
   同窗口交替对比冷 `check packages/compiler` 再快 5–10%。
 
-- 字典求解：`ConstraintStore` 记录解表条目数（`csSolsCount`，`ecPutSols` 增量维护）与上一轮
-  结束时的 `(id, 解表数)`；没有新约束、解表也没增长的轮次整体跳过。epoch 比较改用 O(1)
+- 字典求解：解表条目数直接取索引计数（`ecSolsCountOf`），上一轮结束时把 `(下一 id, 解表数)`
+  记进 `PassMarker`；没有新约束、解表也没增长的轮次整体跳过。epoch 比较改用 O(1)
   计数（原来每步 `length (ecSols ec)`，解表 2.8 万条时是 O(解表) × 约束步数）。冷
   `check packages/compiler` 的 `elab.dict.round` 55863 → 22359，同机 CPU 时间 −33%
   （`ru_utime+ru_stime`，负载波动大时只看这一项）。
@@ -332,8 +332,8 @@ pending 队列规模分桶（`elab.dict.pending.b*`，走 `VUNA_LOG=debug` 的 `
 - `dtp_unpack` / `dtp_pack` 改成直接循环（原来 `List.init` + `fold_right` 两趟、`dtp_pack`
   还经 `Array.of_list` + `String.init`）：每读一个文件少一趟中间列表，采样里
   `List.init` 与 unpack 闭包从 ~17% 降到 ~6%。
-- 构造子查表命中失败时不再盲目线性扫族表：`ConstraintStore.csCtorIndexComplete` 记录索引
-  是否覆盖全部 data（`ecPutCtorTbl` 后为真），覆盖后「查不到 = 不是构造子」直接返回。
+- 构造子查表命中失败时不再盲目线性扫族表：`ecCtorTbl` 随 `ecAddData` 同步维护，
+  覆盖全部已加载 data，因此「查不到 = 不是构造子」直接返回。
   冷 `check packages/compiler` 实测 96k 次回落全部是「不是构造子」，现在不再各扫 285 个族；
   `ctorRefTerm` / `ctorAppTerm` 也改用 Ec 版本（查 `ecCtorTbl`）。
 
