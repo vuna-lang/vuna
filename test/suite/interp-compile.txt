@@ -7,3 +7,5 @@
 compiler/dt/26_builtin_poly
 base/stdlib/96_container_family
 base/stdlib/97_array_build
+base/stdlib/34_fin
+compiler/dt_base/74_nat_index
