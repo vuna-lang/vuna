@@ -28,38 +28,38 @@ import Vuna.Compiler.Elab.Types
 -- 不能被误报。
 export warnUnusedDefsKeeping : HashMap String (List String) -> (String -> Bool) -> List DtDef -> List Diagnostic
 warnUnusedDefsKeeping fieldTbl keep defs =
+  warnUnusedDefsTbl keep defs (HashMap.ofNames (dtDefsUsedNames fieldTbl defs []))
+
+-- | 全部定义的引用名（逆序累积；只喂给名字集合，顺序不重要）。
+dtDefsUsedNames : HashMap String (List String) -> List DtDef -> List String -> List String
+dtDefsUsedNames _ [] acc = acc
+dtDefsUsedNames fieldTbl (d :: rest) acc =
+  dtDefsUsedNames fieldTbl rest (dtDefUsedNames fieldTbl acc d)
+
+-- | 单个定义用到的外部名字：全局引用 + 记录字段投影，遍历一次同时收集。
+dtDefUsedNames : HashMap String (List String) -> List String -> DtDef -> List String
+dtDefUsedNames fieldTbl acc d =
   let
-    used = concatMap (dtDefUsedNames fieldTbl) defs
-  in warnUnusedDefsTbl keep defs (HashMap.ofNames used)
+    acc1 = maybeTermUsedNames fieldTbl acc (dtDefBody d)
+  in foldTermPlain (usedNameAt fieldTbl) acc1 (dtDefType d)
 
--- | 定义体/类型里「用到」的外部名字：全局引用 + 记录字段投影。
-dtDefUsedNames : HashMap String (List String) -> DtDef -> List String
-dtDefUsedNames fieldTbl d =
-  append
-    (append (maybeTermGlobals (dtDefBody d)) (termGlobalNames (dtDefType d)))
-    (maybeTermProjectedFields fieldTbl (dtDefBody d))
+maybeTermUsedNames : HashMap String (List String) -> List String -> Maybe Term -> List String
+maybeTermUsedNames _ acc Nothing = acc
+maybeTermUsedNames fieldTbl acc (Just t) = foldTermPlain (usedNameAt fieldTbl) acc t
 
--- | Maybe 项的全局名集合（空则空集）。
-maybeTermGlobals : Maybe Term -> List String
-maybeTermGlobals Nothing = []
-maybeTermGlobals (Just t) = termGlobalNames t
+-- | 一个项贡献的引用名（全局名 + 投影 selector 一起收集）。
+usedNameAt : HashMap String (List String) -> List String -> Term -> List String
+usedNameAt fieldTbl acc t = termGlobalNameAt (projectedFieldAt fieldTbl acc t) t
 
 -- | 记录字段投影（`TProj`）算作对其 selector 定义的使用：`p.x` 精化成不带名字的
 -- 投影原语，字段名只能从记录身份 + 字段序号还原成 `module.field`。
-maybeTermProjectedFields : HashMap String (List String) -> Maybe Term -> List String
-maybeTermProjectedFields _ Nothing = []
-maybeTermProjectedFields fieldTbl (Just t) = termProjectedFields fieldTbl t
-
-termProjectedFields : HashMap String (List String) -> Term -> List String
-termProjectedFields fieldTbl t = foldTermPlain (projectedFieldAt fieldTbl) [] t
-
 projectedFieldAt : HashMap String (List String) -> List String -> Term -> List String
 projectedFieldAt fieldTbl acc (TProj _ ctor _ _ fieldIdx) =
   case HashMap.lookup ctor fieldTbl of
     Nothing => acc
     Just fields =>
       case fieldNameAt fields fieldIdx of
-        Just f => append acc [selectorNameOf ctor f]
+        Just f => selectorNameOf ctor f :: acc
         Nothing => acc
 projectedFieldAt _ acc _ = acc
 
