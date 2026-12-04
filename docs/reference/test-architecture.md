@@ -19,7 +19,7 @@
 | 路径 | 入口 | 并行模型 | 超时 | 报告 |
 | --- | --- | --- | --- | --- |
 | **suite** | `vuna test --all` → `Vuna.Cli.Test` → `Vuna.Test.Run.runSuite` → `Test.Driver` | 单进程；`--jobs > 1` 且非 fail-fast 时 `Test.Driver.runIO` 按 LPT 分桶，桶体 `runTestRow` 收成 `Eff []` 后 `parMapEffWith`；每桶独立 `Env`（TMPDIR / 精化会话），steps 与普通 case 一起分桶、桶内顺序 | `Test.Engine` 协作式预算（跑完后 `applyTimeout`）；子进程 case 内部沿用 per-case 子进程超时 | `Test.Report` pretty / JSONL；耗时表 / `--timings` / `jitter` 行 |
-| **typed wrapper** | `vuna test <pkg>` 的 `test/Typed/*.vuna` | 生成 wrapper 调 `Test.Engine.runProjectMixed`；外层 unit case 由同一 `Driver` 执行 | `Test.Engine` 协作式预算 | 外层 `Test.Report`；wrapper 失败输出并入失败详情 |
+| **typed wrapper** | `vuna test <pkg>` 的 `test/Typed/*.vuna` | 生成 wrapper 调 `Test.Engine.runProjectMixed`；外层 unit case 由同一 `Driver` 执行；命中输入寻址的二进制缓存时不产码 / 不链接 | `Test.Engine` 协作式预算 | 外层 `Test.Report`；wrapper 失败输出并入失败详情 |
 | **包内单测** | `vuna test <pkg>` 的顶层 `test/*.vuna` | `Test.Driver.runIO` → `Test.Engine.runProjectParIO` 的 LPT 桶；`--jobs N` 控制桶数；效果入口命中输入寻址的二进制缓存时不产码 / 不链接 | `VUNA_TEST_TIMEOUT`（默认 120s）写进 case 预算；构建 / 运行由 `HostRun` 硬超时，纯值测试靠核心求值 fuel | `Test.Report` pretty / JSONL；`N case(s), M failed, K skipped` |
 
 要点：

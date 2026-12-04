@@ -437,14 +437,14 @@ caseBody cache ctx inputs clean spec =
   do
     env <- TEnv.askEnv
     if spec.specTyped then
-      runTypedCase env ctx inputs spec
+      runTypedCase env cache ctx inputs spec
     else
       do
         key <- unitCacheKey cache inputs spec.specRel (specPath spec)
         let cacheDir = unitCacheDirOf cache key
         hit <- unitCacheHit cacheDir
         if hit then
-          runCachedCase env spec cacheDir
+          runCachedCase env spec cacheDir (\bin => [bin])
         else
           do
             evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean (specPath spec)))
@@ -472,7 +472,7 @@ evalEntry ctx inputs clean path = dtEvalTestEntry ctx path inputs.siDepIfaces cl
 
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
 unitBuildCacheSchema : String
-unitBuildCacheSchema = "vuna-unit-build 1"
+unitBuildCacheSchema = "vuna-unit-build 2"
 
 -- | 内部：一次 unit 入口的缓存键。
 --
@@ -496,6 +496,54 @@ unitCacheKey cache inputs rel entry =
           [unitBuildCacheSchema, cache.ucContext, cache.ucManifest, entry, sourceKey, strFromInt cache.ucCompilerFp, cache.ucFfi, closureText]
     pure (strFromInt (hashTextStrong keyText))
 
+-- | 内部：typed wrapper 固定 import 的模块（与 `typedWrapperSource` 共用同一份清单）。
+typedWrapperImports : List String
+typedWrapperImports =
+  [
+    "Base",
+    "Test.Engine",
+    "Test.Env",
+    "Test.HostReal",
+    "Test.Project",
+    "Test.Report",
+    "Base.Data.List",
+    "Base.Effect.Clock",
+    "Base.Effect.Console",
+    "Base.Effect.Core",
+    "Base.Effect.Env",
+    "Base.Effect.Exit",
+    "Base.Effect.Fs",
+    "Base.Effect.Process"
+  ]
+
+-- | 内部：typed wrapper 的缓存键。
+--
+-- wrapper 源码已去掉每次 run 变化的 `TMPDIR` / `VUNA_PKG_STATE` 字面量（改为运行时读
+-- env），因此可以直接哈希；闭包只取 typed 模块 + wrapper 固定 import 的传递 import。
+typedCacheKey : UnitCache -> SplitInputs -> UnitSpec -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+typedCacheKey cache inputs spec wrapper =
+  do
+    source <- TEnv.hostReadFile (specPath spec)
+    let
+      moduleName = typedModuleOf spec.specRel
+      modules =
+        sortBy
+          (\a, b => unitModOrder a <= unitModOrder b)
+          (unitReachableModsFrom (moduleName :: typedWrapperImports) inputs.siClosure)
+      closureText = join "\n" (map unitModKey modules)
+      sourceKey = strFromInt (hashTextStrong (fromMaybe "" source))
+      wrapperKey = strFromInt (hashTextStrong wrapper)
+      keyText =
+        join
+          "|"
+          [unitBuildCacheSchema, "typed", cache.ucContext, cache.ucManifest, spec.specId, sourceKey, wrapperKey, strFromInt cache.ucCompilerFp, cache.ucFfi, closureText]
+    pure (strFromInt (hashTextStrong keyText))
+
+-- | 内部：typed wrapper 运行时的环境前缀（`TMPDIR` / 状态目录 / base 由当次 run 决定）。
+typedRunArgv : TEnv.Env -> String -> List String
+typedRunArgv env bin =
+  ["env", "TMPDIR=${env.envTmp}", "VUNA_PKG_STATE=${env.envStore}", "VUNA_BASE=${env.envBase}", bin]
+
 -- | 内部：`Hash.vuna` → `Hash`，`Typed/Smoke.vuna` → `Typed.Smoke`。
 unitModuleOfRel : String -> String
 unitModuleOfRel rel =
@@ -503,15 +551,19 @@ unitModuleOfRel rel =
     noExt = if endsWith ".vuna" rel then substring 0 (byteLength rel - natFromInt 5) rel else rel
   in join "." (split "/" noExt)
 
--- | 内部：入口（传递）import 闭包里的模块；入口不在闭包里时退回整份闭包（保守）。
+-- | 内部：一组入口（传递）import 闭包里的模块；一个起点都不在闭包里时退回整份闭包（保守）。
+unitReachableModsFrom : List String -> List ClosureMod -> List ClosureMod
+unitReachableModsFrom names mods =
+  case filter (\n => unitHasMod n mods) names of
+    [] => mods
+    starts =>
+      let
+        reached = reachableFrom unitModName unitModImports starts mods
+      in filter (\m => memName (unitModName m) reached) mods
+
+-- | 内部：单个入口的 import 闭包。
 unitReachableMods : String -> List ClosureMod -> List ClosureMod
-unitReachableMods name mods =
-  if not (unitHasMod name mods) then
-    mods
-  else
-    let
-      names = reachableFrom unitModName unitModImports [name] mods
-    in filter (\m => memName (unitModName m) names) mods
+unitReachableMods name mods = unitReachableModsFrom [name] mods
 
 -- | 内部：闭包成员的模块名（`reachableFrom` 的投影）。
 unitModName : ClosureMod -> String
@@ -593,11 +645,11 @@ runPreparedCase env cache ctx inputs spec pte cacheDir key =
             Nothing =>
               do
                 _ <- storeUnitBinary cache cacheDir shared caseDir key
-                runTestProcess caseDir shared outDir spec.specTimeout "bin/vuna-test"
+                runTestProcess caseDir shared outDir spec.specTimeout ["bin/vuna-test"]
 
 -- | 内部：缓存命中：直接跑缓存里的二进制（cwd 仍用本桶共享目录，保持相对路径语义）。
-runCachedCase : TEnv.Env -> UnitSpec -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runCachedCase env spec cacheDir =
+runCachedCase : TEnv.Env -> UnitSpec -> String -> (String -> List String) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runCachedCase env spec cacheDir argvFor =
   do
     let
       shared = sharedBuildDir env
@@ -606,7 +658,7 @@ runCachedCase env spec cacheDir =
     _ <- TEnv.hostEnsureDir shared
     _ <- TEnv.hostEnsureDir caseDir
     _ <- TEnv.hostEnsureDir outDir
-    runTestProcess caseDir shared outDir spec.specTimeout "${cacheDir}/bin/vuna-test"
+    runTestProcess caseDir shared outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test")
 
 -- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
 storeUnitBinary : UnitCache -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -628,17 +680,25 @@ storeUnitBinary _cache cacheDir shared caseDir key =
         )
     pure MkUnit
 
--- | 内部：typed case：生成 wrapper 入口后编译运行。
-runTypedCase : TEnv.Env -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runTypedCase env ctx inputs spec =
+-- | 内部：typed case：先查缓存；未命中才生成 wrapper 并编译。
+runTypedCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runTypedCase env cache ctx inputs spec =
   do
-    let
-      -- wrapper 源文件放本 case 私有目录；共享编译目录里只会有 codegen 产出的 `Main.ml`。
-      wrapperDir = caseDirOf env spec.specId
-      wrapper = "${wrapperDir}/Main.vuna"
-    _ <- TEnv.hostEnsureDir wrapperDir
-    _ <- TEnv.hostWriteFile wrapper (typedWrapperSource env spec)
-    runCompiledCase env ctx inputs spec.specId spec.specTimeout wrapper
+    let wrapperText = typedWrapperSource env spec
+    key <- typedCacheKey cache inputs spec wrapperText
+    let cacheDir = unitCacheDirOf cache key
+    hit <- unitCacheHit cacheDir
+    if hit then
+      runCachedCase env spec cacheDir (typedRunArgv env)
+    else
+      do
+        let
+          -- wrapper 源文件放本 case 私有目录；共享编译目录里只会有 codegen 产出的 `Main.ml`。
+          wrapperDir = caseDirOf env spec.specId
+          wrapper = "${wrapperDir}/Main.vuna"
+        _ <- TEnv.hostEnsureDir wrapperDir
+        _ <- TEnv.hostWriteFile wrapper wrapperText
+        runCompiledCase env cache ctx inputs spec wrapper cacheDir key
 
 -- | 内部：编译入口到私有目录的实际动作行。
 compileUnitIn : SplitInputs -> PackageContext -> String -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
@@ -650,13 +710,13 @@ compilePreparedUnit inputs ctx entry outDir pte =
   compilePreparedTestEntry inputs ctx entry outDir pte
 
 -- | 内部：typed case 的编译 + 构建 + 运行（wrapper 源来自本 case 私有目录）。
-runCompiledCase : TEnv.Env -> PackageContext -> SplitInputs -> String -> Int -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runCompiledCase env ctx inputs id timeout sourcePath =
+runCompiledCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> UnitSpec -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runCompiledCase env cache ctx inputs spec sourcePath cacheDir key =
   do
     let
       shared = sharedBuildDir env
-      caseDir = caseDirOf env id
-      outDir = caseBinOf env id
+      caseDir = caseDirOf env spec.specId
+      outDir = caseBinOf env spec.specId
     _ <- TEnv.hostEnsureDir shared
     _ <- TEnv.hostEnsureDir "${shared}/bin"
     _ <- TEnv.hostEnsureDir caseDir
@@ -664,16 +724,15 @@ runCompiledCase env ctx inputs id timeout sourcePath =
     compiled <- TEnv.runScoped (scope (compileUnitIn inputs ctx sourcePath shared))
     case compiled of
       ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-      OkC _ => buildAndRun caseDir shared outDir timeout
-
--- | 内部：在共享目录里 `build.sh` 链接，然后执行；失败时清理本 case 目录并记录断言。
-buildAndRun : String -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-buildAndRun caseDir shared outDir timeout =
-  do
-    built <- buildShared shared outDir timeout
-    case built of
-      Just msg => buildFailed caseDir msg
-      Nothing => runTestProcess caseDir shared outDir timeout "bin/vuna-test"
+      OkC _ =>
+        do
+          built <- buildShared shared outDir spec.specTimeout
+          case built of
+            Just msg => buildFailed caseDir msg
+            Nothing =>
+              do
+                _ <- storeUnitBinary cache cacheDir shared caseDir key
+                runTestProcess caseDir shared outDir spec.specTimeout (typedRunArgv env "bin/vuna-test")
 
 -- | 内部：`build.sh` 链接；成功给 `Nothing`，失败给可读消息（不清理 case 目录）。
 buildShared : String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
@@ -688,10 +747,10 @@ buildShared shared outDir timeout =
       pure Nothing
 
 -- | 内部：跑测试二进制并记录断言；无论成败都清理本 case 的私有目录。
-runTestProcess : String -> String -> String -> Int -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runTestProcess caseDir shared outDir timeout bin =
+runTestProcess : String -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runTestProcess caseDir shared outDir timeout argv =
   do
-    run <- TEnv.hostRun (procReq [bin] shared timeout outDir)
+    run <- TEnv.hostRun (procReq argv shared timeout outDir)
     _ <- forward run
     _ <- TEnv.hostRemoveTree caseDir
     if run.procTimedOut then
@@ -766,11 +825,17 @@ typedModuleOf rel =
   in join "." (split "/" noExt)
 
 -- | 内部：typed wrapper 入口源码。
+--
+-- `TMPDIR` / `VUNA_PKG_STATE` / `VUNA_BASE` 在运行时读 env，源码因此与当次 run 的临时目录
+-- 无关，缓存二进制可以在后续 run 复用；`repo` 与 base 的缺省值在构建时固定。
 typedWrapperSource : TEnv.Env -> UnitSpec -> String
 typedWrapperSource env spec =
   let
     moduleName = typedModuleOf spec.specRel
-    tmp = "${env.envTmp}/typed-${safeName spec.specId}"
+    caseName = safeName spec.specId
+    imports =
+      "import ${moduleName} as TypedCase\n"
+        ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
   in join
     ""
-    ["import ${moduleName} as TypedCase\n", "import Base\n", "import Test.Engine\n", "import Test.Env\n", "import Test.HostReal\n", "import Test.Project\n", "import Test.Report\n", "import Base.Data.List\n", "import Base.Effect.Clock\n", "import Base.Effect.Console\n", "import Base.Effect.Core\n", "import Base.Effect.Env\n", "import Base.Effect.Exit\n", "import Base.Effect.Fs\n", "import Base.Effect.Process\n\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  do\n", "    results <- runProjectMixed (\\i, op => runHostReal i op) defaultOpts (mkEnv \"${tmp}\" \"${env.envStore}\" \"${env.envBase}\" \"${env.envRepo}\") (Project \"typed\" TypedCase.cases)\n", "    case filter (\\r => isFailure (statusOf r)) results of\n", "      [] => pure \"\"\n", "      _ =>\n", "        do\n", "          _ <- consoleEprint (renderPretty results ++ \"\\n\")\n", "          _ <- exitWith 1\n", "          pure \"\"\n"]
+    [imports, "\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  do\n", "    tmpBase <- envGetEnv \"TMPDIR\"\n", "    storeEnv <- envGetEnv \"VUNA_PKG_STATE\"\n", "    baseEnv <- envGetEnv \"VUNA_BASE\"\n", "    let\n", "      tmpRoot = if tmpBase == \"\" then \"/tmp\" else tmpBase\n", "      tmp = tmpRoot ++ \"/typed-${caseName}\"\n", "      store = if storeEnv == \"\" then tmpRoot ++ \"/store\" else storeEnv\n", "      base = if baseEnv == \"\" then \"${env.envBase}\" else baseEnv\n", "    results <- runProjectMixed (\\i, op => runHostReal i op) defaultOpts (mkEnv tmp store base \"${env.envRepo}\") (Project \"typed\" TypedCase.cases)\n", "    case filter (\\r => isFailure (statusOf r)) results of\n", "      [] => pure \"\"\n", "      _ =>\n", "        do\n", "          _ <- consoleEprint (renderPretty results ++ \"\\n\")\n", "          _ <- exitWith 1\n", "          pure \"\"\n"]

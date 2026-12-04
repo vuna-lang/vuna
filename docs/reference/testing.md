@@ -149,9 +149,13 @@ seed 之后才能写这个 section。
 key 由入口源码、入口**传递 import 闭包**的 `cmKey`、测试上下文、本包与依赖包的 manifest
 内容、编译器身份与 `ffi/*.c` 摘要组成：依赖实现变化换 key，改一个无关测试文件不会让整包失效。后续 run 命中
 key 时直接执行缓存二进制，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
+typed 模块的 wrapper 走同一套缓存：wrapper 运行时从 `TMPDIR` / `VUNA_PKG_STATE` / `VUNA_BASE`
+读当次 run 的路径，源码不再嵌入这些易变字面量；key 由 typed 模块源码、wrapper 源码、
+typed 模块与 wrapper 固定 import 的传递闭包、manifest、编译器身份与 `ffi` 摘要组成。
+
 默认缓存根与 suite 相同：`<项目根>/.local/test-cache`；`--cache-dir DIR` 可覆盖（相对路径按
 项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/unit` 即可回收。纯值入口
-（`main : String/Int/Bool`）仍只求值、不产码，不走这个缓存；typed wrapper 目前仍每次生成并编译。
+（`main : String/Int/Bool`）仍只求值、不产码，不走这个缓存。
 
 ### 属性测试（`Test.Property`）
 
