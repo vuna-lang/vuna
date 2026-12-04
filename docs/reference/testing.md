@@ -6,7 +6,8 @@
 
 ## 选择测试形态
 
-写测试前先按「被测对象」选形态；三者共用对象库与 `Test.Expect` 断言，但入口与隔离级别不同：
+写测试前先按「被测对象」选形态；三种写作形态共用对象库与 `Test.Expect` 断言，但入口与隔离级别
+不同。`matrix` 不是独立形态，是 component 的后端执行模式：
 
 | 形态 | 放哪 | 入口 | 断言 / 期望 | 真实示例 |
 | --- | --- | --- | --- | --- |
@@ -161,7 +162,7 @@ vuna-test = "../test"
 ### 包内测试构建缓存（`--cache-dir`）
 
 typed 模块的 wrapper 第一次运行会走 DT 精化 → codegen → `build.sh` 链接；成功后把二进制放到
-`<cache-dir>/unit/<owner>/<key>/bin/vuna-test`（目录名沿用历史）。key 由 typed 模块源码、
+`<cache-dir>/pkg-test/<owner>/<key>/bin/vuna-test`。key 由 typed 模块源码、
 wrapper 源码、typed 模块与 wrapper 固定 import 的传递闭包、测试上下文、manifest、编译器身份
 与 `ffi` 摘要组成；`--filter` / `--case` 等选择条件走运行时 env，不影响 key。命中后直接执行
 缓存二进制，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
@@ -182,7 +183,7 @@ lowering / 生成，只生成入口 `Main`。typed wrapper 的冷构建走这套
 clean 接口）。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）。
 
 默认缓存根与 suite 相同：`<项目根>/.local/test-cache`；`--cache-dir DIR` 可覆盖（相对路径按
-项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/unit` 即可回收。
+项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/pkg-test` 即可回收。
 
 ### 属性测试（`Test.Property`）
 
