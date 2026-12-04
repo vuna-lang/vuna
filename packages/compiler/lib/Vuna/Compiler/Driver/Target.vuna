@@ -22,6 +22,7 @@ import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Lowering.Program
 import Vuna.Ir.Codec
 import Vuna.Ir.Model
+import Vuna.Ir.Synthetic
 import Vuna.Ir.Validate
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
@@ -84,14 +85,22 @@ compileBackend ctx target entry printResult outDir =
 
 dispatch : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
 dispatch target program printResult outDir =
-  case validateTarget target program.irProgUnit of
+  let
+    -- 表达式级位置标注是 OCaml 后端专用的：其它目标在能力校验与编码之前剥掉，
+    -- 契约 / 能力表与产物都不感知它。
+    program0 = if target == "ocaml" then program else stripLocProgram program
+  in case validateTarget target program0.irProgUnit of
     ErrC e => pure (ErrC e)
     OkC _ =>
       do
         backend <- findBackend target
         case backend of
           Nothing => pure (ErrC (missingBackendDiag target))
-          Just bin => dispatchWith target bin program printResult outDir
+          Just bin => dispatchWith target bin program0 printResult outDir
+
+-- | 别名：`@ir@at` 标注的剥离入口（其它目标用）。
+stripLocProgram : IrProgram -> IrProgram
+stripLocProgram = Vuna.Ir.Synthetic.stripRtLocsProgram
 
 -- | 内部：编码 IR、写临时文件并起插件。
 dispatchWith : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))

@@ -4559,7 +4559,9 @@ stageDefs name ((spec, ds) :: rest) = if spec.psName == name then Just ds else s
 buildWithDump : Bool -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
 buildWithDump fullChecks program printResult dump =
   let
-    unit = irProgUnitOf program
+    -- 表达式级位置标注是 OCaml 专用的：native 在进入 pass 链前剥掉，产物与原 IR 一致。
+    program0 = Synthetic.stripRtLocsProgram program
+    unit = irProgUnitOf program0
     defs = concatMap irGroupDefs unit.irUnitGroups
   in case unit.irUnitEntry of
     Nothing =>

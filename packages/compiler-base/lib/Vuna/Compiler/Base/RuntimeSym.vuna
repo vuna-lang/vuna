@@ -206,6 +206,9 @@ export data IrRtContractSym(..) : Type where
   RtPrimEffSpawn : IrRtContractSym
   -- 后端在 Lowering 之后合成的入口展示 / Nat 后继符号。
   RtIrNatSucc : IrRtContractSym
+  -- 表达式级位置标注：`IrRtApp RtIrAt [文件, 行, 列, 表达式]`，求值等于第四个实参。
+  -- OCaml 后端把它渲染成 `#line` 边界；native/wasm 在入口剥掉（语义透明）。
+  RtIrAt : IrRtContractSym
   RtIrShowInt : IrRtContractSym
   RtIrShowNat : IrRtContractSym
   RtIrShowStr : IrRtContractSym
@@ -404,6 +407,7 @@ irRtContractSymText RtPrimEffGetArgsProcessHost = "@vuna@prim_eff_getArgs_proces
 irRtContractSymText RtHostGetArgs = "@vuna@host@getArgs"
 irRtContractSymText RtPrimEffSpawn = "@vuna@prim_eff_spawn"
 irRtContractSymText RtIrNatSucc = "@ir@natSucc"
+irRtContractSymText RtIrAt = "@ir@at"
 irRtContractSymText RtIrShowInt = "@ir@showInt"
 irRtContractSymText RtIrShowNat = "@ir@showNat"
 irRtContractSymText RtIrShowStr = "@ir@showStr"
@@ -613,6 +617,7 @@ rtTargetSupportOf RtPrimEffGetArgsProcessHost = RtSupportAll
 rtTargetSupportOf RtHostGetArgs = RtSupportAll
 rtTargetSupportOf RtPrimEffSpawn = RtSupportAll
 rtTargetSupportOf RtIrNatSucc = RtSupportAll
+rtTargetSupportOf RtIrAt = RtSupportOcamlOnly
 rtTargetSupportOf RtIrShowInt = RtSupportAll
 rtTargetSupportOf RtIrShowNat = RtSupportAll
 rtTargetSupportOf RtIrShowStr = RtSupportAll
