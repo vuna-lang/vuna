@@ -148,7 +148,9 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 ## 4. 索引 v3
 
 `vuna doc` 直接按源码构建 DocBook；`vuna search` / `vuna-dev api` / LSP 用索引。索引在进程内
-构建：`vuna-dev map` / `vuna-dev api` 每次调用重建（不落对象库），LSP 在会话内复用。
+构建：`vuna-dev map` / `vuna-dev api` 每次调用重建（不落对象库），LSP 在会话内复用。扫描范围是
+workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git / url 依赖须先 `vuna deps fetch`
+物化，缺 `.complete` 时建索引报 `PKG_NotMaterialized`，不静默跳过。
 
 索引记录（schema `vuna-index 3`）每个符号一条，8 个字段：
 `module` / `name` / `kind` / `line` / `col` / `sig` / `doc` / `type`。
