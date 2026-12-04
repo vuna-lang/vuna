@@ -2697,6 +2697,7 @@ genBridgeRef st text =
 -- `# <line> "<file>"` 让后续行的调试位置指向源码；表达式前发一条，DWARF 与
 -- `Printexc` 回栈因此落到具体表达式行。精确列不进 `#line`（它只有文件 + 行），
 -- 由 `dtp_at` 的字符串载荷携带。指令必须独立成行、`#` 在列 0，所以整体包在括号里。
+-- | 表达式级位置：内层表达式外包 `#line` + `dtp_at`（列由字符串载荷携带，不进 `#line`）。
 genRtLocTerm : GenSt -> Ir -> String -> Int -> Int -> Check (OTerm, GenSt)
 genRtLocTerm st inner file line col =
   Vuna.Compiler.Base.Common.bind (genIr st inner) (

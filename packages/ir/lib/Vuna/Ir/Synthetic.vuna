@@ -133,6 +133,7 @@ effCaseToLetDef d = d
 -- `@ir@at` 是 Lowering 给可能失败的调用点加的位置标注，OCaml 后端把它渲染成
 -- 表达式级 `#line`；其它后端只要**求值等于内层表达式**。在它们进入各自 pass 链之前
 -- 统一剥掉，后续遍历 / 发射不感知标注，产物逐字节与没有标注时一致。
+-- | 递归剥掉 `@ir@at` 位置标注（非 OCaml 后端进入 pass 链前统一调用）。
 export stripRtLocs : Ir -> Ir
 stripRtLocs (IrRtApp (RtC RtIrAt) [_file, _line, _col, inner]) = stripRtLocs inner
 stripRtLocs (IrCtor fam ctor tys args) = IrCtor fam ctor tys (map stripRtLocs args)
@@ -155,9 +156,11 @@ stripRtLocs (IrEffThunk fam ctor unitTy arity prim) =
   IrEffThunk fam ctor unitTy arity (stripRtLocs prim)
 stripRtLocs ir = ir
 
+-- | 单条 case 分支的剥标注（分支体递归）。
 stripRtLocsAlt : IrAlt -> IrAlt
 stripRtLocsAlt (IrAlt ctor bs body) = IrAlt ctor bs (stripRtLocs body)
 
+-- | `Maybe` 分支的剥标注；`Nothing` 原样返回。
 mapMaybeStripAlt : Maybe IrAlt -> Maybe IrAlt
 mapMaybeStripAlt Nothing = Nothing
 mapMaybeStripAlt (Just alt) = Just (stripRtLocsAlt alt)
@@ -166,13 +169,16 @@ mapMaybeStripAlt (Just alt) = Just (stripRtLocsAlt alt)
 export stripRtLocsProgram : IrProgram -> IrProgram
 stripRtLocsProgram (IrProgram shared u) = IrProgram shared (stripUnit u)
 
+-- | 单元级剥标注：分组定义与入口展示节点。
 stripUnit : IrUnit -> IrUnit
 stripUnit (IrUnit decls groups hasList refs entry) =
   IrUnit decls (map stripGroup groups) hasList refs (stripEntry entry)
 
+-- | 分组级剥标注：逐定义处理，分组结构不变。
 stripGroup : IrGroup -> IrGroup
 stripGroup (IrGroup isRec defs) = IrGroup isRec (map stripDef defs)
 
+-- | 定义级剥标注：只改 body，类型 / 依赖 / span 原样保留。
 stripDef : IrDef -> IrDef
 stripDef d =
   case irDefBody d of
@@ -188,6 +194,7 @@ stripDef d =
         (irDefInitGuard d)
         (irDefSpan d)
 
+-- | 入口展示节点剥标注（main / handlers 等字段不变）。
 stripEntry : Maybe IrEntry -> Maybe IrEntry
 stripEntry Nothing = Nothing
 stripEntry (Just e) =
