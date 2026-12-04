@@ -66,19 +66,22 @@ let[@tail_mod_cons] rec v_chunkWords = (fun (mc0 : int B_dData_dList.t_List) -> 
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 211 "Vuna/Compiler/Base/Hash.vuna"
-let v_sigma0Small = (fun (x : int) -> ((B_dData_dBits.v_bxor ((B_dData_dBits.v_rotr32 x) 7)) ((B_dData_dBits.v_bxor ((B_dData_dBits.v_rotr32 x) 18)) ((B_dData_dBits.v_shr32 x) 3))))
+# 212 "Vuna/Compiler/Base/Hash.vuna"
+let v_rotrC = (fun (x : int) (n : int) (m : int) -> ((B_dData_dBits.v_bor ((B_dData_dBits.v_shr32 x) n)) ((B_dData_dBits.v_shl32 x) m)))
 
-# 215 "Vuna/Compiler/Base/Hash.vuna"
-let v_sigma1Small = (fun (x : int) -> ((B_dData_dBits.v_bxor ((B_dData_dBits.v_rotr32 x) 17)) ((B_dData_dBits.v_bxor ((B_dData_dBits.v_rotr32 x) 19)) ((B_dData_dBits.v_shr32 x) 10))))
+# 216 "Vuna/Compiler/Base/Hash.vuna"
+let v_sigma0Small = (fun (x : int) -> ((B_dData_dBits.v_bxor (((v_rotrC x) 7) 25)) ((B_dData_dBits.v_bxor (((v_rotrC x) 18) 14)) ((B_dData_dBits.v_shr32 x) 3))))
 
-# 219 "Vuna/Compiler/Base/Hash.vuna"
-let v_bigSigma0 = (fun (x : int) -> ((B_dData_dBits.v_bxor ((B_dData_dBits.v_rotr32 x) 2)) ((B_dData_dBits.v_bxor ((B_dData_dBits.v_rotr32 x) 13)) ((B_dData_dBits.v_rotr32 x) 22))))
+# 220 "Vuna/Compiler/Base/Hash.vuna"
+let v_sigma1Small = (fun (x : int) -> ((B_dData_dBits.v_bxor (((v_rotrC x) 17) 15)) ((B_dData_dBits.v_bxor (((v_rotrC x) 19) 13)) ((B_dData_dBits.v_shr32 x) 10))))
 
-# 223 "Vuna/Compiler/Base/Hash.vuna"
-let v_bigSigma1 = (fun (x : int) -> ((B_dData_dBits.v_bxor ((B_dData_dBits.v_rotr32 x) 6)) ((B_dData_dBits.v_bxor ((B_dData_dBits.v_rotr32 x) 11)) ((B_dData_dBits.v_rotr32 x) 25))))
+# 224 "Vuna/Compiler/Base/Hash.vuna"
+let v_bigSigma0 = (fun (x : int) -> ((B_dData_dBits.v_bxor (((v_rotrC x) 2) 30)) ((B_dData_dBits.v_bxor (((v_rotrC x) 13) 19)) (((v_rotrC x) 22) 10))))
 
-# 229 "Vuna/Compiler/Base/Hash.vuna"
+# 228 "Vuna/Compiler/Base/Hash.vuna"
+let v_bigSigma1 = (fun (x : int) -> ((B_dData_dBits.v_bxor (((v_rotrC x) 6) 26)) ((B_dData_dBits.v_bxor (((v_rotrC x) 11) 21)) (((v_rotrC x) 25) 7))))
+
+# 234 "Vuna/Compiler/Base/Hash.vuna"
 let v_expand16 = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__12, dtb__13) -> (match dtb__13 with
   | B_dData_dList.C_List__x58__x58_ (dtb__14, dtb__15) -> (match dtb__15 with
@@ -129,13 +132,13 @@ let v_expand16 = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 252 "Vuna/Compiler/Base/Hash.vuna"
+# 257 "Vuna/Compiler/Base/Hash.vuna"
 let v_ch32 = (fun (e : int) (f : int) (g : int) -> ((B_dData_dBits.v_bxor ((B_dData_dBits.v_band e) f)) ((B_dData_dBits.v_band (B_dData_dBits.v_bnot e)) g)))
 
-# 256 "Vuna/Compiler/Base/Hash.vuna"
+# 261 "Vuna/Compiler/Base/Hash.vuna"
 let v_maj32 = (fun (a : int) (b : int) (c : int) -> ((B_dData_dBits.v_bxor ((B_dData_dBits.v_band a) b)) ((B_dData_dBits.v_bxor ((B_dData_dBits.v_band a) c)) ((B_dData_dBits.v_band b) c))))
 
-# 260 "Vuna/Compiler/Base/Hash.vuna"
+# 265 "Vuna/Compiler/Base/Hash.vuna"
 let rec v_rounds16 = (fun (mc0 : int) (mc1 : int) (mc2 : int) (mc3 : int) (mc4 : int) (mc5 : int) (mc6 : int) (mc7 : int) (mc8 : int B_dData_dList.t_List) (mc9 : int B_dData_dList.t_List) -> (match mc8 with
   | B_dData_dList.C_List__x58__x58_ (dtb__44, dtb__45) -> (match mc9 with
   | B_dData_dList.C_List__x58__x58_ (dtb__46, dtb__47) -> (let t1 = ((B_dData_dBits.v_add32 ((B_dData_dBits.v_add32 ((B_dData_dBits.v_add32 mc7) (v_bigSigma1 mc4))) ((B_dData_dBits.v_add32 (((v_ch32 mc4) mc5) mc6)) dtb__46))) dtb__44) in (let t2 = ((B_dData_dBits.v_add32 (v_bigSigma0 mc0)) (((v_maj32 mc0) mc1) mc2)) in ((((((((((v_rounds16 ((B_dData_dBits.v_add32 t1) t2)) mc0) mc1) mc2) ((B_dData_dBits.v_add32 mc3) t1)) mc4) mc5) mc6) dtb__45) dtb__47)))
@@ -146,7 +149,7 @@ let rec v_rounds16 = (fun (mc0 : int) (mc1 : int) (mc2 : int) (mc3 : int) (mc4 :
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 270 "Vuna/Compiler/Base/Hash.vuna"
+# 275 "Vuna/Compiler/Base/Hash.vuna"
 let v_rounds16Next = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.t_List) (mc2 : int B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__48, dtb__49) -> (match dtb__49 with
   | B_dData_dList.C_List__x58__x58_ (dtb__50, dtb__51) -> (match dtb__51 with
@@ -173,7 +176,7 @@ let v_rounds16Next = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dL
   | _ -> mc0
 ))
 
-# 278 "Vuna/Compiler/Base/Hash.vuna"
+# 283 "Vuna/Compiler/Base/Hash.vuna"
 let v_compress = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__64, dtb__65) -> (match dtb__65 with
   | B_dData_dList.C_List__x58__x58_ (dtb__66, dtb__67) -> (match dtb__67 with
@@ -200,7 +203,7 @@ let v_compress = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.
   | _ -> mc0
 ))
 
-# 291 "Vuna/Compiler/Base/Hash.vuna"
+# 296 "Vuna/Compiler/Base/Hash.vuna"
 let v_zipAdd = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__80, dtb__81) -> (match dtb__81 with
   | B_dData_dList.C_List__x58__x58_ (dtb__82, dtb__83) -> (match dtb__83 with
@@ -251,36 +254,36 @@ let v_zipAdd = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.t_
   | _ -> mc0
 ))
 
-# 306 "Vuna/Compiler/Base/Hash.vuna"
+# 311 "Vuna/Compiler/Base/Hash.vuna"
 let v_compressBlock = (fun (st : int B_dData_dList.t_List) (block : int B_dData_dList.t_List) -> ((v_zipAdd st) ((v_compress st) (v_chunkWords block))))
 
-# 310 "Vuna/Compiler/Base/Hash.vuna"
+# 315 "Vuna/Compiler/Base/Hash.vuna"
 let v_sha256Bytes = (fun (bytes : int B_dData_dList.t_List) -> (((B_dData_dList.v_foldl v_compressBlock) v_shaInit) (v_chunk64 (v_padMessage bytes))))
 
 # 29 "Vuna/Compiler/Base/Hash.vuna"
 let v_digestOfBytes = (fun (bytes : int B_dData_dList.t_List) -> (v_sha256Bytes bytes))
 
-# 317 "Vuna/Compiler/Base/Hash.vuna"
+# 322 "Vuna/Compiler/Base/Hash.vuna"
 let v_paddedLen = (fun (n : int) -> (let r = ((n + 1) - ((
-# 319 "Vuna/Compiler/Base/Hash.vuna"
-dtp_at "Vuna/Compiler/Base/Hash.vuna:319:11" (fun () -> (if 64 = 0 then failwith "division by zero" else (n + 1) / 64))) * 64)) in (let z = (if (r <= 56) then (56 - r) else (120 - r)) in (((n + 1) + z) + 8))))
+# 324 "Vuna/Compiler/Base/Hash.vuna"
+dtp_at "Vuna/Compiler/Base/Hash.vuna:324:11" (fun () -> (if 64 = 0 then failwith "division by zero" else (n + 1) / 64))) * 64)) in (let z = (if (r <= 56) then (56 - r) else (120 - r)) in (((n + 1) + z) + 8))))
 
-# 325 "Vuna/Compiler/Base/Hash.vuna"
+# 330 "Vuna/Compiler/Base/Hash.vuna"
 let v_paddedByte = (fun (s : string) (n : int) (total : int) (i : int) -> (if (i < n) then (let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) else (if (i = n) then 128 else (if (i < (total - 8)) then 0 else ((B_dData_dBits.v_band ((B_dData_dBits.v_shr (n * 8)) (8 * (7 - (i - (total - 8)))))) 255)))))
 
-# 334 "Vuna/Compiler/Base/Hash.vuna"
+# 339 "Vuna/Compiler/Base/Hash.vuna"
 let v_wordAtString = (fun (s : string) (n : int) (total : int) (b : int) (j : int) -> (let base = ((b * 64) + (j * 4)) in (let b0 = ((((v_paddedByte s) n) total) base) in (let b1 = ((((v_paddedByte s) n) total) (base + 1)) in (let b2 = ((((v_paddedByte s) n) total) (base + 2)) in (let b3 = ((((v_paddedByte s) n) total) (base + 3)) in ((B_dData_dBits.v_bor ((B_dData_dBits.v_bor ((B_dData_dBits.v_shl32 b0) 24)) ((B_dData_dBits.v_shl32 b1) 16))) ((B_dData_dBits.v_bor ((B_dData_dBits.v_shl32 b2) 8)) b3))))))))
 
-# 345 "Vuna/Compiler/Base/Hash.vuna"
+# 350 "Vuna/Compiler/Base/Hash.vuna"
 let v_chunkWordsString = (fun (s : string) (n : int) (total : int) (b : int) -> (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 0), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 1), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 2), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 3), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 4), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 5), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 6), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 7), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 8), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 9), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 10), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 11), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 12), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 13), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 14), (B_dData_dList.C_List__x58__x58_ ((((((v_wordAtString s) n) total) b) 15), B_dData_dList.C_List_Nil)))))))))))))))))))))))))))))))))
 
-# 367 "Vuna/Compiler/Base/Hash.vuna"
+# 372 "Vuna/Compiler/Base/Hash.vuna"
 let rec v_blocksGo = (fun (s : string) (n : int) (total : int) (k : int) (b : int) (st : int B_dData_dList.t_List) -> (if (k <= 0) then st else ((((((v_blocksGo s) n) total) (k - 1)) (b + 1)) ((v_zipAdd st) ((v_compress st) ((((v_chunkWordsString s) n) total) b))))))
 
-# 375 "Vuna/Compiler/Base/Hash.vuna"
+# 380 "Vuna/Compiler/Base/Hash.vuna"
 let v_sha256OfString = (fun (s : string) -> (let n = (String.length s) in (let total = (v_paddedLen n) in ((((((v_blocksGo s) n) total) (
-# 379 "Vuna/Compiler/Base/Hash.vuna"
-dtp_at "Vuna/Compiler/Base/Hash.vuna:379:32" (fun () -> (if 64 = 0 then failwith "division by zero" else total / 64)))) 0) v_shaInit))))
+# 384 "Vuna/Compiler/Base/Hash.vuna"
+dtp_at "Vuna/Compiler/Base/Hash.vuna:384:32" (fun () -> (if 64 = 0 then failwith "division by zero" else total / 64)))) 0) v_shaInit))))
 
 # 37 "Vuna/Compiler/Base/Hash.vuna"
 let v_digestOfString = (fun (s : string) -> (v_sha256OfString s))
@@ -288,24 +291,24 @@ let v_digestOfString = (fun (s : string) -> (v_sha256OfString s))
 # 53 "Vuna/Compiler/Base/Hash.vuna"
 let v_digestIntOf = (fun (s : string) -> (v_digestInt (v_digestOfString s)))
 
-# 399 "Vuna/Compiler/Base/Hash.vuna"
+# 404 "Vuna/Compiler/Base/Hash.vuna"
 let rec v_prehashGo = (fun (k : int) (i : int) (h0 : int) (h1 : int) (h2 : int) (h3 : int) (s : string) -> (if (k <= 0) then (String.concat "" [(string_of_int h0); ","; (string_of_int h1); ","; (string_of_int h2); ","; (string_of_int h3)]) else (let b = ((let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) + 1) in (((((((v_prehashGo (k - 1)) (i + 1)) ((h0 * 131) + b)) ((h1 * 137) + b)) ((h2 * 139) + b)) ((h3 * 149) + b)) s))))
 
-# 395 "Vuna/Compiler/Base/Hash.vuna"
+# 400 "Vuna/Compiler/Base/Hash.vuna"
 let v_prehashOfString = (fun (s : string) -> (((((((v_prehashGo (String.length s)) 0) 1) 2) 3) 4) s))
 
 # 62 "Vuna/Compiler/Base/Hash.vuna"
 let v_contentKey = (fun (s : string) -> (v_digestIntOf (v_prehashOfString s)))
 
-# 418 "Vuna/Compiler/Base/Hash.vuna"
+# 423 "Vuna/Compiler/Base/Hash.vuna"
 let v_digitAt = (fun (v : int) (p : int) -> ((B_dData_dBits.v_band (
-# 418 "Vuna/Compiler/Base/Hash.vuna"
-dtp_at "Vuna/Compiler/Base/Hash.vuna:418:23" (fun () -> (if p = 0 then failwith "division by zero" else v / p)))) 15))
+# 423 "Vuna/Compiler/Base/Hash.vuna"
+dtp_at "Vuna/Compiler/Base/Hash.vuna:423:23" (fun () -> (if p = 0 then failwith "division by zero" else v / p)))) 15))
 
-# 422 "Vuna/Compiler/Base/Hash.vuna"
+# 427 "Vuna/Compiler/Base/Hash.vuna"
 let v_hexDigit = (fun (d : int) -> (if (d < 10) then (string_of_int d) else (B_dData_dList.dtp_pack (B_dData_dList.C_List__x58__x58_ ((87 + d), B_dData_dList.C_List_Nil)))))
 
-# 412 "Vuna/Compiler/Base/Hash.vuna"
+# 417 "Vuna/Compiler/Base/Hash.vuna"
 let v_hex8 = (fun (v : int) -> (B_dData_dList.dtp_concatMany (B_dData_dList.C_List__x58__x58_ ((v_hexDigit ((v_digitAt v) 268435456)), (B_dData_dList.C_List__x58__x58_ ((v_hexDigit ((v_digitAt v) 16777216)), (B_dData_dList.C_List__x58__x58_ ((v_hexDigit ((v_digitAt v) 1048576)), (B_dData_dList.C_List__x58__x58_ ((v_hexDigit ((v_digitAt v) 65536)), (B_dData_dList.C_List__x58__x58_ ((v_hexDigit ((v_digitAt v) 4096)), (B_dData_dList.C_List__x58__x58_ ((v_hexDigit ((v_digitAt v) 256)), (B_dData_dList.C_List__x58__x58_ ((v_hexDigit ((v_digitAt v) 16)), (B_dData_dList.C_List__x58__x58_ ((v_hexDigit ((v_digitAt v) 1)), B_dData_dList.C_List_Nil))))))))))))))))))
 
 # 41 "Vuna/Compiler/Base/Hash.vuna"

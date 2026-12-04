@@ -17,7 +17,7 @@ let v_logExpand = (fun (scope : string) (level : int) (msg : Frontend_dAst.t_Exp
 # 108 "Vuna/Compiler/Loader/Expand.vuna"
 let v_macroArityMismatch = (fun (name : string) (expected : int) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> (let expectedText = (string_of_int expected) in (let actualText = (string_of_int (B_dData_dList.v_length args)) in (((((Base_dDiagnostics_dRn.v_rnAt3 (Frontend_dAst.v_nodeRefSpan sp)) (Base_dDiagnostics_dRn.C_RnErr_MacroArity (name, expectedText, actualText))) name) expectedText) actualText))))
 
-# 121 "Vuna/Compiler/Loader/Expand.vuna"
+# 129 "Vuna/Compiler/Loader/Expand.vuna"
 let v_expandMacro = (fun (scope : string) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> (if (name = "log") then (let nd_uscrut4 = args in (match nd_uscrut4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2, dtb__3) -> (match dtb__3 with
@@ -65,3 +65,6 @@ let rec v_expandDecl = (fun (fuel : int) (scope : string) (d : Frontend_dAst.t_D
 
 # 38 "Vuna/Compiler/Loader/Expand.vuna"
 let v_expandDecls = (fun (scope : string) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Frontend_dAstWalk.v_mapDeclsWith ((v_expandDecl v_expandFuelBound) scope)) decls))
+
+# 117 "Vuna/Compiler/Loader/Expand.vuna"
+let v_expandCallExpr = (fun (scope : string) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapExprList ((v_expandExpr v_expandFuelBound) scope)) args)) (fun (args2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((((v_expandMacro scope) name) args2) sp))))
