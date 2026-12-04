@@ -3,22 +3,17 @@ module Vuna.Compiler.Driver.Dt.ElabStart where
 -- Vuna.Compiler.Driver.Dt.ElabStart：从依赖接口拼出精化起始状态。
 --
 -- 纯 `Check` 层：吃 `List CachedProgram` / `List ModuleState`，不加载、不读盘。
--- `Dt` 的增量路径与 REPL/接口路径都从这里取 `Ec`；codegen 侧则只要「按模块名定段号」
--- 这一条。
+-- `Dt` 的增量路径与 REPL/接口路径都从这里取 `Ec`。
 --
 -- 两条硬约束（都有专门的回归）：
 --   1. **deftbl 只装定义体**。签名项（尤其 `Int ↦ Type` 这类内建类型 global）一旦进
 --      deftbl，`force` 的 delta 展开会把 primitive 类型归约成 `Type`，实例头随之同归约，
 --      报假的 `TC_AmbiguousInstance`。
---   2. **元变量段号只由模块名升序后的名次决定**（C37）。用 iface 列表位置会让「依赖包
---      DFS 序 + 每包模块序」换顺序就改段号、并让 payload 字节抖动；按名字排序后取名次，
---      列表顺序变化不影响任何编号。重名意味着两个模块抢同一段，直接按内部错误拒绝。
+--   2. **摘要里的擦除位残 meta 已冻结成负编号**（`Driver/Cache.freezeCachedProgram`，
+--      写模块状态时完成）：负号与 fresh 编号（从 0 起）天然不相交，读侧直接合并，不做
+--      任何重编号。
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
-import Base.Data.List as List
-import Base.Data.Sort as Sort
-import Vuna.Compiler.Base.Diagnostics
-import Vuna.Compiler.Base.Diagnostics.Cg
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.Prelude
@@ -33,9 +28,10 @@ import Vuna.Compiler.Driver.Iface
 -- ---------------------------------------------------------------
 -- 依赖接口 → 精化起始状态
 -- ---------------------------------------------------------------
--- | 从依赖接口拼 `Ec` 与 globals 表。`next` 是本包 fresh 元变量的起点。
-export depStartOfAt : Int -> List CachedProgram -> (Ec, List (String, Term))
-depStartOfAt next progs =
+-- | 从依赖接口拼 `Ec` 与 globals 表。摘要里的擦除位残 meta 已在写侧冻结成负编号
+--   （`Driver/Cache.freezeCachedProgram`）⇒ fresh 编号从 0 起，不需要任何重编号。
+export depStartOf : List CachedProgram -> (Ec, List (String, Term))
+depStartOf progs =
   let
     datas = dedupDatas (concatMap cachedDatas progs)
     dataKeys =
@@ -54,39 +50,10 @@ depStartOfAt next progs =
     ec1 = addDatasEc ec0 datas
     ec2 = addInstsEc ec1 (dedupInsts (concatMap cachedInsts progs))
     ec3 = addClassesEc ec2 (dedupClasses (concatMap cachedClasses progs))
-    ec4 = ecPutNext ec3 next
+    ec4 = ecPutNext ec3 0
     ec5 = ecPutGlobalsTbl ec4 (HashMap.fromList globals)
     ec6 = ecPutDefTbl ec5 (HashMap.fromList bodies)
   in (ec6, globals)
-
-export depStartOf : List CachedProgram -> (Ec, List (String, Term))
-depStartOf progs = depStartOfAt 0 progs
-
--- ---------------------------------------------------------------
--- 元变量编号
--- ---------------------------------------------------------------
--- 干净模块的残 meta 不重编号（保持接口哈希稳定），新精化从它们之上编号。
-maxMetaList : Int -> List Int -> Int
-maxMetaList m [] = m
-maxMetaList m (x :: rest) = maxMetaList (if x > m then x else m) rest
-
-maxMetaDef : Int -> DtDef -> Int
-maxMetaDef m d =
-  case dtDefBody d of
-    Just body => maxMetaList m (termMetasAll body)
-    Nothing => m
-
-maxMetaCached : Int -> CachedProgram -> Int
-maxMetaCached m cp = foldl maxMetaDef m (cachedDefs cp)
-
-maxMetaCps : List CachedProgram -> Int
-maxMetaCps cps = foldl maxMetaCached (0 - 1) cps
-
-export cleanStartNext : List CachedProgram -> Int
-cleanStartNext cps =
-  let
-    m = maxMetaCps cps
-  in if m < 0 then 0 else m + 1
 
 -- ---------------------------------------------------------------
 -- 共享声明的去重（后出现者胜、保序）
@@ -134,52 +101,9 @@ dedupClasses ds = dedupKeepLast dtClassName ds
 export dedupGlobals : List (String, Term) -> List (String, Term)
 dedupGlobals gs = dedupKeepLast (\g => firstOf g) gs
 
--- ---------------------------------------------------------------
--- 依赖模块的元变量段号（C37）
--- ---------------------------------------------------------------
--- | 依赖模块的元变量段号：只由**模块名升序后的名次**决定，输入列表顺序不影响任何编号；
--- 重名意味着两个模块抢同一段，直接按内部错误拒绝。
-export depSlotsOf : List String -> Check (List (String, Int))
-depSlotsOf names0 =
-  let
-    names = dedupSortedNames (mergeSort names0)
-  in if length names /= length names0 then
-    icInternal "iface: duplicate dependency module name"
-  else
-    OkC (nameSlotTbl names 0)
-
--- 排序后去重（重名意味着两个模块抢同一个段 ⇒ 静默撞号，调用方按内部错误拒绝）。
--- 累加器版本：只在结构子项（列表尾）上递归，SCT 可证终止；比较「最后保留的那个名字」。
-dedupSortedNames : List String -> List String
-dedupSortedNames xs = reverse (dedupSortedGo xs [])
-
-dedupSortedGo : List String -> List String -> List String
-dedupSortedGo [] acc = acc
-dedupSortedGo (x :: rest) acc =
-  case acc of
-    [] => dedupSortedGo rest ((::) x acc)
-    y :: _ => if x == y then dedupSortedGo rest acc else dedupSortedGo rest ((::) x acc)
-
-nameSlotTbl : List String -> Int -> List (String, Int)
-nameSlotTbl [] _ = []
-nameSlotTbl (x :: rest) i = (::) (x, i) (nameSlotTbl rest (i + 1))
-
--- | 依赖模块摘要按段号整体移位（段号下界 `summaryMetaSegment`，防与根包 fresh 撞号）。
-export shiftedDepPrograms : List ModuleState -> Check (List CachedProgram)
-shiftedDepPrograms ifaces =
-  case depSlotsOf (map msNameOf ifaces) of
-    ErrC e => ErrC e
-    OkC tbl => shiftedDepProgramsGo tbl ifaces
-
-shiftedDepProgramsGo : List (String, Int) -> List ModuleState -> Check (List CachedProgram)
-shiftedDepProgramsGo _ [] = OkC []
-shiftedDepProgramsGo tbl (m :: rest) =
-  case lookupPair (msNameOf m) tbl of
-    Nothing => icInternal "iface: dependency module missing from shift table: ${msNameOf m}"
-    Just slot =>
-      Vuna.Compiler.Base.Common.bind
-        (shiftCachedProgram ((slot + 1) * summaryMetaSegment) (msCachedOf m))
-        (\cp => Vuna.Compiler.Base.Common.bind (shiftedDepProgramsGo tbl rest) (\rest2 => OkC ((::) cp rest2)))
+-- | 依赖模块状态的闭合产物（读侧直接使用；残 meta 已在写侧冻结）。
+export depProgramsOf : List ModuleState -> List CachedProgram
+depProgramsOf = map msCachedOf
 
 -- ---------------------------------------------------------------
 -- 接口 → 预置模块
