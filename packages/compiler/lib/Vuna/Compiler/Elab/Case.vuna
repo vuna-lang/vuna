@@ -424,7 +424,7 @@ bindCtorGo cname fields ctx ty subpats acc =
   case ty of
     TPi name implicit rig dom cod =>
       let
-        domVal = eval (ctxEnv ctx) dom
+        domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
       in if implicit then
         let
           -- 隐式族参数只服务类型层，用带前缀的新名字绑定，避免和用户模式变量同名造成遮蔽。

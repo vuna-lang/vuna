@@ -71,7 +71,7 @@ elabFieldSelector ctx ec recordName fieldName sp =
           [ctor] =>
             case fieldMetaOf fieldName (dtDataFields dd) of
               Nothing => errAt sp "record ${recordName} has no field ${fieldName}"
-              Just fm => OkC (selectorTerm dd ctor fm, eval (ctxEnv ctx) (selectorType dd fm), ec)
+              Just fm => OkC (selectorTerm dd ctor fm, eval (ctxEnv CtxEnvDeclared ctx) (selectorType dd fm), ec)
           _ => errAt sp "record ${recordName} is malformed: expected exactly one constructor"
 
 -- | 按名字查字段元数据（字段表线性扫）。

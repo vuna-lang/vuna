@@ -658,14 +658,14 @@ datasHaveLinear (d :: rest) = dtDataLinear d || datasHaveLinear rest
 
 -- 局部上下文：最近绑定的在前。
 --
--- 两份并行表示，按用途分工：
+-- 两种并行表示，按用途分工（对外只经 `ctxEnv` 的 `CtxEnvView` 选择）：
 --   - `ctxItems`：名字 + 类型**项**（de Bruijn index 形态），用于展示与洞目标；
---   - `ctxEnvF`：未代入精化的求值环境，按「新 binder 取 depth-1」前插维护（O(1)）；
---     已有的 level 在 (idx+1, depth+1) 下不变，所以不需要重建。
+--   - `ctxEnvF`：未代入精化的求值环境（`CtxEnvDeclared`），按「新 binder 取 depth-1」
+--     前插维护（O(1)）；已有的 level 在 (idx+1, depth+1) 下不变，所以不需要重建。
 --
 -- refinements 是索引精化：level ↦ Value（level 形态，可提到更新的 binder，无需 de Bruijn
--- 搬运）。代入后的求值环境在精化/绑定点算一次（`ctxEnvRF`），取用侧 O(1) —— 分支里每次
--- 类型求值都重建一遍整个环境的话，代价是 O(深度 × 类型尺寸)，实测是热路径。
+-- 搬运）。代入后的求值环境在精化/绑定点算一次（`ctxEnvRF`，`CtxEnvRefined`），取用侧
+-- O(1) —— 分支里每次类型求值都重建一遍整个环境的话，代价是 O(深度 × 类型尺寸)，实测是热路径。
 export record Ctx(..) where
   ctxItems : List (String, Term)
   ctxEnvF : List Value
@@ -718,14 +718,20 @@ ctxEnvAt [] idx depth = []
 ctxEnvAt ((name, ty) :: rest) idx depth =
   VNeutral (NVar name (depth - idx - 1) []) :: ctxEnvAt rest (idx + 1) depth
 
--- 未代入精化的求值环境（声明侧视角）：`isOpaqueRuntimeTyIn` 等判据要求「声明成什么
--- 就按什么算」，不能被 case 的索引精化改写。环境在绑定点增量维护，这里只读。
-export ctxEnv : Ctx -> List Value
-ctxEnv (Ctx items env refs d rEnv) = env
+-- 未代入精化 / 已代入精化是同一环境的两种**视图**，由 `CtxEnvView` 在调用点声明；
+-- 不允许再有第二个入口按名字二选一：
+--   * `CtxEnvDeclared`：声明侧视角（不代入索引精化）。表示 / 擦除判据要求「声明成什么
+--     就按什么算」，不能被 case 的索引精化改写；
+--   * `CtxEnvRefined`：取用侧视角（代入分支内的索引等式）。分支里的类型求值与
+--     `varTypeValue` 走它，否则归约后留下未精化的中性变量。
+export data CtxEnvView(..) : Type where
+  CtxEnvDeclared : CtxEnvView
+  CtxEnvRefined : CtxEnvView
 
--- 代入索引精化后的求值环境（取用侧视角：分支内所有类型求值都享受等式）。
-export ctxEnvRefined : Ctx -> List Value
-ctxEnvRefined ctx = ctx.ctxEnvRF
+-- 上下文的求值环境（唯一入口；从底部开始，与 quote 约定一致）。
+export ctxEnv : CtxEnvView -> Ctx -> List Value
+ctxEnv CtxEnvDeclared (Ctx items env refs d rEnv) = env
+ctxEnv CtxEnvRefined ctx = ctx.ctxEnvRF
 
 -- 把精化代入一个值。精化是「level ↦ Value」，而求值环境里的 binder 都是中性变量，
 -- 求值后做一次重写即可（索引位置上出现的基本是中性变量或构造子值）。resolveLevel 处理链式精化。
@@ -783,12 +789,12 @@ refineLookup lvl ((l, v) :: rest) = if l == lvl then Just v else refineLookup lv
 
 -- 在取用点把精化代入求值环境再 eval（闭包捕获环境，域/余域递归精化）。见 docs/reference/core.md。
 export evalCtx : Ctx -> Term -> Value
-evalCtx ctx ty = eval (ctxEnvRefined ctx) ty
+evalCtx ctx ty = eval (ctxEnv CtxEnvRefined ctx) ty
 
 -- 局部变量 i 的类型。快路径直接读绑定点缓存的类型值（level 形态，无需 weaken）；
 -- 越界时回落到「项 + 当前环境」的老路径，行为与缓存未命中一致。
 export varTypeValue : Ctx -> Int -> Term -> Value
-varTypeValue ctx idx ty = eval (ctxEnvRefined ctx) (shift 0 (idx + 1) ty)
+varTypeValue ctx idx ty = eval (ctxEnv CtxEnvRefined ctx) (shift 0 (idx + 1) ty)
 
 export emptyCtx : Ctx
 emptyCtx = Ctx [] [] [] 0 []
