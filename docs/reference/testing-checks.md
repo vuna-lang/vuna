@@ -20,7 +20,7 @@ merge_group（`prepare` 建一次工具链，`pr` 与 `suite` 并行），`ci.ym
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
-| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` / `vuna-test-ledger` | main push（`ci.yml`）、所有 PR / merge_group（`gates.yml`；`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
+| `pr` | `vuna-fmt` / `vuna-lint` / `vuna-typecheck` / `vuna-test-ledger` / `vuna-doc-coverage` | main push（`ci.yml`）、所有 PR / merge_group（`gates.yml`；`pr / run`）；CI 已在 `devShells.check` 里用 `vuna-dev checks run --group pr`，不建 `checks.*` 派生 |
 | `gate` | `vuna-tests-gate`（完整 fast+integration）+ `vuna-tests-units-shard-0..3` | 本地全量；CI main push 另用 `gate-shard-*` 与 `units-shard-*` |
 | `slices` | 7 个 `vuna-tests-*` area 切片 | 合并队列按本次 diff 的 area 选，作为独立 matrix job；本地 `vuna-dev checks run --group slices` |
 | `smoke` | 7 个 `vuna-tests-smoke-*` e2e 小批 | PR / 合并队列按 area 选；本地 `vuna-dev checks run --group smoke` |
@@ -285,6 +285,25 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
   失败时打印 builder 日志，所以 CI 成功时不显示）；
 - `vscode-ext`：提交的 `vscode/dist/extension.js` 与清单 / 语法文件的离线自检，不跑
   `npm install`。
+
+### docstring 覆盖（`vuna-doc-coverage`）
+
+`check:vuna-doc-coverage` 是整仓 docstring 覆盖的 ratchet（`pr` / `deep` 组，脚本
+`checks/doc-coverage.sh`）。它跑 `vuna doc --check .`，把缺失行按源码路径归到
+`packages/<包>`，与 `checks/data/doc-coverage.baseline` 的逐包计数比对：
+
+- **范围**：仓库根 `vuna.toml` 的全部 workspace 成员包；每包只检查 `[export].modules`
+  列出的模块（未声明导出面时为全部模块）。
+- **计数**：这些模块内的**顶层条目**（不论符号是否导出）；成员（构造子 / record 字段 /
+  class 方法）不计，`_` 前缀私有名跳过。
+- **判定**：任一包超过基线即失败；低于基线只打印 `WARN`（提示人工下调，不自动改）。
+  基线只允许下降——新增条目应补 docstring，而不是抬基线。完整口径与格式见基线文件头部。
+- **复现当前计数**：`sh checks/doc-coverage.sh /tmp/doc-cov`，逐包结果写入
+  `/tmp/doc-cov/doc-coverage.tsv`。
+- `vuna doc --check` 本身（docstring 语法 / 关联规则 / HTML）见 [api-docs.md](api-docs.md) §2。
+
+它没有并进 `vuna-static`：后者是**不依赖 `vuna` 二进制**的结构守卫（`needs = []`），
+而 doc 覆盖需要产品 CLI 提供的 `doc` 插件，因此单独登记。
 
 ## 后端自举 conformance（native 编译器）
 
