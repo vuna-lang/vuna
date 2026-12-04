@@ -1,9 +1,10 @@
 name: ci
 
-# PR 的固定必需检查是 `pr`（fmt + lint + 自检）；增量检查由 gates.yml 按 tier 选择：
-# PR 只跑 fast + smoke，合并队列加本次 diff 命中的 area 切片。完整 gate / e2e 只在
-# main push 与 nightly 跑，不再进入 PR 或 merge_group。
-# main push 仍跑完整 `gate`（fast+integration）作为合并后兜底；定时 / 手动再跑 `e2e`
+# 本 workflow 只跑 main push / 定时 / 手动：完整 gate + units 作为合并后兜底。
+# PR / merge_group 的 `pr / run` 与 `gates / run` 都由 gates.yml 产出（同一个 prepare
+# job 建工具链，`pr` 与 `suite` 并行），不再让两个 workflow 各建一次工具链。
+# 完整 gate / e2e / growth / native 仍只由 main push 与 nightly 承接。
+# 定时 / 手动再跑 `e2e`
 # 与 `deep` / `browser`。完整 suite 在 CI 里按 case 耗时拆成 4 个 shard matrix job 并行；
 # 包内单测独立成 4 个 shard matrix job。
 #
@@ -20,40 +21,33 @@ name: ci
 on:
   push:
     branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  merge_group:
-    types: [checks_requested]
   schedule:
     - cron: "0 19 * * *"
   workflow_dispatch:
 
 concurrency:
-  # merge_group 的 ref 是队列临时分支；与 main push / PR 分开分组，避免临时分支的 push
-  # 事件（如果将来放宽 push 过滤器）取消正在跑的 merge_group 检查。
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  # PR 上只保留最新一次 push；main / merge_group 上不互相取消——否则后一次 push 会把
+  # main push 与定时 / 手动分开分组；main / schedule 不互相取消——否则后一次 push 会把
   # 前一次还没跑完的门禁直接砍掉，长任务永远等不到结论。
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
 
 # 权限上限由这里决定：Cachix push 只用 secret 与网络，不需要 actions: write。
 permissions:
   contents: read
 
 jobs:
-  # 工具链的唯一构建者：同一棵树的 seed / 编译器 / 插件只建一次并推 Cachix，其余 job
-  # 从缓存取。drvPath 只依赖源码树，PR head 与 rebase 后的 merge_group 树相同即命中；
-  # fork PR 没有 secret，写不进缓存，退化为各 job 自己预热（`prewarm: true`）。
+  # main push / 定时 / 手动的工具链构建者：同一棵树的 seed / 编译器 / 插件只建一次并
+  # 推 Cachix，其余 job 从缓存取。PR / merge_group 的构建由 gates.yml 的 prepare 负责。
   build:
     uses: ./.github/workflows/_build.yml
     secrets: inherit
     with:
-      push: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+      push: true
 
   pr:
     needs: build
     # build 失败也要跑：必需检查必须给出结论，而不是停在 Expected。
-    if: always() && !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    if: always() && !cancelled() && github.event_name == 'push'
     uses: ./.github/workflows/_check.yml
     secrets: inherit
     with:

@@ -229,22 +229,26 @@ nix run .#vuna-dev -- checks plan --profile merge type:perf area:base
 nix run .#vuna-dev -- checks plan --profile merge type:docs | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
 ```
 
-`gates.yml` 同时服务 PR 与 `merge_group`：
+`gates.yml` 同时服务 PR 与 `merge_group`；`ci.yml` 只在 main push / 定时 / 手动跑：
 
-1. `labels`：PR 上从 diff 派生 pkg/area，从标题前缀（缺失时用关联 issue 的 issue type）
-   得到 type；`merge_group` 上从 `merge_group.base_sha...head_sha` 的完整 diff 取 area，从
-   `head_ref` 里的组头 PR 取 type。两条路径产出同一形状的 labels；关联 issue 的 pkg/area
-   不参与。这一步只做 git 与 gh 读操作，不装 Nix。
-2. `build`：无条件构建本 commit 的工具链并推 Cachix（命中时约 15 s）。
-3. `plan`：`checks plan --profile pr|merge --matrix` 把计划切成 matrix——命中的 area 切片、
-   smoke 与 native 窄档各占一个 `check:` job，剩下的轻量检查合成一个 `core` 项；
-   生成 matrix 后自校验「计划里每项都进了 matrix」，漏项直接失败。PR 上没有重件时
-   `suite` 跳过；合并队列不再固定加完整 gate / units。放在 `build` 之后是有意的：
-   `nix run .#vuna-dev` 的 drvPath 随源码变化，新 commit 只有在工具链推完缓存后才不会
-   现编整条链。
-4. `suite`：按 matrix 并行跑各 `check:` job，轻量检查不再串在后面。
-5. `gates`：不装 Nix、不跑检查，只聚合 labels / plan / build / suite 的结论；
-   required check 的名字保持不变。
+1. `prepare`：labels、工具链构建与计划折叠在同一个 runner 里。
+   - labels：PR 上从 diff 派生 pkg/area，从标题前缀（缺失时用关联 issue 的 issue type）
+     得到 type；`merge_group` 上从 `merge_group.base_sha...head_sha` 的完整 diff 取 area，
+     从 `head_ref` 里的组头 PR 取 type。两条路径产出同一形状的 labels；关联 issue 的
+     pkg/area 不参与。这一步只做 git 与 gh 读操作，不装 Nix。
+   - build：无条件构建本 commit 的工具链并推 Cachix（命中时约 15 s）。
+   - plan：`checks plan --profile pr|merge --matrix` 把计划切成 matrix——命中的 area
+     切片、smoke 与 native 窄档各占一个 `check:` job，剩下的轻量检查合成一个 `core`
+     项；生成 matrix 后自校验「计划里每项都进了 matrix」，漏项直接失败。PR 上没有重件
+     时 `suite` 跳过；合并队列不再固定加完整 gate / units。放在 build 之后是有意的：
+     `nix run .#vuna-dev` 的 drvPath 随源码变化，新 commit 只有在工具链推完缓存后才不会
+     现编整条链。
+2. `pr`：fmt / lint / typecheck / ledger，与 `suite` 共用 `prepare` 的工具链并行跑；
+   required check `pr / run` 在 PR / `merge_group` 上由这里产出（main push 由 `ci.yml`
+   的同名 job 产出）。
+3. `suite`：按 matrix 并行跑各 `check:` job，轻量检查不再串在后面。
+4. `gates`：不装 Nix、不跑检查，只聚合 prepare / pr / suite 的结论；required check
+   `gates / run` 的名字保持不变。
 
 `gates / run` 是 required check：PR 上是 `fast + smoke` 的 matrix + 汇总，`merge_group` 上是
 `fast + smoke + area`，不会有完整 gate / e2e / growth。`labels` / `plan` 失败或任一 matrix
@@ -263,8 +267,9 @@ job 失败都会让它失败，不会因为 job 跳过而卡在 Expected。计�
 - 第三方工具闭包（ocaml / gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
   store 缓存：实测从 cache.nixos.org 冷取与恢复 477 MB 的 GHA 存档总耗时相当
   （8–14s vs 9–12s），恢复还要多付解压与 store 注册，净亏约 7–10s/job。
-- `build` 是工具链的唯一构建者：`nix build .#prewarm` 建一次并推缓存；`ci.yml` 与
-  `gates.yml` 的其余 job 都 `needs: build`，从 substituter 取，不再各自预热。
+- 工具链每个事件只建一次：PR / `merge_group` 由 `gates.yml` 的 `prepare` 建，main push /
+  定时 / 手动由 `ci.yml` 的 `build` 建；同事件的 `pr` / `suite` 都 `needs` 它，从
+  substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`build` 仍会建一次，各 job 按 `prewarm: true` 兜底。
 - 本地（维护者）：`scripts/github/pr.sh open` 在 push 前检查 `.#prewarm`，缺则本地构建并推缓存；
   手动更新分支用 `scripts/github/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
@@ -413,8 +418,8 @@ scripts/github/merge-queue.sh status
 
 ## 故障
 
-- `gates / run` 一直 Expected：确认 `gates.yml` 在当前分支已生效，且 `labels` / `plan` job
-  有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
+- `gates / run` 或 `pr / run` 一直 Expected：确认 `gates.yml` 在当前分支已生效，且
+  `prepare` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
 - `gates` 选错检查：先在本地跑 `nix run .#vuna-dev -- checks plan <labels>`，再检查 PR 的 `type:*` /
   `pkg:*` / `area:*` 是否完整。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
@@ -425,7 +430,7 @@ scripts/github/merge-queue.sh status
 - PR 是 `BLOCKED` 且 `gates / run` 显示 Expected：通常是 triage 标签事件导致最新
   suite 被取消（gh#399）。`gates` 不再由 `labeled` / `unlabeled` 触发；sweep 会重跑最新
   被取消的 run。仍不恢复时用 `gh workflow run gates.yml --ref <branch>` 手动重跑。
-- 队列一直等 check：确认 `ci.yml` / `gates.yml` 有 `merge_group` 触发器，且 `gates / run`
+- 队列一直等 check：确认 `gates.yml` 有 `merge_group` 触发器，且 `pr / run` / `gates / run`
   在组合 head 上有结论；检查 `merge_group.head_ref` 是否能解析出 PR 号。
 - PR 被移出队列：看 PR 时间线的原因；冲突才 rebase，检查失败就修，超时重新 arm。
 - PR 冲突：解冲突由创建该 PR 的作者在它的 worktree 里做，`push --force-with-lease` 与重新
