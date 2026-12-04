@@ -38,7 +38,7 @@ buildIdFileName = "build-id"
 
 -- | 身份摘要的 schema（结构变化必须 bump；旧身份自然失配）。
 export buildIdSchema : String
-buildIdSchema = "vuna-compiler-id 1"
+buildIdSchema = "vuna-compiler-id 2"
 
 -- | 编译器闭包的内容身份：本包源闭包（模块名 → 内容哈希，按名排序）+ 依赖身份摘要。
 --
