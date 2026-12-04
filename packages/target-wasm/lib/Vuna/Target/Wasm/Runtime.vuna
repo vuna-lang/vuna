@@ -2553,6 +2553,8 @@ rtImplOf (RtC RtPrimEffGetArgsProcessHost) = RtFunc 0 "$rt_getArgs"
 rtImplOf (RtC RtHostGetArgs) = RtFunc 0 "$rt_getArgs"
 rtImplOf (RtC RtPrimEffSpawn) = RtFunc 1 "$rt_hostTrap1"
 rtImplOf (RtC RtIrNatSucc) = RtFunc 1 "$rt_natSucc"
+-- 位置标注在 wasm 入口被 `Ir.Synthetic.stripRtLocs` 剥掉。
+rtImplOf (RtC RtIrAt) = RtUnsupported
 rtImplOf (RtC RtIrShowInt) = RtFunc 1 "$rt_strFromInt"
 rtImplOf (RtC RtIrShowNat) = RtFunc 1 "$rt_strFromInt"
 rtImplOf (RtC RtIrShowStr) = RtFunc 1 "$rt_showStr"

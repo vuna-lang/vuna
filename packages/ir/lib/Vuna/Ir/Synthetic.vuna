@@ -10,8 +10,9 @@ module Vuna.Ir.Synthetic where
 -- `IrApp` 的类型槽：本模块一律用 `Nothing`（两端原本就是 `IrApp Nothing`）。需要类型槽的
 -- 调用方自己拼 `IrApp (Just …)`，CPS 的 `applyAll` 就是那种情形，不复用这里的版本。
 --
--- 边界：本模块只 import `Ir.Model`；不 import Core/Elab/Intrinsics 与任何后端。
+-- 边界：本模块只 import `Ir.Model` / `Ir.Sym`；不 import Core/Elab/Intrinsics 与任何后端。
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 
 -- | 左折叠应用：`f a b c` 展开成 `((f a) b) c`。
 export applyAllIr : Ir -> List Ir -> Ir
@@ -125,3 +126,70 @@ export effCaseToLetDef : IrDef -> IrDef
 effCaseToLetDef (IrDef n ar deps sigTy body r g sp) =
   IrDef n ar deps sigTy (effCaseToLet (64 + 8 * irSize body) body) r g sp
 effCaseToLetDef d = d
+
+-- ---------------------------------------------------------------
+-- 位置标注剥离（非 OCaml 后端入口）
+-- ---------------------------------------------------------------
+-- `@ir@at` 是 Lowering 给可能失败的调用点加的位置标注，OCaml 后端把它渲染成
+-- 表达式级 `#line`；其它后端只要**求值等于内层表达式**。在它们进入各自 pass 链之前
+-- 统一剥掉，后续遍历 / 发射不感知标注，产物逐字节与没有标注时一致。
+export stripRtLocs : Ir -> Ir
+stripRtLocs (IrRtApp (RtC RtIrAt) [_file, _line, _col, inner]) = stripRtLocs inner
+stripRtLocs (IrCtor fam ctor tys args) = IrCtor fam ctor tys (map stripRtLocs args)
+stripRtLocs (IrProj base fam field ty) = IrProj (stripRtLocs base) fam field ty
+stripRtLocs (IrRecUpd base fam fields ty) =
+  IrRecUpd (stripRtLocs base) fam (map (\p => (firstOf p, stripRtLocs (secondOf p))) fields) ty
+stripRtLocs (IrRtApp sym args) = IrRtApp sym (map stripRtLocs args)
+stripRtLocs (IrCast from to inner) = IrCast from to (stripRtLocs inner)
+stripRtLocs (IrLet bs scrut body) = IrLet bs (stripRtLocs scrut) (stripRtLocs body)
+stripRtLocs (IrLam bs rt body) = IrLam bs rt (stripRtLocs body)
+stripRtLocs (IrApp ty f a) = IrApp ty (stripRtLocs f) (stripRtLocs a)
+stripRtLocs (IrTail inner) = IrTail (stripRtLocs inner)
+stripRtLocs (IrIf c t el) = IrIf (stripRtLocs c) (stripRtLocs t) (stripRtLocs el)
+stripRtLocs (IrCase scrutTy resTy scrut alts) =
+  IrCase scrutTy resTy (stripRtLocs scrut) (map stripRtLocsAlt alts)
+stripRtLocs (IrNatCase scrut fresh z s c) =
+  IrNatCase (stripRtLocs scrut) fresh (mapMaybeStripAlt z) (mapMaybeStripAlt s) (mapMaybeStripAlt c)
+stripRtLocs (IrConcatMany parts) = IrConcatMany (map stripRtLocs parts)
+stripRtLocs (IrEffThunk fam ctor unitTy arity prim) =
+  IrEffThunk fam ctor unitTy arity (stripRtLocs prim)
+stripRtLocs ir = ir
+
+stripRtLocsAlt : IrAlt -> IrAlt
+stripRtLocsAlt (IrAlt ctor bs body) = IrAlt ctor bs (stripRtLocs body)
+
+mapMaybeStripAlt : Maybe IrAlt -> Maybe IrAlt
+mapMaybeStripAlt Nothing = Nothing
+mapMaybeStripAlt (Just alt) = Just (stripRtLocsAlt alt)
+
+-- | 入口单元：定义体与入口展示节点都剥掉标注（`IrShared` / 声明不受影响）。
+export stripRtLocsProgram : IrProgram -> IrProgram
+stripRtLocsProgram (IrProgram shared u) = IrProgram shared (stripUnit u)
+
+stripUnit : IrUnit -> IrUnit
+stripUnit (IrUnit decls groups hasList refs entry) =
+  IrUnit decls (map stripGroup groups) hasList refs (stripEntry entry)
+
+stripGroup : IrGroup -> IrGroup
+stripGroup (IrGroup isRec defs) = IrGroup isRec (map stripDef defs)
+
+stripDef : IrDef -> IrDef
+stripDef d =
+  case irDefBody d of
+    Nothing => d
+    Just body =>
+      IrDef
+        (irDefName d)
+        (irDefArity d)
+        (irDefDeps d)
+        (irDefTy d)
+        (stripRtLocs body)
+        (irDefRecValueOk d)
+        (irDefInitGuard d)
+        (irDefSpan d)
+
+stripEntry : Maybe IrEntry -> Maybe IrEntry
+stripEntry Nothing = Nothing
+stripEntry (Just e) =
+  Just
+    (IrEntry (stripRtLocs (irEntryShowOf e)) (irEntryMainOf e) (irEntryIsActionOf e) (irEntryRunMainOf e) (irEntryHandlersOf e) (irEntryRowTagsOf e))

@@ -45,10 +45,20 @@ irRtShowFloat = RtC RtIrShowFloat
 export irRtShowBool : IrRtSym
 irRtShowBool = RtC RtIrShowBool
 
+-- | 表达式级位置标注（透明）：`IrRtApp irRtLocSym [文件, 行, 列, 表达式]`。
+export irRtLocSym : IrRtSym
+irRtLocSym = RtC RtIrAt
+
+-- | 位置标注的实参个数（文件、行、列、表达式）。它不是内联内建，不进 `irInlineArity`。
+export irRtLocArity : Int
+irRtLocArity = 4
+
 -- | 合成符号清单（契约一部分）。
 export irRtSyntheticNames : List String
 irRtSyntheticNames =
-  map irRtSymText [irRtNatSucc, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool]
+  map
+    irRtSymText
+    [irRtNatSucc, irRtLocSym, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool]
 
 -- | 多线程原语的契约符号（OCaml / native 实现；wasm 只实现调度子集的顺序退化）。
 -- 集合本身用构造子列出，文本只由 `irRtSymText` 派生。
@@ -122,6 +132,25 @@ irRtIsPreCpsSym (RtC RtEffectPerformId) = True
 irRtIsPreCpsSym (RtC RtEffectHandleId) = True
 irRtIsPreCpsSym (RtC RtEffectSelf) = True
 irRtIsPreCpsSym _ = False
+
+-- | 调用点可能抛出运行时错误（越界 / 除零 / 断言）的符号。
+--
+-- 只有这些符号的 `IrRtApp` 会被 Lowering 包位置标注；纯操作（算术、比较、拼接）
+-- 不包，避免给每个表达式都加一条 `#line`。
+export irRtMayRaise : IrRtSym -> Bool
+irRtMayRaise (RtC RtDiv) = True
+irRtMayRaise (RtC RtNatDiv) = True
+irRtMayRaise (RtC RtArrayGet) = True
+irRtMayRaise (RtC RtArraySet) = True
+irRtMayRaise (RtC RtArrayInsertAt) = True
+irRtMayRaise (RtC RtArrayRemoveAt) = True
+irRtMayRaise (RtC RtArrayMake) = True
+irRtMayRaise (RtC RtPrimMarrGet) = True
+irRtMayRaise (RtC RtPrimMarrSet) = True
+irRtMayRaise (RtC RtFail) = True
+irRtMayRaise (RtC RtAssert) = True
+irRtMayRaise (RtC RtTodo) = True
+irRtMayRaise _ = False
 
 -- | 该符号是否需要 List 族桥接。
 export irRtBridgesList : IrRtSym -> Bool

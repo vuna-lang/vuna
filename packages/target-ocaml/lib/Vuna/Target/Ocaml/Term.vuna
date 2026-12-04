@@ -1661,6 +1661,24 @@ let dt_slot_defname slot =
   match slot with
   | Unknown_location _ -> None
   | Known_location l -> if l.defname = \"\" then None else Some l.defname
+(* 表达式级位置：`dtp_at` 包住可能失败的纯内建（除零 / 越界 / 断言）。它只捕获
+   这些**纯**原语的异常，不碰效应（效应异常不会经过这里），因此不会改变 handler 的
+   模式匹配。嵌套时保留最内层位置。 *)
+exception Dt_at of string * exn
+let dtp_at loc f =
+  try f () with
+  | Dt_at _ as e -> raise e
+  | e -> raise (Dt_at (loc, e))
+let dt_exn_loc e = match e with Dt_at (loc, _) -> Some loc | _ -> None
+(* 帧的源码位置：优先用 slot 自带的 debug location（表达式级 `#line` 已把行号写成
+   `.vuna` 的行）。这里只给「文件:行」；精确列由 `dtp_at` 的载荷单独打印。slot 没有
+   位置时回落到定义位置表（无 DWARF 的裁剪产物、或该帧不在 `#line` 覆盖内）。 *)
+let dt_slot_loc slot =
+  match slot with
+  | Unknown_location _ -> None
+  | Known_location l ->
+      if l.filename = \"\" || l.start_lnum <= 0 then None
+      else Some (l.filename ^ \":\" ^ string_of_int l.start_lnum)
 let dt_frame_label slot =
   match dt_slot_defname slot with
   | None -> None
@@ -1669,11 +1687,14 @@ let dt_frame_label slot =
     | None -> None
     | Some key ->
       (match dt_def_loc_find key with
-       | Some (display, loc) -> Some (display ^ \" (\" ^ loc ^ \")\")
+       | Some (display, loc) ->
+         let text = match dt_slot_loc slot with Some s -> s | None -> loc in
+         Some (display ^ \" (\" ^ text ^ \")\")
        | None -> None)
 let dt_exn_quote m = dt_quote () ^ m ^ dt_quote ()
-let dt_exn_msg e =
+let rec dt_exn_msg e =
   match e with
+  | Dt_at (_, inner) -> dt_exn_msg inner
 ${if usesEff then "  | Effect.Unhandled (Perform (_, _, key, name, _)) -> \"unhandled effect \" ^ key ^ \" (instance \" ^ name ^ \")\"\n" else ""}  | Failure m -> m
   | Invalid_argument m -> \"Invalid_argument(\" ^ dt_exn_quote m ^ \")\"
   | Sys_error m -> \"Sys_error(\" ^ dt_exn_quote m ^ \")\"
@@ -1686,6 +1707,7 @@ ${if usesEff then "  | Effect.Unhandled (Perform (_, _, key, name, _)) -> \"unha
   | _ -> \"<exception>\"
 let dt_report_exn e bt =
   prerr_string (\"vuna: runtime error: \" ^ dt_exn_msg e ^ \"\\n\");
+  (match dt_exn_loc e with Some loc -> prerr_string (\"  at \" ^ loc ^ \"\\n\") | None -> ());
   match dt_backtrace_slots bt with
   | None -> ()
   | Some slots ->
@@ -2669,6 +2691,28 @@ genBridgeRef st text =
 -- ---------------------------------------------------------------
 -- IR 节点 → 后端模型
 -- ---------------------------------------------------------------
+-- ---------------------------------------------------------------
+-- 表达式级位置标注（`@ir@at`）
+-- ---------------------------------------------------------------
+-- `# <line> "<file>"` 让后续行的调试位置指向源码；表达式前发一条，DWARF 与
+-- `Printexc` 回栈因此落到具体表达式行。精确列不进 `#line`（它只有文件 + 行），
+-- 由 `dtp_at` 的字符串载荷携带。指令必须独立成行、`#` 在列 0，所以整体包在括号里。
+genRtLocTerm : GenSt -> Ir -> String -> Int -> Int -> Check (OTerm, GenSt)
+genRtLocTerm st inner file line col =
+  Vuna.Compiler.Base.Common.bind (genIr st inner) (
+      \p =>
+        case p of
+          (term, st1) =>
+            if file == "" || line <= 0 then
+              OkC (term, st1)
+            else
+              let
+                norm = st1.gsNormPath file
+                directive = "\n# " ++ strFromInt line ++ " " ++ ocamlString norm ++ "\n"
+                loc = norm ++ ":" ++ strFromInt line ++ ":" ++ strFromInt col
+              in OkC (ORaw ("(" ++ directive ++ "dtp_at " ++ ocamlString loc ++ " (fun () -> " ++ renderTerm term ++ "))"), st1)
+    )
+
 export genIr : GenSt -> Ir -> Check (OTerm, GenSt)
 genIr st node = genIrNode st node
 
@@ -2891,14 +2935,22 @@ genIrNode st (IrNatCase scrut fresh zero succ catch) =
               )
     )
 genIrNode st (IrRtApp name args) =
-  Vuna.Compiler.Base.Common.bind (genIrArgs st args) (
-      \p =>
-        case p of
-          (terms, st1) =>
-            case inlineText (irRtSymText name) (map renderTerm terms) of
-              Just text => OkC (ORaw text, st1)
-              Nothing => icInternal "no inline text for builtin `${irRtSymText name}`"
-    )
+  case name of
+    -- 表达式级位置标注：渲染成括号内的 `#line` 边界 + `dtp_at` 载荷。
+    -- `#` 指令自成一行，下一行的表达式因此带上源码行；列在载荷里。
+    RtC RtIrAt =>
+      case args of
+        [IrStr file, IrInt line, IrInt col, inner] => genRtLocTerm st inner file line col
+        _ => icInternal "malformed @ir@at node"
+    _ =>
+      Vuna.Compiler.Base.Common.bind (genIrArgs st args) (
+          \p =>
+            case p of
+              (terms, st1) =>
+                case inlineText (irRtSymText name) (map renderTerm terms) of
+                  Just text => OkC (ORaw text, st1)
+                  Nothing => icInternal "no inline text for builtin `${irRtSymText name}`"
+        )
 genIrNode st (IrConcatMany parts) =
   Vuna.Compiler.Base.Common.bind (genIrArgs st parts) (
       \p =>
@@ -3227,8 +3279,8 @@ bindKeywordOf group d =
 --
 -- 位置来自 IR 的 `irDefSpan`（Lowering 已保留）；路径经 `gsNormPath` 归一到包相对。
 -- 返回文本以换行结尾：指令**自成一行**、放在 `let` / `let rec` / `and` / `external` 之前
--- （指令与关键字同一行在 OCaml 里非法）。`#line` 是「文件 + 行」粒度：同一指令后连续
--- 生成的代码都归到该起始行（表达式级定位不存在，见 debt D33/D80）。
+-- （指令与关键字同一行在 OCaml 里非法）。这里是**定义级回退**；可能失败的调用点在
+-- `genRtLocTerm` 里另发一条表达式级 `#line`（列由 `dtp_at` 载荷携带）。
 lineDirectiveOf : GenSt -> IrDef -> String
 lineDirectiveOf st d =
   case irDefSpan d of

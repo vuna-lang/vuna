@@ -236,6 +236,7 @@ scalarPlanOf (RtC RtPrimEffGetArgsProcessHost) = Nothing
 scalarPlanOf (RtC RtHostGetArgs) = Nothing
 scalarPlanOf (RtC RtPrimEffSpawn) = Nothing
 scalarPlanOf (RtC RtIrNatSucc) = Nothing
+scalarPlanOf (RtC RtIrAt) = Nothing
 scalarPlanOf (RtC RtIrShowInt) = Nothing
 scalarPlanOf (RtC RtIrShowNat) = Nothing
 scalarPlanOf (RtC RtIrShowStr) = Nothing

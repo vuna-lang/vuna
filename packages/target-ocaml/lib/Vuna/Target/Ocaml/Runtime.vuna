@@ -217,6 +217,9 @@ ocamlRtText RtPrimEffGetArgsProcessHost = "(dtp_listOf (dtp_getArgs ()))"
 ocamlRtText RtHostGetArgs = "(dtp_listOf (dtp_getArgs ()))"
 ocamlRtText RtPrimEffSpawn = "(fun args -> dtp_spawn (dtp_ocamlOf args))"
 ocamlRtText RtIrNatSucc = "bi_natSucc"
+-- 位置标注只作为 `IrRtApp` 的包装出现；OCaml 后端在 `Term.genIr` 里特判，不会走到这里。
+-- 给一个可编译的占位（真出现说明 Lowering 生成了非饱和标注，是内部错）。
+ocamlRtText RtIrAt = "Obj.magic"
 ocamlRtText RtIrShowInt = "string_of_int"
 ocamlRtText RtIrShowNat = "string_of_int"
 ocamlRtText RtIrShowStr = "dt_show_string"
