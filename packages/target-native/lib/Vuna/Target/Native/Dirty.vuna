@@ -9,16 +9,18 @@ import Vuna.Ir.Sym
 
 -- 循环携带的 Int 参数：哪些可以带着「未归一化」的值跨迭代。
 --
--- vuna 的 `Int` 是 63-bit 有符号；native 在每个 `+ - *` 的结果位置发 `shl/sar`
--- 做归一化。循环累加器的低 63 位在每轮加法里都正确，只有比较 / 除法 / 位移 /
--- 位运算 / Nat / 调用 / 返回这些「看高位」的消费者需要归一化值。把归一化推迟到
--- 这些使用点，可以省掉每轮的 wrap。
+-- vuna 的 `Int` 是 63-bit 有符号；native 只在需要规范值时发 `shl/sar`。
+-- 循环累加器的低 63 位在 `+ - *` 与位运算里都正确，只有比较 / 除法 / 位移 /
+-- Nat / 调用 / 返回这些「看高位」的消费者需要归一化值。把归一化推迟到这些
+-- 使用点，可以省掉每轮的 wrap。
 --
 -- 判据（保守）：
 --   * 只看 Int 形参；
 --   * 循环守卫条件里出现的形参保持 clean（它们每轮都要比较，推迟反而更贵）；
---   * 其余形参按自调用实参的不动点判 dirty：只有 `+ - *` 且无法证明不溢出时才
---     进位；常量 / 除法 / 位运算 / 比较 / Nat / 调用结果都是 clean。
+--   * 其余形参按自调用实参的不动点判 dirty：`+ - *` 且无法证明不溢出时才进位；
+--     常量 / 除法 / 位运算 / 比较 / Nat / 调用结果都是 clean。位运算能在 dirty 链里
+--     保留低 63 位（[dirtySafeArg]），但当它自己的结果成为形参时，这个形参常常还会
+--     被 `shl` / `shr` 或调用这些按规范值工作的点消费，判 dirty 只把掩码挪过去。
 export dirtyParamIds : String -> List IrBinder -> Ir -> List Int
 dirtyParamIds name params body =
   let
@@ -62,17 +64,14 @@ mayDirty _ _ (IrStr _) = False
 mayDirty _ _ (IrFloatLit _) = False
 mayDirty guards dirty (IrCast _ _ inner) = mayDirty guards dirty inner
 mayDirty guards dirty (IrTail inner) = mayDirty guards dirty inner
+-- 常量 / 除法 / 位运算 / 比较 / Nat / 调用结果都按 clean 处理；位运算只有在
+-- 目标形参已经 dirty 时才随 [dirtySafeArg] 保留未归一化值。
 mayDirty guards dirty (IrRtApp sym args) =
   let
     name = irRtSymText sym
   in if name == "-" then
     mayDirtySub guards dirty args
-  else if name == "+" || name == "*" then
-    mayDirtyAdd guards dirty args
-  else if name == "/" || name == "bitAnd" || name == "bitOr" || name == "bitXor" || name == "bitNot" then
-    False
-  else
-    False
+  else if name == "+" || name == "*" then mayDirtyAdd guards dirty args else False
 mayDirty guards dirty (IrIf _ t e) = mayDirty guards dirty t || mayDirty guards dirty e
 mayDirty _ _ (IrLet _ _ _) = True
 mayDirty _ _ _ = False
@@ -227,7 +226,8 @@ anySelfAltM name (Just (IrAlt _ _ body)) = containsSelf name body
 --
 --   链上只有这几类消费者，它们的低 63 位结果都不受高位垃圾影响：
 --   * `+` / `-` / `*`：mod 2^63；
---   * `bitAnd` / `bitOr` / `bitXor` / `bitNot`：逐位，操作数由调用点按需归一化；
+--   * `bitAnd` / `bitOr` / `bitXor` / `bitNot`：低 63 位逐位保留，操作数与结果
+--     都可以 dirty，需要规范值时只在结果上补一次 wrap；
 --   * 常量除数 `/`：`genDivInto` 自己先归一化被除数。
 --
 --   其它形态（调用 / 构造 / 投影 / 分支 / 用例 / 非常量除数）会把值交给按归一化值
