@@ -129,7 +129,7 @@ decIrTys fuel c =
     Nothing
   else
     case B.curChar c of
-      Just 91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decIrTysGo n (fuel - 1) c1 [])
+      91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decIrTysGo n (fuel - 1) c1 [])
       _ => Nothing
 
 decIrTysGo : Int -> Int -> B.Cur -> List IrTy -> Maybe (List IrTy, B.Cur)
@@ -275,7 +275,7 @@ decAlts fuel c =
     Nothing
   else
     case B.curChar c of
-      Just 91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decAltsGo n (fuel - 1) c1 [])
+      91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decAltsGo n (fuel - 1) c1 [])
       _ => Nothing
 
 decAltsGo : Int -> Int -> B.Cur -> List IrAlt -> Maybe (List IrAlt, B.Cur)
@@ -302,8 +302,8 @@ decAltM fuel c =
     Nothing
   else
     case B.curChar c of
-      Just 48 => Just (Nothing, B.curSkip c)
-      Just 49 => B.thenPair (decAlt (fuel - 1) (B.curSkip c)) (\a, c1 => Just (Just a, c1))
+      48 => Just (Nothing, B.curSkip c)
+      49 => B.thenPair (decAlt (fuel - 1) (B.curSkip c)) (\a, c1 => Just (Just a, c1))
       _ => Nothing
 
 -- ---------------------------------------------------------------
@@ -327,7 +327,7 @@ decFields fuel c =
     Nothing
   else
     case B.curChar c of
-      Just 91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decFieldsGo n (fuel - 1) c1 [])
+      91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decFieldsGo n (fuel - 1) c1 [])
       _ => Nothing
 
 decFieldsGo : Int -> Int -> B.Cur -> List (String, Ir) -> Maybe (List (String, Ir), B.Cur)
@@ -633,7 +633,7 @@ decIrs fuel c =
     Nothing
   else
     case B.curChar c of
-      Just 91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decIrsGo n (fuel - 1) c1 [])
+      91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decIrsGo n (fuel - 1) c1 [])
       _ => Nothing
 
 decIrsGo : Int -> Int -> B.Cur -> List Ir -> Maybe (List Ir, B.Cur)
