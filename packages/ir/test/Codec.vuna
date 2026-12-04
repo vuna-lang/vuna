@@ -103,7 +103,6 @@ sampleShared =
     [("Some", "Opt", [True, False])]
     True
     True
-    True
 
 sampleProgram : IrProgram
 sampleProgram = IrProgram sampleShared sampleUnit
