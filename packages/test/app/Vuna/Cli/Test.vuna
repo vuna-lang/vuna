@@ -72,14 +72,15 @@ testTimeoutOf parsed =
         Just n => OkC n
 
 -- | 内部：解析结果摊平成 unit 选项。
-testOptsOf : Parsed -> Int -> Int -> UnitOpts
-testOptsOf parsed jobs timeout =
+testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> UnitOpts
+testOptsOf parsed jobs timeout shard =
   UnitOpts
     (append (flagValues parsed "filter") (flagValues parsed "only"))
     (flagValues parsed "tier")
     (flagValues parsed "matrix")
     (flagValues parsed "area")
     (flagValues parsed "backend")
+    shard
     (flagSet parsed "list")
     (flagSet parsed "verbose")
     (flagSet parsed "fail-fast")
@@ -169,18 +170,18 @@ runCombined parsed jobs timeout unitsOnly noUnits pkgs root =
                   pure suiteRc
                 else
                   do
-                    unitRcR <- runUnits parsed jobs timeout root pkgs False
+                    unitRcR <- runUnits parsed jobs timeout shard root pkgs False
                     combineRc suiteRc unitRcR
 
 -- | 内部：跑 unit / typed 阶段。
-runUnits : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> List Package -> Bool -> Eff r (Check Int)
-runUnits parsed jobs timeout root pkgs skipped =
+runUnits : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> String -> List Package -> Bool -> Eff r (Check Int)
+runUnits parsed jobs timeout shard root pkgs skipped =
   if skipped then
     pure (OkC 0)
   else
     do
       unitTimeout <- testTimeoutSecs timeout
-      runWorkspaceTests (testOptsOf parsed jobs unitTimeout) root pkgs
+      runWorkspaceTests (testOptsOf parsed jobs unitTimeout shard) root pkgs
 
 -- | 内部：合并 suite / unit 退出码。
 combineRc : Member nConsole ConsoleOp r => Int -> Check Int -> Eff r Int

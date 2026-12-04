@@ -374,10 +374,17 @@ groups = ["suite"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed", "web-cli"]
 env = { VUNA_TEST_TIERS = "e2e" }
 
-[checks.vuna-tests-units]
+[checks.vuna-tests-units-shard-0]
 script = "vuna-units.sh"
-groups = ["gate", "units", "suite"]
+groups = ["gate", "suite", "units-shard-0"]
 needs = ["vuna", "seed"]
+env = { VUNA_TEST_SHARD = "0/2" }
+
+[checks.vuna-tests-units-shard-1]
+script = "vuna-units.sh"
+groups = ["gate", "suite", "units-shard-1"]
+needs = ["vuna", "seed"]
+env = { VUNA_TEST_SHARD = "1/2" }
 
 [checks.vuna-jitter]
 script = "vuna-jitter.sh"

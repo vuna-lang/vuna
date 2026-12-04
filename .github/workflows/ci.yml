@@ -5,7 +5,7 @@ name: ci
 # main push 与 nightly 跑，不再进入 PR 或 merge_group。
 # main push 仍跑完整 `gate`（fast+integration）作为合并后兜底；定时 / 手动再跑 `e2e`
 # 与 `deep` / `browser`。完整 suite 在 CI 里按 case 耗时拆成 4 个 shard matrix job 并行；
-# 包内单测是独立 job。
+# 包内单测独立成 2 个 shard matrix job。
 #
 # 所有 job 先 `needs: build`：工具链（`.#prewarm`）只建一次并推 Cachix，其余 job 取缓存。
 #
@@ -141,14 +141,18 @@ jobs:
       prewarm: true
       runner: true
 
-  # 包内单测（vuna test packages/*）与 suite 解耦，独立并行。
+  # 包内单测（vuna test packages/*）与 suite 解耦，按 case 耗时分两片并行。
   units:
     needs: build
     if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     uses: ./.github/workflows/_check.yml
     secrets: inherit
     with:
-      group: units
+      group: units-shard-${{ matrix.shard }}
       timeout: 45
       jobs: 1
       prewarm: true
