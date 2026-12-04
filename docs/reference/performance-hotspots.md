@@ -641,7 +641,7 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 
 指令数用 `perf_event_open` 自计数（同一二进制两次差 <0.02%），墙钟在负载窗口不可靠；
 改动后 `take` 的调用者只剩 `Name.splitGlobalKey` / `Measure.hofSpecOf` 等 14 次样本。
-摘要逐字节不变：新增 `packages/compiler/test/Hash.vuna` 锁 FIPS 向量（空串 / `abc` /
+摘要逐字节不变：新增 `packages/compiler/test/Typed/Hash.vuna` 锁 FIPS 向量（空串 / `abc` /
 56 字节 / 64 字节 / UTF-8）与「字符串直读 = 字节列表」，并用新旧编译器对同一组输入的
 `digestHex` / `contentAddress` 对拍（含 native 产物）。剩下与 Hash 有关的 376 个分配样本
 主要是 `schedule` 组间 `append`（96 个 cons/块）与 `roundsGo` 的 `zip` 参数对，CPU 侧是

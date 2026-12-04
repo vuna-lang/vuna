@@ -294,7 +294,7 @@ isEof st =
 --      `slack` 覆盖 EOF 前最后一条收尾链；嵌套入口按**当前**剩余 token 数重新取值，
 --      不变量保持。
 --   于是任何可由内存构造的合法输入都不会触发 `parser fuel exhausted`。
---   **第 1 条是可检查的**：`stateFuelCovers` 给出断言，`test/ParserBudget.vuna` 在
+--   **第 1 条是可检查的**：`stateFuelCovers` 给出断言，`test/Typed/ParserBudget.vuna` 在
 --   多个剩余量上验证；链步数本身仍是人工审计结论（它依赖文法，机器只能锁住
 --   「预算不低于该下界」这一侧）。
 export parserFuelPerToken : Int
@@ -302,7 +302,7 @@ parserFuelPerToken = 16
 
 -- | 文法审计得到的最长零 token 递减链（见上方 2. 的逐产生式步数：表达式原子 5、
 -- 中缀 2、case 分支 6、绑定 5）。`parserFuelPerToken` 不得低于它；改文法使链变长时
--- 必须同步抬这两个数（`test/ParserBudget.vuna` 的 `per-token-covers-audit` 断言这一点）。
+-- 必须同步抬这两个数（`test/Typed/ParserBudget.vuna` 的 `per-token-covers-audit` 断言这一点）。
 export parserFuelAuditedChain : Int
 parserFuelAuditedChain = 6
 
