@@ -158,19 +158,24 @@ decSpan fuel c =
 -- 列表头 `[<count>:`（与 `encList` 的字节文法一致）。递归载荷不用 `decList`：
 -- 把递归解码器当高阶实参时终止性判据看不到下降边。
 readCount : Int -> Int -> Cur -> Maybe (Int, Cur)
-readCount fuel acc c =
+readCount fuel acc c = if fuel <= 0 then Nothing else readCountGo fuel acc c.curS c.curI
+
+-- | `readCount` 的偏移扫描循环（`s` / `i` 是原串与当前字节下标）。
+readCountGo : Int -> Int -> String -> Int -> Maybe (Int, Cur)
+readCountGo fuel acc s i =
   if fuel <= 0 then
     Nothing
+  else if i >= strLength s then
+    Nothing
   else
-    case curChar c of
-      Just 58 => Just (acc, curSkip c)
-      Just d => if d >= 48 && d <= 57 then readCount (fuel - 1) (acc * 10 + (d - 48)) (curSkip c) else Nothing
-      Nothing => Nothing
+    let
+      d = strAt s i
+    in if d == 58 then Just (acc, Cur s (i + 1)) else if d >= 48 && d <= 57 then readCountGo (fuel - 1) (acc * 10 + (d - 48)) s (i + 1) else Nothing
 
 decCount : Int -> Cur -> Maybe (Int, Cur)
 decCount fuel c =
   case curChar c of
-    Just 91 => readCount (fuel - 1) 0 (curSkip c)
+    91 => readCount (fuel - 1) 0 (curSkip c)
     _ => Nothing
 
 thenPair : Maybe (a, Cur) -> (a -> Cur -> Maybe (b, Cur)) -> Maybe (b, Cur)
