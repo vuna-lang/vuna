@@ -173,6 +173,9 @@ let dtp_dynPush (r : Obj.t ref) v =
 let dtp_dynClear (r : Obj.t ref) =
   let (a, _) = (Obj.obj !r : Obj.t array * int) in
   r := Obj.repr (a, 0); 0
+let dtp_dynToArray (r : Obj.t ref) =
+  let (a, n) = (Obj.obj !r : Obj.t array * int) in
+  Array.init n (fun i -> Obj.obj a.(i))
 let dtp_mbufNew cap =
   ref (Obj.repr (Bytes.create (if cap < 1 then 16 else cap), 0))
 let dtp_mbufEnsure (r : Obj.t ref) need =
