@@ -98,6 +98,17 @@ contextPackageOf ctx = ctx.contextPackage
 export contextKey : PackageContext -> String
 contextKey ctx = join "|" (contextDir ctx :: map rootDir (contextRoots ctx))
 
+-- | 是否是 `packageTestContext` 造出的测试上下文（多一个 `<pkg>/test` 模块根）。
+--
+-- 测试上下文没有独立的「整包导出面检查」来写全接口；因此接口影子写必须允许按入口闭包
+-- 部分写入，才能让后续入口复用非入口模块的精化结果。
+export contextIsTest : PackageContext -> Bool
+contextIsTest ctx = hasTestRoot (contextDir ctx) (contextRoots ctx)
+
+hasTestRoot : String -> List Root -> Bool
+hasTestRoot _ [] = False
+hasTestRoot dir (r :: rest) = rootDir r == "${dir}/test" || hasTestRoot dir rest
+
 -- | 路径是否位于 `<pkg>/test`（含目录自身）。只用于文件级工具选择测试上下文；
 -- 测试目录内自带 `vuna.toml` 的夹具包会先命中自己的 manifest，不会被外层包吞掉。
 export isTestPathOf : Package -> String -> Bool

@@ -226,7 +226,7 @@ seed 的 `build-id`，同一份编译器源码在编译器插件与 LSP 插件�
 | `cache-path=full` / `cache-path=summary` | 本次 check 走全量还是接口摘要路径 |
 | `cache-own-clean=N` | 本包可复用的干净模块数 |
 | `iface-write=N/M` | 本次真的写盘的接口对象数（内容未变的写入不计） |
-| `iface-skip partial` | 这次 check 没覆盖 `[export].modules` 的全部模块（日志带 `closure=`/`required=`/`covered=`/`missing=`）；包级入口加载已自动并入导出面，正常不出现 |
+| `iface-skip partial` | 非测试上下文：这次 check 没覆盖 `[export].modules` 的全部模块（日志带 `closure=`/`required=`/`covered=`/`missing=`）；包级入口加载已自动并入导出面，正常不出现。测试上下文允许按入口闭包部分写入，不触发本跳过 |
 | `check-lib-skip covered=N` | 入口闭包已写全 N 个导出模块（写覆盖）⇒ 不再补跑第二遍 lib check |
 | `iface-reject=dep-iface-missing` | 依赖包的导出面接口没读全 ⇒ 回退全量 |
 | `dep-identity=<pkg> verdict=manifest` | 依赖身份由源码 + manifest 现场算 |
