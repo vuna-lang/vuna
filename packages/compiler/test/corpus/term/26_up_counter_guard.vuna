@@ -1,0 +1,10 @@
+-- 正例：上界事实可以来自合取的真分支；`i >= 0 && i < n` 给出 `i < n`。
+upAnd : Int -> Int -> Int
+upAnd i n = if i >= n then 0 else if i >= 0 && i < n then upAnd (i + 1) n else 0
+
+-- 正例：析取的假分支合并两侧事实；`i >= n || i < 0` 为假时 `i < n` 成立。
+upOr : Int -> Int -> Int
+upOr i n = if i >= n || i < 0 then 0 else upOr (i + 1) n
+
+main : Int
+main = upAnd 0 3 + upOr 0 3

@@ -366,7 +366,10 @@ checkStrictGroup comp defTbl ctors projs facts =
     ErrC e =>
       case tryFuelThread comp defTbl ctors projs factsTbl e of
         OkC n => OkC n
-        ErrC e2 => sctCheck comp defTbl ctors projs factsTbl e2
+        ErrC e2 =>
+          case tryBoundedCounter comp defTbl e2 of
+            OkC n => OkC n
+            ErrC e3 => sctCheck comp defTbl ctors projs factsTbl e3
 
 checkComp : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List String) -> List (String, Int) -> Check Int
 checkComp [] defTbl ctors projs g facts = OkC 0

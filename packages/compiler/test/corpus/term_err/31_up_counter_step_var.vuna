@@ -1,0 +1,6 @@
+-- 负例：步长不是正常量（这里是形参 k），无法给出固定的下降量。
+up : Int -> Int -> Int -> Int
+up i n k = if i >= n then 0 else up (i + k) n k
+
+main : Int
+main = 0

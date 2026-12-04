@@ -1,0 +1,6 @@
+-- 负例：递归落在 `i < n` 为假的分支；该分支只有下界 `n <= i`，counter 还在升。
+up : Int -> Int -> Int
+up i n = if i < n then 0 else up (i + 1) n
+
+main : Int
+main = 0
