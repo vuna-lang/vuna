@@ -31,6 +31,9 @@ vuna lint --list | --explain <RULE>
 - `exclude` 只在**目录展开**时生效：pattern 相对声明它的 manifest 目录，候选路径先 lexical
   归一（`./`、`//`、`a/../b`、尾 `/` 不影响结果）；显式点名的文件总是 lint，不受 `exclude`
   影响（`--fix` 同理）。
+- 编辑器内（LSP）的 lint 诊断与 quick fix / fix all 按**文件**请求，没有目录展开阶段：
+  `[lint] exclude` 不参与，打开的文件总会得到 lint 诊断与可用的修复动作；`[lint]` /
+  `[lint.rules]` 的规则严重度照常生效。CLI `vuna lint PATH` 的 exclude 口径不变。
 - `--fix` 原子写盘，只应用可安全修复的 finding（被替换行含注释 / tab / CR 时跳过），每轮
   复验后余下的 finding 照常报告。
 
