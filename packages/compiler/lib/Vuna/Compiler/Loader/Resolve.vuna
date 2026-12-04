@@ -163,12 +163,17 @@ ctorCandsOf (d :: rest) =
 -- 由 `resolveEntry` 覆写 `nsPackage`。
 export namespacesOfWith : Bool -> List Module -> List Decl -> List Import -> Namespaces
 namespacesOfWith release modules decls imports =
+  namespacesOfWithTbl release (moduleTblOf modules) decls imports
+
+-- | 命名空间建表的表版本：整条解析链共用同一张模块表（逐模块不再重建整表）。
+-- 导出给 `Loader.Flatten` 的逐模块解析（模块表由加载期一次建好、逐模块替换一项）。
+export namespacesOfWithTbl : Bool -> HashMap String Module -> List Decl -> List Import -> Namespaces
+namespacesOfWithTbl release tbl decls imports =
   let
     vals = valueNamesOf decls
     cts = ctorsOf decls
     tys = typeNamesOf decls
     cands = ctorCandsOf decls
-    tbl = moduleTblOf modules
     openNames = openModuleNames imports
   in Namespaces {
     nsValues = vals,
@@ -229,19 +234,19 @@ notEmptyList (_ :: rest) = True
 
 -- | 命名空间路径：在模块 `m` 的导出表里按最长点号前缀匹配 `kind = "module"` 条目，
 -- 连续走到最后一个模块；返回目标模块与未消费的剩余段。
-walkNamespacePaths : List Module -> String -> List String -> Check (String, List String)
-walkNamespacePaths modules m segs = walkNamespacePathsFuel (1 + List.length segs) modules m segs
+walkNamespacePaths : HashMap String Module -> String -> List String -> Check (String, List String)
+walkNamespacePaths tbl m segs = walkNamespacePathsFuel (1 + List.length segs) tbl m segs
 
-walkNamespacePathsFuel : Int -> List Module -> String -> List String -> Check (String, List String)
-walkNamespacePathsFuel fuel modules m segs =
+walkNamespacePathsFuel : Int -> HashMap String Module -> String -> List String -> Check (String, List String)
+walkNamespacePathsFuel fuel tbl m segs =
   if fuel <= 0 then
     icFuel "namespace path"
   else if notEmptyList segs then
-    Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
+    Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
         \es =>
           case longestNamespaceEntry es segs of
             Nothing => OkC (m, segs)
-            Just (target, k) => walkNamespacePathsFuel (fuel - 1) modules target (dropSegs k segs)
+            Just (target, k) => walkNamespacePathsFuel (fuel - 1) tbl target (dropSegs k segs)
       )
   else
     OkC (m, segs)
@@ -261,39 +266,39 @@ longestNamespaceEntryGo es segs k =
 
 -- | 把名字的前缀解析成若干「目标模块 + 剩余段」候选：先找最长真实 import 前缀
 -- （强/弱限定候选），再逐候选走命名空间路径。歧义留到成员查找之后再判定。
-resolvePathPrefixes : List Module -> List Import -> List String -> Check (List (String, List String))
-resolvePathPrefixes modules imports segs =
-  resolvePathPrefixesTry modules imports segs (List.length segs - 1)
+resolvePathPrefixes : HashMap String Module -> List Import -> List String -> Check (List (String, List String))
+resolvePathPrefixes tbl imports segs =
+  resolvePathPrefixesTry tbl imports segs (List.length segs - 1)
 
 -- | 构造子族查找拿到的前缀可能是路径 import 名（`Base.Effect.Fs`），
 -- 先归一成真实模块名再用导出表/声明表。
-realModuleName : List Module -> String -> String
-realModuleName modules name =
-  case resolveModuleName modules name of
+realModuleName : HashMap String Module -> String -> String
+realModuleName tbl name =
+  case resolveModuleNameIn tbl name of
     Just real => real
     Nothing => name
 
-resolvePathPrefixesTry : List Module -> List Import -> List String -> Int -> Check (List (String, List String))
-resolvePathPrefixesTry modules imports segs n =
+resolvePathPrefixesTry : HashMap String Module -> List Import -> List String -> Int -> Check (List (String, List String))
+resolvePathPrefixesTry tbl imports segs n =
   if n < 1 then
     OkC []
   else
     case qualifierCandidates imports (joinDots (takeSegs n segs)) of
-      [] => resolvePathPrefixesTry modules imports segs (n - 1)
+      [] => resolvePathPrefixesTry tbl imports segs (n - 1)
       mods =>
-        Vuna.Compiler.Base.Common.bind (walkNamespaceCandidates modules (map (realModuleName modules) mods) (dropSegs n segs) []) (
+        Vuna.Compiler.Base.Common.bind (walkNamespaceCandidates tbl (map (realModuleName tbl) mods) (dropSegs n segs) []) (
             \rs =>
               case uniqPathResults rs of
-                [] => resolvePathPrefixesTry modules imports segs (n - 1)
+                [] => resolvePathPrefixesTry tbl imports segs (n - 1)
                 ps => OkC ps
           )
 
-walkNamespaceCandidates : List Module -> List String -> List String -> List (String, List String) -> Check (List (String, List String))
-walkNamespaceCandidates modules [] segs acc = OkC (reverse acc)
-walkNamespaceCandidates modules (m :: rest) segs acc =
+walkNamespaceCandidates : HashMap String Module -> List String -> List String -> List (String, List String) -> Check (List (String, List String))
+walkNamespaceCandidates tbl [] segs acc = OkC (reverse acc)
+walkNamespaceCandidates tbl (m :: rest) segs acc =
   Vuna.Compiler.Base.Common.bind
-    (walkNamespacePaths modules m segs)
-    (\p => walkNamespaceCandidates modules rest segs ((::) p acc))
+    (walkNamespacePaths tbl m segs)
+    (\p => walkNamespaceCandidates tbl rest segs ((::) p acc))
 
 uniqPathResults : List (String, List String) -> List (String, List String)
 uniqPathResults [] = []
@@ -330,21 +335,21 @@ firstModuleOf fallback [] = fallback
 firstModuleOf fallback ((m, _) :: _) = m
 
 -- | 在候选模块里按短名收集导出条目（只接受剩余段恰好是 `[base]` 的候选）。
-entryHits : (List ExportEntry -> String -> List ExportEntry) -> List Module -> List (String, List String) -> String -> Check (List (String, ExportEntry))
-entryHits pick modules [] base = OkC []
-entryHits pick modules ((m, rest) :: more) base =
+entryHits : (List ExportEntry -> String -> List ExportEntry) -> HashMap String Module -> List (String, List String) -> String -> Check (List (String, ExportEntry))
+entryHits pick tbl [] base = OkC []
+entryHits pick tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
+        Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
             \es =>
               case pick es base of
-                [] => entryHits pick modules more base
-                entries => Vuna.Compiler.Base.Common.bind (entryHits pick modules more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
+                [] => entryHits pick tbl more base
+                entries => Vuna.Compiler.Base.Common.bind (entryHits pick tbl more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
           )
       else
-        entryHits pick modules more base
-    _ => entryHits pick modules more base
+        entryHits pick tbl more base
+    _ => entryHits pick tbl more base
 
 pickValueEntries : List ExportEntry -> String -> List ExportEntry
 pickValueEntries es base =
@@ -358,14 +363,14 @@ pickTypeEntries es base =
     [] => findExportValues es base
     entries => entries
 
-resolveQualified : List Module -> String -> List Import -> String -> Check String
-resolveQualified modules label imports name =
-  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes modules imports (splitOnDot name)) (
+resolveQualified : HashMap String Module -> String -> List Import -> String -> Check String
+resolveQualified tbl label imports name =
+  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes tbl imports (splitOnDot name)) (
       \ps =>
         case ps of
           [] => rnNoLoc1 (ModuleNotImported name) name
           _ =>
-            Vuna.Compiler.Base.Common.bind (entryHits pickValueEntries modules ps (memberLabel name ps)) (
+            Vuna.Compiler.Base.Common.bind (entryHits pickValueEntries tbl ps (memberLabel name ps)) (
                 \hits =>
                   case hits of
                     [] => rnNoLoc2 (ValueNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
@@ -426,8 +431,8 @@ ctorTargetInFamily modules prefix ns famTarget base =
 -- 族前缀只按**类型命名空间**解析（不回头做构造子退化），避免与 resolveTypeName 形成
 -- 终止性上无法证明的互递归。
 -- | 解析类型位置的 target（本模块类型、内建类型、限定名、import 导出的类型）。
-resolveTypeTarget : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
-resolveTypeTarget modules label prefix ns imports name =
+resolveTypeTarget : String -> String -> Namespaces -> List Import -> String -> Check String
+resolveTypeTarget label prefix ns imports name =
   if HashMap.member name ns.nsTypeSet then
     OkC (mangle prefix name)
   else if isIntrinsicTypeName name then
@@ -435,7 +440,7 @@ resolveTypeTarget modules label prefix ns imports name =
   else if isTypeFormName name then
     OkC name
   else if containsDot name then
-    resolveDottedTypeTargetOnly modules label imports name
+    resolveDottedTypeTargetOnly ns.nsModuleTbl label imports name
   else
     Vuna.Compiler.Base.Common.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
         \pairs =>
@@ -445,14 +450,14 @@ resolveTypeTarget modules label prefix ns imports name =
       )
 
 -- | 只按模块限定的类型名解析（不走构造子退化）。
-resolveDottedTypeTargetOnly : List Module -> String -> List Import -> String -> Check String
-resolveDottedTypeTargetOnly modules label imports name =
-  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes modules imports (splitOnDot name)) (
+resolveDottedTypeTargetOnly : HashMap String Module -> String -> List Import -> String -> Check String
+resolveDottedTypeTargetOnly tbl label imports name =
+  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes tbl imports (splitOnDot name)) (
       \ps =>
         if isEmptyPaths ps then
           rnNoLoc1 (ModuleNotImported name) name
         else
-          Vuna.Compiler.Base.Common.bind (entryHits pickTypeEntries modules ps (memberLabel name ps)) (
+          Vuna.Compiler.Base.Common.bind (entryHits pickTypeEntries tbl ps (memberLabel name ps)) (
               \hits =>
                 case hits of
                   [] => rnNoLoc2 (TypeNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
@@ -467,9 +472,7 @@ resolveFamilyQualifiedCtor modules label prefix ns imports name =
     (revPrefix, base) =>
       let
         famName = joinDots revPrefix
-      in Vuna.Compiler.Base.Common.bind
-        (resolveTypeTarget modules label prefix ns imports famName)
-        (
+      in Vuna.Compiler.Base.Common.bind (resolveTypeTarget label prefix ns imports famName) (
           \famTarget =>
             case ctorTargetInFamily modules prefix ns famTarget base of
               Just t => OkC t
@@ -502,64 +505,64 @@ allEq x (y :: rest) = x == y && allEq x rest
 
 -- 模式里的限定名：import 模块前缀优先，其次 data family 前缀。
 -- | 模式里的限定构造子：import 模块前缀优先，其次 data family 前缀。
-ctorEntryHits : List Module -> List (String, List String) -> String -> Check (List (String, ExportEntry))
-ctorEntryHits modules [] base = OkC []
-ctorEntryHits modules ((m, rest) :: more) base =
+ctorEntryHits : HashMap String Module -> List (String, List String) -> String -> Check (List (String, ExportEntry))
+ctorEntryHits tbl [] base = OkC []
+ctorEntryHits tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
+        Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
             \es =>
               case findExportCtors es member of
-                [] => ctorEntryHits modules more base
-                entries => Vuna.Compiler.Base.Common.bind (ctorEntryHits modules more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
+                [] => ctorEntryHits tbl more base
+                entries => Vuna.Compiler.Base.Common.bind (ctorEntryHits tbl more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
           )
       else
-        ctorEntryHits modules more base
-    _ => ctorEntryHits modules more base
+        ctorEntryHits tbl more base
+    _ => ctorEntryHits tbl more base
 
 -- | 导出表里「族 parent 下短名 base」的构造子条目（iface 模块没有 decls 时也能用）。
 ctorFamilyEntryOf : String -> String -> ExportEntry -> Bool
 ctorFamilyEntryOf base parent x = x.kind == "ctor" && x.public == base && x.parent == parent
 
-ctorFamilyHits : List Module -> List (String, List String) -> String -> String -> Check (List (String, ExportEntry))
-ctorFamilyHits modules [] fam base = OkC []
-ctorFamilyHits modules ((m, rest) :: more) fam base =
+ctorFamilyHits : HashMap String Module -> List (String, List String) -> String -> String -> Check (List (String, ExportEntry))
+ctorFamilyHits tbl [] fam base = OkC []
+ctorFamilyHits tbl ((m, rest) :: more) fam base =
   case rest of
     [f, member] =>
       if f == fam && member == base then
-        Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
+        Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
             \es =>
               case findExportType es fam of
                 Just e =>
                   case filter (ctorFamilyEntryOf base e.target) es of
-                    x :: _ => Vuna.Compiler.Base.Common.bind (ctorFamilyHits modules more fam base) (\hits => OkC ((::) (m, ExportEntry { kind = "ctor", public = base, target = x.target, parent = e.target }) hits))
+                    x :: _ => Vuna.Compiler.Base.Common.bind (ctorFamilyHits tbl more fam base) (\hits => OkC ((::) (m, ExportEntry { kind = "ctor", public = base, target = x.target, parent = e.target }) hits))
                     [] =>
-                      Vuna.Compiler.Base.Common.bind (moduleDecls modules m) (
+                      Vuna.Compiler.Base.Common.bind (moduleDeclsIn tbl m) (
                           \ds =>
                             case ctorTargetInDecls m e.target base ds of
-                              Just t => Vuna.Compiler.Base.Common.bind (ctorFamilyHits modules more fam base) (\hits => OkC ((::) (m, ExportEntry { kind = "ctor", public = base, target = t, parent = e.target }) hits))
-                              Nothing => ctorFamilyHits modules more fam base
+                              Just t => Vuna.Compiler.Base.Common.bind (ctorFamilyHits tbl more fam base) (\hits => OkC ((::) (m, ExportEntry { kind = "ctor", public = base, target = t, parent = e.target }) hits))
+                              Nothing => ctorFamilyHits tbl more fam base
                         )
-                Nothing => ctorFamilyHits modules more fam base
+                Nothing => ctorFamilyHits tbl more fam base
           )
       else
-        ctorFamilyHits modules more fam base
-    _ => ctorFamilyHits modules more fam base
+        ctorFamilyHits tbl more fam base
+    _ => ctorFamilyHits tbl more fam base
 
 resolveCtorDotted : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveCtorDotted modules label prefix ns imports name =
-  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes modules imports (splitOnDot name)) (
+  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
       \ps =>
         if isEmptyPaths ps then
           resolveFamilyQualifiedCtor modules label prefix ns imports name
         else
-          Vuna.Compiler.Base.Common.bind (ctorEntryHits modules ps (memberLabel name ps)) (
+          Vuna.Compiler.Base.Common.bind (ctorEntryHits ns.nsModuleTbl ps (memberLabel name ps)) (
               \hits =>
                 if notEmptyList hits then
                   uniqueCtorTarget label (memberLabel name ps) (map secondOf hits)
                 else
-                  Vuna.Compiler.Base.Common.bind (ctorFamilyHits modules ps (memberLabel name ps) (lastSegmentOf name)) (
+                  Vuna.Compiler.Base.Common.bind (ctorFamilyHits ns.nsModuleTbl ps (memberLabel name ps) (lastSegmentOf name)) (
                       \familyHits =>
                         case familyHits of
                           [] => rnNoLoc2 (ValueNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
@@ -578,7 +581,7 @@ resolveDottedExpr modules label prefix ns imports scope name sp =
       if memName head scope then
         OkC (foldFieldChain (EVar head sp) rest sp)
       else
-        Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath modules label imports (splitOnDot name) (length (splitOnDot name)) sp)) (
+        Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath ns.nsModuleTbl label imports (splitOnDot name) (length (splitOnDot name)) sp)) (
             \q =>
               case q of
                 Just e => OkC e
@@ -634,45 +637,45 @@ dropSegs : Int -> List a -> List a
 dropSegs n [] = []
 dropSegs n (x :: rest) = if n <= 0 then (::) x rest else dropSegs (n - 1) rest
 
-pathEntryHits : List Module -> List (String, List String) -> String -> Check (List (String, List String))
-pathEntryHits modules [] base = OkC []
-pathEntryHits modules ((m, rest) :: more) base =
+pathEntryHits : HashMap String Module -> List (String, List String) -> String -> Check (List (String, List String))
+pathEntryHits tbl [] base = OkC []
+pathEntryHits tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
+        Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
             \es =>
               case pickValueEntries es base of
-                [] => pathEntryHits modules more base
-                entries => Vuna.Compiler.Base.Common.bind (pathEntryHits modules more base) (\hits => OkC (append (map (\e => (exportTarget e, [])) entries) hits))
+                [] => pathEntryHits tbl more base
+                entries => Vuna.Compiler.Base.Common.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, [])) entries) hits))
           )
       else
-        pathEntryHits modules more base
+        pathEntryHits tbl more base
     member :: tail =>
       if member == base then
-        Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
+        Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
             \es =>
               case findExportValues es base of
-                [] => pathEntryHits modules more base
-                entries => Vuna.Compiler.Base.Common.bind (pathEntryHits modules more base) (\hits => OkC (append (map (\e => (exportTarget e, tail)) entries) hits))
+                [] => pathEntryHits tbl more base
+                entries => Vuna.Compiler.Base.Common.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, tail)) entries) hits))
           )
       else
-        pathEntryHits modules more base
-    [] => pathEntryHits modules more base
+        pathEntryHits tbl more base
+    [] => pathEntryHits tbl more base
 
 uniqPathTargets : List (String, List String) -> List (String, List String)
 uniqPathTargets [] = []
 uniqPathTargets (p :: rest) =
   if memPathKey (pathKey p) rest then uniqPathTargets rest else (::) p (uniqPathTargets rest)
 
-resolveQualifiedPath : List Module -> String -> List Import -> List String -> Int -> NodeRef -> Check (Maybe Expr)
-resolveQualifiedPath modules _label imports segs n sp =
-  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes modules imports (takeSegs n segs)) (
+resolveQualifiedPath : HashMap String Module -> String -> List Import -> List String -> Int -> NodeRef -> Check (Maybe Expr)
+resolveQualifiedPath tbl _label imports segs n sp =
+  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes tbl imports (takeSegs n segs)) (
       \ps =>
         if isEmptyPaths ps then
           OkC Nothing
         else
-          Vuna.Compiler.Base.Common.bind (pathEntryHits modules ps (memberLabel "" ps)) (
+          Vuna.Compiler.Base.Common.bind (pathEntryHits tbl ps (memberLabel "" ps)) (
               \hits =>
                 case uniqPathTargets hits of
                   [] => rnNoLoc2 (ValueNotExported (memberLabel "" ps) (firstModuleOf "" ps)) (memberLabel "" ps) (firstModuleOf "" ps)
@@ -713,7 +716,7 @@ resolveGlobal modules label prefix ns imports scope name =
         if HashMap.member name ns.nsCtorSet then
           OkC (mangle prefix name)
         else if containsDot name then
-          resolveQualified modules label imports name
+          resolveQualified ns.nsModuleTbl label imports name
         else if isBuiltinName name then
           OkC name
         else if isDtPreludeName name then
@@ -846,7 +849,7 @@ resolvePatAlg _fuel modules label prefix ns imports =
             case classify name of
               Just (RsTuple a) => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports (tupleCtorName a))) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
               Just RsTupleUnit => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
-              _ => if isInternalSyntaxName name then if isAllowedInternalName ns modules prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
+              _ => if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
     (\name => \fields => \sp => Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
 
@@ -1023,23 +1026,24 @@ checkDebugConstruct release sp name resolved scope =
 -- 包身份不从模块名推断：模块名来自路径，普通包可以伪造 `lib/Base/X.vuna` 而不属于
 -- base。模块按模块名在加载期模块表里查它所属的包根（`modulePackageIn`）；入口不在
 -- 模块表里，用 `nsPackage`（入口的包由 `resolveEntry` 从包上下文填入）。
-isAllowedInternalName : Namespaces -> List Module -> String -> String -> Bool
-isAllowedInternalName ns modules unitName name =
-  allowsInternalNames (unitPackage ns modules unitName) || isParserSyntaxName name
+isAllowedInternalName : Namespaces -> String -> String -> Bool
+isAllowedInternalName ns unitName name =
+  allowsInternalNames (unitPackage ns unitName) || isParserSyntaxName name
 
 -- 当前编译单元所属包：先在模块表里按名字查（模块带来源包根）；查不到时用入口包。
 -- 两者都为空 = ad-hoc 文件，不放行（安全方向）。
-unitPackage : Namespaces -> List Module -> String -> String
-unitPackage ns modules unitName =
-  case modulePackageIn modules unitName of
+unitPackage : Namespaces -> String -> String
+unitPackage ns unitName =
+  case modulePackageIn ns unitName of
     "" => ns.nsPackage
     pkg => pkg
 
 -- | 模块名 → 所属包名（`moduleNameOf` / `modulePackageOf` 的查询）。查不到给空串。
-modulePackageIn : List Module -> String -> String
-modulePackageIn [] _ = ""
-modulePackageIn (m :: rest) name =
-  if moduleNameOf m == name then modulePackageOf m else modulePackageIn rest name
+modulePackageIn : Namespaces -> String -> String
+modulePackageIn ns name =
+  case HashMap.lookup name ns.nsModuleTbl of
+    Just m => modulePackageOf m
+    Nothing => ""
 
 -- parser 合成的表面标记（列表字面量 / 元组 / perform / handle / row@at / f@name / 类型标注）
 -- 与 `handle` op λ 的合成 binder 名：任何包都放行，因为源码写不出这些名字。
@@ -1092,7 +1096,7 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
     case expr of
       -- `_` / `?name` 是洞，不是可解析的名字（`_` 也走 `dtPreludeNames`，命名洞必须
       -- 在这里直接放行，否则会报 unbound variable）。
-      EVar name sp => if isHoleName name then OkC (EVar name sp) else if startsWith "!" name && strLength name > 1 then hiddenRef name sp else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns modules prefix name then OkC (EVar name sp) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownVariable name) name) else if containsDot name then resolveDottedExpr modules label prefix ns imports scope name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope name)) (\n => checkDebugConstruct ns.nsRelease sp name n scope)
+      EVar name sp => if isHoleName name then OkC (EVar name sp) else if startsWith "!" name && strLength name > 1 then hiddenRef name sp else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (EVar name sp) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownVariable name) name) else if containsDot name then resolveDottedExpr modules label prefix ns imports scope name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope name)) (\n => checkDebugConstruct ns.nsRelease sp name n scope)
       -- 内置宏标记必须在 `Loader.Expand` 里展开；走到这里说明展开漏了（internal error，
       -- 不静默透传成普通内部名）。
       -- section 必须在 Loader.Fixity 重排里消除（严格执行契约「rename 后不存在」），
@@ -1364,12 +1368,12 @@ resolveNonLowerTypeName modules label prefix ns imports name =
 -- | 限定名（`M.T` / `Family.Ctor`）的类型位置解析。
 resolveDottedTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveDottedTypeName modules label prefix ns imports name =
-  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes modules imports (splitOnDot name)) (
+  Vuna.Compiler.Base.Common.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
       \ps =>
         if isEmptyPaths ps then
           resolveFamilyQualifiedCtor modules label prefix ns imports name
         else
-          Vuna.Compiler.Base.Common.bind (entryHits pickTypeEntries modules ps (memberLabel name ps)) (
+          Vuna.Compiler.Base.Common.bind (entryHits pickTypeEntries ns.nsModuleTbl ps (memberLabel name ps)) (
               \hits =>
                 case hits of
                   [] =>
@@ -1487,7 +1491,7 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       -- 其它表达式仍报 invalid type expression。
       EInt n _ => OkC ty
       EStr s _ => OkC ty
-      EVar name sp => if memName name bound then OkC ty else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns modules prefix name then OkC ty else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownType name) name) else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
+      EVar name sp => if memName name bound then OkC ty else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC ty else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownType name) name) else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
       EApp fn args sp => resolveTypeApp fuel modules label prefix ns imports bound fn args sp
       -- 同上——只做结构递归，允许与否交给下游检查器。
       EPi name implicit qty dom cod sp => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vuna.Compiler.Base.Common.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
@@ -1640,15 +1644,6 @@ resolveEntry release modules entryPkg entryModule imports decls =
     ({ namespacesOfWith release modules decls imports | nsPackage = entryPkg })
     imports
     decls
-
-resolveModules : Bool -> List Module -> Check (List Decl)
-resolveModules release [] = OkC []
-resolveModules release (modules@((Module name mpkg imports imps decls exports fx _ _ _ _ _) :: rest)) =
-  let
-    allImps = append imports imps
-  in Vuna.Compiler.Base.Common.bind
-    (resolveProgram modules name name (namespacesOfWith release modules decls allImps) allImps decls)
-    (\d1 => Vuna.Compiler.Base.Common.bind (resolveModules release rest) (\d2 => OkC (append d1 d2)))
 
 tyShape : Expr -> String
 tyShape (EVar n _) = "var ${n}"

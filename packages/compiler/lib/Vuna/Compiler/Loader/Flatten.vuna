@@ -317,19 +317,16 @@ ctorEntriesOfType typeTarget (e :: rest) =
 -- 裸名导出时，若名字是 **record 类型** 且与其同名构造器 target 相同，只导出类型、
 -- 不导出构造器：抽象记录必须写 T(..) 才公开构造器。（普通 data 里 ctor 与类型同名
 -- 的情形保持 v0 语义：裸名两者都导出。）
-typeRefDominates : List Module -> List Decl -> String -> Maybe ExportRef -> Maybe ExportRef -> Bool
-typeRefDominates modules decls prefix (Just (ExportRef tk tt tp)) vr =
+typeRefDominates : HashMap String Module -> List Decl -> String -> Maybe ExportRef -> Maybe ExportRef -> Bool
+typeRefDominates tbl decls prefix (Just (ExportRef tk tt tp)) vr =
   case vr of
     Just (ExportRef vk vt vp) =>
-      if tk == "type" && vk == "ctor" && tt == vt then
-        isRecordTarget modules decls prefix tt
-      else
-        False
+      if tk == "type" && vk == "ctor" && tt == vt then isRecordTarget tbl decls prefix tt else False
     Nothing => False
-typeRefDominates modules decls prefix Nothing vr = False
+typeRefDominates tbl decls prefix Nothing vr = False
 
-isRecordTarget : List Module -> List Decl -> String -> String -> Bool
-isRecordTarget modules decls prefix target =
+isRecordTarget : HashMap String Module -> List Decl -> String -> String -> Bool
+isRecordTarget tbl decls prefix target =
   case splitLastDot (splitOnDot target) of
     (revPrefix, base) =>
       let
@@ -337,8 +334,8 @@ isRecordTarget modules decls prefix target =
       in if m == prefix then
         isRecordDecl base decls
       else
-        case findModule modules m of
-          Just (Module mname mpkg mimports mimps dcs exports mfx _ _ _ _ _) => isRecordDecl base dcs
+        case HashMap.lookup m tbl of
+          Just md => isRecordDecl base (moduleDeclsOf md)
           Nothing => False
 
 isRecordDecl : String -> List Decl -> Bool
@@ -354,34 +351,34 @@ refEntryList pub Nothing = []
 refEntryList pub (Just (ExportRef k tgt parent)) =
   [ExportEntry { kind = k, public = pub, target = tgt, parent = parent }]
 
-ownOrImportedTypeRef : List Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
-ownOrImportedTypeRef modules prefix decls imports name =
+ownOrImportedTypeRef : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
+ownOrImportedTypeRef tbl prefix decls imports name =
   case findOwnData name decls of
     Just (dname, ctorNames) => OkC (Just (ExportRef "type" (mangle prefix dname) ""))
     Nothing =>
-      Vuna.Compiler.Base.Common.bind (modulesExportingType modules imports name) (
+      Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
           \pairs =>
             case pairs of
               [] => OkC Nothing
               _ => Vuna.Compiler.Base.Common.bind (unifyEntryPairs prefix "type" name pairs) (\p => OkC (Just (ExportRef "type" (secondOf p).target "")))
         )
 
-ownOrImportedValueRef : List Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
-ownOrImportedValueRef modules prefix decls imports name =
+ownOrImportedValueRef : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
+ownOrImportedValueRef tbl prefix decls imports name =
   case findOwnFn name decls of
     Just fn =>
       OkC
         (Just (ExportRef (if typeKindAxiom name decls then "type" else "val") (mangle prefix fn) ""))
-    Nothing => ownOrImportedValueRef2 modules prefix decls imports name
+    Nothing => ownOrImportedValueRef2 tbl prefix decls imports name
 
 -- | 本模块值 / 构造子名字的导出引用（构造子走 `ownCtorEntriesNamed` 的歧义检测）。
-ownOrImportedValueRef2 : List Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
-ownOrImportedValueRef2 modules prefix decls imports name =
+ownOrImportedValueRef2 : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
+ownOrImportedValueRef2 tbl prefix decls imports name =
   case ownCtorEntriesNamed prefix name decls of
     [e] => OkC (Just (ExportRef "ctor" e.target e.parent))
     _ :: _ :: _ => rnNoLoc1 (AmbiguousConstructorExport name) name
     [] =>
-      Vuna.Compiler.Base.Common.bind (modulesExportingValue modules imports name) (
+      Vuna.Compiler.Base.Common.bind (modulesExportingValueIn tbl (openModuleNames imports) name) (
           \pairs =>
             case pairs of
               [] => OkC Nothing
@@ -423,15 +420,15 @@ ownCtorEntriesNamed prefix name (d :: rest) =
 bareEntries : List Decl -> String -> String -> List ExportEntry -> List ExportEntry
 bareEntries decls prefix name entries = append entries (ownSelectorEntries prefix decls name)
 
-exportBare : List Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
-exportBare modules prefix decls imports name sp =
+exportBare : HashMap String Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
+exportBare tbl prefix decls imports name sp =
   case splitLastDot (splitOnDot name) of
     (revPrefix, base) =>
       case revPrefix of
         [] =>
-          Vuna.Compiler.Base.Common.bind (ownOrImportedTypeRef modules prefix decls imports name) (
+          Vuna.Compiler.Base.Common.bind (ownOrImportedTypeRef tbl prefix decls imports name) (
               \tr =>
-                Vuna.Compiler.Base.Common.bind (ownOrImportedValueRef modules prefix decls imports name) (
+                Vuna.Compiler.Base.Common.bind (ownOrImportedValueRef tbl prefix decls imports name) (
                     \vr =>
                       case tr of
                         Nothing =>
@@ -441,7 +438,7 @@ exportBare modules prefix decls imports name sp =
                         Just _ =>
                           case vr of
                             Nothing => OkC (bareEntries decls prefix name (refEntryList name tr))
-                            Just _ => if typeRefDominates modules decls prefix tr vr then OkC (bareEntries decls prefix name (refEntryList name tr)) else OkC (bareEntries decls prefix name (append (refEntryList name tr) (refEntryList name vr)))
+                            Just _ => if typeRefDominates tbl decls prefix tr vr then OkC (bareEntries decls prefix name (refEntryList name tr)) else OkC (bareEntries decls prefix name (append (refEntryList name tr) (refEntryList name vr)))
                   )
             )
         _ =>
@@ -449,7 +446,7 @@ exportBare modules prefix decls imports name sp =
             mprefix = joinDots revPrefix
           in Vuna.Compiler.Base.Common.bind
             (resolveImportPrefix imports mprefix)
-            (\m => exportSelective modules prefix m base name sp)
+            (\m => exportSelective tbl prefix m base name sp)
 
 renameExportEntry : String -> ExportEntry -> ExportEntry
 renameExportEntry public e =
@@ -460,9 +457,9 @@ renameTypeEntry public e =
   ExportEntry { kind = "type", public = public, target = e.target, parent = "" }
 
 -- | 从指定模块按短名选择性导出：同名多 target 的条目全部保留，使用点再判定。
-exportSelective : List Module -> String -> String -> String -> String -> Span -> Check (List ExportEntry)
-exportSelective modules _prefix m base name sp =
-  Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
+exportSelective : HashMap String Module -> String -> String -> String -> String -> Span -> Check (List ExportEntry)
+exportSelective tbl _prefix m base name sp =
+  Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
       \es =>
         let
           values = map (renameExportEntry base) (findExportValues es base)
@@ -475,8 +472,8 @@ isEmptyEntries : List a -> Bool
 isEmptyEntries [] = True
 isEmptyEntries (_ :: _) = False
 
-exportTypeAll : List Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
-exportTypeAll modules prefix decls imports name sp =
+exportTypeAll : HashMap String Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
+exportTypeAll tbl prefix decls imports name sp =
   case splitLastDot (splitOnDot name) of
     (revPrefix, base) =>
       case revPrefix of
@@ -484,7 +481,9 @@ exportTypeAll modules prefix decls imports name sp =
           case ownTypeEntries decls prefix decls name of
             Just entries => OkC entries
             Nothing =>
-              Vuna.Compiler.Base.Common.bind (modulesExportingType modules imports name) (
+              Vuna.Compiler.Base.Common.bind
+                (modulesExportingTypeIn tbl (openModuleNames imports) name)
+                (
                   \pairs =>
                     case pairs of
                       [] => rnAt1 sp (CannotExportUnknownName name) name
@@ -495,7 +494,7 @@ exportTypeAll modules prefix decls imports name sp =
                                 m = firstOf p
                               in let
                                 tgt = (secondOf p).target
-                              in Vuna.Compiler.Base.Common.bind (exportsOf modules m) (\es => OkC ((::) ExportEntry { kind = "type", public = name, target = tgt, parent = "" } (ctorEntriesOfType tgt es)))
+                              in Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (\es => OkC ((::) ExportEntry { kind = "type", public = name, target = tgt, parent = "" } (ctorEntriesOfType tgt es)))
                           )
                 )
         _ =>
@@ -503,7 +502,7 @@ exportTypeAll modules prefix decls imports name sp =
             mprefix = joinDots revPrefix
           in Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports mprefix) (
               \m =>
-                Vuna.Compiler.Base.Common.bind (exportsOf modules m) (
+                Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
                     \es =>
                       case findExportType es base of
                         Just e => OkC ((::) ExportEntry { kind = "type", public = base, target = e.target, parent = "" } (ctorEntriesOfType e.target es))
@@ -545,24 +544,24 @@ joinCommaNames [] = ""
 joinCommaNames [x] = x
 joinCommaNames (x :: rest) = "${x}, ${joinCommaNames rest}"
 
-exportItemEntries : List Module -> String -> List Decl -> List Import -> ExportItem -> Check (List ExportEntry)
-exportItemEntries modules prefix decls imports (XModule name sp) =
-  Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports name) (\m => exportsOf modules m)
-exportItemEntries modules prefix decls imports (XNamespace name alias sp) =
+exportItemEntries : HashMap String Module -> String -> List Decl -> List Import -> ExportItem -> Check (List ExportEntry)
+exportItemEntries tbl prefix decls imports (XModule name sp) =
+  Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports name) (\m => exportsOfIn tbl m)
+exportItemEntries tbl prefix decls imports (XNamespace name alias sp) =
   Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports name) (
       \m =>
         case alias of
-          Nothing => exportsOf modules m
+          Nothing => exportsOfIn tbl m
           Just path => if path == name then OkC [namespaceEntry name m] else OkC [namespaceEntry name m, namespaceEntry path m]
     )
-exportItemEntries modules prefix decls imports (XTypeAll name sp) =
-  exportTypeAll modules prefix decls imports name (nodeRefSpan sp)
-exportItemEntries modules prefix decls imports (XTypeSome name members sp) =
+exportItemEntries tbl prefix decls imports (XTypeAll name sp) =
+  exportTypeAll tbl prefix decls imports name (nodeRefSpan sp)
+exportItemEntries tbl prefix decls imports (XTypeSome name members sp) =
   Vuna.Compiler.Base.Common.bind
-    (exportTypeAll modules prefix decls imports name (nodeRefSpan sp))
+    (exportTypeAll tbl prefix decls imports name (nodeRefSpan sp))
     (\es => OkC (filterExportMembers members es))
-exportItemEntries modules prefix decls imports (XBare name sp) =
-  exportBare modules prefix decls imports name (nodeRefSpan sp)
+exportItemEntries tbl prefix decls imports (XBare name sp) =
+  exportBare tbl prefix decls imports name (nodeRefSpan sp)
 
 -- | 命名空间路径条目：public 是路径文本（完整模块名或 alias），target 是目标模块。
 namespaceEntry : String -> String -> ExportEntry
@@ -595,18 +594,20 @@ dedupeByFullKey (e :: rest) seen acc =
 explicitExports : List Module -> String -> List Decl -> List Import -> List ExportItem -> Check (List ExportEntry)
 explicitExports modules prefix decls imports [] = OkC []
 explicitExports modules prefix decls imports items =
-  Vuna.Compiler.Base.Common.bind
-    (exportItemsAll modules prefix decls imports items)
+  let
+    tbl = moduleTblOf modules
+  in Vuna.Compiler.Base.Common.bind
+    (exportItemsAll tbl prefix decls imports items)
     (\es => OkC (dedupeExportEntries es))
 
 -- 逐项解析条目。整表只做一次重复检查、最后只去重一次：不在每个导出项上重查剩余
 -- 列表并把 append 结果整体去重（那是 O(k³)，k=400 时约 16s）。
-exportItemsAll : List Module -> String -> List Decl -> List Import -> List ExportItem -> Check (List ExportEntry)
-exportItemsAll modules prefix decls imports [] = OkC []
-exportItemsAll modules prefix decls imports (item :: rest) =
+exportItemsAll : HashMap String Module -> String -> List Decl -> List Import -> List ExportItem -> Check (List ExportEntry)
+exportItemsAll tbl prefix decls imports [] = OkC []
+exportItemsAll tbl prefix decls imports (item :: rest) =
   Vuna.Compiler.Base.Common.bind
-    (exportItemEntries modules prefix decls imports item)
-    (\es => Vuna.Compiler.Base.Common.bind (exportItemsAll modules prefix decls imports rest) (\tail => OkC (append es tail)))
+    (exportItemEntries tbl prefix decls imports item)
+    (\es => Vuna.Compiler.Base.Common.bind (exportItemsAll tbl prefix decls imports rest) (\tail => OkC (append es tail)))
 
 validateModuleHeader : String -> Maybe ModDecl -> Check (List a)
 validateModuleHeader label Nothing = OkC []
@@ -1229,40 +1230,44 @@ resolveProjectKeeping release keep (Project decls imports implicit modules entry
     projectFixities = dedupeFixitiesOf modules entryFixes
     -- 重排只用入口自己的 import 闭包；未被入口 import 的模块不改变入口的可见表。
     entryVisible = fixitiesVisibleFrom modules (append imports implicit) entryFixes
+    -- 模块表整条解析链共用：逐模块只替换自己那一条（`resolveModuleGo`），不再重建整表。
+    tbl = moduleTblOf modules
   in Vuna.Compiler.Base.Common.bind
     (checkUniqueFixities projectFixities)
-    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls entryName decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings modules imports entryDecls decls3 [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep modules) (\p2 => OkC (append entryWarns (secondOf p2), entryDecls, firstOf p2)))))))
+    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls entryName decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep tbl modules) (\p2 => OkC (append entryWarns (secondOf p2), entryDecls, firstOf p2)))))))
 
-resolveModulesKeep : Bool -> List String -> List Module -> Check (List Module, List Diagnostic)
-resolveModulesKeep release keep [] = OkC ([], [])
-resolveModulesKeep release keep (m :: rest) =
+resolveModulesKeep : Bool -> List String -> HashMap String Module -> List Module -> Check (List Module, List Diagnostic)
+resolveModulesKeep release keep tbl [] = OkC ([], [])
+resolveModulesKeep release keep tbl (m :: rest) =
   if memName (moduleNameOf m) keep then
     Vuna.Compiler.Base.Common.bind
-      (resolveModulesKeep release keep rest)
+      (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) rest)
       (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
   else
     Vuna.Compiler.Base.Common.bind
       (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m)))
-      (\decls2 => Vuna.Compiler.Base.Common.bind (resolveModuleGo release m rest (obsCheck "vuna.resolve.expand" (\_ => expandDecls (moduleNameOf m) decls2))) (\p => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2)))))
+      (\decls2 => Vuna.Compiler.Base.Common.bind (resolveModuleGo release tbl m rest (obsCheck "vuna.resolve.expand" (\_ => expandDecls (moduleNameOf m) decls2))) (\p => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2)))))
 
 -- | 单个模块 expand 之后的三段：命名空间建表 → 名字解析 → 未用 import 判定。
--- `rest` 参与模块表：解析期要看到后续模块的导出面。
-resolveModuleGo : Bool -> Module -> List Module -> Check (List Decl) -> Check (Module, List Diagnostic)
-resolveModuleGo release m rest declsR =
+-- `tbl` 是 `m :: rest` 的模块表；`rest` 参与模块表：解析期要看到后续模块的导出面。
+resolveModuleGo : Bool -> HashMap String Module -> Module -> List Module -> Check (List Decl) -> Check (Module, List Diagnostic)
+resolveModuleGo release tbl m rest declsR =
   Vuna.Compiler.Base.Common.bind declsR (
       \decls3 =>
         let
-          modules2 = Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf decls3 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances :: rest
-          ns = obsPure "vuna.resolve.ns" (\_ => namespacesOfWith release modules2 decls3 (moduleAllImportsOf m))
-        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings modules2 m.moduleImportsOf d1 decls3 (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
+          m2 = Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf decls3 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances
+          modules2 = m2 :: rest
+          tbl2 = HashMap.insert (moduleNameOf m) m2 tbl
+          ns = obsPure "vuna.resolve.ns" (\_ => namespacesOfWithTbl release tbl2 decls3 (moduleAllImportsOf m))
+        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl2 modules2 m.moduleImportsOf d1 decls3 (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
     )
 
 -- ---------------------------------------------------------------
 -- unused import warning：显式 import 未在所属检查单元里被引用。
 -- （隐式 Prelude 不参与；判定见 `unusedImportWarnings`。）
 -- ---------------------------------------------------------------
-unusedImportWarnings : List Module -> List Import -> List Decl -> List Decl -> List String -> Check (List Diagnostic)
-unusedImportWarnings modules imports decls sourceDecls reexports =
+unusedImportWarnings : HashMap String Module -> List Module -> List Import -> List Decl -> List Decl -> List String -> Check (List Diagnostic)
+unusedImportWarnings tbl modules imports decls sourceDecls reexports =
   obsCheck "vuna.resolve.warn.names" (
       \_ =>
         let
@@ -1284,7 +1289,7 @@ unusedImportWarnings modules imports decls sourceDecls reexports =
                   \_ =>
                     let
                       sourceNames = HashMap.ofNames (filter (\n => HashMap.member n fixitySet) sourceRefs)
-                    in unusedImportWarningsGo modules nameSet sourceNames decls reexports imports
+                    in unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports imports
                 )
           )
     )
@@ -1304,14 +1309,14 @@ importFixityOps : List Module -> Import -> List String
 importFixityOps modules imp =
   concatMap (\m => fixityOpsOf (moduleFixitiesOf m)) (fixityClosureModules modules [imp])
 
-unusedImportWarningsGo : List Module -> HashMap String Bool -> HashMap String Bool -> List Decl -> List String -> List Import -> Check (List Diagnostic)
-unusedImportWarningsGo modules nameSet sourceNames decls reexports [] = OkC []
-unusedImportWarningsGo modules nameSet sourceNames decls reexports (imp :: rest) =
-  Vuna.Compiler.Base.Common.bind (exportsOf modules (importName imp)) (
+unusedImportWarningsGo : HashMap String Module -> List Module -> HashMap String Bool -> HashMap String Bool -> List Decl -> List String -> List Import -> Check (List Diagnostic)
+unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports [] = OkC []
+unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports (imp :: rest) =
+  Vuna.Compiler.Base.Common.bind (exportsOfIn tbl (importName imp)) (
       \es =>
         let
           used = memName (importName imp) reexports || anyTargetIn nameSet (map exportTargetOf es) || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp
-        in Vuna.Compiler.Base.Common.bind (unusedImportWarningsGo modules nameSet sourceNames decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
+        in Vuna.Compiler.Base.Common.bind (unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
     )
 
 -- | unused import 诊断：附 machine-applicable 编辑，删掉的区间就是 import 构造自身。
