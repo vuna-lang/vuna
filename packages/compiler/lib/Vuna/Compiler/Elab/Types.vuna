@@ -199,8 +199,7 @@ instStoreFamily store fam =
 -- 已声明的归纳族（case 精化需要知道族的构造子 telescope）。
 -- `dgoals` 是延迟的字典约束——类参数未解时延迟成裸元变量，解后由 `resolveDictGoals` 回填。
 -- 统一约束存储。`Constraint` 同时承载字典目标与行成员目标（kind 区分），带稳定 id、
--- 延迟点 span 与创建深度（诊断/作用域检查用；由延迟点填）。`csPending` 是 FIFO 队列
--- （从表头取、未解目标追加到表尾），`csNextId` 只用于分配 id。
+-- 延迟点 span 与创建深度（诊断/作用域检查用；由延迟点填）。
 -- | 延迟约束的类别：`CkDict` 是字典目标，`CkRow` 是行成员（效应）目标。
 export data ConstraintKind(..) : Type where
   CkDict : ConstraintKind
@@ -215,30 +214,112 @@ export record Constraint(..) where
   conSpan : Maybe Span
   conDepth : Int
 
--- | 统一约束存储：待处理约束**队列**（FIFO：逐个从表头取、未解目标追加到表尾）、下一个 id、
--- id 到尝试 epoch 的记录。
-export record ConstraintStore where
-  csPending : Queue Constraint
-  csNextId : Int
-  -- conId ↦ 上次尝试时的解表长度。只有解表增长才值得重试；没有进展的
-  -- 目标在 program-level 每轮被跳过（仍留在 pending 里，供定义收尾 lift 用）。
-  -- 按 id 索引（Hash），否则记录随尝试次数增长后，每次 `ecTriedAt` 都要线性扫。
-  csTried : HashMap Int Int
-  -- 上一轮收敛结束时的 (id, 解表数)：两者都没变时整轮必然空转，直接跳过。
-  csPassNext : Int
-  csPassSols : Int
-  -- 构造子索引（`ecCtorTbl`）是否覆盖全部已加载 data：覆盖后「查不到 = 不是构造子」，
-  -- 否则要做一次族表线性扫才能判定。
-  csCtorIndexComplete : Bool
+-- | 待处理约束的 FIFO 队列：从表头取、未解目标追加到表尾；入队顺序即求解顺序。
+export record PendQueue where
+  pqItems : Queue Constraint
 
--- | 空约束存储：无待处理约束、id 从 0 开始、无已尝试记录。
+-- | 约束 id 分配器：`iaNext` 是下一条约束的 id，只在入队时推进，分配过的 id 不复用。
+export record IdAlloc where
+  iaNext : Int
+
+-- | 重试表：conId ↦ 上次尝试时的解表长度（epoch）。只有解表增长才值得重试；
+-- 没有进展的目标在 program-level 每轮被跳过（仍留在 pending 里，供定义收尾 lift 用）。
+-- 按 id 索引（Hash），否则记录随尝试次数增长后每次查表都要线性扫。
+export record RetryTbl where
+  rtTried : HashMap Int Int
+
+-- | 上一轮收敛结束时的快照：下一 id 与解表数。两者都没变时整轮必然空转，直接跳过。
+export record PassMarker where
+  pmNext : Int
+  pmSols : Int
+
+-- | 统一约束存储：待处理队列 / id 分配 / 重试表 / 空转快照各有一个子记录。
+-- 子记录的构造与更新只经本模块的入口（`pending*`、`ecAddConstraint`、`ecRecordTried`、
+-- `ecPutPassMarker`）；调用点不做跨状态的 record-update。
+export record ConstraintStore where
+  csPending : PendQueue
+  csIds : IdAlloc
+  csRetry : RetryTbl
+  csPass : PassMarker
+
+pendingEmpty : PendQueue
+pendingEmpty = PendQueue Queue.empty
+
+pendingPush : Constraint -> PendQueue -> PendQueue
+pendingPush c q = PendQueue (Queue.push c q.pqItems)
+
+pendingPop : PendQueue -> Maybe (Constraint, PendQueue)
+pendingPop q =
+  case Queue.pop q.pqItems of
+    Nothing => Nothing
+    Just (c, rest) => Just (c, PendQueue rest)
+
+pendingReplace : List Constraint -> PendQueue
+pendingReplace items = PendQueue (Queue.fromList items)
+
+pendingListOf : PendQueue -> List Constraint
+pendingListOf q = Queue.toList q.pqItems
+
+pendingCountOf : PendQueue -> Int
+pendingCountOf q = natToInt (Queue.size q.pqItems)
+
+idAllocNext : IdAlloc -> Int
+idAllocNext (IdAlloc n) = n
+
+-- 分配一个 id：返回 (id, 推进后的分配器)。
+idAllocTake : IdAlloc -> (Int, IdAlloc)
+idAllocTake (IdAlloc n) = (n, IdAlloc (n + 1))
+
+retryLast : Int -> RetryTbl -> Maybe Int
+retryLast cid (RetryTbl t) = HashMap.lookup cid t
+
+retryRecord : Int -> Int -> RetryTbl -> RetryTbl
+retryRecord cid epoch (RetryTbl t) = RetryTbl (HashMap.insert cid epoch t)
+
+-- 初始快照的 id / 解表数取 -1：空存储上的第一轮不可能被判为空转。
+passMarkerInitial : PassMarker
+passMarkerInitial = PassMarker (0 - 1) (0 - 1)
+
+passIdle : PassMarker -> Int -> Int -> Bool
+passIdle (PassMarker next sols) nextNow solsNow = next == nextNow && sols == solsNow
+
+queueOf : ConstraintStore -> PendQueue
+queueOf (ConstraintStore q _ _ _) = q
+
+idsOf : ConstraintStore -> IdAlloc
+idsOf (ConstraintStore _ i _ _) = i
+
+retryOf : ConstraintStore -> RetryTbl
+retryOf (ConstraintStore _ _ r _) = r
+
+passOf : ConstraintStore -> PassMarker
+passOf (ConstraintStore _ _ _ p) = p
+
+setQueue : ConstraintStore -> PendQueue -> ConstraintStore
+setQueue (ConstraintStore _ i r p) q = ConstraintStore q i r p
+
+setRetry : ConstraintStore -> RetryTbl -> ConstraintStore
+setRetry (ConstraintStore q i _ p) r = ConstraintStore q i r p
+
+setPass : ConstraintStore -> PassMarker -> ConstraintStore
+setPass (ConstraintStore q i r _) p = ConstraintStore q i r p
+
+-- 入队并分配 id：唯一同时推进队列与 id 的状态入口。
+storeAddConstraint : ConstraintStore -> ConstraintKind -> Int -> Value -> Maybe Span -> Int -> ConstraintStore
+storeAddConstraint (ConstraintStore q ids r p) kind meta dom span depth =
+  let
+    (cid, ids2) = idAllocTake ids
+  in ConstraintStore (pendingPush (Constraint cid kind meta dom span depth) q) ids2 r p
+
+-- | 空约束存储：无待处理约束、id 从 0 开始、无已尝试记录、无上一轮快照。
 export csEmpty : ConstraintStore
-csEmpty = ConstraintStore Queue.empty 0 (HashMap.fromList []) (0 - 1) (0 - 1) False
+csEmpty =
+  ConstraintStore pendingEmpty (IdAlloc 0) (RetryTbl (HashMap.fromList [])) passMarkerInitial
 
 -- 末尾两个字段是**可重建缓存**（真相始终是列表 / defTbl）：
---   - `ecCtorTbl : HashMap String DtCtor`：构造子名 → DtCtor。`elabDatas` 之后建一次
---     （`ctorTblOfDatas`），`ecAddData` 增量插入；查不到时 `dtCtorLookupEc` 回落
---     `dtCtorLookup name (ecDatas ec)`，所以任何阶段的表不完整都只影响速度；
+--   - `ecCtorTbl : HashMap String DtCtor`：构造子名 → DtCtor。`ecDatas` 只经 `ecAddData`
+--     增长，而 `ecAddData` 同步插入该族的构造子，所以索引始终覆盖全部已加载 data；
+--     `ecPutCtorTbl` 只做整表替换，不维护「是否完整」这类派生状态。
 -- 解表同样是「列表 + 索引」：`ecSols` 保留权威顺序，`ecSolTbl` 是它的 O(1) 索引。
 -- 两者只在 `ecPutSols` 一处原子更新；条目数直接取索引的 HashMap 计数，不另存一份。
 export record Ec(..) where
@@ -261,6 +342,7 @@ export record Ec(..) where
   ecDepthTbl : HashMap Int Int
   ecGlobalsComplete : Bool
   ecClausesTbl : HashMap String (List (List Pat, Expr))
+  -- | 构造子名 → DtCtor 的索引（与 `ecDatas` 同步维护；真相仍是 `ecDatas`）。
   ecCtorTbl : HashMap String DtCtor
   -- | 族名 / 是否索引族 / (构造子, 显式 Pi binder 数)——`ctorFamilyTable` 的缓存；
   -- 真相仍是 `ecDatas`，`ecAddData` 增量追加。
@@ -374,75 +456,51 @@ ecPutConstraints ec cons2 = { ec | ecConstraints = cons2 }
 
 -- | 取待处理约束列表（按入队顺序；O(n)，只给需要整表扫描的调用点）。
 export ecPendingList : Ec -> List Constraint
-ecPendingList ec =
-  case ecConstraints ec of
-    ConstraintStore pending _next _tried _passNext _passSols _ctorok => Queue.toList pending
+ecPendingList ec = pendingListOf (queueOf (ecConstraints ec))
 
 -- | 待处理约束个数（O(1)，求解器的 fuel 与空转判据使用）。
 export ecPendingCount : Ec -> Int
-ecPendingCount ec =
-  case ecConstraints ec of
-    ConstraintStore pending _next _tried _passNext _passSols _ctorok =>
-      natToInt (Queue.size pending)
+ecPendingCount ec = pendingCountOf (queueOf (ecConstraints ec))
 
 -- | 下一条约束的 id（单调递增；用于「只看本定义新产生的约束」）。
 export ecNextConstraintId : Ec -> Int
-ecNextConstraintId ec =
-  case ecConstraints ec of
-    ConstraintStore _pending next _tried _passNext _passSols _ctorok => next
+ecNextConstraintId ec = idAllocNext (idsOf (ecConstraints ec))
 
 -- | 从队首取一条待处理约束（摊还 O(1)）。
 export ecPopPending : Ec -> Maybe (Constraint, Ec)
 ecPopPending ec =
-  case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok =>
-      case Queue.pop pending of
-        Nothing => Nothing
-        Just (c, q2) =>
-          Just (c, ecPutConstraints ec (ConstraintStore q2 next tried passNext passSols ctorok))
+  case pendingPop (queueOf (ecConstraints ec)) of
+    Nothing => Nothing
+    Just (c, q2) => Just (c, ecPutConstraints ec (setQueue (ecConstraints ec) q2))
 
--- | 追加一条约束到队尾（O(1)）。
+-- | 追加一条约束到队尾（O(1)）；不分配 id。
 export ecPushPending : Ec -> Constraint -> Ec
 ecPushPending ec c =
-  case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok =>
-      ecPutConstraints
-        ec
-        (ConstraintStore (Queue.push c pending) next tried passNext passSols ctorok)
+  let
+    cs = ecConstraints ec
+  in ecPutConstraints ec (setQueue cs (pendingPush c (queueOf cs)))
 
 -- | 用列表替换待处理队列（保持列表顺序；O(n)）。
 export ecPutPending : Ec -> List Constraint -> Ec
 ecPutPending ec pending2 =
-  case ecConstraints ec of
-    ConstraintStore _pending next tried passNext passSols ctorok =>
-      ecPutConstraints
-        ec
-        (ConstraintStore (Queue.fromList pending2) next tried passNext passSols ctorok)
+  ecPutConstraints ec (setQueue (ecConstraints ec) (pendingReplace pending2))
 
 -- | 分配新 id 并把一条约束追加到待处理队列末尾。
 export ecAddConstraint : Ec -> ConstraintKind -> Int -> Value -> Maybe Span -> Int -> Ec
 ecAddConstraint ec kind meta dom span depth =
-  case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok =>
-      ecPutConstraints
-        ec
-        (ConstraintStore (Queue.push (Constraint next kind meta dom span depth) pending) (next + 1) tried passNext passSols ctorok)
+  ecPutConstraints ec (storeAddConstraint (ecConstraints ec) kind meta dom span depth)
 
 -- 已尝试记录（epoch = 解表长度）。
 -- | 查某个约束上次尝试时的 epoch（解表长度）；没试过返回 Nothing。
 export ecTriedAt : Ec -> Int -> Maybe Int
-ecTriedAt ec cid =
-  case ecConstraints ec of
-    ConstraintStore _pending _next tried _passNext _passSols _ctorok => HashMap.lookup cid tried
+ecTriedAt ec cid = retryLast cid (retryOf (ecConstraints ec))
 
 -- | 记录某个约束在给定 epoch 的尝试（epoch 通常是当时的解表长度）。
 export ecRecordTried : Ec -> Int -> Int -> Ec
 ecRecordTried ec cid epoch =
-  case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols ctorok =>
-      ecPutConstraints
-        ec
-        (ConstraintStore pending next (HashMap.insert cid epoch tried) passNext passSols ctorok)
+  let
+    cs = ecConstraints ec
+  in ecPutConstraints ec (setRetry cs (retryRecord cid epoch (retryOf cs)))
 
 export ecEmpty : Ec
 ecEmpty =
@@ -501,31 +559,20 @@ ecPutDepths ec ds =
 export ecSolsCountOf : Ec -> Int
 ecSolsCountOf ec = natToInt (HashMap.size (ecSolTbl ec))
 
--- | 记录一轮求解结束时的 (id, 解表数)，供下一轮的空转判据。
+-- | 记录一轮求解结束时的 (下一 id, 解表数)，供下一轮的空转判据。
 export ecPutPassMarker : Ec -> Ec
 ecPutPassMarker ec =
-  case ecConstraints ec of
-    ConstraintStore pending next tried _passNext _passSols ctorok =>
-      ecPutConstraints ec (ConstraintStore pending next tried next (ecSolsCountOf ec) ctorok)
-
--- | 构造子索引是否覆盖全部已加载 data。
-export ecCtorIndexComplete : Ec -> Bool
-ecCtorIndexComplete ec =
-  case ecConstraints ec of
-    ConstraintStore _pending _next _tried _passNext _passSols ctorok => ctorok
-
-ecPutCtorIndexComplete : Ec -> Bool -> Ec
-ecPutCtorIndexComplete ec ok =
-  case ecConstraints ec of
-    ConstraintStore pending next tried passNext passSols _ =>
-      ecPutConstraints ec (ConstraintStore pending next tried passNext passSols ok)
+  let
+    cs = ecConstraints ec
+    marker = PassMarker (idAllocNext (idsOf cs)) (ecSolsCountOf ec)
+  in ecPutConstraints ec (setPass cs marker)
 
 -- | 自上次求解轮以来没有新约束、解表也没增长 ⇒ 这一轮必然全部跳过，可整体省掉。
 export ecDictPassIdle : Ec -> Bool
 ecDictPassIdle ec =
-  case ecConstraints ec of
-    ConstraintStore _pending next _tried passNext passSols _ctorok =>
-      passNext == next && passSols == ecSolsCountOf ec
+  let
+    cs = ecConstraints ec
+  in passIdle (passOf cs) (idAllocNext (idsOf cs)) (ecSolsCountOf ec)
 
 -- 新解是前插的：旧表头编号之前的条目就是本次新增的解。
 solsDelta : List (Int, Value) -> List (Int, Value) -> List (Int, Value)
@@ -627,8 +674,9 @@ ctorTblOfDatas datas = HashMap.insertAll (concatMap dataCtorPairs datas) (HashMa
 dataCtorPairs : DtData -> List (String, DtCtor)
 dataCtorPairs d = map (\c => (dtCtorName c, c)) (dtDataCtors d)
 
+-- 整体替换构造子索引表；只动 `ecCtorTbl`，不碰约束存储。
 export ecPutCtorTbl : Ec -> HashMap String DtCtor -> Ec
-ecPutCtorTbl ec ctortbl2 = ecPutCtorIndexComplete { ec | ecCtorTbl = ctortbl2 } True
+ecPutCtorTbl ec ctortbl2 = { ec | ecCtorTbl = ctortbl2 }
 
 -- 定义体求值结果没有缓存：按定义记忆化的前置安全检查比命中收益更贵（A/B −2~3%，
 -- 见 docs/reference/performance.md），因此 `force` 每次 delta 展开都重新求值。
