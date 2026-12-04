@@ -313,6 +313,12 @@ tier = "fast"
 groups = ["deep"]
 needs = []
 
+[checks.vuna-doc-coverage]
+script = "doc-coverage.sh"
+tier = "fast"
+groups = ["pr", "deep"]
+needs = ["vuna", "exec-path"]
+
 [checks.context-budget]
 script = "context-budget.sh"
 tier = "fast"
