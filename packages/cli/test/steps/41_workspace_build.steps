@@ -17,7 +17,7 @@ run: sh -c '"$VUNA" pack --out "$TMPDIR/ws2" $VUNA_SUITE_ROOT/packages/cli/test/
 exit: 0
 # examples/multi：多包 workspace（根包 + 成员库 + base 路径依赖）的 build/test/fmt/doc 冒烟。
 # 复制到 case 私有目录并重写 vuna-base 绝对路径，避免往仓库工作树写 .output。
-run: rm -rf "$TMPDIR/multi"; cp -R $VUNA_SUITE_ROOT/examples/multi "$TMPDIR/multi"; find "$TMPDIR/multi" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
+run: rm -rf "$TMPDIR/multi"; cp -R $VUNA_SUITE_ROOT/examples/multi "$TMPDIR/multi"; find "$TMPDIR/multi" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|; s|^vuna-test = .*|vuna-test = "'"$VUNA_SUITE_ROOT/packages/test"'"|' {} +
 exit: 0
 run: "$VUNA" pack "$TMPDIR/multi" 2>&1
 exit: 0
@@ -36,7 +36,7 @@ exit: 0
 
 # 虚拟 workspace 根（只有 [workspace]，没有 [package]）：check/build/run/test/fmt/lint/doc
 # 都按成员展开；根自己的 [lint] 被成员继承。
-run: rm -rf "$TMPDIR/vws"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m40_virtual_ws "$TMPDIR/vws"; find "$TMPDIR/vws" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
+run: rm -rf "$TMPDIR/vws"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m40_virtual_ws "$TMPDIR/vws"; find "$TMPDIR/vws" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|; s|^vuna-test = .*|vuna-test = "'"$VUNA_SUITE_ROOT/packages/test"'"|' {} +
 exit: 0
 run: "$VUNA" check "$TMPDIR/vws" 2>&1
 exit: 0
@@ -61,7 +61,7 @@ run: "$VUNA" doc "$TMPDIR/vws" "$TMPDIR/vws-api.html" 2>&1
 exit: 0
 file-contains: $TMPDIR/vws-api.html WmLib
 # 单成员虚拟根：test 走单包路径，不做 workspace 聚合。
-run: rm -rf "$TMPDIR/vone"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m41_virtual_ws_single "$TMPDIR/vone"; find "$TMPDIR/vone" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|' {} +
+run: rm -rf "$TMPDIR/vone"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m41_virtual_ws_single "$TMPDIR/vone"; find "$TMPDIR/vone" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|; s|^vuna-test = .*|vuna-test = "'"$VUNA_SUITE_ROOT/packages/test"'"|' {} +
 exit: 0
 run: "$VUNA" check "$TMPDIR/vone" 2>&1
 exit: 0

@@ -7,3 +7,6 @@ members = ["dep"]
 [dependencies]
 dep = "dep"
 vuna-base = "../../../../../../packages/base"
+
+[test-dependencies]
+vuna-test = "../../../../../../packages/test"

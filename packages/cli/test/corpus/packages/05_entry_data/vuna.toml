@@ -1,2 +1,5 @@
 [package]
 name = "entry-data"
+
+[test-dependencies]
+vuna-test = "../test"
