@@ -310,9 +310,11 @@ sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff
 `vuna-plugin-web` / `vuna-dev`）。编译器按宿主拆成 `vuna-ocaml-compiler` /
 `vuna-native-compiler`，`vuna-compiler-<host>-with-<backend>` 只把选定的后端插件拷进同一个
 `bin/`（`ocaml` 后端在进程内，所以 `-with-ocaml` 没有额外插件）；native 宿主由
-`vuna-ocaml-compiler-with-native` 编出。`vuna` 是面向最终用户的完整捆绑包，Nix 生态与自动化
-不依赖它。入口用可执行文件自身位置做插件发现，所以安装是拷贝而不是链接。改一个插件只重建
-它的派生；编译器身份 `cache-tag` 随每个产物安装（见 [cache.md](reference/cache.md)「编译器身份」）。
+`vuna-ocaml-compiler-with-native` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
+二进制（`vuna-ocaml-seed-compiler`），stage 1 只用于 `seed-selfhost` 等自举门禁。`vuna` 是面向
+最终用户的完整捆绑包，Nix 生态与自动化不依赖它。入口用可执行文件自身位置做插件发现，所以安装是
+拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag` 随每个产物安装
+（见 [cache.md](reference/cache.md)「编译器身份」）。
 
 命令 / 入口：`pack --no-compile --out`（`compileToDir` → `dtSplitProjectParts` / `dtSplitProjectWithIfaces` →
 `generateDtSplitProgram`）、`nix/seed/rotate.sh`、`checks.seed-selfhost`。**硬不变量**：

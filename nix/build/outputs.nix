@@ -22,6 +22,8 @@ let
         inherit (common) version;
       };
       # 自动化工具面：CLI + 插件目录，用 VUNA_EXEC_PATH 组合；不依赖产品捆绑包 `vuna`。
+      # 编译器用 seed 二进制（与库包 store、插件 identity 文件同源），理由见
+      # `packages.nix` 的 `automationPlugins`。
       automationPlugins = [
         packages.vuna-toolchain
         packages.vuna-fmt
@@ -29,7 +31,8 @@ let
         packages.vuna-lsp
         packages.vuna-repl
         packages.vuna-test
-        packages.vuna-ocaml-compiler-with-native
+        packages.vuna-ocaml-seed-compiler
+        packages.vuna-target-native
         packages.vuna-target-wasm
       ];
       automation = {
