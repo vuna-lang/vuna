@@ -203,15 +203,6 @@ matrix = "effect-wasm"
 tags = ["effect"]
 
 # 编译器包 API 的函数级夹具（mock handler + runPure 断言；只跑 run）。
-[test.family.dt_compiler]
-areas = ["compiler-frontend", "compiler-core", "ir", "codegen-ocaml"]
-dir = "test/corpus/compiler"
-matrix = "pure"
-check = true
-tags = ["dt", "compiler"]
-
-# 精化器性能回归：只跑 `vuna check`，不编译不运行；
-# 单 case 超时 15s：长 do / 长 >>= 链必须保持线性耗时，超时即失败。
 [test.family.elab_perf]
 areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core"]
 dir = "test/corpus/elab_perf"

@@ -1,3 +1,10 @@
+module Typed.Corpus04CstDeep where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
 -- 建树不靠缩进猜测：区间由 parser 的递归栈发出（`NodeEvent`），组装只做一遍线性遍历。
 -- 这里用合成事件流验证机制本身：嵌套层数不受硬上限约束，叶序列逐 token 对齐。
 import Prelude
@@ -21,9 +28,12 @@ closingEvents n = if n <= 0 then [] else EvClose 4100 :: closingEvents (n - 1)
 events : List NodeEvent
 events = append (deepEvents 1 4100) (closingEvents 4100)
 
-main : Int
-main =
+score : Int
+score =
   let
     toks = deepTokens 1 4100
     tree = nestToTree toks events
   in if renderCstTree tree == renderCst toks then 1 else 0
+
+export cases : List Case
+cases = [caseOf "04_cst_deep" (check (expectEq "score" "1" (strFromInt score)))]

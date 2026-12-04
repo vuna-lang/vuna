@@ -1,3 +1,10 @@
+module Typed.Corpus11UnsolvedMetaScan where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
 -- CO-05：未解 meta / level 逃逸的安全谓词必须下钻闭包体与 `VCase` 分支闭包。
 -- 这些形状只在值层出现（源码类型不写 `VCase` / `VProj`），所以用函数级夹具直接探针。
 import Prelude
@@ -31,9 +38,12 @@ caseAltLevel =
 solvedOk : Bool
 solvedOk = not (hasUnsolvedMetaClo (solsFromList [(5, VCon "Zero" [])]) (Closure [] (TMeta 5)))
 
-main : Int
-main =
+score : Int
+score =
   (if cloBody then 1 else 0)
     + (if caseAltBody then 2 else 0)
     + (if projBaseBody then 4 else 0)
     + (if caseAltLevel then 8 else 0) + (if solvedOk then 16 else 0)
+
+export cases : List Case
+cases = [caseOf "11_unsolved_meta_scan" (check (expectEq "score" "31" (strFromInt score)))]

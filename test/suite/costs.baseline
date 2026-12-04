@@ -330,15 +330,6 @@ compiler/dt_base/93_eff_named_row_handled	2800
 compiler/dt_base/94_eff_named_row_default_explicit	3048
 compiler/dt_base/95_hint_nat_literal	1674
 compiler/dt_base/96_eff_duplicate_marker	2929
-compiler/dt_compiler/02_pi_binder_width	9961
-compiler/dt_compiler/03_toml_int_range	3061
-compiler/dt_compiler/04_cst_deep	9088
-compiler/dt_compiler/05_host_table	3649
-compiler/dt_compiler/05_toml_doc_tables	3081
-compiler/dt_compiler/06_parse_detailed	11273
-compiler/dt_compiler/07_lossless_tree	6732
-compiler/dt_compiler/08_paren_surface	6670
-compiler/dt_compiler/09_macro_map	6417
 compiler/dt_err/01_universe	1062
 compiler/dt_err/02_conv	979
 compiler/dt_err/03_hole	1083
