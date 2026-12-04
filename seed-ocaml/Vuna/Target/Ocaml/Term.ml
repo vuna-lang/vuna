@@ -41,7 +41,7 @@ let v_dtBufRuntime = "let dtp_mbufNew cap =\n  ref (Obj.repr (Bytes.create (if c
 let v_dtStrRuntime = "let bi_strLength (s : string) = String.length s\nlet bi_strUnpack (s : string) = List.init (String.length s) (fun i -> Char.code s.[i])\nlet bi_strPack (cs : int list) =\n  let a = Array.of_list cs in\n  String.init (Array.length a) (fun i -> Char.chr a.(i))\nlet dt_show_string s =\n  let n = String.length s in\n  let b = Bytes.create (2 * n + 2) in\n  Bytes.set b 0 (Char.chr 34);\n  let o = ref 1 in\n  String.iter (fun c ->\n    let k = Char.code c in\n    if k = 34 then (Bytes.set b !o (Char.chr 92); Bytes.set b (!o + 1) (Char.chr 34); o := !o + 2)\n    else if k = 92 then (Bytes.set b !o (Char.chr 92); Bytes.set b (!o + 1) (Char.chr 92); o := !o + 2)\n    else if k = 10 then (Bytes.set b !o (Char.chr 92); Bytes.set b (!o + 1) (Char.chr 110); o := !o + 2)\n    else if k = 9 then (Bytes.set b !o (Char.chr 92); Bytes.set b (!o + 1) (Char.chr 116); o := !o + 2)\n    else if k = 13 then (Bytes.set b !o (Char.chr 92); Bytes.set b (!o + 1) (Char.chr 114); o := !o + 2)\n    else (Bytes.set b !o c; incr o)) s;\n  Bytes.set b !o (Char.chr 34);\n  Bytes.sub_string b 0 (!o + 1)\nlet dtp_strHash (s : string) =\n  let n = String.length s in\n  let rec go i h = if i >= n then h else go (i + 1) ((h * 131) + Char.code (String.unsafe_get s i)) in\n  go 0 0\nlet dtp_strAt (s : string) (i : int) = if i < 0 || i >= String.length s then -1 else Char.code s.[i]\nlet dtp_substring start len s =\n  let n = String.length s in\n  let st = if start < 0 then 0 else if start > n then n else start in\n  let ln = if len < 0 then 0 else if st + len > n then n - st else len in\n  String.sub s st ln\n"
 
 # 569 "Vuna/Target/Ocaml/Term.vuna"
-let v_dtSchedRuntime = "(* ------------------------------------------------------------------ *)\n(* Single-threaded cooperative fiber scheduler.                        *)\n(*                                                                     *)\n(* Fibers are one-shot OCaml 5 continuations captured by the root      *)\n(* Effect.Deep handler installed for every fiber. The scheduler loop   *)\n(* outside the fibers decides what runs next; suspension is requested  *)\n(* through private runtime effects (SchedYield/SchedAwait/WaitScope).  *)\n(* Tasks are `Eff Nil a` thunks: their user effects are handled       *)\n(* inside the fiber, and only the scheduler primitives cross fibers.   *)\n(* ------------------------------------------------------------------ *)\n\ntype _ Effect.t +=\n  | SchedYield : int Effect.t\n  | SchedAwait : int -> int Effect.t\n  | SchedWaitScope : int -> int Effect.t\n  | SchedWaitScopeTimeout : int * int -> int Effect.t\n\ntype dtp_sched_step =\n  | SchedStepYield of Obj.t\n  | SchedStepAwait of int * Obj.t\n  | SchedStepScope of int * Obj.t\n  | SchedStepScopeTimeout of int * int * Obj.t\n  | SchedStepDone of Obj.t\n  | SchedStepFailed of exn * Printexc.raw_backtrace\n\ntype dtp_sched_wait = SchedWaitNone | SchedWaitTask of int | SchedWaitScope of int | SchedWaitTimed\n\ntype dtp_sched_state =\n  | SchedQueued of Obj.t\n  | SchedRunning\n  | SchedSuspended\n  | SchedDone of Obj.t\n  | SchedFailed of exn * Printexc.raw_backtrace\n  | SchedCancelled\n\ntype dtp_sched_task = {\n  sched_tid : int;\n  mutable sched_state : dtp_sched_state;\n  mutable sched_start : (unit -> Obj.t) option;\n  mutable sched_cont : Obj.t option;\n  sched_scope : int;\n  mutable sched_wait : dtp_sched_wait;\n  mutable sched_waiters : int list;\n  mutable sched_cancel : bool;\n  mutable sched_grace : int;\n}\n\ntype dtp_sched_scope = {\n  sched_sid : int;\n  mutable sched_tasks : int list;\n  mutable sched_failed : string option;\n  mutable sched_waiters : int list;\n  mutable sched_timeout : bool;\n  mutable sched_completed : int;\n}\n\nlet dtp_sched_tasks : (int, dtp_sched_task) Hashtbl.t = Hashtbl.create 64\nlet dtp_sched_scopes : (int, dtp_sched_scope) Hashtbl.t = Hashtbl.create 16\nlet dtp_sched_ready : int Queue.t = Queue.create ()\nlet dtp_sched_next_task = ref 0\nlet dtp_sched_next_scope = ref 0\nlet dtp_sched_timeouts : (int * int * int) list ref = ref []\nlet dtp_sched_main_tid = ref 0\nlet dtp_sched_current = ref (-1)\nlet dtp_sched_main_result : Obj.t option ref = ref None\nlet dtp_sched_main_exn : (exn * Printexc.raw_backtrace) option ref = ref None\nlet dtp_sched_grace_steps = 64\n\nlet dtp_sched_reset () =\n  Hashtbl.reset dtp_sched_tasks;\n  Hashtbl.reset dtp_sched_scopes;\n  dtp_cleanup_reset ();\n  Queue.clear dtp_sched_ready;\n  dtp_sched_next_task := 0;\n  dtp_sched_next_scope := 0;\n  dtp_sched_timeouts := [];\n  dtp_sched_main_tid := 0;\n  dtp_sched_current := -1;\n  dtp_sched_main_result := None;\n  dtp_sched_main_exn := None\n\nlet dtp_sched_task id =\n  match Hashtbl.find_opt dtp_sched_tasks id with\n  | Some t -> t\n  | None -> failwith \"scheduler: invalid task handle\"\n\nlet dtp_sched_scope id =\n  match Hashtbl.find_opt dtp_sched_scopes id with\n  | Some s -> s\n  | None -> failwith \"scheduler: invalid scope handle\"\n\nlet dtp_sched_exn_msg e =\n  match e with\n  | Effect.Unhandled (Perform (_, _, key, name, _)) ->\n    Printf.sprintf \"unhandled effect %s (instance %s)\" key name\n  | Failure m -> m\n  | _ -> Printexc.to_string e\n\nlet dtp_sched_task_status t =\n  if t.sched_cancel then 1\n  else match t.sched_state with\n    | SchedDone _ -> 0\n    | SchedFailed _ -> 2\n    | SchedCancelled -> 1\n    | _ -> 0\n\nlet dtp_sched_enqueue t v =\n  t.sched_state <- SchedQueued v;\n  Queue.push t.sched_tid dtp_sched_ready\n\nlet dtp_sched_wake_scope s =\n  if s.sched_tasks = [] && s.sched_waiters <> [] then begin\n    let status =\n      if s.sched_timeout then 2\n      else if s.sched_failed <> None then 1\n      else 0\n    in\n    let ws = s.sched_waiters in\n    s.sched_waiters <- [];\n    dtp_sched_timeouts := List.filter (fun (w, _, _) -> not (List.mem w ws)) !dtp_sched_timeouts;\n    List.iter (fun wid ->\n      let w = dtp_sched_task wid in\n      w.sched_wait <- SchedWaitNone;\n      dtp_sched_enqueue w (Obj.repr status)) ws\n  end\n\nlet dtp_sched_finish t st =\n  t.sched_state <- st;\n  t.sched_wait <- SchedWaitNone;\n  let ws = t.sched_waiters in\n  t.sched_waiters <- [];\n  let status = dtp_sched_task_status t in\n  List.iter (fun wid ->\n    let w = dtp_sched_task wid in\n    w.sched_wait <- SchedWaitNone;\n    dtp_sched_enqueue w (Obj.repr status)) ws;\n  if t.sched_tid = !dtp_sched_main_tid then begin\n    match st with\n    | SchedDone v -> dtp_sched_main_result := Some v\n    | SchedFailed (e, bt) -> dtp_sched_main_exn := Some (e, bt)\n    | _ -> ()\n  end;\n  match Hashtbl.find_opt dtp_sched_scopes t.sched_scope with\n  | Some s ->\n    s.sched_tasks <- List.filter (fun x -> x <> t.sched_tid) s.sched_tasks;\n    s.sched_completed <- s.sched_completed + 1;\n    dtp_sched_wake_scope s\n  | None -> ()\n\nlet dtp_sched_remove_waiter t =\n  match t.sched_wait with\n  | SchedWaitTask id ->\n    let tg = dtp_sched_task id in\n    tg.sched_waiters <- List.filter (fun x -> x <> t.sched_tid) tg.sched_waiters\n  | SchedWaitScope id ->\n    let s = dtp_sched_scope id in\n    s.sched_waiters <- List.filter (fun x -> x <> t.sched_tid) s.sched_waiters\n  | SchedWaitTimed | SchedWaitNone -> ()\n\nlet dtp_sched_cancel_task t =\n  let terminal = match t.sched_state with\n    | SchedDone _ | SchedFailed _ | SchedCancelled -> true\n    | _ -> false\n  in\n  if t.sched_cancel || terminal then ()\n  else begin\n    t.sched_cancel <- true;\n    match t.sched_state with\n    | SchedQueued _ -> if t.sched_start <> None then dtp_sched_finish t SchedCancelled\n      else t.sched_state <- SchedQueued (Obj.repr 1)\n    | SchedSuspended ->\n      let code = match t.sched_wait with\n        | SchedWaitTask _ -> 1\n        | SchedWaitScope _ | SchedWaitTimed -> 3\n        | SchedWaitNone -> 1\n      in\n      dtp_sched_remove_waiter t;\n      dtp_sched_timeouts := List.filter (fun (w, _, _) -> w <> t.sched_tid) !dtp_sched_timeouts;\n      dtp_sched_enqueue t (Obj.repr code)\n    | _ -> ()\n  end\n\nlet dtp_sched_cancel_scope_tasks sid =\n  let s = dtp_sched_scope sid in\n  List.iter (fun id -> dtp_sched_cancel_task (dtp_sched_task id)) s.sched_tasks\n\nlet dtp_sched_effc (type a) (eff : a Effect.t)\n  : ((a, Obj.t) Effect.Deep.continuation -> Obj.t) option =\n  match eff with\n  | SchedYield -> Some (fun k -> Obj.repr (SchedStepYield (Obj.repr k)))\n  | SchedAwait id -> Some (fun k -> Obj.repr (SchedStepAwait (id, Obj.repr k)))\n  | SchedWaitScope id -> Some (fun k -> Obj.repr (SchedStepScope (id, Obj.repr k)))\n  | SchedWaitScopeTimeout (n, id) ->\n    Some (fun k -> Obj.repr (SchedStepScopeTimeout (n, id, Obj.repr k)))\n  | _ -> None\n\nlet dtp_sched_run_fresh t =\n  let start = match t.sched_start with\n    | Some f -> f\n    | None -> failwith \"scheduler: no start thunk\" in\n  t.sched_start <- None;\n  let r = Effect.Deep.match_with\n      (fun () -> start ())\n      ()\n      { retc = (fun x -> Obj.repr (SchedStepDone x));\n        exnc = (fun e -> Obj.repr (SchedStepFailed (e, Printexc.get_raw_backtrace ())));\n        effc = dtp_sched_effc } in\n  (Obj.obj r : dtp_sched_step)\n\nlet dtp_sched_run_resume t v =\n  let k = match t.sched_cont with\n    | Some rep -> (Obj.magic rep : (Obj.t, Obj.t) Effect.Deep.continuation)\n    | None -> failwith \"scheduler: no continuation\" in\n  let r = Effect.Deep.continue k v in\n  (Obj.obj r : dtp_sched_step)\n\nlet dtp_sched_new_task scope start =\n  let id = !dtp_sched_next_task in\n  dtp_sched_next_task := id + 1;\n  let t = {\n    sched_tid = id;\n    sched_state = SchedQueued (Obj.repr 0);\n    sched_start = Some start;\n    sched_cont = None;\n    sched_scope = scope;\n    sched_wait = SchedWaitNone;\n    sched_waiters = [];\n    sched_cancel = false;\n    sched_grace = dtp_sched_grace_steps;\n  } in\n  Hashtbl.replace dtp_sched_tasks id t;\n  (match Hashtbl.find_opt dtp_sched_scopes scope with\n   | Some s -> s.sched_tasks <- id :: s.sched_tasks\n   | None -> ());\n  Queue.push id dtp_sched_ready;\n  t\n\nlet dtp_sched_new_scope () =\n  let id = !dtp_sched_next_scope in\n  dtp_sched_next_scope := id + 1;\n  Hashtbl.replace dtp_sched_scopes id {\n    sched_sid = id;\n    sched_tasks = [];\n    sched_failed = None;\n    sched_waiters = [];\n    sched_timeout = false;\n    sched_completed = 0;\n  };\n  id\n\nlet dtp_sched_step t =\n  if t.sched_cancel then t.sched_grace <- t.sched_grace - 1;\n  if t.sched_cancel && t.sched_grace <= 0 then begin\n    (* \231\161\172\228\184\173\230\173\162\239\188\154\231\187\173\229\187\182\232\162\171\228\184\162\229\188\131\239\188\140bracket \231\154\132\229\186\147\229\177\130 finally \228\184\141\228\188\154\232\183\145\239\188\155\229\176\189\229\138\155\230\137\167\232\161\140\230\156\170\229\188\185\229\135\186\231\154\132\n       cleanup\239\188\136\229\174\131\228\187\172\229\143\170\232\131\189\229\129\154\230\151\160\230\149\136\229\186\148/\232\135\170\229\140\133\229\144\171\231\154\132\230\184\133\231\144\134\239\188\154\230\140\130\232\181\183\231\130\185\228\185\139\229\164\150\230\178\161\230\156\137 handler \230\160\136\239\188\137\227\128\130 *)\n    dtp_cleanup_run_all_for t.sched_tid;\n    dtp_cleanup_forget t.sched_tid;\n    dtp_sched_finish t SchedCancelled;\n    None\n  end\n  else Some (match t.sched_start with\n    | Some _ -> dtp_sched_run_fresh t\n    | None -> match t.sched_state with\n      | SchedQueued v -> t.sched_state <- SchedRunning; dtp_sched_run_resume t v\n      | _ -> failwith \"scheduler: bad task state\")\n\nlet dtp_sched_apply t (st : dtp_sched_step) =\n  match st with\n  | SchedStepYield krep ->\n    t.sched_cont <- Some krep;\n    t.sched_wait <- SchedWaitNone;\n    dtp_sched_enqueue t (Obj.repr (if t.sched_cancel then 1 else 0))\n  | SchedStepAwait (id, krep) ->\n    t.sched_cont <- Some krep;\n    t.sched_wait <- SchedWaitTask id;\n    t.sched_state <- SchedSuspended;\n    let tg = dtp_sched_task id in\n    tg.sched_waiters <- t.sched_tid :: tg.sched_waiters\n  | SchedStepScope (id, krep) ->\n    t.sched_cont <- Some krep;\n    t.sched_wait <- SchedWaitScope id;\n    t.sched_state <- SchedSuspended;\n    let s = dtp_sched_scope id in\n    s.sched_waiters <- t.sched_tid :: s.sched_waiters\n  | SchedStepScopeTimeout (n, id, krep) ->\n    t.sched_cont <- Some krep;\n    t.sched_wait <- SchedWaitTimed;\n    t.sched_state <- SchedSuspended;\n    let s = dtp_sched_scope id in\n    s.sched_waiters <- t.sched_tid :: s.sched_waiters;\n    (* n \230\152\175\227\128\140\229\188\128\229\167\139\231\173\137\229\190\133\228\185\139\229\144\142\227\128\141\231\154\132\232\176\131\229\186\166\230\173\165\233\162\132\231\174\151\239\188\154\230\173\166\232\163\133\232\191\153\230\172\161\231\173\137\229\190\133\231\154\132\233\130\163\228\184\128\230\173\165\228\184\141\231\174\151\227\128\130 *)\n    dtp_sched_timeouts := (t.sched_tid, id, n + 1) :: !dtp_sched_timeouts\n  | SchedStepDone v ->\n    (* \230\173\163\229\184\184\231\187\147\230\157\159\239\188\154bracket \229\183\178\232\135\170\232\161\140\229\188\185\229\135\186\239\188\155\230\174\139\231\149\153\239\188\136\229\188\130\229\184\184\232\190\185\232\167\146\239\188\137\228\185\159\228\184\128\229\185\182\230\184\133\230\142\137\227\128\130 *)\n    dtp_cleanup_run_all_for t.sched_tid;\n    dtp_cleanup_forget t.sched_tid;\n    dtp_sched_finish t (if t.sched_cancel then SchedCancelled else SchedDone v)\n  | SchedStepFailed (e, bt) ->\n    (* \229\188\130\229\184\184\231\169\191\232\191\135\231\186\164\231\168\139\230\160\185 handler\239\188\154\232\162\171\228\184\162\229\188\131\231\154\132\231\187\173\229\187\182\233\135\140\231\154\132 bracket cleanup \229\156\168\232\191\153\233\135\140\229\133\156\229\186\149\227\128\130 *)\n    dtp_cleanup_run_all_for t.sched_tid;\n    dtp_cleanup_forget t.sched_tid;\n    if t.sched_tid = !dtp_sched_main_tid then dtp_sched_finish t (SchedFailed (e, bt))\n    else begin\n      let s = dtp_sched_scope t.sched_scope in\n      if s.sched_failed = None then s.sched_failed <- Some (dtp_sched_exn_msg e);\n      dtp_sched_finish t (SchedFailed (e, bt));\n      dtp_sched_cancel_scope_tasks t.sched_scope\n    end\n\nlet dtp_sched_tick () =\n  let expired = ref [] in\n  dtp_sched_timeouts := List.map (fun (w, sc, n) -> (w, sc, n - 1)) !dtp_sched_timeouts;\n  dtp_sched_timeouts := List.filter (fun (w, sc, n) ->\n    if n > 0 then true else (expired := (w, sc) :: !expired; false)) !dtp_sched_timeouts;\n  List.iter (fun (_, sc) ->\n    let s = dtp_sched_scope sc in\n    if not s.sched_timeout then begin\n      s.sched_timeout <- true;\n      dtp_sched_cancel_scope_tasks sc\n    end) !expired\n\nlet dtp_sched_runnable t =\n  match t.sched_state with SchedQueued _ -> true | _ -> false\n\nlet dtp_sched_run_one t =\n  if dtp_sched_runnable t then begin\n    dtp_sched_current := t.sched_tid;\n    dtp_cleanup_fiber_set t.sched_tid;\n    (match dtp_sched_step t with\n     | Some st -> dtp_sched_apply t st\n     | None -> ());\n    dtp_cleanup_fiber_set (-1);\n    dtp_sched_current := -1\n  end\n\nlet dtp_sched_deadlock () = failwith \"scheduler: deadlock (no runnable task)\"\n\nlet dtp_sched_loop () =\n  let rec loop () =\n    if !dtp_sched_main_result <> None || !dtp_sched_main_exn <> None then ()\n    else if Queue.is_empty dtp_sched_ready then dtp_sched_deadlock ()\n    else begin\n      let tid = Queue.pop dtp_sched_ready in\n      dtp_sched_run_one (dtp_sched_task tid);\n      dtp_sched_tick ();\n      loop ()\n    end\n  in loop ()\n\nlet dtp_sched_drain () =\n  let rec loop () =\n    if Queue.is_empty dtp_sched_ready then ()\n    else begin\n      let tid = Queue.pop dtp_sched_ready in\n      dtp_sched_run_one (dtp_sched_task tid);\n      loop ()\n    end\n  in loop ()\n\nlet dtp_sched_cancel_leftovers () =\n  Hashtbl.iter (fun _ t -> match t.sched_state with\n    | SchedDone _ | SchedFailed _ | SchedCancelled -> ()\n    | _ -> dtp_sched_cancel_task t) dtp_sched_tasks\n\nlet dtp_sched_main (th : unit -> 'a) : 'a =\n  dtp_sched_reset ();\n  ignore (dtp_sched_new_scope ());\n  let main = dtp_sched_new_task 0 (fun () -> Obj.repr (th ())) in\n  dtp_sched_main_tid := main.sched_tid;\n  (try dtp_sched_loop ()\n   with e -> dtp_sched_cancel_leftovers (); dtp_sched_drain (); raise e);\n  dtp_sched_cancel_leftovers ();\n  dtp_sched_drain ();\n  match !dtp_sched_main_exn with\n  | Some (e, bt) -> Printexc.raise_with_backtrace e bt\n  | None -> match !dtp_sched_main_result with\n    | Some v -> (Obj.obj v : 'a)\n    | None -> failwith \"scheduler: main did not finish\"\n\n(* scheduler primitives exposed to Base.EffSched through hidden intrinsics *)\n\nlet dtp_sched_fork (scope : int) (f : int -> 'a) : int =\n  (dtp_sched_new_task scope (fun () -> Obj.repr (f 0))).sched_tid\n\nlet dtp_sched_current_task () =\n  if !dtp_sched_current < 0 then failwith \"scheduler: no current fiber\"\n  else dtp_sched_task !dtp_sched_current\n\nlet dtp_sched_yield () : int = Effect.perform SchedYield\n\nlet dtp_sched_is_cancelled () : int =\n  match Hashtbl.find_opt dtp_sched_tasks !dtp_sched_current with\n  | Some t -> if t.sched_cancel then 1 else 0\n  | None -> 0\n\nlet dtp_sched_await (id : int) : int =\n  let self = dtp_sched_current_task () in\n  if self.sched_cancel then begin ignore (Effect.perform SchedYield); 1 end\n  else begin\n    let target = dtp_sched_task id in\n    match target.sched_state with\n    | SchedDone _ | SchedFailed _ | SchedCancelled -> dtp_sched_task_status target\n    | _ -> Effect.perform (SchedAwait id)\n  end\n\nlet dtp_sched_task_result (id : int) : 'a =\n  match (dtp_sched_task id).sched_state with\n  | SchedDone v -> Obj.obj v\n  | _ -> failwith \"scheduler: task has no result\"\n\nlet dtp_sched_task_error (id : int) : string =\n  match (dtp_sched_task id).sched_state with\n  | SchedFailed (e, _) -> dtp_sched_exn_msg e\n  | _ -> \"\"\n\nlet dtp_sched_cancel_task_prim (id : int) : int =\n  dtp_sched_cancel_task (dtp_sched_task id);\n  0\n\nlet dtp_sched_cancel_scope (id : int) : int =\n  dtp_sched_cancel_scope_tasks id;\n  0\n\nlet dtp_sched_scope_status (s : dtp_sched_scope) : int =\n  if s.sched_timeout then 2\n  else if s.sched_failed <> None then 1\n  else 0\n\nlet dtp_sched_scope_wait (id : int) : int =\n  let s = dtp_sched_scope id in\n  let self = dtp_sched_current_task () in\n  if self.sched_cancel then begin ignore (Effect.perform SchedYield); 3 end\n  else if s.sched_tasks = [] then dtp_sched_scope_status s\n  else Effect.perform (SchedWaitScope id)\n\nlet dtp_sched_scope_wait_timeout (steps : int) (id : int) : int =\n  let s = dtp_sched_scope id in\n  let self = dtp_sched_current_task () in\n  if self.sched_cancel then begin ignore (Effect.perform SchedYield); 3 end\n  else if s.sched_tasks = [] then dtp_sched_scope_status s\n  else if steps <= 0 then begin\n    s.sched_timeout <- true;\n    dtp_sched_cancel_scope_tasks id;\n    Effect.perform (SchedWaitScope id)\n  end else\n    Effect.perform (SchedWaitScopeTimeout (steps, id))\n\nlet dtp_sched_scope_error (id : int) : string =\n  let s = dtp_sched_scope id in\n  match s.sched_failed with\n  | Some msg -> msg\n  | None -> \"\"\n\nlet dtp_sched_scope_count (id : int) : int =\n  (dtp_sched_scope id).sched_completed\n"
+let v_dtSchedRuntime = "(* ------------------------------------------------------------------ *)\n(* Single-threaded cooperative fiber scheduler.                        *)\n(*                                                                     *)\n(* Fibers are one-shot OCaml 5 continuations captured by the root      *)\n(* Effect.Deep handler installed for every fiber. The scheduler loop   *)\n(* outside the fibers decides what runs next; suspension is requested  *)\n(* through private runtime effects (SchedYield/SchedAwait/WaitScope).  *)\n(* Tasks are `Eff Nil a` thunks: their user effects are handled       *)\n(* inside the fiber, and only the scheduler primitives cross fibers.   *)\n(* ------------------------------------------------------------------ *)\n\ntype _ Effect.t +=\n  | SchedYield : int Effect.t\n  | SchedAwait : int -> int Effect.t\n  | SchedWaitScope : int -> int Effect.t\n  | SchedWaitScopeTimeout : int * int -> int Effect.t\n\ntype dtp_sched_step =\n  | SchedStepYield of Obj.t\n  | SchedStepAwait of int * Obj.t\n  | SchedStepScope of int * Obj.t\n  | SchedStepScopeTimeout of int * int * Obj.t\n  | SchedStepDone of Obj.t\n  | SchedStepFailed of exn * Printexc.raw_backtrace\n\ntype dtp_sched_wait = SchedWaitNone | SchedWaitTask of int | SchedWaitScope of int | SchedWaitTimed\n\ntype dtp_sched_state =\n  | SchedQueued of Obj.t\n  | SchedRunning\n  | SchedSuspended\n  | SchedDone of Obj.t\n  | SchedFailed of exn * Printexc.raw_backtrace\n  | SchedCancelled\n\ntype dtp_sched_task = {\n  sched_tid : int;\n  mutable sched_state : dtp_sched_state;\n  mutable sched_start : (unit -> Obj.t) option;\n  mutable sched_cont : Obj.t option;\n  sched_scope : int;\n  mutable sched_wait : dtp_sched_wait;\n  mutable sched_waiters : int list;\n  mutable sched_cancel : bool;\n  mutable sched_grace : int;\n}\n\ntype dtp_sched_scope = {\n  sched_sid : int;\n  mutable sched_tasks : int list;\n  mutable sched_failed : string option;\n  mutable sched_waiters : int list;\n  mutable sched_timeout : bool;\n  mutable sched_completed : int;\n}\n\nlet dtp_sched_tasks : (int, dtp_sched_task) Hashtbl.t = Hashtbl.create 64\nlet dtp_sched_scopes : (int, dtp_sched_scope) Hashtbl.t = Hashtbl.create 16\nlet dtp_sched_ready : int Queue.t = Queue.create ()\nlet dtp_sched_next_task = ref 0\nlet dtp_sched_next_scope = ref 0\nlet dtp_sched_timeouts : (int * int * int) list ref = ref []\nlet dtp_sched_main_tid = ref 0\nlet dtp_sched_current = ref (-1)\nlet dtp_sched_main_result : Obj.t option ref = ref None\nlet dtp_sched_main_exn : (exn * Printexc.raw_backtrace) option ref = ref None\nlet dtp_sched_grace_steps = 64\n\nlet dtp_sched_reset () =\n  Hashtbl.reset dtp_sched_tasks;\n  Hashtbl.reset dtp_sched_scopes;\n  dtp_cleanup_reset ();\n  Queue.clear dtp_sched_ready;\n  dtp_sched_next_task := 0;\n  dtp_sched_next_scope := 0;\n  dtp_sched_timeouts := [];\n  dtp_sched_main_tid := 0;\n  dtp_sched_current := -1;\n  dtp_sched_main_result := None;\n  dtp_sched_main_exn := None\n\nlet dtp_sched_task id =\n  match Hashtbl.find_opt dtp_sched_tasks id with\n  | Some t -> t\n  | None -> failwith \"scheduler: invalid task handle\"\n\nlet dtp_sched_scope id =\n  match Hashtbl.find_opt dtp_sched_scopes id with\n  | Some s -> s\n  | None -> failwith \"scheduler: invalid scope handle\"\n\nlet dtp_sched_exn_msg e =\n  match e with\n  | Effect.Unhandled (Perform (_, _, key, name, _)) ->\n    Printf.sprintf \"unhandled effect %s (instance %s)\" key name\n  | Failure m -> m\n  | _ -> Printexc.to_string e\n\nlet dtp_sched_task_status t =\n  if t.sched_cancel then 1\n  else match t.sched_state with\n    | SchedDone _ -> 0\n    | SchedFailed _ -> 2\n    | SchedCancelled -> 1\n    | _ -> 0\n\nlet dtp_sched_enqueue t v =\n  t.sched_state <- SchedQueued v;\n  Queue.push t.sched_tid dtp_sched_ready\n\nlet dtp_sched_wake_scope s =\n  if s.sched_tasks = [] && s.sched_waiters <> [] then begin\n    let status =\n      if s.sched_timeout then 2\n      else if s.sched_failed <> None then 1\n      else 0\n    in\n    let ws = s.sched_waiters in\n    s.sched_waiters <- [];\n    dtp_sched_timeouts := List.filter (fun (w, _, _) -> not (List.mem w ws)) !dtp_sched_timeouts;\n    List.iter (fun wid ->\n      let w = dtp_sched_task wid in\n      w.sched_wait <- SchedWaitNone;\n      dtp_sched_enqueue w (Obj.repr status)) ws\n  end\n\nlet dtp_sched_finish t st =\n  t.sched_state <- st;\n  t.sched_wait <- SchedWaitNone;\n  let ws = t.sched_waiters in\n  t.sched_waiters <- [];\n  let status = dtp_sched_task_status t in\n  List.iter (fun wid ->\n    let w = dtp_sched_task wid in\n    w.sched_wait <- SchedWaitNone;\n    dtp_sched_enqueue w (Obj.repr status)) ws;\n  if t.sched_tid = !dtp_sched_main_tid then begin\n    match st with\n    | SchedDone v -> dtp_sched_main_result := Some v\n    | SchedFailed (e, bt) -> dtp_sched_main_exn := Some (e, bt)\n    | _ -> ()\n  end;\n  match Hashtbl.find_opt dtp_sched_scopes t.sched_scope with\n  | Some s ->\n    s.sched_tasks <- List.filter (fun x -> x <> t.sched_tid) s.sched_tasks;\n    s.sched_completed <- s.sched_completed + 1;\n    dtp_sched_wake_scope s\n  | None -> ()\n\nlet dtp_sched_remove_waiter t =\n  match t.sched_wait with\n  | SchedWaitTask id ->\n    let tg = dtp_sched_task id in\n    tg.sched_waiters <- List.filter (fun x -> x <> t.sched_tid) tg.sched_waiters\n  | SchedWaitScope id ->\n    let s = dtp_sched_scope id in\n    s.sched_waiters <- List.filter (fun x -> x <> t.sched_tid) s.sched_waiters\n  | SchedWaitTimed | SchedWaitNone -> ()\n\nlet dtp_sched_cancel_task t =\n  let terminal = match t.sched_state with\n    | SchedDone _ | SchedFailed _ | SchedCancelled -> true\n    | _ -> false\n  in\n  if t.sched_cancel || terminal then ()\n  else begin\n    t.sched_cancel <- true;\n    match t.sched_state with\n    | SchedQueued _ -> if t.sched_start <> None then dtp_sched_finish t SchedCancelled\n      else t.sched_state <- SchedQueued (Obj.repr 1)\n    | SchedSuspended ->\n      let code = match t.sched_wait with\n        | SchedWaitTask _ -> 1\n        | SchedWaitScope _ | SchedWaitTimed -> 3\n        | SchedWaitNone -> 1\n      in\n      dtp_sched_remove_waiter t;\n      dtp_sched_timeouts := List.filter (fun (w, _, _) -> w <> t.sched_tid) !dtp_sched_timeouts;\n      dtp_sched_enqueue t (Obj.repr code)\n    | _ -> ()\n  end\n\nlet dtp_sched_cancel_scope_tasks sid =\n  let s = dtp_sched_scope sid in\n  List.iter (fun id -> dtp_sched_cancel_task (dtp_sched_task id)) s.sched_tasks\n\nlet dtp_sched_effc (type a) (eff : a Effect.t)\n  : ((a, Obj.t) Effect.Deep.continuation -> Obj.t) option =\n  match eff with\n  | SchedYield -> Some (fun k -> Obj.repr (SchedStepYield (Obj.repr k)))\n  | SchedAwait id -> Some (fun k -> Obj.repr (SchedStepAwait (id, Obj.repr k)))\n  | SchedWaitScope id -> Some (fun k -> Obj.repr (SchedStepScope (id, Obj.repr k)))\n  | SchedWaitScopeTimeout (n, id) ->\n    Some (fun k -> Obj.repr (SchedStepScopeTimeout (n, id, Obj.repr k)))\n  | _ -> None\n\nlet dtp_sched_run_fresh t =\n  let start = match t.sched_start with\n    | Some f -> f\n    | None -> failwith \"scheduler: no start thunk\" in\n  t.sched_start <- None;\n  let r = Effect.Deep.match_with\n      (fun () -> start ())\n      ()\n      { retc = (fun x -> Obj.repr (SchedStepDone x));\n        exnc = (fun e -> Obj.repr (SchedStepFailed (e, Printexc.get_raw_backtrace ())));\n        effc = dtp_sched_effc } in\n  (Obj.obj r : dtp_sched_step)\n\nlet dtp_sched_run_resume t v =\n  let k = match t.sched_cont with\n    | Some rep -> (Obj.magic rep : (Obj.t, Obj.t) Effect.Deep.continuation)\n    | None -> failwith \"scheduler: no continuation\" in\n  let r = Effect.Deep.continue k v in\n  (Obj.obj r : dtp_sched_step)\n\nlet dtp_sched_new_task scope start =\n  let id = !dtp_sched_next_task in\n  dtp_sched_next_task := id + 1;\n  let t = {\n    sched_tid = id;\n    sched_state = SchedQueued (Obj.repr 0);\n    sched_start = Some start;\n    sched_cont = None;\n    sched_scope = scope;\n    sched_wait = SchedWaitNone;\n    sched_waiters = [];\n    sched_cancel = false;\n    sched_grace = dtp_sched_grace_steps;\n  } in\n  Hashtbl.replace dtp_sched_tasks id t;\n  (match Hashtbl.find_opt dtp_sched_scopes scope with\n   | Some s -> s.sched_tasks <- id :: s.sched_tasks\n   | None -> ());\n  Queue.push id dtp_sched_ready;\n  t\n\nlet dtp_sched_new_scope () =\n  let id = !dtp_sched_next_scope in\n  dtp_sched_next_scope := id + 1;\n  Hashtbl.replace dtp_sched_scopes id {\n    sched_sid = id;\n    sched_tasks = [];\n    sched_failed = None;\n    sched_waiters = [];\n    sched_timeout = false;\n    sched_completed = 0;\n  };\n  id\n\nlet dtp_sched_step t =\n  if t.sched_cancel then t.sched_grace <- t.sched_grace - 1;\n  if t.sched_cancel && t.sched_grace <= 0 then begin\n    (* \231\161\172\228\184\173\230\173\162\239\188\154\231\187\173\229\187\182\232\162\171\228\184\162\229\188\131\239\188\140bracket \231\154\132\229\186\147\229\177\130 finally \228\184\141\228\188\154\232\183\145\239\188\155\229\176\189\229\138\155\230\137\167\232\161\140\230\156\170\229\188\185\229\135\186\231\154\132\n       cleanup\239\188\136\229\174\131\228\187\172\229\143\170\232\131\189\229\129\154\230\151\160\230\149\136\229\186\148/\232\135\170\229\140\133\229\144\171\231\154\132\230\184\133\231\144\134\239\188\154\230\140\130\232\181\183\231\130\185\228\185\139\229\164\150\230\178\161\230\156\137 handler \230\160\136\239\188\137\227\128\130 *)\n    dtp_cleanup_run_all_for t.sched_tid;\n    dtp_cleanup_forget t.sched_tid;\n    dtp_sched_finish t SchedCancelled;\n    None\n  end\n  else Some (match t.sched_start with\n    | Some _ -> dtp_sched_run_fresh t\n    | None -> match t.sched_state with\n      | SchedQueued v -> t.sched_state <- SchedRunning; dtp_sched_run_resume t v\n      | _ -> failwith \"scheduler: bad task state\")\n\nlet dtp_sched_apply t (st : dtp_sched_step) =\n  match st with\n  | SchedStepYield krep ->\n    t.sched_cont <- Some krep;\n    t.sched_wait <- SchedWaitNone;\n    dtp_sched_enqueue t (Obj.repr (if t.sched_cancel then 1 else 0))\n  | SchedStepAwait (id, krep) ->\n    t.sched_cont <- Some krep;\n    t.sched_wait <- SchedWaitTask id;\n    t.sched_state <- SchedSuspended;\n    let tg = dtp_sched_task id in\n    tg.sched_waiters <- t.sched_tid :: tg.sched_waiters\n  | SchedStepScope (id, krep) ->\n    t.sched_cont <- Some krep;\n    t.sched_wait <- SchedWaitScope id;\n    t.sched_state <- SchedSuspended;\n    let s = dtp_sched_scope id in\n    s.sched_waiters <- t.sched_tid :: s.sched_waiters\n  | SchedStepScopeTimeout (n, id, krep) ->\n    t.sched_cont <- Some krep;\n    t.sched_wait <- SchedWaitTimed;\n    t.sched_state <- SchedSuspended;\n    let s = dtp_sched_scope id in\n    s.sched_waiters <- t.sched_tid :: s.sched_waiters;\n    (* n \230\152\175\227\128\140\229\188\128\229\167\139\231\173\137\229\190\133\228\185\139\229\144\142\227\128\141\231\154\132\232\176\131\229\186\166\230\173\165\233\162\132\231\174\151\239\188\154\230\173\166\232\163\133\232\191\153\230\172\161\231\173\137\229\190\133\231\154\132\233\130\163\228\184\128\230\173\165\228\184\141\231\174\151\227\128\130 *)\n    dtp_sched_timeouts := (t.sched_tid, id, n + 1) :: !dtp_sched_timeouts\n  | SchedStepDone v ->\n    (* \230\173\163\229\184\184\231\187\147\230\157\159\239\188\154bracket \229\183\178\232\135\170\232\161\140\229\188\185\229\135\186\239\188\155\230\174\139\231\149\153\239\188\136\229\188\130\229\184\184\232\190\185\232\167\146\239\188\137\228\185\159\228\184\128\229\185\182\230\184\133\230\142\137\227\128\130 *)\n    dtp_cleanup_run_all_for t.sched_tid;\n    dtp_cleanup_forget t.sched_tid;\n    dtp_sched_finish t (if t.sched_cancel then SchedCancelled else SchedDone v)\n  | SchedStepFailed (e, bt) ->\n    (* \229\188\130\229\184\184\231\169\191\232\191\135\231\186\164\231\168\139\230\160\185 handler\239\188\154\232\162\171\228\184\162\229\188\131\231\154\132\231\187\173\229\187\182\233\135\140\231\154\132 bracket cleanup \229\156\168\232\191\153\233\135\140\229\133\156\229\186\149\227\128\130 *)\n    dtp_cleanup_run_all_for t.sched_tid;\n    dtp_cleanup_forget t.sched_tid;\n    if t.sched_tid = !dtp_sched_main_tid then dtp_sched_finish t (SchedFailed (e, bt))\n    else begin\n      let s = dtp_sched_scope t.sched_scope in\n      if s.sched_failed = None then s.sched_failed <- Some (dtp_sched_exn_msg e);\n      dtp_sched_finish t (SchedFailed (e, bt));\n      dtp_sched_cancel_scope_tasks t.sched_scope\n    end\n\nlet dtp_sched_tick () =\n  let expired = ref [] in\n  dtp_sched_timeouts := List.map (fun (w, sc, n) -> (w, sc, n - 1)) !dtp_sched_timeouts;\n  dtp_sched_timeouts := List.filter (fun (w, sc, n) ->\n    if n > 0 then true else (expired := (w, sc) :: !expired; false)) !dtp_sched_timeouts;\n  List.iter (fun (_, sc) ->\n    let s = dtp_sched_scope sc in\n    if not s.sched_timeout then begin\n      s.sched_timeout <- true;\n      dtp_sched_cancel_scope_tasks sc\n    end) !expired\n\nlet dtp_sched_runnable t =\n  match t.sched_state with SchedQueued _ -> true | _ -> false\n\nlet dtp_sched_run_one t =\n  if dtp_sched_runnable t then begin\n    dtp_sched_current := t.sched_tid;\n    dtp_cleanup_fiber_set t.sched_tid;\n    (match dtp_sched_step t with\n     | Some st -> dtp_sched_apply t st\n     | None -> ());\n    dtp_cleanup_fiber_set (-1);\n    dtp_sched_current := -1\n  end\n\nlet dtp_sched_deadlock () = failwith \"scheduler: deadlock (no runnable task)\"\n\nlet dtp_sched_loop () =\n  let rec loop () =\n    if !dtp_sched_main_result <> None || !dtp_sched_main_exn <> None then ()\n    else if Queue.is_empty dtp_sched_ready then dtp_sched_deadlock ()\n    else begin\n      let tid = Queue.pop dtp_sched_ready in\n      dtp_sched_run_one (dtp_sched_task tid);\n      dtp_sched_tick ();\n      loop ()\n    end\n  in loop ()\n\nlet dtp_sched_drain () =\n  let rec loop () =\n    if Queue.is_empty dtp_sched_ready then ()\n    else begin\n      let tid = Queue.pop dtp_sched_ready in\n      dtp_sched_run_one (dtp_sched_task tid);\n      loop ()\n    end\n  in loop ()\n\nlet dtp_sched_cancel_leftovers () =\n  Hashtbl.iter (fun _ t -> match t.sched_state with\n    | SchedDone _ | SchedFailed _ | SchedCancelled -> ()\n    | _ -> dtp_sched_cancel_task t) dtp_sched_tasks\n\nlet dtp_sched_main (th : unit -> 'a) : 'a =\n  dtp_sched_reset ();\n  ignore (dtp_sched_new_scope ());\n  let main = dtp_sched_new_task 0 (fun () -> Obj.repr (th ())) in\n  dtp_sched_main_tid := main.sched_tid;\n  (try dtp_sched_loop ()\n   with e -> dtp_sched_cancel_leftovers (); dtp_sched_drain (); raise e);\n  dtp_sched_cancel_leftovers ();\n  dtp_sched_drain ();\n  match !dtp_sched_main_exn with\n  | Some (e, bt) -> Printexc.raise_with_backtrace e bt\n  | None -> match !dtp_sched_main_result with\n    | Some v -> (Obj.obj v : 'a)\n    | None -> failwith \"scheduler: main did not finish\"\n\n(* internal scheduler helpers (used by dtp_sched_main and the obs tid lookup) *)\n\nlet dtp_sched_fork (scope : int) (f : int -> 'a) : int =\n  (dtp_sched_new_task scope (fun () -> Obj.repr (f 0))).sched_tid\n\nlet dtp_sched_current_task () =\n  if !dtp_sched_current < 0 then failwith \"scheduler: no current fiber\"\n  else dtp_sched_task !dtp_sched_current\n\nlet dtp_sched_yield () : int = Effect.perform SchedYield\n\nlet dtp_sched_is_cancelled () : int =\n  match Hashtbl.find_opt dtp_sched_tasks !dtp_sched_current with\n  | Some t -> if t.sched_cancel then 1 else 0\n  | None -> 0\n\nlet dtp_sched_await (id : int) : int =\n  let self = dtp_sched_current_task () in\n  if self.sched_cancel then begin ignore (Effect.perform SchedYield); 1 end\n  else begin\n    let target = dtp_sched_task id in\n    match target.sched_state with\n    | SchedDone _ | SchedFailed _ | SchedCancelled -> dtp_sched_task_status target\n    | _ -> Effect.perform (SchedAwait id)\n  end\n\nlet dtp_sched_task_result (id : int) : 'a =\n  match (dtp_sched_task id).sched_state with\n  | SchedDone v -> Obj.obj v\n  | _ -> failwith \"scheduler: task has no result\"\n\nlet dtp_sched_task_error (id : int) : string =\n  match (dtp_sched_task id).sched_state with\n  | SchedFailed (e, _) -> dtp_sched_exn_msg e\n  | _ -> \"\"\n\nlet dtp_sched_cancel_task_prim (id : int) : int =\n  dtp_sched_cancel_task (dtp_sched_task id);\n  0\n\nlet dtp_sched_cancel_scope (id : int) : int =\n  dtp_sched_cancel_scope_tasks id;\n  0\n\nlet dtp_sched_scope_status (s : dtp_sched_scope) : int =\n  if s.sched_timeout then 2\n  else if s.sched_failed <> None then 1\n  else 0\n\nlet dtp_sched_scope_wait (id : int) : int =\n  let s = dtp_sched_scope id in\n  let self = dtp_sched_current_task () in\n  if self.sched_cancel then begin ignore (Effect.perform SchedYield); 3 end\n  else if s.sched_tasks = [] then dtp_sched_scope_status s\n  else Effect.perform (SchedWaitScope id)\n\nlet dtp_sched_scope_wait_timeout (steps : int) (id : int) : int =\n  let s = dtp_sched_scope id in\n  let self = dtp_sched_current_task () in\n  if self.sched_cancel then begin ignore (Effect.perform SchedYield); 3 end\n  else if s.sched_tasks = [] then dtp_sched_scope_status s\n  else if steps <= 0 then begin\n    s.sched_timeout <- true;\n    dtp_sched_cancel_scope_tasks id;\n    Effect.perform (SchedWaitScope id)\n  end else\n    Effect.perform (SchedWaitScopeTimeout (steps, id))\n\nlet dtp_sched_scope_error (id : int) : string =\n  let s = dtp_sched_scope id in\n  match s.sched_failed with\n  | Some msg -> msg\n  | None -> \"\"\n\nlet dtp_sched_scope_count (id : int) : int =\n  (dtp_sched_scope id).sched_completed\n"
 
 # 1030 "Vuna/Target/Ocaml/Term.vuna"
 let v_dtThreadRuntime = "(* ------------------------------------------------------------------ *)\n(* Threads and synchronization primitives (OCaml 5 domains).           *)\n(* ------------------------------------------------------------------ *)\n\ntype dtp_thread_handle = {\n  mutable dtp_th_done : bool;\n  mutable dtp_th_value : Obj.t;\n  dtp_th_domain : Obj.t Domain.t;\n}\n\nlet dtp_thread_spawn (th : int -> 'a) : Obj.t =\n  let d = Domain.spawn (fun () -> Obj.repr (th 0)) in\n  Obj.repr { dtp_th_done = false; dtp_th_value = Obj.repr (); dtp_th_domain = d }\n\nlet dtp_thread_join (t : Obj.t) : 'a =\n  let h : dtp_thread_handle = Obj.obj t in\n  if h.dtp_th_done then Obj.obj h.dtp_th_value\n  else if Domain.get_id h.dtp_th_domain = Domain.self () then failwith \"thread: join self\"\n  else begin\n    let v = Domain.join h.dtp_th_domain in\n    h.dtp_th_value <- v;\n    h.dtp_th_done <- true;\n    Obj.obj v\n  end\n\nlet dtp_thread_yield () : int =\n  (try Unix.sleepf 0.0 with _ -> ());\n  0\n\nlet dtp_thread_id () : int = (Domain.self () :> int)\n\nlet dtp_thread_parallelism () : int = Domain.recommended_domain_count ()\n\nlet dtp_mutex_new () : Obj.t = Obj.repr (Mutex.create ())\nlet dtp_mutex_lock (m : Obj.t) : int = Mutex.lock (Obj.obj m); 0\nlet dtp_mutex_try_lock (m : Obj.t) : bool = Mutex.try_lock (Obj.obj m)\nlet dtp_mutex_unlock (m : Obj.t) : int = Mutex.unlock (Obj.obj m); 0\n\nlet dtp_condvar_new () : Obj.t = Obj.repr (Condition.create ())\nlet dtp_condvar_wait (c : Obj.t) (m : Obj.t) : int =\n  Condition.wait (Obj.obj c) (Obj.obj m);\n  0\nlet dtp_condvar_signal (c : Obj.t) : int = Condition.signal (Obj.obj c); 0\nlet dtp_condvar_broadcast (c : Obj.t) : int = Condition.broadcast (Obj.obj c); 0\n\nlet dtp_atomic_new (v : int) : Obj.t = Obj.repr (Atomic.make v)\nlet dtp_atomic_load (a : Obj.t) : int = Atomic.get (Obj.obj a)\nlet dtp_atomic_store (a : Obj.t) (v : int) : int =\n  Atomic.set (Obj.obj a) v;\n  0\nlet dtp_atomic_fetch_add (a : Obj.t) (v : int) : int =\n  Atomic.fetch_and_add (Obj.obj a) v\nlet dtp_atomic_exchange (a : Obj.t) (v : int) : int = Atomic.exchange (Obj.obj a) v\nlet dtp_atomic_compare_exchange (a : Obj.t) (expected : int) (desired : int) : int =\n  let cell : int Atomic.t = Obj.obj a in\n  let rec loop () =\n    let prev = Atomic.get cell in\n    if prev <> expected then prev\n    else if Atomic.compare_and_set cell expected desired then prev\n    else loop ()\n  in\n  loop ()\n"
@@ -487,82 +487,82 @@ let v_inlineText = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (i
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ) else B_dData_dMaybe.C_Maybe_Nothing))))))))))))))))))))))))))))))))))))))))))))))))))
 
-# 2455 "Vuna/Target/Ocaml/Term.vuna"
+# 2456 "Vuna/Target/Ocaml/Term.vuna"
 let v_dtDefLocsRefRuntime = "let dt_def_locs_raw_ref : string ref = ref \"\"\nlet dt_set_locs_raw (raw : string) : unit =\n  dt_def_locs_raw_ref := raw\n"
 
 # 2429 "Vuna/Target/Ocaml/Term.vuna"
-let v_dtRuntimeWith = (fun (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (usesHost : bool) (usesSched : bool) (usesEff : bool) (usesStr : bool) (usesArr : bool) (usesBuf : bool) -> (let needsSched = (if usesSched then true else usesObs) in (let usesEffRt = (if (if usesEff then true else needsSched) then true else usesHost) in (String.concat "" [v_dtRuntime; v_dtPrimRuntime; (if usesStr then v_dtStrRuntime else ""); (if usesArr then v_dtArrRuntime else ""); (if usesBuf then v_dtBufRuntime else ""); (if usesEffRt then v_dtEffRuntimeHead else ""); (if usesEffRt then v_dtEffRuntimeFull else ""); (if usesEffRt then v_dtEffScopedRuntime else ""); (if usesEffRt then v_dtEffBracketRuntime else ""); (if usesEffRt then v_dtEffRuntimeTail else ""); (if usesFloat then v_dtFloatRuntime else ""); v_dtDefLocsRefRuntime; (v_dtReporterRuntimeWith usesEffRt); (if needsSched then v_dtSchedRuntime else ""); (if usesHost then v_dtHostRuntime else ""); (if usesTrace then v_dtLogRuntime else ""); (if usesObs then v_dtObsRuntime else "")]))))
+let v_dtRuntimeWith = (fun (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (usesHost : bool) (entryIsAction : bool) (usesEff : bool) (usesStr : bool) (usesArr : bool) (usesBuf : bool) -> (let needsSched = (if entryIsAction then true else usesObs) in (let usesEffRt = (if (if usesEff then true else needsSched) then true else usesHost) in (String.concat "" [v_dtRuntime; v_dtPrimRuntime; (if usesStr then v_dtStrRuntime else ""); (if usesArr then v_dtArrRuntime else ""); (if usesBuf then v_dtBufRuntime else ""); (if usesEffRt then v_dtEffRuntimeHead else ""); (if usesEffRt then v_dtEffRuntimeFull else ""); (if usesEffRt then v_dtEffScopedRuntime else ""); (if usesEffRt then v_dtEffBracketRuntime else ""); (if usesEffRt then v_dtEffRuntimeTail else ""); (if usesFloat then v_dtFloatRuntime else ""); v_dtDefLocsRefRuntime; (v_dtReporterRuntimeWith usesEffRt); (if needsSched then v_dtSchedRuntime else ""); (if usesHost then v_dtHostRuntime else ""); (if usesTrace then v_dtLogRuntime else ""); (if usesObs then v_dtObsRuntime else "")]))))
 
-# 2464 "Vuna/Target/Ocaml/Term.vuna"
+# 2465 "Vuna/Target/Ocaml/Term.vuna"
 let v_dtDefLocsUnit = (fun (locs : string) -> ((if (locs = "") then "let dt_def_locs_raw = \"\"\n" else (String.concat "" ["let dt_def_locs_raw = "; locs; "\n"])) ^ "let () = Vuna_runtime.dt_set_locs_raw dt_def_locs_raw\n"))
 
-# 2473 "Vuna/Target/Ocaml/Term.vuna"
+# 2474 "Vuna/Target/Ocaml/Term.vuna"
 let v_dtListBridge = (fun (mc0 : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__184) -> (let nilMl = ((Vuna_dTarget_dOcaml_dDecl.v_ctorOcamlName (Vuna_dIr_dModel.v_irListFamilyOf dtb__184)) (Vuna_dIr_dModel.v_irListNilOf dtb__184)) in (let consMl = ((Vuna_dTarget_dOcaml_dDecl.v_ctorOcamlName (Vuna_dIr_dModel.v_irListFamilyOf dtb__184)) (Vuna_dIr_dModel.v_irListConsOf dtb__184)) in (String.concat "" ["\nlet dtp_unpack (s : string) =\n  let rec go i acc = if i < 0 then acc else go (i - 1) ("; consMl; " (Char.code (String.unsafe_get s i), acc)) in\n  go (String.length s - 1) "; nilMl; "\nlet dtp_pack xs =\n  let rec len n l = match l with "; nilMl; " -> n | "; consMl; " (_, rest) -> len (n + 1) rest in\n  let buf = Bytes.create (len 0 xs) in\n  let rec go i l = match l with\n    | "; nilMl; " -> ()\n    | "; consMl; " (x, rest) -> Bytes.unsafe_set buf i (Char.chr x); go (i + 1) rest\n  in\n  (go 0 xs; Bytes.unsafe_to_string buf)\n\nlet dtp_listOf xs = List.fold_right (fun x acc -> "; consMl; " (x, acc)) xs "; nilMl; "\nlet dtp_ocamlOf xs =\n  let rec go l = match l with "; nilMl; " -> [] | "; consMl; " (x, rest) -> x :: go rest in\n  go xs\n\nlet dtp_concatMany xs =\n  let rec len acc l = match l with "; nilMl; " -> acc | "; consMl; " (x, rest) -> len (acc + String.length x) rest in\n  let n = len 0 xs in\n  let buf = Bytes.create n in\n  let rec put off l = match l with\n    | "; nilMl; " -> ()\n    | "; consMl; " (x, rest) ->\n      let k = String.length x in\n      Bytes.blit_string x 0 buf off k;\n      put (off + k) rest\n  in\n  (put 0 xs; Bytes.unsafe_to_string buf)\n\nlet dtp_substTemplate tmpl xs =\n  let args = Array.of_list (dtp_ocamlOf xs) in\n  let n = String.length tmpl and na = Array.length args in\n  let rec scan_len i acc =\n    if i >= n then acc\n    else if tmpl.[i] = '<' then begin\n      let j = ref (i + 1) and k = ref 0 in\n      while !j < n && tmpl.[!j] >= '0' && tmpl.[!j] <= '9' do\n        k := !k * 10 + (Char.code tmpl.[!j] - 48); incr j\n      done;\n      if !j < n && tmpl.[!j] = '>' && !j > i + 1 then\n        if !k < na then scan_len (!j + 1) (acc + String.length args.(!k))\n        else scan_len (!j + 1) (acc + (!j - i + 1))\n      else scan_len (i + 1) (acc + 1)\n    end else scan_len (i + 1) (acc + 1)\n  in\n  let out = Bytes.create (scan_len 0 0) in\n  let rec fill i o =\n    if i >= n then o\n    else if tmpl.[i] = '<' then begin\n      let j = ref (i + 1) and k = ref 0 in\n      while !j < n && tmpl.[!j] >= '0' && tmpl.[!j] <= '9' do\n        k := !k * 10 + (Char.code tmpl.[!j] - 48); incr j\n      done;\n      if !j < n && tmpl.[!j] = '>' && !j > i + 1 then\n        if !k < na then begin\n          let s = args.(!k) in\n          Bytes.blit_string s 0 out o (String.length s);\n          fill (!j + 1) (o + String.length s)\n        end else begin\n          let l = !j - i + 1 in\n          Bytes.blit_string tmpl i out o l;\n          fill (!j + 1) (o + l)\n        end\n      else (Bytes.set out o '<'; fill (i + 1) (o + 1))\n    end else (Bytes.set out o tmpl.[i]; fill (i + 1) (o + 1))\n  in\n  let m = fill 0 0 in\n  Bytes.sub_string out 0 m\n"])))
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2562 "Vuna/Target/Ocaml/Term.vuna"
+# 2563 "Vuna/Target/Ocaml/Term.vuna"
 let v_sortLocRows = (fun (rows : string B_dData_dList.t_List) -> ((B_dData_dSort.v_sortBy (fun (a : string) (b : string) -> (((B_dClass_dOrd.v__x60__x61_ B_dData_dString.v_Ord_u771918f7a616b309_uString) (Obj.magic a)) (Obj.magic b)))) rows))
 
-# 2565 "Vuna/Target/Ocaml/Term.vuna"
+# 2566 "Vuna/Target/Ocaml/Term.vuna"
 let v_locRowOf = (fun (mc0 : (string) -> string) (mc1 : (string) -> string) (mc2 : (string, string, int) B_dData_dTuple.t_Tuple3) -> (match mc2 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__185; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__186; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__187 } -> (String.concat "" [(mc1 dtb__185); "."; (Vuna_dTarget_dOcaml_dDecl.v_valueName dtb__185); "\n"; dtb__185; "\n"; (mc0 dtb__186); ":"; (string_of_int dtb__187); "\n"])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2558 "Vuna/Target/Ocaml/Term.vuna"
+# 2559 "Vuna/Target/Ocaml/Term.vuna"
 let v_dtDefLocTable = (fun (norm : (string) -> string) (unitOf : (string) -> string) (rows : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) -> (Vuna_dTarget_dOcaml_dDecl.v_ocamlString (B_dData_dList.dtp_concatMany (v_sortLocRows ((B_dData_dList.v_map ((v_locRowOf norm) unitOf)) rows)))))
 
-# 2591 "Vuna/Target/Ocaml/Term.vuna"
+# 2592 "Vuna/Target/Ocaml/Term.vuna"
 let v_mkGenStWith = (fun (norm : (string) -> string) (qc : Vuna_dTarget_dOcaml_dDecl.t_QualCtx) (shared : Vuna_dIr_dModel.t_IrShared) -> { f_GenSt_gsShared = shared; f_GenSt_gsQual = qc; f_GenSt_gsDeps = B_dData_dList.C_List_Nil; f_GenSt_gsNormPath = norm })
 
-# 2588 "Vuna/Target/Ocaml/Term.vuna"
+# 2589 "Vuna/Target/Ocaml/Term.vuna"
 let v_mkGenSt = (fun (qc : Vuna_dTarget_dOcaml_dDecl.t_QualCtx) (shared : Vuna_dIr_dModel.t_IrShared) -> (((v_mkGenStWith (fun (p : string) -> p)) qc) shared))
 
-# 2595 "Vuna/Target/Ocaml/Term.vuna"
+# 2596 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsAddDep = (fun (st : t_GenSt) (unit : string) -> (if (if (unit = "") then true else ((B_dData_dList.v_memName unit) (st).f_GenSt_gsDeps)) then st else { f_GenSt_gsShared = (st).f_GenSt_gsShared; f_GenSt_gsQual = (st).f_GenSt_gsQual; f_GenSt_gsDeps = (B_dData_dList.C_List__x58__x58_ (unit, (st).f_GenSt_gsDeps)); f_GenSt_gsNormPath = (st).f_GenSt_gsNormPath }))
 
-# 2603 "Vuna/Target/Ocaml/Term.vuna"
+# 2604 "Vuna/Target/Ocaml/Term.vuna"
 let v_genValueRef = (fun (st : t_GenSt) (name : string) -> (let p = ((Vuna_dTarget_dOcaml_dDecl.v_qualValueText (st).f_GenSt_gsQual) name) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf p); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_gsAddDep st) (B_dData_dTuple_dOps.v_secondOf p)) }))
 
-# 2610 "Vuna/Target/Ocaml/Term.vuna"
+# 2611 "Vuna/Target/Ocaml/Term.vuna"
 let v_genCtorRef = (fun (st : t_GenSt) (family : string) (ctor : string) -> (let p = (((Vuna_dTarget_dOcaml_dDecl.v_qualCtorText (st).f_GenSt_gsQual) family) ctor) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf p); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_gsAddDep st) (B_dData_dTuple_dOps.v_secondOf p)) }))
 
-# 2617 "Vuna/Target/Ocaml/Term.vuna"
+# 2618 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsDepOfFamily = (fun (st : t_GenSt) (family : string) -> (let unit = ((Vuna_dTarget_dOcaml_dDecl.v_unitOfTbl ((st).f_GenSt_gsQual).Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcDatas) family) in (if (if (unit = "") then true else (unit = ((st).f_GenSt_gsQual).Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcUnit)) then st else ((v_gsAddDep st) unit))))
 
-# 2623 "Vuna/Target/Ocaml/Term.vuna"
+# 2624 "Vuna/Target/Ocaml/Term.vuna"
 let v_recordLabelOf = (fun (st : t_GenSt) (family : string) (label : string) -> (let unit = ((Vuna_dTarget_dOcaml_dDecl.v_unitOfTbl ((st).f_GenSt_gsQual).Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcDatas) family) in (if (if (unit = "") then true else (unit = ((st).f_GenSt_gsQual).Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcUnit)) then label else (String.concat "" [unit; "."; label]))))
 
-# 2631 "Vuna/Target/Ocaml/Term.vuna"
+# 2632 "Vuna/Target/Ocaml/Term.vuna"
 let v_bridgeUnitOf = (fun (st : t_GenSt) -> (match ((st).f_GenSt_gsShared).Vuna_dIr_dModel.f_IrShared_irSharedListFam with
   | B_dData_dMaybe.C_Maybe_Just (dtb__188) -> ((Vuna_dTarget_dOcaml_dDecl.v_unitOfTbl ((st).f_GenSt_gsQual).Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcDatas) (Vuna_dIr_dModel.v_irListFamilyOf dtb__188))
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2637 "Vuna/Target/Ocaml/Term.vuna"
+# 2638 "Vuna/Target/Ocaml/Term.vuna"
 let v_replaceAll = (fun (old : string) (new_ : string) (text : string) -> ((B_dData_dString.v_join new_) ((B_dData_dString.v_split old) text)))
 
-# 2640 "Vuna/Target/Ocaml/Term.vuna"
+# 2641 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_qualifyBridgeNames = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) (mc2 : string) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__189, dtb__190) -> (((v_qualifyBridgeNames mc0) dtb__190) (((v_replaceAll dtb__189) (String.concat "" [mc0; "."; dtb__189])) mc2))
   | B_dData_dList.C_List_Nil -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2645 "Vuna/Target/Ocaml/Term.vuna"
+# 2646 "Vuna/Target/Ocaml/Term.vuna"
 let v_qualifyBridgeText = (fun (unit : string) (text : string) -> (if (unit = "") then text else (((v_qualifyBridgeNames unit) Vuna_dTarget_dOcaml_dRuntime.v_ocamlRtHelperNames) text)))
 
-# 2649 "Vuna/Target/Ocaml/Term.vuna"
+# 2650 "Vuna/Target/Ocaml/Term.vuna"
 let v_genBridgeRef = (fun (st : t_GenSt) (text : string) -> (let unit = (v_bridgeUnitOf st) in { B_dData_dTuple.f_Tuple2_t2_u0 = ((v_qualifyBridgeText unit) text); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_gsAddDep st) unit) }))
 
-# 2676 "Vuna/Target/Ocaml/Term.vuna"
+# 2677 "Vuna/Target/Ocaml/Term.vuna"
 let v_ocamlLitText = (fun (s : string) -> (if ((let b = s in let k = 0 in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 45) then (String.concat "" ["("; s; ")"]) else s))
 
-# 2692 "Vuna/Target/Ocaml/Term.vuna"
+# 2693 "Vuna/Target/Ocaml/Term.vuna"
 let v_isEffThunkAlt = (fun (alt : Vuna_dIr_dModel.t_IrAlt) -> (let nd_uscrut1 = (Vuna_dIr_dModel.v_irAltCtorOf alt) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | B_dData_dMaybe.C_Maybe_Just (dtb__191) -> (match dtb__191 with
@@ -572,20 +572,20 @@ let v_isEffThunkAlt = (fun (alt : Vuna_dIr_dModel.t_IrAlt) -> (let nd_uscrut1 = 
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 2918 "Vuna/Target/Ocaml/Term.vuna"
+# 2919 "Vuna/Target/Ocaml/Term.vuna"
 let v_ioParamNames = (B_dData_dList.C_List__x58__x58_ ("dtio_0", (B_dData_dList.C_List__x58__x58_ ("dtio_1", (B_dData_dList.C_List__x58__x58_ ("dtio_2", (B_dData_dList.C_List__x58__x58_ ("dtio_3", B_dData_dList.C_List_Nil))))))))
 
-# 2921 "Vuna/Target/Ocaml/Term.vuna"
+# 2922 "Vuna/Target/Ocaml/Term.vuna"
 let[@tail_mod_cons] rec v_takeNames = (fun (n : int) (names : string B_dData_dList.t_List) -> (if (n <= 0) then B_dData_dList.C_List_Nil else (match names with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__194, dtb__195) -> (B_dData_dList.C_List__x58__x58_ (dtb__194, ((v_takeNames (n - 1)) dtb__195)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 2907 "Vuna/Target/Ocaml/Term.vuna"
+# 2908 "Vuna/Target/Ocaml/Term.vuna"
 let v_effThunkText = (fun (_uctor : string) (unitTy : string) (rt : string) (arity : int) -> (let argText = ((Vuna_dTarget_dOcaml_dRender.v_joinWith " ") ((v_takeNames arity) v_ioParamNames)) in (if (arity = 0) then (String.concat "" ["(Obj.repr (fun (_ : "; unitTy; ") -> "; rt; "))"]) else (String.concat "" ["(fun "; argText; " -> Obj.repr (fun (_ : "; unitTy; ") -> "; rt; " "; argText; "))"]))))
 
-# 2964 "Vuna/Target/Ocaml/Term.vuna"
+# 2965 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genRecordFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__196, dtb__197) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__198, dtb__199) -> (match ((((v_genRecordFields mc0) mc1) dtb__197) dtb__199) with
@@ -604,16 +604,16 @@ let rec v_genRecordFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (int, str
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2977 "Vuna/Target/Ocaml/Term.vuna"
+# 2978 "Vuna/Target/Ocaml/Term.vuna"
 let v_nonErasedBinderText = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrBinder_irBinderId = dtb__203; Vuna_dIr_dModel.f_IrBinder_irBinderName = dtb__204; Vuna_dIr_dModel.f_IrBinder_irBinderErased = dtb__205; Vuna_dIr_dModel.f_IrBinder_irBinderTy = dtb__206 } -> (if dtb__205 then "" else (Vuna_dTarget_dOcaml_dDecl.v_irBinderText mc0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3014 "Vuna/Target/Ocaml/Term.vuna"
+# 3015 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsWithTyDeps = (fun (st : t_GenSt) (ty : Vuna_dIr_dModel.t_IrTy) -> (((B_dData_dList.v_foldl (fun (acc : t_GenSt) (unit : string) -> ((v_gsAddDep acc) unit))) st) ((Vuna_dTarget_dOcaml_dDecl.v_irTyDeclDeps (st).f_GenSt_gsQual) (B_dData_dList.C_List__x58__x58_ (ty, B_dData_dList.C_List_Nil)))))
 
-# 2984 "Vuna/Target/Ocaml/Term.vuna"
+# 2985 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genLamParams = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__207, dtb__208) -> (if (dtb__207).Vuna_dIr_dModel.f_IrBinder_irBinderErased then ((v_genLamParams mc0) dtb__208) else (match (dtb__207).Vuna_dIr_dModel.f_IrBinder_irBinderTy with
   | B_dData_dMaybe.C_Maybe_Just (dtb__209) -> (if (Vuna_dIr_dModel.v_irTyAnnotatable dtb__209) then (let st1 = ((v_gsWithTyDeps mc0) dtb__209) in (let annotation = (B_dData_dMaybe.C_Maybe_Just (((Vuna_dTarget_dOcaml_dDecl.v_irTyText (mc0).f_GenSt_gsQual) dtb__209))) in ((Base_dCommon.v_bind ((v_genLamParams st1) dtb__208)) (fun (p : ((string, string B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
@@ -626,13 +626,13 @@ let rec v_genLamParams = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrBinder 
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 3005 "Vuna/Target/Ocaml/Term.vuna"
+# 3006 "Vuna/Target/Ocaml/Term.vuna"
 and v_genLamParamsUnannotated = (fun (st : t_GenSt) (b : Vuna_dIr_dModel.t_IrBinder) (rest : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_genLamParams st) rest)) (fun (p : ((string, string B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__212; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__213 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dDecl.v_irBinderText b); B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dMaybe.C_Maybe_Nothing }, dtb__212)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__213 }))
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 3017 "Vuna/Target/Ocaml/Term.vuna"
+# 3018 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_hasCatchAll = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__214, dtb__215) -> (match (Vuna_dIr_dModel.v_irAltCtorOf dtb__214) with
   | B_dData_dMaybe.C_Maybe_Nothing -> true
@@ -643,7 +643,7 @@ let rec v_hasCatchAll = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3064 "Vuna/Target/Ocaml/Term.vuna"
+# 3065 "Vuna/Target/Ocaml/Term.vuna"
 let[@tail_mod_cons] rec v_recordPatFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__217, dtb__218) -> (match mc3 with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
@@ -654,16 +654,16 @@ let[@tail_mod_cons] rec v_recordPatFields = (fun (mc0 : t_GenSt) (mc1 : string) 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3114 "Vuna/Target/Ocaml/Term.vuna"
+# 3115 "Vuna/Target/Ocaml/Term.vuna"
 let v_termOrImpossible = (fun (mc0 : Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe) (mc1 : Vuna_dTarget_dOcaml_dModel.t_OTerm) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Nothing -> mc1
   | B_dData_dMaybe.C_Maybe_Just (dtb__221) -> dtb__221
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2658 "Vuna/Target/Ocaml/Term.vuna"
+# 2659 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genIr = (fun (st : t_GenSt) (node : Vuna_dIr_dModel.t_Ir) -> ((v_genIrNode st) node))
-# 2662 "Vuna/Target/Ocaml/Term.vuna"
+# 2663 "Vuna/Target/Ocaml/Term.vuna"
 and v_genAppNode = (fun (st : t_GenSt) (f : Vuna_dIr_dModel.t_Ir) (a : Vuna_dIr_dModel.t_Ir) -> ((Base_dCommon.v_bind ((v_genIr st) f)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__222; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__223 } -> ((Base_dCommon.v_bind ((v_genIr dtb__223) a)) (fun (q : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match q with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__224; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__225 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OApp (dtb__222, dtb__224)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__225 }))
@@ -671,7 +671,7 @@ and v_genAppNode = (fun (st : t_GenSt) (f : Vuna_dIr_dModel.t_Ir) (a : Vuna_dIr_
 )))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 2679 "Vuna/Target/Ocaml/Term.vuna"
+# 2680 "Vuna/Target/Ocaml/Term.vuna"
 and v_genCaseDefault = (fun (st : t_GenSt) (scrut : Vuna_dIr_dModel.t_Ir) (alts : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_genIr st) scrut)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__226; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__227 } -> ((Base_dCommon.v_bind ((v_genArms dtb__227) alts)) (fun (q : ((Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match q with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__228; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__229 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OMatch (dtb__226, dtb__228, (v_hasCatchAll alts))); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__229 }))
@@ -679,7 +679,7 @@ and v_genCaseDefault = (fun (st : t_GenSt) (scrut : Vuna_dIr_dModel.t_Ir) (alts 
 )))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 2698 "Vuna/Target/Ocaml/Term.vuna"
+# 2699 "Vuna/Target/Ocaml/Term.vuna"
 and v_genIrNode = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_Ir) -> (match mc1 with
   | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__230, dtb__231, dtb__232, dtb__233, dtb__234) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__234)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__235; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__236 } -> (let ctorP = (((v_genCtorRef dtb__236) dtb__230) dtb__231) in (let st2 = ((v_gsDepOfFamily (B_dData_dTuple_dOps.v_secondOf ctorP)) dtb__230) in (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw (((((v_effThunkText (B_dData_dTuple_dOps.v_firstOf ctorP)) ((Vuna_dTarget_dOcaml_dDecl.v_irTyText (st2).f_GenSt_gsQual) dtb__232)) (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__235)) dtb__233))); B_dData_dTuple.f_Tuple2_t2_u1 = st2 }))))
@@ -824,7 +824,7 @@ and v_genIrNode = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_Ir) -> (match mc
   | Vuna_dIr_dModel.C_Ir_IrVar (dtb__346) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dModel.C_OTerm_OName ((Vuna_dTarget_dOcaml_dDecl.v_irBinderText dtb__346))); B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 2930 "Vuna/Target/Ocaml/Term.vuna"
+# 2931 "Vuna/Target/Ocaml/Term.vuna"
 and v_genIrArgs = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__347, dtb__348) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__347)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__349; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__350 } -> ((Base_dCommon.v_bind ((v_genIrArgs dtb__350) dtb__348)) (fun (q : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match q with
@@ -836,7 +836,7 @@ and v_genIrArgs = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_Ir B_dData_dList
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 2945 "Vuna/Target/Ocaml/Term.vuna"
+# 2946 "Vuna/Target/Ocaml/Term.vuna"
 and v_genAssignedFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__353, dtb__354) -> ((Base_dCommon.v_bind ((v_genIr mc0) (B_dData_dTuple_dOps.v_secondOf dtb__353))) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__355; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__356 } -> ((Base_dCommon.v_bind (((v_genAssignedFields dtb__356) mc1) dtb__354)) (fun (q : ((string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match q with
@@ -848,7 +848,7 @@ and v_genAssignedFields = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : (string, Vu
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 3024 "Vuna/Target/Ocaml/Term.vuna"
+# 3025 "Vuna/Target/Ocaml/Term.vuna"
 and v_genArms = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__359, dtb__360) -> ((Base_dCommon.v_bind ((v_genArm mc0) dtb__359)) (fun (p : ((Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__361; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__362 } -> ((Base_dCommon.v_bind ((v_genArms dtb__362) dtb__360)) (fun (q : ((Vuna_dTarget_dOcaml_dModel.t_OPat, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match q with
@@ -860,7 +860,7 @@ and v_genArms = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dLis
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 3038 "Vuna/Target/Ocaml/Term.vuna"
+# 3039 "Vuna/Target/Ocaml/Term.vuna"
 and v_genArm = (fun (st : t_GenSt) (alt : Vuna_dIr_dModel.t_IrAlt) -> (let envPats = ((B_dData_dList.v_filter (fun (n : string) -> (n <> ""))) ((B_dData_dList.v_map v_nonErasedBinderText) (Vuna_dIr_dModel.v_irAltBindersOf alt))) in ((Base_dCommon.v_bind ((v_genIr st) (Vuna_dIr_dModel.v_irAltBodyOf alt))) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__365; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__366 } -> (let nd_uscrut8 = (Vuna_dIr_dModel.v_irAltCtorOf alt) in (match nd_uscrut8 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__367) -> (match dtb__367 with
@@ -879,7 +879,7 @@ and v_genArm = (fun (st : t_GenSt) (alt : Vuna_dIr_dModel.t_IrAlt) -> (let envPa
 ))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 3076 "Vuna/Target/Ocaml/Term.vuna"
+# 3077 "Vuna/Target/Ocaml/Term.vuna"
 and v_genNatBranches = (fun (st : t_GenSt) (fresh : int) (zero : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (succ : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (catch : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (let sc = ("dtnat__" ^ (string_of_int fresh)) in (let predExpr = (String.concat "" ["("; sc; " - 1)"]) in (let impossible = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ("(failwith \"DT: impossible branch\")")) in ((Base_dCommon.v_bind (((v_genNatAlt st) zero) B_dData_dMaybe.C_Maybe_Nothing)) (fun (pz : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match pz with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__373; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__374 } -> ((Base_dCommon.v_bind (((v_genNatAlt dtb__374) succ) (B_dData_dMaybe.C_Maybe_Just (predExpr)))) (fun (ps : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match ps with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__375; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__376 } -> ((Base_dCommon.v_bind (((v_genNatAlt dtb__376) catch) (B_dData_dMaybe.C_Maybe_Just (sc)))) (fun (pc : (Vuna_dTarget_dOcaml_dModel.t_OTerm B_dData_dMaybe.t_Maybe, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match pc with
@@ -906,7 +906,7 @@ and v_genNatBranches = (fun (st : t_GenSt) (fresh : int) (zero : Vuna_dIr_dModel
 )))
   | _ -> failwith "DT: impossible branch"
 )))))))
-# 3118 "Vuna/Target/Ocaml/Term.vuna"
+# 3119 "Vuna/Target/Ocaml/Term.vuna"
 and v_genNatAlt = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (mc2 : string B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__383) -> ((Base_dCommon.v_bind ((v_genIr mc0) (Vuna_dIr_dModel.v_irAltBodyOf dtb__383))) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__384; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__385 } -> (match ((B_dData_dList.v_filter (fun (n : string) -> (n <> ""))) ((B_dData_dList.v_map v_nonErasedBinderText) (Vuna_dIr_dModel.v_irAltBindersOf dtb__383))) with
@@ -927,7 +927,7 @@ and v_genNatAlt = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dM
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3194 "Vuna/Target/Ocaml/Term.vuna"
+# 3195 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_anyDefMentions = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__389, dtb__390) -> (match (Vuna_dIr_dModel.v_irDefBody dtb__389) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_anyDefMentions mc0) dtb__390)
@@ -938,20 +938,20 @@ let rec v_anyDefMentions = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Vuna_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3185 "Vuna/Target/Ocaml/Term.vuna"
+# 3186 "Vuna/Target/Ocaml/Term.vuna"
 let v_groupReallyRec = (fun (group : Vuna_dIr_dModel.t_IrGroup) -> (if (Vuna_dIr_dModel.v_irGroupIsRec group) then (let names = ((B_dData_dList.v_map Vuna_dIr_dModel.v_irDefName) (group).Vuna_dIr_dModel.f_IrGroup_irGroupDefs) in ((v_anyDefMentions names) (group).Vuna_dIr_dModel.f_IrGroup_irGroupDefs)) else false))
 
-# 3204 "Vuna/Target/Ocaml/Term.vuna"
+# 3205 "Vuna/Target/Ocaml/Term.vuna"
 let v_bindKeywordOf = (fun (group : Vuna_dIr_dModel.t_IrGroup) (d : Vuna_dIr_dModel.t_IrDef) -> (if (v_groupReallyRec group) then (if (Vuna_dIr_dTail.v_tmcCandidate d) then "let[@tail_mod_cons] rec " else "let rec ") else "let "))
 
-# 3218 "Vuna/Target/Ocaml/Term.vuna"
+# 3219 "Vuna/Target/Ocaml/Term.vuna"
 let v_lineDirectiveOf = (fun (st : t_GenSt) (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefSpan d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | B_dData_dMaybe.C_Maybe_Just (dtb__392) -> (let file = ((st).f_GenSt_gsNormPath (dtb__392).Base_dSource.f_Span_spanFile) in (if (file = "") then "" else (String.concat "" ["# "; (string_of_int (Base_dSource.v_spanStartLine dtb__392)); " "; (Vuna_dTarget_dOcaml_dDecl.v_ocamlString file); "\n"])))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3241 "Vuna/Target/Ocaml/Term.vuna"
+# 3242 "Vuna/Target/Ocaml/Term.vuna"
 let v_genDef = (fun (st : t_GenSt) (d : Vuna_dIr_dModel.t_IrDef) -> (let nd_uscrut2 = (Vuna_dIr_dModel.v_irDefExtern d) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (Vuna_dIr_dModel.v_irDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_ErrC ((((Base_dDiag.v_withContext (Vuna_dIr_dModel.v_irDefSpan d)) (Vuna_dIr_dModel.v_irDefName d)) (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhInternal) Base_dDiag.C_Category_CatInternal) "IC_AxiomRuntime") "axiom reached runtime code generation (partition must erase it)"))))
@@ -968,7 +968,7 @@ let v_genDef = (fun (st : t_GenSt) (d : Vuna_dIr_dModel.t_IrDef) -> (let nd_uscr
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 3227 "Vuna/Target/Ocaml/Term.vuna"
+# 3228 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genGroupDefs = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__399, dtb__400) -> ((Base_dCommon.v_bind ((v_genDef mc0) dtb__399)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_ODef, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__401; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__402 } -> ((Base_dCommon.v_bind ((v_genGroupDefs dtb__402) dtb__400)) (fun (q : ((Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match q with
@@ -981,33 +981,33 @@ let rec v_genGroupDefs = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrDef B_d
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3261 "Vuna/Target/Ocaml/Term.vuna"
+# 3262 "Vuna/Target/Ocaml/Term.vuna"
 let v_renderDefOf = (fun (mc0 : Vuna_dTarget_dOcaml_dModel.t_ODef) -> (match mc0 with
   | Vuna_dTarget_dOcaml_dModel.C_ODef_ODExternal (dtb__405, dtb__406, dtb__407) -> (String.concat "" ["external "; dtb__405; " : "; dtb__406; " = "; (Vuna_dTarget_dOcaml_dDecl.v_ocamlString dtb__407)])
   | Vuna_dTarget_dOcaml_dModel.C_ODef_ODValue (dtb__408, dtb__409) -> (String.concat "" [dtb__408; " = "; (Vuna_dTarget_dOcaml_dRender.v_renderTerm dtb__409)])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3176 "Vuna/Target/Ocaml/Term.vuna"
+# 3177 "Vuna/Target/Ocaml/Term.vuna"
 let v_bindFirstOf = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrGroup) (mc2 : (Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dTuple.t_Tuple2) -> (match mc2 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__410; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__411 } -> (String.concat "" [((v_lineDirectiveOf mc0) dtb__410); ((v_bindKeywordOf mc1) dtb__410); (v_renderDefOf dtb__411)])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3179 "Vuna/Target/Ocaml/Term.vuna"
+# 3180 "Vuna/Target/Ocaml/Term.vuna"
 let v_bindAndOf = (fun (mc0 : t_GenSt) (mc1 : (Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dTuple.t_Tuple2) -> (match mc1 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__412; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__413 } -> (String.concat "" [((v_lineDirectiveOf mc0) dtb__412); "and "; (v_renderDefOf dtb__413)])
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3171 "Vuna/Target/Ocaml/Term.vuna"
+# 3172 "Vuna/Target/Ocaml/Term.vuna"
 let v_bindGroupOf = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrGroup) (mc2 : (Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__414, dtb__415) -> ((Vuna_dTarget_dOcaml_dRender.v_joinWith "\n") (B_dData_dList.C_List__x58__x58_ ((((v_bindFirstOf mc0) mc1) dtb__414), ((B_dData_dList.v_map (v_bindAndOf mc0)) dtb__415))))
   | B_dData_dList.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3154 "Vuna/Target/Ocaml/Term.vuna"
+# 3155 "Vuna/Target/Ocaml/Term.vuna"
 let v_genGroup = (fun (st : t_GenSt) (group : Vuna_dIr_dModel.t_IrGroup) -> ((Base_dCommon.v_bind ((v_genGroupDefs st) (Vuna_dIr_dModel.v_irGroupDefs group))) (fun (p : ((Vuna_dIr_dModel.t_IrDef, Vuna_dTarget_dOcaml_dModel.t_ODef) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__416; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__417 } -> (let nd_uscrut7 = (Vuna_dIr_dModel.v_irGroupDefs group) in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__418, dtb__419) -> (match dtb__419 with
@@ -1023,7 +1023,7 @@ let v_genGroup = (fun (st : t_GenSt) (group : Vuna_dIr_dModel.t_IrGroup) -> ((Ba
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 3140 "Vuna/Target/Ocaml/Term.vuna"
+# 3141 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_genGroups = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__421, dtb__422) -> ((Base_dCommon.v_bind ((v_genGroup mc0) dtb__421)) (fun (p : (string, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__423; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__424 } -> ((Base_dCommon.v_bind ((v_genGroups dtb__424) dtb__422)) (fun (q : (string B_dData_dList.t_List, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match q with
@@ -1036,17 +1036,17 @@ let rec v_genGroups = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_IrGroup B_dD
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3301 "Vuna/Target/Ocaml/Term.vuna"
+# 3302 "Vuna/Target/Ocaml/Term.vuna"
 let rec v_foldHandlers = (fun (mc0 : t_GenSt) (mc1 : string) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__427, dtb__428) -> (let p = ((v_genValueRef mc0) dtb__427) in (((v_foldHandlers (B_dData_dTuple_dOps.v_secondOf p)) (String.concat "" ["("; (B_dData_dTuple_dOps.v_firstOf p); " "; mc1; ")"])) dtb__428))
   | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3308 "Vuna/Target/Ocaml/Term.vuna"
+# 3309 "Vuna/Target/Ocaml/Term.vuna"
 let v_hookText = (fun (showText : string) (body : string) (printResult : bool) -> (let action = (if printResult then (String.concat "" ["print_endline ("; showText; " ("; body; "))"]) else (String.concat "" ["ignore ("; body; ")"])) in (String.concat "" ["\nlet () =\n  dt_record_backtrace true;\n  try "; action; "\n  with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2\n"])))
 
-# 3273 "Vuna/Target/Ocaml/Term.vuna"
+# 3274 "Vuna/Target/Ocaml/Term.vuna"
 let v_genEntryHook = (fun (st : t_GenSt) (entry : Vuna_dIr_dModel.t_IrEntry) (printResult : bool) -> ((Base_dCommon.v_bind ((v_genIr st) (Vuna_dIr_dModel.v_irEntryShowOf entry))) (fun (sp : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match sp with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__429; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__430 } -> (if (Vuna_dIr_dModel.v_irEntryIsActionOf entry) then (match (Vuna_dIr_dModel.v_irEntryRunMainOf entry) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic (Base_dDiag.v_icInternal "action entry has no runMain"))
@@ -1059,25 +1059,25 @@ let v_genEntryHook = (fun (st : t_GenSt) (entry : Vuna_dIr_dModel.t_IrEntry) (pr
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 2582 "Vuna/Target/Ocaml/Term.vuna"
+# 2583 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsShared = (fun (p : t_GenSt) -> (match p with
   | { f_GenSt_gsShared = dtb__434; f_GenSt_gsQual = dtb__435; f_GenSt_gsDeps = dtb__436; f_GenSt_gsNormPath = dtb__437 } -> dtb__434
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2583 "Vuna/Target/Ocaml/Term.vuna"
+# 2584 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsQual = (fun (p : t_GenSt) -> (match p with
   | { f_GenSt_gsShared = dtb__438; f_GenSt_gsQual = dtb__439; f_GenSt_gsDeps = dtb__440; f_GenSt_gsNormPath = dtb__441 } -> dtb__439
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2584 "Vuna/Target/Ocaml/Term.vuna"
+# 2585 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsDeps = (fun (p : t_GenSt) -> (match p with
   | { f_GenSt_gsShared = dtb__442; f_GenSt_gsQual = dtb__443; f_GenSt_gsDeps = dtb__444; f_GenSt_gsNormPath = dtb__445 } -> dtb__444
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2585 "Vuna/Target/Ocaml/Term.vuna"
+# 2586 "Vuna/Target/Ocaml/Term.vuna"
 let v_gsNormPath = (fun p -> (match p with
   | { f_GenSt_gsShared = dtb__446; f_GenSt_gsQual = dtb__447; f_GenSt_gsDeps = dtb__448; f_GenSt_gsNormPath = dtb__449 } -> dtb__449
   | _ -> failwith "DT: impossible branch"

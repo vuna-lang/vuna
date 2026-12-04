@@ -3817,7 +3817,7 @@ vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encCtorShape:
 vuna_Vuna_x46_Ir_x46_Codec_x46_encShared:
   push rbp
   mov rbp, rsp
-  sub rsp, 368
+  sub rsp, 336
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -3949,52 +3949,43 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encShared:
   mov rdx, rax
   mov rax, [rdx+64]
   mov qword ptr [rbp-264], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-272], rax
-  mov rdx, rax
-  mov rax, [rdx+72]
-  mov qword ptr [rbp-280], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-288], rax
-  mov rdi, [rbp-280]
-  mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encBool
-  mov qword ptr [rbp-296], rax
+  mov qword ptr [rbp-272], rax
   mov rdi, [rbp-264]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encBool
-  mov qword ptr [rbp-304], rax
+  mov qword ptr [rbp-280], rax
   mov rdi, [rbp-248]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encBool
-  mov qword ptr [rbp-312], rax
+  mov qword ptr [rbp-288], rax
   mov rdi, [rbp-216]
   mov rsi, [rbp-232]
   mov rdx, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList
-  mov qword ptr [rbp-320], rax
+  mov qword ptr [rbp-296], rax
   mov rdi, [rbp-192]
   mov rsi, [rbp-208]
   mov rdx, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList
-  mov qword ptr [rbp-328], rax
+  mov qword ptr [rbp-304], rax
   mov rdi, [rbp-184]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encBool
-  mov qword ptr [rbp-336], rax
+  mov qword ptr [rbp-312], rax
   mov rdi, [rbp-168]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encBool
-  mov qword ptr [rbp-344], rax
+  mov qword ptr [rbp-320], rax
   mov rdi, [rbp-152]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encBool
-  mov qword ptr [rbp-352], rax
+  mov qword ptr [rbp-328], rax
   mov rdi, [rbp-120]
   mov rsi, [rbp-136]
   mov rdx, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encMaybe
-  mov qword ptr [rbp-360], rax
+  mov qword ptr [rbp-336], rax
   mov rdi, [rbp-96]
   mov rsi, [rbp-112]
   mov rdx, rax

@@ -13992,29 +13992,21 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_holeSpan:
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_toksFuel:
   push rbp
   mov rbp, rsp
-  sub rsp, 64
+  sub rsp, 32
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
+  .p2align 4
   .L658:
-  mov rax, 128
-  mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
   call vuna_Base_x46_Data_x46_List_x46_length
-  mov qword ptr [rbp-32], rax
+  mov qword ptr [rbp-24], rax
   mov rdi, rax
   call rt_nat_to_int
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-24]
-  mov rsi, rax
-  call rt_mul
-  mov qword ptr [rbp-48], rax
-  mov rax, 1024
-  mov qword ptr [rbp-56], rax
-  mov rdi, [rbp-48]
-  mov rsi, rax
+  mov qword ptr [rbp-32], rax
+  mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp rt_add
+  jmp vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_Support_x46_stateFuelFor
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_textPartsOf
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_textPartsOf:
   push rbp

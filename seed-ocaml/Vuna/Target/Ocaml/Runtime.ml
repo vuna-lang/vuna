@@ -154,19 +154,6 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | Base_dRuntimeSym.C_IrRtContractSym_RtTodo -> "(fun msg -> failwith (\"TODO: \" ^ msg))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtAssert -> "(fun b msg x -> if b then x else failwith (\"assertion failed: \" ^ msg))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtFail -> "(fun msg -> failwith msg)"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedScopeCount -> "dtp_sched_scope_count"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedScopeError -> "dtp_sched_scope_error"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedScopeWaitTimeout -> "dtp_sched_scope_wait_timeout"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedScopeWait -> "dtp_sched_scope_wait"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedCancelScope -> "dtp_sched_cancel_scope"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedCancelTask -> "dtp_sched_cancel_task_prim"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedTaskError -> "dtp_sched_task_error"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedTaskResult -> "(fun id -> Obj.obj (dtp_sched_task_result id))"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedAwait -> "dtp_sched_await"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedIsCancelled -> "(fun _ -> dtp_sched_is_cancelled ())"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedYield -> "(fun _ -> dtp_sched_yield ())"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedFork -> "(fun sc th -> dtp_sched_fork sc th)"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtSchedNewScope -> "(fun _ -> dtp_sched_new_scope ())"
   | Base_dRuntimeSym.C_IrRtContractSym_RtCleanupPop -> "dtp_cleanup_pop"
   | Base_dRuntimeSym.C_IrRtContractSym_RtCleanupPush -> "dtp_cleanup_push"
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectSelf -> "dtp_effect_self"
@@ -211,5 +198,5 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 240 "Vuna/Target/Ocaml/Runtime.vuna"
+# 227 "Vuna/Target/Ocaml/Runtime.vuna"
 let v_ocamlRtHelperNames = (B_dData_dList.C_List__x58__x58_ ("dtp_unpack", (B_dData_dList.C_List__x58__x58_ ("dtp_pack", (B_dData_dList.C_List__x58__x58_ ("dtp_listOf", (B_dData_dList.C_List__x58__x58_ ("dtp_ocamlOf", (B_dData_dList.C_List__x58__x58_ ("dtp_concatMany", (B_dData_dList.C_List__x58__x58_ ("dtp_substTemplate", B_dData_dList.C_List_Nil))))))))))))

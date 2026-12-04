@@ -5,7 +5,7 @@
   .ascii "build-id"
 .Llit_1:
   .quad 18
-  .ascii "vuna-compiler-id 1"
+  .ascii "vuna-compiler-id 2"
 .Llit_2:
   .quad 1
   .ascii "="

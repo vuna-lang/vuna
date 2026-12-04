@@ -3,7 +3,7 @@ open Vuna_runtime
 let v_buildIdFileName = "build-id"
 
 # 41 "Vuna/Compiler/Loader/Fingerprint.vuna"
-let v_buildIdSchema = "vuna-compiler-id 1"
+let v_buildIdSchema = "vuna-compiler-id 2"
 
 # 52 "Vuna/Compiler/Loader/Fingerprint.vuna"
 let v_sourceFrag = (fun (p : (string, int) B_dData_dTuple.t_Tuple2) -> (String.concat "" [(B_dData_dTuple_dOps.v_firstOf p); "="; (string_of_int (B_dData_dTuple_dOps.v_secondOf p))]))
