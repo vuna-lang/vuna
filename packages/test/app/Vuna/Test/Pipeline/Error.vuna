@@ -42,7 +42,7 @@ errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
     end <- TEnv.hostClockNow
     let errExpected = Diag.expectHasErrorOf expectedR
     TEnv.check
-      (TExpect.expectTrue "case timeout" (inBudget timeout start end) "error case exceeded the case timeout")
+      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "error case exceeded the case timeout")
     checkAll (Diag.keyExpectations env diagPath expectedR actualR)
     if errExpected then
       do
@@ -119,7 +119,3 @@ checkAll (e :: rest) =
   do
     TEnv.check e
     checkAll rest
-
--- | 内部：耗时是否在预算内（毫秒）。
-inBudget : Int -> Int -> Int -> Bool
-inBudget seconds start end = (end - start) / 1000 <= seconds * 1000

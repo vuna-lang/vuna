@@ -529,7 +529,7 @@ end:
 | 层 | 控制 | 默认 | 行为 |
 | --- | --- | --- | --- |
 | case | `--timeout` / family `timeout` | 300s | 预算是「declared 与 flag 取小」：family `timeout` 声明更紧的值（`effect_perf` 60s、`elab_perf` 15s），`--timeout` 只能把它压得更低，不会放宽；未声明 family `timeout` 时回落 `[test].timeout`（默认 300s）。超时计 FAIL 并继续其余 case；`timeout` 缺失时降级直跑 |
-| steps 单步 | 同上（继承 case timeout） | 300s | 单步超时即失败，失败信息带 `timed out after Ns` |
+| steps 单步 | case 预算的剩余秒数（至少 1s） | 300s | 单步超时即失败，失败信息带 `timed out after Ns`；多步累计不会超过 case 预算 |
 
 ### 产品化过滤与更新
 
