@@ -25,8 +25,10 @@
 
 - suite 只有一个执行器：discovery 在 `Vuna.Test.Suite` 从包 manifest 的 `[test.family.*]` 为每个夹具构造 `Suite.Case`（元数据 +
   `caseBodyOf env`）；`Vuna.Test.Run` 把 case 集装成 `Test.Source`，**选择 / 分片 / LPT / 报告 / 退出码
-  全部交给 `Test.Driver`**（与 family / steps 同一条接缝）。`driverPrepare` 在桶启动前用该桶的 `Env` 物化成可执行
-  `Test.Case`（steps 走 `caseSteps` 路径）。`Run` 只保留 fixture 流水线、构建桶与 suite 特有的审计/耗时表。
+  全部交给 `Test.Driver`**（与 family / steps 同一条接缝）。`driverOf` 把 discovery case 绑定成可执行
+  `Test.Case`：body 运行时按桶 `envTmp` 选独立的 suite `Env`（steps 走 `caseSteps` 路径），
+  选择与执行用同一个对象，不再有 stub / 二次物化。`Run` 只保留 fixture 流水线、构建桶与
+  suite 特有的审计/耗时表。
 - 没有持久化的 verdict 缓存：golden / error / steps 每次都真正执行；内存里的
   `Test.Report.CaseResult` / `Summary` 只服务本次报告。可复用的只有输入寻址的模块状态（对象库）
   与包内测试的二进制构建缓存（`<cache-dir>/pkg-test/...`，见

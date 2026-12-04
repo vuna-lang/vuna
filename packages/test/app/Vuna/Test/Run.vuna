@@ -2365,49 +2365,33 @@ driverOf env0 opts suite jobs allowIds costs buckets cases =
     dopts : TDriver.DriverOpts
     dopts = TDriver.DriverOpts engine shard report allowIds
     src : TSource.Source
-    src = TSource.Source suite.suiteName "${suite.suiteRoot}/vuna.toml" (map stubCaseOf cases)
+    src =
+      TSource.Source
+        suite.suiteName
+        "${suite.suiteRoot}/vuna.toml"
+        (map (bindCase env0 buckets) cases)
     base = TDriver.emptyDriver
-    driven =
-      TDriver.withCost (costOfCase costs) (TDriver.withOpts dopts (TDriver.addSource src base))
-    prepare : TEnv.Env -> TCase.Case -> TCase.Case
-    prepare tenv tc = prepareCaseIn env0 buckets tenv (suiteCaseOf cases tc.caseId)
-  in TDriver.withPrepare prepare driven
+  in TDriver.withCost (costOfCase costs) (TDriver.withOpts dopts (TDriver.addSource src base))
 
--- | 内部：discovery 的 `Case` → 尚未绑定桶环境的 `Test.Case`（选择只看元数据，body 在桶里换）。
-stubCaseOf : Case -> TCase.Case
-stubCaseOf c =
+-- | 内部：discovery 的 `Case` → 绑定桶环境的 `Test.Case`；选择和执行用同一个对象。
+--
+-- body 在运行时从 `Test.Env` 取 `envTmp`，按桶选出独立的 suite `Env`（TMPDIR / 精化会话）；
+-- 顺序执行时 buckets 为空，直接用 `env0`。`--repeat` 的超时倍数也在这里一次算好。
+bindCase : VEnv.Env -> List VEnv.Env -> Case -> TCase.Case
+bindCase env0 buckets c =
   let
-    meta =
-      TCase.Meta
-        c.caseTags
-        c.caseTier
-        c.caseMatrix
-        c.caseLane
-        TCase.Shared
-        c.caseTimeout
-        c.caseCostHint
-  in TCase.Case c.caseId meta c.caseState (pure MkUnit)
-
--- | 内部：按 id 找 discovery 的 `Case`（找不到时用占位）。
-suiteCaseOf : List Case -> String -> Case
-suiteCaseOf [] id = brokenCase id [] 0 "fast" "tool" "missing case"
-suiteCaseOf (c :: rest) id = if c.caseId == id then c else suiteCaseOf rest id
-
--- | 内部：suite case 物化成可执行 `Test.Case`。`buckets` 是 run 级并行桶，按桶 `envTmp`
--- （`<envTmp>/par-<i>`）选对应的 suite `Env`（各自独立的 TMPDIR / 精化会话）；顺序执行时
--- 用 `env0`。
-prepareCaseIn : VEnv.Env -> List VEnv.Env -> TEnv.Env -> Case -> TCase.Case
-prepareCaseIn env0 buckets tenv c =
-  let
-    env = bucketEnvFor env0 buckets tenv.envTmp
     timeout =
-      if env.envRepeat > 1 && c.caseTimeout > 0 then
-        c.caseTimeout * env.envRepeat
+      if env0.envRepeat > 1 && c.caseTimeout > 0 then
+        c.caseTimeout * env0.envRepeat
       else
         c.caseTimeout
     meta =
       TCase.Meta c.caseTags c.caseTier c.caseMatrix c.caseLane TCase.Shared timeout c.caseCostHint
-    body = if env.envRepeat > 1 then repeatBody env c else caseBody env c
+    body =
+      do
+        tenv <- TEnv.askEnv
+        let env = bucketEnvFor env0 buckets tenv.envTmp
+        if env.envRepeat > 1 then repeatBody env c else caseBody env c
   in TCase.Case c.caseId meta c.caseState body
 
 -- | 内部：按桶 `envTmp` 选 suite `Env`（找不到时用 `env0`）。
