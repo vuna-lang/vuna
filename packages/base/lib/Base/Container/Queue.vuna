@@ -13,6 +13,8 @@ import Base.Data.Tuple
 import Base.Data.Tuple.Ops
 import Base.Data.Tuple.Ops
 import Base.Class.Eq
+import Base.Class.Foldable
+import Base.Class.Functor
 import Base.Class.Num
 import Base.Class.Show
 
@@ -91,3 +93,9 @@ toList (Queue front back _) = appendLists front (reverse back)
 -- 经 `toList` 展示（构造器不导出）。
 instance Show a => Show (Queue a) where
   show q = "fromList " `++` show (toList q)
+
+instance Functor Queue where
+  fmap f (Queue front back n) = Queue (map f front) (map f back) n
+
+instance Foldable Queue where
+  fold f z q = foldr f z (toList q)

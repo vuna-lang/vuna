@@ -8,10 +8,14 @@
 module Base.Data.Stream where
 
 import Base.Data.Bool
+import Base.Data.Int
 import Base.Data.List
 import Base.Data.Unit
+import Base.Class.Foldable
+import Base.Class.Functor
 import Base.Class.Num
 import Base.Class.Ord
+import Base.Container.Array
 
 -- | 拉式流：内部是「给定 dummy 值才推进一格」的 thunk。
 export data Stream a : Type where
@@ -47,6 +51,15 @@ fromList xs = MkStream (\_ => fromListStep xs)
 fromListStep : List a -> StreamStep a
 fromListStep [] = SEnd
 fromListStep (x :: rest) = SOne x (fromList rest)
+
+-- | 从数组构造：每步按下标读一个元素，不复制底层数组。
+export fromArray : Array a -> Stream a
+fromArray a = MkStream (\_ => fromArrayStep a 0 (arrayLength a))
+
+-- | 内部：`fromArray` 的步进；`k` 是剩余元素数，`k <= 0` 守卫终止。
+fromArrayStep : Array a -> Int -> Int -> StreamStep a
+fromArrayStep a i k =
+  if k <= 0 then SEnd else SOne (arrayGet a i) (MkStream (\_ => fromArrayStep a (i + 1) (k - 1)))
 
 -- | 逐元素映射。
 export map : (a -> b) -> Stream a -> Stream b
@@ -92,3 +105,19 @@ foldlStep : (b -> a -> b) -> b -> StreamStep a -> b
 foldlStep f acc SEnd = acc
 foldlStep f acc (SOne x t) = foldl f (f acc x) t
 foldlStep f acc (SSkip t) = foldl f acc t
+
+instance Functor Stream where
+  fmap f s = map f s
+
+instance Foldable Stream where
+  fold f z s = foldStream f z s
+
+-- | 内部：`Foldable Stream` 的右折叠入口。
+foldStream : (a -> b -> b) -> b -> Stream a -> b
+foldStream f z s = foldStep f z (uncons s)
+
+-- | 内部：`foldStream` 的一步；`t` 是 `StreamStep` 载荷的结构子项。
+foldStep : (a -> b -> b) -> b -> StreamStep a -> b
+foldStep f z SEnd = z
+foldStep f z (SOne x t) = f x (foldStream f z t)
+foldStep f z (SSkip t) = foldStream f z t
