@@ -20,6 +20,12 @@
 - **五个列 × 三个指标**：`ocaml_ref` / `c_ref` / `vuna_ocaml` / `native` / `wasm` 各自测
   墙钟、CPU（user+sys）、峰值 RSS；每个后端对两个对照组各给一套 ratio
   （`vs_handwritten` 对手写 OCaml，`vs_c` 对手写 C），三个指标各一组。
+- **GC 指标（vuna 三端）**：JSON 的 `gc` 对象统一为 `alloc_bytes` / `alloc_bytes_per_op` /
+  `collections_minor` / `collections_full` / `gc_time_us` / `gc_time_us_per_op` / `live_bytes` /
+  `top_heap_bytes` / `mapped_bytes` / `memory_bytes`；不可得的字段写 `null`，不省略。
+  `vuna_ocaml` 取 `VN_PERF` 行（`allocated_words` 已是字节），native 汇总全部
+  `VUNA_NATIVE_GC_LOG` 行（`gcus` 末值为累计 GC 时间，`alloc` 之和是到末次 GC 的下界），
+  wasm 只记 `memory_bytes`。报告另给一张 GC 表；这些读数**只记录、不参与门禁**。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna / OCaml 侧用字面量 N。`vuna Int` 是 **63 位**补码（同 OCaml），
   输出依赖回绕的用例在 C 侧按 63 位模拟并配 `cc_flags=-fwrapv`。

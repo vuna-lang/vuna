@@ -398,6 +398,16 @@ ratio_of() {
   awk -v a="$1" -v b="$2" 'BEGIN { if (b + 0 <= 0) print "0"; else printf "%.2f", a / b }'
 }
 
+# JSON 数字：有值原样输出，否则 null。
+json_or_null() {
+  if [ -n "${1:-}" ]; then printf '%s' "$1"; else printf 'null'; fi
+}
+
+# 表格单元：有值原样输出，否则 `-`。
+disp() {
+  if [ -n "${1:-}" ]; then printf '%s' "$1"; else printf '%s' '-'; fi
+}
+
 # 一个样本：timestat 一次运行同时给墙钟 / CPU / 峰值 RSS，并按后端打开 GC 诊断。
 # 读全局 MS_TARGET / MS_K / MS_LOG / MS_CMD（调用方 take_sample 填好）。
 # 结果写进 SAMPLE_WALL_MS / SAMPLE_CPU_MS / SAMPLE_RSS_KB / SAMPLE_RC。
@@ -529,9 +539,9 @@ selected() {
 declare -A BENCH_REF MED CPU NET CPU_NET RSS RSS_NET WALLVALS CPUVALS \
   RATIO CPU_RATIO RSS_RATIO C_RATIO CPU_C_RATIO RSS_C_RATIO \
   DEFAULT_STACK SKIP CASE_TIMEOUT \
-  GC_MINOR_WORDS GC_MAJOR_WORDS GC_MINOR_COLLECTIONS GC_MAJOR_COLLECTIONS GC_TOP_HEAP \
-  NATIVE_GC_NATIVE_LIVE NATIVE_GC_NATIVE_ALLOC NATIVE_GC_NATIVE_COLLECTIONS \
-  WASM_MEMORY_BYTES ART_BYTES ART_LINES WASM_BYTES SAMPLE_LOG \
+  GCU_ALLOC GCU_ALLOC_OP GCU_COLL_MINOR GCU_COLL_FULL GCU_TIME GCU_TIME_OP \
+  GCU_LIVE GCU_TOP GCU_MAPPED GCU_MEM \
+  ART_BYTES ART_LINES WASM_BYTES SAMPLE_LOG \
   WASM_READ_MS WASM_COMPILE_MS WASM_INSTANTIATE_MS WASM_START_MS \
   ART_FILES ART_MAX_PATH ART_MAX_BYTES ART_MAX_LINES BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
   BUILD_CG_CPU_MS BUILD_TC_CPU_MS BUILD_POST_MS BUILD_POST_CPU_MS
@@ -617,40 +627,82 @@ take_sample() { # name target prog repeat [arg...]
   return 0
 }
 
-# 从采样日志里读 GC / 内存统计。
+# 从采样日志里读 GC / 内存统计（统一 schema，按 name:target 存）。
+# 口径：OCaml 的 allocated_words 已是字节；native 的 alloc 是各次 GC 之间分配之和
+# （到末次 GC 为止，是下界），gc_time_us 取末行累计 gcus。
 gc_measure() { # name target
-  local name=$1 target=$2 log=${SAMPLE_LOG["$1:$2"]:-}
+  local name=$1 target=$2 key="$1:$2" log=${SAMPLE_LOG["$1:$2"]:-}
   [ -n "$log" ] && [ -f "$log" ] || return 0
+  local ops
+  ops=$(bench_meta "$name" ops 0)
   case $target in
     vuna_ocaml)
-      local line
+      local line minor major minorc majorc top alloc
       line=$(grep '^VN_PERF ' "$log" | tail -n 1 || true)
       [ -n "$line" ] || return 0
-      GC_MINOR_WORDS[$name]=$(printf '%s' "$line" | sed -n 's/.*minor_words=\([0-9][0-9]*\).*/\1/p')
-      GC_MAJOR_WORDS[$name]=$(printf '%s' "$line" | sed -n 's/.*major_words=\([0-9][0-9]*\).*/\1/p')
-      GC_MINOR_COLLECTIONS[$name]=$(printf '%s' "$line" | sed -n 's/.*minor_collections=\([0-9][0-9]*\).*/\1/p')
-      GC_MAJOR_COLLECTIONS[$name]=$(printf '%s' "$line" | sed -n 's/.*major_collections=\([0-9][0-9]*\).*/\1/p')
-      GC_TOP_HEAP[$name]=$(printf '%s' "$line" | sed -n 's/.*top_heap_words=\([0-9][0-9]*\).*/\1/p')
+      minor=$(printf '%s' "$line" | sed -n 's/.*minor_words=\([0-9][0-9]*\).*/\1/p')
+      major=$(printf '%s' "$line" | sed -n 's/.*major_words=\([0-9][0-9]*\).*/\1/p')
+      minorc=$(printf '%s' "$line" | sed -n 's/.*minor_collections=\([0-9][0-9]*\).*/\1/p')
+      majorc=$(printf '%s' "$line" | sed -n 's/.*major_collections=\([0-9][0-9]*\).*/\1/p')
+      top=$(printf '%s' "$line" | sed -n 's/.*top_heap_words=\([0-9][0-9]*\).*/\1/p')
+      alloc=$(printf '%s' "$line" | sed -n 's/.*allocated_words=\([0-9][0-9]*\).*/\1/p')
+      GCU_ALLOC[$key]=${alloc:-0}
+      GCU_COLL_MINOR[$key]=${minorc:-0}
+      GCU_COLL_FULL[$key]=${majorc:-0}
+      GCU_TOP[$key]=$(( ${top:-0} * 8 ))
       ;;
     native)
-      local line
-      line=$(grep '^gc ' "$log" | tail -n 1 || true)
-      [ -n "$line" ] || return 0
-      NATIVE_GC_NATIVE_COLLECTIONS[$name]=$(printf '%s' "$line" | sed -n 's/.*gc n=\([0-9][0-9]*\).*/\1/p')
-      NATIVE_GC_NATIVE_LIVE[$name]=$(printf '%s' "$line" | sed -n 's/.*live=\([0-9][0-9]*\).*/\1/p')
-      NATIVE_GC_NATIVE_ALLOC[$name]=$(printf '%s' "$line" | sed -n 's/.*alloc=\([0-9][0-9]*\).*/\1/p')
+      local agg alloc cmin cfull gc_time live mapped
+      agg=$(grep '^gc ' "$log" | awk '
+        {
+          seen = 1
+          for (i = 1; i <= NF; i++) {
+            split($i, kv, "=")
+            k = kv[1]; v = kv[2] + 0
+            if (k == "live" && v > maxlive) maxlive = v
+            if (k == "mapped" && v > maxmapped) maxmapped = v
+            if (k == "alloc") sumalloc += v
+            if (k == "gcus") gcus = v
+            if (k == "gen" && kv[2] == "minor") minor++
+            if (k == "gen" && kv[2] == "full") full++
+          }
+        }
+        END {
+          if (!seen) { printf "NA" }
+          else { printf "%d %d %d %d %d %d", sumalloc, minor, full, gcus, maxlive, maxmapped }
+        }
+      ' || true)
+      if [ "$agg" = "NA" ]; then
+        return 0
+      fi
+      read -r alloc cmin cfull gc_time live mapped <<<"$agg"
+      GCU_ALLOC[$key]=$alloc
+      GCU_COLL_MINOR[$key]=$cmin
+      GCU_COLL_FULL[$key]=$cfull
+      GCU_TIME[$key]=$gc_time
+      GCU_LIVE[$key]=$live
+      GCU_TOP[$key]=$mapped
+      GCU_MAPPED[$key]=$mapped
       ;;
     wasm)
       local line
       line=$(grep '^VN_PERF_WASM ' "$log" | tail -n 1 || true)
       [ -n "$line" ] || return 0
-      WASM_MEMORY_BYTES[$name]=$(printf '%s' "$line" | sed -n 's/.*memory_bytes=\([0-9][0-9]*\).*/\1/p')
+      GCU_MEM[$key]=$(printf '%s' "$line" | sed -n 's/.*memory_bytes=\([0-9][0-9]*\).*/\1/p')
       WASM_READ_MS[$name]=$(printf '%s' "$line" | sed -n 's/.*read_ms=\([0-9.]*\).*/\1/p')
       WASM_COMPILE_MS[$name]=$(printf '%s' "$line" | sed -n 's/.*compile_ms=\([0-9.]*\).*/\1/p')
       WASM_INSTANTIATE_MS[$name]=$(printf '%s' "$line" | sed -n 's/.*instantiate_ms=\([0-9.]*\).*/\1/p')
       WASM_START_MS[$name]=$(printf '%s' "$line" | sed -n 's/.*start_ms=\([0-9.]*\).*/\1/p')
       ;;
   esac
+  if [ "${ops:-0}" -gt 0 ] 2>/dev/null; then
+    if [ -n "${GCU_ALLOC[$key]:-}" ]; then
+      GCU_ALLOC_OP[$key]=$(awk -v n="${GCU_ALLOC[$key]}" -v o="$ops" 'BEGIN { printf "%.2f", n / o }')
+    fi
+    if [ -n "${GCU_TIME[$key]:-}" ]; then
+      GCU_TIME_OP[$key]=$(awk -v n="${GCU_TIME[$key]}" -v o="$ops" 'BEGIN { printf "%.2f", n / o }')
+    fi
+  fi
 }
 
 run_bench() { # name
@@ -886,17 +938,28 @@ run_bench() { # name
   if [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
     note "  native default_stack_ok=${DEFAULT_STACK["$name:native"]}"
   fi
-  if [ -n "${GC_MINOR_WORDS[$name]:-}" ]; then
-    note "  gc    minor_words=${GC_MINOR_WORDS[$name]} major_words=${GC_MAJOR_WORDS[$name]} top_heap=${GC_TOP_HEAP[$name]}"
-  fi
-  if [ -n "${NATIVE_GC_NATIVE_LIVE[$name]:-}" ]; then
-    note "  gc    native collections=${NATIVE_GC_NATIVE_COLLECTIONS[$name]} live=${NATIVE_GC_NATIVE_LIVE[$name]} alloc=${NATIVE_GC_NATIVE_ALLOC[$name]}"
-  fi
-  if [ -n "${WASM_MEMORY_BYTES[$name]:-}" ]; then
-    note "  memory wasm_bytes=${WASM_MEMORY_BYTES[$name]}"
-    if [ -n "${WASM_START_MS[$name]:-}" ]; then
-      note "  startup read=${WASM_READ_MS[$name]:-?}ms compile=${WASM_COMPILE_MS[$name]:-?}ms instantiate=${WASM_INSTANTIATE_MS[$name]:-?}ms start=${WASM_START_MS[$name]:-?}ms"
+  for t in $TARGETS; do
+    local gkey="$name:$t"
+    if [ -n "${GCU_ALLOC[$gkey]:-}${GCU_TIME[$gkey]:-}${GCU_LIVE[$gkey]:-}${GCU_MEM[$gkey]:-}" ]; then
+      local galloc gop gtime glive gcoll
+      galloc=$(disp "${GCU_ALLOC[$gkey]:-}"); [ "$galloc" = '-' ] || galloc="${galloc}B"
+      gop=$(disp "${GCU_ALLOC_OP[$gkey]:-}"); [ "$gop" = '-' ] || gop="${gop}B/op"
+      gtime=$(disp "${GCU_TIME[$gkey]:-}"); [ "$gtime" = '-' ] || gtime="${gtime}us"
+      glive=$(disp "${GCU_LIVE[$gkey]:-}"); [ "$glive" = '-' ] || glive="${glive}B"
+      if [ -n "${GCU_COLL_MINOR[$gkey]:-}" ]; then
+        gcoll="${GCU_COLL_MINOR[$gkey]}/${GCU_COLL_FULL[$gkey]:-0}"
+      else
+        gcoll='-'
+      fi
+      note "  gc($t) alloc=$galloc alloc/op=$gop gc_time=$gtime live=$glive coll=$gcoll"
     fi
+  done
+  local wkey="$name:wasm"
+  if [ -n "${GCU_MEM[$wkey]:-}" ]; then
+    note "  memory wasm_bytes=${GCU_MEM[$wkey]}"
+  fi
+  if [ -n "${WASM_START_MS[$name]:-}" ]; then
+    note "  startup read=${WASM_READ_MS[$name]:-?}ms compile=${WASM_COMPILE_MS[$name]:-?}ms instantiate=${WASM_INSTANTIATE_MS[$name]:-?}ms start=${WASM_START_MS[$name]:-?}ms"
   fi
 }
 
@@ -961,27 +1024,29 @@ emit_backend() {
       "${BUILD_TC_MS["$name:$target"]:-0}" "${BUILD_TC_CPU_MS["$name:$target"]:-null}" \
       "${BUILD_POST_MS["$name:$target"]:-0}" "${BUILD_POST_CPU_MS["$name:$target"]:-null}"
   fi
-  if [ "$target" = vuna_ocaml ] && [ -n "${GC_MINOR_WORDS[$name]:-}" ]; then
-    printf ', "gc": { "minor_words": %s, "major_words": %s, "minor_collections": %s, "major_collections": %s, "top_heap_words": %s }' \
-      "${GC_MINOR_WORDS[$name]:-0}" "${GC_MAJOR_WORDS[$name]:-0}" \
-      "${GC_MINOR_COLLECTIONS[$name]:-0}" "${GC_MAJOR_COLLECTIONS[$name]:-0}" "${GC_TOP_HEAP[$name]:-0}"
+  case "$target" in
+    vuna_ocaml|native|wasm)
+      local gkey="$name:$target"
+      printf ', "gc": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s }' \
+        "$(json_or_null "${GCU_ALLOC[$gkey]:-}")" \
+        "$(json_or_null "${GCU_ALLOC_OP[$gkey]:-}")" \
+        "$(json_or_null "${GCU_COLL_MINOR[$gkey]:-}")" \
+        "$(json_or_null "${GCU_COLL_FULL[$gkey]:-}")" \
+        "$(json_or_null "${GCU_TIME[$gkey]:-}")" \
+        "$(json_or_null "${GCU_TIME_OP[$gkey]:-}")" \
+        "$(json_or_null "${GCU_LIVE[$gkey]:-}")" \
+        "$(json_or_null "${GCU_TOP[$gkey]:-}")" \
+        "$(json_or_null "${GCU_MAPPED[$gkey]:-}")" \
+        "$(json_or_null "${GCU_MEM[$gkey]:-}")"
+      ;;
+  esac
+  if [ "$target" = native ] && [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
+    printf ', "default_stack_ok": %s' "${DEFAULT_STACK["$name:native"]}"
   fi
-  if [ "$target" = native ]; then
-    if [ -n "${NATIVE_GC_NATIVE_LIVE[$name]:-}" ]; then
-      printf ', "gc": { "collections": %s, "live_bytes": %s, "alloc_bytes": %s }' \
-        "${NATIVE_GC_NATIVE_COLLECTIONS[$name]:-0}" "${NATIVE_GC_NATIVE_LIVE[$name]}" "${NATIVE_GC_NATIVE_ALLOC[$name]}"
-    fi
-    if [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
-      printf ', "default_stack_ok": %s' "${DEFAULT_STACK["$name:native"]}"
-    fi
-  fi
-  if [ "$target" = wasm ] && [ -n "${WASM_MEMORY_BYTES[$name]:-}" ]; then
-    printf ', "memory_bytes": %s' "${WASM_MEMORY_BYTES[$name]}"
-    if [ -n "${WASM_START_MS[$name]:-}" ]; then
-      printf ', "startup": { "read_ms": %s, "compile_ms": %s, "instantiate_ms": %s, "start_ms": %s }' \
-        "${WASM_READ_MS[$name]:-null}" "${WASM_COMPILE_MS[$name]:-null}" \
-        "${WASM_INSTANTIATE_MS[$name]:-null}" "${WASM_START_MS[$name]:-null}"
-    fi
+  if [ "$target" = wasm ] && [ -n "${WASM_START_MS[$name]:-}" ]; then
+    printf ', "startup": { "read_ms": %s, "compile_ms": %s, "instantiate_ms": %s, "start_ms": %s }' \
+      "${WASM_READ_MS[$name]:-null}" "${WASM_COMPILE_MS[$name]:-null}" \
+      "${WASM_INSTANTIATE_MS[$name]:-null}" "${WASM_START_MS[$name]:-null}"
   fi
   printf ' }'
 }
@@ -989,7 +1054,7 @@ emit_backend() {
 emit_json() {
   local first=1 name t first_t
   printf '{\n'
-  printf '  "schema": 5,\n'
+  printf '  "schema": 6,\n'
   printf '  "meta": {\n'
   printf '    "timestamp": "%s",\n' "$(json_escape "$TIMESTAMP")"
   printf '    "git_head": "%s",\n' "$(json_escape "$GIT_HEAD")"
@@ -1143,6 +1208,29 @@ print_table() {
       fi
       printf '  %-16s %-6s %-10s %12s %12s %11s %10s\n' "$name" "$tier" "$t" \
         "${RSS["$name:$t"]:-0}" "$rss_net_disp" "${rss_r}x" "${vs_c_rss:+${vs_c_rss}x}"
+    done
+  done
+
+  note ""
+  note "-- GC 口径（alloc = 累计分配；gc_time = native gcus；live = 峰值 live；coll = minor/full；只记录，不参与门禁）"
+  printf '  %-16s %-6s %-10s %12s %10s %12s %12s %10s\n' benchmark tier backend alloc_bytes alloc/op gc_time_us live_bytes coll
+  local galloc gop gtime glive gcoll gkey
+  for name in "${ORDER[@]}"; do
+    tier=${BENCH_TIER[$name]}
+    for t in $TARGETS; do
+      [ -n "${SKIP["$name:$t"]:-}" ] && continue
+      gkey="$name:$t"
+      galloc=$(disp "${GCU_ALLOC[$gkey]:-}")
+      gop=$(disp "${GCU_ALLOC_OP[$gkey]:-}")
+      gtime=$(disp "${GCU_TIME[$gkey]:-}")
+      glive=$(disp "${GCU_LIVE[$gkey]:-}")
+      if [ -n "${GCU_COLL_MINOR[$gkey]:-}" ]; then
+        gcoll="${GCU_COLL_MINOR[$gkey]}/${GCU_COLL_FULL[$gkey]:-0}"
+      else
+        gcoll='-'
+      fi
+      printf '  %-16s %-6s %-10s %12s %10s %12s %12s %10s\n' "$name" "$tier" "$t" \
+        "$galloc" "$gop" "$gtime" "$glive" "$gcoll"
     done
   done
 }

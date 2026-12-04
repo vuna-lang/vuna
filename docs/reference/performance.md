@@ -51,6 +51,14 @@ user 3.7–4.4 s → 5.7–6.2 s；`lint .`（467 文件）3.7–4.2 s → 1.8�
 [`bench/baselines/compiler.txt`](../../bench/baselines/compiler.txt) 的
 同机口径比较；跨机器只比 §5 的增长率。**该基线是旧口径，尚未按本轮修复重标。**
 
+### GC 指标（`bench/run.sh` 的 `gc` 对象）
+
+E7（gh#637）起，`vuna-perf` 在每个 case 的 vuna 三端写统一 `gc` 对象：
+`alloc_bytes` / `alloc_bytes_per_op` / `collections_minor` / `collections_full` /
+`gc_time_us` / `gc_time_us_per_op` / `live_bytes` / `top_heap_bytes` / `mapped_bytes` /
+`memory_bytes`。口径与取数见 [bench/README.md](../../bench/README.md)；不可得写 `null`。
+这批读数只记录、不参与 `--check` 门禁，用来给「减少分配 / 缩小 GC 范围」的改动做 A/B。
+
 ### 产物规模（三端，`bench/artifact.sh`）
 
 `nix run .#vuna-artifacts -- --json bench/baselines/artifacts.json` 用固定输入测三端产物，
