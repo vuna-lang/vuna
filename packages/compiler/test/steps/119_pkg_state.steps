@@ -43,10 +43,10 @@ exit: 0
 run: sh -c 'P="$TMPDIR/iface-stable"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"iface-stable\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; "$VUNA" check "$P" || exit 1; D="${VUNA_PKG_STATE:-$P/.vuna}"; before=$(cd "$D/modules" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; "$VUNA" check "$P" || exit 1; after=$(cd "$D/modules" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; if [ "$before" != "$after" ]; then echo "FAIL: warm check rewrote iface"; exit 1; fi'
 exit: 0
 
-#      状态输入摘要只跟编译器源码身份（`build-id`），不跟二进制 `cache-tag`：
-#      同一源码换二进制后仍命中已有状态（gh#81）。
+#      输入摘要 / 接口分桶只跟编译器源码身份（`build-id`），不跟二进制 `cache-tag`（gh#81）；
+#      但状态帧 tag 带二进制身份，换 cache-tag 后状态换代并重写（gh#580）。
 run: sh -c 'P="$TMPDIR/iface-tag"; mkdir -p "$P/lib" "$P/app"; printf "[package]\nname = \"iface-tag\"\n[export]\nmodules = [\"M\"]\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$P/vuna.toml"; printf "module M where\n\nexport one : Int\none = 1\n" > "$P/lib/M.vuna"; printf "import M\n\nmain : Int\nmain = one\n" > "$P/app/Main.vuna"; VUNA_PKG_STATE="$TMPDIR/iface-tag-state" "$VUNA" check "$P"'
 exit: 0
 run: sh -c 'P="$TMPDIR/iface-tag"; VUNA_PKG_STATE="$TMPDIR/iface-tag-state" VUNA_CACHE_TAG=probe-iface-tag VUNA_LOG=debug "$VUNA" check "$P" 2>&1'
-out-contains: iface-write=0/
+out-contains: iface-write=1/
 out-contains: cache-path=summary
