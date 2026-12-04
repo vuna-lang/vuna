@@ -5,6 +5,8 @@
   "codegen-wasm": 187,
   "compiler-core": 970,
   "compiler-frontend": 763,
+  "compiler-frontend-load": 89,
+  "compiler-frontend-syntax": 363,
   "ir": 445,
   "runtime": 113,
   "seed": 1,

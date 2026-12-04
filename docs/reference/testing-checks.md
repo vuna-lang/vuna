@@ -105,12 +105,22 @@ native 窄档由 `checks plan --matrix` 放进 PR 的 matrix 并行，不和 gro
 | 切片 | area | tier | backend |
 | --- | --- | --- | --- |
 | `vuna-tests-frontend` | `compiler-frontend` | fast+integration | ocaml |
+| `vuna-tests-frontend-syntax` | `compiler-frontend-syntax` | fast+integration | ocaml |
+| `vuna-tests-frontend-load` | `compiler-frontend-load` | fast+integration | ocaml |
 | `vuna-tests-core-0` / `-1` | `compiler-core` | fast+integration | ocaml |
 | `vuna-tests-ir` | `ir` | fast+integration | ocaml |
 | `vuna-tests-ocaml` | `codegen-ocaml` | fast+integration | ocaml |
 | `vuna-tests-runtime` | `runtime` | fast+integration | ocaml |
 | `vuna-tests-base` | `base` | fast+integration | ocaml |
 | `vuna-tests-toolchain` | `toolchain` | fast+integration | ocaml |
+
+前端按 source 子系统拆成两个窄切片：`Parser` / `Lexer` / `Ast` / `Cst` / `Reserved`
+等只跑 `compiler-frontend-syntax`（表面语法 / 解析 / 模式 / 字面量为主的夹具）；
+`Frontend/Packages`、`Manifest` / `Toml`、`Macro` 跑 `compiler-frontend-load`
+（包加载 / 名字解析 / manifest / 宏）；`Frontend/Canonical` 与未知前端文件仍落到
+完整的 `compiler-frontend`（763 case）兜底。
+子切片由 `test/corpus/*/areas.tsv` 的逐夹具 area 覆盖产生（见 testing.md），
+`--area` 仍是 OR 语义；多个前端文件同时改动时计划会取并集。
 
 `compiler-core` 是全仓最大的单片（956 case，runner 上约 250 s），按耗时均分成两片并行
 （`--shard i/2` 是划分不是采样，覆盖不变），单片墙钟减半。包内单测不随切片走：

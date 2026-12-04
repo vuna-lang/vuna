@@ -39,7 +39,9 @@ vuna-tests-core-1	compiler-core area 切片（按耗时均分的第 1 片）
 vuna-jitter	nightly top20 慢 case 重复运行的抖动 / 翻转探测
 vuna-tests-e2e	完整 e2e（nightly / 手动）
 vuna-tests-verify	纯 case 的 interp 与 compile+run 逐字对拍（nightly / 发布前）
-vuna-tests-frontend	compiler-frontend area 切片
+vuna-tests-frontend	compiler-frontend area 切片（Canonical / 未知前端文件的兜底）
+vuna-tests-frontend-syntax	compiler-frontend 的语法 / 解析子切片
+vuna-tests-frontend-load	compiler-frontend 的包加载 / manifest / 宏子切片
 vuna-tests-gate	完整 fast+integration（main push / 本地）
 vuna-tests-ir	ir area 切片
 vuna-tests-native	native 后端矩阵（fast+integration）
