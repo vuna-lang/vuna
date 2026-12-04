@@ -101,3 +101,10 @@ run: C="$TMPDIR/reuse-cache"; VUNA_LOG=info "$VUNA" test "$TMPDIR/m38_test_jobs"
 exit: 0
 out-contains: 2 case(s), 0 failed, 0 skipped
 out-contains: codegen-reuse hit=
+# typed wrapper 的冷构建也复用非入口模块生成文本（删掉二进制缓存后仍命中模块 meta）。
+run: rm -rf "$TMPDIR/typed-cache/unit"
+exit: 0
+run: VUNA_LOG=info "$VUNA" test "$VUNA_SUITE_ROOT/packages/obs" --units-only --filter typed/Typed/Smoke --cache-dir "$TMPDIR/typed-cache" 2>&1
+exit: 0
+out-contains: pass obs/typed/Typed/Smoke.vuna
+out-contains: codegen-reuse hit=

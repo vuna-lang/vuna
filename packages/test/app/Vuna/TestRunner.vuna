@@ -742,7 +742,8 @@ runTypedCase env cache ctx inputs spec =
 
 -- | 内部：编译入口到私有目录的实际动作行。
 compileUnitIn : SplitInputs -> PackageContext -> String -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
-compileUnitIn inputs ctx sourcePath outDir = compileToDirGiven inputs ctx sourcePath False outDir
+compileUnitIn inputs ctx sourcePath outDir =
+  compileToDirGivenReuse inputs ctx sourcePath False outDir
 
 -- | 内部：测试入口的编译（行固定为测试宿主提供的能力）。
 compilePreparedUnit : SplitInputs -> PackageContext -> String -> String -> PreparedTestEntry -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))

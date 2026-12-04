@@ -1519,8 +1519,8 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
 -- 只精化本包声明、从接口合并依赖产物，再走同一条逐模块 split；返回 codegen 文件 +
 -- CheckedPackage（构建路径也写接口摘要）。
 -- 观测：`vuna.codegen.split` 的进入/退出各一个瞬时标记（`Eff` 动作不能被纯跨度包住）。
-export dtSplitProjectWithIfaces : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> List ModuleState -> Eff r (Check (List SplitFile, CheckedPackage))
-dtSplitProjectWithIfaces ctx entry printResult ifaces =
+export dtSplitProjectWithIfaces : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> List ModuleState -> Maybe SplitReuse -> Eff r (Check (List SplitFile, CheckedPackage))
+dtSplitProjectWithIfaces ctx entry printResult ifaces reuse =
   do
     _ <- obsMarkEff "vuna.codegen.split"
     partsR <- dtLoadTargetPartsWithIfaces ctx (TargetEntry entry) ifaces
@@ -1532,12 +1532,20 @@ dtSplitProjectWithIfaces ctx entry printResult ifaces =
             deps =
               depProgramsOf
                 (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
-          in dtSplitPartsOursWith ctx entry (resolvedParts resolved) deps ifaces printResult []
+          in dtSplitPartsOursWith
+            ctx
+            entry
+            (resolvedParts resolved)
+            deps
+            ifaces
+            printResult
+            []
+            reuse
     _ <- obsMarkEff "vuna.codegen.split"
     pure r
 
-dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> List ModuleState -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile, CheckedPackage))
-dtSplitPartsOursWith ctx _entry parts deps ifaces printResult extraDefLocs =
+dtSplitPartsOursWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> (List Decl, List Module) -> List CachedProgram -> List ModuleState -> Bool -> List (String, String, Int) -> Maybe SplitReuse -> Eff r (Check (List SplitFile, CheckedPackage))
+dtSplitPartsOursWith ctx _entry parts deps ifaces printResult extraDefLocs reuse =
   let
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)
@@ -1572,7 +1580,7 @@ dtSplitPartsOursWith ctx _entry parts deps ifaces printResult extraDefLocs =
             (dtProgWarnings prog)
       in do
         filesR <-
-          splitGenerate ctx moduleParts (firstOf parts) assembled printResult extraDefLocs Nothing
+          splitGenerate ctx moduleParts (firstOf parts) assembled printResult extraDefLocs reuse
         pure (
             case filesR of
               ErrC e => ErrC e

@@ -233,12 +233,24 @@ compileToDir ctx entry printResult outDir =
 -- 闭包扫描 / 依赖接口读取（一次整包源扫描 + 每个模块的头解析）。
 export compileToDirGiven : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
 compileToDirGiven inputs ctx entry printResult outDir =
+  compileToDirGivenWithReuse inputs ctx entry printResult outDir Nothing
+
+-- | 同 `compileToDirGiven`，但按输入键复用非入口模块的 codegen 文本（测试 runner 用）。
+export compileToDirGivenReuse : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
+compileToDirGivenReuse inputs ctx entry printResult outDir =
+  do
+    reuse <- codegenReuseFor inputs outDir
+    compileToDirGivenWithReuse inputs ctx entry printResult outDir reuse
+
+-- | 带显式 codegen 复用参数的构建入口（`Nothing` = 完整生成）。
+compileToDirGivenWithReuse : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Maybe SplitReuse -> Eff r (Check (Int, List Diagnostic))
+compileToDirGivenWithReuse inputs ctx entry printResult outDir reuse =
   do
     audit <- ifaceAuditRequested
     if audit then
       auditCompile inputs ctx entry printResult outDir
     else
-      compileToDirNormal inputs ctx entry printResult outDir
+      compileToDirNormal inputs ctx entry printResult outDir reuse
 
 -- 模块 → 输入摘要（依赖哈希表与状态重建用）：闭包扫描已经算好。
 export modHashPair : ClosureMod -> (String, String)
@@ -254,24 +266,34 @@ modHashPair m = (m.cmName, m.cmAddr)
 -- → 全量」与「热 store → 增量」下会产出不同字节，而输入寻址下同一路径会被两份内容
 -- 先后覆盖。
 -- 构建一律走全量 lowering，产物因此是输入摘要的纯函数。
-summarySplitParts : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Maybe (List ModuleState) -> String -> Bool -> Eff r (Check (List SplitFile, CheckedPackage))
-summarySplitParts ctx (Just ifaces) entry printResult =
-  dtSplitProjectWithIfaces ctx entry printResult ifaces
-summarySplitParts ctx Nothing entry printResult = dtSplitProjectParts ctx entry printResult
+summarySplitParts : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Maybe (List ModuleState) -> String -> Bool -> Maybe SplitReuse -> Eff r (Check (List SplitFile, CheckedPackage))
+summarySplitParts ctx (Just ifaces) entry printResult reuse =
+  dtSplitProjectWithIfaces ctx entry printResult ifaces reuse
+summarySplitParts ctx Nothing entry printResult _ = dtSplitProjectParts ctx entry printResult
 
 -- | 构建（codegen）入口：两级输入寻址。
 --
 -- 构建（codegen）入口：精化一次 → 写接口 → 生成 split 文件 → 落盘。
-compileToDirNormal : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
-compileToDirNormal inputs ctx entry printResult outDir =
-  rebuildSplit inputs ctx entry printResult outDir
+compileToDirNormal : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Maybe SplitReuse -> Eff r (Check (Int, List Diagnostic))
+compileToDirNormal inputs ctx entry printResult outDir reuse =
+  rebuildSplit inputs ctx entry printResult outDir reuse
 
-rebuildSplit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
-rebuildSplit inputs ctx entry printResult outDir =
+rebuildSplit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Maybe SplitReuse -> Eff r (Check (Int, List Diagnostic))
+rebuildSplit inputs ctx entry printResult outDir reuse =
   do
     clean <- cleanIfacesForBuild ctx inputs
-    summary <- summarySplitParts ctx inputs.siDepIfaces entry printResult
-    publishChecked ctx (Just inputs.siClosure) clean summary outDir
+    summary <- summarySplitParts ctx inputs.siDepIfaces entry printResult reuse
+    case summary of
+      ErrC e => pure (ErrC e)
+      OkC pair =>
+        do
+          published <- publishChecked ctx (Just inputs.siClosure) clean (OkC pair) outDir
+          case published of
+            ErrC e => pure (ErrC e)
+            OkC n =>
+              do
+                _ <- saveCodegenReuse reuse (firstOf pair)
+                pure (OkC n)
 
 -- | 落盘阶段共用：一次 split 的结果 → 规范化的 split 文件集 → 写接口 → 写编译产物。
 --
@@ -344,6 +366,7 @@ saveCodegenReuse (Just r) files =
     _ <- saveCodegenReuseGo r files r.srKeys
     pure MkUnit
 
+-- | 逐模块把复用键/路径/依赖写入 `.codegen-reuse/<unit>.meta`（内容未变不重写）。
 saveCodegenReuseGo : Member nFs FsOp r => SplitReuse -> List SplitFile -> List (String, String) -> Eff r Unit
 saveCodegenReuseGo _ _ [] = pure MkUnit
 saveCodegenReuseGo r files ((name, key) :: rest) =
@@ -390,7 +413,7 @@ cleanIfacesForBuild ctx inputs =
 auditCompile : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SplitInputs -> PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
 auditCompile inputs ctx entry printResult outDir =
   do
-    summary <- summarySplitParts ctx inputs.siDepIfaces entry printResult
+    summary <- summarySplitParts ctx inputs.siDepIfaces entry printResult Nothing
     full <- dtSplitProjectParts ctx entry printResult
     let
       _ = log! "info" "iface-audit subject=compile entry=${entry}"
