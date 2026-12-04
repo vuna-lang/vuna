@@ -1,6 +1,6 @@
 #!/bin/sh
-# checks.vuna-tests-units-shard-N：包内单测（`vuna test --all --units-only`，各包顶层
-# test/*.vuna），按 `VUNA_TEST_SHARD=i/N` 分片。
+# checks.vuna-tests-units-shard-N：包内 typed 测试（`vuna test --all --pkg-tests-only`，
+# 各包 test/Typed/*.vuna），按 `VUNA_TEST_SHARD=i/N` 分片。
 #
 # 与 suite 分开成独立 job：suite 分片只承担 corpus / steps，单测单独分片，既不挂在
 # gate 的尾巴上串行，也不会被每个 suite shard 重复执行。
@@ -25,4 +25,4 @@ if [ -n "${VUNA_TEST_SHARD:-}" ]; then
 fi
 
 # shellcheck disable=SC2086
-exec "$VUNA" test --all --units-only --jobs "$JOBS" $SHARD_ARGS
+exec "$VUNA" test --all --pkg-tests-only --jobs "$JOBS" $SHARD_ARGS

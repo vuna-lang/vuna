@@ -68,7 +68,7 @@ vuna check [--fix] [--lib|--app|--tests|--all] ...  检查（默认 --lib；--fi
 vuna build|compile ...              构建 Core 库 / 编译到目录（flag 由编译器包解析）
 vuna pack ...                       构建可执行产物（codegen + build.sh + 链接）
 vuna run [DIR] [-- ARG]...          构建并运行包入口
-vuna test [DIR]                     包内 test/*.vuna 与 test/Typed/*.vuna（--case 选 typed 内部 case）
+vuna test [DIR]                     test/Typed/*.vuna（--case 选 typed 内部 case）
 vuna fmt [--check] [PATH]...
 vuna lint [--fix] [--format FORMAT] [PATH]...
 
@@ -98,7 +98,7 @@ vuna help [<command>...]
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
-vuna test [DIR] [--all]         测试入口（unit / typed / family / steps；--inventory / --audit-ledger 走账本）
+vuna test [DIR] [--all]         测试入口（包内 typed / family / steps；--inventory / --audit-ledger 走账本）
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
                                               （实现 `Vuna.Inspect.Index`，steps 的 `cli:` 也用它）
 vuna-dev api <Module.name>          模块签名面

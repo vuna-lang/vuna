@@ -1,5 +1,5 @@
 #!/bin/sh
-# checks.vuna-tests：在沙箱里跑原生 suite（vuna test --all --no-units）。
+# checks.vuna-tests：在沙箱里跑原生 suite（vuna test --all --no-pkg-tests）。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，
 # $VUNA / $VUNA_SEED 由 Nix 注入。章节脚本需要 VUNA_BASE / VUNA_OBS_PKG
@@ -105,7 +105,7 @@ fi
 # family 掉出切片」变成 0 个 case 的全绿。`--list` 不编译、不执行 case。
 if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
   # shellcheck disable=SC2086
-selected=$("$VUNA" test --all --list --no-units $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+selected=$("$VUNA" test --all --list --no-pkg-tests $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
   if [ "$selected" -lt "$VUNA_TEST_MIN_CASES" ]; then
     echo "vuna-tests: only $selected case(s) selected, VUNA_TEST_MIN_CASES requires >= $VUNA_TEST_MIN_CASES" >&2
     exit 1
@@ -114,7 +114,7 @@ fi
 # `--all` 遍历 workspace members；family 配置随包 manifest。
 rc=0
 # shellcheck disable=SC2086
-"$VUNA" test --all --no-units --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $VERIFY_ARGS || rc=1
+"$VUNA" test --all --no-pkg-tests --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $VERIFY_ARGS || rc=1
 phase_t2=$(now_s)
 
 phase_t3=$(now_s)

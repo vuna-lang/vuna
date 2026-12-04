@@ -6,11 +6,10 @@
 
 ## 选择测试形态
 
-写测试前先按「被测对象」选形态；四者共用对象库与 `Test.Expect` 断言，但入口与隔离级别不同：
+写测试前先按「被测对象」选形态；三者共用对象库与 `Test.Expect` 断言，但入口与隔离级别不同：
 
 | 形态 | 放哪 | 入口 | 断言 / 期望 | 真实示例 |
 | --- | --- | --- | --- | --- |
-| **unit** | `<pkg>/test/*.vuna`（只扫顶层；包内单测已全部迁 typed） | `vuna test <pkg>` | `main : String/Int/Bool` 纯值或 `main : Eff ...` 退出码 | `packages/cli/test/corpus/cli/timeout_hang/test/timeout_quick.vuna` |
 | **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` | `packages/obs/test/Typed/Smoke.vuna`、`packages/compiler/test/Typed/Elab.vuna` |
 | **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） | `packages/compiler/test/corpus/run/01_arithmetic.vuna`、`corpus/dt_err/13_unknown_ctor.vuna` |
 | **scenario** | `<pkg>/test/steps/*.steps` | `vuna test` | 行式 DSL（`run:` / `exit:` / `out-*` / `file-*`） | `packages/cli/test/steps/90_steps_dsl.steps`、`92_build_group.steps` |
@@ -19,7 +18,7 @@
 最短路径：
 
 ```console
-# unit / typed
+# 包内 typed
 nix run .#vuna -- test packages/obs
 nix run .#vuna -- test packages/compiler --filter Typed/Elab
 
@@ -34,8 +33,7 @@ nix run .#vuna -- test packages/compiler --only run/01
 nix run .#vuna -- fmt <改动的文件或目录>
 ```
 
-`unit` 的纯 `main : String/Int/Bool` 走 DT 核心求值；要用 `strUnpack` 这类 List 桥接原语
-就写成 `main : Eff ...` 并在失败时 `exitWith 1`。`typed` 需要编译器内部路径时用
+`typed` 需要编译器内部路径时用
 `packages/compiler/test/Support/CompilerKit.vuna`（`withPkg` / `evalExpr` / `checkSource` /
 `compileSource`），它在 `test/Support/`，不会被 `vuna test` 当作用例发现。
 
@@ -76,7 +74,7 @@ repo 自测由 `vuna test <pkg>` 驱动（原生 Vuna 实现，不是 shell
 - `<test 根>/steps/*.steps`（当前 `packages/*/test/steps`）：声明式步进用例（一套行式 DSL，见下）；
 - 执行器在 `packages/test/app/Vuna/Test/{Suite,Run}.vuna`（插件 `vuna-test` → `vuna test`）；
   discovery 在 `Vuna.Test.Suite` 直接构造 `Suite.Case`（元数据 + `caseBodyOf env`），`Vuna.Test.Run`
-  把它装成 `Test.Source`，**选择 / 分片 / 并行 / 报告 / 退出码由 `Test.Driver` 统一执行**（与 unit
+  把它装成 `Test.Source`，**选择 / 分片 / 并行 / 报告 / 退出码由 `Test.Driver` 统一执行**（与 family / steps
   同一条接缝）；`Vuna.Test.Pipeline.*` 的 body 统一写 `Test.Expect`。
   `--jobs > 1` 且非
   `--fail-fast` 时把 case 按 LPT + `parMapEffWith` 分桶：每桶独立 `Env`（TMPDIR / 精化
@@ -160,18 +158,13 @@ vuna-test = "../test"
 
 示例见 `packages/compiler/test/Typed/{Elab,Check,Compile}.vuna`。
 
-### unit 构建缓存（`--cache-dir`）
+### 包内测试构建缓存（`--cache-dir`）
 
-`test/*.vuna` 的效果入口（`main : Eff r a`）第一次运行会走 DT 精化 → codegen →
-`build.sh` 链接；成功后把二进制放到 `<cache-dir>/unit/<owner>/<key>/bin/vuna-test`。
-key 由入口源码、入口**传递 import 闭包**的 `cmKey`、测试上下文、本包与依赖包的 manifest
-内容、编译器身份与 `ffi/*.c` 摘要组成：依赖实现变化换 key，改一个无关测试文件不会让整包失效。后续 run 命中
-key 时直接执行缓存二进制，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
-typed 模块的 wrapper 走同一套缓存：wrapper 运行时从 `TMPDIR` / `VUNA_PKG_STATE` /
-`VUNA_BASE` / `VUNA_TYPED_REPO` 与 `VUNA_TYPED_*` 读当次 run 的路径和选择条件，源码不再
-嵌入这些易变字面量；key 由 typed 模块源码、wrapper 源码、typed 模块与 wrapper 固定
-import 的传递闭包、manifest、编译器身份与 `ffi` 摘要组成。不同的 `--filter` / `--case`
-复用同一份缓存二进制。
+typed 模块的 wrapper 第一次运行会走 DT 精化 → codegen → `build.sh` 链接；成功后把二进制放到
+`<cache-dir>/unit/<owner>/<key>/bin/vuna-test`（目录名沿用历史）。key 由 typed 模块源码、
+wrapper 源码、typed 模块与 wrapper 固定 import 的传递闭包、测试上下文、manifest、编译器身份
+与 `ffi` 摘要组成；`--filter` / `--case` 等选择条件走运行时 env，不影响 key。命中后直接执行
+缓存二进制，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
 
 跨 run 的构建桶：非入口模块的生成物与 `.vuna-build` 留在
 `<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
@@ -182,15 +175,14 @@ codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，非入�
 覆盖全部 `[export].modules`。依赖接口热时，第一个入口写完后，后续入口只精化自己的新模块
 （`bodies-done` 的 defs 从整包降到个位），非入口模块从接口复用。
 
-逐模块 codegen 文本复用：构建桶里的 `.codegen-reuse/<unit>.meta` 记录模块键（输入摘要
+逐模块 codegen 文本复用：构建桶里的 `.codegen-reuse/<模块>.meta` 记录模块键（输入摘要
 `cmAddr` + 编译器二进制身份）、输出路径与直接依赖；键命中且 `.ml` 存在时跳过该模块的
-lowering / 生成，只生成入口 `Main`。unit 效果入口与 typed wrapper 的冷构建都走这套：typed wrapper 也走
+lowering / 生成，只生成入口 `Main`。typed wrapper 的冷构建走这套：
 `dtEvalTestEntry` + `compilePreparedTestEntry`（当前 typed 模块从源码精化，其余模块复用
 clean 接口）。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）。
 
 默认缓存根与 suite 相同：`<项目根>/.local/test-cache`；`--cache-dir DIR` 可覆盖（相对路径按
-项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/unit` 即可回收。纯值入口
-（`main : String/Int/Bool`）仍只求值、不产码，不走这个缓存。
+项目根解析）。缓存按入口内容增长，直接清空 `<cache-dir>/unit` 即可回收。
 
 ### 属性测试（`Test.Property`）
 
@@ -218,7 +210,7 @@ property 用例属于 typed / 包内单测，用 `vuna test <pkg>` 跑；不进 
 `units` / `suite` 组覆盖。
 
 ```console
-vuna test --all                      # workspace 全部包（family + unit）
+vuna test --all                      # workspace 全部包（family + 包内 typed）
 vuna test --all --list               # 列出所有 case（id 带 owner 前缀）
 vuna test packages/compiler --only dt   # 只跑一个包的 owner/family/id 子串
 vuna test --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
@@ -488,7 +480,7 @@ end:
   `run:` 步的退出码/超时失败额外附**该步命令**与**捕获输出尾部**（脚本自己打印的
   `FAIL: ...` 就在里面），否则只能看到 `exit: exit 1`。
 - 本地结果判定：没有。每次 suite 都真正执行 golden / error / steps，结果不落对象库，
-  也没有 `(cached)` 行；`--cache-dir` 决定构建桶、测试对象库与 unit 二进制构建缓存的位置。
+  也没有 `(cached)` 行；`--cache-dir` 决定构建桶、测试对象库与 包内测试二进制构建缓存的位置。
 
 ### 共享对象库（`VUNA_PKG_STATE`）
 
@@ -566,7 +558,7 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
   `*.diagcodes`；缺口与不可达审计在 `checks/data/diag-coverage-allow.txt`，覆盖数不低于
   `checks/data/diag-coverage.min`）；`checks/lib/diag-style.sh` 查消息列文案规范（句号/大小写/空白/占位符，例外在 `checks/data/diag-style-allow.txt`）；LSP quick fix 集成在 `corpus/lsp/quickfix.sh`。
 - `--watch`：首次跑完后每 500ms 比较 suite/corpus/工具链源码 mtime，变化即重跑。
-- `--cache-dir DIR`：覆盖 `.local/test-cache`（构建桶 / last-failed / unit 二进制缓存）。
+- `--cache-dir DIR`：覆盖 `.local/test-cache`（构建桶 / last-failed / 包内测试二进制缓存）。
 - `--strict-skips`：任何 `skip` 计为失败（`--fail-fast` 跳过与 `# requires:` / `# requires-env:`
   缺失都算；CI 使用）。
 - `--audit`：扫描 suite 的 test 根下 `corpus/`（当前 `packages/*/test/corpus`）的 `.vuna`，未被 family case 或 steps 文件文本引用的夹具列出
@@ -684,44 +676,14 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 实测（本机 12 核、每次 run 新建 `--cache-dir`）：`packages/base` fast 44 case 从
 `--jobs 1` 30s 降到 `--jobs 4` 9s，44 个 case 的 id/status/checks 一致；4 个桶共用
 同一个顶层构建目录（不再出现 `w0..w3` 四份 base 产物）。
-`--cache-dir` 放构建桶、unit 二进制缓存与测试临时根（对象库另在 `VUNA_PKG_STATE`，
-见 [test-architecture.md](test-architecture.md) 与本文「unit 构建缓存」）。
+`--cache-dir` 放构建桶、包内测试二进制缓存与测试临时根（对象库另在 `VUNA_PKG_STATE`，
+见 [test-architecture.md](test-architecture.md) 与本文「包内测试构建缓存」）。
 ### 包内测试（`packages/<pkg>/test/`）
 
-`vuna test <包目录>` 逐个跑 `test/*.vuna`（只认顶层，不递归），每个文件的 `main` 决定是否通过。
-同一个 `test/` 目录还放该包的夹具（`corpus/` / `steps/`）；family 配置在包 `vuna.toml` 的
-`[test.family.*]`；
-两者互不干扰。**未命中构建缓存**时，每个文件的入口检查只精化一次：`dtEvalTestEntry` 用依赖包与
-干净同包模块的接口摘要装配，同时给出 `main` 类别和纯值（没有依赖摘要时回退整包装配）；
-效果测试随后复用同一次闭包扫描的输入生成产物（codegen 仍需要自己的那次精化）。命中
-`<cache-dir>/unit/...` 的效果入口直接执行缓存二进制，不再精化 / 产码（见上文
-「unit 构建缓存」）。
-
-| `main` 形态 | 执行路径 | 通过条件 |
-| --- | --- | --- |
-| `String` / `Int` / `Bool` | DT 核心求值 | `""` / `0` / `True` |
-| `Eff r a` | compile + 运行产物（行里的内建宿主标签由 entry 预装 handler） | 退出码 0 |
-
-纯形态走核心求值，因此**只能用核心求值器实现的原语**：`strUnpack` / `strPack` /
-`strConcatMany` / `strSubstring` 这类 List 桥接原语不在其中，用了会得到
-`CG_MainNotValue: main does not reduce to a value (stuck at <卡住的值>)`（语言夹具同理，`packages/base/test/corpus/stdlib/07_string`
-因此用 `.run.out`）。需要这些原语时把测试写成 `Eff` 入口，失败自己收口：
-
-```vuna
-main : Eff [ConsoleOp, ExitOp] String
-main = case failuresOf n written of
-  [] => pure ""
-  bad => do
-    _ <- consolePrint ("codec failed: " ++ join "; " bad ++ "\n")
-    _ <- exitWith 1
-    pure ""
-```
-
-失败面走标签 + handler：`consolePrint`（`Base.Effect.Console`）/ `exitWith`（`Base.Effect.Exit`）在
-entry 预装的宿主 handler 下执行；它们背后的 `@vuna@prim_eff_print` / `@vuna@prim_eff_exit` 是
-隐藏内部名，源码写不出。
-`packages/http/test/` 是这套写法的实例（编解码、连接循环、WebSocket、客户端回环），
-失败原因只打到 stderr，判定看退出码。`checks.vuna-tests*` 会跑所有包顶层的 `test/*.vuna`。
+`vuna test <包目录>` 逐个跑 `test/Typed/*.vuna`（只认一层），每个模块导出的 `cases` 决定
+是否通过；同一个 `test/` 目录还放该包的夹具（`corpus/` / `steps/`），family 配置在包
+`vuna.toml` 的 `[test.family.*]`，两者互不干扰。构建缓存与 codegen 复用见上文
+「包内测试构建缓存」。包内测试只跑 OCaml 后端；跨后端覆盖由 suite 的 `matrix` 承担。
 
 ## corpus 的包上下文与 `VUNA_BASE`
 
@@ -751,7 +713,7 @@ entry 预装的宿主 handler 下执行；它们背后的 `@vuna@prim_eff_print`
 
 下面路径都相对**所属包的 `test/corpus/`**（stdlib → `packages/base`；fmt/lint/fix/doc/cli/
 pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其余 → `packages/compiler`）。
-`vuna test` 的单元测试仍在各包 `test/*.vuna`。
+包内 typed 测试在 `test/Typed/*.vuna`。
 
 语言夹具只走 DT：`interp`（DT 精化 + 核心求值）、`check`、`compile` + ocamlopt。
 「只 compile+run、不做 interp 对拍」的夹具（效果程序 `main : Eff r a`，以及核心求值器不可
@@ -888,7 +850,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   退出 + 可操作提示，且 `vuna help` 不宣传不存在的路径；无 manifest 的 ad-hoc 文件直接调用
   effectful 原语也通过（`effect.vuna`；没有 `requires capability` 断言）。
 
-## 迁移指南：corpus / steps / typed / unit
+## 迁移指南：corpus / steps / typed
 
 先按「被测对象」选目标形态，再迁移；不要为了保留旧文件名把断言写进 shell。
 
@@ -902,7 +864,6 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 | 直接调编译器 API / 解析返回值 | `test/Typed/<Name>.vuna` + `Test.Kit` + `Test.Expect` | 需要 `Vuna.Compiler.*` 时用 `test/Support/CompilerKit.vuna` |
 | `main` 里手写 `(String, Bool)` 结果表 | `caseTable "prefix" results` | 一条结果一条 typed case；失败标签直接成为 case id |
 | `main` 里手写 `problems : List String` | `caseFailures "prefix" problems` | 每个问题一条失败 case |
-| 普通包内单测（纯值 / 简单 Eff） | `test/*.vuna` 的 `main` | `String/Int/Bool` 纯值或 `Eff` 退出码；只扫顶层 |
 | 跨后端差分 | corpus family `matrix = "pure-cross"` / `effect-*`，共享 `.out` | `--backend wasm|native` 才对拍；未选目标是排除，不是 skip |
 
 **corpus 迁移步骤**

@@ -241,7 +241,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 `check` 只做精化 + 擦除检查并返回警告，不生成代码。包级检查按 `--lib` / `--app` / `--tests`
 选择检查面（默认 `--lib`，多个 flag 可叠加，`--all` 打开全部）：`--lib` 以
 `[export].modules` 为根，没有 `[export]` 的入口包以 `lib/` 全部模块为根；`--app` 检查
-`app/Main.vuna`；`--tests` 用测试上下文检查 `test/*.vuna` 与 `test/Typed/*.vuna`
+`app/Main.vuna`；`--tests` 用测试上下文检查 `test/Typed/*.vuna`
 （与 `vuna test` 同一发现口径）。未给 scope flag 时默认 `--lib`；纯入口包（没有 `[export]`
 也没有 `lib/`）回退 `--app`，避免默认 check 对可执行包变成空操作。
 

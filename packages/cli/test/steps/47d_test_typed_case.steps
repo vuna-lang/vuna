@@ -36,6 +36,6 @@ out-contains: no typed case matched: zzz-nomatch
 # 预置 helper 接口时，它的 `import Root` 必须进入当前 root 的模块图 / unit owner。
 run: dst="$TMPDIR/m38-backedge"; rm -rf "$dst"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m38_test_dep_backedge "$dst"; find "$dst" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|; s|^vuna-test = .*|vuna-test = "'"$VUNA_SUITE_ROOT/packages/test"'"|' {} +
 exit: 0
-run: "$VUNA" test "$TMPDIR/m38-backedge/root" --units-only --cache-dir "$TMPDIR/backedge-cache" 2>&1
+run: "$VUNA" test "$TMPDIR/m38-backedge/root" --pkg-tests-only --cache-dir "$TMPDIR/backedge-cache" 2>&1
 exit: 0
 out-contains: pass root/typed/Typed/T.vuna
