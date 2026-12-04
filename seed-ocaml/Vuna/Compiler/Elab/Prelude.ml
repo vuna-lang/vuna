@@ -93,7 +93,7 @@ let v_internalValueGlobals = ((B_dData_dList.v_map (fun (i : Base_dIntrinsics.t_
 let v_preludeGlobals = ((B_dData_dList.v_append v_preludeTypeGlobals) ((B_dData_dList.v_append v_preludeValueGlobals) v_internalValueGlobals))
 
 # 165 "Vuna/Compiler/Elab/Prelude.vuna"
-let v_preludeNames = ((B_dData_dList.v_append Base_dIntrinsics.v_preludeTypeNames) Base_dIntrinsics.v_preludeValueNames)
+let v_preludeNames = Base_dIntrinsics.v_preludeIntrinsicNames
 
 # 173 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_intrinsicNamesOfAll = ((B_dData_dList.v_map Base_dIntrinsics.v_intrinsicName) Base_dIntrinsics.v_allIntrinsics)

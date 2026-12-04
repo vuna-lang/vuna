@@ -120,8 +120,11 @@ let v_splitGlobalKey = (fun (name : string) -> (let cs = (B_dData_dList.dtp_unpa
 # 157 "Vuna/Compiler/Frontend/Name.vuna"
 let v_typeFormNameTypes = (B_dData_dList.C_List__x58__x58_ ("Type", (B_dData_dList.C_List__x58__x58_ ("->", B_dData_dList.C_List_Nil))))
 
-# 161 "Vuna/Compiler/Frontend/Name.vuna"
-let v_isPreludeName = (fun (name : string) -> ((B_dData_dList.v_memName name) ((B_dData_dList.v_append ((B_dData_dList.v_append v_typeFormNameTypes) (B_dData_dList.C_List__x58__x58_ ("_", B_dData_dList.C_List_Nil)))) ((B_dData_dList.v_append Base_dIntrinsics.v_preludeTypeNames) Base_dIntrinsics.v_preludeValueNames))))
+# 162 "Vuna/Compiler/Frontend/Name.vuna"
+let v_dtPreludeNames = ((B_dData_dList.v_append ((B_dData_dList.v_append v_typeFormNameTypes) (B_dData_dList.C_List__x58__x58_ ("_", B_dData_dList.C_List_Nil)))) Base_dIntrinsics.v_preludeIntrinsicNames)
+
+# 166 "Vuna/Compiler/Frontend/Name.vuna"
+let v_isPreludeName = (fun (name : string) -> ((B_dData_dList.v_memName name) v_dtPreludeNames))
 
 # 119 "Vuna/Compiler/Frontend/Name.vuna"
 let v_classifyName = (fun (name : string) -> (let nd_uscrut1 = (Frontend_dReserved.v_classify name) in (match nd_uscrut1 with
@@ -140,12 +143,12 @@ let v_classifyName = (fun (name : string) -> (let nd_uscrut1 = (Frontend_dReserv
 ))))
 )))
 
-# 166 "Vuna/Compiler/Frontend/Name.vuna"
+# 170 "Vuna/Compiler/Frontend/Name.vuna"
 let v_isLowerName = (fun (name : string) -> (match (B_dData_dList.dtp_unpack name) with
   | B_dData_dList.C_List_Nil -> false
   | B_dData_dList.C_List__x58__x58_ (dtb__43, dtb__44) -> (if (dtb__43 >= 97) then (dtb__43 <= 122) else false)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 175 "Vuna/Compiler/Frontend/Name.vuna"
+# 179 "Vuna/Compiler/Frontend/Name.vuna"
 let v_isLowerVarName = (fun (name : string) -> (if (v_isLowerName name) then (B_dData_dBool.v_not (Base_dSource.v_containsDot name)) else false))

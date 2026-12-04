@@ -526,7 +526,7 @@ and v_convBothFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dCo
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VIf (dtb__359, dtb__360, dtb__361) -> (match b with
-  | Core_dTerm.C_Value_VIf (dtb__362, dtb__363, dtb__364) -> ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__359) dtb__362)) (fun (sols2 : Core_dTerm.t_Sols) -> ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols2) depth) dtb__360) dtb__363)) (fun (sols3 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols3) depth) dtb__361) dtb__364)))))
+  | Core_dTerm.C_Value_VIf (dtb__362, dtb__363, dtb__364) -> ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__359) dtb__362)) (fun (sols2 : Core_dTerm.t_Sols) -> ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols2) depth) (Core_dEval.v_evalClosure dtb__360)) (Core_dEval.v_evalClosure dtb__363))) (fun (sols3 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols3) depth) (Core_dEval.v_evalClosure dtb__361)) (Core_dEval.v_evalClosure dtb__364))))))
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VMeta (dtb__365, dtb__366) -> (((v_mismatchAt depth) a) b)

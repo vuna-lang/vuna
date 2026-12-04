@@ -658,7 +658,7 @@ let rec v_valueHasRigidNVar = (fun (ec : Elab_dTypes.t_Ec) (fuel : int) (v : Cor
   | Core_dTerm.C_Value_VCon (dtb__235, dtb__236) -> (((v_anyValueHasRigidNVar ec) (fuel - 1)) dtb__236)
   | Core_dTerm.C_Value_VApp (dtb__237, dtb__238) -> (if (((v_valueHasRigidNVar ec) (fuel - 1)) dtb__237) then true else (((v_valueHasRigidNVar ec) (fuel - 1)) dtb__238))
   | Core_dTerm.C_Value_VCase (dtb__239, dtb__240) -> (((v_valueHasRigidNVar ec) (fuel - 1)) dtb__239)
-  | Core_dTerm.C_Value_VIf (dtb__241, dtb__242, dtb__243) -> (if (if (((v_valueHasRigidNVar ec) (fuel - 1)) dtb__241) then true else (((v_valueHasRigidNVar ec) (fuel - 1)) dtb__242)) then true else (((v_valueHasRigidNVar ec) (fuel - 1)) dtb__243))
+  | Core_dTerm.C_Value_VIf (dtb__241, dtb__242, dtb__243) -> (if (if (((v_valueHasRigidNVar ec) (fuel - 1)) dtb__241) then true else (((v_valueHasRigidNVar ec) (fuel - 1)) (Core_dEval.v_evalClosure dtb__242))) then true else (((v_valueHasRigidNVar ec) (fuel - 1)) (Core_dEval.v_evalClosure dtb__243)))
   | Core_dTerm.C_Value_VType (dtb__244) -> false
   | Core_dTerm.C_Value_VPi (dtb__245, dtb__246, dtb__247, dtb__248, dtb__249) -> false
   | Core_dTerm.C_Value_VLam (dtb__250, dtb__251, dtb__252) -> false

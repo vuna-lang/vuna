@@ -310,52 +310,49 @@ let v_scanSigOne = (fun (mc0 : (string, Frontend_dAst.t_Expr B_dData_dList.t_Lis
 # 120 "Vuna/Compiler/Elab/Sig.vuna"
 let v_scanSigExprs = (fun (paramKinds : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (exprs : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (v_sigScanTblOf (((v_foldExprList (v_scanSigOne paramKinds)) v_emptySigScan) exprs)))
 
-# 326 "Vuna/Compiler/Elab/Sig.vuna"
+# 309 "Vuna/Compiler/Elab/Sig.vuna"
+let v_topQuantBanned = (fun (defined : string B_dData_dList.t_List) -> (B_dContainer_dHashMap.v_ofNames ((B_dData_dList.v_append defined) Frontend_dName.v_dtPreludeNames)))
+
+# 327 "Vuna/Compiler/Elab/Sig.vuna"
 let v_modulePrefixOf = (fun (name : string) -> (match (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name)) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__231; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__232 } -> (Base_dSource.v_joinDots dtb__231)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 317 "Vuna/Compiler/Elab/Sig.vuna"
+# 318 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_filterNamesInModule = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__233, dtb__234) -> (if ((v_modulePrefixOf dtb__233) = (v_modulePrefixOf mc0)) then (B_dData_dList.C_List__x58__x58_ (dtb__233, ((v_filterNamesInModule mc0) dtb__234))) else ((v_filterNamesInModule mc0) dtb__234))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 346 "Vuna/Compiler/Elab/Sig.vuna"
+# 315 "Vuna/Compiler/Elab/Sig.vuna"
+let v_bannedForModule = (fun (sigName : string) (defined : string B_dData_dList.t_List) -> (v_topQuantBanned ((v_filterNamesInModule sigName) defined)))
+
+# 347 "Vuna/Compiler/Elab/Sig.vuna"
 let v_qualifiedKey = (fun (prefix : string) (name : string) -> (String.concat "" [prefix; "\t"; name]))
 
-# 340 "Vuna/Compiler/Elab/Sig.vuna"
+# 341 "Vuna/Compiler/Elab/Sig.vuna"
 let v_qualifiedBannedTbl = (fun (defined : string B_dData_dList.t_List) -> ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dTuple.f_Tuple2_t2_u0 = ((v_qualifiedKey (v_modulePrefixOf n)) n); B_dData_dTuple.f_Tuple2_t2_u1 = true })) defined)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)))
 
-# 361 "Vuna/Compiler/Elab/Sig.vuna"
+# 362 "Vuna/Compiler/Elab/Sig.vuna"
 let v_kindOverrideOf = (fun (memberOverrides : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (scan : t_SigScanTbl) (n : string) -> (match ((v_memberDomainOf memberOverrides) n) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__235) -> (B_dData_dMaybe.C_Maybe_Just (dtb__235))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_sigArgKindOf scan) n)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 367 "Vuna/Compiler/Elab/Sig.vuna"
+# 368 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_keepOutQualified = (fun (mc0 : string) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc3 : string B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__236, dtb__237) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__236) mc2) then ((((v_keepOutQualified mc0) mc1) mc2) dtb__237) else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((v_qualifiedKey mc0) dtb__236)) mc1) then ((((v_keepOutQualified mc0) mc1) mc2) dtb__237) else (B_dData_dList.C_List__x58__x58_ (dtb__236, ((((v_keepOutQualified mc0) mc1) mc2) dtb__237)))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 351 "Vuna/Compiler/Elab/Sig.vuna"
+# 352 "Vuna/Compiler/Elab/Sig.vuna"
 let v_quantifyTopSigCtxCachedKinds = (fun (prefix : string) (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (preludeBanned : (string, bool) B_dContainer_dHashMap.t_HashMap) (paramKinds : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Frontend_dAst.t_Expr B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) (sp : Base_dSource.t_Span) -> (let scan = ((v_scanSigExprs paramKinds) ((B_dData_dList.v_append ctx) (B_dData_dList.C_List__x58__x58_ (ty, B_dData_dList.C_List_Nil)))) in (let lower = (B_dData_dList.v_nubNames (scan).f_SigScanTbl_stLower) in (let names = ((((v_keepOutQualified prefix) banned) preludeBanned) ((v_dropPiBound lower) (v_piBoundNames ty))) in (let memberOverrides = (v_memberDomainOverrides ctx) in (((((v_quantifyTopKindsWith ((v_kindOverrideOf memberOverrides) scan)) names) scan) ty) sp))))))
 
-# 377 "Vuna/Compiler/Elab/Sig.vuna"
-let v_topPreludeNames = ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ("Type", (B_dData_dList.C_List__x58__x58_ ("->", (B_dData_dList.C_List__x58__x58_ ("_", B_dData_dList.C_List_Nil))))))) ((B_dData_dList.v_append Base_dIntrinsics.v_typeIntrinsicNames) Base_dIntrinsics.v_preludeValueNames))
-
-# 308 "Vuna/Compiler/Elab/Sig.vuna"
-let v_topQuantBanned = (fun (defined : string B_dData_dList.t_List) -> (B_dContainer_dHashMap.v_ofNames ((B_dData_dList.v_append defined) v_topPreludeNames)))
-
-# 314 "Vuna/Compiler/Elab/Sig.vuna"
-let v_bannedForModule = (fun (sigName : string) (defined : string B_dData_dList.t_List) -> (v_topQuantBanned ((v_filterNamesInModule sigName) defined)))
-
-# 381 "Vuna/Compiler/Elab/Sig.vuna"
+# 379 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_definedNames = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__238, dtb__239) -> (match dtb__238 with
   | Frontend_dAst.C_Decl_DFun (dtb__240, dtb__241, dtb__242, dtb__243) -> (B_dData_dList.C_List__x58__x58_ (dtb__240, (v_definedNames dtb__239)))
@@ -372,7 +369,7 @@ let[@tail_mod_cons] rec v_definedNames = (fun (mc0 : Frontend_dAst.t_Decl B_dDat
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 407 "Vuna/Compiler/Elab/Sig.vuna"
+# 405 "Vuna/Compiler/Elab/Sig.vuna"
 let v_declDefinedName = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DClass (dtb__281, dtb__282, dtb__283, dtb__284, dtb__285) -> (B_dData_dMaybe.C_Maybe_Just (dtb__281))
   | Frontend_dAst.C_Decl_DRecord (dtb__286, dtb__287, dtb__288, dtb__289, dtb__290, dtb__291, dtb__292) -> (B_dData_dMaybe.C_Maybe_Just (dtb__286))
@@ -383,7 +380,7 @@ let v_declDefinedName = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 397 "Vuna/Compiler/Elab/Sig.vuna"
+# 395 "Vuna/Compiler/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_definedNamesInFile = (fun (mc0 : (Frontend_dAst.t_Decl, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__314, dtb__315) -> (match dtb__314 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__316; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__317 } -> (if ((dtb__317).Base_dSource.f_Span_spanFile = mc1) then (match (v_declDefinedName dtb__316) with
