@@ -67,7 +67,13 @@ let v_startsWith = (fun (prefix : string) (text : string) -> (let lp = (String.l
 let v_endsWith = (fun (suffix : string) (text : string) -> (let ls = (String.length suffix) in (let ltLen = (String.length text) in (if (ls > ltLen) then false else ((((((v_sameBytes (ltLen - ls)) suffix) text) 0) ls) ls)))))
 
 # 165 "Base/Data/String.vuna"
-let rec v_repeatGo = (fun (k : int) (block : string) (acc : string) (fuel : int) -> (if (fuel <= 0) then acc else (if (k <= 0) then acc else (if ((k - ((if 2 = 0 then failwith "division by zero" else k / 2) * 2)) = 1) then ((((v_repeatGo (if 2 = 0 then failwith "division by zero" else k / 2)) (block ^ block)) (block ^ acc)) (fuel - 1)) else ((((v_repeatGo (if 2 = 0 then failwith "division by zero" else k / 2)) (block ^ block)) acc) (fuel - 1))))))
+let rec v_repeatGo = (fun (k : int) (block : string) (acc : string) (fuel : int) -> (if (fuel <= 0) then acc else (if (k <= 0) then acc else (if ((k - ((
+# 170 "Base/Data/String.vuna"
+dtp_at "Base/Data/String.vuna:170:13" (fun () -> (if 2 = 0 then failwith "division by zero" else k / 2))) * 2)) = 1) then ((((v_repeatGo (
+# 171 "Base/Data/String.vuna"
+dtp_at "Base/Data/String.vuna:171:17" (fun () -> (if 2 = 0 then failwith "division by zero" else k / 2)))) (block ^ block)) (block ^ acc)) (fuel - 1)) else ((((v_repeatGo (
+# 173 "Base/Data/String.vuna"
+dtp_at "Base/Data/String.vuna:173:17" (fun () -> (if 2 = 0 then failwith "division by zero" else k / 2)))) (block ^ block)) acc) (fuel - 1))))))
 
 # 158 "Base/Data/String.vuna"
 let v_repeat = (fun (n : int) (s : string) -> (let k = n in (if (k <= 0) then "" else ((((v_repeatGo k) s) "") (k + 1)))))
@@ -79,7 +85,9 @@ let v_substring = (fun (start : int) (len : int) (s : string) -> (((dtp_substrin
 let v__uminInt = ((0 - 4611686018427387903) - 1)
 
 # 231 "Base/Data/String.vuna"
-let rec v__udigitsToInt = (fun (s : string) (i : int) (n : int) (acc : int) (fuel : int) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (i >= n) then (B_dData_dMaybe.C_Maybe_Just (acc)) else (let c = (let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (if (c < 48) then true else (c > 57)) then B_dData_dMaybe.C_Maybe_Nothing else (let d = (c - 48) in (if (acc > (if 10 = 0 then failwith "division by zero" else (4611686018427387903 - d) / 10)) then B_dData_dMaybe.C_Maybe_Nothing else (((((v__udigitsToInt s) (i + 1)) n) ((acc * 10) + d)) (fuel - 1)))))))))
+let rec v__udigitsToInt = (fun (s : string) (i : int) (n : int) (acc : int) (fuel : int) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (i >= n) then (B_dData_dMaybe.C_Maybe_Just (acc)) else (let c = (let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (if (c < 48) then true else (c > 57)) then B_dData_dMaybe.C_Maybe_Nothing else (let d = (c - 48) in (if (acc > (
+# 244 "Base/Data/String.vuna"
+dtp_at "Base/Data/String.vuna:244:17" (fun () -> (if 10 = 0 then failwith "division by zero" else (4611686018427387903 - d) / 10)))) then B_dData_dMaybe.C_Maybe_Nothing else (((((v__udigitsToInt s) (i + 1)) n) ((acc * 10) + d)) (fuel - 1)))))))))
 
 # 193 "Base/Data/String.vuna"
 let v__unatDigits = (fun (s : string) (i : int) (n : int) (fuel : int) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (i >= n) then B_dData_dMaybe.C_Maybe_Nothing else (match (((((v__udigitsToInt s) i) n) 0) ((n - i) + 1)) with
@@ -92,7 +100,9 @@ let v__unatDigits = (fun (s : string) (i : int) (n : int) (fuel : int) -> (if (f
 let v_parseNat = (fun (s : string) -> (let n = (String.length s) in (if (n = 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((let b = s in let k = 0 in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 43) then (if (n = 1) then B_dData_dMaybe.C_Maybe_Nothing else ((((v__unatDigits s) 1) n) (n + 1))) else ((((v__unatDigits s) 0) n) (n + 1))))))
 
 # 248 "Base/Data/String.vuna"
-let rec v__udigitsToNegInt = (fun (s : string) (i : int) (n : int) (acc : int) (fuel : int) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (i >= n) then (B_dData_dMaybe.C_Maybe_Just (acc)) else (let c = (let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (if (c < 48) then true else (c > 57)) then B_dData_dMaybe.C_Maybe_Nothing else (let d = (c - 48) in (if (acc < (if 10 = 0 then failwith "division by zero" else (v__uminInt + d) / 10)) then B_dData_dMaybe.C_Maybe_Nothing else (((((v__udigitsToNegInt s) (i + 1)) n) ((acc * 10) - d)) (fuel - 1)))))))))
+let rec v__udigitsToNegInt = (fun (s : string) (i : int) (n : int) (acc : int) (fuel : int) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (i >= n) then (B_dData_dMaybe.C_Maybe_Just (acc)) else (let c = (let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (if (c < 48) then true else (c > 57)) then B_dData_dMaybe.C_Maybe_Nothing else (let d = (c - 48) in (if (acc < (
+# 261 "Base/Data/String.vuna"
+dtp_at "Base/Data/String.vuna:261:17" (fun () -> (if 10 = 0 then failwith "division by zero" else (v__uminInt + d) / 10)))) then B_dData_dMaybe.C_Maybe_Nothing else (((((v__udigitsToNegInt s) (i + 1)) n) ((acc * 10) - d)) (fuel - 1)))))))))
 
 # 205 "Base/Data/String.vuna"
 let v_parseInt = (fun (s : string) -> (let n = (String.length s) in (if (n = 0) then B_dData_dMaybe.C_Maybe_Nothing else (let c = (let b = s in let k = 0 in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (c = 45) then (if (n = 1) then B_dData_dMaybe.C_Maybe_Nothing else (((((v__udigitsToNegInt s) 1) n) 0) (n + 1))) else (if (c = 43) then (if (n = 1) then B_dData_dMaybe.C_Maybe_Nothing else (((((v__udigitsToInt s) 1) n) 0) (n + 1))) else (((((v__udigitsToInt s) 0) n) 0) (n + 1))))))))

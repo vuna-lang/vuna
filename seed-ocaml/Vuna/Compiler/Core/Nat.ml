@@ -67,17 +67,17 @@ let rec v_natTermGo = (fun (fuel : int) (t : Core_dTerm.t_Term) -> (if (fuel <= 
   | Core_dTerm.C_Term_TType (dtb__29) -> B_dData_dMaybe.C_Maybe_Nothing
   | Core_dTerm.C_Term_TPi (dtb__30, dtb__31, dtb__32, dtb__33, dtb__34) -> B_dData_dMaybe.C_Maybe_Nothing
   | Core_dTerm.C_Term_TLam (dtb__35, dtb__36, dtb__37, dtb__38, dtb__39) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TApp (dtb__40, dtb__41, dtb__42) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TMk (dtb__43, dtb__44) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TCase (dtb__45, dtb__46) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TProj (dtb__47, dtb__48, dtb__49, dtb__50, dtb__51) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TRecUpd (dtb__52, dtb__53, dtb__54, dtb__55, dtb__56) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TInt (dtb__57) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TStr (dtb__58) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TBool (dtb__59) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TIf (dtb__60, dtb__61, dtb__62) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TFloat (dtb__63) -> B_dData_dMaybe.C_Maybe_Nothing
-  | Core_dTerm.C_Term_TRecord (dtb__64, dtb__65) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TApp (dtb__40, dtb__41, dtb__42, dtb__43) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TMk (dtb__44, dtb__45) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TCase (dtb__46, dtb__47) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TProj (dtb__48, dtb__49, dtb__50, dtb__51, dtb__52) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TRecUpd (dtb__53, dtb__54, dtb__55, dtb__56, dtb__57) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TInt (dtb__58) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TStr (dtb__59) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TBool (dtb__60) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TIf (dtb__61, dtb__62, dtb__63) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TFloat (dtb__64) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Core_dTerm.C_Term_TRecord (dtb__65, dtb__66) -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -87,10 +87,10 @@ and v_natTermArgs = (fun (fuel : int) (c : string) (args : (Core_dTerm.t_Term, C
   | B_dData_dList.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just (0))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ) else (if (c = Base_dIntrinsics.v_natSuccCtor) then (let nd_uscrut3 = args in (match nd_uscrut3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__66, dtb__67) -> (match dtb__66 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__68; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__69 } -> (match dtb__67 with
-  | B_dData_dList.C_List_Nil -> (match ((v_natTermGo fuel) dtb__68) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__70) -> (B_dData_dMaybe.C_Maybe_Just ((v_natLiteralNext dtb__70)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__67, dtb__68) -> (match dtb__67 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__69; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__70 } -> (match dtb__68 with
+  | B_dData_dList.C_List_Nil -> (match ((v_natTermGo fuel) dtb__69) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__71) -> (B_dData_dMaybe.C_Maybe_Just ((v_natLiteralNext dtb__71)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )

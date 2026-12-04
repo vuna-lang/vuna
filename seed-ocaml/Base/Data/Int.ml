@@ -6,7 +6,9 @@ let v_Eq_u3a1097edcb32d251_uInt = (B_dClass_dEq.C_Eq_Eq ((fun x y -> (x = y)), (
 let v_Ord_u771918f7a616b309_uInt = (B_dClass_dOrd.C_Ord_Ord ((fun x y -> (x < y)), (fun x y -> (x <= y)), (fun x y -> (x > y)), (fun x y -> (x >= y))))
 
 # 24 "Base/Data/Int.vuna"
-let v_Num_uf3f67c7bfedded4f_uInt = (B_dClass_dNum.C_Num_Num ((fun x y -> (x + y)), (fun x y -> (x - y)), (fun x y -> (x * y)), (fun x y -> (if y = 0 then failwith "division by zero" else x / y))))
+let v_Num_uf3f67c7bfedded4f_uInt = (B_dClass_dNum.C_Num_Num ((fun x y -> (x + y)), (fun x y -> (x - y)), (fun x y -> (x * y)), (fun x y -> (
+# 28 "Base/Data/Int.vuna"
+dtp_at "Base/Data/Int.vuna:28:15" (fun () -> (if y = 0 then failwith "division by zero" else x / y))))))
 
 # 31 "Base/Data/Int.vuna"
 let v_Neg_u46603252eae12454_uInt = (B_dClass_dNeg.C_Neg_Neg ((fun x -> (0 - x))))
