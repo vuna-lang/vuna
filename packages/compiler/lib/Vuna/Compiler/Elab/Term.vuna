@@ -5,7 +5,7 @@ module Vuna.Compiler.Elab.Term where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Types
-export import Vuna.Compiler.Elab.Term.Impl (checkTypeAtKind)
+export import Vuna.Compiler.Elab.Term.Impl (checkTypeAtKind, recordClauses)
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstQuery
 

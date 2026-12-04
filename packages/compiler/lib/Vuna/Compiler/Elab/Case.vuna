@@ -347,6 +347,33 @@ firstColumnCoverGo colCtx ec idxs (ctor :: rest) ctors reachable =
     (branchReachable colCtx ec idxs ctor)
     (\ok => firstColumnCoverGo colCtx ec idxs rest ((dtCtorName ctor, ctorExplicitArity (dtCtorType ctor)) :: ctors) (if ok then dtCtorName ctor :: reachable else reachable))
 
+-- | 一个类型值当前可达的构造子（canonical 名 + 显式模式参数个数）与 record 字段名。
+-- 头不是数据族（函数类型 / 类型变量 / 未解元变量）或没有可达构造子时返回 `Nothing`；
+-- 索引族按当前类型实参做本地合一，过滤掉不可达构造子（`Vec a (Succ n)` 没有 `VNil`）。
+export reachableSplitOf : Ec -> Int -> Value -> Maybe DtSplit
+reachableSplitOf ec depth ty =
+  case forceVal ec ty of
+    VNeutral (NGlobal fam sp) =>
+      case dtDataLookupEc ec fam of
+        Nothing => Nothing
+        Just dd =>
+          if dtDataIsRecord dd then
+            Just (DtSplitRecord (map dtFieldName (dtDataFields dd)))
+          else
+            let
+              reachable = filter (\c => ctorReachable ec c sp depth) (dtDataCtors dd)
+            in case reachable of
+              [] => Nothing
+              _ => Just (DtSplitData (map (\c => (dtCtorName c, ctorExplicitArity (dtCtorType c))) reachable))
+    _ => Nothing
+
+-- | 单个构造子的结果索引是否与给定索引合一（本地试算，不提交）。
+ctorReachable : Ec -> DtCtor -> List Value -> Int -> Bool
+ctorReachable ec ctor idxs depth =
+  case unifyIdxListDefault ec [] depth (ctorResultVals ctor depth) idxs of
+    OkC _ => True
+    ErrC _ => False
+
 export wildArgs : Int -> List Pat
 wildArgs n = if n <= 0 then [] else (::) (PWild noNodeRef) (wildArgs (n - 1))
 
