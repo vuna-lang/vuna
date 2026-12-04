@@ -108,6 +108,7 @@
 69_cli_timeout.steps	suite	runner-process-semantics	runner
 70_run_sweep.steps	suite	runner-process-semantics	runner
 71_suite_jobs.steps	suite	runner-process-semantics	runner
+121_sigint_exits.steps	test	runner-process-semantics;session-signals	runner
 31_fmt_parallel.steps	fmt	parallel-worker-file-io
 115_lint_parallel.steps	lint	parallel-worker-file-io
 

@@ -279,10 +279,10 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 | owner | 全部 case | fast + integration |
 | --- | --- | --- |
 | `base` | 50 | 50 |
-| `cli` | 166 | 93 |
+| `cli` | 167 | 93 |
 | `compiler` | 980 | 922 |
 | `web-cli` | 1 | 0 |
-| **合计** | **1197** | **1065** |
+| **合计** | **1198** | **1065** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
@@ -450,6 +450,8 @@ end:
   `--timeout` 只能再压低、不能放宽）。子进程输出经固定 shell helper 捕获（`timeout -s TERM -k 10 ... >out 2>err`，
   可选合并），不新增编译器原语；超时按 `timeout` 建的进程组收尾，steps 经 `sh -c` 起的
   孙进程一并退出。
+- runner 收到 INT / TERM 时，捕获 helper 把信号转给 `timeout` 建的进程组再等它退出；
+  有超时的 case（含 `sh -c` 起的孙进程）不会在 Ctrl-C 后留在后台。
 - SIGKILL runner 时收不到信号：每次 run 在临时根写 `runner.pid`，下次启动先清扫这些根
   （标记进程已死 ⇒ 按 `TMPDIR` 收掉残留进程再删目录；并发 run 的标记仍存活则跳过）。
   只在有 `/proc` 的平台生效。
