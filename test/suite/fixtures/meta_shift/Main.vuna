@@ -6,43 +6,30 @@ import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Driver.Cache
 
-off : Int
-off = 1000
-
-probeBody : Term
-probeBody = TCon "x" probeArgs
-
-probeArgs : List (Term, Rig)
-probeArgs =
+-- 探针覆盖 TCon / TMk / TRecord / TProj / TRecUpd / TCase / TIf：冻结必须遍历全部构造子，
+-- 漏一个就让该位置的残 meta 留在非负区间、与读方 fresh 编号撞号。`at` 是编号偏移：
+-- 结构相同、编号不同的两个程序必须冻结成同一组 id（冻结与原始编号无关）。
+probeArgsAt : Int -> List (Term, Rig)
+probeArgsAt at =
   [
-    (TMk "m" [(TMeta 0, Rig0), (TRecord "r" [(TMeta 1, Rig0)], Rig1)], Rig1),
-    (TProj (TMeta 2) "c" [] 0 1, Rig1),
-    (TRecUpd (TMeta 3) "c" [("f", Rig1)] [0] (TMeta 4), Rig1),
-    (TCase (TMeta 5) [CaseAlt "k" [binderOfPair ("b", Rig1)] (TMeta 6)], Rig1),
-    (TIf (TMeta 7) (TMeta 8) (TMeta 9), Rig1)
+    (TMk "m" [(TMeta (at + 0), Rig0), (TRecord "r" [(TMeta (at + 1), Rig0)], Rig1)], Rig1),
+    (TProj (TMeta (at + 2)) "c" [] 0 1, Rig1),
+    (TRecUpd (TMeta (at + 3)) "c" [("f", Rig1)] [0] (TMeta (at + 4)), Rig1),
+    (TCase (TMeta (at + 5)) [CaseAlt "k" [binderOfPair ("b", Rig1)] (TMeta (at + 6))], Rig1),
+    (TIf (TMeta (at + 7)) (TMeta (at + 8)) (TMeta (at + 9)), Rig1)
   ]
 
-probeCp : CachedProgram
-probeCp = CachedProgram [] [DtDef "x" (TType (levelOfInt 0)) probeBody Nothing] [] [] [] []
+probeCpAt : Int -> CachedProgram
+probeCpAt at =
+  CachedProgram
+    []
+    [DtDef "x" (TType (levelOfInt 0)) (TCon "x" (probeArgsAt at)) Nothing]
+    []
+    []
+    []
+    []
 
-showInts : List Int -> String
-showInts [] = ""
-showInts (x :: rest) = strFromInt x ++ "," ++ showInts rest
-
-expected : List Int
-expected = map (\i => off + i) (range 0 10)
-
-defMetas : DtDef -> List Int
-defMetas d =
-  case dtDefBody d of
-    Just b => termMetasAll b
-    Nothing => []
-
-shiftedMetas : CachedProgram -> List Int
-shiftedMetas cp = concatMap defMetas (cachedDefs cp)
-
--- 600 层嵌套的深项（每层只挂两个叶子 meta，节点数线性）：燃料按项规模派生，
--- 合法深项必须在燃料内整体移位成功，而不是被误报成燃料耗尽。
+-- 600 层嵌套的深项（每层只挂两个叶子 meta）：冻结按项规模派生燃料，合法深项必须整体冻结。
 step : Term -> Int -> Term
 step acc i = TIf acc (TMeta i) (TMeta i)
 
@@ -52,27 +39,57 @@ deepTerm = foldl step (TMeta 99) (range 0 600)
 deepCp : CachedProgram
 deepCp = CachedProgram [] [DtDef "deep" (TType (levelOfInt 0)) deepTerm Nothing] [] [] [] []
 
-shiftOk : CachedProgram -> String
-shiftOk cp =
-  if showInts (shiftedMetas cp) == showInts expected then
-    "SHIFT_OK"
-  else
-    "SHIFT_BAD:" ++ showInts (shiftedMetas cp)
+showInts : List Int -> String
+showInts [] = ""
+showInts (x :: rest) = strFromInt x ++ "," ++ showInts rest
 
-deepOk : Check CachedProgram -> String
-deepOk r =
-  case r of
-    ErrC _ => "DEEP_ERR"
-    OkC cp =>
-      let
-        ms = shiftedMetas cp
-      in if length ms == 1 + 2 * 600 && length (filter (\m => m < off) ms) == 0 then
-        "DEEP_OK"
-      else
-        "DEEP_BAD:" ++ showInts ms
+defMetas : DtDef -> List Int
+defMetas d =
+  case dtDefBody d of
+    Just b => termMetasAll b
+    Nothing => []
+
+metasOfCp : CachedProgram -> List Int
+metasOfCp cp = concatMap defMetas (cachedDefs cp)
+
+memInt : Int -> List Int -> Bool
+memInt m [] = False
+memInt m (x :: rest) = m == x || memInt m rest
+
+hasDup : List Int -> Bool
+hasDup [] = False
+hasDup (x :: rest) = memInt x rest || hasDup rest
+
+allFrozen : List Int -> Bool
+allFrozen [] = True
+allFrozen (x :: rest) = isFrozenMeta x && allFrozen rest
+
+freezeOk : List Int -> String
+freezeOk ms =
+  if allFrozen ms && length ms == 10 && not (hasDup ms) then
+    "FREEZE_OK"
+  else
+    "FREEZE_BAD:" ++ showInts ms
+
+pathOk : List Int -> List Int -> String
+pathOk a b = if showInts a == showInts b then "PATH_OK" else "PATH_BAD:" ++ showInts b
+
+saltOk : List Int -> List Int -> String
+saltOk a b = if length (filter (\m => memInt m b) a) == 0 then "SALT_OK" else "SALT_BAD"
+
+idemOk : List Int -> List Int -> String
+idemOk a b = if showInts a == showInts b then "IDEM_OK" else "IDEM_BAD:" ++ showInts b
+
+deepOk : List Int -> String
+deepOk ms = if allFrozen ms && length ms == 1 + 2 * 600 then "DEEP_OK" else "DEEP_BAD"
 
 main : String
 main =
-  case shiftCachedProgram off probeCp of
-    ErrC _ => "SHIFT_ERR"
-    OkC cp => shiftOk cp ++ " " ++ deepOk (shiftCachedProgram off deepCp)
+  let
+    fa = metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 0))
+    fa2 = metasOfCp (freezeCachedProgram "Dep.A" (probeCpAt 1000))
+    fb = metasOfCp (freezeCachedProgram "Dep.B" (probeCpAt 0))
+    fi = metasOfCp (freezeCachedProgram "Dep.A" (freezeCachedProgram "Dep.A" (probeCpAt 0)))
+    fd = metasOfCp (freezeCachedProgram "Dep.A" deepCp)
+  in freezeOk fa
+    ++ " " ++ pathOk fa fa2 ++ " " ++ saltOk fa fb ++ " " ++ idemOk fa fi ++ " " ++ deepOk fd
