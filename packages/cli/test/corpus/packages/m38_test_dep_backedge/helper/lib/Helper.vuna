@@ -1,0 +1,6 @@
+module Helper where
+
+import Root
+
+export helperVal : Int
+helperVal = rootVal + 1
