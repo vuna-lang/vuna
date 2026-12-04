@@ -1,3 +1,10 @@
+module Typed.Corpus10InstCandidateSnapshot where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
 -- 实例搜索的候选快照语义（`Elab.Dict.matchInstances`）：每个候选都从**同一份入口 `Ec`**
 -- 出发，前一个候选（命中与否）都不改变后一个候选看到的解表。
 --
@@ -81,10 +88,13 @@ independentCandidatesAreAmbiguous st =
         OkC _ => False
         ErrC d => d.diagCode == tcCode (AmbiguousInstance "" "")
 
-main : Int
-main =
+score : Int
+score =
   case sampleState of
     Nothing => 0
     Just st =>
       (if failedCandidateDoesNotBlock st then 1 else 0)
         + (if independentCandidatesAreAmbiguous st then 1 else 0)
+
+export cases : List Case
+cases = [caseOf "10_inst_candidate_snapshot" (check (expectEq "score" "2" (strFromInt score)))]
