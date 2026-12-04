@@ -430,7 +430,8 @@ dtArrHelperNames =
     "dtp_dynSet",
     "dtp_dynPush",
     "dtp_dynLen",
-    "dtp_dynClear"
+    "dtp_dynClear",
+    "dtp_dynToArray"
   ]
 
 export dtBufHelperNames : List String
@@ -491,6 +492,9 @@ let dtp_dynPush (r : Obj.t ref) v =
 let dtp_dynClear (r : Obj.t ref) =
   let (a, _) = (Obj.obj !r : Obj.t array * int) in
   r := Obj.repr (a, 0); 0
+let dtp_dynToArray (r : Obj.t ref) =
+  let (a, n) = (Obj.obj !r : Obj.t array * int) in
+  Array.init n (fun i -> Obj.obj a.(i))
 """)
 
 -- 可变字节缓冲（引用 `Bytes` / `String` / `Char`）：`@vuna@prim_mbuf*` 用到时追加。

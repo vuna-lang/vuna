@@ -140,11 +140,11 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 类型 | `Array a`；内建类型构造子，没有 `data` 构造子；模板是 `fromList` / `make` / `[||]` / `arrayEmpty` |
-| 角色 | 定长、O(1) 随机读、FFI 边界 |
-| 表示 | OCaml `'a array`；语言层不可变（不暴露原地写） |
-| 复杂度 | `get` / `length` O(1)；`set` / `insertAt` / `removeAt` **复制整块 O(n)**；`make` O(n) |
-| 禁止用法 | 循环里 `set` 累加（copy-on-write ⇒ 总代价 O(n²)，构建期用 `MutArray` / `MutDynArray`）；把 `set` 当原地写并假定共享者能看到；假定越界会返回 `Maybe`（下标是运行时界，越界是宿主异常；需要可恢复就先比 `length` 或用 `Vec.getMaybe`） |
+| 类型 | `Array a`；内建类型构造子，没有 `data` 构造子；模板是 `fromList` / `make` / `init` / `[||]` / `arrayEmpty` |
+| 角色 | 定长、O(1) 随机读、FFI 边界；`map` / `init` 不经过 List |
+| 表示 | OCaml `'a array`；语言层不可变（不暴露原地写）；核心下标/折叠在 `ArrayRaw`（`HashMap` 只依赖它） |
+| 复杂度 | `get` / `length` O(1)；`set` / `insertAt` / `removeAt` **复制整块 O(n)**；`make` O(n)；`map` / `init` O(n)（构建期 `MutDynArray` + `dynToArray`，含一次额外拷贝） |
+| 禁止用法 | 循环里 `set` 累加（copy-on-write ⇒ 总代价 O(n²)，构建期用 `MutArray` / `MutDynArray`）；把 `set` 当原地写并假定共享者能看到；假定越界会返回 `Maybe`（下标是运行时界，越界是宿主异常；需要可恢复就先比 `length` 或用 `Vec.getMaybe`）；指望 `map` / `init` 零额外拷贝（它们先写 `MutDynArray` 再冻结） |
 
 #### `Vec n a`
 
@@ -259,11 +259,11 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 类型 | `newtype MutDynArray a`；`new` / `get` / `set` / `push` / `size` / `clear` / `withMutDynArray` / `withMutDynArrayPure` |
+| 类型 | `newtype MutDynArray a`；`new` / `get` / `set` / `push` / `size` / `clear` / `toList` / `withMutDynArray` / `withMutDynArrayPure` |
 | 角色 | 运行时变长元素容器；构建期 append |
 | 表示 | 隐藏的 `@vuna@MDynArray a`（`(Obj.t array * int) ref`） |
-| 复杂度 | `new` O(1)；`push` O(1) 摊还（容量按倍数增长）；`get` / `set` O(1)；`size` / `clear` O(1)（`clear` 保留容量） |
-| 禁止用法 | 把 `size` 当容量（是已用长度）；按已用长度之外的 `Nat` 读写（trap）；跨线程共享；期望 `toList`（没有，见 §5） |
+| 复杂度 | `new` O(1)；`push` O(1) 摊还（容量按倍数增长）；`get` / `set` O(1)；`size` / `clear` O(1)（`clear` 保留容量）；`toList` O(n)（复制前缀） |
+| 禁止用法 | 把 `size` 当容量（是已用长度）；按已用长度之外的 `Nat` 读写（trap）；跨线程共享；期望 `toArray`（冻结用 `Array.fromDynArray`，见 §5） |
 
 #### `MutBuffer`
 
@@ -283,7 +283,7 @@
 | 容器 | `Functor` | `Foldable` | `Traversable` | `Eq` | `Show` | `Ord` | `Hashable` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `List` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `Array` | 待定 | 待定 | 待定 | ✓ | ✓ | — | — |
+| `Array` | ✓ | ✓ | — | ✓ | ✓ | — | — |
 | `Vec` | 待定 | 待定 | 待定 | — | — | — | — |
 | `Stream` | ✓ | ✓ | — | — | — | — | — |
 | `Cursor` | ✓ | — | — | — | — | — | — |
@@ -307,8 +307,9 @@
 
 - **`List` 已有全套**：`Functor` / `Applicative` / `Monad` / `Foldable` / `Traversable` /
   `Eq` / `Ord` / `Show` / `Hashable` / `Semigroup` / `Monoid`。
-- **`Array` 只有 `Eq` / `Show`**：实例体经 `toList` 复用 `List`。`Functor` / `Foldable` /
-  `Traversable` 等 `arrayMap` / `arrayFoldl` 原语落地后再补；在那之前不要用 `toList` 包一层假实例。
+- **`Array` 有 `Eq` / `Show` / `Functor` / `Foldable`**：`map` / `init` 走 `MutDynArray` 构建 +
+  `dynToArray` 冻结（O(n)，含一次额外拷贝）；`fold` 直接复用 `foldr`。`Traversable` 暂不承诺
+  （需要逐元素 applicative 构建，先不做假实例）。
 - **`Vec` 没有任何实例**：`Functor` / `Foldable` / `Traversable` 等 `Vec` 表示定案（平坦化）
   后补；在此之前不要写 O(n²) 的 cons 递归实现来凑实例。
 - **`Stream`**：`Functor`（`fmap = map`）与 `Foldable`（对 `uncons` 的 `StreamStep` 子项做右折叠）。
@@ -353,15 +354,16 @@ withMutDynArrayPure  : (MutDynArray a -> Eff (MutOp :: Nil) b) -> b
 
 | 目标值 | 构建期句柄 | 冻结现状 |
 | --- | --- | --- |
-| `List a` | `MutDynArray a` | 没有 `toList`（缺口） |
-| `Array a` | `MutArray a` / `MutDynArray a` | 没有 `toArray`（缺口） |
+| `List a` | `MutDynArray a` | `toList` 可用 |
+| `Array a` | `MutDynArray a` | `Array.fromDynArray` 可用 |
+| `Array a` | `MutArray a` | 没有 `toArray`（缺口） |
 | `Vec n a` | `MutVec n a` | 没有 `toVec`（缺口） |
 | `String` | `MutBuffer` | `toString` 可用 |
 
-- `MutBuffer.toString` 是当前唯一现成的冻结原语（取一次快照，复制成新 `String`）。
-- **当前缺口**：`MutArray` / `MutVec` / `MutDynArray` 都没有 `toList` / `toArray` / `toVec`。
-  现有替代：目标若是 `Array`，逐项 `get` 累积成 `List` 再 `Array.fromList`（O(n)）；
-  目标若是 `List`，累积过程本身就是结果；`Vec` 没有 `fromList`，只能用 `tabulate` 重建。
+- `MutBuffer.toString` 是取快照；`MutDynArray` 的冻结是 `toList` / `Array.fromDynArray`。
+- **剩余缺口**：`MutArray.toArray`、`MutVec.toVec`。`MutArray` 可以逐项 `get` 写进
+  `MutDynArray` 再 `Array.fromDynArray`（O(n)，两次拷贝）；`Vec` 没有 `fromList`，只能用
+  `tabulate` 重建。
 - `MutVec.new` 走的是 `vecToList` 中转（`Vec → List → MArray`），所以「`Vec` → 改 → 回
   `Vec`」既贵又没有回程 API。需要原地改 `Vec` 时先确认这条路径的 O(n) 成本可接受。
 

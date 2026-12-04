@@ -25,7 +25,8 @@
 | `Base.Data.Bits` | 位运算命名库 + 32-bit 固定宽度包装：`band` / `bor` / `bxor` / `bnot` / `shl` / `shr`（63-bit 语义，移位越界 = 0）+ `mask8` / `mask32` / `shl32` / `shr32` / `add32` / `rotr32` / `rol32`；SHA-256 / 编码类算法使用 |
 | `Base.Data.Sha1` | SHA-1（RFC 3174）：`sha1` 给 40 字符小写十六进制摘要，`sha1Raw` 给 20 字节；输入按 UTF-8 字节串处理 |
 | `Base.Data.Base64` | Base64（RFC 4648 标准字母表、带 padding）：`base64Encode` / `base64EncodeString` / `base64Decode`；解码严格（长度、字母表、padding 位置），失败是 `Nothing` |
-| `Base.Container.Array` | 不可变数组（内建类型构造子 `Array`；`fromList` / `toList` / `length` / `get` / `set` / `insertAt` / `removeAt` / `make`，长度与下标是 `Nat`；`set` / `insertAt` / `removeAt` 返回新数组） |
+| `Base.Container.Array` | 不可变数组（内建类型构造子 `Array`；`fromList` / `toList` / `length` / `get` / `set` / `insertAt` / `removeAt` / `make` / `map` / `init` / `fromDynArray`，长度与下标是 `Nat`；`set` / `insertAt` / `removeAt` 返回新数组；`map` / `init` 经 `MutDynArray` 构建后一次拷贝） |
+| `Base.Container.ArrayRaw` | `Array` 的核心面（构造 / 下标 / 折叠 / `Eq` / `Show`）；`HashMap` 只依赖这一层，避免与 `MutDynArray` 形成模块环 |
 | `Base.Effect.Cursor` | 有界消费的**持久游标**（`Cursor r a` = 初始状态 + 一步函数 `s -> Eff r (Maybe a, s)`，状态类型对调用方隐藏）：`next` 返回「前进后的游标」，`mapC` / `ofList` / `takeC` / `foldC` 都返回剩余游标；状态是纯数据（没有内部可变单元），只有带 `Int` 上界的消费者，库内无无界递归 |
 | `Base.Thread` | 多线程：`spawn` / `join` / `detach` / `yieldNow` / `currentId` / `parallelism`，`Mutex`（`newMutex` / `lockMutex` / `tryLockMutex` / `unlockMutex` / `withMutex`），`Condvar`（`newCondvar` / `condWait` / `condSignal` / `condBroadcast`），`Atomic`（`newAtomic` / `atomicLoad` / `atomicStore` / `atomicFetchAdd` / `atomicExchange` / `atomicCompareExchange` / `atomicCas`）；线程体是 `Eff [] a`，见 [primitives.md](primitives.md) §6.2 |
 | `Base.Thread.Par` | 结构化并行：纯函数 `parMap` / `parMapWith` / `parFoldMap`；effectful `parMapEff` / `parMapEffWith`（body `a -> Eff r b`，runner `Eff r b -> Eff [] c` 在 worker 内收口）。连续分块、结果保序、并行度收敛到 `1..min 32 parallelism n`；wasm 上顺序退化；见 [primitives.md](primitives.md) §6.2 |
@@ -59,7 +60,7 @@
 | `Base.Container.MutArray` | 定长原地数组的值句柄：`new` / `get` / `set` / `size`、`withMutArray` / `withMutArrayPure`；表示是普通数组（只有原地写是新的原语），越界 trap。 |
 | `Base.Container.MutBuffer` | 变长字节缓冲的值句柄：`new` / `append` / `appendChar` / `size` / `clear` / `toString`、`withMutBuffer` / `withMutBufferPure`；追加原地进行、容量按倍数增长，`toString` 取快照。 |
 | `Base.Container.MutVec` | 类型层定长的原地向量：`new` / `get` / `set` / `size`（`Fin n` 下标，越界在类型层排除）、`withMutVec` / `withMutVecPure`（用 `Vec n a` 种子引入）；句柄是 `newtype`，字段复用 `MArray a`。 |
-| `Base.Container.MutDynArray` | 运行时变长元素容器：`new` / `get` / `set` / `push` / `size` / `clear`、`withMutDynArray` / `withMutDynArrayPure`；`push` 原地追加、容量按倍数增长，`get` / `set` 按已用长度 trap。 |
+| `Base.Container.MutDynArray` | 运行时变长元素容器：`new` / `get` / `set` / `push` / `size` / `clear` / `toList`、`withMutDynArray` / `withMutDynArrayPure`；`push` 原地追加、容量按倍数增长，`get` / `set` 按已用长度 trap；`toList` 复制已用前缀，冻结成 `Array` 用 `Array.fromDynArray`。 |
 | `Base.Effect.Fs` | 宿主-backed Fs 效应（完整 fs 面；标签 `FsOp`（实例名并进标签，如 `FsOp@mock`/`FsOp@real`，即 `Named "mock" FsOp`））：`ReadFile`/`ReadFileRange`/`WriteFile`/`WriteFileAtomic`/`ReadDir`/`IsDirectory`/`MakeDir`/`RemoveFile`/`FileExists`/`FileMtime`/`FileSize` + `fsReadFile`/`fsReadFileRange`（按偏移读片段）/`fsFileCursor`（按块读文件，配 `Base.Effect.Cursor`）/`fsWriteFile`/…（默认名；显式 `@name`；`handleFs n` 的 handler 仍显式 n）；`WriteFile` 的结果是 `Nat`（`WriteFileAtomic` 仍 `Int`）；`fsFileSize`/`fsFileMtime` 返回 `Maybe`（取不到 = 无值）；真实 handler 用 `@vuna@host@try*` 原语，宿主失败抛 `FsErrorOp`（`FsError`：missing/denied/no-space/not-dir/is-dir/exists/io，`fsErrorText` 渲染）；`runFsError n` 把失败收成 `Result`，`runFsHost` 是默认实例的真实 handler（entry 预装与 worker 显式安装共用），`runFsResult` 把默认 fs 行完整收成 `Eff [] (Result a)`（worker / 子计算用），entry 预装的 `runFsErrorHost` 打印 `vuna: fs: …` 并 exit 1；mock（纯 answer）与 real handler 可并存（`dt_base/37`、`dt_base/85`） |
 | `Base.Effect.Error` | 一阶 Error 效应 + 作用域 `catch`：`throw`/`handleError`/`runError`/`catch` |
 | `Base.Effect.Exn` | 高阶/作用域 Error：`Try` 操作携带 `Eff` 子计算，`handleExn`/`runExn`/`catchExn`/`bracketExn`；scoped handler |
@@ -95,7 +96,7 @@ packages/base/lib/
   Base/Data/Tuple/Ops.vuna
   Base/Class/{Eq,Ord,Show,Interp,Hashable,Monoid,Foldable,Traversable,
               Functor,Applicative,Monad,Record,Field,Num,Neg,FromInt,FromString,Convert}.vuna
-  Base/Container/{HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array}.vuna
+  Base/Container/{HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array,ArrayRaw}.vuna
   Base/Effect/{Core,Types,State,Reader,Error,Exn,Ref,Fs,Console,Clock,
                Env,Args,Stdin,Exit,Net,Process}.vuna
   Base/Effect/Pure.vuna      Base/Effect/Pure/{State,Reader,Error}.vuna

@@ -10,7 +10,7 @@
 module Base.Container.HashMap where
 
 -- base 模块不自动注入 Prelude，`==` / `+` / `-` 的方法名与实例需要显式 import。
-import Base.Container.Array
+import Base.Container.ArrayRaw
 import Base.Data.Bits
 import Base.Data.Bool
 import Base.Class.Eq
@@ -76,15 +76,15 @@ _indexOf bm bit = popcount32 (band bm (bit - 1))
 
 -- | 内部：紧凑子节点数组按位置插入。
 _arrayInsertAt : Array a -> Int -> a -> Array a
-_arrayInsertAt arr i v = Base.Container.Array.insertAt arr (natFromInt i) v
+_arrayInsertAt arr i v = Base.Container.ArrayRaw.insertAt arr (natFromInt i) v
 
 -- | 内部：紧凑子节点数组按位置删除。
 _arrayRemoveAt : Array a -> Int -> Array a
-_arrayRemoveAt arr i = Base.Container.Array.removeAt arr (natFromInt i)
+_arrayRemoveAt arr i = Base.Container.ArrayRaw.removeAt arr (natFromInt i)
 
 -- | 内部：单槽分支（只在 fragment `frag` 有子节点）。
 _singleBranch : Int -> Hamt k v -> Hamt k v
-_singleBranch frag child = HamtBranch (shl 1 frag) (Base.Container.Array.fromList [child])
+_singleBranch frag child = HamtBranch (shl 1 frag) (Base.Container.ArrayRaw.fromList [child])
 
 -- | 内部：两个不同 fragment 的两槽分支；子节点按 fragment 升序排列。
 _twoBranch : Int -> Hamt k v -> Int -> Hamt k v -> Hamt k v
@@ -92,9 +92,9 @@ _twoBranch f1 c1 f2 c2 =
   let
     bm = bor (shl 1 f1) (shl 1 f2)
   in if f1 < f2 then
-    HamtBranch bm (Base.Container.Array.fromList [c1, c2])
+    HamtBranch bm (Base.Container.ArrayRaw.fromList [c1, c2])
   else
-    HamtBranch bm (Base.Container.Array.fromList [c2, c1])
+    HamtBranch bm (Base.Container.ArrayRaw.fromList [c2, c1])
 
 -- | 内部：桶内插入或替换；返回「是否新建键」（`True` 才增加计数）。
 _bucketPut : Eq k => k -> v -> List (k, v) -> (Bool, List (k, v))
@@ -166,24 +166,24 @@ _insertAt shift fuel h key v (HamtBranch bm kids) =
   in if band bm bit == 0 then
     (True, _branchOrFull (bor bm bit) (_arrayInsertAt kids i (HamtBucket h [(key, v)])))
   else if fuel <= 1 then
-    case _insertBottom h key v (Base.Container.Array.get kids idx) of
-      (added, child2) => (added, HamtBranch bm (Base.Container.Array.set kids idx child2))
+    case _insertBottom h key v (Base.Container.ArrayRaw.get kids idx) of
+      (added, child2) => (added, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
   else
-    case _insertAt (shift + 5) (fuel - 1) h key v (Base.Container.Array.get kids idx) of
-      (added, child2) => (added, HamtBranch bm (Base.Container.Array.set kids idx child2))
+    case _insertAt (shift + 5) (fuel - 1) h key v (Base.Container.ArrayRaw.get kids idx) of
+      (added, child2) => (added, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
 _insertAt shift fuel h key v (HamtFull kids) =
   let
     idx = natFromInt (_fragOf h shift)
-    child = Base.Container.Array.get kids idx
+    child = Base.Container.ArrayRaw.get kids idx
   in case child of
     HamtNil => (False, HamtFull kids)
     _ =>
       if fuel <= 1 then
         case _insertBottom h key v child of
-          (added, child2) => (added, HamtFull (Base.Container.Array.set kids idx child2))
+          (added, child2) => (added, HamtFull (Base.Container.ArrayRaw.set kids idx child2))
       else
         case _insertAt (shift + 5) (fuel - 1) h key v child of
-          (added, child2) => (added, HamtFull (Base.Container.Array.set kids idx child2))
+          (added, child2) => (added, HamtFull (Base.Container.ArrayRaw.set kids idx child2))
 
 -- | 内部：把一个键值插进 HAMT 根（不经过小表分派）。
 _trieInsert : Eq k, Hashable k => k -> v -> Hamt k v -> Int -> (Hamt k v, Int)
@@ -233,11 +233,11 @@ _lookupAt shift fuel h key (HamtBranch bm kids) =
   else
     let
       idx = natFromInt (_indexOf bm bit)
-      child = Base.Container.Array.get kids idx
+      child = Base.Container.ArrayRaw.get kids idx
     in if fuel <= 1 then _lookupBottom key child else _lookupAt (shift + 5) (fuel - 1) h key child
 _lookupAt shift fuel h key (HamtFull kids) =
   let
-    child = Base.Container.Array.get kids (natFromInt (_fragOf h shift))
+    child = Base.Container.ArrayRaw.get kids (natFromInt (_fragOf h shift))
   in case child of
     HamtNil => Nothing
     _ => if fuel <= 1 then _lookupBottom key child else _lookupAt (shift + 5) (fuel - 1) h key child
@@ -257,9 +257,9 @@ member key t =
 -- | 内部：分支只剩一个桶时直接收回桶；桶查找不依赖层级，安全。
 _collapseKids : Int -> Array (Hamt k v) -> Hamt k v
 _collapseKids bm kids =
-  if Base.Container.Array.length kids == 1 then
-    case Base.Container.Array.get kids 0 of
-      HamtBucket _ _ => Base.Container.Array.get kids 0
+  if Base.Container.ArrayRaw.length kids == 1 then
+    case Base.Container.ArrayRaw.get kids 0 of
+      HamtBucket _ _ => Base.Container.ArrayRaw.get kids 0
       _ => HamtBranch bm kids
   else
     HamtBranch bm kids
@@ -295,7 +295,7 @@ _removeAt shift fuel h key (node@(HamtBranch bm kids)) =
     let
       i = _indexOf bm bit
       idx = natFromInt i
-      child = Base.Container.Array.get kids idx
+      child = Base.Container.ArrayRaw.get kids idx
     in if fuel <= 1 then
       case _removeBottom key child of
         (False, _) => (False, node)
@@ -305,9 +305,9 @@ _removeAt shift fuel h key (node@(HamtBranch bm kids)) =
               let
                 bm2 = bxor bm bit
               in if bm2 == 0 then (True, HamtNil) else (True, _collapseKids bm2 (_arrayRemoveAt kids i))
-            HamtBucket _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
-            HamtBranch _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
-            HamtFull _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
+            HamtBucket _ _ => (True, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
+            HamtBranch _ _ => (True, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
+            HamtFull _ => (True, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
     else
       case _removeAt (shift + 5) (fuel - 1) h key child of
         (False, _) => (False, node)
@@ -317,13 +317,13 @@ _removeAt shift fuel h key (node@(HamtBranch bm kids)) =
               let
                 bm2 = bxor bm bit
               in if bm2 == 0 then (True, HamtNil) else (True, _collapseKids bm2 (_arrayRemoveAt kids i))
-            HamtBucket _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
-            HamtBranch _ _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
-            HamtFull _ => (True, HamtBranch bm (Base.Container.Array.set kids idx child2))
+            HamtBucket _ _ => (True, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
+            HamtBranch _ _ => (True, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
+            HamtFull _ => (True, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
 _removeAt shift fuel h key (node@(HamtFull kids)) =
   let
     idx = natFromInt (_fragOf h shift)
-    child = Base.Container.Array.get kids idx
+    child = Base.Container.ArrayRaw.get kids idx
   in case child of
     HamtNil => (False, node)
     _ =>
@@ -341,9 +341,9 @@ _removeAt shift fuel h key (node@(HamtFull kids)) =
               let
                 bm2 = bxor _fullBitmap (shl 1 (_fragOf h shift))
               in (True, HamtBranch bm2 (_arrayRemoveAt kids idx))
-            HamtBucket _ _ => (True, HamtFull (Base.Container.Array.set kids idx child2))
-            HamtBranch _ _ => (True, HamtFull (Base.Container.Array.set kids idx child2))
-            HamtFull _ => (True, HamtFull (Base.Container.Array.set kids idx child2))
+            HamtBucket _ _ => (True, HamtFull (Base.Container.ArrayRaw.set kids idx child2))
+            HamtBranch _ _ => (True, HamtFull (Base.Container.ArrayRaw.set kids idx child2))
+            HamtFull _ => (True, HamtFull (Base.Container.ArrayRaw.set kids idx child2))
 
 -- | 删除键；键不存在时原样返回。计数只在实际删掉时减一。
 export remove : Eq k, Hashable k => k -> HashMap k v -> HashMap k v
@@ -384,12 +384,12 @@ _toListFuel fuel (HamtFull kids) =
   if fuel <= 0 then
     []
   else
-    concatMap (\child => _toListFuel (fuel - 1) child) (Base.Container.Array.toList kids)
+    concatMap (\child => _toListFuel (fuel - 1) child) (Base.Container.ArrayRaw.toList kids)
 _toListFuel fuel (HamtBranch _ kids) =
   if fuel <= 0 then
     []
   else
-    concatMap (\child => _toListFuel (fuel - 1) child) (Base.Container.Array.toList kids)
+    concatMap (\child => _toListFuel (fuel - 1) child) (Base.Container.ArrayRaw.toList kids)
 
 -- | 按 fragment 序展开所有键值对（同键只有一条）；**不保证插入序**。
 export toList : HashMap k v -> List (k, v)

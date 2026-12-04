@@ -298,6 +298,7 @@ irRtKindOfContract RtPrimDynSet = RtKUnit
 irRtKindOfContract RtPrimDynPush = RtKUnit
 irRtKindOfContract RtPrimDynLen = RtKUnknown
 irRtKindOfContract RtPrimDynClear = RtKUnit
+irRtKindOfContract RtPrimDynToArray = RtKRef
 irRtKindOfContract RtPrimMbufNew = RtKRef
 irRtKindOfContract RtPrimMbufAppend = RtKUnit
 irRtKindOfContract RtPrimMbufAppendChar = RtKUnit

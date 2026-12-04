@@ -103,6 +103,7 @@ export data IrRtContractSym(..) : Type where
   RtPrimDynPush : IrRtContractSym
   RtPrimDynLen : IrRtContractSym
   RtPrimDynClear : IrRtContractSym
+  RtPrimDynToArray : IrRtContractSym
   RtPrimMbufNew : IrRtContractSym
   RtPrimMbufAppend : IrRtContractSym
   RtPrimMbufAppendChar : IrRtContractSym
@@ -303,6 +304,7 @@ irRtContractSymText RtPrimDynSet = "@vuna@prim_dynSet"
 irRtContractSymText RtPrimDynPush = "@vuna@prim_dynPush"
 irRtContractSymText RtPrimDynLen = "@vuna@prim_dynLen"
 irRtContractSymText RtPrimDynClear = "@vuna@prim_dynClear"
+irRtContractSymText RtPrimDynToArray = "@vuna@prim_dynToArray"
 irRtContractSymText RtPrimMbufNew = "@vuna@prim_mbufNew"
 irRtContractSymText RtPrimMbufAppend = "@vuna@prim_mbufAppend"
 irRtContractSymText RtPrimMbufAppendChar = "@vuna@prim_mbufAppendChar"
@@ -511,6 +513,7 @@ rtTargetSupportOf RtPrimDynSet = RtSupportAll
 rtTargetSupportOf RtPrimDynPush = RtSupportAll
 rtTargetSupportOf RtPrimDynLen = RtSupportAll
 rtTargetSupportOf RtPrimDynClear = RtSupportAll
+rtTargetSupportOf RtPrimDynToArray = RtSupportAll
 rtTargetSupportOf RtPrimMbufNew = RtSupportAll
 rtTargetSupportOf RtPrimMbufAppend = RtSupportAll
 rtTargetSupportOf RtPrimMbufAppendChar = RtSupportAll
