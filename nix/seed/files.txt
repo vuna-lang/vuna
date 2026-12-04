@@ -13,7 +13,7 @@ Base/Class/Num.ml
 Base/Class/Ord.ml
 Base/Class/Show.ml
 Base/Class/Traversable.ml
-Base/Container/Array.ml
+Base/Container/ArrayRaw.ml
 Base/Container/HashMap.ml
 Base/Container/MutRef.ml
 Base/Container/Queue.ml
