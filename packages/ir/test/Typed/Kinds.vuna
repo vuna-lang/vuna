@@ -87,6 +87,10 @@ rtChecks =
     checkKind "rt assert dependent" KVar (Just (irRtKindToValue (irRtKind "assert"))),
     checkKind "rt arrayGet" KVar (Just (irRtKindToValue (irRtKind "arrayGet"))),
     checkKind
+      "rt @vuna@prim_dynToArray"
+      KRef
+      (Just (irRtKindToValue (irRtKind "@vuna@prim_dynToArray"))),
+    checkKind
       "rt @vuna@prim_eff_print"
       KInt
       (Just (irRtKindToValue (irRtKind "@vuna@prim_eff_print"))),

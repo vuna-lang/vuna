@@ -1475,6 +1475,33 @@ rtDynClear =
         [[ILocalGet "$p0", IRefCast "$dyn", ILocalSet "$b"], [ILocalGet "$b", IConstI32 0, IStructSet "$dyn" 1], [IConstI64 0, IStructNew "$int"]]
   in rtFunc "$rt_dynClear" [("$p0", WvAnyRef)] [WvAnyRef] locals body
 
+-- | `dynToArray`：只复制已用前缀到新的不可变 `$arr`。
+rtDynToArray : WatFunc
+rtDynToArray =
+  let
+    locals = [("$b", WvRef "$dyn"), ("$n", WvI32), ("$out", WvRef "$arr")]
+    body =
+      [
+        ILocalGet "$p0",
+        IRefCast "$dyn",
+        ILocalSet "$b",
+        ILocalGet "$b",
+        IStructGet "$dyn" 1,
+        ILocalSet "$n",
+        ILocalGet "$n",
+        IArrayNewDefault "$arr",
+        ILocalSet "$out",
+        ILocalGet "$out",
+        IConstI32 0,
+        ILocalGet "$b",
+        IStructGet "$dyn" 0,
+        IConstI32 0,
+        ILocalGet "$n",
+        IArrayCopy "$arr" "$arr",
+        ILocalGet "$out"
+      ]
+  in rtFunc "$rt_dynToArray" [("$p0", WvAnyRef)] [WvAnyRef] locals body
+
 -- | `strFromInt` / `showInt` / `showNat`。
 rtStrFromInt : WatFunc
 rtStrFromInt =
@@ -2265,6 +2292,7 @@ rtFunctions c =
     rtDynSet,
     rtDynLen,
     rtDynClear,
+    rtDynToArray,
     rtStrFromInt,
     rtShowBool c,
     rtShowStr,
@@ -2425,6 +2453,7 @@ rtImplOf (RtC RtPrimDynSet) = RtFunc 3 "$rt_dynSet"
 rtImplOf (RtC RtPrimDynPush) = RtFunc 2 "$rt_dynPush"
 rtImplOf (RtC RtPrimDynLen) = RtFunc 1 "$rt_dynLen"
 rtImplOf (RtC RtPrimDynClear) = RtFunc 1 "$rt_dynClear"
+rtImplOf (RtC RtPrimDynToArray) = RtFunc 1 "$rt_dynToArray"
 rtImplOf (RtC RtPrimMbufNew) = RtFunc 1 "$rt_mbufNew"
 rtImplOf (RtC RtPrimMbufAppend) = RtFunc 2 "$rt_mbufAppend"
 rtImplOf (RtC RtPrimMbufAppendChar) = RtFunc 2 "$rt_mbufAppendChar"

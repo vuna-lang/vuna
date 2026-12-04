@@ -1,0 +1,35 @@
+-- stdlib：Array.map / init / fromDynArray 与 MutDynArray.toList；Array 的 Functor/Foldable。
+import Base.Class.Foldable
+import Base.Class.Functor
+import Base.Class.Monad
+import Base.Container.Array as Array
+import Base.Container.MutDynArray as MutDynArray
+import Base.Data.Nat as Nat
+import Base.Effect.Core
+import Base.Effect.Mut
+
+buildList : MutDynArray Int -> Eff (MutOp :: Nil) (List Int)
+buildList out =
+  do
+    MutDynArray.push out 4
+    MutDynArray.push out 5
+    xs <- MutDynArray.toList out
+    pure xs
+
+buildArray : MutDynArray Int -> Eff (MutOp :: Nil) (Array Int)
+buildArray out =
+  do
+    MutDynArray.push out 7
+    MutDynArray.push out 8
+    pure (Array.fromDynArray out)
+
+main : String
+main =
+  let
+    a = Array.fromList [1, 2, 3]
+    b = fmap (\x => x * 2) a
+    c = Array.init (Nat.fromIntClamp 3) (\i => Nat.toInt i + 10)
+    m = MutDynArray.withMutDynArrayPure buildList
+    d = MutDynArray.withMutDynArrayPure buildArray
+    s = fold (\x, acc => x + acc) 0 b
+  in show b ++ "/" ++ show c ++ "/" ++ show m ++ "/" ++ show d ++ "/" ++ strFromInt s
