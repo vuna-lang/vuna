@@ -164,6 +164,7 @@ withInferredType infos line col token lb =
       Nothing => lb
       Just info => { lb | lbType = info.dtLocalInfoType }
 
+-- | 内部：在候选记录里按 span 最短选择匹配的局部 binder 推断类型。
 bestInferred : List DtLocalBindInfo -> Int -> Int -> String -> Maybe DtLocalBindInfo -> Maybe DtLocalBindInfo
 bestInferred [] _ _ _ best = best
 bestInferred (info :: rest) line col token best =
