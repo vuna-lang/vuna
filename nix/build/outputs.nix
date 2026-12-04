@@ -83,7 +83,7 @@ let
             "native"
             "browser"
           ]
-          ++ builtins.filter (n: builtins.match "(gate|e2e)-shard-[0-9]+" n != null) (
+          ++ builtins.filter (n: builtins.match "(gate|e2e|pkg)-shard-[0-9]+" n != null) (
             builtins.attrNames groups
           )
         )
@@ -108,7 +108,7 @@ let
         lib.splitString "\n" (builtins.readFile ../../checks/data/check-ledger.tsv)
       );
       checkLedgerNames = map (line: builtins.head (lib.splitString "\t" line)) checkLedgerLines;
-      isShardCheck = name: builtins.match "vuna-tests-(gate|e2e|units)-shard-[0-9]+" name != null;
+      isShardCheck = name: builtins.match "vuna-tests-(gate|e2e|pkg)-shard-[0-9]+" name != null;
       ledgerChecks = builtins.filter (n: !(isShardCheck n)) registryNames;
       missingReasons = builtins.filter (n: !(builtins.elem n checkLedgerNames)) ledgerChecks;
       staleReasons = builtins.filter (n: !(builtins.elem n ledgerChecks)) checkLedgerNames;

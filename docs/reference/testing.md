@@ -206,8 +206,8 @@ clean 接口）。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）�
 - `packages/ir/test/Typed/Codec.vuna`：60 个确定性种子的 IR codec encode/decode 往返；
   `Vuna.Ir.Model` 与 `Test.*` 同模块可编译，这条同时守住该组合。
 
-property 用例属于 typed / 包内单测，用 `vuna test <pkg>` 跑；不进 PR 门禁，nightly 的
-`units` / `suite` 组覆盖。
+property 用例属于 typed / 包内测试，用 `vuna test <pkg>` 跑；不进 PR 门禁，nightly 的
+`pkg-shard` / `suite` 组覆盖。
 
 ```console
 vuna test --all                      # workspace 全部包（family + 包内 typed）
@@ -252,7 +252,7 @@ workspace members，**逐个包**执行（共享 `VUNA_PKG_STATE`，预热由调
 | `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Prelude` 公开面语义 |
 | `cli` | `packages/cli/vuna.toml` `[test]` | fmt / lint / fix / doc / 包管理 / store / LSP / REPL + 工具链 steps |
 | `web-cli` | `packages/web-cli/vuna.toml` `[test]` | `vuna-web-cli` 静态服务 e2e |
-| `http` / `web` | `packages/*/test/Typed/*.vuna` | `vuna test <pkg>` 的包 API 单测（不经过 suite） |
+| `http` / `web` | `packages/*/test/Typed/*.vuna` | `vuna test <pkg>` 的包 API 包内测试（不经过 suite） |
 | `target-native` / `target-wasm` | `packages/*/test/Typed/RuntimeTable.vuna` | 运行时符号表 ↔ `Ir.Runtime` 契约：arity 一致 + 未实现符号的冻结清单 |
 
 case id = `<owner>/<family>/<相对路径>`；`--only dt` / `--only compiler/` 都是子串匹配。
@@ -324,7 +324,7 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
   `wasm` → `full` / `partial` / `none`，`partial` 的具体缺项写在注释里）。`partial` 表示
   「该标签下有 op 没实现」，家族分档是粗粒度近似：用例只要不碰缺的那条 op 仍可进该后端
   （如 wasm 的 `FsOp` 缺 symlink，`effect-common` 的相对路径 FS 仍在三端跑）。只有标签、
-  没有 op 信息的消费者按 `full` 保守处理。`vuna test` 的包内单测固定跑 OCaml，不提供
+  没有 op 信息的消费者按 `full` 保守处理。`vuna test` 的包内测试固定跑 OCaml，不提供
   `--target`（跨后端覆盖由 suite 的 `matrix` 承担，见 [decisions.md](decisions.md) DEC-test-target）。`main` 行里的
   内建标签用 `Driver.Dt.dtMainInfo`（同一份 `Lowering.Entry.mainRowTags`，与 entry 预装
   handler 同源）。

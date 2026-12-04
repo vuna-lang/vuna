@@ -85,9 +85,9 @@ testExecOf parsed =
     Just text => err "--exec must be auto|interp|compile, got `${text}`"
 
 -- | 内部：解析结果摊平成包内测试选项。
-testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> UnitOpts
+testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> PkgTestOpts
 testOptsOf parsed jobs timeout shard =
-  UnitOpts
+  PkgTestOpts
     (append (flagValues parsed "filter") (flagValues parsed "only"))
     (flagValues parsed "tier")
     (flagValues parsed "matrix")
@@ -196,8 +196,8 @@ runPkgTests parsed jobs timeout shard root pkgs skipped =
     pure (OkC 0)
   else
     do
-      unitTimeout <- testTimeoutSecs timeout
-      runWorkspaceTests (testOptsOf parsed jobs unitTimeout shard) root pkgs
+      pkgTimeout <- testTimeoutSecs timeout
+      runWorkspaceTests (testOptsOf parsed jobs pkgTimeout shard) root pkgs
 
 -- | 内部：合并 suite / 包内测试退出码。
 combineRc : Member nConsole ConsoleOp r => Int -> Check Int -> Eff r Int

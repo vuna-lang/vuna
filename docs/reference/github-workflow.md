@@ -190,12 +190,12 @@ PR 标题与分支名仍按 `<type>/<slug>`、`<type>(scope): 中文描述` 的�
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
 | `pr` | fmt / lint / typecheck | 所有 PR、`merge_group`、main push（`pr / run`） |
-| `gate` / `gate-shard-0..3` | tests-gate（fast+integration）+ 单测；CI 里拆 4 片并行 | main push、定时、手动 |
+| `gate` / `gate-shard-0..3` | tests-gate（fast+integration）+ 包内测试；CI 里拆 4 片并行 | main push、定时、手动 |
 | `e2e-shard-0..7` | tests-e2e（steps / 长 case）8 片并行 | 定时、手动 |
-| `units` | 各包 `vuna test`（与 suite 解耦） | main push、定时、手动 |
+| `pkg-tests` | 包内 typed 测试（与 suite 解耦） | main push、定时、手动 |
 | `deep` | pr + 全部便宜门禁 | 定时、手动、`deep` 标签 |
-| `suite` | tests-gate + units + tests-e2e（未分片） | 本地全量；`suite` 标签 |
-| `backends` | wasm / native suite 矩阵（fast+integration + 全包单测） | 定时、手动 |
+| `suite` | tests-gate + pkg-tests + tests-e2e（未分片） | 本地全量；`suite` 标签 |
+| `backends` | wasm / native suite 矩阵（fast+integration + 全包测试） | 定时、手动 |
 | `native` | native 自举 conformance（selfhost + parity + corpus） | 定时、手动 |
 | `browser` | 浏览器 smoke | 定时、手动、`browser` 标签 |
 
@@ -242,7 +242,7 @@ nix run .#vuna-dev -- checks plan --profile merge type:docs | sed 's/^check://' 
    - plan：`checks plan --profile pr|merge --matrix` 把计划切成 matrix——命中的 area
      切片、smoke 与 native 窄档各占一个 `check:` job，剩下的轻量检查合成一个 `core`
      项；生成 matrix 后自校验「计划里每项都进了 matrix」，漏项直接失败。PR 上没有重件
-     时 `suite` 跳过；合并队列不再固定加完整 gate / units。放在 build 之后是有意的：
+     时 `suite` 跳过；合并队列不再固定加完整 gate / 包内测试。放在 build 之后是有意的：
      `nix run .#vuna-dev` 的 drvPath 随源码变化，新 commit 只有在工具链推完缓存后才不会
      现编整条链。
 2. `pr`：fmt / lint / typecheck / ledger，与 `suite` 共用 `prepare` 的工具链并行跑；
@@ -346,7 +346,7 @@ scripts/github/merge-queue.sh sweep [--dry-run]
 需要 hold 时加 `blocked` / `needs-info` 或转 draft；只 `--disable-auto` 不会把已经在队列里的
 PR 拿掉。手动 `gh pr merge --rebase` 只用于 break-glass。
 
-main push 仍跑完整 `gate-shards` + `units` 作为合并后兜底。合并由 GitHub 队列执行；
+main push 仍跑完整 `gate-shards` + `pkg-tests` 作为合并后兜底。合并由 GitHub 队列执行；
 `AUTOMERGE_TOKEN` 仍用于 automerge 的入队身份（细粒度 PAT，仓库 secret，不是 org
 secret）：
 
