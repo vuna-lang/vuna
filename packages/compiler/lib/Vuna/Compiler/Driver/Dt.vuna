@@ -44,6 +44,7 @@ import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Dt.Warn
 import Vuna.Compiler.Driver.Dt.Interp
 import Vuna.Compiler.Driver.Dt.ElabStart
+import Vuna.Compiler.Driver.Dt.AutoSig
 import Vuna.Compiler.Driver.Split
 import Vuna.Compiler.Driver.SplitGen
 import Base.Effect.Console as EffConsole
@@ -572,11 +573,6 @@ dtEvalExprWithIfaces ctx program exprSource ifaces =
 --      （按最大应用元数给 `Type -> … -> Type`），再用 `showTypeSig` 渲染。
 -- 推断结果由 REPL 写回源码后**再检查一遍**；失败回滚，不污染会话。
 -- 走全量加载路径（不复用依赖接口缓存）：自动签名只在定义时发生一次，正确性优先。
-record GenMeta where
-  genMetaId : Int
-  genMetaName : String
-  genMetaKind : Term
-
 export dtInferDefTypes : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> List String -> String -> Eff r (Check (List (String, String)))
 dtInferDefTypes ctx program targets defSource =
   if length targets == 0 then
@@ -609,22 +605,6 @@ dtInferDefTypes ctx program targets defSource =
                               in inferEachType targets prog ecOut taken
                     )
 
--- target 名 → 参数元数（找不到 DFun 就报错：自动签名只处理函数/值定义）。
-aritiesOf : List String -> List Decl -> Check (List (String, Int))
-aritiesOf [] decls = OkC []
-aritiesOf (t :: rest) decls =
-  case findArity t decls of
-    Nothing => err ("自动签名：找不到定义 " ++ t ++ "（需要 DFun）")
-    Just n =>
-      Vuna.Compiler.Base.Common.bind (aritiesOf rest decls) (\more => OkC ((::) (t, n) more))
-
-findArity : String -> List Decl -> Maybe Int
-findArity name [] = Nothing
-findArity name (d :: rest) =
-  case d of
-    DFun n pats _ _ => if n == name then Just (listLen pats) else findArity name rest
-    _ => findArity name rest
-
 -- 每个 target 一条 `?d1 -> ... -> ?dn -> ?r`（域匿名 binder，结果元变量）。
 allocTelescopes : Ctx -> Ec -> List (String, Int) -> (List (String, Term), Ec)
 allocTelescopes ctx ec [] = ([], ec)
@@ -646,10 +626,6 @@ allocMetas ctx ec (_ :: rest) =
     (meta, ec1) = newMeta ctx ec
     (metas, ec2) = allocMetas ctx ec1 rest
   in (meta :: metas, ec2)
-
-buildPi : List Term -> Term -> Term
-buildPi [] result = result
-buildPi (dom :: rest) result = TPi "_" False RigOmega dom (buildPi rest result)
 
 inferEachType : List String -> DtProgram -> Ec -> List String -> Check (List (String, String))
 inferEachType [] prog ec taken = OkC []
@@ -695,140 +671,6 @@ dtBindingTypes ctx program =
                   (ec, _) = ecOfProgram prog
                 in OkC (map (\d => (dtDefName d, showTypeSig (zonkTerm ec 0 (dtDefType d)))) (dtProgDefs prog))
       )
-
--- 残余未解元变量 → 隐式类型参数；元变量按类型项中出现顺序（去重）编号。
-generalizeSignature : Term -> List String -> Check String
-generalizeSignature ty taken =
-  let
-    metas = dedupInts (metaIdsOf ty)
-  in if length metas == 0 then
-    OkC (showTypeSig ty)
-  else if length metas > 8 then
-    err "自动签名的类型参数超过 8 个，请先写类型签名"
-  else
-    let
-      entries = buildGenMetas metas taken 0 ty
-      total = listLen entries
-      body = substGenMetas ty entries 0 total
-      sigText = showTypeSig (wrapGenMetas entries body)
-    in if contains "?" sigText then err "自动签名的结果仍含未解元变量，请先写类型签名" else OkC sigText
-
-buildGenMetas : List Int -> List String -> Int -> Term -> List GenMeta
-buildGenMetas [] taken i ty = []
-buildGenMetas (m :: rest) taken i ty =
-  let
-    name = freshMetaName ("t" ++ strFromInt i) taken
-    kind = kindOfArity (maxMetaArity m ty)
-  in GenMeta m name kind :: buildGenMetas rest (name :: taken) (i + 1) ty
-
-freshMetaName : String -> List String -> String
-freshMetaName base taken = pickFreshName base taken (0 :: range 1 64)
-
-pickFreshName : String -> List String -> List Int -> String
-pickFreshName base taken [] = base
-pickFreshName base taken (n :: rest) =
-  let
-    cand = if n == 0 then base else base ++ "_" ++ strFromInt n
-  in if memName cand taken then pickFreshName base taken rest else cand
-
--- 第 i 个泛化元变量在 n 个新 binder 中从外到内排：出现点局部深度 d 处的引用索引
--- 应为 d + (n - 1 - i)，即 `substMetaVar m name (i + 1 - n)`（q 可为负）。
-substGenMetas : Term -> List GenMeta -> Int -> Int -> Term
-substGenMetas ty [] i total = ty
-substGenMetas ty (g :: rest) i total =
-  substGenMetas (substMetaVar g.genMetaId g.genMetaName (i + 1 - total) ty) rest (i + 1) total
-
-wrapGenMetas : List GenMeta -> Term -> Term
-wrapGenMetas [] t = t
-wrapGenMetas (g :: rest) t = TPi g.genMetaName True RigOmega g.genMetaKind (wrapGenMetas rest t)
-
-kindOfArity : Int -> Term
-kindOfArity k = kindArrows (range 0 k)
-
-kindArrows : List Int -> Term
-kindArrows [] = TType levelZero
-kindArrows (_ :: rest) = TPi "_" False RigOmega (TType levelZero) (kindArrows rest)
-
--- 类型项里的未解元变量（zonk 已替换已解者，剩下的都是未解）。
-metaIdsOf : Term -> List Int
-metaIdsOf (TMeta m) = [m]
-metaIdsOf (TPi _ _ _ dom cod) = append (metaIdsOf dom) (metaIdsOf cod)
-metaIdsOf (TLam _ _ slot _ body) =
-  let
-    tys =
-      case slot of
-        Nothing => []
-        Just (_, b, r) => append (metaIdsOfMaybe b) (metaIdsOfMaybe r)
-  in append tys (metaIdsOf body)
-metaIdsOf (TApp f a _ _sp) = append (metaIdsOf f) (metaIdsOf a)
-metaIdsOf (TCon _ args) = metaIdsOfArgs args
-metaIdsOf (TCase scrut alts) = append (metaIdsOf scrut) (concatMap metaIdsOfAlt alts)
-metaIdsOf (TIf c th el) = append (metaIdsOf c) (append (metaIdsOf th) (metaIdsOf el))
-metaIdsOf _ = []
-
-metaIdsOfMaybe : Maybe Term -> List Int
-metaIdsOfMaybe Nothing = []
-metaIdsOfMaybe (Just t) = metaIdsOf t
-
-metaIdsOfArgs : List (Term, Rig) -> List Int
-metaIdsOfArgs [] = []
-metaIdsOfArgs ((a, _) :: rest) = append (metaIdsOf a) (metaIdsOfArgs rest)
-
-metaIdsOfAlt : CaseAlt -> List Int
-metaIdsOfAlt (CaseAlt _ _ body) = metaIdsOf body
-
-dedupInts : List Int -> List Int
-dedupInts [] = []
-dedupInts (x :: rest) = if memMetaId x rest then dedupInts rest else (::) x (dedupInts rest)
-
--- 某个元变量在类型项里被应用的最大元数（决定泛化后的 kind）。
-maxMetaArity : Int -> Term -> Int
-maxMetaArity m (TApp f a r sp) =
-  imax (applyArity m (TApp f a r sp)) (imax (maxMetaArity m f) (maxMetaArity m a))
-maxMetaArity m (TPi _ _ _ dom cod) = imax (maxMetaArity m dom) (maxMetaArity m cod)
-maxMetaArity m (TLam _ _ slot _ body) =
-  let
-    tys =
-      case slot of
-        Nothing => 0
-        Just (_, b, r) => imax (maxMetaArityMaybe m b) (maxMetaArityMaybe m r)
-  in imax tys (maxMetaArity m body)
-maxMetaArity m (TCon _ args) = maxMetaArityArgs m args
-maxMetaArity m (TCase scrut alts) = imax (maxMetaArity m scrut) (maxMetaArityAlts m alts)
-maxMetaArity m (TIf c th el) =
-  imax (maxMetaArity m c) (imax (maxMetaArity m th) (maxMetaArity m el))
-maxMetaArity m _ = 0
-
-maxMetaArityMaybe : Int -> Maybe Term -> Int
-maxMetaArityMaybe m Nothing = 0
-maxMetaArityMaybe m (Just t) = maxMetaArity m t
-
-maxMetaArityArgs : Int -> List (Term, Rig) -> Int
-maxMetaArityArgs m [] = 0
-maxMetaArityArgs m ((a, _) :: rest) = imax (maxMetaArity m a) (maxMetaArityArgs m rest)
-
-maxMetaArityAlts : Int -> List CaseAlt -> Int
-maxMetaArityAlts m [] = 0
-maxMetaArityAlts m (alt :: rest) = imax (maxMetaArity m (caseAltBody alt)) (maxMetaArityAlts m rest)
-
-applyArity : Int -> Term -> Int
-applyArity m t = if headIsMeta m t then spineLen t else 0
-
-headIsMeta : Int -> Term -> Bool
-headIsMeta m (TApp f _ _ _sp) = headIsMeta m f
-headIsMeta m (TMeta n) = m == n
-headIsMeta m _ = False
-
-spineLen : Term -> Int
-spineLen (TApp f _ _ _sp) = 1 + spineLen f
-spineLen _ = 0
-
-imax : Int -> Int -> Int
-imax a b = if a >= b then a else b
-
-listLen : List a -> Int
-listLen [] = 0
-listLen (_ :: rest) = 1 + listLen rest
 
 -- LSP hover：内存源码的洞目标（与 `vuna-dev goal` 同源）。
 export dtGoalsSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))
