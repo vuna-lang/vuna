@@ -703,15 +703,17 @@ buildShared shared outDir timeout =
 runTestProcess : String -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 runTestProcess caseDir shared outDir timeout argv =
   do
-    run <- TEnv.hostRun (procReq argv shared timeout outDir)
+    let argvWithResults = withResultsEnv "${caseDir}/inner.tsv" argv
+    run <- TEnv.hostRun (procReq argvWithResults shared timeout outDir)
     -- 非超时失败时输出已经进 `combined`，不再实时转发一遍，避免同一份失败报告出现两次。
     _ <- if run.procTimedOut || run.procExit == 0 then forward run else pure MkUnit
+    innerFound <- reportInnerResults "${caseDir}/inner.tsv"
     _ <- TEnv.hostRemoveTree caseDir
     if run.procTimedOut then
       TEnv.check (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s")
     else
       TEnv.check
-        (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${combined run}")
+        (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${if innerFound then "" else combined run}")
 
 -- | 内部：构建失败：只清本 case 的目录，共享单元保留供后续 case 复用。
 buildFailed : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -719,6 +721,56 @@ buildFailed caseDir msg =
   do
     _ <- TEnv.hostRemoveTree caseDir
     TEnv.check (TExpect.expectTrue "build" False msg)
+
+-- | 内部：在 `env ... <bin>` argv 的 bin 前插入 inner 结果路径。
+withResultsEnv : String -> List String -> List String
+withResultsEnv path argv =
+  case reverse argv of
+    bin :: rest => reverse (bin :: ("VUNA_TYPED_RESULTS=${path}" :: rest))
+    [] => argv
+
+-- | 内部：把 wrapper 写出的 inner case 结果（`id<TAB>status<TAB>ms`）转成 bundle 事件；
+-- 失败 case 另加一条带 inner id 的断言，让外层报告能归因到具体 case。
+reportInnerResults : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+reportInnerResults path =
+  do
+    exists <- TEnv.hostFileExists path
+    if exists then
+      do
+        text <- TEnv.hostReadFile path
+        case text of
+          Nothing => pure False
+          Just t =>
+            do
+              reportInnerLines (filter (\line => not (line == "")) (lines t))
+              pure True
+    else
+      pure False
+
+reportInnerLines : List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+reportInnerLines [] = pure MkUnit
+reportInnerLines (line :: rest) =
+  do
+    reportInnerLine line
+    reportInnerLines rest
+
+reportInnerLine : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+reportInnerLine line =
+  case split "\t" line of
+    id :: status :: rest =>
+      let
+        detail =
+          case rest of
+            _ms :: d :: _ => d
+            _ => ""
+      in do
+        TEnv.emit "inner" line
+        if status == "fail" then
+          TEnv.check
+            (TExpect.expectTrue "inner/${id}" False (if detail == "" then "inner typed case failed" else detail))
+        else
+          pure MkUnit
+    _ => pure MkUnit
 
 -- | 内部：把子进程输出写回 stdout/stderr。
 forward : THost.ProcResult -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
