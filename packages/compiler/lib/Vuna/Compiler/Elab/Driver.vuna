@@ -109,7 +109,7 @@ leadingImplicitCtx ty0 = leadingImplicitCtxGo emptyCtx ty0
 leadingImplicitCtxGo : Ctx -> Term -> Ctx
 leadingImplicitCtxGo ctx (TPi n True rig dom cod) =
   let
-    domVal = eval (ctxEnv ctx) dom
+    domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
   in leadingImplicitCtxGo (ctxBindValue n domVal ctx) cod
 leadingImplicitCtxGo ctx _ = ctx
 
@@ -247,7 +247,7 @@ declaredDictBinders ec ty = declaredDictBindersGo ec emptyCtx ty []
 declaredDictBindersGo : Ec -> Ctx -> Term -> List DeclDictBinder -> List DeclDictBinder
 declaredDictBindersGo ec ctx (TPi n True rig dom cod) acc =
   let
-    domVal = eval (ctxEnv ctx) dom
+    domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
     acc2 = if isDictDomain ec domVal then (::) (DeclDictBinder n (ctxDepth ctx) domVal) acc else acc
   in declaredDictBindersGo ec (ctxBindValue n domVal ctx) cod acc2
 declaredDictBindersGo ec ctx _ acc = reverse acc

@@ -777,7 +777,7 @@ resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)
         MemberStuck =>
           case ctxMemberProofUnify ctx ec dom of
             Just (proofTerm, ec2) =>
-              case solveRowMeta ec2 (ctxDepth ctx) m (eval (ctxEnv ctx) proofTerm) of
+              case solveRowMeta ec2 (ctxDepth ctx) m (eval (ctxEnv CtxEnvDeclared ctx) proofTerm) of
                 OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
                 ErrC e => ErrC e
             Nothing =>
@@ -785,7 +785,7 @@ resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)
                 -- 行弱化：目标行是某条假设的行前面套了若干条目（handler / 作用域引入的条目），
                 -- 从假设补 `There` 证明。
                 Just (proofTerm, ec2) =>
-                  case solveRowMeta ec2 (ctxDepth ctx) m (eval (ctxEnv ctx) proofTerm) of
+                  case solveRowMeta ec2 (ctxDepth ctx) m (eval (ctxEnv CtxEnvDeclared ctx) proofTerm) of
                     OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
                     ErrC e => ErrC e
                 Nothing => tcErr1 sp (NoInstanceFound "row membership") "row membership"
@@ -801,7 +801,7 @@ resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)
               -- 判据短路径成缺实例。这里把失败都当作「本轮解不动、原地保留」——
               -- 刚性目标可能随后被提升成隐式字典参数。
               OkC (instTerm, ec1) =>
-                case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv ctx) instTerm) of
+                case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) instTerm) of
                   OkC sols2 => resolveRowGoalsCtxGo globals ctx sp rest (ecPutSols ec1 (solsList sols2)) kept
                   ErrC _e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
               ErrC e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
