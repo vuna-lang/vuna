@@ -81,6 +81,7 @@ checkSymbolRefs (p :: rest) =
           "IR saturated runtime symbol `${irRtSymText (firstOf p)}` has the wrong arity (${strFromInt n})"
 
 -- 位置标注有固定 4 个实参（文件、行、列、表达式）；其余符号读内联 arity 表。
+-- | 符号的饱和应用 arity：`@ir@at` 固定 4 个（文件 / 行 / 列 / 表达式），其余读内联 arity 表。
 irSaturatedArity : IrRtSym -> Int
 irSaturatedArity (RtC RtIrAt) = irRtLocArity
 irSaturatedArity sym = irInlineArity (irRtSymText sym)
