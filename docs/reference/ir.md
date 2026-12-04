@@ -445,6 +445,9 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   （`encodeUnit` / `decodeUnit` 用于单单元载荷）；
 - 编码复用 `Vuna.Compiler.Base.Bytes` 的原子文法（`#tag` / `i<n>;` / `s<len>:` / `[<n>:`），
   字段顺序固定；解码吃节点预算并拒绝尾随字节；
+- 载荷**没有版本字段**：字段按位置编码，增删字段直接改变字节布局。旧载荷不会静默误读
+  ——形状 / 尾随字节校验失败时 `decode*` 返回 `Nothing`；读侧因此必须与写侧同源
+  （后端插件与编译器同一份构建，seed 用 rotation 跟上）；
 - 往返夹具在 `packages/ir/test/Codec.vuna`（全部构造子 + 单元 + 截断拒绝）；
 - 诊断走 `Vuna.Compiler.Base.Diag.Codec`，与 IR 载荷分离：编译器只解码诊断，
   不把后端的目标文本读回来。

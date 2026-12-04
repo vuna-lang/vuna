@@ -270,9 +270,9 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `dtp_effect_handle_id`，它在 handler 退出时执行
   每纤程 cleanup 栈（`prim_cleanupPush`/`prim_cleanupPop` → `dtp_cleanup_*`），
   `Base.Effect.Core.bracket`/`finally` 的 release 因此在非 `Exn` abort（续延被丢弃）时也会跑；
-  运行时还包含单线程 fiber 调度器 `dtSchedRuntime`（隐藏
-  `prim_sched*`；`Base.EffSched` 的 fork/yield/await/取消/结构化 scope/步数超时，main
-  钩子经 `dtp_sched_main` 把 main 跑成纤程 0）；核心求值路径不执行运行时效应（见
+  运行时还包含单线程 fiber 调度器 `dtSchedRuntime`：main 钩子经 `dtp_sched_main` 把
+  main 跑成纤程 0，观测 runtime 从当前任务槽取 tid；它不再暴露用户可写的
+  `prim_sched*`（`Base.EffSched` 已删除）。核心求值路径不执行运行时效应（见
   [effects.md](reference/effects.md) §8）。
 - **TCB**：工具链永不进 seed（`packages/compiler/app/Main.vuna` 闭包不含 `Vuna.*` 工具模块；
   `nix/seed/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有

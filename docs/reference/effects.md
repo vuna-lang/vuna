@@ -276,7 +276,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 | `Base.Effect.Process` | process 标签 `ProcessOp`：`Args`/`Exit`/`RunIn`；`processArgs`/`processExit`/`processRunIn`/`handleProcess`/`handleProcessHostWith`（自定义 `onExit` 的宿主 handler）/`runProcessHost`（entry 预装：`Exit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`，`runProcessError` 可局部收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`Exit` 仍真实退出）；子进程非零退出码仍是**值** |
 | `Base.Effect.Error` | `ErrorOp` + `throw`/`handleError`/`runError`/`catch`（作用域 catch） |
 | `Base.Effect.Exn` | scoped Error：`ExnOp : Type -> Type`，`Try` 携带 `Scoped a`；`tryWith`/`runExn`/`catchExn`/`bracketExn`；`handle` 语法可直接写 Exn（`Try sub k -> k (handleScoped sub)`） |
-| ~~`Base.EffMutex` / `Base.EffChannel` / `Base.EffSched`~~ | 单线程 fiber 调度器库面已删除（commit `1c90517`）；`prim_sched*` 与文档清理见 gh#100。多线程走 `Base.Thread` |
+| ~~`Base.EffMutex` / `Base.EffChannel` / `Base.EffSched`~~ | 单线程 fiber 调度器库面与 `prim_sched*` 原语已删除（commit `1c90517`、gh#100）。多线程走 `Base.Thread` |
 
 夹具：`dt_base/16`（两个 Reader 实例嵌套 handler）、`17`（State 状态线程）、
 `18`（宿主-backed Fs 真实读写，实例名 `"real"`）、`20–21`（local/catch）、`23`
@@ -504,7 +504,7 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 | 表示轴残留 | handler 续延域的 `resIdx i o` 用不透明值 + 恒等 cast 编译；判据对**仍未解**的元变量只能按保守方向插 cast（声明位置保持 codegen 视角） | gh#39 |
 | 信任入口 | `runEff` 内部入口接受任意行；运行时 `unhandled effect` 兜底仍服务库内部路径 | gh#99 |
 | 并行工具层 | 静态分块的长尾、无动态任务队列 / Channel / 取消 token | gh#101 |
-| 调度器库面 | 单线程 fiber 调度器（`Base.EffSched` / `EffMutex` / `EffChannel`）已作为死代码删除；`prim_sched*` 与文档清理见 gh#100。多线程走 `Base.Thread` | gh#100 |
+| 调度器库面 | 单线程 fiber 调度器（`Base.EffSched` / `EffMutex` / `EffChannel`）与 `prim_sched*` 已作为死代码删除（`1c90517`、gh#100）；调度器 runtime 只服务 `main` 钩子与观测。多线程走 `Base.Thread` | — |
 
 ## 10. 非目标（明确不做）
 
