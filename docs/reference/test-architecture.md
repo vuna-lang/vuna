@@ -29,7 +29,7 @@
   `Test.Case`（steps 走 `caseSteps` 路径）。`Run` 只保留 fixture 流水线、构建桶与 suite 特有的审计/耗时表。
 - 没有持久化的 verdict 缓存：golden / error / steps 每次都真正执行；内存里的
   `Test.Report.CaseResult` / `Summary` 只服务本次报告。可复用的只有输入寻址的模块状态（对象库）
-  与包内测试的二进制构建缓存（`<cache-dir>/unit/...`，见
+  与包内测试的二进制构建缓存（`<cache-dir>/pkg-test/...`，见
   [testing.md](testing.md)「包内测试构建缓存」）——命中缓存仍会真正执行二进制。
 
 ## 3. Case 模型

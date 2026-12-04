@@ -1,11 +1,11 @@
 -- | 测试驱动器：把来源、选择、执行、报告与退出码组合成一条公共接缝。
 --
 -- 发现器只负责把目录 / manifest 变成 `Test.Source`；选择（id / tag / tier / matrix /
--- backend / area）、分片、并行（LPT + 每桶环境）、报告与退出码都在这里，unit 与
+-- backend / area）、分片、并行（LPT + 每桶环境）、报告与退出码都在这里，包内测试与
 -- family / steps 走同一条路径。
 --
 -- 两处适配由调用方注入（都是纯闭包，Driver 不依赖编译器）：
---   * `driverPrepare`：在桶的 `Env` 下把 case 物化成可执行体（unit 用恒等）；
+--   * `driverPrepare`：在桶的 `Env` 下把 case 物化成可执行体（包内测试用恒等）；
 --   * `driverCost`：LPT 权重（耗时表 / discovery 的默认权重）。
 module Test.Driver where
 

@@ -216,7 +216,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/testing.md](docs/reference/testing.md) | 测试怎么写：三种形态（typed / component / scenario）、family/steps、认领账本、迁移指南 |
 | [docs/reference/testing-checks.md](docs/reference/testing-checks.md) | 测试门禁与基准：`checks/registry.toml`、shard / smoke / 认领账本、后端自举 conformance、本地命令 |
 | [docs/reference/github-workflow.md](docs/reference/github-workflow.md) | issue / PR 协作：状态机、标签、backlog 精炼、type + area 门禁计划、合并队列与故障处理 |
-| [docs/reference/test-architecture.md](docs/reference/test-architecture.md) | 测试实现结构：四条执行路径、case/frontend、断言与 Bundle、宿主与 mock、调度与构建桶 |
+| [docs/reference/test-architecture.md](docs/reference/test-architecture.md) | 测试实现结构：suite / typed 两条执行路径、case/frontend、断言与 Bundle、宿主与 mock、调度与构建桶 |
 | [docs/reference/lint.md](docs/reference/lint.md) | lint 规则、`vuna.toml [lint]` 配置、源码抑制与门禁 |
 | [docs/reference/prior-art-elaboration.md](docs/reference/prior-art-elaboration.md) | 外部先例（Idris 2 / Yaffle）的流水线与精化器对照：可推迟的合一、case tree、擦除与分层契约、vuna 的差距与候选调整 |
 | [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt) | 唯一债务清单：未关闭的缺陷、能力缺口与编译器分层实现债（按 `gh#N` 引用，带证据） |

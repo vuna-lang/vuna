@@ -1,4 +1,4 @@
--- | `Test.Driver` 的组合回归：来源 → 选择 → 分片 → 汇总，unit 与 suite 共用同一接缝。
+-- | `Test.Driver` 的组合回归：来源 → 选择 → 分片 → 汇总，包内测试与 suite 共用同一接缝。
 --
 -- 这里锁的是「Driver 才是选择 / 分片 / 报告 / 退出码的唯一实现」：`--matrix layer:`
 -- 与 `--backend`、按耗时 LPT 分片、允许失败的显示口径、`--strict-skips` 退出码。
