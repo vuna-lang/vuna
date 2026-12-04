@@ -610,7 +610,7 @@ export zonkTerm : Ec -> Int -> Term -> Term
 zonkTerm ec depth t =
   let
     _ = obsCountAt 2 "vuna.counter.meta.zonk" 1
-  in substSolvedMetasAtTblFuel zonkFuelMax (ecSolTbl ec) depth t
+  in substSolvedMetasAtTblFuelWith (argRigsOfEc ec) zonkFuelMax (ecSolTbl ec) depth t
 
 -- | 燃料上限。递归在子项上结构递减，替换已解元变量最多把项展开到整张解表的规模，
 -- 都远小于这个上限；每次调用派生一遍 `termSize` 只会让热路径多一次遍历。
@@ -1019,6 +1019,60 @@ rigOfQty implicit isTypeDom qty =
       Nothing => RigOmega
       Just Q0 => Rig0
       Just Q1 => Rig1
+
+-- ---------------------------------------------------------------
+-- 值层 quote 的实参 rig 来源
+-- ---------------------------------------------------------------
+-- `quote` 的 Value 表示不携带应用脊 / 构造子实参的 rig，所以「值 → 项」要按符号签名
+-- 把 multiplicity 还回去。四类签名按名字查：构造子 telescope、数据族参数、实例签名、
+-- 全局签名；都没有时返回空表（调用方按 `RigOmega` 处理，保持展示口径）。
+export argRigsOfGlobals : HashMap String Term -> List DtInst -> List DtData -> ArgRigs
+argRigsOfGlobals globals insts datas = ArgRigs (\g => headArgRigsOf globals insts datas g)
+
+export argRigsOfEc : Ec -> ArgRigs
+argRigsOfEc ec = argRigsOfGlobals (ecGlobalsTbl ec) (ecInstList ec) (ecDatas ec)
+
+-- 全局签名是 O(1) 的主路径（含构造子 / 族名 / 实例符号的类型）；
+-- 表缺失时才回退到 datas / insts 的线性扫描。实例符号名含 `$`，源码标识符写不出来，
+-- 所以不会被同名值定义覆盖。
+headArgRigsOf : HashMap String Term -> List DtInst -> List DtData -> String -> List Rig
+headArgRigsOf globals insts datas g =
+  case HashMap.lookup g globals of
+    Just ty => piPrefixRigs ty
+    Nothing =>
+      case ctorTelescopeRigsIn g datas of
+        Just rigs => rigs
+        Nothing =>
+          case dataParamRigsIn g datas of
+            Just rigs => rigs
+            Nothing =>
+              case instSignatureRigsIn g insts of
+                Just rigs => rigs
+                Nothing => []
+
+ctorTelescopeRigsIn : String -> List DtData -> Maybe (List Rig)
+ctorTelescopeRigsIn g datas =
+  case dtCtorLookup g datas of
+    Just ctor => Just (map secondOf (dtCtorTelescope ctor))
+    Nothing => Nothing
+
+dataParamRigsIn : String -> List DtData -> Maybe (List Rig)
+dataParamRigsIn g [] = Nothing
+dataParamRigsIn g (d :: rest) =
+  if dtDataName d == g then Just (map secondOf (dtDataParams d)) else dataParamRigsIn g rest
+
+-- 字典签名：`Π tele(Rig0). Π ctx(RigOmega). head`，与 `instTypeOf` 的唯一构造点对齐。
+instSignatureRigsIn : String -> List DtInst -> Maybe (List Rig)
+instSignatureRigsIn g [] = Nothing
+instSignatureRigsIn g (i :: rest) =
+  if dtInstSym i == g then
+    Just (append (map (\_p => Rig0) (dtInstTele i)) (map (\_c => RigOmega) (dtInstCtx i)))
+  else
+    instSignatureRigsIn g rest
+
+piPrefixRigs : Term -> List Rig
+piPrefixRigs (TPi _n _i r _dom cod) = r :: piPrefixRigs cod
+piPrefixRigs _ = []
 
 -- ---------------------------------------------------------------
 -- 类型族 kind 与表现层 cast：不可命名的擦除依赖类型（规避 debt D27；effects.md §5–§6）

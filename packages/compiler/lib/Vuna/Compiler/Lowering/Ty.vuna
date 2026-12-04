@@ -173,6 +173,23 @@ export flagMatchesRigIn : Bool -> Rig -> Bool
 flagMatchesRigIn True rig = not (rigIsErased rig)
 flagMatchesRigIn False rig = rigIsErased rig
 
+-- 构造子实参列表的两种合法约定：完整 telescope（含擦除位）/ 仅运行时字段。
+export data CtorArgShape(..) : Type where
+  CtorArgsFull : CtorArgShape
+  CtorArgsKept : CtorArgShape
+
+-- | 构造子应用与 case 分支 binder 共用的形状判据：按「实参个数 + keep flags」判定约定。
+--   `Nothing` = 两种约定都不匹配，调用方补自己的 label 后报错。
+export ctorArgShapeOf : Int -> List Bool -> Maybe CtorArgShape
+ctorArgShapeOf count flags =
+  if count == listLength flags then
+    Just CtorArgsFull
+  else if count == countKeptFlags flags then Just CtorArgsKept else Nothing
+
+countKeptFlags : List Bool -> Int
+countKeptFlags [] = 0
+countKeptFlags (k :: rest) = if k then 1 + countKeptFlags rest else countKeptFlags rest
+
 -- 构造子字段的运行时类型表（唯一真源：keep flags + 不透明 flags 与 telescope 逐位对齐）。
 ctorFieldTys : List Int -> HashMap String (List Int) -> HashMap String DtData -> List Bool -> List Bool -> List (String, Rig) -> Int -> Value -> Int -> Check (List IrTy, Int)
 ctorFieldTys levels table dataTbl keepFlags opaqueFlags [] lvl v slot = OkC ([], slot)
