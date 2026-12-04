@@ -11,6 +11,7 @@ vuna-compiler-growth-ctor	构造子密集 / 反向依赖定序的增长率
 vuna-compiler-growth-incremental	包路径增量 check 的增长率
 vuna-container-growth	容器 O(1) / O(log n) 的增长率
 vuna-diag	诊断码覆盖 / 位置 / 文案策略
+vuna-doc-coverage	整仓 docstring 覆盖基线（只降不增）
 vuna-effect-machine-growth	效应机器帧深度 / answer-row 增长率
 vuna-fmt	全仓格式化一致
 vuna-frontend-growth	前端解析 / 检查增长率

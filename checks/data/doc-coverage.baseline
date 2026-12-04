@@ -1,0 +1,30 @@
+# docstring 覆盖基线：整仓缺失 docstring 的顶层条目数，按包归组（ratchet：只减不增）。
+#
+# 口径（脚本 `checks/doc-coverage.sh`，数据来自 `vuna doc --check .`）：
+#   - 范围：仓库根 `vuna.toml` 的 workspace 成员包；每包只检查 `[export].modules`
+#     列出的模块（未声明导出面时是全部模块）。
+#   - 计数：上述模块内**所有顶层条目**（不区分是否导出符号）；成员（构造子 / record
+#     字段 / class 方法）不计；`_` 前缀私有名跳过。
+#   - 归组：按缺失行里的源码路径归到 `packages/<包>`；没有缺失的包不列出（基线视作 0）。
+#   - 判定：任一包超过基线即失败；低于基线只打印 `WARN`（提示人工下调，不自动改）。
+#
+# 缺失会随代码增长，所以只允许下调；新增条目请补 docstring，而不是抬基线。
+# 查看当前逐包计数：`sh checks/doc-coverage.sh /tmp/doc-cov` 后读
+# `/tmp/doc-cov/doc-coverage.tsv`。
+#
+# 格式：<包名>\t<缺失数>（包名 = `packages/` 下的目录名）。
+base	47
+compiler	4211
+compiler-base	233
+dev	72
+fmt	1
+ir	668
+lint	69
+plugin-kit	1
+plugin-web	7
+repl	6
+target-native	1067
+target-ocaml	118
+target-wasm	290
+toolchain	20
+toolkit	46
