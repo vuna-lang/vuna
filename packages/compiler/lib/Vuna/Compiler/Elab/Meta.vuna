@@ -395,14 +395,10 @@ dtCtorLookup name (d :: rest) =
     Just c => Just c
     Nothing => dtCtorLookup name rest
 
--- 构造子索引的**唯一热路径入口**：先查 `Ec.ecCtorTbl`（O(1)），未命中回落
--- 线性扫族表。索引是可重建缓存（真相仍是 `ecDatas`）：建表前的阶段（data 精化中途）
--- 或者 `ecAddData` 之外的旁路构造都会 miss，回落保证语义不变。
+-- 构造子索引的**唯一热路径入口**：查 `ecCtorTbl`（O(1)）。索引随 `ecDatas` 同步维护
+-- （`ecAddData` 插入新族的构造子），因此未命中即「不是构造子」，不需要回落线性扫。
 export dtCtorLookupEc : Ec -> String -> Maybe DtCtor
-dtCtorLookupEc ec name =
-  case HashMap.lookup name ec.ecCtorTbl of
-    Just c => Just c
-    Nothing => if ecCtorIndexComplete ec then Nothing else dtCtorLookup name (ecDatas ec)
+dtCtorLookupEc ec name = HashMap.lookup name (ecCtorTbl ec)
 
 -- ---------------------------------------------------------------
 -- Elab 侧的**显式命名空间查询**
