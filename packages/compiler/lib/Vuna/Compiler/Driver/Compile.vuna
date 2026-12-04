@@ -150,7 +150,8 @@ checkPackageAt ctx raw fuel wantWarnings scopes pkg =
     if exists then
       do
         -- 入口先跑：`--all` 时入口闭包通常覆盖大部分库面，可跳过第二遍（见下）。
-        appR <- if scopes.csApp then checkUncachedAt raw fuel wantWarnings ctx (TargetEntry (packageEntry pkg)) else pure (OkC ([], []))
+        let appTarget = if scopes.csLib then TargetEntry (packageEntry pkg) else TargetEntryNoExports (packageEntry pkg)
+        appR <- if scopes.csApp then checkUncachedAt raw fuel wantWarnings ctx appTarget else pure (OkC ([], []))
         if not scopes.csLib then
           pure (dropSecondOk appR)
         else
