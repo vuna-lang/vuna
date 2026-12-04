@@ -24,7 +24,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O3 | **默认关闭**，显式打开（`VUNA_OBS=1..3` / `--obs` / `--obs-level N`） | 绝对性能读数必须来自关闭口径；关闭路径 = 一次整数比较 |
 | O4 | 分级：`0` 关；`1` 阶段 span + 计数；`2` 逐定义 span；`3` 采样（CPU/内存） | 每级成本有上界，见 §6 |
 | O5 | trace 是**普通文件**，绝不进对象库 / 缓存载荷 / 包产物 | 时间戳使产物非确定性；进缓存会污染命中 |
-| O6 | 生成单元默认注入 `# <line> "<包相对路径>"`（**唯一默认开启的产物变化**） | 让 `gdb` / `perf` / 异常回栈原生产生 `.vuna` 位置；代价是产物文本变化（基线/快照/seed rotation） |
+| O6 | 生成单元默认注入 `# <line> "<包相对路径>"`（定义级；可能失败的调用点再发一条表达式级），**唯一默认开启的产物变化** | 让 `gdb` / `perf` / 异常回栈原生产生 `.vuna` 位置；代价是产物文本变化（基线/快照/seed rotation） |
 | O7 | `#line` 路径一律**包相对**且规范化 | 跨机器、跨目录逐字节可复现（绝对路径会破坏 determinism 与快照） |
 | O8 | 文本日志走 `log!` + `VUNA_LOG`（`dbg!` 已删除），不再产出结构化日志事件 | 单一文本通道：级别阈值 + scope 过滤 + text/jsonl 两种输出；规范见 [logging.md](logging.md) |
 | O9 | 采样只在主 domain（`ITIMER_PROF` + `SIGPROF`），只计 CPU 时间 | 多 domain 采样未做（gh#86）；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
@@ -221,14 +221,21 @@ obsSample     : String -> Int -> (Int -> a) -> a
 ## 5. `#line` 注入与 DWARF
 
 - `Target.Ocaml.Term.genGroup` 在每个 `let` / `let rec` 绑定、每个 `and` 绑定、每个单定义 `let`
-  前写一行 `# <起始行> "<包相对路径>"`（单行内不插指令，避免破坏布局）。
+  前写一行 `# <起始行> "<包相对路径>"`（定义级回退位置）。
+- **可能失败的调用点**再发一条表达式级 `#line`：Lowering 把内建（`/`、`mod`、数组
+  get/set/insert/remove、`fail`/`assert`/`todo`、`prim_marrGet/Set`）
+  的应用包成透明的 `IrRtApp @ir@at [文件, 行, 列, 表达式]`，OCaml 后端渲染成
+  `(\n# <表达式行> "<包相对路径>"\n dtp_at "<路径>:<行>:<列>" (fun () -> <表达式>))`。
+  `#line` 负责 DWARF / 回栈的行，`dtp_at` 的字符串载荷负责精确行列。
 - 路径由 `Driver.SplitGen.splitLocPath roots contextDir` 归一（与 `dt_def_locs` 位置表同一函数），
   因此产物**只含包相对路径**（O7）。整程序 dump（`noQual`、单单元）归一为恒等。
-- 效果：`ocamlopt -g` 的 `.debug_line` 直接指向 `.vuna` 文件（`gdb` / `perf` / 异常回栈原生可用）；
-  `dt_report_exn` 的 `dt_def_locs` 位置表**保留**（无 DWARF 的裁剪产物仍需可读上报）。
-- 边界（写进 [debugging.md](debugging.md)）：`#line` 是「文件 + 行」粒度，同一 `#line` 后连续
-  生成的代码都归到同一起始行；表达式级定位不存在（gh#82 / gh#84）。`ocamlopt` 内联仍可能
-  把帧归到调用者。
+- 效果：`ocamlopt -g` 的 `.debug_line` 指向 `.vuna`（`gdb` / `perf` 原生可用）；
+  `dt_report_exn` 先打印 `dtp_at` 的精确位置，再按回栈帧打印 `dt_def_locs` / slot 位置。
+  `dt_def_locs` 位置表**保留**（无 DWARF 的裁剪产物仍需可读上报）。
+- 边界（写进 [debugging.md](debugging.md)）：`#line` 仍是「文件 + 行」粒度（列只在
+  `dtp_at` 载荷里）；只覆盖上面列出的可能失败内建，用户函数**调用点**没有标注
+  （调用帧仍是定义级 / 调用的 slot 行）。`ocamlopt` 内联仍可能把帧归到调用者（gh#82）。
+  非 OCaml 后端在入口用 `Ir.Synthetic.stripRtLocsProgram` 剥掉标注，产物与语义不变。
 - `OUTDIR/vuna-symbols.json`：由 **`vuna-dev obs symbols [--out FILE] [OUTDIR]`** 从 split 产物
   的 `.ml` **纯文本抽取**生成（不需要 DWARF、不需要编译）：
   `{schema:"vuna-symbols 1","defs":[{"ocaml","unit","file","line"}]}`，给无 DWARF 场景做
@@ -513,8 +520,10 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 
 ## 10. 已知边界（开放项）
 
-- 表达式级 / 分支级 span：Core 的 `TVar`、`TLam` / `CaseAlt` binder 带 span，应用 / 构造子 /
-  分支体仍没有位置（gh#84），观测当前只能到「定义级 + 采样」。
+- 表达式级 / 分支级 span：`TApp` 现在带 span，并只对**可能失败的运行时内建调用点**
+  进入 IR（`@ir@at`），观测与运行时报告因此能到表达式级（gh#84 的第一层）。仍未覆盖：
+  `TCase` 分支 / `TIf` / `TProj` 等节点自身的 span、局部变量值、断点（gh#82 的剩余项）；
+  用户函数调用点不标注。
 - **`Eff` 边界大多仍是零宽度标记**：`vuna.load` / `vuna.resolve` / `vuna.iface.*` /
   `vuna.codegen.split` 走 `obsMarkEff`（瞬时 `ph:"i"`）。对象库读写已经用 `obsSpanEff`
   （`spanBegin` / `spanEnd` token 对）发真正的 `ph:"X"` 跨度：`vuna.cache.lookup` /

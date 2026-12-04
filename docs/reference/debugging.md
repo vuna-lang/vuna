@@ -40,33 +40,41 @@ error: [demo] ./app/Main.vuna:2:8: [TC_TypeMismatch] type mismatch: expected Int
 ```console
 $ ./.output/bin/demo
 vuna: runtime error: division by zero
+  at app/Main.vuna:3:6
   at main (app/Main.vuna:2)
 ```
 
 - 消息：`Failure m` 解包成 `m`（所以 `prim_fail` / `assert` / `todo` 的文案直接可见），
   其它异常用 `Printexc.to_string`。
-- 帧：`Printexc.Slot.name` → 生成代码里的 mangled 值名（如 `v_main`）→ 查
-  `Vuna_deflocs.dt_def_locs_raw` 表（编译器生成，压平成一个字符串，每条 =
-  `键\n定义名\n相对路径:行\n`；只在异常报告路径扫描）。该单元初始化时写进
-  `Vuna_runtime.dt_set_locs_raw` 的空引用，因此位置表不改变 runtime 的 `.cmx`；
-  最多打印 12 条命中帧，未命中帧（如 `Stdlib.failwith`）跳过。
-- 位置是**定义级**（span 起点行），不是表达式级；路径归一成模块根/包目录下的相对路径
-  （`Base/Show.vuna:42`、`app/Main.vuna:2`），保证同一输入的产物与 seed rotation 可复现。
-- **`#line` 注入**：每个绑定前写一行 `# <起始行> "<包相对路径>"`（`Target.Ocaml.Term` 的
-  `genGroup`/`genDef`），所以 `ocamlopt -g` 的 DWARF `.debug_line`、`gdb`、`perf` 以及
-  `Printexc` 回栈**原生**指向 `.vuna`，不必只靠 `dt_def_locs_raw` 表（两者互补：裁剪掉 DWARF
-  的产物仍靠表）。位置是**文件 + 行**粒度（同一指令后连续生成的代码都归到该起始行，
-  没有表达式级定位，见 gh#84）；`ocamlopt` 单元内联仍可能把帧归到调用者（gh#82）。
-  规范见 [observability.md](observability.md) §5。
+- **第一行 `at`** 是表达式级位置：可能失败的运行时内建（除零/取模、数组 get/set/
+  insert/remove、`fail`/`assert`/`todo`、`prim_marrGet/Set`）的调用点
+  由 Lowering 包成透明的 `@ir@at`，OCaml 后端渲染成 `dtp_at "<文件>:<行>:<列>" (fun () -> …)`；
+  `Dt_at` 只包住这些**纯**内建，不经过效应 handler，嵌套时保留最内层位置。源码位置来自
+  Core `TApp` 的 span（`spanStartLine` / `spanStartCol`）。
+- 后续 `at` 是回栈帧：`Printexc.Slot.name` → 生成代码里的 mangled 值名（如 `v_main`）→
+  优先用 slot 的 `#line` 位置（`文件:行`），缺失时查 `Vuna_deflocs.dt_def_locs_raw`
+  表（编译器生成，压平成一个字符串，每条 = `键\n定义名\n相对路径:行\n`；只在异常
+  报告路径扫描）。最多打印 12 条命中帧，未命中帧（如 `Stdlib.failwith`）跳过。
+  帧仍然是**定义级 / 调用行**，不是表达式级（用户函数调用点没有标注）。
+- 路径归一成模块根/包目录下的相对路径（`Base/Show.vuna:42`、`app/Main.vuna:2`），
+  保证同一输入的产物与 seed rotation 可复现。
+- **`#line` 注入**：每个绑定前写一行 `# <起始行> "<包相对路径>"`（定义级回退），可能失败
+  的调用点再写一行表达式级 `# <行> "<包相对路径>"`；`ocamlopt -g` 的 DWARF
+  `.debug_line`、`gdb`、`perf` 指向 `.vuna`。DWARF 仍是**文件 + 行**（列只在
+  `dtp_at` 载荷里）；`ocamlopt` 单元内联仍可能把帧归到调用者（gh#82）。规范见
+  [observability.md](observability.md) §5。
+- **非 OCaml 后端**：native / wasm 在入口剥掉 `@ir@at`（`Ir.Synthetic.stripRtLocsProgram`），
+  产物与语义不变，运行期报告仍只有首行消息（没有位置）。
 - 纯 `main`（零参值绑定）在**模块初始化期**求值，早于 main 钩子：`Main.ml` 第一行
   开启回栈、并给入口 main 的绑定套同一个报告器；`main : Eff r a` 的 thunk 在钩子的
   `try` 内执行。
 - 回栈记录由生成代码 `Printexc.record_backtrace true` 打开；`build.sh` 本就带 `-g`
   （见 [compiler.md](compiler.md) 的输出模型）。
 
-**边界**（登记在 gh#82）：`ocamlopt` 会内联小函数，被内联的抛错点
-会归到调用者帧；非入口单元顶层初始化的异常不在覆盖范围；没有表达式级 span / 局部
-变量值 / 断点（无 DAP，没有真调试器）。
+**边界**（登记在 gh#82 / gh#84）：`ocamlopt` 会内联小函数，被内联的抛错点会归到
+调用者帧；非入口单元顶层初始化的异常不在覆盖范围。表达式级位置只覆盖上面列出的
+可能失败内建（`TApp` span），`TCase` 分支 / `TIf` / `TProj` 等节点自身的 span、用户
+函数调用点、局部变量值、断点（DAP）仍未做。
 
 ## 3. 语言级调试构造：`log!` / `dbgShow` / `assert` / `todo`
 
