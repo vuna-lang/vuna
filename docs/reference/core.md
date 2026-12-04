@@ -49,10 +49,11 @@ data Term where
 
 - `eval : List Value -> Term -> Value`：环境闭包求值。函数与实参都先 `eval` 成值再
   `applyClosure`（闭包环境里放的是**已求值的值**，不是 thunk）；全局保持 opaque neutral。
-  真正按需发生的只有 `force` 对全局定义的 delta 展开（下一条），这里没有 call-by-name
-  意义上的惰性。
-- `TIf` 的两支在 `eval` 里也各做一次**弱头**求值（`VIf` 槽里存 `Value`），只有 `normalize`
-  对选中支下钻；codegen 只执行选中支（差异见 gh#59）。
+  真正按需发生的只有 `force` 对全局定义的 delta 展开（下一条）与 `if` 分支 thunk；
+  其余没有 call-by-name 意义上的惰性。
+- `TIf` 先求条件到 WHNF；两支以闭包 thunk 保存在 `VIf` 里，只有条件落到 `Bool`
+  后才求选中支。条件卡住时保持 stuck `VIf`，不擅自选支；`normalize` / `quote` 只在
+  选中形态下钻选中支，`codegen` 编译两支、运行期只执行选中支。
 - `force`：展开已解元变量，并按需 **delta 展开**有定义的全局；步数上限
   `defaultFuel = 512`，到限返回 stuck（不 panic）。`primReduce` 在 force 内做内建归约
   （`IntrinsicOp` 分派）。delta 每次重新求值定义体，没有求值缓存（按定义记忆化的前置

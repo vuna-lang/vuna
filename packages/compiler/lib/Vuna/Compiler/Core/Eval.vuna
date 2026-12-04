@@ -64,7 +64,7 @@ evalFuel fuel env t =
       -- 字面量文本只在这里解析一次；此后算术 / 比较都在 double 上做。
       TFloat raw => VFloat (floatOfRaw raw)
       TBool b => VBool b
-      TIf c th el => evalIf (evalFuel (fuel - 1) env c) (evalFuel (fuel - 1) env th) (evalFuel (fuel - 1) env el)
+      TIf c th el => evalIfFuel (fuel - 1) (evalFuel (fuel - 1) env c) (Closure env th) (Closure env el)
 
 export evalAlt : List Value -> CaseAlt -> VCaseAlt
 evalAlt env (CaseAlt name binders body) = VCaseAlt name (binderPairs binders) (Closure env body)
@@ -157,9 +157,18 @@ catchAllEnv alt scrut env =
     [] => env
     _ => scrut :: env
 
-export evalIf : Value -> Value -> Value -> Value
-evalIf (VBool b) th el = if b then th else el
-evalIf c th el = VIf c th el
+-- | `if` 求值：条件已是 `Bool` 时只求选中分支的 thunk；条件卡住时两支都保持未求值。
+export evalIfFuel : Int -> Value -> Closure -> Closure -> Value
+evalIfFuel fuel (VBool b) th el = evalClosureFuel fuel (if b then th else el)
+evalIfFuel fuel c th el = VIf c th el
+
+-- | 无 binder 的闭包求值（`if` 分支 thunk 的比较 / 展示共用）。
+export evalClosure : Closure -> Value
+evalClosure (Closure env body) = eval env body
+
+-- | 同 `evalClosure`，用调用方给的求值预算。
+evalClosureFuel : Int -> Closure -> Value
+evalClosureFuel fuel (Closure env body) = evalFuel fuel env body
 
 export spineAppend : Neutral -> Value -> Neutral
 spineAppend (NVar name level sp) a = NVar name level (append sp [a])
@@ -1097,7 +1106,7 @@ normalizeNeutralFuel fuel defs sols evalFuel n =
               Just v2 => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v2
               Nothing => VNeutral (NGlobal g sp2)
 
-normalizeIfFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Value -> Value
+normalizeIfFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Closure -> Closure -> Value
 normalizeIfFuel fuel defs sols evalFuel c th el =
   if fuel <= 0 then
     VIf c th el
@@ -1105,10 +1114,9 @@ normalizeIfFuel fuel defs sols evalFuel c th el =
     VIf c th el
   else
     case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) c of
-      VBool b => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (if b then th else el)
-      -- 条件卡住时只正规化条件，分支保持原值（与 `normalizeCaseFuel` 对中性 scrutinee
-      -- 的处理一致）。此前这里会继续正规化**两个分支**：每个分支都拿到近乎全新的
-      -- `evalFuel`，于是深递归里每次「条件卡住」都重新展开一遍，工作随深度指数放大。
+      VBool b => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (evalClosure (if b then th else el))
+      -- 条件卡住时只正规化条件，两支保持 thunk：未选中分支不被求值 / 正规化，
+      -- 也不会为每个分支重新播种预算而放大工作量。
       other => VIf other th el
 
 -- ---------------------------------------------------------------
@@ -1149,7 +1157,7 @@ quoteFuelWith rigs fuel depth v =
       VStr s => TStr s
       VFloat x => TFloat (showFloatOf x)
       VBool b => TBool b
-      VIf c th el => TIf (quoteFuelWith rigs (fuel - 1) depth c) (quoteFuelWith rigs (fuel - 1) depth th) (quoteFuelWith rigs (fuel - 1) depth el)
+      VIf c th el => TIf (quoteFuelWith rigs (fuel - 1) depth c) (quoteFuelWith rigs (fuel - 1) depth (evalClosure th)) (quoteFuelWith rigs (fuel - 1) depth (evalClosure el))
 
 -- 分支绑定子的 level 约定：第一个实参 level 最低（quote 后 index 最大）。
 export quoteCaseAlt : Int -> VCaseAlt -> CaseAlt
@@ -1345,7 +1353,7 @@ normalizeCase a1 a2 a3 a4 a5 = normalizeCaseFuel a3 a1 a2 a3 a4 a5
 export normalizeNeutral : HashMap String Term -> Sols -> Int -> Neutral -> Value
 normalizeNeutral a1 a2 a3 a4 = normalizeNeutralFuel a3 a1 a2 a3 a4
 
-export normalizeIf : HashMap String Term -> Sols -> Int -> Value -> Value -> Value -> Value
+export normalizeIf : HashMap String Term -> Sols -> Int -> Value -> Closure -> Closure -> Value
 normalizeIf a1 a2 a3 a4 a5 a6 = normalizeIfFuel a3 a1 a2 a3 a4 a5 a6
 
 -- 已解元变量的**深度感知**内联（接口摘要 zonk 与字典提升共用的唯一入口）。
