@@ -92,7 +92,7 @@ let v_effCaseToLetDef = (fun (mc0 : Vuna_dIr_dModel.t_IrDef) -> (match mc0 with
   | _ -> mc0
 ))
 
-# 137 "Vuna/Ir/Synthetic.vuna"
+# 138 "Vuna/Ir/Synthetic.vuna"
 let rec v_stripRtLocs = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__77, dtb__78, dtb__79, dtb__80, dtb__81) -> (Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__77, dtb__78, dtb__79, dtb__80, (v_stripRtLocs dtb__81)))
   | Vuna_dIr_dModel.C_Ir_IrConcatMany (dtb__82) -> (Vuna_dIr_dModel.C_Ir_IrConcatMany (((B_dData_dList.v_map v_stripRtLocs) dtb__82)))
@@ -131,45 +131,45 @@ let rec v_stripRtLocs = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__127, dtb__128, dtb__129, dtb__130) -> (Vuna_dIr_dModel.C_Ir_IrCtor (dtb__127, dtb__128, dtb__129, ((B_dData_dList.v_map v_stripRtLocs) dtb__130)))
   | _ -> mc0
 ))
-# 159 "Vuna/Ir/Synthetic.vuna"
+# 161 "Vuna/Ir/Synthetic.vuna"
 and v_stripRtLocsAlt = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrAlt_irAltCtor = dtb__131; Vuna_dIr_dModel.f_IrAlt_irAltBinders = dtb__132; Vuna_dIr_dModel.f_IrAlt_irAltBody = dtb__133 } -> { Vuna_dIr_dModel.f_IrAlt_irAltCtor = dtb__131; Vuna_dIr_dModel.f_IrAlt_irAltBinders = dtb__132; Vuna_dIr_dModel.f_IrAlt_irAltBody = (v_stripRtLocs dtb__133) }
   | _ -> failwith "DT: impossible branch"
 ))
-# 162 "Vuna/Ir/Synthetic.vuna"
+# 165 "Vuna/Ir/Synthetic.vuna"
 and v_mapMaybeStripAlt = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__134) -> (B_dData_dMaybe.C_Maybe_Just ((v_stripRtLocsAlt dtb__134)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 177 "Vuna/Ir/Synthetic.vuna"
+# 183 "Vuna/Ir/Synthetic.vuna"
 let v_stripDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> d
   | B_dData_dMaybe.C_Maybe_Just (dtb__135) -> (Vuna_dIr_dModel.C_IrDef_IrDef ((Vuna_dIr_dModel.v_irDefName d), (Vuna_dIr_dModel.v_irDefArity d), (Vuna_dIr_dModel.v_irDefDeps d), (Vuna_dIr_dModel.v_irDefTy d), (v_stripRtLocs dtb__135), (Vuna_dIr_dModel.v_irDefRecValueOk d), (Vuna_dIr_dModel.v_irDefInitGuard d), (Vuna_dIr_dModel.v_irDefSpan d)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 174 "Vuna/Ir/Synthetic.vuna"
+# 179 "Vuna/Ir/Synthetic.vuna"
 let v_stripGroup = (fun (mc0 : Vuna_dIr_dModel.t_IrGroup) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = dtb__136; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = dtb__137 } -> { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = dtb__136; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = ((B_dData_dList.v_map v_stripDef) dtb__137) }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 192 "Vuna/Ir/Synthetic.vuna"
+# 199 "Vuna/Ir/Synthetic.vuna"
 let v_stripEntry = (fun (mc0 : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__138) -> (B_dData_dMaybe.C_Maybe_Just ({ Vuna_dIr_dModel.f_IrEntry_irEntryShow = (v_stripRtLocs (Vuna_dIr_dModel.v_irEntryShowOf dtb__138)); Vuna_dIr_dModel.f_IrEntry_irEntryMain = (Vuna_dIr_dModel.v_irEntryMainOf dtb__138); Vuna_dIr_dModel.f_IrEntry_irEntryIsAction = (Vuna_dIr_dModel.v_irEntryIsActionOf dtb__138); Vuna_dIr_dModel.f_IrEntry_irEntryRunMain = (Vuna_dIr_dModel.v_irEntryRunMainOf dtb__138); Vuna_dIr_dModel.f_IrEntry_irEntryHandlers = (Vuna_dIr_dModel.v_irEntryHandlersOf dtb__138); Vuna_dIr_dModel.f_IrEntry_irEntryRowTags = (Vuna_dIr_dModel.v_irEntryRowTagsOf dtb__138) }))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 170 "Vuna/Ir/Synthetic.vuna"
+# 174 "Vuna/Ir/Synthetic.vuna"
 let v_stripUnit = (fun (mc0 : Vuna_dIr_dModel.t_IrUnit) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls = dtb__139; Vuna_dIr_dModel.f_IrUnit_irUnitGroups = dtb__140; Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily = dtb__141; Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs = dtb__142; Vuna_dIr_dModel.f_IrUnit_irUnitEntry = dtb__143 } -> { Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls = dtb__139; Vuna_dIr_dModel.f_IrUnit_irUnitGroups = ((B_dData_dList.v_map v_stripGroup) dtb__140); Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily = dtb__141; Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs = dtb__142; Vuna_dIr_dModel.f_IrUnit_irUnitEntry = (v_stripEntry dtb__143) }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 167 "Vuna/Ir/Synthetic.vuna"
+# 170 "Vuna/Ir/Synthetic.vuna"
 let v_stripRtLocsProgram = (fun (mc0 : Vuna_dIr_dModel.t_IrProgram) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrProgram_irProgShared = dtb__144; Vuna_dIr_dModel.f_IrProgram_irProgUnit = dtb__145 } -> { Vuna_dIr_dModel.f_IrProgram_irProgShared = dtb__144; Vuna_dIr_dModel.f_IrProgram_irProgUnit = (v_stripUnit dtb__145) }
   | _ -> failwith "DT: impossible branch"

@@ -1816,6 +1816,65 @@ let dtp_obs_str b (s : string) =
 
 let dtp_obs_int b (n : int) = Buffer.add_string b (string_of_int n)
 
+let dtp_obs_proc_root () =
+  match Sys.getenv_opt "VUNA_OBS_PROC" with
+  | Some p when p <> "" -> p
+  | _ -> "/proc"
+
+let dtp_obs_starts_with (line : string) (prefix : string) =
+  let n = String.length prefix in
+  String.length line >= n && String.sub line 0 n = prefix
+
+let dtp_obs_first_int (line : string) : int option =
+  let n = String.length line in
+  let rec digits i acc =
+    if i >= n then acc
+    else
+      let c = Char.code (String.unsafe_get line i) in
+      if c >= 48 && c <= 57 then digits (i + 1) (acc * 10 + (c - 48))
+      else acc
+  in
+  let rec skip i =
+    if i >= n then None
+    else
+      let c = Char.code (String.unsafe_get line i) in
+      if c >= 48 && c <= 57 then Some (digits i 0)
+      else skip (i + 1)
+  in
+  skip 0
+
+let dtp_obs_rss_peak_seen = ref 0
+
+let dtp_obs_read_status () : (int * int) option =
+  let path = Filename.concat (dtp_obs_proc_root ()) "self/status" in
+  try
+    let ic = open_in_bin path in
+    let rss = ref None in
+    let peak = ref None in
+    let rec scan () =
+      match input_line ic with
+      | line ->
+        if !rss = None && dtp_obs_starts_with line "VmRSS:" then rss := dtp_obs_first_int line;
+        if !peak = None && dtp_obs_starts_with line "VmHWM:" then peak := dtp_obs_first_int line;
+        scan ()
+      | exception End_of_file -> ()
+    in
+    scan ();
+    close_in_noerr ic;
+    (match !rss, !peak with
+     | Some r, Some p ->
+       let r = r * 1024 in
+       let p = p * 1024 in
+       let p = if p < r then r else p in
+       if p > !dtp_obs_rss_peak_seen then dtp_obs_rss_peak_seen := p;
+       Some (r, !dtp_obs_rss_peak_seen)
+     | Some r, None ->
+       let r = r * 1024 in
+       if r > !dtp_obs_rss_peak_seen then dtp_obs_rss_peak_seen := r;
+       Some (r, !dtp_obs_rss_peak_seen)
+     | None, _ -> None)
+  with _ -> None
+
 
 let dtp_obs_sink_path () =
   match Sys.getenv_opt "VUNA_OBS_FILE" with
@@ -1832,6 +1891,7 @@ let dtp_obs_chan : out_channel option ref = ref None
 let dtp_obs_started = ref false
 let dtp_obs_warned = ref false
 let dtp_obs_count = ref 0
+let dtp_obs_metrics_done = ref false
 let dtp_obs_buf = Buffer.create 8192
 
 let dtp_obs_open () =
@@ -2052,29 +2112,47 @@ let dtp_obs_mark (name : string) : int =
   if not (dtp_obs_on ()) then 0
   else dtp_obs_mark_like "i" name "vuna.mark" None
 
+let dtp_obs_emit_mem_metrics () =
+  if not (dtp_obs_on ()) then 0
+  else begin
+    dtp_obs_metrics_done := true;
+    match dtp_obs_read_status () with
+    | Some (rss, peak) ->
+      ignore (dtp_obs_counter "vuna.counter.mem.rss_bytes" rss);
+      ignore (dtp_obs_counter "vuna.counter.mem.peak_rss_bytes" peak);
+      0
+    | None -> dtp_obs_mark "vuna.mark.mem.rss.unavailable"
+  end
+
 let dtp_obs_cap = 8192
 
 (* Reservoir (Algorithm R): keep a uniform sample of the whole run instead of
    its first 8192 samples. Integer-only and allocation-free, so it is safe in
-   memprof callbacks and signal handlers. *)
-let dtp_obs_rand_state = ref 0x2545F4914F6CDD1D
-
-let dtp_obs_rand () =
-  let x = !dtp_obs_rand_state in
-  let x = (x lxor (x lsl 13)) land max_int in
-  let x = (x lxor (x lsr 7)) land max_int in
-  let x = (x lxor (x lsl 17)) land max_int in
-  dtp_obs_rand_state := x;
-  x
+   memprof callbacks and signal handlers. Each domain owns its ring and its
+   random state, so concurrent handlers never share mutable state. *)
 
 type dtp_obs_ring = {
   dtp_ring_slots : Printexc.raw_backtrace option array;
   mutable dtp_ring_n : int;
   mutable dtp_ring_seen : int;
+  mutable dtp_ring_rand : int;
+  dtp_ring_domain : int;
 }
 
-let dtp_obs_ring_make () =
-  { dtp_ring_slots = Array.make dtp_obs_cap None; dtp_ring_n = 0; dtp_ring_seen = 0 }
+let dtp_obs_ring_make (seed : int) (domain : int) =
+  { dtp_ring_slots = Array.make dtp_obs_cap None;
+    dtp_ring_n = 0;
+    dtp_ring_seen = 0;
+    dtp_ring_rand = seed;
+    dtp_ring_domain = domain }
+
+let dtp_obs_rand (r : dtp_obs_ring) =
+  let x = r.dtp_ring_rand in
+  let x = (x lxor (x lsl 13)) land max_int in
+  let x = (x lxor (x lsr 7)) land max_int in
+  let x = (x lxor (x lsl 17)) land max_int in
+  r.dtp_ring_rand <- x;
+  x
 
 let dtp_obs_ring_add (r : dtp_obs_ring) (bt : Printexc.raw_backtrace) =
   r.dtp_ring_seen <- r.dtp_ring_seen + 1;
@@ -2082,7 +2160,7 @@ let dtp_obs_ring_add (r : dtp_obs_ring) (bt : Printexc.raw_backtrace) =
     r.dtp_ring_slots.(r.dtp_ring_n) <- Some bt;
     r.dtp_ring_n <- r.dtp_ring_n + 1
   end else begin
-    let j = dtp_obs_rand () mod r.dtp_ring_seen in
+    let j = dtp_obs_rand r mod r.dtp_ring_seen in
     if j < dtp_obs_cap then r.dtp_ring_slots.(j) <- Some bt
   end
 
@@ -2091,12 +2169,65 @@ let dtp_obs_ring_reset (r : dtp_obs_ring) =
   r.dtp_ring_n <- 0;
   r.dtp_ring_seen <- 0
 
-let dtp_obs_cpu_ring = dtp_obs_ring_make ()
-let dtp_obs_cpu_on = ref false
+type dtp_obs_dom = {
+  dtp_dom_cpu : dtp_obs_ring;
+  dtp_dom_mem : dtp_obs_ring;
+}
+
+type dtp_obs_dom_cell = {
+  dtp_cell_dom : dtp_obs_dom;
+  dtp_cell_next : dtp_obs_dom_cell option;
+}
+
+let dtp_obs_doms : dtp_obs_dom_cell option Atomic.t = Atomic.make None
+
+let dtp_obs_register_dom (d : dtp_obs_dom) =
+  let rec go () =
+    let old = Atomic.get dtp_obs_doms in
+    let cell = { dtp_cell_dom = d; dtp_cell_next = old } in
+    if Atomic.compare_and_set dtp_obs_doms old (Some cell) then () else go ()
+  in
+  go ()
+
+let dtp_obs_self_index () =
+  try Domain.self_index () with _ -> 0
+
+let dtp_obs_domK = Domain.DLS.new_key (fun () ->
+  let idx = dtp_obs_self_index () in
+  let seed = 0x2545F4914F6CDD1D lxor (idx * 2654435761) in
+  let d =
+    { dtp_dom_cpu = dtp_obs_ring_make seed idx;
+      dtp_dom_mem = dtp_obs_ring_make (seed lxor 0x5DEECE66D) idx }
+  in
+  dtp_obs_register_dom d;
+  d)
+
+let dtp_obs_reset_doms () =
+  let rec go cell =
+    match cell with
+    | None -> ()
+    | Some c ->
+      dtp_obs_ring_reset c.dtp_cell_dom.dtp_dom_cpu;
+      dtp_obs_ring_reset c.dtp_cell_dom.dtp_dom_mem;
+      go c.dtp_cell_next
+  in
+  go (Atomic.get dtp_obs_doms)
+
+let dtp_obs_seen (pick : dtp_obs_dom -> dtp_obs_ring) =
+  let rec go cell acc =
+    match cell with
+    | None -> acc
+    | Some c -> go c.dtp_cell_next (acc + (pick c.dtp_cell_dom).dtp_ring_seen)
+  in
+  go (Atomic.get dtp_obs_doms) 0
+
+let dtp_obs_cpu_on : bool Atomic.t = Atomic.make false
 
 let dtp_obs_cpu_tick (_ : int) =
-  if !dtp_obs_cpu_on then
-    dtp_obs_ring_add dtp_obs_cpu_ring (Printexc.get_callstack 32)
+  if Atomic.get dtp_obs_cpu_on then begin
+    let d = Domain.DLS.get dtp_obs_domK in
+    dtp_obs_ring_add d.dtp_dom_cpu (Printexc.get_callstack 32)
+  end
 
 let dtp_obs_frames b (bt : Printexc.raw_backtrace) =
   let slots = match Printexc.backtrace_slots bt with None -> [||] | Some s -> s in
@@ -2115,11 +2246,11 @@ let dtp_obs_frames b (bt : Printexc.raw_backtrace) =
     slots;
   Buffer.add_char b dtp_obs_rs
 
-let dtp_obs_mem_ring = dtp_obs_ring_make ()
 let dtp_obs_mem_run : Gc.Memprof.t option ref = ref None
 
 let dtp_obs_mem_add (bt : Printexc.raw_backtrace) =
-  dtp_obs_ring_add dtp_obs_mem_ring bt
+  let d = Domain.DLS.get dtp_obs_domK in
+  dtp_obs_ring_add d.dtp_dom_mem bt
 
 let dtp_obs_tracker : (unit, unit) Gc.Memprof.tracker =
   { alloc_minor =
@@ -2130,7 +2261,7 @@ let dtp_obs_tracker : (unit, unit) Gc.Memprof.tracker =
     dealloc_minor = (fun () -> ());
     dealloc_major = (fun () -> ()) }
 
-let dtp_obs_emit_samples (name : string) (ring : dtp_obs_ring) =
+let dtp_obs_emit_ring (name : string) (ring : dtp_obs_ring) =
   for i = 0 to ring.dtp_ring_n - 1 do
     match ring.dtp_ring_slots.(i) with
     | None -> ()
@@ -2145,17 +2276,29 @@ let dtp_obs_emit_samples (name : string) (ring : dtp_obs_ring) =
       Buffer.add_char b dtp_obs_lb;
       dtp_obs_key b "stack";
       dtp_obs_frames b bt;
+      Buffer.add_char b dtp_obs_comma;
+      dtp_obs_key b "domain";
+      dtp_obs_int b ring.dtp_ring_domain;
       Buffer.add_char b dtp_obs_rb;
       Buffer.add_char b dtp_obs_rb;
       Buffer.add_char b dtp_obs_nl;
       ignore (dtp_obs_emit (Buffer.contents b))
   done
 
+let dtp_obs_emit_samples (name : string) (pick : dtp_obs_dom -> dtp_obs_ring) =
+  let rec go cell =
+    match cell with
+    | None -> ()
+    | Some c -> dtp_obs_emit_ring name (pick c.dtp_cell_dom); go c.dtp_cell_next
+  in
+  go (Atomic.get dtp_obs_doms)
+
 let dtp_obs_sample_start (mode : string) (interval_us : int) : int =
   if not (dtp_obs_on ()) then 0
   else begin
-    dtp_obs_ring_reset dtp_obs_cpu_ring;
-    dtp_obs_ring_reset dtp_obs_mem_ring;
+    ignore (Domain.DLS.get dtp_obs_domK);
+    dtp_obs_reset_doms ();
+    dtp_obs_metrics_done := false;
     (* `mode` 为空串时按 `VUNA_OBS_SAMPLE`（env）取缺省（`cpu`）；这样 `vuna dev obs run
        --sample both` 的 env 注入能生效，而库层调用总是显式给 mode。 *)
     let mode2 =
@@ -2176,12 +2319,12 @@ let dtp_obs_sample_start (mode : string) (interval_us : int) : int =
     (if want_cpu then
        try
          Sys.set_signal Sys.sigprof (Sys.Signal_handle dtp_obs_cpu_tick);
-         dtp_obs_cpu_on := true;
          ignore
            (Unix.setitimer Unix.ITIMER_PROF
               { Unix.it_interval = float_of_int iv2 /. 1000000.0;
-                it_value = float_of_int iv2 /. 1000000.0 })
-       with _ -> ());
+                it_value = float_of_int iv2 /. 1000000.0 });
+         Atomic.set dtp_obs_cpu_on true
+       with _ -> Atomic.set dtp_obs_cpu_on false);
     (if want_mem then
        try
          dtp_obs_mem_run :=
@@ -2193,15 +2336,24 @@ let dtp_obs_sample_start (mode : string) (interval_us : int) : int =
 let dtp_obs_sample_stop (_ : int) : int =
   if not (dtp_obs_on ()) then 0
   else begin
+    Atomic.set dtp_obs_cpu_on false;
     (try
-       dtp_obs_cpu_on := false;
        ignore (Unix.setitimer Unix.ITIMER_PROF { Unix.it_interval = 0.0; it_value = 0.0 })
      with _ -> ());
     (try (match !dtp_obs_mem_run with Some _ -> Gc.Memprof.stop () | None -> ()) with _ -> ());
     dtp_obs_mem_run := None;
-    dtp_obs_emit_samples "vuna.sample.cpu" dtp_obs_cpu_ring;
-    dtp_obs_emit_samples "vuna.sample.mem" dtp_obs_mem_ring;
-    ignore (dtp_obs_counter "vuna.counter.sample.cpu" dtp_obs_cpu_ring.dtp_ring_seen);
-    ignore (dtp_obs_counter "vuna.counter.sample.mem" dtp_obs_mem_ring.dtp_ring_seen);
+    let cpu_seen = dtp_obs_seen (fun d -> d.dtp_dom_cpu) in
+    let mem_seen = dtp_obs_seen (fun d -> d.dtp_dom_mem) in
+    dtp_obs_emit_samples "vuna.sample.cpu" (fun d -> d.dtp_dom_cpu);
+    dtp_obs_emit_samples "vuna.sample.mem" (fun d -> d.dtp_dom_mem);
+    ignore (dtp_obs_counter "vuna.counter.sample.cpu" cpu_seen);
+    ignore (dtp_obs_counter "vuna.counter.sample.mem" mem_seen);
+    ignore (dtp_obs_emit_mem_metrics ());
     dtp_obs_flush ()
   end
+
+let dtp_obs_final_metrics () =
+  if dtp_obs_on () && !dtp_obs_started && not !dtp_obs_metrics_done then
+    ignore (dtp_obs_emit_mem_metrics ())
+
+let () = at_exit dtp_obs_final_metrics
