@@ -412,27 +412,27 @@ groups = ["deep"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_VERIFY_COMPILE = "1" }
 
-[checks.vuna-tests-units-shard-0]
-script = "vuna-units.sh"
-groups = ["gate", "suite", "units-shard-0"]
+[checks.vuna-tests-pkg-shard-0]
+script = "vuna-pkg-tests.sh"
+groups = ["gate", "suite", "pkg-shard-0"]
 needs = ["vuna", "seed"]
 env = { VUNA_TEST_SHARD = "0/4" }
 
-[checks.vuna-tests-units-shard-1]
-script = "vuna-units.sh"
-groups = ["gate", "suite", "units-shard-1"]
+[checks.vuna-tests-pkg-shard-1]
+script = "vuna-pkg-tests.sh"
+groups = ["gate", "suite", "pkg-shard-1"]
 needs = ["vuna", "seed"]
 env = { VUNA_TEST_SHARD = "1/4" }
 
-[checks.vuna-tests-units-shard-2]
-script = "vuna-units.sh"
-groups = ["gate", "suite", "units-shard-2"]
+[checks.vuna-tests-pkg-shard-2]
+script = "vuna-pkg-tests.sh"
+groups = ["gate", "suite", "pkg-shard-2"]
 needs = ["vuna", "seed"]
 env = { VUNA_TEST_SHARD = "2/4" }
 
-[checks.vuna-tests-units-shard-3]
-script = "vuna-units.sh"
-groups = ["gate", "suite", "units-shard-3"]
+[checks.vuna-tests-pkg-shard-3]
+script = "vuna-pkg-tests.sh"
+groups = ["gate", "suite", "pkg-shard-3"]
 needs = ["vuna", "seed"]
 env = { VUNA_TEST_SHARD = "3/4" }
 
@@ -758,7 +758,7 @@ needs = ["vuna", "exec-path", "alt-native"]
 
 # ---------------------------------------------------------------- 切片元数据
 
-# `vuna-dev checks` 与 Nix 校验从这里读 PR 切片配置（area / tier / 单测包 / 下限）；`smokeArea` 是
+# `vuna-dev checks` 与 Nix 校验从这里读 PR 切片配置（area / tier / 包内测试 / 下限）；`smokeArea` 是
 # `checks/data/smoke-cases.tsv` 里的 area 名。
 [slices.frontend]
 areas = ["compiler-frontend"]
