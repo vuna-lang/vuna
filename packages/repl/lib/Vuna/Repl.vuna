@@ -2233,7 +2233,7 @@ isWordChar c = c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 |
 -- 索引 / :browse / :info / :search
 -- ---------------------------------------------------------------
 -- | `:browse` / `:info` / `:search` 的索引来源：优先复用会话缓存；否则经 `loadOrBuildCheap`
--- 构建（索引节点命中就从 blob 解码、未命中才扫描重建并写回），不在任何 vuna workspace 内时报错。
+-- 从源码重建（workspace 包 + 依赖闭包），不在任何 vuna workspace 内时报错。
 ensureIndex : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> Eff r (Check (Index, ReplState))
 ensureIndex st =
   case st.stateBrowseIndex of

@@ -80,6 +80,7 @@
 54_repl_core.steps	repl	repl-session;cli-text	repl
 54_repl_load.steps	repl	repl-session;cli-text	repl
 54b_repl_v2_gaps.steps	(indirect)	repl-session	repl
+54c_repl_browse_deps.steps	(indirect)	repl-session	repl
 55_net.steps	build	build-link;cli-text	net
 56_repl_server.steps	(indirect)	cli-contract	repl
 59_clean.steps	check,clean	pkg-store;cli-text	pkg-manager
