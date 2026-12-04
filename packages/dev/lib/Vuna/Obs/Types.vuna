@@ -337,6 +337,8 @@ baseVunaEventVocabulary =
     "vuna.counter.steps",
     "vuna.counter.sample.cpu",
     "vuna.counter.sample.mem",
+    "vuna.counter.mem.rss_bytes",
+    "vuna.counter.mem.peak_rss_bytes",
     "vuna.sample.cpu",
     "vuna.sample.mem"
   ]

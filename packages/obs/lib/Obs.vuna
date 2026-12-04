@@ -74,11 +74,13 @@ obsSpanEff name cat action =
 -- ---------------------------------------------------------------
 -- 采样
 -- ---------------------------------------------------------------
--- | 开始采样：`mode` 为 `"cpu"` / `"mem"` / `"both"`，`intervalUs` 是采样间隔（`<= 0` 用默认 1000us）。CPU 采样走 `ITIMER_PROF` + `SIGPROF`，只计 CPU 时间；内存采样走 `Gc.Memprof` 分配回调。样本在 `obsSampleStop` 时批量写入 trace。
+-- | 开始采样：`mode` 为 `"cpu"` / `"mem"` / `"both"`，`intervalUs` 是采样间隔（`<= 0` 用默认 1000us）。CPU 采样走 `ITIMER_PROF` + `SIGPROF`，只计 CPU 时间；内存采样走 `Gc.Memprof` 分配回调。每个 domain 有一条自己的样本环（`args.domain` 标明来源）；`obsSampleStop` 时合并写出。
 export obsSampleStart : String -> Int -> Int
 obsSampleStart mode intervalUs = @vuna@obs@sampleStart mode intervalUs
 
--- | 停止采样并 flush trace；返回 0。与 `obsSampleStart` 配对使用（多 domain 采样未做，见 gh#86）。
+-- | 停止采样并 flush trace；返回 0。与 `obsSampleStart` 配对使用。停止时同时读取进程
+-- RSS / 峰值 RSS（Linux `/proc/self/status` 的 `VmRSS` / `VmHWM`，可用 `VUNA_OBS_PROC`
+-- 指向别的 procfs；读不到时写 `vuna.mark.mem.rss.unavailable`）。
 export obsSampleStop : Int -> Int
 obsSampleStop n = @vuna@obs@sampleStop n
 
