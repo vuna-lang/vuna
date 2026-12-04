@@ -2,9 +2,11 @@
 module Test.Kit where
 
 import Base.Data.List
+import Base.Data.Tuple.Ops
 import Base.Effect.Core
 import Test.Case
 import Test.Env
+import Test.Expect
 
 -- | 默认元数据的可执行 case。
 export caseOf : String -> Eff [TestActionOp, TestEnv] Unit -> Case
@@ -17,3 +19,19 @@ caseTagged id tags body = Case id (metaWithTags tags) Ready body
 -- | 完全指定元数据的可执行 case。
 export caseWith : String -> Meta -> Eff [TestActionOp, TestEnv] Unit -> Case
 caseWith id meta body = Case id meta Ready body
+
+-- | 把 `(标签, 是否通过)` 结果表转成一组成名 case；迁移 `main` 里手写聚合的旧单测时用。
+export caseTable : String -> List (String, Bool) -> List Case
+caseTable prefix rows = map (rowCase prefix) rows
+
+-- | 内部：结果表的一行 → 一条 case。
+rowCase : String -> (String, Bool) -> Case
+rowCase prefix row =
+  let
+    label = firstOf row
+    ok = secondOf row
+  in caseOf "${prefix}/${label}" (check (expectTrue label ok ""))
+
+-- | 只有失败标签的结果表：每个标签一条失败 case，消息就是标签。
+export caseFailures : String -> List String -> List Case
+caseFailures prefix labels = caseTable prefix (map (\label => (label, False)) labels)

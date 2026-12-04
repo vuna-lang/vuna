@@ -17,3 +17,6 @@ modules = [
   "Http.WebSocket",
   "Http.Client"
 ]
+
+[test-dependencies]
+vuna-test = "../test"
