@@ -11,6 +11,7 @@ module Vuna.Compiler.Driver.Dt.Interp where
 -- pure 7` 也会算出一个值），对用户是误导。
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
+import Base.Class.Enumerate
 import Base.Data.List as List
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Base.Diagnostics.Cg
@@ -24,33 +25,63 @@ import Vuna.Compiler.Lowering.Entry
 -- ---------------------------------------------------------------
 -- main 的类别
 -- ---------------------------------------------------------------
--- | `vuna test` 的 main 结果类型名（展示用）；其它类型归 `Other`。
-mainKindNames : List (String, String)
-mainKindNames =
-  [(intTypeName, "Int"), (natTypeName, "Nat"), (strTypeName, "String"), (boolTypeName, "Bool")]
+-- | `vuna test` 的 main 结果类型类别。这里只区分「纯值 / 动作入口 / 其它」；
+-- 纯值里哪些能判通过、期望值是什么，唯一判据在 `TestRunner.testMainCheck`。
+--
+-- 闭合集合用 enum（`deriving (Enumerate)` 供归类遍历）：新增类别会让展示名、
+-- 类型名映射与 `TestRunner` 的判据表同时编译失败，不会出现「编译器归类了、
+-- 测试侧没判据」的半接状态。
+export data TestMainKind(..) : Type where
+  -- | 纯值 `main : Int`。
+  TestMainInt : TestMainKind
+  -- | 纯值 `main : Nat`。
+  TestMainNat : TestMainKind
+  -- | 纯值 `main : String`。
+  TestMainString : TestMainKind
+  -- | 纯值 `main : Bool`。
+  TestMainBool : TestMainKind
+  -- | 动作入口 `main : Eff r a`；通过判据只看进程退出码。
+  TestMainEff : TestMainKind
+  -- | 其它结果类型：可以展示（`Show`），但没有测试比较判据。
+  TestMainOther : TestMainKind
+deriving (Enumerate)
 
-mainKindForName : String -> Check String
-mainKindForName g =
-  case lookupMainKind g mainKindNames of
-    Just k => OkC k
-    Nothing => OkC "Other"
+-- | 类别的展示名（诊断 / hint 用；与构造子一一对应）。
+export testMainKindName : TestMainKind -> String
+testMainKindName TestMainInt = "Int"
+testMainKindName TestMainNat = "Nat"
+testMainKindName TestMainString = "String"
+testMainKindName TestMainBool = "Bool"
+testMainKindName TestMainEff = "Eff"
+testMainKindName TestMainOther = "Other"
 
-lookupMainKind : String -> List (String, String) -> Maybe String
-lookupMainKind g [] = Nothing
-lookupMainKind g (p :: rest) = if firstOf p == g then Just (secondOf p) else lookupMainKind g rest
+-- | 类别 → 全局类型名；动作 / 其它没有纯值类型名。
+testMainKindTypeName : TestMainKind -> Maybe String
+testMainKindTypeName TestMainInt = Just intTypeName
+testMainKindTypeName TestMainNat = Just natTypeName
+testMainKindTypeName TestMainString = Just strTypeName
+testMainKindTypeName TestMainBool = Just boolTypeName
+testMainKindTypeName TestMainEff = Nothing
+testMainKindTypeName TestMainOther = Nothing
 
--- | main 的类别 + 行里的内建宿主标签（声明顺序；非 `Eff` main 为空表）。
+-- | 全局类型名 → 纯值类别；不在枚举里的一律 `Nothing`（归 `TestMainOther`）。
+mainKindForName : String -> Maybe TestMainKind
+mainKindForName g = mainKindForNameGo g allValues
+
+mainKindForNameGo : String -> List TestMainKind -> Maybe TestMainKind
+mainKindForNameGo g [] = Nothing
+mainKindForNameGo g (k :: rest) =
+  case testMainKindTypeName k of
+    Just ty => if ty == g then Just k else mainKindForNameGo g rest
+    Nothing => mainKindForNameGo g rest
+
+-- | main 的类别 + 行里的内建宿主标签（声明顺序；非 `Eff` main 为空表）+ 结果类型展示。
 -- 标签来自入口 lowering 的同一份提取（`Lowering.Entry.mainRowTags`），与 entry 预装
--- handler 的口径一致。
+-- handler 的口径一致；`miTypeText` 是不支持类别的诊断依据。
 export record MainInfo(..) where
-  miKind : String
+  miKind : TestMainKind
   miHostTags : List String
-
-mainInfoForName : String -> Check MainInfo
-mainInfoForName g =
-  case mainKindForName g of
-    ErrC e => ErrC e
-    OkC k => OkC (MainInfo k [])
+  miTypeText : String
 
 -- | 从已精化的定义表判 main 的类别。
 export mainInfoOfDefs : String -> List DtDef -> Check MainInfo
@@ -59,21 +90,18 @@ mainInfoOfDefs entry defs =
     Nothing => cgErr0At (Span entry 1 1 1 1 0 0) NoMain
     Just mainDef =>
       if mainActionKind (dtDefType mainDef) == "Eff" then
-        OkC (MainInfo "Eff" (mainRowTags (dtDefType mainDef)))
+        OkC (MainInfo TestMainEff (mainRowTags (dtDefType mainDef)) "Eff")
       else
-        case force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel (eval [] (dtDefType mainDef)) of
-          VNeutral n =>
-            case n of
-              NGlobal g sp =>
-                case sp of
-                  [] => mainInfoForName g
-                  _ => OkC (MainInfo "Other" [])
-              _ => OkC (MainInfo "Other" [])
-          _ => OkC (MainInfo "Other" [])
+        let
+          tyVal = force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel (eval [] (dtDefType mainDef))
+        in case mainKindOfType tyVal of
+          Just k => OkC (MainInfo k [] (testMainKindName k))
+          Nothing => OkC (MainInfo TestMainOther [] (showValueAt 6 tyVal))
 
--- | 纯测试 main 的类别（结果值可直接比较）。
-export isPureTestKind : String -> Bool
-isPureTestKind kind = kind == "String" || kind == "Int" || kind == "Nat" || kind == "Bool"
+-- | 结果类型值 → 纯值类别；非内建类型与带类型参数的类型不是可比较判据。
+mainKindOfType : Value -> Maybe TestMainKind
+mainKindOfType (VNeutral (NGlobal g [])) = mainKindForName g
+mainKindOfType _ = Nothing
 
 -- ---------------------------------------------------------------
 -- main 的求值

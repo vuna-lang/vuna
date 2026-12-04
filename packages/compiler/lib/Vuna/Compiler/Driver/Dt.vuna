@@ -74,8 +74,10 @@ export record CheckedPackage(..) where
 -- `pteParts` / `pteIfaces` 与 `pteChecked` 同源（同一次加载与装配），所以
 -- `vuna test` 判完类别后直接从这里生成 split 文件，不必再加载、再精化一遍。
 export record PreparedTestEntry(..) where
-  pteKind : String
+  pteKind : TestMainKind
   pteOutput : String
+  -- | 结果类型的展示文本：纯值类别是短名，其它是归约后的类型文本（不支持类别的诊断依据）。
+  pteTypeText : String
   pteParts : (List Decl, List Module)
   pteIfaces : List ModuleState
   pteChecked : CheckedPackage
@@ -1419,18 +1421,25 @@ materializedOwn pkg parts ifaces =
 maybeIfaces : Maybe (List ModuleState) -> List ModuleState
 maybeIfaces mm = fromMaybe [] mm
 
--- 测试判据：类别决定是否求值；纯 main 的值文本由 `evalDtMain` 渲染。
-testEntryOutcome : String -> DtProgram -> Check (String, String)
+-- | 测试入口判定：类别、纯值文本、结果类型展示。
+record TestEntryOutcome where
+  teoKind : TestMainKind
+  teoOutput : String
+  teoTypeText : String
+
+-- 测试判据：只有动作入口跳过求值；纯值一律求值（可比较性由 `TestRunner` 判定，
+-- 不可比较的类型在那边报明确诊断，而不是在这里静默丢弃）。
+testEntryOutcome : String -> DtProgram -> Check TestEntryOutcome
 testEntryOutcome entry prog =
   case mainInfoOfDefs entry (dtProgDefs prog) of
     ErrC e => ErrC e
     OkC info =>
-      if isPureTestKind info.miKind then
-        case evalDtMain prog of
-          ErrC e => ErrC e
-          OkC out => OkC (info.miKind, out)
-      else
-        OkC (info.miKind, "")
+      case info.miKind of
+        TestMainEff => OkC (TestEntryOutcome info.miKind "" info.miTypeText)
+        _ =>
+          case evalDtMain prog of
+            ErrC e => ErrC e
+            OkC out => OkC (TestEntryOutcome info.miKind out info.miTypeText)
 
 -- 无依赖接口：入口闭包全量精化一次（与 `dtSplitProjectParts` 同一装配口径）。
 dtEvalTestEntryFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check PreparedTestEntry)
@@ -1450,7 +1459,7 @@ dtEvalTestEntryFull ctx entry =
                 \prog =>
                   let
                     checked = CheckedPackage prog (secondOf parts) (firstOf parts) [] (append loaderWarns (dtProgWarnings prog))
-                  in Vuna.Compiler.Base.Common.bind (testEntryOutcome entry prog) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) parts [] checked))
+                  in Vuna.Compiler.Base.Common.bind (testEntryOutcome entry prog) (\out => OkC (PreparedTestEntry out.teoKind out.teoOutput out.teoTypeText parts [] checked))
               )
       )
 
@@ -1481,7 +1490,7 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
             in case dtIncrementalCheckedCore ctx resolved deps clean Nothing True Nothing of
               ErrC e => ErrC e
               OkC (_, Nothing, _) => icInternal "test-entry-package"
-              OkC (_, Just checked, _) => Vuna.Compiler.Base.Common.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) (resolvedParts resolved) (append depIfaces cleanIfaces) checked))
+              OkC (_, Just checked, _) => Vuna.Compiler.Base.Common.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry out.teoKind out.teoOutput out.teoTypeText (resolvedParts resolved) (append depIfaces cleanIfaces) checked))
       )
 
 dtLoadTargetPartsWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> Eff r (Check (List Diagnostic, List Decl, List Module))

@@ -9,6 +9,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Dt
+import Vuna.Compiler.Driver.Dt.Interp
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Compile.Semantics
 import Vuna.Compiler.Driver.Iface
@@ -466,21 +467,43 @@ caseBody cache ctx inputs clean spec =
             evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean (specPath spec)))
             case evalR of
               ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-              OkC pte => if pte.pteKind == "Eff" then runPreparedCase env cache ctx inputs spec (specPath spec) pte cacheDir key (\bin => [bin]) else pureValue pte.pteKind pte.pteOutput
+              OkC pte =>
+                case pte.pteKind of
+                  TestMainEff => runPreparedCase env cache ctx inputs spec (specPath spec) pte cacheDir key (\bin => [bin])
+                  _ => pureValue pte.pteKind pte.pteOutput pte.pteTypeText
+
+-- | 纯值 main 的通过判据：类别 → 期望的求值文本。
+--
+-- **这张表就是 `vuna test` 的可比较返回值能力**；类别枚举在
+-- `Vuna.Compiler.Driver.Dt.Interp.TestMainKind`，两边都是穷尽匹配——新增类别会
+-- 同时让这里与编译器归类处编译失败。动作入口只看退出码，不进本表。
+-- 文档口径见 docs/reference/primitives.md §5。
+record PureMainCheck where
+  pmcExpected : String
+
+testMainCheck : TestMainKind -> Maybe PureMainCheck
+testMainCheck TestMainInt = Just (PureMainCheck "0")
+testMainCheck TestMainNat = Just (PureMainCheck "0")
+testMainCheck TestMainString = Just (PureMainCheck "\"\"")
+testMainCheck TestMainBool = Just (PureMainCheck "True")
+testMainCheck TestMainEff = Nothing
+testMainCheck TestMainOther = Nothing
+
+-- | 不支持的类型诊断里的支持面说明（展示文本；集合与 `testMainCheck` 同步）。
+supportedMainKindsText : String
+supportedMainKindsText =
+  "expected `main : String` (empty = pass), `main : Int` / `Nat` (0 = pass), `main : Bool` (True = pass), or `main : Eff r a` (exit code 0 = pass)"
 
 -- | 内部：纯值判定。
-pureValue : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-pureValue kind output =
-  if kind == "String" then
-    TEnv.check
-      (TExpect.expectTrue "value" (output == "\"\"") "expected empty string, got ${output}")
-  else if kind == "Int" || kind == "Nat" then
-    TEnv.check (TExpect.expectTrue "value" (output == "0") "expected 0, got ${output}")
-  else if kind == "Bool" then
-    TEnv.check (TExpect.expectTrue "value" (output == "True") "expected True, got ${output}")
-  else
-    TEnv.check
-      (TExpect.expectTrue "test" False "unsupported test main type: ${kind} (expected `main : String` (empty = pass), `main : Int`/`Nat` (0 = pass), `main : Bool` (True = pass), `main : Eff r a` (exit code 0 = pass))")
+pureValue : TestMainKind -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+pureValue kind output typeText =
+  case testMainCheck kind of
+    Just chk =>
+      TEnv.check
+        (TExpect.expectTrue "value" (output == chk.pmcExpected) "expected ${chk.pmcExpected}, got ${output}")
+    Nothing =>
+      TEnv.check
+        (TExpect.expectTrue "test" False "unsupported test main type: ${typeText} (${supportedMainKindsText}; see docs/reference/primitives.md §5)")
 
 -- | 内部：入口精化（类别、纯值与 codegen 共用这一次 DT 精化）。
 evalEntry : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check PreparedTestEntry)
@@ -752,12 +775,12 @@ runTypedCase env cache ctx inputs clean spec =
               _ <- TEnv.hostRemoveTree wrapperDir
               TEnv.check (TExpect.expectTrue "compile" False (diagText e))
           OkC pte =>
-            if pte.pteKind == "Eff" then
-              runPreparedCase env cache ctx inputs spec wrapper pte cacheDir key (typedRunArgv env cache)
-            else
-              do
-                _ <- TEnv.hostRemoveTree wrapperDir
-                TEnv.check (TExpect.expectTrue "typed" False "typed wrapper main must be Eff, got ${pte.pteKind}")
+            case pte.pteKind of
+              TestMainEff => runPreparedCase env cache ctx inputs spec wrapper pte cacheDir key (typedRunArgv env cache)
+              _ =>
+                do
+                  _ <- TEnv.hostRemoveTree wrapperDir
+                  TEnv.check (TExpect.expectTrue "typed" False "typed wrapper main must be Eff, got ${testMainKindName pte.pteKind}")
 
 -- | 内部：测试入口的编译（行固定为测试宿主提供的能力）。
 compilePreparedUnit : SplitInputs -> PackageContext -> String -> String -> PreparedTestEntry -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check (Int, List Diagnostic))
