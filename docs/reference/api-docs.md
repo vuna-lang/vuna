@@ -72,10 +72,13 @@ vuna doc [--check] [--package NAME] [DIR [OUT]]
 - `DIR` 是 workspace 根（含 `[workspace].members`）时渲染所有包（根包存在时包含根包）；是单个包时只
   渲染该包；`--package NAME` 只保留指定包。
 - 每个包尊重自己的 `[export].modules`（按 manifest 顺序；缺模块是错误，exit 2）。
-- `--check` 不写文件：逐个报告**顶层符号**缺失 docstring（前置 `-- |` 与尾随 `-- ^` 都
-  算；私有名 `_` 前缀跳过），有缺失 exit 1；成员（构造子/字段/方法）不强制。
-- `--check` 只在本地按需运行，**不在** `checks` 门禁 里（docstring 覆盖不是 CI 门禁）；
-  受管辖包与缺失统计口径见 [testing-checks.md](testing-checks.md) 的 Nix checks 清单与 gh#138。
+- `--check` 不写文件：逐个报告 `[export].modules` 内模块的**顶层条目**缺失 docstring
+  （不论该符号是否导出；前置 `-- |` 与尾随 `-- ^` 都算；私有名 `_` 前缀跳过），有缺失
+  exit 1；成员（构造子/字段/方法）不强制。
+- 覆盖门禁 `check:vuna-doc-coverage` 在 `pr` / `deep` 组跑一整棵 workspace 树：缺失数按
+  `packages/<包>` 归组，与 `checks/data/doc-coverage.baseline` 比对——任一包超过基线即失败，
+  低于基线只打印 `WARN`（基线只降不增，人工下调）。范围与计数口径见
+  [testing-checks.md](testing-checks.md)「docstring 覆盖（`vuna-doc-coverage`）」。
 - 输出包含：标题/统计、搜索框、包/kind 过滤、左侧 TOC、模块/符号章节、签名代码块、
   docstring 渲染、内嵌搜索 JSON 与客户端 JS。无外部 CSS/JS/CDN，`file://` 直接打开。
 - HTML 是可复现的：无时间戳/随机数，同一 DocBook 两次生成逐字节一致。
