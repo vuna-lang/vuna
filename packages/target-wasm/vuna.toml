@@ -20,3 +20,6 @@ modules = [
   "Vuna.Target.Wasm.Runtime",
   "Vuna.Target.Wasm.Types",
 ]
+
+[test-dependencies]
+vuna-test = "../test"

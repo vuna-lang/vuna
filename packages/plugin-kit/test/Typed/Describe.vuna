@@ -1,19 +1,13 @@
 -- describe 协议：`req` 行解析与依赖满足判定（负例是核心）。
-import Base
-import Base.Effect.Core
-import Vuna.Plugin.Describe
-import Base.Effect.Console
-import Base.Effect.Exit
+module Typed.Describe where
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (secondOf p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("plugin describe failed: " ++ join "; " (map firstOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
+import Base
+import Vuna.Plugin.Describe
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "plugin-describe" results
 
 results : List (String, Bool)
 results =

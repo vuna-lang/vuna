@@ -39,3 +39,6 @@ modules = [
   "Vuna.Compiler.Base.Version",
   "Vuna.Compiler.Base.Walk",
 ]
+
+[test-dependencies]
+vuna-test = "../test"

@@ -1,27 +1,13 @@
 -- Web.View 的包内测试：转义、属性、void 元素、片段与文档骨架。
+module Typed.View where
+
 import Base
-import Base.Effect.Core
 import Web.View as V
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (isPassing p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("web view failed: " ++ join "; " (map nameOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
-
--- | 一条检查是否通过。
-isPassing : (String, Bool) -> Bool
-isPassing p = secondOf p
-
--- | 检查名。
-nameOf : (String, Bool) -> String
-nameOf p = firstOf p
+export cases : List Case
+cases = caseTable "web-view" results
 
 results : List (String, Bool)
 results =
