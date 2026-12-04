@@ -18,7 +18,7 @@ export VUNA_PKG_STATE
 JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 [ "$JOBS" -gt 0 ] 2>/dev/null || JOBS=1
 
-# CI 分片：`--shard i/N` 仍是划分不是采样，两片并为完整单测集合。
+# CI 分片：`--shard i/N` 仍是划分不是采样，各片并为完整单测集合。
 SHARD_ARGS=""
 if [ -n "${VUNA_TEST_SHARD:-}" ]; then
   SHARD_ARGS="--shard $VUNA_TEST_SHARD"

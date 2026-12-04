@@ -378,13 +378,25 @@ env = { VUNA_TEST_TIERS = "e2e" }
 script = "vuna-units.sh"
 groups = ["gate", "suite", "units-shard-0"]
 needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "0/2" }
+env = { VUNA_TEST_SHARD = "0/4" }
 
 [checks.vuna-tests-units-shard-1]
 script = "vuna-units.sh"
 groups = ["gate", "suite", "units-shard-1"]
 needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "1/2" }
+env = { VUNA_TEST_SHARD = "1/4" }
+
+[checks.vuna-tests-units-shard-2]
+script = "vuna-units.sh"
+groups = ["gate", "suite", "units-shard-2"]
+needs = ["vuna", "seed"]
+env = { VUNA_TEST_SHARD = "2/4" }
+
+[checks.vuna-tests-units-shard-3]
+script = "vuna-units.sh"
+groups = ["gate", "suite", "units-shard-3"]
+needs = ["vuna", "seed"]
+env = { VUNA_TEST_SHARD = "3/4" }
 
 [checks.vuna-jitter]
 script = "vuna-jitter.sh"
