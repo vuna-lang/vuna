@@ -653,8 +653,9 @@ Console 输出、退出码与 `--json` / SARIF 文档形状都在进程内捕获
 登记文件已不再 spawn 即失败、**组数**超过 `checks/data/steps-inproc.max` 即失败（ratchet 只降）。
 第 4 列按**能力**归组（`native` / `wasm-runtime` / `repl` / `lsp` / `pkg-manager` / `net` /
 `runner` / `store-cache`），同一能力的多个步骤文件共用组名：只增加调度粒度、不扩大
-process-bound 面。能进程内断状态的就迁：删登记行并按组下调上限（`44i_visibility`、
-`67_pkg_deps`、`116_lint_fixity_scope` 已迁入 `cli:`）。
+process-bound 面。能进程内断状态的就迁：删登记行（腾出组时按组下调上限）——
+`44i_visibility`、`67_pkg_deps`、`116_lint_fixity_scope`、`50b_check_scopes`
+已迁入 `cli:`。
 
 **诊断面与全量一致**：增量会话（`dtCheckSourceIncremental`）汇总 loader + `dtProgWarnings`；
 无 `module` 头的入口语义文件由 `dtCheckEntrySourceIncremental` 在尾部补上
