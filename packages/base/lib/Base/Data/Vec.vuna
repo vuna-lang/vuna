@@ -30,7 +30,7 @@ vtail xs =
   case xs of
     _ :: ys => ys
 
--- | 返回向量长度（运行时线性递归计数；`n` 是 Rig0 索引，运行时擦除）。
+-- | 返回向量长度（运行时线性递归计数；`n` 是 Rig0 索引，运行时擦除）。命名沿用 `vlen`：`Vec` 常与 `List` 一起裸导入，`length` 会与 `List.length` 歧义。
 export vlen : {n : Nat} -> Vec n a -> Nat
 vlen xs =
   case xs of

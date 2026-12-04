@@ -14,6 +14,8 @@ import Base.Container.Array
 import Base.Data.Bits
 import Base.Data.Bool
 import Base.Class.Eq
+import Base.Class.Foldable
+import Base.Class.Functor
 import Base.Class.Hashable
 import Base.Data.Int
 import Base.Data.List
@@ -402,3 +404,9 @@ size (HashMapTrie _ n) = natFromInt n
 -- 经 `toList` 展示（构造器不导出；fragment 序展开，不保证插入序）。
 instance Show k, Show v => Show (HashMap k v) where
   show m = "fromList " `++` show (toList m)
+
+instance Eq k, Hashable k => Functor (HashMap k) where
+  fmap f m = fromList (map (\p => (firstOf p, f (secondOf p))) (toList m))
+
+instance Eq k, Hashable k => Foldable (HashMap k) where
+  fold f z m = Base.Data.List.foldr (\p, acc => f (secondOf p) acc) z (toList m)
