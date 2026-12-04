@@ -95,7 +95,7 @@ vuna check (<entry.vuna> | <package-dir>)
 vuna build [--release] [--continue-on-error] (<entry.vuna> | <package-dir>)  # 构建包的模块状态库（写接口 / 闭合载荷），不跑 codegen / 链接
 vuna pack [--no-compile] [--out DIR] [PKG-DIR]  # 默认 `<PKG-DIR>/.output`；跑 build.sh → 输出目录/bin/<包名>
 vuna lint [--fix] [--format text|json|github|sarif] [PATH]...
-vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 test/*.vuna（main : String 空串通过）
+vuna test [DIR] [--list|--filter PAT|--verbose|--fail-fast]  # 运行 test/Typed/*.vuna
 vuna run [DIR] [--package NAME] [--no-build] [--release] [-- ARGS...]    # 增量 build + 执行 .output/bin/<包名>
 vuna fmt [--check] [PATH]...
 vuna repl [FILE|DIR|MODULE]               # 自动签名 / 行编辑（方向键/Ctrl-R）/ 颜色 / :load 文件|目录|模块
@@ -213,7 +213,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/bootstrap.md](docs/reference/bootstrap.md) | 种子策略、rotation 流程、fixed point、TCB 边界 |
 | [docs/reference/performance.md](docs/reference/performance.md) | 性能工程：怎么量（`log!` / `VUNA_OBS` 探针设施与纪律）、当前读数（冷 / 热 / 产物规模）、增长率与阶段构成 |
 | [docs/reference/performance-hotspots.md](docs/reference/performance-hotspots.md) | 性能热点：查找表（`HashMap` 与 `Ec` 索引）、冷 `check` / `build` 各阶段仍存在的开销与已否决的优化 |
-| [docs/reference/testing.md](docs/reference/testing.md) | 测试怎么写：四种形态（unit / typed / component / scenario）、family/steps、认领账本、迁移指南 |
+| [docs/reference/testing.md](docs/reference/testing.md) | 测试怎么写：三种形态（typed / component / scenario）、family/steps、认领账本、迁移指南 |
 | [docs/reference/testing-checks.md](docs/reference/testing-checks.md) | 测试门禁与基准：`checks/registry.toml`、shard / smoke / 认领账本、后端自举 conformance、本地命令 |
 | [docs/reference/github-workflow.md](docs/reference/github-workflow.md) | issue / PR 协作：状态机、标签、backlog 精炼、type + area 门禁计划、合并队列与故障处理 |
 | [docs/reference/test-architecture.md](docs/reference/test-architecture.md) | 测试实现结构：四条执行路径、case/frontend、断言与 Bundle、宿主与 mock、调度与构建桶 |

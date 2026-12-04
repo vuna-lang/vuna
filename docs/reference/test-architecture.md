@@ -9,9 +9,9 @@
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
 | 通用测试库 | `packages/test/lib/Test/*`（模块 `Test.*`，只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Bundle` / `Host` / `Schedule` / `Report` / `Kit` |
-| 仓库测试适配器 | `packages/test/app/Vuna/*`（插件 `vuna-test`） | 发现 unit / typed / family / steps，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
+| 仓库测试适配器 | `packages/test/app/Vuna/*`（插件 `vuna-test`） | 发现包内 typed / family / steps，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
 
-`vuna test <pkg>` 的 unit / typed 走 `packages/test/app/Vuna/TestRunner.vuna`：两者都产出
+`vuna test <pkg>` 的包内 typed 走 `packages/test/app/Vuna/TestRunner.vuna`：产出
 `Test.Case`，由 `Test.Driver` / `Test.Engine` 选择和执行。
 
 ## 2. 执行路径
@@ -19,19 +19,18 @@
 | 路径 | 入口 | 并行模型 | 超时 | 报告 |
 | --- | --- | --- | --- | --- |
 | **suite** | `vuna test --all` → `Vuna.Cli.Test` → `Vuna.Test.Run.runSuite` → `Test.Driver` | 单进程；`--jobs > 1` 且非 fail-fast 时 `Test.Driver.runIO` 按 LPT 分桶，桶体 `runTestRow` 收成 `Eff []` 后 `parMapEffWith`；每桶独立 `Env`（TMPDIR / 精化会话），steps 与普通 case 一起分桶、桶内顺序 | `Test.Engine` 协作式预算（跑完后 `applyTimeout`）；子进程 case 内部沿用 per-case 子进程超时 | `Test.Report` pretty / JSONL；耗时表 / `--timings` / `jitter` 行 |
-| **typed wrapper** | `vuna test <pkg>` 的 `test/Typed/*.vuna` | 生成 wrapper 调 `Test.Harness.runTypedModule`（内部 `Test.Engine.runProjectMixed` + `Test.HostReal`）；选择条件经环境注入，外层 unit case 由同一 `Driver` 执行；命中输入寻址的二进制缓存时不产码 / 不链接 | `Test.Engine` 协作式预算 | 外层 `Test.Report`；wrapper 失败输出并入失败详情 |
-| **包内单测** | `vuna test <pkg>` 的顶层 `test/*.vuna` | `Test.Driver.runIO` → `Test.Engine.runProjectParIO` 的 LPT 桶；`--jobs N` 控制桶数；效果入口命中输入寻址的二进制缓存时不产码 / 不链接 | `VUNA_TEST_TIMEOUT`（默认 120s）写进 case 预算；构建 / 运行由 `HostRun` 硬超时，纯值测试靠核心求值 fuel | `Test.Report` pretty / JSONL；`N case(s), M failed, K skipped` |
+| **typed wrapper** | `vuna test <pkg>` 的 `test/Typed/*.vuna` | 生成 wrapper 调 `Test.Harness.runTypedModule`（内部 `Test.Engine.runProjectMixed` + `Test.HostReal`）；选择条件经环境注入，外层 case 由同一 `Driver` 执行；命中输入寻址的二进制缓存时不产码 / 不链接 | `Test.Engine` 协作式预算 | 外层 `Test.Report`；wrapper 失败输出并入失败详情 |
 
 要点：
 
 - suite 只有一个执行器：discovery 在 `Vuna.Test.Suite` 从包 manifest 的 `[test.family.*]` 为每个夹具构造 `Suite.Case`（元数据 +
   `caseBodyOf env`）；`Vuna.Test.Run` 把 case 集装成 `Test.Source`，**选择 / 分片 / LPT / 报告 / 退出码
-  全部交给 `Test.Driver`**（与 unit 同一条接缝）。`driverPrepare` 在桶启动前用该桶的 `Env` 物化成可执行
+  全部交给 `Test.Driver`**（与 family / steps 同一条接缝）。`driverPrepare` 在桶启动前用该桶的 `Env` 物化成可执行
   `Test.Case`（steps 走 `caseSteps` 路径）。`Run` 只保留 fixture 流水线、构建桶与 suite 特有的审计/耗时表。
 - 没有持久化的 verdict 缓存：golden / error / steps 每次都真正执行；内存里的
   `Test.Report.CaseResult` / `Summary` 只服务本次报告。可复用的只有输入寻址的模块状态（对象库）
-  与 unit 效果入口的二进制构建缓存（`<cache-dir>/unit/...`，见
-  [testing.md](testing.md)「unit 构建缓存」）——命中缓存仍会真正执行二进制。
+  与包内测试的二进制构建缓存（`<cache-dir>/unit/...`，见
+  [testing.md](testing.md)「包内测试构建缓存」）——命中缓存仍会真正执行二进制。
 
 ## 3. Case 模型
 
@@ -56,9 +55,9 @@
 选择与调度（`Test.Engine`）：
 
 - 过滤顺序：id → tag → tier → matrix → 子串（id 或任一 tag 含子串）。
-- `Test.Driver.shardBy` 是 suite / unit 共用的**按耗时 LPT 分片**（`--shard i/N`）；`Test.Engine.shard` 只是下标取模，保留给纯引擎用例。
+- `Test.Driver.shardBy` 是 suite / 包内测试共用的**按耗时 LPT 分片**（`--shard i/N`）；`Test.Engine.shard` 只是下标取模，保留给纯引擎用例。
 - LPT 权重由 `Test.Driver.withCost` 注入；suite 用实测耗时表（`.local/test-suite/costs.tsv` 覆盖 `test/suite/costs.baseline`），
-  unit 用 case 的 `metaCostHint`（缺省 1）。
+  包内测试用 case 的 `metaCostHint`（缺省 1）。
 
 ## 4. Frontend 与 case body
 
@@ -147,9 +146,9 @@ suite 调度（`Test.Driver`）：
 
 - 构建桶为 `--cache-dir/build/<编译器身份>-<base 哈希>/set-<模块集 key>`，跨桶 / 跨
   run 共享；同一桶的 `sync + build.sh` 由 `.lock` 串行化（60s 超时降级）。
-- unit / typed 的构建桶是 `--cache-dir/build/<owner>/<serial|par-i>`：非入口模块的生成物与
+- 包内测试的构建桶是 `--cache-dir/build/<owner>/<serial|par-i>`：非入口模块的生成物与
   `.vuna-build` 跨 run 保留，同一桶的 codegen / `build.sh` 由 `.lock` 串行化；入口 `Main`
-  每个 case 重写。unit 效果入口与 typed wrapper 的逐模块生成都按 `<unit>.meta` 的输入键
+  每个 case 重写。typed wrapper 的逐模块生成都按 `<unit>.meta` 的输入键
   复用非入口 `.ml`（`VUNA_CODEGEN_REUSE=0` 关闭）。typed wrapper 也走
   `dtEvalTestEntry` + `compilePreparedTestEntry`，当前 typed 模块从源码精化、其余模块
   复用 clean 接口。

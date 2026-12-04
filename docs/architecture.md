@@ -50,7 +50,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Fmt / Lint / Lsp / Repl / Doc / Search / Run
   与 Cli.{Spec,Registry,Help,Err,Suggest,Fmt,Index,Repl}；Obs（+子模块 Types/Read/
   Validate/Summarize/Run；可观测性工具链，见 [reference/observability.md](reference/observability.md)）。
-测试入口（unit / typed / family / steps）在独立插件 `packages/test`（二进制 `vuna-test`）；
+测试入口（包内 typed / family / steps）在独立插件 `packages/test`（二进制 `vuna-test`）；
 维护命令（测试 inventory / audit / ledger、obs、错误码文档、IR dump）在 `packages/dev`（二进制 `vuna-dev`）。
 依赖图：vuna → vuna-compiler → {vuna-ir, vuna-compiler-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
   vuna-target-native / vuna-target-wasm 只依赖 base + compiler-base + ir，由编译器按 `--target` 起进程。
@@ -62,7 +62,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Fixture,Host,Schedule,
   Engine,Report,Bundle,Project,Property,Matrix}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
   宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
-  `Test.Driver` 一处实现，unit 与 family/steps 共用；vuna 自己的 unit / typed / corpus /
+  `Test.Driver` 一处实现，包内 typed 与 family/steps 共用；vuna 自己的 typed / corpus /
   steps / 矩阵适配在 packages/test/app（见 [reference/testing.md](reference/testing.md)）。
 编排工具 vuna-web-cli（模块根 packages/web-cli/lib/，二进制 vuna-web-cli）：读应用包上下文、
   生成适配包、复用 Driver.CompilerCli 构出服务端二进制；依赖编译器包，不进 seed，不属于产品 CLI。
