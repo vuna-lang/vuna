@@ -54,19 +54,6 @@ export data IrRtContractSym(..) : Type where
   RtEffectSelf : IrRtContractSym
   RtCleanupPush : IrRtContractSym
   RtCleanupPop : IrRtContractSym
-  RtSchedNewScope : IrRtContractSym
-  RtSchedFork : IrRtContractSym
-  RtSchedYield : IrRtContractSym
-  RtSchedIsCancelled : IrRtContractSym
-  RtSchedAwait : IrRtContractSym
-  RtSchedTaskResult : IrRtContractSym
-  RtSchedTaskError : IrRtContractSym
-  RtSchedCancelTask : IrRtContractSym
-  RtSchedCancelScope : IrRtContractSym
-  RtSchedScopeWait : IrRtContractSym
-  RtSchedScopeWaitTimeout : IrRtContractSym
-  RtSchedScopeError : IrRtContractSym
-  RtSchedScopeCount : IrRtContractSym
   RtFail : IrRtContractSym
   RtAssert : IrRtContractSym
   RtTodo : IrRtContractSym
@@ -267,19 +254,6 @@ irRtContractSymText RtEffectHandleId = "prim_effectHandleId"
 irRtContractSymText RtEffectSelf = "prim_effectSelf"
 irRtContractSymText RtCleanupPush = "prim_cleanupPush"
 irRtContractSymText RtCleanupPop = "prim_cleanupPop"
-irRtContractSymText RtSchedNewScope = "prim_schedNewScope"
-irRtContractSymText RtSchedFork = "prim_schedFork"
-irRtContractSymText RtSchedYield = "prim_schedYield"
-irRtContractSymText RtSchedIsCancelled = "prim_schedIsCancelled"
-irRtContractSymText RtSchedAwait = "prim_schedAwait"
-irRtContractSymText RtSchedTaskResult = "prim_schedTaskResult"
-irRtContractSymText RtSchedTaskError = "prim_schedTaskError"
-irRtContractSymText RtSchedCancelTask = "prim_schedCancelTask"
-irRtContractSymText RtSchedCancelScope = "prim_schedCancelScope"
-irRtContractSymText RtSchedScopeWait = "prim_schedScopeWait"
-irRtContractSymText RtSchedScopeWaitTimeout = "prim_schedScopeWaitTimeout"
-irRtContractSymText RtSchedScopeError = "prim_schedScopeError"
-irRtContractSymText RtSchedScopeCount = "prim_schedScopeCount"
 irRtContractSymText RtFail = "prim_fail"
 irRtContractSymText RtAssert = "assert"
 irRtContractSymText RtTodo = "todo"
@@ -488,19 +462,6 @@ rtTargetSupportOf RtEffectHandleId = RtSupportAll
 rtTargetSupportOf RtEffectSelf = RtSupportAll
 rtTargetSupportOf RtCleanupPush = RtSupportAll
 rtTargetSupportOf RtCleanupPop = RtSupportAll
-rtTargetSupportOf RtSchedNewScope = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedFork = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedYield = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedIsCancelled = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedAwait = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedTaskResult = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedTaskError = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedCancelTask = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedCancelScope = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedScopeWait = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedScopeWaitTimeout = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedScopeError = RtSupportOcamlOnly
-rtTargetSupportOf RtSchedScopeCount = RtSupportOcamlOnly
 rtTargetSupportOf RtFail = RtSupportAll
 rtTargetSupportOf RtAssert = RtSupportAll
 rtTargetSupportOf RtTodo = RtSupportAll
