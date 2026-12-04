@@ -29,6 +29,7 @@ import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Driver.Iface
 import qualified Vuna.Cli.Args
 import Vuna.Test.Expect
+import Vuna.Test.Lock as Lock
 import Vuna.Test.Pipeline.Env as VEnv
 import Vuna.Test.Pipeline.Session
 import qualified Test.Bundle as TBundle
@@ -563,35 +564,33 @@ removeTree path = processRunIn "/" ["rm", "-rf", path]
 -- 命中，只重编 Main.ml 并链接。模块集相同的 case 互相加速，模块集变化才付一次冷编译；
 -- 并发 worker 用桶内 `.lock` 串行化 sync + build，避免共享目录并发写。
 -- | 内部：run 级构建桶的互斥锁（跨 worker / 跨 run 共享同一个 `set-*` 目录）。
--- 抢不到时轮询 20ms，最多 `buildLockFuel` 次；超时后降级为不持锁运行，避免崩溃留下的
--- 锁永久阻塞整轮。
-buildLockFuel : Int
-buildLockFuel = 3000
+-- 锁协议在 `Vuna.Test.Lock`：runner 与 case DSL 共用同一份轮询 / 释放实现，这里只注入
+-- 裸 `Fs` / `Process` / `Clock` 原语。
+lockOps : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Lock.LockOps r
+lockOps = Lock.MkLockOps EffFs.fsMakeDirExclusive lockSleepUnit lockRemoveUnit lockEnsureUnit
 
--- | 内部：尝试抢构建锁；成功给 True。
-acquireBuildLock : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> Int -> Eff r Bool
-acquireBuildLock dir fuel =
-  if fuel <= 0 then
-    pure False
-  else
-    do
-      ok <- EffFs.fsMakeDirExclusive "${dir}/.lock"
-      if ok then
-        pure True
-      else
-        do
-          _ <- clockSleepMicros 20000
-          acquireBuildLock dir (fuel - 1)
+-- | 锁原语的 `Unit` 适配（裸效果原语返回 `Int`）。
+lockSleepUnit : Member nClock ClockOp r => Int -> Eff r Unit
+lockSleepUnit us =
+  do
+    _ <- clockSleepMicros us
+    pure MkUnit
+
+lockRemoveUnit : Member nProcess ProcessOp r => String -> Eff r Unit
+lockRemoveUnit path =
+  do
+    _ <- removeTree path
+    pure MkUnit
+
+lockEnsureUnit : Member nFs FsOp r, Member nProcess ProcessOp r => String -> Eff r Unit
+lockEnsureUnit path =
+  do
+    _ <- ensureDirPath path
+    pure MkUnit
 
 -- | 内部：在构建桶锁内执行同步 + `build.sh`；正常路径释放锁。
 withBuildLock : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> Eff r a -> Eff r a
-withBuildLock dir action =
-  do
-    _ <- ensureDirPath dir
-    locked <- acquireBuildLock dir buildLockFuel
-    r <- action
-    _ <- if locked then removeTree "${dir}/.lock" else pure 0
-    pure r
+withBuildLock = Lock.withBuildLock lockOps
 
 -- ---------------------------------------------------------------
 -- 声明式步进用例（`*.steps`）

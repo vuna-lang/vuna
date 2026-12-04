@@ -1,0 +1,57 @@
+-- | 构建桶 `.lock` 的唯一实现：抢锁轮询 + 作用域结束释放。
+--
+-- runner（裸 `Fs` / `Process` / `Clock` 行）与 case DSL（`TestActionOp` 行）的副作用原语
+-- 不同，锁协议（`<桶>/.lock`、20ms 轮询、燃料上限、释放）只写一次；原语由调用方用
+-- `LockOps` 注入。超时后降级为不持锁运行，避免崩溃残留的锁永久阻塞整轮。
+module Vuna.Test.Lock where
+
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.Unit
+import Base.Effect.Core
+
+-- | 抢锁 / 释放需要的副作用原语（各自的行由调用方补齐）。
+-- record 参数不能带 kind，按 `Duplex` 的形状用索引数据类型。
+export data LockOps(..) : Row -> Type where
+  MkLockOps : {r : Row} -> (String -> Eff r Bool) -> (Int -> Eff r Unit) -> (String -> Eff r Unit) -> (String -> Eff r Unit) -> LockOps r
+
+export lockMakeDirExclusive : {r : Row} -> LockOps r -> String -> Eff r Bool
+lockMakeDirExclusive (MkLockOps mk _ _ _) path = mk path
+
+export lockSleepMicros : {r : Row} -> LockOps r -> Int -> Eff r Unit
+lockSleepMicros (MkLockOps _ sleep _ _) n = sleep n
+
+export lockRemoveTree : {r : Row} -> LockOps r -> String -> Eff r Unit
+lockRemoveTree (MkLockOps _ _ remove _) path = remove path
+
+export lockEnsureDir : {r : Row} -> LockOps r -> String -> Eff r Unit
+lockEnsureDir (MkLockOps _ _ _ ensure) path = ensure path
+
+-- | 轮询上限（20ms × 3000 ≈ 60s）。
+export buildLockFuel : Int
+buildLockFuel = 3000
+
+-- | 尝试抢构建锁；成功给 True。
+export acquireBuildLock : {r : Row} -> LockOps r -> String -> Int -> Eff r Bool
+acquireBuildLock ops dir fuel =
+  if fuel <= 0 then
+    pure False
+  else
+    do
+      ok <- lockMakeDirExclusive ops "${dir}/.lock"
+      if ok then
+        pure True
+      else
+        do
+          _ <- lockSleepMicros ops 20000
+          acquireBuildLock ops dir (fuel - 1)
+
+-- | 在构建桶锁内执行动作；正常路径释放锁。
+export withBuildLock : {r : Row} -> {a : Type} -> LockOps r -> String -> Eff r a -> Eff r a
+withBuildLock ops dir action =
+  do
+    _ <- lockEnsureDir ops dir
+    locked <- acquireBuildLock ops dir buildLockFuel
+    r <- action
+    _ <- if locked then lockRemoveTree ops "${dir}/.lock" else pure MkUnit
+    pure r

@@ -99,6 +99,7 @@ suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`�
 | --- | --- | --- |
 | `Test.Expect` / `Test.Bundle` | `packages/test/lib` | typed / suite；soft 断言 + 结构化事件 |
 | `Vuna.Test.Pipeline.Expect`（`ExpectDiff`） | `packages/test/app/Vuna/Test/Pipeline` | 诊断投影：`severity|code|file|line|col` 多重集 |
+| `Vuna.Test.Lock` | `packages/test/app/Vuna/Test/Lock` | 构建桶 `.lock` 协议（抢锁轮询 / 释放）；runner 与 `Pipeline.Build` 共用 |
 | `Vuna.Test.Run.Assertion` | `packages/test/app/Vuna/Test/Run` | steps 执行器内部断言；只在本模块内使用 |
 
 - `Test.Env.check` 是 soft：追加断言并继续；`hardFail` / `skipCase` / `exitCase` 中止当前

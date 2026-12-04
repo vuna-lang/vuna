@@ -28,7 +28,7 @@ runtimeBody env timeout caseId source expectedErr expectedExit =
       do
         outdir <- Build.buildCacheDir env staging
         built <-
-          Build.withBuildLock env outdir (
+          Build.withBuildLock outdir (
               do
                 _ <- Build.syncBuildDir env staging outdir
                 b <- Build.runBuild env "${caseId}-build" outdir timeout
