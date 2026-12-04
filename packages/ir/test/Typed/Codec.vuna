@@ -1,32 +1,28 @@
 -- IR codec 的包内测试：规范编码往返、单元编码往返、截断载荷拒绝。
+module Typed.Codec where
+
 import Base
+import Base.Data.Unit
 import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Compiler.Base.Source
 import Vuna.Ir.Codec
-import Base.Data.List as List
 import Base.Data.Maybe
-import Base.Data.String as String
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
+export cases : List Case
+cases = caseOf "ir-codec/generated-roundtrip" generatedCase :: caseTable "ir-codec" results
+
+-- | 生成式 roundtrip 失败时把 seed / size 带进断言消息。
+generatedCase : Eff [TestActionOp, TestEnv] Unit
+generatedCase =
   case generatedFailure of
-    Just msg =>
-      do
-        _ <- consolePrint ("ir codec generated roundtrip failed: " ++ msg ++ "\n")
-        _ <- exitWith 1
-        pure ""
-    Nothing =>
-      case filter (\p => not (secondOf p)) results of
-        [] => pure ""
-        bad =>
-          do
-            _ <- consolePrint ("ir codec failed: " ++ join "; " (map firstOf bad) ++ "\n")
-            _ <- exitWith 1
-            pure ""
+    Just msg => check (expectTrue "generated-roundtrip" False msg)
+    Nothing => check (expectTrue "generated-roundtrip" True "")
 
 results : List (String, Bool)
 results =
@@ -34,8 +30,7 @@ results =
     ("program-roundtrip", programRoundtrip),
     ("unit-roundtrip", unitRoundtrip),
     ("truncated-rejected", truncatedRejected),
-    ("empty-rejected", emptyRejected),
-    ("generated-roundtrip", generatedOk)
+    ("empty-rejected", emptyRejected)
   ]
 
 -- ---------------------------------------------------------------
@@ -209,9 +204,3 @@ generatedFailureAt remaining =
       seed = i * 7919
       size = 1 + nonNegMod i 8
     in if irCheckAt seed size then generatedFailureAt (remaining - 1) else Just ("seed=${strFromInt seed} size=${strFromInt size}")
-
-generatedOk : Bool
-generatedOk =
-  case generatedFailure of
-    Nothing => True
-    Just _ => False
