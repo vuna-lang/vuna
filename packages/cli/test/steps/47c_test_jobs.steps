@@ -49,3 +49,29 @@ run: "$VUNA" test "$TMPDIR/test-m30" --jobs 2 2>&1
 exit: 0
 out-contains: 5 case(s), 0 failed, 0 skipped
 out-contains: test-m30-member/unit/PureMember.vuna
+# unit 构建缓存：效果入口第二次运行命中已链接二进制；源变化只失效对应入口。
+run: C="$TMPDIR/unit-cache"; "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$C" 2>&1
+exit: 0
+out-contains: pass m38-test-jobs/unit/IoOne.vuna
+run: bin=$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1); test -n "$bin"; stat -c %Y "$bin" >"$TMPDIR/cache-mtime"; sleep 1
+exit: 0
+run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
+exit: 0
+out-contains: 1 case(s), 0 failed, 0 skipped
+run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/cache-mtime")"
+exit: 0
+# 无关测试文件改动不失效：IoTwo 不在 IoOne 的 import 闭包里。
+run: printf '\n-- unrelated test file\n' >>"$TMPDIR/m38_test_jobs/test/IoTwo.vuna"
+exit: 0
+run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
+exit: 0
+out-contains: 1 case(s), 0 failed, 0 skipped
+run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/cache-mtime")"
+exit: 0
+run: printf '\n-- cache invalidation probe\n' >>"$TMPDIR/m38_test_jobs/test/IoOne.vuna"
+exit: 0
+run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
+exit: 0
+out-contains: 1 case(s), 0 failed, 0 skipped
+run: test "$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | wc -l)" = 2
+exit: 0

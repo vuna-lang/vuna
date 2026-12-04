@@ -87,6 +87,7 @@ testOptsOf parsed jobs timeout shard =
     (if jobs <= 0 then 1 else jobs)
     timeout
     (flagSet parsed "strict-skips")
+    (flagValue parsed "cache-dir")
 
 -- | 内部：单测超时秒数——未设置 / 空 → 120，0 关闭，非数字 → 120（不静默放大）。
 testTimeoutSecs : Member nEnv EnvOp r => Int -> Eff r Int

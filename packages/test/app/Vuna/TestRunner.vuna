@@ -10,13 +10,18 @@ import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Compile
+import Vuna.Compiler.Driver.Compile.Semantics
 import Vuna.Compiler.Driver.Iface
+import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.Fingerprint
 import Vuna.EffectRun
 import Vuna.Cli.Args as CliArgs
 import Vuna.Files
+import Vuna.Test.Lock as Lock
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
+import Base.Data.Sort
 import Base.Data.String as String
 import Base.Data.Unit
 import Base.Effect.Clock as EffClock
@@ -62,10 +67,12 @@ export record UnitOpts where
   unitTimeout : Int
   -- | skip 计为失败（`--strict-skips`）。
   unitStrictSkips : Bool
+  -- | `--cache-dir DIR`：构建缓存根（相对路径按项目根解析）；缺省 `<项目根>/.local/test-cache`。
+  unitCacheDir : Maybe String
 
 -- | 默认选项。
 export defaultUnitOpts : UnitOpts
-defaultUnitOpts = UnitOpts [] [] [] [] [] Nothing False False False 1 0 False
+defaultUnitOpts = UnitOpts [] [] [] [] [] Nothing False False False 1 0 False Nothing
 
 -- | 一个待物化的 unit case。
 export record UnitSpec where
@@ -79,6 +86,21 @@ export record UnitSpec where
   specId : String
   -- | 超时预算（秒）。
   specTimeout : Int
+
+-- | 一个包的 unit 构建缓存上下文（一次物化算一份）。
+record UnitCache where
+  -- | 缓存根（绝对路径）。
+  ucRoot : String
+  -- | case id 里的 owner（缓存目录分组用）。
+  ucOwner : String
+  -- | 编译器身份（跨编译器版本失效）。
+  ucCompilerFp : Int
+  -- | 测试上下文身份（同一份源码在不同模块根下不是同一个输入）。
+  ucContext : String
+  -- | 本包与依赖包 `vuna.toml` 的内容摘要（依赖 / test-dependencies / layers 等）。
+  ucManifest : String
+  -- | `ffi/*.c` 的内容摘要（codegen 会把它们链接进产物）。
+  ucFfi : String
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -102,7 +124,7 @@ discoverPackageSource opts pkg =
     specsR <- discoverPackageSpecs opts pkg
     case specsR of
       ErrC e => pure (ErrC e)
-      OkC specs => materializePackage pkg specs
+      OkC specs => materializePackage opts pkg specs
 
 -- ---------------------------------------------------------------
 -- 运行
@@ -314,8 +336,8 @@ lastSegment (x :: rest) = lastSegment rest
 -- 物化
 -- ---------------------------------------------------------------
 -- | 内部：把一组 spec 物化成来源（一个包只建一次上下文）。
-materializePackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Package -> List UnitSpec -> Eff r (Check TSource.Source)
-materializePackage pkg specs =
+materializePackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => UnitOpts -> Package -> List UnitSpec -> Eff r (Check TSource.Source)
+materializePackage opts pkg specs =
   do
     ctxR <- packageTestContext pkg
     case ctxR of
@@ -324,32 +346,111 @@ materializePackage pkg specs =
         do
           inputs <- splitInputsOf ctx
           clean <- ownCleanModulesWith ctx inputs.siClosure
+          root <- unitCacheRoot opts pkg
+          fp <- compilerFingerprintEff
+          ffi <- unitFfiKey (packageDir pkg)
+          manifestKey <- unitManifestKey ctx
           let
-            cases = map (\s => caseOf ctx inputs clean s) specs
+            ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
+            cache = UnitCache root (ownerOf pkg) fp ctxIdentity manifestKey ffi
+            cases = map (\s => caseOf cache ctx inputs clean s) specs
           in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
 
+-- | 内部：unit 构建缓存根；与 suite 默认同一份 `.local/test-cache`。
+unitCacheRoot : Member nFs FsOp r, Member nEnv EnvOp r => UnitOpts -> Package -> Eff r String
+unitCacheRoot opts pkg =
+  do
+    project <- projectRootEff (packageDir pkg)
+    pure (
+        case opts.unitCacheDir of
+          Just dir => if startsWith "/" dir then dir else "${project}/${dir}"
+          Nothing => "${project}/.local/test-cache"
+      )
+
+-- | 内部：本包与依赖包 manifest 文件的内容摘要。
+--
+-- 不用编译器内部的 `pkgEnv`：测试上下文把 `<pkg>/test` 也当成一个 root，`pkgEnv` 会
+-- 把整个测试目录的源哈希折进去，改一个无关测试文件就会让整包缓存失效。这里直接哈希
+-- `vuna.toml` 原文：exports / implicit-prelude / dependencies / test-dependencies /
+-- layers 任一变化都换键；模块源变化由闭包里每个模块的 `cmKey` 负责。
+unitManifestKey : Member nFs FsOp r => PackageContext -> Eff r String
+unitManifestKey ctx =
+  do
+    own <- unitManifestPart (contextPackageOf ctx)
+    deps <- unitManifestDeps (depPackageList ctx)
+    pure (strFromInt (hashTextStrong (join "\n" (own :: sortBy (\a, b => a <= b) deps))))
+
+-- | 内部：单个包 manifest 文件的内容摘要。
+unitManifestPart : Member nFs FsOp r => Maybe Package -> Eff r String
+unitManifestPart Nothing = pure "adhoc"
+unitManifestPart (Just pkg) =
+  do
+    raw <- fsReadFile pkg.packageManifest.manifestPath
+    pure "${packageName pkg}|${strFromInt (hashTextStrong raw)}"
+
+-- | 内部：全部依赖包 manifest 文件的内容摘要。
+unitManifestDeps : Member nFs FsOp r => List Package -> Eff r (List String)
+unitManifestDeps [] = pure []
+unitManifestDeps (pkg :: rest) =
+  do
+    here <- unitManifestPart (Just pkg)
+    more <- unitManifestDeps rest
+    pure (here :: more)
+
+-- | 内部：`ffi/*.c` 的内容摘要（与 codegen 复制进产物的文件同一集合）。
+unitFfiKey : Member nFs FsOp r => String -> Eff r String
+unitFfiKey dir =
+  do
+    let ffiDir = "${dir}/ffi"
+    exists <- fsFileExists ffiDir
+    isDir <- if exists then fsIsDirectory ffiDir else pure False
+    if not (exists && isDir) then
+      pure ""
+    else
+      do
+        names <- fsReadDir ffiDir
+        let cs = sortBy (\a, b => a <= b) (filter (\n => endsWith ".c" n) names)
+        parts <- unitFfiParts ffiDir cs
+        pure (join "\n" parts)
+
+-- | 内部：逐个读 `ffi/*.c` 并折叠摘要。
+unitFfiParts : Member nFs FsOp r => String -> List String -> Eff r (List String)
+unitFfiParts _ [] = pure []
+unitFfiParts dir (name :: rest) =
+  do
+    raw <- fsReadFile "${dir}/${name}"
+    more <- unitFfiParts dir rest
+    pure ("${name}|${strFromInt (hashTextStrong raw)}" :: more)
+
 -- | 内部：spec → `Test.Case`。
-caseOf : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> TCase.Case
-caseOf ctx inputs clean spec =
+caseOf : UnitCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> TCase.Case
+caseOf cache ctx inputs clean spec =
   let
     tags = ["unit", "area:tests"]
     meta = TCase.Meta tags "fast" "tool" TCase.Process TCase.Shared spec.specTimeout 0
-    body = caseBody ctx inputs clean spec
+    body = caseBody cache ctx inputs clean spec
   in TCase.Case spec.specId meta TCase.Ready body
 
--- | 内部：case body：入口一次精化 → 纯值判定 / 复用同一次精化产码运行。
-caseBody : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-caseBody ctx inputs clean spec =
+-- | 内部：case body：先查缓存（命中直接跑，跳过精化 / 产码 / 链接），未命中再精化判类别。
+caseBody : UnitCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+caseBody cache ctx inputs clean spec =
   do
     env <- TEnv.askEnv
     if spec.specTyped then
       runTypedCase env ctx inputs spec
     else
       do
-        evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean (specPath spec)))
-        case evalR of
-          ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-          OkC pte => if pte.pteKind == "Eff" then runPreparedCase env ctx inputs spec pte else pureValue pte.pteKind pte.pteOutput
+        key <- unitCacheKey cache inputs spec.specRel (specPath spec)
+        let cacheDir = unitCacheDirOf cache key
+        hit <- unitCacheHit cacheDir
+        if hit then
+          runCachedCase env spec cacheDir
+        else
+          do
+            evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean (specPath spec)))
+            case evalR of
+              ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+              OkC pte => if pte.pteKind == "Eff" then runPreparedCase env cache ctx inputs spec pte cacheDir key else pureValue pte.pteKind pte.pteOutput
 
 -- | 内部：纯值判定。
 pureValue : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -369,9 +470,109 @@ pureValue kind output =
 evalEntry : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check PreparedTestEntry)
 evalEntry ctx inputs clean path = dtEvalTestEntry ctx path inputs.siDepIfaces clean
 
--- | 内部：效果测试：复用入口精化的结果产码到共享目录，`HostRun` 构建并执行。
-runPreparedCase : TEnv.Env -> PackageContext -> SplitInputs -> UnitSpec -> PreparedTestEntry -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-runPreparedCase env ctx inputs spec pte =
+-- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
+unitBuildCacheSchema : String
+unitBuildCacheSchema = "vuna-unit-build 1"
+
+-- | 内部：一次 unit 入口的缓存键。
+--
+-- 输入是「入口源码 + 测试上下文 + 入口的 import 闭包内容 + 编译器身份 + ffi 摘要」：
+-- 只哈希真正被入口（传递）import 的模块，改一个无关测试文件不会让整包缓存失效；
+-- `ClosureMod.cmKey` 就是源内容哈希。键里不含构建目录，跨 run / 跨工作树都能命中。
+unitCacheKey : UnitCache -> SplitInputs -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+unitCacheKey cache inputs rel entry =
+  do
+    source <- TEnv.hostReadFile entry
+    let
+      modules =
+        sortBy
+          (\a, b => unitModOrder a <= unitModOrder b)
+          (unitReachableMods (unitModuleOfRel rel) inputs.siClosure)
+      closureText = join "\n" (map unitModKey modules)
+      sourceKey = strFromInt (hashTextStrong (fromMaybe "" source))
+      keyText =
+        join
+          "|"
+          [unitBuildCacheSchema, cache.ucContext, cache.ucManifest, entry, sourceKey, strFromInt cache.ucCompilerFp, cache.ucFfi, closureText]
+    pure (strFromInt (hashTextStrong keyText))
+
+-- | 内部：`Hash.vuna` → `Hash`，`Typed/Smoke.vuna` → `Typed.Smoke`。
+unitModuleOfRel : String -> String
+unitModuleOfRel rel =
+  let
+    noExt = if endsWith ".vuna" rel then substring 0 (byteLength rel - natFromInt 5) rel else rel
+  in join "." (split "/" noExt)
+
+-- | 内部：入口（传递）import 闭包里的模块；入口不在闭包里时退回整份闭包（保守）。
+unitReachableMods : String -> List ClosureMod -> List ClosureMod
+unitReachableMods name mods =
+  if not (unitHasMod name mods) then
+    mods
+  else
+    let
+      names = reachableFrom unitModName unitModImports [name] mods
+    in filter (\m => memName (unitModName m) names) mods
+
+-- | 内部：闭包成员的模块名（`reachableFrom` 的投影）。
+unitModName : ClosureMod -> String
+unitModName m = m.cmName
+
+-- | 内部：闭包成员的 import 边（`reachableFrom` 的投影）。
+unitModImports : ClosureMod -> List String
+unitModImports m = m.cmImports
+
+-- | 内部：闭包里是否有同名模块。
+unitHasMod : String -> List ClosureMod -> Bool
+unitHasMod _ [] = False
+unitHasMod name (m :: rest) = if m.cmName == name then True else unitHasMod name rest
+
+-- | 内部：闭包成员排序键（同包同名只可能有一份；仍带包名防跨根重名）。
+unitModOrder : ClosureMod -> String
+unitModOrder m = "${m.cmPkg}|${m.cmName}"
+
+-- | 内部：闭包成员内容键。
+unitModKey : ClosureMod -> String
+unitModKey m = "${unitModOrder m}|${strFromInt m.cmKey}"
+
+-- | 内部：缓存目录。
+unitCacheDirOf : UnitCache -> String -> String
+unitCacheDirOf cache key = "${cache.ucRoot}/unit/${cache.ucOwner}/${key}"
+
+-- | 内部：缓存命中 = 二进制与完成标记都在。两者都只在成功链接后写入。
+unitCacheHit : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+unitCacheHit dir =
+  do
+    bin <- TEnv.hostFileExists "${dir}/bin/vuna-test"
+    stamp <- TEnv.hostFileExists "${dir}/built"
+    pure (bin && stamp)
+
+-- | 内部：原子建目录的实际动作行。
+unitMakeDirExclusiveIn : String -> Eff (Named "default" FsOp :: Nil) Bool
+unitMakeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
+
+-- | 内部：原子建目录（缓存锁用）。
+unitMakeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+unitMakeDirExclusive path = TEnv.runScoped (scope (unitMakeDirExclusiveIn path))
+
+-- | 内部：等待若干微秒的实际动作行。
+unitSleepMicrosIn : Int -> Eff (Named "default" ClockOp :: Nil) Int
+unitSleepMicrosIn micros = EffClock.clockSleepMicros micros
+
+-- | 内部：等待若干微秒（缓存锁轮询用）。
+unitSleepMicros : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+unitSleepMicros micros =
+  do
+    _ <- TEnv.runScoped (scope (unitSleepMicrosIn micros))
+    pure MkUnit
+
+-- | 内部：缓存锁的副作用原语（与 suite 的 `Build.withBuildLock` 同一协议）。
+unitLockOps : Lock.LockOps [TEnv.TestActionOp, TEnv.TestEnv]
+unitLockOps =
+  Lock.MkLockOps unitMakeDirExclusive unitSleepMicros TEnv.hostRemoveTree TEnv.hostEnsureDir
+
+-- | 内部：效果测试：未命中缓存时产码 / 链接，成功后把二进制放进缓存再执行。
+runPreparedCase : TEnv.Env -> UnitCache -> PackageContext -> SplitInputs -> UnitSpec -> PreparedTestEntry -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runPreparedCase env cache ctx inputs spec pte cacheDir key =
   do
     let
       shared = sharedBuildDir env
@@ -384,7 +585,48 @@ runPreparedCase env ctx inputs spec pte =
     compiled <- TEnv.runScoped (scope (compilePreparedUnit inputs ctx (specPath spec) shared pte))
     case compiled of
       ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-      OkC _ => buildAndRun caseDir shared outDir spec.specTimeout
+      OkC _ =>
+        do
+          built <- buildShared shared outDir spec.specTimeout
+          case built of
+            Just msg => buildFailed caseDir msg
+            Nothing =>
+              do
+                _ <- storeUnitBinary cache cacheDir shared caseDir key
+                runTestProcess caseDir shared outDir spec.specTimeout "bin/vuna-test"
+
+-- | 内部：缓存命中：直接跑缓存里的二进制（cwd 仍用本桶共享目录，保持相对路径语义）。
+runCachedCase : TEnv.Env -> UnitSpec -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runCachedCase env spec cacheDir =
+  do
+    let
+      shared = sharedBuildDir env
+      caseDir = caseDirOf env spec.specId
+      outDir = caseBinOf env spec.specId
+    _ <- TEnv.hostEnsureDir shared
+    _ <- TEnv.hostEnsureDir caseDir
+    _ <- TEnv.hostEnsureDir outDir
+    runTestProcess caseDir shared outDir spec.specTimeout "${cacheDir}/bin/vuna-test"
+
+-- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
+storeUnitBinary : UnitCache -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+storeUnitBinary _cache cacheDir shared caseDir key =
+  do
+    let scratch = "${caseDir}/cache-store"
+    _ <- TEnv.hostEnsureDir scratch
+    _ <-
+      Lock.withBuildLock unitLockOps cacheDir (
+          do
+            _ <- TEnv.hostEnsureDir "${cacheDir}/bin"
+            copied <- TEnv.hostRun (procReq ["cp", "${shared}/bin/vuna-test", "${cacheDir}/bin/vuna-test.new"] cacheDir 0 scratch)
+            if copied.procTimedOut || copied.procExit /= 0 then
+              pure MkUnit
+            else
+              do
+                moved <- TEnv.hostRun (procReq ["mv", "${cacheDir}/bin/vuna-test.new", "${cacheDir}/bin/vuna-test"] cacheDir 0 scratch)
+                if moved.procExit == 0 then TEnv.hostWriteFile "${cacheDir}/built" (key ++ "\n") else pure MkUnit
+        )
+    pure MkUnit
 
 -- | 内部：typed case：生成 wrapper 入口后编译运行。
 runTypedCase : TEnv.Env -> PackageContext -> SplitInputs -> UnitSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -428,17 +670,35 @@ runCompiledCase env ctx inputs id timeout sourcePath =
 buildAndRun : String -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 buildAndRun caseDir shared outDir timeout =
   do
+    built <- buildShared shared outDir timeout
+    case built of
+      Just msg => buildFailed caseDir msg
+      Nothing => runTestProcess caseDir shared outDir timeout "bin/vuna-test"
+
+-- | 内部：`build.sh` 链接；成功给 `Nothing`，失败给可读消息（不清理 case 目录）。
+buildShared : String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+buildShared shared outDir timeout =
+  do
     build <- TEnv.hostRun (procReq ["sh", "build.sh", "bin/vuna-test"] shared timeout outDir)
     if build.procTimedOut then
-      buildFailed caseDir "timed out after ${strFromInt timeout}s (build)"
+      pure (Just "timed out after ${strFromInt timeout}s (build)")
     else if build.procExit /= 0 then
-      buildFailed caseDir "build failed (exit ${strFromInt build.procExit})\n${combined build}"
+      pure (Just "build failed (exit ${strFromInt build.procExit})\n${combined build}")
     else
-      do
-        run <- TEnv.hostRun (procReq ["bin/vuna-test"] shared timeout outDir)
-        _ <- forward run
-        _ <- TEnv.hostRemoveTree caseDir
-        if run.procTimedOut then TEnv.check (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s") else TEnv.check (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${combined run}")
+      pure Nothing
+
+-- | 内部：跑测试二进制并记录断言；无论成败都清理本 case 的私有目录。
+runTestProcess : String -> String -> String -> Int -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runTestProcess caseDir shared outDir timeout bin =
+  do
+    run <- TEnv.hostRun (procReq [bin] shared timeout outDir)
+    _ <- forward run
+    _ <- TEnv.hostRemoveTree caseDir
+    if run.procTimedOut then
+      TEnv.check (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s")
+    else
+      TEnv.check
+        (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${combined run}")
 
 -- | 内部：构建失败：只清本 case 的目录，共享单元保留供后续 case 复用。
 buildFailed : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
