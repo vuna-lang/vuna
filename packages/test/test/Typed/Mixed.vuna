@@ -1,22 +1,25 @@
 -- 混合执行：纯 InProc case 并行、其余 case 交给宿主解释器顺序执行，结果按输入顺序合并。
+module Typed.Mixed where
+
 import Base
 import Test.Case
 import Test.Engine
 import Test.Env
 import Test.Expect
 import Test.Host
+import Test.Kit as Kit
 import Test.Project
 import Test.Report
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
-import Base.Effect.Clock
-import Base.Effect.Console
 import Base.Effect.Core
-import Base.Effect.Exit
 
-main : Eff [ConsoleOp, ExitOp, ClockOp] String
-main =
+export cases : List Case
+cases = [Kit.caseOf "mixed/parallel" checkCase]
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
   do
     (one, oneMock) <-
       withMockHost
@@ -26,13 +29,8 @@ main =
       withMockHost
         mockSeed
         (\ref => runProjectMixed (runHostMock ref) { defaultOpts | optsJobs = 4 } specEnv project)
-    if keys one == expected && keys four == expected && mockOk oneMock && mockOk fourMock then
-      pure ""
-    else
-      do
-        _ <- consolePrint ("mixed smoke failed: " ++ join "," (keys four) ++ "\n")
-        _ <- exitWith 1
-        pure ""
+    check
+      (expectTrue "mixed" (keys one == expected && keys four == expected && mockOk oneMock && mockOk fourMock) ("mixed smoke failed: " ++ join "," (keys four)))
 
 -- | 内部：运行环境（本例不使用真实路径）。
 specEnv : Env

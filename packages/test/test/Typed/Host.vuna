@@ -1,4 +1,6 @@
 -- | 宿主桥接：mock 的 fs / 进程 / console / clock / env / args 与 case 结果。
+module Typed.Host where
+
 import Base
 import Test.Bundle
 import Test.Case
@@ -6,30 +8,25 @@ import Test.Engine
 import Test.Env
 import Test.Expect
 import Test.Host
+import Test.Kit as Kit
 import Test.Project
 import Test.Report
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
-import Base.Effect.Clock
-import Base.Effect.Console
 import Base.Effect.Core
-import Base.Effect.Exit
 
-main : Eff [ConsoleOp, ExitOp, ClockOp] String
-main =
+export cases : List Case
+cases = [Kit.caseOf "host/mock" checkCase]
+
+checkCase : Eff [TestActionOp, TestEnv] Unit
+checkCase =
   do
     (results, mock) <-
       withMockHost
         mockSeed
         (\ref => runProjectWith (runHostMock ref) defaultOpts specEnv (Project "host" [ioCase, missingCase]))
-    if checks results mock then
-      pure ""
-    else
-      do
-        _ <- consolePrint "host smoke failed\n"
-        _ <- exitWith 1
-        pure ""
+    check (expectTrue "host" (checks results mock) "host smoke failed")
 
 -- | 内部：运行环境（本例不使用真实路径）。
 specEnv : Env

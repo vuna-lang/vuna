@@ -1,6 +1,7 @@
 -- closed-adt-catch-all 的规则级回归：直接调 lint 入口，不经过 CLI。
+module Typed.ClosedAdtCatchAll where
+
 import Base
-import Base.Effect.Core
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
@@ -9,18 +10,11 @@ import Vuna.Lint.Diagnostics
 import Vuna.Lint.Rules
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (secondOf p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("closed-adt-catch-all failed: " ++ join "; " (map firstOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
+export cases : List Case
+cases = Kit.caseTable "closed-adt-catch-all" results
 
 results : List (String, Bool)
 -- 同文件声明了闭合 data 族，但 case 的显式分支匹配的是别的类型（这里一个构造子
