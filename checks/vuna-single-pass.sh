@@ -5,6 +5,8 @@
 # 覆盖不全时 `writeIfaceShadow` 判 `iface-skip partial`（不写包接口），于是同一份源码
 # 再精化一遍，并且依赖方读不到导出面、只能整体回退全量。两者都**不报错**——只在
 # `VUNA_LOG=debug` 里留一行，所以用这条门禁把它变成会红的事实。
+# 包级入口加载会把本包 `[export].modules` 当额外根并入入口闭包（`Loader.Flatten`），
+# 所以正常情况不会出现 `iface-skip`；这条门禁守的是「额外根失效」这类回归。
 #
 # 判据（每个包用独立空对象库，避免热 store 把读数与路径都磨平）：
 #   * 不出现 `iface-skip`；
@@ -87,7 +89,7 @@ for pkg in $PACKAGES; do
 
   if grep -q 'iface-skip' "$work/stderr"; then
     grep 'iface-skip' "$work/stderr" >&2
-    report "$pkg：导出模块没被入口闭包覆盖（同步补入口 import，或把只服务 dev 的模块移出 [export]）"
+    report "$pkg：导出面没进入口闭包（检查 loader 的 `[export].modules` 额外根，或把只服务 dev 的模块移出 [export]）"
   fi
 
   passes=$(grep -c 'collectSigs-done' "$work/stderr" || true)

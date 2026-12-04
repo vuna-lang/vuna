@@ -80,7 +80,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 （`Core.Term`、`Elab.Types` 等）。目标每模块 ≤~800 行；实际超标的集中在
 `Frontend/Parser.vuna`（2.6k）、`Driver/Compile.vuna`（2.7k）、`Driver/Dt.vuna`（2.2k）、
 `Elab/Class.vuna`（1.7k）、`Elab/Term/Impl.vuna`（3.8k）。
-`packages/compiler/` 的入口闭包是 seed 唯一来源（`packages/compiler/app/Main.vuna` 的 import 闭包，跨 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml`；数量以 `seed-ocaml/` 与
+`packages/compiler/` 的入口闭包是 seed 唯一来源（`packages/compiler/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，跨 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml`；数量以 `seed-ocaml/` 与
 `nix/seed/files.txt` 与 `nix/seed/rotation.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-native` / `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen

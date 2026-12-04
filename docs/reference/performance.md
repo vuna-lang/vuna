@@ -202,11 +202,12 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 `check-lib-skip covered=88`。绝对读数只作同机同窗口参考。
 
 `check .` 的成员按依赖分层跑（见 [performance-hotspots.md](performance-hotspots.md) §2 第 10 条），因此冷跑之后**第二遍就全命中**
-（实测 21.8 s → 0.23 s，只两段）。冷 `check packages/compiler` 修前 ~22 s 里约**一半是重复精化**：
-入口闭包没覆盖 `[export]` 的全部模块（`iface-skip partial` 的 `missing=` 列出未覆盖模块），
-于是每轮都补一遍 lib check（`collectSigs-done` 出现两次，两遍各 ~11–12 s）。**已修**（见下），
-冷 `check packages/compiler` 降到 ~12 s；后又修了同一类的第二处（`IrDump` / `Ir.Render`
-搬进 cli 包），当前 ~10.8 s，门禁 `checks.vuna-single-pass`。
+（实测 21.8 s → 0.23 s，只两段）。冷 `check packages/compiler` 早先 ~22 s 里约**一半是重复精化**：
+导出面没被入口闭包覆盖 ⇒ `iface-skip partial`（`missing=` 列出未覆盖模块），于是每轮补一遍
+lib check（`collectSigs-done` 两次，两遍各 ~11–12 s）。现在入口加载把本包 `[export].modules`
+并成额外根（见 [bootstrap.md](bootstrap.md) 硬不变量 3），导出面必在入口闭包里，
+`collectSigs-done` = 1；冷 `check packages/compiler` ~12 s，`IrDump` / `Ir.Render` 搬进 cli 包后
+当前 ~10.8 s，门禁 `checks.vuna-single-pass`。
 
 冷 `pack --no-compile compiler` 的墙钟**极不稳定**（同机同源码实测 12.5–38.1 s：按直接依赖
 分层并行，且 `TMPDIR` 里的临时候选产物会让同一 `--out` 的第二次调用假快）：只报 user+sys，或同时报 loadavg。
@@ -223,7 +224,8 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
   定义扫描（`Diagnostics.Sink` 的 `sameDiag` 键表、`Dt.warnUnusedDefsGo`）；
 - 包接口只读一遍（`ownCleanInfo` 传给 `writePackageIface`）。
 
-入口 import 必须覆盖 `[export]` 全部模块（否则 `iface-skip partial`、每轮补一遍 lib check）；
+导出面不靠 `app/Main.vuna` 手写 import 覆盖：入口加载自动并入本包 `[export].modules`，
+写侧一遍写全；`checks.vuna-single-pass` 守 `iface-skip` 不出现、`collectSigs-done` = 1。
 回退护栏是 `checks/compiler-growth*.sh` 的相邻档增长率门槛，绝对读数与分段构成见 §5 / §6。
 ## 2. 探针设施：`log!` 文本行 + `VUNA_OBS` 结构化观测
 
