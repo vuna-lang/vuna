@@ -1,7 +1,7 @@
--- | `vuna test` 的仓库适配层：unit / typed discovery 与 `Test.Case` 物化。
+-- | `vuna test` 的仓库适配层：typed discovery 与 `Test.Case` 物化。
 --
 -- 执行、选择、并行、报告与退出码都在 `Test.Driver` / `Test.Engine`；本模块只负责：
--- 发现 `test/*.vuna` 与 `test/Typed/*.vuna`，把入口检查 / 编译 / 运行表达成 case body，
+-- 发现 `test/Typed/*.vuna`，把 wrapper 的检查 / 编译 / 运行表达成 case body，
 -- 以及把包 / workspace 展开成 `Test.Source`。
 module Vuna.TestRunner where
 
@@ -41,9 +41,9 @@ import Test.Project as TProject
 import Test.Report as TReport
 import Test.Source as TSource
 
--- | `vuna test` 的选项；默认构造值等价于串行、不过滤、跑全部。
+-- | `vuna test` 的包内测试选项；默认构造值等价于串行、不过滤、跑全部。
 export record UnitOpts where
-  -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/unit/<rel>` 做子串匹配。
+  -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/typed/<rel>` 做子串匹配。
   unitFilters : List String
   -- | `--tier NAME`（可重复）。
   unitTiers : List String
@@ -51,11 +51,11 @@ export record UnitOpts where
   unitMatrices : List String
   -- | `--area NAME`（可重复；匹配 `area:<name>` tag）。
   unitAreas : List String
-  -- | `--backend NAME`（可重复；unit 只属于 ocaml）。
+  -- | `--backend NAME`（可重复；包内测试只属于 ocaml）。
   unitBackends : List String
-  -- | `--case PAT`（可重复）：typed 模块内部 case id 的子串过滤；设置后只发现 typed 模块。
+  -- | `--case PAT`（可重复）：typed 模块内部 case id 的子串过滤。
   unitCaseFilters : List String
-  -- | `--shard i/N`：按耗时把全部 unit case 均衡切成 N 份、只跑第 i 份。
+  -- | `--shard i/N`：按耗时把全部包内 case 均衡切成 N 份、只跑第 i 份。
   unitShard : Maybe (Int, Int)
   -- | `--list`：只列 case id，不执行。
   unitListOnly : Bool
@@ -76,20 +76,18 @@ export record UnitOpts where
 export defaultUnitOpts : UnitOpts
 defaultUnitOpts = UnitOpts [] [] [] [] [] [] Nothing False False False 1 0 False Nothing
 
--- | 一个待物化的 unit case。
+-- | 一个待物化的包内 case。
 export record UnitSpec where
   -- | 所属包。
   specPackage : Package
   -- | 相对 `<pkg>/test` 的路径（例如 `PureInt.vuna` / `Typed/Foo.vuna`）。
   specRel : String
-  -- | 是否是 typed case。
-  specTyped : Bool
   -- | case id。
   specId : String
   -- | 超时预算（秒）。
   specTimeout : Int
 
--- | 一个包的 unit 构建缓存上下文（一次物化算一份）。
+-- | 一个包的测试构建缓存上下文（一次物化算一份）。
 record UnitCache where
   -- | 缓存根（绝对路径）。
   ucRoot : String
@@ -262,7 +260,7 @@ msBetween start end = (end - start) / 1000
 -- ---------------------------------------------------------------
 -- discovery
 -- ---------------------------------------------------------------
--- | 内部：发现一个包的 unit + typed spec。
+-- | 内部：发现一个包的 typed spec。
 discoverPackageSpecs : Member nFs FsOp r => UnitOpts -> Package -> Eff r (Check (List UnitSpec))
 discoverPackageSpecs opts pkg =
   do
@@ -271,7 +269,6 @@ discoverPackageSpecs opts pkg =
       pure (err "test directory not found: ${packageDir pkg}/test")
     else
       do
-        names <- fsReadDir "${packageDir pkg}/test"
         hasTyped <- pathExistsDir "${packageDir pkg}/test/Typed"
         typed <-
           if hasTyped then
@@ -281,10 +278,7 @@ discoverPackageSpecs opts pkg =
           else
             pure []
         let
-          top = testFiles names
-          all = append top typed
-          candidates = if listEmpty opts.unitCaseFilters then all else filter (\rel => startsWith "Typed/" rel) all
-          kept = filter (\rel => matchesFilter opts.unitFilters (ownerOf pkg) rel) candidates
+          kept = filter (\rel => matchesFilter opts.unitFilters (ownerOf pkg) rel) typed
           specs = map (specOf opts pkg) (filter (backendOk opts) kept)
         pure (OkC specs)
 
@@ -293,20 +287,11 @@ testFiles : List String -> List String
 testFiles [] = []
 testFiles (name :: rest) = if endsWith ".vuna" name then name :: testFiles rest else testFiles rest
 
--- | 内部：列表是否为空。
-listEmpty : List a -> Bool
-listEmpty [] = True
-listEmpty _ = False
-
 -- | 内部：一个发现的文件 → spec。
 specOf : UnitOpts -> Package -> String -> UnitSpec
-specOf opts pkg rel =
-  let
-    typed = startsWith "Typed/" rel
-    kind = if typed then "typed" else "unit"
-  in UnitSpec pkg rel typed "${ownerOf pkg}/${kind}/${rel}" opts.unitTimeout
+specOf opts pkg rel = UnitSpec pkg rel "${ownerOf pkg}/typed/${rel}" opts.unitTimeout
 
--- | 内部：`--backend` 选择——unit 的 matrix 是 tool，只属于 ocaml。
+-- | 内部：`--backend` 选择——包内测试的 matrix 是 tool，只属于 ocaml。
 backendOk : UnitOpts -> String -> Bool
 backendOk opts _rel =
   case opts.unitBackends of
@@ -442,7 +427,7 @@ unitFfiParts dir (name :: rest) =
 caseOf : UnitCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> UnitSpec -> TCase.Case
 caseOf cache ctx inputs clean spec =
   let
-    tags = ["unit", "area:tests"]
+    tags = ["typed", "area:tests"]
     meta = TCase.Meta tags "fast" "tool" TCase.Process TCase.Shared spec.specTimeout 0
     body = caseBody cache ctx inputs clean spec
   in TCase.Case spec.specId meta TCase.Ready body
@@ -452,35 +437,7 @@ caseBody : UnitCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState
 caseBody cache ctx inputs clean spec =
   do
     env <- TEnv.askEnv
-    if spec.specTyped then
-      runTypedCase env cache ctx inputs clean spec
-    else
-      do
-        key <- unitCacheKey cache inputs spec.specRel (specPath spec)
-        let cacheDir = unitCacheDirOf cache key
-        hit <- unitCacheHit cacheDir
-        if hit then
-          runCachedCase env cache spec cacheDir (\bin => [bin])
-        else
-          do
-            evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean (specPath spec)))
-            case evalR of
-              ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
-              OkC pte => if pte.pteKind == "Eff" then runPreparedCase env cache ctx inputs spec (specPath spec) pte cacheDir key (\bin => [bin]) else pureValue pte.pteKind pte.pteOutput
-
--- | 内部：纯值判定。
-pureValue : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-pureValue kind output =
-  if kind == "String" then
-    TEnv.check
-      (TExpect.expectTrue "value" (output == "\"\"") "expected empty string, got ${output}")
-  else if kind == "Int" || kind == "Nat" then
-    TEnv.check (TExpect.expectTrue "value" (output == "0") "expected 0, got ${output}")
-  else if kind == "Bool" then
-    TEnv.check (TExpect.expectTrue "value" (output == "True") "expected True, got ${output}")
-  else
-    TEnv.check
-      (TExpect.expectTrue "test" False "unsupported test main type: ${kind} (expected `main : String` (empty = pass), `main : Int`/`Nat` (0 = pass), `main : Bool` (True = pass), `main : Eff r a` (exit code 0 = pass))")
+    runTypedCase env cache ctx inputs clean spec
 
 -- | 内部：入口精化（类别、纯值与 codegen 共用这一次 DT 精化）。
 evalEntry : PackageContext -> SplitInputs -> Maybe (List ModuleState) -> String -> Eff (Named "default" FsOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Nil) (Check PreparedTestEntry)
@@ -489,28 +446,6 @@ evalEntry ctx inputs clean path = dtEvalTestEntry ctx path inputs.siDepIfaces cl
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
 unitBuildCacheSchema : String
 unitBuildCacheSchema = "vuna-unit-build 2"
-
--- | 内部：一次 unit 入口的缓存键。
---
--- 输入是「入口源码 + 测试上下文 + 入口的 import 闭包内容 + 编译器身份 + ffi 摘要」：
--- 只哈希真正被入口（传递）import 的模块，改一个无关测试文件不会让整包缓存失效；
--- `ClosureMod.cmKey` 就是源内容哈希。键里不含构建目录，跨 run / 跨工作树都能命中。
-unitCacheKey : UnitCache -> SplitInputs -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
-unitCacheKey cache inputs rel entry =
-  do
-    source <- TEnv.hostReadFile entry
-    let
-      modules =
-        sortBy
-          (\a, b => unitModOrder a <= unitModOrder b)
-          (unitReachableMods (unitModuleOfRel rel) inputs.siClosure)
-      closureText = join "\n" (map unitModKey modules)
-      sourceKey = strFromInt (hashTextStrong (fromMaybe "" source))
-      keyText =
-        join
-          "|"
-          [unitBuildCacheSchema, cache.ucContext, cache.ucManifest, entry, sourceKey, strFromInt cache.ucCompilerFp, cache.ucFfi, closureText]
-    pure (strFromInt (hashTextStrong keyText))
 
 -- | 内部：typed wrapper 固定 import 的模块（与 `typedWrapperSource` 共用同一份清单）。
 typedWrapperImports : List String
@@ -574,13 +509,6 @@ typedRunArgv env cache bin =
     bin
   ]
 
--- | 内部：`Hash.vuna` → `Hash`，`Typed/Smoke.vuna` → `Typed.Smoke`。
-unitModuleOfRel : String -> String
-unitModuleOfRel rel =
-  let
-    noExt = if endsWith ".vuna" rel then substring 0 (byteLength rel - natFromInt 5) rel else rel
-  in join "." (split "/" noExt)
-
 -- | 内部：一组入口（传递）import 闭包里的模块；一个起点都不在闭包里时退回整份闭包（保守）。
 unitReachableModsFrom : List String -> List ClosureMod -> List ClosureMod
 unitReachableModsFrom names mods =
@@ -590,10 +518,6 @@ unitReachableModsFrom names mods =
       let
         reached = reachableFrom unitModName unitModImports starts mods
       in filter (\m => memName (unitModName m) reached) mods
-
--- | 内部：单个入口的 import 闭包。
-unitReachableMods : String -> List ClosureMod -> List ClosureMod
-unitReachableMods name mods = unitReachableModsFrom [name] mods
 
 -- | 内部：闭包成员的模块名（`reachableFrom` 的投影）。
 unitModName : ClosureMod -> String

@@ -1374,17 +1374,8 @@ checkPackageWithFixes pkg wantWarnings scopes o passes =
 -- ---------------------------------------------------------------
 -- check --tests
 -- ---------------------------------------------------------------
--- 测试目录里只有两类文件会被 `vuna test` 当作用例：`test/*.vuna`（入口语义）与
--- `test/Typed/*.vuna`（模块语义）。`test/corpus`、`test/Support` 等辅助目录不直接检查，
--- 它们由用例的 import 闭包按需加载。
-data CheckTestKind : Type where
-  CheckTestEntry : CheckTestKind
-  CheckTestModule : CheckTestKind
-
-record CheckTestSource where
-  checkTestPath : String
-  checkTestKind : CheckTestKind
-
+-- `vuna test` 的包内用例只有 `test/Typed/*.vuna`；`test/corpus`、`test/Support`
+-- 等辅助目录不直接检查，它们由用例的 import 闭包按需加载。
 checkDirExists : Member nFs FsOp r => String -> Eff r Bool
 checkDirExists path =
   do
@@ -1394,7 +1385,7 @@ checkDirExists path =
 isVunaName : String -> Bool
 isVunaName name = endsWith ".vuna" name
 
-collectCheckTestSources : Member nFs FsOp r => Package -> Eff r (List CheckTestSource)
+collectCheckTestSources : Member nFs FsOp r => Package -> Eff r (List String)
 collectCheckTestSources pkg =
   let
     testDir = "${packageDir pkg}/test"
@@ -1404,26 +1395,19 @@ collectCheckTestSources pkg =
       pure []
     else
       do
-        names <- fsReadDir testDir
-        let top = map (\n => CheckTestSource "${testDir}/${n}" CheckTestEntry) (filter isVunaName names)
         hasTyped <- checkDirExists "${testDir}/Typed"
-        typed <-
-          if hasTyped then
-            do
-              typedNames <- fsReadDir "${testDir}/Typed"
-              pure (map (\n => CheckTestSource "${testDir}/Typed/${n}" CheckTestModule) (filter isVunaName typedNames))
-          else
-            pure []
-        pure (append top typed)
+        if hasTyped then
+          do
+            typedNames <- fsReadDir "${testDir}/Typed"
+            pure (map (\n => "${testDir}/Typed/${n}") (filter isVunaName typedNames))
+        else
+          pure []
 
-checkTestSources : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List CheckTestSource -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkTestSources : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> List String -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkTestSources _ [] code o = pure (code, o)
-checkTestSources ctx (s :: rest) code o =
+checkTestSources ctx (path :: rest) code o =
   do
-    one <-
-      case s.checkTestKind of
-        CheckTestEntry => checkEntryFile ctx s.checkTestPath o
-        CheckTestModule => checkModuleFileEntry ctx s.checkTestPath o
+    one <- checkModuleFileEntry ctx path o
     let next = if firstOf one > code then firstOf one else code
     checkTestSources ctx rest next (secondOf one)
 
