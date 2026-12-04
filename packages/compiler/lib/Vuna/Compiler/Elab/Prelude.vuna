@@ -89,16 +89,21 @@ ityToTermEnv env IStr = strTy
 ityToTermEnv env IFloat = floatTy
 ityToTermEnv env IBool = boolTy
 ityToTermEnv env INat = TGlobal natTypeName
-ityToTermEnv env (IList elem) = TApp (TGlobal listFamilyName) (ityToTermEnv env elem) Rig0
+ityToTermEnv env (IList elem) = TApp (TGlobal listFamilyName) (ityToTermEnv env elem) Rig0 spanEmpty
 -- 统一动作类型入口：`Eff [] a`（行必须是 Nil；宿主交互走 `HostOp`）。
 ityToTermEnv env (IEff elem) =
-  TApp (TApp (TGlobal effTypeName) (TCon effRowNilCtor []) Rig0) (ityToTermEnv env elem) Rig0
+  TApp
+    (TApp (TGlobal effTypeName) (TCon effRowNilCtor []) Rig0 spanEmpty)
+    (ityToTermEnv env elem)
+    Rig0
+    spanEmpty
 -- 宿主原语的类型：`Eff [Named "default" HostOp] a`（裸标签补默认实例名，与源码写法一致）。
 ityToTermEnv env (IEffHost elem) =
   TApp
-    (TApp (TGlobal effTypeName) (TCon effRowConsCtor [(TApp (TApp (TGlobal effNamedName) (TStr effDefaultInstance) Rig0) (TGlobal effHostOpName) Rig0, Rig0), (TCon effRowNilCtor [], Rig0)]) Rig0)
+    (TApp (TGlobal effTypeName) (TCon effRowConsCtor [(TApp (TApp (TGlobal effNamedName) (TStr effDefaultInstance) Rig0 spanEmpty) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)]) Rig0 spanEmpty)
     (ityToTermEnv env elem)
     Rig0
+    spanEmpty
 ityToTermEnv env (IGlobal n) = TGlobal n
 -- cod 在 binder 下：env 加匿名占位，保证外层 IVar 的 de Bruijn 索引随 Pi 深度 shift。
 ityToTermEnv env (IFun a b) =
@@ -108,12 +113,15 @@ ityToTermEnv env (IVar name) =
   case indexOfName name env of
     Just i => TVar name i (Span "" 0 0 0 0 0 0)
     Nothing => TGlobal name
-ityToTermEnv env (IArray elem) = TApp (TGlobal arrayTypeName) (ityToTermEnv env elem) Rig0
-ityToTermEnv env (ICell elem) = TApp (TGlobal cellTypeName) (ityToTermEnv env elem) Rig0
-ityToTermEnv env (IMArray elem) = TApp (TGlobal marrayTypeName) (ityToTermEnv env elem) Rig0
-ityToTermEnv env (IMDynArray elem) = TApp (TGlobal mdynArrayTypeName) (ityToTermEnv env elem) Rig0
+ityToTermEnv env (IArray elem) = TApp (TGlobal arrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env (ICell elem) = TApp (TGlobal cellTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env (IMArray elem) =
+  TApp (TGlobal marrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env (IMDynArray elem) =
+  TApp (TGlobal mdynArrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
 ityToTermEnv env IMBuffer = TGlobal mbufferTypeName
-ityToTermEnv env (IThread elem) = TApp (TGlobal threadTypeName) (ityToTermEnv env elem) Rig0
+ityToTermEnv env (IThread elem) =
+  TApp (TGlobal threadTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
 ityToTermEnv env IMutex = TGlobal mutexTypeName
 ityToTermEnv env ICondvar = TGlobal condvarTypeName
 ityToTermEnv env IAtomic = TGlobal atomicTypeName

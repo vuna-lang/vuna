@@ -109,7 +109,7 @@ lowerTermFuel fuel env st binders t =
                     )
           )
       TLam name rig slot sp body => lowerLamFuel (fuel - 1) env st binders name rig slot sp body
-      TApp f a rig => lowerAppFuel (fuel - 1) env st binders f a rig
+      TApp f a rig sp => lowerAppFuel (fuel - 1) env st binders f a rig sp
       TCon c args => lowerConAppFuel (fuel - 1) env st binders c args
       TMk c args => lowerConAppFuel (fuel - 1) env st binders c args
       -- R4：record 类型应用展开回 `TGlobal` 应用脊（产物与改造前逐字节一致）。
@@ -184,7 +184,7 @@ recordFieldNameAt i ((n, label) :: rest) = if n == i then OkC label else recordF
 -- | 把 `TRecord name args` 展开成等价 `TApp` 链。
 recordTermAsAppIn : Term -> List (Term, Rig) -> Term
 recordTermAsAppIn t [] = t
-recordTermAsAppIn t ((a, rig) :: rest) = recordTermAsAppIn (TApp t a rig) rest
+recordTermAsAppIn t ((a, rig) :: rest) = recordTermAsAppIn (TApp t a rig spanEmpty) rest
 
 -- | 顶层名引用：Nat / Fin 构造子 / 程序构造子 / 内建 / 普通运行时定义。
 -- 分支顺序固定（Zero → `0`；Succ → `@ir@natSucc`）：交换顺序会让产物与诊断漂移。
@@ -358,7 +358,7 @@ effResultTyOf t =
 
 headGlobalOf : Term -> Maybe String
 headGlobalOf (TGlobal g) = Just g
-headGlobalOf (TApp f _ _) = headGlobalOf f
+headGlobalOf (TApp f _ _ _sp) = headGlobalOf f
 headGlobalOf (TRecord g _) = Just g
 headGlobalOf _ = Nothing
 
@@ -413,18 +413,18 @@ peelLams (TLam _ _ _ _ body) = peelLams body
 peelLams t = t
 
 stripEraseHead : Term -> Term
-stripEraseHead (TApp (TGlobal g) x _) =
-  if g == primEraseName then stripEraseHead x else TApp (TGlobal g) x Rig1
+stripEraseHead (TApp (TGlobal g) x _ sp) =
+  if g == primEraseName then stripEraseHead x else TApp (TGlobal g) x Rig1 sp
 stripEraseHead t = t
 
 conHeadOf : Term -> Maybe String
 conHeadOf (TCon c _) = Just c
-conHeadOf (TApp f _ _) = conHeadOf f
+conHeadOf (TApp f _ _ _sp) = conHeadOf f
 conHeadOf _ = Nothing
 
 appHeadVarIdx : Term -> Maybe (String, Int)
 appHeadVarIdx (TVar name idx _) = Just (name, idx)
-appHeadVarIdx (TApp f a _) =
+appHeadVarIdx (TApp f a _ _sp) =
   case f of
     TGlobal g => if g == primEraseName then appHeadVarIdx a else Nothing
     _ => appHeadVarIdx f
@@ -456,7 +456,7 @@ nthTerm k xs =
 
 foldAppTerm : Term -> List (Term, Rig) -> Term
 foldAppTerm f [] = f
-foldAppTerm f (p :: rest) = foldAppTerm (TApp f (firstOf p) (secondOf p)) rest
+foldAppTerm f (p :: rest) = foldAppTerm (TApp f (firstOf p) (secondOf p) spanEmpty) rest
 
 isEffBuilder : Term -> Bool
 isEffBuilder field =
@@ -485,7 +485,7 @@ runtimeArg p = not (rigIsErased (secondOf p))
 -- | 字典项剥掉擦除的类型实参后指向的程序级字典名。
 dictNameOf : Term -> Maybe String
 dictNameOf (TGlobal d) = Just d
-dictNameOf (TApp f _ r) = if rigIsErased r then dictNameOf f else Nothing
+dictNameOf (TApp f _ r _sp) = if rigIsErased r then dictNameOf f else Nothing
 dictNameOf _ = Nothing
 
 -- | 投影调用 `p dict a…` → 字典字段应用（只在字段是 `Eff` thunk builder 时触发）。
@@ -510,20 +510,20 @@ effFieldAppIn env t =
         _ => Nothing
 
 -- 应用：先按构造子折叠（多维变体构造子是 tupled 的），再试内建内联 / `++` 展平 / 普通应用。
-lowerAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Check (Ir, LwSt)
-lowerAppFuel fuel env st binders f a rig =
+lowerAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
+lowerAppFuel fuel env st binders f a rig sp =
   if fuel <= 0 then
     icFuel "ir-lower"
   else if rigIsErased rig then
     lowerTermFuel (fuel - 1) env st binders f
   else
-    case flattenConApp (TApp f a rig) of
+    case flattenConApp (TApp f a rig sp) of
       Just (c, args) => lowerConAppFuel (fuel - 1) env st binders c args
       Nothing =>
-        case effFieldAppIn env (TApp f a rig) of
+        case effFieldAppIn env (TApp f a rig sp) of
           Just fieldApp => lowerTermFuel (fuel - 1) env st binders fieldApp
           Nothing =>
-            case flattenConcatChainIn (TApp f a rig) of
+            case flattenConcatChainIn (TApp f a rig sp) of
               Just parts =>
                 if listLength parts >= 3 then
                   Vuna.Compiler.Base.Common.bind (lowerTermsFuel (fuel - 1) env st binders parts) (
@@ -532,28 +532,41 @@ lowerAppFuel fuel env st binders f a rig =
                           (texts, st2) => OkC (IrConcatMany texts, st2)
                     )
                 else
-                  lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig)
-              Nothing => lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig)
+                  lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig sp) sp
+              Nothing => lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig sp) sp
 
-lowerPlainAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
-lowerPlainAppFuel fuel env st binders t =
+lowerPlainAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Span -> Check (Ir, LwSt)
+lowerPlainAppFuel fuel env st binders t sp =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
     case t of
-      TApp f a rig =>
+      TApp f a rig _sp =>
         case flattenIntrinsicAppIn t of
           Just (sym, args) =>
             if inlineArityMatchesIn (irRtSymText sym) args then
               Vuna.Compiler.Base.Common.bind (lowerInlineArgsFuel (fuel - 1) env st binders args) (
                   \p =>
                     case p of
-                      (irs, st2) => OkC (IrRtApp sym irs, st2)
+                      (irs, st2) => OkC (wrapRtLocIfRaises sp sym (IrRtApp sym irs), st2)
                 )
             else
-              lowerAppFallbackFuel (fuel - 1) env st binders f a rig
-          Nothing => lowerAppFallbackFuel (fuel - 1) env st binders f a rig
+              lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
+          Nothing => lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
       _ => icInternal "lowerPlainApp expects an application"
+
+-- | 可能失败的运行时调用点包一层源码位置标注（`Ir.Runtime.irRtLocSym`）。
+--
+-- 标注是**透明**的：OCaml 后端把它渲染成表达式级 `#line`（DWARF 与回栈落到具体
+-- 表达式），其它后端在入口剥掉（语义不变）。`spanEmpty` 或不会失败的内建不包。
+wrapRtLocIfRaises : Span -> IrRtSym -> Ir -> Ir
+wrapRtLocIfRaises sp sym inner =
+  if isSpanEmpty sp || not (irRtMayRaise sym) then
+    inner
+  else
+    IrRtApp
+      irRtLocSym
+      [IrStr (spanFile sp), IrInt (spanStartLine sp), IrInt (spanStartCol sp), inner]
 
 appTyOf : LwEnv -> List IrBinder -> Term -> Maybe (IrTy, IrTy)
 appTyOf env binders f =
@@ -578,8 +591,8 @@ appTyFrom env binders f irF =
     Just p => Just p
     Nothing => appTyOfIr irF
 
-lowerAppFallbackFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Check (Ir, LwSt)
-lowerAppFallbackFuel fuel env st binders f a _rig =
+lowerAppFallbackFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
+lowerAppFallbackFuel fuel env st binders f a _rig sp =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
@@ -590,9 +603,26 @@ lowerAppFallbackFuel fuel env st binders f a _rig =
               Vuna.Compiler.Base.Common.bind (lowerTermFuel (fuel - 1) env st1 binders a) (
                   \pa =>
                     case pa of
-                      (irA, st2) => OkC (IrApp (justAppTy (appTyFrom env binders f irF)) irF irA, st2)
+                      (irA, st2) =>
+                        let
+                          app = IrApp (justAppTy (appTyFrom env binders f irF)) irF irA
+                        in OkC (wrapAppLocIfRaises sp irF app, st2)
                 )
       )
+
+-- | 应用头（剥掉已应用的实参）是可能失败的内建时，把整个应用包位置标注。
+-- 这些内建（`arrayGet` / `prim_fail` 等）不在 `irInlineArity` 里，走 `IrApp` 路径。
+wrapAppLocIfRaises : Span -> Ir -> Ir -> Ir
+wrapAppLocIfRaises sp irF app =
+  case irHeadRtSym irF of
+    Just sym => wrapRtLocIfRaises sp sym app
+    Nothing => app
+
+irHeadRtSym : Ir -> Maybe IrRtSym
+irHeadRtSym (IrRt sym) = Just sym
+irHeadRtSym (IrApp _ f _) = irHeadRtSym f
+irHeadRtSym (IrCast _ _ inner) = irHeadRtSym inner
+irHeadRtSym _ = Nothing
 
 lowerInlineArgsFuel : Int -> LwEnv -> LwSt -> List IrBinder -> List (Term, Rig) -> Check (List Ir, LwSt)
 lowerInlineArgsFuel fuel env st binders [] = if fuel <= 0 then icFuel "ir-lower" else OkC ([], st)
@@ -632,7 +662,7 @@ lowerTermsFuel fuel env st binders (t :: rest) =
 
 -- `++` 应用树展平成叶子列表（右结合 / 左结合都吃）；非 `++` 根返回 Nothing。
 flattenConcatChainIn : Term -> Maybe (List Term)
-flattenConcatChainIn (TApp (TApp head l rl) r rr) =
+flattenConcatChainIn (TApp (TApp head l rl _sp) r rr _sp2) =
   if rigIsErased rl || rigIsErased rr then
     Nothing
   else
@@ -645,9 +675,9 @@ concatLeavesIn : Term -> List Term
 concatLeavesIn t = concatLeavesGo t []
 
 concatLeavesGo : Term -> List Term -> List Term
-concatLeavesGo (TApp (TApp head l rl) r rr) acc =
+concatLeavesGo (TApp (TApp head l rl _sp) r rr _sp2) acc =
   let
-    whole = TApp (TApp head l rl) r rr
+    whole = TApp (TApp head l rl spanEmpty) r rr spanEmpty
   in if rigIsErased rl || rigIsErased rr then
     whole :: acc
   else
@@ -1303,7 +1333,7 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
                 TType _ => icInternal "record update body is not a constructor application"
                 TPi _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TLam _ _ _ _ _ => icInternal "record update body is not a constructor application"
-                TApp _ _ _ => icInternal "record update body is not a constructor application"
+                TApp _ _ _ _sp => icInternal "record update body is not a constructor application"
                 TCase _ _ => icInternal "record update body is not a constructor application"
                 TProj _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TRecUpd _ _ _ _ _ => icInternal "record update body is not a constructor application"

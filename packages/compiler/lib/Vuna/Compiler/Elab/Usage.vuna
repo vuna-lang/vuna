@@ -194,7 +194,7 @@ checkTerm ec sp env t =
       in Vuna.Compiler.Base.Common.step
         (checkTerm ecW sp env2 body)
         (\u => \ec2 => Vuna.Compiler.Base.Common.step (checkLamBinder ec2 bsp mEdit name rig u) (\rest => \ec3 => OkC (rest, ec3)))
-    TApp f a rig =>
+    TApp f a rig _sp =>
       Vuna.Compiler.Base.Common.step
         (checkTerm ec sp env f)
         (\uf => \ec1 => if isRigZero rig then OkC (uf, ec1) else Vuna.Compiler.Base.Common.step (checkTerm ec1 sp env a) (\ua => \ec2 => OkC (uAdd uf (uScale rig ua), ec2)))
@@ -327,7 +327,7 @@ capCheckFuel fuel ec sp t allowed =
         case lamMarkOf slot of
           LamLinearClosure => if allowed then capCheckFuel (fuel - 1) ec sp body False else tcErr1 sp (LinearCaptureEscapes name) name
           LamPlain => capCheckFuel (fuel - 1) ec sp body False
-      TApp f a rig => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp f True) (\_ => if isRigZero rig then capCheckFuel (fuel - 1) ec sp a False else capCheckFuel (fuel - 1) ec sp a (rigIsLinear rig))
+      TApp f a rig _sp => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp f True) (\_ => if isRigZero rig then capCheckFuel (fuel - 1) ec sp a False else capCheckFuel (fuel - 1) ec sp a (rigIsLinear rig))
       TCon c args => capArgsFuel fuel ec sp c args
       TMk c args => capArgsFuel fuel ec sp c args
       TRecord c args => capArgsFuel fuel ec sp c args

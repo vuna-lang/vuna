@@ -58,7 +58,7 @@ knownTypeHead datas g =
 export termRepresentable : List DtData -> Term -> Bool
 termRepresentable datas (TPi name implicit rig dom cod) =
   termRepresentable datas dom && termRepresentable datas cod
-termRepresentable datas (TApp f a rig) = termAppHeadRepresentable datas f
+termRepresentable datas (TApp f a rig _sp) = termAppHeadRepresentable datas f
 termRepresentable datas (TGlobal g) = knownTypeHead datas g
 -- record 类型应用（`TRecord`）与 `TGlobal` 应用同判——看族头是否可命名。
 termRepresentable datas (TRecord name args) = knownTypeHead datas name
@@ -68,7 +68,7 @@ termRepresentable datas t = False
 -- | 应用脊的头部是否为可命名类型（沿 App 递归剥到全局头）。
 termAppHeadRepresentable : List DtData -> Term -> Bool
 termAppHeadRepresentable datas (TGlobal g) = knownTypeHead datas g
-termAppHeadRepresentable datas (TApp f a rig) = termAppHeadRepresentable datas f
+termAppHeadRepresentable datas (TApp f a rig _sp) = termAppHeadRepresentable datas f
 termAppHeadRepresentable datas t = False
 
 -- 构造子第 i 个 telescope binder 的域（0 基，按完整 telescope 计）。

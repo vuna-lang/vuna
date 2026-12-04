@@ -137,7 +137,7 @@ export record DtInst(..) where
 -- 非全局头（元变量/局部变量/lambda/…）返回 Nothing。实例头识别、族名提取共用它。
 -- | 把项拆成「全局头 + 带 multiplicity 的实参表」（如 `Dict_C a` 拆成 `(Dict_C, [a])`）；头不是全局名时返回 Nothing。
 export flattenTaggedApp : Term -> Maybe (String, List (Term, Rig))
-flattenTaggedApp (TApp f a rig) =
+flattenTaggedApp (TApp f a rig _sp) =
   case flattenTaggedApp f of
     Just (g, args) => Just (g, append args [(a, rig)])
     Nothing => Nothing

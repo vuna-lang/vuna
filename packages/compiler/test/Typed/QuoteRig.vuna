@@ -66,28 +66,28 @@ demoEc =
 quoteWithGlobalRigs : Bool
 quoteWithGlobalRigs =
   case quoteWith (argRigsOfEc demoEc) 0 demoValue of
-    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0) (TInt 4) Rig1 => True
+    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0 _sp) (TInt 4) Rig1 _sp2 => True
     _ => False
 
 substTblKeepsRigs : Bool
 substTblKeepsRigs =
   case substSolvedMetasAtTblWith (argRigsOfEc demoEc) (ecSolTbl demoEc) 0 (TMeta 0) of
-    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0) (TInt 4) Rig1 => True
+    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0 _sp) (TInt 4) Rig1 _sp2 => True
     _ => False
 
 substTblDefaultOmega : Bool
 substTblDefaultOmega =
   case substSolvedMetasAtTbl (ecSolTbl demoEc) 0 (TMeta 0) of
-    TApp (TApp (TGlobal "demoInst") (TInt 3) RigOmega) (TInt 4) RigOmega => True
+    TApp (TApp (TGlobal "demoInst") (TInt 3) RigOmega _sp) (TInt 4) RigOmega _sp2 => True
     _ => False
 
 -- Dict 的恢复路径与通用 quote 走同一份来源：同一值两条路径必须逐位相等。
 dictPathAgrees : Bool
 dictPathAgrees =
   case substDictTerm demoEc (TMeta 0) of
-    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0) (TInt 4) Rig1 =>
+    TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0 _sp) (TInt 4) Rig1 _sp2 =>
       case quoteWith (argRigsOfEc demoEc) 0 demoValue of
-        TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0) (TInt 4) Rig1 => True
+        TApp (TApp (TGlobal "demoInst") (TInt 3) Rig0 _sp) (TInt 4) Rig1 _sp2 => True
         _ => False
     _ => False
 

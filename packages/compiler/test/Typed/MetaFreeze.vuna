@@ -116,7 +116,7 @@ runtimeMetaInvalidOk =
     cp =
       CachedProgram
         []
-        [DtDef "e" (TType (levelOfInt 0)) (TApp (TGlobal "g") (TMeta 0) Rig1) Nothing]
+        [DtDef "e" (TType (levelOfInt 0)) (TApp (TGlobal "g") (TMeta 0) Rig1 spanEmpty) Nothing]
         []
         []
         []
