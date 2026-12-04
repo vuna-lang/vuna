@@ -12,7 +12,8 @@
 -- codeAction：lint finding（可自动修复）→ quick fix TextEdit（内嵌诊断与 publishDiagnostics
 -- 同源）；全文档 fix all 走 `Command`（`vuna.fixAllLint` + workspace/executeCommand）；光标在洞
 -- 上时按上下文 data / record binder 生成 `case split on <name>`（`refactor.rewrite`，构造子解析是
--- parse 级）。
+-- parse 级）。lint 配置走 `Vuna.Lint.Config.loadLintConfigForFile`：按**文件**语义，只取规则
+-- 严重度，不查 `[lint] exclude`（exclude 只作用于 CLI 的目录展开）。
 --
 -- documentSymbol：AST 声明树（data / record / class 带子节点），selectionRange 精确落名字。
 --
