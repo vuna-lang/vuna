@@ -1270,10 +1270,14 @@ let dtp_child_any () =
     if Atomic.get dtp_child_pids.(i) <> 0 then any := true
   done;
   !any
-(* 终止类信号的统一出口：先 TERM，宽限内仍在就 KILL，最后恢复默认处理器重发同一个信号——
-   退出状态保持「被信号终止」，而不是一个普通退出码。 *)
-let dtp_kill_children_and_die (sig_ : int) =
-  dtp_child_kill Sys.sigterm;
+(* 终止流程已经开始：并行 domain 里刚 spawn 的子进程要立刻收掉，否则它会从收尾的
+   子进程表扫过之后才登记，父进程按信号退出后留成孤儿。 *)
+let dtp_terminating = ref false
+(* 终止类信号的统一出口：先把 `first` 发给子进程，宽限内仍在就 KILL，最后恢复默认处理器
+   重发 `sig_`——退出状态保持「被信号终止」，而不是一个普通退出码。 *)
+let dtp_terminate_children_and_die (first : int) (sig_ : int) =
+  dtp_terminating := true;
+  dtp_child_kill first;
   let rec grace n =
     if n > 0 && dtp_child_any () then begin
       Unix.sleepf 0.02;
@@ -1284,12 +1288,17 @@ let dtp_kill_children_and_die (sig_ : int) =
   if dtp_child_any () then dtp_child_kill Sys.sigkill;
   Sys.set_signal sig_ Sys.Signal_default;
   (try Unix.kill (Unix.getpid ()) sig_ with _ -> exit (128 + sig_))
-(* 首次起子进程时装上转发器：没有子进程的程序行为不变。SIGINT 只转发、自己不退
-   （插件如何处理 Ctrl-C 由插件决定）；TERM / HUP / QUIT 转发后跟随退出。 *)
+(* 首次起子进程时装上终止转发：没有子进程的程序行为不变。TERM / HUP / QUIT / INT 都是
+   「先转给子进程、再按原信号退出」；INT 先发 INT，其余先发 TERM。Ctrl-C 要停掉整棵命令树：
+   只转发不退会让插件的循环把当前子进程的失败当成一项结果，接着跑下一项。 *)
 let dtp_children_armed = ref false
+let dtp_kill_children_and_die sig_ =
+  dtp_terminate_children_and_die Sys.sigterm sig_
 let dtp_handle_term sig_ _ =
   (try dtp_kill_children_and_die sig_ with _ -> exit (128 + sig_))
-let dtp_handle_int _ = dtp_child_kill Sys.sigint
+let dtp_handle_int _ =
+  (try dtp_terminate_children_and_die Sys.sigint Sys.sigint
+   with _ -> exit (128 + Sys.sigint))
 let dtp_arm_children () =
   if not !dtp_children_armed then begin
     dtp_children_armed := true;
@@ -1307,6 +1316,7 @@ let dtp_spawn_prog (prog : string) (argv : string array) : int =
   dtp_arm_children ();
   let pid = Unix.create_process prog argv Unix.stdin Unix.stdout Unix.stderr in
   dtp_child_add pid;
+  if !dtp_terminating then (try Unix.kill pid Sys.sigkill with _ -> ());
   pid
 (* 起 `/bin/sh -c cmd` 并等它，返回退出码；被信号终止时给 255（与 `Sys.command` 同口径，
    下游 `processRunIn` 的调用点行为不变）。子进程留在前台进程组：交互子进程读终端、

@@ -1,0 +1,11 @@
+# 121) Ctrl-C（SIGINT）停掉整棵命令树：路由层 vuna → 插件 vuna-test → 正在跑的 case。
+#      只转发不退会让 test 插件把当前 case 记成失败后再接着跑下一个 case。
+#
+#      用两个 `sleep 300` 的 case（默认 `--jobs 1`，串行）和一个独立会话跑内层 runner：
+#      给会话的进程组发 INT（等价终端 Ctrl-C），断言 leader 以 130 退出、组内没有残留、
+#      当前 case 命令（timeout 管理的进程组）也退出。失败路径自己把进程组收掉。
+# requires: setsid
+# requires: pgrep
+run: sh -c 'set -u; rm -rf "$TMPDIR/s121"; mkdir -p "$TMPDIR/s121/pkg/test/case"; printf "[package]\nname = \"s121\"\n\n[test.family.steps]\ndir = \"test/case\"\nkind = \"steps\"\n" > "$TMPDIR/s121/pkg/vuna.toml"; printf "run: sh -c \"echo \\$\\$ > %s/s121/case.pid; exec sleep 300\"\nexit: 0\n" "$TMPDIR" > "$TMPDIR/s121/pkg/test/case/a.steps"; printf "run: sleep 300\nexit: 0\n" > "$TMPDIR/s121/pkg/test/case/b.steps"'
+run: sh -c 'set -u; VUNA_PKG_STATE="$TMPDIR/s121/state" setsid "$VUNA" test --cache-dir "$TMPDIR/s121/cache" "$TMPDIR/s121/pkg" >"$TMPDIR/s121/log" 2>&1 & p=$!; i=0; while [ "$i" -lt 200 ] && [ ! -s "$TMPDIR/s121/case.pid" ]; do i=$((i+1)); sleep 0.05; done; if [ ! -s "$TMPDIR/s121/case.pid" ]; then echo "first case did not start"; cat "$TMPDIR/s121/log"; kill -KILL -"$p" 2>/dev/null; exit 1; fi; kill -INT -"$p"; i=0; while [ "$i" -lt 100 ]; do if ! kill -0 "$p" 2>/dev/null && ! pgrep -g "$p" >/dev/null 2>&1; then break; fi; i=$((i+1)); sleep 0.1; done; if kill -0 "$p" 2>/dev/null || pgrep -g "$p" >/dev/null 2>&1; then echo "alive after SIGINT"; ps -eo pid=,pgid=,stat=,comm= | grep " $p " || true; kill -KILL -"$p" 2>/dev/null; exit 1; fi; wait "$p"; code=$?; if [ "$code" -ne 130 ]; then echo "exit $code, want 130"; exit 1; fi; child=$(cat "$TMPDIR/s121/case.pid" 2>/dev/null || echo 0); i=0; while [ "$i" -lt 100 ] && kill -0 "$child" 2>/dev/null; do i=$((i+1)); sleep 0.05; done; if [ "$child" -gt 0 ] && kill -0 "$child" 2>/dev/null; then echo "case command $child survived SIGINT"; kill -KILL "$child" 2>/dev/null; exit 1; fi'
+exit: 0
