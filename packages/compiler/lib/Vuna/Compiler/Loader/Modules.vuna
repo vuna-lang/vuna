@@ -354,14 +354,16 @@ missingModule : String -> Check a
 missingModule name =
   icInternal "module ${name} is not loaded (import list and module table disagree)"
 
-export moduleDecls : List Module -> String -> Check (List Decl)
-moduleDecls modules name =
-  case findModule modules name of
-    Just (Module mname mpkg imports imps decls exports fx _ _ _ _ hasInst) => OkC decls
+-- | 表版本的 `moduleDecls`：解析期热路径。
+export moduleDeclsIn : HashMap String Module -> String -> Check (List Decl)
+moduleDeclsIn tbl name =
+  case findModuleIn tbl name of
+    Just m => OkC (moduleDeclsOf m)
     Nothing => missingModule name
 
 -- | 把 import/限定名里的路径解析成真实模块名：先查直接模块；不是真实模块时按
--- 「最长已加载模块前缀 + 命名空间路径」解析。供 `exportsOf` / 索引查询使用。
+-- 「最长已加载模块前缀 + 命名空间路径」解析。列表口径的固定成本是 O(模块数)，
+-- 解析期一律走 `resolveModuleNameIn`（同一真源，查表）。
 export resolveModuleName : List Module -> String -> Maybe String
 resolveModuleName modules name =
   case findModule modules name of
@@ -377,8 +379,8 @@ export moduleTblOf : List Module -> HashMap String Module
 moduleTblOf modules =
   HashMap.insertAll (map (\m => (moduleNameOf m, m)) modules) (HashMap.fromList [])
 
--- | `resolveModuleName` 的表版本。名字不是真实模块时退回命名空间路径解析
--- （罕见路径，按需把表展回列表）。
+-- | `resolveModuleName` 的表版本。名字不是真实模块时按命名空间路径解析
+-- （走 `walkNamespaceIndexIn`，不再把表展回列表）。
 export resolveModuleNameIn : HashMap String Module -> String -> Maybe String
 resolveModuleNameIn tbl name =
   case HashMap.lookup name tbl of
@@ -388,6 +390,19 @@ resolveModuleNameIn tbl name =
         segs = splitOnDot name
       in resolvePathModuleIn tbl segs (List.length segs - 1)
 
+-- | 表版本的 `findModule`：先按真实模块名查表；不是真实模块时按「最长已加载
+-- 模块前缀 + 命名空间路径」解析（与 `resolveModuleName` 同口径，不线扫模块表）。
+export findModuleIn : HashMap String Module -> String -> Maybe Module
+findModuleIn tbl name =
+  case HashMap.lookup name tbl of
+    Just m => Just m
+    Nothing =>
+      let
+        segs = splitOnDot name
+      in case resolvePathModuleIn tbl segs (List.length segs - 1) of
+        Just real => HashMap.lookup real tbl
+        Nothing => Nothing
+
 resolvePathModuleIn : HashMap String Module -> List String -> Int -> Maybe String
 resolvePathModuleIn tbl segs n =
   if n < 1 then
@@ -396,7 +411,7 @@ resolvePathModuleIn tbl segs n =
     let
       joined = joinDots (takeSegsLocal n segs)
     in case HashMap.lookup joined tbl of
-      Just _ => walkNamespaceIndex (map secondOf (HashMap.toList tbl)) joined (dropFirst n segs)
+      Just _ => walkNamespaceIndexIn tbl joined (dropFirst n segs)
       Nothing => resolvePathModuleIn tbl segs (n - 1)
 
 resolvePathModule : List Module -> List String -> Int -> Maybe String
@@ -410,17 +425,12 @@ resolvePathModule modules segs n =
       Just _ => walkNamespaceIndex modules joined (dropFirst n segs)
       Nothing => resolvePathModule modules segs (n - 1)
 
-export exportsOf : List Module -> String -> Check (List ExportEntry)
-exportsOf modules name =
-  case findModule modules (resolvedName modules name) of
-    Just (Module mname mpkg imports imps decls exports fx _ _ _ _ _) => OkC exports
+-- | 表版本的 `exportsOf`：真实模块名直接查表，命名空间路径按同一套路径解析。
+export exportsOfIn : HashMap String Module -> String -> Check (List ExportEntry)
+exportsOfIn tbl name =
+  case findModuleIn tbl name of
+    Just m => OkC (moduleExportsOf m)
     Nothing => missingModule name
-
-resolvedName : List Module -> String -> String
-resolvedName modules name =
-  case resolveModuleName modules name of
-    Just real => real
-    Nothing => name
 
 -- | 把 import 里写的路径名（`Base.Effect.Types`）归一成真实模块名
 -- （`Base.Effect.Types`）。加载后的模块表按真实模块名索引，后续按 import 名查模块表的地方
@@ -453,12 +463,6 @@ entriesByName name idx =
   case HashMap.lookup name idx of
     Just es => es
     Nothing => []
-
-export exportIndexOfModule : List Module -> String -> Check (HashMap String (List ExportEntry))
-exportIndexOfModule modules name =
-  case findModule modules (resolvedName modules name) of
-    Just m => OkC m.moduleExportIndexOf
-    Nothing => missingModule name
 
 -- | 表版本的 `exportIndexOfModule`（解析期热路径：每次按名字查导出都走这里）。
 -- 真实模块名是常见路径，只查一次表；只有命名空间路径才走回退解析。
@@ -583,60 +587,15 @@ modulesExportingCtorFromIdx idxs name = modulesExportingFromIdx findExportCtorsI
 export modulesExportingTypeFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
 modulesExportingTypeFromIdx idxs name = modulesExportingFromIdx findExportTypesIn idxs name
 
-modulesExportingValueFrom : (String -> Check (HashMap String (List ExportEntry))) -> List String -> String -> Check (List (String, ExportEntry))
-modulesExportingValueFrom idxOf [] name = OkC []
-modulesExportingValueFrom idxOf (m :: rest) name =
-  Vuna.Compiler.Base.Common.bind (idxOf m) (
-      \idx =>
-        case findExportValuesIn idx name of
-          [] => modulesExportingValueFrom idxOf rest name
-          entries => Vuna.Compiler.Base.Common.bind (modulesExportingValueFrom idxOf rest name) (\more => OkC (append (map (\e => (m, e)) entries) more))
-    )
-
-export modulesExportingValue : List Module -> List Import -> String -> Check (List (String, ExportEntry))
-modulesExportingValue modules imports name =
-  modulesExportingValueFrom (exportIndexOfModule modules) (openModuleNames imports) name
-
--- | 表版本（解析期热路径）。
+-- | 解析期热路径：直接扫命名空间里预算好的 open 导出索引（唯一实现，列表口径也走这里）。
 export modulesExportingValueIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
 modulesExportingValueIn tbl names name = modulesExportingValueFromIdx (openIndicesOf tbl names) name
 
--- | 在给定的多个模块里找同名构造子的导出条目（每个模块可贡献多条）。
-modulesExportingCtorFrom : (String -> Check (HashMap String (List ExportEntry))) -> List String -> String -> Check (List (String, ExportEntry))
-modulesExportingCtorFrom idxOf [] name = OkC []
-modulesExportingCtorFrom idxOf (m :: rest) name =
-  Vuna.Compiler.Base.Common.bind (idxOf m) (
-      \idx =>
-        let
-          found = findExportCtorsIn idx name
-        in Vuna.Compiler.Base.Common.bind (modulesExportingCtorFrom idxOf rest name) (\more => OkC (append (map (\e => (m, e)) found) more))
-    )
-
-export modulesExportingCtor : List Module -> List Import -> String -> Check (List (String, ExportEntry))
-modulesExportingCtor modules imports name =
-  modulesExportingCtorFrom (exportIndexOfModule modules) (openModuleNames imports) name
-
--- | 表版本（解析期热路径）。
 export modulesExportingCtorIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
 modulesExportingCtorIn tbl names name = modulesExportingCtorFromIdx (openIndicesOf tbl names) name
 
-modulesExportingTypeFrom : (String -> Check (HashMap String (List ExportEntry))) -> List String -> String -> Check (List (String, ExportEntry))
-modulesExportingTypeFrom idxOf [] name = OkC []
-modulesExportingTypeFrom idxOf (m :: rest) name =
-  Vuna.Compiler.Base.Common.bind (idxOf m) (
-      \idx =>
-        case findExportTypesIn idx name of
-          [] => modulesExportingTypeFrom idxOf rest name
-          entries => Vuna.Compiler.Base.Common.bind (modulesExportingTypeFrom idxOf rest name) (\more => OkC (append (map (\e => (m, e)) entries) more))
-    )
-
--- | 表版本（解析期热路径）。
 export modulesExportingTypeIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
 modulesExportingTypeIn tbl names name = modulesExportingTypeFromIdx (openIndicesOf tbl names) name
-
-export modulesExportingType : List Module -> List Import -> String -> Check (List (String, ExportEntry))
-modulesExportingType modules imports name =
-  modulesExportingTypeFrom (exportIndexOfModule modules) (openModuleNames imports) name
 
 -- 重导出时同名可能来自多个模块；只要 target 相同就不是歧义（门面伞模块常见）。
 sameTargetRest : ExportEntry -> List (a, ExportEntry) -> Bool
@@ -727,19 +686,23 @@ findModuleFile roots name importerPkg importerSpan =
       )
 
 -- | 在模块 `m` 的命名空间导出里按最长点号前缀走路径，返回最终目标模块名。
--- 目标模块必须已加载（它是 m 的依赖）。
+-- 目标模块必须已加载（它是 m 的依赖）。列表口径按需建一次表后走同一实现。
 export walkNamespaceIndex : List Module -> String -> List String -> Maybe String
-walkNamespaceIndex modules m segs = walkNamespaceIndexFuel (1 + List.length segs) modules m segs
+walkNamespaceIndex modules m segs = walkNamespaceIndexIn (moduleTblOf modules) m segs
+
+-- | 表版本的 `walkNamespaceIndex`：命名空间路径逐跳查表，不把模块表展回列表。
+export walkNamespaceIndexIn : HashMap String Module -> String -> List String -> Maybe String
+walkNamespaceIndexIn tbl m segs = walkNamespaceIndexInFuel (1 + List.length segs) tbl m segs
 
 export moduleExportIndexOfOf : Module -> HashMap String (List ExportEntry)
 moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ idx _ _) = idx
 
-walkNamespaceIndexFuel : Int -> List Module -> String -> List String -> Maybe String
-walkNamespaceIndexFuel fuel modules m segs =
+walkNamespaceIndexInFuel : Int -> HashMap String Module -> String -> List String -> Maybe String
+walkNamespaceIndexInFuel fuel tbl m segs =
   if fuel <= 0 then
     Nothing
   else
-    case findModule modules m of
+    case HashMap.lookup m tbl of
       Nothing => Nothing
       Just md =>
         if List.length segs <= 0 then
@@ -747,7 +710,7 @@ walkNamespaceIndexFuel fuel modules m segs =
         else
           case longestIndexPrefix (moduleExportIndexOfOf md) segs (List.length segs) of
             Nothing => Nothing
-            Just (target, k) => walkNamespaceIndexFuel (fuel - 1) modules target (dropFirst k segs)
+            Just (target, k) => walkNamespaceIndexInFuel (fuel - 1) tbl target (dropFirst k segs)
 
 longestIndexPrefix : HashMap String (List ExportEntry) -> List String -> Int -> Maybe (String, Int)
 longestIndexPrefix idx segs k =
