@@ -141,21 +141,33 @@ export renderSummary : Summary -> String
 renderSummary s =
   "${strFromInt s.summaryTotal} case(s), ${strFromInt s.summaryFailed} failed, ${strFromInt s.summarySkipped} skipped"
 
--- | 内部：结果的 id（显式投影）。
-resultIdOf : CaseResult -> String
+-- | 结果的 id（显式投影）。
+export resultIdOf : CaseResult -> String
 resultIdOf r = r.resultId
 
--- | 内部：结果的耗时（显式投影）。
-resultMsOf : CaseResult -> Int
+-- | 结果的耗时（显式投影）。
+export resultMsOf : CaseResult -> Int
 resultMsOf r = r.resultMs
 
--- | 内部：结果的 bundle（显式投影）。
-resultBundleOf : CaseResult -> Bundle
+-- | 结果的 bundle（显式投影）。
+export resultBundleOf : CaseResult -> Bundle
 resultBundleOf r = r.resultBundle
 
 -- | 结果的状态（显式投影）。
 export statusOf : CaseResult -> Status
 statusOf r = r.resultStatus
+
+-- | 断言总数（来自 bundle）。
+export checksOf : CaseResult -> Int
+checksOf r = expectationCount (resultBundleOf r)
+
+-- | 失败断言数（来自 bundle）。
+export failureCountOf : CaseResult -> Int
+failureCountOf r = failureCount (resultBundleOf r)
+
+-- | 通过断言数（来自 bundle）。
+export passedCountOf : CaseResult -> Int
+passedCountOf r = checksOf r - failureCountOf r
 
 -- | 内部：case id（显式投影）。
 caseIdOf : Case -> String
