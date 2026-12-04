@@ -20,6 +20,7 @@ import Base.Effect.Process
 import Test.Case
 import Test.Engine
 import Test.Env
+import Test.Expect
 import Test.HostReal
 import Test.Project
 import Test.Report
@@ -63,6 +64,7 @@ runTypedModule caseKey casePrefix cases =
     else
       do
         results <- runProjectMixed (\i, op => runHostReal i op) effective env project
+        writeInnerResults results
         if exitCode effective results == 0 then
           pure ""
         else
@@ -70,6 +72,22 @@ runTypedModule caseKey casePrefix cases =
             _ <- consoleEprint (renderPretty results ++ "\n")
             _ <- exitWith 1
             pure ""
+
+-- | 把 inner case 结果写成 TSV（`id<TAB>status<TAB>ms`），供外层做结构化报告。
+writeInnerResults : Member nFs FsOp r, Member nEnv EnvOp r => List CaseResult -> Eff r Unit
+writeInnerResults results =
+  do
+    path <- envGetEnv "VUNA_TYPED_RESULTS"
+    if path == "" then
+      pure MkUnit
+    else
+      do
+        let text = join "\n" (map innerResultLine results)
+        _ <- fsWriteFile path (if text == "" then "" else text ++ "\n")
+        pure MkUnit
+
+innerResultLine : CaseResult -> String
+innerResultLine r = "${resultIdOf r}\t${statusText (statusOf r)}\t${strFromInt (resultMsOf r)}"
 
 -- | 读运行目录；`VUNA_TYPED_REPO` 由适配层注入，不再把路径烧进 wrapper 源码。
 readRunEnv : Member n EnvOp r => String -> Eff r Env
