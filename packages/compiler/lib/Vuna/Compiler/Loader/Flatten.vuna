@@ -952,6 +952,34 @@ packageExportRoots ctx entry =
       else
         []
 
+-- | 预置模块（来自依赖接口）的 import 也要进入加载队列。
+--
+-- `loadAll` 命中已加载模块会直接返回，不会展开它的 import；预置模块因此不能只放进
+-- `modules`。否则「测试依赖模块 import 根包模块」这类回边只留在接口的 import 表里，
+-- 根包模块不进模块图 / unit owner，codegen 会把它当无限定全局名。
+preloadedImportNamesOf : Module -> List String
+preloadedImportNamesOf m =
+  List.append
+    (List.map importName m.moduleImportsOf)
+    (List.map importName m.moduleImplicitImportsOf)
+
+preloadedImports : Maybe (List String) -> List Module -> List Import
+preloadedImports allowed preloaded =
+  let
+    names = List.nubNames (List.concatMap preloadedImportNamesOf preloaded)
+    visible =
+      case allowed of
+        Nothing => names
+        Just exports => List.filter (\n => memName n exports) names
+  in map (\n => Import n False Nothing noNodeRef) visible
+
+-- | 当前 root 的导出模块名；`Nothing` = 全部可见（预置 import 不过滤）。
+rootExportsOf : PackageContext -> Maybe (List String)
+rootExportsOf ctx =
+  case contextPackageOf ctx of
+    Nothing => Nothing
+    Just pkg => packageExports pkg
+
 -- | 入口闭包的模块加载：先入口自己的 import（+ 隐式 Prelude），再本包导出面。
 -- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `app/`。
 -- 与入口 import 重叠的模块在第一遍已命中，`loadAll` 不重复加载也不改变顺序。
@@ -966,7 +994,7 @@ loadEntryClosure ctx rset entry allowApp preloaded imports implicit =
         allowApp
         preloaded
         []
-        (append imports implicit)
+        (append imports (append implicit (preloadedImports (rootExportsOf ctx) preloaded)))
     case modulesR of
       ErrC e => pure (ErrC e)
       OkC modules => loadAll loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx entry)
@@ -1031,7 +1059,15 @@ loadProjectModulesWithPreloaded ctx names preloaded =
     entryImports = map (\n => Import n False Nothing noNodeRef) names
     rset = rootSetFor ctx
   in do
-    modulesR <- loadAll loaderFuel rset (contextPackageName ctx) False preloaded [] entryImports
+    modulesR <-
+      loadAll
+        loaderFuel
+        rset
+        (contextPackageName ctx)
+        False
+        preloaded
+        []
+        (append entryImports (preloadedImports (rootExportsOf ctx) preloaded))
     pure (
         case modulesR of
           ErrC e => ErrC e
@@ -1072,7 +1108,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
                     ErrC e => pure (ErrC e)
                     OkC implicit =>
                       do
-                        modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath label) preloaded [] (append imports implicit)
+                        modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath label) preloaded [] (append imports (append implicit (preloadedImports (rootExportsOf ctx) preloaded)))
                         pure (
                             case modulesR of
                               ErrC e => ErrC e
@@ -1132,7 +1168,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
                       ErrC e => pure (ErrC e)
                       OkC implicit =>
                         do
-                          modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath label) preloaded [] (append imports implicit)
+                          modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (isAppSourcePath label) preloaded [] (append imports (append implicit (preloadedImports (rootExportsOf ctx) preloaded)))
                           case modulesR of
                             ErrC e => pure (ErrC e)
                             OkC modules =>

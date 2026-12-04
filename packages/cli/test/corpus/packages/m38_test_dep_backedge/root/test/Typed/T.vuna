@@ -1,0 +1,12 @@
+module Typed.T where
+
+import Base
+import Base.Effect.Core
+import Helper
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+
+export cases : List Case
+cases = [caseOf "backedge/helper" (check (expectEq "helper" "42" (strFromInt helperVal)))]

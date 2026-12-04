@@ -1,0 +1,4 @@
+module Root where
+
+export rootVal : Int
+rootVal = 41
