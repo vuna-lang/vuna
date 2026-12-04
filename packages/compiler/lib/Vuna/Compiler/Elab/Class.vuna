@@ -1706,9 +1706,10 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
       lvl = ctxDepth ctx
       v = freshVarValue pname lvl
       ctx2 = ctxBindValue pname dom ctx
+      ecA = ctxRecordBinder pname binderSp ctx2 ec
     in Vuna.Compiler.Base.Common.bind (rigForLinearDomain ec sp pname rig dom) (
         \erasure =>
-          Vuna.Compiler.Base.Common.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body (applyClosure clo v) sp) (
+          Vuna.Compiler.Base.Common.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body (applyClosure clo v) sp) (
               \p =>
                 case p of
                   (inner, ec1) =>
@@ -1743,35 +1744,36 @@ elabFunDefMulti : List (String, Term) -> Ctx -> Ec -> List (List Pat, Expr) -> V
 elabFunDefMulti globals ctx0 ec clauses expected sp =
   let
     _ = log! "debug" "MULTI"
-  in Vuna.Compiler.Base.Common.bind
-    (obsCheck "vuna.elab.pats" (\_ => resolveOverFunPats ec ctx0 expected clauses))
-    (
-      \r =>
-        case r of
-          (clauses2, ec1) =>
-            let
-              table = ctorFamilyTable ec1
-              reachCheck = if needsReachOracle table clauses2 then obsCheck "vuna.elab.pats" (\_ => firstColumnCover ec1 ctx0 expected) else OkC Nothing
-            in Vuna.Compiler.Base.Common.bind reachCheck (
-                \reach =>
-                  Vuna.Compiler.Base.Common.bind (
-                      obsCheck "vuna.elab.pats" (
-                          \_ =>
-                            if firstColumnIsNat ec1 ctx0 expected && allPIntFirstCol clauses2 then
+  in Vuna.Compiler.Base.Common.bind (recordClauses ctx0 expected clauses ec) (
+      \ec0 =>
+        Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.pats" (\_ => resolveOverFunPats ec0 ctx0 expected clauses)) (
+            \r =>
+              case r of
+                (clauses2, ec1) =>
+                  let
+                    table = ctorFamilyTable ec1
+                    reachCheck = if needsReachOracle table clauses2 then obsCheck "vuna.elab.pats" (\_ => firstColumnCover ec1 ctx0 expected) else OkC Nothing
+                  in Vuna.Compiler.Base.Common.bind reachCheck (
+                      \reach =>
+                        Vuna.Compiler.Base.Common.bind (
+                            obsCheck "vuna.elab.pats" (
+                                \_ =>
+                                  if firstColumnIsNat ec1 ctx0 expected && allPIntFirstCol clauses2 then
+                                    let
+                                      missing = if firstPIntHasZero clauses2 then ctorDisplayName natSuccCtor else ctorDisplayName natZeroCtor
+                                    in tcErr1 (firstPatSpan clauses2) (NotExhaustive missing) missing
+                                  else
+                                    multiToExprWith reach table clauses2
+                              )
+                          ) (
+                            \bodyExpr =>
                               let
-                                missing = if firstPIntHasZero clauses2 then ctorDisplayName natSuccCtor else ctorDisplayName natZeroCtor
-                              in tcErr1 (firstPatSpan clauses2) (NotExhaustive missing) missing
-                            else
-                              multiToExprWith reach table clauses2
-                        )
-                    ) (
-                      \bodyExpr =>
-                        let
-                          _ = log! "debug" "CHECKDEF"
-                          checked = obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec1 [] bodyExpr expected sp)
-                        in obsCheck "vuna.elab.coverage" (\_ => improveExhaustive table (\_ => matrixOf clauses2) (firstPatSpan clauses2) checked)
+                                _ = log! "debug" "CHECKDEF"
+                                checked = obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec1 [] bodyExpr expected sp)
+                              in obsCheck "vuna.elab.coverage" (\_ => improveExhaustive table (\_ => matrixOf clauses2) (firstPatSpan clauses2) checked)
+                          )
                     )
-              )
+          )
     )
 
 export elabFunDef : List (String, Term) -> Ec -> List (List Pat, Expr) -> Value -> Span -> Check (Term, Ec)
