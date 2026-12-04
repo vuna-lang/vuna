@@ -52,10 +52,13 @@
 
 - `<pkg>/.output/`：构建产物（见 [packages.md](packages.md)）；
 - `<pkg>/.vuna/`：包状态。模块状态只有一个域：
-  - `modules/<pkgKey>/<模块名路径>.state`：一个模块一个文件（覆盖写），codec 形如
-    `module-state 1@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
-    包环境 / 直接依赖源摘要），与旧的对象地址同一套口径；它现在只放在帧头里，不再当文件名。
-    同一输入重复写是幂等的；输入变化时帧头不匹配 ⇒ 按 miss 重算并覆盖同一路径。
+  - `modules/<pkgKey>/<模块名路径>.state`：一个模块一个文件（覆盖写），帧头是
+    tag `vuna-object 1/module-state/<编译器身份摘要>` + codec `module-state 1@<输入摘要>`。
+    输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要），
+    与旧的对象地址同一套口径；编译器身份（`cache-tag`）只进 tag，不进输入摘要 / 载荷，
+    因此同一份源码换二进制时输入摘要不变、tag 变 ⇒ miss。
+    同一输入 + 同一身份的重复写是幂等的；输入或身份变化时帧头不匹配 ⇒ 按 miss 重算并覆盖
+    同一路径。
     文件内部仍是标准 `Store` framing（magic / tag / codec / len / 载荷内容地址），
     读侧只读一个有界前缀（512 字节）就能拿到头，脏模块不必读载荷。
     升级前的 `.vuna/iface/` 与 `.vuna/core/` 不再被读取，可一次性删除（或 `rm -rf <pkg>/.vuna` 重建）。
@@ -72,7 +75,7 @@
 
 | 场景 | 判据 | 未命中的代价 |
 | --- | --- | --- |
-| 包级 `check` | 读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头，codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
+| 包级 `check` | 读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头：tag 里的编译器身份 == 当前 `cache-tag`，且 codec 里的输入摘要 == 当前 `cmAddr`（本包与依赖各自的状态目录） | 精化脏模块；依赖导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；依赖闭包里两个包导出同名模块 ⇒ 直接回退全量（歧义由 loader 报 `RN_AmbiguousModule`） |
 | 包级 `build` | 没有产物缓存：每次都精化脏模块 → codegen → 链接 | 冷构建的完整成本 |
 | 同树重复 `build` | `<pkg>/.output/build-meta.json` 与当前输入一致（含二进制身份 `cache-tag`） | 重跑 codegen + `ocamlopt` |
 | 依赖身份 | 不读缓存：`manifest:<toml 摘要>:<根源闭包摘要>`（源码 + manifest 现场算） | —（依赖源码变化即换输入摘要） |
@@ -118,6 +121,25 @@ seed 的 `build-id`，同一份编译器源码在编译器插件与 LSP 插件�
 它只参与缓存 key，不写进产物、不参与 rotation 的 fixed point（`seed-ocaml/build-id` 仍是源码身份）。
 代价是同一源码的两次字节不同构建会各自冷一次缓存；这是正确性优先的取舍。
 
+### 模块状态命中键（`cache-tag` 进帧 tag）
+
+模块状态（`.state`）同样按 `cache-tag` 换代：帧 tag 是
+`vuna-object 1/module-state/<身份摘要>`，读侧同时比对 tag（编译器身份）与 codec
+（输入摘要）。身份摘要 = `SHA-256(cache-tag)`，只含十六进制，且不写进载荷。
+
+这说明 `stateObjectCodec`（`module-state 1`）与 `Iface.ifaceHashVersion` 这两个手写版本串
+**不再是唯一防线**：它们只表达「载荷布局 / 摘要算法」的换代，靠人肉 bump；编译器行为变化
+（同源码换二进制）由运行时身份自动兜住，不需要记得改版本串。改 codec 结构时仍要 bump
+`stateObjectCodec`（读侧按它拒绝旧布局），但「换编译器」不再依赖它。
+
+身份放在帧 tag 而不是输入摘要（codec）的原因：
+- `cmAddr` 同时作为依赖方记录的 `msDepHashes` 落进载荷，掺身份会让「编译器身份」进入
+  `.state` 载荷；放 tag 则载荷仍只含源码级输入，满足「身份只进命中键」；
+- 输入摘要只由源码级输入决定（同一源码不同二进制得到同一摘要），
+  `compiler/steps_native/78_determinism` 的「摘要只跟源码身份」不变量继续成立；
+- tag 是 `Base.Store` 规定的「schema / 编译器指纹」槽，`--explain` 直接读它就能区分
+  `stale:compiler-identity` 与 `stale:input-changed`。
+
 ## 包状态与项目内包对象
 
 两类缓存各有明确归属：
@@ -151,7 +173,8 @@ seed 的 `build-id`，同一份编译器源码在编译器插件与 LSP 插件�
 
 - **输入摘要含全部输入**：任何输入变化 ⇒ `cmAddr` 变化 ⇒ 帧头不匹配 ⇒ miss。
   模块状态输入摘要 = 包身份 + 模块名 + 自身源摘要 + 包环境 + **每个直接 import 的源摘要**
-  （`Compile.stateKeyOf`），所以依赖变了依赖方的摘要就变。
+  （`Compile.stateKeyOf`），所以依赖变了依赖方的摘要就变。编译器身份（`cache-tag`）不进
+  输入摘要，而进帧 tag：换编译器 ⇒ tag 不匹配 ⇒ miss，但同一源码不同二进制的摘要保持一致。
 - **同包干净模块复用**（`cache-own-clean`）：帧头命中、载荷可读的模块默认复用；读取按查询图
   依赖层（`Driver.Graph.planLayers`）推进，缺失的节点只是 `NodeRecompute`，不影响其余节点；
   读不到的先算脏，脏性再沿**重导出链**传播（导出条目的定义处模块是脏模块 ⇒ 本模块也脏，
@@ -211,7 +234,8 @@ seed 的 `build-id`，同一份编译器源码在编译器插件与 LSP 插件�
 
 结构化观测里递归构建发 `vuna.iface.dep-build` 标记。`vuna check --explain` /
 `vuna pack --explain` 逐模块打印 `explain <包> <模块> hit|stale:<原因>`
-（`no-iface` / `reexport-dirty`）。
+（`no-iface` / `input-changed` / `compiler-identity` / `corrupt-payload` / `reexport-dirty`）。
+`compiler-identity` 表示输入摘要没变、但帧 tag 里的编译器身份不是当前二进制。
 
 **结构化观测**（`VUNA_OBS>=1`）走另一条通道：`Driver/Compile` 与 `Driver/Dt` 的阶段跨度
 （`vuna.load` / `vuna.elab` / `vuna.iface.compute` / `vuna.codegen.split` …）。模块状态的读/写
