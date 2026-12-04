@@ -126,6 +126,32 @@ run: sh -c '"$VUNA_DEV" obs summarize "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 out-contains: samples:cpu
 
+# RSS / 峰值 RSS：sampleStop 写进程级计数（字节）；峰值必须 >= 当前，且都 > 0。
+run: sh -c 't=$(find "$TMPDIR/sam-trace" -name "*.jsonl" | head -1); r=$(grep -h "vuna[.]counter[.]mem[.]rss_bytes" "$t" | grep -o "\"value\":[0-9]*" | tail -1 | cut -d: -f2); p=$(grep -h "vuna[.]counter[.]mem[.]peak_rss_bytes" "$t" | grep -o "\"value\":[0-9]*" | tail -1 | cut -d: -f2); test -n "$r" && test "$r" -gt 0 && test -n "$p" && test "$p" -ge "$r" && echo "rss $r peak $p"'
+exit: 0
+out-contains: rss
+
+# 多 domain：每个 domain 一条样本环，停止时合并；采样事件带 args.domain。
+run: sh -c 'd="$TMPDIR/dom"; mkdir -p "$d/app"; printf "[package]\nname = \"dom\"\n\n[dependencies]\nvuna-base = \"%s\"\nvuna-obs = \"%s\"\n" "$VUNA_BASE" "$VUNA_OBS_PKG" > "$d/vuna.toml"; printf "import Base.Data.List as List\nimport Base.Effect.Core\nimport Base.Thread as Thread\nimport Obs as Obs\n\nwork : List Int -> Int\nwork Nil = 0\nwork (x :: xs) = x * 3 + work xs\n\nworker : Eff [] Int\nworker = pure () >>= \\_ => pure (work (range 0 200000))\n\nmain : Eff [] Int\nmain =\n  do\n    _ <- pure (Obs.obsSampleStart \"cpu\" 200)\n    t0 <- Thread.spawn worker\n    t1 <- Thread.spawn worker\n    t2 <- Thread.spawn worker\n    t3 <- Thread.spawn worker\n    a <- Thread.join t0\n    b <- Thread.join t1\n    c <- Thread.join t2\n    d <- Thread.join t3\n    _ <- pure (Obs.obsSampleStop 0)\n    pure (a + b + c + d)\n" > "$d/app/Main.vuna"; "$VUNA" pack --out "$TMPDIR/dom-out" "$d"'
+exit: 0
+run: sh -c 'VUNA_OBS=3 VUNA_OBS_DIR="$TMPDIR/dom-trace" "$TMPDIR/dom-out/bin/dom" >/dev/null'
+exit: 0
+run: sh -c 'grep -h "vuna[.]sample[.]cpu" "$TMPDIR"/dom-trace/*.jsonl | grep -c "\"domain\":"'
+exit: 0
+run: sh -c 'd=$(grep -h "vuna[.]sample[.]cpu" "$TMPDIR"/dom-trace/*.jsonl | grep -o "\"domain\":[0-9]*" | sort -u | wc -l); test "$d" -ge 2 && echo "domains $d"'
+exit: 0
+out-contains: domains
+run: sh -c '"$VUNA_DEV" obs validate "$TMPDIR"/dom-trace/*.jsonl'
+exit: 0
+out-contains: verified
+
+# 负例：procfs 不可读时不 panic、不写 0 读数，只标不可用（退出码仍是程序自己的 0）。
+run: sh -c 'VUNA_OBS=3 VUNA_OBS_PROC="$TMPDIR/no-proc" VUNA_OBS_DIR="$TMPDIR/dom-noproc" "$TMPDIR/dom-out/bin/dom" >/dev/null'
+exit: 0
+run: sh -c 't=$(find "$TMPDIR/dom-noproc" -name "*.jsonl" | head -1); grep -q "vuna[.]mark[.]mem[.]rss[.]unavailable" "$t" && ! grep -q "vuna[.]counter[.]mem[.]rss_bytes" "$t" && echo degraded'
+exit: 0
+out-contains: degraded
+
 # 工具链自采样：`vuna` 自己也是被观测程序（`VUNA_OBS_SAMPLE` 驱动 Main 的
 # sampleStart/Stop）。`check` 的真实工作在 `vuna-compiler` 子进程里，`--out` 必须把
 # 整棵进程树的 trace 合并成一份（不是最后 flush 的进程覆盖）；顺带验证 reservoir
