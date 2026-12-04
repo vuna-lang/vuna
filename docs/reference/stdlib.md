@@ -117,7 +117,7 @@ packages/base/lib/
 与 `Prelude.vuna` 的模块头为真源。
 
 用户面只有 `Base.Effect.Core.*` 标签 + handler 一条路径；handler 内部直调隐藏宿主原语
-`@vuna@prim_eff_*` / `@vuna@host@*`（只在内建模块里可引用，普通包源码写不出）。
+`@vuna@prim_eff_*` / `@vuna@host@*`（只在内建模块里可引用，普通包引用报 `RN_UnknownVariable`）。
 `Eff` / `runPure` / `joinEff` / `raise` / `runEff`
 从 `Base.Effect.Core`（或扁平门面 `Base.Effect.Core`）显式 import。
 `Prelude` 的导出列表见 `packages/base/lib/Prelude.vuna`。
@@ -217,7 +217,7 @@ packages/base/lib/
   `show s = strShow s`，库不再另写一套转义；`Show Bool` 用 `if` 输出 `True` / `False`；
   `Eq Bool` / `Ord Bool` 用模式匹配穷尽（不依赖 `==` / `<`，避免实例体自引用）。
 - **效果单表**：宿主层是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（`Eff []`，外加可见的
-  `effTimeUs`），源码写不出，只由 base 的 handler 与编译器/工具链内部使用；用户面只有
+  `effTimeUs`），只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用；用户面只有
   `Base.Effect.Core.*` 标签 + handler（`consolePrint` / `fsReadFile` / `exitWith` …），没有别名模块。
   `prim_*`（纯原语）对任何包可见，没有 manifest 能力/特权声明。
   动作只在 `main` 执行（钩子 `dtp_sched_main (fun () -> runPure v_main)`）；`runPure` 是
@@ -225,7 +225,7 @@ packages/base/lib/
 - **ad-hoc 单文件与默认包内模块一致**：`Prelude` 自动注入（ad-hoc 文件没有 manifest，恒注入），
   `Show` / `Eq` / `Ord` 及其实例开箱可用；诊断在缺少显式 import 时仍会提示加对应 import。
   ad-hoc 文件同样没有能力门控：
-  效果经 `Base.Effect.Core` + handler，纯原语 `prim_*` 可直接调用（效果原语是隐藏名，源码写不出）。
+  效果经 `Base.Effect.Core` + handler，纯原语 `prim_*` 可直接调用（效果原语是隐藏名，只有第一方包可引用）。
 - split 输出（`compile` / `pack` 目录）的编译单元是 `Vuna_runtime` + `Vuna_deflocs`（程序
   定义位置表，初始化时写进 runtime）+ 各源码模块 + `Main`；文件集以 `seed-ocaml/` 与
   `nix/seed/files.txt` 为准。

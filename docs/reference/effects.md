@@ -4,7 +4,7 @@
 入口是 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler），执行入口分两个：
 `Base.Effect.Core.runPure : Eff [] a -> a`（纯动作）与不导出的 `runMain`（entry 折叠完 handler
 之后的动作，行里带 `HostOp`）。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
-（源码写不出），类型固定为 `Eff [HostOp] a`（`Base.Effect.Host`）；用户面只有
+（只有第一方包可引用），类型固定为 `Eff [HostOp] a`（`Base.Effect.Host`）；用户面只有
 `Base.Effect.*` 标签 + handler 这一条路径；Int/Nat 归一化只留在 handler 的结果索引
 （`Print`、`WriteFile`/`FileSize` 返回 `Nat`）。宿主 handler 的 op 解释在自己的
 `Eff [HostOp]` 行里跑原语（错误收口族用 `hostSync` 放回带 typed-error 的行），入口组合是
@@ -58,6 +58,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   `HostOp` 归约；确定性的内部可变状态经 `MutOp` 标记行表达（`with*` 关闭），所以 `Eff []`
   里读不到任何可变句柄。宿主副作用没有 manifest 能力/特权门控；用户面应经
   `Base.Effect.Core.*` 标签 + handler 使用效果（纪律/文档约定，见 §8.6）。
+  `@vuna@` 内部名本身按包归属放行，普通包写出的隐藏名在解析期报 `RN_UnknownVariable`。
 - **动作入口**：`IEffRow`/`IRowCons`/`IGlobal` 行 IType、`IEffHost`（宿主原语类型 =
   `Eff [HostOp] a`）、隐藏
   `Base.Effect.Core.runMain`、`rowAppend` 行拼接与 `joinEff` 泛化、`builtinEffects` 表、entry
@@ -73,8 +74,8 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   `forkTask` 行泛化、任务体 `runEff` 执行（Sched 仍是 `Eff []`）。`Base.Effect.Types` 只重导出
   类型面（`Eff` / `Row` / `Named` / `Member` / `EffUnit`，不含 `Row(..)` 构造子），避开与
 `List` 的 `(::)` 重载；局部可变走 `Base.Container.Mut*` 的值句柄 + `MutOp` 标记（见 §8.8）。
-- **宿主原语**：`@vuna@prim_eff_*` / `@vuna@host@*`（隐藏，源码写不出；见 `Frontend/Lexer` 的
-  `@vuna@` 规则），用户面经 `Base.Effect.*` 标签 + handler 使用；eff-boundary 守卫检查
+- **宿主原语**：`@vuna@prim_eff_*` / `@vuna@host@*`（隐藏名，只有第一方包可引用；见 `Frontend/Lexer`
+  的 `@vuna@` 规则），用户面经 `Base.Effect.*` 标签 + handler 使用；eff-boundary 守卫检查
   「可见宿主原语名不得出现在源码」。
 - **worker / 并行批次的行收口**：`Base.Effect.RowRun.runTestRow` 把
   `[MutOp, FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp]` 逐层删掉、宿主原语
@@ -85,15 +86,15 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 | 层 | 类型/入口 | 说明 |
 | --- | --- | --- |
 | 用户面 | `Eff r a` + `Base.Effect.*` 标签/handler | 用户包与 ad-hoc 的唯一动作类型；`main : Eff r a` |
-| handler 层 | entry 自动预装的行 handler（`@vuna@` 内部名） | 用户面写不出 handler 名字；`main` 行有内建标签时由编译器嵌套预装 |
-| 宿主层 | `@vuna@prim_eff_*` / `@vuna@host@*`（隐藏 intrinsic，源码写不出） | 只由 base 的 handler 与编译器内部调用；Int/Nat 归一化只在 Eff handler 的结果索引；没有 manifest 能力/信任门控 |
+| handler 层 | entry 自动预装的行 handler（`@vuna@` 内部名） | 普通包引用 handler 名字报 `RN_UnknownVariable`；`main` 行有内建标签时由编译器嵌套预装 |
+| 宿主层 | `@vuna@prim_eff_*` / `@vuna@host@*`（隐藏 intrinsic，只有第一方包可引用） | 只由 base 的 handler 与编译器内部调用；Int/Nat 归一化只在 Eff handler 的结果索引；没有 manifest 能力/信任门控 |
 
 - **代数**：`Monad (Eff r)` / `Applicative` / `Functor` 实例已内建；用户用 `pure` / `do` /
   `>>=` / `fmap`，动作的构造入口只有这些实例方法。
 - **宿主层边界（无 manifest 门控）**：`vuna.toml` 没有 `[capabilities]` / `[trust]` /
   `[privileged]`；`prim_*`（纯原语）任何包（用户包、ad-hoc 文件）都可直调。
-  宿主效应原语是隐藏名，源码写不出：唯一路径是 `Base.Effect.*` 标签 + handler。
-  显式接受的损失见 §8.6（登记在 gh#104）。
+  宿主效应原语是隐藏名，只有第一方包可引用：唯一路径是 `Base.Effect.*` 标签 + handler。
+  放行口径见 §8.6。
 - **错误报告**：没有异常 / handler 层之外的语言级异常；未捕获的宿主异常由生成的 main 钩子
   统一报告为 `vuna: runtime error: ...` + 位置帧 + exit 2（见 [debugging.md](debugging.md)）。
   `log!` / `dbgShow` / `assert` / `todo` 是语言级调试构造，不参与效应系统。
@@ -181,7 +182,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
    （见 gh#105）。
 4. **宿主层是底层原语面，不是类型豁免**：`prim_effectPerformId` / `prim_effectHandleId` /
    cleanup/sched 是宿主层原语，常规用户面经 `Base.Effect.Core.*` 标签 + handler 使用效果；没有
-   `unsafe` 能力位或 `[trust]` 定义级清单（gh#104）。
+   `unsafe` 能力位或 `[trust]` 定义级清单（放行口径见 §8.6）。
 5. **效应组合显式**：transformer 的 handler 必须显式调用；没有自动 lift 到任意深度。
 6. **不透明擦除值的表示与 cast 由同一份判据驱动**：`Elab.Meta.valueOpaqueScoped` 与
    `Lowering.Env` 的 `isTypeHeadOpaqueDatas` / `ctorOpaqueFlagsOf` 必须同步；
@@ -351,7 +352,7 @@ console/clock/env/process/fs 标签（库层）。单线程 fiber 调度器库�
 
 ### 8.6 效果进类型
 
-行只描述、不授权：没有类型级能力行；宿主层对任何包可见，用户面经 handler（约定）。
+行只描述、不授权：没有类型级能力行；宿主层原语只对第一方包可见，用户面经 handler（约定）。
 续延是一次性（one-shot）。
 
 - **协议集中**：`Base.Effect.Core.{Row,Nil,(::),Named,Member,Here,There,rowRem}` 的名字集中在
@@ -365,7 +366,7 @@ console/clock/env/process/fs 标签（库层）。单线程 fiber 调度器库�
   `TC_UnhandledEffects` 并列出标签，而不是裸 `TC_TypeMismatch`。
 - **宿主层无门控（显式接受的损失）**：没有 `[capabilities]` / `[trust]` / `[privileged]`
   与宿主模块 import 门控——`prim_*`（纯原语）任何包（用户包、ad-hoc 文件）都可以直调；
-  宿主效应原语是隐藏名，源码写不出，**类型固定为 `Eff [HostOp] a`**，唯一路径是
+  宿主效应原语是隐藏名，只有第一方包可引用，**类型固定为 `Eff [HostOp] a`**，唯一路径是
   `Base.Effect.*` 标签 + handler（`runX = joinEff (handleXHost …)`）；关闭宿主行只有
   `Base.Effect.Host.runHost` / `hostSync`，且 `rowRem` 不对 `HostOp` 归约（负例
   `dt_err/134_host_row_not_removable`、`dt_err/135_runpure_host`）。没有每包原语白名单、

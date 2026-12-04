@@ -140,13 +140,13 @@ vuna: runtime error: assertion failed: broken invariant
 
 - `assert` / `todo`：§3 的语言级调试构造（由 `Loader.Resolve` 在 release 构建拒绝）；
 - `@vuna@log@on` / `@vuna@log@emit`：`log!` 的隐藏 runtime 原语
-  （`visible = False`，源码不可写；签名与 runtime 在 Intrinsics；规范见 [logging.md](logging.md)）；
+  （`visible = False`，普通包不可引用；签名与 runtime 在 Intrinsics；规范见 [logging.md](logging.md)）；
 - `consoleEprint`（`Base.Effect.Console` 的 `EPrint`）：写 stderr 并 flush，返回 `Int`；
 - `prim_fail : String -> a`：抛 `Failure <msg>`，可被报告器渲染。
 
 普通程序用 §3 的构造即可；纯原语 `prim_*` 可直接引用（没有 manifest 门控）；效果只有
 `Base.Effect.Core` 标签 + handler 一条路径（宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，
-源码写不出）。
+只有第一方包可引用）。
 
 编译器的性能/诊断探针分两层：
 
