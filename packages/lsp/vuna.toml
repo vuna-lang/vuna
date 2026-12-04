@@ -20,6 +20,7 @@ modules = [
   "Vuna.Lsp.Diagnostics",
   "Vuna.Lsp.Folding",
   "Vuna.Lsp.Highlight",
+  "Vuna.Lsp.Macro",
   "Vuna.Lsp.Protocol",
   "Vuna.Lsp.Query",
   "Vuna.Lsp.Rename",

@@ -6,7 +6,7 @@
 
 `vuna lsp` 是一个 **JSON-RPC 2.0 over stdio** 的语言服务：从 stdin 读帧、向 stdout 写帧，
 日志一律走 stderr。它是产品 CLI 工具链模块（`packages/lsp/lib/Vuna/Lsp.vuna` + `Lsp.Protocol` /
-`Lsp.Diagnostics` / `Lsp.Query` / `Lsp.Bindings`），**永不进入 seed 闭包**。
+`Lsp.Diagnostics` / `Lsp.Query` / `Lsp.Bindings` / `Lsp.Macro`），**永不进入 seed 闭包**。
 
 启动参数只有 `--stdio`（空操作）：LSP 客户端惯例会把它加进 argv（例如
 vscode-languageclient 在 `transport = stdio` 时无条件追加）。**stdout 只放协议帧**，启动日志
@@ -38,13 +38,13 @@ Content-Length: <字节数>\r\n
 | `textDocument/didOpen` / `didChange` / `didClose` | 内存维护打开文档表（Full 同步）；声明 pull 能力的客户端只更新文档表，不触发 push |
 | `textDocument/publishDiagnostics` | 包上下文解析 / DT 精化 / 覆盖性诊断 + lint 诊断（**仅**未声明 pull 能力的客户端；声明了 pull 的客户端只走 `textDocument/diagnostic`，否则客户端 push/pull 两个诊断集合会让同一条诊断显示两遍） |
 | `textDocument/diagnostic` | **pull diagnostics**（LSP 3.17）：`{kind:"full", items:[...]}`，与 push 同一条诊断链与 JSON 字段；不额外发通知。pull 客户端（`initialize.params.capabilities.textDocument.diagnostic` 为对象）的唯一诊断通道 |
-| `textDocument/hover` | 洞（`_` / `?name`）的目标类型与上下文（容错查询；文本里没有洞 token 时跳过精化）→ 模块引用（`import` / 导出项 `module B` / 模块头 / 限定名前缀；带模块 docstring）→ 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 模式；语法类型或精化器推断类型，单行值时同时显示值）→ 标识符签名 + `-- |` docstring（多行保留；内建原语给 primitive 签名）。普通注释不进入 hover。`range` 落在**光标 token** 上（不是符号定义位置）——客户端用它判断 hover 何时失效 |
+| `textDocument/hover` | 洞（`_` / `?name`）的目标类型与上下文（容错查询；文本里没有洞 token 时跳过精化）→ 宏调用名（`name!` 的展开结果，见「宏调用」）→ 模块引用（`import` / 导出项 `module B` / 模块头 / 限定名前缀；带模块 docstring）→ 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 模式；语法类型或精化器推断类型，单行值时同时显示值）→ 标识符签名 + `-- |` docstring（多行保留；内建原语给 primitive 签名）。普通注释不进入 hover。`range` 落在**光标 token** 上（不是符号定义位置）——客户端用它判断 hover 何时失效 |
 | `textDocument/formatting` | `Vuna.Fmt.formatSourceWith` 全文替换 TextEdit（fixity 取程序级可见闭包）（解析失败返回空） |
 | `textDocument/documentSymbol` | AST 声明树（data/record/class 带子节点）；每个节点带 `detail`（与 `vuna-dev api` 同源的签名文本，如 `fn : Int -> Int` / `data Wrap a`，成员节点是自己的类型），客户端大纲/面包屑据此显示签名 |
 | `textDocument/semanticTokens/full` | 语义 token（delta 编码 `[deltaLine, deltaStartChar, length, tokenType, modifiers]`）：`Vuna.Lsp.Semantic` 用 `parseSourceDetailed` **一次**词法 + 语法得到的 `parsedToks`（建树时已组装好的 CST 词法流，不再重组）+ 当前文件**声明表**（data/record/class 名 → type、构造子 → enumMember、record 字段 → property、函数/axiom/extern → function、class 方法 → method、顶层子句参数 → parameter、模块前缀 → namespace、`name!` → macro、`?name` → variable + `hole` modifier）。字符串、注释与运算符**不产出**语义 token（会覆盖 TextMate 的插值/转义分层）。结果按 `(uri, 内容哈希)` 缓存在 `DocCache.dcTokens` |
 | `textDocument/documentHighlight` | 光标符号的当前文件出现位置（`{range, kind:1}`）：局部绑定复用 `Bindings.bindingRenameOccurrences`（作用域精确，与 rename/hover 同源）；顶层符号退化为同名 `ident` token（CST 流，跳过注释/字符串）；关键字 / `_` / 软关键字回空数组 |
 | `textDocument/foldingRange` | 按行首缩进的 offside 块（`Vuna.Lsp.Folding`）：缩进变深开块、回到同级/更浅关闭；空行不参与、不计入块尾；只发 ≥2 行的块（`kind: "region"`） |
-| `textDocument/definition` | 模块引用 → 目标模块文件的 `module` 头名字；局部绑定 → 当前缓冲 binder 名字；否则当前文件可见符号（当前模块 → 内建原语 → open import 的导出表；见「符号解析与可见性」）→ 同文件兜底 |
+| `textDocument/definition` | 宏调用名（`name!`）→ 空（内置宏没有源码定义，见「宏调用」）；模块引用 → 目标模块文件的 `module` 头名字；局部绑定 → 当前缓冲 binder 名字；否则当前文件可见符号（当前模块 → 内建原语 → open import 的导出表；见「符号解析与可见性」）→ 同文件兜底 |
 | `textDocument/references` | Index：token → 当前文件可见符号；references 用 `Ref` 的精确行 / 列（内建原语 / 不可见符号回空） |
 | `textDocument/prepareRename` | 光标 token 的 range + placeholder；关键字 / 内建原语 / base 标准库（`Int` 等）/ 当前文件不可见的符号 / 洞 / 非法新名 → `result: null`，不崩溃 |
 | `textDocument/rename` | 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 记录字段 binder，当前文档）+ 顶层符号（函数/类型/构造子/记录字段/class 方法/axiom/extern，含导出列表；只认当前文件可见的符号，见「符号解析与可见性」）；跨文件按 Index refs 跟进直接 import 目标模块的候选模块；返回 `WorkspaceEdit {changes}`，去重、cap 1000。边界：运算符/deriving/fixity/模块名不改，类型名在其它模块**签名**里的跨文件使用不跟进 |
@@ -96,6 +96,24 @@ Content-Length: <字节数>\r\n
 - **`references` 识别局部名**：光标落在局部绑定上时，返回该 binder 在当前文档作用域内的
   全部出现位置（定义 + 使用，遮蔽同源，复用 rename 的 `bindingRenameOccurrences`），而不是按
   名字全局匹配（那会把同名顶层符号 / 其它作用域的同名局部混进来）；局部未命中才回落 Index refs。
+
+### 宏调用（`name!`）
+
+内置宏调用在语法层是 `CstMacroKind` 节点（载荷 `SemMacro name arity`），AST 里是保留名标记。
+LSP 直接复用这两份事实，不另建调用表或展开模板：
+
+- **定位**：`Vuna.Compiler.Frontend.Macro.macroCallsOf` 给出调用点（名字 / arity / span）。
+  光标必须落在名字本身（不含 `!` 与实参）才算命中；调用表按源码起点排序。
+- **展开 hover**：`Loader.Expand.expandCallExpr` 用调用点 span 展开目标调用（实参先递归展开，
+  同一文件里其它调用的错误不影响本次 hover），结果由 Fmt 渲染成展开文本；`range` 落在名字
+  token 上。展开节点共享调用点 span 的合成身份（`Ast.synthNodeRef`），所以「调用点 →
+  展开节点」仍由 `macroCallSynthId` 对齐，不需要第二套 source map。
+- **definition**：内置宏由编译器展开，没有源码定义点，`textDocument/definition` 返回 `null`；
+  不会退化成同名顶层符号（宏名是全局内置名，不参与模块作用域）。普通标识符、未知宏与
+  `name!` 的实参同样不误报。
+- **门控**：只有光标所在行含 `!` 才做宏查询，普通行仍走 parse 级 Bindings / Index 路径。
+- **剩余差距**：用户自定义宏尚未实现，因此没有 per-模板节点映射；fmt / lint / index 仍按
+  调用形式处理。展开文本里的隐藏原语保留 loader 的内部 `!` 前缀（如 `!@vuna@log@on`）。
 
 ### 符号解析与可见性
 
@@ -254,6 +272,10 @@ record 单分支：本模块 `Pt { ptX = _, ptY = _ }` 与参数化 `Pairing { l
 类型位置的洞（签名 `(n : Nat) -> _`）不给动作；局部 binder 推断类型（λ / `as` / record pun、
 同名 λ 按 span 区分、`_` 通配不误报）；lint quick fix 的**内嵌完整诊断**（range / severity /
 source / code / message）在第 21 项断言。
+
+再覆盖：**内置宏**（第 42 项）——`log!` / `mark!` 名字上的 hover 展示编译器展开结果、range
+落在名字 token；实参与普通标识符不给展开；内置宏 definition 为空；未知宏给展开诊断且不误报。
+宏的 source map 与调用表见 [language.md](language.md)「内置宏」。
 
 再覆盖：**高亮 / 折叠**（第 26g 项）——`semanticTokens/full` 的 5 元组长度、类型覆盖
 （构造子 / 函数 / 字段 / 关键字 / 宏 / 洞 modifier）、`documentHighlight` 的局部 binder

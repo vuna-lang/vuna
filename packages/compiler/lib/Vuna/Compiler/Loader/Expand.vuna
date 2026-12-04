@@ -111,6 +111,14 @@ macroArityMismatch name expected args sp =
     actualText = strFromInt (natToInt (length args))
   in rnAt3 (nodeRefSpan sp) (MacroArity name expectedText actualText) name expectedText actualText
 
+-- | 展开一个已解析的 `name!` 调用：先递归展开实参，再套用内置宏。
+-- 工具侧（LSP hover）用它只展开目标调用，不被同一文件里其它调用的错误挡住。
+export expandCallExpr : String -> String -> List Expr -> NodeRef -> Check Expr
+expandCallExpr scope name args sp =
+  Vuna.Compiler.Base.Common.bind
+    (mapExprList (expandExpr expandFuelBound scope) args)
+    (\args2 => expandMacro scope name args2 sp)
+
 -- | 展开一个 `name!` 调用：未知宏 / arity 不符报 `RN_UnknownMacro` / `RN_MacroArity`。
 --
 -- 内置宏清单（规范见 `docs/reference/logging.md` 与 `observability.md` §4.3）：
