@@ -985,8 +985,9 @@ rootExportsOf ctx =
 -- | 入口闭包的模块加载：先入口自己的 import（+ 隐式 Prelude），再本包导出面。
 -- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `app/`。
 -- 与入口 import 重叠的模块在第一遍已命中，`loadAll` 不重复加载也不改变顺序。
-loadEntryClosure : Member nFs FsOp r => PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import -> Eff r (Check (List Module))
-loadEntryClosure ctx rset entry allowApp preloaded imports implicit =
+-- `includeExports=False` 用于 `check --app`：显式只要入口面，不把 `[export]` 库模块拉进来。
+loadEntryClosure : Member nFs FsOp r => PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import -> Bool -> Eff r (Check (List Module))
+loadEntryClosure ctx rset entry allowApp preloaded imports implicit includeExports =
   do
     modulesR <-
       loadAll
@@ -999,14 +1000,22 @@ loadEntryClosure ctx rset entry allowApp preloaded imports implicit =
         (append imports (append implicit (preloadedImports (rootExportsOf ctx) preloaded)))
     case modulesR of
       ErrC e => pure (ErrC e)
-      OkC modules => loadAll loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx entry)
+      OkC modules => if includeExports then loadAll loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx entry) else pure (OkC modules)
 
 -- 接口模式加载。`preloaded` 是依赖包里**已解析**的模块（来自模块接口），
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
 -- 仍按源码加载；模块表的顺序约定与 `loadAll` 一致（新加载模块前插，dependents-first），
 -- 所以调用方应把 `preloaded` 按 reverse(topo) 传入。
 export loadProjectWithPreloaded : Member nFs FsOp r => PackageContext -> String -> List Module -> Eff r (Check Project)
-loadProjectWithPreloaded ctx entry preloaded =
+loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode True ctx entry preloaded
+
+-- | 同上，但不把本包 `[export].modules` 作为额外根（`check --app` 用）。
+export loadProjectWithPreloadedNoExports : Member nFs FsOp r => PackageContext -> String -> List Module -> Eff r (Check Project)
+loadProjectWithPreloadedNoExports ctx entry preloaded =
+  loadProjectWithPreloadedMode False ctx entry preloaded
+
+loadProjectWithPreloadedMode : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
+loadProjectWithPreloadedMode includeExports ctx entry preloaded =
   do
     exists <- fsFileExists entry
     if exists then
@@ -1037,7 +1046,7 @@ loadProjectWithPreloaded ctx entry preloaded =
                         ErrC e => pure (ErrC e)
                         OkC implicit =>
                           do
-                            modulesR <- loadEntryClosure ctx rset entry (isAppSourcePath entry) preloaded imports implicit
+                            modulesR <- loadEntryClosure ctx rset entry (isAppSourcePath entry) preloaded imports implicit includeExports
                             pure (
                                 case modulesR of
                                   ErrC e => ErrC e
