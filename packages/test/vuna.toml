@@ -30,6 +30,7 @@ modules = [
   "Test.Env",
   "Test.Expect",
   "Test.Fixture",
+  "Test.Harness",
   "Test.Host",
   "Test.HostReal",
   "Test.Kit",

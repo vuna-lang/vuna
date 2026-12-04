@@ -1,0 +1,33 @@
+# 47d) typed 模块内部 `--case`：
+#     默认运行跑模块内全部 case；`--case` 只保留匹配的 inner case；
+#     模块 id 作为 inner id 前缀，未命中的模块只告警、不算失败。
+run: dst="$TMPDIR/m38-typed-case"; rm -rf "$dst"; cp -r $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m38_typed_case "$dst"; sed -i 's|^vuna-base = .*|vuna-base = "'"$VUNA_BASE"'"|; s|^vuna-test = .*|vuna-test = "'"$VUNA_SUITE_ROOT/packages/test"'"|' "$dst/vuna.toml"
+exit: 0
+file-exists: $TMPDIR/m38-typed-case/test/Typed/CaseSelect.vuna
+
+# 默认：两条都跑，失败 case 让整个模块失败。
+run: "$VUNA" test "$TMPDIR/m38-typed-case" 2>&1
+exit: 1
+out-contains: fail m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/fail
+out-contains: pass m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/pass
+
+# 失败报告只出现一次：wrapper 的 stderr 进入外层详情，不再实时转发一份。
+run: sh -c '"$VUNA" test "$TMPDIR/m38-typed-case" >"$TMPDIR/typed-all.out" 2>&1 || true; test "$(grep -c "typed/case/fail" "$TMPDIR/typed-all.out")" = 1'
+exit: 0
+
+# 只跑通过 case：失败 case 被过滤掉，模块通过。
+run: "$VUNA" test "$TMPDIR/m38-typed-case" --case typed/case/pass 2>&1
+exit: 0
+out-contains: pass m38-typed-case/typed/Typed/CaseSelect.vuna
+out-not-contains: typed/case/fail
+
+# 只跑失败 case：另一条不执行。
+run: "$VUNA" test "$TMPDIR/m38-typed-case" --case typed/case/fail 2>&1
+exit: 1
+out-contains: fail m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/fail
+out-not-contains: typed/case/pass
+
+# 没有命中：告警但不失败。
+run: "$VUNA" test "$TMPDIR/m38-typed-case" --case zzz-nomatch 2>&1
+exit: 0
+out-contains: no typed case matched: zzz-nomatch

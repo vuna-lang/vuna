@@ -121,13 +121,24 @@ export cases : List Case
 cases = [caseOf "smoke/eq" (check (expectEq "eq" "a" "a"))]
 ```
 
-`vuna test` 会为每个 typed 模块生成 wrapper 入口：用 `Test.Engine.runProjectMixed`
-+ `Test.HostReal` 执行 `cases`（纯 `InProc` case 可并行，其余顺序；wrapper 当前用
-`defaultOpts`，jobs=1，所以实际仍走顺序路径），失败时打印 pretty
-报告并 `exit 1`；`--list` 显示 `Typed/<Name>.vuna`。需要跑编译器进程内路径（parser /
-elab / check / interp）时用 `runScoped (scope …)` 包住 `Eff [FsOp, EnvOp, ProcessOp]`
-的调用，示例见 `packages/compiler/test/Typed/Elab.vuna`。模块要 import `Test.*` 时在包
-manifest 里声明 test-only 依赖：
+`vuna test` 会为每个 typed 模块生成 wrapper 入口，wrapper 只 import typed 模块并调用
+`Test.Harness.runTypedModule`：运行目录与选择条件都在运行时从环境读，模块内部用
+`Test.Engine.runProjectMixed` + `Test.HostReal` 执行 `cases`（wrapper 内 jobs=1，纯
+`InProc` 并行暂未打开；外层 `Test.Driver` 仍按 `--jobs` 在模块之间并行）。失败时
+wrapper 打印一次 pretty 报告并 `exit 1`，外层把这份输出并入失败详情（非超时失败不再
+实时转发，避免同一份报告出现两次）。
+
+`--list` 仍只到模块级（`Typed/<Name>.vuna`）；模块内部 case id 在运行时加上
+`"<模块 id>::"` 前缀（例如 `compiler/typed/Typed/Elab.vuna::typed/elab/arith`），
+`--case PAT` 按这个 id 的子串只跑匹配的 inner case。`--case` 会选中作用域里的全部 typed
+模块；没有命中的模块只告警、不算失败，配合 `--filter Typed/Elab` 可先缩到单个模块。
+文件级 `--filter` / `--only` 也会转发给 wrapper；选择条件走环境变量，不改变 wrapper
+源码或缓存键。
+
+需要跑编译器进程内路径（parser / elab / check / interp）时用
+`runScoped (scope …)` 包住 `Eff [FsOp, EnvOp, ProcessOp]` 的调用，示例见
+`packages/compiler/test/Typed/Elab.vuna`。模块要 import `Test.*` 时在包 manifest 里
+声明 test-only 依赖：
 
 ```toml
 [test-dependencies]
@@ -135,8 +146,8 @@ vuna-test = "../test"
 ```
 
 `[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
-`packages/obs/test/Typed/Smoke.vuna`。进 seed 的包（compiler / base）要先用新编译器 rotate
-seed 之后才能写这个 section。
+`packages/obs/test/Typed/Smoke.vuna`。进 seed 的包加这个 section 时先确认当前 seed 仍能
+构建该包（`nix build .#vuna-ocaml-seed`），需要时先按 [bootstrap.md](bootstrap.md) 轮换。
 
 需要调编译器进程内路径时，用 compiler 包内的 `test/Support/CompilerKit.vuna`
 （`import Support.CompilerKit`）：它依赖 `Vuna.Compiler.*` 与 `PackageContext`，因此不能
@@ -156,9 +167,11 @@ seed 之后才能写这个 section。
 key 由入口源码、入口**传递 import 闭包**的 `cmKey`、测试上下文、本包与依赖包的 manifest
 内容、编译器身份与 `ffi/*.c` 摘要组成：依赖实现变化换 key，改一个无关测试文件不会让整包失效。后续 run 命中
 key 时直接执行缓存二进制，跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
-typed 模块的 wrapper 走同一套缓存：wrapper 运行时从 `TMPDIR` / `VUNA_PKG_STATE` / `VUNA_BASE`
-读当次 run 的路径，源码不再嵌入这些易变字面量；key 由 typed 模块源码、wrapper 源码、
-typed 模块与 wrapper 固定 import 的传递闭包、manifest、编译器身份与 `ffi` 摘要组成。
+typed 模块的 wrapper 走同一套缓存：wrapper 运行时从 `TMPDIR` / `VUNA_PKG_STATE` /
+`VUNA_BASE` / `VUNA_TYPED_REPO` 与 `VUNA_TYPED_*` 读当次 run 的路径和选择条件，源码不再
+嵌入这些易变字面量；key 由 typed 模块源码、wrapper 源码、typed 模块与 wrapper 固定
+import 的传递闭包、manifest、编译器身份与 `ffi` 摘要组成。不同的 `--filter` / `--case`
+复用同一份缓存二进制。
 
 跨 run 的构建桶：非入口模块的生成物与 `.vuna-build` 留在
 `<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
@@ -261,10 +274,10 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 | owner | 全部 case | fast + integration |
 | --- | --- | --- |
 | `base` | 49 | 49 |
-| `cli` | 165 | 93 |
+| `cli` | 166 | 93 |
 | `compiler` | 980 | 922 |
 | `web-cli` | 1 | 0 |
-| **合计** | **1195** | **1064** |
+| **合计** | **1196** | **1064** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
