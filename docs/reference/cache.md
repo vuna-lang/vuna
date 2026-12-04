@@ -90,8 +90,11 @@
 缓存 key 里的「编译器」段不是二进制指纹，而是**内容身份**：
 
 - 编译器包（本包模块含 `Vuna.Compiler.Loader.Fingerprint`）的身份 = 本包源闭包（模块名 → 内容哈希，
-  按名排序）+ 依赖身份摘要（源码闭包 + manifest）+ `vuna-compiler-id 1`（`Fingerprint.compilerIdOf`）；
+  按名排序）+ 依赖身份摘要（源码闭包 + manifest）+ `vuna-compiler-id 2`（`Fingerprint.compilerIdOf`）；
 - 其他包的身份 = 构建它的编译器的身份（继承）。
+
+源闭包摘要不是多项式滚动：`(模块名, 内容键)` 经 `Bytes` 自定界编码后取 `Hash.contentKey`
+（SHA-256 的 63-bit 派生键），与输入摘要 / 接口哈希同一口径。
 
 `vuna pack` / `vuna compile` 把身份写进产物目录的 `build-id`（与 `build.sh` 同级）；
 `build-meta.json` 的 `compiler` 段记录的是**二进制身份** `cache-tag`（不是 `vunaVersion`），
