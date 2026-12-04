@@ -1,0 +1,48 @@
+-- 模块状态命中键：编译器身份在帧 tag 的命名空间里，输入摘要（codec）仍只由源码级输入决定。
+--
+-- 锁两条不变量：
+--   1. 同一身份的 tag 稳定、不同身份的 tag 必不相同（换编译器 ⇒ 帧头不匹配 ⇒ miss）；
+--   2. `stateFrameMatches` 同时要求身份与输入摘要匹配（任一变化都 miss）。
+import Base
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Exit
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Driver.Compile.IfaceStore
+import Vuna.Compiler.Loader.Closure
+
+main : Eff [ConsoleOp, ExitOp] String
+main =
+  case bad of
+    [] => pure ""
+    xs =>
+      do
+        _ <- consolePrint ("state key failed: " ++ join ", " xs ++ "\n")
+        _ <- exitWith 1
+        pure ""
+
+bad : List String
+bad = map firstOf (filter (\p => not (secondOf p)) results)
+
+probeMod : ClosureMod
+probeMod = ClosureMod "pkg" "pk" "env" "M" "M.vuna" "src" 0 [] "same-input-addr"
+
+results : List (String, Bool)
+results =
+  [
+    ("tag-stable", stateTagOf "compiler-a" == stateTagOf "compiler-a"),
+    ("tag-distinct", stateTagOf "compiler-a" /= stateTagOf "compiler-b"),
+    ("tag-domain", startsWith "vuna-object 1/module-state/" (stateTagOf "compiler-a")),
+    ("hit-same",
+      stateFrameMatches
+        "compiler-a"
+        (stateTagOf "compiler-a")
+        (stateCodecOf probeMod.cmAddr)
+        probeMod),
+    ("miss-other-identity",
+      not
+        (stateFrameMatches "compiler-b" (stateTagOf "compiler-a") (stateCodecOf probeMod.cmAddr) probeMod)),
+    ("miss-other-input",
+      not
+        (stateFrameMatches "compiler-a" (stateTagOf "compiler-a") (stateCodecOf "other-input") probeMod))
+  ]
