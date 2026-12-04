@@ -66,6 +66,7 @@
 44p_tool_origin.steps	check,lsp	lsp-stdio;cli-text	lsp
 44q_iface_audit_selftest.steps	check	cli-text	store-cache
 45_runtime_report.steps	build	build-link;cli-text
+45a_expr_report.steps	pack	pack + 运行产物读运行时 stderr（表达式级位置）	45_runtime_report.steps
 46_debug_constructs.steps	build	build-link;cli-text
 47_test_options.steps	test	artifact-exec;cli-text	runner
 47b_test_timeout.steps	test	artifact-exec;cli-text	runner
