@@ -349,7 +349,7 @@ convBothFuel fuel defs sols depth a b =
           _ => mismatchAt depth a b
       VIf c th el =>
         case b of
-          VIf c2 th2 el2 => Vuna.Compiler.Base.Common.bind (convFuel (fuel - 1) defs sols depth c c2) (\sols2 => Vuna.Compiler.Base.Common.bind (convFuel (fuel - 1) defs sols2 depth th th2) (\sols3 => convFuel (fuel - 1) defs sols3 depth el el2))
+          VIf c2 th2 el2 => Vuna.Compiler.Base.Common.bind (convFuel (fuel - 1) defs sols depth c c2) (\sols2 => Vuna.Compiler.Base.Common.bind (convFuel (fuel - 1) defs sols2 depth (evalClosure th) (evalClosure th2)) (\sols3 => convFuel (fuel - 1) defs sols3 depth (evalClosure el) (evalClosure el2)))
           _ => mismatchAt depth a b
       VMeta _ _ => mismatchAt depth a b
 
