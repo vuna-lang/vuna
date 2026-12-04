@@ -355,16 +355,27 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 `*.steps` 文件任意位置出现 `# areas: a, b` 即覆盖 family 的声明（没有则沿用 family 的；
 只进 e2e 全量的 steps family 声明 `areas = ["tests"]`）。
 
+- 文件型 family 可在目录里放 `areas.tsv`，逐夹具追加 area（与 family 的 `areas` 取并集）：
+  `<夹具名（不含 .vuna）>\t<area>[,<area>...]`，空行与 `#` 注释忽略。行指向不存在的夹具
+  会让 suite 报一个 `__areas_tsv__` 失败 case，改名后不更新表不会静默失效。
+  `compiler-frontend` 的 `syntax / load` 子切片就是这样从 `dt`、`dt_err`、
+  `dt_base`、`compiler` 这些混合目录里挑 case 的。
+- 前端子切片按 source 子系统切：`Parser` / `Lexer` / `Ast` / `Cst` 等只跑 `syntax`
+  （收录表面语法 / 解析 / 模式 / 字面量 / 声明形状为主的夹具）；`Frontend/Packages`、
+  `Manifest` / `Toml`、`Macro` 跑 `load`（包加载 / 名字解析 / manifest / 宏）；
+  `Frontend/Canonical` 与未知前端文件仍跑完整的 `compiler-frontend`。
 - 这是**风险定向**，不是严格依赖图：严格按「用例跑到哪些阶段」算，前端改动会命中所有夹具
-  （都要解析），等于没切。漏检由 nightly 的完整 `suite` 组兜底。
+  （都要解析），等于没切。漏检由 main push 的完整 gate 与 nightly 的完整 `suite` 组兜底。
 - area 名与 PR 标签同一套词表（`checks/registry.toml` 的 `[plan.areas]`）；Nix 把词表注入
   `VUNA_SUITE_AREAS`，runner 的 `audit/areas` 在全量运行时校验「每个 case 至少一个 area tag
   且都在词表内」。
-- PR 切片在 `checks/slices.nix`：area 组合 + tier + 单测包 + `minCases`。过滤后 case
-  数低于 `minCases` 直接失败，挡住「area 打错 → 0 个 case 全绿」。
-- 每个切片另有一条 `vuna-tests-smoke-<切片>`：按 `checks/data/smoke-cases.tsv` 跑
-  10–15 个 e2e case（限时 60s/案）。账本行数就是 `minCases`，case 改名 / 删除直接失败；
-  完整 e2e 仍在 nightly `suite`。
+- PR 切片在 `checks/registry.toml` 的 `[plan.areas.<area>]`：area → check 组合，
+  `VUNA_TEST_TIERS` 与 `minCases` 由 registry 行声明。过滤后 case 数低于 `minCases`
+  直接失败，挡住「area 打错 → 0 个 case 全绿」。
+- 主切片（frontend / core / ir / ocaml / runtime / base / toolchain）另有一条
+  `vuna-tests-smoke-<切片>`：按 `checks/data/smoke-cases.tsv` 跑 10–15 个 e2e case
+  （限时 60s/案）。账本行数就是 `minCases`，case 改名 / 删除直接失败；完整 e2e 仍在
+  nightly `suite`。前端子切片复用同一份 frontend smoke，不另建 smoke 账本。
 
 ### 声明式步进用例（`*.steps`）
 

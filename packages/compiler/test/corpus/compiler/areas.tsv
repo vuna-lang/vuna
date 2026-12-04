@@ -1,0 +1,10 @@
+# 逐 fixture 的额外 area（与 family 的 `areas` 取并集）。
+02_pi_binder_width	compiler-frontend-syntax
+03_toml_int_range	compiler-frontend-load
+04_cst_deep	compiler-frontend-syntax
+05_toml_doc_tables	compiler-frontend-load
+06_parse_detailed	compiler-frontend-syntax
+07_lossless_tree	compiler-frontend-syntax
+08_paren_surface	compiler-frontend-syntax
+09_macro_map	compiler-frontend-load
+10_dep_path_normalize	compiler-frontend-load

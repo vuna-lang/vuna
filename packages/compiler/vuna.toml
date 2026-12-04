@@ -213,7 +213,7 @@ tags = ["dt", "compiler"]
 # 精化器性能回归：只跑 `vuna check`，不编译不运行；
 # 单 case 超时 15s：长 do / 长 >>= 链必须保持线性耗时，超时即失败。
 [test.family.elab_perf]
-areas = ["compiler-frontend", "compiler-core"]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core"]
 dir = "test/corpus/elab_perf"
 matrix = "pure"
 kind = "check-ok"
@@ -229,7 +229,7 @@ check = false
 tags = ["run"]
 
 [test.family.modules]
-areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
+areas = ["compiler-frontend", "compiler-frontend-load", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
 dir = "test/corpus/modules"
 matrix = "pure"
 entry = "app/Main.vuna"
@@ -237,14 +237,14 @@ check = false
 tags = ["modules"]
 
 [test.family.records_files]
-areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
 dir = "test/corpus/records"
 matrix = "pure"
 check = false
 tags = ["records"]
 
 [test.family.records_dirs]
-areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
 dir = "test/corpus/records"
 matrix = "pure"
 entry = "app/Main.vuna"
@@ -252,14 +252,14 @@ check = false
 tags = ["records"]
 
 [test.family.classes_files]
-areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
 dir = "test/corpus/classes"
 matrix = "pure"
 check = false
 tags = ["classes"]
 
 [test.family.classes_dirs]
-areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
 dir = "test/corpus/classes"
 matrix = "pure"
 entry = "app/Main.vuna"
@@ -330,7 +330,7 @@ tags = ["term", "error"]
 
 # --- error（解析 / 求值负例）---
 [test.family.err]
-areas = ["compiler-frontend", "compiler-core"]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core"]
 dir = "test/corpus/err"
 compile = false
 tags = ["parse", "error"]
