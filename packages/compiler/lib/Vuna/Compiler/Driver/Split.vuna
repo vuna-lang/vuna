@@ -29,6 +29,16 @@ export record SplitFile(..) where
   splitText : String
   splitDeps : List String
 
+-- | 逐模块 codegen 文本复用：输出目录 + 当前模块名 → 输入键。
+--
+-- 只有测试 runner 会传 `Just`：同一包连续多个入口共享非入口模块的生成文本；
+-- 键由模块输入摘要 + 编译器二进制身份组成，键不符或 `.ml` 不在时回退重新生成。
+export record SplitReuse where
+  -- | 构建桶目录（`.codegen-reuse/` 与模块 `.ml` 都在这里）。
+  srDir : String
+  -- | 模块名 → 输入键（`cmAddr` + 编译器二进制身份）。
+  srKeys : List (String, String)
+
 -- 该输出文件所在编译单元的直接依赖（单元名 = 模块名 sanitize 后，无扩展名）。
 
 -- 落盘是宿主动作，显式在 `Eff []` 里；文件内容/依赖图计算保持纯。

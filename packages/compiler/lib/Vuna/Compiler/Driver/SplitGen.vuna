@@ -17,6 +17,8 @@ import Vuna.Compiler.Base.Common
 import Base.Effect.Types as EffTypes
 import Base.Container.HashMap as HashMap
 import Base.Data.String as String
+import Base.Data.Maybe
+import Base.Effect.Fs as EffFs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Driver.Owner
 import Vuna.Compiler.Driver.Split
@@ -36,7 +38,8 @@ import Vuna.Compiler.Elab.Types
 --   Base.Data.List           → B_dData_dList
 -- 剥前缀只是命名策略，归属推导仍用完整模块名（`SplitMeta` 的表）；重名由
 -- `checkUniqueUnits` 在生成前报错。
-splitUnitOfModule : String -> String
+-- | 模块名 → 编译单元名（`Base.Data.List` → `Base_dData_dList`）。
+export splitUnitOfModule : String -> String
 splitUnitOfModule modName = sanitizeName (unitPathOf modName)
 
 -- 磁盘路径按**完整模块名**分目录（`Base.Data.List` → `Base/Data/List.ml`）；
@@ -385,8 +388,8 @@ entryIsActionM : Maybe IrEntry -> Bool
 entryIsActionM Nothing = False
 entryIsActionM (Just ent) = irEntryIsActionOf ent
 
-export generateDtSplitProgram : {r : Row} -> List UnitOwners -> List Decl -> DtProgram -> Bool -> List String -> String -> List (String, String, Int) -> Eff r (Check (List SplitFile))
-generateDtSplitProgram modules entryDecls prog printResult roots contextDir extraDefLocs =
+export generateDtSplitProgram : Member nFs FsOp r => List UnitOwners -> List Decl -> DtProgram -> Bool -> List String -> String -> List (String, String, Int) -> Maybe SplitReuse -> Eff r (Check (List SplitFile))
+generateDtSplitProgram modules entryDecls prog printResult roots contextDir extraDefLocs reuse =
   case eraseDefs (dtProgDefs prog) of
     ErrC e => pure (ErrC e)
     OkC allDefs =>
@@ -427,9 +430,10 @@ generateDtSplitProgram modules entryDecls prog printResult roots contextDir extr
             shared
             entryIsAction
             locRows
+            reuse
 
-splitProgramFiles : {r : Row} -> LwEnv -> List UnitOwners -> List Decl -> Bool -> List DtDef -> List DtData -> SplitMeta -> (String -> String) -> IrShared -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile))
-splitProgramFiles env modules entryDecls printResult runtimeDefs allDatas meta normPath shared entryIsAction locRows =
+splitProgramFiles : Member nFs FsOp r => LwEnv -> List UnitOwners -> List Decl -> Bool -> List DtDef -> List DtData -> SplitMeta -> (String -> String) -> IrShared -> Bool -> List (String, String, Int) -> Maybe SplitReuse -> Eff r (Check (List SplitFile))
+splitProgramFiles env modules entryDecls printResult runtimeDefs allDatas meta normPath shared entryIsAction locRows reuse =
   case checkProgramOf env of
     ErrC e => pure (ErrC e)
     OkC _ =>
@@ -445,9 +449,10 @@ splitProgramFiles env modules entryDecls printResult runtimeDefs allDatas meta n
         shared
         entryIsAction
         locRows
+        reuse
 
-splitProgramChecked : {r : Row} -> LwEnv -> List UnitOwners -> List Decl -> Bool -> List DtDef -> List DtData -> SplitMeta -> (String -> String) -> IrShared -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile))
-splitProgramChecked env modules entryDecls printResult runtimeDefs allDatas meta normPath shared entryIsAction locRows =
+splitProgramChecked : Member nFs FsOp r => LwEnv -> List UnitOwners -> List Decl -> Bool -> List DtDef -> List DtData -> SplitMeta -> (String -> String) -> IrShared -> Bool -> List (String, String, Int) -> Maybe SplitReuse -> Eff r (Check (List SplitFile))
+splitProgramChecked env modules entryDecls printResult runtimeDefs allDatas meta normPath shared entryIsAction locRows reuse =
   case checkResolvedModules meta modules entryDecls runtimeDefs allDatas of
     ErrC e => pure (ErrC e)
     OkC _ =>
@@ -469,9 +474,10 @@ splitProgramChecked env modules entryDecls printResult runtimeDefs allDatas meta
                 shared
                 entryIsAction
                 locRows
+                reuse
 
-splitWithOwners : {r : Row} -> LwEnv -> List UnitOwners -> Bool -> List DtData -> List DtDef -> List (String, String) -> List (String, String) -> (String -> String) -> IrShared -> Bool -> List (String, String, Int) -> Eff r (Check (List SplitFile))
-splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs normPath shared entryIsAction locRows =
+splitWithOwners : Member nFs FsOp r => LwEnv -> List UnitOwners -> Bool -> List DtData -> List DtDef -> List (String, String) -> List (String, String) -> (String -> String) -> IrShared -> Bool -> List (String, String, Int) -> Maybe SplitReuse -> Eff r (Check (List SplitFile))
+splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs normPath shared entryIsAction locRows reuse =
   let
     effTbl = effArityTblOf env allDefs
     defPairs2 = append defPairs (concatMap (directPairOf effTbl) defPairs)
@@ -497,7 +503,7 @@ splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs norm
         normPath
         effTbl
   in do
-    moduleFilesR <- splitModuleFiles ctx modules
+    moduleFilesR <- splitModuleFiles ctx reuse modules
     case moduleFilesR of
       ErrC e => pure (ErrC e)
       OkC moduleFiles =>
@@ -528,36 +534,91 @@ splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs norm
                         OkC _ => OkC files
             )
 
--- 单模块：按归属过滤名字 → Lowering 出 `IrUnit` → 装配成文件。
-splitModuleFiles : {r : Row} -> SplitGenCtx -> List UnitOwners -> Eff r (Check (List SplitFile))
-splitModuleFiles ctx [] = pure (OkC [])
-splitModuleFiles ctx (u :: rest) =
+-- 单模块：先查逐模块 codegen 复用，未命中再按归属过滤名字 → Lowering 出 `IrUnit` →
+-- 装配成文件。复用的键是模块输入摘要 + 编译器二进制身份；`.ml` 不在时回退生成。
+splitModuleFiles : Member nFs FsOp r => SplitGenCtx -> Maybe SplitReuse -> List UnitOwners -> Eff r (Check (List SplitFile))
+splitModuleFiles ctx reuse [] = pure (OkC [])
+splitModuleFiles ctx reuse (u :: rest) =
   let
     mname = unitOwnerName u
     unit = splitUnitOfModule mname
-    unitDatas = datasOfUnit ctx mname
-    unitDefs = defsOfUnit ctx mname
-    qc = QualCtx unit ctx.sgcDefUnitT ctx.sgcDataUnitT
-    envU = lwEnvWithUnit unit ctx.sgcEnv
-  in case lowerUnitCheckedFrom envU unitDatas unitDefs of
-    ErrC e => pure (ErrC e)
-    OkC unitIr0 =>
-      let
-        unitIr = Direct.directUnit (effPredFor ctx.sgcEffArity unitDefs) unitIr0
-      in case genUnitPartsWith ctx.sgcNormPath qc (lwEnvShared envU) unitIr of
-        ErrC e => pure (ErrC e)
-        OkC parts =>
-          do
-            tailR <- splitModuleFiles ctx rest
-            case tailR of
-              ErrC e => pure (ErrC e)
-              OkC tail =>
-                case unitDepsOf ctx.sgcOrdered unit (unitPartsDeps parts) of
-                  ErrC e => pure (ErrC e)
-                  OkC deps =>
-                    let
-                      sf = SplitFile "${unit}.ml" (splitPathOfModule mname) "${genUnitText parts}\n" deps
-                    in pure (OkC (sf :: tail))
+  in do
+    cached <-
+      case reuse of
+        Nothing => pure Nothing
+        Just r =>
+          case reuseKeyOf mname r.srKeys of
+            Nothing => pure Nothing
+            Just key => readReuseFile r key unit
+    case cached of
+      Just sf =>
+        let
+          _ = log! "info" "codegen-reuse hit=${unit}"
+        in do
+          tailR <- splitModuleFiles ctx reuse rest
+          case tailR of
+            ErrC e => pure (ErrC e)
+            OkC tail => pure (OkC (sf :: tail))
+      Nothing =>
+        let
+          _ = if isJust reuse then log! "info" "codegen-reuse gen=${unit}" else 0
+        in do
+          let
+            unitDatas = datasOfUnit ctx mname
+            unitDefs = defsOfUnit ctx mname
+            qc = QualCtx unit ctx.sgcDefUnitT ctx.sgcDataUnitT
+            envU = lwEnvWithUnit unit ctx.sgcEnv
+          in case lowerUnitCheckedFrom envU unitDatas unitDefs of
+            ErrC e => pure (ErrC e)
+            OkC unitIr0 =>
+              let
+                unitIr = Direct.directUnit (effPredFor ctx.sgcEffArity unitDefs) unitIr0
+              in case genUnitPartsWith ctx.sgcNormPath qc (lwEnvShared envU) unitIr of
+                ErrC e => pure (ErrC e)
+                OkC parts =>
+                  do
+                    tailR <- splitModuleFiles ctx reuse rest
+                    case tailR of
+                      ErrC e => pure (ErrC e)
+                      OkC tail =>
+                        case unitDepsOf ctx.sgcOrdered unit (unitPartsDeps parts) of
+                          ErrC e => pure (ErrC e)
+                          OkC deps =>
+                            let
+                              sf = SplitFile "${unit}.ml" (splitPathOfModule mname) "${genUnitText parts}\n" deps
+                            in pure (OkC (sf :: tail))
+
+-- | 模块名 → 复用键。
+reuseKeyOf : String -> List (String, String) -> Maybe String
+reuseKeyOf _ [] = Nothing
+reuseKeyOf name ((n, k) :: rest) = if n == name then Just k else reuseKeyOf name rest
+
+-- | 读取一个模块的复用元数据 + `.ml` 文本；键不符或文件缺失返回 Nothing。
+readReuseFile : Member nFs FsOp r => SplitReuse -> String -> String -> Eff r (Maybe SplitFile)
+readReuseFile r key unit =
+  let
+    meta = "${r.srDir}/.codegen-reuse/${unit}.meta"
+  in do
+    exists <- EffFs.fsFileExists meta
+    if not exists then
+      pure Nothing
+    else
+      do
+        raw <- EffFs.fsReadFile meta
+        case split "\n" raw of
+          savedKey :: name :: path :: depsLine :: _ =>
+            if savedKey /= key then
+              pure Nothing
+            else
+              do
+                mlExists <- EffFs.fsFileExists "${r.srDir}/${path}"
+                if not mlExists then
+                  pure Nothing
+                else
+                  do
+                    text <- EffFs.fsReadFile "${r.srDir}/${path}"
+                    pure (Just (SplitFile name path text (filter (\d => d /= "") (split " " depsLine))))
+          _ => pure Nothing
 
 -- 入口文件：`Main` 单元正文 + main 钩子。
 splitMainFile : {r : Row} -> SplitGenCtx -> Bool -> Eff r (Check SplitFile)
