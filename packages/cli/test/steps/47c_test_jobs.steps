@@ -47,7 +47,7 @@ exit: 2
 # workspace 聚合不变：包间与包内都由同一 Engine 并行。
 run: "$VUNA" test "$TMPDIR/test-m30" --jobs 2 2>&1
 exit: 0
-out-contains: 5 case(s), 0 failed, 0 skipped
+out-contains: 6 case(s), 0 failed, 0 skipped
 out-contains: test-m30-member/unit/PureMember.vuna
 # unit 构建缓存：效果入口第二次运行命中已链接二进制；源变化只失效对应入口。
 run: C="$TMPDIR/unit-cache"; "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$C" 2>&1

@@ -10,7 +10,7 @@ out-contains: test-m30/unit/PureInt.vuna
 out-contains: test-m30-member/unit/PureMember.vuna
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter Pure 2>&1
 exit: 0
-out-contains: 4 case(s), 0 failed, 0 skipped
+out-contains: 5 case(s), 0 failed, 0 skipped
 out-not-contains: IoPass.vuna
 run: "$VUNA" test "$TMPDIR/m38-test-m30" --filter IoPass --filter member 2>&1
 exit: 0

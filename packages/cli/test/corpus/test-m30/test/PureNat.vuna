@@ -1,0 +1,5 @@
+import Base.Data.Nat
+
+-- 纯测试（通过）：main : Nat，0 通过。
+main : Nat
+main = 0

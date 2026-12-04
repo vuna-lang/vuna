@@ -1,4 +1,4 @@
-# 失败夹具（不支持的 main 返回类型）：`vuna test` 必须明确失败，而不是静默当通过/失败。
+# 失败夹具（不支持的 main 返回类型）：`vuna test` 必须明确失败并指出类型，而不是静默当通过。
 [package]
 name = "test-m30-bad-other"
 
