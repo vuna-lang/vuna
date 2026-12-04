@@ -1,0 +1,126 @@
+-- | 宏调用的 LSP 视图：hover 展开结果与 definition 的「内建宏无源码定义」判定。
+--
+-- 宏调用在树上是 `CstMacroKind` 节点（载荷 `SemMacro name arity`），AST 里是保留名标记；
+-- `Vuna.Compiler.Frontend.Macro.macroCallsOf` 给出调用表，`Loader.Expand.expandCallExpr`
+-- 按调用点 span 展开单个调用。这里只做 parse 级查询，不跑精化；展开结果直接取编译器已经
+-- 使用的展开函数，不另写一份宏模板。
+module Vuna.Lsp.Macro where
+
+import Base.Data.List as List
+import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Frontend.Ast
+import Vuna.Compiler.Frontend.AstWalk as AstWalk
+import Vuna.Compiler.Frontend.Macro
+import Vuna.Compiler.Frontend.Parser
+import Vuna.Compiler.Loader.Expand
+import Vuna.Fmt.Comment as FmtComment
+import Vuna.Fmt.Doc as FmtDoc
+import Vuna.Fmt.Expr as FmtExpr
+import Vuna.Json
+import Vuna.Lsp.Protocol
+
+-- | 光标所在行是否含 `!`：hover / definition 的便宜门控，避免普通行的请求为宏查询再建一次无损树。
+export lineHasMacroBang : String -> Int -> Bool
+lineHasMacroBang text line = findSubstring "!" (lineText text line) >= 0
+
+-- | 光标处的宏调用（只认 `name!` 的名字部分；`!` 与实参不算）。
+export macroCallAt : String -> Int -> Int -> Maybe MacroCall
+macroCallAt text line col =
+  case parseSourceDetailed "<lsp>" text of
+    ErrC _e => Nothing
+    OkC parsed => callAtCursor line col (macroCallsOf parsed.parsedCst)
+
+-- | 光标处的宏调用 hover：正文是编译器展开该调用得到的表达式；未知宏 / arity 不符时给出
+-- 展开诊断。光标不在宏调用名上返回 `Nothing`，调用方继续走常规 hover。
+export macroHoverAt : String -> String -> Int -> Int -> Maybe Json
+macroHoverAt uri text line col =
+  case parseSourceDetailed "<lsp>" text of
+    ErrC _e => Nothing
+    OkC parsed =>
+      case callAtCursor line col (macroCallsOf parsed.parsedCst) of
+        Nothing => Nothing
+        Just call => Just (macroHoverJson uri parsed.parsedFile call)
+
+-- | 内部：调用表里第一个名字覆盖光标的调用。
+callAtCursor : Int -> Int -> List MacroCall -> Maybe MacroCall
+callAtCursor line col [] = Nothing
+callAtCursor line col (call :: rest) =
+  if onCallName call line col then Just call else callAtCursor line col rest
+
+-- | 内部：光标是否落在 `name!` 的名字本身（不含 `!` 与实参）。
+onCallName : MacroCall -> Int -> Int -> Bool
+onCallName call line col =
+  let
+    sp = macroCallSpan call
+  in line
+    == spanStartLine sp
+    && col >= spanStartCol sp && col < spanStartCol sp + strLength (macroCallName call)
+
+-- | 内部：宏调用的 hover 响应。range 落在名字 token 上，与符号 hover 同口径。
+macroHoverJson : String -> SourceFile -> MacroCall -> Json
+macroHoverJson uri sf call =
+  let
+    sp = macroCallSpan call
+    startCol = spanStartCol sp
+    name = macroCallName call
+    body = macroHoverBody uri sf call
+  in JObj
+    [("contents", JObj [("kind", JStr "markdown"), ("value", JStr body)]), ("range", lspRange (spanStartLine sp) startCol (spanStartLine sp) (startCol + strLength name))]
+
+-- | 内部：hover 正文：宏名 + 展开结果（或展开诊断）；内建宏没有源码定义，明确写出这一点。
+macroHoverBody : String -> SourceFile -> MacroCall -> String
+macroHoverBody uri sf call =
+  let
+    name = macroCallName call
+    args = macroArgsOf sf (spanStartOffset (macroCallSpan call)) name
+    scope = scopeOf uri sf
+    header = "**${name}!** — built-in macro"
+  in case expandCallExpr scope name args (macroCallRef call) of
+    ErrC e => "**${name}!**\n\nNo expansion: ${diagText e}"
+    OkC expanded =>
+      let
+        text = FmtDoc.render 100 (FmtExpr.renderExpr [] FmtComment.emptyFmtCtx expanded)
+      in "${header}\n\nExpands to:\n\n```vuna\n${text}\n```\n\nBuilt-in macros have no source definition; go to definition is empty."
+
+-- | 内部：模块名（无 module 头时用文件基名，与入口文件的 scope 口径一致）。
+scopeOf : String -> SourceFile -> String
+scopeOf uri sf =
+  case sf.sourceFileModDecl of
+    Just m => m.modDeclName
+    Nothing =>
+      let
+        base = fileNameOf (decodeUri uri)
+      in if base == "" then "<lsp>" else base
+
+-- | 内部：调用点在 AST 里对应的实参（未展开）。按调用点起点 + 宏名匹配标记节点；
+-- `EApp` 标记的根节点先于它的 `EVar` 头被 `foldExpr` 访问，因此取到的是完整实参列表。
+macroArgsOf : SourceFile -> Int -> String -> List Expr
+macroArgsOf sf off name =
+  case List.firstJust (map (declMacroArgs off name) sf.sourceFileDecls) of
+    Just args => args
+    Nothing => []
+
+-- | 内部：单条声明里找目标宏调用的实参；找不到返回 `Nothing`。
+declMacroArgs : Int -> String -> Decl -> Maybe (List Expr)
+declMacroArgs off name d = AstWalk.foldDecl (visit off name) (\acc => \_pat => acc) Nothing d
+
+-- | 内部：折叠访问器：命中起点 + 名字相同的宏标记时收起实参。
+visit : Int -> String -> Maybe (List Expr) -> Expr -> Maybe (List Expr)
+visit _off _name (Just args) _e = Just args
+visit off name Nothing e =
+  case macroMarker e of
+    Just (markerName, args) =>
+      if markerName == name && spanStartOffset (exprSpan e) == off then Just args else Nothing
+    Nothing => Nothing
+
+-- | 内部：AST 里的宏调用标记（`EVar` / `EApp` 的证据是保留名与 `macroNameOf`）。
+macroMarker : Expr -> Maybe (String, List Expr)
+macroMarker (EVar n _) =
+  case macroNameOf n of
+    Just name => Just (name, [])
+    Nothing => Nothing
+macroMarker (EApp (EVar n _) args _) =
+  case macroNameOf n of
+    Just name => Just (name, args)
+    Nothing => Nothing
+macroMarker _ = Nothing

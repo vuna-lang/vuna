@@ -1801,6 +1801,68 @@ check_contains "依赖模块裸导出的类型不给 case split（构造子不�
 check_contains "依赖模块导出全部构造子的类型仍给 case split" "$(lsp_frame_id "$tmp/exp.out" 3)" '"title":"case split on o"'
 check_contains "导出构造子动作写短名" "$(lsp_frame_id "$tmp/exp.out" 3)" '"newText":"case o of\n  A => _\n  B => _"'
 
+# ---- 42) 内置宏：hover 展开结果 + definition 的「无源码定义」判定 ----
+# 调用表来自 CST 的 `CstMacroKind` 节点；展开用 `Loader.Expand.expandCallExpr`（复用宏调用
+# 点 span 与合成身份，不另写模板）。负例：实参、普通标识符、未知宏都不给展开。
+mkdir -p "$tmp/macrows/lib"
+printf '[package]\nname = "macrows"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' "$repo" >"$tmp/macrows/vuna.toml"
+cat >"$tmp/macrows/lib/Macro.vuna" <<'VEOF'
+module Macro where
+
+logger : Int -> Int
+logger n = n
+
+useLog : Int
+useLog =
+  log! "info" "hello"
+
+useMark : Int
+useMark = mark! "phase"
+
+useFn : Int
+useFn = logger 1
+
+unknown : Int
+unknown = nope! "x"
+VEOF
+macro_uri="file://$tmp/macrows/lib/Macro.vuna"
+macro_text='module Macro where\n\nlogger : Int -> Int\nlogger n = n\n\nuseLog : Int\nuseLog =\n  log! \"info\" \"hello\"\n\nuseMark : Int\nuseMark = mark! \"phase\"\n\nuseFn : Int\nuseFn = logger 1\n\nunknown : Int\nunknown = nope! \"x\"\n'
+{
+  frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$macro_uri"'","languageId":"vuna","version":1,"text":"'"$macro_text"'"}}}'
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$macro_uri"'"},"position":{"line":7,"character":3}}}'
+  frame_line '{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$macro_uri"'"},"position":{"line":10,"character":10}}}'
+  frame_line '{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$macro_uri"'"},"position":{"line":7,"character":16}}}'
+  frame_line '{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$macro_uri"'"},"position":{"line":13,"character":9}}}'
+  frame_line '{"jsonrpc":"2.0","id":6,"method":"textDocument/definition","params":{"textDocument":{"uri":"'"$macro_uri"'"},"position":{"line":7,"character":3}}}'
+  frame_line '{"jsonrpc":"2.0","id":7,"method":"textDocument/definition","params":{"textDocument":{"uri":"'"$macro_uri"'"},"position":{"line":13,"character":9}}}'
+  frame_line '{"jsonrpc":"2.0","id":8,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$macro_uri"'"},"position":{"line":16,"character":10}}}'
+  frame_line '{"jsonrpc":"2.0","id":9,"method":"textDocument/definition","params":{"textDocument":{"uri":"'"$macro_uri"'"},"position":{"line":16,"character":10}}}'
+  frame_line '{"jsonrpc":"2.0","id":10,"method":"shutdown","params":null}'
+  frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
+} | "$VUNA" lsp >"$tmp/macro.out" 2>/dev/null
+check_eq "宏会话退出码 0" "0" "$?"
+
+m2=$(lsp_frame_id "$tmp/macro.out" 2)
+check_contains "log! hover 回 id 2" "$m2" '"id":2'
+check_contains "log! hover 展示展开（if + 门控）" "$m2" 'if !@vuna@log@on'
+check_contains "log! hover 展开带实参文本" "$m2" '\"hello\"'
+check_contains "log! hover 展开带 else 0" "$m2" 'else 0'
+check_contains "宏 hover range 落在名字（不含 !）" "$m2" \
+  '"range":{"start":{"line":7,"character":2},"end":{"line":7,"character":5}}'
+m3=$(lsp_frame_id "$tmp/macro.out" 3)
+check_contains "mark! hover 展示展开" "$m3" '!@vuna@obs@mark \"phase\"'
+check_contains "实参位置不给宏展开（负例）" "$(lsp_frame_id "$tmp/macro.out" 4)" '"id":4,"result":null'
+m5=$(lsp_frame_id "$tmp/macro.out" 5)
+check_contains "普通标识符 hover 仍是符号（负例）" "$m5" 'logger : Int -> Int'
+check_not_contains "普通标识符 hover 不含宏展开" "$m5" 'Expands to'
+check_contains "内置宏 definition 为空（无源码定义）" "$(lsp_frame_id "$tmp/macro.out" 6)" '"id":6,"result":null'
+check_contains "普通标识符 definition 不受影响" "$(lsp_frame_id "$tmp/macro.out" 7)" '"id":7,"result":[{'
+m8=$(lsp_frame_id "$tmp/macro.out" 8)
+check_contains "未知宏 hover 给展开诊断" "$m8" 'UnknownMacro'
+check_not_contains "未知宏 hover 不伪造展开" "$m8" 'Expands to'
+check_contains "未知宏 definition 不误报" "$(lsp_frame_id "$tmp/macro.out" 9)" '"id":9,"result":null'
+
 printf 'lsp: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] && echo "lsp smoke passed"
 [ "$fail" -eq 0 ]
