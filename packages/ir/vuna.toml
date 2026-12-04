@@ -31,3 +31,6 @@ modules = [
   "Vuna.Ir.Tail",
   "Vuna.Ir.Validate",
 ]
+
+[test-dependencies]
+vuna-test = "../test"

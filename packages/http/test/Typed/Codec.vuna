@@ -1,31 +1,17 @@
--- vuna-http 消息编解码的包内测试：`main` 正常返回即通过，失败时打印原因并以 1 退出。
+-- vuna-http 消息编解码的包内测试：每个结果条目一条 typed case。
+module Typed.Codec where
+
 import Base
-import Base.Effect.Core
 import Http.Header as Hdr
 import Http.Request as Req
 import Http.Response as Res
 import Http.Parse as P
 import Http.Render as R
-import Base.Effect.Console
-import Base.Effect.Exit
+import Test.Case
+import Test.Kit
 
-main : Eff [ConsoleOp, ExitOp] String
-main =
-  case filter (\p => not (isPassing p)) results of
-    [] => pure ""
-    bad =>
-      do
-        _ <- consolePrint ("http codec failed: " ++ join "; " (map nameOf bad) ++ "\n")
-        _ <- exitWith 1
-        pure ""
-
--- | 一条检查是否通过。
-isPassing : (String, Bool) -> Bool
-isPassing p = secondOf p
-
--- | 检查名。
-nameOf : (String, Bool) -> String
-nameOf p = firstOf p
+export cases : List Case
+cases = caseTable "http-codec" results
 
 results : List (String, Bool)
 results =

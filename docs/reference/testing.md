@@ -10,7 +10,7 @@
 
 | 形态 | 放哪 | 入口 | 断言 / 期望 | 真实示例 |
 | --- | --- | --- | --- | --- |
-| **unit** | `<pkg>/test/*.vuna`（只扫顶层） | `vuna test <pkg>` | `main : String/Int/Bool` 纯值或 `main : Eff ...` 退出码 | `packages/compiler/test/MetaSubstScope.vuna`、`packages/http/test/Codec.vuna` |
+| **unit** | `<pkg>/test/*.vuna`（只扫顶层） | `vuna test <pkg>` | `main : String/Int/Bool` 纯值或 `main : Eff ...` 退出码 | `packages/compiler/test/MetaSubstScope.vuna`、`packages/ir/test/Kinds.vuna` |
 | **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` | `packages/obs/test/Typed/Smoke.vuna`、`packages/compiler/test/Typed/Elab.vuna` |
 | **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） | `packages/compiler/test/corpus/run/01_arithmetic.vuna`、`corpus/dt_err/13_unknown_ctor.vuna` |
 | **scenario** | `<pkg>/test/steps/*.steps` | `vuna test` | 行式 DSL（`run:` / `exit:` / `out-*` / `file-*`） | `packages/cli/test/steps/90_steps_dsl.steps`、`92_build_group.steps` |
@@ -192,9 +192,8 @@ codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，非入�
 - `packages/compiler/test/Typed/Property.vuna`：CST `roundtripOk`、checker determinism
   （同一 `module` 源码两次 `checkSource` 的规范诊断编码一致）；
 - `packages/toolchain/test/Typed/Property.vuna`：`format(format(x)) == format(x)`；
-- `packages/ir/test/Codec.vuna`：60 个确定性种子的 IR codec encode/decode 往返。
-  `Vuna.Ir.Model` 与 `Test.*` 同时出现在一个模块时，`Ir` 构造子字段的接口名会解析失败，
-  所以这条放在 IR 包内、用本地循环，不 import `Test.*`。
+- `packages/ir/test/Typed/Codec.vuna`：60 个确定性种子的 IR codec encode/decode 往返；
+  `Vuna.Ir.Model` 与 `Test.*` 同模块可编译，这条同时守住该组合。
 
 property 用例属于 typed / 包内单测，用 `vuna test <pkg>` 跑；不进 PR 门禁，nightly 的
 `units` / `suite` 组覆盖。
@@ -242,7 +241,7 @@ workspace members，**逐个包**执行（共享 `VUNA_PKG_STATE`，预热由调
 | `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Prelude` 公开面语义 |
 | `cli` | `packages/cli/vuna.toml` `[test]` | fmt / lint / fix / doc / 包管理 / store / LSP / REPL + 工具链 steps |
 | `web-cli` | `packages/web-cli/vuna.toml` `[test]` | `vuna-web-cli` 静态服务 e2e |
-| `http` / `web` | `packages/*/test/*.vuna` | `vuna test <pkg>` 的包 API 单测（不经过 suite） |
+| `http` / `web` | `packages/*/test/Typed/*.vuna` | `vuna test <pkg>` 的包 API 单测（不经过 suite） |
 | `target-native` / `target-wasm` | `packages/*/test/RuntimeTable.vuna` | 运行时符号表 ↔ `Ir.Runtime` 契约：arity 一致 + 未实现符号的冻结清单 |
 
 case id = `<owner>/<family>/<相对路径>`；`--only dt` / `--only compiler/` 都是子串匹配。
@@ -869,6 +868,8 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 | 同一构建在多个 case 重复做 | `build-group: <name>` + `use-build: <name>` | 组在 run 级目录只构建一次；同名不同 spec 会失败 |
 | 需要断言缓存布局/GC/冷命中 | steps 里写 `store-isolated` | 文件**任意位置**出现即用 `${caseTmp}/state` 私有对象库 |
 | 直接调编译器 API / 解析返回值 | `test/Typed/<Name>.vuna` + `Test.Kit` + `Test.Expect` | 需要 `Vuna.Compiler.*` 时用 `test/Support/CompilerKit.vuna` |
+| `main` 里手写 `(String, Bool)` 结果表 | `caseTable "prefix" results` | 一条结果一条 typed case；失败标签直接成为 case id |
+| `main` 里手写 `problems : List String` | `caseFailures "prefix" problems` | 每个问题一条失败 case |
 | 普通包内单测（纯值 / 简单 Eff） | `test/*.vuna` 的 `main` | `String/Int/Bool` 纯值或 `Eff` 退出码；只扫顶层 |
 | 跨后端差分 | corpus family `matrix = "pure-cross"` / `effect-*`，共享 `.out` | `--backend wasm|native` 才对拍；未选目标是排除，不是 skip |
 
