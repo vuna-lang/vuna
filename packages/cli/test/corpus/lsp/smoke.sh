@@ -65,6 +65,8 @@
 #  36. completion 项带 `documentation`（Markdown docstring，缓冲优先）与 `detail` 签名。
 #  37. 符号解析：内建原语（strAt / Int）不落到同名源码符号、hover 给内建签名；Index 候选
 #      只认当前文件可见的导出（未 import 的模块 / 模块私有符号 / 原语都不跳）。
+#  38. 构造子 / record / 元组 / 列表模式的 binder 类型：按构造子声明、record 字段、被匹配
+#      类型分解给出（`Box` 位置参数里的 `v` 是 `Int`，不是 `Box`；as 名拿到被匹配类型）。
 #
 # 只依赖 POSIX sh / awk / sed 与传入的 vuna 可执行文件。
 set -u
@@ -1543,6 +1545,77 @@ check_contains "未 import 的模块不参与解析" "$s7" '"result":null'
 check_contains "原语不参与改名" "$s8" '"result":null'
 check_contains "可见的顶层符号仍可改名" "$s9" '"placeholder":"depHelper"'
 check_contains "模块自己的同名定义优先于内建原语" "$s10" "\"uri\":\"$scope_dep_uri\""
+
+# ---- 38) 构造子 / record / 元组 / 列表模式的 binder 类型 ----
+# `PCon` / `PRecord` 的子 binder 按声明取类型（`data` 的 `ctorType`、record 的字段类型），
+# 元组 / 列表按被匹配类型分解；不再把整个被匹配值的类型套给每个子 binder。
+mkdir -p "$tmp/patws/lib"
+printf '[package]\nname = "patws"\n\n[dependencies]\nvuna-base = "%s/packages/base"\n' "$repo" >"$tmp/patws/vuna.toml"
+cat >"$tmp/patws/lib/Pat.vuna" <<'VEOF'
+module Pat where
+
+record Box where
+  boxValue : Int
+
+unbox : Box -> Int
+unbox (Box v) = v
+
+boxAlias : Box -> Int
+boxAlias b@(Box w) = w
+
+data Wrap : Type where
+  MkWrap : Int -> Wrap
+
+unwrap : Wrap -> Int
+unwrap (MkWrap u) = u
+
+firstOfPair : (Int, String) -> Int
+firstOfPair (p, _) = p
+
+headOr : List Int -> Int
+headOr (x :: _) = x
+
+boxField : Box -> Int
+boxField b =
+  case b of
+    Box { boxValue = q } => q
+VEOF
+pat_uri="file://$tmp/patws/lib/Pat.vuna"
+pat_text='module Pat where\n\nrecord Box where\n  boxValue : Int\n\nunbox : Box -> Int\nunbox (Box v) = v\n\nboxAlias : Box -> Int\nboxAlias b@(Box w) = w\n\ndata Wrap : Type where\n  MkWrap : Int -> Wrap\n\nunwrap : Wrap -> Int\nunwrap (MkWrap u) = u\n\nfirstOfPair : (Int, String) -> Int\nfirstOfPair (p, _) = p\n\nheadOr : List Int -> Int\nheadOr (x :: _) = x\n\nboxField : Box -> Int\nboxField b =\n  case b of\n    Box { boxValue = q } => q\n'
+{
+  frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$pat_uri"'","languageId":"vuna","version":1,"text":"'"$pat_text"'"}}}'
+  # line6 char11 = unbox (Box v) 的 record 位置参数 v
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$pat_uri"'"},"position":{"line":6,"character":11}}}'
+  # line9 char9 = as 名 b；line9 char16 = (Box w) 的 w
+  frame_line '{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$pat_uri"'"},"position":{"line":9,"character":9}}}'
+  frame_line '{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$pat_uri"'"},"position":{"line":9,"character":16}}}'
+  # line15 char15 = data 构造子 MkWrap 的参数 u
+  frame_line '{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$pat_uri"'"},"position":{"line":15,"character":15}}}'
+  # line18 char13 = 元组模式 (p, _) 的 p
+  frame_line '{"jsonrpc":"2.0","id":6,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$pat_uri"'"},"position":{"line":18,"character":13}}}'
+  # line21 char8 = 列表模式 (x :: _) 的 x
+  frame_line '{"jsonrpc":"2.0","id":7,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$pat_uri"'"},"position":{"line":21,"character":8}}}'
+  # line26 char21 = 记录字段模式 Box { boxValue = q } 的 q
+  frame_line '{"jsonrpc":"2.0","id":8,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$pat_uri"'"},"position":{"line":26,"character":21}}}'
+  frame_line '{"jsonrpc":"2.0","id":9,"method":"shutdown","params":null}'
+  frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
+} | "$VUNA" lsp >"$tmp/pattern.out" 2>/dev/null
+p2=$(lsp_frame_id "$tmp/pattern.out" 2)
+p3=$(lsp_frame_id "$tmp/pattern.out" 3)
+p4=$(lsp_frame_id "$tmp/pattern.out" 4)
+p5=$(lsp_frame_id "$tmp/pattern.out" 5)
+p6=$(lsp_frame_id "$tmp/pattern.out" 6)
+p7=$(lsp_frame_id "$tmp/pattern.out" 7)
+p8=$(lsp_frame_id "$tmp/pattern.out" 8)
+check_contains "record 位置参数取字段类型" "$p2" 'v : Int'
+check_not_contains "record 位置参数不继承 Box 类型" "$p2" 'v : Box'
+check_contains "as 名取被匹配类型" "$p3" 'b : Box'
+check_contains "as 模式内层取字段类型" "$p4" 'w : Int'
+check_contains "data 构造子参数取 ctorType 的箭头域" "$p5" 'u : Int'
+check_contains "元组模式按被匹配类型分解" "$p6" 'p : Int'
+check_contains "列表模式按被匹配类型分解" "$p7" 'x : Int'
+check_contains "记录字段模式取字段声明类型" "$p8" 'q : Int'
 
 printf 'lsp: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] && echo "lsp smoke passed"
