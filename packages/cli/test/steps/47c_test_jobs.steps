@@ -53,12 +53,12 @@ out-contains: test-m30-member/typed/Typed/PureMember.vuna
 run: C="$TMPDIR/unit-cache"; "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$C" 2>&1
 exit: 0
 out-contains: pass m38-test-jobs/typed/Typed/IoOne.vuna
-run: bin=$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1); test -n "$bin"; stat -c %Y "$bin" >"$TMPDIR/cache-mtime"; sleep 1
+run: bin=$(find "$TMPDIR/unit-cache/pkg-test" -name vuna-test -type f | head -1); test -n "$bin"; stat -c %Y "$bin" >"$TMPDIR/cache-mtime"; sleep 1
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
 exit: 0
 out-contains: 1 case(s), 0 failed, 0 skipped
-run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/cache-mtime")"
+run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/pkg-test" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/cache-mtime")"
 exit: 0
 # 无关测试文件改动不失效：IoTwo 不在 IoOne 的 import 闭包里。
 run: printf '\n-- unrelated test file\n' >>"$TMPDIR/m38_test_jobs/test/Typed/IoTwo.vuna"
@@ -66,14 +66,14 @@ exit: 0
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
 exit: 0
 out-contains: 1 case(s), 0 failed, 0 skipped
-run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/cache-mtime")"
+run: test "$(stat -c %Y "$(find "$TMPDIR/unit-cache/pkg-test" -name vuna-test -type f | head -1)")" = "$(cat "$TMPDIR/cache-mtime")"
 exit: 0
 run: printf '\n-- cache invalidation probe\n' >>"$TMPDIR/m38_test_jobs/test/Typed/IoOne.vuna"
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
 exit: 0
 out-contains: 1 case(s), 0 failed, 0 skipped
-run: test "$(find "$TMPDIR/unit-cache/unit" -name vuna-test -type f | wc -l)" = 2
+run: test "$(find "$TMPDIR/unit-cache/pkg-test" -name vuna-test -type f | wc -l)" = 2
 exit: 0
 # typed wrapper 也走同一套二进制缓存：第二次运行不重新生成 / 链接。
 run: "$VUNA" test "$VUNA_SUITE_ROOT/packages/obs" --pkg-tests-only --filter typed/Typed/Smoke --cache-dir "$TMPDIR/typed-cache" 2>&1
@@ -89,7 +89,7 @@ exit: 0
 # 跨 run 构建桶：删掉二进制缓存后，非入口 .cmx 仍命中，不重新编译整条闭包。
 run: obj=$(find "$TMPDIR/unit-cache/build" -name '*.cmx' ! -name 'Main.cmx' ! -name 'Vuna_deflocs.cmx' ! -name 'Vuna_runtime.cmx' | head -1); test -n "$obj"; stat -c %Y "$obj" >"$TMPDIR/build-mtime"
 exit: 0
-run: rm -rf "$TMPDIR/unit-cache/unit"
+run: rm -rf "$TMPDIR/unit-cache/pkg-test"
 exit: 0
 run: "$VUNA" test "$TMPDIR/m38_test_jobs" --filter IoOne --cache-dir "$TMPDIR/unit-cache" 2>&1
 exit: 0
