@@ -1,3 +1,10 @@
+module Typed.Corpus08ParenSurface where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
 -- 括号表面形状（`Frontend.Cst`）：括号不在 AST 里，层数由建树事件 + 词法 token 派生，
 -- 写在树节点字段上，用 `CstIndex` 按节点 id / span 查。覆盖四种位置：
 --   * 包装节点（定义体 / 中缀右操作数 / 括号内层，`(a)` / `((a))`）；
@@ -34,8 +41,8 @@ infixStep ix e =
     Just _ => False
     Nothing =>
       case e of
-        EApp (EVar op _) ([_, _]) _ => isSymbolName op || infixBacktick ix e
-        EApp (EVar _ _) ([_, _]) _ => infixBacktick ix e
+        EApp (EVar op _) [_, _] _ => isSymbolName op || infixBacktick ix e
+        EApp (EVar _ _) [_, _] _ => infixBacktick ix e
         _ => False
 
 -- | 表达式节点是不是反引号写的链步。
@@ -96,7 +103,7 @@ infixRhsOk =
   case parseBody "a * (b + c)" of
     Just (s, body) =>
       case body of
-        EApp (EVar "*" _) ([l, r]) _ => depthOf s l == 0 && depthOf s r == 1 && infixStep s body
+        EApp (EVar "*" _) [l, r] _ => depthOf s l == 0 && depthOf s r == 1 && infixStep s body
         _ => False
     Nothing => False
 
@@ -106,7 +113,7 @@ infixLhsOk =
   case parseBody "(a + b) * c" of
     Just (s, body) =>
       case body of
-        EApp (EVar "*" _) ([l, r]) _ => depthOf s l == 1 && depthOf s r == 0
+        EApp (EVar "*" _) [l, r] _ => depthOf s l == 1 && depthOf s r == 0
         _ => False
     Nothing => False
 
@@ -254,7 +261,7 @@ holeFromTreeOk =
       case body of
         EInterp ((IPHole hole) :: _) _ =>
           case hole of
-            EApp (EVar "*" _) ([l, r]) _ => depthOf surface l == 1 && depthOf surface r == 0
+            EApp (EVar "*" _) [l, r] _ => depthOf surface l == 1 && depthOf surface r == 0
             _ => False
         _ => False
     _ => False
@@ -291,7 +298,7 @@ holeOk =
       case body of
         EInterp ((IPHole hole) :: _) _ =>
           case hole of
-            EApp (EVar "*" _) ([l, r]) _ => depthOf s l == 1 && depthOf s r == 0
+            EApp (EVar "*" _) [l, r] _ => depthOf s l == 1 && depthOf s r == 0
             _ => False
         _ => False
     Nothing => False
@@ -299,8 +306,8 @@ holeOk =
 bit : Bool -> Int -> Int
 bit ok w = if ok then w else 0
 
-main : Int
-main =
+score : Int
+score =
   bit wrappedOk 1
     + bit nestedOk 2
     + bit fnParenOk 4
@@ -317,3 +324,6 @@ main =
     + bit sectionNodeOk 8192
     + bit templateNodeOk 16384
     + bit rightSectionNodeOk 32768 + bit holeOnTemplateNodeOk 65536 + bit holeFromTreeOk 131072
+
+export cases : List Case
+cases = [caseOf "08_paren_surface" (check (expectEq "score" "262143" (strFromInt score)))]

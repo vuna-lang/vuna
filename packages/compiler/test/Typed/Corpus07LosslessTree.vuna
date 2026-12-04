@@ -1,3 +1,10 @@
+module Typed.Corpus07LosslessTree where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
 -- parser 发射的无损树：叶序列 == token 序列、逐字节还原、嵌套区间互不交叉。
 --
 -- 这是 D18「parser 发射无损树」的第一条等价证据：树的区间来自 parser 的递归点
@@ -699,8 +706,8 @@ hasKinds tags =
     && memName "binding" tags
     && memName "alt" tags && memName "doStmt" tags && memName "expr" tags && memName "pat" tags
 
-main : Int
-main =
+score : Int
+score =
   case parseSourceDetailed "<tree>" sample of
     ErrC _ => 0
     OkC p =>
@@ -732,3 +739,6 @@ main =
         + (if patIdsOk (nodeIndex tree) tree p.parsedFile.sourceFileDecls then 65536 else 0)
         + (if headerIdsOk (nodeIndex tree) p.parsedFile.sourceFileModDecl then 131072 else 0)
         + (if projectionOk then 262144 else 0) + (if semTreeOk tree then 524288 else 0)
+
+export cases : List Case
+cases = [caseOf "07_lossless_tree" (check (expectEq "score" "1046655" (strFromInt score)))]

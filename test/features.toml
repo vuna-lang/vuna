@@ -15,7 +15,6 @@
 
 [feature.frontend]
 cases = [
-  "compiler/dt_compiler/",
   "compiler/float/",
   "compiler/term/",
   "compiler/term_err/",

@@ -1,3 +1,10 @@
+module Typed.Corpus12RigidFamilyScope where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
 -- 刚性快路径的判据必须只看**目标自己的字典族**（`Elab.Dict.rigidSearchFast`），
 -- 而不是全实例表。构造与 base 同构的状态：`C` 族只有单态实例，`D` 族带 blanket
 -- 实例（`C a => D a`）。断言：
@@ -74,10 +81,13 @@ concreteIsNotFast st =
     ec = firstOf st
   in not (rigidSearchFast ec (dictGoalOf "C" (VNeutral (NGlobal "Int" []))))
 
-main : Int
-main =
+score : Int
+score =
   case sampleState of
     Nothing => 0
     Just st =>
       (if cMonoIsFast st then 1 else 0)
         + (if dBlanketIsNotFast st then 1 else 0) + (if concreteIsNotFast st then 1 else 0)
+
+export cases : List Case
+cases = [caseOf "12_rigid_family_scope" (check (expectEq "score" "3" (strFromInt score)))]

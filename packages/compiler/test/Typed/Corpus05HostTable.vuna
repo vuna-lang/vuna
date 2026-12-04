@@ -1,3 +1,10 @@
+module Typed.Corpus05HostTable where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
 -- 宿主表唯一真源：entry 预装（impl / error impl）与静态直连（send key → opH / 错误文本）
 -- 都在 `builtinEffects` 上；`sendCore` 的两种名字（派发前 / 派发后）都算直连入口。
 import Prelude
@@ -67,8 +74,8 @@ hostEffOnly name =
         _ => False
     Nothing => False
 
-main : Int
-main =
+score : Int
+score =
   bit (directKeyIs "Base.Effect.Console.runConsoleHost" "console")
     + bit
       (directTargetIs "Base.Effect.Console.runConsoleHost" "Base.Effect.Console.consoleOpHIOHost")
@@ -102,5 +109,7 @@ main =
     + bit (not (I.isBuiltinEffectTag "Base.Data.List.List"))
     + bit (hostEffOnly "@vuna@prim_eff_print")
     + bit (hostEffOnly "@vuna@host@tryReadFile")
-    + bit (hostEffOnly "@vuna@prim_eff_getenv")
-    + bit (not (hostEffOnly "@vuna@prim_mrefRead"))
+    + bit (hostEffOnly "@vuna@prim_eff_getenv") + bit (not (hostEffOnly "@vuna@prim_mrefRead"))
+
+export cases : List Case
+cases = [caseOf "05_host_table" (check (expectEq "score" "33" (strFromInt score)))]

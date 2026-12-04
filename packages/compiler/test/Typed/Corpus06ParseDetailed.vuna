@@ -1,3 +1,10 @@
+module Typed.Corpus06ParseDetailed where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
 -- 工具级解析（`parseSourceDetailed`）：**一次**词法同时给出 AST、注释表与 token 流；
 -- 由这三份重组出的 trivia 流仍逐字节还原源码（注释与空白不丢）。
 import Prelude
@@ -23,11 +30,14 @@ moduleName p =
     Nothing => ""
     Just m => m.modDeclName
 
-main : Int
-main =
+score : Int
+score =
   case parseSourceDetailed "<probe>" sample of
     ErrC _ => 0
     OkC p =>
       (if roundTrips p then 1 else 0)
         + (if commentCount p.parsedComments == 2 then 2 else 0)
         + (if moduleName p == "M" then 4 else 0)
+
+export cases : List Case
+cases = [caseOf "06_parse_detailed" (check (expectEq "score" "7" (strFromInt score)))]
