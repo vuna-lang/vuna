@@ -1,6 +1,6 @@
 -- | `vuna test`：参数面、目录 / workspace 展开与退出码。
 --
--- 执行器在 `Vuna.TestRunner`（unit / typed）与 `Vuna.Test.Run`（family / steps）；
+-- 执行器在 `Vuna.TestRunner`（包内 typed）与 `Vuna.Test.Run`（family / steps）；
 -- 本模块只做参数解析与包 / workspace 的来源编排。
 module Vuna.Cli.Test where
 
@@ -53,7 +53,7 @@ testArgs rest =
                       [dir] => testRun parsed jobs timeout exec dir
                       _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
 
--- | 内部：`--jobs N|auto`——unit 缺省 1；`auto` = -1（交给 suite 的解析器）。
+-- | 内部：`--jobs N|auto`——包内测试缺省 1；`auto` = -1（交给 suite 的解析器）。
 testJobsOf : Parsed -> Check Int
 testJobsOf parsed =
   case flagValue parsed "jobs" of
@@ -84,7 +84,7 @@ testExecOf parsed =
     Just "compile" => OkC "compile"
     Just text => err "--exec must be auto|interp|compile, got `${text}`"
 
--- | 内部：解析结果摊平成 unit 选项。
+-- | 内部：解析结果摊平成包内测试选项。
 testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> UnitOpts
 testOptsOf parsed jobs timeout shard =
   UnitOpts
@@ -134,14 +134,14 @@ testRun parsed jobs timeout exec dir =
                 Just pkg =>
                   do
                     hasTest <- pathExistsDir "${packageDir pkg}/test"
-                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout exec (flagSet parsed "units-only") (skipUnits parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/test"
+                    if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/test"
                 Nothing =>
                   case workspace.workspaceMembers of
                     [] => toolFailure "workspace has no packages"
-                    pkgs => runCombined parsed jobs timeout exec (flagSet parsed "units-only") (skipUnits parsed) pkgs dir
+                    pkgs => runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) pkgs dir
 
 -- ---------------------------------------------------------------
--- `--all`：workspace 成员（family + unit）
+-- `--all`：workspace 成员（family + 包内 typed）
 -- ---------------------------------------------------------------
 -- | 内部：`--all` 入口。
 allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Eff r Int
@@ -153,15 +153,16 @@ allTests parsed jobs timeout exec =
       pkgsR <- workspacePackages "."
       case pkgsR of
         ErrC e => toolFailure (diagText e)
-        OkC pkgs => runCombined parsed jobs timeout exec (flagSet parsed "units-only") (skipUnits parsed) pkgs "."
+        OkC pkgs => runCombined parsed jobs timeout exec (flagSet parsed "pkg-tests-only") (skipPkgTests parsed) pkgs "."
 
--- | 内部：是否跳过 unit 阶段（显式 `--no-units` 或 inventory / audit 只跑 suite discovery）。
-skipUnits : Parsed -> Bool
-skipUnits parsed = flagSet parsed "no-units" || flagSet parsed "inventory" || flagSet parsed "audit"
+-- | 内部：是否跳过包内测试阶段（显式 `--no-pkg-tests` 或 inventory / audit 只跑 suite discovery）。
+skipPkgTests : Parsed -> Bool
+skipPkgTests parsed =
+  flagSet parsed "no-pkg-tests" || flagSet parsed "inventory" || flagSet parsed "audit"
 
--- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑 unit。
+-- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑包内 typed。
 runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff r Int
-runCombined parsed jobs timeout exec unitsOnly noUnits pkgs root =
+runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
   case suiteShardOf parsed of
     ErrC e => toolError (diagText e)
     OkC shard =>
@@ -173,7 +174,7 @@ runCombined parsed jobs timeout exec unitsOnly noUnits pkgs root =
             OkC seed =>
               do
                 suiteRc <-
-                  if unitsOnly then
+                  if pkgTestsOnly then
                     pure 0
                   else
                     do
@@ -181,16 +182,16 @@ runCombined parsed jobs timeout exec unitsOnly noUnits pkgs root =
                       case suitesR of
                         ErrC e => toolError (diagText e)
                         OkC suites => runSuites parsed jobs timeout exec shard repeat seed suites 0
-                if noUnits then
+                if noPkgTests then
                   pure suiteRc
                 else
                   do
-                    unitRcR <- runUnits parsed jobs timeout shard root pkgs False
-                    combineRc suiteRc unitRcR
+                    pkgRcR <- runPkgTests parsed jobs timeout shard root pkgs False
+                    combineRc suiteRc pkgRcR
 
--- | 内部：跑 unit / typed 阶段。
-runUnits : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> String -> List Package -> Bool -> Eff r (Check Int)
-runUnits parsed jobs timeout shard root pkgs skipped =
+-- | 内部：跑包内 typed 阶段。
+runPkgTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> String -> List Package -> Bool -> Eff r (Check Int)
+runPkgTests parsed jobs timeout shard root pkgs skipped =
   if skipped then
     pure (OkC 0)
   else
@@ -198,13 +199,13 @@ runUnits parsed jobs timeout shard root pkgs skipped =
       unitTimeout <- testTimeoutSecs timeout
       runWorkspaceTests (testOptsOf parsed jobs unitTimeout shard) root pkgs
 
--- | 内部：合并 suite / unit 退出码。
+-- | 内部：合并 suite / 包内测试退出码。
 combineRc : Member nConsole ConsoleOp r => Int -> Check Int -> Eff r Int
 combineRc suiteRc (ErrC e) =
   do
     _ <- consolePrint "error: ${diagText e}\n"
     pure (if suiteRc /= 0 then suiteRc else 1)
-combineRc suiteRc (OkC unitRc) = pure (if suiteRc /= 0 then suiteRc else unitRc)
+combineRc suiteRc (OkC pkgRc) = pure (if suiteRc /= 0 then suiteRc else pkgRc)
 
 -- | 内部：发现所有带 `[test.family.*]` 的包 suite。
 collectSuites : Member nFs FsOp r, Member nEnv EnvOp r => List Package -> Eff r (Check (List Suite))
