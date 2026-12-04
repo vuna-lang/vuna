@@ -217,7 +217,7 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
   带 `owner` 与正的 `min_cases`。对象库域名与 `checks/data/store-domains.txt` 比对（见
   [cache.md](cache.md)「域与准入」），扫描为空同样失败。
 - `vuna-lint`：`closed-adt-catch-all` 在 `recommended` 里，`--max-warnings 0` 已经覆盖；
-  「它必须留在 recommended」的收口断言由 `packages/toolchain/test/ClosedAdtCatchAll.vuna`
+  「它必须留在 recommended」的收口断言由 `packages/toolchain/test/Typed/ClosedAdtCatchAll.vuna`
   承担（toolchain 切片包含 `packages/toolchain`），不再对整个 workspace 跑第二遍 `--select`。
 - `vuna-wasm-browser`：产物在**默认 wasm 特性**下必须 validate 通过——纯程序、内建宿主效应、
   宿主效应 + 用户 handler 三种形态都走显式效应机器，不含 `cont` / `$eff`，**都不需要 stack
