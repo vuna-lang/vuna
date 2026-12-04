@@ -86,6 +86,7 @@ writeInnerResults results =
         _ <- fsWriteFile path (if text == "" then "" else text ++ "\n")
         pure MkUnit
 
+-- | 一条 inner case 结果 → TSV 行（detail 中的换行 / tab 折叠成单行）。
 innerResultLine : CaseResult -> String
 innerResultLine r = "${resultIdOf r}\t${statusText (statusOf r)}\t${strFromInt (resultMsOf r)}"
 
