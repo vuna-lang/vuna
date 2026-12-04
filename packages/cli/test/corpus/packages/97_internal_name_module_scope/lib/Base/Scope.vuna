@@ -4,4 +4,4 @@
 module Base.Scope where
 
 export probe : Int
-probe = @vuna@prim_mrefRead
+probe = @vuna@prim_eff_print
