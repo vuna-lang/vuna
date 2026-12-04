@@ -118,7 +118,7 @@ skipReasons results = join "\n" (map reasonOf results)
 -- | 内部：单个结果的跳过原因。
 reasonOf : CaseResult -> String
 reasonOf r =
-  case (r.resultBundle).bundleSkip of
+  case r.resultBundle.bundleSkip of
     Nothing => ""
     Just why => why
 

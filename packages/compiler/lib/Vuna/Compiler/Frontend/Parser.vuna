@@ -34,6 +34,27 @@ psDiagAt st e args = withLabel (Label (Just (tokSpan st)) "" LabelPrimary Nothin
 endOfInputDiag : PState -> Diagnostic
 endOfInputDiag st = psDiagAt st ExpectedEndOfInput []
 
+-- | 读一段点号名（`a` / `a.b.c`）：`TIdent` 后跟零或多段 `.` `TIdent`，段间允许
+-- 空白与换行。名字用 `.` 连接成源码规范形态；把它拆成模块限定名 / 字段访问只有
+-- loader 一处（见 `Loader.Resolve`）。
+expectDottedIdent : PState -> Check (String, PState)
+expectDottedIdent st =
+  case peekTok st of
+    PTok (TIdent name) _ => dottedIdentRest (stateFuel st) (advance st) name
+    _ => psErr0At (tokSpan st) ExpectedIdentifier
+
+-- | 继续消费点号段：`.` 后必须是 `TIdent`，否则在该 token 上报缺标识符。
+dottedIdentRest : Int -> PState -> String -> Check (String, PState)
+dottedIdentRest fuel st acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if atSym st "." then
+    Vuna.Compiler.Base.Common.bind
+      (expectSym st ".")
+      (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\seg, st2 => dottedIdentRest (fuel - 1) st2 "${acc}.${seg}"))
+  else
+    OkC (acc, st)
+
 -- | 一次词法的全部产物：AST + 注释表 + 词法 token 流。
 --
 -- trivia token 流（`CstToken`）不在这里组装：只有需要注释归属/原文的工具（fmt / LSP）
@@ -333,7 +354,7 @@ parseModDeclBody st =
   if atKw st "module" then
     Vuna.Compiler.Base.Common.bind
       (expectKw st "module")
-      (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => if atSym st2 "(" then Vuna.Compiler.Base.Common.step (parseExportItems True st2) (\items, st3 => Vuna.Compiler.Base.Common.bind (expectKw st3 "where") (\st4 => OkC (Just (ModDecl name True items [] [] [] (NodeRef st.openNodeId (spanOf st st4))), st4))) else Vuna.Compiler.Base.Common.bind (expectKw st2 "where") (\st3 => OkC (Just (ModDecl name False [] [] [] [] (NodeRef st.openNodeId (spanOf st st3))), st3))))
+      (\st1 => Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\name, st2 => if atSym st2 "(" then Vuna.Compiler.Base.Common.step (parseExportItems True st2) (\items, st3 => Vuna.Compiler.Base.Common.bind (expectKw st3 "where") (\st4 => OkC (Just (ModDecl name True items [] [] [] (NodeRef st.openNodeId (spanOf st st4))), st4))) else Vuna.Compiler.Base.Common.bind (expectKw st2 "where") (\st3 => OkC (Just (ModDecl name False [] [] [] [] (NodeRef st.openNodeId (spanOf st st3))), st3))))
   else
     OkC (Nothing, st)
 
@@ -369,16 +390,11 @@ parseExportItem st =
     PTok (TKw "module") p =>
       Vuna.Compiler.Base.Common.bind
         (expectKw st "module")
-        (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => OkC (XModule name (detachedNodeRef (spanOf st st2)), st2)))
-    PTok (TIdent name) p =>
-      let
-        st1 = advance st
-      in if atSym st1 "(" then
-        Vuna.Compiler.Base.Common.step
-          (parseExportMembers st1)
-          (\members, st2 => OkC (exportItemOf name members (detachedNodeRef (spanOf st st2)), st2))
-      else
-        OkC (XBare name (detachedNodeRef (spanOf st st1)), st1)
+        (\st1 => Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\name, st2 => OkC (XModule name (detachedNodeRef (spanOf st st2)), st2)))
+    PTok (TIdent _) _ =>
+      Vuna.Compiler.Base.Common.step
+        (expectDottedIdent st)
+        (\name, st1 => if atSym st1 "(" then Vuna.Compiler.Base.Common.step (parseExportMembers st1) (\members, st2 => OkC (exportItemOf name members (detachedNodeRef (spanOf st st2)), st2)) else OkC (XBare name (detachedNodeRef (spanOf st st1)), st1))
     -- 导出用户符号名函数（`(<+>)`）。保留符号不可导出。
     PTok (TSym op) p =>
       if isReservedValueName op then
@@ -430,7 +446,7 @@ parseExportNamespaceBody : PState -> Check (ExportItem, PState)
 parseExportNamespaceBody st =
   Vuna.Compiler.Base.Common.step
     (expectIdent st)
-    (\_, st1 => Vuna.Compiler.Base.Common.bind (expectKw st1 "module") (\st2 => Vuna.Compiler.Base.Common.step (expectIdent st2) (\name, st3 => if atKw st3 "as" then Vuna.Compiler.Base.Common.bind (expectKw st3 "as") (\st4 => Vuna.Compiler.Base.Common.step (expectIdent st4) (\alias, st5 => OkC (XNamespace name (Just alias) (NodeRef st.openNodeId (spanOf st st5)), st5))) else OkC (XNamespace name Nothing (NodeRef st.openNodeId (spanOf st st3)), st3))))
+    (\_, st1 => Vuna.Compiler.Base.Common.bind (expectKw st1 "module") (\st2 => Vuna.Compiler.Base.Common.step (expectDottedIdent st2) (\name, st3 => if atKw st3 "as" then Vuna.Compiler.Base.Common.bind (expectKw st3 "as") (\st4 => Vuna.Compiler.Base.Common.step (expectDottedIdent st4) (\alias, st5 => OkC (XNamespace name (Just alias) (NodeRef st.openNodeId (spanOf st st5)), st5))) else OkC (XNamespace name Nothing (NodeRef st.openNodeId (spanOf st st3)), st3))))
 
 -- 复用 `import` 之后的 qualified/模块名/as 解析。`start` 是 import 构造的首 token
 -- （`import` 或 `export`）——`(importSpan Import)` 覆盖整个构造。
@@ -478,8 +494,8 @@ parseImportSpecBody st =
 parseImportAlias : Pos -> Int -> PState -> Bool -> Check (Import, PState)
 parseImportAlias start nid st isQualified =
   Vuna.Compiler.Base.Common.step
-    (expectIdent st)
-    (\name, st1 => if atKw st1 "as" then Vuna.Compiler.Base.Common.bind (expectKw st1 "as") (\st2 => Vuna.Compiler.Base.Common.step (expectIdent st2) (\alias, st3 => OkC (Import name isQualified (Just alias) (NodeRef nid (spanFromStart (fileOf st) start st3)), st3))) else OkC (Import name isQualified Nothing (NodeRef nid (spanFromStart (fileOf st) start st1)), st1))
+    (expectDottedIdent st)
+    (\name, st1 => if atKw st1 "as" then Vuna.Compiler.Base.Common.bind (expectKw st1 "as") (\st2 => Vuna.Compiler.Base.Common.step (expectDottedIdent st2) (\alias, st3 => OkC (Import name isQualified (Just alias) (NodeRef nid (spanFromStart (fileOf st) start st3)), st3))) else OkC (Import name isQualified Nothing (NodeRef nid (spanFromStart (fileOf st) start st1)), st1))
 
 -- import 区同时收 `export import` 的重导出项；列表顺序无语义。
 parseImports : Int -> PState -> Check ((List Import, List ExportItem), PState)
@@ -879,17 +895,10 @@ opacitySpecOf (Just kind) name sp = Just (OpacitySpec name kind sp)
 parseExportedValue : Maybe Opacity -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
 parseExportedValue op st blockCol ds =
   case peekTok st of
-    PTok (TIdent name) _ =>
-      let
-        st1 = advance st
-      in if atSym st1 ":" then
-        Vuna.Compiler.Base.Common.step
-          (parseSignature st1 blockCol True name ds)
-          (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)), st2))
-      else
-        Vuna.Compiler.Base.Common.step
-          (parseClause st1 blockCol name ds)
-          (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)), st2))
+    PTok (TIdent _) _ =>
+      Vuna.Compiler.Base.Common.step
+        (expectDottedIdent st)
+        (\name, st1 => if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 blockCol True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)), st2)) else Vuna.Compiler.Base.Common.step (parseClause st1 blockCol name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)), st2)))
     -- 声明位带括号的符号名：`export (==) : ...` / `export (<+>) x y = ...`。
     PTok (TSym "(") _ =>
       Vuna.Compiler.Base.Common.step
@@ -969,15 +978,10 @@ parseOpacityDeclBody st blockCol ds =
 parseOpacityValue : Opacity -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
 parseOpacityValue kind st blockCol ds =
   case peekTok st of
-    PTok (TIdent name) _ =>
-      let
-        st1 = advance st
-      in if atSym st1 ":" then
-        Vuna.Compiler.Base.Common.step
-          (parseSignature st1 blockCol True name ds)
-          (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec name kind (spanFromStart (fileOf st) ds.declStartPos st2))), st2))
-      else
-        ps1 st (ExpectedToken "value signature") "value signature"
+    PTok (TIdent _) _ =>
+      Vuna.Compiler.Base.Common.step
+        (expectDottedIdent st)
+        (\name, st1 => if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 blockCol True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec name kind (spanFromStart (fileOf st) ds.declStartPos st2))), st2)) else ps1 st (ExpectedToken "value signature") "value signature")
     PTok (TSym sym) _ =>
       if isReservedValueName sym then
         ps1 st (ExpectedToken "value name") "value name"
@@ -998,13 +1002,13 @@ parseDataExportLike : String -> DataKind -> Bool -> PState -> Int -> DeclStart -
 parseDataExportLike kw kind lin st blockCol ds =
   Vuna.Compiler.Base.Common.bind
     (expectKw st kw)
-    (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (\params, st3 => Vuna.Compiler.Base.Common.step (parseOptionalMembers st3) (\members, st3b => Vuna.Compiler.Base.Common.step (parseDataDeclAfterHead kind lin name params st3b blockCol ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing, st4))))))
+    (\st1 => Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (\params, st3 => Vuna.Compiler.Base.Common.step (parseOptionalMembers st3) (\members, st3b => Vuna.Compiler.Base.Common.step (parseDataDeclAfterHead kind lin name params st3b blockCol ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing, st4))))))
 
 parseRecordExport : Bool -> PState -> Int -> DeclStart -> Check (ParsedDecl, PState)
 parseRecordExport lin st blockCol ds =
   Vuna.Compiler.Base.Common.bind (expectKw st "record") (
       \st1 =>
-        Vuna.Compiler.Base.Common.step (expectIdent st1) (
+        Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (
             \name, st2 =>
               Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (
                   \params, st3 =>
@@ -1065,10 +1069,10 @@ parseClassHead st =
           let
             supers = firstOf p
             st1 = secondOf p
-          in Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseClassParams (stateFuel st2) st2) (\params, st3 => OkC (ClassHead name params supers, st3)))
+          in Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseClassParams (stateFuel st2) st2) (\params, st3 => OkC (ClassHead name params supers, st3)))
       )
   else
-    Vuna.Compiler.Base.Common.step (expectIdent st) (\name, st1 => Vuna.Compiler.Base.Common.step (parseClassParams (stateFuel st1) st1) (\params, st2 => OkC (ClassHead name params [], st2)))
+    Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => Vuna.Compiler.Base.Common.step (parseClassParams (stateFuel st1) st1) (\params, st2 => OkC (ClassHead name params [], st2)))
 
 classSupersFollow : PState -> Bool
 classSupersFollow st = classSupersFollowGo 0 st.toksOf
@@ -1152,7 +1156,7 @@ parseFixityDeclBody st _blockCol assoc kwPos nid =
 expectDeclName : PState -> Check (String, PState)
 expectDeclName st =
   case peekTok st of
-    PTok (TIdent name) _ => OkC (name, advance st)
+    PTok (TIdent _) _ => expectDottedIdent st
     PTok (TSym "(") _ =>
       case peekTokAt st 1 of
         Just (PTok (TSym sym) _) =>
@@ -1186,11 +1190,10 @@ expectOpName st =
         ps1 st (ExpectedToken "operator") "operator"
       else
         OkC (op, advance st)
-    PTok (TIdent name) p =>
-      if isReservedValueName name then
-        ps1 st (ExpectedToken "operator") "operator"
-      else
-        OkC (name, advance st)
+    PTok (TIdent _) _ =>
+      Vuna.Compiler.Base.Common.step
+        (expectDottedIdent st)
+        (\name, st1 => if isReservedValueName name then ps1 st (ExpectedToken "operator") "operator" else OkC (name, st1))
     _ => ps1 st (ExpectedToken "operator") "operator"
 
 -- | 一条声明的建树节点（区间从入口 token 到出口 token）。
@@ -1221,13 +1224,10 @@ parseDeclBody st blockCol ds =
       Vuna.Compiler.Base.Common.step
         (expectDeclName st)
         (\name, st1 => if atSym st1 ":" then parseSignature st1 blockCol True name ds else parseClause st1 blockCol name ds)
-    PTok (TIdent name) _ =>
-      let
-        st1 = advance st
-      in if atSym st1 ":" then
-        parseSignature st1 blockCol True name ds
-      else
-        parseClause st1 blockCol name ds
+    PTok (TIdent _) _ =>
+      Vuna.Compiler.Base.Common.step
+        (expectDottedIdent st)
+        (\name, st1 => if atSym st1 ":" then parseSignature st1 blockCol True name ds else parseClause st1 blockCol name ds)
     -- 用户符号名函数（`<+> a b = a + b`）与签名（`<+> : ...`）。
     -- 保留符号（`->` / 反引号 / 语法符号）不是可定义名。
     PTok (TSym op) _ =>
@@ -1245,7 +1245,7 @@ parseAxiom : PState -> Int -> DeclStart -> Check (Decl, PState)
 parseAxiom st blockCol ds =
   Vuna.Compiler.Base.Common.bind
     (expectKw st "axiom")
-    (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.bind (expectSym st2 ":") (\st3 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st3) st3 blockCol) (\ty, st4 => Vuna.Compiler.Base.Common.bind (rejectCtxSuffix st4) (\st5 => OkC (DAxiom name ty (declRefAt st ds st5), st5))))))
+    (\st1 => Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.bind (expectSym st2 ":") (\st3 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st3) st3 blockCol) (\ty, st4 => Vuna.Compiler.Base.Common.bind (rejectCtxSuffix st4) (\st5 => OkC (DAxiom name ty (declRefAt st ds st5), st5))))))
 
 -- 受限 FFI 声明 `extern name "c_name" : Ty`（无体）。类型只允许基本类型，
 -- 由 Elab 检查；运行时由包根 `ffi/*.c` 提供，codegen 生成 OCaml `external`。
@@ -1253,7 +1253,7 @@ parseExtern : PState -> Int -> DeclStart -> Check (Decl, PState)
 parseExtern st blockCol ds =
   Vuna.Compiler.Base.Common.bind (expectKw st "extern") (
       \st1 =>
-        Vuna.Compiler.Base.Common.step (expectIdent st1) (
+        Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (
             \name, st2 =>
               case peekTok st2 of
                 PTok (TStr cName) cp => Vuna.Compiler.Base.Common.step (OkC (cName, advance st2)) (\cName2, st3 => Vuna.Compiler.Base.Common.bind (expectSym st3 ":") (\st4 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st4) st4 blockCol) (\ty, st5 => Vuna.Compiler.Base.Common.bind (rejectCtxSuffix st5) (\st6 => OkC (DExtern name cName2 ty (declRefAt st ds st6), st6)))))
@@ -1370,13 +1370,7 @@ parseBindingItemBody fuel st bindCol =
       -- `name : Ty` 是签名行，**不是**模式：名字按 binder 直接读，不建 `pat` 节点
       -- （签名行在树里只有 `binding` 节点；模式节点留给定义行 / case 分支等真模式）。
       -- 签名行的身份就是该 `binding` 节点的 id（入口处的 `openNodeId`）。
-      PTok (TIdent name) _ =>
-        if name == "_" then
-          parseBindingPattern fuel st bindCol
-        else
-          case peekTokAt st 1 of
-            Just (PTok (TSym ":") _) => Vuna.Compiler.Base.Common.bind (expectSym (advance st) ":") (\st1 => Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st1 bindCol) (\ty, st2 => Vuna.Compiler.Base.Common.bind (rejectCtxSuffix st2) (\st3 => OkC (BISig name ty (NodeRef st.openNodeId (spanOf st st3)), st3))))
-            _ => parseBindingPattern fuel st bindCol
+      PTok (TIdent name0) _ => if name0 == "_" then parseBindingPattern fuel st bindCol else if dottedNameFollowedBy st ":" then Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => Vuna.Compiler.Base.Common.bind (expectSym st1 ":") (\st2 => Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st2 bindCol) (\ty, st3 => Vuna.Compiler.Base.Common.bind (rejectCtxSuffix st3) (\st4 => OkC (BISig name ty (NodeRef st.openNodeId (spanOf st st4)), st4))))) else parseBindingPattern fuel st bindCol
       _ => parseBindingPattern fuel st bindCol
 
 -- 绑定项里的模式（`pat = expr` / `name pats = expr`）。
@@ -1520,7 +1514,7 @@ parseDataLike : String -> DataKind -> Bool -> PState -> Int -> DeclStart -> Chec
 parseDataLike kw kind lin st blockCol ds =
   Vuna.Compiler.Base.Common.bind
     (expectKw st kw)
-    (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (\params, st3 => parseDataDeclAfterHead kind lin name params st3 blockCol ds)))
+    (\st1 => Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (\params, st3 => parseDataDeclAfterHead kind lin name params st3 blockCol ds)))
 
 parseDataDeclAfterHead : DataKind -> Bool -> String -> List String -> PState -> Int -> DeclStart -> Check (Decl, PState)
 parseDataDeclAfterHead kind lin name params st blockCol ds =
@@ -1627,7 +1621,7 @@ parseRecord : Bool -> PState -> Int -> DeclStart -> Check (Decl, PState)
 parseRecord lin st blockCol ds =
   Vuna.Compiler.Base.Common.bind (expectKw st "record") (
       \st1 =>
-        Vuna.Compiler.Base.Common.step (expectIdent st1) (
+        Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (
             \name, st2 =>
               Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (
                   \params, st3 =>
@@ -1672,7 +1666,7 @@ parseField st fieldCol =
 parseFieldBody : PState -> Int -> Int -> Check (Field, PState)
 parseFieldBody st fieldCol nid =
   Vuna.Compiler.Base.Common.step
-    (expectIdent st)
+    (expectDottedIdent st)
     (\name, st1 => Vuna.Compiler.Base.Common.bind (expectSym st1 ":") (\st2 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st2) st2 fieldCol) (\ty, st3 => Vuna.Compiler.Base.Common.bind (rejectCtxSuffix st3) (\st3b => OkC (Field name ty (NodeRef nid (spanOf st st3)), st3b)))))
 
 -- `deriving via field (C...)` 的 `via`/`field` 是上下文标识符，不进关键字表。
@@ -1707,7 +1701,7 @@ parseDerivingNames fuel st =
     icFuel "parser"
   else
     Vuna.Compiler.Base.Common.step
-      (expectIdent st)
+      (expectDottedIdent st)
       (\name, st1 => if atSym st1 "," then Vuna.Compiler.Base.Common.step (parseDerivingNames (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) name rest, st2)) else Vuna.Compiler.Base.Common.bind (expectSym st1 ")") (\st2 => OkC ([name], st2)))
 
 -- class 声明：`class [supers =>] Name params where` + 缩进方法签名 `m : Ty`。
@@ -1737,7 +1731,7 @@ parseClassParams fuel st =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent name) _ => Vuna.Compiler.Base.Common.step (parseClassParams (fuel - 1) (advance st)) (\rest, st1 => OkC ((::) (ClassParam name Nothing) rest, st1))
+      PTok (TIdent _) _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => Vuna.Compiler.Base.Common.step (parseClassParams (fuel - 1) st1) (\rest, st2 => OkC ((::) (ClassParam name Nothing) rest, st2)))
       PTok (TSym "(") _ => if parenIsMemberList st then OkC ([], st) else Vuna.Compiler.Base.Common.bind (expectSym st "(") (\st1 => Vuna.Compiler.Base.Common.step (parsePiNames (fuel - 1) st1) (\names, st2 => Vuna.Compiler.Base.Common.bind (expectSym st2 ":") (\st3 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st3) st3 0) (\kind, st4 => Vuna.Compiler.Base.Common.bind (expectSym st4 ")") (\st5 => Vuna.Compiler.Base.Common.step (parseClassParams (fuel - 1) st5) (\rest, st6 => OkC (append (map (\n => ClassParam n (Just kind)) names) rest, st6)))))))
       _ => OkC ([], st)
 
@@ -1888,7 +1882,7 @@ parseParams fuel st =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent name) p => Vuna.Compiler.Base.Common.step (parseParams (fuel - 1) (advance st)) (\rest, st1 => OkC ((::) name rest, st1))
+      PTok (TIdent _) _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => Vuna.Compiler.Base.Common.step (parseParams (fuel - 1) st1) (\rest, st2 => OkC ((::) name rest, st2)))
       _ => OkC ([], st)
 
 parseCtors : PState -> Int -> Check (List Ctor, PState)
@@ -2067,17 +2061,49 @@ parseAtom fuel st blockCol =
       (parseAtomBase (fuel - 1) st blockCol)
       (\base, st1 => parseFieldSuffix (stateFuel st1) st1 blockCol base)
 
--- 字段访问后缀：`e.f` / `(e).f`；`p.x` 因 lexer 合成单 token 由 loader 拆分。
+-- 字段访问后缀：`a.b` / `a . b` / `a.b.c` 的标识符基座并入点号名（`EVar "a.b.c"`，
+-- span 覆盖整段），由 loader 统一拆成模块限定名 / 字段访问；其它基座（`(e).f`、
+-- `[..].f` 等）在这里直接产出 `EField` 后缀。两条分支的输入集合不相交。
 parseFieldSuffix : Int -> PState -> Int -> Expr -> Check (Expr, PState)
 parseFieldSuffix fuel st blockCol base =
   if fuel <= 0 then
     icFuel "parser"
   else if atSym st "." then
+    case base of
+      EVar name _ => if dottedNameText name then Vuna.Compiler.Base.Common.bind (expectSym st ".") (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\fname, st2 => parseFieldSuffix (fuel - 1) st2 blockCol (EVar "${name}.${fname}" (detachedNodeRef (spanFromExpr base st2))))) else parsePostfixField fuel st blockCol base
+      _ => parsePostfixField fuel st blockCol base
+  else
+    OkC (base, st)
+
+-- | 非标识符基座的点后缀：`(e).f`、`[..].f` 等。基座是任意表达式，不能并进名字。
+parsePostfixField : Int -> PState -> Int -> Expr -> Check (Expr, PState)
+parsePostfixField fuel st blockCol base =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
     Vuna.Compiler.Base.Common.bind
       (expectSym st ".")
       (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\fname, st2 => parseFieldSuffix (fuel - 1) st2 blockCol (EField base fname (detachedNodeRef (spanFromExpr base st2)))))
-  else
-    OkC (base, st)
+
+-- | 名字是否是源码写出的点号名（首字符标识符起点，其余为标识符字符或 `.` 分段）。
+dottedNameText : String -> Bool
+dottedNameText s =
+  case strUnpack s of
+    [] => False
+    c :: rest => isIdentStart c && dottedNameTextRest rest
+
+-- | 名字其余字符：标识符字符继续，`.` 后必须再接标识符起点。
+dottedNameTextRest : List Int -> Bool
+dottedNameTextRest [] = True
+dottedNameTextRest (c :: rest) =
+  if isIdentChar c then
+    dottedNameTextRest rest
+  else if c == 46 then dottedNameTextDot rest else False
+
+-- | `.` 之后的第一个字符必须是标识符起点，段不能为空。
+dottedNameTextDot : List Int -> Bool
+dottedNameTextDot [] = False
+dottedNameTextDot (c :: rest) = isIdentStart c && dottedNameTextRest rest
 
 -- 内置宏调用：`name!` 的 `!` 必须与标识符**紧邻**（同行且列号连续）。带空格的
 -- `a ! b` 仍是普通中缀运算符，`!=` / `!!` 等更长的符号 token 也不触发。
@@ -2112,10 +2138,7 @@ parseAtomBase fuel st blockCol =
     case peekTok st of
       -- `f { r | x = 3 }`：这里的 `{` 是记录更新实参，标识符本身只作应用头返回，
       -- `{` 留给 `parseArgs` 按更新原子解析。记录字面量（`P { x = 1 }`）仍走下面分支。
-      PTok (TIdent name) p =>
-        let
-          st1 = advance st
-        in if atSym st1 "{" then if recordUpdateAhead st1 then OkC (EVar name (detachedNodeRef (spanOf st st1)), st1) else Vuna.Compiler.Base.Common.bind (expectSym st1 "{") (\st1b => Vuna.Compiler.Base.Common.step (parseRecordAssignments (fuel - 1) st1b blockCol) (\fields, st2 => OkC (ERecord name fields (detachedNodeRef (spanOf st st2)), st2))) else if macroBangAt st1 p name then parseMacroAtom (fuel - 1) st blockCol name else OkC (EVar name (detachedNodeRef (spanOf st st1)), st1)
+      PTok (TIdent _) _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => if atSym st1 "{" then if recordUpdateAhead st1 then OkC (EVar name (detachedNodeRef (spanOf st st1)), st1) else Vuna.Compiler.Base.Common.bind (expectSym st1 "{") (\st1b => Vuna.Compiler.Base.Common.step (parseRecordAssignments (fuel - 1) st1b blockCol) (\fields, st2 => OkC (ERecord name fields (detachedNodeRef (spanOf st st2)), st2))) else if macroBangAt st1 (peekPos st) name then parseMacroAtom (fuel - 1) st blockCol name else OkC (EVar name (detachedNodeRef (spanOf st st1)), st1))
       PTok (TInt n) p => OkC (EInt n (detachedNodeRef (spanOf st (advance st))), advance st)
       PTok (TFloat raw) p => OkC (EFloat raw (detachedNodeRef (spanOf st (advance st))), advance st)
       PTok (TStr s) p => OkC (EStr s (detachedNodeRef (spanOf st (advance st))), advance st)
@@ -2318,7 +2341,7 @@ parsePiNames fuel st =
     icFuel "parser"
   else
     Vuna.Compiler.Base.Common.step
-      (expectIdent st)
+      (expectDottedIdent st)
       (\name, st1 => parsePiNamesRest (fuel - 1) st1 [name])
 
 parsePiNamesRest : Int -> PState -> List String -> Check (List String, PState)
@@ -2327,7 +2350,7 @@ parsePiNamesRest fuel st acc =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent name) p => parsePiNamesRest (fuel - 1) (advance st) (name :: acc)
+      PTok (TIdent _) _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => parsePiNamesRest (fuel - 1) st1 (name :: acc))
       _ => OkC (reverse acc, st)
 
 -- 同名 binder 组展开成嵌套 EPi（外到内 = 源码顺序）。
@@ -2367,7 +2390,7 @@ parseRecordAssignList fuel st blockCol =
     icFuel "parser"
   else
     Vuna.Compiler.Base.Common.step
-      (expectIdent st)
+      (expectDottedIdent st)
       (\fname, st1 => Vuna.Compiler.Base.Common.bind (expectSym st1 "=") (\st2 => Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st2 blockCol) (\value, st3 => if atSym st3 "," then Vuna.Compiler.Base.Common.step (parseRecordAssignList (fuel - 1) (advance st3) blockCol) (\rest, st4 => OkC ((::) (fname, value) rest, st4)) else Vuna.Compiler.Base.Common.bind (expectSym st3 "}") (\st4 => OkC ([(fname, value)], st4)))))
 
 parseListExpr : Int -> PState -> Int -> Check (Expr, PState)
@@ -2415,10 +2438,12 @@ parseLambda fuel st blockCol =
       (expectSym st "\\")
       (\st1 => Vuna.Compiler.Base.Common.step (parseLambdaParam st1) (\first, st2 => Vuna.Compiler.Base.Common.step (parseLambdaParams (stateFuel st2) st2 [first]) (\params, st3 => Vuna.Compiler.Base.Common.bind (expectSym st3 "=>") (\st4 => Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st4 blockCol) (\body, st5 => OkC (ELam params body (detachedNodeRef (spanOf st st5)), st5))))))
 
--- | 一个 λ 参数：名字 + 名字自身的 span（单 token）。
+-- | 一个 λ 参数：名字 + 名字自身的 span（点号名覆盖整段）。
 parseLambdaParam : PState -> Check ((String, Span), PState)
 parseLambdaParam st =
-  Vuna.Compiler.Base.Common.step (expectIdent st) (\name, st1 => OkC ((name, tokenSpan st), st1))
+  Vuna.Compiler.Base.Common.step
+    (expectDottedIdent st)
+    (\name, st1 => OkC ((name, spanOf st st1), st1))
 
 parseLambdaParams : Int -> PState -> List (String, Span) -> Check (List (String, Span), PState)
 parseLambdaParams fuel st acc =
@@ -2574,9 +2599,9 @@ parseHandleComp fuel st blockCol =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent name) p =>
-        case peekTokAt st 1 of
-          Just (PTok (TSym "{") _) => OkC (EVar name (detachedNodeRef (spanOf st (advance st))), advance st)
+      PTok (TIdent _) _ =>
+        case skipDottedName st.toksOf of
+          (PTok (TSym "{") _) :: _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => OkC (EVar name (detachedNodeRef (spanOf st st1)), st1))
           _ => parseExpr (fuel - 1) st blockCol
       _ => parseExpr (fuel - 1) st blockCol
 
@@ -2646,7 +2671,7 @@ parseHandleRetClause fuel st clauseCol =
       CstAltKind
       semHandleRet
       st
-      (\st0 => Vuna.Compiler.Base.Common.step (expectIdent st0) (\_kw, st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\x, st2 => Vuna.Compiler.Base.Common.bind (expectSym st2 "->") (\st3 => Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st3 clauseCol) (\body, st4 => OkC ((x, body, NodeRef st0.openNodeId (spanOf st0 st4)), st4))))))
+      (\st0 => Vuna.Compiler.Base.Common.step (expectIdent st0) (\_kw, st1 => Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\x, st2 => Vuna.Compiler.Base.Common.bind (expectSym st2 "->") (\st3 => Vuna.Compiler.Base.Common.step (parseExpr (fuel - 1) st3 clauseCol) (\body, st4 => OkC ((x, body, NodeRef st0.openNodeId (spanOf st0 st4)), st4))))))
 
 -- | 解析一个 op 子句头：构造子模式 + 尾部续延 binder（`_` 允许，统一成 `_`）。
 parseHandleOpClause : Int -> PState -> Int -> Check (HandleOp, PState)
@@ -2933,10 +2958,7 @@ parsePatternHead fuel st blockCol =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent name) p =>
-        let
-          st1 = advance st
-        in if ctorPatternStart name && atSym st1 "{" then Vuna.Compiler.Base.Common.step (parseRecordPatternFields (fuel - 1) st1 blockCol) (\fields, st2 => OkC (PRecord name fields (detachedNodeRef (spanOf st st2)), st2)) else if ctorPatternStart name then Vuna.Compiler.Base.Common.step (parsePatternAtoms (fuel - 1) st1 blockCol) (\args, st2 => OkC (PCon name args (detachedNodeRef (spanOf st st2)), st2)) else parsePatternAtom (fuel - 1) st blockCol
+      PTok (TIdent _) _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => if ctorPatternStart name && atSym st1 "{" then Vuna.Compiler.Base.Common.step (parseRecordPatternFields (fuel - 1) st1 blockCol) (\fields, st2 => OkC (PRecord name fields (detachedNodeRef (spanOf st st2)), st2)) else if ctorPatternStart name then Vuna.Compiler.Base.Common.step (parsePatternAtoms (fuel - 1) st1 blockCol) (\args, st2 => OkC (PCon name args (detachedNodeRef (spanOf st st2)), st2)) else if name == "_" then finishAsPattern (fuel - 1) st (PWild (detachedNodeRef (spanOf st st1))) st1 blockCol else finishAsPattern (fuel - 1) st (PVar name (detachedNodeRef (spanOf st st1))) st1 blockCol)
       -- 符号构造子：`(sym) p1 p2`（无参时 `(sym)` 本身是空构造子模式）。
       PTok (TSym "(") _ =>
         case peekTokAt st 1 of
@@ -2976,10 +2998,7 @@ parseRecordPatternField fuel st blockCol =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent fname) p =>
-        let
-          st1 = advance st
-        in if atSym st1 "=" then Vuna.Compiler.Base.Common.bind (expectSym st1 "=") (\st2 => Vuna.Compiler.Base.Common.step (parsePatternSingle (fuel - 1) st2 blockCol) (\pat, st3 => OkC ((fname, pat), st3))) else OkC ((fname, PVar fname (detachedNodeRef (Span (fileOf st) (posLine p) (posCol p) (posLine p) (posCol p) (posOffset p) (posOffset p)))), st1)
+      PTok (TIdent _) _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\fname, st1 => if atSym st1 "=" then Vuna.Compiler.Base.Common.bind (expectSym st1 "=") (\st2 => Vuna.Compiler.Base.Common.step (parsePatternSingle (fuel - 1) st2 blockCol) (\pat, st3 => OkC ((fname, pat), st3))) else OkC ((fname, PVar fname (detachedNodeRef (tokSpan st))), st1))
       _ => ps0 st ExpectedRecordFieldPattern
 
 parsePatternAtoms : Int -> PState -> Int -> Check (List Pat, PState)
@@ -3021,7 +3040,7 @@ parseAsName fuel st =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent name) p => if name == "_" then ps0 st ExpectedPattern else OkC (name, advance st)
+      PTok (TIdent _) _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => if name == "_" then ps0 st ExpectedPattern else OkC (name, st1))
       _ => ps0 st ExpectedPattern
 
 parsePatternAtomBase : Int -> PState -> Int -> Check (Pat, PState)
@@ -3031,7 +3050,7 @@ parsePatternAtomBase fuel st blockCol =
   else
     case peekTok st of
       PTok (TIdent "_") p => OkC (PWild (detachedNodeRef (spanOf st (advance st))), advance st)
-      PTok (TIdent name) p => if ctorPatternStart name then OkC (PCon name [] (detachedNodeRef (spanOf st (advance st))), advance st) else OkC (PVar name (detachedNodeRef (spanOf st (advance st))), advance st)
+      PTok (TIdent _) _ => Vuna.Compiler.Base.Common.step (expectDottedIdent st) (\name, st1 => if name == "_" then OkC (PWild (detachedNodeRef (spanOf st st1)), st1) else if ctorPatternStart name then OkC (PCon name [] (detachedNodeRef (spanOf st st1)), st1) else OkC (PVar name (detachedNodeRef (spanOf st st1)), st1))
       PTok (TInt n) p => OkC (PInt n (detachedNodeRef (spanOf st (advance st))), advance st)
       PTok (TStr s) p => OkC (PStr s (detachedNodeRef (spanOf st (advance st))), advance st)
       -- 多行字面量模式只允许**无洞**（等价于普通字符串字面量模式）；带洞不支持。

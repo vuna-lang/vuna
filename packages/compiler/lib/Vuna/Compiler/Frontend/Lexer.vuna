@@ -392,6 +392,8 @@ collectInternalIdent fuel cs acc =
       c = charsPeek cs
     in if isIdentChar c || c == 64 then collectInternalIdent (fuel - 1) (charsStep c cs) (c :: acc) else OkC (strPack (reverse acc), cs)
 
+-- | 收集一段标识符字符；`.` 不是标识符字符（点号名由 parser 按 token 合并，
+-- 见 `Frontend.Parser.expectDottedIdent`）。
 export collectIdent : Int -> Chars -> List Int -> Check (String, Chars)
 collectIdent fuel cs acc =
   if fuel <= 0 then
@@ -401,7 +403,7 @@ collectIdent fuel cs acc =
   else
     let
       c = charsPeek cs
-    in if isIdentChar c then collectIdent (fuel - 1) (charsStep c cs) (c :: acc) else if c == 46 && isIdentStart (charsPeekAt 1 cs) then collectIdent (fuel - 1) (charsStep c cs) (c :: acc) else OkC (strPack (reverse acc), cs)
+    in if isIdentChar c then collectIdent (fuel - 1) (charsStep c cs) (c :: acc) else OkC (strPack (reverse acc), cs)
 
 -- 63 位宿主 int 的上界（2^62 - 1）。字面量累加超过它就无法表示：在词法期报
 -- `LX_IntLiteralOutOfRange`，不再让 `acc * 10 + d` 静默回绕成小值或负数。
