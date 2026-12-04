@@ -1119,37 +1119,47 @@ normalizeIfFuel fuel defs sols evalFuel c th el =
 quoteFuelBound : Int
 quoteFuelBound = 262144
 
+-- | 值 → 项。实参 rig 没有来源：应用脊与构造子实参一律 `RigOmega`，
+--   只用于 rig 不参与语义的展示 / 相等路径。需要保真 multiplicity 时用 `quoteWith`。
 export quote : Int -> Value -> Term
-quote depth v = quoteFuel quoteFuelBound depth v
+quote = quoteWith noArgRigs
 
-quoteFuel : Int -> Int -> Value -> Term
-quoteFuel fuel depth v =
+-- | 带实参 rig 来源的 quote：应用脊 / 构造子实参的 multiplicity 由 `rigs` 给出。
+--   同一符号的实参序号就是签名 Pi 前缀的位置，所以「值 → 项」在 rig 上可逆。
+export quoteWith : ArgRigs -> Int -> Value -> Term
+quoteWith rigs depth v = quoteFuelWith rigs quoteFuelBound depth v
+
+quoteFuelWith : ArgRigs -> Int -> Int -> Value -> Term
+quoteFuelWith rigs fuel depth v =
   if fuel <= 0 then
     TType levelZero
   else
     case v of
       VType l => TType l
-      VPi name implicit rig dom cod => TPi name implicit rig (quoteFuel (fuel - 1) depth dom) (quoteFuel (fuel - 1) (depth + 1) (applyClosure cod (freshVar name depth)))
-      VLam name rig clo => TLam name rig Nothing spanEmpty (quoteFuel (fuel - 1) (depth + 1) (applyClosure clo (freshVar name depth)))
-      VNeutral n => quoteNeutralFuel (fuel - 1) depth n
-      VMeta m sp => applyTermSpine (TMeta m) (map (\a => quoteFuel (fuel - 1) depth a) sp)
-      VCon c args => TCon c (quoteArgValuesFuel (fuel - 1) depth args)
-      VApp f a => TApp (quoteFuel (fuel - 1) depth f) (quoteFuel (fuel - 1) depth a) RigOmega
-      VCase scrut alts => TCase (quoteFuel (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuel (fuel - 1) depth alt) alts)
-      VProj base c tele i fi => TProj (quoteFuel (fuel - 1) depth base) c tele i fi
+      VPi name implicit rig dom cod => TPi name implicit rig (quoteFuelWith rigs (fuel - 1) depth dom) (quoteFuelWith rigs (fuel - 1) (depth + 1) (applyClosure cod (freshVar name depth)))
+      VLam name rig clo => TLam name rig Nothing spanEmpty (quoteFuelWith rigs (fuel - 1) (depth + 1) (applyClosure clo (freshVar name depth)))
+      VNeutral n => quoteNeutralFuelWith rigs (fuel - 1) depth n
+      VMeta m sp => applyTermSpine (TMeta m) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
+      VCon c args => TCon c (quoteArgValuesWith rigs (argRigsFor rigs c) (fuel - 1) depth args)
+      VApp f a => TApp (quoteFuelWith rigs (fuel - 1) depth f) (quoteFuelWith rigs (fuel - 1) depth a) RigOmega
+      VCase scrut alts => TCase (quoteFuelWith rigs (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuelWith rigs (fuel - 1) depth alt) alts)
+      VProj base c tele i fi => TProj (quoteFuelWith rigs (fuel - 1) depth base) c tele i fi
       VInt n => TInt n
       VNat n => TNat n
       VStr s => TStr s
       VFloat x => TFloat (showFloatOf x)
       VBool b => TBool b
-      VIf c th el => TIf (quoteFuel (fuel - 1) depth c) (quoteFuel (fuel - 1) depth th) (quoteFuel (fuel - 1) depth el)
+      VIf c th el => TIf (quoteFuelWith rigs (fuel - 1) depth c) (quoteFuelWith rigs (fuel - 1) depth th) (quoteFuelWith rigs (fuel - 1) depth el)
 
 -- 分支绑定子的 level 约定：第一个实参 level 最低（quote 后 index 最大）。
 export quoteCaseAlt : Int -> VCaseAlt -> CaseAlt
-quoteCaseAlt depth alt = quoteCaseAltFuel quoteFuelBound depth alt
+quoteCaseAlt = quoteCaseAltWith noArgRigs
 
-quoteCaseAltFuel : Int -> Int -> VCaseAlt -> CaseAlt
-quoteCaseAltFuel fuel depth alt0 =
+export quoteCaseAltWith : ArgRigs -> Int -> VCaseAlt -> CaseAlt
+quoteCaseAltWith rigs depth alt = quoteCaseAltFuelWith rigs quoteFuelBound depth alt
+
+quoteCaseAltFuelWith : ArgRigs -> Int -> Int -> VCaseAlt -> CaseAlt
+quoteCaseAltFuelWith rigs fuel depth alt0 =
   if fuel <= 0 then
     CaseAlt "" [] (TType levelZero)
   else
@@ -1158,20 +1168,21 @@ quoteCaseAltFuel fuel depth alt0 =
         let
           n = length binders
           argVals = argValsAt binders depth 0
-          body = quoteFuel (fuel - 1) (depth + n) (applyClosureBinder clo argVals)
+          body = quoteFuelWith rigs (fuel - 1) (depth + n) (applyClosureBinder clo argVals)
         in CaseAlt name (bindersOfPairs binders) body
 
 export quoteArgValues : Int -> List Value -> List (Term, Rig)
-quoteArgValues depth vs = quoteArgValuesFuel quoteFuelBound depth vs
+quoteArgValues depth vs = quoteArgValuesWith noArgRigs [] quoteFuelBound depth vs
 
-quoteArgValuesFuel : Int -> Int -> List Value -> List (Term, Rig)
-quoteArgValuesFuel fuel depth vs =
+-- | 构造子 / 全局应用脊的实参：第 i 个位置读签名 Pi 前缀的第 i 个 rig（缺省 `RigOmega`）。
+quoteArgValuesWith : ArgRigs -> List Rig -> Int -> Int -> List Value -> List (Term, Rig)
+quoteArgValuesWith rigs argRigs fuel depth vs =
   if fuel <= 0 then
     []
   else
     case vs of
       [] => []
-      a :: rest => (quoteFuel (fuel - 1) depth a, RigOmega) :: quoteArgValuesFuel (fuel - 1) depth rest
+      a :: rest => (quoteFuelWith rigs (fuel - 1) depth a, rigHead argRigs) :: quoteArgValuesWith rigs (rigTail argRigs) (fuel - 1) depth rest
 
 export argValsAt : List (String, Rig) -> Int -> Int -> List Value
 argValsAt [] depth i = []
@@ -1186,10 +1197,13 @@ export freshVar : String -> Int -> Value
 freshVar name level = VNeutral (NVar name level [])
 
 export quoteNeutral : Int -> Neutral -> Term
-quoteNeutral depth n = quoteNeutralFuel quoteFuelBound depth n
+quoteNeutral = quoteNeutralWith noArgRigs
 
-quoteNeutralFuel : Int -> Int -> Neutral -> Term
-quoteNeutralFuel fuel depth n =
+export quoteNeutralWith : ArgRigs -> Int -> Neutral -> Term
+quoteNeutralWith rigs depth n = quoteNeutralFuelWith rigs quoteFuelBound depth n
+
+quoteNeutralFuelWith : ArgRigs -> Int -> Int -> Neutral -> Term
+quoteNeutralFuelWith rigs fuel depth n =
   if fuel <= 0 then
     TType levelZero
   else
@@ -1202,8 +1216,9 @@ quoteNeutralFuel fuel depth n =
               -- 作用域外的 level：`quote` 是纯函数，仍要落成一个项。保留 `-1` 作为
               -- 「越界」哨兵（`hasNegativeVar` 会拒绝它），但作用域判据不再依赖它。
               Nothing => 0 - 1
-        in applyTermSpine (TVar name idx (Span "" 0 0 0 0 0 0)) (map (\a => quoteFuel (fuel - 1) depth a) sp)
-      NGlobal g sp => applyTermSpine (TGlobal g) (map (\a => quoteFuel (fuel - 1) depth a) sp)
+        in applyTermSpineWith [] (TVar name idx (Span "" 0 0 0 0 0 0)) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
+      -- 全局应用脊：实参 rig 读调用方给的签名来源（构造子 / 实例 / 全局）。
+      NGlobal g sp => applyTermSpineWith (argRigsFor rigs g) (TGlobal g) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
 
 -- | `level` 在 quote 深度内时的 de Bruijn index；越界返回 `Nothing`（不在表示里
 --   伪装成本地 binder）。
@@ -1211,8 +1226,21 @@ export varIndexM : Int -> Int -> Maybe Int
 varIndexM depth level = if level < depth then Just (depth - level - 1) else Nothing
 
 export applyTermSpine : Term -> List Term -> Term
-applyTermSpine head [] = head
-applyTermSpine head (a :: rest) = applyTermSpine (TApp head a RigOmega) rest
+applyTermSpine = applyTermSpineWith []
+
+-- | 应用脊重构：第 i 个实参读 `argRigs` 的第 i 项（与签名 Pi 前缀逐位对应）。
+export applyTermSpineWith : List Rig -> Term -> List Term -> Term
+applyTermSpineWith argRigs head [] = head
+applyTermSpineWith argRigs head (a :: rest) =
+  applyTermSpineWith (rigTail argRigs) (TApp head a (rigHead argRigs)) rest
+
+rigHead : List Rig -> Rig
+rigHead [] = RigOmega
+rigHead (r :: _rest) = r
+
+rigTail : List Rig -> List Rig
+rigTail [] = []
+rigTail (_r :: rest) = rest
 
 -- ---------------------------------------------------------------
 -- 已解元变量代入
@@ -1223,38 +1251,47 @@ applyTermSpine head (a :: rest) = applyTermSpine (TApp head a RigOmega) rest
 -- 解在**求解点**已保证作用域；按出现点深度 quote 后若出现负索引，说明它引用了当前项
 -- 作用域外的 binder（跨定义上下文），此时**不内联**、保留 `TMeta`，由调用方的安全阀拒绝
 -- 这份摘要（宁可回退全量，不静默错位）。
-quoteSolvedAt : Int -> Value -> Maybe Term
-quoteSolvedAt depth v =
+quoteSolvedWith : ArgRigs -> Int -> Value -> Maybe Term
+quoteSolvedWith rigs depth v =
   let
-    q = quote depth v
+    q = quoteWith rigs depth v
   in if hasNegativeVar q then Nothing else Just q
 
 -- | 「已解且闭」的解内联（`quote 0` 后无自由变量、无负索引）：调用方只持有 list 解表时使用。
 export substSolvedMetas : List (Int, Value) -> Term -> Term
-substSolvedMetas sols t = substMetas (closedSolved sols) 0 t
+substSolvedMetas = substSolvedMetasWith noArgRigs
 
-closedSolved : List (Int, Value) -> Int -> Int -> Maybe Term
-closedSolved sols _ m =
+export substSolvedMetasWith : ArgRigs -> List (Int, Value) -> Term -> Term
+substSolvedMetasWith rigs sols t = substMetas (closedSolvedWith rigs sols) 0 t
+
+closedSolvedWith : ArgRigs -> List (Int, Value) -> Int -> Int -> Maybe Term
+closedSolvedWith rigs sols _ m =
   case metaLookupList m sols of
     Nothing => Nothing
     Just v =>
       let
-        q = quote 0 v
+        q = quoteWith rigs 0 v
       in if hasNegativeVar q || hasFreeTermVar 0 q then Nothing else Just q
 
 -- | 按**给定深度** quote 解：在定义体的 binder 上下文里内联时用（与表版同一策略）。
 export substSolvedMetasAt : Int -> List (Int, Value) -> Term -> Term
-substSolvedMetasAt d [] t = t
-substSolvedMetasAt d sols t = substMetas (atSolved sols) d t
+substSolvedMetasAt = substSolvedMetasAtWith noArgRigs
+
+export substSolvedMetasAtWith : ArgRigs -> Int -> List (Int, Value) -> Term -> Term
+substSolvedMetasAtWith rigs d [] t = t
+substSolvedMetasAtWith rigs d sols t = substMetas (atSolvedWith rigs sols) d t
 
 export substSolvedMetasAtGo : Int -> List (Int, Value) -> Term -> Term
-substSolvedMetasAtGo depth sols t = substMetas (atSolved sols) depth t
+substSolvedMetasAtGo = substSolvedMetasAtGoWith noArgRigs
 
-atSolved : List (Int, Value) -> Int -> Int -> Maybe Term
-atSolved sols depth m =
+export substSolvedMetasAtGoWith : ArgRigs -> Int -> List (Int, Value) -> Term -> Term
+substSolvedMetasAtGoWith rigs depth sols t = substMetas (atSolvedWith rigs sols) depth t
+
+atSolvedWith : ArgRigs -> List (Int, Value) -> Int -> Int -> Maybe Term
+atSolvedWith rigs sols depth m =
   case metaLookupList m sols of
     Nothing => Nothing
-    Just v => quoteSolvedAt depth v
+    Just v => quoteSolvedWith rigs depth v
 
 isNilList : List a -> Bool
 isNilList [] = True
@@ -1315,16 +1352,23 @@ normalizeIf a1 a2 a3 a4 a5 a6 = normalizeIfFuel a3 a1 a2 a3 a4 a5 a6
 -- `depth` 是 `?m` 出现点的 binder 深度：解是 level 形态的 Value，必须按出现点深度 quote，
 -- 否则 binder 下的解会得到错位的 de Bruijn 索引（按深度 0 quote 整项会产生
 -- `TVar "b" (-1)` 这类越界索引；`lookupEnv` 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder）。
--- 策略（`quoteSolvedAt`）与遍历（`Core.Term.substMetas*`）都不在这里重复实现。
+-- 策略（`quoteSolvedWith`）与遍历（`Core.Term.substMetas*`）都不在这里重复实现。
 export substSolvedMetasAtTbl : HashMap Int Value -> Int -> Term -> Term
-substSolvedMetasAtTbl sols depth t = substMetas (tblSolved sols) depth t
+substSolvedMetasAtTbl = substSolvedMetasAtTblWith noArgRigs
+
+export substSolvedMetasAtTblWith : ArgRigs -> HashMap Int Value -> Int -> Term -> Term
+substSolvedMetasAtTblWith rigs sols depth t = substMetas (tblSolvedWith rigs sols) depth t
 
 -- | 固定 fuel 的入口：不想为每次调用派生 `termSize` 的热路径（`Elab.Meta.zonkTerm`）用它。
 export substSolvedMetasAtTblFuel : Int -> HashMap Int Value -> Int -> Term -> Term
-substSolvedMetasAtTblFuel fuel sols depth t = substMetasFuel fuel (tblSolved sols) depth t
+substSolvedMetasAtTblFuel = substSolvedMetasAtTblFuelWith noArgRigs
 
-tblSolved : HashMap Int Value -> Int -> Int -> Maybe Term
-tblSolved sols depth m =
+export substSolvedMetasAtTblFuelWith : ArgRigs -> Int -> HashMap Int Value -> Int -> Term -> Term
+substSolvedMetasAtTblFuelWith rigs fuel sols depth t =
+  substMetasFuel fuel (tblSolvedWith rigs sols) depth t
+
+tblSolvedWith : ArgRigs -> HashMap Int Value -> Int -> Int -> Maybe Term
+tblSolvedWith rigs sols depth m =
   case HashMap.lookup m sols of
     Nothing => Nothing
-    Just v => quoteSolvedAt depth v
+    Just v => quoteSolvedWith rigs depth v
