@@ -361,13 +361,13 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   `directable` 分流都读前面步骤的结果）。
 
   单步本身的可观察性质只有**幂等**，且只在少数 pass 上有依据（门禁见
-  `packages/ir/test/Passes.vuna` 与 `packages/target-native/test/Inline.vuna`）：
+  `packages/ir/test/Typed/Passes.vuna` 与 `packages/target-native/test/Typed/Inline.vuna`）：
 
   | pass | 幂等 | 依据 |
   | --- | --- | --- |
   | `ir.tail.annotate` | 是 | 已有 `IrTail` 不再包一层（`Ir.Tail.annotateAt`） |
   | `native.alias` / `native.alias.again` | 近似 | `resolveAliasDefs` 只读入参 defs 表，已解析的调用点不再命中别名 |
-  | `native.ir-simplify` | 是 | 规则只让项变小；`packages/ir/test/Simplify.vuna` 锁住两次结果一致 |
+  | `native.ir-simplify` | 是 | 规则只让项变小；`packages/ir/test/Typed/Simplify.vuna` 锁住两次结果一致 |
   | `native.simplify` | 无证明 | 归约到规范形，但未锁 |
   | `wasm.anf` | **否** | 第二次 ANF 的 fresh 编号必须从高一位开始（`Wasm.Anf`） |
 

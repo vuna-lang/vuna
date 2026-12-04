@@ -609,7 +609,7 @@ cafNamesOf mainName defs =
 
 -- | CAF 初始化顺序：按「体里可达的其它 CAF」拓扑排序，被依赖者在前。
 --   原始定义的 SCC 序只在定义表内部成立；特化克隆追加在表尾，可能引用同一轮
---   生成的克隆，按表顺序求值会读到还没写入的槽（0）。门禁见 `test/Caf.vuna`。
+--   生成的克隆，按表顺序求值会读到还没写入的槽（0）。门禁见 `test/Typed/Caf.vuna`。
 export cafOrderOf : String -> List IrDef -> List String
 cafOrderOf mainName defs =
   let
@@ -3474,7 +3474,7 @@ bindArgsGo (b :: rest) i st =
 -- ---------------------------------------------------------------
 -- | 零参运行时别名解析：`Nat.plus = natAdd` 这类零参别名在应用位置直接改写成运行时叶子应用，
 --   让标量树（以及后续内联）看到 `IrRtApp`；实参顺序与求值顺序保持原样。解析只读入参 defs
---   表，所以对合法输入重复跑与跑一次等价（门禁见 `packages/target-native/test/Inline.vuna`）。
+--   表，所以对合法输入重复跑与跑一次等价（门禁见 `packages/target-native/test/Typed/Inline.vuna`）。
 export resolveAliasDefs : List IrDef -> List IrDef
 resolveAliasDefs defs = map (resolveDefAliases defs) defs
 

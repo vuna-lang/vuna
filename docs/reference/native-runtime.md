@@ -89,7 +89,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   `Native.Runtime.nativeRodata` 提供。字符串 / 浮点字面量由 `Native.Module` 按模块收集成
   `NativeStrLit`（`npModuleLits`）/ `NativeFloatLit`（`npModuleFloats`）。
 - 契约一致性：`irInlineArity` 声明的 arity 与未实现符号清理由
-  `packages/target-native/test/RuntimeTable.vuna` 冻结（CI 的 `vuna test` 会跑）；关闭缺口
+  `packages/target-native/test/Typed/RuntimeTable.vuna` 冻结（CI 的 `vuna test` 会跑）；关闭缺口
   时同步删掉登记项，否则测试报「listed as a gap but implemented」。
 
 ### 1.1 资源限制（栈 / 内存 / 核数 / 超时）
@@ -302,13 +302,13 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   由 9u5 覆盖；部分应用的实参根（`rt_apply` 慢路径）由 9u6 覆盖。
 - 浮点字面量：9ao 断言产物里有 `.double` 常量且三端读数一致（长字面量 + `-0.0`）；
   9ao2 断言超出 double 范围的整数部分改写成 `.double inf` 并打印 `inf`。
-- 死槽清零（`packages/target-native/test/Live.vuna`）：锁住「最后一次读之后写 0」、
+- 死槽清零（`packages/target-native/test/Typed/Live.vuna`）：锁住「最后一次读之后写 0」、
   回边上的读让槽保持活跃、非递归无回边的函数不付成本、含 `rt_apply` 的块整块不清、
   死存储被删；GC 一侧由 9y / 9z（`GC_STRESS`）与 `gc_low_live` / `gc_array_churn`
   的 RSS 读数兜住。
 - 共享语义（算术 / 字符串 / data / record / List 桥接 / 闭包 / 高阶 API）由
   suite 的 `pure-cross` 分类（`packages/compiler/test/corpus/pure_cross/`）对拍三端，OCaml 是语义 oracle。
-- 指令选择与窥孔：`packages/target-native/test/Select.vuna` 锁序列形状与边界
+- 指令选择与窥孔：`packages/target-native/test/Typed/Select.vuna` 锁序列形状与边界
   （63-bit wrap、Nat 饱和、`cmov`、立即数折叠的保留条件、常数除法的展开判据与
   `IrIf` 的反向条件）；`RuntimeTable` 锁内联计划与
   `nativeRtTarget` 的标签一致；`pure_cross` 的 `62_nat_sat` / `63_nested_scalar` /

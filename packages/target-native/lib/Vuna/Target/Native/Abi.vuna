@@ -339,7 +339,7 @@ nativeMainTcbLabel = "rt_main_tcb"
 
 -- | 线程表槽数。`thread_register` 的登记上界与 GC 的扫描循环引用它；`.bss` 尺寸在
 --   `Runtime.nativeBss` 里写字面量（`checks.vuna-native-surface` 把那张表逐行摊平），
---   两者的耦合由 `test/RuntimeSlots.vuna` 锁定（漏改一处会让扫描越界或漏扫根）。
+--   两者的耦合由 `test/Typed/RuntimeSlots.vuna` 锁定（漏改一处会让扫描越界或漏扫根）。
 export threadSlots : Int
 threadSlots = 4096
 
