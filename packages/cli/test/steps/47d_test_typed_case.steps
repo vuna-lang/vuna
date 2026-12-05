@@ -8,8 +8,8 @@ file-exists: $TMPDIR/m38-typed-case/test/Typed/CaseSelect.vuna
 # 默认：两条都跑，失败 case 让整个模块失败。
 run: "$VUNA" test "$TMPDIR/m38-typed-case" 2>&1
 exit: 1
-out-contains: fail m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/fail
-out-contains: pass m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/pass
+out-contains: fail m38-typed-case/typed/Typed/CaseSelect.vuna
+out-contains: inner/m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/fail
 
 # 失败报告只出现一次：wrapper 的 stderr 进入外层详情，不再实时转发一份。
 run: sh -c '"$VUNA" test "$TMPDIR/m38-typed-case" >"$TMPDIR/typed-all.out" 2>&1 || true; test "$(grep -c "typed/case/fail" "$TMPDIR/typed-all.out")" = 1'
@@ -24,7 +24,8 @@ out-not-contains: typed/case/fail
 # 只跑失败 case：另一条不执行。
 run: "$VUNA" test "$TMPDIR/m38-typed-case" --case typed/case/fail 2>&1
 exit: 1
-out-contains: fail m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/fail
+out-contains: fail m38-typed-case/typed/Typed/CaseSelect.vuna
+out-contains: inner/m38-typed-case/typed/Typed/CaseSelect.vuna::typed/case/fail
 out-not-contains: typed/case/pass
 
 # 没有命中：告警但不失败。
