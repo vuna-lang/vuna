@@ -118,6 +118,9 @@ export data IrRtContractSym(..) : Type where
   RtPrimRegionAppend : IrRtContractSym
   RtPrimRegionAppendChar : IrRtContractSym
   RtPrimRegionClear : IrRtContractSym
+  RtPrimRegionNew : IrRtContractSym
+  RtPrimRegionFinish : IrRtContractSym
+  RtPrimRegionRelease : IrRtContractSym
   RtPrimEffPrint : IrRtContractSym
   RtHostPrint : IrRtContractSym
   RtPrimEffEprint : IrRtContractSym
@@ -330,6 +333,9 @@ irRtContractSymText RtPrimMbufToString = "@vuna@prim_mbufToString"
 irRtContractSymText RtPrimRegionAppend = "@vuna@prim_regionAppend"
 irRtContractSymText RtPrimRegionAppendChar = "@vuna@prim_regionAppendChar"
 irRtContractSymText RtPrimRegionClear = "@vuna@prim_regionClear"
+irRtContractSymText RtPrimRegionNew = "@vuna@prim_regionNew"
+irRtContractSymText RtPrimRegionFinish = "@vuna@prim_regionFinish"
+irRtContractSymText RtPrimRegionRelease = "@vuna@prim_regionRelease"
 irRtContractSymText RtPrimEffPrint = "@vuna@prim_eff_print"
 irRtContractSymText RtHostPrint = "@vuna@host@print"
 irRtContractSymText RtPrimEffEprint = "@vuna@prim_eff_eprint"
@@ -548,6 +554,9 @@ rtTargetSupportOf RtPrimMbufToString = RtSupportAll
 rtTargetSupportOf RtPrimRegionAppend = RtSupportAll
 rtTargetSupportOf RtPrimRegionAppendChar = RtSupportAll
 rtTargetSupportOf RtPrimRegionClear = RtSupportAll
+rtTargetSupportOf RtPrimRegionNew = RtSupportAll
+rtTargetSupportOf RtPrimRegionFinish = RtSupportAll
+rtTargetSupportOf RtPrimRegionRelease = RtSupportAll
 rtTargetSupportOf RtPrimEffPrint = RtSupportAll
 rtTargetSupportOf RtHostPrint = RtSupportAll
 rtTargetSupportOf RtPrimEffEprint = RtSupportAll

@@ -824,6 +824,67 @@ mbufToStringFn =
     [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpReg Rcx) (OpMem Rdi 8), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rcx), IMov (OpReg Rdi) (OpImm 8), IBinReg "add" Rdi (OpReg Rcx), ICall (nativeRtLabel "alloc_leaf"), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IMov (OpMem Rax 0) (OpReg Rcx), IMov (OpReg Rdi) (OpReg Rax), ILeaMem Rdi Rdi 8, IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rsi) (OpMem Rsi 0), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IRepMovsb, IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2))]
 
 -- ---------------------------------------------------------------
+-- 非 GC region 负载（native）
+-- ---------------------------------------------------------------
+-- 句柄仍是 `[data][len][cap]`，但用 `alloc_leaf` 分配（不扫描 payload 指针、不写屏障）；
+-- `data` 指向 `mmap` 的匿名页，`cap` 就是 `munmap` 长度（内核按页向上取整）。增长时
+-- `mmap` 新块 + 复制 + `munmap` 旧块；`finish` / `release` 立即归还。region 的线性消费
+-- 保证同一块只会被释放一次。OCaml / WASM 不走这些函数，存储来源不变。
+-- | `region_new`：rdi = 初始容量 -> rax = 新句柄；负载从 `mmap` 匿名页开始。
+regionNewFn : NativeFunc
+regionNewFn =
+  rtFunc
+    "region_new"
+    24
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), ICmp (OpReg Rdi) (OpImm 8), IJcc "jge" ".Lrt_region_new_cap", IMov (OpMem Rbp (nativeSlotOff 0)) (OpImm 8), ILabel ".Lrt_region_new_cap", IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rdx) (OpImm mmapProtReadWrite), IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve), IMov (OpReg R8) (OpImm (0 - 1)), IBinReg "xor" R9 (OpReg R9), IMov (OpReg Rax) (OpImm (sysNr "mmap")), ISyscall, ICmp (OpReg Rax) (OpImm 0), IJcc "jl" (nativeRtLabel "trap_oom"), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IMov (OpReg Rdi) (OpImm 24), ICall (nativeRtLabel "alloc_leaf"), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IMov (OpMem Rax 0) (OpReg Rcx), IMov (OpMem Rax 8) (OpImm 0), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem Rax 16) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 2))]
+
+-- | `region_grow`：rdi = 句柄、rsi = 目标长度 -> rax = 同一句柄。
+-- 容量足够时原样返回；否则 `mmap` `max(cap*2, need, 8)` 字节、复制 `len` 字节、
+-- `munmap` 旧块并替换 `data` / `cap`。
+regionGrowFn : NativeFunc
+regionGrowFn =
+  rtFunc
+    "region_grow"
+    40
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpReg Rcx) (OpMem Rdi 16), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rcx), ICmp (OpReg Rsi) (OpMem Rdi 16), IJcc "jle" ".Lrt_region_grow_done", IBinReg "shl" Rcx (OpImm 1), ICmp (OpReg Rcx) (OpReg Rsi), IJcc "jge" ".Lrt_region_grow_cap", IMov (OpReg Rcx) (OpReg Rsi), ILabel ".Lrt_region_grow_cap", ICmp (OpReg Rcx) (OpImm 8), IJcc "jge" ".Lrt_region_grow_min", IMov (OpReg Rcx) (OpImm 8), ILabel ".Lrt_region_grow_min", IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rcx), IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpImm mmapProtReadWrite), IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve), IMov (OpReg R8) (OpImm (0 - 1)), IBinReg "xor" R9 (OpReg R9), IMov (OpReg Rax) (OpImm (sysNr "mmap")), ISyscall, ICmp (OpReg Rax) (OpImm 0), IJcc "jl" (nativeRtLabel "trap_oom"), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 4)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rsi) (OpMem Rsi 0), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rcx) (OpMem Rcx 8), IRepMovsb, IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rdi) (OpMem Rdi 0), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg Rax) (OpImm (sysNr "munmap")), ISyscall, IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 4)), IMov (OpMem Rdx 0) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IMov (OpMem Rdx 16) (OpReg Rcx), ILabel ".Lrt_region_grow_done", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0))]
+
+-- | `region_append`：rdi = 句柄、rsi = 字符串 -> rax = 同一句柄。
+regionAppendFn : NativeFunc
+regionAppendFn =
+  rtFunc
+    "region_append"
+    32
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpReg Rcx) (OpMem Rsi 0), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rdi 8), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rcx), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IBinReg "add" Rsi (OpMem Rbp (nativeSlotOff 2)), ICall (nativeRtLabel "region_grow"), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rdi) (OpMem Rdi 0), IBinReg "add" Rdi (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 1)), ILeaMem Rsi Rsi 8, IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 2)), IRepMovsb, IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IBinReg "add" Rcx (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rdx 8) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0))]
+
+-- | `region_append_char`：rdi = 句柄、rsi = 字节值 -> rax = 同一句柄。
+regionAppendCharFn : NativeFunc
+regionAppendCharFn =
+  rtFunc
+    "region_append_char"
+    24
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpReg Rcx) (OpMem Rdi 8), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rcx), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 2)), IBinReg "add" Rsi (OpImm 1), ICall (nativeRtLabel "region_grow"), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rdi) (OpMem Rdi 0), IBinReg "add" Rdi (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 1)), IMovByteRegOp (OpMem Rdi 0) Rdx, IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 2)), IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rdx 8) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0))]
+
+-- | `region_finish`：rdi = 句柄 -> rax = 新字符串；复制后立即 `munmap` 负载。
+regionFinishFn : NativeFunc
+regionFinishFn =
+  rtFunc
+    "region_finish"
+    32
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpReg Rcx) (OpMem Rdi 8), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rdi 0), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rcx), IMov (OpReg Rdi) (OpImm 8), IBinReg "add" Rdi (OpMem Rbp (nativeSlotOff 1)), ICall (nativeRtLabel "alloc_leaf"), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IMov (OpMem Rax 0) (OpReg Rcx), IMov (OpReg Rdi) (OpReg Rax), ILeaMem Rdi Rdi 8, IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IRepMovsb, IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 2)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rsi) (OpMem Rsi 16), IMov (OpReg Rax) (OpImm (sysNr "munmap")), ISyscall, IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 3))]
+
+-- | `region_release`：rdi = 句柄 -> rax = 0；立即 `munmap` 负载。
+regionReleaseFn : NativeFunc
+regionReleaseFn =
+  rtFunc
+    "region_release"
+    0
+    [IMov (OpReg Rcx) (OpMem Rdi 0), ITest Rcx Rcx, IJcc "jz" ".Lrt_region_release_done", IMov (OpReg Rsi) (OpMem Rdi 16), IMov (OpReg Rdi) (OpReg Rcx), IMov (OpReg Rax) (OpImm (sysNr "munmap")), ISyscall, ILabel ".Lrt_region_release_done", IBinReg "xor" Rax (OpReg Rax)]
+
+-- | `region_clear`：rdi = 句柄 -> rax = 同一句柄（容量保留）。
+regionClearFn : NativeFunc
+regionClearFn = rtFunc "region_clear" 0 [IMov (OpMem Rdi 8) (OpImm 0), IMov (OpReg Rax) (OpReg Rdi)]
+
+-- ---------------------------------------------------------------
 -- 可变长元素容器（`@vuna@MDynArray a`）
 -- ---------------------------------------------------------------
 -- 布局：句柄 `[data][len][cap]`（稳定地址）；`data` 是普通数组块 `[cap][elem...]`。
@@ -2018,7 +2079,7 @@ atomicCasFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, obsZeroFn "obs_level", obsZero2Fn "obs_counter", obsZeroFn "obs_mark", obsZero2Fn "obs_span_begin", obsZeroFn "obs_span_end", obsZero2Fn "obs_sample_start", obsZeroFn "obs_sample_stop", obsSpanFn, obsSpanLabFn, logOnFn, logEmitFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, hostStatusFn, cleanupPushFn, cleanupPopFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, tryIsDirFn, tryReadFileFn, tryReadFileRangeFn, tryWriteFileFn, tryWriteFileAtomicFn, tryMakeDirFn, tryMakeDirExclusiveFn, tryRemoveFileFn, tryRenameFn, trySymlinkFn, removeTreeFn, tryRemoveTreeFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, waitPidFn, exitWithFn, trapImpossibleFn, trapDivZeroFn, trapArrayOobFn, trapOomFn, trapPathLongFn, trapThreadLimitFn, trapThreadTableFn, trapJoinAfterDetachFn, trapDetachAfterJoinFn, trapThreadJoiningFn, trapMemLimitFn, initStackFn, initMemFn, initCpusFn, initTimeoutFn, envLookupFn, parseU64Fn, cgroupCpusFn, envFilterFn, sigreturnStubFn, sigalrmFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, marrSetFn, mbufNewFn, mbufGrowFn, mbufAppendFn, mbufAppendRefFn, mbufAppendCharFn, mbufAppendCharRefFn, mbufLenFn, mbufClearFn, mbufClearRefFn, mbufToStringFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, trapRmtreeDeepFn, mRunEffFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
+    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, obsZeroFn "obs_level", obsZero2Fn "obs_counter", obsZeroFn "obs_mark", obsZero2Fn "obs_span_begin", obsZeroFn "obs_span_end", obsZero2Fn "obs_sample_start", obsZeroFn "obs_sample_stop", obsSpanFn, obsSpanLabFn, logOnFn, logEmitFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, hostStatusFn, cleanupPushFn, cleanupPopFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, tryIsDirFn, tryReadFileFn, tryReadFileRangeFn, tryWriteFileFn, tryWriteFileAtomicFn, tryMakeDirFn, tryMakeDirExclusiveFn, tryRemoveFileFn, tryRenameFn, trySymlinkFn, removeTreeFn, tryRemoveTreeFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, waitPidFn, exitWithFn, trapImpossibleFn, trapDivZeroFn, trapArrayOobFn, trapOomFn, trapPathLongFn, trapThreadLimitFn, trapThreadTableFn, trapJoinAfterDetachFn, trapDetachAfterJoinFn, trapThreadJoiningFn, trapMemLimitFn, initStackFn, initMemFn, initCpusFn, initTimeoutFn, envLookupFn, parseU64Fn, cgroupCpusFn, envFilterFn, sigreturnStubFn, sigalrmFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, marrSetFn, mbufNewFn, mbufGrowFn, mbufAppendFn, mbufAppendRefFn, mbufAppendCharFn, mbufAppendCharRefFn, mbufLenFn, mbufClearFn, mbufClearRefFn, mbufToStringFn, regionNewFn, regionGrowFn, regionAppendFn, regionAppendCharFn, regionFinishFn, regionReleaseFn, regionClearFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, trapRmtreeDeepFn, mRunEffFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
     (append [heapLockFn, heapUnlockFn, childLockFn, childUnlockFn, initTcbFn, initTcbScratchFn, initThreadsFn, safepointFn, blockBeginFn, blockEndFn, blockBeginIfThreadedFn, blockEndIfThreadedFn, threadRegisterFn, deadStackPushFn, deadStackPopFn, threadWaitDeadFn, threadSpawnFn, threadJoinFn, threadDetachFn, threadYieldFn, threadIdFn, threadParallelismFn, mutexNewFn, mutexLockFn, mutexTryLockFn, mutexUnlockFn, condvarNewFn, condvarWaitFn, condvarSignalFn, condvarBroadcastFn, atomicNewFn, atomicLoadFn, atomicStoreFn, atomicFetchAddFn, atomicExchangeFn, atomicCasFn] nativeGcFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
@@ -2125,9 +2186,12 @@ nativeRtTarget (RtC RtPrimMbufAppendChar) = Just (nativeRtLabel "mbuf_append_cha
 nativeRtTarget (RtC RtPrimMbufLen) = Just (nativeRtLabel "mbuf_len")
 nativeRtTarget (RtC RtPrimMbufClear) = Just (nativeRtLabel "mbuf_clear")
 nativeRtTarget (RtC RtPrimMbufToString) = Just (nativeRtLabel "mbuf_to_string")
-nativeRtTarget (RtC RtPrimRegionAppend) = Just (nativeRtLabel "mbuf_append_ref")
-nativeRtTarget (RtC RtPrimRegionAppendChar) = Just (nativeRtLabel "mbuf_append_char_ref")
-nativeRtTarget (RtC RtPrimRegionClear) = Just (nativeRtLabel "mbuf_clear_ref")
+nativeRtTarget (RtC RtPrimRegionAppend) = Just (nativeRtLabel "region_append")
+nativeRtTarget (RtC RtPrimRegionAppendChar) = Just (nativeRtLabel "region_append_char")
+nativeRtTarget (RtC RtPrimRegionClear) = Just (nativeRtLabel "region_clear")
+nativeRtTarget (RtC RtPrimRegionNew) = Just (nativeRtLabel "region_new")
+nativeRtTarget (RtC RtPrimRegionFinish) = Just (nativeRtLabel "region_finish")
+nativeRtTarget (RtC RtPrimRegionRelease) = Just (nativeRtLabel "region_release")
 nativeRtTarget (RtC RtPrimEffPrint) = Just (nativeRtLabel "prim_eff_print")
 nativeRtTarget (RtC RtHostPrint) = Just (nativeRtLabel "prim_eff_print")
 nativeRtTarget (RtC RtPrimEffEprint) = Just (nativeRtLabel "prim_eff_eprint")
@@ -2349,6 +2413,9 @@ nativeRtValueArity (RtC RtPrimMbufToString) = 1
 nativeRtValueArity (RtC RtPrimRegionAppend) = 2
 nativeRtValueArity (RtC RtPrimRegionAppendChar) = 2
 nativeRtValueArity (RtC RtPrimRegionClear) = 1
+nativeRtValueArity (RtC RtPrimRegionNew) = 1
+nativeRtValueArity (RtC RtPrimRegionFinish) = 1
+nativeRtValueArity (RtC RtPrimRegionRelease) = 1
 nativeRtValueArity (RtC RtPrimEffPrint) = 1
 nativeRtValueArity (RtC RtHostPrint) = 1
 nativeRtValueArity (RtC RtPrimEffEprint) = 1
