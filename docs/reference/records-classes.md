@@ -350,7 +350,7 @@ main = pretty Red ++ "/" ++ show Red
         MkBox b => a == b
   ```
 
-- **实例方法体参与终止性检查**：分析输入取自精化产物（`Elab.Termination.ElabInput`），
+- **实例方法体参与终止性检查**：分析输入取自精化产物（`Elab.Termination.Input`），
   实例字典按字段拆成 `<字典符号>#<方法短名>` 一组，方法体里的 `proj dict x` 只有
   `dict` 是本包实例（`TGlobal <字典符号>`）时才连到该组；字典是 ctx 参数（泛型函数里的
   约束）时不连边。跨实例的同名方法（如 `Applicative.pure` 调 `Eff` 的 `pure`）因此

@@ -7,7 +7,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 
 ## 1. 运行时符号
 
-`Native.Runtime` 按 `Ir.Runtime` 契约的**符号名**实现子集；语义参考实现是
+`Native.Runtime` 按 `Ir.RuntimeContract` 契约的**符号名**实现子集；语义参考实现是
 `Vuna.Target.Ocaml.Term` 的 `bi_*` / `dt_show_*` / `dtp_*` 模板，不重新定义语义：
 
 - `Int`：`add/sub/mul/div`（63-bit wrap；除零 trap）；`bit_and/bit_or/bit_xor/bit_not/
@@ -81,7 +81,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   `float_add/sub/mul/div`、`float_eq/neq/lt/le/gt/ge`；展示不是运行时符号，
   走 `Base.Data.Float.floatRender`（Vuna 实现，三端共用）。浮点**字面量**不进运行期运算：
   每个模块一份 `.rodata` 的 `.double <源码文本>` 常量池（与 wasm 的 `f64.const` 同一判据，
-  见 `Ir.FloatLit`），使用点是 `lea`（[native.md](native.md) §2）。
+  见 `Ir.FloatLiteral`），使用点是 `lea`（[native.md](native.md) §2）。
 - 数组：`array_length` / `array_get` / `array_set`（COW）/ `array_make`，以及
   `array_from_list` / `array_to_list`（走 canonical `List` 族，与 List 桥接同一批生成）。
 - 只读数据：`True` / `False` / 换行 / 除零信息 / OOM 信息 / 错误报告前缀（`vuna: runtime

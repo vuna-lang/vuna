@@ -59,7 +59,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   里读不到任何可变句柄。宿主副作用没有 manifest 能力/特权门控；用户面应经
   `Base.Effect.Core.*` 标签 + handler 使用效果（纪律/文档约定，见 §8.6）。
   `@vuna@` 内部名本身按包归属放行，普通包写出的隐藏名在解析期报 `RN_UnknownVariable`。
-- **动作入口**：`IEffRow`/`IRowCons`/`IGlobal` 行 IType、`IEffHost`（宿主原语类型 =
+- **动作入口**：`IEffRow`/`IRowCons`/`IGlobal` 行 BuiltinTy、`IEffHost`（宿主原语类型 =
   `Eff [HostOp] a`）、隐藏
   `Base.Effect.Core.runMain`、`rowAppend` 行拼接与 `joinEff` 泛化、`builtinEffects` 表、entry
   按 main 行自动嵌套 `runXHost`；Console/Fs/Clock/Env/Process/Exit/Stdin/Args/Net 有带行
@@ -146,7 +146,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   codegen 看不到精化期解表。
 
 `Elab.Meta.isOpaqueRuntimeTyIn`（表达式位置）与 `isOpaqueRuntimeTyDecl`（声明位置）是这两侧
-的入口，`Lowering.Env.ctorOpaqueFlagsOf` 与后者同源。class 自动生成的 λ（方法投影）里的字典
+的入口，`Lowering.Context.ctorOpaqueFlagsOf` 与后者同源。class 自动生成的 λ（方法投影）里的字典
 字段使用点由 `Elab.Class.projectionDefsOpaque` 按同一判据补 cast。
 
 **注意这不是 QTT 能解决的**：续延是**真的运行时函数**（要被 handler 以真实值调用），
@@ -185,7 +185,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
    `unsafe` 能力位或 `[trust]` 定义级清单（放行口径见 §8.6）。
 5. **效应组合显式**：transformer 的 handler 必须显式调用；没有自动 lift 到任意深度。
 6. **不透明擦除值的表示与 cast 由同一份判据驱动**：`Elab.Meta.valueOpaqueScoped` 与
-   `Lowering.Env` 的 `isTypeHeadOpaqueDatas` / `ctorOpaqueFlagsOf` 必须同步；
+   `Lowering.Context` 的 `isTypeHeadOpaqueDatas` / `ctorOpaqueFlagsOf` 必须同步；
    `Obj.t` 字段 ↔ `prim_erase` / `Obj.magic` 两侧缺一就会在 `ocamlopt` 处错配。
    表达式位置用 `isOpaqueRuntimeTyIn`（未解元变量取保守方向），声明位置的字段表示用
    `isOpaqueRuntimeTyDecl`（未解元变量按可表示，与 codegen 同视角）；只在 cast 插入点
@@ -193,7 +193,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 7. **cast 对语义透明**：`prim_erase` 求值期归约为实参本身（`OpIdentity` +
    `applyValueFuel` 的恒等消去），对定义性相等 / 正规化 / 核心求值不可见；用量检查里
    cast 应用记 `Rig1`，不放大线性值的使用；终止性分析的输入翻译
-   （`Elab.Termination.ElabInput`）同样看穿 cast，否则递归实参被包一层就不再是严格子项。
+   （`Elab.Termination.Input`）同样看穿 cast，否则递归实参被包一层就不再是严格子项。
 
 ## 8. 运行时效应核心
 

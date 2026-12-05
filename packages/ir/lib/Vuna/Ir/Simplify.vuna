@@ -21,9 +21,9 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Ir.Layout as Layout
+import Vuna.Ir.FamilyShape as Layout
 import Vuna.Ir.Model
-import Vuna.Ir.Tail as Tail
+import Vuna.Ir.TailMark as Tail
 
 -- ---------------------------------------------------------------
 -- 入口

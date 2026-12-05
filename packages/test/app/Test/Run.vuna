@@ -25,7 +25,7 @@ import Base.Data.Maybe as Maybe
 import Vuna.Compiler.Base.Diag
 import qualified Vuna.Compiler.Base.Diag.Format
 import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Loader.Fingerprint
+import Vuna.Compiler.Loader.CompilerId
 import Vuna.Compiler.Driver.Iface
 import qualified Vuna.Toolkit.Cli.Args
 import Test.App.Expect

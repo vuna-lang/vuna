@@ -5,7 +5,7 @@
 module Typed.ContractTargets where
 
 import Base
-import Vuna.Ir.Runtime
+import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
 import Test.Case
 import Test.Kit

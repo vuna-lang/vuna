@@ -13,8 +13,8 @@ import Vuna.Compiler.Lowering.Checks
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
-import Vuna.Ir.Runtime
-import Vuna.Compiler.Lowering.Env
+import Vuna.Ir.RuntimeContract
+import Vuna.Compiler.Lowering.Context
 
 -- ---------------------------------------------------------------
 -- 入口（main 钩子）的已决策形态

@@ -160,7 +160,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    **列表构造走 TMC**：`Base.Data.List` / `Vec` / `Sort` 里的 cons 构造过去是「非尾递归
    cons」或「accumulator + reverse」，前者把栈压到与列表同阶（每次 minor GC 都要扫整条
    栈：`caml_scan_stack` + `caml_find_frame_descr`），后者多分配一整份列表并把它推进
-   major heap（`do_some_marking` / `pool_sweep`）。OCaml 后端的 `Ir.Tail.tmcCandidate`
+   major heap（`do_some_marking` / `pool_sweep`）。OCaml 后端的 `Ir.TailMark.tmcCandidate`
    对「自引用只在结果位置或构造子**末字段**」的单递归定义加 `[@tail_mod_cons]`（stdlib
    的 `List.map` / `List.init` 同一机制），单遍原地构造、浅栈。`closures`（20 万元素
    `range` + fold）**10.1 → 5.8 ms**（手写对照 6.0 ms，指令数本来就与对照相同，
@@ -224,7 +224,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     缺 `tool-closure` 探针导致的两条既有失败）。
     下一轮剩下的顶部（同一份采样）：`Iface`/`Canonical` 的 `String.concat` 6.3%、`dtp_strHash` 6.2%、
     `exportIndexOfModule`+`resolveModuleName` 7.7%（每次查导出现在都重解析模块名，没有按名字的
-    解析缓存）、`Lowering.Ty.renderTyGlobal` 3.0%、`Core.Eval.quote` 2.6%。
+    解析缓存）、`Lowering.TypeRender.renderTyGlobal` 3.0%、`Core.Eval.quote` 2.6%。
     后续那次把编码原子、`joinDots`、`mangle`/`ctorCanonical` 的名字比较都改成零分配形式，
     冷 `check packages/compiler` **7.10 s → 7.02 s（噪声级）**：剩下的 `String.concat` 已经不是
     逐节点拼接，而是**每个哈希输入那一次** `strConcatMany`（整包载荷 ~MB 级），要再降必须把

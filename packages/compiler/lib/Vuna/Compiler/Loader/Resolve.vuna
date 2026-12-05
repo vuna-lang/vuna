@@ -19,7 +19,7 @@ import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Loader.Selectors
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Base.Tuple
+import Vuna.Compiler.Base.TupleArity
 import Base.Effect.CoreApi as EffTypes
 
 -- 解析器递归的显式 fuel（保留 1G，逐点写清楚 measure 与上界）。

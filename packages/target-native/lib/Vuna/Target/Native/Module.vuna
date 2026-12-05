@@ -29,16 +29,16 @@ import Vuna.Compiler.Base.Common
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Kinds as Kinds
-import Vuna.Ir.Passes
+import Vuna.Ir.PassTable
 import Vuna.Ir.Cps
 import Vuna.Ir.Analysis
-import Vuna.Ir.Runtime
-import Vuna.Ir.Tail
+import Vuna.Ir.RuntimeContract
+import Vuna.Ir.TailMark
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.Simplify as Simplify
-import Vuna.Ir.Layout as Layout
+import Vuna.Ir.FamilyShape as Layout
 import Vuna.Ir.Alias as Alias
-import Vuna.Ir.FloatLit
+import Vuna.Ir.FloatLiteral
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Audit
 import Vuna.Target.Native.Dirty
@@ -4652,7 +4652,7 @@ export data NativeBuildResult(..) : Type where
 
 withStageChecks : Bool -> List (PassSpec, List IrDef) -> List IrDef -> (Int -> NativeBuildResult) -> NativeBuildResult
 withStageChecks fullChecks stages head0 k =
-  case Passes.passSpan Passes.nativeValidate (\_ => chainChecks fullChecks stages head0) of
+  case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages head0) of
     Err msg => NativeBuildOutcome (NativeRejected (NativeUnsupported msg))
     Ok _ => k 0
 
@@ -4660,9 +4660,9 @@ withStageChecks fullChecks stages head0 k =
 -- 所以只有进入链之前的这份输入需要单独的 before 检查。
 chainChecks : Bool -> List (PassSpec, List IrDef) -> List IrDef -> Result Int
 chainChecks full stages head0 =
-  case Passes.checkHeadBefore stages head0 of
+  case PassTable.checkHeadBefore stages head0 of
     Err msg => Err msg
-    Ok _ => Passes.checkAfterAll (Passes.selectStages full stages)
+    Ok _ => PassTable.checkAfterAll (PassTable.selectStages full stages)
 
 export build : IrProgram -> Bool -> NativeOutcome
 build program printResult = buildWith False program printResult
@@ -4724,45 +4724,45 @@ buildWithDump fullChecks program printResult dump =
                   reach0 = reachableDefs seeds0 defs
                   seeds = if usesMachineLoop reach0 then append machineSeedRoots seeds0 else seeds0
                   ordered = if usesMachineLoop reach0 then reachableDefs seeds defs else reach0
-                in case Passes.passSpan Passes.nativeCps (\_ => cpsDefsMachine ordered) of
+                in case PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered) of
                   Err msg => NativeBuildOutcome (NativeRejected (NativeUnsupported msg))
                   Ok cps0 =>
                     let
                       -- 共享 IR 化简：消掉「构造完立刻拆开」的瞬态构造（known-ctor case /
                       -- 投影 / β / 平凡 let）。OCaml 后端不跑它（宿主编译器自己做同类化简）。
-                      cpsSimple = Passes.passSpan Passes.nativeIrSimplify (\_ => Simplify.simplifyDefs (irProgSharedOf program).irSharedRecordFields cps0)
+                      cpsSimple = PassTable.passSpan PassTable.nativeIrSimplify (\_ => Simplify.simplifyDefs (irProgSharedOf program).irSharedRecordFields cps0)
                       -- 高阶参数特化：已知的闭合函数实参把被调定义的形参替换成直调，
                       -- 克隆按（被调名、形参序号、实参指纹）去重。
-                      cpsSpecialized = Passes.passSpan Passes.nativeSpecialize (\_ => Specialize.specializeDefs cpsSimple)
+                      cpsSpecialized = PassTable.passSpan PassTable.nativeSpecialize (\_ => Specialize.specializeDefs cpsSimple)
                       -- 循环归纳变量消去：`n - K` 与 `n` 同步递减时只保留 `n - K`。
-                      cpsLsr = Passes.passSpan Passes.nativeLsr (\_ => Inline.lsrDefs cpsSpecialized)
+                      cpsLsr = PassTable.passSpan PassTable.nativeLsr (\_ => Inline.lsrDefs cpsSpecialized)
                       recNames = Specialize.recursiveNamesWithClones (recursiveDefNames unit) cpsLsr
                       -- 小函数内联：体够小、非递归、实参平凡的调用点直接代进去。
                       -- 两遍：第一遍的 β 归约 / 内联会让更多小定义变成可内联形状。
-                      inlinedOnce = Passes.passSpan Passes.nativeInline (\_ => Inline.inlineDefs recNames cpsLsr)
-                      inlined = Passes.passSpan Passes.nativeInlineAgain (\_ => Inline.inlineDefs recNames (firstOf inlinedOnce))
+                      inlinedOnce = PassTable.passSpan PassTable.nativeInline (\_ => Inline.inlineDefs recNames cpsLsr)
+                      inlined = PassTable.passSpan PassTable.nativeInlineAgain (\_ => Inline.inlineDefs recNames (firstOf inlinedOnce))
                       -- 内联/β 归约留下的 let 回到语句位置，标量选择才能继续内联。
-                      cpsFloated = Passes.passSpan Passes.nativeLetFloat (\_ => Inline.floatDefs (firstOf inlined))
+                      cpsFloated = PassTable.passSpan PassTable.nativeLetFloat (\_ => Inline.floatDefs (firstOf inlined))
                       -- 循环体内的标量公共子表达式：同一次迭代里重复的纯标量树只算一次。
-                      cpsCse = Passes.passSpan Passes.nativeCse (\_ => Inline.cseDefs cpsFloated)
+                      cpsCse = PassTable.passSpan PassTable.nativeCse (\_ => Inline.cseDefs cpsFloated)
                       -- 尾位置内联：把互递归 SCC 沿定义序单向展开成自递归。
-                      tailInlined = Passes.passSpan Passes.nativeInlineTail (\_ => Inline.inlineTailDefs recNames cpsCse)
-                      cps1 = Passes.passSpan Passes.nativeSimplify (\_ => Inline.simplifyDefs (firstOf tailInlined))
+                      tailInlined = PassTable.passSpan PassTable.nativeInlineTail (\_ => Inline.inlineTailDefs recNames cpsCse)
+                      cps1 = PassTable.passSpan PassTable.nativeSimplify (\_ => Inline.simplifyDefs (firstOf tailInlined))
                       -- 第二遍化简：内联刚把 `firstOf (Pair a b)` 展开成已知构造子的 case，
                       -- 把新暴露的形状收掉（不复制、不改表示）。
-                      cpsSimple2 = Passes.passSpan Passes.nativeIrSimplifyAgain (\_ => Simplify.simplifyDefs (irProgSharedOf program).irSharedRecordFields cps1)
+                      cpsSimple2 = PassTable.passSpan PassTable.nativeIrSimplifyAgain (\_ => Simplify.simplifyDefs (irProgSharedOf program).irSharedRecordFields cps1)
                       -- 尾位置 if 合并：同目标的两个尾调用只差标量常量的实参，合成一次
                       -- 调用 + 值选择（`tco_unrotated` 的 flag 分派不再每轮条件分支）。
-                      cpsMerged = Passes.passSpan Passes.nativeMergeTailIf (\_ => Inline.mergeTailIfs cpsSimple2)
+                      cpsMerged = PassTable.passSpan PassTable.nativeMergeTailIf (\_ => Inline.mergeTailIfs cpsSimple2)
                       -- 零参别名（`Nat.plus = natAdd`）先展开成 `IrRtApp`：循环变换要看到
                       -- 运行时叶子（饱和求和识别 `natAdd`）。
-                      cpsAlias0 = Passes.passSpan Passes.nativeAlias (\_ => resolveAliasDefs cpsMerged)
+                      cpsAlias0 = PassTable.passSpan PassTable.nativeAlias (\_ => resolveAliasDefs cpsMerged)
                       -- 循环仿射累加折叠：退出表达式是形参的仿射式时，用一个累加器
                       -- 替掉其余形参（`tco_wide` / `tco_arity6`）。
                       -- 饱和求和循环：入口计数有界时用普通 `+`（`tco_nat`）；快路径
                       -- 写成 Int 仿射循环，交给紧跟着的仿射折叠。
-                      sumP = Passes.passSpan Passes.nativeFoldNatSums (\_ => Affine.foldNatSums cpsAlias0)
-                      accP = Passes.passSpan Passes.nativeFoldAffine (\_ => Affine.foldAffineDefs (firstOf sumP))
+                      sumP = PassTable.passSpan PassTable.nativeFoldNatSums (\_ => Affine.foldNatSums cpsAlias0)
+                      accP = PassTable.passSpan PassTable.nativeFoldAffine (\_ => Affine.foldAffineDefs (firstOf sumP))
                       cpsAcc = firstOf accP
                       accNames = append (secondOf accP) (secondOf sumP)
                       recNamesAll = append accNames recNames
@@ -4770,18 +4770,18 @@ buildWithDump fullChecks program printResult dump =
                       -- 内联后会留下一批没人引用的定义：按「体里真正出现的 `IrGlobal`」重算
                       -- 可达性再丢掉（不跟 `irDefDeps`：那是源码级 term-use 依赖，含已擦除
                       -- 的引用，会把刚内联掉的被调重新钉住）。
-                      cpsOrdered = Passes.passSpan Passes.nativePrune (\_ => if changed then reachableDefsByRefs (\_ => False) 0 (append accNames seeds) cpsAcc else cpsAcc)
-                      cpsAliased = Passes.passSpan Passes.nativeAliasAgain (\_ => resolveAliasDefs cpsOrdered)
+                      cpsOrdered = PassTable.passSpan PassTable.nativePrune (\_ => if changed then reachableDefsByRefs (\_ => False) 0 (append accNames seeds) cpsAcc else cpsAcc)
+                      cpsAliased = PassTable.passSpan PassTable.nativeAliasAgain (\_ => resolveAliasDefs cpsOrdered)
                       -- Float `let` 代进唯一使用点，让浮点表达式树跨过绑定、只装盒一次。
-                      cpsFloatLets = Passes.passSpan Passes.nativeFloatLets (\_ => Inline.inlineFloatLetsDefs cpsAliased)
-                      pools = Passes.passSpan Passes.nativeReach (\_ => modulePools cpsOrdered)
+                      cpsFloatLets = PassTable.passSpan PassTable.nativeFloatLets (\_ => Inline.inlineFloatLetsDefs cpsAliased)
+                      pools = PassTable.passSpan PassTable.nativeReach (\_ => modulePools cpsOrdered)
                       fpools = moduleFloatPools cpsOrdered
                       allocs = allocatingDefNames cpsAliased
                       threaded = defsUseThread cpsFloatLets
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                       -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
-                      pfacts = Passes.passSpan Passes.nativeParams (\_ => Params.paramFactsOf cpsFloatLets)
-                      stages = [(Passes.nativeCps, cps0), (Passes.nativeIrSimplify, cpsSimple), (Passes.nativeSpecialize, cpsSpecialized), (Passes.nativeLsr, cpsLsr), (Passes.nativeInline, firstOf inlinedOnce), (Passes.nativeInlineAgain, firstOf inlined), (Passes.nativeLetFloat, cpsFloated), (Passes.nativeCse, cpsCse), (Passes.nativeInlineTail, firstOf tailInlined), (Passes.nativeSimplify, cps1), (Passes.nativeIrSimplifyAgain, cpsSimple2), (Passes.nativeMergeTailIf, cpsMerged), (Passes.nativeAlias, cpsAlias0), (Passes.nativeFoldNatSums, firstOf sumP), (Passes.nativeFoldAffine, cpsAcc), (Passes.nativePrune, cpsOrdered), (Passes.nativeAliasAgain, cpsAliased), (Passes.nativeFloatLets, cpsFloatLets)]
+                      pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf cpsFloatLets)
+                      stages = [(PassTable.nativeCps, cps0), (PassTable.nativeIrSimplify, cpsSimple), (PassTable.nativeSpecialize, cpsSpecialized), (PassTable.nativeLsr, cpsLsr), (PassTable.nativeInline, firstOf inlinedOnce), (PassTable.nativeInlineAgain, firstOf inlined), (PassTable.nativeLetFloat, cpsFloated), (PassTable.nativeCse, cpsCse), (PassTable.nativeInlineTail, firstOf tailInlined), (PassTable.nativeSimplify, cps1), (PassTable.nativeIrSimplifyAgain, cpsSimple2), (PassTable.nativeMergeTailIf, cpsMerged), (PassTable.nativeAlias, cpsAlias0), (PassTable.nativeFoldNatSums, firstOf sumP), (PassTable.nativeFoldAffine, cpsAcc), (PassTable.nativePrune, cpsOrdered), (PassTable.nativeAliasAgain, cpsAliased), (PassTable.nativeFloatLets, cpsFloatLets)]
                     in withStageChecks fullChecks stages ordered (
                         \_ =>
                           case dump of
@@ -4791,7 +4791,7 @@ buildWithDump fullChecks program printResult dump =
                                 Nothing => NativeBuildOutcome (NativeRejected (NativeUnsupported "unknown pass: ${name}"))
                             Nothing =>
                               NativeBuildOutcome (
-                                  case Passes.passSpan Passes.nativeEmit (\_ => genDefs cpsFloatLets pools fpools recNamesAll allocs unit.irUnitTyDecls [] threaded pfacts cpsFloatLets [] []) of
+                                  case PassTable.passSpan PassTable.nativeEmit (\_ => genDefs cpsFloatLets pools fpools recNamesAll allocs unit.irUnitTyDecls [] threaded pfacts cpsFloatLets [] []) of
                                     NFail err => NativeRejected (nativeAuditEnrich err cpsOrdered)
                                     NOk pair =>
                                       let
@@ -4807,7 +4807,7 @@ buildWithDump fullChecks program printResult dump =
                                             "float" => ["rt_print_str"]
                                             _ => ["rt_print_int"]
                                         renderSeeds = append (map nativeFuncLabelOf progFuncs) printerSeeds
-                                        needs = Passes.passSpan Passes.nativeInit (\_ => initNeeds baseFuncs (reachFuncLabels baseFuncs renderSeeds))
+                                        needs = PassTable.passSpan PassTable.nativeInit (\_ => initNeeds baseFuncs (reachFuncLabels baseFuncs renderSeeds))
                                         start = startFunc printResult kind mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。

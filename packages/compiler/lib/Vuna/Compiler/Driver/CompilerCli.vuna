@@ -12,18 +12,18 @@ module Vuna.Compiler.Driver.CompilerCli where
 -- 传递，需要写回的地方（manifest 诊断配置、sarif/json 收集）返回更新后的 `CliOpts`
 -- （`Pair Int CliOpts`）。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Compiler.Loader.Modules
-import Vuna.Compiler.Loader.Fingerprint
+import Vuna.Compiler.Loader.CompilerId
 import Vuna.Compiler.Base.Diagnostics.Sink
 import Vuna.Compiler.Base.Diagnostics.Warning
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Compile.Meta
+import Vuna.Compiler.Driver.Compile.BuildMeta
 import Vuna.Compiler.Driver.Target
-import Vuna.Compiler.Driver.TargetBuild
+import Vuna.Compiler.Driver.NativeBuild
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Base.Version
@@ -454,7 +454,7 @@ sourceRefEff file =
       if exists then
         do
           text <- fsReadFile abs
-          pure (strFromInt (Vuna.Compiler.Loader.Fingerprint.textHashOf text))
+          pure (strFromInt (Vuna.Compiler.Loader.CompilerId.textHashOf text))
       else
         pure ""
     root <- findPkgRootGo 12 (dirOf abs)

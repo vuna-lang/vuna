@@ -15,7 +15,7 @@ import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
-import Vuna.Compiler.Core.Nat
+import Vuna.Compiler.Core.NatView
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
 import Vuna.Compiler.Base.Diagnostics

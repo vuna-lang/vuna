@@ -46,7 +46,7 @@
   tmp/                              # 取包中转（可删）
 ```
 
-取包对象地址 = `addrOf [kind, ...输入摘要]`（`Vuna.Compiler.Loader.Addr`，SHA-256）。
+取包对象地址 = `addrOf [kind, ...输入摘要]`（`Vuna.Compiler.Loader.ContentAddress`，SHA-256）。
 
 包目录里还有两类按包存放的状态：
 
@@ -89,7 +89,7 @@
 
 缓存 key 里的「编译器」段不是二进制指纹，而是**内容身份**：
 
-- 编译器包（本包模块含 `Vuna.Compiler.Loader.Fingerprint`）的身份 = 本包源闭包（模块名 → 内容哈希，
+- 编译器包（本包模块含 `Vuna.Compiler.Loader.CompilerId`）的身份 = 本包源闭包（模块名 → 内容哈希，
   按名排序）+ 依赖身份摘要（源码闭包 + manifest）+ `vuna-compiler-id 2`（`Fingerprint.compilerIdOf`）；
 - 其他包的身份 = 构建它的编译器的身份（继承）。
 
@@ -207,10 +207,10 @@
   `planLayers` 按依赖层给出 `NodeHit` / `NodeRecompute`，`isHit` 由调用方提供，图本身不做 I/O。
 - 生产路径只接了**模块状态**节点：读状态按层推进，缺失节点是 `NodeRecompute`，不影响
   其余节点。源摘要与 pass 节点只有形状（`sourceNodesOf` / `passNodesOf`），服务计划、
-  观测与测试，**不落盘、不被执行**；IR pass 链仍由 `Ir.Passes.passSpan` 直接跑。
+  观测与测试，**不落盘、不被执行**；IR pass 链仍由 `Ir.PassTable.passSpan` 直接跑。
 - 节点级持久化只有模块状态（`<pkg>/.vuna/modules/<pkgKey>/<模块>.state`）；没有统一会话
   索引，也不做 pass 结果快照。跨进程不共享调度状态；`VUNA_PKG_STATE` 只用于测试 / 沙箱隔离。
-- 闭包枚举只有 `Loader/Closure` 一处；文件枚举（`Packages.Source.packageFilesEff`）与
+- 闭包枚举只有 `Loader/ClosureGraph` 一处；文件枚举（`Packages.Content.packageFilesEff`）与
   loader 展开（`Flatten.loadAll`）是它的输入，不另起一套闭包扫描。
 - 干净判定只有 `Driver.Compile.cleanSelfOk` + `cleanFixpoint` 一套；LSP 复用同一
   `sourceFresh` / `payloadSelfOk` / `dcClean`。成员包按 `topoLayers` 分层，成环显式报

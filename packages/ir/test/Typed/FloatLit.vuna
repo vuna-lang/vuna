@@ -10,7 +10,7 @@ import Base
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Ir.FloatLit
+import Vuna.Ir.FloatLiteral
 import Test.Case
 import Test.Kit
 

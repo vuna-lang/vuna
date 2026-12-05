@@ -8,7 +8,7 @@ module Typed.StateKey where
 import Base
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Compile.IfaceStore
-import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.ClosureGraph
 import Test.Case
 import Test.Kit
 

@@ -20,7 +20,7 @@ import Vuna.Compiler.Frontend.Canonical.Pkg
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Packages.Source
+import Vuna.Compiler.Frontend.Packages.Content
 import Vuna.Compiler.Base.Store
 import Base.Data.List as List
 import Base.Data.String as String

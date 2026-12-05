@@ -4,8 +4,8 @@ module Typed.GraphNodes where
 import Base
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Graph
-import Vuna.Compiler.Loader.Closure
-import Vuna.Ir.Passes
+import Vuna.Compiler.Loader.ClosureGraph
+import Vuna.Ir.PassTable
 import Test.Case
 import Test.Kit
 

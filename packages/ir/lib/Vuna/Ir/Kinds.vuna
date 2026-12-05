@@ -26,7 +26,7 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
-import Vuna.Ir.Layout as Layout
+import Vuna.Ir.FamilyShape as Layout
 
 -- ---------------------------------------------------------------
 -- 值的 kind

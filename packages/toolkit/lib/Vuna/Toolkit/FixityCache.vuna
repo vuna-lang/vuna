@@ -9,7 +9,7 @@
 -- `PackageContext`（避免逐文件重读/解析 `vuna.toml`），上下文身份（`contextKey`：包目录 +
 -- roots）映射到已加载模块图（同包同根集的多文件只加载一次；普通上下文与测试上下文不混）。
 -- **模块图缓存只是已加载模块的复用池**：可见表始终按
--- 当前文件自己的 import 闭包重算（`Flatten.fixitiesVisibleFrom`），别的文件加载过的模块
+-- 当前文件自己的 import 闭包重算（`Load.fixitiesVisibleFrom`），别的文件加载过的模块
 -- 不会因此进入本文件的表——同一文件单独处理与和别的文件一起处理结果一致。
 --
 -- 上下文解析与加载失败是**硬错误**：fixity 无法确定时调用方必须拒绝格式化/lint，不能静默用
@@ -21,7 +21,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Parser

@@ -3,7 +3,7 @@ module Vuna.Compiler.Base.Intrinsics where
 
 -- **内建声明的唯一真源**。
 --
--- 这里只有目标中立的纯数据：内建/原语的运行时符号（IrRtContractSym）、签名形状（IType）、interp 归约标签
+-- 这里只有目标中立的纯数据：内建/原语的运行时符号（IrRtContractSym）、签名形状（BuiltinTy）、interp 归约标签
 -- （IntrinsicOp）、是否对用户源码可见。运行时文本属于后端，见 `Ir.Runtime`（契约）
 -- 与 `Target.Ocaml.Runtime`（OCaml 实现）。
 -- 消费方：
@@ -27,55 +27,55 @@ import Base.Class.Enumerate
 -- 签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）
 -- ---------------------------------------------------------------
 -- | 内建签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）。
-export data IType(..) : Type where
+export data BuiltinTy(..) : Type where
   -- 宇宙 `Type`（类型构造子 / 类型变量参数的域）
-  ITy : IType
-  IInt : IType
-  IStr : IType
-  IBool : IType
+  ITy : BuiltinTy
+  IInt : BuiltinTy
+  IStr : BuiltinTy
+  IBool : BuiltinTy
   -- `Base.Data.Nat.Nat`：canonical 归纳族，运行时表示是 OCaml `int`（见 Codegen）。
-  INat : IType
+  INat : BuiltinTy
   -- `Base.Data.List.List <arg>`：族身份固定为 base 的普通 data 声明
-  IList : IType -> IType
+  IList : BuiltinTy -> BuiltinTy
   -- `Base.Effect.Core.Eff Base.Effect.Core.Row.Nil arg`：统一动作类型；codegen 包一层 `MkEff`。
-  IEff : IType -> IType
+  IEff : BuiltinTy -> BuiltinTy
   -- `Base.Effect.Core.Eff (Base.Effect.Host.HostOp :: Nil) arg`：宿主原语的类型（会碰外部世界）。
-  IEffHost : IType -> IType
-  IFun : IType -> IType -> IType
+  IEffHost : BuiltinTy -> BuiltinTy
+  IFun : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 参数 binder 为 1 的函数（线性 continuation）；只给底层原语用。
-  IFun1 : IType -> IType -> IType
+  IFun1 : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- | 一次性闭包类型 `LinFun a b`（内建类型构造子；运行时裸函数）。
-  ILinFun : IType -> IType -> IType
+  ILinFun : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 内建类型构造子与签名里的类型变量（必须由外层 `IPi` 绑定；`checkRuntimeContract` 自证）。
-  IVar : String -> IType
-  IArray : IType -> IType
+  IVar : String -> BuiltinTy
+  IArray : BuiltinTy -> BuiltinTy
   -- `@vuna@Cell a`：`Base.Container.MutRef` 私有的可变单元类型（源码写不出）。
-  ICell : IType -> IType
+  ICell : BuiltinTy -> BuiltinTy
   -- `@vuna@MArray a`：`Base.Container.MutArray` 私有的定长原地数组类型（源码写不出）。
-  IMArray : IType -> IType
+  IMArray : BuiltinTy -> BuiltinTy
   -- `@vuna@MDynArray a`：`Base.Container.MutDynArray` 私有的可变长容器类型（源码写不出）。
-  IMDynArray : IType -> IType
+  IMDynArray : BuiltinTy -> BuiltinTy
   -- `@vuna@MBuffer`：`Base.Container.MutBuffer` 私有的变长字节缓冲类型（源码写不出）。
-  IMBuffer : IType
+  IMBuffer : BuiltinTy
   -- 多线程句柄与同步原语的内建类型构造子（`Thread a` / `Mutex` / `Condvar` / `Atomic`）。
   -- IR 运行时类型统一落 `IrTyOpaque`，OCaml runtime helper 用 `Obj.t` 承载。
-  IThread : IType -> IType
-  IMutex : IType
-  ICondvar : IType
-  IAtomic : IType
+  IThread : BuiltinTy -> BuiltinTy
+  IMutex : BuiltinTy
+  ICondvar : BuiltinTy
+  IAtomic : BuiltinTy
   -- 隐式类型参数绑定（`{a : Type} -> ...`）；不进函数 arity。
-  IPi : String -> IType -> IType
+  IPi : String -> BuiltinTy -> BuiltinTy
   -- `Float` primitive 类型的签名形状（保持已有 tag 顺序；新构造子只追加在它之后）。
-  IFloat : IType
+  IFloat : BuiltinTy
   -- `IGlobal` 引用一个全局类型名。
-  IGlobal : String -> IType
+  IGlobal : String -> BuiltinTy
   -- `Base.Data.Vec.Vec n a`：带长度索引的向量（n / a 都参与签名）。
-  IVec : IType -> IType -> IType
+  IVec : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 隐式 `Nat` binder（`{n : Nat} -> ...`）；`IPi` 只能绑类型变量。
-  IPiNat : String -> IType -> IType
+  IPiNat : String -> BuiltinTy -> BuiltinTy
 
 -- | 签名形状的函数 arity：`IFun`/`IFun1` 各计 1，隐式 `IPi` 不计，其余为 0。
-export arityOfType : IType -> Int
+export arityOfType : BuiltinTy -> Int
 arityOfType (IFun _ cod) = 1 + arityOfType cod
 arityOfType (IFun1 _ cod) = 1 + arityOfType cod
 arityOfType (IPi _ cod) = arityOfType cod
@@ -772,8 +772,8 @@ export data IntrinsicOp(..) : Type where
 export record Intrinsic where
   -- | 运行时符号（契约符号；名字 = `irRtContractSymText`）。
   intrinsicSym : IrRtContractSym
-  -- | 签名形状（`IType`）。
-  intrinsicSignature : IType
+  -- | 签名形状（`BuiltinTy`）。
+  intrinsicSignature : BuiltinTy
   -- | interp 归约标签。
   intrinsicOp : IntrinsicOp
   -- | 是否对用户源码可见（`False` = 只供 codegen 映射的内部名 `bi_*`）。
@@ -801,8 +801,8 @@ intrinsicArity i = arityOfType (intrinsicSignature i)
 export intrinsicReturnsEff : Intrinsic -> Bool
 intrinsicReturnsEff i = typeReturnsEff (intrinsicSignature i)
 
--- | `IType` 尾部是否为 `IEff` / `IEffHost`（供 codegen 包 `MkEff`）。
-typeReturnsEff : IType -> Bool
+-- | `BuiltinTy` 尾部是否为 `IEff` / `IEffHost`（供 codegen 包 `MkEff`）。
+typeReturnsEff : BuiltinTy -> Bool
 typeReturnsEff (IEff _) = True
 typeReturnsEff (IEffHost _) = True
 typeReturnsEff (IFun _ cod) = typeReturnsEff cod

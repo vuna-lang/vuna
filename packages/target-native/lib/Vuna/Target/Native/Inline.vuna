@@ -31,7 +31,7 @@ import Vuna.Ir.Kinds as Kinds
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
-import Vuna.Ir.Tail as Tail
+import Vuna.Ir.TailMark as Tail
 import Vuna.Compiler.Base.Obs as Obs
 
 -- | 单次内联允许的体节点数（只收直线小函数）。

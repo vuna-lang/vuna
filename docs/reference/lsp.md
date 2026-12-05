@@ -103,7 +103,7 @@ Content-Length: <字节数>\r\n
 内置宏调用在语法层是 `CstMacroKind` 节点（载荷 `SemMacro name arity`），AST 里是保留名标记。
 LSP 直接复用这两份事实，不另建调用表或展开模板：
 
-- **定位**：`Vuna.Compiler.Frontend.Macro.macroCallsOf` 给出调用点（名字 / arity / span）。
+- **定位**：`Vuna.Compiler.Frontend.MacroMap.macroCallsOf` 给出调用点（名字 / arity / span）。
   光标必须落在名字本身（不含 `!` 与实参）才算命中；调用表按源码起点排序。
 - **展开 hover**：`Loader.Expand.expandCallExpr` 用调用点 span 展开目标调用（实参先递归展开，
   同一文件里其它调用的错误不影响本次 hover），结果由 Fmt 渲染成展开文本；`range` 落在名字

@@ -18,11 +18,11 @@ packages/compiler-base/lib/Vuna/Compiler/Base/   （独立包 vuna-compiler-base
 │               Diagnostics.vuna Diagnostics/{Common,Ic,Cg,Pkg,Rn,Sink,Warning,Tc,Frontend,Loader}
 │                             位置/诊断模型、编码原语、摘要与身份、落盘层、内建真源
 packages/ir/lib/Vuna/Ir/              （独立包 vuna-ir：擦除后的中间表示，后端插件的唯一输入面）
-├─ Model Analysis Runtime Validate Represent Anf Cps Dispatch Tail Kinds Layout
+├─ Model Analysis RuntimeContract Validate Represent Anf Cps EffectDispatch TailMark Kinds FamilyShape
 │  Alias Synthetic Codec     形状 / SCC / 运行时契约 / 校验 / 表示选择 / 变换 /
 │                             kind 与布局 / 跨进程编码
 packages/target-ocaml/lib/Vuna/Target/Ocaml/  （独立包 vuna-target-ocaml：OCaml 后端，仍在种子闭包内）
-├─ Decl Term Assembly Model Render Runtime   IR→OCaml 文本（不 import Core / Elab / Intrinsics）
+├─ Decl Term UnitGen Model Render RuntimeSym   IR→OCaml 文本（不 import Core / Elab / Intrinsics）
 packages/target-native/lib/Vuna/Target/Native/  （独立包 vuna-target-native 插件：native 后端，不在种子内）
 ├─ Abi Gc Model Module Render Runtime Audit Pal Repr Select Plugin   IR→x86-64 汇编文本
 │                            （不 import Core / Elab）
@@ -30,18 +30,18 @@ packages/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm �
 ├─ Instr Model Module Render Runtime Types Plugin    IR→WAT 文本
 packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀；依赖方向由 packages/compiler/vuna.toml
                                 的 [layers] 执行，见 reference/packages.md「层约束」）
-├─ Frontend/    Ast AstView AstWalk AstQuery Macro Lexer Cst Parser Parser/Support Toml Manifest
-│               Reserved Canonical/{Ast,Pkg} Packages/{Pkg,Source,State} Name
+├─ Frontend/    Ast AstView AstWalk AstWeight MacroMap Lexer Cst Parser Parser/State Toml Manifest
+│               Reserved Canonical/{Ast,Pkg} Packages/{Pkg,Content,StateDir} Name
 │                             词法（含无损 CST）/ 语法 / AST 投影 / vuna.toml / 规范编码 / 包图
-├─ Loader/      Modules Resolve Flatten Expand Fixity Addr Fingerprint Layers Closure Selectors
+├─ Loader/      Modules Resolve Load Expand Fixity ContentAddress CompilerId Layers ClosureGraph Selectors
 │                             模块图 / 名字解析 / flatten / fixity / 地址与身份 / 层约束
 ├─ Core/        Term Eval Conv Canonical      Core TT / NbE / 定义性相等 / 规范编码
 ├─ Elab/        Sig Types Meta MetaSpans Case Dict Term{,.Impl,.Support} Data Class
-│               InstName InstCoherence Driver Termination{,.ElabInput,.Measure,.Walk,.Scc}
+│               InstName InstCoherence Driver Termination{,.Input,.Measure,.Visit,.Sct}
 │               Prelude Match Records Derive Coverage Representation Usage Canonical   双向精化
-├─ Lowering/    Program Env Ty Entry Erased Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
+├─ Lowering/    Program Context TypeRender Entry ErasedView Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
 └─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
-                Split SplitGen Graph Target TargetBuild  输出模型 / facade / 后端驱动 / CLI
+                Split SplitGen Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [reference/cli.md](reference/cli.md) §0）。
 共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：SourceScan / FixityCache / Index（+子模块）/ Interp /
@@ -76,8 +76,8 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 「必须 import 某模块」的正向断言与 IR 形状断言。未声明层的包不受约束。
 `Core` / `Elab` / `Loader` 的纯门面已删除（OCaml 后端的 `Codegen` 门面随包迁到
 `packages/target-ocaml`），消费方直接 import 具体子模块
-（如 `Core.Term` / `Core.Eval` / `Core.Conv`、`Loader.Flatten` / `Loader.Modules`、
-`Target.Ocaml.Assembly`、`Elab.*`）；`Ir` 的校验入口在 `Ir.Validate`。数据定义只在叶子
+（如 `Core.Term` / `Core.Eval` / `Core.Conv`、`Loader.Load` / `Loader.Modules`、
+`Target.Ocaml.UnitGen`、`Elab.*`）；`Ir` 的校验入口在 `Ir.Validate`。数据定义只在叶子
 （`Core.Term`、`Elab.Types` 等）。目标每模块 ≤~800 行；实际超标的集中在
 `Frontend/Parser.vuna`（2.6k）、`Driver/Compile.vuna`（2.7k）、
 `Elab/Class.vuna`（1.7k）、`Elab/Term/Impl.vuna`（3.8k）。
@@ -93,11 +93,11 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
  → Frontend.Lexer.lexSource      （token + Pos/Span；lexSourceWithComments 一次给 token + 注释）
  → Frontend.Parser.parseSource   （offside layout → AST + imports；工具用 parseSourceWithComments）
  → Frontend.Packages.Pkg.contextForFile   （最近 vuna.toml + 依赖闭包 → PackageContext；无则 base-only）
- → Loader.Flatten.loadProject    （import 图 → flatten → 宏定义期处理 `Loader.Macro` → fixity 重排 → `Loader.Expand` 展开内置 / 用户宏 → 名字解析；Prelude 自动注入：ad-hoc 恒注入、包内模块受 `[package]` 的 `implicit-prelude` 控制）
+ → Loader.Load.loadProject    （import 图 → flatten → 宏定义期处理 `Loader.Macro` → fixity 重排 → `Loader.Expand` 展开内置 / 用户宏 → 名字解析；Prelude 自动注入：ad-hoc 恒注入、包内模块受 `[package]` 的 `implicit-prelude` 控制）
  → Elab.Driver.elabProgramFull   （只读 Ast；Records/Derive 展开 → 精化）
- → Lowering.Erased                （运行时 TVar 下标归一化 + 校验；类型面保留）
+ → Lowering.ErasedView                （运行时 TVar 下标归一化 + 校验；类型面保留）
  → Lowering.Program               （Core → Ir：表示/形态/入口分类，程序级检查）
- → Target.Ocaml.Assembly              （IrUnit 的装配：open 头/类型/桥接/正文/依赖表）
+ → Target.Ocaml.UnitGen              （IrUnit 的装配：open 头/类型/桥接/正文/依赖表）
  → Driver.SplitGen.generateDtSplitProgram  （唯一生成器：runtime + 各模块 + Main，带直接依赖）
  → sh build.sh                   （Driver.Split：层内并行；ocamlopt 链接）
 ```
@@ -107,9 +107,9 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 flatten / 精化 / codegen 与包内模块相同——无第二套加载语义。
 
 **native / wasm 的 IR 后段**：`Lowering.Program`（含族级去装箱）之后走
-`Ir.Cps.cpsDefsMachine`（效应机器 + `Ir.Tail` 尾位置标记）→ `Ir.Simplify`（共享的局部
+`Ir.Cps.cpsDefsMachine`（效应机器 + `Ir.TailMark` 尾位置标记）→ `Ir.Simplify`（共享的局部
 化简；当前由 native 链调用）→ `Native.Module` / `Wasm.Module`。
-`Ir.Tail` 与 `Ir.Simplify` 都是共享实现；发射仍是各自后端（native `jmp`，wasm `return_call`）。
+`Ir.TailMark` 与 `Ir.Simplify` 都是共享实现；发射仍是各自后端（native `jmp`，wasm `return_call`）。
 
 **运行时错误报告**：`Vuna_runtime.ml` 由 `Target.Ocaml.Term.dtRuntimeWith` 生成 =
 运行时常量 + `dt_def_locs`（定义位置表：mangled 值名 → `定义名 (相对路径:行)`，路径按
@@ -129,7 +129,7 @@ flatten / 精化 / codegen 与包内模块相同——无第二套加载语义�
 **运算符与 fixity**：parser 把中缀链直接降级成普通应用 `EApp (EVar op) [l, r]`（源码顺序、
 右嵌套；括号、反引号与 section 写法来自树的表面形状 `Frontend.Cst`），section 由 parser
 降级成 `EVar` / 单 binder λ，Loader 只折叠立即应用；
-`Loader.Flatten` 按每个模块**自己的** import 闭包拼可见表（`fixitiesVisibleFrom` /
+`Loader.Load` 按每个模块**自己的** import 闭包拼可见表（`fixitiesVisibleFrom` /
 `moduleFixitiesVisible`，`dedupeFixitiesOf` 首现去重）在名字解析前调
 `Loader.Fixity.reorderProgram` 重排 / 换别名 / 展开 section。表来源 = 源码 `infix*` 声明
 （`->` 由 `syntaxFixityDecls` 恒可见；未知符号运算符报错）；fmt / LSP / lint 用
@@ -161,7 +161,7 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 可见性的唯一真源；每个内建直接用闭合的 `intrinsicSym : IrRtContractSym`
 （契约符号集在 `Base.RuntimeSym`），名字写错是编译错误。`Loader.Resolve`（arity、放行）、
 `Elab.Prelude`（签名）、`Core.Eval`（归约）、`Lowering.Program`（目标 → IR 节点）都消费它；OCaml 运行时文本在
-`Target.Ocaml.Runtime`（契约 `Ir.Runtime` 的唯一 OCaml 实现）。内置身份按声明 symbol 判定：`Bool` / `List` / `Nat` 是 base 普通
+`Target.Ocaml.RuntimeSym`（契约 `Ir.RuntimeContract` 的唯一 OCaml 实现）。内置身份按声明 symbol 判定：`Bool` / `List` / `Nat` 是 base 普通
 data（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`），不按短名。
 
 擦除检查由 `Lowering.Program.checkProgramOf` 负责（判据 `Core.rigIsErased`）；不透明字段的
@@ -170,11 +170,11 @@ data（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`），
 走同一精化链后由 `Driver.Dt.Eval.dtEvalFile` 求 `main`（纯求值：只展示 `Int`/`String`/`Bool`，
 任何 `main : Eff ...` 报错并提示 `compile`）。
 
-**入口符号**：`Driver.Dt.Check.dtCheck` / `dtCheckTargetParts` / `dtCheckTargetWithIfacesParts` / `Driver.Dt.Split.dtSplitProjectParts` / `Driver.Dt.Eval.dtEvalFile` /
-`dtEvalExpr`；`Loader.Flatten.loadProject*` / `resolveProject`；`Elab.Driver.elabProgramFull`
+**入口符号**：`Driver.Dt.Check.dtCheck` / `dtCheckTargetParts` / `dtCheckTargetWithIfacesParts` / `Driver.Dt.Emit.dtSplitProjectParts` / `Driver.Dt.Eval.dtEvalFile` /
+`dtEvalExpr`；`Loader.Load.loadProject*` / `resolveProject`；`Elab.Driver.elabProgramFull`
 （洞目标 `goalsOfProgram`）、`Elab.Termination.checkTerminationDecls`、`Elab.Match.multiToExpr`、
 `Core.Eval` / `Core.Conv`；`Base.Intrinsics.findIntrinsic`；
-`Lowering.Program.*`（Core→IR）、`Target.Ocaml.Assembly.*`、`Target.Ocaml.Term.*`；
+`Lowering.Program.*`（Core→IR）、`Target.Ocaml.UnitGen.*`、`Target.Ocaml.Term.*`；
 `Driver.SplitGen.generateDtSplitProgram`；
 `Driver.Split.SplitFile` / `buildScript`；CLI 经 `Driver.Compile.*` 接 `Driver.CompilerCli`。
 
@@ -217,7 +217,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 **入口符号**：`Frontend.Packages.Pkg.loadPackage` / `workspacePackages` / `findManifestDirMaybe` /
 `contextForFile` / `contextForDir` / `locateBase`
 （`PackageContext` 抽象 + `contextPackage` / `contextRoots` / `contextDir`）；
-`Loader.Flatten.loadProject*` / `resolveProject`；CLI 在
+`Loader.Load.loadProject*` / `resolveProject`；CLI 在
 `Driver.Compile.checkPackage` / `compileToDir`。
 
 **约束**：Toml/Manifest 不碰 I/O，Pkg 只做 lexical 规范化；**每个源文件唯一包上下文**，

@@ -66,7 +66,7 @@ data Term where
   （`showFloatOf`，与产物的 `floatRender` 同格式），文本不回灌进值。字面量文本在 `eval`
   入口解析一次（`[-]digits[.digits][e±NN]`、`nan`、`inf`）。精度边界见 gh#48。
 - `Nat` 的闭合值是 `VNat n`（项层 `TNat n`），`Zero` / `Succ` 是它的构造子视图
-  （`Core.Nat.natView`）。字面量不物化构造子链，interp 也没有构造子规模上限；开放链
+  （`Core.NatView.natView`）。字面量不物化构造子链，interp 也没有构造子规模上限；开放链
   （`Succ n`、中性脊）仍按构造子/脊形态求值与判等。
 - 类型级 `Vec n a` 是 `VNeutral (NGlobal "Vec" ...)`，因此两个族应用相等当且仅当参数
   定义性相等或可被元变量统一——这就是索引 unification 的用武之地。
@@ -200,7 +200,7 @@ Track A 第一步（Core → IR → OCaml）之后这些不变量分两层：**�
 | Core | `Core.Eval.eval` / `force` / `normalize` / `quote`；`Core.Conv.conv` / `solveMeta` |
 | Elab | `Elab.Driver.elabProgramFull` / `goalsOfProgram`；`Elab.Term.inferE` / `checkE`；`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
 | IR | `Lowering.Program.lowerTerm` / `lowerUnitOf` / `lowerProgramOf`；`Ir.Model`（数据）/ `Ir.Analysis`（SCC）/ `Ir.Validate`（校验） |
-| 后端 | `Lowering.Program.checkProgramOf`（程序级检查）/ `checkProgramCodegenOf`（check 路径）；`Target.Ocaml.Assembly.genUnitParts`；`Target.Ocaml.Term.genIr` / `genEntryHook`；`Driver.SplitGen.generateDtSplitProgram`；`Lowering.Checks.*`；`Driver.Target.compileBackend`（native / wasm） |
+| 后端 | `Lowering.Program.checkProgramOf`（程序级检查）/ `checkProgramCodegenOf`（check 路径）；`Target.Ocaml.UnitGen.genUnitParts`；`Target.Ocaml.Term.genIr` / `genEntryHook`；`Driver.SplitGen.generateDtSplitProgram`；`Lowering.Checks.*`；`Driver.Target.compileBackend`（native / wasm） |
 
 数据流与改动定位见 [architecture.md](../architecture.md)；测试标签见
 [testing.md](testing.md)。

@@ -8,9 +8,9 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.TargetBuild
+import Vuna.Compiler.Driver.NativeBuild
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Loader.Fingerprint
+import Vuna.Compiler.Loader.CompilerId
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

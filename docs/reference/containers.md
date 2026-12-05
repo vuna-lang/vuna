@@ -142,7 +142,7 @@
 | --- | --- |
 | 类型 | `Array a`；内建类型构造子，没有 `data` 构造子；模板是 `fromList` / `make` / `init` / `[||]` / `arrayEmpty` |
 | 角色 | 定长、O(1) 随机读、FFI 边界；`map` / `init` 不经过 List |
-| 表示 | OCaml `'a array`；语言层不可变（不暴露原地写）；核心下标/折叠在 `ArrayRaw`（`HashMap` 只依赖它） |
+| 表示 | OCaml `'a array`；语言层不可变（不暴露原地写）；核心下标/折叠在 `ArrayCore`（`HashMap` 只依赖它） |
 | 复杂度 | `get` / `length` O(1)；`set` / `insertAt` / `removeAt` **复制整块 O(n)**；`make` O(n)；`map` / `init` O(n)（构建期 `MutDynArray` + `dynToArray`，含一次额外拷贝） |
 | 禁止用法 | 循环里 `set` 累加（copy-on-write ⇒ 总代价 O(n²)，构建期用 `MutArray` / `MutDynArray`）；把 `set` 当原地写并假定共享者能看到；假定越界会返回 `Maybe`（下标是运行时界，越界是宿主异常；需要可恢复就先比 `length` 或用 `Vec.getMaybe`）；指望 `map` / `init` 零额外拷贝（它们先写 `MutDynArray` 再冻结） |
 

@@ -14,7 +14,7 @@ modules = [
   "Base",
   "Base.Container",
   "Base.Container.Array",
-  "Base.Container.ArrayRaw",
+  "Base.Container.ArrayCore",
   "Base.Container.HashMap",
   "Base.Container.HashSet",
   "Base.Container.MutArray",

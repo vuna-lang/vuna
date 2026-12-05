@@ -251,16 +251,16 @@ kindText name =
 arrowKindText : Int -> String
 arrowKindText n = if n <= 0 then "Type" else "Type -> ${arrowKindText (n - 1)}"
 
--- | 内部：`IType` → 源码风格的签名文本。
-ityText : IType -> String
+-- | 内部：`BuiltinTy` → 源码风格的签名文本。
+ityText : BuiltinTy -> String
 ityText ty = ityTextAt False ty
 
 -- | 内部：`ityText` 的原子位置（函数 / Pi 作为域时加括号）。
-ityAtom : IType -> String
+ityAtom : BuiltinTy -> String
 ityAtom ty = ityTextAt True ty
 
 -- | 内部：`ityText` / `ityAtom` 的共同实现；`paren` = 作为函数域时加括号。
-ityTextAt : Bool -> IType -> String
+ityTextAt : Bool -> BuiltinTy -> String
 ityTextAt _ ITy = "Type"
 ityTextAt _ IInt = "Int"
 ityTextAt _ IStr = "String"

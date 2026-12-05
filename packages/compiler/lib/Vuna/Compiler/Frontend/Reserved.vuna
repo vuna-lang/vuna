@@ -7,7 +7,7 @@ module Vuna.Compiler.Frontend.Reserved where
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Hash as Hash
-import Vuna.Compiler.Base.Tuple
+import Vuna.Compiler.Base.TupleArity
 
 -- ---------------------------------------------------------------
 -- 洞名：匿名洞是 `_`；命名洞写成 `?name`。

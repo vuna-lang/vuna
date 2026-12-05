@@ -36,12 +36,12 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 | `Base.Diagnostics.{Rn,Pkg,Loader,Frontend,Warning,Sink,Ic,Common}` | 各阶段错误码域（`RN_` / `PKG_` / `LD_` / `LX_` / `UN_` / `IC_`）与告警去重入口 | `rnCode`、`pkgCode`、`ldCode`、`dedupeWarnings` |
 | `Base.Bytes` | 规范字节编码的原子层：自定界文法 `#tag;` / `i<n>;` / `s<len>:<bytes>` / `b0\|b1` / `[<n>:…]` / `0\|1…`，累积器编码 + 游标解码器（`Cur` = 原串 + 偏移，避免 `strUnpack` 整串拷贝） | `encConcat`、`encTag`、`encInt`、`encStr`、`encMaybe`、`decStr`、`curOf`、`thenPair` |
 | `Base.Hash` | 内容寻址摘要原语：**SHA-256**（用 `Base.Data.Bits` 的 32-bit 包装在语言内实现：OCaml / wasm / 核心求值同摘要）；`digestHex`（64 位十六进制）/ `digestInt`（63-bit 派生键）/ `prehashOfString`（MB 级载荷折叠）/ `contentKey`·`contentAddress`（大输入：预折叠 + SHA，缓存 key 与内容地址） | `digestOfString`、`digestHex`、`digestIntOf`、`contentKey`、`contentAddress`、`prehashOfString` |
-| `Base.Ignore` | `.gitignore` 规则解析与匹配（`!` 取反、尾部 `/` 目录专用、含 `/` 锚定、`**` 跨段）；从 git 根逐层加载规则，扫描根不在仓库时只读本层及更深层 | `parseGitignore`、`ignoreContextEff`、`loadIgnoreFile`、`isIgnored` |
+| `Base.GitIgnore` | `.gitignore` 规则解析与匹配（`!` 取反、尾部 `/` 目录专用、含 `/` 锚定、`**` 跨段）；从 git 根逐层加载规则，扫描根不在仓库时只读本层及更深层 | `parseGitignore`、`ignoreContextEff`、`loadIgnoreFile`、`isIgnored` |
 | `Base.Walk` | `.gitignore` 感知的目录遍历骨架（fmt / lint / doc / test / index / lsp 共用）；调用方传目录跳过谓词与文件名保留谓词 | `collectFilesEff` |
 | `Base.Version` | 版本号唯一真源；产品 CLI / `vuna-compiler` / build meta / VSCode 探测共用 | `vunaVersion` |
 | `Base.Store` | **唯一**缓存载荷落盘层：`vuna-cache-frame 2\|<tag>\|<codec>\|<len>\|<内容地址>\n<payload>` 的编解码（纯）、读侧三层校验（framing → 头内内容地址 → 调用方语义自证）、原子写、去抖写、缓存根探测、对象族读写（`objects/<kind>/`）与 roots 登记 | `storeEncode`、`storeDecode`、`storeReadEff`、`storeReadAsEff`、`storeWriteEff`、`storeWriteIfChangedEff`、`storeObjectWriteEff`、`storeRootAppendEff`、`storeCacheBaseEff` |
 | `Vuna.Compiler.Base.Obs` | 编译器观测插桩层（`obsCheck` / `obsDefCheck` / `obsMarkEff`；直接包隐藏原语，规范见 [observability.md](observability.md)） | `obsCheck`、`obsDefCheck`、`obsMarkEff` |
-| `Base.Intrinsics` | **内建语义唯一真源**：运行时符号（`intrinsicSym : IrRtContractSym`，闭合类型）/签名形状（`IType`）/arity/归约标签（`IntrinsicOp`）/用户可见性（没有 `Capability` 能力位）；运行时文本不在本模块（`Ir.Runtime` 契约 + `Target.Ocaml.Runtime` 实现）；内置身份按声明 symbol（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`） | `findIntrinsic`、`intrinsicSym`、`intrinsicName`、`intrinsicArity` |
+| `Base.Intrinsics` | **内建语义唯一真源**：运行时符号（`intrinsicSym : IrRtContractSym`，闭合类型）/签名形状（`BuiltinTy`）/arity/归约标签（`IntrinsicOp`）/用户可见性（没有 `Capability` 能力位）；运行时文本不在本模块（`Ir.RuntimeContract` 契约 + `Target.Ocaml.RuntimeSym` 实现）；内置身份按声明 symbol（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`） | `findIntrinsic`、`intrinsicSym`、`intrinsicName`、`intrinsicArity` |
 
 ### Frontend（词法、语法、manifest、包图、规范编码）
 
@@ -49,7 +49,7 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 | --- | --- | --- |
 | `Frontend.Ast` | 语法类型与 AST helper（`Expr`/`Decl`/`Pat`/`Ctor`/`Import`/`ModDecl`/`ClassMethod`）。`Decl` / `Import` / `FixityDecl` / `Ctor` / `Field` / `ClassMethod` / `DoStmt` / `Expr` / `Pat` / `ModDecl` / `ExportItem` 的末位是 `NodeRef`（节点 id + 区间）：id 由 parser 的 `withExtent` 分配、与建树事件同一个，`declSpan` / `importSpan` / `exprSpan` / `patSpan` 等访问器从 `NodeRef` 取区间。表达式的区间根由 `parseExpr` / `parsePatternSingle` 在区间出口贴 id（`withExprId` / `withPatId`，只换 id、不改构造子自己的 span：链步的 span 从运算符起，树节点覆盖整个表达式）。where/let 签名行是 `Binding.bindSig`（类型 + 签名行 `binding` 节点），不再编码成表达式标注；`ELet` 的绑定是 `Binding`（`bindPat` / `bindValue` / `bindSig` / `bindRef` = 定义行的 `binding` 节点），`bindValue` 是 `BindingValue`（`BVal` 普通表达式 / `BClauses` 局部函数子句组）；`ECase` 的分支是 `Alt`（`altPat` / `altBody` / `altRef` = `alt` 节点），局部函数组的子句是 `LocalClause`（参数模式 + 体 + 子句 `binding` 节点 + 子句头 `pat` 节点）：每个条目都用自己树节点的 id 挂注释。`(e : T)` 保持 parser 的 `@vuna@ascribe` 应用，Elab 在应用处按标注类型检查；工具侧按 `BindingValue`（`BVal` / `BClauses`）与 `Binding.bindSig` 分别遍历值与签名。括号与中缀链**不是构造函数**：括号层数由 `Frontend.Cst` 按节点 id 记；中缀链在 parser 里降级成普通应用 `EApp (EVar op) [l, r]`（符号名作函数的 2 参应用只可能来自中缀降级），反引号写法记在同一张表面形状表里。Fmt 打印与 `Loader.Fixity` 的括号边界 / 链识别都读它。没有解析身份的路径（接口解码 / 合成节点）用 `detachedNodeRef` / `noNodeRef`；宏展开的生成节点用 `synthNodeRef`（id 从 `synthNodeIdBase = 2^40` 起、由调用点区间起点决定，`isSynthNodeRef` 判定），这是展开 source map 的节点侧 | `clausesFor`、`funArity`、`declNames`、`declRef` |
 | `Frontend.AstView` | AST 作为无损树的投影：`ofTree` 只按文件根 children 的语义载荷与顺序重建 `SourceFile`（模块头 / import / fixity / 声明 + 逐定义导出与重导出）；不重读 token、没有第二套文法。嵌套节点的载荷（表达式 / 模式 / 绑定 / 分支 / do 语句）留给需要「源码位置 → 语法位置」的消费者 | `ofTree` |
-| `Frontend.Macro` | 宏调用的 source map 视图：`macroCallsOf` 从树里的 `macro` 节点（载荷 `SemMacro name arity`）取调用表（名字 / 实参个数 / 区间 / 节点身份），`macroCallSynthId` 给出该调用展开节点共享的合成 id（与 `Ast.synthNodeRef` 同一公式）；含模板洞子树，按源码起点排序 | `macroCallsOf`、`macroCallSynthId` |
+| `Frontend.MacroMap` | 宏调用的 source map 视图：`macroCallsOf` 从树里的 `macro` 节点（载荷 `SemMacro name arity`）取调用表（名字 / 实参个数 / 区间 / 节点身份），`macroCallSynthId` 给出该调用展开节点共享的合成 id（与 `Ast.synthNodeRef` 同一公式）；含模板洞子树，按源码起点排序 | `macroCallsOf`、`macroCallSynthId` |
 | `Frontend.Lexer` | 字符游标、token 与位置。token 路径（`lexChars`，不分配注释）与注释路径（`lexSourceWithComments`：一次扫描同时给 token 与注释）分开；`lexCharsUpTo` 按字节预算在 token 边界提前结束（header-only 扫描用）；注释正文规则（`collectLineBody` / `collectBlockBody`）只有一份 | `lexSource`、`lexSourceWithComments`、`lexCharsUpTo`、`lexComments` |
 | `Frontend.Cst` | 无损 CST 词法层：token 携带前置 trivia（空白 / 行注释 / 块注释）与 span，`renderCst` 逐字节还原源码；位置由一条**单调前进**的行/列游标给出（O(bytes)，不再按 token 走行表）。`lexTokensOf` 由已完成的词法（token + 注释）纯组装 trivia 流，工具路径不重复词法。节点树的区间由 **parser 发射**（`NodeEvent`：解析点成功后再补一对 open/close），`nestToTree` 只做一遍线性组装，**不从缩进或括号反推布局**；`collectLeaves` 与 token 流对齐即是无损断言。分支节点带 **parser 分配的 id**（文件根 0，`withExtent` 处递增并由 `EvOpen` 携带，`nodeIndex` 给 id → 节点的 O(1) 索引），这是节点身份：span 可被改写，id 在一次解析内不变；AST 的每个可挂注释条目都携带同一个 id（`NodeRef`）；`name!` 调用是 `macro` 节点（载荷 `SemMacro name arity`），工具不重读 token 就能列出宏调用。`anchorRefsOfTree` 在树上按种类取条目节点，注释锚点因此来自树而不遍历 AST；分支节点还携带 `CstSurface`（括号层数 / 反引号 / section / 模板 `"""` / 模板洞子树 `cstHoleTrees`）与**语义载荷** `CstSem`（`withExtent` 在 `EvClose` 前发 `EvSem`；`nodeSem` 读回），消费者只读节点字段：Fmt 用 `cstIndexOf` 建 id / span 定位表，加载器用 `fixityFactsOfParts` 直接从 parser 直出的括号 / 反引号 / section 表派生三条中缀重排事实（不建主树）。洞内节点不在主树的 `children` 里（`TTmpl` 叶已覆盖那段字节），子树挂在所属模板节点的 `cstHoleTrees`。树有两套显式投影，判定点只在一处：`CstProjection`（`ProjBytes` / `ProjNodes`）+ `cstChildren`
 是「洞子树是否下降」的唯一真源，所有遍历都从它取子节点。**字节投影**（`nodeChildren` /
@@ -58,16 +58,16 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 负 id 也能被索引。递归遍历带显式 fuel（`cstWalkFuel`）：`cstChildren` 是普通函数调用，
 SCT 看不到结构下降（洞子树还挂在 `CstSurface` 字段上）。注释锚点不覆盖洞：洞内注释在词法阶段丢弃 | `lexCst`、`lexTokensOf`、`renderCst`、`roundtripOk`、`nestToTree`、`holeRootOf`、`nodeId`、`nodeChildren`、`nodeChildrenAll`、`nodeIndex`、`anchorRefsOfTree`、`collectLeaves`、`cstIndexOf`、`parenDepthOfIndex`、`fixityFactsOf`、`fixityFactsOfParts`、`nodeSem` |
 | `Frontend.Parser` | offside layout parser → 无损树 + AST（值在树的 `CstSem` 载荷里）；`where` 块与绑定签名行；方法签名带 span；顶层签名可带约束 ctx（`C A =>`）。需要注释与原文的工具用 `parseSourceDetailed`（**一次**词法同时给出注释表 / token 流 / trivia 流 / 无损树 / 表面形状；`parsedFile` 由 `AstView.ofTree` 投影，`parsedToks` 是建树时已组装好的 trivia 流）；`parseHeaderTokens` / `parseHeaderSource` 只解析模块头 + import 区（依赖边扫描），预算不足才续读；`ParseMode` 分档：编译器路径 `PmStrict` 拒绝非线性格（重复 binder），只读工具 `PmTool` 只报语法、把语义留给诊断 | `parseSource`、`parseSourceWithComments`、`parseSourceDetailed`、`parseExpressionSource`、`parseHeaderTokens`、`parseHeaderSource` |
-| `Frontend.Parser.Support` | parser 的状态与 token 小工具（`PState` 游标、span、期望符号、`ParseMode`）；`withExtent` 按 `EventMode` 决定事件：`EvNone` 只要 AST（连 open/close 都不分配）、`EvLayout` 只记 open/close（加载器算括号层数）、`EvFull` 再挂语义载荷（建树）；区间入口分配节点 id；模板洞是独立 token 子流（`subStream`，洞内 id 取负、与主文件不相交），子流的事件不进主树，洞内子树随模板节点携带（`templateHoles`）；运算符表不在 parser：fixity 由 `Loader.Fixity` 按可见表重排 | `mkState`、`spanOf`、`expectSym`、`ParseMode` |
+| `Frontend.Parser.State` | parser 的状态与 token 小工具（`PState` 游标、span、期望符号、`ParseMode`）；`withExtent` 按 `EventMode` 决定事件：`EvNone` 只要 AST（连 open/close 都不分配）、`EvLayout` 只记 open/close（加载器算括号层数）、`EvFull` 再挂语义载荷（建树）；区间入口分配节点 id；模板洞是独立 token 子流（`subStream`，洞内 id 取负、与主文件不相交），子流的事件不进主树，洞内子树随模板节点携带（`templateHoles`）；运算符表不在 parser：fixity 由 `Loader.Fixity` 按可见表重排 | `mkState`、`spanOf`、`expectSym`、`ParseMode` |
 | `Frontend.Reserved` | 保留 / 合成名的唯一编码：`?hole`、表面语法糖标记（`data Reserved`：list / tuple / ascribe / perform / handle / row / app / inst-arg / over-ctor / over-value / macro / do，载荷是构造子字段）、`classify` / `reservedText` 是唯一一对线上字符串编解码，以及编译器合成的 `#...` 名（`#section` / `#dict…` / `#eta…` / `#tele` / `#ov…`）。`isParserSurface` 是 Loader 放行普通包 `@vuna@…` 的白名单（无通配分支）。`Frontend.Ast` 重导出它 | `Reserved`、`classify`、`reservedText`、`isParserSurface`、`isInternalSyntaxName`、`sectionBinderName`、`isSynthName` |
 | `Frontend.Name` | 名字身份与字符串分类：`RName`（局部、全局(module,name)、内建、宏、洞）与 `classifyName`（唯一按前缀分类的入口，`Loader` / 工具不得自行按包名前缀判别）；`splitGlobalKey` 按最后一个点切 canonical 名；`allowsInternalNames`（`@vuna@` 内部名放行的第一方包判据）与 `typeFormNameTypes`（`Type` / `->` 形式头清单）。注：`Elab` 不读 `RName`——引用名就是字符串，变量解析按名字先查局部 ctx，特殊形式名（`Type` / `->` / `@vuna@…`）不可能被 binder 遮蔽 | `RName`、`classifyName`、`splitGlobalKey`、`allowsInternalNames`、`typeFormNameTypes` |
-| `Frontend.AstQuery` | 语法树规模查询：`patWeight` / `exprWeight` 与入口预算 `patBudget` / `exprBudget`（节点数派生步数预算；权重按 `weightCap` 截断，纯遍历也用它作显式燃料） | `exprBudget`、`patBudget`、`exprWeight` |
+| `Frontend.AstWeight` | 语法树规模查询：`patWeight` / `exprWeight` 与入口预算 `patBudget` / `exprBudget`（节点数派生步数预算；权重按 `weightCap` 截断，纯遍历也用它作显式燃料） | `exprBudget`、`patBudget`、`exprWeight` |
 | `Frontend.AstWalk` | AST 形状的唯一真源：`exprChildren` / `patChildren` / `declExprs` / `declPats` 显式列出全部构造子；`foldExpr` / `foldPat` / `foldDecl` 做只读折叠；`mapExpr` / `mapExprPat` / `mapPat` / `mapDeclWith` 做重写（保留 `NodeRef`）；`scopedExprChildren` / `mapScopedExpr` / `mapScopedExprPat` / `patBinders` / `PatAlg` / `foldPatAlg` 给名字解析用（顺序 `let` / do 链返回 `Nothing`，由 pass 钩子处理）。新增构造子只在这里编译失败，不再让各 pass 的 `_` 静默跳过 | `exprChildren`、`foldDecl`、`mapExpr`、`mapDeclWith`、`scopedExprChildren`、`patBinders` |
 | `Frontend.Toml` | TOML 子集解析器 | `parseToml`、`lookupEntry` |
 | `Frontend.Manifest` | `vuna.toml` 的语义模型与结构校验（`[package]` 只有 `name` 与可选 `implicit-prelude`；`[layers]` 的键/值形状；不做 I/O） | `parseManifest`、`validateManifest` |
 | `Frontend.Packages.Pkg` | 包 / workspace 解析层：manifest 图、依赖 DAG、**每个文件的包上下文**（最近 manifest + 依赖闭包）、base 定位（不碰 Loader / CLI）。模块根 `Root` 显式携带所属包目录（`rootPkgDir`）与角色（`RootLib` / `RootApp`，后者只对本包入口与 app 模块可见）：包状态目录由它给出，不从 `<包目录>/lib` 反推 | `loadPackage`、`workspacePackages`、`contextForFile`、`contextForDir`、`locateBase` |
-| `Frontend.Packages.Source` | 包内容收集与摘要：`vuna.toml` + `lib/`/`app/`/`test/` 源文件 → `PackageSource` → 内容摘要 / 语义身份 | `packageSourceEff`、`contentHashOf`、`identityHashOf`、`skipSourceDir` |
-| `Frontend.Packages.State` | 包状态目录：默认 `<包目录>/.vuna`，`VUNA_PKG_STATE` 整体重定向；建不出来时显式失败（不回退共享 store） | `pkgStateDirOf`、`pkgStateDirEff`、`ensurePkgStateDirEff`、`ifaceDirOf` |
+| `Frontend.Packages.Content` | 包内容收集与摘要：`vuna.toml` + `lib/`/`app/`/`test/` 源文件 → `PackageSource` → 内容摘要 / 语义身份 | `packageSourceEff`、`contentHashOf`、`identityHashOf`、`skipSourceDir` |
+| `Frontend.Packages.StateDir` | 包状态目录：默认 `<包目录>/.vuna`，`VUNA_PKG_STATE` 整体重定向；建不出来时显式失败（不回退共享 store） | `pkgStateDirOf`、`pkgStateDirEff`、`ensurePkgStateDirEff`、`ifaceDirOf` |
 | `Frontend.Canonical.Ast` | Frontend `Expr` / `Pat` / `Decl` / `SourceFile` 的规范编码 / 解析（**全部 span 丢弃**：它只服务 iface 哈希输入与 roundtrip 自检；**不要**拿它当缓存载荷，缓存命中会丢诊断位置） | `encExpr`、`encDecl`、`encDecls`、`encSourceFile`、`decDeclsComplete`、`decSourceFileComplete` |
 | `Frontend.Canonical.Pkg` | 包内容编码（codec `pkg-source 1`）：文件集合 → 规范字节，服务内容摘要与语义身份 | `encPackageContent`、`decPackageContent`、`identityOfSource`、`encPackageIdentity` |
 
@@ -77,14 +77,14 @@ SCT 看不到结构下降（洞子树还挂在 `CstSurface` 字段上）。注�
 | --- | --- | --- |
 | `Loader.Modules` | 加载器的数据与模块图（叶子）：模块根、import 边、导出表结构；模块名查找与按名查导出各有一张表（`moduleTblOf` / `moduleExportIndexOf`），解析期不再线性扫模块表或导出表 | `collectModuleFiles`、`moduleAllImportsOf`、`moduleTblOf`、`exportIndexOfModuleIn` |
 | `Loader.Resolve` | 名字解析：把 parse 后声明/表达式解析成带模块前缀的名字；内建 arity / prelude 放行消费 `Base.Intrinsics`。解析特判的**唯一真源**是几处具名清单：`typeFormNames`（`Type` / `->` 形式头）、`isUniverseName`（`Type` 头不解析实参）、`listCtorShortNames`（`Nil` / `Cons` / `::` 本地 ∪ import union）、`doBindNameCandidates`（do 的 `>>=` → `bind` 双名回落）、`implicitBinderDomainNames`（可引用隐式 binder 的域 `String` / `Type` / `Row`），调用点只查表/谓词。表达式侧的结构下降走 `AstWalk.mapScopedExpr` / `mapScopedExprPat`（`let` / do 的顺序绑定仍是本 pass 的钩子），模式解析仍返回 binder 表 | `resolveProgram` |
-| `Loader.Flatten` | 模块导出表计算、加载流程与 flatten（`Prelude` 自动导入——含 ad-hoc 单文件，按包 manifest 的 `implicit-prelude` 开关、`[export]` 可见性）；内存源码的**库模块**入口（LSP）；`parseFileWithPath` 每次从源文本 lex + 语法分析（不做 token/AST 缓存），`parseHeaderWithPath` 只解析模块头 + import 区给闭包扫描用（词法按预算早停）；加载完成后调 `Loader.Layers` 跑一次层约束检查 | `loadProject`、`loadProjectModules`、`loadProjectSource`、`loadModuleSource`、`parseHeaderWithPath`、`fixitiesVisibleFrom` / `moduleFixitiesVisible` / `dedupeFixitiesOf`、`fixitiesForSource` / `fixitiesForSourceIn`（lint/index/doc 的文件可见 fixity） |
+| `Loader.Load` | 模块导出表计算、加载流程与 flatten（`Prelude` 自动导入——含 ad-hoc 单文件，按包 manifest 的 `implicit-prelude` 开关、`[export]` 可见性）；内存源码的**库模块**入口（LSP）；`parseFileWithPath` 每次从源文本 lex + 语法分析（不做 token/AST 缓存），`parseHeaderWithPath` 只解析模块头 + import 区给闭包扫描用（词法按预算早停）；加载完成后调 `Loader.Layers` 跑一次层约束检查 | `loadProject`、`loadProjectModules`、`loadProjectSource`、`loadModuleSource`、`parseHeaderWithPath`、`fixitiesVisibleFrom` / `moduleFixitiesVisible` / `dedupeFixitiesOf`、`fixitiesForSource` / `fixitiesForSourceIn`（lint/index/doc 的文件可见 fixity） |
 | `Loader.Expand` | 内置宏展开 pass：parser 把 `name!` 编码成保留名 `@vuna@macro@name`，这里在 fixity 重排后、名字解析前做 AST→AST 展开（内置宏 `log!` / `mark!`，展开到隐藏 runtime 原语；插入节点 span = 调用点、id 取 `Ast.synthNodeRef`，生成节点因此可反查调用点）。结构下降走 `AstWalk.mapDeclWith` / `mapExpr`，宏头拦截留在本 pass | `expandDecls` |
 | `Loader.Fixity` | 按每模块可见表重排中缀 / 换别名 / 展开 section（`->` 恒可见；未知符号运算符报错） | `reorderProgram` |
-| `Loader.Selectors` | record 字段选择器的生成与冲突判据（`Loader.Flatten` 在解析后、导出表计算前调用）：模块内唯一的字段名生成 `f : {params} -> R params -> T`，同名字段要在一处 `deriving (Selectors)` 认领，与顶层声明撞名报错；`export R` / `R(..)` 都带上生成的选择器，导出表按源码声明计算（生成的声明不在 `topNames` 里） | `selectorDecls`、`selectedFieldNames`、`selectorDerivingName` |
-| `Loader.Closure` | 闭包图上的纯算法：`reachableFrom`（可达名字传递闭包）、`topoOrderBy`（依赖序拓扑排序，起点顺序由调用方决定）与 `topoLayers`（依赖层切分，供并行调度；成环显式错误）。只吃 `(名字, 依赖名)` 投影；源码扫描 / 接口读取 / loader 可见性仍在各自层 | `reachableFrom`、`topoOrderBy`、`topoLayers` |
-| `Loader.Addr` | **输入摘要（地址）唯一构造器**：`addrOf`（域分隔 + 规范编码 + SHA-256）、模块头依赖边抽取 `importNamesOfHeader`（显式 import + `export module` 合成边，去重）；所有对象路径都由这里的纯函数决定 | `addrOf`、`importNamesOfHeader` |
+| `Loader.Selectors` | record 字段选择器的生成与冲突判据（`Loader.Load` 在解析后、导出表计算前调用）：模块内唯一的字段名生成 `f : {params} -> R params -> T`，同名字段要在一处 `deriving (Selectors)` 认领，与顶层声明撞名报错；`export R` / `R(..)` 都带上生成的选择器，导出表按源码声明计算（生成的声明不在 `topNames` 里） | `selectorDecls`、`selectedFieldNames`、`selectorDerivingName` |
+| `Loader.ClosureGraph` | 闭包图上的纯算法：`reachableFrom`（可达名字传递闭包）、`topoOrderBy`（依赖序拓扑排序，起点顺序由调用方决定）与 `topoLayers`（依赖层切分，供并行调度；成环显式错误）。只吃 `(名字, 依赖名)` 投影；源码扫描 / 接口读取 / loader 可见性仍在各自层 | `reachableFrom`、`topoOrderBy`、`topoLayers` |
+| `Loader.ContentAddress` | **输入摘要（地址）唯一构造器**：`addrOf`（域分隔 + 规范编码 + SHA-256）、模块头依赖边抽取 `importNamesOfHeader`（显式 import + `export module` 合成边，去重）；所有对象路径都由这里的纯函数决定 | `addrOf`、`importNamesOfHeader` |
 
-| `Loader.Fingerprint` | 编译器身份的唯一来源：**身份属于编译器闭包**——本包模块含 `Vuna.Compiler.Loader.Fingerprint` 时按源闭包 + 依赖身份定址（`compilerIdOf`，`build-id` 由构建写入产物目录），其余包继承构建它的编译器身份；运行时读 `VUNA_COMPILER_TAG` → 可执行文件旁 `build-id` → 路径+大小+mtime 兜底。iface 分桶、lex/check/split/unit 的 key 与 framing tag 共用；缓存键另用 `cacheTagEff`（`$out/cache-tag` = 二进制 sha256，回退 `build-id`），同源不同 seed 的二进制不共享缓存 | `compilerIdOf`、`compilerTagEff`、`compilerFingerprintEff`、`buildIdFileName`、`textHashOf` |
+| `Loader.CompilerId` | 编译器身份的唯一来源：**身份属于编译器闭包**——本包模块含 `Vuna.Compiler.Loader.CompilerId` 时按源闭包 + 依赖身份定址（`compilerIdOf`，`build-id` 由构建写入产物目录），其余包继承构建它的编译器身份；运行时读 `VUNA_COMPILER_TAG` → 可执行文件旁 `build-id` → 路径+大小+mtime 兜底。iface 分桶、lex/check/split/unit 的 key 与 framing tag 共用；缓存键另用 `cacheTagEff`（`$out/cache-tag` = 二进制 sha256，回退 `build-id`），同源不同 seed 的二进制不共享缓存 | `compilerIdOf`、`compilerTagEff`、`compilerFingerprintEff`、`buildIdFileName`、`textHashOf` |
 | `Loader.Layers` | `[layers]` 的执行者：模块属于所有匹配的层前缀，import 合法 ⇔ 对每个匹配层目标落在自身子树或 `closure(uses)` 的层子树；只看直接 import 边，依赖包恒放行 | `checkProjectLayers`、`labelOf` |
 
 Loader 的引用收集（`Flatten.declRefNames`）、宏展开（`Expand`）与中缀重排（`Fixity`）已走
@@ -125,9 +125,9 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Elab.InstName` | 实例名生成规则（单类前缀 + 完整 head 名）的唯一实现 | `instanceName` |
 | `Elab.InstCoherence` | 实例相干性检查（重叠头判据） | `findInstanceClash`、`headsOverlap` |
 | `Elab.Driver` | 精化入口与程序组装：签名（约束 ctx → 隐式字典 binder）→ data/class/instance → 定义体（声明的字典目标先解到 ctx binder，剩余才提升）→ zonk/终止性检查 → `DtProgram`；洞目标（含洞名）。`goalsOfProgramTolerant` 与严格收尾拆开：只读 core 的 goals，未解洞也能给目标+上下文（供 `vuna-dev goal` / LSP）。接口摘要路径用 `elabProgramFullWithAux`（起始 Ec 由依赖摘要注入；termAux 只喂 record 头与终止性的依赖上下文） | `elabProgramFull`、`elabProgramFullWithAux`、`goalsOfProgram`、`goalsOfProgramTolerant`、`dtEvalExprIn` |
-| `Elab.Termination` | 终止性检查：调用图 + SCC，结构下降 / 守卫 Int / 有界升序计数器判据（无包级豁免）。输入是**精化后**的定义组（见 `Elab.Termination.ElabInput`）；`checkTerminationGroups` 只报告本包组名的失败，依赖包声明只作 SCT 上下文 | `checkTerminationGroups`、`checkTerminationDecls` |
-| `Elab.Termination.ElabInput` | 从 `DtProgram` 构造分析组：普通定义一组；实例字典按字段拆成 `<字典符号>#<方法>` 一组；`Term` → 分析表达式（丢弃擦除实参、`case` 分支转构造子模式、Nat 字面量 `TNat` / 开放链折回整数）；「投影 + 已知字典值」的调用点改写成语义分组名，跨实例同名方法因此不会误报自递归 | `elabTermInput`、`dictGroupKey` |
-| `Elab.Termination.Walk` | 终止性分析唯一的表达式遍历：结构递归与 fuel 语义只写一份，`WalkMode`（`WalkStr` / `WalkSite` / `WalkPos`）只决定叶子、调用点与尺寸策略（`WalkPos` 不扩投影/绑定、不认 HOF）；三种消费方是 `strClause`（size-change 边）、`siteCollect`（调用站点 + 盲站点）、`posWalk` / `posScanNames`（正性事实候选） | `walk`、`strClause`、`siteCollect`、`posScanNames` |
+| `Elab.Termination` | 终止性检查：调用图 + SCC，结构下降 / 守卫 Int / 有界升序计数器判据（无包级豁免）。输入是**精化后**的定义组（见 `Elab.Termination.Input`）；`checkTerminationGroups` 只报告本包组名的失败，依赖包声明只作 SCT 上下文 | `checkTerminationGroups`、`checkTerminationDecls` |
+| `Elab.Termination.Input` | 从 `DtProgram` 构造分析组：普通定义一组；实例字典按字段拆成 `<字典符号>#<方法>` 一组；`Term` → 分析表达式（丢弃擦除实参、`case` 分支转构造子模式、Nat 字面量 `TNat` / 开放链折回整数）；「投影 + 已知字典值」的调用点改写成语义分组名，跨实例同名方法因此不会误报自递归 | `elabTermInput`、`dictGroupKey` |
+| `Elab.Termination.Visit` | 终止性分析唯一的表达式遍历：结构递归与 fuel 语义只写一份，`WalkMode`（`WalkStr` / `WalkSite` / `WalkPos`）只决定叶子、调用点与尺寸策略（`WalkPos` 不扩投影/绑定、不认 HOF）；三种消费方是 `strClause`（size-change 边）、`siteCollect`（调用站点 + 盲站点）、`posWalk` / `posScanNames`（正性事实候选） | `walk`、`strClause`、`siteCollect`、`posScanNames` |
 | `Elab.Prelude` | 把 `Base.Intrinsics` 表翻译成 DT prelude globals（签名）；没有第二份名字/签名表 | `preludeGlobals`、`builtinTyName`、`cmpBuiltinTyName` |
 | `Elab.Match` | 多 clause 模式矩阵降级：构造子列 → `case`、字面量列 → `if` 链（纯 Ast→Ast）；降级前先做子句可达性检查（`TC_ClauseUnreachable`） | `multiToExpr`、`checkReachable`、`buildColumnExpr` |
 | `Elab.Records` | `record` 的语法与结构化元数据：收集 `RecordMeta`、把 record 表达式/模式降级成**合成位置构造子**的引用（不降级成 `DData`）；`prepareDecls*` 返回的 decls 保留 `DRecord` | `desugarRecords`、`recordsOfDecls`、`prepareDecls` |
@@ -142,16 +142,16 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | --- | --- | --- |
 | `Ir.Model` | IR 数据模型（纯数据，无 `Term`/`Value`/`DtDef`）：节点、binder、分支、类型声明、定义/分组、入口形态、共享元数据、内联 arity 表 | `Ir`、`IrBinder`、`IrTy`、`IrTyDecl`、`IrDef`、`IrShared`、`IrUnit`、`IrEntry` |
 | `Ir.Analysis` | SCC 分组（Kosaraju、依赖就绪排序、递归值形状护栏、覆盖自证）+ 入口可达性（native / wasm 共用） | `assembleGroups`、`assembleGroupNames`、`groupNames`、`reachableDefs` |
-| `Ir.Dispatch` | lowering 之后把 `sendCore` / `performCore` 等派发点改写成语义 id（native / wasm 共用） | 见 [ir.md](ir.md)「派发 id」 |
+| `Ir.EffectDispatch` | lowering 之后把 `sendCore` / `performCore` 等派发点改写成语义 id（native / wasm 共用） | 见 [ir.md](ir.md)「派发 id」 |
 | `Ir.Anf` | ANF 规范化（wasm 前置）：每条非简单表达式绑定到 `IrLet`，binder 名用单调 next 计数 | `anfProgramDefs` |
 | `Ir.Cps` | 效应 thunk 的 CPS lowering（native / wasm）：`MkEff` / `MkScoped` 的 lambda 加 continuation，`prim_effect*` 换成 `@ir@cps@*` 符号；纯代码保持直接风格 | `cpsDefsMachine` |
-| `Ir.Tail` | 尾位置标记 pass（CPS 之后）：只加 `IrTail` 注解，native / wasm 各自发射尾调用指令 | `annotateDefs` |
+| `Ir.TailMark` | 尾位置标记 pass（CPS 之后）：只加 `IrTail` 注解，native / wasm 各自发射尾调用指令 | `annotateDefs` |
 | `Ir.Kinds` | IR 值的**运行时 kind** 单一真源：native 的 GC 槽 kind、wasm 的 local 值类型、`vuna-dev ir dump` 的槽分布都读同一份判据 | `irKindOf*` |
-| `Ir.Layout` / `Ir.Alias` / `Ir.Synthetic` | 表示布局、类型别名、合成符号（`@ir@*`）的共享约定 | 见 [ir.md](ir.md) |
+| `Ir.FamilyShape` / `Ir.Alias` / `Ir.Synthetic` | 表示布局、类型别名、合成符号（`@ir@*`）的共享约定 | 见 [ir.md](ir.md) |
 | `Ir.Codec` | 跨进程边界的规范编码（编译器 → 后端插件），`encode` / `decode` 必须往返 | `encodeProgram`、`decodeProgram` |
 | `Base.RuntimeSym` | **运行时契约符号集**（唯一真源，205 条）：空构造子枚举 + `deriving (Enumerate)`；`Intrinsics` 与 IR 两侧共用（放在最低层避免成环），名字文本只在 `irRtContractSymText` | `IrRtContractSym`、`irRtContractSymText`、`irRtContractAllSyms` |
 | `Ir.Sym` | **IR 运行时符号集**：重导出契约集 + `IrRtMachineSym`（10，IR pass 专用）+ `IrRtSym = RtC / RtM`；名字文本 `irRtSymText` | `IrRtSym`、`irRtSymText`、`irRtSymOfText`、`irRtAllSyms` |
-| `Ir.Runtime` | **IR ↔ 运行时契约**：线程 / 桥接能力子集、按符号的能力查询、`Ir` 项符号遍历；IR 节点里没有目标文本 | `irRtContract`、`irRtSupports`、`irRtBridgesList`、`irSymbolsOfUnit` |
+| `Ir.RuntimeContract` | **IR ↔ 运行时契约**：线程 / 桥接能力子集、按符号的能力查询、`Ir` 项符号遍历；IR 节点里没有目标文本 | `irRtContract`、`irRtSupports`、`irRtBridgesList`、`irSymbolsOfUnit` |
 | `Ir.Validate` | 单元 / 程序级校验：定义名唯一、分组自洽、入口 `main` 存在、符号已声明且 arity 一致、每个 `IrVar` 在作用域内且不引用擦除占位 | `validateUnit`、`validateProgram`、`checkScopedUnit` |
 
 ### Lowering / 三个后端（`packages/target-*`）
@@ -159,17 +159,17 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | 模块 | 职责 | 关键入口 |
 | --- | --- | --- |
 | `Lowering.Program` | **Core → IR 的唯一入口**：擦除决策（binder 占位、实参/分支丢弃）、表示决策（record 字段表、newtype、构造子对齐与不透明 cast、Nat 折回与 Nat case 降级）、形态判定（内建内联、`++` 展平、分支 binder 形状）、入口分类（动作/值、展示函数、宿主 handler）。程序级检查（分区/擦除/axiom/作用域/名字单射/运行时契约）与 `vuna check` 的 codegen 检查（含 SCC 递归值护栏 / List 桥接判据，不装配 IR）也在这里；不产文本 | `lowerTerm`、`lowerUnitOf`、`lowerProgramOf`、`lowerEntryOf`、`mkLwEnv`、`checkProgramOf`、`checkProgramCodegenOf` |
-| `Lowering.Env` | `LwEnv` / `LwSt`、表示判定、类型参数槽不动点、共享元数据、定义体使用事实（`termUseInto`） | `mkLwEnv`、`lwEnvWithUnit`、`termUseInto` |
-| `Lowering.Ty` | 类型表面：`IrTy` 渲染与类型声明（纯函数，不进项） | `irTyOf`、`irTyDeclsOf` |
+| `Lowering.Context` | `LwEnv` / `LwSt`、表示判定、类型参数槽不动点、共享元数据、定义体使用事实（`termUseInto`） | `mkLwEnv`、`lwEnvWithUnit`、`termUseInto` |
+| `Lowering.TypeRender` | 类型表面：`IrTy` 渲染与类型声明（纯函数，不进项） | `irTyOf`、`irTyDeclsOf` |
 | `Lowering.Entry` | 入口形态：动作行 / 值入口分类、展示函数、宿主 handler 序列 | `lowerEntryOf`、`entryShapeOf` |
-| `Lowering.Erased` | **擦除后 Core 的 typed view**：运行时 `TVar` 下标归一化 + 校验；类型面（binder 槽 / 类型实参 / telescope）保留 | `eraseTerm`、`validateErased` |
+| `Lowering.ErasedView` | **擦除后 Core 的 typed view**：运行时 `TVar` 下标归一化 + 校验；类型面（binder 槽 / 类型实参 / telescope）保留 | `eraseTerm`、`validateErased` |
 | `Lowering.Checks` | Core 侧检查（不产生 IR）：擦除检查、axiom 运行时使用检查、de Bruijn 作用域护栏、定义体事实（`termUseInto`：运行时依赖 + float/tracing/obs 旗标，一次遍历） | `checkAllErasure`、`checkAllDefScopes`、`checkNoAxiomRuntime`、`termUseInto`、`partitionDefs` |
 | `Target.Ocaml.Decl` | 名字编码（sanitize/前缀/保留字）+ 跨单元引用限定（`Unit.name`）+ IR 类型/声明 → 后端模型 | `irTyText`、`irTypeDeclsText`、`ctorOcamlName`、`qualValueText` |
 | `Target.Ocaml.Model` | OCaml 后端模型：类型面 `OTy` / `OCtor` / `ODecl`，项面 `OPat` / `OTerm` / `ODef`。**不含目标文本**（运行时模板与内联内建展开是显式的 `ORaw`）；名字编码、限定与括号在渲染侧 | `OTy`、`OTerm`、`OPat`、`ODef` |
 | `Target.Ocaml.Render` | 后端模型的文本渲染：参数槽、构造子/字段布局、`type ... and ...` 块、模式的 `C (p1, p2)` 形态、表达式的括号策略 | `renderTy`、`renderDecls`、`renderTerm`、`renderPat` |
-| `Target.Ocaml.Term` | IR → 后端模型（`OTerm` / `ODef`）+ DT 运行时模板（`bi_*`、`dtp_*`、宿主原语桥接）+ 定义位置表/异常报告器 + main 钩子模板；`IrRt` 的文本从 `Target.Ocaml.Runtime` 查表；**不感知 Core** | `dtRuntime`、`dtRuntimeWith`、`dtObsRuntime`、`dtDefLocTable`、`genIr`、`genGroups`、`genEntryHook`、`lineDirectiveOf`（`#line` 注入） |
-| `Target.Ocaml.Runtime` | **契约的 OCaml 实现**：符号 → OCaml 运行时表达式（`ocamlRtText`，按 `IrRtContractSym` 穷尽匹配）+ List 桥接 helper 名单 | `ocamlRtText`、`ocamlRtHelperNames` |
-| `Target.Ocaml.Assembly` | `IrUnit` 装配：open 头 + 类型声明 + List 桥接 + 分组正文 + 直接依赖表 | `genUnitParts`、`genUnitText`、`unitPartsDeps` |
+| `Target.Ocaml.Term` | IR → 后端模型（`OTerm` / `ODef`）+ DT 运行时模板（`bi_*`、`dtp_*`、宿主原语桥接）+ 定义位置表/异常报告器 + main 钩子模板；`IrRt` 的文本从 `Target.Ocaml.RuntimeSym` 查表；**不感知 Core** | `dtRuntime`、`dtRuntimeWith`、`dtObsRuntime`、`dtDefLocTable`、`genIr`、`genGroups`、`genEntryHook`、`lineDirectiveOf`（`#line` 注入） |
+| `Target.Ocaml.RuntimeSym` | **契约的 OCaml 实现**：符号 → OCaml 运行时表达式（`ocamlRtText`，按 `IrRtContractSym` 穷尽匹配）+ List 桥接 helper 名单 | `ocamlRtText`、`ocamlRtHelperNames` |
+| `Target.Ocaml.UnitGen` | `IrUnit` 装配：open 头 + 类型声明 + List 桥接 + 分组正文 + 直接依赖表 | `genUnitParts`、`genUnitText`、`unitPartsDeps` |
 | `Target.Native.*`（独立包 `vuna-target-native`） | native 插件：`IrProgram` → `NativeProgram` → x86-64 汇编文本；入口 `Plugin.runPlugin`，支持面 / ABI / GC 见 [native.md](native.md) | `Module.build`、`Render.renderModule` |
 | `Target.Wasm.*`（独立包 `vuna-target-wasm`） | wasm 插件：`IrProgram` → `WasmModule` → WAT；入口 `Plugin.runPlugin`，WasmGC 表示 / 布局 / 能力上限见 [wasm.md](wasm.md) | `Module.build`、`Render.renderModule` |
 
@@ -184,7 +184,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Driver.Iface` | **模块状态**（TTC 思路）：`ModuleState`（闭合产物 + 终止性上下文 `msPrepared` + `msRecords` + exports/fixities/imports + `msIfaceHash`/`msDepHashes`/`msSource`/`msDefLocs`），按固定路径写 `<pkg>/.vuna/modules/<pkgKey>/<模块>.state`（`Base.Store` framing，codec = `module-state 1@<cmAddr>`）；按归属把 `DtProgram` 切成每模块状态 | `stateOfPackage`、`readStateOfModEff`、`writeStates` |
 | `Driver.Dt.*` | DT 路径按阶段拆分（不再有单文件 facade）：`Dt.Core`（无状态工具：解析结果视图、声明/缓存拼接、增量 elab 桥、codegen 检查薄封装）、`Dt.Load`（`CheckTarget` 与全量 / 接口预置加载）、`Dt.Check`（全量 / 接口预置 / 增量检查、`CheckedPackage` 与告警收尾）、`Dt.Repl`（REPL / LSP 会话的加载、自动签名与洞查询）、`Dt.Eval`（`main` 求值与测试入口一次精化）、`Dt.Split`（逐模块 codegen）、`Dt.Warn` / `Dt.Interp` / `Dt.ElabStart` / `Dt.AutoSig` / `Dt.Seal` / `Dt.Visibility` / `Dt.Materialize` / `Dt.Aux`。子模块之间只向下依赖，不引用已删除的 `Dt` facade | `dtCheck`（`Dt.Check`）、`dtEvalTestEntry`（`Dt.Eval`）、`dtSplitProjectParts`（`Dt.Split`） |
 | `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ScanImports` 只解析模块头 + import 区取依赖边，不解析声明区；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按固定路径读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖模块状态按帧头逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；状态影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
-| `Driver.Graph` | 查询图节点表：`GraphNode`（key = 输入地址、kind = 源摘要/模块状态/pass、deps、cost）与 `ifaceNodesOf` / `graphLayers` / `graphStats`。当前接模块状态 / 源摘要 / 优化 pass 节点（`ifaceGraphOf` / `passNodesOf`），闭包外依赖保留 `ext:` 哨兵；`planLayers` 按依赖层输出 `NodeHit` / `NodeRecompute`（`isHit` 由调用方给，图本身不做 I/O），`planSummary` 给命中/重算计数；有效性由模块状态的帧头回答。生产路径只接模块状态节点：pass 节点不执行、不落盘，IR pass 链仍走 `Passes.passSpan` | `ifaceNodesOf`、`graphLayers`、`graphStats` |
+| `Driver.Graph` | 查询图节点表：`GraphNode`（key = 输入地址、kind = 源摘要/模块状态/pass、deps、cost）与 `ifaceNodesOf` / `graphLayers` / `graphStats`。当前接模块状态 / 源摘要 / 优化 pass 节点（`ifaceGraphOf` / `passNodesOf`），闭包外依赖保留 `ext:` 哨兵；`planLayers` 按依赖层输出 `NodeHit` / `NodeRecompute`（`isHit` 由调用方给，图本身不做 I/O），`planSummary` 给命中/重算计数；有效性由模块状态的帧头回答。生产路径只接模块状态节点：pass 节点不执行、不落盘，IR pass 链仍走 `PassTable.passSpan` | `ifaceNodesOf`、`graphLayers`、`graphStats` |
 | `Driver.CompilerCli` | 编译器自己的 CLI（`vuna-compiler`）；含受限进程执行入口 `runIn`；workspace check/build 单元、`pack --package`、`version` | `runCompilerCli`、`compilerUsageLines`、`runIn` |
 | `Driver.Target` | 非 OCaml 目标的后端驱动：检查 + lowering，把 `IrProgram` 编码后经临时文件交独立进程 `vuna-target-<t>`（`--ir` / `--out` / `--print` / `--diag`）；产物不缓存，每次启动插件；不 import 任何后端实现 | `compileBackend`、`dispatch` |
 
@@ -223,7 +223,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 
 - `Pkg.contextForFile` / `contextForDir` 给出唯一 `PackageContext`（最近 manifest + 依赖
   闭包；无 manifest 为 base-only）；
-- `Loader.Flatten.loadProject` / `loadProjectModules` / `loadProjectSource` 解析 import 图并
+- `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource` 解析 import 图并
   flatten（内部名字带模块前缀；包入口按路径得到 `Main`、`main` 保持裸名，匿名 ad-hoc 单文件
   没有前缀；自动注入 `Prelude`，包内模块按该包 manifest 的 `implicit-prelude` 决定），随后
   `Loader.Expand`
@@ -236,7 +236,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 - `Lowering.Program` 把本次程序的 datas/defs 降成 `Ir`（`checkProgramOf` 跑程序级检查，
   `lowerUnitOf` 出 `IrUnit`，`lowerEntryOf` 出 `IrEntry`；`check` 只调
   `checkProgramCodegenOf`，不装配）——它是 **Core 的唯一消费者**；
-- `Target.Ocaml.Assembly.genUnitParts` 把 `IrUnit` 装配成「open 头 + 类型 + 桥接 + 正文」；
+- `Target.Ocaml.UnitGen.genUnitParts` 把 `IrUnit` 装配成「open 头 + 类型 + 桥接 + 正文」；
   `Target.Ocaml.Term.genEntryHook` 渲染 main 钩子；native / wasm 走 `Driver.Target.compileBackend`
   （IR 编码后交 `vuna-target-<t>` 插件进程）；
 - `Driver.SplitGen.generateDtSplitProgram` 按 loader 模块序与声明归属切成逐模块 `SplitFile`
@@ -382,7 +382,7 @@ Unix（`Unix.stat` / `gettimeofday` / `readlink`）的块，`build.sh` 按文本
 
 ### 输出模型（唯一：逐模块 split）
 
-`Driver.SplitGen.generateDtSplitProgram`（入口 `Driver.Dt.Split.dtSplitProjectParts`（接口路径 `dtSplitProjectWithIfaces`））接收 loader 的
+`Driver.SplitGen.generateDtSplitProgram`（入口 `Driver.Dt.Emit.dtSplitProjectParts`（接口路径 `dtSplitProjectWithIfaces`））接收 loader 的
 模块序（依赖在前）、entry decls 与完整 `DtProgram`，产出 `List SplitFile`；每个 `SplitFile`
 = 编译单元名 + 磁盘相对路径 + 文本 + **直接依赖单元列表**（含 `Vuna_runtime`、不含自身；
 runtime 单元依赖为空，其余依赖只记实际引用到的单元，不是「所有前序单元」）：
@@ -427,7 +427,7 @@ runtime 单元依赖为空，其余依赖只记实际引用到的单元，不是
 `checkResolvedModules`、entryDecls 与归属校验、`Lowering.Program.ensureUniqueOcamlNamesIn`）见
 [core.md](core.md) §7。
 
-**零成本表示**：`Lowering.Ty` 对 `newtype` 产出 `IrUnboxedDecl`
+**零成本表示**：`Lowering.TypeRender` 对 `newtype` 产出 `IrUnboxedDecl`
 （后端渲染成 OCaml 类型别名而不是变体，如 `type t_UserId = int`；字段不透明 / 函数 / 未知名字段
 保持装箱，类型参数与别名实参按字段实际引用的参数渲染）。构造子应用在 Lowering 就只保留单字段
 （`MkWrap 1` → `1`），构造子 `case` 与 catch-all 首分支降成 `IrLet`（判据是

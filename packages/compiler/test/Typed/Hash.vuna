@@ -7,8 +7,8 @@ module Typed.Hash where
 
 import Base
 import Vuna.Compiler.Base.Hash as H
-import Vuna.Compiler.Driver.Compile.Meta as Meta
-import Vuna.Compiler.Loader.Addr as Addr
+import Vuna.Compiler.Driver.Compile.BuildMeta as BuildMeta
+import Vuna.Compiler.Loader.ContentAddress as Addr
 import Test.Case
 import Test.Kit
 
@@ -48,12 +48,12 @@ results =
     ("content-address-distinct", H.contentAddress "abc" /= H.contentAddress "abd"),
     ("addr-stable", Addr.addrOf ["probe", "x"] == Addr.addrOf ["probe", "x"]),
     ("addr-distinct", Addr.addrOf ["probe", "x"] /= Addr.addrOf ["probe", "y"]),
-    ("closure-key-stable", Meta.closureKeyOf [("A", 1)] == Meta.closureKeyOf [("A", 1)]),
-    ("closure-key-distinct", Meta.closureKeyOf [("A", 1)] /= Meta.closureKeyOf [("A", 2)]),
+    ("closure-key-stable", BuildMeta.closureKeyOf [("A", 1)] == BuildMeta.closureKeyOf [("A", 1)]),
+    ("closure-key-distinct", BuildMeta.closureKeyOf [("A", 1)] /= BuildMeta.closureKeyOf [("A", 2)]),
     ("closure-key-order",
-      Meta.closureKeyOf [("A", 1), ("A", 2)] /= Meta.closureKeyOf [("A", 2), ("A", 1)]),
-    ("closure-key-golden", Meta.closureKeyOf [("A", 1)] == 3308716593890011908),
-    ("closure-key-empty", inKeyRange (Meta.closureKeyOf []))
+      BuildMeta.closureKeyOf [("A", 1), ("A", 2)] /= BuildMeta.closureKeyOf [("A", 2), ("A", 1)]),
+    ("closure-key-golden", BuildMeta.closureKeyOf [("A", 1)] == 3308716593890011908),
+    ("closure-key-empty", inKeyRange (BuildMeta.closureKeyOf []))
   ]
 
 -- | 63-bit 派生键的取值区间：`Hash.digestInt` 掩到 `2^62 - 1`。

@@ -2,7 +2,7 @@ import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Compiler.Loader.Addr
+import Vuna.Compiler.Loader.ContentAddress
 import Vuna.Compiler.Frontend.Canonical.Ast
 import Vuna.Compiler.Frontend.Canonical.Pkg
 import Vuna.Compiler.Core.Canonical
@@ -19,7 +19,7 @@ import Vuna.Compiler.Frontend.Toml
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Loader.Modules
-import Vuna.Compiler.Frontend.Packages.Source
+import Vuna.Compiler.Frontend.Packages.Content
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Env

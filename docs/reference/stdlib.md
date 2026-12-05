@@ -26,7 +26,7 @@
 | `Base.Data.Sha1` | SHA-1（RFC 3174）：`sha1` 给 40 字符小写十六进制摘要，`sha1Raw` 给 20 字节；输入按 UTF-8 字节串处理 |
 | `Base.Data.Base64` | Base64（RFC 4648 标准字母表、带 padding）：`base64Encode` / `base64EncodeString` / `base64Decode`；解码严格（长度、字母表、padding 位置），失败是 `Nothing` |
 | `Base.Container.Array` | 不可变数组（内建类型构造子 `Array`；`fromList` / `toList` / `length` / `get` / `set` / `insertAt` / `removeAt` / `make` / `map` / `init` / `fromDynArray`，长度与下标是 `Nat`；`set` / `insertAt` / `removeAt` 返回新数组；`map` / `init` 经 `MutDynArray` 构建后一次拷贝） |
-| `Base.Container.ArrayRaw` | `Array` 的核心面（构造 / 下标 / 折叠 / `Eq` / `Show`）；`HashMap` 只依赖这一层，避免与 `MutDynArray` 形成模块环 |
+| `Base.Container.ArrayCore` | `Array` 的核心面（构造 / 下标 / 折叠 / `Eq` / `Show`）；`HashMap` 只依赖这一层，避免与 `MutDynArray` 形成模块环 |
 | `Base.Effect.Cursor` | 有界消费的**持久游标**（`Cursor r a` = 初始状态 + 一步函数 `s -> Eff r (Maybe a, s)`，状态类型对调用方隐藏）：`next` 返回「前进后的游标」，`mapC` / `ofList` / `takeC` / `foldC` 都返回剩余游标；状态是纯数据（没有内部可变单元），只有带 `Int` 上界的消费者，库内无无界递归 |
 | `Base.Thread` | 多线程：`spawn` / `join` / `detach` / `yieldNow` / `currentId` / `parallelism`，`Mutex`（`newMutex` / `lockMutex` / `tryLockMutex` / `unlockMutex` / `withMutex`），`Condvar`（`newCondvar` / `condWait` / `condSignal` / `condBroadcast`），`Atomic`（`newAtomic` / `atomicLoad` / `atomicStore` / `atomicFetchAdd` / `atomicExchange` / `atomicCompareExchange` / `atomicCas`）；线程体是 `Eff [] a`，见 [primitives.md](primitives.md) §6.2 |
 | `Base.Thread.Par` | 结构化并行：纯函数 `parMap` / `parMapWith` / `parFoldMap`；effectful `parMapEff` / `parMapEffWith`（body `a -> Eff r b`，runner `Eff r b -> Eff [] c` 在 worker 内收口）。连续分块、结果保序、并行度收敛到 `1..min 32 parallelism n`；wasm 上顺序退化；见 [primitives.md](primitives.md) §6.2 |
@@ -98,7 +98,7 @@ packages/base/lib/
   Base/Data/Tuple/Ops.vuna
   Base/Class/{Eq,Ord,Show,Interp,Hashable,Monoid,Foldable,Traversable,
               Functor,Applicative,Monad,Record,Field,Num,Neg,FromInt,FromString,Convert}.vuna
-  Base/Container/{HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array,ArrayRaw,Region}.vuna
+  Base/Container/{HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array,ArrayCore,Region}.vuna
   Base/Effect/{Core,CoreApi,State,Reader,Error,ScopedError,Ref,Fs,Console,Clock,
                Env,Args,Stdin,Exit,Net,Process}.vuna
   Base/Effect/Pure.vuna      Base/Effect/Pure/{State,Reader,Error}.vuna
@@ -148,7 +148,7 @@ packages/base/lib/
 
 ## Prelude 自动导入
 
-`Prelude` 是唯一自动注入的模块（`Loader.Flatten.implicitPrelude`），注入范围由**包上下文**
+`Prelude` 是唯一自动注入的模块（`Loader.Load.implicitPrelude`），注入范围由**包上下文**
 决定（最近的 `vuna.toml` + 它的依赖闭包；无 manifest 的文件是 base-only 上下文）：
 
 - **注入**：依赖闭包里含 `vuna-base` 的包内所有源文件（含入口文件 `app/Main.vuna`），以及

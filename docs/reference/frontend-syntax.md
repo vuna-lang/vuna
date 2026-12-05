@@ -60,10 +60,10 @@
 | 转义 | 仅 `\n \t \r \" \\ \' \$`；未知转义报错；无 raw string / `\u` | `Frontend.Lexer` |
 | 插值 | `"hi ${expr}"`，洞内是完整表达式 token 流 | `Frontend.Lexer`、`Loader.Resolve`、[templates.md](templates.md) |
 | 运算符字符集 | `! $ % & * + - . / < = > ? @ \ ^ \| ~ :` 连续成一个符号 token | `Frontend.Lexer.isOpChar` |
-| 保留语法符号 | `->` `=` `\|` `,` `\` `=>` `:` `.` `` ` `` 与括号 / 方括号 / 花括号；不能当可定义名 | `Frontend.Parser.Support.isSyntaxSym` |
-| layout | offside：顶层声明、`data` 构造子块、`case` 分支、`let`/`where` 绑定按块列对齐；跨行表达式必须缩进超过所在块列。布局状态是显式帧栈（`LayoutBlock col` / `LayoutOff`），见下方「布局帧栈」 | `Frontend.Parser`、`Frontend.Parser.Support` |
+| 保留语法符号 | `->` `=` `\|` `,` `\` `=>` `:` `.` `` ` `` 与括号 / 方括号 / 花括号；不能当可定义名 | `Frontend.Parser.State.isSyntaxSym` |
+| layout | offside：顶层声明、`data` 构造子块、`case` 分支、`let`/`where` 绑定按块列对齐；跨行表达式必须缩进超过所在块列。布局状态是显式帧栈（`LayoutBlock col` / `LayoutOff`），见下方「布局帧栈」 | `Frontend.Parser`、`Frontend.Parser.State` |
 | 关键字 | 硬关键字表见 `Frontend.Lexer.isKeyword`；`export` / `abstract` 是软关键字（只在声明位置特定上下文生效） | `Frontend.Lexer` |
-| 私有构造子约定 | `_` 紧邻大写字母的标识符在模式里按构造子解析（`_C`）；单独 `_` 仍是通配，`_x` 是变量 | `Frontend.Parser.Support` |
+| 私有构造子约定 | `_` 紧邻大写字母的标识符在模式里按构造子解析（`_C`）；单独 `_` 仍是通配，`_x` 是变量 | `Frontend.Parser.State` |
 
 - **布局帧栈**：解析状态保存显式的 `Layout` 栈。`LayoutBlock col` 要求跨行 token 的列大于
   `col`；`LayoutOff` 关闭布局，用于没有块边界的整段表达式（单表达式入口、class 头、模板洞）。
@@ -78,7 +78,7 @@
   闭括号（`tokBracketStep` 结构化判定，含 `}`）、`,` / `;`、以及 `then` / `else` / `in` /
   `of` / `where`。因此 `case` 结果嵌在记录字面量、括号、外层 `if` / `let` / `where` 里时，
   外层收尾不必与分支列对齐；分支体自身的续行（运算符 / 实参）由 `parseExpr` 消费。
-  入口：`Frontend.Parser.Support.badCaseIndent`。
+  入口：`Frontend.Parser.State.badCaseIndent`。
 
 ## 2. 表达式
 
@@ -172,7 +172,7 @@
 | 命名空间 import | `import A.X as Y` | 必须写 `as`；等价于按 A 导出的命名空间路径 X 找目标模块 | `Loader.Modules` |
 | 逐定义导出 | `export f : T` / `export data T(..)` / `export T(A, B)` | 模块默认私有；`T` 只导出类型，`T(..)` 导出全部构造子 | `Loader.Modules`、[language.md](language.md) |
 | 重导出 | `export import M (x, T(..))` / `export module M` / `export module M as X` | 平铺 vs 只导出命名空间路径 | `Loader.Modules` |
-| 导出方式互斥 | 模块头导出列表与逐定义 `export` 不能同时出现 | 同时写报 `RN_DuplicateExport`（`module header`） | `Loader.Flatten.computeExports` |
+| 导出方式互斥 | 模块头导出列表与逐定义 `export` 不能同时出现 | 同时写报 `RN_DuplicateExport`（`module header`） | `Loader.Load.computeExports` |
 
 ## 7. 效应表面语法
 
@@ -192,12 +192,12 @@
 | 匿名洞 `_` | 只能在表达式 check 位；模式位报 `ExpectedPattern`，类型位按未绑定名报错 | `Elab.Term.Support` |
 | 命名洞 `?name` | `?` 与标识符紧邻；同名多次是互相独立的洞；未解报 `TC_UnsolvedHole` | `Elab.Term.Support` |
 | 宏调用 `name!` | `!` 与名字**紧邻**才算宏；`a ! b`（有空格）是普通中缀；`!=` / `!!` 不触发 | `Frontend.Parser.macroBangAt` |
-| 宏调用的语法节点 | 每次调用（含嵌套）是树里的 `macro` 节点（载荷 `SemMacro name arity`）；`Frontend.Macro.macroCallsOf` 直接列出调用表，`vuna-dev macro FILE` 打印它 | `Frontend.Cst`、`Frontend.Macro` |
-| 展开节点的身份 | 生成节点的 span = 调用点、id = `Ast.synthNodeRef`（`synthNodeIdBase + 调用点起点`）；`isSynthNodeRef` 可判定、`macroCallSynthId` 给出对应调用 | `Frontend.Ast`、`Frontend.Macro`、`Loader.Expand` |
+| 宏调用的语法节点 | 每次调用（含嵌套）是树里的 `macro` 节点（载荷 `SemMacro name arity`）；`Frontend.MacroMap.macroCallsOf` 直接列出调用表，`vuna-dev macro FILE` 打印它 | `Frontend.Cst`、`Frontend.MacroMap` |
+| 展开节点的身份 | 生成节点的 span = 调用点、id = `Ast.synthNodeRef`（`synthNodeIdBase + 调用点起点`）；`isSynthNodeRef` 可判定、`macroCallSynthId` 给出对应调用 | `Frontend.Ast`、`Frontend.MacroMap`、`Loader.Expand` |
 | 参数贪婪 | `f log! "debug" x` 解析为 `f (log! "debug" x)`；块实参用括号 | `Frontend.Parser` |
 | 内置宏集合 | `log!` / `mark!`；都展开成隐藏 runtime 原语，不需要 import | `Loader.Expand`、[logging.md](logging.md)、[observability.md](observability.md) |
 | 用户宏声明 | `macro name p1 p2 = body`；模板是单个表达式，参数是语法洞 | `Frontend.Parser.parseMacroDecl`、`Frontend.Ast.MacroDecl` |
-| 用户宏可见表 | 本模块 → 直接 import → import 传递闭包（与 fixity 同一条闭包口径）；同层歧义报 `RN_AmbiguousMacro` | `Loader.Macro`、`Loader.Flatten.macroTiers` |
+| 用户宏可见表 | 本模块 → 直接 import → import 传递闭包（与 fixity 同一条闭包口径）；同层歧义报 `RN_AmbiguousMacro` | `Loader.Macro`、`Loader.Load.macroTiers` |
 | 用户宏卫生 | 模板 binder 换成 `#macro…`；模板自由名在定义模块解析并用 `@vuna@macro@ref@` 标记保护；嵌套宏按定义模块展开 | `Loader.Macro`、`Frontend.Reserved` |
 | 不支持 | 模式位置 / 声明位置调用、`Mod.name!` 限定调用、模式宏、宏生成宏、typed macro | §11 |
 

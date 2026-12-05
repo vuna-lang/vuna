@@ -22,7 +22,7 @@ import Vuna.Compiler.Frontend.Toml
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Frontend.Packages.Source
+import Vuna.Compiler.Frontend.Packages.Content
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs

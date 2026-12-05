@@ -1,9 +1,9 @@
--- | 不可变数组的公开面。核心表示与下标/折叠在 [Base.Container.ArrayRaw]（`HashMap` 只依赖
+-- | 不可变数组的公开面。核心表示与下标/折叠在 [Base.Container.ArrayCore]（`HashMap` 只依赖
 -- 那一层，避免与 `MutDynArray` 形成模块环）；本模块补 `map` / `init` 与 `Functor` /
 -- `Foldable` 实例。`map` / `init` 构建期走 `MutDynArray`，收尾经 `dynToArray` 一次拷贝。
 module Base.Container.Array where
 
-export import Base.Container.ArrayRaw (fromList, toList, length, get, set, make, insertAt, removeAt, foldl, foldr)
+export import Base.Container.ArrayCore (fromList, toList, length, get, set, make, insertAt, removeAt, foldl, foldr)
 import Base.Class.Foldable
 import Base.Class.Functor
 import Base.Data.Int

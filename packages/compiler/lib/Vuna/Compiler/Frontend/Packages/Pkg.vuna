@@ -3,7 +3,7 @@ module Vuna.Compiler.Frontend.Packages.Pkg where
 -- Vuna.Compiler.Frontend.Packages.Pkg：包 / workspace 解析层（不碰 Loader / CLI）。
 -- 每个包 = 带 vuna.toml 的目录。workspace 根有两种形态：根包（根 vuna.toml 同时含
 -- [workspace] 与 [package]）与虚拟根（只有 [workspace]，没有 [package]）。
--- 本模块用内建 fsReadFile / fsFileExists 读盘；绝对化 = 词法归一（`Base.Source.normalizePath`
+-- 本模块用内建 fsReadFile / fsFileExists 读盘；绝对化 = 词法归一（`Base.Content.normalizePath`
 -- / `joinPath`，与 manifest 侧同一口径）后交给 `envRealPath` 解析符号链接，所以
 -- `a/../b`、尾 `/` 与 `link -> real` 三种写法落到同一个目录字符串。循环检测与去重都用
 -- 这个规范化后的目录字符串。
@@ -19,7 +19,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Pkg
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Canonical.Pkg
-import Vuna.Compiler.Frontend.Packages.Source
+import Vuna.Compiler.Frontend.Packages.Content
 import Vuna.Compiler.Base.Store
 import Base.Data.Unit
 import Base.Data.List as List

@@ -7,8 +7,8 @@ import Base.Effect.Core
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Ir.Model
-import Vuna.Ir.Passes
-import Vuna.Ir.Tail
+import Vuna.Ir.PassTable
+import Vuna.Ir.TailMark
 import Vuna.Ir.Codec
 import Test.Case
 import Test.Kit

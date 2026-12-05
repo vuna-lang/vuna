@@ -16,7 +16,7 @@ import Vuna.Compiler.Base.Source as Source
 import Base.Container.HashMap as HashMap
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
-import Vuna.Ir.Runtime
+import Vuna.Ir.RuntimeContract
 import Vuna.Target.Ocaml.Model
 import Vuna.Target.Ocaml.Render as Render
 

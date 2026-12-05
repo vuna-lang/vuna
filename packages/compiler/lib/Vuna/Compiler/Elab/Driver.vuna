@@ -21,13 +21,13 @@ import Vuna.Compiler.Elab.Records
 import Vuna.Compiler.Elab.Term
 import Vuna.Compiler.Elab.Term.Impl
 import Vuna.Compiler.Elab.Termination
-import Vuna.Compiler.Elab.Termination.ElabInput
+import Vuna.Compiler.Elab.Termination.Input
 import Vuna.Compiler.Elab.Class
 import Vuna.Compiler.Elab.Usage
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.MetaSpans
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Base.Tuple
+import Vuna.Compiler.Base.TupleArity
 import Vuna.Compiler.Base.Obs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name

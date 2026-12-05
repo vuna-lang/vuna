@@ -12,8 +12,8 @@ import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Compile.Semantics
 import Vuna.Compiler.Driver.Iface
-import Vuna.Compiler.Loader.Closure
-import Vuna.Compiler.Loader.Fingerprint
+import Vuna.Compiler.Loader.ClosureGraph
+import Vuna.Compiler.Loader.CompilerId
 import Vuna.Toolkit.EffectExec
 import Vuna.Toolkit.Cli.Args as CliArgs
 import Vuna.Toolkit.SourceScan

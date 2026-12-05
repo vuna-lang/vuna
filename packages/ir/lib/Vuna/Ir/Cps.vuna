@@ -23,9 +23,9 @@ import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
-import Vuna.Ir.Passes
+import Vuna.Ir.PassTable
 import Vuna.Compiler.Base.Common
-import Vuna.Ir.Tail
+import Vuna.Ir.TailMark
 import Vuna.Ir.Analysis
 
 -- ---------------------------------------------------------------
@@ -1888,24 +1888,24 @@ cpsMachineStages defs =
     -- 改写的偶然结果。
     handlerNames = collectHandleOpsDefs 100000 defs
   in [
-    (Passes.irCps, \_ => cpsDefs defs),
-    (Passes.irMachineHandlers, \ds => Ok (mDefs handlerNames (cpsFuelOfDefs ds) ds)),
-    (Passes.irMachineMark, \ds => Ok (map mMarkedDef ds)),
-    (Passes.irMachineApply, \ds => Ok (map mApplysDef ds)),
-    (Passes.irMachineSteps, \ds => Ok (map mStepsDef ds)),
-    (Passes.irTailAnnotate, \ds => annotateDefs (map Synthetic.effCaseToLetDef ds))
+    (PassTable.irCps, \_ => cpsDefs defs),
+    (PassTable.irMachineHandlers, \ds => Ok (mDefs handlerNames (cpsFuelOfDefs ds) ds)),
+    (PassTable.irMachineMark, \ds => Ok (map mMarkedDef ds)),
+    (PassTable.irMachineApply, \ds => Ok (map mApplysDef ds)),
+    (PassTable.irMachineSteps, \ds => Ok (map mStepsDef ds)),
+    (PassTable.irTailAnnotate, \ds => annotateDefs (map Synthetic.effCaseToLetDef ds))
   ]
 
 runMachineStages : Maybe String -> List (PassSpec, List IrDef -> Result (List IrDef)) -> List IrDef -> Result (List IrDef)
 runMachineStages stop [] ds = Ok ds
 runMachineStages stop ((spec, step) :: rest) ds =
-  case Passes.checkPassBefore spec ds of
+  case PassTable.checkPassBefore spec ds of
     Err msg => Err msg
     Ok _ =>
-      case Passes.passSpan spec (\_ => step ds) of
+      case PassTable.passSpan spec (\_ => step ds) of
         Err msg => Err msg
         Ok next =>
-          case Passes.checkPassAfter spec next of
+          case PassTable.checkPassAfter spec next of
             Err msg => Err msg
             Ok _ =>
               case stop of

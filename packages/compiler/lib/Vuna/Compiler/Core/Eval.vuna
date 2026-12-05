@@ -11,7 +11,7 @@ module Vuna.Compiler.Core.Eval where
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
-import Vuna.Compiler.Core.Nat
+import Vuna.Compiler.Core.NatView
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Obs
 

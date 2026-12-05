@@ -12,10 +12,10 @@ vuna-ir = "../ir"
 
 [export]
 modules = [
-  "Vuna.Target.Ocaml.Assembly",
+  "Vuna.Target.Ocaml.UnitGen",
   "Vuna.Target.Ocaml.Decl",
   "Vuna.Target.Ocaml.Model",
   "Vuna.Target.Ocaml.Render",
-  "Vuna.Target.Ocaml.Runtime",
+  "Vuna.Target.Ocaml.RuntimeSym",
   "Vuna.Target.Ocaml.Term",
 ]

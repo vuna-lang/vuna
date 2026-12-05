@@ -15,7 +15,7 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
-import Vuna.Ir.Runtime
+import Vuna.Ir.RuntimeContract
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Runtime
 

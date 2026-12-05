@@ -8,9 +8,9 @@ module Vuna.Compiler.Driver.Graph where
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Loader.Addr
-import Vuna.Compiler.Loader.Closure
-import Vuna.Ir.Passes
+import Vuna.Compiler.Loader.ContentAddress
+import Vuna.Compiler.Loader.ClosureGraph
+import Vuna.Ir.PassTable
 
 export data NodeKind(..) : Type where
   NodeSource : NodeKind
@@ -75,7 +75,7 @@ prevDeps : Maybe String -> List String
 prevDeps Nothing = []
 prevDeps (Just key) = [key]
 
--- | 依赖层：层内节点互不依赖，可并行；成环 / 空层显式错误（与 `Closure.topoLayers` 同口径）。
+-- | 依赖层：层内节点互不依赖，可并行；成环 / 空层显式错误（与 `ClosureGraph.topoLayers` 同口径）。
 export graphLayers : List GraphNode -> Check (List (List GraphNode))
 graphLayers nodes = topoLayers gnKey gnDeps nodes
 

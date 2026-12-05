@@ -10,9 +10,9 @@ import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Elab.Termination.Measure
-import Vuna.Compiler.Elab.Termination.Scc
-import Vuna.Compiler.Elab.Termination.Walk
-import Vuna.Compiler.Frontend.AstQuery
+import Vuna.Compiler.Elab.Termination.Sct
+import Vuna.Compiler.Elab.Termination.Visit
+import Vuna.Compiler.Frontend.AstWeight
 
 patsNames : List Pat -> List String
 patsNames ps = concatMap patBinders ps

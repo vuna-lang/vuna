@@ -11,7 +11,7 @@ import Base.Effect.CoreApi as EffTypes
 import Vuna.Toolchain.Err
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Cst
-import Vuna.Compiler.Frontend.Macro
+import Vuna.Compiler.Frontend.MacroMap
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Dev.Commands as DevSpec
 import Vuna.Json

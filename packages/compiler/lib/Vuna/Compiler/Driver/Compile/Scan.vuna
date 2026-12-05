@@ -6,7 +6,7 @@ module Vuna.Compiler.Driver.Compile.Scan where
 -- `ScanImports` 额外 parse header 取 import 边（接口地址）。上层（源闭包身份 / 接口层）
 -- 都通过 `scanRootsEff` 走这一个入口，不再各自遍历目录。
 --
--- 「什么算包内容」的判据与 `.gitignore` 同一份（`Packages.Source.skipSourceDir`），
+-- 「什么算包内容」的判据与 `.gitignore` 同一份（`Packages.Content.skipSourceDir`），
 -- 避免出现两套规则。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Hash
@@ -16,12 +16,12 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
-import Vuna.Compiler.Loader.Addr
-import Vuna.Compiler.Loader.Closure
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.ContentAddress
+import Vuna.Compiler.Loader.ClosureGraph
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Packages.Source
+import Vuna.Compiler.Frontend.Packages.Content
 
 -- | 内容哈希：SHA-256 的 63-bit 派生键。
 export textHash : String -> Int

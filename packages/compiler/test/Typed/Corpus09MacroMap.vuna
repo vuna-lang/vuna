@@ -17,7 +17,7 @@ import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Cst
-import Vuna.Compiler.Frontend.Macro
+import Vuna.Compiler.Frontend.MacroMap
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Loader.Expand
 import Vuna.Compiler.Loader.Macro

@@ -17,8 +17,8 @@ import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
-import Vuna.Ir.Runtime
-import Vuna.Ir.Layout
+import Vuna.Ir.RuntimeContract
+import Vuna.Ir.FamilyShape
 import Vuna.Target.Wasm.Model
 
 -- | 族的运行时形状。

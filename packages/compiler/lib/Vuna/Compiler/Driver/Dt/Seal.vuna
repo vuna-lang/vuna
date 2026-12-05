@@ -8,7 +8,7 @@ module Vuna.Compiler.Driver.Dt.Seal where
 -- 只吃 `List Module` / `List Decl`，不加载、不读盘。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Loader.Modules
 
 -- | 整包声明的 seal：模块按拓扑序处理，入口声明原样追加在末尾。

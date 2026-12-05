@@ -49,7 +49,7 @@ import Vuna.Compiler.Driver.Owner
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Source
 import Vuna.Compiler.Loader.Modules
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Frontend.Packages.Pkg
 
 -- 源信息：模块名 → (绝对路径, 内容哈希, mtime, size)。路径只用于本机校验（换 checkout

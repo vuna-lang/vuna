@@ -21,7 +21,7 @@ import Vuna.Compiler.Elab.Coverage
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
-import Vuna.Compiler.Frontend.AstQuery
+import Vuna.Compiler.Frontend.AstWeight
 import Vuna.Compiler.Base.Intrinsics
 
 -- 单 clause 的参数全是变量（或通配）时可直接 `checkDef` 绑定；否则需要 `multiToExpr`
