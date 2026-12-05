@@ -39,12 +39,22 @@ reuse =
             in first ++ second
     )
 
+-- `release` 消费令牌但不取快照：内容丢弃，作用域正常结束。
+released : String
+released =
+  Region.withRegion (
+      \r =>
+        case Region.release (Region.appendString (Region.appendByte r 97) "bc") of
+          MkUnit => "ok"
+    )
+
 export cases : List Case
 cases =
   [
     caseOf "region/bytes" checkBytes,
     caseOf "region/reuse" checkReuse,
-    caseOf "region/empty" checkEmpty
+    caseOf "region/empty" checkEmpty,
+    caseOf "region/release" checkRelease
   ]
 
 checkBytes : Eff [TestActionOp, TestEnv] Unit
@@ -58,3 +68,6 @@ checkEmpty =
   let
     s = Region.withRegion (\r => Region.finish r)
   in check (expectEq "region/empty" "" s)
+
+checkRelease : Eff [TestActionOp, TestEnv] Unit
+checkRelease = check (expectEq "region/release" "ok" released)
