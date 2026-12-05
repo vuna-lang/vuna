@@ -13,7 +13,7 @@ module Vuna.Compiler.Driver.Split where
 --   - 最后按依赖拓扑序链接成可执行文件。
 -- 构建脚本只用 POSIX sh + ocamlopt，可在 Nix 沙箱内复现。
 import Base.Data.Sort as Sort
-import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Hash
 import Base.Container.HashMap as HashMap

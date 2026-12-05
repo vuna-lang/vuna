@@ -1,7 +1,7 @@
 -- | 规范字节编码的原子层：自定界原子 + 对应的解析器（roundtrip 与载荷解码共用）。
-module Vuna.Compiler.Base.Bytes where
+module Vuna.Compiler.Base.Encoding where
 
--- Vuna.Compiler.Base.Bytes：内容寻址的**规范字节格式**（哈希输入侧 + 载荷解码侧）。
+-- Vuna.Compiler.Base.Encoding：内容寻址的**规范字节格式**（哈希输入侧 + 载荷解码侧）。
 --
 -- 编码目标：把语义值写成一串**自定界**字节，供 SHA-256 取摘要，也可作为缓存载荷落盘。
 -- 编码口径：

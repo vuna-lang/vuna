@@ -10,7 +10,7 @@ vuna-base = "../base"
 
 [export]
 modules = [
-  "Vuna.Compiler.Base.Bytes",
+  "Vuna.Compiler.Base.Encoding",
   "Vuna.Compiler.Base.Capabilities",
   "Vuna.Compiler.Base.Common",
   "Vuna.Compiler.Base.Diag",
@@ -30,10 +30,10 @@ modules = [
   "Vuna.Compiler.Base.Hash",
   "Vuna.Compiler.Base.GitIgnore",
   "Vuna.Compiler.Base.Intrinsics",
-  "Vuna.Compiler.Base.Obs",
+  "Vuna.Compiler.Base.CompilerObs",
   "Vuna.Compiler.Base.RuntimeSym",
   "Vuna.Compiler.Base.SkipDir",
-  "Vuna.Compiler.Base.Source",
+  "Vuna.Compiler.Base.Loc",
   "Vuna.Compiler.Base.Store",
   "Vuna.Compiler.Base.TupleArity",
   "Vuna.Compiler.Base.Version",

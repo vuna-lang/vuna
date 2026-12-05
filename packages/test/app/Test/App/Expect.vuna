@@ -19,7 +19,7 @@ import Base.Data.Nat as Nat
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Json
 
 -- | 一条比较结果。runner 把它翻译成自己的 `Assertion`；本模块不定义断言记录，

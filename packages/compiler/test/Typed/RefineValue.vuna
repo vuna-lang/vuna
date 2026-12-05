@@ -6,7 +6,7 @@
 module Typed.RefineValue where
 
 import Base
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Types

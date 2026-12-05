@@ -5,7 +5,7 @@ module Vuna.Compiler.Driver.Dt.Check where
 -- 只负责「加载 → 精化 → 检查 → 告警收尾」，不 import `Vuna.Compiler.Driver.Dt`；
 -- 对 `Dt` 零出边。`Dt` 的 split / eval 入口从这里取 `CheckedPackage` 与增量核心。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Packages.Pkg

@@ -14,9 +14,9 @@ module Vuna.Compiler.Frontend.Canonical.Pkg where
 --     的校验；**不参与缓存失效**。依赖有声明身份时优先用身份，否则退回内容摘要；
 --     `path` 依赖两者都没有时记 `"path"`（可变输入，工作树共变）。
 --
--- 规范编码沿用 `Vuna.Compiler.Base.Bytes` 的原子文法（自定界、累积器风格）；roundtrip 自检
+-- 规范编码沿用 `Vuna.Compiler.Base.Encoding` 的原子文法（自定界、累积器风格）；roundtrip 自检
 -- 在 `examples/infra`（`pkg-canon-rt` 断言）。
-import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Hash
 

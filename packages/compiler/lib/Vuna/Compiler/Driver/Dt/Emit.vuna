@@ -6,7 +6,7 @@ module Vuna.Compiler.Driver.Dt.Emit where
 -- split 文件。只依赖 `Dt.Load` / `Dt.Check` / `Dt.Eval`（`PreparedTestEntry`）与
 -- 已抽出的纯层子模块，不 import 任何 `Dt` facade。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Loader.Modules

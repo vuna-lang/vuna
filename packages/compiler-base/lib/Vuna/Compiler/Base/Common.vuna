@@ -17,7 +17,7 @@ module Vuna.Compiler.Base.Common where
 -- 仍显式 `import Base.Effect.Core`。
 export import Base.Effect.Core (Eff)
 import Base.Class.Monad as Monad
-export module Vuna.Compiler.Base.Source
+export module Vuna.Compiler.Base.Loc
 export module Vuna.Compiler.Base.Diag
 
 -- | 编译器内部的 `Check` 绑定（固定类型）：与 `Base.Check` 的 `Monad` 实例 `bind` 同义，

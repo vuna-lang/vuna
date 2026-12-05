@@ -15,7 +15,7 @@ module Vuna.Compiler.Driver.Cache where
 -- delta 展开的唯一来源）、globals（签名面）、insts（tele / 约束 / 头）、classes。
 -- 依赖闭包由调用方逐包读取并在 `depStartOf` 去重合并。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Core.Canonical
 import Vuna.Compiler.Elab.Canonical

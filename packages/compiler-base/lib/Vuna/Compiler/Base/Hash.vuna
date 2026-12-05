@@ -11,7 +11,7 @@ module Vuna.Compiler.Base.Hash where
 -- * `Digest` 的 8 条 lane 就是 SHA-256 的 8 个 32-bit 大端字；`digestHex` 渲染成
 --   标准的小写 64 位十六进制，`digestInt` 提供「必须落成 Int」位置的 63-bit 派生键。
 -- * 本模块只做**摘要与预哈希**；规范编码（自定界原子文法 + 解码器 roundtrip）在
---   `Vuna.Compiler.Base.Bytes`（D5：格式层，不随编译器或宿主序列化漂移）。
+--   `Vuna.Compiler.Base.Encoding`（D5：格式层，不随编译器或宿主序列化漂移）。
 import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.String as String

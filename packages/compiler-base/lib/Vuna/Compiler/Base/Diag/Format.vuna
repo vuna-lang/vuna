@@ -12,7 +12,7 @@ module Vuna.Compiler.Base.Diag.Format where
 -- 列单位沿用编译器内部约定：1-based，UTF-8 字节（见 `Source`）。JSON 同时给出
 -- 行/列；LSP 适配器负责转 UTF-16。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Base.Diag
 import qualified Vuna.Compiler.Base.Diagnostics
 import Base.Data.Nat as Nat

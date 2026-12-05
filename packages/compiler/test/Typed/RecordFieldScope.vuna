@@ -4,7 +4,7 @@ module Typed.RecordFieldScope where
 
 import Base
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Data
 import Test.Case

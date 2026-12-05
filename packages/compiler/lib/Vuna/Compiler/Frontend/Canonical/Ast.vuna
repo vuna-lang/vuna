@@ -4,7 +4,7 @@ module Vuna.Compiler.Frontend.Canonical.Ast where
 -- Vuna.Compiler.Frontend.Canonical.Ast：语法层 AST 的规范字节格式（内容寻址的哈希输入侧）。
 --
 -- 这个模块只负责「值 -> 字节」和「字节 -> 值」；调用方（iface / 缓存）先决定要哈希
--- 哪些声明，再对 `Decl` / `Expr` 调 `encX`（顶层用 `Bytes.encTop` 收成单串）。
+-- 哪些声明，再对 `Decl` / `Expr` 调 `encX`（顶层用 `Encoding.encTop` 收成单串）。
 --
 -- 为什么这个格式是规范的：
 --   * **span 一律不参与编码**。位置只影响诊断，不影响语义；移动代码、换行、改注释
@@ -20,7 +20,7 @@ module Vuna.Compiler.Frontend.Canonical.Ast where
 --     与 `Frontend.Ast` 的声明顺序解耦：在 AST 中间插构造子不再改变既有 tag 的含义。
 --     tag 枚举只追加、不重排既有成员——那是 ABI 变更。
 --   * **字段按声明顺序**写（记录与 data 构造子同规则），解码按同一顺序消费。
---   * **自定界**：原子走 `Vuna.Compiler.Base.Bytes` 的文法（`#n;` / `i<n>;` /
+--   * **自定界**：原子走 `Vuna.Compiler.Base.Encoding` 的文法（`#n;` / `i<n>;` /
 --     `s<n>:<bytes>` / `b0|b1` / `[n:<items>` / `0|1<item>`），串接无歧义，
 --     不同 AST 不会编码成同一串。
 --   * **可选字段与列表有显式形状**：`Maybe` 是 `0` / `1<值>`，列表是
@@ -29,8 +29,8 @@ module Vuna.Compiler.Frontend.Canonical.Ast where
 --     顶层一次 `strConcatMany`，整体 O(字节数)。
 --
 -- 注意（列表 / Maybe 的编码方向）：本模块的列表与 Maybe 编码器**没有**复用
--- `Bytes.encList` / `Bytes.encMaybe`。那两个函数的累积器会把 `[n:` / `1` 写在
--- 递归最内层，最终落在元素**之后**，与 `Bytes.decList` / `Bytes.decMaybe` 按前缀
+-- `Encoding.encList` / `Encoding.encMaybe`。那两个函数的累积器会把 `[n:` / `1` 写在
+-- 递归最内层，最终落在元素**之后**，与 `Encoding.decList` / `Encoding.decMaybe` 按前缀
 -- 读的文法相反。这里的前缀在处理完元素之后才 cons 到列表最前，和解析器严格对称。
 --
 -- 解码器吃字节流 `List Int` + 显式 fuel（剩余字节上界）：进入递归组的每个子解码
@@ -42,9 +42,9 @@ import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 
 -- | span 不参与编码：解码时只能还原空 span（与 `Canonical.Term.noSpan` 一致）。
 noSpan : Span
@@ -797,7 +797,7 @@ decStrPat fuel bytes =
           Nothing => Nothing
           Just (p, b2) => Just ((n, p), b2)
 
--- | 解析列表头 `[<n>:`（`Bytes.decNumStop` 是私有的；这里只服务本模块的三个递归
+-- | 解析列表头 `[<n>:`（`Encoding.decNumStop` 是私有的；这里只服务本模块的三个递归
 -- 列表）。返回元素个数 + 剩余字节。
 decListHead : Int -> Cur -> Maybe (Int, Cur)
 decListHead fuel c =
@@ -827,7 +827,7 @@ decListDigitsGo fuel acc s i =
       b = strAt s i
     in if b == 58 then Just (acc, Cur s (i + 1)) else if b >= 48 && b <= 57 then decListDigitsGo (fuel - 1) (acc * 10 + (b - 48)) s (i + 1) else Nothing
 
--- 三个递归列表（Expr / Pat / Decl）的解析器不复用 `Bytes.decList`：元素函数是同一
+-- 三个递归列表（Expr / Pat / Decl）的解析器不复用 `Encoding.decList`：元素函数是同一
 -- 递归组内的 `decExpr` / `decPat` / `decDecl`，作为 `decList` 的裸实参时 SCT 只看到
 -- 一条无参数的调用边，证不出「每次回到自己 fuel 都变小」。这里把 fuel 线程显式写出
 -- （每个子调用 `(fuel - 1)`），检查器能逐跳看到下降。

@@ -3,7 +3,7 @@ module Vuna.Compiler.Elab.Term.Impl where
 -- Vuna.Compiler.Elab.Term.Impl：项检查的 fuel 版实现（组内互递归只经 *Fuel 名）。
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 import Base.Data.Nat as Nat
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval

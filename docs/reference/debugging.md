@@ -152,7 +152,7 @@ vuna: runtime error: assertion failed: broken invariant
 编译器的性能/诊断探针分两层：
 
 - **`log! "debug"`**：单条文本日志行（`VUNA_LOG=debug`，见 [logging.md](logging.md)）；
-- **观测 span / 计数**（`Vuna.Compiler.Base.Obs` 的 `obsCheck` / `obsDefCheck` / `obsMarkEff`）：
+- **观测 span / 计数**（`Vuna.Compiler.Base.CompilerObs` 的 `obsCheck` / `obsDefCheck` / `obsMarkEff`）：
   结构化事件（`VUNA_OBS>=1`），阶段跨度与逐定义跨度见
   [observability.md](observability.md) §3.3 词汇表。两者独立开关，可以只开其一。
 

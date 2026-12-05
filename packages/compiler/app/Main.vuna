@@ -3,7 +3,7 @@
 import Vuna.Compiler.Driver.CompilerCli
 import Vuna.Target.Ocaml.Model
 import Vuna.Target.Ocaml.Render
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 -- 编译器包的导出面由 `compiler/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
 -- 不要在这里手写；新增导出模块不需要改本文件。只服务工具链/调试的模块不要进
 -- `[export]`：放到 `packages/cli/`（例：`Vuna.Dev.Ir.Dump`），否则会进 seed

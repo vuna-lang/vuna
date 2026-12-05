@@ -9,7 +9,7 @@ import Base.Data.Unit
 import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Host
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Driver.Iface
 import Test.App.Pipeline.Action as Action
 import Test.App.Pipeline.Env as VEnv

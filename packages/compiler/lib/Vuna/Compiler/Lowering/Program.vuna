@@ -16,8 +16,8 @@ module Vuna.Compiler.Lowering.Program where
 -- 门禁：产物逐字节确定（[architecture-target.md] 的 IR 门禁）。因此本模块的遍历顺序、
 -- fresh 编号分配顺序、分支与实参顺序都不能随实现方式变化。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Source as Source
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.Loc as Loc
+import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Base.Diagnostics
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
@@ -920,7 +920,7 @@ lowerConAppNonChainFuel fuel env st binders c args =
 lowerConAppFinish : LwEnv -> LwSt -> String -> String -> List (Term, Rig) -> List Ir -> Check (Ir, LwSt)
 lowerConAppFinish env st family c args irs =
   if env.lwShared.irSharedVecFlat && family == vecTypeName then
-    case Source.lastSeg c of
+    case Loc.lastSeg c of
       -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
       "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
       "::" =>
@@ -1394,7 +1394,7 @@ findFlatVecAlt : String -> List IrAlt -> Maybe IrAlt
 findFlatVecAlt want [] = Nothing
 findFlatVecAlt want (alt :: rest) =
   case irAltCtorOf alt of
-    Just p => if Source.lastSeg (secondOf p) == want then Just alt else findFlatVecAlt want rest
+    Just p => if Loc.lastSeg (secondOf p) == want then Just alt else findFlatVecAlt want rest
     Nothing => findFlatVecAlt want rest
 
 -- | 找 `_` / 变量 catch-all 分支。
@@ -1643,7 +1643,7 @@ lowerDefs env st (d :: rest) =
 -- OCaml 名字单射性护栏：名字只编码本地段，所以**同一模块前缀**（= 同一单元）内必须
 -- 唯一；跨单元由 `Unit.` 限定区分，不在此约束。三族前缀 v_/t_/C_ 互不相同，只需族内校验。
 nameKey : String -> String -> (String, String)
-nameKey raw encoded = (Source.prefixOfName raw, encoded)
+nameKey raw encoded = (Loc.prefixOfName raw, encoded)
 
 checkNoDupOcamlNames : String -> List (String, String) -> Check Int
 checkNoDupOcamlNames kind keys = checkNoDupOcamlNamesGo kind keys (HashMap.fromList [])

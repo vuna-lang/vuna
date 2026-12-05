@@ -29,7 +29,7 @@ import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Vuna.Compiler.Loader.ContentAddress
 import Vuna.Compiler.Base.Hash
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Base.Version
 
 -- | 产物目录里的身份文件名（与 `build.sh` / `build-meta.json` 同级）。

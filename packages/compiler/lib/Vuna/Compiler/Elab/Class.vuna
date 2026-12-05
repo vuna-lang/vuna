@@ -3,7 +3,7 @@ module Vuna.Compiler.Elab.Class where
 -- Vuna.Compiler.Elab.Class：class/instance 声明与派生：类参数 kind、方法投影、实例头检查、
 -- 实例方法体、字典提升、实例体批量调度、定义参数模式绑定与 `elabFunDef`。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Common as Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Base.Intrinsics
@@ -24,7 +24,7 @@ import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Name
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 
 -- 类参数绑成隐式 binder 后的局部上下文。
 -- 类参数可以是**高阶 kind**（`class Mapper f`，方法签名里写 `f a`）。kind 从方法签名推断：
@@ -43,7 +43,7 @@ classFieldTysGo globals ctx ec [] acc = OkC (reverse acc, ec)
 classFieldTysGo globals ctx ec (m :: rest) acc =
   case m of
     (_mname, mexpr) =>
-      Vuna.Compiler.Base.Common.bind
+      Common.bind
         (checkType globals ctx ec (quantifyClassSig (\nm => isJust (ctxLookup nm ctx)) mexpr (exprSpan mexpr)))
         (
           \p =>
@@ -82,7 +82,7 @@ elabClass globals ec (d, dsp) =
         let
           -- 方法投影/kind 推断仍吃 (名字, 类型) 对；span 只在 projSpans 里用。
           methodsP = classMethodPairs methods
-        in Vuna.Compiler.Base.Common.bind (elabClassParamKinds globals ec params methodsP) (\pk => elabClassKinds globals (secondOf pk) tname params supers methods methodsP (firstOf pk) (nodeRefSpan sp))
+        in Common.bind (elabClassParamKinds globals ec params methodsP) (\pk => elabClassKinds globals (secondOf pk) tname params supers methods methodsP (firstOf pk) (nodeRefSpan sp))
     _ => errAt dsp "DT: internal: expected a class declaration"
 
 -- 拿到类参数 kind 后：父类约束 → 字段类型 → 字典族/构造子 → 投影 → 类表项。
@@ -91,18 +91,16 @@ elabClassKinds globals ec tname params supers methods methodsP pKinds sp =
   let
     paramNames = classParamNames params
     paramsKinds = zip paramNames pKinds
-  in Vuna.Compiler.Base.Common.bind
+  in Common.bind
     (constraintPartsOf sp supers)
-    (\superParts => Vuna.Compiler.Base.Common.bind (classFieldTys globals ec paramsKinds methodsP) (\p => elabClassFinal globals (secondOf p) tname paramNames superParts methods methodsP pKinds (firstOf p) sp))
+    (\superParts => Common.bind (classFieldTys globals ec paramsKinds methodsP) (\p => elabClassFinal globals (secondOf p) tname paramNames superParts methods methodsP pKinds (firstOf p) sp))
 
 elabClassFinal : List (String, Term) -> Ec -> String -> List String -> List (String, List Expr) -> List ClassMethod -> List (String, Expr) -> List Term -> List Term -> Span -> Check (DtData, List (String, Term), DtClass, List (String, Span), Ec)
 elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fieldTys sp =
   let
     paramsKinds = zip paramNames pKinds
     classCtx = bindClassParams paramsKinds emptyCtx
-  in Vuna.Compiler.Base.Common.bind
-    (elabConstraintDomains (ecClasses ec) globals classCtx superParts sp ec)
-    (
+  in Common.bind (elabConstraintDomains (ecClasses ec) globals classCtx superParts sp ec) (
       \pq =>
         case pq of
           (superTys, ecSup) =>
@@ -147,11 +145,11 @@ elabClassParamKinds globals ec ((ClassParam pname pkind) :: rest) methods =
 
 classKindExplicit : List (String, Term) -> Ec -> Expr -> List ClassParam -> List (String, Expr) -> Check (List Term, Ec)
 classKindExplicit globals ec kexpr rest methods =
-  Vuna.Compiler.Base.Common.bind (checkType globals emptyCtx ec kexpr) (
+  Common.bind (checkType globals emptyCtx ec kexpr) (
       \pk =>
         case pk of
           (kterm, _, ec1) =>
-            Vuna.Compiler.Base.Common.bind (elabClassParamKinds globals ec1 rest methods) (
+            Common.bind (elabClassParamKinds globals ec1 rest methods) (
                 \pr =>
                   case pr of
                     (ks, ec2) => OkC ((::) kterm ks, ec2)
@@ -160,7 +158,7 @@ classKindExplicit globals ec kexpr rest methods =
 
 classKindInfer : List (String, Term) -> Ec -> String -> List ClassParam -> List (String, Expr) -> Check (List Term, Ec)
 classKindInfer globals ec pname rest methods =
-  Vuna.Compiler.Base.Common.bind (elabClassParamKinds globals ec rest methods) (
+  Common.bind (elabClassParamKinds globals ec rest methods) (
       \pr =>
         case pr of
           (ks, ec2) => OkC ((::) (classParamKindOf pname methods) ks, ec2)
@@ -340,7 +338,7 @@ instanceLandingOk allDecls sp cls headExpr =
 checkSuperClasses : List (String, Term) -> Ctx -> Int -> String -> Span -> List Term -> List Term -> Ec -> Check Ec
 checkSuperClasses globals ctx nCtx instName sp args [] ec = OkC ec
 checkSuperClasses globals ctx nCtx instName sp args (s :: rest) ec =
-  Vuna.Compiler.Base.Common.bind (substInstParams args s) (
+  Common.bind (substInstParams args s) (
       \s2 =>
         let
           goal = evalCtx ctx (shift 0 nCtx s2)
@@ -375,11 +373,11 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
             bodyDepth = nTele + nCtx
             iname = instanceName (dtClassName cls) headExpr
             isym = instanceSymbol (dtClassName cls) headExpr
-          in Vuna.Compiler.Base.Common.bind
+          in Common.bind
             (checkSuperClasses globals bodyCtx nCtx iname msp (instSigArgs info) cls.dtClassSupers ec0)
             (
               \ecSuper =>
-                Vuna.Compiler.Base.Common.bind (elabInstanceMethodsCtx globals cls bodyCtx nCtx (instSigArgs info) ecSuper methods msp) (
+                Common.bind (elabInstanceMethodsCtx globals cls bodyCtx nCtx (instSigArgs info) ecSuper methods msp) (
                     \q =>
                       let
                         (fieldTerms, _rigArgs, ec1) = q
@@ -387,7 +385,7 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
                         ctxSubs = firstOf solvedCtx
                         ec2 = secondOf solvedCtx
                         fields1 = map (applyCtxSubstsTo nTele ctxSubs) fieldTerms
-                      in Vuna.Compiler.Base.Common.bind (resolveRigidGoals globals bodyCtx msp (ecNextConstraintId ec0) (ecPendingList ec2) [] ec2) (
+                      in Common.bind (resolveRigidGoals globals bodyCtx msp (ecNextConstraintId ec0) (ecPendingList ec2) [] ec2) (
                           \r =>
                             let
                               globSubs = firstOf r
@@ -408,7 +406,7 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
 --   `TC_InstanceContextMissing`（ctx 不足）；具体类型的临时需求留给程序级字典搜索。
 export elabInstance : List (Decl, Span) -> List (String, Term) -> List DtClass -> List DtData -> Ec -> (Decl, Span) -> Check (List (String, Term), Ec)
 elabInstance allDecls globals classes datas ec (DInstance ctxE headExpr methods msp, dsp) =
-  Vuna.Compiler.Base.Common.bind
+  Common.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan msp)) (elabInstanceSig classes globals allDecls ec (nodeRefSpan msp) headExpr ctxE))
     (
       \p =>
@@ -435,7 +433,7 @@ constraintPartsOf sp [] = OkC []
 constraintPartsOf sp (e :: rest) =
   case instanceConstraintParts e of
     Nothing => tcErr0 sp ConstraintNotDict
-    Just p => Vuna.Compiler.Base.Common.bind (constraintPartsOf sp rest) (\ps => OkC ((::) p ps))
+    Just p => Common.bind (constraintPartsOf sp rest) (\ps => OkC ((::) p ps))
 
 -- 约束 `C a1 .. an`：类名 + 全部头实参（N>=1 参数 class 的签名约束与实例 ctx 共用）。
 instanceConstraintParts : Expr -> Maybe (String, List Expr)
@@ -472,7 +470,7 @@ elabInstanceSig classes globals allDecls ec0 sp headExpr ctxE =
               if length argExprs /= length cls.dtClassParams then
                 tcErr0 sp InstanceHeadNotApp
               else
-                Vuna.Compiler.Base.Common.bind
+                Common.bind
                   (constraintPartsOf sp ctxE)
                   (\ctxParts => elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts)
 
@@ -515,11 +513,11 @@ elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
           tele0 = firstOf init
           ec1 = secondOf init
           teleCtx0 = instanceTeleCtx tele0
-        in Vuna.Compiler.Base.Common.bind (checkArgsAtKinds globals teleCtx0 ec1 argExprs kindVals sp) (
+        in Common.bind (checkArgsAtKinds globals teleCtx0 ec1 argExprs kindVals sp) (
             \q =>
               case q of
                 (argTerms, ec2) =>
-                  Vuna.Compiler.Base.Common.bind (elabConstraintDomains classes globals teleCtx0 ctxParts sp ec2) (
+                  Common.bind (elabConstraintDomains classes globals teleCtx0 ctxParts sp ec2) (
                       \r =>
                         case r of
                           (ctxTys, ec3) =>
@@ -533,11 +531,11 @@ elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
 checkArgsAtKinds : List (String, Term) -> Ctx -> Ec -> List Expr -> List Value -> Span -> Check (List Term, Ec)
 checkArgsAtKinds globals ctx ec [] [] sp = OkC ([], ec)
 checkArgsAtKinds globals ctx ec (a :: arest) (k :: ks) sp =
-  Vuna.Compiler.Base.Common.bind (checkTypeAtKind globals ctx ec a k sp) (
+  Common.bind (checkTypeAtKind globals ctx ec a k sp) (
       \q =>
         case q of
           (t, ec1) =>
-            Vuna.Compiler.Base.Common.bind (checkArgsAtKinds globals ctx ec1 arest ks sp) (
+            Common.bind (checkArgsAtKinds globals ctx ec1 arest ks sp) (
                 \r =>
                   case r of
                     (ts, ec2) => OkC ((::) t ts, ec2)
@@ -707,11 +705,11 @@ elabConstraintDomains classes globals ctx ((cname, argExprs) :: rest) sp ec =
           in if length kindVals /= length argExprs then
             tcErr0 sp ConstraintNotDict
           else
-            Vuna.Compiler.Base.Common.bind (checkArgsAtKinds globals ctx ec argExprs kindVals sp) (
+            Common.bind (checkArgsAtKinds globals ctx ec argExprs kindVals sp) (
                 \q =>
                   case q of
                     (argTerms, ec1) =>
-                      Vuna.Compiler.Base.Common.bind (elabConstraintDomains classes globals ctx rest sp ec1) (
+                      Common.bind (elabConstraintDomains classes globals ctx rest sp ec1) (
                           \r =>
                             case r of
                               (tvs, ec2) => OkC ((::) (ctorResultType cls argTerms) tvs, ec2)
@@ -918,56 +916,50 @@ substInstParamsGo n args depth (t@(TVar nm i sp)) =
   else
     OkC t
 substInstParamsGo n args depth (TPi nm i r dom cod) =
-  Vuna.Compiler.Base.Common.bind
+  Common.bind
     (substInstParamsGo n args depth dom)
-    (\dom2 => Vuna.Compiler.Base.Common.bind (substInstParamsGo n args (depth + 1) cod) (\cod2 => OkC (TPi nm i r dom2 cod2)))
+    (\dom2 => Common.bind (substInstParamsGo n args (depth + 1) cod) (\cod2 => OkC (TPi nm i r dom2 cod2)))
 substInstParamsGo n args depth (TLam nm r slot sp body) =
-  Vuna.Compiler.Base.Common.bind
+  Common.bind
     (substInstParamsSlot n args depth slot)
-    (\slot2 => Vuna.Compiler.Base.Common.bind (substInstParamsGo n args (depth + 1) body) (\body2 => OkC (TLam nm r slot2 sp body2)))
+    (\slot2 => Common.bind (substInstParamsGo n args (depth + 1) body) (\body2 => OkC (TLam nm r slot2 sp body2)))
 substInstParamsGo n args depth (TApp f a r sp) =
-  Vuna.Compiler.Base.Common.bind
+  Common.bind
     (substInstParamsGo n args depth f)
-    (\f2 => Vuna.Compiler.Base.Common.bind (substInstParamsGo n args depth a) (\a2 => OkC (TApp f2 a2 r sp)))
+    (\f2 => Common.bind (substInstParamsGo n args depth a) (\a2 => OkC (TApp f2 a2 r sp)))
 substInstParamsGo n args depth (TCon c cs) =
-  Vuna.Compiler.Base.Common.bind
-    (Vuna.Compiler.Base.Common.traverse (substInstParamsPair n args depth) cs)
-    (\cs2 => OkC (TCon c cs2))
+  Common.bind (Common.traverse (substInstParamsPair n args depth) cs) (\cs2 => OkC (TCon c cs2))
 substInstParamsGo n args depth (TMk c cs) =
-  Vuna.Compiler.Base.Common.bind
-    (Vuna.Compiler.Base.Common.traverse (substInstParamsPair n args depth) cs)
-    (\cs2 => OkC (TMk c cs2))
+  Common.bind (Common.traverse (substInstParamsPair n args depth) cs) (\cs2 => OkC (TMk c cs2))
 substInstParamsGo n args depth (TCase scrut alts) =
-  Vuna.Compiler.Base.Common.bind
+  Common.bind
     (substInstParamsGo n args depth scrut)
-    (\scrut2 => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (substInstParamsAlt n args depth) alts) (\alts2 => OkC (TCase scrut2 alts2)))
+    (\scrut2 => Common.bind (Common.traverse (substInstParamsAlt n args depth) alts) (\alts2 => OkC (TCase scrut2 alts2)))
 substInstParamsGo n args depth (TIf c th el) =
-  Vuna.Compiler.Base.Common.bind
+  Common.bind
     (substInstParamsGo n args depth c)
-    (\c2 => Vuna.Compiler.Base.Common.bind (substInstParamsGo n args depth th) (\th2 => Vuna.Compiler.Base.Common.bind (substInstParamsGo n args depth el) (\el2 => OkC (TIf c2 th2 el2))))
+    (\c2 => Common.bind (substInstParamsGo n args depth th) (\th2 => Common.bind (substInstParamsGo n args depth el) (\el2 => OkC (TIf c2 th2 el2))))
 substInstParamsGo n args depth t = OkC t
 
 substInstParamsSlot : Int -> List Term -> Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Check (Maybe (LamMark, Maybe Term, Maybe Term))
 substInstParamsSlot n args depth Nothing = OkC Nothing
 substInstParamsSlot n args depth (Just (mark, bt, rt)) =
-  Vuna.Compiler.Base.Common.bind
+  Common.bind
     (substInstParamsMaybe n args depth bt)
-    (\bt2 => Vuna.Compiler.Base.Common.bind (substInstParamsMaybe n args (depth + 1) rt) (\rt2 => OkC (Just (mark, bt2, rt2))))
+    (\bt2 => Common.bind (substInstParamsMaybe n args (depth + 1) rt) (\rt2 => OkC (Just (mark, bt2, rt2))))
 
 substInstParamsMaybe : Int -> List Term -> Int -> Maybe Term -> Check (Maybe Term)
 substInstParamsMaybe n args depth Nothing = OkC Nothing
 substInstParamsMaybe n args depth (Just t) =
-  Vuna.Compiler.Base.Common.bind (substInstParamsGo n args depth t) (\t2 => OkC (Just t2))
+  Common.bind (substInstParamsGo n args depth t) (\t2 => OkC (Just t2))
 
 substInstParamsPair : Int -> List Term -> Int -> (Term, Rig) -> Check (Term, Rig)
 substInstParamsPair n args depth (t, r) =
-  Vuna.Compiler.Base.Common.bind (substInstParamsGo n args depth t) (\t2 => OkC (t2, r))
+  Common.bind (substInstParamsGo n args depth t) (\t2 => OkC (t2, r))
 
 substInstParamsAlt : Int -> List Term -> Int -> CaseAlt -> Check CaseAlt
 substInstParamsAlt n args depth (CaseAlt c bs b) =
-  Vuna.Compiler.Base.Common.bind
-    (substInstParamsGo n args (depth + length bs) b)
-    (\b2 => OkC (CaseAlt c bs b2))
+  Common.bind (substInstParamsGo n args (depth + length bs) b) (\b2 => OkC (CaseAlt c bs b2))
 
 instArgAt : Int -> List Term -> Maybe Term
 instArgAt k [] = Nothing
@@ -977,7 +969,7 @@ export elabInstanceMethodsGo : List (String, Term) -> Ctx -> Int -> Ec -> List (
 elabInstanceMethodsGo globals ctx nCtx ec [] headArgs decls terms args sp =
   OkC (reverse terms, reverse args, ec)
 elabInstanceMethodsGo globals ctx nCtx ec ((mname, fty) :: rest) headArgs decls terms args sp =
-  Vuna.Compiler.Base.Common.bind (substInstParams headArgs fty) (
+  Common.bind (substInstParams headArgs fty) (
       \instTy0 =>
         let
           clauses = methodClausesNamed mname decls
@@ -985,7 +977,7 @@ elabInstanceMethodsGo globals ctx nCtx ec ((mname, fty) :: rest) headArgs decls 
         in case clauses of
           [] => tcErr0 sp InstanceMissingMethod
           _ =>
-            Vuna.Compiler.Base.Common.bind (elabInstanceMethodIn globals ctx ec instTy clauses) (
+            Common.bind (elabInstanceMethodIn globals ctx ec instTy clauses) (
                 \p =>
                   case p of
                     (term, ec1) => elabInstanceMethodsGo globals ctx nCtx ec1 rest headArgs decls (term :: terms) ((term, RigOmega) :: args) sp
@@ -1478,9 +1470,7 @@ checkInstanceHeadsGo allDecls [] classes globals ec acc insts seen =
 checkInstanceHeadsGo allDecls ((d@(decl, dsp)) :: rest) classes globals ec acc insts seen =
   case decl of
     DInstance ctxE headExpr _methods msp =>
-      Vuna.Compiler.Base.Common.bind
-        (elabInstanceSig classes globals allDecls ec (nodeRefSpan msp) headExpr ctxE)
-        (
+      Common.bind (elabInstanceSig classes globals allDecls ec (nodeRefSpan msp) headExpr ctxE) (
           \p =>
             case p of
               (info, ec1) =>
@@ -1525,7 +1515,7 @@ elabInstanceBodiesGo recover (d :: rest) allDecls classes datas globals ec acc =
     OkC p =>
       case p of
         (gs, ec1) =>
-          Vuna.Compiler.Base.Common.bind (instanceDefsOf ec ec1 (Just (secondOf d)) gs) (
+          Common.bind (instanceDefsOf ec ec1 (Just (secondOf d)) gs) (
               \newDefs =>
                 let
                   -- 实例生成的字典/方法定义统一挂**实例声明 span**（`d` 的 span）。
@@ -1544,9 +1534,9 @@ instanceDefsOf _ecBefore ecAfter srcSpan gs =
 instanceDefsGo : Ec -> Maybe Span -> HashMap String Term -> HashMap String Term -> List (String, Term) -> List DtDef -> Check (List DtDef)
 instanceDefsGo ecAfter srcSpan tyTbl bodyTbl [] acc = OkC (reverse acc)
 instanceDefsGo ecAfter srcSpan tyTbl bodyTbl (g :: rest) acc =
-  Vuna.Compiler.Base.Common.bind
+  Common.bind
     (defTypeOfTbl tyTbl (firstOf g))
-    (\ty => Vuna.Compiler.Base.Common.bind (defBodyOf bodyTbl (firstOf g)) (\body => instanceDefsGo ecAfter srcSpan tyTbl bodyTbl rest (DtDef (firstOf g) ty (substDictTerm ecAfter body) srcSpan :: acc)))
+    (\ty => Common.bind (defBodyOf bodyTbl (firstOf g)) (\body => instanceDefsGo ecAfter srcSpan tyTbl bodyTbl rest (DtDef (firstOf g) ty (substDictTerm ecAfter body) srcSpan :: acc)))
 
 export defBodyOf : HashMap String Term -> String -> Check Term
 defBodyOf defs name =
@@ -1561,7 +1551,7 @@ elabClasses decls globals ec = elabClassesGo decls globals ec [] [] [] []
 export elabClassesGo : List (Decl, Span) -> List (String, Term) -> Ec -> List DtData -> List (String, Term) -> List DtClass -> List (String, Span) -> Check (List DtData, List (String, Term), List DtClass, List (String, Span), Ec)
 elabClassesGo [] globals ec ds gs cs ps = OkC (reverse ds, reverse gs, reverse cs, reverse ps, ec)
 elabClassesGo (d :: rest) globals ec ds gs cs ps =
-  Vuna.Compiler.Base.Common.bind (elabClass globals ec d) (
+  Common.bind (elabClass globals ec d) (
       \p =>
         case p of
           (dd, projs, cls, pspans, ec1) => elabClassesGo rest (append globals projs) ec1 (dd :: ds) (append projs gs) (cls :: cs) (append pspans ps)
@@ -1575,7 +1565,7 @@ export elabInstancesGo : List (Decl, Span) -> List DtClass -> List DtData -> Lis
 elabInstancesGo [] classes datas globals ec acc = OkC (reverse acc, ec)
 -- 无全量声明的批量入口：方法级 span 不可用，生成的实例定义不带来源位置。
 elabInstancesGo (d :: rest) classes datas globals ec acc =
-  Vuna.Compiler.Base.Common.bind (elabInstance [] globals classes datas ec d) (
+  Common.bind (elabInstance [] globals classes datas ec d) (
       \p =>
         case p of
           (gs, ec1) => elabInstancesGo rest classes datas (append globals gs) ec1 (append gs acc)
@@ -1595,7 +1585,7 @@ extraDefsGo globalsTbl sourceNames srcSpans (d :: rest) acc =
   if HashMap.member (firstOf d) sourceNames then
     extraDefsGo globalsTbl sourceNames srcSpans rest acc
   else
-    Vuna.Compiler.Base.Common.bind
+    Common.bind
       (defTypeOfTbl globalsTbl (firstOf d))
       (\ty => extraDefsGo globalsTbl sourceNames srcSpans rest (DtDef (firstOf d) ty (secondOf d) (spanOfName (firstOf d) srcSpans) :: acc))
 
@@ -1630,7 +1620,7 @@ bindDictBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
       v = freshVarValue name lvl
       ctx2 = ctxBindValue name dom ctx
       expected2 = applyClosure clo v
-    in Vuna.Compiler.Base.Common.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
+    in Common.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
         \p =>
           case p of
             (inner, ec1) => OkC (TLam name rig Nothing spanEmpty inner, ec1)
@@ -1647,7 +1637,7 @@ bindIndexBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
       v = freshVarValue name lvl
       ctx2 = ctxBindValue name dom ctx
       expected2 = applyClosure clo v
-    in Vuna.Compiler.Base.Common.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
+    in Common.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
         \p =>
           case p of
             (inner, ec1) => OkC (TLam name rig Nothing spanEmpty inner, ec1)
@@ -1663,8 +1653,8 @@ checkBodyAtEndFuel fuel globals ctx ec body expected sp =
     icFuel "binder check"
   else
     case forceVal ec expected of
-      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Vuna.Compiler.Base.Common.bind (checkE globals ctx ec body expected) (\p => Vuna.Compiler.Base.Common.bind (resolveRowGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
-      _ => Vuna.Compiler.Base.Common.bind (checkE globals ctx ec body expected) (\p => Vuna.Compiler.Base.Common.bind (resolveRowGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
+      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Common.bind (checkE globals ctx ec body expected) (\p => Common.bind (resolveRowGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
+      _ => Common.bind (checkE globals ctx ec body expected) (\p => Common.bind (resolveRowGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
 
 checkBindersFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
 checkBindersFuel fuel globals ctx ec [] body expected sp =
@@ -1674,8 +1664,8 @@ checkBindersFuel fuel globals ctx ec [] body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ec body expected sp)) (\p => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveRowGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
-      _ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.term.body" (\_ => checkE globals ctx ec body expected)) (\p => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveRowGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
+      VPi name implicit rig dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Common.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ec body expected sp)) (\p => Common.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveRowGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
+      _ => Common.bind (obsCheck "vuna.elab.term.body" (\_ => checkE globals ctx ec body expected)) (\p => Common.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveRowGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
 checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
   if fuel <= 0 then
     icFuel "binder check"
@@ -1707,9 +1697,9 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
       v = freshVarValue pname lvl
       ctx2 = ctxBindValue pname dom ctx
       ecA = ctxRecordBinder pname binderSp ctx2 ec
-    in Vuna.Compiler.Base.Common.bind (rigForLinearDomain ec sp pname rig dom) (
+    in Common.bind (rigForLinearDomain ec sp pname rig dom) (
         \erasure =>
-          Vuna.Compiler.Base.Common.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body (applyClosure clo v) sp) (
+          Common.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body (applyClosure clo v) sp) (
               \p =>
                 case p of
                   (inner, ec1) =>
@@ -1744,18 +1734,18 @@ elabFunDefMulti : List (String, Term) -> Ctx -> Ec -> List (List Pat, Expr) -> V
 elabFunDefMulti globals ctx0 ec clauses expected sp =
   let
     _ = log! "debug" "MULTI"
-  in Vuna.Compiler.Base.Common.bind (recordClauses ctx0 expected clauses ec) (
+  in Common.bind (recordClauses ctx0 expected clauses ec) (
       \ec0 =>
-        Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.pats" (\_ => resolveOverFunPats ec0 ctx0 expected clauses)) (
+        Common.bind (obsCheck "vuna.elab.pats" (\_ => resolveOverFunPats ec0 ctx0 expected clauses)) (
             \r =>
               case r of
                 (clauses2, ec1) =>
                   let
                     table = ctorFamilyTable ec1
                     reachCheck = if needsReachOracle table clauses2 then obsCheck "vuna.elab.pats" (\_ => firstColumnCover ec1 ctx0 expected) else OkC Nothing
-                  in Vuna.Compiler.Base.Common.bind reachCheck (
+                  in Common.bind reachCheck (
                       \reach =>
-                        Vuna.Compiler.Base.Common.bind (
+                        Common.bind (
                             obsCheck "vuna.elab.pats" (
                                 \_ =>
                                   if firstColumnIsNat ec1 ctx0 expected && allPIntFirstCol clauses2 then
