@@ -1,6 +1,6 @@
 open Vuna_runtime
 # 53 "Base/Container/Array.vuna"
-let v_Foldable_u70ed3c8bd287bf69_uArray = (B_dClass_dFoldable.C_Foldable_Foldable (((Obj.magic (fun f z a -> (((B_dContainer_dArrayRaw.v_foldr f) z) a))) : Obj.t)))
+let v_Foldable_u70ed3c8bd287bf69_uArray = (B_dClass_dFoldable.C_Foldable_Foldable (((Obj.magic (fun f z a -> (((B_dContainer_dArrayCore.v_foldr f) z) a))) : Obj.t)))
 
 # 20 "Base/Container/Array.vuna"
 let v_fromDynArray = (fun m -> (dtp_dynToArray (B_dContainer_dMutDynArray.v_raw m)))

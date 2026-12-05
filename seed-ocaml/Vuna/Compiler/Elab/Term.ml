@@ -9,10 +9,10 @@ let v_specializeCmpApp = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t
 let v_specializeEqApp = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : string) (a5 : Frontend_dAst.t_Expr B_dData_dList.t_List) (a6 : Base_dSource.t_Span) -> (((((((Elab_dTerm_dImpl.v_specializeEqAppFuel 256) a1) a2) a3) a4) a5) a6))
 
 # 23 "Vuna/Compiler/Elab/Term.vuna"
-let v_checkTypeInfer = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) -> (((((Elab_dTerm_dImpl.v_checkTypeInferFuel ((Frontend_dAstQuery.v_exprBudget 256) a4)) a1) a2) a3) a4))
+let v_checkTypeInfer = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) -> (((((Elab_dTerm_dImpl.v_checkTypeInferFuel ((Frontend_dAstWeight.v_exprBudget 256) a4)) a1) a2) a3) a4))
 
 # 26 "Vuna/Compiler/Elab/Term.vuna"
-let v_checkByInfer = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : Core_dTerm.t_Value) -> ((((((Elab_dTerm_dImpl.v_checkByInferFuel ((Frontend_dAstQuery.v_exprBudget 256) a4)) a1) a2) a3) a4) a5))
+let v_checkByInfer = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : Core_dTerm.t_Value) -> ((((((Elab_dTerm_dImpl.v_checkByInferFuel ((Frontend_dAstWeight.v_exprBudget 256) a4)) a1) a2) a3) a4) a5))
 
 # 29 "Vuna/Compiler/Elab/Term.vuna"
 let v_inferLetIgnored = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a6 : Frontend_dAst.t_Expr) (a7 : bool) (a8 : Base_dSource.t_Span) (a9 : Base_dSource.t_Span) -> ((((((((((Elab_dTerm_dImpl.v_inferLetIgnoredFuel 256) a1) a2) a3) a4) a5) a6) a7) a8) a9))
@@ -81,7 +81,7 @@ let v_boolAltGo = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2
 let v_elabCatchAll = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Core_dTerm.t_Value) (a5 : Elab_dTypes.t_DtData) (a6 : Core_dTerm.t_Value B_dData_dList.t_List) (a7 : Core_dTerm.t_Value) (a8 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a9 : Core_dTerm.t_CaseAlt B_dData_dList.t_List) (a10 : Frontend_dAst.t_Expr) (a11 : string) (a12 : Base_dSource.t_Span) -> (((((((((((((Elab_dTerm_dImpl.v_elabCatchAllFuel 256) a1) a2) a3) a4) a5) a6) a7) a8) a9) a10) a11) a12))
 
 # 97 "Vuna/Compiler/Elab/Term.vuna"
-let v_checkE = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : Core_dTerm.t_Value) -> ((((((Elab_dTerm_dImpl.v_checkEFuel ((Frontend_dAstQuery.v_exprBudget 256) a4)) a1) a2) a3) a4) a5))
+let v_checkE = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : Core_dTerm.t_Value) -> ((((((Elab_dTerm_dImpl.v_checkEFuel ((Frontend_dAstWeight.v_exprBudget 256) a4)) a1) a2) a3) a4) a5))
 
 # 100 "Vuna/Compiler/Elab/Term.vuna"
 let v_inferPi = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : string) (a5 : bool) (a6 : Frontend_dAst.t_Qty B_dData_dMaybe.t_Maybe) (a7 : Frontend_dAst.t_Expr) (a8 : Frontend_dAst.t_Expr) (a9 : Base_dSource.t_Span) -> ((((((((((Elab_dTerm_dImpl.v_inferPiFuel 256) a1) a2) a3) a4) a5) a6) a7) a8) a9))
@@ -90,7 +90,7 @@ let v_inferPi = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B
 let v_inferAnn = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : Frontend_dAst.t_Expr) (a6 : Base_dSource.t_Span) -> (((((((Elab_dTerm_dImpl.v_inferAnnFuel 256) a1) a2) a3) a4) a5) a6))
 
 # 106 "Vuna/Compiler/Elab/Term.vuna"
-let v_checkType = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) -> (((((Elab_dTerm_dImpl.v_checkTypeFuel ((Frontend_dAstQuery.v_exprBudget 256) a4)) a1) a2) a3) a4))
+let v_checkType = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) -> (((((Elab_dTerm_dImpl.v_checkTypeFuel ((Frontend_dAstWeight.v_exprBudget 256) a4)) a1) a2) a3) a4))
 
 # 109 "Vuna/Compiler/Elab/Term.vuna"
 let v_inferAppUnderType = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : string) (a5 : Frontend_dAst.t_Expr B_dData_dList.t_List) (a6 : Base_dSource.t_Span) -> (((((((Elab_dTerm_dImpl.v_inferAppUnderTypeFuel 256) a1) a2) a3) a4) a5) a6))
@@ -117,7 +117,7 @@ let v_inferAppGeneralGo = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.
 let v_checkCondBool = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : Base_dSource.t_Span) -> ((((((Elab_dTerm_dImpl.v_checkCondBoolFuel 256) a1) a2) a3) a4) a5))
 
 # 133 "Vuna/Compiler/Elab/Term.vuna"
-let v_inferE = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) -> (((((Elab_dTerm_dImpl.v_inferEFuel ((Frontend_dAstQuery.v_exprBudget 256) a4)) a1) a2) a3) a4))
+let v_inferE = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) -> (((((Elab_dTerm_dImpl.v_inferEFuel ((Frontend_dAstWeight.v_exprBudget 256) a4)) a1) a2) a3) a4))
 
 # 136 "Vuna/Compiler/Elab/Term.vuna"
 let v_inferCaseE = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a6 : Base_dSource.t_Span) -> (((((((Elab_dTerm_dImpl.v_inferCaseEFuel 256) a1) a2) a3) a4) a5) a6))

@@ -570,9 +570,9 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_irSaturatedArity:
   mov rdx, [rdx+8]
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 193
+  cmp qword ptr [rbp-56], 201
   jne .L33
-  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_Runtime_x46_irRtLocArity]
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtLocArity]
   jmp .L34
   .L33:
   mov rdi, [rbp-16]
@@ -879,7 +879,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_targetSymbols:
   mov rsi, [rbp-48]
   call vuna_Vuna_x46_Ir_x46_Analysis_x46_reachableDefs
   mov qword ptr [rbp-208], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Ir_x46_Runtime_x46_irSymbolsOfDef_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfDef_1]
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-208]
   mov qword ptr [rbp-224], rax
@@ -893,7 +893,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_targetSymbols:
   mov rax, [rdx+32]
   mov qword ptr [rbp-248], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Ir_x46_Runtime_x46_irSymbolsOfEntry
+  call vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfEntry
   mov qword ptr [rbp-256], rax
   mov rdi, [rbp-232]
   mov rsi, rax
@@ -935,7 +935,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_firstUnsupported:
   mov rax, [rdx+8]
   mov rdi, [rbp-16]
   mov rsi, [rbp-72]
-  call vuna_Vuna_x46_Ir_x46_Runtime_x46_irRtSupports
+  call vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtSupports
   test rax, rax
   je .L61
   mov rax, [rbp-16]
@@ -6571,7 +6571,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit_lam428:
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Ir_x46_Runtime_x46_irSymbolsOfUnit
+  call vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irSymbolsOfUnit
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Vuna_x46_Ir_x46_Validate_x46_checkSymbolRefs

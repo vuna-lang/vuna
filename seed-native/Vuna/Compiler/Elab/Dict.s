@@ -7132,21 +7132,15 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_findOrdClass:
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_methodShortOf:
   push rbp
   mov rbp, rsp
-  sub rsp, 32
+  sub rsp, 16
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L575:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
-  mov qword ptr [rbp-24], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitLastDot
-  mov qword ptr [rbp-32], rax
-  mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_builtinOpShort
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_builtinOpShort:
   push rbp

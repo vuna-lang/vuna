@@ -737,7 +737,7 @@ and v_evalArgTermsFuel = (fun (fuel : int) (env : Core_dTerm.t_Value B_dData_dLi
 # 113 "Vuna/Compiler/Core/Eval.vuna"
 and v_evalCaseFuel = (fun (fuel : int) (scrut : Core_dTerm.t_Value) (alts : Core_dTerm.t_VCaseAlt B_dData_dList.t_List) -> (if (fuel <= 0) then (Core_dTerm.C_Value_VType (Core_dTerm.v_levelZero)) else (match scrut with
   | Core_dTerm.C_Value_VCon (dtb__277, dtb__278) -> ((((v_applyCaseAltFuel (fuel - 1)) dtb__277) dtb__278) alts)
-  | _ -> (let nd_uscrut3 = (Core_dNat.v_natCtorOf (Core_dNat.v_natView scrut)) in (match nd_uscrut3 with
+  | _ -> (let nd_uscrut3 = (Core_dNatView.v_natCtorOf (Core_dNatView.v_natView scrut)) in (match nd_uscrut3 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Core_dTerm.C_Value_VCase (scrut, alts))
   | B_dData_dMaybe.C_Maybe_Just (dtb__279) -> (match dtb__279 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__280; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__281 } -> (((((v_applyCaseAltScrutFuel (fuel - 1)) scrut) dtb__280) dtb__281) alts)
@@ -893,7 +893,7 @@ let rec v_force = (fun (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap
   | B_dData_dList.C_List_Nil -> (Core_dTerm.C_Value_VCase (s2, B_dData_dList.C_List_Nil))
   | _ -> ((((v_force defs) sols) (fuel - 1)) (((v_applyCaseAlt dtb__363) dtb__364) dtb__362))
 )
-  | _ -> (let nd_uscrut7 = (Core_dNat.v_natCtorOf (Core_dNat.v_natView s2)) in (match nd_uscrut7 with
+  | _ -> (let nd_uscrut7 = (Core_dNatView.v_natCtorOf (Core_dNatView.v_natView s2)) in (match nd_uscrut7 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Core_dTerm.C_Value_VCase (s2, dtb__362))
   | B_dData_dMaybe.C_Maybe_Just (dtb__365) -> (match dtb__365 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__366; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__367 } -> (match dtb__362 with
@@ -1139,7 +1139,7 @@ let rec v_normalizeFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) 
 # 1068 "Vuna/Compiler/Core/Eval.vuna"
 and v_normalizeCaseFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (evalFuel : int) (scrut : Core_dTerm.t_Value) (alts : Core_dTerm.t_VCaseAlt B_dData_dList.t_List) -> (if (fuel <= 0) then (Core_dTerm.C_Value_VCase (scrut, alts)) else (if (evalFuel <= 0) then (Core_dTerm.C_Value_VCase (scrut, alts)) else (match (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) scrut) with
   | Core_dTerm.C_Value_VCon (dtb__501, dtb__502) -> (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) (((v_applyCaseAlt dtb__501) dtb__502) alts))
-  | dtb__503 -> (let nd_uscrut7 = (Core_dNat.v_natCtorOf (Core_dNat.v_natView dtb__503)) in (match nd_uscrut7 with
+  | dtb__503 -> (let nd_uscrut7 = (Core_dNatView.v_natCtorOf (Core_dNatView.v_natView dtb__503)) in (match nd_uscrut7 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Core_dTerm.C_Value_VCase (dtb__503, alts))
   | B_dData_dMaybe.C_Maybe_Just (dtb__504) -> (match dtb__504 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__505; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__506 } -> (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) ((((v_applyCaseAltScrut dtb__503) dtb__505) dtb__506) alts))

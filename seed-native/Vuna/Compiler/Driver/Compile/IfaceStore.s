@@ -88,7 +88,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateIdentityOf
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Loader_x46_Addr_x46_hashHex
+  jmp vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_hashHex
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateTagOf
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateTagOf:
   push rbp
@@ -265,7 +265,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_moduleStateBase
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_State_x46_pkgStateDirEff
+  jmp vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff
   .L10:
   cmp qword ptr [rbp-72], 0
   jne .L12
@@ -279,7 +279,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_moduleStateBase
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_State_x46_pkgStateDirEff
+  jmp vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff
   .L12:
   call rt_trap_impossible
   .L13:
@@ -333,7 +333,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_moduleStateDirE
   mov qword ptr [rbp-48], rax
   mov rdi, rsi
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_State_x46_pkgModulesDirOf
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgModulesDirOf
   mov qword ptr [rbp-56], rax
   call rt_alloc32
   mov qword ptr [rbp-64], rax
@@ -914,7 +914,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_ownModuleStateP
   mov qword ptr [rbp-56], rax
   mov rdi, rsi
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_State_x46_pkgModulesDirOf
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgModulesDirOf
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   mov rsi, [rbp-24]
@@ -937,7 +937,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_ownModuleStateP
   mov rdi, [rbp-80]
   mov rsi, [rbp-104]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_State_x46_ensureDirEff
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rbp-128], rax
@@ -1107,7 +1107,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_ownModuleStateP
   mov rdi, [rbp-48]
   mov rsi, [rbp-56]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_State_x46_ensurePkgStateDirEff
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff
   mov qword ptr [rbp-72], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -1553,7 +1553,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateHeaderMatc
   mov qword ptr [rbp-40], rsi
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff
+  call vuna_Vuna_x46_Compiler_x46_Loader_x46_CompilerId_x46_cacheTagEff
   mov qword ptr [rbp-48], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -1946,7 +1946,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_currentStateTag
   .L75:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_cacheTagEff
+  call vuna_Vuna_x46_Compiler_x46_Loader_x46_CompilerId_x46_cacheTagEff
   mov qword ptr [rbp-32], rax
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_currentStateTagEff_lam76_1]
   mov qword ptr [rbp-40], rax

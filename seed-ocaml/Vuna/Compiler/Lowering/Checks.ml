@@ -145,7 +145,7 @@ and v_checkAltErasureFuel = (fun (mc0 : int) (mc1 : (string, bool) B_dContainer_
   | _ -> failwith "DT: impossible branch"
 ))
 # 478 "Vuna/Compiler/Lowering/Checks.vuna"
-and v_checkErasureFuel = (fun (fuel : int) (typeNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (binders : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "erasure") else (match (Core_dNat.v_natTermValue t) with
+and v_checkErasureFuel = (fun (fuel : int) (typeNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (binders : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "erasure") else (match (Core_dNatView.v_natTermValue t) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__121) -> (Base_dDiag.C_Check_OkC (0))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_checkErasureNode fuel) typeNames) binders) t)
   | _ -> failwith "DT: impossible branch"

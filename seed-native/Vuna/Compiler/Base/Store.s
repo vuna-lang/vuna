@@ -303,218 +303,196 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerFields:
   ret
 .globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_breakFirstNewline
 vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_breakFirstNewline:
+  push rbx
+  push r12
+  push r13
+  sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 144
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-144], 0
-  mov qword ptr [rbp-16], rdi
-  mov qword ptr [rbp-24], rsi
-  .L16:
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-16], 0
-  mov qword ptr [rbp-32], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
-  jne .L17
-  mov rdx, [rbp-32]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-32], 0
-  mov rax, [rdx+16]
-  mov qword ptr [rbp-56], rax
-  mov rax, [rbp-48]
-  cmp rax, 10
-  jne .L19
-  mov rdi, [rbp-24]
   mov qword ptr [rbp-24], 0
-  call vuna_Base_x46_Data_x46_List_x46_reverse
-  mov qword ptr [rbp-64], rax
-  mov rdi, rax
-  mov qword ptr [rbp-64], 0
-  call rt_strPack
-  mov qword ptr [rbp-72], rax
-  mov rdi, [rbp-56]
+  mov qword ptr [rbp-16], 0
+  mov r13, rdi
+  mov rbx, rsi
+  mov r12, rdx
+  mov qword ptr [rbp-40], rcx
+  .L16:
+  test r13, r13
+  jg .L17
+  .L16x:
+  call rt_alloc16
+  mov qword ptr [rbp-48], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, rdx
+  mov qword ptr [rbp-48], 0
+  jmp .L18
+  .L17:
+  cmp rbx, r12
+  jl .L19
+  .L17x:
+  call rt_alloc16
+  mov qword ptr [rbp-56], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, rdx
   mov qword ptr [rbp-56], 0
-  call rt_strPack
-  mov qword ptr [rbp-80], rax
+  jmp .L20
+  .L19:
+  mov rax, [rbp-40]
+  mov r11, rbx
+  mov r10, [rax]
+  test r11, r11
+  jl .L21
+  cmp r11, r10
+  jge .L21
+  movzx rax, byte ptr [rax+r11+8]
+  jmp .L22
+  .L21:
+  mov rax, -1
+  .L22:
+  mov qword ptr [rbp-64], rax
+  mov rax, 10
+  mov qword ptr [rbp-72], rax
+  mov rdi, [rbp-64]
+  mov rsi, rax
+  call rt_eq_int
+  test rax, rax
+  je .L23
+  mov qword ptr [rbp-80], rbx
   call rt_alloc32
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-88], rax
-  mov rax, [rbp-72]
-  mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-80]
-  mov qword ptr [rbp-80], 0
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, rbx
   mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
-  mov qword ptr [rbp-96], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-104], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-96]
-  mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-104], 0
-  jmp .L20
-  .L19:
-  mov rax, [rbp-56]
-  mov qword ptr [rbp-56], 0
-  mov qword ptr [rbp-16], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rbp-112], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-24], 0
-  mov qword ptr [rbp-120], rax
-  call rt_alloc32
-  mov qword ptr [rbp-128], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-112]
-  mov rdx, [rbp-128]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-120]
-  mov rdx, [rbp-128]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-24], rdx
+  jmp .L24
+  .L23:
+  sub r13, 1
+  add rbx, 1
+  shl rbx, 1
+  sar rbx, 1
+  mov rax, [rbp-40]
+  mov qword ptr [rbp-40], rax
   jmp .L16
+  .L24:
   .L20:
-  jmp .L18
-  .L17:
-  cmp qword ptr [rbp-40], 0
-  jne .L21
-  .L17x:
-  call rt_alloc16
-  mov qword ptr [rbp-136], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-136], 0
-  jmp .L22
-  .L21:
-  call rt_trap_impossible
-  .L22:
   .L18:
   mov rsp, rbp
   pop rbp
+  add rsp, 8
+  pop r13
+  pop r12
+  pop rbx
   ret
 .globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_frameSplit
 vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_frameSplit:
   push rbp
   mov rbp, rsp
-  sub rsp, 192
+  sub rsp, 160
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L23:
+  .L25:
   mov rax, [rbp-16]
   mov rax, [rax]
   mov qword ptr [rbp-24], rax
   cmp rax, 512
-  jge .L24
+  jge .L26
   mov rax, [rbp-24]
-  jmp .L25
-  .L24:
+  jmp .L27
+  .L26:
   mov rax, 512
-  .L25:
+  .L27:
   mov qword ptr [rbp-32], rax
-  mov rdi, 0
-  mov rsi, rax
-  mov rdx, [rbp-16]
-  call rt_str_substring
+  add rax, 1
+  shl rax, 1
+  sar rax, 1
   mov qword ptr [rbp-40], rax
-  mov rdi, rax
-  call rt_strUnpack
+  mov rax, 0
   mov qword ptr [rbp-48], rax
-  call rt_alloc16
+  mov rax, [rbp-32]
   mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-48]
-  mov rsi, rax
+  mov rdi, [rbp-40]
+  mov rsi, [rbp-48]
+  mov rdx, [rbp-56]
+  mov rcx, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_breakFirstNewline
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
   cmp qword ptr [rbp-80], 0
-  jne .L26
+  jne .L28
   call rt_alloc16
   mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
-  jmp .L27
-  .L26:
+  jmp .L29
+  .L28:
   cmp qword ptr [rbp-80], 1
-  jne .L28
-  .L26x:
+  jne .L30
+  .L28x:
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov rdi, rax
-  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-  mov qword ptr [rbp-104], rax
-  mov rax, [rax]
-  mov qword ptr [rbp-112], rax
-  mov rax, 1
-  mov qword ptr [rbp-120], rax
-  mov rdi, [rbp-112]
+  mov rdi, 0
   mov rsi, rax
-  call rt_add
-  mov qword ptr [rbp-128], rax
-  mov rax, [rbp-104]
-  mov qword ptr [rbp-136], rax
-  mov rax, [rbp-128]
-  mov qword ptr [rbp-144], rax
-  mov rax, [rbp-24]
-  mov r11, [rbp-128]
-  sub rax, r11
+  mov rdx, [rbp-16]
+  call rt_str_substring
+  mov qword ptr [rbp-104], rax
+  mov rax, [rbp-96]
+  add rax, 1
   shl rax, 1
   sar rax, 1
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-112], rax
+  mov rax, [rbp-24]
+  mov r11, [rbp-96]
+  sub rax, r11
+  sub rax, 1
+  shl rax, 1
+  sar rax, 1
+  mov qword ptr [rbp-120], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-160], rax
-  mov rdi, [rbp-144]
-  mov rsi, [rbp-152]
+  mov qword ptr [rbp-128], rax
+  mov rdi, [rbp-112]
+  mov rsi, [rbp-120]
   mov rdx, rax
   call rt_str_substring
-  mov qword ptr [rbp-168], rax
+  mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-176], rax
-  mov rax, [rbp-136]
-  mov rdx, [rbp-176]
+  mov qword ptr [rbp-144], rax
+  mov rax, [rbp-104]
+  mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-168]
-  mov rdx, [rbp-176]
+  mov rax, [rbp-136]
+  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
-  mov qword ptr [rbp-184], rdx
+  mov qword ptr [rbp-152], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-192], rax
+  mov qword ptr [rbp-160], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-184]
-  mov rdx, [rbp-192]
+  mov rax, [rbp-152]
+  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L29
-  .L28:
+  jmp .L31
+  .L30:
   call rt_trap_impossible
+  .L31:
   .L29:
-  .L27:
   mov rsp, rbp
   pop rbp
   ret
@@ -528,7 +506,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerOk:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L30:
+  .L32:
   mov rdi, [rbp-32]
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerFields
   mov qword ptr [rbp-56], rax
@@ -536,7 +514,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerOk:
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
   cmp qword ptr [rbp-64], 1
-  jne .L31
+  jne .L33
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-80], rax
@@ -558,19 +536,9 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerOk:
   mov rsi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeMagic]
   call rt_str_eq
   test rax, rax
-  je .L33
+  je .L35
   mov rdi, [rbp-96]
   mov rsi, [rbp-16]
-  call rt_str_eq
-  jmp .L34
-  .L33:
-  mov rax, 0
-  .L34:
-  test rax, rax
-  je .L35
-  .L34x:
-  mov rdi, [rbp-104]
-  mov rsi, [rbp-24]
   call rt_str_eq
   jmp .L36
   .L35:
@@ -579,6 +547,16 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerOk:
   test rax, rax
   je .L37
   .L36x:
+  mov rdi, [rbp-104]
+  mov rsi, [rbp-24]
+  call rt_str_eq
+  jmp .L38
+  .L37:
+  mov rax, 0
+  .L38:
+  test rax, rax
+  je .L39
+  .L38x:
   mov rax, [rbp-112]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-40]
@@ -592,20 +570,20 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerOk:
   mov rsp, rbp
   pop rbp
   jmp rt_str_eq
-  .L37:
-  mov rax, 0
-  .L38:
-  jmp .L32
-  .L31:
-  cmp qword ptr [rbp-64], 0
-  jne .L39
-  .L31x:
-  mov rax, 0
-  jmp .L40
   .L39:
-  call rt_trap_impossible
+  mov rax, 0
   .L40:
-  .L32:
+  jmp .L34
+  .L33:
+  cmp qword ptr [rbp-64], 0
+  jne .L41
+  .L33x:
+  mov rax, 0
+  jmp .L42
+  .L41:
+  call rt_trap_impossible
+  .L42:
+  .L34:
   mov rsp, rbp
   pop rbp
   ret
@@ -616,7 +594,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerDigestOf:
   sub rsp, 128
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L41:
+  .L43:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerFields
   mov qword ptr [rbp-32], rax
@@ -624,7 +602,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerDigestOf:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L42
+  jne .L44
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -648,21 +626,21 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerDigestOf:
   mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L43
-  .L42:
+  jmp .L45
+  .L44:
   cmp qword ptr [rbp-40], 0
-  jne .L44
-  .L42x:
+  jne .L46
+  .L44x:
   call rt_alloc16
   mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
-  jmp .L45
-  .L44:
+  jmp .L47
+  .L46:
   call rt_trap_impossible
+  .L47:
   .L45:
-  .L43:
   mov rsp, rbp
   pop rbp
   ret
@@ -673,7 +651,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeHeaderOfRaw:
   sub rsp, 240
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L46:
+  .L48:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_frameSplit
   mov qword ptr [rbp-24], rax
@@ -681,17 +659,17 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeHeaderOfRaw:
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
   cmp qword ptr [rbp-32], 0
-  jne .L47
+  jne .L49
   call rt_alloc16
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
-  jmp .L48
-  .L47:
+  jmp .L50
+  .L49:
   cmp qword ptr [rbp-32], 1
-  jne .L49
-  .L47x:
+  jne .L51
+  .L49x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -705,7 +683,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeHeaderOfRaw:
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
   cmp qword ptr [rbp-80], 1
-  jne .L51
+  jne .L53
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
@@ -728,7 +706,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeHeaderOfRaw:
   mov rsi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeMagic]
   call rt_str_eq
   test rax, rax
-  je .L53
+  je .L55
   mov rdi, [rbp-128]
   call vuna_Base_x46_Data_x46_String_x46_parseInt
   mov qword ptr [rbp-144], rax
@@ -736,7 +714,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeHeaderOfRaw:
   mov rax, [rdx]
   mov qword ptr [rbp-152], rax
   cmp qword ptr [rbp-152], 1
-  jne .L55
+  jne .L57
   mov rdx, [rbp-144]
   mov rax, [rdx+8]
   mov qword ptr [rbp-160], rax
@@ -776,36 +754,13 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeHeaderOfRaw:
   mov rdx, [rbp-216]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L56
-  .L55:
-  cmp qword ptr [rbp-152], 0
-  jne .L57
-  .L55x:
-  call rt_alloc16
-  mov qword ptr [rbp-224], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
   jmp .L58
   .L57:
-  call rt_trap_impossible
-  .L58:
-  .L56:
-  jmp .L54
-  .L53:
-  call rt_alloc16
-  mov qword ptr [rbp-232], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  .L54:
-  jmp .L52
-  .L51:
-  cmp qword ptr [rbp-80], 0
+  cmp qword ptr [rbp-152], 0
   jne .L59
-  .L51x:
+  .L57x:
   call rt_alloc16
-  mov qword ptr [rbp-240], rax
+  mov qword ptr [rbp-224], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
@@ -813,17 +768,40 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeHeaderOfRaw:
   .L59:
   call rt_trap_impossible
   .L60:
-  .L52:
-  jmp .L50
-  .L49:
+  .L58:
+  jmp .L56
+  .L55:
+  call rt_alloc16
+  mov qword ptr [rbp-232], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, rdx
+  .L56:
+  jmp .L54
+  .L53:
+  cmp qword ptr [rbp-80], 0
+  jne .L61
+  .L53x:
+  call rt_alloc16
+  mov qword ptr [rbp-240], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, rdx
+  jmp .L62
+  .L61:
   call rt_trap_impossible
+  .L62:
+  .L54:
+  jmp .L52
+  .L51:
+  call rt_trap_impossible
+  .L52:
   .L50:
-  .L48:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam66
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam66:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam68
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam68:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -851,8 +829,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam66:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam65
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam65:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -863,7 +841,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam65:
   mov qword ptr [rbp-24], rax
   call rt_alloc32
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam66]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam68]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-32]
@@ -875,8 +853,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam65:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam68
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam68:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam70
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam70:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -906,14 +884,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam68:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L69
+  jne .L71
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L70
-  .L69:
+  jmp .L72
+  .L71:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -923,12 +901,12 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam68:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L70:
+  .L72:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam69
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam69:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -949,7 +927,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam68]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam70]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -968,14 +946,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L71
+  jne .L73
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L72
-  .L71:
+  jmp .L74
+  .L73:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -985,12 +963,12 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L72:
+  .L74:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam73
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam73:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1020,8 +998,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam73:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam62
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam62:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam64
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam64:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1033,14 +1011,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam62:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   test rsi, rsi
-  je .L63
+  je .L65
   mov rdi, [rbp-16]
   mov rsi, rax
   mov rdx, 0
   mov rcx, 512
   call vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam65_1]
+  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67_1]
   mov qword ptr [rbp-48], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -1048,7 +1026,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam62:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam67]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam69]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-56]
@@ -1060,15 +1038,15 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam62:
   mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  jmp .L64
-  .L63:
-  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam73_2]
-  .L64:
+  jmp .L66
+  .L65:
+  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75_2]
+  .L66:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam77
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam77:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1098,14 +1076,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L76
+  jne .L78
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L77
-  .L76:
+  jmp .L79
+  .L78:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1115,12 +1093,12 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L77:
+  .L79:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam74
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam74:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam76
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam76:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1141,7 +1119,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam74:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam77]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1160,14 +1138,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam74:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L78
+  jne .L80
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L79
-  .L78:
+  jmp .L81
+  .L80:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1177,7 +1155,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam74:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L79:
+  .L81:
   mov rsp, rbp
   pop rbp
   ret
@@ -1189,7 +1167,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L61:
+  .L63:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists
@@ -1200,7 +1178,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam62]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam64]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-40]
@@ -1218,7 +1196,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam74]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam76]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-56]
@@ -1242,7 +1220,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDecode:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L80:
+  .L82:
   mov rdi, [rbp-32]
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_frameSplit
   mov qword ptr [rbp-40], rax
@@ -1250,17 +1228,17 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDecode:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 0
-  jne .L81
+  jne .L83
   call rt_alloc16
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
-  jmp .L82
-  .L81:
+  jmp .L84
+  .L83:
   cmp qword ptr [rbp-48], 1
-  jne .L83
-  .L81x:
+  jne .L85
+  .L83x:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
@@ -1282,7 +1260,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDecode:
   mov rcx, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerOk
   test rax, rax
-  je .L85
+  je .L87
   mov rdi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
   call vuna_Eq_3a1097edcb32d251_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a
   mov qword ptr [rbp-112], rax
@@ -1309,13 +1287,13 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDecode:
   mov rsi, [rbp-128]
   mov rdx, rax
   call vuna_Base_x46_Class_x46_Eq_x46__x61__x61_
-  jmp .L86
-  .L85:
+  jmp .L88
+  .L87:
   mov rax, 0
-  .L86:
+  .L88:
   test rax, rax
-  je .L87
-  .L86x:
+  je .L89
+  .L88x:
   mov rax, [rbp-72]
   mov qword ptr [rbp-160], rax
   call rt_alloc32
@@ -1327,24 +1305,24 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDecode:
   mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L88
-  .L87:
+  jmp .L90
+  .L89:
   call rt_alloc16
   mov qword ptr [rbp-176], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
-  .L88:
-  jmp .L84
-  .L83:
+  .L90:
+  jmp .L86
+  .L85:
   call rt_trap_impossible
+  .L86:
   .L84:
-  .L82:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam96
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam96:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1369,8 +1347,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam96:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam93
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam93:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam95
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam95:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1387,20 +1365,20 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam93:
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L94
-  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam96_2]
-  jmp .L95
-  .L94:
+  je .L96
+  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98_2]
+  jmp .L97
+  .L96:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rdx, [rbp-32]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic
-  .L95:
+  .L97:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1430,14 +1408,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L99
+  jne .L101
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L100
-  .L99:
+  jmp .L102
+  .L101:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1447,12 +1425,12 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L100:
+  .L102:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam97
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam97:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1473,7 +1451,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam97:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1492,14 +1470,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam97:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L101
+  jne .L103
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L102
-  .L101:
+  jmp .L104
+  .L103:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1509,12 +1487,12 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam97:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L102:
+  .L104:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam90
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam90:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1528,7 +1506,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam90:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   test rsi, rsi
-  je .L91
+  je .L93
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile
@@ -1538,7 +1516,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam90:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam93]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam95]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-56]
@@ -1560,7 +1538,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam90:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam97]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -1572,18 +1550,18 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam90:
   mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  jmp .L92
-  .L91:
+  jmp .L94
+  .L93:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rdx, [rbp-32]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic
-  .L92:
+  .L94:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam104
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam104:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1613,14 +1591,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam104:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L105
+  jne .L107
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L106
-  .L105:
+  jmp .L108
+  .L107:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1630,12 +1608,12 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam104:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L106:
+  .L108:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam103
-vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam103:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105
+vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1656,7 +1634,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam103:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam104]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1675,14 +1653,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam103:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L107
+  jne .L109
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L108
-  .L107:
+  jmp .L110
+  .L109:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1692,7 +1670,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam103:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L108:
+  .L110:
   mov rsp, rbp
   pop rbp
   ret
@@ -1707,7 +1685,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
-  .L89:
+  .L91:
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, [rbp-48]
@@ -1722,7 +1700,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam90]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -1743,7 +1721,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam103]
+  lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-88]
@@ -1766,7 +1744,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDropPastSlash:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rdi
-  .L109:
+  .L111:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-24], rax
@@ -1774,7 +1752,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDropPastSlash:
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
   cmp qword ptr [rbp-32], 1
-  jne .L110
+  jne .L112
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
@@ -1784,32 +1762,32 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDropPastSlash:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-40]
   cmp rax, 47
-  jne .L112
+  jne .L114
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  jmp .L113
-  .L112:
+  jmp .L115
+  .L114:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rax
-  jmp .L109
-  .L113:
   jmp .L111
-  .L110:
+  .L115:
+  jmp .L113
+  .L112:
   cmp qword ptr [rbp-32], 0
-  jne .L114
-  .L110x:
+  jne .L116
+  .L112x:
   call rt_alloc16
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
   mov qword ptr [rbp-56], 0
-  jmp .L115
-  .L114:
+  jmp .L117
+  .L116:
   call rt_trap_impossible
-  .L115:
-  .L111:
+  .L117:
+  .L113:
   mov rsp, rbp
   pop rbp
   ret
@@ -1820,7 +1798,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeParentOf:
   sub rsp, 192
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L116:
+  .L118:
   mov rdi, [rbp-16]
   call rt_strUnpack
   mov qword ptr [rbp-24], rax
@@ -1849,10 +1827,10 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeParentOf:
   mov rsi, rax
   call rt_eq_int
   test rax, rax
-  je .L117
+  je .L119
   lea rax, [rip + .Llit_4]
-  jmp .L118
-  .L117:
+  jmp .L120
+  .L119:
   mov rdi, [rbp-40]
   call vuna_Base_x46_Data_x46_List_x46_reverse
   mov qword ptr [rbp-88], rax
@@ -1866,7 +1844,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeParentOf:
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L119
+  je .L121
   lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-16]
@@ -1875,14 +1853,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeParentOf:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
-  je .L121
+  je .L123
   lea rax, [rip + .Llit_6]
+  jmp .L124
+  .L123:
+  lea rax, [rip + .Llit_4]
+  .L124:
   jmp .L122
   .L121:
-  lea rax, [rip + .Llit_4]
-  .L122:
-  jmp .L120
-  .L119:
   lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-136], rax
   mov rax, [rbp-16]
@@ -1891,7 +1869,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeParentOf:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
-  je .L123
+  je .L125
   lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-96]
@@ -1902,13 +1880,13 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeParentOf:
   mov qword ptr [rbp-168], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_Bool_x46_not
-  jmp .L124
-  .L123:
+  jmp .L126
+  .L125:
   mov rax, 0
-  .L124:
+  .L126:
   test rax, rax
-  je .L125
-  .L124x:
+  je .L127
+  .L126x:
   lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-176], rax
   mov rax, [rbp-96]
@@ -1918,11 +1896,11 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeParentOf:
   mov rsp, rbp
   pop rbp
   jmp rt_str_concat
-  .L125:
+  .L127:
   mov rax, [rbp-96]
-  .L126:
+  .L128:
+  .L122:
   .L120:
-  .L118:
   mov rsp, rbp
   pop rbp
   ret

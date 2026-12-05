@@ -5832,7 +5832,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_renameExpr:
   .L437:
   mov rdi, 32
   mov rsi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstQuery_x46_exprBudget
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWeight_x46_exprBudget
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax

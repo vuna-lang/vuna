@@ -2341,16 +2341,6 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decPair:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_thenPair
-.globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decTag
-vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decTag:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decTag
-.globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decInt
-vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decInt:
-  mov rdi, rsi
-  mov rsi, rdx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decInt
 .globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encMaybe
 vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encMaybe:
   mov rdi, rsi
@@ -2364,11 +2354,21 @@ vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decPair:
   mov rdx, rcx
   mov rcx, r8
   jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decPair
+.globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decInt
+vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decInt:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decInt
 .globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decStr
 vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decStr:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decStr
+.globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decTag
+vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decTag:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_decTag
 .globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encBool
 vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encBool:
   mov rdi, rsi

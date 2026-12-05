@@ -88,7 +88,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_sourceKeyOf:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Loader_x46_Addr_x46_addrOf
+  jmp vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_addrOf
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_sourceNodeOf
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_sourceNodeOf:
   push rbp
@@ -887,5 +887,5 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_graphLayers:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_topoLayers
+  jmp vuna_Vuna_x46_Compiler_x46_Loader_x46_ClosureGraph_x46_topoLayers
 .section .note.GNU-stack,"",@progbits

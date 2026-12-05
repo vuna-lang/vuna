@@ -14,7 +14,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_checkE:
   .L0:
   mov rdi, 256
   mov rsi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstQuery_x46_exprBudget
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWeight_x46_exprBudget
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax
@@ -48,7 +48,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_checkType:
   .L1:
   mov rdi, 256
   mov rsi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstQuery_x46_exprBudget
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWeight_x46_exprBudget
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax

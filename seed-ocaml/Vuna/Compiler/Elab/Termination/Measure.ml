@@ -459,7 +459,7 @@ let v_forwardersOf = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) ->
 # 576 "Vuna/Compiler/Elab/Termination/Measure.vuna"
 let rec v_declFuel = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DInstance (dtb__204, dtb__205, dtb__206, dtb__207) -> (64 + (v_sumF ((B_dData_dList.v_map v_declFuel) dtb__206)))
-  | Frontend_dAst.C_Decl_DFun (dtb__208, dtb__209, dtb__210, dtb__211) -> ((Frontend_dAstQuery.v_exprBudget 64) dtb__210)
+  | Frontend_dAst.C_Decl_DFun (dtb__208, dtb__209, dtb__210, dtb__211) -> ((Frontend_dAstWeight.v_exprBudget 64) dtb__210)
   | _ -> 0
 ))
 

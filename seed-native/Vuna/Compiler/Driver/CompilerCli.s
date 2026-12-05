@@ -4921,7 +4921,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_sourceRefEff_lam253:
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rsi
   mov rdi, rsi
-  call vuna_Vuna_x46_Compiler_x46_Loader_x46_Fingerprint_x46_textHashOf
+  call vuna_Vuna_x46_Compiler_x46_Loader_x46_CompilerId_x46_textHashOf
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   call rt_str_from_int
@@ -22137,7 +22137,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkMemberLayers:
   mov rdi, [rbp-96]
   mov rsi, [rbp-104]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Loader_x46_Closure_x46_topoLayers
+  call vuna_Vuna_x46_Compiler_x46_Loader_x46_ClosureGraph_x46_topoLayers
   mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -22254,7 +22254,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_isModuleFileEntry:
   mov rcx, [rbp-48]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtFileHasModuleHeader
+  jmp vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtFileHasModuleHeader
   .L1114:
   mov rsp, rbp
   pop rbp
@@ -23038,7 +23038,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_handleEntryCheckError:
   mov rdx, [rbp-40]
   mov rcx, [rbp-48]
   mov r8, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtCheckRecovering
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckRecovering
   mov qword ptr [rbp-88], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -24520,7 +24520,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_buildLinked_lam1229:
   mov rcx, [rbp-144]
   mov r8, [rbp-152]
   mov r9, rax
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_writeBuildMeta
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_BuildMeta_x46_writeBuildMeta
   mov qword ptr [rbp-168], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -25674,7 +25674,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkModuleFileFixes:
   mov rdx, [rbp-40]
   mov rcx, [rbp-48]
   mov r8, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtCheckModuleFile
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile
   mov qword ptr [rbp-80], rax
   mov rdi, 80
   call rt_alloc_fast
@@ -26009,7 +26009,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkModuleFileEntry:
   mov rdx, [rbp-40]
   mov rcx, [rbp-48]
   mov r8, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtCheckModuleFile
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckModuleFile
   mov qword ptr [rbp-144], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -27588,7 +27588,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkEntryFileFixes:
   mov rdx, [rbp-40]
   mov rcx, [rbp-48]
   mov r8, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtCheck
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheck
   mov qword ptr [rbp-80], rax
   mov rdi, 80
   call rt_alloc_fast
@@ -27954,7 +27954,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkEntryFile:
   mov rdx, [rbp-40]
   mov rcx, [rbp-48]
   mov r8, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtCheck
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheck
   mov qword ptr [rbp-144], rax
   mov rdi, 72
   call rt_alloc_fast
@@ -33749,7 +33749,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1570:
   je .L1575
   mov rdi, [rbp-72]
   mov rsi, [rbp-160]
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_TargetBuild_x46_nativeBuildScript
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_NativeBuild_x46_nativeBuildScript
   jmp .L1576
   .L1575:
   mov rax, [rbp-64]
@@ -33774,7 +33774,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_buildBackendOne_lam1570:
   mov rsi, [rbp-200]
   mov rdx, [rbp-208]
   mov rcx, rax
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_buildIdForEff
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildIdForEff
   mov qword ptr [rbp-224], rax
   mov rdi, 112
   call rt_alloc_fast
@@ -36010,7 +36010,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_buildOcamlOne_lam1662:
   mov rcx, [rbp-56]
   mov r8, [rbp-112]
   mov r9, rax
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Meta_x46_metaUpToDate
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_BuildMeta_x46_metaUpToDate
   mov qword ptr [rbp-256], rax
   mov rdi, 112
   call rt_alloc_fast
@@ -40398,7 +40398,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_packageRecoverExe_lam1926:
   mov rdx, [rbp-176]
   mov rcx, [rbp-184]
   mov r8, rax
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtCheckRecovering
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckRecovering
   mov qword ptr [rbp-200], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -40899,7 +40899,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_packageRecoverLib:
   mov rdx, [rbp-112]
   mov rcx, [rbp-144]
   mov r8, rax
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtCheckLibraryRecovering
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckLibraryRecovering
   mov qword ptr [rbp-160], rax
   mov rdi, 56
   call rt_alloc_fast

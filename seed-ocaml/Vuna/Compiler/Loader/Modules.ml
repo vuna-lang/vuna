@@ -610,7 +610,7 @@ let[@tail_mod_cons] rec v_normalizeImports = (fun (mc0 : t_Module B_dData_dList.
 let v_moduleOrderLess = (fun (a : t_Module) (b : t_Module) -> (let ka = (Base_dHash.v_contentKey (v_moduleNameOf a)) in (let kb = (Base_dHash.v_contentKey (v_moduleNameOf b)) in (if (ka <> kb) then (ka < kb) else ((v_moduleNameOf a) <= (v_moduleNameOf b))))))
 
 # 840 "Vuna/Compiler/Loader/Modules.vuna"
-let v_moduleTopoOrder = (fun (mods : t_Module B_dData_dList.t_List) -> (((Loader_dClosure.v_topoOrderBy v_moduleNameOf) v_moduleTopoDeps) ((B_dData_dSort.v_sortBy v_moduleOrderLess) mods)))
+let v_moduleTopoOrder = (fun (mods : t_Module B_dData_dList.t_List) -> (((Loader_dClosureGraph.v_topoOrderBy v_moduleNameOf) v_moduleTopoDeps) ((B_dData_dSort.v_sortBy v_moduleOrderLess) mods)))
 
 # 31 "Vuna/Compiler/Loader/Modules.vuna"
 let v_modulePackageOf = (fun (p : t_Module) -> (match p with

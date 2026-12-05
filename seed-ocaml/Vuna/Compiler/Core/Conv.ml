@@ -412,10 +412,10 @@ let rec v_convNatChains = (fun (defs : (string, Core_dTerm.t_Term) B_dContainer_
   | _ -> failwith "DT: impossible branch"
 ))
 # 140 "Vuna/Compiler/Core/Conv.vuna"
-and v_convNatLiteral = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (depth : int) (n : int) (other : Core_dTerm.t_Value) -> (match (Core_dNat.v_natView other) with
-  | Core_dNat.C_NatView_NatZero -> (if (n = 0) then (Base_dDiag.C_Check_OkC (sols)) else (((v_mismatchAt depth) (Core_dTerm.C_Value_VNat (n))) other))
-  | Core_dNat.C_NatView_NatSucc (dtb__240) -> (if (n <= 0) then (((v_mismatchAt depth) (Core_dTerm.C_Value_VNat (n))) other) else ((((((v_convFuel (fuel - 1)) defs) sols) depth) (Core_dTerm.C_Value_VNat ((n - 1)))) dtb__240))
-  | Core_dNat.C_NatView_NatStuck -> (((v_mismatchAt depth) (Core_dTerm.C_Value_VNat (n))) other)
+and v_convNatLiteral = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (depth : int) (n : int) (other : Core_dTerm.t_Value) -> (match (Core_dNatView.v_natView other) with
+  | Core_dNatView.C_NatView_NatZero -> (if (n = 0) then (Base_dDiag.C_Check_OkC (sols)) else (((v_mismatchAt depth) (Core_dTerm.C_Value_VNat (n))) other))
+  | Core_dNatView.C_NatView_NatSucc (dtb__240) -> (if (n <= 0) then (((v_mismatchAt depth) (Core_dTerm.C_Value_VNat (n))) other) else ((((((v_convFuel (fuel - 1)) defs) sols) depth) (Core_dTerm.C_Value_VNat ((n - 1)))) dtb__240))
+  | Core_dNatView.C_NatView_NatStuck -> (((v_mismatchAt depth) (Core_dTerm.C_Value_VNat (n))) other)
   | _ -> failwith "DT: impossible branch"
 ))
 # 152 "Vuna/Compiler/Core/Conv.vuna"

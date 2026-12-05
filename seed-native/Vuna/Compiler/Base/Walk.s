@@ -1314,7 +1314,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Walk_x46_collectGo:
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-48]
   mov rsi, [rbp-64]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Ignore_x46_ignorePathOf
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_ignorePathOf
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -1327,7 +1327,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Walk_x46_collectGo:
   mov qword ptr [rbp-96], 0
   mov rcx, rax
   mov qword ptr [rbp-104], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Ignore_x46_loadIgnoreFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_loadIgnoreFile
   mov qword ptr [rbp-112], rax
   mov rdi, 64
   call rt_alloc_fast
@@ -1723,7 +1723,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Walk_x46_walkName_lam76:
   mov rsi, [rbp-96]
   mov qword ptr [rbp-96], 0
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Ignore_x46_isIgnored
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_isIgnored
   test rax, rax
   je .L79
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Walk_x46_walkName_lam81_2]
@@ -2092,7 +2092,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Walk_x46_walkName:
   mov rsi, [rbp-192]
   mov qword ptr [rbp-192], 0
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Ignore_x46_isIgnored
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_isIgnored
   test rax, rax
   je .L73
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Walk_x46_walkName_lam75_2]
@@ -2438,7 +2438,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Walk_x46_collectFilesEff_lam99:
   je .L102
   mov rdi, [rbp-16]
   mov rsi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Ignore_x46_ignoreContextEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_ignoreContextEff
   mov qword ptr [rbp-64], rax
   mov rdi, 48
   call rt_alloc_fast

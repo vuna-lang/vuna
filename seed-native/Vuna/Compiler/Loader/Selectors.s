@@ -2344,7 +2344,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkOneField:
   call rt_alloc32
   mov qword ptr [rbp-120], rax
   mov rdx, rax
-  mov qword ptr [rdx], 30
+  mov qword ptr [rdx], 35
   mov rax, [rbp-104]
   mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
@@ -2397,7 +2397,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkOneField:
   call rt_alloc32
   mov qword ptr [rbp-192], rax
   mov rdx, rax
-  mov qword ptr [rdx], 31
+  mov qword ptr [rdx], 36
   mov rax, [rbp-176]
   mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax
@@ -2467,7 +2467,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkOneField:
   call rt_alloc32
   mov qword ptr [rbp-304], rax
   mov rdx, rax
-  mov qword ptr [rdx], 32
+  mov qword ptr [rdx], 37
   mov rax, [rbp-280]
   mov rdx, [rbp-304]
   mov qword ptr [rdx+8], rax

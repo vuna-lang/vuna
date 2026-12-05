@@ -554,7 +554,7 @@ let rec v_qualifyBridgeNames = (fun (mc0 : string) (mc1 : string B_dData_dList.t
 ))
 
 # 2864 "Vuna/Target/Ocaml/Term.vuna"
-let v_qualifyBridgeText = (fun (unit : string) (text : string) -> (if (unit = "") then text else (((v_qualifyBridgeNames unit) Vuna_dTarget_dOcaml_dRuntime.v_ocamlRtHelperNames) text)))
+let v_qualifyBridgeText = (fun (unit : string) (text : string) -> (if (unit = "") then text else (((v_qualifyBridgeNames unit) Vuna_dTarget_dOcaml_dRuntimeSym.v_ocamlRtHelperNames) text)))
 
 # 2868 "Vuna/Target/Ocaml/Term.vuna"
 let v_genBridgeRef = (fun (st : t_GenSt) (text : string) -> (let unit = (v_bridgeUnitOf st) in { B_dData_dTuple.f_Tuple2_t2_u0 = ((v_qualifyBridgeText unit) text); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_gsAddDep st) unit) }))
@@ -825,7 +825,7 @@ and v_genIrNode = (fun (mc0 : t_GenSt) (mc1 : Vuna_dIr_dModel.t_Ir) -> (match mc
 )))
   | Vuna_dIr_dModel.C_Ir_IrRt (dtb__331) -> (match dtb__331 with
   | Vuna_dIr_dSym.C_IrRtSym_RtM (dtb__332) -> (Base_dDiag.v_icInternal (String.concat "" ["OCaml backend received machine symbol `"; (Vuna_dIr_dSym.v_irRtSymText (Vuna_dIr_dSym.C_IrRtSym_RtM (dtb__332))); "`"]))
-  | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__333) -> (let text = (Vuna_dTarget_dOcaml_dRuntime.v_ocamlRtText dtb__333) in (if (Vuna_dIr_dRuntime.v_irRtBridgesList (Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__333))) then (let p = ((v_genBridgeRef mc0) text) in (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((B_dData_dTuple_dOps.v_firstOf p))); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf p) }))) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw (text)); B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }))))
+  | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__333) -> (let text = (Vuna_dTarget_dOcaml_dRuntimeSym.v_ocamlRtText dtb__333) in (if (Vuna_dIr_dRuntimeContract.v_irRtBridgesList (Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__333))) then (let p = ((v_genBridgeRef mc0) text) in (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw ((B_dData_dTuple_dOps.v_firstOf p))); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf p) }))) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dTarget_dOcaml_dModel.C_OTerm_ORaw (text)); B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }))))
   | _ -> failwith "DT: impossible branch"
 )
   | Vuna_dIr_dModel.C_Ir_IrRecUpd (dtb__334, dtb__335, dtb__336, dtb__337) -> ((Base_dCommon.v_bind ((v_genIr mc0) dtb__334)) (fun (p : (Vuna_dTarget_dOcaml_dModel.t_OTerm, t_GenSt) B_dData_dTuple.t_Tuple2) -> (match p with
@@ -984,7 +984,7 @@ let rec v_anyDefMentions = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Vuna_
 let v_groupReallyRec = (fun (group : Vuna_dIr_dModel.t_IrGroup) -> (if (Vuna_dIr_dModel.v_irGroupIsRec group) then (let names = ((B_dData_dList.v_map Vuna_dIr_dModel.v_irDefName) (group).Vuna_dIr_dModel.f_IrGroup_irGroupDefs) in ((v_anyDefMentions names) (group).Vuna_dIr_dModel.f_IrGroup_irGroupDefs)) else false))
 
 # 3454 "Vuna/Target/Ocaml/Term.vuna"
-let v_bindKeywordOf = (fun (group : Vuna_dIr_dModel.t_IrGroup) (d : Vuna_dIr_dModel.t_IrDef) -> (if (v_groupReallyRec group) then (if (Vuna_dIr_dTail.v_tmcCandidate d) then "let[@tail_mod_cons] rec " else "let rec ") else "let "))
+let v_bindKeywordOf = (fun (group : Vuna_dIr_dModel.t_IrGroup) (d : Vuna_dIr_dModel.t_IrDef) -> (if (v_groupReallyRec group) then (if (Vuna_dIr_dTailMark.v_tmcCandidate d) then "let[@tail_mod_cons] rec " else "let rec ") else "let "))
 
 # 3468 "Vuna/Target/Ocaml/Term.vuna"
 let v_lineDirectiveOf = (fun (st : t_GenSt) (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefSpan d) with
