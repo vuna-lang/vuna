@@ -11,7 +11,6 @@ module Vuna.Compiler.Driver.Dt where
 import Vuna.Compiler.Frontend.Cst
 import Base.Data.Sort as Sort
 import Base.Data.List as List
-import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Obs
 import Vuna.Compiler.Frontend.Canonical.Ast
@@ -41,6 +40,7 @@ import Vuna.Compiler.Driver.Owner
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Dt.Core
 import Vuna.Compiler.Driver.Dt.Repl
+import Vuna.Compiler.Driver.Dt.Load
 import Vuna.Compiler.Driver.Dt.Warn
 import Vuna.Compiler.Driver.Dt.Interp
 import Vuna.Compiler.Driver.Dt.ElabStart
@@ -84,74 +84,8 @@ export record PreparedTestEntry(..) where
   pteIfaces : List ModuleState
   pteChecked : CheckedPackage
 
--- | 检查目标。可执行包检查入口文件；库包检查 `[export].modules` 列出的模块。
---
--- 两条路径在 Loader 层已是同一实现的两种入口（`loadProject` / `loadProjectModules`），
--- 这里把「检查什么」显式成一个值，让加载、精化、告警、写回不再各写一份。
-export data CheckTarget(..) : Type where
-  -- | 包入口；`[export].modules` 作为额外根一起加载（写侧完整性 / 包级检查）。
-  TargetEntry : String -> CheckTarget
-  -- | 只查入口面：不把 `[export].modules` 拉进入口闭包（`check --app`）。
-  TargetEntryNoExports : String -> CheckTarget
-  TargetModules : List String -> CheckTarget
-
--- 审计 / 诊断里的目标标识：入口给文件名，库包给导出模块名（多行）。
-export targetSubject : CheckTarget -> String
-targetSubject (TargetEntry entry) = entry
-targetSubject (TargetEntryNoExports entry) = entry
-targetSubject (TargetModules names) = String.join "\n" names
-
--- 审计日志的 subject 分类（steps 按这个名字 grep）。
-export targetSubjectKind : CheckTarget -> String
-targetSubjectKind (TargetEntry _) = "check"
-targetSubjectKind (TargetEntryNoExports _) = "check"
-targetSubjectKind (TargetModules _) = "check-lib"
-
 -- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
 -- 「未使用」；入口包里同样会声明导出模块（插件包既是可执行包又导出库模块）。
-
--- 可执行包：入口文件 + 依赖模块（模块可见性由上下文的 roots 决定）。
-dtLoad : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List Decl, List Diagnostic))
-dtLoad ctx entry =
-  let
-    _ = log! "info" "load-start"
-  in do
-    projectR <- loadProject ctx entry
-    pure (
-        case projectR of
-          ErrC e => ErrC e
-          OkC project =>
-            let
-              _ = log! "info" "load-modules-done"
-            in case resolveProjectWith (contextRelease ctx) project of
-              ErrC e => ErrC e
-              OkC resolved =>
-                let
-                  _ = log! "info" "resolve-done"
-                in OkC (dtProjectDecls (resolvedParts resolved), resolvedWarns resolved)
-      )
-
--- 接口摘要：加载 + resolve 并保留模块归属（入口 / 库包两条入口）。
---
--- 阶段边界用**瞬时标记**（`vuna.load` / `vuna.resolve`）：`loadProject*` 是 `Eff` 动作，
--- 不能被纯跨度包住（执行发生在 runner 里），时间轴上只能是零宽度点（规范 §2）；
--- 与 `log!` 文本行并存（文本行是既有口径，steps 用例 grep 它）。
-dtLoadParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> Eff r (Check ResolvedProject)
-dtLoadParts ctx target =
-  do
-    _ <- obsMarkEff "vuna.load"
-    projectR <-
-      case target of
-        TargetEntry entry => loadProject ctx entry
-        TargetEntryNoExports entry => loadProjectWithPreloadedNoExports ctx entry []
-        TargetModules names => loadProjectModules ctx names
-    case projectR of
-      ErrC e => pure (ErrC e)
-      OkC project =>
-        do
-          _ <- obsMarkEff "vuna.resolve"
-          pure (resolveProjectWith (contextRelease ctx) project)
-
 checkDeclsWithWarns : PackageContext -> List Module -> List Diagnostic -> List Decl -> Check (List Diagnostic)
 checkDeclsWithWarns ctx modules loaderWarns decls =
   let
@@ -437,33 +371,6 @@ dtCheckOursParts ctx resolved deps ifaces =
 -- 源码；起始 Ec 由模块摘要合并（`depStartOf`）。模块表顺序 = reverse(topo)，与 `loadAll`
 -- 的「新加载者前插」约定一致，这样 `dtProjectDecls` 的 reverse 之后仍是依赖在前。
 -- ---------------------------------------------------------------
--- 包内逐模块增量的加载/精化
---
--- 干净模块以「预置模块」进入 Loader（零 parse/resolve），闭合产物并入起始 Ec；只精化
--- 脏模块 + 入口声明；然后按同样顺序把干净产物合并回 DtProgram（codegen / 接口写仍看
--- 整包）。干净模块判定在 Compile（依赖源哈希 + msDepHashes 链，保守传播）。
--- ---------------------------------------------------------------
-dtLoadTargetPartsIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> List ModuleState -> Eff r (Check ResolvedProject)
-dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
-  let
-    preloaded = append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces))
-    allIfaces = append depIfaces cleanIfaces
-  in do
-    _ <- obsMarkEff "vuna.load"
-    projectR <-
-      case target of
-        TargetEntry entry => loadProjectWithPreloaded ctx entry preloaded
-        TargetEntryNoExports entry => loadProjectWithPreloadedNoExports ctx entry preloaded
-        TargetModules names => loadProjectModulesWithPreloaded ctx names preloaded
-    case projectR of
-      ErrC e => pure (ErrC e)
-      OkC project =>
-        case filterProjectToImports (contextPackageName ctx) project of
-          (filtered, mods) =>
-            do
-              _ <- obsMarkEff "vuna.resolve"
-              pure (resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered)
-
 -- | 增量核心结果的整包（缺失 = 本次不需要组装）。
 checkedOfCore : (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Maybe CheckedPackage
 checkedOfCore (_, checked, _) = checked
@@ -901,26 +808,6 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
               OkC (_, Nothing, _) => icInternal "test-entry-package"
               OkC (_, Just checked, _) => Vuna.Compiler.Base.Common.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) (resolvedParts resolved) (append depIfaces cleanIfaces) checked))
       )
-
-dtLoadTargetPartsWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> Eff r (Check ResolvedProject)
-dtLoadTargetPartsWithIfaces ctx target ifaces =
-  let
-    preloaded = modulesOfIfaces ifaces
-  in do
-    _ <- obsMarkEff "vuna.load"
-    projectR <-
-      case target of
-        TargetEntry entry => loadProjectWithPreloaded ctx entry preloaded
-        TargetEntryNoExports entry => loadProjectWithPreloadedNoExports ctx entry preloaded
-        TargetModules names => loadProjectModulesWithPreloaded ctx names preloaded
-    case projectR of
-      ErrC e => pure (ErrC e)
-      OkC project =>
-        case filterProjectToImports (contextPackageName ctx) project of
-          (filtered, mods) =>
-            do
-              _ <- obsMarkEff "vuna.resolve"
-              pure (resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered)
 
 export dtCheckTargetWithIfacesParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetWithIfacesParts ctx target ifaces =
