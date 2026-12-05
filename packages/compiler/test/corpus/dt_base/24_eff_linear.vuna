@@ -1,13 +1,14 @@
--- 线性 handler；续延是 quantity 1 的 Cont，resume 一次通过。
+-- 线性 handler；续延是一次性闭包 LinFun，resume 一次通过。
 import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
 
 prog : Eff [ReaderOp Int@counter] Int
 prog = ask "counter" Int
 
-opH : (i : Type) -> (o : ReaderOp Int i) -> (1 k : Cont i Int) -> Int
-opH i op k = case op of
-  Ask => resumeCont k 7
+opH : (i : Type) -> (o : ReaderOp Int i) -> (1 k : LinFun i Int) -> Int
+opH i op k =
+  case op of
+    Ask => k 7
 
 main : Int
 main = runPure (handleReaderLin "counter" Int (\a => a) opH prog)

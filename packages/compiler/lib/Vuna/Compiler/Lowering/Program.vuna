@@ -501,6 +501,20 @@ dictFieldOf env defName ctor k =
 runtimeArg : (Term, Rig) -> Bool
 runtimeArg p = not (rigIsErased (secondOf p))
 
+-- | `@vuna@discardLinFun k`：编译器内建 helper，直接降成 `MkUnit`，不求值 `k`
+-- （`k` 是纯闭包值，丢弃后由 GC 回收）。类型实参是擦除量，按运行时实参过滤。
+discardHelperIn : Term -> Maybe Ir
+discardHelperIn t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == discardLinFunName then
+        case filter runtimeArg args of
+          [] => Nothing
+          _ => Just (IrCtor unitTypeName unitCtorName Nothing [])
+      else
+        Nothing
+    _ => Nothing
+
 -- | 字典项剥掉擦除的类型实参后指向的程序级字典名。
 dictNameOf : Term -> Maybe String
 dictNameOf (TGlobal d) = Just d
@@ -561,17 +575,20 @@ lowerPlainAppFuel fuel env st binders t sp =
   else
     case t of
       TApp f a rig _sp =>
-        case flattenIntrinsicAppIn t of
-          Just (sym, args) =>
-            if inlineArityMatchesIn (irRtSymText sym) args then
-              Vuna.Compiler.Base.Common.bind (lowerInlineArgsFuel (fuel - 1) env st binders args) (
-                  \p =>
-                    case p of
-                      (irs, st2) => OkC (wrapRtLocIfRaises sp sym (IrRtApp sym irs), st2)
-                )
-            else
-              lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
-          Nothing => lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
+        case discardHelperIn t of
+          Just unitIr => OkC (unitIr, st)
+          Nothing =>
+            case flattenIntrinsicAppIn t of
+              Just (sym, args) =>
+                if inlineArityMatchesIn (irRtSymText sym) args then
+                  Vuna.Compiler.Base.Common.bind (lowerInlineArgsFuel (fuel - 1) env st binders args) (
+                      \p =>
+                        case p of
+                          (irs, st2) => OkC (wrapRtLocIfRaises sp sym (IrRtApp sym irs), st2)
+                    )
+                else
+                  lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
+              Nothing => lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
       _ => icInternal "lowerPlainApp expects an application"
 
 -- | 可能失败的运行时调用点包一层源码位置标注（`Ir.Runtime.irRtLocSym`）。
@@ -1837,6 +1854,7 @@ ivarBound env (IEff e) = ivarBound env e
 ivarBound env (IEffHost e) = ivarBound env e
 ivarBound env (IFun a b) = ivarBound env a && ivarBound env b
 ivarBound env (IFun1 a b) = ivarBound env a && ivarBound env b
+ivarBound env (ILinFun a b) = ivarBound env a && ivarBound env b
 ivarBound env (IVar n) = memName n env
 ivarBound env (IPi n body) = ivarBound (n :: env) body
 ivarBound env (IPiNat n body) = ivarBound (n :: env) body
