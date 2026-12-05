@@ -1,0 +1,68 @@
+-- | 作用域字节 region：线性令牌 + 隐藏字节缓冲，写路径不建逐字节 cons。
+--
+-- 设计口径见 [regions.md](../../../../../docs/reference/regions.md)。v1 只服务
+-- **只含原始字节 payload** 的缓冲：分配、追加、快照、清空都经 `@vuna@MBuffer`
+-- （OCaml `Bytes` / wasm `$str` / native 字节块）；GC 只看令牌与缓冲头，不扫描 payload。
+--
+-- 逃逸规则：`Region` 是 `linear newtype`，构造子不导出；每次写操作消费令牌并返回新令牌，
+-- `snapshot` 返回「令牌 + 快照」的线性对，`finish` 消费令牌取最终串。线性值不能进
+-- `List` / `Maybe` / `(,)` 这类 ω 字段容器，顶层定义也不能持有线性值，所以区域句柄
+-- 不能从普通数据路径泄漏。**已知边界**：函数返回类型本身可以写 `Region`
+-- （`f : Int -> Region`），把令牌从 `withRegion` 里带出来只会让它逃过作用域释放
+-- （内存仍由 GC 持有，不会 use-after-free），要编译期完全拒绝需要 rank-2 / existential
+-- 封印（见 gh#105 与 regions.md）。
+module Base.Container.Region where
+
+import Base.Data.Int
+import Base.Data.Nat
+import Base.Data.String
+import Base.Data.Unit
+
+-- | 线性 region 令牌：隐藏缓冲句柄，令牌不可复制。
+export linear newtype Region : Type where
+  MkRegion : (h : @vuna@MBuffer) -> Region
+
+-- | 一次性快照：`MkSnapshot` 把令牌与已取出的串绑在一起，调用方消费令牌后可继续写。
+export linear data Snapshot(..) : Type where
+  MkSnapshot : (1 r : Region) -> (s : String) -> Snapshot
+
+-- | 取出隐藏句柄（模块内部用；构造子不导出，外部拿不到）。
+unwrap : Region -> @vuna@MBuffer
+unwrap (MkRegion h) = h
+
+-- | 分配一个空 region 并在作用域内交出令牌；`body` 必须恰好消费令牌
+-- （写操作链的末端是 `finish`，或 `snapshot` 解构后再 `finish`）。
+export withRegion : {a : Type} -> (Region -> a) -> a
+withRegion body = body (MkRegion (@vuna@prim_mbufNew (natToInt 0)))
+
+-- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
+export appendByte : (1 r : Region) -> Int -> Region
+appendByte r c =
+  let
+    h = unwrap r
+    h2 = @vuna@prim_regionAppendChar h c
+  in MkRegion h2
+
+-- | 追加一个字符串的字节（不做编码转换）。
+export appendString : (1 r : Region) -> String -> Region
+appendString r s =
+  let
+    h = unwrap r
+    h2 = @vuna@prim_regionAppend h s
+  in MkRegion h2
+
+-- | 消费令牌取当前内容的快照（之后不能再写）；内容复制成新串，region 存储被丢弃。
+export finish : (1 r : Region) -> String
+finish (MkRegion h) = @vuna@prim_mbufToString h
+
+-- | 取快照并保留令牌（继续追加时用）；`MkSnapshot r s` 解构后 `r` 仍可写。
+export snapshot : (1 r : Region) -> Snapshot
+snapshot (MkRegion h) = MkSnapshot (MkRegion h) (@vuna@prim_mbufToString h)
+
+-- | 清空内容（容量保留），返回可继续写的令牌；用于逐 token 复用同一块 scratch。
+export clear : (1 r : Region) -> Region
+clear r =
+  let
+    h = unwrap r
+    h2 = @vuna@prim_regionClear h
+  in MkRegion h2

@@ -1,0 +1,60 @@
+-- | 作用域字节 region：追加 / 快照 / 清空 / 消费令牌取串的纯语义。
+-- 断言在末尾集中判定，失败打印 FAIL 并 exit 1。
+module Typed.Region where
+
+import Base
+import Base.Container.Region as Region
+import Base.Data.String
+import Base.Effect.Core
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+
+-- 追加 `xy` 共 `n` 组（递归参数同时约束终止性）。
+fillPair : (1 r : Region.Region) -> Int -> Region.Region
+fillPair r n =
+  if n <= 0 then r else fillPair (Region.appendByte (Region.appendByte r 120) 121) (n - 1)
+
+big : String
+big =
+  Region.withRegion (
+      \r =>
+        let
+          r1 = fillPair r 4
+        in Region.finish r1
+    )
+
+-- snapshot 后清空、再写，两个快照互不影响。
+reuse : String
+reuse =
+  Region.withRegion (
+      \r =>
+        let
+          snap1 = Region.snapshot (Region.appendString r "ab")
+        in case snap1 of
+          Region.MkSnapshot r2 first =>
+            let
+              second = Region.finish (Region.appendString (Region.clear r2) "cd")
+            in first ++ second
+    )
+
+export cases : List Case
+cases =
+  [
+    caseOf "region/bytes" checkBytes,
+    caseOf "region/reuse" checkReuse,
+    caseOf "region/empty" checkEmpty
+  ]
+
+checkBytes : Eff [TestActionOp, TestEnv] Unit
+checkBytes = check (expectEq "region/bytes" "xyxyxyxy" big)
+
+checkReuse : Eff [TestActionOp, TestEnv] Unit
+checkReuse = check (expectEq "region/reuse" "abcd" reuse)
+
+checkEmpty : Eff [TestActionOp, TestEnv] Unit
+checkEmpty =
+  let
+    s = Region.withRegion (\r => Region.finish r)
+  in check (expectEq "region/empty" "" s)

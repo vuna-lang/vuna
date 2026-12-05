@@ -1,0 +1,134 @@
+# Region：作用域字节缓冲与线性令牌
+
+**现状**：v1 已落地 `Base.Container.Region`（作用域字节缓冲 + `linear newtype` 令牌），
+三端（OCaml / WASM / Native）走同一组原语；只含原始字节 payload，**不承载 GC 指针对象**。
+本页记录设计口径、逃逸规则、跨后端表示、读数与下一刀的位置。
+
+## 1. 目标与边界
+
+E7（gh#637）的终态是「生成程序与编译器自身都尽量零 GC」。P1 先做最小的
+**region / arena 切片**：
+
+- 一块作用域内有效的字节缓冲，写路径**不建逐字节 cons**，也不产生每次操作的堆对象；
+- 作用域结束时整块释放（OCaml 交给 GC，WASM / Native 由各自的所有权模型回收）；
+- GC **不扫描** payload：OCaml 是 `bytes`，WASM 是 `(array i8)`，Native 是 leaf 块；
+- 令牌用线性类型保证「写链恰好消费一次」，不能把区域带出普通数据路径。
+
+v1 **不做**：含 GC 指针的 region 对象、注册根、确定性 drop / RAII、borrow checker、
+全语言零 GC。这些在 P2/P3 及 gh#105 里再讨论。
+
+## 2. API
+
+```vuna
+import Base.Container.Region as Region
+
+build : String
+build =
+  Region.withRegion (
+      \r =>
+        let
+          r1 = Region.appendByte r 104
+          r2 = Region.appendString r1 "i"
+        in Region.finish r2
+    )
+```
+
+| 入口 | 语义 |
+| --- | --- |
+| `withRegion : (Region -> a) -> a` | 分配空缓冲，把线性令牌交给 body；body 必须恰好消费令牌 |
+| `appendByte : (1 r : Region) -> Int -> Region` | 追加一个字节（取低 8 位），返回同一令牌 |
+| `appendString : (1 r : Region) -> String -> Region` | 追加字节串 |
+| `snapshot : (1 r : Region) -> Snapshot` | 取快照（`String`）并保留令牌；`MkSnapshot r s` 解构后可继续写 |
+| `clear : (1 r : Region) -> Region` | 清空内容（容量保留），用于逐 token 复用 scratch |
+| `finish : (1 r : Region) -> String` | 消费令牌，返回最终串 |
+
+表示：`Region` 是 `linear newtype` 包住隐藏的 `@vuna@MBuffer`，位置透明、**每次写操作不分配包装对象**。
+`Snapshot` 是线性对（令牌 + 非线性的 `String`），只在需要「取快照后继续写」时用。
+
+### 2.1 写法约束
+
+- 令牌必须作为**最后一个参数**穿过 helper：`fill : Int -> (1 r : Region) -> Region`，
+  调用 `fill n r`。curried 多参数里线性参数在前会被判成线性闭包逃逸。
+- 线性值不能进 `List` / `Maybe` / `(,)` 这类 ω 字段容器，也不能被普通函数返回
+  （`TC_LinearOverused` / `TC_LinearCaptureEscapes`）。
+- 把线性结果直接传给内建原语/通用函数时，先把结果 `let` 出来再用；
+  应用位置按参数 Rig 缩放，ω 参数会把整段表达式的用量放大（见 [qtt.md](qtt.md) §6）。
+
+## 3. 逃逸规则：线性够用吗？
+
+**结论：线性只保证「不重复消费」，不保证「不逃逸」。** 当前实现允许：
+
+```vuna
+-- 能过类型检查：函数返回类型本身是线性类型，不触发 TC_LinearTopLevel。
+escape : Int -> Region.Region
+escape _ = Region.withRegion (\r => r)
+```
+
+逃逸出来的令牌没有被 `finish` 消费，区域因此不会在作用域结束时释放——**这是资源泄漏，
+不是 use-after-free**：释放只能由消费令牌的 `finish` 触发，线性性阻止同一令牌被关闭两次。
+在 v1 的语义里这是安全的，但破坏了「作用域结束即整块释放」的承诺。
+
+要做到**编译期完全拒绝逃逸**，需要 rank-2 / existential 封印（`withRegion` 的 body
+对结果类型 `a` 做全称量化，`a` 不能统一成令牌类型）。语言目前没有这个量化
+（[effects.md](effects.md) §10 已把高阶效应类型列为非目标），所以：
+
+- v1 接受「线性 + 文档 / 测试守」的逃逸边界；
+- 需要强保证时再在 gh#105 下评估最小 rank-2 / existential 扩展，不在本切片里做。
+
+## 4. 跨后端与零分配
+
+三个后端复用已有的 `@vuna@MBuffer` 存储，只新增**纯原语**：写操作直接返回同一个隐藏句柄，
+避免 `Eff` thunk 每次调用分配，也让优化器看到「结果被后续写链使用」而不会删掉写操作。
+
+| 后端 | 存储 | 新原语实现 |
+| --- | --- | --- |
+| OCaml | `bytes`（payload 不被 GC 扫描） | `dtp_regionAppend*` 调用 `dtp_mbuf*` 后返回同一句柄 |
+| WASM | `$buf { data: (array i8), len, cap }` | `$rt_regionAppend*` 调用 `$rt_mbuf*` 后返回 `$p0` |
+| Native | `[data][len][cap]`（data 是 leaf 块） | `mbuf_append_ref` / `mbuf_append_char_ref` / `mbuf_clear_ref` 返回句柄 |
+
+OCaml 侧同时把 `@vuna@MBuffer` 的内部表示从 `(bytes * int) ref` 改成「`ref` 指向可变记录」：
+旧实现每次追加都分配一个 `(bytes, len)` pair；现在只原地改 `len`（容量增长时才换 `bytes`）。
+这一条对 `Base.Container.MutBuffer` 同样生效。
+
+### 4.1 微读数（stage1，OCaml 后端）
+
+构造 200000 字节的串（逐字节追加）：
+
+| 实现 | `minor_words` | `major_words` | `minor_collections` | `top_heap_words` |
+| --- | --- | --- | --- | --- |
+| `List Int` + `reverse` + `strPack`（词法当前写法） | 1048785 | 206 | 2 | 638976 |
+| `Region`（`appendByte` 链 + `finish`） | **199** | 0 | 1 | 36864 |
+
+region 路径的分配只剩初始 16 字节缓冲与倍增时的几次拷贝，payload 与最终串都不进年轻代扫描。
+
+## 5. 第一刀落在哪里
+
+暖 store `check packages/compiler` 的分配归因里，最大头仍是持久 `HashMap` 的 `Array.copy`
+（约 11% 采样）、数组读与字符串切片；词法器按字符 cons 的部分约 3%。因此 region 的
+**第一刀不直接瞄准编译器总分配**，而是：
+
+1. 先证明「同一条 parse / decode 负载上，region 版本的 GC 次数 / peak RSS / 分配量可复现下降」；
+2. 候选落点：`Frontend/Lexer` 的 token 文本收集（`collectIdent` / `collectOp` / 注释 /
+   模板文本目前都是 `List Int` 累加后 `strPack`），以及 `Compiler.Base.Store` 的头行解析
+   （≤512 字节前缀的 `strUnpack`）；
+3. 验收口径用现有 `compiler/dt` / `compiler/effect_common` 负载与 P0.1 的 GC 指标
+   （minor GC / peak RSS / allocated words），不新建独立基准程序。
+
+注意：单行标识符本身是源串的连续切片，`strSubstring` 可能比 region 更省一次拷贝；
+region 的优势在**多段拼接**（模板文本、转义、跨行注释、编码器输出）。所以第一刀优先
+选「多段写」而不是「单段切片」。
+
+## 6. 后续
+
+- 把 lexer 的 token/模板文本收集切成「单段走 `strSubstring`、多段走 region」；
+- Store 头行解析去 `strUnpack`（P0 级，独立于 region）；
+- 评估 rank-2 / existential 封印（gh#105），让逃逸在类型层被拒；
+- P2 的所有权 / 确定性释放、P3 的 borrow checker 再往含 GC 指针的对象推进。
+
+## 相关阅读
+
+- 可变容器与 `MutOp`：[effects.md](effects.md) §8.8；容器清单：[stdlib.md](stdlib.md)
+- 线性用量规则：[qtt.md](qtt.md)
+- 原语与后端：[primitives.md](primitives.md)、[wasm.md](wasm.md)、[native-runtime.md](native-runtime.md)
+- 性能与 GC 读数：[performance.md](performance.md)、[performance-hotspots.md](performance-hotspots.md)
+- 目标形态与非目标：[architecture-target.md](../architecture-target.md)

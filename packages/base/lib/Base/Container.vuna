@@ -16,5 +16,6 @@ export module Base.Container.Queue as Queue
 export module Base.Container.TreeMap as TreeMap
 export module Base.Container.TreeSet as TreeSet
 export module Base.Container.PriorityQueue as PriorityQueue
+export module Base.Container.Region as Region
 export module Base.Container.Array as Array
 export module Base.Data.Sort as Sort

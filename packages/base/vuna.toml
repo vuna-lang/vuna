@@ -24,6 +24,7 @@ modules = [
   "Base.Container.MutVec",
   "Base.Container.PriorityQueue",
   "Base.Container.Queue",
+  "Base.Container.Region",
   "Base.Container.TreeMap",
   "Base.Container.TreeSet",
   "Base.Data",
