@@ -191,7 +191,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
   `VUNA_PKG_STATE=... vuna check <dep>` 再测。
 - **「同一份工作做两遍」的排查入口**：`iface-skip partial ... missing=<模块列表>` 一眼指出
   导出面里哪些模块没进入口闭包（包级入口应由 `[export].modules` 额外根自动并入；漏了先查
-  `Loader.Flatten` 的额外根或单文件入口）；修好后同一处会打印 `iface-write=N/N` +
+  `Loader.Load` 的额外根或单文件入口）；修好后同一处会打印 `iface-write=N/N` +
   `check-lib-skip covered=M`。包 `[export]` 少模块 ⇒ 永远跑全量（`check app/Main.vuna`
   实测每轮 27–33 s 不收敛），这是**设计如此**，不是 bug。
 - **签名/告警不变式的验收方式**：这类「只改容器不改语义」的优化，除了增长率表，还要

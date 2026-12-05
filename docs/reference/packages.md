@@ -245,7 +245,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 "Vuna.Compiler.Lowering" = ["Vuna.Compiler.Core", "Vuna.Compiler.Elab", "Vuna.Target.Ocaml"]
 ```
 
-语义（实现 `Vuna.Compiler.Loader.Layers`，由 `Loader.Flatten` 在加载完成后跑一次）：
+语义（实现 `Vuna.Compiler.Loader.Layers`，由 `Loader.Load` 在加载完成后跑一次）：
 
 - **键必须加引号**：写 `"Vuna.Compiler.X" = [...]`。裸 dotted key（`Vuna.Compiler.X = [...]`）
   会被 TOML 解成嵌套表，报 `PKG_LayerKeyMustBeQuoted`。

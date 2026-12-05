@@ -12,7 +12,7 @@ module Typed.RuntimeTable where
 
 import Base
 import Vuna.Ir.Model
-import Vuna.Ir.Runtime
+import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
 import Vuna.Target.Wasm.Runtime
 import Test.Case

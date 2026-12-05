@@ -6,13 +6,13 @@ import Base.Data.Nat as Nat
 import qualified Base.Data.Vec as Vec
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Tuple
+import Vuna.Compiler.Base.TupleArity
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstView
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Base.Diagnostics.Frontend
 import Vuna.Compiler.Frontend.Lexer
-import Vuna.Compiler.Frontend.Parser.Support
+import Vuna.Compiler.Frontend.Parser.State
 
 -- ---------------------------------------------------------------
 -- 诊断位置：parser 的每条诊断都带当前 token 的 span（EOF 退到最后消费位置）。

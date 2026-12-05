@@ -9,10 +9,10 @@ run: d=$(cd "$VUNA_SUITE_ROOT" && pwd); uri="file://$d/lib/Vuna/Interp.vuna"; lo
 read: $TMPDIR/lsp-big-iface.diag
 out-equals-file: $TMPDIR/lsp-big-full.diag
 # D) REPL：同进程多次求值复用 termAux 缓存（依赖接口路径），结果不变。
-run: cd "$VUNA_SUITE_ROOT" && printf 'import Vuna.Compiler.Driver.Dt.Aux\n1 + 1\n2 + 2\n3 + 3\n:q\n' | "$VUNA" repl 2>&1
+run: cd "$VUNA_SUITE_ROOT" && printf 'import Vuna.Compiler.Driver.Dt.SessionCache\n1 + 1\n2 + 2\n3 + 3\n:q\n' | "$VUNA" repl 2>&1
 out-contains: vuna> 2
 out-contains: vuna> 4
 out-contains: vuna> 6
 out-not-contains: TC_
-run: cd "$VUNA_SUITE_ROOT" && printf 'import Vuna.Compiler.Driver.Dt.Aux\n1 + 1\n:reset\n2 + 2\n:q\n' | "$VUNA" repl 2>&1
+run: cd "$VUNA_SUITE_ROOT" && printf 'import Vuna.Compiler.Driver.Dt.SessionCache\n1 + 1\n:reset\n2 + 2\n:q\n' | "$VUNA" repl 2>&1
 out-contains: vuna> 4

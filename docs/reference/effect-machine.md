@@ -37,7 +37,7 @@ ContFrame    = { k, prompt }   -- prompt = 所属 handler frame（delimited）
 ```
 
 - **派发 id**：`keyId` / `nameId` 是路由串 `(key, name)` 的整数 id（`effectId`：FNV-1a
-  32 位取低 30 位）。Lowering 的 `Ir.Dispatch` 在 `sendCore` / `performCore` /
+  32 位取低 30 位）。Lowering 的 `Ir.EffectDispatch` 在 `sendCore` / `performCore` /
   `handleCore*` / `handleWith*` 的调用点把字面量折成常量、变量留给运行时；机器与 OCaml
   运行时的 handler 匹配因此只比整数。展示名仍随 `*Id` 原语传入，只用于未处理效应的诊断。
 
@@ -226,9 +226,9 @@ axiom Obj : Type
 
 落地清单（一轮内完成，逐项可验收）：
 
-1. `Base/Intrinsics.vuna`：`IType` 增 `IObj`（追加在末尾，保持既有 tag 顺序），
+1. `Base/Intrinsics.vuna`：`BuiltinTy` 增 `IObj`（追加在末尾，保持既有 tag 顺序），
    两个 intrinsic 条目；
-2. `Lowering/Ty.vuna` 的 `renderTyIntrinsicWith`：`IObj -> IrTyOpaque`；
+2. `Lowering/TypeRender.vuna` 的 `renderTyIntrinsicWith`：`IObj -> IrTyOpaque`；
 3. wasm：`RtFunc 1 "$rt_erase"`（identity）；OCaml：`Obj.repr` / `Obj.obj`；
    native：identity（现有 `eraseFn`）；
 4. 夹具：一个把 `Int`/`闭包`/数据值经 `Obj` 往返的程序，三端输出一致

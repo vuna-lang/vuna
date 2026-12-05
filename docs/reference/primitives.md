@@ -13,7 +13,7 @@
 | 术语 | 含义 |
 | --- | --- |
 | primitive 类型 | `Int` / `String`：没有 `data` 声明，表示与字面量由编译器提供 |
-| intrinsic | `Base.Intrinsics.allIntrinsics` 的一条：名字、签名形状（`IType`）、核心求值归约标签（`IntrinsicOp`）、runtime 表达式、是否对源码可见 |
+| intrinsic | `Base.Intrinsics.allIntrinsics` 的一条：名字、签名形状（`BuiltinTy`）、核心求值归约标签（`IntrinsicOp`）、runtime 表达式、是否对源码可见 |
 | runtime helper | 生成产物 `Vuna_runtime.ml` 里的 OCaml 函数（`bi_*` / `dtp_*` / `dt_show_string`）；`bi_*` 不对用户源码可见 |
 | 效果原语 | `intrinsicReturnsEff` 的 intrinsic：隐藏的 `@vuna@prim_eff_*`（`Eff []` 动作叶子）；可见的只有 `effTimeUs` |
 | 宿主层 | 用户面经 `Base.Effect.*` 标签 + handler；宿主原语（`@vuna@prim_eff_*` / `@vuna@host@*`）只有第一方包可引用，只由 base handler 使用 |
@@ -55,7 +55,7 @@
 
 
 - `True` / `False` 精化为核心 `TBool`，codegen 的运行时表示是 OCaml `bool`：canonical Bool
-  族**不生成变体声明**（`Lowering.Env.rtDatasOf` 按 canonical 族表剔除 `FamReprBool` /
+  族**不生成变体声明**（`Lowering.Context.rtDatasOf` 按 canonical 族表剔除 `FamReprBool` /
   `FamReprNat`）。
 - **没有短名 / `lastName` 判定，也没有「全局构造子放行」**：`True` / `False` / `Cons` /
   `Nil` 与其他构造子一样经 import 的导出表解析（`Prelude` 自动注入 `Base.Data.Bool` /
@@ -226,7 +226,7 @@
 - 效果原语的 runtime 表达仍是「立即算完的 OCaml 表达式」，由 `effThunkText` 按 arity
   包成 `MkEff` thunk（`fun args -> fun (_ : int) -> rt args`；零参 `fun (_ : int) -> rt`）。
 - `arrayFromList` / `arrayToList` 依赖 canonical `Base.Data.List.List` 桥接（契约里
-  `irRtBridgesList = True`，实现见 `Target.Ocaml.Runtime`）；完整的桥接清单与缺失时的诊断见 §9。
+  `irRtBridgesList = True`，实现见 `Target.Ocaml.RuntimeSym`）；完整的桥接清单与缺失时的诊断见 §9。
 - `@vuna@prim_dynToArray` 把 `MDynArray` 的已用前缀复制成不可变 `Array`（O(n)）；
   `Array.map` / `Array.init` 用它冻结 `MutDynArray` 的构建结果。`MutDynArray.toList` 在 base
   里按下标读取，不占新原语。
@@ -304,7 +304,7 @@
 读 → 算 → 写与失败收成 `Result`，`107` 覆盖 Console / Clock / Env / Args / Tty 的并行 runner，
 native `96` 与 ocaml `95` 分别覆盖 Process / Net 的 `Result` runner。
 
-**target 能力**：`Ir.Runtime.irRtTargets` 是唯一判据。同步原语（Mutex / Condvar / Atomic）是
+**target 能力**：`Ir.RuntimeContract.irRtTargets` 是唯一判据。同步原语（Mutex / Condvar / Atomic）是
 `["ocaml","native"]`；调度子集（spawn / join / detach / yield / id / parallelism）三端都支持，wasm 上按
 单线程顺序退化（`spawn` 立即执行、`join` 读回、`parallelism = 1`）。
 

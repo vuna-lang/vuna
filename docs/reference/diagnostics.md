@@ -62,7 +62,7 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
   记录/派生兜底路径。
 
 **前端位置**：Lexer 在字符游标处、Parser 在**产生点**用当前 token 的 span
-构造 `LX_`/`PS_` 诊断（`lexErrAt` / `psErrAt`；路径由 `Loader.Flatten` 经
+构造 `LX_`/`PS_` 诊断（`lexErrAt` / `psErrAt`；路径由 `Loader.Load` 经
 `withSpanFileIfEmpty` 注入）；Resolver 在 `EVar`/模式/限定名/类型表达式边界
 `withFallbackSpan`，Loader 的导入点用 `Import.importSpan`。没有「首条解析诊断无位置」
 的兼容特例，也没有 `attachParsePath` 的 context-label 兜底。确实无源码位置的码登记在
@@ -125,7 +125,7 @@ do-binder 都由精化时填入。改名建议的编辑 span 也必须恰好覆�
 
 warning 的**通道**没有进程内全局收集器：Elab 期 `warnAt*`
 （`Elab/Usage.vuna`）把诊断追加进显式状态 `Ec.ecWarnings`，精化出口挂到
-`DtProgram.dtProgWarnings`；loader 的 unused-import（`Loader/Flatten.vuna` 的
+`DtProgram.dtProgWarnings`；loader 的 unused-import（`Loader/Load.vuna` 的
 `unusedImportWarnings`）与入口路径的 `UN_UnusedDefinition`（`Driver/Dt/Check.vuna`）直接返回
 诊断列表。驱动层把三者按 loader → elab → unused-def 的顺序拼成
 `CheckedPackage.checkedWarnings` / check 入口的返回值；`-W` / `--deny-warnings` / LSP

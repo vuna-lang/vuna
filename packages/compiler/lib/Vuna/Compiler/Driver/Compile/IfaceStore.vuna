@@ -27,10 +27,10 @@ import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Compile.Scan
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Packages.State
-import Vuna.Compiler.Loader.Addr
-import Vuna.Compiler.Loader.Closure
-import Vuna.Compiler.Loader.Fingerprint
+import Vuna.Compiler.Frontend.Packages.StateDir
+import Vuna.Compiler.Loader.ContentAddress
+import Vuna.Compiler.Loader.ClosureGraph
+import Vuna.Compiler.Loader.CompilerId
 import Vuna.Compiler.Loader.Modules
 import Base.Data.List as List
 import Base.Data.String as String

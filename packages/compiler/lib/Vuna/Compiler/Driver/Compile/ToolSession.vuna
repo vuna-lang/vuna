@@ -13,7 +13,7 @@ import Base.Container.HashMap as HashMap
 import Base.Data.Maybe as Maybe
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Packages.Pkg
@@ -24,7 +24,7 @@ import Vuna.Compiler.Driver.Compile.Scan
 import Vuna.Compiler.Driver.Compile.IfaceStore
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Base.Obs
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Clock as EffClock
@@ -75,7 +75,7 @@ toolEnabled =
     pure (v /= "0")
 
 -- 从起点名单沿 header 的 import 边做传递闭包（不读模块文件；header 已在内存）。
--- 算法与 LSP 的接口闭包共用 `Loader.Closure.reachableFrom`。
+-- 算法与 LSP 的接口闭包共用 `Loader.ClosureGraph.reachableFrom`。
 importClosureOf : List ClosureMod -> List String -> List String
 importClosureOf mods starts = reachableFrom closureModName closureModImports starts mods
 

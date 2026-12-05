@@ -10,9 +10,9 @@ import Vuna.Compiler.Base.Obs
 import Base.Data.String as String
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Driver.Iface
-import Vuna.Compiler.Driver.Dt.Core
+import Vuna.Compiler.Driver.Dt.Util
 import Vuna.Compiler.Driver.Dt.ElabStart
 import Vuna.Compiler.Driver.Dt.Visibility
 import Vuna.Compiler.Driver.Dt.Materialize

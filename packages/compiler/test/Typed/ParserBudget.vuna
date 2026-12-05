@@ -1,7 +1,7 @@
 -- parser 的 fuel 预算：`stateFuel` 必须覆盖「每 token 至多 N 步」的不变量，
 -- 并且 malformed input 走的仍是语法错误路径（不是 fuel 耗尽的内部错误）。
 --
--- 这里锁的是 `Parser/Support.stateFuelCovers` 那一侧：预算构造（`stateFuelFor`）与
+-- 这里锁的是 `Parser/State.stateFuelCovers` 那一侧：预算构造（`stateFuelFor`）与
 -- 断言下界（`fuelCoversTokens`）必须一致，剩余 token 数从 0 扫到一批边界值都对得上。
 -- 零 token 递减链的步数上界仍是人工审计结论，依赖文法；机器只能保证「预算不低」。
 module Typed.ParserBudget where
@@ -10,7 +10,7 @@ import Base
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
-import Vuna.Compiler.Frontend.Parser.Support
+import Vuna.Compiler.Frontend.Parser.State
 import Test.Case
 import Test.Kit
 

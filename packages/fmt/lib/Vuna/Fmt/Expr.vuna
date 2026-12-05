@@ -9,7 +9,7 @@ module Vuna.Fmt.Expr where
 import Base.Data.List as List
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Tuple
+import Vuna.Compiler.Base.TupleArity
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Fixity
 import Vuna.Compiler.Frontend.Lexer

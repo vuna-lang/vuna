@@ -15,7 +15,7 @@ import Vuna.Compiler.Base.Diagnostics.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Frontend.AstQuery
+import Vuna.Compiler.Frontend.AstWeight
 
 -- | 一条 record 字段的结构化元数据。`recordFieldIndex` 是声明序号（也是降级后
 -- 构造子里的位置参数序号）；`recordFieldType` 仍带源码 span，供 `HasField` 实例生成。

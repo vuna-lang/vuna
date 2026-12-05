@@ -68,10 +68,10 @@ eqRuntimeName method "Float" = if isEqShort method then OkC "bi_eq_float" else O
 eqRuntimeName method tyName = ErrC (tcMsg (OpOnlyIntString method tyName) [method, tyName])
 
 -- ---------------------------------------------------------------
--- IType → Core Term
+-- BuiltinTy → Core Term
 -- ---------------------------------------------------------------
 -- 签名里的类型变量用名字 + binder 环境换成 de Bruijn（Array / @vuna@Cell 等
--- 内建类型构造子的签名带隐式 `{a : Type}`）。所有 IType 都是闭项或无自由变量。
+-- 内建类型构造子的签名带隐式 `{a : Type}`）。所有 BuiltinTy 都是闭项或无自由变量。
 indexOfNameGo : String -> List String -> Int -> Maybe Int
 indexOfNameGo name [] i = Nothing
 indexOfNameGo name (x :: rest) i = if x == name then Just i else indexOfNameGo name rest (i + 1)
@@ -79,10 +79,10 @@ indexOfNameGo name (x :: rest) i = if x == name then Just i else indexOfNameGo n
 indexOfName : String -> List String -> Maybe Int
 indexOfName name env = indexOfNameGo name env 0
 
-ityToTerm : IType -> Term
+ityToTerm : BuiltinTy -> Term
 ityToTerm ty = ityToTermEnv [] ty
 
-ityToTermEnv : List String -> IType -> Term
+ityToTermEnv : List String -> BuiltinTy -> Term
 ityToTermEnv env ITy = TType levelZero
 ityToTermEnv env IInt = intTy
 ityToTermEnv env IStr = strTy

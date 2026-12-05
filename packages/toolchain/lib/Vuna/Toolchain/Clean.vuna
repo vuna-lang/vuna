@@ -17,7 +17,7 @@ import Vuna.Compiler.Base.SkipDir
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Packages.Source
+import Vuna.Compiler.Frontend.Packages.Content
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Console as EffConsole
