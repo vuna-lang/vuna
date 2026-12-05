@@ -26,14 +26,14 @@ export data Tree k v : Type where
   -- | 节点：高度、键、值、左子树、右子树。
   Node : Int -> k -> v -> Tree k v -> Tree k v -> Tree k v
 
--- | 内部：以 `Int` 取两数较大者（高度计算用）。
-maxInt : Int -> Int -> Int
-maxInt a b = if a >= b then a else b
-
 -- | 内部：子树高度（空树为 0）。
 heightTree : Tree k v -> Int
 heightTree Leaf = 0
 heightTree (Node h _ _ _ _) = h
+
+-- | 内部：以 `Int` 取两数较大者（高度计算用）。
+maxInt : Int -> Int -> Int
+maxInt a b = if a >= b then a else b
 
 -- | 内部：构造节点并按子节点高度回填高度。
 mkTree : k -> v -> Tree k v -> Tree k v -> Tree k v
@@ -77,6 +77,22 @@ insertTree key val (Node _ k2 v2 l r) =
       (added, r2) => (added, rebalance k2 v2 l r2)
   else
     (False, mkTree k2 val l r)
+
+-- | 内部：缺失才插入。成功插入永远返回 `Node`，因此 `Leaf` 可作「键已存在、路径不变」
+--   的哨兵，递归每层不再分配 `(Bool, Tree)` 元组。
+insertIfAbsentTree : Ord k => k -> v -> Tree k v -> Tree k v
+insertIfAbsentTree key val Leaf = mkTree key val Leaf Leaf
+insertIfAbsentTree key val (Node _ k2 v2 l r) =
+  if key < k2 then
+    case insertIfAbsentTree key val l of
+      Leaf => Leaf
+      l2 => rebalance k2 v2 l2 r
+  else if k2 < key then
+    case insertIfAbsentTree key val r of
+      Leaf => Leaf
+      r2 => rebalance k2 v2 l r2
+  else
+    Leaf
 
 -- | 内部：删除最小项，返回被删项（空树 `Nothing`）与剩余树。
 popMinTree : Tree k v -> (Maybe (k, v), Tree k v)
@@ -148,6 +164,13 @@ export insert : Ord k => k -> v -> TreeMap k v -> TreeMap k v
 insert key val (TreeMap root n) =
   case insertTree key val root of
     (added, root2) => TreeMap root2 (if added then n + 1 else n)
+
+-- | 键缺失才插入；键已存在时**原样返回输入表**（不替换值、不复制路径）。
+export insertIfAbsent : Ord k => k -> v -> TreeMap k v -> TreeMap k v
+insertIfAbsent key val (TreeMap root n) =
+  case insertIfAbsentTree key val root of
+    Leaf => TreeMap root n
+    root2 => TreeMap root2 (n + 1)
 
 -- | 删除键；键不存在时原样返回（O(log n)）。
 export remove : Ord k => k -> TreeMap k v -> TreeMap k v
