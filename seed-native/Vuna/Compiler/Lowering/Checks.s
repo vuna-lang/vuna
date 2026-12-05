@@ -2862,7 +2862,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Checks_x46_checkErasureFuel:
   jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
   .L170:
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Core_x46_Nat_x46_natTermValue
+  call vuna_Vuna_x46_Compiler_x46_Core_x46_NatView_x46_natTermValue
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]

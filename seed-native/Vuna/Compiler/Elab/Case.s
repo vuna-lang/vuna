@@ -2242,7 +2242,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_unifyNatLiteral:
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov rdi, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Core_x46_Nat_x46_natView
+  call vuna_Vuna_x46_Compiler_x46_Core_x46_NatView_x46_natView
   mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2389,7 +2389,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_unifyNatLiteral:
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+8]
   mov rdi, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Core_x46_Nat_x46_natView
+  call vuna_Vuna_x46_Compiler_x46_Core_x46_NatView_x46_natView
   mov qword ptr [rbp-288], rax
   mov rdx, rax
   mov r15, [rdx]
@@ -2537,7 +2537,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_unifyNatLiteral:
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov rdi, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Core_x46_Nat_x46_natView
+  call vuna_Vuna_x46_Compiler_x46_Core_x46_NatView_x46_natView
   mov qword ptr [rbp-464], rax
   mov rdx, rax
   mov r14, [rdx]

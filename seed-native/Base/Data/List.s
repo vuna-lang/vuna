@@ -2550,4 +2550,54 @@ vuna_Base_x46_Data_x46_List_x46_filter_x36_s16:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_Base_x46_Data_x46_List_x46_foldl_x36_s60
+vuna_Base_x46_Data_x46_List_x46_foldl_x36_s60:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 64
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  .L218:
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-32], rax
+  mov rdx, rax
+  mov rax, [rdx]
+  mov qword ptr [rbp-40], rax
+  cmp qword ptr [rbp-40], 1
+  jne .L219
+  mov rdx, [rbp-32]
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-48], rax
+  mov rdx, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  mov rax, [rdx+16]
+  mov qword ptr [rbp-56], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-16], 0
+  imul rax, 1000003
+  mov r11, [rbp-48]
+  add rax, r11
+  mov qword ptr [rbp-16], rax
+  mov rax, [rbp-56]
+  mov qword ptr [rbp-24], rax
+  jmp .L218
+  .L219:
+  cmp qword ptr [rbp-40], 0
+  jne .L221
+  .L219x:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-16], 0
+  shl rax, 1
+  sar rax, 1
+  jmp .L222
+  .L221:
+  call rt_trap_impossible
+  .L222:
+  .L220:
+  mov rsp, rbp
+  pop rbp
+  ret
 .section .note.GNU-stack,"",@progbits

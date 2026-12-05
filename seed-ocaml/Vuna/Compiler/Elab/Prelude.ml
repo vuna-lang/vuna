@@ -43,42 +43,42 @@ let rec v_indexOfNameGo = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List
 let v_indexOfName = (fun (name : string) (env : string B_dData_dList.t_List) -> (((v_indexOfNameGo name) env) 0))
 
 # 86 "Vuna/Compiler/Elab/Prelude.vuna"
-let rec v_ityToTermEnv = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Base_dIntrinsics.t_IType) -> (match mc1 with
-  | Base_dIntrinsics.C_IType_IPiNat (dtb__5, dtb__6) -> (Core_dTerm.C_Term_TPi (dtb__5, true, Core_dTerm.C_Rig_Rig0, (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_natTypeName)), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ (dtb__5, mc0))) dtb__6)))
-  | Base_dIntrinsics.C_IType_IPi (dtb__7, dtb__8) -> (Core_dTerm.C_Term_TPi (dtb__7, true, Core_dTerm.C_Rig_Rig0, (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ (dtb__7, mc0))) dtb__8)))
-  | Base_dIntrinsics.C_IType_IAtomic -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_atomicTypeName))
-  | Base_dIntrinsics.C_IType_ICondvar -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_condvarTypeName))
-  | Base_dIntrinsics.C_IType_IMutex -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_mutexTypeName))
-  | Base_dIntrinsics.C_IType_IThread (dtb__9) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_threadTypeName)), ((v_ityToTermEnv mc0) dtb__9), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_IMBuffer -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_mbufferTypeName))
-  | Base_dIntrinsics.C_IType_IMDynArray (dtb__10) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_mdynArrayTypeName)), ((v_ityToTermEnv mc0) dtb__10), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_IMArray (dtb__11) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_marrayTypeName)), ((v_ityToTermEnv mc0) dtb__11), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_ICell (dtb__12) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_cellTypeName)), ((v_ityToTermEnv mc0) dtb__12), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_IVec (dtb__13, dtb__14) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_vecTypeName)), ((v_ityToTermEnv mc0) dtb__13), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), ((v_ityToTermEnv mc0) dtb__14), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_IArray (dtb__15) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_arrayTypeName)), ((v_ityToTermEnv mc0) dtb__15), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_IVar (dtb__16) -> (match ((v_indexOfName dtb__16) mc0) with
+let rec v_ityToTermEnv = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Base_dIntrinsics.t_BuiltinTy) -> (match mc1 with
+  | Base_dIntrinsics.C_BuiltinTy_IPiNat (dtb__5, dtb__6) -> (Core_dTerm.C_Term_TPi (dtb__5, true, Core_dTerm.C_Rig_Rig0, (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_natTypeName)), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ (dtb__5, mc0))) dtb__6)))
+  | Base_dIntrinsics.C_BuiltinTy_IPi (dtb__7, dtb__8) -> (Core_dTerm.C_Term_TPi (dtb__7, true, Core_dTerm.C_Rig_Rig0, (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ (dtb__7, mc0))) dtb__8)))
+  | Base_dIntrinsics.C_BuiltinTy_IAtomic -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_atomicTypeName))
+  | Base_dIntrinsics.C_BuiltinTy_ICondvar -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_condvarTypeName))
+  | Base_dIntrinsics.C_BuiltinTy_IMutex -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_mutexTypeName))
+  | Base_dIntrinsics.C_BuiltinTy_IThread (dtb__9) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_threadTypeName)), ((v_ityToTermEnv mc0) dtb__9), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_IMBuffer -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_mbufferTypeName))
+  | Base_dIntrinsics.C_BuiltinTy_IMDynArray (dtb__10) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_mdynArrayTypeName)), ((v_ityToTermEnv mc0) dtb__10), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_IMArray (dtb__11) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_marrayTypeName)), ((v_ityToTermEnv mc0) dtb__11), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_ICell (dtb__12) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_cellTypeName)), ((v_ityToTermEnv mc0) dtb__12), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_IVec (dtb__13, dtb__14) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_vecTypeName)), ((v_ityToTermEnv mc0) dtb__13), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), ((v_ityToTermEnv mc0) dtb__14), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_IArray (dtb__15) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_arrayTypeName)), ((v_ityToTermEnv mc0) dtb__15), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_IVar (dtb__16) -> (match ((v_indexOfName dtb__16) mc0) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__17) -> (Core_dTerm.C_Term_TVar (dtb__16, dtb__17, { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = 0; Base_dSource.f_Span_spanStartCol = 0; Base_dSource.f_Span_spanEndLine = 0; Base_dSource.f_Span_spanEndCol = 0; Base_dSource.f_Span_spanStartOffset = 0; Base_dSource.f_Span_spanEndOffset = 0 }))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Core_dTerm.C_Term_TGlobal (dtb__16))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dIntrinsics.C_IType_ILinFun (dtb__18, dtb__19) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_linFunTypeName)), ((v_ityToTermEnv mc0) dtb__18), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), ((v_ityToTermEnv mc0) dtb__19), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_IFun1 (dtb__20, dtb__21) -> (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_Rig1, ((v_ityToTermEnv mc0) dtb__20), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ ("_", mc0))) dtb__21)))
-  | Base_dIntrinsics.C_IType_IFun (dtb__22, dtb__23) -> (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_RigOmega, ((v_ityToTermEnv mc0) dtb__22), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ ("_", mc0))) dtb__23)))
-  | Base_dIntrinsics.C_IType_IGlobal (dtb__24) -> (Core_dTerm.C_Term_TGlobal (dtb__24))
-  | Base_dIntrinsics.C_IType_IEffHost (dtb__25) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effTypeName)), (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowConsCtor, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effNamedName)), (Core_dTerm.C_Term_TStr (Base_dIntrinsics.v_effDefaultInstance)), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effHostOpName)), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)); B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowNilCtor, B_dData_dList.C_List_Nil)); B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, B_dData_dList.C_List_Nil)))))), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), ((v_ityToTermEnv mc0) dtb__25), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_IEff (dtb__26) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effTypeName)), (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowNilCtor, B_dData_dList.C_List_Nil)), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), ((v_ityToTermEnv mc0) dtb__26), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_IList (dtb__27) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_listFamilyName)), ((v_ityToTermEnv mc0) dtb__27), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
-  | Base_dIntrinsics.C_IType_INat -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_natTypeName))
-  | Base_dIntrinsics.C_IType_IBool -> v_boolTy
-  | Base_dIntrinsics.C_IType_IFloat -> v_floatTy
-  | Base_dIntrinsics.C_IType_IStr -> v_strTy
-  | Base_dIntrinsics.C_IType_IInt -> v_intTy
-  | Base_dIntrinsics.C_IType_ITy -> (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero))
+  | Base_dIntrinsics.C_BuiltinTy_ILinFun (dtb__18, dtb__19) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_linFunTypeName)), ((v_ityToTermEnv mc0) dtb__18), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), ((v_ityToTermEnv mc0) dtb__19), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_IFun1 (dtb__20, dtb__21) -> (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_Rig1, ((v_ityToTermEnv mc0) dtb__20), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ ("_", mc0))) dtb__21)))
+  | Base_dIntrinsics.C_BuiltinTy_IFun (dtb__22, dtb__23) -> (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_RigOmega, ((v_ityToTermEnv mc0) dtb__22), ((v_ityToTermEnv (B_dData_dList.C_List__x58__x58_ ("_", mc0))) dtb__23)))
+  | Base_dIntrinsics.C_BuiltinTy_IGlobal (dtb__24) -> (Core_dTerm.C_Term_TGlobal (dtb__24))
+  | Base_dIntrinsics.C_BuiltinTy_IEffHost (dtb__25) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effTypeName)), (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowConsCtor, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effNamedName)), (Core_dTerm.C_Term_TStr (Base_dIntrinsics.v_effDefaultInstance)), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effHostOpName)), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)); B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowNilCtor, B_dData_dList.C_List_Nil)); B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, B_dData_dList.C_List_Nil)))))), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), ((v_ityToTermEnv mc0) dtb__25), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_IEff (dtb__26) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effTypeName)), (Core_dTerm.C_Term_TCon (Base_dIntrinsics.v_effRowNilCtor, B_dData_dList.C_List_Nil)), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty)), ((v_ityToTermEnv mc0) dtb__26), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_IList (dtb__27) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_listFamilyName)), ((v_ityToTermEnv mc0) dtb__27), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))
+  | Base_dIntrinsics.C_BuiltinTy_INat -> (Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_natTypeName))
+  | Base_dIntrinsics.C_BuiltinTy_IBool -> v_boolTy
+  | Base_dIntrinsics.C_BuiltinTy_IFloat -> v_floatTy
+  | Base_dIntrinsics.C_BuiltinTy_IStr -> v_strTy
+  | Base_dIntrinsics.C_BuiltinTy_IInt -> v_intTy
+  | Base_dIntrinsics.C_BuiltinTy_ITy -> (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 83 "Vuna/Compiler/Elab/Prelude.vuna"
-let v_ityToTerm = (fun (ty : Base_dIntrinsics.t_IType) -> ((v_ityToTermEnv B_dData_dList.C_List_Nil) ty))
+let v_ityToTerm = (fun (ty : Base_dIntrinsics.t_BuiltinTy) -> ((v_ityToTermEnv B_dData_dList.C_List_Nil) ty))
 
 # 150 "Vuna/Compiler/Elab/Prelude.vuna"
 let[@tail_mod_cons] rec v_typeCtorKindTerm = (fun (arity : int) -> (if (arity <= 0) then (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)) else (Core_dTerm.C_Term_TPi ("_", false, Core_dTerm.C_Rig_Rig0, (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)), (v_typeCtorKindTerm (arity - 1))))))
@@ -93,7 +93,7 @@ let v_preludeValueGlobals = ((B_dData_dList.v_map (fun (i : Base_dIntrinsics.t_I
 let v_internalValueGlobals = ((B_dData_dList.v_map (fun (i : Base_dIntrinsics.t_Intrinsic) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dIntrinsics.v_intrinsicName i); B_dData_dTuple.f_Tuple2_t2_u1 = (v_ityToTerm (Base_dIntrinsics.v_intrinsicSignature i)) })) Base_dIntrinsics.v_internalIntrinsics)
 
 # 175 "Vuna/Compiler/Elab/Prelude.vuna"
-let v_compilerHelperGlobals = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Base_dIntrinsics.v_discardLinFunName; B_dData_dTuple.f_Tuple2_t2_u1 = (v_ityToTerm (Base_dIntrinsics.C_IType_IPi ("a", (Base_dIntrinsics.C_IType_IPi ("b", (Base_dIntrinsics.C_IType_IFun1 ((Base_dIntrinsics.C_IType_ILinFun ((Base_dIntrinsics.C_IType_IVar ("a")), (Base_dIntrinsics.C_IType_IVar ("b")))), (Base_dIntrinsics.C_IType_IGlobal (Base_dIntrinsics.v_unitTypeName))))))))) }, B_dData_dList.C_List_Nil))
+let v_compilerHelperGlobals = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Base_dIntrinsics.v_discardLinFunName; B_dData_dTuple.f_Tuple2_t2_u1 = (v_ityToTerm (Base_dIntrinsics.C_BuiltinTy_IPi ("a", (Base_dIntrinsics.C_BuiltinTy_IPi ("b", (Base_dIntrinsics.C_BuiltinTy_IFun1 ((Base_dIntrinsics.C_BuiltinTy_ILinFun ((Base_dIntrinsics.C_BuiltinTy_IVar ("a")), (Base_dIntrinsics.C_BuiltinTy_IVar ("b")))), (Base_dIntrinsics.C_BuiltinTy_IGlobal (Base_dIntrinsics.v_unitTypeName))))))))) }, B_dData_dList.C_List_Nil))
 
 # 182 "Vuna/Compiler/Elab/Prelude.vuna"
 let v_preludeGlobals = ((B_dData_dList.v_append v_preludeTypeGlobals) ((B_dData_dList.v_append v_preludeValueGlobals) ((B_dData_dList.v_append v_compilerHelperGlobals) v_internalValueGlobals)))

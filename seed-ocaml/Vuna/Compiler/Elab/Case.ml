@@ -131,10 +131,10 @@ and v_unifyNatLiteral = (fun (ec : Elab_dTypes.t_Ec) (acc : (int, Core_dTerm.t_V
   | _ -> failwith "DT: impossible branch"
 ))
 # 163 "Vuna/Compiler/Elab/Case.vuna"
-and v_unifyNatView = (fun (ec : Elab_dTypes.t_Ec) (acc : (int, Core_dTerm.t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (depth : int) (fuel : int) (n : int) (other : Core_dTerm.t_Value) -> (match (Core_dNat.v_natView other) with
-  | Core_dNat.C_NatView_NatZero -> (if (n = 0) then (Base_dDiag.C_Check_OkC (acc)) else v_unifyErr)
-  | Core_dNat.C_NatView_NatSucc (dtb__95) -> (if (n <= 0) then v_unifyErr else ((((((v_unifyIdx ec) acc) depth) (fuel - 1)) (Core_dTerm.C_Value_VNat ((n - 1)))) dtb__95))
-  | Core_dNat.C_NatView_NatStuck -> (((((v_unifyIdxConv ec) acc) depth) (Core_dTerm.C_Value_VNat (n))) other)
+and v_unifyNatView = (fun (ec : Elab_dTypes.t_Ec) (acc : (int, Core_dTerm.t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (depth : int) (fuel : int) (n : int) (other : Core_dTerm.t_Value) -> (match (Core_dNatView.v_natView other) with
+  | Core_dNatView.C_NatView_NatZero -> (if (n = 0) then (Base_dDiag.C_Check_OkC (acc)) else v_unifyErr)
+  | Core_dNatView.C_NatView_NatSucc (dtb__95) -> (if (n <= 0) then v_unifyErr else ((((((v_unifyIdx ec) acc) depth) (fuel - 1)) (Core_dTerm.C_Value_VNat ((n - 1)))) dtb__95))
+  | Core_dNatView.C_NatView_NatStuck -> (((((v_unifyIdxConv ec) acc) depth) (Core_dTerm.C_Value_VNat (n))) other)
   | _ -> failwith "DT: impossible branch"
 ))
 # 171 "Vuna/Compiler/Elab/Case.vuna"

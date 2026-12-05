@@ -578,7 +578,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
   mov qword ptr [rbp-216], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Flatten_x46_opaqueBaseName_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Load_x46_opaqueBaseName_1]
   mov qword ptr [rbp-224], rax
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedOpaqueOf_1]
   mov qword ptr [rbp-232], rax
@@ -728,7 +728,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_ElabStart_x46_depProgramsOf:
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_ElabStart_x46_moduleOfIface:
   push rbp
   mov rbp, rsp
-  sub rsp, 192
+  sub rsp, 208
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L33:
@@ -755,85 +755,90 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_ElabStart_x46_moduleOfIface:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_msFixitiesOf
   mov qword ptr [rbp-80], rax
-  call rt_alloc16
+  mov rdi, [rbp-16]
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_msMacrosOf
   mov qword ptr [rbp-88], rax
+  call rt_alloc16
+  mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov qword ptr [rbp-96], rdx
+  mov qword ptr [rbp-104], rdx
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_msCachedOf
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-112], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedOpaqueOf
-  mov qword ptr [rbp-112], rax
+  mov qword ptr [rbp-120], rax
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_msExportsOf
-  mov qword ptr [rbp-120], rax
+  mov qword ptr [rbp-128], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_exportIndexOf
-  mov qword ptr [rbp-128], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Cst_x46_emptyFixityFacts]
   mov qword ptr [rbp-136], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Cst_x46_emptyFixityFacts]
+  mov qword ptr [rbp-144], rax
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_msCachedOf
-  mov qword ptr [rbp-144], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedInsts
   mov qword ptr [rbp-152], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_List_x46_length
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedInsts
   mov qword ptr [rbp-160], rax
   mov rdi, rax
-  call rt_nat_to_int
+  call vuna_Base_x46_Data_x46_List_x46_length
   mov qword ptr [rbp-168], rax
-  mov rax, 0
+  mov rdi, rax
+  call rt_nat_to_int
   mov qword ptr [rbp-176], rax
-  mov rdi, [rbp-168]
+  mov rax, 0
+  mov qword ptr [rbp-184], rax
+  mov rdi, [rbp-176]
   mov rsi, rax
   call rt_gt_int
-  mov qword ptr [rbp-184], rax
-  mov rdi, 96
+  mov qword ptr [rbp-192], rax
+  mov rdi, 104
   call rt_alloc_fast
-  mov qword ptr [rax+96], 0
   mov qword ptr [rax+104], 0
   mov qword ptr [rax+112], 0
-  mov qword ptr [rbp-192], rax
+  mov qword ptr [rbp-200], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-192]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-192]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-192]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-192]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-192]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-192]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-192]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+48], rax
-  mov rax, [rbp-96]
-  mov rdx, [rbp-192]
+  mov rax, [rbp-88]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+56], rax
-  mov rax, [rbp-112]
-  mov rdx, [rbp-192]
+  mov rax, [rbp-104]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+64], rax
-  mov rax, [rbp-128]
-  mov rdx, [rbp-192]
+  mov rax, [rbp-120]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+72], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-192]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+80], rax
-  mov rax, [rbp-184]
-  mov rdx, [rbp-192]
+  mov rax, [rbp-144]
+  mov rdx, [rbp-200]
   mov qword ptr [rdx+88], rax
+  mov rax, [rbp-192]
+  mov rdx, [rbp-200]
+  mov qword ptr [rdx+96], rax
   mov rax, rdx
   mov rsp, rbp
   pop rbp

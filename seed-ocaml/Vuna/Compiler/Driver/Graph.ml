@@ -6,36 +6,36 @@ and t_PlannedNode = { f_PlannedNode_pnNode : t_GraphNode; f_PlannedNode_pnAction
 and t_GraphStats = { f_GraphStats_gsNodes : int; f_GraphStats_gsEdges : int; f_GraphStats_gsExternal : int }
 
 # 47 "Vuna/Compiler/Driver/Graph.vuna"
-let v_sourceKeyOf = (fun (m : Loader_dClosure.t_ClosureMod) -> (Loader_dAddr.v_addrOf (B_dData_dList.C_List__x58__x58_ ("source", (B_dData_dList.C_List__x58__x58_ ((m).Loader_dClosure.f_ClosureMod_cmPkgKey, (B_dData_dList.C_List__x58__x58_ ((m).Loader_dClosure.f_ClosureMod_cmName, (B_dData_dList.C_List__x58__x58_ ((string_of_int (m).Loader_dClosure.f_ClosureMod_cmKey), B_dData_dList.C_List_Nil))))))))))
+let v_sourceKeyOf = (fun (m : Loader_dClosureGraph.t_ClosureMod) -> (Loader_dContentAddress.v_addrOf (B_dData_dList.C_List__x58__x58_ ("source", (B_dData_dList.C_List__x58__x58_ ((m).Loader_dClosureGraph.f_ClosureMod_cmPkgKey, (B_dData_dList.C_List__x58__x58_ ((m).Loader_dClosureGraph.f_ClosureMod_cmName, (B_dData_dList.C_List__x58__x58_ ((string_of_int (m).Loader_dClosureGraph.f_ClosureMod_cmKey), B_dData_dList.C_List_Nil))))))))))
 
 # 44 "Vuna/Compiler/Driver/Graph.vuna"
-let v_sourceNodeOf = (fun (m : Loader_dClosure.t_ClosureMod) -> { f_GraphNode_gnKey = (v_sourceKeyOf m); f_GraphNode_gnKind = C_NodeKind_NodeSource; f_GraphNode_gnDeps = B_dData_dList.C_List_Nil; f_GraphNode_gnCost = 1 })
+let v_sourceNodeOf = (fun (m : Loader_dClosureGraph.t_ClosureMod) -> { f_GraphNode_gnKey = (v_sourceKeyOf m); f_GraphNode_gnKind = C_NodeKind_NodeSource; f_GraphNode_gnDeps = B_dData_dList.C_List_Nil; f_GraphNode_gnCost = 1 })
 
 # 41 "Vuna/Compiler/Driver/Graph.vuna"
-let v_sourceNodesOf = (fun (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> ((B_dData_dList.v_map v_sourceNodeOf) mods))
+let v_sourceNodesOf = (fun (mods : Loader_dClosureGraph.t_ClosureMod B_dData_dList.t_List) -> ((B_dData_dList.v_map v_sourceNodeOf) mods))
 
 # 60 "Vuna/Compiler/Driver/Graph.vuna"
-let rec v_findMod = (fun (mc0 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((dtb__0).Loader_dClosure.f_ClosureMod_cmName = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__0)) else ((v_findMod dtb__1) mc1))
+let rec v_findMod = (fun (mc0 : Loader_dClosureGraph.t_ClosureMod B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((dtb__0).Loader_dClosureGraph.f_ClosureMod_cmName = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__0)) else ((v_findMod dtb__1) mc1))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 54 "Vuna/Compiler/Driver/Graph.vuna"
-let v_ifaceDepKey = (fun (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (name : string) -> (match ((v_findMod mods) name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> (dtb__2).Loader_dClosure.f_ClosureMod_cmAddr
+let v_ifaceDepKey = (fun (mods : Loader_dClosureGraph.t_ClosureMod B_dData_dList.t_List) (name : string) -> (match ((v_findMod mods) name) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> (dtb__2).Loader_dClosureGraph.f_ClosureMod_cmAddr
   | B_dData_dMaybe.C_Maybe_Nothing -> ("ext:" ^ name)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 32 "Vuna/Compiler/Driver/Graph.vuna"
-let v_ifaceNodeOf = (fun (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) (m : Loader_dClosure.t_ClosureMod) -> { f_GraphNode_gnKey = (m).Loader_dClosure.f_ClosureMod_cmAddr; f_GraphNode_gnKind = C_NodeKind_NodeIface; f_GraphNode_gnDeps = (B_dData_dList.C_List__x58__x58_ ((v_sourceKeyOf m), ((B_dData_dList.v_map (v_ifaceDepKey mods)) (m).Loader_dClosure.f_ClosureMod_cmImports))); f_GraphNode_gnCost = (1 + (B_dData_dList.v_length (m).Loader_dClosure.f_ClosureMod_cmImports)) })
+let v_ifaceNodeOf = (fun (mods : Loader_dClosureGraph.t_ClosureMod B_dData_dList.t_List) (m : Loader_dClosureGraph.t_ClosureMod) -> { f_GraphNode_gnKey = (m).Loader_dClosureGraph.f_ClosureMod_cmAddr; f_GraphNode_gnKind = C_NodeKind_NodeIface; f_GraphNode_gnDeps = (B_dData_dList.C_List__x58__x58_ ((v_sourceKeyOf m), ((B_dData_dList.v_map (v_ifaceDepKey mods)) (m).Loader_dClosureGraph.f_ClosureMod_cmImports))); f_GraphNode_gnCost = (1 + (B_dData_dList.v_length (m).Loader_dClosureGraph.f_ClosureMod_cmImports)) })
 
 # 29 "Vuna/Compiler/Driver/Graph.vuna"
-let v_ifaceNodesOf = (fun (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> ((B_dData_dList.v_map (v_ifaceNodeOf mods)) mods))
+let v_ifaceNodesOf = (fun (mods : Loader_dClosureGraph.t_ClosureMod B_dData_dList.t_List) -> ((B_dData_dList.v_map (v_ifaceNodeOf mods)) mods))
 
 # 51 "Vuna/Compiler/Driver/Graph.vuna"
-let v_ifaceGraphOf = (fun (mods : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> ((B_dData_dList.v_append (v_sourceNodesOf mods)) (v_ifaceNodesOf mods)))
+let v_ifaceGraphOf = (fun (mods : Loader_dClosureGraph.t_ClosureMod B_dData_dList.t_List) -> ((B_dData_dList.v_append (v_sourceNodesOf mods)) (v_ifaceNodesOf mods)))
 
 # 75 "Vuna/Compiler/Driver/Graph.vuna"
 let v_prevDeps = (fun (mc0 : string B_dData_dMaybe.t_Maybe) -> (match mc0 with
@@ -45,14 +45,14 @@ let v_prevDeps = (fun (mc0 : string B_dData_dMaybe.t_Maybe) -> (match mc0 with
 ))
 
 # 68 "Vuna/Compiler/Driver/Graph.vuna"
-let rec v_passNodesGo = (fun (mc0 : string B_dData_dMaybe.t_Maybe) (mc1 : Vuna_dIr_dPasses.t_PassSpec B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__4, dtb__5) -> (let key = ("pass:" ^ (dtb__4).Vuna_dIr_dPasses.f_PassSpec_psName) in (B_dData_dList.C_List__x58__x58_ ({ f_GraphNode_gnKey = key; f_GraphNode_gnKind = (C_NodeKind_NodePass ((dtb__4).Vuna_dIr_dPasses.f_PassSpec_psName)); f_GraphNode_gnDeps = (v_prevDeps mc0); f_GraphNode_gnCost = 1 }, ((v_passNodesGo (B_dData_dMaybe.C_Maybe_Just (key))) dtb__5))))
+let rec v_passNodesGo = (fun (mc0 : string B_dData_dMaybe.t_Maybe) (mc1 : Vuna_dIr_dPassTable.t_PassSpec B_dData_dList.t_List) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__4, dtb__5) -> (let key = ("pass:" ^ (dtb__4).Vuna_dIr_dPassTable.f_PassSpec_psName) in (B_dData_dList.C_List__x58__x58_ ({ f_GraphNode_gnKey = key; f_GraphNode_gnKind = (C_NodeKind_NodePass ((dtb__4).Vuna_dIr_dPassTable.f_PassSpec_psName)); f_GraphNode_gnDeps = (v_prevDeps mc0); f_GraphNode_gnCost = 1 }, ((v_passNodesGo (B_dData_dMaybe.C_Maybe_Just (key))) dtb__5))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 65 "Vuna/Compiler/Driver/Graph.vuna"
-let v_passNodesOf = (fun (specs : Vuna_dIr_dPasses.t_PassSpec B_dData_dList.t_List) -> ((v_passNodesGo B_dData_dMaybe.C_Maybe_Nothing) specs))
+let v_passNodesOf = (fun (specs : Vuna_dIr_dPassTable.t_PassSpec B_dData_dList.t_List) -> ((v_passNodesGo B_dData_dMaybe.C_Maybe_Nothing) specs))
 
 # 101 "Vuna/Compiler/Driver/Graph.vuna"
 let v_planNode = (fun (isHit : (string) -> bool) (n : t_GraphNode) -> { f_PlannedNode_pnNode = n; f_PlannedNode_pnAction = (if (isHit (n).f_GraphNode_gnKey) then C_NodeAction_NodeHit else C_NodeAction_NodeRecompute) })
@@ -150,10 +150,10 @@ let v_gnDeps = (fun (p : t_GraphNode) -> (match p with
 ))
 
 # 80 "Vuna/Compiler/Driver/Graph.vuna"
-let v_graphLayers = (fun (nodes : t_GraphNode B_dData_dList.t_List) -> (((Loader_dClosure.v_topoLayers v_gnKey) v_gnDeps) nodes))
+let v_graphLayers = (fun (nodes : t_GraphNode B_dData_dList.t_List) -> (((Loader_dClosureGraph.v_topoLayers v_gnKey) v_gnDeps) nodes))
 
 # 95 "Vuna/Compiler/Driver/Graph.vuna"
-let v_planLayers = (fun (isHit : (string) -> bool) (nodes : t_GraphNode B_dData_dList.t_List) -> (match (((Loader_dClosure.v_topoLayers v_gnKey) v_gnDeps) nodes) with
+let v_planLayers = (fun (isHit : (string) -> bool) (nodes : t_GraphNode B_dData_dList.t_List) -> (match (((Loader_dClosureGraph.v_topoLayers v_gnKey) v_gnDeps) nodes) with
   | Base_dDiag.C_Check_ErrC (dtb__34) -> (Base_dDiag.C_Check_ErrC (dtb__34))
   | Base_dDiag.C_Check_OkC (dtb__35) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_map (B_dData_dList.v_map (v_planNode isHit))) dtb__35)))
   | _ -> failwith "DT: impossible branch"

@@ -3171,12 +3171,12 @@ vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedClasses:
 vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedGlobals:
   mov rdi, rsi
   jmp vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedGlobals
-.globl vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDefs
-vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDefs:
-  mov rdi, rsi
-  jmp vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDefs
 .globl vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDatas
 vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDatas:
   mov rdi, rsi
   jmp vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDatas
+.globl vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDefs
+vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDefs:
+  mov rdi, rsi
+  jmp vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_cachedDefs
 .section .note.GNU-stack,"",@progbits

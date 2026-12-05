@@ -7288,7 +7288,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_compileBackend_lam285:
   mov rdx, [rbp-104]
   mov rcx, [rbp-112]
   mov r8, rax
-  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_dtCheckTargetParts
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts
   mov qword ptr [rbp-144], rax
   mov rdi, 64
   call rt_alloc_fast

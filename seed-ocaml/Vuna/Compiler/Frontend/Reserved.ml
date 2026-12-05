@@ -1,5 +1,5 @@
 open Vuna_runtime
-type t_Reserved = C_Reserved_RsListNil | C_Reserved_RsListCons | C_Reserved_RsTuple of (Base_dTuple.t_TupleArity) | C_Reserved_RsTupleUnit | C_Reserved_RsAscribe | C_Reserved_RsPerform | C_Reserved_RsHandle | C_Reserved_RsHandleNoRet | C_Reserved_RsRowAt | C_Reserved_RsAppAt | C_Reserved_RsInstArg | C_Reserved_RsOverCtor of (string) * (string B_dData_dList.t_List) | C_Reserved_RsOverValue of (string) * (string B_dData_dList.t_List) | C_Reserved_RsMacro of (string) | C_Reserved_RsMacroRef of (string) | C_Reserved_RsDoBind of (string) | C_Reserved_RsDoIgnore of (string) | C_Reserved_RsFieldSel of (string) * (string)
+type t_Reserved = C_Reserved_RsListNil | C_Reserved_RsListCons | C_Reserved_RsTuple of (Base_dTupleArity.t_TupleArity) | C_Reserved_RsTupleUnit | C_Reserved_RsAscribe | C_Reserved_RsPerform | C_Reserved_RsHandle | C_Reserved_RsHandleNoRet | C_Reserved_RsRowAt | C_Reserved_RsAppAt | C_Reserved_RsInstArg | C_Reserved_RsOverCtor of (string) * (string B_dData_dList.t_List) | C_Reserved_RsOverValue of (string) * (string B_dData_dList.t_List) | C_Reserved_RsMacro of (string) | C_Reserved_RsMacroRef of (string) | C_Reserved_RsDoBind of (string) | C_Reserved_RsDoIgnore of (string) | C_Reserved_RsFieldSel of (string) * (string)
 
 # 22 "Vuna/Compiler/Frontend/Reserved.vuna"
 let v_holeNamed = (fun (name : string) -> (if ((String.length name) >= 2) then ((let b = name in let k = 0 in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 63) else false))
@@ -142,7 +142,7 @@ let v_overParts = (fun (prefix : string) (name : string) -> (match ((Base_dSourc
 ))
 
 # 178 "Vuna/Compiler/Frontend/Reserved.vuna"
-let v_classify = (fun (name : string) -> (if (name = v_rsListNilText) then (B_dData_dMaybe.C_Maybe_Just (C_Reserved_RsListNil)) else (if (name = v_rsListConsText) then (B_dData_dMaybe.C_Maybe_Just (C_Reserved_RsListCons)) else (if (name = v_rsTupleUnitText) then (B_dData_dMaybe.C_Maybe_Just (C_Reserved_RsTupleUnit)) else (if (name = v_rsTuplePairLegacyText) then (B_dData_dMaybe.C_Maybe_Just ((C_Reserved_RsTuple (Base_dTuple.C_TupleArity_Arity2)))) else (if ((B_dData_dString.v_startsWith v_rsTuplePrefix) name) then (match (Base_dTuple.v_tupleArityOfInt ((B_dData_dString.v_parseIntOr (0 - 1)) ((v_dropNamePrefix v_rsTuplePrefix) name))) with
+let v_classify = (fun (name : string) -> (if (name = v_rsListNilText) then (B_dData_dMaybe.C_Maybe_Just (C_Reserved_RsListNil)) else (if (name = v_rsListConsText) then (B_dData_dMaybe.C_Maybe_Just (C_Reserved_RsListCons)) else (if (name = v_rsTupleUnitText) then (B_dData_dMaybe.C_Maybe_Just (C_Reserved_RsTupleUnit)) else (if (name = v_rsTuplePairLegacyText) then (B_dData_dMaybe.C_Maybe_Just ((C_Reserved_RsTuple (Base_dTupleArity.C_TupleArity_Arity2)))) else (if ((B_dData_dString.v_startsWith v_rsTuplePrefix) name) then (match (Base_dTupleArity.v_tupleArityOfInt ((B_dData_dString.v_parseIntOr (0 - 1)) ((v_dropNamePrefix v_rsTuplePrefix) name))) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (B_dData_dMaybe.C_Maybe_Just ((C_Reserved_RsTuple (dtb__21))))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
@@ -265,7 +265,7 @@ let v_reservedText = (fun (mc0 : t_Reserved) -> (match mc0 with
   | C_Reserved_RsPerform -> v_rsPerformText
   | C_Reserved_RsAscribe -> v_rsAscribeText
   | C_Reserved_RsTupleUnit -> v_rsTupleUnitText
-  | C_Reserved_RsTuple (dtb__63) -> (v_rsTuplePrefix ^ (string_of_int (Base_dTuple.v_tupleArityInt dtb__63)))
+  | C_Reserved_RsTuple (dtb__63) -> (v_rsTuplePrefix ^ (string_of_int (Base_dTupleArity.v_tupleArityInt dtb__63)))
   | C_Reserved_RsListCons -> v_rsListConsText
   | C_Reserved_RsListNil -> v_rsListNilText
   | _ -> failwith "DT: impossible branch"

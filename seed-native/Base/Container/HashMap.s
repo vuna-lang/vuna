@@ -1572,9 +1572,9 @@ vuna_Base_x46_Container_x46_HashMap_x46__insertAt:
   mov rax, r13
   mov r11, [rbp-472]
   sub r11, 1
-  shl r11, 1
-  sar r11, 1
   and rax, r11
+  shl rax, 1
+  sar rax, 1
   mov qword ptr [rbp-480], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_Bits_x46_popcount32
@@ -2753,9 +2753,9 @@ vuna_Base_x46_Container_x46_HashMap_x46__lookupAt:
   mov rax, [rbp-264]
   mov r11, [rbp-328]
   sub r11, 1
-  shl r11, 1
-  sar r11, 1
   and rax, r11
+  shl rax, 1
+  sar rax, 1
   mov qword ptr [rbp-344], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_Bits_x46_popcount32
@@ -3787,9 +3787,9 @@ vuna_Base_x46_Container_x46_HashMap_x46__removeAt:
   mov rax, r12
   mov r11, [rbp-728]
   sub r11, 1
-  shl r11, 1
-  sar r11, 1
   and rax, r11
+  shl rax, 1
+  sar rax, 1
   mov qword ptr [rbp-760], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_Bits_x46_popcount32

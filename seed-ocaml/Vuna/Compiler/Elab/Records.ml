@@ -146,7 +146,7 @@ and v_desugarRecordPatternFieldsFuel = (fun (fuel : int) (records : t_RecordMeta
 )))
 
 # 171 "Vuna/Compiler/Elab/Records.vuna"
-let v_desugarPattern = (fun (records : t_RecordMeta B_dData_dList.t_List) (pat : Frontend_dAst.t_Pat) -> (((v_desugarPatternFuel ((Frontend_dAstQuery.v_patBudget 64) pat)) records) pat))
+let v_desugarPattern = (fun (records : t_RecordMeta B_dData_dList.t_List) (pat : Frontend_dAst.t_Pat) -> (((v_desugarPatternFuel ((Frontend_dAstWeight.v_patBudget 64) pat)) records) pat))
 
 # 331 "Vuna/Compiler/Elab/Records.vuna"
 let[@tail_mod_cons] rec v_recordInstancePatsFrom = (fun (i : int) (remaining : int) (sp : Base_dSource.t_Span) -> (if (remaining <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ((Frontend_dReserved.v_recordHiddenFieldBinderName i), (Frontend_dAst.v_detachedNodeRef sp))), (((v_recordInstancePatsFrom (i + 1)) (remaining - 1)) sp)))))
@@ -267,7 +267,7 @@ and v_desugarLocalClauseFuel = (fun (fuel : int) (records : t_RecordMeta B_dData
 and v_desugarAltFuel = (fun (fuel : int) (records : t_RecordMeta B_dData_dList.t_List) (alt : Frontend_dAst.t_Alt) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "record desugar") else ((Base_dCommon.v_bind (((v_desugarPatternFuel (fuel - 1)) records) (alt).Frontend_dAst.f_Alt_altPat)) (fun (p2 : Frontend_dAst.t_Pat) -> ((Base_dCommon.v_bind (((v_desugarExprFuel (fuel - 1)) records) (alt).Frontend_dAst.f_Alt_altBody)) (fun (b2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ alt with Frontend_dAst.f_Alt_altPat = p2; Frontend_dAst.f_Alt_altBody = b2 }))))))))
 
 # 386 "Vuna/Compiler/Elab/Records.vuna"
-let v_desugarExpr = (fun (a1 : t_RecordMeta B_dData_dList.t_List) (a2 : Frontend_dAst.t_Expr) -> (((v_desugarExprFuel ((Frontend_dAstQuery.v_exprBudget 512) a2)) a1) a2))
+let v_desugarExpr = (fun (a1 : t_RecordMeta B_dData_dList.t_List) (a2 : Frontend_dAst.t_Expr) -> (((v_desugarExprFuel ((Frontend_dAstWeight.v_exprBudget 512) a2)) a1) a2))
 
 # 151 "Vuna/Compiler/Elab/Records.vuna"
 let rec v_desugarRecordDecl = (fun (records : t_RecordMeta B_dData_dList.t_List) (d : Frontend_dAst.t_Decl) -> (match d with

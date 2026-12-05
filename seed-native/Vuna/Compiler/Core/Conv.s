@@ -2665,11 +2665,9 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_metaCreatedDepth:
   mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Int]
-  mov rsi, [rip + rt_caf_Eq_3a1097edcb32d251_Int]
-  mov rdx, [rbp-16]
-  mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdi, [rbp-16]
+  mov rsi, rax
+  call vuna_Vuna_x46_Compiler_x46_Core_x46_Term_x46_depthInRuns
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -6295,7 +6293,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convNatLiteral:
   mov qword ptr [rbp-56], r9
   .L577:
   mov rdi, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Core_x46_Nat_x46_natView
+  call vuna_Vuna_x46_Compiler_x46_Core_x46_NatView_x46_natView
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov r13, [rdx]

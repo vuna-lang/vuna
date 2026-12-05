@@ -1,9 +1,128 @@
 .intel_syntax noprefix
 .section .rodata
 .Llit_0:
+  .quad 0
+  .ascii ""
+.Llit_1:
   .quad 1
   .ascii "#"
 .section .text
+.globl vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo
+vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo:
+  push rbx
+  push r12
+  push rbp
+  mov rbp, rsp
+  sub rsp, 80
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-16], rdi
+  mov rbx, rsi
+  mov r12, rdx
+  .L0:
+  cmp rbx, r12
+  jl .L1
+  .L0x:
+  lea rax, [rip + .Llit_0]
+  jmp .L2
+  .L1:
+  mov rax, [rbp-16]
+  mov r11, rbx
+  mov r10, [rax]
+  test r11, r11
+  jl .L3
+  cmp r11, r10
+  jge .L3
+  movzx rax, byte ptr [rax+r11+8]
+  jmp .L4
+  .L3:
+  mov rax, -1
+  .L4:
+  mov qword ptr [rbp-40], rax
+  mov rax, 35
+  mov qword ptr [rbp-48], rax
+  mov rdi, [rbp-40]
+  mov rsi, rax
+  call rt_eq_int
+  test rax, rax
+  je .L5
+  mov rax, 0
+  mov qword ptr [rbp-56], rax
+  mov rax, rbx
+  add rax, 1
+  shl rax, 1
+  sar rax, 1
+  mov qword ptr [rbp-64], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-16], 0
+  mov qword ptr [rbp-72], rax
+  mov rdi, [rbp-56]
+  mov rsi, [rbp-64]
+  mov rdx, rax
+  mov rsp, rbp
+  pop rbp
+  pop r12
+  pop rbx
+  jmp rt_str_substring
+  .L5:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-16], rax
+  add rbx, 1
+  shl rbx, 1
+  sar rbx, 1
+  jmp .L0
+  .L2:
+  mov rsp, rbp
+  pop rbp
+  pop r12
+  pop rbx
+  ret
+.globl vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_classMarkOfKey
+vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_classMarkOfKey:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 48
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  .p2align 4
+  .L7:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-24], rax
+  mov rax, 0
+  mov qword ptr [rbp-32], rax
+  mov rax, [rbp-16]
+  mov rax, [rax]
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-24]
+  mov rsi, [rbp-32]
+  mov rdx, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_classMarkOfKeyGo
+.globl vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instKeyHasClass
+vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instKeyHasClass:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 48
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  .p2align 4
+  .L8:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-32], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-40], rax
+  mov rdx, rax
+  mov rax, [rdx+16]
+  mov qword ptr [rbp-48], rax
+  mov rdi, [rbp-32]
+  mov rsi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Base_x46_Data_x46_String_x46_startsWith
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo
 vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   push rbp
@@ -12,18 +131,18 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L0:
+  .L9:
   mov rax, [rbp-16]
   test rax, rax
-  jg .L1
+  jg .L10
   call rt_alloc16
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
   mov qword ptr [rbp-32], 0
-  jmp .L2
-  .L1:
+  jmp .L11
+  .L10:
   mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Reserved_x46_teleProbeBinderName]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-24]
@@ -96,7 +215,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  .L2:
+  .L11:
   mov rsp, rbp
   pop rbp
   ret
@@ -108,7 +227,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleAlphaEnv:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L3:
+  .L12:
   mov rdi, [rbp-16]
   mov rsi, 0
   mov rsp, rbp
@@ -124,7 +243,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L4:
+  .L13:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_ecDefTbl
   mov qword ptr [rbp-48], rax
@@ -162,23 +281,23 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual:
   mov rax, [rdx]
   mov qword ptr [rbp-128], rax
   cmp qword ptr [rbp-128], 0
-  jne .L5
+  jne .L14
   mov rdx, [rbp-120]
   mov rax, [rdx+8]
   mov rax, 1
-  jmp .L6
-  .L5:
+  jmp .L15
+  .L14:
   cmp qword ptr [rbp-128], 1
-  jne .L7
-  .L5x:
+  jne .L16
+  .L14x:
   mov rdx, [rbp-120]
   mov rax, [rdx+8]
   mov rax, 0
-  jmp .L8
-  .L7:
+  jmp .L17
+  .L16:
   call rt_trap_impossible
-  .L8:
-  .L6:
+  .L17:
+  .L15:
   mov rsp, rbp
   pop rbp
   ret
@@ -198,7 +317,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   mov rbx, rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L9:
+  .L18:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-48], rax
@@ -206,7 +325,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
   cmp qword ptr [rbp-56], 1
-  jne .L10
+  jne .L19
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
@@ -230,7 +349,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   mov rsi, r11
   call rt_eq_int
   test rax, rax
-  je .L12
+  je .L21
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
   mov r11, rbx
@@ -247,10 +366,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   mov rcx, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual
   test rax, rax
-  je .L14
+  je .L23
   mov rax, 1
-  jmp .L15
-  .L14:
+  jmp .L24
+  .L23:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-32]
@@ -258,10 +377,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-40], rax
-  jmp .L9
-  .L15:
-  jmp .L13
-  .L12:
+  jmp .L18
+  .L24:
+  jmp .L22
+  .L21:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-32]
@@ -269,19 +388,19 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-40], rax
-  jmp .L9
-  .L13:
-  jmp .L11
-  .L10:
+  jmp .L18
+  .L22:
+  jmp .L20
+  .L19:
   cmp qword ptr [rbp-56], 0
-  jne .L16
-  .L10x:
+  jne .L25
+  .L19x:
   mov rax, 0
-  jmp .L17
-  .L16:
+  jmp .L26
+  .L25:
   call rt_trap_impossible
-  .L17:
-  .L11:
+  .L26:
+  .L20:
   mov rsp, rbp
   pop rbp
   add rsp, 8
@@ -297,7 +416,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L18:
+  .L27:
   mov rax, [rbp-40]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
@@ -315,7 +434,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet:
   mov rsi, rax
   call rt_eq_int
   test rax, rax
-  je .L19
+  je .L28
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
@@ -334,9 +453,9 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsAlphaEqual
-  .L19:
+  .L28:
   mov rax, 0
-  .L20:
+  .L29:
   mov rsp, rbp
   pop rbp
   ret
@@ -350,7 +469,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceKey:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L21:
+  .L30:
   mov rdi, [rbp-16]
   mov rsi, 0
   mov rdx, [rbp-40]
@@ -382,7 +501,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceKey:
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_0]
+  lea rax, [rip + .Llit_1]
   mov rsi, rax
   mov rdi, [rbp-120]
   call rt_str_concat
@@ -415,18 +534,18 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L22:
+  .L31:
   mov rax, [rbp-16]
   test rax, rax
-  jg .L23
+  jg .L32
   call rt_alloc16
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, rdx
   mov qword ptr [rbp-32], 0
-  jmp .L24
-  .L23:
+  jmp .L33
+  .L32:
   mov rax, [rbp-24]
   shl rax, 1
   sar rax, 1
@@ -493,7 +612,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
   mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  .L24:
+  .L33:
   mov rsp, rbp
   pop rbp
   ret
@@ -505,14 +624,14 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleGlobalEnv:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L25:
+  .L34:
   mov rdi, [rbp-16]
   mov rsi, 0
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo
-.globl vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam27
-vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam27:
+.globl vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam36
+vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam36:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -550,7 +669,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
-  .L26:
+  .L35:
   call rt_alloc16
   mov qword ptr [rbp-56], rax
   mov rdx, rax
@@ -574,7 +693,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam27_1]
+  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam36_1]
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-128], rax
@@ -618,7 +737,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rax, [rdx]
   mov qword ptr [rbp-216], rax
   cmp qword ptr [rbp-216], 0
-  jne .L28
+  jne .L37
   mov rdx, [rbp-208]
   mov rax, [rdx+8]
   mov qword ptr [rbp-224], rax
@@ -643,11 +762,11 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rdx, [rbp-264]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L29
-  .L28:
+  jmp .L38
+  .L37:
   cmp qword ptr [rbp-216], 1
-  jne .L30
-  .L28x:
+  jne .L39
+  .L37x:
   mov rdx, [rbp-208]
   mov rax, [rdx+8]
   mov rax, 0
@@ -664,11 +783,11 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L31
-  .L30:
+  jmp .L40
+  .L39:
   call rt_trap_impossible
-  .L31:
-  .L29:
+  .L40:
+  .L38:
   mov rsp, rbp
   pop rbp
   ret
@@ -683,17 +802,17 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlap:
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
-  .L32:
+  .L41:
   mov rdx, [rbp-24]
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
   cmp qword ptr [rbp-64], 0
-  jne .L33
+  jne .L42
   mov rdx, [rbp-40]
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
   cmp qword ptr [rbp-80], 0
-  jne .L35
+  jne .L44
   mov rdi, [rbp-16]
   mov rsi, 0
   mov rdx, [rbp-32]
@@ -712,8 +831,8 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlap:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L36
-  .L35:
+  jmp .L45
+  .L44:
   mov rdi, [rbp-16]
   mov rsi, [rbp-40]
   mov rdx, [rbp-48]
@@ -722,9 +841,9 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlap:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne
-  .L36:
-  jmp .L34
-  .L33:
+  .L45:
+  jmp .L43
+  .L42:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rdx, [rbp-32]
@@ -733,7 +852,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlap:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_headsOverlapOne
-  .L34:
+  .L43:
   mov rsp, rbp
   pop rbp
   ret
@@ -755,14 +874,14 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
-  .L37:
+  .L46:
   mov rax, [rbp-32]
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
   cmp qword ptr [rbp-64], 1
-  jne .L38
+  jne .L47
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov rdx, [rbp-56]
@@ -775,7 +894,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rax, [rdx]
   mov qword ptr [rbp-96], rax
   cmp qword ptr [rbp-96], 1
-  jne .L40
+  jne .L49
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
@@ -801,7 +920,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rcx, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet
   test rax, rax
-  je .L42
+  je .L51
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-32]
@@ -811,14 +930,14 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-48], rax
-  jmp .L37
-  .L42:
+  jmp .L46
+  .L51:
   test rbx, rbx
-  je .L44
-  .L42x:
+  je .L53
+  .L51x:
   mov rax, 1
-  jmp .L45x
-  .L44:
+  jmp .L54x
+  .L53:
   mov rax, [rbp-104]
   mov qword ptr [rbp-160], rax
   mov rdx, rax
@@ -838,10 +957,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rdi, [rbp-184]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_isBlanketInstHead
-  .L45:
+  .L54:
   test rax, rax
-  je .L46
-  .L45x:
+  je .L55
+  .L54x:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-32]
@@ -851,8 +970,8 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-48], rax
-  jmp .L37
-  .L46:
+  jmp .L46
+  .L55:
   mov rax, [rbp-16]
   mov qword ptr [rbp-208], rax
   mov rax, [rbp-32]
@@ -884,7 +1003,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rbp-288], rax
   mov rax, [rbp-280]
   test rax, rax
-  je .L48
+  je .L57
   call rt_alloc16
   mov qword ptr [rbp-296], rax
   mov rdx, rax
@@ -920,8 +1039,8 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-336], 0
-  jmp .L49
-  .L48:
+  jmp .L58
+  .L57:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-32]
@@ -931,15 +1050,15 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-48], rax
-  jmp .L37
+  jmp .L46
+  .L58:
+  .L56:
+  .L52:
+  jmp .L50
   .L49:
-  .L47:
-  .L43:
-  jmp .L41
-  .L40:
   cmp qword ptr [rbp-96], 0
-  jne .L50
-  .L40x:
+  jne .L59
+  .L49x:
   call rt_alloc16
   mov qword ptr [rbp-344], rax
   mov rdx, rax
@@ -963,16 +1082,16 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-368], 0
-  jmp .L51
-  .L50:
+  jmp .L60
+  .L59:
   call rt_trap_impossible
-  .L51:
-  .L41:
-  jmp .L39
-  .L38:
+  .L60:
+  .L50:
+  jmp .L48
+  .L47:
   cmp qword ptr [rbp-64], 0
-  jne .L52
-  .L38x:
+  jne .L61
+  .L47x:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-376], rax
@@ -980,7 +1099,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rax, [rdx]
   mov qword ptr [rbp-384], rax
   cmp qword ptr [rbp-384], 1
-  jne .L54
+  jne .L63
   mov rdx, [rbp-376]
   mov rax, [rdx+8]
   mov qword ptr [rbp-392], rax
@@ -1006,7 +1125,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rcx, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceExactQuiet
   test rax, rax
-  je .L56
+  je .L65
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-32]
@@ -1016,14 +1135,14 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rax, [rbp-400]
   mov qword ptr [rbp-400], 0
   mov qword ptr [rbp-48], rax
-  jmp .L37
-  .L56:
+  jmp .L46
+  .L65:
   test rbx, rbx
-  je .L58
-  .L56x:
+  je .L67
+  .L65x:
   mov rax, 1
-  jmp .L59x
-  .L58:
+  jmp .L68x
+  .L67:
   mov rax, [rbp-392]
   mov qword ptr [rbp-448], rax
   mov rdx, rax
@@ -1043,10 +1162,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rdi, [rbp-472]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_isBlanketInstHead
-  .L59:
+  .L68:
   test rax, rax
-  je .L60
-  .L59x:
+  je .L69
+  .L68x:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-32]
@@ -1056,8 +1175,8 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rax, [rbp-400]
   mov qword ptr [rbp-400], 0
   mov qword ptr [rbp-48], rax
-  jmp .L37
-  .L60:
+  jmp .L46
+  .L69:
   mov rax, [rbp-16]
   mov qword ptr [rbp-496], rax
   mov rax, [rbp-32]
@@ -1089,7 +1208,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rbp-576], rax
   mov rax, [rbp-568]
   test rax, rax
-  je .L62
+  je .L71
   call rt_alloc16
   mov qword ptr [rbp-584], rax
   mov rdx, rax
@@ -1125,8 +1244,8 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-624], 0
-  jmp .L63
-  .L62:
+  jmp .L72
+  .L71:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
   mov rax, [rbp-32]
@@ -1136,15 +1255,15 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rax, [rbp-400]
   mov qword ptr [rbp-400], 0
   mov qword ptr [rbp-48], rax
-  jmp .L37
+  jmp .L46
+  .L72:
+  .L70:
+  .L66:
+  jmp .L64
   .L63:
-  .L61:
-  .L57:
-  jmp .L55
-  .L54:
   cmp qword ptr [rbp-384], 0
-  jne .L64
-  .L54x:
+  jne .L73
+  .L63x:
   call rt_alloc16
   mov qword ptr [rbp-632], rax
   mov rdx, rax
@@ -1168,26 +1287,31 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-656], 0
-  jmp .L65
+  jmp .L74
+  .L73:
+  call rt_trap_impossible
+  .L74:
   .L64:
+  jmp .L62
+  .L61:
   call rt_trap_impossible
-  .L65:
-  .L55:
-  jmp .L53
-  .L52:
-  call rt_trap_impossible
-  .L53:
-  .L39:
+  .L62:
+  .L48:
   mov rsp, rbp
   pop rbp
   add rsp, 8
   pop rbx
   ret
+.globl vuna_gv_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instKeyHasClass
+vuna_gv_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instKeyHasClass:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instKeyHasClass
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_findInstanceClash
 vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   push rbp
   mov rbp, rsp
-  sub rsp, 320
+  sub rsp, 368
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov rax, rsi
@@ -1197,45 +1321,45 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   mov qword ptr [rbp-56], r9
   mov rax, [rbp+16]
   mov qword ptr [rbp-64], rax
-  .L66:
+  .L75:
+  mov rdi, [rbp-40]
+  call vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_classMarkOfKey
+  mov qword ptr [rbp-72], rax
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instKeyHasClass_2]
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp-72]
+  mov qword ptr [rbp-88], rax
+  mov rax, [rbp-80]
+  mov rax, [rax+8]
+  cmp rax, 1
+  jne .L76
+  mov rsi, [rbp-88]
+  mov rdi, [rbp-80]
+  mov r11, [rdi]
+  call r11
+  jmp .L77
+  .L76:
+  sub rsp, 8
+  mov rax, [rbp-88]
+  push rax
+  mov rdx, rsp
+  mov rsi, 1
+  mov rdi, [rbp-80]
+  call rt_apply
+  add rsp, 16
+  .L77:
+  mov qword ptr [rbp-96], rax
+  mov rax, [rbp-64]
+  mov qword ptr [rbp-104], rax
+  mov rdi, [rbp-96]
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_List_x46_filter
+  mov qword ptr [rbp-112], rax
   mov rdi, [rbp-40]
   mov rsi, [rbp-64]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_hasInstKey
   test rax, rax
-  je .L67
-  call rt_alloc16
-  mov qword ptr [rbp-72], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-80], rdx
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-80]
-  mov rdx, [rbp-88]
-  mov qword ptr [rdx+8], rax
-  mov qword ptr [rbp-96], rdx
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-104], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-112], rax
-  mov rax, [rbp-96]
-  mov rdx, [rbp-112]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-104]
-  mov rdx, [rbp-112]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L68
-  .L67:
-  mov rdi, [rbp-32]
-  mov rsi, [rbp-64]
-  call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_hasInstSym
-  test rax, rax
-  je .L69
+  je .L78
   call rt_alloc16
   mov qword ptr [rbp-120], rax
   mov rdx, rax
@@ -1262,86 +1386,119 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L70
-  .L69:
-  mov rax, [rbp-16]
+  jmp .L79
+  .L78:
+  mov rdi, [rbp-32]
+  mov rsi, [rbp-64]
+  call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_hasInstSym
+  test rax, rax
+  je .L80
+  call rt_alloc16
   mov qword ptr [rbp-168], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov qword ptr [rbp-176], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-184], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-176]
+  mov rdx, [rbp-184]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-192], rdx
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-200], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-208], rax
+  mov rax, [rbp-192]
+  mov rdx, [rbp-208]
+  mov qword ptr [rdx], rax
+  mov rax, [rbp-200]
+  mov rdx, [rbp-208]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L81
+  .L80:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-216], rax
   mov rdi, [rbp-48]
   call vuna_Base_x46_Data_x46_List_x46_length
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-224], rax
   mov rdi, rax
   call rt_nat_to_int
-  mov qword ptr [rbp-184], rax
+  mov qword ptr [rbp-232], rax
   mov rax, [rbp-56]
-  mov qword ptr [rbp-192], rax
-  mov rax, [rbp-64]
-  mov qword ptr [rbp-200], rax
-  mov rdi, [rbp-168]
-  mov rsi, [rbp-184]
-  mov rdx, [rbp-192]
+  mov qword ptr [rbp-240], rax
+  mov rax, [rbp-112]
+  mov qword ptr [rbp-248], rax
+  mov rdi, [rbp-216]
+  mov rsi, [rbp-232]
+  mov rdx, [rbp-240]
   mov rcx, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceExact
   test rax, rax
-  je .L71
+  je .L82
   call rt_alloc16
-  mov qword ptr [rbp-208], rax
+  mov qword ptr [rbp-256], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov qword ptr [rbp-216], rdx
+  mov qword ptr [rbp-264], rdx
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-224], rax
+  mov qword ptr [rbp-272], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-216]
-  mov rdx, [rbp-224]
+  mov rax, [rbp-264]
+  mov rdx, [rbp-272]
   mov qword ptr [rdx+8], rax
-  mov qword ptr [rbp-232], rdx
+  mov qword ptr [rbp-280], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-240], rax
+  mov qword ptr [rbp-288], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-248], rax
-  mov rax, [rbp-232]
-  mov rdx, [rbp-248]
+  mov qword ptr [rbp-296], rax
+  mov rax, [rbp-280]
+  mov rdx, [rbp-296]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-240]
-  mov rdx, [rbp-248]
+  mov rax, [rbp-288]
+  mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L72
-  .L71:
+  jmp .L83
+  .L82:
   mov rax, [rbp-16]
-  mov qword ptr [rbp-256], rax
+  mov qword ptr [rbp-304], rax
   mov rdi, [rbp-48]
   call vuna_Base_x46_Data_x46_List_x46_length
-  mov qword ptr [rbp-264], rax
+  mov qword ptr [rbp-312], rax
   mov rdi, rax
   call rt_nat_to_int
-  mov qword ptr [rbp-272], rax
+  mov qword ptr [rbp-320], rax
   mov rax, [rbp-56]
-  mov qword ptr [rbp-280], rax
-  mov rdi, [rbp-272]
+  mov qword ptr [rbp-328], rax
+  mov rdi, [rbp-320]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_isBlanketInstHead
-  mov qword ptr [rbp-288], rax
+  mov qword ptr [rbp-336], rax
   mov rax, [rbp-48]
-  mov qword ptr [rbp-296], rax
+  mov qword ptr [rbp-344], rax
   mov rax, [rbp-56]
-  mov qword ptr [rbp-304], rax
-  mov rax, [rbp-64]
-  mov qword ptr [rbp-312], rax
-  mov rdi, [rbp-256]
-  mov rsi, [rbp-288]
-  mov rdx, [rbp-296]
-  mov rcx, [rbp-304]
+  mov qword ptr [rbp-352], rax
+  mov rax, [rbp-112]
+  mov qword ptr [rbp-360], rax
+  mov rdi, [rbp-304]
+  mov rsi, [rbp-336]
+  mov rdx, [rbp-344]
+  mov rcx, [rbp-352]
   mov r8, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap
-  .L72:
-  .L70:
-  .L68:
+  .L83:
+  .L81:
+  .L79:
   mov rsp, rbp
   pop rbp
   ret

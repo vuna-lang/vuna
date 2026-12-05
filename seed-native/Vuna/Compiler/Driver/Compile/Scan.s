@@ -54,7 +54,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Scan_x46_collectVunaMeta:
   .L1:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Source_x46_skipSourceDir_1]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_skipSourceDir_1]
   mov qword ptr [rbp-40], rax
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Scan_x46_collectVunaMeta_lam2_1]
   mov qword ptr [rbp-48], rax
@@ -667,7 +667,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff_lam35:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-112]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Loader_x46_Addr_x46_importNamesOfHeader
+  call vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_importNamesOfHeader
   jmp .L39
   .L38:
   call rt_trap_impossible
@@ -895,7 +895,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff_lam29:
   mov rdi, [rbp-16]
   mov rsi, [rbp-48]
   mov rdx, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Loader_x46_Flatten_x46_parseHeaderWithPath
+  call vuna_Vuna_x46_Compiler_x46_Loader_x46_Load_x46_parseHeaderWithPath
   mov qword ptr [rbp-128], rax
   mov rdi, 56
   call rt_alloc_fast

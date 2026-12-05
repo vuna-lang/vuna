@@ -6,13 +6,13 @@ and 'a0 t_Vec = ('a0 array)
 let v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un = (B_dClass_dFunctor.C_Functor_Functor (((Obj.magic (fun f xs -> ((B_dContainer_dArray.v_map f) xs))) : Obj.t)))
 
 # 86 "Base/Data/Vec.vuna"
-let v_Foldable_u70ed3c8bd287bf69_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un = (B_dClass_dFoldable.C_Foldable_Foldable (((Obj.magic (fun f z xs -> (((B_dContainer_dArrayRaw.v_foldr f) z) xs))) : Obj.t)))
+let v_Foldable_u70ed3c8bd287bf69_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un = (B_dClass_dFoldable.C_Foldable_Foldable (((Obj.magic (fun f z xs -> (((B_dContainer_dArrayCore.v_foldr f) z) xs))) : Obj.t)))
 
 # 89 "Base/Data/Vec.vuna"
-let rec v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua = (fun _uctx0 -> (B_dClass_dEq.C_Eq_Eq ((fun xs ys -> (((B_dClass_dEq.v__x61__x61_ (B_dContainer_dArrayRaw.v_Eq_u3a1097edcb32d251_uArray_ua _uctx0)) xs) ys)), (fun xs ys -> (if (((B_dClass_dEq.v__x61__x61_ (v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua _uctx0)) xs) ys) then false else true)))))
+let rec v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua = (fun _uctx0 -> (B_dClass_dEq.C_Eq_Eq ((fun xs ys -> (((B_dClass_dEq.v__x61__x61_ (B_dContainer_dArrayCore.v_Eq_u3a1097edcb32d251_uArray_ua _uctx0)) xs) ys)), (fun xs ys -> (if (((B_dClass_dEq.v__x61__x61_ (v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua _uctx0)) xs) ys) then false else true)))))
 
 # 93 "Base/Data/Vec.vuna"
-let v_Show_u5d50346ebccee41e_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua = (fun _uctx0 -> (B_dClass_dShow.C_Show_Show ((fun xs -> ((B_dClass_dShow.v_show (B_dContainer_dArrayRaw.v_Show_u5d50346ebccee41e_uArray_ua _uctx0)) xs)))))
+let v_Show_u5d50346ebccee41e_uBase_x36_46_x36_Data_x36_46_x36_Vec_x36_46_x36_Vec_un_ua = (fun _uctx0 -> (B_dClass_dShow.C_Show_Show ((fun xs -> ((B_dClass_dShow.v_show (B_dContainer_dArrayCore.v_Show_u5d50346ebccee41e_uArray_ua _uctx0)) xs)))))
 
 # 35 "Base/Data/Vec.vuna"
 let v_vhead = (fun xs -> (

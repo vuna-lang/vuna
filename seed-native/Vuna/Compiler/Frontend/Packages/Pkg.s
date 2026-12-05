@@ -3766,10 +3766,10 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyIdentityEff_l
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Source_x46_identityHashOf
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_identityHashOf
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Source_x46_normalizeHash
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_normalizeHash
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-96], rax
@@ -4004,7 +4004,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyIdentityEff:
   mov rdi, [rbp-16]
   mov rsi, [rbp-32]
   mov rdx, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Source_x46_packageSourceEff
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_packageSourceEff
   mov qword ptr [rbp-72], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -4267,11 +4267,11 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyPathHashEff_l
   mov rax, rdx
   mov qword ptr [rbp-136], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Source_x46_contentHashOf
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_contentHashOf
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Source_x46_verifyHash
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_verifyHash
   test rax, rax
   je .L224
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyPathHashEff_lam226_2]
@@ -4498,7 +4498,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyPathHashEff:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Source_x46_packageFilesEff
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_packageFilesEff
   mov qword ptr [rbp-64], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -6628,7 +6628,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadStoreDependency
   mov qword ptr [rbp-136], rax
   mov rdi, rax
   mov qword ptr [rbp-136], 0
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Source_x46_normalizeHash
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_normalizeHash
   mov qword ptr [rbp-144], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-152], rax

@@ -7,153 +7,156 @@
   .quad 26
   .ascii "Base.Effect.Core.Eff.MkEff"
 .Llit_2:
-  .quad 1
-  .ascii "+"
+  .quad 22
+  .ascii "Base.Effect.Core.raise"
 .Llit_3:
   .quad 1
-  .ascii "-"
+  .ascii "+"
 .Llit_4:
   .quad 1
-  .ascii "*"
+  .ascii "-"
 .Llit_5:
   .quad 1
-  .ascii "/"
+  .ascii "*"
 .Llit_6:
-  .quad 2
-  .ascii "&&"
+  .quad 1
+  .ascii "/"
 .Llit_7:
   .quad 2
-  .ascii "||"
+  .ascii "&&"
 .Llit_8:
+  .quad 2
+  .ascii "||"
+.Llit_9:
   .quad 6
   .ascii "bitAnd"
-.Llit_9:
+.Llit_10:
   .quad 5
   .ascii "bitOr"
-.Llit_10:
-  .quad 6
-  .ascii "bitXor"
 .Llit_11:
   .quad 6
-  .ascii "bitNot"
+  .ascii "bitXor"
 .Llit_12:
   .quad 6
-  .ascii "bitShl"
+  .ascii "bitNot"
 .Llit_13:
   .quad 6
-  .ascii "bitShr"
+  .ascii "bitShl"
 .Llit_14:
+  .quad 6
+  .ascii "bitShr"
+.Llit_15:
   .quad 2
   .ascii "++"
-.Llit_15:
+.Llit_16:
   .quad 9
   .ascii "strLength"
-.Llit_16:
+.Llit_17:
   .quad 5
   .ascii "strAt"
-.Llit_17:
+.Llit_18:
   .quad 10
   .ascii "strFromInt"
-.Llit_18:
+.Llit_19:
   .quad 9
   .ascii "bi_eq_int"
-.Llit_19:
+.Llit_20:
   .quad 10
   .ascii "bi_neq_int"
-.Llit_20:
+.Llit_21:
   .quad 8
   .ascii "effectId"
-.Llit_21:
+.Llit_22:
   .quad 9
   .ascii "bi_eq_str"
-.Llit_22:
+.Llit_23:
   .quad 10
   .ascii "bi_neq_str"
-.Llit_23:
-  .quad 9
-  .ascii "bi_lt_int"
 .Llit_24:
   .quad 9
-  .ascii "bi_le_int"
+  .ascii "bi_lt_int"
 .Llit_25:
   .quad 9
-  .ascii "bi_gt_int"
+  .ascii "bi_le_int"
 .Llit_26:
   .quad 9
-  .ascii "bi_ge_int"
+  .ascii "bi_gt_int"
 .Llit_27:
   .quad 9
-  .ascii "bi_lt_str"
+  .ascii "bi_ge_int"
 .Llit_28:
   .quad 9
-  .ascii "bi_le_str"
+  .ascii "bi_lt_str"
 .Llit_29:
   .quad 9
-  .ascii "bi_gt_str"
+  .ascii "bi_le_str"
 .Llit_30:
   .quad 9
-  .ascii "bi_ge_str"
+  .ascii "bi_gt_str"
 .Llit_31:
-  .quad 10
-  .ascii "bi_lt_bool"
+  .quad 9
+  .ascii "bi_ge_str"
 .Llit_32:
   .quad 10
-  .ascii "bi_le_bool"
+  .ascii "bi_lt_bool"
 .Llit_33:
   .quad 10
-  .ascii "bi_gt_bool"
+  .ascii "bi_le_bool"
 .Llit_34:
   .quad 10
-  .ascii "bi_ge_bool"
+  .ascii "bi_gt_bool"
 .Llit_35:
-  .quad 12
-  .ascii "bi_add_float"
+  .quad 10
+  .ascii "bi_ge_bool"
 .Llit_36:
   .quad 12
-  .ascii "bi_sub_float"
+  .ascii "bi_add_float"
 .Llit_37:
   .quad 12
-  .ascii "bi_mul_float"
+  .ascii "bi_sub_float"
 .Llit_38:
   .quad 12
-  .ascii "bi_div_float"
+  .ascii "bi_mul_float"
 .Llit_39:
+  .quad 12
+  .ascii "bi_div_float"
+.Llit_40:
   .quad 11
   .ascii "bi_eq_float"
-.Llit_40:
+.Llit_41:
   .quad 12
   .ascii "bi_neq_float"
-.Llit_41:
-  .quad 11
-  .ascii "bi_lt_float"
 .Llit_42:
   .quad 11
-  .ascii "bi_le_float"
+  .ascii "bi_lt_float"
 .Llit_43:
   .quad 11
-  .ascii "bi_gt_float"
+  .ascii "bi_le_float"
 .Llit_44:
   .quad 11
-  .ascii "bi_ge_float"
+  .ascii "bi_gt_float"
 .Llit_45:
+  .quad 11
+  .ascii "bi_ge_float"
+.Llit_46:
   .quad 12
   .ascii "@ir@m@runEff"
-.Llit_46:
+.Llit_47:
   .quad 8
   .ascii "natToInt"
-.Llit_47:
+.Llit_48:
   .quad 10
   .ascii "natFromInt"
-.Llit_48:
-  .quad 6
-  .ascii "natAdd"
 .Llit_49:
   .quad 6
-  .ascii "natSub"
+  .ascii "natAdd"
 .Llit_50:
   .quad 6
-  .ascii "natMul"
+  .ascii "natSub"
 .Llit_51:
+  .quad 6
+  .ascii "natMul"
+.Llit_52:
   .quad 6
   .ascii "natDiv"
 .section .text
@@ -1872,6 +1875,10 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irEffTypeName:
 vuna_Vuna_x46_Ir_x46_Model_x46_irEffMkCtor:
   lea rax, [rip + .Llit_1]
   ret
+.globl vuna_Vuna_x46_Ir_x46_Model_x46_irEffRaiseName
+vuna_Vuna_x46_Ir_x46_Model_x46_irEffRaiseName:
+  lea rax, [rip + .Llit_2]
+  ret
 .globl vuna_Vuna_x46_Ir_x46_Model_x46_irDefName
 vuna_Vuna_x46_Ir_x46_Model_x46_irDefName:
   push rbp
@@ -2594,7 +2601,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L213:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_2]
+  lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -2606,7 +2613,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L214:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_3]
+  lea rax, [rip + .Llit_4]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -2618,7 +2625,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L216:
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_4]
+  lea rax, [rip + .Llit_5]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
@@ -2630,7 +2637,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L218:
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
   mov rsi, rax
@@ -2642,7 +2649,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L220:
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_6]
+  lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-88]
   mov rsi, rax
@@ -2654,7 +2661,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L222:
   mov rax, [rbp-16]
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_7]
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-104]
   mov rsi, rax
@@ -2666,7 +2673,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L224:
   mov rax, [rbp-16]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_8]
+  lea rax, [rip + .Llit_9]
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   mov rsi, rax
@@ -2678,7 +2685,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L226:
   mov rax, [rbp-16]
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_9]
+  lea rax, [rip + .Llit_10]
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-136]
   mov rsi, rax
@@ -2690,7 +2697,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L228:
   mov rax, [rbp-16]
   mov qword ptr [rbp-152], rax
-  lea rax, [rip + .Llit_10]
+  lea rax, [rip + .Llit_11]
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-152]
   mov rsi, rax
@@ -2702,7 +2709,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L230:
   mov rax, [rbp-16]
   mov qword ptr [rbp-168], rax
-  lea rax, [rip + .Llit_11]
+  lea rax, [rip + .Llit_12]
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-168]
   mov rsi, rax
@@ -2714,7 +2721,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L232:
   mov rax, [rbp-16]
   mov qword ptr [rbp-184], rax
-  lea rax, [rip + .Llit_12]
+  lea rax, [rip + .Llit_13]
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-184]
   mov rsi, rax
@@ -2726,7 +2733,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L234:
   mov rax, [rbp-16]
   mov qword ptr [rbp-200], rax
-  lea rax, [rip + .Llit_13]
+  lea rax, [rip + .Llit_14]
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-200]
   mov rsi, rax
@@ -2738,7 +2745,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L236:
   mov rax, [rbp-16]
   mov qword ptr [rbp-216], rax
-  lea rax, [rip + .Llit_14]
+  lea rax, [rip + .Llit_15]
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-216]
   mov rsi, rax
@@ -2750,7 +2757,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L238:
   mov rax, [rbp-16]
   mov qword ptr [rbp-232], rax
-  lea rax, [rip + .Llit_15]
+  lea rax, [rip + .Llit_16]
   mov qword ptr [rbp-240], rax
   mov rdi, [rbp-232]
   mov rsi, rax
@@ -2762,7 +2769,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L240:
   mov rax, [rbp-16]
   mov qword ptr [rbp-248], rax
-  lea rax, [rip + .Llit_16]
+  lea rax, [rip + .Llit_17]
   mov qword ptr [rbp-256], rax
   mov rdi, [rbp-248]
   mov rsi, rax
@@ -2774,7 +2781,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L242:
   mov rax, [rbp-16]
   mov qword ptr [rbp-264], rax
-  lea rax, [rip + .Llit_17]
+  lea rax, [rip + .Llit_18]
   mov qword ptr [rbp-272], rax
   mov rdi, [rbp-264]
   mov rsi, rax
@@ -2786,7 +2793,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L244:
   mov rax, [rbp-16]
   mov qword ptr [rbp-280], rax
-  lea rax, [rip + .Llit_18]
+  lea rax, [rip + .Llit_19]
   mov qword ptr [rbp-288], rax
   mov rdi, [rbp-280]
   mov rsi, rax
@@ -2798,7 +2805,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L246:
   mov rax, [rbp-16]
   mov qword ptr [rbp-296], rax
-  lea rax, [rip + .Llit_19]
+  lea rax, [rip + .Llit_20]
   mov qword ptr [rbp-304], rax
   mov rdi, [rbp-296]
   mov rsi, rax
@@ -2810,7 +2817,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L248:
   mov rax, [rbp-16]
   mov qword ptr [rbp-312], rax
-  lea rax, [rip + .Llit_20]
+  lea rax, [rip + .Llit_21]
   mov qword ptr [rbp-320], rax
   mov rdi, [rbp-312]
   mov rsi, rax
@@ -2822,7 +2829,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L250:
   mov rax, [rbp-16]
   mov qword ptr [rbp-328], rax
-  lea rax, [rip + .Llit_21]
+  lea rax, [rip + .Llit_22]
   mov qword ptr [rbp-336], rax
   mov rdi, [rbp-328]
   mov rsi, rax
@@ -2834,7 +2841,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L252:
   mov rax, [rbp-16]
   mov qword ptr [rbp-344], rax
-  lea rax, [rip + .Llit_22]
+  lea rax, [rip + .Llit_23]
   mov qword ptr [rbp-352], rax
   mov rdi, [rbp-344]
   mov rsi, rax
@@ -2846,7 +2853,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L254:
   mov rax, [rbp-16]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + .Llit_23]
+  lea rax, [rip + .Llit_24]
   mov qword ptr [rbp-368], rax
   mov rdi, [rbp-360]
   mov rsi, rax
@@ -2858,7 +2865,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L256:
   mov rax, [rbp-16]
   mov qword ptr [rbp-376], rax
-  lea rax, [rip + .Llit_24]
+  lea rax, [rip + .Llit_25]
   mov qword ptr [rbp-384], rax
   mov rdi, [rbp-376]
   mov rsi, rax
@@ -2870,7 +2877,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L258:
   mov rax, [rbp-16]
   mov qword ptr [rbp-392], rax
-  lea rax, [rip + .Llit_25]
+  lea rax, [rip + .Llit_26]
   mov qword ptr [rbp-400], rax
   mov rdi, [rbp-392]
   mov rsi, rax
@@ -2882,7 +2889,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L260:
   mov rax, [rbp-16]
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_26]
+  lea rax, [rip + .Llit_27]
   mov qword ptr [rbp-416], rax
   mov rdi, [rbp-408]
   mov rsi, rax
@@ -2894,7 +2901,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L262:
   mov rax, [rbp-16]
   mov qword ptr [rbp-424], rax
-  lea rax, [rip + .Llit_27]
+  lea rax, [rip + .Llit_28]
   mov qword ptr [rbp-432], rax
   mov rdi, [rbp-424]
   mov rsi, rax
@@ -2906,7 +2913,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L264:
   mov rax, [rbp-16]
   mov qword ptr [rbp-440], rax
-  lea rax, [rip + .Llit_28]
+  lea rax, [rip + .Llit_29]
   mov qword ptr [rbp-448], rax
   mov rdi, [rbp-440]
   mov rsi, rax
@@ -2918,7 +2925,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L266:
   mov rax, [rbp-16]
   mov qword ptr [rbp-456], rax
-  lea rax, [rip + .Llit_29]
+  lea rax, [rip + .Llit_30]
   mov qword ptr [rbp-464], rax
   mov rdi, [rbp-456]
   mov rsi, rax
@@ -2930,7 +2937,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L268:
   mov rax, [rbp-16]
   mov qword ptr [rbp-472], rax
-  lea rax, [rip + .Llit_30]
+  lea rax, [rip + .Llit_31]
   mov qword ptr [rbp-480], rax
   mov rdi, [rbp-472]
   mov rsi, rax
@@ -2942,7 +2949,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L270:
   mov rax, [rbp-16]
   mov qword ptr [rbp-488], rax
-  lea rax, [rip + .Llit_31]
+  lea rax, [rip + .Llit_32]
   mov qword ptr [rbp-496], rax
   mov rdi, [rbp-488]
   mov rsi, rax
@@ -2954,7 +2961,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L272:
   mov rax, [rbp-16]
   mov qword ptr [rbp-504], rax
-  lea rax, [rip + .Llit_32]
+  lea rax, [rip + .Llit_33]
   mov qword ptr [rbp-512], rax
   mov rdi, [rbp-504]
   mov rsi, rax
@@ -2966,7 +2973,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L274:
   mov rax, [rbp-16]
   mov qword ptr [rbp-520], rax
-  lea rax, [rip + .Llit_33]
+  lea rax, [rip + .Llit_34]
   mov qword ptr [rbp-528], rax
   mov rdi, [rbp-520]
   mov rsi, rax
@@ -2978,7 +2985,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L276:
   mov rax, [rbp-16]
   mov qword ptr [rbp-536], rax
-  lea rax, [rip + .Llit_34]
+  lea rax, [rip + .Llit_35]
   mov qword ptr [rbp-544], rax
   mov rdi, [rbp-536]
   mov rsi, rax
@@ -2990,7 +2997,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L278:
   mov rax, [rbp-16]
   mov qword ptr [rbp-552], rax
-  lea rax, [rip + .Llit_35]
+  lea rax, [rip + .Llit_36]
   mov qword ptr [rbp-560], rax
   mov rdi, [rbp-552]
   mov rsi, rax
@@ -3002,7 +3009,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L280:
   mov rax, [rbp-16]
   mov qword ptr [rbp-568], rax
-  lea rax, [rip + .Llit_36]
+  lea rax, [rip + .Llit_37]
   mov qword ptr [rbp-576], rax
   mov rdi, [rbp-568]
   mov rsi, rax
@@ -3014,7 +3021,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L282:
   mov rax, [rbp-16]
   mov qword ptr [rbp-584], rax
-  lea rax, [rip + .Llit_37]
+  lea rax, [rip + .Llit_38]
   mov qword ptr [rbp-592], rax
   mov rdi, [rbp-584]
   mov rsi, rax
@@ -3026,7 +3033,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L284:
   mov rax, [rbp-16]
   mov qword ptr [rbp-600], rax
-  lea rax, [rip + .Llit_38]
+  lea rax, [rip + .Llit_39]
   mov qword ptr [rbp-608], rax
   mov rdi, [rbp-600]
   mov rsi, rax
@@ -3038,7 +3045,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L286:
   mov rax, [rbp-16]
   mov qword ptr [rbp-616], rax
-  lea rax, [rip + .Llit_39]
+  lea rax, [rip + .Llit_40]
   mov qword ptr [rbp-624], rax
   mov rdi, [rbp-616]
   mov rsi, rax
@@ -3050,7 +3057,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L288:
   mov rax, [rbp-16]
   mov qword ptr [rbp-632], rax
-  lea rax, [rip + .Llit_40]
+  lea rax, [rip + .Llit_41]
   mov qword ptr [rbp-640], rax
   mov rdi, [rbp-632]
   mov rsi, rax
@@ -3062,7 +3069,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L290:
   mov rax, [rbp-16]
   mov qword ptr [rbp-648], rax
-  lea rax, [rip + .Llit_41]
+  lea rax, [rip + .Llit_42]
   mov qword ptr [rbp-656], rax
   mov rdi, [rbp-648]
   mov rsi, rax
@@ -3074,7 +3081,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L292:
   mov rax, [rbp-16]
   mov qword ptr [rbp-664], rax
-  lea rax, [rip + .Llit_42]
+  lea rax, [rip + .Llit_43]
   mov qword ptr [rbp-672], rax
   mov rdi, [rbp-664]
   mov rsi, rax
@@ -3086,7 +3093,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L294:
   mov rax, [rbp-16]
   mov qword ptr [rbp-680], rax
-  lea rax, [rip + .Llit_43]
+  lea rax, [rip + .Llit_44]
   mov qword ptr [rbp-688], rax
   mov rdi, [rbp-680]
   mov rsi, rax
@@ -3098,7 +3105,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L296:
   mov rax, [rbp-16]
   mov qword ptr [rbp-696], rax
-  lea rax, [rip + .Llit_44]
+  lea rax, [rip + .Llit_45]
   mov qword ptr [rbp-704], rax
   mov rdi, [rbp-696]
   mov rsi, rax
@@ -3110,7 +3117,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L298:
   mov rax, [rbp-16]
   mov qword ptr [rbp-712], rax
-  lea rax, [rip + .Llit_45]
+  lea rax, [rip + .Llit_46]
   mov qword ptr [rbp-720], rax
   mov rdi, [rbp-712]
   mov rsi, rax
@@ -3122,7 +3129,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L300:
   mov rax, [rbp-16]
   mov qword ptr [rbp-728], rax
-  lea rax, [rip + .Llit_46]
+  lea rax, [rip + .Llit_47]
   mov qword ptr [rbp-736], rax
   mov rdi, [rbp-728]
   mov rsi, rax
@@ -3134,7 +3141,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L302:
   mov rax, [rbp-16]
   mov qword ptr [rbp-744], rax
-  lea rax, [rip + .Llit_47]
+  lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-752], rax
   mov rdi, [rbp-744]
   mov rsi, rax
@@ -3146,7 +3153,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L304:
   mov rax, [rbp-16]
   mov qword ptr [rbp-760], rax
-  lea rax, [rip + .Llit_48]
+  lea rax, [rip + .Llit_49]
   mov qword ptr [rbp-768], rax
   mov rdi, [rbp-760]
   mov rsi, rax
@@ -3158,7 +3165,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L306:
   mov rax, [rbp-16]
   mov qword ptr [rbp-776], rax
-  lea rax, [rip + .Llit_49]
+  lea rax, [rip + .Llit_50]
   mov qword ptr [rbp-784], rax
   mov rdi, [rbp-776]
   mov rsi, rax
@@ -3170,7 +3177,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L308:
   mov rax, [rbp-16]
   mov qword ptr [rbp-792], rax
-  lea rax, [rip + .Llit_50]
+  lea rax, [rip + .Llit_51]
   mov qword ptr [rbp-800], rax
   mov rdi, [rbp-792]
   mov rsi, rax
@@ -3182,7 +3189,7 @@ vuna_Vuna_x46_Ir_x46_Model_x46_irInlineArity:
   .L310:
   mov rax, [rbp-16]
   mov qword ptr [rbp-808], rax
-  lea rax, [rip + .Llit_51]
+  lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-816], rax
   mov rdi, [rbp-808]
   mov rsi, rax

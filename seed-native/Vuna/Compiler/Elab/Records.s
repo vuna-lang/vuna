@@ -2282,7 +2282,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarPattern:
   .L113:
   mov rdi, 64
   mov rsi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstQuery_x46_patBudget
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWeight_x46_patBudget
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
@@ -7631,7 +7631,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExpr:
   .L282:
   mov rdi, 512
   mov rsi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstQuery_x46_exprBudget
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_AstWeight_x46_exprBudget
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax

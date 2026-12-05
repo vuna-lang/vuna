@@ -490,7 +490,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_mainShowRtIr:
   call rt_str_eq
   test rax, rax
   je .L42
-  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_Runtime_x46_irRtShowInt]
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtShowInt]
   mov qword ptr [rbp-24], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -517,7 +517,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_mainShowRtIr:
   call rt_str_eq
   test rax, rax
   je .L44
-  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_Runtime_x46_irRtShowNat]
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtShowNat]
   mov qword ptr [rbp-56], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -544,7 +544,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_mainShowRtIr:
   call rt_str_eq
   test rax, rax
   je .L46
-  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_Runtime_x46_irRtShowStr]
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtShowStr]
   mov qword ptr [rbp-88], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -571,7 +571,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_mainShowRtIr:
   call rt_str_eq
   test rax, rax
   je .L48
-  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_Runtime_x46_irRtShowFloat]
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtShowFloat]
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -598,7 +598,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Entry_x46_mainShowRtIr:
   call rt_str_eq
   test rax, rax
   je .L50
-  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_Runtime_x46_irRtShowBool]
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtShowBool]
   mov qword ptr [rbp-152], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
