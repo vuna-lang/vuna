@@ -1,8 +1,8 @@
 -- `bracket` 的 abort 路径：use 里抛异常时 release 仍执行（cleanup 由机器帧的退出钩子跑）。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
-import Base.Effect.Exn as EffExn
+import Base.Effect.ScopedError as EffExn
 import Base.Data.Result as Result
 import Base.Class.Monad
 

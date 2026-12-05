@@ -6,7 +6,7 @@ import Base.Container.Array as Array
 import Base.Container.MutDynArray as MutDynArray
 import Base.Data.Nat as Nat
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 
 buildList : MutDynArray Int -> Eff (MutOp :: Nil) (List Int)
 buildList out =

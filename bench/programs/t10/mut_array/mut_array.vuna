@@ -1,7 +1,7 @@
 -- MutArray 原地读写：先用下标值填满 N 个槽，再逐槽读出、加一写回并累加旧值。
 -- 手写 OCaml 对照见 mut_array.ml（Array.init + 逐槽读改写，同算法）。
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutArray as MutArray
 import Base.Class.Monad
 

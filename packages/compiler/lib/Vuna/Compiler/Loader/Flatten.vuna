@@ -34,7 +34,7 @@ import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Obs
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- imports 模块的**可见 fixity 表**（Module 里已含各自的 import 闭包）。
 -- 本模块声明由调用方放在返回列表最前，查找时第一处匹配生效。

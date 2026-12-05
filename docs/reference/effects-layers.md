@@ -16,7 +16,7 @@
 
 **高阶操作 / scoped handler**：
 
-- `Base.Effect.Exn`：`ExnOp.Try` 携带一个 `Eff` 子计算；`handleExn` 的 op handler 用
+- `Base.Effect.ScopedError`：`ExnOp.Try` 携带一个 `Eff` 子计算；`handleExn` 的 op handler 用
   `runEff (runExn sub)` 在**嵌套 handler** 下运行子计算，外层运行时 handler 继续处理
   子计算里的其它效应；`catchExn` 在 `tryWith` 上组合。
 - **两个信任入口**：`Base.Effect.Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内

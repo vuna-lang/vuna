@@ -5,7 +5,7 @@
 -- 不要在这里手写；新增导出模块不需要改本文件。
 import Test.Plugin
 import Obs as Obs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
 import Base.Effect.Clock as EffClock

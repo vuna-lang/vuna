@@ -29,7 +29,7 @@ import Vuna.Json
 import Vuna.Dev.Obs.Path
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Process as EffProcess
 
 -- | 一条符号定义（`vuna-symbols 1` 的 `defs` 元素）。

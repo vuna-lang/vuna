@@ -14,7 +14,7 @@
 module Test.App.InProc where
 
 import Base.Container.MutRef as MutRef
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
@@ -31,7 +31,7 @@ import Vuna.Lint.Config
 import Vuna.Lint.Fix
 import Vuna.Lint.Rules
 import Test.App.Pipeline.Session
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Exit as EffExit

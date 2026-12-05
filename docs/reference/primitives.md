@@ -418,7 +418,7 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 抛 `Failure`，由生成的运行时报告器渲染成 `vuna: runtime error: ...` 并 exit 2。
 `assert` / `todo` 在 release 构建里由 `Loader.Resolve` 拒绝（`TC_DebugConstructInRelease`）。
 文本日志与观测原语（`@vuna@log@*` / `@vuna@obs@*`）同样隐藏，只由 `log!` / `mark!` 与
-`Base.Data.Log` / 生态包 `vuna-obs`（模块 `Obs`）使用；编译器用自己的
+`Base.Log` / 生态包 `vuna-obs`（模块 `Obs`）使用；编译器用自己的
 `Vuna.Compiler.Base.Obs` 包装。
 
 **分组只是文档归类**（内建表不带能力位，也没有 manifest 门控）：
@@ -432,7 +432,7 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 | `clock` | `clockNow` / `clockSleepMicros` | `effTimeUs`、`@vuna@prim_eff_sleep` |
 | `stdin` | `stdinReadLine` / `stdinReadBytes` | `@vuna@host@{readLine,readBytes}`、`@vuna@prim_eff_{readLine,readBytes}` |
 | `net` | `net*`（`NetOp`，含 `Within`） | `@vuna@host@tryNet*` + `@vuna@prim_eff_hostStatus` |
-| `ref` | `Base.Effect.MutRef`（`@vuna@Cell`，隐藏） | `@vuna@prim_mref*` |
+| `ref` | `Base.Effect.MutOpRef`（`@vuna@Cell`，隐藏） | `@vuna@prim_mref*` |
 | 运行时核心 | — | `prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf` / `prim_cleanupPush` / `prim_cleanupPop`、`effectId` |
 
 - **宿主原语不是用户 API**：这些名字只有第一方包可引用；用户面只有标签 + handler（`runPure` 执行
@@ -472,7 +472,7 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 | `@vuna@prim_eff_runIn` / `@vuna@host@tryRunIn` | 在给定目录执行 `sh` 命令并返回退出码（被信号终止给 255，同 `Sys.command`）；cwd 只切在子进程里（父进程 cwd 不动），目录不存在给状态槽 1、存在但不可进入给 2，都不 spawn、不打印。子进程登记在进程表里，父进程收到 TERM / HUP / QUIT / INT 时先收掉子进程再按原信号退出（INT 先发 INT，其余先发 TERM） | `processRunIn` |
 | `@vuna@prim_eff_spawn` / `wait` | 异步启动子进程（argv 列表，继承 stdio）返回 pid；等待返回退出码（signal/stopped 归 1）；同样登记在进程表里，随父进程的终止信号一起收掉 | `processSpawn` / `processWait` |
 | `@vuna@host@tryNet*`（含 `Within`） | 失败写状态槽（1 = 对端关闭、2 = refused、3/7 = timeout、4 = closed、5 = addr-in-use、6 = bad-addr、8 = bad-handle、其它 = io）；`recv` 对端关闭是 `Nothing` | `net*`；base 抛 `NetErrorOp` |
-| `@vuna@prim_mrefNew` / `read` / `write` | `ref` / `!` / `:=`（命名可变单元，原地读写） | `Base.Effect.MutRef`（句柄由精化器合成） |
+| `@vuna@prim_mrefNew` / `read` / `write` | `ref` / `!` / `:=`（命名可变单元，原地读写） | `Base.Effect.MutOpRef`（句柄由精化器合成） |
 | `@vuna@prim_eff_hostStatus` | 宿主 try 变体的失败码状态槽（0 = 成功；OCaml 用 Domain.DLS） | 仅 base 的 handler 读取 |
 
 效果原语的 runtime 表（`dtp_*`）仍是**立即执行**的 OCaml 函数；生成器

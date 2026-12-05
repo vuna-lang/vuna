@@ -9,7 +9,7 @@ module Vuna.Compiler.Frontend.Packages.State where
 -- 工具遍历 / 索引扫描 / 清理四个角色都覆盖），因此状态产物不会进入包内容摘要。
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Vuna.Compiler.Base.Common
 
 -- | 状态目录名（与 `.output` 同级）。

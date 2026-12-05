@@ -24,7 +24,7 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Tty as EffTty
 
 -- | 入口自带的命令（其余全部来自插件）。

@@ -11,7 +11,7 @@ module Vuna.Compiler.Base.Walk where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Ignore
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- | 内部：工具链 fuel 耗尽不是「空结果」，而是内部不变量被破坏；与编译器一致硬失败。
 walkFuelExhausted : String -> a

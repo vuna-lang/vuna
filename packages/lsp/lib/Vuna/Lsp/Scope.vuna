@@ -24,7 +24,7 @@ import Vuna.Toolkit.FixityCache
 import Vuna.Toolkit.Index
 import Vuna.Lsp.Protocol
 import Base.Container.HashMap as HashMap
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 

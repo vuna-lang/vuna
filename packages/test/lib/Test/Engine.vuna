@@ -22,9 +22,9 @@ import Base.Effect.Core
 import Base.Effect.Env as EffEnv
 import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
-import Base.Effect.Mut as EffMut
+import Base.Effect.MutOp as EffMut
 import Base.Effect.Process as EffProcess
-import Base.Effect.RowRun as RowRun
+import Base.Effect.TestRow as RowRun
 import Test.Bundle
 import Test.Case
 import Test.Env
@@ -234,7 +234,7 @@ runProjectMixed host opts env p =
 
 -- | 标准效果行的执行：`optsJobs <= 1` 或 fail-fast 时顺序执行；否则按 LPT 分桶并行。
 --
--- 每桶有独立的 `envTmp`（`<envTmp>/par-<i>`）；桶体用 `Base.Effect.RowRun.runTestRow`
+-- 每桶有独立的 `envTmp`（`<envTmp>/par-<i>`）；桶体用 `Base.Effect.TestRow.runTestRow`
 -- 收成 `Eff []`，桶内顺序执行，结果按输入顺序稳定合并。
 export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff [] (List CaseResult)
 runProjectParIO opts cost env p =

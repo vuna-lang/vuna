@@ -36,7 +36,7 @@ Native 的 region 负载在 `finish` / `release` 处立即 `munmap`；OCaml / WA
 GC 回收，回收时机不确定（普通值同理）。
 
 除释放点之外，还有一层现成的确定性退出机制：Eff 的 `bracket` / `bracketExn`
-（`Base.Effect.Core` / `Base.Effect.Exn`）把 release 注册到 handler 的 cleanup 栈，
+（`Base.Effect.Core` / `Base.Effect.ScopedError`）把 release 注册到 handler 的 cleanup 栈，
 **use 里任意效应 abort 都会执行 release**。它作用于效应动作，不作用于纯值。
 
 ### 1.3 逃逸（已封印）

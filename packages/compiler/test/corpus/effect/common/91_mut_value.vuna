@@ -1,6 +1,6 @@
 -- 局部可变单元（MutRef）：withMutRef 打开标记、write/read 原地读写。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Base.Class.Monad
 

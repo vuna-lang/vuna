@@ -10,7 +10,7 @@
 -- (实例名, 效应签名) 对——标签就是 `Type`，用户可以声明自己的效应并追加到行里。
 --
 -- 边界：只支持一阶效应——op 是普通值，不包含子计算；高阶 / 作用域需求由具体效应模块
--- 用嵌套 handler 实现（如 `Base.Effect.Exn`）。`Member e r` 是 Type-1 归纳族
+-- 用嵌套 handler 实现（如 `Base.Effect.ScopedError`）。`Member e r` 是 Type-1 归纳族
 -- （`Here` / `There`），效应 wrapper 用隐式证明参数，精化器按行结构构造证明；
 -- `sendCore` / `handleCore` 是信任边界内的核心原语。handler 的结果行用 `rowRem`：
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。

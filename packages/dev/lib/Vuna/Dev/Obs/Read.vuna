@@ -20,7 +20,7 @@ import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
 import Vuna.Json
 import Vuna.Dev.Obs.Types
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Fs as EffFs
 
 -- | 一份读入的 trace：按文件顺序的 `(行号, 事件)` + 读入阶段产生的 warning（截断恢复等）。

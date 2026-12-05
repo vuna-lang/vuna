@@ -12,7 +12,7 @@ import Vuna.Compiler.Base.Obs
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
 import Base.Class.Monad as Monad
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

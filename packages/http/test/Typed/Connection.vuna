@@ -4,7 +4,7 @@ module Typed.Connection where
 import Base
 import Base.Data.Unit
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Http.Connection as C
 import Http.Request as Req

@@ -9,7 +9,7 @@ import Vuna.Plugin.Suggest
 import Vuna.Plugin.Command
 import Vuna.Plugin.Help
 import Base.Effect.Console as EffConsole
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- | 用法 / 前提错误：打印并返回 2。
 export toolError : Member nConsole ConsoleOp r => String -> Eff r Int

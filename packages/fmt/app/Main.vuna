@@ -3,7 +3,7 @@
 -- 命令面见 `Vuna.Fmt.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
 import Vuna.Fmt.Plugin
 import Obs as Obs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
 import Base.Effect.Console as EffConsole

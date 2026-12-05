@@ -31,7 +31,7 @@ import Vuna.Lsp.Diagnostics
 import Vuna.Lsp.Protocol
 import Vuna.Toolkit.TypeRender
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Env as EffEnv
 
 -- ---------------------------------------------------------------

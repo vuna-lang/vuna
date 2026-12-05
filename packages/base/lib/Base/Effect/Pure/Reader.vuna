@@ -1,6 +1,6 @@
 -- | 库级 Reader monad：表示是 `e -> a` 的纯函数，`do` 依赖本模块的 `Functor` / `Monad` 实例。
 --
--- handler 是 `runReader`；`local` 在局部改写环境。
+-- handler 是 `runReader`；`localPure` 在局部改写环境。
 module Base.Effect.Pure.Reader where
 
 import Base.Class.Monad
@@ -26,9 +26,9 @@ instance Applicative (Reader e) where
   liftA2 f ra rb = Reader (\e => f (ra.readerRun e) (rb.readerRun e))
 
 -- | 取当前环境（结果与环境相同）。
-export ask : Reader e e
-ask = Reader (\e => e)
+export askPure : Reader e e
+askPure = Reader (\e => e)
 
 -- | 在 `f` 修改后的环境下运行 `r`；改写只作用于该动作，不逃逸。
-export local : (e -> e) -> Reader e a -> Reader e a
-local f r = Reader (\e => r.readerRun (f e))
+export localPure : (e -> e) -> Reader e a -> Reader e a
+localPure f r = Reader (\e => r.readerRun (f e))

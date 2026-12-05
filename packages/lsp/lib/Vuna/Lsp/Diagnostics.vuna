@@ -52,7 +52,7 @@ import Vuna.Lint.Diagnostics
 import Vuna.Lint.Rules
 import Vuna.Lsp.Protocol
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
