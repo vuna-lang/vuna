@@ -245,6 +245,17 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     7.539 GB（−3.7%）**、minor GC **1117 → 1083**；同窗口墙钟 ~4.0 → ~3.8 s。
     `91_duplicate_instance` / `95_overlapping_instance` 诊断逐字不变。
 
+13. **终止性事实表复用与名字拆分（gh#722，已修）**：
+    - `checkStrictGroup` 过去每个递归 SCC 都 `posTblOf facts` 整表重建一次；
+      `computePosFactsWorkTbl` 每轮还把 facts / neg 表各建两遍。改为事实表在
+      `checkSccsWith` 入口建一次、不动点每轮各建一次复用。`vuna.term`
+      **94.54M → 73.92M words（−21.8%）**。
+    - `Frontend.Name.splitGlobalKey` 从 `strUnpack` + `take/drop/strPack` 改成
+      `strAt` 反向扫 + `strSubstring`；`holeNamed` / `isLowerName` 只看首字符，
+      不再摊整串。`vuna.elab.term.body` **208.09M → 203.51M words（−2.2%）**。
+    冷 `check packages/compiler`（stage1，空 store）合计 **allocated_words 7.537 →
+    7.265 GB（−3.6%）**、minor GC **1083 → 1048**。
+
 ### 2.1 elab 内部的结构性开销（当前处置与读数）
 
 精化器本身的耗时集中在 `conv`/`force`/`infer`，但有几处「与规模相乘的结构开销」不在这条
