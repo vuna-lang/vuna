@@ -17,13 +17,13 @@ import Base.Effect.Core
 export cases : List Case
 cases = [Kit.caseOf "expect/smoke" checkCase]
 
-runEngine : Project -> Eff [ClockOp] (List CaseResult)
+runEngine : CaseSet -> Eff [ClockOp] (List CaseResult)
 runEngine p = runProject defaultOpts specEnv p
 
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =
   do
-    hard <- runScoped (scope (runEngine (Project "hard" [hardCase])))
+    hard <- runScoped (scope (runEngine (CaseSet "hard" [hardCase])))
     case filter (\p => not (secondOf p)) (checks hard) of
       [] => pure MkUnit
       bad => check (expectTrue "expect" False (join "; " (map firstOf bad)))

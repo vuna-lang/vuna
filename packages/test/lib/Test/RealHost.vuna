@@ -4,7 +4,7 @@
 -- 子进程输出经捕获 helper 落到 `procOutDir`（stdout / stderr 两个文件）再读回，因此
 -- `HostRun` 的返回值是「退出码 + 捕获输出 + 超时标记」，与 mock 解释器同形。
 -- 适配层把它作为 `Test.Engine.runProjectWith` 的解释器；纯测试用 `Test.Host.runHostMock`。
-module Test.HostReal where
+module Test.RealHost where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -23,11 +23,11 @@ import Base.Class.Monad
 import Test.Host
 
 -- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。
-export runHostReal : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => (i : Type) -> HostOp i -> Eff r i
+export runHostReal : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => (i : Type) -> TestHostOp i -> Eff r i
 runHostReal i op = hostRealOp i op (\v => pure v)
 
 -- | 内部：真实解释器的 op 解释；answer 由调用方给定（`runHostReal` 用恒等）。
-hostRealOp : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => {a : Type} -> (i : Type) -> (o : HostOp i) -> (resIdx i o -> Eff r a) -> Eff r a
+hostRealOp : Member nConsole ConsoleOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r, Member nClock ClockOp r => {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (resIdx i o -> Eff r a) -> Eff r a
 hostRealOp i op k =
   case op of
     HostPrint s =>

@@ -6,7 +6,7 @@ module Typed.HostReal where
 
 import Base
 import Test.Host
-import Test.HostReal
+import Test.RealHost
 import Test.Case
 import Test.Env
 import Test.Expect
@@ -55,7 +55,7 @@ mockSeed : HostMock
 mockSeed = { emptyHostMock | hmNow = 1000, hmProcs = [(toolArgv, ProcResult 0 "tool ok" "" False)] }
 
 -- | 内部：两边共用的操作序列，返回可比较的观测。
-runSeq : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> String -> String -> Eff r (List (String, Bool))
+runSeq : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> String -> String -> Eff r (List (String, Bool))
 runSeq host root procOut =
   let
     outPath = "${root}/out.txt"

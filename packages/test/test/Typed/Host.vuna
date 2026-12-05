@@ -25,7 +25,7 @@ checkCase =
     (results, mock) <-
       withMockHost
         mockSeed
-        (\ref => runProjectWith (runHostMock ref) defaultOpts specEnv (Project "host" [ioCase, missingCase]))
+        (\ref => runProjectWith (runHostMock ref) defaultOpts specEnv (CaseSet "host" [ioCase, missingCase]))
     check (expectTrue "host" (checks results mock) "host smoke failed")
 
 -- | 内部：运行环境（本例不使用真实路径）。

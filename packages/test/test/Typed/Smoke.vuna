@@ -20,8 +20,8 @@ bundleOf : Bool -> Bundle
 bundleOf ok = addExpectation (expectTrue "smoke" ok "") emptyBundle
 
 -- | 内部：一个测试项目。
-smokeProject : Project
-smokeProject = Project "smoke" [caseOf "one" ["area:tests"], caseOf "two" ["area:ci"]]
+smokeProject : CaseSet
+smokeProject = CaseSet "smoke" [caseOf "one" ["area:tests"], caseOf "two" ["area:ci"]]
 
 export cases : List Case
 cases = Kit.caseTable "smoke" results

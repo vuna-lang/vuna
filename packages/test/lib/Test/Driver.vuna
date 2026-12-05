@@ -24,7 +24,7 @@ import Test.Engine
 import Test.Expect
 import Test.Env
 import Test.Host
-import Test.HostReal
+import Test.RealHost
 import Test.Project
 import Test.Report
 import Test.Schedule
@@ -98,7 +98,7 @@ export withCost : (Case -> Int) -> Driver -> Driver
 withCost f d = { d | driverCost = f }
 
 -- | 全部来源合成项目（未选择）。
-export projectOf : Driver -> Project
+export projectOf : Driver -> CaseSet
 projectOf d =
   let
     firstLabel =
@@ -108,7 +108,7 @@ projectOf d =
   in sourcesProject firstLabel d.driverSources
 
 -- | 应用选择与分片后的项目。
-export selectedOf : Driver -> Project
+export selectedOf : Driver -> CaseSet
 selectedOf d =
   let
     p = selectProject d.driverOpts.driverEngine (projectOf d)
@@ -119,7 +119,7 @@ export selectedIds : Driver -> List String
 selectedIds d = map caseIdOf (selectedOf d).projectCases
 
 -- | 内部：按 `(i, n)` 取一片（空 = 不切；n ≤ 0 给空片）。
-applyShardCost : (Case -> Int) -> Maybe (Int, Int) -> Project -> Project
+applyShardCost : (Case -> Int) -> Maybe (Int, Int) -> CaseSet -> CaseSet
 applyShardCost cost Nothing p = p
 applyShardCost cost (Just pair) p =
   { p | projectCases = shardBy cost (firstOf pair) (secondOf pair) p.projectCases }
@@ -160,7 +160,7 @@ jobValueOf : Job a -> a
 jobValueOf j = j.jobValue
 
 -- | 顺序执行（宿主解释器由调用方提供）。
-export runWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Driver -> Eff r (List CaseResult)
+export runWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Driver -> Eff r (List CaseResult)
 runWith host env d = runProjectWith host d.driverOpts.driverEngine env (selectedOf d)
 
 -- | 标准效果行的执行：`optsJobs > 1` 时按 LPT 并行（每桶独立 `Env`）。
