@@ -124,7 +124,7 @@ myapp/.vuna-web/bin/myapp tcp:127.0.0.1:8080
   （`--target ocaml` 的构建脚本需要它）。
 ### 7.1 插件形态（`vuna web …`）
 
-`vuna-web` 插件（`packages/plugin-web`，二进制 `vuna-web`）把同一个 `Vuna.Web.Cli`
+`vuna-web` 插件（`packages/plugin-web`，二进制 `vuna-web`）把同一个 `Vuna.WebCli.Cli`
 挂到产品入口下：
 
 ```console

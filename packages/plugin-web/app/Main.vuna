@@ -1,5 +1,5 @@
 -- | vuna-web：web 应用构建/检查插件（`vuna web …`）。
-import Vuna.Web.Plugin.Registry
+import Vuna.WebPlugin.Plugin
 import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -15,5 +15,5 @@ import Base.Effect.Tty as EffTty
 main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp, TtyOp] Int
 main =
   do
-    code <- Vuna.Web.Plugin.Registry.runPlugin
+    code <- Vuna.WebPlugin.Plugin.runPlugin
     exitWith code
