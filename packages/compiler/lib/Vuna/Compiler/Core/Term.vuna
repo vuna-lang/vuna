@@ -408,29 +408,39 @@ metaLookupList i ((j, t) :: rest) = if i == j then Just t else metaLookupList i 
 -- 元变量创建深度进入 Sols（`solsDepth`），求解点**就地**检查作用域——
 -- 不存「先存解、事后扫解表」的两段式复核。
 --
+-- 深度用**区间压缩**表示：`solsDepth` 是「起始元变量编号 → 创建深度」的降序段表，
+-- 相同深度连续创建的元变量共享一段（`newMeta` 只在深度变化时追加一个段）。
+-- 元变量编号单调递增，所以查某个编号只要从新到旧找到第一个 `start <= id`。
+--
 -- 构造受控：字段可读，构造子不导出（只在 `solsEmpty` / `solsFromList` / `solsOf` /
--- `solsCons` 这几处组装）。带解表的路径用 `solsOf` 连同创建深度一起给出；
+-- `solsCons` 这几处组装）。带解表的路径用 `solsOf` 连同创建深度段表一起给出；
 -- `solsEmpty` / `solsFromList` 不含深度，只给 zonk / 显示这类不求解的路径用——
 -- 求解点读到其中的未登记元变量会报内部不变量错误（不拿当前深度顶替）。
 export record Sols(solsTbl, solsList, solsDepth) where
   solsTbl : HashMap Int Value
   solsList : List (Int, Value)
-  solsDepth : HashMap Int Int
+  solsDepth : List (Int, Int)
 
 export solsEmpty : Sols
-solsEmpty = Sols (HashMap.fromList []) [] (HashMap.fromList [])
+solsEmpty = Sols (HashMap.fromList []) [] []
 
 -- 只带解表、不带创建深度的视图：给 zonk / 显示这类不求解的路径用。
 export solsFromList : List (Int, Value) -> Sols
-solsFromList xs = Sols (HashMap.insertAll xs (HashMap.fromList [])) xs (HashMap.fromList [])
+solsFromList xs = Sols (HashMap.insertAll xs (HashMap.fromList [])) xs []
 
--- Elab 侧构造：解表（list 权威）+ 解索引 + 元变量创建深度索引。
-export solsOf : HashMap Int Value -> List (Int, Value) -> HashMap Int Int -> Sols
+-- Elab 侧构造：解表（list 权威）+ 解索引 + 元变量创建深度段表。
+export solsOf : HashMap Int Value -> List (Int, Value) -> List (Int, Int) -> Sols
 solsOf t xs d = Sols t xs d
 
 -- 元变量创建深度（绑定当时的上下文长度）；未登记的元变量返回 Nothing。
+-- 段表按起始编号降序；找到第一个 `start <= id` 即该元变量所在的深度段。
 export solsDepthAt : Int -> Sols -> Maybe Int
-solsDepthAt i (Sols t xs d) = HashMap.lookup i d
+solsDepthAt i (Sols t xs d) = depthInRuns i d
+
+-- | 在深度段表里查编号 `i` 的创建深度（段表按起始编号降序）。
+depthInRuns : Int -> List (Int, Int) -> Maybe Int
+depthInRuns i [] = Nothing
+depthInRuns i ((start, depth) :: rest) = if start <= i then Just depth else depthInRuns i rest
 
 export solsLookup : Int -> Sols -> Maybe Value
 -- 索引与 list 同步维护（`solsCons`/`ecPutSols` 每次前插都插表），所以 miss 就是「未解」，
