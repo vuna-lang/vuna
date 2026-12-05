@@ -2197,7 +2197,7 @@ let dtp_obs_register_dom (d : dtp_obs_dom) =
 let dtp_obs_self_index () =
   try Domain.self_index () with _ -> 0
 
-let dtp_obs_domK = Domain.DLS.new_key (fun () ->
+let dtp_obs_new_dom () =
   let idx = dtp_obs_self_index () in
   let seed = 0x2545F4914F6CDD1D lxor (idx * 2654435761) in
   let d =
@@ -2205,7 +2205,25 @@ let dtp_obs_domK = Domain.DLS.new_key (fun () ->
       dtp_dom_mem = dtp_obs_ring_make (seed lxor 0x5DEECE66D) idx }
   in
   dtp_obs_register_dom d;
-  d)
+  d
+
+(* Signal handlers must not touch Domain.DLS: on a freshly spawned domain the
+   lazy DLS initializer can grow the domain-local table from signal context
+   (camlStdlib__Domain.maybe_grow), which is not reentrant and segfaults. Look
+   the ring up by domain index in the registered list instead; a missing ring
+   is created once, then lookups are allocation-free. *)
+let rec dtp_obs_find_dom (idx : int) (cell : dtp_obs_dom_cell option) =
+  match cell with
+  | None -> None
+  | Some c ->
+    if c.dtp_cell_dom.dtp_dom_cpu.dtp_ring_domain = idx then Some c.dtp_cell_dom
+    else dtp_obs_find_dom idx c.dtp_cell_next
+
+let dtp_obs_dom_of_self () =
+  let idx = dtp_obs_self_index () in
+  match dtp_obs_find_dom idx (Atomic.get dtp_obs_doms) with
+  | Some d -> d
+  | None -> dtp_obs_new_dom ()
 
 let dtp_obs_reset_doms () =
   let rec go cell =
@@ -2230,7 +2248,7 @@ let dtp_obs_cpu_on : bool Atomic.t = Atomic.make false
 
 let dtp_obs_cpu_tick (_ : int) =
   if Atomic.get dtp_obs_cpu_on then begin
-    let d = Domain.DLS.get dtp_obs_domK in
+    let d = dtp_obs_dom_of_self () in
     dtp_obs_ring_add d.dtp_dom_cpu (Printexc.get_callstack 32)
   end
 
@@ -2254,7 +2272,7 @@ let dtp_obs_frames b (bt : Printexc.raw_backtrace) =
 let dtp_obs_mem_run : Gc.Memprof.t option ref = ref None
 
 let dtp_obs_mem_add (bt : Printexc.raw_backtrace) =
-  let d = Domain.DLS.get dtp_obs_domK in
+  let d = dtp_obs_dom_of_self () in
   dtp_obs_ring_add d.dtp_dom_mem bt
 
 let dtp_obs_tracker : (unit, unit) Gc.Memprof.tracker =
@@ -2301,7 +2319,7 @@ let dtp_obs_emit_samples (name : string) (pick : dtp_obs_dom -> dtp_obs_ring) =
 let dtp_obs_sample_start (mode : string) (interval_us : int) : int =
   if not (dtp_obs_on ()) then 0
   else begin
-    ignore (Domain.DLS.get dtp_obs_domK);
+    ignore (dtp_obs_dom_of_self ());
     dtp_obs_reset_doms ();
     dtp_obs_metrics_done := false;
     (* `mode` 为空串时按 `VUNA_OBS_SAMPLE`（env）取缺省（`cpu`）；这样 `vuna dev obs run
