@@ -1,8 +1,8 @@
 # 由 nix/seed/rotate.sh 生成。记录 seed-ocaml/ 对应（rotation 时）的源码状态。
 # 仅供审计与滞后报告；CI 不因 seed 落后于源码而失败。
-rotated_at=2026-12-05T08:34:10Z
-source_digest=sha256:6fd1fd5fae39ae246f76ea7835f8741f77600f92227f88c98930e9717c00970b
-source_files=1422
-seed_ml=187
-seed_files=189
-git_commit=62fe439742c6c7640a6b056f75fa5ae4717f0371
+rotated_at=2026-12-05T10:52:03Z
+source_digest=sha256:56d1fc6ded8bf74f8a3a7fe4b8f15e3af7b76ad3c4434ef8724808e865eb8625
+source_files=1424
+seed_ml=189
+seed_files=191
+git_commit=0e71a13463bf4be18c84511a8eb7237df958660c
