@@ -82,14 +82,14 @@ repo 自测由 `vuna test <pkg>` 驱动（原生 Vuna 实现，不是 shell
   `Session`；构建桶共享 run 级目录），桶体由 `Base.Effect.RowRun.runTestRow` 收成 `Eff []`；
   steps 也按耗时进桶（桶内顺序、桶间并行），结果按全局下标合并。`--jobs 1` 是 k=1 逃生口。
 - 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect /
-  Host / Schedule / Engine / Report / Bundle / Project / Property / Env / Harness / HostReal /
+  Host / Schedule / Engine / Report / Bundle / Project / Property / Env / Harness / RealHost /
   Kit / Matrix，只依赖 `vuna-base`）。
   `Test.Engine` 是唯一解释器：`TestEnv` handler 负责环境快照 + bundle 累加与宿主请求转发，
   提供 id/tag/tier/矩阵/子串过滤、`i/N` 分片、顺序执行与失败聚合；报告有 pretty / JSONL /
   JUnit / `--list` 渲染，超时按「跑完后判预算」的协作式语义处理；运行时跳过用 `skipCase`
   记录原因并中止当前 case，引擎记 `Skipped`（`--strict-skips` 时计为失败）。
   `Test.Host` 定义 case 体可见的宿主操作（console / fs / process / clock / env / args）与两套
-  解释：`runHostMock` 在内存表上执行并记录调用，`Test.HostReal`（`packages/test`）用
+  解释：`runHostMock` 在内存表上执行并记录调用，`Test.RealHost`（`packages/test`）用
   `Base.Effect.*` 实现 real 解释（子进程经捕获 helper 落到 `procOutDir`）；
   `runProjectWith` 接受解释器，`runProject` 是只装时钟的兼容入口。
   case 体行里另有 `TestActionOp`：适配层把进程内 action（check / interp / compile …）`scope`
@@ -123,7 +123,7 @@ cases = [caseOf "smoke/eq" (check (expectEq "eq" "a" "a"))]
 
 `vuna test` 会为每个 typed 模块生成 wrapper 入口，wrapper 只 import typed 模块并调用
 `Test.Harness.runTypedModule`：运行目录与选择条件都在运行时从环境读，模块内部用
-`Test.Engine.runProjectMixed` + `Test.HostReal` 执行 `cases`（wrapper 内 jobs=1，纯
+`Test.Engine.runProjectMixed` + `Test.RealHost` 执行 `cases`（wrapper 内 jobs=1，纯
 `InProc` 并行暂未打开；外层 `Test.Driver` 仍按 `--jobs` 在模块之间并行）。失败时
 wrapper 打印一次 pretty 报告并 `exit 1`，外层把这份输出并入失败详情（非超时失败不再
 实时转发，避免同一份报告出现两次）。

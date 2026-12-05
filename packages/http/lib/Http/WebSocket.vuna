@@ -84,22 +84,22 @@ handshakeResponse key =
     ""
 
 -- | 一条帧。
-export data Frame(..) : Type where
+export data WsFrame(..) : Type where
   -- | 文本帧。
-  FrameText : String -> Frame
+  FrameText : String -> WsFrame
   -- | 二进制帧。
-  FrameBinary : String -> Frame
+  FrameBinary : String -> WsFrame
   -- | ping（控制帧）。
-  FramePing : String -> Frame
+  FramePing : String -> WsFrame
   -- | pong（控制帧）。
-  FramePong : String -> Frame
+  FramePong : String -> WsFrame
   -- | close：状态码 + 原因。
-  FrameClose : Int -> String -> Frame
+  FrameClose : Int -> String -> WsFrame
 
 -- | 解析结果：帧 + 剩余字节 / 需要更多 / 非法。
 export data FrameParsed(..) : Type where
   -- | 解析出一条帧与剩余字节。
-  FrameOk : Frame -> String -> FrameParsed
+  FrameOk : WsFrame -> String -> FrameParsed
   -- | 需要更多字节。
   FrameNeedMore : FrameParsed
   -- | 非法帧（诊断即原因）。
@@ -173,15 +173,15 @@ closeReason payload =
   if strLength payload <= 2 then "" else strSubstring 2 (strLength payload - 2) payload
 
 -- | 渲染一帧（服务端方向，不掩码）。
-export renderFrame : Frame -> String
+export renderFrame : WsFrame -> String
 renderFrame f = renderWith "" False f
 
 -- | 渲染一帧并按给定 4 字节 key 掩码（客户端 / 测试方向）。
-export renderFrameMasked : String -> Frame -> String
+export renderFrameMasked : String -> WsFrame -> String
 renderFrameMasked key f = renderWith key True f
 
 -- | 渲染实现：`key` 为空串表示不掩码。
-renderWith : String -> Bool -> Frame -> String
+renderWith : String -> Bool -> WsFrame -> String
 renderWith key mask f =
   let
     op = opcodeOf f
@@ -192,7 +192,7 @@ renderWith key mask f =
   in strPack (append [128 + op, b1] (lenExtra n)) ++ (if mask then key else "") ++ maskedPayload
 
 -- | 帧的 opcode。
-opcodeOf : Frame -> Int
+opcodeOf : WsFrame -> Int
 opcodeOf (FrameText _) = 1
 opcodeOf (FrameBinary _) = 2
 opcodeOf (FrameClose _ _) = 8
@@ -200,7 +200,7 @@ opcodeOf (FramePing _) = 9
 opcodeOf (FramePong _) = 10
 
 -- | 帧的载荷（close 帧拼上状态码）。
-payloadOf : Frame -> String
+payloadOf : WsFrame -> String
 payloadOf (FrameText s) = s
 payloadOf (FrameBinary s) = s
 payloadOf (FramePing s) = s

@@ -299,7 +299,7 @@ wsStep d buf fuel st =
             WsDone exit st2 => pure (exit, st2)
 
 -- | 内部：处理一条已解析的帧（不递归）。
-frameAction : Member nConsole ConsoleOp r, Member nClock ClockOp r => HttpConn.Duplex r -> String -> ServeState -> Ws.Frame -> Eff r WsStep
+frameAction : Member nConsole ConsoleOp r, Member nClock ClockOp r => HttpConn.Duplex r -> String -> ServeState -> Ws.WsFrame -> Eff r WsStep
 frameAction d rest st (Ws.FrameClose code reason) =
   do
     _ <- HttpConn.writeAllOf d (Ws.renderFrame (Ws.FrameClose code reason))

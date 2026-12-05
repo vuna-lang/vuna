@@ -30,7 +30,7 @@ import Test.Case
 import Test.Env
 import Test.Expect
 import Test.Host
-import Test.HostReal
+import Test.RealHost
 import Test.Matrix as Matrix
 import Test.Project
 import Test.Report
@@ -62,7 +62,7 @@ export defaultOpts : EngineOpts
 defaultOpts = EngineOpts [] [] [] [] [] [] 1 False False
 
 -- | 按 tier 选择。
-export selectTiers : List String -> Project -> Project
+export selectTiers : List String -> CaseSet -> CaseSet
 selectTiers tiers p =
   if listEmpty tiers then
     p
@@ -70,7 +70,7 @@ selectTiers tiers p =
     { p | projectCases = filter (\c => memName (caseTierOf c) tiers) p.projectCases }
 
 -- | 按矩阵分类选择。
-export selectMatrices : List String -> Project -> Project
+export selectMatrices : List String -> CaseSet -> CaseSet
 selectMatrices ms p =
   if listEmpty ms then
     p
@@ -78,7 +78,7 @@ selectMatrices ms p =
     { p | projectCases = filter (\c => Matrix.matchesAny ms (caseMatrixOf c)) p.projectCases }
 
 -- | 按后端选择（`all` 恒真；空 = 不过滤）。
-export selectBackends : List String -> Project -> Project
+export selectBackends : List String -> CaseSet -> CaseSet
 selectBackends bs p =
   if listEmpty bs then
     p
@@ -86,7 +86,7 @@ selectBackends bs p =
     { p | projectCases = filter (\c => Matrix.backendSelected bs (caseMatrixOf c)) p.projectCases }
 
 -- | 按子串过滤（id 或任一 tag 含子串）。
-export selectFilters : List String -> Project -> Project
+export selectFilters : List String -> CaseSet -> CaseSet
 selectFilters pats p =
   if listEmpty pats then
     p
@@ -94,14 +94,14 @@ selectFilters pats p =
     { p | projectCases = filter (\c => matchesAny (caseIdOf c) (caseTagsOf c) pats) p.projectCases }
 
 -- | 按条件选择 case（过滤顺序：id → tag → tier → 矩阵 → 后端 → 子串）。
-export selectProject : EngineOpts -> Project -> Project
+export selectProject : EngineOpts -> CaseSet -> CaseSet
 selectProject opts p =
   selectFilters
     opts.optsFilters
     (selectBackends opts.optsBackends (selectMatrices opts.optsMatrices (selectTiers opts.optsTiers (selectTags opts.optsTags (selectIds opts.optsIds p)))))
 
 -- | 把选中的 case 分成 `optsJobs` 个桶（权重暂定 1；耗时表接入后由调用方填 `Job`）。
-export planJobs : EngineOpts -> Project -> List (List (Job Case))
+export planJobs : EngineOpts -> CaseSet -> List (List (Job Case))
 planJobs opts p =
   let
     selected = selectProject opts p
@@ -126,7 +126,7 @@ belongsTo : Int -> Int -> Int -> Bool
 belongsTo i index count = if count <= 0 then False else i - i / count * count == index
 
 -- | 执行一个 case：`Broken` / `Skipped` 直接产出终态，`Ready` 跑体并检查超时。
-export runCaseWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Case -> Eff r CaseResult
+export runCaseWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Case -> Eff r CaseResult
 runCaseWith host env c =
   case c.caseState of
     Broken msg =>
@@ -140,7 +140,7 @@ export runCase : Member n EffClock.ClockOp r => Env -> Case -> Eff r CaseResult
 runCase env c = runCaseWith runHostClock env c
 
 -- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果；时钟走宿主解释器。
-runReadyWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Case -> Eff r CaseResult
+runReadyWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Case -> Eff r CaseResult
 runReadyWith host env c =
   do
     start <- host Int HostClockNow
@@ -176,7 +176,7 @@ hasFailureNamed name (e :: rest) =
 
 -- | 纯 case 的并行执行：只支持 `runHostPure`（时钟 0、拒绝其它宿主操作）。
 -- 结果按输入顺序返回；`optsJobs <= 1` 走顺序路径。
-export runProjectParPure : EngineOpts -> Env -> Project -> Eff [] (List CaseResult)
+export runProjectParPure : EngineOpts -> Env -> CaseSet -> Eff [] (List CaseResult)
 runProjectParPure opts env p =
   let
     selected = casesOf (selectProject opts p)
@@ -207,18 +207,18 @@ indexOfCaseGo [] id i = 0
 indexOfCaseGo (c :: rest) id i = if c.caseId == id then i else indexOfCaseGo rest id (i + 1)
 
 -- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
-export runProjectWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> EngineOpts -> Env -> Project -> Eff r (List CaseResult)
+export runProjectWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
 runProjectWith host opts env p = runCasesWith host opts env (casesOf (selectProject opts p)) []
 
 -- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
-export runProject : Member n EffClock.ClockOp r => EngineOpts -> Env -> Project -> Eff r (List CaseResult)
+export runProject : Member n EffClock.ClockOp r => EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
 runProject opts env p = runProjectWith runHostClock opts env p
 
 -- | 混合执行：纯 `InProc` case 走并行（`runProjectParPure`），其余用调用方的宿主解释器
 -- 顺序执行；结果按选中顺序合并。`optsJobs <= 1` 全部走顺序路径。
 --
 -- fail-fast 只作用于各自分组内部：纯组并行执行完才可能看到失败，宿主组按顺序判定。
-export runProjectMixed : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> EngineOpts -> Env -> Project -> Eff r (List CaseResult)
+export runProjectMixed : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
 runProjectMixed host opts env p =
   let
     selected = casesOf (selectProject opts p)
@@ -228,15 +228,15 @@ runProjectMixed host opts env p =
     do
       let pureCases = filter isPureInProc selected
       let hostCases = filter (\c => not (isPureInProc c)) selected
-      parResults <- raise (runProjectParPure opts env (Project p.projectName pureCases))
-      hostResults <- runProjectWith host opts env (Project p.projectName hostCases)
+      parResults <- raise (runProjectParPure opts env (CaseSet p.projectName pureCases))
+      hostResults <- runProjectWith host opts env (CaseSet p.projectName hostCases)
       pure (mergeMixed selected parResults hostResults)
 
 -- | 标准效果行的执行：`optsJobs <= 1` 或 fail-fast 时顺序执行；否则按 LPT 分桶并行。
 --
 -- 每桶有独立的 `envTmp`（`<envTmp>/par-<i>`）；桶体用 `Base.Effect.RowRun.runTestRow`
 -- 收成 `Eff []`，桶内顺序执行，结果按输入顺序稳定合并。
-export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> Project -> Eff [] (List CaseResult)
+export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff [] (List CaseResult)
 runProjectParIO opts cost env p =
   let
     selected = casesOf (selectProject opts p)
@@ -262,7 +262,7 @@ runBucketIO opts env all idx jobs =
   let
     bucketEnv = { env | envTmp = "${env.envTmp}/par-${strFromInt idx}" }
     cases = map jobValueOf jobs
-    project = Project "" cases
+    project = CaseSet "" cases
   in do
     res <- runRowPure (runProjectWith runHostReal opts bucketEnv project)
     pure (
@@ -321,7 +321,7 @@ mergeMixedGo (c :: rest) pures hosts =
       r :: hostRest => r :: mergeMixedGo rest pures hostRest
 
 -- | 内部：顺序执行递归体。
-runCasesWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> EngineOpts -> Env -> List Case -> List CaseResult -> Eff r (List CaseResult)
+runCasesWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> List Case -> List CaseResult -> Eff r (List CaseResult)
 runCasesWith host opts env [] acc = pure (reverse acc)
 runCasesWith host opts env (c :: rest) acc =
   if opts.optsFailFast && anyFailedResult acc then
@@ -345,14 +345,14 @@ exitCode opts results =
 
 -- | 执行 case 体：先装 `TestEnv` handler（`HostCall` 交给调用方的宿主解释器），再装
 -- `TestActionOp` handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
-runBodyWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Env -> Eff [TestActionOp, TestEnv] Unit -> Eff r Bundle
+runBodyWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Eff [TestActionOp, TestEnv] Unit -> Eff r Bundle
 runBodyWith host env body =
   do
     pair <- runPure (handleTest host (handleAction body)) env emptyBundle
     pure (firstOf pair)
 
 -- | 内部：装 `TestEnv` handler，把行收成 `[]` 并产出 bundle。
-handleTest : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> Eff [TestEnv] Unit -> Eff Nil (Env -> Bundle -> Eff r (Bundle, Unit))
+handleTest : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Eff [TestEnv] Unit -> Eff Nil (Env -> Bundle -> Eff r (Bundle, Unit))
 handleTest host body =
   handleCoreAt (Named "default" TestEnv) "test" "default" bodyRet (testOpHWith host) body
 
@@ -371,7 +371,7 @@ bodyRet : {r : Row} -> Unit -> Env -> Bundle -> Eff r (Bundle, Unit)
 bodyRet u _ b = pure (b, u)
 
 -- | 内部：`TestEnv` 的 op 解释；状态是 `(env, bundle)` 经续延传递，`HostCall` 走宿主解释器。
-testOpHWith : {r : Row} -> ((i : Type) -> HostOp i -> Eff r i) -> (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Env -> Bundle -> Eff r (Bundle, Unit)) -> Env -> Bundle -> Eff r (Bundle, Unit)
+testOpHWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Env -> Bundle -> Eff r (Bundle, Unit)) -> Env -> Bundle -> Eff r (Bundle, Unit)
 testOpHWith host i AskEnv k = \env, b => k env env b
 testOpHWith host i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
 testOpHWith host i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
@@ -388,7 +388,7 @@ testOpHWith host i (HostCall op) k =
       k v env b
 
 -- | 内部：项目的 case 列表（显式投影）。
-casesOf : Project -> List Case
+casesOf : CaseSet -> List Case
 casesOf p = p.projectCases
 
 -- | 内部：并行度（显式投影）。

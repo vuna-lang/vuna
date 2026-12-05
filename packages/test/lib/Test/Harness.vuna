@@ -21,7 +21,7 @@ import Test.Case
 import Test.Engine
 import Test.Env
 import Test.Expect
-import Test.HostReal
+import Test.RealHost
 import Test.Project
 import Test.Report
 
@@ -47,7 +47,7 @@ runTypedModule caseKey casePrefix cases =
           optsFailFast = failFast,
           optsStrictSkips = strictSkips
         }
-      project = Project casePrefix (namespaceCases casePrefix cases)
+      project = CaseSet casePrefix (namespaceCases casePrefix cases)
       selected = (selectProject opts project).projectCases
       effective =
         if caseMode then

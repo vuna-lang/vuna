@@ -20,7 +20,7 @@ export protocolVersion : String
 protocolVersion = "1"
 
 -- | 一个插件的 describe 面：域、依赖、命令表。
-export record Spec(..) where
+export record DescribeManifest(..) where
   specDomain : String
   -- | 需要的其它域（例：`target:wasm` 只由域 `target-wasm` 满足）。
   specRequires : List String
@@ -65,7 +65,7 @@ yesNo True = "yes"
 yesNo False = "no"
 
 -- | 解析 describe 文本：首行给域，`req` 行给依赖，其余行合并成命令表。
-export parseSpec : String -> Maybe Spec
+export parseSpec : String -> Maybe DescribeManifest
 parseSpec text =
   case lines text of
     [] => Nothing
@@ -74,7 +74,7 @@ parseSpec text =
         f0 :: f1 :: f2 :: f3 :: more =>
           if f0 == "vuna-plugin" && f1 == protocolVersion && f2 == "cli" then
             Just
-              (Spec f3 (reqsOfLines rest) (foldl (\cmds => \line => applyLine line cmds) (mapMaybe cmdOfLine rest) rest))
+              (DescribeManifest f3 (reqsOfLines rest) (foldl (\cmds => \line => applyLine line cmds) (mapMaybe cmdOfLine rest) rest))
           else
             Nothing
         _ => Nothing

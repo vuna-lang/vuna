@@ -30,12 +30,12 @@ appendSource a b =
     (append a.sourceCases b.sourceCases)
 
 -- | 来源 → 项目。
-export projectOf : Source -> Project
-projectOf s = Project s.sourceLabel s.sourceCases
+export projectOf : Source -> CaseSet
+projectOf s = CaseSet s.sourceLabel s.sourceCases
 
 -- | 多个来源合成一个项目。
-export sourcesProject : String -> List Source -> Project
-sourcesProject name sources = Project name (concatCases sources)
+export sourcesProject : String -> List Source -> CaseSet
+sourcesProject name sources = CaseSet name (concatCases sources)
 
 -- | 内部：拼接全部 case。
 concatCases : List Source -> List Case

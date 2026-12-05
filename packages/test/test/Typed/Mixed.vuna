@@ -41,8 +41,8 @@ mockSeed : HostMock
 mockSeed = { emptyHostMock | hmFiles = [("/in.txt", "hello")] }
 
 -- | 内部：五个 case：三个纯、一个宿主读、一个宿主写。
-project : Project
-project = Project "mixed" [pureCase "m0", hostReadCase, pureCase "m1", hostWriteCase, pureCase "m2"]
+project : CaseSet
+project = CaseSet "mixed" [pureCase "m0", hostReadCase, pureCase "m1", hostWriteCase, pureCase "m2"]
 
 -- | 内部：纯 InProc case（默认元数据）。
 pureCase : String -> Case

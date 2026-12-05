@@ -16,23 +16,23 @@ import Base.Effect.Core
 export cases : List Case
 cases = [Kit.caseOf "engine/statuses" checkCase]
 
-runEngine : Project -> Eff [ClockOp] (List CaseResult)
+runEngine : CaseSet -> Eff [ClockOp] (List CaseResult)
 runEngine p = runEngineWith defaultOpts p
 
-runEngineWith : EngineOpts -> Project -> Eff [ClockOp] (List CaseResult)
+runEngineWith : EngineOpts -> CaseSet -> Eff [ClockOp] (List CaseResult)
 runEngineWith opts p = runProject opts specEnv p
 
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =
   do
     plain <- runScoped (scope (runEngine sample))
-    skipped <- runScoped (scope (runEngine (Project "skip" [staticSkipCase])))
-    broken <- runScoped (scope (runEngine (Project "broken" [brokenCase])))
+    skipped <- runScoped (scope (runEngine (CaseSet "skip" [staticSkipCase])))
+    broken <- runScoped (scope (runEngine (CaseSet "broken" [brokenCase])))
     fast <-
       runScoped
-        (scope (runEngineWith { defaultOpts | optsFailFast = True } (Project "fast" [failCase, passCase])))
-    exits <- runScoped (scope (runEngine (Project "exits" [exitCaseC, passCase])))
-    dyn <- runScoped (scope (runEngine (Project "dyn" [dynSkipCase, passCase])))
+        (scope (runEngineWith { defaultOpts | optsFailFast = True } (CaseSet "fast" [failCase, passCase])))
+    exits <- runScoped (scope (runEngine (CaseSet "exits" [exitCaseC, passCase])))
+    dyn <- runScoped (scope (runEngine (CaseSet "dyn" [dynSkipCase, passCase])))
     check (expectTrue "engine" (checks plain skipped broken fast exits dyn) "engine smoke failed")
 
 -- | 内部：运行环境（本例不使用真实路径）。
@@ -80,8 +80,8 @@ dynSkipCase : Case
 dynSkipCase = Case "dyn-skip" defaultMeta Ready dynSkipBody
 
 -- | 内部：样例项目。
-sample : Project
-sample = Project "sample" [passCase, failCase]
+sample : CaseSet
+sample = CaseSet "sample" [passCase, failCase]
 
 -- | 内部：全部断言。
 checks : List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> List CaseResult -> Bool

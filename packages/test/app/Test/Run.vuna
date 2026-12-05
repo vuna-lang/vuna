@@ -38,7 +38,7 @@ import qualified Test.Driver as TDriver
 import qualified Test.Env as TEnv
 import qualified Test.Engine as TEngine
 import qualified Test.Expect as TExpect
-import qualified Test.HostReal as THostReal
+import qualified Test.RealHost as THostReal
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule

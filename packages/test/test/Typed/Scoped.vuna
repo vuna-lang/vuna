@@ -29,7 +29,7 @@ checkCase =
 scopedChecks : Eff [ClockOp, FsOp] (List CaseResult)
 scopedChecks =
   handleProbe
-    (runProjectWith probeHost defaultOpts specEnv (Project "scoped" [scopedCase, textCase, bigCase, hostBigCase, fsCase]))
+    (runProjectWith probeHost defaultOpts specEnv (CaseSet "scoped" [scopedCase, textCase, bigCase, hostBigCase, fsCase]))
 
 -- | 内部：运行环境（本例不使用真实路径）。
 specEnv : Env
@@ -67,7 +67,7 @@ probeOpH i ProbeText k = k "seven"
 probeOpH i ProbeBig k = k bigText
 
 -- | 内部：宿主解释器（本例只用引擎时钟与一个内存大文件；其它宿主操作按错误拒绝）。
-probeHost : (i : Type) -> HostOp i -> Eff [ProbeOp, ClockOp, FsOp] i
+probeHost : (i : Type) -> TestHostOp i -> Eff [ProbeOp, ClockOp, FsOp] i
 probeHost i HostClockNow = clockNow
 probeHost i (HostReadFile "/big.txt") = pure (Just (bigTextGo 1000 ""))
 probeHost i op = prim_fail "scoped smoke: unexpected host operation"

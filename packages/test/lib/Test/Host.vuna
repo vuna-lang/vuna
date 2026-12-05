@@ -1,7 +1,7 @@
 -- | 宿主调用：case 体经 `TestEnv` 发出的一阶请求，以及 mock / real 两套解释。
 --
 -- 引擎不直接碰外部世界：`Test.Engine.runProjectWith` 接受一个解释器
--- `(i : Type) -> HostOp i -> Eff r i`。`Mock` 在 `MutRef HostMock` 上解释并记录调用；
+-- `(i : Type) -> TestHostOp i -> Eff r i`。`Mock` 在 `MutRef HostMock` 上解释并记录调用；
 -- `Real` 由适配层用 `Base.Effect.{Console,Fs,Process,Env,Clock}` 实现。
 --
 -- 操作全部是**全函数**（读不到给 `Nothing`、进程结果带退出码），失败判定留给断言层，
@@ -49,29 +49,29 @@ export procOk : String -> ProcResult
 procOk out = ProcResult 0 out "" False
 
 -- | 宿主请求：case 体只描述「要 host 做什么」，由解释器决定真实还是 mock。
-export data HostOp(..) : Type -> Type where
+export data TestHostOp(..) : Type -> Type where
   -- | 写 stdout。
-  HostPrint : String -> HostOp Unit
+  HostPrint : String -> TestHostOp Unit
   -- | 写 stderr。
-  HostEprint : String -> HostOp Unit
+  HostEprint : String -> TestHostOp Unit
   -- | 读文件；不存在给 `Nothing`。
-  HostReadFile : String -> HostOp (Maybe String)
+  HostReadFile : String -> TestHostOp (Maybe String)
   -- | 写文件（覆盖）。
-  HostWriteFile : String -> String -> HostOp Unit
+  HostWriteFile : String -> String -> TestHostOp Unit
   -- | 路径是否存在（文件或目录）。
-  HostFileExists : String -> HostOp Bool
+  HostFileExists : String -> TestHostOp Bool
   -- | 建目录（含父目录；已存在也算成功）。
-  HostEnsureDir : String -> HostOp Unit
+  HostEnsureDir : String -> TestHostOp Unit
   -- | 递归删除（缺失也算成功）。
-  HostRemoveTree : String -> HostOp Unit
+  HostRemoveTree : String -> TestHostOp Unit
   -- | 跑一个子进程并捕获输出。
-  HostRun : ProcRequest -> HostOp ProcResult
+  HostRun : ProcRequest -> TestHostOp ProcResult
   -- | 读时钟（微秒）。
-  HostClockNow : HostOp Int
+  HostClockNow : TestHostOp Int
   -- | 读环境变量；未设置给 `Nothing`。
-  HostGetEnv : String -> HostOp (Maybe String)
+  HostGetEnv : String -> TestHostOp (Maybe String)
   -- | 取参数表（不含 argv[0]）。
-  HostGetArgs : HostOp (List String)
+  HostGetArgs : TestHostOp (List String)
 
 -- | 宿主实现的选择。
 export data HostMode(..) : Type where
@@ -121,22 +121,22 @@ export emptyHostMock : HostMock
 emptyHostMock = HostMock [] [] [] 0 "" "" [] (ProcResult 0 "" "" False) []
 
 -- | 只提供时钟的宿主解释器（`Test.Engine` 的兼容入口用）；其余操作直接拒绝。
-export runHostClock : Member n ClockOp r => (i : Type) -> HostOp i -> Eff r i
+export runHostClock : Member n ClockOp r => (i : Type) -> TestHostOp i -> Eff r i
 runHostClock i HostClockNow = clockNow
 runHostClock i _ = prim_fail "test engine: host operation requires a host runner"
 
 -- | 纯宿主解释器：只提供固定时钟（0），其余宿主操作按错误拒绝。
 -- 用于 `Test.Engine.runProjectParPure` 这种「纯 case 并行」路径。
-export runHostPure : (i : Type) -> HostOp i -> Eff [] i
+export runHostPure : (i : Type) -> TestHostOp i -> Eff [] i
 runHostPure i HostClockNow = pure 0
 runHostPure i _ = prim_fail "test engine: pure host runner cannot perform host operations"
 
 -- | mock 宿主解释器：每次调用先记录，再按内存表应答。
-export runHostMock : {r : Row} -> MutRef HostMock -> (i : Type) -> HostOp i -> Eff (MutOp :: r) i
+export runHostMock : {r : Row} -> MutRef HostMock -> (i : Type) -> TestHostOp i -> Eff (MutOp :: r) i
 runHostMock ref i op = mockOp ref i op (\v => pure v)
 
 -- | 内部：mock 的 op 解释；answer 由调用方给定（`runHostMock` 用恒等）。
-mockOp : {r : Row} -> {a : Type} -> MutRef HostMock -> (i : Type) -> (o : HostOp i) -> (resIdx i o -> Eff (MutOp :: r) a) -> Eff (MutOp :: r) a
+mockOp : {r : Row} -> {a : Type} -> MutRef HostMock -> (i : Type) -> (o : TestHostOp i) -> (resIdx i o -> Eff (MutOp :: r) a) -> Eff (MutOp :: r) a
 mockOp ref i op k =
   do
     st <- MutRef.read ref
