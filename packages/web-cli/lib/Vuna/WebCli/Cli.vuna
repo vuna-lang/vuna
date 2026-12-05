@@ -1,5 +1,5 @@
 -- | `vuna-web-cli` 的命令面：`build` / `check` / `version`。
-module Vuna.Web.Cli where
+module Vuna.WebCli.Cli where
 
 import Base
 import Base.Effect.Core
@@ -13,7 +13,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Tty as EffTty
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Version as Version
-import Vuna.Web.Build as Build
+import Vuna.WebCli.Build as Build
 
 -- | 用法。
 export usage : String

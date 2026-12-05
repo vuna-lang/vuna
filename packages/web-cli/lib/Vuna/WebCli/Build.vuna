@@ -1,7 +1,7 @@
 -- | `vuna-web-cli build`：把一个「应用包」（只导出 `App.app`）接到 `Web.Main` 上，
 -- | 生成适配包、调用编译器的构建入口、把二进制放到产物目录。
 -- | 不写第二套 codegen：编译、split、缓存、目标选择全部复用 `Driver.CompilerCli`。
-module Vuna.Web.Build where
+module Vuna.WebCli.Build where
 
 import Base
 import Base.Effect.Core

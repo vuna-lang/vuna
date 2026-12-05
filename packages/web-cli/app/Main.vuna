@@ -1,5 +1,5 @@
--- vuna-web-cli：vuna-web 的编排工具入口（实现在 lib/Vuna/Web/Cli.vuna）。
-import Vuna.Web.Cli
+-- vuna-web-cli：vuna-web 的编排工具入口（实现在 lib/Vuna/WebCli/Cli.vuna）。
+import Vuna.WebCli.Cli
 import Base.Effect.Types as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit

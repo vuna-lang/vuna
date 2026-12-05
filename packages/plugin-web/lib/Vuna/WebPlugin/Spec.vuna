@@ -1,5 +1,5 @@
 -- | `vuna web` 的命令表（插件 `vuna-web` 的 describe 面）。
-module Vuna.Web.Plugin.Spec where
+module Vuna.WebPlugin.Spec where
 
 import Vuna.Plugin.Command
 

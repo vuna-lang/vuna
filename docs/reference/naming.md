@@ -30,8 +30,8 @@
 | `packages/json` | `vuna-json` | `Vuna.Json.*` | `Vuna.Json.*` |
 | `packages/http` | `vuna-http` | `Http.*` | `Http.*` |
 | `packages/web` | `vuna-web` | `Web.*` | `Web.*` |
-| `packages/web-cli` | `vuna-web-cli` | `Vuna.Web.Cli.*` / `Vuna.Web.Build` | `Vuna.WebCli.*` |
-| `packages/plugin-web` | `vuna-plugin-web` | `Vuna.Web.Plugin.*` | `Vuna.WebPlugin.*` |
+| `packages/web-cli` | `vuna-web-cli` | `Vuna.WebCli.*` | `Vuna.WebCli.*` |
+| `packages/plugin-web` | `vuna-plugin-web` | `Vuna.WebPlugin.*` | `Vuna.WebPlugin.*` |
 | `packages/obs` | `vuna-obs` | `Obs` | `Obs` |
 
 ## 2. 命令插件三段式
