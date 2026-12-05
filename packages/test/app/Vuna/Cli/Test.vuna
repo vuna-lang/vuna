@@ -4,16 +4,16 @@
 -- 本模块只做参数解析与包 / workspace 的来源编排。
 module Vuna.Cli.Test where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Args
 import Vuna.Plugin.Err
-import Vuna.Cli.Parse
+import Vuna.Plugin.Parse
 import Vuna.Plugin.Help
 import Vuna.Cli.Test.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.TestRunner
-import Vuna.Files
+import Vuna.Toolkit.SourceScan
 import Vuna.Test.Suite
 import Vuna.Test.Features as Features
 import Vuna.Test.Run

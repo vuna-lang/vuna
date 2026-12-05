@@ -136,7 +136,7 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 
 作用域按当前文件的 import 闭包构造：模块图缓存在 `LspState.stateFixityEnv`（按包目录复用），
 有效 import = 显式 import + `export module` 合成项 + 隐式 `Prelude`
-（`Vuna.FixityEnv.effectiveImportsOf`）。包上下文加载失败时退化为「当前模块 + 原语」，跨模块
+（`Vuna.Toolkit.FixityCache.effectiveImportsOf`）。包上下文加载失败时退化为「当前模块 + 原语」，跨模块
 解析暂时为空——不会回落到无关的同名符号。`completion` 与 `workspace/symbol` 仍是全索引
 （那是候选面，不是解析）。
 

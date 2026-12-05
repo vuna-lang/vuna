@@ -5,10 +5,10 @@
 -- 与路径工具。
 --
 -- 读盘守卫：内建 `fsIsDirectory` 对不存在的路径会抛宿主异常，所以所有来自用户的路径都必须
--- 先 `fsFileExists` 再 `fsIsDirectory`；[Vuna.Cli.Args.readText] /
--- [Vuna.Cli.Args.requireExists] / [Vuna.Cli.Args.requireDirectory] 是唯一入口。这些守卫与
+-- 先 `fsFileExists` 再 `fsIsDirectory`；[Vuna.Toolkit.Cli.Args.readText] /
+-- [Vuna.Toolkit.Cli.Args.requireExists] / [Vuna.Toolkit.Cli.Args.requireDirectory] 是唯一入口。这些守卫与
 -- 目录创建显式在 `Eff r` 里（错误仍用 `Check` 携带）；纯 flag 解析 API 保持纯函数。
-module Vuna.Cli.Args where
+module Vuna.Toolkit.Cli.Args where
 
 import Vuna.Plugin.Args
 import Vuna.Plugin.Command
@@ -121,7 +121,7 @@ parentOf path =
     parent = parentText path
   in if parent == "" then if startsWith "/" path then "/" else "." else parent
 
--- | 内部：按最后一个 `/` 拆出父目录文本（可能为空，由 [Vuna.Cli.Args.parentOf] 兜底）。
+-- | 内部：按最后一个 `/` 拆出父目录文本（可能为空，由 [Vuna.Toolkit.Cli.Args.parentOf] 兜底）。
 parentText : String -> String
 parentText path =
   case splitLastSlash (strUnpack path) [] [] of
@@ -149,7 +149,7 @@ joinSlashPartsGo (part :: rest) = "${part}/${joinSlashPartsGo rest}"
 
 -- | 递归创建所有缺失的目录；已存在返回 0，fuel 耗尽返回 1（`fsMakeDir` 对已存在路径返回 0）。
 --
--- 递归不沿输入结构下降（[Vuna.Cli.Args.parentOf] 返回 `String`），用显式 fuel（字节长度
+-- 递归不沿输入结构下降（[Vuna.Toolkit.Cli.Args.parentOf] 返回 `String`），用显式 fuel（字节长度
 -- 上界）守卫。
 export ensureDirPath : Member nFs FsOp r, Member nProcess ProcessOp r => String -> Eff r Int
 ensureDirPath path = ensureDirPathGo (strLength path + 2) path

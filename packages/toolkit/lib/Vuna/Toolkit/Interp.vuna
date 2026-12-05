@@ -10,8 +10,8 @@
 --
 -- 工具链能力（都不属于编译器 seed 闭包）：`evalExprInfoWithAux`（表达式值 + zonk 后
 -- 类型文本，REPL 用类型判断是否动作）、`inferDefTypes` / `bindingTypes` / `checkProgram`。
--- 动作程序（`main : Eff r a`）的执行入口是 [Vuna.EffectRun.runEffectSource]。
-module Vuna.Interp where
+-- 动作程序（`main : Eff r a`）的执行入口是 [Vuna.Toolkit.EffectExec.runEffectSource]。
+module Vuna.Toolkit.Interp where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Dt.Aux

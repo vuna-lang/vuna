@@ -1,7 +1,7 @@
 -- | 后端构建的共用部分：native 的 `build.sh` 文本与「编译 + 链接到 outDir」。
 --
 -- `vuna build --target native`（[Vuna.Compiler.Driver.CompilerCli]）与工具链的动作程序执行
--- （`Vuna.EffectRun`）共用同一份脚本与链接流程，避免链接脚本出现两份。
+-- （`Vuna.Toolkit.EffectExec`）共用同一份脚本与链接流程，避免链接脚本出现两份。
 module Vuna.Compiler.Driver.TargetBuild where
 
 import Vuna.Compiler.Base.Common

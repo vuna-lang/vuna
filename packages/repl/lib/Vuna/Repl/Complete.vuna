@@ -154,7 +154,7 @@ safeReadDir dir =
     if exists then fsReadDir dir else pure []
 
 -- | 内部：路径是否存在且是目录。先判存在再问 `fsIsDirectory`——后者对不存在的路径会抛宿主
--- 异常（与 `Vuna.Cli.Args` 的约定一致）。
+-- 异常（与 `Vuna.Toolkit.Cli.Args` 的约定一致）。
 dirExists : Member nFs FsOp r => String -> Eff r Bool
 dirExists path =
   do

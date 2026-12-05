@@ -5,9 +5,9 @@
 -- parse 级签名就是工具链需要的语义面（语义问题由 LSP 的 DT 检查消费，不在这里重复）。
 --
 -- 索引每次调用从源重建；不做持久化缓存，也没有「刷新索引」命令。
-module Vuna.Index where
+module Vuna.Toolkit.Index where
 
-export module Vuna.Index.Query
-export module Vuna.Index.Render
-export module Vuna.Index.Scan
-export module Vuna.Index.Types
+export module Vuna.Toolkit.Index.Query
+export module Vuna.Toolkit.Index.Render
+export module Vuna.Toolkit.Index.Scan
+export module Vuna.Toolkit.Index.Types

@@ -5,7 +5,7 @@
 -- 块内的 DFun / DSig 名字用于重定义与 `:delete`。
 --
 -- 定义路径：块内直接写 `x = 1 + 1` / `f y = x + y`；缺签名时调用
--- [Vuna.Interp.inferDefTypes] 推断签名（编译器元变量 telescope + 边界泛化），写回后
+-- [Vuna.Toolkit.Interp.inferDefTypes] 推断签名（编译器元变量 telescope + 边界泛化），写回后
 -- `checkProgram` 复查，失败则回滚并提示手写签名。重定义同名 DFun 会移除旧块；`:delete NAME`
 -- 删除 REPL 内定义；`:load` 文件来源的块拒绝重定义 / 删除（改文件后 `:reload`）。
 --
@@ -30,7 +30,7 @@
 -- 失效才重建；源码索引（`stateBrowseIndex`）在会话内复用，跨进程不持久化。
 module Vuna.Repl where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
@@ -45,9 +45,9 @@ import Vuna.Compiler.Loader.Flatten
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Base.Version
-import Vuna.Index
-import Vuna.EffectRun
-import Vuna.Interp
+import Vuna.Toolkit.Index
+import Vuna.Toolkit.EffectExec
+import Vuna.Toolkit.Interp
 import Vuna.Repl.Edit
 import Vuna.Repl.History
 import Vuna.Repl.Term

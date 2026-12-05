@@ -8,7 +8,7 @@
 -- 错误码文档。
 module Vuna.Inspect.Errors where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Inspect.Spec as InspectSpec
@@ -23,7 +23,7 @@ import Vuna.Compiler.Base.Diagnostics.Rn
 import Vuna.Compiler.Base.Diagnostics.Pkg
 import Vuna.Compiler.Base.Diagnostics.Warning
 import Vuna.Lint.Diagnostics
-import Vuna.Files
+import Vuna.Toolkit.SourceScan
 import Base.Effect.Console as EffConsole
 import Base.Effect.Types as EffTypes
 import Base.Effect.Fs as EffFs

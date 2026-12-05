@@ -14,9 +14,9 @@
 --
 -- 上下文解析与加载失败是**硬错误**：fixity 无法确定时调用方必须拒绝格式化/lint，不能静默用
 -- 本地表继续（那会退化成 unknown fixity 或错优先级）。本模块只属于工具链，不进 seed 闭包。
-module Vuna.FixityEnv where
+module Vuna.Toolkit.FixityCache where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
@@ -29,8 +29,8 @@ import Base.Effect.Types as EffTypes
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 
--- | per-file fixity 解析的缓存。表示抽象：只有 [Vuna.FixityEnv.emptyFixityEnv] 与
--- [Vuna.FixityEnv.fixitiesForFile] 能构造与推进它。
+-- | per-file fixity 解析的缓存。表示抽象：只有 [Vuna.Toolkit.FixityCache.emptyFixityEnv] 与
+-- [Vuna.Toolkit.FixityCache.fixitiesForFile] 能构造与推进它。
 export record FixityEnv where
   -- | 文件所在目录 -> 该目录最近 manifest 的包上下文。
   fixityEnvCtxCache : List (String, PackageContext)
