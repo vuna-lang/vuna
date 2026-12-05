@@ -277,7 +277,7 @@ processVar site params env name ref =
               Nothing => if memName head params then OkC (EVar name ref) else qualifyVar site params env name ref
           _ => qualifyVar site params env name ref
 
--- 点号名：只有模块限定名才在定义点解析；binder / 参数开头交给换名与参数替换。
+-- | 点号名：只有模块限定名才在定义点解析；binder / 参数开头交给换名与参数替换。
 qualifyVar : MacroSite -> List String -> List (String, String) -> String -> NodeRef -> Check Expr
 qualifyVar site params env name ref =
   let
