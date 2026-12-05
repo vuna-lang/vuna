@@ -1,6 +1,6 @@
 open Vuna_runtime
 # 68 "Vuna/Compiler/Driver/Dt/Warn.vuna"
-let v_selectorNameOf = (fun (ctor : string) (field : string) -> (if ((Base_dSource.v_prefixOfName ctor) = "") then field else (let p = (Base_dSource.v_prefixOfName ctor) in (String.concat "" [p; "."; field]))))
+let v_selectorNameOf = (fun (ctor : string) (field : string) -> (if ((Base_dLoc.v_prefixOfName ctor) = "") then field else (let p = (Base_dLoc.v_prefixOfName ctor) in (String.concat "" [p; "."; field]))))
 
 # 75 "Vuna/Compiler/Driver/Dt/Warn.vuna"
 let rec v_fieldNameAt = (fun (mc0 : string B_dData_dList.t_List) (mc1 : int) -> (match mc0 with
@@ -45,7 +45,7 @@ let rec v_dtDefsUsedNames = (fun (mc0 : (string, string B_dData_dList.t_List) B_
 
 # 84 "Vuna/Compiler/Driver/Dt/Warn.vuna"
 let rec v_warnUnusedDefsTbl = (fun (mc0 : (string) -> bool) (mc1 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (mc2 : (string, bool) B_dContainer_dHashMap.t_HashMap) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__12, dtb__13) -> (let name = (Elab_dTypes.v_dtDefName dtb__12) in (let skip = (if (if (if (mc0 name) then true else ((Base_dSource.v_lastSeg name) = "main")) then true else ((B_dData_dString.v_startsWith "_") name)) then true else ((B_dData_dString.v_startsWith "$") name)) in (if skip then (((v_warnUnusedDefsTbl mc0) dtb__13) mc2) else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) mc2) then (((v_warnUnusedDefsTbl mc0) dtb__13) mc2) else (match (Elab_dTypes.v_dtDefSpan dtb__12) with
+  | B_dData_dList.C_List__x58__x58_ (dtb__12, dtb__13) -> (let name = (Elab_dTypes.v_dtDefName dtb__12) in (let skip = (if (if (if (mc0 name) then true else ((Base_dLoc.v_lastSeg name) = "main")) then true else ((B_dData_dString.v_startsWith "_") name)) then true else ((B_dData_dString.v_startsWith "$") name)) in (if skip then (((v_warnUnusedDefsTbl mc0) dtb__13) mc2) else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) mc2) then (((v_warnUnusedDefsTbl mc0) dtb__13) mc2) else (match (Elab_dTypes.v_dtDefSpan dtb__12) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__14) -> (B_dData_dList.C_List__x58__x58_ (((((Base_dDiagnostics_dWarning.v_warnDiagAtMod (fun (x : Base_dDiag.t_Diagnostic) -> ((Base_dDiag.v_withSuggestion { Base_dDiag.f_Suggestion_suggestionTitle = (String.concat "" ["remove unused definition `"; name; "`"]); Base_dDiag.f_Suggestion_suggestionApplicability = Base_dDiag.C_Applicability_MachineApplicable; Base_dDiag.f_Suggestion_suggestionEdits = (B_dData_dList.C_List__x58__x58_ ({ Base_dDiag.f_DiagEdit_editSpan = dtb__14; Base_dDiag.f_DiagEdit_editNewText = "" }, B_dData_dList.C_List_Nil)) }) x))) dtb__14) (Base_dDiagnostics_dWarning.C_WarnErr_UnusedDefinition (name))) (((dtp_arrayInsertAt [||]) 0) name)), (((v_warnUnusedDefsTbl mc0) dtb__13) mc2)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_warnUnusedDefsTbl mc0) dtb__13) mc2)
   | _ -> failwith "DT: impossible branch"
@@ -61,7 +61,7 @@ let v_warnUnusedDefsKeeping = (fun (fieldTbl : (string, string B_dData_dList.t_L
 let v_ownModuleNamesOf = (fun (pkg : string) (mods : Loader_dModules.t_Module B_dData_dList.t_List) -> ((B_dData_dList.v_map Loader_dModules.v_moduleNameOf) ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((Loader_dModules.v_modulePackageOf m) = pkg))) mods)))
 
 # 107 "Vuna/Compiler/Driver/Dt/Warn.vuna"
-let v_packageDefsOf = (fun (pkg : string) (mods : Loader_dModules.t_Module B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let ownSet = (B_dContainer_dHashMap.v_ofNames (B_dData_dList.C_List__x58__x58_ (Loader_dModules.v_entryModuleName, (B_dData_dList.C_List__x58__x58_ ("", ((v_ownModuleNamesOf pkg) mods)))))) in ((B_dData_dList.v_filter (fun (d : Elab_dTypes.t_DtDef) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Base_dSource.v_prefixOfName (Elab_dTypes.v_dtDefName d))) ownSet))) defs)))
+let v_packageDefsOf = (fun (pkg : string) (mods : Loader_dModules.t_Module B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let ownSet = (B_dContainer_dHashMap.v_ofNames (B_dData_dList.C_List__x58__x58_ (Loader_dModules.v_entryModuleName, (B_dData_dList.C_List__x58__x58_ ("", ((v_ownModuleNamesOf pkg) mods)))))) in ((B_dData_dList.v_filter (fun (d : Elab_dTypes.t_DtDef) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Base_dLoc.v_prefixOfName (Elab_dTypes.v_dtDefName d))) ownSet))) defs)))
 
 # 114 "Vuna/Compiler/Driver/Dt/Warn.vuna"
 let v_pkgExportedModulesOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> (match ((Loader_dModules.v_rootOfName (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (Frontend_dPackages_dPkg.v_contextRoots ctx)) with

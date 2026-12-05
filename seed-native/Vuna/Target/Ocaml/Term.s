@@ -14992,7 +14992,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_lineDirectiveOf:
   lea rax, [rip + .Llit_196]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   call rt_str_from_int

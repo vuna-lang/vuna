@@ -752,10 +752,10 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_CompilerId_x46_readNamedNear:
   mov qword ptr [rbp-32], rdx
   .L30:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax

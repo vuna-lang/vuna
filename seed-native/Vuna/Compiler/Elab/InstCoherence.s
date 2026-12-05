@@ -512,7 +512,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstCoherence_x46_instanceKey:
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-128]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-144], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Hash_x46_digestOfString

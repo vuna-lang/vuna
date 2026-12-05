@@ -2,7 +2,7 @@ open Vuna_runtime
 type t_SplitGenCtx = { f_SplitGenCtx_sgcEnv : Lowering_dContext.t_LwEnv; f_SplitGenCtx_sgcAllDefs : Elab_dTypes.t_DtDef B_dData_dList.t_List; f_SplitGenCtx_sgcDefOwnerT : (string, string) B_dContainer_dHashMap.t_HashMap; f_SplitGenCtx_sgcDataOwnerT : (string, string) B_dContainer_dHashMap.t_HashMap; f_SplitGenCtx_sgcDefUnitT : (string, string) B_dContainer_dHashMap.t_HashMap; f_SplitGenCtx_sgcDataUnitT : (string, string) B_dContainer_dHashMap.t_HashMap; f_SplitGenCtx_sgcOrdered : string B_dData_dList.t_List; f_SplitGenCtx_sgcDefBuckets : (string, Elab_dTypes.t_DtDef B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap; f_SplitGenCtx_sgcDataBuckets : (string, Elab_dTypes.t_DtData B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap; f_SplitGenCtx_sgcNormPath : (string) -> string; f_SplitGenCtx_sgcEffArity : (string, int) B_dContainer_dHashMap.t_HashMap }
 
 # 48 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_splitPathOfModule = (fun (modName : string) -> ((Base_dSource.v_joinSlashes (Base_dSource.v_splitOnDot modName)) ^ ".ml"))
+let v_splitPathOfModule = (fun (modName : string) -> ((Base_dLoc.v_joinSlashes (Base_dLoc.v_splitOnDot modName)) ^ ".ml"))
 
 # 51 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_compilerPkgPrefix = "Vuna.Compiler."
@@ -153,7 +153,7 @@ let v_datasOfUnit = (fun (ctx : t_SplitGenCtx) (u : string) -> (match ((((B_dCon
 let v_mapToUnit = (fun (pairs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((B_dData_dList.v_map (fun (q : (string, string) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf (Obj.magic q)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_splitUnitOfModule (B_dData_dTuple_dOps.v_secondOf (Obj.magic q))) })) pairs))
 
 # 259 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_checkModuleDeclName = (fun (knownModules : string B_dData_dList.t_List) (mname : string) (name : string) -> (if (Base_dSource.v_containsDot name) then (if ((B_dData_dList.v_memName (Driver_dOwner.v_modulePrefixOfName name)) knownModules) then (Base_dDiag.C_Check_OkC (0)) else (Base_dDiag.v_icInternal (String.concat "" ["module "; mname; " declares `"; name; "` whose module prefix `"; (Driver_dOwner.v_modulePrefixOfName name); "` is not a known module (codegen requires Loader-resolved decls)"]))) else (Base_dDiag.v_icInternal (String.concat "" ["module "; mname; " has an unresolved declaration name `"; name; "` (codegen requires Loader-resolved decls)"]))))
+let v_checkModuleDeclName = (fun (knownModules : string B_dData_dList.t_List) (mname : string) (name : string) -> (if (Base_dLoc.v_containsDot name) then (if ((B_dData_dList.v_memName (Driver_dOwner.v_modulePrefixOfName name)) knownModules) then (Base_dDiag.C_Check_OkC (0)) else (Base_dDiag.v_icInternal (String.concat "" ["module "; mname; " declares `"; name; "` whose module prefix `"; (Driver_dOwner.v_modulePrefixOfName name); "` is not a known module (codegen requires Loader-resolved decls)"]))) else (Base_dDiag.v_icInternal (String.concat "" ["module "; mname; " has an unresolved declaration name `"; name; "` (codegen requires Loader-resolved decls)"]))))
 
 # 271 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkModuleDeclNames = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
@@ -193,7 +193,7 @@ let v_entryDeclKey = (fun (mc0 : (bool, string) B_dData_dTuple.t_Tuple2) -> (mat
 ))
 
 # 312 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_checkEntryDeclName = (fun (seen : string B_dData_dList.t_List) (identity : (bool, string) B_dData_dTuple.t_Tuple2) -> (let name = (B_dData_dTuple_dOps.v_secondOf identity) in (let key = (v_entryDeclKey identity) in (if (name = "") then (Base_dDiag.v_icInternal "entry declaration has an empty name") else (if (Base_dSource.v_containsDot name) then (if ((Driver_dOwner.v_modulePrefixOfName name) = Driver_dOwner.v_entryOwner) then (if ((B_dData_dList.v_memName key) seen) then (Base_dDiag.v_icInternal (String.concat "" ["duplicate entry declaration `"; name; "`"])) else (Base_dDiag.C_Check_OkC (0))) else (Base_dDiag.v_icInternal (String.concat "" ["entry declaration `"; name; "` is neither bare nor under the entry module `"; Driver_dOwner.v_entryOwner; "` (codegen requires Loader-resolved decls)"]))) else (if ((B_dData_dList.v_memName key) seen) then (Base_dDiag.v_icInternal (String.concat "" ["duplicate entry declaration `"; name; "`"])) else (Base_dDiag.C_Check_OkC (0))))))))
+let v_checkEntryDeclName = (fun (seen : string B_dData_dList.t_List) (identity : (bool, string) B_dData_dTuple.t_Tuple2) -> (let name = (B_dData_dTuple_dOps.v_secondOf identity) in (let key = (v_entryDeclKey identity) in (if (name = "") then (Base_dDiag.v_icInternal "entry declaration has an empty name") else (if (Base_dLoc.v_containsDot name) then (if ((Driver_dOwner.v_modulePrefixOfName name) = Driver_dOwner.v_entryOwner) then (if ((B_dData_dList.v_memName key) seen) then (Base_dDiag.v_icInternal (String.concat "" ["duplicate entry declaration `"; name; "`"])) else (Base_dDiag.C_Check_OkC (0))) else (Base_dDiag.v_icInternal (String.concat "" ["entry declaration `"; name; "` is neither bare nor under the entry module `"; Driver_dOwner.v_entryOwner; "` (codegen requires Loader-resolved decls)"]))) else (if ((B_dData_dList.v_memName key) seen) then (Base_dDiag.v_icInternal (String.concat "" ["duplicate entry declaration `"; name; "`"])) else (Base_dDiag.C_Check_OkC (0))))))))
 
 # 327 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkEntryDeclsGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (bool, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
@@ -223,7 +223,7 @@ let rec v_checkDataOwners = (fun (mc0 : Driver_dOwner.t_SplitMeta) (mc1 : Elab_d
 let v_checkResolvedModules = (fun (meta : Driver_dOwner.t_SplitMeta) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (runtime : Elab_dTypes.t_DtDef B_dData_dList.t_List) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_checkModuleDecls (meta).Driver_dOwner.f_SplitMeta_smKnownModules) modules)) (fun (_u : int) -> ((Base_dCommon.v_bind (v_checkEntryDecls entryDecls)) (fun (_u : int) -> ((Base_dCommon.v_bind ((v_checkDefOwners meta) runtime)) (fun (_u : int) -> ((v_checkDataOwners meta) datas))))))))
 
 # 357 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_splitLocPath = (fun (roots : string B_dData_dList.t_List) (contextDir : string) (path : string) -> (((Base_dSource.v_locationPathUnder roots) contextDir) path))
+let v_splitLocPath = (fun (roots : string B_dData_dList.t_List) (contextDir : string) (path : string) -> (((Base_dLoc.v_locationPathUnder roots) contextDir) path))
 
 # 364 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_helperInText = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with

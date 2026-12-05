@@ -2314,7 +2314,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Sig_x46_addLowerName:
   mov rdx, [rbp-416]
   mov rcx, [rbp-424]
   mov r8, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_scanFor
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_scanFor
   xor rax, 1
   jmp .L184
   .L183:
@@ -3430,7 +3430,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Sig_x46_scanSigOne:
   mov rdx, [rbp-632]
   mov rcx, [rbp-640]
   mov r8, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_scanFor
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_scanFor
   xor rax, 1
   jmp .L276
   .L275:
@@ -3555,7 +3555,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Sig_x46_modulePrefixOf:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfNameGo
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfNameGo
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Sig_x46_qualifiedBannedTbl_lam282
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Sig_x46_qualifiedBannedTbl_lam282:
   push rbp
@@ -3587,7 +3587,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Sig_x46_qualifiedBannedTbl_lam282:
   mov rdi, [rbp-24]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfNameGo
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfNameGo
   mov qword ptr [rbp-80], rax
   lea rax, [rip + .Llit_3]
   mov rsi, rax

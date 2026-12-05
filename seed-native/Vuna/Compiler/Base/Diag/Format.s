@@ -1352,10 +1352,10 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_caretWidthIn:
   mov qword ptr [rbp-24], rsi
   .L125:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndLine
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
@@ -1368,7 +1368,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_caretWidthIn:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndCol
   mov qword ptr [rbp-56], rax
   mov rax, 0
   mov qword ptr [rbp-64], rax
@@ -1381,7 +1381,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_caretWidthIn:
   jmp .L129
   .L128:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndCol
   .L129:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-48]
@@ -1391,7 +1391,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_caretWidthIn:
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartCol
   mov qword ptr [rbp-96], rax
   mov rax, 0
   mov qword ptr [rbp-104], rax
@@ -1404,7 +1404,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_caretWidthIn:
   jmp .L131
   .L130:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartCol
   .L131:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-88]
@@ -1441,7 +1441,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_snippetOf:
   call vuna_Base_x46_Data_x46_String_x46_lines
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -1451,14 +1451,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_snippetOf:
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_displayLine
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
   mov qword ptr [rbp-72], rax
   mov rdi, rax
   call rt_str_from_int
   mov qword ptr [rbp-80], rax
   mov rbx, [rax]
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartCol
   mov qword ptr [rbp-96], rax
   mov rax, 0
   mov qword ptr [rbp-104], rax
@@ -1473,7 +1473,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_snippetOf:
   mov rax, [rbp-56]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartCol
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-112]
   mov rsi, rax
@@ -1562,7 +1562,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_snippetOf:
   lea rax, [rip + .Llit_34]
   mov qword ptr [rbp-264], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_showSpanLoc
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_showSpanLoc
   mov qword ptr [rbp-272], rax
   mov rdi, [rbp-264]
   mov rsi, rax
@@ -1847,7 +1847,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderSnippet_lam141:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -2043,7 +2043,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderSnippet_lam138:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -2219,7 +2219,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderSnippet:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
@@ -5961,7 +5961,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_sarifRegion:
   lea rax, [rip + .Llit_120]
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   call rt_str_from_int
@@ -5975,7 +5975,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_sarifRegion:
   call rt_str_concat
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartCol
   mov qword ptr [rbp-40], rax
   mov rdi, rax
   call rt_str_from_int
@@ -5989,7 +5989,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_sarifRegion:
   call rt_str_concat
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndLine
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   call rt_str_from_int
@@ -6003,7 +6003,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_sarifRegion:
   call rt_str_concat
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndCol
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   call rt_str_from_int
@@ -6119,7 +6119,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_sarifRelated:
   call rt_str_concat
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-112], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_jsonStr
@@ -6253,7 +6253,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_sarifResult:
   lea rax, [rip + .Llit_135]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-80], rax
@@ -7245,7 +7245,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_fieldLine:
   call rt_str_concat
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_showSpanLoc
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_showSpanLoc
   mov rsi, rax
   mov rdi, [rbp-80]
   call rt_str_concat

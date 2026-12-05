@@ -33,7 +33,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Visit_x46_blindSitesOf_lam1:
   mov qword ptr [rbp-88], rax
   mov rax, 1
   mov qword ptr [rbp-96], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-104], rax
   mov rdi, 56
   call rt_alloc_fast

@@ -564,7 +564,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_ancestorChain:
   jmp .L32
   .L31:
   mov rdi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-104], rax
   mov rdi, rax
   mov rsi, [rbp-32]
@@ -793,7 +793,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_findGitRoot_lam39:
   jmp .L41
   .L40:
   mov rdi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   mov rsi, [rbp-32]
@@ -3241,7 +3241,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_ruleMatches:
   mov rax, [rdx+32]
   mov qword ptr [rbp-168], rax
   mov rdi, [rbp-88]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_baseName
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_baseName
   mov qword ptr [rbp-176], rax
   call rt_alloc16
   mov qword ptr [rbp-184], rax

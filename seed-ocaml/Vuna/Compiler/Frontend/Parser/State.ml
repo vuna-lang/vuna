@@ -2,13 +2,13 @@ open Vuna_runtime
 type t_ParseMode = C_ParseMode_PmStrict | C_ParseMode_PmTool
 and t_EventMode = C_EventMode_EvNone | C_EventMode_EvLayout | C_EventMode_EvFull
 and t_Layout = C_Layout_LayoutBlock of (int) | C_Layout_LayoutOff
-and t_PState = { f_PState_fileOf : string; f_PState_sourceOf : string; f_PState_toksOf : Frontend_dLexer.t_PTok B_dData_dList.t_List; f_PState_lastPos : Base_dSource.t_Pos; f_PState_toksLeft : int; f_PState_pmodeOf : t_ParseMode; f_PState_tokIndex : int; f_PState_pendEvents : Frontend_dCst.t_NodeEvent B_dData_dList.t_List; f_PState_nextNodeId : int; f_PState_openNodeId : int; f_PState_subStream : bool; f_PState_backtickShapes : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_sectionShapes : (int, Frontend_dCst.t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_interpMultis : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_templateHoles : (int, Frontend_dCst.t_CstNode B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_layoutStackOf : t_Layout B_dData_dList.t_List; f_PState_eventMode : t_EventMode }
+and t_PState = { f_PState_fileOf : string; f_PState_sourceOf : string; f_PState_toksOf : Frontend_dLexer.t_PTok B_dData_dList.t_List; f_PState_lastPos : Base_dLoc.t_Pos; f_PState_toksLeft : int; f_PState_pmodeOf : t_ParseMode; f_PState_tokIndex : int; f_PState_pendEvents : Frontend_dCst.t_NodeEvent B_dData_dList.t_List; f_PState_nextNodeId : int; f_PState_openNodeId : int; f_PState_subStream : bool; f_PState_backtickShapes : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_sectionShapes : (int, Frontend_dCst.t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_interpMultis : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_templateHoles : (int, Frontend_dCst.t_CstNode B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_layoutStackOf : t_Layout B_dData_dList.t_List; f_PState_eventMode : t_EventMode }
 
 # 90 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_mkState = (fun (file : string) (source : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (mode : t_ParseMode) (events : t_EventMode) -> { f_PState_fileOf = file; f_PState_sourceOf = source; f_PState_toksOf = toks; f_PState_lastPos = { Base_dSource.f_Pos_posLine = 1; Base_dSource.f_Pos_posCol = 0; Base_dSource.f_Pos_posOffset = 0; Base_dSource.f_Pos_posEndOffset = 0 }; f_PState_toksLeft = (B_dData_dList.v_length toks); f_PState_pmodeOf = mode; f_PState_tokIndex = 0; f_PState_pendEvents = B_dData_dList.C_List_Nil; f_PState_nextNodeId = 1; f_PState_openNodeId = 0; f_PState_subStream = false; f_PState_backtickShapes = B_dData_dList.C_List_Nil; f_PState_sectionShapes = B_dData_dList.C_List_Nil; f_PState_interpMultis = B_dData_dList.C_List_Nil; f_PState_templateHoles = B_dData_dList.C_List_Nil; f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (C_Layout_LayoutOff, B_dData_dList.C_List_Nil)); f_PState_eventMode = events })
+let v_mkState = (fun (file : string) (source : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (mode : t_ParseMode) (events : t_EventMode) -> { f_PState_fileOf = file; f_PState_sourceOf = source; f_PState_toksOf = toks; f_PState_lastPos = { Base_dLoc.f_Pos_posLine = 1; Base_dLoc.f_Pos_posCol = 0; Base_dLoc.f_Pos_posOffset = 0; Base_dLoc.f_Pos_posEndOffset = 0 }; f_PState_toksLeft = (B_dData_dList.v_length toks); f_PState_pmodeOf = mode; f_PState_tokIndex = 0; f_PState_pendEvents = B_dData_dList.C_List_Nil; f_PState_nextNodeId = 1; f_PState_openNodeId = 0; f_PState_subStream = false; f_PState_backtickShapes = B_dData_dList.C_List_Nil; f_PState_sectionShapes = B_dData_dList.C_List_Nil; f_PState_interpMultis = B_dData_dList.C_List_Nil; f_PState_templateHoles = B_dData_dList.C_List_Nil; f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (C_Layout_LayoutOff, B_dData_dList.C_List_Nil)); f_PState_eventMode = events })
 
 # 114 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_mkStateAt = (fun (file : string) (source : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (last : Base_dSource.t_Pos) (count : int) (mode : t_ParseMode) (events : t_EventMode) -> { f_PState_fileOf = file; f_PState_sourceOf = source; f_PState_toksOf = toks; f_PState_lastPos = last; f_PState_toksLeft = count; f_PState_pmodeOf = mode; f_PState_tokIndex = 0; f_PState_pendEvents = B_dData_dList.C_List_Nil; f_PState_nextNodeId = (0 - (2 + (Base_dSource.v_posOffset last))); f_PState_openNodeId = 0; f_PState_subStream = true; f_PState_backtickShapes = B_dData_dList.C_List_Nil; f_PState_sectionShapes = B_dData_dList.C_List_Nil; f_PState_interpMultis = B_dData_dList.C_List_Nil; f_PState_templateHoles = B_dData_dList.C_List_Nil; f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (C_Layout_LayoutOff, B_dData_dList.C_List_Nil)); f_PState_eventMode = events })
+let v_mkStateAt = (fun (file : string) (source : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (last : Base_dLoc.t_Pos) (count : int) (mode : t_ParseMode) (events : t_EventMode) -> { f_PState_fileOf = file; f_PState_sourceOf = source; f_PState_toksOf = toks; f_PState_lastPos = last; f_PState_toksLeft = count; f_PState_pmodeOf = mode; f_PState_tokIndex = 0; f_PState_pendEvents = B_dData_dList.C_List_Nil; f_PState_nextNodeId = (0 - (2 + (Base_dLoc.v_posOffset last))); f_PState_openNodeId = 0; f_PState_subStream = true; f_PState_backtickShapes = B_dData_dList.C_List_Nil; f_PState_sectionShapes = B_dData_dList.C_List_Nil; f_PState_interpMultis = B_dData_dList.C_List_Nil; f_PState_templateHoles = B_dData_dList.C_List_Nil; f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (C_Layout_LayoutOff, B_dData_dList.C_List_Nil)); f_PState_eventMode = events })
 
 # 137 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_eventsOf = (fun (st : t_PState) -> (B_dData_dList.v_reverse (st).f_PState_pendEvents))
@@ -60,15 +60,15 @@ let v_withExtent = (fun (kind : Frontend_dCst.t_CstKind) toSem (st : t_PState) k
 )))))))
 
 # 223 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_withLastPos = (fun (p : Base_dSource.t_Pos) (st : t_PState) -> { st with f_PState_lastPos = p })
+let v_withLastPos = (fun (p : Base_dLoc.t_Pos) (st : t_PState) -> { st with f_PState_lastPos = p })
 
 # 228 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_lastEndCol = (fun (p : Base_dSource.t_Pos) -> ((Base_dSource.v_posCol p) + ((Base_dSource.v_posEndOffset p) - (Base_dSource.v_posOffset p))))
+let v_lastEndCol = (fun (p : Base_dLoc.t_Pos) -> ((Base_dLoc.v_posCol p) + ((Base_dLoc.v_posEndOffset p) - (Base_dLoc.v_posOffset p))))
 
 # 277 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_peekTok = (fun (st : t_PState) -> (match (st).f_PState_toksOf with
   | B_dData_dList.C_List__x58__x58_ (dtb__3, dtb__4) -> dtb__3
-  | B_dData_dList.C_List_Nil -> { Frontend_dLexer.f_PTok_ptokTok = Frontend_dLexer.C_Tok_TEof; Frontend_dLexer.f_PTok_ptokPos = { Base_dSource.f_Pos_posLine = 1; Base_dSource.f_Pos_posCol = 1; Base_dSource.f_Pos_posOffset = 0; Base_dSource.f_Pos_posEndOffset = 0 } }
+  | B_dData_dList.C_List_Nil -> { Frontend_dLexer.f_PTok_ptokTok = Frontend_dLexer.C_Tok_TEof; Frontend_dLexer.f_PTok_ptokPos = { Base_dLoc.f_Pos_posLine = 1; Base_dLoc.f_Pos_posCol = 1; Base_dLoc.f_Pos_posOffset = 0; Base_dLoc.f_Pos_posEndOffset = 0 } }
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -342,11 +342,11 @@ let v_tokBracketStep = (fun (mc0 : Frontend_dLexer.t_Tok) (mc1 : int) -> (match 
 # 544 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let rec v_stmtScanGo = (fun (mc0 : (Frontend_dLexer.t_PTok) -> bool B_dData_dMaybe.t_Maybe) (mc1 : int) (mc2 : int) (mc3 : int) (mc4 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__85, dtb__86) -> (match dtb__85 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__87; Frontend_dLexer.f_PTok_ptokPos = dtb__88 } -> (if (if (if (mc2 = 0) then ((Base_dSource.v_posLine dtb__88) > mc3) else false) then ((Base_dSource.v_posCol dtb__88) <= mc1) else false) then false else (match ((v_tokBracketStep dtb__87) mc2) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (((((v_stmtScanGo mc0) mc1) dtb__89) (Base_dSource.v_posLine dtb__88)) dtb__86)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if (mc2 > 0) then (((((v_stmtScanGo mc0) mc1) mc2) (Base_dSource.v_posLine dtb__88)) dtb__86) else (match (mc0 { Frontend_dLexer.f_PTok_ptokTok = dtb__87; Frontend_dLexer.f_PTok_ptokPos = dtb__88 }) with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__87; Frontend_dLexer.f_PTok_ptokPos = dtb__88 } -> (if (if (if (mc2 = 0) then ((Base_dLoc.v_posLine dtb__88) > mc3) else false) then ((Base_dLoc.v_posCol dtb__88) <= mc1) else false) then false else (match ((v_tokBracketStep dtb__87) mc2) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (((((v_stmtScanGo mc0) mc1) dtb__89) (Base_dLoc.v_posLine dtb__88)) dtb__86)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if (mc2 > 0) then (((((v_stmtScanGo mc0) mc1) mc2) (Base_dLoc.v_posLine dtb__88)) dtb__86) else (match (mc0 { Frontend_dLexer.f_PTok_ptokTok = dtb__87; Frontend_dLexer.f_PTok_ptokPos = dtb__88 }) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__90) -> dtb__90
-  | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_stmtScanGo mc0) mc1) mc2) (Base_dSource.v_posLine dtb__88)) dtb__86)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_stmtScanGo mc0) mc1) mc2) (Base_dLoc.v_posLine dtb__88)) dtb__86)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -358,7 +358,7 @@ let rec v_stmtScanGo = (fun (mc0 : (Frontend_dLexer.t_PTok) -> bool B_dData_dMay
 ))
 
 # 541 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_scanDoStmtLevel = (fun (st : t_PState) (stmtCol : int) (decide : (Frontend_dLexer.t_PTok) -> bool B_dData_dMaybe.t_Maybe) -> (((((v_stmtScanGo decide) stmtCol) 0) (Base_dSource.v_posLine (v_peekPos st))) (st).f_PState_toksOf))
+let v_scanDoStmtLevel = (fun (st : t_PState) (stmtCol : int) (decide : (Frontend_dLexer.t_PTok) -> bool B_dData_dMaybe.t_Maybe) -> (((((v_stmtScanGo decide) stmtCol) 0) (Base_dLoc.v_posLine (v_peekPos st))) (st).f_PState_toksOf))
 
 # 612 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_upperFirst = (fun (s : string) -> (match (B_dData_dList.dtp_unpack s) with
@@ -434,11 +434,11 @@ let v_closeParenNext = (fun (st : t_PState) -> (let nd_uscrut1 = ((v_peekTokAt s
 )))
 
 # 750 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_minusLiteralAt = (fun (p : Base_dSource.t_Pos) (st : t_PState) -> (let nd_uscrut2 = ((v_peekTokAt st) 2) in (match nd_uscrut2 with
+let v_minusLiteralAt = (fun (p : Base_dLoc.t_Pos) (st : t_PState) -> (let nd_uscrut2 = ((v_peekTokAt st) 2) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__119) -> (match dtb__119 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__120; Frontend_dLexer.f_PTok_ptokPos = dtb__121 } -> (match dtb__120 with
-  | Frontend_dLexer.C_Tok_TFloat (dtb__122) -> (if ((Base_dSource.v_posLine dtb__121) = (Base_dSource.v_posLine p)) then ((Base_dSource.v_posCol dtb__121) = ((Base_dSource.v_posCol p) + 1)) else false)
-  | Frontend_dLexer.C_Tok_TInt (dtb__123) -> (if ((Base_dSource.v_posLine dtb__121) = (Base_dSource.v_posLine p)) then ((Base_dSource.v_posCol dtb__121) = ((Base_dSource.v_posCol p) + 1)) else false)
+  | Frontend_dLexer.C_Tok_TFloat (dtb__122) -> (if ((Base_dLoc.v_posLine dtb__121) = (Base_dLoc.v_posLine p)) then ((Base_dLoc.v_posCol dtb__121) = ((Base_dLoc.v_posCol p) + 1)) else false)
+  | Frontend_dLexer.C_Tok_TInt (dtb__123) -> (if ((Base_dLoc.v_posLine dtb__121) = (Base_dLoc.v_posLine p)) then ((Base_dLoc.v_posCol dtb__121) = ((Base_dLoc.v_posCol p) + 1)) else false)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
@@ -483,7 +483,7 @@ let v_followsExpression = (fun (mc0 : Frontend_dLexer.t_PTok) -> (match mc0 with
 
 # 771 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_badCaseIndent = (fun (st : t_PState) (altCol : int) -> (if (v_isEof st) then false else (match (v_peekPos st) with
-  | { Base_dSource.f_Pos_posLine = dtb__138; Base_dSource.f_Pos_posCol = dtb__139; Base_dSource.f_Pos_posOffset = dtb__140; Base_dSource.f_Pos_posEndOffset = dtb__141 } -> (if (dtb__139 > altCol) then (B_dData_dBool.v_not (v_followsExpression (v_peekTok st))) else false)
+  | { Base_dLoc.f_Pos_posLine = dtb__138; Base_dLoc.f_Pos_posCol = dtb__139; Base_dLoc.f_Pos_posOffset = dtb__140; Base_dLoc.f_Pos_posEndOffset = dtb__141 } -> (if (dtb__139 > altCol) then (B_dData_dBool.v_not (v_followsExpression (v_peekTok st))) else false)
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -494,7 +494,7 @@ let v_fileOf = (fun (p : t_PState) -> (match p with
 ))
 
 # 263 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_tokenSpan = (fun (st : t_PState) -> (let p = (v_peekPos st) in (let len = ((Base_dSource.v_posEndOffset p) - (Base_dSource.v_posOffset p)) in { Base_dSource.f_Span_spanFile = (v_fileOf st); Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine p); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol p); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine p); Base_dSource.f_Span_spanEndCol = ((Base_dSource.v_posCol p) + len); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset p); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_posEndOffset p) })))
+let v_tokenSpan = (fun (st : t_PState) -> (let p = (v_peekPos st) in (let len = ((Base_dLoc.v_posEndOffset p) - (Base_dLoc.v_posOffset p)) in { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol p); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Span_spanEndCol = ((Base_dLoc.v_posCol p) + len); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset p); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posEndOffset p) })))
 
 # 668 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_holeAtomAt = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
@@ -502,7 +502,7 @@ let v_holeAtomAt = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (
   | Frontend_dLexer.C_Tok_TSym (dtb__161) -> (if (dtb__161 = "?") then (let nd_uscrut5 = ((v_peekTokAt st) 1) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__162) -> (match dtb__162 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__163; Frontend_dLexer.f_PTok_ptokPos = dtb__164 } -> (match dtb__163 with
-  | Frontend_dLexer.C_Tok_TIdent (dtb__165) -> (if (if ((Base_dSource.v_posLine dtb__164) = (Base_dSource.v_posLine dtb__160)) then ((Base_dSource.v_posCol dtb__164) = ((Base_dSource.v_posCol dtb__160) + 1)) else false) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = ("?" ^ dtb__165); B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dSource.f_Span_spanFile = (v_fileOf st); Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine dtb__160); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol dtb__160); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine dtb__164); Base_dSource.f_Span_spanEndCol = ((Base_dSource.v_posCol dtb__164) + (String.length dtb__165)); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset dtb__160); Base_dSource.f_Span_spanEndOffset = ((Base_dSource.v_posOffset dtb__164) + (String.length dtb__165)) } })) else B_dData_dMaybe.C_Maybe_Nothing)
+  | Frontend_dLexer.C_Tok_TIdent (dtb__165) -> (if (if ((Base_dLoc.v_posLine dtb__164) = (Base_dLoc.v_posLine dtb__160)) then ((Base_dLoc.v_posCol dtb__164) = ((Base_dLoc.v_posCol dtb__160) + 1)) else false) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = ("?" ^ dtb__165); B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine dtb__160); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol dtb__160); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine dtb__164); Base_dLoc.f_Span_spanEndCol = ((Base_dLoc.v_posCol dtb__164) + (String.length dtb__165)); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset dtb__160); Base_dLoc.f_Span_spanEndOffset = ((Base_dLoc.v_posOffset dtb__164) + (String.length dtb__165)) } })) else B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> failwith "DT: impossible branch"
@@ -568,16 +568,16 @@ let v_lastPos = (fun (p : t_PState) -> (match p with
 ))
 
 # 234 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_spanOf = (fun (st : t_PState) (st2 : t_PState) -> (let p1 = (v_lastPos st2) in { Base_dSource.f_Span_spanFile = (v_fileOf st); Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine (v_peekPos st)); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol (v_peekPos st)); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine p1); Base_dSource.f_Span_spanEndCol = (v_lastEndCol p1); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset (v_peekPos st)); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_posEndOffset p1) }))
+let v_spanOf = (fun (st : t_PState) (st2 : t_PState) -> (let p1 = (v_lastPos st2) in { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine (v_peekPos st)); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol (v_peekPos st)); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine p1); Base_dLoc.f_Span_spanEndCol = (v_lastEndCol p1); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset (v_peekPos st)); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posEndOffset p1) }))
 
 # 248 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_spanFromStart = (fun (file : string) (start : Base_dSource.t_Pos) (st : t_PState) -> (let p1 = (v_lastPos st) in { Base_dSource.f_Span_spanFile = file; Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine start); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol start); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine p1); Base_dSource.f_Span_spanEndCol = (v_lastEndCol p1); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset start); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_posEndOffset p1) }))
+let v_spanFromStart = (fun (file : string) (start : Base_dLoc.t_Pos) (st : t_PState) -> (let p1 = (v_lastPos st) in { Base_dLoc.f_Span_spanFile = file; Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine start); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol start); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine p1); Base_dLoc.f_Span_spanEndCol = (v_lastEndCol p1); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset start); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posEndOffset p1) }))
 
 # 288 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_tokSpan = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__234; Frontend_dLexer.f_PTok_ptokPos = dtb__235 } -> (match dtb__234 with
-  | Frontend_dLexer.C_Tok_TEof -> (let p = (v_lastPos st) in { Base_dSource.f_Span_spanFile = (v_fileOf st); Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine p); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol p); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine p); Base_dSource.f_Span_spanEndCol = (Base_dSource.v_posCol p); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset p); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_posOffset p) })
-  | _ -> { Base_dSource.f_Span_spanFile = (v_fileOf st); Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine dtb__235); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol dtb__235); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine dtb__235); Base_dSource.f_Span_spanEndCol = (Base_dSource.v_posCol dtb__235); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset dtb__235); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_posOffset dtb__235) }
+  | Frontend_dLexer.C_Tok_TEof -> (let p = (v_lastPos st) in { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol p); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol p); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset p); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset p) })
+  | _ -> { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine dtb__235); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol dtb__235); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine dtb__235); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol dtb__235); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset dtb__235); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset dtb__235) }
 )
   | _ -> failwith "DT: impossible branch"
 )))
@@ -586,8 +586,8 @@ let v_tokSpan = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (mat
 let v_canContinue = (fun (st : t_PState) -> (match (v_layoutHead (st).f_PState_layoutStackOf) with
   | C_Layout_LayoutOff -> true
   | C_Layout_LayoutBlock (dtb__236) -> (match (v_peekPos st) with
-  | { Base_dSource.f_Pos_posLine = dtb__237; Base_dSource.f_Pos_posCol = dtb__238; Base_dSource.f_Pos_posOffset = dtb__239; Base_dSource.f_Pos_posEndOffset = dtb__240 } -> (match (v_lastPos st) with
-  | { Base_dSource.f_Pos_posLine = dtb__241; Base_dSource.f_Pos_posCol = dtb__242; Base_dSource.f_Pos_posOffset = dtb__243; Base_dSource.f_Pos_posEndOffset = dtb__244 } -> (if (dtb__237 = dtb__241) then true else (dtb__238 > dtb__236))
+  | { Base_dLoc.f_Pos_posLine = dtb__237; Base_dLoc.f_Pos_posCol = dtb__238; Base_dLoc.f_Pos_posOffset = dtb__239; Base_dLoc.f_Pos_posEndOffset = dtb__240 } -> (match (v_lastPos st) with
+  | { Base_dLoc.f_Pos_posLine = dtb__241; Base_dLoc.f_Pos_posCol = dtb__242; Base_dLoc.f_Pos_posOffset = dtb__243; Base_dLoc.f_Pos_posEndOffset = dtb__244 } -> (if (dtb__237 = dtb__241) then true else (dtb__238 > dtb__236))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"

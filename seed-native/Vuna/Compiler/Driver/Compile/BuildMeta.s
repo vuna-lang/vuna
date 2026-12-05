@@ -423,17 +423,17 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_BuildMeta_x46_closureKeyOf:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L11:
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encPair_4]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encPair_4]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr_2]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr_2]
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList_3]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encList_3]
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encPair_4]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encPair_4]
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr_2]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr_2]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encInt_2]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encInt_2]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-48]
   mov rax, [rax+8]
@@ -516,7 +516,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_BuildMeta_x46_closureKeyOf:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-88]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-128], rax
   mov rdi, rax
   mov rsp, rbp
@@ -3475,7 +3475,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_BuildMeta_x46_buildMetaText_la
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Scan_x46_textHash
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_baseName
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_baseName
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-32]
   test rax, rax

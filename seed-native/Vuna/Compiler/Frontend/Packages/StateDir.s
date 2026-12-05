@@ -1022,7 +1022,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_l
   sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0

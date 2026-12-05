@@ -18,7 +18,7 @@ let rec v_foldFieldSegs = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : string B_dDat
 ))
 
 # 181 "Vuna/Compiler/Loader/Expand.vuna"
-let v_foldFields = (fun (base : Frontend_dAst.t_Expr) (dots : string) (ref : Frontend_dAst.t_NodeRef) -> (match (Base_dSource.v_splitOnDot dots) with
+let v_foldFields = (fun (base : Frontend_dAst.t_Expr) (dots : string) (ref : Frontend_dAst.t_NodeRef) -> (match (Base_dLoc.v_splitOnDot dots) with
   | B_dData_dList.C_List_Nil -> base
   | B_dData_dList.C_List__x58__x58_ (dtb__2, dtb__3) -> (((v_foldFieldSegs (Frontend_dAst.C_Expr_EField (base, dtb__2, ref))) dtb__3) ref)
   | _ -> failwith "DT: impossible branch"
@@ -45,7 +45,7 @@ let rec v_argAt = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc1 : 
 let rec v_substParams = (fun (fuel : int) (params : string B_dData_dList.t_List) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (e : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then e else (match e with
   | Frontend_dAst.C_Expr_EVar (dtb__8, dtb__9) -> (match ((v_paramIndex params) dtb__8) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__10) -> (((v_argAt args) dtb__10) e)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let nd_uscrut7 = (Base_dSource.v_splitOnDot dtb__8) in (match nd_uscrut7 with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let nd_uscrut7 = (Base_dLoc.v_splitOnDot dtb__8) in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__11, dtb__12) -> (match dtb__12 with
   | B_dData_dList.C_List__x58__x58_ (dtb__13, dtb__14) -> (match ((v_paramIndex params) dtb__11) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__15) -> (((v_foldFields (((v_argAt args) dtb__15) e)) ((Frontend_dReserved.v_dropNamePrefix (dtb__11 ^ ".")) dtb__8)) dtb__9)

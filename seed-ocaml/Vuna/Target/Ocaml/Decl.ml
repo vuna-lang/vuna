@@ -2,7 +2,7 @@ open Vuna_runtime
 type t_QualCtx = { f_QualCtx_qcUnit : string; f_QualCtx_qcDefs : (string, string) B_dContainer_dHashMap.t_HashMap; f_QualCtx_qcDatas : (string, string) B_dContainer_dHashMap.t_HashMap }
 
 # 25 "Vuna/Target/Ocaml/Decl.vuna"
-let v_ctorShortName = (fun (name : string) -> (Base_dSource.v_lastSeg name))
+let v_ctorShortName = (fun (name : string) -> (Base_dLoc.v_lastSeg name))
 
 # 35 "Vuna/Target/Ocaml/Decl.vuna"
 let v_isAsciiAlphaNum = (fun (c : int) -> (if (if (if (c >= 65) then (c <= 90) else false) then true else (if (c >= 97) then (c <= 122) else false)) then true else (if (c >= 48) then (c <= 57) else false)))
@@ -23,7 +23,7 @@ let v_ocamlEscapeChar = (fun (mc0 : int) -> (if (mc0 = 34) then (B_dData_dList.C
 let v_ocamlString = (fun (s : string) -> (String.concat "" ["\""; (B_dData_dList.dtp_pack ((B_dData_dList.v_concatMap v_ocamlEscapeChar) (B_dData_dList.dtp_unpack s))); "\""]))
 
 # 70 "Vuna/Target/Ocaml/Decl.vuna"
-let v_localName = (fun (name : string) -> (B_dData_dTuple_dOps.v_secondOf (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name))))
+let v_localName = (fun (name : string) -> (B_dData_dTuple_dOps.v_secondOf (Base_dLoc.v_splitLastDot (Base_dLoc.v_splitOnDot name))))
 
 # 73 "Vuna/Target/Ocaml/Decl.vuna"
 let v_valueName = (fun (name : string) -> ("v_" ^ (v_sanitizeName (v_localName name))))

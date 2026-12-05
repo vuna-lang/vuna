@@ -2944,7 +2944,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_rowLabelCandText:
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-104], rax
@@ -7140,7 +7140,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_methodShortOf:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_builtinOpShort
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_builtinOpShort:
   push rbp
@@ -7957,7 +7957,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_deferEqDict:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov qword ptr [rbp-160], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-168], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -7986,7 +7986,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_deferEqDict:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov qword ptr [rbp-208], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-216], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -8015,7 +8015,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_deferEqDict:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-256], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-264], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -8044,7 +8044,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_deferEqDict:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-304], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-312], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -8316,7 +8316,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_cmpRuntimeName:
   call rt_alloc32
   mov qword ptr [rbp-152], rax
   mov rdx, rax
-  mov qword ptr [rdx], 92
+  mov qword ptr [rdx], 94
   mov rax, [rbp-136]
   mov rdx, [rbp-152]
   mov qword ptr [rdx+8], rax
@@ -8353,7 +8353,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_cmpRuntimeName:
   call rt_alloc32
   mov qword ptr [rbp-208], rax
   mov rdx, rax
-  mov qword ptr [rdx], 92
+  mov qword ptr [rdx], 94
   mov rax, [rbp-192]
   mov rdx, [rbp-208]
   mov qword ptr [rdx+8], rax
@@ -10422,7 +10422,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_finishInstanceSearch:
   call rt_alloc32
   mov qword ptr [rbp-296], rax
   mov rdx, rax
-  mov qword ptr [rdx], 84
+  mov qword ptr [rdx], 86
   mov rax, [rbp-280]
   mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
@@ -13123,7 +13123,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_resolveRowGoalsCtxGo:
   call rt_alloc32
   mov qword ptr [rbp-384], rax
   mov rdx, rax
-  mov qword ptr [rdx], 84
+  mov qword ptr [rdx], 86
   mov rax, [rbp-352]
   mov qword ptr [rbp-352], 0
   mov rdx, [rbp-384]
@@ -14575,7 +14575,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeEqTy_lam1005:
   mov qword ptr [rdx], 1
   mov rax, rdx
   mov qword ptr [rbp-88], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-96], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -14606,7 +14606,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeEqTy_lam1005:
   mov qword ptr [rdx], 1
   mov rax, rdx
   mov qword ptr [rbp-136], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-144], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15016,7 +15016,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeEqTy:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov qword ptr [rbp-672], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-680], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15045,7 +15045,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeEqTy:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov qword ptr [rbp-720], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-728], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15074,7 +15074,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeEqTy:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-768], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-776], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15103,7 +15103,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeEqTy:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-816], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-824], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15211,7 +15211,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeCmpTy_lam1027:
   mov qword ptr [rdx], 1
   mov rax, rdx
   mov qword ptr [rbp-88], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-96], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15242,7 +15242,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeCmpTy_lam1027:
   mov qword ptr [rdx], 1
   mov rax, rdx
   mov qword ptr [rbp-136], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-144], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15404,7 +15404,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeCmpTy:
   call rt_alloc32
   mov qword ptr [rbp-216], rax
   mov rdx, rax
-  mov qword ptr [rdx], 92
+  mov qword ptr [rdx], 94
   mov rax, [rbp-200]
   mov rdx, [rbp-216]
   mov qword ptr [rdx+8], rax
@@ -15692,7 +15692,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeCmpTy:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov qword ptr [rbp-728], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-736], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15721,7 +15721,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeCmpTy:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov qword ptr [rbp-776], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-784], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15750,7 +15750,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeCmpTy:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-824], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-832], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -15779,7 +15779,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeCmpTy:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-872], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-880], rax
   mov rdi, 40
   call rt_alloc_fast

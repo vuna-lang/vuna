@@ -21,7 +21,7 @@ let rec v_fieldMetaOf = (fun (mc0 : string) (mc1 : Elab_dTypes.t_DtFieldMeta B_d
 # 97 "Vuna/Compiler/Elab/Term/Support.vuna"
 let rec v_recordTypeAppGo = (fun (mc0 : int) (mc1 : int) (mc2 : Core_dTerm.t_Term) (mc3 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__5, dtb__6) -> (match dtb__5 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__7; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__8 } -> ((((v_recordTypeAppGo (mc0 + 1)) mc1) (Core_dTerm.C_Term_TApp (mc2, (Core_dTerm.C_Term_TVar (dtb__7, ((mc1 - 1) - mc0), Base_dSource.v_spanEmpty)), Core_dTerm.C_Rig_Rig0, Base_dSource.v_spanEmpty))) dtb__6)
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__7; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__8 } -> ((((v_recordTypeAppGo (mc0 + 1)) mc1) (Core_dTerm.C_Term_TApp (mc2, (Core_dTerm.C_Term_TVar (dtb__7, ((mc1 - 1) - mc0), Base_dLoc.v_spanEmpty)), Core_dTerm.C_Rig_Rig0, Base_dLoc.v_spanEmpty))) dtb__6)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> mc2
@@ -43,7 +43,7 @@ let v_selectorType = (fun (dd : Elab_dTypes.t_DtData) (fm : Elab_dTypes.t_DtFiel
 # 109 "Vuna/Compiler/Elab/Term/Support.vuna"
 let[@tail_mod_cons] rec v_selectorParamLams = (fun (mc0 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : Core_dTerm.t_Term) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__14, dtb__15) -> (match dtb__14 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__16; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__17 } -> (Core_dTerm.C_Term_TLam (dtb__16, dtb__17, B_dData_dMaybe.C_Maybe_Nothing, Base_dSource.v_spanEmpty, ((v_selectorParamLams dtb__15) mc1)))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__16; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__17 } -> (Core_dTerm.C_Term_TLam (dtb__16, dtb__17, B_dData_dMaybe.C_Maybe_Nothing, Base_dLoc.v_spanEmpty, ((v_selectorParamLams dtb__15) mc1)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> mc1
@@ -51,10 +51,10 @@ let[@tail_mod_cons] rec v_selectorParamLams = (fun (mc0 : (string, Core_dTerm.t_
 ))
 
 # 103 "Vuna/Compiler/Elab/Term/Support.vuna"
-let v_selectorTerm = (fun (dd : Elab_dTypes.t_DtData) (ctor : Elab_dTypes.t_DtCtor) (fm : Elab_dTypes.t_DtFieldMeta) -> ((v_selectorParamLams (dd).Elab_dTypes.f_DtData_dtDataParams) (Core_dTerm.C_Term_TLam ("p", Core_dTerm.C_Rig_RigOmega, B_dData_dMaybe.C_Maybe_Nothing, Base_dSource.v_spanEmpty, (Core_dTerm.C_Term_TProj ((Core_dTerm.C_Term_TVar ("p", 0, Base_dSource.v_spanEmpty)), (Elab_dTypes.v_dtCtorName ctor), ((B_dData_dList.v_drop (B_dData_dList.v_length (dd).Elab_dTypes.f_DtData_dtDataParams)) (Elab_dTypes.v_dtCtorTelescope ctor)), ((B_dData_dList.v_length (dd).Elab_dTypes.f_DtData_dtDataParams) + (fm).Elab_dTypes.f_DtFieldMeta_dtFieldIndex), (fm).Elab_dTypes.f_DtFieldMeta_dtFieldIndex))))))
+let v_selectorTerm = (fun (dd : Elab_dTypes.t_DtData) (ctor : Elab_dTypes.t_DtCtor) (fm : Elab_dTypes.t_DtFieldMeta) -> ((v_selectorParamLams (dd).Elab_dTypes.f_DtData_dtDataParams) (Core_dTerm.C_Term_TLam ("p", Core_dTerm.C_Rig_RigOmega, B_dData_dMaybe.C_Maybe_Nothing, Base_dLoc.v_spanEmpty, (Core_dTerm.C_Term_TProj ((Core_dTerm.C_Term_TVar ("p", 0, Base_dLoc.v_spanEmpty)), (Elab_dTypes.v_dtCtorName ctor), ((B_dData_dList.v_drop (B_dData_dList.v_length (dd).Elab_dTypes.f_DtData_dtDataParams)) (Elab_dTypes.v_dtCtorTelescope ctor)), ((B_dData_dList.v_length (dd).Elab_dTypes.f_DtData_dtDataParams) + (fm).Elab_dTypes.f_DtFieldMeta_dtFieldIndex), (fm).Elab_dTypes.f_DtFieldMeta_dtFieldIndex))))))
 
 # 61 "Vuna/Compiler/Elab/Term/Support.vuna"
-let v_elabFieldSelector = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (recordName : string) (fieldName : string) (sp : Base_dSource.t_Span) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) recordName) with
+let v_elabFieldSelector = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (recordName : string) (fieldName : string) (sp : Base_dLoc.t_Span) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) recordName) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Elab_dTypes.v_errAt sp) ("field selector needs a record in scope: " ^ recordName))
   | B_dData_dMaybe.C_Maybe_Just (dtb__18) -> (if (B_dData_dBool.v_not (Elab_dTypes.v_dtDataIsRecord dtb__18)) then ((Elab_dTypes.v_errAt sp) (String.concat "" [recordName; " is not a record; field selector "; fieldName; " is undefined"])) else (if (Elab_dTypes.v_dtDataLinear dtb__18) then ((Elab_dTypes.v_errAt sp) (String.concat "" ["linear record "; recordName; " has no field selectors; use pattern matching"])) else (let nd_uscrut7 = (Elab_dTypes.v_dtDataCtors dtb__18) in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (match dtb__20 with
@@ -89,7 +89,7 @@ let rec v_instantiateAllImplicitFuel = (fun (fuel : int) (ctx : Elab_dTypes.t_Ct
 let v_instantiateAllImplicit = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (head : Core_dTerm.t_Term) (ty : Core_dTerm.t_Value) (acc : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((((((v_instantiateAllImplicitFuel 64) ctx) ec) head) ty) acc))
 
 # 21 "Vuna/Compiler/Elab/Term/Support.vuna"
-let v_inferVarRef = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (sp : Base_dSource.t_Span) -> (let nd_uscrut5 = (v_fieldSelectorOf name) in (match nd_uscrut5 with
+let v_inferVarRef = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (sp : Base_dLoc.t_Span) -> (let nd_uscrut5 = (v_fieldSelectorOf name) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let nd_uscrut7 = ((Elab_dTypes.v_ctxLookup name) ctx) in (match nd_uscrut7 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let nd_uscrut9 = (((Elab_dMeta.v_valueLookup globals) ec) name) in (match nd_uscrut9 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dDiagnostics_dTc.v_tcErr1 sp) (Base_dDiagnostics_dTc.C_TcErr_UnknownName (name))) name)

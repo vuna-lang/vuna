@@ -79,7 +79,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_checkDeclsWithWarns_lam3:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsPure
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsPure
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_elabProgramFull
@@ -265,7 +265,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_checkDeclsWithWarns:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCheck
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCheck
   mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -344,7 +344,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_checkDeclsWithWarns:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCheck
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCheck
   .L7:
   call rt_trap_impossible
   .L8:
@@ -394,7 +394,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram_l
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsPure
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsPure
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_elabProgramFull
@@ -642,7 +642,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram_l
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-112]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCheck
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCheck
   mov qword ptr [rbp-136], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -730,7 +730,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram_l
   mov qword ptr [rbp-280], rax
   mov rdi, [rbp-264]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCheck
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCheck
   jmp .L29
   .L28:
   call rt_trap_impossible
@@ -1678,7 +1678,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts_lam77:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCheck
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCheck
   mov qword ptr [rbp-120], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -2158,7 +2158,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup:
   mov qword ptr [rbp-256], rax
   mov rdi, [rbp-240]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-272], rax
   mov rdi, [rbp-192]
@@ -2169,7 +2169,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup:
   mov qword ptr [rbp-288], rax
   mov rdi, [rbp-272]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-304], rax
   mov rdi, [rbp-232]
@@ -2180,7 +2180,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup:
   mov qword ptr [rbp-320], rax
   mov rdi, [rbp-304]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_msRecordsOf_1]
   mov qword ptr [rbp-336], rax
   mov rdi, [rbp-48]
@@ -3574,7 +3574,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked_lam1
   lea rax, [rip + .Llit_11]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsMarkEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsMarkEff
   mov qword ptr [rbp-80], rax
   mov rdi, 32
   call rt_alloc_fast

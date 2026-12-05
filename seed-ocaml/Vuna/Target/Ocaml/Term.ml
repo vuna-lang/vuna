@@ -989,7 +989,7 @@ let v_bindKeywordOf = (fun (group : Vuna_dIr_dModel.t_IrGroup) (d : Vuna_dIr_dMo
 # 3468 "Vuna/Target/Ocaml/Term.vuna"
 let v_lineDirectiveOf = (fun (st : t_GenSt) (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefSpan d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
-  | B_dData_dMaybe.C_Maybe_Just (dtb__409) -> (let file = ((st).f_GenSt_gsNormPath (dtb__409).Base_dSource.f_Span_spanFile) in (if (file = "") then "" else (String.concat "" ["# "; (string_of_int (Base_dSource.v_spanStartLine dtb__409)); " "; (Vuna_dTarget_dOcaml_dDecl.v_ocamlString file); "\n"])))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__409) -> (let file = ((st).f_GenSt_gsNormPath (dtb__409).Base_dLoc.f_Span_spanFile) in (if (file = "") then "" else (String.concat "" ["# "; (string_of_int (Base_dLoc.v_spanStartLine dtb__409)); " "; (Vuna_dTarget_dOcaml_dDecl.v_ocamlString file); "\n"])))
   | _ -> failwith "DT: impossible branch"
 ))
 

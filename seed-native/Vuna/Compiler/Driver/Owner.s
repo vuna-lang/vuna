@@ -101,7 +101,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_modulePrefixOfName:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfName
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfName
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_splitDeclNames
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_splitDeclNames:
   push rbp
@@ -2480,7 +2480,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_splitDataOwnerOf:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtDataName
   mov qword ptr [rbp-112], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot
   test rax, rax
   je .L122
   mov rax, [rbp-16]
@@ -2599,7 +2599,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_splitDefOwnerOf:
   jne .L130
   .L128x:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot
   test rax, rax
   je .L132
   mov rax, [rbp-16]

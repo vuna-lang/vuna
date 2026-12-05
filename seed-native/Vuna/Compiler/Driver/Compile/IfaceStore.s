@@ -184,7 +184,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_modulePathOf:
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -932,7 +932,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_ownModuleStateP
   call rt_add
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-72]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-80]
   mov rsi, [rbp-104]
@@ -1381,7 +1381,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_stateHeaderMatc
   mov rdi, [rbp-48]
   mov rsi, [rbp-56]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsSpanEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsSpanEff
   mov qword ptr [rbp-72], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -2546,7 +2546,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_readStateOfModE
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsSpanEff
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsSpanEff
   mov rsp, rbp
   pop rbp
   ret
@@ -3983,7 +3983,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeStateOfMod
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsSpanEff
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsSpanEff
   mov rsp, rbp
   pop rbp
   ret

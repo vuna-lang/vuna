@@ -5529,7 +5529,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_bindCtorGo:
   mov qword ptr [rbp-504], 0
   mov rsi, rax
   mov qword ptr [rbp-512], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanAtName
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanAtName
   mov qword ptr [rbp-520], rax
   mov rax, [rbp-408]
   mov qword ptr [rbp-408], 0
@@ -9386,10 +9386,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchRemovalSpan:
   mov qword ptr [rbp-24], rsi
   .L625:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
   mov qword ptr [rbp-40], rax
   mov rax, 1
   mov qword ptr [rbp-48], rax
@@ -9397,7 +9397,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchRemovalSpan:
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_exprSpan
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndLine
   mov qword ptr [rbp-64], rax
   mov rax, 1
   mov qword ptr [rbp-72], rax
@@ -9408,10 +9408,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchRemovalSpan:
   mov rax, 1
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartOffset
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartOffset
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartCol
   mov qword ptr [rbp-104], rax
   mov rax, 1
   mov qword ptr [rbp-112], rax
@@ -9427,7 +9427,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchRemovalSpan:
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_exprSpan
   mov qword ptr [rbp-136], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndOffset
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndOffset
   mov qword ptr [rbp-144], rax
   mov rdi, 56
   call rt_alloc_fast

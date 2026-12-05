@@ -1,6 +1,6 @@
 open Vuna_runtime
 # 33 "Vuna/Compiler/Elab/Derive.vuna"
-let v_classShortName = (fun (tname : string) -> (Base_dSource.v_lastSeg tname))
+let v_classShortName = (fun (tname : string) -> (Base_dLoc.v_lastSeg tname))
 
 # 37 "Vuna/Compiler/Elab/Derive.vuna"
 let v_showEqClassName = "Base.Class.Eq.Eq"
@@ -9,7 +9,7 @@ let v_showEqClassName = "Base.Class.Eq.Eq"
 let v_showOrdClassName = "Base.Class.Ord.Ord"
 
 # 45 "Vuna/Compiler/Elab/Derive.vuna"
-let v_classMethodGlobal = (fun (tname : string) (methodName : string) -> (if ((Base_dSource.v_prefixOfName tname) = "") then methodName else (let p = (Base_dSource.v_prefixOfName tname) in (String.concat "" [p; "."; methodName]))))
+let v_classMethodGlobal = (fun (tname : string) (methodName : string) -> (if ((Base_dLoc.v_prefixOfName tname) = "") then methodName else (let p = (Base_dLoc.v_prefixOfName tname) in (String.concat "" [p; "."; methodName]))))
 
 # 72 "Vuna/Compiler/Elab/Derive.vuna"
 let rec v_anyClassHasMethod = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) (mc1 : string) (mc2 : string) -> (match mc0 with

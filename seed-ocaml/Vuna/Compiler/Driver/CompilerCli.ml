@@ -175,7 +175,7 @@ let rec v_memStr = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (m
 let rec v_labelFiles = (fun (mc0 : Base_dDiag.t_Label B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__31, dtb__32) -> ((v_labelFiles dtb__32) (match (dtb__31).Base_dDiag.f_Label_labelSpan with
   | B_dData_dMaybe.C_Maybe_Nothing -> mc1
-  | B_dData_dMaybe.C_Maybe_Just (dtb__33) -> (if (if ((dtb__33).Base_dSource.f_Span_spanFile = "") then true else ((v_memStr (dtb__33).Base_dSource.f_Span_spanFile) mc1)) then mc1 else (B_dData_dList.C_List__x58__x58_ ((dtb__33).Base_dSource.f_Span_spanFile, mc1)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__33) -> (if (if ((dtb__33).Base_dLoc.f_Span_spanFile = "") then true else ((v_memStr (dtb__33).Base_dLoc.f_Span_spanFile) mc1)) then mc1 else (B_dData_dList.C_List__x58__x58_ ((dtb__33).Base_dLoc.f_Span_spanFile, mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
   | B_dData_dList.C_List_Nil -> mc1
@@ -603,7 +603,7 @@ let[@tail_mod_cons] rec v_addEditByFile = (fun (mc0 : string) (mc1 : Base_dDiag.
 
 # 1158 "Vuna/Compiler/Driver/CompilerCli.vuna"
 let rec v_groupEditsByFile = (fun (mc0 : Base_dDiag.t_DiagEdit B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__153, dtb__154) -> (((v_addEditByFile ((dtb__153).Base_dDiag.f_DiagEdit_editSpan).Base_dSource.f_Span_spanFile) dtb__153) (v_groupEditsByFile dtb__154))
+  | B_dData_dList.C_List__x58__x58_ (dtb__153, dtb__154) -> (((v_addEditByFile ((dtb__153).Base_dDiag.f_DiagEdit_editSpan).Base_dLoc.f_Span_spanFile) dtb__153) (v_groupEditsByFile dtb__154))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
@@ -652,10 +652,10 @@ let rec v_offsetAtLineColGo = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int) 
 let v_offsetAtLineCol = (fun (text : string) (line : int) (col : int) -> ((((((v_offsetAtLineColGo (B_dData_dList.dtp_unpack text)) 1) 1) line) col) 0))
 
 # 1223 "Vuna/Compiler/Driver/CompilerCli.vuna"
-let v_editStartOffset = (fun (text : string) (sp : Base_dSource.t_Span) -> (if ((sp).Base_dSource.f_Span_spanStartLine > 0) then (((v_offsetAtLineCol text) (sp).Base_dSource.f_Span_spanStartLine) (sp).Base_dSource.f_Span_spanStartCol) else (sp).Base_dSource.f_Span_spanStartOffset))
+let v_editStartOffset = (fun (text : string) (sp : Base_dLoc.t_Span) -> (if ((sp).Base_dLoc.f_Span_spanStartLine > 0) then (((v_offsetAtLineCol text) (sp).Base_dLoc.f_Span_spanStartLine) (sp).Base_dLoc.f_Span_spanStartCol) else (sp).Base_dLoc.f_Span_spanStartOffset))
 
 # 1230 "Vuna/Compiler/Driver/CompilerCli.vuna"
-let v_editEndOffset = (fun (text : string) (sp : Base_dSource.t_Span) -> (if ((sp).Base_dSource.f_Span_spanEndLine > 0) then (((v_offsetAtLineCol text) (sp).Base_dSource.f_Span_spanEndLine) (sp).Base_dSource.f_Span_spanEndCol) else (sp).Base_dSource.f_Span_spanEndOffset))
+let v_editEndOffset = (fun (text : string) (sp : Base_dLoc.t_Span) -> (if ((sp).Base_dLoc.f_Span_spanEndLine > 0) then (((v_offsetAtLineCol text) (sp).Base_dLoc.f_Span_spanEndLine) (sp).Base_dLoc.f_Span_spanEndCol) else (sp).Base_dLoc.f_Span_spanEndOffset))
 
 # 1235 "Vuna/Compiler/Driver/CompilerCli.vuna"
 let v_rangeEditOf = (fun (text : string) (e : Base_dDiag.t_DiagEdit) -> (let sp = (e).Base_dDiag.f_DiagEdit_editSpan in (let start = ((v_editStartOffset text) sp) in (let end_ = ((v_editEndOffset text) sp) in (if (if (if (if ((e).Base_dDiag.f_DiagEdit_editNewText = "") then (start >= 0) else false) then (end_ >= start) else false) then (end_ <= (String.length text)) else false) then (let lineStart = ((v_lineStartBefore text) start) in (let lineEnd = ((v_lineEndAfter text) end_) in (let before = (((dtp_substring lineStart) (start - lineStart)) text) in (let after = (((dtp_substring end_) (lineEnd - end_)) text) in (if (if (v_allLineSpace before) then (v_allLineSpace after) else false) then (let stop = (if (if (lineEnd < (String.length text)) then ((((dtp_substring lineEnd) 1) text) = "\n") else false) then (lineEnd + 1) else lineEnd) in { f_RangeEdit_reStart = lineStart; f_RangeEdit_reEnd = stop; f_RangeEdit_reText = "" }) else { f_RangeEdit_reStart = start; f_RangeEdit_reEnd = end_; f_RangeEdit_reText = (e).Base_dDiag.f_DiagEdit_editNewText }))))) else { f_RangeEdit_reStart = start; f_RangeEdit_reEnd = end_; f_RangeEdit_reText = (e).Base_dDiag.f_DiagEdit_editNewText })))))

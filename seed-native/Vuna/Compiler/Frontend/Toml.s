@@ -3572,7 +3572,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_duplicateKeyMsg:
   call rt_str_concat
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov rsi, rax
   mov rdi, [rbp-56]
   call rt_str_concat

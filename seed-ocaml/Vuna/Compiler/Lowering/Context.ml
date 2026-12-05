@@ -85,7 +85,7 @@ let v_rtDatasOf = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((
 # 209 "Vuna/Compiler/Lowering/Context.vuna"
 let v_locRowPair = (fun (d : Elab_dTypes.t_DtDef) -> (match (Elab_dTypes.v_dtDefSpan d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Just (dtb__48) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple3_t3_u0 = (Elab_dTypes.v_dtDefName d); B_dData_dTuple.f_Tuple3_t3_u1 = (dtb__48).Base_dSource.f_Span_spanFile; B_dData_dTuple.f_Tuple3_t3_u2 = (Base_dSource.v_spanStartLine dtb__48) }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__48) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple3_t3_u0 = (Elab_dTypes.v_dtDefName d); B_dData_dTuple.f_Tuple3_t3_u1 = (dtb__48).Base_dLoc.f_Span_spanFile; B_dData_dTuple.f_Tuple3_t3_u2 = (Base_dLoc.v_spanStartLine dtb__48) }))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -228,7 +228,7 @@ let v_floatRenderRefName = "Base.Data.Float.floatRender"
 
 # 434 "Vuna/Compiler/Lowering/Context.vuna"
 let rec v_anyDataName = (fun (mc0 : (string) -> bool) (mc1 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__112, dtb__113) -> (if (mc0 (Base_dSource.v_lastSeg (Elab_dTypes.v_dtDataName dtb__112))) then true else ((v_anyDataName mc0) dtb__113))
+  | B_dData_dList.C_List__x58__x58_ (dtb__112, dtb__113) -> (if (mc0 (Base_dLoc.v_lastSeg (Elab_dTypes.v_dtDataName dtb__112))) then true else ((v_anyDataName mc0) dtb__113))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))

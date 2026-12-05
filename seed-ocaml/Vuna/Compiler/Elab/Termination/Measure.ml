@@ -566,7 +566,7 @@ let rec v_sizeOfVarStrict = (fun (mc0 : string) (mc1 : (string, int, int, int B_
 let v_cmpOpOf = (fun (mc0 : string) -> (if (mc0 = "bi_le_int") then "le" else (if (mc0 = "bi_ge_int") then "ge" else (if (mc0 = "bi_lt_int") then "lt" else (if (mc0 = "bi_gt_int") then "gt" else mc0)))))
 
 # 757 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let v_opBaseName = (fun (name : string) -> (Base_dSource.v_lastSeg name))
+let v_opBaseName = (fun (name : string) -> (Base_dLoc.v_lastSeg name))
 
 # 766 "Vuna/Compiler/Elab/Termination/Measure.vuna"
 let rec v_lastTwoGo = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Frontend_dAst.t_Expr) (mc2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc2 with
@@ -984,7 +984,7 @@ let rec v_extendSizesStrict = (fun (projs : (string, int B_dData_dList.t_List) B
 
 # 715 "Vuna/Compiler/Elab/Termination/Measure.vuna"
 let rec v_extendLocalClauses = (fun (mc0 : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : (string, int, int, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (mc2 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__519, dtb__520) -> (((v_extendLocalClauses mc0) ((((v_extendSizesStrict mc0) mc1) (dtb__519).Frontend_dAst.f_LocalClause_lcBody) (Frontend_dAst.C_Pat_PWild ((Frontend_dAst.v_detachedNodeRef Base_dSource.v_spanEmpty))))) dtb__520)
+  | B_dData_dList.C_List__x58__x58_ (dtb__519, dtb__520) -> (((v_extendLocalClauses mc0) ((((v_extendSizesStrict mc0) mc1) (dtb__519).Frontend_dAst.f_LocalClause_lcBody) (Frontend_dAst.C_Pat_PWild ((Frontend_dAst.v_detachedNodeRef Base_dLoc.v_spanEmpty))))) dtb__520)
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
@@ -1462,7 +1462,7 @@ let v_extendElemSizes = (fun (mc0 : (string, int, int, int B_dData_dList.t_List)
 ))
 
 # 1426 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let rec v_edgeStrictGo = (fun (mc0 : string) (mc1 : string) (mc2 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : bool) (mc4 : bool) -> (match mc2 with
+let rec v_edgeStrictGo = (fun (mc0 : string) (mc1 : string) (mc2 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : bool) (mc4 : bool) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__881, dtb__882) -> (match dtb__881 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__883; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__884 } -> (match dtb__883 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__885; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__886 } -> (match dtb__885 with
@@ -1478,10 +1478,10 @@ let rec v_edgeStrictGo = (fun (mc0 : string) (mc1 : string) (mc2 : (((string, st
 ))
 
 # 1423 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let v_edgeStrict = (fun (f : string) (g : string) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (((((v_edgeStrictGo f) g) edges) false) true))
+let v_edgeStrict = (fun (f : string) (g : string) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (((((v_edgeStrictGo f) g) edges) false) true))
 
 # 1440 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let[@tail_mod_cons] rec v_edgeTargetsGo = (fun (mc0 : string) (mc1 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
+let[@tail_mod_cons] rec v_edgeTargetsGo = (fun (mc0 : string) (mc1 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__889, dtb__890) -> (match dtb__889 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__891; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__892 } -> (match dtb__891 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__893; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__894 } -> (match dtb__893 with
@@ -1497,33 +1497,33 @@ let[@tail_mod_cons] rec v_edgeTargetsGo = (fun (mc0 : string) (mc1 : (((string, 
 ))
 
 # 1437 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let v_edgeTargets = (fun (f : string) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (v_dedup ((v_edgeTargetsGo f) edges)))
+let v_edgeTargets = (fun (f : string) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (v_dedup ((v_edgeTargetsGo f) edges)))
 
 # 1449 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let[@tail_mod_cons] rec v_weakAdjGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : string) (mc3 : string B_dData_dList.t_List) -> (match mc3 with
+let[@tail_mod_cons] rec v_weakAdjGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : string) (mc3 : string B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__897, dtb__898) -> (if (((v_edgeStrict mc2) dtb__897) mc1) then ((((v_weakAdjGo mc0) mc1) mc2) dtb__898) else (B_dData_dList.C_List__x58__x58_ (dtb__897, ((((v_weakAdjGo mc0) mc1) mc2) dtb__898))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 1446 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let v_weakAdj = (fun (comp : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (f : string) -> ((((v_weakAdjGo comp) edges) f) ((v_edgeTargets f) edges)))
+let v_weakAdj = (fun (comp : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (f : string) -> ((((v_weakAdjGo comp) edges) f) ((v_edgeTargets f) edges)))
 
 # 1456 "Vuna/Compiler/Elab/Termination/Measure.vuna"
 let v_weakReachBound = 100000
 
 # 1463 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let rec v_weakReachFuel = (fun (fuel : int) (comp : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (start : string) (frontier : string B_dData_dList.t_List) (visited : string B_dData_dList.t_List) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_GiveUp_GaveUp ((String.concat "" ["\229\188\177\231\142\175\229\143\175\232\190\190\230\128\167\230\163\128\230\159\165\232\182\133\229\135\186\230\173\165\230\149\176\228\184\138\233\153\144\239\188\136"; (string_of_int v_weakReachBound); "\239\188\137\239\188\140\230\140\137\227\128\140\229\143\175\232\131\189\229\173\152\229\156\168\231\142\175\227\128\141\228\191\157\229\174\136\229\164\132\231\144\134"]))) } else (match frontier with
+let rec v_weakReachFuel = (fun (fuel : int) (comp : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (start : string) (frontier : string B_dData_dList.t_List) (visited : string B_dData_dList.t_List) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_GiveUp_GaveUp ((String.concat "" ["\229\188\177\231\142\175\229\143\175\232\190\190\230\128\167\230\163\128\230\159\165\232\182\133\229\135\186\230\173\165\230\149\176\228\184\138\233\153\144\239\188\136"; (string_of_int v_weakReachBound); "\239\188\137\239\188\140\230\140\137\227\128\140\229\143\175\232\131\189\229\173\152\229\156\168\231\142\175\227\128\141\228\191\157\229\174\136\229\164\132\231\144\134"]))) } else (match frontier with
   | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = C_GiveUp_NoGiveUp }
   | B_dData_dList.C_List__x58__x58_ (dtb__899, dtb__900) -> (if (dtb__899 = start) then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = C_GiveUp_NoGiveUp } else (if ((B_dData_dList.v_memName dtb__899) visited) then ((((((v_weakReachFuel (fuel - 1)) comp) edges) start) dtb__900) visited) else ((((((v_weakReachFuel (fuel - 1)) comp) edges) start) ((B_dData_dList.v_append dtb__900) (((v_weakAdj comp) edges) dtb__899))) (B_dData_dList.C_List__x58__x58_ (dtb__899, visited)))))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 1459 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let v_weakReach = (fun (comp : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (start : string) (frontier : string B_dData_dList.t_List) (visited : string B_dData_dList.t_List) -> ((((((v_weakReachFuel v_weakReachBound) comp) edges) start) frontier) visited))
+let v_weakReach = (fun (comp : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (start : string) (frontier : string B_dData_dList.t_List) (visited : string B_dData_dList.t_List) -> ((((((v_weakReachFuel v_weakReachBound) comp) edges) start) frontier) visited))
 
 # 1477 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let rec v_hasWeakCycleGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
+let rec v_hasWeakCycleGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__901, dtb__902) -> (let nd_uscrut6 = (((((v_weakReach mc0) mc1) dtb__901) (((v_weakAdj mc0) mc1) dtb__901)) (B_dData_dList.C_List__x58__x58_ (dtb__901, B_dData_dList.C_List_Nil))) in (match nd_uscrut6 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__903; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__904 } -> (if dtb__903 then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__904 } else (let nd_uscrut11 = (((v_hasWeakCycleGo mc0) mc1) dtb__902) in (match nd_uscrut11 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__905; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__906 } -> (if dtb__905 then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__906 } else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = ((v_mergeGiveUp dtb__904) dtb__906) })
@@ -1536,7 +1536,7 @@ let rec v_hasWeakCycleGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (((st
 ))
 
 # 1474 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let v_hasWeakCycle = (fun (comp : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (((v_hasWeakCycleGo comp) edges) comp))
+let v_hasWeakCycle = (fun (comp : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (((v_hasWeakCycleGo comp) edges) comp))
 
 # 1489 "Vuna/Compiler/Elab/Termination/Measure.vuna"
 let v_relEqual = 0

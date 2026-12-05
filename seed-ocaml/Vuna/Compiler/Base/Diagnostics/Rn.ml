@@ -200,22 +200,22 @@ let v_rnDesc = (fun (mc0 : t_RnCode) -> (match mc0 with
 let v_rnMsg = (fun (e : t_RnErr) (args : string B_dData_dVec.t_Vec) -> (let c = (v_rnCodeOf e) in (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhResolve) Base_dDiag.C_Category_CatNames) (v_rnCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_rnTemplate c)) args))))
 
 # 293 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
-let v_rnErr = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_rnMsg e) args)))))
+let v_rnErr = (fun (sp : Base_dLoc.t_Span) (e : t_RnErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_rnMsg e) args)))))
 
 # 297 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnNoLoc = (fun (e : t_RnErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((v_rnMsg e) args))))
 
 # 301 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
-let v_rnAt0 = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) -> (((v_rnErr sp) e) [||]))
+let v_rnAt0 = (fun (sp : Base_dLoc.t_Span) (e : t_RnErr) -> (((v_rnErr sp) e) [||]))
 
 # 305 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
-let v_rnAt1 = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) (a0 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_rnAt1 = (fun (sp : Base_dLoc.t_Span) (e : t_RnErr) (a0 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
 # 309 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
-let v_rnAt2 = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) (a0 : string) (a1 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
+let v_rnAt2 = (fun (sp : Base_dLoc.t_Span) (e : t_RnErr) (a0 : string) (a1 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
 
 # 313 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
-let v_rnAt3 = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) (a0 : string) (a1 : string) (a2 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a2)) 0) a1)) 0) a0)))
+let v_rnAt3 = (fun (sp : Base_dLoc.t_Span) (e : t_RnErr) (a0 : string) (a1 : string) (a2 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a2)) 0) a1)) 0) a0)))
 
 # 317 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnNoLoc0 = (fun (e : t_RnErr) -> ((v_rnNoLoc e) [||]))

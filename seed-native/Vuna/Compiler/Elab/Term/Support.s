@@ -251,7 +251,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_Support_x46_recordTypeAppGo:
   shl rax, 1
   sar rax, 1
   mov qword ptr [rbp-136], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-144], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -276,7 +276,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_Support_x46_recordTypeAppGo:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov qword ptr [rbp-176], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-184], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -582,7 +582,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_Support_x46_selectorParamLams:
   mov rax, rdx
   mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-112], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -660,13 +660,13 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_Support_x46_selectorTerm:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov qword ptr [rbp-88], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-96], rax
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-104], rax
   mov rax, 0
   mov qword ptr [rbp-112], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-120], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -1755,7 +1755,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_Support_x46_checkWhereSigs:
   call rt_alloc32
   mov qword ptr [rbp-152], rax
   mov rdx, rax
-  mov qword ptr [rdx], 98
+  mov qword ptr [rdx], 100
   mov rax, [rbp-136]
   mov qword ptr [rbp-136], 0
   mov rdx, [rbp-152]

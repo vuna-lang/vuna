@@ -1,6 +1,6 @@
 open Vuna_runtime
 # 54 "Vuna/Compiler/Driver/Dt/Seal.vuna"
-let v_sealSpan = { Base_dSource.f_Span_spanFile = "<seal>"; Base_dSource.f_Span_spanStartLine = 1; Base_dSource.f_Span_spanStartCol = 1; Base_dSource.f_Span_spanEndLine = 1; Base_dSource.f_Span_spanEndCol = 1; Base_dSource.f_Span_spanStartOffset = 0; Base_dSource.f_Span_spanEndOffset = 0 }
+let v_sealSpan = { Base_dLoc.f_Span_spanFile = "<seal>"; Base_dLoc.f_Span_spanStartLine = 1; Base_dLoc.f_Span_spanStartCol = 1; Base_dLoc.f_Span_spanEndLine = 1; Base_dLoc.f_Span_spanEndCol = 1; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 }
 
 # 58 "Vuna/Compiler/Driver/Dt/Seal.vuna"
 let rec v_opaqueSigType = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc1 with

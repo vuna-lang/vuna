@@ -5433,7 +5433,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_wrapPatternLams:
   mov rax, rdx
   mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-120], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -12355,7 +12355,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   call rt_alloc32
   mov qword ptr [rbp-424], rax
   mov rdx, rax
-  mov qword ptr [rdx], 97
+  mov qword ptr [rdx], 99
   mov rax, [rbp-400]
   mov qword ptr [rbp-400], 0
   mov rdx, [rbp-424]

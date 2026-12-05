@@ -143,4 +143,4 @@ let v_classifyName = (fun (name : string) -> (let nd_uscrut1 = (Frontend_dReserv
 let v_isLowerName = (fun (name : string) -> (if ((String.length name) = 0) then false else (let c = (let b = name in let k = 0 in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (c >= 97) then (c <= 122) else false))))
 
 # 185 "Vuna/Compiler/Frontend/Name.vuna"
-let v_isLowerVarName = (fun (name : string) -> (if (v_isLowerName name) then (B_dData_dBool.v_not (Base_dSource.v_containsDot name)) else false))
+let v_isLowerVarName = (fun (name : string) -> (if (v_isLowerName name) then (B_dData_dBool.v_not (Base_dLoc.v_containsDot name)) else false))

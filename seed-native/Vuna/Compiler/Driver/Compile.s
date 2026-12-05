@@ -1034,7 +1034,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_ensureDirPathFuel_lam49:
   sar rax, 1
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -5992,7 +5992,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_scanClosureModsEff_lam258:
   lea rax, [rip + .Llit_27]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsMarkEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsMarkEff
   mov qword ptr [rbp-48], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -6685,7 +6685,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_scanClosureModsEff:
   lea rax, [rip + .Llit_27]
   mov qword ptr [rbp-64], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsMarkEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsMarkEff
   mov qword ptr [rbp-72], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -8192,7 +8192,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_probePairs_lam345:
   mov rdi, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCountEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCountEff
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax
@@ -8244,7 +8244,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_probePairs_lam345:
   mov rdi, [rbp-112]
   mov qword ptr [rbp-112], 0
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCountEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCountEff
   mov qword ptr [rbp-128], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -9007,7 +9007,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_ifaceLocNorm:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L404:
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Source_x46_locationPathUnder_3]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_locationPathUnder_3]
   mov qword ptr [rbp-24], rax
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_rootDir_1]
   mov qword ptr [rbp-32], rax
@@ -9553,7 +9553,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_splitSignatureOf:
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-72]
   mov rsi, rax
@@ -17039,7 +17039,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_ifaceSelfCheckGo:
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-128]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   .L773:
   mov rdi, [rbp-56]
   mov rsi, [rbp-64]
@@ -18613,7 +18613,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_writeIfaceShadowGo_lam834:
   lea rax, [rip + .Llit_67]
   mov qword ptr [rbp-200], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsMarkEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsMarkEff
   mov qword ptr [rbp-208], rax
   mov rdi, 104
   call rt_alloc_fast
@@ -27659,7 +27659,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_buildDepEffAt:
   mov qword ptr [rbp-184], rax
   mov rdi, rax
   mov qword ptr [rbp-184], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsMarkEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsMarkEff
   mov qword ptr [rbp-192], rax
   mov rdi, 72
   call rt_alloc_fast

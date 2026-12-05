@@ -299,22 +299,22 @@ let v_lexMsg = (fun (e : t_LexDiag) (args : string B_dData_dVec.t_Vec) -> (let c
 let v_psMsg = (fun (e : t_PsDiag) (args : string B_dData_dVec.t_Vec) -> (let c = (v_psCodeOf e) in (((((Base_dDiagnostics_dCommon.v_mkDiag Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhParse) Base_dDiag.C_Category_CatSyntax) (v_psCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_psTemplate c)) args))))
 
 # 462 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_lexErrAt = (fun (sp : Base_dSource.t_Span) (e : t_LexDiag) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_lexMsg e) args)))))
+let v_lexErrAt = (fun (sp : Base_dLoc.t_Span) (e : t_LexDiag) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_lexMsg e) args)))))
 
 # 466 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_psErrAt = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) (args : string B_dData_dVec.t_Vec) -> (match e with
+let v_psErrAt = (fun (sp : Base_dLoc.t_Span) (e : t_PsDiag) (args : string B_dData_dVec.t_Vec) -> (match e with
   | C_PsDiag_ExpectedToken (dtb__12) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldExpected (dtb__12))) ((v_psMsg e) args)))))
   | _ -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_psMsg e) args))))
 ))
 
 # 475 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_lexErr0At = (fun (sp : Base_dSource.t_Span) (e : t_LexDiag) -> (((v_lexErrAt sp) e) [||]))
+let v_lexErr0At = (fun (sp : Base_dLoc.t_Span) (e : t_LexDiag) -> (((v_lexErrAt sp) e) [||]))
 
 # 479 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_psErr0At = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) -> (((v_psErrAt sp) e) [||]))
+let v_psErr0At = (fun (sp : Base_dLoc.t_Span) (e : t_PsDiag) -> (((v_psErrAt sp) e) [||]))
 
 # 483 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
-let v_psErr1At = (fun (sp : Base_dSource.t_Span) (e : t_PsDiag) (a0 : string) -> (((v_psErrAt sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_psErr1At = (fun (sp : Base_dLoc.t_Span) (e : t_PsDiag) (a0 : string) -> (((v_psErrAt sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
 # 420 "Vuna/Compiler/Base/Diagnostics/Frontend.vuna"
 let v_lexEntryCode = (fun (p : t_LexEntry) -> (match p with

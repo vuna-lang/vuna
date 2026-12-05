@@ -28,8 +28,8 @@
   .quad 2
   .ascii "?)"
 .section .text
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_showSpanLoc
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_showSpanLoc:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_showSpanLoc
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_showSpanLoc:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -82,8 +82,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_showSpanLoc:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -130,8 +130,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_scanFor
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_scanFor:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_scanFor
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_scanFor:
   push rbx
   push r12
   push r13
@@ -202,8 +202,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_scanFor:
   pop r12
   pop rbx
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -229,9 +229,9 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_scanFor
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnCharGo
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnCharGo:
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_scanFor
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnCharGo
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnCharGo:
   push rbx
   push r12
   push r13
@@ -435,8 +435,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnCharGo:
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], rax
   jmp .L11
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -478,13 +478,13 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar:
   mov rcx, [rbp-56]
   mov r8, [rbp-64]
   mov r9, [rbp-88]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnCharGo
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnCharGo
   add rsp, 16
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot:
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -496,9 +496,9 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot:
   mov rsi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitLastDot
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitLastDot:
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitLastDot
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitLastDot:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -580,8 +580,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitLastDot:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dotsRest
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dotsRest:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_dotsRest
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_dotsRest:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -611,7 +611,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dotsRest:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dotsRest
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_dotsRest
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax
@@ -661,8 +661,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dotsRest:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -685,7 +685,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots:
   mov rax, [rbp-40]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dotsRest
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_dotsRest
   mov qword ptr [rbp-64], rax
   call rt_alloc32
   mov qword ptr [rbp-72], rax
@@ -718,8 +718,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots:
   mov rsp, rbp
   pop rbp
   jmp rt_strConcatMany
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSegGo
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSegGo:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSegGo
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSegGo:
   push rbx
   push r12
   push rbp
@@ -838,8 +838,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSegGo:
   pop r12
   pop rbx
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -871,9 +871,9 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSegGo
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfNameGo
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfNameGo:
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSegGo
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfNameGo
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfNameGo:
   push rbx
   push r12
   push rbp
@@ -939,8 +939,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfNameGo:
   pop r12
   pop rbx
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfName
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfName:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfName
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfName:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -972,9 +972,9 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfName:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfNameGo
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_slashRest
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_slashRest:
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfNameGo
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_slashRest
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_slashRest:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1004,7 +1004,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_slashRest:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_slashRest
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_slashRest
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax
@@ -1054,8 +1054,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_slashRest:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinSlashes
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinSlashes:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinSlashes
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinSlashes:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1078,7 +1078,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinSlashes:
   mov rax, [rbp-40]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_slashRest
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_slashRest
   mov qword ptr [rbp-64], rax
   call rt_alloc32
   mov qword ptr [rbp-72], rax
@@ -1111,8 +1111,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinSlashes:
   mov rsp, rbp
   pop rbp
   jmp rt_strConcatMany
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinArrows
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinArrows:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinArrows
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinArrows:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1156,7 +1156,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinArrows:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinArrows
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinArrows
   mov rsi, rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -1177,8 +1177,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinArrows:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitPathAt
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitPathAt:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitPathAt
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitPathAt:
   push rbx
   push r12
   push rbp
@@ -1288,8 +1288,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitPathAt:
   pop r12
   pop rbx
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_baseName
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_baseName:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_baseName
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_baseName:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1306,7 +1306,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_baseName:
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitPathAt
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitPathAt
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1315,8 +1315,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_baseName:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dropPastSlash
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dropPastSlash:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_dropPastSlash
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_dropPastSlash:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1370,8 +1370,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dropPastSlash:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath:
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -1392,7 +1392,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath:
   call vuna_Base_x46_Data_x46_List_x46_reverseOnto
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_dropPastSlash
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_dropPastSlash
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_List_x46_lengthInt
@@ -1500,8 +1500,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizeSegments
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizeSegments:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizeSegments
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizeSegments:
   push rbx
   sub rsp, 8
   push rbp
@@ -1705,8 +1705,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizeSegments:
   add rsp, 8
   pop rbx
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizePath
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizePath:
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -1726,7 +1726,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath:
   mov qword ptr [rbp-40], rax
   mov rdi, 47
   mov rsi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar
   mov qword ptr [rbp-48], rax
   call rt_alloc16
   mov qword ptr [rbp-56], rax
@@ -1737,7 +1737,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizeSegments
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizeSegments
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1777,7 +1777,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath:
   mov rax, [rbp-144]
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-152]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_slashRest
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_slashRest
   mov qword ptr [rbp-168], rax
   call rt_alloc32
   mov qword ptr [rbp-176], rax
@@ -1821,7 +1821,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath:
   mov qword ptr [rbp-208], rax
   mov rdi, 47
   mov rsi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar
   mov qword ptr [rbp-216], rax
   call rt_alloc16
   mov qword ptr [rbp-224], rax
@@ -1832,7 +1832,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath:
   mov rdi, [rbp-208]
   mov rsi, [rbp-216]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizeSegments
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizeSegments
   mov qword ptr [rbp-240], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1868,7 +1868,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath:
   mov rax, [rbp-304]
   mov qword ptr [rbp-320], rax
   mov rdi, [rbp-312]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_slashRest
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_slashRest
   mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rbp-336], rax
@@ -1906,8 +1906,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinPath
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinPath:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinPath
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinPath:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1927,7 +1927,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinPath:
   mov rdi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizePath
   .L135:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
@@ -1944,9 +1944,9 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinPath:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripPathPrefix
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripPathPrefix:
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizePath
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripPathPrefix
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripPathPrefix:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2025,8 +2025,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripPathPrefix:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripRootsPath
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripRootsPath:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripRootsPath
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripRootsPath:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2070,7 +2070,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripRootsPath:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripPathPrefix
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripPathPrefix
   .L145:
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -2092,8 +2092,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripRootsPath:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripDotSlashPath
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripDotSlashPath:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripDotSlashPath
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripDotSlashPath:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2134,8 +2134,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripDotSlashPath:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_locationPathUnder
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_locationPathUnder:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_locationPathUnder
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_locationPathUnder:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2149,18 +2149,18 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_locationPathUnder:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripRootsPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripRootsPath
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripPathPrefix
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripPathPrefix
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_stripDotSlashPath
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixLen2
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixLen2:
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_stripDotSlashPath
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixLen2
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixLen2:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2208,7 +2208,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixLen2:
   mov qword ptr [rbp-56], 0
   mov rsi, [rbp-88]
   mov qword ptr [rbp-88], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixLen2
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixLen2
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov rsi, rax
@@ -2243,8 +2243,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixLen2:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46__similarName
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46__similarName:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46__similarName
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46__similarName:
   push rbx
   push r12
   push rbp
@@ -2323,7 +2323,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46__similarName:
   .L172x:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixLen2
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixLen2
   mov qword ptr [rbp-96], rax
   mov rax, 2
   mov qword ptr [rbp-104], rax
@@ -2345,8 +2345,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46__similarName:
   pop r12
   pop rbx
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_suggest
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_suggest:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_suggest
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_suggest:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2371,7 +2371,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_suggest:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46__similarName
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46__similarName
   test rax, rax
   je .L178
   lea rax, [rip + .Llit_7]
@@ -2412,8 +2412,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_suggest:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posLine
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posLine:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_posLine
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_posLine:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2436,8 +2436,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posLine:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posCol
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posCol:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_posCol
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_posCol:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2460,8 +2460,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posCol:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posOffset
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posOffset:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_posOffset
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_posOffset:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2484,8 +2484,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posOffset:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posEndOffset
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posEndOffset:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_posEndOffset
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_posEndOffset:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2506,8 +2506,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_posEndOffset:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2535,8 +2535,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2564,8 +2564,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_isSpanEmpty
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_isSpanEmpty:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_isSpanEmpty
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_isSpanEmpty:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2598,8 +2598,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_isSpanEmpty:
   mov rsp, rbp
   pop rbp
   jmp rt_eq_int
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartCol
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartCol:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2627,8 +2627,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartCol:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndLine
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndLine:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndLine
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndLine:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2656,8 +2656,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndLine:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndCol
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndCol:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndCol
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndCol:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2685,8 +2685,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndCol:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartOffset
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartOffset:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartOffset
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartOffset:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2714,8 +2714,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartOffset:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndOffset
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndOffset:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndOffset
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEndOffset:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2741,8 +2741,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEndOffset:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanAtName
-vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanAtName:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanAtName
+vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanAtName:
   push rbp
   mov rbp, rsp
   sub rsp, 960
@@ -3045,17 +3045,17 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanAtName:
   mov rax, [rbp-24]
   jmp .L200
   .L199:
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   .L200:
   .L198:
   .L196:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Source_x46_locationPathUnder
-vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Source_x46_locationPathUnder:
+.globl vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_locationPathUnder
+vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_locationPathUnder:
   mov rdi, rsi
   mov rsi, rdx
   mov rdx, rcx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_locationPathUnder
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_locationPathUnder
 .section .note.GNU-stack,"",@progbits

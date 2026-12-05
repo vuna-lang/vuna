@@ -6,7 +6,7 @@ let v_addrSchema = "vuna-addr 1"
 let v_hashHex = (fun (s : string) -> (Base_dHash.v_digestHex (Base_dHash.v_digestOfString s)))
 
 # 32 "Vuna/Compiler/Loader/ContentAddress.vuna"
-let v_addrOf = (fun (parts : string B_dData_dList.t_List) -> (v_hashHex ((Base_dBytes.v_encTop (Base_dBytes.v_encList Base_dBytes.v_encStr)) (B_dData_dList.C_List__x58__x58_ (v_addrSchema, parts)))))
+let v_addrOf = (fun (parts : string B_dData_dList.t_List) -> (v_hashHex ((Base_dEncoding.v_encTop (Base_dEncoding.v_encList Base_dEncoding.v_encStr)) (B_dData_dList.C_List__x58__x58_ (v_addrSchema, parts)))))
 
 # 45 "Vuna/Compiler/Loader/ContentAddress.vuna"
 let v_importNameOf = (fun (mc0 : Frontend_dAst.t_Import) -> (match mc0 with

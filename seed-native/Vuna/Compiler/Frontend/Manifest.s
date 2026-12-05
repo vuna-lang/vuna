@@ -4305,7 +4305,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_readField:
   call vuna_Base_x46_Data_x46_List_x46_append
   mov qword ptr [rbp-248], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov rsi, rax
   mov rdi, [rbp-192]
   call rt_str_concat
@@ -4782,7 +4782,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_checkOneEntry:
   call vuna_Base_x46_Data_x46_List_x46_append
   mov qword ptr [rbp-360], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-368], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -4819,7 +4819,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_checkOneEntry:
   call vuna_Base_x46_Data_x46_List_x46_append
   mov qword ptr [rbp-440], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-448], rax
   mov rdi, [rbp-296]
   mov rsi, rbx
@@ -5288,7 +5288,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_checkOneEntry:
   mov rax, [rbp-48]
   mov qword ptr [rbp-1224], rax
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-1232], rax
   call rt_alloc32
   mov qword ptr [rbp-1240], rax
@@ -5304,7 +5304,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_checkOneEntry:
   mov rax, [rbp-48]
   mov qword ptr [rbp-1256], rax
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-1264], rax
   mov rdi, [rbp-1208]
   mov rsi, rbx
@@ -5326,7 +5326,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_checkOneEntry:
   mov qword ptr [rbp-1272], rax
   mov qword ptr [rbp-1280], rbx
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-1288], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -5338,7 +5338,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_checkOneEntry:
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1304], rdx
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-1312], rax
   mov rdi, [rbp-1272]
   mov rsi, rbx
@@ -6047,7 +6047,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_pathSource:
   jmp .L331
   .L330:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_normalizePath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_normalizePath
   .L331:
   mov qword ptr [rbp-40], rax
   call rt_alloc32
@@ -8715,7 +8715,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_validModuleName:
   .p2align 4
   .L553:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   mov rsp, rbp
