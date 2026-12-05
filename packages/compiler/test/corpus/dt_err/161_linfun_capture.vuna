@@ -1,0 +1,14 @@
+-- 负例：捕获线性 Token 的 λ 只能按 `LinFun` 检查；期望普通函数类型时直接拒绝。
+linear data Token : Type where
+  MkToken : (1 n : Int) -> Token
+
+useToken : (1 t : Token) -> Int
+useToken t =
+  case t of
+    MkToken n => n
+
+bad : (1 t : Token) -> (Int -> Int)
+bad t = \x => useToken t + x
+
+main : Int
+main = bad (MkToken 1) 2
