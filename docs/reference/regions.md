@@ -11,8 +11,8 @@ E7（gh#637）的终态是「生成程序与编译器自身都尽量零 GC」。
 
 - 一块作用域内有效的字节缓冲，写路径**不建逐字节 cons**，也不产生每次操作的堆对象；
 - 消费令牌时整块交给运行时：`finish` 复制出快照，`release` 直接丢弃（不拷贝）；
-- GC **不扫描** payload：OCaml 是 `bytes`，WASM 是 `(array i8)`，Native 是 leaf 块
-  （三端仍由 GC 管理内存，回收时机不确定）；
+- GC **不扫描** payload：OCaml 是 `bytes`，WASM 是 `(array i8)`，Native 是 `mmap` 的
+  匿名页（`finish` / `release` 立即 `munmap`；OCaml / WASM 仍由 GC 管理，回收时机不确定）；
 - 令牌用线性类型保证「写链恰好消费一次」，不能把区域带出普通数据路径。
 
 v1 **不做**：含 GC 指针的 region 对象、注册根、作用域结束的自动 drop / RAII、borrow
@@ -83,14 +83,20 @@ withRegion : {a : Type} -> ({s : Type} -> (1 r : Region s) -> a) -> a
 
 ## 4. 跨后端与零分配
 
-三个后端复用已有的 `@vuna@MBuffer` 存储，只新增**纯原语**：写操作直接返回同一个隐藏句柄，
-避免 `Eff` thunk 每次调用分配，也让优化器看到「结果被后续写链使用」而不会删掉写操作。
+三个后端都只新增**纯原语**：写操作直接返回同一个隐藏句柄，避免 `Eff` thunk 每次调用
+分配，也让优化器看到「结果被后续写链使用」而不会删掉写操作。OCaml / WASM 复用已有的
+`@vuna@MBuffer` 存储；Native 的 region 负载单独走 `mmap`，句柄仍是 3 字块但改成
+**leaf 类**（不扫描 payload 指针、不写屏障）。
 
-| 后端 | 存储 | 新原语实现 |
+| 后端 | 存储 | region 原语实现 |
 | --- | --- | --- |
-| OCaml | `bytes`（payload 不被 GC 扫描） | `dtp_regionAppend*` 调用 `dtp_mbuf*` 后返回同一句柄 |
-| WASM | `$buf { data: (array i8), len, cap }` | `$rt_regionAppend*` 调用 `$rt_mbuf*` 后返回 `$p0` |
-| Native | `[data][len][cap]`（data 是 leaf 块） | `mbuf_append_ref` / `mbuf_append_char_ref` / `mbuf_clear_ref` 返回句柄 |
+| OCaml | `bytes`（payload 不被 GC 扫描） | `dtp_regionNew` / `dtp_regionFinish` / `dtp_regionRelease` 复用 `dtp_mbuf*` |
+| WASM | `$buf { data: (array i8), len, cap }` | `$rt_regionNew` / `$rt_regionFinish` / `$rt_regionRelease` 复用 `$rt_mbuf*` |
+| Native | 句柄 `[data][len][cap]`（leaf）；`data` 是 `mmap` 匿名页 | `region_new` / `region_append*` / `region_finish` / `region_release`；增长 = mmap 新块 + 复制 + munmap 旧块 |
+
+Native 的 `region_finish` 在复制出字符串后立即 `munmap`，`region_release` 直接 `munmap`；
+`region_clear` 只把 `len` 置 0，保留映射供 scratch 复用。这样 region 大小不进入 GC 的
+`live` / `mapped` / 回收次数，确定性释放只取决于 `finish` / `release` 这两个线性消费点。
 
 OCaml 侧同时把 `@vuna@MBuffer` 的内部表示从 `(bytes * int) ref` 改成「`ref` 指向可变记录」：
 旧实现每次追加都分配一个 `(bytes, len)` pair；现在只原地改 `len`（容量增长时才换 `bytes`）。
@@ -106,6 +112,23 @@ OCaml 侧同时把 `@vuna@MBuffer` 的内部表示从 `(bytes * int) ref` 改成
 | `Region`（`appendByte` 链 + `finish`） | **199** | 0 | 1 | 36864 |
 
 region 路径的分配只剩初始 16 字节缓冲与倍增时的几次拷贝，payload 与最终串都不进年轻代扫描。
+
+### 4.2 微读数（stage1，Native 后端）
+
+同一个「逐字节构造 + 消费令牌」程序，Native 上分别测 `release`（只释放、不取串）与
+`finish`（复制出串）：
+
+| 程序 | region 大小 | `VUNA_NATIVE_MEM_LIMIT` | GC 诊断 | 结果 |
+| --- | ---: | ---: | --- | --- |
+| `fill` + `release` | 64 MiB | 16 MiB | 无回收行（收集次数 0） | exit 0 |
+| `fill` + `finish` | 200000 B | 缺省 | 无回收行 | 输出 `200000` |
+| `fill` + `finish` | 64 MiB | 16 MiB | 在 `finish` 复制输出串时超限 | exit 2（预期） |
+
+`strace -e mmap,munmap` 显示 region 按倍增序列 `mmap` 到 64 MiB，`release` 时
+`munmap(..., 67108864)` 立即归还。对照 P2.2 之前：payload 是 GC 段里的 `alloc_leaf` 块，
+64 MiB 会进入 `gc_live` / `gc_since` 并触发回收；现在 GC 的 `mapped` 始终只有堆段本身。
+`finish` 的最后一次分配仍是普通 `String`（64 MiB），所以它会正常计入 GC 预算——这是
+输出值的成本，不是 region 的存储成本。
 
 ## 5. 第一刀落在哪里
 
