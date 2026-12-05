@@ -25,9 +25,9 @@ hashSetTable (HashSet t) = t
 export empty : HashSet a
 empty = HashSet (Base.Container.HashMap.fromList [])
 
--- | 插入一个元素（重复插入幂等）。
+-- | 插入一个元素（重复插入幂等）。值恒为 `True`，已存在时直接复用原表，不复制路径。
 export insert : Eq a, Hashable a => a -> HashSet a -> HashSet a
-insert key (HashSet t) = HashSet (Base.Container.HashMap.insert key True t)
+insert key (HashSet t) = HashSet (Base.Container.HashMap.insertIfAbsent key True t)
 
 -- | 删除一个元素；不存在时原样返回。
 export remove : Eq a, Hashable a => a -> HashSet a -> HashSet a
