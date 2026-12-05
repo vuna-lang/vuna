@@ -282,6 +282,25 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     **38.07M → 33.91M words（−10.9%）**。其中段表一刀 −1.76%，分区复用一刀
     −0.38%。
 
+16. **AstWalk 子节点直挂与 lexer 游标（已修）**：两处按节点/字符累积的中间列表。
+    - `exprChildren` / `patChildren` / `exprPats` 增加 `*Onto` 形式，直接 cons 到
+      调用方给的 tail；`foldExpr` / `foldPat` / `foldExprPatWork` 用
+      `exprChildrenOnto e rest` / `patChildrenOnto p rest`，不再
+      `append (children e) rest` 复制整份子节点列表。`let` / `do` / 模板插值的
+      `bindingExprs` 内部也不再先建列表再被外层复制。
+    - `Chars` 的 `line` / `col` 合成一个 `charsLineCol`（`line << 32 | col`），
+      每个字符少分配一个字；标识符 / `@vuna@` 内部名 / 整数 / 浮点 / 运算符 /
+      行注释的扫描只推进 `offset`，不再逐字符构造 `Chars`，结束时一次补列
+      （token 体不含换行，行号不变）。`LexerBudget` 新增
+      `positions-match-offsets`，用独立的 offset 回算校验每个 token 的 line/col。
+    冷 `check packages/compiler`（seed 构建 stage1，同机两次取中位）：
+
+    | 版本 | allocated_words | minor_words | minor GC | top_heap_words |
+    | --- | ---: | ---: | ---: | ---: |
+    | 基线 | 8.854 GB | 1040.3M | 1190 | 37.64M |
+    | + AstWalk | 8.845 GB（−0.10%） | 1039.2M | 1185 | 37.32M |
+    | + lexer 游标 | **8.732 GB（−1.38%）** | **1025.1M** | **1181** | **34.32M（−8.8%）** |
+
 ### 2.1 elab 内部的结构性开销（当前处置与读数）
 
 精化器本身的耗时集中在 `conv`/`force`/`infer`，但有几处「与规模相乘的结构开销」不在这条
