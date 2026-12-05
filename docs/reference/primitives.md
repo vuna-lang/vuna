@@ -230,6 +230,9 @@
 - `@vuna@prim_dynToArray` 把 `MDynArray` 的已用前缀复制成不可变 `Array`（O(n)）；
   `Array.map` / `Array.init` 用它冻结 `MutDynArray` 的构建结果。`MutDynArray.toList` 在 base
   里按下标读取，不占新原语。
+- `@vuna@prim_marrFromArray` / `@vuna@prim_marrToArray` 在 `@vuna@MArray a` 与不可变
+  `Array a` 之间双向复制（各 O(n)，不共享底层数组）；`MutVec.new` / `MutArray.toArray` /
+  `MutVec.toVec` 用它们把拷贝压成一次。
 - **核心求值不归约**全部容器原语（`OpNone`）：夹具关闭 interp 阶段，只 compile + 运行。
 - 越界行为：`arrayGet` / `arraySet` / `arrayInsertAt` / `arrayRemoveAt` 越界是宿主
   `Invalid_argument`（不是 `strAt` 的 -1 哨兵，也没有语言层诊断）；`Array.set` 先

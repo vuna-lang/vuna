@@ -1,0 +1,42 @@
+-- stdlib：MutVec / MutArray 直接以元素数组为存储；new 单次拷贝，toVec / toArray 冻结成快照。
+import Base.Container.Array as Array
+import Base.Container.MutArray as MutArray
+import Base.Container.MutVec as MutVec
+import Base.Data.Fin
+import Base.Data.Nat
+import Base.Data.Vec as Vec
+import Base.Effect.Core
+import Base.Effect.Mut
+
+seed : Vec 3 Int
+seed = Vec.tabulate 3 (\i => natToInt (finToNat i) + 1)
+
+scopeStep : MutVec 3 Int -> Eff (MutOp :: Nil) String
+scopeStep mv =
+  do
+    MutVec.set mv FZero 10
+    v1 <- MutVec.toVec mv
+    MutVec.set mv (FSucc FZero) 20
+    v2 <- MutVec.toVec mv
+    pure (show v1 ++ "/" ++ show v2)
+
+freshStep : MutVec 3 Int -> Eff (MutOp :: Nil) (Vec 3 Int)
+freshStep _ =
+  do
+    mv <- MutVec.new seed
+    MutVec.set mv (FSucc (FSucc FZero)) 30
+    MutVec.toVec mv
+
+mutArrayStep : MutArray Int -> Eff (MutOp :: Nil) (Array Int)
+mutArrayStep m =
+  do
+    MutArray.set m 1 7
+    MutArray.toArray m
+
+main : String
+main =
+  let
+    a = MutVec.withMutVecPure seed scopeStep
+    b = MutVec.withMutVecPure seed freshStep
+    c = MutArray.withMutArrayPure 3 0 mutArrayStep
+  in a ++ "/" ++ show b ++ "/" ++ show c ++ "/" ++ show seed
