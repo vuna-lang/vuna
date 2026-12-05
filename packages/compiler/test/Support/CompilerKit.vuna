@@ -17,6 +17,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Dt
+import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Frontend.Packages.Pkg
 
 -- | 在当前包上下文中运行一个编译器动作；包加载失败回 `ErrC`。
