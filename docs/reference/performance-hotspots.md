@@ -39,7 +39,7 @@ HashMap.fromList / insert / insertAll / lookup / member / toList / size / ofName
 | `ecDefTbl` | `HashMap`：定义体（`force` 的 delta 展开） | `ecAddDef` 增量插入 |
 | `ecGlobalsTbl` | `HashMap`：全局签名（含构造子 / 族名） | `elabBodies` 前用当时 `globals` 建一次；每精化一个定义插入其提升后的类型 |
 | `ecSolTbl` | `HashMap Int`：解表（元变量编号 → 值） | `ecPutSols` 只插入本次新增的解（`solsDelta`） |
-| `ecDepthTbl` | `HashMap Int`：元变量创建深度（编号 → Int） | `newMeta` / `newHoleMeta` 增量插入 |
+| `ecDepthRuns` | `List (Int, Int)`：元变量创建深度段表（起始编号 → 深度，降序） | `newMeta` 只在深度变化时追加一段 |
 | `ecCtorTbl` / `ecClausesTbl` / `ecDefVals` | `HashMap`：构造子、clause 表、定义体值缓存 | `ctorTblOfDatas` / `elabBodies` 增量插入 |
 
 不变量：索引与列表可能短暂不同步（例如建表前的数据族 / class / 签名阶段），因此热路径入口
@@ -264,6 +264,23 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     改成 Bool 扫描 `hasCtorName` + 单匹配直接扫（0 / 1 / ≥2 语义不变），不再分配
     中间列表。冷 `check packages/compiler`：**allocated_words 7.280 → 6.813 GB
     （−6.4%）**、minor GC **1050 → 994**。
+
+15. **元变量深度段表与运行时分区复用（P1.5，已修）**：两处逐项建表。
+    - `newMeta` 过去每个元变量都插一次 `ecDepthTbl`（HAMT 路径复制）并 cons 一条
+      `ecDepthOfMeta`。元变量编号单调递增，同一深度连续创建共享一段：改为
+      `ecDepthRuns`（起始编号 → 深度，降序），只在深度变化时追加；
+      `solsDepthAt` 从新到旧找第一个 `start <= id`，`DtProgram.dtProgDepths` 同步
+      改存段表。
+    - `eraseDefs` 在擦除前已经逐项 force 类型做过运行时分区；`prepareProgram`、
+      `checkProgramCodegenOf`、`SplitGen` 随后又各自 `partitionDefs` /
+      `partitionRuntimeDefs` 一次。运行时名字集随 `LwEnv.lwRuntimeTbl` 保存，后续按
+      名字过滤；`checkRecursiveValueGuard` 直接用 `env.lwDefTbl`，不再
+      `defTblOf runtime`。
+    冷 `check packages/compiler`（seed 构建 stage1，同机两次取中位）：
+    **allocated_words 8.795 → 8.609 GB（−2.14%）**、`minor_words`
+    **1033.7M → 1010.0M**、minor GC **1180 → 1159**、`top_heap_words`
+    **38.07M → 33.91M words（−10.9%）**。其中段表一刀 −1.76%，分区复用一刀
+    −0.38%。
 
 ### 2.1 elab 内部的结构性开销（当前处置与读数）
 
