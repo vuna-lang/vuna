@@ -102,6 +102,9 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffEprint -> "dtp_eprint"
   | Base_dRuntimeSym.C_IrRtContractSym_RtHostPrint -> "dtp_print"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffPrint -> "dtp_print"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimRegionRelease -> "dtp_regionRelease"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimRegionFinish -> "dtp_regionFinish"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimRegionNew -> "dtp_regionNew"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimRegionClear -> "dtp_regionClear"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimRegionAppendChar -> "dtp_regionAppendChar"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimRegionAppend -> "dtp_regionAppend"
@@ -208,5 +211,5 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 239 "Vuna/Target/Ocaml/Runtime.vuna"
+# 242 "Vuna/Target/Ocaml/Runtime.vuna"
 let v_ocamlRtHelperNames = (B_dData_dList.C_List__x58__x58_ ("dtp_unpack", (B_dData_dList.C_List__x58__x58_ ("dtp_pack", (B_dData_dList.C_List__x58__x58_ ("dtp_listOf", (B_dData_dList.C_List__x58__x58_ ("dtp_ocamlOf", (B_dData_dList.C_List__x58__x58_ ("dtp_concatMany", (B_dData_dList.C_List__x58__x58_ ("dtp_substTemplate", B_dData_dList.C_List_Nil))))))))))))
