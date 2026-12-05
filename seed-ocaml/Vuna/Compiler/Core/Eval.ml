@@ -597,27 +597,27 @@ let rec v_isHostLabel = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
   | _ -> false
 ))
 
-# 946 "Vuna/Compiler/Core/Eval.vuna"
+# 952 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_strHashChars = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__198, dtb__199) -> ((v_strHashChars dtb__199) ((mc1 * 131) + dtb__198))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 943 "Vuna/Compiler/Core/Eval.vuna"
+# 949 "Vuna/Compiler/Core/Eval.vuna"
 let v_strHashOf = (fun (s : string) -> ((v_strHashChars (B_dData_dList.dtp_unpack s)) 0))
 
-# 964 "Vuna/Compiler/Core/Eval.vuna"
+# 970 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_nthByte = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__200, dtb__201) -> (if (mc1 <= 0) then dtb__200 else ((v_nthByte dtb__201) (mc1 - 1)))
   | B_dData_dList.C_List_Nil -> (0 - 1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 961 "Vuna/Compiler/Core/Eval.vuna"
+# 967 "Vuna/Compiler/Core/Eval.vuna"
 let v_strAtBytes = (fun (s : string) (i : int) -> (if (if (i < 0) then true else (i >= (String.length s))) then (0 - 1) else ((v_nthByte (B_dData_dList.dtp_unpack s)) i)))
 
-# 951 "Vuna/Compiler/Core/Eval.vuna"
+# 957 "Vuna/Compiler/Core/Eval.vuna"
 let v_atPrim = (fun (mc0 : Core_dTerm.t_Value B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__202, dtb__203) -> (match dtb__203 with
   | B_dData_dList.C_List__x58__x58_ (dtb__204, dtb__205) -> (match dtb__205 with
@@ -637,24 +637,24 @@ let v_atPrim = (fun (mc0 : Core_dTerm.t_Value B_dData_dList.t_List) -> (match mc
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 991 "Vuna/Compiler/Core/Eval.vuna"
+# 997 "Vuna/Compiler/Core/Eval.vuna"
 let[@tail_mod_cons] rec v_takeBytes = (fun (n : int) (xs : int B_dData_dList.t_List) -> (if (n <= 0) then B_dData_dList.C_List_Nil else (match xs with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__208, dtb__209) -> (B_dData_dList.C_List__x58__x58_ (dtb__208, ((v_takeBytes (n - 1)) dtb__209)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1000 "Vuna/Compiler/Core/Eval.vuna"
+# 1006 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_dropBytes = (fun (n : int) (xs : int B_dData_dList.t_List) -> (if (n <= 0) then xs else (match xs with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__210, dtb__211) -> ((v_dropBytes (n - 1)) dtb__211)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 983 "Vuna/Compiler/Core/Eval.vuna"
+# 989 "Vuna/Compiler/Core/Eval.vuna"
 let v_substringBytes = (fun (start : int) (len : int) (s : string) -> (let n = (String.length s) in (let st = (if (start < 0) then 0 else (if (start > n) then n else start)) in (let ln = (if (len < 0) then 0 else (if ((st + len) > n) then (n - st) else len)) in (B_dData_dList.dtp_pack ((v_takeBytes ln) ((v_dropBytes st) (B_dData_dList.dtp_unpack s))))))))
 
-# 970 "Vuna/Compiler/Core/Eval.vuna"
+# 976 "Vuna/Compiler/Core/Eval.vuna"
 let v_substringPrim = (fun (mc0 : Core_dTerm.t_Value B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__212, dtb__213) -> (match dtb__213 with
   | B_dData_dList.C_List__x58__x58_ (dtb__214, dtb__215) -> (match dtb__215 with
@@ -681,14 +681,14 @@ let v_substringPrim = (fun (mc0 : Core_dTerm.t_Value B_dData_dList.t_List) -> (m
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 1018 "Vuna/Compiler/Core/Eval.vuna"
+# 1024 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_argAt = (fun (mc0 : int) (mc1 : Core_dTerm.t_Value B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__221, dtb__222) -> (if (mc0 <= 0) then (B_dData_dMaybe.C_Maybe_Just (dtb__221)) else ((v_argAt (mc0 - 1)) dtb__222))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1023 "Vuna/Compiler/Core/Eval.vuna"
+# 1029 "Vuna/Compiler/Core/Eval.vuna"
 let v_evalProjFuel = (fun (fuel : int) (v : Core_dTerm.t_Value) (c : string) (tele : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (i : int) (fi : int) -> (if (fuel <= 0) then (Core_dTerm.C_Value_VProj (v, c, tele, i, fi)) else (match v with
   | Core_dTerm.C_Value_VCon (dtb__223, dtb__224) -> (match ((v_argAt i) dtb__224) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__225) -> dtb__225
@@ -849,7 +849,7 @@ let rec v_applySpine = (fun (mc0 : Core_dTerm.t_Value) (mc1 : Core_dTerm.t_Value
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 915 "Vuna/Compiler/Core/Eval.vuna"
+# 921 "Vuna/Compiler/Core/Eval.vuna"
 let v_obsReduce = (fun (g : string) (sp : Core_dTerm.t_Value B_dData_dList.t_List) -> (if (g = Base_dIntrinsics.v_obsLevelIntrinsicName) then (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VInt (0)))) else (if (g = Base_dIntrinsics.v_obsCounterIntrinsicName) then (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VInt (0)))) else (if (g = Base_dIntrinsics.v_obsMarkIntrinsicName) then (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VInt (0)))) else (if (g = Base_dIntrinsics.v_obsSpanBeginIntrinsicName) then (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VInt (0)))) else (if (g = Base_dIntrinsics.v_obsSpanEndIntrinsicName) then (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VInt (0)))) else (if (g = Base_dIntrinsics.v_obsSampleStartIntrinsicName) then (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VInt (0)))) else (if (g = Base_dIntrinsics.v_obsSampleStopIntrinsicName) then (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VInt (0)))) else (if (g = Base_dIntrinsics.v_obsSpanIntrinsicName) then (let nd_uscrut2 = sp in (match nd_uscrut2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__336, dtb__337) -> (match dtb__337 with
   | B_dData_dList.C_List__x58__x58_ (dtb__338, dtb__339) -> (match dtb__339 with
@@ -1003,7 +1003,7 @@ and v_primReduce = (fun (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMa
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
-)) else (match (Base_dIntrinsics.v_findIntrinsic g) with
+)) else (if (g = Base_dIntrinsics.v_discardLinFunName) then (let n = (B_dData_dList.v_length sp) in (if (if (n = 1) then true else (n = 3)) then (B_dData_dMaybe.C_Maybe_Just ((Core_dTerm.C_Value_VCon (Base_dIntrinsics.v_unitCtorName, B_dData_dList.C_List_Nil)))) else B_dData_dMaybe.C_Maybe_Nothing)) else (match (Base_dIntrinsics.v_findIntrinsic g) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__451) -> (match (dtb__451).Base_dIntrinsics.f_Intrinsic_intrinsicOp with
   | Base_dIntrinsics.C_IntrinsicOp_OpAdd -> ((v_intPrim2 sp) (fun (a : int) (b : int) -> (Core_dTerm.C_Value_VInt ((a + b)))))
   | Base_dIntrinsics.C_IntrinsicOp_OpSub -> ((v_intPrim2 sp) (fun (a : int) (b : int) -> (Core_dTerm.C_Value_VInt ((a - b)))))
@@ -1105,7 +1105,7 @@ and v_primReduce = (fun (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMa
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
-)))))
+))))))
 
 # 745 "Vuna/Compiler/Core/Eval.vuna"
 let v_forceLabelArgs = (fun (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (fuel : int) (v : Core_dTerm.t_Value) -> (let nd_uscrut4 = ((((v_force defs) sols) fuel) v) in (match nd_uscrut4 with
@@ -1117,7 +1117,7 @@ let v_forceLabelArgs = (fun (defs : (string, Core_dTerm.t_Term) B_dContainer_dHa
   | _ -> nd_uscrut4
 )))
 
-# 1035 "Vuna/Compiler/Core/Eval.vuna"
+# 1041 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_normalizeFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (evalFuel : int) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then v else (if (evalFuel <= 0) then v else (match ((((v_force defs) sols) evalFuel) v) with
   | Core_dTerm.C_Value_VNeutral (dtb__470) -> (((((v_normalizeNeutralFuel (fuel - 1)) defs) sols) evalFuel) dtb__470)
   | Core_dTerm.C_Value_VCon (dtb__471, dtb__472) -> ((v_evalConValue dtb__471) ((B_dData_dList.v_map ((((v_normalizeFuel (fuel - 1)) defs) sols) evalFuel)) dtb__472))
@@ -1136,7 +1136,7 @@ let rec v_normalizeFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) 
   | Core_dTerm.C_Value_VFloat (dtb__500) -> (let other = ((((v_force defs) sols) evalFuel) v) in other)
   | _ -> failwith "DT: impossible branch"
 ))))
-# 1062 "Vuna/Compiler/Core/Eval.vuna"
+# 1068 "Vuna/Compiler/Core/Eval.vuna"
 and v_normalizeCaseFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (evalFuel : int) (scrut : Core_dTerm.t_Value) (alts : Core_dTerm.t_VCaseAlt B_dData_dList.t_List) -> (if (fuel <= 0) then (Core_dTerm.C_Value_VCase (scrut, alts)) else (if (evalFuel <= 0) then (Core_dTerm.C_Value_VCase (scrut, alts)) else (match (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) scrut) with
   | Core_dTerm.C_Value_VCon (dtb__501, dtb__502) -> (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) (((v_applyCaseAlt dtb__501) dtb__502) alts))
   | dtb__503 -> (let nd_uscrut7 = (Core_dNat.v_natCtorOf (Core_dNat.v_natView dtb__503)) in (match nd_uscrut7 with
@@ -1148,7 +1148,7 @@ and v_normalizeCaseFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) 
   | _ -> failwith "DT: impossible branch"
 ))
 ))))
-# 1077 "Vuna/Compiler/Core/Eval.vuna"
+# 1083 "Vuna/Compiler/Core/Eval.vuna"
 and v_normalizeProjFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (evalFuel : int) (v : Core_dTerm.t_Value) (c : string) (tele : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (i : int) (fi : int) -> (if (fuel <= 0) then (Core_dTerm.C_Value_VProj (v, c, tele, i, fi)) else (if (evalFuel <= 0) then (Core_dTerm.C_Value_VProj (v, c, tele, i, fi)) else (match (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) v) with
   | Core_dTerm.C_Value_VCon (dtb__507, dtb__508) -> (match ((v_argAt i) dtb__508) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__509) -> (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) dtb__509)
@@ -1157,7 +1157,7 @@ and v_normalizeProjFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) 
 )
   | dtb__510 -> (Core_dTerm.C_Value_VProj (dtb__510, c, tele, i, fi))
 ))))
-# 1091 "Vuna/Compiler/Core/Eval.vuna"
+# 1097 "Vuna/Compiler/Core/Eval.vuna"
 and v_normalizeNeutralFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (evalFuel : int) (n : Core_dTerm.t_Neutral) -> (if (fuel <= 0) then (Core_dTerm.C_Value_VNeutral (n)) else (if (evalFuel <= 0) then (Core_dTerm.C_Value_VNeutral (n)) else (match n with
   | Core_dTerm.C_Neutral_NVar (dtb__511, dtb__512, dtb__513) -> (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NVar (dtb__511, dtb__512, ((B_dData_dList.v_map ((((v_normalizeFuel (fuel - 1)) defs) sols) evalFuel)) dtb__513)))))
   | Core_dTerm.C_Neutral_NGlobal (dtb__514, dtb__515) -> (let sp2 = ((B_dData_dList.v_map ((((v_normalizeFuel (fuel - 1)) defs) sols) evalFuel)) dtb__515) in (match ((Core_dTerm.v_defLookup dtb__514) defs) with
@@ -1171,25 +1171,25 @@ and v_normalizeNeutralFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Ter
 ))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 1110 "Vuna/Compiler/Core/Eval.vuna"
+# 1116 "Vuna/Compiler/Core/Eval.vuna"
 and v_normalizeIfFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (evalFuel : int) (c : Core_dTerm.t_Value) (th : Core_dTerm.t_Closure) (el : Core_dTerm.t_Closure) -> (if (fuel <= 0) then (Core_dTerm.C_Value_VIf (c, th, el)) else (if (evalFuel <= 0) then (Core_dTerm.C_Value_VIf (c, th, el)) else (match (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) c) with
   | Core_dTerm.C_Value_VBool (dtb__518) -> (((((v_normalizeFuel (fuel - 1)) defs) sols) (evalFuel - 1)) (v_evalClosure (if dtb__518 then th else el)))
   | dtb__519 -> (Core_dTerm.C_Value_VIf (dtb__519, th, el))
 ))))
 
-# 1128 "Vuna/Compiler/Core/Eval.vuna"
+# 1134 "Vuna/Compiler/Core/Eval.vuna"
 let v_quoteFuelBound = 262144
 
-# 1202 "Vuna/Compiler/Core/Eval.vuna"
+# 1208 "Vuna/Compiler/Core/Eval.vuna"
 let v_applyClosureBinder = (fun (mc0 : Core_dTerm.t_Closure) (mc1 : Core_dTerm.t_Value B_dData_dList.t_List) -> (match mc0 with
   | { Core_dTerm.f_Closure_closureEnv = dtb__520; Core_dTerm.f_Closure_closureBody = dtb__521 } -> ((v_eval ((B_dData_dList.v_append (B_dData_dList.v_reverse mc1)) dtb__520)) dtb__521)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1205 "Vuna/Compiler/Core/Eval.vuna"
+# 1211 "Vuna/Compiler/Core/Eval.vuna"
 let v_freshVar = (fun (name : string) (level : int) -> (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NVar (name, level, B_dData_dList.C_List_Nil)))))
 
-# 1196 "Vuna/Compiler/Core/Eval.vuna"
+# 1202 "Vuna/Compiler/Core/Eval.vuna"
 let[@tail_mod_cons] rec v_argValsAt = (fun (mc0 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : int) (mc2 : int) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__522, dtb__523) -> (match dtb__522 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__524; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__525 } -> (B_dData_dList.C_List__x58__x58_ (((v_freshVar dtb__524) (mc1 + mc2)), (((v_argValsAt dtb__523) mc1) (mc2 + 1))))
@@ -1199,34 +1199,34 @@ let[@tail_mod_cons] rec v_argValsAt = (fun (mc0 : (string, Core_dTerm.t_Rig) B_d
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1234 "Vuna/Compiler/Core/Eval.vuna"
+# 1240 "Vuna/Compiler/Core/Eval.vuna"
 let v_varIndexM = (fun (depth : int) (level : int) -> (if (level < depth) then (B_dData_dMaybe.C_Maybe_Just (((depth - level) - 1))) else B_dData_dMaybe.C_Maybe_Nothing))
 
-# 1246 "Vuna/Compiler/Core/Eval.vuna"
+# 1252 "Vuna/Compiler/Core/Eval.vuna"
 let v_rigHead = (fun (mc0 : Core_dTerm.t_Rig B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__526, dtb__527) -> dtb__526
   | B_dData_dList.C_List_Nil -> Core_dTerm.C_Rig_RigOmega
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1250 "Vuna/Compiler/Core/Eval.vuna"
+# 1256 "Vuna/Compiler/Core/Eval.vuna"
 let v_rigTail = (fun (mc0 : Core_dTerm.t_Rig B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__528, dtb__529) -> dtb__529
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1241 "Vuna/Compiler/Core/Eval.vuna"
+# 1247 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_applyTermSpineWith = (fun (mc0 : Core_dTerm.t_Rig B_dData_dList.t_List) (mc1 : Core_dTerm.t_Term) (mc2 : Core_dTerm.t_Term B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__530, dtb__531) -> (((v_applyTermSpineWith (v_rigTail mc0)) (Core_dTerm.C_Term_TApp (mc1, dtb__530, (v_rigHead mc0), Base_dSource.v_spanEmpty))) dtb__531)
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1237 "Vuna/Compiler/Core/Eval.vuna"
+# 1243 "Vuna/Compiler/Core/Eval.vuna"
 let v_applyTermSpine = (v_applyTermSpineWith B_dData_dList.C_List_Nil)
 
-# 1141 "Vuna/Compiler/Core/Eval.vuna"
+# 1147 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_quoteFuelWith = (fun (rigs : Core_dTerm.t_ArgRigs) (fuel : int) (depth : int) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)) else (match v with
   | Core_dTerm.C_Value_VType (dtb__532) -> (Core_dTerm.C_Term_TType (dtb__532))
   | Core_dTerm.C_Value_VPi (dtb__533, dtb__534, dtb__535, dtb__536, dtb__537) -> (Core_dTerm.C_Term_TPi (dtb__533, dtb__534, dtb__535, ((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__536), ((((v_quoteFuelWith rigs) (fuel - 1)) (depth + 1)) ((v_applyClosure dtb__537) ((v_freshVar dtb__533) depth)))))
@@ -1245,18 +1245,18 @@ let rec v_quoteFuelWith = (fun (rigs : Core_dTerm.t_ArgRigs) (fuel : int) (depth
   | Core_dTerm.C_Value_VIf (dtb__560, dtb__561, dtb__562) -> (Core_dTerm.C_Term_TIf (((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__560), ((((v_quoteFuelWith rigs) (fuel - 1)) depth) (v_evalClosure dtb__561)), ((((v_quoteFuelWith rigs) (fuel - 1)) depth) (v_evalClosure dtb__562))))
   | _ -> failwith "DT: impossible branch"
 )))
-# 1170 "Vuna/Compiler/Core/Eval.vuna"
+# 1176 "Vuna/Compiler/Core/Eval.vuna"
 and v_quoteCaseAltFuelWith = (fun (rigs : Core_dTerm.t_ArgRigs) (fuel : int) (depth : int) (alt0 : Core_dTerm.t_VCaseAlt) -> (if (fuel <= 0) then { Core_dTerm.f_CaseAlt_caseAltName = ""; Core_dTerm.f_CaseAlt_caseAltBinders = B_dData_dList.C_List_Nil; Core_dTerm.f_CaseAlt_caseAltBody = (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)) } else (match alt0 with
   | { Core_dTerm.f_VCaseAlt_vCaseAltName = dtb__563; Core_dTerm.f_VCaseAlt_vCaseAltBinders = dtb__564; Core_dTerm.f_VCaseAlt_vCaseAltClosure = dtb__565 } -> (let n = (B_dData_dList.v_length dtb__564) in (let argVals = (((v_argValsAt dtb__564) depth) 0) in (let body = ((((v_quoteFuelWith rigs) (fuel - 1)) (depth + n)) ((v_applyClosureBinder dtb__565) argVals)) in { Core_dTerm.f_CaseAlt_caseAltName = dtb__563; Core_dTerm.f_CaseAlt_caseAltBinders = (Core_dTerm.v_bindersOfPairs dtb__564); Core_dTerm.f_CaseAlt_caseAltBody = body })))
   | _ -> failwith "DT: impossible branch"
 )))
-# 1187 "Vuna/Compiler/Core/Eval.vuna"
+# 1193 "Vuna/Compiler/Core/Eval.vuna"
 and v_quoteArgValuesWith = (fun (rigs : Core_dTerm.t_ArgRigs) (argRigs : Core_dTerm.t_Rig B_dData_dList.t_List) (fuel : int) (depth : int) (vs : Core_dTerm.t_Value B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dList.C_List_Nil else (match vs with
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | B_dData_dList.C_List__x58__x58_ (dtb__566, dtb__567) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__566); B_dData_dTuple.f_Tuple2_t2_u1 = (v_rigHead argRigs) }, (((((v_quoteArgValuesWith rigs) (v_rigTail argRigs)) (fuel - 1)) depth) dtb__567)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 1214 "Vuna/Compiler/Core/Eval.vuna"
+# 1220 "Vuna/Compiler/Core/Eval.vuna"
 and v_quoteNeutralFuelWith = (fun (rigs : Core_dTerm.t_ArgRigs) (fuel : int) (depth : int) (n : Core_dTerm.t_Neutral) -> (if (fuel <= 0) then (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)) else (match n with
   | Core_dTerm.C_Neutral_NVar (dtb__568, dtb__569, dtb__570) -> (let idx = (match ((v_varIndexM depth) dtb__569) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__571) -> dtb__571
@@ -1267,72 +1267,72 @@ and v_quoteNeutralFuelWith = (fun (rigs : Core_dTerm.t_ArgRigs) (fuel : int) (de
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1138 "Vuna/Compiler/Core/Eval.vuna"
+# 1144 "Vuna/Compiler/Core/Eval.vuna"
 let v_quoteWith = (fun (rigs : Core_dTerm.t_ArgRigs) (depth : int) (v : Core_dTerm.t_Value) -> ((((v_quoteFuelWith rigs) v_quoteFuelBound) depth) v))
 
-# 1133 "Vuna/Compiler/Core/Eval.vuna"
+# 1139 "Vuna/Compiler/Core/Eval.vuna"
 let v_quote = (v_quoteWith Core_dTerm.v_noArgRigs)
 
-# 1167 "Vuna/Compiler/Core/Eval.vuna"
+# 1173 "Vuna/Compiler/Core/Eval.vuna"
 let v_quoteCaseAltWith = (fun (rigs : Core_dTerm.t_ArgRigs) (depth : int) (alt : Core_dTerm.t_VCaseAlt) -> ((((v_quoteCaseAltFuelWith rigs) v_quoteFuelBound) depth) alt))
 
-# 1164 "Vuna/Compiler/Core/Eval.vuna"
+# 1170 "Vuna/Compiler/Core/Eval.vuna"
 let v_quoteCaseAlt = (v_quoteCaseAltWith Core_dTerm.v_noArgRigs)
 
-# 1183 "Vuna/Compiler/Core/Eval.vuna"
+# 1189 "Vuna/Compiler/Core/Eval.vuna"
 let v_quoteArgValues = (fun (depth : int) (vs : Core_dTerm.t_Value B_dData_dList.t_List) -> (((((v_quoteArgValuesWith Core_dTerm.v_noArgRigs) B_dData_dList.C_List_Nil) v_quoteFuelBound) depth) vs))
 
-# 1211 "Vuna/Compiler/Core/Eval.vuna"
+# 1217 "Vuna/Compiler/Core/Eval.vuna"
 let v_quoteNeutralWith = (fun (rigs : Core_dTerm.t_ArgRigs) (depth : int) (n : Core_dTerm.t_Neutral) -> ((((v_quoteNeutralFuelWith rigs) v_quoteFuelBound) depth) n))
 
-# 1208 "Vuna/Compiler/Core/Eval.vuna"
+# 1214 "Vuna/Compiler/Core/Eval.vuna"
 let v_quoteNeutral = (v_quoteNeutralWith Core_dTerm.v_noArgRigs)
 
-# 1263 "Vuna/Compiler/Core/Eval.vuna"
+# 1269 "Vuna/Compiler/Core/Eval.vuna"
 let v_quoteSolvedWith = (fun (rigs : Core_dTerm.t_ArgRigs) (depth : int) (v : Core_dTerm.t_Value) -> (let q = (((v_quoteWith rigs) depth) v) in (if (Core_dTerm.v_hasNegativeVar q) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (q)))))
 
-# 1276 "Vuna/Compiler/Core/Eval.vuna"
+# 1282 "Vuna/Compiler/Core/Eval.vuna"
 let v_closedSolvedWith = (fun (rigs : Core_dTerm.t_ArgRigs) (sols : (int, Core_dTerm.t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (_u : int) (m : int) -> (match ((Core_dTerm.v_metaLookupList m) sols) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__574) -> (let q = (((v_quoteWith rigs) 0) dtb__574) in (if (if (Core_dTerm.v_hasNegativeVar q) then true else ((Core_dTerm.v_hasFreeTermVar 0) q)) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (q))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1273 "Vuna/Compiler/Core/Eval.vuna"
+# 1279 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasWith = (fun (rigs : Core_dTerm.t_ArgRigs) (sols : (int, Core_dTerm.t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (((Core_dTerm.v_substMetas ((v_closedSolvedWith rigs) sols)) 0) t))
 
-# 1270 "Vuna/Compiler/Core/Eval.vuna"
+# 1276 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetas = (v_substSolvedMetasWith Core_dTerm.v_noArgRigs)
 
-# 1299 "Vuna/Compiler/Core/Eval.vuna"
+# 1305 "Vuna/Compiler/Core/Eval.vuna"
 let v_atSolvedWith = (fun (rigs : Core_dTerm.t_ArgRigs) (sols : (int, Core_dTerm.t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (depth : int) (m : int) -> (match ((Core_dTerm.v_metaLookupList m) sols) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__575) -> (((v_quoteSolvedWith rigs) depth) dtb__575)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1289 "Vuna/Compiler/Core/Eval.vuna"
+# 1295 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasAtWith = (fun (mc0 : Core_dTerm.t_ArgRigs) (mc1 : int) (mc2 : (int, Core_dTerm.t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Core_dTerm.t_Term) -> (match mc2 with
   | B_dData_dList.C_List_Nil -> mc3
   | _ -> (((Core_dTerm.v_substMetas ((v_atSolvedWith mc0) mc2)) mc1) mc3)
 ))
 
-# 1286 "Vuna/Compiler/Core/Eval.vuna"
+# 1292 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasAt = (v_substSolvedMetasAtWith Core_dTerm.v_noArgRigs)
 
-# 1296 "Vuna/Compiler/Core/Eval.vuna"
+# 1302 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasAtGoWith = (fun (rigs : Core_dTerm.t_ArgRigs) (depth : int) (sols : (int, Core_dTerm.t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (((Core_dTerm.v_substMetas ((v_atSolvedWith rigs) sols)) depth) t))
 
-# 1293 "Vuna/Compiler/Core/Eval.vuna"
+# 1299 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasAtGo = (v_substSolvedMetasAtGoWith Core_dTerm.v_noArgRigs)
 
-# 1305 "Vuna/Compiler/Core/Eval.vuna"
+# 1311 "Vuna/Compiler/Core/Eval.vuna"
 let v_isNilList = (fun mc0 -> (match mc0 with
   | B_dData_dList.C_List_Nil -> true
   | _ -> false
 ))
 
-# 1311 "Vuna/Compiler/Core/Eval.vuna"
+# 1317 "Vuna/Compiler/Core/Eval.vuna"
 let v_showValueAt = (fun (depth : int) (v : Core_dTerm.t_Value) -> (match v with
   | Core_dTerm.C_Value_VType (dtb__576) -> (if ((Core_dTerm.v_levelToInt dtb__576) = 0) then "Type" else ("Type " ^ (string_of_int (Core_dTerm.v_levelToInt dtb__576))))
   | Core_dTerm.C_Value_VNeutral (dtb__577) -> (match dtb__577 with
@@ -1360,39 +1360,39 @@ let v_showValueAt = (fun (depth : int) (v : Core_dTerm.t_Value) -> (match v with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1339 "Vuna/Compiler/Core/Eval.vuna"
+# 1345 "Vuna/Compiler/Core/Eval.vuna"
 let v_showValue = (fun (v : Core_dTerm.t_Value) -> ((v_showValueAt 0) v))
 
-# 1345 "Vuna/Compiler/Core/Eval.vuna"
+# 1351 "Vuna/Compiler/Core/Eval.vuna"
 let v_normalizeFuelBound = 262144
 
-# 1348 "Vuna/Compiler/Core/Eval.vuna"
+# 1354 "Vuna/Compiler/Core/Eval.vuna"
 let v_normalize = (fun (a1 : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (a2 : Core_dTerm.t_Sols) (a3 : int) (a4 : Core_dTerm.t_Value) -> (((((v_normalizeFuel a3) a1) a2) a3) a4))
 
-# 1351 "Vuna/Compiler/Core/Eval.vuna"
+# 1357 "Vuna/Compiler/Core/Eval.vuna"
 let v_normalizeCase = (fun (a1 : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (a2 : Core_dTerm.t_Sols) (a3 : int) (a4 : Core_dTerm.t_Value) (a5 : Core_dTerm.t_VCaseAlt B_dData_dList.t_List) -> ((((((v_normalizeCaseFuel a3) a1) a2) a3) a4) a5))
 
-# 1354 "Vuna/Compiler/Core/Eval.vuna"
+# 1360 "Vuna/Compiler/Core/Eval.vuna"
 let v_normalizeNeutral = (fun (a1 : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (a2 : Core_dTerm.t_Sols) (a3 : int) (a4 : Core_dTerm.t_Neutral) -> (((((v_normalizeNeutralFuel a3) a1) a2) a3) a4))
 
-# 1357 "Vuna/Compiler/Core/Eval.vuna"
+# 1363 "Vuna/Compiler/Core/Eval.vuna"
 let v_normalizeIf = (fun (a1 : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (a2 : Core_dTerm.t_Sols) (a3 : int) (a4 : Core_dTerm.t_Value) (a5 : Core_dTerm.t_Closure) (a6 : Core_dTerm.t_Closure) -> (((((((v_normalizeIfFuel a3) a1) a2) a3) a4) a5) a6))
 
-# 1379 "Vuna/Compiler/Core/Eval.vuna"
+# 1385 "Vuna/Compiler/Core/Eval.vuna"
 let v_tblSolvedWith = (fun (rigs : Core_dTerm.t_ArgRigs) (sols : (int, Core_dTerm.t_Value) B_dContainer_dHashMap.t_HashMap) (depth : int) (m : int) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) m) sols) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__613) -> (((v_quoteSolvedWith rigs) depth) dtb__613)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1368 "Vuna/Compiler/Core/Eval.vuna"
+# 1374 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasAtTblWith = (fun (rigs : Core_dTerm.t_ArgRigs) (sols : (int, Core_dTerm.t_Value) B_dContainer_dHashMap.t_HashMap) (depth : int) (t : Core_dTerm.t_Term) -> (((Core_dTerm.v_substMetas ((v_tblSolvedWith rigs) sols)) depth) t))
 
-# 1365 "Vuna/Compiler/Core/Eval.vuna"
+# 1371 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasAtTbl = (v_substSolvedMetasAtTblWith Core_dTerm.v_noArgRigs)
 
-# 1375 "Vuna/Compiler/Core/Eval.vuna"
+# 1381 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasAtTblFuelWith = (fun (rigs : Core_dTerm.t_ArgRigs) (fuel : int) (sols : (int, Core_dTerm.t_Value) B_dContainer_dHashMap.t_HashMap) (depth : int) (t : Core_dTerm.t_Term) -> ((((Core_dTerm.v_substMetasFuel fuel) ((v_tblSolvedWith rigs) sols)) depth) t))
 
-# 1372 "Vuna/Compiler/Core/Eval.vuna"
+# 1378 "Vuna/Compiler/Core/Eval.vuna"
 let v_substSolvedMetasAtTblFuel = (v_substSolvedMetasAtTblFuelWith Core_dTerm.v_noArgRigs)

@@ -721,7 +721,7 @@ let v_parseHeaderTokens = (fun (file : string) (source : string) (toks : Fronten
 ))
 
 # 307 "Vuna/Compiler/Frontend/Parser.vuna"
-let v_headerAttempt = (fun (budget : int) (file : string) (source : string) -> (let nd_uscrut3 = (((Frontend_dLexer.v_lexCharsUpTo budget) (Frontend_dLexer.v_sourceFuel source)) { Frontend_dLexer.f_Chars_charsSource = source; Frontend_dLexer.f_Chars_charsOffset = 0; Frontend_dLexer.f_Chars_charsLine = 1; Frontend_dLexer.f_Chars_charsCol = 1 }) in (match nd_uscrut3 with
+let v_headerAttempt = (fun (budget : int) (file : string) (source : string) -> (let nd_uscrut3 = (((Frontend_dLexer.v_lexCharsUpTo budget) (Frontend_dLexer.v_sourceFuel source)) (Frontend_dLexer.v_charsStart source)) in (match nd_uscrut3 with
   | Base_dDiag.C_Check_OkC (dtb__217) -> (match dtb__217 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__218; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__219 } -> (match (((v_parseHeaderRun file) source) dtb__218) with
   | Base_dDiag.C_Check_ErrC (dtb__220) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dDiag.C_Check_ErrC (dtb__220)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__219 }

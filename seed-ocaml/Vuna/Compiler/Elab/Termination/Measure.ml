@@ -566,7 +566,7 @@ let rec v_sizeOfVarStrict = (fun (mc0 : string) (mc1 : (string, int, int, int B_
 let v_cmpOpOf = (fun (mc0 : string) -> (if (mc0 = "bi_le_int") then "le" else (if (mc0 = "bi_ge_int") then "ge" else (if (mc0 = "bi_lt_int") then "lt" else (if (mc0 = "bi_gt_int") then "gt" else mc0)))))
 
 # 757 "Vuna/Compiler/Elab/Termination/Measure.vuna"
-let v_opBaseName = (fun (name : string) -> (B_dData_dTuple_dOps.v_secondOf (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name))))
+let v_opBaseName = (fun (name : string) -> (Base_dSource.v_lastSeg name))
 
 # 766 "Vuna/Compiler/Elab/Termination/Measure.vuna"
 let rec v_lastTwoGo = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Frontend_dAst.t_Expr) (mc2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc2 with
