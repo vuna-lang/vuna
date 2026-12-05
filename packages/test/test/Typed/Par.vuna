@@ -21,7 +21,7 @@ checkCase =
   do
     one <- raise (runProjectParPure { defaultOpts | optsJobs = 1 } specEnv project)
     four <- raise (runProjectParPure { defaultOpts | optsJobs = 4 } specEnv project)
-    empty <- raise (runProjectParPure { defaultOpts | optsJobs = 4 } specEnv (Project "empty" []))
+    empty <- raise (runProjectParPure { defaultOpts | optsJobs = 4 } specEnv (CaseSet "empty" []))
     check
       (expectTrue "par" (keys one == expected && keys four == expected && keys empty == []) ("par smoke failed: " ++ join "," (keys four)))
 
@@ -30,9 +30,9 @@ specEnv : Env
 specEnv = Env "tmp" "store" "base" "repo"
 
 -- | 内部：十个纯 case（五个 pass、五个 fail）。
-project : Project
+project : CaseSet
 project =
-  Project
+  CaseSet
     "par"
     [mkCase 0, mkCase 1, mkCase 2, mkCase 3, mkCase 4, mkCase 5, mkCase 6, mkCase 7, mkCase 8, mkCase 9]
 

@@ -80,7 +80,7 @@ record DocPending where
   docPendingPath : String
 
 -- | 内部：目录上下文已解析、权重已测好的文件目标。
-record DocTarget where
+record BuildTarget where
   docTargetScope : Int
   docTargetIndex : Int
   docTargetPackage : String
@@ -91,9 +91,9 @@ record DocTarget where
 
 -- | 内部：一个 worker 单元（同一包上下文的连续文件）。
 newtype DocUnit : Type where
-  DocUnit : List DocTarget -> DocUnit
+  DocUnit : List BuildTarget -> DocUnit
 
-docUnitTargets : DocUnit -> List DocTarget
+docUnitTargets : DocUnit -> List BuildTarget
 docUnitTargets (DocUnit ts) = ts
 
 -- | 内部：一个 worker 的装载。
@@ -161,10 +161,10 @@ pendingsOfFiles scopeIdx pkg index (path :: rest) =
   DocPending scopeIdx index pkg path :: pendingsOfFiles scopeIdx pkg (index + 1) rest
 
 -- | 内部：按目录缓存 `contextForFile`，逐文件解析包上下文并测源字节数（只影响装箱权重）。
-resolveDocTargets : Member nFs FsOp r, Member nEnv EnvOp r => List DocPending -> Eff r (List DocTarget)
+resolveDocTargets : Member nFs FsOp r, Member nEnv EnvOp r => List DocPending -> Eff r (List BuildTarget)
 resolveDocTargets pending = resolveDocTargetsGo pending [] []
 
-resolveDocTargetsGo : Member nFs FsOp r, Member nEnv EnvOp r => List DocPending -> List (String, Check PackageContext) -> List DocTarget -> Eff r (List DocTarget)
+resolveDocTargetsGo : Member nFs FsOp r, Member nEnv EnvOp r => List DocPending -> List (String, Check PackageContext) -> List BuildTarget -> Eff r (List BuildTarget)
 resolveDocTargetsGo [] _ acc = pure (reverse acc)
 resolveDocTargetsGo (p :: rest) cache acc =
   let
@@ -194,7 +194,7 @@ docFileSize path =
           Nothing => 0
       )
 
-mkDocTarget : DocPending -> Check PackageContext -> Int -> DocTarget
+mkDocTarget : DocPending -> Check PackageContext -> Int -> BuildTarget
 mkDocTarget p ctxR size =
   let
     dir = parentOf p.docPendingPath
@@ -202,7 +202,7 @@ mkDocTarget p ctxR size =
       case ctxR of
         OkC ctx => "ctx:${contextKey ctx}"
         ErrC _ => "dir:${dir}"
-  in DocTarget
+  in BuildTarget
     p.docPendingScope
     p.docPendingIndex
     p.docPendingPackage
@@ -212,26 +212,26 @@ mkDocTarget p ctxR size =
     size
 
 -- | 内部：按分组键聚合（保持首次出现顺序与组内输入顺序）。
-docGroupTargets : List DocTarget -> List (String, List DocTarget)
+docGroupTargets : List BuildTarget -> List (String, List BuildTarget)
 docGroupTargets targets = foldl docAddGroup [] targets
 
-docAddGroup : List (String, List DocTarget) -> DocTarget -> List (String, List DocTarget)
+docAddGroup : List (String, List BuildTarget) -> BuildTarget -> List (String, List BuildTarget)
 docAddGroup [] t = [(t.docTargetGroup, [t])]
 docAddGroup ((k, ts) :: rest) t =
   if k == t.docTargetGroup then (k, append ts [t]) :: rest else (k, ts) :: docAddGroup rest t
 
 -- | 内部：组 → 单元（每单元 ≤ `docUnitFiles` 个文件，保持输入顺序）。
-docUnitsOfGroup : (String, List DocTarget) -> List DocUnit
+docUnitsOfGroup : (String, List BuildTarget) -> List DocUnit
 docUnitsOfGroup pair = map (\chunk => DocUnit chunk) (docChunkTargets docUnitFiles (secondOf pair))
 
 -- | 内部：切块；`fuel` 是剩余块数上界。
-docChunkTargets : Int -> List DocTarget -> List (List DocTarget)
+docChunkTargets : Int -> List BuildTarget -> List (List BuildTarget)
 docChunkTargets size xs =
   let
     width = if size < 1 then 1 else size
   in docChunkTargetsGo width (natToInt (length xs)) xs
 
-docChunkTargetsGo : Int -> Int -> List DocTarget -> List (List DocTarget)
+docChunkTargetsGo : Int -> Int -> List BuildTarget -> List (List BuildTarget)
 docChunkTargetsGo size fuel xs =
   if fuel <= 0 || length xs == 0 then
     []
@@ -242,7 +242,7 @@ docChunkTargetsGo size fuel xs =
 docUnitWeight : DocUnit -> Int
 docUnitWeight u = foldl (\n, t => n + docTargetWeight t) 0 (docUnitTargets u) + docContextWeight
 
-docTargetWeight : DocTarget -> Int
+docTargetWeight : BuildTarget -> Int
 docTargetWeight t = t.docTargetSize
 
 docEmptyBins : Int -> List DocBin
@@ -297,7 +297,7 @@ docBinGo (u :: rest) env acc =
         stepped <- docUnitGo (docUnitTargets u) env acc
         docBinGo rest (firstOf stepped) (secondOf stepped)
 
-docUnitGo : List DocTarget -> FixityEnv -> List (Int, Int, Check DocModule) -> Eff [FsOp] (FixityEnv, List (Int, Int, Check DocModule))
+docUnitGo : List BuildTarget -> FixityEnv -> List (Int, Int, Check DocModule) -> Eff [FsOp] (FixityEnv, List (Int, Int, Check DocModule))
 docUnitGo [] env acc = pure (env, acc)
 docUnitGo (t :: rest) env acc =
   do
@@ -305,7 +305,7 @@ docUnitGo (t :: rest) env acc =
     docUnitGo rest (firstOf stepped) ((t.docTargetScope, t.docTargetIndex, secondOf stepped) :: acc)
 
 -- | 内部：一个文件——读盘、解析、按已解析上下文取 fixity，再交给纯构建。
-docTargetBuild : DocTarget -> FixityEnv -> Eff [FsOp] (FixityEnv, Check DocModule)
+docTargetBuild : BuildTarget -> FixityEnv -> Eff [FsOp] (FixityEnv, Check DocModule)
 docTargetBuild t env =
   do
     textR <- readText t.docTargetPath
