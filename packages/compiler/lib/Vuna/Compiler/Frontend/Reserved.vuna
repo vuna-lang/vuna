@@ -18,10 +18,7 @@ export isHoleName : String -> Bool
 isHoleName name = name == "_" || holeNamed name
 
 export holeNamed : String -> Bool
-holeNamed name =
-  case strUnpack name of
-    63 :: _ :: _ => True
-    _ => False
+holeNamed name = strLength name >= 2 && strAt name 0 == 63
 
 -- 洞的显示名：`_` → ""（匿名）；`?name` → "?name"。
 export holeNameOf : String -> String
