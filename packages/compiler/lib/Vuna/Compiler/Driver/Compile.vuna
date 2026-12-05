@@ -30,6 +30,7 @@ import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Packages.Source
 import Vuna.Compiler.Frontend.Packages.State
 import Vuna.Compiler.Driver.Dt
+import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Driver.Dt.Load
 import Vuna.Compiler.Driver.Graph
 import Vuna.Compiler.Driver.Cache
