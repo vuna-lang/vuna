@@ -73,6 +73,8 @@ export record ModuleState(..) where
   msImplicitImports : List Import
   msExports : List ExportEntry
   msFixities : List FixityDecl
+  -- | 本模块自己的宏声明（定义期处理后）；依赖方与增量路径从这里取模板。
+  msMacros : List MacroDecl
   -- R2（records-v2）：结构化字段表（名字 / 类型 / 序号 / 派生 / 表示档位），
   -- 工具与下游包按表查字段，不再依赖 `@vuna@record@field@` 前缀约定。
   msRecords : List RecordMeta
@@ -131,6 +133,10 @@ msExportsOf m = m.msExports
 export msFixitiesOf : ModuleState -> List FixityDecl
 msFixitiesOf m = m.msFixities
 
+export msMacrosOf : ModuleState -> List MacroDecl
+-- | 模块自己的宏声明（定义期处理后）。
+msMacrosOf m = m.msMacros
+
 -- | R2：模块的结构化 record 字段表。
 export msRecordsOf : ModuleState -> List RecordMeta
 msRecordsOf m = m.msRecords
@@ -171,6 +177,7 @@ restoreDefLocsSpansState mi =
     mi.msImplicitImports
     mi.msExports
     mi.msFixities
+    mi.msMacros
     mi.msRecords
     mi.msPrepared
     cp2
@@ -241,6 +248,7 @@ setPrepared prepared mi =
     mi.msImplicitImports
     mi.msExports
     mi.msFixities
+    mi.msMacros
     mi.msRecords
     prepared
     mi.msCached
@@ -259,6 +267,7 @@ setDefLocs locs mi =
     mi.msImplicitImports
     mi.msExports
     mi.msFixities
+    mi.msMacros
     mi.msRecords
     mi.msPrepared
     mi.msCached
@@ -285,7 +294,7 @@ mergeDefLocsFrom (Just old) mi =
 -- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
 -- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
 ifaceHashVersion : String
-ifaceHashVersion = "vuna-iface-hash 16 (canonical Nat literal)"
+ifaceHashVersion = "vuna-iface-hash 17 (user macros)"
 
 -- ---------------------------------------------------------------
 -- 哈希：接口身份需要强哈希，不能用通用容器哈希
@@ -387,6 +396,10 @@ hashExports es = payloadDigest (encTop (encList encExportEntry) (sortByText expo
 hashFixities : List FixityDecl -> String
 hashFixities fs = payloadDigest (encTop (encList encFixity) fs)
 
+-- 宏模板进下游可见语义面：定义变了，下游展开结果就变，缓存必须失效。
+hashMacros : List MacroDecl -> String
+hashMacros ms = payloadDigest (encTop (encList encMacroDecl) (sortByText macroName ms))
+
 -- record 头：结构化 `RecordMeta`（字段类型表达式也进编码；只覆盖名字+序号会漏失效）。
 hashRecords : List RecordMeta -> String
 hashRecords recs = payloadDigest (encTop (encList encRecordMeta) recs)
@@ -396,13 +409,14 @@ hashImports : List Import -> String
 hashImports is = payloadDigest (encTop (encList encImport) is)
 
 -- 模块接口摘要：`defs` 是最贵的一项。`opaque` 体在摘要里不可见，签名参与。
-moduleHashes : String -> String -> List Import -> List Import -> List FixityDecl -> List RecordMeta -> List ExportEntry -> CachedProgram -> String
-moduleHashes name pkg imports implicitImports fixities records exports cp =
+moduleHashes : String -> String -> List Import -> List Import -> List FixityDecl -> List MacroDecl -> List RecordMeta -> List ExportEntry -> CachedProgram -> String
+moduleHashes name pkg imports implicitImports fixities macros records exports cp =
   let
     opaqueNames = map opaqueBaseName (cachedOpaqueOf cp)
     im = hashImports imports
     imi = hashImports implicitImports
     fx = hashFixities fixities
+    mc = hashMacros macros
     re = hashRecords records
     ex = hashExports exports
     da = hashDatas (cachedDatas cp)
@@ -411,7 +425,8 @@ moduleHashes name pkg imports implicitImports fixities records exports cp =
     cl = hashClasses (cachedClasses cp)
     op = hashOpaque (cachedOpaqueOf cp)
     defsIface = hashDefs opaqueNames (cachedDefs cp)
-  in digestParts [ifaceHashVersion, name, pkg, im, imi, fx, re, da, defsIface, gl, inst, cl, ex, op]
+  in digestParts
+    [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, defsIface, gl, inst, cl, ex, op]
 
 export hashOfIface : ModuleState -> String
 hashOfIface m =
@@ -421,6 +436,7 @@ hashOfIface m =
     (msImportsOf m)
     (msImplicitImportsOf m)
     (msFixitiesOf m)
+    (msMacrosOf m)
     (msRecordsOf m)
     (msExportsOf m)
     (msCachedOf m)
@@ -609,6 +625,7 @@ mkStateBase rigs pkg parts prog sources clean norm m =
         name = moduleNameOf m
         cp = cpOfModule rigs parts prog name (moduleOpaqueOf m)
         records = recordsOfDecls (m.moduleDeclsOf)
+        macros = m.moduleMacrosOf
         h =
           moduleHashes
             name
@@ -616,6 +633,7 @@ mkStateBase rigs pkg parts prog sources clean norm m =
             m.moduleImportsOf
             m.moduleImplicitImportsOf
             m.moduleFixitiesOf
+            macros
             records
             m.moduleExportsOf
             cp
@@ -629,6 +647,7 @@ mkStateBase rigs pkg parts prog sources clean norm m =
         m.moduleImplicitImportsOf
         m.moduleExportsOf
         m.moduleFixitiesOf
+        macros
         records
         []
         cp
@@ -649,6 +668,7 @@ finishState tbl clean m mi =
         (msImplicitImportsOf mi)
         (msExportsOf mi)
         (msFixitiesOf mi)
+        (msMacrosOf mi)
         (msRecordsOf mi)
         (msPreparedOf mi)
         (msCachedOf mi)
@@ -850,7 +870,7 @@ encModuleStatePayload : ModuleState -> List String -> List String
 encModuleStatePayload m acc =
   encStr
     m.msName
-    (encStr m.msPackage (encSourceInfo m.msSource (encStr m.msIfaceHash (encList encDepPair m.msDepHashes (encList encImport m.msImports (encList encImport m.msImplicitImports (encList encExportEntry m.msExports (encList encFixity m.msFixities (encList encRecordMeta m.msRecords (encList encDecl m.msPrepared (encCachedProgram m.msCached (encList encDefLoc m.msDefLocs acc))))))))))))
+    (encStr m.msPackage (encSourceInfo m.msSource (encStr m.msIfaceHash (encList encDepPair m.msDepHashes (encList encImport m.msImports (encList encImport m.msImplicitImports (encList encExportEntry m.msExports (encList encFixity m.msFixities (encList encMacroDecl m.msMacros (encList encRecordMeta m.msRecords (encList encDecl m.msPrepared (encCachedProgram m.msCached (encList encDefLoc m.msDefLocs acc)))))))))))))
 
 -- | `ModuleState` 载荷字节（落盘用）。
 export encModuleStateAt : ModuleState -> List String -> List String
@@ -874,12 +894,13 @@ decModuleStatePayload fuel c =
     p7 <- decList decImport (fuel - 1) (secondOf p6)
     p8 <- decList decExportEntry (fuel - 1) (secondOf p7)
     p9 <- decList decFixity (fuel - 1) (secondOf p8)
-    p10 <- decList decRecordMeta (fuel - 1) (secondOf p9)
+    p9b <- decList decMacroDecl (fuel - 1) (secondOf p9)
+    p10 <- decList decRecordMeta (fuel - 1) (secondOf p9b)
     p11 <- decList decDecl (fuel - 1) (secondOf p10)
     p12 <- decCachedProgram (fuel - 1) (secondOf p11)
     p13 <- decList decDefLoc (fuel - 1) (secondOf p12)
     pure
-      (ModuleState (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13), secondOf p13)
+      (ModuleState (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13), secondOf p13)
 
 export decModuleStateComplete : String -> Maybe ModuleState
 decModuleStateComplete s =

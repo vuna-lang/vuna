@@ -389,7 +389,7 @@ parseQuery : String -> Check Expr
 parseQuery query =
   case parseSource "<type-query>" "q : ${query}" of
     ErrC e => ErrC e
-    OkC (SourceFile hdr imports fx decls _ _ _) =>
+    OkC (SourceFile hdr imports fx _ decls _ _ _) =>
       case decls of
         (DSig name ctx ty sp) :: rest => OkC ty
         _ => err "type query is not a signature"

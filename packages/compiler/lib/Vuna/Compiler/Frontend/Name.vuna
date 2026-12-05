@@ -118,7 +118,7 @@ overrideParts nExpr rExpr =
 export classifyName : String -> RName
 classifyName name =
   case classify name of
-    Just (RsMacro macro) => RMacro macro
+    Just (RsMacro macroName) => RMacro macroName
     _ =>
       if isHoleName name then
         RHole name

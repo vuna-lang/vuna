@@ -551,7 +551,7 @@ indexOneExisting env dir pkgName path ctxR =
                     -- 必须按**程序级** fixity 重排（本文件声明 ++ import 闭包，
                     -- 本地优先）。只用本地声明会让用到 `+`/`==`/`::` 的文件报 unknown fixity，
                     -- 然后被当错误跳过 → `vuna-dev map` 静默漏模块。
-                    SourceFile srcHdr _imports fx decls0 _ _ _ =>
+                    SourceFile srcHdr _imports fx _ decls0 _ _ _ =>
                       case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
                         ErrC e => pure (env2, err "${path}: ${diagText e}")
                         OkC decls =>

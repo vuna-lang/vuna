@@ -1018,13 +1018,13 @@ encModDecl m acc =
     m.modDeclName
     (encBool m.modDeclHasExportList (encList encExportItem m.modDeclExportItems (encList encExportSpec m.modDeclExports (encList encExportItem m.modDeclReexports (encList encOpacitySpec m.modDeclOpacity acc)))))
 
--- | `SourceFile`：可选模块头 / imports / fixity / 顶层声明。
+-- | `SourceFile`：可选模块头 / imports / fixity / 宏 / 顶层声明。
 export encSourceFile : SourceFile -> List String -> List String
 encSourceFile f acc =
   encMaybe
     encModDecl
     f.sourceFileModDecl
-    (encList encImport f.sourceFileImports (encList encFixity f.sourceFileFixities (encList encDecl f.sourceFileDecls (encList encExportSpec f.sourceFileExports (encList encExportItem f.sourceFileReexports (encList encOpacitySpec f.sourceFileOpacity acc))))))
+    (encList encImport f.sourceFileImports (encList encFixity f.sourceFileFixities (encList encMacroDecl f.sourceFileMacros (encList encDecl f.sourceFileDecls (encList encExportSpec f.sourceFileExports (encList encExportItem f.sourceFileReexports (encList encOpacitySpec f.sourceFileOpacity acc)))))))
 
 -- `Import` / `FixityDecl` 的规范编码与解码也在这里（iface 哈希输入侧），是本仓库的
 -- 唯一实现；`Canonical.Elab` 侧的接口哈希直接复用这里的定义，所以本模块不能反过来
@@ -1037,6 +1037,10 @@ encImport i acc =
 -- | `FixityDecl`：运算符 / 级别 / 结合性（span 丢弃）。
 export encFixity : FixityDecl -> List String -> List String
 encFixity f acc = encStr f.fixityOp (encInt f.fixityLevel (encInt f.fixityAssoc acc))
+
+-- | `MacroDecl`：名字 / 参数 / 模板体（span 丢弃）。
+export encMacroDecl : MacroDecl -> List String -> List String
+encMacroDecl m acc = encStr m.macroName (encList encStr m.macroParams (encExpr m.macroBody acc))
 
 -- | 解析 `ExportItem`：tag 落回 `exportItemTags` 再穷尽匹配。
 export decExportItem : Int -> Cur -> Maybe (ExportItem, Cur)
@@ -1123,6 +1127,13 @@ decFixity fuel c =
     (decStr (fuel - 1) c)
     (\op, b1 => thenPair (decInt (fuel - 1) b1) (\level, b2 => thenPair (decInt (fuel - 1) b2) (\assoc, b3 => Just (FixityDecl op level assoc noNodeRef, b3))))
 
+-- | 解析 `MacroDecl`。
+export decMacroDecl : Int -> Cur -> Maybe (MacroDecl, Cur)
+decMacroDecl fuel c =
+  thenPair
+    (decStr (fuel - 1) c)
+    (\name, b1 => thenPair (decList decStr (fuel - 1) b1) (\params, b2 => thenPair (decExpr (fuel - 1) b2) (\body, b3 => Just (MacroDecl name params body noNodeRef, b3))))
+
 -- | 整串解析 `SourceFile`（AST 缓存载荷入口）：要求恰好消费完。
 export decSourceFileComplete : String -> Maybe SourceFile
 decSourceFileComplete s =
@@ -1134,4 +1145,4 @@ decSourceFileGo : Int -> Cur -> Maybe (SourceFile, Cur)
 decSourceFileGo fuel c =
   thenPair
     (decMaybe decModDecl (fuel - 1) c)
-    (\modDecl, b1 => thenPair (decList decImport (fuel - 1) b1) (\imports, b2 => thenPair (decList decFixity (fuel - 1) b2) (\fixities, b3 => thenPair (decList decDecl (fuel - 1) b3) (\decls, b4 => thenPair (decList decExportSpec (fuel - 1) b4) (\exports, b5 => thenPair (decList decExportItem (fuel - 1) b5) (\reexports, b6 => thenPair (decList decOpacitySpec (fuel - 1) b6) (\opacity, b7 => Just (SourceFile modDecl imports fixities decls exports reexports opacity, b7))))))))
+    (\modDecl, b1 => thenPair (decList decImport (fuel - 1) b1) (\imports, b2 => thenPair (decList decFixity (fuel - 1) b2) (\fixities, b3 => thenPair (decList decMacroDecl (fuel - 1) b3) (\macros, b3b => thenPair (decList decDecl (fuel - 1) b3b) (\decls, b4 => thenPair (decList decExportSpec (fuel - 1) b4) (\exports, b5 => thenPair (decList decExportItem (fuel - 1) b5) (\reexports, b6 => thenPair (decList decOpacitySpec (fuel - 1) b6) (\opacity, b7 => Just (SourceFile modDecl imports fixities macros decls exports reexports opacity, b7)))))))))

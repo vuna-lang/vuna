@@ -464,7 +464,7 @@ docAndPosOf name source =
   let
     sf =
       case parseSource "<lsp>" source of
-        ErrC _e => SourceFile Nothing [] [] [] [] [] []
+        ErrC _e => SourceFile Nothing [] [] [] [] [] [] []
         OkC parsed => parsed
   in let
     hp = moduleHeaderPos sf (split "\n" source) name

@@ -99,6 +99,7 @@ modules = [
   "Vuna.Compiler.Loader.Fixity",
   "Vuna.Compiler.Loader.Flatten",
   "Vuna.Compiler.Loader.Layers",
+  "Vuna.Compiler.Loader.Macro",
   "Vuna.Compiler.Loader.Modules",
   "Vuna.Compiler.Loader.Resolve",
   "Vuna.Compiler.Loader.Selectors",

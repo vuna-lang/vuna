@@ -93,7 +93,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
  → Frontend.Lexer.lexSource      （token + Pos/Span；lexSourceWithComments 一次给 token + 注释）
  → Frontend.Parser.parseSource   （offside layout → AST + imports；工具用 parseSourceWithComments）
  → Frontend.Packages.Pkg.contextForFile   （最近 vuna.toml + 依赖闭包 → PackageContext；无则 base-only）
- → Loader.Flatten.loadProject    （import 图 → 名字解析 → flatten；Prelude 自动注入：ad-hoc 恒注入、包内模块受 `[package]` 的 `implicit-prelude` 控制；随后 `Loader.Expand` 展开内置宏）
+ → Loader.Flatten.loadProject    （import 图 → flatten → 宏定义期处理 `Loader.Macro` → fixity 重排 → `Loader.Expand` 展开内置 / 用户宏 → 名字解析；Prelude 自动注入：ad-hoc 恒注入、包内模块受 `[package]` 的 `implicit-prelude` 控制）
  → Elab.Driver.elabProgramFull   （只读 Ast；Records/Derive 展开 → 精化）
  → Lowering.Erased                （运行时 TVar 下标归一化 + 校验；类型面保留）
  → Lowering.Program               （Core → Ir：表示/形态/入口分类，程序级检查）

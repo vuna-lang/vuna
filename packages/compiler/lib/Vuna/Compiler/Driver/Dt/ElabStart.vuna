@@ -124,6 +124,7 @@ moduleOfIface mi =
     []
     (msExportsOf mi)
     (msFixitiesOf mi)
+    (msMacrosOf mi)
     []
     (cachedOpaqueOf (msCachedOf mi))
     (exportIndexOf (msExportsOf mi))

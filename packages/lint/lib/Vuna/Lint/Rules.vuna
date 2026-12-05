@@ -2866,7 +2866,7 @@ lintParsedWithConfig cfg programFixities source parsed =
 export lintParsedWithImports : LintConfig -> List FixityDecl -> List Decl -> String -> ParsedSource -> Check (List Finding)
 lintParsedWithImports cfg programFixities importedDecls source parsed =
   case parsed.parsedFile of
-    SourceFile _ _ fx decls0 _ _ _ =>
+    SourceFile _ _ fx _ decls0 _ _ _ =>
       let
         comments = parsed.parsedComments
         rawToks = parsed.parsedRawToks

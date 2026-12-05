@@ -23,7 +23,8 @@ handleParts _ = Nothing
 export reservedAtomText : Reserved -> String
 reservedAtomText RsListNil = "[]"
 reservedAtomText RsTupleUnit = "()"
-reservedAtomText (RsMacro macro) = "${macro}!"
+reservedAtomText (RsMacro macroName) = "${macroName}!"
+reservedAtomText (RsMacroRef canonical) = canonical
 reservedAtomText RsListCons = reservedText RsListCons
 reservedAtomText (RsTuple a) = reservedText (RsTuple a)
 reservedAtomText RsAscribe = reservedText RsAscribe
