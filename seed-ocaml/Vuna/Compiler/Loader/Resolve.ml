@@ -133,17 +133,14 @@ let rec v_commaJoin = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 wit
 ))
 
 # 316 "Vuna/Compiler/Loader/Resolve.vuna"
-let v_lastSegmentOf = (fun (name : string) -> (match (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name)) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__97; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__98 } -> dtb__98
-  | _ -> failwith "DT: impossible branch"
-))
+let v_lastSegmentOf = (fun (name : string) -> (Base_dSource.v_lastSeg name))
 
-# 322 "Vuna/Compiler/Loader/Resolve.vuna"
+# 320 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_memberLabel = (fun (mc0 : string) (mc1 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__99, dtb__100) -> (match dtb__99 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__101; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__102 } -> (match dtb__102 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__103, dtb__104) -> dtb__103
-  | B_dData_dList.C_List_Nil -> ((v_memberLabel mc0) dtb__100)
+  | B_dData_dList.C_List__x58__x58_ (dtb__97, dtb__98) -> (match dtb__97 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__99; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__100 } -> (match dtb__100 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__101, dtb__102) -> dtb__101
+  | B_dData_dList.C_List_Nil -> ((v_memberLabel mc0) dtb__98)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -152,28 +149,28 @@ let rec v_memberLabel = (fun (mc0 : string) (mc1 : (string, string B_dData_dList
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 329 "Vuna/Compiler/Loader/Resolve.vuna"
+# 327 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_firstModuleOf = (fun (mc0 : string) (mc1 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__105, dtb__106) -> (match dtb__105 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__107; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__108 } -> dtb__107
+  | B_dData_dList.C_List__x58__x58_ (dtb__103, dtb__104) -> (match dtb__103 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__105; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__106 } -> dtb__105
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 334 "Vuna/Compiler/Loader/Resolve.vuna"
+# 332 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_entryHits = (fun (mc0 : (Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (string) -> Loader_dModules.t_ExportEntry B_dData_dList.t_List) (mc1 : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : string) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__109, dtb__110) -> (match dtb__109 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__111; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__112 } -> (let nd_uscrut11 = dtb__112 in (match nd_uscrut11 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__113, dtb__114) -> (match dtb__114 with
-  | B_dData_dList.C_List_Nil -> (if (dtb__113 = mc3) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc1) dtb__111)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((mc0 es) mc3) with
-  | B_dData_dList.C_List_Nil -> ((((v_entryHits mc0) mc1) dtb__110) mc3)
-  | dtb__115 -> ((Base_dCommon.v_bind ((((v_entryHits mc0) mc1) dtb__110) mc3)) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : Loader_dModules.t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__111; B_dData_dTuple.f_Tuple2_t2_u1 = (Obj.magic e) })) dtb__115)) hits)))))
-))) else ((((v_entryHits mc0) mc1) dtb__110) mc3))
-  | _ -> ((((v_entryHits mc0) mc1) dtb__110) mc3)
+  | B_dData_dList.C_List__x58__x58_ (dtb__107, dtb__108) -> (match dtb__107 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__109; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__110 } -> (let nd_uscrut11 = dtb__110 in (match nd_uscrut11 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__111, dtb__112) -> (match dtb__112 with
+  | B_dData_dList.C_List_Nil -> (if (dtb__111 = mc3) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc1) dtb__109)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((mc0 es) mc3) with
+  | B_dData_dList.C_List_Nil -> ((((v_entryHits mc0) mc1) dtb__108) mc3)
+  | dtb__113 -> ((Base_dCommon.v_bind ((((v_entryHits mc0) mc1) dtb__108) mc3)) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : Loader_dModules.t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__109; B_dData_dTuple.f_Tuple2_t2_u1 = (Obj.magic e) })) dtb__113)) hits)))))
+))) else ((((v_entryHits mc0) mc1) dtb__108) mc3))
+  | _ -> ((((v_entryHits mc0) mc1) dtb__108) mc3)
 )
-  | _ -> ((((v_entryHits mc0) mc1) dtb__110) mc3)
+  | _ -> ((((v_entryHits mc0) mc1) dtb__108) mc3)
 ))
   | _ -> failwith "DT: impossible branch"
 )
@@ -181,64 +178,61 @@ let rec v_entryHits = (fun (mc0 : (Loader_dModules.t_ExportEntry B_dData_dList.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 350 "Vuna/Compiler/Loader/Resolve.vuna"
+# 348 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_pickValueEntries = (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) (base : string) -> (match ((Loader_dModules.v_findExportValues es) base) with
   | B_dData_dList.C_List_Nil -> ((Loader_dModules.v_findExportTypes es) base)
-  | dtb__116 -> dtb__116
+  | dtb__114 -> dtb__114
 ))
 
-# 356 "Vuna/Compiler/Loader/Resolve.vuna"
+# 354 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_pickTypeEntries = (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) (base : string) -> (match ((Loader_dModules.v_findExportTypes es) base) with
   | B_dData_dList.C_List_Nil -> ((Loader_dModules.v_findExportValues es) base)
-  | dtb__117 -> dtb__117
+  | dtb__115 -> dtb__115
 ))
 
-# 402 "Vuna/Compiler/Loader/Resolve.vuna"
+# 400 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_anyCtorNamed = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__118, dtb__119) -> (if ((Frontend_dAst.v_ctorName dtb__118) = mc0) then true else ((v_anyCtorNamed mc0) dtb__119))
+  | B_dData_dList.C_List__x58__x58_ (dtb__116, dtb__117) -> (if ((Frontend_dAst.v_ctorName dtb__116) = mc0) then true else ((v_anyCtorNamed mc0) dtb__117))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 380 "Vuna/Compiler/Loader/Resolve.vuna"
+# 378 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_ctorTargetInDecls = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__120, dtb__121) -> (match dtb__120 with
-  | Frontend_dAst.C_Decl_DData (dtb__122, dtb__123, dtb__124, dtb__125, dtb__126, dtb__127, dtb__128, dtb__129, dtb__130, dtb__131) -> (if (((Loader_dModules.v_mangle mc0) dtb__122) = mc1) then (if ((v_anyCtorNamed mc2) dtb__125) then (B_dData_dMaybe.C_Maybe_Just ((((Loader_dModules.v_ctorCanonical mc0) dtb__122) mc2))) else B_dData_dMaybe.C_Maybe_Nothing) else ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__121))
-  | Frontend_dAst.C_Decl_DRecord (dtb__132, dtb__133, dtb__134, dtb__135, dtb__136, dtb__137, dtb__138) -> (if (if (((Loader_dModules.v_mangle mc0) dtb__132) = mc1) then (dtb__132 = mc2) else false) then (B_dData_dMaybe.C_Maybe_Just (((Loader_dModules.v_mangle mc0) dtb__132))) else ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__121))
-  | Frontend_dAst.C_Decl_DAxiom (dtb__139, dtb__140, dtb__141) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__121)
-  | Frontend_dAst.C_Decl_DExtern (dtb__142, dtb__143, dtb__144, dtb__145) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__121)
-  | Frontend_dAst.C_Decl_DSig (dtb__146, dtb__147, dtb__148, dtb__149) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__121)
-  | Frontend_dAst.C_Decl_DFun (dtb__150, dtb__151, dtb__152, dtb__153) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__121)
-  | Frontend_dAst.C_Decl_DClass (dtb__154, dtb__155, dtb__156, dtb__157, dtb__158) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__121)
-  | Frontend_dAst.C_Decl_DInstance (dtb__159, dtb__160, dtb__161, dtb__162) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__121)
+  | B_dData_dList.C_List__x58__x58_ (dtb__118, dtb__119) -> (match dtb__118 with
+  | Frontend_dAst.C_Decl_DData (dtb__120, dtb__121, dtb__122, dtb__123, dtb__124, dtb__125, dtb__126, dtb__127, dtb__128, dtb__129) -> (if (((Loader_dModules.v_mangle mc0) dtb__120) = mc1) then (if ((v_anyCtorNamed mc2) dtb__123) then (B_dData_dMaybe.C_Maybe_Just ((((Loader_dModules.v_ctorCanonical mc0) dtb__120) mc2))) else B_dData_dMaybe.C_Maybe_Nothing) else ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__119))
+  | Frontend_dAst.C_Decl_DRecord (dtb__130, dtb__131, dtb__132, dtb__133, dtb__134, dtb__135, dtb__136) -> (if (if (((Loader_dModules.v_mangle mc0) dtb__130) = mc1) then (dtb__130 = mc2) else false) then (B_dData_dMaybe.C_Maybe_Just (((Loader_dModules.v_mangle mc0) dtb__130))) else ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__119))
+  | Frontend_dAst.C_Decl_DAxiom (dtb__137, dtb__138, dtb__139) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__119)
+  | Frontend_dAst.C_Decl_DExtern (dtb__140, dtb__141, dtb__142, dtb__143) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__119)
+  | Frontend_dAst.C_Decl_DSig (dtb__144, dtb__145, dtb__146, dtb__147) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__119)
+  | Frontend_dAst.C_Decl_DFun (dtb__148, dtb__149, dtb__150, dtb__151) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__119)
+  | Frontend_dAst.C_Decl_DClass (dtb__152, dtb__153, dtb__154, dtb__155, dtb__156) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__119)
+  | Frontend_dAst.C_Decl_DInstance (dtb__157, dtb__158, dtb__159, dtb__160) -> ((((v_ctorTargetInDecls mc0) mc1) mc2) dtb__119)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 407 "Vuna/Compiler/Loader/Resolve.vuna"
+# 405 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_findFamilyCtorInModules = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : string) (mc2 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__163, dtb__164) -> (match ((((v_ctorTargetInDecls (Loader_dModules.v_moduleNameOf dtb__163)) mc1) mc2) (Loader_dModules.v_moduleDeclsOf dtb__163)) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__165) -> (B_dData_dMaybe.C_Maybe_Just (dtb__165))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (((v_findFamilyCtorInModules dtb__164) mc1) mc2)
+  | B_dData_dList.C_List__x58__x58_ (dtb__161, dtb__162) -> (match ((((v_ctorTargetInDecls (Loader_dModules.v_moduleNameOf dtb__161)) mc1) mc2) (Loader_dModules.v_moduleDeclsOf dtb__161)) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__163) -> (B_dData_dMaybe.C_Maybe_Just (dtb__163))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((v_findFamilyCtorInModules dtb__162) mc1) mc2)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 415 "Vuna/Compiler/Loader/Resolve.vuna"
-let v_ctorRelFamily = (fun (prefix : string) (rel : string) -> (match (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot rel)) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__166; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__167 } -> ((Loader_dModules.v_mangle prefix) (Base_dSource.v_joinDots dtb__166))
-  | _ -> failwith "DT: impossible branch"
-))
+# 413 "Vuna/Compiler/Loader/Resolve.vuna"
+let v_ctorRelFamily = (fun (prefix : string) (rel : string) -> ((Loader_dModules.v_mangle prefix) (Base_dSource.v_prefixOfName rel)))
 
-# 421 "Vuna/Compiler/Loader/Resolve.vuna"
+# 417 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_ctorTargetInFamily = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (prefix : string) (ns : Loader_dModules.t_Namespaces) (famTarget : string) (base : string) -> (let nd_uscrut5 = ((B_dData_dList.v_filter (fun (p : (string, string) B_dData_dTuple.t_Tuple2) -> (if ((B_dData_dTuple_dOps.v_firstOf p) = base) then (((v_ctorRelFamily prefix) (B_dData_dTuple_dOps.v_secondOf p)) = famTarget) else false))) (ns).Loader_dModules.f_Namespaces_nsCtorCands) in (match nd_uscrut5 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__168, dtb__169) -> (match dtb__168 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__170; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__171 } -> (match dtb__169 with
-  | B_dData_dList.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just (((Loader_dModules.v_mangle prefix) dtb__171)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__164, dtb__165) -> (match dtb__164 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__166; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__167 } -> (match dtb__165 with
+  | B_dData_dList.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just (((Loader_dModules.v_mangle prefix) dtb__167)))
   | _ -> (((v_findFamilyCtorInModules modules) famTarget) base)
 )
   | _ -> failwith "DT: impossible branch"
@@ -246,42 +240,42 @@ let v_ctorTargetInFamily = (fun (modules : Loader_dModules.t_Module B_dData_dLis
   | _ -> (((v_findFamilyCtorInModules modules) famTarget) base)
 )))
 
-# 480 "Vuna/Compiler/Loader/Resolve.vuna"
+# 475 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_exportTarget = (fun (e : Loader_dModules.t_ExportEntry) -> (e).Loader_dModules.f_ExportEntry_target)
 
-# 498 "Vuna/Compiler/Loader/Resolve.vuna"
-let rec v_allEq = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__172, dtb__173) -> (if (mc0 = dtb__172) then ((v_allEq mc0) dtb__173) else false)
-  | B_dData_dList.C_List_Nil -> true
-  | _ -> failwith "DT: impossible branch"
-))
-
 # 493 "Vuna/Compiler/Loader/Resolve.vuna"
-let v_allSameTarget = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__174, dtb__175) -> ((v_allEq dtb__174) dtb__175)
+let rec v_allEq = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__168, dtb__169) -> (if (mc0 = dtb__168) then ((v_allEq mc0) dtb__169) else false)
   | B_dData_dList.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 484 "Vuna/Compiler/Loader/Resolve.vuna"
+# 488 "Vuna/Compiler/Loader/Resolve.vuna"
+let v_allSameTarget = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__170, dtb__171) -> ((v_allEq dtb__170) dtb__171)
+  | B_dData_dList.C_List_Nil -> true
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 479 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_uniqueCtorTarget = (fun (mc0 : string) (mc1 : string) (mc2 : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__176, dtb__177) -> (if (v_allSameTarget ((B_dData_dList.v_map v_exportTarget) (B_dData_dList.C_List__x58__x58_ (dtb__176, dtb__177)))) then (Base_dDiag.C_Check_OkC ((v_exportTarget dtb__176))) else (Base_dDiag.C_Check_OkC ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsOverCtor (mc1, (B_dData_dList.v_nubNames ((B_dData_dList.v_map v_exportTarget) (B_dData_dList.C_List__x58__x58_ (dtb__176, dtb__177))))))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__172, dtb__173) -> (if (v_allSameTarget ((B_dData_dList.v_map v_exportTarget) (B_dData_dList.C_List__x58__x58_ (dtb__172, dtb__173)))) then (Base_dDiag.C_Check_OkC ((v_exportTarget dtb__172))) else (Base_dDiag.C_Check_OkC ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsOverCtor (mc1, (B_dData_dList.v_nubNames ((B_dData_dList.v_map v_exportTarget) (B_dData_dList.C_List__x58__x58_ (dtb__172, dtb__173))))))))))
   | B_dData_dList.C_List_Nil -> ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownConstructor (mc1))) mc1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 504 "Vuna/Compiler/Loader/Resolve.vuna"
+# 499 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_ctorEntryHits = (fun (mc0 : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : string) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__178, dtb__179) -> (match dtb__178 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__180; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__181 } -> (let nd_uscrut10 = dtb__181 in (match nd_uscrut10 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__182, dtb__183) -> (match dtb__183 with
-  | B_dData_dList.C_List_Nil -> (if (dtb__182 = mc2) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc0) dtb__180)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((Loader_dModules.v_findExportCtors es) dtb__182) with
-  | B_dData_dList.C_List_Nil -> (((v_ctorEntryHits mc0) dtb__179) mc2)
-  | dtb__184 -> ((Base_dCommon.v_bind (((v_ctorEntryHits mc0) dtb__179) mc2)) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : Loader_dModules.t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__180; B_dData_dTuple.f_Tuple2_t2_u1 = (Obj.magic e) })) dtb__184)) hits)))))
-))) else (((v_ctorEntryHits mc0) dtb__179) mc2))
-  | _ -> (((v_ctorEntryHits mc0) dtb__179) mc2)
+  | B_dData_dList.C_List__x58__x58_ (dtb__174, dtb__175) -> (match dtb__174 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__176; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__177 } -> (let nd_uscrut10 = dtb__177 in (match nd_uscrut10 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__178, dtb__179) -> (match dtb__179 with
+  | B_dData_dList.C_List_Nil -> (if (dtb__178 = mc2) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc0) dtb__176)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((Loader_dModules.v_findExportCtors es) dtb__178) with
+  | B_dData_dList.C_List_Nil -> (((v_ctorEntryHits mc0) dtb__175) mc2)
+  | dtb__180 -> ((Base_dCommon.v_bind (((v_ctorEntryHits mc0) dtb__175) mc2)) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : Loader_dModules.t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__176; B_dData_dTuple.f_Tuple2_t2_u1 = (Obj.magic e) })) dtb__180)) hits)))))
+))) else (((v_ctorEntryHits mc0) dtb__175) mc2))
+  | _ -> (((v_ctorEntryHits mc0) dtb__175) mc2)
 )
-  | _ -> (((v_ctorEntryHits mc0) dtb__179) mc2)
+  | _ -> (((v_ctorEntryHits mc0) dtb__175) mc2)
 ))
   | _ -> failwith "DT: impossible branch"
 )
@@ -289,33 +283,33 @@ let rec v_ctorEntryHits = (fun (mc0 : (string, Loader_dModules.t_Module) B_dCont
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 521 "Vuna/Compiler/Loader/Resolve.vuna"
+# 516 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_ctorFamilyEntryOf = (fun (base : string) (parent : string) (x : Loader_dModules.t_ExportEntry) -> (if (if ((x).Loader_dModules.f_ExportEntry_kind = "ctor") then ((x).Loader_dModules.f_ExportEntry_public = base) else false) then ((x).Loader_dModules.f_ExportEntry_parent = parent) else false))
 
-# 524 "Vuna/Compiler/Loader/Resolve.vuna"
+# 519 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_ctorFamilyHits = (fun (mc0 : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : string) (mc3 : string) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__185, dtb__186) -> (match dtb__185 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__187; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__188 } -> (let nd_uscrut11 = dtb__188 in (match nd_uscrut11 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__189, dtb__190) -> (match dtb__190 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__191, dtb__192) -> (match dtb__192 with
-  | B_dData_dList.C_List_Nil -> (if (if (dtb__189 = mc2) then (dtb__191 = mc3) else false) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc0) dtb__187)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((Loader_dModules.v_findExportType es) mc2) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__193) -> (match ((B_dData_dList.v_filter ((v_ctorFamilyEntryOf mc3) (dtb__193).Loader_dModules.f_ExportEntry_target)) es) with
-  | B_dData_dList.C_List__x58__x58_ (dtb__194, dtb__195) -> ((Base_dCommon.v_bind ((((v_ctorFamilyHits mc0) dtb__186) mc2) mc3)) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__187; B_dData_dTuple.f_Tuple2_t2_u1 = { Loader_dModules.f_ExportEntry_kind = "ctor"; Loader_dModules.f_ExportEntry_public = mc3; Loader_dModules.f_ExportEntry_target = (dtb__194).Loader_dModules.f_ExportEntry_target; Loader_dModules.f_ExportEntry_parent = (dtb__193).Loader_dModules.f_ExportEntry_target } }, hits))))))
-  | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((Loader_dModules.v_moduleDeclsIn mc0) dtb__187)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match ((((v_ctorTargetInDecls dtb__187) (dtb__193).Loader_dModules.f_ExportEntry_target) mc3) ds) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__196) -> ((Base_dCommon.v_bind ((((v_ctorFamilyHits mc0) dtb__186) mc2) mc3)) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__187; B_dData_dTuple.f_Tuple2_t2_u1 = { Loader_dModules.f_ExportEntry_kind = "ctor"; Loader_dModules.f_ExportEntry_public = mc3; Loader_dModules.f_ExportEntry_target = dtb__196; Loader_dModules.f_ExportEntry_parent = (dtb__193).Loader_dModules.f_ExportEntry_target } }, hits))))))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_ctorFamilyHits mc0) dtb__186) mc2) mc3)
+  | B_dData_dList.C_List__x58__x58_ (dtb__181, dtb__182) -> (match dtb__181 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__183; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__184 } -> (let nd_uscrut11 = dtb__184 in (match nd_uscrut11 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__185, dtb__186) -> (match dtb__186 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__187, dtb__188) -> (match dtb__188 with
+  | B_dData_dList.C_List_Nil -> (if (if (dtb__185 = mc2) then (dtb__187 = mc3) else false) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc0) dtb__183)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((Loader_dModules.v_findExportType es) mc2) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__189) -> (match ((B_dData_dList.v_filter ((v_ctorFamilyEntryOf mc3) (dtb__189).Loader_dModules.f_ExportEntry_target)) es) with
+  | B_dData_dList.C_List__x58__x58_ (dtb__190, dtb__191) -> ((Base_dCommon.v_bind ((((v_ctorFamilyHits mc0) dtb__182) mc2) mc3)) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__183; B_dData_dTuple.f_Tuple2_t2_u1 = { Loader_dModules.f_ExportEntry_kind = "ctor"; Loader_dModules.f_ExportEntry_public = mc3; Loader_dModules.f_ExportEntry_target = (dtb__190).Loader_dModules.f_ExportEntry_target; Loader_dModules.f_ExportEntry_parent = (dtb__189).Loader_dModules.f_ExportEntry_target } }, hits))))))
+  | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((Loader_dModules.v_moduleDeclsIn mc0) dtb__183)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match ((((v_ctorTargetInDecls dtb__183) (dtb__189).Loader_dModules.f_ExportEntry_target) mc3) ds) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__192) -> ((Base_dCommon.v_bind ((((v_ctorFamilyHits mc0) dtb__182) mc2) mc3)) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__183; B_dData_dTuple.f_Tuple2_t2_u1 = { Loader_dModules.f_ExportEntry_kind = "ctor"; Loader_dModules.f_ExportEntry_public = mc3; Loader_dModules.f_ExportEntry_target = dtb__192; Loader_dModules.f_ExportEntry_parent = (dtb__189).Loader_dModules.f_ExportEntry_target } }, hits))))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_ctorFamilyHits mc0) dtb__182) mc2) mc3)
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_ctorFamilyHits mc0) dtb__186) mc2) mc3)
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_ctorFamilyHits mc0) dtb__182) mc2) mc3)
   | _ -> failwith "DT: impossible branch"
-))) else ((((v_ctorFamilyHits mc0) dtb__186) mc2) mc3))
-  | _ -> ((((v_ctorFamilyHits mc0) dtb__186) mc2) mc3)
+))) else ((((v_ctorFamilyHits mc0) dtb__182) mc2) mc3))
+  | _ -> ((((v_ctorFamilyHits mc0) dtb__182) mc2) mc3)
 )
-  | _ -> ((((v_ctorFamilyHits mc0) dtb__186) mc2) mc3)
+  | _ -> ((((v_ctorFamilyHits mc0) dtb__182) mc2) mc3)
 )
-  | _ -> ((((v_ctorFamilyHits mc0) dtb__186) mc2) mc3)
+  | _ -> ((((v_ctorFamilyHits mc0) dtb__182) mc2) mc3)
 ))
   | _ -> failwith "DT: impossible branch"
 )
@@ -323,30 +317,30 @@ let rec v_ctorFamilyHits = (fun (mc0 : (string, Loader_dModules.t_Module) B_dCon
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 612 "Vuna/Compiler/Loader/Resolve.vuna"
+# 609 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_selectorRecordTarget = (fun (prefix : string) (ns : Loader_dModules.t_Namespaces) (head : string) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) head) (ns).Loader_dModules.f_Namespaces_nsTypeSet) then (B_dData_dMaybe.C_Maybe_Just (((Loader_dModules.v_mangle prefix) head))) else (match ((Loader_dModules.v_modulesExportingTypeFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) head) with
-  | Base_dDiag.C_Check_OkC (dtb__197) -> (let nd_uscrut5 = (B_dData_dList.v_nubNames ((B_dData_dList.v_map v_pairExportTarget) dtb__197)) in (match nd_uscrut5 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__198, dtb__199) -> (match dtb__199 with
-  | B_dData_dList.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just (dtb__198))
+  | Base_dDiag.C_Check_OkC (dtb__193) -> (let nd_uscrut5 = (B_dData_dList.v_nubNames ((B_dData_dList.v_map v_pairExportTarget) dtb__193)) in (match nd_uscrut5 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__194, dtb__195) -> (match dtb__195 with
+  | B_dData_dList.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just (dtb__194))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
-  | Base_dDiag.C_Check_ErrC (dtb__200) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Base_dDiag.C_Check_ErrC (dtb__196) -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 624 "Vuna/Compiler/Loader/Resolve.vuna"
+# 621 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_foldFieldChain = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : string B_dData_dList.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__201, dtb__202) -> (((v_foldFieldChain (Frontend_dAst.C_Expr_EField (mc0, dtb__201, mc2))) dtb__202) mc2)
+  | B_dData_dList.C_List__x58__x58_ (dtb__197, dtb__198) -> (((v_foldFieldChain (Frontend_dAst.C_Expr_EField (mc0, dtb__197, mc2))) dtb__198) mc2)
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 603 "Vuna/Compiler/Loader/Resolve.vuna"
+# 600 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_dottedFieldSelector = (fun (mc0 : string) (mc1 : Loader_dModules.t_Namespaces) (mc2 : string) (mc3 : string B_dData_dList.t_List) (mc4 : Frontend_dAst.t_NodeRef) -> (match mc3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__203, dtb__204) -> (match (((v_selectorRecordTarget mc0) mc1) mc2) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__205) -> (B_dData_dMaybe.C_Maybe_Just ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsFieldSel (dtb__205, dtb__203))), mc4))) dtb__204) mc4)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__199, dtb__200) -> (match (((v_selectorRecordTarget mc0) mc1) mc2) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__201) -> (B_dData_dMaybe.C_Maybe_Just ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsFieldSel (dtb__201, dtb__199))), mc4))) dtb__200) mc4)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )
@@ -354,16 +348,16 @@ let v_dottedFieldSelector = (fun (mc0 : string) (mc1 : Loader_dModules.t_Namespa
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 628 "Vuna/Compiler/Loader/Resolve.vuna"
+# 625 "Vuna/Compiler/Loader/Resolve.vuna"
 let[@tail_mod_cons] rec v_takeSegs = (fun (mc0 : int) mc1 -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__206, dtb__207) -> (if (mc0 <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ (dtb__206, ((v_takeSegs (mc0 - 1)) dtb__207))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__202, dtb__203) -> (if (mc0 <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ (dtb__202, ((v_takeSegs (mc0 - 1)) dtb__203))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 254 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_longestNamespaceEntryGo = (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) (segs : string B_dData_dList.t_List) (k : int) -> (if (k <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match ((Loader_dModules.v_findExportModule es) (Base_dSource.v_joinDots ((v_takeSegs k) segs))) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__208) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__208).Loader_dModules.f_ExportEntry_target; B_dData_dTuple.f_Tuple2_t2_u1 = k }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__204) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__204).Loader_dModules.f_ExportEntry_target; B_dData_dTuple.f_Tuple2_t2_u1 = k }))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_longestNamespaceEntryGo es) segs) (k - 1))
   | _ -> failwith "DT: impossible branch"
 )))
@@ -371,17 +365,17 @@ let rec v_longestNamespaceEntryGo = (fun (es : Loader_dModules.t_ExportEntry B_d
 # 251 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_longestNamespaceEntry = (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) (segs : string B_dData_dList.t_List) -> (((v_longestNamespaceEntryGo es) segs) (B_dData_dList.v_length segs)))
 
-# 632 "Vuna/Compiler/Loader/Resolve.vuna"
+# 629 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_dropSegs = (fun (mc0 : int) mc1 -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__209, dtb__210) -> (if (mc0 <= 0) then (B_dData_dList.C_List__x58__x58_ (dtb__209, dtb__210)) else ((v_dropSegs (mc0 - 1)) dtb__210))
+  | B_dData_dList.C_List__x58__x58_ (dtb__205, dtb__206) -> (if (mc0 <= 0) then (B_dData_dList.C_List__x58__x58_ (dtb__205, dtb__206)) else ((v_dropSegs (mc0 - 1)) dtb__206))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 236 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_walkNamespacePathsFuel = (fun (fuel : int) (tbl : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (m : string) (segs : string B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "namespace path") else (if (v_notEmptyList segs) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn tbl) m)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (let nd_uscrut5 = ((v_longestNamespaceEntry es) segs) in (match nd_uscrut5 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__211) -> (match dtb__211 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__212; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__213 } -> ((((v_walkNamespacePathsFuel (fuel - 1)) tbl) dtb__212) ((v_dropSegs dtb__213) segs))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__207) -> (match dtb__207 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__208; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__209 } -> ((((v_walkNamespacePathsFuel (fuel - 1)) tbl) dtb__208) ((v_dropSegs dtb__209) segs))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = m; B_dData_dTuple.f_Tuple2_t2_u1 = segs }))
@@ -393,7 +387,7 @@ let v_walkNamespacePaths = (fun (tbl : (string, Loader_dModules.t_Module) B_dCon
 
 # 292 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_walkNamespaceCandidates = (fun (mc0 : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) (mc3 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__214, dtb__215) -> ((Base_dCommon.v_bind (((v_walkNamespacePaths mc0) dtb__214) mc2)) (fun (p : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((((v_walkNamespaceCandidates mc0) dtb__215) mc2) (B_dData_dList.C_List__x58__x58_ (p, mc3)))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__210, dtb__211) -> ((Base_dCommon.v_bind (((v_walkNamespacePaths mc0) dtb__210) mc2)) (fun (p : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((((v_walkNamespaceCandidates mc0) dtb__211) mc2) (B_dData_dList.C_List__x58__x58_ (p, mc3)))))
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dList.v_reverse mc3)))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -401,16 +395,16 @@ let rec v_walkNamespaceCandidates = (fun (mc0 : (string, Loader_dModules.t_Modul
 # 277 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_resolvePathPrefixesTry = (fun (tbl : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (segs : string B_dData_dList.t_List) (n : int) -> (if (n < 1) then (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) else (match ((Loader_dModules.v_qualifierCandidates imports) (Base_dSource.v_joinDots ((v_takeSegs n) segs))) with
   | B_dData_dList.C_List_Nil -> ((((v_resolvePathPrefixesTry tbl) imports) segs) (n - 1))
-  | dtb__216 -> ((Base_dCommon.v_bind ((((v_walkNamespaceCandidates tbl) ((B_dData_dList.v_map (v_realModuleName tbl)) dtb__216)) ((v_dropSegs n) segs)) B_dData_dList.C_List_Nil)) (fun (rs : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match (v_uniqPathResults rs) with
+  | dtb__212 -> ((Base_dCommon.v_bind ((((v_walkNamespaceCandidates tbl) ((B_dData_dList.v_map (v_realModuleName tbl)) dtb__212)) ((v_dropSegs n) segs)) B_dData_dList.C_List_Nil)) (fun (rs : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match (v_uniqPathResults rs) with
   | B_dData_dList.C_List_Nil -> ((((v_resolvePathPrefixesTry tbl) imports) segs) (n - 1))
-  | dtb__217 -> (Base_dDiag.C_Check_OkC (dtb__217))
+  | dtb__213 -> (Base_dDiag.C_Check_OkC (dtb__213))
 )))
 )))
 
 # 265 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolvePathPrefixes = (fun (tbl : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (segs : string B_dData_dList.t_List) -> ((((v_resolvePathPrefixesTry tbl) imports) segs) ((B_dData_dList.v_length segs) - 1)))
 
-# 362 "Vuna/Compiler/Loader/Resolve.vuna"
+# 360 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveQualified = (fun (tbl : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (label : string) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> ((Base_dCommon.v_bind (((v_resolvePathPrefixes tbl) imports) (Base_dSource.v_splitOnDot name))) (fun (ps : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match ps with
   | B_dData_dList.C_List_Nil -> (Obj.magic ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_ModuleNotImported (name))) name))
   | _ -> ((Base_dCommon.v_bind ((((v_entryHits v_pickValueEntries) tbl) ps) ((v_memberLabel name) ps))) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match hits with
@@ -419,20 +413,20 @@ let v_resolveQualified = (fun (tbl : (string, Loader_dModules.t_Module) B_dConta
 )))
 ))))
 
-# 636 "Vuna/Compiler/Loader/Resolve.vuna"
+# 633 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_pathEntryHits = (fun (mc0 : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : string) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__218, dtb__219) -> (match dtb__218 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__220; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__221 } -> (let nd_uscrut10 = dtb__221 in (match nd_uscrut10 with
-  | B_dData_dList.C_List_Nil -> (((v_pathEntryHits mc0) dtb__219) mc2)
-  | B_dData_dList.C_List__x58__x58_ (dtb__222, dtb__223) -> (match dtb__223 with
-  | B_dData_dList.C_List_Nil -> (if (dtb__222 = mc2) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc0) dtb__220)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((v_pickValueEntries es) mc2) with
-  | B_dData_dList.C_List_Nil -> (((v_pathEntryHits mc0) dtb__219) mc2)
-  | dtb__224 -> ((Base_dCommon.v_bind (((v_pathEntryHits mc0) dtb__219) mc2)) (fun (hits : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : Loader_dModules.t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_exportTarget e); B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil })) dtb__224)) hits)))))
-))) else (((v_pathEntryHits mc0) dtb__219) mc2))
-  | _ -> (if (dtb__222 = mc2) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc0) dtb__220)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((Loader_dModules.v_findExportValues es) mc2) with
-  | B_dData_dList.C_List_Nil -> (((v_pathEntryHits mc0) dtb__219) mc2)
-  | dtb__225 -> ((Base_dCommon.v_bind (((v_pathEntryHits mc0) dtb__219) mc2)) (fun (hits : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : Loader_dModules.t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_exportTarget e); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__223 })) dtb__225)) hits)))))
-))) else (((v_pathEntryHits mc0) dtb__219) mc2))
+  | B_dData_dList.C_List__x58__x58_ (dtb__214, dtb__215) -> (match dtb__214 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__216; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__217 } -> (let nd_uscrut10 = dtb__217 in (match nd_uscrut10 with
+  | B_dData_dList.C_List_Nil -> (((v_pathEntryHits mc0) dtb__215) mc2)
+  | B_dData_dList.C_List__x58__x58_ (dtb__218, dtb__219) -> (match dtb__219 with
+  | B_dData_dList.C_List_Nil -> (if (dtb__218 = mc2) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc0) dtb__216)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((v_pickValueEntries es) mc2) with
+  | B_dData_dList.C_List_Nil -> (((v_pathEntryHits mc0) dtb__215) mc2)
+  | dtb__220 -> ((Base_dCommon.v_bind (((v_pathEntryHits mc0) dtb__215) mc2)) (fun (hits : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : Loader_dModules.t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_exportTarget e); B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil })) dtb__220)) hits)))))
+))) else (((v_pathEntryHits mc0) dtb__215) mc2))
+  | _ -> (if (dtb__218 = mc2) then ((Base_dCommon.v_bind ((Loader_dModules.v_exportsOfIn mc0) dtb__216)) (fun (es : Loader_dModules.t_ExportEntry B_dData_dList.t_List) -> (match ((Loader_dModules.v_findExportValues es) mc2) with
+  | B_dData_dList.C_List_Nil -> (((v_pathEntryHits mc0) dtb__215) mc2)
+  | dtb__221 -> ((Base_dCommon.v_bind (((v_pathEntryHits mc0) dtb__215) mc2)) (fun (hits : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : Loader_dModules.t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_exportTarget e); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__219 })) dtb__221)) hits)))))
+))) else (((v_pathEntryHits mc0) dtb__215) mc2))
 )
   | _ -> failwith "DT: impossible branch"
 ))
@@ -442,18 +436,18 @@ let rec v_pathEntryHits = (fun (mc0 : (string, Loader_dModules.t_Module) B_dCont
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 662 "Vuna/Compiler/Loader/Resolve.vuna"
+# 659 "Vuna/Compiler/Loader/Resolve.vuna"
 let[@tail_mod_cons] rec v_uniqPathTargets = (fun (mc0 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__226, dtb__227) -> (if ((v_memPathKey (v_pathKey dtb__226)) dtb__227) then (v_uniqPathTargets dtb__227) else (B_dData_dList.C_List__x58__x58_ (dtb__226, (v_uniqPathTargets dtb__227))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__222, dtb__223) -> (if ((v_memPathKey (v_pathKey dtb__222)) dtb__223) then (v_uniqPathTargets dtb__223) else (B_dData_dList.C_List__x58__x58_ (dtb__222, (v_uniqPathTargets dtb__223))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 684 "Vuna/Compiler/Loader/Resolve.vuna"
+# 681 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_allEmptyTails = (fun (mc0 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__228, dtb__229) -> (match dtb__228 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__230; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__231 } -> (match dtb__231 with
-  | B_dData_dList.C_List_Nil -> (v_allEmptyTails dtb__229)
+  | B_dData_dList.C_List__x58__x58_ (dtb__224, dtb__225) -> (match dtb__224 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__226; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__227 } -> (match dtb__227 with
+  | B_dData_dList.C_List_Nil -> (v_allEmptyTails dtb__225)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
@@ -462,51 +456,48 @@ let rec v_allEmptyTails = (fun (mc0 : (string, string B_dData_dList.t_List) B_dD
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 691 "Vuna/Compiler/Loader/Resolve.vuna"
+# 688 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_isEmptyPaths = (fun mc0 -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__232, dtb__233) -> false
+  | B_dData_dList.C_List__x58__x58_ (dtb__228, dtb__229) -> false
   | B_dData_dList.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 449 "Vuna/Compiler/Loader/Resolve.vuna"
+# 445 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveDottedTypeTargetOnly = (fun (tbl : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (label : string) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> ((Base_dCommon.v_bind (((v_resolvePathPrefixes tbl) imports) (Base_dSource.v_splitOnDot name))) (fun (ps : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (v_isEmptyPaths ps) then ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_ModuleNotImported (name))) name) else ((Base_dCommon.v_bind ((((v_entryHits v_pickTypeEntries) tbl) ps) ((v_memberLabel name) ps))) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match hits with
   | B_dData_dList.C_List_Nil -> (Obj.magic (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_TypeNotExported (((v_memberLabel name) ps), ((v_firstModuleOf name) ps)))) ((v_memberLabel name) ps)) ((v_firstModuleOf name) ps)))
   | _ -> ((Base_dCommon.v_bind ((((Loader_dModules.v_unifyEntryPairs label) "type") ((v_memberLabel name) ps)) hits)) (fun (p : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC (((B_dData_dTuple_dOps.v_secondOf p)).Loader_dModules.f_ExportEntry_target))))
 )))))))
 
-# 430 "Vuna/Compiler/Loader/Resolve.vuna"
+# 426 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveTypeTarget = (fun (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsTypeSet) then (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))) else (if (Base_dIntrinsics.v_isIntrinsicTypeName name) then (Base_dDiag.C_Check_OkC (name)) else (if (v_isTypeFormName name) then (Base_dDiag.C_Check_OkC (name)) else (if (Base_dSource.v_containsDot name) then ((((v_resolveDottedTypeTargetOnly (ns).Loader_dModules.f_Namespaces_nsModuleTbl) label) imports) name) else ((Base_dCommon.v_bind ((Loader_dModules.v_modulesExportingTypeFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) name)) (fun (pairs : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match pairs with
   | B_dData_dList.C_List_Nil -> (Obj.magic ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownType (name))) name))
   | _ -> ((Base_dCommon.v_bind ((((Loader_dModules.v_unifyEntryPairs label) "type") name) pairs)) (fun (p : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC (((B_dData_dTuple_dOps.v_secondOf p)).Loader_dModules.f_ExportEntry_target))))
 ))))))))
 
-# 465 "Vuna/Compiler/Loader/Resolve.vuna"
-let v_resolveFamilyQualifiedCtor = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> (match (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name)) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__234; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__235 } -> (let famName = (Base_dSource.v_joinDots dtb__234) in ((Base_dCommon.v_bind (((((v_resolveTypeTarget label) prefix) ns) imports) famName)) (fun (famTarget : string) -> (match (((((v_ctorTargetInFamily modules) prefix) ns) famTarget) dtb__235) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__236) -> (Base_dDiag.C_Check_OkC (dtb__236))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_TypeHasNoConstructor (famName, dtb__235))) famName) dtb__235)
+# 461 "Vuna/Compiler/Loader/Resolve.vuna"
+let v_resolveFamilyQualifiedCtor = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> (let famName = (Base_dSource.v_prefixOfName name) in (let base = (Base_dSource.v_lastSeg name) in ((Base_dCommon.v_bind (((((v_resolveTypeTarget label) prefix) ns) imports) famName)) (fun (famTarget : string) -> (match (((((v_ctorTargetInFamily modules) prefix) ns) famTarget) base) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__230) -> (Base_dDiag.C_Check_OkC (dtb__230))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_TypeHasNoConstructor (famName, base))) famName) base)
   | _ -> failwith "DT: impossible branch"
-))))
-  | _ -> failwith "DT: impossible branch"
-))
+))))))
 
-# 549 "Vuna/Compiler/Loader/Resolve.vuna"
+# 544 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveCtorDotted = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> ((Base_dCommon.v_bind (((v_resolvePathPrefixes (ns).Loader_dModules.f_Namespaces_nsModuleTbl) imports) (Base_dSource.v_splitOnDot name))) (fun (ps : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (v_isEmptyPaths ps) then ((((((v_resolveFamilyQualifiedCtor modules) label) prefix) ns) imports) name) else ((Base_dCommon.v_bind (((v_ctorEntryHits (ns).Loader_dModules.f_Namespaces_nsModuleTbl) ps) ((v_memberLabel name) ps))) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (v_notEmptyList hits) then (((v_uniqueCtorTarget label) ((v_memberLabel name) ps)) ((B_dData_dList.v_map B_dData_dTuple_dOps.v_secondOf) hits)) else ((Base_dCommon.v_bind ((((v_ctorFamilyHits (ns).Loader_dModules.f_Namespaces_nsModuleTbl) ps) ((v_memberLabel name) ps)) (v_lastSegmentOf name))) (fun (familyHits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match familyHits with
   | B_dData_dList.C_List_Nil -> (Obj.magic (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_ValueNotExported (((v_memberLabel name) ps), ((v_firstModuleOf name) ps)))) ((v_memberLabel name) ps)) ((v_firstModuleOf name) ps)))
   | _ -> ((Base_dCommon.v_bind ((((Loader_dModules.v_unifyEntryPairs label) "constructor") (v_lastSegmentOf name)) familyHits)) (fun (p : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC (((B_dData_dTuple_dOps.v_secondOf p)).Loader_dModules.f_ExportEntry_target))))
 ))))))))))
 
-# 667 "Vuna/Compiler/Loader/Resolve.vuna"
+# 664 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveQualifiedPath = (fun (tbl : (string, Loader_dModules.t_Module) B_dContainer_dHashMap.t_HashMap) (_ulabel : string) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (segs : string B_dData_dList.t_List) (n : int) (sp : Frontend_dAst.t_NodeRef) -> ((Base_dCommon.v_bind (((v_resolvePathPrefixes tbl) imports) ((v_takeSegs n) segs))) (fun (ps : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (v_isEmptyPaths ps) then (Base_dDiag.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing)) else ((Base_dCommon.v_bind (((v_pathEntryHits tbl) ps) ((v_memberLabel "") ps))) (fun (hits : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (let nd_uscrut8 = (v_uniqPathTargets hits) in (match nd_uscrut8 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__237, dtb__238) -> (match dtb__237 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__239; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__240 } -> (match dtb__240 with
-  | B_dData_dList.C_List_Nil -> (match dtb__238 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EVar (dtb__239, sp))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__231, dtb__232) -> (match dtb__231 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__233; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__234 } -> (match dtb__234 with
+  | B_dData_dList.C_List_Nil -> (match dtb__232 with
+  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EVar (dtb__233, sp))))))
   | _ -> (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_AmbiguousModule (((v_memberLabel "") ps), (v_commaJoin ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) nd_uscrut8))))) ((v_memberLabel "") ps)) (v_commaJoin ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) nd_uscrut8)))
 )
-  | _ -> (match dtb__238 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (dtb__239, sp))) dtb__240) sp)))))
+  | _ -> (match dtb__232 with
+  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (dtb__233, sp))) dtb__234) sp)))))
   | _ -> (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_AmbiguousModule (((v_memberLabel "") ps), (v_commaJoin ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) nd_uscrut8))))) ((v_memberLabel "") ps)) (v_commaJoin ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) nd_uscrut8)))
 )
 )
@@ -516,37 +507,37 @@ let v_resolveQualifiedPath = (fun (tbl : (string, Loader_dModules.t_Module) B_dC
   | _ -> failwith "DT: impossible branch"
 ))))))))
 
-# 747 "Vuna/Compiler/Loader/Resolve.vuna"
+# 744 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_valuePairTargets = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__241, dtb__242) -> (match dtb__241 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__243; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__244 } -> (let isCtor = (if ((dtb__244).Loader_dModules.f_ExportEntry_kind = "ctor") then true else ((Loader_dModules.v_isDataOrRecordCtorTarget mc0) (dtb__244).Loader_dModules.f_ExportEntry_target)) in (if isCtor then ((v_valuePairTargets mc0) dtb__242) else (B_dData_dList.C_List__x58__x58_ ((dtb__244).Loader_dModules.f_ExportEntry_target, ((v_valuePairTargets mc0) dtb__242)))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__235, dtb__236) -> (match dtb__235 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__237; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__238 } -> (let isCtor = (if ((dtb__238).Loader_dModules.f_ExportEntry_kind = "ctor") then true else ((Loader_dModules.v_isDataOrRecordCtorTarget mc0) (dtb__238).Loader_dModules.f_ExportEntry_target)) in (if isCtor then ((v_valuePairTargets mc0) dtb__236) else (B_dData_dList.C_List__x58__x58_ ((dtb__238).Loader_dModules.f_ExportEntry_target, ((v_valuePairTargets mc0) dtb__236)))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 755 "Vuna/Compiler/Loader/Resolve.vuna"
+# 752 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_pickValueOrOver = (fun (name : string) (pairs : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (let nd_uscrut2 = (B_dData_dList.v_nubNames ((B_dData_dList.v_map v_pairExportTarget) pairs)) in (match nd_uscrut2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__245, dtb__246) -> (match dtb__246 with
-  | B_dData_dList.C_List_Nil -> dtb__245
+  | B_dData_dList.C_List__x58__x58_ (dtb__239, dtb__240) -> (match dtb__240 with
+  | B_dData_dList.C_List_Nil -> dtb__239
   | _ -> (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsOverValue (name, nd_uscrut2)))
 )
   | B_dData_dList.C_List_Nil -> (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsOverValue (name, B_dData_dList.C_List_Nil)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 763 "Vuna/Compiler/Loader/Resolve.vuna"
+# 760 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_pickCtorOrOver = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__247, dtb__248) -> (match dtb__248 with
-  | B_dData_dList.C_List_Nil -> dtb__247
+  | B_dData_dList.C_List__x58__x58_ (dtb__241, dtb__242) -> (match dtb__242 with
+  | B_dData_dList.C_List_Nil -> dtb__241
   | _ -> (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsOverCtor (mc0, mc1)))
 )
   | B_dData_dList.C_List_Nil -> (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsOverCtor (mc0, B_dData_dList.C_List_Nil)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 771 "Vuna/Compiler/Loader/Resolve.vuna"
+# 768 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveCtor = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> (if (Frontend_dReserved.v_isMacroRefName name) then (Base_dDiag.C_Check_OkC ((Frontend_dReserved.v_macroRefTarget name))) else (if (Base_dSource.v_containsDot name) then ((((((v_resolveCtorDotted modules) label) prefix) ns) imports) name) else ((Base_dCommon.v_bind (((((v_ctorCandidates modules) prefix) ns) imports) name)) (fun (cands : string B_dData_dList.t_List) -> (match cands with
   | B_dData_dList.C_List_Nil -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsCtorSet) then (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))) else (if (Base_dIntrinsics.v_isIntrinsicName name) then (Base_dDiag.C_Check_OkC (name)) else ((Base_dCommon.v_bind ((Loader_dModules.v_modulesExportingCtorFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) name)) (fun (pairs : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match pairs with
   | B_dData_dList.C_List_Nil -> (Obj.magic ((Base_dDiag.v_onErrDiag (Base_dDiag.v_appendMessage ((Base_dSource.v_suggest name) (ns).Loader_dModules.f_Namespaces_nsCtors))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownConstructor (name))) name)))
@@ -555,90 +546,90 @@ let v_resolveCtor = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_Lis
   | _ -> (Base_dDiag.C_Check_OkC (((v_pickCtorOrOver name) cands)))
 ))))))
 
-# 796 "Vuna/Compiler/Loader/Resolve.vuna"
+# 793 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_checkBinder = (fun (_ulabel : string) (name : string) -> (if (Base_dSource.v_containsDot name) then ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_InvalidVariableName (name))) name) else (Base_dDiag.C_Check_OkC (name))))
 
-# 800 "Vuna/Compiler/Loader/Resolve.vuna"
+# 797 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_checkTopName = (fun (_ulabel : string) (name : string) -> (if (name = "_") then ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_InvalidTopLevelName ("_"))) "_") else (if (Base_dSource.v_containsDot name) then ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_InvalidTopLevelName (name))) name) else (Base_dDiag.C_Check_OkC (name)))))
 
-# 806 "Vuna/Compiler/Loader/Resolve.vuna"
+# 803 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveTopName = (fun (label : string) (prefix : string) (name : string) -> ((Base_dCommon.v_bind ((v_checkTopName label) name)) (fun (_u : string) -> (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))))))
 
-# 812 "Vuna/Compiler/Loader/Resolve.vuna"
+# 809 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_mangleEntryValue = (fun (prefix : string) (name : string) -> (if (if (prefix = Loader_dModules.v_entryModuleName) then (name = "main") else false) then name else ((Loader_dModules.v_mangle prefix) name)))
 
-# 816 "Vuna/Compiler/Loader/Resolve.vuna"
+# 813 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveTopValueName = (fun (label : string) (prefix : string) (name : string) -> ((Base_dCommon.v_bind ((v_checkTopName label) name)) (fun (_u : string) -> (Base_dDiag.C_Check_OkC (((v_mangleEntryValue prefix) name))))))
 
-# 992 "Vuna/Compiler/Loader/Resolve.vuna"
+# 989 "Vuna/Compiler/Loader/Resolve.vuna"
 let[@tail_mod_cons] rec v_templateChunks = (fun (mc0 : Frontend_dAst.t_NodeRef) (mc1 : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__249, dtb__250) -> (match dtb__249 with
-  | Frontend_dAst.C_InterpPart_IPHole (dtb__251) -> (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_interpMethodName, (Frontend_dAst.v_exprRef dtb__251))), (B_dData_dList.C_List__x58__x58_ (dtb__251, B_dData_dList.C_List_Nil)), (Frontend_dAst.v_exprRef dtb__251))), ((v_templateChunks mc0) dtb__250)))
-  | Frontend_dAst.C_InterpPart_IPText (dtb__252) -> (if (dtb__252 = "") then ((v_templateChunks mc0) dtb__250) else (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr (dtb__252, mc0)), ((v_templateChunks mc0) dtb__250))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__243, dtb__244) -> (match dtb__243 with
+  | Frontend_dAst.C_InterpPart_IPHole (dtb__245) -> (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_interpMethodName, (Frontend_dAst.v_exprRef dtb__245))), (B_dData_dList.C_List__x58__x58_ (dtb__245, B_dData_dList.C_List_Nil)), (Frontend_dAst.v_exprRef dtb__245))), ((v_templateChunks mc0) dtb__244)))
+  | Frontend_dAst.C_InterpPart_IPText (dtb__246) -> (if (dtb__246 = "") then ((v_templateChunks mc0) dtb__244) else (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr (dtb__246, mc0)), ((v_templateChunks mc0) dtb__244))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 999 "Vuna/Compiler/Loader/Resolve.vuna"
+# 996 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_concatLeft = (fun (mc0 : Frontend_dAst.t_NodeRef) (mc1 : Frontend_dAst.t_Expr) (mc2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__253, dtb__254) -> (((v_concatLeft mc0) (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ("++", mc0)), (B_dData_dList.C_List__x58__x58_ (mc1, (B_dData_dList.C_List__x58__x58_ (dtb__253, B_dData_dList.C_List_Nil)))), mc0))) dtb__254)
+  | B_dData_dList.C_List__x58__x58_ (dtb__247, dtb__248) -> (((v_concatLeft mc0) (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ("++", mc0)), (B_dData_dList.C_List__x58__x58_ (mc1, (B_dData_dList.C_List__x58__x58_ (dtb__247, B_dData_dList.C_List_Nil)))), mc0))) dtb__248)
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 986 "Vuna/Compiler/Loader/Resolve.vuna"
+# 983 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_lowerTemplate = (fun (sp : Frontend_dAst.t_NodeRef) (parts : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (match ((v_templateChunks sp) parts) with
   | B_dData_dList.C_List_Nil -> (Frontend_dAst.C_Expr_EStr ("", sp))
-  | B_dData_dList.C_List__x58__x58_ (dtb__255, dtb__256) -> (((v_concatLeft sp) dtb__255) dtb__256)
+  | B_dData_dList.C_List__x58__x58_ (dtb__249, dtb__250) -> (((v_concatLeft sp) dtb__249) dtb__250)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1007 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1004 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_checkDebugConstruct = (fun (release : bool) (sp : Frontend_dAst.t_NodeRef) (name : string) (resolved : string) (scope : string B_dData_dList.t_List) -> (if release then (if (Base_dIntrinsics.v_isDebugOnlyName resolved) then (if ((B_dData_dList.v_memName name) scope) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (resolved, sp)))) else (((Base_dDiagnostics_dTc.v_tcErr1 (Frontend_dAst.v_nodeRefSpan sp)) (Base_dDiagnostics_dTc.C_TcErr_DebugConstructInRelease (resolved))) resolved)) else (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (resolved, sp))))) else (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (resolved, sp))))))
 
-# 1040 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1037 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_modulePackageIn = (fun (ns : Loader_dModules.t_Namespaces) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsModuleTbl) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__257) -> (Loader_dModules.v_modulePackageOf dtb__257)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__251) -> (Loader_dModules.v_modulePackageOf dtb__251)
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1033 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1030 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_unitPackage = (fun (ns : Loader_dModules.t_Namespaces) (unitName : string) -> (if (((v_modulePackageIn ns) unitName) = "") then (ns).Loader_dModules.f_Namespaces_nsPackage else (let pkg = ((v_modulePackageIn ns) unitName) in pkg)))
 
-# 1049 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1046 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_isParserSyntaxName = (fun (name : string) -> (match (Frontend_dReserved.v_classify name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__258) -> (Frontend_dReserved.v_isParserSurface dtb__258)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__252) -> (Frontend_dReserved.v_isParserSurface dtb__252)
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (name = Frontend_dReserved.v_handleOpBinderName) then true else (name = Frontend_dReserved.v_handleOpIndexBinderName))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1027 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1024 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_isAllowedInternalName = (fun (ns : Loader_dModules.t_Namespaces) (unitName : string) (name : string) -> (if (Frontend_dName.v_allowsInternalNames ((v_unitPackage ns) unitName)) then true else (v_isParserSyntaxName name)))
 
-# 829 "Vuna/Compiler/Loader/Resolve.vuna"
+# 826 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolvePatAlg = (fun (_ufuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) -> { Frontend_dAstWalk.f_PatAlg_paVar = (fun (name : string) (sp : Frontend_dAst.t_NodeRef) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((v_checkBinder label) name))) (fun (_u : string) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PVar (name, sp)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.C_List__x58__x58_ (name, B_dData_dList.C_List_Nil)) }))))); Frontend_dAstWalk.f_PatAlg_paWild = (fun (sp : Frontend_dAst.t_NodeRef) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PWild (sp)); B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }))); Frontend_dAstWalk.f_PatAlg_paInt = (fun (n : int) (sp : Frontend_dAst.t_NodeRef) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PInt (n, sp)); B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }))); Frontend_dAstWalk.f_PatAlg_paStr = (fun (str : string) (sp : Frontend_dAst.t_NodeRef) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PStr (str, sp)); B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }))); Frontend_dAstWalk.f_PatAlg_paAs = (fun (name : string) (inner : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) (sp : Frontend_dAst.t_NodeRef) -> (match inner with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__259; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__260 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PAs (name, dtb__259, sp)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.C_List__x58__x58_ (name, dtb__260)) }))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__253; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__254 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PAs (name, dtb__253, sp)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.C_List__x58__x58_ (name, dtb__254)) }))
   | _ -> failwith "DT: impossible branch"
 )); Frontend_dAstWalk.f_PatAlg_paCon = (fun (name : string) (parts : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> (let nd_uscrut9 = (Frontend_dReserved.v_classify name) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__261) -> (match dtb__261 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__255) -> (match dtb__255 with
   | Frontend_dReserved.C_Reserved_RsTupleUnit -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((((((v_resolveCtor modules) label) prefix) ns) imports) "MkUnit"))) (fun (name2 : string) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon (name2, B_dData_dList.C_List_Nil, sp)); B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }))))
-  | Frontend_dReserved.C_Reserved_RsTuple (dtb__262) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((((((v_resolveCtor modules) label) prefix) ns) imports) (Base_dTuple.v_tupleCtorName dtb__262)))) (fun (name2 : string) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon (name2, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts) }))))
+  | Frontend_dReserved.C_Reserved_RsTuple (dtb__256) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((((((v_resolveCtor modules) label) prefix) ns) imports) (Base_dTuple.v_tupleCtorName dtb__256)))) (fun (name2 : string) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon (name2, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts) }))))
   | _ -> (if (Frontend_dReserved.v_isMacroRefName name) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon ((Frontend_dReserved.v_macroRefTarget name), ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts) })) else (if (Frontend_dReserved.v_isInternalSyntaxName name) then (if (((v_isAllowedInternalName ns) prefix) name) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon (name, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts) })) else ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownConstructor (name))) name))) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((((((v_resolveCtor modules) label) prefix) ns) imports) name))) (fun (name2 : string) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon (name2, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts) }))))))
 )
   | _ -> (if (Frontend_dReserved.v_isMacroRefName name) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon ((Frontend_dReserved.v_macroRefTarget name), ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts) })) else (if (Frontend_dReserved.v_isInternalSyntaxName name) then (if (((v_isAllowedInternalName ns) prefix) name) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon (name, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts) })) else ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownConstructor (name))) name))) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((((((v_resolveCtor modules) label) prefix) ns) imports) name))) (fun (name2 : string) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon (name2, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts) }))))))
 ))); Frontend_dAstWalk.f_PatAlg_paRecord = (fun (name : string) (fields : ((string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> (if (Frontend_dReserved.v_isMacroRefName name) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PRecord ((Frontend_dReserved.v_macroRefTarget name), ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) fields), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) fields) })) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((((((v_resolveCtor modules) label) prefix) ns) imports) name))) (fun (name2 : string) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PRecord (name2, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) fields), sp)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) fields) })))))) })
 
-# 822 "Vuna/Compiler/Loader/Resolve.vuna"
+# 819 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolvePattern = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (pat : Frontend_dAst.t_Pat) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else ((Frontend_dAstWalk.v_foldPatAlg ((((((v_resolvePatAlg fuel) modules) label) prefix) ns) imports)) pat)))
 
-# 884 "Vuna/Compiler/Loader/Resolve.vuna"
+# 881 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_resolveLocalPats = (fun (mc0 : int) (mc1 : Loader_dModules.t_Module B_dData_dList.t_List) (mc2 : string) (mc3 : string) (mc4 : Loader_dModules.t_Namespaces) (mc5 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc6 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc6 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__263, dtb__264) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "resolver") else ((Base_dCommon.v_bind (((((((v_resolvePattern (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) dtb__263)) (fun (p : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match p with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__265; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__266 } -> ((Base_dCommon.v_bind (((((((v_resolveLocalPats (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) dtb__264)) (fun (r : (Frontend_dAst.t_Pat B_dData_dList.t_List, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__267; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__268 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (dtb__265, dtb__267)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__266) dtb__268) }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__257, dtb__258) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "resolver") else ((Base_dCommon.v_bind (((((((v_resolvePattern (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) dtb__257)) (fun (p : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match p with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__259; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__260 } -> ((Base_dCommon.v_bind (((((((v_resolveLocalPats (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) dtb__258)) (fun (r : (Frontend_dAst.t_Pat B_dData_dList.t_List, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__261; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__262 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (dtb__259, dtb__261)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__260) dtb__262) }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -647,11 +638,11 @@ let rec v_resolveLocalPats = (fun (mc0 : int) (mc1 : Loader_dModules.t_Module B_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 949 "Vuna/Compiler/Loader/Resolve.vuna"
+# 946 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_collectRecBinds = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : string) (mc2 : string) (mc3 : Loader_dModules.t_Namespaces) (mc4 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc5 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (match mc5 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__269, dtb__270) -> ((Base_dCommon.v_bind (((((((v_resolvePattern v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) (dtb__269).Frontend_dAst.f_Binding_bindPat)) (fun (pr : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match pr with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__271; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__272 } -> ((Base_dCommon.v_bind ((((((v_collectRecBinds mc0) mc1) mc2) mc3) mc4) dtb__270)) (fun (r : (string B_dData_dList.t_List, Frontend_dAst.t_Binding B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__273; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__274 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((B_dData_dList.v_append dtb__272) dtb__273); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = dtb__271; Frontend_dAst.f_Binding_bindValue = (dtb__269).Frontend_dAst.f_Binding_bindValue; Frontend_dAst.f_Binding_bindSig = (dtb__269).Frontend_dAst.f_Binding_bindSig; Frontend_dAst.f_Binding_bindRef = (dtb__269).Frontend_dAst.f_Binding_bindRef }, dtb__274)) }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__263, dtb__264) -> ((Base_dCommon.v_bind (((((((v_resolvePattern v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) (dtb__263).Frontend_dAst.f_Binding_bindPat)) (fun (pr : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match pr with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__265; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__266 } -> ((Base_dCommon.v_bind ((((((v_collectRecBinds mc0) mc1) mc2) mc3) mc4) dtb__264)) (fun (r : (string B_dData_dList.t_List, Frontend_dAst.t_Binding B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__267; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__268 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((B_dData_dList.v_append dtb__266) dtb__267); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = dtb__265; Frontend_dAst.f_Binding_bindValue = (dtb__263).Frontend_dAst.f_Binding_bindValue; Frontend_dAst.f_Binding_bindSig = (dtb__263).Frontend_dAst.f_Binding_bindSig; Frontend_dAst.f_Binding_bindRef = (dtb__263).Frontend_dAst.f_Binding_bindRef }, dtb__268)) }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -660,28 +651,28 @@ let rec v_collectRecBinds = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1058 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1055 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_hiddenRef = (fun (name : string) (sp : Frontend_dAst.t_NodeRef) -> (let stripped = (((B_dData_dString.v_substring 1) (bi_natFromInt (String.length name))) name) in (match (Base_dIntrinsics.v_findIntrinsic stripped) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__275) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (stripped, sp))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__269) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (stripped, sp))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal ("hidden reference to unknown intrinsic " ^ stripped))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1069 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1066 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_normalizeSyntaxNames = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EApp (dtb__276, dtb__277, dtb__278) -> (match dtb__276 with
-  | Frontend_dAst.C_Expr_EVar (dtb__279, dtb__280) -> (let nd_uscrut6 = (Frontend_dReserved.v_classify dtb__279) in (match nd_uscrut6 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__281) -> (match dtb__281 with
-  | Frontend_dReserved.C_Reserved_RsTuple (dtb__282) -> (B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Base_dTuple.v_tupleCtorName dtb__282), dtb__280)), dtb__277, dtb__278))))
+  | Frontend_dAst.C_Expr_EApp (dtb__270, dtb__271, dtb__272) -> (match dtb__270 with
+  | Frontend_dAst.C_Expr_EVar (dtb__273, dtb__274) -> (let nd_uscrut6 = (Frontend_dReserved.v_classify dtb__273) in (match nd_uscrut6 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__275) -> (match dtb__275 with
+  | Frontend_dReserved.C_Reserved_RsTuple (dtb__276) -> (B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Base_dTuple.v_tupleCtorName dtb__276), dtb__274)), dtb__271, dtb__272))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
-  | Frontend_dAst.C_Expr_EVar (dtb__283, dtb__284) -> (let nd_uscrut3 = (Frontend_dReserved.v_classify dtb__283) in (match nd_uscrut3 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__285) -> (match dtb__285 with
-  | Frontend_dReserved.C_Reserved_RsTupleUnit -> (B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EVar ("MkUnit", dtb__284))))
+  | Frontend_dAst.C_Expr_EVar (dtb__277, dtb__278) -> (let nd_uscrut3 = (Frontend_dReserved.v_classify dtb__277) in (match nd_uscrut3 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__279) -> (match dtb__279 with
+  | Frontend_dReserved.C_Reserved_RsTupleUnit -> (B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EVar ("MkUnit", dtb__278))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
@@ -689,39 +680,39 @@ let v_normalizeSyntaxNames = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 wit
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 1157 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1154 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_doBindNameCandidates = (B_dData_dList.C_List__x58__x58_ (">>=", (B_dData_dList.C_List__x58__x58_ ("bind", B_dData_dList.C_List_Nil))))
 
-# 1241 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1238 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveCtorDecl = (fun (label : string) (prefix : string) (dname : string) (ctor : string) -> ((Base_dCommon.v_bind ((v_checkTopName label) ctor)) (fun (_u : string) -> (Base_dDiag.C_Check_OkC ((((Loader_dModules.v_ctorCanonical prefix) dname) ctor))))))
 
-# 1247 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1244 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_isLowerTypeName = (fun (name : string) -> (match (B_dData_dList.dtp_unpack name) with
   | B_dData_dList.C_List_Nil -> false
-  | B_dData_dList.C_List__x58__x58_ (dtb__286, dtb__287) -> (Frontend_dLexer.v_isLowerChar dtb__286)
+  | B_dData_dList.C_List__x58__x58_ (dtb__280, dtb__281) -> (Frontend_dLexer.v_isLowerChar dtb__280)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1253 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1250 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_startsUpperName = (fun (name : string) -> (match (B_dData_dList.dtp_unpack name) with
   | B_dData_dList.C_List_Nil -> false
-  | B_dData_dList.C_List__x58__x58_ (dtb__288, dtb__289) -> (if (dtb__288 >= 65) then (dtb__288 <= 90) else false)
+  | B_dData_dList.C_List__x58__x58_ (dtb__282, dtb__283) -> (if (dtb__282 >= 65) then (dtb__282 <= 90) else false)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1303 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1300 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_localCtorResult = (fun (_ulabel : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (name : string) -> (let nd_uscrut4 = (((v_localCtorTargets prefix) ns) name) in (match nd_uscrut4 with
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
-  | B_dData_dList.C_List__x58__x58_ (dtb__290, dtb__291) -> (match dtb__291 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just (dtb__290))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__284, dtb__285) -> (match dtb__285 with
+  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just (dtb__284))))
   | _ -> (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_AmbiguousConstructor (name, ("Data." ^ name)))) name) ("Data." ^ name))
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1311 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1308 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveLowerTypeName = (fun (_umodules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (_uimports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsValueSet) then (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))) else ((Base_dCommon.v_bind ((((v_localCtorResult label) prefix) ns) name)) (fun (mc : string B_dData_dMaybe.t_Maybe) -> (match mc with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__292) -> (Base_dDiag.C_Check_OkC (dtb__292))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__286) -> (Base_dDiag.C_Check_OkC (dtb__286))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCommon.v_bind ((Loader_dModules.v_modulesExportingValueFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) name)) (fun (vp : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match vp with
   | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((Loader_dModules.v_modulesExportingCtorFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) name)) (fun (cp : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match cp with
   | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((Loader_dModules.v_modulesExportingTypeFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) name)) (fun (tp : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match tp with
@@ -735,23 +726,23 @@ let v_resolveLowerTypeName = (fun (_umodules : Loader_dModules.t_Module B_dData_
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 1367 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1364 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveDottedTypeName = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> ((Base_dCommon.v_bind (((v_resolvePathPrefixes (ns).Loader_dModules.f_Namespaces_nsModuleTbl) imports) (Base_dSource.v_splitOnDot name))) (fun (ps : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (v_isEmptyPaths ps) then ((((((v_resolveFamilyQualifiedCtor modules) label) prefix) ns) imports) name) else ((Base_dCommon.v_bind ((((v_entryHits v_pickTypeEntries) (ns).Loader_dModules.f_Namespaces_nsModuleTbl) ps) ((v_memberLabel name) ps))) (fun (hits : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match hits with
   | B_dData_dList.C_List_Nil -> (match ((((((v_resolveCtorDotted modules) label) prefix) ns) imports) name) with
-  | Base_dDiag.C_Check_OkC (dtb__293) -> (Base_dDiag.C_Check_OkC (dtb__293))
-  | Base_dDiag.C_Check_ErrC (dtb__294) -> (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_TypeNotExported (((v_memberLabel name) ps), ((v_firstModuleOf name) ps)))) ((v_memberLabel name) ps)) ((v_firstModuleOf name) ps))
+  | Base_dDiag.C_Check_OkC (dtb__287) -> (Base_dDiag.C_Check_OkC (dtb__287))
+  | Base_dDiag.C_Check_ErrC (dtb__288) -> (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_TypeNotExported (((v_memberLabel name) ps), ((v_firstModuleOf name) ps)))) ((v_memberLabel name) ps)) ((v_firstModuleOf name) ps))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> ((Base_dCommon.v_bind ((((Loader_dModules.v_unifyEntryPairs label) "type") ((v_memberLabel name) ps)) hits)) (fun (p : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC (((B_dData_dTuple_dOps.v_secondOf p)).Loader_dModules.f_ExportEntry_target))))
 )))))))
 
-# 1342 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1339 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveNonLowerTypeName = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> ((Base_dCommon.v_bind ((((v_localCtorResult label) prefix) ns) name)) (fun (mc : string B_dData_dMaybe.t_Maybe) -> (match mc with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__295) -> (Base_dDiag.C_Check_OkC (dtb__295))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__289) -> (Base_dDiag.C_Check_OkC (dtb__289))
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (Base_dSource.v_containsDot name) then ((((((v_resolveDottedTypeName modules) label) prefix) ns) imports) name) else ((Base_dCommon.v_bind ((Loader_dModules.v_modulesExportingTypeFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) name)) (fun (pairs : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match pairs with
   | B_dData_dList.C_List_Nil -> (match ((((((v_resolveCtor modules) label) prefix) ns) imports) name) with
-  | Base_dDiag.C_Check_OkC (dtb__296) -> (Base_dDiag.C_Check_OkC (dtb__296))
-  | Base_dDiag.C_Check_ErrC (dtb__297) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsValueSet) then (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))) else (Base_dDiag.C_Check_ErrC (dtb__297)))
+  | Base_dDiag.C_Check_OkC (dtb__290) -> (Base_dDiag.C_Check_OkC (dtb__290))
+  | Base_dDiag.C_Check_ErrC (dtb__291) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsValueSet) then (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))) else (Base_dDiag.C_Check_ErrC (dtb__291)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> ((Base_dCommon.v_bind ((((Loader_dModules.v_unifyEntryPairs label) "type") name) pairs)) (fun (p : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC (((B_dData_dTuple_dOps.v_secondOf p)).Loader_dModules.f_ExportEntry_target))))
@@ -759,40 +750,40 @@ let v_resolveNonLowerTypeName = (fun (modules : Loader_dModules.t_Module B_dData
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 1288 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1285 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveTypeName = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsTypeSet) then (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))) else (if (Base_dIntrinsics.v_isIntrinsicTypeName name) then (Base_dDiag.C_Check_OkC (name)) else (if (v_isTypeFormName name) then (Base_dDiag.C_Check_OkC (name)) else (if (v_isLowerTypeName name) then ((((((v_resolveLowerTypeName modules) label) prefix) ns) imports) name) else ((((((v_resolveNonLowerTypeName modules) label) prefix) ns) imports) name))))))
 
-# 1274 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1271 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveRecordDeriving = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (name : string) -> (if (name = Loader_dSelectors.v_selectorDerivingName) then (Base_dDiag.C_Check_OkC (name)) else ((((((v_resolveTypeName modules) label) prefix) ns) imports) name)))
 
-# 1281 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1278 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveDataDeriving = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (dname : string) (name : string) -> (if (name = Loader_dSelectors.v_selectorDerivingName) then ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_SelectorNotRecord (dname))) dname) else ((((((v_resolveTypeName modules) label) prefix) ns) imports) name)))
 
-# 1438 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1435 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_constraintHeadOf = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EVar (dtb__298, dtb__299) -> (B_dData_dMaybe.C_Maybe_Just (dtb__298))
-  | Frontend_dAst.C_Expr_EApp (dtb__300, dtb__301, dtb__302) -> (match dtb__300 with
-  | Frontend_dAst.C_Expr_EVar (dtb__303, dtb__304) -> (B_dData_dMaybe.C_Maybe_Just (dtb__303))
+  | Frontend_dAst.C_Expr_EVar (dtb__292, dtb__293) -> (B_dData_dMaybe.C_Maybe_Just (dtb__292))
+  | Frontend_dAst.C_Expr_EApp (dtb__294, dtb__295, dtb__296) -> (match dtb__294 with
+  | Frontend_dAst.C_Expr_EVar (dtb__297, dtb__298) -> (B_dData_dMaybe.C_Maybe_Just (dtb__297))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 1450 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1447 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_normalizeTypeSyntaxNames = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EApp (dtb__305, dtb__306, dtb__307) -> (match dtb__305 with
-  | Frontend_dAst.C_Expr_EVar (dtb__308, dtb__309) -> (let nd_uscrut6 = (Frontend_dReserved.v_classify dtb__308) in (match nd_uscrut6 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__310) -> (match dtb__310 with
-  | Frontend_dReserved.C_Reserved_RsTuple (dtb__311) -> (B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Base_dTuple.v_tupleCtorName dtb__311), dtb__309)), dtb__306, dtb__307))))
+  | Frontend_dAst.C_Expr_EApp (dtb__299, dtb__300, dtb__301) -> (match dtb__299 with
+  | Frontend_dAst.C_Expr_EVar (dtb__302, dtb__303) -> (let nd_uscrut6 = (Frontend_dReserved.v_classify dtb__302) in (match nd_uscrut6 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__304) -> (match dtb__304 with
+  | Frontend_dReserved.C_Reserved_RsTuple (dtb__305) -> (B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Base_dTuple.v_tupleCtorName dtb__305), dtb__303)), dtb__300, dtb__301))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
-  | Frontend_dAst.C_Expr_EVar (dtb__312, dtb__313) -> (let nd_uscrut3 = (Frontend_dReserved.v_classify dtb__312) in (match nd_uscrut3 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__314) -> (match dtb__314 with
-  | Frontend_dReserved.C_Reserved_RsTupleUnit -> (B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EVar ("Unit", dtb__313))))
+  | Frontend_dAst.C_Expr_EVar (dtb__306, dtb__307) -> (let nd_uscrut3 = (Frontend_dReserved.v_classify dtb__306) in (match nd_uscrut3 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__308) -> (match dtb__308 with
+  | Frontend_dReserved.C_Reserved_RsTupleUnit -> (B_dData_dMaybe.C_Maybe_Just ((Frontend_dAst.C_Expr_EVar ("Unit", dtb__307))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
@@ -800,60 +791,60 @@ let v_normalizeTypeSyntaxNames = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 1508 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1505 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveTypeTopName = (fun (label : string) (prefix : string) (name : string) -> ((Base_dCommon.v_bind ((v_checkTopName label) name)) (fun (_u : string) -> (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))))))
 
-# 1620 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1617 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_isLowerIdent = (fun (n : string) -> (Frontend_dName.v_isLowerName n))
 
-# 1614 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1611 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_exprLowerNames = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EApp (dtb__315, dtb__316, dtb__317) -> ((B_dData_dList.v_append (v_exprLowerNames dtb__315)) ((B_dData_dList.v_concatMap v_exprLowerNames) dtb__316))
-  | Frontend_dAst.C_Expr_EVar (dtb__318, dtb__319) -> (if (v_isLowerIdent dtb__318) then (B_dData_dList.C_List__x58__x58_ (dtb__318, B_dData_dList.C_List_Nil)) else B_dData_dList.C_List_Nil)
+  | Frontend_dAst.C_Expr_EApp (dtb__309, dtb__310, dtb__311) -> ((B_dData_dList.v_append (v_exprLowerNames dtb__309)) ((B_dData_dList.v_concatMap v_exprLowerNames) dtb__310))
+  | Frontend_dAst.C_Expr_EVar (dtb__312, dtb__313) -> (if (v_isLowerIdent dtb__312) then (B_dData_dList.C_List__x58__x58_ (dtb__312, B_dData_dList.C_List_Nil)) else B_dData_dList.C_List_Nil)
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 1623 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1620 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_scopeNamesOf = (fun (mc0 : string) (mc1 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__320, dtb__321) -> (match dtb__320 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__322; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__323 } -> (if (dtb__322 = mc0) then dtb__323 else ((v_scopeNamesOf mc0) dtb__321))
+  | B_dData_dList.C_List__x58__x58_ (dtb__314, dtb__315) -> (match dtb__314 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__316; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__317 } -> (if (dtb__316 = mc0) then dtb__317 else ((v_scopeNamesOf mc0) dtb__315))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1646 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1643 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_tyShape = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EDo (dtb__324, dtb__325) -> "do"
-  | Frontend_dAst.C_Expr_EIf (dtb__326, dtb__327, dtb__328, dtb__329) -> "if"
-  | Frontend_dAst.C_Expr_ECase (dtb__330, dtb__331, dtb__332) -> "case"
-  | Frontend_dAst.C_Expr_ELet (dtb__333, dtb__334, dtb__335, dtb__336) -> "let"
-  | Frontend_dAst.C_Expr_ELam (dtb__337, dtb__338, dtb__339) -> "lam"
-  | Frontend_dAst.C_Expr_EFloat (dtb__340, dtb__341) -> "float"
-  | Frontend_dAst.C_Expr_EStr (dtb__342, dtb__343) -> "str"
-  | Frontend_dAst.C_Expr_EInt (dtb__344, dtb__345) -> "int"
-  | Frontend_dAst.C_Expr_EApp (dtb__346, dtb__347, dtb__348) -> "app"
-  | Frontend_dAst.C_Expr_EVar (dtb__349, dtb__350) -> ("var " ^ dtb__349)
+  | Frontend_dAst.C_Expr_EDo (dtb__318, dtb__319) -> "do"
+  | Frontend_dAst.C_Expr_EIf (dtb__320, dtb__321, dtb__322, dtb__323) -> "if"
+  | Frontend_dAst.C_Expr_ECase (dtb__324, dtb__325, dtb__326) -> "case"
+  | Frontend_dAst.C_Expr_ELet (dtb__327, dtb__328, dtb__329, dtb__330) -> "let"
+  | Frontend_dAst.C_Expr_ELam (dtb__331, dtb__332, dtb__333) -> "lam"
+  | Frontend_dAst.C_Expr_EFloat (dtb__334, dtb__335) -> "float"
+  | Frontend_dAst.C_Expr_EStr (dtb__336, dtb__337) -> "str"
+  | Frontend_dAst.C_Expr_EInt (dtb__338, dtb__339) -> "int"
+  | Frontend_dAst.C_Expr_EApp (dtb__340, dtb__341, dtb__342) -> "app"
+  | Frontend_dAst.C_Expr_EVar (dtb__343, dtb__344) -> ("var " ^ dtb__343)
   | _ -> "other"
 ))
 
-# 1472 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1469 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_invalidTypeExpr = (fun (ty : Frontend_dAst.t_Expr) -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_exprSpan ty))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_InvalidTypeExpression ((v_tyShape ty)))) (v_tyShape ty))))
 
-# 1662 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1659 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_ctorPairTargets = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__351, dtb__352) -> (match dtb__351 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__353; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__354 } -> (let isCtor = (if ((dtb__354).Loader_dModules.f_ExportEntry_kind = "ctor") then true else ((Loader_dModules.v_isDataOrRecordCtorTarget mc0) (dtb__354).Loader_dModules.f_ExportEntry_target)) in (if isCtor then (B_dData_dList.C_List__x58__x58_ ((dtb__354).Loader_dModules.f_ExportEntry_target, ((v_ctorPairTargets mc0) dtb__352))) else ((v_ctorPairTargets mc0) dtb__352)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__345, dtb__346) -> (match dtb__345 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__347; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__348 } -> (let isCtor = (if ((dtb__348).Loader_dModules.f_ExportEntry_kind = "ctor") then true else ((Loader_dModules.v_isDataOrRecordCtorTarget mc0) (dtb__348).Loader_dModules.f_ExportEntry_target)) in (if isCtor then (B_dData_dList.C_List__x58__x58_ ((dtb__348).Loader_dModules.f_ExportEntry_target, ((v_ctorPairTargets mc0) dtb__346))) else ((v_ctorPairTargets mc0) dtb__346)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 702 "Vuna/Compiler/Loader/Resolve.vuna"
+# 699 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveGlobal = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (name : string) -> (if ((B_dData_dList.v_memName name) scope) then (Base_dDiag.C_Check_OkC (name)) else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsValueSet) then (Base_dDiag.C_Check_OkC (((v_mangleEntryValue prefix) name))) else (match (((v_localCtorTargets prefix) ns) name) with
-  | B_dData_dList.C_List__x58__x58_ (dtb__355, dtb__356) -> ((Base_dCommon.v_bind (((((v_ctorCandidates modules) prefix) ns) imports) name)) (fun (cands : string B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((v_pickCtorOrOver name) cands)))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__349, dtb__350) -> ((Base_dCommon.v_bind (((((v_ctorCandidates modules) prefix) ns) imports) name)) (fun (cands : string B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((v_pickCtorOrOver name) cands)))))
   | B_dData_dList.C_List_Nil -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsCtorSet) then (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))) else (if (Base_dSource.v_containsDot name) then ((((v_resolveQualified (ns).Loader_dModules.f_Namespaces_nsModuleTbl) label) imports) name) else (if (v_isBuiltinName name) then (Base_dDiag.C_Check_OkC (name)) else (if (v_isDtPreludeName name) then (Base_dDiag.C_Check_OkC (name)) else ((Base_dCommon.v_bind ((Loader_dModules.v_modulesExportingValueFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) name)) (fun (pairs : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match pairs with
   | B_dData_dList.C_List_Nil -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (ns).Loader_dModules.f_Namespaces_nsTypeSet) then (Base_dDiag.C_Check_OkC (((Loader_dModules.v_mangle prefix) name))) else ((Base_dCommon.v_bind ((Loader_dModules.v_modulesExportingTypeFromIdx (ns).Loader_dModules.f_Namespaces_nsOpenIdx) name)) (fun (tpairs : (string, Loader_dModules.t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match tpairs with
   | B_dData_dList.C_List_Nil -> (Obj.magic ((Base_dDiag.v_onErrDiag (Base_dDiag.v_appendMessage ((Base_dSource.v_suggest name) ((B_dData_dList.v_append (ns).Loader_dModules.f_Namespaces_nsValues) ((B_dData_dList.v_append (ns).Loader_dModules.f_Namespaces_nsCtors) ((B_dData_dList.v_append (ns).Loader_dModules.f_Namespaces_nsTypes) scope)))))) ((Base_dDiag.v_onErrDiag (Base_dDiag.v_appendMessage (v_classImportHint name))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownVariable (name))) name))))
@@ -861,8 +852,8 @@ let v_resolveGlobal = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_L
 ))))
   | _ -> (match ((v_ctorPairTargets modules) pairs) with
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (((v_pickValueOrOver name) pairs)))
-  | dtb__357 -> (match ((v_valuePairTargets modules) pairs) with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (((v_pickCtorOrOver name) (B_dData_dList.v_nubNames dtb__357))))
+  | dtb__351 -> (match ((v_valuePairTargets modules) pairs) with
+  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (((v_pickCtorOrOver name) (B_dData_dList.v_nubNames dtb__351))))
   | _ -> (Base_dDiag.C_Check_OkC ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsOverValue (name, (B_dData_dList.v_nubNames ((B_dData_dList.v_map v_pairExportTarget) pairs)))))))
 )
 )
@@ -870,32 +861,32 @@ let v_resolveGlobal = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_L
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 572 "Vuna/Compiler/Loader/Resolve.vuna"
-let v_resolveDottedExpr = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (name : string) (sp : Frontend_dAst.t_NodeRef) -> (match (Base_dSource.v_splitOnDot name) with
+# 567 "Vuna/Compiler/Loader/Resolve.vuna"
+let v_resolveDottedExpr = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (name : string) (sp : Frontend_dAst.t_NodeRef) -> (let segs = (Base_dSource.v_splitOnDot name) in (match segs with
   | B_dData_dList.C_List_Nil -> (Base_dDiag.v_icInternal "empty dotted name")
-  | B_dData_dList.C_List__x58__x58_ (dtb__358, dtb__359) -> (if ((B_dData_dList.v_memName dtb__358) scope) then (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (dtb__358, sp))) dtb__359) sp))) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((((((v_resolveQualifiedPath (ns).Loader_dModules.f_Namespaces_nsModuleTbl) label) imports) (Base_dSource.v_splitOnDot name)) (B_dData_dList.v_length (Base_dSource.v_splitOnDot name))) sp))) (fun (q : Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) -> (match q with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__360) -> (Base_dDiag.C_Check_OkC (dtb__360))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__358) (ns).Loader_dModules.f_Namespaces_nsValueSet) then (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (((v_mangleEntryValue prefix) dtb__358), sp))) dtb__359) sp))) else (if (v_isBuiltinName dtb__358) then (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (dtb__358, sp))) dtb__359) sp))) else (if (v_startsUpperName dtb__358) then (match ((((((v_resolveCtorDotted modules) label) prefix) ns) imports) name) with
-  | Base_dDiag.C_Check_OkC (dtb__361) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__361, sp))))
-  | Base_dDiag.C_Check_ErrC (dtb__362) -> (match (((((v_dottedFieldSelector prefix) ns) dtb__358) dtb__359) sp) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__363) -> (Base_dDiag.C_Check_OkC (dtb__363))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_ModuleNotImported (dtb__358))) dtb__358))
+  | B_dData_dList.C_List__x58__x58_ (dtb__352, dtb__353) -> (if ((B_dData_dList.v_memName dtb__352) scope) then (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (dtb__352, sp))) dtb__353) sp))) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((((((v_resolveQualifiedPath (ns).Loader_dModules.f_Namespaces_nsModuleTbl) label) imports) segs) (B_dData_dList.v_length segs)) sp))) (fun (q : Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) -> (match q with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__354) -> (Base_dDiag.C_Check_OkC (dtb__354))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__352) (ns).Loader_dModules.f_Namespaces_nsValueSet) then (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (((v_mangleEntryValue prefix) dtb__352), sp))) dtb__353) sp))) else (if (v_isBuiltinName dtb__352) then (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (dtb__352, sp))) dtb__353) sp))) else (if (v_startsUpperName dtb__352) then (match ((((((v_resolveCtorDotted modules) label) prefix) ns) imports) name) with
+  | Base_dDiag.C_Check_OkC (dtb__355) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__355, sp))))
+  | Base_dDiag.C_Check_ErrC (dtb__356) -> (match (((((v_dottedFieldSelector prefix) ns) dtb__352) dtb__353) sp) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__357) -> (Base_dDiag.C_Check_OkC (dtb__357))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_ModuleNotImported (dtb__352))) dtb__352))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) (((((((v_resolveGlobal modules) label) prefix) ns) imports) scope) dtb__358))) (fun (n : string) -> (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (n, sp))) dtb__359) sp))))))))
+) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) (((((((v_resolveGlobal modules) label) prefix) ns) imports) scope) dtb__352))) (fun (n : string) -> (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (n, sp))) dtb__353) sp))))))))
   | _ -> failwith "DT: impossible branch"
 ))))
   | _ -> failwith "DT: impossible branch"
-))
+)))
 
-# 1166 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1163 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_resolveDoBindTry = (fun (mc0 : Base_dSource.t_Span) (mc1 : Loader_dModules.t_Module B_dData_dList.t_List) (mc2 : string) (mc3 : string) (mc4 : Loader_dModules.t_Namespaces) (mc5 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc6 : string B_dData_dList.t_List) (mc7 : string B_dData_dList.t_List) -> (match mc7 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__364, dtb__365) -> (match dtb__365 with
-  | B_dData_dList.C_List_Nil -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan mc0)) (((((((v_resolveGlobal mc1) mc2) mc3) mc4) mc5) mc6) dtb__364))
-  | _ -> (match (((((((v_resolveGlobal mc1) mc2) mc3) mc4) mc5) mc6) dtb__364) with
-  | Base_dDiag.C_Check_OkC (dtb__366) -> (Base_dDiag.C_Check_OkC (dtb__366))
-  | Base_dDiag.C_Check_ErrC (dtb__367) -> ((((((((v_resolveDoBindTry mc0) mc1) mc2) mc3) mc4) mc5) mc6) dtb__365)
+  | B_dData_dList.C_List__x58__x58_ (dtb__358, dtb__359) -> (match dtb__359 with
+  | B_dData_dList.C_List_Nil -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan mc0)) (((((((v_resolveGlobal mc1) mc2) mc3) mc4) mc5) mc6) dtb__358))
+  | _ -> (match (((((((v_resolveGlobal mc1) mc2) mc3) mc4) mc5) mc6) dtb__358) with
+  | Base_dDiag.C_Check_OkC (dtb__360) -> (Base_dDiag.C_Check_OkC (dtb__360))
+  | Base_dDiag.C_Check_ErrC (dtb__361) -> ((((((((v_resolveDoBindTry mc0) mc1) mc2) mc3) mc4) mc5) mc6) dtb__359)
   | _ -> failwith "DT: impossible branch"
 )
 )
@@ -903,88 +894,88 @@ let rec v_resolveDoBindTry = (fun (mc0 : Base_dSource.t_Span) (mc1 : Loader_dMod
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1160 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1157 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveDoBind = (fun (blockSpan : Base_dSource.t_Span) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) -> ((((((((v_resolveDoBindTry blockSpan) modules) label) prefix) ns) imports) scope) v_doBindNameCandidates))
 
-# 854 "Vuna/Compiler/Loader/Resolve.vuna"
+# 851 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_resolveBindingSig = (fun (mc0 : int) (mc1 : Loader_dModules.t_Module B_dData_dList.t_List) (mc2 : string) (mc3 : string) (mc4 : Loader_dModules.t_Namespaces) (mc5 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc6 : string B_dData_dList.t_List) (mc7 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (match mc7 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__368) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) (dtb__368).Frontend_dAst.f_BindingSig_sigType)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ Frontend_dAst.f_BindingSig_sigType = ty2; Frontend_dAst.f_BindingSig_sigRef = (dtb__368).Frontend_dAst.f_BindingSig_sigRef }))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__362) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) (dtb__362).Frontend_dAst.f_BindingSig_sigType)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ Frontend_dAst.f_BindingSig_sigType = ty2; Frontend_dAst.f_BindingSig_sigRef = (dtb__362).Frontend_dAst.f_BindingSig_sigRef }))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))
-# 862 "Vuna/Compiler/Loader/Resolve.vuna"
+# 859 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveBindingValue = (fun (mc0 : int) (mc1 : Loader_dModules.t_Module B_dData_dList.t_List) (mc2 : string) (mc3 : string) (mc4 : Loader_dModules.t_Namespaces) (mc5 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc6 : string B_dData_dList.t_List) (mc7 : Frontend_dAst.t_BindingValue) -> (match mc7 with
-  | Frontend_dAst.C_BindingValue_BClauses (dtb__369) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (c : Frontend_dAst.t_LocalClause) -> ((((((((v_resolveLocalClause (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) c))) dtb__369)) (fun (cs : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_BindingValue_BClauses (cs))))))
-  | Frontend_dAst.C_BindingValue_BVal (dtb__370) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) dtb__370)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_BindingValue_BVal (e2))))))
+  | Frontend_dAst.C_BindingValue_BClauses (dtb__363) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (c : Frontend_dAst.t_LocalClause) -> ((((((((v_resolveLocalClause (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) c))) dtb__363)) (fun (cs : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_BindingValue_BClauses (cs))))))
+  | Frontend_dAst.C_BindingValue_BVal (dtb__364) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) dtb__364)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_BindingValue_BVal (e2))))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 873 "Vuna/Compiler/Loader/Resolve.vuna"
+# 870 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveLocalClause = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (clause : Frontend_dAst.t_LocalClause) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else ((Base_dCommon.v_bind (((((((v_resolveLocalPats (fuel - 1)) modules) label) prefix) ns) imports) (clause).Frontend_dAst.f_LocalClause_lcPats)) (fun (p : (Frontend_dAst.t_Pat B_dData_dList.t_List, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match p with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__371; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__372 } -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__372) scope)) (clause).Frontend_dAst.f_LocalClause_lcBody)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_LocalClause_lcPats = dtb__371; Frontend_dAst.f_LocalClause_lcBody = body2; Frontend_dAst.f_LocalClause_lcRef = (clause).Frontend_dAst.f_LocalClause_lcRef; Frontend_dAst.f_LocalClause_lcHead = (clause).Frontend_dAst.f_LocalClause_lcHead }))))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__365; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__366 } -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__366) scope)) (clause).Frontend_dAst.f_LocalClause_lcBody)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_LocalClause_lcPats = dtb__365; Frontend_dAst.f_LocalClause_lcBody = body2; Frontend_dAst.f_LocalClause_lcRef = (clause).Frontend_dAst.f_LocalClause_lcRef; Frontend_dAst.f_LocalClause_lcHead = (clause).Frontend_dAst.f_LocalClause_lcHead }))))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 902 "Vuna/Compiler/Loader/Resolve.vuna"
+# 899 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveLet = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (rec_u : bool) (binds : Frontend_dAst.t_Binding B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (if rec_u then (((((((((v_resolveRecLet (fuel - 1)) modules) label) prefix) ns) imports) scope) binds) body) else (((((((((v_resolveLetSeq (fuel - 1)) modules) label) prefix) ns) imports) scope) binds) body))))
-# 911 "Vuna/Compiler/Loader/Resolve.vuna"
+# 908 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveLetSeq = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (binds : Frontend_dAst.t_Binding B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (match binds with
   | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) body)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = b }))))
-  | B_dData_dList.C_List__x58__x58_ (dtb__373, dtb__374) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingSig (fuel - 1)) modules) label) prefix) ns) imports) scope) (dtb__373).Frontend_dAst.f_Binding_bindSig)) (fun (sig2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingValue (fuel - 1)) modules) label) prefix) ns) imports) scope) (dtb__373).Frontend_dAst.f_Binding_bindValue)) (fun (value2 : Frontend_dAst.t_BindingValue) -> ((Base_dCommon.v_bind (((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports) (dtb__373).Frontend_dAst.f_Binding_bindPat)) (fun (p : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match p with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__375; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__376 } -> ((Base_dCommon.v_bind (((((((((v_resolveLetSeq (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__376) scope)) dtb__374) body)) (fun (r : (Frontend_dAst.t_Binding B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2) -> (match r with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__377; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__378 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = dtb__375; Frontend_dAst.f_Binding_bindValue = value2; Frontend_dAst.f_Binding_bindSig = sig2; Frontend_dAst.f_Binding_bindRef = (dtb__373).Frontend_dAst.f_Binding_bindRef }, dtb__377)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__378 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__367, dtb__368) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingSig (fuel - 1)) modules) label) prefix) ns) imports) scope) (dtb__367).Frontend_dAst.f_Binding_bindSig)) (fun (sig2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingValue (fuel - 1)) modules) label) prefix) ns) imports) scope) (dtb__367).Frontend_dAst.f_Binding_bindValue)) (fun (value2 : Frontend_dAst.t_BindingValue) -> ((Base_dCommon.v_bind (((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports) (dtb__367).Frontend_dAst.f_Binding_bindPat)) (fun (p : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match p with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__369; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__370 } -> ((Base_dCommon.v_bind (((((((((v_resolveLetSeq (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__370) scope)) dtb__368) body)) (fun (r : (Frontend_dAst.t_Binding B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2) -> (match r with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__371; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__372 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = dtb__369; Frontend_dAst.f_Binding_bindValue = value2; Frontend_dAst.f_Binding_bindSig = sig2; Frontend_dAst.f_Binding_bindRef = (dtb__367).Frontend_dAst.f_Binding_bindRef }, dtb__371)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__372 }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )))))))
   | _ -> failwith "DT: impossible branch"
 )))
-# 937 "Vuna/Compiler/Loader/Resolve.vuna"
+# 934 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveRecLet = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (binds : Frontend_dAst.t_Binding B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (let nd_uscrut9 = ((((((v_collectRecBinds modules) label) prefix) ns) imports) binds) in (match nd_uscrut9 with
-  | Base_dDiag.C_Check_OkC (dtb__379) -> (match dtb__379 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__380; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__381 } -> (let scope2 = ((B_dData_dList.v_append dtb__380) scope) in ((Base_dCommon.v_bind ((((((((v_resolveRecValues (fuel - 1)) modules) label) prefix) ns) imports) scope2) dtb__381)) (fun (values2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope2) body)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = values2; B_dData_dTuple.f_Tuple2_t2_u1 = b })))))))
+  | Base_dDiag.C_Check_OkC (dtb__373) -> (match dtb__373 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__374; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__375 } -> (let scope2 = ((B_dData_dList.v_append dtb__374) scope) in ((Base_dCommon.v_bind ((((((((v_resolveRecValues (fuel - 1)) modules) label) prefix) ns) imports) scope2) dtb__375)) (fun (values2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope2) body)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = values2; B_dData_dTuple.f_Tuple2_t2_u1 = b })))))))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__382) -> (Base_dDiag.C_Check_ErrC (dtb__382))
+  | Base_dDiag.C_Check_ErrC (dtb__376) -> (Base_dDiag.C_Check_ErrC (dtb__376))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 965 "Vuna/Compiler/Loader/Resolve.vuna"
+# 962 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveRecValues = (fun (mc0 : int) (mc1 : Loader_dModules.t_Module B_dData_dList.t_List) (mc2 : string) (mc3 : string) (mc4 : Loader_dModules.t_Namespaces) (mc5 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc6 : string B_dData_dList.t_List) (mc7 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (match mc7 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__383, dtb__384) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "resolver") else ((Base_dCommon.v_bind ((((((((v_resolveBindingSig (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) (dtb__383).Frontend_dAst.f_Binding_bindSig)) (fun (sig2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingValue (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) (dtb__383).Frontend_dAst.f_Binding_bindValue)) (fun (value2 : Frontend_dAst.t_BindingValue) -> ((Base_dCommon.v_bind ((((((((v_resolveRecValues (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) dtb__384)) (fun (tail : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = (dtb__383).Frontend_dAst.f_Binding_bindPat; Frontend_dAst.f_Binding_bindValue = value2; Frontend_dAst.f_Binding_bindSig = sig2; Frontend_dAst.f_Binding_bindRef = (dtb__383).Frontend_dAst.f_Binding_bindRef }, tail)))))))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__377, dtb__378) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "resolver") else ((Base_dCommon.v_bind ((((((((v_resolveBindingSig (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) (dtb__377).Frontend_dAst.f_Binding_bindSig)) (fun (sig2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingValue (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) (dtb__377).Frontend_dAst.f_Binding_bindValue)) (fun (value2 : Frontend_dAst.t_BindingValue) -> ((Base_dCommon.v_bind ((((((((v_resolveRecValues (mc0 - 1)) mc1) mc2) mc3) mc4) mc5) mc6) dtb__378)) (fun (tail : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = (dtb__377).Frontend_dAst.f_Binding_bindPat; Frontend_dAst.f_Binding_bindValue = value2; Frontend_dAst.f_Binding_bindSig = sig2; Frontend_dAst.f_Binding_bindRef = (dtb__377).Frontend_dAst.f_Binding_bindRef }, tail)))))))))))
   | B_dData_dList.C_List_Nil -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "resolver") else (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)))
   | _ -> failwith "DT: impossible branch"
 ))
-# 1080 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1077 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveExpr = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (expr : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (match (v_normalizeSyntaxNames expr) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__385) -> ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__385)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__379) -> ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__379)
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((((v_resolveExprRaw fuel) modules) label) prefix) ns) imports) scope) expr)
   | _ -> failwith "DT: impossible branch"
 )))
-# 1089 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1086 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveExprRaw = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (expr : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (match expr with
-  | Frontend_dAst.C_Expr_EVar (dtb__386, dtb__387) -> (if (Frontend_dReserved.v_isHoleName dtb__386) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__386, dtb__387)))) else (if (if ((B_dData_dString.v_startsWith "!") dtb__386) then ((String.length dtb__386) > 1) else false) then ((v_hiddenRef dtb__386) dtb__387) else (if (Frontend_dReserved.v_isMacroRefName dtb__386) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_macroRefTarget dtb__386), dtb__387)))) else (if (Frontend_dReserved.v_isMacroSyntaxName dtb__386) then (Base_dDiag.v_icInternal ("unexpanded macro invocation " ^ dtb__386)) else (if (Frontend_dReserved.v_isInternalSyntaxName dtb__386) then (if (((v_isAllowedInternalName ns) prefix) dtb__386) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__386, dtb__387)))) else ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__387))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownVariable (dtb__386))) dtb__386))) else (if (Base_dSource.v_containsDot dtb__386) then ((((((((v_resolveDottedExpr modules) label) prefix) ns) imports) scope) dtb__386) dtb__387) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__387))) (((((((v_resolveGlobal modules) label) prefix) ns) imports) scope) dtb__386))) (fun (n : string) -> (((((v_checkDebugConstruct (ns).Loader_dModules.f_Namespaces_nsRelease) dtb__387) dtb__386) n) scope)))))))))
-  | Frontend_dAst.C_Expr_EInt (dtb__388, dtb__389) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EInt (dtb__388, dtb__389))))
-  | Frontend_dAst.C_Expr_EStr (dtb__390, dtb__391) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EStr (dtb__390, dtb__391))))
-  | Frontend_dAst.C_Expr_EFloat (dtb__392, dtb__393) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EFloat (dtb__392, dtb__393))))
-  | Frontend_dAst.C_Expr_EInterp (dtb__394, dtb__395) -> ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapInterpExpr (((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope)) dtb__394)) (fun (ps : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((v_lowerTemplate dtb__395) ps)))))
-  | Frontend_dAst.C_Expr_ELam (dtb__396, dtb__397, dtb__398) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__398))) ((Base_dCommon.v_traverse (v_checkBinder label)) ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) dtb__396)))) (fun (_u : string B_dData_dList.t_List) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_ELam (dtb__396, dtb__397, dtb__398)))))
-  | Frontend_dAst.C_Expr_EApp (dtb__399, dtb__400, dtb__401) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_EApp (dtb__399, dtb__400, dtb__401)))
-  | Frontend_dAst.C_Expr_EPi (dtb__402, dtb__403, dtb__404, dtb__405, dtb__406, dtb__407) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_EPi (dtb__402, dtb__403, dtb__404, dtb__405, dtb__406, dtb__407)))
-  | Frontend_dAst.C_Expr_ELet (dtb__408, dtb__409, dtb__410, dtb__411) -> ((Base_dCommon.v_bind ((((((((((v_resolveLet (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__410) dtb__408) dtb__409)) (fun (r : (Frontend_dAst.t_Binding B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2) -> (match r with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__412; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__413 } -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELet (dtb__412, dtb__413, dtb__410, dtb__411))))
+  | Frontend_dAst.C_Expr_EVar (dtb__380, dtb__381) -> (if (Frontend_dReserved.v_isHoleName dtb__380) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__380, dtb__381)))) else (if (if ((B_dData_dString.v_startsWith "!") dtb__380) then ((String.length dtb__380) > 1) else false) then ((v_hiddenRef dtb__380) dtb__381) else (if (Frontend_dReserved.v_isMacroRefName dtb__380) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_macroRefTarget dtb__380), dtb__381)))) else (if (Frontend_dReserved.v_isMacroSyntaxName dtb__380) then (Base_dDiag.v_icInternal ("unexpanded macro invocation " ^ dtb__380)) else (if (Frontend_dReserved.v_isInternalSyntaxName dtb__380) then (if (((v_isAllowedInternalName ns) prefix) dtb__380) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__380, dtb__381)))) else ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__381))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownVariable (dtb__380))) dtb__380))) else (if (Base_dSource.v_containsDot dtb__380) then ((((((((v_resolveDottedExpr modules) label) prefix) ns) imports) scope) dtb__380) dtb__381) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__381))) (((((((v_resolveGlobal modules) label) prefix) ns) imports) scope) dtb__380))) (fun (n : string) -> (((((v_checkDebugConstruct (ns).Loader_dModules.f_Namespaces_nsRelease) dtb__381) dtb__380) n) scope)))))))))
+  | Frontend_dAst.C_Expr_EInt (dtb__382, dtb__383) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EInt (dtb__382, dtb__383))))
+  | Frontend_dAst.C_Expr_EStr (dtb__384, dtb__385) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EStr (dtb__384, dtb__385))))
+  | Frontend_dAst.C_Expr_EFloat (dtb__386, dtb__387) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EFloat (dtb__386, dtb__387))))
+  | Frontend_dAst.C_Expr_EInterp (dtb__388, dtb__389) -> ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapInterpExpr (((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope)) dtb__388)) (fun (ps : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((v_lowerTemplate dtb__389) ps)))))
+  | Frontend_dAst.C_Expr_ELam (dtb__390, dtb__391, dtb__392) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__392))) ((Base_dCommon.v_traverse (v_checkBinder label)) ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) dtb__390)))) (fun (_u : string B_dData_dList.t_List) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_ELam (dtb__390, dtb__391, dtb__392)))))
+  | Frontend_dAst.C_Expr_EApp (dtb__393, dtb__394, dtb__395) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_EApp (dtb__393, dtb__394, dtb__395)))
+  | Frontend_dAst.C_Expr_EPi (dtb__396, dtb__397, dtb__398, dtb__399, dtb__400, dtb__401) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_EPi (dtb__396, dtb__397, dtb__398, dtb__399, dtb__400, dtb__401)))
+  | Frontend_dAst.C_Expr_ELet (dtb__402, dtb__403, dtb__404, dtb__405) -> ((Base_dCommon.v_bind ((((((((((v_resolveLet (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__404) dtb__402) dtb__403)) (fun (r : (Frontend_dAst.t_Binding B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2) -> (match r with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__406; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__407 } -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELet (dtb__406, dtb__407, dtb__404, dtb__405))))
   | _ -> failwith "DT: impossible branch"
 )))
-  | Frontend_dAst.C_Expr_ECase (dtb__414, dtb__415, dtb__416) -> ((((Frontend_dAstWalk.v_mapScopedExprPat ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) ((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_ECase (dtb__414, dtb__415, dtb__416)))
-  | Frontend_dAst.C_Expr_EIf (dtb__417, dtb__418, dtb__419, dtb__420) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_EIf (dtb__417, dtb__418, dtb__419, dtb__420)))
-  | Frontend_dAst.C_Expr_EField (dtb__421, dtb__422, dtb__423) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_EField (dtb__421, dtb__422, dtb__423)))
-  | Frontend_dAst.C_Expr_ERecord (dtb__424, dtb__425, dtb__426) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__426))) ((((((v_resolveCtor modules) label) prefix) ns) imports) dtb__424))) (fun (name2 : string) -> ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapFieldExprs (((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope)) dtb__425)) (fun (fs : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ERecord (name2, fs, dtb__426))))))))
-  | Frontend_dAst.C_Expr_ERecUpdate (dtb__427, dtb__428, dtb__429) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_ERecUpdate (dtb__427, dtb__428, dtb__429)))
-  | Frontend_dAst.C_Expr_EDo (dtb__430, dtb__431) -> (((((((((v_resolveDo (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__430) (Frontend_dAst.v_nodeRefSpan dtb__431))
+  | Frontend_dAst.C_Expr_ECase (dtb__408, dtb__409, dtb__410) -> ((((Frontend_dAstWalk.v_mapScopedExprPat ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) ((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_ECase (dtb__408, dtb__409, dtb__410)))
+  | Frontend_dAst.C_Expr_EIf (dtb__411, dtb__412, dtb__413, dtb__414) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_EIf (dtb__411, dtb__412, dtb__413, dtb__414)))
+  | Frontend_dAst.C_Expr_EField (dtb__415, dtb__416, dtb__417) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_EField (dtb__415, dtb__416, dtb__417)))
+  | Frontend_dAst.C_Expr_ERecord (dtb__418, dtb__419, dtb__420) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__420))) ((((((v_resolveCtor modules) label) prefix) ns) imports) dtb__418))) (fun (name2 : string) -> ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapFieldExprs (((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope)) dtb__419)) (fun (fs : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ERecord (name2, fs, dtb__420))))))))
+  | Frontend_dAst.C_Expr_ERecUpdate (dtb__421, dtb__422, dtb__423) -> (((Frontend_dAstWalk.v_mapScopedExpr ((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports)) scope) (Frontend_dAst.C_Expr_ERecUpdate (dtb__421, dtb__422, dtb__423)))
+  | Frontend_dAst.C_Expr_EDo (dtb__424, dtb__425) -> (((((((((v_resolveDo (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__424) (Frontend_dAst.v_nodeRefSpan dtb__425))
   | _ -> failwith "DT: impossible branch"
 )))
-# 1139 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1136 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveDo = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (stmts : Frontend_dAst.t_DoStmt B_dData_dList.t_List) (blockSpan : Base_dSource.t_Span) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (let nd_uscrut9 = stmts in (match nd_uscrut9 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__432, dtb__433) -> (match dtb__432 with
-  | Frontend_dAst.C_DoStmt_DExpr (dtb__434, dtb__435) -> (match dtb__433 with
-  | B_dData_dList.C_List_Nil -> ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__434)
+  | B_dData_dList.C_List__x58__x58_ (dtb__426, dtb__427) -> (match dtb__426 with
+  | Frontend_dAst.C_DoStmt_DExpr (dtb__428, dtb__429) -> (match dtb__427 with
+  | B_dData_dList.C_List_Nil -> ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__428)
   | _ -> ((Base_dCommon.v_bind (((((((v_resolveDoBind blockSpan) modules) label) prefix) ns) imports) scope)) (fun (bindName : string) -> ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) scope) bindName) stmts) blockSpan)))
 )
   | _ -> ((Base_dCommon.v_bind (((((((v_resolveDoBind blockSpan) modules) label) prefix) ns) imports) scope)) (fun (bindName : string) -> ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) scope) bindName) stmts) blockSpan)))
@@ -992,36 +983,36 @@ and v_resolveDo = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_
   | B_dData_dList.C_List_Nil -> ((Base_dDiagnostics_dFrontend.v_psErr0At blockSpan) Base_dDiagnostics_dFrontend.C_PsDiag_DoBlockNeedsStatement)
   | _ -> failwith "DT: impossible branch"
 ))))
-# 1186 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1183 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveDoChain = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (bindName : string) (stmts : Frontend_dAst.t_DoStmt B_dData_dList.t_List) (blockSpan : Base_dSource.t_Span) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (let nd_uscrut10 = stmts in (match nd_uscrut10 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__436, dtb__437) -> (match dtb__436 with
-  | Frontend_dAst.C_DoStmt_DBind (dtb__438, dtb__439, dtb__440) -> (match dtb__438 with
-  | Frontend_dAst.C_Pat_PWild (dtb__441) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__439)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) scope) bindName) dtb__437) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsDoIgnore (bindName))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440)))), (B_dData_dList.C_List__x58__x58_ (e2, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = "_"; B_dData_dTuple.f_Tuple2_t2_u1 = Base_dSource.v_spanEmpty }, B_dData_dList.C_List_Nil)), tail, (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440)))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440))))))))))
-  | Frontend_dAst.C_Pat_PVar (dtb__442, dtb__443) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__439)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) (B_dData_dList.C_List__x58__x58_ (dtb__442, scope))) bindName) dtb__437) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsDoBind (bindName))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440)))), (B_dData_dList.C_List__x58__x58_ (e2, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__442; B_dData_dTuple.f_Tuple2_t2_u1 = ((Base_dSource.v_spanAtName dtb__442) (Frontend_dAst.v_nodeRefSpan dtb__443)) }, B_dData_dList.C_List_Nil)), tail, (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440)))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440))))))))))
-  | _ -> ((Base_dCommon.v_bind (((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__438)) (fun (rp : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match rp with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__444; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__445 } -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__439)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__445) scope)) bindName) dtb__437) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsDoBind (bindName))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440)))), (B_dData_dList.C_List__x58__x58_ (e2, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Frontend_dReserved.v_doPatternBinderName; B_dData_dTuple.f_Tuple2_t2_u1 = Base_dSource.v_spanEmpty }, B_dData_dList.C_List_Nil)), (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar (Frontend_dReserved.v_doPatternBinderName, (Frontend_dAst.v_detachedNodeRef Base_dSource.v_spanEmpty))), (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = dtb__444; Frontend_dAst.f_Alt_altBody = tail; Frontend_dAst.f_Alt_altRef = Frontend_dAst.v_noNodeRef }, B_dData_dList.C_List_Nil)), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440)))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__440))))))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__430, dtb__431) -> (match dtb__430 with
+  | Frontend_dAst.C_DoStmt_DBind (dtb__432, dtb__433, dtb__434) -> (match dtb__432 with
+  | Frontend_dAst.C_Pat_PWild (dtb__435) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__433)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) scope) bindName) dtb__431) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsDoIgnore (bindName))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434)))), (B_dData_dList.C_List__x58__x58_ (e2, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = "_"; B_dData_dTuple.f_Tuple2_t2_u1 = Base_dSource.v_spanEmpty }, B_dData_dList.C_List_Nil)), tail, (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434)))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434))))))))))
+  | Frontend_dAst.C_Pat_PVar (dtb__436, dtb__437) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__433)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) (B_dData_dList.C_List__x58__x58_ (dtb__436, scope))) bindName) dtb__431) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsDoBind (bindName))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434)))), (B_dData_dList.C_List__x58__x58_ (e2, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__436; B_dData_dTuple.f_Tuple2_t2_u1 = ((Base_dSource.v_spanAtName dtb__436) (Frontend_dAst.v_nodeRefSpan dtb__437)) }, B_dData_dList.C_List_Nil)), tail, (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434)))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434))))))))))
+  | _ -> ((Base_dCommon.v_bind (((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__432)) (fun (rp : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match rp with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__438; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__439 } -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__433)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__439) scope)) bindName) dtb__431) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsDoBind (bindName))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434)))), (B_dData_dList.C_List__x58__x58_ (e2, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Frontend_dReserved.v_doPatternBinderName; B_dData_dTuple.f_Tuple2_t2_u1 = Base_dSource.v_spanEmpty }, B_dData_dList.C_List_Nil)), (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar (Frontend_dReserved.v_doPatternBinderName, (Frontend_dAst.v_detachedNodeRef Base_dSource.v_spanEmpty))), (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = dtb__438; Frontend_dAst.f_Alt_altBody = tail; Frontend_dAst.f_Alt_altRef = Frontend_dAst.v_noNodeRef }, B_dData_dList.C_List_Nil)), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434)))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__434))))))))))
   | _ -> failwith "DT: impossible branch"
 )))
 )
-  | Frontend_dAst.C_DoStmt_DLet (dtb__446, dtb__447) -> ((Base_dCommon.v_bind ((((((((v_resolveDoLet (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__446)) (fun (r : (Frontend_dAst.t_Binding B_dData_dList.t_List, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__448; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__449 } -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__449) scope)) bindName) dtb__437) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELet (dtb__448, tail, false, (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__447))))))))
+  | Frontend_dAst.C_DoStmt_DLet (dtb__440, dtb__441) -> ((Base_dCommon.v_bind ((((((((v_resolveDoLet (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__440)) (fun (r : (Frontend_dAst.t_Binding B_dData_dList.t_List, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__442; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__443 } -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__443) scope)) bindName) dtb__431) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELet (dtb__442, tail, false, (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__441))))))))
   | _ -> failwith "DT: impossible branch"
 )))
-  | Frontend_dAst.C_DoStmt_DExpr (dtb__450, dtb__451) -> (match dtb__437 with
-  | B_dData_dList.C_List_Nil -> ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__450)
-  | _ -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__450)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) scope) bindName) dtb__437) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsDoIgnore (bindName))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__451)))), (B_dData_dList.C_List__x58__x58_ (e2, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = "_"; B_dData_dTuple.f_Tuple2_t2_u1 = Base_dSource.v_spanEmpty }, B_dData_dList.C_List_Nil)), tail, (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__451)))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__451))))))))))
+  | Frontend_dAst.C_DoStmt_DExpr (dtb__444, dtb__445) -> (match dtb__431 with
+  | B_dData_dList.C_List_Nil -> ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__444)
+  | _ -> ((Base_dCommon.v_bind ((((((((v_resolveExpr (fuel - 1)) modules) label) prefix) ns) imports) scope) dtb__444)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((((v_resolveDoChain (fuel - 1)) modules) label) prefix) ns) imports) scope) bindName) dtb__431) blockSpan)) (fun (tail : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsDoIgnore (bindName))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__445)))), (B_dData_dList.C_List__x58__x58_ (e2, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = "_"; B_dData_dTuple.f_Tuple2_t2_u1 = Base_dSource.v_spanEmpty }, B_dData_dList.C_List_Nil)), tail, (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__445)))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_nodeRefSpan dtb__445))))))))))
 )
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> ((Base_dDiagnostics_dFrontend.v_psErr0At blockSpan) Base_dDiagnostics_dFrontend.C_PsDiag_DoBlockNeedsStatement)
   | _ -> failwith "DT: impossible branch"
 ))))
-# 1215 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1212 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveDoLet = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (scope : string B_dData_dList.t_List) (binds : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (match binds with
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }))
-  | B_dData_dList.C_List__x58__x58_ (dtb__452, dtb__453) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingSig (fuel - 1)) modules) label) prefix) ns) imports) scope) (dtb__452).Frontend_dAst.f_Binding_bindSig)) (fun (sig2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingValue (fuel - 1)) modules) label) prefix) ns) imports) scope) (dtb__452).Frontend_dAst.f_Binding_bindValue)) (fun (value2 : Frontend_dAst.t_BindingValue) -> ((Base_dCommon.v_bind (((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports) (dtb__452).Frontend_dAst.f_Binding_bindPat)) (fun (p : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match p with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__454; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__455 } -> ((Base_dCommon.v_bind ((((((((v_resolveDoLet (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__455) scope)) dtb__453)) (fun (r : (Frontend_dAst.t_Binding B_dData_dList.t_List, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__456; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__457 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = dtb__454; Frontend_dAst.f_Binding_bindValue = value2; Frontend_dAst.f_Binding_bindSig = sig2; Frontend_dAst.f_Binding_bindRef = (dtb__452).Frontend_dAst.f_Binding_bindRef }, dtb__456)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__455) dtb__457) }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__446, dtb__447) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingSig (fuel - 1)) modules) label) prefix) ns) imports) scope) (dtb__446).Frontend_dAst.f_Binding_bindSig)) (fun (sig2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> ((Base_dCommon.v_bind ((((((((v_resolveBindingValue (fuel - 1)) modules) label) prefix) ns) imports) scope) (dtb__446).Frontend_dAst.f_Binding_bindValue)) (fun (value2 : Frontend_dAst.t_BindingValue) -> ((Base_dCommon.v_bind (((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports) (dtb__446).Frontend_dAst.f_Binding_bindPat)) (fun (p : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match p with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__448; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__449 } -> ((Base_dCommon.v_bind ((((((((v_resolveDoLet (fuel - 1)) modules) label) prefix) ns) imports) ((B_dData_dList.v_append dtb__449) scope)) dtb__447)) (fun (r : (Frontend_dAst.t_Binding B_dData_dList.t_List, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__450; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__451 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = dtb__448; Frontend_dAst.f_Binding_bindValue = value2; Frontend_dAst.f_Binding_bindSig = sig2; Frontend_dAst.f_Binding_bindRef = (dtb__446).Frontend_dAst.f_Binding_bindRef }, dtb__450)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__449) dtb__451) }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -1029,25 +1020,25 @@ and v_resolveDoLet = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dDa
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1420 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1417 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_typeProjectionBase = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (bound : string B_dData_dList.t_List) (head : string) -> (match (((((((v_resolveGlobal modules) label) prefix) ns) imports) bound) head) with
-  | Base_dDiag.C_Check_OkC (dtb__458) -> dtb__458
-  | Base_dDiag.C_Check_ErrC (dtb__459) -> head
+  | Base_dDiag.C_Check_OkC (dtb__452) -> dtb__452
+  | Base_dDiag.C_Check_ErrC (dtb__453) -> head
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1399 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1396 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveDottedTypeExpr = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (bound : string B_dData_dList.t_List) (name : string) (sp : Frontend_dAst.t_NodeRef) -> (match (Base_dSource.v_splitOnDot name) with
   | B_dData_dList.C_List_Nil -> (Base_dDiag.v_icInternal "empty dotted name")
-  | B_dData_dList.C_List__x58__x58_ (dtb__460, dtb__461) -> (if ((B_dData_dList.v_memName dtb__460) bound) then (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (dtb__460, sp))) dtb__461) sp))) else (if (v_isLowerTypeName dtb__460) then (match (((((v_dottedFieldSelector prefix) ns) dtb__460) dtb__461) sp) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__462) -> (Base_dDiag.C_Check_OkC (dtb__462))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar ((((((((v_typeProjectionBase modules) label) prefix) ns) imports) bound) dtb__460), sp))) dtb__461) sp)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__454, dtb__455) -> (if ((B_dData_dList.v_memName dtb__454) bound) then (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar (dtb__454, sp))) dtb__455) sp))) else (if (v_isLowerTypeName dtb__454) then (match (((((v_dottedFieldSelector prefix) ns) dtb__454) dtb__455) sp) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__456) -> (Base_dDiag.C_Check_OkC (dtb__456))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ((((v_foldFieldChain (Frontend_dAst.C_Expr_EVar ((((((((v_typeProjectionBase modules) label) prefix) ns) imports) bound) dtb__454), sp))) dtb__455) sp)))
   | _ -> failwith "DT: impossible branch"
 ) else (match ((((((v_resolveTypeName modules) label) prefix) ns) imports) name) with
-  | Base_dDiag.C_Check_OkC (dtb__463) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__463, sp))))
-  | Base_dDiag.C_Check_ErrC (dtb__464) -> (match (((((v_dottedFieldSelector prefix) ns) dtb__460) dtb__461) sp) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__465) -> (Base_dDiag.C_Check_OkC (dtb__465))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) (Base_dDiag.C_Check_ErrC (dtb__464)))
+  | Base_dDiag.C_Check_OkC (dtb__457) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__457, sp))))
+  | Base_dDiag.C_Check_ErrC (dtb__458) -> (match (((((v_dottedFieldSelector prefix) ns) dtb__454) dtb__455) sp) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__459) -> (Base_dDiag.C_Check_OkC (dtb__459))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan sp))) (Base_dDiag.C_Check_ErrC (dtb__458)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -1055,115 +1046,115 @@ let v_resolveDottedTypeExpr = (fun (modules : Loader_dModules.t_Module B_dData_d
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1461 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1458 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_resolveTypeExprScoped = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (bound : string B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (match (v_normalizeTypeSyntaxNames ty) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__466) -> ((((((((v_resolveTypeExprScoped (fuel - 1)) modules) label) prefix) ns) imports) bound) dtb__466)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__460) -> ((((((((v_resolveTypeExprScoped (fuel - 1)) modules) label) prefix) ns) imports) bound) dtb__460)
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((((v_resolveTypeExprScopedRaw fuel) modules) label) prefix) ns) imports) bound) ty)
   | _ -> failwith "DT: impossible branch"
 )))
-# 1478 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1475 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveTypeExprScopedRaw = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (bound : string B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "resolver") else (let nd_uscrut8 = ty in (match nd_uscrut8 with
-  | Frontend_dAst.C_Expr_EPi (dtb__467, dtb__468, dtb__469, dtb__470, dtb__471, dtb__472) -> ((Base_dCommon.v_bind ((((((((v_resolveTypeExprScoped (fuel - 1)) modules) label) prefix) ns) imports) bound) dtb__470)) (fun (dom2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((v_resolveTypeExprScoped (fuel - 1)) modules) label) prefix) ns) imports) (B_dData_dList.C_List__x58__x58_ (dtb__467, bound))) dtb__471)) (fun (cod2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EPi (dtb__467, dtb__468, dtb__469, dom2, cod2, dtb__472))))))))
-  | Frontend_dAst.C_Expr_EApp (dtb__473, dtb__474, dtb__475) -> (match dtb__473 with
-  | Frontend_dAst.C_Expr_EVar (dtb__476, dtb__477) -> (if (v_isUniverseName dtb__476) then (Base_dDiag.C_Check_OkC (ty)) else ((((((((((v_resolveTypeApp fuel) modules) label) prefix) ns) imports) bound) dtb__473) dtb__474) dtb__475))
-  | _ -> ((((((((((v_resolveTypeApp fuel) modules) label) prefix) ns) imports) bound) dtb__473) dtb__474) dtb__475)
+  | Frontend_dAst.C_Expr_EPi (dtb__461, dtb__462, dtb__463, dtb__464, dtb__465, dtb__466) -> ((Base_dCommon.v_bind ((((((((v_resolveTypeExprScoped (fuel - 1)) modules) label) prefix) ns) imports) bound) dtb__464)) (fun (dom2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((((((((v_resolveTypeExprScoped (fuel - 1)) modules) label) prefix) ns) imports) (B_dData_dList.C_List__x58__x58_ (dtb__461, bound))) dtb__465)) (fun (cod2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EPi (dtb__461, dtb__462, dtb__463, dom2, cod2, dtb__466))))))))
+  | Frontend_dAst.C_Expr_EApp (dtb__467, dtb__468, dtb__469) -> (match dtb__467 with
+  | Frontend_dAst.C_Expr_EVar (dtb__470, dtb__471) -> (if (v_isUniverseName dtb__470) then (Base_dDiag.C_Check_OkC (ty)) else ((((((((((v_resolveTypeApp fuel) modules) label) prefix) ns) imports) bound) dtb__467) dtb__468) dtb__469))
+  | _ -> ((((((((((v_resolveTypeApp fuel) modules) label) prefix) ns) imports) bound) dtb__467) dtb__468) dtb__469)
 )
-  | Frontend_dAst.C_Expr_EVar (dtb__478, dtb__479) -> (if ((B_dData_dList.v_memName dtb__478) bound) then (Base_dDiag.C_Check_OkC (ty)) else (if (Frontend_dReserved.v_isMacroRefName dtb__478) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_macroRefTarget dtb__478), dtb__479)))) else (if (Frontend_dReserved.v_isMacroSyntaxName dtb__478) then (Base_dDiag.v_icInternal ("unexpanded macro invocation " ^ dtb__478)) else (if (Frontend_dReserved.v_isInternalSyntaxName dtb__478) then (if (((v_isAllowedInternalName ns) prefix) dtb__478) then (Base_dDiag.C_Check_OkC (ty)) else ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__479))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownType (dtb__478))) dtb__478))) else (if (Base_dSource.v_containsDot dtb__478) then ((((((((v_resolveDottedTypeExpr modules) label) prefix) ns) imports) bound) dtb__478) dtb__479) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__479))) ((((((v_resolveTypeName modules) label) prefix) ns) imports) dtb__478))) (fun (n : string) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (n, dtb__479)))))))))))
-  | Frontend_dAst.C_Expr_EStr (dtb__480, dtb__481) -> (Base_dDiag.C_Check_OkC (ty))
-  | Frontend_dAst.C_Expr_EInt (dtb__482, dtb__483) -> (Base_dDiag.C_Check_OkC (ty))
+  | Frontend_dAst.C_Expr_EVar (dtb__472, dtb__473) -> (if ((B_dData_dList.v_memName dtb__472) bound) then (Base_dDiag.C_Check_OkC (ty)) else (if (Frontend_dReserved.v_isMacroRefName dtb__472) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_macroRefTarget dtb__472), dtb__473)))) else (if (Frontend_dReserved.v_isMacroSyntaxName dtb__472) then (Base_dDiag.v_icInternal ("unexpanded macro invocation " ^ dtb__472)) else (if (Frontend_dReserved.v_isInternalSyntaxName dtb__472) then (if (((v_isAllowedInternalName ns) prefix) dtb__472) then (Base_dDiag.C_Check_OkC (ty)) else ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__473))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownType (dtb__472))) dtb__472))) else (if (Base_dSource.v_containsDot dtb__472) then ((((((((v_resolveDottedTypeExpr modules) label) prefix) ns) imports) bound) dtb__472) dtb__473) else ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__473))) ((((((v_resolveTypeName modules) label) prefix) ns) imports) dtb__472))) (fun (n : string) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (n, dtb__473)))))))))))
+  | Frontend_dAst.C_Expr_EStr (dtb__474, dtb__475) -> (Base_dDiag.C_Check_OkC (ty))
+  | Frontend_dAst.C_Expr_EInt (dtb__476, dtb__477) -> (Base_dDiag.C_Check_OkC (ty))
   | _ -> (v_invalidTypeExpr ty)
 ))))
-# 1502 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1499 "Vuna/Compiler/Loader/Resolve.vuna"
 and v_resolveTypeApp = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (bound : string B_dData_dList.t_List) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> ((Base_dCommon.v_bind ((((((((v_resolveTypeExprScoped (fuel - 1)) modules) label) prefix) ns) imports) bound) fn)) (fun (fn2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (dtv : Frontend_dAst.t_Expr) -> ((((((((v_resolveTypeExprScoped (fuel - 1)) modules) label) prefix) ns) imports) bound) dtv))) args)) (fun (args2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EApp (fn2, args2, sp)))))))))
 
-# 1443 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1440 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveTypeExpr = (fun (fuel : int) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) -> ((((((((v_resolveTypeExprScoped fuel) modules) label) prefix) ns) imports) B_dData_dList.C_List_Nil) ty))
 
-# 1429 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1426 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveConstraintExpr = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (cx : Frontend_dAst.t_Expr) -> (match (v_constraintHeadOf cx) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__484) -> (match ((((((v_resolveTypeName modules) label) prefix) ns) imports) dtb__484) with
-  | Base_dDiag.C_Check_ErrC (dtb__485) -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_exprSpan cx))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownClass (dtb__484))) dtb__484))
-  | Base_dDiag.C_Check_OkC (dtb__486) -> (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) cx)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__478) -> (match ((((((v_resolveTypeName modules) label) prefix) ns) imports) dtb__478) with
+  | Base_dDiag.C_Check_ErrC (dtb__479) -> ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_exprSpan cx))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_UnknownClass (dtb__478))) dtb__478))
+  | Base_dDiag.C_Check_OkC (dtb__480) -> (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) cx)
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) cx)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1513 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1510 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveCtorSpec = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : string) (mc2 : string) (mc3 : Loader_dModules.t_Namespaces) (mc4 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc5 : string) (mc6 : Frontend_dAst.t_Ctor) -> (match mc6 with
-  | { Frontend_dAst.f_Ctor_ctorName = dtb__487; Frontend_dAst.f_Ctor_ctorType = dtb__488; Frontend_dAst.f_Ctor_ctorArity = dtb__489; Frontend_dAst.f_Ctor_ctorRef = dtb__490 } -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__490))) ((((v_resolveCtorDecl mc1) mc2) mc5) dtb__487))) (fun (c2 : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) dtb__488)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_Ctor_ctorName = c2; Frontend_dAst.f_Ctor_ctorType = ty2; Frontend_dAst.f_Ctor_ctorArity = dtb__489; Frontend_dAst.f_Ctor_ctorRef = dtb__490 }))))))
+  | { Frontend_dAst.f_Ctor_ctorName = dtb__481; Frontend_dAst.f_Ctor_ctorType = dtb__482; Frontend_dAst.f_Ctor_ctorArity = dtb__483; Frontend_dAst.f_Ctor_ctorRef = dtb__484 } -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__484))) ((((v_resolveCtorDecl mc1) mc2) mc5) dtb__481))) (fun (c2 : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) dtb__482)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_Ctor_ctorName = c2; Frontend_dAst.f_Ctor_ctorType = ty2; Frontend_dAst.f_Ctor_ctorArity = dtb__483; Frontend_dAst.f_Ctor_ctorRef = dtb__484 }))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1556 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1553 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveRecordField = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : string) (mc2 : string) (mc3 : Loader_dModules.t_Namespaces) (mc4 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc5 : Frontend_dAst.t_Field) -> (match mc5 with
-  | { Frontend_dAst.f_Field_fieldName = dtb__491; Frontend_dAst.f_Field_fieldType = dtb__492; Frontend_dAst.f_Field_fieldRef = dtb__493 } -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__493))) ((v_checkBinder mc1) dtb__491))) (fun (_u : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) dtb__492)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_Field_fieldName = dtb__491; Frontend_dAst.f_Field_fieldType = ty2; Frontend_dAst.f_Field_fieldRef = dtb__493 }))))))
+  | { Frontend_dAst.f_Field_fieldName = dtb__485; Frontend_dAst.f_Field_fieldType = dtb__486; Frontend_dAst.f_Field_fieldRef = dtb__487 } -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__487))) ((v_checkBinder mc1) dtb__485))) (fun (_u : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) dtb__486)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_Field_fieldName = dtb__485; Frontend_dAst.f_Field_fieldType = ty2; Frontend_dAst.f_Field_fieldRef = dtb__487 }))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1562 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1559 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveClassMethod = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : string) (mc2 : string) (mc3 : Loader_dModules.t_Namespaces) (mc4 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc5 : Frontend_dAst.t_ClassMethod) -> (match mc5 with
-  | { Frontend_dAst.f_ClassMethod_classMethodName = dtb__494; Frontend_dAst.f_ClassMethod_classMethodType = dtb__495; Frontend_dAst.f_ClassMethod_classMethodRef = dtb__496 } -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__496))) (((v_resolveTopName mc1) mc2) dtb__494))) (fun (n : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) dtb__495)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_ClassMethod_classMethodName = n; Frontend_dAst.f_ClassMethod_classMethodType = ty2; Frontend_dAst.f_ClassMethod_classMethodRef = dtb__496 }))))))
+  | { Frontend_dAst.f_ClassMethod_classMethodName = dtb__488; Frontend_dAst.f_ClassMethod_classMethodType = dtb__489; Frontend_dAst.f_ClassMethod_classMethodRef = dtb__490 } -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__490))) (((v_resolveTopName mc1) mc2) dtb__488))) (fun (n : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) dtb__489)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ({ Frontend_dAst.f_ClassMethod_classMethodName = n; Frontend_dAst.f_ClassMethod_classMethodType = ty2; Frontend_dAst.f_ClassMethod_classMethodRef = dtb__490 }))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1568 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1565 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveInstanceMethod = (fun (mc0 : Loader_dModules.t_Module B_dData_dList.t_List) (mc1 : string) (mc2 : string) (mc3 : Loader_dModules.t_Namespaces) (mc4 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc5 : Frontend_dAst.t_Decl) -> (match mc5 with
-  | Frontend_dAst.C_Decl_DFun (dtb__497, dtb__498, dtb__499, dtb__500) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__500))) ((v_checkTopName mc1) dtb__497))) (fun (_u : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolvePattern v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4)) dtb__498)) (fun (parts : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts)) dtb__499)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (dtb__497, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), b, dtb__500))))))))))
-  | Frontend_dAst.C_Decl_DSig (dtb__501, dtb__502, dtb__503, dtb__504) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__504))) ((v_checkTopName mc1) dtb__501))) (fun (_u : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_resolveConstraintExpr mc0) mc1) mc2) mc3) mc4) cx))) dtb__502)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) dtb__503)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DSig (dtb__501, ctx2, ty2, dtb__504))))))))))
+  | Frontend_dAst.C_Decl_DFun (dtb__491, dtb__492, dtb__493, dtb__494) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__494))) ((v_checkTopName mc1) dtb__491))) (fun (_u : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolvePattern v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4)) dtb__492)) (fun (parts : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts)) dtb__493)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (dtb__491, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), b, dtb__494))))))))))
+  | Frontend_dAst.C_Decl_DSig (dtb__495, dtb__496, dtb__497, dtb__498) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__498))) ((v_checkTopName mc1) dtb__495))) (fun (_u : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_resolveConstraintExpr mc0) mc1) mc2) mc3) mc4) cx))) dtb__496)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) mc0) mc1) mc2) mc3) mc4) dtb__497)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DSig (dtb__495, ctx2, ty2, dtb__498))))))))))
   | _ -> (Base_dDiag.v_icInternal "unexpected instance body declaration")
 ))
 
-# 1519 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1516 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveDecl = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (d : Frontend_dAst.t_Decl) -> (match d with
-  | Frontend_dAst.C_Decl_DData (dtb__505, dtb__506, dtb__507, dtb__508, dtb__509, dtb__510, dtb__511, dtb__512, dtb__513, dtb__514) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__514))) (((v_resolveTypeTopName label) prefix) dtb__505))) (fun (dn : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__507)) (fun (kind2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolveCtorSpec modules) label) prefix) ns) imports) dtb__505)) dtb__508)) (fun (ctors2 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolveDataDeriving modules) label) prefix) ns) imports) dtb__505)) dtb__509)) (fun (ds2 : string B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DData (dn, dtb__506, kind2, ctors2, ds2, dtb__510, dtb__511, dtb__512, dtb__513, dtb__514))))))))))))
-  | Frontend_dAst.C_Decl_DRecord (dtb__515, dtb__516, dtb__517, dtb__518, dtb__519, dtb__520, dtb__521) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__521))) (((v_resolveTypeTopName label) prefix) dtb__515))) (fun (dn : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (((((v_resolveRecordField modules) label) prefix) ns) imports)) dtb__517)) (fun (fields2 : Frontend_dAst.t_Field B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (((((v_resolveRecordDeriving modules) label) prefix) ns) imports)) dtb__518)) (fun (ds2 : string B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DRecord (dn, dtb__516, fields2, ds2, dtb__519, dtb__520, dtb__521))))))))))
-  | Frontend_dAst.C_Decl_DClass (dtb__522, dtb__523, dtb__524, dtb__525, dtb__526) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__526))) (((v_resolveTypeTopName label) prefix) dtb__522))) (fun (tn : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_resolveConstraintExpr modules) label) prefix) ns) imports) cx))) dtb__524)) (fun (ss : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (((((v_resolveClassMethod modules) label) prefix) ns) imports)) dtb__525)) (fun (ms : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DClass (tn, dtb__523, ss, ms, dtb__526))))))))))
-  | Frontend_dAst.C_Decl_DInstance (dtb__527, dtb__528, dtb__529, dtb__530) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_resolveConstraintExpr modules) label) prefix) ns) imports) cx))) dtb__527)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__528)) (fun (head2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (((((v_resolveInstanceMethod modules) label) prefix) ns) imports)) dtb__529)) (fun (ms : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctx2, head2, ms, dtb__530))))))))))
-  | Frontend_dAst.C_Decl_DSig (dtb__531, dtb__532, dtb__533, dtb__534) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__534))) (((v_resolveTopValueName label) prefix) dtb__531))) (fun (n : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_resolveConstraintExpr modules) label) prefix) ns) imports) cx))) dtb__532)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__533)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DSig (n, ctx2, ty2, dtb__534))))))))))
-  | Frontend_dAst.C_Decl_DAxiom (dtb__535, dtb__536, dtb__537) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__537))) (((v_resolveTopValueName label) prefix) dtb__535))) (fun (n : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__536)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DAxiom (n, ty2, dtb__537))))))))
-  | Frontend_dAst.C_Decl_DExtern (dtb__538, dtb__539, dtb__540, dtb__541) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__541))) (((v_resolveTopValueName label) prefix) dtb__538))) (fun (n : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__540)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DExtern (n, dtb__539, ty2, dtb__541))))))))
-  | Frontend_dAst.C_Decl_DFun (dtb__542, dtb__543, dtb__544, dtb__545) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__545))) (((v_resolveTopValueName label) prefix) dtb__542))) (fun (n : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports)) dtb__543)) (fun (parts : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr v_resolveFuelBound) modules) label) prefix) ns) imports) ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts)) dtb__544)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (n, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), b, dtb__545))))))))))
+  | Frontend_dAst.C_Decl_DData (dtb__499, dtb__500, dtb__501, dtb__502, dtb__503, dtb__504, dtb__505, dtb__506, dtb__507, dtb__508) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__508))) (((v_resolveTypeTopName label) prefix) dtb__499))) (fun (dn : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__501)) (fun (kind2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolveCtorSpec modules) label) prefix) ns) imports) dtb__499)) dtb__502)) (fun (ctors2 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolveDataDeriving modules) label) prefix) ns) imports) dtb__499)) dtb__503)) (fun (ds2 : string B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DData (dn, dtb__500, kind2, ctors2, ds2, dtb__504, dtb__505, dtb__506, dtb__507, dtb__508))))))))))))
+  | Frontend_dAst.C_Decl_DRecord (dtb__509, dtb__510, dtb__511, dtb__512, dtb__513, dtb__514, dtb__515) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__515))) (((v_resolveTypeTopName label) prefix) dtb__509))) (fun (dn : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (((((v_resolveRecordField modules) label) prefix) ns) imports)) dtb__511)) (fun (fields2 : Frontend_dAst.t_Field B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (((((v_resolveRecordDeriving modules) label) prefix) ns) imports)) dtb__512)) (fun (ds2 : string B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DRecord (dn, dtb__510, fields2, ds2, dtb__513, dtb__514, dtb__515))))))))))
+  | Frontend_dAst.C_Decl_DClass (dtb__516, dtb__517, dtb__518, dtb__519, dtb__520) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__520))) (((v_resolveTypeTopName label) prefix) dtb__516))) (fun (tn : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_resolveConstraintExpr modules) label) prefix) ns) imports) cx))) dtb__518)) (fun (ss : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (((((v_resolveClassMethod modules) label) prefix) ns) imports)) dtb__519)) (fun (ms : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DClass (tn, dtb__517, ss, ms, dtb__520))))))))))
+  | Frontend_dAst.C_Decl_DInstance (dtb__521, dtb__522, dtb__523, dtb__524) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_resolveConstraintExpr modules) label) prefix) ns) imports) cx))) dtb__521)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__522)) (fun (head2 : Frontend_dAst.t_Expr) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (((((v_resolveInstanceMethod modules) label) prefix) ns) imports)) dtb__523)) (fun (ms : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctx2, head2, ms, dtb__524))))))))))
+  | Frontend_dAst.C_Decl_DSig (dtb__525, dtb__526, dtb__527, dtb__528) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__528))) (((v_resolveTopValueName label) prefix) dtb__525))) (fun (n : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_resolveConstraintExpr modules) label) prefix) ns) imports) cx))) dtb__526)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__527)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DSig (n, ctx2, ty2, dtb__528))))))))))
+  | Frontend_dAst.C_Decl_DAxiom (dtb__529, dtb__530, dtb__531) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__531))) (((v_resolveTopValueName label) prefix) dtb__529))) (fun (n : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__530)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DAxiom (n, ty2, dtb__531))))))))
+  | Frontend_dAst.C_Decl_DExtern (dtb__532, dtb__533, dtb__534, dtb__535) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__535))) (((v_resolveTopValueName label) prefix) dtb__532))) (fun (n : string) -> ((Base_dCommon.v_bind (((((((v_resolveTypeExpr v_resolveFuelBound) modules) label) prefix) ns) imports) dtb__534)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DExtern (n, dtb__533, ty2, dtb__535))))))))
+  | Frontend_dAst.C_Decl_DFun (dtb__536, dtb__537, dtb__538, dtb__539) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__539))) (((v_resolveTopValueName label) prefix) dtb__536))) (fun (n : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolvePattern v_resolveFuelBound) modules) label) prefix) ns) imports)) dtb__537)) (fun (parts : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr v_resolveFuelBound) modules) label) prefix) ns) imports) ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts)) dtb__538)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (n, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), b, dtb__539))))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1627 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1624 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveDeclWithImplicitScopes = (fun (mc0 : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : Loader_dModules.t_Module B_dData_dList.t_List) (mc2 : string) (mc3 : string) (mc4 : Loader_dModules.t_Namespaces) (mc5 : Frontend_dAst.t_Import B_dData_dList.t_List) (mc6 : Frontend_dAst.t_Decl) -> (match mc6 with
-  | Frontend_dAst.C_Decl_DFun (dtb__546, dtb__547, dtb__548, dtb__549) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__549))) (((v_resolveTopValueName mc2) mc3) dtb__546))) (fun (n : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolvePattern v_resolveFuelBound) mc1) mc2) mc3) mc4) mc5)) dtb__547)) (fun (parts : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr v_resolveFuelBound) mc1) mc2) mc3) mc4) mc5) ((B_dData_dList.v_append ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts)) ((v_scopeNamesOf dtb__546) mc0))) dtb__548)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (n, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), b, dtb__549))))))))))
+  | Frontend_dAst.C_Decl_DFun (dtb__540, dtb__541, dtb__542, dtb__543) -> ((Base_dCommon.v_bind ((Base_dDiag.v_onErrDiag (Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_nodeRefSpan dtb__543))) (((v_resolveTopValueName mc2) mc3) dtb__540))) (fun (n : string) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((((v_resolvePattern v_resolveFuelBound) mc1) mc2) mc3) mc4) mc5)) dtb__541)) (fun (parts : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((((((v_resolveExpr v_resolveFuelBound) mc1) mc2) mc3) mc4) mc5) ((B_dData_dList.v_append ((B_dData_dList.v_concatMap B_dData_dTuple_dOps.v_secondOf) parts)) ((v_scopeNamesOf dtb__540) mc0))) dtb__542)) (fun (b : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Decl_DFun (n, ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) parts), b, dtb__543))))))))))
   | _ -> ((((((v_resolveDecl mc1) mc2) mc3) mc4) mc5) mc6)
 ))
 
-# 1675 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1672 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_implicitBinderDomainNames = (B_dData_dList.C_List__x58__x58_ (Base_dIntrinsics.v_strTypeName, (B_dData_dList.C_List__x58__x58_ ("Base.Data.String.String", (B_dData_dList.C_List__x58__x58_ ("Type", (B_dData_dList.C_List__x58__x58_ ("Row", (B_dData_dList.C_List__x58__x58_ (Base_dIntrinsics.v_effRowFamilyName, B_dData_dList.C_List_Nil))))))))))
 
-# 1679 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1676 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_isImplicitBinderDomain = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EVar (dtb__550, dtb__551) -> ((B_dData_dList.v_memName dtb__550) v_implicitBinderDomainNames)
+  | Frontend_dAst.C_Expr_EVar (dtb__544, dtb__545) -> ((B_dData_dList.v_memName dtb__544) v_implicitBinderDomainNames)
   | _ -> false
 ))
 
-# 1604 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1601 "Vuna/Compiler/Loader/Resolve.vuna"
 let[@tail_mod_cons] rec v_leadingImplicitNames = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EPi (dtb__552, dtb__553, dtb__554, dtb__555, dtb__556, dtb__557) -> (if dtb__553 then (if (dtb__552 = "_") then (v_leadingImplicitNames dtb__556) else (if (v_isImplicitBinderDomain dtb__555) then (B_dData_dList.C_List__x58__x58_ (dtb__552, (v_leadingImplicitNames dtb__556))) else (v_leadingImplicitNames dtb__556))) else B_dData_dList.C_List_Nil)
+  | Frontend_dAst.C_Expr_EPi (dtb__546, dtb__547, dtb__548, dtb__549, dtb__550, dtb__551) -> (if dtb__547 then (if (dtb__546 = "_") then (v_leadingImplicitNames dtb__550) else (if (v_isImplicitBinderDomain dtb__549) then (B_dData_dList.C_List__x58__x58_ (dtb__546, (v_leadingImplicitNames dtb__550))) else (v_leadingImplicitNames dtb__550))) else B_dData_dList.C_List_Nil)
   | _ -> B_dData_dList.C_List_Nil
 ))
 
-# 1592 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1589 "Vuna/Compiler/Loader/Resolve.vuna"
 let rec v_implicitScopeTable = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__558, dtb__559) -> (match dtb__558 with
-  | Frontend_dAst.C_Decl_DSig (dtb__560, dtb__561, dtb__562, dtb__563) -> (let names = (B_dData_dList.v_nubNames ((B_dData_dList.v_append (v_leadingImplicitNames dtb__562)) ((B_dData_dList.v_concatMap v_exprLowerNames) dtb__561))) in (match names with
-  | B_dData_dList.C_List_Nil -> (v_implicitScopeTable dtb__559)
-  | _ -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__560; B_dData_dTuple.f_Tuple2_t2_u1 = names }, (v_implicitScopeTable dtb__559)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__552, dtb__553) -> (match dtb__552 with
+  | Frontend_dAst.C_Decl_DSig (dtb__554, dtb__555, dtb__556, dtb__557) -> (let names = (B_dData_dList.v_nubNames ((B_dData_dList.v_append (v_leadingImplicitNames dtb__556)) ((B_dData_dList.v_concatMap v_exprLowerNames) dtb__555))) in (match names with
+  | B_dData_dList.C_List_Nil -> (v_implicitScopeTable dtb__553)
+  | _ -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__554; B_dData_dTuple.f_Tuple2_t2_u1 = names }, (v_implicitScopeTable dtb__553)))
 ))
-  | _ -> (v_implicitScopeTable dtb__559)
+  | _ -> (v_implicitScopeTable dtb__553)
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1580 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1577 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveProgram = (fun (modules : Loader_dModules.t_Module B_dData_dList.t_List) (label : string) (prefix : string) (ns : Loader_dModules.t_Namespaces) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let implicitScopes = (v_implicitScopeTable decls) in ((Base_dCommon.v_traverse ((((((v_resolveDeclWithImplicitScopes implicitScopes) modules) label) prefix) ns) imports)) decls)))
 
-# 1636 "Vuna/Compiler/Loader/Resolve.vuna"
+# 1633 "Vuna/Compiler/Loader/Resolve.vuna"
 let v_resolveEntry = (fun (release : bool) (modules : Loader_dModules.t_Module B_dData_dList.t_List) (entryPkg : string) (entryModule : string) (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((((((v_resolveProgram modules) "<entry>") entryModule) { ((((v_namespacesOfWith release) modules) decls) imports) with Loader_dModules.f_Namespaces_nsPackage = entryPkg }) imports) decls))

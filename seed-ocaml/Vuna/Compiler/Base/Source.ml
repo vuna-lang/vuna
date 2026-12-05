@@ -63,23 +63,30 @@ let rec v_lastSegGo = (fun (name : string) (i : int) (fuel : int) -> (if (fuel <
 # 138 "Vuna/Compiler/Base/Source.vuna"
 let v_lastSeg = (fun (name : string) -> (((v_lastSegGo name) ((String.length name) - 1)) ((String.length name) + 1)))
 
-# 153 "Vuna/Compiler/Base/Source.vuna"
-let v_prefixOfName = (fun (name : string) -> (match (v_splitLastDot (v_splitOnDot name)) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__15; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__16 } -> (v_joinDots dtb__15)
+# 158 "Vuna/Compiler/Base/Source.vuna"
+let rec v_prefixOfNameGo = (fun (name : string) (i : int) (fuel : int) -> (if (fuel <= 0) then "" else (if (i < 0) then "" else (if ((let b = name in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 46) then (((dtp_substring 0) i) name) else (((v_prefixOfNameGo name) (i - 1)) (fuel - 1))))))
+
+# 154 "Vuna/Compiler/Base/Source.vuna"
+let v_prefixOfName = (fun (name : string) -> (((v_prefixOfNameGo name) ((String.length name) - 1)) ((String.length name) + 1)))
+
+# 177 "Vuna/Compiler/Base/Source.vuna"
+let[@tail_mod_cons] rec v_slashRest = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__15, dtb__16) -> (B_dData_dList.C_List__x58__x58_ ("/", (B_dData_dList.C_List__x58__x58_ (dtb__15, (v_slashRest dtb__16)))))
+  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 159 "Vuna/Compiler/Base/Source.vuna"
-let rec v_joinSlashes = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__17, dtb__18) -> (match dtb__18 with
-  | B_dData_dList.C_List_Nil -> dtb__17
-  | _ -> (String.concat "" [dtb__17; "/"; (v_joinSlashes dtb__18)])
-)
-  | B_dData_dList.C_List_Nil -> ""
+# 172 "Vuna/Compiler/Base/Source.vuna"
+let v_slashParts = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__17, dtb__18) -> (B_dData_dList.C_List__x58__x58_ (dtb__17, (v_slashRest dtb__18)))
+  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 165 "Vuna/Compiler/Base/Source.vuna"
+# 168 "Vuna/Compiler/Base/Source.vuna"
+let v_joinSlashes = (fun (xs : string B_dData_dList.t_List) -> (B_dData_dList.dtp_concatMany (v_slashParts xs)))
+
+# 182 "Vuna/Compiler/Base/Source.vuna"
 let rec v_joinArrows = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (match dtb__20 with
   | B_dData_dList.C_List_Nil -> dtb__19
@@ -89,72 +96,68 @@ let rec v_joinArrows = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 wi
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 176 "Vuna/Compiler/Base/Source.vuna"
-let rec v_splitPathChars = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__21, dtb__22) -> (if (dtb__21 = 47) then { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse mc1)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.dtp_pack dtb__22) } else ((v_splitPathChars dtb__22) (B_dData_dList.C_List__x58__x58_ (dtb__21, mc1))))
-  | B_dData_dList.C_List_Nil -> (let chars = (B_dData_dList.v_reverse mc1) in { B_dData_dTuple.f_Tuple2_t2_u0 = ""; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.dtp_pack chars) })
-  | _ -> failwith "DT: impossible branch"
-))
+# 193 "Vuna/Compiler/Base/Source.vuna"
+let rec v_splitPathAt = (fun (path : string) (i : int) (n : int) -> (if (i >= n) then { B_dData_dTuple.f_Tuple2_t2_u0 = ""; B_dData_dTuple.f_Tuple2_t2_u1 = path } else (if ((let b = path in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 47) then { B_dData_dTuple.f_Tuple2_t2_u0 = (((dtp_substring 0) i) path); B_dData_dTuple.f_Tuple2_t2_u1 = (((dtp_substring (i + 1)) ((n - i) - 1)) path) } else (((v_splitPathAt path) (i + 1)) n))))
 
-# 172 "Vuna/Compiler/Base/Source.vuna"
-let v_splitPath = (fun (path : string) -> ((v_splitPathChars (B_dData_dList.dtp_unpack path)) B_dData_dList.C_List_Nil))
-
-# 185 "Vuna/Compiler/Base/Source.vuna"
-let v_baseName = (fun (path : string) -> (B_dData_dTuple_dOps.v_secondOf (v_splitPath path)))
+# 189 "Vuna/Compiler/Base/Source.vuna"
+let v_splitPath = (fun (path : string) -> (((v_splitPathAt path) 0) (String.length path)))
 
 # 203 "Vuna/Compiler/Base/Source.vuna"
+let v_baseName = (fun (path : string) -> (B_dData_dTuple_dOps.v_secondOf (v_splitPath path)))
+
+# 221 "Vuna/Compiler/Base/Source.vuna"
 let rec v_dropPastSlash = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__23, dtb__24) -> (if (dtb__23 = 47) then dtb__24 else (v_dropPastSlash dtb__24))
+  | B_dData_dList.C_List__x58__x58_ (dtb__21, dtb__22) -> (if (dtb__21 = 47) then dtb__22 else (v_dropPastSlash dtb__22))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 190 "Vuna/Compiler/Base/Source.vuna"
+# 208 "Vuna/Compiler/Base/Source.vuna"
 let v_parentOfPath = (fun (path : string) -> (let chars = (B_dData_dList.dtp_unpack path) in (let rev = (B_dData_dList.v_reverse chars) in (let after = (v_dropPastSlash rev) in (if ((B_dData_dList.v_length after) = (B_dData_dList.v_length rev)) then "." else (let parent = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse after)) in (if (parent = "") then (if ((B_dData_dString.v_startsWith "/") path) then "/" else ".") else (if (if ((B_dData_dString.v_startsWith "/") path) then (B_dData_dBool.v_not ((B_dData_dString.v_startsWith "/") parent)) else false) then ("/" ^ parent) else parent))))))))
 
-# 214 "Vuna/Compiler/Base/Source.vuna"
+# 232 "Vuna/Compiler/Base/Source.vuna"
 let rec v_normalizeSegments = (fun (mc0 : bool) (mc1 : string B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__25, dtb__26) -> (if (dtb__25 = "") then (((v_normalizeSegments mc0) dtb__26) mc2) else (if (dtb__25 = ".") then (((v_normalizeSegments mc0) dtb__26) mc2) else (if (dtb__25 = "..") then (match mc2 with
-  | B_dData_dList.C_List_Nil -> (if mc0 then (((v_normalizeSegments mc0) dtb__26) B_dData_dList.C_List_Nil) else (((v_normalizeSegments mc0) dtb__26) (B_dData_dList.C_List__x58__x58_ ("..", B_dData_dList.C_List_Nil))))
-  | B_dData_dList.C_List__x58__x58_ (dtb__27, dtb__28) -> (if (dtb__27 = "..") then (((v_normalizeSegments mc0) dtb__26) (B_dData_dList.C_List__x58__x58_ ("..", mc2))) else (((v_normalizeSegments mc0) dtb__26) dtb__28))
+  | B_dData_dList.C_List__x58__x58_ (dtb__23, dtb__24) -> (if (dtb__23 = "") then (((v_normalizeSegments mc0) dtb__24) mc2) else (if (dtb__23 = ".") then (((v_normalizeSegments mc0) dtb__24) mc2) else (if (dtb__23 = "..") then (match mc2 with
+  | B_dData_dList.C_List_Nil -> (if mc0 then (((v_normalizeSegments mc0) dtb__24) B_dData_dList.C_List_Nil) else (((v_normalizeSegments mc0) dtb__24) (B_dData_dList.C_List__x58__x58_ ("..", B_dData_dList.C_List_Nil))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__25, dtb__26) -> (if (dtb__25 = "..") then (((v_normalizeSegments mc0) dtb__24) (B_dData_dList.C_List__x58__x58_ ("..", mc2))) else (((v_normalizeSegments mc0) dtb__24) dtb__26))
   | _ -> failwith "DT: impossible branch"
-) else (((v_normalizeSegments mc0) dtb__26) (B_dData_dList.C_List__x58__x58_ (dtb__25, mc2))))))
+) else (((v_normalizeSegments mc0) dtb__24) (B_dData_dList.C_List__x58__x58_ (dtb__23, mc2))))))
   | B_dData_dList.C_List_Nil -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 237 "Vuna/Compiler/Base/Source.vuna"
+# 255 "Vuna/Compiler/Base/Source.vuna"
 let v_normalizePath = (fun (path : string) -> (if ((B_dData_dString.v_startsWith "/") path) then (match (((v_normalizeSegments true) ((v_splitOnChar 47) path)) B_dData_dList.C_List_Nil) with
   | B_dData_dList.C_List_Nil -> "/"
-  | dtb__29 -> ("/" ^ (v_joinSlashes (B_dData_dList.v_reverse dtb__29)))
+  | dtb__27 -> ("/" ^ (v_joinSlashes (B_dData_dList.v_reverse dtb__27)))
 ) else (match (((v_normalizeSegments false) ((v_splitOnChar 47) path)) B_dData_dList.C_List_Nil) with
   | B_dData_dList.C_List_Nil -> "."
-  | dtb__30 -> (v_joinSlashes (B_dData_dList.v_reverse dtb__30))
+  | dtb__28 -> (v_joinSlashes (B_dData_dList.v_reverse dtb__28))
 )))
 
-# 249 "Vuna/Compiler/Base/Source.vuna"
+# 267 "Vuna/Compiler/Base/Source.vuna"
 let v_joinPath = (fun (base : string) (rel : string) -> (if ((B_dData_dString.v_startsWith "/") rel) then (v_normalizePath rel) else (v_normalizePath (String.concat "" [base; "/"; rel]))))
 
-# 257 "Vuna/Compiler/Base/Source.vuna"
+# 275 "Vuna/Compiler/Base/Source.vuna"
 let v_stripPathPrefix = (fun (prefix : string) (path : string) -> (if (prefix = "") then path else (if ((B_dData_dString.v_startsWith (prefix ^ "/")) path) then (((dtp_substring (String.length (prefix ^ "/"))) ((String.length path) - (String.length (prefix ^ "/")))) path) else path)))
 
-# 267 "Vuna/Compiler/Base/Source.vuna"
+# 285 "Vuna/Compiler/Base/Source.vuna"
 let rec v_stripRootsPath = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__31, dtb__32) -> (if ((B_dData_dString.v_startsWith (dtb__31 ^ "/")) mc1) then ((v_stripPathPrefix dtb__31) mc1) else ((v_stripRootsPath dtb__32) mc1))
+  | B_dData_dList.C_List__x58__x58_ (dtb__29, dtb__30) -> (if ((B_dData_dString.v_startsWith (dtb__29 ^ "/")) mc1) then ((v_stripPathPrefix dtb__29) mc1) else ((v_stripRootsPath dtb__30) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 273 "Vuna/Compiler/Base/Source.vuna"
+# 291 "Vuna/Compiler/Base/Source.vuna"
 let v_stripDotSlashPath = (fun (path : string) -> (if ((B_dData_dString.v_startsWith "./") path) then (((dtp_substring 2) ((String.length path) - 2)) path) else path))
 
-# 279 "Vuna/Compiler/Base/Source.vuna"
+# 297 "Vuna/Compiler/Base/Source.vuna"
 let v_locationPathUnder = (fun (roots : string B_dData_dList.t_List) (dir : string) (path : string) -> (v_stripDotSlashPath ((v_stripPathPrefix dir) ((v_stripRootsPath roots) path))))
 
-# 307 "Vuna/Compiler/Base/Source.vuna"
+# 325 "Vuna/Compiler/Base/Source.vuna"
 let rec v_prefixLen2 = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__33, dtb__34) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__35, dtb__36) -> (if (dtb__33 = dtb__35) then (1 + ((v_prefixLen2 dtb__34) dtb__36)) else 0)
+  | B_dData_dList.C_List__x58__x58_ (dtb__31, dtb__32) -> (match mc1 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__33, dtb__34) -> (if (dtb__31 = dtb__33) then (1 + ((v_prefixLen2 dtb__32) dtb__34)) else 0)
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 )
@@ -162,52 +165,52 @@ let rec v_prefixLen2 = (fun (mc0 : int B_dData_dList.t_List) (mc1 : int B_dData_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 313 "Vuna/Compiler/Base/Source.vuna"
+# 331 "Vuna/Compiler/Base/Source.vuna"
 let v_lengthDiffLE = (fun (la : int) (lb : int) (n : int) -> (if (la >= lb) then ((la - lb) <= n) else ((lb - la) <= n)))
 
-# 291 "Vuna/Compiler/Base/Source.vuna"
+# 309 "Vuna/Compiler/Base/Source.vuna"
 let v__usimilarName = (fun (a : string) (b : string) -> (if (a = b) then false else (if ((B_dData_dString.v_startsWith a) b) then true else (if ((B_dData_dString.v_startsWith b) a) then true else (let la = (B_dData_dList.dtp_unpack a) in (let lb = (B_dData_dList.dtp_unpack b) in (if (((v_lengthDiffLE (B_dData_dList.v_length la)) (B_dData_dList.v_length lb)) 2) then (((v_prefixLen2 la) lb) >= 2) else false)))))))
 
-# 284 "Vuna/Compiler/Base/Source.vuna"
+# 302 "Vuna/Compiler/Base/Source.vuna"
 let rec v_suggest = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__37, dtb__38) -> (if ((v__usimilarName mc0) dtb__37) then (String.concat "" [" (did you mean "; dtb__37; "?)"]) else ((v_suggest mc0) dtb__38))
+  | B_dData_dList.C_List__x58__x58_ (dtb__35, dtb__36) -> (if ((v__usimilarName mc0) dtb__35) then (String.concat "" [" (did you mean "; dtb__35; "?)"]) else ((v_suggest mc0) dtb__36))
   | B_dData_dList.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 15 "Vuna/Compiler/Base/Source.vuna"
 let v_posLine = (fun (p : t_Pos) -> (match p with
-  | { f_Pos_posLine = dtb__39; f_Pos_posCol = dtb__40; f_Pos_posOffset = dtb__41; f_Pos_posEndOffset = dtb__42 } -> dtb__39
+  | { f_Pos_posLine = dtb__37; f_Pos_posCol = dtb__38; f_Pos_posOffset = dtb__39; f_Pos_posEndOffset = dtb__40 } -> dtb__37
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 17 "Vuna/Compiler/Base/Source.vuna"
 let v_posCol = (fun (p : t_Pos) -> (match p with
-  | { f_Pos_posLine = dtb__43; f_Pos_posCol = dtb__44; f_Pos_posOffset = dtb__45; f_Pos_posEndOffset = dtb__46 } -> dtb__44
+  | { f_Pos_posLine = dtb__41; f_Pos_posCol = dtb__42; f_Pos_posOffset = dtb__43; f_Pos_posEndOffset = dtb__44 } -> dtb__42
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 19 "Vuna/Compiler/Base/Source.vuna"
 let v_posOffset = (fun (p : t_Pos) -> (match p with
-  | { f_Pos_posLine = dtb__47; f_Pos_posCol = dtb__48; f_Pos_posOffset = dtb__49; f_Pos_posEndOffset = dtb__50 } -> dtb__49
+  | { f_Pos_posLine = dtb__45; f_Pos_posCol = dtb__46; f_Pos_posOffset = dtb__47; f_Pos_posEndOffset = dtb__48 } -> dtb__47
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 21 "Vuna/Compiler/Base/Source.vuna"
 let v_posEndOffset = (fun (p : t_Pos) -> (match p with
-  | { f_Pos_posLine = dtb__51; f_Pos_posCol = dtb__52; f_Pos_posOffset = dtb__53; f_Pos_posEndOffset = dtb__54 } -> dtb__54
+  | { f_Pos_posLine = dtb__49; f_Pos_posCol = dtb__50; f_Pos_posOffset = dtb__51; f_Pos_posEndOffset = dtb__52 } -> dtb__52
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 30 "Vuna/Compiler/Base/Source.vuna"
 let v_spanFile = (fun (p : t_Span) -> (match p with
-  | { f_Span_spanFile = dtb__55; f_Span_spanStartLine = dtb__56; f_Span_spanStartCol = dtb__57; f_Span_spanEndLine = dtb__58; f_Span_spanEndCol = dtb__59; f_Span_spanStartOffset = dtb__60; f_Span_spanEndOffset = dtb__61 } -> dtb__55
+  | { f_Span_spanFile = dtb__53; f_Span_spanStartLine = dtb__54; f_Span_spanStartCol = dtb__55; f_Span_spanEndLine = dtb__56; f_Span_spanEndCol = dtb__57; f_Span_spanStartOffset = dtb__58; f_Span_spanEndOffset = dtb__59 } -> dtb__53
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 32 "Vuna/Compiler/Base/Source.vuna"
 let v_spanStartLine = (fun (p : t_Span) -> (match p with
-  | { f_Span_spanFile = dtb__62; f_Span_spanStartLine = dtb__63; f_Span_spanStartCol = dtb__64; f_Span_spanEndLine = dtb__65; f_Span_spanEndCol = dtb__66; f_Span_spanStartOffset = dtb__67; f_Span_spanEndOffset = dtb__68 } -> dtb__63
+  | { f_Span_spanFile = dtb__60; f_Span_spanStartLine = dtb__61; f_Span_spanStartCol = dtb__62; f_Span_spanEndLine = dtb__63; f_Span_spanEndCol = dtb__64; f_Span_spanStartOffset = dtb__65; f_Span_spanEndOffset = dtb__66 } -> dtb__61
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -216,31 +219,31 @@ let v_isSpanEmpty = (fun (sp : t_Span) -> ((v_spanStartLine sp) = 0))
 
 # 34 "Vuna/Compiler/Base/Source.vuna"
 let v_spanStartCol = (fun (p : t_Span) -> (match p with
-  | { f_Span_spanFile = dtb__69; f_Span_spanStartLine = dtb__70; f_Span_spanStartCol = dtb__71; f_Span_spanEndLine = dtb__72; f_Span_spanEndCol = dtb__73; f_Span_spanStartOffset = dtb__74; f_Span_spanEndOffset = dtb__75 } -> dtb__71
+  | { f_Span_spanFile = dtb__67; f_Span_spanStartLine = dtb__68; f_Span_spanStartCol = dtb__69; f_Span_spanEndLine = dtb__70; f_Span_spanEndCol = dtb__71; f_Span_spanStartOffset = dtb__72; f_Span_spanEndOffset = dtb__73 } -> dtb__69
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 36 "Vuna/Compiler/Base/Source.vuna"
 let v_spanEndLine = (fun (p : t_Span) -> (match p with
-  | { f_Span_spanFile = dtb__76; f_Span_spanStartLine = dtb__77; f_Span_spanStartCol = dtb__78; f_Span_spanEndLine = dtb__79; f_Span_spanEndCol = dtb__80; f_Span_spanStartOffset = dtb__81; f_Span_spanEndOffset = dtb__82 } -> dtb__79
+  | { f_Span_spanFile = dtb__74; f_Span_spanStartLine = dtb__75; f_Span_spanStartCol = dtb__76; f_Span_spanEndLine = dtb__77; f_Span_spanEndCol = dtb__78; f_Span_spanStartOffset = dtb__79; f_Span_spanEndOffset = dtb__80 } -> dtb__77
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 38 "Vuna/Compiler/Base/Source.vuna"
 let v_spanEndCol = (fun (p : t_Span) -> (match p with
-  | { f_Span_spanFile = dtb__83; f_Span_spanStartLine = dtb__84; f_Span_spanStartCol = dtb__85; f_Span_spanEndLine = dtb__86; f_Span_spanEndCol = dtb__87; f_Span_spanStartOffset = dtb__88; f_Span_spanEndOffset = dtb__89 } -> dtb__87
+  | { f_Span_spanFile = dtb__81; f_Span_spanStartLine = dtb__82; f_Span_spanStartCol = dtb__83; f_Span_spanEndLine = dtb__84; f_Span_spanEndCol = dtb__85; f_Span_spanStartOffset = dtb__86; f_Span_spanEndOffset = dtb__87 } -> dtb__85
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 40 "Vuna/Compiler/Base/Source.vuna"
 let v_spanStartOffset = (fun (p : t_Span) -> (match p with
-  | { f_Span_spanFile = dtb__90; f_Span_spanStartLine = dtb__91; f_Span_spanStartCol = dtb__92; f_Span_spanEndLine = dtb__93; f_Span_spanEndCol = dtb__94; f_Span_spanStartOffset = dtb__95; f_Span_spanEndOffset = dtb__96 } -> dtb__95
+  | { f_Span_spanFile = dtb__88; f_Span_spanStartLine = dtb__89; f_Span_spanStartCol = dtb__90; f_Span_spanEndLine = dtb__91; f_Span_spanEndCol = dtb__92; f_Span_spanStartOffset = dtb__93; f_Span_spanEndOffset = dtb__94 } -> dtb__93
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 42 "Vuna/Compiler/Base/Source.vuna"
 let v_spanEndOffset = (fun (p : t_Span) -> (match p with
-  | { f_Span_spanFile = dtb__97; f_Span_spanStartLine = dtb__98; f_Span_spanStartCol = dtb__99; f_Span_spanEndLine = dtb__100; f_Span_spanEndCol = dtb__101; f_Span_spanStartOffset = dtb__102; f_Span_spanEndOffset = dtb__103 } -> dtb__103
+  | { f_Span_spanFile = dtb__95; f_Span_spanStartLine = dtb__96; f_Span_spanStartCol = dtb__97; f_Span_spanEndLine = dtb__98; f_Span_spanEndCol = dtb__99; f_Span_spanStartOffset = dtb__100; f_Span_spanEndOffset = dtb__101 } -> dtb__101
   | _ -> failwith "DT: impossible branch"
 ))
 

@@ -725,7 +725,7 @@ let v_findOrdClass = (fun (name : string) (ec : Elab_dTypes.t_Ec) -> (match ((El
 ))
 
 # 1088 "Vuna/Compiler/Elab/Dict.vuna"
-let v_methodShortOf = (fun (name : string) -> (B_dData_dTuple_dOps.v_secondOf (Base_dSource.v_splitLastDot (Base_dSource.v_splitOnDot name))))
+let v_methodShortOf = (fun (name : string) -> (Base_dSource.v_lastSeg name))
 
 # 1102 "Vuna/Compiler/Elab/Dict.vuna"
 let v_builtinOpShort = (fun (mc0 : t_BuiltinOp) -> (match mc0 with
