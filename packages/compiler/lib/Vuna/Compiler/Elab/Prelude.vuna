@@ -169,7 +169,7 @@ internalValueGlobals : List (String, Term)
 internalValueGlobals =
   map (\i => (intrinsicName i, ityToTerm (intrinsicSignature i))) internalIntrinsics
 
--- 编译器内建、只在 base 里使用的隐藏 helper。它们没有运行时契约符号：
+-- | 编译器内建、只在 base 里使用的隐藏 helper。它们没有运行时契约符号：
 -- `discardLinFun` 在 lowering 里直接降成 `MkUnit`，`Core.Eval` 也按名字归约。
 export compilerHelperGlobals : List (String, Term)
 compilerHelperGlobals =
