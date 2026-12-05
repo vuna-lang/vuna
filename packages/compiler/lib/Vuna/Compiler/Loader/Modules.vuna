@@ -160,10 +160,7 @@ entryModuleName = "Main"
 -- | 是否是包入口路径（`<dir>/app/Main.vuna`）。命名与入口判定都只看这条路径约定，
 -- 与 header 是否书写无关。
 export isEntryModulePath : String -> Bool
-isEntryModulePath path =
-  case List.reverse (splitOnChar 47 path) of
-    "Main.vuna" :: "app" :: _ => True
-    _ => False
+isEntryModulePath path = path == "app/Main.vuna" || endsWith "/app/Main.vuna" path
 
 -- | 入口路径对应的模块名（非入口路径给空串 = 匿名入口）。
 export entryModuleOfPath : String -> String
@@ -242,9 +239,7 @@ aliasIs q imp =
     Nothing => False
 
 lastSegment : String -> String
-lastSegment name =
-  case splitLastDot (splitOnDot name) of
-    (_, base) => base
+lastSegment name = lastSeg name
 
 notEmptyList : List a -> Bool
 notEmptyList [] = False

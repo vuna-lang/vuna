@@ -329,16 +329,15 @@ typeRefDominates tbl decls prefix Nothing vr = False
 
 isRecordTarget : HashMap String Module -> List Decl -> String -> String -> Bool
 isRecordTarget tbl decls prefix target =
-  case splitLastDot (splitOnDot target) of
-    (revPrefix, base) =>
-      let
-        m = joinDots revPrefix
-      in if m == prefix then
-        isRecordDecl base decls
-      else
-        case HashMap.lookup m tbl of
-          Just md => isRecordDecl base (moduleDeclsOf md)
-          Nothing => False
+  let
+    m = prefixOfName target
+    base = lastSeg target
+  in if m == prefix then
+    isRecordDecl base decls
+  else
+    case HashMap.lookup m tbl of
+      Just md => isRecordDecl base (moduleDeclsOf md)
+      Nothing => False
 
 isRecordDecl : String -> List Decl -> Bool
 isRecordDecl dname [] = False
@@ -424,31 +423,24 @@ bareEntries decls prefix name entries = append entries (ownSelectorEntries prefi
 
 exportBare : HashMap String Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
 exportBare tbl prefix decls imports name sp =
-  case splitLastDot (splitOnDot name) of
-    (revPrefix, base) =>
-      case revPrefix of
-        [] =>
-          Vuna.Compiler.Base.Common.bind (ownOrImportedTypeRef tbl prefix decls imports name) (
-              \tr =>
-                Vuna.Compiler.Base.Common.bind (ownOrImportedValueRef tbl prefix decls imports name) (
-                    \vr =>
-                      case tr of
-                        Nothing =>
-                          case vr of
-                            Nothing => rnAt1 sp (CannotExportUnknownName name) name
-                            Just _ => OkC (refEntryList name vr)
-                        Just _ =>
-                          case vr of
-                            Nothing => OkC (bareEntries decls prefix name (refEntryList name tr))
-                            Just _ => if typeRefDominates tbl decls prefix tr vr then OkC (bareEntries decls prefix name (refEntryList name tr)) else OkC (bareEntries decls prefix name (append (refEntryList name tr) (refEntryList name vr)))
-                  )
+  if not (containsDot name) then
+    Vuna.Compiler.Base.Common.bind (ownOrImportedTypeRef tbl prefix decls imports name) (
+        \tr =>
+          Vuna.Compiler.Base.Common.bind (ownOrImportedValueRef tbl prefix decls imports name) (
+              \vr =>
+                case tr of
+                  Nothing =>
+                    case vr of
+                      Nothing => rnAt1 sp (CannotExportUnknownName name) name
+                      Just _ => OkC (refEntryList name vr)
+                  Just _ =>
+                    case vr of
+                      Nothing => OkC (bareEntries decls prefix name (refEntryList name tr))
+                      Just _ => if typeRefDominates tbl decls prefix tr vr then OkC (bareEntries decls prefix name (refEntryList name tr)) else OkC (bareEntries decls prefix name (append (refEntryList name tr) (refEntryList name vr)))
             )
-        _ =>
-          let
-            mprefix = joinDots revPrefix
-          in Vuna.Compiler.Base.Common.bind
-            (resolveImportPrefix imports mprefix)
-            (\m => exportSelective tbl prefix m base name sp)
+      )
+  else
+    Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports (prefixOfName name)) (\m => exportSelective tbl prefix m (lastSeg name) name sp)
 
 renameExportEntry : String -> ExportEntry -> ExportEntry
 renameExportEntry public e =
@@ -476,41 +468,36 @@ isEmptyEntries (_ :: _) = False
 
 exportTypeAll : HashMap String Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
 exportTypeAll tbl prefix decls imports name sp =
-  case splitLastDot (splitOnDot name) of
-    (revPrefix, base) =>
-      case revPrefix of
-        [] =>
-          case ownTypeEntries decls prefix decls name of
-            Just entries => OkC entries
-            Nothing =>
-              Vuna.Compiler.Base.Common.bind
-                (modulesExportingTypeIn tbl (openModuleNames imports) name)
-                (
-                  \pairs =>
-                    case pairs of
-                      [] => rnAt1 sp (CannotExportUnknownName name) name
-                      _ =>
-                        Vuna.Compiler.Base.Common.bind (unifyEntryPairs prefix "type" name pairs) (
-                            \p =>
-                              let
-                                m = firstOf p
-                              in let
-                                tgt = (secondOf p).target
-                              in Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (\es => OkC ((::) ExportEntry { kind = "type", public = name, target = tgt, parent = "" } (ctorEntriesOfType tgt es)))
-                          )
-                )
-        _ =>
-          let
-            mprefix = joinDots revPrefix
-          in Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports mprefix) (
-              \m =>
-                Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
-                    \es =>
-                      case findExportType es base of
-                        Just e => OkC ((::) ExportEntry { kind = "type", public = base, target = e.target, parent = "" } (ctorEntriesOfType e.target es))
-                        Nothing => rnAt2 sp (TypeNotExported base m) base m
-                  )
+  if not (containsDot name) then
+    case ownTypeEntries decls prefix decls name of
+      Just entries => OkC entries
+      Nothing =>
+        Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
+            \pairs =>
+              case pairs of
+                [] => rnAt1 sp (CannotExportUnknownName name) name
+                _ =>
+                  Vuna.Compiler.Base.Common.bind (unifyEntryPairs prefix "type" name pairs) (
+                      \p =>
+                        let
+                          m = firstOf p
+                        in let
+                          tgt = (secondOf p).target
+                        in Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (\es => OkC ((::) ExportEntry { kind = "type", public = name, target = tgt, parent = "" } (ctorEntriesOfType tgt es)))
+                    )
+          )
+  else
+    Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports (prefixOfName name)) (
+        \m =>
+          Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
+              \es =>
+                let
+                  base = lastSeg name
+                in case findExportType es base of
+                  Just e => OkC ((::) ExportEntry { kind = "type", public = base, target = e.target, parent = "" } (ctorEntriesOfType e.target es))
+                  Nothing => rnAt2 sp (TypeNotExported base m) base m
             )
+      )
 
 -- | `export module C [as X]` 对应的 import：已 import 过 C 就复用，否则合成
 -- `import C [as X]`（保持 import 区的 open 语义；不写进 AST，Fmt 仍按 `export module` 渲染）。
@@ -827,7 +814,8 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                   Nothing => pure (ErrC e)
                   Just _alias =>
                     do
-                      prefixR <- pathPrefixOf roots importerPkg (splitOnDot name) (List.length (splitOnDot name) - 1)
+                      let segs = splitOnDot name
+                      prefixR <- pathPrefixOf roots importerPkg segs (List.length segs - 1)
                       case prefixR of
                         Nothing => pure (ErrC e)
                         Just (prefix, n) =>
@@ -839,7 +827,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                                 case findModule modules1 prefix of
                                   Nothing => pure (ErrC e)
                                   Just _provider =>
-                                    case walkNamespaceIndex modules1 prefix (nsDropLocal n (splitOnDot name)) of
+                                    case walkNamespaceIndex modules1 prefix (nsDropLocal n segs) of
                                       Nothing => pure (ErrC e)
                                       Just target => loadModule (fuel - 1) rset importerPkg allowApp modules1 stack (Import target True Nothing (detachedNodeRef (importSpan imp)))
               OkC found =>

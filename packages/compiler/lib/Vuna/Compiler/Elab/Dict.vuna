@@ -1085,7 +1085,7 @@ findOrdClass name ec =
 
 -- 方法投影的**短名**（`Base.Class.Eq.==` → `==`）：内建族判定与 runtime 名选择都只按它。
 methodShortOf : String -> String
-methodShortOf name = secondOf (splitLastDot (splitOnDot name))
+methodShortOf name = lastSeg name
 
 -- ---------------------------------------------------------------
 -- 内建方法族：Eq / Ord / Num 的唯一方法表

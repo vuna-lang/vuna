@@ -754,7 +754,7 @@ cmpOpOf op = op
 
 -- | 名字按点取最后一段（`Base.Class.Ord.le` → `le`）；裸名原样返回。
 export opBaseName : String -> String
-opBaseName name = secondOf (splitLastDot (splitOnDot name))
+opBaseName name = lastSeg name
 
 -- 比较运算的最后两个**语义**实参：方法投影带类型 / 字典实参时（`le t d n 0`）前面还有
 -- 隐式位，但比较的左右操作数始终是最后两个。

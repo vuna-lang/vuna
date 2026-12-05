@@ -631,7 +631,7 @@ renderReplApp fuel ctors t =
           _ => showTerm t
 
 replShortName : String -> String
-replShortName g = secondOf (splitLastDot (splitOnDot g))
+replShortName g = lastSeg g
 
 spineOf : Term -> (Term, List Term)
 spineOf (TApp f a r _sp) =
