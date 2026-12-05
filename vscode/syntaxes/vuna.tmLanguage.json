@@ -412,6 +412,10 @@
           "name": "keyword.declaration.deriving.vuna"
         },
         {
+          "match": "\\bmacro\\b",
+          "name": "keyword.declaration.macro.vuna"
+        },
+        {
           "match": "\\blinear\\b",
           "name": "keyword.declaration.linear.vuna"
         },
