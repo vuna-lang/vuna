@@ -125,48 +125,48 @@ let rec v__uinsertAt = (fun _uctx0 (mc0 : int) (mc1 : int) (mc2 : int) mc3 mc4 m
 
 # 195 "Base/Container/HashMap.vuna"
 let v__uinsertBottomNew = (fun _uctx0 (h : int) key v node -> (match node with
-  | C_Hamt_HamtNil -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (h, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = key; B_dData_dTuple.f_Tuple2_t2_u1 = v }, B_dData_dList.C_List_Nil)))) }
-  | C_Hamt_HamtBucket (dtb__42, dtb__43) -> (if (((v__ubucketHas _uctx0) key) dtb__43) then { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node } else { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (dtb__42, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = key; B_dData_dTuple.f_Tuple2_t2_u1 = v }, dtb__43)))) })
-  | C_Hamt_HamtBranch (dtb__44, dtb__45) -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node }
-  | C_Hamt_HamtFull (dtb__46) -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node }
+  | C_Hamt_HamtNil -> (C_Hamt_HamtBucket (h, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = key; B_dData_dTuple.f_Tuple2_t2_u1 = v }, B_dData_dList.C_List_Nil))))
+  | C_Hamt_HamtBucket (dtb__42, dtb__43) -> (if (((v__ubucketHas _uctx0) key) dtb__43) then C_Hamt_HamtNil else (C_Hamt_HamtBucket (dtb__42, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = key; B_dData_dTuple.f_Tuple2_t2_u1 = v }, dtb__43)))))
+  | C_Hamt_HamtBranch (dtb__44, dtb__45) -> C_Hamt_HamtNil
+  | C_Hamt_HamtFull (dtb__46) -> C_Hamt_HamtNil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 206 "Base/Container/HashMap.vuna"
 let rec v__uinsertAtNew = (fun _uctx0 (mc0 : int) (mc1 : int) (mc2 : int) mc3 mc4 mc5 -> (match mc5 with
   | C_Hamt_HamtFull (dtb__47) -> (let idx = (bi_natFromInt ((v__ufragOf mc2) mc0)) in (let child = ((B_dContainer_dArrayRaw.v_get dtb__47) idx) in (match child with
-  | C_Hamt_HamtNil -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 }
-  | _ -> (if (mc1 <= 1) then (let nd_uscrut14 = (((((v__uinsertBottomNew _uctx0) mc2) mc3) mc4) child) in (match nd_uscrut14 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__48; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__49 } -> (if dtb__48 then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__47) idx) dtb__49))) } else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 })
-  | _ -> failwith "DT: impossible branch"
-)) else (let nd_uscrut14 = (((((((v__uinsertAtNew _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) mc4) child) in (match nd_uscrut14 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__50; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__51 } -> (if dtb__50 then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__47) idx) dtb__51))) } else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 })
-  | _ -> failwith "DT: impossible branch"
+  | C_Hamt_HamtNil -> C_Hamt_HamtNil
+  | _ -> (if (mc1 <= 1) then (match (((((v__uinsertBottomNew _uctx0) mc2) mc3) mc4) child) with
+  | C_Hamt_HamtNil -> C_Hamt_HamtNil
+  | dtb__48 -> (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__47) idx) dtb__48)))
+) else (match (((((((v__uinsertAtNew _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) mc4) child) with
+  | C_Hamt_HamtNil -> C_Hamt_HamtNil
+  | dtb__49 -> (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__47) idx) dtb__49)))
+))
 )))
-)))
-  | C_Hamt_HamtBranch (dtb__52, dtb__53) -> (let f = ((v__ufragOf mc2) mc0) in (let bit = (v__ubitOf f) in (let i = ((v__uindexOf dtb__52) bit) in (let idx = (bi_natFromInt i) in (if (((B_dData_dBits.v_band dtb__52) bit) = 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = ((v__ubranchOrFull ((B_dData_dBits.v_bor dtb__52) bit)) (((v__uarrayInsertAt dtb__53) i) (C_Hamt_HamtBucket (mc2, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc3; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 }, B_dData_dList.C_List_Nil)))))) } else (if (mc1 <= 1) then (let nd_uscrut17 = (((((v__uinsertBottomNew _uctx0) mc2) mc3) mc4) ((B_dContainer_dArrayRaw.v_get dtb__53) idx)) in (match nd_uscrut17 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__54; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__55 } -> (if dtb__54 then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__52, (((B_dContainer_dArrayRaw.v_set dtb__53) idx) dtb__55))) } else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 })
-  | _ -> failwith "DT: impossible branch"
-)) else (let nd_uscrut17 = (((((((v__uinsertAtNew _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) mc4) ((B_dContainer_dArrayRaw.v_get dtb__53) idx)) in (match nd_uscrut17 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__56; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__57 } -> (if dtb__56 then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__52, (((B_dContainer_dArrayRaw.v_set dtb__53) idx) dtb__57))) } else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 })
-  | _ -> failwith "DT: impossible branch"
-))))))))
-  | C_Hamt_HamtBucket (dtb__58, dtb__59) -> (if (mc2 = dtb__58) then (if (((v__ubucketHas _uctx0) mc3) dtb__59) then { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 } else { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (mc2, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc3; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 }, dtb__59)))) }) else { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = ((((((((v__umerge _uctx0) mc0) mc1) mc2) mc3) mc4) dtb__58) dtb__59) })
-  | C_Hamt_HamtNil -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (mc2, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc3; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 }, B_dData_dList.C_List_Nil)))) }
+  | C_Hamt_HamtBranch (dtb__50, dtb__51) -> (let f = ((v__ufragOf mc2) mc0) in (let bit = (v__ubitOf f) in (let i = ((v__uindexOf dtb__50) bit) in (let idx = (bi_natFromInt i) in (if (((B_dData_dBits.v_band dtb__50) bit) = 0) then ((v__ubranchOrFull ((B_dData_dBits.v_bor dtb__50) bit)) (((v__uarrayInsertAt dtb__51) i) (C_Hamt_HamtBucket (mc2, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc3; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 }, B_dData_dList.C_List_Nil)))))) else (if (mc1 <= 1) then (match (((((v__uinsertBottomNew _uctx0) mc2) mc3) mc4) ((B_dContainer_dArrayRaw.v_get dtb__51) idx)) with
+  | C_Hamt_HamtNil -> C_Hamt_HamtNil
+  | dtb__52 -> (C_Hamt_HamtBranch (dtb__50, (((B_dContainer_dArrayRaw.v_set dtb__51) idx) dtb__52)))
+) else (match (((((((v__uinsertAtNew _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) mc4) ((B_dContainer_dArrayRaw.v_get dtb__51) idx)) with
+  | C_Hamt_HamtNil -> C_Hamt_HamtNil
+  | dtb__53 -> (C_Hamt_HamtBranch (dtb__50, (((B_dContainer_dArrayRaw.v_set dtb__51) idx) dtb__53)))
+)))))))
+  | C_Hamt_HamtBucket (dtb__54, dtb__55) -> (if (mc2 = dtb__54) then (if (((v__ubucketHas _uctx0) mc3) dtb__55) then C_Hamt_HamtNil else (C_Hamt_HamtBucket (mc2, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc3; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 }, dtb__55))))) else ((((((((v__umerge _uctx0) mc0) mc1) mc2) mc3) mc4) dtb__54) dtb__55))
+  | C_Hamt_HamtNil -> (C_Hamt_HamtBucket (mc2, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc3; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 }, B_dData_dList.C_List_Nil))))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 246 "Base/Container/HashMap.vuna"
 let v__utrieInsert = (fun _uctx0 _uctx1 key v root (n : int) -> (match (((((((v__uinsertAt _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) key)) key) v) root) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__60; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__61 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__61; B_dData_dTuple.f_Tuple2_t2_u1 = (if dtb__60 then (n + 1) else n) }
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__56; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__57 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__57; B_dData_dTuple.f_Tuple2_t2_u1 = (if dtb__56 then (n + 1) else n) }
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 255 "Base/Container/HashMap.vuna"
 let rec v__utrieFromListGo = (fun _uctx0 _uctx1 mc0 mc1 (mc2 : int) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__62, dtb__63) -> (match dtb__62 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__64; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__65 } -> (match ((((((v__utrieInsert _uctx0) _uctx1) dtb__64) dtb__65) mc1) mc2) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__66; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__67 } -> (((((v__utrieFromListGo _uctx0) _uctx1) dtb__63) dtb__66) dtb__67)
+  | B_dData_dList.C_List__x58__x58_ (dtb__58, dtb__59) -> (match dtb__58 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__60; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__61 } -> (match ((((((v__utrieInsert _uctx0) _uctx1) dtb__60) dtb__61) mc1) mc2) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__62; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__63 } -> (((((v__utrieFromListGo _uctx0) _uctx1) dtb__59) dtb__62) dtb__63)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -180,12 +180,12 @@ let v__utrieFromList = (fun _uctx0 _uctx1 xs -> (((((v__utrieFromListGo _uctx0) 
 
 # 262 "Base/Container/HashMap.vuna"
 let v_insert = (fun _uctx0 _uctx1 mc0 mc1 mc2 -> (match mc2 with
-  | C_HashMap_HashMapTrie (dtb__68, dtb__69) -> (match (((((((v__uinsertAt _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) mc0)) mc0) mc1) dtb__68) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__70; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__71 } -> (C_HashMap_HashMapTrie (dtb__71, (if dtb__70 then (dtb__69 + 1) else dtb__69)))
+  | C_HashMap_HashMapTrie (dtb__64, dtb__65) -> (match (((((((v__uinsertAt _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) mc0)) mc0) mc1) dtb__64) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__66; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__67 } -> (C_HashMap_HashMapTrie (dtb__67, (if dtb__66 then (dtb__65 + 1) else dtb__65)))
   | _ -> failwith "DT: impossible branch"
 )
-  | C_HashMap_HashMapSmall (dtb__72, dtb__73) -> (let nd_uscrut11 = ((((v__ubucketPut _uctx1) mc0) mc1) dtb__72) in (match nd_uscrut11 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__74; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__75 } -> (if dtb__74 then (if (dtb__73 < v__usmallLimit) then (C_HashMap_HashMapSmall (dtb__75, (dtb__73 + 1))) else (((v__utrieFromList _uctx0) _uctx1) dtb__75)) else (C_HashMap_HashMapSmall (dtb__75, dtb__73)))
+  | C_HashMap_HashMapSmall (dtb__68, dtb__69) -> (let nd_uscrut11 = ((((v__ubucketPut _uctx1) mc0) mc1) dtb__68) in (match nd_uscrut11 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__70; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__71 } -> (if dtb__70 then (if (dtb__69 < v__usmallLimit) then (C_HashMap_HashMapSmall (dtb__71, (dtb__69 + 1))) else (((v__utrieFromList _uctx0) _uctx1) dtb__71)) else (C_HashMap_HashMapSmall (dtb__71, dtb__69)))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -193,109 +193,109 @@ let v_insert = (fun _uctx0 _uctx1 mc0 mc1 mc2 -> (match mc2 with
 
 # 273 "Base/Container/HashMap.vuna"
 let v_insertIfAbsent = (fun _uctx0 _uctx1 mc0 mc1 mc2 -> (match mc2 with
-  | C_HashMap_HashMapTrie (dtb__76, dtb__77) -> (let nd_uscrut11 = (((((((v__uinsertAtNew _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) mc0)) mc0) mc1) dtb__76) in (match nd_uscrut11 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__78; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__79 } -> (if dtb__78 then (C_HashMap_HashMapTrie (dtb__79, (dtb__77 + 1))) else (C_HashMap_HashMapTrie (dtb__76, dtb__77)))
-  | _ -> failwith "DT: impossible branch"
-))
-  | C_HashMap_HashMapSmall (dtb__80, dtb__81) -> (if (((v__ubucketHas _uctx1) mc0) dtb__80) then (C_HashMap_HashMapSmall (dtb__80, dtb__81)) else (if (dtb__81 < v__usmallLimit) then (C_HashMap_HashMapSmall ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, dtb__80)), (dtb__81 + 1))) else (((v__utrieFromList _uctx0) _uctx1) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, dtb__80)))))
+  | C_HashMap_HashMapTrie (dtb__72, dtb__73) -> (match (((((((v__uinsertAtNew _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) mc0)) mc0) mc1) dtb__72) with
+  | C_Hamt_HamtNil -> (C_HashMap_HashMapTrie (dtb__72, dtb__73))
+  | dtb__74 -> (C_HashMap_HashMapTrie (dtb__74, (dtb__73 + 1)))
+)
+  | C_HashMap_HashMapSmall (dtb__75, dtb__76) -> (if (((v__ubucketHas _uctx1) mc0) dtb__75) then (C_HashMap_HashMapSmall (dtb__75, dtb__76)) else (if (dtb__76 < v__usmallLimit) then (C_HashMap_HashMapSmall ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, dtb__75)), (dtb__76 + 1))) else (((v__utrieFromList _uctx0) _uctx1) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, dtb__75)))))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 287 "Base/Container/HashMap.vuna"
 let v__ulookupBottom = (fun _uctx0 key node -> (match node with
   | C_Hamt_HamtNil -> B_dData_dMaybe.C_Maybe_Nothing
-  | C_Hamt_HamtBucket (dtb__82, dtb__83) -> (((v__ubucketLookup _uctx0) key) dtb__83)
-  | C_Hamt_HamtBranch (dtb__84, dtb__85) -> B_dData_dMaybe.C_Maybe_Nothing
-  | C_Hamt_HamtFull (dtb__86) -> B_dData_dMaybe.C_Maybe_Nothing
+  | C_Hamt_HamtBucket (dtb__77, dtb__78) -> (((v__ubucketLookup _uctx0) key) dtb__78)
+  | C_Hamt_HamtBranch (dtb__79, dtb__80) -> B_dData_dMaybe.C_Maybe_Nothing
+  | C_Hamt_HamtFull (dtb__81) -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 297 "Base/Container/HashMap.vuna"
 let rec v__ulookupAt = (fun _uctx0 (mc0 : int) (mc1 : int) (mc2 : int) mc3 mc4 -> (match mc4 with
-  | C_Hamt_HamtFull (dtb__87) -> (let child = ((B_dContainer_dArrayRaw.v_get dtb__87) (bi_natFromInt ((v__ufragOf mc2) mc0))) in (match child with
+  | C_Hamt_HamtFull (dtb__82) -> (let child = ((B_dContainer_dArrayRaw.v_get dtb__82) (bi_natFromInt ((v__ufragOf mc2) mc0))) in (match child with
   | C_Hamt_HamtNil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> (if (mc1 <= 1) then (((v__ulookupBottom _uctx0) mc3) child) else ((((((v__ulookupAt _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) child))
 ))
-  | C_Hamt_HamtBranch (dtb__88, dtb__89) -> (let bit = (v__ubitOf ((v__ufragOf mc2) mc0)) in (if (((B_dData_dBits.v_band dtb__88) bit) = 0) then B_dData_dMaybe.C_Maybe_Nothing else (let idx = (bi_natFromInt ((v__uindexOf dtb__88) bit)) in (let child = ((B_dContainer_dArrayRaw.v_get dtb__89) idx) in (if (mc1 <= 1) then (((v__ulookupBottom _uctx0) mc3) child) else ((((((v__ulookupAt _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) child))))))
-  | C_Hamt_HamtBucket (dtb__90, dtb__91) -> (((v__ubucketLookup _uctx0) mc3) dtb__91)
+  | C_Hamt_HamtBranch (dtb__83, dtb__84) -> (let bit = (v__ubitOf ((v__ufragOf mc2) mc0)) in (if (((B_dData_dBits.v_band dtb__83) bit) = 0) then B_dData_dMaybe.C_Maybe_Nothing else (let idx = (bi_natFromInt ((v__uindexOf dtb__83) bit)) in (let child = ((B_dContainer_dArrayRaw.v_get dtb__84) idx) in (if (mc1 <= 1) then (((v__ulookupBottom _uctx0) mc3) child) else ((((((v__ulookupAt _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) child))))))
+  | C_Hamt_HamtBucket (dtb__85, dtb__86) -> (((v__ubucketLookup _uctx0) mc3) dtb__86)
   | C_Hamt_HamtNil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 318 "Base/Container/HashMap.vuna"
 let v_lookup = (fun _uctx0 _uctx1 mc0 mc1 -> (match mc1 with
-  | C_HashMap_HashMapTrie (dtb__92, dtb__93) -> ((((((v__ulookupAt _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) mc0)) mc0) dtb__92)
-  | C_HashMap_HashMapSmall (dtb__94, dtb__95) -> (((v__ubucketLookup _uctx1) mc0) dtb__94)
+  | C_HashMap_HashMapTrie (dtb__87, dtb__88) -> ((((((v__ulookupAt _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) mc0)) mc0) dtb__87)
+  | C_HashMap_HashMapSmall (dtb__89, dtb__90) -> (((v__ubucketLookup _uctx1) mc0) dtb__89)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 323 "Base/Container/HashMap.vuna"
 let v_member = (fun _uctx0 _uctx1 key t -> (match ((((v_lookup _uctx0) _uctx1) key) t) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__96) -> true
+  | B_dData_dMaybe.C_Maybe_Just (dtb__91) -> true
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 330 "Base/Container/HashMap.vuna"
 let v__ucollapseKids = (fun (bm : int) kids -> (if ((B_dContainer_dArrayRaw.v_length kids) = 1) then (match ((B_dContainer_dArrayRaw.v_get kids) 0) with
-  | C_Hamt_HamtBucket (dtb__97, dtb__98) -> ((B_dContainer_dArrayRaw.v_get kids) 0)
+  | C_Hamt_HamtBucket (dtb__92, dtb__93) -> ((B_dContainer_dArrayRaw.v_get kids) 0)
   | _ -> (C_Hamt_HamtBranch (bm, kids))
 ) else (C_Hamt_HamtBranch (bm, kids))))
 
 # 340 "Base/Container/HashMap.vuna"
 let v__uremoveBottom = (fun _uctx0 key node -> (match node with
   | C_Hamt_HamtNil -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node }
-  | C_Hamt_HamtBucket (dtb__99, dtb__100) -> (let nd_uscrut9 = (((v__ubucketRemove _uctx0) key) dtb__100) in (match nd_uscrut9 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__101; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__102 } -> (if dtb__101 then (match dtb__102 with
+  | C_Hamt_HamtBucket (dtb__94, dtb__95) -> (let nd_uscrut9 = (((v__ubucketRemove _uctx0) key) dtb__95) in (match nd_uscrut9 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__96; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__97 } -> (if dtb__96 then (match dtb__97 with
   | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = C_Hamt_HamtNil }
-  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (dtb__99, dtb__102)) }
+  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (dtb__94, dtb__97)) }
 ) else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node })
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Hamt_HamtBranch (dtb__103, dtb__104) -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node }
-  | C_Hamt_HamtFull (dtb__105) -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node }
+  | C_Hamt_HamtBranch (dtb__98, dtb__99) -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node }
+  | C_Hamt_HamtFull (dtb__100) -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = node }
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 354 "Base/Container/HashMap.vuna"
 let rec v__uremoveAt = (fun _uctx0 (mc0 : int) (mc1 : int) (mc2 : int) mc3 mc4 -> (match mc4 with
-  | C_Hamt_HamtFull (dtb__106) -> (let idx = (bi_natFromInt ((v__ufragOf mc2) mc0)) in (let child = ((B_dContainer_dArrayRaw.v_get dtb__106) idx) in (match child with
+  | C_Hamt_HamtFull (dtb__101) -> (let idx = (bi_natFromInt ((v__ufragOf mc2) mc0)) in (let child = ((B_dContainer_dArrayRaw.v_get dtb__101) idx) in (match child with
   | C_Hamt_HamtNil -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 }
   | _ -> (let removed = (if (mc1 <= 1) then (((v__uremoveBottom _uctx0) mc3) child) else ((((((v__uremoveAt _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) child)) in (let nd_uscrut14 = removed in (match nd_uscrut14 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__107; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__108 } -> (if dtb__107 then (match dtb__108 with
-  | C_Hamt_HamtNil -> (let bm2 = ((B_dData_dBits.v_bxor v__ufullBitmap) ((B_dData_dBits.v_shl 1) ((v__ufragOf mc2) mc0))) in { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (bm2, ((v__uarrayRemoveAt dtb__106) idx))) })
-  | C_Hamt_HamtBucket (dtb__109, dtb__110) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__106) idx) dtb__108))) }
-  | C_Hamt_HamtBranch (dtb__111, dtb__112) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__106) idx) dtb__108))) }
-  | C_Hamt_HamtFull (dtb__113) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__106) idx) dtb__108))) }
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__102; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__103 } -> (if dtb__102 then (match dtb__103 with
+  | C_Hamt_HamtNil -> (let bm2 = ((B_dData_dBits.v_bxor v__ufullBitmap) ((B_dData_dBits.v_shl 1) ((v__ufragOf mc2) mc0))) in { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (bm2, ((v__uarrayRemoveAt dtb__101) idx))) })
+  | C_Hamt_HamtBucket (dtb__104, dtb__105) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__101) idx) dtb__103))) }
+  | C_Hamt_HamtBranch (dtb__106, dtb__107) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__101) idx) dtb__103))) }
+  | C_Hamt_HamtFull (dtb__108) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtFull ((((B_dContainer_dArrayRaw.v_set dtb__101) idx) dtb__103))) }
   | _ -> failwith "DT: impossible branch"
 ) else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 })
   | _ -> failwith "DT: impossible branch"
 )))
 )))
-  | C_Hamt_HamtBranch (dtb__114, dtb__115) -> (let bit = (v__ubitOf ((v__ufragOf mc2) mc0)) in (if (((B_dData_dBits.v_band dtb__114) bit) = 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 } else (let i = ((v__uindexOf dtb__114) bit) in (let idx = (bi_natFromInt i) in (let child = ((B_dContainer_dArrayRaw.v_get dtb__115) idx) in (if (mc1 <= 1) then (let nd_uscrut16 = (((v__uremoveBottom _uctx0) mc3) child) in (match nd_uscrut16 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__116; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__117 } -> (if dtb__116 then (match dtb__117 with
-  | C_Hamt_HamtNil -> (let bm2 = ((B_dData_dBits.v_bxor dtb__114) bit) in (if (bm2 = 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = C_Hamt_HamtNil } else { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = ((v__ucollapseKids bm2) ((v__uarrayRemoveAt dtb__115) i)) }))
-  | C_Hamt_HamtBucket (dtb__118, dtb__119) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__114, (((B_dContainer_dArrayRaw.v_set dtb__115) idx) dtb__117))) }
-  | C_Hamt_HamtBranch (dtb__120, dtb__121) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__114, (((B_dContainer_dArrayRaw.v_set dtb__115) idx) dtb__117))) }
-  | C_Hamt_HamtFull (dtb__122) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__114, (((B_dContainer_dArrayRaw.v_set dtb__115) idx) dtb__117))) }
+  | C_Hamt_HamtBranch (dtb__109, dtb__110) -> (let bit = (v__ubitOf ((v__ufragOf mc2) mc0)) in (if (((B_dData_dBits.v_band dtb__109) bit) = 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 } else (let i = ((v__uindexOf dtb__109) bit) in (let idx = (bi_natFromInt i) in (let child = ((B_dContainer_dArrayRaw.v_get dtb__110) idx) in (if (mc1 <= 1) then (let nd_uscrut16 = (((v__uremoveBottom _uctx0) mc3) child) in (match nd_uscrut16 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__111; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__112 } -> (if dtb__111 then (match dtb__112 with
+  | C_Hamt_HamtNil -> (let bm2 = ((B_dData_dBits.v_bxor dtb__109) bit) in (if (bm2 = 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = C_Hamt_HamtNil } else { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = ((v__ucollapseKids bm2) ((v__uarrayRemoveAt dtb__110) i)) }))
+  | C_Hamt_HamtBucket (dtb__113, dtb__114) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__109, (((B_dContainer_dArrayRaw.v_set dtb__110) idx) dtb__112))) }
+  | C_Hamt_HamtBranch (dtb__115, dtb__116) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__109, (((B_dContainer_dArrayRaw.v_set dtb__110) idx) dtb__112))) }
+  | C_Hamt_HamtFull (dtb__117) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__109, (((B_dContainer_dArrayRaw.v_set dtb__110) idx) dtb__112))) }
   | _ -> failwith "DT: impossible branch"
 ) else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 })
   | _ -> failwith "DT: impossible branch"
 )) else (let nd_uscrut16 = ((((((v__uremoveAt _uctx0) (mc0 + 5)) (mc1 - 1)) mc2) mc3) child) in (match nd_uscrut16 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__123; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__124 } -> (if dtb__123 then (match dtb__124 with
-  | C_Hamt_HamtNil -> (let bm2 = ((B_dData_dBits.v_bxor dtb__114) bit) in (if (bm2 = 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = C_Hamt_HamtNil } else { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = ((v__ucollapseKids bm2) ((v__uarrayRemoveAt dtb__115) i)) }))
-  | C_Hamt_HamtBucket (dtb__125, dtb__126) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__114, (((B_dContainer_dArrayRaw.v_set dtb__115) idx) dtb__124))) }
-  | C_Hamt_HamtBranch (dtb__127, dtb__128) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__114, (((B_dContainer_dArrayRaw.v_set dtb__115) idx) dtb__124))) }
-  | C_Hamt_HamtFull (dtb__129) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__114, (((B_dContainer_dArrayRaw.v_set dtb__115) idx) dtb__124))) }
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__118; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__119 } -> (if dtb__118 then (match dtb__119 with
+  | C_Hamt_HamtNil -> (let bm2 = ((B_dData_dBits.v_bxor dtb__109) bit) in (if (bm2 = 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = C_Hamt_HamtNil } else { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = ((v__ucollapseKids bm2) ((v__uarrayRemoveAt dtb__110) i)) }))
+  | C_Hamt_HamtBucket (dtb__120, dtb__121) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__109, (((B_dContainer_dArrayRaw.v_set dtb__110) idx) dtb__119))) }
+  | C_Hamt_HamtBranch (dtb__122, dtb__123) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__109, (((B_dContainer_dArrayRaw.v_set dtb__110) idx) dtb__119))) }
+  | C_Hamt_HamtFull (dtb__124) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBranch (dtb__109, (((B_dContainer_dArrayRaw.v_set dtb__110) idx) dtb__119))) }
   | _ -> failwith "DT: impossible branch"
 ) else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = mc4 })
   | _ -> failwith "DT: impossible branch"
 ))))))))
-  | C_Hamt_HamtBucket (dtb__130, dtb__131) -> (let nd_uscrut12 = (((v__ubucketRemove _uctx0) mc3) dtb__131) in (match nd_uscrut12 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__132; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__133 } -> (if dtb__132 then (match dtb__133 with
+  | C_Hamt_HamtBucket (dtb__125, dtb__126) -> (let nd_uscrut12 = (((v__ubucketRemove _uctx0) mc3) dtb__126) in (match nd_uscrut12 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__127; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__128 } -> (if dtb__127 then (match dtb__128 with
   | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = C_Hamt_HamtNil }
-  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (dtb__130, dtb__133)) }
-) else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (dtb__130, dtb__131)) })
+  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (dtb__125, dtb__128)) }
+) else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = (C_Hamt_HamtBucket (dtb__125, dtb__126)) })
   | _ -> failwith "DT: impossible branch"
 ))
   | C_Hamt_HamtNil -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = C_Hamt_HamtNil }
@@ -304,8 +304,8 @@ let rec v__uremoveAt = (fun _uctx0 (mc0 : int) (mc1 : int) (mc2 : int) mc3 mc4 -
 
 # 438 "Base/Container/HashMap.vuna"
 let rec v_insertAll = (fun _uctx0 _uctx1 mc0 mc1 -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__134, dtb__135) -> (match dtb__134 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__136; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__137 } -> ((((v_insertAll _uctx0) _uctx1) dtb__135) (((((v_insert _uctx0) _uctx1) dtb__136) dtb__137) mc1))
+  | B_dData_dList.C_List__x58__x58_ (dtb__129, dtb__130) -> (match dtb__129 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__131; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__132 } -> ((((v_insertAll _uctx0) _uctx1) dtb__130) (((((v_insert _uctx0) _uctx1) dtb__131) dtb__132) mc1))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> mc1
@@ -314,8 +314,8 @@ let rec v_insertAll = (fun _uctx0 _uctx1 mc0 mc1 -> (match mc0 with
 
 # 443 "Base/Container/HashMap.vuna"
 let rec v_fromList = (fun _uctx0 _uctx1 mc0 -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__138, dtb__139) -> (match dtb__138 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__140; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__141 } -> (((((v_insert _uctx0) _uctx1) dtb__140) dtb__141) (((v_fromList _uctx0) _uctx1) dtb__139))
+  | B_dData_dList.C_List__x58__x58_ (dtb__133, dtb__134) -> (match dtb__133 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__135; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__136 } -> (((((v_insert _uctx0) _uctx1) dtb__135) dtb__136) (((v_fromList _uctx0) _uctx1) dtb__134))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (C_HashMap_HashMapSmall (B_dData_dList.C_List_Nil, 0))
@@ -327,21 +327,21 @@ let v_ofNames = (fun (xs : string B_dData_dList.t_List) -> ((((v_insertAll B_dDa
 
 # 452 "Base/Container/HashMap.vuna"
 let rec v__utoListFuel = (fun (mc0 : int) mc1 -> (match mc1 with
-  | C_Hamt_HamtBranch (dtb__142, dtb__143) -> (if (mc0 <= 0) then B_dData_dList.C_List_Nil else ((B_dData_dList.v_concatMap (fun child -> ((v__utoListFuel (mc0 - 1)) (Obj.magic child)))) (B_dContainer_dArrayRaw.v_toList dtb__143)))
-  | C_Hamt_HamtFull (dtb__144) -> (if (mc0 <= 0) then B_dData_dList.C_List_Nil else ((B_dData_dList.v_concatMap (fun child -> ((v__utoListFuel (mc0 - 1)) (Obj.magic child)))) (B_dContainer_dArrayRaw.v_toList dtb__144)))
-  | C_Hamt_HamtBucket (dtb__145, dtb__146) -> dtb__146
+  | C_Hamt_HamtBranch (dtb__137, dtb__138) -> (if (mc0 <= 0) then B_dData_dList.C_List_Nil else ((B_dData_dList.v_concatMap (fun child -> ((v__utoListFuel (mc0 - 1)) (Obj.magic child)))) (B_dContainer_dArrayRaw.v_toList dtb__138)))
+  | C_Hamt_HamtFull (dtb__139) -> (if (mc0 <= 0) then B_dData_dList.C_List_Nil else ((B_dData_dList.v_concatMap (fun child -> ((v__utoListFuel (mc0 - 1)) (Obj.magic child)))) (B_dContainer_dArrayRaw.v_toList dtb__139)))
+  | C_Hamt_HamtBucket (dtb__140, dtb__141) -> dtb__141
   | C_Hamt_HamtNil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 421 "Base/Container/HashMap.vuna"
 let v_remove = (fun _uctx0 _uctx1 mc0 mc1 -> (match mc1 with
-  | C_HashMap_HashMapTrie (dtb__147, dtb__148) -> (if (dtb__148 <= 0) then (C_HashMap_HashMapTrie (dtb__147, dtb__148)) else (let nd_uscrut10 = ((((((v__uremoveAt _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) mc0)) mc0) dtb__147) in (match nd_uscrut10 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__149; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__150 } -> (if dtb__149 then (let n2 = (dtb__148 - 1) in (if (n2 <= v__usmallShrink) then (C_HashMap_HashMapSmall (((v__utoListFuel 13) dtb__150), n2)) else (C_HashMap_HashMapTrie (dtb__150, n2)))) else (C_HashMap_HashMapTrie (dtb__147, dtb__148)))
+  | C_HashMap_HashMapTrie (dtb__142, dtb__143) -> (if (dtb__143 <= 0) then (C_HashMap_HashMapTrie (dtb__142, dtb__143)) else (let nd_uscrut10 = ((((((v__uremoveAt _uctx1) 0) 13) ((B_dClass_dHashable.v_hash _uctx0) mc0)) mc0) dtb__142) in (match nd_uscrut10 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__144; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__145 } -> (if dtb__144 then (let n2 = (dtb__143 - 1) in (if (n2 <= v__usmallShrink) then (C_HashMap_HashMapSmall (((v__utoListFuel 13) dtb__145), n2)) else (C_HashMap_HashMapTrie (dtb__145, n2)))) else (C_HashMap_HashMapTrie (dtb__142, dtb__143)))
   | _ -> failwith "DT: impossible branch"
 )))
-  | C_HashMap_HashMapSmall (dtb__151, dtb__152) -> (let nd_uscrut10 = (((v__ubucketRemove _uctx1) mc0) dtb__151) in (match nd_uscrut10 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__153; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__154 } -> (if dtb__153 then (C_HashMap_HashMapSmall (dtb__154, (dtb__152 - 1))) else (C_HashMap_HashMapSmall (dtb__151, dtb__152)))
+  | C_HashMap_HashMapSmall (dtb__146, dtb__147) -> (let nd_uscrut10 = (((v__ubucketRemove _uctx1) mc0) dtb__146) in (match nd_uscrut10 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__148; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__149 } -> (if dtb__148 then (C_HashMap_HashMapSmall (dtb__149, (dtb__147 - 1))) else (C_HashMap_HashMapSmall (dtb__146, dtb__147)))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -349,8 +349,8 @@ let v_remove = (fun _uctx0 _uctx1 mc0 mc1 -> (match mc1 with
 
 # 467 "Base/Container/HashMap.vuna"
 let v_toList = (fun mc0 -> (match mc0 with
-  | C_HashMap_HashMapTrie (dtb__155, dtb__156) -> ((v__utoListFuel 13) dtb__155)
-  | C_HashMap_HashMapSmall (dtb__157, dtb__158) -> dtb__157
+  | C_HashMap_HashMapTrie (dtb__150, dtb__151) -> ((v__utoListFuel 13) dtb__150)
+  | C_HashMap_HashMapSmall (dtb__152, dtb__153) -> dtb__152
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -365,7 +365,7 @@ let v_Foldable_u70ed3c8bd287bf69_uBase_x36_46_x36_Container_x36_46_x36_HashMap_x
 
 # 472 "Base/Container/HashMap.vuna"
 let v_size = (fun mc0 -> (match mc0 with
-  | C_HashMap_HashMapTrie (dtb__159, dtb__160) -> (bi_natFromInt dtb__160)
-  | C_HashMap_HashMapSmall (dtb__161, dtb__162) -> (bi_natFromInt dtb__162)
+  | C_HashMap_HashMapTrie (dtb__154, dtb__155) -> (bi_natFromInt dtb__155)
+  | C_HashMap_HashMapSmall (dtb__156, dtb__157) -> (bi_natFromInt dtb__157)
   | _ -> failwith "DT: impossible branch"
 ))
