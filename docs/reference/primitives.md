@@ -239,8 +239,8 @@
   `Array.copy`，原数组不变。
 - 可变数据的安全边界：可变容器操作返回 `Eff []`，但要求 `MutOp` 标记；句柄是普通值，
   可以逃逸（GC 所有权，见 [effects.md](effects.md) §8.8）。没有 region/ST 令牌；
-  也没有依赖 multiplicity / 线性箭头（多用未禁止，见 [effects.md](effects.md)、
-  gh#97）。
+  也没有依赖 multiplicity（多用未禁止；一次性闭包由 `LinFun` 表达，见
+  [effects.md](effects.md)、[qtt.md](qtt.md)、gh#97）。
 
 ## 6.2 多线程原语
 

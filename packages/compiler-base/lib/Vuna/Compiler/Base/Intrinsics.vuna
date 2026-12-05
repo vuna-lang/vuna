@@ -96,6 +96,11 @@ export record TypeIntrinsic(..) where
 export arrayTypeName : String
 arrayTypeName = "Array"
 
+-- | 一次性闭包类型 `LinFun a b`：函数值本身只能被消费一次。
+-- 运行时不带包装（降成裸函数）；与普通 Pi `a -> b` 是不同类型头，不可互转。
+export linFunTypeName : String
+linFunTypeName = "LinFun"
+
 -- | `Vec` 的 canonical 族名（IR / 签名里用它引用）。
 export vecTypeName : String
 vecTypeName = "Base.Data.Vec.Vec"
@@ -153,7 +158,8 @@ typeIntrinsicArities =
     TypeIntrinsic threadTypeName 1,
     TypeIntrinsic mutexTypeName 0,
     TypeIntrinsic condvarTypeName 0,
-    TypeIntrinsic atomicTypeName 0
+    TypeIntrinsic atomicTypeName 0,
+    TypeIntrinsic linFunTypeName 2
   ]
 
 -- | 名字对应的内建类型构造子 arity；不是内建类型构造子时返回 `-1`。

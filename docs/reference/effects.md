@@ -506,7 +506,7 @@ GC 不扫描；逃逸边界见 [regions.md](regions.md)）。
 
 | 缺口 | 内容 | 入口 |
 | --- | --- | --- |
-| 线性 / 依赖 multiplicity | 多射续延不做；通用线性箭头与依赖 multiplicity 未做（线性值经 ω 形参通用函数被拒，库 API 需显式 `(1 x : …)`） | gh#97 |
+| 线性 / 依赖 multiplicity | 多射续延不做；一次性闭包由 `LinFun` 表达；multiplicity 多态与依赖 multiplicity 未做（线性值经 ω 形参通用函数被拒，库 API 需显式 `(1 x : …)`） | gh#97 |
 | 表示轴残留 | handler 续延域的 `resIdx i o` 用不透明值 + 恒等 cast 编译；判据对**仍未解**的元变量只能按保守方向插 cast（声明位置保持 codegen 视角） | gh#39 |
 | 信任入口 | `runEff`（任意行）/ `runHost`（`Eff [HostOp]`）是仅有的两个信任入口，只能出现在 base 内（`checks.eff-boundary` 守）；运行时 `unhandled effect` 兜底仍服务库内部路径 | gh#99 |
 | 并行工具层 | 静态分块的长尾、无动态任务队列 / Channel / 取消 token | gh#101 |

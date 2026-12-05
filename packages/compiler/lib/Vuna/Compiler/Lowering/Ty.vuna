@@ -71,6 +71,10 @@ renderTyIntrinsicWith render g args =
     case args of
       [a] => Just (IrTyArray (render a))
       _ => Nothing
+  else if g == linFunTypeName then
+    case args of
+      [a, b] => Just (IrTyFun (render a) (render b))
+      _ => Nothing
   else if g == cellTypeName then
     case args of
       [a] => Just (IrTyRef (render a))
@@ -357,6 +361,16 @@ annotHeadTy fuel dflt env binders g args =
         case annotTyOfFuel (fuel - 1) dflt env binders a of
           Nothing => Nothing
           Just t => Just (IrTyArray t)
+      _ => dflt
+  else if g == linFunTypeName then
+    case args of
+      [a, b] =>
+        case annotTyOfFuel (fuel - 1) dflt env binders a of
+          Nothing => dflt
+          Just ta =>
+            case annotTyOfFuel (fuel - 1) dflt env binders b of
+              Nothing => dflt
+              Just tb => Just (IrTyFun ta tb)
       _ => dflt
   else if g == cellTypeName then
     case args of

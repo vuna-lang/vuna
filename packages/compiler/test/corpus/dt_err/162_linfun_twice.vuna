@@ -1,0 +1,6 @@
+-- 负例：一次性闭包值只能消费一次；同一 `LinFun` 值应用两次 → 用量检查拒绝。
+useTwice : (1 k : LinFun Int Int) -> Int
+useTwice k = k 1 + k 2
+
+main : Int
+main = useTwice (\x => x + 1)

@@ -93,42 +93,31 @@ linear data Token : Type where
 ## 6. 线性捕获与一次性闭包（已实现）
 
 捕获线性值（线性数据类型）的 λ 是一个「线性闭包」：闭包被复制就等于复制它捕获的线性
-值。因此它只能被**立即按 quantity 1 消费**：
+值。编译器内建的 `LinFun a b` 是**一次性闭包类型**，也是唯一的合法出口：
 
-- 作为应用函数位置（`(λ… ) a`，β 立即发生，闭包用一次）；
-- 作为应用实参、且该位置的 multiplicity 是 `1`；
-- 作为**线性数据**构造子的字段、且字段 multiplicity 是 `1`（例如 `Cont` 的
-  `(1 k : a -> b)`）。
+- λ 在期望类型为 `LinFun a b` 时允许捕获外层线性值；运行时 `LinFun` 是裸函数，
+  没有数据包装，应用一次即消费闭包；
+- λ 在期望普通函数类型 `a -> b` 时，如果捕获外层线性值，直接报
+  `TC_LinearCaptureEscapes`；不再有「立即消费位置」的白名单；
+- `LinFun` 可以嵌套（`LinFun a (LinFun b c)`）、可以从函数返回、可以作为线性数据的
+  rig-1 字段，只要值本身被恰好消费一次；
+- 参数 multiplicity 与闭包值线性是两件事：`LinFun` 的参数按普通函数规则
+  （非线性的参数是 ω，线性域强制 1），所以 `\_ => ...` 仍然合法。
 
-其它位置（定义体返回值、rig-ω 实参/字段、`if`/`case` 的普通位置）报
-`TC_LinearCaptureEscapes`。
+库层还有 `Base.Effect.Core.Cont a b`：同一语义的线性数据包装（`(1 k : a -> b)` 字段），
+handler 续延 API（`handleCoreLin`）目前仍用它表达 resume-once。`mkCont` / `resumeCont`
+是它的构造 / 消费入口。
 
-实现分两段（两处都在编译器源码里，改一处必须同步另一处）：
-
-- `Elab/Term/Impl.checkLam`：捕获线性值的 λ 不在此处报错，而是在 `TLam` 的类型槽上
-  打结构化的 `LamLinearClosure` 标记（`Core.Term.LamMark`），不再把标记编进 binder 名；
-- `Elab/Usage.checkDefCapture`：沿项结构检查标记 λ 的位置，只有上面三种「立即消费」
-  放行；构造子字段还要求族本身是 `linear data`（否则族值可复制，一次性承诺不可靠）。
-
-配套的库 API（`Base.Effect.Core`）：`Cont a b` 是线性数据包装的**一次性闭包**
-（`(1 k : a -> b)` 字段）；`mkCont : (1 k : a -> b) -> Cont a b` 装入，
-`resumeCont : (1 c : Cont a b) -> a -> b` 消费一次。handler 续延 API
-（`handleCoreLin`）就是用它表达 resume-once。
-
-示例（`dt_base/39_eff_linear_fn`）：
+示例（`dt_base/100_linfun`）：
 
 ```vuna
-mkContI : (1 k : Int -> Int) -> Cont Int Int
-mkContI k = mkCont k
-
-mk : (1 t : Token) -> Cont Int Int
-mk t = mkContI (\x => useToken t + x)   -- 捕获 t；rig-1 实参位置 → 允许
+mk : (1 t : Token) -> LinFun Int Int
+mk t = \x => useToken t + x   -- 捕获 t；期望 LinFun → 允许
 ```
 
-因此线性函数请写成单参数/线性记录风格；curried 多参数线性函数与「函数值线性」的
-通用箭头类型不支持。case 分支体是 λ 且结果类型未定时，精化器会合成
-`ω` 的 Pi 元变量求解；合成的 binder multiplicity 固定为 ω，线性函数值仍受
-上面的限制。
+curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。case 分支体是 λ
+且结果类型未定时，精化器会合成 `ω` 的 Pi 元变量；这种推断位置里的捕获仍按普通函数
+类型拒绝。
 
 ## 7. 擦除
 
@@ -150,11 +139,13 @@ mk t = mkContI (\x => useToken t + x)   -- 捕获 t；rig-1 实参位置 → 允
   写不出 multiplicity 变量（`(p : Qty) -> …` 不可写）。探针：`packages/compiler/test/corpus/dt/80_qtt_usage`
   只覆盖三值；多态 multiplicity 需要 `Rig` 变成项层/类型层数据 + 依赖 Pi
   （gh#97）。
-- 无「函数值线性」的通用箭头类型与借用（`&`）、region 推断；一次性闭包只有
-  `Base.Effect.Core.Cont` 这一种库级包装（`mkCont`/`resumeCont`），不是语言级箭头。
-  线性箭头 binder `(1 x : A) -> B` 本身可用（§1）。
-- 捕获规则是**保守近似**：只会出现「该放行的被拒」，不会出现「该拒的被放行」；
-  嵌套/curried 线性闭包、`if`/`case` 里的捕获一律拒绝。
+- 无 multiplicity 多态与借用（`&`）、region 推断。一次性闭包由内建类型
+  `LinFun a b` 表达（运行时裸函数，λ 在期望 `LinFun` 时允许捕获线性值）；
+  `Base.Effect.Core.Cont` 是同一语义的库级包装，handler 续延 API 目前仍在使用。
+  线性 binder `(1 x : A) -> B` 是参数用量，本身可用（§1），与闭包值线性是两件事。
+- 捕获规则以 λ 的期望类型为准：`LinFun` 位置允许捕获，普通函数位置拒绝；
+  推断位置（case 分支体结果类型未定）仍按普通函数拒绝。捕获检查本身是保守的
+  （只误拒、不误放）；线性值的整体可靠性还依赖类型构造子的传播（gh#102）。
 - 用量检查把 let 的 RHS 按单次求值计（应用 rig=1），线性值经 let 传递不误报；
   但推断位置把线性值传给通用运算符/class 方法仍被拒（形参默认 ω；期望类型触发
   `bi_add` 等特化才通过），见 gh#97。

@@ -1319,9 +1319,16 @@ wrapOpaqueAltFuel : Int -> Int -> List Int -> CaseAlt -> CaseAlt
 wrapOpaqueAltFuel fuel depth idxs (CaseAlt name binders body) =
   CaseAlt name binders (wrapOpaqueUsesFuel (fuel - 1) (depth + length binders) idxs body)
 
--- 线性类型判定（结构保守）：线性族头，或非线性的类型应用带线性实参。
+-- 线性类型判定（结构保守）：线性族头或内建一次性闭包 `LinFun`。
 export isLinearType : Ec -> Value -> Bool
-isLinearType ec v = if ecHasLinear ec then isLinearTypeFuel 64 ec v else False
+isLinearType ec v =
+  if ecHasLinear ec then
+    isLinearTypeFuel 64 ec v
+  else
+    case forceVal ec v of
+      -- `LinFun` 是内建线性类型，不依赖环境里是否出现过 `linear data`。
+      VNeutral (NGlobal g _sp) => g == linFunTypeName
+      _ => False
 
 isLinearTypeFuel : Int -> Ec -> Value -> Bool
 isLinearTypeFuel fuel ec v =
@@ -1331,7 +1338,7 @@ isLinearTypeFuel fuel ec v =
     case forceVal ec v of
       VNeutral n =>
         case n of
-          NGlobal g _sp => dataLinearName ec g
+          NGlobal g _sp => dataLinearName ec g || g == linFunTypeName
           NVar _name _lvl _sp => False
       VCon c _args => ctorLinearName ec c
       VType _ => False
@@ -1363,6 +1370,23 @@ ctorLinearName ec c =
   case dtCtorLookupEc ec c of
     Just ctor => dataLinearName ec (dtCtorFamily ctor)
     Nothing => False
+
+-- | 一次性闭包类型 `LinFun a b` 拆出定义域与余域；其它类型返回 `Nothing`。
+-- `LinFun` 是内建类型头（中性全局应用），不是 Pi：普通函数类型仍走 `VPi`。
+export linFunArgs : Ec -> Value -> Maybe (Value, Value)
+linFunArgs ec v =
+  case forceVal ec v of
+    VNeutral n =>
+      case n of
+        NGlobal g sp =>
+          if g == linFunTypeName then
+            case sp of
+              [dom, cod] => Just (dom, cod)
+              _ => Nothing
+          else
+            Nothing
+        _ => Nothing
+    _ => Nothing
 
 -- Pi 域若线性，binder 必须是 1；否则保留声明量。
 export rigForLinearDomain : Ec -> Span -> String -> Rig -> Value -> Check Rig

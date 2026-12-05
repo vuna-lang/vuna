@@ -1939,6 +1939,35 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
                             )
                       )
                 )
+      VNeutral _ =>
+        case linFunArgs ec forced of
+          Just (dom, cod) =>
+            case args of
+              [] => OkC ([], forced, ec)
+              a :: rest =>
+                Vuna.Compiler.Base.Common.bind (rigForLinearDomain ec sp "_" (piBinderRig False dom) dom) (
+                    \argRig2 =>
+                      Vuna.Compiler.Base.Common.bind (expandArgListLit ec dom a) (
+                          \a2 =>
+                            Vuna.Compiler.Base.Common.bind (checkEFuel (fuel - 1) globals ctx ec a2 dom) (
+                                \p =>
+                                  case p of
+                                    (aTerm, ec1) =>
+                                      Vuna.Compiler.Base.Common.bind (inferArgsGo (fuel - 1) globals ctx ec1 cod rest sp Nothing) (
+                                          \q =>
+                                            case q of
+                                              (argTerms, resTy, ec2) => OkC ((::) (aTerm, argRig2) argTerms, resTy, ec2)
+                                        )
+                              )
+                        )
+                  )
+          Nothing =>
+            case args of
+              [] => OkC ([], forced, ec)
+              a :: _rest => tcErr0 (exprSpan a) TooManyArgs
+      -- `LinFun` 只可能是 `VNeutral`；其余头部（类型 / 值 / 构造子）都不能当函数用，
+      -- 统一落到 TooManyArgs。
+      -- vuna-lint: disable-next-line closed-adt-catch-all
       _ =>
         case args of
           [] => OkC ([], forced, ec)
@@ -3055,7 +3084,10 @@ remainingExplicitPis fuel ctx ec v =
           v2 = VNeutral (NVar name (ctxDepth ctx) [])
           rest = remainingExplicitPis (fuel - 1) ctx ec (applyClosure clo v2)
         in if implicit then rest else rest + 1
-      _ => 0
+      _ =>
+        case linFunArgs ec v of
+          Just (_dom, cod) => 1 + remainingExplicitPis (fuel - 1) ctx ec cod
+          Nothing => 0
 
 -- 残余结果 meta 头 + 期望刚性头时，先把剩余显式 binder 用**新鲜 meta** 实例化取残余
 -- 结果，再 conv 期望类型；成功就把这次 early solve 带回（`?m`/`?b` 同时解出），失败丢弃
@@ -3435,12 +3467,8 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                         (inner, ec1) =>
                           let
                             inner2 = if opaqueRuntimeBinder ec1 ctx lamRig dom then wrapOpaqueUses [0] inner else inner
-                            -- 捕获线性值的 λ 不在这里直接拒绝——标记 binder 名，由 `Elab.Usage`
-                            -- 检查它是否落在「立即按 quantity 1 消费」的位置；不落则报
-                            -- TC_LinearCaptureEscapes（诊断码不变）。
-                            slot0 = lamTyOf (Just (quote lvl dom)) (Just (quote (lvl + 1) expected2))
-                            slot = if ctxHasLinear ec ctx then if termHasOuterLinear ec ctx2 inner then markLamLinear slot0 else slot0 else slot0
-                          in OkC (TLam name lamRig slot nameSp inner2, ec1)
+                            slot = lamTyOf (Just (quote lvl dom)) (Just (quote (lvl + 1) expected2))
+                          in if ctxHasLinear ec ctx && termHasOuterLinear ec ctx2 inner then tcErr1 sp (LinearCaptureEscapes name) name else OkC (TLam name lamRig slot nameSp inner2, ec1)
                   )
             )
       -- case 在推断位置时结果类型先是元变量；分支体是 λ 没有现成 Pi 可查。
@@ -3462,7 +3490,26 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                   ErrC _ => tcErr0 sp LambdaTooManyParams
       VType _ => tcErr0 sp LambdaTooManyParams
       VLam _ _ _ => tcErr0 sp LambdaTooManyParams
-      VNeutral _ => tcErr0 sp LambdaTooManyParams
+      VNeutral _ =>
+        case linFunArgs ec forced of
+          Just (dom, cod) =>
+            let
+              lvl = ctxDepth ctx
+              ctx2 = ctxBindValue name dom ctx
+              ecA = recordBinderAt name nameSp ctx2 ec
+            in Vuna.Compiler.Base.Common.bind (rigForLinearDomain ec sp name (piBinderRig False dom) dom) (
+                \lamRig =>
+                  Vuna.Compiler.Base.Common.bind (checkLamFuel (fuel - 1) globals ctx2 ecA rest body cod sp) (
+                      \p =>
+                        case p of
+                          (inner, ec1) =>
+                            let
+                              inner2 = if opaqueRuntimeBinder ec1 ctx lamRig dom then wrapOpaqueUses [0] inner else inner
+                              slot = lamTyOf (Just (quote lvl dom)) (Just (quote (lvl + 1) cod))
+                            in OkC (TLam name lamRig slot nameSp inner2, ec1)
+                    )
+              )
+          Nothing => tcErr0 sp LambdaTooManyParams
       VMeta _ _ => tcErr0 sp LambdaTooManyParams
       VApp _ _ => tcErr0 sp LambdaTooManyParams
       VCon _ _ => tcErr0 sp LambdaTooManyParams
