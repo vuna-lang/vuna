@@ -14,7 +14,7 @@
 OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,wasm}`），
 只消费 `vuna-ir`。依赖方向由
 `packages/compiler/vuna.toml` 的 `[layers]` 声明、由 loader 强制（语义见
-[packages.md](packages.md)「层约束」）。全包 **92 个模块，全部在 `[export]` 里**——
+[packages.md](packages.md)「层约束」）。全包 **93 个模块，全部在 `[export]` 里**——
 没有内部模块，纯门面模块已删除（`Core` / `Elab` / `Loader` 的 `*.vuna` 门面，以及随 OCaml 后端
 迁到 `packages/target-ocaml` 的 `Codegen` 门面；`Ir` 的校验入口拆到 `Ir.Validate`），
 消费方直接 import 具体子模块；`Elab` 没有选择性重导出门面，子模块即公开面。
@@ -182,13 +182,13 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Driver.Owner` | **声明归属表**（从 `Driver.SplitGen` 抽出）：声明名 / 实例名 / 派生实例名 / class 投影名 / `Dict_` → 模块。来源两类：源码模块从已解析声明推导，状态模块从 `msCached` 重建；codegen 与状态切分共用 | `unitOwnersOfDecls`、`unitOwnersOfCached`、`splitMetaOf`、`splitDefOwnerOf` |
 | `Driver.Cache` | 接口摘要载体（TTC 思路）：`CachedProgram` = 闭合 datas / defs（含 body）/ globals / insts / classes（**不含 sols/next**）；写侧按出现点深度 zonk（class 字段类型的深度 = 类参数个数，多参数 class 不是固定 1），读侧 `cachedProgramValid` 校验（无 meta/负索引/自由变量；body 擦除位置的未解 meta 允许，写侧冻结成负编号） | `cachedOfProgram`、`cachedProgramValid`、`freezeCachedProgram` |
 | `Driver.Iface` | **模块状态**（TTC 思路）：`ModuleState`（闭合产物 + 终止性上下文 `msPrepared` + `msRecords` + exports/fixities/imports + `msIfaceHash`/`msDepHashes`/`msSource`/`msDefLocs`），按固定路径写 `<pkg>/.vuna/modules/<pkgKey>/<模块>.state`（`Base.Store` framing，codec = `module-state 1@<cmAddr>`）；按归属把 `DtProgram` 切成每模块状态 | `stateOfPackage`、`readStateOfModEff`、`writeStates` |
-| `Driver.Dt` | DT 路径 facade（供 `Compile` / `CompilerCli` / `Interp` / LSP 使用）：单一 `PackageContext` 加载形状；内存源码检查/洞目标、`dtMainKind`、`dtEvalExprInfo`；接口摘要路径的起始 Ec 组装（`depStartOf`）与接口/预置模块入口。纯层子模块按职责拆出：`Dt.Core`（解析结果只读视图、声明/缓存拼接、codegen 检查薄封装等无状态工具）、`Dt.Warn`（未使用定义扫描）、`Dt.Interp`（main 类别与求值）、`Dt.ElabStart`（接口 → 起始 `Ec`）、`Dt.AutoSig`（自动签名的纯项/名字工具）、`Dt.Seal`（模块边界 seal）、`Dt.Visibility`（import 闭包收敛）、`Dt.Materialize`（接口状态与模块表对齐）、`Dt.Aux`（增量会话缓存）——全部对 `Dt` 无出边 | `dtCheck`、`dtCheckWithProgramParts`、`dtCheckPackageWithIfacesParts`、`dtSplitProjectParts`、`dtSplitProjectWithIfaces`、`CheckedPackage` |
+| `Driver.Dt` | DT 路径 facade（供 `Compile` / `CompilerCli` / `Interp` / LSP 使用）：单一 `PackageContext` 加载形状；内存源码检查/洞目标、`dtMainKind`、`dtEvalExprInfo`；接口摘要路径的起始 Ec 组装（`depStartOf`）与接口/预置模块入口。纯层子模块按职责拆出：`Dt.Core`（解析结果只读视图、声明/缓存拼接、增量 elab 桥、codegen 检查薄封装等无状态工具）、`Dt.Repl`（REPL / LSP 会话的加载、自动签名与洞查询）、`Dt.Warn`（未使用定义扫描）、`Dt.Interp`（main 类别与求值）、`Dt.ElabStart`（接口 → 起始 `Ec`）、`Dt.AutoSig`（自动签名的纯项/名字工具）、`Dt.Seal`（模块边界 seal）、`Dt.Visibility`（import 闭包收敛）、`Dt.Materialize`（接口状态与模块表对齐）、`Dt.Aux`（增量会话缓存）——全部对 `Dt` 无出边 | `dtCheck`、`dtCheckWithProgramParts`、`dtCheckPackageWithIfacesParts`、`dtSplitProjectParts`、`dtSplitProjectWithIfaces`、`CheckedPackage` |
 | `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ScanImports` 只解析模块头 + import 区取依赖边，不解析声明区；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按固定路径读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖模块状态按帧头逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；状态影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
 | `Driver.Graph` | 查询图节点表：`GraphNode`（key = 输入地址、kind = 源摘要/模块状态/pass、deps、cost）与 `ifaceNodesOf` / `graphLayers` / `graphStats`。当前接模块状态 / 源摘要 / 优化 pass 节点（`ifaceGraphOf` / `passNodesOf`），闭包外依赖保留 `ext:` 哨兵；`planLayers` 按依赖层输出 `NodeHit` / `NodeRecompute`（`isHit` 由调用方给，图本身不做 I/O），`planSummary` 给命中/重算计数；有效性由模块状态的帧头回答。生产路径只接模块状态节点：pass 节点不执行、不落盘，IR pass 链仍走 `Passes.passSpan` | `ifaceNodesOf`、`graphLayers`、`graphStats` |
 | `Driver.CompilerCli` | 编译器自己的 CLI（`vuna-compiler`）；含受限进程执行入口 `runIn`；workspace check/build 单元、`pack --package`、`version` | `runCompilerCli`、`compilerUsageLines`、`runIn` |
 | `Driver.Target` | 非 OCaml 目标的后端驱动：检查 + lowering，把 `IrProgram` 编码后经临时文件交独立进程 `vuna-target-<t>`（`--ir` / `--out` / `--print` / `--diag`）；产物不缓存，每次启动插件；不 import 任何后端实现 | `compileBackend`、`dispatch` |
 
-`packages/compiler/vuna.toml` 的 `[export]` 列出全部 92 个模块（模块即公开面，没有内部模块；
+`packages/compiler/vuna.toml` 的 `[export]` 列出全部 93 个模块（模块即公开面，没有内部模块；
 `seed-ocaml/` 闭包另含 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml`）；
 编译器直接使用 `prim_*`（无 manifest 能力/特权声明）。工具链模块不在此包。
 
