@@ -130,6 +130,50 @@ region 路径的分配只剩初始 16 字节缓冲与倍增时的几次拷贝，
 `finish` 的最后一次分配仍是普通 `String`（64 MiB），所以它会正常计入 GC 预算——这是
 输出值的成本，不是 region 的存储成本。
 
+### 4.3 Wasm 评估（P2.3）
+
+问题：WasmGC `array i8` 不被 tracing 扫描，但分配 / 增长 / 释放仍归 V8；是否值得换成
+线性内存？在 Node v24.22.3 / V8 13.6 上，用逐字节 `appendByte` 构造 region，分别测
+`release` 与 `finish`（stage1，compiler `0260cee`）：
+
+| region | 程序 | 墙钟 | GC 次数（scavenge / mark-compact） | GC 暂停总/最大 | 累计分配 |
+| ---: | --- | ---: | --- | ---: | ---: |
+| 8 MiB | release | 218 ms | 307 / 1 | 37.6 / 3.4 ms | 1.9 GB |
+| 64 MiB | release | 1354 ms | 544 / 2 | 56.1 / 3.5 ms | 15.2 GB |
+| 256 MiB | release | 5378 ms | 1252 / 3 | 118.5 / 6.1 ms | 60.9 GB |
+| 8 MiB | finish | 201 ms | 307 / 1 | 11.4 / 3.4 ms | 1.9 GB |
+| 64 MiB | finish | 1411 ms | 544 / 2 | 44.7 / 3.8 ms | 15.3 GB |
+| 256 MiB | finish | 5532 ms | 1252 / 3 | 132.3 / 13.6 ms | 61.2 GB |
+
+强制 `gc()` 前后的 V8 堆（`process.memoryUsage().heapUsed` / RSS）：
+
+| region | 程序 | `_start` 后 heapUsed | `gc()` 后 heapUsed | `_start` 后 RSS | `gc()` 后 RSS |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 64 MiB | release | 168 MB | 4.8 MB | 300 MB | 200 MB |
+| 64 MiB | finish | 235 MB | 4.8 MB | 368 MB | 200 MB |
+| 256 MiB | release | 473 MB | 4.6 MB | 602 MB | 199 MB |
+| 256 MiB | finish | 741 MB | 4.6 MB | 870 MB | 199 MB |
+
+口径：GC 表用 `node --trace-gc-nvp` 统计 `_start` 期间（不含测试脚本强制的回收）；
+堆表用 `--expose-gc`，在 `_start` 后与两次 `global.gc()` 后各取一次
+`process.memoryUsage()`。单次运行，读数用于量级判断。
+
+读法：
+
+- region 的倍增垃圾约为最终大小的 2 倍（8/64/256 MiB → 16/128/512 MB），只占总分配的
+  约 **0.8%**；其余 ~99% 是逐字节路径上 boxed `Int` / append 的小对象。
+- GC 暂停占墙钟约 **2%**（256 MiB：118–132 ms / 5.4 s），最大单次 6–14 ms；payload
+  数组不被 tracing 扫描，标记成本不是问题，主要是分配体积与堆容量。
+- `release` 在 wasm 上仍不是确定性释放：不取串，但 payload 要等下一次 GC；`finish`
+  额外分配输出 `$str`（256 MiB 时堆峰值从 473 MB 升到 741 MB）。
+- 换成 linear memory 能降低 V8 堆峰值（去掉 payload 数组与增长垃圾），但不会消除占
+  99% 的逐字节小对象分配，也不会让 `release` 自动复用；按当前读数收益不足以支撑一个
+  手动分配器。
+
+**结论：保持 WasmGC，暂缓 linear memory。** 重新评估的条件：wasm 的 `Int` 表示去装箱 /
+逐字节 append 开销下降，使 payload 成为可见份额；或 region 进入 GB 级、WasmGC 单对象与
+堆上限成为实际约束；或某个 wasm 用例明确需要确定性释放 / 立即复用。
+
 ## 5. 第一刀落在哪里
 
 暖 store `check packages/compiler` 的分配归因里，最大头仍是持久 `HashMap` 的 `Array.copy`

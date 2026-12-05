@@ -80,8 +80,10 @@ Native 的 region payload 已经移出 GC 堆（P2.2，gh#709）：`data` 是 `m
 已死 region 不再占 GC 段与分配预算。读数见 [regions.md](regions.md) §4.2。
 
 OCaml 侧（编译器自身）保持 `bytes`：它已经是 no-pointer block，换 off-heap 会牺牲
-编译器自身的可移植性，收益不成立。WASM 侧（WasmGC 数组）暂不换；是否评估 linear
-memory 版本取决于 P2.2 之后的读数。
+编译器自身的可移植性，收益不成立。WASM 侧保持 WasmGC（P2.3，gh#716）：payload 数组不被
+tracing 扫描，倍增垃圾只占总分配的约 0.8%，GC 暂停约 2%；主项是逐字节 boxed `Int` /
+append，换 linear memory 不会消除它。读数与重新评估条件见
+[regions.md](regions.md) §4.3。
 
 ### 2.3 与 Eff / 闭包 / 类型类
 
@@ -107,6 +109,7 @@ memory 版本取决于 P2.2 之后的读数。
 | D-own4 | 非 GC 堆按后端推进，先 native；OCaml 保持 `bytes` | 三端语义不变，只换存储来源 |
 | D-own5 | 线性值不产生环；ω 句柄的环仍归 GC | 线性消费规则 + payload 无指针 |
 | D-own6 | drop 的语义是「不可再读 + 可在该点回收」，不承诺立即归还 OS | allocator 可缓存 |
+| D-own7 | wasm region 保持 WasmGC，暂缓 linear memory | payload 数组不被 tracing 扫描，增长分配约占总分配 0.8%，GC 暂停约 2%；主项是逐字节 boxed `Int` / append；等 Int 表示优化或 GB 级 region 再评估 |
 
 ## 4. 阶段
 
@@ -115,7 +118,7 @@ memory 版本取决于 P2.2 之后的读数。
 | P2.0（本文） | 设计口径 + `Region.release` 显式 drop 点 | 文档 + 现有测试；不改变运行时语义 |
 | P2.1 | 封印：`Region s` phantom + 隐式 type-lambda（gh#711） | 逃逸在类型层被拒；`RegionSeal` 回归锁 |
 | P2.2 | native region payload 走 `mmap` / `munmap`，句柄改 leaf（gh#709，已完成） | native GC `top_heap` / 收集次数不再随 region 大小增长；三端输出一致 |
-| P2.3 | wasm payload 评估（linear memory 或维持 WasmGC） | 只有在 P2.2 证明收益、且 wasm 有对应读数时启动 |
+| P2.3 | wasm payload 评估（gh#716，已完成） | 结论：保持 WasmGC；linear memory 暂缓（读数见 [regions.md](regions.md) §4.3） |
 | P2.4 | 语言级 rank-2 / 仿射值（按需） | 需要通用 `ST` / 借用时再设计 |
 
 每阶段的收益用现有 GC 口径（`alloc_bytes` / `gc_collections` / `live` / `top_heap` /

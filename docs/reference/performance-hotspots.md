@@ -793,3 +793,8 @@ Native 的 region payload 在 P2.2（gh#709）移出 GC 堆：`data` 是 `mmap` 
 归还。64 MiB region + `release` 在 16 MiB `VUNA_NATIVE_MEM_LIMIT` 下退出码 0、GC 诊断
 无回收行，`strace` 显示 `munmap(..., 67108864)`；`finish` 的 64 MiB 输出串仍按普通 GC
 分配计数。读数见 [regions.md](regions.md) §4.2。
+
+Wasm 侧 P2.3 评估（gh#716）：256 MiB region + `release` 在 V8 13.6 上约 5.4 s，GC
+1255 次 / 118.5 ms（最大 6.1 ms），累计分配约 60.9 GB；region 倍增垃圾约 512 MB
+（<1%）。payload 不是 wasm GC 的主项，结论是保持 WasmGC、暂缓 linear memory；读数与
+重新评估条件见 [regions.md](regions.md) §4.3。
