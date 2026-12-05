@@ -185,11 +185,11 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 类型 | `HashMap k v`；构造器不导出；**没有 `empty`**，空表写 `fromList []`；`insert` / `insertAll` / `remove` / `lookup` / `member` / `fromList` / `toList` / `ofNames` / `size` |
+| 类型 | `HashMap k v`；构造器不导出；**没有 `empty`**，空表写 `fromList []`；`insert` / `insertIfAbsent` / `insertAll` / `remove` / `lookup` / `member` / `fromList` / `toList` / `ofNames` / `size` |
 | 角色 | 无序持久哈希映射；构造后频繁查找 |
 | 表示 | 小表（≤16 条）扁平桶 → 32 叉 HAMT（5 bit/层，≤13 层，bitmap + 紧凑子节点，满 32 槽用 `HamtFull`）；降到 8 条收回；同哈希的键在桶内链表；计数字段 |
-| 复杂度 | `insert` / `lookup` / `member` / `remove` O(1) 期望（路径复制，共享未改子树）；`size` O(1)；`toList` O(n) |
-| 禁止用法 | 依赖 `toList` 的顺序（fragment 序，**不保证插入序**）；混用 `fromList` 与 `insertAll` 而不看优先级（`fromList` **前面**的条目优先，`insertAll` **后面**的覆盖前面）；写 `HashMap.empty`（不存在）；键缺 `Eq` + `Hashable`；以为 `insert` 保留旧值（同键替换为最新值） |
+| 复杂度 | `insert` / `insertIfAbsent` / `lookup` / `member` / `remove` O(1) 期望（路径复制，共享未改子树；`insertIfAbsent` 命中时原样返回原表，不复制路径）；`size` O(1)；`toList` O(n) |
+| 禁止用法 | 依赖 `toList` 的顺序（fragment 序，**不保证插入序**）；混用 `fromList` 与 `insertAll` 而不看优先级（`fromList` **前面**的条目优先，`insertAll` **后面**的覆盖前面）；写 `HashMap.empty`（不存在）；键缺 `Eq` + `Hashable`；以为 `insert` 保留旧值（同键替换为最新值），需要保留旧值用 `insertIfAbsent` |
 
 #### `TreeMap k v`
 

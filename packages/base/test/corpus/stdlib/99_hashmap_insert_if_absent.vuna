@@ -1,0 +1,50 @@
+-- stdlib：HashMap.insertIfAbsent。键已存在时保留原值、size 不变（小表与 HAMT 两条路径）；
+-- 缺失才插入。HashSet.insert 走这条路径（值恒 True，重复插入是恒等）。
+-- 用到 HAMT 的 Array 表示，核心求值不构造它，只 check + compile + run。
+import Base.Container.HashMap as HashMap
+import Base.Container.HashSet as HashSet
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.Nat as Nat
+
+showMaybeInt : Maybe.Maybe Int -> String
+showMaybeInt Nothing = "Nothing"
+showMaybeInt (Just x) = "Just " ++ strFromInt x
+
+keys : List Int
+keys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+
+build : List Int -> HashMap.HashMap Int Int -> HashMap.HashMap Int Int
+build [] t = t
+build (k :: rest) t = build rest (HashMap.insert k (k * 10) t)
+
+main : String
+main =
+  let
+    small = HashMap.fromList [(1, 10), (2, 20)]
+    smallKeep = HashMap.insertIfAbsent 1 99 small
+    smallNew = HashMap.insertIfAbsent 3 30 small
+    trie = build keys (HashMap.fromList [])
+    trieKeep = HashMap.insertIfAbsent 5 999 trie
+    trieNew = HashMap.insertIfAbsent 77 770 trie
+    set = HashSet.insert 1 (HashSet.fromList [1, 2, 3])
+    setNew = HashSet.insert 4 set
+  in "keep="
+    ++ showMaybeInt (HashMap.lookup 1 smallKeep)
+    ++ " keep_sz="
+    ++ strFromInt (HashMap.size smallKeep)
+    ++ " new="
+    ++ showMaybeInt (HashMap.lookup 3 smallNew)
+    ++ " new_sz="
+    ++ strFromInt (HashMap.size smallNew)
+    ++ " tkeep="
+    ++ showMaybeInt (HashMap.lookup 5 trieKeep)
+    ++ " tkeep_sz="
+    ++ strFromInt (HashMap.size trieKeep)
+    ++ " tnew="
+    ++ showMaybeInt (HashMap.lookup 77 trieNew)
+    ++ " tnew_sz="
+    ++ strFromInt (HashMap.size trieNew)
+    ++ " s1="
+    ++ strFromInt (Nat.toInt (HashSet.size set))
+    ++ " s2=" ++ strFromInt (Nat.toInt (HashSet.size setNew))
