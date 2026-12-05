@@ -301,6 +301,24 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     | + AstWalk | 8.845 GB（−0.10%） | 1039.2M | 1185 | 37.32M |
     | + lexer 游标 | **8.732 GB（−1.38%）** | **1025.1M** | **1181** | **34.32M（−8.8%）** |
 
+17. **名字前缀/路径拆分改索引扫描（已修）**：`Base.Source` 的 `split*` 逐次建段表。
+    - `prefixOfName` 从 `splitOnDot` + `splitLastDot` + `joinDots` 改成反向扫最后一个
+      `.`，只分配前缀本身；`prefixOfName` 在 `Owner`、`Sig.modulePrefixOf`、
+      `Warn.packageDefsOf`、`Lowering` 的逐定义路径上被反复调用。
+    - `splitPath` 从 `strUnpack` + 两次 `reverse` + `strPack` 改成索引扫第一个 `/`；
+      `joinSlashes` 改 `strConcatMany` 差列表，去掉逐层 `${x}/${...}` 拷贝。
+    - 调用点把 `secondOf (splitLastDot (splitOnDot x))` 换成 `lastSeg x`，把
+      `modulePrefixOf` / `ctorRelFamily` / `classMethodGlobal` 换成 `prefixOfName`；
+      导出/记录目标用 `containsDot` + `prefixOfName` + `lastSeg`，`Flatten` / `Resolve`
+      里同一表达式内的重复 `splitOnDot` 提成一次；`isEntryModulePath` 用 `endsWith`。
+    冷 `check packages/compiler`（seed 构建 stage1，同机两次取中位）：
+
+    | 版本 | allocated_words | minor_words | minor GC | top_heap_words |
+    | --- | ---: | ---: | ---: | ---: |
+    | 基线 | 8.728 GB | 1024.6M | 1179 | 37.33M |
+    | + Source 索引扫描 | 8.549 GB（−2.05%） | 1002.3M | 1165 | 37.35M |
+    | + 调用点 | **8.323 GB（−4.64%）** | **974.0M** | **1141** | **33.78M（−9.5%）** |
+
 ### 2.1 elab 内部的结构性开销（当前处置与读数）
 
 精化器本身的耗时集中在 `conv`/`force`/`infer`，但有几处「与规模相乘的结构开销」不在这条
