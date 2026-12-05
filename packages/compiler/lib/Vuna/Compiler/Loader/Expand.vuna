@@ -176,13 +176,14 @@ substParams fuel params args e =
           OkC e2 => e2
           ErrC _ => e
 
--- 参数作为字段访问的基座（`p.x`）：把参数替换成实参后拼字段链。
+-- | 参数作为字段访问的基座（`p.x`）：把参数替换成实参后拼字段链。
 foldFields : Expr -> String -> NodeRef -> Expr
 foldFields base dots ref =
   case splitOnDot dots of
     [] => base
     seg :: rest => foldFieldSegs (EField base seg ref) rest ref
 
+-- | 逐段拼字段链。
 foldFieldSegs : Expr -> List String -> NodeRef -> Expr
 foldFieldSegs base [] _ = base
 foldFieldSegs base (seg :: rest) ref = foldFieldSegs (EField base seg ref) rest ref
