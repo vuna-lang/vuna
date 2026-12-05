@@ -16,6 +16,8 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryReadDir -> "(fun p -> dtp_listOf (dtp_tryReadDir p))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffGetArgs -> "(dtp_listOf (dtp_getArgs ()))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtArrayToList -> "(fun a -> dtp_listOf (Array.to_list a))"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimMarrToArray -> "Array.copy"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimMarrFromArray -> "Array.copy"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimMarrFromList -> "(fun xs -> Array.of_list (dtp_ocamlOf xs))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtArrayFromList -> "(fun xs -> Array.of_list (dtp_ocamlOf xs))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtStrSubstTemplate -> "dtp_substTemplate"
@@ -206,5 +208,5 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 237 "Vuna/Target/Ocaml/Runtime.vuna"
+# 239 "Vuna/Target/Ocaml/Runtime.vuna"
 let v_ocamlRtHelperNames = (B_dData_dList.C_List__x58__x58_ ("dtp_unpack", (B_dData_dList.C_List__x58__x58_ ("dtp_pack", (B_dData_dList.C_List__x58__x58_ ("dtp_listOf", (B_dData_dList.C_List__x58__x58_ ("dtp_ocamlOf", (B_dData_dList.C_List__x58__x58_ ("dtp_concatMany", (B_dData_dList.C_List__x58__x58_ ("dtp_substTemplate", B_dData_dList.C_List_Nil))))))))))))
