@@ -1377,6 +1377,36 @@ rtMBufClear =
         [[ILocalGet "$p0", IRefCast "$buf", ILocalSet "$b"], [ILocalGet "$b", IConstI32 0, IStructSet "$buf" 1], [IConstI64 0, IStructNew "$int"]]
   in rtFunc "$rt_mbufClear" [("$p0", WvAnyRef)] [WvAnyRef] locals body
 
+-- | `@vuna@prim_regionAppend`：写入字节串并返回同一缓冲句柄（纯 region 写链用）。
+rtRegionAppend : WatFunc
+rtRegionAppend =
+  rtFunc
+    "$rt_regionAppend"
+    [("$p0", WvAnyRef), ("$p1", WvAnyRef)]
+    [WvAnyRef]
+    []
+    [ILocalGet "$p0", ILocalGet "$p1", ICall "$rt_mbufAppend", IDrop, ILocalGet "$p0"]
+
+-- | `@vuna@prim_regionAppendChar`：写入一个字节并返回同一缓冲句柄。
+rtRegionAppendChar : WatFunc
+rtRegionAppendChar =
+  rtFunc
+    "$rt_regionAppendChar"
+    [("$p0", WvAnyRef), ("$p1", WvAnyRef)]
+    [WvAnyRef]
+    []
+    [ILocalGet "$p0", ILocalGet "$p1", ICall "$rt_mbufAppendChar", IDrop, ILocalGet "$p0"]
+
+-- | `@vuna@prim_regionClear`：清空并返回同一缓冲句柄。
+rtRegionClear : WatFunc
+rtRegionClear =
+  rtFunc
+    "$rt_regionClear"
+    [("$p0", WvAnyRef)]
+    [WvAnyRef]
+    []
+    [ILocalGet "$p0", ICall "$rt_mbufClear", IDrop, ILocalGet "$p0"]
+
 -- | `@vuna@prim_mbufToString`：取内容快照（复制成新 `$str`）。
 rtMBufToString : WatFunc
 rtMBufToString =
@@ -2284,6 +2314,9 @@ rtFunctions c =
     rtMBufAppendChar,
     rtMBufLen,
     rtMBufClear,
+    rtRegionAppend,
+    rtRegionAppendChar,
+    rtRegionClear,
     rtMBufToString,
     rtDynNew,
     rtDynGrow,
@@ -2463,6 +2496,9 @@ rtImplOf (RtC RtPrimMbufAppendChar) = RtFunc 2 "$rt_mbufAppendChar"
 rtImplOf (RtC RtPrimMbufLen) = RtFunc 1 "$rt_mbufLen"
 rtImplOf (RtC RtPrimMbufClear) = RtFunc 1 "$rt_mbufClear"
 rtImplOf (RtC RtPrimMbufToString) = RtFunc 1 "$rt_mbufToString"
+rtImplOf (RtC RtPrimRegionAppend) = RtFunc 2 "$rt_regionAppend"
+rtImplOf (RtC RtPrimRegionAppendChar) = RtFunc 2 "$rt_regionAppendChar"
+rtImplOf (RtC RtPrimRegionClear) = RtFunc 1 "$rt_regionClear"
 rtImplOf (RtC RtPrimEffPrint) = RtFunc 1 "$rt_effPrint"
 rtImplOf (RtC RtHostPrint) = RtFunc 1 "$rt_effPrint"
 rtImplOf (RtC RtPrimEffEprint) = RtFunc 1 "$rt_effEprint"
