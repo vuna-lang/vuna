@@ -17,6 +17,7 @@ module Vuna.Compiler.Elab.InstCoherence where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Bytes
 import Vuna.Compiler.Base.Hash
+import Base.Data.String
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
@@ -37,15 +38,33 @@ export data InstClash(..) : Type where
 
 export findInstanceClash : Ec -> String -> String -> String -> List (String, Term) -> Term -> List DtInst -> (Maybe InstClash, Ec)
 -- 符号是 codegen 的 dict 名：两个实例撞同一个符号仍然必须拒绝。
+-- `dtInstKey` 形如 `class#digest`；不同类的 head 不可能重叠，先按类前缀过滤，
+-- 避免每加一个实例都扫全量实例并对跨类头做 `conv`（`headsOverlap` 会建 meta）。
 findInstanceClash ec _name sym key tele head seen =
-  if hasInstKey key seen then
+  let
+    classMark = classMarkOfKey key
+    same = filter (instKeyHasClass classMark) seen
+  in if hasInstKey key seen then
     (Just ClashDuplicate, ec)
   else if hasInstSym sym seen then
     (Just ClashDuplicate, ec)
-  else if anyInstanceExact ec (length tele) head seen then
+  else if anyInstanceExact ec (length tele) head same then
     (Just ClashDuplicate, ec)
   else
-    anyInstanceOverlap ec (isBlanketInstHead (length tele) head) tele head seen
+    anyInstanceOverlap ec (isBlanketInstHead (length tele) head) tele head same
+
+-- | `class#digest` 的类前缀（含 `#`）；没有 `#` 时返回空串，过滤退化为不过滤。
+classMarkOfKey : String -> String
+classMarkOfKey key = classMarkOfKeyGo key 0 (strLength key)
+
+classMarkOfKeyGo : String -> Int -> Int -> String
+classMarkOfKeyGo key i n =
+  if i >= n then
+    ""
+  else if strAt key i == 35 then strSubstring 0 (i + 1) key else classMarkOfKeyGo key (i + 1) n
+
+instKeyHasClass : String -> DtInst -> Bool
+instKeyHasClass classMark i = startsWith classMark i.dtInstKey
 
 export anyInstanceExact : Ec -> Int -> Term -> List DtInst -> Bool
 anyInstanceExact ec n head [] = False
