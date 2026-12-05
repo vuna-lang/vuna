@@ -192,7 +192,6 @@ suite 调度（`Test.Driver`）：
 
 ## 10. 当前边界
 
-- `Test.Fixture`（setup/teardown）有类型定义，但没有执行者；不要把它当可用 API。
 - `Test.Bundle` 的 stdout / stderr / artifacts / trace 字段还没有写入者；报告主要读
   expectations 与 events。
 - `Test.Case.metaIsolation` 没有执行语义；隔离由 case pipeline 的显式路径实现。

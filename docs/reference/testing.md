@@ -81,8 +81,9 @@ repo 自测由 `vuna test <pkg>` 驱动（原生 Vuna 实现，不是 shell
   `--fail-fast` 时把 case 按 LPT + `parMapEffWith` 分桶：每桶独立 `Env`（TMPDIR / 精化
   `Session`；构建桶共享 run 级目录），桶体由 `Base.Effect.RowRun.runTestRow` 收成 `Eff []`；
   steps 也按耗时进桶（桶内顺序、桶间并行），结果按全局下标合并。`--jobs 1` 是 k=1 逃生口。
-- 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect / Fixture /
-  Host / Schedule / Engine / Report / Bundle / Project / Property，只依赖 `vuna-base`）。
+- 与 vuna 无关的通用层在 `packages/test`（`vuna-test`，模块 `Test.*`：Case / Expect /
+  Host / Schedule / Engine / Report / Bundle / Project / Property / Env / Harness / HostReal /
+  Kit / Matrix，只依赖 `vuna-base`）。
   `Test.Engine` 是唯一解释器：`TestEnv` handler 负责环境快照 + bundle 累加与宿主请求转发，
   提供 id/tag/tier/矩阵/子串过滤、`i/N` 分片、顺序执行与失败聚合；报告有 pretty / JSONL /
   JUnit / `--list` 渲染，超时按「跑完后判预算」的协作式语义处理；运行时跳过用 `skipCase`
