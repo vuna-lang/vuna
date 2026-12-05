@@ -126,7 +126,7 @@ do-binder 都由精化时填入。改名建议的编辑 span 也必须恰好覆�
 warning 的**通道**没有进程内全局收集器：Elab 期 `warnAt*`
 （`Elab/Usage.vuna`）把诊断追加进显式状态 `Ec.ecWarnings`，精化出口挂到
 `DtProgram.dtProgWarnings`；loader 的 unused-import（`Loader/Flatten.vuna` 的
-`unusedImportWarnings`）与入口路径的 `UN_UnusedDefinition`（`Driver/Dt.vuna`）直接返回
+`unusedImportWarnings`）与入口路径的 `UN_UnusedDefinition`（`Driver/Dt/Check.vuna`）直接返回
 诊断列表。驱动层把三者按 loader → elab → unused-def 的顺序拼成
 `CheckedPackage.checkedWarnings` / check 入口的返回值；`-W` / `--deny-warnings` / LSP
 在输出前用 `Base/Diagnostics/Sink.vuna` 的 `dedupeWarnings` 去重（按首次出现顺序）。

@@ -327,7 +327,7 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
   （如 wasm 的 `FsOp` 缺 symlink，`effect-common` 的相对路径 FS 仍在三端跑）。只有标签、
   没有 op 信息的消费者按 `full` 保守处理。`vuna test` 的包内测试固定跑 OCaml，不提供
   `--target`（跨后端覆盖由 suite 的 `matrix` 承担，见 [decisions.md](decisions.md) DEC-test-target）。`main` 行里的
-  内建标签用 `Driver.Dt.dtMainInfo`（同一份 `Lowering.Entry.mainRowTags`，与 entry 预装
+  内建标签用 `Driver.Dt.Interp.mainInfoOfDefs`（同一份 `Lowering.Entry.mainRowTags`，与 entry 预装
   handler 同源）。
 - `--backend ocaml|wasm|native|all` 选执行目标：只保留 `matrixTargets` 允许该目标的 case；
   未选中是**排除**，不是 skip（不影响 `--strict-skips`）。
@@ -605,7 +605,7 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 
 | 用例 | 进程内调用 | 断言 |
 | --- | --- | --- |
-| golden interp | `Interp.interpretFile`（或 `Dt.dtEvalFile` / 增量版） | 输出文本 == `.out`（语言语义，保留文本比对） |
+| golden interp | `Interp.interpretFile`（或 `Dt.Eval.dtEvalFile` / 增量版） | 输出文本 == `.out`（语言语义，保留文本比对） |
 | golden check | `Dt.dtCheck` / `Dt.dtCheckModuleFile` | `OkC` 且无 error 级诊断（warning 允许） |
 | golden compile | `Compile.compileToDir` | `OkC`；随后 `sh build.sh` + 跑 `prog` 仍子进程（执行产物无法替代） |
 | 负例 check | 同上 | `ErrC`（或 `OkC` 里的 error 级条目）→ 投影成 `.diag.json` 的键序列 |

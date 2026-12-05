@@ -19,9 +19,9 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Base.Diagnostics.Sink
 import Vuna.Compiler.Frontend.Packages.Pkg

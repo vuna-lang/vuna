@@ -18,7 +18,6 @@ import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Driver.Compile.Scan

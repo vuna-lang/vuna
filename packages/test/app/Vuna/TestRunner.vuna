@@ -6,9 +6,9 @@
 module Vuna.TestRunner where
 
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Base.Store
-import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Compile.Semantics
 import Vuna.Compiler.Driver.Iface

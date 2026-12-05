@@ -20,6 +20,8 @@ import Base.Data.Maybe as Maybe
 import Vuna.Compiler.Loader.Addr
 import Vuna.Compiler.Loader.Closure
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Driver.Dt.Eval
+import Vuna.Compiler.Driver.Dt.Split
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Base.Diagnostics.Pkg
 import Vuna.Compiler.Base.Bytes
@@ -29,7 +31,6 @@ import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Packages.Source
 import Vuna.Compiler.Frontend.Packages.State
-import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Driver.Dt.Load
 import Vuna.Compiler.Driver.Graph

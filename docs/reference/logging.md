@@ -41,7 +41,7 @@ log! "level" msg
 
 `scope` 在**展开期烘入**，运行时不再拼模块名：
 
-- 模块文件取**模块名**（如 `Vuna.Compiler.Driver.Dt`）；
+- 模块文件取**模块名**（如 `Vuna.Compiler.Driver.Dt.Check`）；
 - 入口文件取**文件名**（basename 去掉 `.vuna`，如 `app/Main.vuna` → `Main`；取不到时退回包名）。
 
 门控在 `if` 的条件里，所以关闭或 scope 被过滤时 `msg` 的构造（字符串拼接、`show` 等）

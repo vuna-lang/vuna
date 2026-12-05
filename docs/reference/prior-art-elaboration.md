@@ -123,7 +123,7 @@ case block 的覆盖率检查、termination 测试、编译器层级收尾，自
    下游无法靠类型禁止「还有 meta」「还指向 Rig0」。`WhyErased` 那种「擦除原因」标记不存在，
    于是擦除位残 meta 的跨包共享只能靠编号约定（gh#136：写摘要时冻结成负编号）与启发式
    （gh#39：未解 meta 漏插 cast）补。
-5. **`check` 已有阶段上限**。`Driver.Dt.checkDtProgramOf` 只跑程序级检查与名字级护栏
+5. **`check` 已有阶段上限**。`Driver.Dt.Core.checkDtProgramOf` 只跑程序级检查与名字级护栏
    （`Lowering.Program.checkProgramCodegenOf`），不 lowering、不装配 IR（gh#80）；
    同模块一次 check 被 parse 约两次（gh#87）。
 6. **候选级快照缺失**。已有「单遍逐定义恢复」（`Elab.Driver.elabProgramErrors`，只有 body 阶段
@@ -147,7 +147,7 @@ case block 的覆盖率检查、termination 测试、编译器层级收尾，自
 3. **擦除后的 Core 变成一层类型**（newtype + 构造时校验），而不是返回同一个 `Term`。
    顺带引入 `WhyErased = Placeholder | Impossible | Dotted` 这样的原因位，
    **把** gh#136 / gh#39 的补丁换成语义位。
-4. **`Stage` 枚举**（`Cases | Anamed | Ir | Text`）接在 `Driver.Dt` / `Driver.Compile` 上，
+4. **`Stage` 枚举**（`Cases | Anamed | Ir | Text`）接在 `Driver.Dt.*` / `Driver.Compile` 上，
    `check` 停在 `Ir` 校验。**消掉** gh#80 与 gh#87 的一半。
 
 ### 7.2 实现级（局部、可独立落地）
@@ -208,7 +208,7 @@ Yaffle 的关键文件：`src/Core/TT/TT.idr`（`App` 带 rig、`Case` 在 core�
 
 vuna 侧的对照点：`Core/Conv.vuna` 的 `conv` / `solveMeta`；`Elab/Types.vuna` 的 `Ec` /
 `ConstraintStore`；`Elab/Match.vuna` 的 `multiToExpr`；`Elab/Case.vuna` 的 `BranchVerdict`；
-`Lowering/Erased.vuna`；`Driver/Dt.vuna` 的 `checkDtProgramOf`；`Driver/Target.vuna` 的
+`Lowering/Erased.vuna`；`Driver/Dt/Core.vuna` 的 `checkDtProgramOf`；`Driver/Target.vuna` 的
 `compileBackend`。
 
 **严格正性探针**（已被 `Elab.Data.elabCtor` 的字段检查拒绝；判据与放行面见

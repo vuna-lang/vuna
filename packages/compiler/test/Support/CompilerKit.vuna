@@ -14,9 +14,9 @@ import Base.Effect.Env
 import Base.Effect.Fs
 import Base.Effect.Process
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Frontend.Packages.Pkg
 
