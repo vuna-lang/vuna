@@ -1,7 +1,7 @@
 -- | vuna-lint：规则检查插件入口（`vuna lint` 由入口进程发现并转交）。
 --
--- 命令面见 `Vuna.Cli.Lint.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
-import Vuna.Cli.Lint.Registry
+-- 命令面见 `Vuna.Lint.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
+import Vuna.Lint.Plugin
 import Obs as Obs
 import Base.Effect.Types as EffTypes
 import Base.Effect.Args as EffArgs
@@ -24,6 +24,6 @@ main =
   do
     sample <- sampleWanted
     _ <- if sample then pure (obsSampleStart "" 0) else pure 0
-    code <- Vuna.Cli.Lint.Registry.runPlugin
+    code <- Vuna.Lint.Plugin.runPlugin
     _ <- if sample then pure (obsSampleStop 0) else pure 0
     exitWith code

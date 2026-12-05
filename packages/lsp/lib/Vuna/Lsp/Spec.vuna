@@ -1,5 +1,5 @@
 -- | `vuna-lsp` 的命令表（插件 `vuna-lsp` 的 describe 面）。
-module Vuna.Cli.Lsp.Spec where
+module Vuna.Lsp.Spec where
 
 import Vuna.Plugin.Command
 

@@ -17,6 +17,8 @@ modules = [
   "Vuna.Lint.Config",
   "Vuna.Lint.Diagnostics",
   "Vuna.Lint.Fix",
+  "Vuna.Lint.Plugin",
   "Vuna.Lint.Rules",
+  "Vuna.Lint.Spec",
   "Vuna.Lint.Suppress",
 ]
