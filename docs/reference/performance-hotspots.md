@@ -787,3 +787,9 @@ filter），cycle 在噪声内，撤。
 `vuna.parse.header` **10.17M → 7.96M（−21.7%）**，`vuna.parse.syntax` 不变。多段文本
 最终没用 region（线性令牌过不了多分支递归扫描器的用量 join），设计与取舍见
 [regions.md](regions.md) §5。
+
+Native 的 region payload 在 P2.2（gh#709）移出 GC 堆：`data` 是 `mmap` 匿名页，句柄是
+`alloc_leaf` 的 3 字块；增长时 mmap 新块 + 复制 + munmap 旧块，`finish` / `release` 立即
+归还。64 MiB region + `release` 在 16 MiB `VUNA_NATIVE_MEM_LIMIT` 下退出码 0、GC 诊断
+无回收行，`strace` 显示 `munmap(..., 67108864)`；`finish` 的 64 MiB 输出串仍按普通 GC
+分配计数。读数见 [regions.md](regions.md) §4.2。
