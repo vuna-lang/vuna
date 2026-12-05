@@ -313,9 +313,7 @@ commaJoin [x] = x
 commaJoin (x :: rest) = "${x}, ${commaJoin rest}"
 
 lastSegmentOf : String -> String
-lastSegmentOf name =
-  case splitLastDot (splitOnDot name) of
-    (_, base) => base
+lastSegmentOf name = lastSeg name
 
 -- | 候选里第一个剩余段的名字（用于诊断）。
 memberLabel : String -> List (String, List String) -> String
@@ -412,9 +410,7 @@ findFamilyCtorInModules (m :: rest) famTarget base =
 
 -- | 把候选表里的族限定名补上模块前缀。
 ctorRelFamily : String -> String -> String
-ctorRelFamily prefix rel =
-  case splitLastDot (splitOnDot rel) of
-    (revFam, _ctor) => mangle prefix (joinDots revFam)
+ctorRelFamily prefix rel = mangle prefix (prefixOfName rel)
 
 -- | 族 `famTarget` 下短名 `base` 的 canonical target（本地候选优先，再查已加载模块）。
 ctorTargetInFamily : List Module -> String -> Namespaces -> String -> String -> Maybe String
@@ -463,16 +459,15 @@ resolveDottedTypeTargetOnly tbl label imports name =
 -- | 解析 `Family.Ctor`：先解析族名，再在族里找短名。
 resolveFamilyQualifiedCtor : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveFamilyQualifiedCtor modules label prefix ns imports name =
-  case splitLastDot (splitOnDot name) of
-    (revPrefix, base) =>
-      let
-        famName = joinDots revPrefix
-      in Vuna.Compiler.Base.Common.bind (resolveTypeTarget label prefix ns imports famName) (
-          \famTarget =>
-            case ctorTargetInFamily modules prefix ns famTarget base of
-              Just t => OkC t
-              Nothing => rnNoLoc2 (TypeHasNoConstructor famName base) famName base
-        )
+  let
+    famName = prefixOfName name
+    base = lastSeg name
+  in Vuna.Compiler.Base.Common.bind (resolveTypeTarget label prefix ns imports famName) (
+      \famTarget =>
+        case ctorTargetInFamily modules prefix ns famTarget base of
+          Just t => OkC t
+          Nothing => rnNoLoc2 (TypeHasNoConstructor famName base) famName base
+    )
 
 -- 模块限定名里的构造子条目可能有多个同名（不同族）；这时必须用 Family.Ctor 消歧。
 -- | 导出条目的 canonical target。
@@ -570,13 +565,15 @@ resolveCtorDotted modules label prefix ns imports name =
 -- 否则按「变量/顶层名 + 字段链」处理。`p.x`、`M.point.x`、`Vuna.Compiler.Frontend.Parser.parseSource` 都走这里。
 resolveDottedExpr : List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> NodeRef -> Check Expr
 resolveDottedExpr modules label prefix ns imports scope name sp =
-  case splitOnDot name of
+  let
+    segs = splitOnDot name
+  in case segs of
     [] => icInternal "empty dotted name"
     head :: rest =>
       if memName head scope then
         OkC (foldFieldChain (EVar head sp) rest sp)
       else
-        Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath ns.nsModuleTbl label imports (splitOnDot name) (length (splitOnDot name)) sp)) (
+        Vuna.Compiler.Base.Common.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath ns.nsModuleTbl label imports segs (length segs) sp)) (
             \q =>
               case q of
                 Just e => OkC e
