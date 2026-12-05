@@ -49,6 +49,7 @@ vuna: runtime error: division by zero
 - **第一行 `at`** 是表达式级位置：可能失败的运行时内建（除零/取模、数组 get/set/
   insert/remove、`fail`/`assert`/`todo`、`prim_marrGet/Set`）的调用点
   由 Lowering 包成透明的 `@ir@at`，OCaml 后端渲染成 `try … with dt_at_reraise "<文件>:<行>:<列>"`（`try` 在无异常路径上不分配）；
+  除法的除数是非零整数字面量时不会失败，不包；
   `Dt_at` 只包住这些**纯**内建，不经过效应 handler，嵌套时保留最内层位置。源码位置来自
   Core `TApp` 的 span（`spanStartLine` / `spanStartCol`）。
 - 后续 `at` 是回栈帧：`Printexc.Slot.name` → 生成代码里的 mangled 值名（如 `v_main`）→

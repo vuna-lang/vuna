@@ -4,10 +4,11 @@
 -- OCaml 后端把它渲染成 `#line` + `try … with dt_at_reraise "<文件>:<行>:<列>"`，运行时错误据此报
 -- 表达式位置；native / wasm 在入口剥掉（求值等于内层表达式）。
 --
--- 这里锁三件事：
+-- 这里锁四件事：
 --   * 渲染出的位置是**表达式**行（7），不是定义行（2）；
 --   * 非 OCaml 目标剥掉标注后与原 IR 结构相同；
---   * 能力 / 触发集合的边界（ocaml 支持、其它目标不支持；除零/越界会失败、加法不会）。
+--   * 能力 / 触发集合的边界（ocaml 支持、其它目标不支持；除零/越界会失败、加法不会）；
+--   * 按实参细化：除数是**非零**字面量时不标（不会失败），零字面量 / 动态除数仍标。
 module Typed.ExprLoc where
 
 import Base
@@ -35,7 +36,10 @@ results =
     ("strip-recovers-inner", stripRecoversInner),
     ("ocaml-only", irRtSupports "ocaml" irRtLocSym && not (irRtSupports "native" irRtLocSym)),
     ("may-raise-set",
-      irRtMayRaise (RtC RtDiv) && irRtMayRaise (RtC RtArrayGet) && not (irRtMayRaise (RtC RtAdd)))
+      irRtMayRaise (RtC RtDiv) && irRtMayRaise (RtC RtArrayGet) && not (irRtMayRaise (RtC RtAdd))),
+    ("literal-div-nonzero-not-located", not (irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrInt 1000])),
+    ("literal-div-zero-located", irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrInt 0]),
+    ("dynamic-div-located", irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrVar (mkIrBinder 1 "d")])
   ]
 
 -- 定义行故意放 2，表达式行放 7：渲染必须用后者。
