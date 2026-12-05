@@ -1,0 +1,122 @@
+# 所有权与确定性释放（P2）
+
+本文是 E7（gh#637）P2 的设计口径：线性值 + move + drop、非 GC 堆、无 RC。目标是让
+**不需要 GC 的值**（字节缓冲、序列化产物、宿主资源句柄）能在作用域结束时确定性回收，
+普通代码继续用 GC。它不承诺完整的借用检查；那部分见
+[architecture-target.md](../architecture-target.md) 的 P3 与 gh#105 / gh#97 / gh#102。
+
+## 1. 现状
+
+### 1.1 线性值
+
+- `linear data` / `linear record` / `linear newtype` 把族标记成线性（[qtt.md](qtt.md) §1、§5）；
+  该族的值只能被 quantity 1 的 binder 绑定，用量检查要求**恰好消费一次**；
+- 线性闭包捕获受 `TC_LinearCaptureEscapes` 限制（[qtt.md](qtt.md) §6）：捕获线性值的 λ
+  只能立即按 1 消费，不能作为返回值或 ω 字段逃逸；
+- 运行时**不做**所有权检查：线性是静态纪律，擦除只按 `rigIsErased`（0 擦除，1/ω 保留）。
+  运行时没有引用计数，也没有析构器。
+
+当前 base 里的线性值只有三个：`Base.Container.Region`（作用域字节缓冲）、它配套的
+`Snapshot`，以及 `Base.Effect.Core.Cont`（一次性续延）。`MutRef` / `MutArray` /
+`MutBuffer` 等是 ω 值句柄，靠 `MutOp` 行标记 + `with*` 关闭，不是所有权（[effects.md](effects.md) §8.8）。
+
+### 1.2 三端表示与释放点
+
+`Region` 的 payload 在三端都**不被 GC 扫描**，但**仍由 GC 管理**（分配 / 回收），
+没有显式 free 原语：
+
+| 后端 | 句柄 | payload | 增长 | 释放 |
+| --- | --- | --- | --- | --- |
+| OCaml | `Obj.t ref` 指向 `{ data : bytes; len : int }` 可变记录 | `bytes`（no-pointer block，major heap） | 倍增后换 `bytes` | `@vuna@prim_mbufToString` 复制出串，旧缓冲交给 GC |
+| WASM | `$buf` struct `{ data : array i8; len : i32; cap : i32 }`（WasmGC） | `array i8`（无引用，不被 tracing 扫描） | 倍增后换数组 | 同上，复制出 `$str` |
+| Native | 24 字节 GC 块 `[data][len][cap]` | `alloc_leaf` 块（no-pointer，GC 段内） | 新 leaf + 复制 + write barrier | 同上，复制出字符串 |
+
+确定性只体现在**释放点**：`finish` 是唯一把缓冲交还给运行时的位置，调用之后内容不可再读。
+GC 回收内存的时机仍不确定；native/wasm/OCaml 都如此。
+
+除释放点之外，还有一层现成的确定性退出机制：Eff 的 `bracket` / `bracketExn`
+（`Base.Effect.Core` / `Base.Effect.Exn`）把 release 注册到 handler 的 cleanup 栈，
+**use 里任意效应 abort 都会执行 release**。它作用于效应动作，不作用于纯值。
+
+### 1.3 逃逸
+
+`withRegion : (Region -> a) -> a` 的 `a` 可以是 `Region` 本身：把令牌返回出去只会让它
+错过作用域释放（内存仍由 GC 持有，不是 use-after-free）。编译期完全拒绝需要
+rank-2 / existential 封印（生成性 region 参数），当前类型系统没有；这是 P2 纯路径自动
+drop 的硬前置。
+
+## 2. 设计问题
+
+### 2.1 drop 协议
+
+三种候选：
+
+1. **显式 drop**：`release : (1 r : Resource) -> Unit` 一类函数，调用方负责在每个出口消费；
+2. **作用域自动 drop**：`with*` 在作用域结束时释放，包括 abort 路径；
+3. **隐式析构 / 仿射值**：允许 binder 不消费，由编译器插入 drop。
+
+取舍：1 已可用，成本最低，作为协议的下界；2 在 Eff 路径上已经由 `bracket` 提供，
+纯路径要等封印；3 需要给 `Rig` 增加「至多一次」（仿射）或让 drop 可从类型推导，
+牵动用量检查与擦除，收益不足以先做。
+
+**drop 不能做成类型类**：类型类实例方法的形参默认 ω，线性值传不进去（[qtt.md](qtt.md) §9、
+gh#97）；擦除后也没有运行时字典可选析构。因此释放函数按具体资源类型定义。
+
+释放的语义统一为：**内容不再可读，资源可以在这一点回收**；不承诺立即把页还给 OS
+（allocator 可以缓存）。
+
+### 2.2 非 GC 堆
+
+三端都是「payload 不进扫描、但分配/回收仍归 GC」。P2 的第一目标是 **native 的 region
+payload 移出 GC 堆**：用运行时已有的 `mmap` 机制给 region 单独分块，`finish` / `release`
+时 `munmap`；已死 region 不再占 GC 段与分配预算。句柄仍是一个 3 字 GC 块，但改成 leaf
+类（不写屏障、不把 payload 指针当 GC 指针扫）。
+
+OCaml 侧（编译器自身）保持 `bytes`：它已经是 no-pointer block，换 off-heap 会牺牲
+编译器自身的可移植性，收益不成立。WASM 侧若 native 的读数证明收益，再评估 linear
+memory 版本；WasmGC 数组本身不扫描 payload，收益主要是 GC 记账而不是扫描。
+
+### 2.3 与 Eff / 闭包 / 类型类
+
+- 线性值可以出现在 `Eff r a` 的返回值里，行不影响线性性；但**不能**放进 handler 状态、
+  cleanup 闭包或 `Eff` 的捕获环境（ω 位置），这些位置会被用量检查拒绝；
+- 因此「作用域自动 drop」在 Eff 路径上的正确形态是 **cleanup 栈持有隐藏句柄**（非线性的
+  `@vuna@MBuffer`），而不是把线性令牌交给 cleanup 闭包；
+- 类型类见 §2.1；实例体里不要构造线性值。
+
+### 2.4 循环引用
+
+线性值必须恰好消费一次：用线性类型构造环，要么在某处复制（被线性规则拒绝），要么要求
+无限次消费（不可能）。所以线性类型本身不产生环。可成环的是 ω 值句柄（`MutRef` 之间互指），
+它们仍归 GC；region payload 只含字节、无指针，也没有环。P2 不引入环检测。
+
+## 3. 决策
+
+| 编号 | 决策 | 理由 |
+| --- | --- | --- |
+| D-own1 | drop 先做**显式**（`release`），作用域自动 drop 排在封印之后 | Eff 路径已有 `bracket`；纯路径缺 rank-2 |
+| D-own2 | 不引入析构器 / RC；释放是具体类型的显式函数 | 类型类装不进线性值；RC 与 D3 冲突 |
+| D-own3 | 纯路径自动 drop 的前置是生成性 region 参数（rank-2 / existential），单独立项 | 否则 `withRegion` 逃逸无法拒绝 |
+| D-own4 | 非 GC 堆按后端推进，先 native；OCaml 保持 `bytes` | 三端语义不变，只换存储来源 |
+| D-own5 | 线性值不产生环；ω 句柄的环仍归 GC | 线性消费规则 + payload 无指针 |
+| D-own6 | drop 的语义是「不可再读 + 可在该点回收」，不承诺立即归还 OS | allocator 可缓存 |
+
+## 4. 阶段
+
+| 阶段 | 内容 | 验收 |
+| --- | --- | --- |
+| P2.0（本文） | 设计口径 + `Region.release` 显式 drop 点 | 文档 + 现有测试；不改变运行时语义 |
+| P2.1 | native region payload 走 `mmap` / `munmap`，句柄改 leaf | region 重负载程序在 native 上 GC `top_heap` / 收集次数不再随 region 大小增长；三端输出一致 |
+| P2.2 | wasm payload 评估（linear memory 或维持 WasmGC） | 只有在 P2.1 证明收益、且 wasm 有对应读数时启动 |
+| P2.3 | 生成性 region 参数（封印）→ 纯路径作用域自动 drop；仿射值评估 | 逃逸在类型层被拒；`withRegion` 可在返回点释放 |
+
+每阶段的收益用现有 GC 口径（`alloc_bytes` / `gc_collections` / `live` / `top_heap` /
+RSS，见 [performance.md](performance.md)）说明，不新建独立基准程序。
+
+## 5. 相关阅读
+
+- 线性类型与用量检查：[qtt.md](qtt.md)
+- region 设计与逃逸边界：[regions.md](regions.md)
+- 效应与 `MutOp`：[effects.md](effects.md) §8
+- 目标形态与 P3：[architecture-target.md](../architecture-target.md)
+- 值句柄逃逸债务：gh#105；线性多态：gh#97；运行时所有权：gh#102

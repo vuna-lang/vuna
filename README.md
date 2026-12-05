@@ -186,6 +186,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/records-classes.md](docs/reference/records-classes.md) | 记录、class / 实例 / `deriving`、`do` / Monad / 动作 |
 | [docs/reference/effects.md](docs/reference/effects.md) | 效应：Eff 统一动作与行/命名/一次性续延、ST/region、宿主 handler |
 | [docs/reference/regions.md](docs/reference/regions.md) | Region：作用域字节缓冲、线性令牌、逃逸边界与三端表示 |
+| [docs/reference/ownership.md](docs/reference/ownership.md) | P2 所有权与确定性释放：drop 协议、非 GC 堆、与 Eff/闭包/类型类的边界 |
 | [docs/reference/stdlib.md](docs/reference/stdlib.md) | 标准库 `vuna-base` 模块清单与 `Prelude` 自动导入 |
 | [docs/reference/containers.md](docs/reference/containers.md) | 容器族：值/句柄、选择规则、每类型契约与类型类矩阵 |
 | [docs/reference/operators.md](docs/reference/operators.md) | 运算符=方法别名、`Eq`/`Ord` 真源、实例落点规则 |
