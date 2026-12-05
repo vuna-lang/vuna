@@ -295,6 +295,10 @@ irEffTypeName = "Base.Effect.Core.Eff"
 export irEffMkCtor : String
 irEffMkCtor = "Base.Effect.Core.Eff.MkEff"
 
+-- | 行提升 `raise : Eff [] a -> Eff r a` 的名字；行是擦除索引，运行时恒等。
+export irEffRaiseName : String
+irEffRaiseName = "Base.Effect.Core.raise"
+
 -- ---------------------------------------------------------------
 -- 类型声明
 -- ---------------------------------------------------------------
