@@ -107,48 +107,40 @@ let v_hasIntrinsic = (fun (name : string) -> (match (Base_dIntrinsics.v_findIntr
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 151 "Vuna/Compiler/Frontend/Name.vuna"
-let rec v_lastDotAt = (fun (mc0 : int) (mc1 : int B_dData_dList.t_List) (mc2 : int) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__37, dtb__38) -> (((v_lastDotAt (mc0 + 1)) dtb__38) (if (dtb__37 = 46) then mc0 else mc2))
-  | B_dData_dList.C_List_Nil -> mc2
-  | _ -> failwith "DT: impossible branch"
-))
+# 154 "Vuna/Compiler/Frontend/Name.vuna"
+let rec v_lastDotAtStr = (fun (name : string) (i : int) (n : int) (found : int) -> (if (i >= n) then found else ((((v_lastDotAtStr name) (i + 1)) n) (if ((let b = name in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 46) then i else found))))
 
 # 143 "Vuna/Compiler/Frontend/Name.vuna"
-let v_splitGlobalKey = (fun (name : string) -> (let cs = (B_dData_dList.dtp_unpack name) in (let at = (((v_lastDotAt 0) cs) (0 - 1)) in (if (at < 0) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack ((B_dData_dList.v_take at) cs)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.dtp_pack ((B_dData_dList.v_drop (at + 1)) cs)) }))))))
+let v_splitGlobalKey = (fun (name : string) -> (let n = (String.length name) in (let at = ((((v_lastDotAtStr name) 0) n) (0 - 1)) in (if (at < 0) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((dtp_substring 0) at) name); B_dData_dTuple.f_Tuple2_t2_u1 = (((dtp_substring (at + 1)) (n - (at + 1))) name) }))))))
 
-# 157 "Vuna/Compiler/Frontend/Name.vuna"
+# 160 "Vuna/Compiler/Frontend/Name.vuna"
 let v_typeFormNameTypes = (B_dData_dList.C_List__x58__x58_ ("Type", (B_dData_dList.C_List__x58__x58_ ("->", B_dData_dList.C_List_Nil))))
 
-# 162 "Vuna/Compiler/Frontend/Name.vuna"
+# 165 "Vuna/Compiler/Frontend/Name.vuna"
 let v_dtPreludeNames = ((B_dData_dList.v_append ((B_dData_dList.v_append v_typeFormNameTypes) (B_dData_dList.C_List__x58__x58_ ("_", B_dData_dList.C_List_Nil)))) Base_dIntrinsics.v_preludeIntrinsicNames)
 
-# 166 "Vuna/Compiler/Frontend/Name.vuna"
+# 169 "Vuna/Compiler/Frontend/Name.vuna"
 let v_isPreludeName = (fun (name : string) -> ((B_dData_dList.v_memName name) v_dtPreludeNames))
 
 # 119 "Vuna/Compiler/Frontend/Name.vuna"
 let v_classifyName = (fun (name : string) -> (let nd_uscrut1 = (Frontend_dReserved.v_classify name) in (match nd_uscrut1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__39) -> (match dtb__39 with
-  | Frontend_dReserved.C_Reserved_RsMacro (dtb__40) -> (C_RName_RMacro (dtb__40))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__37) -> (match dtb__37 with
+  | Frontend_dReserved.C_Reserved_RsMacro (dtb__38) -> (C_RName_RMacro (dtb__38))
   | _ -> (if (Frontend_dReserved.v_isHoleName name) then (C_RName_RHole (name)) else (if (Frontend_dReserved.v_isInternalSyntaxName name) then (C_RName_RIntrinsic (name)) else (if (if (v_hasIntrinsic name) then true else (v_isPreludeName name)) then (C_RName_RIntrinsic (name)) else (match (v_splitGlobalKey name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__41) -> (C_RName_RGlobal ((B_dData_dTuple_dOps.v_firstOf dtb__41), (B_dData_dTuple_dOps.v_secondOf dtb__41)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__39) -> (C_RName_RGlobal ((B_dData_dTuple_dOps.v_firstOf dtb__39), (B_dData_dTuple_dOps.v_secondOf dtb__39)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (C_RName_RLocal (name))
   | _ -> failwith "DT: impossible branch"
 ))))
 )
   | _ -> (if (Frontend_dReserved.v_isHoleName name) then (C_RName_RHole (name)) else (if (Frontend_dReserved.v_isInternalSyntaxName name) then (C_RName_RIntrinsic (name)) else (if (if (v_hasIntrinsic name) then true else (v_isPreludeName name)) then (C_RName_RIntrinsic (name)) else (match (v_splitGlobalKey name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__42) -> (C_RName_RGlobal ((B_dData_dTuple_dOps.v_firstOf dtb__42), (B_dData_dTuple_dOps.v_secondOf dtb__42)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__40) -> (C_RName_RGlobal ((B_dData_dTuple_dOps.v_firstOf dtb__40), (B_dData_dTuple_dOps.v_secondOf dtb__40)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (C_RName_RLocal (name))
   | _ -> failwith "DT: impossible branch"
 ))))
 )))
 
-# 170 "Vuna/Compiler/Frontend/Name.vuna"
-let v_isLowerName = (fun (name : string) -> (match (B_dData_dList.dtp_unpack name) with
-  | B_dData_dList.C_List_Nil -> false
-  | B_dData_dList.C_List__x58__x58_ (dtb__43, dtb__44) -> (if (dtb__43 >= 97) then (dtb__43 <= 122) else false)
-  | _ -> failwith "DT: impossible branch"
-))
+# 173 "Vuna/Compiler/Frontend/Name.vuna"
+let v_isLowerName = (fun (name : string) -> (if ((String.length name) = 0) then false else (let c = (let b = name in let k = 0 in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (c >= 97) then (c <= 122) else false))))
 
-# 179 "Vuna/Compiler/Frontend/Name.vuna"
+# 185 "Vuna/Compiler/Frontend/Name.vuna"
 let v_isLowerVarName = (fun (name : string) -> (if (v_isLowerName name) then (B_dData_dBool.v_not (Base_dSource.v_containsDot name)) else false))
