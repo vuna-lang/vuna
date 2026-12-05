@@ -23,53 +23,75 @@ import Vuna.Compiler.Frontend.Ast
 -- 只读子节点
 -- ---------------------------------------------------------------
 export exprChildren : Expr -> List Expr
-exprChildren (EVar _ _) = []
-exprChildren (EInt _ _) = []
-exprChildren (EStr _ _) = []
-exprChildren (EFloat _ _) = []
-exprChildren (ELam _ body _) = [body]
-exprChildren (EApp fn args _) = fn :: args
-exprChildren (EPi _ _ _ dom cod _) = [dom, cod]
-exprChildren (ELet binds body _ _) = append (bindingExprs binds) [body]
-exprChildren (ECase scrut alts _) = scrut :: map altBody alts
-exprChildren (EIf c t el _) = [c, t, el]
-exprChildren (EField base _ _) = [base]
-exprChildren (ERecord _ fields _) = map secondOf fields
-exprChildren (ERecUpdate base fields _) = base :: map secondOf fields
-exprChildren (EDo stmts _) = doStmtExprs stmts
-exprChildren (EInterp parts _) = interpExprs parts
+exprChildren e = exprChildrenOnto e []
 
-bindingExprs : List Binding -> List Expr
-bindingExprs [] = []
-bindingExprs (b :: rest) =
-  append (bindingValueExprs b.bindValue) (append (bindingSigExprs b.bindSig) (bindingExprs rest))
+-- 子节点直接 cons 到 `tail`：折叠的工作队列把它接到剩余工作上，不再
+-- `append (exprChildren e) rest` 把子节点列表复制一遍。
+-- | 把表达式子节点按源码序直接 cons 到 `tail`。
+exprChildrenOnto : Expr -> List Expr -> List Expr
+exprChildrenOnto (EVar _ _) tail = tail
+exprChildrenOnto (EInt _ _) tail = tail
+exprChildrenOnto (EStr _ _) tail = tail
+exprChildrenOnto (EFloat _ _) tail = tail
+exprChildrenOnto (ELam _ body _) tail = body :: tail
+exprChildrenOnto (EApp fn args _) tail = fn :: append args tail
+exprChildrenOnto (EPi _ _ _ dom cod _) tail = dom :: cod :: tail
+exprChildrenOnto (ELet binds body _ _) tail = bindingExprsOnto binds (body :: tail)
+exprChildrenOnto (ECase scrut alts _) tail = scrut :: altsExprsOnto alts tail
+exprChildrenOnto (EIf c t el _) tail = c :: t :: el :: tail
+exprChildrenOnto (EField base _ _) tail = base :: tail
+exprChildrenOnto (ERecord _ fields _) tail = fieldsExprsOnto fields tail
+exprChildrenOnto (ERecUpdate base fields _) tail = base :: fieldsExprsOnto fields tail
+exprChildrenOnto (EDo stmts _) tail = doStmtExprsOnto stmts tail
+exprChildrenOnto (EInterp parts _) tail = interpExprsOnto parts tail
 
-bindingValueExprs : BindingValue -> List Expr
-bindingValueExprs (BVal e) = [e]
-bindingValueExprs (BClauses clauses) = clauseExprs clauses
+-- | 绑定里的表达式（值 + 签名）按源码序接到 `tail`。
+bindingExprsOnto : List Binding -> List Expr -> List Expr
+bindingExprsOnto [] tail = tail
+bindingExprsOnto (b :: rest) tail =
+  bindingValueExprsOnto b.bindValue (bindingSigExprsOnto b.bindSig (bindingExprsOnto rest tail))
 
-bindingSigExprs : Maybe BindingSig -> List Expr
-bindingSigExprs Nothing = []
-bindingSigExprs (Just s) = [s.sigType]
+-- | 绑定值的表达式按源码序接到 `tail`。
+bindingValueExprsOnto : BindingValue -> List Expr -> List Expr
+bindingValueExprsOnto (BVal e) tail = e :: tail
+bindingValueExprsOnto (BClauses clauses) tail = clauseExprsOnto clauses tail
 
-clauseExprs : List LocalClause -> List Expr
-clauseExprs [] = []
-clauseExprs (c :: rest) = c.lcBody :: clauseExprs rest
+-- | 绑定签名的表达式接到 `tail`（无签名时原样返回）。
+bindingSigExprsOnto : Maybe BindingSig -> List Expr -> List Expr
+bindingSigExprsOnto Nothing tail = tail
+bindingSigExprsOnto (Just s) tail = s.sigType :: tail
 
-doStmtExprs : List DoStmt -> List Expr
-doStmtExprs [] = []
-doStmtExprs (s :: rest) =
+-- | 子句体表达式按源码序接到 `tail`。
+clauseExprsOnto : List LocalClause -> List Expr -> List Expr
+clauseExprsOnto [] tail = tail
+clauseExprsOnto (c :: rest) tail = c.lcBody :: clauseExprsOnto rest tail
+
+-- | case 分支体表达式按源码序接到 `tail`。
+altsExprsOnto : List Alt -> List Expr -> List Expr
+altsExprsOnto [] tail = tail
+altsExprsOnto (a :: rest) tail = a.altBody :: altsExprsOnto rest tail
+
+-- | record 字段值按源码序接到 `tail`。
+fieldsExprsOnto : List (String, Expr) -> List Expr -> List Expr
+fieldsExprsOnto [] tail = tail
+fieldsExprsOnto (field :: rest) tail = secondOf field :: fieldsExprsOnto rest tail
+
+-- | do 语句里的表达式按源码序接到 `tail`。
+doStmtExprsOnto : List DoStmt -> List Expr -> List Expr
+doStmtExprsOnto [] tail = tail
+doStmtExprsOnto (s :: rest) tail =
   case s of
-    DBind _ e _ => e :: doStmtExprs rest
-    DExpr e _ => e :: doStmtExprs rest
-    DLet binds _ => append (bindingExprs binds) (doStmtExprs rest)
+    DBind _ e _ => e :: doStmtExprsOnto rest tail
+    DExpr e _ => e :: doStmtExprsOnto rest tail
+    DLet binds _ => bindingExprsOnto binds (doStmtExprsOnto rest tail)
 
-interpExprs : List InterpPart -> List Expr
-interpExprs [] = []
-interpExprs (p :: rest) =
+-- | 模板插值洞里的表达式按源码序接到 `tail`。
+interpExprsOnto : List InterpPart -> List Expr -> List Expr
+interpExprsOnto [] tail = tail
+interpExprsOnto (p :: rest) tail =
   case p of
-    IPText _ => interpExprs rest
-    IPHole e => e :: interpExprs rest
+    IPText _ => interpExprsOnto rest tail
+    IPHole e => e :: interpExprsOnto rest tail
 
 ctorTypes : List Ctor -> List Expr
 ctorTypes [] = []
@@ -91,55 +113,75 @@ paramKindExprs (p :: rest) =
     Just e => e :: paramKindExprs rest
 
 export patChildren : Pat -> List Pat
-patChildren (PVar _ _) = []
-patChildren (PAs _ inner _) = [inner]
-patChildren (PWild _) = []
-patChildren (PCon _ pats _) = pats
-patChildren (PInt _ _) = []
-patChildren (PStr _ _) = []
-patChildren (PRecord _ fields _) = map secondOf fields
+patChildren p = patChildrenOnto p []
+
+-- | 把模式子节点按源码序直接 cons 到 `tail`。
+patChildrenOnto : Pat -> List Pat -> List Pat
+patChildrenOnto (PVar _ _) tail = tail
+patChildrenOnto (PAs _ inner _) tail = inner :: tail
+patChildrenOnto (PWild _) tail = tail
+patChildrenOnto (PCon _ pats _) tail = append pats tail
+patChildrenOnto (PInt _ _) tail = tail
+patChildrenOnto (PStr _ _) tail = tail
+patChildrenOnto (PRecord _ fields _) tail = fieldsPatsOnto fields tail
+
+-- | record 模式字段里的子模式按源码序接到 `tail`。
+fieldsPatsOnto : List (String, Pat) -> List Pat -> List Pat
+fieldsPatsOnto [] tail = tail
+fieldsPatsOnto (field :: rest) tail = secondOf field :: fieldsPatsOnto rest tail
 
 -- | 表达式节点直接携带的模式子节点（`let` 绑定 / `case` 分支 / do 绑定）。
 -- 模式本身不含表达式，所以 `foldDecl` 把它们交给 `foldPat` 后不需要再回到表达式。
 export exprPats : Expr -> List Pat
-exprPats (EVar _ _) = []
-exprPats (EInt _ _) = []
-exprPats (EStr _ _) = []
-exprPats (EFloat _ _) = []
-exprPats (ELam _ _ _) = []
-exprPats (EApp _ _ _) = []
-exprPats (EPi _ _ _ _ _ _) = []
-exprPats (ELet binds _ _ _) = bindingPats binds
-exprPats (ECase _ alts _) = map altPatOf alts
-exprPats (EIf _ _ _ _) = []
-exprPats (EField _ _ _) = []
-exprPats (ERecord _ _ _) = []
-exprPats (ERecUpdate _ _ _) = []
-exprPats (EDo stmts _) = doStmtPats stmts
-exprPats (EInterp _ _) = []
+exprPats e = exprPatsOnto e []
 
-bindingPats : List Binding -> List Pat
-bindingPats [] = []
-bindingPats (b :: rest) = append (b.bindPat :: bindingValuePats b.bindValue) (bindingPats rest)
+-- | 表达式直接携带的模式（let / case / do）按源码序接到 `tail`。
+exprPatsOnto : Expr -> List Pat -> List Pat
+exprPatsOnto (EVar _ _) tail = tail
+exprPatsOnto (EInt _ _) tail = tail
+exprPatsOnto (EStr _ _) tail = tail
+exprPatsOnto (EFloat _ _) tail = tail
+exprPatsOnto (ELam _ _ _) tail = tail
+exprPatsOnto (EApp _ _ _) tail = tail
+exprPatsOnto (EPi _ _ _ _ _ _) tail = tail
+exprPatsOnto (ELet binds _ _ _) tail = bindingPatsOnto binds tail
+exprPatsOnto (ECase _ alts _) tail = altsPatsOnto alts tail
+exprPatsOnto (EIf _ _ _ _) tail = tail
+exprPatsOnto (EField _ _ _) tail = tail
+exprPatsOnto (ERecord _ _ _) tail = tail
+exprPatsOnto (ERecUpdate _ _ _) tail = tail
+exprPatsOnto (EDo stmts _) tail = doStmtPatsOnto stmts tail
+exprPatsOnto (EInterp _ _) tail = tail
 
-bindingValuePats : BindingValue -> List Pat
-bindingValuePats (BVal _) = []
-bindingValuePats (BClauses clauses) = clausePats clauses
+-- | 绑定模式（含子句模式）按源码序接到 `tail`。
+bindingPatsOnto : List Binding -> List Pat -> List Pat
+bindingPatsOnto [] tail = tail
+bindingPatsOnto (b :: rest) tail =
+  b.bindPat :: bindingValuePatsOnto b.bindValue (bindingPatsOnto rest tail)
 
-clausePats : List LocalClause -> List Pat
-clausePats [] = []
-clausePats (c :: rest) = append c.lcPats (clausePats rest)
+-- | 绑定值里的子句模式按源码序接到 `tail`。
+bindingValuePatsOnto : BindingValue -> List Pat -> List Pat
+bindingValuePatsOnto (BVal _) tail = tail
+bindingValuePatsOnto (BClauses clauses) tail = clausePatsOnto clauses tail
 
-doStmtPats : List DoStmt -> List Pat
-doStmtPats [] = []
-doStmtPats (s :: rest) =
+-- | 子句模式按源码序接到 `tail`。
+clausePatsOnto : List LocalClause -> List Pat -> List Pat
+clausePatsOnto [] tail = tail
+clausePatsOnto (c :: rest) tail = append c.lcPats (clausePatsOnto rest tail)
+
+-- | case 分支模式按源码序接到 `tail`。
+altsPatsOnto : List Alt -> List Pat -> List Pat
+altsPatsOnto [] tail = tail
+altsPatsOnto (a :: rest) tail = a.altPat :: altsPatsOnto rest tail
+
+-- | do 语句里的模式按源码序接到 `tail`。
+doStmtPatsOnto : List DoStmt -> List Pat -> List Pat
+doStmtPatsOnto [] tail = tail
+doStmtPatsOnto (s :: rest) tail =
   case s of
-    DBind pat _ _ => pat :: doStmtPats rest
-    DExpr _ _ => doStmtPats rest
-    DLet binds _ => append (bindingPats binds) (doStmtPats rest)
-
-altPatOf : Alt -> Pat
-altPatOf a = a.altPat
+    DBind pat _ _ => pat :: doStmtPatsOnto rest tail
+    DExpr _ _ => doStmtPatsOnto rest tail
+    DLet binds _ => bindingPatsOnto binds (doStmtPatsOnto rest tail)
 
 export declExprs : Decl -> List Expr
 declExprs (DData _ _ kind ctors _ _ _ _ _ _) = kind :: ctorTypes ctors
@@ -180,7 +222,7 @@ foldExprWork fuel f acc work =
   else
     case work of
       [] => acc
-      e :: rest => foldExprWork (fuel - 1) f (f acc e) (append (exprChildren e) rest)
+      e :: rest => foldExprWork (fuel - 1) f (f acc e) (exprChildrenOnto e rest)
 
 export foldPat : (a -> Pat -> a) -> a -> Pat -> a
 foldPat f acc p = foldPatWork walkFuel f acc [p]
@@ -192,7 +234,7 @@ foldPatWork fuel f acc work =
   else
     case work of
       [] => acc
-      p :: rest => foldPatWork (fuel - 1) f (f acc p) (append (patChildren p) rest)
+      p :: rest => foldPatWork (fuel - 1) f (f acc p) (patChildrenOnto p rest)
 
 export foldDecl : (a -> Expr -> a) -> (a -> Pat -> a) -> a -> Decl -> a
 foldDecl f g acc d =
@@ -212,7 +254,7 @@ foldExprPatWork fuel f g acc work =
         let
           acc1 = f acc e
           acc2 = foldPatWork fuel g acc1 (exprPats e)
-        in foldExprPatWork (fuel - 1) f g acc2 (append (exprChildren e) rest)
+        in foldExprPatWork (fuel - 1) f g acc2 (exprChildrenOnto e rest)
 
 -- ---------------------------------------------------------------
 -- 重写（子节点由 `f` / `g` 处理；重建保留所有 NodeRef）
@@ -610,7 +652,7 @@ scopedExprChildren scope (ERecord _ fields _) = Just (sameScope scope (map secon
 scopedExprChildren scope (ERecUpdate base fields _) =
   Just (sameScope scope (base :: map secondOf fields))
 scopedExprChildren scope (EDo _ _) = Nothing
-scopedExprChildren scope (EInterp parts _) = Just (sameScope scope (interpExprs parts))
+scopedExprChildren scope (EInterp parts _) = Just (sameScope scope (interpExprsOnto parts []))
 
 scopedAlts : List String -> List Alt -> List (List String, Expr)
 scopedAlts _ [] = []
