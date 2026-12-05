@@ -152,6 +152,23 @@ irRtMayRaise (RtC RtAssert) = True
 irRtMayRaise (RtC RtTodo) = True
 irRtMayRaise _ = False
 
+-- | 按实参细化的「这个调用点是否可能失败」：除法的除数是非零整数字面量时不会失败，
+-- 调用点不需要位置标注，也不付 `try … with` 的成本。其余保持 `irRtMayRaise` 的结论。
+export irRtAppMayRaise : IrRtSym -> List Ir -> Bool
+irRtAppMayRaise sym args =
+  if not (irRtMayRaise sym) then
+    False
+  else
+    case sym of
+      RtC RtDiv => not (nonzeroIntDivisor args)
+      RtC RtNatDiv => not (nonzeroIntDivisor args)
+      _ => True
+
+-- | 除数位置（第二实参）是非零整数字面量。
+nonzeroIntDivisor : List Ir -> Bool
+nonzeroIntDivisor [_dividend, IrInt divisor] = not (divisor == 0)
+nonzeroIntDivisor _ = False
+
 -- | 该符号是否需要 List 族桥接。
 export irRtBridgesList : IrRtSym -> Bool
 irRtBridgesList sym = memName (irRtSymText sym) irRtBridgedNames

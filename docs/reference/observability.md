@@ -233,7 +233,8 @@ obsSample     : String -> Int -> (Int -> a) -> a
   get/set/insert/remove、`fail`/`assert`/`todo`、`prim_marrGet/Set`）
   的应用包成透明的 `IrRtApp @ir@at [文件, 行, 列, 表达式]`，OCaml 后端渲染成
   `(\n# <表达式行> "<包相对路径>"\n try <表达式> with dt_at_exn -> dt_at_reraise "<路径>:<行>:<列>" dt_at_exn)`。
-  `#line` 负责 DWARF / 回栈的行，`dt_at_reraise` 的字符串载荷负责精确行列。
+  `#line` 负责 DWARF / 回栈的行，`dt_at_reraise` 的字符串载荷负责精确行列。除法按实参细化：
+  除数是非零整数字面量时不会失败，调用点不包（`Ir.Runtime.irRtAppMayRaise`）。
 - 路径由 `Driver.SplitGen.splitLocPath roots contextDir` 归一（与 `dt_def_locs` 位置表同一函数），
   因此产物**只含包相对路径**（O7）。整程序 dump（`noQual`、单单元）归一为恒等。
 - 效果：`ocamlopt -g` 的 `.debug_line` 指向 `.vuna`（`gdb` / `perf` 原生可用）；
