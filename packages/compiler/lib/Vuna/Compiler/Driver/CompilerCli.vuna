@@ -26,6 +26,7 @@ import Vuna.Compiler.Driver.Target
 import Vuna.Compiler.Driver.TargetBuild
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Dt
+import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Base.Version
 import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Base.Diag.Format

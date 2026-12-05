@@ -25,6 +25,7 @@ import Vuna.Compiler.Base.Diag
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Dt
+import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Base.Effect.Types as EffTypes
 import Base.Effect.Args as EffArgs
