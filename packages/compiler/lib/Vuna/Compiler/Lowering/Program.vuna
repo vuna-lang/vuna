@@ -186,6 +186,18 @@ recordTermAsAppIn : Term -> List (Term, Rig) -> Term
 recordTermAsAppIn t [] = t
 recordTermAsAppIn t ((a, rig) :: rest) = recordTermAsAppIn (TApp t a rig spanEmpty) rest
 
+-- | `finOfNatSucc k i` 的运行时形态：Fin 就是 int，值是 `min i k`（越界钳到上界）。
+-- 原地按构造子递归会让 `Vec.tabulate` 的下标构造退化成 O(n²)。
+finOfNatSuccIr : Ir
+finOfNatSuccIr =
+  let
+    kb = IrBinder (-1001) (IrBUser "k") False Nothing
+    ib = IrBinder (-1002) (IrBUser "i") False Nothing
+  in IrLam
+    [kb, ib]
+    (Just IrTyInt)
+    (IrIf (IrRtApp (RtC RtGtInt) [IrVar ib, IrVar kb]) (IrVar kb) (IrVar ib))
+
 -- | 顶层名引用：Nat / Fin 构造子 / 程序构造子 / 内建 / 普通运行时定义。
 -- 分支顺序固定（Zero → `0`；Succ → `@ir@natSucc`）：交换顺序会让产物与诊断漂移。
 -- 需要 List 桥接的内建在没有 canonical `Base.Data.List.List` 族时报 `CG_ListBridgeRequired`。
@@ -203,6 +215,8 @@ lowerGlobalRef env name =
     OkC (IrRt irRtNatSucc)
   else if name == finToNatName then
     OkC (IrRt (RtC RtNatToInt))
+  else if name == finOfNatSuccName then
+    OkC finOfNatSuccIr
   else if name == vecGetName && env.lwShared.irSharedVecFlat then
     OkC (IrRt (RtC RtPrimVecGet))
   else

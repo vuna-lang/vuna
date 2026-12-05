@@ -59,7 +59,9 @@ export tabulate : (n : Nat) -> (Fin n -> a) -> Vec n a
 tabulate 0 _ = []
 tabulate (Succ k) f = @vuna@prim_vecFromArray (Array.init (Succ k) (\i => f (finOfNatSucc k i)))
 
--- | 把 `Nat` 夹进 `Fin (Succ k)`：调用点只传 `i < Succ k`，越界值钳到 `FZero`。
+-- | 把 `Nat` 夹进 `Fin (Succ k)`：调用点只传 `i < Succ k`，越界值钳到上界 `k`。
+-- Fin 运行时是 `int`，Lowering 把这个全局引用降成 `min i k`（O(1)）；不要按构造子递归，
+-- 否则 `tabulate` 的下标构造会退化成 O(n²)。
 finOfNatSucc : (k : Nat) -> Nat -> Fin (Succ k)
 finOfNatSucc _ 0 = FZero
 finOfNatSucc 0 (Succ _) = FZero
