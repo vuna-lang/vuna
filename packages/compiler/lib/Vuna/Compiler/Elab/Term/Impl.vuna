@@ -3467,8 +3467,12 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                         (inner, ec1) =>
                           let
                             inner2 = if opaqueRuntimeBinder ec1 ctx lamRig dom then wrapOpaqueUses [0] inner else inner
-                            slot = lamTyOf (Just (quote lvl dom)) (Just (quote (lvl + 1) expected2))
-                          in if ctxHasLinear ec ctx && termHasOuterLinear ec ctx2 inner then tcErr1 sp (LinearCaptureEscapes name) name else OkC (TLam name lamRig slot nameSp inner2, ec1)
+                            -- 普通 Pi 位置：保留旧的保守位置检查（`Elab.Usage.checkDefCapture`）。
+                            -- do 块的 bind 续延 λ 会捕获线性 `k`，这里不能直接拒绝；
+                            -- 类型定向的 `LinFun` 路径在下面的 `VNeutral` 分支单独处理。
+                            slot0 = lamTyOf (Just (quote lvl dom)) (Just (quote (lvl + 1) expected2))
+                            slot = if ctxHasLinear ec ctx then if termHasOuterLinear ec ctx2 inner then markLamLinear slot0 else slot0 else slot0
+                          in OkC (TLam name lamRig slot nameSp inner2, ec1)
                   )
             )
       -- case 在推断位置时结果类型先是元变量；分支体是 λ 没有现成 Pi 可查。

@@ -139,7 +139,7 @@ Control       = Done value
   Control，所以不需要嵌套 `@ir@m@run`，也不需要「返回值」。
 - answer row（`opH` 的 `b = Eff`）不再是特例：`opH` 返回的 Eff 由 `Apply` 走正常
   求值路径，resume 在其中的段边界仍然成立。
-- 一次性：`Cont` 带 `used` 位，重复 resume 在机器层拒绝。
+- 一次性：机器用 `used` 位拒绝重复 resume。
 
 **迁移顺序（每步单独验收）**
 
@@ -266,7 +266,7 @@ run : Control -> Obj
 - `Handle` → 装帧、跑 comp；
 - `Return(f, v)`（由 `kOuter` 表达）→ 弹帧前跑 `base` 之上的 cleanup，`ret v` 交 `kOuter`。
 
-一次性续延用 `Cont`（已有线性类型）或 `selK` 式的 used 位。
+一次性续延用 `LinFun`（线性 handler 的 `handleCoreLin`）或 `selK` 式的 used 位。
 
 ### 9.2.1 进度（现状）
 
@@ -565,7 +565,7 @@ W1 / W2 / W4 / W3.0 / W3.1 已落地；W5 评估后删除（见下）。
   `runDetached (k v (MkRestCont (\r -> kDone (r a1 … an))))`；`runDetached` 用快照重新
   跑 `runGo`，段答案先应用到答案参数，再交回机器。普通 Control（无 `MkSeed`）退化成
   `machineRun`。
-- **边界**：one-shot 由线性 `Cont` 在用量检查阶段拒绝；答案函数是普通值，逃逸后被应用
+- **边界**：one-shot 由 `LinFun`（`handleCoreLin`）在用量检查阶段拒绝；答案函数是普通值，逃逸后被应用
   两次会各自从同一个快照重跑（机器层没有跨应用的可变 epoch 槽），这是机器路径与
   `Effect.Deep` 的唯一语义差异。answer 是「函数且函数体返回 `Eff`」（两层延迟）不在
   支持面——内层 lambda 按直接风格生成，不重新 CPS。

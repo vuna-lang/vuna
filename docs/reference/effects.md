@@ -22,7 +22,7 @@
 运行时核心（§8）：OCaml 5 一次性 delimited continuations + 开放行 + 命名实例 +
 一阶效应（`Base.Effect.Core` / Reader / State / Fs / Console / Clock / Env / Process / Stdin /
 Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续延与一次性闭包
-（`mkCont`/`resumeCont`）、通用 `bracket`（含非 `Exn` abort cleanup）。单线程 fiber
+（`LinFun`）、通用 `bracket`（含非 `Exn` abort cleanup）。单线程 fiber
 调度器库面已删除（gh#100）。学习路径：写程序看 §2–§3；表示层看 §5；
 运行时核心看 §8。
 
@@ -265,7 +265,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 
 | 模块 | 内容 |
 | --- | --- |
-| `Base.Effect.Core` | `Row(..)`、`Named`、`Eff`、`Member(..)`/`rowRem`、内建 `Functor`/`Applicative`/`Monad (Eff r)`（`do`/`>>=`/`>>`，不提供 `bindEff`/`pureEff`）、`sendCore`/`handleCore`/`handleCoreLin`、`handleWith`/`handleWithAt` + `EffSig`/`sigFn`/`sigOf`/`resIdx`（`handle` 语法的两个降级目标：handler 类型显式、效应签名作擦除量；行首条目版用于 comp 行未具体化）、`Cont`/`mkCont`/`resumeCont`、`bracket`/`finally`、`weaken`、`joinEff`/`raise`、`runPure` |
+| `Base.Effect.Core` | `Row(..)`、`Named`、`Eff`、`Member(..)`/`rowRem`、内建 `Functor`/`Applicative`/`Monad (Eff r)`（`do`/`>>=`/`>>`，不提供 `bindEff`/`pureEff`）、`sendCore`/`handleCore`/`handleCoreLin`（线性续延 `LinFun`，abort 用 `discardLinFun`）、`handleWith`/`handleWithAt` + `EffSig`/`sigFn`/`sigOf`/`resIdx`（`handle` 语法的两个降级目标：handler 类型显式、效应签名作擦除量；行首条目版用于 comp 行未具体化）、`bracket`/`finally`、`weaken`、`joinEff`/`raise`、`runPure` |
 | `Base.Effect.Host` | 宿主行标记 `HostOp : Type -> Type`（空 data，无操作/无 handler）与两个关闭器：`runHost : Eff [HostOp] a -> a`（直连 opH 的裸值答案）、`hostSync : Eff [HostOp] a -> Eff r a`（错误收口族把原语放回带 typed-error 的行；**必须留在动作里求值**，零参封装才不会被顶层 `let` 缓存） |
 | `Base.Effect.Reader` | `ReaderOp s` + `Ask`；`ask`/`handleReader`；实例名并进标签（`Named "counter" (ReaderOp Int)`） |
 | `Base.Effect.State` | `StateOp s` + `Get`/`Put`；`get`/`put`/`handleState`（answer `s -> (a, s)` 线程状态） |
@@ -346,7 +346,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 
 高阶/作用域误差、线性续延/一次性闭包/`bracket` 与效应标签的语义见
 [effects-layers.md](effects-layers.md)。核心边界：`Try` 子计算 + scoped
-handler；`Cont` resume-once（`mkCont`）+ `bracket` 的 abort cleanup；
+handler；`LinFun` resume-once（`handleCoreLin`）+ `bracket` 的 abort cleanup；
 console/clock/env/process/fs 标签（库层）。单线程 fiber 调度器库面已删除（gh#100）。
 
 
@@ -514,8 +514,8 @@ GC 不扫描；逃逸边界见 [regions.md](regions.md)）。
 
 ## 10. 非目标（明确不做）
 
-- 多射续延：`perform`/`handle` 只有 one-shot 续延；`Cont` 的线性类型化见
-  gh#102。
+- 多射续延：`perform`/`handle` 只有 one-shot 续延；一次性续延由 `LinFun` 表达
+  （`handleCoreLin`）；通用 handler 的续延仍是普通函数。
 - 完整的**高阶效应类型**（对子计算的行/answer 做 rank-2 量化、multi-shot）不做：
   scope op 用 `Scoped a` 的一等擦除子计算 + `handleScoped`（行在 `scope` 处检查）；
   `handle` 语法支持结果索引族（含 scope 族），但显式参数不是类型的族仍报

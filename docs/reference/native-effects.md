@@ -330,7 +330,7 @@ Core `TPi`（增加效应域或引入新形式）、行合一半路（row variab
   形态同时规避两者。
 - **延迟 answer 的 one-shot**：answer 是函数时（`handleState` 的 `s -> Pair a s`）答案函数
   逃逸到 `MkHandle` 之外；机器层的 one-shot 由续延槽 epoch 在单个 `MSt` 内保证，逃逸后
-  两次应用会各自从 `MkSeed` 快照重跑（线性 `Cont` 仍在用量检查阶段拒绝）。库 handler 的
+  两次应用会各自从 `MkSeed` 快照重跑（`LinFun` 线性 handler 仍在用量检查阶段拒绝）。库 handler 的
   `opH` 必须把 resumption 之后的多余参数写成 `k ... extra` 形状（夹具见
   `effect_common/108_eff_answer_fn`、`pure_cross/97_eff_state_answer_fn`）。
 

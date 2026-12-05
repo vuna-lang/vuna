@@ -85,8 +85,7 @@ linear data Token : Type where
 - 线性值的 case：`_` 丢弃因分支 binder 用量为 0 报 `TC_LinearUnused`；as-pattern 别名
   暂未单独区分（同样会落成未用/多次用）。变量模式正常绑定。
 - 线性箭头 binder `(1 x : A) -> B` 是既有语法：`x` 在体内恰好用一次。它**不是**
-  「函数值本身线性」的箭头类型；要让一个闭包只能被消费一次，用 `Base.Effect.Core.Cont`
-  （见 §6）。
+  「函数值本身线性」的箭头类型；要让一个闭包只能被消费一次，用内建的 `LinFun`（见 §6）。
 - **没有**依赖 multiplicity / multiplicity 多态；线性多态与泛型容器见
   gh#97。
 
@@ -97,16 +96,18 @@ linear data Token : Type where
 
 - λ 在期望类型为 `LinFun a b` 时允许捕获外层线性值；运行时 `LinFun` 是裸函数，
   没有数据包装，应用一次即消费闭包；
-- λ 在期望普通函数类型 `a -> b` 时，如果捕获外层线性值，直接报
-  `TC_LinearCaptureEscapes`；不再有「立即消费位置」的白名单；
+- λ 在期望普通函数类型 `a -> b` 时，如果捕获外层线性值，仍走旧的位置白名单
+  （只允许立即按 rig-1 消费的形态，其余报 `TC_LinearCaptureEscapes`）；普通 Pi 位置
+  目前不能直接写成 `LinFun`，需要类型定向的调用方显式声明；
 - `LinFun` 可以嵌套（`LinFun a (LinFun b c)`）、可以从函数返回、可以作为线性数据的
   rig-1 字段，只要值本身被恰好消费一次；
 - 参数 multiplicity 与闭包值线性是两件事：`LinFun` 的参数按普通函数规则
   （非线性的参数是 ω，线性域强制 1），所以 `\_ => ...` 仍然合法。
 
-库层还有 `Base.Effect.Core.Cont a b`：同一语义的线性数据包装（`(1 k : a -> b)` 字段），
-handler 续延 API（`handleCoreLin`）目前仍用它表达 resume-once。`mkCont` / `resumeCont`
-是它的构造 / 消费入口。
+需要静态 resume-once 的 handler 用 `Base.Effect.Core.handleCoreLin`：它的 `opH` 接收
+`(1 k : LinFun i b)`，重复应用会被用量检查拒绝。通用 `handleCore` 的续延仍是普通函数
+（可丢弃；多射由运行时拒绝），因为 `Monad.bind` 的函数参数不是线性箭头，do 块的续延
+λ 会捕获 `k`。要统一两者需要线性 bind / multiplicity 多态（gh#97）。
 
 示例（`dt_base/100_linfun`）：
 
@@ -128,9 +129,10 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
 
 ## 8. linear record 与线性子集
 
-`linear record` / `linear data` 语法与 QTT 规则保留；当前 base 里有 `linear data Cont`
-（一次性续延）与 `linear newtype Region`（作用域字节缓冲，配套 `linear data Snapshot`），
-没有库级线性 record 用例（没有 `Base.ST`，重建约束见 gh#105）。显式 drop 与作用域释放的
+`linear record` / `linear data` 语法与 QTT 规则保留；当前 base 里有
+`linear newtype Region`（作用域字节缓冲，配套 `linear data Snapshot`）；一次性续延是
+内建 `LinFun`，不再有 `linear data Cont`。没有库级线性 record 用例（没有 `Base.ST`，
+重建约束见 gh#105）。显式 drop 与作用域释放的
 口径见 [ownership.md](ownership.md)。
 
 ## 9. 边界
@@ -141,11 +143,11 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
   （gh#97）。
 - 无 multiplicity 多态与借用（`&`）、region 推断。一次性闭包由内建类型
   `LinFun a b` 表达（运行时裸函数，λ 在期望 `LinFun` 时允许捕获线性值）；
-  `Base.Effect.Core.Cont` 是同一语义的库级包装，handler 续延 API 目前仍在使用。
-  线性 binder `(1 x : A) -> B` 是参数用量，本身可用（§1），与闭包值线性是两件事。
-- 捕获规则以 λ 的期望类型为准：`LinFun` 位置允许捕获，普通函数位置拒绝；
-  推断位置（case 分支体结果类型未定）仍按普通函数拒绝。捕获检查本身是保守的
-  （只误拒、不误放）；线性值的整体可靠性还依赖类型构造子的传播（gh#102）。
+  需要静态 resume-once 的 handler 用 `handleCoreLin`。线性 binder
+  `(1 x : A) -> B` 是参数用量，本身可用（§1），与闭包值线性是两件事。
+- 捕获规则：`LinFun` 位置类型定向放行；普通函数位置仍走旧的位置白名单（保守，
+  只误拒、不误放）；推断位置（case 分支体结果类型未定）按普通函数处理。
+  线性值的整体可靠性还依赖类型构造子的传播（gh#102）。
 - 用量检查把 let 的 RHS 按单次求值计（应用 rig=1），线性值经 let 传递不误报；
   但推断位置把线性值传给通用运算符/class 方法仍被拒（形参默认 ω；期望类型触发
   `bi_add` 等特化才通过），见 gh#97。
