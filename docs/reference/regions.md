@@ -37,7 +37,7 @@ build =
 
 | 入口 | 语义 |
 | --- | --- |
-| `withRegion : (Region -> a) -> a` | 分配空缓冲，把线性令牌交给 body；body 必须恰好消费令牌 |
+| `withRegion : {a : Type} -> ({s : Type} -> (1 r : Region s) -> a) -> a` | 分配空缓冲，把线性令牌交给 body；body 必须恰好消费令牌，且不能返回令牌 |
 | `appendByte : (1 r : Region) -> Int -> Region` | 追加一个字节（取低 8 位），返回同一令牌 |
 | `appendString : (1 r : Region) -> String -> Region` | 追加字节串 |
 | `snapshot : (1 r : Region) -> Snapshot` | 取快照（`String`）并保留令牌；`MkSnapshot r s` 解构后可继续写 |
@@ -45,7 +45,9 @@ build =
 | `finish : (1 r : Region) -> String` | 消费令牌，返回最终串 |
 | `release : (1 r : Region) -> Unit` | 显式 drop：消费令牌、丢弃内容（不付 `finish` 的拷贝），缓冲在这一点交给运行时 |
 
-表示：`Region` 是 `linear newtype` 包住隐藏的 `@vuna@MBuffer`，位置透明、**每次写操作不分配包装对象**。
+上面每个入口都带隐式 `{s : Type}`（签名里省略）；`Region s` 的 `s` 是类型级 phantom，
+运行时 0 擦除。表示：`Region` 是 `linear newtype` 包住隐藏的 `@vuna@MBuffer`，位置透明、
+**每次写操作不分配包装对象**。
 `Snapshot` 是线性对（令牌 + 非线性的 `String`），只在需要「取快照后继续写」时用。
 
 ### 2.1 写法约束
@@ -57,27 +59,27 @@ build =
 - 把线性结果直接传给内建原语/通用函数时，先把结果 `let` 出来再用；
   应用位置按参数 Rig 缩放，ω 参数会把整段表达式的用量放大（见 [qtt.md](qtt.md) §6）。
 
-## 3. 逃逸规则：线性够用吗？
+## 3. 逃逸：封印
 
-**结论：线性只保证「不重复消费」，不保证「不逃逸」。** 当前实现允许：
+`withRegion` 的 body 对类型级 region 参数 `s` **全称量化**：
 
 ```vuna
--- 能过类型检查：函数返回类型本身是线性类型，不触发 TC_LinearTopLevel。
-escape : Int -> Region.Region
-escape _ = Region.withRegion (\r => r)
+withRegion : {a : Type} -> ({s : Type} -> (1 r : Region s) -> a) -> a
 ```
 
-逃逸出来的令牌没有被 `finish` / `release` 消费，区域因此不会在作用域结束时释放——
-**这是资源泄漏，不是 use-after-free**：释放只能由消费令牌的 `finish` / `release` 触发，
-线性性阻止同一令牌被关闭两次。
-在 v1 的语义里这是安全的，但破坏了「作用域结束即整块释放」的承诺。
+调用方仍写 `withRegion (\r => ...)`，elaborator 插入隐式 `\s =>`，并按**刚性类型变量**
+检查 body。于是 body 的返回类型 `a` 不能提到 `s`：令牌不能直接返回，也不能经 helper /
+线性包装返回；线性再保证令牌恰好消费一次。两者合起来：
 
-要做到**编译期完全拒绝逃逸**，需要 rank-2 / existential 封印（`withRegion` 的 body
-对结果类型 `a` 做全称量化，`a` 不能统一成令牌类型）。语言目前没有这个量化
-（[effects.md](effects.md) §10 已把高阶效应类型列为非目标），所以：
+- 逃逸在类型层被拒（`TC_TypeMismatch`，诊断里是 `expected …, got s`）；
+- 令牌一定在 body 内被 `finish` / `release` 消费，缓冲的释放点确定。
 
-- v1 接受「线性 + 文档 / 测试守」的逃逸边界；
-- 需要强保证时再在 gh#105 下评估最小 rank-2 / existential 扩展，不在本切片里做。
+这是 ST 风格的生成性参数，用现有的依赖 Pi + 隐式 binder 实现，**不需要新的类型系统
+原语**；`s` 是运行时 0 擦除的 phantom，只在类型层存在。显式写类型时要写 `Region s`
+（或让调用点推断）。回归锁：`compiler/typed/Typed/RegionSeal.vuna`（逃逸被拒 / 正常
+消费通过）。
+
+完整的 rank-2 值多态、通用 `Base.ST` 式 API 与生命周期推断仍未做（gh#105 / gh#97）。
 
 ## 4. 跨后端与零分配
 
@@ -148,7 +150,7 @@ span 的 `args.allocWords`）：
   `moduleHashes` 编码 37.4M words、`encModuleState` 35.0M words（同一轮 iface compute 里
   `cpOfModule` 修前是 216.0M words，见 [performance-hotspots.md](performance-hotspots.md) §2.1），
   所以没有为了编码去做全栈 region 迁移。
-- 评估 rank-2 / existential 封印（gh#105），让逃逸在类型层被拒；
+- 语言级 rank-2 / existential（gh#105）只在需要通用 `ST` / 借用时再评估；region 的封印已用 phantom 参数落地；
 - P2 的所有权 / 确定性释放、P3 的 borrow checker 再往含 GC 指针的对象推进。
 
 ## 相关阅读
