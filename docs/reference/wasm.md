@@ -275,7 +275,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
 
 - `Wasm` 子模块只 import `Base.*`、`Vuna.Ir.*`、`Wasm.*`（IR 是独立包 `vuna-ir`；
   `packages/compiler/vuna.toml` 的 `[layers]` 不再约束 Wasm）；驱动只经
-  `Driver.Dt.dtCheckWithProgramParts` + `Lowering.Program.lowerProgramOf`，不 import
+  `Driver.Dt.Check.dtCheckTargetParts` + `Lowering.Program.lowerProgramOf`，不 import
   Core/Elab/Intrinsics（`checks.ir-boundary` 只留形状与正向断言）。
 - `Module.build` 是纯函数；写文件与命令行解析在 `Target.Wasm.Plugin`（插件进程内），
   编译器只经 `Driver.Target` 编码 IR 并起进程，不 import 任何后端实现。

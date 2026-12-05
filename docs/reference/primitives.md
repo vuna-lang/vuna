@@ -158,7 +158,7 @@
 - **其它类型走 `Show` 实例**：精化收尾（`Elab.Driver.finishCore`）对非内建的结果
   类型（`main : Eff [] a` 先剥掉动作层取 `a`）搜索 `Dict_Show a`，合成
   `@vuna@main_show : a -> String`（body 是方法投影 `\x -> show {a} {dict} x`）。
-  入口 lowering（`Lowering.Entry`）的 `mainShowRtIr` 对它回退到这条定义名；核心求值（`Driver.Dt.evalDtMainCore`）对 main 值应用
+  入口 lowering（`Lowering.Entry`）的 `mainShowRtIr` 对它回退到这条定义名；核心求值（`Driver.Dt.Interp.evalDtMainCore`）对 main 值应用
   同一份定义后打印。找不到实例在**精化期**报
   `[TC_NoInstanceFound] no instance found for <T>`；`@vuna@main_show` 在 split 归属里固定
   归入口单元 `Main`。

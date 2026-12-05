@@ -10,7 +10,6 @@ import Vuna.Target.Ocaml.Term
 import Vuna.Target.Native.Module as NativeModule
 import Vuna.Target.Native.Repr
 import Vuna.Target.Wasm.Module as WasmModule
-import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Driver.Dt.Load
 import Vuna.Compiler.Frontend.Packages.Pkg

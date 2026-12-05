@@ -27,7 +27,6 @@ module Vuna.Lsp.Query where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
-import Vuna.Compiler.Driver.Dt
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Fixity
 import Vuna.FixityEnv
