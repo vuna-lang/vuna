@@ -104,24 +104,43 @@ region 路径的分配只剩初始 16 字节缓冲与倍增时的几次拷贝，
 ## 5. 第一刀落在哪里
 
 暖 store `check packages/compiler` 的分配归因里，最大头仍是持久 `HashMap` 的 `Array.copy`
-（约 11% 采样）、数组读与字符串切片；词法器按字符 cons 的部分约 3%。因此 region 的
-**第一刀不直接瞄准编译器总分配**，而是：
+（约 11% 采样）、数组读与字符串切片；词法器按字符 cons 的部分约 3%。
 
-1. 先证明「同一条 parse / decode 负载上，region 版本的 GC 次数 / peak RSS / 分配量可复现下降」；
-2. 候选落点：`Frontend/Lexer` 的 token 文本收集（`collectIdent` / `collectOp` / 注释 /
-   模板文本目前都是 `List Int` 累加后 `strPack`），以及 `Compiler.Base.Store` 的头行解析
-   （≤512 字节前缀的 `strUnpack`）；
-3. 验收口径用现有 `compiler/dt` / `compiler/effect_common` 负载与 P0.1 的 GC 指标
-   （minor GC / peak RSS / allocated words），不新建独立基准程序。
+实际落脚点（P1.1，gh#689）：
 
-注意：单行标识符本身是源串的连续切片，`strSubstring` 可能比 region 更省一次拷贝；
-region 的优势在**多段拼接**（模板文本、转义、跨行注释、编码器输出）。所以第一刀优先
-选「多段写」而不是「单段切片」。
+1. **单段切片**：标识符 / 内部名 / 数字 / 浮点 / 运算符 / 行注释 / 块注释本来都是源串里
+   的连续片段；collector 只推进游标、记起点，收尾一次 `strSubstring`——不建逐字符
+   `List Int`，也不经过 region。行注释的尾部空白改成按字节回扫后切一次。
+2. **多段模板文本**：只有出现转义时才是多段。每段原文仍是 `strSubstring`，转义只追加
+   一个解码字符，收尾一次 `String.join ""`（`strConcatMany` 单遍分配）。
+3. **Store 头行解析**：`frameSplit` 在前 512 字节里按字节索引找换行，去掉 `strUnpack`
+   的 cons 链。
+
+**为什么多段文本没用 region**：`Region` 的令牌是线性值，而词法扫描器是「多分支 + 递归」
+的形态。用量检查对 `if` / `case` 分支取 join，`join(0, 1) = ω`，于是任何一条不消费令牌
+的路径（错误分支、EOF、fuel 守卫）都会把令牌判成「用了两次」（`TC_LinearOverused`）。
+逐 token 新建 region 还多一次缓冲拷贝。真实模板里转义很少，分段切片 + 一次 join 在这条
+路径上更便宜。region 适合**直线写链**（逐段 append 后一次 `finish`），不适合把令牌线程
+穿过带错误分支的递归扫描器。
+
+读数（stage1，OCaml，冷 store 的 `check packages/compiler`，230 个模块，`VUNA_OBS=1`
+span 的 `args.allocWords`）：
+
+| span | 改前 | 改后 |
+| --- | ---: | ---: |
+| `vuna.parse.lex` | 56.26M words | **41.72M words（−25.8%）** |
+| `vuna.parse.header` | 10.17M words | **7.96M words（−21.7%）** |
+| `vuna.parse.syntax` | 71.71M words | 71.71M words（token 序列不变） |
+
+同一份源码上全仓 `vuna fmt --check .` 通过（token / 注释 / 模板文本与改动前逐字节等价）。
+剩下的词法分配主要是游标记录（`Chars`）与 token 列表本身，不再是逐字符 cons。
 
 ## 6. 后续
 
-- 把 lexer 的 token/模板文本收集切成「单段走 `strSubstring`、多段走 region」；
-- Store 头行解析去 `strUnpack`（P0 级，独立于 region）；
+- 词法热路径的剩余分配在 `Chars` 游标（每步一条记录）与 token 列表；再往下要改游标
+  表示，不在 region 的收益面；
+- region 的直线写链落点：编码器 / 构造大串的直线循环；多分支递归扫描器需要非线性
+  builder（当前不做）；
 - 评估 rank-2 / existential 封印（gh#105），让逃逸在类型层被拒；
 - P2 的所有权 / 确定性释放、P3 的 borrow checker 再往含 GC 指针的对象推进。
 
