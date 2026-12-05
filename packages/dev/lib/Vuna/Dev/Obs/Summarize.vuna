@@ -19,7 +19,7 @@
 -- 回归，只看阶段表 `total`（含子）的差值与百分比。边界：不排序 `pid` / `tid`（按文件首现
 -- 顺序处理），不做跨进程合并，缺失 `ts` / `dur` 的事件被跳过（validate 已把它们报成 error，
 -- 这里保持 best-effort）。规范见 `docs/reference/observability.md` §7 `summarize`。
-module Vuna.Obs.Summarize where
+module Vuna.Dev.Obs.Summarize where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -28,8 +28,8 @@ import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Json
-import Vuna.Obs.Read
-import Vuna.Obs.Types
+import Vuna.Dev.Obs.Read
+import Vuna.Dev.Obs.Types
 
 -- ---------------------------------------------------------------
 -- 数据模型
@@ -97,7 +97,7 @@ export record StageDelta(..) where
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
--- | 从已读 trace 算摘要（纯函数；读盘在 `Vuna.Obs.Read`）。
+-- | 从已读 trace 算摘要（纯函数；读盘在 `Vuna.Dev.Obs.Read`）。
 export summarizeTrace : ObsTrace -> ObsSummary
 summarizeTrace trace =
   let

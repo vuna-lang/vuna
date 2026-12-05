@@ -17,7 +17,7 @@
 -- 这里不透传也不注入。子进程没产出 trace（level 0 / 忽略 env / 在开文件前失败退出）不是
 -- 错误：打印 `no trace file produced` 后仍返回子命令退出码。规范见
 -- `docs/reference/observability.md` §2（开关）与 §7 `run`。
-module Vuna.Obs.Run where
+module Vuna.Dev.Obs.Run where
 
 import Base.Data.List as List
 import Base.Data.String as String
@@ -25,10 +25,10 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Dev.Commands as DevSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Toolkit.SourceScan
-import Vuna.Obs.Merge
+import Vuna.Dev.Obs.Merge
 import Base.Data.Nat as Nat
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

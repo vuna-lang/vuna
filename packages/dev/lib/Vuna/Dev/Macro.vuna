@@ -1,5 +1,5 @@
 -- | `vuna-dev macro FILE`：打印一个源文件的内置宏调用表（source map 的调用侧）。
-module Vuna.Cli.Macro where
+module Vuna.Dev.Macro where
 
 -- 宏调用在语法层是树节点（`CstMacroKind`），展开生成的节点用 `Ast.synthNodeRef`
 -- 指回调用点；本命令把这张表落成可读文本 / JSON，供调试与工具对齐。
@@ -13,7 +13,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Macro
 import Vuna.Compiler.Frontend.Parser
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Dev.Commands as DevSpec
 import Vuna.Json
 
 -- | `vuna-dev macro FILE [--json]`。

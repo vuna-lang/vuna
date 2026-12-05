@@ -3,7 +3,7 @@
 -- 登记项只描述「逻辑 check」：名字、脚本、门禁分组、需要的环境能力、固定参数。
 -- 执行环境由 `devShells.check` / `check-native` 提供；分组、PR 计划与脚本一致性都由
 -- `vuna-dev checks validate` / `checks plan` 校验与计算。
-module Vuna.Checks.Registry where
+module Vuna.Dev.Checks.Catalog where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Toml

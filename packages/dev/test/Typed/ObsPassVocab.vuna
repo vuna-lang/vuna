@@ -3,7 +3,7 @@
 module Typed.ObsPassVocab where
 
 import Base
-import Vuna.Obs.Types
+import Vuna.Dev.Obs.Types
 import Vuna.Ir.Passes
 import Test.Case
 import Test.Kit

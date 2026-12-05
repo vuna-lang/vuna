@@ -6,7 +6,7 @@ import Vuna.Target.Ocaml.Render
 import Vuna.Compiler.Base.Obs
 -- 编译器包的导出面由 `compiler/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
 -- 不要在这里手写；新增导出模块不需要改本文件。只服务工具链/调试的模块不要进
--- `[export]`：放到 `packages/cli/`（例：`Vuna.Cli.IrDump`），否则会进 seed
+-- `[export]`：放到 `packages/cli/`（例：`Vuna.Dev.Ir.Dump`），否则会进 seed
 -- （越过「工具链不进 TCB」）。
 -- 门禁：`checks.vuna-single-pass`（冷 check 不许出现 `iface-skip`、`collectSigs-done` 必须为 1）。
 import Base.Effect.Args as EffArgs

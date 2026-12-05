@@ -3,7 +3,7 @@
 -- 输入只有一份 trace（Chrome Trace Event JSONL，schema `vuna-obs 1`）；输出按固定键序生成，
 -- 无时间戳、无随机数、无绝对路径（元数据里的 `exec` 不进产物），同一输入两次转换逐字节一致。
 --
--- 采样来源只有 `vuna.sample.cpu`（level 3 的 CPU 采样，收集与折叠见 [Vuna.Obs.Flame]）：
+-- 采样来源只有 `vuna.sample.cpu`（level 3 的 CPU 采样，收集与折叠见 [Vuna.Dev.Obs.Flame]）：
 -- `vuna.sample.mem` 描述分配栈，语义与 CPU 时间轴不同，因此不进 cpuprofile / speedscope /
 -- folded 产物。`--to jsonl` 是自反格式，按文件顺序重写全部事件（含采样与元数据），供
 -- merge / 裁剪使用。
@@ -14,7 +14,7 @@
 --
 -- 输出位置：`--out PATH` 时先把父目录建好、写文件，只打印一行 `wrote <path>`；省略时把内容
 -- 打到 stdout（可被 `>` 重定向）。cpu 采样为空是语义失败（退出码 1），不是「成功但空文件」。
-module Vuna.Obs.Convert where
+module Vuna.Dev.Obs.Convert where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -23,12 +23,12 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Dev.Commands as DevSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Json
-import Vuna.Obs.Flame
-import Vuna.Obs.Read
-import Vuna.Obs.Types
+import Vuna.Dev.Obs.Flame
+import Vuna.Dev.Obs.Read
+import Vuna.Dev.Obs.Types
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes
