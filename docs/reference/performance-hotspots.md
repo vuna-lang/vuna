@@ -60,6 +60,12 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    `pack --no-compile packages/compiler` user 4.49–4.54 s → 3.70–3.74 s。接口哈希的
    「排序规范化」已改为混合归并（O(d log d)），单模块数千项时不再二次退化
    （[performance.md](performance.md) §5.2 的 8000 档 3116 → 1067 ms）。
+
+   `cpOfModule` 过去每模块重建一次整程序实参 rig 表（`argRigsOfProgram`：整包 globals
+   `HashMap.fromList`），O(#模块 × #globals)。现在由 `stateOfPackage` 整包建一次传入：
+   冷 `check packages/compiler` 的 `cpOfModule` 分配 **216.0M → 15.9M words**（581 → 69 ms），
+   整轮分配 **11.36 GB → 9.79 GB（−13.8%）**、minor GC **1507 → 1316**。同一轮里
+   iface 哈希编码 37.4M words、模块载荷编码 35.0M words——编码不是这条路径的大头。
 2. **load/parse 前缀 ~4.0 s（冷 store，含 iface 摘要读取）**：`check packages/compiler` 的闭包要
    加载 301 个模块（base + compiler）；冷 TMPDIR 还含 lex 载荷写。前端本身（lex + 语法分析）
    在 `VUNA_OBS=1` 下可单独归因：冷 `check packages/compiler` = `vuna.parse.lex` 301 次 /
