@@ -254,23 +254,6 @@ let
   libStoresFor =
     dir: map (x: libPkgs.${x}) (builtins.filter (x: builtins.elem x libPkgDirs) graph.direct.${dir});
 
-  # 编译器源码闭包身份（`build-id`）：旧 seed 对当前 compiler 源码做一次
-  # `pack --no-compile` 就能得到与 `vuna-ocaml-compiler` 相同的值——只精化、不链接，
-  # 所以仓库策略「stage 1 不参与产品构建」仍然成立。
-  #
-  # 内嵌编译器库的插件（cli / toolchain / lsp / …）必须安装这份身份，而不是构建它的
-  # seed 的 `build-id`：seed 按需轮换、允许落后于源码，拿 seed 的身份会让同一份编译器
-  # 源码在「编译器插件进程」与「LSP 进程」里得到两个 `pkgEnv`，模块状态地址随之分叉
-  # （check 写完 LSP 读不到，反之亦然）。
-  vuna-compiler-build-id = pkgs.runCommand "vuna-compiler-build-id-${version}" { } ''
-    cp -r ${srcFor "compiler" pkgDeps.compiler}/packages packages
-    chmod -R u+w packages
-    export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-    mkdir -p "$VUNA_PKG_STATE"
-    ${vuna-ocaml-seed}/bin/vuna-seed pack --no-compile --out "$TMPDIR/out" packages/compiler
-    cp "$TMPDIR/out/build-id" "$out"
-  '';
-
   # 单个插件派生：拷贝工作树 + 直接依赖的库 store，只构建一个包，安装成
   # `$out/bin/<installAs>`。`propagateStore` 把构建后的包状态留在 `$out/store`，供依赖它的
   # 插件派生复用（`extraStores`）。
@@ -300,10 +283,11 @@ let
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         ${vuna-ocaml-seed}/bin/vuna-seed pack "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
-        # `cache-tag` 是二进制 / 构建种子身份（缓存命名空间）；`build-id` 必须是**编译器
-        # 源码闭包**身份：产物内嵌的编译器代码来自当前源码，不能跟随落后的 seed。
+        # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vuna-ocaml-seed-compiler`），
+        # 库包 store 也由 seed 构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
+        # 否则编译器插件进程与工具进程各算一套 `pkgEnv`，跨进程的模块状态互相读不到。
         cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
-        cp ${vuna-compiler-build-id} "$out/build-id"
+        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
         ${lib.optionalString propagateStore ''
           cp -a --reflink=auto "$TMPDIR/vuna-state" "$out/store"
         ''}
@@ -555,8 +539,8 @@ let
       cp -r ${baseSrc} "$out/base"
       cp -r ${httpSrc} "$out/http"
       cp -r ${webSrc} "$out/web"
-      # 内嵌当前编译器源码（compile/split/cache），身份与插件同一口径。
-      cp ${vuna-compiler-build-id} "$out/build-id"
+      # 内嵌编译器的工具链产物与插件同一口径：身份跟随构建它的 seed（产品编译器）。
+      cp ${vuna-ocaml-seed}/build-id "$out/build-id"
     '';
   };
 
