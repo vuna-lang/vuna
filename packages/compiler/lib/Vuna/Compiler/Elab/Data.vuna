@@ -1,7 +1,7 @@
 module Vuna.Compiler.Elab.Data where
 
 -- Vuna.Compiler.Elab.Data：data 声明与构造子精化：elabCtor/elabDataHead/elabDataHeads/elabDataBodies/elabDatas，
--- 对外门面是 `Vuna.Compiler.Elab`；本模块按真实调用图与其余 `Elab.*` 子模块分工。
+-- 消费方直接 import 本模块；没有 `Elab` 门面。
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common

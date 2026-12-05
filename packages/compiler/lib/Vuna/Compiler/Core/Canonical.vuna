@@ -9,7 +9,7 @@ module Vuna.Compiler.Core.Canonical where
 --   * 构造子按固定 tag 编号，顺序 = `Core.Term` 的声明顺序（新增构造子必须追加）；
 --   * `TMeta` 的编号按调用方给的写（摘要写侧已把擦除位残 meta 冻结成稳定负编号，见
 --     `Driver/Cache.freezeCachedProgram`），编码只写编号；
---   * 编码是自定界的（`Canonical.Bytes` 的原子文法），因此不同项不会编码成同一串。
+--   * 编码是自定界的（`Vuna.Compiler.Base.Bytes` 的原子文法），因此不同项不会编码成同一串。
 --
 -- 解码器只为 roundtrip 自检/测试存在（生产写侧只编码）：`encode∘decode∘encode = encode`
 -- 是「编码确实无损且规范」的判据（span 已被有意丢弃，所以比较两边编码而不是原值）。

@@ -30,10 +30,10 @@ packages/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm �
 ├─ Instr Model Module Render Runtime Types Plugin    IR→WAT 文本
 packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀；依赖方向由 packages/compiler/vuna.toml
                                 的 [layers] 执行，见 reference/packages.md「层约束」）
-├─ Frontend/    Ast AstView Macro Lexer Cst Parser Parser/Support Toml Manifest Reserved
-│               Canonical/{Ast,Pkg} Packages/{Pkg,Source} Name AstQuery
+├─ Frontend/    Ast AstView AstWalk AstQuery Macro Lexer Cst Parser Parser/Support Toml Manifest
+│               Reserved Canonical/{Ast,Pkg} Packages/{Pkg,Source,State} Name
 │                             词法（含无损 CST）/ 语法 / AST 投影 / vuna.toml / 规范编码 / 包图
-├─ Loader/      Modules Resolve Flatten Expand Fixity Addr Fingerprint Layers
+├─ Loader/      Modules Resolve Flatten Expand Fixity Addr Fingerprint Layers Closure Selectors
 │                             模块图 / 名字解析 / flatten / fixity / 地址与身份 / 层约束
 ├─ Core/        Term Eval Conv Canonical      Core TT / NbE / 定义性相等 / 规范编码
 ├─ Elab/        Sig Types Meta MetaSpans Case Dict Term{,.Impl,.Support} Data Class
@@ -41,12 +41,12 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 │               Prelude Match Records Derive Coverage Representation Usage Canonical   双向精化
 ├─ Lowering/    Program Env Ty Entry Erased Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
 └─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
-                Split SplitGen Target                   输出模型 / facade / 后端驱动 / CLI
+                Split SplitGen Graph Target TargetBuild  输出模型 / facade / 后端驱动 / CLI
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [reference/cli.md](reference/cli.md) §0）。
 共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：Files / FixityEnv / Index（+子模块）/ Interp /
   EffectRun / Sig / Doc.{Comments,Types} / Cli.{Args,Parse}；JSON 在 vuna-json（`packages/json/lib/`）：
-  Json（+Frame/Rpc/Server）。
+  Vuna.Json（+ Frame/Rpc/Server）。
 产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Fmt / Lint / Lsp / Repl / Doc / Search / Run
   与 Cli.{Spec,Registry,Help,Err,Suggest,Fmt,Index,Repl}；Obs（+子模块 Types/Read/
   Validate/Summarize/Run；可观测性工具链，见 [reference/observability.md](reference/observability.md)）。
@@ -59,8 +59,8 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
   （见 [reference/http.md](reference/http.md)）；依赖图 vuna-http → vuna-base。
 生态层 vuna-web（模块根 packages/web/lib/）：Web.{View,Route,Server,App,Main}，HTML 视图 +
   路由匹配 + 应用值 + 服务端根；依赖 vuna-base / vuna-http，不进 seed（见 [reference/web.md](reference/web.md)）。
-测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Fixture,Host,Schedule,
-  Engine,Report,Bundle,Project,Property,Matrix}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
+测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
+  Engine,Report,Bundle,Project,Property,Matrix,Env,Harness,HostReal,Kit}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
   宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
   `Test.Driver` 一处实现，包内 typed 与 family/steps 共用；vuna 自己的 typed / corpus /
   steps / 矩阵适配在 packages/test/app（见 [reference/testing.md](reference/testing.md)）。

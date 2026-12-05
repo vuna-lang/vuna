@@ -251,7 +251,7 @@ repeatA : Int -> String
 repeatA n = join "" (map (\_ => "a") (range 0 n))
 
 -- ---------------------------------------------------------------
--- 规范编码（`Vuna.Compiler.Canonical`）自检：roundtrip / span 不敏感 / 字段覆盖
+-- 规范编码（`Vuna.Compiler.Base.Bytes`）自检：roundtrip / span 不敏感 / 字段覆盖
 -- ---------------------------------------------------------------
 sp0 : Span
 sp0 = Span "" 0 0 0 0 0 0

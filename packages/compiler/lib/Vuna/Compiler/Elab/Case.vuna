@@ -4,7 +4,7 @@ module Vuna.Compiler.Elab.Case where
 -- 模式 telescope 绑定（bindCtorTele）、分支可达性（BranchVerdict + allCtorsUnsatisfiable）、
 -- 覆盖率、以及 case 分支的源级校验（兜底位置 / 重复构造子 / 重复字面量）。
 -- case 的检查规则本身与 `checkE` 互递归，留在 `Elab.Term`。
--- 对外门面是 `Vuna.Compiler.Elab`；本模块按真实调用图与其余 `Elab.*` 子模块分工。
+-- 消费方直接 import 本模块；没有 `Elab` 门面。
 --
 -- 分支可达性只有**一个**判据 —— `BranchVerdict`。省略一个分支（覆盖率）
 -- 与写出一个分支（elabConAlt）都跑同一套「索引合一 + 上下文空族」判定；上下文空族又
