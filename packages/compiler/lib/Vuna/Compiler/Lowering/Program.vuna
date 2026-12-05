@@ -1295,7 +1295,7 @@ lowerCaseFuel fuel env st outer scrut alts =
                     Vuna.Compiler.Base.Common.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
                         \q =>
                           case q of
-                            (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy then Vuna.Compiler.Base.Common.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase (justTy scrutTy) (justTy resultTy) scrutIr arms, st2)
+                            (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy || flatVecArms env arms then Vuna.Compiler.Base.Common.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase (justTy scrutTy) (justTy resultTy) scrutIr arms, st2)
                       )
       )
 
@@ -1304,6 +1304,19 @@ isFlatVecScrutTy : LwEnv -> Maybe IrTy -> Bool
 isFlatVecScrutTy env (Just (IrTyData family _)) =
   env.lwShared.irSharedVecFlat && family == vecTypeName
 isFlatVecScrutTy _ _ = False
+
+-- | 分支构造子都在平坦 `Vec` 族里：scrutinee 的静态类型不一定能传到 lower
+-- （例如精化器为模式矩阵生成的 `let nd_scrut = … in case nd_scrut …` 绑定没有类型槽），
+-- 但构造子所属族已经唯一确定它是 `Vec`，同样走数组降级。
+flatVecArms : LwEnv -> List IrAlt -> Bool
+flatVecArms env arms = env.lwShared.irSharedVecFlat && anyVecArm arms
+
+anyVecArm : List IrAlt -> Bool
+anyVecArm [] = False
+anyVecArm (alt :: rest) =
+  case irAltCtorOf alt of
+    Just p => firstOf p == vecTypeName || anyVecArm rest
+    Nothing => anyVecArm rest
 
 -- | 平坦 `Vec` 的 case 降级：按数组长度分 `Nil` / `(::)` 两支，cons 字段取首元素与
 -- 去掉首元素后的数组（`Fin` 下标访问仍是 O(1)，只有结构匹配需要复制尾部）。
