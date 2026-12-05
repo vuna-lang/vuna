@@ -737,11 +737,18 @@ dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
 checkedOfCore : (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Maybe CheckedPackage
 checkedOfCore (_, checked, _) = checked
 
-dtIncrementalChecked : PackageContext -> ResolvedProject -> List ModuleState -> List ModuleState -> Check CheckedPackage
-dtIncrementalChecked ctx resolved depIfaces cleanIfaces =
-  Vuna.Compiler.Base.Common.bind
-    (dtIncrementalCheckedCore ctx resolved depIfaces cleanIfaces Nothing True Nothing)
-    (
+-- | 增量路径的输入：包上下文 + 已解析项目 + 依赖/干净模块接口 + 增量缓存。
+-- `dtIncr*` 系列只从这一个值读精化状态，不再逐层拆成位置参数。
+record DtIncrInput where
+  diCtx : PackageContext
+  diResolved : ResolvedProject
+  diDepIfaces : List ModuleState
+  diCleanIfaces : List ModuleState
+  diCache : Maybe AuxCache
+
+dtIncrementalChecked : DtIncrInput -> Check CheckedPackage
+dtIncrementalChecked inp =
+  Vuna.Compiler.Base.Common.bind (dtIncrementalCheckedCore inp True Nothing) (
       \r =>
         case checkedOfCore r of
           Just checked => OkC checked
@@ -766,9 +773,14 @@ record DtIncrSetup where
   dsCleanCps : List CachedProgram
   dsNext : Maybe AuxCache
 
-dtIncrementalSetup : PackageContext -> ResolvedProject -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Check DtIncrSetup
-dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
+dtIncrementalSetup : DtIncrInput -> Check DtIncrSetup
+dtIncrementalSetup inp =
   let
+    ctx = inp.diCtx
+    resolved = inp.diResolved
+    depIfaces = inp.diDepIfaces
+    cleanIfaces = inp.diCleanIfaces
+    cache = inp.diCache
     parts = resolvedParts resolved
     loaderWarns = resolvedWarns resolved
     pkgName = contextPackageName ctx
@@ -813,9 +825,12 @@ dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache =
         in OkC (DtIncrSetup (firstOf start) (secondOf start) termRecords preparedAux decls loaderWarns depCps cleanCps next)
     )
 
-dtIncrementalCheckedCore : PackageContext -> ResolvedProject -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Bool -> Maybe String -> Check (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache)
-dtIncrementalCheckedCore ctx resolved depIfaces cleanIfaces cache needPackage unusedFile =
-  Vuna.Compiler.Base.Common.bind (dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache) (
+dtIncrementalCheckedCore : DtIncrInput -> Bool -> Maybe String -> Check (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache)
+dtIncrementalCheckedCore inp needPackage unusedFile =
+  let
+    ctx = inp.diCtx
+    resolved = inp.diResolved
+  in Vuna.Compiler.Base.Common.bind (dtIncrementalSetup inp) (
       \s =>
         Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared s.dsDecls) (
             \prog =>
@@ -835,10 +850,10 @@ incrementalUnusedWarns ctx modules instSyms datas (Just file) defs =
   filter (\d => diagFileOf d == file) (unusedWarns ctx modules instSyms datas defs)
 
 -- | 洞查询的增量收尾：不跑 codegen 检查、不组装整包，只取容错精化的目标与局部 binder 类型。
-dtElabIncrementalCore : PackageContext -> ResolvedProject -> List ModuleState -> List ModuleState -> Maybe AuxCache -> Check (DtElabInfo, Maybe AuxCache)
-dtElabIncrementalCore ctx resolved depIfaces cleanIfaces cache =
+dtElabIncrementalCore : DtIncrInput -> Check (DtElabInfo, Maybe AuxCache)
+dtElabIncrementalCore inp =
   Vuna.Compiler.Base.Common.bind
-    (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup ctx resolved depIfaces cleanIfaces cache))
+    (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup inp))
     (\s => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabInfoWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\info => OkC (info, s.dsNext)))
 
 -- 增量路径的整包组装：产物照常组装（写 iface 需要 per-module 的 cp/parts），但
@@ -927,7 +942,7 @@ dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPa
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case dtIncrementalCheckedCore ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache needPackage unusedFile of
+                      case dtIncrementalCheckedCore (DtIncrInput ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache) needPackage unusedFile of
                         ErrC e => ErrC e
                         OkC (warns, ck, aux) => OkC (True, warns, ck, aux)
       )
@@ -959,7 +974,7 @@ dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
-                      case dtElabIncrementalCore ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache of
+                      case dtElabIncrementalCore (DtIncrInput ctx resolved (materializedDeps pkgName (resolvedParts resolved) depIfaces) (materializedOwn pkgName (resolvedParts resolved) cleanIfaces) cache) of
                         ErrC e => ErrC e
                         OkC r => OkC (True, firstOf r, secondOf r)
       )
@@ -1015,7 +1030,7 @@ dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
         case partsR of
           ErrC e => ErrC e
           OkC resolved =>
-            case dtIncrementalChecked ctx resolved (materializedDeps (contextPackageName ctx) (resolvedParts resolved) depIfaces) (materializedOwn (contextPackageName ctx) (resolvedParts resolved) cleanIfaces) of
+            case dtIncrementalChecked (DtIncrInput ctx resolved (materializedDeps (contextPackageName ctx) (resolvedParts resolved) depIfaces) (materializedOwn (contextPackageName ctx) (resolvedParts resolved) cleanIfaces) Nothing) of
               ErrC e => ErrC e
               OkC checked => OkC (addUnusedWarnsPair ctx (checked.checkedWarnings, checked))
       )
@@ -1087,7 +1102,7 @@ dtSplitProjectIncremental ctx entry printResult depIfaces cleanIfaces =
           -- 接口载荷不存 `DtDef` 的 span；恢复定义前按 `msDefLocs` 贴回，codegen 的
           -- `#line` 与全量路径一致（依赖包的单元同样需要）。
           depsOwn = materializedDeps pkgName parts (restoreDefLocsSpans depIfaces)
-        in case dtIncrementalChecked ctx resolved depsOwn cleanOwn of
+        in case dtIncrementalChecked (DtIncrInput ctx resolved depsOwn cleanOwn Nothing) of
           ErrC e => pure (ErrC e)
           OkC checked => dtGenerateIncremental ctx entry parts (append depIfaces cleanIfaces) checked printResult [] Nothing
 
@@ -1150,7 +1165,7 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
               -- `#line` 才与全量路径一致（与 `dtSplitProjectIncremental` 同一口径）。
               deps = materializedDeps pkgName (resolvedParts resolved) (restoreDefLocsSpans depIfaces)
               clean = materializedOwn pkgName (resolvedParts resolved) (restoreDefLocsSpans cleanIfaces)
-            in case dtIncrementalCheckedCore ctx resolved deps clean Nothing True Nothing of
+            in case dtIncrementalCheckedCore (DtIncrInput ctx resolved deps clean Nothing) True Nothing of
               ErrC e => ErrC e
               OkC (_, Nothing, _) => icInternal "test-entry-package"
               OkC (_, Just checked, _) => Vuna.Compiler.Base.Common.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) (resolvedParts resolved) (append depIfaces cleanIfaces) checked))
