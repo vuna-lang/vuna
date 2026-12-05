@@ -5,8 +5,10 @@ newtype UserId = MkUserId Int
 uid : UserId -> Int
 uid (MkUserId n) = n
 
-record Wrap where
-  w : Int
+newtype Wrap = MkWrap Int
+
+wid : Wrap -> Int
+wid (MkWrap n) = n
 
 applySel : (UserId -> Int) -> UserId -> Int
 applySel f u = f u
@@ -14,12 +16,12 @@ applySel f u = f u
 go : Int -> UserId -> Wrap -> Int
 go k userId wrap =
   if k <= 0 then
-    uid userId + wrap.w
+    uid userId + wid wrap
   else
     let
       u2 = MkUserId (uid userId + 1)
-      w2 = Wrap { w = wrap.w + 2 }
+      w2 = MkWrap (wid wrap + 2)
     in go (k - 1) u2 w2
 
 main : Int
-main = go 1000000 (MkUserId 0) (Wrap { w = 0 })
+main = go 1000000 (MkUserId 0) (MkWrap 0)
