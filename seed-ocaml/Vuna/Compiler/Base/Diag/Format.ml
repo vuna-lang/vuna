@@ -232,9 +232,7 @@ let v_headerOf = (fun (lang : string) (d : Base_dDiag.t_Diagnostic) -> (let msg 
 let v_hexDigit = (fun (n : int) -> (if (n < 10) then (((B_dData_dString.v_substring (bi_natFromInt n)) 1) "0123456789abcdef") else (((B_dData_dString.v_substring (bi_natFromInt n)) 1) "0123456789abcdef")))
 
 # 311 "Vuna/Compiler/Base/Diag/Format.vuna"
-let v_hex2 = (fun (n : int) -> (let hi = (
-# 313 "Vuna/Compiler/Base/Diag/Format.vuna"
-try (if 16 = 0 then failwith "division by zero" else n / 16) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Base/Diag/Format.vuna:313:12" dt_at_exn) in (let lo = (n - (hi * 16)) in ((v_hexDigit hi) ^ (v_hexDigit lo)))))
+let v_hex2 = (fun (n : int) -> (let hi = (if 16 = 0 then failwith "division by zero" else n / 16) in (let lo = (n - (hi * 16)) in ((v_hexDigit hi) ^ (v_hexDigit lo)))))
 
 # 303 "Vuna/Compiler/Base/Diag/Format.vuna"
 let v_jsonEscapeChar = (fun (mc0 : int) -> (if (mc0 = 34) then "\\\"" else (if (mc0 = 92) then "\\\\" else (if (mc0 = 10) then "\\n" else (if (mc0 = 13) then "\\r" else (if (mc0 = 9) then "\\t" else (if (mc0 < 32) then ("\\u00" ^ (v_hex2 mc0)) else (B_dData_dList.dtp_pack (B_dData_dList.C_List__x58__x58_ (mc0, B_dData_dList.C_List_Nil))))))))))

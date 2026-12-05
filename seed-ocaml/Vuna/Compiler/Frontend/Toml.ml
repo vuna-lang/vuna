@@ -619,9 +619,7 @@ let v_finishInteger = (fun (path : string) (startCs : t_TomlCursor) (cs : t_Toml
 # 781 "Vuna/Compiler/Frontend/Toml.vuna"
 let rec v_parseIntegerDigits = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (count : int) (acc : int) (negative : bool) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> ((((((v_finishInteger path) startCs) cs) count) acc) negative)
-  | B_dData_dList.C_List__x58__x58_ (dtb__232, dtb__233) -> (if (v_isDigitChar dtb__232) then (let d = (dtb__232 - 48) in (if (acc > (
-# 791 "Vuna/Compiler/Frontend/Toml.vuna"
-try (if 10 = 0 then failwith "division by zero" else (Frontend_dLexer.v_maxIntLiteral - d) / 10) with dt_at_exn -> dt_at_reraise "Vuna/Compiler/Frontend/Toml.vuna:791:21" dt_at_exn)) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "integer literal is out of range (max is 4611686018427387903)") else (((((((v_parseIntegerDigits (fuel - 1)) path) startCs) (v_advanceCursor cs)) (count + 1)) ((acc * 10) + d)) negative))) else ((((((v_finishInteger path) startCs) cs) count) acc) negative))
+  | B_dData_dList.C_List__x58__x58_ (dtb__232, dtb__233) -> (if (v_isDigitChar dtb__232) then (let d = (dtb__232 - 48) in (if (acc > (if 10 = 0 then failwith "division by zero" else (Frontend_dLexer.v_maxIntLiteral - d) / 10)) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "integer literal is out of range (max is 4611686018427387903)") else (((((((v_parseIntegerDigits (fuel - 1)) path) startCs) (v_advanceCursor cs)) (count + 1)) ((acc * 10) + d)) negative))) else ((((((v_finishInteger path) startCs) cs) count) acc) negative))
   | _ -> failwith "DT: impossible branch"
 )))
 
