@@ -54,7 +54,7 @@ out=$(run_in_ws "$VUNA" search --type "Int -> Int" 2>&1)
 check_eq "search type exit" "0" "$?"
 check_contains "search type alpha hit" "$out" "Demo.Search.inc : Int -> Int  [alpha]"
 
-out=$(run_in_ws "$VUNA" search --type "a -> a" 2>&1)
+out=$(run_in_ws "$VUNA" search --type "a -> a" --module Demo 2>&1)
 first=$(printf '%s\n' "$out" | sed -n '1p')
 check_contains "search type ranks alpha first" "$first" "Demo.Search.id"
 
@@ -63,7 +63,7 @@ check_contains "search json schema" "$out" '"schema":"vuna-search/1"'
 check_contains "search json name" "$out" '"name":"id"'
 check_contains "search json match" "$out" '"match":"alpha"'
 
-out=$(run_in_ws "$VUNA" search --type "a -> a" --limit 1 2>&1)
+out=$(run_in_ws "$VUNA" search --type "a -> a" --module Demo --limit 1 2>&1)
 count=$(printf '%s\n' "$out" | grep -c "Demo.Search")
 check_eq "search limit one" "1" "$count"
 
