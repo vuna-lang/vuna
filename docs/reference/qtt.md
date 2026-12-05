@@ -80,8 +80,12 @@ linear data Token : Type where
 
 - `linear data` / `linear record` 的族名进入 `DtData.dtDataLinear`；`isLinearType` 查头，
   只看族头；不通过类型实参传播（避免把 `Eff [] (Ref r a)` 误判为线性）。
-- 线性值不能进泛型容器（`Maybe Ref` 构造时字段 binder 是 ω，被 application-site 检查拒绝）；
-  需要时使用专用线性记录。
+- 线性性按类型结构传播：非线性类型构造子带线性实参时，该类型整体是线性的
+  （`List Token` / `Eff r Token`），但**类型形成本身被拒绝**：
+  `TC_LinearInNonLinearType`。线性值只能放进 `linear data` / `LinFun` 或专用的
+  线性记录。
+- 非线性族的 rig-1 字段被拒绝（`TC_LinearFieldNeedsLinearFamily`）：族值可复制，
+  字段的一次性承诺不可靠。线性族（`Region` / `Snapshot` 等）不受影响。
 - 线性值的 case：`_` 丢弃因分支 binder 用量为 0 报 `TC_LinearUnused`；as-pattern 别名
   暂未单独区分（同样会落成未用/多次用）。变量模式正常绑定。
 - 线性箭头 binder `(1 x : A) -> B` 是既有语法：`x` 在体内恰好用一次。它**不是**
@@ -147,13 +151,17 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
   `(1 x : A) -> B` 是参数用量，本身可用（§1），与闭包值线性是两件事。
 - 捕获规则：`LinFun` 位置类型定向放行；普通函数位置仍走旧的位置白名单（保守，
   只误拒、不误放）；推断位置（case 分支体结果类型未定）按普通函数处理。
-  线性值的整体可靠性还依赖类型构造子的传播（gh#102）。
+  非线性构造子的线性实参与非线性族的 rig-1 字段已在类型层拒绝（§5）；
+  gh#102 的 bracket cleanup 与统一 handler 仍开放。
+- `Eff r Token` / `List Token` / `Maybe Token` 在类型形成处报
+  `TC_LinearInNonLinearType`：线性值不能经效果动作或通用容器传递；需要作用域时用
+  `withRegion` 这类组合子。
 - 用量检查把 let 的 RHS 按单次求值计（应用 rig=1），线性值经 let 传递不误报；
   但推断位置把线性值传给通用运算符/class 方法仍被拒（形参默认 ω；期望类型触发
   `bi_add` 等特化才通过），见 gh#97。
 - 线性世界令牌未做（没有 per-module `unsafe` 门控，见 gh#97）。
-- 运行时不做所有权检查；线性是静态纪律（线性值仍可经非线性 data 的字段被复制，
-  见 gh#102）。
+- 运行时不做所有权检查；线性仍是静态纪律。非线性族的 rig-1 字段与非线性构造子的
+  线性实参已在类型层拒绝（DEC-closed-linear）；#102 的运行时 cleanup 仍开放。
 
 ## 10. 与其它文档
 

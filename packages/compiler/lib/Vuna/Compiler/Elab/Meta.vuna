@@ -1338,7 +1338,8 @@ isLinearTypeFuel fuel ec v =
     case forceVal ec v of
       VNeutral n =>
         case n of
-          NGlobal g _sp => dataLinearName ec g || g == linFunTypeName
+          -- 非线性族带线性实参时，值里可能夹带线性值（`List Token` / `Eff r Token`）。
+          NGlobal g sp => if g == linFunTypeName then True else if dataLinearName ec g then True else anyLinearVals (fuel - 1) ec sp
           NVar _name _lvl _sp => False
       VCon c _args => ctorLinearName ec c
       VType _ => False
@@ -1371,6 +1372,46 @@ ctorLinearName ec c =
     Just ctor => dataLinearName ec (dtCtorFamily ctor)
     Nothing => False
 
+-- | 非线性类型构造子带线性实参（`List Token` / `Eff r Token`）：返回该构造子名。
+-- `Pi` 与内建 `LinFun`、以及声明为 `linear` 的族豁免。
+export linearContainmentOf : Ec -> Value -> Maybe String
+linearContainmentOf ec v =
+  case forceVal ec v of
+    VNeutral n =>
+      case n of
+        NGlobal g sp =>
+          if g == linFunTypeName || dataLinearName ec g then
+            Nothing
+          else
+            case firstLinearValue 64 ec sp of
+              Just _ => Just g
+              Nothing => Nothing
+        _ => Nothing
+    _ => Nothing
+
+firstLinearValue : Int -> Ec -> List Value -> Maybe Value
+firstLinearValue fuel ec [] = Nothing
+firstLinearValue fuel ec (v :: rest) =
+  if fuel <= 0 then
+    Nothing
+  else if isLinearTypeFuel (fuel - 1) ec v then Just v else firstLinearValue (fuel - 1) ec rest
+
+-- | 顶层签名（Pi 链）里任一 binder 域或最终余域出现「非线性构造子带线性实参」。
+export containmentInType : Ec -> Value -> Maybe String
+containmentInType ec v = containmentInTypeFuel 64 ec v
+
+containmentInTypeFuel : Int -> Ec -> Value -> Maybe String
+containmentInTypeFuel fuel ec v =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec v of
+      VPi name _ _ dom clo =>
+        case linearContainmentOf ec dom of
+          Just head => Just head
+          Nothing => containmentInTypeFuel (fuel - 1) ec (applyClosure clo (VNeutral (NVar name 0 [])))
+      _ => linearContainmentOf ec v
+
 -- | 一次性闭包类型 `LinFun a b` 拆出定义域与余域；其它类型返回 `Nothing`。
 -- `LinFun` 是内建类型头（中性全局应用），不是 Pi：普通函数类型仍走 `VPi`。
 export linFunArgs : Ec -> Value -> Maybe (Value, Value)
@@ -1391,12 +1432,15 @@ linFunArgs ec v =
 -- Pi 域若线性，binder 必须是 1；否则保留声明量。
 export rigForLinearDomain : Ec -> Span -> String -> Rig -> Value -> Check Rig
 rigForLinearDomain ec sp name rig dom =
-  if isLinearType ec dom then
-    case rig of
-      Rig1 => OkC Rig1
-      _ => tcErr1 sp (LinearValueNeedsLinearBinder name) name
-  else
-    OkC rig
+  case linearContainmentOf ec dom of
+    Just head => tcErr1 sp (LinearInNonLinearType head) head
+    Nothing =>
+      if isLinearType ec dom then
+        case rig of
+          Rig1 => OkC Rig1
+          _ => tcErr1 sp (LinearValueNeedsLinearBinder name) name
+      else
+        OkC rig
 
 -- case 分支字段：线性域强制 1（构造侧已经检查过；这里防御手写的不安全值）。
 export rigCaseField : Ec -> Value -> Rig -> Rig

@@ -1,0 +1,11 @@
+-- 负例：Eff 不能承载线性值（动作可被复制，线性承诺不可靠）。
+import Base.Effect.Core as Eff
+
+linear data Token : Type where
+  MkToken : (1 n : Int) -> Token
+
+bad : Eff [] Token -> Int
+bad _ = 0
+
+main : Int
+main = 0

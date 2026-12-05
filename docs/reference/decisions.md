@@ -25,3 +25,4 @@
 | DEC-log-ambient | 日志 / 观测开关保持 ambient 运行时配置（`VUNA_LOG*` / `VUNA_OBS*` / 原始 argv），不作为显式参数穿过 `Elab` / `Conv` / codegen 纯函数 | [observability.md](observability.md) §1 O8/O13、[logging.md](logging.md) |
 | DEC-test-form | 包内测试的唯一形态是 typed：`<pkg>/test/Typed/<Name>.vuna` 导出 `cases : List Test.Case.Case`；顶层 `test/*.vuna` 的 `main` 入口已删除，不做兼容 | [testing.md](testing.md) §1 |
 | DEC-test-target | 包内测试固定跑 OCaml，不给 `vuna test` 加 `--target`；跨后端覆盖由 suite 的 `matrix` 承担 | [testing.md](testing.md) §3 |
+| DEC-closed-linear | 线性值是**封闭子集**：线性性按类型结构传播；非线性类型构造子不允许线性实参（`List Token` / `Eff r Token` 是类型错误），非线性族不允许 rig-1 字段；不做 multiplicity 多态（触发条件见 gh#97） | [qtt.md](qtt.md) §5 / §9 |
