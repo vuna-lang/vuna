@@ -131,7 +131,6 @@ if [ -f "$TABLE" ] && ! imports_of "$TABLE" | grep -qE '^Vuna\.Ir(\.|$)'; then
   fail=$((fail + 1))
 fi
 if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(RuntimeContract|Sym)$'; then
-; then
   echo "ir-boundary: $LOWER does not import Vuna.Ir.RuntimeContract/Sym (contract conformance check must run)"
   fail=$((fail + 1))
 fi
