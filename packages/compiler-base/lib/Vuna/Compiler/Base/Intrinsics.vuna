@@ -1153,7 +1153,8 @@ effIntrinsics : List Intrinsic
 -- 只能由精化器在 `withMutRef` 作用域里合成引用。
 -- MutArray 的私有原地数组原语：类型 `@vuna@MArray a` 不对用户开放，
 -- 只能由精化器在 `withMutArray` 作用域里合成数组。`marrSet` 是唯一原地写的入口
--- （不可变 `arraySet` 是 copy-on-write，不能复用）。
+-- （不可变 `arraySet` 是 copy-on-write，不能复用）；`marrFromArray` / `marrToArray`
+-- 是可变存储与不可变 `Array` 之间的双向拷贝（各复制一次，不共享底层数组）。
 -- MutBuffer 的私有字节缓冲原语：类型 `@vuna@MBuffer` 不对用户开放。
 effIntrinsics =
   [
@@ -1191,6 +1192,16 @@ effIntrinsics =
     Intrinsic
       RtPrimMarrFromList
       (IPi "a" (IFun (IList (IVar "a")) (IMArray (IVar "a"))))
+      OpNone
+      False,
+    Intrinsic
+      RtPrimMarrFromArray
+      (IPi "a" (IFun (IArray (IVar "a")) (IMArray (IVar "a"))))
+      OpNone
+      False,
+    Intrinsic
+      RtPrimMarrToArray
+      (IPi "a" (IFun (IMArray (IVar "a")) (IArray (IVar "a"))))
       OpNone
       False,
     Intrinsic RtPrimDynNew (IPi "a" (IFun IInt (IMDynArray (IVar "a")))) OpNone False,
