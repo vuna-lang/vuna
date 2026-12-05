@@ -129,21 +129,46 @@ fsReadFileRange p offset length =
   do
     sendCore (Named n FsOp) "fs" n (ReadFileRange p offset length)
 
--- | 按块读文件的游标：每次 `next` 读至多 `chunk` 字节（`chunk <= 0` 按 64 KiB），
---   EOF 给 `Nothing`。状态是 `(path, offset, chunk)` 纯数据，消费方用
---   `Cursor.takeC` / `Cursor.foldC` 按上界收口。
-export fsFileCursor : Member n FsOp r => String -> Int -> Eff r (Cursor r (String, Int, Int) String)
-fsFileCursor path chunk =
-  pure (cursorOfState (path, 0, if chunk <= 0 then 65536 else chunk) fsChunkStep)
+-- | 预读窗口：小块游标一次读这么多，后续块从缓冲区切出，不逐块重开文件。
+fsReadAhead : Int
+fsReadAhead = 65536
 
-fsChunkStep : Member n FsOp r => (String, Int, Int) -> Eff r (Maybe String, (String, Int, Int))
-fsChunkStep (st@(path, off, chunk)) =
-  fsReadFileRange path off chunk
-    >>= \s =>
-      if strLength s <= 0 then
-        pure (Nothing, st)
-      else
-        pure (Just s, (path, off + strLength s, chunk))
+-- | 缓冲里从 `pos` 起还剩多少字节。
+fsRemaining : String -> Int -> Int
+fsRemaining buf pos =
+  let
+    len = strLength buf
+  in if pos >= len then 0 else len - pos
+
+-- | 按块读文件的游标：每次 `next` 返回至多 `chunk` 字节（`chunk <= 0` 按 64 KiB），
+--   EOF 给 `Nothing`。内部按 `max chunk 64 KiB` 预读：一次宿主读填满缓冲区，后续块
+--   直接按下标切出，所以消费 N 个块只需 N*chunk/窗口 次宿主读而不是 N 次；缓冲有界。
+--   状态是 `(path, 已读偏移, chunk, 缓冲, 缓冲内下标)` 纯数据，消费方用
+--   `Cursor.takeC` / `Cursor.foldC` 按上界收口。
+export fsFileCursor : Member n FsOp r => String -> Int -> Eff r (Cursor r (String, Int, Int, String, Int) String)
+fsFileCursor path chunk =
+  pure (cursorOfState (path, 0, if chunk <= 0 then 65536 else chunk, "", 0) fsChunkStep)
+
+fsChunkStep : Member n FsOp r => (String, Int, Int, String, Int) -> Eff r (Maybe String, (String, Int, Int, String, Int))
+fsChunkStep (st@(path, off, chunk, buf, pos)) =
+  let
+    left = fsRemaining buf pos
+  in if left > 0 then
+    let
+      take = if left <= chunk then left else chunk
+    in pure (Just (strSubstring pos take buf), (path, off, chunk, buf, pos + take))
+  else
+    let
+      want = if chunk >= fsReadAhead then chunk else fsReadAhead
+    in fsReadFileRange path off want >>= \s =>
+        let
+          got = strLength s
+        in if got <= 0 then
+          pure (Nothing, st)
+        else
+          let
+            take = if got <= chunk then got else chunk
+          in pure (Just (strSubstring 0 take s), (path, off + got, chunk, s, take))
 
 -- | 通过命名实例把整串写入文件，返回写入字节数（`Nat`）。
 export fsWriteFile : Member n FsOp r => String -> String -> Eff r Nat
