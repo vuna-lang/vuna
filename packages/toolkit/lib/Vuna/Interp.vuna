@@ -16,6 +16,7 @@ module Vuna.Interp where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Driver.Dt
+import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Driver.Dt.Repl
 import Vuna.Compiler.Driver.Compile.ToolSession
 import Base.Effect.Core
