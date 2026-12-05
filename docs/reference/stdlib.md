@@ -59,6 +59,7 @@
 | `Base.Container.MutRef` | 可变单元的值句柄：`new` / `read` / `write` / `modify`、`withMutRef` / `withMutRefPure`；句柄是 `newtype` 包住 `@vuna@Cell a`，可以逃逸；读写要求 `Member MutOp r`。见 [effects.md](effects.md) §8.8 |
 | `Base.Container.MutArray` | 定长原地数组的值句柄：`new` / `get` / `set` / `size`、`withMutArray` / `withMutArrayPure`；表示是普通数组（只有原地写是新的原语），越界 trap。 |
 | `Base.Container.MutBuffer` | 变长字节缓冲的值句柄：`new` / `append` / `appendChar` / `size` / `clear` / `toString`、`withMutBuffer` / `withMutBufferPure`；追加原地进行、容量按倍数增长，`toString` 取快照。 |
+| `Base.Container.Region` | 作用域字节 region：`withRegion` 交出线性令牌，`appendByte` / `appendString` / `snapshot` / `clear` / `finish` 消费令牌；payload 只含字节、GC 不扫描，写路径不建逐字节 cons。见 [regions.md](regions.md) |
 | `Base.Container.MutVec` | 类型层定长的原地向量：`new` / `get` / `set` / `size`（`Fin n` 下标，越界在类型层排除）、`withMutVec` / `withMutVecPure`（用 `Vec n a` 种子引入）；句柄是 `newtype`，字段复用 `MArray a`。 |
 | `Base.Container.MutDynArray` | 运行时变长元素容器：`new` / `get` / `set` / `push` / `size` / `clear` / `toList`、`withMutDynArray` / `withMutDynArrayPure`；`push` 原地追加、容量按倍数增长，`get` / `set` 按已用长度 trap；`toList` 复制已用前缀，冻结成 `Array` 用 `Array.fromDynArray`。 |
 | `Base.Effect.Fs` | 宿主-backed Fs 效应（完整 fs 面；标签 `FsOp`（实例名并进标签，如 `FsOp@mock`/`FsOp@real`，即 `Named "mock" FsOp`））：`ReadFile`/`ReadFileRange`/`WriteFile`/`WriteFileAtomic`/`ReadDir`/`IsDirectory`/`MakeDir`/`RemoveFile`/`FileExists`/`FileMtime`/`FileSize` + `fsReadFile`/`fsReadFileRange`（按偏移读片段）/`fsFileCursor`（按块读文件，配 `Base.Effect.Cursor`）/`fsWriteFile`/…（默认名；显式 `@name`；`handleFs n` 的 handler 仍显式 n）；`WriteFile` 的结果是 `Nat`（`WriteFileAtomic` 仍 `Int`）；`fsFileSize`/`fsFileMtime` 返回 `Maybe`（取不到 = 无值）；真实 handler 用 `@vuna@host@try*` 原语，宿主失败抛 `FsErrorOp`（`FsError`：missing/denied/no-space/not-dir/is-dir/exists/io，`fsErrorText` 渲染）；`runFsError n` 把失败收成 `Result`，`runFsHost` 是默认实例的真实 handler（entry 预装与 worker 显式安装共用），`runFsResult` 把默认 fs 行完整收成 `Eff [] (Result a)`（worker / 子计算用），entry 预装的 `runFsErrorHost` 打印 `vuna: fs: …` 并 exit 1；mock（纯 answer）与 real handler 可并存（`dt_base/37`、`dt_base/85`） |
@@ -75,7 +76,7 @@
 | `Base.Effect.Process` | process 标签（命名实例，如 `"mock"`/`"real"`）：`Args`/`Exit`/`RunIn`；`processArgs`/`processExit`/`processRunIn`/`handleProcess`/`handleProcessHostWith`（自定义 `onExit` 的宿主 handler）/`runProcessHost`（entry 预装：`Exit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`（`ProcessError`，`processErrorText` 渲染），`runProcessError n` 收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`Exit` 仍真实退出），entry 预装的 `runProcessErrorHost` 打印 `vuna: process: …` 并 exit 1；**子进程非零退出码仍是值** |
 | `Base.Data` | 数据门面：扁平重导出 元组（`Tuple2`..`Tuple8`）/ `TupleOps` / `Bool` / `List` / `Maybe` / `Result` / `String` / `Unit` / `Fin` / `Vec` / `Nat` / `Int` / `Float` / `Bits` / `Sort` / `Log`；也可写路径（`import Base.Data.List as List`）。叶子模块本身不跨包导出 |
 | `Base.Class` | class 门面：扁平重导出 `Eq` / `Ord` / `Show` / `Interp` / `Hashable` / `Monoid` / `Foldable` / `Traversable` / `Monad`（含 `Applicative` / `Functor`）/ `Record`（含 `Field`）/ `Num` / `Neg` / `FromInt` / `FromString` / `Convert`（含 `ConvertMaybe`）；也可写路径（`import Base.Class.Monad as Monad`） |
-| `Base.Container` | 容器门面（只提供路径）：`import Base.Container.HashMap as HashMap` / `...HashSet` / `...TreeMap` / `...TreeSet` / `...Queue` / `...PriorityQueue` / `...Array` / `...Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
+| `Base.Container` | 容器门面（只提供路径）：`import Base.Container.HashMap as HashMap` / `...HashSet` / `...TreeMap` / `...TreeSet` / `...Queue` / `...PriorityQueue` / `...Array` / `...Region` / `...Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
 | `Base.Effect` | 效应门面（只提供路径）：`Core`（运行时核心）/ `Types`（类型面）/ `State` / `Reader` / `Error` / `Exn` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Args` / `Stdin` / `Exit` / `Net` / `Process`，以及 `Pure` 子树 |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler）：`Base.Effect.Pure.State` / `Reader` / `Error` |
 | `Base` | 包门面：整模块重导出核心模块（含 `Base.Data.Nat` / `Base.Class.Num` / `Base.Data.Unit` / `Base.Class.Applicative`(经 Monad) / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`；不含 `Vec` / `Fin` 与哈希容器；`import Base` 即可用） |
@@ -96,7 +97,7 @@ packages/base/lib/
   Base/Data/Tuple/Ops.vuna
   Base/Class/{Eq,Ord,Show,Interp,Hashable,Monoid,Foldable,Traversable,
               Functor,Applicative,Monad,Record,Field,Num,Neg,FromInt,FromString,Convert}.vuna
-  Base/Container/{HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array,ArrayRaw}.vuna
+  Base/Container/{HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array,ArrayRaw,Region}.vuna
   Base/Effect/{Core,Types,State,Reader,Error,Exn,Ref,Fs,Console,Clock,
                Env,Args,Stdin,Exit,Net,Process}.vuna
   Base/Effect/Pure.vuna      Base/Effect/Pure/{State,Reader,Error}.vuna

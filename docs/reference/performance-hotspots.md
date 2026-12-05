@@ -760,3 +760,18 @@ filter），cycle 在噪声内，撤。
    只能动 `Check` 组合的每步闭包与 `quote` 的整树重建；
 4. **`vuna.term` 的度量构造**（`checkStrictGroup` 里 SCT 之外的约 0.4 s）：逐 SCC 的
    `tryMeasure` / `tryFuelThread`，以及每 SCC 重建的 `posTblOf facts`。
+
+## 3. region v1（P1 切片）
+
+作用域字节缓冲 `Base.Container.Region` 的 v1 读数（stage1，OCaml 后端，逐字节构造
+200000 字节）：
+
+| 实现 | `minor_words` | `major_words` | `minor_collections` | `top_heap_words` |
+| --- | ---: | ---: | ---: | ---: |
+| `List Int` + `reverse` + `strPack`（词法当前写法） | 1048785 | 206 | 2 | 638976 |
+| `Region`（`appendByte` 链 + `finish`） | **199** | 0 | 1 | 36864 |
+
+写链只剩初始 16 字节缓冲与倍增拷贝；payload 与最终串都不进年轻代扫描。OCaml 的
+`@vuna@MBuffer` 同时从 `(bytes * int) ref` 改为「`ref` 指向可变记录」，`MutBuffer` 的每次
+追加也不再分配 pair。设计与逃逸边界见 [regions.md](regions.md)；第一刀落在 lexer 的
+多段文本收集与 Store 头行解析，验收用 GC 次数 / peak RSS / 分配量。

@@ -492,7 +492,10 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 | `MutArray a` | `@vuna@MArray a`（普通数组） | `new` / `get` / `set` / `size` |
 | `MutVec n a` | `newtype`，字段 `@vuna@MArray a`；`Fin n` 下标 | `new` / `get` / `set` / `size` |
 | `MutDynArray a` | `@vuna@MDynArray a`（`Obj.t ref`） | `new` / `get` / `set` / `push` / `size` / `clear` |
-| `MutBuffer` | `@vuna@MBuffer`（`Obj.t ref`，OCaml `Buffer.t` 装箱） | `new` / `append` / `appendChar` / `size` / `clear` / `toString` |
+| `MutBuffer` | `@vuna@MBuffer`（`Obj.t ref` 指向可变记录；字节在 `bytes`，追加只改 `len`） | `new` / `append` / `appendChar` / `size` / `clear` / `toString` |
+
+作用域字节缓冲另走线性令牌：`Base.Container.Region`（`linear newtype`，payload 只含字节，
+GC 不扫描；逃逸边界见 [regions.md](regions.md)）。
 
 夹具：`effect/common/61`（双单元 + 跨函数）、`62`（循环）、`65`（多态 helper）、
 `66`（缓冲快照）、`68`（`Fin` 下标）、`71`（增长）、`91`（`Eff []` 里的单元）、`100`
