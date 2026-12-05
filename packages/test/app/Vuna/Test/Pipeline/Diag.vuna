@@ -8,7 +8,7 @@ import Base.Data.Nat
 import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core
-import qualified Vuna.Cli.Args
+import qualified Vuna.Toolkit.Cli.Args
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
 import qualified Vuna.Compiler.Base.Diag.Format
@@ -24,7 +24,7 @@ caseRelOf env diagPath =
   if not (endsWith "expected.diag.json" diagPath) then
     ""
   else
-    relativeTo env.envTestRoot (Vuna.Cli.Args.parentOf diagPath)
+    relativeTo env.envTestRoot (Vuna.Toolkit.Cli.Args.parentOf diagPath)
 
 -- | 读 `.diag.json` 并解析成期望键序列。
 export expectKeysOf : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List String))
@@ -75,7 +75,7 @@ export blessDiagText : VEnv.Env -> String -> List Diagnostic -> String
 blessDiagText env diagPath ds =
   let
     raw = Vuna.Compiler.Base.Diag.Format.renderJsonList "en" ds
-    dir = Vuna.Cli.Args.parentOf diagPath
+    dir = Vuna.Toolkit.Cli.Args.parentOf diagPath
     t1 = if endsWith "expected.diag.json" diagPath then replaceAllText "${dir}/" "./" raw else raw
     t2 = replaceAllText "${env.envTestRoot}/" "" t1
     t3 = replaceAllText env.envBase "<BASE>" t2

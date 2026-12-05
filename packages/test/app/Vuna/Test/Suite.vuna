@@ -12,8 +12,8 @@ module Vuna.Test.Suite where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Toml
-import Vuna.Files
-import Vuna.Cli.Args
+import Vuna.Toolkit.SourceScan
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Base.Effect.Env as EffEnv

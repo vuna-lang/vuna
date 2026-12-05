@@ -25,7 +25,7 @@ import Test.Host
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
 import Vuna.Test.Pipeline.Env as VEnv
-import Vuna.Files
+import Vuna.Toolkit.SourceScan
 import Vuna.Lint.Rules
 import Vuna.Test.InProc
 
@@ -81,7 +81,7 @@ collectSourceFiles dir = TEnv.runScoped (scope (collectSourceFilesIn dir))
 
 -- | 内部：收集源码文件的实际动作行。
 collectSourceFilesIn : String -> Eff (Named "default" FsOp :: EffCore.Nil) (List String)
-collectSourceFilesIn dir = Vuna.Files.collectSourceFiles dir
+collectSourceFilesIn dir = Vuna.Toolkit.SourceScan.collectSourceFiles dir
 
 -- | 全量进程内 check。
 export check : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))

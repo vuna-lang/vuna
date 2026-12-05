@@ -8,7 +8,7 @@
 -- 用法；它们的详细帮助由 [Vuna.Cli.Help] 转发编译器用法文本（零重复）。
 module Vuna.Cli.Spec where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
 import Vuna.Plugin.Command

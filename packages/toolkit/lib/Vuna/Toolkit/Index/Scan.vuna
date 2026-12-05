@@ -3,7 +3,7 @@
 -- 每次 `vuna-dev map` / `vuna-dev api` / LSP 浏览都重建索引；没有索引持久化，也没有「刷新索引」
 -- 命令。效果显式化：目录遍历与读文件在 `Eff r` 里；纯数据逻辑（路径、哈希、文本渲染、
 -- 序列化解析）保持纯函数。
-module Vuna.Index.Scan where
+module Vuna.Toolkit.Index.Scan where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.SkipDir
@@ -16,11 +16,11 @@ import Vuna.Compiler.Loader.Fixity
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Doc.Comments
-import Vuna.Doc.Types
-import Vuna.FixityEnv
-import Vuna.Index.Types
-import Vuna.Sig
+import Vuna.Toolkit.Doc.Comments
+import Vuna.Toolkit.Doc.Types
+import Vuna.Toolkit.FixityCache
+import Vuna.Toolkit.Index.Types
+import Vuna.Toolkit.TypeRender
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes
@@ -516,7 +516,7 @@ record Built where
 -- | 索引一个文件。上下文由调用方（父线程）按包预解析，worker 只读文件。
 --
 -- parse/fixity 失败返回 `ErrC`（调用方转成 warning），不中断整体；返回值带推进后的
--- `FixityEnv`——按包目录复用已加载模块图（见 [Vuna.FixityEnv]）。
+-- `FixityEnv`——按包目录复用已加载模块图（见 [Vuna.Toolkit.FixityCache]）。
 indexOne : Member nFs FsOp r => FixityEnv -> String -> String -> String -> Check PackageContext -> Eff r (FixityEnv, Check Built)
 indexOne env dir pkgName path ctxR =
   do

@@ -13,7 +13,7 @@
 -- 本模块属于 `lib/` 工具链，不进 seed 闭包。
 module Vuna.Obs where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Spec

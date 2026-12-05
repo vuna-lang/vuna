@@ -11,9 +11,7 @@ Lint
 Doc
 Repl
 TestRunner
-Files
-Interp
-Index
+Toolkit
 Lsp
 Json
 Run

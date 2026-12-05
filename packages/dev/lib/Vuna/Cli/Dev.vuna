@@ -6,7 +6,7 @@
 -- 不 import 这些模块。
 module Vuna.Cli.Dev where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Cli.Checks
 import Vuna.Inspect.Index as InspectIndex
 import Vuna.Inspect.Errors as InspectErrors

@@ -6,14 +6,14 @@
 -- worker 用 `runFsResult` 安装自己的 fs handler；调用线程不再读 / 写，只做顺序报告。
 module Vuna.Cli.Fmt where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Plugin.Err
 import Vuna.Cli.Fmt.Spec as FmtSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Files
+import Vuna.Toolkit.SourceScan
 import Vuna.Fmt
 import Base.Data.Result
 import Base.Effect.Console as EffConsole

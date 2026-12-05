@@ -85,7 +85,7 @@ check_contains "search bad type error" "$(cat "$tmp/badq.log")" "cannot parse ty
 check_eq "search non-workspace exit" "2" "$?"
 check_contains "search non-workspace error" "$(cat "$tmp/nonws.log")" "vuna.toml"
 
-# 类型打印（Vuna.Sig）：保留列表名必须还原成 [] / [..]，开放 :: 走中缀；
+# 类型打印（Vuna.Toolkit.TypeRender）：保留列表名必须还原成 [] / [..]，开放 :: 走中缀；
 # 不允许 @vuna@list@ 保留名或前缀形式 `(:: ...)` 泄漏到 api/search 输出。
 out=$(run_in_ws "$VUNA_DEV" api Demo.Search 2>&1)
 check_eq "api exit" "0" "$?"
