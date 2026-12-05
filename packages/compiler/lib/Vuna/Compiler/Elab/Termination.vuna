@@ -357,11 +357,11 @@ tryMeasureGo comp defTbl ctors projs facts remaining maxP lastP lastEdges best g
         else
           tryMeasureGo comp defTbl ctors projs facts (remaining - 1) maxP p edges (betterFail p edges best) gaveUp
 
-checkStrictGroup : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> List (String, Int) -> Check Int
-checkStrictGroup comp defTbl ctors projs facts =
-  let
-    factsTbl = posTblOf facts
-  in case tryMeasure comp defTbl ctors projs factsTbl 0 (maxArityOf comp defTbl) of
+-- `factsTbl` 由 `checkSccsWith` 建一次后复用：facts 是程序级表，逐 SCC 重建是
+-- O(#递归 SCC × #facts) 的重复分配。
+checkStrictGroup : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Check Int
+checkStrictGroup comp defTbl ctors projs factsTbl =
+  case tryMeasure comp defTbl ctors projs factsTbl 0 (maxArityOf comp defTbl) of
     OkC n => OkC n
     ErrC e =>
       case tryFuelThread comp defTbl ctors projs factsTbl e of
@@ -371,11 +371,11 @@ checkStrictGroup comp defTbl ctors projs facts =
             OkC n => OkC n
             ErrC e3 => sctCheck comp defTbl ctors projs factsTbl e3
 
-checkComp : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List String) -> List (String, Int) -> Check Int
-checkComp [] defTbl ctors projs g facts = OkC 0
-checkComp (comp@[f]) defTbl ctors projs g facts =
-  if memName f (adjOf f g) then checkStrictGroup comp defTbl ctors projs facts else OkC 0
-checkComp comp defTbl ctors projs g facts = checkStrictGroup comp defTbl ctors projs facts
+checkComp : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List String) -> HashMap String (List Int) -> Check Int
+checkComp [] defTbl ctors projs g factsTbl = OkC 0
+checkComp (comp@[f]) defTbl ctors projs g factsTbl =
+  if memName f (adjOf f g) then checkStrictGroup comp defTbl ctors projs factsTbl else OkC 0
+checkComp comp defTbl ctors projs g factsTbl = checkStrictGroup comp defTbl ctors projs factsTbl
 
 -- 正性事实不动点：每轮至少新增一条事实，否则直接收敛，所以 1024 只是防御上限。
 posFactsFuelBound : Int
@@ -395,9 +395,11 @@ computePosFactsWorkTbl namesTbl defTbl rgT fuel facts work =
     (facts, GaveUp "正性事实不动点未收敛（上限 ${strFromInt posFactsFuelBound} 轮）")
   else
     let
-      scan = posScanNames namesTbl defTbl (posTblOf facts) work ([], [])
-      fresh = posFilterTbl (firstOf scan) (posTblOf (secondOf scan))
-      newFacts = posFilterTbl fresh (posTblOf facts)
+      factsTbl = posTblOf facts
+      scan = posScanNames namesTbl defTbl factsTbl work ([], [])
+      negTbl = posTblOf (secondOf scan)
+      fresh = posFilterTbl (firstOf scan) negTbl
+      newFacts = posFilterTbl fresh factsTbl
       merged = posUnionTbl facts fresh
       nextWork = dedup (concatMap (\n => adjOf n rgT) (map firstOf newFacts))
     in case nextWork of
@@ -466,22 +468,22 @@ checkTerminationGroups own ownDecls depDecls tableDecls =
                 ctors
                 projs
                 gT
-                facts
+                (posTblOf facts)
                 factsGiveUp
 
 anyOwnTbl : HashMap String Bool -> List String -> Bool
 anyOwnTbl ownTbl [] = False
 anyOwnTbl ownTbl (n :: rest) = if HashMap.member n ownTbl then True else anyOwnTbl ownTbl rest
 
-checkSccsWith : HashMap String Bool -> List (List String) -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List String) -> List (String, Int) -> GiveUp -> Check Int
-checkSccsWith ownTbl [] defTbl ctors projs g facts factsGiveUp = OkC 0
-checkSccsWith ownTbl (comp :: rest) defTbl ctors projs g facts factsGiveUp =
+checkSccsWith : HashMap String Bool -> List (List String) -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List String) -> HashMap String (List Int) -> GiveUp -> Check Int
+checkSccsWith ownTbl [] defTbl ctors projs g factsTbl factsGiveUp = OkC 0
+checkSccsWith ownTbl (comp :: rest) defTbl ctors projs g factsTbl factsGiveUp =
   if anyOwnTbl ownTbl comp then
-    case checkComp comp defTbl ctors projs g facts of
+    case checkComp comp defTbl ctors projs g factsTbl of
       ErrC e => ErrC (markGaveUp comp factsGiveUp e)
-      OkC n => Vuna.Compiler.Base.Common.bind (checkSccsWith ownTbl rest defTbl ctors projs g facts factsGiveUp) (\m => OkC (n + m))
+      OkC n => Vuna.Compiler.Base.Common.bind (checkSccsWith ownTbl rest defTbl ctors projs g factsTbl factsGiveUp) (\m => OkC (n + m))
   else
-    checkSccsWith ownTbl rest defTbl ctors projs g facts factsGiveUp
+    checkSccsWith ownTbl rest defTbl ctors projs g factsTbl factsGiveUp
 
 -- | 取调用边的参数关系编号。
 callMode : (((String, String), Int), Span) -> Int
