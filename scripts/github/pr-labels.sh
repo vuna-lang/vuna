@@ -53,7 +53,7 @@ while IFS= read -r file; do
       add "pkg:$pkg"
       add area:tests
       ;;
-    packages/compiler/lib/Vuna/Compiler/Frontend/Packages/*|packages/compiler/lib/Vuna/Compiler/Frontend/Manifest.vuna|packages/compiler/lib/Vuna/Compiler/Frontend/Toml.vuna|packages/compiler/lib/Vuna/Compiler/Frontend/Macro.vuna)
+    packages/compiler/lib/Vuna/Compiler/Frontend/Packages/*|packages/compiler/lib/Vuna/Compiler/Frontend/Manifest.vuna|packages/compiler/lib/Vuna/Compiler/Frontend/Toml.vuna|packages/compiler/lib/Vuna/Compiler/Frontend/MacroMap.vuna)
       add pkg:compiler
       add area:compiler-frontend-load
       ;;
