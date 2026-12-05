@@ -19,7 +19,7 @@ import Vuna.Compiler.Elab.Sig
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 
 -- 引用零参（无显式参数）构造子时，其隐式类型/族参数必须实例化成元变量；
 -- 否则 `inferE (EVar "Nil")` 会给出 `{a}->List a`（函数类型），而 `Nil` 是值。

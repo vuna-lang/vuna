@@ -6,7 +6,7 @@ module Vuna.Compiler.Lowering.Context where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Base.Source as Source
+import Vuna.Compiler.Base.Loc as Loc
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Core.Term
@@ -432,7 +432,7 @@ lowerSharedOf datas defs facts =
 -- | 作用域里是否有任一命名的数据族。
 anyDataName : (String -> Bool) -> List DtData -> Bool
 anyDataName pred [] = False
-anyDataName pred (d :: rest) = pred (Source.lastSeg (dtDataName d)) || anyDataName pred rest
+anyDataName pred (d :: rest) = pred (Loc.lastSeg (dtDataName d)) || anyDataName pred rest
 
 -- | 是否有任一可见定义命中旗标（隐藏 runtime 段按此按需追加）。
 anyDefFlag : (TermUse -> Bool) -> List DtDef -> HashMap String TermUse -> Bool

@@ -28,7 +28,7 @@ import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.MetaSpans
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.TupleArity
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
 

@@ -6,7 +6,7 @@ import Base.Data.Unit
 import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Ir.Codec
 import Base.Data.Maybe
 import Test.Case

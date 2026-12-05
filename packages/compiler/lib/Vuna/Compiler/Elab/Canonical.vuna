@@ -20,13 +20,13 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Compiler.Frontend.Canonical.Ast
-import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Core.Canonical
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Records
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Loader.Modules
 
 -- ---------------------------------------------------------------

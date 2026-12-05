@@ -7,7 +7,7 @@ module Vuna.Compiler.Driver.Dt.Repl where
 -- `Dt` 的表达式求值入口（`dtEvalExpr*`）从这里取 `replProgram*`，REPL 与 LSP 直接
 -- 调用本模块的 `dtInferDefTypes` / `dtBindingTypes` / `dtGoals*` / `dtElabSourceTolerant`。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Packages.Pkg

@@ -5,7 +5,7 @@ module Vuna.Compiler.Loader.Layers where
 -- 层 = 模块前缀；`[layers]` 只写需要严格方向的层，值是「该层允许直接依赖的层」，
 -- 未写的层不约束。判定只看 **直接 import 边**：
 --
---   模块 m 属于所有匹配它的层前缀（`Vuna.Compiler.Base.Source` 同时属于
+--   模块 m 属于所有匹配它的层前缀（`Vuna.Compiler.Base.Loc` 同时属于
 --   `Vuna.Compiler` 与 `Vuna.Compiler.Base`）；m 可以 import t，当且仅当对每个
 --   匹配层 L：t 落在 L 自己的子树、或落在 closure(L.uses) 的某个层子树里。
 --

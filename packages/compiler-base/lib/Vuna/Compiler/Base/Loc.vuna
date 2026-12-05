@@ -1,5 +1,5 @@
 -- | 编译器底层源码位置与路径工具（不含 `Result`；诊断结果类型在 `Diag`）。
-module Vuna.Compiler.Base.Source where
+module Vuna.Compiler.Base.Loc where
 
 -- 位置/路径层。
 --

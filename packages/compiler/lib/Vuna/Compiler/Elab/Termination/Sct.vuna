@@ -5,7 +5,7 @@ module Vuna.Compiler.Elab.Termination.Sct where
 -- 有界升序计数器。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Frontend.Ast

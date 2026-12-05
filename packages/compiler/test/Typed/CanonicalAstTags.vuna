@@ -9,7 +9,7 @@ module Typed.CanonicalAstTags where
 
 import Base
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Bytes
+import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Canonical.Ast as Canonical
 import Test.Case
