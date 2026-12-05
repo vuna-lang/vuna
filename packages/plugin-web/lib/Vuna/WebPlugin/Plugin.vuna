@@ -1,11 +1,11 @@
--- | `vuna-web` 插件入口：把 `vuna web …` 转给 `Vuna.Web.Cli`。
+-- | `vuna-web` 插件入口：把 `vuna web …` 转给 `Vuna.WebCli.Cli`。
 --
 -- web 构建复用编译器库（同一条 compile/split/cache 链），因此不声明后端插件依赖：
 -- 服务端目标只有 `ocaml` / `native`，都由编译器本身完成。
-module Vuna.Web.Plugin.Registry where
+module Vuna.WebPlugin.Plugin where
 
-import Vuna.Web.Cli
-import Vuna.Web.Plugin.Spec
+import Vuna.WebCli.Cli
+import Vuna.WebPlugin.Spec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help
