@@ -17,6 +17,7 @@ module Vuna.Compiler.Frontend.Lexer where
 -- 洞内注释（`--` / `{- -}`）随洞 token 一起被 `skipTrivia` 跳过：插值洞里的注释
 -- **不进入 AST / 注释表**（fmt 会丢失它们），这是已知边界，见 docs/reference/templates.md。
 import Base.Data.List as List
+import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Frontend
 import Vuna.Compiler.Frontend.Budget
@@ -149,13 +150,18 @@ isOpChar c =
 -- 「链步」与普通应用区分开（见 `Frontend/Ast` 的表达式说明）。
 export isSymbolName : String -> Bool
 isSymbolName name =
-  case strUnpack name of
-    [] => False
-    cs => allOpChars cs
+  let
+    n = strLength name
+  in n > 0 && allOpChars (n + 1) name 0 n
 
-allOpChars : List Int -> Bool
-allOpChars [] = True
-allOpChars (c :: rest) = isOpChar c && allOpChars rest
+-- 按字节索引扫（不做 `strUnpack`）；`fuel` 由长度抬起，每次递减。
+allOpChars : Int -> String -> Int -> Int -> Bool
+allOpChars fuel s i n =
+  if i >= n then
+    True
+  else if fuel <= 0 then
+    False
+  else if isOpChar (strAt s i) then allOpChars (fuel - 1) s (i + 1) n else False
 
 -- 关键字表（含 `axiom`、`infixl` / `infixr` / `infix`）。
 export isKeyword : String -> Bool
@@ -230,29 +236,50 @@ export record Comment(..) where
   commentText : String
   commentSpan : Span
 
+-- | 去掉行尾的空格 / tab / CR：从尾部按字节索引回扫后切一次，不建字节列表。
 export trimTrailingSpace : String -> String
-trimTrailingSpace s = strPack (reverse (dropTrailingSpace (reverse (strUnpack s))))
+trimTrailingSpace s =
+  let
+    n = strLength s
+  in strSubstring 0 (trailingBodyLen (n + 1) n s) s
 
-export dropTrailingSpace : List Int -> List Int
-dropTrailingSpace [] = []
-dropTrailingSpace (c :: rest) =
-  if c == 32 || c == 9 || c == 13 then dropTrailingSpace rest else (::) c rest
+trailingBodyLen : Int -> Int -> String -> Int
+trailingBodyLen fuel n s =
+  if fuel <= 0 then
+    n
+  else if n <= 0 then
+    0
+  else if isTrailingSpaceByte (strAt s (n - 1)) then trailingBodyLen (fuel - 1) (n - 1) s else n
+
+isTrailingSpaceByte : Int -> Bool
+isTrailingSpaceByte c = c == 32 || c == 9 || c == 13
+
+-- | 源串里 `[start, 游标偏移)` 的切片。单段扫描的结果都是源串的连续片段，
+--   收尾只付一次拷贝，不建逐字符 cons。
+charsSlice : Int -> Chars -> String
+charsSlice start cs = strSubstring start (charsOffset cs - start) cs.charsSource
 
 -- 行注释正文：从 `--` 之后扫到行尾（不消费换行）；endP 是最后一个正文字符位置。
-export collectLineBody : Int -> Chars -> List Int -> Pos -> Check (String, Chars, Pos)
-collectLineBody fuel cs acc endP =
+-- 正文是源串的连续切片：`start` 是正文起点，`startP` 是空正文时的结束位置，
+-- `prev` 是游标上一步指向的字符（用于在出口取最后一个正文字符的 Pos）。
+export collectLineBody : Int -> Int -> Pos -> Chars -> Check (String, Chars, Pos)
+collectLineBody fuel start startP cs = collectLineBodyGo fuel start startP cs cs
+
+collectLineBodyGo : Int -> Int -> Pos -> Chars -> Chars -> Check (String, Chars, Pos)
+collectLineBodyGo fuel start startP prev cs =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then
-    OkC (strPack (reverse acc), cs, endP)
+    OkC (charsSlice start cs, cs, if charsOffset cs == start then startP else charsPos prev)
   else
     let
       c = charsPeek cs
-    in if c == 10 then OkC (strPack (reverse acc), cs, endP) else collectLineBody (fuel - 1) (charsStep c cs) (c :: acc) (charsPos cs)
+    in if c == 10 then OkC (charsSlice start cs, cs, if charsOffset cs == start then startP else charsPos prev) else collectLineBodyGo (fuel - 1) start startP cs (charsStep c cs)
 
 -- 块注释正文：深度从 1 开始，返回 `{-` 与 `-}` 之间的原文；endP 是 `}` 的位置。
-export collectBlockBody : Int -> Chars -> Int -> List Int -> Pos -> Check (String, Chars, Pos)
-collectBlockBody fuel cs depth acc _endP =
+-- 嵌套的 `{-` / `-}` 原样留在正文里，所以正文同样是源串的连续切片。
+export collectBlockBody : Int -> Int -> Chars -> Int -> Check (String, Chars, Pos)
+collectBlockBody fuel start cs depth =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then
@@ -261,7 +288,7 @@ collectBlockBody fuel cs depth acc _endP =
     let
       c = charsPeek cs
       c2 = charsPeekAt 1 cs
-    in if c2 < 0 then collectBlockBody (fuel - 1) (charsStep c cs) depth (c :: acc) (charsPos cs) else if c == 123 && c2 == 45 then collectBlockBody (fuel - 1) (charsNext2 cs) (depth + 1) (c2 :: c :: acc) (charsPos2 cs) else if c == 45 && c2 == 125 then if depth == 1 then OkC (strPack (reverse acc), charsNext2 cs, charsPos2 cs) else collectBlockBody (fuel - 1) (charsNext2 cs) (depth - 1) (c2 :: c :: acc) (charsPos2 cs) else collectBlockBody (fuel - 1) (charsStep c cs) depth (c :: acc) (charsPos cs)
+    in if c2 < 0 then collectBlockBody (fuel - 1) start (charsStep c cs) depth else if c == 123 && c2 == 45 then collectBlockBody (fuel - 1) start (charsNext2 cs) (depth + 1) else if c == 45 && c2 == 125 then if depth == 1 then OkC (charsSlice start cs, charsNext2 cs, charsPos2 cs) else collectBlockBody (fuel - 1) start (charsNext2 cs) (depth - 1) else collectBlockBody (fuel - 1) start (charsStep c cs) depth
 
 -- | 跳过行注释正文（`--` 之后），返回其后位置。
 export skipLineComment : Int -> Chars -> Check Chars
@@ -359,11 +386,15 @@ skipTriviaCommentsGo fuel acc cs =
     else if c2 < 0 then
       OkC (cs, reverse acc)
     else if c == 45 && c2 == 45 then
-      case collectLineBody (fuel - 1) (charsNext2 cs) [] (charsPos2 cs) of
+      let
+        body = charsNext2 cs
+      in case collectLineBody (fuel - 1) (charsOffset body) (charsPos2 cs) body of
         ErrC e => ErrC e
         OkC (text, csLine, endP) => skipTriviaCommentsGo (fuel - 1) (Comment CLine (trimTrailingSpace text) (commentSpanOf p endP) :: acc) csLine
     else if c == 123 && c2 == 45 then
-      case collectBlockBody (fuel - 1) (charsNext2 cs) 1 [] (charsPos2 cs) of
+      let
+        body = charsNext2 cs
+      in case collectBlockBody (fuel - 1) (charsOffset body) body 1 of
         ErrC e => ErrC e
         OkC (text, csBlock, endP) => skipTriviaCommentsGo (fuel - 1) (Comment CBlock text (commentSpanOf p endP) :: acc) csBlock
     else
@@ -381,29 +412,31 @@ startsWithVunaAt cs =
     && charsPeekAt 1 cs
     == 117 && charsPeekAt 2 cs == 110 && charsPeekAt 3 cs == 97 && charsPeekAt 4 cs == 64
 
-collectInternalIdent : Int -> Chars -> List Int -> Check (String, Chars)
-collectInternalIdent fuel cs acc =
+-- | 收集 `@vuna@` 内部名。`start` 是首字符（`@`）在源串里的偏移，整段一次切片。
+collectInternalIdent : Int -> Int -> Chars -> Check (String, Chars)
+collectInternalIdent fuel start cs =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then
-    OkC (strPack (reverse acc), cs)
+    OkC (charsSlice start cs, cs)
   else
     let
       c = charsPeek cs
-    in if isIdentChar c || c == 64 then collectInternalIdent (fuel - 1) (charsStep c cs) (c :: acc) else OkC (strPack (reverse acc), cs)
+    in if isIdentChar c || c == 64 then collectInternalIdent (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
 
 -- | 收集一段标识符字符；`.` 不是标识符字符（点号名由 parser 按 token 合并，
--- 见 `Frontend.Parser.expectDottedIdent`）。
-export collectIdent : Int -> Chars -> List Int -> Check (String, Chars)
-collectIdent fuel cs acc =
+-- 见 `Frontend.Parser.expectDottedIdent`）。`start` 是首字符在源串里的偏移：
+-- 整段是连续切片，结束时一次 `strSubstring`。
+export collectIdent : Int -> Int -> Chars -> Check (String, Chars)
+collectIdent fuel start cs =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then
-    OkC (strPack (reverse acc), cs)
+    OkC (charsSlice start cs, cs)
   else
     let
       c = charsPeek cs
-    in if isIdentChar c then collectIdent (fuel - 1) (charsStep c cs) (c :: acc) else OkC (strPack (reverse acc), cs)
+    in if isIdentChar c then collectIdent (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
 
 -- 63 位宿主 int 的上界（2^62 - 1）。字面量累加超过它就无法表示：在词法期报
 -- `LX_IntLiteralOutOfRange`，不再让 `acc * 10 + d` 静默回绕成小值或负数。
@@ -445,41 +478,41 @@ digitRunIsFloat fuel cs =
       c = charsPeek cs
     in if isDigit c then digitRunIsFloat (fuel - 1) (charsStep c cs) else if c == 46 then OkC (isDigit (charsPeekAt 1 cs)) else OkC False
 
--- 收集 `digits '.' digits` 的原始文本（首字符已消费，acc 是逆序的数字字符）。
+-- 收集 `digits '.' digits` 的原始文本（`start` 是首位数字在源串里的偏移）。
 -- | 收集浮点字面量 `digits . digits` 的原始文本；遇到 `.` 后交给 `collectFrac`。
-export collectFloat : Int -> Chars -> List Int -> Check (String, Chars)
-collectFloat fuel cs acc =
+export collectFloat : Int -> Int -> Chars -> Check (String, Chars)
+collectFloat fuel start cs =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then
-    OkC (strPack (reverse acc), cs)
+    OkC (charsSlice start cs, cs)
   else
     let
       c = charsPeek cs
-    in if isDigit c then collectFloat (fuel - 1) (charsStep c cs) (c :: acc) else if c == 46 then collectFrac (fuel - 1) (charsStep c cs) (c :: acc) else OkC (strPack (reverse acc), cs)
+    in if isDigit c then collectFloat (fuel - 1) start (charsStep c cs) else if c == 46 then collectFrac (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
 
 -- | 收集浮点字面量的小数部分（`.` 已消费），遇到非数字即停止。
-export collectFrac : Int -> Chars -> List Int -> Check (String, Chars)
-collectFrac fuel cs acc =
+export collectFrac : Int -> Int -> Chars -> Check (String, Chars)
+collectFrac fuel start cs =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then
-    OkC (strPack (reverse acc), cs)
+    OkC (charsSlice start cs, cs)
   else
     let
       c = charsPeek cs
-    in if isDigit c then collectFrac (fuel - 1) (charsStep c cs) (c :: acc) else OkC (strPack (reverse acc), cs)
+    in if isDigit c then collectFrac (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
 
-export collectOp : Int -> Chars -> List Int -> Check (String, Chars)
-collectOp fuel cs acc =
+export collectOp : Int -> Int -> Chars -> Check (String, Chars)
+collectOp fuel start cs =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then
-    OkC (strPack (reverse acc), cs)
+    OkC (charsSlice start cs, cs)
   else
     let
       c = charsPeek cs
-    in if isOpChar c then collectOp (fuel - 1) (charsStep c cs) (c :: acc) else OkC (strPack (reverse acc), cs)
+    in if isOpChar c then collectOp (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
 
 -- ---------------------------------------------------------------
 -- 字符串 / 模板字面量
@@ -512,15 +545,44 @@ dropOpeningNewline cs =
       c = charsPeek cs
     in if c == 10 then charsStep c cs else cs
 
-export flushText : List Int -> List TmplPart -> List TmplPart
-flushText [] parts = parts
-flushText acc parts = TPText (strPack (reverse acc)) :: parts
-
--- 扫描模板正文。`multi` = 是否 `"""`；入口位置在**开引号之后**。
+-- 扫描模板正文。`multi` = 是否 `"""`；入口位置在**开引号之后**，`runStart` 是当前
+-- 文本段在源串里的起始字节偏移。
 -- 返回：(parts（正序）、(字面量之后的 Chars, 字面量**尾后**位置))。
-export scanTemplateText : Int -> Bool -> Chars -> List Int -> List TmplPart -> Check (List TmplPart, Chars, Pos)
+export scanTemplateText : Int -> Bool -> Chars -> Int -> List TmplPart -> Check (List TmplPart, Chars, Pos)
 -- 单行结束 `"`；单行不允许原始换行
-scanTemplateText fuel multi cs acc parts =
+scanTemplateText fuel multi cs runStart parts =
+  if fuel <= 0 then
+    icFuel "lexer"
+  else
+    case scanTextRun (fuel - 1) multi cs runStart of
+      ErrC e => ErrC e
+      OkC (text, cs2) =>
+        let
+          parts1 = if text == "" then parts else TPText text :: parts
+        in if charsEmpty cs2 then
+          lexErr0At (lexSpanAt (charsPos cs2)) UnterminatedString
+        else if charsPeek cs2 == 36 then
+          case lexHoleTokens (fuel - 1) 0 (charsNext2 cs2) [] of
+            -- 插值洞：`${`
+            ErrC e => ErrC e
+            OkC (toks, cs3) =>
+              if charsPeek cs3 == 125 then
+                let
+                  cs4 = charsNext cs3
+                in scanTemplateText (fuel - 1) multi cs4 (charsOffset cs4) (TPHole toks :: parts1)
+              else
+                lexErr0At (lexSpanAt (charsPos cs2)) UnterminatedInterpolation
+        else
+          let
+            -- 多行结束 `"""`：结束位置是三个引号之后（尾后）；单行结束 `"` 消费一个。
+            cs3 = if multi then charsNext2 (charsNext cs2) else charsStep 34 cs2
+          in OkC (reverse parts1, cs3, charsPos cs3)
+
+-- 扫描一段模板文本（转义已解），停在 `${` 或结束引号（单行还拒绝原始换行）。
+-- 没有转义的文本是源串的连续切片（一次 `strSubstring`，不建中间缓冲）；遇到第一个
+-- 转义后改成「原文切片 + 解码字节」的分段收集，收尾一次 `String.join` 单遍拼接。
+scanTextRun : Int -> Bool -> Chars -> Int -> Check (String, Chars)
+scanTextRun fuel multi cs runStart =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsEmpty cs then
@@ -531,35 +593,49 @@ scanTemplateText fuel multi cs acc parts =
       c2 = charsPeekAt 1 cs
       c3 = charsPeekAt 2 cs
       p = charsPos cs
-    in if c == 36 then
-      if c2 == 123 then
-        case lexHoleTokens (fuel - 1) 0 (charsNext2 cs) [] of
-          -- 插值洞：`${`
-          ErrC e => ErrC e
-          OkC (toks, cs2) => if charsPeek cs2 == 125 then scanTemplateText (fuel - 1) multi (charsNext cs2) [] (TPHole toks :: flushText acc parts) else lexErr0At (lexSpanAt p) UnterminatedInterpolation
-      else
-        scanTemplateText (fuel - 1) multi (charsStep c cs) (c :: acc) parts
+    in if c == 36 && c2 == 123 then
+      OkC (charsSlice runStart cs, cs)
     else if c == 92 then
       if c2 < 0 then
         lexErr0At (lexSpanAt p) UnterminatedString
       else
         case decodeEscape c2 of
-          -- 转义
+          -- 转义：`\` 之前的原文已是第一段，转义本身从游标处开始累积
           Nothing => lexErr0At (lexSpanAt p) UnknownEscape
-          Just d => scanTemplateText (fuel - 1) multi (charsNext2 cs) (d :: acc) parts
-    else if multi && c == 34 then
-      if c2 == 34 && c3 == 34 then
-        let
-          -- 多行结束 `"""`：结束位置是三个引号之后（尾后），行/列/偏移都一致。
-          cs3 = charsNext2 (charsNext cs)
-        in OkC (reverse (flushText acc parts), cs3, charsPos cs3)
+          Just _ => scanTextEscaped (fuel - 1) multi cs (charsOffset cs) (charsSlice runStart cs)
+    else if c == 34 then if multi then if c2 == 34 && c3 == 34 then OkC (charsSlice runStart cs, cs) else scanTextRun (fuel - 1) multi (charsStep c cs) runStart else OkC (charsSlice runStart cs, cs) else if not multi && c == 10 then lexErr0At (lexSpanAt p) UnterminatedString else scanTextRun (fuel - 1) multi (charsStep c cs) runStart
+
+-- 已遇到第一个转义：`segStart` 是当前原文段的起点，`acc` 是逆序的分段。
+-- 每段原文仍是 `strSubstring`，转义只追加一个解码后的字符；随意分段，收尾一次 join。
+scanTextEscaped : Int -> Bool -> Chars -> Int -> String -> Check (String, Chars)
+scanTextEscaped fuel multi cs segStart prefix = scanTextEscapedGo fuel multi cs segStart [prefix]
+
+scanTextEscapedGo : Int -> Bool -> Chars -> Int -> List String -> Check (String, Chars)
+scanTextEscapedGo fuel multi cs segStart acc =
+  if fuel <= 0 then
+    icFuel "lexer"
+  else if charsEmpty cs then
+    lexErr0At (lexSpanAt (charsPos cs)) UnterminatedString
+  else
+    let
+      c = charsPeek cs
+      c2 = charsPeekAt 1 cs
+      c3 = charsPeekAt 2 cs
+      p = charsPos cs
+    in if c == 36 && c2 == 123 then
+      OkC (joinSegments acc (charsSlice segStart cs), cs)
+    else if c == 92 then
+      if c2 < 0 then
+        lexErr0At (lexSpanAt p) UnterminatedString
       else
-        scanTemplateText (fuel - 1) multi (charsStep c cs) (c :: acc) parts
-    else if not multi && c == 34 then
-      let
-        cs2 = charsStep c cs
-      in OkC (reverse (flushText acc parts), cs2, charsPos cs2)
-    else if not multi && c == 10 then lexErr0At (lexSpanAt p) UnterminatedString else scanTemplateText (fuel - 1) multi (charsStep c cs) (c :: acc) parts
+        case decodeEscape c2 of
+          Nothing => lexErr0At (lexSpanAt p) UnknownEscape
+          Just d => scanTextEscapedGo (fuel - 1) multi (charsNext2 cs) (charsOffset cs + 2) (strPack [d] :: charsSlice segStart cs :: acc)
+    else if c == 34 then if multi then if c2 == 34 && c3 == 34 then OkC (joinSegments acc (charsSlice segStart cs), cs) else scanTextEscapedGo (fuel - 1) multi (charsStep c cs) segStart acc else OkC (joinSegments acc (charsSlice segStart cs), cs) else if not multi && c == 10 then lexErr0At (lexSpanAt p) UnterminatedString else scanTextEscapedGo (fuel - 1) multi (charsStep c cs) segStart acc
+
+-- 逆序分段 + 末段 → 正序拼接（单次 `strConcatMany`）。
+joinSegments : List String -> String -> String
+joinSegments acc last = String.join "" (reverse (last :: acc))
 
 -- 洞内 token 扫描：从 `${` 之后开始，`{`/`}` 计深度，深度 0 的 `}` 不消费。
 -- 内部字符串/注释由 token 词法（`lexOneToken` / `skipTrivia`）整体跳过。
@@ -600,18 +676,18 @@ lexOneToken fuel cs =
       p = charsPos cs
       next = charsStep c cs
     in if c == 64 && startsWithVunaAt next then
-      case collectInternalIdent (fuel - 1) next [c] of
+      case collectInternalIdent (fuel - 1) (charsOffset cs) next of
         ErrC e => ErrC e
         OkC (name, cs2) => OkC (PTok (classifyIdent name) p, cs2)
     else if isIdentStart c then
-      case collectIdent (fuel - 1) next [c] of
+      case collectIdent (fuel - 1) (charsOffset cs) next of
         ErrC e => ErrC e
         OkC (name, cs2) => OkC (PTok (classifyIdent name) p, cs2)
     else if isDigit c then
       case digitRunIsFloat (fuel - 1) next of
         ErrC e => ErrC e
         OkC True =>
-          case collectFloat (fuel - 1) next [c] of
+          case collectFloat (fuel - 1) (charsOffset cs) next of
             ErrC e => ErrC e
             OkC (raw, cs2) => OkC (PTok (TFloat raw) p, cs2)
         OkC False =>
@@ -625,7 +701,7 @@ lexOneToken fuel cs =
     else if c == 96 then
       OkC (PTok (TSym "`") p, next)
     else if isOpChar c then
-      case collectOp (fuel - 1) next [c] of
+      case collectOp (fuel - 1) (charsOffset cs) next of
         -- 反引号中缀的定界符。`96` 不在 isOpChar 里（否则会与相邻符号粘成一个 token），
         -- 单独识别成 `TSym "`"`，由 parser 配对消费。
         ErrC e => ErrC e
@@ -640,7 +716,9 @@ lexStringToken fuel cs p =
   if fuel <= 0 then
     icFuel "lexer"
   else if charsPeek cs == 34 && charsPeekAt 1 cs == 34 then
-    case scanTemplateText (fuel - 1) True (dropOpeningNewline (charsNext2 cs)) [] [] of
+    let
+      body = dropOpeningNewline (charsNext2 cs)
+    in case scanTemplateText (fuel - 1) True body (charsOffset body) [] of
       ErrC e => ErrC e
       OkC (parts, cs2, endP) => OkC (PTok (TTmpl True parts endP) p, cs2)
   else
@@ -651,7 +729,7 @@ lexSingleStringToken fuel body p =
   if fuel <= 0 then
     icFuel "lexer"
   else
-    case scanTemplateText (fuel - 1) False body [] [] of
+    case scanTemplateText (fuel - 1) False body (charsOffset body) [] of
       ErrC e => ErrC e
       OkC (parts, cs2, endP) =>
         case parts of
@@ -755,8 +833,8 @@ lexComments source =
 --     `digitRunIsFloat` / `collectFloat` / `collectFrac`：每步消费 1 字符，1 步/字符；
 --   * `skipLineComment` / `skipBlockComment` / `skipTrivia*`：每步消费 1 字符，
 --     `skipTrivia` 每段注释额外记 1 步（注释长度 ≥ 2，均摊仍 ≤ 1）；
---   * `scanTemplateText` 的文本/转义分支：1–2 步/字符；`lexStringToken` /
---     `lexSingleStringToken` 各多 1 步固定开销；
+--   * `scanTemplateText` → `scanTextRun` / `scanTextEscapedGo` 的文本/转义分支：
+--     1–2 步/字符；`lexStringToken` / `lexSingleStringToken` 各多 1 步固定开销；
 --   * `lexHoleTokens`：每步或消费 token（≥ 1 字符）或交给上面某个扫描器（尾递归，不叠加）。
 -- 真正会**叠加**的只有嵌套：每层 `"${` 用 3 个字符建立、内层结束各扣 2 步 ⇒ 5 步/3 字符
 -- （≈ 1.67 步/字符），这是实测最坏比率（`test/Typed/LexerBudget.vuna`）；空串 `""` 等 2 字符
