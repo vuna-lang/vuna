@@ -6,17 +6,17 @@
 -- `dtCheckSourceIncremental`。
 --
 -- 纪律：会话只影响进程内的路径选择，绝不回退子进程。接口读不到或 `applied = False`
--- 时返回 `Nothing`，调用方 [Vuna.Test.InProc] 在同一进程内改走全量 `dtCheck` /
+-- 时返回 `Nothing`，调用方 [Test.App.InProc] 在同一进程内改走全量 `dtCheck` /
 -- `dtEvalFile`；两条进程内路径都不可用才算用例失败。
 --
 -- 返回值刻意不用 `Maybe (Check a)`：把 `Check` 放进 `Maybe` 再由别的模块解构会触发
 -- 精化器的 `TC_UnknownConstructorInCase` 误报。因此改用普通记录 `CheckSample` /
--- `EvalSample`，`Check` 的构造与解构只发生在 [Vuna.Test.InProc]。
+-- `EvalSample`，`Check` 的构造与解构只发生在 [Test.App.InProc]。
 --
 -- 会话本身是 `runSuite` 用 `MutRef.withMutRef` 分配的句柄，作为普通值传给进程内
 -- 探针：状态跨 case 复用、生命周期与一次 `runSuite` 相同；句柄本身可以继续传递或
 -- 存进记录，读写要求行里有 `MutOp` 标记。
-module Vuna.Test.Pipeline.Session where
+module Test.App.Pipeline.Session where
 
 import Base.Container.MutRef as MutRef
 import Base.Effect.Mut

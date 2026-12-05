@@ -1,5 +1,5 @@
 -- | 结构化诊断的期望与投影，供 `Test.Case` body 直接构造断言。
-module Vuna.Test.Pipeline.Diag where
+module Test.App.Pipeline.Diag where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -14,9 +14,9 @@ import Vuna.Compiler.Base.Diag
 import qualified Vuna.Compiler.Base.Diag.Format
 import Test.Env as TEnv
 import Test.Expect as TExpect
-import Vuna.Test.Pipeline.Action as Action
-import Vuna.Test.Pipeline.Env as VEnv
-import Vuna.Test.Expect
+import Test.App.Pipeline.Action as Action
+import Test.App.Pipeline.Env as VEnv
+import Test.App.Expect
 
 -- | `.diag.json` 路径 → 相对 test 根的目录；不是 `expected.diag.json` 时给空串。
 export caseRelOf : VEnv.Env -> String -> String

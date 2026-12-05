@@ -1,9 +1,9 @@
 -- | `vuna test`（suite 模式）的原生执行器：发现用例、并行调度、单 case 执行与结果汇总。
 --
--- 数据流：包 manifest `[test.family.*]` → [Vuna.Test.Suite.discoverCases] → 本模块执行每个 case →
+-- 数据流：包 manifest `[test.family.*]` → [Test.App.Suite.discoverCases] → 本模块执行每个 case →
 -- 结果 / 汇总 / JSON。golden / error / runtime / seed / steps 有 case 私有目录；lint /
--- check / fix 全进程内、不建 case 目录。用例模型在 [Vuna.Test.Suite]，进程内执行在
--- [Vuna.Test.InProc]，期望值比对在 [Vuna.Test.Expect]。
+-- check / fix 全进程内、不建 case 目录。用例模型在 [Test.App.Suite]，进程内执行在
+-- [Test.App.InProc]，期望值比对在 [Test.App.Expect]。
 --
 -- 并行模型：单进程 `Test.Engine`。`--jobs > 1` 且非 fail-fast 时按 `Test.Schedule`
 -- 的 LPT 分桶，桶体收成 `Eff []` 后 `parMapEffWith` 执行；`--shard` 在 discovery
@@ -16,7 +16,7 @@
 -- 目录，由 helper 做 `timeout ... >out 2>err`，Vuna 侧只读文件与退出码。
 --
 -- 结果缓存：没有。golden / error / steps 每次都真正执行，结果不落对象库。
-module Vuna.Test.Run where
+module Test.Run where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
@@ -28,10 +28,10 @@ import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Driver.Iface
 import qualified Vuna.Toolkit.Cli.Args
-import Vuna.Test.Expect
-import Vuna.Test.Lock as Lock
-import Vuna.Test.Pipeline.Env as VEnv
-import Vuna.Test.Pipeline.Session
+import Test.App.Expect
+import Test.App.Lock as Lock
+import Test.App.Pipeline.Env as VEnv
+import Test.App.Pipeline.Session
 import qualified Test.Bundle as TBundle
 import qualified Test.Case as TCase
 import qualified Test.Driver as TDriver
@@ -42,7 +42,7 @@ import qualified Test.HostReal as THostReal
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
-import Vuna.Test.Suite
+import Test.App.Suite
 import Test.Matrix as Matrix
 import qualified Test.Source as TSource
 import Vuna.Toolkit.SourceScan
@@ -544,7 +544,7 @@ removeTree path = processRunIn "/" ["rm", "-rf", path]
 -- 命中，只重编 Main.ml 并链接。模块集相同的 case 互相加速，模块集变化才付一次冷编译；
 -- 并发 worker 用桶内 `.lock` 串行化 sync + build，避免共享目录并发写。
 -- | 内部：run 级构建桶的互斥锁（跨 worker / 跨 run 共享同一个 `set-*` 目录）。
--- 锁协议在 `Vuna.Test.Lock`：runner 与 case DSL 共用同一份轮询 / 释放实现，这里只注入
+-- 锁协议在 `Test.App.Lock`：runner 与 case DSL 共用同一份轮询 / 释放实现，这里只注入
 -- 裸 `Fs` / `Process` / `Clock` 原语。
 lockOps : Member nFs FsOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => Lock.LockOps r
 lockOps = Lock.MkLockOps EffFs.fsMakeDirExclusive lockSleepUnit lockRemoveUnit lockEnsureUnit

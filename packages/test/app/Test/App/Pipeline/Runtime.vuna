@@ -1,5 +1,5 @@
 -- | 产物运行期（`.run.out` / `.run.err` / `.run.exit`）夹具的 `Test.Case` body。
-module Vuna.Test.Pipeline.Runtime where
+module Test.App.Pipeline.Runtime where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -12,9 +12,9 @@ import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host
 import Vuna.Compiler.Base.Common
-import Vuna.Test.Pipeline.Action as Action
-import Vuna.Test.Pipeline.Build as Build
-import Vuna.Test.Pipeline.Env as VEnv
+import Test.App.Pipeline.Action as Action
+import Test.App.Pipeline.Build as Build
+import Test.App.Pipeline.Env as VEnv
 
 -- | 执行编译 + build.sh + 产物，并断言退出码 / 输出片段。
 export runtimeBody : VEnv.Env -> Int -> String -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit

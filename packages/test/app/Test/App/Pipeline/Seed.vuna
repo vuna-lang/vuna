@@ -1,5 +1,5 @@
 -- | seed 编译器冒烟夹具的 `Test.Case` body。
-module Vuna.Test.Pipeline.Seed where
+module Test.App.Pipeline.Seed where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -9,9 +9,9 @@ import Base.Data.Unit
 import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
-import Vuna.Test.Pipeline.Action as Action
-import Vuna.Test.Pipeline.Build as Build
-import Vuna.Test.Pipeline.Env as VEnv
+import Test.App.Pipeline.Action as Action
+import Test.App.Pipeline.Build as Build
+import Test.App.Pipeline.Env as VEnv
 
 -- | 用 seed 编译器编译、build、执行，并比较产物输出。
 export seedBody : VEnv.Env -> Int -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
