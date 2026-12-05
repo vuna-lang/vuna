@@ -1,4 +1,4 @@
-# vuna-fmt：`fmt` 命令插件（二进制 `vuna-fmt`）。
+# vuna-fmt：源码格式化器与 `fmt` 命令插件（二进制 `vuna-fmt`）。
 [package]
 name = "vuna-fmt"
 
@@ -9,4 +9,17 @@ vuna-compiler = "../compiler"
 vuna-plugin-kit = "../plugin-kit"
 vuna-toolkit = "../toolkit"
 vuna-obs = "../obs"
+
+[export]
+modules = [
+  "Vuna.Fmt",
+  "Vuna.Fmt.Cli",
+  "Vuna.Fmt.Comment",
+  "Vuna.Fmt.Decl",
+  "Vuna.Fmt.Doc",
+  "Vuna.Fmt.Expr",
+  "Vuna.Fmt.Plugin",
+  "Vuna.Fmt.Spec",
+  "Vuna.Fmt.Util",
+]
 

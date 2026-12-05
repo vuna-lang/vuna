@@ -235,8 +235,9 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 - 入口二进制 `vuna`（`packages/cli/`）只做发现与路由：扫 `<exeDir>` / `$VUNA_EXEC_PATH` 上的
   `vuna-*` 插件，用 `--vuna-describe` 取回命令表，再把 argv 原样转交拥有该命令的插件进程。
   余下命令与 `Vuna.Cli.{Spec,Registry,Help}` 在 `packages/toolchain/`（二进制 `vuna-toolchain`）；
-  `fmt` / `lint` / `lsp` / `repl` 各自是独立插件包（`vuna-fmt` / `vuna-lint` / `vuna-lsp` / `vuna-repl`），
-  共享实现在 `packages/toolkit/`，JSON 在 `packages/json/`；命令面数据模型与纯解析在
+  `fmt` / `lint` / `lsp` / `repl` 各自是独立插件包（`vuna-fmt` / `vuna-lint` / `vuna-lsp` / `vuna-repl`；
+  `vuna-fmt` 同时拥有格式化引擎 `Vuna.Fmt.*`），共享实现在 `packages/toolkit/`，JSON 在
+  `packages/json/`；命令面数据模型与纯解析在
   `packages/plugin-kit/`（协议见 [cli.md](reference/cli.md) §0）。
 - `Vuna.Toolkit.Interp.interpretFile/evalExprInfoWithAux`（`PackageContext` 入参，
   实际 `Driver.Dt.Eval.dtEvalFile`）、`Vuna.Repl.runRepl`（`:type/:load/:reload/:browse`）、

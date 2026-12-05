@@ -49,7 +49,7 @@ import Vuna.Toolkit.SourceScan
 import Vuna.Json
 import Vuna.Lint
 import Vuna.Compiler.Driver.CompilerCli
-import Vuna.Cli.Fmt
+import Vuna.Fmt.Cli
 import Vuna.Inspect.Index as InspectIndex
 import Vuna.Inspect.Errors as InspectErrors
 import Vuna.Doc.Run

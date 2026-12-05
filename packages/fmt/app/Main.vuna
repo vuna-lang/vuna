@@ -1,7 +1,7 @@
 -- | vuna-fmt：格式化插件入口（`vuna fmt` 由入口进程发现并转交）。
 --
--- 命令面见 `Vuna.Cli.Fmt.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
-import Vuna.Cli.Fmt.Registry
+-- 命令面见 `Vuna.Fmt.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
+import Vuna.Fmt.Plugin
 import Obs as Obs
 import Base.Effect.Types as EffTypes
 import Base.Effect.Args as EffArgs
@@ -23,6 +23,6 @@ main =
   do
     sample <- sampleWanted
     _ <- if sample then pure (obsSampleStart "" 0) else pure 0
-    code <- Vuna.Cli.Fmt.Registry.runPlugin
+    code <- Vuna.Fmt.Plugin.runPlugin
     _ <- if sample then pure (obsSampleStop 0) else pure 0
     exitWith code

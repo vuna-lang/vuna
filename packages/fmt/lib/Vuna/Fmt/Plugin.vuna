@@ -1,8 +1,8 @@
 -- | `vuna-fmt` 插件入口：describe / help / 分发。
-module Vuna.Cli.Fmt.Registry where
+module Vuna.Fmt.Plugin where
 
-import Vuna.Cli.Fmt
-import Vuna.Cli.Fmt.Spec
+import Vuna.Fmt.Cli
+import Vuna.Fmt.Spec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help

@@ -19,10 +19,10 @@
 | `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` | `Vuna.Target.Wasm.*` |
 | `packages/cli` | `vuna` | `Vuna.Cli.*` | `Vuna.Cli.*`（入口独占） |
 | `packages/toolchain` | `vuna-toolchain` | `Vuna.*` / `Vuna.Cli.*` | `Vuna.Toolchain.*` |
-| `packages/toolkit` | `vuna-toolkit` | `Vuna.Toolkit.*` / `Vuna.Fmt.*` | `Vuna.Toolkit.*` |
+| `packages/toolkit` | `vuna-toolkit` | `Vuna.Toolkit.*` | `Vuna.Toolkit.*` |
 | `packages/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` | `Vuna.Plugin.*` |
 | `packages/dev` | `vuna-dev` | `Vuna.Dev.*` / `Vuna.Obs.*` / `Vuna.Checks.*` / `Vuna.GenErrors` / `Vuna.Cli.*` | `Vuna.Dev.*` |
-| `packages/fmt` | `vuna-fmt` | `Vuna.Cli.Fmt.*` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
+| `packages/fmt` | `vuna-fmt` | `Vuna.Fmt.*` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
 | `packages/lint` | `vuna-lint` | `Vuna.Lint.*` / `Vuna.Cli.Lint.*` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Cli.*`） |
 | `packages/lsp` | `vuna-lsp` | `Vuna.Lsp.*` / `Vuna.Cli.Lsp.*` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Cli.*`） |
 | `packages/repl` | `vuna-repl` | `Vuna.Repl.*` / `Vuna.Cli.Repl.*` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli.*`） |

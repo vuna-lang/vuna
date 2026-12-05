@@ -4,13 +4,13 @@
 --
 -- 一批文件在 worker 里各自完成「读 → 格式化 → 写」，结果保序回到调用线程报告。
 -- worker 用 `runFsResult` 安装自己的 fs handler；调用线程不再读 / 写，只做顺序报告。
-module Vuna.Cli.Fmt where
+module Vuna.Fmt.Cli where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Plugin.Err
-import Vuna.Cli.Fmt.Spec as FmtSpec
+import Vuna.Fmt.Spec as FmtSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Toolkit.SourceScan

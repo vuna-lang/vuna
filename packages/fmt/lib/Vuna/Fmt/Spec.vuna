@@ -1,5 +1,5 @@
 -- | `vuna-fmt` 的命令表（插件 `vuna-fmt` 的 describe 面）。
-module Vuna.Cli.Fmt.Spec where
+module Vuna.Fmt.Spec where
 
 import Vuna.Plugin.Command
 
