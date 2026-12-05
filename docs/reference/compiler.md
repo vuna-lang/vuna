@@ -192,7 +192,11 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 `seed-ocaml/` 闭包另含 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml`）；
 编译器直接使用 `prim_*`（无 manifest 能力/特权声明）。工具链模块不在此包。
 
-## 产品 CLI 工具链模块（`packages/cli/lib/`，不进 seed）
+## 产品 CLI 与工具链模块（不进 seed）
+
+模块按包分布：入口 `packages/cli`、共享库 `packages/toolkit`、命令实现 `packages/toolchain`、
+命令插件 `packages/{fmt,lint,lsp,repl,dev}`、测试 `packages/test`、JSON `packages/json`；
+下表只列主要入口，完整清单见各包 `[export].modules`。
 
 | 模块 | 职责 |
 | --- | --- |
@@ -207,8 +211,8 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Vuna.Search`（+ `Search.Types`/`Query`/`Run`） | 名称 / docstring / 类型检索（`vuna search`） |
 | `Vuna.Index`（+ `Index.Types`/`Scan`/`Query`/`Render`） | 源码符号索引（`vuna-dev map` / `vuna-dev api`；parse 级，进程内重建、不落对象库） |
 | `Vuna.Lsp`（+ `Lsp.Protocol`/`Diagnostics`/`Query`） | LSP 服务端（JSON-RPC over stdio；方法见 [tooling.md](tooling.md)） |
-| `Vuna.Json` | 最小 JSON 读写（LSP 用） |
-| `Vuna.TestRunner` | 包内测试运行器（`vuna test`） |
+| `Vuna.Json` | JSON 值模型 + Content-Length 帧 + JSON-RPC 信封 + 连接循环（LSP/REPL 共用） |
+| `Vuna.TestRunner` | 包内测试运行器（`packages/test/app`；`vuna test`） |
 
 这些模块永不进入 seed（见 [bootstrap.md](bootstrap.md) 的 TCB 边界）。
 

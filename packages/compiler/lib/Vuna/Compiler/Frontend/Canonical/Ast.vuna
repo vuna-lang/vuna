@@ -20,7 +20,7 @@ module Vuna.Compiler.Frontend.Canonical.Ast where
 --     与 `Frontend.Ast` 的声明顺序解耦：在 AST 中间插构造子不再改变既有 tag 的含义。
 --     tag 枚举只追加、不重排既有成员——那是 ABI 变更。
 --   * **字段按声明顺序**写（记录与 data 构造子同规则），解码按同一顺序消费。
---   * **自定界**：原子走 `Canonical.Bytes` 的文法（`#n;` / `i<n>;` /
+--   * **自定界**：原子走 `Vuna.Compiler.Base.Bytes` 的文法（`#n;` / `i<n>;` /
 --     `s<n>:<bytes>` / `b0|b1` / `[n:<items>` / `0|1<item>`），串接无歧义，
 --     不同 AST 不会编码成同一串。
 --   * **可选字段与列表有显式形状**：`Maybe` 是 `0` / `1<值>`，列表是
