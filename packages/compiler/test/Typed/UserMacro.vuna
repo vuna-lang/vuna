@@ -134,6 +134,7 @@ dottedBinderOk =
           case b.bindPat of
             PVar name _ =>
               case inner of
+                EVar innerName _ => startsWith "#macro" name && innerName == "${name}.x"
                 EField (EVar base _) field _ =>
                   startsWith "#macro" name && base == name && field == "x"
                 _ => False
