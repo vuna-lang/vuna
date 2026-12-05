@@ -106,6 +106,8 @@ export data TcErr(..) : Nat -> Type where
   LinearValueNeedsLinearBinder : String -> TcErr 1
   LinearTopLevel : String -> TcErr 1
   LinearCaptureEscapes : String -> TcErr 1
+  LinearInNonLinearType : String -> TcErr 1
+  LinearFieldNeedsLinearFamily : String -> String -> TcErr 2
   -- F3-1：效果运行入口仍有未处理效应（行必须为 Nil）。
   UnhandledEffects : String -> TcErr 1
   -- F3 B：release 构建里的 debug-only 构造（assert / todo）。
@@ -238,6 +240,8 @@ data TcCode : Type where
   TC_LinearValueNeedsLinearBinder : TcCode
   TC_LinearTopLevel : TcCode
   TC_LinearCaptureEscapes : TcCode
+  TC_LinearInNonLinearType : TcCode
+  TC_LinearFieldNeedsLinearFamily : TcCode
   TC_UnhandledEffects : TcCode
   TC_DebugConstructInRelease : TcCode
   TC_MainArity : TcCode
@@ -360,6 +364,8 @@ tcCodeOf (LinearTypeNeedsOne _) = TC_LinearTypeNeedsOne
 tcCodeOf (LinearValueNeedsLinearBinder _) = TC_LinearValueNeedsLinearBinder
 tcCodeOf (LinearTopLevel _) = TC_LinearTopLevel
 tcCodeOf (LinearCaptureEscapes _) = TC_LinearCaptureEscapes
+tcCodeOf (LinearInNonLinearType _) = TC_LinearInNonLinearType
+tcCodeOf (LinearFieldNeedsLinearFamily _ _) = TC_LinearFieldNeedsLinearFamily
 tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
 tcCodeOf (DebugConstructInRelease _) = TC_DebugConstructInRelease
 tcCodeOf (MainArity _) = TC_MainArity
@@ -537,6 +543,9 @@ tcTemplate TC_LinearValueNeedsLinearBinder =
   "linear value <0> can be bound or passed only at multiplicity 1"
 tcTemplate TC_LinearTopLevel = "top-level <0> has a linear type (linear values cannot be global)"
 tcTemplate TC_LinearCaptureEscapes = "lambda <0> captures a linear value that may escape"
+tcTemplate TC_LinearInNonLinearType =
+  "non-linear type constructor <0> cannot contain a linear value type"
+tcTemplate TC_LinearFieldNeedsLinearFamily = "field <0> of non-linear family <1> has a linear type"
 tcTemplate TC_UnhandledEffects =
   "row must be Nil here (the action still has unhandled effects: <0>)"
 tcTemplate TC_DebugConstructInRelease =
@@ -628,6 +637,8 @@ tcDesc TC_LinearValueNeedsLinearBinder =
   "线性值只能在用量为 1 的 binder 处绑定或传递"
 tcDesc TC_LinearTopLevel = "顶层定义不能是线性类型"
 tcDesc TC_LinearCaptureEscapes = "lambda 捕获线性值且可能逃逸"
+tcDesc TC_LinearInNonLinearType = "线性值不能进入非线性类型构造子"
+tcDesc TC_LinearFieldNeedsLinearFamily = "非线性族的字段不能是线性类型"
 tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
 tcDesc TC_DebugConstructInRelease = "release 构建里使用 assert、todo 等 debug-only 构造"
 tcDesc TC_MainArity = "main 带形参（入口必须零参）"

@@ -1,0 +1,9 @@
+-- 负例：非线性族的 rig-1 字段（族值可复制，一次性承诺不可靠）。
+linear data Token : Type where
+  MkToken : (1 n : Int) -> Token
+
+data Box : Type where
+  MkBox : (1 x : Token) -> Box
+
+main : Int
+main = 0
