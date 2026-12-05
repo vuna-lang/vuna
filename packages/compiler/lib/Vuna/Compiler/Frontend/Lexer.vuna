@@ -16,6 +16,7 @@ module Vuna.Compiler.Frontend.Lexer where
 --     位置仍是绝对源码位置）——parser 直接拿这段 token 解析成表达式，无需二次词法。
 -- 洞内注释（`--` / `{- -}`）随洞 token 一起被 `skipTrivia` 跳过：插值洞里的注释
 -- **不进入 AST / 注释表**（fmt 会丢失它们），这是已知边界，见 docs/reference/templates.md。
+import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
@@ -47,13 +48,22 @@ export record PTok(..) where
 export record Chars(..) where
   charsSource : String
   charsOffset : Int
-  charsLine : Int
-  charsCol : Int
+  -- | `line << 32 | col`：行、列各占 32 位，打包成一个字段，游标少一次记录字。
+  charsLineCol : Int
+
+-- | 新游标：源串开头（line 1 / col 1）。
+export charsStart : String -> Chars
+charsStart source = Chars source 0 4294967297
 
 -- | 游标当前位置的 `Pos`（结束偏移 = 起点，点位置）。只在产 token / 诊断时构造：
 --   游标本身不存 `Pos`，否则每个字符都要多分配一个 4 字段记录。
 export charsPos : Chars -> Pos
-charsPos cs = Pos cs.charsLine cs.charsCol cs.charsOffset cs.charsOffset
+charsPos cs =
+  Pos
+    (Bits.shr cs.charsLineCol 32)
+    (Bits.band cs.charsLineCol 4294967295)
+    cs.charsOffset
+    cs.charsOffset
 
 -- 游标原语：全部 O(1)。`strAt` 越界返回 -1，正好当 EOF 哨兵。
 export charsEmpty : Chars -> Bool
@@ -69,9 +79,11 @@ charsPeekAt k cs = strAt cs.charsSource (cs.charsOffset + k)
 export charsStep : Int -> Chars -> Chars
 charsStep c cs =
   if c == 10 then
-    Chars cs.charsSource (cs.charsOffset + 1) (cs.charsLine + 1) 1
+    let
+      nextLine = Bits.shr cs.charsLineCol 32 + 1
+    in Chars cs.charsSource (cs.charsOffset + 1) (Bits.bor (Bits.shl nextLine 32) 1)
   else
-    Chars cs.charsSource (cs.charsOffset + 1) cs.charsLine (cs.charsCol + 1)
+    Chars cs.charsSource (cs.charsOffset + 1) (cs.charsLineCol + 1)
 
 -- 消费当前位置的字符（读一次再推进）。
 export charsNext : Chars -> Chars
@@ -258,8 +270,16 @@ isTrailingSpaceByte c = c == 32 || c == 9 || c == 13
 
 -- | 源串里 `[start, 游标偏移)` 的切片。单段扫描的结果都是源串的连续片段，
 --   收尾只付一次拷贝，不建逐字符 cons。
+-- | 源串按 `[start, end)` 切片；token 体扫描用它，不构造中间 `Chars`。
+charsSliceAt : Int -> Int -> String -> String
+charsSliceAt start end source = strSubstring start (end - start) source
+
+-- | token 体（不含换行）扫描结束后的游标：偏移到 `end`，列同步前进。
+charsNoNewlineTo : Int -> Chars -> Chars
+charsNoNewlineTo end cs = Chars cs.charsSource end (cs.charsLineCol + (end - cs.charsOffset))
+
 charsSlice : Int -> Chars -> String
-charsSlice start cs = strSubstring start (charsOffset cs - start) cs.charsSource
+charsSlice start cs = charsSliceAt start (charsOffset cs) cs.charsSource
 
 -- 行注释正文：从 `--` 之后扫到行尾（不消费换行）；endP 是最后一个正文字符位置。
 -- 正文是源串的连续切片：`start` 是正文起点，`startP` 是空正文时的结束位置，
@@ -295,14 +315,18 @@ collectBlockBody fuel start cs depth =
 -- | 跳过行注释正文（`--` 之后），返回其后位置。
 export skipLineComment : Int -> Chars -> Check Chars
 skipLineComment fuel cs =
+  case lineCommentEnd fuel cs.charsSource cs.charsOffset of
+    ErrC e => ErrC e
+    OkC end => OkC (charsNoNewlineTo end cs)
+
+-- | 行注释正文的结束偏移（不消费换行；行/列在遇到换行前不变）。
+lineCommentEnd : Int -> String -> Int -> Check Int
+lineCommentEnd fuel source off =
   if fuel <= 0 then
     icFuel "lexer"
-  else if charsEmpty cs then
-    OkC cs
-  else
-    let
-      c = charsPeek cs
-    in if c == 10 then OkC cs else skipLineComment (fuel - 1) (charsStep c cs)
+  else if off >= strLength source then
+    OkC off
+  else if strAt source off == 10 then OkC off else lineCommentEnd (fuel - 1) source (off + 1)
 
 -- | 跳过块注释（`{-` 之后，depth 从 1 开始；可嵌套）。
 export skipBlockComment : Int -> Int -> Chars -> Check Chars
@@ -417,28 +441,39 @@ startsWithVunaAt cs =
 -- | 收集 `@vuna@` 内部名。`start` 是首字符（`@`）在源串里的偏移，整段一次切片。
 collectInternalIdent : Int -> Int -> Chars -> Check (String, Chars)
 collectInternalIdent fuel start cs =
+  case internalIdentEnd fuel cs.charsSource cs.charsOffset of
+    ErrC e => ErrC e
+    OkC end => OkC (charsSliceAt start end cs.charsSource, charsNoNewlineTo end cs)
+
+-- | `@vuna@` 内部名的结束偏移（标识符字符或 `@`）。
+internalIdentEnd : Int -> String -> Int -> Check Int
+internalIdentEnd fuel source off =
   if fuel <= 0 then
     icFuel "lexer"
-  else if charsEmpty cs then
-    OkC (charsSlice start cs, cs)
+  else if off >= strLength source then
+    OkC off
   else
     let
-      c = charsPeek cs
-    in if isIdentChar c || c == 64 then collectInternalIdent (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
+      c = strAt source off
+    in if isIdentChar c || c == 64 then internalIdentEnd (fuel - 1) source (off + 1) else OkC off
 
 -- | 收集一段标识符字符；`.` 不是标识符字符（点号名由 parser 按 token 合并，
 -- 见 `Frontend.Parser.expectDottedIdent`）。`start` 是首字符在源串里的偏移：
 -- 整段是连续切片，结束时一次 `strSubstring`。
 export collectIdent : Int -> Int -> Chars -> Check (String, Chars)
 collectIdent fuel start cs =
+  case identEnd fuel cs.charsSource cs.charsOffset of
+    ErrC e => ErrC e
+    OkC end => OkC (charsSliceAt start end cs.charsSource, charsNoNewlineTo end cs)
+
+-- | 标识符的结束偏移（`.` 不是标识符字符）。
+identEnd : Int -> String -> Int -> Check Int
+identEnd fuel source off =
   if fuel <= 0 then
     icFuel "lexer"
-  else if charsEmpty cs then
-    OkC (charsSlice start cs, cs)
-  else
-    let
-      c = charsPeek cs
-    in if isIdentChar c then collectIdent (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
+  else if off >= strLength source then
+    OkC off
+  else if isIdentChar (strAt source off) then identEnd (fuel - 1) source (off + 1) else OkC off
 
 -- 63 位宿主 int 的上界（2^62 - 1）。字面量累加超过它就无法表示：在词法期报
 -- `LX_IntLiteralOutOfRange`，不再让 `acc * 10 + d` 静默回绕成小值或负数。
@@ -449,19 +484,26 @@ maxIntLiteral = 4611686018427387903
 -- 因此 `4611686018427387903` 仍合法，`...904` 起报 `LX_IntLiteralOutOfRange`。
 export collectInt : Int -> Chars -> Int -> Check (Int, Chars)
 collectInt fuel cs acc =
+  case intLiteralEnd fuel cs.charsSource cs.charsOffset cs.charsLineCol cs.charsOffset acc of
+    ErrC e => ErrC e
+    OkC (n, end) => OkC (n, charsNoNewlineTo end cs)
+
+-- | 十进制字面量的结束偏移与累加值；越界在当前位置报 `LX_IntLiteralOutOfRange`。
+intLiteralEnd : Int -> String -> Int -> Int -> Int -> Int -> Check (Int, Int)
+intLiteralEnd fuel source off lineCol baseOff acc =
   if fuel <= 0 then
     icFuel "lexer"
-  else if charsEmpty cs then
-    OkC (acc, cs)
+  else if off >= strLength source then
+    OkC (acc, off)
   else
     let
-      c = charsPeek cs
+      c = strAt source off
     in if isDigit c then
       let
         d = c - 48
-      in if acc > (maxIntLiteral - d) / 10 then lexErr0At (lexSpanAt (charsPos cs)) IntLiteralOutOfRange else collectInt (fuel - 1) (charsStep c cs) (acc * 10 + d)
+      in if acc > (maxIntLiteral - d) / 10 then lexErr0At (lexSpanAt (charsPos (Chars source off (lineCol + (off - baseOff))))) IntLiteralOutOfRange else intLiteralEnd (fuel - 1) source (off + 1) lineCol baseOff (acc * 10 + d)
     else
-      OkC (acc, cs)
+      OkC (acc, off)
 
 -- ---------------------------------------------------------------
 -- 浮点字面量（`digits '.' digits`）
@@ -470,51 +512,70 @@ collectInt fuel cs acc =
 -- （含 `LX_IntLiteralOutOfRange` 语义）。这样普通整数路径没有额外分配。
 -- | 数字串后面是否紧跟「`.` + 数字」：是则整段按浮点字面量扫描，否则走整数路径。
 export digitRunIsFloat : Int -> Chars -> Check Bool
-digitRunIsFloat fuel cs =
+digitRunIsFloat fuel cs = digitRunIsFloatAt fuel cs.charsSource cs.charsOffset
+
+-- | 数字串之后是否紧跟 `.` + 数字。
+digitRunIsFloatAt : Int -> String -> Int -> Check Bool
+digitRunIsFloatAt fuel source off =
   if fuel <= 0 then
     icFuel "lexer"
-  else if charsEmpty cs then
+  else if off >= strLength source then
     OkC False
   else
     let
-      c = charsPeek cs
-    in if isDigit c then digitRunIsFloat (fuel - 1) (charsStep c cs) else if c == 46 then OkC (isDigit (charsPeekAt 1 cs)) else OkC False
+      c = strAt source off
+    in if isDigit c then digitRunIsFloatAt (fuel - 1) source (off + 1) else if c == 46 then OkC (isDigit (strAt source (off + 1))) else OkC False
 
 -- 收集 `digits '.' digits` 的原始文本（`start` 是首位数字在源串里的偏移）。
 -- | 收集浮点字面量 `digits . digits` 的原始文本；遇到 `.` 后交给 `collectFrac`。
 export collectFloat : Int -> Int -> Chars -> Check (String, Chars)
 collectFloat fuel start cs =
+  case floatBodyEnd fuel cs.charsSource cs.charsOffset of
+    ErrC e => ErrC e
+    OkC end => OkC (charsSliceAt start end cs.charsSource, charsNoNewlineTo end cs)
+
+-- | `digits '.' digits` 的结束偏移（`.` 后交给小数扫描）。
+floatBodyEnd : Int -> String -> Int -> Check Int
+floatBodyEnd fuel source off =
   if fuel <= 0 then
     icFuel "lexer"
-  else if charsEmpty cs then
-    OkC (charsSlice start cs, cs)
+  else if off >= strLength source then
+    OkC off
   else
     let
-      c = charsPeek cs
-    in if isDigit c then collectFloat (fuel - 1) start (charsStep c cs) else if c == 46 then collectFrac (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
+      c = strAt source off
+    in if isDigit c then floatBodyEnd (fuel - 1) source (off + 1) else if c == 46 then fracEnd (fuel - 1) source (off + 1) else OkC off
 
 -- | 收集浮点字面量的小数部分（`.` 已消费），遇到非数字即停止。
 export collectFrac : Int -> Int -> Chars -> Check (String, Chars)
 collectFrac fuel start cs =
+  case fracEnd fuel cs.charsSource cs.charsOffset of
+    ErrC e => ErrC e
+    OkC end => OkC (charsSliceAt start end cs.charsSource, charsNoNewlineTo end cs)
+
+-- | 小数部分的结束偏移。
+fracEnd : Int -> String -> Int -> Check Int
+fracEnd fuel source off =
   if fuel <= 0 then
     icFuel "lexer"
-  else if charsEmpty cs then
-    OkC (charsSlice start cs, cs)
-  else
-    let
-      c = charsPeek cs
-    in if isDigit c then collectFrac (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
+  else if off >= strLength source then
+    OkC off
+  else if isDigit (strAt source off) then fracEnd (fuel - 1) source (off + 1) else OkC off
 
 export collectOp : Int -> Int -> Chars -> Check (String, Chars)
 collectOp fuel start cs =
+  case opEnd fuel cs.charsSource cs.charsOffset of
+    ErrC e => ErrC e
+    OkC end => OkC (charsSliceAt start end cs.charsSource, charsNoNewlineTo end cs)
+
+-- | 运算符串的结束偏移。
+opEnd : Int -> String -> Int -> Check Int
+opEnd fuel source off =
   if fuel <= 0 then
     icFuel "lexer"
-  else if charsEmpty cs then
-    OkC (charsSlice start cs, cs)
-  else
-    let
-      c = charsPeek cs
-    in if isOpChar c then collectOp (fuel - 1) start (charsStep c cs) else OkC (charsSlice start cs, cs)
+  else if off >= strLength source then
+    OkC off
+  else if isOpChar (strAt source off) then opEnd (fuel - 1) source (off + 1) else OkC off
 
 -- ---------------------------------------------------------------
 -- 字符串 / 模板字面量
@@ -816,10 +877,10 @@ lexCharsUpToRev limit fuel acc cs =
 -- | 一次扫描的产物：token 流 + 注释表（源码顺序）。注释侧消费者（CST、
 -- `parseSourceWithComments`、`lexComments`）用这一份，避免第二次全量词法。
 export lexSourceWithComments : String -> Check (List PTok, List Comment)
-lexSourceWithComments source = lexCharsWith (sourceFuel source) [] (Chars source 0 1 1)
+lexSourceWithComments source = lexCharsWith (sourceFuel source) [] (charsStart source)
 
 export lexSource : String -> Check (List PTok)
-lexSource source = lexChars (sourceFuel source) (Chars source 0 1 1)
+lexSource source = lexChars (sourceFuel source) (charsStart source)
 
 export lexComments : String -> Check (List Comment)
 lexComments source =
