@@ -37,6 +37,10 @@ set m i v =
 export size : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Eff r Nat
 size m = pure (natFromInt (@vuna@prim_marrLen (raw m)))
 
+-- | 把当前内容复制成不可变数组（单次 O(n) 拷贝；快照与后续写入互不影响）。
+export toArray : {r : Row} -> {w : Member MutOp r} -> MutArray a -> Eff r (Array a)
+toArray m = pure (@vuna@prim_marrToArray (raw m))
+
 -- | 引入一个长度为 `cap`、元素全为 `init` 的作用域：结束时标记关闭、内容丢弃。
 export withMutArray : {a : Type} -> {b : Type} -> {r : Row} -> Nat -> a -> (MutArray a -> Eff (MutOp :: r) b) -> Eff r b
 withMutArray cap init body = dropEffHead (body (MutArray (@vuna@prim_marrNew (natToInt cap) init)))
