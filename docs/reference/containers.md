@@ -129,9 +129,9 @@
 | 项 | 内容 |
 | --- | --- |
 | 类型 | `Cursor r s a`（`MkCursor s (s -> Eff r (Maybe a, s))`；状态 `s` 对调用方隐藏） |
-| 角色 | 效应源上的可续读游标；源可以是 `List`、`stdinReadLine` / `stdinReadBytes`、`fsFileCursor` |
+| 角色 | 效应源上的可续读游标；源可以是 `List`、`stdinReadLine` / `stdinReadBytes`、`fsFileCursor`（有界预读，窗口 `max chunk 64 KiB`，不逐块重开文件） |
 | 表示 | 纯状态 + 一步函数；没有内部可变单元，游标可存进数据结构、跨作用域传 |
-| 复杂度 | `next` O(1) + 一步的效应代价；`takeC` / `foldC` 每元素一次 `next` |
+| 复杂度 | `next` O(1) + 一步的效应代价；`takeC` / `foldC` 每元素一次 `next`；`fsFileCursor` 的宿主读按预读窗口均摊到窗口内的块 |
 | 禁止用法 | 把游标当共享位置（`next` 返回前进后的**新**游标，旧游标仍指旧状态）；无界消费（库内只有带 `Int` 上界的 `takeC` / `foldC`）；期望纯 `Foldable`（消费要跑 `Eff r`，见 §4） |
 
 ### 3.2 下标
