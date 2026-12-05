@@ -1,5 +1,5 @@
 -- | `vuna-test` 的命令表（插件 `vuna-test` 的 describe 面）。
-module Vuna.Cli.Test.Spec where
+module Test.Spec where
 
 import Vuna.Plugin.Command
 

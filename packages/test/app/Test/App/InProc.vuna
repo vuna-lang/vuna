@@ -11,7 +11,7 @@
 --
 -- 仍在子进程的部分（构造上不可进程内，见 `docs/reference/testing.md` 的「进程绑定
 -- 岛」）：`build.sh`（ocamlopt 链接）、产物执行、`repl` / `lsp` / `seed` / 包管理器。
-module Vuna.Test.InProc where
+module Test.App.InProc where
 
 import Base.Container.MutRef as MutRef
 import Base.Effect.Mut
@@ -30,7 +30,7 @@ import Vuna.Toolkit.FixityCache
 import Vuna.Lint.Config
 import Vuna.Lint.Fix
 import Vuna.Lint.Rules
-import Vuna.Test.Pipeline.Session
+import Test.App.Pipeline.Session
 import Base.Effect.Types as EffTypes
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

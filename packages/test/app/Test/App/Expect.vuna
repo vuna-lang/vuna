@@ -11,7 +11,7 @@
 -- 夹具目录内的相对写法按 caseRel 补前缀；期望侧的 `<ROOT>` / `<BASE>` 占位符由
 -- `expandPlaceholders` 先展开。`--json` 下 `ErrC` 的诊断与其 children 在同一份
 -- 文档里并列，投影也平铺一层，顺序与输出一致。
-module Vuna.Test.Expect where
+module Test.App.Expect where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -23,7 +23,7 @@ import Vuna.Compiler.Base.Source
 import Vuna.Json
 
 -- | 一条比较结果。runner 把它翻译成自己的 `Assertion`；本模块不定义断言记录，
--- 避免与 `Vuna.Test.Run` 的 `Assertion` 字段名冲突。
+-- 避免与 `Test.Run` 的 `Assertion` 字段名冲突。
 export record ExpectDiff where
   -- | 比较项名字（`<名称> count` 或 `<名称>[<序号>]`）。
   diffName : String

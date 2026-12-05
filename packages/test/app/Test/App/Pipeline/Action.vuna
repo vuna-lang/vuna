@@ -3,7 +3,7 @@
 -- 外部世界走 `Test.Env.host*`（真实 / mock 由 `Test.Engine` 的宿主解释器决定）；
 -- check / interp / compile / lint / fix 这类编译器动作走 `TestActionOp`，在外层
 -- handler 链里执行。
-module Vuna.Test.Pipeline.Action where
+module Test.App.Pipeline.Action where
 
 import Base.Data.Bool
 import Base.Data.List
@@ -24,10 +24,10 @@ import Test.Env as TEnv
 import Test.Host
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
-import Vuna.Test.Pipeline.Env as VEnv
+import Test.App.Pipeline.Env as VEnv
 import Vuna.Toolkit.SourceScan
 import Vuna.Lint.Rules
-import Vuna.Test.InProc
+import Test.App.InProc
 
 -- | 读文本；文件不存在时给空串。
 export readText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
@@ -89,7 +89,7 @@ check path = TEnv.runScoped (scope (checkIn path))
 
 -- | 内部：check 的实际动作行。
 checkIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: EffCore.Nil) (Check (List Diagnostic))
-checkIn path = Vuna.Test.InProc.checkFile path
+checkIn path = Test.App.InProc.checkFile path
 
 -- | 全量进程内 interp。
 export interp : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
@@ -97,7 +97,7 @@ interp path = TEnv.runScoped (scope (interpIn path))
 
 -- | 内部：interp 的实际动作行。
 interpIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: EffCore.Nil) (Check String)
-interpIn path = Vuna.Test.InProc.interpFile path
+interpIn path = Test.App.InProc.interpFile path
 
 -- | 会话优先的 interp（不可用时同进程内回退全量）。
 export interpSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
@@ -105,7 +105,7 @@ interpSession env source = TEnv.runScoped (scope (interpSessionIn env source))
 
 -- | 内部：会话 interp 的实际动作行。
 interpSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Check String)
-interpSessionIn env source = Vuna.Test.InProc.interpFileSessioned env.envSession env.envBase source
+interpSessionIn env source = Test.App.InProc.interpFileSessioned env.envSession env.envBase source
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
 export checkSessionOnly : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
@@ -113,8 +113,7 @@ checkSessionOnly env source = TEnv.runScoped (scope (checkSessionOnlyIn env sour
 
 -- | 内部：会话 check 的实际动作行。
 checkSessionOnlyIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Check (List Diagnostic))
-checkSessionOnlyIn env source =
-  Vuna.Test.InProc.checkFileSessioned env.envSession env.envBase source
+checkSessionOnlyIn env source = Test.App.InProc.checkFileSessioned env.envSession env.envBase source
 
 -- | 进程内 compile 到输出目录。
 export compile : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, List Diagnostic))
@@ -122,7 +121,7 @@ compile path outDir = TEnv.runScoped (scope (compileIn path outDir))
 
 -- | 内部：compile 的实际动作行。
 compileIn : String -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: EffCore.Nil) (Check (Int, List Diagnostic))
-compileIn path outDir = Vuna.Test.InProc.compileFile path outDir
+compileIn path outDir = Test.App.InProc.compileFile path outDir
 
 -- | 进程内检查一个包目录。
 export checkPackage : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
@@ -130,7 +129,7 @@ checkPackage dir = TEnv.runScoped (scope (checkPackageIn dir))
 
 -- | 内部：包目录 check 的实际动作行。
 checkPackageIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: EffCore.Nil) (Check (List Diagnostic))
-checkPackageIn dir = Vuna.Test.InProc.checkPackageAt dir
+checkPackageIn dir = Test.App.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
 export checkSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Bool, Check (List Diagnostic))
@@ -139,7 +138,7 @@ checkSession env source = TEnv.runScoped (scope (checkSessionIn env source))
 -- | 内部：会话 check 的实际动作行。
 checkSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Bool, Check (List Diagnostic))
 checkSessionIn env source =
-  Vuna.Test.InProc.checkFileSessionedTracked env.envSession env.envBase source
+  Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
 
 -- | 进程内 lint。
 export lint : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Finding))
@@ -147,7 +146,7 @@ lint path = TEnv.runScoped (scope (lintIn path))
 
 -- | 内部：lint 的实际动作行。
 lintIn : String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (List Finding))
-lintIn path = Vuna.Test.InProc.lintFile path
+lintIn path = Test.App.InProc.lintFile path
 
 -- | 进程内 fix。
 export fix : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, String))
@@ -155,7 +154,7 @@ fix path text = TEnv.runScoped (scope (fixIn path text))
 
 -- | 内部：fix 的实际动作行。
 fixIn : String -> String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (Int, String))
-fixIn path text = Vuna.Test.InProc.fixFile path text
+fixIn path text = Test.App.InProc.fixFile path text
 
 -- | case 私有的 codegen 输出目录。
 export uniqueOutDir : VEnv.Env -> String -> String
