@@ -27,7 +27,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O6 | 生成单元默认注入 `# <line> "<包相对路径>"`（定义级；可能失败的调用点再发一条表达式级），**唯一默认开启的产物变化** | 让 `gdb` / `perf` / 异常回栈原生产生 `.vuna` 位置；代价是产物文本变化（基线/快照/seed rotation） |
 | O7 | `#line` 路径一律**包相对**且规范化 | 跨机器、跨目录逐字节可复现（绝对路径会破坏 determinism 与快照） |
 | O8 | 文本日志走 `log!` + `VUNA_LOG`（`dbg!` 已删除），不再产出结构化日志事件 | 单一文本通道：级别阈值 + scope 过滤 + text/jsonl 两种输出；规范见 [logging.md](logging.md) |
-| O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（`Domain.DLS`），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
+| O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按 `Domain.self_index` 注册到全局表，信号处理器不碰 `Domain.DLS`），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
 | O10 | 内存观测 = `Gc` 计数器差（便宜、确定）+ 可选的 `Gc.Memprof` 分配栈（level 3）+ 进程 RSS / 峰值 RSS（Linux `/proc/self/status` 的 `VmRSS` / `VmHWM`） | OCaml 5.5 的 `Unix` 没有 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
 | O11 | CDP 只做 **Profiler 子集**，但传输就是 CDP 客户端要的那一套：HTTP/1.1 发现端点 + WebSocket（`vuna-http` + `Http.WebSocket`），vuna 侧自持 SHA-1/base64 | 为浏览器协议补的是通用库（中立包 + base 的纯算法），不是框架特判 |
 | O12 | wasm / native 后端只提供**叶子原语**的 no-op 桩；`obsSpan` 应用 thunk 并返回结果，但不写计时事件 | 两个后端都不支持 trace 写入；thunk 语义与 OCaml 关闭路径一致，不能吞掉用户计算 |
