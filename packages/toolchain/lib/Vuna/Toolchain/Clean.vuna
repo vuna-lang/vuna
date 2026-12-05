@@ -6,12 +6,12 @@
 --
 -- `DIR` 默认 `.`，须是包根（有 `vuna.toml`）或 workspace 根；项目根由最近的
 -- `[workspace]` 决定。
-module Vuna.Clean where
+module Vuna.Toolchain.Clean where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Spec
+import Vuna.Toolchain.Commands
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.SkipDir
 import Vuna.Compiler.Base.Walk
@@ -169,7 +169,7 @@ cleanScopes label paths dry =
       pure 0
 
 -- | 内部：路径下的全部文件：不存在给空列表；文件给自身；目录递归遍历（跳过
--- [Vuna.Clean.skipCleanDir] 里的目录）。
+-- [Vuna.Toolchain.Clean.skipCleanDir] 里的目录）。
 filesUnder : Member nFs FsOp r => String -> Eff r (List String)
 filesUnder path =
   do
@@ -221,7 +221,7 @@ cleanError e =
 skipCleanDir : String -> Bool
 skipCleanDir name = skipDirIn SRClean name || isResultSibling name
 
--- | 内部：递归收集目录下的全部文件路径（跳过 [Vuna.Clean.skipCleanDir] 的目录）。
+-- | 内部：递归收集目录下的全部文件路径（跳过 [Vuna.Toolchain.Clean.skipCleanDir] 的目录）。
 -- 目录树是文件系统图（符号链接可成环），`fuel` 是显式守卫。
 walkFiles : Member nFs FsOp r => Int -> String -> Eff r (List String)
 walkFiles fuel dir =

@@ -1,11 +1,11 @@
 -- | 工具命令的统一错误出口：0（成功）/ 1（语义失败）/ 2（用法或前提不满足）。
 --
 -- 所有工具命令都从这里打印——文案前缀只有一处，退出码语义只有一处。参数解析错误由
--- [Vuna.Cli.Spec.parseCmdArgs] 给出文本，命令只负责选 1 还是 2。
-module Vuna.Cli.Err where
+-- [Vuna.Toolchain.Commands.parseCmdArgs] 给出文本，命令只负责选 1 还是 2。
+module Vuna.Toolchain.Err where
 
-import Vuna.Cli.Help
-import Vuna.Cli.Suggest
+import Vuna.Toolchain.Help
+import Vuna.Plugin.Suggest
 import Vuna.Plugin.Command
 import Vuna.Plugin.Help
 import Base.Effect.Console as EffConsole

@@ -365,7 +365,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
     同名栈合并计数、按栈名字典序排序；只含 CPU 采样；
   - `jsonl`：按文件顺序用 `Types.renderEventLine` 重写全部事件（键序固定），给 merge / 裁剪用。
 - `render`：单文件 HTML。**`--out` 强制**（HTML 体积大，省略时退出码 2 + 用法），写完打印
-  `wrote <path>`。约定（沿 `Vuna.Doc.Html`）：
+  `wrote <path>`。约定（沿 `Vuna.Toolchain.Doc.Html`）：
   - 数据只内嵌一次：`<script type="application/json" id="vuna-obs-data">`，内容是
     `renderJson` 的单行 JSON，`<` 经 `scriptSafe` 转成 `\u003c`（不会提前闭合 script）；
     页面其余文本先 HTML 转义；

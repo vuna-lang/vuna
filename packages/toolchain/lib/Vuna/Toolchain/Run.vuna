@@ -18,7 +18,7 @@
 -- 原样返回。`--target wasm` 用仓库自带的 JS 宿主跑 `<OUT>/main.wasm`
 -- （`wasm-host/run.mjs`，Node/V8；preopen 根 = 包目录），`--target native` 与 ocaml 一样
 -- 执行 `<OUT>/bin/<包名>`。目标没有可执行入口、构建被跳过导致产物缺失都是输入错误（exit 2）。
-module Vuna.Run where
+module Vuna.Toolchain.Run where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
@@ -26,7 +26,7 @@ import Vuna.Compiler.Driver.CompilerCli
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Spec
+import Vuna.Toolchain.Commands
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

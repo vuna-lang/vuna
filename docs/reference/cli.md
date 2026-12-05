@@ -10,15 +10,15 @@
 | `Vuna.Plugin.Err` / `Help` | `plugin-kit` | 错误出口与帮助渲染（表由调用方传入） |
 | `Vuna.Plugin.Describe` | `plugin-kit` | describe 协议 v1 的渲染与解析 |
 | `Vuna.Cli` / `Vuna.Cli.Discover` | `cli`（入口） | 命令发现、帮助总览、路由；只带 `help` / `version` |
-| `Vuna.Cli.Spec` | `toolchain` | 产品命令表（路径、分组、摘要、用法、flag 表）——**单一真源** |
-| `Vuna.Cli.Registry` | `toolchain` | 路径 → 实现接线表；插件入口（describe / help / dispatch） |
-| `Vuna.Cli.Help` | `toolchain` | 工具链侧帮助（`Spec` + 编译器命令转发） |
-| `Vuna.Toolkit.Cli.Args` | `toolchain` | 门面：解析失败转 `Check` 文案、工具侧已删 flag 提示、读盘守卫 |
-| `Vuna.Cli.Err` / `Suggest` | `toolchain` | 工具命令错误出口与建议 |
-| `Vuna.Cli.{Test,Fmt,Index,Repl,Suite,Dev}` | `toolchain` | 各命令族的参数校验与目录展开 |
-| `Vuna.Fmt` / `Vuna.Lint` / `Vuna.Doc` / … | `toolchain` | 工具实现 |
+| `Vuna.Toolchain.Commands` | `toolchain` | 产品命令表（路径、分组、摘要、用法、flag 表）——**单一真源** |
+| `Vuna.Toolchain.Wiring` | `toolchain` | 路径 → 实现接线表；插件入口（describe / help / dispatch） |
+| `Vuna.Toolchain.Help` | `toolchain` | 工具链侧帮助（`Spec` + 编译器命令转发） |
+| `Vuna.Toolkit.Cli.Args` | `toolkit` | 门面：解析失败转 `Check` 文案、工具侧已删 flag 提示、读盘守卫 |
+| `Vuna.Toolchain.Err` | `toolchain` | 工具命令错误出口 |
+| `Vuna.Cli.<Cmd>` | 各命令包 | 各命令族的参数校验与目录展开 |
+| `Vuna.Fmt` / `Vuna.Lint` / `Vuna.Toolchain.Doc` / … | `fmt` / `lint` / `toolchain` | 工具实现 |
 
-命令实现只调用 `Vuna.Cli.Spec.parseCmdArgs`：flag 表来自命令表，未知 flag 的校验与
+命令实现只调用 `Vuna.Toolchain.Commands.parseCmdArgs`：flag 表来自命令表，未知 flag 的校验与
 帮助文本不会各写一份。新增命令 = 命令表一条 + Registry 一条；`packages/cli/test/steps/14_cli.steps`
 逐条跑 `vuna help <path>` 与分组命令，漏接线会红。
 
@@ -100,7 +100,7 @@ vuna help [<command>...]
 ```text
 vuna test [DIR] [--all]         测试入口（包内 typed / family / steps；--inventory / --audit-ledger 走账本）
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
-                                              （实现 `Vuna.Inspect.Index`，steps 的 `cli:` 也用它）
+                                              （实现 `Vuna.Toolchain.Inspect.Map`，steps 的 `cli:` 也用它）
 vuna-dev api <Module.name>          模块签名面
 vuna-dev goal <file.vuna>           洞的目标与上下文
 vuna-dev errors list [PREFIX] | errors explain <CODE> | errors gen [ROOT]   错误码查询 / 文档生成

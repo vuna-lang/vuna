@@ -8,7 +8,7 @@ import Base.Data.String as String
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes
-import Vuna.Cli.Err
+import Vuna.Toolchain.Err
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Macro
