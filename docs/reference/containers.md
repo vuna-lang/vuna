@@ -152,7 +152,7 @@
 | --- | --- |
 | 类型 | `Vec n a`；构造子 `Nil` / `(::)`，索引 `n` 在前；`n` 与 `a` 都是 Rig0，运行时擦除 |
 | 角色 | 长度进类型的顺序向量；`Fin n` 做全安全索引 |
-| 表示 | 元素数组（`Base.Data.Vec` 里的 `_vecFlatMarker` 表示标记）；构造子在 lowering 落成空数组 / 位置 0 插入 |
+| 表示 | 元素数组（`Base.Data.Vec` 里的 `_VecFlatMarker` 表示标记）；构造子在 lowering 落成空数组 / 位置 0 插入 |
 | 复杂度 | `vhead` O(1)；`get` / `vlen` **O(1)**（数组下标 / 长度）；`vtail` O(n)（复制去掉首元素后的数组）；`getMaybe` O(1)；`tabulate` O(n)；`vecToList` O(n)；结构 `case` 匹配按长度分支，`(::)` 分支的尾是 O(n) 复制 |
 | 实例 | `Functor (Vec n)` / `Foldable (Vec n)` / `Eq` / `Show`（都经元素数组实现）；没有 `Traversable` / `Ord` / `Hashable` |
 | 禁止用法 | 围绕 `(::)` 写长链结构递归（每次构造/取尾都复制整块，总代价 O(n²)）；把 `tabulate` 用在需要随机读源数据的算法里（第 `i` 项只能经 `f i` 生成）；假定 `Eq` / `Show` 比较是 O(1)（它们先转成数组再逐项比较 / 展示） |
@@ -240,21 +240,21 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 类型 | `newtype MutArray a`；`new : Nat -> a -> Eff r (MutArray a)` / `get` / `set` / `size` / `withMutArray` / `withMutArrayPure` |
+| 类型 | `newtype MutArray a`；`new : Nat -> a -> Eff r (MutArray a)` / `get` / `set` / `size` / `toArray` / `withMutArray` / `withMutArrayPure` |
 | 角色 | 定长原地数组；构建期批量写 |
 | 表示 | 隐藏的 `@vuna@MArray a`（普通数组） |
-| 复杂度 | `new` O(容量)（填 `init`）；`get` / `set` / `size` O(1) |
+| 复杂度 | `new` O(容量)（填 `init`）；`get` / `set` / `size` O(1)；`toArray` O(n)（复制成快照） |
 | 禁止用法 | 越界读写（宿主 trap）；跨线程共享；把句柄当不可变值传出去后假定内容不变；指望追加（定长，没有 `push`；要变长用 `MutDynArray`） |
 
 #### `MutVec n a`
 
 | 项 | 内容 |
 | --- | --- |
-| 类型 | `newtype MutVec : Nat -> Type -> Type`（`MkMutVec`）；`new : Vec n a -> Eff r (MutVec n a)` / `get` / `set` / `size` / `withMutVec` / `withMutVecPure` |
+| 类型 | `newtype MutVec : Nat -> Type -> Type`（`MkMutVec`）；`new : Vec n a -> Eff r (MutVec n a)` / `get` / `set` / `size` / `toVec` / `withMutVec` / `withMutVecPure` |
 | 角色 | 类型层定长的原地向量；越界在编译期排除 |
 | 表示 | 隐藏的 `@vuna@MArray a`；`n` 是 Rig0 擦除索引（不占字段） |
-| 复杂度 | `new` O(n)（种子经 `vecToList` 中转再复制）；`get` / `set` / `size` O(1) |
-| 禁止用法 | 跨线程共享；把 `new` 放在热路径（每次都要走 `Vec → List → MArray`）；期望「改完回 `Vec`」（当前没有 `toVec`，见 §5）；用运行时 `Nat` 下标（只有 `Fin n`） |
+| 复杂度 | `new` O(n)（种子数组单次拷贝）；`toVec` O(n)（复制成快照）；`get` / `set` / `size` O(1) |
+| 禁止用法 | 跨线程共享；把 `new` / `toVec` 放在热路径（每次 O(n) 复制整块）；用运行时 `Nat` 下标（只有 `Fin n`） |
 
 #### `MutDynArray a`
 
@@ -357,16 +357,15 @@ withMutDynArrayPure  : (MutDynArray a -> Eff (MutOp :: Nil) b) -> b
 | --- | --- | --- |
 | `List a` | `MutDynArray a` | `toList` 可用 |
 | `Array a` | `MutDynArray a` | `Array.fromDynArray` 可用 |
-| `Array a` | `MutArray a` | 没有 `toArray`（缺口） |
-| `Vec n a` | `MutVec n a` | 没有 `toVec`（缺口） |
+| `Array a` | `MutArray a` | `toArray` 可用 |
+| `Vec n a` | `MutVec n a` | `toVec` 可用 |
 | `String` | `MutBuffer` | `toString` 可用 |
 
 - `MutBuffer.toString` 是取快照；`MutDynArray` 的冻结是 `toList` / `Array.fromDynArray`。
-- **剩余缺口**：`MutArray.toArray`、`MutVec.toVec`。`MutArray` 可以逐项 `get` 写进
-  `MutDynArray` 再 `Array.fromDynArray`（O(n)，两次拷贝）；`Vec` 没有 `fromList`，只能用
-  `tabulate` 重建。
-- `MutVec.new` 走的是 `vecToList` 中转（`Vec → List → MArray`），所以「`Vec` → 改 → 回
-  `Vec`」既贵又没有回程 API。需要原地改 `Vec` 时先确认这条路径的 O(n) 成本可接受。
+- `MutArray.toArray` / `MutVec.toVec` 与其它 `Mut*` 操作一样要求 `MutOp`，只能在 `with*` 作用域内调用；
+  两者都是单次 O(n) 拷贝，快照与后续写入互不影响。
+- `MutVec.new` 从种子数组单次拷贝；「`Vec` → 改 → 回 `Vec`」是两次 O(n) 拷贝
+  （`new` + `toVec`），不共享底层数组。
 
 ## 6. 新增成员的原则
 

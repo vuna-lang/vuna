@@ -2,7 +2,7 @@
 --
 -- 越界在编译期不可能，运行时没有边界检查。存储是定长数组，`set` 写穿同一块存储，
 -- 不返回新向量。分配与读写要求 `Member MutOp r`，`withMutVec` 在结束时关闭标记。
--- 长度索引是 Rig0（运行时擦除），运行时长度来自种子 `Vec n a` 的构造子结构。
+-- 长度索引是 Rig0（运行时擦除），运行时长度就是存储数组的长度。
 --
 -- 句柄是 newtype：`n` 不参与运行时字段，record 参数的 kind 无法从字段反推；
 -- 显式 kind `Nat -> Type -> Type` 把它固定在类型层，newtype 让表示就是字段本身。
@@ -20,9 +20,13 @@ import Base.Data.Vec
 export newtype MutVec : Nat -> Type -> Type where
   MkMutVec : {n : Nat} -> {a : Type} -> @vuna@MArray a -> MutVec n a
 
+-- | 从种子复制出独立存储：单次数组拷贝，不共享种子数组。
+seedStorage : {n : Nat} -> {a : Type} -> Vec n a -> MutVec n a
+seedStorage seed = MkMutVec (@vuna@prim_marrFromArray (@vuna@prim_vecToArray seed))
+
 -- | 分配一个内容来自种子 `Vec n a` 的向量。
 export new : {n : Nat} -> {a : Type} -> {r : Row} -> {w : Member MutOp r} -> Vec n a -> Eff r (MutVec n a)
-new seed = pure (MkMutVec (@vuna@prim_marrFromList (vecToList seed)))
+new seed = pure (seedStorage seed)
 
 -- | 按 `Fin n` 读元素。
 export get : {n : Nat} -> {a : Type} -> {r : Row} -> {w : Member MutOp r} -> MutVec n a -> Fin n -> Eff r a
@@ -45,9 +49,15 @@ size m =
   case m of
     MkMutVec arr => pure (natFromInt (@vuna@prim_marrLen arr))
 
+-- | 把当前内容复制成 `Vec n a`（单次数组拷贝；快照与后续写入互不影响）。
+export toVec : {n : Nat} -> {a : Type} -> {r : Row} -> {w : Member MutOp r} -> MutVec n a -> Eff r (Vec n a)
+toVec m =
+  case m of
+    MkMutVec arr => pure (@vuna@prim_vecFromArray (@vuna@prim_marrToArray arr))
+
 -- | 引入一个内容来自种子 `Vec n a` 的作用域：结束时标记关闭、内容丢弃。
 export withMutVec : {n : Nat} -> {a : Type} -> {b : Type} -> {r : Row} -> Vec n a -> (MutVec n a -> Eff (MutOp :: r) b) -> Eff r b
-withMutVec seed body = dropEffHead (body (MkMutVec (@vuna@prim_marrFromList (vecToList seed))))
+withMutVec seed body = dropEffHead (body (seedStorage seed))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃向量。
 export withMutVecPure : {n : Nat} -> {a : Type} -> {b : Type} -> Vec n a -> (MutVec n a -> Eff (MutOp :: Nil) b) -> b
