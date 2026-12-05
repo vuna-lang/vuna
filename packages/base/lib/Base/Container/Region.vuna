@@ -31,7 +31,7 @@ unwrap (MkRegion h) = h
 -- | 分配一个空 region 并在作用域内交出令牌；`body` 对 `s` 全称量化，必须恰好消费令牌
 -- （写操作链的末端是 `finish` / `release`，或 `snapshot` 解构后再消费）。
 export withRegion : {a : Type} -> ({s : Type} -> (1 r : Region s) -> a) -> a
-withRegion body = body (MkRegion (@vuna@prim_mbufNew (natToInt 0)))
+withRegion body = body (MkRegion (@vuna@prim_regionNew (natToInt 0)))
 
 -- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
 export appendByte : {s : Type} -> (1 r : Region s) -> Int -> Region s
@@ -49,15 +49,19 @@ appendString r str =
     h2 = @vuna@prim_regionAppend h str
   in MkRegion h2
 
--- | 消费令牌取当前内容的快照（之后不能再写）；内容复制成新串，region 存储被丢弃。
+-- | 消费令牌取当前内容的快照；内容复制成新串，region 存储立即归还（native `munmap`；
+-- GC 后端等下一次收集）。
 export finish : {s : Type} -> (1 r : Region s) -> String
-finish (MkRegion h) = @vuna@prim_mbufToString h
+finish (MkRegion h) = @vuna@prim_regionFinish h
 
 -- | 显式 drop：消费令牌并丢弃内容，不复制快照。内容从这一刻起不可再读，
 -- 存储可以在这一点回收（GC 后端等下一次收集；非 GC 后端在释放点归还）。
 -- 用于「构造到一半决定不要了」的出口，避免为丢弃的缓冲付一次 `finish` 拷贝。
 export release : {s : Type} -> (1 r : Region s) -> Unit
-release (MkRegion _) = MkUnit
+release (MkRegion h) =
+  let
+    _ = @vuna@prim_regionRelease h
+  in MkUnit
 
 -- | 取快照并保留令牌（继续追加时用）；`MkSnapshot r s` 解构后 `r` 仍可写。
 export snapshot : {s : Type} -> (1 r : Region s) -> Snapshot s
