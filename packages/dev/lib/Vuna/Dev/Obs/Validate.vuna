@@ -6,19 +6,19 @@
 -- 且 `args.allocWords`（若有）必须是整数；`ph:"C"` 必须有整数
 -- `args.value`；采样事件必须有字符串数组 `args.stack`；`vuna.*` 名字必须在词汇表内
 -- （`vuna.mark.*` 前缀放行），非 `vuna.` 前缀一律
--- 放行；文件截断的 warning 由 [Vuna.Obs.Read] 产出，这里只转发、不升级为 error。
+-- 放行；文件截断的 warning 由 [Vuna.Dev.Obs.Read] 产出，这里只转发、不升级为 error。
 --
 -- `cat` 只作信息字段不校验；时间戳单调只看同一 `pid` / `tid`，跨进程不比较；span 嵌套是否
 -- 与 `args.parent` 一致留给 summarize 的折叠规则，这里不重复判定。规范见
 -- `docs/reference/observability.md` §3（事件模型）与 §7 `validate`。
-module Vuna.Obs.Validate where
+module Vuna.Dev.Obs.Validate where
 
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Json
-import Vuna.Obs.Read
-import Vuna.Obs.Types
+import Vuna.Dev.Obs.Read
+import Vuna.Dev.Obs.Types
 import Base.Effect.Types as EffTypes
 import Base.Effect.Fs as EffFs
 

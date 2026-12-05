@@ -111,7 +111,7 @@ vuna-dev obs run|summarize|validate|convert|render|merge|symbols|serve
 **为什么这样分组**：顶层只放「用户在自己项目上会跑的命令」。conformance suite 的
 family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生成都只对 vuna 仓库成立，
 放进 `dev` 后产品帮助只有十几行。边界由 `checks/lib/product-boundary.sh` 守卫：
-产品侧模块不得 import `Vuna.Cli.Dev`，顶层分发表是唯一同时接两侧的地方。
+产品侧模块不得 import `Vuna.Dev.Cli`，顶层分发表是唯一同时接两侧的地方。
 
 ## 2. flag 词汇
 

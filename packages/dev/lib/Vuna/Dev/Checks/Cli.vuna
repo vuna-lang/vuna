@@ -2,14 +2,14 @@
 --
 -- 脚本都以仓库根为 cwd、`$1` 是本次输出目录（`.ci/checks/<name>`），环境由当前
 -- devShell 提供；本模块只做参数校验、环境能力检查与并行调度，不复制脚本逻辑。
-module Vuna.Cli.Checks where
+module Vuna.Dev.Checks.Cli where
 
 import Vuna.Toolchain.Commands
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Dev.Commands as DevSpec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Err
-import Vuna.Checks.Registry
+import Vuna.Dev.Checks.Catalog
 import Vuna.Compiler.Base.Common
 import Base.Thread.Par as Par
 import Base.Effect.Clock as EffClock

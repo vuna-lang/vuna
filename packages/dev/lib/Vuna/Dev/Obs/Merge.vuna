@@ -21,7 +21,7 @@
 -- （`t0` 排序 + 组内文件序），跨机器合并不保证（分组本身就是不混排这些时钟的理由）。
 --
 -- 输出：`--out` 省略 → stdout；否则先建父目录、写文件，再打印 `wrote <path> (<N> trace(s))`。
-module Vuna.Obs.Merge where
+module Vuna.Dev.Obs.Merge where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -31,11 +31,11 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Dev.Commands as DevSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Json
-import Vuna.Obs.Read
-import Vuna.Obs.Types
+import Vuna.Dev.Obs.Read
+import Vuna.Dev.Obs.Types
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes

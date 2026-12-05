@@ -1,12 +1,12 @@
 -- | `vuna-dev obs` 的规范事件模型（schema `vuna-obs 1`），外加纯解析与渲染原语。
 -- 规范的唯一来源是 `docs/reference/observability.md` §3（事件模型）与 §3.3（事件名词汇表）。
 --
--- 本模块只有纯函数：不做 I/O、不读文件（读盘在 [Vuna.Obs.Read]），无 `Eff`。缺字段分两层：
+-- 本模块只有纯函数：不做 I/O、不读文件（读盘在 [Vuna.Dev.Obs.Read]），无 `Eff`。缺字段分两层：
 -- 结构身份字段（`ph` / `pid` / `tid` / `name`）缺失就是解析错误，错误文案带行号；schema
 -- 语义字段（`ts` / `dur` / `args.value` / `args.stack` / `args.text`）在这里保留为 `Maybe`
--- 或原始 `args`，由 [Vuna.Obs.Validate] 报 error。事件名词汇表只在本模块写一份，
+-- 或原始 `args`，由 [Vuna.Dev.Obs.Validate] 报 error。事件名词汇表只在本模块写一份，
 -- validate 只消费它，不复制字面量。
-module Vuna.Obs.Types where
+module Vuna.Dev.Obs.Types where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Ir.Passes as Passes

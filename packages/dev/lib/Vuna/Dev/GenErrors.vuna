@@ -7,7 +7,7 @@
 -- 规则派生：`FX_` + 规则名去掉 `-`。
 --
 -- 纯数据渲染，不读文件、不跑类型检查；生成物不纳入 git。
-module Vuna.GenErrors where
+module Vuna.Dev.GenErrors where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
