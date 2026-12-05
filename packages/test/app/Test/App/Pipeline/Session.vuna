@@ -19,7 +19,7 @@
 module Test.App.Pipeline.Session where
 
 import Base.Container.MutRef as MutRef
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Dt.Aux
 import Vuna.Compiler.Driver.Dt.Eval
@@ -28,7 +28,7 @@ import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv

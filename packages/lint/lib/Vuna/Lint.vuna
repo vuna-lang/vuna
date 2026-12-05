@@ -16,7 +16,7 @@ import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs
 import Base.Effect.Console as EffConsole
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin

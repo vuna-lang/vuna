@@ -2,7 +2,7 @@
 import Base.Container.MutRef as MutRef
 import Base.Data.List as List
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Class.Monad
 
 record Holder where

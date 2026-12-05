@@ -1,6 +1,6 @@
 -- MutVec：类型层定长的原地向量；Fin 下标，越界在编译期不可能。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutVec as MutVec
 import Base.Data.Vec
 import Base.Data.Fin

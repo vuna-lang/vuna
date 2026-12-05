@@ -32,7 +32,7 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
 -- program 里的定义必须有签名（REPL 用户逐行输入签名）；表达式在程序的环境

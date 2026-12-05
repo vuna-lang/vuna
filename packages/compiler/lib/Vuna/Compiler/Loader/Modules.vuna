@@ -19,7 +19,7 @@ import Vuna.Compiler.Frontend.Lexer
 import Base.Class.Eq as Eq
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- 显式 import 与自动注入的 Prelude（隐式 import）分开保存：
 -- 名字解析与 codegen 拓扑序用 all；模块重导出/include 只认显式 import。
@@ -432,8 +432,8 @@ exportsOfIn tbl name =
     Just m => OkC (moduleExportsOf m)
     Nothing => missingModule name
 
--- | 把 import 里写的路径名（`Base.Effect.Types`）归一成真实模块名
--- （`Base.Effect.Types`）。加载后的模块表按真实模块名索引，后续按 import 名查模块表的地方
+-- | 把 import 里写的路径名（`Base.Effect.CoreApi`）归一成真实模块名
+-- （`Base.Effect.CoreApi`）。加载后的模块表按真实模块名索引，后续按 import 名查模块表的地方
 -- （未使用 import 告警、层检查、构造子族查找）必须看到同一套名字。
 export normalizeImports : List Module -> List Import -> List Import
 normalizeImports modules [] = []

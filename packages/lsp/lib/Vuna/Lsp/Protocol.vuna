@@ -13,7 +13,7 @@ module Vuna.Lsp.Protocol where
 import Vuna.Compiler.Base.Common
 import Vuna.Json
 import Base.Effect.Console as EffConsole
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 export module Vuna.Json.Frame
 export module Vuna.Json.Rpc
 

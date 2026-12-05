@@ -11,4 +11,4 @@ guard = do
   pure v
 
 main : Int
-main = runError (catchError guard (\_ => pure 42)) (\_ => 0) (\v => v)
+main = foldError (catchError guard (\_ => pure 42)) (\_ => 0) (\v => v)

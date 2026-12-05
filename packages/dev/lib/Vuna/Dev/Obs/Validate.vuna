@@ -19,7 +19,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Json
 import Vuna.Dev.Obs.Read
 import Vuna.Dev.Obs.Types
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Fs as EffFs
 
 -- | 一条校验问题：严重级别 + 行号（0 = 与具体行无关）+ 消息。

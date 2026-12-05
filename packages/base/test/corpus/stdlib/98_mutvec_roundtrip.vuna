@@ -6,7 +6,7 @@ import Base.Data.Fin
 import Base.Data.Nat
 import Base.Data.Vec as Vec
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 
 seed : Vec 3 Int
 seed = Vec.tabulate 3 (\i => natToInt (finToNat i) + 1)

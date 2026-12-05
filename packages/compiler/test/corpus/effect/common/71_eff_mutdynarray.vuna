@@ -1,6 +1,6 @@
 -- MutDynArray：push 原地追加（容量按倍数增长）、get/set/size/clear。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutDynArray as MutDynArray
 import Base.Data.Nat
 import Base.Class.Monad

@@ -9,7 +9,7 @@
 import Vuna.Cli
 import Base.Class.Monad as Monad
 import Obs as Obs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Tty as EffTty
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit

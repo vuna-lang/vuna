@@ -18,7 +18,7 @@ import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Clock
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 
 -- | 子进程请求：argv、工作目录、超时（秒；`0` = 不限）与是否把 stderr 并入 stdout。
 export record ProcRequest where

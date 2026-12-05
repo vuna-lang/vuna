@@ -62,12 +62,12 @@ instance Applicative (State s) where
       )
 
 -- | 取当前状态（结果与状态相同）。
-export get : State s s
-get = State (\s => (s, s))
+export getPure : State s s
+getPure = State (\s => (s, s))
 
 -- | 替换状态，返回占位结果 `0`（签名 `State s Int`）。
-export put : s -> State s Int
-put s = State (\_ => (0, s))
+export putPure : s -> State s Int
+putPure s = State (\_ => (0, s))
 
 -- | 用 `f` 变换状态，返回占位结果 `0`。
 export modify : (s -> s) -> State s Int

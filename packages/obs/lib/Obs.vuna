@@ -15,7 +15,7 @@ module Obs where
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Effect.Core
-import Base.Effect.Types
+import Base.Effect.CoreApi
 import Base.Class.Monad
 import Base.Class.Ord
 

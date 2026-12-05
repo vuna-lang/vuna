@@ -310,7 +310,7 @@ Core `TPi`（增加效应域或引入新形式）、行合一半路（row variab
      `Try sub k -> k (handleScoped sub)`，标签就是 `Named n ExnOp`，不再需要标记类型或
      `Row` 参数。族形状不符（显式参数不是类型，如 `Boom : Row -> Type -> Type`）仍报
      `TC_HandleFamilyUnsupported`（gh#103）。`handleScoped` 三端
-     （OCaml/WASM/Native）同语义，`Base.Effect.Exn` 不再需要 fuel。`perform` 走同一套族推导
+     （OCaml/WASM/Native）同语义，`Base.Effect.ScopedError` 不再需要 fuel。`perform` 走同一套族推导
      （`perfFamilyOfValue` 允许族参数是中性 spine）。
   7. **语法边界**：`comp` 是裸标识符且紧跟 `{` 时按 handle 块解析；其它形态（应用、do 块、
      记录字面量）在源里建议加括号，`fmt` 回渲染时会自动补（`renderHandleCompGo`），否则

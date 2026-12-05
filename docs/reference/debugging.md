@@ -102,12 +102,12 @@ vuna: runtime error: division by zero
 
 `DebugShow` 在 `Base.Class.Show` 里声明，并有一个 blanket instance `Show a => DebugShow a`，
 所以**所有 `Show` 实例自动获得 `debugShow`**；需要不同调试格式的类型可另写实例。
-`dbgShow` 本身在 `Base.Data.Log`（它引用文本日志 runtime，不随 Prelude 自动导入），
-用之前 `import Base.Data.Log`。
+`dbgShow` 本身在 `Base.Log`（它引用文本日志 runtime，不随 Prelude 自动导入），
+用之前 `import Base.Log`。
 
 ```console
 $ cat app/Main.vuna
-import Base.Data.Log
+import Base.Log
 main : Int
 main = let _ = log! "debug" "starting" in dbgShow 42
 $ VUNA_LOG=debug ./.output/bin/demo

@@ -3,7 +3,7 @@
 -- 与 entry 的 handler 链同一套实现，但结果行保持为空，供 `parMapEffWith` 的 worker
 -- （行必须是 `Eff []`）用。行顺序与 legacy runner 的 `nextAction` 一致；`MutOp` 是纯标记，
 -- 用 `dropEffHead` 擦掉。
-module Base.Effect.RowRun where
+module Base.Effect.TestRow where
 
 import Base.Effect.Args
 import Base.Effect.Clock
@@ -12,7 +12,7 @@ import Base.Effect.Core
 import Base.Effect.Env
 import Base.Effect.Exit
 import Base.Effect.Fs
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Effect.Process
 import Base.Class.Monad
 import Base.Data.Result
