@@ -12,7 +12,7 @@ module Vuna.Target.Ocaml.Decl where
 -- `checks.ir-boundary` 守护。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Base.Source as Source
+import Vuna.Compiler.Base.Loc as Loc
 import Base.Container.HashMap as HashMap
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
@@ -22,7 +22,7 @@ import Vuna.Target.Ocaml.Render as Render
 
 -- | 构造子全名的最后一段（`Module.Data.Ctor` → `Ctor`）。
 ctorShortName : String -> String
-ctorShortName name = Source.lastSeg name
+ctorShortName name = Loc.lastSeg name
 
 -- ---------------------------------------------------------------
 -- 名字编码
@@ -67,7 +67,7 @@ ocamlString s = "\"${strPack (concatMap ocamlEscapeChar (strUnpack s))}\""
 -- 单元内重名由 `Lowering.ensureUniqueOcamlNamesIn` 在生成前报错，不会退化成 OCaml 的
 -- 静默 shadowing。
 export localName : String -> String
-localName name = secondOf (Source.splitLastDot (Source.splitOnDot name))
+localName name = secondOf (Loc.splitLastDot (Loc.splitOnDot name))
 
 export valueName : String -> String
 valueName name = "v_${sanitizeName (localName name)}"

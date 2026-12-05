@@ -7,7 +7,7 @@ module Vuna.Compiler.Driver.Dt.Util where
 -- codegen 检查的薄封装。`Dt` 与按阶段切出的 `Dt.Check*` / `Dt.Eval*` / `Dt.Repl*`
 -- 都从这里取工具，不再把同一份解包/拼接逻辑留在共享核心。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Loader.Modules

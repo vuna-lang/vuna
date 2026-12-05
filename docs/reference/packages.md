@@ -249,7 +249,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 
 - **键必须加引号**：写 `"Vuna.Compiler.X" = [...]`。裸 dotted key（`Vuna.Compiler.X = [...]`）
   会被 TOML 解成嵌套表，报 `PKG_LayerKeyMustBeQuoted`。
-- **模块属于所有匹配它的层前缀**：`Vuna.Compiler.Base.Source` 同时属于 `Vuna.Compiler`
+- **模块属于所有匹配它的层前缀**：`Vuna.Compiler.Base.Loc` 同时属于 `Vuna.Compiler`
   与 `Vuna.Compiler.Base`。
 - **import 合法判据**：模块 `m` 可以 import `t`，当且仅当对每个匹配 `m` 的已声明层 `L`，
   `t` 落在 `L` 自己的子树，或落在 `closure(L.uses)` 中某个层的子树。

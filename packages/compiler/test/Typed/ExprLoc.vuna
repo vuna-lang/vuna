@@ -14,7 +14,7 @@ module Typed.ExprLoc where
 import Base
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Loc
 import Vuna.Ir.Model
 import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym

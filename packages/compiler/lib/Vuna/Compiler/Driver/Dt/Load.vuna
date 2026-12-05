@@ -6,7 +6,7 @@ module Vuna.Compiler.Driver.Dt.Load where
 -- `Compile` / `Target` / `IrDump` 从这里取 `CheckTarget` 与加载函数。本模块不 import
 -- `Vuna.Compiler.Driver.Dt`，对 `Dt` 零出边。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Obs
+import Vuna.Compiler.Base.CompilerObs
 import Base.Data.String as String
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Packages.Pkg

@@ -118,7 +118,7 @@ PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行�
   `Core.Eval` / `Core.Conv` 等）加 `-O3` 的分模块标志，未测。
 - **iface 哈希去排序（顺序无关折叠）**：把 `hashDefs`/`hashExports`/… 的「按名字插入
   排序 + 整表编码 + 摘要」改成逐项哈希的交换律折叠（双 lane Σh/Σh²）。
-  （摘要用 SHA-256、载荷用 `Base.Bytes` 显式编码，「排序 + 整表编码」的结构不变，
+  （摘要用 SHA-256、载荷用 `Base.Encoding` 显式编码，「排序 + 整表编码」的结构不变，
   结论照此条记录。）
   合成单模块 16k 项档 iface-compute 3.77 s → ~1.0 s，但真实包是「多模块、每模块几十项」：
   逐项哈希的分配放大让 `check packages/compiler` 的 iface-compute 119 → 318 ms（逐项强哈希）

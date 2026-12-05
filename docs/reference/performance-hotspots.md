@@ -194,9 +194,9 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     - `splitOnDot`/`splitOnChar`/`containsDot`/`lastSeg`/`startsWith`/`endsWith` 改成
       `strAt`/`strSubstring` 的索引扫描，只分配结果；`openModuleNames` 收集完再 `nubNames` 一次；
       `resolveModuleName`/`resolvePathModule` 各自只算一次 `splitOnDot` / `joinDots`；
-    - `Base.Bytes` 的 `encTag`/`encInt`/`encStr`/`encList` 不再对每个原子做一次插值拼接，
+    - `Base.Encoding` 的 `encTag`/`encInt`/`encStr`/`encList` 不再对每个原子做一次插值拼接，
       改成分片直接 cons 进 difference list（顶层仍是一次 `strConcatMany`）。
-    - `Base.Bytes` 的**解码侧**不再逐字节装箱：十进制扫描（`decNumStop`、
+    - `Base.Encoding` 的**解码侧**不再逐字节装箱：十进制扫描（`decNumStop`、
       `Canonical.Ast.decListDigits`、`Diag.Codec.readCount`）改用 `(String, Int)` 偏移，只在
       终点构造一次 `Cur`；`curChar` 返回 `Int`（越界 -1）而不是 `Maybe Int`，去掉每个原子的
       `Just`。暖 store `check packages/compiler`：累计分配 **2.63 → 2.27 GB（-14%）**、
@@ -301,7 +301,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     | + AstWalk | 8.845 GB（−0.10%） | 1039.2M | 1185 | 37.32M |
     | + lexer 游标 | **8.732 GB（−1.38%）** | **1025.1M** | **1181** | **34.32M（−8.8%）** |
 
-17. **名字前缀/路径拆分改索引扫描（已修）**：`Base.Source` 的 `split*` 逐次建段表。
+17. **名字前缀/路径拆分改索引扫描（已修）**：`Base.Loc` 的 `split*` 逐次建段表。
     - `prefixOfName` 从 `splitOnDot` + `splitLastDot` + `joinDots` 改成反向扫最后一个
       `.`，只分配前缀本身；`prefixOfName` 在 `Owner`、`Sig.modulePrefixOf`、
       `Warn.packageDefsOf`、`Lowering` 的逐定义路径上被反复调用。

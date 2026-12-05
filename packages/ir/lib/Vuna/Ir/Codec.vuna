@@ -1,7 +1,7 @@
 -- | IR 的规范二进制编码 / 解码（跨进程边界用）。
 --
 -- 为什么需要这一层：后端插件与编译器是独立进程，IR 必须能落成字节再读回。
--- 编码复用 `Vuna.Compiler.Base.Bytes` 的原子文法（自定界、规范顺序），因此：
+-- 编码复用 `Vuna.Compiler.Base.Encoding` 的原子文法（自定界、规范顺序），因此：
 --   * 同一 IR 值永远编码成同一串字节（字段顺序固定，不含位置无关的抖动）；
 --   * 每个原子都有对应的 `dec*`，`encodeX` + `decodeX` 构成 roundtrip；
 --   * 载荷是文本字节（不是目标文本），后端只按 `Vuna.Ir.Model` 的形状解释。
@@ -15,8 +15,8 @@ module Vuna.Ir.Codec where
 
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
-import Vuna.Compiler.Base.Bytes as B
-import Vuna.Compiler.Base.Source
+import Vuna.Compiler.Base.Encoding as B
+import Vuna.Compiler.Base.Loc
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Tuple.Ops

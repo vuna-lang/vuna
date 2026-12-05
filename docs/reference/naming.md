@@ -74,3 +74,5 @@
 
 - 本页规则已生效；模块根迁移尚未完成，表中「现状根」是当前实际值。
 - 每次改名在同一 PR 内更新本页对应行与 `docs/reference/compiler.md` 的模块地图。
+- `Vuna.Compiler.Base.Common` 暂保留原名：改名后 `Elab.Class.substInstParams*` 的终止性判据在
+  自举链上回归（`TC_CannotProveTermination`）；需单独定位 seed 侧对旧模块名的依赖后再改。
