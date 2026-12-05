@@ -345,7 +345,9 @@ export record Ec(..) where
   ecDatas : List DtData
   -- | 族名 → DtData（与 `ecDatas` 同步维护的 O(1) 索引；真相仍是 `ecDatas`）。
   ecDataTbl : HashMap String DtData
-  ecDepthOfMeta : List (Int, Int)
+  -- | 元变量创建深度段表：`(起始元变量编号, 深度)` 按编号降序。
+  -- 元变量编号单调递增，连续创建的同一深度共享一段；`newMeta` 只在深度变化时追加。
+  ecDepthRuns : List (Int, Int)
   ecGoals : List DtGoal
   -- | 源码 binder 的推断类型（前插；LSP 按 span 查，查询入口在 `Elab.Driver`）。
   ecLocals : List DtLocalBind
@@ -359,7 +361,6 @@ export record Ec(..) where
   ecDefTbl : HashMap String Term
   ecGlobalsTbl : HashMap String Term
   ecSolTbl : HashMap Int Value
-  ecDepthTbl : HashMap Int Int
   ecGlobalsComplete : Bool
   ecClausesTbl : HashMap String (List (List Pat, Expr))
   -- | 构造子名 → DtCtor 的索引（与 `ecDatas` 同步维护；真相仍是 `ecDatas`）。
@@ -388,7 +389,7 @@ ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
-ecDefs (Ec next sols defs datas dtbl depths goals locals collect insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   reverse defs
 
 -- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
@@ -408,11 +409,11 @@ ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
 -- | 全实例表（`InstStore` 的 list 权威视图）。
 export ecInstList : Ec -> List DtInst
-ecInstList (Ec next sols defs datas dtbl depths goals locals collect insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   insts.instsList
 
 export ecInstsFamily : Ec -> String -> List DtInst
-ecInstsFamily (Ec next sols defs datas dtbl depths goals locals collect insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) fam =
+ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) fam =
   instStoreFamily insts fam
 
 -- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
@@ -422,7 +423,7 @@ ecInstsFamily (Ec next sols defs datas dtbl depths goals locals collect insts cl
 -- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
 -- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
 export ecInstsAudit : Ec -> Bool
-ecInstsAudit (Ec next sols defs datas dtbl depths goals locals collect insts classes dgoals deftbl gtbl soltbl dptbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
   let
     pairs = HashMap.toList insts.instsByFamily
     list = insts.instsList
@@ -540,7 +541,6 @@ ecEmpty =
     (HashMap.fromList [])
     (HashMap.fromList [])
     (HashMap.fromList [])
-    (HashMap.fromList [])
     False
     (HashMap.fromList [])
     (HashMap.fromList [])
@@ -576,10 +576,10 @@ ctxRecordBinder name sp ctx ec =
 -- 解表的哈希索引（键 = 元变量编号的十进制串）：`substDictTerm`/`rezonkDefs` 会对每个
 -- 定义体的每个元变量查解，关联表是 O(#解) 一次；索引把它降到 O(1)。
 
--- force/conv 的解表包装：list（权威）+ 哈希索引（O(1) 查）+ 元变量创建深度索引
+-- force/conv 的解表包装：list（权威）+ 哈希索引（O(1) 查）+ 元变量创建深度段表
 -- （求解点就地检查解的作用域）。
 export ecSolsP : Ec -> Sols
-ecSolsP ec = solsOf (ecSolTbl ec) (ecSols ec) (ecDepthTbl ec)
+ecSolsP ec = solsOf (ecSolTbl ec) (ecSols ec) (ecDepthRuns ec)
 
 export ecPutSols : Ec -> List (Int, Value) -> Ec
 ecPutSols ec sols2 =
@@ -588,14 +588,11 @@ ecPutSols ec sols2 =
     soltbl2 = HashMap.insertAll delta (ecSolTbl ec)
   in { ec | ecSols = sols2, ecSolTbl = soltbl2 }
 
--- 元变量创建深度表：从 `DtProgram.dtProgDepths` 重建精化状态时连同解表一起恢复，
+-- 元变量创建深度段表：从 `DtProgram.dtProgDepths` 重建精化状态时连同解表一起恢复，
 -- 否则后续求解读不到导入程序里的元变量深度（`newMeta` 之外的唯一登记入口）。
+-- 只在起始状态（`ecOfProgram`）调用；导入程序的元变量编号都小于之后新建的编号。
 export ecPutDepths : Ec -> List (Int, Int) -> Ec
-ecPutDepths ec ds =
-  let
-    tbl = HashMap.insertAll ds (ecDepthTbl ec)
-    depths = append ds (ecDepthOfMeta ec)
-  in { ec | ecDepthTbl = tbl, ecDepthOfMeta = depths }
+ecPutDepths ec ds = { ec | ecDepthRuns = ds }
 
 -- | O(1) 读解表条目数（求解器的 epoch 判据）。
 -- 解表索引（`ecSolTbl`）的计数由 HashMap 自身 O(1) 维护；不再单独存一份计数。
@@ -910,14 +907,18 @@ export errAt : Span -> String -> Check a
 errAt sp msg = rawAt sp msg
 
 -- 新建元变量并记录创建深度（求解时的作用域检查用）。
+-- 同深度连续创建只共享一个段；深度变化时以当前编号开启新段。
 export newMeta : Ctx -> Ec -> (Term, Ec)
 newMeta ctx ec =
   let
     n = ecNext ec
     d = ctxDepth ctx
-    dptbl2 = HashMap.insert n d (ecDepthTbl ec)
-  in (TMeta n,
-    { ec | ecNext = n + 1, ecDepthOfMeta = (n, d) :: ecDepthOfMeta ec, ecDepthTbl = dptbl2 })
+    runs = ecDepthRuns ec
+    runs2 =
+      case runs of
+        (_, d0) :: _ => if d0 == d then runs else (n, d) :: runs
+        [] => [(n, d)]
+  in (TMeta n, { ec | ecNext = n + 1, ecDepthRuns = runs2 })
 
 export forceVal : Ec -> Value -> Value
 forceVal ec v = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
@@ -935,6 +936,7 @@ export record DtProgram(..) where
   dtProgInsts : List DtInst
   dtProgClasses : List DtClass
   dtProgNext : Int
+  -- | 元变量创建深度段表（`(起始编号, 深度)` 降序），不是逐元变量一条。
   dtProgDepths : List (Int, Int)
   -- 本次精化发射的 warning（诊断出口；驱动层按检查单元过滤）。
   dtProgWarnings : List Diagnostic

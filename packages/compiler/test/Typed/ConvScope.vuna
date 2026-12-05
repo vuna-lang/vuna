@@ -33,8 +33,9 @@ defs : HashMap String Term
 defs = HashMap.fromList []
 
 -- 元变量 7 / 8 在深度 1 创建，11 在深度 0 创建（都登记了创建深度）；求解点均为深度 1。
+-- 深度段表按起始编号降序：编号 7 起深度 1，编号 11 起深度 0。
 scopedSols : Sols
-scopedSols = solsOf (HashMap.fromList []) [] (HashMap.fromList [(7, 1), (8, 1), (11, 0)])
+scopedSols = solsOf (HashMap.fromList []) [] [(11, 0), (7, 1)]
 
 -- depth = 1：level 0 是本地 binder（index 0），元变量在深度 1 创建，合法。
 inScopeAccepted : Bool
