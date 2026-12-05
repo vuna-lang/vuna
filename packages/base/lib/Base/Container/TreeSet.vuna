@@ -27,9 +27,9 @@ treeSetMap (TreeSet m) = m
 export empty : TreeSet a
 empty = TreeSet Base.Container.TreeMap.empty
 
--- | 插入一个元素（重复插入幂等，O(log n)）。
+-- | 插入一个元素（重复插入幂等，O(log n)）。值恒为 `MkUnit`，已存在时直接复用原树。
 export insert : Ord a => a -> TreeSet a -> TreeSet a
-insert key (TreeSet m) = TreeSet (Base.Container.TreeMap.insert key MkUnit m)
+insert key (TreeSet m) = TreeSet (Base.Container.TreeMap.insertIfAbsent key MkUnit m)
 
 -- | 删除一个元素；不存在时原样返回（O(log n)）。
 export remove : Ord a => a -> TreeSet a -> TreeSet a

@@ -190,56 +190,56 @@ _insertAt shift fuel h key v (HamtFull kids) =
         case _insertAt (shift + 5) (fuel - 1) h key v child of
           (added, child2) => (added, HamtFull (Base.Container.ArrayRaw.set kids idx child2))
 
--- | 内部：bottom 里的「缺失才插入」。
-_insertBottomNew : Eq k => Int -> k -> v -> Hamt k v -> (Bool, Hamt k v)
+-- | 内部：bottom 里的「缺失才插入」；返回 `HamtNil` 表示键已存在、整棵树不变。
+_insertBottomNew : Eq k => Int -> k -> v -> Hamt k v -> Hamt k v
 _insertBottomNew h key v node =
   case node of
-    HamtNil => (True, HamtBucket h [(key, v)])
-    HamtBucket h2 xs =>
-      if _bucketHas key xs then (False, node) else (True, HamtBucket h2 ((key, v) :: xs))
+    HamtNil => HamtBucket h [(key, v)]
+    HamtBucket h2 xs => if _bucketHas key xs then HamtNil else HamtBucket h2 ((key, v) :: xs)
     -- 13 层覆盖全部 63 位，bottom 不可能再出现分支。
-    HamtBranch _ _ => (False, node)
-    HamtFull _ => (False, node)
+    HamtBranch _ _ => HamtNil
+    HamtFull _ => HamtNil
 
--- | 内部：按 `shift` 递归「缺失才插入」；命中时原样返回输入节点，不复制路径。
-_insertAtNew : Eq k => Int -> Int -> Int -> k -> v -> Hamt k v -> (Bool, Hamt k v)
-_insertAtNew shift fuel h key v HamtNil = (True, HamtBucket h [(key, v)])
-_insertAtNew shift fuel h key v (node@(HamtBucket h2 xs)) =
+-- | 内部：按 `shift` 递归「缺失才插入」。成功插入永远返回非空节点，因此 `HamtNil`
+--   可作「键已存在、路径不变」的哨兵，递归每层不再分配 `(Bool, Hamt)` 元组。
+_insertAtNew : Eq k => Int -> Int -> Int -> k -> v -> Hamt k v -> Hamt k v
+_insertAtNew shift fuel h key v HamtNil = HamtBucket h [(key, v)]
+_insertAtNew shift fuel h key v (HamtBucket h2 xs) =
   if h == h2 then
-    if _bucketHas key xs then (False, node) else (True, HamtBucket h ((key, v) :: xs))
+    if _bucketHas key xs then HamtNil else HamtBucket h ((key, v) :: xs)
   else
-    (True, _merge shift fuel h key v h2 xs)
-_insertAtNew shift fuel h key v (node@(HamtBranch bm kids)) =
+    _merge shift fuel h key v h2 xs
+_insertAtNew shift fuel h key v (HamtBranch bm kids) =
   let
     f = _fragOf h shift
     bit = _bitOf f
     i = _indexOf bm bit
     idx = natFromInt i
   in if band bm bit == 0 then
-    (True, _branchOrFull (bor bm bit) (_arrayInsertAt kids i (HamtBucket h [(key, v)])))
+    _branchOrFull (bor bm bit) (_arrayInsertAt kids i (HamtBucket h [(key, v)]))
   else if fuel <= 1 then
     case _insertBottomNew h key v (Base.Container.ArrayRaw.get kids idx) of
-      (False, _) => (False, node)
-      (True, child2) => (True, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
+      HamtNil => HamtNil
+      child2 => HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2)
   else
     case _insertAtNew (shift + 5) (fuel - 1) h key v (Base.Container.ArrayRaw.get kids idx) of
-      (False, _) => (False, node)
-      (True, child2) => (True, HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2))
-_insertAtNew shift fuel h key v (node@(HamtFull kids)) =
+      HamtNil => HamtNil
+      child2 => HamtBranch bm (Base.Container.ArrayRaw.set kids idx child2)
+_insertAtNew shift fuel h key v (HamtFull kids) =
   let
     idx = natFromInt (_fragOf h shift)
     child = Base.Container.ArrayRaw.get kids idx
   in case child of
-    HamtNil => (False, node)
+    HamtNil => HamtNil
     _ =>
       if fuel <= 1 then
         case _insertBottomNew h key v child of
-          (False, _) => (False, node)
-          (True, child2) => (True, HamtFull (Base.Container.ArrayRaw.set kids idx child2))
+          HamtNil => HamtNil
+          child2 => HamtFull (Base.Container.ArrayRaw.set kids idx child2)
       else
         case _insertAtNew (shift + 5) (fuel - 1) h key v child of
-          (False, _) => (False, node)
-          (True, child2) => (True, HamtFull (Base.Container.ArrayRaw.set kids idx child2))
+          HamtNil => HamtNil
+          child2 => HamtFull (Base.Container.ArrayRaw.set kids idx child2)
 
 -- | 内部：把一个键值插进 HAMT 根（不经过小表分派）。
 _trieInsert : Eq k, Hashable k => k -> v -> Hamt k v -> Int -> (Hamt k v, Int)
@@ -279,8 +279,8 @@ insertIfAbsent key v (HashMapSmall xs n) =
     _trieFromList ((key, v) :: xs)
 insertIfAbsent key v (HashMapTrie root n) =
   case _insertAtNew 0 13 (hash key) key v root of
-    (True, root2) => HashMapTrie root2 (n + 1)
-    (False, _) => HashMapTrie root n
+    HamtNil => HashMapTrie root n
+    root2 => HashMapTrie root2 (n + 1)
 
 -- | 内部：bottom 里的查找；子节点只能是空或桶。
 _lookupBottom : Eq k => k -> Hamt k v -> Maybe v
