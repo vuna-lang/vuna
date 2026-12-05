@@ -563,15 +563,23 @@ lowerPlainAppFuel fuel env st binders t sp =
 -- | 可能失败的运行时调用点包一层源码位置标注（`Ir.Runtime.irRtLocSym`）。
 --
 -- 标注是**透明**的：OCaml 后端把它渲染成表达式级 `#line`（DWARF 与回栈落到具体
--- 表达式），其它后端在入口剥掉（语义不变）。`spanEmpty` 或不会失败的内建不包。
+-- 表达式），其它后端在入口剥掉（语义不变）。`spanEmpty` 或按实参判定不会失败的调用
+-- （除数是**非零**整数字面量的除法）不包。
 wrapRtLocIfRaises : Span -> IrRtSym -> Ir -> Ir
 wrapRtLocIfRaises sp sym inner =
-  if isSpanEmpty sp || not (irRtMayRaise sym) then
+  if isSpanEmpty sp || not (irRtAppMayRaise sym (irAppArgs inner)) then
     inner
   else
     IrRtApp
       irRtLocSym
       [IrStr (spanFile sp), IrInt (spanStartLine sp), IrInt (spanStartCol sp), inner]
+
+-- | 把 `IrRtApp` / `IrApp` 链的实参按顺序拍平；其它形状返回空表。
+irAppArgs : Ir -> List Ir
+irAppArgs (IrRtApp _ args) = args
+irAppArgs (IrApp _ f a) = List.append (irAppArgs f) [a]
+irAppArgs (IrCast _ _ inner) = irAppArgs inner
+irAppArgs _ = []
 
 appTyOf : LwEnv -> List IrBinder -> Term -> Maybe (IrTy, IrTy)
 appTyOf env binders f =
