@@ -1,0 +1,4 @@
+macro m a a = a
+
+main : Int
+main = m! 1 2
