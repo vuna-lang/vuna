@@ -83,7 +83,7 @@ and v_takeC_u_udirect = (fun (n : int) c _u_ueffTok -> (if (n <= 0) then (let dt
 let rec v_foldC = (fun (dtb_u_u110 : int) dtb_u_u111 dtb_u_u112 dtb_u_u113 -> (if (dtb_u_u110 <= 0) then (let dtb_u_u115 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u112; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u113 } in (Obj.repr ((fun (dtb_u_u116 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u115)))) else (Obj.repr ((fun (dtb_u_u121 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u124 = ((v_next_u_udirect dtb_u_u113) dtb_u_u121) in (match dtb_u_u124 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u125; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u126 } -> (match dtb_u_u125 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u128 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u112; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u126 } in dtb_u_u128)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u130) -> ((Obj.magic ((((v_foldC (dtb_u_u110 - 1)) dtb_u_u111) ((dtb_u_u111 dtb_u_u112) dtb_u_u130)) dtb_u_u126)) dtb_u_u121)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u130) -> (((((v_foldC_u_udirect (dtb_u_u110 - 1)) dtb_u_u111) ((dtb_u_u111 dtb_u_u112) dtb_u_u130)) dtb_u_u126) dtb_u_u121)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -92,7 +92,7 @@ let rec v_foldC = (fun (dtb_u_u110 : int) dtb_u_u111 dtb_u_u112 dtb_u_u113 -> (i
 and v_foldC_u_udirect = (fun (n : int) f acc c _u_ueffTok -> (if (n <= 0) then (let dtb_u_u115 = { B_dData_dTuple.f_Tuple2_t2_u0 = acc; B_dData_dTuple.f_Tuple2_t2_u1 = c } in dtb_u_u115) else (let dtb_u_u124 = ((v_next_u_udirect c) _u_ueffTok) in (match dtb_u_u124 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u125; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u126 } -> (match dtb_u_u125 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u128 = { B_dData_dTuple.f_Tuple2_t2_u0 = acc; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u126 } in dtb_u_u128)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u130) -> ((Obj.magic ((((v_foldC (n - 1)) f) ((f acc) dtb_u_u130)) dtb_u_u126)) _u_ueffTok)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u130) -> (((((v_foldC_u_udirect (n - 1)) f) ((f acc) dtb_u_u130)) dtb_u_u126) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"

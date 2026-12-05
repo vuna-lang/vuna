@@ -22,13 +22,13 @@ let v_cacheTagFileName = "cache-tag"
 
 # 119 "Vuna/Compiler/Loader/Fingerprint.vuna"
 let rec v_readFirstBuildId = (fun (dtb_u_u10 : string) (dtb_u_u13 : string B_dData_dList.t_List) -> (match dtb_u_u13 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u14, dtb_u_u15) -> (Obj.repr ((fun (dtb_u_u20 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u23 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u10) dtb_u_u14) dtb_u_u20) in (if dtb_u_u23 then (let dtb_u_u31 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u10) dtb_u_u14) dtb_u_u20) in (let dtb_u_u33 = (if ((B_dData_dString.v_trim dtb_u_u31) = "") then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ((B_dData_dString.v_trim dtb_u_u31)))) in dtb_u_u33)) else ((Obj.magic ((v_readFirstBuildId dtb_u_u10) dtb_u_u15)) dtb_u_u20))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u14, dtb_u_u15) -> (Obj.repr ((fun (dtb_u_u20 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u23 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u10) dtb_u_u14) dtb_u_u20) in (if dtb_u_u23 then (let dtb_u_u31 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u10) dtb_u_u14) dtb_u_u20) in (let dtb_u_u33 = (if ((B_dData_dString.v_trim dtb_u_u31) = "") then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ((B_dData_dString.v_trim dtb_u_u31)))) in dtb_u_u33)) else (((v_readFirstBuildId_u_udirect dtb_u_u10) dtb_u_u15) dtb_u_u20))))))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u36 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u37 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u36))))
   | _ -> failwith "DT: impossible branch"
 ))
 # 119 "Vuna/Compiler/Loader/Fingerprint.vuna"
 and v_readFirstBuildId_u_udirect = (fun (nFs : string) (mc0 : string B_dData_dList.t_List) _u_ueffTok -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u14, dtb_u_u15) -> (let dtb_u_u23 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) dtb_u_u14) _u_ueffTok) in (if dtb_u_u23 then (let dtb_u_u31 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u14) _u_ueffTok) in (let dtb_u_u33 = (if ((B_dData_dString.v_trim dtb_u_u31) = "") then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ((B_dData_dString.v_trim dtb_u_u31)))) in dtb_u_u33)) else ((Obj.magic ((v_readFirstBuildId nFs) dtb_u_u15)) _u_ueffTok)))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u14, dtb_u_u15) -> (let dtb_u_u23 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) dtb_u_u14) _u_ueffTok) in (if dtb_u_u23 then (let dtb_u_u31 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u14) _u_ueffTok) in (let dtb_u_u33 = (if ((B_dData_dString.v_trim dtb_u_u31) = "") then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ((B_dData_dString.v_trim dtb_u_u31)))) in dtb_u_u33)) else (((v_readFirstBuildId_u_udirect nFs) dtb_u_u15) _u_ueffTok)))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u36 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u36)
   | _ -> failwith "DT: impossible branch"
 ))
@@ -37,13 +37,13 @@ and v_readFirstBuildId_u_udirect = (fun (nFs : string) (mc0 : string B_dData_dLi
 let v_readNamedNear = (fun (nFs : string) (exe : string) (name : string) -> (let binDir = (Base_dSource.v_parentOfPath exe) in (let outDir = (Base_dSource.v_parentOfPath binDir) in ((v_readFirstBuildId nFs) (B_dData_dList.C_List__x58__x58_ ((String.concat "" [outDir; "/"; name]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [binDir; "/"; name]), B_dData_dList.C_List_Nil))))))))
 
 # 112 "Vuna/Compiler/Loader/Fingerprint.vuna"
-let v_readNamedNear_u_udirect = (fun (nFs : string) (exe : string) (name : string) _u_ueffTok -> (let dtb_u_u43 = (Base_dSource.v_parentOfPath exe) in (let dtb_u_u44 = (Base_dSource.v_parentOfPath dtb_u_u43) in ((Obj.magic ((v_readFirstBuildId nFs) (B_dData_dList.C_List__x58__x58_ ((String.concat "" [dtb_u_u44; "/"; name]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [dtb_u_u43; "/"; name]), B_dData_dList.C_List_Nil)))))) _u_ueffTok))))
+let v_readNamedNear_u_udirect = (fun (nFs : string) (exe : string) (name : string) _u_ueffTok -> (let dtb_u_u43 = (Base_dSource.v_parentOfPath exe) in (let dtb_u_u44 = (Base_dSource.v_parentOfPath dtb_u_u43) in (((v_readFirstBuildId_u_udirect nFs) (B_dData_dList.C_List__x58__x58_ ((String.concat "" [dtb_u_u44; "/"; name]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [dtb_u_u43; "/"; name]), B_dData_dList.C_List_Nil))))) _u_ueffTok))))
 
 # 108 "Vuna/Compiler/Loader/Fingerprint.vuna"
 let v_readBuildIdNear = (fun (nFs : string) (exe : string) -> (((v_readNamedNear nFs) exe) v_buildIdFileName))
 
 # 108 "Vuna/Compiler/Loader/Fingerprint.vuna"
-let v_readBuildIdNear_u_udirect = (fun (nFs : string) (exe : string) _u_ueffTok -> ((Obj.magic (((v_readNamedNear nFs) exe) v_buildIdFileName)) _u_ueffTok))
+let v_readBuildIdNear_u_udirect = (fun (nFs : string) (exe : string) _u_ueffTok -> ((((v_readNamedNear_u_udirect nFs) exe) v_buildIdFileName) _u_ueffTok))
 
 # 63 "Vuna/Compiler/Loader/Fingerprint.vuna"
 let v_compilerTagEff = (fun (dtb_u_u49 : string) (dtb_u_u50 : string) -> (Obj.repr ((fun (dtb_u_u58 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u61 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect dtb_u_u50) "VUNA_COMPILER_TAG") dtb_u_u58) in (if (dtb_u_u61 <> "") then (let dtb_u_u63 = dtb_u_u61 in dtb_u_u63) else (let dtb_u_u72 = ((B_dEffect_dEnv.v_envExecPath_u_udirect dtb_u_u50) dtb_u_u58) in (let dtb_u_u80 = (((v_readBuildIdNear_u_udirect dtb_u_u49) dtb_u_u72) dtb_u_u58) in (match dtb_u_u80 with
@@ -70,14 +70,14 @@ let v_compilerTagEff_u_udirect = (fun (nFs : string) (nEnv : string) _u_ueffTok 
 # 88 "Vuna/Compiler/Loader/Fingerprint.vuna"
 let v_cacheTagEff = (fun (dtb_u_u114 : string) (dtb_u_u115 : string) -> (Obj.repr ((fun (dtb_u_u123 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u126 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect dtb_u_u115) "VUNA_CACHE_TAG") dtb_u_u123) in (if (dtb_u_u126 <> "") then (let dtb_u_u128 = dtb_u_u126 in dtb_u_u128) else (let dtb_u_u137 = ((B_dEffect_dEnv.v_envExecPath_u_udirect dtb_u_u115) dtb_u_u123) in (let dtb_u_u145 = ((((v_readNamedNear_u_udirect dtb_u_u114) dtb_u_u137) v_cacheTagFileName) dtb_u_u123) in (match dtb_u_u145 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u146) -> (let dtb_u_u148 = dtb_u_u146 in dtb_u_u148)
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Obj.magic ((v_compilerTagEff dtb_u_u114) dtb_u_u115)) dtb_u_u123)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((v_compilerTagEff_u_udirect dtb_u_u114) dtb_u_u115) dtb_u_u123)
   | _ -> failwith "DT: impossible branch"
 )))))))))
 
 # 88 "Vuna/Compiler/Loader/Fingerprint.vuna"
 let v_cacheTagEff_u_udirect = (fun (nFs : string) (nEnv : string) _u_ueffTok -> (let dtb_u_u126 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect nEnv) "VUNA_CACHE_TAG") _u_ueffTok) in (if (dtb_u_u126 <> "") then (let dtb_u_u128 = dtb_u_u126 in dtb_u_u128) else (let dtb_u_u137 = ((B_dEffect_dEnv.v_envExecPath_u_udirect nEnv) _u_ueffTok) in (let dtb_u_u145 = ((((v_readNamedNear_u_udirect nFs) dtb_u_u137) v_cacheTagFileName) _u_ueffTok) in (match dtb_u_u145 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u146) -> (let dtb_u_u148 = dtb_u_u146 in dtb_u_u148)
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Obj.magic ((v_compilerTagEff nFs) nEnv)) _u_ueffTok)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((v_compilerTagEff_u_udirect nFs) nEnv) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))))))
 

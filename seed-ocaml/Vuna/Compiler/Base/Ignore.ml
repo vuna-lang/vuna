@@ -18,9 +18,9 @@ let v_trimTrailingSlash = (fun (path : string) -> (if (if ((String.length path) 
 let rec v_ancestorChain = (fun (fuel : int) (stop : string) (dir : string) -> (if (fuel <= 0) then (B_dData_dList.C_List__x58__x58_ (dir, B_dData_dList.C_List_Nil)) else (if (dir = stop) then (B_dData_dList.C_List__x58__x58_ (dir, B_dData_dList.C_List_Nil)) else (let parent = (Base_dSource.v_parentOfPath dir) in (if (parent = dir) then (B_dData_dList.C_List__x58__x58_ (dir, B_dData_dList.C_List_Nil)) else ((B_dData_dList.v_append (((v_ancestorChain (fuel - 1)) stop) parent)) (B_dData_dList.C_List__x58__x58_ (dir, B_dData_dList.C_List_Nil))))))))
 
 # 125 "Vuna/Compiler/Base/Ignore.vuna"
-let rec v_findGitRoot = (fun (dtb_u_u20 : string) (dtb_u_u23 : int) (dtb_u_u24 : string) -> (if (dtb_u_u23 <= 0) then (let dtb_u_u26 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u27 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u26)))) else (Obj.repr ((fun (dtb_u_u32 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u35 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u20) (dtb_u_u24 ^ "/.git")) dtb_u_u32) in (if dtb_u_u35 then (let dtb_u_u37 = (B_dData_dMaybe.C_Maybe_Just (dtb_u_u24)) in dtb_u_u37) else (let dtb_u_u39 = (Base_dSource.v_parentOfPath dtb_u_u24) in (if (dtb_u_u39 = dtb_u_u24) then (let dtb_u_u41 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u41) else ((Obj.magic (((v_findGitRoot dtb_u_u20) (dtb_u_u23 - 1)) dtb_u_u39)) dtb_u_u32))))))))))
+let rec v_findGitRoot = (fun (dtb_u_u20 : string) (dtb_u_u23 : int) (dtb_u_u24 : string) -> (if (dtb_u_u23 <= 0) then (let dtb_u_u26 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u27 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u26)))) else (Obj.repr ((fun (dtb_u_u32 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u35 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u20) (dtb_u_u24 ^ "/.git")) dtb_u_u32) in (if dtb_u_u35 then (let dtb_u_u37 = (B_dData_dMaybe.C_Maybe_Just (dtb_u_u24)) in dtb_u_u37) else (let dtb_u_u39 = (Base_dSource.v_parentOfPath dtb_u_u24) in (if (dtb_u_u39 = dtb_u_u24) then (let dtb_u_u41 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u41) else ((((v_findGitRoot_u_udirect dtb_u_u20) (dtb_u_u23 - 1)) dtb_u_u39) dtb_u_u32))))))))))
 # 125 "Vuna/Compiler/Base/Ignore.vuna"
-and v_findGitRoot_u_udirect = (fun (nFs : string) (fuel : int) (dir : string) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u26 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u26) else (let dtb_u_u35 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) (dir ^ "/.git")) _u_ueffTok) in (if dtb_u_u35 then (let dtb_u_u37 = (B_dData_dMaybe.C_Maybe_Just (dir)) in dtb_u_u37) else (let dtb_u_u39 = (Base_dSource.v_parentOfPath dir) in (if (dtb_u_u39 = dir) then (let dtb_u_u41 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u41) else ((Obj.magic (((v_findGitRoot nFs) (fuel - 1)) dtb_u_u39)) _u_ueffTok)))))))
+and v_findGitRoot_u_udirect = (fun (nFs : string) (fuel : int) (dir : string) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u26 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u26) else (let dtb_u_u35 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) (dir ^ "/.git")) _u_ueffTok) in (if dtb_u_u35 then (let dtb_u_u37 = (B_dData_dMaybe.C_Maybe_Just (dir)) in dtb_u_u37) else (let dtb_u_u39 = (Base_dSource.v_parentOfPath dir) in (if (dtb_u_u39 = dir) then (let dtb_u_u41 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u41) else ((((v_findGitRoot_u_udirect nFs) (fuel - 1)) dtb_u_u39) _u_ueffTok)))))))
 
 # 140 "Vuna/Compiler/Base/Ignore.vuna"
 let v_loadIgnoreFile = (fun (dtb_u_u43 : string) (dtb_u_u46 : string) (dtb_u_u47 : string) (dtb_u_u48 : t_IgnoreContext) -> (let dtb_u_u49 = (dtb_u_u46 ^ "/.gitignore") in (Obj.repr ((fun (dtb_u_u54 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u57 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u43) dtb_u_u49) dtb_u_u54) in (if dtb_u_u57 then (let dtb_u_u65 = (((B_dEffect_dFs.v_fsIsDirectory_u_udirect dtb_u_u43) dtb_u_u49) dtb_u_u54) in (if dtb_u_u65 then (let dtb_u_u67 = dtb_u_u48 in dtb_u_u67) else (let dtb_u_u76 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u43) dtb_u_u49) dtb_u_u54) in (let dtb_u_u78 = { f_IgnoreContext_ignoreRoot = (dtb_u_u48).f_IgnoreContext_ignoreRoot; f_IgnoreContext_ignorePrefix = (dtb_u_u48).f_IgnoreContext_ignorePrefix; f_IgnoreContext_ignoreRules = ((B_dData_dList.v_append (dtb_u_u48).f_IgnoreContext_ignoreRules) ((v_parseGitignore dtb_u_u47) dtb_u_u76)) } in dtb_u_u78)))) else (let dtb_u_u81 = dtb_u_u48 in dtb_u_u81))))))))
@@ -33,13 +33,13 @@ let v_relUnder = (fun (base : string) (dir : string) -> (if (base = dir) then ""
 
 # 114 "Vuna/Compiler/Base/Ignore.vuna"
 let rec v_loadChain = (fun (dtb_u_u85 : string) (dtb_u_u88 : string B_dData_dList.t_List) (dtb_u_u89 : string) (dtb_u_u90 : t_IgnoreContext) -> (match dtb_u_u88 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u91, dtb_u_u92) -> (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) dtb_u_u92) B_dData_dList.C_List_Nil) then (let dtb_u_u94 = dtb_u_u90 in (Obj.repr ((fun (dtb_u_u95 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u94)))) else (Obj.repr ((fun (dtb_u_u100 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u103 = (((((v_loadIgnoreFile_u_udirect dtb_u_u85) dtb_u_u91) ((v_relUnder dtb_u_u89) dtb_u_u91)) dtb_u_u90) dtb_u_u100) in ((Obj.magic ((((v_loadChain dtb_u_u85) dtb_u_u92) dtb_u_u89) dtb_u_u103)) dtb_u_u100))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u91, dtb_u_u92) -> (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) dtb_u_u92) B_dData_dList.C_List_Nil) then (let dtb_u_u94 = dtb_u_u90 in (Obj.repr ((fun (dtb_u_u95 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u94)))) else (Obj.repr ((fun (dtb_u_u100 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u103 = (((((v_loadIgnoreFile_u_udirect dtb_u_u85) dtb_u_u91) ((v_relUnder dtb_u_u89) dtb_u_u91)) dtb_u_u90) dtb_u_u100) in (((((v_loadChain_u_udirect dtb_u_u85) dtb_u_u92) dtb_u_u89) dtb_u_u103) dtb_u_u100))))))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u105 = dtb_u_u90 in (Obj.repr ((fun (dtb_u_u106 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u105))))
   | _ -> failwith "DT: impossible branch"
 ))
 # 114 "Vuna/Compiler/Base/Ignore.vuna"
 and v_loadChain_u_udirect = (fun (nFs : string) (mc0 : string B_dData_dList.t_List) (mc1 : string) (mc2 : t_IgnoreContext) _u_ueffTok -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u91, dtb_u_u92) -> (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) dtb_u_u92) B_dData_dList.C_List_Nil) then (let dtb_u_u94 = mc2 in dtb_u_u94) else (let dtb_u_u103 = (((((v_loadIgnoreFile_u_udirect nFs) dtb_u_u91) ((v_relUnder mc1) dtb_u_u91)) mc2) _u_ueffTok) in ((Obj.magic ((((v_loadChain nFs) dtb_u_u92) mc1) dtb_u_u103)) _u_ueffTok)))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u91, dtb_u_u92) -> (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) dtb_u_u92) B_dData_dList.C_List_Nil) then (let dtb_u_u94 = mc2 in dtb_u_u94) else (let dtb_u_u103 = (((((v_loadIgnoreFile_u_udirect nFs) dtb_u_u91) ((v_relUnder mc1) dtb_u_u91)) mc2) _u_ueffTok) in (((((v_loadChain_u_udirect nFs) dtb_u_u92) mc1) dtb_u_u103) _u_ueffTok)))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u105 = mc2 in dtb_u_u105)
   | _ -> failwith "DT: impossible branch"
 ))
@@ -49,20 +49,20 @@ let v_ignoreContextAt = (fun (dtb_u_u107 : string) (dtb_u_u110 : string) -> (Obj
   | B_dData_dMaybe.C_Maybe_Nothing -> dtb_u_u110
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u121) -> dtb_u_u121
   | _ -> failwith "DT: impossible branch"
-) in (let dtb_u_u120 = (((v_ancestorChain 512) dtb_u_u119) dtb_u_u110) in ((Obj.magic ((((v_loadChain dtb_u_u107) dtb_u_u120) dtb_u_u119) { f_IgnoreContext_ignoreRoot = dtb_u_u119; f_IgnoreContext_ignorePrefix = ((v_relUnder dtb_u_u119) dtb_u_u110); f_IgnoreContext_ignoreRules = B_dData_dList.C_List_Nil })) dtb_u_u115))))))))
+) in (let dtb_u_u120 = (((v_ancestorChain 512) dtb_u_u119) dtb_u_u110) in (((((v_loadChain_u_udirect dtb_u_u107) dtb_u_u120) dtb_u_u119) { f_IgnoreContext_ignoreRoot = dtb_u_u119; f_IgnoreContext_ignorePrefix = ((v_relUnder dtb_u_u119) dtb_u_u110); f_IgnoreContext_ignoreRules = B_dData_dList.C_List_Nil }) dtb_u_u115))))))))
 
 # 84 "Vuna/Compiler/Base/Ignore.vuna"
 let v_ignoreContextAt_u_udirect = (fun (nFs : string) (scanRoot : string) _u_ueffTok -> (let dtb_u_u118 = ((((v_findGitRoot_u_udirect nFs) 512) scanRoot) _u_ueffTok) in (let dtb_u_u119 = (match dtb_u_u118 with
   | B_dData_dMaybe.C_Maybe_Nothing -> scanRoot
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u121) -> dtb_u_u121
   | _ -> failwith "DT: impossible branch"
-) in (let dtb_u_u120 = (((v_ancestorChain 512) dtb_u_u119) scanRoot) in ((Obj.magic ((((v_loadChain nFs) dtb_u_u120) dtb_u_u119) { f_IgnoreContext_ignoreRoot = dtb_u_u119; f_IgnoreContext_ignorePrefix = ((v_relUnder dtb_u_u119) scanRoot); f_IgnoreContext_ignoreRules = B_dData_dList.C_List_Nil })) _u_ueffTok)))))
+) in (let dtb_u_u120 = (((v_ancestorChain 512) dtb_u_u119) scanRoot) in (((((v_loadChain_u_udirect nFs) dtb_u_u120) dtb_u_u119) { f_IgnoreContext_ignoreRoot = dtb_u_u119; f_IgnoreContext_ignorePrefix = ((v_relUnder dtb_u_u119) scanRoot); f_IgnoreContext_ignoreRules = B_dData_dList.C_List_Nil }) _u_ueffTok)))))
 
 # 80 "Vuna/Compiler/Base/Ignore.vuna"
 let v_ignoreContextEff = (fun (nFs : string) (root : string) -> ((v_ignoreContextAt nFs) (v_trimTrailingSlash root)))
 
 # 80 "Vuna/Compiler/Base/Ignore.vuna"
-let v_ignoreContextEff_u_udirect = (fun (nFs : string) (root : string) _u_ueffTok -> ((Obj.magic ((v_ignoreContextAt nFs) (v_trimTrailingSlash root))) _u_ueffTok))
+let v_ignoreContextEff_u_udirect = (fun (nFs : string) (root : string) _u_ueffTok -> (((v_ignoreContextAt_u_udirect nFs) (v_trimTrailingSlash root)) _u_ueffTok))
 
 # 171 "Vuna/Compiler/Base/Ignore.vuna"
 let v_ignorePathOf = (fun (ctx : t_IgnoreContext) (rel : string) -> (if ((ctx).f_IgnoreContext_ignorePrefix = "") then rel else (String.concat "" [(ctx).f_IgnoreContext_ignorePrefix; "/"; rel])))

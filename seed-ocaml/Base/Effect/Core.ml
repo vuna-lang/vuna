@@ -121,7 +121,7 @@ let v_sendCoreId_u_udirect = (fun (key : string) (name : string) (keyId : int) (
 let v_sendCore = (fun (key : string) (name : string) o -> (((((v_sendCoreId key) name) (dtp_effectId key)) (dtp_effectId name)) o))
 
 # 239 "Base/Effect/Core.vuna"
-let v_sendCore_u_udirect = (fun (key : string) (name : string) o _u_ueffTok -> ((Obj.magic (((((v_sendCoreId key) name) (dtp_effectId key)) (dtp_effectId name)) o)) _u_ueffTok))
+let v_sendCore_u_udirect = (fun (key : string) (name : string) o _u_ueffTok -> ((((((v_sendCoreId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) o) _u_ueffTok))
 
 # 253 "Base/Effect/Core.vuna"
 let v_sigFn = C_EffSig_MkEffSig
@@ -130,13 +130,13 @@ let v_sigFn = C_EffSig_MkEffSig
 let v_performCoreId = (fun (n : string) (key : string) (nId : int) (keyId : int) o -> (((((v_sendCoreId key) n) keyId) nId) (Obj.magic o)))
 
 # 271 "Base/Effect/Core.vuna"
-let v_performCoreId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) o _u_ueffTok -> ((Obj.magic (((((v_sendCoreId key) n) keyId) nId) (Obj.magic o))) _u_ueffTok))
+let v_performCoreId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) o _u_ueffTok -> ((((((v_sendCoreId_u_udirect key) n) keyId) nId) (Obj.magic o)) _u_ueffTok))
 
 # 267 "Base/Effect/Core.vuna"
 let v_performCore = (fun (n : string) (key : string) o -> (((((v_performCoreId n) key) (dtp_effectId n)) (dtp_effectId key)) (Obj.magic o)))
 
 # 267 "Base/Effect/Core.vuna"
-let v_performCore_u_udirect = (fun (n : string) (key : string) o _u_ueffTok -> ((Obj.magic (((((v_performCoreId n) key) (dtp_effectId n)) (dtp_effectId key)) (Obj.magic o))) _u_ueffTok))
+let v_performCore_u_udirect = (fun (n : string) (key : string) o _u_ueffTok -> ((((((v_performCoreId_u_udirect n) key) (dtp_effectId n)) (dtp_effectId key)) (Obj.magic o)) _u_ueffTok))
 
 # 280 "Base/Effect/Core.vuna"
 let v_handleCoreId = (fun (dtb_u_u153 : string) (dtb_u_u154 : string) (dtb_u_u155 : int) (dtb_u_u156 : int) dtb_u_u157 dtb_u_u158 dtb_u_u159 -> (Obj.repr ((fun (dtb_u_u160 : t_EffUnit) -> (let dtb_u_u161 = Obj.obj (dtb_u_u159) in ((((((((dtp_effect_handle_id dtb_u_u153) dtb_u_u154) dtb_u_u155) dtb_u_u156) dtb_u_u157) dtb_u_u158) dtb_u_u161) dtb_u_u160))))))
@@ -148,7 +148,7 @@ let v_handleCoreId_u_udirect = (fun (key : string) (name : string) (keyId : int)
 let v_handleCore = (fun (key : string) (name : string) ret opH comp -> (((((((v_handleCoreId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp))
 
 # 275 "Base/Effect/Core.vuna"
-let v_handleCore_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((Obj.magic (((((((v_handleCoreId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp)) _u_ueffTok))
+let v_handleCore_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((((((((v_handleCoreId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp) _u_ueffTok))
 
 # 294 "Base/Effect/Core.vuna"
 let v_handleCoreAtId = (fun (dtb_u_u179 : string) (dtb_u_u180 : string) (dtb_u_u181 : int) (dtb_u_u182 : int) dtb_u_u183 dtb_u_u184 dtb_u_u185 -> (Obj.repr ((fun (dtb_u_u186 : t_EffUnit) -> (let dtb_u_u187 = Obj.obj (dtb_u_u185) in ((((((((dtp_effect_handle_id dtb_u_u179) dtb_u_u180) dtb_u_u181) dtb_u_u182) dtb_u_u183) dtb_u_u184) dtb_u_u187) dtb_u_u186))))))
@@ -160,7 +160,7 @@ let v_handleCoreAtId_u_udirect = (fun (key : string) (name : string) (keyId : in
 let v_handleCoreAt = (fun (key : string) (name : string) ret opH comp -> (((((((v_handleCoreAtId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp))
 
 # 289 "Base/Effect/Core.vuna"
-let v_handleCoreAt_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((Obj.magic (((((((v_handleCoreAtId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp)) _u_ueffTok))
+let v_handleCoreAt_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((((((((v_handleCoreAtId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp) _u_ueffTok))
 
 # 313 "Base/Effect/Core.vuna"
 let v_toObj = (fun x -> (Obj.repr x))
@@ -181,37 +181,37 @@ let v_contAdapter = (fun opH o k -> ((opH o) (C_Cont_MkCont (k))))
 let v_handleCoreLinId = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp -> (((((((v_handleCoreId key) name) keyId) nameId) ret) (v_contAdapter opH)) comp))
 
 # 341 "Base/Effect/Core.vuna"
-let v_handleCoreLinId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> ((Obj.magic (((((((v_handleCoreId key) name) keyId) nameId) ret) (v_contAdapter opH)) comp)) _u_ueffTok))
+let v_handleCoreLinId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> ((((((((v_handleCoreId_u_udirect key) name) keyId) nameId) ret) (v_contAdapter opH)) comp) _u_ueffTok))
 
 # 336 "Base/Effect/Core.vuna"
 let v_handleCoreLin = (fun (key : string) (name : string) ret opH comp -> (((((((v_handleCoreLinId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp))
 
 # 336 "Base/Effect/Core.vuna"
-let v_handleCoreLin_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((Obj.magic (((((((v_handleCoreLinId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp)) _u_ueffTok))
+let v_handleCoreLin_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((((((((v_handleCoreLinId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp) _u_ueffTok))
 
 # 355 "Base/Effect/Core.vuna"
 let v_handleWithId = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH -> (((((((v_handleCoreId key) n) keyId) nId) ret) (Obj.magic opH)) comp))
 
 # 355 "Base/Effect/Core.vuna"
-let v_handleWithId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH _u_ueffTok -> ((Obj.magic (((((((v_handleCoreId key) n) keyId) nId) ret) (Obj.magic opH)) comp)) _u_ueffTok))
+let v_handleWithId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH _u_ueffTok -> ((((((((v_handleCoreId_u_udirect key) n) keyId) nId) ret) (Obj.magic opH)) comp) _u_ueffTok))
 
 # 351 "Base/Effect/Core.vuna"
 let v_handleWith = (fun (n : string) (key : string) comp ret opH -> (((((((v_handleWithId n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH)))
 
 # 351 "Base/Effect/Core.vuna"
-let v_handleWith_u_udirect = (fun (n : string) (key : string) comp ret opH _u_ueffTok -> ((Obj.magic (((((((v_handleWithId n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH))) _u_ueffTok))
+let v_handleWith_u_udirect = (fun (n : string) (key : string) comp ret opH _u_ueffTok -> ((((((((v_handleWithId_u_udirect n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH)) _u_ueffTok))
 
 # 366 "Base/Effect/Core.vuna"
 let v_handleWithAtId = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH -> (((((((v_handleCoreAtId key) n) keyId) nId) ret) (Obj.magic opH)) comp))
 
 # 366 "Base/Effect/Core.vuna"
-let v_handleWithAtId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH _u_ueffTok -> ((Obj.magic (((((((v_handleCoreAtId key) n) keyId) nId) ret) (Obj.magic opH)) comp)) _u_ueffTok))
+let v_handleWithAtId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH _u_ueffTok -> ((((((((v_handleCoreAtId_u_udirect key) n) keyId) nId) ret) (Obj.magic opH)) comp) _u_ueffTok))
 
 # 361 "Base/Effect/Core.vuna"
 let v_handleWithAt = (fun (n : string) (key : string) comp ret opH -> (((((((v_handleWithAtId n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH)))
 
 # 361 "Base/Effect/Core.vuna"
-let v_handleWithAt_u_udirect = (fun (n : string) (key : string) comp ret opH _u_ueffTok -> ((Obj.magic (((((((v_handleWithAtId n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH))) _u_ueffTok))
+let v_handleWithAt_u_udirect = (fun (n : string) (key : string) comp ret opH _u_ueffTok -> ((((((((v_handleWithAtId_u_udirect n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH)) _u_ueffTok))
 
 # 375 "Base/Effect/Core.vuna"
 let v_mkCont = (fun k -> (C_Cont_MkCont (k)))
@@ -220,7 +220,7 @@ let v_mkCont = (fun k -> (C_Cont_MkCont (k)))
 let v_pushCleanup = (fun (th : (int) -> int) -> (v_effPrim (fun (_u : int) -> (dtp_cleanup_push th))))
 
 # 381 "Base/Effect/Core.vuna"
-let v_pushCleanup_u_udirect = (fun (th : (int) -> int) _u_ueffTok -> ((Obj.magic (v_effPrim (fun (dtb_u_u294 : int) -> (dtp_cleanup_push th)))) _u_ueffTok))
+let v_pushCleanup_u_udirect = (fun (th : (int) -> int) _u_ueffTok -> ((v_effPrim_u_udirect (fun (dtb_u_u294 : int) -> (dtp_cleanup_push th))) _u_ueffTok))
 
 # 384 "Base/Effect/Core.vuna"
 let v_popCleanup = (v_effPrim (fun (_u : int) -> (dtp_cleanup_pop 0)))
@@ -235,7 +235,7 @@ let v_bracket_u_udirect = (fun acquire release use _u_ueffTok -> (let dtb_u_u308
 let v_finally = (fun dtb_u_u349 (dtb_u_u350 : int t_Eff) -> (((v_bracket (let dtb_u_u352 = 0 in (Obj.repr ((fun (dtb_u_u353 : t_EffUnit) -> dtb_u_u352))))) (fun (dtb_u_u354 : int) -> dtb_u_u350)) (fun (dtb_u_u355 : int) -> dtb_u_u349)))
 
 # 398 "Base/Effect/Core.vuna"
-let v_finally_u_udirect = (fun comp (cleanup : int t_Eff) _u_ueffTok -> ((Obj.magic (((v_bracket (let dtb_u_u352 = 0 in (Obj.repr ((fun (dtb_u_u353 : t_EffUnit) -> dtb_u_u352))))) (fun (dtb_u_u354 : int) -> cleanup)) (fun (dtb_u_u355 : int) -> comp))) _u_ueffTok))
+let v_finally_u_udirect = (fun comp (cleanup : int t_Eff) _u_ueffTok -> ((((v_bracket_u_udirect (let dtb_u_u352 = 0 in (Obj.repr ((fun (dtb_u_u353 : t_EffUnit) -> dtb_u_u352))))) (fun (dtb_u_u354 : int) -> cleanup)) (fun (dtb_u_u355 : int) -> comp)) _u_ueffTok))
 
 # 444 "Base/Effect/Core.vuna"
 let v_usedSmallLimit = 8

@@ -122,7 +122,7 @@ let v_dtCheckSourceWithIfaces = (fun (dtb_u_u151 : string) (dtb_u_u152 : string)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u181) else ((Obj.magic ((((((v_dtCheckSource dtb_u_u151) dtb_u_u152) dtb_u_u153) dtb_u_u158) dtb_u_u159) dtb_u_u160)) dtb_u_u167))))
+) in dtb_u_u181) else (((((((v_dtCheckSource_u_udirect dtb_u_u151) dtb_u_u152) dtb_u_u153) dtb_u_u158) dtb_u_u159) dtb_u_u160) dtb_u_u167))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -140,7 +140,7 @@ let v_dtCheckSourceWithIfaces_u_udirect = (fun (nFs : string) (nEnv : string) (n
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u181) else ((Obj.magic ((((((v_dtCheckSource nFs) nEnv) nProcess) ctx) label) source)) _u_ueffTok))))
+) in dtb_u_u181) else (((((((v_dtCheckSource_u_udirect nFs) nEnv) nProcess) ctx) label) source) _u_ueffTok))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -243,13 +243,13 @@ let v_dtCheckSourceIncrementalWith_u_udirect = (fun (nFs : string) (nEnv : strin
 let v_dtCheckSourceIncremental = (fun (nFs : string) (nEnv : string) (nProcess : string) (nExit : string) (nArgs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (depIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cleanIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cache : Driver_dDt_dAux.t_AuxCache B_dData_dMaybe.t_Maybe) (needPackage : bool) -> (((((((((((((v_dtCheckSourceIncrementalWith nFs) nEnv) nProcess) nExit) nArgs) ctx) label) source) depIfaces) cleanIfaces) cache) needPackage) B_dData_dMaybe.C_Maybe_Nothing))
 
 # 423 "Vuna/Compiler/Driver/Dt/Check.vuna"
-let v_dtCheckSourceIncremental_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (nExit : string) (nArgs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (depIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cleanIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cache : Driver_dDt_dAux.t_AuxCache B_dData_dMaybe.t_Maybe) (needPackage : bool) _u_ueffTok -> ((Obj.magic (((((((((((((v_dtCheckSourceIncrementalWith nFs) nEnv) nProcess) nExit) nArgs) ctx) label) source) depIfaces) cleanIfaces) cache) needPackage) B_dData_dMaybe.C_Maybe_Nothing)) _u_ueffTok))
+let v_dtCheckSourceIncremental_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (nExit : string) (nArgs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (depIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cleanIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cache : Driver_dDt_dAux.t_AuxCache B_dData_dMaybe.t_Maybe) (needPackage : bool) _u_ueffTok -> ((((((((((((((v_dtCheckSourceIncrementalWith_u_udirect nFs) nEnv) nProcess) nExit) nArgs) ctx) label) source) depIfaces) cleanIfaces) cache) needPackage) B_dData_dMaybe.C_Maybe_Nothing) _u_ueffTok))
 
 # 430 "Vuna/Compiler/Driver/Dt/Check.vuna"
 let v_dtCheckEntrySourceIncremental = (fun (nFs : string) (nEnv : string) (nProcess : string) (nExit : string) (nArgs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (depIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cleanIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cache : Driver_dDt_dAux.t_AuxCache B_dData_dMaybe.t_Maybe) -> (((((((((((((v_dtCheckSourceIncrementalWith nFs) nEnv) nProcess) nExit) nArgs) ctx) label) source) depIfaces) cleanIfaces) cache) false) (B_dData_dMaybe.C_Maybe_Just (label))))
 
 # 430 "Vuna/Compiler/Driver/Dt/Check.vuna"
-let v_dtCheckEntrySourceIncremental_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (nExit : string) (nArgs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (depIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cleanIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cache : Driver_dDt_dAux.t_AuxCache B_dData_dMaybe.t_Maybe) _u_ueffTok -> ((Obj.magic (((((((((((((v_dtCheckSourceIncrementalWith nFs) nEnv) nProcess) nExit) nArgs) ctx) label) source) depIfaces) cleanIfaces) cache) false) (B_dData_dMaybe.C_Maybe_Just (label)))) _u_ueffTok))
+let v_dtCheckEntrySourceIncremental_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (nExit : string) (nArgs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) (depIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cleanIfaces : Driver_dIface.t_ModuleState B_dData_dList.t_List) (cache : Driver_dDt_dAux.t_AuxCache B_dData_dMaybe.t_Maybe) _u_ueffTok -> ((((((((((((((v_dtCheckSourceIncrementalWith_u_udirect nFs) nEnv) nProcess) nExit) nArgs) ctx) label) source) depIfaces) cleanIfaces) cache) false) (B_dData_dMaybe.C_Maybe_Just (label))) _u_ueffTok))
 
 # 466 "Vuna/Compiler/Driver/Dt/Check.vuna"
 let v_dtElabSourceIncremental = (fun (dtb_u_u351 : string) (dtb_u_u352 : string) (dtb_u_u353 : string) (dtb_u_u358 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u359 : string) (dtb_u_u360 : string) (dtb_u_u361 : Driver_dIface.t_ModuleState B_dData_dList.t_List) (dtb_u_u362 : Driver_dIface.t_ModuleState B_dData_dList.t_List) (dtb_u_u363 : Driver_dDt_dAux.t_AuxCache B_dData_dMaybe.t_Maybe) -> (let dtb_u_u364 = (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u358) in (let dtb_u_u365 = ((B_dData_dList.v_append (Driver_dDt_dElabStart.v_modulesOfIfaces dtb_u_u361)) (B_dData_dList.v_reverse ((B_dData_dList.v_map Driver_dDt_dElabStart.v_moduleOfIface) dtb_u_u362))) in (let dtb_u_u366 = ((B_dData_dList.v_append dtb_u_u361) dtb_u_u362) in (Obj.repr ((fun (dtb_u_u371 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u374 = ((((((Loader_dFlatten.v_loadModuleSourceWithPreloaded_u_udirect dtb_u_u351) dtb_u_u358) dtb_u_u359) dtb_u_u360) dtb_u_u365) dtb_u_u371) in (let dtb_u_u376 = (match dtb_u_u374 with
@@ -310,14 +310,14 @@ let v_dtGoalsSourceIncremental_u_udirect = (fun (nFs : string) (nEnv : string) (
 # 506 "Vuna/Compiler/Driver/Dt/Check.vuna"
 let v_dtCheckSourceChecked = (fun (dtb_u_u418 : string) (dtb_u_u419 : string) (dtb_u_u420 : string) (dtb_u_u425 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u426 : string) (dtb_u_u427 : string) -> (Obj.repr ((fun (dtb_u_u432 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u435 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect dtb_u_u418) dtb_u_u425) dtb_u_u426) dtb_u_u427) dtb_u_u432) in (match dtb_u_u435 with
   | Base_dDiag.C_Check_ErrC (dtb_u_u436) -> (let dtb_u_u438 = (Base_dDiag.C_Check_ErrC (dtb_u_u436)) in dtb_u_u438)
-  | Base_dDiag.C_Check_OkC (dtb_u_u440) -> (let dtb_u_u448 = ((Base_dObs.v_obsMarkEff_u_udirect "vuna.resolve") dtb_u_u432) in ((Obj.magic ((v_dtCheckPartsWithProgram (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u425)) (let dtb_u_u450 = ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease dtb_u_u425)) dtb_u_u440) in (Obj.repr ((fun (dtb_u_u451 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u450)))))) dtb_u_u432))
+  | Base_dDiag.C_Check_OkC (dtb_u_u440) -> (let dtb_u_u448 = ((Base_dObs.v_obsMarkEff_u_udirect "vuna.resolve") dtb_u_u432) in (((v_dtCheckPartsWithProgram_u_udirect (Frontend_dPackages_dPkg.v_contextPackageName dtb_u_u425)) (let dtb_u_u450 = ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease dtb_u_u425)) dtb_u_u440) in (Obj.repr ((fun (dtb_u_u451 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u450))))) dtb_u_u432))
   | _ -> failwith "DT: impossible branch"
 ))))))
 
 # 506 "Vuna/Compiler/Driver/Dt/Check.vuna"
 let v_dtCheckSourceChecked_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u435 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect nFs) ctx) label) source) _u_ueffTok) in (match dtb_u_u435 with
   | Base_dDiag.C_Check_ErrC (dtb_u_u436) -> (let dtb_u_u438 = (Base_dDiag.C_Check_ErrC (dtb_u_u436)) in dtb_u_u438)
-  | Base_dDiag.C_Check_OkC (dtb_u_u440) -> (let dtb_u_u448 = ((Base_dObs.v_obsMarkEff_u_udirect "vuna.resolve") _u_ueffTok) in ((Obj.magic ((v_dtCheckPartsWithProgram (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (let dtb_u_u450 = ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease ctx)) dtb_u_u440) in (Obj.repr ((fun (dtb_u_u451 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u450)))))) _u_ueffTok))
+  | Base_dDiag.C_Check_OkC (dtb_u_u440) -> (let dtb_u_u448 = ((Base_dObs.v_obsMarkEff_u_udirect "vuna.resolve") _u_ueffTok) in (((v_dtCheckPartsWithProgram_u_udirect (Frontend_dPackages_dPkg.v_contextPackageName ctx)) (let dtb_u_u450 = ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease ctx)) dtb_u_u440) in (Obj.repr ((fun (dtb_u_u451 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u450))))) _u_ueffTok))
   | _ -> failwith "DT: impossible branch"
 )))
 

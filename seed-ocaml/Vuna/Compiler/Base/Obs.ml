@@ -12,10 +12,10 @@ let v_obsMark = (fun (name : string) -> (dtp_obs_mark name))
 let v_obsSpan = (fun (name : string) (cat : string) f -> (((dtp_obs_span name) cat) f))
 
 # 41 "Vuna/Compiler/Base/Obs.vuna"
-let v_obsSpanEff = (fun (dtb_u_u11 : string) (dtb_u_u12 : string) dtb_u_u13 -> (Obj.repr ((fun (dtb_u_u18 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u19 = Obj.obj ((let dtb_u_u22 = ((dtp_obs_span_begin dtb_u_u11) dtb_u_u12) in (Obj.repr ((fun (dtb_u_u23 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u22))))) in (let dtb_u_u24 = (dtb_u_u19 dtb_u_u18) in ((Obj.magic ((B_dEffect_dCore.v_finally dtb_u_u13) (let dtb_u_u26 = (dtp_obs_span_end dtb_u_u24) in (Obj.repr ((fun (dtb_u_u27 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u26)))))) dtb_u_u18)))))))
+let v_obsSpanEff = (fun (dtb_u_u11 : string) (dtb_u_u12 : string) dtb_u_u13 -> (Obj.repr ((fun (dtb_u_u18 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u19 = Obj.obj ((let dtb_u_u22 = ((dtp_obs_span_begin dtb_u_u11) dtb_u_u12) in (Obj.repr ((fun (dtb_u_u23 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u22))))) in (let dtb_u_u24 = (dtb_u_u19 dtb_u_u18) in (((B_dEffect_dCore.v_finally_u_udirect dtb_u_u13) (let dtb_u_u26 = (dtp_obs_span_end dtb_u_u24) in (Obj.repr ((fun (dtb_u_u27 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u26))))) dtb_u_u18)))))))
 
 # 41 "Vuna/Compiler/Base/Obs.vuna"
-let v_obsSpanEff_u_udirect = (fun (name : string) (cat : string) action _u_ueffTok -> (let dtb_u_u19 = Obj.obj ((let dtb_u_u22 = ((dtp_obs_span_begin name) cat) in (Obj.repr ((fun (dtb_u_u23 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u22))))) in (let dtb_u_u24 = (dtb_u_u19 _u_ueffTok) in ((Obj.magic ((B_dEffect_dCore.v_finally action) (let dtb_u_u26 = (dtp_obs_span_end dtb_u_u24) in (Obj.repr ((fun (dtb_u_u27 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u26)))))) _u_ueffTok))))
+let v_obsSpanEff_u_udirect = (fun (name : string) (cat : string) action _u_ueffTok -> (let dtb_u_u19 = Obj.obj ((let dtb_u_u22 = ((dtp_obs_span_begin name) cat) in (Obj.repr ((fun (dtb_u_u23 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u22))))) in (let dtb_u_u24 = (dtb_u_u19 _u_ueffTok) in (((B_dEffect_dCore.v_finally_u_udirect action) (let dtb_u_u26 = (dtp_obs_span_end dtb_u_u24) in (Obj.repr ((fun (dtb_u_u27 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u26))))) _u_ueffTok))))
 
 # 48 "Vuna/Compiler/Base/Obs.vuna"
 let v_obsSampleStart = (fun (mode : string) (intervalUs : int) -> ((dtp_obs_sample_start mode) intervalUs))
@@ -42,10 +42,10 @@ let v_obsDefCheck = (fun (name : string) (def : string) f -> ((((v_obsDefCheckAt
 let v_obsMarkEff = (fun (name : string) -> (B_dEffect_dCore.v_effPrim (fun (_u : int) -> (v_obsMark name))))
 
 # 86 "Vuna/Compiler/Base/Obs.vuna"
-let v_obsMarkEff_u_udirect = (fun (name : string) _u_ueffTok -> ((Obj.magic (B_dEffect_dCore.v_effPrim (fun (dtb_u_u52 : int) -> (v_obsMark name)))) _u_ueffTok))
+let v_obsMarkEff_u_udirect = (fun (name : string) _u_ueffTok -> ((B_dEffect_dCore.v_effPrim_u_udirect (fun (dtb_u_u52 : int) -> (v_obsMark name))) _u_ueffTok))
 
 # 92 "Vuna/Compiler/Base/Obs.vuna"
 let v_obsCountEff = (fun (name : string) (v : int) -> (B_dEffect_dCore.v_effPrim (fun (_u : int) -> ((v_obsCounter name) v))))
 
 # 92 "Vuna/Compiler/Base/Obs.vuna"
-let v_obsCountEff_u_udirect = (fun (name : string) (v : int) _u_ueffTok -> ((Obj.magic (B_dEffect_dCore.v_effPrim (fun (dtb_u_u56 : int) -> ((v_obsCounter name) v)))) _u_ueffTok))
+let v_obsCountEff_u_udirect = (fun (name : string) (v : int) _u_ueffTok -> ((B_dEffect_dCore.v_effPrim_u_udirect (fun (dtb_u_u56 : int) -> ((v_obsCounter name) v))) _u_ueffTok))
