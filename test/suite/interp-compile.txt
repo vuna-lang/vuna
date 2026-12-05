@@ -10,3 +10,4 @@ base/stdlib/97_array_build
 base/stdlib/34_fin
 base/stdlib/98_mutvec_roundtrip
 compiler/dt_base/74_nat_index
+compiler/dt_base/101_linfun_discard

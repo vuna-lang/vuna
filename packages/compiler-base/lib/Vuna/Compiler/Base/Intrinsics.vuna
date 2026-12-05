@@ -44,6 +44,8 @@ export data IType(..) : Type where
   IFun : IType -> IType -> IType
   -- 参数 binder 为 1 的函数（线性 continuation）；只给底层原语用。
   IFun1 : IType -> IType -> IType
+  -- 一次性闭包类型 `LinFun a b`（内建类型构造子；运行时裸函数）。
+  ILinFun : IType -> IType -> IType
   -- 内建类型构造子与签名里的类型变量（必须由外层 `IPi` 绑定；`checkRuntimeContract` 自证）。
   IVar : String -> IType
   IArray : IType -> IType
@@ -100,6 +102,17 @@ arrayTypeName = "Array"
 -- 运行时不带包装（降成裸函数）；与普通 Pi `a -> b` 是不同类型头，不可互转。
 export linFunTypeName : String
 linFunTypeName = "LinFun"
+
+-- | `Base.Data.Unit.Unit` 的 canonical 族 / 构造子名（丢弃续延时构造 Unit 值用）。
+export unitTypeName : String
+unitTypeName = "Base.Data.Unit.Unit"
+
+export unitCtorName : String
+unitCtorName = "Base.Data.Unit.Unit.MkUnit"
+
+-- | 编译器内建的一次性续延丢弃入口（隐藏名，只出现在 base；lowering 直接降成 Unit）。
+export discardLinFunName : String
+discardLinFunName = "@vuna@discardLinFun"
 
 -- | `Vec` 的 canonical 族名（IR / 签名里用它引用）。
 export vecTypeName : String

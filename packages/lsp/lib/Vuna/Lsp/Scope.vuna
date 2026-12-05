@@ -286,6 +286,7 @@ ityTextAt _ (IEffHost a) = "Eff [HostOp] ${ityAtom a}"
 ityTextAt paren (IPi name body) = wrapParen paren "{${name} : Type} -> ${ityText body}"
 ityTextAt paren (IFun a b) = wrapParen paren "${ityAtom a} -> ${ityText b}"
 ityTextAt paren (IFun1 a b) = wrapParen paren "${ityAtom a} -> ${ityText b}"
+ityTextAt paren (ILinFun a b) = wrapParen paren "LinFun ${ityAtom a} ${ityAtom b}"
 
 -- | 内部：`paren` 为真时加括号。
 wrapParen : Bool -> String -> String

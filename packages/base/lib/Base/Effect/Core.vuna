@@ -6,7 +6,7 @@
 -- `Eff r a` 是不导出构造子的抽象动作，内部只是私有 dummy thunk——没有世界令牌，dummy
 -- 参数只用于延迟执行。
 -- 续延由 OCaml 5 的运行时 delimited continuations（`Effect.Deep`）提供，语义是**一次性**：
--- resume 两次由运行时拒绝；线性版 `Cont` 在用量检查阶段就拒绝。行条目是
+-- resume 两次由运行时拒绝；需要静态 resume-once 的 handler 用 `handleCoreLin`（`LinFun`）。行条目是
 -- (实例名, 效应签名) 对——标签就是 `Type`，用户可以声明自己的效应并追加到行里。
 --
 -- 边界：只支持一阶效应——op 是普通值，不包含子计算；高阶 / 作用域需求由具体效应模块
@@ -26,6 +26,7 @@ import Base.Data.Tuple
 import Base.Data.Tuple.Ops
 import Base.Data.Tuple.Ops
 import Base.Data.String
+import Base.Data.Unit
 import Base.Class.Eq
 import Base.Class.Num
 import Base.Class.Ord
@@ -304,8 +305,8 @@ handleCoreAtId e key name keyId nameId ret opH comp =
 -- 机器帧要装异质值（任意值、续延、opH、ret），但语言里没有源码级 any 类型。
 -- 这里用 `axiom` 声明一个**运行时类型不可命名**的类型：Lowering 渲染成
 -- `IrTyOpaque`（wasm `anyref` / OCaml `Obj.t` / native boxed 指针）。
--- `toObj` / `fromObj` 是运行时恒等的原语，只给效应机器用；与 `Cont` 同级，
--- 属于信任边界，不是给用户用的抽象。
+-- `toObj` / `fromObj` 是运行时恒等的原语，只给效应机器用；属于信任边界，
+-- 不是给用户用的抽象。
 export axiom Obj : Type
 
 -- | 装箱：运行时恒等。
@@ -316,30 +317,25 @@ toObj x = @vuna@prim@toObj x
 export fromObj : {a : Type} -> Obj -> a
 fromObj o = @vuna@prim@fromObj o
 
--- | 线性 continuation（一次性闭包类型）：`Cont a b` 由 `MkCont` 包装限量为 1 的函数，只能被消费一次。
-export linear data Cont a b : Type where
-  -- | 包住一个 quantity 1 的续延函数 `a -> b`。
-  MkCont : {a : Type} -> {b : Type} -> (1 k : a -> b) -> Cont a b
+-- ---------------------------------------------------------------
+-- 一次性续延（LinFun）的线性 handler 入口
+-- ---------------------------------------------------------------
+-- | 丢弃一个一次性续延（线性 handler 的 abort clause 用）：消费一次但不应用。
+-- `LinFun` 是裸函数，运行时没有包装；这里只是让用量检查看到一次消费。
+export discardLinFun : {a : Type} -> {b : Type} -> (1 k : LinFun a b) -> Unit
+discardLinFun k = @vuna@discardLinFun k
 
--- | 消费 `Cont` 一次并应用到参数；之后该 `Cont` 值消失（一次性）。
-export resumeCont : {a : Type} -> {b : Type} -> (1 c : Cont a b) -> a -> b
-resumeCont c x =
-  case c of
-    MkCont k => k x
-
--- | 内部适配器：把「接收线性 `Cont` 的 opH」适配成 `handleCore` 需要的普通续延回调 `i -> b`。
-contAdapter : {f : Type -> Type} -> {b : Type} -> ((i : Type) -> (o : f i) -> (1 k : Cont i b) -> b) -> (i : Type) -> (o : f i) -> (i -> b) -> b
-contAdapter opH i o k = opH i o (MkCont k)
-
--- | 线性版核心 handler：`opH` 接收线性 `Cont i b`（一次性续延），其余同 `handleCore`；供需要线性续延的效应使用。
-export handleCoreLin : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (name : String) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : Cont i b) -> b) -> Eff r a -> Eff (rowRem e r) b
+-- | 线性版核心 handler：`opH` 接收一次性续延 `LinFun i b`，其余同 `handleCore`。
+-- 普通 handler 用 `handleCore`（续延是 `i -> b`，可丢弃/多射由运行时拒绝）；需要
+-- resume-once 静态保证的效应用这个入口。`LinFun` 运行时是裸函数，不需要适配器。
+export handleCoreLin : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (name : String) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem e r) b
 handleCoreLin e key name ret opH comp =
   handleCoreLinId e key name (effectId key) (effectId name) ret opH comp
 
 -- | 派发 id 版线性 handler。
-export handleCoreLinId : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (name : String) -> (keyId : Int) -> (nameId : Int) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : Cont i b) -> b) -> Eff r a -> Eff (rowRem e r) b
+export handleCoreLinId : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (name : String) -> (keyId : Int) -> (nameId : Int) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRem e r) b
 handleCoreLinId e key name keyId nameId ret opH comp =
-  handleCoreId e key name keyId nameId ret (contAdapter opH) comp
+  handleCoreId e key name keyId nameId ret opH comp
 
 -- ---------------------------------------------------------------
 -- `handle` 语法（native-effects）的 base 协议
@@ -367,13 +363,8 @@ handleWithAtId n key nId keyId sig comp ret opH =
   handleCoreAtId (Named n (sigOf sig)) key n keyId nId ret opH comp
 
 -- ---------------------------------------------------------------
--- 线性函数（一次性闭包）与通用 bracket
+-- 通用 bracket
 -- ---------------------------------------------------------------
--- `Cont a b` 就是**线性函数类型**：一个只能被消费一次的闭包。
--- | 把「捕获线性资源的一次性闭包」装进 `Cont`；用量检查只允许这种捕获出现在立即按 quantity 1 消费的位置（应用函数位 / rig-1 实参 / 线性数据的 rig-1 字段）。
-export mkCont : {a : Type} -> {b : Type} -> (1 k : a -> b) -> Cont a b
-mkCont k = MkCont k
-
 -- | 通用 bracket：acquire → use → release。cleanup 由运行时 handler 的**退出钩子**驱动——use 里任意效应 abort（`Exn` throw、自定义 abort、调度器硬中止）都会在退出时执行 release；正常返回路径在带内 pop + release。边界：release 只能访问外层 handler、自身异常被吞，硬中止路径只能做无效应清理。
 -- | 机器 cleanup 登记：CPS lowering 把这两个入口改写成 Control 步骤
 -- （`MkPushCleanup`/`MkPopCleanup`），弹帧时按帧深度跑。类型层面的实现只是宿主原语。
