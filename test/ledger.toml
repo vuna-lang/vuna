@@ -4,5 +4,5 @@
 [min_cases]
 base = 53
 cli = 168
-compiler = 995
+compiler = 998
 web-cli = 1
