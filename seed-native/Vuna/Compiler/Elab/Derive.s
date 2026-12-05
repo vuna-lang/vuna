@@ -151,7 +151,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_classShortName:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_showEqClassName
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_showEqClassName:
   lea rax, [rip + .Llit_0]
@@ -170,7 +170,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_classMethodGlobal:
   mov qword ptr [rbp-24], rsi
   .L1:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfName
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfName
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-40], rax
@@ -183,7 +183,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_classMethodGlobal:
   jmp .L3
   .L2:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfName
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfName
   mov qword ptr [rbp-56], rax
   lea rax, [rip + .Llit_3]
   mov rsi, rax
@@ -734,7 +734,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_enumErr:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-48], rax
   mov rdx, rax
-  mov qword ptr [rdx], 110
+  mov qword ptr [rdx], 112
   mov rax, [rbp-40]
   mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
@@ -1659,7 +1659,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-504], rax
   mov rdx, rax
-  mov qword ptr [rdx], 107
+  mov qword ptr [rdx], 109
   mov rax, [rbp-480]
   mov rdx, [rbp-504]
   mov qword ptr [rdx+8], rax
@@ -1699,7 +1699,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-560], rax
   mov rdx, rax
-  mov qword ptr [rdx], 106
+  mov qword ptr [rdx], 108
   mov rax, [rbp-552]
   mov rdx, [rbp-560]
   mov qword ptr [rdx+8], rax
@@ -1729,7 +1729,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-600], rax
   mov rdx, rax
-  mov qword ptr [rdx], 106
+  mov qword ptr [rdx], 108
   mov rax, [rbp-592]
   mov rdx, [rbp-600]
   mov qword ptr [rdx+8], rax
@@ -1759,7 +1759,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-640], rax
   mov rdx, rax
-  mov qword ptr [rdx], 106
+  mov qword ptr [rdx], 108
   mov rax, [rbp-632]
   mov rdx, [rbp-640]
   mov qword ptr [rdx+8], rax
@@ -1826,7 +1826,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapper:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-128], rax
   mov rdx, rax
-  mov qword ptr [rdx], 108
+  mov qword ptr [rdx], 110
   mov rax, [rbp-120]
   mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
@@ -1854,7 +1854,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapper:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-168], rax
   mov rdx, rax
-  mov qword ptr [rdx], 108
+  mov qword ptr [rdx], 110
   mov rax, [rbp-160]
   mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
@@ -8479,7 +8479,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveInstance:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-2424], rax
   mov rdx, rax
-  mov qword ptr [rdx], 109
+  mov qword ptr [rdx], 111
   mov rax, [rbp-2416]
   mov rdx, [rbp-2424]
   mov qword ptr [rdx+8], rax

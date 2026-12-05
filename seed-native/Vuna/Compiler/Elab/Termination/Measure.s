@@ -5325,7 +5325,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_opBaseName:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_lastTwoGo
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_lastTwoGo:
   push rbp
@@ -9760,7 +9760,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_extendLocalClaus
   mov rdx, rax
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
-  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_detachedNodeRef
   mov qword ptr [rbp-112], rax
   call rt_alloc32

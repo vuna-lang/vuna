@@ -6594,7 +6594,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_firstBlindSpan:
   mov rax, [rdx+48]
   mov qword ptr [rbp-64], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-72], rax
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-80], rax
@@ -7001,7 +7001,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   lea rax, [rip + .Llit_18]
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-64]
@@ -7012,7 +7012,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-128]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   mov rdi, [rbp-24]
   mov rsi, [rbp-64]
   mov rdx, [rbp-32]
@@ -7034,7 +7034,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-184]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   mov rdi, [rbp-168]
   mov rsi, [rip + rt_caf_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctClosureFuel]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_closureLoop
@@ -7056,7 +7056,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-248], rax
   mov rdi, [rbp-240]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   lea rax, [rip + .Llit_15]
   mov qword ptr [rbp-264], rax
   mov rdi, [rbp-216]
@@ -7064,7 +7064,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-272], rax
   mov rdi, [rbp-264]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCounter
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCounter
   mov rax, [rbp-224]
   test rax, rax
   je .L440
@@ -7321,7 +7321,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheck:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCheck
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCheck
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_paramNamesOf
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_paramNamesOf:
   push rbp

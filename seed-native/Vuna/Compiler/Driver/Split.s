@@ -293,7 +293,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_ensureSplitDirFuel_lam11:
   sar rax, 1
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -2469,7 +2469,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_encSplitFile:
   mov rdx, rax
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr_2]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr_2]
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
@@ -2481,21 +2481,21 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_encSplitFile:
   mov rdi, [rbp-80]
   mov rsi, [rbp-96]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encList
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-72]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-40]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_encSplitFile
 vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_encSplitFile:
   mov rdi, rsi
@@ -2522,7 +2522,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_encSplitFiles:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encList
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_splitName
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_splitName:
   push rbp
@@ -3862,7 +3862,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Split_x46_writeSplitFilesIfChanged_lam176:
   mov qword ptr [rbp-128], rax
   mov rdi, rax
   mov qword ptr [rbp-128], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_parentOfPath
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_parentOfPath
   mov rsi, rax
   mov rdi, [rbp-120]
   mov qword ptr [rbp-120], 0

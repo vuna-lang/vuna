@@ -269,7 +269,7 @@ let v_sectionOfPath = (fun (pathSegs : string B_dData_dList.t_List) -> (let nd_u
 )))
 
 # 275 "Vuna/Compiler/Frontend/Toml.vuna"
-let v_duplicateKeyMsg = (fun (name : string) (section : string B_dData_dList.t_List) -> (if ((v_lenInt section) = 0) then (String.concat "" ["duplicate key \""; name; "\""]) else (String.concat "" ["duplicate key \""; name; "\" in ["; (Base_dSource.v_joinDots section); "]"])))
+let v_duplicateKeyMsg = (fun (name : string) (section : string B_dData_dList.t_List) -> (if ((v_lenInt section) = 0) then (String.concat "" ["duplicate key \""; name; "\""]) else (String.concat "" ["duplicate key \""; name; "\" in ["; (Base_dLoc.v_joinDots section); "]"])))
 
 # 283 "Vuna/Compiler/Frontend/Toml.vuna"
 let rec v_insertValue = (fun (fuel : int) (path : string) (line : int) (pathSegs : string B_dData_dList.t_List) (section : string B_dData_dList.t_List) (value : t_TomlValue) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut7 = pathSegs in (match nd_uscrut7 with

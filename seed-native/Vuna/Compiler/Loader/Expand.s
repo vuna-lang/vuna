@@ -390,7 +390,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_foldFields:
   mov qword ptr [rbp-32], rdx
   .L19:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -718,7 +718,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_substParams:
   jne .L46
   .L44x:
   mov rdi, [rbp-64]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx]

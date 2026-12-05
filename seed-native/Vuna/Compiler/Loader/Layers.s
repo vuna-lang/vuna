@@ -730,7 +730,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_labelOf:
   mov rdi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfName
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfName
   .L53:
   cmp qword ptr [rbp-40], 1
   jne .L55
@@ -829,7 +829,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_withImportSpan:
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_importSpan
   mov qword ptr [rbp-32], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-40], rax
   lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-48], rax

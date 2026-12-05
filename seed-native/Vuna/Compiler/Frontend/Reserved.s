@@ -716,7 +716,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Reserved_x46_fieldSelParts:
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -842,7 +842,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Reserved_x46_overParts:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]

@@ -1,16 +1,16 @@
 open Vuna_runtime
 type t_TmplPart = C_TmplPart_TPText of (string) | C_TmplPart_TPHole of (t_PTok B_dData_dList.t_List)
-and t_Tok = C_Tok_TIdent of (string) | C_Tok_TKw of (string) | C_Tok_TInt of (int) | C_Tok_TStr of (string) | C_Tok_TTmpl of (bool) * (t_TmplPart B_dData_dList.t_List) * (Base_dSource.t_Pos) | C_Tok_TSym of (string) | C_Tok_TEof | C_Tok_TFloat of (string)
-and t_PTok = { f_PTok_ptokTok : t_Tok; f_PTok_ptokPos : Base_dSource.t_Pos }
+and t_Tok = C_Tok_TIdent of (string) | C_Tok_TKw of (string) | C_Tok_TInt of (int) | C_Tok_TStr of (string) | C_Tok_TTmpl of (bool) * (t_TmplPart B_dData_dList.t_List) * (Base_dLoc.t_Pos) | C_Tok_TSym of (string) | C_Tok_TEof | C_Tok_TFloat of (string)
+and t_PTok = { f_PTok_ptokTok : t_Tok; f_PTok_ptokPos : Base_dLoc.t_Pos }
 and t_Chars = { f_Chars_charsSource : string; f_Chars_charsOffset : int; f_Chars_charsLineCol : int }
 and t_CKind = C_CKind_CLine | C_CKind_CBlock
-and t_Comment = { f_Comment_commentKind : t_CKind; f_Comment_commentText : string; f_Comment_commentSpan : Base_dSource.t_Span }
+and t_Comment = { f_Comment_commentKind : t_CKind; f_Comment_commentText : string; f_Comment_commentSpan : Base_dLoc.t_Span }
 
 # 56 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_charsStart = (fun (source : string) -> { f_Chars_charsSource = source; f_Chars_charsOffset = 0; f_Chars_charsLineCol = 4294967297 })
 
 # 61 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_charsPos = (fun (cs : t_Chars) -> { Base_dSource.f_Pos_posLine = ((B_dData_dBits.v_shr (cs).f_Chars_charsLineCol) 32); Base_dSource.f_Pos_posCol = ((B_dData_dBits.v_band (cs).f_Chars_charsLineCol) 4294967295); Base_dSource.f_Pos_posOffset = (cs).f_Chars_charsOffset; Base_dSource.f_Pos_posEndOffset = (cs).f_Chars_charsOffset })
+let v_charsPos = (fun (cs : t_Chars) -> { Base_dLoc.f_Pos_posLine = ((B_dData_dBits.v_shr (cs).f_Chars_charsLineCol) 32); Base_dLoc.f_Pos_posCol = ((B_dData_dBits.v_band (cs).f_Chars_charsLineCol) 4294967295); Base_dLoc.f_Pos_posOffset = (cs).f_Chars_charsOffset; Base_dLoc.f_Pos_posEndOffset = (cs).f_Chars_charsOffset })
 
 # 70 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_charsEmpty = (fun (cs : t_Chars) -> ((cs).f_Chars_charsOffset >= (String.length (cs).f_Chars_charsSource)))
@@ -31,17 +31,17 @@ let v_charsNext = (fun (cs : t_Chars) -> ((v_charsStep (v_charsPeek cs)) cs))
 let v_charsNext2 = (fun (cs : t_Chars) -> (v_charsNext (v_charsNext cs)))
 
 # 108 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_posWithEnd = (fun (p : Base_dSource.t_Pos) (end_ : int) -> { Base_dSource.f_Pos_posLine = (Base_dSource.v_posLine p); Base_dSource.f_Pos_posCol = (Base_dSource.v_posCol p); Base_dSource.f_Pos_posOffset = (Base_dSource.v_posOffset p); Base_dSource.f_Pos_posEndOffset = end_ })
+let v_posWithEnd = (fun (p : Base_dLoc.t_Pos) (end_ : int) -> { Base_dLoc.f_Pos_posLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Pos_posCol = (Base_dLoc.v_posCol p); Base_dLoc.f_Pos_posOffset = (Base_dLoc.v_posOffset p); Base_dLoc.f_Pos_posEndOffset = end_ })
 
 # 111 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_lexSpanAt = (fun (mc0 : Base_dSource.t_Pos) -> (match mc0 with
-  | { Base_dSource.f_Pos_posLine = dtb__0; Base_dSource.f_Pos_posCol = dtb__1; Base_dSource.f_Pos_posOffset = dtb__2; Base_dSource.f_Pos_posEndOffset = dtb__3 } -> { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = dtb__0; Base_dSource.f_Span_spanStartCol = dtb__1; Base_dSource.f_Span_spanEndLine = dtb__0; Base_dSource.f_Span_spanEndCol = dtb__1; Base_dSource.f_Span_spanStartOffset = dtb__2; Base_dSource.f_Span_spanEndOffset = dtb__2 }
+let v_lexSpanAt = (fun (mc0 : Base_dLoc.t_Pos) -> (match mc0 with
+  | { Base_dLoc.f_Pos_posLine = dtb__0; Base_dLoc.f_Pos_posCol = dtb__1; Base_dLoc.f_Pos_posOffset = dtb__2; Base_dLoc.f_Pos_posEndOffset = dtb__3 } -> { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = dtb__0; Base_dLoc.f_Span_spanStartCol = dtb__1; Base_dLoc.f_Span_spanEndLine = dtb__0; Base_dLoc.f_Span_spanEndCol = dtb__1; Base_dLoc.f_Span_spanStartOffset = dtb__2; Base_dLoc.f_Span_spanEndOffset = dtb__2 }
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 114 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_advanceChar = (fun (mc0 : int) (mc1 : Base_dSource.t_Pos) -> (match mc1 with
-  | { Base_dSource.f_Pos_posLine = dtb__4; Base_dSource.f_Pos_posCol = dtb__5; Base_dSource.f_Pos_posOffset = dtb__6; Base_dSource.f_Pos_posEndOffset = dtb__7 } -> (if (mc0 = 10) then { Base_dSource.f_Pos_posLine = (dtb__4 + 1); Base_dSource.f_Pos_posCol = 1; Base_dSource.f_Pos_posOffset = (dtb__6 + 1); Base_dSource.f_Pos_posEndOffset = (dtb__6 + 1) } else { Base_dSource.f_Pos_posLine = dtb__4; Base_dSource.f_Pos_posCol = (dtb__5 + 1); Base_dSource.f_Pos_posOffset = (dtb__6 + 1); Base_dSource.f_Pos_posEndOffset = (dtb__6 + 1) })
+let v_advanceChar = (fun (mc0 : int) (mc1 : Base_dLoc.t_Pos) -> (match mc1 with
+  | { Base_dLoc.f_Pos_posLine = dtb__4; Base_dLoc.f_Pos_posCol = dtb__5; Base_dLoc.f_Pos_posOffset = dtb__6; Base_dLoc.f_Pos_posEndOffset = dtb__7 } -> (if (mc0 = 10) then { Base_dLoc.f_Pos_posLine = (dtb__4 + 1); Base_dLoc.f_Pos_posCol = 1; Base_dLoc.f_Pos_posOffset = (dtb__6 + 1); Base_dLoc.f_Pos_posEndOffset = (dtb__6 + 1) } else { Base_dLoc.f_Pos_posLine = dtb__4; Base_dLoc.f_Pos_posCol = (dtb__5 + 1); Base_dLoc.f_Pos_posOffset = (dtb__6 + 1); Base_dLoc.f_Pos_posEndOffset = (dtb__6 + 1) })
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -110,7 +110,7 @@ let v_skipLineComment = (fun (fuel : int) (cs : t_Chars) -> (match (((v_lineComm
 let rec v_skipBlockComment = (fun (fuel : int) (depth : int) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (if (v_charsEmpty cs) then ((Base_dDiagnostics_dFrontend.v_lexErr0At (v_lexSpanAt (v_charsPos cs))) Base_dDiagnostics_dFrontend.C_LexDiag_UnterminatedBlockComment) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (if (c2 < 0) then (((v_skipBlockComment (fuel - 1)) depth) ((v_charsStep c) cs)) else (if (if (c = 123) then (c2 = 45) else false) then (((v_skipBlockComment (fuel - 1)) (depth + 1)) (v_charsNext2 cs)) else (if (if (c = 45) then (c2 = 125) else false) then (if (depth = 1) then (Base_dDiag.C_Check_OkC ((v_charsNext2 cs))) else (((v_skipBlockComment (fuel - 1)) (depth - 1)) (v_charsNext2 cs))) else (((v_skipBlockComment (fuel - 1)) depth) ((v_charsStep c) cs))))))))))
 
 # 345 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_commentSpanOf = (fun (startP : Base_dSource.t_Pos) (endP : Base_dSource.t_Pos) -> { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine startP); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol startP); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine endP); Base_dSource.f_Span_spanEndCol = (Base_dSource.v_posCol endP); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset startP); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_posOffset endP) })
+let v_commentSpanOf = (fun (startP : Base_dLoc.t_Pos) (endP : Base_dLoc.t_Pos) -> { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine startP); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol startP); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine endP); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol endP); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset startP); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset endP) })
 
 # 371 "Vuna/Compiler/Frontend/Lexer.vuna"
 let rec v_skipTrivia = (fun (fuel : int) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (if (v_charsEmpty cs) then (Base_dDiag.C_Check_OkC (cs)) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (if (v_isSpace c) then ((v_skipTrivia (fuel - 1)) ((v_charsStep c) cs)) else (if (c2 < 0) then (Base_dDiag.C_Check_OkC (cs)) else (if (if (c = 45) then (c2 = 45) else false) then (match ((v_skipLineComment (fuel - 1)) ((v_charsStep c) cs)) with
@@ -254,7 +254,7 @@ let v_charsOffset = (fun (p : t_Chars) -> (match p with
 
 # 104 "Vuna/Compiler/Frontend/Lexer.vuna"
 let v_setTokEnd = (fun (mc0 : t_Chars) (mc1 : t_PTok) -> (match mc1 with
-  | { f_PTok_ptokTok = dtb__39; f_PTok_ptokPos = dtb__40 } -> { f_PTok_ptokTok = dtb__39; f_PTok_ptokPos = { Base_dSource.f_Pos_posLine = (Base_dSource.v_posLine dtb__40); Base_dSource.f_Pos_posCol = (Base_dSource.v_posCol dtb__40); Base_dSource.f_Pos_posOffset = (Base_dSource.v_posOffset dtb__40); Base_dSource.f_Pos_posEndOffset = (v_charsOffset mc0) } }
+  | { f_PTok_ptokTok = dtb__39; f_PTok_ptokPos = dtb__40 } -> { f_PTok_ptokTok = dtb__39; f_PTok_ptokPos = { Base_dLoc.f_Pos_posLine = (Base_dLoc.v_posLine dtb__40); Base_dLoc.f_Pos_posCol = (Base_dLoc.v_posCol dtb__40); Base_dLoc.f_Pos_posOffset = (Base_dLoc.v_posOffset dtb__40); Base_dLoc.f_Pos_posEndOffset = (v_charsOffset mc0) } }
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -262,10 +262,10 @@ let v_setTokEnd = (fun (mc0 : t_Chars) (mc1 : t_PTok) -> (match mc1 with
 let v_charsSlice = (fun (start : int) (cs : t_Chars) -> (((v_charsSliceAt start) (v_charsOffset cs)) (cs).f_Chars_charsSource))
 
 # 291 "Vuna/Compiler/Frontend/Lexer.vuna"
-let rec v_collectLineBodyGo = (fun (fuel : int) (start : int) (startP : Base_dSource.t_Pos) (prev : t_Chars) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (if (v_charsEmpty cs) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_charsSlice start) cs); B_dData_dTuple.f_Tuple3_t3_u1 = cs; B_dData_dTuple.f_Tuple3_t3_u2 = (if ((v_charsOffset cs) = start) then startP else (v_charsPos prev)) })) else (let c = (v_charsPeek cs) in (if (c = 10) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_charsSlice start) cs); B_dData_dTuple.f_Tuple3_t3_u1 = cs; B_dData_dTuple.f_Tuple3_t3_u2 = (if ((v_charsOffset cs) = start) then startP else (v_charsPos prev)) })) else (((((v_collectLineBodyGo (fuel - 1)) start) startP) cs) ((v_charsStep c) cs)))))))
+let rec v_collectLineBodyGo = (fun (fuel : int) (start : int) (startP : Base_dLoc.t_Pos) (prev : t_Chars) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (if (v_charsEmpty cs) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_charsSlice start) cs); B_dData_dTuple.f_Tuple3_t3_u1 = cs; B_dData_dTuple.f_Tuple3_t3_u2 = (if ((v_charsOffset cs) = start) then startP else (v_charsPos prev)) })) else (let c = (v_charsPeek cs) in (if (c = 10) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_charsSlice start) cs); B_dData_dTuple.f_Tuple3_t3_u1 = cs; B_dData_dTuple.f_Tuple3_t3_u2 = (if ((v_charsOffset cs) = start) then startP else (v_charsPos prev)) })) else (((((v_collectLineBodyGo (fuel - 1)) start) startP) cs) ((v_charsStep c) cs)))))))
 
 # 288 "Vuna/Compiler/Frontend/Lexer.vuna"
-let v_collectLineBody = (fun (fuel : int) (start : int) (startP : Base_dSource.t_Pos) (cs : t_Chars) -> (((((v_collectLineBodyGo fuel) start) startP) cs) cs))
+let v_collectLineBody = (fun (fuel : int) (start : int) (startP : Base_dLoc.t_Pos) (cs : t_Chars) -> (((((v_collectLineBodyGo fuel) start) startP) cs) cs))
 
 # 304 "Vuna/Compiler/Frontend/Lexer.vuna"
 let rec v_collectBlockBody = (fun (fuel : int) (start : int) (cs : t_Chars) (depth : int) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (if (v_charsEmpty cs) then ((Base_dDiagnostics_dFrontend.v_lexErr0At (v_lexSpanAt (v_charsPos cs))) Base_dDiagnostics_dFrontend.C_LexDiag_UnterminatedBlockComment) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (if (c2 < 0) then ((((v_collectBlockBody (fuel - 1)) start) ((v_charsStep c) cs)) depth) else (if (if (c = 123) then (c2 = 45) else false) then ((((v_collectBlockBody (fuel - 1)) start) (v_charsNext2 cs)) (depth + 1)) else (if (if (c = 45) then (c2 = 125) else false) then (if (depth = 1) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_charsSlice start) cs); B_dData_dTuple.f_Tuple3_t3_u1 = (v_charsNext2 cs); B_dData_dTuple.f_Tuple3_t3_u2 = (v_charsPos2 cs) })) else ((((v_collectBlockBody (fuel - 1)) start) (v_charsNext2 cs)) (depth - 1))) else ((((v_collectBlockBody (fuel - 1)) start) ((v_charsStep c) cs)) depth)))))))))
@@ -378,7 +378,7 @@ and v_lexOneToken = (fun (fuel : int) (cs : t_Chars) -> (if (fuel <= 0) then (Ba
   | _ -> failwith "DT: impossible branch"
 )) else ((Base_dDiagnostics_dFrontend.v_lexErr0At (v_lexSpanAt p)) Base_dDiagnostics_dFrontend.C_LexDiag_UnexpectedCharacter))))))))))))))
 # 778 "Vuna/Compiler/Frontend/Lexer.vuna"
-and v_lexStringToken = (fun (fuel : int) (cs : t_Chars) (p : Base_dSource.t_Pos) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (if (if ((v_charsPeek cs) = 34) then (((v_charsPeekAt 1) cs) = 34) else false) then (let body = (v_dropOpeningNewline (v_charsNext2 cs)) in (let nd_uscrut4 = (((((v_scanTemplateText (fuel - 1)) true) body) (v_charsOffset body)) B_dData_dList.C_List_Nil) in (match nd_uscrut4 with
+and v_lexStringToken = (fun (fuel : int) (cs : t_Chars) (p : Base_dLoc.t_Pos) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (if (if ((v_charsPeek cs) = 34) then (((v_charsPeekAt 1) cs) = 34) else false) then (let body = (v_dropOpeningNewline (v_charsNext2 cs)) in (let nd_uscrut4 = (((((v_scanTemplateText (fuel - 1)) true) body) (v_charsOffset body)) B_dData_dList.C_List_Nil) in (match nd_uscrut4 with
   | Base_dDiag.C_Check_OkC (dtb__89) -> (match dtb__89 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__90; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__91; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__92 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = { f_PTok_ptokTok = (C_Tok_TTmpl (true, dtb__90, dtb__92)); f_PTok_ptokPos = p }; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__91 }))
   | _ -> failwith "DT: impossible branch"
@@ -387,7 +387,7 @@ and v_lexStringToken = (fun (fuel : int) (cs : t_Chars) (p : Base_dSource.t_Pos)
   | _ -> failwith "DT: impossible branch"
 ))) else (((v_lexSingleStringToken (fuel - 1)) cs) p))))
 # 791 "Vuna/Compiler/Frontend/Lexer.vuna"
-and v_lexSingleStringToken = (fun (fuel : int) (body : t_Chars) (p : Base_dSource.t_Pos) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (let nd_uscrut3 = (((((v_scanTemplateText (fuel - 1)) false) body) (v_charsOffset body)) B_dData_dList.C_List_Nil) in (match nd_uscrut3 with
+and v_lexSingleStringToken = (fun (fuel : int) (body : t_Chars) (p : Base_dLoc.t_Pos) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "lexer") else (let nd_uscrut3 = (((((v_scanTemplateText (fuel - 1)) false) body) (v_charsOffset body)) B_dData_dList.C_List_Nil) in (match nd_uscrut3 with
   | Base_dDiag.C_Check_OkC (dtb__94) -> (match dtb__94 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__95; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__96; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__97 } -> (let nd_uscrut12 = dtb__95 in (match nd_uscrut12 with
   | B_dData_dList.C_List__x58__x58_ (dtb__98, dtb__99) -> (match dtb__98 with

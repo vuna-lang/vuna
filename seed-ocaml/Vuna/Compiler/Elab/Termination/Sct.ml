@@ -503,7 +503,7 @@ let v_blindDetailOf = (fun (sites : Elab_dTermination_dVisit.t_Site B_dData_dLis
 
 # 509 "Vuna/Compiler/Elab/Termination/Sct.vuna"
 let rec v_firstBlindSpan = (fun (mc0 : Elab_dTermination_dVisit.t_Site B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__181, dtb__182) -> (if (v_isBlindSite dtb__181) then (if ((Base_dSource.v_spanFile (dtb__181).Elab_dTermination_dVisit.f_Site_siteSpan) = "") then (v_firstBlindSpan dtb__182) else (B_dData_dMaybe.C_Maybe_Just ((dtb__181).Elab_dTermination_dVisit.f_Site_siteSpan))) else (v_firstBlindSpan dtb__182))
+  | B_dData_dList.C_List__x58__x58_ (dtb__181, dtb__182) -> (if (v_isBlindSite dtb__181) then (if ((Base_dLoc.v_spanFile (dtb__181).Elab_dTermination_dVisit.f_Site_siteSpan) = "") then (v_firstBlindSpan dtb__182) else (B_dData_dMaybe.C_Maybe_Just ((dtb__181).Elab_dTermination_dVisit.f_Site_siteSpan))) else (v_firstBlindSpan dtb__182))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
@@ -524,9 +524,9 @@ let v_sctGaveUpDetail = (String.concat "" ["size-change \229\155\190\233\151\173
 let v_countGraphs = v_tableSize
 
 # 555 "Vuna/Compiler/Elab/Termination/Sct.vuna"
-let v_sctCheckGo = (fun (comp : string B_dData_dList.t_List) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (msg : Base_dDiag.t_Diagnostic) -> (let sites = (((((Elab_dTermination_dVisit.v_siteCollect comp) ctors) projs) defTbl) facts) in (let blind = (v_blindDetailOf sites) in (let note = (v_sctBlindNote sites) in (let subject = (Elab_dTermination_dMeasure.v_joinComma comp) in (let _u = ((Base_dObs.v_obsCounter "vuna.counter.term.scc_size") (B_dData_dList.v_length comp)) in (let _u = ((Base_dObs.v_obsCounter "vuna.counter.term.sites") (B_dData_dList.v_length sites)) in (match (((((v_initialTable defTbl) sites) ctors) projs) facts) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__183; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__184 } -> (if dtb__184 then (let _u = ((Base_dObs.v_obsCounter "vuna.counter.term.graphs") (v_countGraphs dtb__183)) in (match ((v_closureLoop dtb__183) v_sctClosureFuel) with
-  | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__185; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__186; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__187 } -> (let _u = ((Base_dObs.v_obsCounter "vuna.counter.term.closure_rounds") (v_sctClosureFuel - dtb__187)) in (let _u = ((Base_dObs.v_obsCounter "vuna.counter.term.graphs_final") (v_countGraphs dtb__185)) in (if dtb__186 then (if (v_sctCheckTable dtb__185) then (Base_dDiag.C_Check_OkC (0)) else (if (blind = "") then (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_appendMessage note) ((Base_dDiag.v_appendMessage (String.concat "" [" [SCT \230\151\160\228\184\139\233\153\141\231\142\175\239\188\154"; (v_sctDiag dtb__185); "]"])) msg)))) else (match (v_firstBlindSpan sites) with
+let v_sctCheckGo = (fun (comp : string B_dData_dList.t_List) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (msg : Base_dDiag.t_Diagnostic) -> (let sites = (((((Elab_dTermination_dVisit.v_siteCollect comp) ctors) projs) defTbl) facts) in (let blind = (v_blindDetailOf sites) in (let note = (v_sctBlindNote sites) in (let subject = (Elab_dTermination_dMeasure.v_joinComma comp) in (let _u = ((Base_dCompilerObs.v_obsCounter "vuna.counter.term.scc_size") (B_dData_dList.v_length comp)) in (let _u = ((Base_dCompilerObs.v_obsCounter "vuna.counter.term.sites") (B_dData_dList.v_length sites)) in (match (((((v_initialTable defTbl) sites) ctors) projs) facts) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__183; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__184 } -> (if dtb__184 then (let _u = ((Base_dCompilerObs.v_obsCounter "vuna.counter.term.graphs") (v_countGraphs dtb__183)) in (match ((v_closureLoop dtb__183) v_sctClosureFuel) with
+  | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__185; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__186; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__187 } -> (let _u = ((Base_dCompilerObs.v_obsCounter "vuna.counter.term.closure_rounds") (v_sctClosureFuel - dtb__187)) in (let _u = ((Base_dCompilerObs.v_obsCounter "vuna.counter.term.graphs_final") (v_countGraphs dtb__185)) in (if dtb__186 then (if (v_sctCheckTable dtb__185) then (Base_dDiag.C_Check_OkC (0)) else (if (blind = "") then (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_appendMessage note) ((Base_dDiag.v_appendMessage (String.concat "" [" [SCT \230\151\160\228\184\139\233\153\141\231\142\175\239\188\154"; (v_sctDiag dtb__185); "]"])) msg)))) else (match (v_firstBlindSpan sites) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_ErrC ((((v_gaveUpDiagnostic subject) blind) msg)))
   | B_dData_dMaybe.C_Maybe_Just (dtb__188) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withFallbackSpan dtb__188) (((v_gaveUpDiagnostic subject) blind) msg))))
   | _ -> failwith "DT: impossible branch"
@@ -537,7 +537,7 @@ let v_sctCheckGo = (fun (comp : string B_dData_dList.t_List) (defTbl : (string, 
 ))))))))
 
 # 547 "Vuna/Compiler/Elab/Termination/Sct.vuna"
-let v_sctCheck = (fun (comp : string B_dData_dList.t_List) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (msg : Base_dDiag.t_Diagnostic) -> ((Base_dObs.v_obsCheck "vuna.term.sct") (fun (_u : int) -> ((((((v_sctCheckGo comp) defTbl) ctors) projs) facts) msg))))
+let v_sctCheck = (fun (comp : string B_dData_dList.t_List) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (ctors : string B_dData_dList.t_List) (projs : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (facts : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (msg : Base_dDiag.t_Diagnostic) -> ((Base_dCompilerObs.v_obsCheck "vuna.term.sct") (fun (_u : int) -> ((((((v_sctCheckGo comp) defTbl) ctors) projs) facts) msg))))
 
 # 595 "Vuna/Compiler/Elab/Termination/Sct.vuna"
 let[@tail_mod_cons] rec v_paramNamesOf = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
@@ -737,12 +737,12 @@ let v_siteFuelStrict = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_
 ))
 
 # 777 "Vuna/Compiler/Elab/Termination/Sct.vuna"
-let rec v_fuelEdgesGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc2 : Elab_dTermination_dVisit.t_Site B_dData_dList.t_List) (mc3 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc2 with
+let rec v_fuelEdgesGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc2 : Elab_dTermination_dVisit.t_Site B_dData_dList.t_List) (mc3 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__336, dtb__337) -> (let inGroup = ((B_dData_dList.v_memName (dtb__336).Elab_dTermination_dVisit.f_Site_siteCallee) mc0) in (let mode = (let nd_uscrut8 = ((((v_siteFuelStrict ((v_paramsOf (dtb__336).Elab_dTermination_dVisit.f_Site_siteCaller) mc1)) ((v_fuelParamNameOf (dtb__336).Elab_dTermination_dVisit.f_Site_siteCaller) mc1)) (((v_fuelParamIndexOf (dtb__336).Elab_dTermination_dVisit.f_Site_siteCallee) ((v_callerFuelName (dtb__336).Elab_dTermination_dVisit.f_Site_siteCaller) mc1)) mc1)) dtb__336) in (match nd_uscrut8 with
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
   | B_dData_dMaybe.C_Maybe_Just (dtb__338) -> (if dtb__338 then 1 else 0)
   | _ -> failwith "DT: impossible branch"
-)) in (let acc2 = (if inGroup then (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__336).Elab_dTermination_dVisit.f_Site_siteCaller; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__336).Elab_dTermination_dVisit.f_Site_siteCallee }; B_dData_dTuple.f_Tuple2_t2_u1 = mode }; B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = 0; Base_dSource.f_Span_spanStartCol = 0; Base_dSource.f_Span_spanEndLine = 0; Base_dSource.f_Span_spanEndCol = 0; Base_dSource.f_Span_spanStartOffset = 0; Base_dSource.f_Span_spanEndOffset = 0 } }, mc3)) else mc3) in ((((v_fuelEdgesGo mc0) mc1) dtb__337) acc2))))
+)) in (let acc2 = (if inGroup then (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__336).Elab_dTermination_dVisit.f_Site_siteCaller; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__336).Elab_dTermination_dVisit.f_Site_siteCallee }; B_dData_dTuple.f_Tuple2_t2_u1 = mode }; B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = 0; Base_dLoc.f_Span_spanStartCol = 0; Base_dLoc.f_Span_spanEndLine = 0; Base_dLoc.f_Span_spanEndCol = 0; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 } }, mc3)) else mc3) in ((((v_fuelEdgesGo mc0) mc1) dtb__337) acc2))))
   | B_dData_dList.C_List_Nil -> mc3
   | _ -> failwith "DT: impossible branch"
 ))
@@ -765,7 +765,7 @@ let[@tail_mod_cons] rec v_unguardedOf = (fun (mc0 : string B_dData_dList.t_List)
 ))
 
 # 804 "Vuna/Compiler/Elab/Termination/Sct.vuna"
-let[@tail_mod_cons] rec v_allWeakEdges = (fun (mc0 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
+let[@tail_mod_cons] rec v_allWeakEdges = (fun (mc0 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__342, dtb__343) -> (match dtb__342 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__344; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__345 } -> (match dtb__344 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__346; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__347 } -> (match dtb__346 with
@@ -781,7 +781,7 @@ let[@tail_mod_cons] rec v_allWeakEdges = (fun (mc0 : (((string, string) B_dData_
 ))
 
 # 808 "Vuna/Compiler/Elab/Termination/Sct.vuna"
-let[@tail_mod_cons] rec v_onlyUnguarded = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
+let[@tail_mod_cons] rec v_onlyUnguarded = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__350, dtb__351) -> (match dtb__350 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__352; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__353 } -> (match dtb__352 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__354; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__355 } -> (match dtb__354 with
@@ -797,10 +797,10 @@ let[@tail_mod_cons] rec v_onlyUnguarded = (fun (mc0 : string B_dData_dList.t_Lis
 ))
 
 # 820 "Vuna/Compiler/Elab/Termination/Sct.vuna"
-let v_unguardedCycle = (fun (unguarded : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Elab_dTermination_dMeasure.v_hasWeakCycle unguarded) (v_allWeakEdges ((v_onlyUnguarded unguarded) edges))))
+let v_unguardedCycle = (fun (unguarded : string B_dData_dList.t_List) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Elab_dTermination_dMeasure.v_hasWeakCycle unguarded) (v_allWeakEdges ((v_onlyUnguarded unguarded) edges))))
 
 # 827 "Vuna/Compiler/Elab/Termination/Sct.vuna"
-let v_fuelAcceptable = (fun (comp : string B_dData_dList.t_List) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match ((v_unguardedOf comp) defTbl) with
+let v_fuelAcceptable = (fun (comp : string B_dData_dList.t_List) (defTbl : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (edges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match ((v_unguardedOf comp) defTbl) with
   | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = Elab_dTermination_dMeasure.C_GiveUp_NoGiveUp }
   | dtb__358 -> (match ((v_unguardedCycle dtb__358) edges) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__359; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__360 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = (if dtb__359 then false else true); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__360 }
@@ -809,7 +809,7 @@ let v_fuelAcceptable = (fun (comp : string B_dData_dList.t_List) (defTbl : (stri
 ))
 
 # 854 "Vuna/Compiler/Elab/Termination/Sct.vuna"
-let v_edgeModeOf = (fun (mc0 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2) -> (match mc0 with
+let v_edgeModeOf = (fun (mc0 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__361; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__362 } -> (match dtb__361 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__363; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__364 } -> (match dtb__363 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__365; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__366 } -> dtb__364

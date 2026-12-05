@@ -220,10 +220,10 @@ let v_pkgDesc = (fun (mc0 : t_PkgCode) -> (match mc0 with
 let v_pkgMsg = (fun (e : t_PkgErr) (args : string B_dData_dVec.t_Vec) -> (let c = (v_pkgCodeOf e) in (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhLoad) Base_dDiag.C_Category_CatPackage) (v_pkgCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_pkgTemplate c)) args))))
 
 # 305 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_pkgSpan = (fun (path : string) (line : int) -> (if (path = "") then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ Base_dSource.f_Span_spanFile = path; Base_dSource.f_Span_spanStartLine = line; Base_dSource.f_Span_spanStartCol = 1; Base_dSource.f_Span_spanEndLine = line; Base_dSource.f_Span_spanEndCol = 1; Base_dSource.f_Span_spanStartOffset = 0; Base_dSource.f_Span_spanEndOffset = 0 }))))
+let v_pkgSpan = (fun (path : string) (line : int) -> (if (path = "") then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ Base_dLoc.f_Span_spanFile = path; Base_dLoc.f_Span_spanStartLine = line; Base_dLoc.f_Span_spanStartCol = 1; Base_dLoc.f_Span_spanEndLine = line; Base_dLoc.f_Span_spanEndCol = 1; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 }))))
 
 # 309 "Vuna/Compiler/Base/Diagnostics/Pkg.vuna"
-let v_atSpan = (fun (mc0 : Base_dSource.t_Span B_dData_dMaybe.t_Maybe) (mc1 : Base_dDiag.t_Diagnostic) -> (match mc0 with
+let v_atSpan = (fun (mc0 : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (mc1 : Base_dDiag.t_Diagnostic) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__47) -> ((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (dtb__47)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) mc1)
   | B_dData_dMaybe.C_Maybe_Nothing -> mc1
   | _ -> failwith "DT: impossible branch"

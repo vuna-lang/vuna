@@ -112,7 +112,7 @@ let rec v_lookupRename = (fun (mc0 : string) (mc1 : (string, string) B_dData_dTu
 ))
 
 # 298 "Vuna/Compiler/Loader/Macro.vuna"
-let v_qualifyResult = (fun (orig : string) (resolved : string) -> (if ((B_dData_dString.v_startsWith "@vuna@") resolved) then orig else (if (Base_dSource.v_containsDot resolved) then (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsMacroRef (resolved))) else orig)))
+let v_qualifyResult = (fun (orig : string) (resolved : string) -> (if ((B_dData_dString.v_startsWith "@vuna@") resolved) then orig else (if (Base_dLoc.v_containsDot resolved) then (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsMacroRef (resolved))) else orig)))
 
 # 282 "Vuna/Compiler/Loader/Macro.vuna"
 let v_qualifyVar = (fun (site : t_MacroSite) (params : string B_dData_dList.t_List) (env : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (name : string) (ref : Frontend_dAst.t_NodeRef) -> (let scope = ((B_dData_dList.v_append params) ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) env)) in ((Base_dCommon.v_bind (((((((Loader_dResolve.v_resolveGlobal (site).f_MacroSite_macroSiteModules) (site).f_MacroSite_macroSiteLabel) (site).f_MacroSite_macroSitePrefix) (site).f_MacroSite_macroSiteNamespaces) (site).f_MacroSite_macroSiteImports) scope) name)) (fun (resolved : string) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (((v_qualifyResult name) resolved), ref))))))))
@@ -120,7 +120,7 @@ let v_qualifyVar = (fun (site : t_MacroSite) (params : string B_dData_dList.t_Li
 # 260 "Vuna/Compiler/Loader/Macro.vuna"
 let v_processVar = (fun (site : t_MacroSite) (params : string B_dData_dList.t_List) (env : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (name : string) (ref : Frontend_dAst.t_NodeRef) -> (match ((v_lookupRename name) env) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__25) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__25, ref))))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((B_dData_dList.v_memName name) params) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (name, ref)))) else (if (Frontend_dReserved.v_isHoleName name) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (name, ref)))) else (if (if ((B_dData_dString.v_startsWith "!") name) then ((String.length name) > 1) else false) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (name, ref)))) else (if (Frontend_dReserved.v_isInternalSyntaxName name) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (name, ref)))) else (let nd_uscrut6 = (Base_dSource.v_splitOnDot name) in (match nd_uscrut6 with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((B_dData_dList.v_memName name) params) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (name, ref)))) else (if (Frontend_dReserved.v_isHoleName name) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (name, ref)))) else (if (if ((B_dData_dString.v_startsWith "!") name) then ((String.length name) > 1) else false) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (name, ref)))) else (if (Frontend_dReserved.v_isInternalSyntaxName name) then (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (name, ref)))) else (let nd_uscrut6 = (Base_dLoc.v_splitOnDot name) in (match nd_uscrut6 with
   | B_dData_dList.C_List__x58__x58_ (dtb__26, dtb__27) -> (match dtb__27 with
   | B_dData_dList.C_List__x58__x58_ (dtb__28, dtb__29) -> (match ((v_lookupRename dtb__26) env) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__30) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EVar ((String.concat "" [dtb__30; "."; ((Frontend_dReserved.v_dropNamePrefix (dtb__26 ^ ".")) name)]), ref))))
@@ -135,9 +135,9 @@ let v_processVar = (fun (site : t_MacroSite) (params : string B_dData_dList.t_Li
 ))
 
 # 305 "Vuna/Compiler/Loader/Macro.vuna"
-let rec v_processLamParams = (fun (mc0 : t_MacroSite) (mc1 : string) (mc2 : string B_dData_dList.t_List) (mc3 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc4 : (string, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : (string, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc4 with
+let rec v_processLamParams = (fun (mc0 : t_MacroSite) (mc1 : string) (mc2 : string B_dData_dList.t_List) (mc3 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc4 : (string, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : (string, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__31, dtb__32) -> (match dtb__31 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 } -> (if (dtb__33 = "_") then ((((((v_processLamParams mc0) mc1) mc2) mc3) dtb__32) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 }, mc5))) else (if (Frontend_dReserved.v_isSynthName dtb__33) then ((((((v_processLamParams mc0) mc1) mc2) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__33 }, mc3))) dtb__32) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 }, mc5))) else (if ((B_dData_dList.v_memName dtb__33) mc2) then ((((Base_dDiagnostics_dRn.v_rnAt2 dtb__34) (Base_dDiagnostics_dRn.C_RnErr_MacroParamShadow (dtb__33, mc1))) dtb__33) mc1) else (let fresh = (((Frontend_dReserved.v_macroBinderName (mc0).f_MacroSite_macroSiteModule) mc1) ("lam" ^ (string_of_int (Base_dSource.v_spanStartOffset dtb__34)))) in ((((((v_processLamParams mc0) mc1) mc2) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = fresh }, mc3))) dtb__32) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = fresh; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 }, mc5)))))))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 } -> (if (dtb__33 = "_") then ((((((v_processLamParams mc0) mc1) mc2) mc3) dtb__32) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 }, mc5))) else (if (Frontend_dReserved.v_isSynthName dtb__33) then ((((((v_processLamParams mc0) mc1) mc2) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__33 }, mc3))) dtb__32) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 }, mc5))) else (if ((B_dData_dList.v_memName dtb__33) mc2) then ((((Base_dDiagnostics_dRn.v_rnAt2 dtb__34) (Base_dDiagnostics_dRn.C_RnErr_MacroParamShadow (dtb__33, mc1))) dtb__33) mc1) else (let fresh = (((Frontend_dReserved.v_macroBinderName (mc0).f_MacroSite_macroSiteModule) mc1) ("lam" ^ (string_of_int (Base_dLoc.v_spanStartOffset dtb__34)))) in ((((((v_processLamParams mc0) mc1) mc2) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__33; B_dData_dTuple.f_Tuple2_t2_u1 = fresh }, mc3))) dtb__32) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = fresh; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__34 }, mc5)))))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse mc5); B_dData_dTuple.f_Tuple2_t2_u1 = mc3 }))
@@ -149,9 +149,9 @@ let v_wrapResolvedName = (fun (name : string) -> (let nd_uscrut1 = (Frontend_dRe
   | B_dData_dMaybe.C_Maybe_Just (dtb__35) -> (match dtb__35 with
   | Frontend_dReserved.C_Reserved_RsOverValue (dtb__36, dtb__37) -> dtb__36
   | Frontend_dReserved.C_Reserved_RsOverCtor (dtb__38, dtb__39) -> dtb__38
-  | _ -> (if (Base_dSource.v_containsDot name) then (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsMacroRef (name))) else name)
+  | _ -> (if (Base_dLoc.v_containsDot name) then (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsMacroRef (name))) else name)
 )
-  | _ -> (if (Base_dSource.v_containsDot name) then (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsMacroRef (name))) else name)
+  | _ -> (if (Base_dLoc.v_containsDot name) then (Frontend_dReserved.v_reservedText (Frontend_dReserved.C_Reserved_RsMacroRef (name))) else name)
 )))
 
 # 550 "Vuna/Compiler/Loader/Macro.vuna"
@@ -243,7 +243,7 @@ let rec v_processExpr = (fun (fuel : int) (site : t_MacroSite) (macroName : stri
   | Frontend_dAst.C_Expr_EInt (dtb__94, dtb__95) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EInt (dtb__94, dtb__95))))
   | Frontend_dAst.C_Expr_EStr (dtb__96, dtb__97) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EStr (dtb__96, dtb__97))))
   | Frontend_dAst.C_Expr_EFloat (dtb__98, dtb__99) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_EFloat (dtb__98, dtb__99))))
-  | Frontend_dAst.C_Expr_ELam (dtb__100, dtb__101, dtb__102) -> ((Base_dCommon.v_bind ((((((v_processLamParams site) macroName) params) env) dtb__100) B_dData_dList.C_List_Nil)) (fun (r : ((string, Base_dSource.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
+  | Frontend_dAst.C_Expr_ELam (dtb__100, dtb__101, dtb__102) -> ((Base_dCommon.v_bind ((((((v_processLamParams site) macroName) params) env) dtb__100) B_dData_dList.C_List_Nil)) (fun (r : ((string, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match r with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__103; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__104 } -> ((Base_dCommon.v_bind ((((((v_processExpr (fuel - 1)) site) macroName) params) dtb__104) dtb__101)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiag.C_Check_OkC ((Frontend_dAst.C_Expr_ELam (dtb__103, body2, dtb__102))))))
   | _ -> failwith "DT: impossible branch"
 )))

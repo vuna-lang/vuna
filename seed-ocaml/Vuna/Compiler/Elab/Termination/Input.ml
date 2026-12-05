@@ -2,8 +2,8 @@ open Vuna_runtime
 type t_ProjEntry = { f_ProjEntry_peName : string; f_ProjEntry_peCtor : string; f_ProjEntry_peField : int }
 and t_DefShape = { f_DefShape_dsName : string; f_DefShape_dsPrefix : int; f_DefShape_dsArity : int }
 and t_ConvTables = { f_ConvTables_ctProjs : (string, t_ProjEntry) B_dContainer_dHashMap.t_HashMap; f_ConvTables_ctProjNames : (string, bool) B_dContainer_dHashMap.t_HashMap; f_ConvTables_ctDicts : (string, string) B_dContainer_dHashMap.t_HashMap; f_ConvTables_ctShapes : (string, t_DefShape) B_dContainer_dHashMap.t_HashMap; f_ConvTables_ctClasses : (string, Elab_dTypes.t_DtClass) B_dContainer_dHashMap.t_HashMap; f_ConvTables_ctCtors : (string, Elab_dTypes.t_DtClass) B_dContainer_dHashMap.t_HashMap; f_ConvTables_ctFields : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap }
-and t_ConvCtx = { f_ConvCtx_ccTbl : t_ConvTables; f_ConvCtx_ccSpan : Base_dSource.t_Span }
-and t_Group = { f_Group_grName : string; f_Group_grParams : string B_dData_dList.t_List; f_Group_grBody : Frontend_dAst.t_Expr; f_Group_grSpan : Base_dSource.t_Span }
+and t_ConvCtx = { f_ConvCtx_ccTbl : t_ConvTables; f_ConvCtx_ccSpan : Base_dLoc.t_Span }
+and t_Group = { f_Group_grName : string; f_Group_grParams : string B_dData_dList.t_List; f_Group_grBody : Frontend_dAst.t_Expr; f_Group_grSpan : Base_dLoc.t_Span }
 
 # 41 "Vuna/Compiler/Elab/Termination/Input.vuna"
 let v_dictGroupKey = (fun (dictSym : string) (method_ : string) -> (String.concat "" [dictSym; "#"; method_]))
@@ -34,7 +34,7 @@ let rec v_tblOfPairs = (fun mc0 -> (match mc0 with
 ))
 
 # 140 "Vuna/Compiler/Elab/Termination/Input.vuna"
-let v_groupToDecl = (fun (g : t_Group) -> (Frontend_dAst.C_Decl_DFun ((g).f_Group_grName, ((B_dData_dList.v_map (fun (p : string) -> (Frontend_dAst.C_Pat_PVar (p, (Frontend_dAst.v_detachedNodeRef Base_dSource.v_spanEmpty))))) (g).f_Group_grParams), (g).f_Group_grBody, (Frontend_dAst.v_detachedNodeRef (g).f_Group_grSpan))))
+let v_groupToDecl = (fun (g : t_Group) -> (Frontend_dAst.C_Decl_DFun ((g).f_Group_grName, ((B_dData_dList.v_map (fun (p : string) -> (Frontend_dAst.C_Pat_PVar (p, (Frontend_dAst.v_detachedNodeRef Base_dLoc.v_spanEmpty))))) (g).f_Group_grParams), (g).f_Group_grBody, (Frontend_dAst.v_detachedNodeRef (g).f_Group_grSpan))))
 
 # 227 "Vuna/Compiler/Elab/Termination/Input.vuna"
 let rec v_lookupCtorClass = (fun (mc0 : Elab_dTypes.t_DtClass B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
@@ -77,7 +77,7 @@ let v_stripLeading = (fun (ty : Core_dTerm.t_Term) (body : Core_dTerm.t_Term) ->
 # 392 "Vuna/Compiler/Elab/Termination/Input.vuna"
 let[@tail_mod_cons] rec v_convBinders = (fun (mc0 : Core_dTerm.t_Binder B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__20, dtb__21) -> (match dtb__20 with
-  | { Core_dTerm.f_Binder_binderName = dtb__22; Core_dTerm.f_Binder_binderRig = dtb__23; Core_dTerm.f_Binder_binderSpan = dtb__24 } -> (if (Core_dTerm.v_rigIsErased dtb__23) then (v_convBinders dtb__21) else (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar (dtb__22, (Frontend_dAst.v_detachedNodeRef Base_dSource.v_spanEmpty))), (v_convBinders dtb__21))))
+  | { Core_dTerm.f_Binder_binderName = dtb__22; Core_dTerm.f_Binder_binderRig = dtb__23; Core_dTerm.f_Binder_binderSpan = dtb__24 } -> (if (Core_dTerm.v_rigIsErased dtb__23) then (v_convBinders dtb__21) else (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar (dtb__22, (Frontend_dAst.v_detachedNodeRef Base_dLoc.v_spanEmpty))), (v_convBinders dtb__21))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
@@ -85,7 +85,7 @@ let[@tail_mod_cons] rec v_convBinders = (fun (mc0 : Core_dTerm.t_Binder B_dData_
 ))
 
 # 386 "Vuna/Compiler/Elab/Termination/Input.vuna"
-let v_altPattern = (fun (mc0 : string) (mc1 : Core_dTerm.t_Binder B_dData_dList.t_List) -> (if (mc0 = "") then (Frontend_dAst.C_Pat_PWild ((Frontend_dAst.v_detachedNodeRef Base_dSource.v_spanEmpty))) else (Frontend_dAst.C_Pat_PCon (mc0, (v_convBinders mc1), (Frontend_dAst.v_detachedNodeRef Base_dSource.v_spanEmpty)))))
+let v_altPattern = (fun (mc0 : string) (mc1 : Core_dTerm.t_Binder B_dData_dList.t_List) -> (if (mc0 = "") then (Frontend_dAst.C_Pat_PWild ((Frontend_dAst.v_detachedNodeRef Base_dLoc.v_spanEmpty))) else (Frontend_dAst.C_Pat_PCon (mc0, (v_convBinders mc1), (Frontend_dAst.v_detachedNodeRef Base_dLoc.v_spanEmpty)))))
 
 # 400 "Vuna/Compiler/Elab/Termination/Input.vuna"
 let v_applyAcc = (fun (mc0 : t_ConvCtx) (mc1 : Frontend_dAst.t_Expr) (mc2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc2 with
@@ -262,8 +262,8 @@ and v_convGo = (fun (cc : t_ConvCtx) (t : Core_dTerm.t_Term) (acc : Frontend_dAs
   | Core_dTerm.C_Term_TMeta (dtb__98) -> (((v_convLeaf cc) t) acc)
   | Core_dTerm.C_Term_TVar (dtb__99, dtb__100, dtb__101) -> (((v_convLeaf cc) t) acc)
   | Core_dTerm.C_Term_TLam (dtb__102, dtb__103, dtb__104, dtb__105, dtb__106) -> (match acc with
-  | B_dData_dList.C_List__x58__x58_ (dtb__107, dtb__108) -> (if (Core_dTerm.v_rigIsErased dtb__103) then (((v_convGo cc) dtb__106) (B_dData_dList.C_List__x58__x58_ (dtb__107, dtb__108))) else (Frontend_dAst.C_Expr_ELet ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = (Frontend_dAst.C_Pat_PVar (dtb__102, (Frontend_dAst.v_detachedNodeRef Base_dSource.v_spanEmpty))); Frontend_dAst.f_Binding_bindValue = (Frontend_dAst.C_BindingValue_BVal (dtb__107)); Frontend_dAst.f_Binding_bindSig = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Binding_bindRef = (Frontend_dAst.v_detachedNodeRef (cc).f_ConvCtx_ccSpan) }, B_dData_dList.C_List_Nil)), (((v_convGo cc) dtb__106) dtb__108), false, (Frontend_dAst.v_detachedNodeRef (cc).f_ConvCtx_ccSpan))))
-  | B_dData_dList.C_List_Nil -> (if (Core_dTerm.v_rigIsErased dtb__103) then (((v_convGo cc) dtb__106) B_dData_dList.C_List_Nil) else (Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__102; B_dData_dTuple.f_Tuple2_t2_u1 = Base_dSource.v_spanEmpty }, B_dData_dList.C_List_Nil)), (((v_convGo cc) dtb__106) B_dData_dList.C_List_Nil), (Frontend_dAst.v_detachedNodeRef (cc).f_ConvCtx_ccSpan))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__107, dtb__108) -> (if (Core_dTerm.v_rigIsErased dtb__103) then (((v_convGo cc) dtb__106) (B_dData_dList.C_List__x58__x58_ (dtb__107, dtb__108))) else (Frontend_dAst.C_Expr_ELet ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = (Frontend_dAst.C_Pat_PVar (dtb__102, (Frontend_dAst.v_detachedNodeRef Base_dLoc.v_spanEmpty))); Frontend_dAst.f_Binding_bindValue = (Frontend_dAst.C_BindingValue_BVal (dtb__107)); Frontend_dAst.f_Binding_bindSig = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Binding_bindRef = (Frontend_dAst.v_detachedNodeRef (cc).f_ConvCtx_ccSpan) }, B_dData_dList.C_List_Nil)), (((v_convGo cc) dtb__106) dtb__108), false, (Frontend_dAst.v_detachedNodeRef (cc).f_ConvCtx_ccSpan))))
+  | B_dData_dList.C_List_Nil -> (if (Core_dTerm.v_rigIsErased dtb__103) then (((v_convGo cc) dtb__106) B_dData_dList.C_List_Nil) else (Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__102; B_dData_dTuple.f_Tuple2_t2_u1 = Base_dLoc.v_spanEmpty }, B_dData_dList.C_List_Nil)), (((v_convGo cc) dtb__106) B_dData_dList.C_List_Nil), (Frontend_dAst.v_detachedNodeRef (cc).f_ConvCtx_ccSpan))))
   | _ -> failwith "DT: impossible branch"
 )
   | Core_dTerm.C_Term_TApp (dtb__109, dtb__110, dtb__111, dtb__112) -> (match dtb__109 with
@@ -366,7 +366,7 @@ let v_groupsOfDefGo = (fun (cc : t_ConvCtx) (d : Elab_dTypes.t_DtDef) -> (match 
 ))
 
 # 148 "Vuna/Compiler/Elab/Termination/Input.vuna"
-let v_groupsOfDef = (fun (tbl : t_ConvTables) (d : Elab_dTypes.t_DtDef) -> (let sp = ((B_dData_dMaybe.v_fromMaybe Base_dSource.v_spanEmpty) (Elab_dTypes.v_dtDefSpan d)) in (let cc = { f_ConvCtx_ccTbl = tbl; f_ConvCtx_ccSpan = sp } in ((v_groupsOfDefGo cc) d))))
+let v_groupsOfDef = (fun (tbl : t_ConvTables) (d : Elab_dTypes.t_DtDef) -> (let sp = ((B_dData_dMaybe.v_fromMaybe Base_dLoc.v_spanEmpty) (Elab_dTypes.v_dtDefSpan d)) in (let cc = { f_ConvCtx_ccTbl = tbl; f_ConvCtx_ccSpan = sp } in ((v_groupsOfDefGo cc) d))))
 
 # 539 "Vuna/Compiler/Elab/Termination/Input.vuna"
 let rec v_peelToCase = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with

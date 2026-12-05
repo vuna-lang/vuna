@@ -34,10 +34,10 @@ and v_readFirstBuildId_u_udirect = (fun (nFs : string) (mc0 : string B_dData_dLi
 ))
 
 # 112 "Vuna/Compiler/Loader/CompilerId.vuna"
-let v_readNamedNear = (fun (nFs : string) (exe : string) (name : string) -> (let binDir = (Base_dSource.v_parentOfPath exe) in (let outDir = (Base_dSource.v_parentOfPath binDir) in ((v_readFirstBuildId nFs) (B_dData_dList.C_List__x58__x58_ ((String.concat "" [outDir; "/"; name]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [binDir; "/"; name]), B_dData_dList.C_List_Nil))))))))
+let v_readNamedNear = (fun (nFs : string) (exe : string) (name : string) -> (let binDir = (Base_dLoc.v_parentOfPath exe) in (let outDir = (Base_dLoc.v_parentOfPath binDir) in ((v_readFirstBuildId nFs) (B_dData_dList.C_List__x58__x58_ ((String.concat "" [outDir; "/"; name]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [binDir; "/"; name]), B_dData_dList.C_List_Nil))))))))
 
 # 112 "Vuna/Compiler/Loader/CompilerId.vuna"
-let v_readNamedNear_u_udirect = (fun (nFs : string) (exe : string) (name : string) _u_ueffTok -> (let dtb_u_u43 = (Base_dSource.v_parentOfPath exe) in (let dtb_u_u44 = (Base_dSource.v_parentOfPath dtb_u_u43) in (((v_readFirstBuildId_u_udirect nFs) (B_dData_dList.C_List__x58__x58_ ((String.concat "" [dtb_u_u44; "/"; name]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [dtb_u_u43; "/"; name]), B_dData_dList.C_List_Nil))))) _u_ueffTok))))
+let v_readNamedNear_u_udirect = (fun (nFs : string) (exe : string) (name : string) _u_ueffTok -> (let dtb_u_u43 = (Base_dLoc.v_parentOfPath exe) in (let dtb_u_u44 = (Base_dLoc.v_parentOfPath dtb_u_u43) in (((v_readFirstBuildId_u_udirect nFs) (B_dData_dList.C_List__x58__x58_ ((String.concat "" [dtb_u_u44; "/"; name]), (B_dData_dList.C_List__x58__x58_ ((String.concat "" [dtb_u_u43; "/"; name]), B_dData_dList.C_List_Nil))))) _u_ueffTok))))
 
 # 108 "Vuna/Compiler/Loader/CompilerId.vuna"
 let v_readBuildIdNear = (fun (nFs : string) (exe : string) -> (((v_readNamedNear nFs) exe) v_buildIdFileName))

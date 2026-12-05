@@ -264,7 +264,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_validModuleName:
   mov qword ptr [rbp-16], rdi
   .L26:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -385,7 +385,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_isAppSourcePath:
   mov qword ptr [rbp-24], rax
   mov rdi, 47
   mov rsi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -485,7 +485,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_withImportSite:
   mov qword ptr [rbp-24], rsi
   .L46:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-40], rax
@@ -558,7 +558,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_lastSegment:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_notEmptyList
 vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_notEmptyList:
   push rbp
@@ -3295,10 +3295,10 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_modulePath:
   call rt_str_concat
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinSlashes
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinSlashes
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
@@ -4006,7 +4006,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_withImporterSpan:
   mov qword ptr [rbp-24], rsi
   .L286:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-40], rax
@@ -4680,7 +4680,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_longestIndexPrefix:
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_takeSegsLocal
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov rsi, rax
@@ -5454,7 +5454,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_resolvePathModuleIn:
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_takeSegsLocal
   mov qword ptr [rbp-48], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-56], rax
   mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_String]
   mov rsi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
@@ -5550,7 +5550,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_resolveModuleNameIn:
   jne .L378
   .L376x:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-80], rax
@@ -5619,7 +5619,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_findModuleIn:
   jne .L383
   .L381x:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-80], rax
@@ -5734,7 +5734,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_resolvePathModule:
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_takeSegsLocal
   mov qword ptr [rbp-48], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinDots
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-16]
   mov rsi, rax
@@ -5826,7 +5826,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_resolveModuleName:
   jne .L400
   .L398x:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-80], rax
@@ -6591,10 +6591,10 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_isDataOrRecordCtorTarget:
   mov qword ptr [rbp-24], rsi
   .L445:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_prefixOfName
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_prefixOfName
   mov qword ptr [rbp-40], rax
   mov qword ptr [rbp-48], rax
   lea rax, [rip + .Llit_3]

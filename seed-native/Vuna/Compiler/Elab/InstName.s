@@ -365,7 +365,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov qword ptr [rbp-80], 0
@@ -403,7 +403,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-128], 0
   mov rsi, rax
   mov qword ptr [rbp-136], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-144], rax
   mov rdi, rax
   mov qword ptr [rbp-144], 0
@@ -441,7 +441,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-192], 0
   mov rsi, rax
   mov qword ptr [rbp-200], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   mov qword ptr [rbp-208], 0
@@ -481,7 +481,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-264], 0
   mov rsi, rax
   mov qword ptr [rbp-272], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-280], rax
   mov rdi, rax
   mov qword ptr [rbp-280], 0
@@ -521,7 +521,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-336], 0
   mov rsi, rax
   mov qword ptr [rbp-344], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-352], rax
   mov rdi, rax
   mov qword ptr [rbp-352], 0
@@ -561,7 +561,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-408], 0
   mov rsi, rax
   mov qword ptr [rbp-416], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-424], rax
   mov rdi, rax
   mov qword ptr [rbp-424], 0
@@ -603,7 +603,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-488], 0
   mov rsi, rax
   mov qword ptr [rbp-496], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-504], rax
   mov rdi, rax
   mov qword ptr [rbp-504], 0
@@ -643,7 +643,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-560], 0
   mov rsi, rax
   mov qword ptr [rbp-568], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-576], rax
   mov rdi, rax
   mov qword ptr [rbp-576], 0
@@ -685,7 +685,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-640], 0
   mov rsi, rax
   mov qword ptr [rbp-648], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-656], rax
   mov rdi, rax
   mov qword ptr [rbp-656], 0
@@ -725,7 +725,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-712], 0
   mov rsi, rax
   mov qword ptr [rbp-720], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-728], rax
   mov rdi, rax
   mov qword ptr [rbp-728], 0
@@ -827,7 +827,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-896], 0
   mov rsi, rax
   mov qword ptr [rbp-904], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-912], rax
   mov rdi, rax
   mov qword ptr [rbp-912], 0
@@ -857,7 +857,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_InstName_x46_exprNameFor:
   mov qword ptr [rbp-944], 0
   mov rsi, rax
   mov qword ptr [rbp-952], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-960], rax
   mov rdi, rax
   mov qword ptr [rbp-960], 0

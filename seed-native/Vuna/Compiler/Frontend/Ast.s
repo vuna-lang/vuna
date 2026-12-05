@@ -16,7 +16,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_noNodeRef:
   mov rax, 0
   sub rax, 1
   mov qword ptr [rbp-16], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-24], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -2135,7 +2135,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_ctorShortName:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSegGo
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSegGo
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_ctorDisplayName
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_ctorDisplayName:
   push rbp
@@ -2146,7 +2146,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_ctorDisplayName:
   .L186:
   mov rdi, 46
   mov rsi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnChar
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnChar
   mov qword ptr [rbp-24], rax
   call rt_alloc16
   mov qword ptr [rbp-32], rax

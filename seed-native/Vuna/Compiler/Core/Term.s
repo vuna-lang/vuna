@@ -703,7 +703,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Term_x46_binderOfPair:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-56], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-64], rax
   call rt_alloc32
   mov qword ptr [rbp-72], rax
@@ -10278,7 +10278,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Term_x46_substMetaVarGo_lam676:
   shl rax, 1
   sar rax, 1
   mov qword ptr [rbp-64], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-72], rax
   mov rdi, 32
   call rt_alloc_fast

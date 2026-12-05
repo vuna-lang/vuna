@@ -1128,7 +1128,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectWithIfaces_l
   lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-24], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsMarkEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsMarkEff
   mov qword ptr [rbp-32], rax
   call rt_alloc32
   mov qword ptr [rbp-40], rax
@@ -1786,7 +1786,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectWithIfaces:
   lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsMarkEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsMarkEff
   mov qword ptr [rbp-88], rax
   mov rdi, 80
   call rt_alloc_fast

@@ -5,7 +5,7 @@ type t_PassSpec = { f_PassSpec_psName : string; f_PassSpec_psLayer : string; f_P
 let v_passEventName = (fun (name : string) -> ("vuna.pass." ^ name))
 
 # 32 "Vuna/Ir/PassTable.vuna"
-let v_passSpan = (fun (spec : t_PassSpec) f -> ((Base_dObs.v_obsPure (v_passEventName (spec).f_PassSpec_psName)) f))
+let v_passSpan = (fun (spec : t_PassSpec) f -> ((Base_dCompilerObs.v_obsPure (v_passEventName (spec).f_PassSpec_psName)) f))
 
 # 38 "Vuna/Ir/PassTable.vuna"
 let v_irCps = { f_PassSpec_psName = "ir.cps"; f_PassSpec_psLayer = "ir"; f_PassSpec_psKind = "lower"; f_PassSpec_psCheckBefore = true; f_PassSpec_psCheckAfter = true; f_PassSpec_psDump = true }

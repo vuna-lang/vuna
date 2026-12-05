@@ -123,7 +123,7 @@ let rec v_dropNChars = (fun (n : int) (xs : int B_dData_dList.t_List) -> (if (n 
 let v_dropNamePrefix = (fun (p : string) (name : string) -> (if ((B_dData_dString.v_startsWith p) name) then (B_dData_dList.dtp_pack ((v_dropNChars (String.length p)) (B_dData_dList.dtp_unpack name))) else name))
 
 # 217 "Vuna/Compiler/Frontend/Reserved.vuna"
-let v_fieldSelParts = (fun (name : string) -> (let nd_uscrut1 = ((Base_dSource.v_splitOnChar 64) ((v_dropNamePrefix v_rsFieldSelPrefix) name)) in (match nd_uscrut1 with
+let v_fieldSelParts = (fun (name : string) -> (let nd_uscrut1 = ((Base_dLoc.v_splitOnChar 64) ((v_dropNamePrefix v_rsFieldSelPrefix) name)) in (match nd_uscrut1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__15, dtb__16) -> (match dtb__16 with
   | B_dData_dList.C_List__x58__x58_ (dtb__17, dtb__18) -> (match dtb__18 with
   | B_dData_dList.C_List_Nil -> (if (if (dtb__15 = "") then true else (dtb__17 = "")) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ((C_Reserved_RsFieldSel (dtb__15, dtb__17)))))
@@ -135,7 +135,7 @@ let v_fieldSelParts = (fun (name : string) -> (let nd_uscrut1 = ((Base_dSource.v
 )))
 
 # 225 "Vuna/Compiler/Frontend/Reserved.vuna"
-let v_overParts = (fun (prefix : string) (name : string) -> (match ((Base_dSource.v_splitOnChar 64) ((v_dropNamePrefix prefix) name)) with
+let v_overParts = (fun (prefix : string) (name : string) -> (match ((Base_dLoc.v_splitOnChar 64) ((v_dropNamePrefix prefix) name)) with
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__19; B_dData_dTuple.f_Tuple2_t2_u1 = (v_dropEmpty dtb__20) }))
   | _ -> failwith "DT: impossible branch"

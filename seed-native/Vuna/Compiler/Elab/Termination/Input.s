@@ -268,7 +268,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Input_x46_groupToDecl_lam13:
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-24], rsi
-  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_detachedNodeRef
   mov qword ptr [rbp-32], rax
   call rt_alloc32
@@ -894,7 +894,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Input_x46_convBinders:
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-88], rax
-  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_detachedNodeRef
   mov qword ptr [rbp-96], rax
   call rt_alloc32
@@ -967,7 +967,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Input_x46_altPattern:
   call rt_str_eq
   test rax, rax
   je .L57
-  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_detachedNodeRef
   mov qword ptr [rbp-48], rax
   call rt_alloc32
@@ -986,7 +986,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Input_x46_altPattern:
   mov rdi, [rbp-24]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Input_x46_convBinders
   mov qword ptr [rbp-72], rax
-  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_detachedNodeRef
   mov qword ptr [rbp-80], rax
   mov rdi, 32
@@ -3021,7 +3021,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Input_x46_convGo:
   mov rax, [rbp-352]
   mov qword ptr [rbp-352], 0
   mov qword ptr [rbp-448], rax
-  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Ast_x46_detachedNodeRef
   mov qword ptr [rbp-456], rax
   call rt_alloc32
@@ -3187,7 +3187,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Input_x46_convGo:
   mov rax, [rbp-352]
   mov qword ptr [rbp-352], 0
   mov qword ptr [rbp-648], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-656], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -5251,7 +5251,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Input_x46_groupsOfDef:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L317:
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtDefSpan

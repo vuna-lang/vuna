@@ -813,7 +813,7 @@ and v_applyValueFuel = (fun (fuel : int) (f : Core_dTerm.t_Value) (a : Core_dTer
 ))))
 
 # 26 "Vuna/Compiler/Core/Eval.vuna"
-let v_eval = (fun (env : Core_dTerm.t_Value B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (let _u = (((Base_dObs.v_obsCountAt 3) "vuna.counter.core.reduce") 1) in (((v_evalFuel v_evalFuelMax) env) t)))
+let v_eval = (fun (env : Core_dTerm.t_Value B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (let _u = (((Base_dCompilerObs.v_obsCountAt 3) "vuna.counter.core.reduce") 1) in (((v_evalFuel v_evalFuelMax) env) t)))
 
 # 79 "Vuna/Compiler/Core/Eval.vuna"
 let v_evalArgTerms = (fun (env : Core_dTerm.t_Value B_dData_dList.t_List) (args : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (((v_evalArgTermsFuel ((B_dData_dList.v_length args) + 1)) env) args))
@@ -931,7 +931,7 @@ let rec v_force = (fun (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap
 )))
   | Core_dTerm.C_Value_VNeutral (dtb__402) -> (match dtb__402 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__403, dtb__404) -> (match ((Core_dTerm.v_defLookup dtb__403) defs) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__405) -> (let _u = (((Base_dObs.v_obsCountAt 3) "vuna.counter.core.delta") 1) in ((((v_force defs) sols) (fuel - 1)) ((v_applySpine ((v_eval B_dData_dList.C_List_Nil) dtb__405)) dtb__404)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__405) -> (let _u = (((Base_dCompilerObs.v_obsCountAt 3) "vuna.counter.core.delta") 1) in ((((v_force defs) sols) (fuel - 1)) ((v_applySpine ((v_eval B_dData_dList.C_List_Nil) dtb__405)) dtb__404)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (((((v_primReduce defs) sols) (fuel - 1)) dtb__403) dtb__404) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__406) -> ((((v_force defs) sols) (fuel - 1)) dtb__406)
   | B_dData_dMaybe.C_Maybe_Nothing -> v
@@ -1218,7 +1218,7 @@ let v_rigTail = (fun (mc0 : Core_dTerm.t_Rig B_dData_dList.t_List) -> (match mc0
 
 # 1247 "Vuna/Compiler/Core/Eval.vuna"
 let rec v_applyTermSpineWith = (fun (mc0 : Core_dTerm.t_Rig B_dData_dList.t_List) (mc1 : Core_dTerm.t_Term) (mc2 : Core_dTerm.t_Term B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__530, dtb__531) -> (((v_applyTermSpineWith (v_rigTail mc0)) (Core_dTerm.C_Term_TApp (mc1, dtb__530, (v_rigHead mc0), Base_dSource.v_spanEmpty))) dtb__531)
+  | B_dData_dList.C_List__x58__x58_ (dtb__530, dtb__531) -> (((v_applyTermSpineWith (v_rigTail mc0)) (Core_dTerm.C_Term_TApp (mc1, dtb__530, (v_rigHead mc0), Base_dLoc.v_spanEmpty))) dtb__531)
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
@@ -1230,11 +1230,11 @@ let v_applyTermSpine = (v_applyTermSpineWith B_dData_dList.C_List_Nil)
 let rec v_quoteFuelWith = (fun (rigs : Core_dTerm.t_ArgRigs) (fuel : int) (depth : int) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Core_dTerm.C_Term_TType (Core_dTerm.v_levelZero)) else (match v with
   | Core_dTerm.C_Value_VType (dtb__532) -> (Core_dTerm.C_Term_TType (dtb__532))
   | Core_dTerm.C_Value_VPi (dtb__533, dtb__534, dtb__535, dtb__536, dtb__537) -> (Core_dTerm.C_Term_TPi (dtb__533, dtb__534, dtb__535, ((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__536), ((((v_quoteFuelWith rigs) (fuel - 1)) (depth + 1)) ((v_applyClosure dtb__537) ((v_freshVar dtb__533) depth)))))
-  | Core_dTerm.C_Value_VLam (dtb__538, dtb__539, dtb__540) -> (Core_dTerm.C_Term_TLam (dtb__538, dtb__539, B_dData_dMaybe.C_Maybe_Nothing, Base_dSource.v_spanEmpty, ((((v_quoteFuelWith rigs) (fuel - 1)) (depth + 1)) ((v_applyClosure dtb__540) ((v_freshVar dtb__538) depth)))))
+  | Core_dTerm.C_Value_VLam (dtb__538, dtb__539, dtb__540) -> (Core_dTerm.C_Term_TLam (dtb__538, dtb__539, B_dData_dMaybe.C_Maybe_Nothing, Base_dLoc.v_spanEmpty, ((((v_quoteFuelWith rigs) (fuel - 1)) (depth + 1)) ((v_applyClosure dtb__540) ((v_freshVar dtb__538) depth)))))
   | Core_dTerm.C_Value_VNeutral (dtb__541) -> ((((v_quoteNeutralFuelWith rigs) (fuel - 1)) depth) dtb__541)
   | Core_dTerm.C_Value_VMeta (dtb__542, dtb__543) -> ((v_applyTermSpine (Core_dTerm.C_Term_TMeta (dtb__542))) ((B_dData_dList.v_map (fun (a : Core_dTerm.t_Value) -> ((((v_quoteFuelWith rigs) (fuel - 1)) depth) a))) dtb__543))
   | Core_dTerm.C_Value_VCon (dtb__544, dtb__545) -> (Core_dTerm.C_Term_TCon (dtb__544, (((((v_quoteArgValuesWith rigs) ((Core_dTerm.v_argRigsFor rigs) dtb__544)) (fuel - 1)) depth) dtb__545)))
-  | Core_dTerm.C_Value_VApp (dtb__546, dtb__547) -> (Core_dTerm.C_Term_TApp (((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__546), ((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__547), Core_dTerm.C_Rig_RigOmega, Base_dSource.v_spanEmpty))
+  | Core_dTerm.C_Value_VApp (dtb__546, dtb__547) -> (Core_dTerm.C_Term_TApp (((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__546), ((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__547), Core_dTerm.C_Rig_RigOmega, Base_dLoc.v_spanEmpty))
   | Core_dTerm.C_Value_VCase (dtb__548, dtb__549) -> (Core_dTerm.C_Term_TCase (((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__548), ((B_dData_dList.v_map (fun (alt : Core_dTerm.t_VCaseAlt) -> ((((v_quoteCaseAltFuelWith rigs) (fuel - 1)) depth) alt))) dtb__549)))
   | Core_dTerm.C_Value_VProj (dtb__550, dtb__551, dtb__552, dtb__553, dtb__554) -> (Core_dTerm.C_Term_TProj (((((v_quoteFuelWith rigs) (fuel - 1)) depth) dtb__550), dtb__551, dtb__552, dtb__553, dtb__554))
   | Core_dTerm.C_Value_VInt (dtb__555) -> (Core_dTerm.C_Term_TInt (dtb__555))
@@ -1262,7 +1262,7 @@ and v_quoteNeutralFuelWith = (fun (rigs : Core_dTerm.t_ArgRigs) (fuel : int) (de
   | B_dData_dMaybe.C_Maybe_Just (dtb__571) -> dtb__571
   | B_dData_dMaybe.C_Maybe_Nothing -> (0 - 1)
   | _ -> failwith "DT: impossible branch"
-) in (((v_applyTermSpineWith B_dData_dList.C_List_Nil) (Core_dTerm.C_Term_TVar (dtb__568, idx, { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = 0; Base_dSource.f_Span_spanStartCol = 0; Base_dSource.f_Span_spanEndLine = 0; Base_dSource.f_Span_spanEndCol = 0; Base_dSource.f_Span_spanStartOffset = 0; Base_dSource.f_Span_spanEndOffset = 0 }))) ((B_dData_dList.v_map (fun (a : Core_dTerm.t_Value) -> ((((v_quoteFuelWith rigs) (fuel - 1)) depth) a))) dtb__570)))
+) in (((v_applyTermSpineWith B_dData_dList.C_List_Nil) (Core_dTerm.C_Term_TVar (dtb__568, idx, { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = 0; Base_dLoc.f_Span_spanStartCol = 0; Base_dLoc.f_Span_spanEndLine = 0; Base_dLoc.f_Span_spanEndCol = 0; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 }))) ((B_dData_dList.v_map (fun (a : Core_dTerm.t_Value) -> ((((v_quoteFuelWith rigs) (fuel - 1)) depth) a))) dtb__570)))
   | Core_dTerm.C_Neutral_NGlobal (dtb__572, dtb__573) -> (((v_applyTermSpineWith ((Core_dTerm.v_argRigsFor rigs) dtb__572)) (Core_dTerm.C_Term_TGlobal (dtb__572))) ((B_dData_dList.v_map (fun (a : Core_dTerm.t_Value) -> ((((v_quoteFuelWith rigs) (fuel - 1)) depth) a))) dtb__573))
   | _ -> failwith "DT: impossible branch"
 )))

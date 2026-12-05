@@ -1,16 +1,16 @@
 open Vuna_runtime
 type t_TriviaKind = C_TriviaKind_TrivSpace | C_TriviaKind_TrivLineComment | C_TriviaKind_TrivBlockComment
-and t_Trivia = { f_Trivia_triviaKind : t_TriviaKind; f_Trivia_triviaText : string; f_Trivia_triviaSpan : Base_dSource.t_Span }
-and t_CstToken = { f_CstToken_cstTag : string; f_CstToken_cstText : string; f_CstToken_cstSpan : Base_dSource.t_Span; f_CstToken_cstLeading : t_Trivia B_dData_dList.t_List }
+and t_Trivia = { f_Trivia_triviaKind : t_TriviaKind; f_Trivia_triviaText : string; f_Trivia_triviaSpan : Base_dLoc.t_Span }
+and t_CstToken = { f_CstToken_cstTag : string; f_CstToken_cstText : string; f_CstToken_cstSpan : Base_dLoc.t_Span; f_CstToken_cstLeading : t_Trivia B_dData_dList.t_List }
 and t_LineCur = { f_LineCur_lcOff : int; f_LineCur_lcLine : int; f_LineCur_lcCol : int; f_LineCur_lcOffset : int }
-and t_TrivComment = { f_TrivComment_tcommKind : Frontend_dLexer.t_CKind; f_TrivComment_tcommSpan : Base_dSource.t_Span; f_TrivComment_tcommStart : int; f_TrivComment_tcommEnd : int }
+and t_TrivComment = { f_TrivComment_tcommKind : Frontend_dLexer.t_CKind; f_TrivComment_tcommSpan : Base_dLoc.t_Span; f_TrivComment_tcommStart : int; f_TrivComment_tcommEnd : int }
 and t_CstKind = C_CstKind_CstFileKind | C_CstKind_CstModHeadKind | C_CstKind_CstImportKind | C_CstKind_CstFixityKind | C_CstKind_CstExportItemKind | C_CstKind_CstDeclKind | C_CstKind_CstCtorKind | C_CstKind_CstFieldKind | C_CstKind_CstMethodKind | C_CstKind_CstBindingKind | C_CstKind_CstAltKind | C_CstKind_CstExprKind | C_CstKind_CstPatKind | C_CstKind_CstDoStmtKind | C_CstKind_CstMacroKind
 and t_CstSurface = { f_CstSurface_cstParenDepth : int; f_CstSurface_cstBacktick : bool; f_CstSurface_cstSection : t_SectionShape B_dData_dMaybe.t_Maybe; f_CstSurface_cstInterpMulti : bool B_dData_dMaybe.t_Maybe; f_CstSurface_cstHoleTrees : t_CstNode B_dData_dList.t_List }
-and t_CstNode = C_CstNode_CstLeaf of (t_CstToken) | C_CstNode_CstBranch of (t_CstKind) * (int) * (Base_dSource.t_Span) * (t_CstSurface) * (t_CstSem B_dData_dMaybe.t_Maybe) * (t_CstNode B_dData_dList.t_List)
+and t_CstNode = C_CstNode_CstLeaf of (t_CstToken) | C_CstNode_CstBranch of (t_CstKind) * (int) * (Base_dLoc.t_Span) * (t_CstSurface) * (t_CstSem B_dData_dMaybe.t_Maybe) * (t_CstNode B_dData_dList.t_List)
 and t_CstSem = C_CstSem_SemModHead of (Frontend_dAst.t_ModDecl) | C_CstSem_SemImport of (Frontend_dAst.t_Import) | C_CstSem_SemReexportImport of (Frontend_dAst.t_Import) * (Frontend_dAst.t_ExportItem B_dData_dList.t_List) | C_CstSem_SemExportNamespace of (Frontend_dAst.t_ExportItem) | C_CstSem_SemExportItem of (Frontend_dAst.t_ExportItem) | C_CstSem_SemFixity of (Frontend_dAst.t_FixityDecl) | C_CstSem_SemMacroDecl of (Frontend_dAst.t_MacroDecl) | C_CstSem_SemDecl of (Frontend_dAst.t_Decl) * (Frontend_dAst.t_ExportSpec B_dData_dMaybe.t_Maybe) * (Frontend_dAst.t_OpacitySpec B_dData_dMaybe.t_Maybe) | C_CstSem_SemCtor of (Frontend_dAst.t_Ctor) | C_CstSem_SemField of (Frontend_dAst.t_Field) | C_CstSem_SemMethod of (Frontend_dAst.t_ClassMethod) | C_CstSem_SemBinding of (Frontend_dAst.t_Binding) | C_CstSem_SemBindingSig of (string) * (Frontend_dAst.t_Expr) * (Frontend_dAst.t_NodeRef) | C_CstSem_SemAlt of (Frontend_dAst.t_Alt) | C_CstSem_SemExpr of (Frontend_dAst.t_Expr) | C_CstSem_SemPat of (Frontend_dAst.t_Pat) | C_CstSem_SemDoStmt of (Frontend_dAst.t_DoStmt) | C_CstSem_SemMacro of (string) * (int)
 and t_CstProjection = C_CstProjection_ProjBytes | C_CstProjection_ProjNodes
 and t_NodeEvent = C_NodeEvent_EvOpen of (t_CstKind) * (int) * (int) | C_NodeEvent_EvSem of (int) * (t_CstSem) | C_NodeEvent_EvClose of (int)
-and t_NestFrame = { f_NestFrame_nfKind : t_CstKind; f_NestFrame_nfId : int; f_NestFrame_nfStart : Base_dSource.t_Span; f_NestFrame_nfKids : t_CstNode B_dData_dList.t_List; f_NestFrame_nfSem : t_CstSem B_dData_dMaybe.t_Maybe }
+and t_NestFrame = { f_NestFrame_nfKind : t_CstKind; f_NestFrame_nfId : int; f_NestFrame_nfStart : Base_dLoc.t_Span; f_NestFrame_nfKids : t_CstNode B_dData_dList.t_List; f_NestFrame_nfSem : t_CstSem B_dData_dMaybe.t_Maybe }
 and t_FixityFacts = { f_FixityFacts_ffParens : (int, int) B_dContainer_dHashMap.t_HashMap; f_FixityFacts_ffBackticks : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_FixityFacts_ffSections : (int, t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List }
 and t_FactEntries = { f_FactEntries_feParens : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_FactEntries_feBackticks : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_FactEntries_feSections : (int, t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List }
 and t_CstIndex = { f_CstIndex_ciById : (int, t_CstNode) B_dContainer_dHashMap.t_HashMap; f_CstIndex_ciBySpan : (int, t_CstNode) B_dContainer_dHashMap.t_HashMap }
@@ -22,13 +22,13 @@ and t_ParenFrame = { f_ParenFrame_pfKind : t_CstKind; f_ParenFrame_pfId : int; f
 let v_lineCurStart = { f_LineCur_lcOff = 0; f_LineCur_lcLine = 1; f_LineCur_lcCol = 1; f_LineCur_lcOffset = 0 }
 
 # 94 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_curPos = (fun (c : t_LineCur) -> { Base_dSource.f_Pos_posLine = (c).f_LineCur_lcLine; Base_dSource.f_Pos_posCol = (c).f_LineCur_lcCol; Base_dSource.f_Pos_posOffset = (c).f_LineCur_lcOffset; Base_dSource.f_Pos_posEndOffset = (c).f_LineCur_lcOffset })
+let v_curPos = (fun (c : t_LineCur) -> { Base_dLoc.f_Pos_posLine = (c).f_LineCur_lcLine; Base_dLoc.f_Pos_posCol = (c).f_LineCur_lcCol; Base_dLoc.f_Pos_posOffset = (c).f_LineCur_lcOffset; Base_dLoc.f_Pos_posEndOffset = (c).f_LineCur_lcOffset })
 
 # 98 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_stepCur = (fun (src : string) (c : t_LineCur) -> (if ((let b = src in let k = (c).f_LineCur_lcOff in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 10) then { f_LineCur_lcOff = ((c).f_LineCur_lcOff + 1); f_LineCur_lcLine = ((c).f_LineCur_lcLine + 1); f_LineCur_lcCol = 1; f_LineCur_lcOffset = ((c).f_LineCur_lcOffset + 1) } else { f_LineCur_lcOff = ((c).f_LineCur_lcOff + 1); f_LineCur_lcLine = (c).f_LineCur_lcLine; f_LineCur_lcCol = ((c).f_LineCur_lcCol + 1); f_LineCur_lcOffset = ((c).f_LineCur_lcOffset + 1) }))
 
 # 107 "Vuna/Compiler/Frontend/Cst.vuna"
-let rec v_advanceTo = (fun (fuel : int) (src : string) (c : t_LineCur) (target : Base_dSource.t_Pos) -> (if (fuel <= 0) then c else (if (if ((c).f_LineCur_lcLine > (Base_dSource.v_posLine target)) then true else (if ((c).f_LineCur_lcLine = (Base_dSource.v_posLine target)) then ((c).f_LineCur_lcCol >= (Base_dSource.v_posCol target)) else false)) then c else (if ((c).f_LineCur_lcOff >= (String.length src)) then c else ((((v_advanceTo (fuel - 1)) src) ((v_stepCur src) c)) target)))))
+let rec v_advanceTo = (fun (fuel : int) (src : string) (c : t_LineCur) (target : Base_dLoc.t_Pos) -> (if (fuel <= 0) then c else (if (if ((c).f_LineCur_lcLine > (Base_dLoc.v_posLine target)) then true else (if ((c).f_LineCur_lcLine = (Base_dLoc.v_posLine target)) then ((c).f_LineCur_lcCol >= (Base_dLoc.v_posCol target)) else false)) then c else (if ((c).f_LineCur_lcOff >= (String.length src)) then c else ((((v_advanceTo (fuel - 1)) src) ((v_stepCur src) c)) target)))))
 
 # 116 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_advanceBy = (fun (fuel : int) (src : string) (c : t_LineCur) (n : int) -> (if (fuel <= 0) then c else (if (n <= 0) then c else (if ((c).f_LineCur_lcOff >= (String.length src)) then c else ((((v_advanceBy (fuel - 1)) src) ((v_stepCur src) c)) (n - 1))))))
@@ -50,10 +50,10 @@ let v_tokTag = (fun (mc0 : Frontend_dLexer.t_Tok) -> (match mc0 with
 ))
 
 # 168 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_spanStartOf = (fun (sp : Base_dSource.t_Span) -> { Base_dSource.f_Pos_posLine = (Base_dSource.v_spanStartLine sp); Base_dSource.f_Pos_posCol = (Base_dSource.v_spanStartCol sp); Base_dSource.f_Pos_posOffset = (Base_dSource.v_spanStartOffset sp); Base_dSource.f_Pos_posEndOffset = (Base_dSource.v_spanStartOffset sp) })
+let v_spanStartOf = (fun (sp : Base_dLoc.t_Span) -> { Base_dLoc.f_Pos_posLine = (Base_dLoc.v_spanStartLine sp); Base_dLoc.f_Pos_posCol = (Base_dLoc.v_spanStartCol sp); Base_dLoc.f_Pos_posOffset = (Base_dLoc.v_spanStartOffset sp); Base_dLoc.f_Pos_posEndOffset = (Base_dLoc.v_spanStartOffset sp) })
 
 # 171 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_spanEndOf = (fun (sp : Base_dSource.t_Span) -> { Base_dSource.f_Pos_posLine = (Base_dSource.v_spanEndLine sp); Base_dSource.f_Pos_posCol = (Base_dSource.v_spanEndCol sp); Base_dSource.f_Pos_posOffset = (Base_dSource.v_spanEndOffset sp); Base_dSource.f_Pos_posEndOffset = (Base_dSource.v_spanEndOffset sp) })
+let v_spanEndOf = (fun (sp : Base_dLoc.t_Span) -> { Base_dLoc.f_Pos_posLine = (Base_dLoc.v_spanEndLine sp); Base_dLoc.f_Pos_posCol = (Base_dLoc.v_spanEndCol sp); Base_dLoc.f_Pos_posOffset = (Base_dLoc.v_spanEndOffset sp); Base_dLoc.f_Pos_posEndOffset = (Base_dLoc.v_spanEndOffset sp) })
 
 # 157 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_toTrivComments = (fun (mc0 : int) (mc1 : string) (mc2 : t_LineCur) (mc3 : Frontend_dLexer.t_Comment B_dData_dList.t_List) -> (match mc3 with
@@ -66,7 +66,7 @@ let rec v_toTrivComments = (fun (mc0 : int) (mc1 : string) (mc2 : t_LineCur) (mc
 ))
 
 # 175 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_spaceTrivia = (fun (src : string) (from : (int, Base_dSource.t_Pos) B_dData_dTuple.t_Tuple2) (to_ : (int, Base_dSource.t_Pos) B_dData_dTuple.t_Tuple2) -> (let fo = (B_dData_dTuple_dOps.v_firstOf from) in (let to2 = (B_dData_dTuple_dOps.v_firstOf to_) in (if (to2 <= fo) then B_dData_dList.C_List_Nil else (let fp = (B_dData_dTuple_dOps.v_secondOf from) in (let tp = (B_dData_dTuple_dOps.v_secondOf to_) in (B_dData_dList.C_List__x58__x58_ ({ f_Trivia_triviaKind = C_TriviaKind_TrivSpace; f_Trivia_triviaText = (((v_sliceText src) fo) to2); f_Trivia_triviaSpan = { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine fp); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol fp); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine tp); Base_dSource.f_Span_spanEndCol = (Base_dSource.v_posCol tp); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset fp); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_posOffset tp) } }, B_dData_dList.C_List_Nil))))))))
+let v_spaceTrivia = (fun (src : string) (from : (int, Base_dLoc.t_Pos) B_dData_dTuple.t_Tuple2) (to_ : (int, Base_dLoc.t_Pos) B_dData_dTuple.t_Tuple2) -> (let fo = (B_dData_dTuple_dOps.v_firstOf from) in (let to2 = (B_dData_dTuple_dOps.v_firstOf to_) in (if (to2 <= fo) then B_dData_dList.C_List_Nil else (let fp = (B_dData_dTuple_dOps.v_secondOf from) in (let tp = (B_dData_dTuple_dOps.v_secondOf to_) in (B_dData_dList.C_List__x58__x58_ ({ f_Trivia_triviaKind = C_TriviaKind_TrivSpace; f_Trivia_triviaText = (((v_sliceText src) fo) to2); f_Trivia_triviaSpan = { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine fp); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol fp); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine tp); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol tp); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset fp); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset tp) } }, B_dData_dList.C_List_Nil))))))))
 
 # 189 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_commentTriviaKind = (fun (mc0 : Frontend_dLexer.t_CKind) -> (match mc0 with
@@ -82,7 +82,7 @@ let v_commentTrivia = (fun (src : string) (tc : t_TrivComment) -> (let start = (
 let v_commentEndPos = (fun (tc : t_TrivComment) -> (let endSp = (tc).f_TrivComment_tcommSpan in { B_dData_dTuple.f_Tuple2_t2_u0 = (tc).f_TrivComment_tcommEnd; B_dData_dTuple.f_Tuple2_t2_u1 = ((Frontend_dLexer.v_advanceChar 0) (v_spanEndOf endSp)) }))
 
 # 209 "Vuna/Compiler/Frontend/Cst.vuna"
-let rec v_gapTrivia = (fun (mc0 : string) (mc1 : (int, Base_dSource.t_Pos) B_dData_dTuple.t_Tuple2) (mc2 : (int, Base_dSource.t_Pos) B_dData_dTuple.t_Tuple2) (mc3 : t_TrivComment B_dData_dList.t_List) -> (match mc3 with
+let rec v_gapTrivia = (fun (mc0 : string) (mc1 : (int, Base_dLoc.t_Pos) B_dData_dTuple.t_Tuple2) (mc2 : (int, Base_dLoc.t_Pos) B_dData_dTuple.t_Tuple2) (mc3 : t_TrivComment B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__14, dtb__15) -> (let cStart = { B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__14).f_TrivComment_tcommStart; B_dData_dTuple.f_Tuple2_t2_u1 = (v_spanStartOf (dtb__14).f_TrivComment_tcommSpan) } in ((B_dData_dList.v_append (((v_spaceTrivia mc0) mc1) cStart)) ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ (((v_commentTrivia mc0) dtb__14), B_dData_dList.C_List_Nil))) ((((v_gapTrivia mc0) (v_commentEndPos dtb__14)) mc2) dtb__15))))
   | B_dData_dList.C_List_Nil -> (((v_spaceTrivia mc0) mc1) mc2)
   | _ -> failwith "DT: impossible branch"
@@ -99,28 +99,28 @@ let rec v_takeCommentsBefore = (fun (mc0 : int) (mc1 : t_TrivComment B_dData_dLi
 let v_commentStartsAtOrAfter = (fun (bound : int) (c : t_TrivComment) -> ((c).f_TrivComment_tcommStart >= bound))
 
 # 238 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_tokenNode = (fun (src : string) (curStart : t_LineCur) (prevEnd : (int, Base_dSource.t_Pos) B_dData_dTuple.t_Tuple2) (comments : t_TrivComment B_dData_dList.t_List) (t : Frontend_dLexer.t_PTok) -> (let end_ = (Base_dSource.v_posEndOffset (t).Frontend_dLexer.f_PTok_ptokPos) in (let text = (((v_sliceText src) (curStart).f_LineCur_lcOff) end_) in (let curEnd = ((((v_advanceBy (String.length src)) src) curStart) (end_ - (curStart).f_LineCur_lcOff)) in (let startPos = (v_curPos curStart) in (let sp = { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = (Base_dSource.v_posLine startPos); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_posCol startPos); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_posLine (v_curPos curEnd)); Base_dSource.f_Span_spanEndCol = (Base_dSource.v_posCol (v_curPos curEnd)); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_posOffset startPos); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_posOffset (v_curPos curEnd)) } in { B_dData_dTuple.f_Tuple2_t2_u0 = { f_CstToken_cstTag = (v_tokTag (t).Frontend_dLexer.f_PTok_ptokTok); f_CstToken_cstText = text; f_CstToken_cstSpan = sp; f_CstToken_cstLeading = ((((v_gapTrivia src) prevEnd) { B_dData_dTuple.f_Tuple2_t2_u0 = (curStart).f_LineCur_lcOff; B_dData_dTuple.f_Tuple2_t2_u1 = startPos }) comments) }; B_dData_dTuple.f_Tuple2_t2_u1 = curEnd }))))))
+let v_tokenNode = (fun (src : string) (curStart : t_LineCur) (prevEnd : (int, Base_dLoc.t_Pos) B_dData_dTuple.t_Tuple2) (comments : t_TrivComment B_dData_dList.t_List) (t : Frontend_dLexer.t_PTok) -> (let end_ = (Base_dLoc.v_posEndOffset (t).Frontend_dLexer.f_PTok_ptokPos) in (let text = (((v_sliceText src) (curStart).f_LineCur_lcOff) end_) in (let curEnd = ((((v_advanceBy (String.length src)) src) curStart) (end_ - (curStart).f_LineCur_lcOff)) in (let startPos = (v_curPos curStart) in (let sp = { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine startPos); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol startPos); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine (v_curPos curEnd)); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol (v_curPos curEnd)); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset startPos); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset (v_curPos curEnd)) } in { B_dData_dTuple.f_Tuple2_t2_u0 = { f_CstToken_cstTag = (v_tokTag (t).Frontend_dLexer.f_PTok_ptokTok); f_CstToken_cstText = text; f_CstToken_cstSpan = sp; f_CstToken_cstLeading = ((((v_gapTrivia src) prevEnd) { B_dData_dTuple.f_Tuple2_t2_u0 = (curStart).f_LineCur_lcOff; B_dData_dTuple.f_Tuple2_t2_u1 = startPos }) comments) }; B_dData_dTuple.f_Tuple2_t2_u1 = curEnd }))))))
 
 # 262 "Vuna/Compiler/Frontend/Cst.vuna"
-let rec v_buildTokens = (fun (mc0 : string) (mc1 : t_TrivComment B_dData_dList.t_List) (mc2 : t_LineCur) (mc3 : (int, Base_dSource.t_Pos) B_dData_dTuple.t_Tuple2) (mc4 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc4 with
+let rec v_buildTokens = (fun (mc0 : string) (mc1 : t_TrivComment B_dData_dList.t_List) (mc2 : t_LineCur) (mc3 : (int, Base_dLoc.t_Pos) B_dData_dTuple.t_Tuple2) (mc4 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__18, dtb__19) -> (let curStart = ((((v_advanceTo (String.length mc0)) mc0) mc2) (dtb__18).Frontend_dLexer.f_PTok_ptokPos) in (let start = (curStart).f_LineCur_lcOff in (let before = ((v_takeCommentsBefore start) mc1) in (let live = ((B_dData_dList.v_filter (v_commentStartsAtOrAfter (B_dData_dTuple_dOps.v_firstOf mc3))) (B_dData_dTuple_dOps.v_firstOf before)) in (let node = (((((v_tokenNode mc0) curStart) mc3) live) dtb__18) in (let curEnd = (B_dData_dTuple_dOps.v_secondOf node) in (B_dData_dList.C_List__x58__x58_ ((B_dData_dTuple_dOps.v_firstOf node), (((((v_buildTokens mc0) (B_dData_dTuple_dOps.v_secondOf before)) curEnd) { B_dData_dTuple.f_Tuple2_t2_u0 = (curEnd).f_LineCur_lcOff; B_dData_dTuple.f_Tuple2_t2_u1 = (v_curPos curEnd) }) dtb__19)))))))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 278 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_lexTokensOf = (fun (source : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (comments : Frontend_dLexer.t_Comment B_dData_dList.t_List) -> (let fuel = ((String.length source) + 1) in (let tcs = ((((v_toTrivComments fuel) source) v_lineCurStart) comments) in (((((v_buildTokens source) (B_dData_dTuple_dOps.v_firstOf tcs)) v_lineCurStart) { B_dData_dTuple.f_Tuple2_t2_u0 = 0; B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dSource.f_Pos_posLine = 1; Base_dSource.f_Pos_posCol = 1; Base_dSource.f_Pos_posOffset = 0; Base_dSource.f_Pos_posEndOffset = 0 } }) toks))))
+let v_lexTokensOf = (fun (source : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (comments : Frontend_dLexer.t_Comment B_dData_dList.t_List) -> (let fuel = ((String.length source) + 1) in (let tcs = ((((v_toTrivComments fuel) source) v_lineCurStart) comments) in (((((v_buildTokens source) (B_dData_dTuple_dOps.v_firstOf tcs)) v_lineCurStart) { B_dData_dTuple.f_Tuple2_t2_u0 = 0; B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dLoc.f_Pos_posLine = 1; Base_dLoc.f_Pos_posCol = 1; Base_dLoc.f_Pos_posOffset = 0; Base_dLoc.f_Pos_posEndOffset = 0 } }) toks))))
 
 # 292 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_lineCurAt = (fun (p : Base_dSource.t_Pos) -> { f_LineCur_lcOff = (Base_dSource.v_posOffset p); f_LineCur_lcLine = (Base_dSource.v_posLine p); f_LineCur_lcCol = (Base_dSource.v_posCol p); f_LineCur_lcOffset = (Base_dSource.v_posOffset p) })
+let v_lineCurAt = (fun (p : Base_dLoc.t_Pos) -> { f_LineCur_lcOff = (Base_dLoc.v_posOffset p); f_LineCur_lcLine = (Base_dLoc.v_posLine p); f_LineCur_lcCol = (Base_dLoc.v_posCol p); f_LineCur_lcOffset = (Base_dLoc.v_posOffset p) })
 
 # 287 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_lexTokensOfFrom = (fun (source : string) (start : Base_dSource.t_Pos) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (((((v_buildTokens source) B_dData_dList.C_List_Nil) (v_lineCurAt start)) { B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dSource.v_posOffset start); B_dData_dTuple.f_Tuple2_t2_u1 = start }) toks))
+let v_lexTokensOfFrom = (fun (source : string) (start : Base_dLoc.t_Pos) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (((((v_buildTokens source) B_dData_dList.C_List_Nil) (v_lineCurAt start)) { B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dLoc.v_posOffset start); B_dData_dTuple.f_Tuple2_t2_u1 = start }) toks))
 
 # 297 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_lexCst = (fun (source : string) -> (let nd_uscrut1 = (Frontend_dLexer.v_lexSourceWithComments source) in (match nd_uscrut1 with
   | Base_dDiag.C_Check_OkC (dtb__20) -> (match dtb__20 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__21; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__22 } -> (B_dData_dMaybe.C_Maybe_Just (((Base_dObs.v_obsPure "vuna.parse.cst") (fun (_u : int) -> (((v_lexTokensOf source) dtb__21) dtb__22)))))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__21; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__22 } -> (B_dData_dMaybe.C_Maybe_Just (((Base_dCompilerObs.v_obsPure "vuna.parse.cst") (fun (_u : int) -> (((v_lexTokensOf source) dtb__21) dtb__22)))))
   | _ -> failwith "DT: impossible branch"
 )
   | Base_dDiag.C_Check_ErrC (dtb__23) -> B_dData_dMaybe.C_Maybe_Nothing
@@ -236,23 +236,23 @@ let v_nodeKindTag = (fun (mc0 : t_CstNode) -> (match mc0 with
 ))
 
 # 548 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_spanFrom = (fun (a : Base_dSource.t_Span) (b : Base_dSource.t_Span) -> { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = (Base_dSource.v_spanStartLine a); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_spanStartCol a); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_spanEndLine b); Base_dSource.f_Span_spanEndCol = (Base_dSource.v_spanEndCol b); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_spanStartOffset a); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_spanEndOffset b) })
+let v_spanFrom = (fun (a : Base_dLoc.t_Span) (b : Base_dLoc.t_Span) -> { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_spanStartLine a); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_spanStartCol a); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_spanEndLine b); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_spanEndCol b); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_spanStartOffset a); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_spanEndOffset b) })
 
 # 560 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_degenerateSpan = { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = 1; Base_dSource.f_Span_spanStartCol = 1; Base_dSource.f_Span_spanEndLine = 1; Base_dSource.f_Span_spanEndCol = 1; Base_dSource.f_Span_spanStartOffset = 0; Base_dSource.f_Span_spanEndOffset = 0 }
+let v_degenerateSpan = { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = 1; Base_dLoc.f_Span_spanStartCol = 1; Base_dLoc.f_Span_spanEndLine = 1; Base_dLoc.f_Span_spanEndCol = 1; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 }
 
 # 564 "Vuna/Compiler/Frontend/Cst.vuna"
-let rec v_lastSpanOfList = (fun (mc0 : Base_dSource.t_Span) (mc1 : Base_dSource.t_Span B_dData_dList.t_List) -> (match mc1 with
+let rec v_lastSpanOfList = (fun (mc0 : Base_dLoc.t_Span) (mc1 : Base_dLoc.t_Span B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__81, dtb__82) -> ((v_lastSpanOfList dtb__81) dtb__82)
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 569 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_lastSpanOf = (fun (d : Base_dSource.t_Span) (kids : t_CstNode B_dData_dList.t_List) -> ((v_lastSpanOfList d) ((B_dData_dList.v_map v_nodeSpan) kids)))
+let v_lastSpanOf = (fun (d : Base_dLoc.t_Span) (kids : t_CstNode B_dData_dList.t_List) -> ((v_lastSpanOfList d) ((B_dData_dList.v_map v_nodeSpan) kids)))
 
 # 573 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_headSpan = (fun (mc0 : Base_dSource.t_Span) (mc1 : t_CstToken B_dData_dList.t_List) -> (match mc1 with
+let v_headSpan = (fun (mc0 : Base_dLoc.t_Span) (mc1 : t_CstToken B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__83, dtb__84) -> (dtb__83).f_CstToken_cstSpan
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
@@ -329,7 +329,7 @@ let rec v_nestEvents = (fun (mc0 : t_CstToken B_dData_dList.t_List) (mc1 : int) 
 ))
 
 # 654 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_finishRoot = (fun (mc0 : Base_dSource.t_Span) (mc1 : t_NestFrame B_dData_dList.t_List) -> (match mc1 with
+let v_finishRoot = (fun (mc0 : Base_dLoc.t_Span) (mc1 : t_NestFrame B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List_Nil -> (C_CstNode_CstBranch (C_CstKind_CstFileKind, 0, mc0, v_emptyCstSurface, B_dData_dMaybe.C_Maybe_Nothing, B_dData_dList.C_List_Nil))
   | B_dData_dList.C_List__x58__x58_ (dtb__115, dtb__116) -> (C_CstNode_CstBranch (C_CstKind_CstFileKind, (dtb__115).f_NestFrame_nfId, mc0, v_emptyCstSurface, (dtb__115).f_NestFrame_nfSem, (B_dData_dList.v_reverse (dtb__115).f_NestFrame_nfKids)))
   | _ -> failwith "DT: impossible branch"
@@ -401,7 +401,7 @@ let rec v_lookupSection = (fun (mc0 : int) (mc1 : (int, t_SectionShape) B_dData_
 ))
 
 # 772 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_sectionOfFacts = (fun (f : t_FixityFacts) (sp : Base_dSource.t_Span) -> ((v_lookupSection (Base_dSource.v_spanStartOffset sp)) (f).f_FixityFacts_ffSections))
+let v_sectionOfFacts = (fun (f : t_FixityFacts) (sp : Base_dLoc.t_Span) -> ((v_lookupSection (Base_dLoc.v_spanStartOffset sp)) (f).f_FixityFacts_ffSections))
 
 # 781 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_lookupInterp = (fun (mc0 : int) (mc1 : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
@@ -416,7 +416,7 @@ let rec v_applySurfaceTree = (fun (mc0 : (int, int) B_dContainer_dHashMap.t_Hash
   | B_dData_dMaybe.C_Maybe_Just (dtb__139) -> dtb__139
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
   | _ -> failwith "DT: impossible branch"
-) in (let surface = { f_CstSurface_cstParenDepth = parenDepth; f_CstSurface_cstBacktick = ((v_lookupBacktick dtb__133) mc1); f_CstSurface_cstSection = ((v_lookupSection (Base_dSource.v_spanStartOffset dtb__134)) mc2); f_CstSurface_cstInterpMulti = (if ((v_lookupInterp (Base_dSource.v_spanStartOffset dtb__134)) mc3) then (B_dData_dMaybe.C_Maybe_Just (true)) else B_dData_dMaybe.C_Maybe_Nothing); f_CstSurface_cstHoleTrees = (match ((v_lookupHoleTrees dtb__133) mc4) with
+) in (let surface = { f_CstSurface_cstParenDepth = parenDepth; f_CstSurface_cstBacktick = ((v_lookupBacktick dtb__133) mc1); f_CstSurface_cstSection = ((v_lookupSection (Base_dLoc.v_spanStartOffset dtb__134)) mc2); f_CstSurface_cstInterpMulti = (if ((v_lookupInterp (Base_dLoc.v_spanStartOffset dtb__134)) mc3) then (B_dData_dMaybe.C_Maybe_Just (true)) else B_dData_dMaybe.C_Maybe_Nothing); f_CstSurface_cstHoleTrees = (match ((v_lookupHoleTrees dtb__133) mc4) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__138) -> dtb__138
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
@@ -436,7 +436,7 @@ let rec v_factsGo = (fun (fuel : int) (node : t_CstNode) (acc : t_FactEntries) -
 # 796 "Vuna/Compiler/Frontend/Cst.vuna"
 and v_factsStep = (fun (mc0 : int) (mc1 : t_CstNode) (mc2 : t_FactEntries) -> (match mc1 with
   | C_CstNode_CstBranch (dtb__141, dtb__142, dtb__143, dtb__144, dtb__145, dtb__146) -> (let acc1 = (if ((dtb__144).f_CstSurface_cstParenDepth > 0) then { mc2 with f_FactEntries_feParens = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__142; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__144).f_CstSurface_cstParenDepth }, (mc2).f_FactEntries_feParens)) } else mc2) in (let acc2 = (if (dtb__144).f_CstSurface_cstBacktick then { acc1 with f_FactEntries_feBackticks = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__142; B_dData_dTuple.f_Tuple2_t2_u1 = true }, (acc1).f_FactEntries_feBackticks)) } else acc1) in (let acc3 = (match (dtb__144).f_CstSurface_cstSection with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__147) -> { acc2 with f_FactEntries_feSections = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dSource.v_spanStartOffset dtb__143); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__147 }, (acc2).f_FactEntries_feSections)) }
+  | B_dData_dMaybe.C_Maybe_Just (dtb__147) -> { acc2 with f_FactEntries_feSections = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dLoc.v_spanStartOffset dtb__143); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__147 }, (acc2).f_FactEntries_feSections)) }
   | B_dData_dMaybe.C_Maybe_Nothing -> acc2
   | _ -> failwith "DT: impossible branch"
 ) in (((v_factsGoList mc0) ((v_cstChildren C_CstProjection_ProjNodes) mc1)) acc3))))
@@ -493,7 +493,7 @@ and v_indexStep = (fun (mc0 : int) (mc1 : t_CstNode) (mc2 : t_IndexAcc) -> (matc
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in (let acc1 = (if hasIdFact then { mc2 with f_IndexAcc_iaById = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__160; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, (mc2).f_IndexAcc_iaById)) } else mc2) in (let acc2 = (if hasSpanFact then { acc1 with f_IndexAcc_iaBySpan = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dSource.v_spanStartOffset dtb__161); B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, (acc1).f_IndexAcc_iaBySpan)) } else acc1) in (((v_indexGoList mc0) ((v_cstChildren C_CstProjection_ProjNodes) mc1)) acc2)))))
+) in (let acc1 = (if hasIdFact then { mc2 with f_IndexAcc_iaById = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__160; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, (mc2).f_IndexAcc_iaById)) } else mc2) in (let acc2 = (if hasSpanFact then { acc1 with f_IndexAcc_iaBySpan = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dLoc.v_spanStartOffset dtb__161); B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, (acc1).f_IndexAcc_iaBySpan)) } else acc1) in (((v_indexGoList mc0) ((v_cstChildren C_CstProjection_ProjNodes) mc1)) acc2)))))
   | C_CstNode_CstLeaf (dtb__167) -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
@@ -508,7 +508,7 @@ and v_indexGoList = (fun (mc0 : int) (mc1 : t_CstNode B_dData_dList.t_List) (mc2
 let v_cstIndexOf = (fun (root : t_CstNode) -> (let acc = (((v_indexGo v_cstWalkFuel) root) v_emptyIndexAcc) in { f_CstIndex_ciById = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (acc).f_IndexAcc_iaById); f_CstIndex_ciBySpan = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (acc).f_IndexAcc_iaBySpan) }))
 
 # 919 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_emptyNodeTable = ((((B_dContainer_dHashMap.v_remove B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) v_emptyKey) (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_emptyKey; B_dData_dTuple.f_Tuple2_t2_u1 = (C_CstNode_CstBranch (C_CstKind_CstFileKind, v_emptyKey, Base_dSource.v_spanEmpty, v_emptyCstSurface, B_dData_dMaybe.C_Maybe_Nothing, B_dData_dList.C_List_Nil)) }, B_dData_dList.C_List_Nil))))
+let v_emptyNodeTable = ((((B_dContainer_dHashMap.v_remove B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) v_emptyKey) (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_emptyKey; B_dData_dTuple.f_Tuple2_t2_u1 = (C_CstNode_CstBranch (C_CstKind_CstFileKind, v_emptyKey, Base_dLoc.v_spanEmpty, v_emptyCstSurface, B_dData_dMaybe.C_Maybe_Nothing, B_dData_dList.C_List_Nil)) }, B_dData_dList.C_List_Nil))))
 
 # 914 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyCstIndex = { f_CstIndex_ciById = v_emptyNodeTable; f_CstIndex_ciBySpan = v_emptyNodeTable }
@@ -528,14 +528,14 @@ let v_backtickOfIndex = (fun (ix : t_CstIndex) (nid : int) -> (match ((((B_dCont
 ))
 
 # 946 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_sectionOfIndex = (fun (ix : t_CstIndex) (sp : Base_dSource.t_Span) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (Base_dSource.v_spanStartOffset sp)) (ix).f_CstIndex_ciBySpan) with
+let v_sectionOfIndex = (fun (ix : t_CstIndex) (sp : Base_dLoc.t_Span) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (Base_dLoc.v_spanStartOffset sp)) (ix).f_CstIndex_ciBySpan) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__172) -> (let s = (v_nodeSurface dtb__172) in (s).f_CstSurface_cstSection)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 956 "Vuna/Compiler/Frontend/Cst.vuna"
-let v_interpMultiOfIndex = (fun (ix : t_CstIndex) (sp : Base_dSource.t_Span) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (Base_dSource.v_spanStartOffset sp)) (ix).f_CstIndex_ciBySpan) with
+let v_interpMultiOfIndex = (fun (ix : t_CstIndex) (sp : Base_dLoc.t_Span) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (Base_dLoc.v_spanStartOffset sp)) (ix).f_CstIndex_ciBySpan) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__173) -> (let s = (v_nodeSurface dtb__173) in (let nd_uscrut5 = (s).f_CstSurface_cstInterpMulti in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__174) -> (if dtb__174 then true else false)
   | _ -> false

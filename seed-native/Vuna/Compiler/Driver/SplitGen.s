@@ -122,10 +122,10 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_SplitGen_x46_splitPathOfModule:
   .p2align 4
   .L0:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-24], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_joinSlashes
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_joinSlashes
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-40], rax
@@ -1640,7 +1640,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_SplitGen_x46_checkModuleDeclName:
   mov qword ptr [rbp-32], rdx
   .L113:
   mov rdi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot
   test rax, rax
   je .L114
   mov rdi, [rbp-32]
@@ -2447,7 +2447,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_SplitGen_x46_checkEntryDeclName:
   jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
   .L155:
   mov rdi, [rbp-32]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot
   test rax, rax
   je .L157
   mov rdi, [rbp-32]
@@ -3109,7 +3109,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_SplitGen_x46_splitLocPath:
   mov rdx, [rbp-32]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_locationPathUnder
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_locationPathUnder
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_SplitGen_x46_helperInText
 vuna_Vuna_x46_Compiler_x46_Driver_x46_SplitGen_x46_helperInText:
   push rbp

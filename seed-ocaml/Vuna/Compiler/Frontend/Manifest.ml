@@ -326,7 +326,7 @@ let v_readField = (fun (path : string) (section : string B_dData_dList.t_List) (
   | C_FieldKind_FkBool -> ((Base_dCommon.v_bind ((((v_rawBoolField path) section) key) entries)) (fun (v : bool B_dData_dMaybe.t_Maybe) -> (Base_dDiag.C_Check_OkC ((((B_dClass_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvBool (_heta0)))) v)))))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal (String.concat "" ["manifest field "; (Base_dSource.v_joinDots ((B_dData_dList.v_append section) (B_dData_dList.C_List__x58__x58_ (key, B_dData_dList.C_List_Nil)))); " is not in the schema table"]))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal (String.concat "" ["manifest field "; (Base_dLoc.v_joinDots ((B_dData_dList.v_append section) (B_dData_dList.C_List__x58__x58_ (key, B_dData_dList.C_List_Nil)))); " is not in the schema table"]))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -350,7 +350,7 @@ let v_checkOneEntry = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry) -> 
   | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__84; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__85; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__86; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__87 } -> (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) B_dData_dList.C_List_Nil) then ((((Base_dDiagnostics_dPkg.v_pkgAt1 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_UnexpectedTopLevelKey (dtb__85))) dtb__85) else (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) (B_dData_dList.C_List__x58__x58_ ("layers", B_dData_dList.C_List_Nil))) then (match dtb__86 with
   | Frontend_dToml.C_TomlValue_TArray (dtb__88) -> (Base_dDiag.C_Check_OkC (0))
   | _ -> ((((Base_dDiagnostics_dPkg.v_pkgAt1 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_ExpectedStringArray (dtb__85))) dtb__85)
-) else (if (v_isLayersSection dtb__84) then ((((Base_dDiagnostics_dPkg.v_pkgAt1 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_LayerKeyMustBeQuoted ((Base_dSource.v_joinDots ((B_dData_dList.v_append dtb__84) (B_dData_dList.C_List__x58__x58_ (dtb__85, B_dData_dList.C_List_Nil))))))) (Base_dSource.v_joinDots ((B_dData_dList.v_append dtb__84) (B_dData_dList.C_List__x58__x58_ (dtb__85, B_dData_dList.C_List_Nil))))) else (if ((v_isDepTableSectionFor "app-dependencies") dtb__84) then (match ((v_lookupDepSourceField dtb__85) (v_manifestSchema).f_ManifestSchema_schemaDepKeys) with
+) else (if (v_isLayersSection dtb__84) then ((((Base_dDiagnostics_dPkg.v_pkgAt1 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_LayerKeyMustBeQuoted ((Base_dLoc.v_joinDots ((B_dData_dList.v_append dtb__84) (B_dData_dList.C_List__x58__x58_ (dtb__85, B_dData_dList.C_List_Nil))))))) (Base_dLoc.v_joinDots ((B_dData_dList.v_append dtb__84) (B_dData_dList.C_List__x58__x58_ (dtb__85, B_dData_dList.C_List_Nil))))) else (if ((v_isDepTableSectionFor "app-dependencies") dtb__84) then (match ((v_lookupDepSourceField dtb__85) (v_manifestSchema).f_ManifestSchema_schemaDepKeys) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (Base_dDiag.C_Check_OkC (0))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((Base_dDiagnostics_dPkg.v_pkgAt2 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_UnknownSourceKey (dtb__85, (v_depAliasOfSection dtb__84)))) dtb__85) (v_depAliasOfSection dtb__84))
   | _ -> failwith "DT: impossible branch"
@@ -364,9 +364,9 @@ let v_checkOneEntry = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry) -> 
   | _ -> failwith "DT: impossible branch"
 ) else (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) (B_dData_dList.C_List__x58__x58_ ("dependencies", B_dData_dList.C_List_Nil))) then (Base_dDiag.C_Check_OkC (0)) else (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) (B_dData_dList.C_List__x58__x58_ ("app-dependencies", B_dData_dList.C_List_Nil))) then (Base_dDiag.C_Check_OkC (0)) else (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) (B_dData_dList.C_List__x58__x58_ ("test-dependencies", B_dData_dList.C_List_Nil))) then (Base_dDiag.C_Check_OkC (0)) else (if (v_isLintSection dtb__84) then (Base_dDiag.C_Check_OkC (0)) else (if (v_isTestSection dtb__84) then (Base_dDiag.C_Check_OkC (0)) else (if (v_schemaSectionKnown dtb__84) then (match (((v_lookupFieldIn dtb__84) dtb__85) (v_manifestSchema).f_ManifestSchema_schemaFields) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__92) -> (Base_dDiag.C_Check_OkC (0))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (((((Base_dDiagnostics_dPkg.v_pkgAt2 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_UnknownKey (dtb__85, (Base_dSource.v_joinDots dtb__84)))) dtb__85) (Base_dSource.v_joinDots dtb__84))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((((Base_dDiagnostics_dPkg.v_pkgAt2 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_UnknownKey (dtb__85, (Base_dLoc.v_joinDots dtb__84)))) dtb__85) (Base_dLoc.v_joinDots dtb__84))
   | _ -> failwith "DT: impossible branch"
-) else ((((Base_dDiagnostics_dPkg.v_pkgAt1 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_UnknownSection ((Base_dSource.v_joinDots dtb__84)))) (Base_dSource.v_joinDots dtb__84))))))))))))))
+) else ((((Base_dDiagnostics_dPkg.v_pkgAt1 mc0) dtb__87) (Base_dDiagnostics_dPkg.C_PkgErr_UnknownSection ((Base_dLoc.v_joinDots dtb__84)))) (Base_dLoc.v_joinDots dtb__84))))))))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -422,7 +422,7 @@ let rec v_collectStrings = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dT
 ))
 
 # 497 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_pathSource = (fun (p : string) -> (C_DependencySource_DepPath ((if (p = "") then "" else (Base_dSource.v_normalizePath p)))))
+let v_pathSource = (fun (p : string) -> (C_DependencySource_DepPath ((if (p = "") then "" else (Base_dLoc.v_normalizePath p)))))
 
 # 500 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_buildDependency = (fun (path : string) (acc : t_DepAcc) -> (match (acc).f_DepAcc_depAccPath with
@@ -640,7 +640,7 @@ let rec v_validModuleSegments = (fun (mc0 : string B_dData_dList.t_List) -> (mat
 ))
 
 # 711 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validModuleName = (fun (name : string) -> (v_validModuleSegments (Base_dSource.v_splitOnDot name)))
+let v_validModuleName = (fun (name : string) -> (v_validModuleSegments (Base_dLoc.v_splitOnDot name)))
 
 # 340 "Vuna/Compiler/Frontend/Manifest.vuna"
 let rec v_validateLayerTargets = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
@@ -708,7 +708,7 @@ let rec v_dirFromRev = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
 let v_manifestDir = (fun (path : string) -> (v_dirFromRev (B_dData_dList.v_reverse (B_dData_dList.dtp_unpack path))))
 
 # 780 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_resolveManifestPath = (fun (manifest : t_Manifest) (rel : string) -> ((Base_dSource.v_joinPath (v_manifestDir (manifest).f_Manifest_manifestPath)) rel))
+let v_resolveManifestPath = (fun (manifest : t_Manifest) (rel : string) -> ((Base_dLoc.v_joinPath (v_manifestDir (manifest).f_Manifest_manifestPath)) rel))
 
 # 784 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_validateDiagLang = (fun (mc0 : string) (mc1 : string B_dData_dMaybe.t_Maybe) -> (match mc1 with

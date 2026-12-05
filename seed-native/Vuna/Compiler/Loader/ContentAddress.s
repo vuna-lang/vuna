@@ -32,9 +32,9 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_addrOf:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L1:
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList_3]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encList_3]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr_2]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr_2]
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov rax, [rax+8]
@@ -74,7 +74,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_addrOf:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp

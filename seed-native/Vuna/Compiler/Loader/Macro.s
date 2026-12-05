@@ -1545,7 +1545,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Macro_x46_qualifyResult:
   jmp .L91
   .L90:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot
   test rax, rax
   je .L92
   mov rax, [rbp-24]
@@ -1897,7 +1897,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Macro_x46_processVar:
   jmp .L110
   .L109:
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-320], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2273,7 +2273,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Macro_x46_processLamParams:
   lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-360], rax
   mov rdi, [rbp-112]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartOffset
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartOffset
   mov qword ptr [rbp-368], rax
   mov rdi, rax
   call rt_str_from_int
@@ -2442,7 +2442,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Macro_x46_wrapResolvedName:
   jmp .L138
   .L137:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot
   test rax, rax
   je .L139
   mov rax, [rbp-16]
@@ -2469,7 +2469,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Macro_x46_wrapResolvedName:
   jmp .L134
   .L133:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_containsDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_containsDot
   test rax, rax
   je .L141
   mov rax, [rbp-16]

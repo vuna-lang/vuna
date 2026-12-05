@@ -890,7 +890,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Context_x46_locRowPair:
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanStartLine
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
   mov qword ptr [rbp-80], rax
   call rt_alloc32
   mov qword ptr [rbp-88], rax
@@ -2787,7 +2787,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Context_x46_anyDataName:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtDataName
   mov qword ptr [rbp-72], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-64]
   mov rax, [rax+8]

@@ -14212,7 +14212,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Eval_x46_applyTermSpineWith:
   .L1109:
   .L1107:
   mov qword ptr [rbp-176], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-184], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -14645,7 +14645,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Eval_x46_quoteFuelWith:
   mov rax, rdx
   mov qword ptr [rbp-416], 0
   mov qword ptr [rbp-424], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-432], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -15026,7 +15026,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Eval_x46_quoteFuelWith:
   mov rax, rdx
   mov qword ptr [rbp-936], 0
   mov qword ptr [rbp-944], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-952], rax
   mov rdi, 40
   call rt_alloc_fast

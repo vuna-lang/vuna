@@ -223,7 +223,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ctorShortName:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_lastSeg
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_isAsciiAlphaNum
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_isAsciiAlphaNum:
   push rbp
@@ -863,10 +863,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_localName:
   .p2align 4
   .L45:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitOnDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-24], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_splitLastDot
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitLastDot
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   mov rsp, rbp

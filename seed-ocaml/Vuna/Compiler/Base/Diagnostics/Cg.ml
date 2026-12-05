@@ -102,10 +102,10 @@ let v_cgErr1 = (fun (e : t_CgErr) (a0 : string) -> ((v_cgErr e) (((dtp_arrayInse
 let v_cgErr2 = (fun (e : t_CgErr) (a0 : string) (a1 : string) -> ((v_cgErr e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
 
 # 153 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
-let v_cgErr0At = (fun (sp : Base_dSource.t_Span) (e : t_CgErr) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_cgMsg e) [||])))))
+let v_cgErr0At = (fun (sp : Base_dLoc.t_Span) (e : t_CgErr) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_cgMsg e) [||])))))
 
 # 159 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
-let v_cgErrDefAt = (fun (span : Base_dSource.t_Span B_dData_dMaybe.t_Maybe) (name : string) (e : t_CgErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC ((((Base_dDiag.v_withContext span) name) ((v_cgMsg e) args)))))
+let v_cgErrDefAt = (fun (span : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (name : string) (e : t_CgErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC ((((Base_dDiag.v_withContext span) name) ((v_cgMsg e) args)))))
 
 # 116 "Vuna/Compiler/Base/Diagnostics/Cg.vuna"
 let v_cgEntryCode = (fun (p : t_CgEntry) -> (match p with

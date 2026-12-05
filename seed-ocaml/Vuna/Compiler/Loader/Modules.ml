@@ -51,7 +51,7 @@ let rec v_allSegmentsValid = (fun (mc0 : string B_dData_dList.t_List) -> (match 
 ))
 
 # 150 "Vuna/Compiler/Loader/Modules.vuna"
-let v_validModuleName = (fun (name : string) -> (match (Base_dSource.v_splitOnDot name) with
+let v_validModuleName = (fun (name : string) -> (match (Base_dLoc.v_splitOnDot name) with
   | B_dData_dList.C_List_Nil -> false
   | dtb__37 -> (v_allSegmentsValid dtb__37)
 ))
@@ -73,7 +73,7 @@ let v_isAppRoot = (fun (root : Frontend_dPackages_dPkg.t_Root) -> (match (Fronte
 ))
 
 # 179 "Vuna/Compiler/Loader/Modules.vuna"
-let v_isAppSourcePath = (fun (path : string) -> ((B_dData_dList.v_memName "app") ((Base_dSource.v_splitOnChar 47) path)))
+let v_isAppSourcePath = (fun (path : string) -> ((B_dData_dList.v_memName "app") ((Base_dLoc.v_splitOnChar 47) path)))
 
 # 182 "Vuna/Compiler/Loader/Modules.vuna"
 let v_mangle = (fun (prefix : string) (name : string) -> (if (prefix = "") then name else (String.concat "" [prefix; "."; name])))
@@ -94,7 +94,7 @@ let v_ctorCanonical = (fun (prefix : string) (dname : string) (cname : string) -
 let v_importModuleNames = (fun (imports : Frontend_dAst.t_Import B_dData_dList.t_List) -> ((B_dData_dList.v_map Frontend_dAst.v_importName) imports))
 
 # 220 "Vuna/Compiler/Loader/Modules.vuna"
-let v_withImportSite = (fun (sp : Base_dSource.t_Span) (d : Base_dDiag.t_Diagnostic) -> (if ((Base_dSource.v_spanFile sp) = "") then d else ((Base_dDiag.v_withFallbackSpan sp) d)))
+let v_withImportSite = (fun (sp : Base_dLoc.t_Span) (d : Base_dDiag.t_Diagnostic) -> (if ((Base_dLoc.v_spanFile sp) = "") then d else ((Base_dDiag.v_withFallbackSpan sp) d)))
 
 # 236 "Vuna/Compiler/Loader/Modules.vuna"
 let v_aliasIs = (fun (q : string) (imp : Frontend_dAst.t_Import) -> (match (imp).Frontend_dAst.f_Import_importAlias with
@@ -104,7 +104,7 @@ let v_aliasIs = (fun (q : string) (imp : Frontend_dAst.t_Import) -> (match (imp)
 ))
 
 # 242 "Vuna/Compiler/Loader/Modules.vuna"
-let v_lastSegment = (fun (name : string) -> (Base_dSource.v_lastSeg name))
+let v_lastSegment = (fun (name : string) -> (Base_dLoc.v_lastSeg name))
 
 # 245 "Vuna/Compiler/Loader/Modules.vuna"
 let v_notEmptyList = (fun mc0 -> (match mc0 with
@@ -364,7 +364,7 @@ let v_unifyEntryPairs = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3 :
 ))
 
 # 618 "Vuna/Compiler/Loader/Modules.vuna"
-let v_modulePath = (fun (root : Frontend_dPackages_dPkg.t_Root) (name : string) -> (String.concat "" [(Frontend_dPackages_dPkg.v_rootDir root); "/"; (Base_dSource.v_joinSlashes (Base_dSource.v_splitOnDot name)); ".vuna"]))
+let v_modulePath = (fun (root : Frontend_dPackages_dPkg.t_Root) (name : string) -> (String.concat "" [(Frontend_dPackages_dPkg.v_rootDir root); "/"; (Base_dLoc.v_joinSlashes (Base_dLoc.v_splitOnDot name)); ".vuna"]))
 
 # 622 "Vuna/Compiler/Loader/Modules.vuna"
 let v_rootAllows = (fun (importerPkg : string) (root : Frontend_dPackages_dPkg.t_Root) (name : string) -> (match (root).Frontend_dPackages_dPkg.f_Root_rootExports with
@@ -400,10 +400,10 @@ let v_joinRootDirs = (fun (roots : Frontend_dPackages_dPkg.t_Root B_dData_dList.
 let v_candidateDir = (fun (candidate : (string, Frontend_dPackages_dPkg.t_Root) B_dData_dTuple.t_Tuple2) -> (Frontend_dPackages_dPkg.v_rootDir (B_dData_dTuple_dOps.v_secondOf candidate)))
 
 # 669 "Vuna/Compiler/Loader/Modules.vuna"
-let v_withImporterSpan = (fun (sp : Base_dSource.t_Span) (d : Base_dDiag.t_Diagnostic) -> (if ((Base_dSource.v_spanFile sp) = "") then d else ((Base_dDiag.v_withFallbackSpan sp) d)))
+let v_withImporterSpan = (fun (sp : Base_dLoc.t_Span) (d : Base_dDiag.t_Diagnostic) -> (if ((Base_dLoc.v_spanFile sp) = "") then d else ((Base_dDiag.v_withFallbackSpan sp) d)))
 
 # 672 "Vuna/Compiler/Loader/Modules.vuna"
-let v_findModuleFile = (fun (dtb_u_u289 : string) (dtb_u_u292 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (dtb_u_u293 : string) (dtb_u_u294 : string) (dtb_u_u295 : Base_dSource.t_Span) -> (Obj.repr ((fun (dtb_u_u300 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u303 = (((((((v_collectModuleFiles_u_udirect dtb_u_u289) dtb_u_u292) dtb_u_u293) dtb_u_u294) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) dtb_u_u300) in (let dtb_u_u304 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u303) in (let dtb_u_u305 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u303) in (let dtb_u_u307 = (let dtb_u_u309 = dtb_u_u304 in (match dtb_u_u309 with
+let v_findModuleFile = (fun (dtb_u_u289 : string) (dtb_u_u292 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (dtb_u_u293 : string) (dtb_u_u294 : string) (dtb_u_u295 : Base_dLoc.t_Span) -> (Obj.repr ((fun (dtb_u_u300 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u303 = (((((((v_collectModuleFiles_u_udirect dtb_u_u289) dtb_u_u292) dtb_u_u293) dtb_u_u294) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) dtb_u_u300) in (let dtb_u_u304 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u303) in (let dtb_u_u305 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u303) in (let dtb_u_u307 = (let dtb_u_u309 = dtb_u_u304 in (match dtb_u_u309 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u310, dtb_u_u311) -> (match dtb_u_u311 with
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (dtb_u_u310))
   | _ -> ((Base_dDiag.v_onErrDiag (v_withImporterSpan dtb_u_u295)) (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_AmbiguousModule (dtb_u_u293, (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))) dtb_u_u293) (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))
@@ -416,7 +416,7 @@ let v_findModuleFile = (fun (dtb_u_u289 : string) (dtb_u_u292 : Frontend_dPackag
 )) in dtb_u_u307))))))))
 
 # 672 "Vuna/Compiler/Loader/Modules.vuna"
-let v_findModuleFile_u_udirect = (fun (nFs : string) (roots : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (name : string) (importerPkg : string) (importerSpan : Base_dSource.t_Span) _u_ueffTok -> (let dtb_u_u303 = (((((((v_collectModuleFiles_u_udirect nFs) roots) name) importerPkg) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) _u_ueffTok) in (let dtb_u_u304 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u303) in (let dtb_u_u305 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u303) in (let dtb_u_u307 = (let dtb_u_u309 = dtb_u_u304 in (match dtb_u_u309 with
+let v_findModuleFile_u_udirect = (fun (nFs : string) (roots : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (name : string) (importerPkg : string) (importerSpan : Base_dLoc.t_Span) _u_ueffTok -> (let dtb_u_u303 = (((((((v_collectModuleFiles_u_udirect nFs) roots) name) importerPkg) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) _u_ueffTok) in (let dtb_u_u304 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u303) in (let dtb_u_u305 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u303) in (let dtb_u_u307 = (let dtb_u_u309 = dtb_u_u304 in (match dtb_u_u309 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u310, dtb_u_u311) -> (match dtb_u_u311 with
   | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (dtb_u_u310))
   | _ -> ((Base_dDiag.v_onErrDiag (v_withImporterSpan importerSpan)) (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_AmbiguousModule (name, (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))) name) (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))
@@ -442,7 +442,7 @@ let[@tail_mod_cons] rec v_takeSegsLocal = (fun (mc0 : int) (mc1 : string B_dData
 ))
 
 # 716 "Vuna/Compiler/Loader/Modules.vuna"
-let rec v_longestIndexPrefix = (fun (idx : (string, t_ExportEntry B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (segs : string B_dData_dList.t_List) (k : int) -> (if (k <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match ((v_findExportModuleIn idx) (Base_dSource.v_joinDots ((v_takeSegsLocal k) segs))) with
+let rec v_longestIndexPrefix = (fun (idx : (string, t_ExportEntry B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (segs : string B_dData_dList.t_List) (k : int) -> (if (k <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match ((v_findExportModuleIn idx) (Base_dLoc.v_joinDots ((v_takeSegsLocal k) segs))) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__128) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__128).f_ExportEntry_target; B_dData_dTuple.f_Tuple2_t2_u1 = k }))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_longestIndexPrefix idx) segs) (k - 1))
   | _ -> failwith "DT: impossible branch"
@@ -536,7 +536,7 @@ let rec v_walkNamespaceIndexInFuel = (fun (fuel : int) (tbl : (string, t_Module)
 let v_walkNamespaceIndexIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (m : string) (segs : string B_dData_dList.t_List) -> ((((v_walkNamespaceIndexInFuel (1 + (B_dData_dList.v_length segs))) tbl) m) segs))
 
 # 407 "Vuna/Compiler/Loader/Modules.vuna"
-let rec v_resolvePathModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (segs : string B_dData_dList.t_List) (n : int) -> (if (n < 1) then B_dData_dMaybe.C_Maybe_Nothing else (let joined = (Base_dSource.v_joinDots ((v_takeSegsLocal n) segs)) in (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) joined) tbl) with
+let rec v_resolvePathModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (segs : string B_dData_dList.t_List) (n : int) -> (if (n < 1) then B_dData_dMaybe.C_Maybe_Nothing else (let joined = (Base_dLoc.v_joinDots ((v_takeSegsLocal n) segs)) in (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) joined) tbl) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__212) -> (((v_walkNamespaceIndexIn tbl) joined) ((v_dropFirst n) segs))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_resolvePathModuleIn tbl) segs) (n - 1))
   | _ -> failwith "DT: impossible branch"
@@ -545,14 +545,14 @@ let rec v_resolvePathModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHas
 # 385 "Vuna/Compiler/Loader/Modules.vuna"
 let v_resolveModuleNameIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) tbl) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__213) -> (B_dData_dMaybe.C_Maybe_Just (name))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dSource.v_splitOnDot name) in (((v_resolvePathModuleIn tbl) segs) ((B_dData_dList.v_length segs) - 1)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dLoc.v_splitOnDot name) in (((v_resolvePathModuleIn tbl) segs) ((B_dData_dList.v_length segs) - 1)))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 396 "Vuna/Compiler/Loader/Modules.vuna"
 let v_findModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) tbl) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__214) -> (B_dData_dMaybe.C_Maybe_Just (dtb__214))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dSource.v_splitOnDot name) in (match (((v_resolvePathModuleIn tbl) segs) ((B_dData_dList.v_length segs) - 1)) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dLoc.v_splitOnDot name) in (match (((v_resolvePathModuleIn tbl) segs) ((B_dData_dList.v_length segs) - 1)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__215) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__215) tbl)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
@@ -563,7 +563,7 @@ let v_findModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_Hash
 # 470 "Vuna/Compiler/Loader/Modules.vuna"
 let v_exportIndexOfModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) tbl) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__216) -> (Base_dDiag.C_Check_OkC ((dtb__216).f_Module_moduleExportIndexOf))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dSource.v_splitOnDot name) in (match (((v_resolvePathModuleIn tbl) segs) ((B_dData_dList.v_length segs) - 1)) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dLoc.v_splitOnDot name) in (match (((v_resolvePathModuleIn tbl) segs) ((B_dData_dList.v_length segs) - 1)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__217) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__217) tbl) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__218) -> (Base_dDiag.C_Check_OkC ((dtb__218).f_Module_moduleExportIndexOf))
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule name)
@@ -579,7 +579,7 @@ let v_exportIndexOfModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashM
 let v_walkNamespaceIndex = (fun (modules : t_Module B_dData_dList.t_List) (m : string) (segs : string B_dData_dList.t_List) -> (((v_walkNamespaceIndexIn (v_moduleTblOf modules)) m) segs))
 
 # 418 "Vuna/Compiler/Loader/Modules.vuna"
-let rec v_resolvePathModule = (fun (modules : t_Module B_dData_dList.t_List) (segs : string B_dData_dList.t_List) (n : int) -> (if (n < 1) then B_dData_dMaybe.C_Maybe_Nothing else (let joined = (Base_dSource.v_joinDots ((v_takeSegsLocal n) segs)) in (match ((v_findModule modules) joined) with
+let rec v_resolvePathModule = (fun (modules : t_Module B_dData_dList.t_List) (segs : string B_dData_dList.t_List) (n : int) -> (if (n < 1) then B_dData_dMaybe.C_Maybe_Nothing else (let joined = (Base_dLoc.v_joinDots ((v_takeSegsLocal n) segs)) in (match ((v_findModule modules) joined) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__219) -> (((v_walkNamespaceIndex modules) joined) ((v_dropFirst n) segs))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_resolvePathModule modules) segs) (n - 1))
   | _ -> failwith "DT: impossible branch"
@@ -588,7 +588,7 @@ let rec v_resolvePathModule = (fun (modules : t_Module B_dData_dList.t_List) (se
 # 368 "Vuna/Compiler/Loader/Modules.vuna"
 let v_resolveModuleName = (fun (modules : t_Module B_dData_dList.t_List) (name : string) -> (match ((v_findModule modules) name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__220) -> (B_dData_dMaybe.C_Maybe_Just (name))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dSource.v_splitOnDot name) in (((v_resolvePathModule modules) segs) ((B_dData_dList.v_length segs) - 1)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dLoc.v_splitOnDot name) in (((v_resolvePathModule modules) segs) ((B_dData_dList.v_length segs) - 1)))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -674,7 +674,7 @@ let rec v_anyModuleCtorTarget = (fun (mc0 : t_Module B_dData_dList.t_List) (mc1 
 ))
 
 # 745 "Vuna/Compiler/Loader/Modules.vuna"
-let v_isDataOrRecordCtorTarget = (fun (modules : t_Module B_dData_dList.t_List) (target : string) -> (let cname = (Base_dSource.v_lastSeg target) in (let dprefix = (Base_dSource.v_prefixOfName target) in (if (dprefix = "") then false else ((((v_anyModuleCtorTarget modules) target) dprefix) cname)))))
+let v_isDataOrRecordCtorTarget = (fun (modules : t_Module B_dData_dList.t_List) (target : string) -> (let cname = (Base_dLoc.v_lastSeg target) in (let dprefix = (Base_dLoc.v_prefixOfName target) in (if (dprefix = "") then false else ((((v_anyModuleCtorTarget modules) target) dprefix) cname)))))
 
 # 36 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleFixitiesOf = (fun (p : t_Module) -> (match p with

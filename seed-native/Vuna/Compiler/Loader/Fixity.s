@@ -240,7 +240,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_withFixitySpan:
   mov qword ptr [rbp-24], rsi
   .L2:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanFile
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanFile
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-40], rax
@@ -1384,7 +1384,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_infixTerm:
   mov qword ptr [rbp-112], rax
   lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-120], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Source_x46_spanEmpty]
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanEmpty]
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0

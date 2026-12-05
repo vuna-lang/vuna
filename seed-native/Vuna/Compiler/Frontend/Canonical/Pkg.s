@@ -31,13 +31,13 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-40]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFile:
   mov rdi, rsi
@@ -63,13 +63,13 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encList
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTag
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTag
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encFiles:
   mov rdi, rsi
@@ -92,7 +92,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageContent:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile:
   push rbp
@@ -206,13 +206,13 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair:
   mov rdi, rsi
@@ -234,7 +234,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr_2]
+  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr_2]
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax
@@ -260,27 +260,27 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
   mov rdi, [rbp-104]
   mov rsi, [rbp-120]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encList
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-80]
   mov rsi, [rbp-96]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encList
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-56]
   mov rsi, [rbp-72]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encList
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encList
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encStr
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encStr
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTag
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTag
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
   mov rdi, rsi
@@ -303,5 +303,5 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Pkg_x46_encPackageIdentity
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Bytes_x46_encTop
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Encoding_x46_encTop
 .section .note.GNU-stack,"",@progbits

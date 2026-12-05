@@ -68,10 +68,10 @@ let v_warnDesc = (fun (mc0 : t_WarnCode) -> (match mc0 with
 let v_warnMsg = (fun (e : t_WarnErr) (args : string B_dData_dVec.t_Vec) -> (let c = (v_warnCodeOf e) in (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevWarning) Base_dDiag.C_Phase_PhUsage) Base_dDiag.C_Category_CatQuantity) (v_warnCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_warnTemplate c)) args))))
 
 # 104 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
-let v_warnDiagAt = (fun (sp : Base_dSource.t_Span) (e : t_WarnErr) (args : string B_dData_dVec.t_Vec) -> ((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_warnMsg e) args)))
+let v_warnDiagAt = (fun (sp : Base_dLoc.t_Span) (e : t_WarnErr) (args : string B_dData_dVec.t_Vec) -> ((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_warnMsg e) args)))
 
 # 108 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
-let v_warnDiagAtMod = (fun (f : (Base_dDiag.t_Diagnostic) -> Base_dDiag.t_Diagnostic) (sp : Base_dSource.t_Span) (e : t_WarnErr) (args : string B_dData_dVec.t_Vec) -> (f (((v_warnDiagAt sp) e) args)))
+let v_warnDiagAtMod = (fun (f : (Base_dDiag.t_Diagnostic) -> Base_dDiag.t_Diagnostic) (sp : Base_dLoc.t_Span) (e : t_WarnErr) (args : string B_dData_dVec.t_Vec) -> (f (((v_warnDiagAt sp) e) args)))
 
 # 113 "Vuna/Compiler/Base/Diagnostics/Warning.vuna"
 let v_targetEffectWarn = (fun (target : string) (tag : string) -> (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevWarning) Base_dDiag.C_Phase_PhCodegen) Base_dDiag.C_Category_CatCodegen) (v_warnCode (C_WarnErr_TargetEffectUnavailable (target, tag)))) ((Base_dDiagnostics_dCommon.v_diagBody (v_warnTemplate (v_warnCodeOf (C_WarnErr_TargetEffectUnavailable (target, tag))))) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) tag)) 0) target))))

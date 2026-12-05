@@ -450,5 +450,5 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Util_x46_dtCheckScoped:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Obs_x46_obsCheck
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCheck
 .section .note.GNU-stack,"",@progbits
