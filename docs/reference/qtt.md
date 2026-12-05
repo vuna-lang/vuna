@@ -140,8 +140,9 @@ mk t = mkContI (\x => useToken t + x)   -- 捕获 t；rig-1 实参位置 → 允
 ## 8. linear record 与线性子集
 
 `linear record` / `linear data` 语法与 QTT 规则保留；当前 base 里有 `linear data Cont`
-（一次性续延）与 `linear data TaskLin`（调度器线性任务）两个用例，没有库级线性 record
-用例（没有 `Base.ST`，重建约束见 gh#105）。
+（一次性续延）与 `linear newtype Region`（作用域字节缓冲，配套 `linear data Snapshot`），
+没有库级线性 record 用例（没有 `Base.ST`，重建约束见 gh#105）。显式 drop 与作用域释放的
+口径见 [ownership.md](ownership.md)。
 
 ## 9. 边界
 
