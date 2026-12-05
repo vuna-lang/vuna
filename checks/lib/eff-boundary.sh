@@ -64,7 +64,7 @@ fi
 
 # 宿主原语的**可见名**不得出现在**代码位置**——编译器 / IR / 工具链一律用
 # `@vuna@prim_eff_*` 内部名（`Intrinsics.vuna` 是定义真源）。
-# 内建表、运行时契约（`Ir/Runtime.vuna` 与各后端的 `Runtime.vuna`）和 kind 判据表
+# 内建表、运行时契约（`Ir/RuntimeContract.vuna` 与各后端的 `Runtime.vuna`）和 kind 判据表
 # （`Ir/Kinds.vuna`）里的 `prim_eff_*` 是字符串里的契约数据 / 目标符号，不是源码调用。
 # 判定口径：逐文件剥掉双引号字符串字面量与 `--` 行注释，剩下的代码位置出现裸名即违规；
 # `@vuna@` 内部名不算（源码写不出，见 `Frontend/Lexer.vuna` 的 `@vuna@` 规则）。
