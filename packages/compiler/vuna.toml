@@ -28,6 +28,7 @@ modules = [
   "Vuna.Compiler.Driver.Dt",
   "Vuna.Compiler.Driver.Dt.Aux",
   "Vuna.Compiler.Driver.Dt.AutoSig",
+  "Vuna.Compiler.Driver.Dt.Core",
   "Vuna.Compiler.Driver.Dt.Materialize",
   "Vuna.Compiler.Driver.Dt.Seal",
   "Vuna.Compiler.Driver.Dt.Visibility",
