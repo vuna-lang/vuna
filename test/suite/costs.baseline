@@ -451,7 +451,6 @@ compiler/dt_err/75_linear_resume_twice	994
 compiler/dt_err/78_eff_fs_instance_mismatch	1207
 compiler/dt_err/79_linear_closure_escape	1180
 compiler/dt_err/80_linear_nonlinear_field	1183
-compiler/dt_err/81_linear_cont_twice	1210
 compiler/dt_err/82_nat_literal_not_exhaustive	1046
 compiler/dt_err/82_unhandled_effect_entry	1200
 compiler/dt_err/83_eff_main_unhandled_row	841
