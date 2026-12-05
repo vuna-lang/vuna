@@ -442,7 +442,10 @@ dtBufHelperNames =
     "dtp_mbufAppendChar",
     "dtp_mbufLen",
     "dtp_mbufClear",
-    "dtp_mbufToString"
+    "dtp_mbufToString",
+    "dtp_regionNew",
+    "dtp_regionFinish",
+    "dtp_regionRelease"
   ]
 
 -- 数组 / 动态数组原语（引用 `Array`）：`arraySet` / `@vuna@prim_dyn*` 用到时追加。
@@ -531,6 +534,9 @@ let dtp_mbufToString (r : Obj.t ref) =
 let dtp_regionAppend (r : Obj.t ref) s = ignore (dtp_mbufAppend r s); r
 let dtp_regionAppendChar (r : Obj.t ref) c = ignore (dtp_mbufAppendChar r c); r
 let dtp_regionClear (r : Obj.t ref) = ignore (dtp_mbufClear r); r
+let dtp_regionNew cap = dtp_mbufNew cap
+let dtp_regionFinish (r : Obj.t ref) = dtp_mbufToString r
+let dtp_regionRelease (_ : Obj.t ref) = 0
 """)
 
 -- 字符串 helper（引用 `String` / `Bytes` / `List` / `Array` / `Char`）：字符串原语

@@ -1417,6 +1417,26 @@ rtRegionClear =
     []
     [ILocalGet "$p0", ICall "$rt_mbufClear", IDrop, ILocalGet "$p0"]
 
+-- | `@vuna@prim_regionNew`：分配空缓冲（WASM 侧仍由 WasmGC 管理）。
+rtRegionNew : WatFunc
+rtRegionNew =
+  rtFunc "$rt_regionNew" [("$p0", WvAnyRef)] [WvAnyRef] [] [ILocalGet "$p0", ICall "$rt_mbufNew"]
+
+-- | `@vuna@prim_regionFinish`：复制成新 `$str`（WASM 侧缓冲交给 GC）。
+rtRegionFinish : WatFunc
+rtRegionFinish =
+  rtFunc
+    "$rt_regionFinish"
+    [("$p0", WvAnyRef)]
+    [WvAnyRef]
+    []
+    [ILocalGet "$p0", ICall "$rt_mbufToString"]
+
+-- | `@vuna@prim_regionRelease`：WASM 侧无显式 free，返回 0（缓冲交给 GC）。
+rtRegionRelease : WatFunc
+rtRegionRelease =
+  rtFunc "$rt_regionRelease" [("$p0", WvAnyRef)] [WvAnyRef] [] [IConstI64 0, IStructNew "$int"]
+
 -- | `@vuna@prim_mbufToString`：取内容快照（复制成新 `$str`）。
 rtMBufToString : WatFunc
 rtMBufToString =
@@ -2328,6 +2348,9 @@ rtFunctions c =
     rtRegionAppend,
     rtRegionAppendChar,
     rtRegionClear,
+    rtRegionNew,
+    rtRegionFinish,
+    rtRegionRelease,
     rtMBufToString,
     rtDynNew,
     rtDynGrow,
@@ -2510,6 +2533,9 @@ rtImplOf (RtC RtPrimMbufToString) = RtFunc 1 "$rt_mbufToString"
 rtImplOf (RtC RtPrimRegionAppend) = RtFunc 2 "$rt_regionAppend"
 rtImplOf (RtC RtPrimRegionAppendChar) = RtFunc 2 "$rt_regionAppendChar"
 rtImplOf (RtC RtPrimRegionClear) = RtFunc 1 "$rt_regionClear"
+rtImplOf (RtC RtPrimRegionNew) = RtFunc 1 "$rt_regionNew"
+rtImplOf (RtC RtPrimRegionFinish) = RtFunc 1 "$rt_regionFinish"
+rtImplOf (RtC RtPrimRegionRelease) = RtFunc 1 "$rt_regionRelease"
 rtImplOf (RtC RtPrimEffPrint) = RtFunc 1 "$rt_effPrint"
 rtImplOf (RtC RtHostPrint) = RtFunc 1 "$rt_effPrint"
 rtImplOf (RtC RtPrimEffEprint) = RtFunc 1 "$rt_effEprint"
