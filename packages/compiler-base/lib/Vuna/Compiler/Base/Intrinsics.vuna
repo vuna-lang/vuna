@@ -1410,7 +1410,9 @@ obsIntrinsicNames =
 
 -- | 隐藏原语名清单：iface 覆盖性检查把它们视作 prelude 名字（不归属任何模块）。
 export internalIntrinsicNames : List String
-internalIntrinsicNames = map intrinsicName internalIntrinsics
+-- `@vuna@discardLinFun` 没有运行时符号（lowering 直接降成 `MkUnit`），但它是 prelude
+-- 共享名字；必须进 iface ownership 名单，否则 `build` 写模块状态时报 `unowned`。
+internalIntrinsicNames = append (map intrinsicName internalIntrinsics) [discardLinFunName]
 
 -- | 所有内建声明：基础表 + 浮点表 + 宿主效应表 + 编译器 tracing 表。
 export allIntrinsics : List Intrinsic
