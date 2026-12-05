@@ -499,35 +499,38 @@ let dtp_dynToArray (r : Obj.t ref) =
 
 -- 可变字节缓冲（引用 `Bytes` / `String` / `Char`）：`@vuna@prim_mbuf*` 用到时追加。
 dtBufRuntime : String
-dtBufRuntime = ("""let dtp_mbufNew cap =
-  ref (Obj.repr (Bytes.create (if cap < 1 then 16 else cap), 0))
-let dtp_mbufEnsure (r : Obj.t ref) need =
-  let (b, n) = (Obj.obj !r : bytes * int) in
-  if need <= Bytes.length b then (b, n)
+dtBufRuntime = ("""type dtp_mbuf = { mutable dtp_mbuf_data : bytes; mutable dtp_mbuf_len : int }
+let dtp_mbufNew cap =
+  ref (Obj.repr { dtp_mbuf_data = Bytes.create (if cap < 1 then 16 else cap); dtp_mbuf_len = 0 })
+let dtp_mbufOf (r : Obj.t ref) = (Obj.obj !r : dtp_mbuf)
+let dtp_mbufEnsure r need =
+  let m = dtp_mbufOf r in
+  if need <= Bytes.length m.dtp_mbuf_data then ()
   else
-    let cap = ref (Bytes.length b * 2) in
+    let cap = ref (Bytes.length m.dtp_mbuf_data * 2) in
     (while !cap < need do cap := !cap * 2 done;
      let nb = Bytes.create !cap in
-     Bytes.blit b 0 nb 0 n;
-     (nb, n))
+     Bytes.blit m.dtp_mbuf_data 0 nb 0 m.dtp_mbuf_len;
+     m.dtp_mbuf_data <- nb)
 let dtp_mbufAppend (r : Obj.t ref) s =
-  let (_, n) = (Obj.obj !r : bytes * int) in
+  let m = dtp_mbufOf r in
   let k = String.length s in
-  let (b2, n2) = dtp_mbufEnsure r (n + k) in
-  Bytes.blit_string s 0 b2 n2 k;
-  r := Obj.repr (b2, n2 + k); 0
+  dtp_mbufEnsure r (m.dtp_mbuf_len + k);
+  Bytes.blit_string s 0 m.dtp_mbuf_data m.dtp_mbuf_len k;
+  m.dtp_mbuf_len <- m.dtp_mbuf_len + k; 0
 let dtp_mbufAppendChar (r : Obj.t ref) c =
-  let (_, n) = (Obj.obj !r : bytes * int) in
-  let (b2, n2) = dtp_mbufEnsure r (n + 1) in
-  Bytes.set b2 n2 (Char.chr c);
-  r := Obj.repr (b2, n2 + 1); 0
-let dtp_mbufLen (r : Obj.t ref) = snd (Obj.obj !r : bytes * int)
-let dtp_mbufClear (r : Obj.t ref) =
-  let (b, _) = (Obj.obj !r : bytes * int) in
-  r := Obj.repr (b, 0); 0
+  let m = dtp_mbufOf r in
+  dtp_mbufEnsure r (m.dtp_mbuf_len + 1);
+  Bytes.set m.dtp_mbuf_data m.dtp_mbuf_len (Char.chr c);
+  m.dtp_mbuf_len <- m.dtp_mbuf_len + 1; 0
+let dtp_mbufLen (r : Obj.t ref) = (dtp_mbufOf r).dtp_mbuf_len
+let dtp_mbufClear (r : Obj.t ref) = (dtp_mbufOf r).dtp_mbuf_len <- 0; 0
 let dtp_mbufToString (r : Obj.t ref) =
-  let (b, n) = (Obj.obj !r : bytes * int) in
-  Bytes.sub_string b 0 n
+  let m = dtp_mbufOf r in
+  Bytes.sub_string m.dtp_mbuf_data 0 m.dtp_mbuf_len
+let dtp_regionAppend (r : Obj.t ref) s = ignore (dtp_mbufAppend r s); r
+let dtp_regionAppendChar (r : Obj.t ref) c = ignore (dtp_mbufAppendChar r c); r
+let dtp_regionClear (r : Obj.t ref) = ignore (dtp_mbufClear r); r
 """)
 
 -- 字符串 helper（引用 `String` / `Bytes` / `List` / `Array` / `Char`）：字符串原语
