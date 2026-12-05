@@ -20,6 +20,7 @@ vuna-lint = "../lint"
 
 [test-dependencies]
 vuna-test = "../test"
+vuna-fmt = "../fmt"
 
 # 可执行包的入口加载会把本包 `[export].modules` 自动并成入口闭包的额外根
 # （`checks.vuna-single-pass` 守一遍写全）；只服务 dev 的测试夹具模块留在 `packages/dev/`，
