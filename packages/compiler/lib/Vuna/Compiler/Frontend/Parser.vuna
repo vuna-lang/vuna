@@ -305,7 +305,7 @@ headerAttempts budget remaining file source =
 -- 不再扩大（否则坏源码会把整份文件重复 lex 多遍才报同一个错）。
 headerAttempt : Int -> String -> String -> (Check SourceHeader, Bool)
 headerAttempt budget file source =
-  case lexCharsUpTo budget (sourceFuel source) (Chars source 0 1 1) of
+  case lexCharsUpTo budget (sourceFuel source) (charsStart source) of
     ErrC e => (ErrC e, False)
     OkC (toks, more) =>
       case parseHeaderRun file source toks of

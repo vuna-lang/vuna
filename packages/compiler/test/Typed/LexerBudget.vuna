@@ -31,7 +31,8 @@ results =
     ("short-inputs-deterministic", deterministicOk),
     ("adversarial-required-within-budget", adversarialOk),
     ("one-per-char-insufficient", onePerCharInsufficient),
-    ("malformed-codes-preserved", malformedOk)
+    ("malformed-codes-preserved", malformedOk),
+    ("positions-match-offsets", positionsOk)
   ]
 
 -- 派生预算必须就是 `linearFuel perChar len slack`（两个入口同口径）。
@@ -85,7 +86,7 @@ enumCount [] acc = acc
 enumCount (s :: rest) acc =
   let
     bad =
-      case lexChars (sourceFuel s) (Chars s 0 1 1) of
+      case lexChars (sourceFuel s) (charsStart s) of
         OkC _ => 0
         ErrC d => if d.diagCode == "IC_FuelExhausted" then 1 else 0
   in enumCount rest (acc + bad)
@@ -97,8 +98,8 @@ deterministicOk = allTrue (map agreed shortInputs)
 
 agreed : String -> Bool
 agreed s =
-  digestOf (lexChars (sourceFuel s) (Chars s 0 1 1))
-    == digestOf (lexChars (10 * strLength s + 128) (Chars s 0 1 1))
+  digestOf (lexChars (sourceFuel s) (charsStart s))
+    == digestOf (lexChars (10 * strLength s + 128) (charsStart s))
 
 digestOf : Check (List PTok) -> String
 digestOf (OkC toks) = "ok:" ++ showInt (natToInt (length toks))
@@ -122,8 +123,7 @@ requiredWithin s =
     req = required s
     budget = sourceFuel s
   in req
-    <= budget
-    && digestOf (lexChars req (Chars s 0 1 1)) == digestOf (lexChars budget (Chars s 0 1 1))
+    <= budget && digestOf (lexChars req (charsStart s)) == digestOf (lexChars budget (charsStart s))
 
 -- 最小 f：`lexChars f` 不再返回 IC_FuelExhausted。
 required : String -> Int
@@ -142,7 +142,7 @@ requiredGo steps s lo hi =
 
 notFuel : String -> Int -> Bool
 notFuel s f =
-  case lexChars f (Chars s 0 1 1) of
+  case lexChars f (charsStart s) of
     OkC _ => True
     ErrC d => d.diagCode /= "IC_FuelExhausted"
 
@@ -158,7 +158,7 @@ existsFuelFail [] acc = acc == 1
 existsFuelFail (s :: rest) acc =
   let
     hit =
-      case lexChars (1 * strLength s + 4) (Chars s 0 1 1) of
+      case lexChars (1 * strLength s + 4) (charsStart s) of
         OkC _ => 0
         ErrC d => if d.diagCode == "IC_FuelExhausted" then 1 else 0
   in existsFuelFail rest (if hit == 1 then 1 else acc)
@@ -187,7 +187,7 @@ malformedOkOne pair =
     s = firstOf pair
     want = secondOf pair
   in and (
-      case lexChars (sourceFuel s) (Chars s 0 1 1) of
+      case lexChars (sourceFuel s) (charsStart s) of
         OkC _ => False
         ErrC d => d.diagCode == want
     ) (
@@ -283,3 +283,33 @@ allTrue (b :: rest) = b && allTrue rest
 
 showInt : Int -> String
 showInt n = strFromInt n
+
+-- 每个 token 的 `Pos` 必须与「从 offset 独立回算的 line/col」一致：token 体扫描
+-- 只推进 offset 的实现（标识符 / 数字 / 运算符 / 行注释）不能把列数丢掉。
+positionSource : String
+positionSource = "a\n  foo! 12.5 -- c\n{- x\ny -}\nbar\n"
+
+positionsOk : Bool
+positionsOk =
+  case lexSource positionSource of
+    ErrC _ => False
+    OkC toks => allTrue (map tokPosOk toks)
+
+tokPosOk : PTok -> Bool
+tokPosOk t =
+  let
+    p = t.ptokPos
+    lc = lineColAt positionSource (posOffset p)
+  in posLine p == firstOf lc && posCol p == secondOf lc && posEndOffset p >= posOffset p
+
+lineColAt : String -> Int -> (Int, Int)
+lineColAt s off = lineColGo 1 1 0 off s
+
+lineColGo : Int -> Int -> Int -> Int -> String -> (Int, Int)
+lineColGo line col i limit s =
+  if i >= limit then
+    (line, col)
+  else if strAt s i == 10 then
+    lineColGo (line + 1) 1 (i + 1) limit s
+  else
+    lineColGo line (col + 1) (i + 1) limit s
