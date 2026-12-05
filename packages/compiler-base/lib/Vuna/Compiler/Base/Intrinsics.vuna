@@ -103,10 +103,11 @@ arrayTypeName = "Array"
 export linFunTypeName : String
 linFunTypeName = "LinFun"
 
--- | `Base.Data.Unit.Unit` 的 canonical 族 / 构造子名（丢弃续延时构造 Unit 值用）。
+-- | `Base.Data.Unit.Unit` 的 canonical 族名（丢弃续延时构造 Unit 值用）。
 export unitTypeName : String
 unitTypeName = "Base.Data.Unit.Unit"
 
+-- | `Base.Data.Unit.Unit` 的 canonical 构造子名。
 export unitCtorName : String
 unitCtorName = "Base.Data.Unit.Unit.MkUnit"
 
