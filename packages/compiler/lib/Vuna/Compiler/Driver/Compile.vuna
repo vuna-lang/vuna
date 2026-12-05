@@ -17,34 +17,34 @@ module Vuna.Compiler.Driver.Compile where
 -- （`Driver.Split`、`Driver.Dt`、`Packages.Pkg` 的磁盘层）同样是 `Eff r`，这里直接调用。
 import Base.Container.HashMap as HashMap
 import Base.Data.Maybe as Maybe
-import Vuna.Compiler.Loader.Addr
-import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.ContentAddress
+import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Dt.Eval
-import Vuna.Compiler.Driver.Dt.Split
+import Vuna.Compiler.Driver.Dt.Emit
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Base.Diagnostics.Pkg
 import Vuna.Compiler.Base.Bytes
-import Vuna.Compiler.Loader.Fingerprint
+import Vuna.Compiler.Loader.CompilerId
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Packages.Source
-import Vuna.Compiler.Frontend.Packages.State
+import Vuna.Compiler.Frontend.Packages.Content
+import Vuna.Compiler.Frontend.Packages.StateDir
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Driver.Dt.Load
 import Vuna.Compiler.Driver.Graph
 import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Driver.Compile.Semantics
 import Vuna.Compiler.Driver.Compile.Scan
-import Vuna.Compiler.Driver.Compile.Meta
+import Vuna.Compiler.Driver.Compile.BuildMeta
 import Vuna.Compiler.Driver.Compile.IfaceStore
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Base.Diag.Codec
 import Vuna.Compiler.Driver.Split
 import Vuna.Compiler.Driver.SplitGen
 import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Base.Obs
@@ -222,7 +222,7 @@ ensureDirPathFuel fuel path =
           _ <- ensureDirPathFuel (fuel - 1) (parentOfPath path)
           fsMakeDir path
 
--- 去掉最后一段（`a/b/c` -> `a/b`；无 `/` -> "."；绝对路径的父仍绝对）由 `Source.parentOfPath`
+-- 去掉最后一段（`a/b/c` -> `a/b`；无 `/` -> "."；绝对路径的父仍绝对）由 `Content.parentOfPath`
 -- 提供（`Common` 已重导出），这里不再保留第二份实现。
 -- 逐模块 split 输出到 outDir：各模块 .ml + Main.ml + build.sh；Ok 写出的文件数。
 -- outDir 在 codegen 成功后才创建（精化失败不留产物）。

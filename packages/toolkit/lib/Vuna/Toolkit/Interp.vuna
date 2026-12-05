@@ -14,7 +14,7 @@
 module Vuna.Toolkit.Interp where
 
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Driver.Dt.Aux
+import Vuna.Compiler.Driver.Dt.SessionCache
 import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Driver.Dt.Check

@@ -7,7 +7,7 @@ import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
-import Vuna.Compiler.Frontend.AstQuery
+import Vuna.Compiler.Frontend.AstWeight
 
 export maxInt : Int -> Int -> Int
 maxInt a b = if a >= b then a else b

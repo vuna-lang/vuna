@@ -22,23 +22,23 @@ import Vuna.Compiler.Base.Diagnostics
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Core.Term
-import Vuna.Compiler.Core.Nat
+import Vuna.Compiler.Core.NatView
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.Representation
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Ir.Model
-import Vuna.Ir.Dispatch
+import Vuna.Ir.EffectDispatch
 import Vuna.Ir.Analysis
-import Vuna.Ir.Runtime
+import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
 import Vuna.Ir.Validate
 import Vuna.Compiler.Lowering.Checks
 import Vuna.Target.Ocaml.Decl
 import Base.Effect.CoreApi as EffTypes
-export module Vuna.Compiler.Lowering.Env
-export module Vuna.Compiler.Lowering.Ty
+export module Vuna.Compiler.Lowering.Context
+export module Vuna.Compiler.Lowering.TypeRender
 export module Vuna.Compiler.Lowering.Entry
 
 -- 小工具
@@ -591,7 +591,7 @@ lowerPlainAppFuel fuel env st binders t sp =
               Nothing => lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
       _ => icInternal "lowerPlainApp expects an application"
 
--- | 可能失败的运行时调用点包一层源码位置标注（`Ir.Runtime.irRtLocSym`）。
+-- | 可能失败的运行时调用点包一层源码位置标注（`Ir.RuntimeContract.irRtLocSym`）。
 --
 -- 标注是**透明**的：OCaml 后端把它渲染成表达式级 `#line`（DWARF 与回栈落到具体
 -- 表达式），其它后端在入口剥掉（语义不变）。`spanEmpty` 或按实参判定不会失败的调用
@@ -1831,7 +1831,7 @@ checkListBridgeDefs bridgeTbl (d :: rest) =
 
 -- | 内建签名里的 `IVar` 必须由外层 `IPi` 绑定：否则 `Prelude.ityToTermEnv` 会把它退化成
 -- 同名全局引用（拼错也静默通过）。这里在每次 check 时自证，把「表写错」变成内部错误。
-ivarBound : List String -> IType -> Bool
+ivarBound : List String -> BuiltinTy -> Bool
 ivarBound env ITy = True
 ivarBound env IInt = True
 ivarBound env IStr = True

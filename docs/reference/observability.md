@@ -118,7 +118,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `.imports`（未用 import 判定内部的两次名字收集与逐 import 检查）；
 - `ph:"X"` 后端优化链：`vuna.pass.ir.*` / `native.*` / `wasm.*`（IR 5 步、native 16 次
   执行与 wasm 5 步逐步计时；同名多轮用 `native.inline` / `native.inline.again` 区分）。名字与顺序的唯一
-  真源是 `Vuna.Ir.Passes.allPassNames`；`Vuna.Dev.Obs.Types.vunaEventVocabulary` 把
+  真源是 `Vuna.Ir.PassTable.allPassNames`；`Vuna.Dev.Obs.Types.vunaEventVocabulary` 把
   `passEventName` 并进词汇表，表外 `vuna.pass.*` 会被 `vuna-dev obs validate` 拒绝；
 - `ph:"X"` + `args.def`（level ≥ 2）：`vuna.def.elab`（逐定义）；
 - `ph:"X"` + `args.def`（level ≥ 3）：`vuna.elab.term.core`（逐表达式节点，`args.def` 是
@@ -174,7 +174,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 
 ## 4. 语言层 API
 
-### 4.1 隐藏原语（`Base.Intrinsics` / `Ir.Runtime` / `Target.Ocaml.Runtime` 三处对齐）
+### 4.1 隐藏原语（`Base.Intrinsics` / `Ir.RuntimeContract` / `Target.Ocaml.RuntimeSym` 三处对齐）
 
 | 名字 | 签名 | 语义（OCaml 运行时） |
 | --- | --- | --- |
@@ -234,7 +234,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
   的应用包成透明的 `IrRtApp @ir@at [文件, 行, 列, 表达式]`，OCaml 后端渲染成
   `(\n# <表达式行> "<包相对路径>"\n try <表达式> with dt_at_exn -> dt_at_reraise "<路径>:<行>:<列>" dt_at_exn)`。
   `#line` 负责 DWARF / 回栈的行，`dt_at_reraise` 的字符串载荷负责精确行列。除法按实参细化：
-  除数是非零整数字面量时不会失败，调用点不包（`Ir.Runtime.irRtAppMayRaise`）。
+  除数是非零整数字面量时不会失败，调用点不包（`Ir.RuntimeContract.irRtAppMayRaise`）。
 - 路径由 `Driver.SplitGen.splitLocPath roots contextDir` 归一（与 `dt_def_locs` 位置表同一函数），
   因此产物**只含包相对路径**（O7）。整程序 dump（`noQual`、单单元）归一为恒等。
 - 效果：`ocamlopt -g` 的 `.debug_line` 指向 `.vuna`（`gdb` / `perf` 原生可用）；

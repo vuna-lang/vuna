@@ -13,7 +13,7 @@ import Base.Data.Maybe as Maybe
 import Base.Container.HashMap as HashMap
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
-import Vuna.Ir.Runtime
+import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Cg
@@ -103,7 +103,7 @@ validateProgram p =
 
 -- | 目标能力校验：可达定义引用的运行时符号必须在 `target` 上可用。
 -- 入口程序只看 main 的依赖闭包；库包（无入口）按全部定义检查，因为它们都可能被调用。
--- 与 `Ir.Runtime.irRtSupports` 共用契约能力，后端不再需要为「目标不支持」兜底。
+-- 与 `Ir.RuntimeContract.irRtSupports` 共用契约能力，后端不再需要为「目标不支持」兜底。
 export validateTarget : String -> IrUnit -> Check Int
 validateTarget target u =
   case firstUnsupported target (targetSymbols u) of

@@ -22,7 +22,7 @@ import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.Term.Support
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
-import Vuna.Compiler.Frontend.AstQuery
+import Vuna.Compiler.Frontend.AstWeight
 
 -- 规范形分支的单一精化入口。分支可达性统一问 `branchAfterUnify`（与覆盖率的
 -- `branchVerdict` 用同一个判据）：不可达分支在精化分支体**之前**就报稳定诊断；可达分支

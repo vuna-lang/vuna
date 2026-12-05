@@ -96,7 +96,7 @@ case block 的覆盖率检查、termination 测试、编译器层级收尾，自
 | 前端 | `Idris/Parser` → `Idris/Desugar` | 同（近移植） | `Frontend/{Lexer,Cst,Parser}` → `Loader.{Fixity,Expand,Resolve}` → `Frontend.Ast`（Elab 直接读） |
 | 精化输入 | TTImp（独立语言，糖已消失） | 同 | `Frontend.Ast`——**糖已在 Loader 去掉**，`Binding` / `Alt` / `LocalClause` 是记录；Elab 直接读 |
 | core | TT + 独立 CaseTree | TT 含 case 表达式 | `Core.Term`（含 `TCase`、`TMk` / `TProj` / `TRecUpd` / `TRecord`） |
-| 擦除 | 独立 pass + 两棵 tree | 同（用 App rig） | `Lowering.Erased`（**同一 Term 类型的视图**：运行期下标归一 + `validateErased`） |
+| 擦除 | 独立 pass + 两棵 tree | 同（用 App rig） | `Lowering.ErasedView`（**同一 Term 类型的视图**：运行期下标归一 + `validateErased`） |
 | 优化 / 决策 | `Compiler/{Inline,LambdaLift,ANF,VMCode}`，按 `UsePhase` 截断 | 同 | 全在 `Lowering.Program`（擦除、表示、内建内联、`++` 展平、Nat 降级、入口分类、SCC）+ `Ir.{Represent,Anf,Cps,Tail}` |
 | IR | `CompileExpr`（CExp / NamedCExp） | 同 | `Vuna.Ir.*`：显式、带类型、well-scoped、无 meta，后端唯一输入，带 `Ir.Validate` 与 `Ir.Codec` |
 | 后端 | `Codegen` record + `incCompileFile` | 同 | OCaml（`vuna-target-ocaml`，在种子闭包内）/ native / wasm **独立包**，经 `Driver.Target` 起 `vuna-target-<t>` 子进程 |
@@ -119,11 +119,11 @@ case block 的覆盖率检查、termination 测试、编译器层级收尾，自
 3. **精化状态是单体**。`Ec` 22 字段、解表两份表示（`ecSols` 权威列表 / `ecSolTbl` O(1) 索引）、
    15 处 setter 按位置重列字段（gh#69）；`Elab/Term/Impl.vuna` 3.8k 行、
    签名带十几个参数与 fuel。
-4. **擦除后 Core 只是视图**。`Lowering.Erased.eraseTerm : … -> Check Term` 返回仍是 `Term`，
+4. **擦除后 Core 只是视图**。`Lowering.ErasedView.eraseTerm : … -> Check Term` 返回仍是 `Term`，
    下游无法靠类型禁止「还有 meta」「还指向 Rig0」。`WhyErased` 那种「擦除原因」标记不存在，
    于是擦除位残 meta 的跨包共享只能靠编号约定（gh#136：写摘要时冻结成负编号）与启发式
    （gh#39：未解 meta 漏插 cast）补。
-5. **`check` 已有阶段上限**。`Driver.Dt.Core.checkDtProgramOf` 只跑程序级检查与名字级护栏
+5. **`check` 已有阶段上限**。`Driver.Dt.Util.checkDtProgramOf` 只跑程序级检查与名字级护栏
    （`Lowering.Program.checkProgramCodegenOf`），不 lowering、不装配 IR（gh#80）；
    同模块一次 check 被 parse 约两次（gh#87）。
 6. **候选级快照缺失**。已有「单遍逐定义恢复」（`Elab.Driver.elabProgramErrors`，只有 body 阶段
@@ -208,7 +208,7 @@ Yaffle 的关键文件：`src/Core/TT/TT.idr`（`App` 带 rig、`Case` 在 core�
 
 vuna 侧的对照点：`Core/Conv.vuna` 的 `conv` / `solveMeta`；`Elab/Types.vuna` 的 `Ec` /
 `ConstraintStore`；`Elab/Match.vuna` 的 `multiToExpr`；`Elab/Case.vuna` 的 `BranchVerdict`；
-`Lowering/Erased.vuna`；`Driver/Dt/Core.vuna` 的 `checkDtProgramOf`；`Driver/Target.vuna` 的
+`Lowering/ErasedView.vuna`；`Driver/Dt/Util.vuna` 的 `checkDtProgramOf`；`Driver/Target.vuna` 的
 `compileBackend`。
 
 **严格正性探针**（已被 `Elab.Data.elabCtor` 的字段检查拒绝；判据与放行面见

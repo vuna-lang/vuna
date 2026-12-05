@@ -5,7 +5,7 @@
 module Typed.ThreadRuntime where
 
 import Base
-import Vuna.Ir.Runtime
+import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model

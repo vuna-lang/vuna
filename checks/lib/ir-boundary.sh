@@ -82,7 +82,7 @@ fi
 for f in \
   packages/target-ocaml/lib/Vuna/Target/Ocaml/Decl.vuna \
   packages/target-ocaml/lib/Vuna/Target/Ocaml/Term.vuna \
-  packages/target-ocaml/lib/Vuna/Target/Ocaml/Assembly.vuna
+  packages/target-ocaml/lib/Vuna/Target/Ocaml/UnitGen.vuna
 do
   [ -f "$f" ] || continue
   if ! imports_of "$f" | grep -qE '^Vuna\.Ir(\.|$)'; then
@@ -94,7 +94,7 @@ done
 # 规则 6（IR 只认符号契约）：`IrRuntime` / `IrBridge` 这类目标文本节点不得出现。
 if grep -nE '\bIrRuntime\b|\bIrBridge\b' \
   packages/ir/lib/Vuna/Ir/Model.vuna \
-  packages/ir/lib/Vuna/Ir/Runtime.vuna \
+  packages/ir/lib/Vuna/Ir/RuntimeContract.vuna \
   packages/compiler/lib/Vuna/Compiler/Lowering/Program.vuna \
   packages/target-ocaml/lib/Vuna/Target/Ocaml/Term.vuna
 then
@@ -110,7 +110,7 @@ fi
 # `" "` 就命中），对任何成对出现的字符串表都误报。
 if grep -noE '"[^"]*"' \
   packages/ir/lib/Vuna/Ir/Model.vuna \
-  packages/ir/lib/Vuna/Ir/Runtime.vuna |
+  packages/ir/lib/Vuna/Ir/RuntimeContract.vuna |
   grep -E '[ (){}]'
 then
   echo "ir-boundary: IR data module contains a text literal with spaces/brackets (target text?)"
@@ -119,19 +119,20 @@ fi
 
 # 规则 8（正向断言）：契约与 OCaml 符号表存在；OCaml 表按契约枚举取键（编译期穷尽），
 # Lowering 仍跑 Intrinsics ↔ 契约的一致性检查。
-for f in packages/ir/lib/Vuna/Ir/Runtime.vuna packages/target-ocaml/lib/Vuna/Target/Ocaml/Runtime.vuna; do
+for f in packages/ir/lib/Vuna/Ir/RuntimeContract.vuna packages/target-ocaml/lib/Vuna/Target/Ocaml/RuntimeSym.vuna; do
   if [ ! -f "$f" ]; then
     echo "ir-boundary: missing $f (IR runtime contract)"
     fail=$((fail + 1))
   fi
 done
-TABLE=packages/target-ocaml/lib/Vuna/Target/Ocaml/Runtime.vuna
+TABLE=packages/target-ocaml/lib/Vuna/Target/Ocaml/RuntimeSym.vuna
 if [ -f "$TABLE" ] && ! imports_of "$TABLE" | grep -qE '^Vuna\.Ir(\.|$)'; then
   echo "ir-boundary: $TABLE does not import Vuna.Ir (table must be keyed by the contract)"
   fail=$((fail + 1))
 fi
-if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(Runtime|Sym)$'; then
-  echo "ir-boundary: $LOWER does not import Vuna.Ir.Runtime/Sym (contract conformance check must run)"
+if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(RuntimeContract|Sym)$'; then
+; then
+  echo "ir-boundary: $LOWER does not import Vuna.Ir.RuntimeContract/Sym (contract conformance check must run)"
   fail=$((fail + 1))
 fi
 

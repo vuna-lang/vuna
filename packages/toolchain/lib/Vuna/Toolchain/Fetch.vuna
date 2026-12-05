@@ -17,13 +17,13 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Compiler.Loader.Addr
+import Vuna.Compiler.Loader.ContentAddress
 import Vuna.Compiler.Frontend.Canonical.Pkg
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Pkg
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Packages.Source
+import Vuna.Compiler.Frontend.Packages.Content
 import Vuna.Compiler.Base.Store
 import Vuna.Toolchain.PackageStore
 import Base.Data.Nat as Nat

@@ -34,14 +34,14 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Driver.Dt.Aux
+import Vuna.Compiler.Driver.Dt.SessionCache
 import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Compile.ToolSession
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Base.Version

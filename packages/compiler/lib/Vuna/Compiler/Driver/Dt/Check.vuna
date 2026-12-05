@@ -10,21 +10,21 @@ import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Loader.Modules
-import Vuna.Compiler.Loader.Flatten
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Elab.Driver
 import Vuna.Compiler.Elab.Records
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Driver.Cache
 import Vuna.Compiler.Driver.Iface
-import Vuna.Compiler.Driver.Dt.Core
+import Vuna.Compiler.Driver.Dt.Util
 import Vuna.Compiler.Driver.Dt.Load
 import Vuna.Compiler.Driver.Dt.Warn
 import Vuna.Compiler.Driver.Dt.Seal
 import Vuna.Compiler.Driver.Dt.Visibility
 import Vuna.Compiler.Driver.Dt.Materialize
 import Vuna.Compiler.Driver.Dt.ElabStart
-import Vuna.Compiler.Driver.Dt.Aux
+import Vuna.Compiler.Driver.Dt.SessionCache
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess

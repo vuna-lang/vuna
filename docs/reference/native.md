@@ -68,7 +68,7 @@
   （NaN 参与时有序比较为 false、`!=` 为 true）。**字面量不进运行期运算**：每个模块一份
   `.rodata` 的 `.double <源码文本>` 常量池（`.Lflt_<n>`），使用点只发一条 `lea`；
   十进制 → double 的舍入由汇编器按 IEEE 完成，`-0.0` 直接得到负零，超出 double 范围的
-  字面量由 `Ir.FloatLit` 改写成 `inf`（与 OCaml 的读数一致）。常量与堆上装箱叶子同一形状
+  字面量由 `Ir.FloatLiteral` 改写成 `inf`（与 OCaml 的读数一致）。常量与堆上装箱叶子同一形状
   （都是指向 8 字节 double 的指针），消费方不区分来源。
   **函数形参里的 Float 拆箱**：形参槽存 raw `f64` 位（不是指针），来参落位时就地
   `movsd` 解引用一次；循环里不再每轮 `alloc_leaf` 装盒。每个浮点形参**常驻一个 xmm**
@@ -170,7 +170,7 @@
   手写分支因此不会「提前 ret 把 rsp 留在 frame 里」，不会崩在返回地址上。
 - 入口 `_start`：初始化堆指针 → `and rsp, -16` → `call vuna_main` → 按入口 show
   打印 → `exit(0)`；不解析 argv，无栈溢出检查。
-- **尾调用**：结果位置由 `Ir.Tail` 标记（`cpsDefsMachine` 之后）。native 的覆盖面：
+- **尾调用**：结果位置由 `Ir.TailMark` 标记（`cpsDefsMachine` 之后）。native 的覆盖面：
   1. **自递归**：饱和自调用写回形参槽后 `jmp` 到函数内的 loop header，不拆帧/不重建帧，
      也不受来参区限制；
   2. **直调**：饱和 `IrGlobal` 把实参写回**调用者的来参区** `[rbp+16...]`，装参数寄存器后

@@ -18,13 +18,13 @@ import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Diagnostics
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
-import Vuna.Ir.Runtime
+import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
-import Vuna.Ir.Tail
+import Vuna.Ir.TailMark
 import Vuna.Target.Ocaml.Decl
 import Vuna.Target.Ocaml.Model
 import Vuna.Target.Ocaml.Render
-import Vuna.Target.Ocaml.Runtime
+import Vuna.Target.Ocaml.RuntimeSym
 import Base.Effect.Args as EffArgs
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
@@ -2845,7 +2845,7 @@ recordLabelOf st family label =
   in if unit == "" || unit == st.gsQual.qcUnit then label else "${unit}.${label}"
 
 -- List 桥接 helper 在**声明 List 族**的单元里；其它单元引用时按该单元限定。
--- helper 名单是契约的一部分，由 `Target.Ocaml.Runtime.ocamlRtHelperNames` 提供（单一来源）。
+-- helper 名单是契约的一部分，由 `Target.Ocaml.RuntimeSym.ocamlRtHelperNames` 提供（单一来源）。
 bridgeUnitOf : GenSt -> String
 bridgeUnitOf st =
   case st.gsShared.irSharedListFam of

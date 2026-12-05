@@ -10,7 +10,7 @@ import Vuna.Compiler.Base.Diagnostics.Loader
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Rn
 import Vuna.Compiler.Base.Hash
-import Vuna.Compiler.Loader.Closure
+import Vuna.Compiler.Loader.ClosureGraph
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Base.Data.Sort as Sort
