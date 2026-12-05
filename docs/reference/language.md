@@ -171,7 +171,7 @@ M = Int
 - 定义模块自身仍需要体来检查/生成代码；`transparent` 是显式默认，等价于不写；
 - `abstract` 已可解析（`abstract f : T` / `export abstract f : T`）：定义体在**本模块内**也
   不可展开（seal）；`opaque` 只对下游隐藏，定义模块仍可展开。
-- 包 check/build（含增量路径）、单文件 `dtCheckSource`、REPL/表达式求值与 `dtEvalFile`
+- 包 check/build（含增量路径）、单文件 `Dt.Check.dtCheckSource`、REPL/表达式求值与 `Dt.Eval.dtEvalFile`
   均使用模块边界 seal；goal/tolerant 查询仍不复用模块过滤（只影响工具查询）。
 - 没有表示档位前缀：`data` 带 tag、`record` 恒装箱、位置透明包装写 `newtype`（见
   [records-classes.md](records-classes.md)）。

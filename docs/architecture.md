@@ -40,7 +40,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 │               InstName InstCoherence Driver Termination{,.ElabInput,.Measure,.Walk,.Scc}
 │               Prelude Match Records Derive Coverage Representation Usage Canonical   双向精化
 ├─ Lowering/    Program Env Ty Entry Erased Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
-└─ Driver/      Dt Compile Cache Iface Owner CompilerCli
+└─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
                 Split SplitGen Target                   输出模型 / facade / 后端驱动 / CLI
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [reference/cli.md](reference/cli.md) §0）。
@@ -166,10 +166,10 @@ data（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`），
 擦除检查由 `Lowering.Program.checkProgramOf` 负责（判据 `Core.rigIsErased`）；不透明字段的
 判定也在 Lowering（`ctorOpaqueFlagsOf`），后端只把 `IrTyOpaque` / `IrCast` 渲染成
 `Obj.t` / `Obj.magic`。核心求值路径（`vuna test` 纯测试 / REPL 的纯表达式）
-走同一精化链后由 `Driver.Dt.dtEvalFile` 求 `main`（纯求值：只展示 `Int`/`String`/`Bool`，
+走同一精化链后由 `Driver.Dt.Eval.dtEvalFile` 求 `main`（纯求值：只展示 `Int`/`String`/`Bool`，
 任何 `main : Eff ...` 报错并提示 `compile`）。
 
-**入口符号**：`Driver.Dt.dtCheck` / `dtCheckWithProgramParts` / `dtCheckPackageWithIfacesParts` / `dtSplitProjectParts` / `dtEvalFile` /
+**入口符号**：`Driver.Dt.Check.dtCheck` / `dtCheckTargetParts` / `dtCheckTargetWithIfacesParts` / `Driver.Dt.Split.dtSplitProjectParts` / `Driver.Dt.Eval.dtEvalFile` /
 `dtEvalExpr`；`Loader.Flatten.loadProject*` / `resolveProject`；`Elab.Driver.elabProgramFull`
 （洞目标 `goalsOfProgram`）、`Elab.Termination.checkTerminationDecls`、`Elab.Match.multiToExpr`、
 `Core.Eval` / `Core.Conv`；`Base.Intrinsics.findIntrinsic`；
@@ -239,7 +239,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   共享实现在 `packages/toolkit/`，JSON 在 `packages/json/`；命令面数据模型与纯解析在
   `packages/plugin-kit/`（协议见 [cli.md](reference/cli.md) §0）。
 - `Vuna.Interp.interpretFile/evalExprInfoWithAux`（`PackageContext` 入参，
-  实际 `Driver.Dt.dtEvalFile`）、`Vuna.Repl.runRepl`（`:type/:load/:reload/:browse`）、
+  实际 `Driver.Dt.Eval.dtEvalFile`）、`Vuna.Repl.runRepl`（`:type/:load/:reload/:browse`）、
   `Vuna.Repl.Server.runReplServer` / `Vuna.Repl.Client.runReplClient`（`vuna repl serve --listen` / `vuna repl client --addr`；
   协议与 agent 配方见 [tooling.md](reference/tooling.md) §5）、
   `Vuna.Run.runRun`（`vuna run`）、`Vuna.TestRunner`（`UnitOpts`：filter / list / verbose / fail-fast / jobs / timeout）、`Vuna.Doc.runDoc`（docstring -> 单文件 HTML；`Vuna.Doc.{Comments,Model,Prose,Html,Run}`）、
