@@ -256,6 +256,15 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     冷 `check packages/compiler`（stage1，空 store）合计 **allocated_words 7.537 →
     7.265 GB（−3.6%）**、minor GC **1083 → 1048**。
 
+14. **构造子族查找不再走 `Maybe` 等式字典（gh#727，已修）**：`ctorFamily` /
+    `familyOfShortCtors` 过去 `filter (entryMatches cname) table`，`entryMatches` 用
+    `lookupEntry ... /= Nothing`。热路径上每扫一个族都会调用 `Eq (Maybe Int)` 字典并
+    分配方法闭包；干净采样（`VUNA_OBS=1` + `VUNA_OBS_SAMPLE=mem`）里
+    `ctorFamily`/`entryMatches` 占 **6.5% 分配事件**，叶子全是 `Maybe.Eq`。
+    改成 Bool 扫描 `hasCtorName` + 单匹配直接扫（0 / 1 / ≥2 语义不变），不再分配
+    中间列表。冷 `check packages/compiler`：**allocated_words 7.280 → 6.813 GB
+    （−6.4%）**、minor GC **1050 → 994**。
+
 ### 2.1 elab 内部的结构性开销（当前处置与读数）
 
 精化器本身的耗时集中在 `conv`/`force`/`infer`，但有几处「与规模相乘的结构开销」不在这条
