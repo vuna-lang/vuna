@@ -392,45 +392,48 @@ export generateDtSplitProgram : Member nFs FsOp r => List UnitOwners -> List Dec
 generateDtSplitProgram modules entryDecls prog printResult roots contextDir extraDefLocs reuse =
   case eraseDefs (dtProgDefs prog) of
     ErrC e => pure (ErrC e)
-    OkC allDefs =>
-      case lowerEntryOf allDefs of
-        ErrC e => pure (ErrC e)
-        OkC entryM =>
-          let
-            -- 动作入口的钩子引用 `dtp_sched_main` 与效应机器，所以动作入口要追加
-            -- 调度器 / 效应 runtime；纯值入口不需要。
-            entryIsAction = entryIsActionM entryM
-            -- 把「精化完成 → 装配开始」之间的构建独有开销分段；stamp 关闭时只花一次分支。
-            _ = log! "info" "cg-splitstart"
-            allDatas = rtDatasOf (dtProgDatas prog)
-            runtimeDefs = partitionRuntimeDefs allDefs
-            env =
-              mkLwEnvFromErased
-                (dtProgDatas prog)
-                allDefs
-                (dtProgDefs prog)
-                (dtProgGlobals prog)
-                (splitUnitOfModule entryOwner)
-            shared = lwEnvShared env
-            meta = splitMetaOf modules entryDecls
-            _ = log! "info" "cg-splitmeta-done"
-            -- 位置表：Lowering 已算好本程序的运行时定义行；增量路径复用模块的额外行在这里合并
-            -- （`extraDefLocs` 来自接口的 `msDefLocs`，落盘前统一排序，全量/增量一致）。
-            locRows = append shared.irSharedDefLocs extraDefLocs
-            _ = log! "info" "cg-deflocs-done"
-          in splitProgramFiles
-            env
-            modules
-            entryDecls
-            printResult
-            runtimeDefs
-            allDatas
-            meta
-            (splitLocPath roots contextDir)
-            shared
-            entryIsAction
-            locRows
-            reuse
+    OkC p =>
+      case p of
+        (allDefs, runtimeTbl) =>
+          case lowerEntryOf allDefs of
+            ErrC e => pure (ErrC e)
+            OkC entryM =>
+              let
+                -- 动作入口的钩子引用 `dtp_sched_main` 与效应机器，所以动作入口要追加
+                -- 调度器 / 效应 runtime；纯值入口不需要。
+                entryIsAction = entryIsActionM entryM
+                -- 把「精化完成 → 装配开始」之间的构建独有开销分段；stamp 关闭时只花一次分支。
+                _ = log! "info" "cg-splitstart"
+                allDatas = rtDatasOf (dtProgDatas prog)
+                env =
+                  mkLwEnvFromErased
+                    (dtProgDatas prog)
+                    allDefs
+                    (dtProgDefs prog)
+                    runtimeTbl
+                    (dtProgGlobals prog)
+                    (splitUnitOfModule entryOwner)
+                runtimeDefs = runtimeDefsOf env
+                shared = lwEnvShared env
+                meta = splitMetaOf modules entryDecls
+                _ = log! "info" "cg-splitmeta-done"
+                -- 位置表：Lowering 已算好本程序的运行时定义行；增量路径复用模块的额外行在这里合并
+                -- （`extraDefLocs` 来自接口的 `msDefLocs`，落盘前统一排序，全量/增量一致）。
+                locRows = append shared.irSharedDefLocs extraDefLocs
+                _ = log! "info" "cg-deflocs-done"
+              in splitProgramFiles
+                env
+                modules
+                entryDecls
+                printResult
+                runtimeDefs
+                allDatas
+                meta
+                (splitLocPath roots contextDir)
+                shared
+                entryIsAction
+                locRows
+                reuse
 
 splitProgramFiles : Member nFs FsOp r => LwEnv -> List UnitOwners -> List Decl -> Bool -> List DtDef -> List DtData -> SplitMeta -> (String -> String) -> IrShared -> Bool -> List (String, String, Int) -> Maybe SplitReuse -> Eff r (Check (List SplitFile))
 splitProgramFiles env modules entryDecls printResult runtimeDefs allDatas meta normPath shared entryIsAction locRows reuse =
