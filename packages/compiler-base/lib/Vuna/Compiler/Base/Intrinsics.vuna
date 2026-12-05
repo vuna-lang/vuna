@@ -848,6 +848,10 @@ finSuccCtor = "Base.Data.Fin.Fin.FSucc"
 export finToNatName : String
 finToNatName = "Base.Data.Fin.finToNat"
 
+-- | `finOfNatSucc`（`Vec.tabulate` 的下标构造）：Fin 已是 int，运行时是 `min i k`，不必按构造子递归。
+export finOfNatSuccName : String
+finOfNatSuccName = "Base.Data.Vec.finOfNatSucc"
+
 -- | 类型位置的放行面：primitive 类型名 + 内建类型构造子。
 export isIntrinsicTypeName : String -> Bool
 isIntrinsicTypeName name = memName name preludeTypeNames
