@@ -18,13 +18,13 @@ module Vuna.Obs.Symbols where
 import Base.Data.List as List
 import Base.Data.Sort as Sort
 import Base.Data.String as String
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Spec
 import Vuna.Dev.Spec as DevSpec
 import Vuna.Compiler.Base.Common
-import Vuna.Files
+import Vuna.Toolkit.SourceScan
 import Vuna.Json
 import Vuna.Obs.Path
 import Base.Effect.Console as EffConsole

@@ -1,8 +1,8 @@
 -- | 源码符号索引的数据模型与字段访问子。
 --
--- 只含可序列化的纯数据：构建在 [Vuna.Index.Scan]，查找与影响面在 [Vuna.Index.Query]，
--- 文本渲染在 [Vuna.Index.Render]。
-module Vuna.Index.Types where
+-- 只含可序列化的纯数据：构建在 [Vuna.Toolkit.Index.Scan]，查找与影响面在 [Vuna.Toolkit.Index.Query]，
+-- 文本渲染在 [Vuna.Toolkit.Index.Render]。
+module Vuna.Toolkit.Index.Types where
 
 import Vuna.Compiler.Base.Common
 
@@ -21,7 +21,7 @@ export record ModuleInfo(..) where
   modBytes : Int
   -- | 顶层声明条数（按本文件可见 fixity 重排后计数）。
   modDecls : Int
-  -- | 模块 docstring（`module` 头之前的 `-- |` 块，识别规则见 [Vuna.Doc.Comments]），
+  -- | 模块 docstring（`module` 头之前的 `-- |` 块，识别规则见 [Vuna.Toolkit.Doc.Comments]），
   -- `vuna-dev api` 用它渲染模块标题下的说明。
   modDoc : String
 
@@ -38,7 +38,7 @@ export record Sym(..) where
   symKind : String
   -- | 供显示的一行签名：`fun` 为「名字 : 签名」，`data` / `record` / `class` 为声明头。
   symSig : String
-  -- | `Vuna.Sig.renderType` 的可回读类型文本（函数、构造子、字段、方法、axiom、extern）；
+  -- | `Vuna.Toolkit.TypeRender.renderType` 的可回读类型文本（函数、构造子、字段、方法、axiom、extern）；
   -- data / record / class 为空串。`vuna search --type` 用它建类型表。
   symType : String
   -- | 符号 docstring；没有时为空串。

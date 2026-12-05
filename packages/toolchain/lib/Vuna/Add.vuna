@@ -8,7 +8,7 @@
 -- 索引不可信：写回的永远是摘要，后续 fetch / check 只认摘要。
 module Vuna.Add where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Spec

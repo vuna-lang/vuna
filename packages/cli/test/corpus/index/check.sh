@@ -1,5 +1,5 @@
 #!/bin/sh
-# test/corpus/index/check.sh：Vuna.Index 构建与查询自检。
+# test/corpus/index/check.sh：Vuna.Toolkit.Index 构建与查询自检。
 #
 # 用法: sh corpus/index/check.sh <vuna-dev>
 #

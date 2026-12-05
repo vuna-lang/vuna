@@ -10,7 +10,7 @@ module Vuna.Search.Query where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
-import Vuna.Index.Types
+import Vuna.Toolkit.Index.Types
 import Vuna.Search.Types
 import Base.Data.Nat as Nat
 import Base.Data.Sort as Sort

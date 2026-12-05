@@ -19,7 +19,7 @@ module Vuna.Obs.Convert where
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Cli.Spec

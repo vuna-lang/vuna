@@ -2,10 +2,10 @@
 --
 -- 输入是一组源文件路径与包名，输出 `DocBook`（模块 -> 条目/成员 + docstring）。
 -- 不跑类型检查：签名 / 类型 / data 形状都来自 parse 级 AST，docstring 来自
--- [Vuna.Doc.Comments]；`[export]` 过滤在 [Vuna.Doc.Run]，HTML 渲染在 [Vuna.Doc.Html]。
+-- [Vuna.Toolkit.Doc.Comments]；`[export]` 过滤在 [Vuna.Doc.Run]，HTML 渲染在 [Vuna.Doc.Html]。
 module Vuna.Doc.Model where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
@@ -14,10 +14,10 @@ import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Loader.Fixity
-import Vuna.Doc.Comments
-import Vuna.Doc.Types
-import Vuna.FixityEnv
-import Vuna.Sig
+import Vuna.Toolkit.Doc.Comments
+import Vuna.Toolkit.Doc.Types
+import Vuna.Toolkit.FixityCache
+import Vuna.Toolkit.TypeRender
 import Base.Effect.Types as EffTypes
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs

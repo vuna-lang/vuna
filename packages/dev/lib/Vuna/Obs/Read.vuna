@@ -1,6 +1,6 @@
 -- | trace 文件（Chrome Trace Event JSONL）的读取与截断容错。
 --
--- 调用链：`readText`（`Vuna.Cli.Args` 的存在/目录守卫 + 宿主读盘）→ 逐行
+-- 调用链：`readText`（`Vuna.Toolkit.Cli.Args` 的存在/目录守卫 + 宿主读盘）→ 逐行
 -- `Vuna.Json.parseJson` → `Vuna.Obs.Types.parseEvent`（结构身份字段）→ 行号与事件一起返回，
 -- 供 validate / summarize 报位置。只有读盘是 `Eff r`；解析、补全与行收集都是纯函数。
 --
@@ -14,7 +14,7 @@ module Vuna.Obs.Read where
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common

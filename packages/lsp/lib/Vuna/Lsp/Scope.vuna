@@ -11,8 +11,8 @@
 -- target 指向定义模块的 canonical 名，所以跳转落在真正定义处；模块私有（未 `export`）的名字
 -- 不会被导出表命中，未 import 的模块也不会进入候选。
 --
--- 作用域按当前文件的 import 闭包构造：模块池来自 [Vuna.FixityEnv]（按包缓存的重用池），
--- 有效 import 由 [Vuna.FixityEnv.effectiveImportsOf] 给出（显式 import + 隐式 Prelude）。
+-- 作用域按当前文件的 import 闭包构造：模块池来自 [Vuna.Toolkit.FixityCache]（按包缓存的重用池），
+-- 有效 import 由 [Vuna.Toolkit.FixityCache.effectiveImportsOf] 给出（显式 import + 隐式 Prelude）。
 module Vuna.Lsp.Scope where
 
 import Vuna.Compiler.Base.Common
@@ -20,8 +20,8 @@ import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Loader.Modules
-import Vuna.FixityEnv
-import Vuna.Index
+import Vuna.Toolkit.FixityCache
+import Vuna.Toolkit.Index
 import Vuna.Lsp.Protocol
 import Base.Container.HashMap as HashMap
 import Base.Effect.Types as EffTypes
@@ -41,7 +41,7 @@ export record Scope where
 export emptyScope : String -> Scope
 emptyScope path = Scope [] [] path
 
--- | 为一处文档构造作用域：解析源码 → 推进 [Vuna.FixityEnv] 的模块图缓存 → 取模块池与有效 import。
+-- | 为一处文档构造作用域：解析源码 → 推进 [Vuna.Toolkit.FixityCache] 的模块图缓存 → 取模块池与有效 import。
 --
 -- 解析或包上下文加载失败时给空模块池（不报错）：名字解析退化为当前模块 + 原语，而不是
 -- 回落到全 workspace 的同名候选。

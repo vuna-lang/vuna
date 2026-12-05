@@ -245,11 +245,11 @@ REPL（`vuna repl [FILE|DIR|MODULE]`，实现入口 `Vuna.Repl.runRepl`；行编
 | --- | --- |
 | `:type EXPR` | 精化表达式或类型表达式并打印 zonk 后的类型（类型构造子打印 kind；不求值、不执行效果；类型文本按 token 着色） |
 | `:typeinfo EXPR` | 主行只显示显式类型，隐式 binder 单独列出；工作区内附 docstring（别名 `:ti`） |
-| `:info NAME` | 先查 REPL 缓冲（精化后的类型），再查 `Vuna.Index`：全名 / kind / 签名 / 文档 / 位置 |
+| `:info NAME` | 先查 REPL 缓冲（精化后的类型），再查 `Vuna.Toolkit.Index`：全名 / kind / 签名 / 文档 / 位置 |
 | `:search [--type\|--name\|--doc] QUERY` | 复用 `vuna search` 的检索；含 `->` / `=>` 自动类型检索；最多 20 条 |
 | `:load TARGET` | 见下方加载矩阵；成功才改变状态，失败保持缓冲 |
 | `:reload` | 上次是文件则重读；是模块则重新校验导入；都没有给可操作提示 |
-| `:browse [MODULE]` | 惰性构建 `Vuna.Index`（进程内，不落对象库）后打印模块接口；无参列出模块。会话内后续 `:browse`/`:info`/`:search` 直接用 `stateBrowseIndex` 的内存索引，不再逐条比较。索引覆盖 workspace 包与 `[dependencies]` 依赖闭包的 `lib/` 源码（按包目录去重；依赖包不扫 `app/`）；git / url 依赖须先 `vuna deps fetch` 物化，缺 `.complete` 时索引构建报 `PKG_NotMaterialized`，不静默跳过 |
+| `:browse [MODULE]` | 惰性构建 `Vuna.Toolkit.Index`（进程内，不落对象库）后打印模块接口；无参列出模块。会话内后续 `:browse`/`:info`/`:search` 直接用 `stateBrowseIndex` 的内存索引，不再逐条比较。索引覆盖 workspace 包与 `[dependencies]` 依赖闭包的 `lib/` 源码（按包目录去重；依赖包不扫 `app/`）；git / url 依赖须先 `vuna deps fetch` 物化，缺 `.complete` 时索引构建报 `PKG_NotMaterialized`，不静默跳过 |
 | `:defs` | 缓冲区定义的名字 + zonk 后类型；`:load` 文件来源标 `(文件)` |
 | `:imports` | 当前显式 import 行 + 隐式自动导入的 Prelude（标「隐式自动导入」；当前包 `implicit-prelude = false` 时没有这一项） |
 | `:delete NAME` | 删除 REPL 内定义（含同名签名块）；文件来源报错，提示改文件后 `:reload` |

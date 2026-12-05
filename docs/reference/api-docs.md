@@ -110,7 +110,7 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 
 ### 3.2 类型检索（parse 级）
 
-查询与索引里的签名都来自 **parse 级 `symType`**（`Vuna.Sig.renderType` 的可回读文本），
+查询与索引里的签名都来自 **parse 级 `symType`**（`Vuna.Toolkit.TypeRender.renderType` 的可回读文本），
 不跑类型检查、不做实例/隐式解析。
 
 归一化：
@@ -120,7 +120,7 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 - 小写自由名与 `_` → 变量；大写 / `Type` → 构造子；
 - 用索引里 data/record/class 的短名 → 全名做类型名归一（只有唯一短名时）。
 
-类型文本的列表语法：`Vuna.Sig` 把 parser 的保留名 `@vuna@list@nil` /
+类型文本的列表语法：`Vuna.Toolkit.TypeRender` 把 parser 的保留名 `@vuna@list@nil` /
 `@vuna@list@cons` 还原成 `[]` / `[a, b]`；`a :: b` 仍打印为中缀（闭合 `::` 链**不**改写成
 `[...]`，保持 `symType` 的 parse 级形状与查询拼写一致）。因此 api/doc/search/hover 里不会
 出现保留名或前缀形式 `(:: a b)`；源码侧的归一由 `vuna lint --fix` 的 `list-literal` 负责。
@@ -178,16 +178,16 @@ workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git
 
 | 模块 | 职责 |
 | --- | --- |
-| `Vuna.Doc.Comments` | 识别 `-- |` / `{- | -}` / 同行尾随 `-- ^`、关联声明、普通注释排除 |
-| `Vuna.Doc.Types` | DocBlock / DocTable 数据模型 |
+| `Vuna.Toolkit.Doc.Comments` | 识别 `-- |` / `{- | -}` / 同行尾随 `-- ^`、关联声明、普通注释排除 |
+| `Vuna.Toolkit.Doc.Types` | DocBlock / DocTable 数据模型 |
 | `Vuna.Doc.Model` | AST + DocTable → DocBook（模块/条目/成员） |
 | `Vuna.Doc.Prose` | docstring 受限 Markdown → HTML |
 | `Vuna.Doc.Html` | 单文件 HTML（内联 CSS/JS + 搜索 JSON） |
 | `Vuna.Doc.Run` | 参数、包发现、`[export]`、`--check`、写出 |
-| `Vuna.Sig` | 类型打印单一真源（api / doc / search 共用） |
+| `Vuna.Toolkit.TypeRender` | 类型打印单一真源（api / doc / search 共用） |
 | `Vuna.Search.Query` | 名称/doc/类型匹配纯函数 |
 | `Vuna.Search.Run` | `vuna search` 参数与输出 |
-| `Vuna.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
+| `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
 
 测试：`packages/cli/test/corpus/doc/check.sh`、`packages/cli/test/corpus/search/check.sh`、`packages/cli/test/corpus/index/check.sh`；
 LSP hover 见 `packages/cli/test/corpus/lsp/smoke.sh`。

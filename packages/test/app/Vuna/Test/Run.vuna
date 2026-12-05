@@ -27,7 +27,7 @@ import qualified Vuna.Compiler.Base.Diag.Format
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Compiler.Driver.Iface
-import qualified Vuna.Cli.Args
+import qualified Vuna.Toolkit.Cli.Args
 import Vuna.Test.Expect
 import Vuna.Test.Lock as Lock
 import Vuna.Test.Pipeline.Env as VEnv
@@ -45,7 +45,7 @@ import qualified Test.Schedule as TSchedule
 import Vuna.Test.Suite
 import Test.Matrix as Matrix
 import qualified Test.Source as TSource
-import Vuna.Files
+import Vuna.Toolkit.SourceScan
 import Vuna.Json
 import Vuna.Lint
 import Vuna.Compiler.Driver.CompilerCli
@@ -187,7 +187,7 @@ hasManifestAncestorFuel fuel dir =
         pure True
       else
         let
-          parent = Vuna.Cli.Args.parentOf dir
+          parent = Vuna.Toolkit.Cli.Args.parentOf dir
         in if parent == dir then pure False else hasManifestAncestorFuel (fuel - 1) parent
 
 -- | 内部：`dir` 或其祖先里有 `vuna.toml` 吗（向上最多 64 层）。
@@ -2624,7 +2624,7 @@ casePathsAbs c = c.caseInputs
 rootOfPath : String -> String
 rootOfPath path =
   if endsWith "/app/Main.vuna" path then
-    "${Vuna.Cli.Args.parentOf (Vuna.Cli.Args.parentOf path)}/"
+    "${Vuna.Toolkit.Cli.Args.parentOf (Vuna.Toolkit.Cli.Args.parentOf path)}/"
   else
     path
 
@@ -2893,7 +2893,7 @@ runSuiteOnce sess opts suite =
     -- 包状态目录由父进程环境决定（`VUNA_PKG_STATE`）；子进程默认继承同一份，
     -- 未设置时各包写自己的 `.vuna`。
     vunaSelf <- envExecPath
-    vuna <- envOr "VUNA" "${Vuna.Cli.Args.parentOf vunaSelf}/vuna"
+    vuna <- envOr "VUNA" "${Vuna.Toolkit.Cli.Args.parentOf vunaSelf}/vuna"
     vunaSeed <- envOr "VUNA_SEED" "vuna-seed"
     ocamlopt <- envOr "OCAMLOPT" "ocamlopt"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。

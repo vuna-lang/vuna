@@ -8,7 +8,7 @@ import Base.Data.Nat
 import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core
-import qualified Vuna.Cli.Args
+import qualified Vuna.Toolkit.Cli.Args
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
 import Test.Env as TEnv
@@ -26,7 +26,7 @@ errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
     expectedR <- Diag.expectKeysOf env diagPath
     actualR <-
       if endsWith "expected.diag.json" diagPath then
-        Action.checkPackage (Vuna.Cli.Args.parentOf diagPath)
+        Action.checkPackage (Vuna.Toolkit.Cli.Args.parentOf diagPath)
       else if wantCheck then Action.check source else compileFresh env source caseId
     interpR <- if wantInterp then Action.interp source else pure (skipCheck "interp off")
     compileR <-

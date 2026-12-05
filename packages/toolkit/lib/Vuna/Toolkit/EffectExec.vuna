@@ -2,7 +2,7 @@
 --
 -- 与 `vuna build` 同一条链路：`compileToDir` 产出 `.ml` + `build.sh`，链接后直接执行；
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
-module Vuna.EffectRun where
+module Vuna.Toolkit.EffectExec where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
@@ -11,7 +11,7 @@ import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.TargetBuild
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Loader.Fingerprint
-import Vuna.Files
+import Vuna.Toolkit.SourceScan
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

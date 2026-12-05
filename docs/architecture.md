@@ -44,8 +44,8 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
                 Split SplitGen Graph Target TargetBuild  输出模型 / facade / 后端驱动 / CLI
 入口包 vuna（`packages/cli/`，入口 `packages/cli/app/Main.vuna`）：只有 `Vuna.Cli` / `Vuna.Cli.Discover`，
   负责插件发现、命令表合并与 argv 路由（见 [reference/cli.md](reference/cli.md) §0）。
-共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：Files / FixityEnv / Index（+子模块）/ Interp /
-  EffectRun / Sig / Doc.{Comments,Types} / Cli.{Args,Parse}；JSON 在 vuna-json（`packages/json/lib/`）：
+共享工具库 vuna-toolkit（`packages/toolkit/lib/`）：SourceScan / FixityCache / Index（+子模块）/ Interp /
+  EffectExec / TypeRender / Doc.{Comments,Types} / Cli.Args；JSON 在 vuna-json（`packages/json/lib/`）：
   Vuna.Json（+ Frame/Rpc/Server）。
 产品工具链包 vuna-toolchain（`packages/toolchain/lib/`）：Fmt / Lint / Lsp / Repl / Doc / Search / Run
   与 Cli.{Spec,Registry,Help,Err,Suggest,Fmt,Index,Repl}；Obs（+子模块 Types/Read/
@@ -238,12 +238,12 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   `fmt` / `lint` / `lsp` / `repl` 各自是独立插件包（`vuna-fmt` / `vuna-lint` / `vuna-lsp` / `vuna-repl`），
   共享实现在 `packages/toolkit/`，JSON 在 `packages/json/`；命令面数据模型与纯解析在
   `packages/plugin-kit/`（协议见 [cli.md](reference/cli.md) §0）。
-- `Vuna.Interp.interpretFile/evalExprInfoWithAux`（`PackageContext` 入参，
+- `Vuna.Toolkit.Interp.interpretFile/evalExprInfoWithAux`（`PackageContext` 入参，
   实际 `Driver.Dt.Eval.dtEvalFile`）、`Vuna.Repl.runRepl`（`:type/:load/:reload/:browse`）、
   `Vuna.Repl.Server.runReplServer` / `Vuna.Repl.Client.runReplClient`（`vuna repl serve --listen` / `vuna repl client --addr`；
   协议与 agent 配方见 [tooling.md](reference/tooling.md) §5）、
-  `Vuna.Run.runRun`（`vuna run`）、`Vuna.TestRunner`（`UnitOpts`：filter / list / verbose / fail-fast / jobs / timeout）、`Vuna.Doc.runDoc`（docstring -> 单文件 HTML；`Vuna.Doc.{Comments,Model,Prose,Html,Run}`）、
-  `Vuna.Search.runSearch`、`Vuna.Files.collectVunaFiles`；fmt/lint 见 `Fmt.formatSourceWith` /
+  `Vuna.Run.runRun`（`vuna run`）、`Vuna.TestRunner`（`UnitOpts`：filter / list / verbose / fail-fast / jobs / timeout）、`Vuna.Doc.runDoc`（docstring -> 单文件 HTML；`Vuna.Toolkit.Doc.Comments` + `Vuna.Doc.{Model,Prose,Html,Run}`）、
+  `Vuna.Search.runSearch`、`Vuna.Toolkit.SourceScan.collectVunaFiles`；fmt/lint 见 `Fmt.formatSourceWith` /
   `Lint.runLint`；诊断渲染（short/human/JSON）见 `Base.Diag.Format`（模型见
   [diagnostics.md](reference/diagnostics.md)）；效果显式化：`packages/{cli,toolchain}/lib` 与 compiler 壳层
   都是显式 `Eff`——`runCompilerCliFor : … -> Eff [] Int`，`packages/cli/lib/Vuna/Cli.vuna`、
@@ -293,7 +293,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   codeAction（lint quick fix）/ lint 诊断；`Vuna.Lsp.Semantic` 提供 semanticTokens/full
   （CST 词法流 + 声明表），`Vuna.Lsp.Highlight` / `Vuna.Lsp.Folding` 提供 documentHighlight
   与按缩进的 foldingRange。
-- `Vuna.Index`：parse 级索引 v3（`vuna-dev map` / `vuna-dev api`，`symDoc` / `symType`）；每次调用在
+- `Vuna.Toolkit.Index`：parse 级索引 v3（`vuna-dev map` / `vuna-dev api`，`symDoc` / `symType`）；每次调用在
   进程内重建（不落对象库）；`Vuna.Search` 消费它做名称/doc/类型检索。
 
 ## 5. 自举链：seed → vuna-seed → vuna-ocaml-compiler → 组装产物

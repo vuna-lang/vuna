@@ -5,7 +5,7 @@
 # 名字的退出码与命令行一致（`map find` 无命中 1、`map` 用法错误 2）。
 run: cd "$VUNA_SUITE_ROOT"
 exit: 0
-cli: api Vuna.Index
+cli: api Vuna.Toolkit.Index
 exit: 0
 out-contains: 源码符号索引的门面
 cli: map find loadOrBuild

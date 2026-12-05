@@ -201,15 +201,15 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | 模块 | 职责 |
 | --- | --- |
 | `Vuna.Cli` | 产品 CLI：工具命令分发 + in-process 调 compiler 命令（`runCli`） |
-| `Vuna.Interp` | 解释器 facade（DT 精化 + 核心求值，调 `Driver.Dt.Eval.dtEvalFile`；工具链侧） |
-| `Vuna.Files` | 目录遍历小工具（fmt/doc/test/Index 共用，`collectVunaFiles`；骨架在 `Vuna.Compiler.Base.Walk`，遵守 `.gitignore`） |
+| `Vuna.Toolkit.Interp` | 解释器 facade（DT 精化 + 核心求值，调 `Driver.Dt.Eval.dtEvalFile`；工具链侧） |
+| `Vuna.Toolkit.SourceScan` | 目录遍历小工具（fmt/doc/test/Index 共用，`collectVunaFiles`；骨架在 `Vuna.Compiler.Base.Walk`，遵守 `.gitignore`） |
 | `Vuna.Fmt`（+ `Fmt.Comment`/`Decl`/`Expr`/`Util`） | 源码格式化器（`vuna fmt`，parse → 规范打印；门面只导出 `formatSourceWith`）。注释槽位以条目节点的 `NodeRef` id 为键：`anchorRefs` 从 parser 的事件流按树节点种类收集挂载点（声明 / 模块头 / 导出项 / import / fixity / 构造器 / 字段 / 方法 / do 语句 / 绑定 / 分支），渲染时同一个 id 直接查表 |
 | `Vuna.Lint`（+ `Lint.Rules`/`Fix`/`Diagnostics`） | 风格检查与自动修复（`vuna lint`）；规则见 [lint.md](lint.md) |
 | `Vuna.Repl` | 交互式 REPL（`vuna repl`；定义自动签名、行编辑/Ctrl-R、`:load` 文件/目录/模块；表达式经 DT 求值） |
 | `Vuna.Doc`（+ `Doc.Types`/`Comments`/`Model`/`Prose`/`Html`/`Run`） | docstring 提取 + 单文件交互 HTML（`vuna doc`）；见 [api-docs.md](api-docs.md) |
-| `Vuna.Sig` | 语法级类型打印单一真源（api / doc / search 共用） |
+| `Vuna.Toolkit.TypeRender` | 语法级类型打印单一真源（api / doc / search 共用） |
 | `Vuna.Search`（+ `Search.Types`/`Query`/`Run`） | 名称 / docstring / 类型检索（`vuna search`） |
-| `Vuna.Index`（+ `Index.Types`/`Scan`/`Query`/`Render`） | 源码符号索引（`vuna-dev map` / `vuna-dev api`；parse 级，进程内重建、不落对象库） |
+| `Vuna.Toolkit.Index`（+ `Index.Types`/`Scan`/`Query`/`Render`） | 源码符号索引（`vuna-dev map` / `vuna-dev api`；parse 级，进程内重建、不落对象库） |
 | `Vuna.Lsp`（+ `Lsp.Protocol`/`Diagnostics`/`Query`） | LSP 服务端（JSON-RPC over stdio；方法见 [tooling.md](tooling.md)） |
 | `Vuna.Json` | JSON 值模型 + Content-Length 帧 + JSON-RPC 信封 + 连接循环（LSP/REPL 共用） |
 | `Vuna.TestRunner` | 包内测试运行器（`packages/test/app`；`vuna test`） |

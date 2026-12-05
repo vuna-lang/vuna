@@ -4,7 +4,7 @@
 -- JSON-RPC → server 的传输（`Vuna.Repl.Client`）。启动目标可以是文件、目录或模块名。
 module Vuna.Cli.Repl where
 
-import Vuna.Cli.Args
+import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Help
 import Vuna.Plugin.Args

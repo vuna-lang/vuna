@@ -465,7 +465,7 @@ import 调 `exportIndexOfModule` → `resolvedName` → `resolveModuleName` → 
 复杂度（长链/生成代码），不是常数。
 12. **工具侧全量扫描**（读数见 [performance.md](performance.md) §1；12 核，load ~30）：
     - `gen-errors`：277 个码 × 2 遍（md / json）× 递归扫 4 个 corpus（2582 文件 / 380 个
-      `.diag.json` 逐个读全文匹配）。改成单遍遍历建 `code → path` 表（`Vuna.Files.exampleIndex`）
+      `.diag.json` 逐个读全文匹配）。改成单遍遍历建 `code → path` 表（`Vuna.Toolkit.SourceScan.exampleIndex`）
       后实测 **9.1 s → 0.09 s**，产物逐字节一致。
     - `doc` / `Index` 的逐文件解析串行：改成按包分块（128 文件/单元）LPT 装箱、父线程解析包
       上下文、worker 只读文件（`runFsResult`），`FixityEnv` 在单元内串接。整仓 `doc --check`

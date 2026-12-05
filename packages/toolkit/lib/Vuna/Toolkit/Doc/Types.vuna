@@ -2,8 +2,8 @@
 --
 -- `DocBlock` 是源码里一个已识别的 docstring 块（`-- |` 行块或 `{- | -}` 块）；
 -- `DocTable` 是按模块整理好的查询表：模块文档、顶层名 -> doc、`父名<TAB>成员名` -> doc。
--- 普通注释不会出现在这里，只有 [Vuna.Doc.Comments] 识别出的 doc block 才会进入。
-module Vuna.Doc.Types where
+-- 普通注释不会出现在这里，只有 [Vuna.Toolkit.Doc.Comments] 识别出的 doc block 才会进入。
+module Vuna.Toolkit.Doc.Types where
 
 import Vuna.Compiler.Base.Common
 

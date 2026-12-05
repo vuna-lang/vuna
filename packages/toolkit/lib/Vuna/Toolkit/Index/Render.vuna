@@ -1,10 +1,10 @@
 -- | `vuna-dev map` / `vuna-dev api` 的文本渲染。
 --
 -- 纯字符串拼装，不读源码；符号 doc 由 [Vuna.Doc] 按源码 + `[export]` 渲染后随索引带过来。
-module Vuna.Index.Render where
+module Vuna.Toolkit.Index.Render where
 
 import Vuna.Compiler.Base.Common
-import Vuna.Index.Types
+import Vuna.Toolkit.Index.Types
 
 -- ---------------------------------------------------------------
 -- 渲染

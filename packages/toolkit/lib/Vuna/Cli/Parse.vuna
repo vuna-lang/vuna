@@ -1,4 +1,0 @@
--- | CLI 参数里的十进制整数解析（实现在 [Vuna.Plugin.Parse]）。
-module Vuna.Cli.Parse where
-
-export import Vuna.Plugin.Parse (parsePositiveInt, parseNonNegInt)

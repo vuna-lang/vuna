@@ -21,15 +21,15 @@ import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Reserved
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Elab.Driver
-import Vuna.Doc.Comments
-import Vuna.Doc.Types
-import Vuna.Files
+import Vuna.Toolkit.Doc.Comments
+import Vuna.Toolkit.Doc.Types
+import Vuna.Toolkit.SourceScan
 import Vuna.Fmt.Comment
 import Vuna.Fmt.Expr
 import Vuna.Json
 import Vuna.Lsp.Diagnostics
 import Vuna.Lsp.Protocol
-import Vuna.Sig
+import Vuna.Toolkit.TypeRender
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes
 import Base.Effect.Env as EffEnv

@@ -13,7 +13,7 @@
 | `Vuna.Cli.Spec` | `toolchain` | 产品命令表（路径、分组、摘要、用法、flag 表）——**单一真源** |
 | `Vuna.Cli.Registry` | `toolchain` | 路径 → 实现接线表；插件入口（describe / help / dispatch） |
 | `Vuna.Cli.Help` | `toolchain` | 工具链侧帮助（`Spec` + 编译器命令转发） |
-| `Vuna.Cli.Args` | `toolchain` | 门面：解析失败转 `Check` 文案、工具侧已删 flag 提示、读盘守卫 |
+| `Vuna.Toolkit.Cli.Args` | `toolchain` | 门面：解析失败转 `Check` 文案、工具侧已删 flag 提示、读盘守卫 |
 | `Vuna.Cli.Err` / `Suggest` | `toolchain` | 工具命令错误出口与建议 |
 | `Vuna.Cli.{Test,Fmt,Index,Repl,Suite,Dev}` | `toolchain` | 各命令族的参数校验与目录展开 |
 | `Vuna.Fmt` / `Vuna.Lint` / `Vuna.Doc` / … | `toolchain` | 工具实现 |
