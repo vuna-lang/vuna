@@ -3,7 +3,7 @@ module Vuna.Compiler.Elab.Meta where
 -- Vuna.Compiler.Elab.Meta：Elab 的共享工具层：值/构造子引用（零参构造子、Bool 专用表示）、convEc 与元变量解的作用域复核、
 -- 全局签名表与 UTC 收集、dt data/ctor 查找、telescope 与结果 spine 计算、已解元变量内联、
 -- 擦除判据（piBinderRig / isIndexDomain 等）、以及 class/instance 的命名辅助。
--- 对外门面是 `Vuna.Compiler.Elab`；本模块按真实调用图与其余 `Elab.*` 子模块分工。
+-- 消费方直接 import 本模块；没有 `Elab` 门面。
 import Vuna.Compiler.Base.Diag
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common
