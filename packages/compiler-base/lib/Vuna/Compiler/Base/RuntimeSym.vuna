@@ -204,6 +204,8 @@ export data IrRtContractSym(..) : Type where
   RtStrSubstTemplate : IrRtContractSym
   RtArrayFromList : IrRtContractSym
   RtPrimMarrFromList : IrRtContractSym
+  RtPrimMarrFromArray : IrRtContractSym
+  RtPrimMarrToArray : IrRtContractSym
   RtArrayToList : IrRtContractSym
   RtPrimEffGetArgs : IrRtContractSym
   RtHostTryReadDir : IrRtContractSym
@@ -412,6 +414,8 @@ irRtContractSymText RtStrConcatMany = "strConcatMany"
 irRtContractSymText RtStrSubstTemplate = "strSubstTemplate"
 irRtContractSymText RtArrayFromList = "arrayFromList"
 irRtContractSymText RtPrimMarrFromList = "@vuna@prim_marrFromList"
+irRtContractSymText RtPrimMarrFromArray = "@vuna@prim_marrFromArray"
+irRtContractSymText RtPrimMarrToArray = "@vuna@prim_marrToArray"
 irRtContractSymText RtArrayToList = "arrayToList"
 irRtContractSymText RtPrimEffGetArgs = "@vuna@prim_eff_getArgs"
 irRtContractSymText RtHostTryReadDir = "@vuna@host@tryReadDir"
@@ -628,6 +632,8 @@ rtTargetSupportOf RtStrConcatMany = RtSupportAll
 rtTargetSupportOf RtStrSubstTemplate = RtSupportAll
 rtTargetSupportOf RtArrayFromList = RtSupportAll
 rtTargetSupportOf RtPrimMarrFromList = RtSupportAll
+rtTargetSupportOf RtPrimMarrFromArray = RtSupportAll
+rtTargetSupportOf RtPrimMarrToArray = RtSupportAll
 rtTargetSupportOf RtArrayToList = RtSupportAll
 rtTargetSupportOf RtPrimEffGetArgs = RtSupportAll
 rtTargetSupportOf RtHostTryReadDir = RtSupportAll

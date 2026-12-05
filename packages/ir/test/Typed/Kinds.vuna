@@ -91,6 +91,14 @@ rtChecks =
       KRef
       (Just (irRtKindToValue (irRtKind "@vuna@prim_dynToArray"))),
     checkKind
+      "rt @vuna@prim_marrFromArray"
+      KRef
+      (Just (irRtKindToValue (irRtKind "@vuna@prim_marrFromArray"))),
+    checkKind
+      "rt @vuna@prim_marrToArray"
+      KRef
+      (Just (irRtKindToValue (irRtKind "@vuna@prim_marrToArray"))),
+    checkKind
       "rt @vuna@prim_eff_print"
       KInt
       (Just (irRtKindToValue (irRtKind "@vuna@prim_eff_print"))),
