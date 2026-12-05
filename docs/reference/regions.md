@@ -10,12 +10,14 @@ E7（gh#637）的终态是「生成程序与编译器自身都尽量零 GC」。
 **region / arena 切片**：
 
 - 一块作用域内有效的字节缓冲，写路径**不建逐字节 cons**，也不产生每次操作的堆对象；
-- 作用域结束时整块释放（OCaml 交给 GC，WASM / Native 由各自的所有权模型回收）；
-- GC **不扫描** payload：OCaml 是 `bytes`，WASM 是 `(array i8)`，Native 是 leaf 块；
+- 消费令牌时整块交给运行时：`finish` 复制出快照，`release` 直接丢弃（不拷贝）；
+- GC **不扫描** payload：OCaml 是 `bytes`，WASM 是 `(array i8)`，Native 是 leaf 块
+  （三端仍由 GC 管理内存，回收时机不确定）；
 - 令牌用线性类型保证「写链恰好消费一次」，不能把区域带出普通数据路径。
 
-v1 **不做**：含 GC 指针的 region 对象、注册根、确定性 drop / RAII、borrow checker、
-全语言零 GC。这些在 P2/P3 及 gh#105 里再讨论。
+v1 **不做**：含 GC 指针的 region 对象、注册根、作用域结束的自动 drop / RAII、borrow
+checker、全语言零 GC。显式 drop 是 `release`；自动 drop 与确定性内存回收在 P2/P3 及
+gh#105 里推进（口径见 [ownership.md](ownership.md)）。
 
 ## 2. API
 
@@ -41,6 +43,7 @@ build =
 | `snapshot : (1 r : Region) -> Snapshot` | 取快照（`String`）并保留令牌；`MkSnapshot r s` 解构后可继续写 |
 | `clear : (1 r : Region) -> Region` | 清空内容（容量保留），用于逐 token 复用 scratch |
 | `finish : (1 r : Region) -> String` | 消费令牌，返回最终串 |
+| `release : (1 r : Region) -> Unit` | 显式 drop：消费令牌、丢弃内容（不付 `finish` 的拷贝），缓冲在这一点交给运行时 |
 
 表示：`Region` 是 `linear newtype` 包住隐藏的 `@vuna@MBuffer`，位置透明、**每次写操作不分配包装对象**。
 `Snapshot` 是线性对（令牌 + 非线性的 `String`），只在需要「取快照后继续写」时用。
@@ -64,8 +67,9 @@ escape : Int -> Region.Region
 escape _ = Region.withRegion (\r => r)
 ```
 
-逃逸出来的令牌没有被 `finish` 消费，区域因此不会在作用域结束时释放——**这是资源泄漏，
-不是 use-after-free**：释放只能由消费令牌的 `finish` 触发，线性性阻止同一令牌被关闭两次。
+逃逸出来的令牌没有被 `finish` / `release` 消费，区域因此不会在作用域结束时释放——
+**这是资源泄漏，不是 use-after-free**：释放只能由消费令牌的 `finish` / `release` 触发，
+线性性阻止同一令牌被关闭两次。
 在 v1 的语义里这是安全的，但破坏了「作用域结束即整块释放」的承诺。
 
 要做到**编译期完全拒绝逃逸**，需要 rank-2 / existential 封印（`withRegion` 的 body

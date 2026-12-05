@@ -55,6 +55,12 @@ appendString r s =
 export finish : (1 r : Region) -> String
 finish (MkRegion h) = @vuna@prim_mbufToString h
 
+-- | 显式 drop：消费令牌并丢弃内容，不复制快照。内容从这一刻起不可再读，
+-- 存储可以在这一点回收（GC 后端等下一次收集；非 GC 后端在释放点归还）。
+-- 用于「构造到一半决定不要了」的出口，避免为丢弃的缓冲付一次 `finish` 拷贝。
+export release : (1 r : Region) -> Unit
+release (MkRegion _) = MkUnit
+
 -- | 取快照并保留令牌（继续追加时用）；`MkSnapshot r s` 解构后 `r` 仍可写。
 export snapshot : (1 r : Region) -> Snapshot
 snapshot (MkRegion h) = MkSnapshot (MkRegion h) (@vuna@prim_mbufToString h)
