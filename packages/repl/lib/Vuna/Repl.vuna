@@ -51,9 +51,9 @@ import Vuna.Toolkit.Interp
 import Vuna.Repl.Edit
 import Vuna.Repl.History
 import Vuna.Repl.Term
-import Vuna.Search.Query
-import Vuna.Search.Run
-import Vuna.Search.Types
+import Vuna.Toolchain.Search.Query
+import Vuna.Toolchain.Search.Run
+import Vuna.Toolchain.Search.Types
 import Base.Container.MutRef as MutRef
 import Base.Container.MutBuffer as MutBuffer
 import Base.Effect.Mut

@@ -180,13 +180,13 @@ workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git
 | --- | --- |
 | `Vuna.Toolkit.Doc.Comments` | 识别 `-- |` / `{- | -}` / 同行尾随 `-- ^`、关联声明、普通注释排除 |
 | `Vuna.Toolkit.Doc.Types` | DocBlock / DocTable 数据模型 |
-| `Vuna.Doc.Model` | AST + DocTable → DocBook（模块/条目/成员） |
-| `Vuna.Doc.Prose` | docstring 受限 Markdown → HTML |
-| `Vuna.Doc.Html` | 单文件 HTML（内联 CSS/JS + 搜索 JSON） |
-| `Vuna.Doc.Run` | 参数、包发现、`[export]`、`--check`、写出 |
+| `Vuna.Toolchain.Doc.Model` | AST + DocTable → DocBook（模块/条目/成员） |
+| `Vuna.Toolchain.Doc.Prose` | docstring 受限 Markdown → HTML |
+| `Vuna.Toolchain.Doc.Html` | 单文件 HTML（内联 CSS/JS + 搜索 JSON） |
+| `Vuna.Toolchain.Doc.Run` | 参数、包发现、`[export]`、`--check`、写出 |
 | `Vuna.Toolkit.TypeRender` | 类型打印单一真源（api / doc / search 共用） |
-| `Vuna.Search.Query` | 名称/doc/类型匹配纯函数 |
-| `Vuna.Search.Run` | `vuna search` 参数与输出 |
+| `Vuna.Toolchain.Search.Query` | 名称/doc/类型匹配纯函数 |
+| `Vuna.Toolchain.Search.Run` | `vuna search` 参数与输出 |
 | `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
 
 测试：`packages/cli/test/corpus/doc/check.sh`、`packages/cli/test/corpus/search/check.sh`、`packages/cli/test/corpus/index/check.sh`；

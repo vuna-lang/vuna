@@ -8,13 +8,13 @@ module Vuna.Cli.Dev where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Cli.Checks
-import Vuna.Inspect.Index as InspectIndex
-import Vuna.Inspect.Errors as InspectErrors
-import Vuna.Cli.Spec
+import Vuna.Toolchain.Inspect.Map as InspectIndex
+import Vuna.Toolchain.Inspect.Errors as InspectErrors
+import Vuna.Toolchain.Commands
 import Vuna.Dev.Spec as DevSpec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Err
+import Vuna.Toolchain.Err
 import Vuna.Compiler.Base.Common
 import Vuna.Cli.IrDump
 import Vuna.Cli.Macro

@@ -437,7 +437,7 @@ let
         cp -r ${baseSrc} "$out/base"
         # 应用面观测库是生态包：随产品安装源码，用户显式写路径依赖后使用。
         cp -r ${obsSrc} "$out/obs"
-        # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Run.wasmRunner` 按此布局查找）。
+        # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Toolchain.Run.wasmRunner` 按此布局查找）。
         cp -r ${wasmHostSrc} "$out/share/vuna/wasm-host"
         if [ -f ${vuna-ocaml-seed-compiler}/build-id ]; then cp ${vuna-ocaml-seed-compiler}/build-id "$out/build-id"; fi
       '';

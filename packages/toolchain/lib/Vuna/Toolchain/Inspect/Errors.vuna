@@ -1,17 +1,17 @@
 -- | `errors explain CODE` / `errors list [PREFIX] [--json]`：按错误码查询目录条目
 --
--- 由 `vuna-dev` 与 `vuna test` 的进程内 `cli:` 分派共用；命令表在 `Vuna.Inspect.Spec`。
+-- 由 `vuna-dev` 与 `vuna test` 的进程内 `cli:` 分派共用；命令表在 `Vuna.Toolchain.Inspect.Spec`。
 -- （消息模板 + 说明 + 严重度 / 阶段 / 分类，能查到示例时再给示例）。
 --
 -- 数据源是各域的枚举条目（`tcAll` / `cgAll` / `icAll` / `lexAll` / `psAll` / `rnAll` /
 -- `pkgAll` / `warnAll` / `ldAll` / `lintAll`），与 `vuna-dev errors gen` 同源，不另维护第二份
 -- 错误码文档。
-module Vuna.Inspect.Errors where
+module Vuna.Toolchain.Inspect.Errors where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Inspect.Spec as InspectSpec
+import Vuna.Toolchain.Inspect.Spec as InspectSpec
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common

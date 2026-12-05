@@ -18,7 +18,7 @@
 | `packages/target-native` | `vuna-target-native` | `Vuna.Target.Native.*` | `Vuna.Target.Native.*` |
 | `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` | `Vuna.Target.Wasm.*` |
 | `packages/cli` | `vuna` | `Vuna.Cli.*` | `Vuna.Cli.*`（入口独占） |
-| `packages/toolchain` | `vuna-toolchain` | `Vuna.*` / `Vuna.Cli.*` | `Vuna.Toolchain.*` |
+| `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` | `Vuna.Toolchain.*` |
 | `packages/toolkit` | `vuna-toolkit` | `Vuna.Toolkit.*` | `Vuna.Toolkit.*` |
 | `packages/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` | `Vuna.Plugin.*` |
 | `packages/dev` | `vuna-dev` | `Vuna.Dev.*` / `Vuna.Obs.*` / `Vuna.Checks.*` / `Vuna.GenErrors` / `Vuna.Cli.*` | `Vuna.Dev.*` |

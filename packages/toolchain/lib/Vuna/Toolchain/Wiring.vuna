@@ -1,23 +1,23 @@
 -- | 产品命令的接线表：路径 → 实现。
 --
--- 分发只查这张表，不再按首段字符串写 `case` 链；命令的元数据仍在 [Vuna.Cli.Spec]。
+-- 分发只查这张表，不再按首段字符串写 `case` 链；命令的元数据仍在 [Vuna.Toolchain.Commands]。
 -- 表里每一条都显式写出路径，`test/suite` 的 `cli` 章节逐条跑 `vuna help <path>` 与
 -- 分组命令，漏接线会红。
-module Vuna.Cli.Registry where
+module Vuna.Toolchain.Wiring where
 
-import Vuna.Cli.Help
-import Vuna.Cli.Err
-import Vuna.Cli.Spec
+import Vuna.Toolchain.Help
+import Vuna.Toolchain.Err
+import Vuna.Toolchain.Commands
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help
 import Vuna.Plugin.Suggest
-import Vuna.Add
-import Vuna.Clean
-import Vuna.Doc
-import Vuna.Fetch
-import Vuna.Run
-import Vuna.Search
+import Vuna.Toolchain.Add
+import Vuna.Toolchain.Clean
+import Vuna.Toolchain.Doc
+import Vuna.Toolchain.Fetch
+import Vuna.Toolchain.Run
+import Vuna.Toolchain.Search
 import Base.Effect.Types as EffTypes
 import Base.Effect.Tty as EffTty
 import Base.Effect.Args as EffArgs
@@ -41,9 +41,9 @@ export record Handler(..) where
 export handlers : List Handler
 handlers =
   [
-    Handler ["run"] (\rest => Vuna.Run.runRun rest),
-    Handler ["doc"] (\rest => Vuna.Doc.runDoc rest),
-    Handler ["search"] (\rest => Vuna.Search.runSearch rest),
+    Handler ["run"] (\rest => Vuna.Toolchain.Run.runRun rest),
+    Handler ["doc"] (\rest => Vuna.Toolchain.Doc.runDoc rest),
+    Handler ["search"] (\rest => Vuna.Toolchain.Search.runSearch rest),
     Handler ["deps"] (\rest => depsArgs rest)
   ]
 
@@ -133,10 +133,10 @@ findHandlerIn path (h :: rest) = if h.handlerPath == path then Just h else findH
 
 -- | 内部：`vuna deps` 子命令。
 depsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-depsArgs ("add" :: more) = Vuna.Add.runAdd more
-depsArgs ("fetch" :: more) = Vuna.Fetch.runFetch more
-depsArgs ("pin" :: more) = Vuna.Fetch.runPin more
-depsArgs ("clean" :: more) = Vuna.Clean.runDepsClean more
-depsArgs ("prune" :: more) = Vuna.Clean.runDepsPrune more
+depsArgs ("add" :: more) = Vuna.Toolchain.Add.runAdd more
+depsArgs ("fetch" :: more) = Vuna.Toolchain.Fetch.runFetch more
+depsArgs ("pin" :: more) = Vuna.Toolchain.Fetch.runPin more
+depsArgs ("clean" :: more) = Vuna.Toolchain.Clean.runDepsClean more
+depsArgs ("prune" :: more) = Vuna.Toolchain.Clean.runDepsPrune more
 depsArgs [] = usageErrorFor ["deps"]
 depsArgs (bad :: _) = unknownSubcommand ["deps"] bad ["add", "fetch", "pin", "clean", "prune"]

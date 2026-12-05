@@ -50,10 +50,10 @@ import Vuna.Json
 import Vuna.Lint
 import Vuna.Compiler.Driver.CompilerCli
 import Vuna.Fmt.Cli
-import Vuna.Inspect.Index as InspectIndex
-import Vuna.Inspect.Errors as InspectErrors
-import Vuna.Doc.Run
-import Vuna.Search.Run
+import Vuna.Toolchain.Inspect.Map as InspectIndex
+import Vuna.Toolchain.Inspect.Errors as InspectErrors
+import Vuna.Toolchain.Doc.Run
+import Vuna.Toolchain.Search.Run
 import Base.Container.MutRef as MutRef
 import Base.Effect.Mut
 import Base.Effect.Core as EffCore

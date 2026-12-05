@@ -13,7 +13,7 @@
 --
 -- 索引可以放在任何地方：本地目录、`file://`、`http(s)://`（后者由宿主 `curl` 取一次）。
 -- 索引不可信：写回 manifest 的永远是 `(源, hash)`，之后 fetch/check 只认摘要。
-module Vuna.Registry where
+module Vuna.Toolchain.PackageIndex where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diagnostics.Pkg

@@ -2,13 +2,13 @@
 module Vuna.Dev.Spec where
 
 import Vuna.Plugin.Command
-import Vuna.Inspect.Spec as InspectSpec
+import Vuna.Toolchain.Inspect.Spec as InspectSpec
 
 -- | dev 分节的命令与子命令。
 export commands : List Cmd
 commands = append devCommands InspectSpec.commands
 
--- | 内部：`vuna-dev` 自己的命令（源码检查类的命令表在 `Vuna.Inspect.Spec`）。
+-- | 内部：`vuna-dev` 自己的命令（源码检查类的命令表在 `Vuna.Toolchain.Inspect.Spec`）。
 devCommands : List Cmd
 devCommands =
   [

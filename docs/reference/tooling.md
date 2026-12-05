@@ -221,7 +221,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 `--target native` 与 ocaml 一样执行 `<OUT>/bin/<包名>`；
 未知 target 与 `pack` 一样是用法的错（exit 2）。`--` 之后的参数原样透传，子进程退出码原样返回。目标包选择：`--package` → 可执行的 workspace 根包 → 唯一的可执行成员
 （虚拟根没有根包，直接从成员里选）→ 否则列出候选并 exit 2；库包 / 缺产物 / 构建失败都给出可操作错误。实现入口
-`Vuna.Run.runRun`。
+`Vuna.Toolchain.Run.runRun`。
 
 资源限制 flag 只是**启动方式**，不进产物、不改生成的汇编：
 

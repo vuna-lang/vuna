@@ -2,7 +2,7 @@
 --
 -- 这些命令同时暴露在 `vuna-dev` 与 `vuna test` 的进程内 `cli:` 分派里，命令表是
 -- 唯一来源；`vuna-dev` 的命令表从这里拼接，避免两处描述漂移。
-module Vuna.Inspect.Spec where
+module Vuna.Toolchain.Inspect.Spec where
 
 import Vuna.Plugin.Command
 

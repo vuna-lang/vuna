@@ -1,4 +1,0 @@
--- | 未知命令 / 未知 flag 的「是不是想输入」建议（实现在 [Vuna.Plugin.Suggest]）。
-module Vuna.Cli.Suggest where
-
-export import Vuna.Plugin.Suggest (suggestOne)
