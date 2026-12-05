@@ -33,8 +33,8 @@ for f in $(find packages/cli/lib packages/cli/app packages/toolchain/lib package
 done
 
 # 开发命令只登记在独立的 dev 命令表里。
-if grep -q 'topCmd \["dev"\]\|subCmd \["dev"' packages/toolchain/lib/Vuna/Cli/Spec.vuna; then
-  report "dev commands are declared in Vuna.Cli.Spec (product table) instead of Vuna.Dev.Spec"
+if grep -q 'topCmd \["dev"\]\|subCmd \["dev"' packages/toolchain/lib/Vuna/Toolchain/Commands.vuna; then
+  report "dev commands are declared in Vuna.Toolchain.Commands (product table) instead of Vuna.Dev.Spec"
 fi
 if ! grep -q 'topCmd' packages/dev/lib/Vuna/Dev/Spec.vuna; then
   report "Vuna.Dev.Spec must expose top-level commands for the standalone vuna-dev binary"

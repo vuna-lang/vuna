@@ -5,13 +5,13 @@
 -- 类型匹配是 **parse 级**的结构匹配：签名与查询各自从 `symType` 的可回读文本重新 parse 成
 -- `Ty` 再打分（exact / alpha / general / specific / result / overlap），不做实例或隐式解析，
 -- 也不跑类型检查。
-module Vuna.Search.Query where
+module Vuna.Toolchain.Search.Query where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Toolkit.Index.Types
-import Vuna.Search.Types
+import Vuna.Toolchain.Search.Types
 import Base.Data.Nat as Nat
 import Base.Data.Sort as Sort
 

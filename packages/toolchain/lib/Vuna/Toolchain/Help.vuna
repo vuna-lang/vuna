@@ -1,10 +1,10 @@
--- | 工具链命令的帮助渲染：把 [Vuna.Cli.Spec] 的命令表接到 [Vuna.Plugin.Help]。
+-- | 工具链命令的帮助渲染：把 [Vuna.Toolchain.Commands] 的命令表接到 [Vuna.Plugin.Help]。
 --
 -- 编译器命令（`check` / `build` / `compile`）的 flag 由编译器实现解析，正文转发编译器
 -- 用法文本（零重复）。
-module Vuna.Cli.Help where
+module Vuna.Toolchain.Help where
 
-import Vuna.Cli.Spec
+import Vuna.Toolchain.Commands
 import Vuna.Plugin.Command
 import Vuna.Plugin.Help
 

@@ -22,7 +22,7 @@ import Base.Data.String as String
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Spec
+import Vuna.Toolchain.Commands
 import Vuna.Dev.Spec as DevSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Json

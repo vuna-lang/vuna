@@ -3,17 +3,17 @@
 -- 用法：`vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>`。
 -- 默认模式看查询内容：含 `->` 或 `=>` 走类型检索，否则名称 + doc 检索。退出码：0 有命中、
 -- 1 无命中、2 用法 / 查询解析 / 非 workspace 错误。
-module Vuna.Search.Run where
+module Vuna.Toolchain.Search.Run where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Spec
+import Vuna.Toolchain.Commands
 import Vuna.Compiler.Base.Common
 import Vuna.Toolkit.Index
 import Vuna.Json
-import Vuna.Search.Query
-import Vuna.Search.Types
+import Vuna.Toolchain.Search.Query
+import Vuna.Toolchain.Search.Types
 import Base.Effect.Types as EffTypes
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

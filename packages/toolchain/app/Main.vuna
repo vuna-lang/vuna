@@ -1,13 +1,13 @@
 -- | vuna-toolchain：产品工具链插件入口（`vuna <cmd>` 由入口进程发现并转交）。
 --
--- 注册的命令面见 `Vuna.Cli.Spec`，接线见 `Vuna.Cli.Registry`；`--vuna-describe [FILE]`
+-- 注册的命令面见 `Vuna.Toolchain.Commands`，接线见 `Vuna.Toolchain.Wiring`；`--vuna-describe [FILE]`
 -- 输出 describe 协议 v1 的命令表，供入口收集。
 --
 -- 导出面由 `toolchain/vuna.toml` 的 `[export].modules` 自动进入入口闭包，不要在这里
 -- 手写；新增导出模块不需要改本文件。
 --
 -- 工具链自采样只在显式设置 `VUNA_OBS_SAMPLE` 时启用（`vuna dev obs run --sample ...` 会设置它）。
-import Vuna.Cli.Registry
+import Vuna.Toolchain.Wiring
 import Obs as Obs
 import Base.Effect.Types as EffTypes
 import Base.Effect.Tty as EffTty
@@ -34,6 +34,6 @@ main =
   do
     sample <- sampleWanted
     _ <- if sample then pure (obsSampleStart "" 0) else pure 0
-    code <- Vuna.Cli.Registry.runPlugin
+    code <- Vuna.Toolchain.Wiring.runPlugin
     _ <- if sample then pure (obsSampleStop 0) else pure 0
     exitWith code
