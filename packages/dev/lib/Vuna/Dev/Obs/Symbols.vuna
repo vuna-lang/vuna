@@ -13,7 +13,7 @@
 -- 直接来自指令。条目按 `ocaml` 升序排序，同名再按 `unit` / `file` / `line` 升序，两次运行
 -- 逐字节一致。`--out` 省略时打到 stdout。
 -- 规范见 `docs/reference/observability.md` §5 与 §7 `symbols`。
-module Vuna.Obs.Symbols where
+module Vuna.Dev.Obs.Symbols where
 
 import Base.Data.List as List
 import Base.Data.Sort as Sort
@@ -22,11 +22,11 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Dev.Commands as DevSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Toolkit.SourceScan
 import Vuna.Json
-import Vuna.Obs.Path
+import Vuna.Dev.Obs.Path
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes

@@ -1,7 +1,7 @@
 -- | trace 文件（Chrome Trace Event JSONL）的读取与截断容错。
 --
 -- 调用链：`readText`（`Vuna.Toolkit.Cli.Args` 的存在/目录守卫 + 宿主读盘）→ 逐行
--- `Vuna.Json.parseJson` → `Vuna.Obs.Types.parseEvent`（结构身份字段）→ 行号与事件一起返回，
+-- `Vuna.Json.parseJson` → `Vuna.Dev.Obs.Types.parseEvent`（结构身份字段）→ 行号与事件一起返回，
 -- 供 validate / summarize 报位置。只有读盘是 `Eff r`；解析、补全与行收集都是纯函数。
 --
 -- 容错规则：空行（trim 后为空）跳过，不占行号语义。非最后一行 JSON 解析失败是硬错误
@@ -9,7 +9,7 @@
 -- 数据损坏。最后一行 JSON 解析失败视为「进程被杀在半个 JSON 行」：先按括号平衡尝试补全
 -- （截断只可能缺尾部闭括号），补全成功则解析并按 warning 上报；补全失败/仍不完整则丢该行
 -- 并 warning。截断永不升级成 error（`validate` 只把截断报 warning）。
-module Vuna.Obs.Read where
+module Vuna.Dev.Obs.Read where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -19,7 +19,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
 import Vuna.Json
-import Vuna.Obs.Types
+import Vuna.Dev.Obs.Types
 import Base.Effect.Types as EffTypes
 import Base.Effect.Fs as EffFs
 

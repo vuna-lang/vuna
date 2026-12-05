@@ -8,11 +8,11 @@
 --
 -- 三个视图（客户端 JS 从内嵌数据画出来，数据本身留在 JSON 里供检查脚本 / 外部工具读）：
 -- 瀑布（按 `pid` / `tid` 分组、组内按 `ts` 排序的 span 条，缩进 = 嵌套深度）、火焰图
--- （与 `convert --to folded` 等价的根在前折叠栈，只用 CPU 采样，见 [Vuna.Obs.Flame]）、
+-- （与 `convert --to folded` 等价的根在前折叠栈，只用 CPU 采样，见 [Vuna.Dev.Obs.Flame]）、
 -- 计数器与采样热点表。数据里不放 `exec`（主机绝对路径）与 `t0`（epoch 值）：页面是给人看的
 -- 视图，保留绝对路径会把可复现产物变成绑定某台机器的产物。规范见
 -- `docs/reference/observability.md` §7 `render`。
-module Vuna.Obs.Render where
+module Vuna.Dev.Obs.Render where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -22,14 +22,14 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Dev.Commands as DevSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Toolchain.Doc.Prose
 import Vuna.Json
-import Vuna.Obs.Flame
-import Vuna.Obs.Read
-import Vuna.Obs.Summarize
-import Vuna.Obs.Types
+import Vuna.Dev.Obs.Flame
+import Vuna.Dev.Obs.Read
+import Vuna.Dev.Obs.Summarize
+import Vuna.Dev.Obs.Types
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.Types as EffTypes

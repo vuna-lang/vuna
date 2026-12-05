@@ -9,7 +9,7 @@
 -- 语义是离线的：数据源是启动时读入的 TRACE 文件（0..N 份）；`Profiler.start` 只记一个
 -- `startTimestamp`（进程内记账，不采样正在运行的进程），`Profiler.stop` 把 trace 里
 -- `vuna.sample.cpu` 的整份采样换算成 CDP Profile 回给客户端（复用
--- [Vuna.Obs.Convert.cpuProfileOf] 这一个构造点）。这不是「附加到运行中进程做 live
+-- [Vuna.Dev.Obs.Convert.cpuProfileOf] 这一个构造点）。这不是「附加到运行中进程做 live
 -- sampling」。
 --
 -- 方法表：`Profiler.enable` / `Profiler.disable` / `Profiler.setSamplingInterval` → `{}`；
@@ -27,7 +27,7 @@
 -- （flag、ADDR 格式、TRACE 不存在或结构坏、空 trace、传输层致命错误）。`--allow-slow` 接受
 -- 并忽略：本子命令没有墙钟阈值，保留 flag 只为固定命令行形状。规范见
 -- `docs/reference/observability.md` §7 `serve --cdp`。
-module Vuna.Obs.Serve where
+module Vuna.Dev.Obs.Serve where
 
 import Base.Data.List as List
 import Base.Data.String as String
@@ -40,13 +40,13 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Dev.Spec as DevSpec
+import Vuna.Dev.Commands as DevSpec
 import Vuna.Compiler.Base.Common
 import Vuna.Json
 import Vuna.Json.Rpc
-import Vuna.Obs.Convert
-import Vuna.Obs.Read
-import Vuna.Obs.Types
+import Vuna.Dev.Obs.Convert
+import Vuna.Dev.Obs.Read
+import Vuna.Dev.Obs.Types
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs

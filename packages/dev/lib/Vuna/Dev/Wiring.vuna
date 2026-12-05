@@ -1,11 +1,11 @@
 -- | `vuna-dev` 插件入口：仓库专用的开发/维护命令（测试账本 / 观测 / 错误码文档 / IR dump）。
 --
--- 命令面见 [Vuna.Dev.Spec]；`--vuna-describe [FILE]` 输出 describe v1 命令表，入口据此
+-- 命令面见 [Vuna.Dev.Commands]；`--vuna-describe [FILE]` 输出 describe v1 命令表，入口据此
 -- 把它合并进帮助与路由。产品工具链不 import 这里的任何模块。
-module Vuna.Dev.Registry where
+module Vuna.Dev.Wiring where
 
-import Vuna.Cli.Dev
-import Vuna.Dev.Spec
+import Vuna.Dev.Cli
+import Vuna.Dev.Commands
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help
@@ -62,7 +62,7 @@ printHelp path =
 
 -- | 内部：分派——`vuna-dev` 的顶层命令交给 `devArgs`。
 dispatch : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
-dispatch args = Vuna.Cli.Dev.devArgs args
+dispatch args = Vuna.Dev.Cli.devArgs args
 
 -- | 内部：打印文本并返回 0。
 printText : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int

@@ -1,7 +1,7 @@
 -- | vuna-dev：仓库专用的开发/维护插件（`vuna-dev …`），默认不随产品安装。
 --
 -- 与产品工具链分开打包：suite / 观测 / 错误码文档生成只对 vuna 仓库成立。
-import Vuna.Dev.Registry
+import Vuna.Dev.Wiring
 import Obs as Obs
 import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
@@ -26,6 +26,6 @@ main =
   do
     sample <- sampleWanted
     _ <- if sample then pure (obsSampleStart "" 0) else pure 0
-    code <- Vuna.Dev.Registry.runPlugin
+    code <- Vuna.Dev.Wiring.runPlugin
     _ <- if sample then pure (obsSampleStop 0) else pure 0
     exitWith code

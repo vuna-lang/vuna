@@ -179,7 +179,7 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
    package manager 都不进 TCB。**入口闭包 = `app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`**
    （loader 在入口就是包入口时把导出面当额外根、按 lib 语义加载），所以新增导出模块不需要改
    `app/Main.vuna`；写侧完整性按导出面判，入口闭包一遍就写全，`checks.vuna-single-pass` 守。
-   只服务工具链的模块一律放 `packages/cli/`（例：`Vuna.Cli.IrDump`），不要为了工具链把它们
+   只服务工具链的模块一律放 `packages/cli/`（例：`Vuna.Dev.Ir.Dump`），不要为了工具链把它们
    加进 `[export]`——它们会随导出面进入 seed，越过「工具链不进 TCB」；
 4. 编译器自检：当前编译器必须能类型检查自己的源码（`checks.vuna-typecheck`，`vuna check .`
    走 DT）；

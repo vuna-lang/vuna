@@ -118,7 +118,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `.imports`（未用 import 判定内部的两次名字收集与逐 import 检查）；
 - `ph:"X"` 后端优化链：`vuna.pass.ir.*` / `native.*` / `wasm.*`（IR 5 步、native 16 次
   执行与 wasm 5 步逐步计时；同名多轮用 `native.inline` / `native.inline.again` 区分）。名字与顺序的唯一
-  真源是 `Vuna.Ir.Passes.allPassNames`；`Vuna.Obs.Types.vunaEventVocabulary` 把
+  真源是 `Vuna.Ir.Passes.allPassNames`；`Vuna.Dev.Obs.Types.vunaEventVocabulary` 把
   `passEventName` 并进词汇表，表外 `vuna.pass.*` 会被 `vuna-dev obs validate` 拒绝；
 - `ph:"X"` + `args.def`（level ≥ 2）：`vuna.def.elab`（逐定义）；
 - `ph:"X"` + `args.def`（level ≥ 3）：`vuna.elab.term.core`（逐表达式节点，`args.def` 是
@@ -329,7 +329,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
     后处理（不自动 validate / summarize），需要时组合子命令。
 - `summarize`：span 树折叠 → 自用/总用时、计数表、采样热点；`--json` 机器可读；`--baseline`
   与旧 trace 做差值（回归判定）；`--threshold` 超差退出 1。**折叠简化规则**（规范未规定树
-  算法，这里定死一条，实现在 `Vuna.Obs.Summarize`）：
+  算法，这里定死一条，实现在 `Vuna.Dev.Obs.Summarize`）：
   - 只折叠 `ph:"X"`；按 `pid`/`tid` 分组、组内按 `ts` 稳定排序；新 span 完全落在栈顶
     `[ts, ts+dur]` 内 = 子 span，否则逐层弹出到包含它的那层；
   - `args.parent`（可选）优先于时间包含：先按名字在栈里找父；
@@ -350,7 +350,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
   **不进任何换算产物**；`jsonl` 是自反格式，保留全部事件）。CPU 采样为空 = **退出码 1 +
   `no cpu samples` 消息**（不产出「成功但空」的文件）。帧字符串统一是运行时写的
   `Name@file:line`（第一个 `@` 前是函数名，其后按**最后一个** `:` 拆文件与行号；拆不出 =
-  `url:""`、行号 −1）。四种格式（实现：`Vuna.Obs.Convert` + `Vuna.Obs.Flame`）：
+  `url:""`、行号 −1）。四种格式（实现：`Vuna.Dev.Obs.Convert` + `Vuna.Dev.Obs.Flame`）：
   - `cpuprofile`（CDP/V8 `.cpuprofile`）：`nodes` + `startTime`/`endTime`（首/末采样 `ts`，
     整数微秒）+ `samples`（每条采样的**叶**节点 id）+ `timeDeltas`（相邻采样差、首个相对
     `startTime`，故 `timeDeltas[0] = 0`）。节点 1 = `(root)`，其余按去重帧
@@ -378,7 +378,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
   - 内嵌数据**不放** `exec`（主机绝对路径）与 `t0`（epoch 值）：页面是视图，保留绝对路径
     会把可复现产物变成绑定某台机器的产物；`argv` / `level` 保留。
 - `merge`：多 trace（workspace 成员 / 每进程一份）合并成一份**能通过 `validate` 的 JSONL**。
-  实现：`Vuna.Obs.Merge`。规则（本批定死）：
+  实现：`Vuna.Dev.Obs.Merge`。规则（本批定死）：
   - 输入按每份 trace 的 **`t0`** 稳定升序（元数据 `args.t0`；缺失取首个带 `ts` 的事件；
     再缺 = 0；`t0` 相同保持命令行顺序）；
   - 输出首行 = t0 最小的那份的元数据（**逐字保留**，schema 不变）；紧随其后是每份 trace 一条
@@ -392,7 +392,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
   - `--out` 省略 → stdout；输出无时间戳、键序固定 ⇒ 同一组输入两次 merge 逐字节一致。
 - `symbols`：从 `OUTDIR`（缺省 `.output`，即 `vuna pack` 默认产物目录；或 `--out DIR` 给的
   目录）的 split 产物 `.ml` **纯文本抽取**符号表，不依赖 DWARF、不需要编译。实现：
-  `Vuna.Obs.Symbols`。抽取规则：
+  `Vuna.Dev.Obs.Symbols`。抽取规则：
   - 只认**行首**的 `# <line> "<file>"` 指令，且只认**紧接其后**的第一条绑定行（中间隔了
     别的行就作废）；`type t_*` 数据声明组没有指令，不进符号表；
   - 绑定行取首个标识符：`let v_x =` / `let rec v_x =` / `and v_x =` / `external v_x :`；
@@ -402,7 +402,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
     （包相对路径 + 1-based）；
   - 输出 `{"schema":"vuna-symbols 1","defs":[...]}`，按 `ocaml` 升序（同名再按
     `unit`/`file`/`line`）⇒ 两次运行逐字节一致；`--out` 省略 → stdout。
-- `serve --cdp`：**CDP Profiler 子集的离线 server**。实现：`Vuna.Obs.Serve`。
+- `serve --cdp`：**CDP Profiler 子集的离线 server**。实现：`Vuna.Dev.Obs.Serve`。
   - **传输就是 CDP 客户端要的那一套**：HTTP/1.1 上先应答发现端点 `/json/version` /
     `/json/list`，再用 **WebSocket**（`Http.WebSocket` 的握手与帧）承载 JSON-RPC；
     编解码与连接循环来自中立库 `vuna-http`（[http.md](http.md)）。`ADDR` 只接受
@@ -414,7 +414,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
     读入），**不是**附加到运行中的进程做 live sampling（那需要 ptrace / 共享内存，本仓库没有）。
     `Profiler.start` 只记一个 `startTimestamp`（进程内记账，不进响应体）；`Profiler.stop`
     把整份 trace 的 `vuna.sample.cpu` 换算成 CDP Profile 回给客户端——与
-    `vuna-dev obs convert --to cpuprofile` 是**同一个构造点**（`Vuna.Obs.Convert.cpuProfileOf`），
+    `vuna-dev obs convert --to cpuprofile` 是**同一个构造点**（`Vuna.Dev.Obs.Convert.cpuProfileOf`），
     因此两者产物逐字节等价（确定性见下）。多份 trace 的采样按命令行顺序拼接；跨机器的
     `ts` 基准不可比（先 `merge` 再 serve，或分别起 serve）。
   - **方法表**（其余一律 JSON-RPC `-32601`；`Runtime.evaluate` / `Debugger` 等不在本期范围）：
@@ -496,7 +496,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 - **`symbols` 不读 DWARF、不跑 `pack --no-compile` 的编译步骤**：直接扫产物目录里的 `.ml`
   （跳过构建 scratch `.vuna-build/`），因此对任何能产出 split `.ml` 的目录都适用（含未知的旧产物）。
 - **`serve --cdp` 的 profile 与 `convert --to cpuprofile` 逐字节等价**：两者都走
-  `Vuna.Obs.Convert.cpuProfileOf`（一个构造点，不写第二套）。`startTime`/`endTime` 来自
+  `Vuna.Dev.Obs.Convert.cpuProfileOf`（一个构造点，不写第二套）。`startTime`/`endTime` 来自
   trace 采样的 `ts`（不含墙钟），因此同一 trace 两次 stop 的响应体逐字节一致。
 - **`serve` 不做 live sampling**：CDP 客户端发 `Profiler.start` 后若期望「接下来这段时间
   的 CPU 采样」，本实现给的是**整份 trace 的**采样——时间轴是 trace 录制时的，不是客户端
@@ -548,7 +548,7 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
   每 domain 自己的 span / 计数。
 - wasm/native 的 span 只透传 thunk，不产生事件；采样同样不生效（O12）。
 - `serve --cdp` 是**离线**的：数据源是已有的 trace 文件，不是附加到运行中进程做 live 采样
-  （实现 `Vuna.Obs.Serve`；HTTP 发现端点 + WebSocket 都由 serve 自己做，经中立库 `vuna-http`）。
+  （实现 `Vuna.Dev.Obs.Serve`；HTTP 发现端点 + WebSocket 都由 serve 自己做，经中立库 `vuna-http`）。
   因此它不是 DAP/调试器，也没有 `Runtime.evaluate` / `Debugger.*`；CDP 只覆盖 Profiler 子集。
 - trace 与缓存：trace 永不进对象库（O5），因此「同一输入两次构建的 trace 不可比较字节」是设计
   而不是缺陷——比较用 `summarize --baseline`。

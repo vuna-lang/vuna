@@ -21,7 +21,7 @@
 | `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` | `Vuna.Toolchain.*` |
 | `packages/toolkit` | `vuna-toolkit` | `Vuna.Toolkit.*` | `Vuna.Toolkit.*` |
 | `packages/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` | `Vuna.Plugin.*` |
-| `packages/dev` | `vuna-dev` | `Vuna.Dev.*` / `Vuna.Obs.*` / `Vuna.Checks.*` / `Vuna.GenErrors` / `Vuna.Cli.*` | `Vuna.Dev.*` |
+| `packages/dev` | `vuna-dev` | `Vuna.Dev.*` | `Vuna.Dev.*` |
 | `packages/fmt` | `vuna-fmt` | `Vuna.Fmt.*` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
 | `packages/lint` | `vuna-lint` | `Vuna.Lint.*` / `Vuna.Cli.Lint.*` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Cli.*`） |
 | `packages/lsp` | `vuna-lsp` | `Vuna.Lsp.*` / `Vuna.Cli.Lsp.*` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Cli.*`） |

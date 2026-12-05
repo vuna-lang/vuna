@@ -1,4 +1,4 @@
-module Vuna.Cli.IrRender where
+module Vuna.Dev.Ir.Render where
 
 -- IR 的确定性调试文本（`vuna-dev ir dump` 用）。
 -- 只用于 diff / 观测，不是后端输入，也不承诺稳定 ABI；随 IrDump 一起留在 cli 包。

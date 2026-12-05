@@ -1,4 +1,4 @@
-module Vuna.Cli.IrDump where
+module Vuna.Dev.Ir.Dump where
 
 -- `vuna-dev ir dump`：检查 + lowering 后输出确定性 IR 调试文本。
 -- 只服务工具链/调试，不写产物；属于 cli 包（`Vuna.Cli.*`），不进 seed。
@@ -17,7 +17,7 @@ import Vuna.Ir.Anf
 import Vuna.Ir.Codec
 import Vuna.Ir.Cps
 import Vuna.Ir.Model
-import Vuna.Cli.IrRender
+import Vuna.Dev.Ir.Render
 import Vuna.Compiler.Lowering.Program
 import Base.Effect.Fs as EffFs
 import Base.Effect.Env as EffEnv
