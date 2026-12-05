@@ -1,8 +1,8 @@
 -- | `vuna-lint` 插件入口：describe / help / 分发。
-module Vuna.Cli.Lint.Registry where
+module Vuna.Lint.Plugin where
 
 import Vuna.Lint
-import Vuna.Cli.Lint.Spec
+import Vuna.Lint.Spec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help

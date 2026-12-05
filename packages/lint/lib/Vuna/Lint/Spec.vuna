@@ -1,5 +1,5 @@
 -- | `vuna-lint` 的命令表（插件 `vuna-lint` 的 describe 面）。
-module Vuna.Cli.Lint.Spec where
+module Vuna.Lint.Spec where
 
 import Vuna.Plugin.Command
 

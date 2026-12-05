@@ -40,7 +40,7 @@ module Vuna.Lsp where
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Cli.Lsp.Spec
+import Vuna.Lsp.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Toolkit.Index
 import Vuna.Json

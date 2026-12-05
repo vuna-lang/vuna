@@ -1,7 +1,7 @@
 -- | `vuna-lsp` 插件入口：describe / help / 分发。
-module Vuna.Cli.Lsp.Registry where
+module Vuna.Lsp.Plugin where
 
-import Vuna.Cli.Lsp.Spec
+import Vuna.Lsp.Spec
 import Vuna.Lsp
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
