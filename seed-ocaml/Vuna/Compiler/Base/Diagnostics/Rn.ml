@@ -1,9 +1,9 @@
 open Vuna_runtime
-type t_RnErr = C_RnErr_DuplicateImport | C_RnErr_AmbiguousConstructorExport of (string) | C_RnErr_SelectorNotRecord of (string) | C_RnErr_AmbiguousModule of (string) * (string) | C_RnErr_DuplicateFixity of (string) | C_RnErr_BuiltinFixity of (string) | C_RnErr_CannotExportUnknownName of (string) | C_RnErr_DuplicateExport of (string) | C_RnErr_DuplicateModuleAlias of (string) | C_RnErr_InvalidModuleAlias of (string) | C_RnErr_InvalidTopLevelName of (string) | C_RnErr_InvalidTypeExpression of (string) | C_RnErr_InvalidVariableName of (string) | C_RnErr_ModuleAliasConflict of (string) | C_RnErr_ModuleNameMismatch of (string) | C_RnErr_ModuleNotImported of (string) | C_RnErr_TypeHasNoConstructor of (string) * (string) | C_RnErr_UnknownConstructor of (string) | C_RnErr_UnknownClass of (string) | C_RnErr_UnknownType of (string) | C_RnErr_UnknownFixity of (string) | C_RnErr_UnknownVariable of (string) | C_RnErr_UnknownMacro of (string) | C_RnErr_LogLevelUnknown of (string) | C_RnErr_LogLevelNotLiteral | C_RnErr_AmbiguousPrelude of (string) | C_RnErr_AmbiguousConstructor of (string) * (string) | C_RnErr_AmbiguousConstructorInExport of (string) * (string) | C_RnErr_TypeNotExported of (string) * (string) | C_RnErr_ValueNotExported of (string) * (string) | C_RnErr_SelectorConflict of (string) * (string) | C_RnErr_SelectorShared of (string) * (string) | C_RnErr_SelectorNameTaken of (string) * (string) | C_RnErr_MacroArity of (string) * (string) * (string) | C_RnErr_AmbiguousName of (string) * (string) * (string)
-and t_RnCode = C_RnCode_RN_uDuplicateImport | C_RnCode_RN_uAmbiguousConstructorExport | C_RnCode_RN_uSelectorNotRecord | C_RnCode_RN_uAmbiguousModule | C_RnCode_RN_uDuplicateFixity | C_RnCode_RN_uBuiltinFixity | C_RnCode_RN_uCannotExportUnknownName | C_RnCode_RN_uDuplicateExport | C_RnCode_RN_uDuplicateModuleAlias | C_RnCode_RN_uInvalidModuleAlias | C_RnCode_RN_uInvalidTopLevelName | C_RnCode_RN_uInvalidTypeExpression | C_RnCode_RN_uInvalidVariableName | C_RnCode_RN_uModuleAliasConflict | C_RnCode_RN_uModuleNameMismatch | C_RnCode_RN_uModuleNotImported | C_RnCode_RN_uTypeHasNoConstructor | C_RnCode_RN_uUnknownConstructor | C_RnCode_RN_uUnknownClass | C_RnCode_RN_uUnknownType | C_RnCode_RN_uUnknownFixity | C_RnCode_RN_uUnknownVariable | C_RnCode_RN_uUnknownMacro | C_RnCode_RN_uLogLevelUnknown | C_RnCode_RN_uLogLevelNotLiteral | C_RnCode_RN_uAmbiguousPrelude | C_RnCode_RN_uAmbiguousConstructor | C_RnCode_RN_uAmbiguousConstructorInExport | C_RnCode_RN_uTypeNotExported | C_RnCode_RN_uValueNotExported | C_RnCode_RN_uSelectorConflict | C_RnCode_RN_uSelectorShared | C_RnCode_RN_uSelectorNameTaken | C_RnCode_RN_uMacroArity | C_RnCode_RN_uAmbiguousName
+type t_RnErr = C_RnErr_DuplicateImport | C_RnErr_AmbiguousConstructorExport of (string) | C_RnErr_SelectorNotRecord of (string) | C_RnErr_AmbiguousModule of (string) * (string) | C_RnErr_DuplicateFixity of (string) | C_RnErr_BuiltinFixity of (string) | C_RnErr_CannotExportUnknownName of (string) | C_RnErr_DuplicateExport of (string) | C_RnErr_DuplicateModuleAlias of (string) | C_RnErr_InvalidModuleAlias of (string) | C_RnErr_InvalidTopLevelName of (string) | C_RnErr_InvalidTypeExpression of (string) | C_RnErr_InvalidVariableName of (string) | C_RnErr_ModuleAliasConflict of (string) | C_RnErr_ModuleNameMismatch of (string) | C_RnErr_ModuleNotImported of (string) | C_RnErr_TypeHasNoConstructor of (string) * (string) | C_RnErr_UnknownConstructor of (string) | C_RnErr_UnknownClass of (string) | C_RnErr_UnknownType of (string) | C_RnErr_UnknownFixity of (string) | C_RnErr_UnknownVariable of (string) | C_RnErr_UnknownMacro of (string) | C_RnErr_DuplicateMacroParam of (string) * (string) | C_RnErr_MacroParamShadow of (string) * (string) | C_RnErr_MacroCycle of (string) | C_RnErr_DuplicateMacro of (string) | C_RnErr_MacroReservedName of (string) | C_RnErr_LogLevelUnknown of (string) | C_RnErr_LogLevelNotLiteral | C_RnErr_AmbiguousPrelude of (string) | C_RnErr_AmbiguousConstructor of (string) * (string) | C_RnErr_AmbiguousConstructorInExport of (string) * (string) | C_RnErr_TypeNotExported of (string) * (string) | C_RnErr_ValueNotExported of (string) * (string) | C_RnErr_SelectorConflict of (string) * (string) | C_RnErr_SelectorShared of (string) * (string) | C_RnErr_SelectorNameTaken of (string) * (string) | C_RnErr_MacroArity of (string) * (string) * (string) | C_RnErr_AmbiguousName of (string) * (string) * (string) | C_RnErr_AmbiguousMacro of (string) * (string) * (string)
+and t_RnCode = C_RnCode_RN_uDuplicateImport | C_RnCode_RN_uAmbiguousConstructorExport | C_RnCode_RN_uSelectorNotRecord | C_RnCode_RN_uAmbiguousModule | C_RnCode_RN_uDuplicateFixity | C_RnCode_RN_uBuiltinFixity | C_RnCode_RN_uCannotExportUnknownName | C_RnCode_RN_uDuplicateExport | C_RnCode_RN_uDuplicateModuleAlias | C_RnCode_RN_uInvalidModuleAlias | C_RnCode_RN_uInvalidTopLevelName | C_RnCode_RN_uInvalidTypeExpression | C_RnCode_RN_uInvalidVariableName | C_RnCode_RN_uModuleAliasConflict | C_RnCode_RN_uModuleNameMismatch | C_RnCode_RN_uModuleNotImported | C_RnCode_RN_uTypeHasNoConstructor | C_RnCode_RN_uUnknownConstructor | C_RnCode_RN_uUnknownClass | C_RnCode_RN_uUnknownType | C_RnCode_RN_uUnknownFixity | C_RnCode_RN_uUnknownVariable | C_RnCode_RN_uUnknownMacro | C_RnCode_RN_uDuplicateMacroParam | C_RnCode_RN_uMacroParamShadow | C_RnCode_RN_uMacroCycle | C_RnCode_RN_uDuplicateMacro | C_RnCode_RN_uMacroReservedName | C_RnCode_RN_uLogLevelUnknown | C_RnCode_RN_uLogLevelNotLiteral | C_RnCode_RN_uAmbiguousPrelude | C_RnCode_RN_uAmbiguousConstructor | C_RnCode_RN_uAmbiguousConstructorInExport | C_RnCode_RN_uTypeNotExported | C_RnCode_RN_uValueNotExported | C_RnCode_RN_uSelectorConflict | C_RnCode_RN_uSelectorShared | C_RnCode_RN_uSelectorNameTaken | C_RnCode_RN_uMacroArity | C_RnCode_RN_uAmbiguousName | C_RnCode_RN_uAmbiguousMacro
 and t_RnEntry = { f_RnEntry_rnEntryCode : string; f_RnEntry_rnEntryTemplate : string; f_RnEntry_rnEntryDesc : string }
 
-# 74 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 86 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Rn_x36_46_x36_RnCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
   | C_RnCode_RN_uDuplicateImport -> "RN_DuplicateImport"
   | C_RnCode_RN_uAmbiguousConstructorExport -> "RN_AmbiguousConstructorExport"
@@ -28,6 +28,11 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
   | C_RnCode_RN_uUnknownFixity -> "RN_UnknownFixity"
   | C_RnCode_RN_uUnknownVariable -> "RN_UnknownVariable"
   | C_RnCode_RN_uUnknownMacro -> "RN_UnknownMacro"
+  | C_RnCode_RN_uDuplicateMacroParam -> "RN_DuplicateMacroParam"
+  | C_RnCode_RN_uMacroParamShadow -> "RN_MacroParamShadow"
+  | C_RnCode_RN_uMacroCycle -> "RN_MacroCycle"
+  | C_RnCode_RN_uDuplicateMacro -> "RN_DuplicateMacro"
+  | C_RnCode_RN_uMacroReservedName -> "RN_MacroReservedName"
   | C_RnCode_RN_uLogLevelUnknown -> "RN_LogLevelUnknown"
   | C_RnCode_RN_uLogLevelNotLiteral -> "RN_LogLevelNotLiteral"
   | C_RnCode_RN_uAmbiguousPrelude -> "RN_AmbiguousPrelude"
@@ -40,60 +45,68 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
   | C_RnCode_RN_uSelectorNameTaken -> "RN_SelectorNameTaken"
   | C_RnCode_RN_uMacroArity -> "RN_MacroArity"
   | C_RnCode_RN_uAmbiguousName -> "RN_AmbiguousName"
+  | C_RnCode_RN_uAmbiguousMacro -> "RN_AmbiguousMacro"
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 74 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Rn_x36_46_x36_RnCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateImport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructorExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorNotRecord, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousModule, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uBuiltinFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uCannotExportUnknownName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateModuleAlias, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidModuleAlias, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidTopLevelName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidTypeExpression, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidVariableName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleAliasConflict, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleNameMismatch, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleNotImported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uTypeHasNoConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownClass, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownType, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownVariable, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownMacro, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uLogLevelUnknown, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uLogLevelNotLiteral, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousPrelude, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructorInExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uTypeNotExported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uValueNotExported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorConflict, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorShared, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorNameTaken, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroArity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousName, B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+# 86 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Rn_x36_46_x36_RnCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateImport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructorExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorNotRecord, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousModule, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uBuiltinFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uCannotExportUnknownName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateModuleAlias, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidModuleAlias, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidTopLevelName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidTypeExpression, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidVariableName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleAliasConflict, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleNameMismatch, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleNotImported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uTypeHasNoConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownClass, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownType, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownVariable, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownMacro, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateMacroParam, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroParamShadow, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroCycle, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateMacro, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroReservedName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uLogLevelUnknown, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uLogLevelNotLiteral, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousPrelude, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructorInExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uTypeNotExported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uValueNotExported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorConflict, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorShared, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorNameTaken, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroArity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousMacro, B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
-# 116 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 134 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnCodeText = (fun (c : t_RnCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Rn_x36_46_x36_RnCode) c))
 
-# 120 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 138 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnCodeOf = (fun (mc0 : t_RnErr) -> (match mc0 with
-  | C_RnErr_AmbiguousName (dtb__0, dtb__1, dtb__2) -> C_RnCode_RN_uAmbiguousName
-  | C_RnErr_MacroArity (dtb__3, dtb__4, dtb__5) -> C_RnCode_RN_uMacroArity
-  | C_RnErr_SelectorNameTaken (dtb__6, dtb__7) -> C_RnCode_RN_uSelectorNameTaken
-  | C_RnErr_SelectorShared (dtb__8, dtb__9) -> C_RnCode_RN_uSelectorShared
-  | C_RnErr_SelectorConflict (dtb__10, dtb__11) -> C_RnCode_RN_uSelectorConflict
-  | C_RnErr_ValueNotExported (dtb__12, dtb__13) -> C_RnCode_RN_uValueNotExported
-  | C_RnErr_TypeNotExported (dtb__14, dtb__15) -> C_RnCode_RN_uTypeNotExported
-  | C_RnErr_AmbiguousConstructorInExport (dtb__16, dtb__17) -> C_RnCode_RN_uAmbiguousConstructorInExport
-  | C_RnErr_AmbiguousConstructor (dtb__18, dtb__19) -> C_RnCode_RN_uAmbiguousConstructor
-  | C_RnErr_AmbiguousPrelude (dtb__20) -> C_RnCode_RN_uAmbiguousPrelude
+  | C_RnErr_AmbiguousMacro (dtb__0, dtb__1, dtb__2) -> C_RnCode_RN_uAmbiguousMacro
+  | C_RnErr_AmbiguousName (dtb__3, dtb__4, dtb__5) -> C_RnCode_RN_uAmbiguousName
+  | C_RnErr_MacroArity (dtb__6, dtb__7, dtb__8) -> C_RnCode_RN_uMacroArity
+  | C_RnErr_SelectorNameTaken (dtb__9, dtb__10) -> C_RnCode_RN_uSelectorNameTaken
+  | C_RnErr_SelectorShared (dtb__11, dtb__12) -> C_RnCode_RN_uSelectorShared
+  | C_RnErr_SelectorConflict (dtb__13, dtb__14) -> C_RnCode_RN_uSelectorConflict
+  | C_RnErr_ValueNotExported (dtb__15, dtb__16) -> C_RnCode_RN_uValueNotExported
+  | C_RnErr_TypeNotExported (dtb__17, dtb__18) -> C_RnCode_RN_uTypeNotExported
+  | C_RnErr_AmbiguousConstructorInExport (dtb__19, dtb__20) -> C_RnCode_RN_uAmbiguousConstructorInExport
+  | C_RnErr_AmbiguousConstructor (dtb__21, dtb__22) -> C_RnCode_RN_uAmbiguousConstructor
+  | C_RnErr_AmbiguousPrelude (dtb__23) -> C_RnCode_RN_uAmbiguousPrelude
   | C_RnErr_LogLevelNotLiteral -> C_RnCode_RN_uLogLevelNotLiteral
-  | C_RnErr_LogLevelUnknown (dtb__21) -> C_RnCode_RN_uLogLevelUnknown
-  | C_RnErr_UnknownMacro (dtb__22) -> C_RnCode_RN_uUnknownMacro
-  | C_RnErr_UnknownVariable (dtb__23) -> C_RnCode_RN_uUnknownVariable
-  | C_RnErr_UnknownFixity (dtb__24) -> C_RnCode_RN_uUnknownFixity
-  | C_RnErr_UnknownType (dtb__25) -> C_RnCode_RN_uUnknownType
-  | C_RnErr_UnknownClass (dtb__26) -> C_RnCode_RN_uUnknownClass
-  | C_RnErr_UnknownConstructor (dtb__27) -> C_RnCode_RN_uUnknownConstructor
-  | C_RnErr_TypeHasNoConstructor (dtb__28, dtb__29) -> C_RnCode_RN_uTypeHasNoConstructor
-  | C_RnErr_ModuleNotImported (dtb__30) -> C_RnCode_RN_uModuleNotImported
-  | C_RnErr_ModuleNameMismatch (dtb__31) -> C_RnCode_RN_uModuleNameMismatch
-  | C_RnErr_ModuleAliasConflict (dtb__32) -> C_RnCode_RN_uModuleAliasConflict
-  | C_RnErr_InvalidVariableName (dtb__33) -> C_RnCode_RN_uInvalidVariableName
-  | C_RnErr_InvalidTypeExpression (dtb__34) -> C_RnCode_RN_uInvalidTypeExpression
-  | C_RnErr_InvalidTopLevelName (dtb__35) -> C_RnCode_RN_uInvalidTopLevelName
-  | C_RnErr_InvalidModuleAlias (dtb__36) -> C_RnCode_RN_uInvalidModuleAlias
-  | C_RnErr_DuplicateModuleAlias (dtb__37) -> C_RnCode_RN_uDuplicateModuleAlias
-  | C_RnErr_DuplicateExport (dtb__38) -> C_RnCode_RN_uDuplicateExport
-  | C_RnErr_CannotExportUnknownName (dtb__39) -> C_RnCode_RN_uCannotExportUnknownName
-  | C_RnErr_BuiltinFixity (dtb__40) -> C_RnCode_RN_uBuiltinFixity
-  | C_RnErr_DuplicateFixity (dtb__41) -> C_RnCode_RN_uDuplicateFixity
-  | C_RnErr_AmbiguousModule (dtb__42, dtb__43) -> C_RnCode_RN_uAmbiguousModule
-  | C_RnErr_SelectorNotRecord (dtb__44) -> C_RnCode_RN_uSelectorNotRecord
-  | C_RnErr_AmbiguousConstructorExport (dtb__45) -> C_RnCode_RN_uAmbiguousConstructorExport
+  | C_RnErr_LogLevelUnknown (dtb__24) -> C_RnCode_RN_uLogLevelUnknown
+  | C_RnErr_MacroReservedName (dtb__25) -> C_RnCode_RN_uMacroReservedName
+  | C_RnErr_DuplicateMacro (dtb__26) -> C_RnCode_RN_uDuplicateMacro
+  | C_RnErr_MacroCycle (dtb__27) -> C_RnCode_RN_uMacroCycle
+  | C_RnErr_MacroParamShadow (dtb__28, dtb__29) -> C_RnCode_RN_uMacroParamShadow
+  | C_RnErr_DuplicateMacroParam (dtb__30, dtb__31) -> C_RnCode_RN_uDuplicateMacroParam
+  | C_RnErr_UnknownMacro (dtb__32) -> C_RnCode_RN_uUnknownMacro
+  | C_RnErr_UnknownVariable (dtb__33) -> C_RnCode_RN_uUnknownVariable
+  | C_RnErr_UnknownFixity (dtb__34) -> C_RnCode_RN_uUnknownFixity
+  | C_RnErr_UnknownType (dtb__35) -> C_RnCode_RN_uUnknownType
+  | C_RnErr_UnknownClass (dtb__36) -> C_RnCode_RN_uUnknownClass
+  | C_RnErr_UnknownConstructor (dtb__37) -> C_RnCode_RN_uUnknownConstructor
+  | C_RnErr_TypeHasNoConstructor (dtb__38, dtb__39) -> C_RnCode_RN_uTypeHasNoConstructor
+  | C_RnErr_ModuleNotImported (dtb__40) -> C_RnCode_RN_uModuleNotImported
+  | C_RnErr_ModuleNameMismatch (dtb__41) -> C_RnCode_RN_uModuleNameMismatch
+  | C_RnErr_ModuleAliasConflict (dtb__42) -> C_RnCode_RN_uModuleAliasConflict
+  | C_RnErr_InvalidVariableName (dtb__43) -> C_RnCode_RN_uInvalidVariableName
+  | C_RnErr_InvalidTypeExpression (dtb__44) -> C_RnCode_RN_uInvalidTypeExpression
+  | C_RnErr_InvalidTopLevelName (dtb__45) -> C_RnCode_RN_uInvalidTopLevelName
+  | C_RnErr_InvalidModuleAlias (dtb__46) -> C_RnCode_RN_uInvalidModuleAlias
+  | C_RnErr_DuplicateModuleAlias (dtb__47) -> C_RnCode_RN_uDuplicateModuleAlias
+  | C_RnErr_DuplicateExport (dtb__48) -> C_RnCode_RN_uDuplicateExport
+  | C_RnErr_CannotExportUnknownName (dtb__49) -> C_RnCode_RN_uCannotExportUnknownName
+  | C_RnErr_BuiltinFixity (dtb__50) -> C_RnCode_RN_uBuiltinFixity
+  | C_RnErr_DuplicateFixity (dtb__51) -> C_RnCode_RN_uDuplicateFixity
+  | C_RnErr_AmbiguousModule (dtb__52, dtb__53) -> C_RnCode_RN_uAmbiguousModule
+  | C_RnErr_SelectorNotRecord (dtb__54) -> C_RnCode_RN_uSelectorNotRecord
+  | C_RnErr_AmbiguousConstructorExport (dtb__55) -> C_RnCode_RN_uAmbiguousConstructorExport
   | C_RnErr_DuplicateImport -> C_RnCode_RN_uDuplicateImport
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 158 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 182 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnCode = (fun (e : t_RnErr) -> (v_rnCodeText (v_rnCodeOf e)))
 
-# 164 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 188 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnTemplate = (fun (mc0 : t_RnCode) -> (match mc0 with
+  | C_RnCode_RN_uAmbiguousMacro -> "ambiguous macro <0> imported from <1> and <2> (define it in this module or use one import)"
   | C_RnCode_RN_uAmbiguousName -> "ambiguous <0> <1> (imported from <2>; qualify it at the use site)"
   | C_RnCode_RN_uMacroArity -> "macro <0> expects <1> argument(s), got <2>"
   | C_RnCode_RN_uSelectorNotRecord -> "deriving (Selectors) only applies to record declarations"
@@ -107,6 +120,11 @@ let v_rnTemplate = (fun (mc0 : t_RnCode) -> (match mc0 with
   | C_RnCode_RN_uAmbiguousPrelude -> "ambiguous implicit Prelude (found in: <0>)"
   | C_RnCode_RN_uLogLevelNotLiteral -> "log! level must be a string literal"
   | C_RnCode_RN_uLogLevelUnknown -> "unknown log level <0> (expected error, warn, info, debug, or trace)"
+  | C_RnCode_RN_uMacroReservedName -> "macro name <0> is reserved for the built-in macro"
+  | C_RnCode_RN_uDuplicateMacro -> "macro <0> is declared more than once in this module"
+  | C_RnCode_RN_uMacroCycle -> "macro <0> expands to itself"
+  | C_RnCode_RN_uMacroParamShadow -> "macro <1> template binds parameter <0>; rename the binder or the parameter"
+  | C_RnCode_RN_uDuplicateMacroParam -> "macro <0> has duplicate parameter <1>"
   | C_RnCode_RN_uUnknownMacro -> "unknown macro <0>"
   | C_RnCode_RN_uUnknownVariable -> "unbound variable <0>"
   | C_RnCode_RN_uBuiltinFixity -> "the fixity of built-in operator <0> is fixed by the compiler (remove the declaration)"
@@ -132,8 +150,9 @@ let v_rnTemplate = (fun (mc0 : t_RnCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 210 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 242 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnDesc = (fun (mc0 : t_RnCode) -> (match mc0 with
+  | C_RnCode_RN_uAmbiguousMacro -> "\229\175\188\229\133\165\231\154\132\229\174\143\229\144\141\230\173\167\228\185\137"
   | C_RnCode_RN_uAmbiguousName -> "\229\175\188\229\133\165\231\154\132\230\157\161\231\155\174\229\144\141\230\173\167\228\185\137"
   | C_RnCode_RN_uMacroArity -> "\229\174\143\229\174\158\229\143\130\228\184\170\230\149\176\228\184\141\229\140\185\233\133\141"
   | C_RnCode_RN_uSelectorNameTaken -> "\233\128\137\230\139\169\229\153\168\228\184\142\229\183\178\230\156\137\233\161\182\229\177\130\229\163\176\230\152\142\229\144\140\229\144\141"
@@ -146,6 +165,11 @@ let v_rnDesc = (fun (mc0 : t_RnCode) -> (match mc0 with
   | C_RnCode_RN_uAmbiguousPrelude -> "\233\154\144\229\188\143 Prelude \230\173\167\228\185\137"
   | C_RnCode_RN_uLogLevelNotLiteral -> "\230\151\165\229\191\151\231\186\167\229\136\171\229\191\133\233\161\187\230\152\175\229\173\151\231\172\166\228\184\178\229\173\151\233\157\162\233\135\143"
   | C_RnCode_RN_uLogLevelUnknown -> "\230\156\170\231\159\165\230\151\165\229\191\151\231\186\167\229\136\171"
+  | C_RnCode_RN_uMacroReservedName -> "\229\174\143\229\144\141\230\152\175\228\191\157\231\149\153\231\154\132\229\134\133\231\189\174\229\174\143\229\144\141"
+  | C_RnCode_RN_uDuplicateMacro -> "\229\144\140\228\184\128\230\168\161\229\157\151\229\134\133\229\174\143\233\135\141\229\144\141"
+  | C_RnCode_RN_uMacroCycle -> "\229\174\143\229\177\149\229\188\128\229\190\170\231\142\175"
+  | C_RnCode_RN_uMacroParamShadow -> "\229\174\143\230\168\161\230\157\191 binder \233\129\174\232\148\189\229\143\130\230\149\176"
+  | C_RnCode_RN_uDuplicateMacroParam -> "\229\174\143\229\143\130\230\149\176\233\135\141\229\144\141"
   | C_RnCode_RN_uUnknownMacro -> "\230\156\170\231\159\165\229\174\143"
   | C_RnCode_RN_uUnknownVariable -> "\230\156\170\231\187\145\229\174\154\229\143\152\233\135\143"
   | C_RnCode_RN_uUnknownFixity -> "\230\156\170\231\159\165\232\191\144\231\174\151\231\172\166 fixity"
@@ -172,59 +196,59 @@ let v_rnDesc = (fun (mc0 : t_RnCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 248 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 286 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnMsg = (fun (e : t_RnErr) (args : string B_dData_dVec.t_Vec) -> (let c = (v_rnCodeOf e) in (((((Base_dDiag.v_diagNoLoc Base_dDiag.C_Severity_SevError) Base_dDiag.C_Phase_PhResolve) Base_dDiag.C_Category_CatNames) (v_rnCodeText c)) ((Base_dDiagnostics_dCommon.v_diagBody (v_rnTemplate c)) args))))
 
-# 255 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 293 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnErr = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withLabel { Base_dDiag.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiag.f_Label_labelText = ""; Base_dDiag.f_Label_labelStyle = Base_dDiag.C_LabelStyle_LabelPrimary; Base_dDiag.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_rnMsg e) args)))))
 
-# 259 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 297 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnNoLoc = (fun (e : t_RnErr) (args : string B_dData_dVec.t_Vec) -> (Base_dDiag.C_Check_ErrC (((v_rnMsg e) args))))
 
-# 263 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 301 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnAt0 = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) -> (((v_rnErr sp) e) [||]))
 
-# 267 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 305 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnAt1 = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) (a0 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
-# 271 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 309 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnAt2 = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) (a0 : string) (a1 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
 
-# 275 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 313 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnAt3 = (fun (sp : Base_dSource.t_Span) (e : t_RnErr) (a0 : string) (a1 : string) (a2 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a2)) 0) a1)) 0) a0)))
 
-# 279 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 317 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnNoLoc0 = (fun (e : t_RnErr) -> ((v_rnNoLoc e) [||]))
 
-# 283 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 321 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnNoLoc1 = (fun (e : t_RnErr) (a0 : string) -> ((v_rnNoLoc e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
-# 287 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 325 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnNoLoc2 = (fun (e : t_RnErr) (a0 : string) (a1 : string) -> ((v_rnNoLoc e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
 
-# 291 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 329 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnNoLoc3 = (fun (e : t_RnErr) (a0 : string) (a1 : string) (a2 : string) -> ((v_rnNoLoc e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a2)) 0) a1)) 0) a0)))
 
-# 300 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 338 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_allRnCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostics_x36_46_x36_Rn_x36_46_x36_RnCode)
 
-# 304 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 342 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnAll = ((B_dData_dList.v_map (fun (c : t_RnCode) -> { f_RnEntry_rnEntryCode = (v_rnCodeText c); f_RnEntry_rnEntryTemplate = (v_rnTemplate c); f_RnEntry_rnEntryDesc = (v_rnDesc c) })) v_allRnCodes)
 
-# 295 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 333 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnEntryCode = (fun (p : t_RnEntry) -> (match p with
-  | { f_RnEntry_rnEntryCode = dtb__46; f_RnEntry_rnEntryTemplate = dtb__47; f_RnEntry_rnEntryDesc = dtb__48 } -> dtb__46
+  | { f_RnEntry_rnEntryCode = dtb__56; f_RnEntry_rnEntryTemplate = dtb__57; f_RnEntry_rnEntryDesc = dtb__58 } -> dtb__56
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 296 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 334 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnEntryTemplate = (fun (p : t_RnEntry) -> (match p with
-  | { f_RnEntry_rnEntryCode = dtb__49; f_RnEntry_rnEntryTemplate = dtb__50; f_RnEntry_rnEntryDesc = dtb__51 } -> dtb__50
+  | { f_RnEntry_rnEntryCode = dtb__59; f_RnEntry_rnEntryTemplate = dtb__60; f_RnEntry_rnEntryDesc = dtb__61 } -> dtb__60
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 297 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
+# 335 "Vuna/Compiler/Base/Diagnostics/Rn.vuna"
 let v_rnEntryDesc = (fun (p : t_RnEntry) -> (match p with
-  | { f_RnEntry_rnEntryCode = dtb__52; f_RnEntry_rnEntryTemplate = dtb__53; f_RnEntry_rnEntryDesc = dtb__54 } -> dtb__54
+  | { f_RnEntry_rnEntryCode = dtb__62; f_RnEntry_rnEntryTemplate = dtb__63; f_RnEntry_rnEntryDesc = dtb__64 } -> dtb__64
   | _ -> failwith "DT: impossible branch"
 ))

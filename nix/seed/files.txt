@@ -141,6 +141,7 @@ Vuna/Compiler/Frontend/Canonical/Ast.ml
 Vuna/Compiler/Frontend/Canonical/Pkg.ml
 Vuna/Compiler/Frontend/Cst.ml
 Vuna/Compiler/Frontend/Lexer.ml
+Vuna/Compiler/Frontend/Macro.ml
 Vuna/Compiler/Frontend/Manifest.ml
 Vuna/Compiler/Frontend/Name.ml
 Vuna/Compiler/Frontend/Packages/Pkg.ml
@@ -157,6 +158,7 @@ Vuna/Compiler/Loader/Fingerprint.ml
 Vuna/Compiler/Loader/Fixity.ml
 Vuna/Compiler/Loader/Flatten.ml
 Vuna/Compiler/Loader/Layers.ml
+Vuna/Compiler/Loader/Macro.ml
 Vuna/Compiler/Loader/Modules.ml
 Vuna/Compiler/Loader/Resolve.ml
 Vuna/Compiler/Loader/Selectors.ml

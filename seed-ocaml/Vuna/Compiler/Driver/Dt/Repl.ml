@@ -175,23 +175,23 @@ let v_loadReplDecls_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : 
 # 157 "Vuna/Compiler/Driver/Dt/Repl.vuna"
 let v_dtInferDefTypes = (fun (dtb_u_u198 : string) (dtb_u_u199 : string) (dtb_u_u200 : string) (dtb_u_u205 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u206 : string) (dtb_u_u207 : string B_dData_dList.t_List) (dtb_u_u208 : string) -> (if ((B_dData_dList.v_length dtb_u_u207) = 0) then (let dtb_u_u210 = (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) in (Obj.repr ((fun (dtb_u_u211 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u210)))) else (let dtb_u_u212 = ((Frontend_dParser.v_parseSource "<repl>") dtb_u_u208) in (match dtb_u_u212 with
   | Base_dDiag.C_Check_OkC (dtb_u_u213) -> (match dtb_u_u213 with
-  | { Frontend_dAst.f_SourceFile_sourceFileModDecl = dtb_u_u214; Frontend_dAst.f_SourceFile_sourceFileImports = dtb_u_u215; Frontend_dAst.f_SourceFile_sourceFileFixities = dtb_u_u216; Frontend_dAst.f_SourceFile_sourceFileDecls = dtb_u_u217; Frontend_dAst.f_SourceFile_sourceFileExports = dtb_u_u218; Frontend_dAst.f_SourceFile_sourceFileReexports = dtb_u_u219; Frontend_dAst.f_SourceFile_sourceFileOpacity = dtb_u_u220 } -> (match dtb_u_u214 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u221) -> (let dtb_u_u223 = (Base_dDiag.v_err "\232\135\170\229\138\168\231\173\190\229\144\141\228\184\141\230\148\175\230\140\129\230\168\161\229\157\151\230\150\135\228\187\182") in (Obj.repr ((fun (dtb_u_u224 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u223))))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (match ((Driver_dDt_dAutoSig.v_aritiesOf dtb_u_u207) dtb_u_u217) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u225) -> (let dtb_u_u227 = (Base_dDiag.C_Check_ErrC (dtb_u_u225)) in (Obj.repr ((fun (dtb_u_u228 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u227))))
-  | Base_dDiag.C_Check_OkC (dtb_u_u229) -> (match (((v_allocTelescopes Elab_dTypes.v_emptyCtx) Elab_dTypes.v_ecEmpty) dtb_u_u229) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u230; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u231 } -> (let dtb_u_u232 = ((B_dData_dList.v_append dtb_u_u230) Elab_dPrelude.v_preludeGlobals) in (Obj.repr ((fun (dtb_u_u237 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u240 = ((((((v_loadReplDecls_u_udirect dtb_u_u198) dtb_u_u199) dtb_u_u200) dtb_u_u205) (String.concat "" [dtb_u_u206; "\n"; dtb_u_u208; "\n"])) dtb_u_u237) in (let dtb_u_u242 = (match dtb_u_u240 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u244) -> (Base_dDiag.C_Check_ErrC (dtb_u_u244))
-  | Base_dDiag.C_Check_OkC (dtb_u_u245) -> (match (((Elab_dDriver.v_elabProgramFullWith dtb_u_u231) dtb_u_u232) dtb_u_u245) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u246) -> (Base_dDiag.C_Check_ErrC (dtb_u_u246))
-  | Base_dDiag.C_Check_OkC (dtb_u_u247) -> (let dtb_u_u248 = (Frontend_dAst.v_topNames dtb_u_u245) in (match (Elab_dDriver.v_ecOfProgram dtb_u_u247) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u249; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u250 } -> ((((v_inferEachType dtb_u_u207) dtb_u_u247) dtb_u_u249) dtb_u_u248)
+  | { Frontend_dAst.f_SourceFile_sourceFileModDecl = dtb_u_u214; Frontend_dAst.f_SourceFile_sourceFileImports = dtb_u_u215; Frontend_dAst.f_SourceFile_sourceFileFixities = dtb_u_u216; Frontend_dAst.f_SourceFile_sourceFileMacros = dtb_u_u217; Frontend_dAst.f_SourceFile_sourceFileDecls = dtb_u_u218; Frontend_dAst.f_SourceFile_sourceFileExports = dtb_u_u219; Frontend_dAst.f_SourceFile_sourceFileReexports = dtb_u_u220; Frontend_dAst.f_SourceFile_sourceFileOpacity = dtb_u_u221 } -> (match dtb_u_u214 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u222) -> (let dtb_u_u224 = (Base_dDiag.v_err "\232\135\170\229\138\168\231\173\190\229\144\141\228\184\141\230\148\175\230\140\129\230\168\161\229\157\151\230\150\135\228\187\182") in (Obj.repr ((fun (dtb_u_u225 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u224))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (match ((Driver_dDt_dAutoSig.v_aritiesOf dtb_u_u207) dtb_u_u218) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u226) -> (let dtb_u_u228 = (Base_dDiag.C_Check_ErrC (dtb_u_u226)) in (Obj.repr ((fun (dtb_u_u229 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u228))))
+  | Base_dDiag.C_Check_OkC (dtb_u_u230) -> (match (((v_allocTelescopes Elab_dTypes.v_emptyCtx) Elab_dTypes.v_ecEmpty) dtb_u_u230) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u231; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u232 } -> (let dtb_u_u233 = ((B_dData_dList.v_append dtb_u_u231) Elab_dPrelude.v_preludeGlobals) in (Obj.repr ((fun (dtb_u_u238 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u241 = ((((((v_loadReplDecls_u_udirect dtb_u_u198) dtb_u_u199) dtb_u_u200) dtb_u_u205) (String.concat "" [dtb_u_u206; "\n"; dtb_u_u208; "\n"])) dtb_u_u238) in (let dtb_u_u243 = (match dtb_u_u241 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u245) -> (Base_dDiag.C_Check_ErrC (dtb_u_u245))
+  | Base_dDiag.C_Check_OkC (dtb_u_u246) -> (match (((Elab_dDriver.v_elabProgramFullWith dtb_u_u232) dtb_u_u233) dtb_u_u246) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u247) -> (Base_dDiag.C_Check_ErrC (dtb_u_u247))
+  | Base_dDiag.C_Check_OkC (dtb_u_u248) -> (let dtb_u_u249 = (Frontend_dAst.v_topNames dtb_u_u246) in (match (Elab_dDriver.v_ecOfProgram dtb_u_u248) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u250; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u251 } -> ((((v_inferEachType dtb_u_u207) dtb_u_u248) dtb_u_u250) dtb_u_u249)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u242))))))
+) in dtb_u_u243))))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -200,30 +200,30 @@ let v_dtInferDefTypes = (fun (dtb_u_u198 : string) (dtb_u_u199 : string) (dtb_u_
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb_u_u251) -> (let dtb_u_u253 = (Base_dDiag.C_Check_ErrC (dtb_u_u251)) in (Obj.repr ((fun (dtb_u_u254 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u253))))
+  | Base_dDiag.C_Check_ErrC (dtb_u_u252) -> (let dtb_u_u254 = (Base_dDiag.C_Check_ErrC (dtb_u_u252)) in (Obj.repr ((fun (dtb_u_u255 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u254))))
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 157 "Vuna/Compiler/Driver/Dt/Repl.vuna"
 let v_dtInferDefTypes_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (program : string) (targets : string B_dData_dList.t_List) (defSource : string) _u_ueffTok -> (if ((B_dData_dList.v_length targets) = 0) then (let dtb_u_u210 = (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil)) in dtb_u_u210) else (let dtb_u_u212 = ((Frontend_dParser.v_parseSource "<repl>") defSource) in (match dtb_u_u212 with
   | Base_dDiag.C_Check_OkC (dtb_u_u213) -> (match dtb_u_u213 with
-  | { Frontend_dAst.f_SourceFile_sourceFileModDecl = dtb_u_u214; Frontend_dAst.f_SourceFile_sourceFileImports = dtb_u_u215; Frontend_dAst.f_SourceFile_sourceFileFixities = dtb_u_u216; Frontend_dAst.f_SourceFile_sourceFileDecls = dtb_u_u217; Frontend_dAst.f_SourceFile_sourceFileExports = dtb_u_u218; Frontend_dAst.f_SourceFile_sourceFileReexports = dtb_u_u219; Frontend_dAst.f_SourceFile_sourceFileOpacity = dtb_u_u220 } -> (match dtb_u_u214 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u221) -> (let dtb_u_u223 = (Base_dDiag.v_err "\232\135\170\229\138\168\231\173\190\229\144\141\228\184\141\230\148\175\230\140\129\230\168\161\229\157\151\230\150\135\228\187\182") in dtb_u_u223)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (match ((Driver_dDt_dAutoSig.v_aritiesOf targets) dtb_u_u217) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u225) -> (let dtb_u_u227 = (Base_dDiag.C_Check_ErrC (dtb_u_u225)) in dtb_u_u227)
-  | Base_dDiag.C_Check_OkC (dtb_u_u229) -> (match (((v_allocTelescopes Elab_dTypes.v_emptyCtx) Elab_dTypes.v_ecEmpty) dtb_u_u229) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u230; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u231 } -> (let dtb_u_u232 = ((B_dData_dList.v_append dtb_u_u230) Elab_dPrelude.v_preludeGlobals) in (let dtb_u_u240 = ((((((v_loadReplDecls_u_udirect nFs) nEnv) nProcess) ctx) (String.concat "" [program; "\n"; defSource; "\n"])) _u_ueffTok) in (let dtb_u_u242 = (match dtb_u_u240 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u244) -> (Base_dDiag.C_Check_ErrC (dtb_u_u244))
-  | Base_dDiag.C_Check_OkC (dtb_u_u245) -> (match (((Elab_dDriver.v_elabProgramFullWith dtb_u_u231) dtb_u_u232) dtb_u_u245) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u246) -> (Base_dDiag.C_Check_ErrC (dtb_u_u246))
-  | Base_dDiag.C_Check_OkC (dtb_u_u247) -> (let dtb_u_u248 = (Frontend_dAst.v_topNames dtb_u_u245) in (match (Elab_dDriver.v_ecOfProgram dtb_u_u247) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u249; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u250 } -> ((((v_inferEachType targets) dtb_u_u247) dtb_u_u249) dtb_u_u248)
+  | { Frontend_dAst.f_SourceFile_sourceFileModDecl = dtb_u_u214; Frontend_dAst.f_SourceFile_sourceFileImports = dtb_u_u215; Frontend_dAst.f_SourceFile_sourceFileFixities = dtb_u_u216; Frontend_dAst.f_SourceFile_sourceFileMacros = dtb_u_u217; Frontend_dAst.f_SourceFile_sourceFileDecls = dtb_u_u218; Frontend_dAst.f_SourceFile_sourceFileExports = dtb_u_u219; Frontend_dAst.f_SourceFile_sourceFileReexports = dtb_u_u220; Frontend_dAst.f_SourceFile_sourceFileOpacity = dtb_u_u221 } -> (match dtb_u_u214 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u222) -> (let dtb_u_u224 = (Base_dDiag.v_err "\232\135\170\229\138\168\231\173\190\229\144\141\228\184\141\230\148\175\230\140\129\230\168\161\229\157\151\230\150\135\228\187\182") in dtb_u_u224)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (match ((Driver_dDt_dAutoSig.v_aritiesOf targets) dtb_u_u218) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u226) -> (let dtb_u_u228 = (Base_dDiag.C_Check_ErrC (dtb_u_u226)) in dtb_u_u228)
+  | Base_dDiag.C_Check_OkC (dtb_u_u230) -> (match (((v_allocTelescopes Elab_dTypes.v_emptyCtx) Elab_dTypes.v_ecEmpty) dtb_u_u230) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u231; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u232 } -> (let dtb_u_u233 = ((B_dData_dList.v_append dtb_u_u231) Elab_dPrelude.v_preludeGlobals) in (let dtb_u_u241 = ((((((v_loadReplDecls_u_udirect nFs) nEnv) nProcess) ctx) (String.concat "" [program; "\n"; defSource; "\n"])) _u_ueffTok) in (let dtb_u_u243 = (match dtb_u_u241 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u245) -> (Base_dDiag.C_Check_ErrC (dtb_u_u245))
+  | Base_dDiag.C_Check_OkC (dtb_u_u246) -> (match (((Elab_dDriver.v_elabProgramFullWith dtb_u_u232) dtb_u_u233) dtb_u_u246) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u247) -> (Base_dDiag.C_Check_ErrC (dtb_u_u247))
+  | Base_dDiag.C_Check_OkC (dtb_u_u248) -> (let dtb_u_u249 = (Frontend_dAst.v_topNames dtb_u_u246) in (match (Elab_dDriver.v_ecOfProgram dtb_u_u248) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u250; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u251 } -> ((((v_inferEachType targets) dtb_u_u248) dtb_u_u250) dtb_u_u249)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u242)))
+) in dtb_u_u243)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -232,92 +232,92 @@ let v_dtInferDefTypes_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess 
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb_u_u251) -> (let dtb_u_u253 = (Base_dDiag.C_Check_ErrC (dtb_u_u251)) in dtb_u_u253)
+  | Base_dDiag.C_Check_ErrC (dtb_u_u252) -> (let dtb_u_u254 = (Base_dDiag.C_Check_ErrC (dtb_u_u252)) in dtb_u_u254)
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 240 "Vuna/Compiler/Driver/Dt/Repl.vuna"
-let v_dtBindingTypes = (fun (dtb_u_u255 : string) (dtb_u_u256 : string) (dtb_u_u257 : string) (dtb_u_u262 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u263 : string) -> (Obj.repr ((fun (dtb_u_u268 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u271 = ((((((v_loadReplDecls_u_udirect dtb_u_u255) dtb_u_u256) dtb_u_u257) dtb_u_u262) dtb_u_u263) dtb_u_u268) in (let dtb_u_u273 = (match dtb_u_u271 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u275) -> (Base_dDiag.C_Check_ErrC (dtb_u_u275))
-  | Base_dDiag.C_Check_OkC (dtb_u_u276) -> (match (Elab_dDriver.v_elabProgramFull dtb_u_u276) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u277) -> (Base_dDiag.C_Check_ErrC (dtb_u_u277))
-  | Base_dDiag.C_Check_OkC (dtb_u_u278) -> (match (Elab_dDriver.v_ecOfProgram dtb_u_u278) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u279; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u280 } -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_map (fun (dtb_u_u281 : Elab_dTypes.t_DtDef) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDefName dtb_u_u281); B_dData_dTuple.f_Tuple2_t2_u1 = (Core_dTerm.v_showTypeSig (((Elab_dMeta.v_zonkTerm dtb_u_u279) 0) (Elab_dTypes.v_dtDefType dtb_u_u281))) })) (Elab_dTypes.v_dtProgDefs dtb_u_u278))))
+let v_dtBindingTypes = (fun (dtb_u_u256 : string) (dtb_u_u257 : string) (dtb_u_u258 : string) (dtb_u_u263 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u264 : string) -> (Obj.repr ((fun (dtb_u_u269 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u272 = ((((((v_loadReplDecls_u_udirect dtb_u_u256) dtb_u_u257) dtb_u_u258) dtb_u_u263) dtb_u_u264) dtb_u_u269) in (let dtb_u_u274 = (match dtb_u_u272 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u276) -> (Base_dDiag.C_Check_ErrC (dtb_u_u276))
+  | Base_dDiag.C_Check_OkC (dtb_u_u277) -> (match (Elab_dDriver.v_elabProgramFull dtb_u_u277) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u278) -> (Base_dDiag.C_Check_ErrC (dtb_u_u278))
+  | Base_dDiag.C_Check_OkC (dtb_u_u279) -> (match (Elab_dDriver.v_ecOfProgram dtb_u_u279) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u280; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u281 } -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_map (fun (dtb_u_u282 : Elab_dTypes.t_DtDef) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDefName dtb_u_u282); B_dData_dTuple.f_Tuple2_t2_u1 = (Core_dTerm.v_showTypeSig (((Elab_dMeta.v_zonkTerm dtb_u_u280) 0) (Elab_dTypes.v_dtDefType dtb_u_u282))) })) (Elab_dTypes.v_dtProgDefs dtb_u_u279))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u273))))))
+) in dtb_u_u274))))))
 
 # 240 "Vuna/Compiler/Driver/Dt/Repl.vuna"
-let v_dtBindingTypes_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (program : string) _u_ueffTok -> (let dtb_u_u271 = ((((((v_loadReplDecls_u_udirect nFs) nEnv) nProcess) ctx) program) _u_ueffTok) in (let dtb_u_u273 = (match dtb_u_u271 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u275) -> (Base_dDiag.C_Check_ErrC (dtb_u_u275))
-  | Base_dDiag.C_Check_OkC (dtb_u_u276) -> (match (Elab_dDriver.v_elabProgramFull dtb_u_u276) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u277) -> (Base_dDiag.C_Check_ErrC (dtb_u_u277))
-  | Base_dDiag.C_Check_OkC (dtb_u_u278) -> (match (Elab_dDriver.v_ecOfProgram dtb_u_u278) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u279; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u280 } -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_map (fun (dtb_u_u281 : Elab_dTypes.t_DtDef) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDefName dtb_u_u281); B_dData_dTuple.f_Tuple2_t2_u1 = (Core_dTerm.v_showTypeSig (((Elab_dMeta.v_zonkTerm dtb_u_u279) 0) (Elab_dTypes.v_dtDefType dtb_u_u281))) })) (Elab_dTypes.v_dtProgDefs dtb_u_u278))))
+let v_dtBindingTypes_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (program : string) _u_ueffTok -> (let dtb_u_u272 = ((((((v_loadReplDecls_u_udirect nFs) nEnv) nProcess) ctx) program) _u_ueffTok) in (let dtb_u_u274 = (match dtb_u_u272 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u276) -> (Base_dDiag.C_Check_ErrC (dtb_u_u276))
+  | Base_dDiag.C_Check_OkC (dtb_u_u277) -> (match (Elab_dDriver.v_elabProgramFull dtb_u_u277) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u278) -> (Base_dDiag.C_Check_ErrC (dtb_u_u278))
+  | Base_dDiag.C_Check_OkC (dtb_u_u279) -> (match (Elab_dDriver.v_ecOfProgram dtb_u_u279) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u280; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u281 } -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_map (fun (dtb_u_u282 : Elab_dTypes.t_DtDef) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDefName dtb_u_u282); B_dData_dTuple.f_Tuple2_t2_u1 = (Core_dTerm.v_showTypeSig (((Elab_dMeta.v_zonkTerm dtb_u_u280) 0) (Elab_dTypes.v_dtDefType dtb_u_u282))) })) (Elab_dTypes.v_dtProgDefs dtb_u_u279))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u273)))
+) in dtb_u_u274)))
 
 # 257 "Vuna/Compiler/Driver/Dt/Repl.vuna"
-let v_dtGoalsSource = (fun (dtb_u_u282 : string) (dtb_u_u283 : string) (dtb_u_u284 : string) (dtb_u_u289 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u290 : string) (dtb_u_u291 : string) -> (Obj.repr ((fun (dtb_u_u296 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u299 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect dtb_u_u282) dtb_u_u289) dtb_u_u290) dtb_u_u291) dtb_u_u296) in (let dtb_u_u301 = (match dtb_u_u299 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u303) -> (Base_dDiag.C_Check_ErrC (dtb_u_u303))
-  | Base_dDiag.C_Check_OkC (dtb_u_u304) -> (match ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease dtb_u_u289)) dtb_u_u304) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u305) -> (Base_dDiag.C_Check_ErrC (dtb_u_u305))
-  | Base_dDiag.C_Check_OkC (dtb_u_u306) -> (Elab_dDriver.v_goalsOfProgram (Driver_dDt_dCore.v_dtProjectDecls (Driver_dDt_dCore.v_resolvedParts dtb_u_u306)))
+let v_dtGoalsSource = (fun (dtb_u_u283 : string) (dtb_u_u284 : string) (dtb_u_u285 : string) (dtb_u_u290 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u291 : string) (dtb_u_u292 : string) -> (Obj.repr ((fun (dtb_u_u297 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u300 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect dtb_u_u283) dtb_u_u290) dtb_u_u291) dtb_u_u292) dtb_u_u297) in (let dtb_u_u302 = (match dtb_u_u300 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u304) -> (Base_dDiag.C_Check_ErrC (dtb_u_u304))
+  | Base_dDiag.C_Check_OkC (dtb_u_u305) -> (match ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease dtb_u_u290)) dtb_u_u305) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u306) -> (Base_dDiag.C_Check_ErrC (dtb_u_u306))
+  | Base_dDiag.C_Check_OkC (dtb_u_u307) -> (Elab_dDriver.v_goalsOfProgram (Driver_dDt_dCore.v_dtProjectDecls (Driver_dDt_dCore.v_resolvedParts dtb_u_u307)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u301))))))
+) in dtb_u_u302))))))
 
 # 257 "Vuna/Compiler/Driver/Dt/Repl.vuna"
-let v_dtGoalsSource_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u299 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect nFs) ctx) label) source) _u_ueffTok) in (let dtb_u_u301 = (match dtb_u_u299 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u303) -> (Base_dDiag.C_Check_ErrC (dtb_u_u303))
-  | Base_dDiag.C_Check_OkC (dtb_u_u304) -> (match ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease ctx)) dtb_u_u304) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u305) -> (Base_dDiag.C_Check_ErrC (dtb_u_u305))
-  | Base_dDiag.C_Check_OkC (dtb_u_u306) -> (Elab_dDriver.v_goalsOfProgram (Driver_dDt_dCore.v_dtProjectDecls (Driver_dDt_dCore.v_resolvedParts dtb_u_u306)))
+let v_dtGoalsSource_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u300 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect nFs) ctx) label) source) _u_ueffTok) in (let dtb_u_u302 = (match dtb_u_u300 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u304) -> (Base_dDiag.C_Check_ErrC (dtb_u_u304))
+  | Base_dDiag.C_Check_OkC (dtb_u_u305) -> (match ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease ctx)) dtb_u_u305) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u306) -> (Base_dDiag.C_Check_ErrC (dtb_u_u306))
+  | Base_dDiag.C_Check_OkC (dtb_u_u307) -> (Elab_dDriver.v_goalsOfProgram (Driver_dDt_dCore.v_dtProjectDecls (Driver_dDt_dCore.v_resolvedParts dtb_u_u307)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u301)))
+) in dtb_u_u302)))
 
 # 271 "Vuna/Compiler/Driver/Dt/Repl.vuna"
-let v_dtElabSourceTolerant = (fun (dtb_u_u307 : string) (dtb_u_u308 : string) (dtb_u_u309 : string) (dtb_u_u314 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u315 : string) (dtb_u_u316 : string) -> (Obj.repr ((fun (dtb_u_u321 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u324 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect dtb_u_u307) dtb_u_u314) dtb_u_u315) dtb_u_u316) dtb_u_u321) in (let dtb_u_u326 = (match dtb_u_u324 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u328) -> (Base_dDiag.C_Check_ErrC (dtb_u_u328))
-  | Base_dDiag.C_Check_OkC (dtb_u_u329) -> (match ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease dtb_u_u314)) dtb_u_u329) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u330) -> (Base_dDiag.C_Check_ErrC (dtb_u_u330))
-  | Base_dDiag.C_Check_OkC (dtb_u_u331) -> (Elab_dDriver.v_elabOfProgramTolerant (Driver_dDt_dCore.v_dtProjectDecls (Driver_dDt_dCore.v_resolvedParts dtb_u_u331)))
+let v_dtElabSourceTolerant = (fun (dtb_u_u308 : string) (dtb_u_u309 : string) (dtb_u_u310 : string) (dtb_u_u315 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u316 : string) (dtb_u_u317 : string) -> (Obj.repr ((fun (dtb_u_u322 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u325 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect dtb_u_u308) dtb_u_u315) dtb_u_u316) dtb_u_u317) dtb_u_u322) in (let dtb_u_u327 = (match dtb_u_u325 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u329) -> (Base_dDiag.C_Check_ErrC (dtb_u_u329))
+  | Base_dDiag.C_Check_OkC (dtb_u_u330) -> (match ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease dtb_u_u315)) dtb_u_u330) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u331) -> (Base_dDiag.C_Check_ErrC (dtb_u_u331))
+  | Base_dDiag.C_Check_OkC (dtb_u_u332) -> (Elab_dDriver.v_elabOfProgramTolerant (Driver_dDt_dCore.v_dtProjectDecls (Driver_dDt_dCore.v_resolvedParts dtb_u_u332)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u326))))))
+) in dtb_u_u327))))))
 
 # 271 "Vuna/Compiler/Driver/Dt/Repl.vuna"
-let v_dtElabSourceTolerant_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u324 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect nFs) ctx) label) source) _u_ueffTok) in (let dtb_u_u326 = (match dtb_u_u324 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u328) -> (Base_dDiag.C_Check_ErrC (dtb_u_u328))
-  | Base_dDiag.C_Check_OkC (dtb_u_u329) -> (match ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease ctx)) dtb_u_u329) with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u330) -> (Base_dDiag.C_Check_ErrC (dtb_u_u330))
-  | Base_dDiag.C_Check_OkC (dtb_u_u331) -> (Elab_dDriver.v_elabOfProgramTolerant (Driver_dDt_dCore.v_dtProjectDecls (Driver_dDt_dCore.v_resolvedParts dtb_u_u331)))
+let v_dtElabSourceTolerant_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u325 = (((((Loader_dFlatten.v_loadModuleSource_u_udirect nFs) ctx) label) source) _u_ueffTok) in (let dtb_u_u327 = (match dtb_u_u325 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u329) -> (Base_dDiag.C_Check_ErrC (dtb_u_u329))
+  | Base_dDiag.C_Check_OkC (dtb_u_u330) -> (match ((Loader_dFlatten.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease ctx)) dtb_u_u330) with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u331) -> (Base_dDiag.C_Check_ErrC (dtb_u_u331))
+  | Base_dDiag.C_Check_OkC (dtb_u_u332) -> (Elab_dDriver.v_elabOfProgramTolerant (Driver_dDt_dCore.v_dtProjectDecls (Driver_dDt_dCore.v_resolvedParts dtb_u_u332)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u326)))
+) in dtb_u_u327)))
 
 # 284 "Vuna/Compiler/Driver/Dt/Repl.vuna"
-let v_dtGoalsSourceTolerant = (fun (dtb_u_u332 : string) (dtb_u_u333 : string) (dtb_u_u334 : string) (dtb_u_u339 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u340 : string) (dtb_u_u341 : string) -> (Obj.repr ((fun (dtb_u_u346 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u349 = (((((((v_dtElabSourceTolerant_u_udirect dtb_u_u332) dtb_u_u333) dtb_u_u334) dtb_u_u339) dtb_u_u340) dtb_u_u341) dtb_u_u346) in (let dtb_u_u351 = (match dtb_u_u349 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u353) -> (Base_dDiag.C_Check_ErrC (dtb_u_u353))
-  | Base_dDiag.C_Check_OkC (dtb_u_u354) -> (Base_dDiag.C_Check_OkC ((dtb_u_u354).Elab_dDriver.f_DtElabInfo_dtElabGoals))
+let v_dtGoalsSourceTolerant = (fun (dtb_u_u333 : string) (dtb_u_u334 : string) (dtb_u_u335 : string) (dtb_u_u340 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u341 : string) (dtb_u_u342 : string) -> (Obj.repr ((fun (dtb_u_u347 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u350 = (((((((v_dtElabSourceTolerant_u_udirect dtb_u_u333) dtb_u_u334) dtb_u_u335) dtb_u_u340) dtb_u_u341) dtb_u_u342) dtb_u_u347) in (let dtb_u_u352 = (match dtb_u_u350 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u354) -> (Base_dDiag.C_Check_ErrC (dtb_u_u354))
+  | Base_dDiag.C_Check_OkC (dtb_u_u355) -> (Base_dDiag.C_Check_OkC ((dtb_u_u355).Elab_dDriver.f_DtElabInfo_dtElabGoals))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u351))))))
+) in dtb_u_u352))))))
 
 # 284 "Vuna/Compiler/Driver/Dt/Repl.vuna"
-let v_dtGoalsSourceTolerant_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u349 = (((((((v_dtElabSourceTolerant_u_udirect nFs) nEnv) nProcess) ctx) label) source) _u_ueffTok) in (let dtb_u_u351 = (match dtb_u_u349 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u353) -> (Base_dDiag.C_Check_ErrC (dtb_u_u353))
-  | Base_dDiag.C_Check_OkC (dtb_u_u354) -> (Base_dDiag.C_Check_OkC ((dtb_u_u354).Elab_dDriver.f_DtElabInfo_dtElabGoals))
+let v_dtGoalsSourceTolerant_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (label : string) (source : string) _u_ueffTok -> (let dtb_u_u350 = (((((((v_dtElabSourceTolerant_u_udirect nFs) nEnv) nProcess) ctx) label) source) _u_ueffTok) in (let dtb_u_u352 = (match dtb_u_u350 with
+  | Base_dDiag.C_Check_ErrC (dtb_u_u354) -> (Base_dDiag.C_Check_ErrC (dtb_u_u354))
+  | Base_dDiag.C_Check_OkC (dtb_u_u355) -> (Base_dDiag.C_Check_OkC ((dtb_u_u355).Elab_dDriver.f_DtElabInfo_dtElabGoals))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u351)))
+) in dtb_u_u352)))

@@ -7,7 +7,7 @@ and t_TrivComment = { f_TrivComment_tcommKind : Frontend_dLexer.t_CKind; f_TrivC
 and t_CstKind = C_CstKind_CstFileKind | C_CstKind_CstModHeadKind | C_CstKind_CstImportKind | C_CstKind_CstFixityKind | C_CstKind_CstExportItemKind | C_CstKind_CstDeclKind | C_CstKind_CstCtorKind | C_CstKind_CstFieldKind | C_CstKind_CstMethodKind | C_CstKind_CstBindingKind | C_CstKind_CstAltKind | C_CstKind_CstExprKind | C_CstKind_CstPatKind | C_CstKind_CstDoStmtKind | C_CstKind_CstMacroKind
 and t_CstSurface = { f_CstSurface_cstParenDepth : int; f_CstSurface_cstBacktick : bool; f_CstSurface_cstSection : t_SectionShape B_dData_dMaybe.t_Maybe; f_CstSurface_cstInterpMulti : bool B_dData_dMaybe.t_Maybe; f_CstSurface_cstHoleTrees : t_CstNode B_dData_dList.t_List }
 and t_CstNode = C_CstNode_CstLeaf of (t_CstToken) | C_CstNode_CstBranch of (t_CstKind) * (int) * (Base_dSource.t_Span) * (t_CstSurface) * (t_CstSem B_dData_dMaybe.t_Maybe) * (t_CstNode B_dData_dList.t_List)
-and t_CstSem = C_CstSem_SemModHead of (Frontend_dAst.t_ModDecl) | C_CstSem_SemImport of (Frontend_dAst.t_Import) | C_CstSem_SemReexportImport of (Frontend_dAst.t_Import) * (Frontend_dAst.t_ExportItem B_dData_dList.t_List) | C_CstSem_SemExportNamespace of (Frontend_dAst.t_ExportItem) | C_CstSem_SemExportItem of (Frontend_dAst.t_ExportItem) | C_CstSem_SemFixity of (Frontend_dAst.t_FixityDecl) | C_CstSem_SemDecl of (Frontend_dAst.t_Decl) * (Frontend_dAst.t_ExportSpec B_dData_dMaybe.t_Maybe) * (Frontend_dAst.t_OpacitySpec B_dData_dMaybe.t_Maybe) | C_CstSem_SemCtor of (Frontend_dAst.t_Ctor) | C_CstSem_SemField of (Frontend_dAst.t_Field) | C_CstSem_SemMethod of (Frontend_dAst.t_ClassMethod) | C_CstSem_SemBinding of (Frontend_dAst.t_Binding) | C_CstSem_SemBindingSig of (string) * (Frontend_dAst.t_Expr) * (Frontend_dAst.t_NodeRef) | C_CstSem_SemAlt of (Frontend_dAst.t_Alt) | C_CstSem_SemExpr of (Frontend_dAst.t_Expr) | C_CstSem_SemPat of (Frontend_dAst.t_Pat) | C_CstSem_SemDoStmt of (Frontend_dAst.t_DoStmt) | C_CstSem_SemMacro of (string) * (int)
+and t_CstSem = C_CstSem_SemModHead of (Frontend_dAst.t_ModDecl) | C_CstSem_SemImport of (Frontend_dAst.t_Import) | C_CstSem_SemReexportImport of (Frontend_dAst.t_Import) * (Frontend_dAst.t_ExportItem B_dData_dList.t_List) | C_CstSem_SemExportNamespace of (Frontend_dAst.t_ExportItem) | C_CstSem_SemExportItem of (Frontend_dAst.t_ExportItem) | C_CstSem_SemFixity of (Frontend_dAst.t_FixityDecl) | C_CstSem_SemMacroDecl of (Frontend_dAst.t_MacroDecl) | C_CstSem_SemDecl of (Frontend_dAst.t_Decl) * (Frontend_dAst.t_ExportSpec B_dData_dMaybe.t_Maybe) * (Frontend_dAst.t_OpacitySpec B_dData_dMaybe.t_Maybe) | C_CstSem_SemCtor of (Frontend_dAst.t_Ctor) | C_CstSem_SemField of (Frontend_dAst.t_Field) | C_CstSem_SemMethod of (Frontend_dAst.t_ClassMethod) | C_CstSem_SemBinding of (Frontend_dAst.t_Binding) | C_CstSem_SemBindingSig of (string) * (Frontend_dAst.t_Expr) * (Frontend_dAst.t_NodeRef) | C_CstSem_SemAlt of (Frontend_dAst.t_Alt) | C_CstSem_SemExpr of (Frontend_dAst.t_Expr) | C_CstSem_SemPat of (Frontend_dAst.t_Pat) | C_CstSem_SemDoStmt of (Frontend_dAst.t_DoStmt) | C_CstSem_SemMacro of (string) * (int)
 and t_CstProjection = C_CstProjection_ProjBytes | C_CstProjection_ProjNodes
 and t_NodeEvent = C_NodeEvent_EvOpen of (t_CstKind) * (int) * (int) | C_NodeEvent_EvSem of (int) * (t_CstSem) | C_NodeEvent_EvClose of (int)
 and t_NestFrame = { f_NestFrame_nfKind : t_CstKind; f_NestFrame_nfId : int; f_NestFrame_nfStart : Base_dSource.t_Span; f_NestFrame_nfKids : t_CstNode B_dData_dList.t_List; f_NestFrame_nfSem : t_CstSem B_dData_dMaybe.t_Maybe }
@@ -146,42 +146,42 @@ let v_roundtripOk = (fun (s : string) -> (match (v_lexCst s) with
 # 377 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyCstSurface = { f_CstSurface_cstParenDepth = 0; f_CstSurface_cstBacktick = false; f_CstSurface_cstSection = B_dData_dMaybe.C_Maybe_Nothing; f_CstSurface_cstInterpMulti = B_dData_dMaybe.C_Maybe_Nothing; f_CstSurface_cstHoleTrees = B_dData_dList.C_List_Nil }
 
-# 433 "Vuna/Compiler/Frontend/Cst.vuna"
+# 435 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeSem = (fun (mc0 : t_CstNode) -> (match mc0 with
   | C_CstNode_CstBranch (dtb__25, dtb__26, dtb__27, dtb__28, dtb__29, dtb__30) -> dtb__29
   | C_CstNode_CstLeaf (dtb__31) -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 438 "Vuna/Compiler/Frontend/Cst.vuna"
+# 440 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeSpan = (fun (mc0 : t_CstNode) -> (match mc0 with
   | C_CstNode_CstBranch (dtb__32, dtb__33, dtb__34, dtb__35, dtb__36, dtb__37) -> dtb__34
   | C_CstNode_CstLeaf (dtb__38) -> (dtb__38).f_CstToken_cstSpan
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 443 "Vuna/Compiler/Frontend/Cst.vuna"
+# 445 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeSurface = (fun (mc0 : t_CstNode) -> (match mc0 with
   | C_CstNode_CstBranch (dtb__39, dtb__40, dtb__41, dtb__42, dtb__43, dtb__44) -> dtb__42
   | C_CstNode_CstLeaf (dtb__45) -> v_emptyCstSurface
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 448 "Vuna/Compiler/Frontend/Cst.vuna"
+# 450 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeId = (fun (mc0 : t_CstNode) -> (match mc0 with
   | C_CstNode_CstBranch (dtb__46, dtb__47, dtb__48, dtb__49, dtb__50, dtb__51) -> (B_dData_dMaybe.C_Maybe_Just (dtb__47))
   | C_CstNode_CstLeaf (dtb__52) -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 453 "Vuna/Compiler/Frontend/Cst.vuna"
+# 455 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeKind = (fun (mc0 : t_CstNode) -> (match mc0 with
   | C_CstNode_CstBranch (dtb__53, dtb__54, dtb__55, dtb__56, dtb__57, dtb__58) -> (B_dData_dMaybe.C_Maybe_Just (dtb__53))
   | C_CstNode_CstLeaf (dtb__59) -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 468 "Vuna/Compiler/Frontend/Cst.vuna"
+# 470 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_cstChildren = (fun (mc0 : t_CstProjection) (mc1 : t_CstNode) -> (match mc1 with
   | C_CstNode_CstBranch (dtb__60, dtb__61, dtb__62, dtb__63, dtb__64, dtb__65) -> (match mc0 with
   | C_CstProjection_ProjBytes -> dtb__65
@@ -192,23 +192,23 @@ let v_cstChildren = (fun (mc0 : t_CstProjection) (mc1 : t_CstNode) -> (match mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 480 "Vuna/Compiler/Frontend/Cst.vuna"
+# 482 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_cstWalkFuel = 1000000
 
-# 484 "Vuna/Compiler/Frontend/Cst.vuna"
+# 486 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeChildren = (fun (node : t_CstNode) -> ((v_cstChildren C_CstProjection_ProjBytes) node))
 
-# 488 "Vuna/Compiler/Frontend/Cst.vuna"
+# 490 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeChildrenAll = (fun (node : t_CstNode) -> ((v_cstChildren C_CstProjection_ProjNodes) node))
 
-# 492 "Vuna/Compiler/Frontend/Cst.vuna"
+# 494 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeToken = (fun (mc0 : t_CstNode) -> (match mc0 with
   | C_CstNode_CstBranch (dtb__67, dtb__68, dtb__69, dtb__70, dtb__71, dtb__72) -> B_dData_dMaybe.C_Maybe_Nothing
   | C_CstNode_CstLeaf (dtb__73) -> (B_dData_dMaybe.C_Maybe_Just (dtb__73))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 502 "Vuna/Compiler/Frontend/Cst.vuna"
+# 504 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_cstKindTag = (fun (mc0 : t_CstKind) -> (match mc0 with
   | C_CstKind_CstMacroKind -> "macro"
   | C_CstKind_CstDoStmtKind -> "doStmt"
@@ -228,57 +228,57 @@ let v_cstKindTag = (fun (mc0 : t_CstKind) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 498 "Vuna/Compiler/Frontend/Cst.vuna"
+# 500 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeKindTag = (fun (mc0 : t_CstNode) -> (match mc0 with
   | C_CstNode_CstBranch (dtb__74, dtb__75, dtb__76, dtb__77, dtb__78, dtb__79) -> (v_cstKindTag dtb__74)
   | C_CstNode_CstLeaf (dtb__80) -> "leaf"
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 546 "Vuna/Compiler/Frontend/Cst.vuna"
+# 548 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_spanFrom = (fun (a : Base_dSource.t_Span) (b : Base_dSource.t_Span) -> { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = (Base_dSource.v_spanStartLine a); Base_dSource.f_Span_spanStartCol = (Base_dSource.v_spanStartCol a); Base_dSource.f_Span_spanEndLine = (Base_dSource.v_spanEndLine b); Base_dSource.f_Span_spanEndCol = (Base_dSource.v_spanEndCol b); Base_dSource.f_Span_spanStartOffset = (Base_dSource.v_spanStartOffset a); Base_dSource.f_Span_spanEndOffset = (Base_dSource.v_spanEndOffset b) })
 
-# 558 "Vuna/Compiler/Frontend/Cst.vuna"
+# 560 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_degenerateSpan = { Base_dSource.f_Span_spanFile = ""; Base_dSource.f_Span_spanStartLine = 1; Base_dSource.f_Span_spanStartCol = 1; Base_dSource.f_Span_spanEndLine = 1; Base_dSource.f_Span_spanEndCol = 1; Base_dSource.f_Span_spanStartOffset = 0; Base_dSource.f_Span_spanEndOffset = 0 }
 
-# 562 "Vuna/Compiler/Frontend/Cst.vuna"
+# 564 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_lastSpanOfList = (fun (mc0 : Base_dSource.t_Span) (mc1 : Base_dSource.t_Span B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__81, dtb__82) -> ((v_lastSpanOfList dtb__81) dtb__82)
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 567 "Vuna/Compiler/Frontend/Cst.vuna"
+# 569 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_lastSpanOf = (fun (d : Base_dSource.t_Span) (kids : t_CstNode B_dData_dList.t_List) -> ((v_lastSpanOfList d) ((B_dData_dList.v_map v_nodeSpan) kids)))
 
-# 571 "Vuna/Compiler/Frontend/Cst.vuna"
+# 573 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_headSpan = (fun (mc0 : Base_dSource.t_Span) (mc1 : t_CstToken B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__83, dtb__84) -> (dtb__83).f_CstToken_cstSpan
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 576 "Vuna/Compiler/Frontend/Cst.vuna"
+# 578 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_finishFrame = (fun (f : t_NestFrame) -> (let kids = (B_dData_dList.v_reverse (f).f_NestFrame_nfKids) in (let endSp = ((v_lastSpanOf (f).f_NestFrame_nfStart) kids) in (C_CstNode_CstBranch ((f).f_NestFrame_nfKind, (f).f_NestFrame_nfId, ((v_spanFrom (f).f_NestFrame_nfStart) endSp), v_emptyCstSurface, (f).f_NestFrame_nfSem, kids)))))
 
-# 584 "Vuna/Compiler/Frontend/Cst.vuna"
+# 586 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pushLeaves = (fun (mc0 : t_CstNode B_dData_dList.t_List) (mc1 : t_NestFrame B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__85, dtb__86) -> (B_dData_dList.C_List__x58__x58_ ({ f_NestFrame_nfKind = (dtb__85).f_NestFrame_nfKind; f_NestFrame_nfId = (dtb__85).f_NestFrame_nfId; f_NestFrame_nfStart = (dtb__85).f_NestFrame_nfStart; f_NestFrame_nfKids = ((B_dData_dList.v_append (B_dData_dList.v_reverse mc0)) (dtb__85).f_NestFrame_nfKids); f_NestFrame_nfSem = (dtb__85).f_NestFrame_nfSem }, dtb__86))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 590 "Vuna/Compiler/Frontend/Cst.vuna"
+# 592 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pushInto = (fun (node : t_CstNode) (f : t_NestFrame) -> { f_NestFrame_nfKind = (f).f_NestFrame_nfKind; f_NestFrame_nfId = (f).f_NestFrame_nfId; f_NestFrame_nfStart = (f).f_NestFrame_nfStart; f_NestFrame_nfKids = (B_dData_dList.C_List__x58__x58_ (node, (f).f_NestFrame_nfKids)); f_NestFrame_nfSem = (f).f_NestFrame_nfSem })
 
-# 594 "Vuna/Compiler/Frontend/Cst.vuna"
+# 596 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_attachSem = (fun (mc0 : t_CstSem) (mc1 : t_NestFrame B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__87, dtb__88) -> (B_dData_dList.C_List__x58__x58_ ({ f_NestFrame_nfKind = (dtb__87).f_NestFrame_nfKind; f_NestFrame_nfId = (dtb__87).f_NestFrame_nfId; f_NestFrame_nfStart = (dtb__87).f_NestFrame_nfStart; f_NestFrame_nfKids = (dtb__87).f_NestFrame_nfKids; f_NestFrame_nfSem = (B_dData_dMaybe.C_Maybe_Just (mc0)) }, dtb__88))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 599 "Vuna/Compiler/Frontend/Cst.vuna"
+# 601 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_closeTopFrame = (fun (mc0 : t_NestFrame B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__89, dtb__90) -> (match dtb__90 with
   | B_dData_dList.C_List__x58__x58_ (dtb__91, dtb__92) -> (B_dData_dList.C_List__x58__x58_ (((v_pushInto (v_finishFrame dtb__89)) dtb__91), dtb__92))
@@ -289,14 +289,14 @@ let v_closeTopFrame = (fun (mc0 : t_NestFrame B_dData_dList.t_List) -> (match mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 605 "Vuna/Compiler/Frontend/Cst.vuna"
+# 607 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_nestFrameCount = (fun (mc0 : t_NestFrame B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__93, dtb__94) -> (1 + (v_nestFrameCount dtb__94))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 610 "Vuna/Compiler/Frontend/Cst.vuna"
+# 612 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_closeAllFrames = (fun (fuel : int) (frames : t_NestFrame B_dData_dList.t_List) -> (if (fuel <= 0) then frames else (let nd_uscrut2 = frames in (match nd_uscrut2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__95, dtb__96) -> (match dtb__96 with
   | B_dData_dList.C_List__x58__x58_ (dtb__97, dtb__98) -> ((v_closeAllFrames (fuel - 1)) (v_closeTopFrame frames))
@@ -305,7 +305,7 @@ let rec v_closeAllFrames = (fun (fuel : int) (frames : t_NestFrame B_dData_dList
   | _ -> frames
 ))))
 
-# 620 "Vuna/Compiler/Frontend/Cst.vuna"
+# 622 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_eventIndex = (fun (mc0 : t_NodeEvent) -> (match mc0 with
   | C_NodeEvent_EvClose (dtb__99) -> dtb__99
   | C_NodeEvent_EvSem (dtb__100, dtb__101) -> 0
@@ -313,7 +313,7 @@ let v_eventIndex = (fun (mc0 : t_NodeEvent) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 630 "Vuna/Compiler/Frontend/Cst.vuna"
+# 632 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_nestEvents = (fun (mc0 : t_CstToken B_dData_dList.t_List) (mc1 : int) (mc2 : t_NestFrame B_dData_dList.t_List) (mc3 : t_NodeEvent B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__105, dtb__106) -> (match dtb__105 with
   | C_NodeEvent_EvSem (dtb__107, dtb__108) -> ((((v_nestEvents mc0) mc1) ((v_attachSem dtb__108) mc2)) dtb__106)
@@ -328,27 +328,27 @@ let rec v_nestEvents = (fun (mc0 : t_CstToken B_dData_dList.t_List) (mc1 : int) 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 652 "Vuna/Compiler/Frontend/Cst.vuna"
+# 654 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_finishRoot = (fun (mc0 : Base_dSource.t_Span) (mc1 : t_NestFrame B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List_Nil -> (C_CstNode_CstBranch (C_CstKind_CstFileKind, 0, mc0, v_emptyCstSurface, B_dData_dMaybe.C_Maybe_Nothing, B_dData_dList.C_List_Nil))
   | B_dData_dList.C_List__x58__x58_ (dtb__115, dtb__116) -> (C_CstNode_CstBranch (C_CstKind_CstFileKind, (dtb__115).f_NestFrame_nfId, mc0, v_emptyCstSurface, (dtb__115).f_NestFrame_nfSem, (B_dData_dList.v_reverse (dtb__115).f_NestFrame_nfKids)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 657 "Vuna/Compiler/Frontend/Cst.vuna"
+# 659 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_tokenSpanOf = (fun (t : t_CstToken) -> (t).f_CstToken_cstSpan)
 
-# 661 "Vuna/Compiler/Frontend/Cst.vuna"
+# 663 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_tokensSpan = (fun (mc0 : t_CstToken B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__117, dtb__118) -> ((v_spanFrom (dtb__117).f_CstToken_cstSpan) ((v_lastSpanOfList (dtb__117).f_CstToken_cstSpan) ((B_dData_dList.v_map v_tokenSpanOf) dtb__118)))
   | B_dData_dList.C_List_Nil -> v_degenerateSpan
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 669 "Vuna/Compiler/Frontend/Cst.vuna"
+# 671 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nestToTree = (fun (toks : t_CstToken B_dData_dList.t_List) (events : t_NodeEvent B_dData_dList.t_List) -> (let root = { f_NestFrame_nfKind = C_CstKind_CstFileKind; f_NestFrame_nfId = 0; f_NestFrame_nfStart = ((v_headSpan v_degenerateSpan) toks); f_NestFrame_nfKids = B_dData_dList.C_List_Nil; f_NestFrame_nfSem = B_dData_dMaybe.C_Maybe_Nothing } in (let frames = ((((v_nestEvents toks) 0) (B_dData_dList.C_List__x58__x58_ (root, B_dData_dList.C_List_Nil))) events) in (let sp = (v_tokensSpan toks) in ((v_finishRoot sp) frames)))))
 
-# 679 "Vuna/Compiler/Frontend/Cst.vuna"
+# 681 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_holeRootOf = (fun (node : t_CstNode) -> (let nd_uscrut1 = (v_nodeChildren node) in (match nd_uscrut1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__119, dtb__120) -> (match dtb__120 with
   | B_dData_dList.C_List_Nil -> dtb__119
@@ -357,7 +357,7 @@ let v_holeRootOf = (fun (node : t_CstNode) -> (let nd_uscrut1 = (v_nodeChildren 
   | _ -> node
 )))
 
-# 721 "Vuna/Compiler/Frontend/Cst.vuna"
+# 723 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_lookupHoleTrees = (fun (mc0 : int) (mc1 : (int, t_CstNode B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__121, dtb__122) -> (match dtb__121 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__123; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__124 } -> (if (dtb__123 = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__124)) else ((v_lookupHoleTrees mc0) dtb__122))
@@ -367,50 +367,50 @@ let rec v_lookupHoleTrees = (fun (mc0 : int) (mc1 : (int, t_CstNode B_dData_dLis
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 741 "Vuna/Compiler/Frontend/Cst.vuna"
+# 743 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyKey = (0 - 1)
 
-# 738 "Vuna/Compiler/Frontend/Cst.vuna"
+# 740 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyParenTable = ((((B_dContainer_dHashMap.v_remove B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) v_emptyKey) (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_emptyKey; B_dData_dTuple.f_Tuple2_t2_u1 = 0 }, B_dData_dList.C_List_Nil))))
 
-# 744 "Vuna/Compiler/Frontend/Cst.vuna"
+# 746 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyFixityFacts = { f_FixityFacts_ffParens = v_emptyParenTable; f_FixityFacts_ffBackticks = B_dData_dList.C_List_Nil; f_FixityFacts_ffSections = B_dData_dList.C_List_Nil }
 
-# 755 "Vuna/Compiler/Frontend/Cst.vuna"
+# 757 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_parenDepthOfFacts = (fun (f : t_FixityFacts) (nid : int) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) nid) (f).f_FixityFacts_ffParens) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__125) -> dtb__125
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 765 "Vuna/Compiler/Frontend/Cst.vuna"
+# 767 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_lookupBacktick = (fun (mc0 : int) (mc1 : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__126, dtb__127) -> (if ((B_dData_dTuple_dOps.v_firstOf dtb__126) = mc0) then (B_dData_dTuple_dOps.v_secondOf dtb__126) else ((v_lookupBacktick mc0) dtb__127))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 762 "Vuna/Compiler/Frontend/Cst.vuna"
+# 764 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_backtickOfFacts = (fun (f : t_FixityFacts) (nid : int) -> ((v_lookupBacktick nid) (f).f_FixityFacts_ffBackticks))
 
-# 773 "Vuna/Compiler/Frontend/Cst.vuna"
+# 775 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_lookupSection = (fun (mc0 : int) (mc1 : (int, t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__128, dtb__129) -> (if ((B_dData_dTuple_dOps.v_firstOf dtb__128) = mc0) then (B_dData_dMaybe.C_Maybe_Just ((B_dData_dTuple_dOps.v_secondOf dtb__128))) else ((v_lookupSection mc0) dtb__129))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 770 "Vuna/Compiler/Frontend/Cst.vuna"
+# 772 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_sectionOfFacts = (fun (f : t_FixityFacts) (sp : Base_dSource.t_Span) -> ((v_lookupSection (Base_dSource.v_spanStartOffset sp)) (f).f_FixityFacts_ffSections))
 
-# 779 "Vuna/Compiler/Frontend/Cst.vuna"
+# 781 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_lookupInterp = (fun (mc0 : int) (mc1 : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__130, dtb__131) -> (if ((B_dData_dTuple_dOps.v_firstOf dtb__130) = mc0) then (B_dData_dTuple_dOps.v_secondOf dtb__130) else ((v_lookupInterp mc0) dtb__131))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 694 "Vuna/Compiler/Frontend/Cst.vuna"
+# 696 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_applySurfaceTree = (fun (mc0 : (int, int) B_dContainer_dHashMap.t_HashMap) (mc1 : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : (int, t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc4 : (int, t_CstNode B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : t_CstNode) -> (match mc5 with
   | C_CstNode_CstBranch (dtb__132, dtb__133, dtb__134, dtb__135, dtb__136, dtb__137) -> (let parenDepth = (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) dtb__133) mc0) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__139) -> dtb__139
@@ -425,15 +425,15 @@ let rec v_applySurfaceTree = (fun (mc0 : (int, int) B_dContainer_dHashMap.t_Hash
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 688 "Vuna/Compiler/Frontend/Cst.vuna"
+# 690 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nestToTreeWithSurface = (fun (toks : t_CstToken B_dData_dList.t_List) (events : t_NodeEvent B_dData_dList.t_List) (parenEntries : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (backticks : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (sections : (int, t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (interps : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (holeTrees : (int, t_CstNode B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (let parens = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) parenEntries) in ((((((v_applySurfaceTree parens) backticks) sections) interps) holeTrees) ((v_nestToTree toks) events))))
 
-# 788 "Vuna/Compiler/Frontend/Cst.vuna"
+# 790 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyFactEntries = { f_FactEntries_feParens = B_dData_dList.C_List_Nil; f_FactEntries_feBackticks = B_dData_dList.C_List_Nil; f_FactEntries_feSections = B_dData_dList.C_List_Nil }
 
-# 791 "Vuna/Compiler/Frontend/Cst.vuna"
+# 793 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_factsGo = (fun (fuel : int) (node : t_CstNode) (acc : t_FactEntries) -> (if (fuel <= 0) then acc else (((v_factsStep fuel) node) acc)))
-# 794 "Vuna/Compiler/Frontend/Cst.vuna"
+# 796 "Vuna/Compiler/Frontend/Cst.vuna"
 and v_factsStep = (fun (mc0 : int) (mc1 : t_CstNode) (mc2 : t_FactEntries) -> (match mc1 with
   | C_CstNode_CstBranch (dtb__141, dtb__142, dtb__143, dtb__144, dtb__145, dtb__146) -> (let acc1 = (if ((dtb__144).f_CstSurface_cstParenDepth > 0) then { mc2 with f_FactEntries_feParens = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__142; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__144).f_CstSurface_cstParenDepth }, (mc2).f_FactEntries_feParens)) } else mc2) in (let acc2 = (if (dtb__144).f_CstSurface_cstBacktick then { acc1 with f_FactEntries_feBackticks = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__142; B_dData_dTuple.f_Tuple2_t2_u1 = true }, (acc1).f_FactEntries_feBackticks)) } else acc1) in (let acc3 = (match (dtb__144).f_CstSurface_cstSection with
   | B_dData_dMaybe.C_Maybe_Just (dtb__147) -> { acc2 with f_FactEntries_feSections = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Base_dSource.v_spanStartOffset dtb__143); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__147 }, (acc2).f_FactEntries_feSections)) }
@@ -443,47 +443,47 @@ and v_factsStep = (fun (mc0 : int) (mc1 : t_CstNode) (mc2 : t_FactEntries) -> (m
   | C_CstNode_CstLeaf (dtb__148) -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
-# 811 "Vuna/Compiler/Frontend/Cst.vuna"
+# 813 "Vuna/Compiler/Frontend/Cst.vuna"
 and v_factsGoList = (fun (mc0 : int) (mc1 : t_CstNode B_dData_dList.t_List) (mc2 : t_FactEntries) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__149, dtb__150) -> (((v_factsGoList mc0) dtb__150) (((v_factsGo (mc0 - 1)) dtb__149) mc2))
   | B_dData_dList.C_List_Nil -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 748 "Vuna/Compiler/Frontend/Cst.vuna"
+# 750 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_fixityFactsOf = (fun (root : t_CstNode) -> (let entries = (((v_factsGo v_cstWalkFuel) root) v_emptyFactEntries) in { f_FixityFacts_ffParens = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (entries).f_FactEntries_feParens); f_FixityFacts_ffBackticks = (entries).f_FactEntries_feBackticks; f_FixityFacts_ffSections = (entries).f_FactEntries_feSections }))
 
-# 820 "Vuna/Compiler/Frontend/Cst.vuna"
+# 822 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_fixityFactsOfParts = (fun (parens : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (backticks : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (sections : (int, t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (holeRoots : t_CstNode B_dData_dList.t_List) -> (let holes = (((v_factsGoList v_cstWalkFuel) holeRoots) v_emptyFactEntries) in (let liveParens = ((B_dData_dList.v_filter (fun (p : (int, int) B_dData_dTuple.t_Tuple2) -> ((B_dData_dTuple_dOps.v_secondOf (Obj.magic p)) > 0))) parens) in (let liveBackticks = ((B_dData_dList.v_filter (fun (p : (int, bool) B_dData_dTuple.t_Tuple2) -> (B_dData_dTuple_dOps.v_secondOf (Obj.magic p)))) backticks) in (let parenEntries = ((B_dData_dList.v_append liveParens) (holes).f_FactEntries_feParens) in (let backtickEntries = ((B_dData_dList.v_append liveBackticks) (holes).f_FactEntries_feBackticks) in (let sectionEntries = ((B_dData_dList.v_append sections) (holes).f_FactEntries_feSections) in { f_FixityFacts_ffParens = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) parenEntries); f_FixityFacts_ffBackticks = backtickEntries; f_FixityFacts_ffSections = sectionEntries })))))))
 
-# 835 "Vuna/Compiler/Frontend/Cst.vuna"
+# 837 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_collectLeavesAt = (fun (fuel : int) (node : t_CstNode) -> (if (fuel <= 0) then B_dData_dList.C_List_Nil else (match node with
   | C_CstNode_CstLeaf (dtb__151) -> (B_dData_dList.C_List__x58__x58_ (dtb__151, B_dData_dList.C_List_Nil))
   | _ -> ((B_dData_dList.v_concatMap (v_collectLeavesAt (fuel - 1))) ((v_cstChildren C_CstProjection_ProjBytes) node))
 )))
 
-# 832 "Vuna/Compiler/Frontend/Cst.vuna"
+# 834 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_collectLeaves = (fun (node : t_CstNode) -> ((v_collectLeavesAt v_cstWalkFuel) node))
 
-# 851 "Vuna/Compiler/Frontend/Cst.vuna"
+# 853 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_nodeTableAt = (fun (fuel : int) (node : t_CstNode) -> (if (fuel <= 0) then B_dData_dList.C_List_Nil else (match node with
   | C_CstNode_CstLeaf (dtb__152) -> B_dData_dList.C_List_Nil
   | C_CstNode_CstBranch (dtb__153, dtb__154, dtb__155, dtb__156, dtb__157, dtb__158) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__154; B_dData_dTuple.f_Tuple2_t2_u1 = node }, ((B_dData_dList.v_concatMap (v_nodeTableAt (fuel - 1))) ((v_cstChildren C_CstProjection_ProjNodes) node))))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 846 "Vuna/Compiler/Frontend/Cst.vuna"
+# 848 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeTable = (fun (n : t_CstNode) -> ((v_nodeTableAt 1000000) n))
 
-# 862 "Vuna/Compiler/Frontend/Cst.vuna"
+# 864 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nodeIndex = (fun (tree : t_CstNode) -> (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (v_nodeTable tree)))
 
-# 878 "Vuna/Compiler/Frontend/Cst.vuna"
+# 880 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyIndexAcc = { f_IndexAcc_iaById = B_dData_dList.C_List_Nil; f_IndexAcc_iaBySpan = B_dData_dList.C_List_Nil }
 
-# 887 "Vuna/Compiler/Frontend/Cst.vuna"
+# 889 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_indexGo = (fun (fuel : int) (node : t_CstNode) (acc : t_IndexAcc) -> (if (fuel <= 0) then acc else (((v_indexStep fuel) node) acc)))
-# 890 "Vuna/Compiler/Frontend/Cst.vuna"
+# 892 "Vuna/Compiler/Frontend/Cst.vuna"
 and v_indexStep = (fun (mc0 : int) (mc1 : t_CstNode) (mc2 : t_IndexAcc) -> (match mc1 with
   | C_CstNode_CstBranch (dtb__159, dtb__160, dtb__161, dtb__162, dtb__163, dtb__164) -> (let hasIdFact = (if ((dtb__162).f_CstSurface_cstParenDepth > 0) then true else (dtb__162).f_CstSurface_cstBacktick) in (let hasSpanFact = (match (dtb__162).f_CstSurface_cstSection with
   | B_dData_dMaybe.C_Maybe_Just (dtb__165) -> true
@@ -497,44 +497,44 @@ and v_indexStep = (fun (mc0 : int) (mc1 : t_CstNode) (mc2 : t_IndexAcc) -> (matc
   | C_CstNode_CstLeaf (dtb__167) -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
-# 907 "Vuna/Compiler/Frontend/Cst.vuna"
+# 909 "Vuna/Compiler/Frontend/Cst.vuna"
 and v_indexGoList = (fun (mc0 : int) (mc1 : t_CstNode B_dData_dList.t_List) (mc2 : t_IndexAcc) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__168, dtb__169) -> (((v_indexGoList mc0) dtb__169) (((v_indexGo (mc0 - 1)) dtb__168) mc2))
   | B_dData_dList.C_List_Nil -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 881 "Vuna/Compiler/Frontend/Cst.vuna"
+# 883 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_cstIndexOf = (fun (root : t_CstNode) -> (let acc = (((v_indexGo v_cstWalkFuel) root) v_emptyIndexAcc) in { f_CstIndex_ciById = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (acc).f_IndexAcc_iaById); f_CstIndex_ciBySpan = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (acc).f_IndexAcc_iaBySpan) }))
 
-# 917 "Vuna/Compiler/Frontend/Cst.vuna"
+# 919 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyNodeTable = ((((B_dContainer_dHashMap.v_remove B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) v_emptyKey) (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_emptyKey; B_dData_dTuple.f_Tuple2_t2_u1 = (C_CstNode_CstBranch (C_CstKind_CstFileKind, v_emptyKey, Base_dSource.v_spanEmpty, v_emptyCstSurface, B_dData_dMaybe.C_Maybe_Nothing, B_dData_dList.C_List_Nil)) }, B_dData_dList.C_List_Nil))))
 
-# 912 "Vuna/Compiler/Frontend/Cst.vuna"
+# 914 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_emptyCstIndex = { f_CstIndex_ciById = v_emptyNodeTable; f_CstIndex_ciBySpan = v_emptyNodeTable }
 
-# 924 "Vuna/Compiler/Frontend/Cst.vuna"
+# 926 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_parenDepthOfIndex = (fun (ix : t_CstIndex) (nid : int) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) nid) (ix).f_CstIndex_ciById) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__170) -> (let s = (v_nodeSurface dtb__170) in (s).f_CstSurface_cstParenDepth)
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 934 "Vuna/Compiler/Frontend/Cst.vuna"
+# 936 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_backtickOfIndex = (fun (ix : t_CstIndex) (nid : int) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) nid) (ix).f_CstIndex_ciById) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__171) -> (let s = (v_nodeSurface dtb__171) in (s).f_CstSurface_cstBacktick)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 944 "Vuna/Compiler/Frontend/Cst.vuna"
+# 946 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_sectionOfIndex = (fun (ix : t_CstIndex) (sp : Base_dSource.t_Span) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (Base_dSource.v_spanStartOffset sp)) (ix).f_CstIndex_ciBySpan) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__172) -> (let s = (v_nodeSurface dtb__172) in (s).f_CstSurface_cstSection)
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 954 "Vuna/Compiler/Frontend/Cst.vuna"
+# 956 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_interpMultiOfIndex = (fun (ix : t_CstIndex) (sp : Base_dSource.t_Span) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) (Base_dSource.v_spanStartOffset sp)) (ix).f_CstIndex_ciBySpan) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__173) -> (let s = (v_nodeSurface dtb__173) in (let nd_uscrut5 = (s).f_CstSurface_cstInterpMulti in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__174) -> (if dtb__174 then true else false)
@@ -544,26 +544,26 @@ let v_interpMultiOfIndex = (fun (ix : t_CstIndex) (sp : Base_dSource.t_Span) -> 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 969 "Vuna/Compiler/Frontend/Cst.vuna"
+# 971 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_renderCstTreeAt = (fun (fuel : int) (node : t_CstNode) -> (if (fuel <= 0) then "" else (match node with
   | C_CstNode_CstLeaf (dtb__175) -> (B_dData_dList.dtp_concatMany (v_renderParts dtb__175))
   | _ -> (B_dData_dList.dtp_concatMany ((B_dData_dList.v_map (v_renderCstTreeAt (fuel - 1))) ((v_cstChildren C_CstProjection_ProjBytes) node)))
 )))
 
-# 966 "Vuna/Compiler/Frontend/Cst.vuna"
+# 968 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_renderCstTree = (fun (node : t_CstNode) -> ((v_renderCstTreeAt v_cstWalkFuel) node))
 
-# 989 "Vuna/Compiler/Frontend/Cst.vuna"
+# 991 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_anchorRefsAt = (fun (keep : (t_CstKind) -> bool) (fuel : int) (node : t_CstNode) -> (if (fuel <= 0) then B_dData_dList.C_List_Nil else (match node with
   | C_CstNode_CstLeaf (dtb__176) -> B_dData_dList.C_List_Nil
   | C_CstNode_CstBranch (dtb__177, dtb__178, dtb__179, dtb__180, dtb__181, dtb__182) -> ((B_dData_dList.v_append (if (keep dtb__177) then (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__178; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__179 }, B_dData_dList.C_List_Nil)) else B_dData_dList.C_List_Nil)) ((B_dData_dList.v_concatMap ((v_anchorRefsAt keep) (fuel - 1))) ((v_cstChildren C_CstProjection_ProjBytes) node)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 986 "Vuna/Compiler/Frontend/Cst.vuna"
+# 988 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_anchorRefsOfTree = (fun (keep : (t_CstKind) -> bool) (node : t_CstNode) -> (((v_anchorRefsAt keep) v_cstWalkFuel) node))
 
-# 1009 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1011 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_sectionOpOf = (fun (mc0 : t_SectionShape) -> (match mc0 with
   | C_SectionShape_SectionRight (dtb__183) -> dtb__183
   | C_SectionShape_SectionLeft (dtb__184) -> dtb__184
@@ -571,13 +571,13 @@ let v_sectionOpOf = (fun (mc0 : t_SectionShape) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1040 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1042 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_openFrame = (fun (kind : t_CstKind) (nid : int) (at : int) (first : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) (prev : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) -> { f_ParenFrame_pfKind = kind; f_ParenFrame_pfId = nid; f_ParenFrame_pfOpen = at; f_ParenFrame_pfFirst = first; f_ParenFrame_pfPrev = prev; f_ParenFrame_pfKids = 0; f_ParenFrame_pfKidKind = B_dData_dMaybe.C_Maybe_Nothing; f_ParenFrame_pfKidOpen = 0; f_ParenFrame_pfKidEnd = 0; f_ParenFrame_pfKidStructDepth = 0 })
 
-# 1044 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1046 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_addKid = (fun (kind : t_CstKind) (open_ : int) (end_ : int) (structD : int) (f : t_ParenFrame) -> { f_ParenFrame_pfKind = (f).f_ParenFrame_pfKind; f_ParenFrame_pfId = (f).f_ParenFrame_pfId; f_ParenFrame_pfOpen = (f).f_ParenFrame_pfOpen; f_ParenFrame_pfFirst = (f).f_ParenFrame_pfFirst; f_ParenFrame_pfPrev = (f).f_ParenFrame_pfPrev; f_ParenFrame_pfKids = ((f).f_ParenFrame_pfKids + 1); f_ParenFrame_pfKidKind = (B_dData_dMaybe.C_Maybe_Just (kind)); f_ParenFrame_pfKidOpen = open_; f_ParenFrame_pfKidEnd = end_; f_ParenFrame_pfKidStructDepth = structD })
 
-# 1064 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1066 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_isOpenParen = (fun (mc0 : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__186) -> (match dtb__186 with
   | Frontend_dLexer.C_Tok_TSym (dtb__187) -> (if (dtb__187 = "(") then true else false)
@@ -586,7 +586,7 @@ let v_isOpenParen = (fun (mc0 : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) ->
   | _ -> false
 ))
 
-# 1068 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1070 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_isCloseParen = (fun (mc0 : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__188) -> (match dtb__188 with
   | Frontend_dLexer.C_Tok_TSym (dtb__189) -> (if (dtb__189 = ")") then true else false)
@@ -595,7 +595,7 @@ let v_isCloseParen = (fun (mc0 : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) -
   | _ -> false
 ))
 
-# 1050 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1052 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_isParenFrame = (fun (endIdx : int) (lastTok : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) (f : t_ParenFrame) -> (match (f).f_ParenFrame_pfKind with
   | C_CstKind_CstExprKind -> (if ((f).f_ParenFrame_pfKids = 1) then (let nd_uscrut3 = (f).f_ParenFrame_pfKidKind in (match nd_uscrut3 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__190) -> (match dtb__190 with
@@ -607,30 +607,30 @@ let v_isParenFrame = (fun (endIdx : int) (lastTok : Frontend_dLexer.t_Tok B_dDat
   | _ -> false
 ))
 
-# 1072 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1074 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_isExprFrame = (fun (mc0 : t_CstKind) -> (match mc0 with
   | C_CstKind_CstExprKind -> true
   | _ -> false
 ))
 
-# 1077 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1079 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_adjacentParenDepth = (fun (kind : t_CstKind) (prev : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) (next : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) -> (if (if (if (v_isExprFrame kind) then (v_isOpenParen prev) else false) then (v_isCloseParen next) else false) then 1 else 0))
 
-# 1082 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1084 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_consumeParen = (fun (n : int) (last : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (if (n <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = toks; B_dData_dTuple.f_Tuple2_t2_u1 = last } else (match toks with
   | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = last }
   | B_dData_dList.C_List__x58__x58_ (dtb__191, dtb__192) -> (((v_consumeParen (n - 1)) (B_dData_dMaybe.C_Maybe_Just ((dtb__191).Frontend_dLexer.f_PTok_ptokTok))) dtb__192)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1091 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1093 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_headTokOf = (fun (mc0 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__193, dtb__194) -> (B_dData_dMaybe.C_Maybe_Just ((dtb__193).Frontend_dLexer.f_PTok_ptokTok))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1096 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1098 "Vuna/Compiler/Frontend/Cst.vuna"
 let rec v_parenWalk = (fun (mc0 : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : t_ParenFrame B_dData_dList.t_List) (mc2 : int) (mc3 : Frontend_dLexer.t_Tok B_dData_dMaybe.t_Maybe) (mc4 : Frontend_dLexer.t_PTok B_dData_dList.t_List) (mc5 : t_NodeEvent B_dData_dList.t_List) -> (match mc5 with
   | B_dData_dList.C_List__x58__x58_ (dtb__195, dtb__196) -> (match dtb__195 with
   | C_NodeEvent_EvClose (dtb__197) -> (let step = (((v_consumeParen (dtb__197 - mc2)) mc3) mc4) in (let live = (B_dData_dTuple_dOps.v_firstOf step) in (let last2 = (B_dData_dTuple_dOps.v_secondOf step) in (match mc1 with
@@ -650,7 +650,7 @@ let rec v_parenWalk = (fun (mc0 : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dLi
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1125 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1127 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_parenEntriesOf = (fun (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (events : t_NodeEvent B_dData_dList.t_List) -> ((((((v_parenWalk B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) 0) B_dData_dMaybe.C_Maybe_Nothing) toks) events))
 
 # 62 "Vuna/Compiler/Frontend/Cst.vuna"
@@ -773,151 +773,151 @@ let v_cstHoleTrees = (fun (p : t_CstSurface) -> (match p with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 538 "Vuna/Compiler/Frontend/Cst.vuna"
+# 540 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nfKind = (fun (p : t_NestFrame) -> (match p with
   | { f_NestFrame_nfKind = dtb__289; f_NestFrame_nfId = dtb__290; f_NestFrame_nfStart = dtb__291; f_NestFrame_nfKids = dtb__292; f_NestFrame_nfSem = dtb__293 } -> dtb__289
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 539 "Vuna/Compiler/Frontend/Cst.vuna"
+# 541 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nfId = (fun (p : t_NestFrame) -> (match p with
   | { f_NestFrame_nfKind = dtb__294; f_NestFrame_nfId = dtb__295; f_NestFrame_nfStart = dtb__296; f_NestFrame_nfKids = dtb__297; f_NestFrame_nfSem = dtb__298 } -> dtb__295
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 540 "Vuna/Compiler/Frontend/Cst.vuna"
+# 542 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nfStart = (fun (p : t_NestFrame) -> (match p with
   | { f_NestFrame_nfKind = dtb__299; f_NestFrame_nfId = dtb__300; f_NestFrame_nfStart = dtb__301; f_NestFrame_nfKids = dtb__302; f_NestFrame_nfSem = dtb__303 } -> dtb__301
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 541 "Vuna/Compiler/Frontend/Cst.vuna"
+# 543 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nfKids = (fun (p : t_NestFrame) -> (match p with
   | { f_NestFrame_nfKind = dtb__304; f_NestFrame_nfId = dtb__305; f_NestFrame_nfStart = dtb__306; f_NestFrame_nfKids = dtb__307; f_NestFrame_nfSem = dtb__308 } -> dtb__307
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 542 "Vuna/Compiler/Frontend/Cst.vuna"
+# 544 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_nfSem = (fun (p : t_NestFrame) -> (match p with
   | { f_NestFrame_nfKind = dtb__309; f_NestFrame_nfId = dtb__310; f_NestFrame_nfStart = dtb__311; f_NestFrame_nfKids = dtb__312; f_NestFrame_nfSem = dtb__313 } -> dtb__313
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 731 "Vuna/Compiler/Frontend/Cst.vuna"
+# 733 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_ffParens = (fun (p : t_FixityFacts) -> (match p with
   | { f_FixityFacts_ffParens = dtb__314; f_FixityFacts_ffBackticks = dtb__315; f_FixityFacts_ffSections = dtb__316 } -> dtb__314
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 732 "Vuna/Compiler/Frontend/Cst.vuna"
+# 734 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_ffBackticks = (fun (p : t_FixityFacts) -> (match p with
   | { f_FixityFacts_ffParens = dtb__317; f_FixityFacts_ffBackticks = dtb__318; f_FixityFacts_ffSections = dtb__319 } -> dtb__318
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 733 "Vuna/Compiler/Frontend/Cst.vuna"
+# 735 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_ffSections = (fun (p : t_FixityFacts) -> (match p with
   | { f_FixityFacts_ffParens = dtb__320; f_FixityFacts_ffBackticks = dtb__321; f_FixityFacts_ffSections = dtb__322 } -> dtb__322
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 783 "Vuna/Compiler/Frontend/Cst.vuna"
+# 785 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_feParens = (fun (p : t_FactEntries) -> (match p with
   | { f_FactEntries_feParens = dtb__323; f_FactEntries_feBackticks = dtb__324; f_FactEntries_feSections = dtb__325 } -> dtb__323
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 784 "Vuna/Compiler/Frontend/Cst.vuna"
+# 786 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_feBackticks = (fun (p : t_FactEntries) -> (match p with
   | { f_FactEntries_feParens = dtb__326; f_FactEntries_feBackticks = dtb__327; f_FactEntries_feSections = dtb__328 } -> dtb__327
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 785 "Vuna/Compiler/Frontend/Cst.vuna"
+# 787 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_feSections = (fun (p : t_FactEntries) -> (match p with
   | { f_FactEntries_feParens = dtb__329; f_FactEntries_feBackticks = dtb__330; f_FactEntries_feSections = dtb__331 } -> dtb__331
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 870 "Vuna/Compiler/Frontend/Cst.vuna"
+# 872 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_ciById = (fun (p : t_CstIndex) -> (match p with
   | { f_CstIndex_ciById = dtb__332; f_CstIndex_ciBySpan = dtb__333 } -> dtb__332
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 871 "Vuna/Compiler/Frontend/Cst.vuna"
+# 873 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_ciBySpan = (fun (p : t_CstIndex) -> (match p with
   | { f_CstIndex_ciById = dtb__334; f_CstIndex_ciBySpan = dtb__335 } -> dtb__335
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 874 "Vuna/Compiler/Frontend/Cst.vuna"
+# 876 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_iaById = (fun (p : t_IndexAcc) -> (match p with
   | { f_IndexAcc_iaById = dtb__336; f_IndexAcc_iaBySpan = dtb__337 } -> dtb__336
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 875 "Vuna/Compiler/Frontend/Cst.vuna"
+# 877 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_iaBySpan = (fun (p : t_IndexAcc) -> (match p with
   | { f_IndexAcc_iaById = dtb__338; f_IndexAcc_iaBySpan = dtb__339 } -> dtb__339
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1028 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1030 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfKind = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__340; f_ParenFrame_pfId = dtb__341; f_ParenFrame_pfOpen = dtb__342; f_ParenFrame_pfFirst = dtb__343; f_ParenFrame_pfPrev = dtb__344; f_ParenFrame_pfKids = dtb__345; f_ParenFrame_pfKidKind = dtb__346; f_ParenFrame_pfKidOpen = dtb__347; f_ParenFrame_pfKidEnd = dtb__348; f_ParenFrame_pfKidStructDepth = dtb__349 } -> dtb__340
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1029 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1031 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfId = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__350; f_ParenFrame_pfId = dtb__351; f_ParenFrame_pfOpen = dtb__352; f_ParenFrame_pfFirst = dtb__353; f_ParenFrame_pfPrev = dtb__354; f_ParenFrame_pfKids = dtb__355; f_ParenFrame_pfKidKind = dtb__356; f_ParenFrame_pfKidOpen = dtb__357; f_ParenFrame_pfKidEnd = dtb__358; f_ParenFrame_pfKidStructDepth = dtb__359 } -> dtb__351
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1030 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1032 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfOpen = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__360; f_ParenFrame_pfId = dtb__361; f_ParenFrame_pfOpen = dtb__362; f_ParenFrame_pfFirst = dtb__363; f_ParenFrame_pfPrev = dtb__364; f_ParenFrame_pfKids = dtb__365; f_ParenFrame_pfKidKind = dtb__366; f_ParenFrame_pfKidOpen = dtb__367; f_ParenFrame_pfKidEnd = dtb__368; f_ParenFrame_pfKidStructDepth = dtb__369 } -> dtb__362
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1031 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1033 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfFirst = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__370; f_ParenFrame_pfId = dtb__371; f_ParenFrame_pfOpen = dtb__372; f_ParenFrame_pfFirst = dtb__373; f_ParenFrame_pfPrev = dtb__374; f_ParenFrame_pfKids = dtb__375; f_ParenFrame_pfKidKind = dtb__376; f_ParenFrame_pfKidOpen = dtb__377; f_ParenFrame_pfKidEnd = dtb__378; f_ParenFrame_pfKidStructDepth = dtb__379 } -> dtb__373
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1032 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1034 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfPrev = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__380; f_ParenFrame_pfId = dtb__381; f_ParenFrame_pfOpen = dtb__382; f_ParenFrame_pfFirst = dtb__383; f_ParenFrame_pfPrev = dtb__384; f_ParenFrame_pfKids = dtb__385; f_ParenFrame_pfKidKind = dtb__386; f_ParenFrame_pfKidOpen = dtb__387; f_ParenFrame_pfKidEnd = dtb__388; f_ParenFrame_pfKidStructDepth = dtb__389 } -> dtb__384
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1033 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1035 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfKids = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__390; f_ParenFrame_pfId = dtb__391; f_ParenFrame_pfOpen = dtb__392; f_ParenFrame_pfFirst = dtb__393; f_ParenFrame_pfPrev = dtb__394; f_ParenFrame_pfKids = dtb__395; f_ParenFrame_pfKidKind = dtb__396; f_ParenFrame_pfKidOpen = dtb__397; f_ParenFrame_pfKidEnd = dtb__398; f_ParenFrame_pfKidStructDepth = dtb__399 } -> dtb__395
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1034 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1036 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfKidKind = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__400; f_ParenFrame_pfId = dtb__401; f_ParenFrame_pfOpen = dtb__402; f_ParenFrame_pfFirst = dtb__403; f_ParenFrame_pfPrev = dtb__404; f_ParenFrame_pfKids = dtb__405; f_ParenFrame_pfKidKind = dtb__406; f_ParenFrame_pfKidOpen = dtb__407; f_ParenFrame_pfKidEnd = dtb__408; f_ParenFrame_pfKidStructDepth = dtb__409 } -> dtb__406
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1035 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1037 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfKidOpen = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__410; f_ParenFrame_pfId = dtb__411; f_ParenFrame_pfOpen = dtb__412; f_ParenFrame_pfFirst = dtb__413; f_ParenFrame_pfPrev = dtb__414; f_ParenFrame_pfKids = dtb__415; f_ParenFrame_pfKidKind = dtb__416; f_ParenFrame_pfKidOpen = dtb__417; f_ParenFrame_pfKidEnd = dtb__418; f_ParenFrame_pfKidStructDepth = dtb__419 } -> dtb__417
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1036 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1038 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfKidEnd = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__420; f_ParenFrame_pfId = dtb__421; f_ParenFrame_pfOpen = dtb__422; f_ParenFrame_pfFirst = dtb__423; f_ParenFrame_pfPrev = dtb__424; f_ParenFrame_pfKids = dtb__425; f_ParenFrame_pfKidKind = dtb__426; f_ParenFrame_pfKidOpen = dtb__427; f_ParenFrame_pfKidEnd = dtb__428; f_ParenFrame_pfKidStructDepth = dtb__429 } -> dtb__428
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1037 "Vuna/Compiler/Frontend/Cst.vuna"
+# 1039 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_pfKidStructDepth = (fun (p : t_ParenFrame) -> (match p with
   | { f_ParenFrame_pfKind = dtb__430; f_ParenFrame_pfId = dtb__431; f_ParenFrame_pfOpen = dtb__432; f_ParenFrame_pfFirst = dtb__433; f_ParenFrame_pfPrev = dtb__434; f_ParenFrame_pfKids = dtb__435; f_ParenFrame_pfKidKind = dtb__436; f_ParenFrame_pfKidOpen = dtb__437; f_ParenFrame_pfKidEnd = dtb__438; f_ParenFrame_pfKidStructDepth = dtb__439 } -> dtb__439
   | _ -> failwith "DT: impossible branch"
