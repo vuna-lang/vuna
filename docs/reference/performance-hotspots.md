@@ -231,6 +231,20 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     `contentAddress`/`sha256` 改成对分片流增量计算（`sha256OfParts`，纯 vuna、摘要不变可对拍），
     名字解析则仍需要一张按名字的表。
 
+12. **实例一致性与 unused-import 名字集（gh#719，已修）**：两处重复扫描。
+    - `findInstanceClash` 过去每加一个实例就扫全部已见实例，并对跨类头做
+      `anyInstanceExact`/`anyInstanceOverlap`；`headsOverlap` 每对具体头还会建 meta。
+      `dtInstKey` 是 `class#digest`，不同类的 head 不可能重叠 → 先按类前缀过滤，
+      `hasInstKey`/`hasInstSym` 仍扫全量保留符号冲突语义。`vuna.elab.instheads`
+      **35.44M → 7.30M words（−79.4%）**。
+    - `unusedImportWarnings` 先建 `sourceRefs`/`names0` 列表再 `HashMap.ofNames`；
+      `declGlobalNames` 还重复跑 `declRefNames`。改为直接折叠进 `HashMap String Bool`，
+      import 使用判定不再 `map exportTargetOf` 建中间列表。`vuna.resolve.warn.names`
+      **43.80M → 35.56M words（−18.8%）**。
+    冷 `check packages/compiler`（stage1，空 store）合计 **allocated_words 7.828 →
+    7.539 GB（−3.7%）**、minor GC **1117 → 1083**；同窗口墙钟 ~4.0 → ~3.8 s。
+    `91_duplicate_instance` / `95_overlapping_instance` 诊断逐字不变。
+
 ### 2.1 elab 内部的结构性开销（当前处置与读数）
 
 精化器本身的耗时集中在 `conv`/`force`/`infer`，但有几处「与规模相乘的结构开销」不在这条
