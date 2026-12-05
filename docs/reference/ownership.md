@@ -38,12 +38,17 @@ GC 回收内存的时机仍不确定；native/wasm/OCaml 都如此。
 （`Base.Effect.Core` / `Base.Effect.Exn`）把 release 注册到 handler 的 cleanup 栈，
 **use 里任意效应 abort 都会执行 release**。它作用于效应动作，不作用于纯值。
 
-### 1.3 逃逸
+### 1.3 逃逸（已封印）
 
-`withRegion : (Region -> a) -> a` 的 `a` 可以是 `Region` 本身：把令牌返回出去只会让它
-错过作用域释放（内存仍由 GC 持有，不是 use-after-free）。编译期完全拒绝需要
-rank-2 / existential 封印（生成性 region 参数），当前类型系统没有；这是 P2 纯路径自动
-drop 的硬前置。
+`withRegion : {a : Type} -> ({s : Type} -> (1 r : Region s) -> a) -> a`。body 对类型级
+参数 `s` 隐式全称量化，elaborator 把隐式 lambda binder 当刚性类型变量检查，因此返回
+类型 `a` 不能提到 `s`：令牌既不能直接返回，也不能经 helper / 线性包装返回
+（`TC_TypeMismatch`，`expected …, got s`）。这是 ST 风格的生成性参数，用现有的依赖 Pi +
+隐式 binder 实现，不需要新的类型系统原语；`s` 运行时 0 擦除。
+
+线性再保证令牌恰好消费一次，两者合起来：`withRegion` 内的缓冲一定在 `finish` /
+`release` 处被消费。回归锁 `compiler/typed/Typed/RegionSeal.vuna`。语言级 rank-2 值
+多态与通用 `Base.ST` 仍未做（gh#105 / gh#97），需要时另立设计。
 
 ## 2. 设计问题
 
@@ -56,8 +61,9 @@ drop 的硬前置。
 3. **隐式析构 / 仿射值**：允许 binder 不消费，由编译器插入 drop。
 
 取舍：1 已可用，成本最低，作为协议的下界；2 在 Eff 路径上已经由 `bracket` 提供，
-纯路径要等封印；3 需要给 `Rig` 增加「至多一次」（仿射）或让 drop 可从类型推导，
-牵动用量检查与擦除，收益不足以先做。
+纯路径的「作用域结束」在封印后由线性消费保证（令牌必须被 `finish` / `release` 消费）；
+3 需要给 `Rig` 增加「至多一次」（仿射）或让 drop 可从类型推导，牵动用量检查与擦除，
+收益不足以先做。
 
 **drop 不能做成类型类**：类型类实例方法的形参默认 ω，线性值传不进去（[qtt.md](qtt.md) §9、
 gh#97）；擦除后也没有运行时字典可选析构。因此释放函数按具体资源类型定义。
@@ -94,9 +100,9 @@ memory 版本；WasmGC 数组本身不扫描 payload，收益主要是 GC 记账
 
 | 编号 | 决策 | 理由 |
 | --- | --- | --- |
-| D-own1 | drop 先做**显式**（`release`），作用域自动 drop 排在封印之后 | Eff 路径已有 `bracket`；纯路径缺 rank-2 |
+| D-own1 | drop 先做**显式**（`release`）；封印后令牌必须在 body 内消费，释放点确定 | 线性保证恰好消费一次；不需要隐式析构 |
 | D-own2 | 不引入析构器 / RC；释放是具体类型的显式函数 | 类型类装不进线性值；RC 与 D3 冲突 |
-| D-own3 | 纯路径自动 drop 的前置是生成性 region 参数（rank-2 / existential），单独立项 | 否则 `withRegion` 逃逸无法拒绝 |
+| D-own3 | 封印用 phantom 参数 + 隐式 type-lambda 在库层落地；语言级 rank-2 只在需要通用 `ST` / 借用时评估 | 现有依赖 Pi 已经提供生成性检查，无需新原语 |
 | D-own4 | 非 GC 堆按后端推进，先 native；OCaml 保持 `bytes` | 三端语义不变，只换存储来源 |
 | D-own5 | 线性值不产生环；ω 句柄的环仍归 GC | 线性消费规则 + payload 无指针 |
 | D-own6 | drop 的语义是「不可再读 + 可在该点回收」，不承诺立即归还 OS | allocator 可缓存 |
@@ -106,9 +112,10 @@ memory 版本；WasmGC 数组本身不扫描 payload，收益主要是 GC 记账
 | 阶段 | 内容 | 验收 |
 | --- | --- | --- |
 | P2.0（本文） | 设计口径 + `Region.release` 显式 drop 点 | 文档 + 现有测试；不改变运行时语义 |
-| P2.1 | native region payload 走 `mmap` / `munmap`，句柄改 leaf | region 重负载程序在 native 上 GC `top_heap` / 收集次数不再随 region 大小增长；三端输出一致 |
-| P2.2 | wasm payload 评估（linear memory 或维持 WasmGC） | 只有在 P2.1 证明收益、且 wasm 有对应读数时启动 |
-| P2.3 | 生成性 region 参数（封印）→ 纯路径作用域自动 drop；仿射值评估 | 逃逸在类型层被拒；`withRegion` 可在返回点释放 |
+| P2.1 | 封印：`Region s` phantom + 隐式 type-lambda（gh#711） | 逃逸在类型层被拒；`RegionSeal` 回归锁 |
+| P2.2 | native region payload 走 `mmap` / `munmap`，句柄改 leaf（gh#709） | native GC `top_heap` / 收集次数不再随 region 大小增长；三端输出一致 |
+| P2.3 | wasm payload 评估（linear memory 或维持 WasmGC） | 只有在 P2.2 证明收益、且 wasm 有对应读数时启动 |
+| P2.4 | 语言级 rank-2 / 仿射值（按需） | 需要通用 `ST` / 借用时再设计 |
 
 每阶段的收益用现有 GC 口径（`alloc_bytes` / `gc_collections` / `live` / `top_heap` /
 RSS，见 [performance.md](performance.md)）说明，不新建独立基准程序。
