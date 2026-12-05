@@ -79,22 +79,22 @@ let v_backendPath = (fun (dir : string) (target : string) -> (String.concat "" [
 
 # 63 "Vuna/Compiler/Driver/Target.vuna"
 let rec v_searchBackend = (fun (dtb_u_u57 : string) (dtb_u_u58 : string) (dtb_u_u62 : string B_dData_dList.t_List) (dtb_u_u63 : string) -> (match dtb_u_u62 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u64, dtb_u_u65) -> (if (dtb_u_u64 = "") then ((((v_searchBackend dtb_u_u57) dtb_u_u58) dtb_u_u65) dtb_u_u63) else (Obj.repr ((fun (dtb_u_u70 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u73 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u58) ((v_backendPath dtb_u_u64) dtb_u_u63)) dtb_u_u70) in (if dtb_u_u73 then (let dtb_u_u75 = (B_dData_dMaybe.C_Maybe_Just (((v_backendPath dtb_u_u64) dtb_u_u63))) in dtb_u_u75) else ((Obj.magic ((((v_searchBackend dtb_u_u57) dtb_u_u58) dtb_u_u65) dtb_u_u63)) dtb_u_u70)))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u64, dtb_u_u65) -> (if (dtb_u_u64 = "") then ((((v_searchBackend dtb_u_u57) dtb_u_u58) dtb_u_u65) dtb_u_u63) else (Obj.repr ((fun (dtb_u_u70 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u73 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u58) ((v_backendPath dtb_u_u64) dtb_u_u63)) dtb_u_u70) in (if dtb_u_u73 then (let dtb_u_u75 = (B_dData_dMaybe.C_Maybe_Just (((v_backendPath dtb_u_u64) dtb_u_u63))) in dtb_u_u75) else (((((v_searchBackend_u_udirect dtb_u_u57) dtb_u_u58) dtb_u_u65) dtb_u_u63) dtb_u_u70)))))))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u78 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u79 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u78))))
   | _ -> failwith "DT: impossible branch"
 ))
 # 63 "Vuna/Compiler/Driver/Target.vuna"
 and v_searchBackend_u_udirect = (fun (nEnv : string) (nFs : string) (mc0 : string B_dData_dList.t_List) (mc1 : string) _u_ueffTok -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb_u_u64, dtb_u_u65) -> (if (dtb_u_u64 = "") then ((Obj.magic ((((v_searchBackend nEnv) nFs) dtb_u_u65) mc1)) _u_ueffTok) else (let dtb_u_u73 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) ((v_backendPath dtb_u_u64) mc1)) _u_ueffTok) in (if dtb_u_u73 then (let dtb_u_u75 = (B_dData_dMaybe.C_Maybe_Just (((v_backendPath dtb_u_u64) mc1))) in dtb_u_u75) else ((Obj.magic ((((v_searchBackend nEnv) nFs) dtb_u_u65) mc1)) _u_ueffTok))))
+  | B_dData_dList.C_List__x58__x58_ (dtb_u_u64, dtb_u_u65) -> (if (dtb_u_u64 = "") then (((((v_searchBackend_u_udirect nEnv) nFs) dtb_u_u65) mc1) _u_ueffTok) else (let dtb_u_u73 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) ((v_backendPath dtb_u_u64) mc1)) _u_ueffTok) in (if dtb_u_u73 then (let dtb_u_u75 = (B_dData_dMaybe.C_Maybe_Just (((v_backendPath dtb_u_u64) mc1))) in dtb_u_u75) else (((((v_searchBackend_u_udirect nEnv) nFs) dtb_u_u65) mc1) _u_ueffTok))))
   | B_dData_dList.C_List_Nil -> (let dtb_u_u78 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u78)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 53 "Vuna/Compiler/Driver/Target.vuna"
-let v_findBackend = (fun (dtb_u_u80 : string) (dtb_u_u81 : string) (dtb_u_u85 : string) -> (Obj.repr ((fun (dtb_u_u90 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u93 = ((B_dEffect_dEnv.v_envExecPath_u_udirect dtb_u_u80) dtb_u_u90) in (let dtb_u_u101 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect dtb_u_u80) "VUNA_EXEC_PATH") dtb_u_u90) in ((Obj.magic ((((v_searchBackend dtb_u_u80) dtb_u_u81) ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ((v_dirOf dtb_u_u93), B_dData_dList.C_List_Nil))) (v_execDirs dtb_u_u101))) dtb_u_u85)) dtb_u_u90)))))))
+let v_findBackend = (fun (dtb_u_u80 : string) (dtb_u_u81 : string) (dtb_u_u85 : string) -> (Obj.repr ((fun (dtb_u_u90 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u93 = ((B_dEffect_dEnv.v_envExecPath_u_udirect dtb_u_u80) dtb_u_u90) in (let dtb_u_u101 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect dtb_u_u80) "VUNA_EXEC_PATH") dtb_u_u90) in (((((v_searchBackend_u_udirect dtb_u_u80) dtb_u_u81) ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ((v_dirOf dtb_u_u93), B_dData_dList.C_List_Nil))) (v_execDirs dtb_u_u101))) dtb_u_u85) dtb_u_u90)))))))
 
 # 53 "Vuna/Compiler/Driver/Target.vuna"
-let v_findBackend_u_udirect = (fun (nEnv : string) (nFs : string) (target : string) _u_ueffTok -> (let dtb_u_u93 = ((B_dEffect_dEnv.v_envExecPath_u_udirect nEnv) _u_ueffTok) in (let dtb_u_u101 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect nEnv) "VUNA_EXEC_PATH") _u_ueffTok) in ((Obj.magic ((((v_searchBackend nEnv) nFs) ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ((v_dirOf dtb_u_u93), B_dData_dList.C_List_Nil))) (v_execDirs dtb_u_u101))) target)) _u_ueffTok))))
+let v_findBackend_u_udirect = (fun (nEnv : string) (nFs : string) (target : string) _u_ueffTok -> (let dtb_u_u93 = ((B_dEffect_dEnv.v_envExecPath_u_udirect nEnv) _u_ueffTok) in (let dtb_u_u101 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect nEnv) "VUNA_EXEC_PATH") _u_ueffTok) in (((((v_searchBackend_u_udirect nEnv) nFs) ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ ((v_dirOf dtb_u_u93), B_dData_dList.C_List_Nil))) (v_execDirs dtb_u_u101))) target) _u_ueffTok))))
 
 # 234 "Vuna/Compiler/Driver/Target.vuna"
 let v_irPathOf = (fun (outDir : string) (target : string) -> (String.concat "" [outDir; "/.vuna-ir-"; target]))
@@ -121,14 +121,14 @@ let v_runBackend_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : str
 let v_dispatchWith = (fun (nFs : string) (nEnv : string) (nProcess : string) (target : string) (bin : string) (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) (outDir : string) -> ((((((((v_runBackend nFs) nEnv) nProcess) target) bin) (Vuna_dIr_dCodec.v_encodeProgram program)) printResult) outDir))
 
 # 108 "Vuna/Compiler/Driver/Target.vuna"
-let v_dispatchWith_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (target : string) (bin : string) (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) (outDir : string) _u_ueffTok -> ((Obj.magic ((((((((v_runBackend nFs) nEnv) nProcess) target) bin) (Vuna_dIr_dCodec.v_encodeProgram program)) printResult) outDir)) _u_ueffTok))
+let v_dispatchWith_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (target : string) (bin : string) (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) (outDir : string) _u_ueffTok -> (((((((((v_runBackend_u_udirect nFs) nEnv) nProcess) target) bin) (Vuna_dIr_dCodec.v_encodeProgram program)) printResult) outDir) _u_ueffTok))
 
 # 88 "Vuna/Compiler/Driver/Target.vuna"
 let v_dispatch = (fun (dtb_u_u321 : string) (dtb_u_u322 : string) (dtb_u_u323 : string) (dtb_u_u328 : string) (dtb_u_u329 : Vuna_dIr_dModel.t_IrProgram) (dtb_u_u330 : bool) (dtb_u_u331 : string) -> (let dtb_u_u332 = (if (dtb_u_u328 = "ocaml") then dtb_u_u329 else (v_stripLocProgram dtb_u_u329)) in (match ((Vuna_dIr_dValidate.v_validateTarget dtb_u_u328) (dtb_u_u332).Vuna_dIr_dModel.f_IrProgram_irProgUnit) with
   | Base_dDiag.C_Check_ErrC (dtb_u_u333) -> (let dtb_u_u335 = (Base_dDiag.C_Check_ErrC (dtb_u_u333)) in (Obj.repr ((fun (dtb_u_u336 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u335))))
   | Base_dDiag.C_Check_OkC (dtb_u_u337) -> (Obj.repr ((fun (dtb_u_u342 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u345 = ((((v_findBackend_u_udirect dtb_u_u322) dtb_u_u321) dtb_u_u328) dtb_u_u342) in (match dtb_u_u345 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u347 = (Base_dDiag.C_Check_ErrC ((v_missingBackendDiag dtb_u_u328))) in dtb_u_u347)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u349) -> ((Obj.magic ((((((((v_dispatchWith dtb_u_u321) dtb_u_u322) dtb_u_u323) dtb_u_u328) dtb_u_u349) dtb_u_u332) dtb_u_u330) dtb_u_u331)) dtb_u_u342)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u349) -> (((((((((v_dispatchWith_u_udirect dtb_u_u321) dtb_u_u322) dtb_u_u323) dtb_u_u328) dtb_u_u349) dtb_u_u332) dtb_u_u330) dtb_u_u331) dtb_u_u342)
   | _ -> failwith "DT: impossible branch"
 )))))
   | _ -> failwith "DT: impossible branch"
@@ -139,7 +139,7 @@ let v_dispatch_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : strin
   | Base_dDiag.C_Check_ErrC (dtb_u_u333) -> (let dtb_u_u335 = (Base_dDiag.C_Check_ErrC (dtb_u_u333)) in dtb_u_u335)
   | Base_dDiag.C_Check_OkC (dtb_u_u337) -> (let dtb_u_u345 = ((((v_findBackend_u_udirect nEnv) nFs) target) _u_ueffTok) in (match dtb_u_u345 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u347 = (Base_dDiag.C_Check_ErrC ((v_missingBackendDiag target))) in dtb_u_u347)
-  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u349) -> ((Obj.magic ((((((((v_dispatchWith nFs) nEnv) nProcess) target) dtb_u_u349) dtb_u_u332) printResult) outDir)) _u_ueffTok)
+  | B_dData_dMaybe.C_Maybe_Just (dtb_u_u349) -> (((((((((v_dispatchWith_u_udirect nFs) nEnv) nProcess) target) dtb_u_u349) dtb_u_u332) printResult) outDir) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -150,7 +150,7 @@ let v_compileBackend = (fun (dtb_u_u350 : string) (dtb_u_u351 : string) (dtb_u_u
   | Base_dDiag.C_Check_ErrC (dtb_u_u378) -> (let dtb_u_u380 = (Base_dDiag.C_Check_ErrC (dtb_u_u378)) in dtb_u_u380)
   | Base_dDiag.C_Check_OkC (dtb_u_u382) -> (let dtb_u_u383 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u382) in (match (((Lowering_dProgram.v_lowerProgramCheckedOf ((dtb_u_u383).Driver_dDt_dCheck.f_CheckedPackage_checkedProgram).Elab_dTypes.f_DtProgram_dtProgDatas) ((dtb_u_u383).Driver_dDt_dCheck.f_CheckedPackage_checkedProgram).Elab_dTypes.f_DtProgram_dtProgDefs) ((dtb_u_u383).Driver_dDt_dCheck.f_CheckedPackage_checkedProgram).Elab_dTypes.f_DtProgram_dtProgGlobals) with
   | Base_dDiag.C_Check_ErrC (dtb_u_u384) -> (let dtb_u_u386 = (Base_dDiag.C_Check_ErrC (dtb_u_u384)) in dtb_u_u386)
-  | Base_dDiag.C_Check_OkC (dtb_u_u388) -> ((Obj.magic (((((((v_dispatch dtb_u_u350) dtb_u_u351) dtb_u_u352) dtb_u_u358) dtb_u_u388) dtb_u_u360) dtb_u_u361)) dtb_u_u366)
+  | Base_dDiag.C_Check_OkC (dtb_u_u388) -> ((((((((v_dispatch_u_udirect dtb_u_u350) dtb_u_u351) dtb_u_u352) dtb_u_u358) dtb_u_u388) dtb_u_u360) dtb_u_u361) dtb_u_u366)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -161,7 +161,7 @@ let v_compileBackend_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess :
   | Base_dDiag.C_Check_ErrC (dtb_u_u378) -> (let dtb_u_u380 = (Base_dDiag.C_Check_ErrC (dtb_u_u378)) in dtb_u_u380)
   | Base_dDiag.C_Check_OkC (dtb_u_u382) -> (let dtb_u_u383 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u382) in (match (((Lowering_dProgram.v_lowerProgramCheckedOf ((dtb_u_u383).Driver_dDt_dCheck.f_CheckedPackage_checkedProgram).Elab_dTypes.f_DtProgram_dtProgDatas) ((dtb_u_u383).Driver_dDt_dCheck.f_CheckedPackage_checkedProgram).Elab_dTypes.f_DtProgram_dtProgDefs) ((dtb_u_u383).Driver_dDt_dCheck.f_CheckedPackage_checkedProgram).Elab_dTypes.f_DtProgram_dtProgGlobals) with
   | Base_dDiag.C_Check_ErrC (dtb_u_u384) -> (let dtb_u_u386 = (Base_dDiag.C_Check_ErrC (dtb_u_u384)) in dtb_u_u386)
-  | Base_dDiag.C_Check_OkC (dtb_u_u388) -> ((Obj.magic (((((((v_dispatch nFs) nEnv) nProcess) target) dtb_u_u388) printResult) outDir)) _u_ueffTok)
+  | Base_dDiag.C_Check_OkC (dtb_u_u388) -> ((((((((v_dispatch_u_udirect nFs) nEnv) nProcess) target) dtb_u_u388) printResult) outDir) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"

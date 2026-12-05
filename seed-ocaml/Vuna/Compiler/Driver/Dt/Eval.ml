@@ -216,7 +216,7 @@ let v_dtEvalTestEntry_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess 
 )))))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u284)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Obj.magic (((((v_dtEvalTestEntryFull nFs) nEnv) nProcess) mc0) mc1)) _u_ueffTok)
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_dtEvalTestEntryFull_u_udirect nFs) nEnv) nProcess) mc0) mc1) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))
 

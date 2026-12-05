@@ -8,7 +8,7 @@ let v_textHash = (fun (s : string) -> (Base_dHash.v_contentKey s))
 let v_collectVunaMeta = (fun (nFs : string) (dir : string) -> ((((Base_dWalk.v_collectFilesEff nFs) Frontend_dPackages_dSource.v_skipSourceDir) (fun (name : string) -> ((B_dData_dString.v_endsWith ".vuna") name))) dir))
 
 # 32 "Vuna/Compiler/Driver/Compile/Scan.vuna"
-let v_collectVunaMeta_u_udirect = (fun (nFs : string) (dir : string) _u_ueffTok -> ((Obj.magic ((((Base_dWalk.v_collectFilesEff nFs) Frontend_dPackages_dSource.v_skipSourceDir) (fun (dtb_u_u6 : string) -> ((B_dData_dString.v_endsWith ".vuna") dtb_u_u6))) dir)) _u_ueffTok))
+let v_collectVunaMeta_u_udirect = (fun (nFs : string) (dir : string) _u_ueffTok -> (((((Base_dWalk.v_collectFilesEff_u_udirect nFs) Frontend_dPackages_dSource.v_skipSourceDir) (fun (dtb_u_u6 : string) -> ((B_dData_dString.v_endsWith ".vuna") dtb_u_u6))) dir) _u_ueffTok))
 
 # 35 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_dropPrefixMeta = (fun (prefix : string) (s : string) -> (if ((B_dData_dString.v_startsWith prefix) s) then (((B_dData_dString.v_substring (B_dData_dString.v_byteLength prefix)) (bi_natSub (B_dData_dString.v_byteLength s) (B_dData_dString.v_byteLength prefix))) s) else s))
@@ -62,10 +62,10 @@ let v_scanModEff_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (pe : Loade
 ))))))
 
 # 91 "Vuna/Compiler/Driver/Compile/Scan.vuna"
-let v_scanRootEff = (fun (dtb_u_u59 : string) (dtb_u_u62 : t_ScanMode) (dtb_u_u63 : Loader_dClosure.t_ClosurePkg) (dtb_u_u64 : Frontend_dPackages_dPkg.t_Root) (dtb_u_u65 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u70 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u73 = (((v_collectVunaMeta_u_udirect dtb_u_u59) (Frontend_dPackages_dPkg.v_rootDir dtb_u_u64)) dtb_u_u70) in ((Obj.magic ((Base_dWalk.v_mapEff (fun (dtb_u_u74 : string) -> (((((v_scanModEff dtb_u_u59) dtb_u_u62) dtb_u_u63) dtb_u_u64) dtb_u_u74))) dtb_u_u73)) dtb_u_u70))))))
+let v_scanRootEff = (fun (dtb_u_u59 : string) (dtb_u_u62 : t_ScanMode) (dtb_u_u63 : Loader_dClosure.t_ClosurePkg) (dtb_u_u64 : Frontend_dPackages_dPkg.t_Root) (dtb_u_u65 : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u70 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u73 = (((v_collectVunaMeta_u_udirect dtb_u_u59) (Frontend_dPackages_dPkg.v_rootDir dtb_u_u64)) dtb_u_u70) in (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u74 : string) -> (((((v_scanModEff dtb_u_u59) dtb_u_u62) dtb_u_u63) dtb_u_u64) dtb_u_u74))) dtb_u_u73) dtb_u_u70))))))
 
 # 91 "Vuna/Compiler/Driver/Compile/Scan.vuna"
-let v_scanRootEff_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (pe : Loader_dClosure.t_ClosurePkg) (root : Frontend_dPackages_dPkg.t_Root) (_uacc : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u73 = (((v_collectVunaMeta_u_udirect nFs) (Frontend_dPackages_dPkg.v_rootDir root)) _u_ueffTok) in ((Obj.magic ((Base_dWalk.v_mapEff (fun (dtb_u_u74 : string) -> (((((v_scanModEff nFs) mode) pe) root) dtb_u_u74))) dtb_u_u73)) _u_ueffTok)))
+let v_scanRootEff_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (pe : Loader_dClosure.t_ClosurePkg) (root : Frontend_dPackages_dPkg.t_Root) (_uacc : Loader_dClosure.t_ClosureMod B_dData_dList.t_List) _u_ueffTok -> (let dtb_u_u73 = (((v_collectVunaMeta_u_udirect nFs) (Frontend_dPackages_dPkg.v_rootDir root)) _u_ueffTok) in (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u74 : string) -> (((((v_scanModEff nFs) mode) pe) root) dtb_u_u74))) dtb_u_u73) _u_ueffTok)))
 
 # 73 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_scanRootsEff = (fun (dtb_u_u75 : string) (dtb_u_u78 : t_ScanMode) (dtb_u_u79 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (dtb_u_u80 : Loader_dClosure.t_ClosurePkg B_dData_dList.t_List) -> (Obj.repr ((fun (dtb_u_u85 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u93 = (((Base_dWalk.v_mapEff_u_udirect (fun (dtb_u_u88 : Frontend_dPackages_dPkg.t_Root) -> (match dtb_u_u78 with
@@ -93,4 +93,4 @@ let v_scanRootsEff_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (roots : 
 let v_closureModsEff = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosure.t_ClosurePkg B_dData_dList.t_List) -> ((((v_scanRootsEff nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) pkgs))
 
 # 118 "Vuna/Compiler/Driver/Compile/Scan.vuna"
-let v_closureModsEff_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosure.t_ClosurePkg B_dData_dList.t_List) _u_ueffTok -> ((Obj.magic ((((v_scanRootsEff nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) pkgs)) _u_ueffTok))
+let v_closureModsEff_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosure.t_ClosurePkg B_dData_dList.t_List) _u_ueffTok -> (((((v_scanRootsEff_u_udirect nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) pkgs) _u_ueffTok))
