@@ -149,16 +149,33 @@ lastSegGo name i fuel =
     lastSegGo name (i - 1) (fuel - 1)
 
 -- | 名字的**模块前缀**（`Base.Class.Monad.fmap` → `Base.Class.Monad`；无点时返回 `""`）。
+-- 从右往左扫最后一个 `.`，只分配前缀本身，不切整串、不建段表。
 export prefixOfName : String -> String
-prefixOfName name =
-  case splitLastDot (splitOnDot name) of
-    (revSegs, _) => joinDots revSegs
+prefixOfName name = prefixOfNameGo name (strLength name - 1) (strLength name + 1)
+
+-- | `prefixOfName` 的右到左扫描（`fuel` 只用于终止性检查）。
+prefixOfNameGo : String -> Int -> Int -> String
+prefixOfNameGo name i fuel =
+  if fuel <= 0 then
+    ""
+  else if i < 0 then
+    ""
+  else if strAt name i == 46 then strSubstring 0 i name else prefixOfNameGo name (i - 1) (fuel - 1)
 
 -- | 用 `/` 拼接文件路径段；空列表得空串，单段原样返回。
+-- 分片形式（差列表）：顶层只 `strConcatMany` 一次，避免逐层 `${x}/${...}` 拷贝。
 export joinSlashes : List String -> String
-joinSlashes [] = ""
-joinSlashes [x] = x
-joinSlashes (x :: rest) = "${x}/${joinSlashes rest}"
+joinSlashes xs = strConcatMany (slashParts xs)
+
+-- | `/` 分片的差列表（首个段不加分隔符）。
+slashParts : List String -> List String
+slashParts [] = []
+slashParts (x :: rest) = x :: slashRest rest
+
+-- | `/` 分片的差列表（每个后续段前加分隔符）。
+slashRest : List String -> List String
+slashRest [] = []
+slashRest (x :: rest) = "/" :: x :: slashRest rest
 
 -- | 用 ` -> ` 拼接类型/签名片段（展示用）；空列表得空串，单段原样返回。
 export joinArrows : List String -> String
@@ -169,16 +186,17 @@ joinArrows (x :: rest) = "${x} -> ${joinArrows rest}"
 -- | 路径拆分：返回去掉最后一段的目录与最后一段（无 "/" 时目录为 ""）。
 -- 编译器驱动（创建输出文件父目录）与 doc 共用，因此放在 Base 而不是工具模块。
 export splitPath : String -> (String, String)
-splitPath path = splitPathChars (strUnpack path) []
+splitPath path = splitPathAt path 0 (strLength path)
 
--- | `splitPath` 的码点级实现：遇 `/`（47）即切成目录与剩余（含最后一段）。
-splitPathChars : List Int -> List Int -> (String, String)
-splitPathChars [] acc =
-  let
-    chars = reverse acc
-  in ("", strPack chars)
-splitPathChars (c :: rest) acc =
-  if c == 47 then (strPack (reverse acc), strPack rest) else splitPathChars rest (c :: acc)
+-- | `splitPath` 的索引实现：遇第一个 `/`（47）即切成目录与剩余（含最后一段）。
+splitPathAt : String -> Int -> Int -> (String, String)
+splitPathAt path i n =
+  if i >= n then
+    ("", path)
+  else if strAt path i == 47 then
+    (strSubstring 0 i path, strSubstring (i + 1) (n - i - 1) path)
+  else
+    splitPathAt path (i + 1) n
 
 -- | 取路径最后一段（文件名/模块名），等价 `secondOf (splitPath path)`。
 export baseName : String -> String
