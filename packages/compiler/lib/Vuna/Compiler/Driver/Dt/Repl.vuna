@@ -160,7 +160,7 @@ dtInferDefTypes ctx program targets defSource =
   else
     case parseSource "<repl>" defSource of
       ErrC e => pure (ErrC e)
-      OkC (SourceFile hdr _ _ defDecls _ _ _) =>
+      OkC (SourceFile hdr _ _ _ defDecls _ _ _) =>
         case hdr of
           Just _ => pure (err "自动签名不支持模块文件")
           Nothing =>

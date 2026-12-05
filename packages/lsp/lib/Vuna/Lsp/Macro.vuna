@@ -6,13 +6,19 @@
 -- 使用的展开函数，不另写一份宏模板。
 module Vuna.Lsp.Macro where
 
+import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk as AstWalk
+import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Macro
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Loader.Expand
+import Vuna.Compiler.Loader.Fixity
+import Vuna.Compiler.Loader.Macro
+import Vuna.Compiler.Loader.Modules
+import Vuna.Compiler.Loader.Resolve
 import Vuna.Fmt.Comment as FmtComment
 import Vuna.Fmt.Doc as FmtDoc
 import Vuna.Fmt.Expr as FmtExpr
@@ -74,13 +80,56 @@ macroHoverBody uri sf call =
     name = macroCallName call
     args = macroArgsOf sf (spanStartOffset (macroCallSpan call)) name
     scope = scopeOf uri sf
-    header = "**${name}!** — built-in macro"
-  in case expandCallExpr scope name args (macroCallRef call) of
-    ErrC e => "**${name}!**\n\nNo expansion: ${diagText e}"
-    OkC expanded =>
+  in case localMacroOf sf name of
+    Just _ => localMacroHover sf scope name args call
+    Nothing =>
       let
-        text = FmtDoc.render 100 (FmtExpr.renderExpr [] FmtComment.emptyFmtCtx expanded)
-      in "${header}\n\nExpands to:\n\n```vuna\n${text}\n```\n\nBuilt-in macros have no source definition; go to definition is empty."
+        header = "**${name}!** — built-in macro"
+      in case expandCallExpr scope name args (macroCallRef call) of
+        ErrC e => "**${name}!**\n\nNo expansion: ${diagText e}"
+        OkC expanded =>
+          let
+            text = FmtDoc.render 100 (FmtExpr.renderExpr [] FmtComment.emptyFmtCtx expanded)
+          in "${header}\n\nExpands to:\n\n```vuna\n${text}\n```\n\nBuilt-in macros have no source definition; go to definition is empty."
+
+-- 本文件声明的宏：用最小上下文（无 import）试展开；模板引用外部名字时只给说明。
+-- | 本文件声明的宏的 hover：尽量用最小上下文展开，失败时只给说明。
+localMacroHover : SourceFile -> String -> String -> List Expr -> MacroCall -> String
+localMacroHover sf scope name args call =
+  let
+    header = "**${name}!** — user-defined macro (defined in this file)"
+    site =
+      MacroSite
+        scope
+        scope
+        scope
+        []
+        (namespacesOfWithTbl False (HashMap.fromList []) [] [])
+        []
+        (tableOf emptyFixityFacts [])
+  in case processDecls site sf.sourceFileMacros of
+    ErrC _ =>
+      "${header}\n\nExpansion is resolved with the module's imports; run `vuna check` for the checked result."
+    OkC defs =>
+      case buildTable [defs] of
+        ErrC _ =>
+          "${header}\n\nExpansion is resolved with the module's imports; run `vuna check` for the checked result."
+        OkC table =>
+          case expandCallExprWith (MacroEnv table []) scope table name args (macroCallRef call) of
+            ErrC e => "${header}\n\nNo expansion: ${diagText e}"
+            OkC expanded =>
+              let
+                text = FmtDoc.render 100 (FmtExpr.renderExpr [] FmtComment.emptyFmtCtx expanded)
+              in "${header}\n\nExpands to:\n\n```vuna\n${text}\n```"
+
+-- | 本文件里是否有同名宏声明。
+localMacroOf : SourceFile -> String -> Maybe MacroDecl
+localMacroOf sf name = localMacroGo sf.sourceFileMacros name
+
+-- | 在声明表里找同名宏。
+localMacroGo : List MacroDecl -> String -> Maybe MacroDecl
+localMacroGo [] _ = Nothing
+localMacroGo (d :: rest) name = if d.macroName == name then Just d else localMacroGo rest name
 
 -- | 内部：模块名（无 module 头时用文件基名，与入口文件的 scope 口径一致）。
 scopeOf : String -> SourceFile -> String

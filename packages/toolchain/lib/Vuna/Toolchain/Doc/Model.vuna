@@ -369,7 +369,7 @@ buildModuleWith pkg path _source parsed looked =
     ErrC e => (env2, err "${path}: cannot load package fixity context: ${diagText e}")
     OkC programFixities =>
       case parsed.parsedFile of
-        SourceFile hdr _imports fx decls0 _ _ _ =>
+        SourceFile hdr _imports fx _ decls0 _ _ _ =>
           case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
             ErrC e => (env2, err "${path}: ${diagText e}")
             OkC decls =>

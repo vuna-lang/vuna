@@ -193,6 +193,20 @@ export record FixityDecl(..) where
 export fixitySpan : FixityDecl -> Span
 fixitySpan d = nodeRefSpan d.fixityRef
 
+-- 宏声明（`macro name p1 p2 = body`）。
+-- 与 fixity 同一条轨道：只进入 `SourceFile.macros` / `Module.macros`，**不进入 `Decl`**；
+-- `Loader.Macro` 在名字解析前把调用展开成普通表达式。`macroParams` 是语法洞的名字，
+-- `macroBody` 是定义点的模板（定义期改名 / 限定后由接口缓存携带）。
+export record MacroDecl(..) where
+  macroName : String
+  macroParams : List String
+  macroBody : Expr
+  macroRef : NodeRef
+
+export macroDeclSpan : MacroDecl -> Span
+-- | 宏声明的位置。
+macroDeclSpan d = nodeRefSpan d.macroRef
+
 -- do 语句：`pat <- expr` 或裸表达式；最后一条必须是裸表达式。
 export data DoStmt(..) : Type where
   DBind : Pat -> Expr -> NodeRef -> DoStmt
@@ -297,6 +311,7 @@ export record SourceFile(..) where
   sourceFileModDecl : Maybe ModDecl
   sourceFileImports : List Import
   sourceFileFixities : List FixityDecl
+  sourceFileMacros : List MacroDecl
   sourceFileDecls : List Decl
   -- 无模块头的模块文件也要能逐定义 export（入口文件在 Flatten 丢弃这些字段）。
   sourceFileExports : List ExportSpec

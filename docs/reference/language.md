@@ -262,9 +262,9 @@ vuna/base/compiler 三包源码统一按当前语言能力书写，新增/修改
   （`a ? b`、`(? b)`），`(?h)` 是括号内的命名洞；
 - 洞不进索引：`vuna-dev map` / references 不把洞名当引用。
 
-## 内置宏（`name!`）
+## 宏（`name!`）
 
-标识符后**紧邻**的 `!` 是一次内置宏调用：`log! "debug" "x"`。`!` 与名字之间不能有空格；
+标识符后**紧邻**的 `!` 是一次宏调用：`log! "debug" "x"`。`!` 与名字之间不能有空格；
 带空格的 `a ! b` 仍是普通中缀运算符（`!` 也可以被 `infix` 声明），`!=` / `!!` 不触发。
 
 - **参数按原子贪婪**：`log! "debug" "phase"` 是一个调用；`f log! "debug" x` 解析为
@@ -273,19 +273,43 @@ vuna/base/compiler 三包源码统一按当前语言能力书写，新增/修改
 - **展开时机**：`Loader` 在 fixity 重排之后、名字解析之前做 AST→AST 展开（`Loader.Expand`），
   Elab / 后端 / 接口缓存都只会看到普通表达式；parser 用保留名
   `@vuna@macro@<name>` 编码调用，Fmt 反向渲染回 `name!`，Index 不把标记当引用。
-- **卫生性**：展开结果只引用隐藏 runtime 原语（`@vuna@log@*` / `@vuna@obs@*`，见
-  [primitives.md](primitives.md)），不依赖库模块、不捕获调用方局部名字；宏名不能被局部
-  绑定遮蔽；每个实参只出现一次。
-- **span**：展开出的节点继承调用点 span（实参保留自身 span），诊断可回溯到 `name!`。
-- **内置宏**：`log! "level" msg`（`if @vuna@log@on level scope then @vuna@log@emit level scope msg else 0`，
-  `scope` 是所在模块名、展开期烘入）、`mark! name`（瞬时标记事件）。它们在任何包可用、不需要
-  import；`log!` 的 `level` 必须是 `error|warn|info|debug|trace` 字面量，关闭或被 scope
-  过滤时 `msg` **不求值**，表达式返回 `Int 0`；完整开关与输出格式见
-  [logging.md](logging.md)，`mark!` 的 schema 见 [observability.md](observability.md) §4.3。
-- **错误**：未知宏 `[RN_UnknownMacro]`、参数个数不符 `[RN_MacroArity]`、`log!` 级别非法
-  `[RN_LogLevelUnknown]` / 非字面量 `[RN_LogLevelNotLiteral]`，都带调用点 span。
-- **边界**：暂不支持用户自定义宏 / 模式宏 / 宏生成宏；宏名是全局内置名，不参与模块作用域
-  （见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)）。
+- **span**：内置宏生成的节点继承调用点 span；用户宏的模板节点也贴到调用点
+  （实参保留自身 span），诊断可回溯到 `name!`。
+
+### 内置宏
+
+- `log! "level" msg` → `if @vuna@log@on level scope then @vuna@log@emit level scope msg else 0`，
+  `scope` 是所在模块名、展开期烘入；`level` 必须是 `error|warn|info|debug|trace` 字面量，
+  关闭或被 scope 过滤时 `msg` **不求值**，表达式返回 `Int 0`（见 [logging.md](logging.md)）。
+- `mark! name` → 瞬时标记事件（见 [observability.md](observability.md) §4.3）。
+- 内置宏在任何包可用、不需要 import；它们只引用隐藏 runtime 原语
+  （`@vuna@log@*` / `@vuna@obs@*`，见 [primitives.md](primitives.md)），不生成 binder。
+
+### 用户宏
+
+```vuna
+macro twice e = e + e
+
+main : Int
+main = twice! 21
+```
+
+- **声明**：`macro name p1 p2 = body`；零参写作 `macro name = body`。参数是语法洞
+  （名字，不写类型），模板是单个表达式。
+- **语义**：展开是参数替换——同一个参数在模板里出现几次就求值几次。
+- **作用域**：宏名与 fixity 共用一套可见表——本模块声明 → 直接 import → import 传递闭包；
+  同层两个不同定义报 `[RN_AmbiguousMacro]`。宏不额外受 `[export]` 门控（跨包仍受
+  `[export].modules` 的模块加载门控）。`log` / `mark` 是保留名，不能再声明。
+- **卫生性**：
+  - 模板里的 binder 在定义期换成 `#macro…` 合成名（源码写不出），调用点实参不会被捕获；
+  - 模板里的自由名在**定义模块**解析成 canonical 名，调用方同名局部不会改写它；
+  - 模板里嵌套的宏按定义模块的可见表递归展开，循环报 `[RN_MacroCycle]`；
+  - 参数洞与模板 binder 同名时报 `[RN_MacroParamShadow]`。
+- **错误**：未知宏 `[RN_UnknownMacro]`、参数个数不符 `[RN_MacroArity]`、参数重名
+  `[RN_DuplicateMacroParam]`、模块内宏重名 `[RN_DuplicateMacro]`、内置宏级别非法
+  `[RN_LogLevelUnknown]` / 非字面量 `[RN_LogLevelNotLiteral]`。
+- **边界**：宏只覆盖表达式位置（值 / 类型）；暂不支持模式位置、声明位置、`Mod.name!`
+  限定调用、模式宏、宏生成宏与 typed macro（见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)）。
 
 ## `case` 分支与模式
 

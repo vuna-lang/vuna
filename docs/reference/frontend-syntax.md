@@ -161,7 +161,7 @@
 | 子句块 | `f 0 = ...` 紧接 `f n = ...` | 同名子句必须相邻成块（块内只有空行 / 注释）；零参定义只能一条；子句不得被前面的子句覆盖 | `Frontend.Parser`（`PS_ClauseNotAdjacent` / `PS_DefinitionDuplicate` / `PS_ClauseShadowed`）、`Elab.Match`（`TC_ClauseUnreachable`）、[language.md](language.md) |
 | fixity | `infixl 6 +` / `infixr 5 ::` / `infix 4 ==` | 声明位在 imports 之后、第一个声明之前；**不接受 `= target` 别名** | `Frontend.Parser.parseFixityDecl`、[operators.md](operators.md) |
 | 运算符定义 | `(<+>) : Int -> Int -> Int` + `(<+>) = add` | 符号名与标识符同等；声明位带括号 | `Frontend.Parser`、[operators.md](operators.md) |
-| **不支持** | `type` 关键字、`mutual`、`syntax` / `notation` 用户宏 | §11 | — |
+| **不支持** | `type` 关键字、`mutual`、`syntax` / `notation` 规则 | §11 | — |
 
 ## 6. 模块、导入与导出
 
@@ -185,7 +185,7 @@
 | `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
 | **不支持** | `consolePrintAt` 形式的具名调用、`Defaulted` / `:=` 默认参数、`a ->{r} b` 箭头效应 | 见 [native-effects.md](native-effects.md) 的非目标 | — |
 
-## 8. 洞与内置宏
+## 8. 洞与宏
 
 | 形式 | 规则 | 入口 |
 | --- | --- | --- |
@@ -196,7 +196,10 @@
 | 展开节点的身份 | 生成节点的 span = 调用点、id = `Ast.synthNodeRef`（`synthNodeIdBase + 调用点起点`）；`isSynthNodeRef` 可判定、`macroCallSynthId` 给出对应调用 | `Frontend.Ast`、`Frontend.Macro`、`Loader.Expand` |
 | 参数贪婪 | `f log! "debug" x` 解析为 `f (log! "debug" x)`；块实参用括号 | `Frontend.Parser` |
 | 内置宏集合 | `log!` / `mark!`；都展开成隐藏 runtime 原语，不需要 import | `Loader.Expand`、[logging.md](logging.md)、[observability.md](observability.md) |
-| 用户自定义宏 | **不支持**（宏 / DSL 在 `architecture-target.md` 的独立轨道） | — |
+| 用户宏声明 | `macro name p1 p2 = body`；模板是单个表达式，参数是语法洞 | `Frontend.Parser.parseMacroDecl`、`Frontend.Ast.MacroDecl` |
+| 用户宏可见表 | 本模块 → 直接 import → import 传递闭包（与 fixity 同一条闭包口径）；同层歧义报 `RN_AmbiguousMacro` | `Loader.Macro`、`Loader.Flatten.macroTiers` |
+| 用户宏卫生 | 模板 binder 换成 `#macro…`；模板自由名在定义模块解析并用 `@vuna@macro@ref@` 标记保护；嵌套宏按定义模块展开 | `Loader.Macro`、`Frontend.Reserved` |
+| 不支持 | 模式位置 / 声明位置调用、`Mod.name!` 限定调用、模式宏、宏生成宏、typed macro | §11 |
 
 ## 9. 工具面对表面语法的约定
 
@@ -267,7 +270,7 @@
 | 十六进制 / 下划线数字 / 指数 | ✓ | ✓ | ✓ | 无 | 不做 |
 | `newtype` / `type` 关键字 | ✓ | ✓ | ✓ | `newtype` 支持（位置透明包装）；`type` 仍不做 | `newtype` 已做；`type` 不做 |
 | 命名实例 / 默认方法 / 关联类型 | 部分 | ✓ | — | 刻意不做 | 不做 |
-| 用户宏 / `syntax` 规则 | — | ✓ | — | 只有内置 `name!` | 走宏 / DSL 轨道，不做一次性糖 |
+| 用户宏 / `syntax` 规则 | — | ✓ | — | 表达式模板宏（`macro name p = body`）；模式 / 声明位置与 typed macro 未做 | 后续按宏轨道推进 |
 | 模块头导出列表 | ✓ | ✓ | ✓ | 括号列表逐项解析；与逐定义 `export` 互斥 | 已实现 |
 
 ## 12. 与其它页面的边界

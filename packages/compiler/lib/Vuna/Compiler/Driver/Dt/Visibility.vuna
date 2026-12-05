@@ -43,11 +43,11 @@ closureGo fuel mods visited (n :: rest) =
 
 -- | 按 import 闭包过滤 `Project` 的模块表，返回过滤后的 project 与保留下来的模块。
 export filterProjectToImports : String -> Project -> (Project, List Module)
-filterProjectToImports pkg (Project ds imports implicit mods epkg fixes entryName entryModule surface) =
+filterProjectToImports pkg (Project ds imports implicit mods epkg fixes macros entryName entryModule surface) =
   let
     entryStarts = map findModuleNameField (append imports implicit)
     ownNames = map moduleNameOf (filter (\m => modulePackageOf m == pkg) mods)
     starts = append entryStarts ownNames
     closed = closureGo (closureFuel mods starts) mods [] starts
     kept = filter (\m => memName (moduleNameOf m) closed) mods
-  in (Project ds imports implicit kept epkg fixes entryName entryModule surface, kept)
+  in (Project ds imports implicit kept epkg fixes macros entryName entryModule surface, kept)

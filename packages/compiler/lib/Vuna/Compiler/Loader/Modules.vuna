@@ -34,6 +34,8 @@ export record Module(..) where
   moduleDeclsOf : List Decl
   moduleExportsOf : List ExportEntry
   moduleFixitiesOf : List FixityDecl
+  -- | 本模块自己的宏声明（定义期处理后：模板自由名已限定、binder 已换卫生名）。
+  moduleMacrosOf : List MacroDecl
   -- | 模块头导出列表里 `module X` 重导出的 import 名（`import X` / `import X as Y`
   -- 统一成 `X`）。resolve 期把它们并入 used-import 集合，`UN_UnusedImport` 才不会把
   -- 「只用于重导出」的 import 报成未使用（used-set 在加载期标记、resolve 期被重置）。
@@ -59,6 +61,8 @@ export record Project(..) where
   projectModules : List Module
   projectEntryPkg : String
   projectEntryFixities : List FixityDecl
+  -- | 入口文件自己的宏声明。
+  projectEntryMacros : List MacroDecl
   -- | 入口文件名（文件入口取 basename 去掉 `.vuna`；纯库包没有入口文件，取包名）。
   -- 内置宏展开用它当 `log!` 的模块 scope。
   projectEntryName : String
@@ -69,10 +73,11 @@ export record Project(..) where
   projectEntryFacts : FixityFacts
 
 export moduleAllImportsOf : Module -> List Import
-moduleAllImportsOf (Module n p is imps ds es fx _ _ _ _ hasInst) = append is imps
+moduleAllImportsOf (Module n p is imps ds es fx _macros _ _ _ _ hasInst) = append is imps
 
 export projectEntryAllImports : Project -> List Import
-projectEntryAllImports (Project ds is imps ms pkg fx entryName entryModule surface) = append is imps
+projectEntryAllImports (Project ds is imps ms pkg fx _macros entryName entryModule surface) =
+  append is imps
 
 -- 解析期的三个命名空间，与导出表 kind 一一对应，**不拍平**。
 --   values = 值命名空间（DFun / 签名 / 实例名；导出 kind "val"）
@@ -695,7 +700,7 @@ export walkNamespaceIndexIn : HashMap String Module -> String -> List String -> 
 walkNamespaceIndexIn tbl m segs = walkNamespaceIndexInFuel (1 + List.length segs) tbl m segs
 
 export moduleExportIndexOfOf : Module -> HashMap String (List ExportEntry)
-moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ idx _ _) = idx
+moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ _ idx _ _) = idx
 
 walkNamespaceIndexInFuel : Int -> HashMap String Module -> String -> List String -> Maybe String
 walkNamespaceIndexInFuel fuel tbl m segs =
@@ -731,9 +736,10 @@ dropFirst n (x :: rest) = if n <= 0 then (::) x rest else dropFirst (n - 1) rest
 
 export findModule : List Module -> String -> Maybe Module
 findModule [] name = Nothing
-findModule ((Module mname mpkg imports imps decls exports fx reexports opacity idx surface hasInst) :: rest) name =
+findModule ((Module mname mpkg imports imps decls exports fx macros reexports opacity idx surface hasInst) :: rest) name =
   if mname == name then
-    Just (Module mname mpkg imports imps decls exports fx reexports opacity idx surface hasInst)
+    Just
+      (Module mname mpkg imports imps decls exports fx macros reexports opacity idx surface hasInst)
   else
     findModule rest name
 

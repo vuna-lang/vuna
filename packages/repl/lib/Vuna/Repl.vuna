@@ -740,7 +740,7 @@ mkBlock text0 fromFile =
   let
     text = ensureTrailingNewline text0
   in case parseSource replTempFile text of
-    OkC (SourceFile _ _ _ decls _ _ _) =>
+    OkC (SourceFile _ _ _ _ decls _ _ _) =>
       ReplBlock text (dedupStrs (funNamesOf decls)) (dedupStrs (sigNamesOf decls)) fromFile
     ErrC e => ReplBlock text [] [] fromFile
 
@@ -1152,7 +1152,7 @@ addImport st line =
 submitText : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
 submitText st text =
   case parseSource replTempFile "${bufferProgram st}${text}\n" of
-    OkC (SourceFile hdr imp fx decls _ _ _) =>
+    OkC (SourceFile hdr imp fx _ decls _ _ _) =>
       case hdr of
         Just _md => evalText st text
         Nothing => appendDecls st text
@@ -1163,7 +1163,7 @@ submitText st text =
 appendDecls : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
 appendDecls st text =
   case parseSource replTempFile text of
-    OkC (SourceFile Nothing _ _ newDecls _ _ _) =>
+    OkC (SourceFile Nothing _ _ _ newDecls _ _ _) =>
       case prepareRedefinition st newDecls of
         ErrC e =>
           do
@@ -1284,7 +1284,7 @@ bufferImports : String -> List String
 bufferImports program =
   case parseSource replTempFile program of
     ErrC _ => []
-    OkC (SourceFile _ imports _ _ _ _ _) => map replImportName imports
+    OkC (SourceFile _ imports _ _ _ _ _ _) => map replImportName imports
 
 -- | 内部：`Import` 的模块名（与 `implicitImportNames` 同一取名单口径）。
 replImportName : Import -> String
@@ -1498,7 +1498,7 @@ hasMainDef : String -> Bool
 hasMainDef program =
   case parseSource replTempFile program of
     ErrC e => False
-    OkC (SourceFile _ _ _ decls _ _ _) => memName "main" (topNames decls)
+    OkC (SourceFile _ _ _ _ decls _ _ _) => memName "main" (topNames decls)
 
 -- | 内部：缓冲里 `name : <签名>` 的签名文本（单行形式）；没有则 `Nothing`。
 -- 带行动作的 canonical 类型文本（`Row.::` 链）不可回读成源码，合成入口签名时改用这里的源码签名。
@@ -2139,8 +2139,8 @@ doLoadFile st path =
           OkC source =>
             case parseSource path source of
               ErrC e => ErrC e
-              OkC (SourceFile (Just _) _ _ _ _ _ _) => err "${path} 是模块文件（含 `module ... where` 头）；用 :load <模块名> 导入，或用 :browse <模块名> 查看接口"
-              OkC (SourceFile Nothing _ _ decls _ _ _) => OkC (lenInt decls, loadedFileState st path source)
+              OkC (SourceFile (Just _) _ _ _ _ _ _ _) => err "${path} 是模块文件（含 `module ... where` 头）；用 :load <模块名> 导入，或用 :browse <模块名> 查看接口"
+              OkC (SourceFile Nothing _ _ _ decls _ _ _) => OkC (lenInt decls, loadedFileState st path source)
       )
 
 -- | 内部：导入模块并打印 `<verb> <模块名>`；失败只打印诊断。
@@ -2465,7 +2465,7 @@ implicitImportNames : Member nFs FsOp r => ReplState -> Eff r (List String)
 implicitImportNames st =
   case parseSource replTempFile st.stateImports of
     ErrC _ => pure []
-    OkC (SourceFile _ imports _ _ _ _ _) =>
+    OkC (SourceFile _ imports _ _ _ _ _ _) =>
       do
         verdict <-
           implicitPrelude (contextRoots st.stateCtx) (contextPackageName st.stateCtx) "" imports

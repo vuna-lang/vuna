@@ -78,6 +78,7 @@ reservedTypeAtomText RsInstArg = reservedText RsInstArg
 reservedTypeAtomText (r@(RsOverCtor _ _)) = reservedText r
 reservedTypeAtomText (r@(RsOverValue _ _)) = reservedText r
 reservedTypeAtomText (r@(RsMacro _)) = reservedText r
+reservedTypeAtomText (RsMacroRef canonical) = canonical
 reservedTypeAtomText (r@(RsDoBind _)) = reservedText r
 reservedTypeAtomText (r@(RsDoIgnore _)) = reservedText r
 reservedTypeAtomText (r@(RsFieldSel _ _)) = reservedText r

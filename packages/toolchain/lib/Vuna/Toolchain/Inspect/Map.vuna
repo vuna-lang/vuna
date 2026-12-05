@@ -182,7 +182,7 @@ goalRun file =
           ErrC e => toolFailure (diagText e)
           OkC parsed =>
             case parsed.parsedFile of
-              SourceFile _ _ fx decls0 _ _ _ =>
+              SourceFile _ _ fx _ decls0 _ _ _ =>
                 do
                   looked <- fixitiesForParsed emptyFixityEnv file parsed.parsedFile
                   case secondOf looked of

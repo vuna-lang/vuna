@@ -176,7 +176,7 @@ currentModuleNameOf : String -> String
 currentModuleNameOf text =
   case parseSource "<lsp>" text of
     ErrC e => ""
-    OkC (SourceFile hdr imports fx decls _ _ _) => currentModuleName decls hdr
+    OkC (SourceFile hdr imports fx _ decls _ _ _) => currentModuleName decls hdr
 
 -- | 光标所在行是否有洞 token（`_` 或 `?name`）。门控按行：洞是单行 token，只有这一行出现洞时
 -- 才需要精化——整篇扫描会让任意一行的 hover 都跑整模块（含 import 闭包）的 DT 精化，大文件上
@@ -1185,7 +1185,7 @@ bufferNames : String -> List String
 bufferNames text =
   case parseSource "<completion>" text of
     ErrC e => []
-    OkC (SourceFile hdr imports fx decls _ _ _) => dedupeNames (concatMap declBufferNames decls)
+    OkC (SourceFile hdr imports fx _ decls _ _ _) => dedupeNames (concatMap declBufferNames decls)
 
 -- | 内部：按首次出现顺序去重（保留原顺序）。
 dedupeNames : List String -> List String
@@ -1295,7 +1295,7 @@ documentSymbols uri text =
     ErrC _e => pure []
     OkC parsed =>
       case parsed.parsedFile of
-        SourceFile _ _ fx decls0 _ _ _ =>
+        SourceFile _ _ fx _ decls0 _ _ _ =>
           do
             fxR <- formattingFixitiesFor uri parsed.parsedFile
             pure (
@@ -1322,7 +1322,7 @@ bufferDefinition : String -> String -> String -> Json
 bufferDefinition uri text token =
   case parseSource uri text of
     ErrC e => JNull
-    OkC (SourceFile hdr imports fx decls _ _ _) =>
+    OkC (SourceFile hdr imports fx _ decls _ _ _) =>
       case findDeclByName (lastSegment token) decls of
         Nothing => JNull
         Just d =>

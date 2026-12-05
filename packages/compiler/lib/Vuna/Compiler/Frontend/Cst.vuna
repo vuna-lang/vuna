@@ -413,6 +413,8 @@ export data CstSem(..) : Type where
   -- | 模块头里的一个导出项。
   SemExportItem : ExportItem -> CstSem
   SemFixity : FixityDecl -> CstSem
+  -- | 宏声明（`macro name p ... = body`）：与 fixity 一样不进 `Decl`。
+  SemMacroDecl : MacroDecl -> CstSem
   -- | 顶层 / instance 方法声明；后两个字段是逐定义导出与归约修饰。
   SemDecl : Decl -> Maybe ExportSpec -> Maybe OpacitySpec -> CstSem
   SemCtor : Ctor -> CstSem

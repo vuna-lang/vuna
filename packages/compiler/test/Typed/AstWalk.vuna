@@ -13,6 +13,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Loader.Expand
+import Vuna.Compiler.Loader.Macro
 import Test.Case
 import Test.Kit
 
@@ -167,7 +168,7 @@ expandIdentityMacroFreeOk = expandKeepsFootprint macroFreeDecls
 
 expandKeepsFootprint : List Decl -> Bool
 expandKeepsFootprint ds =
-  case expandDecls "Guard" ds of
+  case expandDecls emptyMacroEnv "Guard" emptyMacroTable ds of
     OkC ds2 => map declFootprint ds == map declFootprint ds2
     ErrC _ => False
 

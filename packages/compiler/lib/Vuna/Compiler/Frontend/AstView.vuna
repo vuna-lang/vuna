@@ -28,6 +28,7 @@ ofTree tree =
     (List.firstJust (List.map modHeadOf kids))
     (List.mapMaybe importOf kids)
     (List.mapMaybe fixityOf kids)
+    (List.mapMaybe macroDeclOf kids)
     (List.mapMaybe declOf kids)
     (List.mapMaybe exportOf kids)
     (List.concatMap reexportsOf kids)
@@ -56,6 +57,12 @@ declOf : CstNode -> Maybe Decl
 declOf n =
   case nodeSem n of
     Just (SemDecl d _ _) => Just d
+    _ => Nothing
+
+macroDeclOf : CstNode -> Maybe MacroDecl
+macroDeclOf n =
+  case nodeSem n of
+    Just (SemMacroDecl m) => Just m
     _ => Nothing
 
 exportOf : CstNode -> Maybe ExportSpec

@@ -22,9 +22,11 @@ import Vuna.Compiler.Base.Obs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Lexer
+import Vuna.Compiler.Frontend.Macro
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Parser.Support
 import Vuna.Compiler.Loader.Fixity
+import Vuna.Compiler.Loader.Macro
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Loader.Resolve
 import Vuna.Compiler.Loader.Selectors
@@ -859,6 +861,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                         hdr = sf.sourceFileModDecl
                         imports0 = sf.sourceFileImports
                         fixities = sf.sourceFileFixities
+                        macros = sf.sourceFileMacros
                         decls = sf.sourceFileDecls
                         exports = sf.sourceFileExports
                         reexports = sf.sourceFileReexports
@@ -892,7 +895,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                                                 OkC exports =>
                                                   let
                                                     visible = fixities
-                                                  in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel exports visible (append (reexportedImportNamesOfHeader imports2 hdr) (reexportedImportNames imports2 reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel)) modules2))
+                                                  in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel exports visible macros (append (reexportedImportNamesOfHeader imports2 hdr) (reexportedImportNames imports2 reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel)) modules2))
         else
           pure (onErrDiag (withImportSpan imp) (ldErr1 (InvalidModuleName name) name))
 
@@ -1031,6 +1034,7 @@ loadProjectWithPreloadedMode includeExports ctx entry preloaded =
               hdr = sf.sourceFileModDecl
               imports = sf.sourceFileImports
               fixities = sf.sourceFileFixities
+              macros = sf.sourceFileMacros
               decls = sf.sourceFileDecls
               entryModule = entryModuleOfPath entry
               rset = { (rootSetFor ctx) | rsEntryModule = entryModule }
@@ -1055,7 +1059,7 @@ loadProjectWithPreloadedMode includeExports ctx entry preloaded =
                                       imports2 = normalizeImports modules imports
                                     in case withSelectors decls of
                                       ErrC e => ErrC e
-                                      OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) entry) entryModule surface)
+                                      OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities macros (entryScopeOf (contextPackageName ctx) entry) entryModule surface)
                               )
     else
       pure (ldErr1 (EntryFileNotFound entry) entry)
@@ -1082,7 +1086,7 @@ loadProjectModulesWithPreloaded ctx names preloaded =
     pure (
         case modulesR of
           ErrC e => ErrC e
-          OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules (contextPackageName ctx) [] (contextPackageName ctx) "" emptyFixityFacts)
+          OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules (contextPackageName ctx) [] [] (contextPackageName ctx) "" emptyFixityFacts)
       )
 
 -- 入口以**源码字符串**给出（REPL 的表达式求值）：入口不落盘（import 仍按上下文的
@@ -1104,6 +1108,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
           hdr = sf.sourceFileModDecl
           imports = sf.sourceFileImports
           fixities = sf.sourceFileFixities
+          macros = sf.sourceFileMacros
           decls = sf.sourceFileDecls
           entryModule = entryModuleOfPath label
           rset = { (rootSetFor ctx) | rsEntryModule = entryModule }
@@ -1128,7 +1133,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
                                   imports2 = normalizeImports modules imports
                                 in case withSelectors decls of
                                   ErrC e => ErrC e
-                                  OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities (entryScopeOf (contextPackageName ctx) label) entryModule surface)
+                                  OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities macros (entryScopeOf (contextPackageName ctx) label) entryModule surface)
                           )
 
 -- 以**源码字符串**给出一个**库模块**：源码允许带 `module ... where`
@@ -1160,6 +1165,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
             hdr = sf.sourceFileModDecl
             imports0 = sf.sourceFileImports
             fixities = sf.sourceFileFixities
+            macros = sf.sourceFileMacros
             decls = sf.sourceFileDecls
             exports = sf.sourceFileExports
             reexports = sf.sourceFileReexports
@@ -1193,7 +1199,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
                                     OkC exports =>
                                       let
                                         visible = fixities
-                                      in pure (withLayerCheck (contextAllRoots ctx) (Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] (contextPackageName ctx) "" emptyFixityFacts))
+                                      in pure (withLayerCheck (contextAllRoots ctx) (Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible macros (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] [] (contextPackageName ctx) "" emptyFixityFacts))
 
 -- fmt 用的「本文件可见 fixity」——本文件的 `infix*` 声明 ++ 它自己的 import 闭包可见的
 -- 声明（`fixitiesVisibleFrom`；`Module` 只存各模块自己的声明）。只 parse + 加载模块图，
@@ -1217,7 +1223,7 @@ fixitiesForSourceIn ctx modules0 label source =
 -- 工具（lint / index / doc）本来就要为规则或 docstring 解析一遍；再为 fixity 解析一遍是
 -- 同一份源码的第二次完整语法分析。这里只做「加载 import 闭包的模块图 + 拼接声明表」。
 export fixitiesFromParsed : Member nFs FsOp r => PackageContext -> List Module -> String -> SourceFile -> Eff r (Check (List Module, List FixityDecl))
-fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities decls exports reexports opacity) =
+fixitiesFromParsed ctx modules0 label (SourceFile hdr imports0 fixities _macros decls exports reexports opacity) =
   let
     imports = namespaceImportsOf imports0 reexports
     -- 模块头存在时以模块名为准（IMPORT 校验与隐式 Prelude 都要它）；无头文件用源标签。
@@ -1278,7 +1284,7 @@ resolveProjectWith release project = resolveProjectKeeping release [] project
 -- 逐模块的四段在 `resolveModulesKeep`（同名跨度，按次聚合）。名字解析本身没有内部的
 -- 结构化子阶段，`vuna.resolve` 标记到这组跨度之间只剩 `checkUniqueFixities` 与函数分派。
 export resolveProjectKeeping : Bool -> List String -> Project -> Check ResolvedProject
-resolveProjectKeeping release keep (Project decls imports implicit modules entryPkg entryFixes entryName entryModule entryFacts) =
+resolveProjectKeeping release keep (Project decls imports implicit modules entryPkg entryFixes entryMacros entryName entryModule entryFacts) =
   let
     -- 唯一性的判据仍是整个加载闭包：同一运算符在程序里只能有一处声明。
     projectFixities = dedupeFixitiesOf modules entryFixes
@@ -1288,40 +1294,132 @@ resolveProjectKeeping release keep (Project decls imports implicit modules entry
     tbl = moduleTblOf modules
   in Vuna.Compiler.Base.Common.bind
     (checkUniqueFixities projectFixities)
-    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls entryName decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep tbl modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2))))))))
+    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep tbl prep modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2)))))))))
 
-resolveModulesKeep : Bool -> List String -> HashMap String Module -> List Module -> Check (List Module, List Diagnostic)
-resolveModulesKeep release keep tbl [] = OkC ([], [])
-resolveModulesKeep release keep tbl (m :: rest) =
+-- 宏定义期处理的结果：展开环境 + 每个模块自己的（已处理）宏声明。
+record MacroPrep where
+  mpEnv : MacroEnv
+  mpModules : List (String, List MacroDecl)
+
+prepMacros : Bool -> HashMap String Module -> List Module -> List Decl -> List Import -> List Import -> List FixityDecl -> FixityFacts -> String -> String -> List MacroDecl -> Check MacroPrep
+prepMacros release tbl modules entryDecls entryImports entryImplicit entryFixes entryFacts entryName entryModule entryMacros =
+  let
+    entryNs = namespacesOfWithTbl release tbl entryDecls (append entryImports entryImplicit)
+    entrySite =
+      MacroSite
+        entryModule
+        entryName
+        entryModule
+        modules
+        entryNs
+        (append entryImports entryImplicit)
+        (tableOf entryFacts (fixitiesVisibleFrom modules (append entryImports entryImplicit) entryFixes))
+  in Vuna.Compiler.Base.Common.bind
+    (processDecls entrySite entryMacros)
+    (\entryDefs => Vuna.Compiler.Base.Common.bind (processModuleMacros release tbl modules) (\modDefs => Vuna.Compiler.Base.Common.bind (buildTable (macroTiers modDefs modules (append entryImports entryImplicit) entryDefs)) (\entryTable => Vuna.Compiler.Base.Common.bind (buildModuleTables modDefs modules) (\moduleTables => OkC (MacroPrep (MacroEnv entryTable moduleTables) (map (\p => (firstOf p, map macroDeclOfDef (secondOf p))) modDefs))))))
+
+processModuleMacros : Bool -> HashMap String Module -> List Module -> Check (List (String, List MacroDef))
+processModuleMacros release tbl modules = processModuleMacrosGo release tbl modules modules
+
+processModuleMacrosGo : Bool -> HashMap String Module -> List Module -> List Module -> Check (List (String, List MacroDef))
+processModuleMacrosGo _ _ _ [] = OkC []
+processModuleMacrosGo release tbl all (m :: rest) =
+  let
+    name = moduleNameOf m
+    imports = moduleAllImportsOf m
+    ns = namespacesOfWithTbl release tbl (moduleDeclsOf m) imports
+    site =
+      MacroSite
+        name
+        name
+        name
+        all
+        ns
+        imports
+        (tableOf m.moduleFixFactsOf (moduleFixitiesVisible all m))
+  in Vuna.Compiler.Base.Common.bind
+    (processDecls site m.moduleMacrosOf)
+    (\defs => Vuna.Compiler.Base.Common.bind (processModuleMacrosGo release tbl all rest) (\rest2 => OkC ((name, defs) :: rest2)))
+
+buildModuleTables : List (String, List MacroDef) -> List Module -> Check (List (String, MacroTable))
+buildModuleTables defs modules = buildModuleTablesGo defs modules []
+
+buildModuleTablesGo : List (String, List MacroDef) -> List Module -> List (String, MacroTable) -> Check (List (String, MacroTable))
+buildModuleTablesGo _ [] acc = OkC (reverse acc)
+buildModuleTablesGo defs (m :: rest) acc =
+  let
+    name = moduleNameOf m
+    own = defsOfModule defs name
+  in Vuna.Compiler.Base.Common.bind
+    (buildTable (macroTiers defs (m :: rest) (moduleAllImportsOf m) own))
+    (\t => buildModuleTablesGo defs rest ((name, t) :: acc))
+
+-- 可见性层：本处声明 → 直接 import → import 传递闭包（与 fixity 同一条闭包口径）。
+macroTiers : List (String, List MacroDef) -> List Module -> List Import -> List MacroDef -> List (List MacroDef)
+macroTiers defs modules imports own =
+  let
+    directNames = dedupeNameList (map importName imports)
+    closure = fixityClosureModules modules imports
+    directDefs = concatMap (\n => defsOfModule defs n) directNames
+    transitive = filter (\m => not (memName (moduleNameOf m) directNames)) closure
+    transitiveDefs = concatMap (\m => defsOfModule defs (moduleNameOf m)) transitive
+  in [own, directDefs, transitiveDefs]
+
+defsOfModule : List (String, List MacroDef) -> String -> List MacroDef
+defsOfModule [] _ = []
+defsOfModule ((n, ds) :: rest) name = if n == name then ds else defsOfModule rest name
+
+dedupeNameList : List String -> List String
+dedupeNameList [] = []
+dedupeNameList (n :: rest) =
+  if memName n rest then dedupeNameList rest else n :: dedupeNameList rest
+
+resolveModulesKeep : Bool -> List String -> HashMap String Module -> MacroPrep -> List Module -> Check (List Module, List Diagnostic)
+resolveModulesKeep release keep tbl prep [] = OkC ([], [])
+resolveModulesKeep release keep tbl prep (m :: rest) =
   if memName (moduleNameOf m) keep then
-    Vuna.Compiler.Base.Common.bind
-      (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) rest)
-      (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
+    Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep rest) (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
   else
-    Vuna.Compiler.Base.Common.bind
-      (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m)))
-      (\decls2 => Vuna.Compiler.Base.Common.bind (resolveModuleGo release tbl m rest (obsCheck "vuna.resolve.expand" (\_ => expandDecls (moduleNameOf m) decls2))) (\p => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2)))))
+    Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m))) (
+        \decls2 =>
+          let
+            name = moduleNameOf m
+            table =
+              case tableForSite prep.mpEnv name of
+                Just t => t
+                Nothing => emptyMacroTable
+          in Vuna.Compiler.Base.Common.bind (resolveModuleGo release tbl prep m rest (macroCallNamesOfDecls decls2) (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2))) (\p => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
+      )
 
 -- | 单个模块 expand 之后的三段：命名空间建表 → 名字解析 → 未用 import 判定。
 -- `tbl` 是 `m :: rest` 的模块表；`rest` 参与模块表：解析期要看到后续模块的导出面。
-resolveModuleGo : Bool -> HashMap String Module -> Module -> List Module -> Check (List Decl) -> Check (Module, List Diagnostic)
-resolveModuleGo release tbl m rest declsR =
+resolveModuleGo : Bool -> HashMap String Module -> MacroPrep -> Module -> List Module -> List String -> Check (List Decl) -> Check (Module, List Diagnostic)
+resolveModuleGo release tbl prep m rest macroCalls declsR =
   Vuna.Compiler.Base.Common.bind declsR (
       \decls3 =>
         let
-          m2 = Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf decls3 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances
+          macros =
+            case lookupModuleMacros prep.mpModules (moduleNameOf m) of
+              Just ds => ds
+              Nothing => moduleMacrosOf m
+          m2 = Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf decls3 m.moduleExportsOf (moduleFixitiesOf m) macros (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances
           modules2 = m2 :: rest
           tbl2 = HashMap.insert (moduleNameOf m) m2 tbl
           ns = obsPure "vuna.resolve.ns" (\_ => namespacesOfWithTbl release tbl2 decls3 (moduleAllImportsOf m))
-        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl2 modules2 m.moduleImportsOf d1 decls3 (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
+        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl2 modules2 m.moduleImportsOf d1 decls3 (moduleMacrosOf m) macroCalls (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) macros (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
     )
+
+lookupModuleMacros : List (String, List MacroDecl) -> String -> Maybe (List MacroDecl)
+lookupModuleMacros [] _ = Nothing
+lookupModuleMacros ((n, ds) :: rest) name =
+  if n == name then Just ds else lookupModuleMacros rest name
 
 -- ---------------------------------------------------------------
 -- unused import warning：显式 import 未在所属检查单元里被引用。
 -- （隐式 Prelude 不参与；判定见 `unusedImportWarnings`。）
 -- ---------------------------------------------------------------
-unusedImportWarnings : HashMap String Module -> List Module -> List Import -> List Decl -> List Decl -> List String -> Check (List Diagnostic)
-unusedImportWarnings tbl modules imports decls sourceDecls reexports =
+unusedImportWarnings : HashMap String Module -> List Module -> List Import -> List Decl -> List Decl -> List MacroDecl -> List String -> List String -> Check (List Diagnostic)
+unusedImportWarnings tbl modules imports decls sourceDecls sourceMacros macroCalls reexports =
   obsCheck "vuna.resolve.warn.names" (
       \_ =>
         let
@@ -1335,7 +1433,36 @@ unusedImportWarnings tbl modules imports decls sourceDecls reexports =
           -- 剔除合成名，只被模板串引用的 import 仍报 unused。
           nameSet = declGlobalTbl interpRef decls
           sourceNames = declRefTbl (\n => HashMap.member n fixitySet) sourceDecls
-        in obsCheck "vuna.resolve.warn.sources" (\_ => obsCheck "vuna.resolve.warn.imports" (\_ => unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports imports))
+          macroCallSet = HashMap.ofNames macroCalls
+          macroBodySet = HashMap.ofNames (macroBodyNamesOf sourceMacros)
+        in obsCheck "vuna.resolve.warn.sources" (\_ => obsCheck "vuna.resolve.warn.imports" (\_ => unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports imports))
+    )
+
+-- | 单个 import 能带进作用域的宏名：它的闭包里所有模块自己声明过的宏。
+importMacroNames : List Module -> Import -> List String
+importMacroNames modules imp =
+  concatMap (\m => map macroName (moduleMacrosOf m)) (fixityClosureModules modules [imp])
+
+-- | 单个 import 本身带进作用域的公开名（宏模板体引用名判定用）。
+-- 只取被 import 模块的导出表（含它自己的重导出）；普通名字不随 import 传递，闭包会过宽。
+importPublicNames : List Module -> Import -> List String
+importPublicNames modules imp =
+  case findModule modules (importName imp) of
+    Nothing => []
+    Just m => map exportEntryPublic (moduleExportsOf m)
+
+exportEntryPublic : ExportEntry -> String
+exportEntryPublic e = e.public
+
+unusedImportWarningsGo : HashMap String Module -> List Module -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List Decl -> List String -> List Import -> Check (List Diagnostic)
+unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports [] =
+  OkC []
+unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports (imp :: rest) =
+  Vuna.Compiler.Base.Common.bind (exportsOfIn tbl (importName imp)) (
+      \es =>
+        let
+          used = memName (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp || anyNameIn macroCallSet (importMacroNames modules imp) || anyNameIn macroBodySet (importPublicNames modules imp)
+        in Vuna.Compiler.Base.Common.bind (unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
     )
 
 -- | 当前检查单元里所有 import 的可见闭包里声明过的 fixity 运算符（去重前的集合源）。
@@ -1352,16 +1479,6 @@ visibleFixityOps modules imports =
 importFixityOps : List Module -> Import -> List String
 importFixityOps modules imp =
   concatMap (\m => fixityOpsOf (moduleFixitiesOf m)) (fixityClosureModules modules [imp])
-
-unusedImportWarningsGo : HashMap String Module -> List Module -> HashMap String Bool -> HashMap String Bool -> List Decl -> List String -> List Import -> Check (List Diagnostic)
-unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports [] = OkC []
-unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports (imp :: rest) =
-  Vuna.Compiler.Base.Common.bind (exportsOfIn tbl (importName imp)) (
-      \es =>
-        let
-          used = memName (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp
-        in Vuna.Compiler.Base.Common.bind (unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
-    )
 
 -- | unused import 诊断：附 machine-applicable 编辑，删掉的区间就是 import 构造自身。
 unusedImportDiag : Import -> Diagnostic

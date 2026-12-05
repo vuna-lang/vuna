@@ -45,7 +45,7 @@ moduleEntry public target =
 
 mkModule : String -> List ExportEntry -> Module
 mkModule name entries =
-  Module name "p" [] [] [] entries [] [] [] (exportIndexOf entries) emptyFixityFacts False
+  Module name "p" [] [] [] entries [] [] [] [] (exportIndexOf entries) emptyFixityFacts False
 
 modA : Module
 modA = mkModule "A" [valEntry "foo" "A.foo"]
@@ -67,6 +67,7 @@ modDecls =
     []
     []
     [DFun "d" [] (EInt 1 noNodeRef) noNodeRef]
+    []
     []
     []
     []

@@ -6,6 +6,7 @@ module Vuna.Compiler.Frontend.Reserved where
 
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Hash as Hash
 import Vuna.Compiler.Base.Tuple
 
 -- ---------------------------------------------------------------
@@ -81,6 +82,8 @@ export data Reserved(..) : Type where
   RsOverValue : String -> List String -> Reserved
   -- 内置宏调用 `name!`。
   RsMacro : String -> Reserved
+  -- 宏模板里已按定义点解析好的自由名（载荷是 canonical 名）；展开后由 `Loader.Resolve` 直接放行。
+  RsMacroRef : String -> Reserved
   -- do 链 `pat <- e` 的标记头：携带块作用域里解析出的 bind canonical 名。
   RsDoBind : String -> Reserved
   -- do 链丢弃绑定（`_ <- e` / 裸语句）的标记头。
@@ -136,6 +139,10 @@ rsOverValuePrefix = "@vuna@value@"
 rsMacroPrefix : String
 rsMacroPrefix = "@vuna@macro@"
 
+-- | 宏模板已解析名字的线上前缀。
+rsMacroRefPrefix : String
+rsMacroRefPrefix = "@vuna@macro@ref@"
+
 rsDoBindPrefix : String
 rsDoBindPrefix = "@vuna@do@bind@"
 
@@ -161,6 +168,7 @@ reservedText RsInstArg = rsInstArgText
 reservedText (RsOverCtor short targets) = "${rsOverCtorPrefix}${short}@${joinWithAt targets}"
 reservedText (RsOverValue short targets) = "${rsOverValuePrefix}${short}@${joinWithAt targets}"
 reservedText (RsMacro name) = "${rsMacroPrefix}${name}"
+reservedText (RsMacroRef canonical) = "${rsMacroRefPrefix}${canonical}"
 reservedText (RsDoBind canonical) = "${rsDoBindPrefix}${canonical}"
 reservedText (RsDoIgnore canonical) = "${rsDoIgnorePrefix}${canonical}"
 reservedText (RsFieldSel recName fldName) = "${rsFieldSelPrefix}${recName}@${fldName}"
@@ -202,7 +210,7 @@ classify name =
     case overParts rsOverValuePrefix name of
       Just (short, targets) => Just (RsOverValue short targets)
       Nothing => Nothing
-  else if startsWith rsMacroPrefix name then Just (RsMacro (dropNamePrefix rsMacroPrefix name)) else if startsWith rsDoBindPrefix name then Just (RsDoBind (dropNamePrefix rsDoBindPrefix name)) else if startsWith rsDoIgnorePrefix name then Just (RsDoIgnore (dropNamePrefix rsDoIgnorePrefix name)) else if startsWith rsFieldSelPrefix name then fieldSelParts name else Nothing
+  else if startsWith rsMacroRefPrefix name then Just (RsMacroRef (dropNamePrefix rsMacroRefPrefix name)) else if startsWith rsMacroPrefix name then Just (RsMacro (dropNamePrefix rsMacroPrefix name)) else if startsWith rsDoBindPrefix name then Just (RsDoBind (dropNamePrefix rsDoBindPrefix name)) else if startsWith rsDoIgnorePrefix name then Just (RsDoIgnore (dropNamePrefix rsDoIgnorePrefix name)) else if startsWith rsFieldSelPrefix name then fieldSelParts name else Nothing
 
 -- | 字段选择器标记的 `<记录>@<字段>` 段 → （记录名，字段名）。
 fieldSelParts : String -> Maybe Reserved
@@ -238,6 +246,7 @@ isParserSurface RsInstArg = False
 isParserSurface (RsOverCtor _ _) = False
 isParserSurface (RsOverValue _ _) = False
 isParserSurface (RsMacro _) = False
+isParserSurface (RsMacroRef _) = False
 isParserSurface (RsDoBind _) = False
 isParserSurface (RsDoIgnore _) = False
 isParserSurface (RsFieldSel _ _) = False
@@ -251,6 +260,15 @@ dropEmpty (x :: rest) = if x == "" then dropEmpty rest else x :: dropEmpty rest
 export isMacroSyntaxName : String -> Bool
 isMacroSyntaxName name = startsWith rsMacroPrefix name
 
+-- | 是否是宏模板的已解析名字（`@vuna@macro@ref@<canonical>`）。
+export isMacroRefName : String -> Bool
+isMacroRefName name = startsWith rsMacroRefPrefix name
+
+-- | 宏模板已解析名字的 canonical 目标（非该标记返回空串）。
+export macroRefTarget : String -> String
+macroRefTarget name =
+  if startsWith rsMacroRefPrefix name then dropNamePrefix rsMacroRefPrefix name else ""
+
 -- | 是否是字段选择器标记（`@vuna@select@<record>@<field>`）。
 export isFieldSelText : String -> Bool
 isFieldSelText name = startsWith rsFieldSelPrefix name
@@ -259,7 +277,7 @@ isFieldSelText name = startsWith rsFieldSelPrefix name
 export macroNameOf : String -> Maybe String
 macroNameOf name =
   case classify name of
-    Just (RsMacro macro) => Just macro
+    Just (RsMacro macroName) => Just macroName
     _ => Nothing
 
 -- ---------------------------------------------------------------
@@ -396,6 +414,13 @@ isSynthName name = startsWith synthNamePrefix name
 -- | section 展开成 lambda 时的 binder 名（`Loader/Fixity`）。
 export sectionBinderName : String
 sectionBinderName = "#section"
+
+-- | 宏模板里的 binder 名（`Loader/Macro`）：定义模块 + 宏名 + binder 键的摘要。
+-- 定义期固定下来，调用点实参（源码写不出 `#` 名）不可能被模板 binder 捕获；
+-- 不同宏 / 不同 binder 的名字互不相同（摘要 + 键）。
+export macroBinderName : String -> String -> String -> String
+macroBinderName moduleName macroName key =
+  "${synthNamePrefix}macro${String.substring 0 16 (Hash.digestHex (Hash.digestOfString "${moduleName}|${macroName}|${key}"))}"
 
 -- | 自由字典目标的 binder 名（`Elab/Class`）；编号是定义内组序号，只用于去重。
 export dictBinderName : Int -> String

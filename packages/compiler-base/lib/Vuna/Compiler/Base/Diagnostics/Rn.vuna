@@ -45,6 +45,16 @@ export data RnErr(..) : Nat -> Type where
   UnknownVariable : String -> RnErr 1
   -- | 内置宏调用用了未注册的宏名。
   UnknownMacro : String -> RnErr 1
+  -- | 宏参数表里有重名。
+  DuplicateMacroParam : String -> String -> RnErr 2
+  -- | 宏模板里的 binder 与参数同名（会遮蔽参数洞）。
+  MacroParamShadow : String -> String -> RnErr 2
+  -- | 宏展开递归回到自身。
+  MacroCycle : String -> RnErr 1
+  -- | 同一模块里同名宏声明了不止一次。
+  DuplicateMacro : String -> RnErr 1
+  -- | 用户宏使用了保留的内置宏名（`log` / `mark`）。
+  MacroReservedName : String -> RnErr 1
   -- | `log!` 的级别不在 `error` / `warn` / `info` / `debug` / `trace` 里。
   LogLevelUnknown : String -> RnErr 1
   -- | `log!` 的级别必须是字符串字面量。
@@ -66,6 +76,8 @@ export data RnErr(..) : Nat -> Type where
   MacroArity : String -> String -> String -> RnErr 3
   -- | 两个 import 提供了同名但 target 不同的条目（种类 / 名字 / 来源模块）。
   AmbiguousName : String -> String -> String -> RnErr 3
+  -- | 两个 import 提供了同名但定义不同的宏（宏名 / 来源模块 / 来源模块）。
+  AmbiguousMacro : String -> String -> String -> RnErr 3
 
 -- ---------------------------------------------------------------
 -- 码集：与 `RnErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
@@ -95,6 +107,11 @@ data RnCode : Type where
   RN_UnknownFixity : RnCode
   RN_UnknownVariable : RnCode
   RN_UnknownMacro : RnCode
+  RN_DuplicateMacroParam : RnCode
+  RN_MacroParamShadow : RnCode
+  RN_MacroCycle : RnCode
+  RN_DuplicateMacro : RnCode
+  RN_MacroReservedName : RnCode
   RN_LogLevelUnknown : RnCode
   RN_LogLevelNotLiteral : RnCode
   RN_AmbiguousPrelude : RnCode
@@ -107,6 +124,7 @@ data RnCode : Type where
   RN_SelectorNameTaken : RnCode
   RN_MacroArity : RnCode
   RN_AmbiguousName : RnCode
+  RN_AmbiguousMacro : RnCode
 deriving (Show, Enumerate)
 
 -- ---------------------------------------------------------------
@@ -140,6 +158,11 @@ rnCodeOf (UnknownType _) = RN_UnknownType
 rnCodeOf (UnknownFixity _) = RN_UnknownFixity
 rnCodeOf (UnknownVariable _) = RN_UnknownVariable
 rnCodeOf (UnknownMacro _) = RN_UnknownMacro
+rnCodeOf (DuplicateMacroParam _ _) = RN_DuplicateMacroParam
+rnCodeOf (MacroParamShadow _ _) = RN_MacroParamShadow
+rnCodeOf (MacroCycle _) = RN_MacroCycle
+rnCodeOf (DuplicateMacro _) = RN_DuplicateMacro
+rnCodeOf (MacroReservedName _) = RN_MacroReservedName
 rnCodeOf (LogLevelUnknown _) = RN_LogLevelUnknown
 rnCodeOf LogLevelNotLiteral = RN_LogLevelNotLiteral
 rnCodeOf (AmbiguousPrelude _) = RN_AmbiguousPrelude
@@ -152,6 +175,7 @@ rnCodeOf (SelectorShared _ _) = RN_SelectorShared
 rnCodeOf (SelectorNameTaken _ _) = RN_SelectorNameTaken
 rnCodeOf (MacroArity _ _ _) = RN_MacroArity
 rnCodeOf (AmbiguousName _ _ _) = RN_AmbiguousName
+rnCodeOf (AmbiguousMacro _ _ _) = RN_AmbiguousMacro
 
 -- | 诊断码派生：rnCode。
 export rnCode : {n : Nat} -> RnErr n -> String
@@ -187,6 +211,12 @@ rnTemplate RN_BuiltinFixity =
   "the fixity of built-in operator <0> is fixed by the compiler (remove the declaration)"
 rnTemplate RN_UnknownVariable = "unbound variable <0>"
 rnTemplate RN_UnknownMacro = "unknown macro <0>"
+rnTemplate RN_DuplicateMacroParam = "macro <0> has duplicate parameter <1>"
+rnTemplate RN_MacroParamShadow =
+  "macro <1> template binds parameter <0>; rename the binder or the parameter"
+rnTemplate RN_MacroCycle = "macro <0> expands to itself"
+rnTemplate RN_DuplicateMacro = "macro <0> is declared more than once in this module"
+rnTemplate RN_MacroReservedName = "macro name <0> is reserved for the built-in macro"
 rnTemplate RN_LogLevelUnknown =
   "unknown log level <0> (expected error, warn, info, debug, or trace)"
 rnTemplate RN_LogLevelNotLiteral = "log! level must be a string literal"
@@ -204,6 +234,8 @@ rnTemplate RN_SelectorNameTaken =
 rnTemplate RN_SelectorNotRecord = "deriving (Selectors) only applies to record declarations"
 rnTemplate RN_MacroArity = "macro <0> expects <1> argument(s), got <2>"
 rnTemplate RN_AmbiguousName = "ambiguous <0> <1> (imported from <2>; qualify it at the use site)"
+rnTemplate RN_AmbiguousMacro =
+  "ambiguous macro <0> imported from <1> and <2> (define it in this module or use one import)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
 rnDesc : RnCode -> String
@@ -230,6 +262,11 @@ rnDesc RN_UnknownType = "未知类型"
 rnDesc RN_UnknownFixity = "未知运算符 fixity"
 rnDesc RN_UnknownVariable = "未绑定变量"
 rnDesc RN_UnknownMacro = "未知宏"
+rnDesc RN_DuplicateMacroParam = "宏参数重名"
+rnDesc RN_MacroParamShadow = "宏模板 binder 遮蔽参数"
+rnDesc RN_MacroCycle = "宏展开循环"
+rnDesc RN_DuplicateMacro = "同一模块内宏重名"
+rnDesc RN_MacroReservedName = "宏名是保留的内置宏名"
 rnDesc RN_LogLevelUnknown = "未知日志级别"
 rnDesc RN_LogLevelNotLiteral = "日志级别必须是字符串字面量"
 rnDesc RN_AmbiguousPrelude = "隐式 Prelude 歧义"
@@ -242,6 +279,7 @@ rnDesc RN_SelectorShared = "同名字段无人认领选择器"
 rnDesc RN_SelectorNameTaken = "选择器与已有顶层声明同名"
 rnDesc RN_MacroArity = "宏实参个数不匹配"
 rnDesc RN_AmbiguousName = "导入的条目名歧义"
+rnDesc RN_AmbiguousMacro = "导入的宏名歧义"
 
 -- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnMsg（目录/模板见 diagnostics.md）。
 export rnMsg : {n : Nat} -> RnErr n -> Vec n String -> Diagnostic

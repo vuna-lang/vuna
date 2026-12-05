@@ -13,6 +13,7 @@ module Vuna.Compiler.Frontend.Macro where
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
+import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Cst
 
 -- | 一次宏调用：名字 + 实参个数 + 调用点（树节点身份与区间）。
@@ -59,3 +60,38 @@ insertCall c (d :: rest) =
     c :: d :: rest
   else
     d :: insertCall c rest
+
+-- | 声明里出现的宏调用名（去重，源码顺序）：unused-import 用它判定
+-- 「只被宏调用用到的 import」。
+export macroCallNamesOfDecls : List Decl -> List String
+macroCallNamesOfDecls decls = foldDecls addCall [] decls
+
+foldDecls : (List String -> Decl -> List String) -> List String -> List Decl -> List String
+foldDecls _ acc [] = acc
+foldDecls f acc (d :: rest) = foldDecls f (f acc d) rest
+
+addCall : List String -> Decl -> List String
+addCall acc d = foldDecl addExpr ignorePat acc d
+
+ignorePat : List String -> Pat -> List String
+ignorePat acc _ = acc
+
+addExpr : List String -> Expr -> List String
+addExpr acc (EVar name _) = addMacroName name acc
+addExpr acc (EApp (EVar name _) _ _) = addMacroName name acc
+addExpr acc _ = acc
+
+addMacroName : String -> List String -> List String
+addMacroName name acc =
+  case macroNameOf name of
+    Just n => if memName n acc then acc else n :: acc
+    Nothing => acc
+
+-- | 宏模板体里出现的名字（去重）：unused-import 用它判定「只被模板引用的 import」。
+export macroBodyNamesOf : List MacroDecl -> List String
+macroBodyNamesOf [] = []
+macroBodyNamesOf (d :: rest) = append (foldExpr addVarName [] d.macroBody) (macroBodyNamesOf rest)
+
+addVarName : List String -> Expr -> List String
+addVarName acc (EVar name _) = if memName name acc then acc else name :: acc
+addVarName acc _ = acc
