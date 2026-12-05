@@ -28,7 +28,7 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
 import Base.Effect.Process as EffProcess
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Vuna.Compiler.Elab.Driver
 
 -- 单元归属表：源码模块从已解析声明推导；接口预置的模块（没有源码 decls）从接口载荷的

@@ -17,9 +17,9 @@ import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Effect.Process as EffProcess
-import Base.Effect.Types
+import Base.Effect.CoreApi
 import Test.Env as TEnv
 import Test.Host
 import Vuna.Compiler.Base.Common

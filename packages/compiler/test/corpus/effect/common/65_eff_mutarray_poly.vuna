@@ -1,6 +1,6 @@
 -- MutArray：多态 helper 的句柄类型带元素类型 `a`，读写仍要求 `MutOp`。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutArray as MutArray
 import Base.Class.Monad
 

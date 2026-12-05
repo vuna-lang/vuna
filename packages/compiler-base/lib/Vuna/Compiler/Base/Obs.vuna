@@ -14,7 +14,7 @@ module Vuna.Compiler.Base.Obs where
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Base.Effect.Core
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Class.Monad
 
 -- ---------------------------------------------------------------

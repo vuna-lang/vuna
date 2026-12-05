@@ -55,9 +55,9 @@ import Vuna.Toolchain.Inspect.Errors as InspectErrors
 import Vuna.Toolchain.Doc.Run
 import Vuna.Toolchain.Search.Run
 import Base.Container.MutRef as MutRef
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Effect.Core as EffCore
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Fs as EffFs
 import Base.Effect.Console as EffConsole
 import Base.Effect.Clock as EffClock
@@ -67,7 +67,7 @@ import Base.Effect.Exit as EffExit
 import Base.Effect.Args as EffArgs
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.Tty as EffTty
-import Base.Effect.RowRun
+import Base.Effect.TestRow
 import qualified Base.Thread as Thread
 import Base.Thread.Par as Par
 import Base.Data.Sort

@@ -1,4 +1,4 @@
--- `Base.Effect.RowRun.runTestRow`：把标准行收成 `Eff [] (Result a)`。
+-- `Base.Effect.TestRow.runTestRow`：把标准行收成 `Eff [] (Result a)`。
 module Typed.RowRun where
 
 import Base
@@ -6,7 +6,7 @@ import Base.Data.Result
 import Base.Data.String
 import Base.Effect.Core
 import Base.Effect.Fs
-import Base.Effect.RowRun
+import Base.Effect.TestRow
 import Test.Case
 import Test.Env
 import Test.Expect

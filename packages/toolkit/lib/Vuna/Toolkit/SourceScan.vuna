@@ -11,7 +11,7 @@
 -- （`skipGenerated` 等）保持纯函数。
 module Vuna.Toolkit.SourceScan where
 
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Fs as EffFs
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.SkipDir

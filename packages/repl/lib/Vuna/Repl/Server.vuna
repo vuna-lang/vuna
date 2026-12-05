@@ -26,11 +26,11 @@ import Vuna.Json.Rpc
 import Vuna.Json.Server
 import Vuna.Repl
 import Base.Container.MutBuffer as MutBuffer
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.Net as EffNet
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv

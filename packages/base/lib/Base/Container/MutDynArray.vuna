@@ -5,7 +5,7 @@
 module Base.Container.MutDynArray where
 
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Class.Monad
 import Base.Data.Int
 import Base.Data.List

@@ -11,7 +11,7 @@
 `runX = joinEff (handleXHost …)`，结果行尾接宿主行。
 
 **`Eff []` 就是纯**：求值不观察也不改变外部世界（发散与不变式破坏不计）。确定性的内部可变
-状态经 `Base.Effect.Mut.MutOp` 标记行表达（空 data、无操作 / 无 handler，`with*` 在作用域
+状态经 `Base.Effect.MutOp.MutOp` 标记行表达（空 data、无操作 / 无 handler，`with*` 在作用域
 结束时关闭它），所以 `Eff []` 里读不到任何可变句柄。信任入口只有两个：
 `Base.Effect.Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内 handler / `bracket`
 实现）与 `Base.Effect.Host.runHost : Eff [HostOp] a -> a`（实现就是 `runEff`，只接受宿主行）。
@@ -71,13 +71,13 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   （`consolePrint` / `fsReadFile` / `processSpawn` / `clockNow` / `envGetEnv` …），签名按
   实际用到的标签写 `Member nX XOp r`（`nX` 可省略，由精化器补隐式实例名）；纯逻辑保持纯，
   `Eff []` 只用于确需空行的动作，`main` 写具体行字面量（`Eff [FsOp, ConsoleOp, …] Int`）。
-  `forkTask` 行泛化、任务体 `runEff` 执行（Sched 仍是 `Eff []`）。`Base.Effect.Types` 只重导出
+  `forkTask` 行泛化、任务体 `runEff` 执行（Sched 仍是 `Eff []`）。`Base.Effect.CoreApi` 只重导出
   类型面（`Eff` / `Row` / `Named` / `Member` / `EffUnit`，不含 `Row(..)` 构造子），避开与
 `List` 的 `(::)` 重载；局部可变走 `Base.Container.Mut*` 的值句柄 + `MutOp` 标记（见 §8.8）。
 - **宿主原语**：`@vuna@prim_eff_*` / `@vuna@host@*`（隐藏名，只有第一方包可引用；见 `Frontend/Lexer`
   的 `@vuna@` 规则），用户面经 `Base.Effect.*` 标签 + handler 使用；eff-boundary 守卫检查
   「可见宿主原语名不得出现在源码」。
-- **worker / 并行批次的行收口**：`Base.Effect.RowRun.runTestRow` 把
+- **worker / 并行批次的行收口**：`Base.Effect.TestRow.runTestRow` 把
   `[MutOp, FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp]` 逐层删掉、宿主原语
   就地执行，成功给 `Ok`、fs / 进程启动失败给 `Err`；结果行是 `Eff []`，供
   `parMapEffWith` 的 worker 用（entry 的 handler 栈不跨线程继承）。
@@ -102,7 +102,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 ## 3. 没有 transformer 栈
 
 状态 / 环境 / 错误用 `Base.Effect.State` / `Base.Effect.Reader` / `Base.Effect.Error`（高阶作用域错误
-用 `Base.Effect.Exn`）；没有 `MonadIO` 式的 `Base.Effect` 能力类、
+用 `Base.Effect.ScopedError`）；没有 `MonadIO` 式的 `Base.Effect` 能力类、
 `Base.StateT` / `Base.ReaderT` / `Base.ErrorT`，也没有 `Base.EffAsync`。纯表示版本
 `Base.Effect.Pure.State` / `.Reader` / `.Error` 与 handler 版并存，二者不互相派生。
 
@@ -269,7 +269,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 | `Base.Effect.Host` | 宿主行标记 `HostOp : Type -> Type`（空 data，无操作/无 handler）与两个关闭器：`runHost : Eff [HostOp] a -> a`（直连 opH 的裸值答案）、`hostSync : Eff [HostOp] a -> Eff r a`（错误收口族把原语放回带 typed-error 的行；**必须留在动作里求值**，零参封装才不会被顶层 `let` 缓存） |
 | `Base.Effect.Reader` | `ReaderOp s` + `Ask`；`ask`/`handleReader`；实例名并进标签（`Named "counter" (ReaderOp Int)`） |
 | `Base.Effect.State` | `StateOp s` + `Get`/`Put`；`get`/`put`/`handleState`（answer `s -> (a, s)` 线程状态） |
-| `Base.Effect.Mut` | 内部可变状态标记 `MutOp : Type`（空 data，无操作 / 无实例名 / 无 handler，与 `HostOp` 同构）；`with*` 在作用域结束时用 `dropEffHead` 关闭它 |
+| `Base.Effect.MutOp` | 内部可变状态标记 `MutOp : Type`（空 data，无操作 / 无实例名 / 无 handler，与 `HostOp` 同构）；`with*` 在作用域结束时用 `dropEffHead` 关闭它 |
 | `Base.Container.Mut*` | 值句柄可变容器（`MutRef` / `MutArray` / `MutVec` / `MutDynArray` / `MutBuffer`）：句柄是普通值，分配与读写要求 `Member MutOp r`；`with*` / `with*Pure` 打开并关闭标记。见 §8.8 |
 | `Base.Effect.Fs` | 宿主-backed Fs 效应（完整 fs 面；标签 `FsOp`，实例名并进标签，如 `Named "real" FsOp`）：`ReadFile`/`ReadFileRange`/`WriteFile`/`WriteFileAtomic`/`ReadDir`/`IsDirectory`/`MakeDir`/`RemoveFile`/`FileExists`/`FileMtime`/`FileSize`（结果索引在构造子上）；`fsReadFile`/`fsReadFileRange`/`fsWriteFile`/…/`fsFileCursor`（按块读文件，有界预读窗口，配 `Base.Effect.Cursor`）/`handleFs n`（泛型）/`runFsHost`（entry 预装）；真实 handler 用 `@vuna@host@try*` 原语（`WriteFile` 的结果索引是 `Nat`），宿主失败抛 `FsErrorOp`，`runFsError` 可局部收成 `Result`，`runFsResult` 把默认 fs 行收成 `Eff [] (Result a)`（worker / 子计算用）；`fsFileSize`/`fsFileMtime` 返回 `Maybe`（取不到 = 无值，不是 0）；mock/real 可并存（`dt_base/40`） |
 | `Base.Effect.Console` | console 标签 `ConsoleOp`（实例名并进标签，如 `ConsoleOp@mock`/`ConsoleOp@real`）：`Print`/`EPrint`；`consolePrint`/`consoleEprint`/`handleConsole`/`runConsoleHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_print`/`@vuna@prim_eff_eprint`，`Print` 的结果索引是 `Nat`）/`runConsoleEff`（默认 console 行收成 `Eff []`，worker / 子计算用）；写失败（EPIPE 等）返回 0、不崩进程 |
@@ -278,7 +278,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 | `Base.Effect.Env` | env 标签 `EnvOp`：`GetEnv`/`GetCwd`/`ExecPath`/`RealPath`；`envGetEnv`/`envGetCwd`/`envExecPath`/`envRealPath`（解析符号链接与 `..`，失败原样返回入参）/`handleEnv`/`runEnvHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_getenv`/`@vuna@prim_eff_getcwd`/`@vuna@prim_eff_execPath`/`@vuna@prim_eff_realPath`）/`runEnvEff`（默认 env 行收成 `Eff []`，worker / 子计算用）；wasm 的 `realPath` 恒等 |
 | `Base.Effect.Process` | process 标签 `ProcessOp`：`Args`/`Exit`/`RunIn`；`processArgs`/`processExit`/`processRunIn`/`handleProcess`/`handleProcessHostWith`（自定义 `onExit` 的宿主 handler）/`runProcessHost`（entry 预装：`Exit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`，`runProcessError` 可局部收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`Exit` 仍真实退出）；子进程非零退出码仍是**值** |
 | `Base.Effect.Error` | `ErrorOp` + `throw`/`handleError`/`runError`/`catch`（作用域 catch） |
-| `Base.Effect.Exn` | scoped Error：`ExnOp : Type -> Type`，`Try` 携带 `Scoped a`；`tryWith`/`runExn`/`catchExn`/`bracketExn`；`handle` 语法可直接写 Exn（`Try sub k -> k (handleScoped sub)`） |
+| `Base.Effect.ScopedError` | scoped Error：`ExnOp : Type -> Type`，`Try` 携带 `Scoped a`；`tryWith`/`runExn`/`catchExn`/`bracketExn`；`handle` 语法可直接写 Exn（`Try sub k -> k (handleScoped sub)`） |
 | ~~`Base.EffMutex` / `Base.EffChannel` / `Base.EffSched`~~ | 单线程 fiber 调度器库面与 `prim_sched*` 原语已删除（commit `1c90517`、gh#100）。多线程走 `Base.Thread` |
 
 夹具：`dt_base/16`（两个 Reader 实例嵌套 handler）、`17`（State 状态线程）、
@@ -320,7 +320,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   20 层 `>>=` 约 77ms（`packages/compiler/test/corpus/elab_perf/` 夹具）。期望结果类型定向走前导隐式前缀后
   early solve 残余结果；do 块按块共享一个 monad/字典。编译器内部用限定 `Base.Common.bind`
   （固定类型的内部选择，不是兼容层）。行多态 `Eff r` 的 `do` 不受影响。
-- **一阶效应核**：普通 send op 不含子计算；`Base.Effect.Exn.Try` 支持携带子计算，
+- **一阶效应核**：普通 send op 不含子计算；`Base.Effect.ScopedError.Try` 支持携带子计算，
   `bracketExn` 提供 Exn 路径的 cleanup；通用 `Base.Effect.Core.bracket`/`finally` 用运行时
   cleanup 栈覆盖**任意效应 abort**（handler 丢弃续延），见 §8.5 与 effects-layers.md。
 - **并发/async**：单线程 fiber 调度器库面已删除（gh#100）；**多线程**是
@@ -444,7 +444,7 @@ net 的阻塞操作有对应的超时变体：`netAcceptWithin` / `netRecvWithin
 ### 8.8 可变数据：值句柄 + `MutOp` 标记
 
 局部可变是**值**，不是行条目：`Base.Container.Mut{Ref,Array,Vec,DynArray,Buffer}` 提供
-可逃逸的句柄；分配与读写要求行里有 `Base.Effect.Mut.MutOp`，`with*` 打开标记并在作用域
+可逃逸的句柄；分配与读写要求行里有 `Base.Effect.MutOp.MutOp`，`with*` 打开标记并在作用域
 结束时关闭，`with*Pure` 是 `runPure` 端点。
 
 ```vuna

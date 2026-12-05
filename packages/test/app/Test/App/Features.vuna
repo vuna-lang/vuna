@@ -14,7 +14,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Toml
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Data.List as List
 
 -- | 一个 feature 及其 case 选择器。

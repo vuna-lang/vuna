@@ -2,7 +2,7 @@
 -- 读出加十写回并累加旧值，第二遍读出写回后的值。
 -- 手写 OCaml 对照见 mut_vec.ml（Array.init + 两遍下标循环，同算法）。
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutVec as MutVec
 import Base.Data.Vec as Vec
 import Base.Data.Fin as Fin

@@ -2,7 +2,7 @@
 -- 全部失败时才会逐个执行。用值句柄记录「候选是否跑过」。
 import Prelude
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Base.Class.Monad
 

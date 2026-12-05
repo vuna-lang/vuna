@@ -2,7 +2,7 @@
 -- 分配一个新 Cell 写进槽里，再读回该槽；写指针槽触发 old->young 写屏障。
 -- 手写 OCaml 对照见 mut_barrier.ml（Array.make 512 + 每轮新 record，同算法）。
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutArray as MutArray
 import Base.Class.Monad
 

@@ -20,7 +20,7 @@ cases = [caseOf "typed/direct/shape" body]
 
 source : String
 source =
-  "import Base.Effect.Core\nimport Base.Effect.Mut\nimport Base.Container.MutRef as MutRef\nimport Base.Data.Nat as Nat\nimport Base.Class.Monad\n\nbump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Eff r Int\nbump cell 0 = MutRef.read cell\nbump cell (Succ m) =\n  do\n    v <- MutRef.read cell\n    MutRef.write cell (v + 1)\n    bump cell m\n\nmain : Int\nmain =\n  MutRef.withMutRefPure 0 (\n      \\cell =>\n        do\n          _ <- bump cell (natFromInt 10)\n          MutRef.read cell\n    )\n"
+  "import Base.Effect.Core\nimport Base.Effect.MutOp\nimport Base.Container.MutRef as MutRef\nimport Base.Data.Nat as Nat\nimport Base.Class.Monad\n\nbump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Eff r Int\nbump cell 0 = MutRef.read cell\nbump cell (Succ m) =\n  do\n    v <- MutRef.read cell\n    MutRef.write cell (v + 1)\n    bump cell m\n\nmain : Int\nmain =\n  MutRef.withMutRefPure 0 (\n      \\cell =>\n        do\n          _ <- bump cell (natFromInt 10)\n          MutRef.read cell\n    )\n"
 
 body : Eff [TestActionOp, TestEnv] Unit
 body =

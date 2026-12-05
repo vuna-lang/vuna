@@ -25,7 +25,7 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Args as EffArgs
 import Base.Effect.Exit as EffExit
 import Base.Effect.Process as EffProcess

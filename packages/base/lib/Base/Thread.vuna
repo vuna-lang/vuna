@@ -13,7 +13,7 @@
 module Base.Thread where
 
 import Base.Data.Bool
-import Base.Effect.Types
+import Base.Effect.CoreApi
 import Base.Class.Eq
 import Base.Class.Monad
 

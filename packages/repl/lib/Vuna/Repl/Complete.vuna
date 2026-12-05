@@ -18,7 +18,7 @@ module Vuna.Repl.Complete where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- ---------------------------------------------------------------
 -- 参数位判定（纯）

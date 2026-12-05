@@ -2,7 +2,7 @@
 -- 子计算里的 Reader 效应继续由外层 handler 处理。
 import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
-import Base.Effect.Exn as EffExn
+import Base.Effect.ScopedError as EffExn
 import Base.Data.Result as Result
 
 prog : Eff [ExnOp@default, ReaderOp Int@counter] Int

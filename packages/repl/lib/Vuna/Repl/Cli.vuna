@@ -23,7 +23,7 @@ import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Stdin as EffStdin
 
 -- | `vuna repl [FILE|DIR|MODULE]` 的入口；`serve` / `client` 走各自的子命令。

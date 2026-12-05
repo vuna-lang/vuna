@@ -10,7 +10,7 @@ import Base.Data.Int
 import Base.Class.Monad
 import Base.Container.MutDynArray
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Data.Nat
 import Base.Class.Num
 import Base.Class.Ord

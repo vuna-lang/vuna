@@ -3,9 +3,9 @@
 -- bracketExn 各一次；抛出路径多一次 throwExn），测 scoped Try 与 cleanup 的成本。
 -- 手写 OCaml 对照见 eff_exn.ml（try/with + Fun.protect，同算法）。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
-import Base.Effect.Exn as EffExn
+import Base.Effect.ScopedError as EffExn
 import Base.Data.Nat as Nat
 
 release : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r Int

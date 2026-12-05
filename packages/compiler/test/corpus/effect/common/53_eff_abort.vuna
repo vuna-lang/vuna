@@ -1,9 +1,9 @@
 -- 效应基准：每轮 bracket 的 use 都 abort，release（cleanup）恰好执行一次。
 -- 计数器是值句柄（作用域在整轮循环外，cleanup 写它）。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
-import Base.Effect.Exn as EffExn
+import Base.Effect.ScopedError as EffExn
 import Base.Data.Nat as Nat
 import Base.Class.Monad
 import Base.Class.Num

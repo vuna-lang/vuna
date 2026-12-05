@@ -15,7 +15,7 @@ import Vuna.Compiler.Base.Walk
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Vuna.Compiler.Loader.Addr
 import Vuna.Compiler.Loader.Closure
 import Vuna.Compiler.Loader.Flatten

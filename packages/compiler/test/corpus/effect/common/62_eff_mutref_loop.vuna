@@ -1,6 +1,6 @@
 -- MutRef：循环里原地累加，每次 write 改的是同一块存储。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Base.Data.Nat as Nat
 import Base.Class.Monad

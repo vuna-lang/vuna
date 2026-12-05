@@ -13,7 +13,7 @@ module Vuna.Repl.Paste where
 import Vuna.Compiler.Base.Common
 import Vuna.Repl.Paste.Decode
 import Vuna.Repl.Term
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Console as EffConsole
 import Base.Effect.Stdin as EffStdin
 

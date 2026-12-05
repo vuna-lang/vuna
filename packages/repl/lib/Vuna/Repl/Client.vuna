@@ -11,12 +11,12 @@ module Vuna.Repl.Client where
 import Vuna.Compiler.Base.Common
 import Vuna.Json.Frame
 import Base.Container.MutBuffer as MutBuffer
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Effect.Console as EffConsole
 import Base.Effect.Net as EffNet
 import Base.Effect.Stdin as EffStdin
 import Base.Data.Nat as Nat
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- | 单次读 stdin / 读 socket 的字节上限。
 clientChunkSize : Int

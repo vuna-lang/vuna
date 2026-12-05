@@ -17,7 +17,7 @@ import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
 import Base.Effect.Core
-import Base.Effect.Types
+import Base.Effect.CoreApi
 import Test.Bundle
 import Test.Case
 import Test.Engine

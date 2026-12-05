@@ -2,7 +2,7 @@
 --
 -- `Try` 携带一个 `Scoped a` 一等子计算；handler 用 `handleScoped` 在同一 handler 下
 -- 重新运行它，实现 scoped handler——其余效应仍由外层运行时 handler 处理。
-module Base.Effect.Exn where
+module Base.Effect.ScopedError where
 
 import Base.Effect.Core
 import Base.Class.Monad

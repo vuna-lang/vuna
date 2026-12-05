@@ -7,12 +7,12 @@ module Base.Effect where
 
 export module Base.Effect.Core as Core
 export module Base.Effect.Host as Host
-export module Base.Effect.Types as Types
+export module Base.Effect.CoreApi as CoreApi
 export module Base.Effect.State as State
 export module Base.Effect.Reader as Reader
 export module Base.Effect.Error as Error
-export module Base.Effect.Exn as Exn
-export module Base.Effect.Mut as Mut
+export module Base.Effect.ScopedError as ScopedError
+export module Base.Effect.MutOp as MutOp
 export module Base.Effect.Cursor as Cursor
 export module Base.Effect.Fs as Fs
 export module Base.Effect.Console as Console

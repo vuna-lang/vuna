@@ -4,8 +4,8 @@ import Base.Data.Int as Int
 
 counter : State Int Int
 counter = do
-  n <- get
-  put (n + 1)
+  n <- getPure
+  putPure (n + 1)
   pure (n + 1)
 
 main : Int

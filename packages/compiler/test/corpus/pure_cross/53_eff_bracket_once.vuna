@@ -1,9 +1,9 @@
 -- `bracket` 的 release 恰好执行一次：正常返回一次、abort 一次（不同 bracket），
 -- 且 abort 路径的退出钩子不会与带内 pop 重复执行。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
-import Base.Effect.Exn as EffExn
+import Base.Effect.ScopedError as EffExn
 import Base.Data.Result as Result
 import Base.Class.Monad
 import Base.Class.Num

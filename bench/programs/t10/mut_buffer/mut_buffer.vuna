@@ -2,7 +2,7 @@
 -- 再把快照追加回去；输出各阶段的字节数。
 -- 手写 OCaml 对照见 mut_buffer.ml（Buffer.add_string + contents + clear，同算法）。
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutBuffer as MutBuffer
 import Base.Class.Monad
 

@@ -3,7 +3,7 @@ import Base.Effect.Pure.Reader as Reader
 import Base.Data.Int as Int
 
 scaled : Reader Int Int
-scaled = fmap (\n => n * 2) ask
+scaled = fmap (\n => n * 2) askPure
 
 main : Int
 main = runReader scaled 21

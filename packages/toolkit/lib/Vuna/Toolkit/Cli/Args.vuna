@@ -15,7 +15,7 @@ import Vuna.Plugin.Command
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.CompilerCli
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Process as EffProcess
 
 -- | 工具命令共用入口：`cmd` 只用于错误文案，`specs` 是允许的 flag 表，`args` 是去掉子命令后

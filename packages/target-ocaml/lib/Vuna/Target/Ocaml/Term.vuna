@@ -1747,7 +1747,7 @@ let bi_gt_float (a : float) (b : float) = a > b
 let bi_ge_float (a : float) (b : float) = a >= b
 """
 
--- | 文本日志 runtime（`log!` 与 `Base.Data.Log` 共用；规范见 `docs/reference/logging.md`）。
+-- | 文本日志 runtime（`log!` 与 `Base.Log` 共用；规范见 `docs/reference/logging.md`）。
 --
 -- 门控：`VUNA_LOG`（`off|error|warn|info|debug|trace`，缺省 `warn`）。输出格式 `VUNA_LOG_FORMAT`
 -- （`text` 缺省 / `jsonl`），目标 `VUNA_LOG_FILE`（缺省 stderr）。

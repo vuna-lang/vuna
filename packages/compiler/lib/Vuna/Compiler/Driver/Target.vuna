@@ -10,7 +10,7 @@
 -- 边界：本模块不 import 任何后端实现，只依赖 IR 与诊断编码。
 module Vuna.Compiler.Driver.Target where
 
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common

@@ -1,12 +1,12 @@
 -- | 可逃逸的可变单元：句柄是普通值，身份在值上，不在行里。
 --
--- 分配与读写要求行里有 `Base.Effect.Mut.MutOp`；`withMutRef` 打开标记、结束时关闭，
+-- 分配与读写要求行里有 `Base.Effect.MutOp.MutOp`；`withMutRef` 打开标记、结束时关闭，
 -- 所以 `Eff []` 里读不到任何句柄。句柄本身可以存进 record、从函数返回、被闭包捕获。
 -- 读写都是原地操作（同一块存储），不是函数式 state 的线程化。
 module Base.Container.MutRef where
 
 import Base.Effect.Core
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Class.Monad
 import Base.Data.Unit
 

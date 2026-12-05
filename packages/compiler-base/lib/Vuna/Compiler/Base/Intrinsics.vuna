@@ -512,7 +512,7 @@ effMainRunName = "Base.Effect.Core.runMain"
 --     构建由 `Loader.Resolve` 拒绝；
 --   * `todo "msg"`：debug-only 的未实现占位，语义同 assert(False, msg)。
 -- 用户面调试输出统一走内置宏 `log!`（见 `docs/reference/logging.md`）；`DebugShow` 在
--- `Base.Class.Show`、`dbgShow` 在 `Base.Data.Log`（基于 `log! "debug"` 的库层）。
+-- `Base.Class.Show`、`dbgShow` 在 `Base.Log`（基于 `log! "debug"` 的库层）。
 -- ---------------------------------------------------------------
 -- ---------------------------------------------------------------
 -- 文本日志（`log!`）隐藏原语
@@ -1358,7 +1358,7 @@ export threadIntrinsicNames : List String
 threadIntrinsicNames = map intrinsicName threadIntrinsics
 
 -- | 文本日志 / 可观测性的隐藏原语（`visible = False`）：只由内置宏 `log!` / `mark!`
--- 展开与 `Base.Data.Log` / 生态库 `Obs` 引用，用户源码不可写。签名在此表；
+-- 展开与 `Base.Log` / 生态库 `Obs` 引用，用户源码不可写。签名在此表；
 -- `Elab.Prelude` 会把它们补进 prelude globals（不进用户可见名单），`Core.Eval`
 -- 在 interp 里归约为 no-op。
 export internalIntrinsics : List Intrinsic

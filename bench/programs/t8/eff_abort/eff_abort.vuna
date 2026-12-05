@@ -2,9 +2,9 @@
 -- 手写 OCaml 对照见 eff_abort.ml（异常 + Fun.protect，同算法）。
 -- 计数器是值句柄（作用域在整轮循环外，cleanup 写它）。
 import Base.Effect.Core as Eff
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
-import Base.Effect.Exn as EffExn
+import Base.Effect.ScopedError as EffExn
 import Base.Data.Nat as Nat
 import Base.Data.Result as Result
 

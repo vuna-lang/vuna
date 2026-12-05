@@ -44,8 +44,8 @@ export module Base.Data.Base64 as Base64
 export module Base.Data.Sort
 export module Base.Data.Sort as Sort
 export module Base.Data.Stream as Stream
-export module Base.Data.Log
-export module Base.Data.Log as Log
+export module Base.Log
+export module Base.Log as Log
 
 export data LdDiag(..) : Nat -> Type where
   -- arity 1

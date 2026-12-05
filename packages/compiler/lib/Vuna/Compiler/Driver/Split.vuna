@@ -19,7 +19,7 @@ import Vuna.Compiler.Base.Hash
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 export record SplitFile(..) where
   -- 编译单元标识（`<unit>.ml`，unit = 模块名 sanitize 后）；跨单元限定名与依赖表用它。

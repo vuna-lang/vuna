@@ -20,7 +20,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Data.String as String
 import Base.Data.Nat as Nat
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- | ESC 字节（转义序列的前缀）。
 export escCode : String

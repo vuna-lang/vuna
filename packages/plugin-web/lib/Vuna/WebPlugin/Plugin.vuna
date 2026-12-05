@@ -22,7 +22,7 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Tty as EffTty
 
 -- | 插件入口：读 argv，处理 describe / help，其余交给 `web` 分派。

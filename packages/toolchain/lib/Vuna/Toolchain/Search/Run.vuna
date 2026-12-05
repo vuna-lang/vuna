@@ -14,7 +14,7 @@ import Vuna.Toolkit.Index
 import Vuna.Json
 import Vuna.Toolchain.Search.Query
 import Vuna.Toolchain.Search.Types
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

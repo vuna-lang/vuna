@@ -25,10 +25,10 @@ import Base.Data.Unit
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Base.Container.MutRef
-import Base.Effect.Mut
+import Base.Effect.MutOp
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.Types as EffTypes
+import Base.Effect.CoreApi as EffTypes
 
 -- 模块根：目录、所属包目录、包名、可选导出模块列表。
 -- exports = Nothing 表示该根不限制导出（自己包）；exports = Just mods 表示只有
