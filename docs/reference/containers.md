@@ -153,7 +153,7 @@
 | 类型 | `Vec n a`；构造子 `Nil` / `(::)`，索引 `n` 在前；`n` 与 `a` 都是 Rig0，运行时擦除 |
 | 角色 | 长度进类型的顺序向量；`Fin n` 做全安全索引 |
 | 表示 | 元素数组（`Base.Data.Vec` 里的 `_VecFlatMarker` 表示标记）；构造子在 lowering 落成空数组 / 位置 0 插入 |
-| 复杂度 | `vhead` O(1)；`get` / `vlen` **O(1)**（数组下标 / 长度）；`vtail` O(n)（复制去掉首元素后的数组）；`getMaybe` O(1)；`tabulate` O(n)；`vecToList` O(n)；结构 `case` 匹配按长度分支，`(::)` 分支的尾是 O(n) 复制 |
+| 复杂度 | `vhead` O(1)；`get` / `vlen` **O(1)**（数组下标 / 长度）；`vtail` O(n)（复制去掉首元素后的数组）；`getMaybe` O(1)；`tabulate` O(n)（下标构造 O(1)）；`vecToList` O(n)；结构 `case` 匹配按长度分支，`(::)` 分支的尾是 O(n) 复制 |
 | 实例 | `Functor (Vec n)` / `Foldable (Vec n)` / `Eq` / `Show`（都经元素数组实现）；没有 `Traversable` / `Ord` / `Hashable` |
 | 禁止用法 | 围绕 `(::)` 写长链结构递归（每次构造/取尾都复制整块，总代价 O(n²)）；把 `tabulate` 用在需要随机读源数据的算法里（第 `i` 项只能经 `f i` 生成）；假定 `Eq` / `Show` 比较是 O(1)（它们先转成数组再逐项比较 / 展示） |
 
