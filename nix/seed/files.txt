@@ -85,8 +85,14 @@ Vuna/Compiler/Driver/Compile/Scan.ml
 Vuna/Compiler/Driver/Compile/Semantics.ml
 Vuna/Compiler/Driver/CompilerCli.ml
 Vuna/Compiler/Driver/Dt.ml
+Vuna/Compiler/Driver/Dt/AutoSig.ml
+Vuna/Compiler/Driver/Dt/Aux.ml
+Vuna/Compiler/Driver/Dt/Core.ml
 Vuna/Compiler/Driver/Dt/ElabStart.ml
 Vuna/Compiler/Driver/Dt/Interp.ml
+Vuna/Compiler/Driver/Dt/Materialize.ml
+Vuna/Compiler/Driver/Dt/Seal.ml
+Vuna/Compiler/Driver/Dt/Visibility.ml
 Vuna/Compiler/Driver/Dt/Warn.ml
 Vuna/Compiler/Driver/Graph.ml
 Vuna/Compiler/Driver/Iface.ml
