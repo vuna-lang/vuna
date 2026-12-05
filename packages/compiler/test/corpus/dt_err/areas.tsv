@@ -26,4 +26,8 @@
 111_fixity_alias_target	compiler-frontend-syntax
 158_implicit_binder_domain_narrow	compiler-frontend-syntax
 100_macro_unknown	compiler-frontend-load
-101_macro_arity	compiler-frontend-load
+101_macro_arity	compiler-frontend-load102_macro_duplicate_param	compiler-frontend-load
+103_macro_cycle	compiler-frontend-load
+104_macro_param_shadow	compiler-frontend-load
+105_macro_reserved	compiler-frontend-load
+106_macro_duplicate	compiler-frontend-load
