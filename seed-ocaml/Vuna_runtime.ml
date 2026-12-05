@@ -208,6 +208,9 @@ let dtp_mbufToString (r : Obj.t ref) =
 let dtp_regionAppend (r : Obj.t ref) s = ignore (dtp_mbufAppend r s); r
 let dtp_regionAppendChar (r : Obj.t ref) c = ignore (dtp_mbufAppendChar r c); r
 let dtp_regionClear (r : Obj.t ref) = ignore (dtp_mbufClear r); r
+let dtp_regionNew cap = dtp_mbufNew cap
+let dtp_regionFinish (r : Obj.t ref) = dtp_mbufToString r
+let dtp_regionRelease (_ : Obj.t ref) = 0
 type _ Effect.t += Perform : int * int * string * string * Obj.t -> Obj.t Effect.t
 
 (* 派发 id：与编译器 dispatchIdOf 及 native / wasm runtime 同一公式
