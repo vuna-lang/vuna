@@ -17,7 +17,8 @@
   运行时没有引用计数，也没有析构器。
 
 当前 base 里的线性值只有三个：`Base.Container.Region`（作用域字节缓冲）、它配套的
-`Snapshot`，以及 `Base.Effect.Core.Cont`（一次性续延）。`MutRef` / `MutArray` /
+`Snapshot`，以及 `Base.Effect.Core.Cont`（一次性续延）。编译器内建的 `LinFun a b`
+也是一次性闭包类型，但它是函数值，不是待释放资源（[qtt.md](qtt.md) §6）。`MutRef` / `MutArray` /
 `MutBuffer` 等是 ω 值句柄，靠 `MutOp` 行标记 + `with*` 关闭，不是所有权（[effects.md](effects.md) §8.8）。
 
 ### 1.2 三端表示与释放点
