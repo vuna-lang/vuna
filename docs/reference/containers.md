@@ -195,10 +195,10 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 类型 | `TreeMap k v`；构造器不导出；`empty` / `insert` / `remove` / `lookup` / `member` / `size` / `height` / `toAscList` / `toDescList` / `range` / `fromList` |
+| 类型 | `TreeMap k v`；构造器不导出；`empty` / `insert` / `insertIfAbsent` / `remove` / `lookup` / `member` / `size` / `height` / `toAscList` / `toDescList` / `range` / `fromList` |
 | 角色 | 有序持久映射；按序遍历、区间查询 |
 | 表示 | AVL 树（节点存子树高度）+ 计数 |
-| 复杂度 | `insert` / `remove` / `lookup` / `member` O(log n)；`size` / `height` O(1)；`toAscList` / `toDescList` O(n)；`range lo hi` O(log n + k)；`fromList` O(n log n) |
+| 复杂度 | `insert` / `insertIfAbsent` / `remove` / `lookup` / `member` O(log n)（`insertIfAbsent` 命中时原样返回原树，不复制路径）；`size` / `height` O(1)；`toAscList` / `toDescList` O(n)；`range lo hi` O(log n + k)；`fromList` O(n log n) |
 | 禁止用法 | 拿它替代 `HashMap` 做纯查找（O(log n) 对 O(1) 期望）；期望批量 union / 区间删除（不提供）；`fromList` 同键优先级搞反（**后面**的条目覆盖前面的）；键缺 `Ord` |
 
 #### `HashSet a`
@@ -208,7 +208,7 @@
 | 类型 | `newtype HashSet a`；`empty` / `insert` / `remove` / `member` / `fromList` / `toList` / `size` |
 | 角色 | 去重、成员判定（无序） |
 | 表示 | `HashMap a Bool`（键都映射到 `True`）；构造器不导出 |
-| 复杂度 | 与 `HashMap` 同：`insert` / `member` / `remove` O(1) 期望；`size` O(1)；`toList` O(n) |
+| 复杂度 | 与 `HashMap` 同：`insert` / `member` / `remove` O(1) 期望（`insert` 命中时原样复用原表）；`size` O(1)；`toList` O(n) |
 | 禁止用法 | 依赖 `toList` 顺序；`Eq`（无实例）；把 `HashSet.empty` 与 `HashMap` 记混（只有 `HashSet` 有 `empty`）；键缺 `Eq` + `Hashable` |
 
 #### `TreeSet a`
@@ -218,7 +218,7 @@
 | 类型 | `newtype TreeSet a`；`empty` / `insert` / `remove` / `member` / `size` / `toAscList` / `toDescList` / `fromList` |
 | 角色 | 去重 + 有序遍历 |
 | 表示 | `TreeMap a Unit`；构造器不导出 |
-| 复杂度 | `insert` / `remove` / `member` O(log n)；`size` O(1)；`toAscList` / `toDescList` O(n)；`fromList` O(n log n) |
+| 复杂度 | `insert` / `remove` / `member` O(log n)（`insert` 命中时原样复用原树）；`size` O(1)；`toAscList` / `toDescList` O(n)；`fromList` O(n log n) |
 | 禁止用法 | 找 `range`（`TreeSet` 不导出，区间要经 `treeSetMap` 用 `TreeMap.range`）；`Eq`（无实例）；批量 union / 区间删除（不提供） |
 
 ### 3.5 可变句柄

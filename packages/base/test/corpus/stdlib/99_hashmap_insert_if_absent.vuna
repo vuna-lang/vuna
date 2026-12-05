@@ -1,8 +1,10 @@
--- stdlib：HashMap.insertIfAbsent。键已存在时保留原值、size 不变（小表与 HAMT 两条路径）；
--- 缺失才插入。HashSet.insert 走这条路径（值恒 True，重复插入是恒等）。
--- 用到 HAMT 的 Array 表示，核心求值不构造它，只 check + compile + run。
+-- stdlib：insertIfAbsent。键已存在时保留原值、size 不变（小表 / HAMT / AVL 三条路径）；
+-- 缺失才插入。HashSet / TreeSet 的重复插入因此是恒等（不复制路径）。
+-- 用到 HAMT / AVL 的表示，核心求值不构造它，只 check + compile + run。
 import Base.Container.HashMap as HashMap
 import Base.Container.HashSet as HashSet
+import Base.Container.TreeMap as TreeMap
+import Base.Container.TreeSet as TreeSet
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
@@ -29,6 +31,10 @@ main =
     trieNew = HashMap.insertIfAbsent 77 770 trie
     set = HashSet.insert 1 (HashSet.fromList [1, 2, 3])
     setNew = HashSet.insert 4 set
+    tree = TreeMap.fromList [(1, 10), (2, 20)]
+    treeKeep = TreeMap.insertIfAbsent 1 99 tree
+    treeNew = TreeMap.insertIfAbsent 3 30 tree
+    tset = TreeSet.insert 2 (TreeSet.insert 2 (TreeSet.fromList [1, 2]))
   in "keep="
     ++ showMaybeInt (HashMap.lookup 1 smallKeep)
     ++ " keep_sz="
@@ -47,4 +53,13 @@ main =
     ++ strFromInt (HashMap.size trieNew)
     ++ " s1="
     ++ strFromInt (Nat.toInt (HashSet.size set))
-    ++ " s2=" ++ strFromInt (Nat.toInt (HashSet.size setNew))
+    ++ " s2="
+    ++ strFromInt (Nat.toInt (HashSet.size setNew))
+    ++ " tmk="
+    ++ showMaybeInt (TreeMap.lookup 1 treeKeep)
+    ++ " tmk_sz="
+    ++ strFromInt (TreeMap.size treeKeep)
+    ++ " tmn="
+    ++ showMaybeInt (TreeMap.lookup 3 treeNew)
+    ++ " tmn_sz="
+    ++ strFromInt (TreeMap.size treeNew) ++ " tssz=" ++ strFromInt (Nat.toInt (TreeSet.size tset))
