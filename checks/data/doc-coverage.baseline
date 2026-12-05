@@ -17,7 +17,7 @@ base	47
 compiler	4205
 compiler-base	233
 dev	72
-fmt	1
+fmt	32
 ir	668
 lint	69
 plugin-kit	1
@@ -27,4 +27,4 @@ target-native	1067
 target-ocaml	118
 target-wasm	290
 toolchain	20
-toolkit	46
+toolkit	15
