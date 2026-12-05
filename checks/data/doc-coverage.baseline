@@ -14,7 +14,7 @@
 #
 # 格式：<包名>\t<缺失数>（包名 = `packages/` 下的目录名）。
 base	47
-compiler	4205
+compiler	4175
 compiler-base	233
 dev	72
 fmt	32
@@ -25,6 +25,6 @@ plugin-web	7
 repl	6
 target-native	1067
 target-ocaml	118
-target-wasm	290
+target-wasm	289
 toolchain	20
 toolkit	15

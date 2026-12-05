@@ -410,6 +410,14 @@ renderFixityDecl (FixityDecl op level assoc sp) = "${assocKeyword assoc} ${level
 renderFixityLine : FmtCtx -> FixityDecl -> Doc
 renderFixityLine at d = attachAtTop at d.fixityRef (text (renderFixityDecl d))
 
+-- | 内部：单条 `macro name p1 p2 = body`（贴上该声明的注释）。
+renderMacroLine : List FixityDecl -> FmtCtx -> MacroDecl -> Doc
+renderMacroLine env at m =
+  attachAtTop
+    at
+    m.macroRef
+    (group (hsep (append (append [text "macro", text m.macroName] (map text m.macroParams)) [text "=", renderExpr env at m.macroBody])))
+
 -- | 内部：模块头 section（匿名 / 无名模块不输出）。
 renderHeader : FmtCtx -> Maybe ModDecl -> Doc
 renderHeader at Nothing = empty
@@ -530,10 +538,10 @@ renderEofComments comments = eofCommentsDoc comments
 
 -- | 文件组装的五个 section：模块头 / imports / `infix*` 声明 / 声明 / 文件末尾注释；
 -- 非空 section 之间空一行。
-export renderSourceSections : List FixityDecl -> Maybe ModDecl -> List Import -> List FixityDecl -> List Decl -> FmtCtx -> List Comment -> Doc
-renderSourceSections env hdr imports fixities decls at eof =
+export renderSourceSections : List FixityDecl -> Maybe ModDecl -> List Import -> List FixityDecl -> List MacroDecl -> List Decl -> FmtCtx -> List Comment -> Doc
+renderSourceSections env hdr imports fixities macros decls at eof =
   sectionsDoc
-    [renderHeader at hdr, renderImportLines at hdr imports, vsep (map (renderFixityLine at) fixities), renderTopDecls (buildFmtDeclMods hdr) env at decls, renderEofComments eof]
+    [renderHeader at hdr, renderImportLines at hdr imports, vsep (map (renderFixityLine at) fixities), vsep (map (renderMacroLine env at) macros), renderTopDecls (buildFmtDeclMods hdr) env at decls, renderEofComments eof]
 
 -- | 内部：丢掉空 section，非空 section 之间空一行。
 sectionsDoc : List Doc -> Doc

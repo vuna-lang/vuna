@@ -20,6 +20,7 @@ import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Macro
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Loader.Expand
+import Vuna.Compiler.Loader.Macro
 
 sample : String
 sample =
@@ -104,7 +105,7 @@ expandedOk =
   case parseSourceWithComments "<macro>" sample of
     ErrC _ => False
     OkC p =>
-      case expandDecls "MacroMap" (firstOf p).sourceFileDecls of
+      case expandDecls emptyMacroEnv "MacroMap" emptyMacroTable (firstOf p).sourceFileDecls of
         ErrC _ => False
         OkC ds => bodyOk ds
 

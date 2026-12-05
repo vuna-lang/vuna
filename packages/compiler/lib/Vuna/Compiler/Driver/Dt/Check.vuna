@@ -141,7 +141,7 @@ dtSourceHasModuleHeader path text =
     ErrC _ => False
     OkC parsedFile =>
       case parsedFile of
-        SourceFile (Just _) _ _ _ _ _ _ => True
+        SourceFile (Just _) _ _ _ _ _ _ _ => True
         _ => False
 
 -- | 按库模块检查单个文件（调用方已确认带 `module` 头）。

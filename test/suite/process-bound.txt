@@ -85,7 +85,7 @@
 63_debug_release.steps	check	cli-text
 64_infra.steps	check,run	artifact-exec;cli-text
 64_lsp_pull.steps	check,lsp	lsp-stdio;cli-text	lsp
-65_macros.steps	build,check,fmt	build-link;cli-text;fmt-text
+65_macros.steps	build,check,fmt	build-link;cli-text;fmt-text	macros
 66_meta_shift.steps	build,check,run	artifact-exec;build-link;cli-text
 68_pkg_fetch.steps	check,clean,fetch,pin	pkg-store;cli-text	pkg-manager
 69_pkg_registry.steps	add,check,fetch	pkg-store;cli-text	pkg-manager
@@ -114,3 +114,4 @@
 117_build_core.steps	build,pack	artifact-exec;build-link;cli-text	34d_build_split.steps
 
 118_lint_exclude.steps	lint	cli-text;tooling-output	39_lint_cli
+72_user_macros.steps	build,check,fmt	build-link;cli-text;fmt-text;store-cache	macros

@@ -614,7 +614,7 @@ diagnosticsForCached cache uri text =
           ErrC e => pure (cache, label, [e])
           OkC parsed =>
             case parsed.parsedFile of
-              SourceFile hdr imports _ _ _ _ _ =>
+              SourceFile hdr imports _ _ _ _ _ _ =>
                 let
                   -- 包入口路径（`<pkg>/app/Main.vuna`）按入口语义检查：即使写了
                   -- `module Main where`，也不当库模块（入口不参与模块图、不写接口）。
@@ -658,7 +658,7 @@ elabForDoc allowFull allowBuild cache uri text =
       OkC (label, ctx) =>
         case parseSource label text of
           ErrC e => pure (cache, False, dtElabInfoEmpty)
-          OkC (SourceFile hdr imports fixities decls _ _ _) =>
+          OkC (SourceFile hdr imports fixities _ decls _ _ _) =>
             let
               modName =
                 case hdr of
@@ -759,7 +759,7 @@ localElabAt ctx label text =
     ErrC _e => pure dtElabInfoEmpty
     OkC parsed =>
       case parsed.parsedFile of
-        SourceFile _ _ fx decls0 _ _ _ =>
+        SourceFile _ _ fx _ decls0 _ _ _ =>
           do
             looked <- Flatten.fixitiesFromParsed ctx [] label parsed.parsedFile
             pure (

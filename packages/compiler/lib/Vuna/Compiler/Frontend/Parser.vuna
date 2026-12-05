@@ -153,15 +153,17 @@ record DeclAcc where
   declAccDecls : List Decl
   declAccExports : List ExportSpec
   declAccOpacity : List OpacitySpec
+  declAccMacros : List MacroDecl
 
 emptyDeclAcc : DeclAcc
-emptyDeclAcc = DeclAcc [] [] [] []
+emptyDeclAcc = DeclAcc [] [] [] [] []
 
 record ParsedDecl where
   parsedFixity : Maybe FixityDecl
   parsedDecl : Maybe Decl
   parsedExport : Maybe ExportSpec
   parsedOpacity : Maybe OpacitySpec
+  parsedMacro : Maybe MacroDecl
 
 -- | 一个声明构造的起点：节点 id（与建树事件同一个）+ 首 token 位置。
 record DeclStart where
@@ -195,11 +197,14 @@ semExportItem item = Just (SemExportItem item)
 semFixity : FixityDecl -> Maybe CstSem
 semFixity f = Just (SemFixity f)
 
+semMacroDecl : MacroDecl -> Maybe CstSem
+semMacroDecl m = Just (SemMacroDecl m)
+
 semDecl : Decl -> Maybe CstSem
 semDecl d = Just (SemDecl d Nothing Nothing)
 
 semParsedDecl : ParsedDecl -> Maybe CstSem
-semParsedDecl (ParsedDecl _ (Just d) mexp mop) = Just (SemDecl d mexp mop)
+semParsedDecl (ParsedDecl _ (Just d) mexp mop _) = Just (SemDecl d mexp mop)
 semParsedDecl _ = Nothing
 
 semCtor : Ctor -> Maybe CstSem
@@ -323,7 +328,7 @@ parseSourceFile recover st =
               case imp of
                 (imports, reexports) =>
                   if isEof st2 then
-                    OkC ((SourceFile hdr imports [] [] [] reexports [], st2), [])
+                    OkC ((SourceFile hdr imports [] [] [] [] reexports [], st2), [])
                   else
                     case peekPos st2 of
                       Pos _line col _ _ =>
@@ -336,9 +341,9 @@ parseSourceFile recover st =
                                   case p of
                                     -- 收尾 token 不是 EOF 也是语法错误，但已收集的诊断必须一起交回：
                                     -- 并进同一批，不要用单条首错覆盖它们。
-                                    DeclAcc fixities decls exports opacity =>
+                                    DeclAcc fixities decls exports opacity macros =>
                                       let
-                                        sf = SourceFile hdr imports fixities decls exports reexports opacity
+                                        sf = SourceFile hdr imports fixities macros decls exports reexports opacity
                                       in if isEof st3 then OkC ((sf, st3), errs) else if recover then OkC ((sf, st3), append errs [endOfInputDiag st3]) else ps0 st3 ExpectedEndOfInput
                           )
           )
@@ -635,15 +640,16 @@ blockStep b pd =
     (verdict, b2) => (if b.dbResume then Nothing else verdict, { b2 | dbResume = False })
 
 blockStepRaw : DeclBlock -> ParsedDecl -> (Maybe Diagnostic, DeclBlock)
-blockStepRaw b (ParsedDecl (Just _) _ _ _) = (Nothing, dbClose b)
-blockStepRaw b (ParsedDecl Nothing _ (Just _) _) = (Nothing, dbClose b)
-blockStepRaw b (ParsedDecl Nothing _ Nothing (Just _)) = (Nothing, dbClose b)
-blockStepRaw b (ParsedDecl Nothing (Just (DFun n pats _ r)) Nothing Nothing) =
+blockStepRaw b (ParsedDecl (Just _) _ _ _ _) = (Nothing, dbClose b)
+blockStepRaw b (ParsedDecl Nothing _ (Just _) _ _) = (Nothing, dbClose b)
+blockStepRaw b (ParsedDecl Nothing _ Nothing (Just _) _) = (Nothing, dbClose b)
+blockStepRaw b (ParsedDecl Nothing (Just (DFun n pats _ r)) Nothing Nothing _) =
   blockFun b n pats (nodeRefSpan r)
-blockStepRaw b (ParsedDecl Nothing (Just (DSig n _ _ r)) Nothing Nothing) =
+blockStepRaw b (ParsedDecl Nothing (Just (DSig n _ _ r)) Nothing Nothing _) =
   blockSig b n (nodeRefSpan r)
-blockStepRaw b (ParsedDecl Nothing (Just _) Nothing Nothing) = (Nothing, dbClose b)
-blockStepRaw b (ParsedDecl Nothing Nothing Nothing Nothing) = (Nothing, b)
+blockStepRaw b (ParsedDecl Nothing (Just _) Nothing Nothing _) = (Nothing, dbClose b)
+blockStepRaw b (ParsedDecl Nothing Nothing Nothing Nothing (Just _)) = (Nothing, dbClose b)
+blockStepRaw b (ParsedDecl Nothing Nothing Nothing Nothing Nothing) = (Nothing, b)
 
 -- `infixl` / `infixr` / `infix` 声明与顶层声明穿插收集（声明本身不进入 Decl，
 -- 由 Loader 在中缀重排时消费；见 `SourceFile.fixities`）。
@@ -706,7 +712,7 @@ declColumnDiag st blockCol =
   in psDiagAt st (ExpectedDeclAtColumn col) [col]
 
 addParsedDecl : ParsedDecl -> DeclAcc -> DeclAcc
-addParsedDecl (ParsedDecl mfix mdecl mexp mop) (DeclAcc fixities decls exports opacity) =
+addParsedDecl (ParsedDecl mfix mdecl mexp mop mmacro) (DeclAcc fixities decls exports opacity macros) =
   let
     fixities2 =
       case mfix of
@@ -724,11 +730,15 @@ addParsedDecl (ParsedDecl mfix mdecl mexp mop) (DeclAcc fixities decls exports o
       case mop of
         Just o => (::) o opacity
         Nothing => opacity
-  in DeclAcc fixities2 decls2 exports2 opacity2
+    macros2 =
+      case mmacro of
+        Just m => (::) m macros
+        Nothing => macros
+  in DeclAcc fixities2 decls2 exports2 opacity2 macros2
 
 reverseDeclAcc : DeclAcc -> DeclAcc
-reverseDeclAcc (DeclAcc fixities decls exports opacity) =
-  DeclAcc (reverse fixities) (reverse decls) (reverse exports) (reverse opacity)
+reverseDeclAcc (DeclAcc fixities decls exports opacity macros) =
+  DeclAcc (reverse fixities) (reverse decls) (reverse exports) (reverse opacity) (reverse macros)
 
 -- 解析恢复：跳过一个坏声明，停在下一个「可以开始声明」的 token（无则到 EOF）。
 --
@@ -780,15 +790,19 @@ parseFixityOrDecl st =
     PTok (TKw "infixl") p =>
       Vuna.Compiler.Base.Common.step
         (parseFixityDecl st 1 p)
-        (\fd, st1 => OkC (ParsedDecl (Just fd) Nothing Nothing Nothing, st1))
+        (\fd, st1 => OkC (ParsedDecl (Just fd) Nothing Nothing Nothing Nothing, st1))
     PTok (TKw "infixr") p =>
       Vuna.Compiler.Base.Common.step
         (parseFixityDecl st 2 p)
-        (\fd, st1 => OkC (ParsedDecl (Just fd) Nothing Nothing Nothing, st1))
+        (\fd, st1 => OkC (ParsedDecl (Just fd) Nothing Nothing Nothing Nothing, st1))
     PTok (TKw "infix") p =>
       Vuna.Compiler.Base.Common.step
         (parseFixityDecl st 0 p)
-        (\fd, st1 => OkC (ParsedDecl (Just fd) Nothing Nothing Nothing, st1))
+        (\fd, st1 => OkC (ParsedDecl (Just fd) Nothing Nothing Nothing Nothing, st1))
+    PTok (TKw "macro") p =>
+      Vuna.Compiler.Base.Common.step
+        (parseMacroDecl st p)
+        (\md, st1 => OkC (ParsedDecl Nothing Nothing Nothing Nothing (Just md), st1))
     _ =>
       if exportStart st then
         parseExportDecl st
@@ -797,7 +811,7 @@ parseFixityOrDecl st =
       else
         Vuna.Compiler.Base.Common.step
           (parseDecl st)
-          (\decl, st1 => OkC (ParsedDecl Nothing (Just decl) Nothing Nothing, st1))
+          (\decl, st1 => OkC (ParsedDecl Nothing (Just decl) Nothing Nothing Nothing, st1))
 
 -- 软关键字 `export`：`export f : T` / `export data ...`；不吞掉名为 export 的普通定义。
 exportStart : PState -> Bool
@@ -900,19 +914,19 @@ parseExportedValue op st ds =
     PTok (TIdent _) _ =>
       Vuna.Compiler.Base.Common.step
         (expectDottedIdent st)
-        (\name, st1 => if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)), st2)) else Vuna.Compiler.Base.Common.step (parseClause st1 name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)), st2)))
+        (\name, st1 => if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vuna.Compiler.Base.Common.step (parseClause st1 name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)))
     -- 声明位带括号的符号名：`export (==) : ...` / `export (<+>) x y = ...`。
     PTok (TSym "(") _ =>
       Vuna.Compiler.Base.Common.step
         (expectDeclName st)
-        (\name, st1 => if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)), st2)) else Vuna.Compiler.Base.Common.step (parseClause st1 name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)), st2)))
+        (\name, st1 => if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vuna.Compiler.Base.Common.step (parseClause st1 name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)))
     PTok (TSym sym) _ =>
       if isReservedValueName sym then
         ps1 st (ExpectedToken "value name") "value name"
       else
         let
           st1 = advance st
-        in if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue sym (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op sym (spanFromStart (fileOf st) ds.declStartPos st2)), st2)) else Vuna.Compiler.Base.Common.step (parseClause st1 sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue sym (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op sym (spanFromStart (fileOf st) ds.declStartPos st2)), st2))
+        in if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue sym (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op sym (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vuna.Compiler.Base.Common.step (parseClause st1 sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue sym (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op sym (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2))
     _ => ps1 st (ExpectedToken "value name") "value name"
 
 parseAxiomExport : Maybe Opacity -> PState -> DeclStart -> Check (ParsedDecl, PState)
@@ -923,7 +937,7 @@ parseAxiomExport op st ds =
     Vuna.Compiler.Base.Common.step (parseAxiom st ds) (
         \decl, st1 =>
           case decl of
-            DAxiom name _ r => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (nodeRefSpan r))) Nothing, st1)
+            DAxiom name _ r => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (nodeRefSpan r))) Nothing Nothing, st1)
             _ => icInternal "parseAxiomExport: not an axiom"
       )
 
@@ -935,7 +949,7 @@ parseExternExport op st ds =
     Vuna.Compiler.Base.Common.step (parseExtern st ds) (
         \decl, st1 =>
           case decl of
-            DExtern name _ _ r => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (nodeRefSpan r))) Nothing, st1)
+            DExtern name _ _ r => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (nodeRefSpan r))) Nothing Nothing, st1)
             _ => icInternal "parseExternExport: not an extern"
       )
 
@@ -983,14 +997,14 @@ parseOpacityValue kind st ds =
     PTok (TIdent _) _ =>
       Vuna.Compiler.Base.Common.step
         (expectDottedIdent st)
-        (\name, st1 => if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec name kind (spanFromStart (fileOf st) ds.declStartPos st2))), st2)) else ps1 st (ExpectedToken "value signature") "value signature")
+        (\name, st1 => if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec name kind (spanFromStart (fileOf st) ds.declStartPos st2))) Nothing, st2)) else ps1 st (ExpectedToken "value signature") "value signature")
     PTok (TSym sym) _ =>
       if isReservedValueName sym then
         ps1 st (ExpectedToken "value name") "value name"
       else
         let
           st1 = advance st
-        in if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec sym kind (spanFromStart (fileOf st) ds.declStartPos st2))), st2)) else ps1 st (ExpectedToken "value signature") "value signature"
+        in if atSym st1 ":" then Vuna.Compiler.Base.Common.step (parseSignature st1 True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec sym kind (spanFromStart (fileOf st) ds.declStartPos st2))) Nothing, st2)) else ps1 st (ExpectedToken "value signature") "value signature"
     _ => ps1 st (ExpectedToken "value signature") "value signature"
 
 -- | 导出 `data`：名字/参数后允许成员列表 `(..)` / `(A, B)` / `()`。
@@ -1004,7 +1018,7 @@ parseDataExportLike : String -> DataKind -> Bool -> PState -> DeclStart -> Check
 parseDataExportLike kw kind lin st ds =
   Vuna.Compiler.Base.Common.bind
     (expectKw st kw)
-    (\st1 => Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (\params, st3 => Vuna.Compiler.Base.Common.step (parseOptionalMembers st3) (\members, st3b => Vuna.Compiler.Base.Common.step (parseDataDeclAfterHead kind lin name params st3b ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing, st4))))))
+    (\st1 => Vuna.Compiler.Base.Common.step (expectDottedIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseParams (stateFuel st2) st2) (\params, st3 => Vuna.Compiler.Base.Common.step (parseOptionalMembers st3) (\members, st3b => Vuna.Compiler.Base.Common.step (parseDataDeclAfterHead kind lin name params st3b ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing Nothing, st4))))))
 
 parseRecordExport : Bool -> PState -> DeclStart -> Check (ParsedDecl, PState)
 parseRecordExport lin st ds =
@@ -1026,7 +1040,7 @@ parseRecordExport lin st ds =
                                               (derivings, via) =>
                                                 let
                                                   decl = DRecord name params fields derivings via lin (declRefAt st ds st6)
-                                                in OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing, st6)
+                                                in OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing Nothing, st6)
                                         )
                                   )
                             )
@@ -1049,7 +1063,7 @@ parseClassExport st ds =
                               \methods, st5 =>
                                 let
                                   decl = DClass h.classHeadName h.classHeadParams h.classHeadSupers methods (declRefAt st ds st5)
-                                in OkC (ParsedDecl Nothing (Just decl) (Just (ESType h.classHeadName members (declSpan decl))) Nothing, st5)
+                                in OkC (ParsedDecl Nothing (Just decl) (Just (ESType h.classHeadName members (declSpan decl))) Nothing Nothing, st5)
                             )
                       )
                 )
@@ -1149,6 +1163,27 @@ parseFixityDeclBody st assoc kwPos nid =
   Vuna.Compiler.Base.Common.step
     (expectFixityLevel (advance st))
     (\level, st1 => Vuna.Compiler.Base.Common.step (expectOpName st1) (\op, st2 => OkC (FixityDecl op level assoc (NodeRef nid (spanFromStart (fileOf st) kwPos st2)), st2)))
+
+-- | 一条宏声明 `macro name p1 p2 = body` 的建树节点。
+-- 参数是空格分隔的标识符（零参直接 `macro name = body`）；体是单个表达式。
+parseMacroDecl : PState -> Pos -> Check (MacroDecl, PState)
+parseMacroDecl st kwPos =
+  withExtent CstDeclKind semMacroDecl st (\st0 => parseMacroDeclBody st0 kwPos st0.openNodeId)
+
+parseMacroDeclBody : PState -> Pos -> Int -> Check (MacroDecl, PState)
+parseMacroDeclBody st kwPos nid =
+  Vuna.Compiler.Base.Common.bind
+    (expectKw st "macro")
+    (\st1 => Vuna.Compiler.Base.Common.step (expectIdent st1) (\name, st2 => Vuna.Compiler.Base.Common.step (parseMacroParams (stateFuel st2) st2 []) (\params, st3 => Vuna.Compiler.Base.Common.bind (expectSym st3 "=") (\st4 => Vuna.Compiler.Base.Common.step (parseExpr (stateFuel st4) st4) (\body, st5 => OkC (MacroDecl name params body (NodeRef nid (spanFromStart (fileOf st) kwPos st5)), st5))))))
+
+parseMacroParams : Int -> PState -> List String -> Check (List String, PState)
+parseMacroParams fuel st acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    case peekTok st of
+      PTok (TIdent name) _ => parseMacroParams (fuel - 1) (advance st) (name :: acc)
+      _ => OkC (reverse acc, st)
 
 -- 声明位的名字：标识符 / `(sym)` / 裸符号。class 方法、instance 方法、data 构造子
 -- 与导出成员列表共用，允许运算符与标识符同等使用。保留符号不是可定义名。

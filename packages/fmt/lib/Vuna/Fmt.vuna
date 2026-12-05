@@ -36,7 +36,7 @@ export formatSourceWith : String -> Check String
 formatSourceWith source =
   case parseSourceDetailed "<fmt>" source of
     ErrC e => ErrC e
-    OkC (ParsedSource (SourceFile hdr imports fx decls exports reexports opacity) comments rawToks cst toks) =>
+    OkC (ParsedSource (SourceFile hdr imports fx macros decls exports reexports opacity) comments rawToks cst toks) =>
       let
         plan = fmtCtxOf (cstIndexOf cst) (anchorRefs cst) toks
         ctx = firstOf plan
@@ -56,7 +56,7 @@ formatSourceWith source =
                         (ModDecl "" False [] exports reexports opacity (detachedNodeRef dummySpan))
                 _ =>
                   Just (ModDecl "" False [] exports reexports opacity (detachedNodeRef dummySpan))
-        doc = renderSourceSections [] hdr2 imports fx decls ctx eofComments
+        doc = renderSourceSections [] hdr2 imports fx macros decls ctx eofComments
       in if isDocEmpty doc then
         OkC ""
       else
