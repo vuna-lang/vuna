@@ -1325,27 +1325,17 @@ unusedImportWarnings tbl modules imports decls sourceDecls reexports =
   obsCheck "vuna.resolve.warn.names" (
       \_ =>
         let
-          -- 源码名只走一遍：`interp` 判定与「源码里出现过哪些运算符」共用同一份引用名。
-          sourceRefs = concatMap declRefNames sourceDecls
-          -- 模板字符串降级会合成 `Base.Class.Interp.interp`（Resolve.lowerTemplate）：它是解析**之后**
-          -- 注入的 canonical 名，不算作 import 使用。源码没有显式引用 interp 时剔除合成名，
-          -- 只被模板串引用的 import 仍报 unused。
-          interpRef = memName "interp" sourceRefs || memName interpMethodName sourceRefs
-          names0 = concatMap declGlobalNames decls
-          names = if interpRef then names0 else filter (\n => n /= interpMethodName) names0
-          nameSet = HashMap.ofNames names
-          -- fixity 判定只需要「源码里出现过的、某个 import 能提供的运算符」：
+          -- fixity 判定只需要「源码里出现过的、某个 import 能提供的运算符」；
           -- 全量引用名集合在整包上是 10^5 量级，过滤后通常只有个位数。
           fixitySet = HashMap.ofNames (visibleFixityOps modules imports)
-        in obsCheck "vuna.resolve.warn.sources" (
-            \_ =>
-              obsCheck "vuna.resolve.warn.imports" (
-                  \_ =>
-                    let
-                      sourceNames = HashMap.ofNames (filter (\n => HashMap.member n fixitySet) sourceRefs)
-                    in unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports imports
-                )
-          )
+          -- 源码名只走一遍：`interp` 判定与「源码里出现过哪些运算符」共用同一次折叠。
+          interpRef = anyDeclRef (\n => n == "interp" || n == interpMethodName) sourceDecls
+          -- 模板字符串降级会合成 `Base.Class.Interp.interp`（Resolve.lowerTemplate）：它是
+          -- 解析**之后**注入的 canonical 名，不算作 import 使用。源码没有显式引用 interp 时
+          -- 剔除合成名，只被模板串引用的 import 仍报 unused。
+          nameSet = declGlobalTbl interpRef decls
+          sourceNames = declRefTbl (\n => HashMap.member n fixitySet) sourceDecls
+        in obsCheck "vuna.resolve.warn.sources" (\_ => obsCheck "vuna.resolve.warn.imports" (\_ => unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports imports))
     )
 
 -- | 当前检查单元里所有 import 的可见闭包里声明过的 fixity 运算符（去重前的集合源）。
@@ -1369,7 +1359,7 @@ unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports (imp :: r
   Vuna.Compiler.Base.Common.bind (exportsOfIn tbl (importName imp)) (
       \es =>
         let
-          used = memName (importName imp) reexports || anyTargetIn nameSet (map exportTargetOf es) || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp
+          used = memName (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp
         in Vuna.Compiler.Base.Common.bind (unusedImportWarningsGo tbl modules nameSet sourceNames decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
     )
 
@@ -1456,8 +1446,17 @@ importRemovalEdit imp = DiagEdit (importSpan imp) ""
 
 -- 已解析声明里出现的全部引用目标（值 / 类型 / 构造子位置）。解析期已把可解析的名字
 -- 换成 canonical target；`@vuna@ctor@短名@t1@t2` 形态（重载构造子）展开成它的候选目标。
-declGlobalNames : Decl -> List String
-declGlobalNames d = concatMap expandGlobalName (declRefNames d)
+-- 直接折叠进集合，不先物化「引用名列表 → 展开后列表 → HashMap.ofNames」三份中间量。
+declGlobalTbl : Bool -> List Decl -> HashMap String Bool
+declGlobalTbl keepInterp decls =
+  foldl (\tbl, d => declRefFold (insertGlobalName keepInterp) tbl d) (HashMap.fromList []) decls
+
+insertGlobalName : Bool -> HashMap String Bool -> String -> HashMap String Bool
+insertGlobalName keep tbl n =
+  foldl
+    (\t, e => if keep || e /= interpMethodName then HashMap.insert e True t else t)
+    tbl
+    (expandGlobalName n)
 
 -- | 把内部语法名展开成它携带的 canonical target；普通名字原样返回。
 --   * `@vuna@ctor@短名@t1@t2`（重载构造子）→ 候选目标 t1/t2；
@@ -1477,44 +1476,61 @@ expandGlobalName n =
 exportTargetOf : ExportEntry -> String
 exportTargetOf e = e.target
 
--- | import 导出表里是否有某个 target 出现在本次检查的已解析声明中。
-anyTargetIn : HashMap String Bool -> List String -> Bool
-anyTargetIn nameSet [] = False
-anyTargetIn nameSet (t :: rest) =
-  if HashMap.member t nameSet then True else anyTargetIn nameSet rest
+-- | import 导出表里是否有某个 target 出现在本次检查的已解析声明中（不建 target 列表）。
+anyExportTargetIn : HashMap String Bool -> List ExportEntry -> Bool
+anyExportTargetIn nameSet [] = False
+anyExportTargetIn nameSet (e :: rest) =
+  if HashMap.member (exportTargetOf e) nameSet then True else anyExportTargetIn nameSet rest
 
 -- | 声明里出现的引用名（不递归展开 over-ctor；构造子/类型/值位置都收集）。
 -- 结构下降统一走 `AstWalk.foldDecl`；这里只负责每个节点“哪些载荷是引用名”。
-declRefNames : Decl -> List String
-declRefNames d = append (foldDecl exprRefStep patRefStep [] d) (declExtraNames d)
+-- 折叠进调用方给的累加器：unused-import 路径直接建集合，不先物化名字列表。
+declRefFold : (a -> String -> a) -> a -> Decl -> a
+declRefFold f acc d =
+  let
+    acc1 = foldDecl (exprRefStepWith f) (patRefStepWith f) acc d
+  in foldl f acc1 (declExtraNames d)
+
+-- | 源码 / 已解析声明里是否出现过满足谓词的引用名（不建名单）。
+anyDeclRef : (String -> Bool) -> List Decl -> Bool
+anyDeclRef pred decls =
+  foldl (\found, d => declRefFold (\acc, n => if acc then True else pred n) found d) False decls
+
+-- | 源码声明里满足谓词的引用名集合（unused-import 的 fixity 判定用）。
+declRefTbl : (String -> Bool) -> List Decl -> HashMap String Bool
+declRefTbl pred decls =
+  foldl
+    (\tbl, d => declRefFold (\t, n => if pred n then HashMap.insert n True t else t) tbl d)
+    (HashMap.fromList [])
+    decls
 
 declExtraNames : Decl -> List String
 declExtraNames (DData _ _ _ _ derivings _ _ _ _ _) = derivings
 declExtraNames (DRecord _ _ _ derivings _ _ _) = derivings
 declExtraNames _ = []
 
-exprRefStep : List String -> Expr -> List String
-exprRefStep acc (EVar name _) = name :: acc
-exprRefStep acc (EInt _ _) = acc
-exprRefStep acc (EStr _ _) = acc
-exprRefStep acc (EFloat _ _) = acc
-exprRefStep acc (ELam _ _ _) = acc
-exprRefStep acc (EApp _ _ _) = acc
-exprRefStep acc (EPi _ _ _ _ _ _) = acc
-exprRefStep acc (ELet _ _ _ _) = acc
-exprRefStep acc (ECase _ _ _) = acc
-exprRefStep acc (EIf _ _ _ _) = acc
-exprRefStep acc (EField _ _ _) = acc
-exprRefStep acc (ERecord name _ _) = name :: acc
-exprRefStep acc (ERecUpdate _ _ _) = acc
-exprRefStep acc (EDo _ _) = acc
-exprRefStep acc (EInterp _ _) = acc
+exprRefStepWith : (a -> String -> a) -> a -> Expr -> a
+exprRefStepWith f acc (EVar name _) = f acc name
+exprRefStepWith _ acc (EInt _ _) = acc
+exprRefStepWith _ acc (EStr _ _) = acc
+exprRefStepWith _ acc (EFloat _ _) = acc
+exprRefStepWith _ acc (ELam _ _ _) = acc
+exprRefStepWith _ acc (EApp _ _ _) = acc
+exprRefStepWith _ acc (EPi _ _ _ _ _ _) = acc
+exprRefStepWith _ acc (ELet _ _ _ _) = acc
+exprRefStepWith _ acc (ECase _ _ _) = acc
+exprRefStepWith _ acc (EIf _ _ _ _) = acc
+exprRefStepWith _ acc (EField _ _ _) = acc
+exprRefStepWith f acc (ERecord name _ _) = f acc name
+exprRefStepWith _ acc (ERecUpdate _ _ _) = acc
+exprRefStepWith _ acc (EDo _ _) = acc
+exprRefStepWith _ acc (EInterp _ _) = acc
 
-patRefStep : List String -> Pat -> List String
-patRefStep acc (PVar _ _) = acc
-patRefStep acc (PAs _ _ _) = acc
-patRefStep acc (PWild _) = acc
-patRefStep acc (PCon name _ _) = name :: acc
-patRefStep acc (PInt _ _) = acc
-patRefStep acc (PStr _ _) = acc
-patRefStep acc (PRecord name _ _) = name :: acc
+patRefStepWith : (a -> String -> a) -> a -> Pat -> a
+patRefStepWith _ acc (PVar _ _) = acc
+patRefStepWith _ acc (PAs _ _ _) = acc
+patRefStepWith _ acc (PWild _) = acc
+patRefStepWith f acc (PCon name _ _) = f acc name
+patRefStepWith _ acc (PInt _ _) = acc
+patRefStepWith _ acc (PStr _ _) = acc
+patRefStepWith f acc (PRecord name _ _) = f acc name
