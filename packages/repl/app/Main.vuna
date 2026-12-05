@@ -1,7 +1,7 @@
 -- | vuna-repl：交互式 REPL 插件入口（`vuna repl` 由入口进程发现并转交）。
 --
--- 命令面见 `Vuna.Cli.Repl.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
-import Vuna.Cli.Repl.Registry
+-- 命令面见 `Vuna.Repl.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
+import Vuna.Repl.Plugin
 import Obs as Obs
 import Base.Effect.Types as EffTypes
 import Base.Effect.Args as EffArgs
@@ -26,6 +26,6 @@ main =
   do
     sample <- sampleWanted
     _ <- if sample then pure (obsSampleStart "" 0) else pure 0
-    code <- Vuna.Cli.Repl.Registry.runPlugin
+    code <- Vuna.Repl.Plugin.runPlugin
     _ <- if sample then pure (obsSampleStop 0) else pure 0
     exitWith code

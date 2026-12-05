@@ -21,9 +21,11 @@ modules = [
   "Vuna.Lsp.Folding",
   "Vuna.Lsp.Highlight",
   "Vuna.Lsp.Macro",
+  "Vuna.Lsp.Plugin",
   "Vuna.Lsp.Protocol",
   "Vuna.Lsp.Query",
   "Vuna.Lsp.Rename",
   "Vuna.Lsp.Scope",
   "Vuna.Lsp.Semantic",
+  "Vuna.Lsp.Spec",
 ]

@@ -1,8 +1,8 @@
 -- | `vuna-repl` 插件入口：describe / help / 分发。
-module Vuna.Cli.Repl.Registry where
+module Vuna.Repl.Plugin where
 
-import Vuna.Cli.Repl
-import Vuna.Cli.Repl.Spec
+import Vuna.Repl.Cli
+import Vuna.Repl.Spec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help

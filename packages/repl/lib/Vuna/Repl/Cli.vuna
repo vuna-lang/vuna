@@ -2,14 +2,14 @@
 --
 -- 交互与 server 实现在 `Vuna.Repl` / `Vuna.Repl.Server`；`client` 只做一次 stdin →
 -- JSON-RPC → server 的传输（`Vuna.Repl.Client`）。启动目标可以是文件、目录或模块名。
-module Vuna.Cli.Repl where
+module Vuna.Repl.Cli where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Help
 import Vuna.Plugin.Args
 import Vuna.Plugin.Err
-import Vuna.Cli.Repl.Spec
+import Vuna.Repl.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Repl

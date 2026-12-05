@@ -1,5 +1,5 @@
 -- | `vuna-repl` 的命令表（插件 `vuna-repl` 的 describe 面）。
-module Vuna.Cli.Repl.Spec where
+module Vuna.Repl.Spec where
 
 import Vuna.Plugin.Command
 

@@ -23,9 +23,9 @@
 | `packages/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` | `Vuna.Plugin.*` |
 | `packages/dev` | `vuna-dev` | `Vuna.Dev.*` | `Vuna.Dev.*` |
 | `packages/fmt` | `vuna-fmt` | `Vuna.Fmt.*` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
-| `packages/lint` | `vuna-lint` | `Vuna.Lint.*` / `Vuna.Cli.Lint.*` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Cli.*`） |
-| `packages/lsp` | `vuna-lsp` | `Vuna.Lsp.*` / `Vuna.Cli.Lsp.*` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Cli.*`） |
-| `packages/repl` | `vuna-repl` | `Vuna.Repl.*` / `Vuna.Cli.Repl.*` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli.*`） |
+| `packages/lint` | `vuna-lint` | `Vuna.Lint.*` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Plugin` / `Spec`） |
+| `packages/lsp` | `vuna-lsp` | `Vuna.Lsp.*` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Plugin` / `Spec`） |
+| `packages/repl` | `vuna-repl` | `Vuna.Repl.*` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli` / `Plugin` / `Spec`） |
 | `packages/test` | `vuna-test` | `Test.*` / `Vuna.Test.*` / `Vuna.Cli.Test.*` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*`） |
 | `packages/json` | `vuna-json` | `Vuna.Json.*` | `Vuna.Json.*` |
 | `packages/http` | `vuna-http` | `Http.*` | `Http.*` |
@@ -40,9 +40,9 @@
 
 | 模块 | 职责 |
 |---|---|
-| `<Root>.Cli` | 命令分发入口 |
+| `<Root>.Cli` | 命令分发入口（有独立分发壳时才拆出） |
 | `<Root>.Spec` | 命令表 |
-| `<Root>.Plugin` | describe / dispatch 注册 |
+| `<Root>.Plugin` | describe / dispatch 注册（插件入口的唯一名字） |
 
 产品工具链没有独立插件根，命令面放在 `Vuna.Toolchain.Commands`（命令表）与
 `Vuna.Toolchain.Wiring`（接线）。
