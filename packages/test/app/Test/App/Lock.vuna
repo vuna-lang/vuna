@@ -3,7 +3,7 @@
 -- runner（裸 `Fs` / `Process` / `Clock` 行）与 case DSL（`TestActionOp` 行）的副作用原语
 -- 不同，锁协议（`<桶>/.lock`、20ms 轮询、燃料上限、释放）只写一次；原语由调用方用
 -- `LockOps` 注入。超时后降级为不持锁运行，避免崩溃残留的锁永久阻塞整轮。
-module Vuna.Test.Lock where
+module Test.App.Lock where
 
 import Base.Data.Bool
 import Base.Data.Int

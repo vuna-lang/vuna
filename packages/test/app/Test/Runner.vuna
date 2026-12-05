@@ -3,7 +3,7 @@
 -- 执行、选择、并行、报告与退出码都在 `Test.Driver` / `Test.Engine`；本模块只负责：
 -- 发现 `test/Typed/*.vuna`，把 wrapper 的检查 / 编译 / 运行表达成 case body，
 -- 以及把包 / workspace 展开成 `Test.Source`。
-module Vuna.TestRunner where
+module Test.Runner where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Dt.Eval
@@ -17,7 +17,7 @@ import Vuna.Compiler.Loader.Fingerprint
 import Vuna.Toolkit.EffectExec
 import Vuna.Toolkit.Cli.Args as CliArgs
 import Vuna.Toolkit.SourceScan
-import Vuna.Test.Lock as Lock
+import Test.App.Lock as Lock
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe

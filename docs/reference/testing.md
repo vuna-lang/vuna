@@ -40,7 +40,7 @@ nix run .#vuna -- fmt <改动的文件或目录>
 
 ## family 配置
 
-`[test.family.<name>]` 的字段与默认值（`Vuna.Test.Suite` 解析）：
+`[test.family.<name>]` 的字段与默认值（`Test.App.Suite` 解析）：
 
 | 字段 | 作用 | 默认 |
 | --- | --- | --- |
@@ -74,9 +74,9 @@ repo 自测由 `vuna test <pkg>` 驱动（原生 Vuna 实现，不是 shell
   case id 是 `<owner>/<family>/<相对路径>`；
 - `<test 根>/steps/*.steps`（当前 `packages/*/test/steps`）：声明式步进用例（一套行式 DSL，见下）；
 - 执行器在 `packages/test/app/Vuna/Test/{Suite,Run}.vuna`（插件 `vuna-test` → `vuna test`）；
-  discovery 在 `Vuna.Test.Suite` 直接构造 `Suite.Case`（元数据 + `caseBodyOf env`），`Vuna.Test.Run`
+  discovery 在 `Test.App.Suite` 直接构造 `Suite.Case`（元数据 + `caseBodyOf env`），`Test.Run`
   把它装成 `Test.Source`，**选择 / 分片 / 并行 / 报告 / 退出码由 `Test.Driver` 统一执行**（与 family / steps
-  同一条接缝）；`Vuna.Test.Pipeline.*` 的 body 统一写 `Test.Expect`。
+  同一条接缝）；`Test.App.Pipeline.*` 的 body 统一写 `Test.Expect`。
   `--jobs > 1` 且非
   `--fail-fast` 时把 case 按 LPT + `parMapEffWith` 分桶：每桶独立 `Env`（TMPDIR / 精化
   `Session`；构建桶共享 run 级目录），桶体由 `Base.Effect.RowRun.runTestRow` 收成 `Eff []`；
@@ -436,13 +436,13 @@ end:
 | --- | --- |
 | `auto` | 按期望文件后缀推导 golden/error/runtime（见上表）；缺期望文件进入 `Broken` |
 | `golden` / `error` | 与 auto 同一推导路径（kind 只剩语义提示） |
-| `check-ok` | `Vuna.Test.Pipeline.Check`：只跑 `vuna check`，必须 exit 0 |
-| `check-error` | `Vuna.Test.Pipeline.Check`：check 必须 fail（片段） |
-| `check-session` | `Vuna.Test.Pipeline.Check`：单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
-| `lint` | `Vuna.Test.Pipeline.Lint`：`vuna lint` 输出 vs `.out` + 期望退出码 |
-| `fix` | `Vuna.Test.Pipeline.Lint`：`vuna lint --fix` 后内容 vs `.expected`，并验证幂等 |
-| runtime | `Vuna.Test.Pipeline.Runtime`：compile+build+run：片段（可选）+ 退出码（`.run.err`/`.run.exit`） |
-| seed | `Vuna.Test.Pipeline.Seed`：用 `VUNA_SEED` 编译运行，验证 seed 冒烟 |
+| `check-ok` | `Test.App.Pipeline.Check`：只跑 `vuna check`，必须 exit 0 |
+| `check-error` | `Test.App.Pipeline.Check`：check 必须 fail（片段） |
+| `check-session` | `Test.App.Pipeline.Check`：单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
+| `lint` | `Test.App.Pipeline.Lint`：`vuna lint` 输出 vs `.out` + 期望退出码 |
+| `fix` | `Test.App.Pipeline.Lint`：`vuna lint --fix` 后内容 vs `.expected`，并验证幂等 |
+| runtime | `Test.App.Pipeline.Runtime`：compile+build+run：片段（可选）+ 退出码（`.run.err`/`.run.exit`） |
+| seed | `Test.App.Pipeline.Seed`：用 `VUNA_SEED` 编译运行，验证 seed 冒烟 |
 | `steps` | `Run` 的 steps 执行器：解释执行 `*.steps` 声明式用例（见上） |
 | discovery 失败 | `Case.caseState = Broken`，显式失败而不是静默跳过 |
 

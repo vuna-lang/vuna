@@ -1,5 +1,5 @@
 -- | 负例（`.diag.json`）夹具的 `Test.Case` body。
-module Vuna.Test.Pipeline.Error where
+module Test.App.Pipeline.Error where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -13,9 +13,9 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
 import Test.Env as TEnv
 import Test.Expect as TExpect
-import Vuna.Test.Pipeline.Action as Action
-import Vuna.Test.Pipeline.Diag as Diag
-import Vuna.Test.Pipeline.Env as VEnv
+import Test.App.Pipeline.Action as Action
+import Test.App.Pipeline.Diag as Diag
+import Test.App.Pipeline.Env as VEnv
 
 -- | 从 `.diag.json` 取期望；目录型走包检查，`wantCheck` 走全量 check，只声明 compile
 -- 时取 compile 的诊断。

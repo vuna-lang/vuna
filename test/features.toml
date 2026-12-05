@@ -5,7 +5,7 @@
 #   * `owner/family/prefix*`   前缀（family 内一组 case）
 #   * `owner/family/name`      精确 id
 #
-# 约束（`Vuna.Test.Features.ledgerProblems`）：
+# 约束（`Test.App.Features.ledgerProblems`）：
 #   * 每个 discovery case 至少被一个 feature 或 [aux] 认领；
 #   * 每个选择器至少命中一个 case（stale selector 直接失败）；
 #   * feature 的 `cases` 不能为空。

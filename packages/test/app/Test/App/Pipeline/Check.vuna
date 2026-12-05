@@ -1,5 +1,5 @@
 -- | check-ok / check-error / check-session 夹具的 `Test.Case` body。
-module Vuna.Test.Pipeline.Check where
+module Test.App.Pipeline.Check where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -11,10 +11,10 @@ import Test.Env as TEnv
 import Test.Expect as TExpect
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
-import Vuna.Test.Pipeline.Action as Action
-import Vuna.Test.Pipeline.Diag as Diag
-import Vuna.Test.Pipeline.Env as VEnv
-import Vuna.Test.Expect as VExpect
+import Test.App.Pipeline.Action as Action
+import Test.App.Pipeline.Diag as Diag
+import Test.App.Pipeline.Env as VEnv
+import Test.App.Expect as VExpect
 
 -- | check-ok：check 成功且没有 error 级诊断；check-error：诊断键匹配且 check 报错。
 export checkBody : VEnv.Env -> String -> Bool -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit

@@ -1,8 +1,8 @@
 -- | `vuna-test` 插件入口：describe / help / 分发。
-module Vuna.Cli.Test.Registry where
+module Test.Plugin where
 
-import Vuna.Cli.Test
-import Vuna.Cli.Test.Spec
+import Test.Cli
+import Test.Spec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help

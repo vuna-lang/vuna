@@ -1,22 +1,22 @@
 -- | `vuna test`：参数面、目录 / workspace 展开与退出码。
 --
--- 执行器在 `Vuna.TestRunner`（包内 typed）与 `Vuna.Test.Run`（family / steps）；
+-- 执行器在 `Test.Runner`（包内 typed）与 `Test.Run`（family / steps）；
 -- 本模块只做参数解析与包 / workspace 的来源编排。
-module Vuna.Cli.Test where
+module Test.Cli where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Args
 import Vuna.Plugin.Err
 import Vuna.Plugin.Parse
 import Vuna.Plugin.Help
-import Vuna.Cli.Test.Spec
+import Test.Spec
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.TestRunner
+import Test.Runner
 import Vuna.Toolkit.SourceScan
-import Vuna.Test.Suite
-import Vuna.Test.Features as Features
-import Vuna.Test.Run
+import Test.App.Suite
+import Test.App.Features as Features
+import Test.Run
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe

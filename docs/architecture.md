@@ -244,7 +244,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   实际 `Driver.Dt.Eval.dtEvalFile`）、`Vuna.Repl.runRepl`（`:type/:load/:reload/:browse`）、
   `Vuna.Repl.Server.runReplServer` / `Vuna.Repl.Client.runReplClient`（`vuna repl serve --listen` / `vuna repl client --addr`；
   协议与 agent 配方见 [tooling.md](reference/tooling.md) §5）、
-  `Vuna.Toolchain.Run.runRun`（`vuna run`）、`Vuna.TestRunner`（`UnitOpts`：filter / list / verbose / fail-fast / jobs / timeout）、`Vuna.Toolchain.Doc.runDoc`（docstring -> 单文件 HTML；`Vuna.Toolkit.Doc.Comments` + `Vuna.Toolchain.Doc.{Model,Prose,Html,Run}`）、
+  `Vuna.Toolchain.Run.runRun`（`vuna run`）、`Test.Runner`（`UnitOpts`：filter / list / verbose / fail-fast / jobs / timeout）、`Vuna.Toolchain.Doc.runDoc`（docstring -> 单文件 HTML；`Vuna.Toolkit.Doc.Comments` + `Vuna.Toolchain.Doc.{Model,Prose,Html,Run}`）、
   `Vuna.Toolchain.Search.runSearch`、`Vuna.Toolkit.SourceScan.collectVunaFiles`；fmt/lint 见 `Fmt.formatSourceWith` /
   `Lint.runLint`；诊断渲染（short/human/JSON）见 `Base.Diag.Format`（模型见
   [diagnostics.md](reference/diagnostics.md)）；效果显式化：`packages/{cli,toolchain}/lib` 与 compiler 壳层

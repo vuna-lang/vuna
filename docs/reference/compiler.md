@@ -212,7 +212,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Vuna.Toolkit.Index`（+ `Index.Types`/`Scan`/`Query`/`Render`） | 源码符号索引（`vuna-dev map` / `vuna-dev api`；parse 级，进程内重建、不落对象库） |
 | `Vuna.Lsp`（+ `Lsp.Protocol`/`Diagnostics`/`Query`） | LSP 服务端（JSON-RPC over stdio；方法见 [tooling.md](tooling.md)） |
 | `Vuna.Json` | JSON 值模型 + Content-Length 帧 + JSON-RPC 信封 + 连接循环（LSP/REPL 共用） |
-| `Vuna.TestRunner` | 包内测试运行器（`packages/test/app`；`vuna test`） |
+| `Test.Runner` | 包内测试运行器（`packages/test/app`；`vuna test`） |
 
 这些模块永不进入 seed（见 [bootstrap.md](bootstrap.md) 的 TCB 边界）。
 

@@ -1,5 +1,5 @@
 -- | golden 夹具的 `Test.Case` body：单目标与跨后端。
-module Vuna.Test.Pipeline.Golden where
+module Test.App.Pipeline.Golden where
 
 import Base.Data.Bool
 import Base.Data.Int
@@ -12,10 +12,10 @@ import Test.Expect as TExpect
 import Test.Host
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Diag
-import Vuna.Test.Pipeline.Action as Action
+import Test.App.Pipeline.Action as Action
 import Test.Matrix as Matrix
-import Vuna.Test.Pipeline.Build as Build
-import Vuna.Test.Pipeline.Env as VEnv
+import Test.App.Pipeline.Build as Build
+import Test.App.Pipeline.Env as VEnv
 
 -- | 按矩阵分类与 `--backend` 选择单目标或跨后端 golden。
 export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit

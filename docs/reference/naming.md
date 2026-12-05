@@ -26,7 +26,7 @@
 | `packages/lint` | `vuna-lint` | `Vuna.Lint.*` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Plugin` / `Spec`） |
 | `packages/lsp` | `vuna-lsp` | `Vuna.Lsp.*` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Plugin` / `Spec`） |
 | `packages/repl` | `vuna-repl` | `Vuna.Repl.*` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli` / `Plugin` / `Spec`） |
-| `packages/test` | `vuna-test` | `Test.*` / `Vuna.Test.*` / `Vuna.Cli.Test.*` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*`） |
+| `packages/test` | `vuna-test` | `Test.*` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*` / `Test.Runner`） |
 | `packages/json` | `vuna-json` | `Vuna.Json.*` | `Vuna.Json.*` |
 | `packages/http` | `vuna-http` | `Http.*` | `Http.*` |
 | `packages/web` | `vuna-web` | `Web.*` | `Web.*` |
