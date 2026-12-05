@@ -139,8 +139,11 @@ span 的 `args.allocWords`）：
 
 - 词法热路径的剩余分配在 `Chars` 游标（每步一条记录）与 token 列表；再往下要改游标
   表示，不在 region 的收益面；
-- region 的直线写链落点：编码器 / 构造大串的直线循环；多分支递归扫描器需要非线性
-  builder（当前不做）；
+- region 的直线写链落点：构造大串的直线循环；多分支递归扫描器需要非线性 builder
+  （当前不做）。canonical 编码器实测**不是**大头：冷 `check packages/compiler` 的
+  `moduleHashes` 编码 37.4M words、`encModuleState` 35.0M words（同一轮 iface compute 里
+  `cpOfModule` 修前是 216.0M words，见 [performance-hotspots.md](performance-hotspots.md) §2.1），
+  所以没有为了编码去做全栈 region 迁移。
 - 评估 rank-2 / existential 封印（gh#105），让逃逸在类型层被拒；
 - P2 的所有权 / 确定性释放、P3 的 borrow checker 再往含 GC 指针的对象推进。
 

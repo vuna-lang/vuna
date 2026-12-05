@@ -541,11 +541,12 @@ progPartsOf oi prog =
     (partitionByOwner (\i => defOwnerOf oi (dtInstSym i)) (dtProgInsts prog))
     (partitionByOwner (\c => defOwnerOf oi (dtClassName c)) (dtProgClasses prog))
 
--- 单模块的闭合产物：从预分桶取切片，再用整包 sols 做一次深度 zonk。sols 表由
--- `ProgParts` 整包建一次（`cachedOfProgramWith`），不再逐模块重建。zonk 后残留的擦除位
--- meta 按模块名冻结成负编号（`freezeCachedProgram`）——跨包共享不再需要读侧重编号。
-cpOfModule : ProgParts -> DtProgram -> String -> List String -> CachedProgram
-cpOfModule parts prog mod opaqueNames =
+-- 单模块的闭合产物：从预分桶取切片，再用整包 sols 做一次深度 zonk。sols 表与
+-- 实参 rig 表都由调用方整包建一次（`ProgParts` / `argRigsOfProgram`），不逐模块重建。
+-- zonk 后残留的擦除位 meta 按模块名冻结成负编号（`freezeCachedProgram`）——跨包共享
+-- 不再需要读侧重编号。
+cpOfModule : ArgRigs -> ProgParts -> DtProgram -> String -> List String -> CachedProgram
+cpOfModule rigs parts prog mod opaqueNames =
   let
     datas = bucketOf mod parts.ppDatas
     defs = bucketOf mod parts.ppDefs
@@ -555,7 +556,7 @@ cpOfModule parts prog mod opaqueNames =
     slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] []
   in withCachedOpaque
     opaqueNames
-    (freezeCachedProgram mod (cachedOfProgramWithRigs (argRigsOfProgram prog) parts.ppSols slice))
+    (freezeCachedProgram mod (cachedOfProgramWithRigs rigs parts.ppSols slice))
 
 sourceOf : List (String, SourceInfo) -> String -> SourceInfo
 sourceOf [] _ = SourceInfo "" "" 0 0
@@ -599,14 +600,14 @@ cleanStateOf (m :: rest) name = if msNameOf m == name then Just m else cleanStat
 -- 也不会出现「依赖还没算到 → 哨兵/旧值」导致下一次运行误判脏。
 -- `clean` = 包内增量复用的模块（记录原样保留：增量路径没有干净模块的 sols，重算既贵
 -- 又可能改变签名面的 zonk 结果；原记录是唯一稳妥来源）。
-mkStateBase : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ModuleState -> (String -> String) -> Module -> ModuleState
-mkStateBase pkg parts prog sources clean norm m =
+mkStateBase : ArgRigs -> String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ModuleState -> (String -> String) -> Module -> ModuleState
+mkStateBase rigs pkg parts prog sources clean norm m =
   case cleanStateOf clean (moduleNameOf m) of
     Just old => old
     Nothing =>
       let
         name = moduleNameOf m
-        cp = cpOfModule parts prog name (moduleOpaqueOf m)
+        cp = cpOfModule rigs parts prog name (moduleOpaqueOf m)
         records = recordsOfDecls (m.moduleDeclsOf)
         h =
           moduleHashes
@@ -656,7 +657,8 @@ finishState tbl clean m mi =
 statesGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ModuleState -> (String -> String) -> List Module -> Check (List ModuleState, List (String, String))
 statesGo pkg parts prog sources knownDeps clean norm modules =
   let
-    built = map (\m => (m, mkStateBase pkg parts prog sources clean norm m)) modules
+    rigs = argRigsOfProgram prog
+    built = map (\m => (m, mkStateBase rigs pkg parts prog sources clean norm m)) modules
     hashes = map (\p => (msNameOf (secondOf p), msIfaceHashOf (secondOf p))) built
     fullTbl = append knownDeps hashes
   in Vuna.Compiler.Base.Common.bind
@@ -810,7 +812,7 @@ stateOfModule pkg si knownDeps inherited clean modules prog norm name =
     Nothing => icInternal "iface: module ${name} is not part of the checked package"
     Just m =>
       let
-        mi0 = mkStateBase pkg parts prog [(name, si)] [] norm m
+        mi0 = mkStateBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
         tbl = append knownDeps (map (\x => (msNameOf x, msIfaceHashOf x)) (append clean [mi0]))
         mi = finishState tbl [] m mi0
       in Vuna.Compiler.Base.Common.bind (preparedForModule m) (
