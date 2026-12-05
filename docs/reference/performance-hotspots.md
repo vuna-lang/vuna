@@ -768,10 +768,16 @@ filter），cycle 在噪声内，撤。
 
 | 实现 | `minor_words` | `major_words` | `minor_collections` | `top_heap_words` |
 | --- | ---: | ---: | ---: | ---: |
-| `List Int` + `reverse` + `strPack`（词法当前写法） | 1048785 | 206 | 2 | 638976 |
+| `List Int` + `reverse` + `strPack`（改动前的词法写法） | 1048785 | 206 | 2 | 638976 |
 | `Region`（`appendByte` 链 + `finish`） | **199** | 0 | 1 | 36864 |
 
 写链只剩初始 16 字节缓冲与倍增拷贝；payload 与最终串都不进年轻代扫描。OCaml 的
 `@vuna@MBuffer` 同时从 `(bytes * int) ref` 改为「`ref` 指向可变记录」，`MutBuffer` 的每次
-追加也不再分配 pair。设计与逃逸边界见 [regions.md](regions.md)；第一刀落在 lexer 的
-多段文本收集与 Store 头行解析，验收用 GC 次数 / peak RSS / 分配量。
+追加也不再分配 pair。
+
+同一个机制落在词法上（P1.1，gh#689）：单段文本 / 注释改成源串切片，多段模板文本用
+分段切片 + 一次 join，Store 头行解析去掉 `strUnpack`。冷 store 的 `check packages/compiler`
+（230 个模块）`vuna.parse.lex` 分配 **56.26M → 41.72M words（−25.8%）**、
+`vuna.parse.header` **10.17M → 7.96M（−21.7%）**，`vuna.parse.syntax` 不变。多段文本
+最终没用 region（线性令牌过不了多分支递归扫描器的用量 join），设计与取舍见
+[regions.md](regions.md) §5。
