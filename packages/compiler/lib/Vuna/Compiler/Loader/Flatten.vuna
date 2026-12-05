@@ -1256,13 +1256,20 @@ fixitiesForSource ctx label source =
           OkC p => OkC (secondOf p)
       )
 
+-- | 解析结果：逐模块已解析（未 flatten）的声明、模块表，以及本次解析产生的
+-- warning（unused import）。warning 是显式字段：名字解析期不维护 used-set，
+-- 解析完成后按「实际引用的目标」判定。消费方（`Dt`）只从这一个值读精化状态。
+export record ResolvedProject(..) where
+  rpWarnings : List Diagnostic
+  rpDecls : List Decl
+  rpModules : List Module
+
 -- 返回逐模块已解析（未 flatten）的声明 + 本次解析产生的 warning（unused import）。
--- warning 是显式返回值：名字解析期不维护 used-set，解析完成后按「实际引用的目标」判定。
-export resolveProject : Project -> Check (List Diagnostic, List Decl, List Module)
+export resolveProject : Project -> Check ResolvedProject
 resolveProject project = resolveProjectKeeping False [] project
 
 -- | 带 release 模式的解析入口（CLI 路径显式传入 `--release`）。
-export resolveProjectWith : Bool -> Project -> Check (List Diagnostic, List Decl, List Module)
+export resolveProjectWith : Bool -> Project -> Check ResolvedProject
 resolveProjectWith release project = resolveProjectKeeping release [] project
 
 -- `keep` 里的模块已经解析过（来自接口文件），原样保留、不重解析。
@@ -1270,7 +1277,7 @@ resolveProjectWith release project = resolveProjectKeeping release [] project
 -- 阶段跨度：`vuna.resolve.reorder` / `.expand` / `.entry` / `.warn` 是入口声明的四段；
 -- 逐模块的四段在 `resolveModulesKeep`（同名跨度，按次聚合）。名字解析本身没有内部的
 -- 结构化子阶段，`vuna.resolve` 标记到这组跨度之间只剩 `checkUniqueFixities` 与函数分派。
-export resolveProjectKeeping : Bool -> List String -> Project -> Check (List Diagnostic, List Decl, List Module)
+export resolveProjectKeeping : Bool -> List String -> Project -> Check ResolvedProject
 resolveProjectKeeping release keep (Project decls imports implicit modules entryPkg entryFixes entryName entryModule entryFacts) =
   let
     -- 唯一性的判据仍是整个加载闭包：同一运算符在程序里只能有一处声明。
@@ -1281,7 +1288,7 @@ resolveProjectKeeping release keep (Project decls imports implicit modules entry
     tbl = moduleTblOf modules
   in Vuna.Compiler.Base.Common.bind
     (checkUniqueFixities projectFixities)
-    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls entryName decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep tbl modules) (\p2 => OkC (append entryWarns (secondOf p2), entryDecls, firstOf p2)))))))
+    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls entryName decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep tbl modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2))))))))
 
 resolveModulesKeep : Bool -> List String -> HashMap String Module -> List Module -> Check (List Module, List Diagnostic)
 resolveModulesKeep release keep tbl [] = OkC ([], [])
