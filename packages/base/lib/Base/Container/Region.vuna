@@ -4,13 +4,11 @@
 -- **只含原始字节 payload** 的缓冲：分配、追加、快照、清空都经 `@vuna@MBuffer`
 -- （OCaml `Bytes` / wasm `$str` / native 字节块）；GC 只看令牌与缓冲头，不扫描 payload。
 --
--- 逃逸规则：`Region` 是 `linear newtype`，构造子不导出；每次写操作消费令牌并返回新令牌，
--- `snapshot` 返回「令牌 + 快照」的线性对，`finish` 消费令牌取最终串。线性值不能进
--- `List` / `Maybe` / `(,)` 这类 ω 字段容器，顶层定义也不能持有线性值，所以区域句柄
--- 不能从普通数据路径泄漏。**已知边界**：函数返回类型本身可以写 `Region`
--- （`f : Int -> Region`），把令牌从 `withRegion` 里带出来只会让它逃过作用域释放
--- （内存仍由 GC 持有，不会 use-after-free），要编译期完全拒绝需要 rank-2 / existential
--- 封印（见 gh#105 与 regions.md）。
+-- 封印：`Region s` 的 `s` 是**类型级** region 参数（运行时 0 擦除）。`withRegion` 的
+-- body 对 `s` 隐式全称量化（`{s : Type} -> ...`），elaborator 把隐式 lambda binder 当作
+-- 刚性类型变量检查，所以 body 的返回类型 `a` 不能提到 `s`：令牌不能直接返回，也不能经
+-- helper / 线性包装返回（逃逸在类型层被拒，见 regions.md §3）。线性再保证写链恰好消费
+-- 一次，两者合起来，`withRegion` 内的缓冲一定在 `finish` / `release` 处被消费。
 module Base.Container.Region where
 
 import Base.Data.Int
@@ -18,25 +16,25 @@ import Base.Data.Nat
 import Base.Data.String
 import Base.Data.Unit
 
--- | 线性 region 令牌：隐藏缓冲句柄，令牌不可复制。
-export linear newtype Region : Type where
-  MkRegion : (h : @vuna@MBuffer) -> Region
+-- | 线性 region 令牌：隐藏缓冲句柄 + 类型级 region 参数 `s`（不可复制、不可逃逸）。
+export linear newtype Region s : Type where
+  MkRegion : (h : @vuna@MBuffer) -> Region s
 
 -- | 一次性快照：`MkSnapshot` 把令牌与已取出的串绑在一起，调用方消费令牌后可继续写。
-export linear data Snapshot(..) : Type where
-  MkSnapshot : (1 r : Region) -> (s : String) -> Snapshot
+export linear data Snapshot s(..) : Type where
+  MkSnapshot : (1 r : Region s) -> (str : String) -> Snapshot s
 
 -- | 取出隐藏句柄（模块内部用；构造子不导出，外部拿不到）。
-unwrap : Region -> @vuna@MBuffer
+unwrap : {s : Type} -> Region s -> @vuna@MBuffer
 unwrap (MkRegion h) = h
 
--- | 分配一个空 region 并在作用域内交出令牌；`body` 必须恰好消费令牌
--- （写操作链的末端是 `finish`，或 `snapshot` 解构后再 `finish`）。
-export withRegion : {a : Type} -> (Region -> a) -> a
+-- | 分配一个空 region 并在作用域内交出令牌；`body` 对 `s` 全称量化，必须恰好消费令牌
+-- （写操作链的末端是 `finish` / `release`，或 `snapshot` 解构后再消费）。
+export withRegion : {a : Type} -> ({s : Type} -> (1 r : Region s) -> a) -> a
 withRegion body = body (MkRegion (@vuna@prim_mbufNew (natToInt 0)))
 
 -- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
-export appendByte : (1 r : Region) -> Int -> Region
+export appendByte : {s : Type} -> (1 r : Region s) -> Int -> Region s
 appendByte r c =
   let
     h = unwrap r
@@ -44,29 +42,29 @@ appendByte r c =
   in MkRegion h2
 
 -- | 追加一个字符串的字节（不做编码转换）。
-export appendString : (1 r : Region) -> String -> Region
-appendString r s =
+export appendString : {s : Type} -> (1 r : Region s) -> String -> Region s
+appendString r str =
   let
     h = unwrap r
-    h2 = @vuna@prim_regionAppend h s
+    h2 = @vuna@prim_regionAppend h str
   in MkRegion h2
 
 -- | 消费令牌取当前内容的快照（之后不能再写）；内容复制成新串，region 存储被丢弃。
-export finish : (1 r : Region) -> String
+export finish : {s : Type} -> (1 r : Region s) -> String
 finish (MkRegion h) = @vuna@prim_mbufToString h
 
 -- | 显式 drop：消费令牌并丢弃内容，不复制快照。内容从这一刻起不可再读，
 -- 存储可以在这一点回收（GC 后端等下一次收集；非 GC 后端在释放点归还）。
 -- 用于「构造到一半决定不要了」的出口，避免为丢弃的缓冲付一次 `finish` 拷贝。
-export release : (1 r : Region) -> Unit
+export release : {s : Type} -> (1 r : Region s) -> Unit
 release (MkRegion _) = MkUnit
 
 -- | 取快照并保留令牌（继续追加时用）；`MkSnapshot r s` 解构后 `r` 仍可写。
-export snapshot : (1 r : Region) -> Snapshot
+export snapshot : {s : Type} -> (1 r : Region s) -> Snapshot s
 snapshot (MkRegion h) = MkSnapshot (MkRegion h) (@vuna@prim_mbufToString h)
 
 -- | 清空内容（容量保留），返回可继续写的令牌；用于逐 token 复用同一块 scratch。
-export clear : (1 r : Region) -> Region
+export clear : {s : Type} -> (1 r : Region s) -> Region s
 clear r =
   let
     h = unwrap r

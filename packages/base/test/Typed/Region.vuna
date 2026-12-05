@@ -12,7 +12,7 @@ import Test.Expect
 import Test.Kit
 
 -- 追加 `xy` 共 `n` 组（递归参数同时约束终止性）。
-fillPair : (1 r : Region.Region) -> Int -> Region.Region
+fillPair : {s : Type} -> (1 r : Region.Region s) -> Int -> Region.Region s
 fillPair r n =
   if n <= 0 then r else fillPair (Region.appendByte (Region.appendByte r 120) 121) (n - 1)
 
