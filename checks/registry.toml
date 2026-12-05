@@ -468,7 +468,7 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "766" }
+env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "771" }
 
 # 前端按 source 子系统拆开的窄切片：Parser / Lexer / Ast / Cst 等走 syntax；
 # Packages（含 manifest / TOML / macro）走 load。
@@ -486,7 +486,7 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "86" }
+env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "89" }
 
 # compiler-core 是全仓最大的单片（956 case，runner 上约 250 s）。按耗时均分成两片
 # 并行：`--shard` 是划分不是采样，覆盖不变，单片墙钟减半。下限由
@@ -496,14 +496,14 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/2", VUNA_TEST_MIN_CASES = "414" }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/2", VUNA_TEST_MIN_CASES = "416" }
 
 [checks.vuna-tests-core-1]
 script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/2", VUNA_TEST_MIN_CASES = "414" }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/2", VUNA_TEST_MIN_CASES = "416" }
 
 [checks.vuna-tests-ir]
 script = "vuna-tests.sh"
