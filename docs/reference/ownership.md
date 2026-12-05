@@ -22,17 +22,18 @@
 
 ### 1.2 三端表示与释放点
 
-`Region` 的 payload 在三端都**不被 GC 扫描**，但**仍由 GC 管理**（分配 / 回收），
-没有显式 free 原语：
+`Region` 的 payload 在三端都**不被 GC 扫描**；Native 已不由 GC 管理（`mmap` + 显式
+`munmap`），OCaml / WASM 仍由 GC 分配 / 回收：
 
 | 后端 | 句柄 | payload | 增长 | 释放 |
 | --- | --- | --- | --- | --- |
 | OCaml | `Obj.t ref` 指向 `{ data : bytes; len : int }` 可变记录 | `bytes`（no-pointer block，major heap） | 倍增后换 `bytes` | `@vuna@prim_mbufToString` 复制出串，旧缓冲交给 GC |
 | WASM | `$buf` struct `{ data : array i8; len : i32; cap : i32 }`（WasmGC） | `array i8`（无引用，不被 tracing 扫描） | 倍增后换数组 | 同上，复制出 `$str` |
-| Native | 24 字节 GC 块 `[data][len][cap]` | `alloc_leaf` 块（no-pointer，GC 段内） | 新 leaf + 复制 + write barrier | 同上，复制出字符串 |
+| Native | 24 字节 GC 块 `[data][len][cap]`（leaf） | `mmap` 匿名页（不在 GC 段内） | mmap 新块 + 复制 + munmap 旧块 | `finish` 复制出串后 `munmap`；`release` 直接 `munmap` |
 
 确定性只体现在**释放点**：`finish` 是唯一把缓冲交还给运行时的位置，调用之后内容不可再读。
-GC 回收内存的时机仍不确定；native/wasm/OCaml 都如此。
+Native 的 region 负载在 `finish` / `release` 处立即 `munmap`；OCaml / WASM 的 payload 仍由
+GC 回收，回收时机不确定（普通值同理）。
 
 除释放点之外，还有一层现成的确定性退出机制：Eff 的 `bracket` / `bracketExn`
 （`Base.Effect.Core` / `Base.Effect.Exn`）把 release 注册到 handler 的 cleanup 栈，
@@ -73,14 +74,14 @@ gh#97）；擦除后也没有运行时字典可选析构。因此释放函数按
 
 ### 2.2 非 GC 堆
 
-三端都是「payload 不进扫描、但分配/回收仍归 GC」。P2 的第一目标是 **native 的 region
-payload 移出 GC 堆**：用运行时已有的 `mmap` 机制给 region 单独分块，`finish` / `release`
-时 `munmap`；已死 region 不再占 GC 段与分配预算。句柄仍是一个 3 字 GC 块，但改成 leaf
-类（不写屏障、不把 payload 指针当 GC 指针扫）。
+Native 的 region payload 已经移出 GC 堆（P2.2，gh#709）：`data` 是 `mmap` 的匿名页，
+句柄是 `alloc_leaf` 的 3 字块（不扫描 payload 指针、不写屏障）。增长时 `mmap` 新块 +
+复制 + `munmap` 旧块；`finish` 复制出字符串后立即 `munmap`，`release` 直接 `munmap`。
+已死 region 不再占 GC 段与分配预算。读数见 [regions.md](regions.md) §4.2。
 
 OCaml 侧（编译器自身）保持 `bytes`：它已经是 no-pointer block，换 off-heap 会牺牲
-编译器自身的可移植性，收益不成立。WASM 侧若 native 的读数证明收益，再评估 linear
-memory 版本；WasmGC 数组本身不扫描 payload，收益主要是 GC 记账而不是扫描。
+编译器自身的可移植性，收益不成立。WASM 侧（WasmGC 数组）暂不换；是否评估 linear
+memory 版本取决于 P2.2 之后的读数。
 
 ### 2.3 与 Eff / 闭包 / 类型类
 
@@ -113,7 +114,7 @@ memory 版本；WasmGC 数组本身不扫描 payload，收益主要是 GC 记账
 | --- | --- | --- |
 | P2.0（本文） | 设计口径 + `Region.release` 显式 drop 点 | 文档 + 现有测试；不改变运行时语义 |
 | P2.1 | 封印：`Region s` phantom + 隐式 type-lambda（gh#711） | 逃逸在类型层被拒；`RegionSeal` 回归锁 |
-| P2.2 | native region payload 走 `mmap` / `munmap`，句柄改 leaf（gh#709） | native GC `top_heap` / 收集次数不再随 region 大小增长；三端输出一致 |
+| P2.2 | native region payload 走 `mmap` / `munmap`，句柄改 leaf（gh#709，已完成） | native GC `top_heap` / 收集次数不再随 region 大小增长；三端输出一致 |
 | P2.3 | wasm payload 评估（linear memory 或维持 WasmGC） | 只有在 P2.2 证明收益、且 wasm 有对应读数时启动 |
 | P2.4 | 语言级 rank-2 / 仿射值（按需） | 需要通用 `ST` / 借用时再设计 |
 
