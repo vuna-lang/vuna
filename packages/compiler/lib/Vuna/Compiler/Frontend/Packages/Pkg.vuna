@@ -92,6 +92,23 @@ rootPackage root = rootName root
 export contextPackageOf : PackageContext -> Maybe Package
 contextPackageOf ctx = ctx.contextPackage
 
+-- | 只替换包名。编译器提供的内建模块属于被服务模块的包（`Base.*` → `vuna-base`），
+-- 不是当前编译单元；归属错了会破坏跨包可见性与接口身份。
+export contextWithPackageName : String -> PackageContext -> PackageContext
+contextWithPackageName pkg ctx = { ctx | contextPackageName = pkg }
+
+-- | 关闭所有模块根的隐式 Prelude 注入。编译器提供的内建模块由编译器直接装载，
+-- 不能再注入 Prelude（否则会 import 回自己的族，形成环）。
+export contextWithoutImplicitPrelude : PackageContext -> PackageContext
+contextWithoutImplicitPrelude ctx =
+  { ctx
+    | contextRoots = List.map clearImplicitPreludeRoot ctx.contextRoots,
+    contextAppRoots = List.map clearImplicitPreludeRoot ctx.contextAppRoots
+  }
+
+clearImplicitPreludeRoot : Root -> Root
+clearImplicitPreludeRoot r = { r | rootImplicitPrelude = False }
+
 -- | 上下文身份：包目录 + 各模块根。普通包上下文与测试上下文的 `contextDir` 相同，
 -- 但 roots 不同（测试上下文多一个 `<pkg>/test`）；缓存 / 分组键必须用本函数，不能只用
 -- `contextDir`。
@@ -786,6 +803,11 @@ contextSelfAppRoots ctx =
 -- app 根，避免 app 模块对 lib 与依赖方可见；扫描与接口写需要把 app 模块也纳入。
 export contextScanRoots : PackageContext -> List Root
 contextScanRoots ctx = append (contextAllRoots ctx) (contextSelfAppRoots ctx)
+
+-- | 编译器提供的内建模块用的最小上下文：只有模块根，没有包对象 / app 根。
+-- 包名固定为 `vuna-base`（服务模块都属于该包），隐式 Prelude 由调用方关闭。
+export contextForBuiltin : List Root -> PackageContext
+contextForBuiltin roots = PackageContext "" Nothing roots [] "vuna-base" False
 
 -- | `app/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `app/` 根由 loader 追加。
 export packageAppContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)

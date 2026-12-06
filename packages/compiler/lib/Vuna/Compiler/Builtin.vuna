@@ -1,0 +1,338 @@
+module Vuna.Compiler.Builtin where
+
+-- Vuna.Compiler.Builtin：编译器提供的内建模块源码（唯一真源）。
+--
+-- 这些模块不再从 Base 源文件读取：Loader 在装载前把它们作为预置模块注入，模块名与
+-- 符号身份保持不变（`Base.Data.Bool` / `Bool`），因此 seed 的 canonical 字符串与
+-- 既有接口缓存不需要双身份过渡。
+--
+-- 源码仍走正常 parse + 声明检查（与磁盘模块同一条链），只是 source 由编译器提供。
+-- 新增内建族时在这里登记一条 `(模块名, 源码)`；不要改服务模块的公开路径。
+export builtinModuleSources : List (String, String)
+builtinModuleSources = [("Base.Data.Bool", """-- | 布尔类型与逻辑辅助函数。按「实例跟类型模块走」的落点规则承载 `Show Bool` 实例，因此依赖 [Base.Class.Show]；`Eq` / `Ord` 实例随 class 留在 [Base.Class.Eq] / [Base.Class.Ord]（`Bool` 是它们方法的返回类型，放这里会成环）。
+module Base.Data.Bool where
+
+import Base.Class.Hashable
+import Base.Class.Show
+
+-- `&&` / `||` 是短路内建原语；fixity 由编译器固定（`Loader.Fixity.builtinFixityDecls`），
+-- 本模块不声明。
+-- `&&` / `||` 是短路内建值（不是 class 方法），fixity 声明在本模块。
+-- | 布尔类型：`False` / `True`。构造子导出，可直接模式匹配；`&&` / `||` 是短路内建值，[Base.Data.Bool.and] / [Base.Data.Bool.or] 是不短路的函数版本。
+export data Bool(..) : Type where
+  -- | 假。
+  False : Bool
+  -- | 真。
+  True : Bool
+
+-- | 逻辑非。
+export not : Bool -> Bool
+not True = False
+not False = True
+
+-- | 逻辑与（非短路版本；短路内建是 `&&`）。
+export and : Bool -> Bool -> Bool
+and True b = b
+and False b = False
+
+-- | 逻辑或（非短路版本；短路内建是 `||`）。
+export or : Bool -> Bool -> Bool
+or True b = True
+or False b = b
+
+-- | 逻辑异或。
+export xor : Bool -> Bool -> Bool
+xor True b = not b
+xor False b = b
+
+-- | 布尔消除：先假分支、再真分支。
+export bool : a -> a -> Bool -> a
+bool ifFalse ifTrue True = ifTrue
+bool ifFalse ifTrue False = ifFalse
+
+-- 用 `if` 直接输出：写 `show True` 会自递归。
+instance Show Bool where
+  show b = if b then \"True\" else \"False\"
+
+-- 哈希：`False` = 0、`True` = 1。
+instance Hashable Bool where
+  hash b = if b then 1 else 0
+"""), ("Base.Data.Nat", """-- | 非负整数。类型层是普通归纳族 `Zero` / `Succ`（`Vec` 索引、覆盖性、终止性、索引合一全部复用）；Core 里的闭合字面量是 canonical `TNat`，`Zero` / `Succ` 是它的构造子视图。算术语义：`plus` / `mult` 饱和到 max_int，`minus` 截断到 0（永不产生负数），`div` 向下取整，除零与 `Int` 的 `/` 一样在运行期失败。[Base.Data.Nat.toInt] 是无损提升，[Base.Data.Nat.fromIntClamp] 有损（负数 clamp 成 0），需要区分时用 [Base.Data.Nat.fromIntMaybe]。`+ - * /` 在 Nat 上下文由精化器按 `Num` 方法特化到同一组原语。
+module Base.Data.Nat where
+
+import Base.Data.Bool
+import Base.Class.Eq
+import Base.Class.Convert
+import Base.Data.Int
+import Base.Class.Monoid
+import Base.Data.Maybe
+import Base.Class.Hashable
+import Base.Class.Num
+import Base.Class.Ord
+import Base.Class.Show
+
+-- codegen：运行时表示是 OCaml int（`Zero = 0`、`Succ n = n + 1`，饱和到 max_int），没有变体分配，模式匹配降成整数比较。
+-- | 非负整数（归纳族 `Zero` / `Succ`）。类型层是普通归纳族，供 `Vec` 索引、覆盖性与终止性复用；构造子导出，可结构递归。
+export data Nat(..) : Type where
+  -- | 零。
+  Zero : Nat
+  -- | 后继。
+  Succ : Nat -> Nat
+
+-- | 加法，结果饱和到 max_int；`+` 在 Nat 上下文由精化器特化到同一原语。
+export plus : Nat -> Nat -> Nat
+plus = natAdd
+
+-- | 截断减法：结果小于 0 时取 0，永不产生负数。
+export minus : Nat -> Nat -> Nat
+minus = natSub
+
+-- | 乘法，结果饱和到 max_int。
+export mult : Nat -> Nat -> Nat
+mult = natMul
+
+-- | 无损提升到 `Int`（运行时恒等）。
+export toInt : Nat -> Int
+toInt = natToInt
+
+-- | 有损转换：负数 clamp 成 0；需要区分时用 `fromIntMaybe`。
+export fromIntClamp : Int -> Nat
+fromIntClamp = natFromInt
+
+-- | `fromIntClamp` 的可失败版：负数返回 `Nothing`，否则 `Just`。
+export fromIntMaybe : Int -> Maybe Nat
+fromIntMaybe n = if n < 0 then Nothing else Just (fromIntClamp n)
+
+-- | 前驱 `minus n 1`：零的前驱仍是零。
+export pred : Nat -> Nat
+pred n = minus n 1
+
+-- | 是否为 `Zero`（运行时判 `toInt n == 0`）。
+export isZero : Nat -> Bool
+isZero n = toInt n == 0
+
+instance Eq Nat where
+  (==) x y = toInt x == toInt y
+  (/=) x y = toInt x /= toInt y
+
+instance Ord Nat where
+  (<) x y = toInt x < toInt y
+  (<=) x y = toInt x <= toInt y
+  (>) x y = toInt x > toInt y
+  (>=) x y = toInt x >= toInt y
+
+-- 方法体写内建运算符，由精化器特化成 `natAdd` / `natSub` / `natMul` / `natDiv`（不自递归）。
+instance Num Nat where
+  (+) x y = x + y
+  (-) x y = x - y
+  (*) x y = x * y
+  (/) x y = x / y
+
+instance Show Nat where
+  show n = strFromInt (toInt n)
+
+instance Hashable Nat where
+  hash n = toInt n
+
+instance Semigroup Nat where
+  mappend = plus
+
+instance Monoid Nat where
+  mempty = 0
+
+-- 显式转换：`Nat -> Int` 无损；`Int -> Nat` 可失败（负数 `Nothing`），有损 clamp 版是 `fromIntClamp`。
+instance Convert Nat Int where
+  convert = toInt
+
+instance ConvertMaybe Int Nat where
+  convertMaybe = fromIntMaybe
+"""), ("Base.Data.Unit", """-- | 单元素类型（「无有意义返回值」的惯用类型）。只有 `MkUnit` 一个构造子；用于 `Eff [] Unit` 风格的动作结果占位。`Eq` / `Ord` / `Show` / `Hashable` / `Monoid` 实例都是穷尽、零分配的（只模式匹配一个构造子）。
+module Base.Data.Unit where
+
+import Base.Data.Bool
+import Base.Class.Eq
+import Base.Class.Hashable
+import Base.Class.Monoid
+import Base.Class.Ord
+import Base.Class.Show
+
+-- | 单元素类型：唯一的值是 `MkUnit`，所有 `Unit` 值相等、顺序上互不小于对方，常作「无有意义返回值」的占位。
+export data Unit(..) : Type where
+  -- | 唯一的值。
+  MkUnit : Unit
+
+instance Eq Unit where
+  (==) MkUnit MkUnit = True
+  (/=) MkUnit MkUnit = False
+
+instance Ord Unit where
+  (<) _ _ = False
+  (<=) _ _ = True
+  (>) _ _ = False
+  (>=) _ _ = True
+
+instance Show Unit where
+  show MkUnit = \"MkUnit\"
+
+instance Hashable Unit where
+  hash MkUnit = 0
+
+instance Semigroup Unit where
+  mappend MkUnit MkUnit = MkUnit
+
+instance Monoid Unit where
+  mempty = MkUnit
+"""), ("Base.Data.Fin", """-- | 长度索引位置：`Fin n` 恰好有 n 个值（`0` 到 `n - 1`），是 `Vec n a` 的合法下标；`n` 是 Rig0，运行时擦除。`Fin` 是普通归纳族（`FZero` / `FSucc` 与 `Zero` / `Succ` 同构），不引入新的类型层构造。
+--
+-- 运行时表示和 `Nat` 同档：值是 OCaml `int`（`FZero` = 0、`FSucc n` = n + 1），
+-- 构造子不生成变体、模式匹配降成整数分支；下标读取因此是 O(1)，不是沿链递归。
+-- 出向转换 `Fin n -> Nat` / `Fin n -> Int` 有无损的 `Convert` 实例；进入 `Fin` 要
+-- 运行时界，用 `finFromNat` / `finFromInt`。
+module Base.Data.Fin where
+
+import Base.Data.Nat
+import Base.Data.Maybe
+import Base.Data.Int
+import Base.Class.Convert
+import Base.Class.Functor
+import Base.Class.Ord
+
+-- | 小于 `n` 的下标：`Fin Zero` 没有构造子（空归纳族），`Fin (Succ n)` 由 `FZero` / `FSucc` 逐个生成。
+export data Fin(..) : Nat -> Type where
+  -- | 下标 0，存在性要求长度至少为 1。
+  FZero : {n : Nat} -> Fin (Succ n)
+  -- | 后继下标。
+  FSucc : {n : Nat} -> Fin n -> Fin (Succ n)
+
+-- | 下标转成 `Nat`（按构造子递归，代价与下标值成正比）。
+export finToNat : {n : Nat} -> Fin n -> Nat
+finToNat FZero = 0
+finToNat (FSucc j) = Succ (finToNat j)
+
+-- | 把 `Fin n` 嵌入 `Fin (Succ n)`：索引上界变大、位置不变，用于把下标用到更长的向量上。
+export finWeaken : {n : Nat} -> Fin n -> Fin (Succ n)
+finWeaken FZero = FZero
+finWeaken (FSucc j) = FSucc (finWeaken j)
+
+-- | 最后一个合法下标（位置 `n`），用于取向量尾元素。
+export finLast : (n : Nat) -> Fin (Succ n)
+finLast 0 = FZero
+finLast (Succ k) = FSucc (finLast k)
+
+-- | 带界转换：`i < n` 时返回 `Just`，否则 `Nothing`；`n` 是运行时值，用于外部数字输入。
+export finFromNat : (n : Nat) -> Nat -> Maybe (Fin n)
+finFromNat 0 _ = Nothing
+finFromNat (Succ k) 0 = Just FZero
+finFromNat (Succ k) (Succ j) = fmap (\\x => FSucc x) (finFromNat k j)
+
+-- | `finFromNat` 的有符号版：负数与越界都返回 `Nothing`（不 clamp）。
+export finFromInt : (n : Nat) -> Int -> Maybe (Fin n)
+finFromInt n i = if i < 0 then Nothing else finFromNat n (natFromInt i)
+
+-- 出向转换无损，可以做成实例；进入 `Fin` 需要运行时界，只能走 `finFromNat` / `finFromInt`。
+instance Convert (Fin n) Nat where
+  convert = finToNat
+
+instance Convert (Fin n) Int where
+  convert j = natToInt (finToNat j)
+"""), ("Base.Data.Vec", """-- | 长度索引向量：`Vec n a` 的索引 `n : Nat` 在类型层锁定元素个数（索引在前、值类型在末位，与 `Eff r a` 一致），构造子 `Nil` / `(::)` 与索引同构；`a` / `n` 都是 Rig0，运行时擦除，arity 编译期锁定、运行时零开销。索引排除不可能分支（如 [Base.Data.Vec.vhead] 对 `Nil` 不可达），无需运行期空向量检查；[Base.Data.Vec.get] 用 [Base.Data.Fin] 的 `Fin n` 做全安全索引。
+module Base.Data.Vec where
+
+import Base.Data.Nat
+import Base.Data.Fin
+import Base.Data.Int
+import Base.Data.Bool
+import Base.Data.String
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
+import Base.Data.Tuple.Ops
+import Base.Data.Maybe
+import Base.Data.List
+import Base.Class.Num
+import Base.Class.Ord
+import Base.Class.Functor
+import Base.Class.Foldable
+import Base.Class.Eq
+import Base.Class.Show
+import Base.Container.Array as Array
+
+-- | 表示标记：`Vec` 在运行时的载体是元素数组（见编译器 `vecFlatMarkerName`）。
+-- 空族、未 export，只作表示 pragma；后端正向据此把 `Vec` 降成 `Array`。
+data _VecFlatMarker : Type where
+
+-- | 长度索引向量：`n : Nat` 在类型层锁定元素个数，`Nil` 对应 `Zero`、`(::)` 对应 `Succ n`；`n` 与 `a` 都是 Rig0，运行时擦除，因此不携带长度字段。
+export data Vec(..) : Nat -> Type -> Type where
+  -- | 空向量（长度 `Zero`）。
+  Nil : {a : Type} -> Vec 0 a
+  -- | 非空向量：头 `a` 与尾 `Vec n a`，长度 `Succ n`。
+  (::) : {n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a
+
+-- | 取首元素；签名要求长度至少 1（`Vec (Succ n) a`），`Nil` 分支在类型层被排除，无需运行期空检查。`n` 是隐式 Rig0，由索引反推。
+export vhead : {n : Nat} -> Vec (Succ n) a -> a
+vhead xs = arrayGet (@vuna@prim_vecToArray xs) 0
+
+-- | 去掉首元素，结果长度为 `n`；同样只对非空向量定义，无需运行期空检查。
+export vtail : {n : Nat} -> Vec (Succ n) a -> Vec n a
+vtail xs = @vuna@prim_vecFromArray (arrayRemoveAt (@vuna@prim_vecToArray xs) 0)
+
+-- | 返回向量长度（平坦载体上 O(1)）。命名沿用 `vlen`：`Vec` 常与 `List` 一起裸导入，`length` 会与 `List.length` 歧义。
+export vlen : {n : Nat} -> Vec n a -> Nat
+vlen xs = natFromInt (arrayLength (@vuna@prim_vecToArray xs))
+
+-- | 按 `Fin n` 取元素：下标类型保证 `0 <= i < n`，`Nil` 分支在类型层被排除，无需运行期越界检查。
+export get : {n : Nat} -> Vec n a -> Fin n -> a
+get xs i = arrayGet (@vuna@prim_vecToArray xs) (natToInt (finToNat i))
+
+-- | 用 `Nat` 下标取值：越过向量末端返回 `Nothing`，用于外部数字输入这类没有 `Fin` 证明的场景。
+export getMaybe : {n : Nat} -> Vec n a -> Nat -> Maybe a
+getMaybe xs n =
+  if natToInt n < arrayLength (@vuna@prim_vecToArray xs) then
+    Just (arrayGet (@vuna@prim_vecToArray xs) (natToInt n))
+  else
+    Nothing
+
+-- | 按位置函数生成向量：`n` 显式传入（长度是运行时值），第 `i` 项是 `f i`。
+export tabulate : (n : Nat) -> (Fin n -> a) -> Vec n a
+tabulate 0 _ = []
+tabulate (Succ k) f = @vuna@prim_vecFromArray (Array.init (Succ k) (\\i => f (finOfNatSucc k i)))
+
+-- | 把 `Nat` 夹进 `Fin (Succ k)`：调用点只传 `i < Succ k`，越界值钳到上界 `k`。
+-- Fin 运行时是 `int`，Lowering 把这个全局引用降成 `min i k`（O(1)）；不要按构造子递归，
+-- 否则 `tabulate` 的下标构造会退化成 O(n²)。
+finOfNatSucc : (k : Nat) -> Nat -> Fin (Succ k)
+finOfNatSucc _ 0 = FZero
+finOfNatSucc 0 (Succ _) = FZero
+finOfNatSucc (Succ j) (Succ i) = FSucc (finOfNatSucc j i)
+
+-- ---------------------------------------------------------------
+-- 模板渲染：占位符 `<0>` `<1>` `<2>`…（序号 = 实参位置）
+-- ---------------------------------------------------------------
+-- 实现走运行时单遍 `Buffer` 扫描，vuna 侧只做 Vec → List（vuna 层 char-list 扫描一次
+-- 消息要 ~5–10µs，而诊断消息在「试探-回退」路径上丢弃前也要付这笔钱）。
+-- | 按占位符 `<0>` / `<1>` / …（序号 = 实参位置）把实参向量填进模板。按序号精确查找，模板正文里的字面 `<` / `>` 不受影响；实参耗尽时占位符原样保留（arity 已在类型层防住）。
+export substTemplate : {n : Nat} -> String -> Vec n String -> String
+substTemplate template args = strSubstTemplate template (vecToList args)
+
+-- | 把 `Vec n a` 转成 `List a`（平坦载体上 O(n)）。
+export vecToList : {n : Nat} -> Vec n a -> List a
+vecToList xs = arrayToList (@vuna@prim_vecToArray xs)
+
+instance Functor (Vec n) where
+  fmap f xs = @vuna@prim_vecFromArray (Array.map f (@vuna@prim_vecToArray xs))
+
+instance Foldable (Vec n) where
+  fold f z xs = Array.foldr f z (@vuna@prim_vecToArray xs)
+
+instance Eq a => Eq (Vec n a) where
+  (==) xs ys = (@vuna@prim_vecToArray xs) == (@vuna@prim_vecToArray ys)
+  (/=) xs ys = if xs == ys then False else True
+
+instance Show a => Show (Vec n a) where
+  show xs = show (@vuna@prim_vecToArray xs)
+""")]
+
+export builtinModuleNames : List String
+builtinModuleNames = map (\p => firstOf p) builtinModuleSources
+
+export isBuiltinModule : String -> Bool
+isBuiltinModule name = memName name builtinModuleNames
