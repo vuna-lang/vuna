@@ -236,6 +236,7 @@ baseVunaEventVocabulary =
     "vuna.parse.header",
     "vuna.parse.cst",
     "vuna.resolve",
+    "vuna.resolve.macros",
     "vuna.resolve.reorder",
     "vuna.resolve.expand",
     "vuna.resolve.entry",

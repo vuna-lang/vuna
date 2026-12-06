@@ -112,8 +112,8 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   预算早停、含翻倍重试）、`vuna.parse.cst`（无损 CST 组装，工具侧调用）、`vuna.cache.lookup` / `vuna.cache.write`
   （对象库读写；`obsSpanEff` 的 begin/end token 对）、`vuna.term`（终止性整段）、
   `vuna.term.sct`（每个走 SCT 兜底的 SCC 一次）；
-  `vuna.resolve.reorder` / `.expand` / `.entry` / `.ns` / `.module` / `.warn`
-  （名字解析：fixity 重排 / 宏展开 / 入口声明 / 命名空间建表 / 逐模块名字解析 /
+  `vuna.resolve.macros` / `.reorder` / `.expand` / `.entry` / `.ns` / `.module` / `.warn`
+  （名字解析：宏定义期处理 / fixity 重排 / 宏展开 / 入口声明 / 命名空间建表 / 逐模块名字解析 /
   未用 import 判定；逐模块四段同名按次聚合）与 `vuna.resolve.warn.names` / `.sources` /
   `.imports`（未用 import 判定内部的两次名字收集与逐 import 检查）；
 - `ph:"X"` 后端优化链：`vuna.pass.ir.*` / `native.*` / `wasm.*`（IR 5 步、native 16 次
