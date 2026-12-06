@@ -349,11 +349,11 @@
   .quad 8
   .ascii "getField"
 .Llit_116:
-  .quad 24
-  .ascii "Base.Class.Interp.Interp"
+  .quad 26
+  .ascii "Base.Class.Template.Interp"
 .Llit_117:
-  .quad 24
-  .ascii "Base.Class.Interp.interp"
+  .quad 26
+  .ascii "Base.Class.Template.interp"
 .Llit_118:
   .quad 32
   .ascii "Base.Class.FromString.FromString"

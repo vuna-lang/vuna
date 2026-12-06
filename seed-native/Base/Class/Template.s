@@ -1,7 +1,7 @@
 .intel_syntax noprefix
 .section .text
-.globl vuna_Base_x46_Class_x46_Interp_x46_interp
-vuna_Base_x46_Class_x46_Interp_x46_interp:
+.globl vuna_Base_x46_Class_x46_Template_x46_interp
+vuna_Base_x46_Class_x46_Template_x46_interp:
   push rbp
   mov rbp, rsp
   sub rsp, 64

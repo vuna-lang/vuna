@@ -423,10 +423,10 @@ let v_ffiScalarNames = (B_dData_dList.C_List__x58__x58_ (v_intTypeName, (B_dData
 let v_isFfiScalarName = (fun (name : string) -> ((B_dData_dList.v_memName name) v_ffiScalarNames))
 
 # 981 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_interpTypeName = "Base.Class.Interp.Interp"
+let v_interpTypeName = "Base.Class.Template.Interp"
 
 # 985 "Vuna/Compiler/Base/Intrinsics.vuna"
-let v_interpMethodName = "Base.Class.Interp.interp"
+let v_interpMethodName = "Base.Class.Template.interp"
 
 # 990 "Vuna/Compiler/Base/Intrinsics.vuna"
 let v_fromStringTypeName = "Base.Class.FromString.FromString"

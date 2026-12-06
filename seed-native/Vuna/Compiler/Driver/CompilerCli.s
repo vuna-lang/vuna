@@ -19793,13 +19793,13 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_collectCheckTestSources_la
   mov rdi, [rbp-32]
   call rt_str_concat
   mov qword ptr [rbp-32], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat

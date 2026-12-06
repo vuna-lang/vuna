@@ -1960,13 +1960,13 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_copyFfiFiles_lam107:
   mov rdi, [rbp-56]
   call rt_str_concat
   mov qword ptr [rbp-56], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov rsi, rax
   mov rdi, [rbp-56]
   call rt_str_concat
@@ -2117,13 +2117,13 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_copyFfiFiles_lam106:
   mov rdi, [rbp-56]
   call rt_str_concat
   mov qword ptr [rbp-56], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov rsi, rax
   mov rdi, [rbp-56]
   call rt_str_concat
@@ -2184,13 +2184,13 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_copyFfiFiles_lam115:
   mov qword ptr [rbp-16], rsi
   lea rax, [rip + .Llit_6]
   mov qword ptr [rbp-24], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -13757,7 +13757,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_explainContextEff_lam635:
   mov rdi, [rbp-32]
   call rt_str_concat
   mov qword ptr [rbp-32], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
@@ -13766,7 +13766,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_explainContextEff_lam635:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
@@ -13776,7 +13776,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_explainContextEff_lam635:
   mov rdi, [rbp-32]
   call rt_str_concat
   mov qword ptr [rbp-32], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-72], rax
@@ -13785,7 +13785,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_explainContextEff_lam635:
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
@@ -13813,13 +13813,13 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_explainContextEff_lam636:
   mov rdi, [rbp-32]
   call rt_str_concat
   mov qword ptr [rbp-32], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat
@@ -13852,13 +13852,13 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_explainContextEff_lam637:
   mov rdi, [rbp-32]
   call rt_str_concat
   mov qword ptr [rbp-32], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov rsi, rax
   mov rdi, [rbp-32]
   call rt_str_concat

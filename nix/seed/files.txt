@@ -5,13 +5,13 @@ Base/Class/Eq.ml
 Base/Class/Foldable.ml
 Base/Class/Functor.ml
 Base/Class/Hashable.ml
-Base/Class/Interp.ml
 Base/Class/Monad.ml
 Base/Class/Monoid.ml
 Base/Class/Neg.ml
 Base/Class/Num.ml
 Base/Class/Ord.ml
 Base/Class/Show.ml
+Base/Class/Template.ml
 Base/Class/Traversable.ml
 Base/Container/Array.ml
 Base/Container/ArrayCore.ml

@@ -6206,13 +6206,13 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_sarifResult_lam407
   mov qword ptr [rbp-16], rsi
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-24], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -7529,13 +7529,13 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_renderHuman_lam485
   mov qword ptr [rbp-16], rsi
   lea rax, [rip + .Llit_39]
   mov qword ptr [rbp-24], rax
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
