@@ -774,6 +774,19 @@ packageContext package =
 export contextAllRoots : PackageContext -> List Root
 contextAllRoots ctx = append ctx.contextRoots ctx.contextAppRoots
 
+-- | 本包 `app/` 根（入口与 app 模块的模块根）。只进扫描 / 接口闭包与路径归一，
+-- 不进 loader 的可见根：可见性仍由 `RootSet.rootsEntry` 控制。
+export contextSelfAppRoots : PackageContext -> List Root
+contextSelfAppRoots ctx =
+  case ctx.contextPackage of
+    Nothing => []
+    Just pkg => [packageAppRoot pkg]
+
+-- | 包内容扫描的根：lib / app 依赖 / 本包 app（含入口）。`contextAllRoots` 不含本包
+-- app 根，避免 app 模块对 lib 与依赖方可见；扫描与接口写需要把 app 模块也纳入。
+export contextScanRoots : PackageContext -> List Root
+contextScanRoots ctx = append (contextAllRoots ctx) (contextSelfAppRoots ctx)
+
 -- | `app/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `app/` 根由 loader 追加。
 export packageAppContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)
 packageAppContext pkg =

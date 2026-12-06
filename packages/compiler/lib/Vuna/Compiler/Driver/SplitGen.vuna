@@ -253,11 +253,13 @@ mapToUnit : List (String, String) -> List (String, String)
 mapToUnit pairs = map (\q => (firstOf q, splitUnitOfModule (secondOf q))) pairs
 
 -- ---------------------------------------------------------------
--- 生成前护栏：模块声明必须已 resolved、入口声明必须是裸名、归属必须全覆盖
+-- 生成前护栏：模块声明必须已 resolved、入口单元只允许裸 `main`、归属必须全覆盖
 -- ---------------------------------------------------------------
 checkModuleDeclName : List String -> String -> String -> Check Int
 checkModuleDeclName knownModules mname name =
-  if containsDot name then
+  if mname == entryOwner && name == "main" then
+    OkC 0
+  else if containsDot name then
     if memName (modulePrefixOfName name) knownModules then
       OkC 0
     else
@@ -307,8 +309,8 @@ entryDeclKey (True, name) = "type\t${name}"
 entryDeclKey (False, name) = "value\t${name}"
 
 checkEntryDeclName : List String -> (Bool, String) -> Check Int
--- 包入口是模块 `Main`（按路径固定）；入口声明带这个前缀是正常形态。
--- `main` 本身是程序入口绑定，保持裸名。
+-- 包入口是模块 `Main`（按路径固定）；模块声明带这个前缀是正常形态。
+-- `main` 本身是程序入口绑定，保持裸名（唯一例外）。
 checkEntryDeclName seen identity =
   let
     name = secondOf identity
@@ -488,9 +490,12 @@ splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs norm
     dataOwnerT = ownerTblOf dataPairs
     defUnitT = unitTblOf (mapToUnit defPairs2)
     dataUnitT = unitTblOf (mapToUnit dataPairs)
+    -- 入口模块 `Main` 的声明现在就在 `modules` 里；它由 `splitMainFile` 连同钩子
+    -- 只生成一次，不能再走普通模块文件。
+    nonEntryModules = filter (\u => not (unitOwnerName u == entryOwner)) modules
     ordered =
       append
-        (append [runtimeUnit, deflocsUnit] (map (\u => splitUnitOfModule (unitOwnerName u)) modules))
+        (append [runtimeUnit, deflocsUnit] (map (\u => splitUnitOfModule (unitOwnerName u)) nonEntryModules))
         [splitUnitOfModule entryOwner]
     ctx =
       SplitGenCtx
@@ -506,7 +511,7 @@ splitWithOwners env modules printResult allDatas allDefs defPairs dataPairs norm
         normPath
         effTbl
   in do
-    moduleFilesR <- splitModuleFiles ctx reuse modules
+    moduleFilesR <- splitModuleFiles ctx reuse nonEntryModules
     case moduleFilesR of
       ErrC e => pure (ErrC e)
       OkC moduleFiles =>

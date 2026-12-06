@@ -185,8 +185,8 @@ Track A 第一步（Core → IR → OCaml）之后这些不变量分两层：**�
   在 IR 层不可表达。
 - **名字护栏**：`Lowering.Program.ensureUniqueOcamlNamesIn` 对实际生成的 `v_*` / `t_*` / `C_*`
   按「模块前缀 + 编码名」做族内去重——名字只编码本地段，所以唯一性只需保证在同一单元内。
-- **入口护栏**：`checkResolvedModules` 要求模块声明带模块前缀；入口声明必须不带点、非空、
-  不重复；每个运行时 `DtDef` / `DtData` 必须有归属。
+- **入口护栏**：`checkResolvedModules` 要求模块声明带模块前缀（入口单元只允许裸 `main`）；
+  匿名入口声明必须不带点、非空、不重复；每个运行时 `DtDef` / `DtData` 必须有归属。
 - **依赖分组**：Kosaraju SCC（`Ir.Analysis.assembleGroupNames`）在 Lowering 期算出，结果带
   `irGroupIsRec`；自 / 互递归才用 `let rec ... and ...`；零参顶层定义生成 `let v_x = body`。
 - **边界护栏**：依赖方向由 `packages/compiler/vuna.toml` 的 `[layers]` 声明、loader 强制（`Ir` 只依赖

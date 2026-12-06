@@ -1,0 +1,24 @@
+# 入口 `app/Main.vuna` 是普通模块 `Main`：同包 app 模块可以 import 它，
+# `main` 是私有程序入口绑定，不进入导出面；lib 模块仍看不到 app 根。
+run: sh -c 'rm -rf "$TMPDIR/entry-module"; mkdir -p "$TMPDIR/entry-module/app" "$TMPDIR/entry-module/lib"'
+run: sh -c 'printf "%s\n" "[package]" "name = \"entry-module\"" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" > "$TMPDIR/entry-module/vuna.toml"'
+run: sh -c 'printf "%s\n" "module Main where" "" "export greeting : String" "greeting = \"hi\"" "" "export main : Int" "main = 0" > "$TMPDIR/entry-module/app/Main.vuna"'
+run: sh -c 'printf "%s\n" "module Helper where" "" "import Main" "" "export msg : String" "msg = Main.greeting" > "$TMPDIR/entry-module/app/Helper.vuna"'
+run: sh -c 'printf "%s\n" "module Bad where" "" "import Main" "" "bad : Int" "bad = Main.main" > "$TMPDIR/entry-module/app/Bad.vuna"'
+run: sh -c 'printf "%s\n" "module Util where" "" "import Main" "" "export value : Int" "value = Main.main" > "$TMPDIR/entry-module/lib/Util.vuna"'
+# 同包 app 模块可以复用入口模块的导出定义。
+cli: check "$TMPDIR/entry-module/app/Helper.vuna"
+exit: 0
+# `main` 是私有的程序入口绑定，不能从其它模块引用。
+cli: check "$TMPDIR/entry-module/app/Bad.vuna"
+exit: 1
+out-contains: main is not exported by Main
+# tab 模块（lib）仍然看不到 app 根；入口模块名保留给入口。
+cli: check --lib "$TMPDIR/entry-module"
+exit: 1
+out-contains: LD_ModuleNotFound
+# 入口模块参与 codegen：`Main.ml` 只生成一次，钩子仍引用裸名 `v_main`。
+cli: compile --no-print "$TMPDIR/entry-module" "$TMPDIR/entry-module-out"
+exit: 0
+file-contains: $TMPDIR/entry-module-out/Main.ml let v_main
+file-contains: $TMPDIR/entry-module-out/Main.ml try ignore (v_main)

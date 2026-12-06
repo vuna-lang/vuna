@@ -617,7 +617,8 @@ diagnosticsForCached cache uri text =
               SourceFile hdr imports _ _ _ _ _ _ =>
                 let
                   -- 包入口路径（`<pkg>/app/Main.vuna`）按入口语义检查：即使写了
-                  -- `module Main where`，也不当库模块（入口不参与模块图、不写接口）。
+                  -- `module Main where`，也不当库模块（入口是模块 `Main`，但 LSP 单文件
+                  -- 检查不写回它的接口）。
                   modName =
                     if isEntryModulePath label then
                       Nothing
