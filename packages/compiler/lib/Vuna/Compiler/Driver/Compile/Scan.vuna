@@ -100,6 +100,7 @@ scanRootEff mode pe root _acc =
     else
       pure mods
 
+-- | 闭包模块名（供内建模块去重）。
 closureModName : ClosureMod -> String
 closureModName m = m.cmName
 
@@ -116,6 +117,7 @@ builtinClosureMods mode pe root seen ((name, source) :: rest) =
       ms <- builtinClosureMods mode pe root seen rest
       pure (m :: ms)
 
+-- | 内建模块的闭包条目：虚拟路径 + 编译器源码摘要。
 builtinClosureMod : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> String -> String -> Eff r ClosureMod
 builtinClosureMod mode pe root name source =
   let

@@ -106,6 +106,7 @@ contextWithoutImplicitPrelude ctx =
     contextAppRoots = List.map clearImplicitPreludeRoot ctx.contextAppRoots
   }
 
+-- | 清掉单个根上的隐式 Prelude 标记。
 clearImplicitPreludeRoot : Root -> Root
 clearImplicitPreludeRoot r = { r | rootImplicitPrelude = False }
 

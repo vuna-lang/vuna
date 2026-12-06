@@ -10,6 +10,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
 import Vuna.Compiler.Base.Check
+import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Toolchain.Doc.Html
 import Vuna.Toolchain.Doc.Model
@@ -197,7 +198,13 @@ selectModulesGo : List String -> List DocModule -> List DocModule -> Check (List
 selectModulesGo [] modules0 acc = OkC (reverse acc)
 selectModulesGo (name :: rest) modules0 acc =
   case findDocModule name modules0 of
-    Nothing => err "exported module not found in sources: ${name} (from [export].modules)"
+    -- 编译器提供的内建模块没有磁盘源文件（源码在 `Vuna.Compiler.Builtin`）；
+    -- 它们是语言契约的一部分，不在包源码的 doc 集里。
+    Nothing =>
+      if isBuiltinModuleName name then
+        selectModulesGo rest modules0 acc
+      else
+        err "exported module not found in sources: ${name} (from [export].modules)"
     Just m => selectModulesGo rest modules0 (m :: acc)
 
 -- | 内部：按模块全名查模块。

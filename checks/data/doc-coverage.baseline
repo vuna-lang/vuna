@@ -13,7 +13,7 @@
 # `/tmp/doc-cov/doc-coverage.tsv`。
 #
 # 格式：<包名>\t<缺失数>（包名 = `packages/` 下的目录名）。
-base	47
+base	45
 compiler	4164
 compiler-base	233
 dev	72
