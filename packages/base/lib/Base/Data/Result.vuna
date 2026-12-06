@@ -11,7 +11,7 @@ import Base.Class.Traversable
 import Base.Data.Tuple
 import Base.Data.Tuple.Ops
 import Base.Data.Tuple.Ops
--- 容器 `Show` 实例（`Interp` 由 Base.Class.Interp 的 blanket 实例免费获得）。
+-- 容器 `Show` 实例（`Interp` 由 Base.Class.Template 的 blanket 实例免费获得）。
 import Base.Class.Show
 -- `Err` 的相等要比 String：`Eq String` 实例在类型模块 Base.Data.String（不能反向 import）。
 import Base.Data.String

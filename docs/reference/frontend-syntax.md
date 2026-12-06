@@ -104,7 +104,7 @@
 | 字段访问 | `p.x` / `s.start.x` | `TProj`；刚性类型变量走 `HasField` | `Elab.Term.Impl`、[records-classes.md](records-classes.md) |
 | 列表字面量 | `[]` / `[a, b]` | 保留名 `@vuna@list@nil` / `@vuna@list@cons`，按期望族展开成 `Nil` / `(::)` | `Elab.Term.Impl`、[language.md](language.md) |
 | 行字面量 | `[Fetch]` / `[ConsoleOp@audit]` | 与列表同一语法；行位置的元素展开成 `Named "default"/"audit" ...` | `Elab.Term.Impl`、[effects.md](effects.md) |
-| 模板字符串 | `"hi ${name}"` | `Base.Class.Interp.interp e` + `++` 链 | `Loader.Resolve`、[templates.md](templates.md) |
+| 模板字符串 | `"hi ${name}"` | `Base.Class.Template.interp e` + `++` 链 | `Loader.Resolve`、[templates.md](templates.md) |
 | 洞 | `_` / `?name` | goal（check 位必须有期望类型） | `Elab.Term.Support`、[language.md](language.md) |
 | 内置宏 | `log! "level" msg` / `mark! name` | `Loader.Expand` 展开成隐藏 runtime 原语 | `Loader.Expand`、[logging.md](logging.md)、[observability.md](observability.md) |
 | 元组 | `(a, b, c)` | 扁平 n 元应用 `TupleN a b c`（N = 2..8 的闭合集合；超出报 `PS_TupleTooManyElements`）；类型 / 值 / 模式同一套语法（要求元组族可见） | `Frontend.Parser`、`Loader.Resolve` |

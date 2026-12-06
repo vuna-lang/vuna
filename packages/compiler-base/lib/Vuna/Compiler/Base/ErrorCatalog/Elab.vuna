@@ -88,7 +88,7 @@ export data TcError(..) : Nat -> Type where
   NoInstanceFound : String -> TcError 1
   -- 实例搜索的递归深度 / via 链预算耗尽（不是真的缺实例）。
   InstanceSearchExhausted : String -> TcError 1
-  -- 模板字符串插值（`${e}` → `Base.Class.Interp.interp e`）找不到 `Interp`/`Show` 实例。
+  -- 模板字符串插值（`${e}` → `Base.Class.Template.interp e`）找不到 `Interp`/`Show` 实例。
   InterpNoInstance : String -> TcError 1
   NotExhaustive : String -> TcError 1
   SignatureNoDef : String -> TcError 1
