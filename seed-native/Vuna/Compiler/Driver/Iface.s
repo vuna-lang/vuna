@@ -4966,7 +4966,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_preparedStates_lam237:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -5045,7 +5045,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_preparedStates:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L235:
   cmp qword ptr [rbp-48], 0
   jne .L239
@@ -5307,7 +5307,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_statesGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_ownerOfAny
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_ownerOfAny:
   push rbp
@@ -6191,7 +6191,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_stateOfPackage:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_moduleNamesOf
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_moduleNamesOf:
   push rbp

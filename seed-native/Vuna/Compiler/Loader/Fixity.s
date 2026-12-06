@@ -570,7 +570,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_checkUniqueFixitiesGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L16:
   call rt_trap_impossible
   .L17:
@@ -1874,7 +1874,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_climb:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L97:
   jmp .L93
   .L92:
@@ -2070,7 +2070,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF_lam114:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2484,7 +2484,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L112:
   mov rax, rbx
   sub rax, 1
@@ -2511,7 +2511,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L108:
   test rbx, rbx
   jg .L117
@@ -2550,7 +2550,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L109:
   jmp .L107
   .L106:
@@ -2591,7 +2591,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L107:
   jmp .L105
   .L104:
@@ -2632,7 +2632,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L105:
   jmp .L103
   .L102:
@@ -2673,7 +2673,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L103:
   jmp .L101
   .L100:
@@ -2714,7 +2714,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_collectChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L101:
   mov rsp, rbp
   pop rbp
@@ -2841,7 +2841,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_chainOperandF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L135:
   mov rax, rbx
   sub rax, 1
@@ -2990,7 +2990,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_reorderChainF_lam141:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3056,7 +3056,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_reorderChainF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_reorderNonChainF_lam166
 vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_reorderNonChainF_lam166:
   push rbp
@@ -3506,7 +3506,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_reorderNonChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L162:
   cmp qword ptr [rbp-408], 0
   jne .L167
@@ -3556,7 +3556,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_reorderNonChainF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L167:
   call rt_trap_impossible
   .L168:
@@ -4877,7 +4877,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_applySectionLeftF_lam218:
   mov qword ptr [rbp-88], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-104], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -4915,7 +4915,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_applySectionLeftF_lam218:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -5007,7 +5007,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_applySectionLeftF_lam217:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -5121,7 +5121,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_applySectionLeftF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L213:
   cmp qword ptr [rbp-80], 0
   jne .L221
@@ -5359,7 +5359,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_applySectionRightF_lam229:
   mov qword ptr [rbp-88], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-104], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -5397,7 +5397,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_applySectionRightF_lam229:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -5489,7 +5489,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_applySectionRightF_lam228:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -5603,7 +5603,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_applySectionRightF:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L224:
   cmp qword ptr [rbp-80], 0
   jne .L232
@@ -6068,7 +6068,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_reorderClassParamF:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L265:
   call rt_trap_impossible
   .L266:

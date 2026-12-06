@@ -283,7 +283,7 @@ let rec v_collectClauses = (fun (mc0 : (Frontend_dAst.t_Pat B_dData_dList.t_List
 
 # 288 "Vuna/Compiler/Elab/Termination.vuna"
 let rec v_collectMeasure = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc2 : string B_dData_dList.t_List) (mc3 : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc4 : int) (mc5 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc6 : string B_dData_dList.t_List) (mc7 : (bool, (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match mc6 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__137, dtb__138) -> ((Base_dCommon.v_bind ((((((((v_collectClauses ((Elab_dTermination_dMeasure.v_clausesOfDefTbl dtb__137) mc1)) mc0) mc2) mc3) mc4) dtb__137) mc5) mc7)) (fun (acc2 : (bool, (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((((((((v_collectMeasure mc0) mc1) mc2) mc3) mc4) mc5) dtb__138) acc2)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__137, dtb__138) -> ((Base_dCheck.v_bind ((((((((v_collectClauses ((Elab_dTermination_dMeasure.v_clausesOfDefTbl dtb__137) mc1)) mc0) mc2) mc3) mc4) dtb__137) mc5) mc7)) (fun (acc2 : (bool, (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((((((((v_collectMeasure mc0) mc1) mc2) mc3) mc4) mc5) dtb__138) acc2)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (mc7))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -409,7 +409,7 @@ let v_checkComp = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, (Fron
 let rec v_checkSccsWith = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List B_dData_dList.t_List) (mc2 : (string, (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc3 : string B_dData_dList.t_List) (mc4 : (string, int B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc6 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc7 : Elab_dTermination_dMeasure.t_GiveUp) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__212, dtb__213) -> (if ((v_anyOwnTbl mc0) dtb__212) then (match ((((((v_checkComp dtb__212) mc2) mc3) mc4) mc5) mc6) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__214) -> (Base_dDiagnostic.C_Check_ErrC ((((Elab_dTermination_dSct.v_markGaveUp dtb__212) mc7) dtb__214)))
-  | Base_dDiagnostic.C_Check_OkC (dtb__215) -> ((Base_dCommon.v_bind ((((((((v_checkSccsWith mc0) dtb__213) mc2) mc3) mc4) mc5) mc6) mc7)) (fun (m : int) -> (Base_dDiagnostic.C_Check_OkC ((dtb__215 + m)))))
+  | Base_dDiagnostic.C_Check_OkC (dtb__215) -> ((Base_dCheck.v_bind ((((((((v_checkSccsWith mc0) dtb__213) mc2) mc3) mc4) mc5) mc6) mc7)) (fun (m : int) -> (Base_dDiagnostic.C_Check_OkC ((dtb__215 + m)))))
   | _ -> failwith "DT: impossible branch"
 ) else ((((((((v_checkSccsWith mc0) dtb__213) mc2) mc3) mc4) mc5) mc6) mc7))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))

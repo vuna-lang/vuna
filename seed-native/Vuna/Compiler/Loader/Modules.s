@@ -2918,7 +2918,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_modulesExportingFromIdx:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L219:
   call rt_trap_impossible
   .L220:

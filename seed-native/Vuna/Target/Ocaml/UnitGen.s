@@ -743,7 +743,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_unitPartsDeps
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_unitPartsDeps:
   push rbp

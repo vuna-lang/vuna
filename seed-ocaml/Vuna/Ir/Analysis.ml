@@ -252,7 +252,7 @@ let rec v_assembleGroups = (fun (mc0 : (string, string B_dData_dList.t_List) B_d
 ))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC ({ Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = true; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = members }))
   | _ -> failwith "DT: impossible branch"
-) else (Base_dDiagnostic.C_Check_OkC ({ Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = false; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = members }))) in ((Base_dCommon.v_bind checked) (fun (grp : Vuna_dIr_dModel.t_IrGroup) -> ((Base_dCommon.v_bind (((v_assembleGroups mc0) mc1) dtb__65)) (fun (tail : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail)))))))))))
+) else (Base_dDiagnostic.C_Check_OkC ({ Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = false; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = members }))) in ((Base_dCheck.v_bind checked) (fun (grp : Vuna_dIr_dModel.t_IrGroup) -> ((Base_dCheck.v_bind (((v_assembleGroups mc0) mc1) dtb__65)) (fun (tail : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail)))))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -269,7 +269,7 @@ let v_orderGroups = (fun (adjT : (string, string B_dData_dList.t_List) B_dContai
 
 # 252 "Vuna/Ir/Analysis.vuna"
 let v_groupNames = (fun (adj : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (names : string B_dData_dList.t_List) -> (let nameTbl = (B_dContainer_dHashMap.v_ofNames names) in (let adj2 = ((B_dData_dList.v_map (fun (p : (string, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf (Obj.magic p)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_filter (fun (n : string) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) n) nameTbl))) (B_dData_dTuple_dOps.v_secondOf (Obj.magic p))) })) adj) in (let adjT = (v_adjTblOf adj2) in (let revT = (v_reverseAdjTbl adj2) in (match ((((v_postOrder adjT) names) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)) B_dData_dList.C_List_Nil) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__70; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__71 } -> (let comps = ((((v_collectComps revT) dtb__71) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)) B_dData_dList.C_List_Nil) in (let groups = ((v_groupsFromComps comps) names) in ((Base_dCommon.v_bind ((v_orderGroups adjT) groups)) (fun (ordered : string B_dData_dList.t_List B_dData_dList.t_List) -> ((v_checkGroupsCover ordered) names)))))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__70; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__71 } -> (let comps = ((((v_collectComps revT) dtb__71) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)) B_dData_dList.C_List_Nil) in (let groups = ((v_groupsFromComps comps) names) in ((Base_dCheck.v_bind ((v_orderGroups adjT) groups)) (fun (ordered : string B_dData_dList.t_List B_dData_dList.t_List) -> ((v_checkGroupsCover ordered) names)))))
   | _ -> failwith "DT: impossible branch"
 ))))))
 
@@ -472,7 +472,7 @@ let rec v_assembleGo = (fun (mc0 : (string, string B_dData_dList.t_List) B_dCont
   | B_dData_dMaybe.C_Maybe_Just (dtb__250) -> (Obj.magic ((((Base_dErrorCatalog_dCodegen.v_cgErrDefAt (mc3 dtb__250)) dtb__250) (Base_dErrorCatalog_dCodegen.C_CgError_RecursiveValueDefinition (dtb__250))) (((dtp_arrayInsertAt [||]) 0) dtb__250)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))
   | _ -> failwith "DT: impossible branch"
-) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))) in ((Base_dCommon.v_bind checked) (fun (grp : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((Base_dCommon.v_bind ((((v_assembleGo mc0) dtb__249) mc2) mc3)) (fun (tail : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail))))))))))
+) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))) in ((Base_dCheck.v_bind checked) (fun (grp : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((Base_dCheck.v_bind ((((v_assembleGo mc0) dtb__249) mc2) mc3)) (fun (tail : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail))))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))

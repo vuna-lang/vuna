@@ -2136,7 +2136,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L162:
   cmp qword ptr [rbp-48], 7
   jne .L165
@@ -2459,7 +2459,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkTyArityListIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L190:
   cmp qword ptr [rbp-48], 0
   jne .L193
@@ -2677,7 +2677,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAppTy:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L206:
   cmp qword ptr [rbp-40], 0
   jne .L209
@@ -2937,7 +2937,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysList:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L232:
   call rt_trap_impossible
   .L233:
@@ -3023,7 +3023,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTys_lam242
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTys_lam242:
   push rbp
@@ -3108,7 +3108,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkAltBinderTys:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L240:
   cmp qword ptr [rbp-40], 0
   jne .L243
@@ -3415,7 +3415,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkCtorTys:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys_lam273
 vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys_lam273:
   push rbp
@@ -3504,7 +3504,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys_lam276:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3586,7 +3586,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys_lam288:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3711,7 +3711,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L271:
   cmp qword ptr [rbp-48], 18
   jne .L274
@@ -3765,7 +3765,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L274:
   cmp qword ptr [rbp-48], 4
   jne .L278
@@ -3955,7 +3955,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L286:
   cmp qword ptr [rbp-48], 12
   jne .L290
@@ -4030,7 +4030,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkNodeBinderTys:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L292:
   mov rax, 0
   mov qword ptr [rbp-552], rax
@@ -4205,7 +4205,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTysWork:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L302:
   call rt_trap_impossible
   .L303:
@@ -4364,7 +4364,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTys_lam309:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L312:
   call rt_trap_impossible
   .L313:
@@ -4425,7 +4425,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTys_lam308:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -4503,7 +4503,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkBinderTys:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L306:
   cmp qword ptr [rbp-48], 0
   jne .L315
@@ -4650,7 +4650,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkDeclCtorSlots:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L318:
   cmp qword ptr [rbp-56], 0
   jne .L321
@@ -4870,7 +4870,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateTyDeclsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L331:
   cmp qword ptr [rbp-40], 0
   jne .L334
@@ -6377,7 +6377,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedDefs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L420:
   call rt_trap_impossible
   .L421:
@@ -6507,7 +6507,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit_lam430:
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -6551,7 +6551,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit_lam429:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -6599,7 +6599,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit_lam428:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -6653,7 +6653,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit_lam427:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-80]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -6718,7 +6718,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateUnit:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateProgram
 vuna_Vuna_x46_Ir_x46_Validate_x46_validateProgram:
   push rbp

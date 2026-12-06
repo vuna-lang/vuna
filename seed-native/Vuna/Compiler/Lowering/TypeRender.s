@@ -2432,7 +2432,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorFieldTys_lam179:
   mov qword ptr [rbp-184], 0
   mov rsi, rax
   mov qword ptr [rbp-200], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2658,7 +2658,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorFieldTys:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L176:
   mov rax, [rbp-16]
   mov qword ptr [rbp-432], rax
@@ -2740,7 +2740,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorFieldTys:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L174:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
@@ -3158,7 +3158,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorArityNeed:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_maxIntListIn
 vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_maxIntListIn:
   push rbp
@@ -3307,7 +3307,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_dataArityNeed:
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-112], rax
   call rt_alloc32
   mov qword ptr [rbp-120], rax
@@ -3325,7 +3325,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_dataArityNeed:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tempAnnotBinderId
 vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tempAnnotBinderId:
   mov rax, -1
@@ -7915,7 +7915,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorKeptFieldTys:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L540:
   call rt_trap_impossible
   .L541:
@@ -8186,7 +8186,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf_lam558:
   mov qword ptr [rbp-168], rax
   mov rdi, [rbp-152]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8285,7 +8285,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf_lam557:
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-88], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -8308,7 +8308,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf_lam557:
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-88]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8534,7 +8534,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L552:
   lea rax, [rip + .Llit_12]
   mov qword ptr [rbp-304], rax
@@ -8613,7 +8613,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L549:
   jmp .L547
   .L546:
@@ -8699,7 +8699,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L561:
   call rt_trap_impossible
   .L562:
@@ -8798,7 +8798,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclsGo_lam571:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8873,7 +8873,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L569:
   cmp qword ptr [rbp-64], 0
   jne .L573

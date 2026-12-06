@@ -2615,7 +2615,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkFieldClaims_lam149:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2686,7 +2686,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkFieldClaims:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L147:
   cmp qword ptr [rbp-56], 0
   jne .L151
@@ -2881,7 +2881,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkClaimsGo_lam161:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2946,7 +2946,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkClaimsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L159:
   cmp qword ptr [rbp-48], 0
   jne .L163
@@ -3045,5 +3045,5 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_selectorDecls:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

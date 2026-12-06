@@ -7710,7 +7710,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParams:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L519:
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -7911,7 +7911,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParamsUnannotated:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hasCatchAll
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hasCatchAll:
   push rbp
@@ -8464,7 +8464,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRtLocTerm:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIr
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIr:
   push rbp
@@ -8593,7 +8593,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAppNode_lam561:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8633,7 +8633,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAppNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault_lam565
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault_lam565:
   push rbp
@@ -8766,7 +8766,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault_lam564:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8806,7 +8806,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam569
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam569:
   push rbp
@@ -9385,7 +9385,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam607:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9590,7 +9590,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam619:
   mov qword ptr [rbp-112], 0
   mov rsi, rax
   mov qword ptr [rbp-128], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L621:
   mov rsp, rbp
   pop rbp
@@ -9728,7 +9728,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam628:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9784,7 +9784,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam627:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9934,7 +9934,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam640:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -10049,7 +10049,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam646:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -10337,7 +10337,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam650:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -10626,7 +10626,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam684:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -11084,7 +11084,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L567:
   cmp qword ptr [rbp-40], 19
   jne .L570
@@ -11106,7 +11106,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L570:
   cmp qword ptr [rbp-40], 6
   jne .L573
@@ -11338,7 +11338,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L578:
   jmp .L576
   .L575:
@@ -11367,7 +11367,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L576:
   jmp .L574
   .L573:
@@ -11428,7 +11428,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L605:
   cmp qword ptr [rbp-40], 17
   jne .L609
@@ -11511,7 +11511,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L617:
   lea rax, [rip + .Llit_181]
   mov qword ptr [rbp-728], rax
@@ -11603,7 +11603,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L625:
   cmp qword ptr [rbp-40], 14
   jne .L630
@@ -11705,7 +11705,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L636:
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -11790,7 +11790,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L644:
   cmp qword ptr [rbp-40], 12
   jne .L648
@@ -11838,7 +11838,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L648:
   cmp qword ptr [rbp-40], 11
   jne .L659
@@ -12091,7 +12091,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L667:
   cmp qword ptr [rbp-40], 5
   jne .L674
@@ -12326,7 +12326,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L682:
   cmp qword ptr [rbp-40], 3
   jne .L686
@@ -12376,7 +12376,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L686:
   cmp qword ptr [rbp-40], 2
   jne .L689
@@ -12439,7 +12439,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L697:
   lea rax, [rip + .Llit_185]
   mov qword ptr [rbp-1800], rax
@@ -12513,7 +12513,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L700:
   mov rax, [rbp-1848]
   mov qword ptr [rbp-1848], 0
@@ -12551,7 +12551,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L694:
   jmp .L690
   .L689:
@@ -12803,7 +12803,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrArgs_lam715:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -12856,7 +12856,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrArgs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L713:
   cmp qword ptr [rbp-40], 0
   jne .L717
@@ -13079,7 +13079,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields_lam722:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -13151,7 +13151,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L720:
   cmp qword ptr [rbp-48], 0
   jne .L724
@@ -13310,7 +13310,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArms_lam729:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -13363,7 +13363,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArms:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L727:
   cmp qword ptr [rbp-40], 0
   jne .L731
@@ -13843,7 +13843,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArm:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam750
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam750:
   push rbp
@@ -14167,7 +14167,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam749:
   mov qword ptr [rbp-136], 0
   mov rsi, rax
   mov qword ptr [rbp-152], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -14271,7 +14271,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam748:
   mov qword ptr [rbp-136], 0
   mov rsi, rax
   mov qword ptr [rbp-152], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -14394,7 +14394,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam771
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam771:
   push rbp
@@ -14721,7 +14721,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L768:
   cmp qword ptr [rbp-48], 0
   jne .L782
@@ -15218,7 +15218,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L817:
   call rt_trap_impossible
   .L818:
@@ -15442,7 +15442,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam827:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -15502,7 +15502,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L825:
   cmp qword ptr [rbp-40], 0
   jne .L829
@@ -16032,7 +16032,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam860
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam860:
   push rbp
@@ -16144,7 +16144,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam859:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -16197,7 +16197,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L857:
   cmp qword ptr [rbp-40], 0
   jne .L861
@@ -16644,5 +16644,5 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

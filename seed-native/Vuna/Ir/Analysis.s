@@ -3440,7 +3440,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_groupNames:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Ir_x46_Analysis_x46_depEdgeCount_lam191
 vuna_Vuna_x46_Ir_x46_Analysis_x46_depEdgeCount_lam191:
   push rbp
@@ -4718,7 +4718,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_assembleGo_lam286:
   mov qword ptr [rbp-56], 0
   mov rsi, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -4937,7 +4937,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_assembleGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L276:
   cmp qword ptr [rbp-56], 0
   jne .L288

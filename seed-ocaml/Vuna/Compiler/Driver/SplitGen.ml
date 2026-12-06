@@ -81,7 +81,7 @@ let rec v_checkDepsKnown = (fun (mc0 : string B_dData_dList.t_List) (mc1 : strin
 let v_depsInOrder = (fun (ordered : string B_dData_dList.t_List) (self : string) (deps : string B_dData_dList.t_List) -> ((B_dData_dList.v_filter (fun (u : string) -> (if (B_dData_dBool.v_not (u = self)) then ((B_dData_dList.v_memName u) deps) else false))) ordered))
 
 # 155 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_unitDepsOf = (fun (ordered : string B_dData_dList.t_List) (self : string) (deps : string B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((v_checkDepsKnown ordered) self) deps)) (fun (_u : int) -> (Base_dDiagnostic.C_Check_OkC ((((v_depsInOrder ordered) self) deps))))))
+let v_unitDepsOf = (fun (ordered : string B_dData_dList.t_List) (self : string) (deps : string B_dData_dList.t_List) -> ((Base_dCheck.v_bind (((v_checkDepsKnown ordered) self) deps)) (fun (_u : int) -> (Base_dDiagnostic.C_Check_OkC ((((v_depsInOrder ordered) self) deps))))))
 
 # 165 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_uniqueSplitNames = (fun (mc0 : Driver_dSplit.t_SplitFile B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
@@ -157,14 +157,14 @@ let v_checkModuleDeclName = (fun (knownModules : string B_dData_dList.t_List) (m
 
 # 271 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkModuleDeclNames = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__29, dtb__30) -> ((Base_dCommon.v_bind (((v_checkModuleDeclName mc0) mc1) dtb__29)) (fun (_u : int) -> (((v_checkModuleDeclNames mc0) mc1) dtb__30)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__29, dtb__30) -> ((Base_dCheck.v_bind (((v_checkModuleDeclName mc0) mc1) dtb__29)) (fun (_u : int) -> (((v_checkModuleDeclNames mc0) mc1) dtb__30)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 278 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkModuleDecls = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__31, dtb__32) -> ((Base_dCommon.v_bind (((v_checkModuleDeclNames mc0) (Driver_dOwner.v_unitOwnerName dtb__31)) (Driver_dOwner.v_unitOwnerDeclNames dtb__31))) (fun (_u : int) -> ((v_checkModuleDecls mc0) dtb__32)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__31, dtb__32) -> ((Base_dCheck.v_bind (((v_checkModuleDeclNames mc0) (Driver_dOwner.v_unitOwnerName dtb__31)) (Driver_dOwner.v_unitOwnerDeclNames dtb__31))) (fun (_u : int) -> ((v_checkModuleDecls mc0) dtb__32)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -197,7 +197,7 @@ let v_checkEntryDeclName = (fun (seen : string B_dData_dList.t_List) (identity :
 
 # 327 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkEntryDeclsGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (bool, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__78, dtb__79) -> ((Base_dCommon.v_bind ((v_checkEntryDeclName mc0) dtb__78)) (fun (_u : int) -> ((v_checkEntryDeclsGo (B_dData_dList.C_List__x58__x58_ ((v_entryDeclKey dtb__78), mc0))) dtb__79)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__78, dtb__79) -> ((Base_dCheck.v_bind ((v_checkEntryDeclName mc0) dtb__78)) (fun (_u : int) -> ((v_checkEntryDeclsGo (B_dData_dList.C_List__x58__x58_ ((v_entryDeclKey dtb__78), mc0))) dtb__79)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -207,20 +207,20 @@ let v_checkEntryDecls = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List)
 
 # 339 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkDefOwners = (fun (mc0 : Driver_dOwner.t_SplitMeta) (mc1 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__80, dtb__81) -> ((Base_dCommon.v_bind ((Driver_dOwner.v_splitDefOwnerOf mc0) (Elab_dTypes.v_dtDefName dtb__80))) (fun (_u : string) -> ((v_checkDefOwners mc0) dtb__81)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__80, dtb__81) -> ((Base_dCheck.v_bind ((Driver_dOwner.v_splitDefOwnerOf mc0) (Elab_dTypes.v_dtDefName dtb__80))) (fun (_u : string) -> ((v_checkDefOwners mc0) dtb__81)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 346 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkDataOwners = (fun (mc0 : Driver_dOwner.t_SplitMeta) (mc1 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__82, dtb__83) -> ((Base_dCommon.v_bind ((Driver_dOwner.v_splitDataOwnerOf mc0) dtb__82)) (fun (_u : string) -> ((v_checkDataOwners mc0) dtb__83)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__82, dtb__83) -> ((Base_dCheck.v_bind ((Driver_dOwner.v_splitDataOwnerOf mc0) dtb__82)) (fun (_u : string) -> ((v_checkDataOwners mc0) dtb__83)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 351 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_checkResolvedModules = (fun (meta : Driver_dOwner.t_SplitMeta) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (runtime : Elab_dTypes.t_DtDef B_dData_dList.t_List) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((v_checkModuleDecls (meta).Driver_dOwner.f_SplitMeta_smKnownModules) modules)) (fun (_u : int) -> ((Base_dCommon.v_bind (v_checkEntryDecls entryDecls)) (fun (_u : int) -> ((Base_dCommon.v_bind ((v_checkDefOwners meta) runtime)) (fun (_u : int) -> ((v_checkDataOwners meta) datas))))))))
+let v_checkResolvedModules = (fun (meta : Driver_dOwner.t_SplitMeta) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (runtime : Elab_dTypes.t_DtDef B_dData_dList.t_List) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((v_checkModuleDecls (meta).Driver_dOwner.f_SplitMeta_smKnownModules) modules)) (fun (_u : int) -> ((Base_dCheck.v_bind (v_checkEntryDecls entryDecls)) (fun (_u : int) -> ((Base_dCheck.v_bind ((v_checkDefOwners meta) runtime)) (fun (_u : int) -> ((v_checkDataOwners meta) datas))))))))
 
 # 357 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_splitLocPath = (fun (roots : string B_dData_dList.t_List) (contextDir : string) (path : string) -> (((Base_dLoc.v_locationPathUnder roots) contextDir) path))

@@ -168,7 +168,7 @@ let v_checkOneField = (fun (all : t_SelectorRecord B_dData_dList.t_List) (r : t_
 
 # 161 "Vuna/Compiler/Loader/Selectors.vuna"
 let rec v_checkFieldClaims = (fun (mc0 : t_SelectorRecord B_dData_dList.t_List) (mc1 : t_SelectorRecord) (mc2 : Frontend_dAst.t_Field B_dData_dList.t_List) (mc3 : string B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__86, dtb__87) -> ((Base_dCommon.v_bind ((((v_checkOneField mc0) mc1) dtb__86) mc3)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((((v_checkFieldClaims mc0) mc1) dtb__87) mc3)) (fun (more : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append ds) more)))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__86, dtb__87) -> ((Base_dCheck.v_bind ((((v_checkOneField mc0) mc1) dtb__86) mc3)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((((v_checkFieldClaims mc0) mc1) dtb__87) mc3)) (fun (more : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append ds) more)))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -178,7 +178,7 @@ let v_checkRecordClaims = (fun (all : t_SelectorRecord B_dData_dList.t_List) (r 
 
 # 147 "Vuna/Compiler/Loader/Selectors.vuna"
 let rec v_checkClaimsGo = (fun (mc0 : t_SelectorRecord B_dData_dList.t_List) (mc1 : t_SelectorRecord B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__88, dtb__89) -> ((Base_dCommon.v_bind (((v_checkRecordClaims mc0) dtb__88) mc2)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind (((v_checkClaimsGo mc0) dtb__89) mc2)) (fun (more : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append ds) more)))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__88, dtb__89) -> ((Base_dCheck.v_bind (((v_checkRecordClaims mc0) dtb__88) mc2)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCheck.v_bind (((v_checkClaimsGo mc0) dtb__89) mc2)) (fun (more : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append ds) more)))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -187,7 +187,7 @@ let rec v_checkClaimsGo = (fun (mc0 : t_SelectorRecord B_dData_dList.t_List) (mc
 let v_checkClaims = (fun (recs : t_SelectorRecord B_dData_dList.t_List) (topNames : string B_dData_dList.t_List) -> (((v_checkClaimsGo recs) recs) topNames))
 
 # 51 "Vuna/Compiler/Loader/Selectors.vuna"
-let v_selectorDecls = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind (v_checkDataSelectors decls)) (fun (_u : int) -> ((v_checkClaims (v_selectorRecords decls)) (v_topLevelNames decls)))))
+let v_selectorDecls = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCheck.v_bind (v_checkDataSelectors decls)) (fun (_u : int) -> ((v_checkClaims (v_selectorRecords decls)) (v_topLevelNames decls)))))
 
 # 14 "Vuna/Compiler/Loader/Selectors.vuna"
 let v_srName = (fun (p : t_SelectorRecord) -> (match p with

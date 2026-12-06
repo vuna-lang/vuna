@@ -2286,7 +2286,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_withExtent:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_withLastPos
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_withLastPos:
   push rbp
@@ -4877,7 +4877,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_withLayout:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_closeDepth
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_closeDepth:
   push rbp

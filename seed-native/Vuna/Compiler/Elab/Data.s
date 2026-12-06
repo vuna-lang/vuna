@@ -1906,7 +1906,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_ctorFieldSortsBinder:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkCtorFieldSorts
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkCtorFieldSorts:
   push rbp
@@ -2156,7 +2156,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtor_lam140:
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-128]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2370,7 +2370,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtor_lam135:
   mov qword ptr [rbp-392], rax
   mov rdi, [rbp-376]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L139:
   .L137:
   mov rsp, rbp
@@ -2477,7 +2477,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtor:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtorsGo_lam146
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtorsGo_lam146:
   push rbp
@@ -2632,7 +2632,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtorsGo_lam145:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2749,7 +2749,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtorsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L143:
   cmp qword ptr [rbp-88], 0
   jne .L147
@@ -3170,7 +3170,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHead:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L160:
   cmp rbx, 5
   jne .L167
@@ -4277,7 +4277,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_dtFieldsOfRecordGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L222:
   lea rax, [rip + .Llit_13]
   mov qword ptr [rbp-224], rax
@@ -4945,7 +4945,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataBodies_lam258:
   mov qword ptr [rbp-192], 0
   mov rsi, rax
   mov qword ptr [rbp-208], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -5407,7 +5407,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataBodies_lam278:
   mov qword ptr [rbp-184], 0
   mov rsi, rax
   mov qword ptr [rbp-200], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -5740,7 +5740,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataBodies:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L248:
   cmp qword ptr [rbp-280], 0
   jne .L268
@@ -6036,7 +6036,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataBodies:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L272:
   cmp qword ptr [rbp-576], 0
   jne .L288
@@ -6932,7 +6932,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDatas_lam352:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -7004,7 +7004,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDatas_lam351:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -7060,5 +7060,5 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDatas:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

@@ -9105,7 +9105,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo_lam688:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9456,7 +9456,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo_lam692:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9807,7 +9807,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo_lam696:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -10158,7 +10158,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo_lam700:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -10509,7 +10509,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo_lam704:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -10789,7 +10789,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L686:
   cmp r12, 3
   jne .L690
@@ -10879,7 +10879,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L690:
   cmp r12, 4
   jne .L694
@@ -10967,7 +10967,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L694:
   cmp r12, 5
   jne .L698
@@ -11055,7 +11055,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L698:
   cmp r12, 6
   jne .L702
@@ -11145,7 +11145,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_litAltExprGo:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L702:
   call rt_trap_impossible
   .L703:
@@ -11690,7 +11690,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_asColumn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L729:
   mov rsp, rbp
   pop rbp
@@ -11940,7 +11940,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_ctorColumn_lam736:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L738:
   mov rsp, rbp
   pop rbp
@@ -12048,7 +12048,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_ctorColumn:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_ctorAltList
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_ctorAltList:
   push rbp
@@ -12429,7 +12429,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_ctorAltListGo_lam749:
   mov qword ptr [rbp-160], 0
   mov rsi, rax
   mov qword ptr [rbp-176], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -12597,7 +12597,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_ctorAltListGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L744:
   cmp qword ptr [rbp-80], 0
   jne .L751
@@ -12905,7 +12905,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_fallbackAltList:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L759:
   .L757:
   mov rsp, rbp
@@ -12993,7 +12993,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_multiToExprWith_lam768:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -13093,7 +13093,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_multiToExprWith:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L764:
   call rt_trap_impossible
   .L765:

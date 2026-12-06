@@ -1506,7 +1506,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarPatternFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L77:
   cmp rbx, 4
   jne .L80
@@ -1635,7 +1635,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarPatternFuel:
   mov qword ptr [rbp-376], 0
   mov rsi, rax
   mov qword ptr [rbp-384], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-392], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -1666,7 +1666,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarPatternFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L84:
   cmp rbx, 6
   jne .L88
@@ -1870,7 +1870,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarPatternFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L97:
   .L95:
   jmp .L93
@@ -2058,7 +2058,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordPatternFieldsFuel_l
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2193,7 +2193,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordPatternFieldsFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L106:
   cmp qword ptr [rbp-152], 1
   jne .L109
@@ -2254,7 +2254,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordPatternFieldsFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L109:
   call rt_trap_impossible
   .L110:
@@ -3655,7 +3655,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam161:
   mov qword ptr [rbp-80], 0
   mov rsi, rax
   mov qword ptr [rbp-88], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-96], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -3684,7 +3684,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam161:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3815,7 +3815,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam169:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3974,7 +3974,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam173:
   mov qword ptr [rbp-80], 0
   mov rsi, rax
   mov qword ptr [rbp-88], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-96], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -4003,7 +4003,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam173:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -4137,7 +4137,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam182:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -4211,7 +4211,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam181:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -4464,7 +4464,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam200:
   mov qword ptr [rbp-80], 0
   mov rsi, rax
   mov qword ptr [rbp-88], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-96], rax
   mov rdi, 32
   call rt_alloc_fast
@@ -4493,7 +4493,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam200:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -4697,7 +4697,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel_lam211:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -4896,7 +4896,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L156:
   cmp r12, 4
   jne .L159
@@ -4960,7 +4960,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L159:
   cmp r12, 6
   jne .L165
@@ -5016,7 +5016,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   mov qword ptr [rbp-392], 0
   mov rsi, rax
   mov qword ptr [rbp-400], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-408], rax
   mov rdi, 56
   call rt_alloc_fast
@@ -5054,7 +5054,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L165:
   cmp r12, 7
   jne .L171
@@ -5118,7 +5118,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L171:
   cmp r12, 8
   jne .L179
@@ -5188,7 +5188,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L179:
   cmp r12, 9
   jne .L184
@@ -5248,7 +5248,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L184:
   cmp r12, 10
   jne .L187
@@ -5452,7 +5452,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L196:
   .L194:
   jmp .L192
@@ -5524,7 +5524,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L198:
   cmp r12, 12
   jne .L204
@@ -5575,7 +5575,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   mov qword ptr [rbp-1040], 0
   mov rsi, rax
   mov qword ptr [rbp-1048], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-1056], rax
   call rt_alloc32
   mov qword ptr [rbp-1064], rax
@@ -5598,7 +5598,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L204:
   cmp r12, 5
   jne .L209
@@ -5687,7 +5687,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExprFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L209:
   cmp r12, 13
   jne .L213
@@ -5844,7 +5844,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarDoStmtFuel_lam220:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -6029,7 +6029,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarDoStmtFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L218:
   cmp r12, 1
   jne .L222
@@ -6078,7 +6078,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarDoStmtFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L222:
   cmp r12, 2
   jne .L225
@@ -6129,7 +6129,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarDoStmtFuel:
   mov qword ptr [rbp-240], 0
   mov rsi, rax
   mov qword ptr [rbp-248], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-256], rax
   call rt_alloc32
   mov qword ptr [rbp-264], rax
@@ -6152,7 +6152,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarDoStmtFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L225:
   call rt_trap_impossible
   .L226:
@@ -6272,7 +6272,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordValuesFuel_lam239:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -6424,7 +6424,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordValuesFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L237:
   call rt_trap_impossible
   .L238:
@@ -6581,7 +6581,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarFieldValueFuel:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindFuel_lam254
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindFuel_lam254:
   push rbp
@@ -6717,7 +6717,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindFuel_lam253:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -6786,7 +6786,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindFuel_lam252:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -6864,7 +6864,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_gv_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarLocalClauseFuel
 vuna_gv_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarLocalClauseFuel:
   mov rdi, rsi
@@ -6998,7 +6998,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindingValueFuel:
   mov qword ptr [rbp-88], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-104], rax
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindingValueFuel_lam260_1]
   mov qword ptr [rbp-112], rax
@@ -7007,7 +7007,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindingValueFuel:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L256:
   cmp qword ptr [rbp-48], 0
   jne .L261
@@ -7030,7 +7030,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindingValueFuel:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L261:
   call rt_trap_impossible
   .L262:
@@ -7157,7 +7157,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarBindingSigFuel:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L265:
   cmp qword ptr [rbp-48], 0
   jne .L268
@@ -7320,7 +7320,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarLocalClauseFuel_lam275:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -7390,7 +7390,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarLocalClauseFuel:
   mov qword ptr [rbp-72], 0
   mov rsi, rax
   mov qword ptr [rbp-88], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-96], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -7423,7 +7423,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarLocalClauseFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarAltFuel_lam281
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarAltFuel_lam281:
   push rbp
@@ -7540,7 +7540,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarAltFuel_lam280:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -7618,7 +7618,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarAltFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExpr
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarExpr:
   push rbp
@@ -7764,7 +7764,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordDecl_lam288:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -7930,7 +7930,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordDecl:
   mov qword ptr [rbp-96], 0
   mov rsi, rax
   mov qword ptr [rbp-104], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-112], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -7967,7 +7967,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordDecl:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L284:
   test rbx, rbx
   jne .L290
@@ -8123,7 +8123,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordDecl:
   mov qword ptr [rbp-408], 0
   mov rsi, rax
   mov qword ptr [rbp-416], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-424], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -8157,7 +8157,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecordDecl:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L296:
   cmp rbx, 3
   jne .L301
@@ -8299,7 +8299,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_desugarRecords:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam311
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_prepareDeclsWithRecords_lam311:
   push rbp
@@ -8374,7 +8374,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_prepareDeclsWithRecords:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_prepareDeclsWith
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Records_x46_prepareDeclsWith:
   push rbp

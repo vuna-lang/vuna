@@ -147,7 +147,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_stampPat:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_stampExpr
 vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_stampExpr:
   mov rdi, rsi
@@ -309,7 +309,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_stampExpr:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_foldFieldSegs
 vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_foldFieldSegs:
   push rbp
@@ -949,7 +949,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_substAndStamp:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_internalRef
 vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_internalRef:
   push rbp
@@ -2014,7 +2014,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandExpr:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L99:
   cmp qword ptr [rbp-232], 0
   jne .L104
@@ -2675,7 +2675,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandUserMacro:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandExpr
 vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandExpr:
   mov rdi, rsi

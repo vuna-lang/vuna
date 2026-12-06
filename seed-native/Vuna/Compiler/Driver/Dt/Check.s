@@ -1707,7 +1707,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts_lam77:
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-120]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -1834,7 +1834,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckOursParts:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_checkedOfCore
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_checkedOfCore:
   push rbp
@@ -2422,7 +2422,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_incrementalUnusedWarns_lam108
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_incrementalUnusedWarns_lam108:
   push rbp
@@ -2812,7 +2812,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtFinishPackageScoped:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtFinishScoped_lam114
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtFinishScoped_lam114:
   push rbp
@@ -2924,7 +2924,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtFinishScoped:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalCheckedCore_lam120
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalCheckedCore_lam120:
   push rbp
@@ -3103,7 +3103,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalCheckedCore_
   mov qword ptr [rbp-320], rax
   mov rdi, [rbp-304]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3182,7 +3182,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalCheckedCore_
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-136]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3231,7 +3231,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalCheckedCore:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalChecked_lam122
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalChecked_lam122:
   push rbp
@@ -3306,7 +3306,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalChecked:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked_lam131
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckSourceChecked_lam131:
   push rbp
@@ -4861,7 +4861,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetWithIfacesPa
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-136]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   jmp .L191
   .L190:
   call rt_trap_impossible
@@ -5109,7 +5109,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_addUnusedWarns:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts_lam204
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckTargetParts_lam204:
   push rbp

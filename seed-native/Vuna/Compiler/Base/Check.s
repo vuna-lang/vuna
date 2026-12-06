@@ -1,7 +1,7 @@
 .intel_syntax noprefix
 .section .text
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
-vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -68,8 +68,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
-vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
+vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step:
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -146,8 +146,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
-vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse:
+.globl vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
+vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse:
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -233,7 +233,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse:
   mov qword ptr [rbp-16], 0
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_traverse
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx]
